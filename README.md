@@ -636,7 +636,7 @@ precision-matched absolute peer comparison (Board B). Full contract:
 [docs/BENCHMARK-METHODOLOGY.md](docs/BENCHMARK-METHODOLOGY.md),
 [docs/METRIC-CONTRACT.md](docs/METRIC-CONTRACT.md). Do **not** read the cells
 below as one cross-hardware leaderboard; each cell is its own claim.
-Paper-grade packs with all footnotes: [paper/RESULTS-INDEX.md](paper/RESULTS-INDEX.md).
+Paper-grade packs with all footnotes live with the paper, not in this repository.
 
 ### Qwen3-4B on 1×B200 (datacenter, sm_100)
 
@@ -800,7 +800,7 @@ The repo is built so a claim is never just a number in a README:
 - **Environments** — per-target env files (`environment-*.yml`,
   `requirements*.txt`, `targets/*.env`), a vendor probe
   (`scripts/probe_vendor_env.py`), and frozen paper manifests
-  ([paper/ENVIRONMENT-INDEX.md](paper/ENVIRONMENT-INDEX.md)).
+  (the paper's environment index, distributed with the paper).
 - **Anchors** — external engines are installed in a separate env by
   `scripts/install_anchors.sh` and re-measured on the same box/day by
   `scripts/bench_progress.sh`; the append-only ledger is
@@ -824,7 +824,6 @@ runs/            archived evidence for every dispatched task (append-only)
 EXPERIENCE.md    dated one-line ledger of every outcome (win AND loss)
 BACKLOG.md       measured-but-unexploited levers with ceilings; CAMPAIGNS.md cell status
 docs/            scoreboards, contracts, methodology, environment notes
-paper/           camera-ready systematic result packs + frozen env manifests
 targets/         target identities, ecosystem intakes, publication specs, per-box pins
 vendor/          reviewed/pinned dependency source used by target implementations
 webui/           optimization-curve browser;  skills/  profiling playbooks for agents
@@ -846,7 +845,7 @@ webui/           optimization-curve browser;  skills/  profiling playbooks for a
 | The guided technical walkthrough (ops → engine, with war stories) | [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md) |
 | Current OMoE status, experiment retention, and beginner reading guide | [docs/OMOE-STATUS.md](docs/OMOE-STATUS.md) |
 | Current per-target scoreboards | [docs/README.md](docs/README.md) |
-| Paper-grade result packs | [paper/RESULTS-INDEX.md](paper/RESULTS-INDEX.md) |
+| Paper-grade result packs | distributed with the paper |
 | Exporting a deployment engine | [docs/ENGINE-EXPORT.md](docs/ENGINE-EXPORT.md) |
 
 ## Roadmap
@@ -871,7 +870,7 @@ webui/           optimization-curve browser;  skills/  profiling playbooks for a
 - **More cells** — additional models × hardware (the substrate is the constant;
   each new target is a new worktree), and hardening the engine exporter for
   deployment consumers.
-- **Publication** — the systematic packs under [paper/](paper/RESULTS-INDEX.md)
+- **Publication** — the systematic packs distributed with the paper
   are being assembled into a research paper on agent-native engine
   optimization.
 
@@ -903,8 +902,8 @@ substrate supports — Qwen3-4B/B200, Llama-3.1-8B/B200, Qwen3.5-2B/RTX 5070,
 Pi0.5/Jetson Orin, and the MLX, Oasis, Flux-VAE and WALLOSS lanes — together
 with the full agent control plane (`orchestrate/`), the operator portfolios
 (`omoe/ops/`, `omoe/backends/`), the transferable-mechanism library
-(`recipes/`), the acceptance harness and its tests, and the paper's evidence
-ledger (`paper/`).
+(`recipes/`), the acceptance harness and its tests, and the run record that
+backs each reported number.
 
 **What is not here, and why.**
 
@@ -919,11 +918,12 @@ ledger (`paper/`).
   operator ships its `src/`, `include/`, `build.sh` and a `provenance.txt`
   recording the exact `nvcc` invocation and toolchain that produced the original
   binary, so the artifact is reproducible rather than merely present.
+- **The paper's own source and figures.** They are distributed with the paper.
 - **One model lane.** The GLM-5.2/8×B300 work is still in flight and is not part
   of this release. One retrospective (`runs/glm52-b300-local-retrospective-20260809/`)
   is kept because a shipped recipe cites it as evidence.
 
 **Reproduction.** `requirements-lock.txt`, `environment-b*.yml` and
 `targets/*.env` describe the installation targets;
-[`paper/ENVIRONMENT-INDEX.md`](paper/ENVIRONMENT-INDEX.md) binds each reported
-number to the environment that produced it and marks which cells are FROZEN.
+the paper's own environment index binds each reported number to the
+environment that produced it; the runs it names ship here as `RESULT.md`.
