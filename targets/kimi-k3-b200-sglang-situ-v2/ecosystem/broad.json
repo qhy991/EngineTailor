@@ -1,0 +1,235 @@
+{
+  "candidates": [
+    {
+      "evidence_urls": [
+        "https://github.com/pytorch/pytorch/commit/70d99e998b4955e0049d13a98d77ae1b14db1f45"
+      ],
+      "fit_status": "compatible",
+      "id": "pytorch-2.11",
+      "license_spdx": "BSD-3-Clause",
+      "mechanisms": [
+        "CUDA tensor and stream ownership",
+        "CUDA event synchronization and timing",
+        "custom operator registration",
+        "independent FP32/BF16 oracle composition"
+      ],
+      "name": "PyTorch 2.11 CUDA runtime",
+      "repository": "https://github.com/pytorch/pytorch",
+      "revision": "70d99e998b4955e0049d13a98d77ae1b14db1f45",
+      "risks": [
+        "Allocator and compilation warmup must remain outside synchronized timing",
+        "Framework fallbacks must not be mistaken for the reached SiTU kernel"
+      ],
+      "role": "runtime",
+      "support_claims": [
+        "The campaign runtime imports this exact PyTorch commit",
+        "The K3 lab and pinned SGLang execution both use its tensor ABI"
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/sgl-project/sglang/commit/8d050dd880b8d176d6fa374f8663b6ee4560dc42",
+        "https://github.com/sgl-project/sglang/blob/8d050dd880b8d176d6fa374f8663b6ee4560dc42/python/sglang/srt/models/kimi_k3.py"
+      ],
+      "fit_status": "compatible",
+      "id": "sglang-k3-pinned",
+      "license_spdx": "Apache-2.0",
+      "mechanisms": [
+        "KimiK3LinearForCausalLM text path",
+        "dedicated TVM-FFI SiTU-and-mul JIT kernel",
+        "Marlin routed-expert SiTU baseline",
+        "DeepGEMM masked SiTU plus MXFP8 post-quant handoff",
+        "FlashInfer trtllm-gen fused SiTU selector"
+      ],
+      "name": "Pinned SGLang Kimi-K3 implementation",
+      "repository": "https://github.com/sgl-project/sglang",
+      "revision": "8d050dd880b8d176d6fa374f8663b6ee4560dc42",
+      "risks": [
+        "The pinned source has several topology- and backend-specific SiTU ABIs rather than one interchangeable operator",
+        "The local mini systems cannot establish production throughput or quality",
+        "The installed wheel is below the pinned source requirement 0.4.6.post1",
+        "The installed binary has no recorded source-revision mapping",
+        "Version checks are currently bypassed in the mini runtime"
+      ],
+      "role": "model_implementation",
+      "support_claims": [
+        "This exact clean commit is the owner-pinned serving source",
+        "The lab has passing TP1 structural and TP2 MXFP4/Marlin HTTP smokes through this source"
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/flashinfer-ai/flashinfer/commit/19f1a41e6b21f0c422d775e377b6fdf9a1fc9d23"
+      ],
+      "fit_status": "plausible",
+      "id": "flashinfer-0.6.14",
+      "license_spdx": "Apache-2.0",
+      "mechanisms": [
+        "SM100 fused MoE",
+        "MXFP4 weight and MXFP8 activation paths",
+        "trtllm-gen generated fused SiTU runner"
+      ],
+      "name": "FlashInfer 0.6.14",
+      "repository": "https://github.com/flashinfer-ai/flashinfer",
+      "revision": "19f1a41e6b21f0c422d775e377b6fdf9a1fc9d23",
+      "risks": [
+        "Pinned SGLang requires FlashInfer 0.6.15.post1 while the local runtime has 0.6.14",
+        "The required K3 SiTU cubin pool is absent locally",
+        "A generated private cubin cannot be accepted without exact artifact provenance"
+      ],
+      "role": "kernel_library",
+      "support_claims": [
+        "FlashInfer 0.6.14 imports in the pinned runtime",
+        "Pinned SGLang contains an explicit FlashInfer MXFP4 SiTU call path"
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/deepseek-ai/DeepGEMM/commit/559d79fb6994a58b8a15b4b93bf13ccc16edf247",
+        "https://github.com/deepseek-ai/DeepGEMM"
+      ],
+      "fit_status": "plausible",
+      "id": "deepgemm-0.1.4-post1",
+      "license_spdx": "MIT",
+      "mechanisms": [
+        "SM100 FP8 by FP4 grouped GEMM",
+        "masked grouped GEMM",
+        "MXFP8 UE8M0 scale layout",
+        "fused Mega MoE dispatch GEMMs activation and combine"
+      ],
+      "name": "DeepGEMM FP8/FP4 grouped and Mega MoE kernels",
+      "repository": "https://github.com/deepseek-ai/DeepGEMM",
+      "revision": "559d79fb6994a58b8a15b4b93bf13ccc16edf247",
+      "risks": [
+        "The installed module is not source-bound to the reviewed upstream revision",
+        "Pinned SGLang's MegaMoE SiTU path expects DeepGEMM 0.1.5.post1 or newer",
+        "A zero-token partition currently reaches a non-contiguous Tensor<16,0,256> TVM-FFI failure"
+      ],
+      "role": "kernel_library",
+      "support_claims": [
+        "The installed 0.1.4.post1 module reached the K3 grouped GEMM and masked SiTU post-quant path",
+        "Upstream documents SM100 FP8/FP4 and masked/Mega MoE interfaces"
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/triton-lang/triton/commit/7c56a5e40f7fd928dfd5c72902d5def0097db73a"
+      ],
+      "fit_status": "compatible",
+      "id": "triton-3.6",
+      "license_spdx": "MIT",
+      "mechanisms": [
+        "Marlin SiTU activation baseline",
+        "shape and stride explicit pointwise kernels",
+        "source-visible PTX generation",
+        "rapid bounded prototypes after profile evidence"
+      ],
+      "name": "OpenAI Triton 3.6",
+      "repository": "https://github.com/triton-lang/triton",
+      "revision": "7c56a5e40f7fd928dfd5c72902d5def0097db73a",
+      "risks": [
+        "Custom Triton is forbidden before measured headroom",
+        "Generated SM100 SASS and register pressure remain authoritative",
+        "Triton tanh lowering is not necessarily bit-identical to the pinned C++ JIT lane"
+      ],
+      "role": "kernel_dsl",
+      "support_claims": [
+        "Triton 3.6 is installed and the passing TP2 Marlin lane reaches a Triton SiTU cubin",
+        "The exact installed version can reproduce source-visible operator candidates"
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/NVIDIA/cutlass/commit/dcf215af68a2d08d305076c152a06f201728cd53"
+      ],
+      "fit_status": "plausible",
+      "id": "cutlass-sm100",
+      "license_spdx": "BSD-3-Clause",
+      "mechanisms": [
+        "tcgen05 block-scaled GEMM",
+        "TMA and TMEM pipelines",
+        "CuTe DSL TVM-FFI callable kernels",
+        "shape-specialized SM100 epilogues"
+      ],
+      "name": "NVIDIA CUTLASS SM100 and CuTe DSL",
+      "repository": "https://github.com/NVIDIA/cutlass",
+      "revision": "dcf215af68a2d08d305076c152a06f201728cd53",
+      "risks": [
+        "The runtime cutlass Python import currently fails despite package metadata",
+        "A GEMM-library mechanism is not a substitute for the exact SiTU activation ABI",
+        "Custom CUDA/CuTe is forbidden before a measured aggregate ceiling clears 3 percent"
+      ],
+      "role": "kernel_library",
+      "support_claims": [
+        "CUTLASS is the vendor source for SM100 tensor-core and CuTe DSL mechanisms",
+        "The installed environment records nvidia-cutlass-dsl 4.5.2 and apache-tvm-ffi 0.1.11"
+      ]
+    }
+  ],
+  "coverage": "complete",
+  "expires_at": "2026-08-18T05:07:29Z",
+  "generated_at": "2026-08-11T05:07:29Z",
+  "kind": "ane.ecosystem-snapshot",
+  "queries": [
+    "Kimi K3 SGLang SiTU situ_and_mul B200 official source",
+    "SGLang sgl-kernel Kimi K3 MXFP4 MXFP8 SiTU official source",
+    "FlashInfer Kimi K3 MXFP4 SiTU official source",
+    "DeepGEMM Kimi K3 SiTU FP8 FP4 Mega MoE official source",
+    "SM100 SiTU activation kernel CUTLASS Triton TVM-FFI grouped MoE",
+    "Kimi K3 operator benchmark independent oracle prefill decode"
+  ],
+  "schema_version": 2,
+  "target": {
+    "accelerator": "nvidia-b200",
+    "accelerator_count": 1,
+    "architecture_features": [
+      "geometry-authority=<home>",
+      "activation=situ",
+      "latent-moe",
+      "empty-expert-edge",
+      "prefill-and-decode-headline-rows",
+      "independent-oracle",
+      "sglang-mini-reachability"
+    ],
+    "hardware_features": [
+      "compute-capability=sm100",
+      "memory=183359-mib",
+      "tensor-cores=blackwell",
+      "tcgen05",
+      "tmem",
+      "tma",
+      "pdl",
+      "cuda-events",
+      "physical-gpu=0-only"
+    ],
+    "model": "moonshotai/Kimi-K3",
+    "model_revision": "9f62e4e9fffbd0a83ddd60e1c209d828994b3569",
+    "precision": "K3 production contract: MXFP4 routed-expert weights group size 32; reached DeepGEMM SiTU post-quant MXFP8 activations group size 128; independent FP32/BF16 operator oracle",
+    "runtime": "sglang-kimi-k3-pinned",
+    "runtime_revision": "8d050dd880b8d176d6fa374f8663b6ee4560dc42",
+    "software_stack": [
+      "python=3.12.3",
+      "runtime-venv=<home>",
+      "runtime-python=<home>",
+      "sglang-source=<home>",
+      "dependency-wheel-store=<home>",
+      "ANE_MODEL_DIR=unset",
+      "ANE_CONDA_ENV=unset",
+      "ANE_CAMPAIGN_GPUS=0",
+      "CUDA_VISIBLE_DEVICES=0",
+      "torch=2.11.0+cu130",
+      "torch-git=70d99e998b4955e0049d13a98d77ae1b14db1f45",
+      "cuda-runtime=13.0",
+      "driver=610.43.02",
+      "sglang=8d050dd880b8d176d6fa374f8663b6ee4560dc42",
+      "sgl-kernel=0.4.4",
+      "flashinfer-python=0.6.14",
+      "deep-gemm=0.1.4.post1",
+      "triton=3.6.0",
+      "apache-tvm-ffi=0.1.11",
+      "nvidia-cutlass-dsl=4.5.2",
+      "nvidia-nccl-cu13=2.28.9"
+    ],
+    "workload": "K3 situ-and-mul operator prefill and decode rows derived only from cited pinned-SGLang execution or reviewed upstream ABI; synchronized latency_us with at least seven interleaved samples per side"
+  }
+}

@@ -1,0 +1,77 @@
+{
+  "candidates": [
+    {
+      "evidence_urls": [
+        "https://github.com/pytorch/pytorch/tree/70d99e998b4955e0049d13a98d77ae1b14db1f45/torch",
+        "https://github.com/pytorch/pytorch/blob/70d99e998b4955e0049d13a98d77ae1b14db1f45/torch/nn/modules/conv.py"
+      ],
+      "fit_status": "compatible",
+      "id": "pytorch-inductor",
+      "license_spdx": "BSD-3-Clause",
+      "mechanisms": [
+        "fixed-shape fullgraph compilation",
+        "stock BF16 conv_transpose2d",
+        "offline algebraic weight synthesis"
+      ],
+      "name": "PyTorch 2.11 Inductor / torch.compile",
+      "repository": "https://github.com/pytorch/pytorch",
+      "revision": "70d99e998b4955e0049d13a98d77ae1b14db1f45",
+      "risks": [
+        "the tap-sum identity is exact over reals but not bit exact in BF16",
+        "stock transposed-convolution kernel selection may not recover enough of the current three-closure exposure",
+        "the fixed target is 1024px; no 2048px performance claim is admissible"
+      ],
+      "role": "compiler",
+      "support_claims": [
+        "the pinned environment exposes ConvTranspose2d and conv_transpose2d without a dependency change",
+        "the owner-supplied aligned bakeoff changes the prior missing-distinct-implementation precondition"
+      ]
+    }
+  ],
+  "coverage": "complete",
+  "expires_at": "2026-08-13T05:36:00Z",
+  "generated_at": "2026-08-06T05:36:00Z",
+  "kind": "ane.ecosystem-snapshot",
+  "queries": [
+    "owner-supplied aligned FLUX VAE bakeoff attention output projection folding",
+    "owner-supplied aligned FLUX VAE nearest 2x resize conv3x3 ConvTranspose2d tap-sum equivalence",
+    "pinned PyTorch ConvTranspose2d implementation surface"
+  ],
+  "schema_version": 2,
+  "target": {
+    "accelerator": "nvidia-b200",
+    "accelerator_count": 1,
+    "architecture_features": [
+      "conv2d",
+      "groupnorm32",
+      "silu",
+      "residual-add",
+      "nearest-upsample",
+      "single-midblock-spatial-self-attention",
+      "fixed-shape-fullgraph-compile",
+      "accepted-up3-triton-overlay",
+      "accepted-cudnn-frontend-mid-attention"
+    ],
+    "hardware_features": [
+      "compute-capability=sm100",
+      "tensor-cores=blackwell",
+      "cuda-events",
+      "cuda-graphs"
+    ],
+    "model": "FLUX.1 AutoencoderKL decoder; ModelScope AI-ModelScope/FLUX.1-dev vae",
+    "model_revision": "f5b59a26851551b67ae1fe58d32e76486e1e812def4696a4bea97f16604d40a3",
+    "precision": "bf16",
+    "runtime": "omoe-flux-vae",
+    "runtime_revision": "1aa88078b6485cd7c61a6eb1ac45f1af9b9c7b5e",
+    "software_stack": [
+      "python=3.12.13",
+      "torch=2.11.0+cu130",
+      "cuda-runtime=13.0",
+      "diffusers=0.39.0",
+      "triton=3.6.0",
+      "nvidia-cudnn-frontend=1.26.0",
+      "cudnn-backend=9.19.0"
+    ],
+    "workload": "decode-only B=1 C=16 H=128 W=128 latent to RGB 1024x1024; fixed shape; median of 5 CUDA-event vae_decode_ms"
+  }
+}

@@ -1,0 +1,95 @@
+---
+id:          native-fragment-reachability-gates-fuse
+op:          e2e.pipeline
+technique:   op-fusion
+bottleneck:  launch-bound
+hardware:    sm_100 (B200), sm_103 (B300)
+regime:      decode, batched B=16, any context (metric = graph-decode ms/step, prefill excluded)
+verdict:     ANTI
+effect:      of six merged env-gated native C-ABI ops (add-RMSNorm A/B, q/k-norm, RoPE+KV-store, bare KV-store, SwiGLU), ONLY native-swiglu is baked into the decode graph; the other five fire only in batched prefill (measured graph-decode calls: swiglu 144, others 0). A qknorm+rope_store fuse removes a real 160 KB/layer q,k write+reread (rope_store is the hottest native op, 22.5% of the fragment) but has ~0% ceiling on the decode metric because neither op is on that path.
+evidence:    python -m omoe.tools.native_fragment --reachability (per-op regime-split call counts); gate 128 PASS all-native-OFF and all-native-ON, negative control convicts both; runs/qwen3-b200-native-partial-assembly-claude-r2
+source:      runs/qwen3-b200-native-partial-assembly-claude-r2 (task/qwen3-b200-native-partial-assembly-claude-r2)
+date:        2026-07-25
+model-scope: dense-transformer, gqa
+transfer:    sm_103/GLM-5.2 2026-08-03 HELD (W13 M16/M32 leaf WIN, but actual TP8/DP8/EP8 serving routed local M1/M2 and emitted zero candidate hits; diagnostic throughput 518.5175 -> 517.9349 tok/s was not candidate evidence), sm_100/flux1-vae-b200 RE-VERIFIED (matched the full 228-launch production trace to generated symbols and upstream decoder regions before nominating the seven reachable up3 GroupNorm/SiLU/residual chains; source availability alone was not treated as metric reachability)
+preconditions: native ops wired through a backend seam that only ONE regime calls (here forward_prefill_batched); a primary metric that excludes the reaching regime (graph-decode ms/step excludes prefill); a partial-fragment harness able to split per-op dispatch counts by regime (capture vs prefill)
+failure-modes: a set env flag is NOT execution — the megakernel prelude (ANE_BP_SGL_QK_FUSE=1) bypasses the native qknorm/rope_store seams even with the flags ON; native-swiglu's seam falls back to flashinfer SILENTLY (no AOT twin), visible only as a zero CALL_COUNT; CUDA-graph replay does not re-enter Python, so count dispatches during CAPTURE, not replay
+---
+
+# Reachability, not flag state, gates an op-fusion's ceiling on a metric
+
+**The transferable move.** Before nominating an adjacent-op fusion for a target
+metric, prove — by *regime-split per-op call counts*, not by which env flags are
+set — that both ops actually execute on that metric's path. The fusion's
+zero-cost ceiling on a metric equals *(removable native↔native boundary time on
+that metric's path) / metric*. If either op is reached only by a different
+regime, that boundary time on the metric's path is **0**, and the ceiling is 0%
+no matter how expensive the op is standalone.
+
+## Why it works (mechanism)
+
+A partial-fragment harness (`omoe/tools/native_fragment.py`) assembles the six
+merged torch-free native C-ABI ops on real B=16 decode-shaped rows and, with all
+flags ON, counts each op's dispatches during (a) graph-decode **capture** and
+(b) batched **prefill**. On current Qwen3-4B tip:
+
+| native op | graph-decode calls | prefill-seam calls |
+|---|---|---|
+| swiglu | 144 | 0 |
+| qknorm / rope_store / kvstore | 0 | 144 |
+| add-RMSNorm A / B | 0 | 288 |
+
+The decode graph body (`forward_static_batched`) does q/k-norm via the SGL-fused
+megakernel or `self._norm`, RoPE via `apply_rope`, and KV-append via
+`index_copy_` — **none** routes through the `sgl_jit_ops.*` seams the native
+qknorm/rope_store/kvstore adapters intercept. Those seams live only in
+`forward_prefill_batched`. So the native ops are prefill substrate; only
+`native-swiglu` (via the MLP registry at the decode `self._swiglu` call) is on
+the graph-decode metric path — and its neighbors there are the gate_up and down
+GEMMs (external, non-native), so it has no native↔native boundary to fuse.
+
+The historical −13.7% B16-decode headroom that motivated a native fuse
+(EXPERIENCE 2026-07-17) came from *decode-path* fusions of the SGL-fused
+megakernel + combined-KV buffer + flashinfer-swiglu ([[qk-norm-rope-fusion-under-graph]],
+[[kv-write-fusion-combined-buffer]]) — a **different substrate**. The native
+C-ABI ops never inherited that decode reachability.
+
+## Steps
+
+1. Build/point a fragment harness at the merged ops; run it with all flags ON.
+2. Split call counts by regime (snapshot counters before/after capture vs before/
+   after prefill). Capture-time counts = baked into the graph = on the decode
+   metric; prefill-only counts = off it.
+3. Compute the fuse ceiling as removable native↔native boundary time **on the
+   metric's path** ÷ metric. Nominate the fuse only if ≥ the task bar.
+
+## Gotchas
+
+- **Flag ≠ execution.** Prove with counts. The megakernel selector
+  (`ANE_BP_SGL_QK_FUSE`) and the mode selector (`ANE_BP_SGL_MODE`) decide whether
+  the separate native seams fire at all; only `mode=store` reaches bare kvstore,
+  only `qk_fuse=0` reaches separate qknorm+rope_store.
+- **Priority shadowing.** With both add-RMSNorm A and B ON, A wins (seam checks A
+  first) so B shows 0 in-model — not a fallback; isolate B with A OFF.
+- **Reopen evidence.** This ANTI flips if a tip change routes the native
+  qknorm/rope_store into the *decode* graph (a native decode prelude replacing
+  the megakernel), or if the campaign retargets its primary metric to
+  prefill/TTFT latency — where the measured ~0.06 ms/layer qknorm→rope_store
+  boundary at B=16 (and larger at prefill token counts) IS exposed.
+
+## Transfer: GLM-5.2 on B300
+
+The same mechanism held on a different model, architecture, and integration
+seam. A DeepGEMM W13 BM128→BM32 candidate passed production-ABI correctness
+and won its isolated M16/M32 portfolio: W13 p50 improved 8.2501%, the graph
+containing region improved 5.8934%, and NCU duration improved 13.9235%.
+
+The checkpoint-backed TP8/DP8/EP8 server did not execute that portfolio. Its
+actual per-rank local token bucket was M1/M2, while the candidate registry and
+ABI admitted only M16/M32. Server logs emitted `moe_no_spec` for M1/M2 and
+zero `moe_masked/block_m32` hits. The near-flat diagnostic throughput is not a
+candidate A/B because candidate code never ran. The result strengthens the
+recipe: **record actual distributed local shapes and path hits before treating
+global batch as the kernel's M or spending a profiler budget on the leaf.**
+
+Evidence: `runs/glm52-b300-local-retrospective-20260809/RESULT.md`.

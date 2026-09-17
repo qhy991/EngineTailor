@@ -1,0 +1,109 @@
+---
+id:          compile-fusion-of-parity-mandated-seams
+op:          rmsnorm+rope
+technique:   graph-compile-fusion
+bottleneck:  launch-bound
+hardware:    applegpu_g13s (Apple M1 Pro, 14-core GPU, Metal 4)
+regime:      decode, B=1, prompt=512 output=128, max-context=2048
+verdict:     WIN
+effect:      1748 -> 1071 non-view graph primitives per decode token (-677, -38.7%); product A/B median block B/A 0.874252 (-12.575%); re-proved on the flipped default at 15.181060 -> 13.147868 ms/token (-13.393%) with the reverse-direction A/B at 1.154501 (+15.450%); costs +177.80 MiB peak (2.1470 -> 2.3206 GiB, 19.60% of the recommended working set)
+evidence:    GATE PASS with the anchor UNMOVED — teacher-forced 126/128 = 98.438%, sequential B=4 63/64 = 98.438%, split-prefill 2/2, Paris — negative control convicted 0/128 and 0/64; independent supervisor verify ALL GREEN; merged e718f0f, record 5488c48
+source:      runs/mlx-compile-parity-seams, runs/mlx-compile-seams-default, runs/mlx-compile-seams-extend
+date:        2026-07-25
+model-scope: dense-transformer, gqa
+preconditions: a cross-backend parity seam replaced a fused vendor kernel with an explicit elementwise chain; the decode step is dispatch-bound (measure per-kernel dispatch cost and the elementwise share FIRST); the framework has a graph compiler that preserves the op order it is given; the seam runs on fixed shapes at decode
+failure-modes: reverting to the native fused kernel instead of compiling the explicit chain (re-breaks the parity the seam exists to protect); reordering a cast to enable a fusion; assuming every surviving elementwise op is fusable, OR treating a measured barrier as impassable (one CSE barrier here was later defeated); compiling across a shape that changes per step, which thrashes recompilation; claiming e2e proportional to the launch-count cut
+---
+
+## Mechanism
+
+Cross-backend numerical parity work replaces a vendor's *fused* kernel with an
+explicit operation sequence matching a reference's cast and ordering seams. On
+this target that is what repaired sequential B=4 from 62/64 FAIL to 63/64 PASS
+(`cross-backend-norm-rope-cast-parity`), and memoizing the position-only tables
+then recovered the host recompute (`parity-seam-table-memoization`).
+
+Neither of those touched the **kernel count**. The parity seam's standing cost
+is that one fused launch became a dozen tiny elementwise launches, and on a
+dispatch-bound step that is nearly pure overhead. Measured here before any code
+was written: a decode token issued **1748** non-view graph primitives, **1353**
+of them tiny elementwise ops (`Multiply` 451, `AsType` 226, `Add` 225, `Square`
+113, `Sum` 113, `Rsqrt` 113, `Negative` 56, `Full` 56), at a measured
+**2.963 µs** per dependent-chain dispatch (R² 0.9998) — **4.009 ms = 26.0%** of
+a 15.427 ms/token step, against a bytes floor of 6.619 ms/token.
+
+**The lever is the graph compiler, not the native fused kernel.** Reverting to
+the vendor's fused RMSNorm/RoPE would re-break the parity that the seam exists
+to protect — it is a recorded loser, not a shortcut. A graph compiler fuses
+*the ops you give it, in the order you give them*, so the oracle's cast order
+survives the fusion. That is what makes this safe to apply to a seam whose whole
+purpose is parity, and it is why the gate counts came back **identical**
+(126/128, 63/64, 2/2, Paris), not merely above threshold.
+
+Existence proof to look for before building: the same graph already contained
+**28 compiled primitives** (mlx-lm's own SwiGLU), which shows the compiler
+collapses a compiled subgraph into a single primitive on this device.
+
+## Why it is worth measuring the dispatch cost first
+
+The dispatch-cost model turned out to be predictive to **2.3%**: 677 kernels
+removed × 2.963 µs = 2.006 ms predicted, against 1.960 ms measured. A model that
+accurate is a genuine falsifier — it lets you size the lever before building it,
+and it makes a later divergence a signal rather than noise.
+
+It also sets the floor. Dispatch-cutting can never go below the bytes floor, and
+each cut makes the remaining dispatch share a smaller fraction of a smaller step
+(G7 sub-linearity). Here the step went 15.427 → 13.148 ms while the 6.619 ms
+bytes floor went from 42.9% to **50.3%** of it — after one pass, bytes became the
+majority term and the lever class changed.
+
+## Where it saturates — measure, do not extrapolate
+
+The obvious follow-up ("fuse the rest") was measured and **stopped without
+building a candidate**. Of the 451 elementwise ops surviving the first pass, **339 were measured as
+pinned behind the compiler's reduction and CSE fusion barriers** *by the method
+that census used*, leaving only **84–112 kernels = 1.83–2.52%** — against a naive
+projection of ~15% that simply subtracted counts. A later task defeated one of
+those barriers and recovered a 5.73% bucket, so read that 339 as a result about
+an approach, not a limit of the compiler.
+
+Two traps, both worth stating plainly:
+
+1. **The first-pass cut is reported in *total* primitives, not elementwise
+   ones.** Subtracting it from the elementwise census overestimates what remains.
+2. **Presence is not fusability — but "pinned" is a claim about your approach,
+   not about the compiler.** A kernel census counts what exists, not what the
+   compiler is permitted to merge; reductions and CSE boundaries do pin ops in
+   place. **However**, a later task on this same target *defeated* a CSE barrier
+   that an earlier one had measured as impassable, clearing a 5.73% bucket the
+   first census had written off. Report a barrier as "not passable by the method
+   I tried", never as a property of the compiler — and re-test it when the lane
+   changes.
+
+Make the re-census a gate that can end the follow-up task before any code is
+written. Here it cost one cheap measurement instead of a built-and-benchmarked
+candidate.
+
+**And when a census does clear the gate, expect the e2e to come in well under
+it.** The one bucket that cleared (5.73% of kernels, measured after defeating the
+CSE barrier) was built, removed exactly the modelled 225 kernels bit-identically
+— and delivered **~3.7% e2e, a 65% realisation**. That is floor G7 (launch-count
+cuts are sub-linear) confirmed a third time on this target, and it is why a
+census figure is an upper bound on the lever, never an estimate of it.
+
+## Cost
+
+Compiled graphs hold buffers: peak memory rose **+177.80 MiB** (2.1470 →
+2.3206 GiB, 19.60% of the recommended working set). No gate or latency guardrail
+moved. On a 16 GiB unified-memory box that traded well for −13.4%, but it is a
+real cost and belongs in the RESULT rather than in a footnote — on a tighter
+memory budget it could be the deciding term.
+
+## Applicability
+
+Transfers to any target where a correctness-mandated seam rewrite traded fused
+kernels for elementwise chains **and** the step is dispatch-bound. Check in this
+order: (1) measure per-dispatch cost and the elementwise share; (2) confirm the
+compiler preserves op order; (3) confirm decode shapes are fixed so the compiled
+function specialises once; (4) size the fusable — not merely the present —
+bucket. If the step is already bytes-bound, skip this and go after bytes.

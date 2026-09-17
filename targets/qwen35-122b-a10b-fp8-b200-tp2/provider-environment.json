@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "kind": "omoe.provider-environment-gate",
+  "provider": "sglang",
+  "python": "<home>",
+  "source_root": "<home>",
+  "source_commit": "2a51dee179cb3ebde8cf54185017eba65217203a",
+  "model_root": "<home>",
+  "model_files": {
+    "config.json": "008eaf274520a2bacb88cecce50988685f4887643c8bc760514dac2c54f4cca9",
+    "model.safetensors.index.json": "bd24760f446be23cbae265215375ce0f08cec6c2be00149931631b3981f59d23"
+  },
+  "distributions": {
+    "flashinfer-python": "0.6.14",
+    "nvidia-nccl-cu13": "2.28.9",
+    "sgl-deep-gemm": "0.1.4.post1",
+    "sglang-kernel": "0.4.4",
+    "torch": "2.11.0",
+    "transformers": "5.12.1",
+    "triton": "3.6.0"
+  },
+  "torch_cuda": "13.0",
+  "physical_gpu_ids": [0, 1],
+  "accelerator_name": "NVIDIA B200",
+  "minimum_memory_mib": 180000,
+  "nvidia_smi": "/usr/bin/nvidia-smi"
+}

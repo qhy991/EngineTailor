@@ -1,0 +1,106 @@
+{
+  "decisions": [
+    {
+      "candidate_id": "triton",
+      "evidence": [
+        {
+          "path": "review.mk-islands-20260806.md",
+          "sha256": "10a41bbc66eb80c4db8bfe99ea2ab6cad18d058a8452ee1fcd08f653f703051b"
+        }
+      ],
+      "reason": "Persistent 148-CTA matvec islands for Down/o_proj; specialization gain must beat the measured boundary account.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "cutlass",
+      "evidence": [
+        {
+          "path": "review.mk-islands-20260806.md",
+          "sha256": "10a41bbc66eb80c4db8bfe99ea2ab6cad18d058a8452ee1fcd08f653f703051b"
+        }
+      ],
+      "reason": "SM100 alternative for the same matvec islands; distinct bounded implementation only.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "flashinfer",
+      "evidence": [
+        {
+          "path": "review.mk-islands-20260806.md",
+          "sha256": "10a41bbc66eb80c4db8bfe99ea2ab6cad18d058a8452ee1fcd08f653f703051b"
+        }
+      ],
+      "reason": "Deferred: short-context attention is ~2% of decode wall (qwen3-4b swap REJECTED prior); needs long-context evidence plus graph-capture legality proof.",
+      "status": "deferred"
+    },
+    {
+      "candidate_id": "hazyresearch-megakernels",
+      "evidence": [
+        {
+          "path": "review.mk-islands-20260806.md",
+          "sha256": "10a41bbc66eb80c4db8bfe99ea2ab6cad18d058a8452ee1fcd08f653f703051b"
+        }
+      ],
+      "reason": "Read-only design reference (instruction/page architecture); never editable optimization source.",
+      "status": "rejected"
+    },
+    {
+      "candidate_id": "pytorch",
+      "evidence": [
+        {
+          "path": "review.mk-islands-20260806.md",
+          "sha256": "10a41bbc66eb80c4db8bfe99ea2ab6cad18d058a8452ee1fcd08f653f703051b"
+        }
+      ],
+      "reason": "Glue layer plus lm_head GEMV baseline; every new island boundary is priced (~1.3us + drain) in the task's boundary account.",
+      "status": "admitted_for_trial"
+    }
+  ],
+  "kind": "ane.optimization-intake",
+  "reviewed_at": "2026-08-06T08:40:00Z",
+  "schema_version": 1,
+  "snapshots": [
+    {
+      "path": "broad.mk-islands-20260806.json",
+      "sha256": "3ae94c68164bffc261b2059d334d29a4cf21d0d678cc958180f17cd926ebf138",
+      "stage": "broad"
+    },
+    {
+      "path": "focused.mk-islands-20260806.json",
+      "sha256": "91e145894361cfc5bf0cd8cb2c44b0bdb391928877fab288ee3424c44d446a0f",
+      "stage": "focused"
+    }
+  ],
+  "target": {
+    "accelerator": "nvidia-b200",
+    "accelerator_count": 1,
+    "architecture_features": [
+      "decode-megakernel",
+      "gated-dual-tmem",
+      "shared-page-weight-pipeline",
+      "gqa-4",
+      "matvec-b1",
+      "148-cta-persistent",
+      "layer-op-dependency-counters"
+    ],
+    "hardware_features": [
+      "compute-capability=sm100",
+      "tensor-cores=blackwell",
+      "tcgen05",
+      "cuda-events",
+      "cuda-graphs"
+    ],
+    "model": "Llama-3.1-8B-Instruct (local checkpoint)",
+    "model_revision": "/mnt/OS-oKqEXySb<repo>/models/Llama-3.1-8B-Instruct",
+    "precision": "bf16",
+    "runtime": "omoe-llama-megakernel",
+    "runtime_revision": "070022f972f5d0cec1774f2d582ac73ccab5280d",
+    "software_stack": [
+      "python=3.12.13",
+      "torch=2.11.0+cu130",
+      "cuda-runtime=13.0",
+      "triton=3.6.0"
+    ],
+    "workload": "decode-only B=1 per-token full-forward; graph-authority CUDA-event ms/token; reference baseline 3.4928 ms"
+  }
+}

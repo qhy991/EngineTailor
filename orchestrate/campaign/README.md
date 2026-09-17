@@ -1,0 +1,528 @@
+# orchestrate/campaign/ — Codex Goal-managed campaign orchestrator (outer loop)
+
+ANE is per-task self-driving: `spawn.sh` → worker Codex Goal mode in a
+worktree → `RESULT.md` → independent verification. This package adds the
+**missing outer loop**: a long-lived **manager Codex `/goal`** that plans a
+campaign and dispatches workers, and a deterministic **supervisor** (no LLM)
+that collects compact events, runs independent verification, integrates
+eligible source into one target campaign lane, and archives every outcome on
+`main` — with the human out of the routine decision path.
+
+```
+Human
+  └─ target id + OBJECTIVE.md + optimization floor + a budget
+        │
+        ▼
+base@immutable → campaign/<name> (one fixed model/hardware/workload)
+        │
+        ▼
+Campaign loop daemon (`ane-loop-<name>`)
+  ├─ keeps manager + supervisor sessions present while campaign is non-terminal
+  └─ requires observed Codex `/goal` state for manager and worker launch
+        │
+        ▼
+Manager Codex `/goal`  (tmux: ane-mgr-<name>, long-lived, owns planning)
+  ├─ writes campaigns/<name>/PLAN.md and tasks/<slug>.md
+  ├─ reads one compact deterministic `status --manager-json` projection
+  ├─ dispatch-many --slug a --slug b ... (atomic parallel fan-out)
+  └─ reads compact events + advisory memory notes + cited evidence
+        │
+        ▼
+orchestrate/spawn.sh  →  worker Codex/Claude (ane-<slug>, isolated worktree)
+        │
+        ▼
+Supervisor daemon  (deterministic; no LLM)
+  ├─ poll RESULT.md / TASK-DONE + expose waiting_reason
+  ├─ handoff.py → reject committed RESULT/runs before expensive verify
+  ├─ collect.py → canonical compact events/<id>.json + rebuilt events.jsonl view
+  ├─ verify.sh  (guard + smoke + gate + negative control)
+  ├─ memory_hook.py → advisory evidence/reflection note (no recommendation)
+  ├─ merge.py   (§3b: integrate to campaign lane / archive on main / escalate)
+  └─ notify.py  → one short tmux line to the manager
+```
+
+**Hard rule:** the manager decides *what to try next*; scripts enforce the
+fixed target identity, immutable substrate/dispatch commits, GPU locks,
+worktrees, timeouts, the gate, destination ownership, cleanup, and git hygiene.
+The complete branch contract is
+[docs/TARGET-LIFECYCLE.md](../../docs/TARGET-LIFECYCLE.md).
+
+## Human SOP — how to start (anti dual-controller)
+
+**One human ↔ campaign channel: `ane-mgr-<name>`.** Do not keep a second
+long-lived Codex/Claude that also dispatches, hand-runs `verify.sh`, or edits
+PLAN/BACKLOG in parallel with the manager (that is how bootstrap agents become
+a second Manager).
+
+| Who | Does | Does not |
+|---|---|---|
+| **Human** | OBJECTIVE + budget; rare overrides via mgr attach / `cli notify` | Spawn workers by hand; treat Cursor/bootstrap chat as Manager |
+| **Manager** (`ane-mgr-<name>`) | PLAN, `dispatch`, react to compact events | Open worker transcripts |
+| **Supervisor** (`ane-sup-<name>`) | collect → verify → merge → notify | Plan or dispatch |
+| **Worker** (`ane-<slug>`) | One TASK → RESULT / TASK-DONE | Self-extend into the next TASK |
+| **Bootstrap agent** (optional) | Run the commands below once | Stay resident after mgr/sup are up |
+
+```bash
+cd /path/to/Agents-Native-Engine
+# optional Phase-0 pin
+# python scripts/probe_vendor_env.py --require --out runs/<name>/vendor-env.md
+
+# 1) init from objective + floor
+python -m orchestrate.campaign.cli init \
+  --name <name> \
+  --target-id <stable-model-hardware-workload-id> \
+  --objective campaigns/templates/OBJECTIVE.<...>.md \
+  --floor docs/OPTIMIZATION-FLOOR-checklist.md \
+  --substrate-ref base
+
+# The default lifecycle is:
+# base@pinned -> campaign/<name> -> task/<slug>
+#             -> final promotion -> target/<target-id>.
+# Existing campaign branches require an audited --resume-integration.
+
+# New campaigns default to generic ecosystem policy v1. If a canonical intake
+# already exists, add --optimization-intake targets/<target>/ecosystem/intake.json.
+# Otherwise the manager's first action is broad retrieval + explicit review,
+# followed by:
+# python -m orchestrate.campaign.cli register-intake --name <name> \
+#   --path targets/<target>/ecosystem/intake.json --sha256 <digest>
+
+# 2) start the one durable control-plane loop: manager + supervisor together.
+# Campaign loop requires Codex /goal for manager and all workers.
+export ANE_MANAGER=codex
+export ANE_MANAGER_MODEL=gpt-5.6-sol
+export ANE_MANAGER_EFFORT=ultra
+# Workers follow ANE_CAMPAIGN_WORKER* (default: same backend as manager)
+export ANE_CAMPAIGN_WORKER=codex
+export ANE_CAMPAIGN_WORKER_MODEL=gpt-5.6-sol
+export ANE_CAMPAIGN_WORKER_EFFORT=ultra
+export ANE_CODEX_FAST=0                 # non-fast unless explicitly changed
+export ANE_MODEL_DIR=...                  # model weights if not default
+bash orchestrate/campaign/loop_start.sh <name>
+
+# 3) talk only to the manager
+# tmux target normalizes dots in <name> to underscores.
+tmux attach -t ane-mgr-<name>
+# or: python -m orchestrate.campaign.cli notify --name <name> --message '...'
+
+# Manual dispatch (inherits $ANE_CAMPAIGN_WORKER* from manager shell, or flags):
+# python -m orchestrate.campaign.cli dispatch --name <name> --slug <slug> \
+#   --worker codex --model gpt-5.6-sol --effort ultra
+
+# Parallel fan-out for independent, same-phase tasks:
+# python -m orchestrate.campaign.cli dispatch-many --name <name> \
+#   --slug <slug-a> --slug <slug-b> --slug <slug-c>
+
+# status anytime (read-only OK from anywhere)
+python -m orchestrate.campaign.cli status --name <name>
+# compact per-turn manager Interface (obligations + legal operations only)
+python -m orchestrate.campaign.cli status --name <name> --manager-json
+```
+
+After step 2: **stop any bootstrap Codex/Cursor agent** that was only used to
+type these commands. Mid-campaign GPU contamination: notify the **manager** to
+abandon the lease and re-dispatch (let `lease()` pick a free GPU) — do not open
+a second planner.
+
+One-shot tasks without a campaign still use `orchestrate/spawn.sh` — they will
+**not** self-continue; continuous optimization requires this outer loop. The
+loop is a durable shell monitor, not an assumption that a `/loop` slash command
+exists. It restarts a missing manager from campaign artifacts and makes the
+manager's `/goal` completion condition the campaign terminal state.
+
+`loop_start.sh` owns the supervisor in normal operation. Invoke
+`cli supervisor --once` only for bounded debugging or test passes; a
+stand-alone supervisor deliberately does not plan or dispatch.
+
+## Files
+
+| File | Role |
+|---|---|
+| `cli.py` | campaign lifecycle and control commands, including `cleanup-task`, `promote-target`, and `publish-target` |
+| `state.py` | load/save `campaign_state.json` (atomic; the source of truth) |
+| `iteration.py` | compact read-only manager projection + dispatch/dependency blockers; no planning policy |
+| `lifecycle.py` | target identity, immutable substrate pin, campaign branch/worktree, and destination checks |
+| `events.py` | canonical immutable `events/*.json`; atomically rebuilt `events.jsonl` projection; one-line render |
+| `memory_hook.py` | best-effort campaign-start / post-verify evidence reminders; never plans or gates |
+| `collect.py` | `RESULT.md` → compact summary (front-matter + body fallback) |
+| `dispatch.py` | GPU lease + compose TASK (+ WORKER_ADDENDUM) + wrap `spawn.sh` |
+| `commit_pin.py` | cross-check trusted base/candidate commits and task snapshots |
+| `handoff.py` | one shared worker/orchestrator artifact boundary + clean-input policy |
+| `worker_handoff.py` | worker-side final preflight before printing `TASK-DONE` |
+| `merge.py` | §3b policy + target-lane integration + main provenance + post-integration smoke/revert |
+| `cleanup.py` | archive/ref/worktree-bound safe deletion of terminal task branches |
+| `promotion.py` | final qualification check + bounded campaign-delta promotion + base refresh |
+| `target_publish.py` | manifest-bound orphan target tree + structural validation + atomic ref update |
+| `supervisor.py` | poll loop: collect → verify → merge → notify → stop rules |
+| `notify.py` | `tmux send-keys` one short event line to `ane-mgr-<name>` |
+| `gpu.py` | lease/release over `/tmp/ane-b200-gpu-{0..3}.lock` |
+| `loop.sh` | durable manager/supervisor reconciliation while campaign is non-terminal |
+| `loop_start.sh` | start `loop.sh` in `ane-loop-<name>` with the launch env pinned |
+| `manager_start.sh` | launch the manager (Codex default / Claude) in tmux |
+| `templates/MANAGER.md` | manager system prompt (isolation + merge + vendor rules) |
+| `templates/WORKER_ADDENDUM.md` | appended to every TASK: verdict contract, vendor rights, RESULT front-matter |
+| `templates/AUDITOR.md` | optional independent auditor prompt |
+| `templates/event.schema.json` | compact-event shape |
+| `templates/RESULT.schema.md` | required RESULT front-matter + semantics |
+
+Reused (not replaced): `orchestrate/spawn.sh`, `verify.sh`, `archive.sh`,
+`guard.py`, `watch.sh`.
+
+## Auto-merge policy (deterministic — TASK §3b)
+
+`merge.py` runs **only after `verify.sh` is ALL GREEN** (guard → smoke → gate →
+negative control). It parses RESULT front-matter (`verdict`, `default_on`,
+`win_bar_met`, `strategic_merge`, `regressions`) and applies:
+
+| RESULT | Action |
+|---|---|
+| **WIN** + `default_on=true` + recomputed numeric bar + L2/L3 + no guardrail regression | pre-archive → integrate source into campaign lane → smoke → commit provenance on main → safe cleanup |
+| **ENABLE** + gate PASS + no tip regression + `strategic_merge=true` | **integrate** a task-qualified stable paired positive gain below the optional major-WIN bar, or durable substrate such as an env-gated fuse/vendor hook |
+| **STOP** (env-gated OFF, no default change) | archive RESULT/diff; tip defaults unchanged |
+| **FAIL** / verify red | no merge; archive |
+| WIN claimed but missing paired A/B or win bar | treated as STOP / evidence-insufficient; no merge |
+| WIN + guardrail regression | **escalate** (human) |
+
+Integration mechanics:
+
+- A compatibility-named global flock `/tmp/ane-main-merge.lock` serializes
+  source integration and `main` provenance writes across campaigns.
+- Dispatch records the full `base_commit`, SHA-256 pins and trusted snapshots
+  for `TASK.md` / `.task-contract.json`, and an allowlisted verifier
+  environment in campaign state. The worker-owned `.task-base` is only a
+  witness and must equal that state pin.
+- Completion stops the worker session without releasing its GPU reservation,
+  then pins one full `candidate_commit`. Independent verification and merge
+  both reject legacy records without these pins or any later HEAD/branch,
+  task, or compiled-contract movement.
+- The branch archive is captured against its `.task-base` SHA **before** the
+  source destination moves, so `diff.patch` cannot collapse after integration.
+- Lifecycle v1 source is sanitized and squash-committed to the campaign's
+  persistent clean integration worktree. Legacy-v0 campaigns retain the old
+  `main` destination. A conflict aborts and escalates; it is never forced.
+- After integration, `python -m omoe.smoke` runs on the exact destination. On
+  failure the exact new commit is reverted and the task escalates.
+- The staged archive and `EXPERIENCE.md` are committed separately on `main` as
+  provenance. Terminal cleanup deletes a task worktree/ref only after archive,
+  candidate, branch, and residue checks all pass.
+
+**ENABLE is first-class substrate, not a loophole.** It still requires gate
+PASS, smoke PASS, no oracle edits, and no tip regression beyond the documented
+noise threshold. The manager evaluates whether and when a consumer experiment
+is justified and records that reasoning in the campaign plan.
+
+## Vendor / dependency source edits (explicitly allowed — TASK §3c)
+
+First-class, not a last resort. Workers and the manager may **patch DeepGEMM /
+FlashInfer / sgl-kernel / Triton** and similar tip-path libraries when
+measurement shows the installed binary/API leaves headroom or blocks a correct
+fuse. Prefer a vendored/editable pin under repo control; record the exact
+package + commit/hash in RESULT. Upstream PR is optional — **the ANE merge does
+not wait on upstream.** The guard (`guard.py`) allows vendor trees; the only
+forbidden surface is the omoe **oracle / gate / harness** semantics. This is
+encoded in `templates/MANAGER.md` and `templates/WORKER_ADDENDUM.md` so every
+spawned TASK inherits it.
+
+## GPU leasing
+
+A GPU is *free* when it has neither an atomic cross-campaign `.reserve`
+sidecar nor a live external `flock`. `spawn.sh` holds the per-GPU flock for the
+worker tmux shell's lifetime and explicitly exports `CUDA_VISIBLE_DEVICES`.
+At completion the supervisor pins the candidate, stops that shell, retains the
+reservation, and acquires the same device flock around verification. It checks
+commit, task/contract hashes, and worktree cleanliness before and after the
+gate. Merge, archive, escalation, spawn failure, and timeout paths release the
+reservation. Dry-run dispatch is non-mutating.
+
+Campaign state mutations are serialized with `campaigns/<name>/.state.lock`,
+so a manager dispatch cannot overwrite a concurrent supervisor update.
+
+`dispatch-many` validates the whole batch and records all `queued` workers
+under that lock, then releases it before invoking `spawn.sh` concurrently.
+This removes TUI startup from the campaign-state critical section. If any
+contract, budget slot, or GPU lease is unavailable, no worker in the batch is
+launched. Once spawning begins, one launch can fail without cancelling its
+siblings; every outcome is recorded separately.
+
+On a one-device Mac, parallel agent work does not create parallel Metal
+hardware. Export one shared lock before starting the manager, for example
+`ANE_ACCELERATOR_LOCK=/tmp/ane-m1pro-metal.lock`, and prefix each TASK's exact
+benchmark/gate commands with `flock /tmp/ane-m1pro-metal.lock ...`. Workers can
+then implement concurrently while measurements serialize. The supervisor
+persists the lock with each task and automatically uses it for independent
+gates. Without that command lock, use `max_parallel_workers: 1`.
+
+## Budget, replanning, and scientific completion
+
+`campaign_state.json.budget`:
+
+- `max_parallel_workers` — dispatch refuses beyond this (not an error).
+- `max_tasks` — hard cap on dispatches; v1 campaign exhaustion becomes
+  `stopped_incomplete` when coverage is open.
+- `max_wall_hours` — campaign wall; v1 exhaustion becomes
+  `stopped_incomplete`, never scientific completion.
+- `min_e2e_gain` — the optional major-WIN bar the manager plans against
+  (default 0.05). It does not block a verified `ENABLE` admitted by the task's
+  explicit stable-gain or strategic-substrate rule.
+- `max_consecutive_stops` — N consecutive STOP/FAIL or rejected ENABLE →
+  v1 status `replan_required`; a verified merged WIN/ENABLE resets the
+  sequence. The manager documents a new profile/memory-based plan and runs
+  `resume-replan --reason ... --evidence-path ...`.
+- `worker_timeout_hours` (default 8) — a worker with no `RESULT.md` past this →
+  `worker_timeout` event, task failed.
+- `auto_merge` — ON by default. When false, a green merge-eligible task stops
+  in terminal `verified` state for an explicit `cli merge`.
+
+## Dispatch preflight and phases
+
+Campaign dispatch fails closed unless TASK front matter declares the current
+`campaign_phase`, `campaign_cell_status: OPEN`, an `ELIGIBLE` backlog item, a
+filled budget/headroom citation, an explicit acceptance rule (for example a
+stable paired positive-gain anchor or a numeric/external SLA), the
+model/precision gate, an exact current checklist `floor_item`, existing
+`recipe_ids`, a registered active `direction_id`, and
+`direction_policy_version: 1`. Ecosystem policy v1 additionally requires the
+exact registered `optimization_intake_path`/`optimization_intake_sha256`,
+`ecosystem_policy_version: 1`, and admitted `ecosystem_candidate_ids` (or
+explicit `none`). This is the common pre-campaign retrieval boundary for every
+runtime, not an SGLang-only step. New tasks use
+`task_contract_version: 1` (or `2` to also declare the source-change scope and
+integration policy); either version pins the model/hardware/workload, exact
+benchmark and gate commands, metric direction, and repeats.
+
+Lifecycle-v1 campaigns additionally require `lifecycle_policy_version: 1` and
+the campaign's exact `target_id`. The first task binds the full
+model/hardware/workload tuple; every later task must match it. Dispatch resolves
+the campaign integration ref to one immutable commit and `spawn.sh` refuses a
+reused worktree from a different base. New campaigns use lifecycle v1 by
+default. `--lifecycle-policy legacy-main` is compatibility-only; historical v0
+state remains readable and is never silently migrated.
+
+Campaigns created before commit/task pinning remain readable, but their active
+task records are deliberately not grandfathered into verification or merge.
+They emit an explicit provenance escalation and must be re-dispatched so the
+orchestrator—not a worker-owned file—can establish the trust anchors.
+
+Before leaving a phase, record an existing repository artifact. A skip also
+requires the concrete incompatibility mechanism:
+
+```bash
+python -m orchestrate.campaign.cli record-floor --name <campaign> \
+  --status complete --evidence-path runs/<slug>/RESULT.md
+python -m orchestrate.campaign.cli advance-phase --name <campaign>
+```
+
+Campaigns whose `phase_index` predates this ledger must backfill each earlier
+phase with its existing run/PLAN evidence before their next dispatch; phase
+index alone is deliberately not grandfathered as proof.
+
+Search directions are separate from task verdicts:
+
+```bash
+python -m orchestrate.campaign.cli set-direction --name <campaign> \
+  --id cuda-graph --status in_progress --origin experience \
+  --reason 'Phase 1 floor'
+
+# Register prerequisites first. A terminal tested/justified-skip disposition
+# satisfies the edge; active, parked, blocked, or missing prerequisites do not.
+python -m orchestrate.campaign.cli set-direction --name <campaign> \
+  --id cuda-graph-replay --status todo --origin experience \
+  --depends-on cuda-graph --reason 'consume the completed capture probe'
+
+# Implementation trouble: returnable only with a trigger + new evidence.
+python -m orchestrate.campaign.cli set-direction --name <campaign> \
+  --id cuda-graph --status parked --origin experience \
+  --reason 'capture never replayed' \
+  --reopen-trigger 'instrumentation identifies why replay stays at zero'
+
+# Direction-level rejection: mechanism and cited artifact are mandatory.
+python -m orchestrate.campaign.cli set-direction --name <campaign> \
+  --id continuous-batch --status abandoned --origin experience \
+  --reason 'incompatible with the fixed workload' \
+  --reason-code PRECONDITION_FALSE \
+  --mechanism 'objective fixes batch=1, so batching cannot raise active rows' \
+  --evidence-path campaigns/<campaign>/OBJECTIVE.md
+```
+
+New campaigns snapshot every `recipes/INDEX.md` entry into
+`direction_manifest.json`. This is an accounting inventory, not a forced
+execution order:
+
+```bash
+python -m orchestrate.campaign.cli sync-memory --name <campaign>
+
+# A relevant prior must link to a registered direction.
+python -m orchestrate.campaign.cli classify-memory --name <campaign> \
+  --id prefill-bucket-graph-capture --status relevant \
+  --reason-code PRECONDITION_MATCH \
+  --reason 'fixed prompt buckets match this target; evaluate the mechanism' \
+  --direction-id prefill-graph \
+  --evidence-path recipes/prefill-bucket-graph-capture.md
+
+# A non-adoption is legal only with an explicit mechanism/evidence class.
+python -m orchestrate.campaign.cli classify-memory --name <campaign> \
+  --id attention-decode-kernel-swap --status not_applicable \
+  --reason-code TARGET_MISMATCH \
+  --reason 'recipe targets short-context B=1 decode, objective is fixed prefill' \
+  --evidence-path campaigns/<campaign>/OBJECTIVE.md
+```
+
+The manager retains a discovery queue. A profile/source/composition direction
+can be registered even when no recipe covers it:
+
+```bash
+python -m orchestrate.campaign.cli set-direction --name <campaign> \
+  --id native-gqa-attention --status eligible \
+  --origin manager_profile_hypothesis \
+  --reason 'current residual profile exposes repeated KV materialization' \
+  --hypothesis 'consume two KV heads directly and clear the 5% e2e bar' \
+  --falsifier 'paired A/B saves less than the registered bar' \
+  --headroom-citation runs/<profile>/role-times.json
+```
+
+Such a v1 TASK may declare `recipe_ids: none`; historical/recipe directions
+may not silently omit their recipes. Every v1 RESULT binds
+`direction_outcome`, `direction_reason_code`, reason, and existing evidence to
+the dispatch-time direction snapshot. The supervisor applies the conclusion
+only after independent verification and archive.
+
+Scientific completion is a coverage gate:
+
+```bash
+python -m orchestrate.campaign.cli close-frontier --name <campaign> \
+  --summary 'final accepted-state profile has no uncovered material lever' \
+  --evidence-path runs/<final-profile>/profile.json
+```
+
+The command refuses while any memory item is unassessed, any registered
+direction is active/PARKED/BLOCKED, any task is active, or the manifest
+snapshot is stale. Passing sets `complete` or `complete_with_skips`; a new
+direction or changed recipe invalidates the certificate.
+
+Existing campaigns remain v0 by default so in-flight TASK/RESULT contracts do
+not change underneath workers. A quiescent campaign can opt in explicitly:
+
+```bash
+python -m orchestrate.campaign.cli migrate-direction-policy \
+  --name <campaign> --reason 'adopt audited coverage termination' \
+  --evidence-path campaigns/<campaign>/PLAN.md
+```
+
+Migration snapshots current recipes and reopens ambiguous legacy
+`done`/`abandoned` direction labels as `unassessed`; they need v1
+reason-code/evidence backfill before closure.
+
+`RESULT.md` must classify every TASK recipe id in the structured
+`recipe_outcomes` field. Worker handoff and the supervisor both check the exact
+set before spending time on independent verification.
+
+The supervisor waits for the literal `TASK-DONE` marker; merely creating a
+partial `RESULT.md` no longer starts verification. `cli status` exposes the
+current `waiting_reason` (missing report, bad marker/identity, uncommitted
+source, committed runtime artifact, worker-stop failure, or busy leased GPU).
+
+The final handoff has one ownership rule: source/tests/recipes belong in the
+candidate worker commit; a read-only measurement keeps the dispatch-base HEAD;
+root `RESULT.md` and `runs/**` remain untracked. The worker runs
+`python -m orchestrate.campaign.worker_handoff --slug <slug>` before announcing
+completion. `archive.sh` later copies root task/report files plus the complete
+worktree `runs/<slug>/` tree into `runs/<slug>/evidence/` (symlinks rejected,
+subject to the retention and size contract in `runs/README.md`).
+
+## Model- and precision-aware verification
+
+TASK/RESULT front matter selects `gate_module` and `precision`. FP8 requires
+`fp8_baseline_attr` and independent verification runs the precision-matched
+dual gate plus its negative control. Unregistered `model_*.py`, model loaders,
+and run/gate judges are guard violations until the owner adds them as trusted
+infrastructure. Independent verify also promotes model-module review warnings
+(including `__init__` edits that can feed the oracle) to hard failures; such
+changes require an owner-reviewed infrastructure landing before optimization
+branches may build on them.
+
+For legacy campaigns the supervisor retains the historical `done` behavior.
+For v1 campaigns it distinguishes `complete`/`complete_with_skips`,
+`replan_required`, `stopped_incomplete`, and `escalated`; no human approval is
+inserted into deterministic verification or merge.
+
+## Target completion, promotion, and publication
+
+Routine task integration is not target promotion. A lifecycle-v1 campaign must
+be scientifically terminal and have a read-only `measurement` task with
+`integration_policy: archive_only` independently pass at the exact current
+campaign tip. Then run:
+
+```bash
+python -m orchestrate.campaign.cli promote-target \
+  --name <campaign> --qualification-task <final-task> --dry-run
+python -m orchestrate.campaign.cli promote-target \
+  --name <campaign> --qualification-task <final-task>
+python -m orchestrate.campaign.cli publish-target \
+  --name <campaign> --spec targets/<target>/target-spec.json --dry-run
+python -m orchestrate.campaign.cli publish-target \
+  --name <campaign> --spec targets/<target>/target-spec.json
+```
+
+Promotion applies only the qualified delta after the campaign's pinned
+substrate commit to `main`, smoke-checks it, and refreshes `base`. Publication
+then creates an atomically updated orphan `target/<target-id>` tree containing
+only manifest-listed source. The target ref remains explicitly pending exact
+hardware requalification after structural validation. See the canonical
+[target lifecycle](../../docs/TARGET-LIFECYCLE.md) for the projection spec and
+recovery invariants.
+
+## Escalate to a human only on
+
+Merge conflict, post-merge smoke revert, guard-violation storms, GPU lock
+deadlock. Everything else — including routine campaign stop — is automatic.
+
+## RESULT contract (worker-facing)
+
+Every worker leads `RESULT.md` with the front-matter block in
+`templates/RESULT.schema.md`. `collect.py` parses it; missing fields fall back
+to body scans (`VERDICT: X`, `GATE PASS`). A WIN without the merge-policy fields
+collects as evidence-insufficient and is archived, not merged — always write
+the block.
+
+## Manager context isolation (first-class)
+
+The manager is fed **compact events only** — never worker panes/transcripts.
+`notify.py` injects a single line like:
+
+```
+EVENT [merged] qwen3-4b-b200-b28 verdict=WIN gate=PASS default_ON pp8k_ms 52.95->51.40 :: down-proj DeepGEMM default-on
+```
+
+For worker-specific detail, it reads the `RESULT.md` named in the event's
+`artifacts`; a `memory_note` may additionally point to normalized first-party
+campaign, run, and recipe evidence. Worker panes/transcripts remain off-limits.
+
+## Advisory memory hooks (manager attention, not routing)
+
+`manager_start.sh` refreshes
+`campaigns/<name>/memory-hooks/campaign-start.md`. After each independent
+`verify_pass` or `verify_fail`, the supervisor writes an idempotent note keyed
+by task dispatch and verification outcome, then adds its path to the compact
+event as `memory_note`.
+Manager restarts can discover prior verify notes from the refreshed start note.
+
+The notes expose first-party source paths, distinguish worker claims from
+independent verification, and pose reflection questions. They do not embed
+free-form worker summaries, score/rank candidates, recommend a next task,
+acknowledge memory as a dispatch prerequisite, or affect verification/merge.
+Generation is best-effort: a missing note never blocks manager launch or the
+deterministic control plane.
+
+## Event authority and repair
+
+`events/<id>.json` is the only event fact owner. `events.jsonl` is a
+convenience projection for shell tools and may be deleted/rebuilt without
+losing an event. All Python readers use the canonical files. If a historical
+or interrupted write left the projection stale, repair it with:
+
+```bash
+python -m orchestrate.campaign.cli rebuild-events --name <campaign>
+```
+
+New events are runtime-validated against the vocabulary in `events.py`; the
+JSON schema is a tested documentation projection of that same Interface.

@@ -1,0 +1,453 @@
+#!/usr/bin/env bash
+# Spawn a WORKER subagent to run an optimization task, agent-to-agent.
+#
+#   orchestrate/spawn.sh <slug> [task-file]
+#
+# Creates a git worktree from an immutable dispatch commit, drops the task as
+# TASK.md, opens a tmux session with an *interactive* worker TUI, then delivers
+# the task via
+# `tmux send-keys` (Codex uses /goal; Claude receives a normal directive).
+#
+# Worker backends (env):
+#   ANE_WORKER=codex    (default) — interactive TUI; send-keys /goal + directive
+#   ANE_WORKER=claude             — interactive TUI; normal directive (no /goal)
+#
+# Model knobs:
+#   ANE_MODEL=...               codex default: gpt-5.6-sol
+#                               claude default: claude-opus-4-8[1m]
+#   ANE_REASONING_EFFORT=...    Codex + Claude (--effort)
+#                               codex default: ultra ; claude default: xhigh
+#   ANE_EFFORT=...              alias for ANE_REASONING_EFFORT
+#   ANE_CODEX_FAST=1            start Codex with the Fast service tier and
+#                               issue `/fast on` before the worker goal
+#
+# Python environment:
+#   ANE_VENV=/absolute/path/to/.venv
+#     Activates that venv instead of the historical ANE_CONDA_ENV. This is the
+#     supported path for macOS/MLX workers.
+#   ANE_PIP_CACHE_DIR=/absolute/path
+#     Overrides the historical shared-box pip cache.
+#
+# Watch: orchestrate/watch.sh <slug>
+set -euo pipefail
+
+# A campaign environment is a closed dependency input. Never let ~/.local
+# packages silently override the selected conda/venv ABI.
+export PYTHONNOUSERSITE=1
+
+SLUG="${1:?usage: spawn.sh <slug> [task-file]}"
+[[ "$SLUG" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ && "$SLUG" != *..* ]] || {
+  echo "invalid slug: $SLUG" >&2
+  exit 1
+}
+TASKFILE="${2:-tasks/TEMPLATE.md}"
+WORKER="${ANE_WORKER:-codex}"
+case "$WORKER" in
+  codex|claude) ;;
+  *) echo "ANE_WORKER must be 'codex' or 'claude' (got: $WORKER)" >&2; exit 1 ;;
+esac
+# Model/checkpoint and Conda identities are optional target facts.  Keep the
+# historical sglang Conda environment only as an activation fallback when no
+# explicit venv or shell setup is supplied.
+MODEL_DIR="${ANE_MODEL_DIR:-}"
+MODEL_REPO="${ANE_MODEL_REPO:-}"
+CONDA_ENV="${ANE_CONDA_ENV:-}"
+VENV="${ANE_VENV:-}"
+TASK_TMPDIR="${ANE_TMPDIR:-/mnt/OS-oKqEXySb<repo>/tmp}"
+# Respect an explicit cache override (Mac ANE_PIP_CACHE_DIR or standard
+# PIP_CACHE_DIR), falling back to a per-task dir under TMPDIR (portable across
+# GPU boxes and macOS).
+TASK_PIP_CACHE="${ANE_PIP_CACHE_DIR:-${PIP_CACHE_DIR:-$TASK_TMPDIR/pip-cache}}"
+GPU_VISIBLE="${CUDA_VISIBLE_DEVICES:-}"
+GPU_LOCK="${ANE_GPU_LOCK:-}"
+GPU_LOCKS="${ANE_GPU_LOCKS:-$GPU_LOCK}"
+CAMPAIGN_GPUS="${ANE_CAMPAIGN_GPUS:-}"
+GPU_BUSY_MEM_MIB="${ANE_GPU_BUSY_MEM_MIB:-}"
+GPU_BUSY_UTIL_PCT="${ANE_GPU_BUSY_UTIL_PCT:-}"
+GPU_EXPORT=""
+[ -n "$GPU_VISIBLE" ] && GPU_EXPORT=" CUDA_VISIBLE_DEVICES='$GPU_VISIBLE'"
+if [[ "$WORKER" == "codex" ]]; then
+  MODEL="${ANE_MODEL:-gpt-5.6-sol}"
+  EFFORT="${ANE_REASONING_EFFORT:-${ANE_EFFORT:-ultra}}"
+  SERVICE_TIER="${ANE_SERVICE_TIER:-${ANE_WORKER_SERVICE_TIER:-}}"
+else
+  MODEL="${ANE_MODEL:-claude-opus-4-8[1m]}"
+  EFFORT="${ANE_REASONING_EFFORT:-${ANE_EFFORT:-xhigh}}"
+  SERVICE_TIER=""
+fi
+CODEX_FAST="${ANE_CODEX_FAST:-0}"
+case "$CODEX_FAST" in
+  1|true|yes|on) CODEX_FAST=1 ;;
+  0|false|no|off|'') CODEX_FAST=0 ;;
+  *) echo "ANE_CODEX_FAST must be 0/1, false/true, no/yes, or off/on (got: $CODEX_FAST)" >&2; exit 1 ;;
+esac
+CODEX_FAST_CONFIG=""
+if [[ "$CODEX_FAST" == "1" ]]; then
+  CODEX_FAST_CONFIG=' -c service_tier="fast" -c features.fast_mode=true'
+fi
+# "Tracked goal", not "Codex". Both backends now provide one: Codex via its
+# durable goal store, Claude Code via /goal + a session-scoped Stop hook.
+REQUIRE_TRACKED_GOAL="${ANE_REQUIRE_TRACKED_GOAL:-${ANE_REQUIRE_CODEX_GOAL:-0}}"
+REQUIRE_CODEX_GOAL="$REQUIRE_TRACKED_GOAL"
+case "$REQUIRE_CODEX_GOAL" in
+  1|true|yes|on) REQUIRE_CODEX_GOAL=1 ;;
+  0|false|no|off|'') REQUIRE_CODEX_GOAL=0 ;;
+  *) echo "ANE_REQUIRE_CODEX_GOAL must be 0/1, false/true, no/yes, or off/on (got: $REQUIRE_CODEX_GOAL)" >&2; exit 1 ;;
+esac
+
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+WT="$(cd "$REPO/.." && pwd)/ane-$SLUG"
+SESSION="ane-$SLUG"
+
+if [ -n "$VENV" ]; then
+  [ -f "$VENV/bin/activate" ] || {
+    echo "ANE_VENV has no bin/activate: $VENV" >&2
+    exit 1
+  }
+  ENV_ACTIVATE="source '$VENV/bin/activate'"
+  ENV_LABEL="venv $VENV"
+else
+  SELECTED_CONDA_ENV="${CONDA_ENV:-sglang}"
+  ENV_ACTIVATE="source \"\$HOME/miniconda3/etc/profile.d/conda.sh\" && conda activate '$SELECTED_CONDA_ENV'"
+  ENV_LABEL="conda env $SELECTED_CONDA_ENV"
+fi
+# Orin / no-conda / login-shell boxes: ANE_SHELL_SETUP overrides the derived
+# activation snippet (e.g. a full venv activate or a custom conda path). When
+# unset, fall back to the Mac-venv-or-conda choice computed above.
+SHELL_SETUP="${ANE_SHELL_SETUP:-${ENV_ACTIVATE}}"
+
+if [[ "$TASKFILE" = /* ]]; then
+  TASK_SRC="$TASKFILE"
+else
+  TASK_SRC="$REPO/$TASKFILE"
+fi
+[ -f "$TASK_SRC" ] || { echo "no task file: $TASK_SRC" >&2; exit 1; }
+
+# Compile the human task into the machine-readable brief the worker will read.
+# This happens before worktree/session mutation. Strict v1 tasks fail closed;
+# historical tasks remain usable but print migration warnings.
+TASK_CONTRACT_TMP="$(mktemp)"
+cleanup_task_contract() {
+  rm -f "$TASK_CONTRACT_TMP"
+}
+trap cleanup_task_contract EXIT
+(
+  cd "$REPO"
+  python3 -m orchestrate.task_contract "$TASK_SRC" \
+    --repo-root "$REPO" \
+    --json-out "$TASK_CONTRACT_TMP"
+)
+
+# Fail closed on an incomplete vendor stack before a worktree and a TUI exist.
+# Campaign dispatch does this in dispatch.py before the GPU lease; the one-shot
+# path had only a sentence in the worker prompt telling the agent to run it,
+# which is not a check. Every recorded Phase-0 failure on a new target in this
+# repo was a vendor closure failure (flash_attn, qwen_vl_utils, torchdiffeq,
+# flashinfer, PYTHONPATH). Waive with ANE_REQUIRE_VENDOR_CLOSURE=0 on lines with
+# no CUDA tip-critical stack.
+if [ "${ANE_REQUIRE_VENDOR_CLOSURE:-1}" != "0" ]; then
+  VENDOR_REPORT="${ANE_TMPDIR:-/tmp}/vendor-env-${SLUG}.md"
+  if ! bash -lc "${SHELL_SETUP} && cd '$REPO' && python scripts/probe_vendor_env.py --require --out '$VENDOR_REPORT'" >/dev/null 2>&1; then
+    echo "vendor closure probe failed for $SLUG; fix the shared env (do not pip install per task) or waive with ANE_REQUIRE_VENDOR_CLOSURE=0" >&2
+    bash -lc "${SHELL_SETUP} && cd '$REPO' && python scripts/probe_vendor_env.py --require" 2>&1 | tail -3 >&2
+    exit 1
+  fi
+  echo "vendor closure: OK ($VENDOR_REPORT)"
+fi
+
+# Campaigns pass both the human-readable lane and the exact immutable commit.
+# One-shot callers may keep using ANE_TASK_BASE; it is resolved once here.
+TASK_BASE_REF="${ANE_TASK_BASE_REF:-${ANE_TASK_BASE:-main}}"
+TASK_BASE_COMMIT="${ANE_TASK_BASE_COMMIT:-}"
+if [ -z "$TASK_BASE_COMMIT" ]; then
+  TASK_BASE_COMMIT="$(git -C "$REPO" rev-parse --verify "${TASK_BASE_REF}^{commit}" 2>/dev/null)" || {
+    echo "task base ref does not resolve to a commit: $TASK_BASE_REF" >&2
+    exit 1
+  }
+else
+  RESOLVED_TASK_BASE="$(git -C "$REPO" rev-parse --verify "${TASK_BASE_COMMIT}^{commit}" 2>/dev/null)" || {
+    echo "ANE_TASK_BASE_COMMIT does not resolve: $TASK_BASE_COMMIT" >&2
+    exit 1
+  }
+  [ "$RESOLVED_TASK_BASE" = "$TASK_BASE_COMMIT" ] || {
+    echo "ANE_TASK_BASE_COMMIT must be one canonical full commit id" >&2
+    exit 1
+  }
+fi
+NEW_WORKTREE=0
+if [ ! -d "$WT" ]; then
+  git -C "$REPO" worktree add "$WT" -b "task/$SLUG" "$TASK_BASE_COMMIT"
+  NEW_WORKTREE=1
+else
+  ACTUAL_BRANCH="$(git -C "$WT" rev-parse --abbrev-ref HEAD)"
+  [ "$ACTUAL_BRANCH" = "task/$SLUG" ] || {
+    echo "existing worktree $WT is on $ACTUAL_BRANCH, expected task/$SLUG" >&2
+    exit 1
+  }
+  if [ -s "$WT/.task-base" ] && [ "$(cat "$WT/.task-base")" != "$TASK_BASE_COMMIT" ]; then
+    echo "existing $WT was dispatched from a different immutable base" >&2
+    exit 1
+  fi
+fi
+
+# A task worktree is a reproducible snapshot of its committed dispatch base.
+# Never rsync the orchestrator's live (possibly dirty) working tree over it.
+# Only the explicit task contract is an allowed out-of-tree input.
+# Historical main commits accidentally tracked the root runtime RESULT.md.
+# Clear it only for a newly-created worktree; reused worktrees may contain
+# legitimate in-progress evidence and are left untouched.
+if [ "$NEW_WORKTREE" -eq 1 ] && { [ -f "$WT/RESULT.md" ] || [ -L "$WT/RESULT.md" ]; }; then
+  rm -f -- "$WT/RESULT.md"
+fi
+if [ -f "$WT/TASK.md" ] && ! cmp -s "$TASK_SRC" "$WT/TASK.md"; then
+  echo "existing $WT/TASK.md differs from $TASK_SRC; refusing to overwrite worker state" >&2
+  exit 1
+fi
+cp "$TASK_SRC" "$WT/TASK.md"
+cp "$TASK_CONTRACT_TMP" "$WT/.task-contract.json"
+printf '%s\n' "$TASK_BASE_COMMIT" > "$WT/.task-base"
+
+# arm-A ledger wipe — MUST run after EXPERIENCE.md rsync above. ablate.sh used
+# to blank first; spawn then restored the full ledger (false-negative arm A).
+if [ -f "$WT/ABLATION.md" ] && grep -qE '^arm:[[:space:]]*A[[:space:]]*$' "$WT/ABLATION.md"; then
+  if [ -f "$WT/EXPERIENCE.md" ]; then
+    awk '/^---$/{print; exit} {print}' "$WT/EXPERIENCE.md" > "$WT/EXPERIENCE.md.tmp" \
+      && mv "$WT/EXPERIENCE.md.tmp" "$WT/EXPERIENCE.md"
+    echo "arm-A: wiped EXPERIENCE.md body in $WT (header kept through first ---)"
+  fi
+fi
+
+date -u +%Y-%m-%dT%H:%M:%SZ > "$WT/.task-started"
+printf '%s\n' "$GPU_VISIBLE" > "$WT/.gpu-lease"
+
+TARGET_ENV_COMMAND="unset ANE_MODEL_DIR ANE_MODEL_REPO ANE_CONDA_ENV"
+if [ -n "$MODEL_DIR" ]; then
+  TARGET_ENV_COMMAND+="; export ANE_MODEL_DIR=$(printf %q "$MODEL_DIR")"
+fi
+if [ -n "$MODEL_REPO" ]; then
+  TARGET_ENV_COMMAND+="; export ANE_MODEL_REPO=$(printf %q "$MODEL_REPO")"
+fi
+if [ -n "$CONDA_ENV" ]; then
+  TARGET_ENV_COMMAND+="; export ANE_CONDA_ENV=$(printf %q "$CONDA_ENV")"
+fi
+ENV_HINT="${TARGET_ENV_COMMAND}; export TMPDIR=$(printf %q "$TASK_TMPDIR"); ${SHELL_SETUP}"
+
+# Lightweight decision protocol: agent chooses levers; must not skip evidence.
+# Not a KerSor/KDA hard router — method stays open inside TASK.md constraints.
+DECISION_PROTOCOL='Decision protocol (YOU choose the levers; do not skip steps): (1) MEMORY — skim recipes/INDEX.md + EXPERIENCE.md for this op-class; treat ANTI/REJECTED as default-skip unless preconditions flipped. (2) EVIDENCE — before coding a speedup, read skills/omoe-profiling/SKILL.md (and nsys-omoe / ncu-report-skill when needed); measure with omoe.profile / omoe.profile_ops / nsys / ncu as that skill directs; name the top kernels or wall share in RESULT. (3) HYPOTHESIS — pick 1-2 levers yourself (reuse backend, fusion, bitwidth, layout, graph, epilogue, vendor deepen, …) and write the falsifiable claim. (4) TRY — smoke after every edit; gate is the only accept authority; keep variants with VERDICT. (5) JUDGE — you decide MERGED-PARTIAL vs STOP vs next candidate; if STOP, say what evidence would reopen it. Do not stall after GATE PASS — commit worker-owned source/tests/recipes, finish the uncommitted RESULT.md, run the handoff check, then print TASK-DONE.'
+
+if [ -n "$VENV" ]; then
+  VENDOR_POLICY='Portable-venv policy: honor TASK.md as the environment source of truth. Do not run the CUDA vendor probe unless TASK.md explicitly targets CUDA. The shared venv is immutable inside workers: do not pip install, uninstall, or upgrade anything, including small runtime dependencies, and never mutate stock site-packages. If an import is missing, STOP and escalate so the manager can repair and re-freeze the environment before any parallel fan-out. Prefer public backend APIs before custom code.'
+else
+  VENDOR_POLICY='Vendor/env policy: tip packages (FlashInfer, DeepGEMM, sgl-kernel, Triton, FA4) live in the shared pinned conda env — do NOT pip install or upgrade them in-session. If imports fail, STOP and escalate. Prefer API reuse; deepen only under vendor/ (or a documented editable pin), never stock site-packages. Cite docs/library-source-fusion.md + scripts/probe_vendor_env.py. If TASK is Phase-0 / bring-up, run: python scripts/probe_vendor_env.py --require --out runs/'"${SLUG}"'/vendor-env.md'
+fi
+
+DELIVERY_POLICY="Delivery boundary (machine-enforced): the task branch owns source/tests/recipes only. RESULT.md and every runs/** measurement are orchestrator-owned runtime artifacts: leave them present but UNTRACKED/IGNORED; never git add -f, commit, move, or delete them. Commit all worker-owned changes first. The physical GPU lease is CUDA_VISIBLE_DEVICES='${GPU_VISIBLE}' recorded in .gpu-lease; never inspect/select another GPU or override CUDA_VISIBLE_DEVICES. Finish RESULT.md with exact final non-empty line 'TASK-DONE ${SLUG}', then run 'python -m orchestrate.campaign.worker_handoff --slug ${SLUG}'. Fix every HANDOFF BLOCKED error before printing TASK-DONE in the TUI."
+
+DIRECTIVE="Read .task-contract.json first (machine source of truth), then TASK.md for rationale, and carry the task out fully and autonomously. Do not ask questions — decide and act. The package is omoe (One Model One Engine), formerly mini_engine. Follow the exact target, benchmark command, metric direction, repeats, budget, and acceptance gate in .task-contract.json; if a legacy-contract warning leaves one of those unknown, resolve it from TASK.md and record the ambiguity in RESULT.md. Follow the reuse->measure->optimize->verify loop and honor every non-negotiable. ${DECISION_PROTOCOL} ${VENDOR_POLICY} ${DELIVERY_POLICY} Environment for this box: ${ENV_HINT}. Run 'python -m omoe.smoke' first and after any edit — it must PASS. The op-level harness is only a fast filter; ACCEPT a win only when the model/precision gate declared in TASK.md prints GATE PASS and record before->after numbers in RESULT.md. Never edit the reference oracle. Keep every variant with a VERDICT docstring."
+
+GOAL_ENV_PROMPT="Use ${ENV_LABEL}"
+if [ -n "$MODEL_DIR" ]; then
+  GOAL_ENV_PROMPT="${GOAL_ENV_PROMPT}, ANE_MODEL_DIR=${MODEL_DIR}"
+fi
+if [ -n "$GPU_VISIBLE" ]; then
+  GOAL_ENV_PROMPT="${GOAL_ENV_PROMPT}, and only the dispatch-leased CUDA_VISIBLE_DEVICES=${GPU_VISIBLE}"
+fi
+GOAL_TEXT="Complete TASK.md for slug ${SLUG} on this box. ${GOAL_ENV_PROMPT}. Follow TASK.md model, hardware, workload, gate, and metric targets exactly. You choose optimization levers, but follow the five-step decision protocol in the directive (memory -> evidence -> hypothesis -> try -> judge). Accept only the TASK's configured GATE PASS; never stall after a green gate — write RESULT.md, commit, print TASK-DONE ${SLUG}. Commit worker-owned code only; keep RESULT.md and runs/** uncommitted, pass worker_handoff, then print TASK-DONE ${SLUG}."
+
+printf '%s\n' "$DIRECTIVE" > "$WT/.worker-prompt.txt"
+printf '%s\n' "$GOAL_TEXT" > "$WT/.worker-goal.txt"
+
+tmux kill-session -t "$SESSION" 2>/dev/null || true
+if [ -n "$GPU_LOCKS" ]; then
+  IFS=':' read -r -a GPU_LOCK_ARRAY <<< "$GPU_LOCKS"
+  GPU_LOCK_COMMAND=(bash -l)
+  for ((lock_index=${#GPU_LOCK_ARRAY[@]}-1; lock_index>=0; lock_index--)); do
+    [ -n "${GPU_LOCK_ARRAY[$lock_index]}" ] || continue
+    GPU_LOCK_COMMAND=(flock "${GPU_LOCK_ARRAY[$lock_index]}" "${GPU_LOCK_COMMAND[@]}")
+  done
+  tmux new-session -d -s "$SESSION" -x 220 -y 50 -c "$WT" \
+    "${GPU_LOCK_COMMAND[@]}"
+else
+  tmux new-session -d -s "$SESSION" -x 220 -y 50 -c "$WT"
+fi
+
+# Shell env before TUI
+PROXY_EXPORT=""
+if [ -n "${HTTP_PROXY:-}" ]; then
+  PROXY_EXPORT=" HTTP_PROXY='$HTTP_PROXY' HTTPS_PROXY='${HTTPS_PROXY:-$HTTP_PROXY}' http_proxy='$HTTP_PROXY' https_proxy='${HTTPS_PROXY:-$HTTP_PROXY}' ALL_PROXY='${ALL_PROXY:-$HTTP_PROXY}' all_proxy='${ALL_PROXY:-$HTTP_PROXY}'"
+fi
+tmux send-keys -t "$SESSION" "export PYTHONNOUSERSITE=1 ANE_CAMPAIGN_GPUS='$CAMPAIGN_GPUS' ANE_GPU_BUSY_MEM_MIB='$GPU_BUSY_MEM_MIB' ANE_GPU_BUSY_UTIL_PCT='$GPU_BUSY_UTIL_PCT' TMPDIR='$TASK_TMPDIR' PIP_CACHE_DIR='$TASK_PIP_CACHE'$GPU_EXPORT$PROXY_EXPORT; ${TARGET_ENV_COMMAND}; mkdir -p \"\$TMPDIR\" \"\$PIP_CACHE_DIR\"; ${SHELL_SETUP} && echo SHELL_READY" Enter
+# wait for SHELL_READY (fail closed — Orin login shells / Mac venv paths can be slow)
+shell_ready=false
+for _ in $(seq 1 60); do
+  sleep 1
+  pane="$(tmux capture-pane -t "$SESSION" -p)"
+  if printf '%s\n' "$pane" | grep -Eq '^SHELL_READY[[:space:]]*$'; then
+    shell_ready=true
+    break
+  fi
+done
+$shell_ready || { echo "worker shell not ready (no SHELL_READY); attach: tmux attach -t $SESSION" >&2; exit 1; }
+
+if [[ "$WORKER" == "codex" ]]; then
+  # --yolo alone (do NOT also pass --dangerously-bypass-approvals-and-sandbox)
+  tmux send-keys -t "$SESSION" "codex --yolo -m ${MODEL} -c model_reasoning_effort=\"${EFFORT}\"${CODEX_FAST_CONFIG}" Enter
+
+  ready=false
+  for _ in $(seq 1 90); do
+    sleep 2
+    pane="$(tmux capture-pane -t "$SESSION" -p)"
+    if printf '%s' "$pane" | grep -qiE 'cannot be used multiple times|error: the argument'; then
+      echo "Codex CLI error:" >&2
+      printf '%s\n' "$pane" | tail -25 >&2
+      exit 1
+    fi
+    if printf '%s' "$pane" | grep -qiE 'trust this|Do you trust'; then
+      tmux send-keys -t "$SESSION" Enter
+      continue
+    fi
+    # Interactive TUI markers (must NOT still be a bare zsh prompt only)
+    if printf '%s' "$pane" | grep -qiE 'gpt-5\.|OpenAI Codex|/goal|ask codex|sandbox:|danger-full-access|ctrl\+c' &&
+      ! printf '%s' "$pane" | grep -qiE 'model:[[:space:]]+loading'; then
+      # Ensure we are not still looking at a failed shell command line
+      if ! printf '%s' "$pane" | grep -qiE 'Usage: codex|zsh:'; then
+        ready=true; break
+      fi
+    fi
+  done
+  $ready || { echo "Codex TUI not ready; attach: tmux attach -t $SESSION" >&2; exit 1; }
+
+  case "$EFFORT" in
+    low|medium|high|xhigh)
+      pane="$(tmux capture-pane -t "$SESSION" -p)"
+      if ! printf '%s' "$pane" | grep -Fqi "$MODEL $EFFORT"; then
+        echo "worker Codex TUI did not retain requested model/effort: $MODEL $EFFORT" >&2
+        printf '%s\n' "$pane" | tail -25 >&2
+        exit 1
+      fi
+      ;;
+  esac
+
+  sleep 1
+  if [[ "$CODEX_FAST" == "1" ]]; then
+    tmux send-keys -t "$SESSION" -l "/fast on"
+    tmux send-keys -t "$SESSION" Enter
+    sleep 1
+  fi
+  # send-keys: /goal first, then the full directive
+  GOAL_SENT_AT_MS="$(python3 -c 'import time; print(time.time_ns() // 1_000_000)')"
+  tmux send-keys -t "$SESSION" -l "/goal ${GOAL_TEXT}"
+  sleep 0.5
+  tmux send-keys -t "$SESSION" Enter
+  # Codex may buffer long /goal as a paste chip; give it a beat then Enter again.
+  sleep 2
+  tmux send-keys -t "$SESSION" Enter
+  sleep 2
+  tmux send-keys -t "$SESSION" -l "$DIRECTIVE"
+  sleep 0.5
+  tmux send-keys -t "$SESSION" Enter
+  sleep 1
+  tmux send-keys -t "$SESSION" Enter
+
+  if [[ "$REQUIRE_CODEX_GOAL" == "1" ]]; then
+    goal_ready=false
+    for _ in $(seq 1 30); do
+      sleep 1
+      pane="$(tmux capture-pane -t "$SESSION" -p)"
+      # Codex versions render the persistent state as either "Goal active"
+      # or the current TUI wording "Pursuing goal".
+      if printf '%s' "$pane" | grep -qiE 'Pursuing goal|Goal (active|achieved|paused|blocked|pursuing)'; then
+        goal_ready=true
+        break
+      fi
+      # Rendering is transient: once work begins the status can scroll out of
+      # the pane. The exact fresh row in Codex's durable store is equivalent
+      # evidence that /goal was accepted; this helper is strictly read-only.
+      if python3 "$REPO/orchestrate/codex_goal_state.py" \
+          --objective-file "$WT/.worker-goal.txt" \
+          --created-after-ms "$GOAL_SENT_AT_MS"; then
+        goal_ready=true
+        break
+      fi
+    done
+    if ! $goal_ready; then
+      echo "Codex /goal was not observed; refusing to launch an untracked worker: $SESSION" >&2
+      tmux kill-session -t "$SESSION" 2>/dev/null || true
+      exit 1
+    fi
+  fi
+
+  echo "spawned interactive Codex (tmux send-keys /goal + directive)"
+  echo "  model   : $MODEL (reasoning_effort=$EFFORT)"
+  echo "  fast    : $CODEX_FAST"
+  [[ "$REQUIRE_CODEX_GOAL" == "1" ]] && echo "  goal    : verified"
+else
+  # Match local working launch: omit --effort when empty/none/off (Claude CLI
+  # only accepts low|medium|high|xhigh|max).
+  case "${EFFORT}" in
+    ''|none|off|-) CLAUDE_CMD="claude --model '$MODEL' --dangerously-skip-permissions" ;;
+    *) CLAUDE_CMD="claude --model '$MODEL' --effort '$EFFORT' --dangerously-skip-permissions" ;;
+  esac
+  tmux send-keys -t "$SESSION" "$CLAUDE_CMD" Enter
+  ready=false
+  for _ in $(seq 1 120); do
+    sleep 2
+    pane="$(tmux capture-pane -t "$SESSION" -p)"
+    if printf '%s' "$pane" | grep -qi "trust this folder"; then
+      tmux send-keys -t "$SESSION" Enter; continue
+    fi
+    if printf '%s' "$pane" | grep -q "Yes, I accept"; then
+      tmux send-keys -t "$SESSION" '2'; sleep 0.3; tmux send-keys -t "$SESSION" Enter; continue
+    fi
+    if printf '%s' "$pane" | grep -qiE "bypass permissions on|API Usage Billing|Claude Pro|/login"; then
+      ready=true; break
+    fi
+  done
+  $ready || { echo "Claude TUI not ready; attach: tmux attach -t $SESSION" >&2; exit 1; }
+  sleep 1
+  if [[ "$REQUIRE_TRACKED_GOAL" == "1" ]]; then
+    # Claude Code's /goal arms a session-scoped Stop hook that blocks the agent
+    # from stopping until the condition holds -- the same "survives its own
+    # turn" invariant Codex gets from its durable goal store.
+    tmux send-keys -t "$SESSION" -l "/goal ${GOAL_TEXT}"
+    sleep 3
+    tmux send-keys -t "$SESSION" Enter
+    sleep 3
+    tmux send-keys -t "$SESSION" Enter
+    sleep 2
+    tmux send-keys -t "$SESSION" -l "$DIRECTIVE"
+    sleep 0.5
+    tmux send-keys -t "$SESSION" Enter
+    sleep 1
+    tmux send-keys -t "$SESSION" Enter
+    goal_ready=false
+    for _ in $(seq 1 60); do
+      sleep 1
+      pane="$(tmux capture-pane -t "$SESSION" -p)"
+      if printf '%s' "$pane" | grep -qiE 'Goal (set|achieved|cleared)|/goal active'; then
+        goal_ready=true; break
+      fi
+    done
+    if ! $goal_ready; then
+      echo "Claude /goal was not observed; refusing to launch an untracked worker: $SESSION" >&2
+      tmux kill-session -t "$SESSION" 2>/dev/null || true
+      exit 1
+    fi
+    echo "spawned interactive Claude (/goal + directive)"
+  else
+    tmux send-keys -t "$SESSION" -l "${GOAL_TEXT} ${DIRECTIVE}"
+    sleep 0.5
+    tmux send-keys -t "$SESSION" Enter
+    sleep 1
+    tmux send-keys -t "$SESSION" Enter
+    echo "spawned interactive Claude (plain prompt)"
+  fi
+  echo "  model   : $MODEL (effort=${EFFORT:-omit})"
+  [[ "$REQUIRE_TRACKED_GOAL" == "1" ]] && echo "  goal    : verified"
+fi
+
+echo "  session : $SESSION"
+echo "  worktree: $WT   (branch task/$SLUG)"
+echo "  watch   : orchestrate/watch.sh $SLUG"
+echo "  attach  : tmux attach -t $SESSION"

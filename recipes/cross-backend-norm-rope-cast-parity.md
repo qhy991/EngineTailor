@@ -1,0 +1,46 @@
+---
+id: cross-backend-norm-rope-cast-parity
+op: rmsnorm+rope
+technique: operation-order-matching
+bottleneck: numerics-acceptance
+hardware: applegpu_g13s (Apple M1 Pro, Metal 4)
+regime: BF16 prefill+decode, B=1 and sequential B4
+verdict: WIN
+effect: public B4 62/64 FAIL -> 63/64 PASS; main stayed 126/128 and boundary counts stayed unchanged
+evidence: exact omoe.gate_mlx GATE PASS plus evidence/{first_divergence.md,boundary_matrix.jsonl,final_gate.log}
+source: task/qwen3-06b-m1pro-mlx-norm-cache-parity
+date: 2026-07-24
+model-scope: dense-transformer with RMSNorm and NeoX RoPE
+preconditions: cross-backend BF16 comparison, formula-equivalent fused primitives, first divergence before attention/cache
+failure-modes: changing only RMSNorm can move a different razor-thin logit tie; changing only RoPE may not repair the judged stage; re-run a held-out length matrix before composing
+---
+
+Two backends can implement the same written RMSNorm or RoPE formula while
+placing BF16 casts at different points. That is enough to move a razor-thin
+top-1 result even when epsilon, shapes, offsets, and masks are all correct.
+
+On MLX 0.31.2, the stock fused RMSNorm normalized in FP32, cast the normalized
+activation to BF16, and then multiplied the BF16 weight. The frozen oracle
+multiplied the weight in FP32 and cast once at the end. At the first mismatching
+decode layer this changed 254-255 of 1024 BF16 input-norm values. The stock
+fused RoPE likewise differed from the oracle's explicit BF16 rotate-half order,
+while an explicit MLX expression was exact on identical inputs.
+
+The reliable procedure is:
+
+1. Replay the frozen mismatch and compare identical BF16 inputs at each seam.
+2. Match epsilon, reduction dtype, weight-multiply dtype, final cast, RoPE
+   frequency construction, offset, and multiply/add order explicitly.
+3. Keep the remedy uniform across layers, positions, prompt lengths, and cache
+   states; never select it by a judged row or context.
+4. Check attention and cache separately on identical inputs before rewriting
+   them. Here 4-D native-GQA attention was exact/nearly exact and a fresh cache
+   returned K/V exactly, so neither was touched.
+5. Run a held-out prompt-length matrix and then the unchanged full gate.
+
+The two operation-order fixes had to be judged as a composition. RMSNorm alone
+made B4 64/64 but moved the held-out 512x16 slice from 15/16 to 14/16. RoPE
+alone left B4 at 62/64. Together they preserved every public boundary count and
+raised B4 to 63/64, clearing the unchanged 98% gate. This is correctness
+substrate, not a latency claim; each new backend and model still needs its own
+teacher-forced gate.

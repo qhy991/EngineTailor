@@ -1,0 +1,53 @@
+The purpose of this fixed text is to exercise a reproducible teacher-forced
+trajectory. Every token is supplied to both executions in the same order, so
+the comparison observes raw next-token preferences without allowing an early
+difference to alter later inputs. The text deliberately mixes short and long
+sentences, punctuation, numbers, technical terms, and ordinary prose.
+
+On a unified-memory computer, performance is governed by more than arithmetic
+throughput. A matrix-vector kernel may execute fewer instructions and still
+fail to improve an end-to-end generation loop when launch overhead, memory
+traffic, synchronization, or thermal limits dominate. The correct experiment
+therefore preserves the model, prompt, quantized values, execution device, and
+binary while changing one implementation choice. It records every sample and
+keeps both successful and unsuccessful candidates.
+
+The reference path and the candidate path must process this exact sequence.
+At each position the evaluator asks both paths which vocabulary item has the
+largest raw logit. Agreement is summarized over the complete measured suffix.
+This is teacher forcing: the next input is always the sealed fixture token,
+not whichever token either path would have generated. A deliberate negative
+control changes candidate observations only and must be rejected by the same
+threshold. If the control is not rejected, the instrument is not trusted.
+
+Correctness comes before timing. The model file has one expected name, byte
+length, and cryptographic hash. The source checkout has one expected commit
+and a proven baseline ancestor. Required binaries come from one build
+directory. Native fallbacks are selected with documented environment switches,
+so candidate and reference share all other code and data. Unexpected source
+changes, missing binaries, wrong hardware, or altered weights make the run
+invalid rather than merely slow.
+
+Thermal behavior matters on a fanless laptop. Balanced ABBA and BAAB blocks
+counter ordinary order effects, but they do not justify hiding raw values.
+Each arm retains its timestamp, throughput, binary commit, device identity,
+and available thermal status. Cooldown durations are part of the record.
+Promotion requires a stable paired median improvement, directional consistency
+across blocks, a green prompt-processing guardrail, and the complete
+correctness gate. A single fast run is evidence of possibility, not evidence
+of a shipping win.
+
+The optimization itself remains small. Exact single-token Q4_K projections
+may use a specialized schedule only for three proven dimension pairs. A
+single-row floating-point SwiGLU operation may use vectorized loads and stores
+only when alignment and width contracts hold. Every other shape, datatype,
+batch size, and layout uses the native implementation. Kill switches remain
+available so the same binary supplies a trustworthy reference arm.
+
+This paragraph repeats the core scientific contract in different language to
+provide enough tokens for the fixed context. Pin identities first. Compare the
+same quantized computation. Convict the negative control. Serialize access to
+the accelerator. Balance measurement order. Preserve the raw board. Accept a
+candidate only when correctness and a meaningful end-to-end improvement are
+both independently reproducible. Stop when the bounded candidate budget is
+exhausted, and keep the evidence needed to revisit the decision later.

@@ -1,0 +1,36 @@
+# Target profiles
+
+Hardware-specific knobs for **substrate** (`ane`) and **external anchors**
+(SGLang in `ane-anchors`). The package version of SGLang is shared
+(`requirements-anchors.txt`); only CUDA / torch **indices** differ per box.
+
+| file | when |
+|---|---|
+| `common.env` | shared defaults (`ANE_SGLANG_VERSION`, env name) |
+| `b300.env` | B300 / GB300, sm_103, CUDA 13 (`cu130`) — measured |
+| `b200.env` | B200 / GB200, sm_100, CUDA 13 (`cu130`) — modern driver 610+ stacks |
+| `b200-cu129.env` | B200 legacy CUDA 12 (`cu129`) host stacks |
+
+Select with:
+
+```bash
+# substrate (omoe)
+scripts/install_substrate.sh                 # nvidia-smi → b200|b300
+scripts/install_substrate.sh --target b200 \
+  --prefix /mnt/OS-oKqEXySb<home>
+
+# anchors (SGLang)
+scripts/install_anchors.sh                   # same auto-detect
+scripts/install_anchors.sh --target b200
+scripts/install_anchors.sh --target b200-cu129   # CUDA 12 only
+ANE_TARGET=b300 scripts/install_anchors.sh
+```
+
+`--prefix` selects the machine home/data root. Caches go under
+`$PREFIX/.tmp` + `$PREFIX/.cache/...` when writable, otherwise
+`$PREFIX/ane-data/{tmp,cache/...}` (needed when a shared mount left
+`.cache` owned by another uid). Conda envs still live in the active
+conda root (on this fleet: `/mnt/OS-oKqEXySb<home>`).
+
+Do not bake a single GPU name into `requirements*.txt`. Add a new
+`targets/<name>.env` when a new box shows up.

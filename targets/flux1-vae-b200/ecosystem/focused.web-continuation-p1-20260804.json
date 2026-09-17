@@ -1,0 +1,132 @@
+{
+  "candidates": [
+    {
+      "evidence_urls": [
+        "https://github.com/pytorch/pytorch/tree/70d99e998b4955e0049d13a98d77ae1b14db1f45/torch/_inductor",
+        "https://github.com/pytorch/pytorch/issues/112744"
+      ],
+      "fit_status": "compatible",
+      "id": "pytorch-inductor",
+      "license_spdx": "BSD-3-Clause",
+      "mechanisms": [
+        "fixed-shape fullgraph compilation",
+        "decomposed nearest-neighbor indexing and layout fusion",
+        "pointwise and reduction fusion"
+      ],
+      "name": "PyTorch 2.11 Inductor / torch.compile",
+      "repository": "https://github.com/pytorch/pytorch",
+      "revision": "70d99e998b4955e0049d13a98d77ae1b14db1f45",
+      "risks": [
+        "upsample_nearest2d is decomposed rather than preserved as a whole semantic op",
+        "the exact generated resize and layout kernels are already fused",
+        "generic compiler replay is not a distinct implementation"
+      ],
+      "role": "compiler",
+      "support_claims": [
+        "official PyTorch triage documents upsample_nearest2d decomposition into indexing and contiguous operations",
+        "the installed target already uses fullgraph Inductor"
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/NVIDIA/cutlass/tree/9d79de097be048b67be8e527ceced4ba017e5e1d",
+        "https://github.com/NVIDIA/cutlass/blob/9d79de097be048b67be8e527ceced4ba017e5e1d/CHANGELOG.md"
+      ],
+      "fit_status": "plausible",
+      "id": "cutlass",
+      "license_spdx": "BSD-3-Clause",
+      "mechanisms": [
+        "SM100 BF16 convolution",
+        "Blackwell convolution epilogue construction",
+        "CuTe DSL source kernels"
+      ],
+      "name": "NVIDIA CUTLASS",
+      "repository": "https://github.com/NVIDIA/cutlass",
+      "revision": "9d79de097be048b67be8e527ceced4ba017e5e1d",
+      "risks": [
+        "both exact upsampler closures already execute named CUTLASS SM100 convolution kernels",
+        "official source exposes no nearest-resize producer fused into convolution",
+        "a generic wrapper repeats the predecessor convolution direction"
+      ],
+      "role": "kernel_library",
+      "support_claims": [
+        "official source includes SM100 BF16 convolution and configurable epilogues",
+        "official Blackwell convolution examples cover fprop but not the measured resize producer closure"
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/triton-lang/triton/tree/7c56a5e40f7fd928dfd5c72902d5def0097db73a",
+        "https://github.com/triton-lang/triton/releases/tag/v3.6.0"
+      ],
+      "fit_status": "compatible",
+      "id": "triton",
+      "license_spdx": "MIT",
+      "mechanisms": [
+        "source-visible pointwise and reduction kernels",
+        "fixed-shape dependency-closed fusion",
+        "Blackwell code generation"
+      ],
+      "name": "Triton 3.6.0",
+      "repository": "https://github.com/triton-lang/triton",
+      "revision": "7c56a5e40f7fd928dfd5c72902d5def0097db73a",
+      "risks": [
+        "official source contains no exact GN32 SiLU or nearest-resize plus convolution implementation for the measured shapes",
+        "the GN closure needs 28.4x local speedup while each upsampler also contains an incumbent CUTLASS convolution",
+        "a custom implementation has no public exact-shape performance evidence"
+      ],
+      "role": "kernel_dsl",
+      "support_claims": [
+        "Triton 3.6.0 is pinned in the target environment",
+        "the accepted up3 implementation proves the DSL can reach this target but is not an implementation for these residual sites"
+      ]
+    }
+  ],
+  "coverage": "complete",
+  "expires_at": "2026-08-11T22:56:22Z",
+  "generated_at": "2026-08-04T22:56:22Z",
+  "kind": "ane.ecosystem-snapshot",
+  "queries": [
+    "official PyTorch upsample_nearest2d convolution fusion Inductor exact FLUX VAE residual",
+    "official NVIDIA CUTLASS SM100 BF16 nearest resize convolution fusion epilogue",
+    "official Triton 3.6 Blackwell GroupNorm32 SiLU spatial fusion",
+    "official diffusion VAE decoder GroupNorm upsample optimization B200"
+  ],
+  "schema_version": 2,
+  "target": {
+    "accelerator": "nvidia-b200",
+    "accelerator_count": 1,
+    "architecture_features": [
+      "conv2d",
+      "groupnorm32",
+      "silu",
+      "residual-add",
+      "nearest-upsample",
+      "single-midblock-spatial-self-attention",
+      "fixed-shape-fullgraph-compile",
+      "accepted-up3-triton-overlay",
+      "accepted-cudnn-frontend-mid-attention"
+    ],
+    "hardware_features": [
+      "compute-capability=sm100",
+      "tensor-cores=blackwell",
+      "cuda-events",
+      "cuda-graphs"
+    ],
+    "model": "FLUX.1 AutoencoderKL decoder; ModelScope AI-ModelScope/FLUX.1-dev vae",
+    "model_revision": "f5b59a26851551b67ae1fe58d32e76486e1e812def4696a4bea97f16604d40a3",
+    "precision": "bf16",
+    "runtime": "omoe-flux-vae",
+    "runtime_revision": "1aa88078b6485cd7c61a6eb1ac45f1af9b9c7b5e",
+    "software_stack": [
+      "python=3.12.13",
+      "torch=2.11.0+cu130",
+      "cuda-runtime=13.0",
+      "diffusers=0.39.0",
+      "triton=3.6.0",
+      "nvidia-cudnn-frontend=1.26.0",
+      "cudnn-backend=9.19.0"
+    ],
+    "workload": "decode-only B=1 C=16 H=128 W=128 latent to RGB 1024x1024; fixed shape; median of 5 CUDA-event vae_decode_ms"
+  }
+}

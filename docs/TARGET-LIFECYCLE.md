@@ -1,0 +1,233 @@
+# Target campaign and branch lifecycle
+
+This is the canonical source-control lifecycle for building one specialized
+engine without turning the repository into a cross-product of models,
+accelerators, workloads, and abandoned experiments.
+
+## Branch roles
+
+```text
+main (canonical integration + knowledge)
+  |
+  | one-way projection: scripts/make_base.sh
+  v
+base (generated minimal substrate; nobody develops here)
+  |
+  | campaign init pins one exact commit
+  v
+campaign/<name> (one model + hardware + workload integration lane)
+  |
+  +--> task/<experiment> --> verify --> squash winner back to campaign lane
+  |                                      |
+  |                                      `--> archive every outcome on main
+  |
+  `--> final read-only qualification --> promote qualified target delta to main
+                                           |
+                                           +--> refresh base
+                                           `--> publish target/<target-id>
+                                                (strict orphan source projection)
+```
+
+The names describe different objects:
+
+| Ref | Durable purpose | May contain |
+|---|---|---|
+| `main` | Canonical source, trusted infrastructure, run provenance, and curated reusable knowledge | General infrastructure and the final qualified implementation of each target |
+| `base` | Generated minimal starting substrate | Exactly the reviewed `base-manifest.paths` inventory after applying `base-manifest.exclude` |
+| `campaign/<name>` | Mutable integration lane for one fixed target tuple | Candidate source accepted by independent verification during that campaign |
+| `task/<slug>` | Disposable branch for one bounded experiment | That experiment's source and runtime handoff artifacts |
+| `target/<target-id>` | Deployable-source projection for one target | Manifest-bound runtime closure and target overlays; no global experiment history |
+
+`target/<target-id>` is an orphan-root publication branch, not an experiment
+branch and not the base of future tasks. Reuse one stable target id for later
+campaigns that improve the same `(model, hardware, workload)` tuple.
+
+## Why this stays bounded
+
+- A campaign binds its first task's exact model, hardware, and workload. Later
+  task drift is rejected before dispatch.
+- The pinned substrate must carry `.base-source.json`, binding the exact source
+  commit/tree, exclusion policy, and reviewed path inventory. A hand-edited or
+  stale anonymous `base` cannot start a target campaign.
+- `base-manifest.exclude` classifies known non-substrate paths, while
+  `base-manifest.paths` locks the complete projected inventory. A newly added
+  file therefore stops projection until its owner explicitly keeps or excludes
+  it; it cannot silently expand the substrate.
+- Every worker starts from an immutable campaign commit. A moving symbolic ref
+  is recorded only as provenance.
+- WIN/ENABLE source accumulates only on the campaign lane during exploration.
+  STOP/FAIL source is not merged; its measurements and lesson are still
+  archived on `main`.
+- `main` receives one final, qualified target delta rather than every
+  intermediate implementation. This keeps unsuccessful code from becoming
+  permanent global maintenance surface.
+- `base` is regenerated from `main` in one direction. It is never merged back,
+  because doing so would replay projection deletions.
+- Strict target branches contain an explicit file closure and no parent
+  history. Adding a target does not make unrelated target history reachable.
+- Archived task worktrees and local task refs are deleted only after an exact
+  archive/candidate/ref check. Unknown residue blocks cleanup.
+
+The implementation result of a successful target is therefore durable twice:
+its qualified source lands on `main`, while its minimal deployment closure is
+published on the stable target branch. Failed hypotheses survive as evidence
+and transferable recipes, not as live global branches or dead source paths.
+
+## Start a target campaign
+
+First refresh and test the generated minimal substrate when `main` has changed:
+
+```bash
+bash scripts/make_base.sh
+git worktree add ../ane-base-check base
+(cd ../ane-base-check && python -m omoe.smoke)
+git worktree remove ../ane-base-check
+```
+
+Then initialize the campaign. Target lifecycle policy and generic ecosystem
+intake are the defaults:
+
+```bash
+python -m orchestrate.campaign.cli init \
+  --name qwen3-b200-pp8k \
+  --target-id qwen3-4b-b200-pp8k \
+  --objective campaigns/templates/OBJECTIVE.example.md \
+  --substrate-ref base
+```
+
+Initialization creates `campaign/<name>` at one immutable `base` commit and
+reserves `target/<target-id>` as the publication identity. An existing
+campaign branch is refused. `--resume-integration` is an explicit recovery
+operation and is accepted only when the branch still descends from the pinned
+substrate.
+
+Before the first task, perform the runtime-neutral online ecosystem discovery
+and register the reviewed intake described in
+[ECOSYSTEM-INTAKE.md](ECOSYSTEM-INTAKE.md). This applies to native CUDA,
+SGLang, MLX/Metal, and future adapters equally.
+
+Every lifecycle-v1 task also declares:
+
+```yaml
+lifecycle_policy_version: 1
+target_id: qwen3-4b-b200-pp8k
+accelerator_count: 1
+```
+
+`accelerator_count` is part of the compiled TASK target. For a registered
+ecosystem-policy campaign it must exactly match the intake target. Counts above
+one are one atomic worker lease, not several independent single-GPU tasks:
+dispatch reserves and records the complete ordered physical set, the worker
+sees that set through `CUDA_VISIBLE_DEVICES`, and independent verification must
+reacquire every member before accepting evidence.
+
+The compiled contract binds these fields under `lifecycle`; dispatch compares
+them with campaign state before leasing hardware or creating a worktree.
+
+## Integration, archive, and cleanup
+
+Independent verification is unchanged. For a lifecycle-v1 campaign, an
+eligible WIN/ENABLE is source-squashed into the clean persistent campaign
+worktree, not into `main`. The exact destination commit is recorded. Archive
+and `EXPERIENCE.md` provenance are still committed on `main` for every terminal
+outcome.
+
+Cleanup is normally attempted automatically after archive/integration. It can
+be retried explicitly:
+
+```bash
+python -m orchestrate.campaign.cli cleanup-task \
+  --name qwen3-b200-pp8k --slug <task-slug>
+```
+
+The command refuses deletion unless `runs/<slug>/META.md` exists, the worktree
+and `task/<slug>` ref still equal the pinned candidate commit, and all residue
+is either a known handoff artifact or a discardable cache.
+
+## Final qualification and promotion
+
+End the campaign with a read-only task built from the current campaign tip:
+
+```yaml
+change_class: measurement
+source_change_paths: none
+integration_policy: archive_only
+```
+
+It makes no source commit: its candidate remains the immutable campaign tip.
+It must pass independent verification and be durably archived. After the
+campaign reaches `complete` or `complete_with_skips`, preview and then promote
+it:
+
+```bash
+python -m orchestrate.campaign.cli promote-target \
+  --name qwen3-b200-pp8k \
+  --qualification-task <final-measurement-slug> \
+  --dry-run
+
+python -m orchestrate.campaign.cli promote-target \
+  --name qwen3-b200-pp8k \
+  --qualification-task <final-measurement-slug>
+```
+
+Promotion checks that the qualification task started at the exact current
+integration tip. Qualified path authority comes only from
+`substrate_commit..integration_commit`; patch contents for those exact paths
+come from the substrate receipt's bound
+`substrate_source_commit..integration_commit` range so target files excluded
+from the minimal substrate are modified, rather than re-added, on `main`.
+Promotion rejects control/evidence paths and refuses if committed `main`
+changes since substrate creation overlap any qualified target path. It runs
+smoke on the resulting `main` commit, reverts that exact commit on failure, and
+refreshes `base` on success.
+
+## Publish the strict target branch
+
+The first publication requires a schema-v2 projection spec. Every listed path
+is a repository-relative regular file; directories and inferred dependency
+walks are deliberately not accepted.
+
+```json
+{
+  "schema_version": 2,
+  "branch": "target/qwen3-4b-b200-pp8k",
+  "family": "qwen3",
+  "common_runtime_files": [
+    "pyproject.toml",
+    "omoe/__init__.py",
+    "omoe/smoke.py"
+  ],
+  "overlay_files": [
+    "targets/qwen3-4b-b200-pp8k.env"
+  ],
+  "generated_source_overrides": []
+}
+```
+
+Preview and publish:
+
+```bash
+python -m orchestrate.campaign.cli publish-target \
+  --name qwen3-b200-pp8k --spec targets/qwen3-4b-b200-pp8k/target-spec.json \
+  --dry-run
+
+python -m orchestrate.campaign.cli publish-target \
+  --name qwen3-b200-pp8k --spec targets/qwen3-4b-b200-pp8k/target-spec.json
+```
+
+The publisher builds a parentless Git tree through a temporary index, emits a
+blob-bound manifest, runs `compileall` and available smoke checks in a detached
+worktree, then conditionally updates the target ref. A later publication may
+reuse the previous branch's spec and named generated overrides.
+
+Structural validation is not a substitute for hardware qualification. A new
+publication is explicitly recorded as
+`published_pending_hardware_requalification`; run the declared gate and
+workload benchmark from that exact target commit before deployment.
+
+## Compatibility
+
+Historical campaign state remains lifecycle version 0 and retains its
+main-based behavior. It is readable but is not silently migrated. New
+campaigns use target lifecycle v1 by default; `--lifecycle-policy legacy-main`
+is compatibility-only and should not be used for new optimization work.

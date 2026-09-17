@@ -1,0 +1,165 @@
+{
+  "decisions": [
+    {
+      "candidate_id": "pytorch-inductor",
+      "evidence": [
+        {
+          "path": "review.web-continuation-p1-20260804.md",
+          "sha256": "9bbb33bd9cb75932396c00330deebedcf025e0b7e91144a0e3c45668875812ce"
+        }
+      ],
+      "reason": "The exact tip already uses fullgraph Inductor, and focused source plus runtime evidence show nearest upsample decomposes to executing index/layout kernels rather than a preserved whole op; generic compiler replay is not a distinct implementation.",
+      "status": "rejected"
+    },
+    {
+      "candidate_id": "diffusers-autoencoderkl",
+      "evidence": [
+        {
+          "path": "review.web-continuation-20260804.md",
+          "sha256": "c013467c24be98e83a1287196b90eb1df76968c8f2ae701b37f08510bcb7b302"
+        }
+      ],
+      "reason": "This pinned implementation defines the frozen model and oracle closure and cannot be admitted as editable optimization source.",
+      "status": "rejected"
+    },
+    {
+      "candidate_id": "cudnn-frontend",
+      "evidence": [
+        {
+          "path": "review.web-continuation-20260804.md",
+          "sha256": "c013467c24be98e83a1287196b90eb1df76968c8f2ae701b37f08510bcb7b302"
+        }
+      ],
+      "reason": "The accepted tip already uses pinned cuDNN Frontend SDPA; public fused normalization is RMSNorm rather than the residual GN32 closure, and an environment change remains owner-audited.",
+      "status": "deferred"
+    },
+    {
+      "candidate_id": "cutlass",
+      "evidence": [
+        {
+          "path": "review.web-continuation-p1-20260804.md",
+          "sha256": "9bbb33bd9cb75932396c00330deebedcf025e0b7e91144a0e3c45668875812ce"
+        }
+      ],
+      "reason": "Pinned SM100 source remains legal for a genuinely distinct bounded implementation, but both residual upsampler closures already spend most time in CUTLASS SM100 convolution and official source provides no nearest-resize producer fusion; no focused task selects it.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "triton",
+      "evidence": [
+        {
+          "path": "review.web-continuation-p1-20260804.md",
+          "sha256": "9bbb33bd9cb75932396c00330deebedcf025e0b7e91144a0e3c45668875812ce"
+        }
+      ],
+      "reason": "The pinned DSL remains a legal source-visible surface, but focused official search found no exact implementation or performance evidence for the GN32/SiLU or resize-convolution closures at the required 5.7x to 28.4x local speedup; no task selects it.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "xformers",
+      "evidence": [
+        {
+          "path": "review.web-continuation-20260804.md",
+          "sha256": "c013467c24be98e83a1287196b90eb1df76968c8f2ae701b37f08510bcb7b302"
+        }
+      ],
+      "reason": "The public Blackwell FMHA precondition is new, but the dependency is absent and the now-measured native SDPA leaf is below the campaign bar.",
+      "status": "deferred"
+    },
+    {
+      "candidate_id": "tensorrt",
+      "evidence": [
+        {
+          "path": "review.web-continuation-20260804.md",
+          "sha256": "c013467c24be98e83a1287196b90eb1df76968c8f2ae701b37f08510bcb7b302"
+        }
+      ],
+      "reason": "The runtime is absent, and focused attribution found no residual justifying whole-graph conversion or an owner-audited environment change.",
+      "status": "deferred"
+    },
+    {
+      "candidate_id": "black-forest-labs-flux",
+      "evidence": [
+        {
+          "path": "review.web-continuation-20260804.md",
+          "sha256": "c013467c24be98e83a1287196b90eb1df76968c8f2ae701b37f08510bcb7b302"
+        }
+      ],
+      "reason": "The official source is a reachability reference, not an implementation of the frozen Diffusers AutoencoderKL closure; model-source replacement is forbidden.",
+      "status": "rejected"
+    },
+    {
+      "candidate_id": "modelopt-diffusers",
+      "evidence": [
+        {
+          "path": "review.web-continuation-20260804.md",
+          "sha256": "c013467c24be98e83a1287196b90eb1df76968c8f2ae701b37f08510bcb7b302"
+        }
+      ],
+      "reason": "The relevant route changes precision, while quantization is explicitly out of scope without a separately frozen quality contract.",
+      "status": "rejected"
+    },
+    {
+      "candidate_id": "tensorrt-llm-diffusion",
+      "evidence": [
+        {
+          "path": "review.web-continuation-20260804.md",
+          "sha256": "c013467c24be98e83a1287196b90eb1df76968c8f2ae701b37f08510bcb7b302"
+        }
+      ],
+      "reason": "The public path targets full diffusion serving and parallel VAE, which mismatches this one-B200 decoder-only workload.",
+      "status": "rejected"
+    }
+  ],
+  "kind": "ane.optimization-intake",
+  "reviewed_at": "2026-08-04T22:58:00Z",
+  "schema_version": 1,
+  "snapshots": [
+    {
+      "path": "broad.web-continuation-20260804.json",
+      "sha256": "c52e2a93b71821bed813fbc09d0efc6e8d17f729388153e77bf864eaef6b314b",
+      "stage": "broad"
+    },
+    {
+      "path": "focused.web-continuation-p1-20260804.json",
+      "sha256": "64d0099651c77715fb73dffa36e1733a61f8339c89b6e6604a3ebf66089a05aa",
+      "stage": "focused"
+    }
+  ],
+  "target": {
+    "accelerator": "nvidia-b200",
+    "accelerator_count": 1,
+    "architecture_features": [
+      "conv2d",
+      "groupnorm32",
+      "silu",
+      "residual-add",
+      "nearest-upsample",
+      "single-midblock-spatial-self-attention",
+      "fixed-shape-fullgraph-compile",
+      "accepted-up3-triton-overlay",
+      "accepted-cudnn-frontend-mid-attention"
+    ],
+    "hardware_features": [
+      "compute-capability=sm100",
+      "tensor-cores=blackwell",
+      "cuda-events",
+      "cuda-graphs"
+    ],
+    "model": "FLUX.1 AutoencoderKL decoder; ModelScope AI-ModelScope/FLUX.1-dev vae",
+    "model_revision": "f5b59a26851551b67ae1fe58d32e76486e1e812def4696a4bea97f16604d40a3",
+    "precision": "bf16",
+    "runtime": "omoe-flux-vae",
+    "runtime_revision": "1aa88078b6485cd7c61a6eb1ac45f1af9b9c7b5e",
+    "software_stack": [
+      "python=3.12.13",
+      "torch=2.11.0+cu130",
+      "cuda-runtime=13.0",
+      "diffusers=0.39.0",
+      "triton=3.6.0",
+      "nvidia-cudnn-frontend=1.26.0",
+      "cudnn-backend=9.19.0"
+    ],
+    "workload": "decode-only B=1 C=16 H=128 W=128 latent to RGB 1024x1024; fixed shape; median of 5 CUDA-event vae_decode_ms"
+  }
+}

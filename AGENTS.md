@@ -1,0 +1,325 @@
+# AGENTS.md — operating rules for agents in this repo
+
+Read [PHILOSOPHY.md](PHILOSOPHY.md) first. This file is how to *act* on it.
+
+This repo is a **substrate** (**omoe** — *one model one engine*): agents build
+the best engine for one specific `(model, hardware, workload SLA)` target. There
+are two execution roles.
+
+## Start here — determine your role before writing
+
+Inspect the current branch/worktree and choose exactly one role:
+
+- If `.task-contract.json` and `TASK.md` exist in an isolated `task/<slug>`
+  worktree, you are a **WORKER**. Execute only that bounded contract.
+- If the user supplied a target/objective/hardware but no compiled task, you
+  are the **ORCHESTRATOR**. Create or resume the target campaign; do not edit
+  target source in the `main` checkout.
+- If the user asked only for inspection, diagnosis, or review, stay read-only.
+  Do not turn a review into a campaign or mutate refs without authorization.
+
+Before target-source edits, `git branch --show-current` must therefore report
+`task/<slug>` (worker) or `campaign/<name>` (controlled integration/recovery),
+never `main`, `base`, or `target/*`. If the role or branch does not match, stop
+the write and enter through the lifecycle instead of improvising a branch.
+
+The durable branch contract is:
+
+| Ref | Ownership rule |
+|---|---|
+| `main` | Canonical trusted infrastructure, every task's evidence/provenance, curated reusable knowledge, and final qualified target implementations |
+| `base` | Generated minimal substrate with an exact reviewed path inventory; nobody develops here and it is never merged into `main` |
+| `campaign/<name>` | One fixed `(model, hardware, workload)` integration lane; only independently verified eligible source enters |
+| `task/<slug>` | One bounded experiment; delete only after exact archive/candidate/ref checks |
+| `target/<target-id>` | Parentless, manifest-bound deployment closure; never an experiment base |
+
+Every terminal task is preserved on `main` as evidence. Its source is not
+necessarily preserved as live code: routine rejects stay in the archived diff,
+while reusable mechanisms go to `recipes/`. Only the campaign's final qualified
+target delta is promoted to `main`.
+
+---
+
+## The one law (both roles)
+
+- The **reference oracle** — the correct-but-slow reference path in `model.py`,
+  `harness.py`, and the `bench_*` / `profile` tools — is **sacred**. Never change
+  its semantics. It is the judge, not your code.
+- **Correctness is a value you READ, not a judgment you make.** The gate is
+  **teacher-forced top-1 agreement** against the reference (≥98%): both paths are
+  driven by the *same* reference trajectory and compared per step, so a faithful
+  fused kernel's rare 1-ULP argmax flip is one isolated step — not a cascade.
+  (Free-running token-identity is the WRONG bar: it fails even the correct engine
+  once any kernel's rounding differs by a last bit. Bit-exact `--strict` is only
+  for algebraically-identical changes like concatenating weights into one GEMM.)
+  Verify before you trust any speedup. Faster-but-wrong is a failure.
+- **No unverified runtime source touches `main`.** The supervisor may archive
+  immutable evidence for any terminal result; source promotion to `main` still
+  requires independent verification and final qualification. Reuse beats
+  reinvention until a measurement proves otherwise.
+
+---
+
+## Shared GPU leases
+
+On a host managed by `qhy991-agent-gpu-broker`, every CUDA command, model
+service, benchmark, and profiler must run through `gpu-run`; never bypass the
+broker or set `CUDA_VISIBLE_DEVICES` yourself.
+
+- Use `shared` only for correctness or latency-insensitive work. Use
+  `exclusive` for benchmarks, profiling, and clean-card measurements. Always
+  set `--owner`, `--label`, `--gpu-count`, `--estimate`, `--queue-timeout`, and
+  `--run-timeout`.
+- A model server and the checks that consume it belong to one bounded
+  `gpu-run` job. Start the server inside that job, wait for health, run the
+  checks, and stop it with a cleanup trap before the job exits. Never leave an
+  idle model resident between measurements.
+- CPU-only compilation runs without a GPU lease and must not keep a model
+  service alive. Record the broker job id and terminal state with the task
+  evidence. If the broker is unavailable, wait or report the failure; do not
+  start a competing scheduler.
+
+---
+
+## Campaign liveness — mandatory for long-running optimization
+
+Campaign work has three distinct roles: a **Codex manager** that plans and
+dispatches, a deterministic **supervisor** that verifies/merges, and bounded
+workers that finish exactly one TASK. A supervisor by itself is not a manager
+and must never be treated as one.
+
+- Start every campaign with `bash orchestrate/campaign/loop_start.sh <name>`, not
+  by launching `cli supervisor` alone. The loop keeps the supervisor alive,
+  starts the manager when it is missing, and stops only at a campaign terminal
+  state. It is the repository's durable equivalent of a manager `/loop`.
+- Campaign managers and workers use **Codex Goal mode**: launchers issue
+  `/goal`, and a campaign launched through the loop requires observable goal
+  state before it is considered live. `/goal` is the persistent completion
+  contract; the manager goal is complete only when the campaign has reached a
+  legitimate terminal state, not after it dispatches one worker.
+- Do not assume a `/loop` slash command exists in every Codex surface. The
+  documented `/goal` plus `orchestrate/campaign/loop.sh` is the enforced
+  mechanism. A Claude worker/manager is allowed only when the campaign
+  OBJECTIVE explicitly waives the Goal-mode requirement; it is not an
+  equivalent default.
+- After every independently verified terminal worker event, the manager must
+  read compact campaign events, update the plan, and either dispatch the next
+  legal direction, evidence-close the frontier, or write an evidence-backed
+  replan. It must not ask the human for a routine next-task choice.
+- Three consecutive STOPs intentionally produce `replan_required`, not a
+  blind fourth dispatch. The manager, while budget remains, writes the replan
+  evidence and resumes the campaign; budget exhaustion and a genuinely closed
+  frontier remain the only normal reasons to stop.
+- Workers never self-dispatch. They may discover and report directions, but
+  only the persistent manager turns those into a registered, bounded task.
+
+---
+
+## If you are a WORKER (running a task)
+
+You were spawned in a task worktree with a `TASK.md`. Read
+`.task-contract.json` first: it is the machine source of truth for the fixed
+target, exact benchmark command, metric direction/repeats, budget, and gate.
+Then read `TASK.md` for the evidence and option menu. Do exactly that.
+
+1. **Consult recipes, then reuse first.** Grep [recipes/](recipes/) (start at
+   `INDEX.md`) for your op-class and bottleneck: a WIN recipe is your first
+   candidate, an ANTI recipe is one you skip unless its stated preconditions
+   have flipped, a CONDITIONAL recipe tells you what to check first. Cite the
+   consulted recipe ids in RESULT.md and say whether each held on your target.
+   Then reuse: wire in an existing implementation (torch `sdpa`, FlashInfer,
+   sgl-kernel, Triton, whole paths) before writing anything custom.
+2. **Smoke first, then measure.** Run `python -m omoe.smoke` (CPU-only,
+   ~seconds, no weights) — it imports every module and runs the op harness, so a
+   dead import or drifted signature fails *here* instead of 1–3 min into a GPU
+   run. It must PASS before and after every edit. Then record the immutable
+   dispatch-base baseline with the harness. **Name the bottleneck before coding a speedup**
+   (profile / wall share / top kernels). You choose which lever to try next —
+   there is no hard workflow router — but do not skip evidence.
+3. **Optimize** only where measurement shows headroom. The op-level `report()`
+   (`check` + `bench`) is a fast **exploratory filter** — use it to triage
+   candidates on your laptop. It never accepts or rejects an optimization.
+   After GATE PASS, finish: write `RESULT.md`, commit, print `TASK-DONE` —
+   do not stall in the TUI.
+4. **The end-to-end test is the acceptance authority — always, no exceptions.**
+   A win is accepted ONLY when `python -m omoe.gate` prints **GATE PASS**
+   — one command, one model load: teacher-forced top-1 **≥98%**, the "Paris"
+   probe, batched/prefix regression, and the metric timed as a median of 5.
+   (The standalone judges — `bench_graph`, `run_qwen3`, `tour` — remain for
+   debugging a red stage; acceptance is the gate.) A green op-level filter with
+   a red (or unrun) gate is **not a win**. Record the gate's before→after
+   numbers in `RESULT.md` — an accepted optimization without its e2e
+   performance written to markdown does not count.
+   For a new FP8 implementation, also run the precision-matched dual gate:
+   `ANE_PREFILL_GEMM=fp8 python -m omoe.gate 128
+   --fp8-baseline-attr=<boolean_candidate_attr>`. It compares candidate-on
+   against the accepted FP8 path (candidate-off) under identical BF16-oracle
+   teacher forcing, while retaining a BF16 quality floor and relative-drop
+   check. This separates implementation drift from quantization error; it does
+   not remove the BF16 safety oracle.
+   After a latency claim on the shared target, also ask the orchestrator (or run
+   on the host) `scripts/bench_progress.sh --omoe-only --note <slug>` so the
+   win lands in `docs/PROGRESS.md` next to SGLang/vLLM.
+5. **Finish** — candidate tasks commit on their branch; read-only measurement
+   tasks leave HEAD at their immutable dispatch base. Write the report to
+   `RESULT.md`, print
+   `TASK-DONE <slug>`. Report the rejects too, with numbers. For each
+   candidate that taught a **generalizable lesson** (a mechanism that predicts
+   where the result repeats — wins AND mechanistic rejects), draft a
+   `recipes/<id>.md` per [recipes/SCHEMA.md](recipes/SCHEMA.md) and update
+   `recipes/INDEX.md`; smoke validates the schema. No lesson → no recipe;
+   don't pad.
+6. **Curate the runtime portfolio.** Keep the accepted implementation, a
+   required rollback, or a measured conditional alternative whose selection
+   rule is explicit. Do not land a routine reject merely because it was tried.
+   Record its exact diff and measurements in the run archive and its reusable
+   mechanism in a recipe; that is enough to reconstruct and re-test it when
+   preconditions change, without making it permanent runtime surface. Every
+   live `Op.variants` entry still needs a VERDICT docstring with its e2e result
+   and selection/rollback reason.
+
+Stay in your worktree. Keep diffs surgical.
+
+---
+
+## If you are the ORCHESTRATOR (issuing tasks)
+
+You own the lifecycle from `base` through the target campaign to `main`. You do
+**not** optimize on `main` — you dispatch workers and judge them. Read
+[docs/TARGET-LIFECYCLE.md](docs/TARGET-LIFECYCLE.md). To improve the engine for
+a target:
+
+```bash
+# Run only after reviewed main changes. Projection fails on an unclassified path.
+bash scripts/make_base.sh
+
+python -m orchestrate.campaign.cli init \
+  --name <campaign> \
+  --target-id <stable-model-hardware-workload-id> \
+  --objective campaigns/templates/OBJECTIVE.<...>.md \
+  --substrate-ref base
+
+# Create/review the generic snapshot + intake per docs/ECOSYSTEM-INTAKE.md,
+# then bind its exact digest before the first dispatch.
+python -m orchestrate.campaign.cli register-intake \
+  --name <campaign> \
+  --path targets/<target-id>/ecosystem/intake.json \
+  --sha256 <intake-sha256>
+
+bash orchestrate/campaign/loop_start.sh <campaign>
+```
+
+1. **Pin the substrate, normalize the target, retrieve, then check experience
+   and the stop-state.** Refresh the one-way `base` projection when `main`
+   changes, initialize a lifecycle-v1 campaign, and keep one stable target id
+   for the exact `(model, hardware, workload)` tuple.
+   `base-manifest.exclude` classifies known non-substrate paths and
+   `base-manifest.paths` locks the complete projected inventory. If
+   `make_base.sh` reports an inventory change, classify the new path explicitly:
+   target/evidence material belongs in the exclusion manifest; genuinely shared
+   substrate requires an owner-reviewed path-manifest update. Never bypass the
+   failure, edit `base` directly, or merge `base` into `main`.
+   For every new campaign—not only SGLang—pin the exact model/hardware/workload,
+   record a broad online ecosystem snapshot (explicit `offline`/`no_match` is
+   valid), review every discovered candidate through one generic optimization
+   intake, and register that intake with the campaign. After the stock profile,
+   add a focused snapshot when bottleneck/shape-specific retrieval can change
+   the trial set. See [docs/ECOSYSTEM-INTAKE.md](docs/ECOSYSTEM-INTAKE.md).
+   Then read [EXPERIENCE.md](EXPERIENCE.md)
+   (don't re-run a candidate that already lost on this target), then
+   [CAMPAIGNS.md](CAMPAIGNS.md) and [BACKLOG.md](BACKLOG.md). **Surface cells
+   eligible for closure** (EXPERIMENT §3 / A4 criteria met but status not yet
+   flipped) the same way you surface unmerged wins — closing is a decision the
+   owner makes once, not one re-litigated every session. Dispatch is legal only
+   for an **OPEN cell** against an **ELIGIBLE** backlog item; a `NEXT:` line in
+   the ledger is a backlog entry, never a dispatch justification.
+2. **Write the task.** Copy `tasks/TEMPLATE.md`, fill the `(model, hardware,
+   workload SLA)` and the reuse-first option menu. Pin the metric hard, leave the
+   method open. Per A4 the spec must pre-register an explicit **acceptance
+   rule**: either a stable paired positive-gain anchor for an engineering
+   `ENABLE`, or a numeric/external SLA for a major `WIN`. `≥5%` remains the
+   default major-WIN label, not a minimum integration gain. A stable-gain rule
+   must name the pairing/noise criterion and the directional decision; an
+   open-ended “improve” is not a contract. Also pin a **budget** (wall-clock /
+   candidate cap; acceptance rule missed within budget → STOP, no auto-respawn)
+   and a **headroom citation** (the recoverable share from a calibrated
+   `profile_ops`/`roofline` report). Keep
+   every workload-defining argument in the v2 front matter, then run
+   `python -m orchestrate.task_contract tasks/<file>.md --strict`; prose-only
+   benchmark parameters are not a dispatch contract. Campaign TASKs also pin
+   the campaign's exact optimization-intake path/hash and selected admitted
+   candidate ids (`none` is explicit), `lifecycle_policy_version: 1`, the
+   campaign's exact `target_id`, one exact current `floor_item`, existing
+   `recipe_ids`, and a registered active `direction_id`; prior phases need
+   `record-floor` evidence.
+3. **Dispatch a worker** through the campaign (separate session,
+   agent-to-agent). Dispatch pins the current campaign integration commit; do
+   not hand-cut a task from moving `main`:
+   ```
+   python -m orchestrate.campaign.cli dispatch \
+     --name <campaign> --slug <slug> --task tasks/<file>.md
+   ```
+   Run several in parallel — one slug/worktree/session each — to try different
+   candidates or targets at once.
+4. **Watch** until it reports:
+   ```
+   orchestrate/watch.sh <slug>       # RESULT.md + live pane
+   ```
+5. **Independently verify** — this is the final authority, don't take the
+   worker's word:
+   ```
+   orchestrate/verify.sh <slug>      # guard -> smoke -> gate, in that order
+   ```
+   The **guard runs first** because a branch that edited the judges or the
+   oracle makes every number meaningless — the teacher-forced gate compares
+   graph-vs-eager *inside the worktree*, so an edited oracle passes its own
+   gate self-consistently. A guard violation is an **auto-reject** regardless
+   of the numbers. An op-level `report()` is not a substitute for any of this.
+   Record your measured before→after numbers.
+6. **Integrate or discard.** Only an optimization that passed *your* e2e re-run
+   is eligible. The deterministic merge path source-squashes eligible
+   WIN/ENABLE code into the clean `campaign/<name>` worktree and runs smoke on
+   that exact result. STOP/FAIL source stays out of the integration lane. Once
+   the campaign is scientifically terminal, dispatch one read-only final
+   qualification from its exact tip; only that green, archived result permits
+   `promote-target` to apply the bounded target delta to `main`. Then publish
+   the strict orphan `target/<target-id>` source projection. Never merge
+   `base` back into `main`.
+7. **Record it.** Append one line to `EXPERIENCE.md` (win or loss). Route any
+   `NEXT:`/remaining-lever findings into `BACKLOG.md` with their measured
+   recoverable share. A ceiling below the optional major-WIN bar is not an
+   automatic PARK when a prospectively defined stability anchor could admit a
+   useful engineering gain; park only when the expected effect cannot be
+   distinguished under the declared protocol or the implementation/maintenance
+   cost is not justified. Missing measurement is not a backlog item. Then check
+   the cell against EXPERIMENT §3 (A4): if a closure
+   criterion is now met, propose the status flip in `CAMPAIGNS.md` with a dated
+   argument — only the owner confirms it. And
+   **curate the run's recipe drafts** (`recipes/`): accept, generalize the
+   wording, or reject ("an outcome, not a lesson"). If the run re-verified an
+   existing recipe on a new target, append to that recipe's `transfer:` line
+   instead of duplicating; harvest drafts from rejected branches via the run
+   archive. Timeline (EXPERIENCE) + exact archived diffs + a bounded runnable
+   portfolio + transferable lessons (recipes) let the next task start smarter
+   without growing maintained source for every trial.
+   For direction lifecycle, use `parked` when an implementation is incomplete
+   or faulty and record its reopen trigger. Use `abandoned` only with a cited
+   code- or hardware-level mechanism showing the direction cannot help this
+   workload; a flat metric or zero acceptance is not such a mechanism.
+8. **Archive, then clean up.** The supervisor copies TASK.md, RESULT.md, the
+   branch diff, and bounded evidence into `runs/<slug>/` on `main`, regenerates
+   the index, and commits the provenance record. `runs/` is the experiment's
+   raw dataset, so archiving is a *precondition* of cleanup. Let the supervisor
+   attempt safe cleanup or retry with `cli cleanup-task`; do not force-remove a
+   worktree whose candidate ref, archive, or remaining paths cannot be proved.
+
+---
+
+## Why the tmux/worktree split (not one big agent)
+
+- **Worktree** = blast-radius isolation. A worker can rewrite anything; the
+  trusted oracle still judges it, and a bad branch is archived then deleted.
+- **Separate session** = a clean context per task and true parallelism; the
+  orchestrator keeps a small context (specs + verdicts), not the worker's noise.
+- **Agent-to-agent** = the task file is a detailed, self-contained contract, so
+  communication is a durable artifact, not a chat.

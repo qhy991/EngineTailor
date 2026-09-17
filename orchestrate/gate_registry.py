@@ -1,0 +1,230 @@
+"""Owner-reviewed acceptance-gate capabilities and argument validation."""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class ControlInvocation:
+    argv_suffix: tuple[str, ...] = ("--negative-control",)
+    expected_marker: str = "CONTROL PASS"
+
+    def resolve(self, faithful_argv: list[str]) -> list[str]:
+        return [*faithful_argv, *self.argv_suffix]
+
+
+@dataclass(frozen=True)
+class GateCapability:
+    precisions: frozenset[str]
+    allowed_flags: frozenset[str]
+    faithful_marker: str = "GATE PASS"
+    control: ControlInvocation = ControlInvocation()
+    precision_policy: str = "standard"
+    max_shape_positionals: int = 1
+    smoke_module: str = "omoe.smoke"
+
+    def __post_init__(self) -> None:
+        if self.precision_policy not in {"standard", "same_quant"}:
+            raise ValueError("unsupported gate precision_policy")
+        if self.max_shape_positionals not in {0, 1}:
+            raise ValueError("gate max_shape_positionals must be 0 or 1")
+        if self.precision_policy == "same_quant":
+            if len(self.precisions) != 1 or self.precisions & {"bf16", "fp8"}:
+                raise ValueError(
+                    "precision_policy=same_quant requires one explicit quant format"
+                )
+            if "--fp8-baseline-attr" in self.allowed_flags:
+                raise ValueError(
+                    "same-quant gates cannot accept --fp8-baseline-attr"
+                )
+        if not re.fullmatch(r"omoe\.[A-Za-z_][A-Za-z0-9_]*", self.smoke_module):
+            raise ValueError("smoke_module must be a direct omoe module")
+
+
+# Registration is intentionally explicit.  Bootstrap and ablation gates are
+# not optimization acceptance authorities and must never become eligible just
+# because their filenames happen to start with ``gate_``.
+GATES = {
+    "omoe.gate": GateCapability(
+        precisions=frozenset({"bf16", "fp8"}),
+        allowed_flags=frozenset({"--strict", "--fp8-baseline-attr"}),
+    ),
+    "omoe.gate_llama": GateCapability(
+        precisions=frozenset({"bf16"}),
+        allowed_flags=frozenset(),
+    ),
+    "omoe.gate_qwen35": GateCapability(
+        precisions=frozenset({"bf16"}),
+        allowed_flags=frozenset(),
+    ),
+    # Native Qwen3.5-122B-A10B block-FP8 correctness authority.  Its only
+    # accepted argument binds the checkpoint-native FP8 baseline declaration;
+    # workload shapes and the internal negative control are module-frozen.
+    "omoe.gate_qwen35_moe": GateCapability(
+        precisions=frozenset({"fp8"}),
+        allowed_flags=frozenset({"--fp8-baseline-attr"}),
+        control=ControlInvocation(argv_suffix=(), expected_marker="GATE PASS"),
+    ),
+    # Provider-owned Qwen3.5-122B TP2 authority. The module hard-binds the
+    # SGLang/model/provider identities, native semantic oracle, and protected
+    # FlashInfer parity arm; the campaign may select only its declared FP8 cell.
+    "omoe.gate_qwen35_sglang_tp2": GateCapability(
+        precisions=frozenset({"fp8"}),
+        allowed_flags=frozenset({"--fp8-baseline-attr"}),
+    ),
+    # Kimi-K3 SiTU operator authority.  The gate hard-binds the owner-pinned
+    # SGLang source, K3 target geometry, one physical B200 lease, the plain
+    # BF16/FP32 SiTU ABI, and the routed-expert MXFP8 group-128 post-quant ABI.
+    # MXFP4 weight blocks remain group-32; the two group sizes are deliberately
+    # distinct and gate-owned.  This is operator evidence, never a full-model
+    # quality or throughput authority.
+    "omoe.gate_kimi_k3_situ": GateCapability(
+        precisions=frozenset({"fp8"}),
+        allowed_flags=frozenset({"--fp8-baseline-attr"}),
+    ),
+    # GLM-5.2-FP8 whole-model correctness authority (campaign cell 20, M1.6).
+    # The module hard-binds the checkpoint identity, the eager oracle it judges
+    # against, its workload shapes, and the mandatory sparse stage above
+    # index_topk=2048 — below that budget the DSA selection is the causal
+    # prefix by construction, so a 1 K-only gate is blind to every indexer
+    # defect. Its one accepted argument binds the checkpoint-native FP8
+    # residency declaration; there is no second FP8 path to A/B against, so it
+    # is a declaration and not a toggle. The control is the flag form, and the
+    # gate prints its marker only when every measured stage rejected a
+    # deliberately broken incremental decode.
+    "omoe.gate_glm52": GateCapability(
+        precisions=frozenset({"fp8"}),
+        allowed_flags=frozenset({"--fp8-baseline-attr"}),
+        control=ControlInvocation(
+            argv_suffix=("--negative-control",), expected_marker="CONTROL PASS"
+        ),
+        max_shape_positionals=0,
+    ),
+    # Apple MLX/Metal Qwen3-0.6B gate. The trusted module pins the workload
+    # defaults; campaign acceptance invokes it directly without widening its
+    # faithful command surface.
+    "omoe.gate_mlx": GateCapability(
+        precisions=frozenset({"bf16"}),
+        allowed_flags=frozenset(),
+    ),
+    # Pi05 VLA family gate (flow-matching action head; relerr bar in module).
+    "omoe.gate_pi05": GateCapability(
+        precisions=frozenset({"bf16"}),
+        allowed_flags=frozenset(),
+    ),
+    # Wall-OSS VLA family gate (continuous normalized-action agreement).
+    "omoe.gate_walloss": GateCapability(
+        precisions=frozenset({"bf16"}),
+        allowed_flags=frozenset(),
+    ),
+    # Oasis-500M world-model family gate (continuous latent-frame agreement).
+    # No flags: the faithful command is the bare module, and the frame count is
+    # the one allowed positional. omoe.gate_oasis_ref is the bootstrap
+    # cross-check against open-oasis and is deliberately NOT registered.
+    "omoe.gate_oasis": GateCapability(
+        precisions=frozenset({"bf16"}),
+        allowed_flags=frozenset(),
+    ),
+    # OMDepth / BridgeDepth stereo (external ANE_OMDEPTH_ROOT engine).
+    # Amp path is fp16; contract precision class is fp16 (non-LLM).
+    "omoe.gate_omdepth": GateCapability(
+        precisions=frozenset({"fp16", "bf16"}),
+        allowed_flags=frozenset(),
+    ),
+    # FLUX.1 AutoencoderKL decoder (continuous RGB-tensor agreement).
+    # The faithful acceptance command is bare; --negative-control is a
+    # sensitivity probe and therefore intentionally excluded here.
+    "omoe.gate_flux_vae": GateCapability(
+        precisions=frozenset({"bf16"}),
+        allowed_flags=frozenset(),
+    ),
+    # Pinned GGUF execution through an external llama.cpp/Metal checkout. The
+    # same quantized values are evaluated through candidate and native
+    # kill-switch fallback paths in one binary.
+    "omoe.gate_llamacpp_metal": GateCapability(
+        precisions=frozenset({"q4_k_m"}),
+        allowed_flags=frozenset(),
+        precision_policy="same_quant",
+        max_shape_positionals=0,
+        smoke_module="omoe.smoke_llamacpp_metal",
+    ),
+}
+
+_POSITIVE_INT_RE = re.compile(r"[1-9][0-9]*\Z")
+
+
+def capability(module: str) -> GateCapability:
+    try:
+        return GATES[module]
+    except KeyError as exc:
+        raise ValueError(
+            f"unregistered acceptance gate {module!r}; owner review is required"
+        ) from exc
+
+
+def validate_invocation(
+    module: str,
+    argv: list[str],
+    *,
+    precision: str,
+    fp8_baseline_attr: str,
+) -> GateCapability:
+    """Validate the complete faithful argv against a gate's capability."""
+    registered = capability(module)
+    if precision not in registered.precisions:
+        raise ValueError(
+            f"{module} does not support precision={precision!r} as an "
+            "acceptance authority"
+        )
+    if len(argv) < 3 or argv[0] not in ("python", "python3"):
+        raise ValueError("gate_command must start with 'python -m' or 'python3 -m'")
+    if argv[1:3] != ["-m", module]:
+        raise ValueError(
+            f"gate_command must directly invoke declared gate_module {module!r}"
+        )
+
+    positionals: list[str] = []
+    seen_flags: set[str] = set()
+    fp8_values: list[str] = []
+    for argument in argv[3:]:
+        if argument == "--negative-control" or argument.startswith(
+            "--negative-control="
+        ):
+            raise ValueError(
+                "gate_command must describe the faithful gate, not "
+                "--negative-control"
+            )
+        if argument.startswith("--"):
+            name, separator, value = argument.partition("=")
+            if name not in registered.allowed_flags:
+                raise ValueError(f"{module} does not register gate flag {name!r}")
+            if name == "--fp8-baseline-attr":
+                if not separator or not value:
+                    raise ValueError("--fp8-baseline-attr requires '=NAME'")
+                fp8_values.append(value)
+            elif separator:
+                raise ValueError(f"{name} does not accept a value")
+            if name in seen_flags:
+                raise ValueError(f"duplicate gate flag {name}")
+            seen_flags.add(name)
+            continue
+        positionals.append(argument)
+
+    if len(positionals) > registered.max_shape_positionals:
+        if registered.max_shape_positionals == 0:
+            raise ValueError(f"{module} does not register positional gate arguments")
+        raise ValueError("gate shape must be at most one positive integer")
+    if positionals and not _POSITIVE_INT_RE.fullmatch(positionals[0]):
+        raise ValueError("gate shape must be at most one positive integer")
+
+    if precision == "fp8":
+        if fp8_values != [fp8_baseline_attr]:
+            raise ValueError(
+                "fp8 gate_command must contain exactly one matching "
+                f"--fp8-baseline-attr={fp8_baseline_attr}"
+            )
+    elif fp8_values:
+        raise ValueError("bf16 gate_command must not set --fp8-baseline-attr")
+    return registered

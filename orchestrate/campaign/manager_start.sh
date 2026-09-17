@@ -1,0 +1,416 @@
+#!/usr/bin/env bash
+# Start the long-lived MANAGER for a campaign in tmux `ane-mgr-<name>`.
+#
+#   orchestrate/campaign/manager_start.sh <name> [--attach] [--replace]
+#
+# The manager owns planning: it reads OBJECTIVE + the optimization floor
+# checklist, writes campaigns/<name>/PLAN.md, and dispatches workers ONLY via
+#   python -m orchestrate.campaign.cli dispatch ...
+# It never opens worker transcripts (context isolation, TASK §4.11) and never
+# waits on a human to merge — the supervisor + merge.py own that.
+#
+# Manager backends (env):
+#   ANE_MANAGER=codex    (default) — interactive Codex TUI; /goal + directive
+#   ANE_MANAGER=claude             — interactive Claude TUI; /goal + directive
+#
+# Manager model knobs:
+#   ANE_MANAGER_MODEL=...          codex default: gpt-5.6-sol
+#                                  claude default: claude-opus-4-8[1m]
+#   ANE_MANAGER_EFFORT=...         codex default: ultra
+#                                  claude default: xhigh
+#   ANE_MANAGER_SERVICE_TIER=...   Codex service tier override, e.g. standard
+#
+# Worker backends (dispatched by the manager; independent of ANE_MANAGER):
+#   ANE_CAMPAIGN_WORKER=codex|claude   (default: same as ANE_MANAGER)
+#   ANE_CAMPAIGN_WORKER_MODEL=...
+#   ANE_CAMPAIGN_WORKER_EFFORT=...
+#   ANE_CODEX_FAST=1                enable Fast tier for both Codex manager
+#                                   and every Codex worker it dispatches
+#
+# Python environment:
+#   ANE_VENV=/absolute/path/to/.venv
+#     Activates that venv for the manager and all spawned workers instead of
+#     the historical `conda activate sglang`.
+set -euo pipefail
+
+# Keep the manager, its preflights, and every inherited worker outside ambient
+# user-site packages that can override the selected environment ABI.
+export PYTHONNOUSERSITE=1
+
+NAME="${1:?usage: manager_start.sh <name> [--attach] [--replace]}"
+shift
+ATTACH=false
+REPLACE=false
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --attach) ATTACH=true ;;
+    --replace) REPLACE=true ;;
+    *) echo "unknown option: $1" >&2; exit 1 ;;
+  esac
+  shift
+done
+
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+# tmux rewrites dots in session names to underscores, while an unsanitized dot
+# in a later -t target is parsed as a pane delimiter. Compute the actual name
+# once so new-session, send-keys, notify.py, and user-facing commands agree.
+SESSION_NAME="${NAME//./_}"
+SESSION="ane-mgr-$SESSION_NAME"
+CDIR="$REPO/campaigns/$NAME"
+STATE="$CDIR/campaign_state.json"
+MANAGER_TMPL="$REPO/orchestrate/campaign/templates/MANAGER.md"
+
+MANAGER="${ANE_MANAGER:-codex}"
+case "$MANAGER" in
+  codex|claude) ;;
+  *) echo "ANE_MANAGER must be 'codex' or 'claude' (got: $MANAGER)" >&2; exit 1 ;;
+esac
+# A campaign invariant is that the manager runs under a TRACKED GOAL that
+# survives its own turn -- not that it runs on a particular vendor. Codex
+# provides that with /goal + a durable goal store; Claude Code provides it
+# with /goal + a session-scoped Stop hook. ANE_REQUIRE_CODEX_GOAL is kept as
+# a back-compat alias for the era when only Codex had it.
+REQUIRE_TRACKED_GOAL="${ANE_REQUIRE_TRACKED_GOAL:-${ANE_REQUIRE_CODEX_GOAL:-0}}"
+REQUIRE_CODEX_GOAL="$REQUIRE_TRACKED_GOAL"
+case "$REQUIRE_CODEX_GOAL" in
+  1|true|yes|on) REQUIRE_CODEX_GOAL=1 ;;
+  0|false|no|off|'') REQUIRE_CODEX_GOAL=0 ;;
+  *) echo "ANE_REQUIRE_CODEX_GOAL must be 0/1, false/true, no/yes, or off/on (got: $REQUIRE_CODEX_GOAL)" >&2; exit 1 ;;
+esac
+
+if [ "$MANAGER" = codex ]; then
+  MANAGER_MODEL="${ANE_MANAGER_MODEL:-gpt-5.6-sol}"
+  MANAGER_EFFORT="${ANE_MANAGER_EFFORT:-ultra}"
+  MANAGER_SERVICE_TIER="${ANE_MANAGER_SERVICE_TIER:-}"
+else
+  MANAGER_MODEL="${ANE_MANAGER_MODEL:-claude-opus-4-8[1m]}"
+  # Empty / none / off → omit --effort (matches local working: model + skip-permissions only).
+  _raw_effort="${ANE_MANAGER_EFFORT-xhigh}"
+  case "${_raw_effort}" in
+    ''|none|off|-) MANAGER_EFFORT="" ;;
+    *) MANAGER_EFFORT="$_raw_effort" ;;
+  esac
+  MANAGER_SERVICE_TIER=""
+fi
+
+# Workers default to the same backend/model family as the manager, but can
+# be overridden independently (e.g. Codex manager + Claude workers).
+CAMPAIGN_WORKER="${ANE_CAMPAIGN_WORKER:-$MANAGER}"
+case "$CAMPAIGN_WORKER" in
+  codex|claude) ;;
+  *) echo "ANE_CAMPAIGN_WORKER must be 'codex' or 'claude' (got: $CAMPAIGN_WORKER)" >&2; exit 1 ;;
+esac
+if [ "$CAMPAIGN_WORKER" = codex ]; then
+  WORKER_MODEL="${ANE_CAMPAIGN_WORKER_MODEL:-gpt-5.6-sol}"
+  WORKER_EFFORT="${ANE_CAMPAIGN_WORKER_EFFORT:-ultra}"
+  WORKER_SERVICE_TIER="${ANE_CAMPAIGN_WORKER_SERVICE_TIER:-$MANAGER_SERVICE_TIER}"
+else
+  WORKER_MODEL="${ANE_CAMPAIGN_WORKER_MODEL:-claude-opus-4-8[1m]}"
+  WORKER_EFFORT="${ANE_CAMPAIGN_WORKER_EFFORT:-xhigh}"
+  WORKER_SERVICE_TIER=""
+fi
+CODEX_FAST="${ANE_CODEX_FAST:-0}"
+case "$CODEX_FAST" in
+  1|true|yes|on) CODEX_FAST=1 ;;
+  0|false|no|off|'') CODEX_FAST=0 ;;
+  *) echo "ANE_CODEX_FAST must be 0/1, false/true, no/yes, or off/on (got: $CODEX_FAST)" >&2; exit 1 ;;
+esac
+CODEX_FAST_CONFIG=""
+if [ "$CODEX_FAST" = "1" ]; then
+  CODEX_FAST_CONFIG=' -c service_tier="fast" -c features.fast_mode=true'
+fi
+
+# Model/checkpoint and Conda identities are optional target facts.  Never
+# synthesize Qwen defaults for a weight-free or non-Qwen campaign.
+MODEL_DIR="${ANE_MODEL_DIR:-}"
+MODEL_REPO="${ANE_MODEL_REPO:-}"
+TASK_TMPDIR="${ANE_TMPDIR:-${TMPDIR:-/mnt/OS-oKqEXySb<repo>/tmp}}"
+TASK_PIP_CACHE="${ANE_PIP_CACHE_DIR:-${PIP_CACHE_DIR:-$TASK_TMPDIR/pip-cache}}"
+VENV="${ANE_VENV:-}"
+ACCELERATOR_LOCK="${ANE_ACCELERATOR_LOCK:-}"
+CAMPAIGN_GPUS="${ANE_CAMPAIGN_GPUS:-}"
+GPU_BUSY_MEM_MIB="${ANE_GPU_BUSY_MEM_MIB:-}"
+GPU_BUSY_UTIL_PCT="${ANE_GPU_BUSY_UTIL_PCT:-}"
+CONDA_ENV="${ANE_CONDA_ENV:-}"
+
+if [ -n "$VENV" ]; then
+  [ -f "$VENV/bin/activate" ] || {
+    echo "ANE_VENV has no bin/activate: $VENV" >&2
+    exit 1
+  }
+  ENV_ACTIVATE="source '$VENV/bin/activate'"
+  ENV_LABEL="venv $VENV"
+else
+  SELECTED_CONDA_ENV="${CONDA_ENV:-sglang}"
+  ENV_ACTIVATE="source \"\$HOME/miniconda3/etc/profile.d/conda.sh\" && conda activate '$SELECTED_CONDA_ENV'"
+  ENV_LABEL="conda env $SELECTED_CONDA_ENV"
+fi
+# Orin / no-conda / login-shell boxes: ANE_SHELL_SETUP overrides the derived
+# activation snippet. When unset, fall back to the Mac-venv-or-conda choice.
+SHELL_SETUP="${ANE_SHELL_SETUP:-${ENV_ACTIVATE}}"
+
+[ -f "$STATE" ] || { echo "no campaign state: $STATE (run \`cli init\` first)" >&2; exit 1; }
+[ -f "$MANAGER_TMPL" ] || { echo "no manager template: $MANAGER_TMPL" >&2; exit 1; }
+
+OBJ_PATH="$(python3 -c "import json,sys;print(json.load(open('$STATE'))['objective_path'])")"
+FLOOR_PATH="$(python3 -c "import json,sys;print(json.load(open('$STATE'))['floor_path'])")"
+MEMORY_NOTE="campaigns/$NAME/memory-hooks/campaign-start.md"
+if GENERATED_MEMORY_NOTE="$(cd "$REPO" && python3 -m orchestrate.campaign.memory_hook \
+  --name "$NAME" --kind campaign-start)"; then
+  MEMORY_NOTE="$GENERATED_MEMORY_NOTE"
+else
+  echo "[memory-hook] WARN: campaign-start note unavailable; manager launch continues" >&2
+fi
+
+# The manager is a CPU control-plane process. Clear ambient target state first,
+# then restore only values explicitly supplied for this campaign. This keeps a
+# long-lived tmux server from leaking a prior model or GPU lease into a new run.
+TARGET_ENV_COMMAND="unset ANE_MODEL_DIR ANE_MODEL_REPO ANE_CONDA_ENV CUDA_VISIBLE_DEVICES"
+if [ -n "$MODEL_DIR" ]; then
+  TARGET_ENV_COMMAND+="; export ANE_MODEL_DIR=$(printf %q "$MODEL_DIR")"
+fi
+if [ -n "$MODEL_REPO" ]; then
+  TARGET_ENV_COMMAND+="; export ANE_MODEL_REPO=$(printf %q "$MODEL_REPO")"
+fi
+if [ -n "$CONDA_ENV" ]; then
+  TARGET_ENV_COMMAND+="; export ANE_CONDA_ENV=$(printf %q "$CONDA_ENV")"
+fi
+
+# Full manager brief lives on disk. Codex TUI collapses long tmux paste into
+# "[Pasted Content 1024 chars]" chips; Enter during buffering truncates the
+# prompt and ANE_REQUIRE_CODEX_GOAL then kills the session. Keep /goal short.
+GOAL_FILE="$REPO/campaigns/$NAME/.manager-goal.txt"
+DIRECTIVE_FILE="$REPO/campaigns/$NAME/.manager-directive.txt"
+GOAL_TEXT="Manage campaign '$NAME' until CampaignState reaches a legitimate terminal state. The canonical operating contract is orchestrate/campaign/templates/MANAGER.md; dispatching one worker is not completion."
+
+DIRECTIVE="Read orchestrate/campaign/templates/MANAGER.md, $OBJ_PATH, $FLOOR_PATH, and campaigns/$NAME/OBJECTIVE.md. Then run python -m orchestrate.campaign.cli status --name $NAME --manager-json. If present, read $MEMORY_NOTE as advisory evidence. Continue the canonical manager loop now; worker defaults are $CAMPAIGN_WORKER/$WORKER_MODEL/$WORKER_EFFORT and fast=$CODEX_FAST."
+
+printf '%s\n' "$GOAL_TEXT" > "$GOAL_FILE"
+printf '%s\n' "$DIRECTIVE" > "$DIRECTIVE_FILE"
+GOAL_TEXT="Manage campaign '$NAME' until campaign_state is terminal. Read and obey campaigns/$NAME/.manager-goal.txt and campaigns/$NAME/.manager-directive.txt (full brief on disk)."
+DIRECTIVE="Start now: open campaigns/$NAME/.manager-goal.txt and campaigns/$NAME/.manager-directive.txt, then execute them."
+if tmux has-session -t "$SESSION" 2>/dev/null; then
+  if [ "$REPLACE" = true ]; then
+    tmux kill-session -t "$SESSION"
+  else
+    echo "manager session already exists: $SESSION (use --replace only for an intentional restart)"
+    if [ "$ATTACH" = true ]; then
+      tmux attach -t "$SESSION"
+    fi
+    exit 0
+  fi
+fi
+tmux new-session -d -s "$SESSION" -x 220 -y 50 -c "$REPO"
+
+# Export worker knobs into the manager shell so `cli dispatch` → spawn.sh
+# inherits the intended model/effort without relying on supervisor env.
+PROXY_EXPORT=""
+if [ -n "${HTTP_PROXY:-}" ]; then
+  PROXY_EXPORT=" HTTP_PROXY='$HTTP_PROXY' HTTPS_PROXY='${HTTPS_PROXY:-$HTTP_PROXY}' http_proxy='$HTTP_PROXY' https_proxy='${HTTPS_PROXY:-$HTTP_PROXY}' ALL_PROXY='${ALL_PROXY:-$HTTP_PROXY}' all_proxy='${ALL_PROXY:-$HTTP_PROXY}'"
+fi
+tmux send-keys -t "$SESSION" "export PYTHONNOUSERSITE=1 ANE_WORKER='$CAMPAIGN_WORKER' ANE_MODEL='$WORKER_MODEL' ANE_REASONING_EFFORT='$WORKER_EFFORT' ANE_CAMPAIGN_WORKER='$CAMPAIGN_WORKER' ANE_CAMPAIGN_WORKER_MODEL='$WORKER_MODEL' ANE_CAMPAIGN_WORKER_EFFORT='$WORKER_EFFORT' ANE_CODEX_FAST='$CODEX_FAST' ANE_REQUIRE_CODEX_GOAL='$REQUIRE_CODEX_GOAL' ANE_VENV='$VENV' ANE_ACCELERATOR_LOCK='$ACCELERATOR_LOCK' ANE_CAMPAIGN_GPUS='$CAMPAIGN_GPUS' ANE_GPU_BUSY_MEM_MIB='$GPU_BUSY_MEM_MIB' ANE_GPU_BUSY_UTIL_PCT='$GPU_BUSY_UTIL_PCT' ANE_TMPDIR='$TASK_TMPDIR' ANE_PIP_CACHE_DIR='$TASK_PIP_CACHE' TMPDIR='$TASK_TMPDIR' PIP_CACHE_DIR='$TASK_PIP_CACHE' ANE_SHELL_SETUP=$(printf %q "$SHELL_SETUP")$PROXY_EXPORT; ${TARGET_ENV_COMMAND}; mkdir -p \"\$TMPDIR\" \"\$PIP_CACHE_DIR\"; ${SHELL_SETUP} && echo MGR_SHELL_READY" Enter
+manager_shell_ready=false
+for _ in $(seq 1 30); do
+  sleep 1
+  if tmux capture-pane -t "$SESSION" -p |
+    grep -Eq '^MGR_SHELL_READY[[:space:]]*$'; then
+    manager_shell_ready=true
+    break
+  fi
+done
+$manager_shell_ready || {
+  echo "manager shell not ready (no standalone MGR_SHELL_READY); attach: tmux attach -t $SESSION" >&2
+  exit 1
+}
+
+if [ "$MANAGER" = codex ]; then
+  # --yolo alone (do NOT also pass --dangerously-bypass-approvals-and-sandbox)
+  tmux send-keys -t "$SESSION" "codex --yolo -m ${MANAGER_MODEL} -c model_reasoning_effort=\"${MANAGER_EFFORT}\"${CODEX_FAST_CONFIG}" Enter
+  ready=false
+  for _ in $(seq 1 90); do
+    sleep 2
+    pane="$(tmux capture-pane -t "$SESSION" -p)"
+    if printf '%s' "$pane" | grep -qiE 'cannot be used multiple times|error: the argument'; then
+      echo "Codex CLI error:" >&2
+      printf '%s\n' "$pane" | tail -25 >&2
+      exit 1
+    fi
+    if printf '%s' "$pane" | grep -qiE 'trust this|Do you trust'; then
+      tmux send-keys -t "$SESSION" Enter
+      continue
+    fi
+    # Legacy models can open a two-step "Select Model and Effort" picker even
+    # when -m and model_reasoning_effort were supplied.  Do not mistake the
+    # picker header for a ready prompt: accepting the model alone resets the
+    # effort to Medium.  The picker highlights the requested -m model and the
+    # reasoning list starts on Medium, so select the requested level explicitly.
+    if printf '%s' "$pane" | grep -qi 'Select Model and Effort'; then
+      tmux send-keys -t "$SESSION" Enter
+      continue
+    fi
+    if printf '%s' "$pane" | grep -qi 'Select Reasoning Level'; then
+      case "$MANAGER_EFFORT" in
+        low) tmux send-keys -t "$SESSION" Up Enter ;;
+        medium) tmux send-keys -t "$SESSION" Enter ;;
+        high) tmux send-keys -t "$SESSION" Down Enter ;;
+        xhigh|ultra) tmux send-keys -t "$SESSION" Down Down Enter ;;
+        *)
+          echo "unsupported Codex picker effort: $MANAGER_EFFORT" >&2
+          exit 1
+          ;;
+      esac
+      continue
+    fi
+    if printf '%s' "$pane" | grep -qiE 'OpenAI Codex|danger-full-access|YOLO mode'; then
+      if printf '%s' "$pane" | grep -qiE 'gpt-5\.|/model to change|ask codex' &&
+        ! printf '%s' "$pane" | grep -qiE 'model:[[:space:]]+loading' &&
+        ! printf '%s' "$pane" | grep -qiE 'Select Model and Effort|Select Reasoning Level'; then
+        if ! printf '%s' "$pane" | grep -qiE 'Usage: codex|zsh:'; then
+          ready=true; break
+        fi
+      fi
+    fi
+  done
+  $ready || { echo "manager Codex TUI not ready; attach: tmux attach -t $SESSION" >&2; exit 1; }
+  case "$MANAGER_EFFORT" in
+    low|medium|high|xhigh)
+      pane="$(tmux capture-pane -t "$SESSION" -p)"
+      if ! printf '%s' "$pane" | grep -Fqi "$MANAGER_MODEL $MANAGER_EFFORT"; then
+        echo "manager Codex TUI did not retain requested model/effort: $MANAGER_MODEL $MANAGER_EFFORT" >&2
+        printf '%s\n' "$pane" | tail -25 >&2
+        exit 1
+      fi
+      ;;
+  esac
+else
+  # Match local working launch: model + skip-permissions. Effort is optional
+  # (ANE_MANAGER_EFFORT empty → omit --effort). Claude Code has no /goal.
+  CLAUDE_CMD="claude --model '$MANAGER_MODEL' --dangerously-skip-permissions"
+  if [ -n "${MANAGER_EFFORT}" ]; then
+    CLAUDE_CMD="claude --model '$MANAGER_MODEL' --effort '$MANAGER_EFFORT' --dangerously-skip-permissions"
+  fi
+  tmux send-keys -t "$SESSION" "$CLAUDE_CMD" Enter
+  ready=false
+  for _ in $(seq 1 60); do
+    sleep 2
+    pane="$(tmux capture-pane -t "$SESSION" -p)"
+    if printf '%s' "$pane" | grep -qi "trust this folder"; then
+      tmux send-keys -t "$SESSION" Enter; continue
+    fi
+    if printf '%s' "$pane" | grep -q "Yes, I accept"; then
+      tmux send-keys -t "$SESSION" '2'; sleep 0.3; tmux send-keys -t "$SESSION" Enter; continue
+    fi
+    if printf '%s' "$pane" | grep -qiE "bypass permissions on|claude-opus|/login"; then
+      # /login prompt still counts as TUI up — human may finish auth in-pane.
+      ready=true; break
+    fi
+  done
+  $ready || { echo "manager Claude TUI not ready; attach: tmux attach -t $SESSION" >&2; exit 1; }
+fi
+
+sleep 1
+if [ "$MANAGER" = codex ]; then
+  if [ "$CODEX_FAST" = "1" ]; then
+    tmux send-keys -t "$SESSION" -l "/fast on"
+    tmux send-keys -t "$SESSION" Enter
+    sleep 1
+  fi
+  GOAL_SENT_AT_MS="$(python3 -c 'import time; print(time.time_ns() // 1_000_000)')"
+  tmux send-keys -t "$SESSION" -l "/goal ${GOAL_TEXT}"
+  sleep 0.5
+  tmux send-keys -t "$SESSION" Enter
+  # Codex may buffer long /goal as a paste chip; give it a beat then Enter again.
+  sleep 2
+  tmux send-keys -t "$SESSION" Enter
+  sleep 2
+  tmux send-keys -t "$SESSION" -l "$DIRECTIVE"
+  sleep 0.5
+  tmux send-keys -t "$SESSION" Enter
+  sleep 1
+  tmux send-keys -t "$SESSION" Enter
+  if [ "$REQUIRE_CODEX_GOAL" = "1" ]; then
+    goal_ready=false
+    # Allow paste chips + model boot; dismiss chips with Enter if still shown.
+    for _ in $(seq 1 60); do
+      sleep 1
+      pane="$(tmux capture-pane -t "$SESSION" -p)"
+      if printf '%s' "$pane" | grep -qiE 'Pasted Content'; then
+        tmux send-keys -t "$SESSION" Enter
+        continue
+      fi
+      # Codex versions render the persistent state as either "Goal active"
+      # or the current TUI wording "Pursuing goal".
+      if printf '%s' "$pane" | grep -qiE 'Pursuing goal|Goal (active|achieved|paused|blocked|pursuing)'; then
+        goal_ready=true
+        break
+      fi
+      # Rendering is transient: once work begins the status can scroll out of
+      # the pane. Accept the exact fresh row from Codex's durable read-only
+      # goal store as equivalent proof that /goal was accepted.
+      if python3 "$REPO/orchestrate/codex_goal_state.py" \
+          --objective-file "$GOAL_FILE" \
+          --created-after-ms "$GOAL_SENT_AT_MS"; then
+        goal_ready=true
+        break
+      fi
+    done
+    if ! $goal_ready; then
+      echo "Codex /goal was not observed; refusing to run an untracked manager: $SESSION" >&2
+      tmux kill-session -t "$SESSION" 2>/dev/null || true
+      exit 1
+    fi
+  fi
+else
+  # Claude Code has /goal too: it arms a session-scoped Stop hook that blocks
+  # the agent from stopping until the condition holds, which is the same
+  # invariant Codex's durable goal store gives us. Deliver it the same way.
+  tmux send-keys -t "$SESSION" -l "/goal ${GOAL_TEXT}"
+  sleep 3
+  tmux send-keys -t "$SESSION" Enter
+  sleep 3
+  tmux send-keys -t "$SESSION" Enter
+  sleep 2
+  tmux send-keys -t "$SESSION" -l "$DIRECTIVE"
+  sleep 0.5
+  tmux send-keys -t "$SESSION" Enter
+  sleep 1
+  tmux send-keys -t "$SESSION" Enter
+  if [ "$REQUIRE_TRACKED_GOAL" = "1" ]; then
+    goal_ready=false
+    for _ in $(seq 1 60); do
+      sleep 1
+      pane="$(tmux capture-pane -t "$SESSION" -p)"
+      # Claude renders acceptance as "Goal set: <text>" and keeps a
+      # persistent "/goal active" indicator in the status line; the former
+      # scrolls away once work starts, so accept either.
+      if printf '%s' "$pane" | grep -qiE 'Goal (set|achieved|cleared)|/goal active'; then
+        goal_ready=true
+        break
+      fi
+    done
+    if ! $goal_ready; then
+      echo "Claude /goal was not observed; refusing to run an untracked manager: $SESSION" >&2
+      tmux kill-session -t "$SESSION" 2>/dev/null || true
+      exit 1
+    fi
+  fi
+fi
+
+echo "started MANAGER ($MANAGER)"
+echo "  session : $SESSION"
+echo "  campaign: $NAME  ($STATE)"
+echo "  manager : $MANAGER / $MANAGER_MODEL (effort=$MANAGER_EFFORT)"
+echo "  workers : $CAMPAIGN_WORKER / $WORKER_MODEL / $WORKER_EFFORT"
+echo "  fast    : $CODEX_FAST"
+[ "$REQUIRE_TRACKED_GOAL" = "1" ] && echo "  goal    : verified /goal mode ($MANAGER)"
+echo "  python  : $ENV_LABEL"
+echo "  tmp     : $TASK_TMPDIR"
+echo "  pip     : $TASK_PIP_CACHE"
+[ -n "$ACCELERATOR_LOCK" ] && echo "  accel   : serialized commands via $ACCELERATOR_LOCK"
+echo "  memory  : $MEMORY_NOTE (advisory only)"
+echo "  attach  : tmux attach -t $SESSION"
+echo "  notify  : python -m orchestrate.campaign.cli notify --name $NAME --message '...'"
+
+if [ "$ATTACH" = true ]; then
+  tmux attach -t "$SESSION"
+fi

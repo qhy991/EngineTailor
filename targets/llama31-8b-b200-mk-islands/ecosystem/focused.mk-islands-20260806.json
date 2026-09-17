@@ -1,0 +1,114 @@
+{
+  "candidates": [
+    {
+      "evidence_urls": [
+        "https://github.com/triton-lang/triton"
+      ],
+      "fit_status": "compatible",
+      "id": "triton",
+      "license_spdx": "MIT",
+      "mechanisms": [
+        "persistent 148-CTA matvec",
+        "vectorized global loads",
+        "autotune"
+      ],
+      "name": "OpenAI Triton 3.6",
+      "repository": "https://github.com/triton-lang/triton",
+      "revision": "882eb72e1858bfd588fafa4677b86ce00e9da872",
+      "risks": [
+        "small-M occupancy pitfalls",
+        "measured 3.8 TB/s incumbent Down phase must be beaten in graph authority"
+      ],
+      "role": "kernel_dsl",
+      "support_claims": [
+        "Triton persistent GEMV patterns are standard for decode matvec"
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/NVIDIA/cutlass"
+      ],
+      "fit_status": "compatible",
+      "id": "cutlass",
+      "license_spdx": "BSD-3-Clause",
+      "mechanisms": [
+        "sm100 tcgen05 gemv/gemm tiles",
+        "tma pipelines"
+      ],
+      "name": "NVIDIA CUTLASS 4.x SM100",
+      "repository": "https://github.com/NVIDIA/cutlass",
+      "revision": "f3fde58372d33e9a5650ba7b80fc48b3b49d40c8",
+      "risks": [
+        "prior D-class losses on skinny shapes vs specialized stock (case library G13)"
+      ],
+      "role": "kernel_library",
+      "support_claims": [
+        "CUTLASS SM100 kernels are the vendor path for Blackwell tiles"
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://pytorch.org/docs/stable/notes/cuda.html#cuda-graphs"
+      ],
+      "fit_status": "compatible",
+      "id": "pytorch",
+      "license_spdx": "BSD-3-Clause",
+      "mechanisms": [
+        "graph capture/replay of island sequence (~1.3us/node)",
+        "cuBLAS GEMV for vocab-scale lm_head"
+      ],
+      "name": "PyTorch 2.11 (CUDA graphs glue + cuBLAS lm_head baseline)",
+      "repository": "https://github.com/pytorch/pytorch",
+      "revision": "70d99e998b4955e0049d13a98d77ae1b14db1f45",
+      "risks": [
+        "boundaries reintroduce pipeline drains; every carve-out prices them"
+      ],
+      "role": "runtime",
+      "support_claims": [
+        "the incumbent all-native graph baseline (3.4928 ms) is built on exactly this stack"
+      ]
+    }
+  ],
+  "coverage": "complete",
+  "expires_at": "2026-08-13T08:30:00Z",
+  "generated_at": "2026-08-06T08:30:00Z",
+  "kind": "ane.ecosystem-snapshot",
+  "queries": [
+    "persistent 148-CTA matvec island triton cutlass sm100",
+    "lm_head gemv cublas b=1",
+    "cuda graph glue boundary cost"
+  ],
+  "schema_version": 2,
+  "target": {
+    "accelerator": "nvidia-b200",
+    "accelerator_count": 1,
+    "architecture_features": [
+      "decode-megakernel",
+      "gated-dual-tmem",
+      "shared-page-weight-pipeline",
+      "gqa-4",
+      "matvec-b1",
+      "148-cta-persistent",
+      "layer-op-dependency-counters"
+    ],
+    "hardware_features": [
+      "compute-capability=sm100",
+      "tensor-cores=blackwell",
+      "tcgen05",
+      "cuda-events",
+      "cuda-graphs"
+    ],
+    "model": "Llama-3.1-8B-Instruct (local checkpoint)",
+    "model_revision": "/mnt/OS-oKqEXySb<repo>/models/Llama-3.1-8B-Instruct",
+    "precision": "bf16",
+    "runtime": "omoe-llama-megakernel",
+    "runtime_revision": "070022f972f5d0cec1774f2d582ac73ccab5280d",
+    "software_stack": [
+      "python=3.12.13",
+      "torch=2.11.0+cu130",
+      "cuda-runtime=13.0",
+      "triton=3.6.0"
+    ],
+    "workload": "decode-only B=1 per-token full-forward; graph-authority CUDA-event ms/token; reference baseline 3.4928 ms"
+  }
+}

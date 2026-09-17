@@ -1,0 +1,1 @@
+Offline intake for OMDepth on RTX 5070: no external ecosystem candidates admitted. Local BridgeDepth tip + torch.compile path is in-tree at ANE_OMDEPTH_ROOT; discovery deferred until focused search is available.

@@ -1,0 +1,37 @@
+{
+  "candidates": [],
+  "coverage": "offline",
+  "expires_at": "2026-08-12T03:33:19Z",
+  "generated_at": "2026-08-05T03:33:19Z",
+  "kind": "ane.ecosystem-snapshot",
+  "queries": [
+    "BridgeDepth stereo depth pytorch inference optimization",
+    "torch.compile stereo depth anything v2 latency"
+  ],
+  "schema_version": 2,
+  "target": {
+    "accelerator": "nvidia-rtx-5070-laptop",
+    "accelerator_count": 1,
+    "architecture_features": [
+      "stereo-nmrf",
+      "dinov2-vitl",
+      "cross-attn-alignment"
+    ],
+    "hardware_features": [
+      "sm_120",
+      "vram=8gb",
+      "wsl2"
+    ],
+    "model": "BridgeDepth/OMDepth-modelv3",
+    "model_revision": "modelv3.pth",
+    "precision": "fp16",
+    "runtime": "omdepth-bridgedepth",
+    "runtime_revision": "local-omdepth",
+    "software_stack": [
+      "torch=2.13",
+      "cuda=13.0",
+      "conda=ane"
+    ],
+    "workload": "stereo-b1-1280x720-random20"
+  }
+}

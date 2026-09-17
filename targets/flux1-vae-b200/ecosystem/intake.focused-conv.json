@@ -1,0 +1,120 @@
+{
+  "decisions": [
+    {
+      "candidate_id": "pytorch-inductor",
+      "evidence": [],
+      "reason": "The accepted 24.293184 ms tip already uses this implementation; generic compile is a duplicate rather than a new bounded trial.",
+      "status": "rejected"
+    },
+    {
+      "candidate_id": "diffusers-autoencoderkl",
+      "evidence": [],
+      "reason": "This exact implementation defines the frozen model/oracle closure and cannot be treated as editable candidate source.",
+      "status": "rejected"
+    },
+    {
+      "candidate_id": "cudnn-frontend",
+      "evidence": [
+        {
+          "path": "focused-conv-review.md",
+          "sha256": "94e42d67dcc0de7187d4314e0850a13715e10448b4abad1a5c3548e78af1dad8"
+        }
+      ],
+      "reason": "The installed public Python Graph.conv_fprop API can enumerate warm exact-contract BF16 plans on B200; admission is limited to a measured disjoint portfolio that includes recurring workspace, layout, and setup costs.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "cutlass",
+      "evidence": [
+        {
+          "path": "focused-conv-review.md",
+          "sha256": "94e42d67dcc0de7187d4314e0850a13715e10448b4abad1a5c3548e78af1dad8"
+        }
+      ],
+      "reason": "A pinned SM100 BF16 source schedule is legal only after exact-plan measurements project the e2e bar and source/PTX/SASS proves a tile, cluster, tail, or epilogue mechanism distinct from the tensor-active CUTLASS s64 incumbent.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "triton",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "382b9d504bd54b13caad12b345727757c7ecb43929c49868ca3eb611ee0c22b2"
+        }
+      ],
+      "reason": "The pinned installed DSL can express source-mapped fixed-shape fusion while retaining an auditable SM100 lowering and exactness check.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "xformers",
+      "evidence": [],
+      "reason": "The package is absent from the frozen environment and no pinned SM100 result establishes a win for this exact VAE attention shape.",
+      "status": "deferred"
+    },
+    {
+      "candidate_id": "tensorrt",
+      "evidence": [],
+      "reason": "The runtime is absent and a whole-path conversion is premature until current-tip residual attribution proves local PyTorch/vendor paths insufficient.",
+      "status": "deferred"
+    },
+    {
+      "candidate_id": "pid-latent-decoder",
+      "evidence": [],
+      "reason": "It replaces the decoder architecture and weights, violating the frozen AutoencoderKL implementation and continuous-output contract.",
+      "status": "rejected"
+    },
+    {
+      "candidate_id": "modelopt-diffusers",
+      "evidence": [],
+      "reason": "Its relevant FLUX/VAE mechanisms change precision; quantization is explicitly outside this campaign without a new quality contract.",
+      "status": "rejected"
+    }
+  ],
+  "kind": "ane.optimization-intake",
+  "reviewed_at": "2026-08-04T15:57:00Z",
+  "schema_version": 1,
+  "snapshots": [
+    {
+      "path": "broad.json",
+      "sha256": "0f88e0f788d972c7712ed096a96d08c8f7c97716f350670c8c3c7206f9716d65",
+      "stage": "broad"
+    },
+    {
+      "path": "focused-conv.json",
+      "sha256": "8d4bdf1146308efa037857c9608a24c980be01b768c006862e6fa8e14b035021",
+      "stage": "focused"
+    }
+  ],
+  "target": {
+    "accelerator": "nvidia-b200",
+    "accelerator_count": 1,
+    "architecture_features": [
+      "conv2d",
+      "groupnorm32",
+      "silu",
+      "residual-add",
+      "nearest-upsample",
+      "single-midblock-spatial-self-attention",
+      "fixed-shape-fullgraph-compile"
+    ],
+    "hardware_features": [
+      "compute-capability=sm100",
+      "tensor-cores=blackwell",
+      "cuda-events",
+      "cuda-graphs"
+    ],
+    "model": "FLUX.1 AutoencoderKL decoder; ModelScope AI-ModelScope/FLUX.1-dev vae",
+    "model_revision": "f5b59a26851551b67ae1fe58d32e76486e1e812def4696a4bea97f16604d40a3",
+    "precision": "bf16",
+    "runtime": "omoe-flux-vae",
+    "runtime_revision": "9a7042537497806c663158d02fced7e99a24e187",
+    "software_stack": [
+      "python=3.12.13",
+      "torch=2.11.0+cu130",
+      "cuda-runtime=13.0",
+      "diffusers=0.39.0",
+      "triton=3.6.0"
+    ],
+    "workload": "decode-only B=1 C=16 H=128 W=128 latent to RGB 1024x1024; fixed shape; median of 5 CUDA-event vae_decode_ms"
+  }
+}

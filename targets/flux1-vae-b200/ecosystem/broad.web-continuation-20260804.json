@@ -1,0 +1,313 @@
+{
+  "candidates": [
+    {
+      "evidence_urls": [
+        "https://github.com/pytorch/pytorch/tree/70d99e998b4955e0049d13a98d77ae1b14db1f45/torch/_inductor",
+        "https://pytorch.org/blog/accelerating-generative-ai-3/",
+        "https://pytorch.org/blog/presenting-flux-fast-making-flux-go-brrr-on-h100s/"
+      ],
+      "fit_status": "compatible",
+      "id": "pytorch-inductor",
+      "license_spdx": "BSD-3-Clause",
+      "mechanisms": [
+        "fixed-shape fullgraph compilation",
+        "pointwise and reduction fusion",
+        "channels-last VAE layout"
+      ],
+      "name": "PyTorch 2.11 Inductor / torch.compile",
+      "repository": "https://github.com/pytorch/pytorch",
+      "revision": "70d99e998b4955e0049d13a98d77ae1b14db1f45",
+      "risks": [
+        "Fullgraph compile is already the incumbent",
+        "Whole-model channels-last previously introduced 59 materializations and regressed"
+      ],
+      "role": "compiler",
+      "support_claims": [
+        "Official PyTorch guidance compiles VAE decode with fullgraph enabled",
+        "Official FLUX guidance uses compiler fusion and channels-last decoder output"
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/huggingface/diffusers/blob/cc92165331e1b20afc1a47e03f63e8f3a930f8cc/src/diffusers/models/autoencoders/autoencoder_kl.py",
+        "https://huggingface.co/docs/diffusers/main/tutorials/fast_diffusion"
+      ],
+      "fit_status": "compatible",
+      "id": "diffusers-autoencoderkl",
+      "license_spdx": "Apache-2.0",
+      "mechanisms": [
+        "canonical AutoencoderKL decoder",
+        "attention processor seam",
+        "VAE slicing and tiling memory policies"
+      ],
+      "name": "Hugging Face Diffusers AutoencoderKL 0.39.0",
+      "repository": "https://github.com/huggingface/diffusers",
+      "revision": "cc92165331e1b20afc1a47e03f63e8f3a930f8cc",
+      "risks": [
+        "This source defines the frozen reference closure",
+        "Tiling and slicing optimize memory rather than the fixed latency cell"
+      ],
+      "role": "model_implementation",
+      "support_claims": [
+        "The pinned source implements the exact AutoencoderKL decode topology",
+        "Official docs recommend fullgraph compilation and channels-last for VAE inference"
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/NVIDIA/cudnn-frontend/tree/05533fc544975bde0db9d0b80b5fd597c01b8956",
+        "https://github.com/NVIDIA/cudnn-frontend/blob/05533fc544975bde0db9d0b80b5fd597c01b8956/README.md"
+      ],
+      "fit_status": "plausible",
+      "id": "cudnn-frontend",
+      "license_spdx": "Apache-2.0",
+      "mechanisms": [
+        "cuDNN graph API",
+        "Blackwell BF16 convolution and SDPA",
+        "open-source normalization and activation kernels"
+      ],
+      "name": "NVIDIA cuDNN Frontend",
+      "repository": "https://github.com/NVIDIA/cudnn-frontend",
+      "revision": "05533fc544975bde0db9d0b80b5fd597c01b8956",
+      "risks": [
+        "Accepted tip already uses pinned cuDNN Frontend SDPA",
+        "Public fused normalization kernel is RMSNorm rather than GN32",
+        "Replacing the pinned package requires an owner-audited environment change"
+      ],
+      "role": "kernel_library",
+      "support_claims": [
+        "Official source targets Blackwell B200 and exposes convolution and SDPA",
+        "Official source now publishes selected SDPA and normalization kernels"
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/NVIDIA/cutlass/tree/9d79de097be048b67be8e527ceced4ba017e5e1d",
+        "https://github.com/NVIDIA/cutlass/blob/9d79de097be048b67be8e527ceced4ba017e5e1d/CHANGELOG.md"
+      ],
+      "fit_status": "plausible",
+      "id": "cutlass",
+      "license_spdx": "BSD-3-Clause",
+      "mechanisms": [
+        "SM100 BF16 convolution",
+        "Blackwell epilogue construction",
+        "CuTe DSL source kernels"
+      ],
+      "name": "NVIDIA CUTLASS",
+      "repository": "https://github.com/NVIDIA/cutlass",
+      "revision": "9d79de097be048b67be8e527ceced4ba017e5e1d",
+      "risks": [
+        "Incumbent convolutions already select CUTLASS SM100 s64 kernels",
+        "A generic wrapper is not a distinct implementation"
+      ],
+      "role": "kernel_library",
+      "support_claims": [
+        "Official source includes SM100 convolution and epilogue building blocks",
+        "Official CuTe DSL targets Blackwell Tensor Cores"
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/triton-lang/triton/tree/7c56a5e40f7fd928dfd5c72902d5def0097db73a",
+        "https://github.com/triton-lang/triton/releases/tag/v3.6.0"
+      ],
+      "fit_status": "compatible",
+      "id": "triton",
+      "license_spdx": "MIT",
+      "mechanisms": [
+        "source-visible pointwise and reduction kernels",
+        "fixed-shape dependency-closed fusion",
+        "Blackwell code generation"
+      ],
+      "name": "Triton 3.6.0",
+      "repository": "https://github.com/triton-lang/triton",
+      "revision": "7c56a5e40f7fd928dfd5c72902d5def0097db73a",
+      "risks": [
+        "The accepted up3 overlay already consumes the obvious GN32 and SiLU seam",
+        "A leaf-kernel win may remain below the end-to-end bar"
+      ],
+      "role": "kernel_dsl",
+      "support_claims": [
+        "Triton 3.6.0 is pinned in the target environment",
+        "The accepted up3 implementation proves target reachability"
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/facebookresearch/xformers/tree/d57d5359e683a535f87640a8d5c9198e7a62ed97",
+        "https://github.com/facebookresearch/xformers/blob/d57d5359e683a535f87640a8d5c9198e7a62ed97/CHANGELOG.md"
+      ],
+      "fit_status": "plausible",
+      "id": "xformers",
+      "license_spdx": "BSD-3-Clause",
+      "mechanisms": [
+        "exact memory-efficient attention",
+        "CUTLASS FMHA for Blackwell"
+      ],
+      "name": "xFormers",
+      "repository": "https://github.com/facebookresearch/xformers",
+      "revision": "d57d5359e683a535f87640a8d5c9198e7a62ed97",
+      "risks": [
+        "Package is absent from the frozen environment",
+        "No exact-shape evidence covers one head with width 512 and sequence 16384"
+      ],
+      "role": "kernel_library",
+      "support_claims": [
+        "Current official changelog adds a CUTLASS FMHA operator for Blackwell",
+        "Official API provides exact rather than approximate attention"
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/NVIDIA/TensorRT/tree/1dade062a4e796c14ab6b3f32461ad694ec58951",
+        "https://github.com/NVIDIA/TensorRT/blob/1dade062a4e796c14ab6b3f32461ad694ec58951/README.md"
+      ],
+      "fit_status": "plausible",
+      "id": "tensorrt",
+      "license_spdx": "Apache-2.0",
+      "mechanisms": [
+        "fixed-shape inference graph",
+        "vendor tactic selection",
+        "convolution and pointwise fusion"
+      ],
+      "name": "NVIDIA TensorRT",
+      "repository": "https://github.com/NVIDIA/TensorRT",
+      "revision": "1dade062a4e796c14ab6b3f32461ad694ec58951",
+      "risks": [
+        "Runtime is absent from the frozen environment",
+        "Whole-path conversion is not justified before fresh residual attribution"
+      ],
+      "role": "runtime",
+      "support_claims": [
+        "Official runtime targets high-performance NVIDIA GPU inference",
+        "Official repository exposes parsers, plugins, and import workflows"
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/black-forest-labs/flux/tree/802fb4713906133fcbd0d8dc5351620ca4773036"
+      ],
+      "fit_status": "incompatible",
+      "id": "black-forest-labs-flux",
+      "license_spdx": "Apache-2.0",
+      "mechanisms": [
+        "official FLUX inference graph",
+        "AutoEncoder source reference"
+      ],
+      "name": "Black Forest Labs FLUX inference source",
+      "repository": "https://github.com/black-forest-labs/flux",
+      "revision": "802fb4713906133fcbd0d8dc5351620ca4773036",
+      "risks": [
+        "It is not the frozen Diffusers AutoencoderKL implementation",
+        "Model-source replacement would change the judged closure"
+      ],
+      "role": "model_implementation",
+      "support_claims": [
+        "Official repository provides FLUX.1 inference and autoencoder source"
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/NVIDIA/Model-Optimizer/blob/151d87da6a1ae959b1ab9f350b9ace1fa83429df/examples/diffusers/README.md"
+      ],
+      "fit_status": "incompatible",
+      "id": "modelopt-diffusers",
+      "license_spdx": "Apache-2.0",
+      "mechanisms": [
+        "diffusion model quantization",
+        "TensorRT export",
+        "low-precision VAE paths"
+      ],
+      "name": "NVIDIA Model Optimizer Diffusers",
+      "repository": "https://github.com/NVIDIA/Model-Optimizer",
+      "revision": "151d87da6a1ae959b1ab9f350b9ace1fa83429df",
+      "risks": [
+        "Changes the BF16 precision contract",
+        "Requires a new frozen quality contract"
+      ],
+      "role": "quantization",
+      "support_claims": [
+        "Official examples include FLUX and diffusion quantization workflows"
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/NVIDIA/TensorRT-LLM/blob/536326f01b26a3b8be955b8525a782f26c05afa8/docs/source/models/supported-models.md"
+      ],
+      "fit_status": "incompatible",
+      "id": "tensorrt-llm-diffusion",
+      "license_spdx": "Apache-2.0",
+      "mechanisms": [
+        "FLUX.1 diffusion serving",
+        "parallel VAE",
+        "CUDA graph and compiled serving path"
+      ],
+      "name": "NVIDIA TensorRT-LLM diffusion support",
+      "repository": "https://github.com/NVIDIA/TensorRT-LLM",
+      "revision": "536326f01b26a3b8be955b8525a782f26c05afa8",
+      "risks": [
+        "Targets full diffusion serving rather than decoder-only latency",
+        "Parallel VAE mismatches the single-B200 workload",
+        "Runtime is absent from the frozen environment"
+      ],
+      "role": "runtime",
+      "support_claims": [
+        "Official support matrix lists FLUX.1 and parallel VAE"
+      ]
+    }
+  ],
+  "coverage": "complete",
+  "expires_at": "2026-08-11T20:29:57Z",
+  "generated_at": "2026-08-04T20:29:57Z",
+  "kind": "ane.ecosystem-snapshot",
+  "queries": [
+    "official FLUX.1 AutoencoderKL VAE decoder B200 Hopper Blackwell optimization repository",
+    "official PyTorch torch.compile Diffusers VAE channels-last fixed-shape optimization",
+    "official NVIDIA cuDNN Frontend Blackwell B200 convolution SDPA normalization activation",
+    "official NVIDIA CUTLASS CuTe SM100 BF16 convolution epilogue",
+    "official Triton Blackwell GroupNorm SiLU residual fusion",
+    "official xFormers Blackwell exact FMHA head dimension 512",
+    "official TensorRT FLUX diffusion VAE decoder fixed-shape inference",
+    "official TensorRT-LLM FLUX parallel VAE serving",
+    "official Black Forest Labs FLUX autoencoder inference source",
+    "official diffusion VAE benchmark scheduler memory graph communication optimization",
+    "official NVIDIA Model Optimizer FLUX VAE quantization"
+  ],
+  "schema_version": 2,
+  "target": {
+    "accelerator": "nvidia-b200",
+    "accelerator_count": 1,
+    "architecture_features": [
+      "conv2d",
+      "groupnorm32",
+      "silu",
+      "residual-add",
+      "nearest-upsample",
+      "single-midblock-spatial-self-attention",
+      "fixed-shape-fullgraph-compile",
+      "accepted-up3-triton-overlay",
+      "accepted-cudnn-frontend-mid-attention"
+    ],
+    "hardware_features": [
+      "compute-capability=sm100",
+      "tensor-cores=blackwell",
+      "cuda-events",
+      "cuda-graphs"
+    ],
+    "model": "FLUX.1 AutoencoderKL decoder; ModelScope AI-ModelScope/FLUX.1-dev vae",
+    "model_revision": "f5b59a26851551b67ae1fe58d32e76486e1e812def4696a4bea97f16604d40a3",
+    "precision": "bf16",
+    "runtime": "omoe-flux-vae",
+    "runtime_revision": "1aa88078b6485cd7c61a6eb1ac45f1af9b9c7b5e",
+    "software_stack": [
+      "python=3.12.13",
+      "torch=2.11.0+cu130",
+      "cuda-runtime=13.0",
+      "diffusers=0.39.0",
+      "triton=3.6.0",
+      "nvidia-cudnn-frontend=1.26.0",
+      "cudnn-backend=9.19.0"
+    ],
+    "workload": "decode-only B=1 C=16 H=128 W=128 latent to RGB 1024x1024; fixed shape; median of 5 CUDA-event vae_decode_ms"
+  }
+}

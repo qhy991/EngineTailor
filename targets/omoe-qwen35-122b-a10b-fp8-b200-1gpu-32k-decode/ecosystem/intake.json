@@ -1,0 +1,173 @@
+{
+  "decisions": [
+    {
+      "candidate_id": "pytorch-2.11",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "2e13e75bef5d8f2581d331dee08f5af4f8fd9e8873a98207ef2b1a5fd3207e14"
+        }
+      ],
+      "reason": "Native OMoE tensor runtime, custom-op boundary, CUDA Graph composition, and authoritative timing substrate; graph-pool memory remains part of the gate.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "safetensors-0.8",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "2e13e75bef5d8f2581d331dee08f5af4f8fd9e8873a98207ef2b1a5fd3207e14"
+        }
+      ],
+      "reason": "Required for selective shard and tensor reads while preserving native FP8; duplicate CPU/GPU residency must be audited.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "flashinfer-0.6.14",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "2e13e75bef5d8f2581d331dee08f5af4f8fd9e8873a98207ef2b1a5fd3207e14"
+        }
+      ],
+      "reason": "Initial correct SM100 attention, GDN, normalization, and MoE kernel portfolio; exact scale layout, graph capture, routing-skew schedule, and cubin identity must be qualified.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "deepgemm",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "2e13e75bef5d8f2581d331dee08f5af4f8fd9e8873a98207ef2b1a5fd3207e14"
+        }
+      ],
+      "reason": "Plausible block-FP8 grouped-GEMM backend, conditional on closing installed source/binary provenance and proving the checkpoint scale encoding is accepted.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "cutlass-sm100",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "2e13e75bef5d8f2581d331dee08f5af4f8fd9e8873a98207ef2b1a5fd3207e14"
+        }
+      ],
+      "reason": "Vendor SM100 block-scaled and CLC grouped-GEMM source path, admitted only as a bounded alternative after the real baseline and NCU census.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "triton-3.6",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "2e13e75bef5d8f2581d331dee08f5af4f8fd9e8873a98207ef2b1a5fd3207e14"
+        }
+      ],
+      "reason": "Graph-safe routing, permutation/reduction, and state/cache fusion prototyping; executed SM100 SASS and resources remain authoritative.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "transformers-5.12.1",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "2e13e75bef5d8f2581d331dee08f5af4f8fd9e8873a98207ef2b1a5fd3207e14"
+        }
+      ],
+      "reason": "Architecture and checkpoint-semantics reference for frozen fixtures only; it must be unloaded and cannot serve as the optimized runtime.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "sglang-reference",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "2e13e75bef5d8f2581d331dee08f5af4f8fd9e8873a98207ef2b1a5fd3207e14"
+        }
+      ],
+      "reason": "Retained as an external TP2 oracle and mechanism reference only; integrating its model runner, scheduler, or server would violate the native OMoE objective.",
+      "status": "deferred"
+    },
+    {
+      "candidate_id": "vllm-reference",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "2e13e75bef5d8f2581d331dee08f5af4f8fd9e8873a98207ef2b1a5fd3207e14"
+        }
+      ],
+      "reason": "SM100 grouped-GEMM PRs are design evidence, but the vLLM runtime is outside the one-model native OMoE scope.",
+      "status": "deferred"
+    },
+    {
+      "candidate_id": "tensorrt-llm-reference",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "2e13e75bef5d8f2581d331dee08f5af4f8fd9e8873a98207ef2b1a5fd3207e14"
+        }
+      ],
+      "reason": "Generated kernel mechanisms may be consumed through a pinned FlashInfer artifact, but the full TensorRT-LLM runtime is prohibited for this target.",
+      "status": "deferred"
+    }
+  ],
+  "kind": "ane.optimization-intake",
+  "reviewed_at": "2026-08-08T12:24:00Z",
+  "schema_version": 1,
+  "snapshots": [
+    {
+      "path": "broad.json",
+      "sha256": "b172f5c16efcdfc446ab051908c5ccc893eaba84969f50ee73f5ba7bcae1b480",
+      "stage": "broad"
+    }
+  ],
+  "target": {
+    "accelerator": "nvidia-b200",
+    "accelerator_count": 1,
+    "architecture_features": [
+      "48-decoder-layers",
+      "36-gated-deltanet-layers",
+      "12-full-attention-layers",
+      "hidden-size=3072",
+      "head-dim=256",
+      "num-kv-heads=2",
+      "256-routed-experts",
+      "topk=8",
+      "moe-intermediate-size=1024",
+      "shared-expert",
+      "block-fp8-scale=128x128",
+      "untied-lm-head",
+      "static-address-batched-cuda-graph"
+    ],
+    "hardware_features": [
+      "compute-capability=sm100",
+      "memory=183359-mib",
+      "tensor-cores=blackwell",
+      "tcgen05",
+      "tmem",
+      "tma",
+      "cluster-launch-control",
+      "cuda-graphs",
+      "cuda-events"
+    ],
+    "model": "Qwen/Qwen3.5-122B-A10B-FP8",
+    "model_revision": "a099dee70ccfcd8d5dda56aaa0b60cb8ecadabc9",
+    "precision": "checkpoint-native block-scaled FP8 weights; BF16 activations, KV cache, and outputs",
+    "runtime": "omoe-native-qwen35-moe",
+    "runtime_revision": "3873379647f01a680ca3d0503ee4f8b79ac4344e",
+    "software_stack": [
+      "python=3.12.3",
+      "torch=2.11.0+cu130",
+      "torch-git=70d99e998b4955e0049d13a98d77ae1b14db1f45",
+      "cuda-runtime=13.0",
+      "cuda-toolkit=13.2",
+      "ncu=2026.1.1",
+      "flashinfer-python=0.6.14",
+      "deep-gemm=0.1.4.post1",
+      "sgl-kernel=0.4.4",
+      "triton=3.6.0",
+      "safetensors=0.8.0"
+    ],
+    "workload": "single-GPU decode with exactly 32768 populated tokens per request; distinct prompts; B=16 and B=32; 128 sync-free greedy steps; CUDA-event ms/step and aggregate tokens/s"
+  }
+}

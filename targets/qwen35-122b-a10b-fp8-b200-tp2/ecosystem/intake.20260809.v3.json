@@ -1,0 +1,149 @@
+{
+  "decisions": [
+    {
+      "candidate_id": "sglang-runtime",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "6406dc5f8ca02d3e5f4500af66b7a021bca784182d5a45f2fb99eeab80fd3e2a"
+        }
+      ],
+      "reason": "Owner-selected executable provider at the fixed commit; all model execution remains inside SGLang while OMoE supplies control, contracts, evidence and admission.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "flashinfer-0.6.14",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "6406dc5f8ca02d3e5f4500af66b7a021bca784182d5a45f2fb99eeab80fd3e2a"
+        }
+      ],
+      "reason": "Pinned SGLang dependency and dynamically reached SM100 MoE/GDN/attention path; trials require exact cubin, scale-layout, workspace and graph-safety evidence.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "deepgemm",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "6406dc5f8ca02d3e5f4500af66b7a021bca784182d5a45f2fb99eeab80fd3e2a"
+        }
+      ],
+      "reason": "Block-FP8 grouped GEMM fits the reached target path, conditional on wheel/source/JIT provenance and UE8M0 scale correctness closure.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "cutlass-sm100",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "6406dc5f8ca02d3e5f4500af66b7a021bca784182d5a45f2fb99eeab80fd3e2a"
+        }
+      ],
+      "reason": "Clean pinned vendor source is a bounded alternative for SM100 block-scaled and grouped GEMM after baseline profiling; modified local sources have no authority.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "nccl-2.29.7",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "6406dc5f8ca02d3e5f4500af66b7a021bca784182d5a45f2fb99eeab80fd3e2a"
+        }
+      ],
+      "reason": "TP2 collective comparison lane; the actual loaded binary, protocol, topology, graph behavior and message buckets must be recorded in every trial.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "pytorch-2.11",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "6406dc5f8ca02d3e5f4500af66b7a021bca784182d5a45f2fb99eeab80fd3e2a"
+        }
+      ],
+      "reason": "Pinned SGLang graph, custom-op and distributed substrate; provider qualification excludes the controller's different torch installation.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "triton-3.6",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "6406dc5f8ca02d3e5f4500af66b7a021bca784182d5a45f2fb99eeab80fd3e2a"
+        }
+      ],
+      "reason": "Bounded source path for reached routing, GDN and cache kernels; exact emitted SASS, resources, graph safety and timing remain mandatory.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "transformers-5.12.1",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "6406dc5f8ca02d3e5f4500af66b7a021bca784182d5a45f2fb99eeab80fd3e2a"
+        }
+      ],
+      "reason": "Architecture, checkpoint and frozen oracle-fixture reference only; it is prohibited as a serving or benchmark replacement for SGLang.",
+      "status": "admitted_for_trial"
+    }
+  ],
+  "kind": "ane.optimization-intake",
+  "reviewed_at": "2026-08-09T11:38:00Z",
+  "schema_version": 1,
+  "snapshots": [
+    {
+      "path": "broad.json",
+      "sha256": "e9c30ff2a1bddca212da81ce787bc6d85c09d455d643a22844bf7a597d3c704d",
+      "stage": "broad"
+    }
+  ],
+  "target": {
+    "accelerator": "nvidia-b200",
+    "accelerator_count": 2,
+    "architecture_features": [
+      "48-decoder-layers",
+      "36-gated-deltanet-layers",
+      "12-full-attention-layers",
+      "hidden-size=3072",
+      "head-dim=256",
+      "num-kv-heads=2",
+      "256-routed-experts",
+      "topk=8",
+      "moe-intermediate-size=1024",
+      "shared-expert",
+      "block-fp8-scale=128x128",
+      "tensor-parallel-size=2",
+      "context-length=32768"
+    ],
+    "hardware_features": [
+      "compute-capability=sm100",
+      "memory-per-accelerator=183359-mib",
+      "tensor-cores=blackwell",
+      "tcgen05",
+      "tmem",
+      "tma",
+      "cluster-launch-control",
+      "cuda-graphs",
+      "cuda-events",
+      "physical-gpu3-forbidden"
+    ],
+    "model": "Qwen/Qwen3.5-122B-A10B-FP8",
+    "model_revision": "a099dee70ccfcd8d5dda56aaa0b60cb8ecadabc9",
+    "precision": "checkpoint-native block-scaled FP8 weights and scales; BF16 activations and KV cache",
+    "runtime": "sglang",
+    "runtime_revision": "2a51dee179cb3ebde8cf54185017eba65217203a",
+    "software_stack": [
+      "python=3.12",
+      "sglang-git=2a51dee179cb3ebde8cf54185017eba65217203a",
+      "torch=2.11.0 (sglang lock)",
+      "cuda-runtime=13.0",
+      "flashinfer-python=0.6.14",
+      "deep-gemm=0.1.4.post1",
+      "triton=3.6.0",
+      "nccl=2.29.7 (host runtime; launch environment must revalidate)"
+    ],
+    "workload": "TP2 primary: decode batches 1,8,32,108 at input=1024 output=64; prefill batch=1 at input=1024,8192,32767 output=1; greedy random-token-id inputs; three interleaved rounds; one-second process-ancestry audit"
+  }
+}

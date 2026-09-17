@@ -1,0 +1,151 @@
+"""Regression contracts for the durable Codex Goal-mode control plane.
+
+These tests intentionally avoid launching a real tmux/Codex session.  They
+protect the launch invariants that prevent a campaign from degrading into a
+stand-alone supervisor with no planning manager.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+import sqlite3
+import subprocess
+import tempfile
+import unittest
+
+from orchestrate.codex_goal_state import goal_was_created
+
+
+REPO = Path(__file__).resolve().parents[1]
+
+
+class CampaignGoalLivenessTests(unittest.TestCase):
+    def test_control_plane_shell_scripts_parse(self):
+        for relative in (
+            "orchestrate/spawn.sh",
+            "orchestrate/campaign/manager_start.sh",
+            "orchestrate/campaign/loop.sh",
+            "orchestrate/campaign/loop_start.sh",
+        ):
+            with self.subTest(script=relative):
+                check = subprocess.run(
+                    ["bash", "-n", str(REPO / relative)],
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(check.returncode, 0, check.stderr)
+
+    def test_durable_goal_check_requires_exact_fresh_record(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "goals_1.sqlite"
+            connection = sqlite3.connect(database)
+            connection.execute(
+                """
+                CREATE TABLE thread_goals (
+                    thread_id TEXT PRIMARY KEY,
+                    objective TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    created_at_ms INTEGER NOT NULL
+                )
+                """
+            )
+            connection.executemany(
+                "INSERT INTO thread_goals VALUES (?, ?, ?, ?)",
+                [
+                    ("old", "same task", "active", 99),
+                    ("other", "other task", "active", 101),
+                    ("fresh", "same task", "active", 102),
+                ],
+            )
+            connection.commit()
+            connection.close()
+
+            self.assertTrue(
+                goal_was_created(
+                    database=database,
+                    objective="same task",
+                    created_after_ms=100,
+                )
+            )
+            self.assertFalse(
+                goal_was_created(
+                    database=database,
+                    objective="same task",
+                    created_after_ms=103,
+                )
+            )
+            self.assertFalse(
+                goal_was_created(
+                    database=database,
+                    objective="missing task",
+                    created_after_ms=0,
+                )
+            )
+
+    def test_loop_requires_goal_mode_and_reconciles_replan(self):
+        text = (REPO / "orchestrate/campaign/loop.sh").read_text()
+        self.assertIn("ANE_REQUIRE_CODEX_GOAL=1", text)
+        self.assertIn('bash "$REPO/orchestrate/campaign/manager_start.sh"', text)
+        self.assertIn("failed to start manager", text)
+        self.assertIn("manager exited during launch", text)
+        self.assertIn("replan_required", text)
+        self.assertIn("start_supervisor", text)
+        self.assertIn("start_manager", text)
+        self.assertIn("complete_with_skips", text)
+
+    def test_manager_goal_is_campaign_scoped_and_non_destructive_by_default(self):
+        text = (REPO / "orchestrate/campaign/manager_start.sh").read_text()
+        self.assertIn("The canonical operating contract is orchestrate/campaign/templates/MANAGER.md", text)
+        self.assertIn("status --name $NAME --manager-json", text)
+        self.assertIn("manager session already exists", text)
+        self.assertIn("use --replace only for an intentional restart", text)
+        self.assertIn("Codex /goal was not observed", text)
+        self.assertIn("Pursuing goal", text)
+        self.assertIn("codex_goal_state.py", text)
+        self.assertNotIn(
+            'ANE_MODEL_DIR:-/mnt/OS-oKqEXySb/models/Qwen3-4B', text
+        )
+        self.assertIn(
+            "unset ANE_MODEL_DIR ANE_MODEL_REPO ANE_CONDA_ENV "
+            "CUDA_VISIBLE_DEVICES",
+            text,
+        )
+        directive = next(
+            line for line in text.splitlines() if line.startswith("DIRECTIVE=")
+        )
+        self.assertNotIn("`", directive)
+        self.assertLess(len(directive), 700)
+
+    def test_worker_launcher_keeps_target_artifacts_optional(self):
+        text = (REPO / "orchestrate/spawn.sh").read_text()
+        self.assertNotIn(
+            'ANE_MODEL_DIR:-/mnt/OS-oKqEXySb/models/Qwen3-4B', text
+        )
+        self.assertIn(
+            "unset ANE_MODEL_DIR ANE_MODEL_REPO ANE_CONDA_ENV", text
+        )
+        self.assertIn('SELECTED_CONDA_ENV="${CONDA_ENV:-sglang}"', text)
+
+    def test_campaign_loop_honors_explicit_venv(self):
+        loop = (REPO / "orchestrate/campaign/loop.sh").read_text()
+        loop_start = (REPO / "orchestrate/campaign/loop_start.sh").read_text()
+        self.assertIn('VENV="${ANE_VENV:-}"', loop)
+        self.assertIn('SHELL_SETUP="source \'$VENV/bin/activate\'"', loop)
+        self.assertIn(
+            "unset ANE_MODEL_DIR ANE_MODEL_REPO ANE_CONDA_ENV "
+            "CUDA_VISIBLE_DEVICES",
+            loop,
+        )
+        self.assertIn("ANE_MODEL_REPO", loop_start)
+
+    def test_init_and_operator_docs_point_to_the_one_loop(self):
+        cli = (REPO / "orchestrate/campaign/cli.py").read_text()
+        readme = (REPO / "orchestrate/campaign/README.md").read_text()
+        agents = (REPO / "AGENTS.md").read_text()
+        self.assertIn("loop_start.sh {name}", cli)
+        self.assertIn("start the one durable control-plane loop", readme)
+        self.assertIn("Start every campaign with `bash orchestrate/campaign/loop_start.sh", agents)
+
+
+if __name__ == "__main__":
+    unittest.main()

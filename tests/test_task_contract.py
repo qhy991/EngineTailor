@@ -1,0 +1,655 @@
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from orchestrate.campaign.collect import parse_front_matter
+from orchestrate import verify_config
+from orchestrate.task_contract import (
+    TaskContractError,
+    compile_task_contract,
+    main,
+    verify_compiled_contract,
+)
+
+
+V1_TASK = """---
+task_contract_version: 1
+model: "Qwen3-4B"
+hardware: "1x NVIDIA B200"
+workload: "service concurrency=16, duration=20s"
+primary_metric: aggregate_throughput_tok_s
+metric_direction: higher
+benchmark_command: "python -m omoe.bench_batch --concurrency 16 --duration 20"
+benchmark_repeats: 5
+guardrail_command: "python -m omoe.gate"
+noise_budget: "<=0.5%"
+win_bar: ">=5% e2e"
+headroom_citation: runs/profile/sample
+budget_limit: "4h / 3 candidates"
+gate_module: omoe.gate  # trusted acceptance module
+gate_command: "python -m omoe.gate 128"
+precision: bf16
+fp8_baseline_attr:
+---
+
+# TASK
+
+The benchmark command in front matter is authoritative.
+"""
+
+V2_TASK = V1_TASK.replace(
+    "task_contract_version: 1",
+    """task_contract_version: 2
+change_class: candidate
+source_change_paths: "omoe/ops/attention.py,tests/test_attention.py"
+integration_policy: automated""",
+)
+
+V3_TASK = (
+    V2_TASK.replace("task_contract_version: 2", "task_contract_version: 3")
+    .replace(
+        "precision: bf16",
+        """precision: bf16
+quant_artifact_path: targets/quantization/sample-artifact.json
+quality_contract_path: targets/quantization/sample-quality.json
+execution_platform: cuda
+resource_policy: hardware-envelope
+execution_oracle: same-quant-reference
+quality_oracle: base-model""",
+    )
+)
+
+
+class TaskContractTests(unittest.TestCase):
+    def _repo(self, root: Path) -> tuple[Path, Path]:
+        (root / "omoe").mkdir()
+        (root / "omoe" / "gate.py").write_text("")
+        tasks = root / "tasks"
+        tasks.mkdir()
+        task = tasks / "sample.md"
+        return root, task
+
+    def test_v1_compiles_exact_benchmark_and_gate(self):
+        with tempfile.TemporaryDirectory() as td:
+            root, task = self._repo(Path(td))
+            task.write_text(V1_TASK)
+            contract = compile_task_contract(task, strict=True, repo_root=root)
+
+        self.assertEqual(contract["mode"], "v1")
+        self.assertEqual(contract["target"]["model"], "Qwen3-4B")
+        self.assertEqual(contract["target"]["accelerator_count"], 1)
+        self.assertEqual(contract["benchmark"]["direction"], "higher")
+        self.assertEqual(contract["benchmark"]["repeats"], 5)
+        self.assertEqual(
+            contract["benchmark"]["argv"][-4:],
+            ["--concurrency", "16", "--duration", "20"],
+        )
+        self.assertEqual(
+            contract["acceptance"]["argv"], ["python", "-m", "omoe.gate", "128"]
+        )
+        self.assertEqual(contract["warnings"], [])
+        self.assertEqual(len(contract["source_sha256"]), 64)
+
+    def test_stable_paired_acceptance_rule_does_not_require_five_percent(self):
+        with tempfile.TemporaryDirectory() as td:
+            root, task = self._repo(Path(td))
+            task.write_text(
+                V1_TASK.replace(
+                    'win_bar: ">=5% e2e"',
+                    'win_bar: "stable paired positive gain: candidate median '
+                    'below baseline and paired-delta median below zero"',
+                )
+            )
+            contract = compile_task_contract(task, strict=True, repo_root=root)
+
+        self.assertIn("stable paired positive gain", contract["policy"]["win_bar"])
+
+    def test_open_ended_improvement_is_not_an_acceptance_rule(self):
+        with tempfile.TemporaryDirectory() as td:
+            root, task = self._repo(Path(td))
+            task.write_text(
+                V1_TASK.replace('win_bar: ">=5% e2e"', 'win_bar: "improve"')
+            )
+            with self.assertRaisesRegex(TaskContractError, "explicit acceptance rule"):
+                compile_task_contract(task, strict=True, repo_root=root)
+
+    def test_multi_accelerator_count_is_explicit_and_positive(self):
+        with tempfile.TemporaryDirectory() as td:
+            root, task = self._repo(Path(td))
+            task.write_text(
+                V2_TASK.replace(
+                    'hardware: "1x NVIDIA B200"',
+                    'hardware: "2x NVIDIA B200"\naccelerator_count: 2',
+                )
+            )
+            contract = compile_task_contract(task, strict=True, repo_root=root)
+            self.assertEqual(contract["target"]["accelerator_count"], 2)
+
+            task.write_text(task.read_text().replace("accelerator_count: 2", "accelerator_count: 0"))
+            with self.assertRaisesRegex(TaskContractError, "accelerator_count must be >=1"):
+                compile_task_contract(task, strict=True, repo_root=root)
+
+    def test_mlx_gate_capability_accepts_only_direct_bf16_faithful_command(self):
+        with tempfile.TemporaryDirectory() as td:
+            root, task = self._repo(Path(td))
+            (root / "omoe" / "gate_mlx.py").write_text("")
+            task.write_text(
+                V1_TASK.replace("omoe.gate 128", "omoe.gate_mlx")
+                .replace("gate_module: omoe.gate", "gate_module: omoe.gate_mlx")
+            )
+            contract = compile_task_contract(task, strict=True, repo_root=root)
+            self.assertEqual(
+                contract["acceptance"]["argv"],
+                ["python", "-m", "omoe.gate_mlx"],
+            )
+
+            task.write_text(
+                task.read_text().replace(
+                    "python -m omoe.gate_mlx",
+                    "python -m omoe.gate_mlx --negative-control",
+                )
+            )
+            with self.assertRaisesRegex(TaskContractError, "negative-control"):
+                compile_task_contract(task, strict=True, repo_root=root)
+
+    def test_v2_compiles_candidate_change_intent(self):
+        with tempfile.TemporaryDirectory() as td:
+            root, task = self._repo(Path(td))
+            task.write_text(V2_TASK)
+            contract = compile_task_contract(task, strict=True, repo_root=root)
+
+        self.assertEqual(contract["mode"], "v2")
+        self.assertEqual(contract["policy"]["change_class"], "candidate")
+        self.assertEqual(
+            contract["policy"]["source_change_paths"],
+            ["omoe/ops/attention.py", "tests/test_attention.py"],
+        )
+        self.assertEqual(contract["policy"]["integration_policy"], "automated")
+
+    def test_v3_compiles_quantization_and_quality_contracts(self):
+        artifact = {
+            "schema_version": 1,
+            "artifact_id": "sample-fp8",
+            "format": "derived-ptq",
+            "source": {"model": "Qwen/Qwen3-4B", "revision": "1" * 40},
+            "method": {
+                "name": "dynamic-rowwise-fp8",
+                "training_free": True,
+                "uses_gradients": False,
+                "optimizer_steps": 0,
+            },
+            "quantization": {
+                "weights": {
+                    "dtype": "fp8_e4m3",
+                    "bits": 8,
+                    "scheme": "per-output-channel",
+                },
+                "activations": {"dtype": "fp8_e4m3"},
+                "kv_cache": {"dtype": "bf16"},
+                "compute": {
+                    "input_dtype": "fp8_e4m3",
+                    "accumulator_dtype": "fp32",
+                    "output_dtype": "bf16",
+                },
+                "scope": {"include_roles": ["q_proj"], "exclude_roles": []},
+            },
+        }
+        quality = {
+            "schema_version": 1,
+            "profile": "parity",
+            "reference": {
+                "kind": "base-model",
+                "model": "Qwen/Qwen3-4B",
+                "revision": "1" * 40,
+            },
+            "limits": [
+                {
+                    "metric": "relative_ppl_delta_pct",
+                    "scope": "each_slice",
+                    "max": 1.0,
+                }
+            ],
+        }
+        with tempfile.TemporaryDirectory() as td:
+            root, task = self._repo(Path(td))
+            target_dir = root / "targets" / "quantization"
+            target_dir.mkdir(parents=True)
+            (target_dir / "sample-artifact.json").write_text(json.dumps(artifact))
+            (target_dir / "sample-quality.json").write_text(json.dumps(quality))
+            task.write_text(V3_TASK)
+
+            contract = compile_task_contract(task, strict=True, repo_root=root)
+
+        self.assertEqual(contract["mode"], "v3")
+        self.assertEqual(contract["acceptance"]["precision"], "bf16")
+        self.assertEqual(
+            contract["quantization"]["artifact"]["artifact_id"], "sample-fp8"
+        )
+        self.assertEqual(
+            contract["quantization"]["artifact"]["quantization"]["weights"]["dtype"],
+            "fp8_e4m3",
+        )
+        self.assertEqual(contract["quantization"]["quality"]["profile"], "parity")
+        self.assertEqual(
+            contract["quantization"]["resource_policy"], "hardware-envelope"
+        )
+
+    def test_v3_rejects_quality_reference_for_a_different_base_model(self):
+        artifact = {
+            "schema_version": 1,
+            "artifact_id": "sample-w8",
+            "format": "derived-ptq",
+            "source": {"model": "Qwen/Qwen3-4B", "revision": "1" * 40},
+            "method": {
+                "name": "weight-only",
+                "training_free": True,
+                "uses_gradients": False,
+                "optimizer_steps": 0,
+            },
+            "quantization": {
+                "weights": {
+                    "dtype": "int8",
+                    "bits": 8,
+                    "scheme": "affine",
+                    "group_size": 64,
+                },
+                "activations": {"dtype": "bf16"},
+                "kv_cache": {"dtype": "bf16"},
+                "compute": {
+                    "input_dtype": "bf16",
+                    "accumulator_dtype": "fp32",
+                    "output_dtype": "bf16",
+                },
+                "scope": {"include_roles": ["q_proj"], "exclude_roles": []},
+            },
+        }
+        quality = {
+            "schema_version": 1,
+            "profile": "parity",
+            "reference": {
+                "kind": "base-model",
+                "model": "Other/Model",
+                "revision": "2" * 40,
+            },
+            "limits": [
+                {
+                    "metric": "relative_ppl_delta_pct",
+                    "scope": "each_slice",
+                    "max": 1.0,
+                }
+            ],
+        }
+        with tempfile.TemporaryDirectory() as td:
+            root, task = self._repo(Path(td))
+            target_dir = root / "targets" / "quantization"
+            target_dir.mkdir(parents=True)
+            (target_dir / "sample-artifact.json").write_text(json.dumps(artifact))
+            (target_dir / "sample-quality.json").write_text(json.dumps(quality))
+            task.write_text(V3_TASK)
+
+            with self.assertRaisesRegex(TaskContractError, "base-model reference"):
+                compile_task_contract(task, strict=True, repo_root=root)
+
+    def test_v2_candidate_rejects_protected_benchmark_and_profile_paths(self):
+        for protected_path in (
+            "omoe/bench_mlx_stock.py",
+            "omoe/profile_mlx_stock.py",
+        ):
+            with self.subTest(path=protected_path), tempfile.TemporaryDirectory() as td:
+                root, task = self._repo(Path(td))
+                task.write_text(
+                    V2_TASK.replace(
+                        "omoe/ops/attention.py,tests/test_attention.py",
+                        protected_path,
+                    )
+                )
+                with self.assertRaisesRegex(
+                    TaskContractError, "protected infrastructure"
+                ):
+                    compile_task_contract(task, repo_root=root)
+
+    def test_v2_measurement_is_read_only_and_archive_only(self):
+        measurement = (
+            V2_TASK.replace("change_class: candidate", "change_class: measurement")
+            .replace(
+                'source_change_paths: "omoe/ops/attention.py,tests/test_attention.py"',
+                "source_change_paths:",
+            )
+            .replace(
+                "integration_policy: automated",
+                "integration_policy: archive_only",
+            )
+        )
+        with tempfile.TemporaryDirectory() as td:
+            root, task = self._repo(Path(td))
+            task.write_text(measurement)
+            contract = compile_task_contract(task, repo_root=root)
+            self.assertEqual(contract["policy"]["source_change_paths"], [])
+
+            task.write_text(
+                measurement.replace(
+                    "integration_policy: archive_only",
+                    "integration_policy: automated",
+                )
+            )
+            with self.assertRaisesRegex(TaskContractError, "archive_only"):
+                compile_task_contract(task, repo_root=root)
+
+    def test_v2_protected_infrastructure_requires_owner_review(self):
+        protected = (
+            V2_TASK.replace(
+                "change_class: candidate",
+                "change_class: protected_infrastructure",
+            )
+            .replace(
+                "omoe/ops/attention.py,tests/test_attention.py",
+                "omoe/bench_mlx_stock.py",
+            )
+            .replace(
+                "integration_policy: automated",
+                "integration_policy: owner_review",
+            )
+        )
+        with tempfile.TemporaryDirectory() as td:
+            root, task = self._repo(Path(td))
+            task.write_text(protected)
+            contract = compile_task_contract(task, repo_root=root)
+
+        self.assertEqual(
+            contract["policy"]["change_class"], "protected_infrastructure"
+        )
+        self.assertEqual(contract["policy"]["integration_policy"], "owner_review")
+
+    def test_v2_rejects_non_exact_or_escaping_source_paths(self):
+        for invalid_path in (
+            "omoe/ops/*.py",
+            "/tmp/candidate.py",
+            "../candidate.py",
+            "omoe/ops//candidate.py",
+            "omoe/ops/candidate.py,omoe/ops/candidate.py",
+        ):
+            with self.subTest(path=invalid_path), tempfile.TemporaryDirectory() as td:
+                root, task = self._repo(Path(td))
+                task.write_text(
+                    V2_TASK.replace(
+                        "omoe/ops/attention.py,tests/test_attention.py",
+                        invalid_path,
+                    )
+                )
+                with self.assertRaisesRegex(
+                    TaskContractError,
+                    "exact POSIX|repository-relative|not normalized|duplicate",
+                ):
+                    compile_task_contract(task, repo_root=root)
+
+    def test_recipe_policy_requires_real_indexed_ids(self):
+        with tempfile.TemporaryDirectory() as td:
+            root, task = self._repo(Path(td))
+            recipes = root / "recipes"
+            recipes.mkdir()
+            (recipes / "INDEX.md").write_text(
+                "| [graph-capture](graph-capture.md) | e2e | launch | WIN | hook |\n"
+            )
+            (recipes / "graph-capture.md").write_text("recipe\n")
+            task.write_text(
+                V1_TASK.replace(
+                    "win_bar: \">=5% e2e\"",
+                    'win_bar: ">=5% e2e"\n'
+                    "floor_item: 1.2\n"
+                    "recipe_ids: graph-capture\n"
+                    "direction_id: graph",
+                )
+            )
+            contract = compile_task_contract(task, repo_root=root)
+            self.assertEqual(
+                contract["policy"],
+                {
+                    "win_bar": ">=5% e2e",
+                    "headroom_citation": "runs/profile/sample",
+                    "budget_limit": "4h / 3 candidates",
+                    "change_class": None,
+                    "source_change_paths": [],
+                    "integration_policy": None,
+                    "floor_item": "1.2",
+                    "recipe_ids": ["graph-capture"],
+                    "direction_id": "graph",
+                },
+            )
+
+            task.write_text(task.read_text().replace("graph-capture", "missing"))
+            with self.assertRaisesRegex(TaskContractError, "missing files"):
+                compile_task_contract(task, repo_root=root)
+
+    def test_inline_front_matter_comments_are_not_values(self):
+        parsed = parse_front_matter(
+            '---\nprecision: bf16  # comment\nname: "value # retained" # removed\n---\n'
+        )
+        self.assertEqual(parsed["precision"], "bf16")
+        self.assertEqual(parsed["name"], "value # retained")
+
+    def test_v1_rejects_unknown_metric_direction(self):
+        with tempfile.TemporaryDirectory() as td:
+            root, task = self._repo(Path(td))
+            task.write_text(V1_TASK.replace("metric_direction: higher", "metric_direction: fast"))
+            with self.assertRaisesRegex(TaskContractError, "metric_direction"):
+                compile_task_contract(task, repo_root=root)
+
+    def test_v1_gate_must_be_direct_python_module_invocation(self):
+        with tempfile.TemporaryDirectory() as td:
+            root, task = self._repo(Path(td))
+            task.write_text(
+                V1_TASK.replace(
+                    'gate_command: "python -m omoe.gate 128"',
+                    'gate_command: "bash -c omoe.gate"',
+                )
+            )
+            with self.assertRaisesRegex(TaskContractError, "must start"):
+                compile_task_contract(task, repo_root=root)
+
+    def test_v1_gate_cannot_predeclare_negative_control(self):
+        with tempfile.TemporaryDirectory() as td:
+            root, task = self._repo(Path(td))
+            task.write_text(
+                V1_TASK.replace(
+                    'gate_command: "python -m omoe.gate 128"',
+                    'gate_command: "python -m omoe.gate 128 --negative-control"',
+                )
+            )
+            with self.assertRaisesRegex(TaskContractError, "faithful gate"):
+                compile_task_contract(task, repo_root=root)
+
+    def test_v1_rejects_unregistered_gate(self):
+        with tempfile.TemporaryDirectory() as td:
+            root, task = self._repo(Path(td))
+            (root / "omoe" / "gate_legacy.py").write_text("")
+            task.write_text(
+                V1_TASK.replace("omoe.gate", "omoe.gate_legacy")
+            )
+            with self.assertRaisesRegex(TaskContractError, "unregistered"):
+                compile_task_contract(task, repo_root=root)
+
+    def test_fp8_gate_rejects_duplicate_baseline_attribute(self):
+        with tempfile.TemporaryDirectory() as td:
+            root, task = self._repo(Path(td))
+            task.write_text(
+                V1_TASK.replace("precision: bf16", "precision: fp8")
+                .replace("fp8_baseline_attr:", "fp8_baseline_attr: use_fast_path")
+                .replace(
+                    'gate_command: "python -m omoe.gate 128"',
+                    'gate_command: "ANE_PREFILL_GEMM=fp8 python -m omoe.gate 128 '
+                    '--fp8-baseline-attr=use_fast_path '
+                    '--fp8-baseline-attr=other"',
+                )
+            )
+            with self.assertRaisesRegex(TaskContractError, "exactly one|duplicate"):
+                compile_task_contract(task, repo_root=root)
+
+    def test_v1_rejects_unfilled_placeholder(self):
+        with tempfile.TemporaryDirectory() as td:
+            root, task = self._repo(Path(td))
+            task.write_text(V1_TASK.replace("Qwen3-4B", "{{MODEL}}"))
+            with self.assertRaisesRegex(TaskContractError, "unfilled placeholders"):
+                compile_task_contract(task, repo_root=root)
+
+    def test_fp8_requires_dual_gate_attribute(self):
+        with tempfile.TemporaryDirectory() as td:
+            root, task = self._repo(Path(td))
+            task.write_text(V1_TASK.replace("precision: bf16", "precision: fp8"))
+            with self.assertRaisesRegex(TaskContractError, "fp8_baseline_attr"):
+                compile_task_contract(task, repo_root=root)
+
+    def test_fp8_gate_command_must_encode_dual_gate(self):
+        with tempfile.TemporaryDirectory() as td:
+            root, task = self._repo(Path(td))
+            task.write_text(
+                V1_TASK.replace("precision: bf16", "precision: fp8").replace(
+                    "fp8_baseline_attr:", "fp8_baseline_attr: use_fast_path"
+                )
+            )
+            with self.assertRaisesRegex(TaskContractError, "ANE_PREFILL_GEMM"):
+                compile_task_contract(task, repo_root=root)
+
+    def test_fp8_gate_environment_is_separated_from_argv(self):
+        with tempfile.TemporaryDirectory() as td:
+            root, task = self._repo(Path(td))
+            task.write_text(
+                V1_TASK.replace("precision: bf16", "precision: fp8")
+                .replace("fp8_baseline_attr:", "fp8_baseline_attr: use_fast_path")
+                .replace(
+                    'gate_command: "python -m omoe.gate 128"',
+                    'gate_command: "ANE_PREFILL_GEMM=fp8 python -m omoe.gate 128 '
+                    '--fp8-baseline-attr=use_fast_path"',
+                )
+            )
+            contract = compile_task_contract(task, repo_root=root)
+
+        self.assertEqual(
+            contract["acceptance"]["environment"],
+            {"ANE_PREFILL_GEMM": "fp8"},
+        )
+        self.assertEqual(contract["acceptance"]["argv"][0], "python")
+
+    def test_bf16_rejects_fp8_baseline_attribute(self):
+        with tempfile.TemporaryDirectory() as td:
+            root, task = self._repo(Path(td))
+            task.write_text(
+                V1_TASK.replace(
+                    "fp8_baseline_attr:", "fp8_baseline_attr: use_fast_path"
+                )
+            )
+            with self.assertRaisesRegex(TaskContractError, "must leave"):
+                compile_task_contract(task, repo_root=root)
+
+    def test_legacy_task_compiles_with_warnings(self):
+        legacy = """# TASK
+- Model: Qwen3-4B
+- Hardware: B200
+- Workload: batch=1 decode
+- Success metric: latency ms/token
+
+Acceptance: python -m omoe.gate
+"""
+        with tempfile.TemporaryDirectory() as td:
+            root, task = self._repo(Path(td))
+            task.write_text(legacy)
+            contract = compile_task_contract(task, repo_root=root)
+
+        self.assertEqual(contract["mode"], "legacy")
+        self.assertEqual(contract["acceptance"]["gate_module"], "omoe.gate")
+        self.assertIsNone(contract["benchmark"]["shell_command"])
+        self.assertTrue(any("legacy prose task" in warning for warning in contract["warnings"]))
+        self.assertTrue(
+            any("exact benchmark_command" in warning for warning in contract["warnings"])
+        )
+
+    def test_legacy_multiline_ab_command_is_preserved_without_dispatch_failure(self):
+        legacy = """# TASK
+python -m omoe.gate
+
+```yaml
+primary_metric: latency_ms
+l1_command: |
+  MODE=off python -m omoe.bench_batch \\
+    --concurrency 16 --duration 20
+  MODE=on python -m omoe.bench_batch \\
+    --concurrency 16 --duration 20
+repeats: 5
+```
+"""
+        with tempfile.TemporaryDirectory() as td:
+            root, task = self._repo(Path(td))
+            task.write_text(legacy)
+            contract = compile_task_contract(task, repo_root=root)
+
+        self.assertIn("MODE=off", contract["benchmark"]["shell_command"])
+        self.assertIn("MODE=on", contract["benchmark"]["shell_command"])
+        self.assertIsNone(contract["benchmark"]["argv"])
+        self.assertTrue(
+            any("multiple commands" in warning for warning in contract["warnings"])
+        )
+
+    def test_strict_mode_rejects_legacy_task(self):
+        with tempfile.TemporaryDirectory() as td:
+            root, task = self._repo(Path(td))
+            task.write_text("# TASK\npython -m omoe.gate\n")
+            with self.assertRaisesRegex(TaskContractError, "strict mode"):
+                compile_task_contract(task, strict=True, repo_root=root)
+
+    def test_cli_writes_compiled_json(self):
+        with tempfile.TemporaryDirectory() as td:
+            root, task = self._repo(Path(td))
+            task.write_text(V1_TASK)
+            output = root / "compiled.json"
+            rc = main(
+                [
+                    str(task),
+                    "--strict",
+                    "--repo-root",
+                    str(root),
+                    "--json-out",
+                    str(output),
+                ]
+            )
+            payload = json.loads(output.read_text())
+
+        self.assertEqual(rc, 0)
+        self.assertEqual(payload["task_contract_version"], 1)
+        self.assertEqual(payload["benchmark"]["primary_metric"], "aggregate_throughput_tok_s")
+
+    def test_compiled_contract_detects_task_drift(self):
+        with tempfile.TemporaryDirectory() as td:
+            root, task = self._repo(Path(td))
+            task.write_text(V1_TASK)
+            compiled = root / "compiled.json"
+            compiled.write_text(
+                json.dumps(compile_task_contract(task, repo_root=root), sort_keys=True)
+            )
+            verify_compiled_contract(task, compiled, repo_root=root)
+            task.write_text(V1_TASK.replace("--duration 20", "--duration 60"))
+            with self.assertRaisesRegex(TaskContractError, "source hash mismatch"):
+                verify_compiled_contract(task, compiled, repo_root=root)
+
+    def test_result_cannot_override_compiled_gate(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "omoe").mkdir()
+            (root / "omoe" / "gate.py").write_text("")
+            (root / "omoe" / "gate_qwen35.py").write_text("")
+            task = root / "TASK.md"
+            task.write_text(V1_TASK)
+            compiled = root / ".task-contract.json"
+            compiled.write_text(
+                json.dumps(compile_task_contract(task, repo_root=root), sort_keys=True)
+            )
+            (root / "RESULT.md").write_text(
+                "---\ngate_module: omoe.gate_qwen35\nprecision: bf16\n---\n"
+            )
+            with self.assertRaisesRegex(ValueError, "conflicts with dispatch contract"):
+                verify_config.resolve(root)
+
+
+if __name__ == "__main__":
+    unittest.main()

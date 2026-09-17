@@ -1,0 +1,272 @@
+# base-manifest.exclude — what `scripts/make_base.sh` strips from main to make `base`.
+#
+# `base` is the minimal substrate a brand-new target starts from: the Op harness,
+# the generic operator portfolio, the control plane, the transferable-lesson
+# memory, and ONE reference model family (Llama) to copy from.
+#
+# Rules:
+#   - one shell glob per line, repo-relative, `#` comments and blank lines ignored
+#   - patterns are passed to `git rm -r --ignore-unmatch`, so a stale line is harmless
+#   - base-manifest.paths separately locks the exact projected file inventory
+#   - `base` is a projection. Never edit it by hand; change this file and re-run.
+#
+# Llama is the reference family because it is the smallest complete one
+# (4 files / ~1.5k lines) and the only one with an independent HF cross-check
+# oracle (omoe/gate_llama_hf.py) — the artifact that catches a self-validating
+# bring-up oracle. See tasks/TEMPLATE.bringup.md.
+
+# ---------------------------------------------------------------- experiment record
+# Kept on main. Recipes carry the transferable part; `source:` provenance in a
+# recipe points back at main, which is fine — base is not the audit trail.
+runs/
+profile/
+paper/
+scratch/
+optics/data/
+CAMPAIGNS.md
+BACKLOG.md
+
+# ---------------------------------------------------------------- per-target state
+# campaigns/templates/OBJECTIVE.example.md and tasks/TEMPLATE*.md survive:
+# `git rm` on the directory glob would take them, so exclude members instead.
+# git pathspec magic works here: strip campaigns/ but keep the one generic template
+campaigns/ :(exclude)campaigns/templates/OBJECTIVE.example.md
+tasks/[a-z0-9]*.md
+targets/*.env
+targets/*/ecosystem/ :(exclude)targets/omoe-qwen35-122b-a10b-fp8-b200-1gpu-32k-decode/ecosystem/broad.json :(exclude)targets/omoe-qwen35-122b-a10b-fp8-b200-1gpu-32k-decode/ecosystem/intake.json :(exclude)targets/omoe-qwen35-122b-a10b-fp8-b200-1gpu-32k-decode/ecosystem/review.md
+targets/*/provider_plugin/
+vendor/
+
+# ---------------------------------------------------------------- per-target docs
+docs/TIP-SCOREBOARD-*.md
+docs/BASELINE-*.md
+docs/ENV-*.md
+docs/CAMPAIGN-*.md
+docs/MANAGER-BRIEF-*.md
+docs/OPTIMIZATION-LEDGER-*.md
+docs/TRANSFER-EXPERIMENT-*.md
+docs/RECIPE-TRANSFER-*.md
+docs/WALLOSS-*.md
+docs/MLX-*.md
+docs/B200-TO-5070-TRANSFER.md
+docs/ORIN-TO-B200-MECHANISM-TRANSFER.md
+docs/vibesys-*.md
+docs/PROGRESS.md
+docs/progress.jsonl
+docs/LEADERSHIP-BRIEF.md
+docs/RELATED-WORK*.md
+docs/MEGAKERNEL-AS-MODEL-OPTIMIZATION-THESIS.md
+docs/HARNESS-RESEARCH-EVIDENCE-ASSESSMENT.md
+docs/EXPERIENCE-GROUNDED-MANAGER-DIRECTION-COVERAGE.md
+docs/WALKTHROUGH.md
+docs/OMDEPTH-OMOE-BRINGUP.md
+docs/SGLANG-DEEPGEMM-TRANSFORMERS-COMPAT.md
+docs/history-rewrites/
+
+# ---------------------------------------------------------------- per-target ecosystem (kept on main; not substrate)
+targets/omdepth-modelv3-rtx5070-pp1280/
+
+# ---------------------------------------------------------------- model families
+# Exclude families BY PATTERN and keep the worked Llama example plus the
+# owner-reviewed Qwen3.5-MoE substrate while its native optimization campaign
+# is active.  Every additional kept family remains an explicit exception.
+#
+# These were once a list of literal filenames, which silently let every newly
+# landed family into `base` -- after the Oasis bring-up landed, base carried two
+# families and would have drifted back toward main one bring-up at a time. That
+# is the rot the projection exists to prevent, so the default must be "a family
+# is out" and Llama must be the named exception.
+#
+# omoe/loader.py and omoe/graph_decode.py do NOT match `*_*.py` patterns below
+# and stay: both are model-agnostic and model_llama.py reaches graph_decode.
+omoe/model.py
+omoe/gate.py
+omoe/gate_legacy.py
+omoe/oasis_*.py
+omoe/model_*.py :(exclude)omoe/model_llama.py :(exclude)omoe/model_qwen35_moe.py
+# gate_omdepth is an external-engine thin wrapper (ANE_OMDEPTH_ROOT); it does
+# not pull a model family into base, and P0 measurement needs it on substrate.
+omoe/gate_*.py :(exclude)omoe/gate_llama.py :(exclude)omoe/gate_llama_hf.py :(exclude)omoe/gate_omdepth.py :(exclude)omoe/gate_qwen35_moe.py :(exclude)omoe/gate_qwen35_sglang_tp2.py
+omoe/loader_*.py :(exclude)omoe/loader_qwen35_moe.py
+omoe/plan_*.py :(exclude)omoe/plan_llama.py
+# Pinned llama.cpp/Metal GGUF adapter (Qwen3.5-2B on M2). gate_*/bench_*
+# above already drop its gate and bench; the contract and smoke match no
+# other pattern and would otherwise carry a third family into base.
+omoe/*llamacpp_metal*.py
+omoe/graph_decode_qwen35.py
+omoe/graph_pi05.py
+omoe/run_*.py
+omoe/pi05_gemma.py
+omoe/walloss_runtime.py
+omoe/compile_pi05.py
+omoe/mlx_*.py
+omoe/backends/pi05_*.py
+omoe/backends/qwen_two_graph.py
+omoe/backends/flux_vae_*.py
+omoe/ops/walloss_*.py
+omoe/testdata/ :(exclude)omoe/testdata/qwen35_sglang_tp2_reference.json
+
+# ---------------------------------------------------------------- family-bound tooling
+# These eager-import omoe.model (Qwen3) or a family graph module, so keeping them
+# would break `python -m omoe.smoke` on base. omoe/graph_decode.py is NOT here:
+# it is shared, and model_llama.py:285 reaches it.
+omoe/profile.py
+omoe/profile_*.py
+omoe/capture_qwen35_sglang_tp2_ncu.py
+omoe/scheduler.py
+omoe/serve_openai.py
+omoe/tour.py
+omoe/tip_agree.py
+omoe/time_prefill.py
+omoe/count_launches.py
+omoe/bench_*.py :(exclude)omoe/bench_llama.py :(exclude)omoe/bench_qwen35_moe.py :(exclude)omoe/bench_qwen35_sglang_tp2.py
+
+# ---------------------------------------------------------------- machine-bound helpers
+# RTX 5070 / WSL2 anchor paths and environment activation are target-local.
+scripts/use_anchors.sh
+scripts/capture_qwen35_sglang_tp2_reference.py
+scripts/python_sglang_deepgemm_compat
+
+# ---------------------------------------------------------------- family-bound tests
+# Substrate tests stay (test_engine_plan, test_campaign_control_plane,
+# test_task_contract, test_guard, ...). tests/ is not run by verify.sh, so this
+# is about keeping the tree readable, not about correctness.
+tests/test_mlx_*.py
+tests/test_bench_mlx*.py
+tests/test_gate_mlx*.py
+tests/test_profile_mlx*.py
+tests/test_quiescent_metal*.py
+tests/test_export_*.py
+tests/test_*walloss*.py
+tests/test_*qwen*.py :(exclude)tests/test_qwen35_moe_manifest.py
+tests/test_oasis_*.py
+tests/test_pi05_*.py
+tests/test_flux_vae_*.py
+tests/test_*kimi*.py
+tests/test_llamacpp_metal*.py
+
+# ---------------------------------------------------------------- root-level scratch
+measure_vllm.py
+measure_sglang.py
+scratch_mini_sweep.py
+result.jsonl
+
+# ---------------------------------------------------------------- engine platform
+# The Engine-Foundry / Runtime-Host / Capsule / service-control mission
+# (docs/OMOE-ENGINE-PLATFORM.md, status ACTIVE) is deliberately allowed to
+# "become broad and operationally complete". It is NOT the substrate a new
+# optimization target starts from, and it says so itself:
+# omoe/control_plane/__init__.py — "deployed with platform operators ...
+# intentionally outside the immutable target Capsule runtime closure".
+#
+# Measured before this exclusion landed: 118 files / 50,810 lines = 32% of the
+# base projection, none of it reachable from the optimization loop
+# (verify.sh / spawn.sh / archive.sh / campaign/*.py never import the
+# exporter; model/graph_decode/kv_cache/gate*/harness never import
+# omoe.runtime) — yet omoe/smoke.py walks every omoe submodule as gate stage 0,
+# so every campaign paid its import cost and breakage surface on every
+# acceptance run.
+#
+# omoe/engine_plan.py and omoe/plan_llama.py stay: the ExecutionPlan contract
+# is the compilation path PHILOSOPHY defines, not platform operations.
+# The whole mission remains on `main`; this only keeps it out of `base`.
+omoe/control_plane/
+omoe/artifacts/
+omoe/runtime/
+omoe/openai_gateway.py
+omoe/inference_listener.py
+omoe/plugin_sdk.py
+omoe/versioned_snapshot_http.py
+omoe/tools/closure_inventory.py
+# The schema is that tool's own output contract — nothing else reads it — so it
+# leaves with the tool instead of sitting in base as an unowned JSON file.
+omoe/tools/closure_inventory.schema.json
+orchestrate/exporter/
+orchestrate/deployment_bootstrap.py
+orchestrate/export_engine.py
+scripts/gate_runtime_scheduler.py
+webui/
+
+# ---------------------------------------------------------------- engine-platform tests
+# Their subjects leave with the block above; a test whose import target is gone
+# is not coverage, it is a collection error on every fresh campaign.
+tests/test_bootstrap_v3_*.py
+tests/test_capsule_*.py
+tests/test_catalog_*.py
+# Covers omoe/tools/closure_inventory.py and imports it at module scope; the
+# tool and the exporter closure it reuses both leave with the block above.
+tests/test_closure_inventory.py
+tests/test_compiler_specialization.py
+tests/test_deployment_*.py
+tests/test_inference_listener*.py
+tests/test_openai_gateway.py
+tests/test_plugin_*.py
+tests/test_provider_release_request.py
+tests/test_registry_live.py
+tests/test_release_index*.py
+tests/test_replica_*.py
+tests/test_runtime_*.py
+tests/test_supply_chain.py
+tests/test_plan_envelope.py
+tests/test_local_artifact_resolver.py
+tests/test_oci_artifact_materializer.py
+tests/test_paged_*.py
+tests/test_scheduler_core.py
+tests/test_contiguous_scheduler_adapter.py
+tests/test_service_admission.py
+tests/test_service_http.py
+tests/test_structured_output_runtime.py
+tests/test_execution_plan_runtime.py
+tests/test_generation_runtime.py
+# Imports orchestrate.exporter inside a subprocess string, so the AST closure
+# that built this block could not see it. Static analysis misses string imports.
+tests/test_exporter_import_isolation.py
+
+# ---------------------------------------------------------------- per-target scripts
+# `omoe/mlx_*.py`, `tests/test_mlx_*.py` and `tests/test_quiescent_metal*.py`
+# were already excluded above; their scripts/ siblings were not, so the Apple
+# measurement stack alone carried 4,782 lines into every campaign's substrate.
+# Same rule as the model-families block: a target's measurement rig is out by
+# default, and a new target writes its own.
+#
+# orchestrate/change_policy.py names some of these in its protected-path list.
+# A protected entry for an absent file is inert, exactly like a stale exclusion
+# glob — the union list stays correct on `main`, where the files live.
+scripts/mlx_*.py
+scripts/quiescent_metal_measure.py
+scripts/rtx5070_*.sh
+scripts/llama31_b200_tip_requal.sh
+scripts/mb_pi05_*.py
+scripts/aot_serve_proof.py
+# fp8 fairness board: one cell's dual-board artifact, not substrate.
+scripts/bench_fp8_fairness.sh
+scripts/render_fp8_fairness.py
+scripts/check_fp8_env.py
+# Provider preflight belongs to the engine-platform block above; it is reached
+# only from docs/OMOE-ENGINE-PLATFORM.md and its progress ledger.
+scripts/gate_provider_environment.py
+# Self-declared scratch ("Scratch: count device kernel launches ..."), and
+# ARCHITECTURE.md routes exploratory scripts to scratch/, not scripts/.
+scripts/count_prefill_launches.py
+
+# ---------------------------------------------------------------- operator-local launchers
+# orchestrate/ is otherwise substrate and audits clean: no unreferenced module,
+# and both tiers share ONE implementation of every lifecycle transition
+# (campaign/dispatch.py wraps spawn.sh, supervisor.py runs verify.sh, merge.py
+# runs archive.sh). These five are the exceptions — none is referenced by any
+# file that stays in base.
+#
+# claude-*.sh rewrite the operator's own ~/.claude/settings.json to strip a
+# proxy's ANTHROPIC_* for one process; spawn.sh does not use them and builds
+# its own `claude --model ...` invocation. sync-worker-traces.sh maintains
+# runs/worker-traces/, which .gitignore excludes. dispatch-paper-remaining.sh
+# is a one-off paper-artifact driver. spawn_rtx5070_codex.sh is a SECOND
+# implementation of dispatch — hardcoded gpt-5.5 and RTX 5070, duplicating
+# spawn.sh's worktree/tmux logic instead of wrapping it, which ARCHITECTURE.md
+# names a refactoring signal; excluding it keeps that signal off the substrate
+# without deleting the operator's working script from main.
+orchestrate/claude-subscription.sh
+orchestrate/claude-fable.sh
+orchestrate/sync-worker-traces.sh
+orchestrate/dispatch-paper-remaining.sh
+orchestrate/spawn_rtx5070_codex.sh

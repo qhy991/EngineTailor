@@ -1,0 +1,195 @@
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from orchestrate import acceptance_runner
+from orchestrate.gate_registry import capability
+from orchestrate.task_contract import compile_task_contract
+
+
+TASK = """---
+task_contract_version: 1
+model: test
+hardware: cpu
+workload: shape=128
+primary_metric: latency_ms
+metric_direction: lower
+benchmark_command: "python -m omoe.bench 128"
+benchmark_repeats: 1
+win_bar: ">=5% e2e"
+headroom_citation: runs/profile/test
+budget_limit: "1h / 1 candidate"
+gate_module: omoe.gate
+gate_command: "GATE_TOKEN=contract python -m omoe.gate 128"
+precision: bf16
+fp8_baseline_attr:
+---
+test task
+"""
+
+EMBEDDED_TASK = (
+    TASK.replace("gate_module: omoe.gate", "gate_module: omoe.gate_qwen35_moe")
+    .replace(
+        'gate_command: "GATE_TOKEN=contract python -m omoe.gate 128"',
+        'gate_command: "GATE_TOKEN=contract ANE_PREFILL_GEMM=fp8 python -m '
+        'omoe.gate_qwen35_moe '
+        '--fp8-baseline-attr=checkpoint_native_block_fp8"',
+    )
+    .replace("precision: bf16", "precision: fp8")
+    .replace(
+        "fp8_baseline_attr:\n",
+        "fp8_baseline_attr: checkpoint_native_block_fp8\n",
+    )
+)
+
+
+class AcceptanceRunnerTests(unittest.TestCase):
+    def _worktree(self, root: Path) -> tuple[Path, Path]:
+        package = root / "omoe"
+        package.mkdir()
+        (package / "__init__.py").write_text("")
+        capture = root / "capture.json"
+        (package / "gate.py").write_text(
+            "import json, os, sys\n"
+            "from pathlib import Path\n"
+            f"Path({str(capture)!r}).write_text(json.dumps("
+            "{'argv': sys.argv[1:], 'token': os.environ.get('GATE_TOKEN'), "
+            "'ambient_fp8': os.environ.get('ANE_PREFILL_GEMM'), "
+            "'campaign_gpus': os.environ.get('ANE_CAMPAIGN_GPUS')}))\n"
+            "print('CONTROL PASS — test' if '--negative-control' in sys.argv "
+            "else 'GATE PASS — test')\n"
+        )
+        (root / "TASK.md").write_text(TASK)
+        (root / ".task-contract.json").write_text(
+            json.dumps(compile_task_contract(root / "TASK.md", repo_root=root))
+        )
+        return root, capture
+
+    def _embedded_worktree(self, root: Path) -> tuple[Path, Path]:
+        package = root / "omoe"
+        package.mkdir()
+        (package / "__init__.py").write_text("")
+        capture = root / "capture.json"
+        (package / "gate_qwen35_moe.py").write_text(
+            "import json, sys\n"
+            "from pathlib import Path\n"
+            f"Path({str(capture)!r}).write_text(json.dumps("
+            "{'argv': sys.argv[1:]}))\n"
+            "print('GATE PASS — embedded control completed')\n"
+        )
+        (root / "TASK.md").write_text(EMBEDDED_TASK)
+        (root / ".task-contract.json").write_text(
+            json.dumps(compile_task_contract(root / "TASK.md", repo_root=root))
+        )
+        return root, capture
+
+    def test_executes_compiled_shape_argument_and_environment(self):
+        with tempfile.TemporaryDirectory() as td:
+            worktree, capture = self._worktree(Path(td))
+            rc = acceptance_runner.execute(
+                worktree,
+                environ={
+                    "ANE_CAMPAIGN_GPUS": "0",
+                    "ANE_PREFILL_GEMM": "fp8",
+                },
+            )
+            payload = json.loads(capture.read_text())
+
+        self.assertEqual(rc, 0)
+        self.assertEqual(payload["argv"], ["128"])
+        self.assertEqual(payload["token"], "contract")
+        self.assertIsNone(payload["ambient_fp8"])
+        self.assertEqual(payload["campaign_gpus"], "0")
+
+    def test_negative_control_only_appends_one_argument(self):
+        with tempfile.TemporaryDirectory() as td:
+            worktree, capture = self._worktree(Path(td))
+            rc = acceptance_runner.execute(
+                worktree,
+                negative_control=True,
+                environ={},
+            )
+            payload = json.loads(capture.read_text())
+
+        self.assertEqual(rc, 0)
+        self.assertEqual(payload["argv"], ["128", "--negative-control"])
+
+    def test_embedded_control_reruns_faithful_argv_and_marker(self):
+        with tempfile.TemporaryDirectory() as td:
+            worktree, capture = self._embedded_worktree(Path(td))
+            rc = acceptance_runner.execute(
+                worktree,
+                negative_control=True,
+                environ={},
+            )
+            payload = json.loads(capture.read_text())
+
+        registered = capability("omoe.gate_qwen35_moe")
+        self.assertEqual(rc, 0)
+        self.assertEqual(
+            payload["argv"],
+            ["--fp8-baseline-attr=checkpoint_native_block_fp8"],
+        )
+        self.assertEqual(registered.control.argv_suffix, ())
+        self.assertEqual(registered.control.expected_marker, "GATE PASS")
+
+    def test_embedded_control_zero_exit_without_registered_marker_fails(self):
+        with tempfile.TemporaryDirectory() as td:
+            worktree, _ = self._embedded_worktree(Path(td))
+            (worktree / "omoe" / "gate_qwen35_moe.py").write_text(
+                "print('CONTROL PASS — wrong embedded marker')\n"
+            )
+            rc = acceptance_runner.execute(
+                worktree,
+                negative_control=True,
+                environ={},
+            )
+
+        self.assertEqual(rc, 1)
+
+    def test_negative_control_accepts_colon_delimited_registered_verdict(self):
+        with tempfile.TemporaryDirectory() as td:
+            worktree, _ = self._worktree(Path(td))
+            (worktree / "omoe" / "gate.py").write_text(
+                "import sys\n"
+                "print('CONTROL PASS: convicted' if '--negative-control' "
+                "in sys.argv else 'GATE PASS: faithful')\n"
+            )
+            rc = acceptance_runner.execute(
+                worktree,
+                negative_control=True,
+                environ={},
+            )
+
+        self.assertEqual(rc, 0)
+
+    def test_zero_exit_without_registered_verdict_fails(self):
+        with tempfile.TemporaryDirectory() as td:
+            worktree, _ = self._worktree(Path(td))
+            (worktree / "omoe" / "gate.py").write_text("print('not a verdict')\n")
+            rc = acceptance_runner.execute(worktree, environ={})
+
+        self.assertEqual(rc, 1)
+
+    def test_timeout_terminates_gate_process_group(self):
+        with tempfile.TemporaryDirectory() as td:
+            worktree, _ = self._worktree(Path(td))
+            (worktree / "omoe" / "gate.py").write_text(
+                "import time\n"
+                "time.sleep(10)\n"
+                "print('GATE PASS — too late')\n"
+            )
+            rc = acceptance_runner.execute(
+                worktree,
+                environ={},
+                timeout_seconds=0.05,
+            )
+
+        self.assertEqual(rc, 124)
+
+
+if __name__ == "__main__":
+    unittest.main()

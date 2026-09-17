@@ -1,0 +1,855 @@
+"""Deterministic supervisor daemon (no LLM) — TASK §5.
+
+One ``tick()`` per poll (~15-30s):
+
+  1. running task with a ``RESULT.md`` -> collect compact summary
+  2. write a ``task_done`` event
+  3. run ``orchestrate/verify.sh <slug>`` (guard+smoke+gate+neg-control) on the
+     task's leased GPU
+  4. attach verify outcome as a ``verify_pass``/``verify_fail`` event
+  5. on green -> ``merge.py`` applies the §3b auto-merge policy
+  6. notify the manager tmux with one short line
+  7. enforce resource rules: v1 consecutive stops -> ``replan_required``;
+     wall/task budget -> ``stopped_incomplete``; legacy campaigns retain
+     ``done``; integrity failures -> ``escalated``
+
+The supervisor never plans and never dispatches — the manager owns that.  It
+only turns worker completions into verified merges + compact events.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import datetime as _dt
+import json
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+from . import (
+    collect,
+    commit_pin,
+    coverage,
+    direction_outcome,
+    events,
+    gpu,
+    handoff,
+    iteration,
+    memory_hook,
+    merge,
+    notify,
+    worker_handoff,
+)
+from . import state as _state
+
+REPO = _state.REPO
+VERIFY = REPO / "orchestrate" / "verify.sh"
+
+
+_VERIFY_ENV_KEYS = frozenset(
+    {
+        "ANE_MODEL_DIR",
+        "ANE_MODEL_REPO",
+        "ANE_PYTHON",
+        "ANE_CAMPAIGN_GPUS",
+        "ANE_WALLX_ROOT",
+        "ANE_WALLOSS_VARIANT",
+        "CUDA_VISIBLE_DEVICES",
+        "TMPDIR",
+        # Optional: required on tip for smoke/gate when sgl_jit assets live
+        # outside the `ane` env (e.g. ane-anchors site-packages).
+        "OMOE_SGL_JIT_ROOT",
+    }
+)
+# Model/checkpoint pins are target-specific and therefore optional.  The GPU
+# lease is universal; new dispatches also pin ANE_PYTHON and TMPDIR, while the
+# verifier keeps its historical interpreter fallback for already-running jobs.
+_VERIFY_ENV_REQUIRED = frozenset({"CUDA_VISIBLE_DEVICES"})
+
+
+def _parse_ts(ts: str) -> _dt.datetime:
+    return _dt.datetime.strptime(ts, "%Y-%m-%dT%H:%M:%SZ").replace(
+        tzinfo=_dt.timezone.utc
+    )
+
+
+def _hours_since(ts: str) -> float:
+    now = _dt.datetime.now(_dt.timezone.utc)
+    return (now - _parse_ts(ts)).total_seconds() / 3600.0
+
+
+def trusted_verify_env(task: dict) -> tuple[dict[str, str] | None, str]:
+    """Return the dispatch-pinned verifier environment, or fail closed."""
+    raw = task.get("verify_env")
+    if not isinstance(raw, dict):
+        return (
+            None,
+            "legacy/untrusted task record has no dispatch-pinned verify_env; "
+            "redispatch is required",
+        )
+    unknown = sorted(set(raw) - _VERIFY_ENV_KEYS)
+    if unknown:
+        return None, "verify_env contains non-allowlisted keys: " + ", ".join(unknown)
+    missing = sorted(_VERIFY_ENV_REQUIRED - set(raw))
+    if missing:
+        return None, "verify_env is missing required keys: " + ", ".join(missing)
+
+    resolved: dict[str, str] = {}
+    for key, value in raw.items():
+        if not isinstance(value, str) or (
+            not value and key not in {"ANE_MODEL_REPO", "OMOE_SGL_JIT_ROOT"}
+        ):
+            return (
+                None,
+                f"verify_env[{key!r}] must be a non-empty string "
+                "(ANE_MODEL_REPO may be explicitly empty; "
+                "OMOE_SGL_JIT_ROOT may be omitted)",
+            )
+        # Optional pin: absent/empty means do not override ambient at verify.
+        if key == "OMOE_SGL_JIT_ROOT" and not value:
+            continue
+        resolved[key] = value
+    verify_python = resolved.get("ANE_PYTHON")
+    if verify_python is not None:
+        python_path = Path(verify_python)
+        if (
+            not python_path.is_absolute()
+            or not python_path.is_file()
+            or not os.access(python_path, os.X_OK)
+        ):
+            return (
+                None,
+                "dispatch-pinned ANE_PYTHON is not an executable absolute file",
+            )
+    leased_gpus = gpu.task_gpus(task)
+    expected_visible = ",".join(str(index) for index in leased_gpus)
+    if leased_gpus and resolved["CUDA_VISIBLE_DEVICES"] != expected_visible:
+        return (
+            None,
+            "dispatch-pinned CUDA_VISIBLE_DEVICES does not match the task GPU lease set",
+        )
+    return resolved, ""
+
+
+def worktree_clean(task: dict) -> tuple[bool, str]:
+    """Require committed code inputs while allowing root/report run artifacts."""
+    worktree = Path(task.get("worktree", ""))
+    return handoff.worktree_inputs_clean(worktree)
+
+
+def run_verify(slug: str, task: dict) -> tuple[bool, str]:
+    """Verify exactly the dispatch-pinned candidate in its pinned environment.
+
+    On GPU boxes the candidate is verified under ``gpu.exclusive_locks`` so no
+    cooperating process can race the gate. On macOS / single-Metal-device boxes
+    the dispatch record carries an ``accelerator_lock`` flock path which is
+    exported as ``ANE_ACCELERATOR_LOCK`` so ``verify.sh`` serializes Metal
+    access (see ``run_on_accelerator`` there). The two are complementary and
+    both apply when present.
+    """
+    if not VERIFY.exists():
+        return False, "verify.sh missing"
+
+    material_ok, material_error = commit_pin.validate_task_material(task)
+    if not material_ok:
+        return False, f"verify refused: {material_error}"
+    candidate, commit_error = commit_pin.validate_candidate(task, slug)
+    if candidate is None:
+        return False, f"verify refused: {commit_error}"
+    pinned_env, env_error = trusted_verify_env(task)
+    if pinned_env is None:
+        return False, f"verify refused: {env_error}"
+    clean, clean_error = worktree_clean(task)
+    if not clean:
+        return False, f"verify refused: {clean_error}"
+    leased_gpus = gpu.task_gpus(task)
+    if not leased_gpus:
+        return False, "verify refused: task has no retained GPU lease"
+
+    env = dict(os.environ)
+    for key in _VERIFY_ENV_KEYS:
+        env.pop(key, None)
+    env.update(pinned_env)
+    # New dispatches pin the provider interpreter.  Keep the supervisor
+    # interpreter only as a compatibility path for already-running historical
+    # task records created before ANE_PYTHON became part of verify_env.
+    env["ANE_PYTHON"] = pinned_env.get("ANE_PYTHON", sys.executable)
+    # Mac / single-Metal-device: pass the dispatch-recorded accelerator lock
+    # through so verify.sh flocks the device around the gate.
+    accelerator_lock = task.get("accelerator_lock")
+    if accelerator_lock:
+        env["ANE_ACCELERATOR_LOCK"] = accelerator_lock
+    try:
+        with gpu.exclusive_locks(leased_gpus):
+            # Re-check inside the lock: the worker session was stopped before
+            # this call, and no cooperating GPU process can now race the gate.
+            material_ok, material_error = commit_pin.validate_task_material(task)
+            if not material_ok:
+                return False, f"verify refused at lock boundary: {material_error}"
+            before, commit_error = commit_pin.validate_candidate(task, slug)
+            if before != candidate:
+                return False, f"verify refused at lock boundary: {commit_error}"
+            clean, clean_error = worktree_clean(task)
+            if not clean:
+                return False, f"verify refused at lock boundary: {clean_error}"
+            r = subprocess.run(
+                ["bash", str(VERIFY), slug],
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+            clean, clean_error = worktree_clean(task)
+            if not clean:
+                return (
+                    False,
+                    f"verify invalidated because worktree changed during gate: "
+                    f"{clean_error}",
+                )
+            material_ok, material_error = commit_pin.validate_task_material(task)
+            if not material_ok:
+                return (
+                    False,
+                    f"verify invalidated because task inputs changed during gate: "
+                    f"{material_error}",
+                )
+            after, commit_error = commit_pin.validate_candidate(task, slug)
+            if after is None or after != candidate:
+                return (
+                    False,
+                    f"verify refused result because candidate moved during "
+                    f"verification: "
+                    f"{commit_error or f'{candidate[:12]} -> {after[:12]}'}",
+                )
+    except (gpu.GPUExclusiveLockError, ValueError, TypeError) as exc:
+        return False, f"verify refused: {exc}"
+
+    green = r.returncode == 0 and "ALL GREEN" in r.stdout
+    tail = (r.stdout + r.stderr).strip().splitlines()[-8:]
+    return green, "\n".join(tail)
+
+
+def completion_commit_ready(
+    task: dict,
+    slug: str,
+) -> tuple[bool, str, str | None, bool]:
+    """Require an immutable, scope-clean candidate before consuming TASK-DONE.
+
+    Workers commonly write the literal marker into RESULT.md while they are
+    still composing the report.  Treating that text as an atomic completion
+    signal races the subsequent ``git commit`` and makes the oracle guard see
+    an uncommitted protected-path edit.  The dispatch base is already recorded
+    in ``.task-base``; candidate tasks must be ahead of that base, while a
+    read-only measurement must remain exactly on it. No tracked/index change or
+    undeclared source path may remain, and the candidate cannot commit
+    orchestrator-owned RESULT/run evidence. Untracked RESULT/run artifacts are
+    copied separately by archive.sh.
+
+    Returns ``(ready, reason, candidate_commit, trust_failure)``.  A trust
+    failure means waiting cannot make the record safe (for example, a legacy
+    record with no dispatch pin or a branch that moved after being pinned).
+    """
+    material_ok, material_error = commit_pin.validate_task_material(task)
+    if not material_ok:
+        return False, material_error, None, True
+    candidate, trust_error = commit_pin.current_candidate(task, slug)
+    if candidate is None:
+        return False, trust_error, None, True
+    base = task["base_commit"]
+    wt = Path(task["worktree"])
+
+    ahead = subprocess.run(
+        ["git", "-C", str(wt), "rev-list", "--count", f"{base}..{candidate}"],
+        capture_output=True,
+        text=True,
+    )
+    if ahead.returncode != 0:
+        return (
+            False,
+            f"cannot compare worker HEAD to dispatch base: "
+            f"{ahead.stderr.strip()[:160]}",
+            None,
+            True,
+        )
+    try:
+        if int(ahead.stdout.strip()) < 1 and task.get("change_class") != "measurement":
+            return (
+                False,
+                "TASK-DONE present but worker HEAD has no commit after .task-base",
+                None,
+                False,
+            )
+    except ValueError:
+        return (
+            False,
+            f"invalid rev-list count: {ahead.stdout.strip()!r}",
+            None,
+            True,
+        )
+
+    boundary_ok, boundary_reason = handoff.artifact_boundary_clean(
+        wt, base, candidate
+    )
+    if not boundary_ok:
+        # The worker can repair this without rewriting history: remove the
+        # report/evidence from the index and commit the resulting final diff.
+        return False, boundary_reason, None, False
+    scope_ok, scope_reason = handoff.change_scope_clean(
+        wt,
+        base,
+        candidate,
+        change_class=str(task.get("change_class", "")),
+        source_change_paths=task.get("source_change_paths", []),
+    )
+    if not scope_ok:
+        return False, scope_reason, None, False
+
+    result = wt / "RESULT.md"
+    if not result.is_file():
+        return False, "RESULT.md is missing", None, False
+    try:
+        result_text = result.read_text(errors="strict")
+    except (OSError, UnicodeError) as exc:
+        return False, f"cannot read RESULT.md: {exc}", None, False
+    recipes_ok, recipes_reason = worker_handoff.validate_recipe_outcomes(
+        wt, result_text
+    )
+    if not recipes_ok:
+        return False, recipes_reason, None, False
+    direction_ok, direction_reason = worker_handoff.validate_direction_outcome(
+        wt, result_text
+    )
+    if not direction_ok:
+        return False, direction_reason, None, False
+    current_result = subprocess.run(
+        ["git", "-C", str(wt), "hash-object", "--", "RESULT.md"],
+        capture_output=True,
+        text=True,
+    )
+    if current_result.returncode != 0:
+        return (
+            False,
+            f"cannot hash RESULT.md: {current_result.stderr.strip()[:160]}",
+            None,
+            False,
+        )
+    base_result = subprocess.run(
+        ["git", "-C", str(wt), "rev-parse", "--verify", f"{base}:RESULT.md"],
+        capture_output=True,
+        text=True,
+    )
+    if (
+        base_result.returncode == 0
+        and base_result.stdout.strip() == current_result.stdout.strip()
+    ):
+        return False, "RESULT.md is unchanged from the dispatch base", None, False
+
+    clean, clean_error = worktree_clean(task)
+    if not clean:
+        return False, f"{clean_error} after TASK-DONE", None, False
+    return (
+        True,
+        "worker candidate is immutable, RESULT.md is fresh, source tree is "
+        f"clean, {scope_reason}, and {recipes_reason}",
+        candidate,
+        False,
+    )
+
+
+def _set_waiting_reason(st, task: dict, reason: str) -> None:
+    """Persist a compact, machine-readable explanation for a polling wait."""
+    if task.get("waiting_reason") == reason:
+        return
+    task["waiting_reason"] = reason
+    task["waiting_since_utc"] = _state.utcnow()
+    _state.save(st)
+
+
+def _clear_waiting_reason(task: dict) -> None:
+    task.pop("waiting_reason", None)
+    task.pop("waiting_since_utc", None)
+
+
+def result_identity_ready(
+    slug: str,
+    task: dict,
+    summary: dict,
+) -> tuple[bool, str]:
+    """Bind a collected report to the task that produced it.
+
+    Every report needs an exact final ``TASK-DONE <slug>`` marker. Legacy task
+    contracts may omit RESULT front matter, but if a slug is present it must
+    match. Strict v1 task contracts require both independent slug witnesses.
+    """
+    marker_slug = summary.get("task_done_slug")
+    if marker_slug != slug:
+        return False, (
+            f"final TASK-DONE slug {marker_slug!r} does not match task {slug!r}"
+        )
+
+    reported_slug = summary.get("slug")
+    if reported_slug is not None and reported_slug != slug:
+        return False, (
+            f"RESULT front-matter slug {reported_slug!r} does not match task {slug!r}"
+        )
+
+    contract_version = None
+    contract_path = Path(task.get("worktree", "")) / ".task-contract.json"
+    if contract_path.is_file():
+        try:
+            contract_version = json.loads(
+                contract_path.read_text(errors="strict")
+            ).get("task_contract_version")
+        except (OSError, UnicodeError, json.JSONDecodeError, AttributeError) as exc:
+            return False, f"cannot validate task contract identity: {type(exc).__name__}"
+    if contract_version == 1 and reported_slug != slug:
+        return False, "strict v1 task requires matching RESULT front-matter slug"
+    return True, "RESULT identity matches dispatched task"
+
+
+def _finish_worker(st, task: dict) -> None:
+    session = task.get("session")
+    if session:
+        with contextlib.suppress(Exception):
+            subprocess.run(["tmux", "kill-session", "-t", session], capture_output=True)
+    gpu.release_many(gpu.task_gpus(task), owner=st.name)
+    task["gpu"] = None
+    task["gpus"] = []
+
+
+def _stop_finished_worker_session(task: dict) -> tuple[bool, str]:
+    """Stop worker mutation while retaining its GPU reservation.
+
+    A failed ``kill-session`` is not treated as success unless ``has-session``
+    proves the session is already absent.  This keeps the next supervisor tick
+    retrying instead of permanently wedging behind the worker's GPU flock.
+    """
+    if task.get("worker_stopped_utc"):
+        return True, "worker session already stopped"
+    session = task.get("session")
+    if not session:
+        task["worker_stopped_utc"] = _state.utcnow()
+        return True, "worker has no tmux session"
+    try:
+        killed = subprocess.run(
+            ["tmux", "kill-session", "-t", session],
+            capture_output=True,
+            text=True,
+        )
+        if killed.returncode != 0:
+            present = subprocess.run(
+                ["tmux", "has-session", "-t", session],
+                capture_output=True,
+                text=True,
+            )
+            if present.returncode == 0:
+                return False, f"tmux session {session} is still running"
+            if present.returncode not in (1,):
+                return (
+                    False,
+                    f"cannot prove tmux session {session} stopped: "
+                    f"{present.stderr.strip()[:160]}",
+                )
+    except OSError as exc:
+        return False, f"cannot stop tmux session {session}: {exc}"
+    task["worker_stopped_utc"] = _state.utcnow()
+    task.pop("worker_stop_error", None)
+    return True, f"tmux session {session} stopped"
+
+
+def _fail_provenance(
+    name: str,
+    st,
+    slug: str,
+    task: dict,
+    reason: str,
+    emitted: list[dict],
+    *,
+    finish_worker: bool = True,
+) -> None:
+    """Terminate a task whose immutable dispatch/commit identity is unusable."""
+    task["status"] = "failed"
+    task["provenance_error"] = reason
+    if finish_worker:
+        _finish_worker(st, task)
+    else:
+        # An unkillable worker may still own the physical GPU. Retain its
+        # reservation and escalate the campaign rather than leasing that device
+        # to another task under a false assumption of cleanup.
+        st.status = "escalated"
+    _state.save(st)
+    event = events.make_event(
+        type="escalated",
+        slug=slug,
+        verdict="FAIL",
+        summary=f"campaign provenance refused task: {reason}",
+    )
+    events.append(name, event)
+    notify.notify_event(name, event)
+    emitted.append(event)
+
+
+def tick(name: str, do_verify: bool = True, do_merge: bool = True) -> list[dict]:
+    """One supervisor pass. Returns the events emitted (already persisted)."""
+    with _state.campaign_lock(name):
+        return _tick_locked(name, do_verify=do_verify, do_merge=do_merge)
+
+
+def _tick_locked(name: str, do_verify: bool = True, do_merge: bool = True) -> list[dict]:
+    st = _state.load(name)
+    emitted: list[dict] = []
+
+    if st.status in coverage.TERMINAL_CAMPAIGN_STATUSES:
+        return emitted
+
+    worker_timeout_h = float(st.budget.get("worker_timeout_hours", 8))
+
+    for slug in list(st.running_tasks()):
+        task = st.tasks[slug]
+        wt = Path(task["worktree"])
+        result = wt / "RESULT.md"
+
+        # --- per-worker timeout -------------------------------------
+        if task.get("status") in ("running", "queued") and not result.exists():
+            if _hours_since(task.get("dispatched_utc", st.created_utc)) > worker_timeout_h:
+                task["status"] = "failed"
+                _finish_worker(st, task)
+                _state.save(st)
+                ev = events.make_event(
+                    type="worker_timeout",
+                    slug=slug,
+                    verdict="FAIL",
+                    summary=f"worker exceeded {worker_timeout_h}h with no RESULT.md",
+                )
+                events.append(name, ev)
+                notify.notify_event(name, ev)
+                emitted.append(ev)
+            else:
+                _set_waiting_reason(st, task, "waiting for RESULT.md")
+            continue
+
+        if not result.exists():
+            _set_waiting_reason(st, task, "waiting for RESULT.md")
+            continue  # still running
+
+        # --- 1) collect --------------------------------------------
+        summary = collect.collect(result)
+        if summary.get("task_done") is not True:
+            if _hours_since(task.get("dispatched_utc", st.created_utc)) > worker_timeout_h:
+                task["status"] = "failed"
+                _finish_worker(st, task)
+                _state.save(st)
+                ev = events.make_event(
+                    type="worker_timeout",
+                    slug=slug,
+                    verdict="FAIL",
+                    summary=f"worker exceeded {worker_timeout_h}h; RESULT.md lacks TASK-DONE",
+                )
+                events.append(name, ev)
+                notify.notify_event(name, ev)
+                emitted.append(ev)
+            else:
+                _set_waiting_reason(
+                    st,
+                    task,
+                    f"RESULT.md exists; waiting for exact final TASK-DONE {slug}",
+                )
+            continue
+
+        identity_ready, identity_reason = result_identity_ready(slug, task, summary)
+        if not identity_ready:
+            if _hours_since(task.get("dispatched_utc", st.created_utc)) > worker_timeout_h:
+                task["status"] = "failed"
+                _finish_worker(st, task)
+                _state.save(st)
+                ev = events.make_event(
+                    type="worker_timeout",
+                    slug=slug,
+                    verdict="FAIL",
+                    summary=(
+                        f"worker exceeded {worker_timeout_h}h; RESULT.md does not "
+                        f"belong to this task: {identity_reason}"
+                    ),
+                )
+                events.append(name, ev)
+                notify.notify_event(name, ev)
+                emitted.append(ev)
+            else:
+                _set_waiting_reason(
+                    st, task, f"RESULT identity blocked: {identity_reason}"
+                )
+            continue
+
+        pinned_env, env_reason = trusted_verify_env(task)
+        if pinned_env is None:
+            _fail_provenance(name, st, slug, task, env_reason, emitted)
+            continue
+
+        (
+            commit_ready,
+            commit_reason,
+            candidate_commit,
+            trust_failure,
+        ) = completion_commit_ready(task, slug)
+        if not commit_ready:
+            if trust_failure:
+                _fail_provenance(
+                    name, st, slug, task, commit_reason, emitted
+                )
+                continue
+            # RESULT may contain the marker before the worker's final commit.
+            # Leave the worker/session/GPU alive so it can finish atomically;
+            # the next tick will proceed once the branch is commit-backed.
+            if _hours_since(task.get("dispatched_utc", st.created_utc)) > worker_timeout_h:
+                task["status"] = "failed"
+                _finish_worker(st, task)
+                _state.save(st)
+                ev = events.make_event(
+                    type="worker_timeout",
+                    slug=slug,
+                    verdict="FAIL",
+                    summary=(
+                        f"worker exceeded {worker_timeout_h}h; TASK-DONE is not "
+                        f"commit-backed: {commit_reason}"
+                    ),
+                )
+                events.append(name, ev)
+                notify.notify_event(name, ev)
+                emitted.append(ev)
+            else:
+                _set_waiting_reason(st, task, f"handoff blocked: {commit_reason}")
+            continue
+
+        # Pin once, before any independent command reads the candidate.  The
+        # commit_pin checks in run_verify() and merge.merge() refuse a later
+        # force-push, commit, reset, detached HEAD, or branch/worktree split.
+        if task.get("candidate_commit") not in (None, candidate_commit):
+            _fail_provenance(
+                name,
+                st,
+                slug,
+                task,
+                "candidate_commit changed while completion was being pinned",
+                emitted,
+            )
+            continue
+        task["candidate_commit"] = candidate_commit
+        worker_stopped, stop_error = _stop_finished_worker_session(task)
+        if not worker_stopped:
+            task["worker_stop_error"] = stop_error
+            task["waiting_reason"] = (
+                f"handoff ready; waiting to stop worker session: {stop_error}"
+            )
+            task["waiting_since_utc"] = _state.utcnow()
+            _state.save(st)
+            if (
+                _hours_since(task.get("dispatched_utc", st.created_utc))
+                > worker_timeout_h
+            ):
+                _fail_provenance(
+                    name,
+                    st,
+                    slug,
+                    task,
+                    f"cannot stop completed worker session: {stop_error}",
+                    emitted,
+                    finish_worker=False,
+                )
+            continue
+        _state.save(st)
+
+        # A reservation/flock prevents cooperating ANE jobs, but legacy or
+        # external users can still enter the physical GPU.  Never turn a
+        # completed RESULT into an independently verified event while such a
+        # process is present; the next tick retries after the device is idle.
+        # This check also lets a just-finished worker release CUDA allocations
+        # before verify starts its own model load.
+        task_gpus = gpu.task_gpus(task)
+        if task_gpus:
+            device_busy = any(
+                gpu._externally_held(index) or gpu._hardware_busy(index)
+                for index in task_gpus
+            )
+            if device_busy:
+                _set_waiting_reason(
+                    st,
+                    task,
+                    "worker stopped; waiting for leased GPUs "
+                    f"{list(task_gpus)} to become idle",
+                )
+                if (
+                    _hours_since(task.get("dispatched_utc", st.created_utc))
+                    > worker_timeout_h
+                ):
+                    _fail_provenance(
+                        name,
+                        st,
+                        slug,
+                        task,
+                        "GPU remained busy/locked after the completed worker "
+                        "session stopped",
+                        emitted,
+                        finish_worker=False,
+                    )
+                continue
+
+        _clear_waiting_reason(task)
+        task["result"] = {
+            "verdict": summary.get("verdict"),
+            "gate": summary.get("gate"),
+            "collected_utc": _state.utcnow(),
+            "candidate_commit": candidate_commit,
+        }
+        task["status"] = "collecting"
+        _state.save(st)
+        done_ev = events.make_event(
+            type="task_done",
+            slug=slug,
+            verdict=summary.get("verdict", "UNKNOWN"),
+            default_on=summary.get("default_on"),
+            gate=summary.get("gate", "n/a"),
+            metric_delta=summary.get("metric_delta"),
+            summary=summary.get("summary", ""),
+            artifacts=[f"ane-{slug}/RESULT.md"],
+        )
+        events.append(name, done_ev)
+        notify.notify_event(name, done_ev)
+        emitted.append(done_ev)
+
+        if not do_verify:
+            continue
+
+        # --- 3/4) verify -------------------------------------------
+        task["status"] = "verify"
+        _state.save(st)
+        green, log = run_verify(slug, task)
+        task["verify"] = {
+            "green": green,
+            "log": log,
+            "utc": _state.utcnow(),
+            "candidate_commit": candidate_commit,
+        }
+        _state.save(st)
+        vev = events.make_event(
+            type="verify_pass" if green else "verify_fail",
+            slug=slug,
+            verdict=summary.get("verdict", "UNKNOWN"),
+            gate="PASS" if green else "FAIL",
+            summary=("verify ALL GREEN" if green else f"verify RED: {log[-160:]}"),
+        )
+        # This is an advisory evidence/reflection hook, not a planner or gate.
+        # Keep it best-effort even if a future implementation regresses and
+        # raises: deterministic verification/merge must remain authoritative.
+        try:
+            memory_hook.attach_verification_note(name, vev, task=task)
+        except Exception as exc:
+            print(f"[memory-hook] WARN: {exc}", file=sys.stderr)
+        events.append(name, vev)
+        notify.notify_event(name, vev)
+        emitted.append(vev)
+
+        # --- 5) merge policy ---------------------------------------
+        if do_merge:
+            policy = merge.decide(
+                summary,
+                green,
+                min_e2e_gain=float(st.budget.get("min_e2e_gain", 0.05)),
+            )
+            if policy["action"] == "merge" and not bool(st.budget.get("auto_merge", True)):
+                task["status"] = "verified"
+                task["merge"] = {
+                    "action": "manual",
+                    "reason": "auto_merge=false; independently verified and awaiting explicit CLI merge",
+                }
+                _finish_worker(st, task)
+                _state.save(st)
+                continue
+            task["status"] = "merging"
+            _state.save(st)
+            out = merge.merge(name, slug, verify_green=green)
+            # merge.merge emits its own event + updates state; re-read.
+            st = _state.load(name)
+            if out.get("action") in {"merge", "archive"}:
+                try:
+                    direction_outcome.apply_archived(
+                        st,
+                        slug,
+                        summary,
+                        verify_green=green,
+                        merge_action=out["action"],
+                    )
+                    _state.save(st)
+                except ValueError as exc:
+                    st.status = "escalated"
+                    _state.save(st)
+                    dev = events.make_event(
+                        type="escalated",
+                        slug=slug,
+                        verdict="FAIL",
+                        summary=f"direction outcome refused: {exc}",
+                    )
+                    events.append(name, dev)
+                    notify.notify_event(name, dev)
+                    emitted.append(dev)
+                    return emitted
+            mev = events.latest(name, 1)
+            if mev:
+                notify.notify_event(name, mev[-1])
+                emitted.append(mev[-1])
+
+    _check_stop_rules(name, emitted)
+    return emitted
+
+
+def _check_stop_rules(name: str, emitted: list[dict]) -> None:
+    st = _state.load(name)
+    if (
+        st.status in coverage.TERMINAL_CAMPAIGN_STATUSES
+        or st.status == "replan_required"
+    ):
+        return
+    stop_condition = iteration.campaign_stop_condition(st)
+    if stop_condition:
+        reason = stop_condition["reason"]
+        kind = stop_condition["kind"]
+        if st.direction_policy_version < 1:
+            st.status = "done"
+        elif kind == "replan":
+            st.status = "replan_required"
+        else:
+            st.status = "stopped_incomplete"
+        coverage_summary = coverage.summarize(st)
+        _state.save(st)
+        ev = events.make_event(
+            type="replan_required" if kind == "replan" else "budget_hit",
+            slug="-",
+            verdict="UNKNOWN",
+            summary=(
+                f"campaign resource stop: {reason}; status={st.status}; "
+                "unresolved directions="
+                f"{len(coverage_summary['directions_unresolved'])}, memory="
+                f"{len(coverage_summary['memory_unresolved'])}. "
+                "This is not scientific completion."
+            ),
+        )
+        events.append(name, ev)
+        notify.notify_event(name, ev)
+        emitted.append(ev)
+
+
+def run(name: str, interval: float = 20.0, once: bool = False, max_ticks: int | None = None) -> None:
+    """Poll loop. ``once``/``max_ticks`` bound it for tests."""
+    n = 0
+    while True:
+        st = _state.load(name)
+        if st.status in coverage.TERMINAL_CAMPAIGN_STATUSES:
+            print(f"[supervisor] campaign '{name}' status={st.status}; exiting.")
+            return
+        evs = tick(name)
+        for e in evs:
+            print("[event]", events.one_line(e))
+        n += 1
+        if once or (max_ticks is not None and n >= max_ticks):
+            return
+        time.sleep(interval)

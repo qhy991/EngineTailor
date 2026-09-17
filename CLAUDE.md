@@ -1,0 +1,35 @@
+# CLAUDE.md
+
+Operating rules for agents in this repo live in **[AGENTS.md](AGENTS.md)**; the
+north-star design is in **[PHILOSOPHY.md](PHILOSOPHY.md)**. Read both before
+acting.
+
+TL;DR: this is **omoe** (*one model one engine*) — a substrate for building the
+best engine for one specific `(model, hardware, workload)`. The reference oracle
+and harness are sacred — never edit their semantics. Verify the end-to-end gate
+(`python -m omoe.gate` → GATE PASS: top-1 ≥98%, "Paris" probe, regression checks)
+before trusting any speedup — the op-level harness is only a fast filter. Optimizing = dispatch a worker subagent into a
+worktree (`orchestrate/spawn.sh`), watch it (`orchestrate/watch.sh`), verify,
+merge only verified wins, record the outcome in `EXPERIENCE.md`.
+
+## Starting a session (orchestrator)
+
+You own `main` and dispatch workers; you do not optimize on `main`. On a fresh
+session, orient before acting — the backlog lives in the repo state, not in chat:
+
+1. Read `EXPERIENCE.md` — what's been tried on each target (don't re-run a loser).
+2. Read `CAMPAIGNS.md` — cell statuses; **surface cells eligible for closure**
+   (EXPERIMENT §3/A4 met, status not yet flipped) alongside unmerged wins.
+3. Read `BACKLOG.md` — ELIGIBLE vs PARKED/BLOCKED levers with measured ceilings.
+4. List `tasks/*.md` (excl. `TEMPLATE.md`) — the declared targets.
+5. `git branch --list 'task/*'` + `git worktree list` — dispatched/in-flight work.
+6. Read `EXPERIMENT.md` §7 — the research protocol's current status and what's
+   pending (e.g. steps that need the GPU box).
+
+A `task/<slug>` branch with an `EXPERIENCE.md` line but no merge is a **verified
+win awaiting your merge decision** — surface it. A `tasks/` spec with no branch is
+**undispatched** — offer to spawn it *only if* its cell is OPEN and its backlog
+item ELIGIBLE (EXPERIMENT §5c A4); otherwise say why it's parked. If nothing is
+pending, the protocol queue in `CAMPAIGNS.md` (H2, ablations, anchor rerun) comes
+before new optimization targets. The system is self-driving *per task*; choosing
+*which* target to pursue — and opening or closing a cell — is the user's call.
