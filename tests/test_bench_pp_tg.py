@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from omoe.bench_pp_tg import DEFAULT_DEPTHS, DEFAULT_N_GEN, format_table
+from omoe.models.qwen3.bench_pp_tg import DEFAULT_DEPTHS, DEFAULT_N_GEN, format_table
 
 
 def test_defaults_cap_at_8k():

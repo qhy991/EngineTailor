@@ -39,8 +39,8 @@ is untouched.
 
 - Wrapper: `docker exec --user 1000:1000 -w <worktree>
   -e HOME=/tmp/ane-walloss05-thor-fp8/container-home
-  -e PYTHONPATH=<worktree>:/mnt/users/caozhisen/wall-x
-  -e ANE_MODEL_DIR=/mnt/models/wall-oss-0.5 -e ANE_WALLX_ROOT=/mnt/users/caozhisen/wall-x
+  -e PYTHONPATH=<worktree>:/mnt/users/external-owner/wall-x
+  -e ANE_MODEL_DIR=/mnt/models/wall-oss-0.5 -e ANE_WALLX_ROOT=/mnt/users/external-owner/wall-x
   -e CUDA_VISIBLE_DEVICES=0 -e TMPDIR=/tmp/ane-walloss05-thor-fp8 ane-walloss05-thor-runtime …`
 - GPU: NVIDIA Thor, `sm_110` cap `(11,0)`, `GPU-a7c66ad2-6dbb-0ab8-c1a2-37ba6dba3600`,
   lease `CUDA_VISIBLE_DEVICES=0`. Container image `516624fe3cc4`.

@@ -4,7 +4,7 @@
 Not a competing bench: it only reshapes the canonical benches' JSON into the
 tip-board contract (docs/METRIC-CONTRACT.md §2/§4). Three subcommands:
 
-  ppg      : read one omoe.bench_pp_tg --json blob (env JF), emit rows JSONL.
+  ppg      : read one omoe.models.qwen3.bench_pp_tg --json blob (env JF), emit rows JSONL.
   batched  : read one bench_batched_prefill --json blob (env JF), emit rows JSONL.
   decode   : read one bench_distinct_decode --json blob (env JF), emit rows JSONL.
   finalize : fold ROWS_JSONL -> RESULTS_JSON (array) + TABLE_MD (markdown).

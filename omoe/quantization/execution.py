@@ -68,7 +68,7 @@ BUILTIN_EXECUTION_ADAPTERS = (
         adapter_id="metal-mlx-w8-scoped-lmhead",
         platform="metal",
         implementation=(
-            "omoe.mlx_runner:_install_scoped_w8_projections"
+            "omoe.models.mlx.runner:_install_scoped_w8_projections"
             "+_install_w8_lmhead_table"
         ),
         artifact_formats=frozenset({"derived-ptq"}),

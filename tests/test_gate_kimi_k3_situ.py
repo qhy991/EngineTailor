@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from omoe import gate_kimi_k3_situ as gate
+from omoe.models.kimi import gate_k3_situ as gate
 from orchestrate.gate_registry import validate_invocation
 
 
@@ -31,11 +31,11 @@ def _target() -> dict:
 class KimiK3SituGateTests(unittest.TestCase):
     def test_registered_fp8_invocation_is_narrow(self):
         capability = validate_invocation(
-            "omoe.gate_kimi_k3_situ",
+            "omoe.models.kimi.gate_k3_situ",
             [
                 "python",
                 "-m",
-                "omoe.gate_kimi_k3_situ",
+                "omoe.models.kimi.gate_k3_situ",
                 f"--fp8-baseline-attr={gate.EXPECTED_ATTR}",
             ],
             precision="fp8",
@@ -44,11 +44,11 @@ class KimiK3SituGateTests(unittest.TestCase):
         self.assertEqual(capability.precisions, frozenset({"fp8"}))
         with self.assertRaisesRegex(ValueError, "does not register gate flag"):
             validate_invocation(
-                "omoe.gate_kimi_k3_situ",
+                "omoe.models.kimi.gate_k3_situ",
                 [
                     "python",
                     "-m",
-                    "omoe.gate_kimi_k3_situ",
+                    "omoe.models.kimi.gate_k3_situ",
                     f"--fp8-baseline-attr={gate.EXPECTED_ATTR}",
                     "--workload=/tmp/invented.json",
                 ],

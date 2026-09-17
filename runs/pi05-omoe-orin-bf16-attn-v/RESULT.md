@@ -199,9 +199,9 @@ opened. Absent those, the bf16 attn/V/qkv-o surface is closed.
 ## 8. Reproduce
 
 ```bash
-export ANE_MODEL_DIR=/home/wwxq/Projects/models/pi05_libero_base
-export TMPDIR=/home/wwxq/anonymous/ane-data/tmp
-source /home/wwxq/Projects/users/caozhisen/mizar-robo/.venv-gr00t/bin/activate
+export ANE_MODEL_DIR=<external-source>
+export TMPDIR=<external-source>
+source <external-source>/.venv-gr00t/bin/activate
 python -m omoe.smoke
 python runs/pi05-omoe-orin-bf16-attn-v/mb_screen.py       # GEMM + attention screen
 python runs/pi05-omoe-orin-bf16-attn-v/mb_tune_fc2.py     # per-shape config tuning

@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Model | Pi05 / `pi05_libero_base` (PaliGemma-2B + Gemma-300M action expert) |
-| Weights | `/home/wwxq/Projects/models/pi05_libero_base` |
+| Weights | `<external-source>` |
 | Hardware | One NVIDIA Jetson AGX Orin, `sm_87`, GPU 0 |
 | Engine | `omoe` only |
 | Workload | B=1, three cameras, one `(50, 32)` action chunk, exactly ten flow steps |
@@ -96,12 +96,12 @@ precondition is cited in the TASK.
 ## Environment
 
 - Python/venv:
-  `/home/wwxq/Projects/users/caozhisen/mizar-robo/.venv-gr00t`
+  `<external-source>/.venv-gr00t`
 - Torch: 2.11.0+cu130; Triton 3.6.0.
 - FlashInfer site:
-  `/home/wwxq/Projects/users/caozhisen/phyai/.venv/lib/python3.12/site-packages`
+  `<external-source>/.venv/lib/python3.12/site-packages`
 - Writable temporary root:
-  `/home/wwxq/anonymous/ane-data/tmp`
+  `<external-source>`
 - One physical GPU only. Campaign parallelism is one, candidate GPU set is
   GPU 0, and all GPU measurements must use the OMOE lease.
 - The shared environment is immutable during worker execution: no `pip

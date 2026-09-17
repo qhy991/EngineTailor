@@ -50,7 +50,7 @@ In-process::
     aot_block_env.install(block_tvm_ffi=False)   # build-only
     aot_block_env.install(block_tvm_ffi=True)    # full
 
-For a subprocess (e.g. ``omoe.serve_openai`` / ``omoe.gate``) put
+For a subprocess (e.g. ``omoe.serve_openai`` / ``omoe.models.qwen3.gate``) put
 ``scripts/aot_block_site`` on ``PYTHONPATH`` and set ``OMOE_AOT_BLOCK=1``
 (``OMOE_AOT_BLOCK_TVMFFI=1`` for full) — the ``sitecustomize`` shim calls
 ``install()`` at interpreter startup, before anything imports the toolchain.

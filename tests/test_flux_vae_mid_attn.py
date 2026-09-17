@@ -21,7 +21,7 @@ pytest.importorskip("triton", reason="FLUX up3 contract needs Triton")
 from diffusers.models.attention_processor import AttnProcessor2_0
 from omoe.backends import flux_vae_mid_attn as backend
 from omoe.backends import flux_vae_up3
-from omoe.model_flux_vae import FluxVAEDecoder
+from omoe.models.flux.model_vae import FluxVAEDecoder
 
 
 _REPO = Path(__file__).resolve().parents[1]

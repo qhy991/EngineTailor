@@ -72,7 +72,7 @@ class ExecutionAdapterTests(unittest.TestCase):
         self.assertEqual(metal.adapter_id, "metal-mlx-w8-scoped-lmhead")
         self.assertEqual(
             metal.implementation,
-            "omoe.mlx_runner:_install_scoped_w8_projections+_install_w8_lmhead_table",
+            "omoe.models.mlx.runner:_install_scoped_w8_projections+_install_w8_lmhead_table",
         )
         self.assertEqual(cuda.adapter_id, "cuda-torch-fp8")
         self.assertEqual(cuda.implementation, "omoe.backends.fp8_gemm")

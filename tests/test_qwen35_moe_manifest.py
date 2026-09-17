@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 import unittest
 
-from omoe.loader_qwen35_moe import (
+from omoe.models.qwen35.loader_moe import (
     build_manifest,
     estimate_memory,
     iter_tensors,

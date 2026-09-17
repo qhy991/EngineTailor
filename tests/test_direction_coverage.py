@@ -190,7 +190,7 @@ direction_policy_version: 1
 win_bar: '>=5% e2e'
 headroom_citation: runs/profile/current.json
 budget_limit: 4h
-gate_module: omoe.gate
+gate_module: omoe.models.qwen3.gate
 precision: bf16
 ---
 task

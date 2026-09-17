@@ -13,9 +13,9 @@ weaken quality bars for latency.
 | Field | Value |
 |---|---|
 | Model | π₀.₅ / Pi05 (`type: pi05`, PaliGemma 2B + Gemma 300M action expert) |
-| Weights | `/home/wwxq/Projects/models/pi05_libero_base` |
+| Weights | `<external-source>` |
 | Hardware | 1× NVIDIA Jetson Orin (sm_87, unified memory) |
-| Engine | mizar-robo (`Projects/users/caozhisen/mizar-robo`) |
+| Engine | mizar-robo (`Projects/users/external-owner/mizar-robo`) |
 | Env | `.venv-gr00t` + SigLIP transformers patch; `use_mizar_kernel` optional |
 | External anchor | published Orin Config E **432.13 ms**; theoretical Orin AGX limit **~78 ms** |
 
@@ -75,4 +75,4 @@ citation from profile.
 - mizar Orin bench: `mizar-robo2/docs/benchmarks/orin.md`
 - mizar opts: `mizar-robo2/docs/guides/performance/optimizations.md`
 - Local phyai Orin smoke (prior): ~299 ms raw engine path (different harness)
-- Weights: `/home/wwxq/Projects/models/pi05_libero_base`
+- Weights: `<external-source>`

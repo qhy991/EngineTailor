@@ -24,8 +24,8 @@ from omoe.engine_plan import (
     project_legacy_environment,
     register_arch,
 )
-from omoe.plan_llama import LlamaModelPlan
-from omoe.plan_qwen3 import Qwen3ModelPlan
+from omoe.models.llama.plan import LlamaModelPlan
+from omoe.models.qwen3.plan import Qwen3ModelPlan
 
 
 def _refresh_plan_hash(value: dict[str, object]) -> None:

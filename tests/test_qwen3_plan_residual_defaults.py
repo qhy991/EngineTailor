@@ -385,7 +385,7 @@ def test_b1_fused_norm_quant_requires_a_usable_deepgemm_consumer(
 
 
 def test_plan_bound_optional_backend_cannot_silently_fallback() -> None:
-    from omoe.model import _bind_optional_plan_backend
+    from omoe.models.qwen3.model import _bind_optional_plan_backend
 
     assert not _bind_optional_plan_backend(
         None,

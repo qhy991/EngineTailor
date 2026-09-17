@@ -3,7 +3,7 @@
 The production tensors are hundreds of MiB, so these tests exercise the
 ``torch.library.triton_op`` fake/meta implementation.  No CUDA kernel is
 compiled or launched here.  Numerical and timing authority remains
-``python -m omoe.gate_flux_vae`` as required by ``TASK.md``.
+``python -m omoe.models.flux.gate_vae`` as required by ``TASK.md``.
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ pytest.importorskip("triton", reason="FLUX up3 contract needs Triton")
 pytest.importorskip("cudnn", reason="FLUX up3 imports the accepted cuDNN mid block")
 
 from omoe.backends import flux_vae_up3 as backend
-from omoe.model_flux_vae import (
+from omoe.models.flux.model_vae import (
     FluxVAEDecoder,
     configure_runtime,
     scale_flux_latents_for_decode,

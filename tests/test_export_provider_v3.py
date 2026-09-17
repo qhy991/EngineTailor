@@ -179,7 +179,7 @@ def test_provider_profile_freezes_external_execution_semantics() -> None:
     assert selected.execution_mode == "engine-provider"
     assert descriptor["schema_version"] == 2
     assert descriptor["execution_mode"] == "engine-provider"
-    assert "omoe.gate_qwen35_sglang_tp2" in selected.gate_modules
+    assert "omoe.models.qwen35.gate_sglang_tp2" in selected.gate_modules
     assert selected.model_types == ("*",)
 
 
@@ -414,11 +414,11 @@ def _sealed_provider_capsule(
         export_fixture.TASK.replace("Fixture-1B", target["model"])
         .replace("Fixture GPU sm_100", target["hardware"])
         .replace("service concurrency=4 max_len=256", target["workload"])
-        .replace("gate_module: omoe.gate_llama", "gate_module: omoe.gate_qwen35_sglang_tp2")
+        .replace("gate_module: omoe.models.llama.gate", "gate_module: omoe.models.qwen35.gate_sglang_tp2")
         .replace(
-            'gate_command: "python -m omoe.gate_llama 128"',
+            'gate_command: "python -m omoe.models.llama.gate 128"',
             'gate_command: "ANE_PREFILL_GEMM=fp8 python -m '
-            'omoe.gate_qwen35_sglang_tp2 '
+            'omoe.models.qwen35.gate_sglang_tp2 '
             '--fp8-baseline-attr=sglang_checkpoint_native_block_fp8"',
         )
         .replace("precision: bf16", "precision: fp8")

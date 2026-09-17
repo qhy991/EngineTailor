@@ -323,9 +323,9 @@ def _probe_child(out_path: Path, model_dir: str, profile_name: str) -> int:
     """
     import torch
 
-    from omoe.graph_decode import BatchedGraphDecoder, GraphDecoder
-    from omoe.loader import find_model_dir, load_qwen3
-    from omoe.model import Qwen3
+    from omoe.models.qwen3.graph_decode import BatchedGraphDecoder, GraphDecoder
+    from omoe.models.qwen3.loader import find_model_dir, load_qwen3
+    from omoe.models.qwen3.model import Qwen3
 
     stdlib = set(sys.stdlib_module_names)
 

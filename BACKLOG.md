@@ -658,7 +658,7 @@ ELIGIBLE with that immutable path pin; this is not a performance respawn.
 
 **P0 — Pi05 Orin Phase-0 bring-up (cell 10).** **ELIGIBLE 2026-07-23.**
 Load + timed B=1 e2e baseline on Jetson Orin via mizar-robo. Weights:
-`/home/wwxq/Projects/models/pi05_libero_base`. Spec:
+`<external-source>`. Spec:
 `tasks/pi05-orin-bringup.md`. Headroom citation: Orin tip ~416–432 ms vs
 theoretical ~78 ms (`docs` in mizar-robo2 optimizations). WIN stretch =
 within 10% of Config E 432.13 ms.

@@ -7,7 +7,7 @@ instead of the retired mini_engine imports.
 
 from __future__ import annotations
 
-from omoe.bench_matrix import main
+from omoe.models.qwen3.bench_matrix import main
 
 
 if __name__ == "__main__":

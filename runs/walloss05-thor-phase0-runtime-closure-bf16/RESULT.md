@@ -100,8 +100,8 @@ All Docker-inspected mounts and access modes were:
 
 | Source | Destination | Mode |
 |---|---|---|
-| `/home/wwxq/Projects` | `/mnt` | read-write |
-| `/home/wwxq/Projects` | `/home/wwxq/Projects` | read-write |
+| `<external-source>` | `/mnt` | read-write |
+| `<external-source>` | `<external-source>` | read-write |
 | `/tmp/ane-walloss05-thor-fp8` | `/tmp/ane-walloss05-thor-fp8` | read-write |
 | `/tmp/ane-b200-gpu-0.lock` | `/tmp/ane-b200-gpu-0.lock` | read-write |
 | `/tmp/tmux-1000` | `/tmp/tmux-1000` | read-write |
@@ -146,7 +146,7 @@ Required payload hashes also matched:
 | `torchdiffeq/_impl/odeint.py` | `fe10e0df2967f17670b971f25ebb322f2a84ed84909d5dc32e3949f5d703fca5` |
 
 `torchdiffeq.odeint` was callable; the Wall-X base, action, and inference-mixin
-Qwen modules all imported from `/mnt/users/caozhisen/wall-x`; and the adapter
+Qwen modules all imported from `/mnt/users/external-owner/wall-x`; and the adapter
 registry was exactly `['qwen2_5']`.
 
 The pinned Wall-X `requirements.txt` hash was

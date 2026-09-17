@@ -46,8 +46,8 @@ via a candidate wall-bench (`scratch/bench_pi05_candidate.py`, fresh process per
 conda env `sglang` was named in the dispatch goal, but this Orin box has **no conda**
 (confirmed prior, [[pi05-omoe-orin-phyai-stage-gemm-attr]]); TASK.md §5 and the box
 directive both use `.venv-gr00t`. Ran under
-`/home/wwxq/Projects/users/caozhisen/mizar-robo/.venv-gr00t` (torch 2.11.0+cu130,
-transformers 4.53.2, triton 3.6.0), `ANE_MODEL_DIR=/home/wwxq/Projects/models/pi05_libero_base`,
+`<external-source>/.venv-gr00t` (torch 2.11.0+cu130,
+transformers 4.53.2, triton 3.6.0), `ANE_MODEL_DIR=<external-source>`,
 lease `CUDA_VISIBLE_DEVICES=0`. Ambiguity recorded; no functional impact.
 
 Tip config (all default-ON): `COMPILE=1 STAGES=LA CUSTOM_OPS=down GRAPH=1 ATTN_L=eager

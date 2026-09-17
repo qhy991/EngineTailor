@@ -38,7 +38,7 @@ net-positive. Per the TASK win_bar STOP clause → **escalate the A-quant cell**
   exist on this box**. The pi05 runtime here is the profile-activated
   `.venv-gr00t` (torch 2.11+cu130, sm_87 JIT/fallback) that TASK.md §5 specifies;
   I used it. Recorded here as the resolved ambiguity. Model
-  `ANE_MODEL_DIR=/home/wwxq/Projects/models/pi05_libero_base`,
+  `ANE_MODEL_DIR=<external-source>`,
   `CUDA_VISIBLE_DEVICES=0` (`.gpu-lease`), full default-ON tip stack per §5.
 - **Legacy-contract metric mismatch (recorded).** `benchmark_command
   = python -m omoe.bench_pi05 10` times the **oracle** `forward` (906.5 ms), and

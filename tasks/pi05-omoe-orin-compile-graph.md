@@ -17,7 +17,7 @@ fp8_baseline_attr: ""
 **Role:** Phase-1 path bring-up consumer of the Phase-0 ENABLE (uses the
 `forward_candidate` slot + `omoe.gate_pi05`). **Not** a re-run of attn-sdpa.
 **Hardware:** 1× Jetson Orin (sm_87) — **single GPU, dispatch `--gpu 0`**
-**Weights:** `/home/wwxq/Projects/models/pi05_libero_base`
+**Weights:** `<external-source>`
 **Prior tip:** eager oracle **870.3 ms** (gate median-of-5) / **874.6 ms** (bench)
 **External anchor:** mizar eager **810.2 ms** (comparison only — do not edit mizar)
 
@@ -63,9 +63,9 @@ noise_budget: 2% or 5 ms
 - Do **not** import/edit mizar-robo at runtime; no tip-package `pip install`.
 - Env:
   ```bash
-  export ANE_MODEL_DIR=/home/wwxq/Projects/models/pi05_libero_base
-  export TMPDIR=/home/wwxq/anonymous/ane-data/tmp
-  source /home/wwxq/Projects/users/caozhisen/mizar-robo/.venv-gr00t/bin/activate
+  export ANE_MODEL_DIR=<external-source>
+  export TMPDIR=<external-source>
+  source <external-source>/.venv-gr00t/bin/activate
   ```
 - Accept authority: `omoe.gate_pi05` (not `omoe.gate` / `verify.sh`).
 - **sm_87 caveat:** torch 2.11.0+cu130 is not built for sm_87 (JIT/eager

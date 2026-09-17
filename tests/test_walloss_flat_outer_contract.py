@@ -574,10 +574,10 @@ def test_gpu_phase_a_full_hidden_action_all_kv_and_first_state() -> None:
     if not torch.cuda.is_available():
         pytest.fail("ANE_RUN_WALLOSS_FLAT_PHASE_A=1 requires the leased B200")
 
-    from omoe.loader_walloss import load_walloss, make_seeded_inputs
-    from omoe.model_walloss import configure_runtime, reset_rngs
+    from omoe.models.walloss.loader import load_walloss, make_seeded_inputs
+    from omoe.models.walloss.model import configure_runtime, reset_rngs
     from omoe.ops.walloss_rmsnorm import fused_action_rmsnorms
-    from omoe.walloss_runtime import _prepare_context
+    from omoe.models.walloss.runtime import _prepare_context
 
     configure_runtime()
     bundle = load_walloss()
@@ -687,10 +687,10 @@ def test_gpu_flat_outer_graph_capture_freshness_and_lifetime() -> None:
     assert os.environ.get("CUDA_VISIBLE_DEVICES") == "2"
     assert torch.cuda.get_device_capability() == EXPECTED_CUDA_CAPABILITY
 
-    from omoe.loader_walloss import load_walloss, make_seeded_inputs
-    from omoe.model_walloss import configure_runtime, reset_rngs
+    from omoe.models.walloss.loader import load_walloss, make_seeded_inputs
+    from omoe.models.walloss.model import configure_runtime, reset_rngs
     from omoe.ops.walloss_rmsnorm import fused_action_rmsnorms
-    from omoe.walloss_runtime import _prepare_context
+    from omoe.models.walloss.runtime import _prepare_context
     from vendor.walloss_fixed_index.flat_outer import (
         execute_fixed_index_flat_outer_action,
     )

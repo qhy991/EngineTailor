@@ -7,7 +7,7 @@ from unittest import mock
 import pytest
 import torch
 
-from omoe import model as model_module
+from omoe.models.qwen3 import model as model_module
 from omoe.backends import (
     dg_swiglu,
     fp8_gemm,

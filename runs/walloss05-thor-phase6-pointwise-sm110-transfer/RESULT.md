@@ -100,7 +100,7 @@ has no observed regression.
 All Python, model, CUDA build, disassembly, profiling, and GPU measurements ran
 as UID/GID 1000 inside `ane-walloss05-thor-runtime`; every CUDA/model/profile
 command held `/mnt/users/wangxiaojian/shared/thor-gpu.lock`. The mounted
-`/mnt/users/caozhisen/wall-x/.venv` was probed read-only: it contains Torch
+`/mnt/users/external-owner/wall-x/.venv` was probed read-only: it contains Torch
 2.12 but lacks `flash_attn`. The task's already qualified dependency-closed
 container interpreter was therefore the authoritative runtime, as required by
 the fixed execution boundary. No package, venv, container, overlay,

@@ -1,4 +1,4 @@
-"""CPU-safe Thor pin tests for ``omoe.loader_walloss`` (no weight/CUDA load)."""
+"""CPU-safe Thor pin tests for ``omoe.models.walloss.loader`` (no weight/CUDA load)."""
 
 from __future__ import annotations
 
@@ -7,13 +7,15 @@ from pathlib import Path
 
 import pytest
 
-from omoe import loader_walloss as lw
+from omoe.models.walloss import loader as lw
 
 
-THOR_ROOT = Path("/home/wwxq/Projects/users/caozhisen/wall-x")
+THOR_ROOT = Path("<external-source>")
 SIDECAR = (
     Path(__file__).resolve().parents[1]
     / "omoe"
+    / "models"
+    / "walloss"
     / "testdata"
     / "walloss05_thor"
     / "config.yml"

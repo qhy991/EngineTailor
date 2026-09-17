@@ -40,7 +40,7 @@ What it measures
    measurement wins and the discrepancy is reported.
 
 3. **Reconcile** predicted vs measured.  Measured comes from the protected
-   ``omoe.mlx_runner.benchmark_decode`` (the contract's own warmup=2/repeats=5
+   ``omoe.models.mlx.runner.benchmark_decode`` (the contract's own warmup=2/repeats=5
    synchronized decode) plus the protected ``profile_decode_top1`` phase split.
    Predicted comes from (1) and (2).  The residual is named and quantified.
 
@@ -622,7 +622,7 @@ def measure_decode(
     *,
     phase_steps: int,
 ) -> dict[str, Any]:
-    from omoe.mlx_runner import DEFAULT_REPEATS, DEFAULT_WARMUP, benchmark_decode
+    from omoe.models.mlx.runner import DEFAULT_REPEATS, DEFAULT_WARMUP, benchmark_decode
 
     result = benchmark_decode(
         runner,
@@ -651,7 +651,7 @@ def measure_decode(
             "peak_memory_bytes": result.peak_memory_bytes,
             "timed_decode_tokens": result.timed_decode_tokens,
             "warmup": result.warmup,
-            "source": "omoe.mlx_runner.benchmark_decode (protected module, run unmodified)",
+            "source": "omoe.models.mlx.runner.benchmark_decode (protected module, run unmodified)",
         },
         "phase_split_ms": {
             key: {
@@ -662,7 +662,7 @@ def measure_decode(
         },
         "phase_split_steps": len(steady),
         "phase_split_source": (
-            "omoe.mlx_runner.MlxSession.profile_decode_top1 (protected module, "
+            "omoe.models.mlx.runner.MlxSession.profile_decode_top1 (protected module, "
             "run unmodified)"
         ),
     }
@@ -1137,7 +1137,7 @@ def decide(reconciled: dict[str, Any], ceilings: dict[str, Any], group_size: str
 # main
 # --------------------------------------------------------------------------
 def build_parser() -> argparse.ArgumentParser:
-    from omoe.mlx_runner import (
+    from omoe.models.mlx.runner import (
         DEFAULT_MAX_CONTEXT,
         DEFAULT_MLX_VARIANT,
         DEFAULT_MODEL,
@@ -1193,7 +1193,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     import mlx.core as mx
 
-    from omoe.mlx_runner import (
+    from omoe.models.mlx.runner import (
         MlxRunner,
         build_prompt_ids,
         environment_manifest,

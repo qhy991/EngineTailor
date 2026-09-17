@@ -1718,11 +1718,11 @@ class ExecutionPlan:
         if not isinstance(model_value, Mapping):
             raise PlanError("execution-plan model must be an object")
         if model_value.get("kind") == "qwen3":
-            from .plan_qwen3 import Qwen3ModelPlan
+            from omoe.models.qwen3.plan import Qwen3ModelPlan
 
             model = Qwen3ModelPlan.from_dict(model_value)
         elif model_value.get("kind") == "llama":
-            from .plan_llama import LlamaModelPlan
+            from omoe.models.llama.plan import LlamaModelPlan
 
             model = LlamaModelPlan.from_dict(model_value)
         else:
@@ -1880,7 +1880,7 @@ def compile_model_plan(
 ) -> Any:
     """Resolve model-family implementation bindings before model construction."""
     if arch == "qwen3":
-        from .plan_qwen3 import compile_qwen3_model_plan
+        from omoe.models.qwen3.plan import compile_qwen3_model_plan
 
         return compile_qwen3_model_plan(
             capabilities=capabilities,
@@ -1888,7 +1888,7 @@ def compile_model_plan(
             precision=precision,
         )
     if arch == "llama":
-        from .plan_llama import compile_llama_model_plan
+        from omoe.models.llama.plan import compile_llama_model_plan
 
         return compile_llama_model_plan(
             capabilities=capabilities,

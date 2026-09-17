@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from omoe.llamacpp_metal_contract import (
+from omoe.models.llamacpp.metal_contract import (
     corrupt_candidate_observations,
     parse_bench_json,
     parse_same_top,
@@ -19,10 +19,10 @@ from orchestrate.verify_config import resolve
 
 class LlamaCppMetalAdapterTests(unittest.TestCase):
     def test_registered_same_quant_gate_uses_target_smoke(self):
-        registered = capability("omoe.gate_llamacpp_metal")
+        registered = capability("omoe.models.llamacpp.gate_metal")
         self.assertEqual(registered.precisions, frozenset({"q4_k_m"}))
         self.assertEqual(registered.precision_policy, "same_quant")
-        self.assertEqual(registered.smoke_module, "omoe.smoke_llamacpp_metal")
+        self.assertEqual(registered.smoke_module, "omoe.models.llamacpp.smoke_metal")
 
     def test_profiles_select_only_the_two_reviewed_switches(self):
         base = {
@@ -85,15 +85,15 @@ hardware: Apple-M2
 workload: batch-1-decode
 primary_metric: tokens_per_second
 metric_direction: higher
-benchmark_command: "python -m omoe.bench_llamacpp_metal"
+benchmark_command: "python -m omoe.models.llamacpp.bench_metal"
 benchmark_repeats: 6
-guardrail_command: "python -m omoe.gate_llamacpp_metal"
+guardrail_command: "python -m omoe.models.llamacpp.gate_metal"
 noise_budget: balanced-board
 win_bar: ">=5% e2e"
 headroom_citation: seed-evidence
 budget_limit: one-candidate
-gate_module: omoe.gate_llamacpp_metal
-gate_command: "python -m omoe.gate_llamacpp_metal"
+gate_module: omoe.models.llamacpp.gate_metal
+gate_command: "python -m omoe.models.llamacpp.gate_metal"
 precision: q4_k_m
 fp8_baseline_attr: ""
 ---
@@ -102,8 +102,9 @@ fp8_baseline_attr: ""
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             (root / "omoe").mkdir()
-            (root / "omoe" / "gate_llamacpp_metal.py").write_text("")
-            (root / "omoe" / "smoke_llamacpp_metal.py").write_text("")
+            (root / "omoe" / "models" / "llamacpp").mkdir(parents=True, exist_ok=True); (root / "omoe" / "models" / "llamacpp" / "gate_metal.py").write_text("")
+            (root / "omoe" / "models" / "llamacpp").mkdir(parents=True, exist_ok=True)
+            (root / "omoe" / "models" / "llamacpp" / "smoke_metal.py").write_text("")
             task = root / "TASK.md"
             task.write_text(task_text)
             contract = compile_task_contract(task, strict=True, repo_root=root)
@@ -113,7 +114,7 @@ fp8_baseline_attr: ""
             config = resolve(root)
         self.assertEqual(config["precision"], "q4_k_m")
         self.assertEqual(config["precision_policy"], "same_quant")
-        self.assertEqual(config["smoke_module"], "omoe.smoke_llamacpp_metal")
+        self.assertEqual(config["smoke_module"], "omoe.models.llamacpp.smoke_metal")
 
 
 if __name__ == "__main__":

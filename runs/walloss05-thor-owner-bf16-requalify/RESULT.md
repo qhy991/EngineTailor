@@ -119,7 +119,7 @@ gate/control.
 | lease | only dispatch-owned `CUDA_VISIBLE_DEVICES=0` |
 | shared lock | `/mnt/users/wangxiaojian/shared/thor-gpu.lock`, device `66305`, inode `31487090` |
 | campaign lease lock | `/tmp/ane-b200-gpu-0.lock`, device `66305`, inode `3145742` |
-| environment | `HOME=/tmp/ane-walloss05-thor-fp8/container-home`; task worktree first on `PYTHONPATH`; `/mnt/users/caozhisen/wall-x` second; `ANE_MODEL_DIR=/mnt/models/wall-oss-0.5`; `TMPDIR=/tmp/ane-walloss05-thor-fp8` |
+| environment | `HOME=/tmp/ane-walloss05-thor-fp8/container-home`; task worktree first on `PYTHONPATH`; `/mnt/users/external-owner/wall-x` second; `ANE_MODEL_DIR=/mnt/models/wall-oss-0.5`; `TMPDIR=/tmp/ane-walloss05-thor-fp8` |
 | GPU process census | no compute or graphics process before faithful gate, control, eager timing, or fused timing |
 
 Both overlay package and dist-info mounts were read-only. Canonical

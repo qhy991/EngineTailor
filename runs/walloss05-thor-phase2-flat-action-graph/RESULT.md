@@ -99,7 +99,7 @@ Final worker-source SHA-256 values before commit:
 
 Every Python, smoke, test, model, and CUDA process ran as UID/GID 1000 inside
 `ane-walloss05-thor-runtime` with the qualified HOME, worktree-first
-`PYTHONPATH`, `/mnt/models/wall-oss-0.5`, `/mnt/users/caozhisen/wall-x`,
+`PYTHONPATH`, `/mnt/models/wall-oss-0.5`, `/mnt/users/external-owner/wall-x`,
 campaign TMPDIR, and leased GPU 0. The GPU census was quiet before Phase A,
 and the model command held the inode-qualified shared lock.
 

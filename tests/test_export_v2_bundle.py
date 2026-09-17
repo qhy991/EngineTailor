@@ -54,11 +54,11 @@ from tests.test_compiler_specialization import _manifest as _compiler_manifest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 QWEN_TASK = export_fixture.TASK.replace(
-    "gate_module: omoe.gate_llama",
-    "gate_module: omoe.gate",
+    "gate_module: omoe.models.llama.gate",
+    "gate_module: omoe.models.qwen3.gate",
 ).replace(
-    'gate_command: "python -m omoe.gate_llama 128"',
-    'gate_command: "python -m omoe.gate 128"',
+    'gate_command: "python -m omoe.models.llama.gate 128"',
+    'gate_command: "python -m omoe.models.qwen3.gate 128"',
 )
 
 
@@ -177,7 +177,7 @@ def _make_v2_bundle(
     ):
         (repo / relative).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(REPO_ROOT / relative, repo / relative)
-    (repo / "omoe" / "gate.py").write_text("print('GATE PASS — fixture')\n")
+    (repo / "omoe" / "models" / "qwen3" / "gate.py").write_text("print('GATE PASS — fixture')\n")
     helper._git(repo, "add", "omoe")
     helper._git(repo, "commit", "-m", "real execution plan parser")
 

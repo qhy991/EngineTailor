@@ -191,7 +191,7 @@ PROFILES: dict[str, RuntimeProfile] = {
         observed_distributions=_QWEN3_OBSERVED_DISTRIBUTIONS,
         source_swiglu_distributions=_SOURCE_SWIGLU_DISTRIBUTIONS,
         capabilities=_OPENAI_CAPABILITIES,
-        gate_modules=("omoe.gate",),
+        gate_modules=("omoe.models.qwen3.gate",),
         model_types=("qwen3",),
     ),
     # The fixed Qwen3-4B BF16 OpenAI serving lane (B200, c16) uses only four
@@ -206,7 +206,7 @@ PROFILES: dict[str, RuntimeProfile] = {
         observed_distributions=_QWEN3_MINIMAL_OBSERVED_DISTRIBUTIONS,
         source_swiglu_distributions=_SOURCE_SWIGLU_DISTRIBUTIONS,
         capabilities=_OPENAI_CAPABILITIES,
-        gate_modules=("omoe.gate",),
+        gate_modules=("omoe.models.qwen3.gate",),
         model_types=("qwen3",),
     ),
     "llama": RuntimeProfile(
@@ -217,7 +217,7 @@ PROFILES: dict[str, RuntimeProfile] = {
         observed_distributions=_LLAMA_OBSERVED_DISTRIBUTIONS,
         source_swiglu_distributions=_SOURCE_SWIGLU_DISTRIBUTIONS,
         capabilities=_OPENAI_CAPABILITIES,
-        gate_modules=("omoe.gate_llama",),
+        gate_modules=("omoe.models.llama.gate",),
         model_types=("llama",),
     ),
     "engine-provider": RuntimeProfile(

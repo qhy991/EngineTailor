@@ -31,7 +31,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping, Protocol, Sequence
 
-from omoe.mlx_runner import DEFAULT_MLX_VARIANT
+from omoe.models.mlx.runner import DEFAULT_MLX_VARIANT
 
 SCHEMA = "omoe.macos_quiescent_metal_measure.v1"
 EXPECTED_BENCHMARK_SCHEMA = "omoe.mlx_lm_stock_generate_benchmark.v2"
@@ -857,7 +857,7 @@ def _validate_product_ab_provenance(record: Mapping[str, Any]) -> None:
 
     correctness = _mapping(record.get("correctness"), "correctness")
     if (
-        correctness.get("authority") != "omoe.gate_mlx"
+        correctness.get("authority") != "omoe.models.mlx.gate"
         or correctness.get("verdict") != "NOT_RUN_BY_THIS_BENCHMARK"
     ):
         raise ValueError("product A/B correctness authority drifted")

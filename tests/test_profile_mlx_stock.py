@@ -8,15 +8,15 @@ from typing import Any
 
 import pytest
 
-from omoe.bench_mlx_stock import (
+from omoe.models.mlx.bench_stock import (
     ENTRYPOINT,
     EXPECTED_MLX_LM_VERSION,
     StockBenchmarkResult,
     StockGenerationSample,
     build_machine_record,
 )
-from omoe.mlx_runner import MlxWorkload
-from omoe.profile_mlx_stock import (
+from omoe.models.mlx.runner import MlxWorkload
+from omoe.models.mlx.profile_stock import (
     _build_share_table,
     _temporary_replacements,
     build_parser,

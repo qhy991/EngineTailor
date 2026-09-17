@@ -488,14 +488,14 @@ def _verify_python_closure(
     selected: RuntimeProfile,
 ) -> None:
     selected_plan_module = {
-        "qwen3": "omoe.plan_qwen3",
-        "llama": "omoe.plan_llama",
+        "qwen3": "omoe.models.qwen3.plan",
+        "llama": "omoe.models.llama.plan",
     }.get(selected.arch)
     selected_model_module = {
-        "qwen3": "omoe.model",
-        "llama": "omoe.model_llama",
+        "qwen3": "omoe.models.qwen3.model",
+        "llama": "omoe.models.llama.model",
     }.get(selected.arch)
-    known_model_modules = {"omoe.model", "omoe.model_llama"}
+    known_model_modules = {"omoe.models.qwen3.model", "omoe.models.llama.model"}
     modules: dict[str, tuple[ast.AST, bool]] = {}
     for record in records:
         relative = record["path"]
@@ -579,7 +579,7 @@ def _verify_python_closure(
                     # in that profile and are not part of its runtime closure.
                     if (
                         module_name == "omoe.engine_plan"
-                        and target in {"omoe.plan_qwen3", "omoe.plan_llama"}
+                        and target in {"omoe.models.qwen3.plan", "omoe.models.llama.plan"}
                         and node in function_scoped_imports
                         and (
                             selected.execution_mode == "engine-provider"

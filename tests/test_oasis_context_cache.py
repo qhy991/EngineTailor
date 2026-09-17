@@ -28,7 +28,7 @@ from unittest import mock
 
 import torch
 
-from omoe.oasis_context import (
+from omoe.models.oasis.context import (
     ContextRuntime,
     build_context_runtime,
     context_enabled,
@@ -38,7 +38,7 @@ from omoe.oasis_context import (
 def _reference():
     """The open-oasis checkout, or None when it is not on this box."""
     try:
-        from omoe.loader_oasis import import_reference
+        from omoe.models.oasis.loader import import_reference
 
         return import_reference()
     except Exception:  # noqa: BLE001 — absence is a skip, not a failure
@@ -247,7 +247,7 @@ class ContextKillSwitchTest(unittest.TestCase):
             self.assertTrue(context_enabled())
 
     def test_variant_registry_and_notes(self):
-        from omoe.oasis_context import EXTRA_VARIANTS, all_variants, annotate_note
+        from omoe.models.oasis.context import EXTRA_VARIANTS, all_variants, annotate_note
 
         self.assertIn("graph_nocontext", all_variants(("eager", "graph")))
         self.assertIn("VERDICT", annotate_note("graph_nocontext", lambda: ""))
@@ -266,8 +266,8 @@ class OasisRealModelContextTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        from omoe.loader_oasis import load_oasis
-        from omoe.model_oasis import OasisRollout
+        from omoe.models.oasis.loader import load_oasis
+        from omoe.models.oasis.model import OasisRollout
 
         dit, vae, _ = load_oasis(device="cuda")
         cls.engine = OasisRollout(dit, vae, device="cuda")
@@ -325,7 +325,7 @@ class OasisRealModelContextTest(unittest.TestCase):
 
     def _real_window_steps(self):
         """The 10 real `(x_curr, t, actions)` of the first saturated frame."""
-        from omoe.loader_oasis import import_reference, load_inputs
+        from omoe.models.oasis.loader import import_reference, load_inputs
 
         engine = self.engine
         frames, actions = load_inputs(import_reference(), n_prompt_frames=1,
@@ -375,7 +375,7 @@ class OasisRealModelContextTest(unittest.TestCase):
     def test_candidate_denoiser_is_bit_identical_on_the_real_workload(self):
         """The acceptance claim: on the TARGET workload every step is exact.
 
-        This is the same property `omoe.gate_oasis` measures end to end (rel-L2
+        This is the same property `omoe.models.oasis.gate` measures end to end (rel-L2
         0.000e+00, 0/24,883,200 decoded bytes), localized to the denoiser so a
         regression names the step instead of the rollout.
         """
@@ -409,7 +409,7 @@ class OasisRealModelContextTest(unittest.TestCase):
         self.assertLessEqual(
             worst, one_ulp_at_64,
             f"T=1 body drifted {worst:.3e} > {one_ulp_at_64:.3e} — more than a "
-            "retiling ULP; re-run omoe.gate_oasis before trusting this branch",
+            "retiling ULP; re-run omoe.models.oasis.gate before trusting this branch",
         )
 
 

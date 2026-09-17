@@ -22,6 +22,14 @@ import fnmatch
 # The union of the Mac and GPU/serve protected-path sets.
 WHOLE_FILE_PATTERNS = (
     "omoe/harness.py",
+    # Model lanes moved under omoe/models/<lane>/; the judge/measurement files
+    # inside them keep whole-file protection at their new paths.
+    "omoe/models/*/gate*.py",
+    "omoe/models/*/bench*.py",
+    "omoe/models/*/loader*.py",
+    "omoe/models/*/run*.py",
+    "omoe/models/*/model*.py",
+    "omoe/models/*/*_contract.py",
     "omoe/__init__.py",
     "omoe/bench_*.py",
     "omoe/profile.py",

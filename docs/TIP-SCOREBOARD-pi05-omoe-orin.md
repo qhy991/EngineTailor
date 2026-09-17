@@ -1,7 +1,7 @@
 # Tip scoreboard — π₀.₅ (Pi05) / 1×Jetson Orin (sm_87)
 
 **As of 2026-07-25** · tip ≥ `8a4990a` (beat-PhyAI stack + FUSED_A2 default-ON) ·
-torch 2.11.0+cu130 · CUDA 13.x · weights `/home/wwxq/Projects/models/pi05_libero_base`.
+torch 2.11.0+cu130 · CUDA 13.x · weights `<external-source>`.
 
 **Environment:** fair PhyAI cell is **FROZEN** —
 `paper:pi05-orin:fair-phyai-cuda-event`
@@ -46,7 +46,7 @@ Use **one** timer and **one** sample plan on **both** sides:
 Reproduce:
 
 ```bash
-export ANE_MODEL_DIR=/home/wwxq/Projects/models/pi05_libero_base
+export ANE_MODEL_DIR=<external-source>
 export CUDA_VISIBLE_DEVICES=0
 # tip defaults (all default-ON):
 #   COMPILE=1 STAGES=LA CUSTOM_OPS=down GRAPH=1

@@ -6,7 +6,7 @@ from dataclasses import replace
 import pytest
 import torch
 
-from omoe.walloss_runtime import CANDIDATE_VARIANTS, select_variant
+from omoe.models.walloss.runtime import CANDIDATE_VARIANTS, select_variant
 from vendor.walloss_fixed_index import (
     ATTENTION_MODE_NATIVE_GQA,
     ATTENTION_MODE_SDPA,

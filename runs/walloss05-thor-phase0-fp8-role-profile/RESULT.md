@@ -156,9 +156,9 @@ Exact front-matter benchmark, executed once from `evidence/profile-root`:
 
 ```text
 flock /mnt/users/wangxiaojian/shared/thor-gpu.lock env \
-  PYTHONPATH=/home/wwxq/Projects/users/wwxq/ane-walloss05-thor-phase0-fp8-role-profile:/mnt/users/caozhisen/wall-x \
+  PYTHONPATH=<external-source>:/mnt/users/external-owner/wall-x \
   ANE_MODEL_DIR=/mnt/models/wall-oss-0.5 \
-  ANE_WALLX_ROOT=/mnt/users/caozhisen/wall-x \
+  ANE_WALLX_ROOT=/mnt/users/external-owner/wall-x \
   ANE_WALLOSS_VARIANT=fused_rmsnorm \
   python -m omoe.profile_walloss
 ```

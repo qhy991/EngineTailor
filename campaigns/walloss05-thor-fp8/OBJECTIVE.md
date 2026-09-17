@@ -11,13 +11,13 @@ mizar-robo / FlashRT / PRD numbers are **external metric anchors only** —
 | Field | Value |
 |---|---|
 | Model | `x-square-robot/wall-oss-0.5` |
-| Weights (host) | `/home/wwxq/Projects/models/wall-oss-0.5` |
+| Weights (host) | `<external-source>` |
 | Weights (docker `/mnt`) | `/mnt/models/wall-oss-0.5` |
-| `ANE_MODEL_DIR` | `/home/wwxq/Projects/models/wall-oss-0.5` |
+| `ANE_MODEL_DIR` | `<external-source>` |
 | Hardware | 1× NVIDIA Jetson AGX **Thor**, **SM110** (cc 11.0), single iGPU |
 | Engine | **omoe** (`python -m omoe.*`) — not mizar-robo |
-| Wall-X oracle checkout (host) | `/home/wwxq/Projects/users/caozhisen/wall-x` |
-| Runtime env (host) | `ANE_VENV=/home/wwxq/Projects/users/caozhisen/wall-x/.venv` + `PYTHONPATH=<wall-x>` |
+| Wall-X oracle checkout (host) | `<external-source>` |
+| Runtime env (host) | `ANE_VENV=<external-source>/.venv` + `PYTHONPATH=<wall-x>` |
 | Optional GPU container | docker `wall-oss-0.5` (`/model`←ckpt, `/workspace`←wall-x); prefer host venv unless Phase 0 proves otherwise |
 | Precision goal | **FP8** dynamic per-token on V/L/A GEMM; **attention stays BF16/FP16** |
 | Workload (omoe frozen board — correctness authority) | B=1, cams `face_view`+`right_wrist_view`, **448×448**, **H=32**, D=26, **10 flow steps**, TF32 off |

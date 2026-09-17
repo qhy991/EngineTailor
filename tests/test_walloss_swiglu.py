@@ -7,7 +7,7 @@ import pytest
 import torch
 
 from omoe.backends import native_swiglu
-from omoe import walloss_runtime as walloss_swiglu
+from omoe.models.walloss import runtime as walloss_swiglu
 
 
 class _FakeSiLU:

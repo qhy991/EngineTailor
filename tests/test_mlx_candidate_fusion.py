@@ -12,8 +12,8 @@ from types import SimpleNamespace
 
 import pytest
 
-import omoe.mlx_candidate_fusion as fusion
-from omoe.mlx_runner import (
+import omoe.models.mlx.candidate_fusion as fusion
+from omoe.models.mlx.runner import (
     EXTERNAL_MLX_CANDIDATE_MODULES,
     ROPE_TABLE_ROW_GRANULARITY,
     _cached_table_rope,
@@ -55,7 +55,7 @@ class _RecordingRunner:
 def test_candidate_variant_matches_registry():
     assert fusion.CANDIDATE_VARIANT == "fusion"
     assert EXTERNAL_MLX_CANDIDATE_MODULES[fusion.CANDIDATE_VARIANT] == (
-        "omoe.mlx_candidate_fusion"
+        "omoe.models.mlx.candidate_fusion"
     )
 
 
@@ -119,7 +119,7 @@ def test_memoized_seams_are_bit_identical_to_the_oracle():
     """
 
     mx = pytest.importorskip("mlx.core")
-    from omoe.mlx_runner import _oracle_ordered_rmsnorm, _oracle_ordered_rope
+    from omoe.models.mlx.runner import _oracle_ordered_rmsnorm, _oracle_ordered_rope
 
     dims = 128
     oracle_rope = SimpleNamespace(dims=dims, base=1_000_000.0, scale=1.0)

@@ -261,7 +261,7 @@ metric_after: 106
 metric_direction: higher
 metric_level: L2
 cell: 4
-gate_module: omoe.gate_qwen35
+gate_module: omoe.models.qwen35.gate
 precision: fp8
 fp8_baseline_attr: use_fast_path
 summary: faster
@@ -280,7 +280,7 @@ TASK-DONE sample
         self.assertEqual(summary["metric_level"], "L2")
         self.assertEqual(summary["cell"], "4")
         self.assertEqual(summary["metric_delta"]["direction"], "higher")
-        self.assertEqual(summary["gate_module"], "omoe.gate_qwen35")
+        self.assertEqual(summary["gate_module"], "omoe.models.qwen35.gate")
         self.assertEqual(summary["precision"], "fp8")
         self.assertEqual(summary["fp8_baseline_attr"], "use_fast_path")
 
@@ -410,7 +410,7 @@ class VerifyConfigTests(unittest.TestCase):
             wt = Path(td)
             (wt / "TASK.md").write_text("---\nprecision: fp8\n---\n")
             (wt / "omoe").mkdir()
-            (wt / "omoe" / "gate.py").write_text("")
+            (wt / "omoe" / "models" / "qwen3").mkdir(parents=True, exist_ok=True) or (wt / "omoe" / "models" / "qwen3" / "gate.py").write_text("")
             with self.assertRaisesRegex(ValueError, "fp8_baseline_attr"):
                 verify_config.resolve(wt)
 
@@ -418,27 +418,27 @@ class VerifyConfigTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             wt = Path(td)
             (wt / "TASK.md").write_text(
-                "---\ngate_module: omoe.gate_qwen35\nprecision: bf16\n---\n"
+                "---\ngate_module: omoe.models.qwen35.gate\nprecision: bf16\n---\n"
             )
             (wt / "omoe").mkdir()
-            (wt / "omoe" / "gate_qwen35.py").write_text("")
+            (wt / "omoe" / "models" / "qwen35").mkdir(parents=True, exist_ok=True) or (wt / "omoe" / "models" / "qwen35" / "gate.py").write_text("")
             config = verify_config.resolve(wt)
-            self.assertEqual(config["gate_module"], "omoe.gate_qwen35")
+            self.assertEqual(config["gate_module"], "omoe.models.qwen35.gate")
 
     def test_resolves_registered_mlx_gate(self):
         with tempfile.TemporaryDirectory() as td:
             wt = Path(td)
             (wt / "TASK.md").write_text(
-                "---\ngate_module: omoe.gate_mlx\n"
-                "gate_command: \"python -m omoe.gate_mlx\"\n"
+                "---\ngate_module: omoe.models.mlx.gate\n"
+                "gate_command: \"python -m omoe.models.mlx.gate\"\n"
                 "precision: bf16\n---\n"
             )
             (wt / "omoe").mkdir()
-            (wt / "omoe" / "gate_mlx.py").write_text("")
+            (wt / "omoe" / "models" / "mlx").mkdir(parents=True, exist_ok=True) or (wt / "omoe" / "models" / "mlx" / "gate.py").write_text("")
             config = verify_config.resolve(wt)
-            self.assertEqual(config["gate_module"], "omoe.gate_mlx")
+            self.assertEqual(config["gate_module"], "omoe.models.mlx.gate")
             self.assertEqual(
-                config["argv"], ["python", "-m", "omoe.gate_mlx"]
+                config["argv"], ["python", "-m", "omoe.models.mlx.gate"]
             )
 
 
@@ -455,15 +455,15 @@ hardware: Apple M1 Pro
 workload: batch=1 decode
 primary_metric: median_ms_per_token
 metric_direction: lower
-benchmark_command: "python -m omoe.bench_mlx_stock"
+benchmark_command: "python -m omoe.models.mlx.bench_stock"
 benchmark_repeats: 5
 guardrail_command: "python -m omoe.smoke"
 noise_budget: "<=2%"
 win_bar: ">=5% e2e"
 headroom_citation: runs/profile/sample
 budget_limit: "2h / 2 candidates"
-gate_module: omoe.gate_llama
-gate_command: "python -m omoe.gate_llama 128"
+gate_module: omoe.models.llama.gate
+gate_command: "python -m omoe.models.llama.gate 128"
 precision: bf16
 fp8_baseline_attr:
 campaign_phase: correctness_baseline
@@ -505,7 +505,7 @@ direction_id: {direction_id}
 win_bar: '>=5% e2e'
 headroom_citation: runs/profile/sample
 budget_limit: 4h / 3 candidates
-gate_module: omoe.gate
+gate_module: omoe.models.qwen3.gate
 precision: bf16
 ---
 task

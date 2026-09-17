@@ -11,7 +11,7 @@ quality anchor only**. The engine under construction is **omoe**.
 | Field | Value |
 |---|---|
 | Model | π₀.₅ / Pi05 (PaliGemma 2B + Gemma 300M action expert, flow matching) |
-| Weights | `/home/wwxq/Projects/models/pi05_libero_base` |
+| Weights | `<external-source>` |
 | Hardware | 1× NVIDIA Jetson Orin (sm_87) |
 | **Engine** | **omoe** (new family port — like Llama `model_llama` / `gate_llama`) |
 | External anchor | **mizar-robo** same-box e2e ms (eager tip recorded **810.2 ms**; compile tip TBD) |
@@ -60,6 +60,6 @@ Do **not** start kernel/INT8 campaigns until gate PASS.
 ## Attachments
 
 - Template: `tasks/llama31-8b-b200-bringup.md`, `omoe/model_llama.py`, `omoe/gate_llama.py`
-- Weights: `/home/wwxq/Projects/models/pi05_libero_base`
-- mizar anchor (read-only): `/home/wwxq/Projects/users/caozhisen/mizar-robo`
+- Weights: `<external-source>`
+- mizar anchor (read-only): `<external-source>`
 - Prior misdirected RESULT (context only): `runs/pi05-orin-bringup/RESULT.md`

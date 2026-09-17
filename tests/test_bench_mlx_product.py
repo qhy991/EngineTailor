@@ -8,8 +8,8 @@ from types import SimpleNamespace
 
 import pytest
 
-import omoe.bench_mlx_product as product
-from omoe.mlx_runner import MlxWorkload, Snapshot
+import omoe.models.mlx.bench_product as product
+from omoe.models.mlx.runner import MlxWorkload, Snapshot
 
 
 class _FakeMx:
@@ -328,7 +328,7 @@ def test_candidate_manifest_preserves_external_module_provenance(
     runtime = _runtime(tmp_path, variant="gemv-projection")
     external = {
         "protocol": "omoe.mlx_candidate.v1",
-        "module": "omoe.mlx_candidate_gemv_projection",
+        "module": "omoe.models.mlx.candidate_gemv_projection",
         "source_path": str(tmp_path / "mlx_candidate_gemv_projection.py"),
         "source_sha256": "e" * 64,
         "candidate_variant_expected": "gemv-projection",
@@ -383,7 +383,7 @@ def test_candidate_manifest_fails_closed_on_external_provenance_mismatch(
     runtime = _runtime(tmp_path, variant="gemv-projection")
     static = {
         "protocol": "omoe.mlx_candidate.v1",
-        "module": "omoe.mlx_candidate_gemv_projection",
+        "module": "omoe.models.mlx.candidate_gemv_projection",
         "source_path": str(tmp_path / "mlx_candidate_gemv_projection.py"),
         "source_sha256": "e" * 64,
         "candidate_variant_expected": "gemv-projection",

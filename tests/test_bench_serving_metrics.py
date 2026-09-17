@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 
-from omoe.bench_serving_metrics import DEFAULT_PROMPT, summarize_metrics
+from omoe.models.qwen3.bench_serving_metrics import DEFAULT_PROMPT, summarize_metrics
 
 
 def test_default_prompt_is_war_and_peace():

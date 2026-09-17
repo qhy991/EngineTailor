@@ -71,7 +71,7 @@ def resolve(worktree: Path) -> dict[str, Any]:
         )
         if len(mentioned) > 1:
             raise ValueError(f"ambiguous gate modules in task/report: {sorted(mentioned)}")
-        module = next(iter(mentioned), "omoe.gate")
+        module = next(iter(mentioned), "omoe.models.qwen3.gate")
 
     precision = values.get("precision", "").strip().lower()
     if not precision:
@@ -99,7 +99,7 @@ def _validate(worktree: Path, config: dict[str, Any]) -> dict[str, Any]:
     attr = config["fp8_baseline_attr"]
     # Defer to the owner-reviewed gate registry for the per-gate precision class
     # rather than a hardcoded LLM allowlist: external-engine gates (e.g.
-    # omoe.gate_omdepth, whose reviewed capability admits fp16) are non-LLM and
+    # omoe.models.omdepth.gate, whose reviewed capability admits fp16) are non-LLM and
     # legitimately run precisions outside {bf16, fp8}. capability() still fails
     # closed for any unregistered module.
     registered = capability(module)

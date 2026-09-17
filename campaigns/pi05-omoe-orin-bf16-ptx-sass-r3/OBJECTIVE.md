@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Model | Pi05 / `pi05_libero_base` |
-| Weights | `/home/wwxq/Projects/models/pi05_libero_base` |
+| Weights | `<external-source>` |
 | Hardware | One NVIDIA Jetson AGX Orin, `sm_87`, physical GPU 0 |
 | Engine | `omoe` only |
 | Workload | B=1, exactly three cameras, one `(1, 50, 32)` action chunk, exactly ten flow steps |
@@ -165,9 +165,9 @@ Three consecutive STOPs trigger manager replan while a distinct legal mechanism
 and budget remain.
 
 - Python:
-  `/home/wwxq/Projects/users/caozhisen/mizar-robo/.venv-gr00t/bin/python`
-- weights: `/home/wwxq/Projects/models/pi05_libero_base`
-- temporary root: `/home/wwxq/anonymous/ane-data/tmp`
+  `<external-source>/.venv-gr00t/bin/python`
+- weights: `<external-source>`
+- temporary root: `<external-source>`
 - no package installation/upgrade, sudo, stock `site-packages` edits, or
   external repository mutation.
 

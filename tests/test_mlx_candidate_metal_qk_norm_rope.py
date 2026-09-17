@@ -6,8 +6,8 @@ from types import SimpleNamespace
 
 import pytest
 
-import omoe.mlx_candidate_metal_qk_norm_rope as candidate
-from omoe.mlx_runner import (
+import omoe.models.mlx.candidate_metal_qk_norm_rope as candidate
+from omoe.models.mlx.runner import (
     DEFAULT_MLX_VARIANT,
     EXTERNAL_MLX_CANDIDATE_MODULES,
     MLX_VARIANTS,
@@ -265,7 +265,7 @@ class _RecordingRunner:
 
 
 def test_install_composes_accepted_base_and_patches_only_attention(monkeypatch):
-    from omoe import mlx_candidate_w8_lmhead as accepted_base
+    from omoe.models.mlx import candidate_w8_lmhead as accepted_base
 
     runner = _RecordingRunner(_fake_model())
     cleaned = []
@@ -293,7 +293,7 @@ def test_install_composes_accepted_base_and_patches_only_attention(monkeypatch):
 
 
 def test_install_rejects_non_target_layer_count(monkeypatch):
-    from omoe import mlx_candidate_w8_lmhead as accepted_base
+    from omoe.models.mlx import candidate_w8_lmhead as accepted_base
 
     monkeypatch.setattr(accepted_base, "install", lambda _runner: None)
     with pytest.raises(ValueError, match="exactly 28"):

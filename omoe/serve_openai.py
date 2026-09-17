@@ -57,10 +57,10 @@ from .engine_plan import (
     compile_execution_plan,
     project_legacy_environment,
 )
-from .graph_decode import BatchedGraphDecoder, GraphDecoder
+from omoe.models.qwen3.graph_decode import BatchedGraphDecoder, GraphDecoder
 from .kv_cache import KVCache
-from .loader import find_model_dir
-from .loader import load_qwen3 as load_hf
+from omoe.models.qwen3.loader import find_model_dir
+from omoe.models.qwen3.loader import load_qwen3 as load_hf
 from .runtime.contracts import RuntimeContractError
 from .runtime.generation import (
     ReferenceTokenSampler,

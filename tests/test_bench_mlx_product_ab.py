@@ -8,10 +8,10 @@ from types import SimpleNamespace
 
 import pytest
 
-import omoe.bench_mlx_product_ab as ab
-from omoe.bench_mlx_product import CandidateProductRuntime
-from omoe.bench_mlx_stock import StockGenerationSample
-from omoe.mlx_runner import MlxWorkload, Snapshot
+import omoe.models.mlx.bench_product_ab as ab
+from omoe.models.mlx.bench_product import CandidateProductRuntime
+from omoe.models.mlx.bench_stock import StockGenerationSample
+from omoe.models.mlx.runner import MlxWorkload, Snapshot
 from orchestrate.change_policy import is_whole_file_protected
 
 
@@ -407,7 +407,7 @@ def test_machine_record_is_performance_only_and_fails_closed_on_provenance():
     assert record["protocol"]["synchronization"]["inside_token_loop"] == (
         "no harness eval or synchronize"
     )
-    assert record["correctness"]["authority"] == "omoe.gate_mlx"
+    assert record["correctness"]["authority"] == "omoe.models.mlx.gate"
     assert record["correctness"]["verdict"] == "NOT_RUN_BY_THIS_BENCHMARK"
 
     tampered = deepcopy(environment)

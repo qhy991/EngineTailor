@@ -22,15 +22,15 @@ hardware: "1x NVIDIA B200"
 workload: "service concurrency=16, duration=20s"
 primary_metric: aggregate_throughput_tok_s
 metric_direction: higher
-benchmark_command: "python -m omoe.bench_batch --concurrency 16 --duration 20"
+benchmark_command: "python -m omoe.models.qwen3.bench_batch --concurrency 16 --duration 20"
 benchmark_repeats: 5
-guardrail_command: "python -m omoe.gate"
+guardrail_command: "python -m omoe.models.qwen3.gate"
 noise_budget: "<=0.5%"
 win_bar: ">=5% e2e"
 headroom_citation: runs/profile/sample
 budget_limit: "4h / 3 candidates"
-gate_module: omoe.gate  # trusted acceptance module
-gate_command: "python -m omoe.gate 128"
+gate_module: omoe.models.qwen3.gate  # trusted acceptance module
+gate_command: "python -m omoe.models.qwen3.gate 128"
 precision: bf16
 fp8_baseline_attr:
 ---
@@ -65,8 +65,8 @@ quality_oracle: base-model""",
 
 class TaskContractTests(unittest.TestCase):
     def _repo(self, root: Path) -> tuple[Path, Path]:
-        (root / "omoe").mkdir()
-        (root / "omoe" / "gate.py").write_text("")
+        (root / "omoe" / "models" / "qwen3").mkdir(parents=True)
+        (root / "omoe" / "models" / "qwen3").mkdir(parents=True, exist_ok=True); (root / "omoe" / "models" / "qwen3" / "gate.py").write_text("")
         tasks = root / "tasks"
         tasks.mkdir()
         task = tasks / "sample.md"
@@ -88,7 +88,7 @@ class TaskContractTests(unittest.TestCase):
             ["--concurrency", "16", "--duration", "20"],
         )
         self.assertEqual(
-            contract["acceptance"]["argv"], ["python", "-m", "omoe.gate", "128"]
+            contract["acceptance"]["argv"], ["python", "-m", "omoe.models.qwen3.gate", "128"]
         )
         self.assertEqual(contract["warnings"], [])
         self.assertEqual(len(contract["source_sha256"]), 64)
@@ -135,21 +135,21 @@ class TaskContractTests(unittest.TestCase):
     def test_mlx_gate_capability_accepts_only_direct_bf16_faithful_command(self):
         with tempfile.TemporaryDirectory() as td:
             root, task = self._repo(Path(td))
-            (root / "omoe" / "gate_mlx.py").write_text("")
+            (root / "omoe" / "models" / "mlx").mkdir(parents=True, exist_ok=True); (root / "omoe" / "models" / "mlx" / "gate.py").write_text("")
             task.write_text(
-                V1_TASK.replace("omoe.gate 128", "omoe.gate_mlx")
-                .replace("gate_module: omoe.gate", "gate_module: omoe.gate_mlx")
+                V1_TASK.replace("omoe.models.qwen3.gate 128", "omoe.models.mlx.gate")
+                .replace("gate_module: omoe.models.qwen3.gate", "gate_module: omoe.models.mlx.gate")
             )
             contract = compile_task_contract(task, strict=True, repo_root=root)
             self.assertEqual(
                 contract["acceptance"]["argv"],
-                ["python", "-m", "omoe.gate_mlx"],
+                ["python", "-m", "omoe.models.mlx.gate"],
             )
 
             task.write_text(
                 task.read_text().replace(
-                    "python -m omoe.gate_mlx",
-                    "python -m omoe.gate_mlx --negative-control",
+                    "python -m omoe.models.mlx.gate",
+                    "python -m omoe.models.mlx.gate --negative-control",
                 )
             )
             with self.assertRaisesRegex(TaskContractError, "negative-control"):
@@ -442,8 +442,8 @@ class TaskContractTests(unittest.TestCase):
             root, task = self._repo(Path(td))
             task.write_text(
                 V1_TASK.replace(
-                    'gate_command: "python -m omoe.gate 128"',
-                    'gate_command: "bash -c omoe.gate"',
+                    'gate_command: "python -m omoe.models.qwen3.gate 128"',
+                    'gate_command: "bash -c omoe.models.qwen3.gate"',
                 )
             )
             with self.assertRaisesRegex(TaskContractError, "must start"):
@@ -454,8 +454,8 @@ class TaskContractTests(unittest.TestCase):
             root, task = self._repo(Path(td))
             task.write_text(
                 V1_TASK.replace(
-                    'gate_command: "python -m omoe.gate 128"',
-                    'gate_command: "python -m omoe.gate 128 --negative-control"',
+                    'gate_command: "python -m omoe.models.qwen3.gate 128"',
+                    'gate_command: "python -m omoe.models.qwen3.gate 128 --negative-control"',
                 )
             )
             with self.assertRaisesRegex(TaskContractError, "faithful gate"):
@@ -464,9 +464,9 @@ class TaskContractTests(unittest.TestCase):
     def test_v1_rejects_unregistered_gate(self):
         with tempfile.TemporaryDirectory() as td:
             root, task = self._repo(Path(td))
-            (root / "omoe" / "gate_legacy.py").write_text("")
+            (root / "omoe" / "models" / "qwen3").mkdir(parents=True, exist_ok=True); (root / "omoe" / "models" / "qwen3" / "gate_legacy.py").write_text("")
             task.write_text(
-                V1_TASK.replace("omoe.gate", "omoe.gate_legacy")
+                V1_TASK.replace("omoe.models.qwen3.gate", "omoe.models.qwen3.gate_legacy")
             )
             with self.assertRaisesRegex(TaskContractError, "unregistered"):
                 compile_task_contract(task, repo_root=root)
@@ -478,8 +478,8 @@ class TaskContractTests(unittest.TestCase):
                 V1_TASK.replace("precision: bf16", "precision: fp8")
                 .replace("fp8_baseline_attr:", "fp8_baseline_attr: use_fast_path")
                 .replace(
-                    'gate_command: "python -m omoe.gate 128"',
-                    'gate_command: "ANE_PREFILL_GEMM=fp8 python -m omoe.gate 128 '
+                    'gate_command: "python -m omoe.models.qwen3.gate 128"',
+                    'gate_command: "ANE_PREFILL_GEMM=fp8 python -m omoe.models.qwen3.gate 128 '
                     '--fp8-baseline-attr=use_fast_path '
                     '--fp8-baseline-attr=other"',
                 )
@@ -519,8 +519,8 @@ class TaskContractTests(unittest.TestCase):
                 V1_TASK.replace("precision: bf16", "precision: fp8")
                 .replace("fp8_baseline_attr:", "fp8_baseline_attr: use_fast_path")
                 .replace(
-                    'gate_command: "python -m omoe.gate 128"',
-                    'gate_command: "ANE_PREFILL_GEMM=fp8 python -m omoe.gate 128 '
+                    'gate_command: "python -m omoe.models.qwen3.gate 128"',
+                    'gate_command: "ANE_PREFILL_GEMM=fp8 python -m omoe.models.qwen3.gate 128 '
                     '--fp8-baseline-attr=use_fast_path"',
                 )
             )
@@ -550,7 +550,7 @@ class TaskContractTests(unittest.TestCase):
 - Workload: batch=1 decode
 - Success metric: latency ms/token
 
-Acceptance: python -m omoe.gate
+Acceptance: python -m omoe.models.qwen3.gate
 """
         with tempfile.TemporaryDirectory() as td:
             root, task = self._repo(Path(td))
@@ -558,7 +558,7 @@ Acceptance: python -m omoe.gate
             contract = compile_task_contract(task, repo_root=root)
 
         self.assertEqual(contract["mode"], "legacy")
-        self.assertEqual(contract["acceptance"]["gate_module"], "omoe.gate")
+        self.assertEqual(contract["acceptance"]["gate_module"], "omoe.models.qwen3.gate")
         self.assertIsNone(contract["benchmark"]["shell_command"])
         self.assertTrue(any("legacy prose task" in warning for warning in contract["warnings"]))
         self.assertTrue(
@@ -567,14 +567,14 @@ Acceptance: python -m omoe.gate
 
     def test_legacy_multiline_ab_command_is_preserved_without_dispatch_failure(self):
         legacy = """# TASK
-python -m omoe.gate
+python -m omoe.models.qwen3.gate
 
 ```yaml
 primary_metric: latency_ms
 l1_command: |
-  MODE=off python -m omoe.bench_batch \\
+  MODE=off python -m omoe.models.qwen3.bench_batch \\
     --concurrency 16 --duration 20
-  MODE=on python -m omoe.bench_batch \\
+  MODE=on python -m omoe.models.qwen3.bench_batch \\
     --concurrency 16 --duration 20
 repeats: 5
 ```
@@ -594,7 +594,7 @@ repeats: 5
     def test_strict_mode_rejects_legacy_task(self):
         with tempfile.TemporaryDirectory() as td:
             root, task = self._repo(Path(td))
-            task.write_text("# TASK\npython -m omoe.gate\n")
+            task.write_text("# TASK\npython -m omoe.models.qwen3.gate\n")
             with self.assertRaisesRegex(TaskContractError, "strict mode"):
                 compile_task_contract(task, strict=True, repo_root=root)
 
@@ -635,9 +635,9 @@ repeats: 5
     def test_result_cannot_override_compiled_gate(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
-            (root / "omoe").mkdir()
-            (root / "omoe" / "gate.py").write_text("")
-            (root / "omoe" / "gate_qwen35.py").write_text("")
+            (root / "omoe" / "models" / "qwen3").mkdir(parents=True)
+            (root / "omoe" / "models" / "qwen3").mkdir(parents=True, exist_ok=True); (root / "omoe" / "models" / "qwen3" / "gate.py").write_text("")
+            (root / "omoe" / "models" / "qwen35").mkdir(parents=True, exist_ok=True); (root / "omoe" / "models" / "qwen35" / "gate.py").write_text("")
             task = root / "TASK.md"
             task.write_text(V1_TASK)
             compiled = root / ".task-contract.json"
@@ -645,7 +645,7 @@ repeats: 5
                 json.dumps(compile_task_contract(task, repo_root=root), sort_keys=True)
             )
             (root / "RESULT.md").write_text(
-                "---\ngate_module: omoe.gate_qwen35\nprecision: bf16\n---\n"
+                "---\ngate_module: omoe.models.qwen35.gate\nprecision: bf16\n---\n"
             )
             with self.assertRaisesRegex(ValueError, "conflicts with dispatch contract"):
                 verify_config.resolve(root)

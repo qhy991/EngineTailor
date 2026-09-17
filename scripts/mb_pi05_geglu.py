@@ -13,7 +13,7 @@ the real Gemma-2B L-stage MLP front-half shape (M=968, K=2048, N=16384):
   2. The wired fused kernel (`omoe.backends.pi05_bf16_ops.fused_geglu`,
      interleaved single-accumulator) vs the inductor two-GEMM+pointwise path.
 
-The op-level number is a FAST FILTER only — acceptance is `python -m omoe.gate_pi05`.
+The op-level number is a FAST FILTER only — acceptance is `python -m omoe.models.pi05.gate`.
 """
 from __future__ import annotations
 

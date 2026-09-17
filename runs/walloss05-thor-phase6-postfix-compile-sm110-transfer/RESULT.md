@@ -62,8 +62,8 @@ behavior is preserved unchanged.
 docker exec --user 1000:1000 -w <repo> \
   -e HOME=/tmp/ane-walloss05-thor-fp8/container-home \
   -e TMPDIR=/tmp/ane-walloss05-thor-fp8 -e PIP_CACHE_DIR=/tmp/ane-pip-cache \
-  -e PYTHONPATH=<repo>:/mnt/users/caozhisen/wall-x \
-  -e ANE_MODEL_DIR=/mnt/models/wall-oss-0.5 -e ANE_WALLX_ROOT=/mnt/users/caozhisen/wall-x \
+  -e PYTHONPATH=<repo>:/mnt/users/external-owner/wall-x \
+  -e ANE_MODEL_DIR=/mnt/models/wall-oss-0.5 -e ANE_WALLX_ROOT=/mnt/users/external-owner/wall-x \
   -e CUDA_VISIBLE_DEVICES=0 ane-walloss05-thor-runtime bash -lc '<command>'
 ```
 GPU-touching commands were serialized under

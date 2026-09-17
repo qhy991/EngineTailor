@@ -461,10 +461,10 @@ def run_reachability() -> dict:
     import copy
     import os
     from tokenizers import Tokenizer
-    from omoe.loader import find_model_dir, load_qwen3
-    from omoe.model import Qwen3
-    from omoe.graph_decode import BatchedGraphDecoder
-    from omoe.gate import _distinct_prompts
+    from omoe.models.qwen3.loader import find_model_dir, load_qwen3
+    from omoe.models.qwen3.model import Qwen3
+    from omoe.models.qwen3.graph_decode import BatchedGraphDecoder
+    from omoe.models.qwen3.gate import _distinct_prompts
 
     if not torch.cuda.is_available():
         raise RuntimeError("reachability probe requires CUDA")

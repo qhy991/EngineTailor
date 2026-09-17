@@ -113,8 +113,8 @@ All Docker-inspected mounts and access modes were:
 | Source | Destination | Mode |
 |---|---|---|
 | `/lib/aarch64-linux-gnu/libutempter.so.0` | `/lib/aarch64-linux-gnu/libutempter.so.0` | read-only |
-| `/home/wwxq/Projects` | `/mnt` | read-write |
-| `/home/wwxq/Projects` | `/home/wwxq/Projects` | read-write |
+| `<external-source>` | `/mnt` | read-write |
+| `<external-source>` | `<external-source>` | read-write |
 | overlay `qwen_vl_utils-0.0.11.dist-info` | `/usr/local/lib/python3.12/dist-packages/qwen_vl_utils-0.0.11.dist-info` | read-only |
 | `/lib/aarch64-linux-gnu/libevent_core-2.1.so.7` | `/lib/aarch64-linux-gnu/libevent_core-2.1.so.7` | read-only |
 | overlay `qwen_vl_utils` | `/usr/local/lib/python3.12/dist-packages/qwen_vl_utils` | read-only |

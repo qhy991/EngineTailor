@@ -8,10 +8,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from omoe import bench_qwen35_sglang_tp2 as bench
-from omoe import capture_qwen35_sglang_tp2_ncu as ncu_capture
-from omoe import capture_qwen35_sglang_tp2_profile as capture
-from omoe.qwen35_sglang_tp2_contract import (
+from omoe.models.qwen35 import bench_sglang_tp2 as bench
+from omoe.models.qwen35 import capture_sglang_tp2_ncu as ncu_capture
+from omoe.models.qwen35 import capture_sglang_tp2_profile as capture
+from omoe.models.qwen35.sglang_tp2_contract import (
     BENCHMARK_ROUNDS,
     BENCHMARK_SERVER_CONTEXT_LENGTH,
     DECODE_BATCHES,

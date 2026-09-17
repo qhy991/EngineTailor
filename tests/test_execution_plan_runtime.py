@@ -20,7 +20,7 @@ from omoe.engine_plan import (
     TargetSpec,
     compile_execution_plan,
 )
-from omoe.graph_decode import BatchedGraphDecoder, GraphDecoder
+from omoe.models.qwen3.graph_decode import BatchedGraphDecoder, GraphDecoder
 from omoe.runtime import (
     DeploymentPolicy,
     FinishReason,
@@ -504,7 +504,7 @@ def test_engine_binds_same_plan_to_model_and_b1_graph() -> None:
             "omoe.serve_openai.load_hf",
             return_value=({}, {}),
         ),
-        mock.patch("omoe.model.Qwen3", FakeQwen3),
+        mock.patch("omoe.models.qwen3.model.Qwen3", FakeQwen3),
         mock.patch(
             "omoe.serve_openai.Tokenizer.from_file",
             return_value=types.SimpleNamespace(),
@@ -566,7 +566,7 @@ def test_engine_constructs_paged_storage_only_from_execution_plan() -> None:
 
     with (
         mock.patch("omoe.serve_openai.load_hf", return_value=({}, {})),
-        mock.patch("omoe.model.Qwen3", FakeQwen3),
+        mock.patch("omoe.models.qwen3.model.Qwen3", FakeQwen3),
         mock.patch(
             "omoe.runtime.torch_paged_kv.TorchPagedKVStorage",
             FakePagedStorage,
@@ -636,7 +636,7 @@ def test_engine_binds_flashinfer_paged_decode_only_from_execution_plan() -> None
 
     with (
         mock.patch("omoe.serve_openai.load_hf", return_value=({}, {})),
-        mock.patch("omoe.model.Qwen3", FakeQwen3),
+        mock.patch("omoe.models.qwen3.model.Qwen3", FakeQwen3),
         mock.patch(
             "omoe.runtime.torch_paged_kv.TorchPagedKVStorage",
             FakePagedStorage,
@@ -705,7 +705,7 @@ def test_engine_binds_reference_paged_decode_only_from_execution_plan() -> None:
 
     with (
         mock.patch("omoe.serve_openai.load_hf", return_value=({}, {})),
-        mock.patch("omoe.model.Qwen3", FakeQwen3),
+        mock.patch("omoe.models.qwen3.model.Qwen3", FakeQwen3),
         mock.patch(
             "omoe.runtime.torch_paged_kv.TorchPagedKVStorage",
             FakePagedStorage,
@@ -770,7 +770,7 @@ def test_engine_routes_paged_capacity_to_shared_continuous_scheduler() -> None:
     tokenizer = types.SimpleNamespace()
     with (
         mock.patch("omoe.serve_openai.load_hf", return_value=({}, {})),
-        mock.patch("omoe.model.Qwen3", FakeQwen3),
+        mock.patch("omoe.models.qwen3.model.Qwen3", FakeQwen3),
         mock.patch(
             "omoe.runtime.torch_paged_kv.TorchPagedKVStorage",
             FakePagedStorage,
@@ -988,7 +988,7 @@ def test_serialized_eager_engine_executes_reference_generation_contract() -> Non
 
 @pytest.mark.parametrize(
     "model_path",
-    ("omoe.model.Qwen3", "omoe.model_llama.Llama"),
+    ("omoe.models.qwen3.model.Qwen3", "omoe.models.llama.model.Llama"),
 )
 def test_qwen_and_llama_candidate_decode_consume_paged_view_directly(
     model_path: str,
@@ -1062,7 +1062,7 @@ def test_llama_engine_uses_the_same_plan_aware_construction_boundary() -> None:
             clear=False,
         ),
         mock.patch("omoe.serve_openai.load_hf", return_value=({}, {})),
-        mock.patch("omoe.model_llama.Llama", FakeLlama),
+        mock.patch("omoe.models.llama.model.Llama", FakeLlama),
         mock.patch(
             "omoe.serve_openai.Tokenizer.from_file",
             return_value=types.SimpleNamespace(),
@@ -1115,7 +1115,7 @@ def test_engine_legacy_lane_preserves_qwen_v1_environment_semantics() -> None:
             "omoe.serve_openai.load_hf",
             return_value=({}, {}),
         ),
-        mock.patch("omoe.model.Qwen3", FakeQwen3),
+        mock.patch("omoe.models.qwen3.model.Qwen3", FakeQwen3),
         mock.patch(
             "omoe.serve_openai.Tokenizer.from_file",
             return_value=types.SimpleNamespace(),

@@ -8,9 +8,9 @@ hardware: "one NVIDIA Jetson AGX Thor, sm_110, leased GPU 0, dependency-closed s
 workload: "B=1, face_view plus right_wrist_view at 448x448, H=32, D=26, exactly ten flow steps, accepted fused_rmsnorm BF16 denominator, TF32 off; profile V/L/A projection roles and exact-shape FP8 feasibility without integrating a candidate"
 primary_metric: "profiled_projection_gpu_busy_ms_per_action_chunk"
 metric_direction: "higher"
-benchmark_command: "flock /mnt/users/wangxiaojian/shared/thor-gpu.lock env PYTHONPATH=/home/wwxq/Projects/users/wwxq/ane-walloss05-thor-phase0-fp8-role-profile:/mnt/users/caozhisen/wall-x ANE_MODEL_DIR=/mnt/models/wall-oss-0.5 ANE_WALLX_ROOT=/mnt/users/caozhisen/wall-x ANE_WALLOSS_VARIANT=fused_rmsnorm python -m omoe.profile_walloss"
+benchmark_command: "flock /mnt/users/wangxiaojian/shared/thor-gpu.lock env PYTHONPATH=<external-source>:/mnt/users/external-owner/wall-x ANE_MODEL_DIR=/mnt/models/wall-oss-0.5 ANE_WALLX_ROOT=/mnt/users/external-owner/wall-x ANE_WALLOSS_VARIANT=fused_rmsnorm python -m omoe.profile_walloss"
 benchmark_repeats: 3
-guardrail_command: "flock /mnt/users/wangxiaojian/shared/thor-gpu.lock env PYTHONPATH=/mnt/users/caozhisen/wall-x ANE_MODEL_DIR=/mnt/models/wall-oss-0.5 ANE_WALLX_ROOT=/mnt/users/caozhisen/wall-x ANE_WALLOSS_VARIANT=fused_rmsnorm python -m omoe.gate_walloss --negative-control"
+guardrail_command: "flock /mnt/users/wangxiaojian/shared/thor-gpu.lock env PYTHONPATH=/mnt/users/external-owner/wall-x ANE_MODEL_DIR=/mnt/models/wall-oss-0.5 ANE_WALLX_ROOT=/mnt/users/external-owner/wall-x ANE_WALLOSS_VARIANT=fused_rmsnorm python -m omoe.gate_walloss --negative-control"
 noise_budget: "one quiet Thor; no foreign compute process; profile_walloss two warmups plus three synchronized wall samples and one labeled Kineto pass; exact-shape microbench reports synchronized median with warmup and iteration counts; one retry only for documented contention or profiler infrastructure interruption"
 metric_level: L2
 cell: "15"
@@ -26,7 +26,7 @@ win_bar: "Phase-0 FP8 attribution SLA: publish a quiet stage/role/kernel census 
 headroom_citation: "runs/walloss05-thor-phase0-runtime-closure-bf16/RESULT.md independently establishes the accepted fused BF16 denominator at 610.316370 ms versus the objective's external 70-72 ms FP8 ambition, leaving 538.3 ms / 88.2% total target gap; this measurement task is required to replace that broad gap with a calibrated Thor V/L/A projection share before any FP8 code task"
 budget_limit: "one read-only Codex max-effort non-Fast worker, <=4h wall, zero source/package/image-layer/overlay/container/external-checkout/checkpoint edits, one faithful gate and control, one profile_walloss run, one reached-linear shape/call census, and at most one exact-shape BF16-vs-rowwise-FP8 microbench portfolio; no integrated FP8 candidate, graph capture, source patch, ncu campaign, mizar import, or judge/oracle/benchmark/profile semantic change"
 gate_module: omoe.gate_walloss
-gate_command: "env PYTHONPATH=/mnt/users/caozhisen/wall-x ANE_MODEL_DIR=/mnt/models/wall-oss-0.5 ANE_WALLX_ROOT=/mnt/users/caozhisen/wall-x ANE_WALLOSS_VARIANT=fused_rmsnorm python -m omoe.gate_walloss"
+gate_command: "env PYTHONPATH=/mnt/users/external-owner/wall-x ANE_MODEL_DIR=/mnt/models/wall-oss-0.5 ANE_WALLX_ROOT=/mnt/users/external-owner/wall-x ANE_WALLOSS_VARIANT=fused_rmsnorm python -m omoe.gate_walloss"
 precision: bf16
 fp8_baseline_attr: ""
 ---
@@ -54,15 +54,15 @@ shapes. Do not write or integrate an FP8 model path here.
   already-running container `ane-walloss05-thor-runtime`.
 - The worktree is visible inside the container at:
 
-  `/home/wwxq/Projects/users/wwxq/ane-walloss05-thor-phase0-fp8-role-profile`
+  `<external-source>`
 
   Use `docker exec --user 1000:1000` and pass:
 
   ```text
   HOME=/tmp/ane-walloss05-thor-fp8/container-home
-  PYTHONPATH=/home/wwxq/Projects/users/wwxq/ane-walloss05-thor-phase0-fp8-role-profile:/mnt/users/caozhisen/wall-x
+  PYTHONPATH=<external-source>:/mnt/users/external-owner/wall-x
   ANE_MODEL_DIR=/mnt/models/wall-oss-0.5
-  ANE_WALLX_ROOT=/mnt/users/caozhisen/wall-x
+  ANE_WALLX_ROOT=/mnt/users/external-owner/wall-x
   CUDA_VISIBLE_DEVICES=0
   TMPDIR=/tmp/ane-walloss05-thor-fp8
   ```

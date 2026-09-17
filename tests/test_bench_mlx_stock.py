@@ -8,8 +8,8 @@ from types import SimpleNamespace
 
 import pytest
 
-import omoe.bench_mlx_stock as stock
-from omoe.mlx_runner import MlxWorkload, Snapshot
+import omoe.models.mlx.bench_stock as stock
+from omoe.models.mlx.runner import MlxWorkload, Snapshot
 
 
 class _FakeMx:

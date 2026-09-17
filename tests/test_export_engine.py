@@ -48,13 +48,13 @@ hardware: Fixture GPU sm_100
 workload: service concurrency=4 max_len=256
 primary_metric: aggregate_throughput_tok_s
 metric_direction: higher
-benchmark_command: "python -m omoe.bench_batch --concurrency 4"
+benchmark_command: "python -m omoe.models.qwen3.bench_batch --concurrency 4"
 benchmark_repeats: 5
 win_bar: ">=5% e2e"
 headroom_citation: runs/profile/fixture
 budget_limit: "1h / 1 candidate"
-gate_module: omoe.gate_llama
-gate_command: "python -m omoe.gate_llama 128"
+gate_module: omoe.models.llama.gate
+gate_command: "python -m omoe.models.llama.gate 128"
 precision: bf16
 fp8_baseline_attr:
 ---
@@ -427,7 +427,7 @@ class ExportEngineTests(unittest.TestCase):
         gate = next(
             item
             for item in descriptor["gates"]
-            if item["module"] == "omoe.gate_qwen35_moe"
+            if item["module"] == "omoe.models.qwen35.gate_moe"
         )
 
         self.assertEqual(gate["control_argv_suffix"], [])
@@ -452,7 +452,7 @@ class ExportEngineTests(unittest.TestCase):
             )
 
         loaded_gate = next(
-            item for item in loaded.gates if item.module == "omoe.gate_qwen35_moe"
+            item for item in loaded.gates if item.module == "omoe.models.qwen35.gate_moe"
         )
         self.assertEqual(loaded_gate.control_argv_suffix, ())
         self.assertEqual(loaded_gate.control_marker, "GATE PASS")
@@ -461,14 +461,14 @@ class ExportEngineTests(unittest.TestCase):
             [
                 sys.executable,
                 "-m",
-                "omoe.gate_qwen35_moe",
+                "omoe.models.qwen35.gate_moe",
                 "--fp8-baseline-attr=checkpoint_native_block_fp8",
             ],
             {
                 "gate_argv": [
                     "python",
                     "-m",
-                    "omoe.gate_qwen35_moe",
+                    "omoe.models.qwen35.gate_moe",
                     "--fp8-baseline-attr=checkpoint_native_block_fp8",
                 ]
             },
@@ -482,7 +482,7 @@ class ExportEngineTests(unittest.TestCase):
                 [
                     sys.executable,
                     "-m",
-                    "omoe.gate_qwen35_moe",
+                    "omoe.models.qwen35.gate_moe",
                     "--fp8-baseline-attr=checkpoint_native_block_fp8",
                     "--negative-control",
                 ],
@@ -490,7 +490,7 @@ class ExportEngineTests(unittest.TestCase):
                     "gate_argv": [
                         "python",
                         "-m",
-                        "omoe.gate_qwen35_moe",
+                        "omoe.models.qwen35.gate_moe",
                         "--fp8-baseline-attr=checkpoint_native_block_fp8",
                     ]
                 },

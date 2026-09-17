@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from omoe import gate_qwen35_sglang_tp2 as gate
+from omoe.models.qwen35 import gate_sglang_tp2 as gate
 from orchestrate.gate_registry import validate_invocation
 
 
@@ -162,11 +162,11 @@ class SGLangTp2GateTests(unittest.TestCase):
 
     def test_registered_faithful_command_is_narrow(self):
         capability = validate_invocation(
-            "omoe.gate_qwen35_sglang_tp2",
+            "omoe.models.qwen35.gate_sglang_tp2",
             [
                 "python",
                 "-m",
-                "omoe.gate_qwen35_sglang_tp2",
+                "omoe.models.qwen35.gate_sglang_tp2",
                 f"--fp8-baseline-attr={gate.EXPECTED_ATTR}",
             ],
             precision="fp8",
@@ -176,11 +176,11 @@ class SGLangTp2GateTests(unittest.TestCase):
 
         with self.assertRaisesRegex(ValueError, "does not register gate flag"):
             validate_invocation(
-                "omoe.gate_qwen35_sglang_tp2",
+                "omoe.models.qwen35.gate_sglang_tp2",
                 [
                     "python",
                     "-m",
-                    "omoe.gate_qwen35_sglang_tp2",
+                    "omoe.models.qwen35.gate_sglang_tp2",
                     f"--fp8-baseline-attr={gate.EXPECTED_ATTR}",
                     "--capture-reference=/tmp/reference.json",
                 ],
@@ -190,11 +190,11 @@ class SGLangTp2GateTests(unittest.TestCase):
 
         with self.assertRaisesRegex(ValueError, "does not register gate flag"):
             validate_invocation(
-                "omoe.gate_qwen35_sglang_tp2",
+                "omoe.models.qwen35.gate_sglang_tp2",
                 [
                     "python",
                     "-m",
-                    "omoe.gate_qwen35_sglang_tp2",
+                    "omoe.models.qwen35.gate_sglang_tp2",
                     f"--fp8-baseline-attr={gate.EXPECTED_ATTR}",
                     "--capture-native-candidate=/tmp/diagnostic.json",
                 ],

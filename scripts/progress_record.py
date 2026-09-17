@@ -73,7 +73,7 @@ def cmd_append(args: argparse.Namespace) -> int:
 
 
 def parse_gate(text: str) -> dict[str, Any]:
-    """Extract gate verdict + decode ms/tok from omoe.gate stdout."""
+    """Extract gate verdict + decode ms/tok from omoe.models.qwen3.gate stdout."""
     out: dict[str, Any] = {"stack": "omoe"}
     m = re.search(
         r"graph decode\s+([0-9.]+)\s+ms/tok.*?([0-9.]+)\s+tok/s",
@@ -140,7 +140,7 @@ def parse_vllm(text: str) -> dict[str, Any]:
 
 
 def parse_matrix(text: str) -> list[dict[str, Any]]:
-    """Extract RESULT_JSON lines or omoe.bench_matrix JSON rows."""
+    """Extract RESULT_JSON lines or omoe.models.qwen3.bench_matrix JSON rows."""
     rows: list[dict[str, Any]] = []
     for line in text.splitlines():
         line = line.strip()
@@ -480,8 +480,8 @@ def render_markdown(runs: list[dict[str, Any]]) -> str:
         lines.append("")
     lines.append("## Checklist (after each omoe update)")
     lines.append("")
-    lines.append("- [ ] `python -m omoe.gate 128` PASS on the candidate config")
-    lines.append("- [ ] `python -m omoe.gate --negative-control` → CONTROL PASS")
+    lines.append("- [ ] `python -m omoe.models.qwen3.gate 128` PASS on the candidate config")
+    lines.append("- [ ] `python -m omoe.models.qwen3.gate --negative-control` → CONTROL PASS")
     lines.append("- [ ] `scripts/bench_progress.sh --omoe-only` (or full) appended a row")
     lines.append("- [ ] `scripts/bench_progress.sh --matrix` for shape-sensitive claims")
     lines.append("- [ ] Latest snapshot shows ms/tok vs SGLang/vLLM (target: close the gap)")

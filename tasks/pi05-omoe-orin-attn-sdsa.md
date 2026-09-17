@@ -16,7 +16,7 @@ fp8_baseline_attr: ""
 **Slug:** `pi05-omoe-orin-attn-sdpa`
 **Role:** first optimize cell on the **omoe** Pi05 tip (consumer of Phase-0 ENABLE)
 **Hardware:** 1× Jetson Orin (sm_87)
-**Weights:** `/home/wwxq/Projects/models/pi05_libero_base`
+**Weights:** `<external-source>`
 **Prior tip:** Phase-0 eager oracle **866.2 ms** (gate) / **877.2 ms** (bench)
 **External anchor:** mizar eager **810.2 ms** (comparison only — do not edit mizar)
 
@@ -50,9 +50,9 @@ noise_budget: 2% or 5 ms
 - Do **not** import/edit mizar-robo at runtime.
 - Env:
   ```bash
-  export ANE_MODEL_DIR=/home/wwxq/Projects/models/pi05_libero_base
-  export TMPDIR=/home/wwxq/anonymous/ane-data/tmp
-  source /home/wwxq/Projects/users/caozhisen/mizar-robo/.venv-gr00t/bin/activate
+  export ANE_MODEL_DIR=<external-source>
+  export TMPDIR=<external-source>
+  source <external-source>/.venv-gr00t/bin/activate
   ```
 - Accept authority: `omoe.gate_pi05` (not `omoe.gate`).
 - Note sm_87 torch warning — document; do not “fix” by switching to unsupported kernels.

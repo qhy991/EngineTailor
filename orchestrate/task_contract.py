@@ -28,7 +28,12 @@ from omoe.quantization import load_quality_contract, load_quant_artifact
 
 CONTRACT_VERSION = 3
 SUPPORTED_CONTRACT_VERSIONS = {1, 2, 3}
-_MODULE_RE = re.compile(r"omoe\.gate(?:_[A-Za-z0-9_]+)?\Z")
+# A gate module is either substrate-level (``omoe.gate*``) or the gate of one
+# model lane (``omoe.models.<lane>.gate*``). Nothing deeper qualifies, so a
+# gate still cannot be reached through an arbitrary import chain.
+_MODULE_RE = re.compile(
+    r"omoe\.(?:models\.[A-Za-z0-9_]+\.)?gate(?:_[A-Za-z0-9_]+)?\Z"
+)
 _ATTR_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\Z")
 _ENV_ASSIGNMENT_RE = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)=(.*)\Z")
 _PLACEHOLDER_RE = re.compile(r"\{\{[^{}]+\}\}")
@@ -408,7 +413,7 @@ def _resolve_gate(
                 f"ambiguous gate modules in task: {', '.join(sorted(mentioned))}; "
                 "declare gate_module"
             )
-        module = next(iter(mentioned), "omoe.gate")
+        module = next(iter(mentioned), "omoe.models.qwen3.gate")
         warnings.append(f"gate_module inferred as {module}; declare it in front matter")
 
     precision = front_matter.get("precision", "").strip().lower()

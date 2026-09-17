@@ -7,7 +7,7 @@ import json
 
 import pytest
 
-from omoe.mlx_runner import DEFAULT_MLX_VARIANT
+from omoe.models.mlx.runner import DEFAULT_MLX_VARIANT
 from orchestrate.change_policy import is_whole_file_protected
 from scripts.quiescent_metal_measure import (
     CONTAMINATED,
@@ -194,7 +194,7 @@ def product_ab_record(output_tokens: int = 128) -> dict[str, Any]:
         "callable_and_stream_same_module": True,
     }
     external = {
-        "module": "omoe.mlx_candidate_fusion",
+        "module": "omoe.models.mlx.candidate_fusion",
         "source_sha256": "c" * 64,
         "candidate_variant_declared": "fusion",
         "protocol_validated": True,
@@ -214,7 +214,7 @@ def product_ab_record(output_tokens: int = 128) -> dict[str, Any]:
             "B": {
                 "role": "external_candidate",
                 "variant": "fusion",
-                "module": "omoe.mlx_candidate_fusion",
+                "module": "omoe.models.mlx.candidate_fusion",
             },
         },
         "protocol": {
@@ -276,7 +276,7 @@ def product_ab_record(output_tokens: int = 128) -> dict[str, Any]:
                     "model": dict(model),
                     "packages": {"mlx": "0.31.2", "mlx-lm": "0.31.3"},
                     "external_candidate": {
-                        "module": "omoe.mlx_candidate_fusion",
+                        "module": "omoe.models.mlx.candidate_fusion",
                         "source_sha256": "c" * 64,
                         "candidate_variant_expected": "fusion",
                     },
@@ -285,7 +285,7 @@ def product_ab_record(output_tokens: int = 128) -> dict[str, Any]:
             },
         },
         "correctness": {
-            "authority": "omoe.gate_mlx",
+            "authority": "omoe.models.mlx.gate",
             "verdict": "NOT_RUN_BY_THIS_BENCHMARK",
         },
     }
@@ -326,7 +326,7 @@ def test_parses_ioreg_agc_fields() -> None:
 def test_process_classification_exempts_benchmark_descendants() -> None:
     processes = [
         ProcessInfo(100, 1, 1.0, 100, "S", "python controller.py"),
-        ProcessInfo(200, 100, 85.0, 100, "R", "python -m omoe.bench_mlx_stock"),
+        ProcessInfo(200, 100, 85.0, 100, "R", "python -m omoe.models.mlx.bench_stock"),
         ProcessInfo(300, 1, 79.0, 100, "R", "drawio -x /tmp/test.drawio"),
         ProcessInfo(400, 1, 42.0, 100, "R", "WindowServer -daemon"),
         ProcessInfo(
@@ -335,7 +335,7 @@ def test_process_classification_exempts_benchmark_descendants() -> None:
             3.0,
             100,
             "S",
-            "zsh -c python -m omoe.bench_mlx_stock --steps 128",
+            "zsh -c python -m omoe.models.mlx.bench_stock --steps 128",
         ),
     ]
     max_cpu, accelerator, drawio = classify_processes(
@@ -377,7 +377,7 @@ def test_current_red_state_never_launches_benchmark_child() -> None:
     controller = QuiescenceController(
         sampler=sampler,
         lock=lock,
-        child_argv=["python", "-m", "omoe.bench_mlx_stock"],
+        child_argv=["python", "-m", "omoe.models.mlx.bench_stock"],
         benchmark_output=Path("unused.json"),
         config=fast_config(deadline=4.0),
         clock=clock,
@@ -401,7 +401,7 @@ def test_green_state_launches_exact_argv_once_without_shell() -> None:
         launches.append((tuple(argv), kwargs))
         return FakeProcess()
 
-    child_argv = ["python", "-m", "omoe.bench_mlx_stock", "--steps", "128"]
+    child_argv = ["python", "-m", "omoe.models.mlx.bench_stock", "--steps", "128"]
     controller = QuiescenceController(
         sampler=sampler,
         lock=lock,
@@ -431,7 +431,7 @@ def test_product_ab_success_has_performance_only_sidecar_status() -> None:
     child_argv = [
         "python",
         "-m",
-        "omoe.bench_mlx_product_ab",
+        "omoe.models.mlx.bench_product_ab",
         "--steps",
         "128",
     ]
@@ -496,7 +496,7 @@ def test_runtime_swap_activity_invalidates_without_rerun() -> None:
     controller = QuiescenceController(
         sampler=sampler,
         lock=lock,
-        child_argv=["python", "-m", "omoe.bench_mlx_stock"],
+        child_argv=["python", "-m", "omoe.models.mlx.bench_stock"],
         benchmark_output=Path("unused.json"),
         config=fast_config(),
         clock=clock,
@@ -692,13 +692,13 @@ def test_product_ab_stability_does_not_mix_absolute_arm_latencies(
 def test_product_ab_producer_record_is_accepted_by_quiescent_consumer(
     tmp_path: Path,
 ) -> None:
-    from omoe.bench_mlx_product_ab import (
+    from omoe.models.mlx.bench_product_ab import (
         OrderedSample,
         ProductABResult,
         build_machine_record,
     )
-    from omoe.bench_mlx_stock import StockGenerationSample
-    from omoe.mlx_runner import MlxWorkload
+    from omoe.models.mlx.bench_stock import StockGenerationSample
+    from omoe.models.mlx.runner import MlxWorkload
 
     ordered: list[OrderedSample] = []
     orders = ("ABBA", "BAAB", "ABBA", "BAAB", "ABBA", "BAAB")
@@ -752,7 +752,7 @@ def test_output_contract_requires_matching_fresh_child_path(tmp_path: Path) -> N
     child = [
         "python",
         "-m",
-        "omoe.bench_mlx_stock",
+        "omoe.models.mlx.bench_stock",
         "--output",
         str(output),
     ]

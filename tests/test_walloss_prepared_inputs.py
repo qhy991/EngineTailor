@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import pytest
 import torch
 
-from omoe import walloss_runtime
+from omoe.models.walloss import runtime as walloss_runtime
 from vendor.walloss_prepared_inputs import executor as prepared
 
 ROOT = Path(__file__).resolve().parents[1]

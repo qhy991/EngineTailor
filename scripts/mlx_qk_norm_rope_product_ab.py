@@ -1219,7 +1219,7 @@ def _emit(protocol: Any, value: Mapping[str, Any]) -> None:
 
 
 def _child_workload(args: argparse.Namespace) -> tuple[Any, Any, list[int]]:
-    from omoe.mlx_runner import (
+    from omoe.models.mlx.runner import (
         MlxWorkload,
         build_prompt_ids,
         load_tokenizer,
@@ -1243,8 +1243,8 @@ def _child_product(args: argparse.Namespace) -> int:
     protocol = sys.stdout
     started_at = _utc_now()
     _assert_no_mlx_imported()
-    from omoe.bench_mlx_product import load_candidate_runtime
-    from omoe.bench_mlx_stock import run_stock_generation_sample
+    from omoe.models.mlx.bench_product import load_candidate_runtime
+    from omoe.models.mlx.bench_stock import run_stock_generation_sample
 
     with contextlib.redirect_stdout(sys.stderr):
         workload, snapshot, prompt_ids = _child_workload(args)
@@ -1375,7 +1375,7 @@ def _child_mechanism(args: argparse.Namespace) -> int:
     probe = StageCounterProbe(dylib)
     initial_capability = probe.capabilities()
     _assert_no_mlx_imported()
-    from omoe.mlx_runner import MlxRunner
+    from omoe.models.mlx.runner import MlxRunner
 
     with contextlib.redirect_stdout(sys.stderr):
         workload, snapshot, prompt_ids = _child_workload(args)
@@ -1549,7 +1549,7 @@ def run_campaign(args: argparse.Namespace) -> int:
         },
         "product": product,
         "correctness": {
-            "authority": "omoe.gate_mlx",
+            "authority": "omoe.models.mlx.gate",
             "verdict": "RUN_SEPARATELY_BEFORE_THIS_BENCHMARK",
         },
         "started_at_utc": started_at,

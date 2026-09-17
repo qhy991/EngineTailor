@@ -12,8 +12,8 @@ import sys
 import torch
 
 from omoe.kv_cache import KVCache
-from omoe.loader import find_model_dir, load_qwen3
-from omoe.model import Qwen3
+from omoe.models.qwen3.loader import find_model_dir, load_qwen3
+from omoe.models.qwen3.model import Qwen3
 
 
 def _self_cuda(e):

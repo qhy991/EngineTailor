@@ -5,7 +5,7 @@ import inspect
 import pytest
 import torch
 
-from omoe import walloss_runtime
+from omoe.models.walloss import runtime as walloss_runtime
 from vendor.walloss_fixed_index import native_gqa
 
 

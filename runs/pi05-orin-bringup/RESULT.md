@@ -3,8 +3,8 @@
 **Verdict:** ENABLE
 **Date:** 2026-07-23
 **Box:** Jetson Orin (sm_87), unified ~61 GiB
-**Engine:** mizar-robo @ `/home/wwxq/Projects/users/caozhisen/mizar-robo`
-**Weights:** `/home/wwxq/Projects/models/pi05_libero_base`
+**Engine:** mizar-robo @ `<external-source>`
+**Weights:** `<external-source>`
 
 ## Primary metric
 

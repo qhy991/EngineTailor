@@ -28,9 +28,9 @@ must own.
 
 **Run:**
 ```bash
-export ANE_MODEL_DIR=/home/wwxq/Projects/models/pi05_libero_base
-export TMPDIR=/home/wwxq/anonymous/ane-data/tmp
-source /home/wwxq/Projects/users/caozhisen/mizar-robo/.venv-gr00t/bin/activate
+export ANE_MODEL_DIR=<external-source>
+export TMPDIR=<external-source>
+source <external-source>/.venv-gr00t/bin/activate
 python -m omoe.gate_pi05                     # GATE PASS
 python -m omoe.gate_pi05 --negative-control  # CONTROL PASS (gate convicts)
 python -m omoe.bench_pi05                     # median-of-5 e2e ms

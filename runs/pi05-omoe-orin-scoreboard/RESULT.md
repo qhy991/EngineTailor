@@ -50,7 +50,7 @@ Prior tip anchor (11d33ab): 446.2 ms — within noise (±4 ms), no regression.
 Measured same-day, same-box (Jetson Orin sm_87), B=1, 10 flow steps, median-of-5
 after warmup. **mizar-robo not edited** — `Pi05Model.from_pretrained` driven with
 config overrides only. Script: `scratch/bench_mizar_compiled.py`.
-Env: `.venv-gr00t`, `ANE_MODEL_DIR=/home/wwxq/Projects/models/pi05_libero_base`.
+Env: `.venv-gr00t`, `ANE_MODEL_DIR=<external-source>`.
 Config: `use_mizar_kernel=False` (matches the G8 "mizar_kernel OFF" request);
 attn auto-fell-back flash_attention_2 → sdpa (flash-attn not installed on sm_87).
 

@@ -97,10 +97,10 @@ fresh Thor measurement.
 | Python | `3.12.3`, pinned Wall-X venv |
 | Torch / CUDA | `2.12.0+cu130` / `13.0` |
 | GPU / lease | NVIDIA Thor, SM110, BF16 supported, `CUDA_VISIBLE_DEVICES=0` |
-| shared lock | `/home/wwxq/Projects/users/wangxiaojian/shared/thor-gpu.lock`, device 66305 inode 31487090 |
+| shared lock | `<external-source>`, device 66305 inode 31487090 |
 | foreign compute census | none; only Xorg and gnome-shell type-G processes |
 | Wall-X HEAD | `35831a3071ca837b10dcdd568aa9d0d2961a1546` |
-| imported Wall-X | `/home/wwxq/Projects/users/caozhisen/wall-x/wall_x/__init__.py` |
+| imported Wall-X | `<external-source>/wall_x/__init__.py` |
 | runtime closure SHA-256 | `0731546e4b1fa34a765da5791cf96efb24ca3493124e21629fa592b1c7d6e082` |
 | checkpoint revision | `b7dc23a82dbf70a65859c9fdd596703234597028` |
 | model SHA-256 | `37f8f327d3f9c27f056ed078db43c0e39b8caf3df0dc0163cdb8cf92c167968a` |
