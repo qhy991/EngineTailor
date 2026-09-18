@@ -31,7 +31,7 @@ For contrast: the retired free-running token-identity check scored the
 *correct* baseline only ~14% on this decode — it measured trajectory-lock,
 not correctness (see PHILOSOPHY, non-negotiables).
 
-Negative control: `python -m omoe.gate --negative-control` wraps the
+Negative control: `python -m omoe.models.qwen3.gate --negative-control` wraps the
 graph path with a key_pos off-by-one (mask hides the current token — the same
 bug class as the is_causal bug caught during development) and passes iff the
 gate REJECTS it. Re-run it after any change to the gate itself.
@@ -46,7 +46,7 @@ the gate at 256 and on a second prompt before merging.
 ## 1c. Gate calibration — Qwen3.5-2B / RTX 5070 Laptop (measured 2026-07-17)
 
 Hybrid Gated-DeltaNet + full-attention model; acceptance authority is
-`python -m omoe.gate_qwen35` (not `gate.py`). Graph `max_len` floored at
+`python -m omoe.models.qwen35.gate` (not `gate.py`). Graph `max_len` floored at
 **1040** so split-K flash-decode exercises empty trailing splits (`m_i=-inf`
 path); see `omoe/ops/attn_decode.py`.
 
@@ -175,7 +175,7 @@ Default on a FlashInfer-capable box: fused rmsnorm + fused add+rmsnorm (B200 D1/
 
 ## 5. B200 checklist (2026-07-12) — DONE
 
-1. ✅ `python -m omoe.gate` — baseline **18.14 ms/tok**, top-1 128/128=100%.
+1. ✅ `python -m omoe.models.qwen3.gate` — baseline **18.14 ms/tok**, top-1 128/128=100%.
 2. ✅ `--negative-control` — **CONTROL PASS**.
 3. ⚠️ `--strict` — **PASSED** (bit-exact bare path; see §1 re-attribution).
 4. ✅ A/B self-test bit-exact PASS.
@@ -185,9 +185,9 @@ Default on a FlashInfer-capable box: fused rmsnorm + fused add+rmsnorm (B200 D1/
 
 ## 6. Next-session checklist
 
-1. Re-run `python -m omoe.gate` after any dependency bump; paste manifest.
-2. `python -m omoe.gate --negative-control` — must print CONTROL PASS.
-3. Try FlashInfer graph path: `ANE_ATTN_BACKEND=flashinfer ANE_NORM_BACKEND=flashinfer python -m omoe.gate 128`.
+1. Re-run `python -m omoe.models.qwen3.gate` after any dependency bump; paste manifest.
+2. `python -m omoe.models.qwen3.gate --negative-control` — must print CONTROL PASS.
+3. Try FlashInfer graph path: `ANE_ATTN_BACKEND=flashinfer ANE_NORM_BACKEND=flashinfer python -m omoe.models.qwen3.gate 128`.
 4. After any latency change: `scripts/bench_progress.sh --omoe-only` (or full) and
    confirm a new row in [PROGRESS.md](PROGRESS.md).
 5. Dispatch `tasks/qwen3-4b-b300-mixed.md` through `orchestrate/spawn.sh`.

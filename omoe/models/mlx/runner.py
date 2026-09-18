@@ -400,7 +400,7 @@ def _variant_cached_norm_rope_gate_up() -> _VariantSpec:
     (external arm) and installing them directly (this arm) compute the same
     values.  Exists so the accepted default is *native*: an external variant
     name carries ``external_candidate_provenance``, which
-    ``omoe.bench_mlx_product_ab`` rejects on arm A by design."""
+    ``omoe.models.mlx.bench_product_ab`` rejects on arm A by design."""
 
     return _VariantSpec(
         oracle_rmsnorm=True,
@@ -433,7 +433,7 @@ def _variant_cached_norm_rope_gate_up_compiled() -> _VariantSpec:
     convicted.  Disclosed accepted cost: peak MLX memory +~163 MiB from the
     compiled graph.  Exists so the accepted default is *native*: an external
     variant name carries ``external_candidate_provenance``, which
-    ``omoe.bench_mlx_product_ab`` rejects on arm A by design."""
+    ``omoe.models.mlx.bench_product_ab`` rejects on arm A by design."""
 
     return _VariantSpec(
         oracle_rmsnorm=True,
@@ -474,8 +474,8 @@ def _variant_cached_norm_rope_gate_up_compiled_w8_scoped() -> _VariantSpec:
     +115.61 MB from holding both weight sets, which ``6890405`` converts from a
     STOP into an owner allowance.  Exists so the accepted default is *native*:
     an external variant name carries ``external_candidate_provenance`` and a
-    static ``external_candidate`` manifest block, which ``omoe.bench_mlx_product``
-    requires to be a dict and ``omoe.bench_mlx_product_ab`` requires to be
+    static ``external_candidate`` manifest block, which ``omoe.models.mlx.bench_product``
+    requires to be a dict and ``omoe.models.mlx.bench_product_ab`` requires to be
     absent on arm A -- a contradiction that blocked the product A/B for every
     MLX candidate while the default was carried by the staging protocol."""
 
@@ -516,7 +516,7 @@ def _variant_cached_norm_rope_gate_up_compiled_w8_scoped_lmhead() -> _VariantSpe
     wall-token anchor by -22.08%, gate 127/128 and sequential B4 64/64 --
     strictly better than the scoped lane it extends (126/128, 63/64).  Exists so
     the accepted default is *native*: an external variant name carries
-    ``external_candidate_provenance``, which ``omoe.bench_mlx_product_ab``
+    ``external_candidate_provenance``, which ``omoe.models.mlx.bench_product_ab``
     rejects on arm A by design."""
 
     return _VariantSpec(

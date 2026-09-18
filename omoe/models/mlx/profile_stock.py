@@ -1,6 +1,6 @@
 """Bounded diagnostic for the stock ``mlx_lm.generate_step`` product path.
 
-The authoritative denominator remains :mod:`omoe.bench_mlx_stock`.  Its v2
+The authoritative denominator remains :mod:`omoe.models.mlx.bench_stock`.  Its v2
 record drains the real ``mlx_lm.generate.generation_stream`` at both request
 boundaries.  This module consumes that exact-stream record and runs one
 separately labelled, perturbative diagnostic set using the same public

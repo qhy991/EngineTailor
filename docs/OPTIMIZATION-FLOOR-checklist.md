@@ -30,7 +30,7 @@ Related: `docs/TIP-SCOREBOARD-qwen3-4b-b200.md`, `docs/OPTIMIZATION-LEDGER-qwen3
 | # | Rule | Why (Qwen3-4B evidence) |
 |---|---|---|
 | G1 | Never edit oracle / judges (`forward` reference, harness, gate semantics) | Acceptance authority; edited oracle self-passes |
-| G2 | Accept wins **only** on `python -m omoe.gate` → GATE PASS (top-1 ≥98%) | Op microbench green ≠ e2e; free-running bit-exact falsely rejects faithful fusions |
+| G2 | Accept wins **only** on `python -m omoe.models.qwen3.gate` → GATE PASS (top-1 ≥98%) | Op microbench green ≠ e2e; free-running bit-exact falsely rejects faithful fusions |
 | G3 | Same-session A/B for latency claims; warm CUDA graphs before timing | Capture/first-run pollutes medians; cross-day drift ±0.5–1 ms |
 | G4 | Distinct prompts for batched decode vs SGLang `one_batch` | Identical-batch fastpath is not a fair anchor |
 | G5 | Keep REJECTED/STOP variants with VERDICT; write EXPERIENCE one-liner | Re-score when gate/preconditions flip (FI rmsnorm story) |
@@ -66,7 +66,7 @@ After any ENABLE, Manager must dispatch a consumer TASK (or explicitly park with
 | 0.1a | **Vendor probe (explicit):** `python scripts/probe_vendor_env.py --require --out runs/<campaign>/vendor-env.md` | tip-critical packages present; A/B/C tiers recorded |
 | 0.1b | Shared-env rule: **no** in-worker `pip install` / upgrade of tip packages; missing deps → escalate & fix the pinned env offline | probe green or human escalate |
 | 0.1c | Vendor deepen surface: edit **`vendor/`** (or documented editable pin) only — never mutate stock `site-packages`; see `docs/library-source-fusion.md` | policy echoed in PLAN / OBJECTIVE |
-| 0.2 | Run `python -m omoe.gate` (+ negative control must convict) | GATE PASS + CONTROL PASS |
+| 0.2 | Run `python -m omoe.models.qwen3.gate` (+ negative control must convict) | GATE PASS + CONTROL PASS |
 | 0.3 | Record B=1 decode ms/tok + short prefill | numbers in campaign baseline file |
 | 0.4 | Same-day SGLang (and optional vLLM) one_batch anchors | bf16 + fp8 if claiming quant |
 | 0.5 | Confirm teacher-forced top-1 gate (not free-running bit-exact) | documented in PLAN |

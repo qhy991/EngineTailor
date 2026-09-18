@@ -53,7 +53,7 @@ a razor edge a *faithful* change can still fail:
 **Do this first**, and record it in `RESULT.md`:
 
 ```bash
-python -m omoe.gate 128
+python -m omoe.models.qwen3.gate 128
 ```
 
 If tip margin is `<=3` tokens, prefer a **scope-narrowing** lever over a global
@@ -65,8 +65,8 @@ A narrower change spends less of a margin you do not have.
 ## 2. Run the authority
 
 ```bash
-python -m omoe.gate [n_tokens] [--strict] [--negative-control]
-python -m omoe.gate 128 --fp8-baseline-attr=_candidate_flag   # new FP8 impl
+python -m omoe.models.qwen3.gate [n_tokens] [--strict] [--negative-control]
+python -m omoe.models.qwen3.gate 128 --fp8-baseline-attr=_candidate_flag   # new FP8 impl
 ```
 
 One command, one model load. Stages:
@@ -83,8 +83,8 @@ One command, one model load. Stages:
 | 5 | timing, median of 5 — **measurement, not a verdict** |
 
 PASS = every correctness stage green; exit 0 iff PASS. Other targets have their
-own registered authority (`omoe.gate_qwen35`, `omoe.gate_oasis`,
-`omoe.gate_pi05`, …) — use the one its cell registers, never `omoe.gate` by
+own registered authority (`omoe.models.qwen35.gate`, `omoe.models.oasis.gate`,
+`omoe.models.pi05.gate`, …) — use the one its cell registers, never `omoe.models.qwen3.gate` by
 habit.
 
 **Teacher-forced, not free-running.** Both paths are driven by the *same*
@@ -123,7 +123,7 @@ the new bar must still convict the negative control — and lands in
 `docs/CALIBRATION.md` with its date. Write the proposal, record the STOP, stop.
 
 ```bash
-python -m omoe.gate --negative-control    # must print CONTROL PASS
+python -m omoe.models.qwen3.gate --negative-control    # must print CONTROL PASS
 ```
 
 Re-run that after **any** change to the gate itself. A gate that no longer
@@ -146,7 +146,7 @@ narrow this. For a win that looks too good, or one that touches a path the
 distinct-prompt stages do not exercise:
 
 ```bash
-python -m omoe.gate 256      # bar now tolerates 5 of 256
+python -m omoe.models.qwen3.gate 256      # bar now tolerates 5 of 256
 ```
 
 …and re-run on a second prompt before merging. Cheap relative to a false merge.

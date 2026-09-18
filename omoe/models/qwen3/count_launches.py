@@ -1,7 +1,7 @@
 """Count CUDA kernel launches inside ONE `forward_static` decode step — the
 work that gets captured into the decode CUDA graph.
 
-    python -m omoe.count_launches [n_prefill]
+    python -m omoe.models.qwen3.count_launches [n_prefill]
 
 `profile.py` counts launches on the EAGER `forward` path; the launch-count task
 optimizes `forward_static` (the graph body), so we need to count THAT. We run

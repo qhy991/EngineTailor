@@ -624,8 +624,8 @@ This table is the stable shape-by-shape ledger for optimization progress. Rows a
 
 ## Checklist (after each omoe update)
 
-- [ ] `python -m omoe.gate 128` PASS on the candidate config
-- [ ] `python -m omoe.gate --negative-control` → CONTROL PASS
+- [ ] `python -m omoe.models.qwen3.gate 128` PASS on the candidate config
+- [ ] `python -m omoe.models.qwen3.gate --negative-control` → CONTROL PASS
 - [ ] `scripts/bench_progress.sh --omoe-only` (or full) appended a row
 - [ ] `scripts/bench_progress.sh --matrix` for shape-sensitive claims
 - [ ] Latest snapshot shows ms/tok vs SGLang/vLLM (target: close the gap)

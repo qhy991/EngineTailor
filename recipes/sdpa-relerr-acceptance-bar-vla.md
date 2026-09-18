@@ -23,7 +23,7 @@ cleanly can still be rejected on numerics.
 **Mechanism.** For a token model the gate is teacher-forced top-1 (≥98%): a
 faithful kernel's 1-ULP argmax flip is one isolated step, so bf16 fast attention
 passes. For a continuous-output model the gate is an *absolute* rel-err bar
-(here `omoe.gate_pi05`) on the final vector. bf16 mem-efficient SDPA is a
+(here `omoe.models.pi05.gate`) on the final vector. bf16 mem-efficient SDPA is a
 legitimate faithful reordering, but its ~2e-3 per-call drift **amplifies through
 the pipeline** (an 18-layer prefix feeding 10 flow-matching steps × 18 expert
 layers) to ~4-6e-3 e2e. A tight 1e-3 bar rejects the whole lever; a bar at the

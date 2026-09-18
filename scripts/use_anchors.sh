@@ -32,7 +32,7 @@ Unified bench (same TTFT / decode_tok_s / wall_tok_s schema):
 
 Smoke:
   ollama run qwen3.5:2b-bf16
-  conda activate ane && python -m omoe.run_qwen35 "What is the capital of France?" 32
+  conda activate ane && python -m omoe.models.qwen35.run "What is the capital of France?" 32
   conda activate ane-anchors && export VLLM_WSL2_ENABLE_PIN_MEMORY=1
   python scratch/smoke_anchors.py vllm --quantization none
   python scratch/smoke_anchors.py sglang --quantization none

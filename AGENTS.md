@@ -142,7 +142,7 @@ Then read `TASK.md` for the evidence and option menu. Do exactly that.
    After GATE PASS, finish: write `RESULT.md`, commit, print `TASK-DONE` —
    do not stall in the TUI.
 4. **The end-to-end test is the acceptance authority — always, no exceptions.**
-   A win is accepted ONLY when `python -m omoe.gate` prints **GATE PASS**
+   A win is accepted ONLY when `python -m omoe.models.qwen3.gate` prints **GATE PASS**
    — one command, one model load: teacher-forced top-1 **≥98%**, the "Paris"
    probe, batched/prefix regression, and the metric timed as a median of 5.
    (The standalone judges — `bench_graph`, `run_qwen3`, `tour` — remain for
@@ -151,7 +151,7 @@ Then read `TASK.md` for the evidence and option menu. Do exactly that.
    numbers in `RESULT.md` — an accepted optimization without its e2e
    performance written to markdown does not count.
    For a new FP8 implementation, also run the precision-matched dual gate:
-   `ANE_PREFILL_GEMM=fp8 python -m omoe.gate 128
+   `ANE_PREFILL_GEMM=fp8 python -m omoe.models.qwen3.gate 128
    --fp8-baseline-attr=<boolean_candidate_attr>`. It compares candidate-on
    against the accepted FP8 path (candidate-off) under identical BF16-oracle
    teacher forcing, while retaining a BF16 quality floor and relative-drop

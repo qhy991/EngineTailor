@@ -77,8 +77,8 @@ them no longer exists and the numbers are **not reproducible** as of 2026-07-13.
 
 **omoe** (`ane` env, from repo root):
 ```bash
-python -m omoe.gate 128                # acceptance gate: top-1 + regressions + B=1 decode timing
-python -m omoe.bench_matrix --batch 1,16,64 --shape 64:256,2048:64 --prefill-len 64,128,256,2048
+python -m omoe.models.qwen3.gate 128                # acceptance gate: top-1 + regressions + B=1 decode timing
+python -m omoe.models.qwen3.bench_matrix --batch 1,16,64 --shape 64:256,2048:64 --prefill-len 64,128,256,2048
 scripts/bench_progress.sh --matrix     # append multi-shape omoe + anchor rows to progress
 ```
 Decode metric = CUDA-graph replay, median of 5. Correctness = teacher-forced
@@ -141,10 +141,10 @@ SGLang). The historical row leads on none.
 | high-batch throughput (B=64) | ✅ (mini-SGLang missing) |
 | prefill / TTFT | ⚠ partial (vLLM missing) |
 | **latency–throughput curve** (B∈{1,4,16,32,64,128,256}) | ❌ anchors only at 1 & 64 |
-| **long context** (in∈{1k,2k,4k}, decode w/ long KV) | ⚠ partial: `python -m omoe.bench_pp_tg` covers PP + TG@depth at **3k/5k/8k** for omoe (+ optional SGLang); >8k not in default task |
+| **long context** (in∈{1k,2k,4k}, decode w/ long KV) | ⚠ partial: `python -m omoe.models.qwen3.bench_pp_tg` covers PP + TG@depth at **3k/5k/8k** for omoe (+ optional SGLang); >8k not in default task |
 | output-length variation | ❌ (only 256) |
 | **cross-engine correctness** | ❌ |
-| real serving (variable concurrency, TTFT+ITL @ latency SLA) | ⚠ partial: single-stream real prompt via `python -m omoe.bench_serving_metrics` (War and Peace → 1000-word article); no concurrency SLA yet |
+| real serving (variable concurrency, TTFT+ITL @ latency SLA) | ⚠ partial: single-stream real prompt via `python -m omoe.models.qwen3.bench_serving_metrics` (War and Peace → 1000-word article); no concurrency SLA yet |
 | Mini-SGLang (any scenario) | ❌ not installed |
 
 **Assessment:** the suite covers **2 of ~6 primary evaluation dimensions** well
@@ -164,8 +164,8 @@ sufficient** for a rigorous external claim.
 ```bash
 # omoe (ane)
 conda activate ane
-python -m omoe.gate 128
-python -m omoe.bench_matrix --batch 1,16,64 --shape 64:256,2048:64 --prefill-len 64,128,256,2048
+python -m omoe.models.qwen3.gate 128
+python -m omoe.models.qwen3.bench_matrix --batch 1,16,64 --shape 64:256,2048:64 --prefill-len 64,128,256,2048
 scripts/bench_progress.sh --matrix
 
 # anchors (ane-anchors) — ninja must be on PATH

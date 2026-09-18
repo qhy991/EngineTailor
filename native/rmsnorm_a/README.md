@@ -71,7 +71,7 @@ prebuilt `.so` + cubin are the shipped native surface.
 ## Enable / rollback
 
 ```
-OMOE_RMSNORM_NATIVE_A=1 python -m omoe.gate 128     # route the batched-prefill add-RMSNorm through native
+OMOE_RMSNORM_NATIVE_A=1 python -m omoe.models.qwen3.gate 128     # route the batched-prefill add-RMSNorm through native
 ```
 Flag OFF (default), or the `.so` absent, or a non-bf16 / non-contiguous / arch
 mismatch → the seam falls back byte-for-byte to the existing SGL AOT/JIT / FlashInfer

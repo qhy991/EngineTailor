@@ -28,7 +28,7 @@ from omoe.quantization import load_quality_contract, load_quant_artifact
 
 CONTRACT_VERSION = 3
 SUPPORTED_CONTRACT_VERSIONS = {1, 2, 3}
-# A gate module is either substrate-level (``omoe.gate*``) or the gate of one
+# A gate module is either substrate-level (``omoe.models.qwen3.gate*``) or the gate of one
 # model lane (``omoe.models.<lane>.gate*``). Nothing deeper qualifies, so a
 # gate still cannot be reached through an arbitrary import chain.
 _MODULE_RE = re.compile(

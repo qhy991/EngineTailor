@@ -10,7 +10,7 @@ Vision-Language-Action model: SigLIP-400M vision + Gemma-2B language (PaliGemma,
 the **V**+**L** prefix) feeding a Gemma-300M action expert that runs
 flow-matching denoising (the **A** stage) to emit a chunk of continuous robot
 actions. This file is the frozen eager ORACLE — the obviously-correct reference
-`forward` the Pi05 gate (`omoe.gate_pi05`) trusts. Never optimize it.
+`forward` the Pi05 gate (`omoe.models.pi05.gate`) trusts. Never optimize it.
 
 Design (mirrors `model_llama.py`'s "thin, legible vertical slice" intent):
 
@@ -182,7 +182,7 @@ def _candidate_attn_impl():
     so SDPA dispatches to the **mem-efficient** backend — measured ~4.8x
     (prefill) / ~3.5x (denoise) faster than the eager fp32 math per attention
     call (scratch/probe_sdpa_backends.py). Owner-accepted: sdpa-both clears
-    `omoe.gate_pi05` at AGREE_RELERR_BAR=8e-3 (owner 2026-07-24; SDPA class
+    `omoe.models.pi05.gate` at AGREE_RELERR_BAR=8e-3 (owner 2026-07-24; SDPA class
     ~4.4e-3, compiled-A fusion class ~7.8e-3) and wins
     −42.8 ms / 4.8% vs the eager tip — see RESULT.md.
     """

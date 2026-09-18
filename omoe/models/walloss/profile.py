@@ -7,7 +7,7 @@ launched them by correlation id.
 
 Usage:
 
-    python -m omoe.profile_walloss
+    python -m omoe.models.walloss.profile
 """
 
 from __future__ import annotations

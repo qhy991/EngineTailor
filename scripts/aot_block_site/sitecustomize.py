@@ -4,7 +4,7 @@ Put this directory (``scripts/aot_block_site``) on ``PYTHONPATH`` and set
 ``OMOE_AOT_BLOCK=1`` to make ``python`` install the Phase-1 isolated-execution
 block harness (``scripts/aot_block_env.install``) at interpreter startup — before
 anything imports the runtime-JIT toolchain. This is how the serve-proof boots
-``omoe.serve_openai`` / ``omoe.gate`` under the block: the child inherits
+``omoe.serve_openai`` / ``omoe.models.qwen3.gate`` under the block: the child inherits
 ``PYTHONPATH`` + ``OMOE_AOT_BLOCK`` and blocks itself.
 
 Set ``OMOE_AOT_BLOCK_TVMFFI=1`` as well for the *full* scope (also block

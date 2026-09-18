@@ -33,7 +33,7 @@ finding, not a failure.
 
 VERDICT (STOP: host_contention -- kept for re-scoring)
 ------------------------------------------------------
-The mechanism is correct and installed: ``omoe.gate_mlx --candidate-variant
+The mechanism is correct and installed: ``omoe.models.mlx.gate --candidate-variant
 fusion`` PASSed with counts *identical* to accepted-public (teacher-forced
 126/128, sequential B4 63/64, split-prefill 2/2, Paris) and the negative control
 was convicted (0/128, 0/64) -- bit-exact at the gate.  On the synchronized

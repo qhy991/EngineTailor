@@ -114,7 +114,7 @@ from __future__ import annotations
 
 import os
 
-# Kill switch.  `graph` is the variant `omoe.gate_oasis` adjudicates, so the
+# Kill switch.  `graph` is the variant `omoe.models.oasis.gate` adjudicates, so the
 # layer is ON by default there to be adjudicated at all; `OMOE_OASIS_CONTEXT=0`
 # (or the `graph_nocontext` variant) restores the previous tip exactly, which is
 # what the paired A/B measures against.
@@ -175,7 +175,7 @@ KWT_ENV = "OMOE_OASIS_KWT"
 # answer, the copy would be dead work and the "ceiling" would be meaningless.
 #
 #   OMOE_OASIS_KWT=0 OMOE_OASIS_KWT_ABLATE=1 \
-#     python -m omoe.gate_oasis 40 --variant=graph_velide
+#     python -m omoe.models.oasis.gate 40 --variant=graph_velide
 #   -> GATE FAIL, rel-L2 4.319e-01, 6,016,863/27,648,000 decoded bytes differ
 #
 # Note the `--variant=` EQUALS form.  `gate_oasis` parses only that; the space

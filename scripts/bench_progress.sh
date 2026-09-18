@@ -199,7 +199,7 @@ if [[ "$DO_OMOE" -eq 1 ]]; then
     # Clear backend env then apply overrides via env KEY=VAL ...
     set +e
     env -u ANE_ATTN_BACKEND -u ANE_NORM_BACKEND "$@" \
-      python -m omoe.gate "$GATE_N" 2>&1 | tee "$logfile"
+      python -m omoe.models.qwen3.gate "$GATE_N" 2>&1 | tee "$logfile"
     local rc=${PIPESTATUS[0]}
     set -e
     local row
@@ -218,7 +218,7 @@ if [[ "$DO_OMOE" -eq 1 ]]; then
       --prefill-len "$PREFILL_LENS" --repeats "$REPEATS" --warmup "$WARMUP" --json)
     if [[ "$MATRIX_DECODE" -eq 0 ]]; then _MATRIX_ARGS+=(--prefill-only); fi
     if [[ "$MATRIX_PREFILL" -eq 0 ]]; then _MATRIX_ARGS+=(--decode-only); fi
-    python -m omoe.bench_matrix "${_MATRIX_ARGS[@]}" 2>&1 | tee "$logfile"
+    python -m omoe.models.qwen3.bench_matrix "${_MATRIX_ARGS[@]}" 2>&1 | tee "$logfile"
     rc=${PIPESTATUS[0]}
     set -e
     rows="$(python3 "$RECORD" parse-matrix < "$logfile")"

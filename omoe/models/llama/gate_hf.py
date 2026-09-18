@@ -5,10 +5,10 @@ the canonical Transformers implementation, records one teacher-forced greedy
 trajectory, releases it, and requires both omoe's slow oracle and its current
 candidate to agree on at least 98% of steps.
 
-    python -m omoe.gate_llama_hf 128
+    python -m omoe.models.llama.gate_hf 128
 
 Run this when introducing or intentionally revising the Llama oracle.  Ordinary
-kernel tasks continue to use python -m omoe.gate_llama.
+kernel tasks continue to use python -m omoe.models.llama.gate.
 """
 
 from __future__ import annotations

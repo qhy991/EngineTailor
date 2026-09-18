@@ -1,6 +1,6 @@
 """Where does decode time actually go? Profile Qwen3-4B, don't guess.
 
-    python -m omoe.profile [n_tokens]
+    python -m omoe.models.qwen3.profile [n_tokens]
 
 Two measurements, because they answer two different questions:
 

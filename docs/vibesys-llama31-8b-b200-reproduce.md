@@ -64,7 +64,7 @@ median agg tok/s (median of 5, warmup discarded), all arms accuracy PASS / 0 fai
 - `omoe/SGLang = 0.679` reproduces the campaign scoreboard anchor `0.677`
   (`runs/llama31-b200-serve-postattn-scoreboard/`), validating the session
   despite host contention (~10–12% absolute depression this window).
-- `omoe.gate_llama 128` on the unmodified tip: GATE PASS (top-1 99.2%).
+- `omoe.models.llama.gate 128` on the unmodified tip: GATE PASS (top-1 99.2%).
 
 HW caveat: VibeServe/VibeSys paper Scenario A is H100; this is a fresh **B200
 bf16** reproduction of the VibeSys *serving stack*, not the paper's H100 metric.

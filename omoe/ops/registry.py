@@ -4,7 +4,7 @@ An ``Op`` owns its reference and variant portfolio.  This module owns the two
 cross-op concerns: which Ops participate in repository-wide scans, and the
 shapes used for the cheap CPU smoke pass versus the interactive demo.
 
-Keep new Ops in this one registry so ``omoe.smoke`` and ``omoe.demo`` cannot
+Keep new Ops in this one registry so ``omoe.smoke`` and ``omoe.models.qwen3.demo`` cannot
 silently drift into different inventories.
 """
 

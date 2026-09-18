@@ -93,7 +93,7 @@ def measure_batched(
     max_len = input_len + 8
     # One decoder reused across reps: warmup calls capture the (B,T) prefill
     # graph, timed reps replay it with fresh distinct prompts (the fair,
-    # warm-engine TTFT methodology used by omoe.time_prefill / SGLang one_batch).
+    # warm-engine TTFT methodology used by omoe.models.qwen3.time_prefill / SGLang one_batch).
     dec = BatchedGraphDecoder(model, batch, max_len)
     samples: list[float] = []
     proof = None

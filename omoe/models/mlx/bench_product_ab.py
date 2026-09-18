@@ -7,7 +7,7 @@ in one process, then driven serially through the same public
 
 This is performance evidence only. Teacher-forced agreement, Paris, batch and
 prefix regressions, and the negative control remain the independent
-``omoe.gate_mlx`` authority.
+``omoe.models.mlx.gate`` authority.
 """
 
 from __future__ import annotations
@@ -733,7 +733,7 @@ def build_machine_record(
         "limitations": [
             (
                 "This record is performance-only and cannot accept a candidate "
-                "without an independent omoe.gate_mlx PASS."
+                "without an independent omoe.models.mlx.gate PASS."
             ),
             (
                 "Both models coexist in one process, so unified-memory capacity "
@@ -766,7 +766,7 @@ def print_report(record: Mapping[str, Any]) -> None:
         "B-A="
         f"{comparison['candidate_minus_accepted_ms_per_token']:.6f} ms/token"
     )
-    print("correctness: separate omoe.gate_mlx verdict required")
+    print("correctness: separate omoe.models.mlx.gate verdict required")
     print("BENCHMARK_JSON " + json.dumps(record, sort_keys=True, default=str))
 
 

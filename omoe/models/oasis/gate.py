@@ -1,6 +1,6 @@
 """Acceptance gate for Oasis-500M — one command, one model load.
 
-    python -m omoe.gate_oasis [n_frames] [--negative-control] [--variant graph]
+    python -m omoe.models.oasis.gate [n_frames] [--negative-control] [--variant graph]
 
 Oasis emits latent video frames, not tokens, so teacher-forced top-1 does not
 apply.  This gate uses the repo's continuous-output comparison (relative L2 +
@@ -291,7 +291,7 @@ def main():
         print(f"  [{index}] {'PASS' if ok else 'FAIL'}  {description}")
     print(f"\n  candidate rollout {statistics.median(samples):7.2f} ms/frame "
           f"(median of {TIMING_REPEATS}, whole-rollout incl. ramp — "
-          f"omoe.bench_oasis owns the metric)")
+          f"omoe.models.oasis.bench owns the metric)")
 
     all_ok = all(ok for ok, _ in results.values())
     print("=" * 72)

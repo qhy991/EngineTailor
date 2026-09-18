@@ -18,7 +18,7 @@ its own AOT-compiled kernels.
 - Build-time dependencies and deployment-time dependencies are separate
   inventories.  Removing a package from the lock without proving isolated
   execution is not progress.
-- Every removal has a rollback seam and must pass `python -m omoe.gate 128`
+- Every removal has a rollback seam and must pass `python -m omoe.models.qwen3.gate 128`
   plus its negative control.
 - A performance regression greater than 1% on the fixed c16/BF16 target blocks
   default-on adoption unless the owner has explicitly traded speed for size.

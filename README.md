@@ -169,7 +169,7 @@ The unit of optimization is a self-contained **`Op`** (`omoe/harness.py`):
 - **check / bench** — verify against the reference / measure speed.
 
 Optimizing attention means: open `omoe/ops/attention.py`, add a variant, run
-`python -m omoe.demo`. Green + speedup > 1.00× answers both questions every
+`python -m omoe.models.qwen3.demo`. Green + speedup > 1.00× answers both questions every
 kernel change must answer — in seconds, on one GPU, with no cluster.
 
 ### The branch-scoped split
@@ -183,7 +183,7 @@ tip permits its bounded delta to enter `main`, followed by publication of the
 strict `target/*` runtime closure.
 
 The oracle, harness, and acceptance gate are protected infrastructure and are
-never optimization surfaces. The gate (`python -m omoe.gate`) is one command,
+never optimization surfaces. The gate (`python -m omoe.models.qwen3.gate`) is one command,
 one model load: teacher-forced top-1 ≥98% vs. the reference trajectory, a
 semantic probe ("Paris"), batched + prefix-cache regressions, and the target
 metric as a median of 5. The op-level harness is a fast *filter* for triaging
@@ -202,7 +202,7 @@ normalize model + hardware + workload         # one immutable target identity
 → reuse first (FlashInfer / sgl-kernel / Triton / torch backends)
 → custom code only where measured headroom remains
 → op-level report() as fast filter
-→ python -m omoe.gate  →  GATE PASS           # the only acceptance authority
+→ python -m omoe.models.qwen3.gate  →  GATE PASS           # the only acceptance authority
 → RESULT.md with before→after numbers         # wins AND rejects, with numbers
 ```
 
@@ -267,12 +267,12 @@ export ANE_MODEL_DIR=/path/to/models/Qwen3-4B   # every tool honors this
 
 ```bash
 python -m omoe.smoke      # CPU-only structural floor: imports + op shapes, ~seconds
-python -m omoe.demo       # op harness: auto cuda, else cpu (no model needed)
-python -m omoe.tour       # ★ the whole story, one command (loads the model once)
-python -m omoe.gate       # THE acceptance gate: all judges, one model load
+python -m omoe.models.qwen3.demo       # op harness: auto cuda, else cpu (no model needed)
+python -m omoe.models.qwen3.tour       # ★ the whole story, one command (loads the model once)
+python -m omoe.models.qwen3.gate       # THE acceptance gate: all judges, one model load
 ```
 
-If `omoe.gate` prints **GATE PASS**, your box reproduces the trusted baseline
+If `omoe.models.qwen3.gate` prints **GATE PASS**, your box reproduces the trusted baseline
 and you are ready to optimize.
 
 ---
@@ -280,20 +280,20 @@ and you are ready to optimize.
 ## Running the engine
 
 ```bash
-python -m omoe.run_qwen3 "What is the capital of France? /no_think"
+python -m omoe.models.qwen3.run "What is the capital of France? /no_think"
 # assistant> The capital of France is Paris.
 
-python -m omoe.run_qwen3 "..." 200 graph     # optimized CUDA-graph path (~50 tok/s)
-python -m omoe.run_qwen3 "..." 200 eager     # de-optimized reference (~3 tok/s)
+python -m omoe.models.qwen3.run "..." 200 graph     # optimized CUDA-graph path (~50 tok/s)
+python -m omoe.models.qwen3.run "..." 200 eager     # de-optimized reference (~3 tok/s)
 
-python -m omoe.profile                        # where is the time?
-python -m omoe.bench_pp_tg --depths 4096,8192 # llama-bench-style PP/TG matrix
-python -m omoe.bench_serving_metrics          # TTFT / TPOT / gen TPS on a fixed prompt
+python -m omoe.models.qwen3.profile                        # where is the time?
+python -m omoe.models.qwen3.bench_pp_tg --depths 4096,8192 # llama-bench-style PP/TG matrix
+python -m omoe.models.qwen3.bench_serving_metrics          # TTFT / TPOT / gen TPS on a fixed prompt
 python webui/server.py                        # optimization-curve browser at :8765
 ```
 
-Model-specific gates exist per target (`omoe.gate`, `omoe.gate_qwen35`,
-`omoe.gate_llama`, `omoe.gate_pi05`, `omoe.gate_walloss`, `omoe.gate_mlx`).
+Model-specific gates exist per target (`omoe.models.qwen3.gate`, `omoe.models.qwen35.gate`,
+`omoe.models.llama.gate`, `omoe.models.pi05.gate`, `omoe.models.walloss.gate`, `omoe.models.mlx.gate`).
 After any latency change on an anchored target, record it next to the
 production engines:
 
@@ -806,7 +806,7 @@ The repo is built so a claim is never just a number in a README:
   `scripts/bench_progress.sh`; the append-only ledger is
   [docs/progress.jsonl](docs/progress.jsonl).
 - **To reproduce a headline cell**: install (above) → `export ANE_MODEL_DIR`
-  → `python -m omoe.gate` (must PASS) → run the cell's benchmark from its tip
+  → `python -m omoe.models.qwen3.gate` (must PASS) → run the cell's benchmark from its tip
   scoreboard in [docs/](docs/README.md), which pins the exact command, tip SHA,
   and kill-switch env vars for every claimed number.
 

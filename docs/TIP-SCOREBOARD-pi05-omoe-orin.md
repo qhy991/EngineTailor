@@ -104,7 +104,7 @@ export ANE_PI05_FUSED_A=1           # AdaRMSNorm+RoPE fused Triton；kill: =0
 export ANE_PI05_FUSED_A2=1          # residual FMA + KV-cat；kill: =0
 ```
 
-Gate: `omoe.gate_pi05` @ **8e-3** — fused tip relerr **3.906e-3** PASS
+Gate: `omoe.models.pi05.gate` @ **8e-3** — fused tip relerr **3.906e-3** PASS
 (`runs/pi05-omoe-orin-fused-a-expert-runner/evidence/gate_final.log`).
 
 ## Optimization ladder (merged, before→after)

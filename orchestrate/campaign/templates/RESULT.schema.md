@@ -24,7 +24,7 @@ sla_target:                                # optional numeric absolute SLA
 cell: 2                                     # campaign cell 1|2|3|4 (METRIC-CONTRACT §2)
 metric_level: L1                            # L1|L2|L3 ladder rung this RESULT reports
 gate_stage1: 126/128                        # teacher-forced top-1 count (the razor)
-gate_module: omoe.gate                      # model-specific acceptance authority
+gate_module: omoe.models.qwen3.gate                      # model-specific acceptance authority
 precision: bf16                             # bf16 | fp8
 fp8_baseline_attr:                          # required for precision=fp8 dual gate
 recipe_outcomes: recipe-a=HELD;recipe-b=DID_NOT_HOLD

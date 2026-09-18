@@ -1,7 +1,7 @@
 """Per-operator bottleneck profiler -- which op to optimize next, and how far it is
 from its roofline. The deeper sibling of `profile.py`.
 
-    python -m omoe.profile_ops [--regime decode|prefill|both]
+    python -m omoe.models.qwen3.profile_ops [--regime decode|prefill|both]
                                       [--prefill-len N] [--emit-task] [--calibrate]
                                       [--peak-tflops T] [--device-spec P] [--out DIR]
 

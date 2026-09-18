@@ -115,7 +115,7 @@ _GRAPH_NOTE_ADDENDUM = """
     Pointwise layer (this branch): `graph` is `const_tables` + the `pointwise`
     layer + CUDA graph replay.  The ramp (i < max_frames - 1) falls back to the
     eager (const_tables + pointwise) path.  The layer is ON by default here
-    because `omoe.gate_oasis` adjudicates this variant and nothing else;
+    because `omoe.models.oasis.gate` adjudicates this variant and nothing else;
     `graph_base` (or `OMOE_OASIS_POINTWISE=0`) is the same graph without it and
     is the paired A/B baseline.
     """

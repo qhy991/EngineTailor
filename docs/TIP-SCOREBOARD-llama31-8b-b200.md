@@ -66,7 +66,7 @@ On exclusive GPU0, both 4k and 8k traces cover 16 post-warmup decode steps:
 The launch residence is the conservative static-graph ceiling used to unblock
 L1. It excludes memcpy and all synchronization residence and is still
 24.6–26.4% of trace wall. Independent owner verification on exclusive GPU2:
-guard PASS, smoke PASS, `omoe.gate_llama` 126/128, B=4 64/64, prefix and Paris
+guard PASS, smoke PASS, `omoe.models.llama.gate` 126/128, B=4 64/64, prefix and Paris
 PASS, negative controls convict. Full raw evidence:
 `runs/llama31-b200-tg-headroom-r2/RESULT.md`.
 
@@ -341,10 +341,10 @@ export ANE_MODEL_REPO=meta-llama/Llama-3.1-8B-Instruct
 export TMPDIR=$HOME/ane-data/tmp
 conda activate sglang
 
-python -m omoe.gate_llama_hf 128                  # oracle + candidate vs HF
-python -m omoe.gate_llama 128                     # B=1 + B=4 + prefix + Paris
-python -m omoe.gate_llama 128 --negative-control  # B=1 and B=4 must reject
-python -m omoe.bench_llama --pp 4096,8192 --tg 4096,8192 --decode 64 --path fast \
+python -m omoe.models.llama.gate_hf 128                  # oracle + candidate vs HF
+python -m omoe.models.llama.gate 128                     # B=1 + B=4 + prefix + Paris
+python -m omoe.models.llama.gate 128 --negative-control  # B=1 and B=4 must reject
+python -m omoe.models.llama.bench --pp 4096,8192 --tg 4096,8192 --decode 64 --path fast \
   --require-noise --json-out runs/llama31-8b-b200-recovery/bench-raw.json
 python measure_sglang.py --model "$ANE_MODEL_DIR" --batch 1 --input-len 4096 --output-len 64 --mem-fraction-static 0.8
 python measure_sglang.py --model "$ANE_MODEL_DIR" --batch 1 --input-len 8192 --output-len 64 --mem-fraction-static 0.8

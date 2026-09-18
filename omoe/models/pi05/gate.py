@@ -1,6 +1,6 @@
 """Acceptance gate for omoe π₀.₅ (Pi05) — one command, one model load.
 
-    python -m omoe.gate_pi05 [num_flow_steps] [--negative-control]
+    python -m omoe.models.pi05.gate [num_flow_steps] [--negative-control]
 
 Pi05 is a VLA with a continuous flow-matching action head, so teacher-forced
 token top-1 (the Qwen/Llama contract) does **not** apply. This gate implements

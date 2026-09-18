@@ -123,7 +123,7 @@ unload_stacks
 log "omoe tip (lm_head fp8 default)"
 unset ANE_QWEN35_DECODE_LM_HEAD || true
 flock "$LOCK_RTX" -c "
-  python -m omoe.bench_ollama_std --engine omoe --omoe-engine graph \
+  python -m omoe.models.llama.bench_ostd --engine omoe --omoe-engine graph \
     --depths 4096 --n-gen 128 --repeats 3 --warmup 1
 " 2>&1 | tee "$EVID/omoe_tip_${TS}.log"
 OMOE_TIP_JSON="$(parse_omoe_log "$EVID/omoe_tip_${TS}.log")"
@@ -133,7 +133,7 @@ log "omoe tip parsed: $OMOE_TIP_JSON"
 unload_stacks
 log "omoe bf16 lm_head"
 flock "$LOCK_RTX" -c "
-  ANE_QWEN35_DECODE_LM_HEAD=bf16 python -m omoe.bench_ollama_std --engine omoe --omoe-engine graph \
+  ANE_QWEN35_DECODE_LM_HEAD=bf16 python -m omoe.models.llama.bench_ostd --engine omoe --omoe-engine graph \
     --depths 4096 --n-gen 128 --repeats 3 --warmup 1
 " 2>&1 | tee "$EVID/omoe_bf16_${TS}.log"
 OMOE_BF16_JSON="$(parse_omoe_log "$EVID/omoe_bf16_${TS}.log")"
@@ -197,7 +197,7 @@ unload_stacks
 log "gate_qwen35 128"
 GATE_LOG="$EVID/gate_qwen35_128_${TS}.log"
 set +e
-flock "$LOCK_RTX" -c "python -m omoe.gate_qwen35 128" 2>&1 | tee "$GATE_LOG"
+flock "$LOCK_RTX" -c "python -m omoe.models.qwen35.gate 128" 2>&1 | tee "$GATE_LOG"
 GATE_RC=${PIPESTATUS[0]}
 set -e
 GATE_LINE="$(rg -n 'GATE|top-1|PASS|FAIL|[0-9]+/128' "$GATE_LOG" | tail -20 || true)"
@@ -206,7 +206,7 @@ unload_stacks
 log "gate negative control"
 NEG_LOG="$EVID/gate_qwen35_neg_${TS}.log"
 set +e
-flock "$LOCK_RTX" -c "python -m omoe.gate_qwen35 128 --negative-control" 2>&1 | tee "$NEG_LOG"
+flock "$LOCK_RTX" -c "python -m omoe.models.qwen35.gate 128 --negative-control" 2>&1 | tee "$NEG_LOG"
 NEG_RC=${PIPESTATUS[0]}
 set -e
 
@@ -309,7 +309,7 @@ lines = [
   "",
   "## Gate",
   "",
-  f"- `omoe.gate_qwen35 128` exit={gate_rc}",
+  f"- `omoe.models.qwen35.gate 128` exit={gate_rc}",
   f"- `--negative-control` exit={neg_rc}",
   "",
   "## Kill-switches (declared surfaces)",

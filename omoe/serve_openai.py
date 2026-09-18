@@ -7,7 +7,7 @@ same way they drive SGLang.
 
 Default path (Qwen3 and Llama when ``--capacity > 1``): **continuous batching**
 over ``BatchedGraphDecoder`` (capacity slots, mid-flight admit/retire — same
-design as ``omoe.scheduler``). Set ``--capacity 1`` or ``ANE_SERVE_CBATCH=0``
+design as ``omoe.models.qwen3.scheduler``). Set ``--capacity 1`` or ``ANE_SERVE_CBATCH=0``
 to force the serialized B=1 graph path.
 
 Usage::
@@ -354,7 +354,7 @@ class _Slot:
 class ContinuousBatchEngine:
     """HTTP-facing continuous batcher on top of BatchedGraphDecoder.
 
-    Same admit/retire loop as ``omoe.scheduler.Scheduler``, but each completed
+    Same admit/retire loop as ``omoe.models.qwen3.scheduler.Scheduler``, but each completed
     token is pushed to the request's queue for SSE streaming (instead of
     buffering until the whole batch drains).
     """

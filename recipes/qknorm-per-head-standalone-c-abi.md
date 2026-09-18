@@ -7,7 +7,7 @@ hardware:    sm_100 (B200), CUDA 13.2 nvcc/ptxas, driver 13.x
 regime:      both (per-(token,head) independent; decode N=1..64 + batched-prefill N<=8192)
 verdict:     CONDITIONAL
 effect:      Δ≈0 latency (env-gated OFF default; flag-ON separate-path decode within noise of the 2.79 ms/tok flag-OFF gate baseline); durable second torch-free operator + stable C ABI; per-op <=2 bf16 ULP vs the per-head oracle (worst 3.125e-2 @ N=8192; 0.0 at N<=16)
-evidence:    ANE_QK_BACKEND=separate OMOE_QKNORM_NATIVE=1 omoe.gate 128 PASS (8/8 stages >=99.2%), neg-control PASS, guard PASS; runs/qwen3-b200-ne-qknorm-standalone
+evidence:    ANE_QK_BACKEND=separate OMOE_QKNORM_NATIVE=1 omoe.models.qwen3.gate 128 PASS (8/8 stages >=99.2%), neg-control PASS, guard PASS; runs/qwen3-b200-ne-qknorm-standalone
 source:      runs/qwen3-b200-ne-qknorm-standalone (task/qwen3-b200-ne-qknorm-standalone)
 date:        2026-07-24
 preconditions: an env-gated backend seam that already intercepts the op WITHOUT editing the guard-frozen omoe/model.py (here sgl_jit_ops.fused_inplace_qknorm, exercised on ANE_QK_BACKEND=separate); a fixed head_dim/dtype so a cubin-only .so needs no runtime JIT; the op is per-(token,head) independent so one warp-per-head-row kernel is correct at any token count
@@ -76,6 +76,6 @@ Same 5 steps as the parent recipe. Deltas for a per-head norm:
   `torch.ops.load_library`; first launch during eager warmup; no alloc/sync in
   the C entry point).
 - **Reach the seam on the right path.** `fused_inplace_qknorm` is only on the
-  `ANE_QK_BACKEND=separate` q/k-norm path; a plain `omoe.gate 128` (default
+  `ANE_QK_BACKEND=separate` q/k-norm path; a plain `omoe.models.qwen3.gate 128` (default
   `sgl-fused`) will not exercise the native branch. Set the env explicitly, and
   verify with stage-[5]'s `separate` sub-result and `native_qknorm.availability()`.

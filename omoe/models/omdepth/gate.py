@@ -1,10 +1,10 @@
 """Acceptance gate for OMDepth / BridgeDepth stereo (external engine root).
 
     ANE_OMDEPTH_ROOT=/path/to/OMDepth \\
-    python -m omoe.gate_omdepth [--negative-control]
+    python -m omoe.models.omdepth.gate [--negative-control]
 
 OMDepth is not an LLM tip. This gate implements the VLA-style contract pattern
-used by ``omoe.gate_pi05``:
+used by ``omoe.models.pi05.gate``:
 
   1. Oracle self-consistency — ``OMDEPTH_OPT=""`` (no speedups) twice on the
      same stereo pair must agree.

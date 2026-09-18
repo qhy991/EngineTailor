@@ -7,7 +7,7 @@ hardware: sm_100 (B200)
 regime: decode, B1, long-sequence spatial self-attention (S=16384, H=1, D=512)
 verdict: WIN
 effect: public cuDNN Frontend changed the exact attention leaf from 3.5987 -> 0.9981 ms mean; paired full VAE decode 20.9675 -> 18.2854 ms (-2.6820 ms, -12.79%) with up3 on in both arms
-evidence: omoe.gate_flux_vae faithful/control/rollback PASS; runs/flux1-vae-b200-mid-attn-currenttip-bakeoff/RESULT.md; runs/flux1-vae-b200-mid-attn-currenttip-bakeoff/evidence/{paired-ab.json,candidate-profile.json}
+evidence: omoe.models.flux.gate_vae faithful/control/rollback PASS; runs/flux1-vae-b200-mid-attn-currenttip-bakeoff/RESULT.md; runs/flux1-vae-b200-mid-attn-currenttip-bakeoff/evidence/{paired-ab.json,candidate-profile.json}
 source: runs/flux1-vae-b200-mid-attn-currenttip-bakeoff
 date: 2026-08-04
 model-scope: diffusion-VAE with one fixed long-sequence spatial self-attention head

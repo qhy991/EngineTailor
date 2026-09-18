@@ -32,7 +32,7 @@ Symmetric **per-output-channel** (per weight row) quant: ``w ≈ w_q * scale[n]`
 with ``scale[n] = max_k|w[n,k]| / qmax``. Integer codes -127..127 are exact in
 bf16 (8-bit mantissa), so the only error is the per-channel weight rounding; the
 accumulate stays fp32 and the activations stay bf16, exactly as the oracle. Judge
-by the e2e ``omoe.gate_pi05`` candidate-vs-oracle action relerr (accept authority),
+by the e2e ``omoe.models.pi05.gate`` candidate-vs-oracle action relerr (accept authority),
 NOT per-op max|Δ| — the quant-ON bar is ``ANE_PI05_QUANT_RELERR_BAR`` (owner
 default 2e-2; the shipped path clears the stock 8e-3 gate). This module never
 edits the oracle.

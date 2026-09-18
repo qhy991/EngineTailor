@@ -1,6 +1,6 @@
 """Bootstrap cross-check: the new Oasis oracle vs the UNTOUCHED reference stack.
 
-    python -m omoe.gate_oasis_ref [--num-frames 40] [--ddim-steps 10]
+    python -m omoe.models.oasis.gate_ref [--num-frames 40] [--ddim-steps 10]
 
 This is not an acceptance authority and is deliberately absent from
 ``orchestrate/gate_registry.py``; it prints ``HF BOOTSTRAP PASS|FAIL`` (see

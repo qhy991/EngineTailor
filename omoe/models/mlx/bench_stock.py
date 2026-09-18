@@ -1,6 +1,6 @@
 """Stock ``mlx-lm`` product-path benchmark for Qwen3-0.6B on Metal.
 
-This is deliberately separate from :mod:`omoe.bench_mlx`.  The latter drives
+This is deliberately separate from :mod:`omoe.models.mlx.bench`.  The latter drives
 the teacher-forced correctness adapter and may select numerical variants.  This
 module loads the unmodified public ``mlx-lm`` model and consumes
 ``mlx_lm.generate.generate_step`` exactly as an application would.
@@ -542,7 +542,7 @@ def build_machine_record(
             },
             "correctness_relation": (
                 "deployment/product baseline only; teacher-forced agreement "
-                "remains the separate omoe.gate_mlx authority"
+                "remains the separate omoe.models.mlx.gate authority"
             ),
         },
         "metric": {
@@ -556,7 +556,7 @@ def build_machine_record(
         "limitations": [
             (
                 "This stock product baseline provides no teacher-forced "
-                "correctness verdict and cannot replace omoe.gate_mlx."
+                "correctness verdict and cannot replace omoe.models.mlx.gate."
             ),
             (
                 "No custom-runner wall-role share is attributed to stock "

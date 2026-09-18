@@ -7,7 +7,7 @@ reporting style used for Qwen3.5@RTX5070 (`gen@4k` / `gen@8k`).
 
 ## Primary task
 - Spec: [`tasks/qwen3-4b-b200-pp-tg-4k8k.md`](../tasks/qwen3-4b-b200-pp-tg-4k8k.md)
-- Harness: `python -m omoe.bench_pp_tg --engine both --depths 4096,8192 --n-gen 128 --repeats 5`
+- Harness: `python -m omoe.models.qwen3.bench_pp_tg --engine both --depths 4096,8192 --n-gen 128 --repeats 5`
 - Worker: official Claude subscription via `orchestrate/claude-subscription.sh`
   (`ANE_MODEL=claude-opus-4-8[1m]`, `ANE_EFFORT=xhigh`)
 

@@ -1,6 +1,6 @@
 """B=1 PP / TG micro-benchmark for the Llama-3.1-8B omoe port.
 
-    python -m omoe.bench_llama [--pp 4096,8192] [--tg 4096] [--decode 64] [--path fast|oracle]
+    python -m omoe.models.llama.bench [--pp 4096,8192] [--tg 4096] [--decode 64] [--path fast|oracle]
 
 `tip_board` does not know Llama yet, so this is the hand-rolled median-of-5 bench
 the TASK metric block allows. It reports, for B=1 bf16:

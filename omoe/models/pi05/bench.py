@@ -1,6 +1,6 @@
 """B=1 end-to-end latency bench for the omoe π₀.₅ (Pi05) oracle.
 
-    python -m omoe.bench_pi05 [num_flow_steps]
+    python -m omoe.models.pi05.bench [num_flow_steps]
 
 Measures the full V→L→A eager forward (SigLIP + Gemma-2B prefix + 10-step
 flow-matching action expert) as a median of 5 after warmup — the primary metric

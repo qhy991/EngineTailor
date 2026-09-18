@@ -7,7 +7,7 @@ hardware:    sm_100 (B200), CUDA 13.2 nvcc/ptxas, driver 13.x
 regime:      batched-prefill (per-token independent; N=B*T up to 8192); decode seam untouched
 verdict:     CONDITIONAL
 effect:      Δ≈0 latency (env-gated OFF default; decode metric byte-unchanged — the seam is prefill-only; flag-ON batched-prefill gate within noise of the flag-OFF baseline); durable THIRD torch-free operator + stable C ABI; RoPE per-op <=2 bf16 ULP vs qk_reference (worst ~1.0 ULP = 1.56e-2 @ N>=2048; 0.0 at position 0) AND the KV-cache write bitwise-exact
-evidence:    ANE_BP_SGL_QK_FUSE=0 OMOE_ROPE_STORE_NATIVE=1 omoe.gate 128 PASS + neg-control PASS + guard PASS + native CALL_COUNT>0; runs/qwen3-b200-ne-rope-store-standalone
+evidence:    ANE_BP_SGL_QK_FUSE=0 OMOE_ROPE_STORE_NATIVE=1 omoe.models.qwen3.gate 128 PASS + neg-control PASS + guard PASS + native CALL_COUNT>0; runs/qwen3-b200-ne-rope-store-standalone
 source:      runs/qwen3-b200-ne-rope-store-standalone (task/qwen3-b200-ne-rope-store-standalone)
 date:        2026-07-24
 preconditions: an env-gated backend seam that already intercepts the op WITHOUT editing the guard-frozen omoe/model.py (here sgl_jit_ops.apply_rope_inplace_with_kvcache); a fixed head_dim/rope_dim/dtype + a shared float32 cos/sin cache so a cubin-only .so needs no runtime JIT; the op is per-token independent so one warp-per-head-row kernel is correct at any token count; distinct out_loc rows (duplicate out_loc is a data race in the OSS kernel too)

@@ -7,7 +7,7 @@ hardware: sm_100 (B200)
 regime: any fp32 checkpoint executed under torch.autocast, batch class irrelevant, worst under CUDA graph replay
 verdict: WIN
 effect: Oasis-500M DiT saturated forward — 300 of 432 `float16_copy_kernel` launches deleted, 15.833 -> 4.967 ms/frame in that kernel group (~10.5 ms/frame, 4.7% of a 222.38 ms/frame captured region); bit-identical (gate rel-L2 0.000e+00)
-evidence: omoe.gate_oasis GATE PASS rel-L2 0.000e+00 / cosine 1.000000, CONTROL PASS convicts at 6.700e-01; runs/oasis-pointwise-kernel-count-floor/evidence/kernels-graph-{baseline,candA}.json; re-verified from scratch in runs/oasis-pointwise-guard-clean-redelivery/evidence/{gate.log,kernels.json} (float16_copy_kernel 432/fwd @ 15.814 ms/frame -> out of the top-18 at <3.19 ms/frame)
+evidence: omoe.models.oasis.gate GATE PASS rel-L2 0.000e+00 / cosine 1.000000, CONTROL PASS convicts at 6.700e-01; runs/oasis-pointwise-kernel-count-floor/evidence/kernels-graph-{baseline,candA}.json; re-verified from scratch in runs/oasis-pointwise-guard-clean-redelivery/evidence/{gate.log,kernels.json} (float16_copy_kernel 432/fwd @ 15.814 ms/frame -> out of the top-18 at <3.19 ms/frame)
 source: task/oasis-pointwise-kernel-count-floor
 date: 2026-08-01
 model-scope: any

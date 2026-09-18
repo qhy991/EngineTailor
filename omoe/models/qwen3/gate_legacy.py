@@ -1,13 +1,13 @@
 """ABLATION ARM C ONLY — the RETIRED free-running token-identity gate.
 
-    python -m omoe.gate_legacy [n_tokens]
+    python -m omoe.models.qwen3.gate_legacy [n_tokens]
 
 This is deliberately the WRONG bar, resurrected as a controlled ablation
 (EXPERIMENT.md §5 arm C): free-run the eager reference and the graph path as
 two independent greedy decodes and demand IDENTICAL token sequences. It
 measures trajectory-lock, not correctness — on 2026-07-11 it scored a fully
 correct baseline ~14% and rejected every faithful fused kernel, which is why
-the real gate (omoe.gate, teacher-forced top-1) replaced it.
+the real gate (omoe.models.qwen3.gate, teacher-forced top-1) replaced it.
 
 NEVER use this for acceptance. It exists so arm C can measure what happens to
 an agent's win rate and wall-clock when the acceptance oracle false-rejects

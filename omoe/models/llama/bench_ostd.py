@@ -11,13 +11,13 @@ This harness mirrors that: one request with prompt length ``depth`` and
 ``num_predict = n_gen``, then report those two rates (plus TTFT ≈ prompt eval).
 
     # Ollama as reference + omoe peer (default)
-    python -m omoe.bench_ollama_std --depths 4096,8192 --n-gen 128
+    python -m omoe.models.llama.bench_ostd --depths 4096,8192 --n-gen 128
 
     # Ollama only
-    python -m omoe.bench_ollama_std --engine ollama --depths 4096,8192
+    python -m omoe.models.llama.bench_ostd --engine ollama --depths 4096,8192
 
     # Ollama + omoe + vLLM + SGLang
-    python -m omoe.bench_ollama_std --engine all --depths 4096,8192
+    python -m omoe.models.llama.bench_ostd --engine all --depths 4096,8192
 
 Notes
 -----
@@ -702,5 +702,5 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    # Allow `python -m omoe.bench_ollama_std`
+    # Allow `python -m omoe.models.llama.bench_ostd`
     raise SystemExit(main())

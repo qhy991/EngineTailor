@@ -61,13 +61,13 @@ log "llama31 tip requal start tip=$GIT_SHORT"
 
 # ---------- B=1 gate + TG guardrail ----------
 log "gate_llama 128"
-flock "$LOCK" -c "python -m omoe.gate_llama 128" 2>&1 | tee "$EVID/gate/gate_llama_128.log"
+flock "$LOCK" -c "python -m omoe.models.llama.gate 128" 2>&1 | tee "$EVID/gate/gate_llama_128.log"
 log "gate_llama negative control"
-flock "$LOCK" -c "python -m omoe.gate_llama 128 --negative-control" 2>&1 | tee "$EVID/gate/gate_llama_neg.log"
+flock "$LOCK" -c "python -m omoe.models.llama.gate 128 --negative-control" 2>&1 | tee "$EVID/gate/gate_llama_neg.log"
 
 log "B=1 PP/TG board with --require-noise"
 flock "$LOCK" -c "
-  python -m omoe.bench_llama --pp 4096,8192 --tg 4096,8192 --decode 64 --path fast \
+  python -m omoe.models.llama.bench --pp 4096,8192 --tg 4096,8192 --decode 64 --path fast \
     --require-noise --json-out '$EVID/gate/bench_llama_b1.json'
 " 2>&1 | tee "$EVID/gate/bench_llama_b1.log"
 

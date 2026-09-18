@@ -36,7 +36,7 @@ Single worker. Do **not** parallelize FP8 / B=1 fuse tasks into this slug.
 
 Independent verify (do not trust worker alone):
 
-1. `python -m omoe.smoke` + `python -m omoe.gate 128` + negative control on the
+1. `python -m omoe.smoke` + `python -m omoe.models.qwen3.gate 128` + negative control on the
    **candidate branch**.
 2. Boot candidate `serve_openai --arch qwen3 --capacity 16`, confirm
    `/health` → `mode=cbatch`.

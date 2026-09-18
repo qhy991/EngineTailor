@@ -1,6 +1,6 @@
 """Acceptance gate for Llama-3.1-8B-Instruct — one command, one model load.
 
-    python -m omoe.gate_llama [n_tokens] [--negative-control]
+    python -m omoe.models.llama.gate [n_tokens] [--negative-control]
 
 The qwen3-4b gate (omoe/gate.py) is hardwired to that model's q/k-norm engine
 and CUDA-graph decoder; Llama has no q/k norm, llama3 RoPE scaling, and an

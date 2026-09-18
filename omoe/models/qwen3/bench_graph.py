@@ -1,8 +1,8 @@
 """Verify + benchmark CUDA-graph decode against the eager reference.
 
-    python -m omoe.bench_graph [n_tokens] [--strict]
-    python -m omoe.bench_graph [n_tokens] --dump-logits FILE
-    python -m omoe.bench_graph --compare-logits FILE
+    python -m omoe.models.qwen3.bench_graph [n_tokens] [--strict]
+    python -m omoe.models.qwen3.bench_graph [n_tokens] --dump-logits FILE
+    python -m omoe.models.qwen3.bench_graph --compare-logits FILE
 
 ## Correctness: teacher-forced top-1 agreement (not free-running bit-exact)
 
@@ -35,9 +35,9 @@ stacks (repeat_interleave sdpa vs enable_gqa sdpa), so it is expected to FAIL
 even on a fully correct build. Algebraic identity is a *before/after-the-change*
 property, per path. The honest check is A/B:
 
-    python -m omoe.bench_graph --dump-logits base.pt 128   # BEFORE
+    python -m omoe.models.qwen3.bench_graph --dump-logits base.pt 128   # BEFORE
     ... apply the change ...
-    python -m omoe.bench_graph --compare-logits base.pt    # AFTER
+    python -m omoe.models.qwen3.bench_graph --compare-logits base.pt    # AFTER
 
 Dump saves the reference trajectory + per-step decode logits of BOTH paths
 (bf16 as computed, ~80 MB/path at n=256). Compare teacher-forces both paths on
@@ -161,7 +161,7 @@ def dump_logits(model, prompt, n, max_len, path):
         "torch": str(torch.__version__),
     }, path)
     print(f"dumped {len(ref_toks)-1} decode steps x2 paths -> {path}")
-    print("now apply the change, then: python -m omoe.bench_graph "
+    print("now apply the change, then: python -m omoe.models.qwen3.bench_graph "
           f"--compare-logits {path}")
 
 

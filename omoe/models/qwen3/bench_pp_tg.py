@@ -4,22 +4,22 @@ Mirrors the two classic llama-bench modes:
 
   # Prompt processing (PP) — prefill only, like:
   #   llama-bench -p 3000,5000,8000 -n 0 -d 0
-  python -m omoe.bench_pp_tg --pp-only
+  python -m omoe.models.qwen3.bench_pp_tg --pp-only
 
   # Token generation at KV depth (TG@depth) — like:
   #   llama-bench -p 0 -n 128 -d 3000,5000,8000
-  python -m omoe.bench_pp_tg --tg-only
+  python -m omoe.models.qwen3.bench_pp_tg --tg-only
 
   # Qwen3.5-2B, just 4k / 8k (common laptop sweep):
-  python -m omoe.bench_pp_tg --arch qwen35 --model Qwen/Qwen3.5-2B \\
+  python -m omoe.models.qwen3.bench_pp_tg --arch qwen35 --model Qwen/Qwen3.5-2B \\
       --depths 4096,8192 --n-gen 128 --repeats 3
 
   # Longer depths (may OOM on 8GB):
-  python -m omoe.bench_pp_tg --arch qwen35 --depths 3000,5000,8000,16000,32000
+  python -m omoe.models.qwen3.bench_pp_tg --arch qwen35 --depths 3000,5000,8000,16000,32000
 
   # + SGLang / vLLM peers
-  python -m omoe.bench_pp_tg --arch qwen35 --engine both --json
-  python -m omoe.bench_pp_tg --arch qwen35 --engine vllm --depths 4096,8192
+  python -m omoe.models.qwen3.bench_pp_tg --arch qwen35 --engine both --json
+  python -m omoe.models.qwen3.bench_pp_tg --arch qwen35 --engine vllm --depths 4096,8192
 
 Definitions
 -----------

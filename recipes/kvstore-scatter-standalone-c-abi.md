@@ -7,7 +7,7 @@ hardware:    sm_100 (B200), CUDA 13.2 nvcc/ptxas, driver 13.x
 regime:      batched-prefill store seam (per-row independent; N=B*T up to a few thousand); decode seam untouched
 verdict:     CONDITIONAL
 effect:      Δ≈0 latency (env-gated OFF default; decode metric byte-unchanged — the seam is prefill-only; flag-ON gate within noise of the flag-OFF baseline); durable FOURTH/LAST torch-free operator + stable C ABI; KV write BITWISE-exact (torch.equal) — a single correctness class, no tolerance. Completes standalone coverage of the four floor seam ops.
-evidence:    ANE_BP_SGL_MODE=store OMOE_KVSTORE_NATIVE=1 omoe.gate 128 PASS + neg-control PASS + guard PASS + native CALL_COUNT>0 (144 hits/prefill stage); runs/qwen3-b200-ne-kvstore-standalone
+evidence:    ANE_BP_SGL_MODE=store OMOE_KVSTORE_NATIVE=1 omoe.models.qwen3.gate 128 PASS + neg-control PASS + guard PASS + native CALL_COUNT>0 (144 hits/prefill stage); runs/qwen3-b200-ne-kvstore-standalone
 source:      runs/qwen3-b200-ne-kvstore-standalone (task/qwen3-b200-ne-kvstore-standalone)
 date:        2026-07-25
 preconditions: an env-gated backend seam that already intercepts the op WITHOUT editing the guard-frozen omoe/model.py (here sgl_jit_ops.store_cache); the op is a pure scatter (no math) so correctness is entirely bitwise; a fixed row width (num_kv*head_dim) so a cubin-only .so needs no runtime JIT; per-row independent so one warp-per-row(-split) byte copy is correct at any batch count; distinct slot ids (duplicate index is a data race in the OSS kernel too)

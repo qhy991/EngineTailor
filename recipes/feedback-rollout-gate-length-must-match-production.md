@@ -7,7 +7,7 @@ hardware:    sm_100 (B200)
 regime:      autoregressive / diffusion-forcing rollout where each output is the next step's input; any candidate that changes kernel SHAPE rather than kernel identity
 verdict:     CONDITIONAL
 effect:      Oasis-500M temporal K/V candidate scored rel-L2 0.000e+00 with 0/24,883,200 decoded bytes differing on the 36-frame default gate, and 1.637e-01 with worst single frame 3.969e-01 at frame 142 and 43.55% of 138,240,000 decoded bytes differing on the 200-frame production rollout. Same code, same box, same seed — only the gate length changed
-evidence:    omoe.gate_oasis GATE PASS at 36 frames and GATE FAIL at 200 frames for the identical candidate; after the single-op fix both print GATE PASS at 0.000e+00; runs/oasis-context-frame-redundant-recompute/{gate.log,mechanism-and-longgate.log,gate-final.log,ulp-origin.json}
+evidence:    omoe.models.oasis.gate GATE PASS at 36 frames and GATE FAIL at 200 frames for the identical candidate; after the single-op fix both print GATE PASS at 0.000e+00; runs/oasis-context-frame-redundant-recompute/{gate.log,mechanism-and-longgate.log,gate-final.log,ulp-origin.json}
 source:      task/oasis-context-frame-redundant-recompute
 date:        2026-08-01
 model-scope: any engine whose own output is its next input — diffusion rollouts, world models, autoregressive video, iterative solvers
@@ -53,7 +53,7 @@ gate from 1.637e-01 to 0.000e+00.
 
 1. Run the acceptance gate at the **declared benchmark length**, not its
    default, before claiming any shape-changing candidate. Here that is
-   `python -m omoe.gate_oasis 200` against `--num-frames 200`. It cost ~7
+   `python -m omoe.models.oasis.gate 200` against `--num-frames 200`. It cost ~7
    minutes and was the difference between a merge and a broken tip.
 2. Probe **out of distribution** as a cheap early warning. Synthetic windows
    (i.i.d. latents, dense random conditioning vectors) surfaced the same defect

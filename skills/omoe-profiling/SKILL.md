@@ -45,12 +45,12 @@ command exists:
 | `python -m omoe.roofline` | **yes** | `calibrate` writes measured peaks to `runs/calibrate/`; falls back to NOMINAL (CALIBRATION §2) and always says which |
 | `omoe.harness` (the `Op`) | **yes** | reference / variants / make_inputs / check / bench — op-level filter on any target |
 | `python -m omoe.smoke` | **yes** | structural floor |
-| `omoe.bench_llama`, `gate_llama`, `gate_llama_hf` | **yes** | the one reference family; copy its shape for a new target |
+| `omoe.models.llama.bench`, `gate_llama`, `gate_llama_hf` | **yes** | the one reference family; copy its shape for a new target |
 | `omoe.perf_metrics` | **yes** | analytical MFU / EffBW — **decode bytes assume the Qwen3-4B footprint**, re-derive for another model |
 | `scripts/tip_board.sh` | **yes** | L1/L2/L3 ladder driver |
-| `python -m omoe.profile` | **no** | Qwen3-4B dense lane only (hard-imports `Qwen3`) |
-| `python -m omoe.profile_ops` | **no** | same lane |
-| `omoe.bench_pp_tg`, `bench_graph`, `tip_agree` | **no** | same lane |
+| `python -m omoe.models.qwen3.profile` | **no** | Qwen3-4B dense lane only (hard-imports `Qwen3`) |
+| `python -m omoe.models.qwen3.profile_ops` | **no** | same lane |
+| `omoe.models.qwen3.bench_pp_tg`, `bench_graph`, `tip_agree` | **no** | same lane |
 | `scripts/use_anchors.sh` | **no** | RTX 5070 / WSL2 machine-local |
 
 **On a fresh `base` campaign the ladder is unchanged; you build the rungs.**
@@ -86,16 +86,16 @@ python scripts/probe_vendor_env.py --require --out runs/<slug>/vendor-env.md
 
 | Tool | Command | Answers |
 |---|---|---|
-| Wall vs GPU | `python -m omoe.profile [n_tokens]` | Host-sync / launch gap |
-| Op roles + roofline | `python -m omoe.profile_ops --regime both` | Which role; recoverable share |
-| Calibrate peaks | `python -m omoe.profile_ops --calibrate` | Box-specific HBM/TF peaks |
-| Draft next TASK | `python -m omoe.profile_ops --emit-task` | Writes task draft; does not spawn |
+| Wall vs GPU | `python -m omoe.models.qwen3.profile [n_tokens]` | Host-sync / launch gap |
+| Op roles + roofline | `python -m omoe.models.qwen3.profile_ops --regime both` | Which role; recoverable share |
+| Calibrate peaks | `python -m omoe.models.qwen3.profile_ops --calibrate` | Box-specific HBM/TF peaks |
+| Draft next TASK | `python -m omoe.models.qwen3.profile_ops --emit-task` | Writes task draft; does not spawn |
 | Roofline helper | `python -m omoe.roofline` | Bound class math (**base-safe**) |
-| Benches | `python -m omoe.bench_pp_tg`, `bench_graph`, … | e2e numbers for RESULT |
+| Benches | `python -m omoe.models.qwen3.bench_pp_tg`, `bench_graph`, … | e2e numbers for RESULT |
 
 Artifacts usually land under `runs/profile/<slug>/`. Prefer citing those paths.
 
-Other cells own other authorities and other benches — `omoe.gate_qwen35`,
+Other cells own other authorities and other benches — `omoe.models.qwen35.gate`,
 `gate_oasis`, `gate_pi05`, `gate_flux_vae`, `gate_omdepth`, … Read the cell's
 registered gate in `orchestrate/gate_registry.py`; do not reach for the Qwen3
 lane by habit.
@@ -122,7 +122,7 @@ scripts/tip_board.sh --level L3 [--vs-sglang]              # full board (owner)
 - Pick the **cell** from METRIC-CONTRACT §2 (1 decode / 2 prefill / 3 batched
   prefill / 4 batched decode); the runner drives the canonical benches and
   writes `runs/tip-board/<ts>/{results.json,table.md}`. Docs: `scripts/tip_board.md`.
-- fp8 accuracy razor: also run `python -m omoe.tip_agree --vs-tip` (candidate
+- fp8 accuracy razor: also run `python -m omoe.models.qwen3.tip_agree --vs-tip` (candidate
   stage-1 ≥ tip's, still ≥98%). Neither replaces the cell's registered gate.
 
 ## Related skills / docs

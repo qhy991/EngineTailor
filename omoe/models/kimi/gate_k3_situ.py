@@ -4,7 +4,7 @@ Faithful acceptance::
 
     ANE_CAMPAIGN_GPUS=0 CUDA_VISIBLE_DEVICES=0 ANE_PREFILL_GEMM=fp8 \
       PYTHONPATH="$ANE_K3_SGLANG_ROOT/python" \
-      python -m omoe.gate_kimi_k3_situ \
+      python -m omoe.models.kimi.gate_k3_situ \
       --fp8-baseline-attr=kimi_k3_situ_mxfp4w_g32_mxfp8a_g128
 
 Sensitivity control appends ``--negative-control`` and is CPU-only.  This gate

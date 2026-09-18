@@ -37,7 +37,7 @@ def tinygemm_linear(x, w, out=None):
     beat torch.mm for attn.o_proj (0.0129 vs 0.0149 ms, 1.15x) and mlp.down
     (0.0128 vs 0.0149 ms, 1.16x), but it lost on qkv/gate_up and lm_head setup
     hung. VERDICT: REJECTED for this task's e2e graph path: the full
-    ``ANE_GEMM_BACKEND=tinygemm-narrow python -m omoe.gate 128`` run stalled
+    ``ANE_GEMM_BACKEND=tinygemm-narrow python -m omoe.models.qwen3.gate 128`` run stalled
     during graph correctness/timing and was killed after about 5 minutes, while
     the default path remained GATE PASS at 2.79 ms/tok. Kept opt-in for future
     re-scoring if FlashInfer TinyGEMM graph behavior changes.

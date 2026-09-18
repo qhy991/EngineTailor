@@ -42,7 +42,7 @@ Faithfulness. fp32-accumulate where the oracle reduces in fp32 (variance) and wh
 it promotes (the affine); RoPE matches the bf16 rotate with an fp32-intermediate
 round (≥ as accurate as the eager bf16 path). ``faithfulness_maxdiff`` unit-checks
 each fused op vs the eager op on the real shape; the accept authority is
-``python -m omoe.gate_pi05`` (candidate-vs-oracle e2e action relerr, bar 8e-3, the
+``python -m omoe.models.pi05.gate`` (candidate-vs-oracle e2e action relerr, bar 8e-3, the
 tip sits at 5.859e-3). This module never edits the oracle.
 
 Composition / graph. Wired into the manual A CUDA-graph (``Pi05DenoiseGraph``,

@@ -85,7 +85,7 @@ optimize an inference engine at production quality."
 ```bash
 conda activate ane
 scripts/bench_progress.sh              # full ladder: omoe + SGLang + vLLM
-python -m omoe.gate 128         # correctness gate (top-1 >=98%)
+python -m omoe.models.qwen3.gate 128         # correctness gate (top-1 >=98%)
 ```
 Ledger: `docs/PROGRESS.md` / `docs/progress.jsonl`. Calibration & roofline:
 `docs/CALIBRATION.md`. Per-experiment record: `EXPERIENCE.md`, `runs/`.

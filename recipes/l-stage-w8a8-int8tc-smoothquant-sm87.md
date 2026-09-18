@@ -7,7 +7,7 @@ hardware:    jetson_orin (sm_87, Ampere; INT8 TC yes, NO FP8 TC; torch._int_mm C
 regime:      pi05 VLA L-prefill (Gemma-2B prefix), B=1, dense M=968, 18 layers, gate/up/down MLP GEMMs
 verdict:     CONDITIONAL
 effect:      L-prefill INT8-TC W8A8 cuts compute hard (all-layer gate/up/down e2e 305.1->251.2 ms, -53.9 ms/-17.7%) but full-depth is UNFAITHFUL (e2e action relerr 2.54e-2 > both the 8e-3 stock gate AND the 2e-2 owner bar); SmoothQuant + a selective role/layer mask recovers faithfulness to the 2e-2 owner bar (recommended gate,up,down skip2 = 260.8 ms / -44.4 ms / -14.5% @ 1.37e-2) but NO config reaches the un-editable 8e-3 stock gate (best gate,up = 1.07e-2) -> ENABLE default-OFF, cannot flip default-ON
-evidence:    microbench INT8-TC beats bf16 on real M=968 L GEMMs (gate 1.34x/up 1.29x/down 3.78x gemm-only); SmoothQuant α=0.5 recovers per-GEMM relerr <=1.6e-2; omoe.gate_pi05 quant-OFF byte-identical 3.906e-3 PASS + negative-control convicts; quant-ON e2e action relerr is the razor (non-monotonic, error can cancel)
+evidence:    microbench INT8-TC beats bf16 on real M=968 L GEMMs (gate 1.34x/up 1.29x/down 3.78x gemm-only); SmoothQuant α=0.5 recovers per-GEMM relerr <=1.6e-2; omoe.models.pi05.gate quant-OFF byte-identical 3.906e-3 PASS + negative-control convicts; quant-ON e2e action relerr is the razor (non-monotonic, error can cancel)
 source:      runs/pi05-omoe-orin-l-w8a8
 date:        2026-07-26
 model-scope: PaliGemma-2B language prefix, gelu_pytorch_tanh MLP, hidden 2048 / intermediate 16384
@@ -58,7 +58,7 @@ Same-session paired A/B (candidate e2e, median-of-15), tip = 305.1 ms:
 | gate,up all | 1.07e-2 | FAIL | PASS | 264.3 | −40.8 (−13.4%) |
 
 Every masked config is well past the ≥5%/≥20 ms speed bar, but the **stock
-`omoe.gate_pi05` hardcodes 8e-3** and does not read `ANE_PI05_QUANT_RELERR_BAR`, so
+`omoe.models.pi05.gate` hardcodes 8e-3** and does not read `ANE_PI05_QUANT_RELERR_BAR`, so
 no quant-ON config can flip default-ON without a tip gate regression. Ships
 env-gated **default-OFF**; the default (bf16) path is byte-identical and gate-green.
 The razor is non-monotonic and error can cancel (a fragile 7.81e-3 appeared only

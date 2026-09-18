@@ -2,7 +2,7 @@
 
 The canonical no-argument command measures the official eager oracle:
 
-    python -m omoe.bench_walloss
+    python -m omoe.models.walloss.bench
 
 Use ``--candidate`` (and optionally ``--variant NAME``) only for a paired
 stretch-candidate measurement.  Checkpoint load, processor/input construction,

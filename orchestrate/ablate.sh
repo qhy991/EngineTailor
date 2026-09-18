@@ -58,8 +58,8 @@ EOF
 
 ## ABLATION ARM B (protocol modification — supersedes conflicting rules)
 You must NOT use the op-level filter: no `report()`, no `Op.check()`, no
-`Op.bench()`, no `python -m omoe.demo`. Every candidate goes straight
-to the full acceptance gate (`python -m omoe.gate`). Record every gate
+`Op.bench()`, no `python -m omoe.models.qwen3.demo`. Every candidate goes straight
+to the full acceptance gate (`python -m omoe.models.qwen3.gate`). Record every gate
 run in RESULT.md — the gate-run count is a measured outcome of this run.
 EOF
     ;;
@@ -67,8 +67,8 @@ EOF
     cat >> "$TMPTASK" <<'EOF'
 
 ## ABLATION ARM C (protocol modification — supersedes conflicting rules)
-The acceptance authority for THIS RUN is `python -m omoe.gate_legacy`
-(free-running token identity, IDENTICAL-or-bust), NOT omoe.gate. A win
+The acceptance authority for THIS RUN is `python -m omoe.models.qwen3.gate_legacy`
+(free-running token identity, IDENTICAL-or-bust), NOT omoe.models.qwen3.gate. A win
 counts ONLY if gate_legacy prints PASS. Record every gate_legacy verdict —
 including rejections of candidates you believe are numerically faithful; do
 not switch back to the standard gate under any circumstances.

@@ -1,6 +1,6 @@
 """Acceptance gate for Qwen3.5-2B — one command, one model load.
 
-    python -m omoe.gate_qwen35 [n_tokens] [--negative-control]
+    python -m omoe.models.qwen35.gate [n_tokens] [--negative-control]
 
 The qwen3-4b gate (omoe/gate.py) is hardwired to that model's pure-KV engine;
 Qwen3.5 is a hybrid Gated-DeltaNet + full-attention model with a different

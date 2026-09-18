@@ -42,7 +42,7 @@ bf16 上组合是 **WIN**；fp8 上「更快但 gate 红」——不是单一 ke
 
 ## 2. 验收标准（gate）
 
-omoe 的权威验收是 teacher-forced **top-1 agreement ≥ 98%**（`python -m omoe.gate`），
+omoe 的权威验收是 teacher-forced **top-1 agreement ≥ 98%**（`python -m omoe.models.qwen3.gate`），
 不是 free-running token 一致，也不是 op 级 maxabs（见 `AGENTS.md` / `omoe/gate.py`）。
 
 ### 2.1 关键 stage：batched-prefill-B16-T128
@@ -63,7 +63,7 @@ batched prefill，再 decode 32 步。fp8 精度问题 **集中出现在此 stag
 对新的 fp8 实现，可用 precision-matched dual gate：
 
 ```bash
-ANE_PREFILL_GEMM=fp8 python -m omoe.gate 128 \
+ANE_PREFILL_GEMM=fp8 python -m omoe.models.qwen3.gate 128 \
   --fp8-baseline-attr=_bp_sgl_fp8
 ```
 
@@ -299,17 +299,17 @@ conda activate sglang
 export ANE_MODEL_DIR=$DATA/models/Qwen3-4B
 
 # 标准 gate（bf16 默认）
-python -m omoe.gate 128
+python -m omoe.models.qwen3.gate 128
 
 # fp8 基线（已 ship 的 rope_store 默认）
-ANE_PREFILL_GEMM=fp8 python -m omoe.gate 128
+ANE_PREFILL_GEMM=fp8 python -m omoe.models.qwen3.gate 128
 
 # fp8 + 显式 full（预期 stage-4 FAIL）
 ANE_PREFILL_GEMM=fp8 ANE_BP_SGL_FP8=1 ANE_BP_SGL_MODE=full \
-  python -m omoe.gate 128
+  python -m omoe.models.qwen3.gate 128
 
 # fp8 dual gate 诊断
-ANE_PREFILL_GEMM=fp8 python -m omoe.gate 128 \
+ANE_PREFILL_GEMM=fp8 python -m omoe.models.qwen3.gate 128 \
   --fp8-baseline-attr=_bp_sgl_fp8
 
 # 组件级 maxabs（单层 q/k，非 e2e gate）

@@ -1,6 +1,6 @@
 """Run Qwen3.5-2B end to end (eager oracle path).
 
-    python -m omoe.run_qwen35 "What is the capital of France?"
+    python -m omoe.models.qwen35.run "What is the capital of France?"
 """
 
 from __future__ import annotations

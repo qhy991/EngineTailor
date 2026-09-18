@@ -9,7 +9,7 @@ description: >-
 
 # nsys-omoe
 
-**Altitude:** system timeline. Use **after** `omoe.profile` / `omoe.profile_ops`
+**Altitude:** system timeline. Use **after** `omoe.models.qwen3.profile` / `omoe.models.qwen3.profile_ops`
 when you need streams, memcpy, idle gaps, or graph-vs-eager shape — **before** ncu.
 
 Sister skill: [`omoe-profiling`](../omoe-profiling/SKILL.md) (which tool first).  
@@ -25,7 +25,7 @@ Kernel-local metrics: `ncu-report-skill`.
 ## When nsys is wrong
 
 - Inside one GEMM/attn kernel (occupancy, warp stall) → **ncu**
-- Pure Python op ranking on eager path → `omoe.profile_ops` first
+- Pure Python op ranking on eager path → `omoe.models.qwen3.profile_ops` first
 
 ## Capture recipe (omoe tip)
 
@@ -50,7 +50,7 @@ nsys profile \
   --trace=cuda,nvtx,osrt \
   --sample=none \
   --duration 15 \
-  python -m omoe.bench_pp_tg --help
+  python -m omoe.models.qwen3.bench_pp_tg --help
 # Replace the python line with the actual one-shot bench the TASK defines
 # (PP@4k/8k, B16×512, decode N tokens, etc.). Keep capture short.
 ```

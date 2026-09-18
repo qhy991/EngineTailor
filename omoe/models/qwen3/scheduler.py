@@ -1,6 +1,6 @@
 """Continuous batching: keep the decode batch full under a stream of requests.
 
-    python -m omoe.scheduler
+    python -m omoe.models.qwen3.scheduler
 
 Fixed batching (bench_batch.py) decodes B sequences that all start and end
 together. Real serving isn't like that: requests arrive over time and finish at

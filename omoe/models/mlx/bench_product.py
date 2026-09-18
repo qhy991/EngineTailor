@@ -2,11 +2,11 @@
 
 The candidate model is owned by :class:`omoe.models.mlx.runner.MlxRunner`, so the
 same per-instance variant and model object can be exercised by
-``omoe.gate_mlx``.  Generation itself remains the public
+``omoe.models.mlx.gate``.  Generation itself remains the public
 ``mlx_lm.generate.generate_step`` implementation, including its one-token
 asynchronous lookahead and thread-local generation stream.
 
-This module is intentionally separate from :mod:`omoe.bench_mlx_stock`.
+This module is intentionally separate from :mod:`omoe.models.mlx.bench_stock`.
 Installing a candidate variant means the result is not a stock-unmodified
 baseline.  MLX imports remain lazy through ``MlxRunner`` and the public
 generation-module resolver so repository-wide CPU smoke remains portable.
@@ -380,7 +380,7 @@ def build_machine_record(
                 "stock-unmodified mlx-lm baseline."
             ),
             (
-                "A green performance record does not replace omoe.gate_mlx; "
+                "A green performance record does not replace omoe.models.mlx.gate; "
                 "teacher-forced agreement, Paris, batch/prefix regressions, "
                 "and the negative control remain mandatory."
             ),
@@ -445,7 +445,7 @@ def print_report(record: dict[str, Any]) -> None:
     )
     print(f"median end-to-end ms: {result['median']['end_to_end_ms']:.6f}")
     print(f"peak MLX memory: {_format_bytes(result['peak_memory_bytes'])}")
-    print("correctness: separate omoe.gate_mlx verdict required")
+    print("correctness: separate omoe.models.mlx.gate verdict required")
     print("BENCHMARK_JSON " + json.dumps(record, sort_keys=True, default=str))
 
 

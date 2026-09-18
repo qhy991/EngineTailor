@@ -2,8 +2,8 @@
 cluster to do; here it runs in a couple of seconds, on GPU if you have one and
 CPU if you don't.
 
-    python -m omoe.demo            # auto-detect: cuda if available, else cpu
-    python -m omoe.demo cpu        # force cpu
+    python -m omoe.models.qwen3.demo            # auto-detect: cuda if available, else cpu
+    python -m omoe.models.qwen3.demo cpu        # force cpu
 
 For each op it prints check (correct?) + bench (fast?) for every variant, versus
 the reference oracle. That table is the entire optimize-a-kernel feedback loop.

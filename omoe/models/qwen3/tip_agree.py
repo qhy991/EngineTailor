@@ -1,25 +1,25 @@
-"""omoe.tip_agree — tip-relative fp8 stage-1 DIAGNOSTIC (docs/METRIC-CONTRACT §3).
+"""omoe.models.qwen3.tip_agree — tip-relative fp8 stage-1 DIAGNOSTIC (docs/METRIC-CONTRACT §3).
 
 Purpose
 -------
 For an fp8 default-ON candidate, the ≥98% teacher-forced bar is a razor: tip
 sits at 126-127/128, so a 2-3 token flip fails at 96.9%. This tool prints the
 candidate's stage-1 top-1 agreement (same prompt, same eager oracle authority as
-``omoe.gate`` stage 1) and, with ``--vs-tip``, the tip's count side-by-side, so a
+``omoe.models.qwen3.gate`` stage 1) and, with ``--vs-tip``, the tip's count side-by-side, so a
 worker can see *whether a candidate lost tokens relative to tip* — the
 tip-relative check the contract recommends **in addition to** ≥98%.
 
 NON-NEGOTIABLE (G2): this is a DIAGNOSTIC, not an acceptance authority. It does
-NOT change ``AGREE_THRESHOLD`` and does NOT replace ``python -m omoe.gate``.
+NOT change ``AGREE_THRESHOLD`` and does NOT replace ``python -m omoe.models.qwen3.gate``.
 Acceptance is always the full gate → GATE PASS. This tool only reports numbers.
 
 Usage
 -----
   # candidate = whatever ANE_* env you export; report its stage-1 vs the 98% bar
-  ANE_PREFILL_GEMM=fp8 python -m omoe.tip_agree
+  ANE_PREFILL_GEMM=fp8 python -m omoe.models.qwen3.tip_agree
 
   # side-by-side vs tip (tip = a clean-env subprocess with the given env unset)
-  ANE_PREFILL_GEMM=fp8 python -m omoe.tip_agree --vs-tip --unset ANE_PREFILL_GEMM
+  ANE_PREFILL_GEMM=fp8 python -m omoe.models.qwen3.tip_agree --vs-tip --unset ANE_PREFILL_GEMM
 
 Exit code is 0 unless the run errors; the verdict lines are informational.
 
@@ -122,7 +122,7 @@ def main(argv: list[str] | None = None) -> int:
                   f"AND candidate >= {AGREE_THRESHOLD:.0%}.")
 
     print("-" * 64)
-    print("This is a diagnostic. Acceptance = `python -m omoe.gate` -> GATE PASS.")
+    print("This is a diagnostic. Acceptance = `python -m omoe.models.qwen3.gate` -> GATE PASS.")
     return 0
 
 

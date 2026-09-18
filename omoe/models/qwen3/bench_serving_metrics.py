@@ -14,9 +14,9 @@ Definitions (batch=1, after CUDA-graph warm-up):
 
 Also reports e2e latency and e2e tok/s = n_out / (ttft_s + decode_s).
 
-    python -m omoe.bench_serving_metrics
-    python -m omoe.bench_serving_metrics --max-new 1600 --repeats 3 --json
-    python -m omoe.bench_serving_metrics --ignore-eos   # fixed output length
+    python -m omoe.models.qwen3.bench_serving_metrics
+    python -m omoe.models.qwen3.bench_serving_metrics --max-new 1600 --repeats 3 --json
+    python -m omoe.models.qwen3.bench_serving_metrics --ignore-eos   # fixed output length
 """
 
 from __future__ import annotations

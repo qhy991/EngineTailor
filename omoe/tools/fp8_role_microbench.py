@@ -9,7 +9,7 @@ the fp8 "harness". Times each declared projection role at M in {64, 4096} for:
 
 A role is fp8-eligible for widening iff a candidate reaches >=1.3x bf16 at
 M=4096 (TASK acceptance). This is a FAST FILTER, never an acceptance authority
-(that is ``omoe.gate_qwen35``). Run:
+(that is ``omoe.models.qwen35.gate``). Run:
 
     python -m omoe.tools.fp8_role_microbench            # all roles, M=64,4096
     python -m omoe.tools.fp8_role_microbench --m 4096   # single M

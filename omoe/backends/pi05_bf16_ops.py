@@ -40,7 +40,7 @@ Faithfulness
 ------------
 fp32-accumulate bf16 GEMM → per-kernel relerr vs fp32 is 2.5e-3 ≪ the 8e-3 gate
 bar. The candidate-vs-oracle **e2e action relerr** is the only accept authority
-(``python -m omoe.gate_pi05``); this module never edits the oracle.
+(``python -m omoe.models.pi05.gate``); this module never edits the oracle.
 
 Env gate
 --------

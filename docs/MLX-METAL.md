@@ -98,7 +98,7 @@ remove `flock`, use a different lock file, or run two of them concurrently.
 Positive acceptance gate:
 
 ```bash
-flock /tmp/ane-m1pro-metal.lock python -m omoe.gate_mlx \
+flock /tmp/ane-m1pro-metal.lock python -m omoe.models.mlx.gate \
   --model Qwen/Qwen3-0.6B \
   --revision c1899de289a04d12100db370d81485cdf75e47ca \
   --prompt-tokens 512 --steps 128 --max-context 2048
@@ -119,7 +119,7 @@ that result and then call the composition a trusted baseline.
 Required negative control:
 
 ```bash
-flock /tmp/ane-m1pro-metal.lock python -m omoe.gate_mlx \
+flock /tmp/ane-m1pro-metal.lock python -m omoe.models.mlx.gate \
   --model Qwen/Qwen3-0.6B \
   --revision c1899de289a04d12100db370d81485cdf75e47ca \
   --prompt-tokens 512 --steps 128 --max-context 2048 \
@@ -133,7 +133,7 @@ process is evidence that rejection works; it is not a positive `GATE PASS`.
 Stock deployment/product benchmark:
 
 ```bash
-flock /tmp/ane-m1pro-metal.lock python -m omoe.bench_mlx_stock \
+flock /tmp/ane-m1pro-metal.lock python -m omoe.models.mlx.bench_stock \
   --model Qwen/Qwen3-0.6B \
   --revision c1899de289a04d12100db370d81485cdf75e47ca \
   --prompt-tokens 512 --steps 128 \
@@ -151,7 +151,7 @@ deployment baseline. See
 Candidate product-path benchmark:
 
 ```bash
-flock /tmp/ane-m1pro-metal.lock python -m omoe.bench_mlx_product \
+flock /tmp/ane-m1pro-metal.lock python -m omoe.models.mlx.bench_product \
   --candidate-variant public \
   --model Qwen/Qwen3-0.6B \
   --revision c1899de289a04d12100db370d81485cdf75e47ca \
@@ -170,7 +170,7 @@ claim from unpaired samples.
 Stock-path topology diagnostic:
 
 ```bash
-flock /tmp/ane-m1pro-metal.lock python -m omoe.profile_mlx_stock \
+flock /tmp/ane-m1pro-metal.lock python -m omoe.models.mlx.profile_stock \
   --model Qwen/Qwen3-0.6B \
   --revision c1899de289a04d12100db370d81485cdf75e47ca \
   --prompt-tokens 512 --steps 128 --max-context 2048 \
@@ -188,7 +188,7 @@ mixed with the exact-v2 denominator.
 Custom correctness-adapter timing diagnostic:
 
 ```bash
-flock /tmp/ane-m1pro-metal.lock python -m omoe.bench_mlx \
+flock /tmp/ane-m1pro-metal.lock python -m omoe.models.mlx.bench \
   --model Qwen/Qwen3-0.6B \
   --revision c1899de289a04d12100db370d81485cdf75e47ca \
   --prompt-tokens 512 --steps 128 \
@@ -204,7 +204,7 @@ optimization.
 Custom correctness-adapter profile artifact:
 
 ```bash
-flock /tmp/ane-m1pro-metal.lock python -m omoe.profile_mlx \
+flock /tmp/ane-m1pro-metal.lock python -m omoe.models.mlx.profile \
   --model Qwen/Qwen3-0.6B \
   --revision c1899de289a04d12100db370d81485cdf75e47ca \
   --prompt-tokens 512 --steps 128 --max-context 2048 \
@@ -214,7 +214,7 @@ flock /tmp/ane-m1pro-metal.lock python -m omoe.profile_mlx \
 Optional MLX command-buffer capture attempt:
 
 ```bash
-flock /tmp/ane-m1pro-metal.lock python -m omoe.profile_mlx \
+flock /tmp/ane-m1pro-metal.lock python -m omoe.models.mlx.profile \
   --model Qwen/Qwen3-0.6B \
   --revision c1899de289a04d12100db370d81485cdf75e47ca \
   --prompt-tokens 512 --steps 128 --max-context 2048 \

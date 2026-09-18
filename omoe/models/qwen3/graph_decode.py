@@ -156,8 +156,8 @@ class GraphDecoder:
         decoder's buffers once, then replay it with a static input tensor.
 
         VERDICT (task/qwen3-4b-b200-prefill-ttft): kept as the prefill TTFT
-        candidate. Acceptance is decided by `python -m omoe.gate` plus
-        `python -m omoe.time_prefill`; set ANE_PREFILL_EAGER=1 to re-score the
+        candidate. Acceptance is decided by `python -m omoe.models.qwen3.gate` plus
+        `python -m omoe.models.qwen3.time_prefill`; set ANE_PREFILL_EAGER=1 to re-score the
         previous eager fused path through the same public call site.
         """
         T = int(input_ids.numel())

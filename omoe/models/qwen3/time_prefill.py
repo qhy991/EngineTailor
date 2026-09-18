@@ -1,6 +1,6 @@
 """Prefill/TTFT timing harness for the OPTIMIZED graph prefill path.
 
-    python -m omoe.time_prefill [prompt_lens...]
+    python -m omoe.models.qwen3.time_prefill [prompt_lens...]
 
 Times `GraphDecoder.prefill(prompt)` — the path this task optimizes — at the
 task's prompt lengths (default 64/128/256), median of 5, wall-clock, sync'd.

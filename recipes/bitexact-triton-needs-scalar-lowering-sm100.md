@@ -7,7 +7,7 @@ hardware: sm_100 (B200)
 regime: bit-exact pointwise fusion under an acceptance bar that a 1-ULP drift would fail (autoregressive rollout, teacher-forced razor, negative-control gate)
 verdict: WIN
 effect: fused rotary 83.4 -> 16.0 us and fused adaLN-modulate 37.5 -> 13.7 us at the Oasis saturated shapes, BIT-IDENTICAL (torch.equal); the same kernels with Triton's default lowering differ on 563 / 4,718,592 and 636 / 4,718,592 elements
-evidence: omoe.gate_oasis GATE PASS rel-L2 0.000e+00 on the fused default path, CONTROL PASS convicts at 6.700e-01; PTX/SASS instruction counts in runs/oasis-pointwise-kernel-count-floor/RESULT.md; re-verified from scratch in runs/oasis-pointwise-guard-clean-redelivery/evidence/{gate.log,kernels.json} (rope_kernel 64/fwd @ 8.000 ms/frame, modulate_kernel 65/fwd @ 10.388 ms/frame, still rel-L2 0.000e+00)
+evidence: omoe.models.oasis.gate GATE PASS rel-L2 0.000e+00 on the fused default path, CONTROL PASS convicts at 6.700e-01; PTX/SASS instruction counts in runs/oasis-pointwise-kernel-count-floor/RESULT.md; re-verified from scratch in runs/oasis-pointwise-guard-clean-redelivery/evidence/{gate.log,kernels.json} (rope_kernel 64/fwd @ 8.000 ms/frame, modulate_kernel 65/fwd @ 10.388 ms/frame, still rel-L2 0.000e+00)
 source: task/oasis-pointwise-kernel-count-floor
 date: 2026-08-01
 model-scope: any

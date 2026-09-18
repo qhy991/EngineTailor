@@ -97,21 +97,21 @@ from __future__ import annotations
 
 import os
 
-# Kill switch.  `graph` is the variant `omoe.gate_oasis` adjudicates, so the
+# Kill switch.  `graph` is the variant `omoe.models.oasis.gate` adjudicates, so the
 # layer is ON by default there to be adjudicated at all; `OMOE_OASIS_GLUE=0`
 # (or the `graph_noglue` variant) restores the previous tip exactly, which is
 # what the paired A/B measures against.
 GLUE_ENV = "OMOE_OASIS_GLUE"
 
 # Second kill switch, for the batched adaLN projection only.  Same reasoning:
-# the layer must default ON to be adjudicated by `omoe.gate_oasis`, and
+# the layer must default ON to be adjudicated by `omoe.models.oasis.gate`, and
 # `OMOE_OASIS_ADALN=0` (or the `graph_noadaln` arm) restores the per-site
 # projections exactly, which is what the paired A/B measures against.
 ADALN_ENV = "OMOE_OASIS_ADALN"
 
 # Third kill switch, for the per-frame step-table hoist of that batched
 # projection (the M-stack).  Same reasoning again: default ON so
-# `omoe.gate_oasis` adjudicates it, `OMOE_OASIS_MSTACK=0` (or the
+# `omoe.models.oasis.gate` adjudicates it, `OMOE_OASIS_MSTACK=0` (or the
 # `graph_nomstack` arm) restores the per-step projection exactly.
 MSTACK_ENV = "OMOE_OASIS_MSTACK"
 

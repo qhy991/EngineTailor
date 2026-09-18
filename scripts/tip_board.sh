@@ -3,7 +3,7 @@
 # campaign, per docs/METRIC-CONTRACT.md §1-§2.
 #
 # This is a THIN WRAPPER. It does not fork a competing bench: it drives the
-# canonical `omoe.bench_pp_tg` (B=1 PP/TG), batched prefill, and distinct-prompt
+# canonical `omoe.models.qwen3.bench_pp_tg` (B=1 PP/TG), batched prefill, and distinct-prompt
 # batched decode runners with the exact cell → primary/guardrail plan from the
 # contract, then writes JSON + a short markdown table under runs/tip-board/<ts>/.
 #
@@ -78,7 +78,7 @@ ROWS_JSONL="$OUTDIR/rows.jsonl"
 : > "$ROWS_JSONL"
 
 # run_ppg <role> <dtype> <mode:pp|tg> <depths_csv>
-#   drives omoe.bench_pp_tg; ANE_PREFILL_GEMM set from dtype for pp.
+#   drives omoe.models.qwen3.bench_pp_tg; ANE_PREFILL_GEMM set from dtype for pp.
 run_ppg() {
   local role="$1" dt="$2" mode="$3" depths="$4"
   local modeflag=""
@@ -89,7 +89,7 @@ run_ppg() {
   # dtype controls the prefill GEMM path; decode (tg) is bf16 on tip.
   local env_prefix=""
   [ "$mode" = pp ] && [ -n "$dt" ] && env_prefix="ANE_PREFILL_GEMM=$dt"
-  flock "$LOCK" -c "$env_prefix python -m omoe.bench_pp_tg --arch $ARCH $modeflag \
+  flock "$LOCK" -c "$env_prefix python -m omoe.models.qwen3.bench_pp_tg --arch $ARCH $modeflag \
       --depths $depths --n-gen 128 --repeats $REPEATS --warmup $WARMUP \
       --no-record --json" > "$jf" 2>>"$OUTDIR/raw.log" || {
         echo "  bench_pp_tg FAILED (see raw.log)" >&2; return 1; }
@@ -158,7 +158,7 @@ case "$LEVEL" in
       echo ">>> gate (L2 default-ON guardrail)" | tee -a "$OUTDIR/raw.log" >&2
       GATE_PREFIX=""
       [ "$DTYPE" = fp8 ] && GATE_PREFIX="ANE_PREFILL_GEMM=fp8"
-      if flock "$LOCK" -c "$GATE_PREFIX python -m omoe.gate" >"$OUTDIR/gate.log" 2>&1; then
+      if flock "$LOCK" -c "$GATE_PREFIX python -m omoe.models.qwen3.gate" >"$OUTDIR/gate.log" 2>&1; then
         GATE=PASS; else GATE=FAIL; fi
       grep -E "stage 1|GATE (PASS|FAIL)|top-1" "$OUTDIR/gate.log" | tail -20 >&2 || true
       echo "{\"level\":\"L2\",\"cell\":\"$CELL\",\"role\":\"gate\",\"metric\":\"gate\",\"gate\":\"$GATE\"}" >> "$ROWS_JSONL"
@@ -177,7 +177,7 @@ case "$LEVEL" in
     if [ "$VS_SGLANG" = 1 ]; then
       echo ">>> same-day SGLang anchors (PP/TG bf16+fp8)" | tee -a "$OUTDIR/raw.log" >&2
       jf="$OUTDIR/sglang_ppg.json"
-      flock "$LOCK" -c "python -m omoe.bench_pp_tg --arch $ARCH --engine sglang \
+      flock "$LOCK" -c "python -m omoe.models.qwen3.bench_pp_tg --arch $ARCH --engine sglang \
           --depths 4096,8192 --n-gen 128 --repeats $REPEATS --warmup $WARMUP \
           --no-record --json" > "$jf" 2>>"$OUTDIR/raw.log" || \
         echo "  sglang anchor FAILED (see raw.log)" >&2

@@ -1,7 +1,7 @@
 """THE acceptance gate — every judge, one command, ONE model load.
 
-    python -m omoe.gate [n_tokens] [--strict] [--negative-control]
-    python -m omoe.gate 128 --fp8-baseline-attr=_candidate_flag
+    python -m omoe.models.qwen3.gate [n_tokens] [--strict] [--negative-control]
+    python -m omoe.models.qwen3.gate 128 --fp8-baseline-attr=_candidate_flag
 
 Acceptance used to be a three-command ritual (bench_graph, run_qwen3, tour),
 each paying the 1-3 min model load — a worker trying 10 candidates burned most

@@ -79,7 +79,7 @@ config is net-positive (−33 to −54 ms / −11 to −18 % e2e); the recommend
 action relerr **1.37e-2 ≤ the 2e-2 owner bar**. NO quant-ON config reaches the
 STOCK gate's hardcoded 8e-3 (best gate,up = 1.07e-2), so the lever cannot flip
 default-ON without a tip gate regression — it ships env-gated OFF. The default
-(OFF) path passes ``omoe.gate_pi05`` byte-identical (3.906e-3).
+(OFF) path passes ``omoe.models.pi05.gate`` byte-identical (3.906e-3).
 
 Rung C (cold-200 #11, role subsets — this branch): STILL STOP for the WIN. Two
 walls now close the 8e-3 box for EVERY role subset: (1) the CURRENT tip already

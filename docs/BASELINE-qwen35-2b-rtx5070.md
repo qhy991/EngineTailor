@@ -9,7 +9,7 @@
 | Item | Value |
 |------|-------|
 | Standard | Ollama official timers (`prompt_eval_*` / `eval_*`) |
-| Command | `python -m omoe.bench_ollama_std --depths 4096,8192 --n-gen 128 --repeats 3 --warmup 1 --engine both` |
+| Command | `python -m omoe.models.llama.bench_ostd --depths 4096,8192 --n-gen 128 --repeats 3 --warmup 1 --engine both` |
 | Model (omoe) | HF `Qwen/Qwen3.5-2B` bf16 (oracle / default serving reference) |
 | Model (ollama) | **`qwen3.5:2b-bf16` (F16 GGUF)** — precision-matched peer for bf16 omoe |
 | Placement | **GPU only** (`size_vram > 0`); CPU runs rejected |
@@ -116,7 +116,7 @@ These are in `progress.jsonl` for history only — **not** the optimization base
 source ~/.local/bin/ollama-gpu-env   # OLLAMA_HOST=127.0.0.1:11434
 conda activate ane
 cd ~/omoe
-python -m omoe.bench_ollama_std --depths 4096,8192 --n-gen 128 --engine both \
+python -m omoe.models.llama.bench_ostd --depths 4096,8192 --n-gen 128 --engine both \
   --note "after <your-change>"
 ```
 

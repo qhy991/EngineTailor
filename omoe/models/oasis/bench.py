@@ -1,7 +1,7 @@
 """Oasis-500M rollout benchmark: `ms_per_frame_saturated`, median of 5.
 
-    python -m omoe.bench_oasis --num-frames 200 --ddim-steps 10 --repeats 5
-    python -m omoe.bench_oasis --num-frames 40 --profile --profile-at saturated
+    python -m omoe.models.oasis.bench --num-frames 200 --ddim-steps 10 --repeats 5
+    python -m omoe.models.oasis.bench --num-frames 40 --profile --profile-at saturated
 
 ## The metric, and why the split is not optional
 

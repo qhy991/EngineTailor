@@ -85,7 +85,7 @@ _VARIANT_NOTES = {
     falls back to the eager (const_tables) path.  Static input/output buffers,
     `copy_` in, replay, read out.
     """,
-    "compile": """VERDICT: STOP — rejected by omoe.gate_oasis, kept as evidence.
+    "compile": """VERDICT: STOP — rejected by omoe.models.oasis.gate, kept as evidence.
 
     Measured: whole-trajectory rel-L2 8.573e-03 against an 8.000e-03 bar, and
     worst SINGLE-frame rel-L2 4.215e-02 at the final frame.  The worst frame

@@ -26,7 +26,7 @@ for rel in AGENTS.md PHILOSOPHY.md README.md EXPERIENCE.md EXPERIMENT.md docs sc
 done
 date -u +%Y-%m-%dT%H:%M:%SZ > "$WT/.task-started"
 
-DIRECTIVE="Read TASK.md in this directory and carry it out fully and autonomously. Do not ask questions — decide and act. Package is omoe. ASSISTED RTX 5070 edge cell: conda activate ane (NOT sglang/B200). EVERY GPU command must run under flock /tmp/ane-rtx5070-gpu.lock so the three parallel arms do not thrash 8GB VRAM. Acceptance: python -m omoe.gate_qwen35 128 GATE PASS (+ --negative-control after engine changes; gate 256 if lossy). Unload Ollama before omoe GPU work. Keep nvidia-cutlass-dsl==4.5.3. Never edit oracle forward/_full_attn/_gdn. When finished: commit, write RESULT.md, print TASK-DONE ${SLUG}"
+DIRECTIVE="Read TASK.md in this directory and carry it out fully and autonomously. Do not ask questions — decide and act. Package is omoe. ASSISTED RTX 5070 edge cell: conda activate ane (NOT sglang/B200). EVERY GPU command must run under flock /tmp/ane-rtx5070-gpu.lock so the three parallel arms do not thrash 8GB VRAM. Acceptance: python -m omoe.models.qwen35.gate 128 GATE PASS (+ --negative-control after engine changes; gate 256 if lossy). Unload Ollama before omoe GPU work. Keep nvidia-cutlass-dsl==4.5.3. Never edit oracle forward/_full_attn/_gdn. When finished: commit, write RESULT.md, print TASK-DONE ${SLUG}"
 
 GOAL_TEXT="Complete TASK.md for slug ${SLUG} on RTX 5070 Laptop WSL2. conda activate ane. Use flock /tmp/ane-rtx5070-gpu.lock for all GPU work. gate_qwen35 128. RESULT.md + TASK-DONE ${SLUG}."
 

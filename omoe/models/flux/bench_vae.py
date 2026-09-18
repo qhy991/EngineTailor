@@ -2,7 +2,7 @@
 
 Primary contract::
 
-    python -m omoe.bench_flux_vae --res 1024 --repeats 5
+    python -m omoe.models.flux.bench_vae --res 1024 --repeats 5
 
 The primary ``vae_decode_ms`` is CUDA-event time, median of the per-repeat
 samples after warmup.  Input generation, checkpoint load, and output checks are

@@ -1,6 +1,6 @@
 """A guided tour of omoe -- the whole story in one command.
 
-    python -m omoe.tour
+    python -m omoe.models.qwen3.tour
 
 Loads Qwen3-4B once, then walks the arc that answers the question this repo was
 built for: what does it feel like when an inference engine is optimized through

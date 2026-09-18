@@ -83,7 +83,7 @@ export ANE_MODEL_DIR=$DATA/models/Qwen3-4B
 export CUDA_VISIBLE_DEVICES=<idle B200>
 source ~/miniconda3/etc/profile.d/conda.sh && conda activate sglang
 flock /tmp/ane-b200-gpu-$CUDA_VISIBLE_DEVICES.lock -c '
-  ANE_PREFILL_GEMM=fp8 python -m omoe.bench_pp_tg --arch qwen3 \
+  ANE_PREFILL_GEMM=fp8 python -m omoe.models.qwen3.bench_pp_tg --arch qwen3 \
     --depths 4096,8192 --n-gen 128 --repeats 5 --warmup 2
 '
 ```

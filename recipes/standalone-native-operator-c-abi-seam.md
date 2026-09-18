@@ -7,7 +7,7 @@ hardware:    sm_100 (B200), CUDA 13.2 nvcc/ptxas, driver 13.x
 regime:      both (batched-prefill add-RMSNorm; per-token independent so decode-shape safe)
 verdict:     CONDITIONAL
 effect:      Δ≈0 latency (decode within 1%: TG@4k 2.668->2.658, TG@8k 2.808->2.807 ms/tok); durable torch-free operator substrate + stable C ABI; per-op ~1 bf16 ULP vs oracle (4x tighter than the FlashInfer path)
-evidence:    OMOE_RMSNORM_NATIVE_A=1 omoe.gate 128 PASS (8/8 stages >=98.4%), neg-control PASS, guard PASS; runs/qwen3-b200-ne-rmsnorm-std-a-baseline
+evidence:    OMOE_RMSNORM_NATIVE_A=1 omoe.models.qwen3.gate 128 PASS (8/8 stages >=98.4%), neg-control PASS, guard PASS; runs/qwen3-b200-ne-rmsnorm-std-a-baseline
 source:      runs/qwen3-b200-ne-rmsnorm-std-a-baseline (task/qwen3-b200-ne-rmsnorm-std-a-baseline)
 date:        2026-07-24
 preconditions: an env-gated backend seam that intercepts the op WITHOUT editing a guard-frozen module (omoe/model.py); a fixed dtype/shape surface so a cubin-only .so needs no runtime JIT; the target op is per-token independent (a prefill-wired kernel still gets gate-judged via teacher-forced top-1)
@@ -76,7 +76,7 @@ the *substrate* (ABI + baseline kernel + proof harness), not a latency win.
    guard), an `enabled()` behind the env flag, and a `NativeUnavailable`-raising
    adapter so any unsupported shape/dtype falls back.
 4. Wire the seam; add per-op oracle tests + an objdump/nm linkage assertion.
-5. Accept only on `FLAG=1 omoe.gate 128` PASS + neg-control PASS + decode within 1%
+5. Accept only on `FLAG=1 omoe.models.qwen3.gate 128` PASS + neg-control PASS + decode within 1%
    + `orchestrate.guard <base>` PASS (model.py byte-identical) + flag-OFF reproduces
    baseline.
 

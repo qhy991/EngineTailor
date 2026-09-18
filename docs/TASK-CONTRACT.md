@@ -43,7 +43,7 @@ Start new tasks from `tasks/TEMPLATE.md`. These fields are required:
 | `win_bar` | Explicit acceptance rule: a stable paired positive-gain anchor for engineering `ENABLE`, or a numeric/external SLA for major `WIN`; `>=5%` is optional, not an integration minimum. |
 | `headroom_citation` | Calibrated evidence that the task has recoverable share. |
 | `budget_limit` | Wall-clock/candidate cap; the worker may not self-extend. |
-| `gate_module` | Registered `omoe.gate*` acceptance module. |
+| `gate_module` | Registered `omoe.models.qwen3.gate*` acceptance module. |
 | `gate_command` | Complete acceptance command, including shape arguments and FP8 environment/attribute. |
 | `precision` | `bf16` or `fp8`. |
 

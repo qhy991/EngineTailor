@@ -162,7 +162,7 @@ candidate A / B / C and let the harness pick the winner for *this* task.
 3. **Optimize only where measured headroom exists.** Custom code is *earned* by a
    gap, never assumed.
 4. **Accept only on the end-to-end test.** The op-level harness is a fast
-   *filter*; the full-engine e2e gate (`python -m omoe.gate`: teacher-
+   *filter*; the full-engine e2e gate (`python -m omoe.models.qwen3.gate`: teacher-
    forced top-1 ≥98%, the "Paris" probe, batched/prefix regression — one
    command, one model load) is the sole **acceptance authority**, run every
    time before trusting a win. Record the e2e before→after numbers in markdown

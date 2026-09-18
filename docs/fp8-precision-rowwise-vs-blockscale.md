@@ -76,7 +76,7 @@ M=512，真实 projection 形状，gaussian 激活 + weights×0.02。
 
 ## 3. Gate 验收矩阵（同盒，复现 ×2）
 
-`python -m omoe.gate 128`，B200 idle，FA4/fp8 修复（`db3b22b`）之后。
+`python -m omoe.models.qwen3.gate 128`，B200 idle，FA4/fp8 修复（`db3b22b`）之后。
 
 | 路径 | stage-1 (B=1) | stage-4 (batched) | 判定 |
 |---|---|---|---|

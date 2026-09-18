@@ -78,13 +78,13 @@ export ANE_QWEN35_PREFILL_FP8_MLP_GATE_UP_LAYERS=0-14,16-23
 # C6: ANE_FP8_ACT_QUANT=auto → Triton when sgl_kernel absent
 
 flock /tmp/ane-rtx5070-gpu.lock -c '
-  python -m omoe.bench_ollama_std --engine omoe --omoe-engine graph \
+  python -m omoe.models.llama.bench_ostd --engine omoe --omoe-engine graph \
     --depths 4096 --n-gen 128 --repeats 3 --warmup 1
 '
 # SGLang peer (conda ane-anchors): measure_sglang.py --quantization fp8 mem=0.5
 ```
 
-Gate (camera-ready 07-25): `python -m omoe.gate_qwen35 128` → **PASS 127/128**;
+Gate (camera-ready 07-25): `python -m omoe.models.qwen35.gate 128` → **PASS 127/128**;
 `--negative-control` → **CONTROL PASS** (111/128 rejected).
 
 ## Optimization ladder (mechanism → number)

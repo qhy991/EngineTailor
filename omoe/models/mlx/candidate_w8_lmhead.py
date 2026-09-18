@@ -103,7 +103,7 @@ vs 15.317 ms wall-token).  TTFT unmoved (-20.311 / -3.133 ms).
 at load average ~10 -- the pre-committed ``UNSTABLE_PRODUCT_AB`` clause.  It
 reopens on a single quiet-host re-run of ``evidence/product_ab_probe.py``; no
 source change is required.  See RESULT.md for the full measurement set and for
-the pre-existing ``omoe.bench_mlx_product_ab`` blocker that forced the probe.
+the pre-existing ``omoe.models.mlx.bench_product_ab`` blocker that forced the probe.
 """
 
 from __future__ import annotations

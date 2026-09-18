@@ -7,7 +7,7 @@ hardware:    sm_100 (B200)
 regime:      iterative denoise / decode whose inner body is ONE captured CUDA graph replayed N times per outer step, B=1
 verdict:     WIN
 effect:      Oasis-500M adaLN step table hoisted out of the captured T=1 body: in-graph incremental body 2.057 -> 1.965 ms/run and 533 -> 522 launches/forward (-0.830 ms/frame), e2e ms_per_frame_saturated 28.63 -> 28.09 (+1.87%, median-of-5 round-blocked, 5/5 same sign). Host tax measured separately: the hoist ADDS ~22 eager launches/frame at ~8.6 us each, so 0.29 of the 0.83 ms never lands
-evidence:    omoe.gate_oasis 200 frames GATE PASS, rel-L2 0.000e+00 all six stages, worst single frame 0.000e+00, 0/138,240,000 decoded bytes differ, negative control convicts (rel-L2 7.354e-01); schedule-poisoning falsification bit-identical at M=9 and M=5; runs/oasis-adaln-mstack-frame-hoist/evidence/{hoist-exactness,fallback-probe,paired-ab-c2,kernel-profile-graph_nomstack-graph}.json
+evidence:    omoe.models.oasis.gate 200 frames GATE PASS, rel-L2 0.000e+00 all six stages, worst single frame 0.000e+00, 0/138,240,000 decoded bytes differ, negative control convicts (rel-L2 7.354e-01); schedule-poisoning falsification bit-identical at M=9 and M=5; runs/oasis-adaln-mstack-frame-hoist/evidence/{hoist-exactness,fallback-probe,paired-ab-c2,kernel-profile-graph_nomstack-graph}.json
 source:      task/oasis-adaln-mstack-frame-hoist
 date:        2026-08-01
 model-scope: any engine with a fixed-shape captured inner body whose per-iteration conditioning is determined before the first iteration

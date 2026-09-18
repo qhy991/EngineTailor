@@ -1,10 +1,10 @@
 """Multi-shape omoe benchmark harness.
 
-    python -m omoe.bench_matrix --batch 1,16,64 --shape 64:256,2048:64
-    python -m omoe.bench_matrix --prefill-len 64,128,256,2048 --json
+    python -m omoe.models.qwen3.bench_matrix --batch 1,16,64 --shape 64:256,2048:64
+    python -m omoe.models.qwen3.bench_matrix --prefill-len 64,128,256,2048 --json
 
 This is a measurement harness, not an acceptance gate. Correctness remains the
-teacher-forced `python -m omoe.gate` path; this module records the workload
+teacher-forced `python -m omoe.models.qwen3.gate` path; this module records the workload
 matrix that the progress ledger needs for targeting the next optimization.
 """
 

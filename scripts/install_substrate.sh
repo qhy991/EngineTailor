@@ -202,4 +202,4 @@ echo
 echo "install_substrate: DONE (target=$ANE_TARGET env=$ENV_NAME prefix=$PREFIX)"
 echo "next: conda activate $ENV_NAME && python -m omoe.smoke"
 echo "      hf download Qwen/Qwen3-4B   # if weights not cached under HF_HOME"
-echo "      python -m omoe.gate 128"
+echo "      python -m omoe.models.qwen3.gate 128"

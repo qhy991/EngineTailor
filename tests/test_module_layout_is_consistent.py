@@ -10,6 +10,8 @@ cheap (no torch, no GPU, no network) so they can run as a pre-push gate.
 from __future__ import annotations
 
 import importlib
+import re
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -62,6 +64,45 @@ class ModuleLayout(unittest.TestCase):
                         (ROOT / relative).exists(),
                         f"export profile {name!r} names a missing source: {relative}",
                     )
+
+    def test_every_documented_command_resolves(self):
+        """A `python -m omoe.X` in live docs must name a real module.
+
+        `runs/`, `campaigns/`, `tasks/` and the ledgers are excluded: they
+        record commands as they were executed, and rewriting them would
+        falsify the archive. runs/README.md carries the old -> new mapping.
+        """
+        archive_dirs = ("runs/", "campaigns/", "tasks/")
+        archive_files = {"BACKLOG.md", "CAMPAIGNS.md", "EXPERIENCE.md", "EXPERIMENT.md"}
+        # deliberate stand-ins inside task-contract fixtures
+        allowed = {"omoe.bench"}
+        # this file necessarily quotes the pattern it checks
+        skip = {Path(__file__).relative_to(ROOT).as_posix()}
+        pattern = re.compile(r"python3? -m (omoe\.[A-Za-z0-9_.]+)")
+        tracked = subprocess.run(
+            ["git", "-C", str(ROOT), "ls-files"],
+            capture_output=True, text=True, check=True,
+        ).stdout.split()
+        dead = {}
+        for relative in tracked:
+            if relative.startswith(archive_dirs) or relative in archive_files:
+                continue
+            if relative in skip:
+                continue
+            try:
+                text = (ROOT / relative).read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError):
+                continue
+            for target in pattern.findall(text):
+                target = target.rstrip(".")
+                if target in allowed:
+                    continue
+                base = ROOT / target.replace(".", "/")
+                if not base.with_suffix(".py").exists() and not base.is_dir():
+                    dead.setdefault(target, []).append(relative)
+        self.assertEqual(
+            {}, dead, f"documented commands name missing modules: {sorted(dead)[:5]}"
+        )
 
     def test_registered_model_families_import(self):
         """serve_openai cannot load a model if these lazy imports are stale."""

@@ -2,11 +2,11 @@
 
 Faithful acceptance authority::
 
-    python -m omoe.gate_flux_vae
+    python -m omoe.models.flux.gate_vae
 
 Gate-sensitivity control::
 
-    python -m omoe.gate_flux_vae --negative-control
+    python -m omoe.models.flux.gate_vae --negative-control
 
 Exactly one final marker matches ``^(GATE|CONTROL) (PASS|FAIL)``.
 """

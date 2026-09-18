@@ -5,9 +5,9 @@ driving the canonical benches — it does **not** fork a competing bench:
 
 | under the hood | canonical bench wrapped |
 |---|---|
-| B=1 PP / TG @ 4k/8k | `python -m omoe.bench_pp_tg` |
+| B=1 PP / TG @ 4k/8k | `python -m omoe.models.qwen3.bench_pp_tg` |
 | batched prefill B16/64 × len | `python scratch/bench_batched_prefill.py` |
-| same-day SGLang anchor (L3) | `omoe.bench_pp_tg --engine sglang` |
+| same-day SGLang anchor (L3) | `omoe.models.qwen3.bench_pp_tg --engine sglang` |
 
 Output per run: `runs/tip-board/<ts>/{results.json, table.md, raw.log, *.json}`.
 
@@ -58,15 +58,15 @@ scripts/tip_board.sh --level L3 --vs-sglang
 ```
 
 Flags: `--repeats N` (default 5), `--warmup N` (default 2), `--arch qwen3`,
-`--gate` (L2: run `python -m omoe.gate`, record PASS/FAIL), `--vs-sglang` (L3).
+`--gate` (L2: run `python -m omoe.models.qwen3.gate`, record PASS/FAIL), `--vs-sglang` (L3).
 
 ## What "accept" means
 
 - The op microbench / a single `table.md` **never** accepts a WIN on its own.
 - A latency WIN needs a **same-session** L1 A/B vs tip clearing the TASK's WIN bar.
-- A default-ON merge needs L2 (guardrails within noise) **and** `python -m omoe.gate`
+- A default-ON merge needs L2 (guardrails within noise) **and** `python -m omoe.models.qwen3.gate`
   → **GATE PASS** (top-1 ≥98%). `--gate` runs it inline; the gate is the authority.
-- fp8 accuracy: also run `python -m omoe.tip_agree --vs-tip` (candidate stage-1 ≥
+- fp8 accuracy: also run `python -m omoe.models.qwen3.tip_agree --vs-tip` (candidate stage-1 ≥
   tip's). See `docs/METRIC-CONTRACT.md` §3 — the 98% bar is never lowered.
 
 ## RESULT wiring

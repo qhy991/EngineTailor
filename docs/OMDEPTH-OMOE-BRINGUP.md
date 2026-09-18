@@ -20,13 +20,13 @@ cd /home/anonymous/omoe
 PYTHONPATH=. flock /tmp/ane-rtx5070-gpu.lock -c \
   'ANE_OMDEPTH_ROOT=/home/anonymous/depth/OMDepth \
    ANE_OMDEPTH_DATA=/home/anonymous/depth/20260616train_test_random20 \
-   python -m omoe.gate_omdepth'
+   python -m omoe.models.omdepth.gate'
 # expect: GATE PASS
 
 PYTHONPATH=. flock /tmp/ane-rtx5070-gpu.lock -c \
   'ANE_OMDEPTH_ROOT=/home/anonymous/depth/OMDepth \
    ANE_OMDEPTH_DATA=/home/anonymous/depth/20260616train_test_random20 \
-   python -m omoe.gate_omdepth --negative-control'
+   python -m omoe.models.omdepth.gate --negative-control'
 # expect: CONTROL PASS
 ```
 
@@ -61,5 +61,5 @@ Standalone tip (not yet an omoe merge):
 - `$ANE_OMDEPTH_ROOT/RESULT.md` — WIN ~274 ms vs ~397 ms baseline
 - Speedups baked in `$ANE_OMDEPTH_ROOT/bridgedepth/bridgedepth.py` (`DEFAULT_OPT`)
 
-P0 under omoe **re-verifies** that tip through `omoe.gate_omdepth`; it does not
+P0 under omoe **re-verifies** that tip through `omoe.models.omdepth.gate`; it does not
 auto-promote it onto `campaign/omdepth-rtx5070-latency`.

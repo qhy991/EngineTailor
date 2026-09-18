@@ -81,7 +81,7 @@ metric_direction: lower            # lower latency | higher throughput
 sla_target:                         # numeric absolute target, if TASK uses an SLA
 metric_level: L2                    # default-ON WIN requires L2 or L3
 cell: 2
-gate_module: omoe.gate              # copy the model-specific TASK authority
+gate_module: omoe.models.qwen3.gate              # copy the model-specific TASK authority
 precision: bf16                     # fp8 requires fp8_baseline_attr below
 fp8_baseline_attr:
 recipe_outcomes: recipe-a=HELD;recipe-b=DID_NOT_HOLD

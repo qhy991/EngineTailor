@@ -1,6 +1,6 @@
 """Verify + benchmark batched (continuous-batching-style) decode.
 
-    python -m omoe.bench_batch
+    python -m omoe.models.qwen3.bench_batch
 
 Correctness: decode B copies of one prompt in a batch; every row must match a
 single-sequence decode of that prompt exactly. Then sweep batch size and show

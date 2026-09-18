@@ -1,6 +1,6 @@
 """Prefill latency / throughput bench for mixed-workload calibration.
 
-    python -m omoe.bench_prefill [prompt_lens...]
+    python -m omoe.models.qwen3.bench_prefill [prompt_lens...]
 
 Measures wall time for a cold eager prefill at several prompt lengths. Decode
 is covered by gate/bench_graph; this fills the missing prefill side of the

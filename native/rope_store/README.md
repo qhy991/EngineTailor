@@ -84,6 +84,6 @@ is byte-unchanged whether the flag is ON or OFF.
 ## Correctness / acceptance
 
 Oracle-judged RoPE (≤ 2 bf16 ULP) + bitwise-exact KV write. Accepted only when
-`ANE_BP_SGL_QK_FUSE=0 OMOE_ROPE_STORE_NATIVE=1 python -m omoe.gate 128` prints
+`ANE_BP_SGL_QK_FUSE=0 OMOE_ROPE_STORE_NATIVE=1 python -m omoe.models.qwen3.gate 128` prints
 GATE PASS (top-1 ≥ 98%) + negative control PASS + decode within 1% of flag-OFF,
 with the native `CALL_COUNT` proving the kernel was really exercised.

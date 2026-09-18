@@ -9,13 +9,13 @@ the README; this document is for understanding.
 Run the whole arc in one command once the model is downloaded:
 
 ```bash
-python -m omoe.tour          # ★ the whole story in one command (needs the model)
-python -m omoe.demo          # just the op harness: auto cuda, else cpu
-python -m omoe.demo cpu      # force cpu (runs anywhere, no model needed)
+python -m omoe.models.qwen3.tour          # ★ the whole story in one command (needs the model)
+python -m omoe.models.qwen3.demo          # just the op harness: auto cuda, else cpu
+python -m omoe.models.qwen3.demo cpu      # force cpu (runs anywhere, no model needed)
 python -m omoe.ops.attention # just one op
 python -m omoe.smoke         # CPU structural floor: imports + op shapes, seconds
-python -m omoe.gate          # THE acceptance gate: all judges, one model load
-python -m omoe.bench_prefill # prefill latency matrix (mixed workload)
+python -m omoe.models.qwen3.gate          # THE acceptance gate: all judges, one model load
+python -m omoe.models.qwen3.bench_prefill # prefill latency matrix (mixed workload)
 ```
 
 `tour.py` loads Qwen3-4B once and walks the arc — op → generate → profile →
@@ -56,7 +56,7 @@ The op library is wired into a real engine that loads and runs **Qwen3-4B**
 
 ```bash
 hf download Qwen/Qwen3-4B                 # ~8GB, one time
-python -m omoe.run_qwen3 "What is the capital of France? /no_think"
+python -m omoe.models.qwen3.run "What is the capital of France? /no_think"
 # assistant> The capital of France is Paris.
 # [prefill 25 tok in 653 ms | decode 12 tok in 3.18s = 3.8 tok/s]
 ```
@@ -72,15 +72,15 @@ engine with every optimization *removed*, so the gap to production is now
 legible and measurable. Pass `graph` to run the optimized path:
 
 ```bash
-python -m omoe.run_qwen3 "..." 200 graph            # ~50 tok/s (default, greedy)
-python -m omoe.run_qwen3 "..." 200 eager            # ~3 tok/s baseline
-python -m omoe.run_qwen3 "..." 200 graph 0.8 0.95   # temperature 0.8, top_p 0.95
+python -m omoe.models.qwen3.run "..." 200 graph            # ~50 tok/s (default, greedy)
+python -m omoe.models.qwen3.run "..." 200 eager            # ~3 tok/s baseline
+python -m omoe.models.qwen3.run "..." 200 graph 0.8 0.95   # temperature 0.8, top_p 0.95
 ```
 
 **Serving metrics on a fixed real prompt** (TTFT / TPOT / Generation TPS):
 
 ```bash
-python -m omoe.bench_serving_metrics
+python -m omoe.models.qwen3.bench_serving_metrics
 # prompt: "summarize the story of War and Peace into 1000 words article"
 # reports median TTFT ms, TPOT ms, Generation TPS (tok/s)
 ```
@@ -91,7 +91,7 @@ Task note: [`tasks/qwen3-4b-war-peace-serving-metrics.md`](../tasks/qwen3-4b-war
 to WebUI ledger with MFU/BW):
 
 ```bash
-python -m omoe.bench_pp_tg --arch qwen35 --depths 4096,8192 --n-gen 128
+python -m omoe.models.qwen3.bench_pp_tg --arch qwen35 --depths 4096,8192 --n-gen 128
 # → appends docs/progress.jsonl + scratch/bench_results/pp_tg_*.json
 python webui/server.py   # http://127.0.0.1:8765/  filter model=Qwen3.5-2B
 ```
@@ -103,8 +103,8 @@ Task note: [`tasks/qwen3-4b-pp-tg-8k.md`](../tasks/qwen3-4b-pp-tg-8k.md).
 This is the whole thesis, executed end to end on Qwen3-4B:
 
 ```
-python -m omoe.profile         # 1. WHERE is the time?
-python -m omoe.bench_graph     # 2. fix it, and prove it's still correct
+python -m omoe.models.qwen3.profile         # 1. WHERE is the time?
+python -m omoe.models.qwen3.bench_graph     # 2. fix it, and prove it's still correct
 ```
 
 1. **Profile** (`profile.py`) measures wall vs *actual kernel time* and finds:
@@ -167,7 +167,7 @@ fixed pool of slots and, every step, evicts finished sequences and admits waitin
 ones — so the expensive batched-decode graph stays full instead of draining:
 
 ```bash
-python -m omoe.scheduler 4     # 8 requests through 4 slots
+python -m omoe.models.qwen3.scheduler 4     # 8 requests through 4 slots
 #   Q: What is the capital of France?      A: The capital of France is Paris.
 #   Q: Who wrote Romeo and Juliet?         A: ...William Shakespeare...
 #   Q: What is the chemical symbol for water?  A: ...H₂O...

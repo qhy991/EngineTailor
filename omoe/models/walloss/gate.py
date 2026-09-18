@@ -2,8 +2,8 @@
 
 Usage:
 
-    python -m omoe.gate_walloss
-    python -m omoe.gate_walloss --negative-control
+    python -m omoe.models.walloss.gate
+    python -m omoe.models.walloss.gate --negative-control
 
 Wall-OSS emits continuous actions, so token top-1 agreement is not applicable.
 The faithful gate checks an independently invoked candidate against the pinned

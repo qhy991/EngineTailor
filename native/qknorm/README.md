@@ -67,5 +67,5 @@ The default `sgl-fused` decode path is untouched.
 Oracle-judged (per-head `rmsnorm.reference`, fp32 reduction), **not** bitwise vs
 the SGL kernel. Measured worst per-op error ≤ 2 bf16 ULP (3.125e-2) over the c16
 decode/prefill token counts. Accepted only when
-`ANE_QK_BACKEND=separate OMOE_QKNORM_NATIVE=1 python -m omoe.gate 128` prints
+`ANE_QK_BACKEND=separate OMOE_QKNORM_NATIVE=1 python -m omoe.models.qwen3.gate 128` prints
 GATE PASS (top-1 ≥ 98%) + negative control PASS + decode within 1% of flag-OFF.

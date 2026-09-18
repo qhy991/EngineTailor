@@ -1,6 +1,6 @@
 """Run Qwen3-4B end to end: load weights, prefill a prompt, decode tokens.
 
-    python -m omoe.run_qwen3 "Explain what a KV cache is in one sentence."
+    python -m omoe.models.qwen3.run "Explain what a KV cache is in one sentence."
 
 This is the whole engine loop, in plain sight:
   prefill  -- run the prompt through the model once, fill the KV cache, take the

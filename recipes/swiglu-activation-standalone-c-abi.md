@@ -7,7 +7,7 @@ hardware:    sm_100 (B200), CUDA 13.x nvcc/ptxas, driver 13.x
 regime:      decode + static-batched (per-token independent; N tokens, gate_up (N, 2*inter) bf16); ON the decode metric path
 verdict:     CONDITIONAL
 effect:      Δ≈0 latency ON the decode metric path (flag-ON within the 1% guardrail: bench_pp_tg TG@4k 2.6907->2.6677 ms/tok -0.85%, TG@8k 2.8308->2.8077 ms/tok -0.81%); durable FIFTH torch-free operator + stable C ABI; oracle-judged silu(gate)*up measured 0.0 error vs the fp32 reference (rtol 2^-7 / atol 2^-6). Fifth/final campaign op; first one wired on the timed decode path.
-evidence:    ANE_MLP_BACKEND=native-swiglu omoe.gate 128 PASS (8/8 stages, top-1 126/128=98.4%) + neg-control PASS + flag-ON decode within 1% (bench_pp_tg) + guard PASS + native CALL_COUNT>0 (probe delta=3 for B in {1,16,64}); runs/qwen3-b200-ne-swiglu-standalone
+evidence:    ANE_MLP_BACKEND=native-swiglu omoe.models.qwen3.gate 128 PASS (8/8 stages, top-1 126/128=98.4%) + neg-control PASS + flag-ON decode within 1% (bench_pp_tg) + guard PASS + native CALL_COUNT>0 (probe delta=3 for B in {1,16,64}); runs/qwen3-b200-ne-swiglu-standalone
 source:      runs/qwen3-b200-ne-swiglu-standalone (task/qwen3-b200-ne-swiglu-standalone)
 date:        2026-07-25
 preconditions: an env-selectable backend REGISTRY the model already reads generically (here omoe/backends/mlp.py:get, read by model.py:313 self._swiglu = mlp_backends.get(self.mlp_backend)) so registering a new name needs NO model.py edit; a fixed dtype/shape surface (bf16, inter % 8 == 0) so a cubin-only .so needs no runtime JIT; the op is memory-bound so an own vectorized kernel can stay within the 1% flag-ON decode guardrail; correctness is oracle-judged (fp32-accumulated silu(gate)*up), not bitwise vs FlashInfer

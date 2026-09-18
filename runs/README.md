@@ -8,6 +8,69 @@ links to an individual run.
 The policy below is forward-looking. Existing archives are historical evidence:
 do not move, rename, compact, or delete them merely to make old runs conform.
 
+## Reading commands in an archived RESULT.md
+
+Every model lane moved from `omoe/<name>.py` into `omoe/models/<lane>/` after
+most of these runs were recorded. The commands quoted in an archived
+`RESULT.md` are kept exactly as they were executed -- rewriting them would
+falsify the record -- so a command copied out of an old run needs translating
+to the current module path first. Live documentation already uses the current
+names.
+
+<details>
+<summary>Old module → current module (46 lanes)</summary>
+
+| recorded as | run it as |
+|---|---|
+| `omoe.bench_batch` | `omoe.models.qwen3.bench_batch` |
+| `omoe.bench_flux_vae` | `omoe.models.flux.bench_vae` |
+| `omoe.bench_graph` | `omoe.models.qwen3.bench_graph` |
+| `omoe.bench_llama` | `omoe.models.llama.bench` |
+| `omoe.bench_matrix` | `omoe.models.qwen3.bench_matrix` |
+| `omoe.bench_mlx` | `omoe.models.mlx.bench` |
+| `omoe.bench_mlx_product` | `omoe.models.mlx.bench_product` |
+| `omoe.bench_mlx_product_ab` | `omoe.models.mlx.bench_product_ab` |
+| `omoe.bench_mlx_stock` | `omoe.models.mlx.bench_stock` |
+| `omoe.bench_oasis` | `omoe.models.oasis.bench` |
+| `omoe.bench_ollama_std` | `omoe.models.llama.bench_ostd` |
+| `omoe.bench_pi05` | `omoe.models.pi05.bench` |
+| `omoe.bench_pp_tg` | `omoe.models.qwen3.bench_pp_tg` |
+| `omoe.bench_prefill` | `omoe.models.qwen3.bench_prefill` |
+| `omoe.bench_prefix` | `omoe.models.qwen3.bench_prefix` |
+| `omoe.bench_qwen35_moe` | `omoe.models.qwen35.bench_moe` |
+| `omoe.bench_serving_metrics` | `omoe.models.qwen3.bench_serving_metrics` |
+| `omoe.bench_walloss` | `omoe.models.walloss.bench` |
+| `omoe.count_launches` | `omoe.models.qwen3.count_launches` |
+| `omoe.demo` | `omoe.models.qwen3.demo` |
+| `omoe.gate` | `omoe.models.qwen3.gate` |
+| `omoe.gate_flux_vae` | `omoe.models.flux.gate_vae` |
+| `omoe.gate_kimi_k3_situ` | `omoe.models.kimi.gate_k3_situ` |
+| `omoe.gate_legacy` | `omoe.models.qwen3.gate_legacy` |
+| `omoe.gate_llama` | `omoe.models.llama.gate` |
+| `omoe.gate_llama_hf` | `omoe.models.llama.gate_hf` |
+| `omoe.gate_llamacpp_metal` | `omoe.models.llamacpp.gate_metal` |
+| `omoe.gate_mlx` | `omoe.models.mlx.gate` |
+| `omoe.gate_oasis` | `omoe.models.oasis.gate` |
+| `omoe.gate_oasis_ref` | `omoe.models.oasis.gate_ref` |
+| `omoe.gate_omdepth` | `omoe.models.omdepth.gate` |
+| `omoe.gate_pi05` | `omoe.models.pi05.gate` |
+| `omoe.gate_qwen35` | `omoe.models.qwen35.gate` |
+| `omoe.gate_qwen35_moe` | `omoe.models.qwen35.gate_moe` |
+| `omoe.gate_walloss` | `omoe.models.walloss.gate` |
+| `omoe.profile` | `omoe.models.qwen3.profile` |
+| `omoe.profile_mlx` | `omoe.models.mlx.profile` |
+| `omoe.profile_mlx_stock` | `omoe.models.mlx.profile_stock` |
+| `omoe.profile_ops` | `omoe.models.qwen3.profile_ops` |
+| `omoe.profile_walloss` | `omoe.models.walloss.profile` |
+| `omoe.run_qwen3` | `omoe.models.qwen3.run` |
+| `omoe.run_qwen35` | `omoe.models.qwen35.run` |
+| `omoe.scheduler` | `omoe.models.qwen3.scheduler` |
+| `omoe.time_prefill` | `omoe.models.qwen3.time_prefill` |
+| `omoe.tip_agree` | `omoe.models.qwen3.tip_agree` |
+| `omoe.tour` | `omoe.models.qwen3.tour` |
+
+</details>
+
 ## Three evidence layers
 
 | Layer | Lives in Git | Purpose |

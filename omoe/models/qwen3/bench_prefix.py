@@ -1,6 +1,6 @@
 """Verify + benchmark prefix KV caching.
 
-    python -m omoe.bench_prefix
+    python -m omoe.models.qwen3.bench_prefix
 
 A long shared prefix + several short suffixes. With the cache, the prefix is
 prefilled once and reused; each request only runs the model over its suffix.

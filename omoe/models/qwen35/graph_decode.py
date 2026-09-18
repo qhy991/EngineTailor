@@ -131,7 +131,7 @@ class GraphDecoderQwen35:
         graph records reset + `forward_prefill` against this decoder's
         HybridCache, so full-attn KV and GDN conv/recurrent state are written
         directly into the buffers decode will consume. Acceptance is decided by
-        `python -m omoe.gate_qwen35 128` and Ollama-standard PP/TG rows; force
+        `python -m omoe.models.qwen35.gate 128` and Ollama-standard PP/TG rows; force
         eager with ANE_QWEN35_PREFILL_EAGER=1 to re-run the prior path.
         """
         T = int(input_ids.numel())

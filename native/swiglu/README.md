@@ -108,7 +108,7 @@ native-GQA path without native SwiGLU dispatch.
 ## Correctness / acceptance
 
 Oracle-judged bf16 tolerance (measured 0.0 error vs the fp32 reference). Accepted
-only when `ANE_MLP_BACKEND=native-swiglu python -m omoe.gate 128` prints GATE PASS
+only when `ANE_MLP_BACKEND=native-swiglu python -m omoe.models.qwen3.gate 128` prints GATE PASS
 (top-1 ≥ 98%) + negative control PASS + flag-ON decode within 1% of the default,
 with the native `CALL_COUNT` proving the kernel was really exercised, and
 `orchestrate.guard` PASS (`omoe/model.py` byte-identical).

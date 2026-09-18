@@ -2,7 +2,7 @@
 
 This benchmark is the reuse-first deployment baseline for Qwen3-0.6B on the
 Apple M1 Pro. It measures the unmodified `mlx-lm` 0.31.3 generation path, not
-the custom teacher-forced adapter used by `omoe.gate_mlx`.
+the custom teacher-forced adapter used by `omoe.models.mlx.gate`.
 
 ## Fixed workload
 
@@ -32,7 +32,7 @@ python scripts/quiescent_metal_measure.py \
   --sidecar-output runs/profile/qwen3-06b-m1pro-mlx/quiescence.json \
   --benchmark-output runs/profile/qwen3-06b-m1pro-mlx/stock-product-baseline.json \
   -- \
-  python -m omoe.bench_mlx_stock \
+  python -m omoe.models.mlx.bench_stock \
     --model Qwen/Qwen3-0.6B \
     --revision c1899de289a04d12100db370d81485cdf75e47ca \
     --prompt-tokens 512 --steps 128 --max-context 2048 \
@@ -91,7 +91,7 @@ python scripts/quiescent_metal_measure.py \
   --sidecar-output runs/profile/<slug>/quiescence-product-ab.json \
   --benchmark-output runs/profile/<slug>/product-ab.json \
   -- \
-  python -m omoe.bench_mlx_product_ab \
+  python -m omoe.models.mlx.bench_product_ab \
     --candidate-variant <registered-external-variant> \
     --model Qwen/Qwen3-0.6B \
     --revision c1899de289a04d12100db370d81485cdf75e47ca \
@@ -114,7 +114,7 @@ latencies.
 provenance, algebra, and stability checks. `UNSTABLE_PRODUCT_AB` means the six
 paired ratios missed the preregistered stability limits. Neither status says
 the candidate won or was correct: the task still needs a stable improvement
-of at least 5% and an independent unchanged `omoe.gate_mlx` PASS. A candidate
+of at least 5% and an independent unchanged `omoe.models.mlx.gate` PASS. A candidate
 Worker must not edit the sidecar, product benchmark, runner registry, gate, or
 oracle.
 
@@ -162,21 +162,21 @@ The two MLX commands answer different questions:
 
 | Command | Path | Authority |
 |---|---|---|
-| `python -m omoe.bench_mlx_stock` | unmodified public `mlx-lm.generate_step` | deployment/product baseline |
-| `python -m omoe.bench_mlx_product_ab` | checked-in MLX default versus one source-attested external candidate through the same public generator | paired performance evidence only |
-| `python -m omoe.gate_mlx` | custom teacher-forced correctness adapter | top-1 agreement, Paris, batch, and prefix acceptance |
-| `python -m omoe.bench_mlx` | the same custom adapter as the gate | adapter timing diagnostic only |
-| `python -m omoe.profile_mlx` | barriered custom-adapter phases | adapter attribution diagnostic only |
+| `python -m omoe.models.mlx.bench_stock` | unmodified public `mlx-lm.generate_step` | deployment/product baseline |
+| `python -m omoe.models.mlx.bench_product_ab` | checked-in MLX default versus one source-attested external candidate through the same public generator | paired performance evidence only |
+| `python -m omoe.models.mlx.gate` | custom teacher-forced correctness adapter | top-1 agreement, Paris, batch, and prefix acceptance |
+| `python -m omoe.models.mlx.bench` | the same custom adapter as the gate | adapter timing diagnostic only |
+| `python -m omoe.models.mlx.profile` | barriered custom-adapter phases | adapter attribution diagnostic only |
 
 The stock product benchmark does not produce a correctness verdict and never
-replaces `omoe.gate_mlx`. Conversely, the gate's custom runner is not the
+replaces `omoe.models.mlx.gate`. Conversely, the gate's custom runner is not the
 deployed product path, so its latency and phase shares are not the stock
 baseline.
 
-In particular, `omoe.profile_mlx`'s graph-build, scheduling, scalar-control, and
+In particular, `omoe.models.mlx.profile`'s graph-build, scheduling, scalar-control, and
 sync-wait shares describe that instrumented custom runner. They are not measured
 stock `mlx-lm` shares and must not be cited as recoverable stock headroom. The
-separate `omoe.profile_mlx_stock` v2 consumes an exact stock-v2 denominator and
+separate `omoe.models.mlx.profile_stock` v2 consumes an exact stock-v2 denominator and
 uses the same generation stream, but its Python delegate wrappers are
 perturbative. It records dispatch topology and unavailable/null Metal timing;
 it deliberately emits `NO_QUALIFYING_CONSUMER` rather than converting wrapper
@@ -204,7 +204,7 @@ Every product record pins:
 This provenance makes the stock reuse baseline independently auditable without
 misrepresenting the custom correctness path as the application runtime.
 
-`omoe.profile_mlx_stock` v2 accepts only exact benchmark-v2 records and remains
+`omoe.models.mlx.profile_stock` v2 accepts only exact benchmark-v2 records and remains
 `DIAGNOSTIC_ONLY`; it is not a kernel timer or acceptance authority. Older
 profile-v1 artifacts and default-stream residual labels must never be combined
 with an exact-v2 denominator. Candidate eligibility still requires separately
