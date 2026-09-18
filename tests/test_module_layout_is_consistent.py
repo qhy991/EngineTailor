@@ -104,6 +104,36 @@ class ModuleLayout(unittest.TestCase):
             {}, dead, f"documented commands name missing modules: {sorted(dead)[:5]}"
         )
 
+    def test_base_manifest_is_sorted_and_live(self):
+        """make_base.sh fails closed on a stale lock, so keep it true.
+
+        The published lock named 112 files the tree does not contain (.agents/,
+        .claude/, optics/, pre-refactor omoe/ paths) and omitted the 105 files
+        the lane refactor added, so step 0 of the documented campaign workflow
+        could never pass.
+        """
+        manifest = ROOT / "base-manifest.paths"
+        entries = [
+            line.strip()
+            for line in manifest.read_text(encoding="utf-8").split("\n")
+            if line.strip() and not line.lstrip().startswith("#")
+        ]
+        self.assertEqual(
+            sorted(entries), entries, "base-manifest.paths must be bytewise sorted"
+        )
+        self.assertEqual(
+            len(set(entries)), len(entries), "base-manifest.paths has duplicates"
+        )
+        # make_base.sh generates this receipt inside the base worktree; it
+        # is base-owned and never exists on main.
+        generated = {".base-source.json"}
+        missing = [
+            e for e in entries if e not in generated and not (ROOT / e).exists()
+        ]
+        self.assertEqual(
+            [], missing, f"{len(missing)} manifest entries name nothing: {missing[:5]}"
+        )
+
     def test_registered_model_families_import(self):
         """serve_openai cannot load a model if these lazy imports are stale."""
         for module, symbol in (
