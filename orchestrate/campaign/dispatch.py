@@ -44,7 +44,7 @@ _DEFAULT_EFFORT = {
     "codex": "ultra",
     "claude": "xhigh",
 }
-_DEFAULT_TASK_TMPDIR = "/mnt/OS-oKqEXySb<repo>/tmp"
+_DEFAULT_TASK_TMPDIR = os.environ.get("TMPDIR", "/tmp")
 
 
 def _shell_setup() -> str:

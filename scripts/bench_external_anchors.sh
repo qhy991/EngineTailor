@@ -18,9 +18,9 @@ IN_LEN="${ANE_ANCHOR_IN:-64}"
 OUT_LEN="${ANE_ANCHOR_OUT:-256}"
 DATE_UTC="$(date -u +%Y-%m-%d)"
 
-if [ -f <home> ]; then
+if [ -f "$HOME/miniconda3/etc/profile.d/conda.sh" ]; then
   # shellcheck disable=SC1091
-  source <home>
+  source "$HOME/miniconda3/etc/profile.d/conda.sh"
   conda activate ane-anchors 2>/dev/null || true
 fi
 

@@ -20,7 +20,7 @@ def find_model_dir(repo="Qwen/Qwen3-4B"):
     """Resolve a local model directory (no hub import).
 
     Order:
-      1. ``ANE_MODEL_DIR`` (explicit path, e.g. /mnt/OS-oKqEXySb/models/Qwen3-4B)
+      1. ``ANE_MODEL_DIR`` (explicit path, e.g. /data/models/Qwen3-4B)
       2. ``repo`` itself if it is an existing directory with config.json
       3. Hugging Face hub cache under ``~/.cache/huggingface/hub/...``
     """

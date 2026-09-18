@@ -103,7 +103,7 @@ class CampaignGoalLivenessTests(unittest.TestCase):
         self.assertIn("Pursuing goal", text)
         self.assertIn("codex_goal_state.py", text)
         self.assertNotIn(
-            'ANE_MODEL_DIR:-/mnt/OS-oKqEXySb/models/Qwen3-4B', text
+            'ANE_MODEL_DIR:-/data/models/Qwen3-4B', text
         )
         self.assertIn(
             "unset ANE_MODEL_DIR ANE_MODEL_REPO ANE_CONDA_ENV "
@@ -119,7 +119,7 @@ class CampaignGoalLivenessTests(unittest.TestCase):
     def test_worker_launcher_keeps_target_artifacts_optional(self):
         text = (REPO / "orchestrate/spawn.sh").read_text()
         self.assertNotIn(
-            'ANE_MODEL_DIR:-/mnt/OS-oKqEXySb/models/Qwen3-4B', text
+            'ANE_MODEL_DIR:-/data/models/Qwen3-4B', text
         )
         self.assertIn(
             "unset ANE_MODEL_DIR ANE_MODEL_REPO ANE_CONDA_ENV", text

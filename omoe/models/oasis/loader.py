@@ -43,7 +43,7 @@ VAE_CKPT_BYTES = 917_056_274
 DIT_MODEL = "DiT-S/2"
 VAE_MODEL = "vit-l-20-shallow-encoder"
 
-DEFAULT_REFERENCE_DIR = "/mnt/OS-oKqEXySb<home>"
+DEFAULT_REFERENCE_DIR = "/data/models/open-oasis"
 
 # open-oasis uses flat top-level imports (``from dit import DiT_models``), so
 # its directory has to go on sys.path.  These are the names that lands in

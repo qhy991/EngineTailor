@@ -16,7 +16,7 @@
 #   scripts/tip_board.sh --level L3 [--vs-sglang]            # full tip matrix
 #
 # Env (this box):
-#   export ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B
+#   export ANE_MODEL_DIR=/data/models/Qwen3-4B
 #   export CUDA_VISIBLE_DEVICES=<idle B200>
 #   conda activate sglang
 #

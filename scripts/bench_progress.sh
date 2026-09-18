@@ -88,8 +88,8 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-export TMPDIR="${TMPDIR:-<home>}"
-export HF_HOME="${HF_HOME:-<home>}"
+export TMPDIR="${TMPDIR:-/tmp}"
+export HF_HOME="${HF_HOME:-$HOME/.cache/huggingface}"
 export HF_HUB_CACHE="${HF_HUB_CACHE:-$HF_HOME/hub}"
 export PATH="/usr/local/cuda/bin:${PATH:-}"
 export CUDA_HOME="${CUDA_HOME:-/usr/local/cuda}"
@@ -165,7 +165,7 @@ PY
 
 _activate() {
   # shellcheck disable=SC1091
-  source <home>
+  source "$HOME/miniconda3/etc/profile.d/conda.sh"
   local env_name="$1"
   if conda activate "$env_name" 2>/dev/null; then
     return 0

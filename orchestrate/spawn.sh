@@ -53,7 +53,7 @@ MODEL_DIR="${ANE_MODEL_DIR:-}"
 MODEL_REPO="${ANE_MODEL_REPO:-}"
 CONDA_ENV="${ANE_CONDA_ENV:-}"
 VENV="${ANE_VENV:-}"
-TASK_TMPDIR="${ANE_TMPDIR:-/mnt/OS-oKqEXySb<repo>/tmp}"
+TASK_TMPDIR="${ANE_TMPDIR:-${TMPDIR:-/tmp}}"
 # Respect an explicit cache override (Mac ANE_PIP_CACHE_DIR or standard
 # PIP_CACHE_DIR), falling back to a per-task dir under TMPDIR (portable across
 # GPU boxes and macOS).

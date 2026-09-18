@@ -3,7 +3,7 @@
 Faithful acceptance::
 
     ANE_CAMPAIGN_GPUS=0 CUDA_VISIBLE_DEVICES=0 ANE_PREFILL_GEMM=fp8 \
-      PYTHONPATH=<home> \
+      PYTHONPATH="$ANE_K3_SGLANG_ROOT/python" \
       python -m omoe.gate_kimi_k3_situ \
       --fp8-baseline-attr=kimi_k3_situ_mxfp4w_g32_mxfp8a_g128
 
@@ -30,9 +30,22 @@ EXPECTED_MODEL_REVISION = "9f62e4e9fffbd0a83ddd60e1c209d828994b3569"
 EXPECTED_TARGET_SHA256 = (
     "c47fd5714b2e249c83571d1a7406e8507ac035888ad3220733d224975e56998b"
 )
-EXPECTED_PYTHON = Path("<home>")
-SGLANG_ROOT = Path("<home>")
-LAB_TARGET = Path("<home>")
+# Host pins for the K3 lab machine. These are equality assertions, not
+# discovery: on a different install, point them at the local checkout.
+_K3_ROOT = Path(os.environ.get("ANE_K3_ROOT", Path.home()))
+EXPECTED_PYTHON = Path(
+    os.environ.get(
+        "ANE_K3_PYTHON", _K3_ROOT / ".venvs/omoe-flux-r2-runtime/bin/python"
+    )
+)
+SGLANG_ROOT = Path(
+    os.environ.get("ANE_K3_SGLANG_ROOT", _K3_ROOT / "sglang-kimi-k3-pinned")
+)
+LAB_TARGET = Path(
+    os.environ.get(
+        "ANE_K3_LAB_TARGET", _K3_ROOT / "kimi-k3-kernel-lab/target/target.json"
+    )
+)
 
 SITU_BETA = 4.0
 SITU_LINEAR_BETA = 25.0

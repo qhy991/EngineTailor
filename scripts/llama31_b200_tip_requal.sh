@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Llama-3.1-8B tip requalification — B=1 gate + exact c16 authority board.
 # Intended host: exclusive B200 with:
-#   ANE_MODEL_DIR=/mnt/OS-oKqEXySb<repo>/models/Llama-3.1-8B-Instruct
+#   ANE_MODEL_DIR=/data/models/Llama-3.1-8B-Instruct
 #   conda env with omoe + SGLang 0.5.15
 #   VibeSys c16 client (see runs/llama31-b200-serve-postattn-scoreboard/TASK.md)
 #
@@ -76,7 +76,7 @@ flock "$LOCK" -c "
 VIBESYS_PY="${VIBESYS_BENCH_PY:-}"
 if [[ -z "$VIBESYS_PY" ]]; then
   CAND=(
-    <home>*/workspace/.venv/bin/python
+    "$HOME"/vibesys/exp_env/*/workspace/.venv/bin/python
   )
   for p in "${CAND[@]}"; do
     if [[ -x "$p" ]]; then VIBESYS_PY="$p"; break; fi

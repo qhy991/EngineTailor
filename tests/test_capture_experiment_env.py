@@ -35,14 +35,14 @@ class HistoricalCaptureTests(unittest.TestCase):
         text = (
             "/home/alice/project /Users/bob/cache "
             "/mnt/private-volume/home/carol/models "
-            "/mnt/OS-oKqEXySb/models/Qwen3-4B"
+            "/mnt/OS-a1B2c3D4/models/Qwen3-4B"
         )
         redacted = capture._sanitize_text(text)
         self.assertNotIn("alice", redacted)
         self.assertNotIn("bob", redacted)
         self.assertNotIn("carol", redacted)
         self.assertNotIn("private-volume", redacted)
-        self.assertNotIn("OS-oKqEXySb", redacted)
+        self.assertNotIn("OS-a1B2c3D4", redacted)
         self.assertIn("$DATA/models/Qwen3-4B", redacted)
 
     def test_gpu_uuid_is_replaced_by_the_manifest_digest(self):

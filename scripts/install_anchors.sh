@@ -45,9 +45,8 @@ detect_prefix() {
     echo "$ANE_PREFIX"
     return
   fi
+  # Prefer a large data mount when present (set ANE_PREFIX to point at one).
   for cand in \
-      "/mnt/OS-oKqEXySb/home/${USER:-anonymous}" \
-      "/mnt/OS-oKqEXySb<home>" \
       "$HOME"; do
     if [[ -d "$cand" ]]; then
       echo "$cand"
@@ -126,8 +125,7 @@ if [[ "$DRY" -eq 1 ]]; then
 fi
 
 # shellcheck disable=SC1091
-source <home> 2>/dev/null \
-  || source "$PREFIX/miniconda3/etc/profile.d/conda.sh" 2>/dev/null \
+source "$PREFIX/miniconda3/etc/profile.d/conda.sh" 2>/dev/null \
   || source "$HOME/miniconda3/etc/profile.d/conda.sh" 2>/dev/null \
   || source "$HOME/anaconda3/etc/profile.d/conda.sh" 2>/dev/null \
   || { echo "conda not found" >&2; exit 1; }

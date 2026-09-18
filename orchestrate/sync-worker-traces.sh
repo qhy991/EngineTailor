@@ -5,11 +5,14 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DEST="$REPO/runs/worker-traces"
 mkdir -p "$DEST/claude" "$DEST/codex" "$DEST/tmux-panes"
 
-for src in "$HOME"/.claude/projects/<home>* \
-           "$HOME"/.claude/projects/<home>; do
+# Claude project dirs are named after the worktree path with '/' -> '-'.
+HOME_SLUG="${HOME//\//-}"
+REPO_SLUG="${REPO//\//-}"
+for src in "$HOME"/.claude/projects/"$HOME_SLUG"-ane-* \
+           "$HOME"/.claude/projects/"$REPO_SLUG"; do
   [ -d "$src" ] || continue
   name=$(basename "$src")
-  pretty=${name#<home>}
+  pretty=${name#"$HOME_SLUG"-}
   rsync -a "$src/" "$DEST/claude/$pretty/"
 done
 
@@ -18,7 +21,7 @@ import sys, shutil
 from pathlib import Path
 dest = Path(sys.argv[1]); dest.mkdir(parents=True, exist_ok=True)
 src_root = Path.home()/'.codex'/'sessions'
-keys = ('ane-qwen', 'Agents-Native-Engine', 'ane-qwen3', '<repo>')
+keys = ('ane-qwen', 'Agents-Native-Engine', 'ane-qwen3', str(Path.home()/'ane-'))
 copied=[]
 for f in sorted(src_root.rglob('*.jsonl')):
     raw = f.read_bytes()

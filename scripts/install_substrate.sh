@@ -5,7 +5,7 @@
 #   scripts/install_substrate.sh --target b200
 #   scripts/install_substrate.sh --target b300
 #   scripts/install_substrate.sh --target b200-cu129   # legacy CUDA 12
-#   scripts/install_substrate.sh --prefix /mnt/OS-oKqEXySb<home>
+#   scripts/install_substrate.sh --prefix /data/home/$USER
 #
 # Profiles: targets/<name>.env  (CUDA / torch / flashinfer indices)
 # Keep this env SEPARATE from ane-anchors (see scripts/install_anchors.sh).
@@ -47,10 +47,8 @@ detect_prefix() {
     echo "$ANE_PREFIX"
     return
   fi
-  # Prefer large data mounts when present (this fleet's shared home).
+  # Prefer a large data mount when present (set ANE_PREFIX to point at one).
   for cand in \
-      "/mnt/OS-oKqEXySb/home/${USER:-anonymous}" \
-      "/mnt/OS-oKqEXySb<home>" \
       "$HOME"; do
     if [[ -d "$cand" ]]; then
       echo "$cand"
@@ -133,8 +131,7 @@ if [[ "$DRY" -eq 1 ]]; then
 fi
 
 # shellcheck disable=SC1091
-source <home> 2>/dev/null \
-  || source "$PREFIX/miniconda3/etc/profile.d/conda.sh" 2>/dev/null \
+source "$PREFIX/miniconda3/etc/profile.d/conda.sh" 2>/dev/null \
   || source "$HOME/miniconda3/etc/profile.d/conda.sh" 2>/dev/null \
   || source "$HOME/anaconda3/etc/profile.d/conda.sh" 2>/dev/null \
   || { echo "conda not found (looked under $PREFIX/miniconda3 and \$HOME)" >&2; exit 1; }

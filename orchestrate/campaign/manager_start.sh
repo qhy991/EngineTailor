@@ -124,7 +124,7 @@ fi
 # synthesize Qwen defaults for a weight-free or non-Qwen campaign.
 MODEL_DIR="${ANE_MODEL_DIR:-}"
 MODEL_REPO="${ANE_MODEL_REPO:-}"
-TASK_TMPDIR="${ANE_TMPDIR:-${TMPDIR:-/mnt/OS-oKqEXySb<repo>/tmp}}"
+TASK_TMPDIR="${ANE_TMPDIR:-${TMPDIR:-/tmp}}"
 TASK_PIP_CACHE="${ANE_PIP_CACHE_DIR:-${PIP_CACHE_DIR:-$TASK_TMPDIR/pip-cache}}"
 VENV="${ANE_VENV:-}"
 ACCELERATOR_LOCK="${ANE_ACCELERATOR_LOCK:-}"

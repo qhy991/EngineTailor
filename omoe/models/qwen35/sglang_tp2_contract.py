@@ -44,11 +44,17 @@ EMBEDDED_PROVIDER_CONFIG: dict[str, Any] = {
     "schema_version": 1,
     "kind": "omoe.provider-environment-gate",
     "provider": "sglang",
-    "python": "<home>",
-    "source_root": "<home>",
+    "python": os.environ.get(
+        "ANE_QWEN35_TP2_PYTHON",
+        str(Path.home() / ".venvs/sglang-qwen35-122b/bin/python"),
+    ),
+    "source_root": os.environ.get(
+        "ANE_QWEN35_TP2_SGLANG_ROOT", str(Path.home() / "sglang")
+    ),
     "source_commit": "2a51dee179cb3ebde8cf54185017eba65217203a",
     "model_root": (
-        "<home>"
+        os.environ.get("HF_HOME", str(Path.home() / ".cache/huggingface"))
+        + "/hub/"
         "models--Qwen--Qwen3.5-122B-A10B-FP8/snapshots/"
         "a099dee70ccfcd8d5dda56aaa0b60cb8ecadabc9"
     ),

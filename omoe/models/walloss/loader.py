@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 
-_SOURCE_ROOT = Path("<home>")
+_SOURCE_ROOT = Path("/data/walloss/wall-x-prepared-padding-r11")
 _SOURCE_COMMIT = "334c872832e3a10332054b6044b8a7127194f68e"
 _CHECKPOINT_REVISION = "b7dc23a82dbf70a65859c9fdd596703234597028"
 
