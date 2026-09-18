@@ -107,7 +107,7 @@ latency-bound small roles (no benefit, accuracy cost). Hold hard to §2 (256 + 2
 1. Commit on this branch.  2. Write RESULT.md.  3. Print `TASK-DONE qwen3-4b-b300-quant-gemm-v2`.
 
 ## 8. Environment
-- B300 sm_103. Run mini_engine in conda env `ane` (`<home>`).
+- B300 sm_103. Run mini_engine in conda env `ane` (`$HOME/miniconda3/envs/ane/bin/python`).
 - For D2 reuse-probes ONLY, `ane-anchors` has torchao/sgl_kernel/vllm (torch 2.11) —
   measure kernel speed there; note the torch-2.13 ABI gap for anything you'd integrate into `ane`.
 - Model load ~1-3 min/run. Run in FOREGROUND and WAIT. Commands from repo root; module is `mini_engine`.

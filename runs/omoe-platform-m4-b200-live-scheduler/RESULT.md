@@ -9,9 +9,9 @@ and FlashInfer attention together on one NVIDIA B200.
 Command:
 
 ```bash
-PYTHONPATH=.:<home> \
+PYTHONPATH=.:$HOME/megakernel-exp/.venv-omoe/lib/python3.12/site-packages \
 CUDA_VISIBLE_DEVICES=0 python scripts/gate_runtime_scheduler.py \
-  --model-dir <home> \
+  --model-dir $HOME/models/Llama-3.2-1B-Instruct-unsloth \
   --arch llama
 ```
 

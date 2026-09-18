@@ -49,7 +49,7 @@ is an enablement baseline, not a speedup claim.
 ## GPU2 admission safety
 
 Only physical GPU2 / UUID
-`GPU-df8b1d78-b06c-39a2-54f0-66b9fabf3a99` was queried or used. GPU3 was
+`sha256:d0a89d1d2fd60765346f5e7292a0e2fed591703fb9ff324ffe7c1b40df95fda7` was queried or used. GPU3 was
 never queried. Three `/opt/kda` arrivals were detected and blocked before any
 CUDA allocation. The final gate and benchmark each admitted only after a
 physical-GPU2 sample reported zero compute apps and 0/183359 MiB, immediately

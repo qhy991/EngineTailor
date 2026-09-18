@@ -93,7 +93,7 @@ causal attribution and not recoverable headroom.
 The public callable was pinned to:
 
 - source:
-  `<workdir>/.venv/lib/python3.11/site-packages/mlx_lm/generate.py`;
+  `$HOME/Documents/Infinity/Agent4Kernel/SoundMind/.venv/lib/python3.11/site-packages/mlx_lm/generate.py`;
 - SHA-256:
   `270778ad53eaca55a8533d82e6752660fe5d2605c4aa0879b48a50a91f69345f`;
 - MLX `0.31.2`, mlx-lm `0.31.3`;

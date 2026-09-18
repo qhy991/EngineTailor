@@ -73,7 +73,7 @@ function-local import, no `Llama.__init__` edit. Smoke PASS after the edit.
 
 ## Guardrails (baseline, default OFF path unchanged)
 
-- **Exclusivity:** leased physical GPU index 1, UUID `GPU-5b9be10b-5bfc-b658-9b31-f7ae8516dc54`,
+- **Exclusivity:** leased physical GPU index 1, UUID `sha256:2e6b38ab064dc71498f6c23737ea4783d292d59f717055f015b6ac4b643945b0`,
   `CUDA_VISIBLE_DEVICES=1`. Only compute app on the box is on device 0
   (`GPU-30b619de…`); device 1 held 0 MiB at idle throughout. loadavg during the
   session ranged ~26–37 (CPU-contended neighbors on **other** GPUs; my GPU exclusive).

@@ -144,7 +144,7 @@ acceptance criterion 5):**
 per-M `shape_ok` probe and the N<2048 fallback already do the right thing once
 the default flips. The oracle (`forward`/`_attn`/`_cos_sin`/`linear`) and the
 judges are untouched. No `_C.so` rebuild; no untracked overlay is depended on
-(`<home>` was **read** for the heuristic source, never
+(`$HOME/DeepGEMM-GLM52` was **read** for the heuristic source, never
 overlaid).
 
 `python -m omoe.smoke` PASS after every edit.
@@ -206,7 +206,7 @@ it measures **0.973×**, essentially unchanged.
 
 I did not stop there by choice; the lever the task proposed does not exist.
 Reading DeepGEMM's actual tile chooser
-(`<home>`)
+(`$HOME/DeepGEMM-GLM52/csrc/jit_kernels/heuristics/sm100.hpp`)
 against the config it selects and the config cuBLAS selects:
 
 | | block M×N×K | stages | cluster |

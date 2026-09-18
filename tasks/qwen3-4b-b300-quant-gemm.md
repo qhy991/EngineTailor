@@ -101,7 +101,7 @@ When done (metric hit or limit shown):
 
 ## 8. Environment
 - B300 sm_103 (native fp8/fp4), CUDA on. torch/safetensors/tokenizers/flashinfer installed. Weights cached.
-- Run in conda env `ane` (`<home>`), or `conda activate ane`.
+- Run in conda env `ane` (`$HOME/miniconda3/envs/ane/bin/python`), or `conda activate ane`.
 - Anything loading the model = ~1-3 min/run. Run in FOREGROUND and WAIT.
 - Run all commands from this repo root; the module is `mini_engine`.
 - torchao may need install; if a scheme's library isn't importable, note it and move to the next.

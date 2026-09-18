@@ -28,7 +28,7 @@ summary: Foreign compute was present on leased GPU3 at watchdog sample 1, forcin
 
 `STOP / BLOCKED`.  The archived direct-NVML watchdog was the first task Python
 process.  It bound physical index 3 to NVIDIA B200 UUID
-`GPU-3c8136ec-ae1f-f909-bf44-188e08276fe4`; current, requested, and default
+`sha256:502f6d020798baca312d25d2c70e6bbe6c2931232e04e212b385bfb3417547ec`; current, requested, and default
 power limits were each exactly `1,000,000 mW`; the clock-mask proof admitted
 only none, `GpuIdle`, `SwPowerCap`, or their union.
 

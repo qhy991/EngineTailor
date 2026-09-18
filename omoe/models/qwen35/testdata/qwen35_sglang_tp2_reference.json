@@ -3051,117 +3051,117 @@
   ],
   "parity_runtime_artifacts": [
     {
-      "path": "<home>",
+      "path": "$HOME/.cache/flashinfer/0.6.14/100a/cached_ops/fused_moe_trtllm_sm100/fused_moe_trtllm_sm100.so",
       "sha256": "77a5c5ba74990fa7a5d0db52563d87cbd4bd5e4369f28b318074cded16ed8f51",
       "size": 14276088
     },
     {
-      "path": "<home>",
+      "path": "$HOME/.cache/flashinfer/0.6.14/100a/cached_ops/trtllm_gemm/trtllm_gemm.so",
       "sha256": "6f647c73a2239d7be5c81d0298e13c0f938fd824e2432d7927e405fcb668491e",
       "size": 403464
     },
     {
-      "path": "<home>",
+      "path": "$HOME/.cache/flashinfer/0.6.14/100a/cached_ops/trtllm_mnnvl_comm/trtllm_mnnvl_comm.so",
       "sha256": "51263230bc4ce605464b09f45593a96409b78c9f7ba2e1d63e4bdfdddf554f9f",
       "size": 1685456
     },
     {
-      "path": "<home>",
+      "path": "$HOME/.cache/tvm-ffi/sgl_kernel_jit_activation_bf16_t_true_9cfabe61e413f94d__arch_10.0__tvmffi_0.1.11/sgl_kernel_jit_activation_bf16_t_true_9cfabe61e413f94d.so",
       "sha256": "68474301e401caae8d65ead69929b054e4a314b8d166ba177ab4bd8da139d244",
       "size": 235488
     },
     {
-      "path": "<home>",
+      "path": "$HOME/.cache/tvm-ffi/sgl_kernel_jit_clamp_position_int64_t_7e4caed980d11c85__arch_10.0__tvmffi_0.1.11/sgl_kernel_jit_clamp_position_int64_t_7e4caed980d11c85.so",
       "sha256": "8d83967f62d9651f624c2d00a8025b6529b3cb10bcd1c0bea497fad1712b5917",
       "size": 97232
     },
     {
-      "path": "<home>",
+      "path": "$HOME/.cache/tvm-ffi/sgl_kernel_jit_custom_all_reduce_base_cb5f6de864f1231f__arch_10.0__tvmffi_0.1.11/sgl_kernel_jit_custom_all_reduce_base_cb5f6de864f1231f.so",
       "sha256": "80199d81b4ed2faa2ceb24f6393d13e3e274f5b17f83fc46cdd0c010d9f1a3d3",
       "size": 350936
     },
     {
-      "path": "<home>",
+      "path": "$HOME/.cache/tvm-ffi/sgl_kernel_jit_custom_all_reduce_pull_bf16_t_2_true_2f248e365659fc74__arch_10.0__tvmffi_0.1.11/sgl_kernel_jit_custom_all_reduce_pull_bf16_t_2_true_2f248e365659fc74.so",
       "sha256": "2c81951587fc250e6a294c2a1e97072f433c79a04a823281c347af64e1be0abe",
       "size": 102888
     },
     {
-      "path": "<home>",
+      "path": "$HOME/.cache/tvm-ffi/sgl_kernel_jit_custom_all_reduce_push_bf16_t_2_true_d2228ec1f42c5bfa__arch_10.0__tvmffi_0.1.11/sgl_kernel_jit_custom_all_reduce_push_bf16_t_2_true_d2228ec1f42c5bfa.so",
       "sha256": "4c10fbd30e830958fadeb788e990b4c32a4bed58e5b1dcce3ea13da119a7b6e7",
       "size": 83992
     },
     {
-      "path": "<home>",
+      "path": "$HOME/.cache/tvm-ffi/sgl_kernel_jit_kvcache_512_true_ddff4a19777451ef__arch_10.0__tvmffi_0.1.11/sgl_kernel_jit_kvcache_512_true_ddff4a19777451ef.so",
       "sha256": "d027f4f54f99f9d559ff90a3317754633fabab107f016d8c136fbdf67a10a151",
       "size": 165216
     },
     {
-      "path": "<home>",
+      "path": "$HOME/.cache/tvm-ffi/sgl_kernel_jit_per_token_group_quant_8bit_v2_bf16_t_fp8_e4m3_t_true_c69bee0da5fd3d76__arch_10.0__tvmffi_0.1.11/sgl_kernel_jit_per_token_group_quant_8bit_v2_bf16_t_fp8_e4m3_t_true_c69bee0da5fd3d76.so",
       "sha256": "916170cfff23575b6181894cfbdf75d3b06e122bb1b37669b01bca2801159302",
       "size": 474496
     },
     {
-      "path": "<home>",
+      "path": "$HOME/.venvs/sglang-qwen35-122b/lib/python3.12/site-packages/deep_gemm/_C.so",
       "sha256": "cd8beab174071777c972c5948af7706ae2cfb5d2adcdbb7e6fbea253ce3a81bf",
       "size": 2508816
     },
     {
-      "path": "<home>",
+      "path": "$HOME/.venvs/sglang-qwen35-122b/lib/python3.12/site-packages/nvidia/cu13/lib/libcudart.so.13",
       "sha256": "96c42e418cec19054186b9429c321603cc190bf26a18104e19408117a2a817b0",
       "size": 704288
     },
     {
-      "path": "<home>",
+      "path": "$HOME/.venvs/sglang-qwen35-122b/lib/python3.12/site-packages/nvidia/nccl/lib/libnccl.so.2",
       "sha256": "1c8618b866734cbdd5401715d6178be763ece283b7f808ecf86dedab211162c1",
       "size": 217995896
     },
     {
-      "path": "<home>",
+      "path": "$HOME/.venvs/sglang-qwen35-122b/lib/python3.12/site-packages/sgl_kernel/flash_ops.abi3.so",
       "sha256": "f579d97c3489e0513156879079165d29860b98f47b3470529a3bfe26a9b2acaf",
       "size": 1758623416
     },
     {
-      "path": "<home>",
+      "path": "$HOME/.venvs/sglang-qwen35-122b/lib/python3.12/site-packages/sgl_kernel/sm100/common_ops.abi3.so",
       "sha256": "d4aa37b79437590e65e5fac2ac60498f42454ccbe3e2981027712f819b490332",
       "size": 21352480
     },
     {
-      "path": "<home>",
+      "path": "$HOME/.venvs/sglang-qwen35-122b/lib/python3.12/site-packages/torch/lib/libtorch.so",
       "sha256": "c1840a555e30043ef02c02ee22b21d0687342a3ce82bc971ef2280520c20cd22",
       "size": 343121
     },
     {
-      "path": "<home>",
+      "path": "$HOME/.venvs/sglang-qwen35-122b/lib/python3.12/site-packages/torch/lib/libtorch_cpu.so",
       "sha256": "2e1034d418c1c881c86f67fc357b8723efc3f22bdb266f06aace8e6ca9c170b3",
       "size": 451209129
     },
     {
-      "path": "<home>",
+      "path": "$HOME/.venvs/sglang-qwen35-122b/lib/python3.12/site-packages/torch/lib/libtorch_cuda.so",
       "sha256": "fd13a41b54fe3d8af91075962d9fe155a16616ca09c7b79b7251869ff6230d32",
       "size": 456142457
     },
     {
-      "path": "<home>",
+      "path": "$HOME/.venvs/sglang-qwen35-122b/lib/python3.12/site-packages/torch/lib/libtorch_global_deps.so",
       "sha256": "22e580920a618c7c45e2aae16752f0bdfb23ae9a31150ae8f4066bbe8020e104",
       "size": 17017
     },
     {
-      "path": "<home>",
+      "path": "$HOME/.venvs/sglang-qwen35-122b/lib/python3.12/site-packages/torch/lib/libtorch_nvshmem.so",
       "sha256": "096daa47d586ca3f5ded1c89fbd5a6ab970be0b3c2bd0c28c0f9a424aec673ce",
       "size": 4039577
     },
     {
-      "path": "<home>",
+      "path": "$HOME/.venvs/sglang-qwen35-122b/lib/python3.12/site-packages/torch/lib/libtorch_python.so",
       "sha256": "d905337ae7a62784d6c7501b678651dbe25f9e2e86bcae250aa8dc2cddba59bf",
       "size": 32656193
     },
     {
-      "path": "<home>",
+      "path": "$HOME/.venvs/sglang-qwen35-122b/lib/python3.12/site-packages/torchaudio/lib/libtorchaudio.abi3.so",
       "sha256": "b1d14e81542a22f3a4b073c9ab781a832ce5f5dae8a79b381c22de62b0d28175",
       "size": 1952304
     },
     {
-      "path": "<home>",
+      "path": "$HOME/.venvs/sglang-qwen35-122b/lib/python3.12/site-packages/torchvision.libs/libcudart.faf08d9a.so.13",
       "sha256": "96c42e418cec19054186b9429c321603cc190bf26a18104e19408117a2a817b0",
       "size": 704288
     },

@@ -7,7 +7,7 @@ Integration tip: `e94efbf9de6a5d13172177f26319f4ee7703eb79`
 ## New evidence boundary
 
 The owner supplied
-`<home>`
+`$HOME/vae-bakeoff-aligned-20260806.md`
 (`sha256=7be0e2bd8d9d8614593bdbbe70000d5979c42a8f8782928ebd9f918a4018f9ba`).
 It aligns the local FLUX.1 1024px decoder with an external
 `vae_decoder_accel` report and identifies two real-domain algebraic rewrites

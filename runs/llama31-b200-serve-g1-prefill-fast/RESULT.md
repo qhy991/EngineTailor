@@ -73,8 +73,8 @@ The task fixed:
 The exact client was:
 
 ```bash
-<home> \
-  <home> \
+$HOME/vibesys/exp_env/20260722-053323-748116-5ba06b5f-qwen3-4b-fp8-b200/workspace/.venv/bin/python \
+  $HOME/vibesys/exp_env/20260722-053323-748116-5ba06b5f-qwen3-4b-fp8-b200/workspace/benchmark/benchmark.py \
   --url http://127.0.0.1:18133 --concurrency 16 --duration 20 \
   --max-tokens 128 --temperature 0 \
   --output-json /tmp/llama31-ls1-cbatch.json
@@ -159,7 +159,7 @@ The kept variant has the required one-block docstring:
 ## 3. Environment and server manifest
 
 All accepted measurements used physical GPU 0:
-`GPU-30b619de-87f2-1862-0d07-a595da8fe417`, NVIDIA B200, sm_100,
+`sha256:890ef1fed11af01dd1de49ecdd317702924af4a6e14de76c43e735e4a3a90ea6`, NVIDIA B200, sm_100,
 183359 MiB, driver 610.43.02. Process snapshots for every accepted arm show
 only its server/probe PID on that UUID.
 
@@ -167,7 +167,7 @@ only its server/probe PID on that UUID.
 |---|---|
 | Python / Torch / CUDA | 3.12.13 / 2.11.0+cu130 / 13.0 |
 | conda env | `sglang` |
-| weights | `/mnt/OS-oKqEXySb<repo>/models/Llama-3.1-8B-Instruct` |
+| weights | `$HOME/ane-data/models/Llama-3.1-8B-Instruct` |
 | server | `python -u -m omoe.serve_openai --arch llama --host 127.0.0.1 --port 18133 --capacity 16 --max-len 2048` |
 | health | `mode=cbatch`, capacity 16, batched prefill on, pad bucket on, pad ratio 2.0 |
 | arm switch | explicit `ANE_SERVE_LLAMA_G1_PREFILL=0` or `1` |
@@ -259,7 +259,7 @@ and available. It passed:
 The existing cbatch check also passed prefill 4/4 and decode 4/4.
 
 Because the implementation adds a default-false generic keyword, the shared
-Qwen gate was run on `/mnt/OS-oKqEXySb/models/Qwen3-4B`:
+Qwen gate was run on `$DATA/models/Qwen3-4B`:
 **GATE PASS**, top-1 126/128 = 98.4%, distinct B16 507/512, distinct B64
 2040/2048, batched prefill 509/512, Paris/prefix PASS, graph decode
 2.73 ms/token. Qwen never enables the Llama flag.
@@ -309,7 +309,7 @@ raw values were
 (median 1401.871822), and its candidate values were
 `[1309.150540, 1533.688015, 1557.209157, 1545.397012, 1557.712968]`
 (median 1545.397012). During candidate B, PID 1982932 from
-`/home/wanrui/llm_flops-yusan-agent/.../python` appeared on the assigned GPU.
+`$HOME/llm_flops-<user>-agent/.../python` appeared on the assigned GPU.
 The whole attempt was rejected; no individual repeat was reused. It is
 preserved under `server-ab-invalid1-foreign/`.
 

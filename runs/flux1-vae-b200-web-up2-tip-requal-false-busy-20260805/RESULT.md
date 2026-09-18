@@ -31,7 +31,7 @@ summary: "Exact-tip qualification stopped at the mandatory exclusivity authority
 This archive-only requalification is `FAIL / TESTED_FAIL /
 VERIFIER_REJECTED`. The immutable task closure, package/model receipts, smoke,
 focused tests, and protected-source audit all passed. The physical GPU
-exclusivity authority did not: a foreign `lichangye` Python process occupied
+exclusivity authority did not: a foreign `<user>` Python process occupied
 the leased B200 before any model authority, and a later foreign GDN benchmark
 still occupied the same UUID at final audit.
 

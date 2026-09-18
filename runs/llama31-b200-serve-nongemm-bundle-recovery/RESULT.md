@@ -77,9 +77,9 @@ All GPU lifecycles were run under the host-wide
 
 | item | value |
 |---|---|
-| weights | `/mnt/OS-oKqEXySb<repo>/models/Llama-3.1-8B-Instruct` |
+| weights | `$HOME/ane-data/models/Llama-3.1-8B-Instruct` |
 | environment | conda `sglang`; Python 3.12.13; torch 2.11.0+cu130; CUDA 13.0 |
-| GPU | NVIDIA B200, sm_100, UUID `GPU-30b619de-87f2-1862-0d07-a595da8fe417`, 183359 MiB |
+| GPU | NVIDIA B200, sm_100, UUID `sha256:890ef1fed11af01dd1de49ecdd317702924af4a6e14de76c43e735e4a3a90ea6`, 183359 MiB |
 | exclusivity | GPU0 was 0 MiB / 0% with no compute applications before and after accepted arms |
 | exact service | `omoe.serve_openai --arch llama --host 127.0.0.1 --port 18133 --capacity 16 --max-len 2048` |
 | exact client | VibeSys concurrency 16, duration 20, max tokens 128, temperature 0 |

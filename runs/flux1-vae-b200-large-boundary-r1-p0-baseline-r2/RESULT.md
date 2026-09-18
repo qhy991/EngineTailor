@@ -62,9 +62,9 @@ performance, noise, or reachability authority is claimed.
 - Lease: `.gpu-lease=2`, `CUDA_VISIBLE_DEVICES=2`, campaign flock PID `2367252`
   held `/tmp/ane-b200-gpu-2.lock` from task start.
 - GPU: physical index 2, NVIDIA B200, UUID
-  `GPU-9d96797d-f0d7-fe86-def6-74b324b3690f`, PCI `00000000:08:00.0`.
+  `sha256:6069c548e731b045ba01a5dfdc3e2ce94e2093aa679861ff24f9cfe0afd575eb`, PCI `00000000:08:00.0`.
 - Driver: `610.43.02`; GPU memory: `183359 MiB`.
-- Runtime: `<home>`, Python
+- Runtime: `$HOME/.venvs/omoe-flux-r2-runtime/bin/python`, Python
   `3.12.3`, torch `2.11.0+cu130`, CUDA `13.0`, cuDNN `91900`.
 - Pre-run physical-GPU2 compute-process query returned no process rows.
 - Intake SHA-256 matched the compiled contract:
@@ -77,7 +77,7 @@ Environment setup mandated by the worker directive:
 ```bash
 unset ANE_MODEL_DIR ANE_MODEL_REPO ANE_CONDA_ENV
 export TMPDIR=/tmp/ane-flux-large-boundary
-source <home>
+source $HOME/.venvs/omoe-flux-r2-runtime/bin/activate
 ```
 
 Smoke:
@@ -91,7 +91,7 @@ Outcome: `SMOKE PASS — everything imports and the op harness runs.`
 Faithful gate, invoked exactly once:
 
 ```bash
-ANE_FLUX_VAE_CUDAGRAPH=0 ANE_FLUX_VAE_GN_LAUNCH_TUNE=0 ANE_FLUX_VAE_NATIVE_AFFINE_SILU=0 ANE_FLUX_VAE_UP3=1 ANE_FLUX_VAE_UP2_GN=1 ANE_FLUX_VAE_UPSAMPLE_CONVTRANSPOSE=1 ANE_FLUX_VAE_MID_ATTN=1 <home> -m omoe.gate_flux_vae
+ANE_FLUX_VAE_CUDAGRAPH=0 ANE_FLUX_VAE_GN_LAUNCH_TUNE=0 ANE_FLUX_VAE_NATIVE_AFFINE_SILU=0 ANE_FLUX_VAE_UP3=1 ANE_FLUX_VAE_UP2_GN=1 ANE_FLUX_VAE_UPSAMPLE_CONVTRANSPOSE=1 ANE_FLUX_VAE_MID_ATTN=1 $HOME/.venvs/omoe-flux-r2-runtime/bin/python -m omoe.gate_flux_vae
 ```
 
 Outcome:

@@ -110,7 +110,7 @@ unchanged.
 | checkpoint | revision `b7dc23a82dbf70a65859c9fdd596703234597028`; `config.json` SHA-256 `9a64a8d37fa493481e2d3d936985820d8955ee6b1c2bcdedee8654066df36c0a` |
 | Thor sidecar | SHA-256 `43b63cb60c091c85b2fa80a098dbc3a1346bc4ef96001cab56c840ac2c84a4c0` |
 | overlays | `qwen_vl_utils==0.0.11`; `torchdiffeq==0.2.5`; FlashAttention `2.7.4.post1` |
-| shared lock | `/mnt/users/wangxiaojian/shared/thor-gpu.lock`, device/inode `66305/31487090` |
+| shared lock | `$SHARED/shared/thor-gpu.lock`, device/inode `66305/31487090` |
 | campaign lease lock | `/tmp/ane-b200-gpu-0.lock`, device/inode `66305/3145742` |
 | target math | target-path matmul TF32 `False`; cuDNN TF32 `False` |
 

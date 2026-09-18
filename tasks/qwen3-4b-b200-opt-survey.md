@@ -7,7 +7,7 @@
 
 ## 1. Target (fixed)
 - Model / HW: Qwen3-4B on 1× B200; env `conda activate sglang`,
-  `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`.
+  `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`.
 - Deliverable: `RESULT.md` = survey report (see §6). Optional: draft task
   files under `tasks/` (not spawned by you).
 - Success: a ranked lever table the orchestrator can dispatch tomorrow, with
@@ -27,7 +27,7 @@
    - branch `task/qwen3-4b-b200-fp8-epilogue-numerics` RESULT (ACCEPTED: batched
      fuse gate-green, B16×512 ~44.7→41.9 ms) — read via
      `git show task/qwen3-4b-b200-fp8-epilogue-numerics:RESULT.md` if present,
-     else worktree `<repo>/RESULT.md`.
+     else worktree `$HOME/ane-qwen3-4b-b200-fp8-epilogue-numerics/RESULT.md`.
 4. `EXPERIENCE.md` last ~20 qwen3-4b/b200 lines; `recipes/INDEX.md` for op-class.
 5. In-flight: `task/qwen3-4b-b200-bf16-nongemm-megakernel` (shopping list:
    fused_qknorm_warp, store_kvcache-style write, merged-qkv if strided OK,

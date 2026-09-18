@@ -17,7 +17,7 @@ Select with:
 # substrate (omoe)
 scripts/install_substrate.sh                 # nvidia-smi → b200|b300
 scripts/install_substrate.sh --target b200 \
-  --prefix /mnt/OS-oKqEXySb<home>
+  --prefix $HOME
 
 # anchors (SGLang)
 scripts/install_anchors.sh                   # same auto-detect
@@ -30,7 +30,7 @@ ANE_TARGET=b300 scripts/install_anchors.sh
 `$PREFIX/.tmp` + `$PREFIX/.cache/...` when writable, otherwise
 `$PREFIX/ane-data/{tmp,cache/...}` (needed when a shared mount left
 `.cache` owned by another uid). Conda envs still live in the active
-conda root (on this fleet: `/mnt/OS-oKqEXySb<home>`).
+conda root (on this fleet: `$HOME/miniconda3/envs/`).
 
 Do not bake a single GPU name into `requirements*.txt`. Add a new
 `targets/<name>.env` when a new box shows up.

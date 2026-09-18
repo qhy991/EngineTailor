@@ -230,7 +230,7 @@ arm were forbidden. `norm-profile.json` SHA-256:
 
 The 566,167,084-byte raw graph trace exceeded 50 MiB and was moved to:
 
-`/mnt/OS-oKqEXySb<repo>/external-evidence/qwen35-postcombo-norm-portfolio-v2/profile-graph-b16.json`
+`$HOME/ane-data/external-evidence/qwen35-postcombo-norm-portfolio-v2/profile-graph-b16.json`
 
 Its SHA-256 is
 `4cc06fcc098e5c08df056cdba2cbe0f27d42577ac49fb0fb6c24506cd375529b`;

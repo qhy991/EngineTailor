@@ -246,7 +246,7 @@ it only; `_variant_external_public_base` is byte-identical to main.
 
 ## 8. Environment ambiguity (recorded per the contract)
 
-The dispatch directive exports `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`,
+The dispatch directive exports `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`,
 but this task targets `Qwen/Qwen3-0.6B`. `omoe/mlx_runner.py:resolve_snapshot`
 hard-rejects that mismatch. Per the directive's own clause that TASK.md is the
 environment source of truth, I **unset `ANE_MODEL_DIR`** for every command; the

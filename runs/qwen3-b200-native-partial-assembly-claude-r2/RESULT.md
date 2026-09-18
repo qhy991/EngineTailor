@@ -53,7 +53,7 @@ fuse, and does **not** claim a latency WIN.
   flashinfer 0.6.12, sgl_kernel 0.4.4, deep_gemm 0.1.4, triton 3.6.0 (pinned;
   probe `runs/qwen3-4b-b200-native-fuse/vendor-env.md`, re-confirmed importable).
 - GPU lease: `CUDA_VISIBLE_DEVICES=2` (`.gpu-lease`); only GPU2 used.
-- Model: `/mnt/OS-oKqEXySb/models/Qwen3-4B` (`ANE_MODEL_DIR`), BF16.
+- Model: `$DATA/models/Qwen3-4B` (`ANE_MODEL_DIR`), BF16.
 - Worker-owned code: `omoe/tools/native_fragment.py`,
   `tests/test_native_fragment.py`, `recipes/native-fragment-reachability-gates-fuse.md`
   (+ INDEX line). Model/oracle/gate/bench byte-identical.
@@ -172,7 +172,7 @@ independent:
 ### Measurement-integrity note (external GPU2 contention)
 
 An external process `python eval_driver.py` (pids 2742405 → 2827347 → 2945576,
-user anonymous, NOT this worker; ~3.6 GiB, 40–46% util) ran **near-continuously on
+user <user>, NOT this worker; ~3.6 GiB, 40–46% util) ran **near-continuously on
 the leased GPU2** during the measurement window (clocks maxed at 1965 MHz, so this
 is compute contention, not throttle). It roughly doubles absolute decode latency
 in contended windows and inflates run-to-run variance (e.g. an identical OFF-short

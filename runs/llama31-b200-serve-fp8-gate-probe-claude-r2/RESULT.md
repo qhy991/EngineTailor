@@ -36,7 +36,7 @@ the *realized* B=16 decode-shape saving is small (the fp8 GEMM payoff scales wit
 ## 0. Contract / environment / cost
 
 - Target: `meta-llama/Llama-3.1-8B-Instruct`, 1× NVIDIA B200 sm_100, leased
-  `CUDA_VISIBLE_DEVICES=1` (UUID `GPU-5b9be10b-5bfc-b658-9b31-f7ae8516dc54`,
+  `CUDA_VISIBLE_DEVICES=1` (UUID `sha256:2e6b38ab064dc71498f6c23737ea4783d292d59f717055f015b6ac4b643945b0`,
   exclusive: 0 other compute apps, 0 MiB used at idle throughout).
 - Env: conda `sglang`, Python 3.12.13, torch 2.11.0+cu130, cuda 13.0.
 - Base (dispatch `.task-base`): `e0be9360`. Worker HEAD: `6816496`.

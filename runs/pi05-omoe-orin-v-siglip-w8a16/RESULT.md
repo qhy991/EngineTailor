@@ -48,9 +48,9 @@ external engine source, paths, or line-numbers used or cited.
 
 **The shared venv disappeared mid-session, AFTER all Phase-A measurements were
 collected.** At ~12:03 the directory
-`<external-source>/` (which holds
+`$HOME/Projects/users/<user>/mizar-robo/` (which holds
 `.venv-gr00t`, the pinned interpreter) was removed by something external to this
-worker — the parent `external-owner/` mtime is 12:03; `mizar-robo` is gone; no other
+worker — the parent `<user>/` mtime is 12:03; `mizar-robo` is gone; no other
 `.venv-gr00t` exists on the box; the local nvme filesystem is healthy and
 `ANE_MODEL_DIR` is intact. Per the directive I did **not** `pip install`, did not
 substitute a different environment, and stopped GPU work.
@@ -83,7 +83,7 @@ time the **frozen oracle** (~880–890 ms), not the candidate. Per TASK §4 the 
 bar / anchors target the **candidate** `forward_candidate` (tip ~300–305 ms), so
 `e2e_candidate_ms` is the same-session CUDA-event candidate wall (Part D:
 300.95 ms), not the oracle. Env resolved from TASK.md §4 / box directive:
-`.venv-gr00t`, `ANE_MODEL_DIR=<external-source>`, lease
+`.venv-gr00t`, `ANE_MODEL_DIR=$HOME/Projects/models/pi05_libero_base`, lease
 `CUDA_VISIBLE_DEVICES=0`. Measured under torch 2.11.0+cu130 before the venv loss.
 
 Tip stack for the V-share measurement (all default-ON): `COMPILE=1 STAGES=LA

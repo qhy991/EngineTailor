@@ -194,7 +194,7 @@ failure, not a transferable kernel mechanism.
   `1e497ab21b1f64cd4f4112d7708c5540aecccade`.
 - Tracked and staged diffs from dispatch base: empty.
 - `RESULT.md` and `runs/**` remain untracked for supervisor archival.
-- Runtime remained `<home>`; no package,
+- Runtime remained `$HOME/.venvs/omoe-flux-r2-runtime`; no package,
   site-package, oracle, gate, benchmark, power, clock, precision, or workload
   setting was modified.
 

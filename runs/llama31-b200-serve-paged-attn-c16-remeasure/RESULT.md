@@ -64,7 +64,7 @@ graph-capturable). Headroom: `runs/llama31-b200-paged-attn-standalone/RESULT.md`
 `recipes/paged-kv-trtllm-decode-standalone-store.md` (CONDITIONAL).
 
 **GPU lease / exclusivity.** Leased `CUDA_VISIBLE_DEVICES=1`, physical UUID
-`GPU-5b9be10b-5bfc-b658-9b31-f7ae8516dc54` (matches `.gpu-lease`; same physical
+`sha256:2e6b38ab064dc71498f6c23737ea4783d292d59f717055f015b6ac4b643945b0` (matches `.gpu-lease`; same physical
 GPU as 808a6c0). Never inspected/selected another GPU or overrode the lease.
 **GPU-1 was 0 MiB (idle) before every arm** and returned to 0 MiB between arms
 (idle-checks; the last caught a server mid-shutdown at 1216 MiB then 0). This is
@@ -75,7 +75,7 @@ leased GPU-1). Full snapshots: `runs/.../evidence/c16_ab/exclusivity.log`.
 
 **Env.** conda `sglang`; Python 3.12.13; torch 2.11.0+cu130; CUDA 13.0; B200
 sm_100; flashinfer 0.6.12. `ANE_MODEL_DIR` exactly as specified;
-`TMPDIR=/mnt/OS-oKqEXySb/.../ane-data/tmp` (147 GiB free — no redirect needed).
+`TMPDIR=$DATA/.../ane-data/tmp` (147 GiB free — no redirect needed).
 
 ---
 

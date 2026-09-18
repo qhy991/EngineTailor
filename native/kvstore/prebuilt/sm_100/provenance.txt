@@ -1,6 +1,6 @@
 # omoe_kvstore build provenance
 built_arch: sm_100
-flags: -shared -Xcompiler -fPIC --cudart shared -gencode arch=compute_100,code=sm_100 -O3 -std=c++17 -I<repo>/native/kvstore/include
+flags: -shared -Xcompiler -fPIC --cudart shared -gencode arch=compute_100,code=sm_100 -O3 -std=c++17 -I$HOME/ane-qwen3-b200-ne-kvstore-standalone/native/kvstore/include
 
 ## nvcc --version
 nvcc: NVIDIA (R) Cuda compiler driver
@@ -17,7 +17,7 @@ Cuda compilation tools, release 13.2, V13.2.78
 Build cuda_13.2.r13.2/compiler.37668154_0
 
 ## sha256(.so)
-39d4704bce77c87048cca68126abede0f0bb558d26dd55e6fde4d995c4af1da8  <repo>/native/kvstore/prebuilt/sm_100/libomoe_kvstore.so
+39d4704bce77c87048cca68126abede0f0bb558d26dd55e6fde4d995c4af1da8  $HOME/ane-qwen3-b200-ne-kvstore-standalone/native/kvstore/prebuilt/sm_100/libomoe_kvstore.so
 
 ## objdump -p (NEEDED)
   NEEDED               libcudart.so.13

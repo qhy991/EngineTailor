@@ -10,7 +10,7 @@
 > **PP@4k/8k** cell (2026-07-17). Do not reopen unrelated decode-GEMM cycles.
 
 ## 1. Target (fixed — do not change)
-- Model:     Qwen/Qwen3-4B (bf16), `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`
+- Model:     Qwen/Qwen3-4B (bf16), `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`
 - Hardware:  **1x NVIDIA B200, exclusive GPU** (no concurrent benches)
 - Workload methodology (mandatory harness):
 
@@ -91,8 +91,8 @@
 
 ## 7. Environment
 ```bash
-export ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B
-export TMPDIR=/mnt/OS-oKqEXySb<repo>/tmp
+export ANE_MODEL_DIR=$DATA/models/Qwen3-4B
+export TMPDIR=$HOME/ane-data/tmp
 export CUDA_VISIBLE_DEVICES=<idle GPU>
 source "$HOME/miniconda3/etc/profile.d/conda.sh" && conda activate sglang
 ```

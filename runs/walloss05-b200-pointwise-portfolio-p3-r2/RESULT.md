@@ -81,17 +81,17 @@ The immutable target was one leased `NVIDIA B200` (`sm_100`,
 `CUDA_VISIBLE_DEVICES=0`), Wall-OSS-0.5 revision
 `b7dc23a82dbf70a65859c9fdd596703234597028`, and prepared Wall-X revision
 `334c872832e3a10332054b6044b8a7127194f68e`. The interpreter was
-`/mnt/OS-oKqEXySb<home>`
+`$HOME/walloss/conda-envs/wallx/bin/python`
 with Python 3.10.20, Torch 2.10.0+cu128, and CUDA 12.8.
 
 The compiled benchmark, guardrail, and acceptance environment maps were
 inspected before GPU timing. All three contained:
 
 ```text
-ANE_MODEL_DIR=/mnt/OS-oKqEXySb<home>
+ANE_MODEL_DIR=$HOME/walloss/models/wall-oss-0.5
 ANE_WALLOSS_VARIANT=fixed_index_flat_outer_vision_graph_prepared
 ANE_WALLX_PATCH_COMMIT=334c872832e3a10332054b6044b8a7127194f68e
-ANE_WALLX_PATCH_ROOT=<home>
+ANE_WALLX_PATCH_ROOT=$HOME/walloss/wall-x-prepared-padding-r11
 ANE_WALLOSS_NATIVE_GQA=1
 ANE_WALLOSS_LAYOUT_GLUE=1
 ANE_WALLOSS_POINTWISE_PORTFOLIO=1

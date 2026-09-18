@@ -92,7 +92,7 @@ Dispatch and environment identity passed before CUDA:
 | TASK / compiled contract SHA-256 | `45e7aa28…` / `3dfd39f9…` | PASS |
 | optimization intake SHA-256 | `b3f5eb1ddfd713ab5087f61fd95526e08f8b1cc4a3cf7d1812ff3ad503093b43` | PASS |
 | lease / inherited visibility | literal `2` / literal `2` | PASS |
-| required Python | `<home>` | PASS |
+| required Python | `$HOME/.venvs/sglang-qwen35-122b/bin/python` | PASS |
 | package inventory | Torch 2.11.0+cu130, FlashInfer 0.6.14, Triton 3.6.0, safetensors 0.8.0 | PASS |
 
 No package was installed, upgraded, or edited. The optional `sglang` Python

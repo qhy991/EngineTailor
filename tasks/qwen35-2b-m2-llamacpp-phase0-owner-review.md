@@ -26,7 +26,7 @@ win_bar: "ENABLE SLA = focused control-plane tests green, target smoke PASS, fai
 headroom_citation: "campaigns/qwen35-2b-m2-llamacpp-omoe/SEED-EVIDENCE.md: preliminary tg128 13.22 versus 9.95 tok/s (+33%) and exact-shape operator ratios 1.17-1.75x are blocked by the missing OMoE execution adapter and thermal board"
 budget_limit: "one owner-review implementation, <=8h wall, no performance candidates and no self-extension"
 gate_module: omoe.gate_llamacpp_metal
-gate_command: "env ANE_LLAMA_DIR=<home> ANE_LLAMA_BUILD_DIR=<home> ANE_MODEL_DIR=<home> ANE_LLAMACPP_PROFILE=combined python3 -m omoe.gate_llamacpp_metal"
+gate_command: "env ANE_LLAMA_DIR=$HOME/Documents/Codex/2026-08-11/gei-w/work/llama-qwen35-m2 ANE_LLAMA_BUILD_DIR=$HOME/Documents/Codex/2026-08-11/gei-w/work/llama-qwen35-m2/build-m2-opt ANE_MODEL_DIR=$HOME/Documents/Codex/2026-08-11/gei-w/work/models/Qwen_Qwen3.5-2B-Q4_K_M.gguf ANE_LLAMACPP_PROFILE=combined python3 -m omoe.gate_llamacpp_metal"
 precision: q4_k_m
 fp8_baseline_attr: ""
 ---

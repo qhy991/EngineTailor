@@ -12,7 +12,7 @@
   **Verify GPU is idle** (`nvidia-smi --query-compute-apps=pid,used_memory --format=csv`)
   before baselining — contended GPUs falsify ±0.7 ms.
 - Env: `conda activate sglang`,
-  `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`.
+  `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`.
 - **Primary board: bf16 only.** Do **not** default-on SGL qknorm under fp8
   (`docs/fp8-sgl-flashinfer-numerics.md`; EXPERIENCE 2026-07-20 STOP).
 - Primary metric: **batched prefill B16×512** median wall ms

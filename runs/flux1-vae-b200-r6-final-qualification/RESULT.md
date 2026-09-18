@@ -28,7 +28,7 @@ summary: Direct-NVML monitor death before admission forced the specified source-
 
 `STOP / BLOCKED`. The sole direct-NVML watchdog started before any task Torch
 or pynvml probe and bound the leased physical GPU3 to NVIDIA B200 UUID
-`GPU-3c8136ec-ae1f-f909-bf44-188e08276fe4`. Its archived source matched the
+`sha256:502f6d020798baca312d25d2c70e6bbe6c2931232e04e212b385bfb3417547ec`. Its archived source matched the
 required SHA-256
 `163b3fd8992d11f98d25d8cccd5a128a8ea7fec06de7e2620e4b64f80dfdfa8c`.
 
@@ -57,7 +57,7 @@ disposition. TASK declared no recipe ids. That memory fixes this as a read-only
 qualification of `1e497ab21`, not an optimization or reconstruction task.
 
 All eleven required closure files were copied or confirmed byte-identical to
-`<repo>/`. The intake digest is
+`$HOME/Agents-Native-Engine/`. The intake digest is
 `af88f62f1899309fbccd4f198fb1e8411e9c07d2fe93c6517a5b2d726500b807`,
 TASK digest is
 `be0c4420d18ae5ac8de230247b62bc8ae3c5a8a52205b6a3407b4dda89a696fb`,

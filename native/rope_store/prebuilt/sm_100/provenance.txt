@@ -1,6 +1,6 @@
 # omoe_rope_store build provenance
 built_arch: sm_100
-flags: -shared -Xcompiler -fPIC --cudart shared -gencode arch=compute_100,code=sm_100 -O3 -std=c++17 -I<repo>/native/rope_store/include
+flags: -shared -Xcompiler -fPIC --cudart shared -gencode arch=compute_100,code=sm_100 -O3 -std=c++17 -I$HOME/ane-qwen3-b200-ne-rope-store-standalone/native/rope_store/include
 
 ## nvcc --version
 nvcc: NVIDIA (R) Cuda compiler driver
@@ -17,7 +17,7 @@ Cuda compilation tools, release 13.2, V13.2.78
 Build cuda_13.2.r13.2/compiler.37668154_0
 
 ## sha256(.so)
-8dc64a8e1ab7424e2f8b1f89304fa846fbe18da99d42b4fdf7b7be1f72429b90  <repo>/native/rope_store/prebuilt/sm_100/libomoe_rope_store.so
+8dc64a8e1ab7424e2f8b1f89304fa846fbe18da99d42b4fdf7b7be1f72429b90  $HOME/ane-qwen3-b200-ne-rope-store-standalone/native/rope_store/prebuilt/sm_100/libomoe_rope_store.so
 
 ## objdump -p (NEEDED)
   NEEDED               libcudart.so.13

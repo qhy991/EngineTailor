@@ -8,7 +8,7 @@
 - Model: Qwen3-4B tip `main`.
 - Hardware: 1× idle B200 + flock.
 - Boards: (A) B=1 `ANE_PREFILL_GEMM=fp8` PP@8192; (B) optional B16×512 fp8.
-- Env: sglang + `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`.
+- Env: sglang + `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`.
 
 ### WIN (need ≥1)
 1. **PP@8192 fp8 ≤ 54.5 ms** same-session vs tip fp8 baseline, OR

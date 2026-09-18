@@ -12,7 +12,7 @@
 - Hardware: 1× B200 exclusive + `flock /tmp/ane-b200-gpu-$N.lock`.
   Confirm idle GPU before baselining.
 - Env: `conda activate sglang`,
-  `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`.
+  `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`.
 - Primary board: **B=1 PP@4096 and PP@8192** via
   `python -m omoe.bench_pp_tg --arch qwen3 --engine omoe --depths 4096,8192
   --n-gen 128 --repeats 5 --warmup 2`.

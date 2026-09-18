@@ -300,7 +300,7 @@ Flagging it explicitly as a one-line follow-up for the owner at integration time
 ## Deviations / ambiguities recorded
 
 1. **`ANE_MODEL_DIR` conflict.** The dispatch environment sets
-   `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B` (the box default), but this
+   `ANE_MODEL_DIR=$DATA/models/Qwen3-4B` (the box default), but this
    TASK targets `Qwen/Qwen3-0.6B`. With it set, every run dies in
    `resolve_snapshot`:
    `ValueError: ANE_MODEL_DIR names a different repository than --model`.

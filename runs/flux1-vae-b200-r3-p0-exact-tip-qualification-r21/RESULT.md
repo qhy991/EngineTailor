@@ -59,7 +59,7 @@ and no authority was retried.
 
 The `tests-initial-post` receipt selected ledger sample 634 at
 `2026-08-10T04:17:53.226Z`. It observed foreign, non-descendant physical-GPU3
-process PID `3003633`, executable `<home>`, using
+process PID `3003633`, executable `$HOME/Megakernels`, using
 `32669433856` bytes. The receipt recorded `clean=false`; the monitor had already
 recorded 51 violation samples.
 

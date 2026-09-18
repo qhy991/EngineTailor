@@ -69,10 +69,10 @@ The exact accepted environment was printed before every GPU command:
 
 ```text
 CUDA_VISIBLE_DEVICES=0
-ANE_MODEL_DIR=/mnt/OS-oKqEXySb<home>
+ANE_MODEL_DIR=$HOME/walloss/models/wall-oss-0.5
 ANE_WALLOSS_VARIANT=fixed_index_flat_outer_vision_graph_prepared
 ANE_WALLX_PATCH_COMMIT=334c872832e3a10332054b6044b8a7127194f68e
-ANE_WALLX_PATCH_ROOT=<home>
+ANE_WALLX_PATCH_ROOT=$HOME/walloss/wall-x-prepared-padding-r11
 ANE_WALLOSS_NATIVE_GQA=1
 ANE_WALLOSS_LAYOUT_GLUE=1
 ANE_WALLOSS_POINTWISE_PORTFOLIO=1
@@ -93,7 +93,7 @@ Provenance:
 - Python `3.10.20`, Torch `2.10.0+cu128`, CUDA runtime `12.8`,
   Triton `3.6.0`;
 - NVIDIA B200, UUID
-  `GPU-30b619de-87f2-1862-0d07-a595da8fe417`, 148 SMs, driver
+  `sha256:890ef1fed11af01dd1de49ecdd317702924af4a6e14de76c43e735e4a3a90ea6`, 148 SMs, driver
   `610.43.02`;
 - initial and final smoke: PASS;
 - faithful gate: FAIL before candidate execution;

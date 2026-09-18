@@ -77,10 +77,10 @@ run.
 - Checkpoint:
   `x-square-robot/wall-oss-0.5@b7dc23a82dbf70a65859c9fdd596703234597028`.
 - Wall-X:
-  `<home>@334c872832e3a10332054b6044b8a7127194f68e`.
+  `$HOME/walloss/wall-x-prepared-padding-r11@334c872832e3a10332054b6044b8a7127194f68e`.
 - Leased target:
   NVIDIA B200, sm_100, 148 SMs, UUID
-  `GPU-30b619de-87f2-1862-0d07-a595da8fe417`, driver 610.43.02.
+  `sha256:890ef1fed11af01dd1de49ecdd317702924af4a6e14de76c43e735e4a3a90ea6`, driver 610.43.02.
 - Runtime:
   Python 3.10.20, PyTorch 2.10.0+cu128, Triton 3.6.0, CUDA runtime
   12.8. The task gate set matmul and cuDNN TF32 false.

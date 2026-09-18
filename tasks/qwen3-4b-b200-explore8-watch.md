@@ -6,7 +6,7 @@ Work ONLY in this worktree. Do not edit `omoe/` engine code, oracle, or judges.
 ## 1. Target
 - Repo tip on spawn: current `main`.
 - Evidence root: `runs/explore-8/` (may be synced from main; also check
-  `<repo>/runs/explore-8/` if needed for live
+  `$HOME/Agents-Native-Engine/runs/explore-8/` if needed for live
   artifacts — prefer copying finished REPORT.md into this worktree's
   `runs/explore-8/`).
 - Eight directions:
@@ -54,8 +54,8 @@ Work ONLY in this worktree. Do not edit `omoe/` engine code, oracle, or judges.
 ## 5. Environment
 ```bash
 source $HOME/miniconda3/etc/profile.d/conda.sh && conda activate sglang
-export ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B
-export TMPDIR=/mnt/OS-oKqEXySb<repo>/tmp
+export ANE_MODEL_DIR=$DATA/models/Qwen3-4B
+export TMPDIR=$HOME/ane-data/tmp
 ```
 GPU optional for this watch task; prefer reading reports over new profiles.
 If you must re-check a number, use an idle GPU + flock.

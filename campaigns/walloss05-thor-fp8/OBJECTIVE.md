@@ -11,13 +11,13 @@ mizar-robo / FlashRT / PRD numbers are **external metric anchors only** —
 | Field | Value |
 |---|---|
 | Model | `x-square-robot/wall-oss-0.5` |
-| Weights (host) | `<external-source>` |
-| Weights (docker `/mnt`) | `/mnt/models/wall-oss-0.5` |
-| `ANE_MODEL_DIR` | `<external-source>` |
+| Weights (host) | `$HOME/Projects/models/wall-oss-0.5` |
+| Weights (docker `/mnt`) | `$DATA/wall-oss-0.5` |
+| `ANE_MODEL_DIR` | `$HOME/Projects/models/wall-oss-0.5` |
 | Hardware | 1× NVIDIA Jetson AGX **Thor**, **SM110** (cc 11.0), single iGPU |
 | Engine | **omoe** (`python -m omoe.*`) — not mizar-robo |
-| Wall-X oracle checkout (host) | `<external-source>` |
-| Runtime env (host) | `ANE_VENV=<external-source>/.venv` + `PYTHONPATH=<wall-x>` |
+| Wall-X oracle checkout (host) | `$HOME/Projects/users/<user>/wall-x` |
+| Runtime env (host) | `ANE_VENV=$HOME/Projects/users/<user>/wall-x/.venv` + `PYTHONPATH=<wall-x>` |
 | Optional GPU container | docker `wall-oss-0.5` (`/model`←ckpt, `/workspace`←wall-x); prefer host venv unless Phase 0 proves otherwise |
 | Precision goal | **FP8** dynamic per-token on V/L/A GEMM; **attention stays BF16/FP16** |
 | Workload (omoe frozen board — correctness authority) | B=1, cams `face_view`+`right_wrist_view`, **448×448**, **H=32**, D=26, **10 flow steps**, TF32 off |
@@ -25,7 +25,7 @@ mizar-robo / FlashRT / PRD numbers are **external metric anchors only** —
 | Correctness | `python -m omoe.gate_walloss` + `--negative-control` |
 
 Shared Thor hygiene: every GPU bench / nsys / nvcc holds  
-`flock /mnt/users/wangxiaojian/shared/thor-gpu.lock` **in addition to** the
+`flock $SHARED/shared/thor-gpu.lock` **in addition to** the
 campaign GPU lease (`ANE_CAMPAIGN_GPUS=0`).
 
 ---
@@ -152,6 +152,6 @@ vendor deepen, always citing headroom.
 - Floor: `docs/OPTIMIZATION-FLOOR-checklist.md`
 - Metric contract: `docs/METRIC-CONTRACT.md`
 - External metric refs (read-only):  
-  `Projects/users/wangxiaojian/13_OpenMizar/mizar-robo/prds/wall_oss_05_*.md`
+  `Projects/users/<user>/13_OpenMizar/mizar-robo/prds/wall_oss_05_*.md`
 - Prior omoe Wall-OSS (B200) experience: `EXPERIENCE.md`, `runs/walloss05-b200-*`
   (transfer ideas only; re-measure on Thor)

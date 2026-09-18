@@ -344,7 +344,7 @@ of which there is none measurable: the allocator peak matches to the byte.
 
 ## 10. Environment ambiguity, resolved and recorded
 
-The dispatch prompt exports `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`.
+The dispatch prompt exports `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`.
 That path **does not exist on this box**, and `resolve_snapshot`
 (`omoe/mlx_runner.py:663-673`) raises `ANE_MODEL_DIR names a different
 repository than --model` when it is set to a non-directory that differs from

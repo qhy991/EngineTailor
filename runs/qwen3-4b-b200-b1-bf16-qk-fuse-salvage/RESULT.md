@@ -215,8 +215,8 @@ only route (per recipe) is a bit-exact-to-FlashInfer in-kernel RMSNorm reduction
 `site-packages` untouched. Reproduction:
 
 ```bash
-export ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B
-export TMPDIR=/mnt/OS-oKqEXySb<repo>/tmp
+export ANE_MODEL_DIR=$DATA/models/Qwen3-4B
+export TMPDIR=$HOME/ane-data/tmp
 conda activate sglang ; export PYTHONPATH=$PWD
 OUT=runs/qwen3-4b-b200-b1-bf16-qk-fuse-salvage
 python -m omoe.smoke

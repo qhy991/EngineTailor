@@ -49,7 +49,7 @@ was inferred or relaxed.
 - Full revision used by both implementations:
   `c1899de289a04d12100db370d81485cdf75e47ca`.
 - Resolved snapshot:
-  `<home>`.
+  `$HOME/.cache/huggingface/hub/models--Qwen--Qwen3-0.6B/snapshots/c1899de289a04d12100db370d81485cdf75e47ca`.
 - Snapshot size: 1,519,182,365 bytes; one cached snapshot, with no converted
   MLX weight copy. Cache disk use was approximately 1.4 GiB.
 - `model.safetensors`: 1,503,300,328 bytes, SHA-256
@@ -74,7 +74,7 @@ unchanged, and no alternate prompt or easier trajectory was searched.
 All commands used:
 
 ```bash
-source <workdir>/.venv/bin/activate
+source $HOME/Documents/Infinity/Agent4Kernel/SoundMind/.venv/bin/activate
 export ANE_MODEL_DIR=Qwen/Qwen3-0.6B
 export ANE_ACCELERATOR_LOCK=/tmp/ane-m1pro-metal.lock
 export TMPDIR=/tmp/ane-mlx

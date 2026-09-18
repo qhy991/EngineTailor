@@ -288,13 +288,13 @@ recommendation is deliberately prose, for a human, not an auto-merge trigger.
 
 ## Environment ambiguity (recorded per directive)
 
-The dispatch directive exports `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`,
+The dispatch directive exports `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`,
 but `.task-contract.json` targets `Qwen/Qwen3-0.6B`. `resolve_snapshot`
 hard-rejects that mismatch. Per the directive's own clause that TASK.md is the
 environment source of truth, `ANE_MODEL_DIR` was **unset** for every command;
 the pinned snapshot `c1899de2…` resolved from the local HF cache. No install,
 no upgrade, no download. Venv
-`<workdir>/.venv` used unmodified
+`$HOME/Documents/Infinity/Agent4Kernel/SoundMind/.venv` used unmodified
 (python 3.11.2, mlx 0.31.2, mlx-lm 0.31.3, transformers 5.12.1).
 
 ## Budget and hygiene

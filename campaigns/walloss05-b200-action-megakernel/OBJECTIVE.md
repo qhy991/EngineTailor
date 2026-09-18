@@ -15,10 +15,10 @@
 | Field | Value |
 |---|---|
 | Model | `x-square-robot/wall-oss-0.5` |
-| Weights | `/mnt/OS-oKqEXySb<home>` |
+| Weights | `$HOME/walloss/models/wall-oss-0.5` |
 | Weight revision | `b7dc23a82dbf70a65859c9fdd596703234597028` |
-| Wall-X source | `<home>` at `6764e8f12f320819e86d5476b3ed68fb8f45b43c` |
-| Environment | `conda activate /mnt/OS-oKqEXySb<home>` |
+| Wall-X source | `$HOME/walloss/wall-x` at `6764e8f12f320819e86d5476b3ed68fb8f45b43c` |
+| Environment | `conda activate $HOME/walloss/conda-envs/wallx` |
 | Hardware | 1× NVIDIA B200, sm_100 |
 | Precision | checkpoint-native BF16, TF32 off |
 | Workload | B=1, two 448×448 cameras, action H=32/D=26, 10 flow steps, fixed seeds |
@@ -67,7 +67,7 @@ worker on Phase 0:
   - total launches 25,886 → 22,236;
   - action RMSNorm launches 5,840 → 2,190.
 - `EXPERIENCE.md` Wall-OSS entry dated 2026-07-27.
-- `<home>`
+- `$HOME/megakernel-analysis/walloss05_omoe_b200_plan_2026-07-27_zh.md`
   is explanatory context, but repository run artifacts remain acceptance
   authority.
 
@@ -138,7 +138,7 @@ the SM count enough to amortize scheduler overhead.
 Consult these local KernelWiki sources before selecting a custom kernel:
 
 - `technique-persistent-kernels`
-  (`<home>`):
+  (`$HOME/kernel-design-agents/skills/KernelWiki/wiki/techniques/persistent-kernels.md`):
   CLC persistence is strongest with at least 2–3×SM output tiles and can lose
   on very small problems.
 - `pr-flashinfer-1668`: TGV BF16 GEMM reports up to 60% over cuBLAS for small

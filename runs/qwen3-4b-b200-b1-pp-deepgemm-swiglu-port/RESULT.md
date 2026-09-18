@@ -97,7 +97,7 @@ No new files; the vendored kernel, interleave, and buffer are all reused.
 ## 5. JUDGE (numbers)
 
 All benches: 1× B200 (`CUDA_VISIBLE_DEVICES=1`, `flock /tmp/ane-b200-gpu-1.lock`),
-`conda activate sglang`, `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`.
+`conda activate sglang`, `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`.
 Same-session interleaved A/B: **baseline = `ANE_PP_SRC_SWIGLU=0`** (byte-identical
 to tip), **candidate = default**. Absolute cross-session bars are known not to
 reproduce (EXPERIENCE `deepgemm-body-default-on` caveat), so the verdict rests on

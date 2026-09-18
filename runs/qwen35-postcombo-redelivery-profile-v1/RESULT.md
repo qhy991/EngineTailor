@@ -66,7 +66,7 @@ eligible for integration.
 I read `.task-contract.json`, `TASK.md`, `PHILOSOPHY.md`, the campaign
 `OBJECTIVE.md`, both component RESULTs, all seven declared recipes, and the
 original composition artifact. The original artifact at
-`<repo>/runs/qwen35-attention-quant-composition-v1/paired-composition.json`
+`$HOME/ane-qwen35-attention-quant-composition-v1/runs/qwen35-attention-quant-composition-v1/paired-composition.json`
 matched its required SHA-256
 `f467d5587baeab2b41ce55c56f8a6457ca0e7901eab44aa220ced8aec60068ba`.
 

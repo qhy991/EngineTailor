@@ -102,7 +102,7 @@ retained as evidence but not used as an acceptance denominator.
 Every accepted correctness/timing invocation was immediately preceded by
 `nvidia-smi` GPU and compute-process queries. The corresponding `*-pre-gpu.csv`
 and `*-pre-compute.csv` files show physical GPU 0,
-`GPU-30b619de-87f2-1862-0d07-a595da8fe417`, empty immediately before each run.
+`sha256:890ef1fed11af01dd1de49ecdd317702924af4a6e14de76c43e735e4a3a90ea6`, empty immediately before each run.
 The campaign's outer process held `/tmp/ane-b200-gpu-0.lock` for the session.
 
 ### 3. Hypothesis
@@ -218,11 +218,11 @@ implementation candidate is needed.
 Environment for every command:
 
 ```bash
-source <home>
+source $HOME/miniconda3/etc/profile.d/conda.sh
 conda activate sglang
 export CUDA_VISIBLE_DEVICES=0
-export ANE_MODEL_DIR=/mnt/OS-oKqEXySb<repo>/models/Llama-3.1-8B-Instruct
-export TMPDIR=/mnt/OS-oKqEXySb<repo>/tmp
+export ANE_MODEL_DIR=$HOME/ane-data/models/Llama-3.1-8B-Instruct
+export TMPDIR=$HOME/ane-data/tmp
 export PYTHONPATH=.
 ```
 

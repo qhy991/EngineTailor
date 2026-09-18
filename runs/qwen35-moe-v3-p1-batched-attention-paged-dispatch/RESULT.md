@@ -38,11 +38,11 @@ summary: Worker measured 763.465 to 886.061 tok/s and a local gate PASS, but sup
 ## Contract and provenance
 
 - Dispatch base and starting HEAD: `e7d0cc29c54d7710445056cd88401cd861e8bbbe` on `task/qwen35-moe-v3-p1-batched-attention-paged-dispatch`.
-- Physical lease: `.gpu-lease` literal `2`; every CUDA command used `CUDA_VISIBLE_DEVICES=2`. Admission observed NVIDIA B200 UUID `GPU-df8b1d78-b06c-39a2-54f0-66b9fabf3a99` with zero compute applications before allocation. GPU3 was never queried or used.
+- Physical lease: `.gpu-lease` literal `2`; every CUDA command used `CUDA_VISIBLE_DEVICES=2`. Admission observed NVIDIA B200 UUID `sha256:d0a89d1d2fd60765346f5e7292a0e2fed591703fb9ff324ffe7c1b40df95fda7` with zero compute applications before allocation. GPU3 was never queried or used.
 - Task contract SHA-256: `f43ab06e5bf8da29870dd3f183f6eb5ca18b720732000004c7cd271efd5444db`.
 - TASK.md SHA-256: `7b61183bdc96e395123750eb2cb45d8ad9aaabc0b8720688ce43d1a00dc25194`.
 - Registered intake SHA-256: `b3f5eb1ddfd713ab5087f61fd95526e08f8b1cc4a3cf7d1812ff3ad503093b43`.
-- FlashInfer `0.6.14` origin: `<home>`; `__init__.py` SHA-256 `e2ba0e7b65b53e9956aee5493aedf5dbe5aaa28f5b32fc194a2e361a20f3d4d5`, `decode.py` SHA-256 `31c9f8fbbfdc931f3c9f8f1171a4f7d9178eb2911616213905f7a6422d961dea`. Site-packages and dependencies were not mutated.
+- FlashInfer `0.6.14` origin: `$HOME/.venvs/sglang-qwen35-122b/lib/python3.12/site-packages/flashinfer/__init__.py`; `__init__.py` SHA-256 `e2ba0e7b65b53e9956aee5493aedf5dbe5aaa28f5b32fc194a2e361a20f3d4d5`, `decode.py` SHA-256 `31c9f8fbbfdc931f3c9f8f1171a4f7d9178eb2911616213905f7a6422d961dea`. Site-packages and dependencies were not mutated.
 - Paired artifact SHA-256: `f825a9b5cbc5643db7240cda7a94c78763edb0bd8353bb638d73c909bd4a596e`.
 - Attention-role artifact SHA-256: `b254ee48400a94ec36bcc4269b0e04025b61c574e606f97c8eb6bb478bfaff02`.
 - Final gate artifact SHA-256: `b266ecc381f5473374b159afb76f694a4ca4e392b9b748f6cdf3c9406e161962`.

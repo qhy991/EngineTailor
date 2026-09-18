@@ -134,7 +134,7 @@ self-dispatch.
   config SHA-256
   `ad6f0acb584ceb3d136d1e32b684dec65db24bffe9223df2bac0b45539d4e6b5`.
 - Lease `CUDA_VISIBLE_DEVICES=3`: NVIDIA B200, UUID
-  `GPU-705cc39e-af1d-c4c0-d97d-4155237646af`, PCI
+  `sha256:d52a8965cb16039f8981cf945b49554622a612cc970f45f5f5b3945109d1921b`, PCI
   `00000000:08:00.0`, sm_100.
 - Python `3.12.3`; torch `2.11.0+cu130`; CUDA `13.0`; Triton `3.6.0`;
   Diffusers `0.39.0`; pytest `9.0.2`; cuDNN Frontend `1.26.0`; cuDNN backend

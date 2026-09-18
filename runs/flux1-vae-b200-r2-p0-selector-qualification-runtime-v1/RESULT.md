@@ -73,15 +73,15 @@ task created no commit.
 |---|---|
 | Dispatch commit | `1e497ab21b1f64cd4f4112d7708c5540aecccade` |
 | Dispatch tree | `e52d8285f92fc48c51864553a04da6f5b76f4e33` |
-| Worker Python | `<home>` |
-| Model directory | `<home>` |
+| Worker Python | `$HOME/.venvs/omoe-flux-r2-runtime/bin/python` |
+| Model directory | `$HOME/models/flux1-dev-r2/vae` |
 | Model config SHA-256 | `ad6f0acb584ceb3d136d1e32b684dec65db24bffe9223df2bac0b45539d4e6b5` |
 | Model weights SHA-256 | `f5b59a26851551b67ae1fe58d32e76486e1e812def4696a4bea97f16604d40a3` |
 | Runtime | Python 3.12.3; Torch `2.11.0+cu130`; CUDA 13.0; Triton 3.6.0 |
 | Required Python packages | Diffusers 0.39.0; pytest 9.0.2; cuDNN Frontend 1.26.0; backend runtime API 91900 |
 | Optional packages | FlashInfer 0.6.14; DeepGEMM 0.1.4.post1; sgl-kernel 0.4.4; SGLang absent |
 | Lease | `CUDA_VISIBLE_DEVICES=2` |
-| Physical device | NVIDIA B200, CC 10.0, UUID `GPU-df8b1d78-b06c-39a2-54f0-66b9fabf3a99`, PCI `00000000:07:00.0` |
+| Physical device | NVIDIA B200, CC 10.0, UUID `sha256:d0a89d1d2fd60765346f5e7292a0e2fed591703fb9ff324ffe7c1b40df95fda7`, PCI `00000000:07:00.0` |
 
 The historical manager health note covered allowlisted GPUs 0 and 1, not this
 task's GPU 2. This task therefore relies on its fresh GPU-2 proof: current

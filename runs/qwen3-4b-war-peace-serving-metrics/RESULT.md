@@ -22,4 +22,4 @@
 
 ## Notes
 - Natural-EOS run also hit n_out=1600 (model stayed in think/summary without early EOS under greedy).
-- Artifacts: `/mnt/OS-oKqEXySb<repo>/tmp/omoe_new_benches_20260716`
+- Artifacts: `$HOME/ane-data/tmp/omoe_new_benches_20260716`

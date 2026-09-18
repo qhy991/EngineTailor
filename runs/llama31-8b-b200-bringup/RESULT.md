@@ -46,8 +46,8 @@ The loader (`omoe/loader.py`) was already model-agnostic and needed no change
 
 ## ENABLE criteria (all met)
 
-1. **Weights on disk.** `/mnt/OS-oKqEXySb<repo>/models/Llama-3.1-8B-Instruct`
-   (writable path; the canonical `/mnt/OS-oKqEXySb/models/` is root-owned).
+1. **Weights on disk.** `$HOME/ane-data/models/Llama-3.1-8B-Instruct`
+   (writable path; the canonical `$DATA/models/` is root-owned).
    Source: ungated mirror `NousResearch/Meta-Llama-3.1-8B-Instruct` (byte-
    identical HF safetensors) — the official `meta-llama` repo is **gated
    (HTTP 401, no `HF_TOKEN`)** on this box. Config verified genuine Llama-3.1-8B.

@@ -7,7 +7,7 @@ gap vs same-box SGLang.
 | Field | Value |
 |---|---|
 | Model | `meta-llama/Llama-3.1-8B-Instruct` |
-| Weights | `/mnt/OS-oKqEXySb<repo>/models/Llama-3.1-8B-Instruct` |
+| Weights | `$HOME/ane-data/models/Llama-3.1-8B-Instruct` |
 | Hardware | 1× NVIDIA B200 |
 | Engine | omoe (Agents-Native-Engine) |
 | Env | `conda activate sglang` |

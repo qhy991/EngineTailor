@@ -154,12 +154,12 @@ critical path, under the strict 5% product bar.
 ## Environment resolution (recorded ambiguity)
 
 The dispatch goal string carried a **templated env for a different box/target**:
-`conda activate sglang` and `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`
+`conda activate sglang` and `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`
 (the B200 Qwen3-4B tasks). On this M1 Pro MLX box:
 
 - **No conda** is installed (`$HOME/miniconda3/etc/profile.d/conda.sh` absent).
   The MLX stack lives in the box `ANE_VENV`
-  `<workdir>/.venv` (python 3.11.2,
+  `$HOME/Documents/Infinity/Agent4Kernel/SoundMind/.venv` (python 3.11.2,
   mlx 0.31.2, mlx-lm 0.31.3, torch 2.12.1, transformers 5.12.1) — an **exact
   match** to the predecessor's recorded provenance. All runs used it.
 - `ANE_MODEL_DIR=…/Qwen3-4B` is **incompatible** with this task's

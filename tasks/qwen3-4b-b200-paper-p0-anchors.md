@@ -4,7 +4,7 @@
 > See `docs/CAMPAIGN-2026-07-17-paper-close.md`.
 
 ## 1. Target (fixed)
-- Model:     Qwen/Qwen3-4B (bf16; `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`)
+- Model:     Qwen/Qwen3-4B (bf16; `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`)
 - Hardware:  **1x NVIDIA B200** (exclusive GPU for all benches)
 - Goal:      Land a same-machine anchor table on this B200 for omoe + SGLang +
              vLLM (if installable). **Report losing cells** — they support the
@@ -32,8 +32,8 @@
 3. Run the **full matrix** (decode + prefill + losing cells):
 
    ```bash
-   export ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B
-   export TMPDIR=/mnt/OS-oKqEXySb<repo>/tmp
+   export ANE_MODEL_DIR=$DATA/models/Qwen3-4B
+   export TMPDIR=$HOME/ane-data/tmp
    scripts/bench_progress.sh --matrix --note qwen3-4b-b200-paper-p0-anchors
    ```
 

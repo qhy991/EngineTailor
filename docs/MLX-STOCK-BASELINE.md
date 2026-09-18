@@ -20,7 +20,7 @@ timing set even when `flock` succeeds. Run the product benchmark through the
 protected quiescence sidecar:
 
 ```bash
-source <workdir>/.venv/bin/activate
+source $HOME/Documents/Infinity/Agent4Kernel/SoundMind/.venv/bin/activate
 export ANE_MODEL_DIR=Qwen/Qwen3-0.6B
 export TMPDIR=/tmp/ane-mlx
 

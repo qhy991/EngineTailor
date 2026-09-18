@@ -9,7 +9,7 @@ Owner landed **Llama ContinuousBatchEngine ENABLE** on tip
 | Field | Value |
 |---|---|
 | Model | `meta-llama/Llama-3.1-8B-Instruct` |
-| Weights | `/mnt/OS-oKqEXySb<repo>/models/Llama-3.1-8B-Instruct` |
+| Weights | `$HOME/ane-data/models/Llama-3.1-8B-Instruct` |
 | Hardware | 1× NVIDIA B200 |
 | Engine | omoe `serve_openai --arch llama --capacity 16` |
 | Env | `conda activate sglang` |

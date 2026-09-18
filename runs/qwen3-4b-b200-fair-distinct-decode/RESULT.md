@@ -16,7 +16,7 @@ identical-prompt number is claimed as success.
 
 ## Fair distinct baselines and proofs
 
-Command shape: `CUDA_VISIBLE_DEVICES=1`, `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`, conda `sglang`, `python scratch/bench_distinct_decode.py --batch 1,16,64 --shape 64:256,2048:64 --repeats 3 --warmup 1 --seed 20260715`.
+Command shape: `CUDA_VISIBLE_DEVICES=1`, `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`, conda `sglang`, `python scratch/bench_distinct_decode.py --batch 1,16,64 --shape 64:256,2048:64 --repeats 3 --warmup 1 --seed 20260715`.
 
 | B | input:output | ms/step | tok/s | proof |
 |---:|---:|---:|---:|---|

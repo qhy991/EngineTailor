@@ -16,8 +16,8 @@ not an accepted WIN.
 - Started: `.task-started` = 2026-07-15T07:13:18Z
 - GPU: NVIDIA B200 sm_100, `CUDA_VISIBLE_DEVICES=0` idle at start
 - Python / torch / CUDA: Python 3.12.13, torch 2.11.0+cu130, CUDA 13.0
-- Model: `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`
-- TMPDIR: `/mnt/OS-oKqEXySb<repo>/tmp`
+- Model: `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`
+- TMPDIR: `$HOME/ane-data/tmp`
 
 ## Required Baseline
 

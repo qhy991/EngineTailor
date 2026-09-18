@@ -77,7 +77,7 @@ is prefill-only). A flag-OFF run under the exercising config
 
 ### `benchmark_command` — TG decode guardrail (repeats=5)
 
-`python -m omoe.bench_pp_tg --arch qwen3 --model /mnt/OS-oKqEXySb/models/Qwen3-4B --tg-only --depths 4096,8192 --n-gen 128 --repeats 5 --json`
+`python -m omoe.bench_pp_tg --arch qwen3 --model $DATA/models/Qwen3-4B --tg-only --depths 4096,8192 --n-gen 128 --repeats 5 --json`
 
 | depth | flag OFF ms/tok | flag ON ms/tok | Δ |
 |---|---|---|---|

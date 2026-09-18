@@ -71,7 +71,7 @@ arms** (§6). No protected module was profiled into or edited.
 
 **Contract ambiguities (recorded as instructed).**
 
-1. The dispatch prompt exports `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`.
+1. The dispatch prompt exports `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`.
    That path **does not exist on this box** (`ls` → No such file or directory)
    and names a *different repo* than the contract's `Qwen/Qwen3-0.6B`;
    `resolve_snapshot` raises `ValueError` on it by design. `TASK.md` is the
@@ -99,7 +99,7 @@ arms** (§6). No protected module was profiled into or edited.
    product A/B produced data, and it is the one reported. No retry, no outlier
    removal, no overwrite.
 
-**Environment.** venv `<home>…/SoundMind/.venv`; mlx 0.31.2, mlx-lm
+**Environment.** venv `$HOME/…/SoundMind/.venv`; mlx 0.31.2, mlx-lm
 0.31.3, torch 2.12.1, transformers 5.12.1, python 3.11.2, macOS-26.0-arm64;
 `applegpu_g13s` Apple M1 Pro, 17179869184 B unified memory. Nothing was
 installed, upgraded or removed. Every GPU command ran under

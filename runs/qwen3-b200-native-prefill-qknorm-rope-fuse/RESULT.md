@@ -34,7 +34,7 @@ profile proved it is NOT the hotter boundary (see §2).
 
 - Box: 1× NVIDIA B200 sm_100, CUDA 13.x; conda env `sglang`; torch 2.11.0+cu130;
   nvcc 13.2. GPU lease `CUDA_VISIBLE_DEVICES=3` (`.gpu-lease`); GPU3 only.
-- Model `/mnt/OS-oKqEXySb/models/Qwen3-4B` (`ANE_MODEL_DIR`), BF16.
+- Model `$DATA/models/Qwen3-4B` (`ANE_MODEL_DIR`), BF16.
 - Worker-owned code: `native/qknorm_rope_store/**` (C ABI header, fused .cu, build.sh,
   README, prebuilt sm_100 .so + provenance), `omoe/backends/native_qknorm_rope_store.py`,
   `omoe/backends/sgl_jit_ops.py` (seam defer/fuse), `tests/test_native_qknorm_rope_store.py`,

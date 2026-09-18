@@ -87,10 +87,10 @@ was retried.
   Apple M2, 16 GB unified memory. Initial and final state were AC power,
   battery 100%, with no recorded thermal or performance warning.
 - Frozen environment: `ANE_SHELL_SETUP=true`, host
-  `<home>` (Python `3.14.6`),
-  `ANE_LLAMA_DIR=<home>`,
-  `ANE_LLAMA_BUILD_DIR=<home>`,
-  `ANE_MODEL_DIR=<home>`,
+  `$HOME/homebrew/bin/python3` (Python `3.14.6`),
+  `ANE_LLAMA_DIR=$HOME/Documents/Codex/2026-08-11/gei-w/work/llama-qwen35-m2`,
+  `ANE_LLAMA_BUILD_DIR=$HOME/Documents/Codex/2026-08-11/gei-w/work/llama-qwen35-m2/build-m2-opt`,
+  `ANE_MODEL_DIR=$HOME/Documents/Codex/2026-08-11/gei-w/work/models/Qwen_Qwen3.5-2B-Q4_K_M.gguf`,
   `ANE_LLAMACPP_PROFILE=swiglu`, and `TMPDIR=/tmp/ane-qwen35-m2`.
   Dispatch metadata retained `CUDA_VISIBLE_DEVICES=0`; no CUDA API or probe
   was used for this Metal task.

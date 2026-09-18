@@ -22,7 +22,7 @@ direction_outcome: BLOCKED
 direction_reason_code: DEPENDENCY_UNAVAILABLE
 direction_reason: The immutable dispatch verifier is pinned to /usr/bin/python3, which cannot import torch, so no candidate from this dispatch can receive independent verification and the producer-store hypothesis remains untested.
 direction_evidence: RESULT.md,runs/llama31-b200-serve-kv-producer-megafusion-r2/evidence/baseline/verify_env_failure.log
-direction_reopen_trigger: Dispatch a fresh bounded retry with verify_env.ANE_PYTHON=<home> while preserving the same task and acceptance contract.
+direction_reopen_trigger: Dispatch a fresh bounded retry with verify_env.ANE_PYTHON=$HOME/miniconda3/envs/sglang/bin/python while preserving the same task and acceptance contract.
 summary: Infrastructure/provenance FAIL; immutable verifier interpreter lacks torch, no candidate was implemented, and no performance claim is made.
 ---
 
@@ -35,7 +35,7 @@ campaign task record pins the independent verifier to
 `ANE_PYTHON=/usr/bin/python3`. On this host that interpreter is Python 3.12.3
 and raises `ModuleNotFoundError: No module named 'torch'`. The required conda
 `sglang` interpreter is
-`<home>` (Python 3.12.13,
+`$HOME/miniconda3/envs/sglang/bin/python` (Python 3.12.13,
 PyTorch 2.11.0+cu130, CUDA 13.0), but changing the dispatch-pinned verifier
 environment in place would violate immutable provenance.
 
@@ -81,7 +81,7 @@ the worker-side reproduction is preserved in
 | Task contract | PASS, v2; task SHA-256 `8cdae05ba5ecef1708cdee31d0d70bbd75fce2c30b8a46cefee7f2dfba0b6dcb`; contract SHA-256 `2673086c5b166195e536f131911aee39d05e925c6505ea080b22fd2b3d04c4ce` |
 | Dispatch/base | `e2170723f2dcfb785351c3343e1c58f5aa9d83c3` |
 | Worker handoff commit | `2951f19b3` (content-free; no source diff) |
-| Leased GPU | physical GPU 3 only; NVIDIA B200 sm_100; UUID `GPU-705cc39e-af1d-c4c0-d97d-4155237646af` |
+| Leased GPU | physical GPU 3 only; NVIDIA B200 sm_100; UUID `sha256:d52a8965cb16039f8981cf945b49554622a612cc970f45f5f5b3945109d1921b` |
 | Correct environment | conda `sglang`; Python 3.12.13; PyTorch 2.11.0+cu130; CUDA 13.0 |
 | Vendor probe | PASS: FlashInfer 0.6.12, DeepGEMM 0.1.4, Triton 3.6.0, sgl-kernel 0.4.4, SGLang 0.5.15, FlashAttention/CuTe present |
 | SGL RoPE header | installed `sglang/jit_kernel/csrc/elementwise/rope.cuh`, SHA-256 `00f0e12f053b34b6d910e1b10d0d8a69bceb8c01b785ab54c8e45dff224b4a34` |

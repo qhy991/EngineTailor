@@ -8,7 +8,7 @@
 
 ## 1. Target
 - Tip: `origin/main` ≥ `acb5922`. Idle B200 + flock; conda `sglang`;
-  `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`.
+  `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`.
 - Primary wall: **fp8 B16×512** (`ANE_PREFILL_GEMM=fp8`).
 - Secondary: B16×128, B64×128, B=1 PP@4k/8k fp8 (no >3% regression).
 - Hot shapes (approx): M∈{2048,8192}, K∈{2560,9728}, N∈{2560,3584,9728,151936}.

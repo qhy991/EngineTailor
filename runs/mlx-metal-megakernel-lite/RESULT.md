@@ -62,7 +62,7 @@ fresh on this task base.
 
 Environment for every remaining command after dispatch clarification:
 
-- venv: `<workdir>/.venv`
+- venv: `$HOME/Documents/Infinity/Agent4Kernel/SoundMind/.venv`
 - `ANE_MODEL_DIR`: pinned Qwen3-0.6B snapshot at revision
   `c1899de289a04d12100db370d81485cdf75e47ca`
 - `TMPDIR=/tmp/ane-qwen3-06b-m1pro-codex56-xhigh`

@@ -17,8 +17,8 @@
 - Base: `origin/main` ≥ `a27513d`. One exclusive B200 under
   `flock /tmp/ane-b200-gpu-$N.lock`; verify idle via
   `nvidia-smi --query-compute-apps` before every wall A/B.
-- Env: `conda activate sglang`, `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`,
-  `TMPDIR=/mnt/OS-oKqEXySb<repo>/tmp`.
+- Env: `conda activate sglang`, `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`,
+  `TMPDIR=$HOME/ane-data/tmp`.
 - Primary wall: **fp8 B16×512** (`ANE_PREFILL_GEMM=fp8`, DeepGEMM default-on;
   tip reference ~33.7 ms). Secondary: fp8 B16×128 / B64×128 no >3% regress;
   bf16 default untouched.

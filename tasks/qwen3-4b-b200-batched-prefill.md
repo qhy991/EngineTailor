@@ -6,7 +6,7 @@
 > prefill or decode gate.
 
 ## 1. Target (fixed)
-- Model: Qwen/Qwen3-4B bf16, `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`
+- Model: Qwen/Qwen3-4B bf16, `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`
 - Hardware: 1x NVIDIA B200, **exclusive** GPU + `flock /tmp/ane-b200-gpu-$N.lock`
 - Primary shapes (median-of-5 wall TTFT / prefill ms, distinct prompts OK):
   - `B=16, prompt=128`

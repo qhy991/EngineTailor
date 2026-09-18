@@ -14,8 +14,8 @@ Output per run: `runs/tip-board/<ts>/{results.json, table.md, raw.log, *.json}`.
 ## Environment (this box)
 
 ```bash
-export ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B
-export TMPDIR=/mnt/OS-oKqEXySb<repo>/tmp
+export ANE_MODEL_DIR=$DATA/models/Qwen3-4B
+export TMPDIR=$HOME/ane-data/tmp
 export CUDA_VISIBLE_DEVICES=<idle B200>          # picks the GPU lock too
 source ~/miniconda3/etc/profile.d/conda.sh && conda activate sglang
 ```

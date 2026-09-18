@@ -41,7 +41,7 @@ SGLang anchor (omoe 2798 / SGLang 4131 = 0.677).
 VibeSys Llama stack)
 
 - **MEMORY** — no existing VibeSys Llama B200 workspace in
-  `<home>`; the Qwen precedent shows the VibeSys arm is
+  `$HOME/vibesys/exp_env/`; the Qwen precedent shows the VibeSys arm is
   the workspace's hand-written FlashInfer/CUDA-graph server, and both the pinned
   accuracy checker and benchmark are **reference-free / model-agnostic** (they
   drive any real LLM server over HTTP).

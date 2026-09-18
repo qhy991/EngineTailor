@@ -43,7 +43,7 @@ The required file-only v6-to-v7 audit-helper comparison then stopped because
 the v6 helper was absent at the same-campaign manager-evidence path used for
 the comparison:
 
-`<repo>/campaigns/flux1-vae-b200-sub10-r3/manager-evidence/gpu-process-audit-runtime-v6.py`
+`$HOME/Agents-Native-Engine/campaigns/flux1-vae-b200-sub10-r3/manager-evidence/gpu-process-audit-runtime-v6.py`
 
 `TASK.md` pins the v7 path and hash but does not name a v6 source path or hash.
 Under the zero-retry rule, the shell stopped at that first red precondition.

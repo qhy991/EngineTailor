@@ -13,7 +13,7 @@ ordinary batched graph.
 
 - Branch: `task/qwen3-4b-b200-batched-decode-throughput`
 - Base git before this final diff: `d5a87b1`
-- Model: `/mnt/OS-oKqEXySb/models/Qwen3-4B`
+- Model: `$DATA/models/Qwen3-4B`
 - GPU: NVIDIA B200, `sm_100`, 178 GiB
 - Env: conda `sglang`, torch `2.11.0+cu130`, `CUDA_VISIBLE_DEVICES=0`
 - Progress ledger: final wrapper run used `--dry-run`; no `docs/progress.jsonl` append.

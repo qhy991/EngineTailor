@@ -23,7 +23,7 @@ summary: final 3-fusion PP tip 43.97/94.47 ms vs fresh SGLang 45.25/100.85 ms =>
 cell 8 (Llama-3.1-8B B=1 BF16 prefill on B200). **Measurement-only — zero source
 edits.** All code is scratch under `runs/llama31-b200-pp-final-parity/`. Worker
 `claude-opus-4-8[1m]`, 2026-07-23, one exclusively-leased B200 (GPU2,
-`GPU-df8b1d78-b06c-39a2-54f0-66b9fabf3a99`, sm_100). **Verdict: STOP**
+`sha256:d0a89d1d2fd60765346f5e7292a0e2fed591703fb9ff324ffe7c1b40df95fda7`, sm_100). **Verdict: STOP**
 (measurement-only), defaults unchanged. This RESULT is the **authoritative final PP
 record** for the campaign; it supersedes the mislabeled `84dbbe9` merge document
 (see §7 RECORD CORRECTION). `git status` on `omoe/` is empty.
@@ -168,9 +168,9 @@ campaign and corrects the `84dbbe9` mislabel.
 ## 8. Reproduction
 
 ```bash
-export ANE_MODEL_DIR=/mnt/OS-oKqEXySb<repo>/models/Llama-3.1-8B-Instruct
+export ANE_MODEL_DIR=$HOME/ane-data/models/Llama-3.1-8B-Instruct
 export ANE_MODEL_REPO=meta-llama/Llama-3.1-8B-Instruct
-export TMPDIR=/mnt/OS-oKqEXySb<repo>/tmp
+export TMPDIR=$HOME/ane-data/tmp
 conda activate sglang ; export PYTHONPATH=$PWD
 OUT=runs/llama31-b200-pp-final-parity
 python -m omoe.smoke

@@ -168,7 +168,7 @@ No recipe was changed: this measurement task is archive-only.
 - `orchestrate/guard.py --warnings-as-errors`: PASS initially and finally;
   protected file hashes remained exact.
 - Physical device: GPU index 3,
-  `GPU-705cc39e-af1d-c4c0-d97d-4155237646af`, NVIDIA B200 sm_100. Every
+  `sha256:d52a8965cb16039f8981cf945b49554622a612cc970f45f5f5b3945109d1921b`, NVIDIA B200 sm_100. Every
   admission, gate-boundary, timing-boundary, and final process inventory found
   no foreign process.
 - `HEAD == .task-base == e94efbf9de6a5d13172177f26319f4ee7703eb79`;

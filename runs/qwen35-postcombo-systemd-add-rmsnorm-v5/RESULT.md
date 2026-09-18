@@ -73,12 +73,12 @@ records `status=PASS` for the complete construction chain:
   and intake SHA-256 was
   `b3f5eb1ddfd713ab5087f61fd95526e08f8b1cc4a3cf7d1812ff3ad503093b43`;
 - model snapshot, exact interpreter
-  `<home>`, package versions,
+  `$HOME/.venvs/sglang-qwen35-122b/bin/python`, package versions,
   installed vendor source hashes, v4 archive identities, and all candidate
   bytes matched the manager evidence; and
 - `.gpu-lease`, inherited `CUDA_VISIBLE_DEVICES`, and the only selected device
   were literal `2`, UUID
-  `GPU-df8b1d78-b06c-39a2-54f0-66b9fabf3a99`. Physical GPU3 was never
+  `sha256:d0a89d1d2fd60765346f5e7292a0e2fed591703fb9ff324ffe7c1b40df95fda7`. Physical GPU3 was never
   queried, enumerated, selected, or used.
 
 The v4 identities revalidated exactly: RESULT
@@ -132,13 +132,13 @@ systemd-run --user --unit=ane-qwen35-postcombo-systemd-add-rmsnorm-v5.service
   --property=Type=exec --property=RemainAfterExit=yes
   --property=Restart=no --property=RuntimeMaxSec=infinity
   --property=StandardOutput=journal --property=StandardError=journal
-  --working-directory=<repo>
+  --working-directory=$HOME/ane-qwen35-postcombo-systemd-add-rmsnorm-v5
   --setenv=CUDA_VISIBLE_DEVICES=2 --setenv=ANE_CAMPAIGN_GPUS=2
-  --setenv=ANE_MODEL_DIR=<home>
-  --setenv=TMPDIR=/mnt/OS-oKqEXySb<repo>/tmp
+  --setenv=ANE_MODEL_DIR=$HOME/.cache/huggingface/hub/models--Qwen--Qwen3.5-122B-A10B-FP8/snapshots/a099dee70ccfcd8d5dda56aaa0b60cb8ecadabc9
+  --setenv=TMPDIR=$HOME/ane-data/tmp
   --setenv=ANE_SYSTEMD_UNIT=ane-qwen35-postcombo-systemd-add-rmsnorm-v5.service
-  <home>
-  <repo>/runs/qwen35-postcombo-systemd-add-rmsnorm-v5/evidence/run_paired_ab.py
+  $HOME/.venvs/sglang-qwen35-122b/bin/python
+  $HOME/ane-qwen35-postcombo-systemd-add-rmsnorm-v5/runs/qwen35-postcombo-systemd-add-rmsnorm-v5/evidence/run_paired_ab.py
 ```
 
 Python was the tracked `MainPID=358987`, with invocation
@@ -226,11 +226,11 @@ the exact candidate-on command ran under the pinned interpreter and GPU2:
 
 ```text
 ANE_QWEN35_ADD_RMSNORM=1
-ANE_MODEL_DIR=<home>
+ANE_MODEL_DIR=$HOME/.cache/huggingface/hub/models--Qwen--Qwen3.5-122B-A10B-FP8/snapshots/a099dee70ccfcd8d5dda56aaa0b60cb8ecadabc9
 ANE_PREFILL_GEMM=fp8
-TMPDIR=/mnt/OS-oKqEXySb<repo>/tmp
+TMPDIR=$HOME/ane-data/tmp
 CUDA_VISIBLE_DEVICES=2
-<home>
+$HOME/.venvs/sglang-qwen35-122b/bin/python
   -m omoe.gate_qwen35_moe
   --fp8-baseline-attr=checkpoint_native_block_fp8
 ```

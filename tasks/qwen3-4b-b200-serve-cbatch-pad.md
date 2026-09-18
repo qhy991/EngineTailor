@@ -31,7 +31,7 @@ Read first: `runs/qwen3-4b-b200-serve-cbatch-ttft/RESULT.md`.
 
 - Model: `Qwen/Qwen3-4B`, **bf16** (do **not** enable `ANE_PREFILL_GEMM=fp8`
   for the primary claim)
-  - `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`
+  - `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`
 - Hardware: 1× NVIDIA B200 (`sm_100`), exclusive GPU under flock
 - Environment: conda `sglang`, torch `2.11.0+cu130`
 - Workload: OpenAI HTTP continuous-batch serve, VibeSys protocol exactly
@@ -47,7 +47,7 @@ l1_command: |
   python -m omoe.serve_openai --arch qwen3 --host 127.0.0.1 --port 18134 \
       --capacity 16 --max-len 2048
   # VibeSys workspace (read-only drive):
-  # <home>
+  # $HOME/vibesys/exp_env/20260722-053323-748116-5ba06b5f-qwen3-4b-fp8-b200/workspace
   uv run python accuracy_checker/checker.py --url http://127.0.0.1:18134
   uv run python benchmark/benchmark.py --url http://127.0.0.1:18134 \
       --concurrency 16 --duration 20 --max-tokens 128 --temperature 0 \
@@ -114,7 +114,7 @@ If (1) unreachable in budget: **STOP** / PARTIAL. Microbench-alone ≠ WIN.
 ## 5. Required first measurements (before any edit)
 
 ```bash
-export ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B
+export ANE_MODEL_DIR=$DATA/models/Qwen3-4B
 export CUDA_VISIBLE_DEVICES=<idle B200>
 source "$HOME/miniconda3/etc/profile.d/conda.sh"
 conda activate sglang
@@ -173,7 +173,7 @@ Consult `recipes/INDEX.md` + S1 RESULT ANTI ids.
 
 - B200, CUDA on, weights at `ANE_MODEL_DIR`.
 - VibeSys checker/benchmark:
-  `<home>`
+  `$HOME/vibesys/exp_env/20260722-053323-748116-5ba06b5f-qwen3-4b-fp8-b200/workspace`
   `{accuracy_checker,benchmark}` — read-only; do not modify that experiment’s
   optimized `main.py`.
 - Module root: this worktree; package `omoe`.

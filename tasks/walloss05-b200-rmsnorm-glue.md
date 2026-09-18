@@ -32,13 +32,13 @@ rejected whole-action CUDA Graph implementation.
 ## 1. Frozen target and measured starting point
 
 - Official source:
-  `<home>` at
+  `$HOME/walloss/wall-x` at
   `6764e8f12f320819e86d5476b3ed68fb8f45b43c`.
 - Checkpoint:
-  `/mnt/OS-oKqEXySb<home>`,
+  `$HOME/walloss/models/wall-oss-0.5`,
   revision `b7dc23a82dbf70a65859c9fdd596703234597028`.
 - Environment:
-  `/mnt/OS-oKqEXySb<home>`.
+  `$HOME/walloss/conda-envs/wallx`.
 - Hardware/workload are exactly the front-matter values. Use only the
   dispatch-leased physical GPU0.
 - Archived official eager anchor:

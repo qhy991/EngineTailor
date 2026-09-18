@@ -38,7 +38,7 @@ contract; spending the remaining budget would only add risk.
 ## Contamination Handling
 
 The first task-local profile and RMSNorm microbench were contaminated by a
-foreign `claude-lsh` GPU0 process that started after the same-run baseline.
+foreign `<user>` GPU0 process that started after the same-run baseline.
 Those artifacts are not used. A partially started gate was stopped and is not
 used.
 

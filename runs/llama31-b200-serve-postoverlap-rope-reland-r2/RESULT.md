@@ -30,7 +30,7 @@ batched q+k RoPE fusion and passed independent verify GREEN, but archived
 `verdict: PENDING_C16` — it never recorded the exact VibeSys c16 A/B.
 
 Worker `claude-opus-4-8[1m]`, 2026-07-24, one exclusively leased B200 (sm_100,
-`CUDA_VISIBLE_DEVICES=0`, UUID `GPU-30b619de-87f2-1862-0d07-a595da8fe417`).
+`CUDA_VISIBLE_DEVICES=0`, UUID `sha256:890ef1fed11af01dd1de49ecdd317702924af4a6e14de76c43e735e4a3a90ea6`).
 Decision protocol (memory → evidence → hypothesis → try → judge) followed. Per
 the budget (`ZERO re-scope, ZERO re-design`), the lever was **reused verbatim**:
 recover the implemented fusion onto tip, run the missing c16 A/B (+ focused B=16

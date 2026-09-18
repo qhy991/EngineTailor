@@ -136,10 +136,10 @@ PyTorch 2.11.0+cu130, CUDA 13.0, BF16, SGLang 0.5.15, FlashInfer 0.6.12, and
 NVIDIA B200 sm_100. No package was installed or changed. The model was the
 pinned local path:
 
-`/mnt/OS-oKqEXySb<repo>/models/Llama-3.1-8B-Instruct`
+`$HOME/ane-data/models/Llama-3.1-8B-Instruct`
 
 Every accepted wall, trace, anchor, gate, and control run used physical GPU 1,
-UUID `GPU-5b9be10b-5bfc-b658-9b31-f7ae8516dc54`. All seven exclusivity records
+UUID `sha256:2e6b38ab064dc71498f6c23737ea4783d292d59f717055f015b6ac4b643945b0`. All seven exclusivity records
 show empty pre/post compute-app lists, zero foreign-PID events, matching UUIDs,
 and child return code zero. Peak observed memory was 25,010 MiB for clean omoe
 wall, 25,022/26,918 MiB for the traces, 154,164/154,156 MiB for SGLang, and
@@ -291,11 +291,11 @@ All commands ran from this worktree after `conda activate sglang`:
 
 ```bash
 export CUDA_VISIBLE_DEVICES=1
-export PYTHONPATH=<repo>
-export ANE_MODEL_DIR=/mnt/OS-oKqEXySb<repo>/models/Llama-3.1-8B-Instruct
-export TMPDIR=/mnt/OS-oKqEXySb<repo>/tmp
+export PYTHONPATH=$HOME/ane-llama31-b200-postgraph-profile
+export ANE_MODEL_DIR=$HOME/ane-data/models/Llama-3.1-8B-Instruct
+export TMPDIR=$HOME/ane-data/tmp
 unset ANE_LLAMA_DECODE
-PY=<home>
+PY=$HOME/miniconda3/envs/sglang/bin/python
 OUT=runs/profile/llama31-b200-postgraph-profile
 
 python -m omoe.smoke

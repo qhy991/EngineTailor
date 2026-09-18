@@ -101,7 +101,7 @@ P2 timings are not combined with the older NCU counters. Each run remains a
 same-DSO paired comparison.
 
 Raw JSON samples and console logs remain outside Git at
-`/mnt/OS-oKqEXySb<repo>/experiments/qwen35-tp2-p2-flashinfer-moe-portfolio/`.
+`$HOME/ane-data/experiments/qwen35-tp2-p2-flashinfer-moe-portfolio/`.
 The repository keeps only this conclusion, a compact summary, and hashes.
 No raw tracing report is committed.
 

@@ -8,7 +8,7 @@ on current main; the old branch is evidence, not an accepted WIN.
 | Field | Value |
 |---|---|
 | Model | `meta-llama/Llama-3.1-8B-Instruct` |
-| Weights | `/mnt/OS-oKqEXySb<repo>/models/Llama-3.1-8B-Instruct` |
+| Weights | `$HOME/ane-data/models/Llama-3.1-8B-Instruct` |
 | Hardware | 1× NVIDIA B200 sm_100 under an exclusive campaign lease |
 | Engine | `python -m omoe.serve_openai --arch llama --capacity 16 --max-len 2048` |
 | Workload | VibeSys OpenAI HTTP c16, duration 20, max_tokens 128, temperature 0, distinct prompts |

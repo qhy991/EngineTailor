@@ -85,7 +85,7 @@ No new generalizable mechanism was tested, so no recipe draft is appropriate.
 ## 2. Environment and provenance
 
 The task ran on logical GPU 0, physical UUID
-`GPU-30b619de-87f2-1862-0d07-a595da8fe417`, NVIDIA B200 sm_100, 183359 MiB,
+`sha256:890ef1fed11af01dd1de49ecdd317702924af4a6e14de76c43e735e4a3a90ea6`, NVIDIA B200 sm_100, 183359 MiB,
 driver 610.43.02. `CUDA_VISIBLE_DEVICES=0`; every required preflight and
 post-shutdown snapshot was empty on that physical UUID.
 
@@ -99,7 +99,7 @@ post-shutdown snapshot was empty on that physical UUID.
 | conda environment | `sglang` |
 | FlashInfer / DeepGEMM / Triton | 0.6.12 / 0.1.4 / 3.6.0 |
 | sgl-kernel / SGLang / FA4 | 0.4.4 / 0.5.15 / present |
-| weights | `/mnt/OS-oKqEXySb<repo>/models/Llama-3.1-8B-Instruct` |
+| weights | `$HOME/ane-data/models/Llama-3.1-8B-Instruct` |
 | VibeSys commit | `ff2ec7437c8876b4be0453b9a87a4d4792502f56` |
 | benchmark SHA256 | `4a620ebc3d2af1458015954447fb8cff5c082b2a39613f11f5842aedba5e0fb7` |
 | checker SHA256 | `b36b0c12805175dfa096730bf7bb19a69b262b41ed1390eb8c5672a757bf7793` |
@@ -173,8 +173,8 @@ The literal client command, unchanged for the discarded warmup and every
 retained run, was:
 
 ```bash
-<home> \
-  <home> \
+$HOME/vibesys/exp_env/20260722-053323-748116-5ba06b5f-qwen3-4b-fp8-b200/workspace/.venv/bin/python \
+  $HOME/vibesys/exp_env/20260722-053323-748116-5ba06b5f-qwen3-4b-fp8-b200/workspace/benchmark/benchmark.py \
   --url http://127.0.0.1:18133 --concurrency 16 --duration 20 \
   --max-tokens 128 --temperature 0 \
   --output-json /tmp/llama31-ls3-scoreboard.json

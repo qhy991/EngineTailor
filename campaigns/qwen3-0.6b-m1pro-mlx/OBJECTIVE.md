@@ -79,7 +79,7 @@ results, and EXPERIENCE/recipe transfer notes.
 
 Use:
 
-`<workdir>/.venv`
+`$HOME/Documents/Infinity/Agent4Kernel/SoundMind/.venv`
 
 It contains Python 3.11 arm64, PyTorch 2.12.1 with MPS, MLX,
 `mlx-lm 0.31.3`, safetensors, tokenizers, and huggingface-hub. Do not replace

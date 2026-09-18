@@ -88,7 +88,7 @@ judge-tailored `fused-qkv-short-context` composition was not reused.
 
 ### 2. EVIDENCE
 
-**Environment.** SoundMind venv `<workdir>/.venv`,
+**Environment.** SoundMind venv `$HOME/Documents/Infinity/Agent4Kernel/SoundMind/.venv`,
 Python 3.11.2, MLX 0.31.2, mlx-lm 0.31.3, torch 2.12.1, macOS-26.0-arm64,
 Apple M1 Pro `applegpu_g13s`, 16 GiB unified. Model manifest sha256
 `042737e1fdb552bc7cb75b743a1ec5576eaa860eed33d5a25c580ff31734d840` at the

@@ -33,7 +33,7 @@ admit path — the decode graph is already batched; admit still calls
 
 - Model: `Qwen/Qwen3-4B`, **bf16** (do **not** enable `ANE_PREFILL_GEMM=fp8`
   for the primary claim)
-  - `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`
+  - `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`
 - Hardware: 1× NVIDIA B200 (`sm_100`), exclusive GPU under flock
 - Environment: conda `sglang`, torch `2.11.0+cu130`
 - Workload: OpenAI HTTP continuous-batch serve, VibeSys protocol exactly
@@ -131,7 +131,7 @@ variants with VERDICT docstrings; do not claim a WIN from microbench alone.
 ## 5. Required first measurements (before any edit)
 
 ```bash
-export ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B
+export ANE_MODEL_DIR=$DATA/models/Qwen3-4B
 export CUDA_VISIBLE_DEVICES=<idle B200>
 source "$HOME/miniconda3/etc/profile.d/conda.sh"
 conda activate sglang
@@ -203,7 +203,7 @@ held on this target in RESULT.md.
 
 - B200, CUDA on, weights at `ANE_MODEL_DIR`.
 - VibeSys checker/benchmark: reuse  
-  `<home>`
+  `$HOME/vibesys/exp_env/20260722-053323-748116-5ba06b5f-qwen3-4b-fp8-b200/workspace`
   `{accuracy_checker,benchmark}` (read-only drive; do not modify that experiment’s
   optimized `main.py` as part of this task).
 - Module root: this worktree; package `omoe`.

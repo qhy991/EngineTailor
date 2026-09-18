@@ -73,7 +73,7 @@ changed no default, and recommends no new consumer.
 | Item | Recorded value |
 |---|---|
 | Model | `meta-llama/Llama-3.1-8B-Instruct` |
-| Weights | `/mnt/OS-oKqEXySb<repo>/models/Llama-3.1-8B-Instruct` |
+| Weights | `$HOME/ane-data/models/Llama-3.1-8B-Instruct` |
 | Workload | OpenAI HTTP continuous batch, capacity/concurrency 16, duration 20 s, max tokens 128, temperature 0, distinct prompts |
 | Product task base / measured HEAD | `396a531dc4d9e1498934257ce39056b3bfed4b79` / same |
 | Final worker handoff commit | `727dd5e899ff63a500b93e8ec6efd853b1cb9203` (administrative empty commit) |
@@ -82,7 +82,7 @@ changed no default, and recommends no new consumer.
 | Task source hash | `e4d0ff0037b0c5e3755183d7ea0e32f561166904094e97f7d762027859dcfaa6`, equal to compiled contract |
 | GPU lease | physical index 2 only; `CUDA_VISIBLE_DEVICES=2` |
 | GPU | NVIDIA B200, sm_100, 183359 MiB |
-| UUID / driver | `GPU-df8b1d78-b06c-39a2-54f0-66b9fabf3a99` / 610.43.02 |
+| UUID / driver | `sha256:d0a89d1d2fd60765346f5e7292a0e2fed591703fb9ff324ffe7c1b40df95fda7` / 610.43.02 |
 | Python / environment | 3.12.13 / conda `sglang` |
 | Torch / CUDA | 2.11.0+cu130 / 13.0 |
 | SGLang / FlashInfer | 0.5.15 / 0.6.12 |

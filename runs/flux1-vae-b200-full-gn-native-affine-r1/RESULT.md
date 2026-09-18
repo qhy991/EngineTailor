@@ -62,8 +62,8 @@ source tree therefore remains byte-for-byte equal to dispatch base
    the leased GPU before source reconstruction. This is a required falsifier,
    not an optimization result.
 4. **Try.** Ran smoke, checked physical GPU 2 only, then ran one fresh formal
-   B/B session in `<home>` with
-   `ANE_MODEL_DIR=<home>` and
+   B/B session in `$HOME/.venvs/omoe-flux-r2-runtime` with
+   `ANE_MODEL_DIR=$HOME/models/flux1-dev-r2/vae` and
    `CUDA_VISIBLE_DEVICES=2`. No sample was filtered or redrawn.
 5. **Judge.** The prerequisite failed because exclusivity was false. Per the
    fixed sequence, no source edit, operator screen, SASS claim, full-model
@@ -89,7 +89,7 @@ source tree therefore remains byte-for-byte equal to dispatch base
 - Input SHA256:
   `14d79453062222945d67db7dbe8473fa6bd831fa2144e0b503c3f06ad74671a4`.
 - Before model load: GPU UUID
-  `GPU-9d96797d-f0d7-fe86-def6-74b324b3690f`, NVIDIA B200, driver
+  `sha256:6069c548e731b045ba01a5dfdc3e2ce94e2093aa679861ff24f9cfe0afd575eb`, NVIDIA B200, driver
   `610.43.02`, and foreign PID `3173482` consuming `3360 MiB`.
 
 The numeric spans are preserved as observations, not acceptance authority.

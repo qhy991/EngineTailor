@@ -97,7 +97,7 @@ not justified.
 
 `python -m omoe.smoke` passed before the first edit and after every edit. The
 pinned physical device was GPU 0,
-`GPU-30b619de-87f2-1862-0d07-a595da8fe417` (NVIDIA B200 sm_100).
+`sha256:890ef1fed11af01dd1de49ecdd317702924af4a6e14de76c43e735e4a3a90ea6` (NVIDIA B200 sm_100).
 
 ### 3. Hypothesis
 
@@ -201,8 +201,8 @@ All commands used conda environment `sglang` with:
 
 ```bash
 export CUDA_VISIBLE_DEVICES=0
-export ANE_MODEL_DIR=/mnt/OS-oKqEXySb<repo>/models/Llama-3.1-8B-Instruct
-export TMPDIR=/mnt/OS-oKqEXySb<repo>/tmp
+export ANE_MODEL_DIR=$HOME/ane-data/models/Llama-3.1-8B-Instruct
+export TMPDIR=$HOME/ane-data/tmp
 export PYTHONPATH=.
 ```
 

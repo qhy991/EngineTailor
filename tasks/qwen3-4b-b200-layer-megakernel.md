@@ -1,7 +1,7 @@
 # TASK: Qwen3-4B / B200 — probe a SINGLE-LAYER decode megakernel
 
 ## 1. Target (fixed; do not change)
-- Model: Qwen/Qwen3-4B, bf16 — `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`
+- Model: Qwen/Qwen3-4B, bf16 — `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`
 - Hardware: 1x NVIDIA B200 (`sm_100`) — **use `CUDA_VISIBLE_DEVICES=0`**
   (pick an idle GPU; check `nvidia-smi` first — do not share a busy card).
 - Environment: conda `sglang`, torch `2.11.0+cu130`
@@ -26,7 +26,7 @@ equivalent) launch covering roughly
 for **one** of 36 layers, then invoked in a layer loop (still many launches
 across the model — that is intentional).
 
-Reference ideas (do NOT port blindly): `<home>` cooperative
+Reference ideas (do NOT port blindly): `$HOME/MegaQwen` cooperative
 whole-model megakernel on Qwen3-0.6B/3090. Their DEVLOG shows huge
 `grid.sync()` tax and a short-context B=1 niche. For 4B/B200 we only want the
 **single-layer** idea, preferably **without** cooperative grid-wide sync across
@@ -70,8 +70,8 @@ Do not attempt 36-layer-in-one-kernel.
 
 ```bash
 export CUDA_VISIBLE_DEVICES=0
-export ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B
-export TMPDIR=/mnt/OS-oKqEXySb<repo>/tmp
+export ANE_MODEL_DIR=$DATA/models/Qwen3-4B
+export TMPDIR=$HOME/ane-data/tmp
 source "$HOME/miniconda3/etc/profile.d/conda.sh"
 conda activate sglang
 
@@ -88,7 +88,7 @@ Close the ledger before coding:
 - kernels/token and top kernels
 - which roles inside **one layer** are still separate launches
 
-Also skim `<home>` + `docs/MEMORY_ANALYSIS.md` for
+Also skim `$HOME/MegaQwen/DEVLOG.md` + `docs/MEMORY_ANALYSIS.md` for
 sync / occupancy lessons; cite what you take and what you reject for 4B.
 
 ## 6. Candidate order (cheapest → hardest)

@@ -2,7 +2,7 @@
 
 ## 1. Target (fixed; do not change)
 - Model: Qwen/Qwen3-4B, bf16
-  - `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`
+  - `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`
 - Hardware: 1x NVIDIA B200 (`sm_100`)
 - Environment: conda `sglang`, torch `2.11.0+cu130`
 - Workload: **distinct-prompt** static batched graph decode (SGLang-aligned).
@@ -77,9 +77,9 @@ and keep re-scoreable variants. Do **not** manufacture a WIN via identical promp
 ## 5. Required first measurements
 
 ```bash
-export ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B
+export ANE_MODEL_DIR=$DATA/models/Qwen3-4B
 export ANE_PROGRESS_MODEL="$ANE_MODEL_DIR"
-export TMPDIR=/mnt/OS-oKqEXySb<repo>/tmp
+export TMPDIR=$HOME/ane-data/tmp
 export CUDA_VISIBLE_DEVICES=0
 source "$HOME/miniconda3/etc/profile.d/conda.sh"
 conda activate sglang

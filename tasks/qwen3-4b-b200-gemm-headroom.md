@@ -2,7 +2,7 @@
 
 ## 1. Target (fixed; do not change)
 - Model:     Qwen/Qwen3-4B (bf16)
-             `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`
+             `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`
 - Hardware:  1x NVIDIA B200
 - Env:       conda `sglang` (torch 2.11.0+cu130) — do NOT install vLLM; do NOT
              require a separate `ane` env for this task
@@ -37,7 +37,7 @@
 
 ## 4. Judges
 ```bash
-export ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B
+export ANE_MODEL_DIR=$DATA/models/Qwen3-4B
 conda activate sglang
 cd <worktree>
 python -m omoe.smoke
@@ -70,6 +70,6 @@ Commit on the branch; write RESULT.md; print:
 `TASK-DONE qwen3-4b-b200-gemm-headroom`
 
 ## 8. Environment notes
-- Weights: `/mnt/OS-oKqEXySb/models/Qwen3-4B` via `ANE_MODEL_DIR`
-- TMPDIR tip: `/mnt/OS-oKqEXySb<repo>/tmp`
+- Weights: `$DATA/models/Qwen3-4B` via `ANE_MODEL_DIR`
+- TMPDIR tip: `$HOME/ane-data/tmp`
 - Profiling snapshot: `runs/profile/qwen3-4b-b200/baseline-cu130/`

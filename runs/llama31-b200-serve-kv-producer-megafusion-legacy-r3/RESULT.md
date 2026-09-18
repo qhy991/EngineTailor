@@ -85,7 +85,7 @@ the producer-store candidate. The default source and runtime path are unchanged.
 | Contract | strict v2 PASS; TASK SHA-256 `a3b9bce6849470888e92fedf056f3a03bcb34e6c1151fd26e2d6299e0194f965`; contract SHA-256 `4be23fe15fbe6af063b251419807086134505dfa70a219ac3bf5868eac9919a7` |
 | Base | `01969e6555203d1627009f517b4231c32aaf5733` |
 | Handoff commit | `dc23fee109a8737fa813e98e9adcba6da3b4c254` (content-free; no source diff) |
-| Lease | physical GPU 3 only; NVIDIA B200 sm_100; UUID `GPU-705cc39e-af1d-c4c0-d97d-4155237646af`; driver 610.43.02 |
+| Lease | physical GPU 3 only; NVIDIA B200 sm_100; UUID `sha256:d52a8965cb16039f8981cf945b49554622a612cc970f45f5f5b3945109d1921b`; driver 610.43.02 |
 | Environment | conda `sglang`; Python 3.12.13; PyTorch 2.11.0+cu130; CUDA 13.0; one visible GPU |
 | Host at provenance | load average 15.77 / 8.72 / 6.47 |
 | Vendor probe | PASS under the corrected conda interpreter: FlashInfer 0.6.12, DeepGEMM 0.1.4, Triton 3.6.0, sgl-kernel 0.4.4, SGLang 0.5.15, FlashAttention/CuTe present |

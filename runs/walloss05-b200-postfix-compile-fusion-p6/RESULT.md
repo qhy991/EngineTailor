@@ -43,7 +43,7 @@ byte-unchanged P3 accepted postfix body.
   TF32 off, native GQA, accepted layout glue and P3 pointwise portfolio.
 - Candidate: `fixed_index_flat_outer_vision_graph_prepared`.
 - Wall-X source:
-  `<home>` at
+  `$HOME/walloss/wall-x-prepared-padding-r11` at
   `334c872832e3a10332054b6044b8a7127194f68e`.
 - Worker base: `8021377080105aa2a36de9c085e06af1ecddec99`.
 - No package install, upgrade, stock-package edit, checkpoint edit, or Wall-X

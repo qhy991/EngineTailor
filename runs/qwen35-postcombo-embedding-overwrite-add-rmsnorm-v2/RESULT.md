@@ -75,8 +75,8 @@ Command:
 
 ```bash
 CUDA_VISIBLE_DEVICES=2 \
-ANE_MODEL_DIR=<home> \
-<home> \
+ANE_MODEL_DIR=$HOME/.cache/huggingface/hub/models--Qwen--Qwen3.5-122B-A10B-FP8/snapshots/a099dee70ccfcd8d5dda56aaa0b60cb8ecadabc9 \
+$HOME/.venvs/sglang-qwen35-122b/bin/python \
   runs/qwen35-postcombo-embedding-overwrite-add-rmsnorm-v2/evidence/probe_production_embedding.py
 ```
 

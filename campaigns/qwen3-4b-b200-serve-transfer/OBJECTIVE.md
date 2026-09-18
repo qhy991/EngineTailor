@@ -13,7 +13,7 @@ transfer.
 
 | Field | Value |
 |---|---|
-| Model | Qwen3-4B (`ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`) |
+| Model | Qwen3-4B (`ANE_MODEL_DIR=$DATA/models/Qwen3-4B`) |
 | Hardware | 1× NVIDIA B200 sm_100 under an exclusive campaign GPU lease |
 | Engine | omoe `serve_openai --arch qwen3 --capacity 16` |
 | Environment | `conda activate sglang` |

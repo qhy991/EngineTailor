@@ -89,7 +89,7 @@ drawn after the machine contract failed.
 
 Before Torch import, `.gpu-lease`, `ANE_CAMPAIGN_GPUS`, and
 `CUDA_VISIBLE_DEVICES` were all exactly `3`. Direct NVML bound physical GPU3
-to B200 UUID `GPU-3c8136ec-ae1f-f909-bf44-188e08276fe4`; current, requested,
+to B200 UUID `sha256:502f6d020798baca312d25d2c70e6bbe6c2931232e04e212b385bfb3417547ec`; current, requested,
 and default power limits were each exactly 1,000,000 mW. Synthetic admission
 accepted exactly masks `0`, `GpuIdle`, `SwPowerCap`, and their union and
 rejected every required disallowed class.

@@ -73,10 +73,10 @@ deepening the AOT path.
 | Dispatch/base commit | `b8ddff40efa277ee1bc70881628d85c749f43f7b` |
 | Worker commit | `65fb676ecce0c2d0868cace624433d4821b21ccf` |
 | Model | `meta-llama/Llama-3.1-8B-Instruct` |
-| Weights | `/mnt/OS-oKqEXySb<repo>/models/Llama-3.1-8B-Instruct` |
+| Weights | `$HOME/ane-data/models/Llama-3.1-8B-Instruct` |
 | GPU lease | physical GPU 2 only |
 | GPU | NVIDIA B200, sm_100, 183359 MiB |
-| GPU UUID | `GPU-df8b1d78-b06c-39a2-54f0-66b9fabf3a99` |
+| GPU UUID | `sha256:d0a89d1d2fd60765346f5e7292a0e2fed591703fb9ff324ffe7c1b40df95fda7` |
 | Driver | 610.43.02 |
 | Environment | conda `sglang`; Python 3.12.13 |
 | Torch / CUDA | 2.11.0+cu130 / 13.0 |

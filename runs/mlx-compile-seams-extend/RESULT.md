@@ -35,13 +35,13 @@ a **measured** ceiling, not an assumed one.
 
 ## 1. Environment ambiguity, resolved and recorded
 
-The dispatch prompt exports `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`, but
+The dispatch prompt exports `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`, but
 this task's model is `Qwen/Qwen3-0.6B`. `omoe.mlx_runner.resolve_snapshot` rejects
 the mismatch outright:
 
 ```
 ValueError: ANE_MODEL_DIR names a different repository than --model:
-  '/mnt/OS-oKqEXySb/models/Qwen3-4B' != 'Qwen/Qwen3-0.6B'
+  '$DATA/models/Qwen3-4B' != 'Qwen/Qwen3-0.6B'
 ```
 
 TASK.md is the environment source of truth and names the 0.6B revision, so

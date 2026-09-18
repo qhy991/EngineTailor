@@ -46,7 +46,7 @@ timm 1.0.16, torchvision 0.26.0+cu130. **No package was installed or upgraded.**
 TASK §1 reproduced once, on the leased GPU only (`CUDA_VISIBLE_DEVICES=0`):
 
 ```bash
-cd /mnt/OS-oKqEXySb<home>
+cd $HOME/models/open-oasis
 python generate.py --oasis-ckpt $ANE_MODEL_DIR/oasis500m.pt \
   --vae-ckpt $ANE_MODEL_DIR/vit-l-20.pt \
   --num-frames 40 --ddim-steps 10 --n-prompt-frames 1 --output-path .../ref40.mp4
@@ -538,8 +538,8 @@ was `git add -f`'d, moved, or deleted. `orchestrate/guard.py` fails by design
 ## 12. Reproduce
 
 ```bash
-export ANE_MODEL_DIR=/mnt/OS-oKqEXySb<home>
-export TMPDIR=/mnt/OS-oKqEXySb<repo>/tmp
+export ANE_MODEL_DIR=$HOME/models/oasis-500m
+export TMPDIR=$HOME/ane-data/tmp
 export CUDA_VISIBLE_DEVICES=0
 conda activate sglang
 

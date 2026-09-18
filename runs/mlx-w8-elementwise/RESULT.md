@@ -37,7 +37,7 @@ The candidate is kept, registered, and **OFF the default path**.
 ## 0. Environment ambiguities, resolved and recorded
 
 1. **`ANE_MODEL_DIR`.** The dispatch prompt exports
-   `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`, but this task's model is
+   `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`, but this task's model is
    `Qwen/Qwen3-0.6B`; `resolve_snapshot` rejects the mismatch outright. TASK.md
    is the environment source of truth and names the 0.6B revision, so
    `ANE_MODEL_DIR` was **unset** for every command and the snapshot resolved

@@ -51,7 +51,7 @@ replay), so the real GPU saving is hidden at the wall → **STOP**, default-OFF.
 ## 1. Structural floor and baseline (§1) — unchanged current tip
 
 - Commit at start: `bc61b9d9` (branch `task/llama31-b200-serve-b16-rope-fuse`).
-- GPU: NVIDIA B200 sm_100, UUID `GPU-30b619de-87f2-1862-0d07-a595da8fe417`,
+- GPU: NVIDIA B200 sm_100, UUID `sha256:890ef1fed11af01dd1de49ecdd317702924af4a6e14de76c43e735e4a3a90ea6`,
   idle (0 MiB, 0 % util, 0 compute procs) before booting.
 - Python 3.12.13, torch 2.11.0+cu130, CUDA 13.0. flashinfer 0.6.12, sglang
   0.5.15, sgl_kernel 0.4.4, triton 3.6.0 (all shared pinned env; nothing

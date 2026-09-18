@@ -9,7 +9,7 @@ checker semantics were changed by this task.
 ## 1. The VibeSys Llama serving stack
 
 No pre-existing VibeSys Llama B200 workspace existed under
-`<home>`. Per TASK §3.4 the shipped candidate is the
+`$HOME/vibesys/exp_env/`. Per TASK §3.4 the shipped candidate is the
 VibeSys **Qwen3-4B-B200** server retargeted to Llama-3.1-8B-Instruct — i.e. the
 VibeSys serving *architecture* (explicit decoder, FlashInfer paged-KV continuous
 batching, decode-epilogue fusion, per-bucket CUDA-graph decode) instantiated for

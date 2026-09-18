@@ -91,7 +91,7 @@
       "cuda-graphs"
     ],
     "model": "Llama-3.1-8B-Instruct (local checkpoint)",
-    "model_revision": "/mnt/OS-oKqEXySb<repo>/models/Llama-3.1-8B-Instruct",
+    "model_revision": "$HOME/ane-data/models/Llama-3.1-8B-Instruct",
     "precision": "bf16",
     "runtime": "omoe-llama-megakernel",
     "runtime_revision": "070022f972f5d0cec1774f2d582ac73ccab5280d",

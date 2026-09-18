@@ -22,14 +22,14 @@ make the fuse **default-ON when prefill GEMM is bf16**, keep OFF under
 cite B32 numbers as this session’s WIN without remeasure.
 
 Read:
-- `<repo>/runs/qwen3-4b-b200-b1-qknorm-rope-kvstore-fuse/RESULT.md`
-- `<repo>/runs/qwen3-4b-b200-frontier-20260723/FRONTIER.md`
+- `$HOME/Agents-Native-Engine/runs/qwen3-4b-b200-b1-qknorm-rope-kvstore-fuse/RESULT.md`
+- `$HOME/Agents-Native-Engine/runs/qwen3-4b-b200-frontier-20260723/FRONTIER.md`
 - `omoe/model.py` (`_b1_qk_fuse` / `ANE_B1_QK_FUSE`)
 
 ## 1. Target
 
 - Model/HW/env: Qwen3-4B / B200 / conda `sglang` /
-  `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`
+  `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`
 - Primary board: **bf16 B=1 PP@4096 and @8192** (`bench_pp_tg --pp-only`)
 - Out of scope: lowering fp8 stage-1 bar; B34 bitexact kernel rewrite unless
   a ≤1-candidate side probe stays inside budget **and** does not block bf16

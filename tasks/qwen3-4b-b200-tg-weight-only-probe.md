@@ -21,9 +21,9 @@ lever. This task is **probe-first**: find or import a **graph-capturable**
 SM100 weight-only GEMV; only then attempt a model wiring candidate.
 
 Read:
-- `<repo>/runs/explore-8/sm100-gemm-frontier/REPORT.md` §3.2 / §5
-- `<repo>/runs/qwen3-4b-b200-frontier-20260723/tg_weight_only_probe.json`
-- `<repo>/runs/qwen3-4b-b200-frontier-20260723/FRONTIER.md`
+- `$HOME/Agents-Native-Engine/runs/explore-8/sm100-gemm-frontier/REPORT.md` §3.2 / §5
+- `$HOME/Agents-Native-Engine/runs/qwen3-4b-b200-frontier-20260723/tg_weight_only_probe.json`
+- `$HOME/Agents-Native-Engine/runs/qwen3-4b-b200-frontier-20260723/FRONTIER.md`
 - recipes / EXPERIENCE for decode fp8 / TinyGEMM ANTIs (act-quant launch tax)
 
 ## 1. Target

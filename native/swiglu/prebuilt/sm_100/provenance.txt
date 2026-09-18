@@ -1,6 +1,6 @@
 # omoe_swiglu build provenance
 built_arch: sm_100
-flags: -shared -Xcompiler -fPIC --cudart shared -gencode arch=compute_100,code=sm_100 -O3 -std=c++17 -I<repo>/native/swiglu/include
+flags: -shared -Xcompiler -fPIC --cudart shared -gencode arch=compute_100,code=sm_100 -O3 -std=c++17 -I$HOME/ane-qwen3-b200-ne-swiglu-standalone/native/swiglu/include
 so_mtime: 2026-07-25T02:59:51Z
 
 ## nvcc --version
@@ -18,7 +18,7 @@ Cuda compilation tools, release 13.2, V13.2.78
 Build cuda_13.2.r13.2/compiler.37668154_0
 
 ## sha256(.so)
-e4e79795d799e77beabd23b74c737138d4ac82957f727813eb45cdae4c708c05  <repo>/native/swiglu/prebuilt/sm_100/libomoe_swiglu.so
+e4e79795d799e77beabd23b74c737138d4ac82957f727813eb45cdae4c708c05  $HOME/ane-qwen3-b200-ne-swiglu-standalone/native/swiglu/prebuilt/sm_100/libomoe_swiglu.so
 
 ## objdump -p (NEEDED)
   NEEDED               libcudart.so.13

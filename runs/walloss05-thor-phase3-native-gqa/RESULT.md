@@ -86,7 +86,7 @@ other registered variant remains present.
 | GPU / lease | NVIDIA Thor, SM110 `(11,0)`, `CUDA_VISIBLE_DEVICES=0`, BF16 supported |
 | Wall-X | verified runtime tree at `35831a3071ca837b10dcdd568aa9d0d2961a1546` |
 | overlays | FlashAttention `2.7.4.post1`, `qwen_vl_utils==0.0.11`, `torchdiffeq==0.2.5` |
-| shared lock | `/mnt/users/wangxiaojian/shared/thor-gpu.lock`, device/inode `66305/31487090` |
+| shared lock | `$SHARED/shared/thor-gpu.lock`, device/inode `66305/31487090` |
 | campaign lease | `/tmp/ane-b200-gpu-0.lock`, device/inode `66305/3145742` |
 | target math | matmul TF32 `False`, cuDNN TF32 `False` |
 

@@ -30,7 +30,7 @@ fp8_baseline_attr: ""
 
 **Slug:** `flux1-vae-b200-bringup`
 **Role:** new continuous-output family substrate + correctness oracle + B200 baseline/profile
-**Weights:** `/mnt/OS-oKqEXySb<home>` (owner downloads `vae/*` from `black-forest-labs/FLUX.1-dev`)
+**Weights:** `$HOME/models/flux1-vae` (owner downloads `vae/*` from `black-forest-labs/FLUX.1-dev`)
 **Pinned environment:** conda `sglang` **plus owner-landed `diffusers`** (see §1)
 **Reference family to copy from:** `omoe/model_oasis.py` / `omoe/gate_oasis.py` / `omoe/bench_oasis.py` (continuous); `omoe/loader_walloss.py` (lazy imports); Llama for the four-file family shape
 **External ambition (read-only):** KDA 1.5 Internal Release VAE table (FLUX.1 B200 1.672x@1024 / 2.690x@2048)
@@ -47,7 +47,7 @@ fp8_baseline_attr: ""
 # from Agents-Native-Engine checkout that contains this TASK.md
 ANE_TASK_BASE=base \
 ANE_REQUIRE_VENDOR_CLOSURE=0 \
-ANE_MODEL_DIR=/mnt/OS-oKqEXySb<home> \
+ANE_MODEL_DIR=$HOME/models/flux1-vae \
   bash orchestrate/spawn.sh flux1-vae-b200-bringup \
     --task tasks/flux1-vae-b200-bringup.md
 ```
@@ -69,14 +69,14 @@ docs if you need continuous-gate patterns; do not re-add those families to base.
 
    ```bash
    # already landed on this box:
-   # /mnt/OS-oKqEXySb<home>{config.json,diffusion_pytorch_model.safetensors}
+   # $HOME/models/flux1-vae/vae/{config.json,diffusion_pytorch_model.safetensors}
    # source: AI-ModelScope/FLUX.1-dev  (ModelScope mirror of FLUX.1-dev vae/)
    #
    # re-download if needed:
    python - <<'PY'
    from modelscope.hub.file_download import model_file_download
    import os
-   out="/mnt/OS-oKqEXySb<home>"
+   out="$HOME/models/flux1-vae"
    for rel in ["vae/config.json","vae/diffusion_pytorch_model.safetensors"]:
        path=model_file_download("AI-ModelScope/FLUX.1-dev", rel, cache_dir=out+"/.modelscope_cache")
        dest=os.path.join(out, rel); os.makedirs(os.path.dirname(dest), exist_ok=True)
@@ -91,7 +91,7 @@ docs if you need continuous-gate patterns; do not re-add those families to base.
    export HF_ENDPOINT=https://hf-mirror.com   # or https://huggingface.co
    export HF_TOKEN=hf_xxx                     # required: gated repo
    hf download black-forest-labs/FLUX.1-dev --include "vae/*" \
-     --local-dir /mnt/OS-oKqEXySb<home>
+     --local-dir $HOME/models/flux1-vae
    ```
 
    Pin file hashes in RESULT.md. No silent architecture swap.

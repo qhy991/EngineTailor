@@ -52,7 +52,7 @@ bit-for-bit identical to the accepted path, and no default path changed. B200
 - Container: `ane-walloss05-thor-runtime` (image `516624fe3cc4…`); **every**
   Python/GPU command ran via `docker exec --user 1000:1000` (wrapper below). No
   host-side Python. GPU-touching commands serialized under
-  `flock /mnt/users/wangxiaojian/shared/thor-gpu.lock`.
+  `flock $SHARED/shared/thor-gpu.lock`.
 - Accepted variant (both arms): `fixed_index_capture_native_gqa_swiglu` with
   `ANE_WALLOSS_LAYOUT_GLUE=0 ANE_WALLOSS_POINTWISE_PORTFOLIO=0
   ANE_WALLOSS_FULL_STEP_COMPILE=0 ANE_WALLOSS_VISION_COMPILE=0`; only
@@ -69,8 +69,8 @@ bit-for-bit identical to the accepted path, and no default path changed. B200
 docker exec --user 1000:1000 -w <repo> \
   -e HOME=/tmp/ane-walloss05-thor-fp8/container-home \
   -e TMPDIR=/tmp/ane-walloss05-thor-fp8 -e PIP_CACHE_DIR=/tmp/ane-pip-cache \
-  -e PYTHONPATH=<repo>:/mnt/users/external-owner/wall-x \
-  -e ANE_MODEL_DIR=/mnt/models/wall-oss-0.5 -e ANE_WALLX_ROOT=/mnt/users/external-owner/wall-x \
+  -e PYTHONPATH=<repo>:$SHARED/wall-x \
+  -e ANE_MODEL_DIR=$DATA/wall-oss-0.5 -e ANE_WALLX_ROOT=$SHARED/wall-x \
   -e CUDA_VISIBLE_DEVICES=0 ane-walloss05-thor-runtime bash -lc '<command>'
 ```
 

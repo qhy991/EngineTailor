@@ -9,7 +9,7 @@
 ## 1. Target (fixed)
 - Model: Qwen3-4B, origin/main tip. Hardware: 1× B200 +
   `flock /tmp/ane-b200-gpu-$N.lock` (prefer GPU 2 or 3).
-- Env: `conda activate sglang`, `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`.
+- Env: `conda activate sglang`, `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`.
 - Shape under test (primary): **batched prefill gate_up** at
   `M=B*T=8192` (B16×512), `K=hidden`, `N=2*intermediate` — the hot SwiGLU
   producer. Secondary: same shape at B16×128 (`M=2048`) for scaling check.

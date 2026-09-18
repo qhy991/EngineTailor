@@ -6,11 +6,11 @@ hardware: 1x NVIDIA B200
 workload: "VibeSys HTTP c16: concurrency=16 duration=20 max_tokens=128 temperature=0; bf16; same-session A/B"
 primary_metric: vibesys_c16_aggregate_output_tokens_per_second
 metric_direction: higher
-benchmark_command: "<home> <home> --url http://127.0.0.1:18140 --concurrency 16 --duration 20 --max-tokens 128 --temperature 0 --output-json /tmp/llama31-vs-vibesys-c16.json"
+benchmark_command: "$HOME/vibesys/exp_env/20260722-053323-748116-5ba06b5f-qwen3-4b-fp8-b200/workspace/.venv/bin/python $HOME/vibesys/exp_env/20260722-053323-748116-5ba06b5f-qwen3-4b-fp8-b200/workspace/benchmark/benchmark.py --url http://127.0.0.1:18140 --concurrency 16 --duration 20 --max-tokens 128 --temperature 0 --output-json /tmp/llama31-vs-vibesys-c16.json"
 benchmark_repeats: 5
 noise_budget: "one exclusive physical GPU; sequential same-session arms; discard 1 warmup; median of 5; zero failed requests; VibeSys accuracy PASS on every arm"
 win_bar: "MEASUREMENT COMPLETE — deliver COMPARISON.md with same-session VibeSys-stack vs omoe tip (and SGLang control) under exact VibeSys c16; STOP is success for this measurement task"
-headroom_citation: "campaign tip board runs/llama31-b200-serve-postattn-scoreboard/RESULT.md: omoe 2798.18 vs SGLang 4130.92 = 0.677x under VibeSys c16; Qwen precedent runs/qwen3-4b-b200-post-b32s-vs-vibesys-20260723/COMPARISON.md; VibeServe paper Scenario A is Llama-3.1-8B-Instruct (arXiv 2605.06068); local vibesys tree <home>"
+headroom_citation: "campaign tip board runs/llama31-b200-serve-postattn-scoreboard/RESULT.md: omoe 2798.18 vs SGLang 4130.92 = 0.677x under VibeSys c16; Qwen precedent runs/qwen3-4b-b200-post-b32s-vs-vibesys-20260723/COMPARISON.md; VibeServe paper Scenario A is Llama-3.1-8B-Instruct (arXiv 2605.06068); local vibesys tree $HOME/vibesys"
 budget_limit: "one worker session, <=16h wall, exclusive 1xB200; do not edit omoe tip product code; VibeSys work only under vibesys/exp_env or a new Llama B200 input bundle"
 gate_module: omoe.gate_llama
 gate_command: "python -m omoe.gate_llama 128"
@@ -30,8 +30,8 @@ metric_level: L2
 **Role:** measurement / external-anchor reproduce — **not** an omoe tip WIN consumer  
 **Hardware:** 1× NVIDIA B200 (exclusive lease)  
 **Model:** `meta-llama/Llama-3.1-8B-Instruct`  
-**Weights:** `/mnt/OS-oKqEXySb<repo>/models/Llama-3.1-8B-Instruct`  
-**VibeSys tree:** `<home>` (read + create exp under `exp_env/`; do not mutate stock `examples/` unless a new sibling bundle is required)
+**Weights:** `$HOME/ane-data/models/Llama-3.1-8B-Instruct`  
+**VibeSys tree:** `$HOME/vibesys` (read + create exp under `exp_env/`; do not mutate stock `examples/` unless a new sibling bundle is required)
 
 ## 0. Why
 
@@ -54,9 +54,9 @@ This is **not** an omoe merge task. Do **not** edit `omoe/` product code, gates,
 Reuse the pinned VibeSys client from the Qwen B200 workspace (same binary the campaign uses):
 
 ```bash
-BENCH=<home>
-SCRIPT=<home>
-ACC=<home>
+BENCH=$HOME/vibesys/exp_env/20260722-053323-748116-5ba06b5f-qwen3-4b-fp8-b200/workspace/.venv/bin/python
+SCRIPT=$HOME/vibesys/exp_env/20260722-053323-748116-5ba06b5f-qwen3-4b-fp8-b200/workspace/benchmark/benchmark.py
+ACC=$HOME/vibesys/exp_env/20260722-053323-748116-5ba06b5f-qwen3-4b-fp8-b200/workspace/accuracy_checker
 
 $BENCH $SCRIPT --url <SERVER_URL> --concurrency 16 --duration 20 --max-tokens 128 --temperature 0 --output-json <PATH>
 ```
@@ -67,15 +67,15 @@ Change **only** `--url` and `--output-json`. Accuracy: run the same workspace's 
 
 Preferred order (stop at first green path):
 
-1. **Search local** `<home>` and related caches for an existing Llama-3.1 / Llama-3-8B B200 or CUDA workspace that already serves. If found and healthy, use it (document commit/path).
+1. **Search local** `$HOME/vibesys/exp_env/` and related caches for an existing Llama-3.1 / Llama-3-8B B200 or CUDA workspace that already serves. If found and healthy, use it (document commit/path).
 2. Else **create a B200 Llama-3.1-8B-Instruct input bundle** by adapting:
    - `vibesys/examples/model-serving/Llama-3-8B/` (objective + checker + bench shape; note paper/H100 wording → rewrite for B200 + Instruct weights path), and/or
    - structure from `vibesys/examples/model-serving/qwen3-4b-fp8-b200/` (B200 local-weights pattern).
    Put the new bundle under `vibesys/examples/model-serving/Llama-3.1-8B-Instruct-b200/` (or `exp_env/...` only if examples must stay frozen — prefer a new sibling example).
-3. **Run VibeSys** from `<home>` with Claude (matches owner model choice):
+3. **Run VibeSys** from `$HOME/vibesys` with Claude (matches owner model choice):
 
 ```bash
-cd <home>
+cd $HOME/vibesys
 # Prefer existing agent.toml (already claude-opus-4-8). Effort/xhigh is owned by the
 # outer ANE worker; inside vs, use the configured Claude CLI backend.
 ./vs --input examples/model-serving/<your-llama-b200-bundle> \
@@ -116,7 +116,7 @@ Include per-run samples, server launch commands, git/exp paths, and any HW/proto
 - Do not edit omoe tip product sources for "wins"; this task does not merge.
 - Do not weaken VibeSys accuracy checker or change c16 flags.
 - Do not `pip install`/upgrade the shared `sglang` conda tip packages; VibeSys may use its own `uv`/`.venv` inside `exp_env`.
-- Env for omoe arm: `conda activate sglang`, `ANE_MODEL_DIR=/mnt/OS-oKqEXySb<repo>/models/Llama-3.1-8B-Instruct`, `TMPDIR=/mnt/OS-oKqEXySb<repo>/tmp`.
+- Env for omoe arm: `conda activate sglang`, `ANE_MODEL_DIR=$HOME/ane-data/models/Llama-3.1-8B-Instruct`, `TMPDIR=$HOME/ane-data/tmp`.
 - Keep `RESULT.md` / `runs/**` untracked; pass `python -m orchestrate.campaign.worker_handoff --slug llama31-8b-b200-vs-vibesys-reproduce` before printing `TASK-DONE`.
 
 ## 6. RESULT.md requirements

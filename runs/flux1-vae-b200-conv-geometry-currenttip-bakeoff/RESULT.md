@@ -214,7 +214,7 @@ metadata, exact seam coverage, and a disjoint projection remain authoritative.
   `ad6f0acb584ceb3d136d1e32b684dec65db24bffe9223df2bac0b45539d4e6b5` /
   `f5b59a26851551b67ae1fe58d32e76486e1e812def4696a4bea97f16604d40a3`.
 - Device: NVIDIA B200 sm_100, physical UUID
-  `GPU-30b619de-87f2-1862-0d07-a595da8fe417`, leased
+  `sha256:890ef1fed11af01dd1de49ecdd317702924af4a6e14de76c43e735e4a3a90ea6`, leased
   `CUDA_VISIBLE_DEVICES=0`; driver 610.43.02.
 - Runtime: Python 3.12.13, torch 2.11.0+cu130, CUDA 13.0,
   nvidia-cudnn-frontend 1.26.0 / backend 91900, nvidia-cutlass-dsl 4.5.2.

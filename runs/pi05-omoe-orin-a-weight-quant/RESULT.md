@@ -50,9 +50,9 @@ is unaffected.
 
 The dispatch goal named conda env `sglang`, but this Orin box has **no conda**;
 TASK.md §5 and the box directive both use `.venv-gr00t`. Ran under
-`<external-source>/.venv-gr00t` (python 3.12,
+`$HOME/Projects/users/<user>/mizar-robo/.venv-gr00t` (python 3.12,
 torch 2.11.0+cu130, triton 3.6.0, transformers 4.53.2),
-`ANE_MODEL_DIR=<external-source>`, lease
+`ANE_MODEL_DIR=$HOME/Projects/models/pi05_libero_base`, lease
 `CUDA_VISIBLE_DEVICES=0`. No functional impact. Tip stack (all default-ON):
 `COMPILE=1 STAGES=LA CUSTOM_OPS=down GRAPH=1 ATTN_L=eager ATTN_A=sdpa
 ADARMS_TABLE=1 ORCH_CACHE=1 FUSED_A=1 FUSED_A2=1`. Under `CUSTOM_OPS=down` the

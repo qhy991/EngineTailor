@@ -1,7 +1,7 @@
 # Ecosystem review — Kimi-K3 / B200 / SGLang SiTU
 
 Reviewed 2026-08-11 against the geometry authority at
-`<home>`, clean pinned SGLang
+`$HOME/kimi-k3-kernel-lab/target/target.json`, clean pinned SGLang
 commit `8d050dd880b8d176d6fa374f8663b6ee4560dc42`, the K3 lab experiment and mini
 system records, the corrected pinned-runtime vendor probe, and official
 upstream repositories.
@@ -17,8 +17,8 @@ Discovery is broad; admission below grants only a bounded trial, never a win.
   manager process trees; campaign status/lease code therefore did not query or
   select GPUs 1–3. CUDA visibility alone is not treated as the lease authority.
 - The interpreter and sys.prefix are both owned by
-  <home> The explicit PYTHONPATH is only
-  <home> at clean commit
+  $HOME/.venvs/omoe-flux-r2-runtime. The explicit PYTHONPATH is only
+  $HOME/sglang-kimi-k3-pinned/python at clean commit
   8d050dd880b8d176d6fa374f8663b6ee4560dc42.
 - The K3 lab is clean at 1caed13e23f0f5a8d49aff4d5b0b13fa2fa04b0c;
   target/target.json has SHA-256
@@ -102,10 +102,10 @@ canonical `ANE_PREFILL_GEMM=fp8` gate environment.
 
 - `campaigns/kimi-k3-b200-sglang-situ-v1/OBJECTIVE.md`
 - `campaigns/kimi-k3-b200-sglang-situ-v1/vendor-env.md`
-- `<home>`
-- `<home>`
-- `<home>`
-- `<home>`
-- `<home>`
-- `<home>`
-- `<home>`
+- `$HOME/kimi-k3-kernel-lab/DESIGN.md`
+- `$HOME/kimi-k3-kernel-lab/target/target.json`
+- `$HOME/kimi-k3-kernel-lab/experiments/k3-situ-bringup-v1/experiment.json`
+- `$HOME/kimi-k3-kernel-lab/systems/k3-mini-structural-v1/RESULT.md`
+- `$HOME/kimi-k3-kernel-lab/systems/k3-mini-tp2-mxfp4-v1/RESULT.md`
+- `$HOME/sglang-kimi-k3-pinned/python/sglang/srt/models/kimi_k3.py`
+- `$HOME/sglang-kimi-k3-pinned/python/sglang/kernels/jit/csrc/kimi_k3/situ_and_mul.cuh`

@@ -42,7 +42,7 @@ removal — with **no default model-path change**.
 
 ## Fixed target (from `.task-contract.json`)
 
-- Model: **Qwen3-4B** at `/mnt/OS-oKqEXySb/models/Qwen3-4B` (`ANE_MODEL_DIR`).
+- Model: **Qwen3-4B** at `$DATA/models/Qwen3-4B` (`ANE_MODEL_DIR`).
 - Hardware: **1× NVIDIA B200 sm_100**, CUDA 13.x; dispatch-pinned lease to
   **physical GPU 2** (`CUDA_VISIBLE_DEVICES=2`, corrected mid-session per the
   scheduler; GPU 2 confirmed free, foreign compute proc was on another GPU).

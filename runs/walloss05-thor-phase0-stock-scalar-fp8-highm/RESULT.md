@@ -95,7 +95,7 @@ The dispatch lease was exactly `CUDA_VISIBLE_DEVICES=0`. The runtime was Torch
 with TF32 false for matmul and cuDNN.
 
 Every GPU/model/profiler command held
-`/mnt/users/wangxiaojian/shared/thor-gpu.lock`, device/inode
+`$SHARED/shared/thor-gpu.lock`, device/inode
 `66305:31487090`. The board also fail-closed by trying and failing to acquire a
 second exclusive lock from inside the already-locked process. Quiet `pmon`
 receipts before the board, native-proof attempts, gate, and control showed no

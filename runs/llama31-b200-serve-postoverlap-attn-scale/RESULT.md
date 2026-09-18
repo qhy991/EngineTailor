@@ -26,7 +26,7 @@ summary: context-bucketed decode attention (scale KV to real context, not max_le
 `campaign_phase: batched`). Objective ranked-lever **#2 (attention+mask)** — the
 largest remaining bf16 decode lever after the merged overlap (LS5) and RoPE (LS7)
 WINs. Worker `claude-opus-4-8[1m]`, 2026-07-24, leased B200 (sm_100,
-`CUDA_VISIBLE_DEVICES=0`, UUID `GPU-30b619de-87f2-1862-0d07-a595da8fe417`).
+`CUDA_VISIBLE_DEVICES=0`, UUID `sha256:890ef1fed11af01dd1de49ecdd317702924af4a6e14de76c43e735e4a3a90ea6`).
 Decision protocol (memory → evidence → hypothesis → try → judge) followed. **One**
 candidate, as budgeted.
 
@@ -57,7 +57,7 @@ Env: conda `sglang`; python 3.12.13; torch 2.11.0+cu130 (CUDA 13.0); B200 sm_100
 **Exclusivity / shared-box note (recorded honestly).** The lease is device 0
 (UUID `GPU-30b619de-…`); it was 0 MiB at each of my server-arm boundaries (proven
 by the per-arm `GPU idle check` in the c16 logs). The physical box is **shared**:
-during the session a *different user's* job (`/home/claude-lsh/.local/share/
+during the session a *different user's* job (`$HOME/.local/share/
 llm-flops/…`, ~2 GiB, and a separate vLLM/ray job) intermittently co-resided on
 device 0 and drove host-CPU + transient GPU bursts. I stayed on the leased device
 0 (never probed/overrode the lease). That contention corrupted the **first**

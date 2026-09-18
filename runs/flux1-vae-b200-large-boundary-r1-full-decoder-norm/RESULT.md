@@ -47,9 +47,9 @@ The worktree source was restored to dispatch base
 - Target: FLUX.1 AutoencoderKL decoder, BF16, latent `(1,16,128,128)` to RGB
   `(1,3,1024,1024)`, one NVIDIA B200 `sm_100` on the leased physical GPU 2.
 - Lease: `CUDA_VISIBLE_DEVICES=2`; no other GPU was inspected or selected.
-- Model: `<home>`, weights SHA256
+- Model: `$HOME/models/flux1-dev-r2/vae`, weights SHA256
   `f5b59a26851551b67ae1fe58d32e76486e1e812def4696a4bea97f16604d40a3`.
-- Runtime: immutable `<home>`, torch
+- Runtime: immutable `$HOME/.venvs/omoe-flux-r2-runtime`, torch
   `2.11.0+cu130`, CUDA `13.0`, Triton `3.6.0`; no package or site-package change.
 - Exact metric: `vae_decode_ms`, lower is better, five-repeat benchmark.
 - Fixed paired authority: 12 alternating AB/BA pairs, all samples retained,
@@ -288,10 +288,10 @@ Environment prefix for every GPU command:
 
 ```bash
 unset ANE_MODEL_DIR ANE_MODEL_REPO ANE_CONDA_ENV
-export ANE_MODEL_DIR=<home>
+export ANE_MODEL_DIR=$HOME/models/flux1-dev-r2/vae
 export TMPDIR=/tmp/ane-flux-large-boundary
 export CUDA_VISIBLE_DEVICES=2
-source <home>
+source $HOME/.venvs/omoe-flux-r2-runtime/bin/activate
 ```
 
 Representative exact commands:
@@ -302,7 +302,7 @@ python -m pytest -q tests/test_flux_vae_full_norm.py tests/test_flux_vae_mid_att
 ANE_FLUX_VAE_FULL_GN=1 ANE_FLUX_VAE_CUDAGRAPH=0 ANE_FLUX_VAE_GN_LAUNCH_TUNE=0 ANE_FLUX_VAE_NATIVE_AFFINE_SILU=0 ANE_FLUX_VAE_UP3=1 ANE_FLUX_VAE_UP2_GN=1 ANE_FLUX_VAE_UPSAMPLE_CONVTRANSPOSE=1 ANE_FLUX_VAE_MID_ATTN=1 python -m omoe.gate_flux_vae
 ANE_FLUX_VAE_FULL_GN=1 ANE_FLUX_VAE_CUDAGRAPH=0 ANE_FLUX_VAE_GN_LAUNCH_TUNE=0 ANE_FLUX_VAE_NATIVE_AFFINE_SILU=0 ANE_FLUX_VAE_UP3=1 ANE_FLUX_VAE_UP2_GN=1 ANE_FLUX_VAE_UPSAMPLE_CONVTRANSPOSE=1 ANE_FLUX_VAE_MID_ATTN=1 python -m omoe.gate_flux_vae --negative-control
 ANE_FLUX_VAE_FULL_GN=0 ANE_FLUX_VAE_CUDAGRAPH=0 ANE_FLUX_VAE_GN_LAUNCH_TUNE=0 ANE_FLUX_VAE_NATIVE_AFFINE_SILU=0 ANE_FLUX_VAE_UP3=1 ANE_FLUX_VAE_UP2_GN=1 ANE_FLUX_VAE_UPSAMPLE_CONVTRANSPOSE=1 ANE_FLUX_VAE_MID_ATTN=1 python -m omoe.gate_flux_vae
-ANE_FLUX_VAE_FULL_GN=1 ANE_FLUX_VAE_CUDAGRAPH=0 ANE_FLUX_VAE_GN_LAUNCH_TUNE=0 ANE_FLUX_VAE_NATIVE_AFFINE_SILU=0 ANE_FLUX_VAE_UP3=1 ANE_FLUX_VAE_UP2_GN=1 ANE_FLUX_VAE_UPSAMPLE_CONVTRANSPOSE=1 ANE_FLUX_VAE_MID_ATTN=1 <home> -m omoe.bench_flux_vae --res 1024 --repeats 5 --path candidate --variant compile
+ANE_FLUX_VAE_FULL_GN=1 ANE_FLUX_VAE_CUDAGRAPH=0 ANE_FLUX_VAE_GN_LAUNCH_TUNE=0 ANE_FLUX_VAE_NATIVE_AFFINE_SILU=0 ANE_FLUX_VAE_UP3=1 ANE_FLUX_VAE_UP2_GN=1 ANE_FLUX_VAE_UPSAMPLE_CONVTRANSPOSE=1 ANE_FLUX_VAE_MID_ATTN=1 $HOME/.venvs/omoe-flux-r2-runtime/bin/python -m omoe.bench_flux_vae --res 1024 --repeats 5 --path candidate --variant compile
 ```
 
 NSYS used `--trace=cuda,nvtx,osrt --sample=none --cpuctxsw=none

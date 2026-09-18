@@ -774,7 +774,7 @@ measurement commit不再稳定。
 - [Wall-OSS OMoE trajectory and breakdown](WALLOSS-B200-OMOE-TRAJECTORY.md)
 - [Fixed-contract VLA megagraph ladder](../recipes/fixed-contract-vla-megagraph-ladder.md)
 - [Wall-OSS trajectory manifest](../paper/manifests/walloss05-b200-optimization-trajectory-20260728.json)
-- `<home>`
-- `<repo>/RESULT.md`
-- `<repo>/runs/walloss05-b200-whole-call-graph-r12/RESULT.md`
+- `$HOME/megakernel-analysis/r12_arithmetic_megakernel_feasibility.md`
+- `$HOME/ane-walloss05-b200-prepared-padding-r11/RESULT.md`
+- `$HOME/ane-walloss05-b200-whole-call-graph-r12/runs/walloss05-b200-whole-call-graph-r12/RESULT.md`
 

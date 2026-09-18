@@ -39,7 +39,7 @@ for this contract.
 | branch | `task/mk-islands-p0-tip-requal` |
 | tracked-tree diff base..HEAD | empty (no source touched) |
 | working tree | clean except untracked worker dotfiles + `runs/` evidence |
-| leased GPU (CUDA_VISIBLE_DEVICES) | `2` → physical UUID `GPU-df8b1d78-b06c-39a2-54f0-66b9fabf3a99` |
+| leased GPU (CUDA_VISIBLE_DEVICES) | `2` → physical UUID `sha256:d0a89d1d2fd60765346f5e7292a0e2fed591703fb9ff324ffe7c1b40df95fda7` |
 | contract `source_sha256` | `cae8e095…` — **unverifiable locally**: the campaign source `campaigns/llama31-b200-mk-islands/tasks/mk-islands-p0-tip-requal.md` and the intake JSON are dispatch-time inputs NOT carried in the integration tip's tree (projected substrate). `.task-contract.json` (the machine authority) is present and was read first. |
 
 **Protected-source audit (oracle / gate / harness untouched):** `git diff
@@ -191,7 +191,7 @@ opportunity that Phase-2 islands attack.
 ## 6. Noise / environment note (honest disclosure)
 
 The exclusively-leased physical GPU 2 (`GPU-df8b1d78…`) was **repeatedly
-contaminated by a foreign user's process** (`/home/lichangye/…/python`,
+contaminated by a foreign user's process** (`$HOME/…/python`,
 sglang/kda15-gpu sweep) that kept respawning on the leased physical UUID. The
 strict harness correctly **fail-closes** on any foreign compute process both
 before and after the timed window (`foreign_before`/`foreign_after`), which is

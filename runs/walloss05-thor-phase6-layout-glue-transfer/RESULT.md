@@ -116,7 +116,7 @@ CONTROL FAIL — ModuleNotFoundError: No module named 'flash_attn'
 ```
 
 Both commands held
-`<external-source>`, used the
+`$HOME/Projects/users/<user>/shared/thor-gpu.lock`, used the
 mandated venv and host model/Wall-X paths, and exposed only GPU 0. The failure
 preceded model construction, so neither output agreement nor control
 conviction exists.

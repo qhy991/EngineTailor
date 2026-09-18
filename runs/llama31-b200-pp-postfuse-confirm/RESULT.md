@@ -224,9 +224,9 @@ separate graph-decode task and must not be read as this fusion's metric.
 ## 8. Reproduction
 
 ```bash
-export ANE_MODEL_DIR=/mnt/OS-oKqEXySb<repo>/models/Llama-3.1-8B-Instruct
+export ANE_MODEL_DIR=$HOME/ane-data/models/Llama-3.1-8B-Instruct
 export ANE_MODEL_REPO=meta-llama/Llama-3.1-8B-Instruct
-export TMPDIR=/mnt/OS-oKqEXySb<repo>/tmp
+export TMPDIR=$HOME/ane-data/tmp
 conda activate sglang ; export PYTHONPATH=$PWD
 OUT=runs/llama31-b200-pp-postfuse-confirm
 python -m omoe.smoke

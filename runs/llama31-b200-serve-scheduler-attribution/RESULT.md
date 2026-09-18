@@ -52,7 +52,7 @@ processes with separate GILs**, so its GPU scheduler never contends with SSE.
 ## 1. Exclusivity, environment, guardrails (Phase 0)
 
 - **GPU lease honored:** `.gpu-lease = 2`; `CUDA_VISIBLE_DEVICES=2` →
-  physical GPU index 2, **UUID `GPU-df8b1d78-b06c-39a2-54f0-66b9fabf3a99`**.
+  physical GPU index 2, **UUID `sha256:d0a89d1d2fd60765346f5e7292a0e2fed591703fb9ff324ffe7c1b40df95fda7`**.
 - **Exclusivity proof:** at session start and end index 2 = **0 MiB used, 0 %
   util**, no compute-apps (the only other tenants are on *physical* GPUs 0 and 1,
   which CVD=2 hides; never inspected/selected another GPU).

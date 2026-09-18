@@ -11,7 +11,7 @@ Command:
 
 ```bash
 PYTHONNOUSERSITE=1 OMOE_RUN_REGISTRY_LIVE=1 \
-  <home> \
+  $HOME/miniconda3/envs/sglang/bin/python \
   -c "import sys; sys.path.append('/usr/lib/python3/dist-packages'); import pytest; raise SystemExit(pytest.main(['-q','tests/test_registry_live.py','-s']))"
 ```
 

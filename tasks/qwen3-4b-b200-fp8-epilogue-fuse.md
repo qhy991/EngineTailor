@@ -9,7 +9,7 @@
 ## 1. Target (fixed)
 - Model: Qwen3-4B, **origin/main** (`c0511a7` or newer — includes fp8-widen).
 - Hardware: 1× B200 exclusive + `flock /tmp/ane-b200-gpu-$N.lock`
-- Env: `conda activate sglang`, `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`
+- Env: `conda activate sglang`, `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`
 - Primary WIN (any one is enough to ship; prefer #1):
   1. `ANE_PREFILL_GEMM=fp8` B=16×512 median-of-≥5 ≤ **41.0 ms**, OR
   2. ≥ **3%** faster than same-day omoe fp8 baseline (~43.1) with gate PASS →

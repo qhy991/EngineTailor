@@ -79,7 +79,7 @@ one disallowed sample:
 
 - sample `84`, UTC `2026-08-18T14:40:18.009Z`;
 - physical GPU `2`, UUID
-  `GPU-9d96797d-f0d7-fe86-def6-74b324b3690f`, NVIDIA B200;
+  `sha256:6069c548e731b045ba01a5dfdc3e2ce94e2093aa679861ff24f9cfe0afd575eb`, NVIDIA B200;
 - only task-descendant compute PID `321668`; no foreign compute PID;
 - clock-event mask `4` (`SwPowerCap`), disallowed mask `4`;
 - utilization `97%`, power `572056 mW`, temperature `53 C`;

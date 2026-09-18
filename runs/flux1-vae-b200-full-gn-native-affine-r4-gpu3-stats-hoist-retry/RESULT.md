@@ -78,7 +78,7 @@ Before Torch import:
 - `.gpu-lease`, `ANE_CAMPAIGN_GPUS`, and `CUDA_VISIBLE_DEVICES` were exactly
   `3`;
 - direct NVML bound physical GPU3 to NVIDIA B200 UUID
-  `GPU-3c8136ec-ae1f-f909-bf44-188e08276fe4`;
+  `sha256:502f6d020798baca312d25d2c70e6bbe6c2931232e04e212b385bfb3417547ec`;
 - current, requested, and default power limits were each `1,000,000 mW`;
 - no compute process was present;
 - synthetic admission accepted exactly masks `0`, `GpuIdle`, `SwPowerCap`, and

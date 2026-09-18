@@ -78,10 +78,10 @@ guard-safe, individually source-reachable disjoint consumer at or above either
 | focused intake SHA-256 | `717bd191ee7ae1f48bc549c738cfd2f5af9222390de3f372e6939add7f1d785a` |
 | model config | 820 bytes; `ad6f0acb584ceb3d136d1e32b684dec65db24bffe9223df2bac0b45539d4e6b5` |
 | model weights | 167,666,902 bytes; `f5b59a26851551b67ae1fe58d32e76486e1e812def4696a4bea97f16604d40a3` |
-| model directory | `/mnt/OS-oKqEXySb<home>` |
+| model directory | `$HOME/models/flux1-vae/vae` |
 | runtime | Python 3.12.13; Torch 2.11.0+cu130; CUDA 13.0; Triton 3.6.0; Diffusers 0.39.0 |
 | attention backend | nvidia-cudnn-frontend 1.26.0; cuDNN backend 91900 |
-| leased GPU | physical index 0; `GPU-30b619de-87f2-1862-0d07-a595da8fe417`; NVIDIA B200 sm_100 |
+| leased GPU | physical index 0; `sha256:890ef1fed11af01dd1de49ecdd317702924af4a6e14de76c43e735e4a3a90ea6`; NVIDIA B200 sm_100 |
 | exclusivity | zero compute processes before and after every wrapped GPU lifecycle; initial/final memory 0 MiB |
 
 `CUDA_VISIBLE_DEVICES` remained the literal dispatch lease `0`. The manager's

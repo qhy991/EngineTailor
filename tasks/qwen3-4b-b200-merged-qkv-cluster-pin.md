@@ -7,7 +7,7 @@
 ## 1. Target
 - Model: Qwen3-4B tip `main` (`51db0ea`+).
 - Hardware: 1× B200 + `flock /tmp/ane-b200-gpu-$N.lock`; verify idle GPU.
-- Env: `conda activate sglang`, `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`.
+- Env: `conda activate sglang`, `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`.
 - Primary: bf16 batched prefill **B16×512** median wall (interleaved A/B).
 - Secondary: B16×128 ≤ +3% vs tip.
 

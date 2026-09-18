@@ -1,9 +1,9 @@
 # RESULT — qwen3-4b-b200-serve-cbatch-ttft (S1 / cell 9)
 
 - Date: 2026-07-23
-- Worktree / tip tree: `<repo>` (executed in-session)
+- Worktree / tip tree: `$HOME/Agents-Native-Engine` (executed in-session)
 - GPU: B200 `CUDA_VISIBLE_DEVICES=2` (serve A/B), gate on GPU3
-- Model: `/mnt/OS-oKqEXySb/models/Qwen3-4B` bf16
+- Model: `$DATA/models/Qwen3-4B` bf16
 - Spec: `tasks/qwen3-4b-b200-serve-cbatch-ttft.md`
 
 ## Verdict: **ENABLE** (not WIN)

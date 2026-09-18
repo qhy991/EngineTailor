@@ -57,7 +57,7 @@ import torch
 # (same torch 2.11.0+cu130 / py3.12 stack) is appended at the TAIL of sys.path so
 # `.venv-gr00t`'s own torch is never shadowed. Override via ANE_FLASHINFER_SITE.
 _DEFAULT_FLASHINFER_SITE = (
-    "<external-source>/.venv/lib/python3.12/site-packages"
+    ""  # site-specific; supply it via ANE_FLASHINFER_SITE
 )
 
 _MASK_NEG = -1e30  # omoe additive mask uses -2.38e38 for "masked"; > this == attend.

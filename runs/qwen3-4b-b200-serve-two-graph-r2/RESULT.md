@@ -178,8 +178,8 @@ Command for every timed sample:
 
 ```bash
 flock /tmp/ane-b200-serve-c16-host.lock \
-  <home> \
-  <home> \
+  $HOME/vibesys/exp_env/20260722-053323-748116-5ba06b5f-qwen3-4b-fp8-b200/workspace/.venv/bin/python \
+  $HOME/vibesys/exp_env/20260722-053323-748116-5ba06b5f-qwen3-4b-fp8-b200/workspace/benchmark/benchmark.py \
   --url http://127.0.0.1:18176 --concurrency 16 --duration 20 \
   --max-tokens 128 --temperature 0 \
   --output-json /tmp/qwen3-qs7-r2-c16.json
@@ -228,7 +228,7 @@ Pinned command:
 
 ```bash
 flock /tmp/ane-b200-serve-c16-host.lock python -m omoe.bench_pp_tg \
-  --arch qwen3 --model /mnt/OS-oKqEXySb/models/Qwen3-4B \
+  --arch qwen3 --model $DATA/models/Qwen3-4B \
   --depths 4096,8192 --n-gen 128 --repeats 5 --warmup 1 \
   --engine omoe --json --no-record \
   --jsonl /tmp/qwen3-qs7-r2-pp-tg.jsonl
@@ -323,12 +323,12 @@ mechanism.
 - Task base: `932c9f5ff1e829734a8b7904b3a93fbbc3c677fb`
 - Worker commit: `a2ef683`
 - GPU lease: physical GPU **1**, UUID
-  `GPU-5b9be10b-5bfc-b658-9b31-f7ae8516dc54`; inherited
+  `sha256:2e6b38ab064dc71498f6c23737ea4783d292d59f717055f015b6ac4b643945b0`; inherited
   `CUDA_VISIBLE_DEVICES=1` was never overridden.
-- Model: `/mnt/OS-oKqEXySb/models/Qwen3-4B`
+- Model: `$DATA/models/Qwen3-4B`
 - Conda: `sglang`; Python 3.12.13; torch 2.11.0+cu130; CUDA 13.0;
   NVIDIA B200 sm_100.
-- `TMPDIR=/mnt/OS-oKqEXySb<repo>/tmp`.
+- `TMPDIR=$HOME/ane-data/tmp`.
 - Phase-0 vendor probe PASS: FlashInfer 0.6.12, DeepGEMM 0.1.4,
   Triton 3.6.0, sgl-kernel 0.4.4, SGLang 0.5.15, FA4/CuTe importable.
 - No package install/upgrade, stock-site-package edit, vendor edit, oracle

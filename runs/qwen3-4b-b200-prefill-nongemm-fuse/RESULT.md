@@ -19,7 +19,7 @@ They are not default-on because they did not clear the formal latency bar.
 ## Environment
 
 - Env: `conda activate sglang`
-- Model: `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`
+- Model: `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`
 - GPU: NVIDIA B200, `sm_100`, 178 GiB
 - Torch: `2.11.0+cu130`
 - Lock discipline: benchmark/gate commands run under `flock /tmp/ane-b200-gpu-0.lock`

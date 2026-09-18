@@ -7,7 +7,7 @@
 ## 1. Target (fixed)
 - Model: Qwen3-4B, **origin/main**.
 - Hardware: 1× B200 exclusive + flock.
-- Env: `conda activate sglang`, `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`
+- Env: `conda activate sglang`, `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`
 - Primary WIN (any):
   1. Default bf16 B=16×512 prefill ≤ **51.0 ms** (toward SGLang ~49), OR
   2. ≥ **4%** vs same-day omoe bf16 baseline with gate PASS → merge default-on.

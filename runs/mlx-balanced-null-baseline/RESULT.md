@@ -64,7 +64,7 @@ Recorded before Metal measurement:
 
 | item | value |
 |---|---|
-| Python | 3.11.2; `<workdir>/.venv/bin/python` |
+| Python | 3.11.2; `$HOME/Documents/Infinity/Agent4Kernel/SoundMind/.venv/bin/python` |
 | MLX | 0.31.2 |
 | mlx-lm | 0.31.3 |
 | torch | 2.12.1 |
@@ -72,7 +72,7 @@ Recorded before Metal measurement:
 | Metal device | Apple M1 Pro, `applegpu_g13s`, 14 GPU cores, Metal 4 |
 | device memory | 17,179,869,184 bytes |
 | recommended working set | 12,713,115,648 bytes |
-| model snapshot | `<home>` |
+| model snapshot | `$HOME/.cache/huggingface/hub/models--Qwen--Qwen3-0.6B/snapshots/c1899de289a04d12100db370d81485cdf75e47ca` |
 | model manifest | 7 files; SHA256 `042737e1fdb552bc7cb75b743a1ec5576eaa860eed33d5a25c580ff31734d840` |
 | source task base | `9f25f051b6790b52765689cac3aa08caa4ce10bb` |
 | `TMPDIR` | `/tmp/ane-qwen3-06b-m1pro-codex56-xhigh` |

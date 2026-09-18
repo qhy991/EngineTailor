@@ -7,7 +7,7 @@
 > identical-prompt fastpath numbers as success.
 
 ## 1. Target (fixed)
-- Model: Qwen/Qwen3-4B bf16, `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`
+- Model: Qwen/Qwen3-4B bf16, `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`
 - Hardware: 1x NVIDIA B200, **exclusive** (`flock /tmp/ane-b200-gpu-$CUDA_VISIBLE_DEVICES.lock`)
 - Workload: **distinct-prompt** static batched graph decode (SGLang-aligned)
 - Primary: `B=64, in=64, out=256` → ≤ **3.55** ms/step

@@ -124,10 +124,10 @@ or integrated here.
 Exact contract command:
 
 ```text
-ANE_MODEL_DIR=/mnt/OS-oKqEXySb<home> \
+ANE_MODEL_DIR=$HOME/walloss/models/wall-oss-0.5 \
 ANE_WALLOSS_VARIANT=fixed_index_flat_outer_vision_graph_prepared \
 ANE_WALLX_PATCH_COMMIT=334c872832e3a10332054b6044b8a7127194f68e \
-ANE_WALLX_PATCH_ROOT=<home> \
+ANE_WALLX_PATCH_ROOT=$HOME/walloss/wall-x-prepared-padding-r11 \
 python -m omoe.bench_walloss --candidate \
   --variant fixed_index_flat_outer_vision_graph_prepared \
   --out runs/walloss05-b200-r11-arithmetic-attribution-d1-r2/bench-r11.json

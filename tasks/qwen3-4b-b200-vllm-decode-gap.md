@@ -5,7 +5,7 @@
 > these "specialist losses"; user now re-opens optimize on this gap.
 
 ## 1. Target (fixed)
-- Model: Qwen/Qwen3-4B bf16, `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`
+- Model: Qwen/Qwen3-4B bf16, `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`
 - Hardware: 1× NVIDIA B200, exclusive + `flock /tmp/ane-b200-gpu-$N.lock`
 - Peer: **vLLM 0.25.0** (conda `ane-vllm`) same-day same-GPU; also track SGLang
 - Primary (must beat or match within 1% of vLLM ms/step, median-of-5):

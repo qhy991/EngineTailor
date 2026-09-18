@@ -39,7 +39,7 @@ performance-candidate task.
 `a099dee70ccfcd8d5dda56aaa0b60cb8ecadabc9`.
 
 **Pinned environment:**
-`<home>`; PyTorch 2.11.0+cu130,
+`$HOME/.venvs/sglang-qwen35-122b`; PyTorch 2.11.0+cu130,
 FlashInfer 0.6.14, DeepGEMM 0.1.4.post1, sgl-kernel 0.4.4, Triton 3.6.0,
 safetensors 0.8.0.
 

@@ -55,10 +55,10 @@ Worker-owned source is commit `378113f6`; `RESULT.md`, `runs/**`, and
 - Checkpoint: `x-square-robot/wall-oss-0.5` revision
   `b7dc23a82dbf70a65859c9fdd596703234597028`.
 - Wall-X root:
-  `<home>` at
+  `$HOME/walloss/wall-x-prepared-padding-r11` at
   `334c872832e3a10332054b6044b8a7127194f68e`.
 - Runtime:
-  `/mnt/OS-oKqEXySb<home>`,
+  `$HOME/walloss/conda-envs/wallx/bin/python`,
   Python `3.10.20`, Torch `2.10.0+cu128`, CUDA runtime `12.8`,
   Triton `3.6.0`.
 - GPU lease: `CUDA_VISIBLE_DEVICES=0`, NVIDIA B200 `sm_100`, `148` SMs,

@@ -50,7 +50,7 @@ unchanged. Worker `claude-opus-4-8[1m]`, 2026-07-22.
   the physical GPU immediately before AND after each timed forward (§3.1); reps
   overlapping a burst are retained in JSON but excluded from the clean median
   (PP/TG walls). GPU: `NVIDIA B200 sm_100`, physical GPU2
-  `GPU-df8b1d78-b06c-39a2-54f0-66b9fabf3a99`.
+  `sha256:d0a89d1d2fd60765346f5e7292a0e2fed591703fb9ff324ffe7c1b40df95fda7`.
 - **Smoke** PASS (CPU, pre-work). **Vendor env** re-probed green — torch
   2.11.0+cu130, flashinfer 0.6.12, deep_gemm 0.1.4, triton 3.6.0, sgl_kernel
   0.4.4, sglang 0.5.15, flash_attn.cute — `runs/llama31-b200-pp-attribution/vendor-env.md`;
@@ -182,9 +182,9 @@ parity — it opens the reopened PP scope with the compute-bound fork resolved.
 ## 5. Reproduction
 
 ```bash
-export ANE_MODEL_DIR=/mnt/OS-oKqEXySb<repo>/models/Llama-3.1-8B-Instruct
+export ANE_MODEL_DIR=$HOME/ane-data/models/Llama-3.1-8B-Instruct
 export ANE_MODEL_REPO=meta-llama/Llama-3.1-8B-Instruct
-export TMPDIR=/mnt/OS-oKqEXySb<repo>/tmp
+export TMPDIR=$HOME/ane-data/tmp
 conda activate sglang
 export PYTHONPATH=$PWD
 OUT=runs/llama31-b200-pp-attribution

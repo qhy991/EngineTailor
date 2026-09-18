@@ -39,15 +39,15 @@ is untouched.
 
 - Wrapper: `docker exec --user 1000:1000 -w <worktree>
   -e HOME=/tmp/ane-walloss05-thor-fp8/container-home
-  -e PYTHONPATH=<worktree>:/mnt/users/external-owner/wall-x
-  -e ANE_MODEL_DIR=/mnt/models/wall-oss-0.5 -e ANE_WALLX_ROOT=/mnt/users/external-owner/wall-x
+  -e PYTHONPATH=<worktree>:$SHARED/wall-x
+  -e ANE_MODEL_DIR=$DATA/wall-oss-0.5 -e ANE_WALLX_ROOT=$SHARED/wall-x
   -e CUDA_VISIBLE_DEVICES=0 -e TMPDIR=/tmp/ane-walloss05-thor-fp8 ane-walloss05-thor-runtime …`
-- GPU: NVIDIA Thor, `sm_110` cap `(11,0)`, `GPU-a7c66ad2-6dbb-0ab8-c1a2-37ba6dba3600`,
+- GPU: NVIDIA Thor, `sm_110` cap `(11,0)`, `sha256:6dd8204d60a89716d563c106d9f4375c9b334590e41911dc95199446c19d057e`,
   lease `CUDA_VISIBLE_DEVICES=0`. Container image `516624fe3cc4`.
 - Torch `2.9.0a0+50eac811a6.nv25.09`, CUDA `13.0`, Triton `3.4.0`,
   FlashAttention `2.7.4.post1`. Checkpoint `b7dc23a8…`, wall_x manifest commit
   `35831a3071…` (gate default constant is `6764e8f1…`; recorded here for provenance).
-- All GPU commands ran under `flock /mnt/users/wangxiaojian/shared/thor-gpu.lock`.
+- All GPU commands ran under `flock $SHARED/shared/thor-gpu.lock`.
 
 ## Missing evidence files (recorded ambiguity)
 
@@ -238,7 +238,7 @@ replay with no manual graph, and the byte-unchanged accepted `_captured_step`.
 
 ```
 # accepted (OFF) rollback gate + control — PASS, bit-for-bit accepted path
-flock /mnt/users/wangxiaojian/shared/thor-gpu.lock env ANE_WALLOSS_VARIANT=fixed_index_capture_native_gqa_swiglu \
+flock $SHARED/shared/thor-gpu.lock env ANE_WALLOSS_VARIANT=fixed_index_capture_native_gqa_swiglu \
   ANE_WALLOSS_LAYOUT_GLUE=0 ANE_WALLOSS_POINTWISE_PORTFOLIO=0 ANE_WALLOSS_POSTFIX_COMPILE=0 \
   ANE_WALLOSS_POSTFIX_CUDAGRAPH_TREES=0 ANE_WALLOSS_FULL_STEP_COMPILE=0 ANE_WALLOSS_VISION_COMPILE=0 \
   python -m omoe.gate_walloss            # and --negative-control

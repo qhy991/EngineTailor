@@ -2,7 +2,7 @@
 
 ## 1. Target (fixed; do not change)
 - Model:     Qwen/Qwen3-4B (bf16)
-             `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`
+             `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`
 - Hardware:  1x NVIDIA B200
 - Env:       conda `sglang` on this box (torch 2.11.0+cu130). The documented
              `ane` env may not have torch installed; verify before use.
@@ -59,10 +59,10 @@ Consult these before changing code:
 Run from the worktree:
 
 ```bash
-export ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B
-export ANE_PROGRESS_MODEL=/mnt/OS-oKqEXySb/models/Qwen3-4B
-export TMPDIR=/mnt/OS-oKqEXySb<repo>/tmp
-source <home>
+export ANE_MODEL_DIR=$DATA/models/Qwen3-4B
+export ANE_PROGRESS_MODEL=$DATA/models/Qwen3-4B
+export TMPDIR=$HOME/ane-data/tmp
+source $HOME/miniconda3/etc/profile.d/conda.sh
 conda activate sglang
 
 python -m omoe.smoke

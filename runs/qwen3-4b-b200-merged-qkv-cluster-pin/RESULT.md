@@ -9,7 +9,7 @@ including 2×2 clusters, was measured and loses).
 
 Branch `task/qwen3-4b-b200-merged-qkv-cluster-pin` (from tip `99c6b81`).
 Box: 1×B200, `CUDA_VISIBLE_DEVICES=1`, `flock /tmp/ane-b200-gpu-1.lock`,
-`conda activate sglang`, `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`.
+`conda activate sglang`, `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`.
 
 ---
 

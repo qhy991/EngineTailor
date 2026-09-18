@@ -4,7 +4,7 @@
 - GPU: NVIDIA B200 (`CUDA_VISIBLE_DEVICES=2`, idle — 0 MiB / 0% util before every A/B,
   sole tenant under `flock /tmp/ane-b200-gpu-2.lock`; `nvidia-smi --query-compute-apps`
   confirmed no foreign process on GPU 2 for every wall run)
-- Model: Qwen3-4B (`/mnt/OS-oKqEXySb/models/Qwen3-4B`)
+- Model: Qwen3-4B (`$DATA/models/Qwen3-4B`)
 - git: **`abb1682`** (`origin/main` tip; ≥ `acb5922` = FA4/CuTe attn default +
   qknorm-fuse + DeepGEMM SwiGLU default-on; both post-WIN merges ancestors)
 - torch 2.11.0+cu130 · sglang 0.5.15 · python 3.12 · cuda 13.0 · sm_100
@@ -238,8 +238,8 @@ and must not be re-dispatched on this cell without a precondition flip.
 ## 7. Files / reproduce
 
 ```
-export ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B
-export TMPDIR=/mnt/OS-oKqEXySb<repo>/tmp
+export ANE_MODEL_DIR=$DATA/models/Qwen3-4B
+export TMPDIR=$HOME/ane-data/tmp
 source $HOME/miniconda3/etc/profile.d/conda.sh && conda activate sglang
 export CUDA_VISIBLE_DEVICES=2   # idle GPU under flock /tmp/ane-b200-gpu-2.lock
 nvidia-smi --query-compute-apps=pid,used_memory --format=csv,noheader   # verify idle

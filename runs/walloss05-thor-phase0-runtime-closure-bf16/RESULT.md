@@ -91,7 +91,7 @@ The official eager-oracle denominator is reported separately below.
 | Python | `3.12.3`, `/usr/bin/python` inside the task-mandated container |
 | Torch / CUDA | `2.9.0a0+50eac811a6.nv25.09` / `13.0` |
 | GPU / lease | NVIDIA Thor, SM110 `(11,0)`, BF16 supported, `131881119744` bytes, `CUDA_VISIBLE_DEVICES=0` |
-| shared lock | `/mnt/users/wangxiaojian/shared/thor-gpu.lock`, device `66305`, inode `31487090` |
+| shared lock | `$SHARED/shared/thor-gpu.lock`, device `66305`, inode `31487090` |
 | campaign lease lock | `/tmp/ane-b200-gpu-0.lock`, device `66305`, inode `3145742` |
 | GPU process census | no compute or graphics process before faithful gate, control, eager timing, or fused timing |
 | workload | B=1, `face_view` + `right_wrist_view`, 448x448, H=32, D=26, ten flow steps, BF16 |
@@ -100,8 +100,8 @@ All Docker-inspected mounts and access modes were:
 
 | Source | Destination | Mode |
 |---|---|---|
-| `<external-source>` | `/mnt` | read-write |
-| `<external-source>` | `<external-source>` | read-write |
+| `$HOME/Projects` | `/mnt` | read-write |
+| `$HOME/Projects` | `$HOME/Projects` | read-write |
 | `/tmp/ane-walloss05-thor-fp8` | `/tmp/ane-walloss05-thor-fp8` | read-write |
 | `/tmp/ane-b200-gpu-0.lock` | `/tmp/ane-b200-gpu-0.lock` | read-write |
 | `/tmp/tmux-1000` | `/tmp/tmux-1000` | read-write |
@@ -146,7 +146,7 @@ Required payload hashes also matched:
 | `torchdiffeq/_impl/odeint.py` | `fe10e0df2967f17670b971f25ebb322f2a84ed84909d5dc32e3949f5d703fca5` |
 
 `torchdiffeq.odeint` was callable; the Wall-X base, action, and inference-mixin
-Qwen modules all imported from `/mnt/users/external-owner/wall-x`; and the adapter
+Qwen modules all imported from `$SHARED/wall-x`; and the adapter
 registry was exactly `['qwen2_5']`.
 
 The pinned Wall-X `requirements.txt` hash was

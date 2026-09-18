@@ -53,13 +53,13 @@ and correct on a Metal box; it is a CUDA-only op. Nothing was installed,
 upgraded, or removed.
 
 **Recorded ambiguity (dispatch env vs TASK.md).** The dispatch directive sets
-`ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`, but this task's contract
+`ANE_MODEL_DIR=$DATA/models/Qwen3-4B`, but this task's contract
 target is `Qwen/Qwen3-0.6B`. `omoe/mlx_runner.py:resolve_snapshot` rejects that
 combination outright:
 
 ```
 ValueError: ANE_MODEL_DIR names a different repository than --model:
-  '/mnt/OS-oKqEXySb/models/Qwen3-4B' != 'Qwen/Qwen3-0.6B'
+  '$DATA/models/Qwen3-4B' != 'Qwen/Qwen3-0.6B'
 ```
 
 The predecessor worker hit exactly this (inherited

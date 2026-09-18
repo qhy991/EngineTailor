@@ -269,7 +269,7 @@ verdict after this task:
 ## 8. Ambiguities recorded
 
 1. **`ANE_MODEL_DIR`.** The dispatch prompt exports
-   `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`. That path **does not exist
+   `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`. That path **does not exist
    on this box** (`/mnt` is absent on macOS) and this TASK targets
    `Qwen/Qwen3-0.6B`. Per the portable-venv policy ("honor TASK.md as the
    environment source of truth") and the contract's own note that the supervisor

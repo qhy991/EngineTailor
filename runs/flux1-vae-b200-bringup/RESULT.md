@@ -46,7 +46,7 @@ sidecar, report, or run artifact is committed.
 - Device: the dispatch-leased `CUDA_VISIBLE_DEVICES=0` only; NVIDIA B200,
   compute capability `sm_100`.
 - Model directory:
-  `/mnt/OS-oKqEXySb<home>`.
+  `$HOME/models/flux1-vae/vae`.
 - Source: `AI-ModelScope/FLUX.1-dev`, snapshot name `master`. Because the
   mirror does not expose an immutable Hub commit here, the two semantic files
   are content-addressed and the loader rejects alternate weight/index files

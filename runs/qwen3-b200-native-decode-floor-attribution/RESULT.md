@@ -42,12 +42,12 @@ decode`, **1 nsys capture** (authorized — see §2.3), 1 `closure_inventory`, 1
 - Box: 1× NVIDIA B200 sm_100, CUDA 13.x; conda env `sglang`; python 3.12.13, torch
   2.11.0+cu130; flashinfer-python 0.6.12, sglang 0.5.15, triton 3.6.0 (unchanged pinned
   tip — no pip install/upgrade in-session).
-- Model: `/mnt/OS-oKqEXySb/models/Qwen3-4B` (`ANE_MODEL_DIR`), BF16. Config: hidden 2560,
+- Model: `$DATA/models/Qwen3-4B` (`ANE_MODEL_DIR`), BF16. Config: hidden 2560,
   32 q-heads / 8 kv-heads × head_dim 128, intermediate 9728, 36 layers, vocab 151936.
 - `.task-base` = `a1e8f95` (HEAD is a direct descendant; the one worker commit is the
   additive helper below).
 - **GPU lease honored**: `CUDA_VISIBLE_DEVICES=3` (`.gpu-lease`), physical GPU
-  `GPU-705cc39e-af1d-c4c0-d97d-4155237646af`. GPU3 was verified **idle (0 MiB, 0%)** before
+  `sha256:d52a8965cb16039f8981cf945b49554622a612cc970f45f5f5b3945109d1921b`. GPU3 was verified **idle (0 MiB, 0%)** before
   every timed block and re-checked after each; it stayed clean for the whole session. A
   foreign vibesys process lived on GPU0 (and transient jobs on GPU2) throughout — never on
   the leased GPU3, so no block was discarded. I never inspected/selected another GPU for

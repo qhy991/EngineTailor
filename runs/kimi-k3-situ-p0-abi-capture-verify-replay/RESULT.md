@@ -61,7 +61,7 @@ The primary evidence SLA is therefore not complete:
   candidate disposition, `sglang-k3-pinned=admitted_for_trial`, and that only
   `sglang-k3-pinned` is selected by this task.
 - The pinned interpreter is
-  `<home>` (Python 3.12.3,
+  `$HOME/.venvs/omoe-flux-r2-runtime/bin/python` (Python 3.12.3,
   PyTorch 2.11.0+cu130 at git `70d99e9`, CUDA 13.0). Exactly one leased device
   was visible: NVIDIA B200, compute capability 10.0,
   `CUDA_VISIBLE_DEVICES=0`, `ANE_CAMPAIGN_GPUS=0`.
@@ -78,7 +78,7 @@ runtime and Git preflight records are alongside it.
 ## Prior archive applicability
 
 The immutable manager archive is
-`<repo>/runs/kimi-k3-situ-p0-abi-capture/`.
+`$HOME/Agents-Native-Engine/runs/kimi-k3-situ-p0-abi-capture/`.
 Its RESULT, ABI ledger, capture plan, source audit, gate/control logs, focused
 tests, and provenance all matched their archived SHA-256 values. The original
 worker gate/control were green, but the supervisor stopped before replay at

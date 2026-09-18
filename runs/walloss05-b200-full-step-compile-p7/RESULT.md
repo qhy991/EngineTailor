@@ -46,7 +46,7 @@ discriminator, not a portfolio. The fixed target was:
   compute capability 10.0;
 - B=1, two 448×448 cameras, H=32, D=26, ten flow steps, native BF16, TF32 off;
 - candidate `fixed_index_flat_outer_vision_graph_prepared`;
-- Wall-X root `<home>` at
+- Wall-X root `$HOME/walloss/wall-x-prepared-padding-r11` at
   `334c872832e3a10332054b6044b8a7127194f68e`;
 - Python 3.10.20, torch 2.10.0+cu128, CUDA runtime 12.8, Triton 3.6.0;
 - worker base `8d50497c2bde917bd15b854a9948ad81c2d9a350`.

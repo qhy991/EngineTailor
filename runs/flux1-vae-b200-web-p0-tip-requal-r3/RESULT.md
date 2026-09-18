@@ -84,10 +84,10 @@ contract, so `win_bar_met: false` and `strategic_merge: false` are intentional.
 | broad / review / intake SHA-256 | `c52e2a93...314b` / `c013467c...b302` / `12a0b174...2f68` |
 | model config | 820 bytes; `ad6f0acb584ceb3d136d1e32b684dec65db24bffe9223df2bac0b45539d4e6b5` |
 | model weights | 167,666,902 bytes; `f5b59a26851551b67ae1fe58d32e76486e1e812def4696a4bea97f16604d40a3` |
-| model directory | `/mnt/OS-oKqEXySb<home>` |
+| model directory | `$HOME/models/flux1-vae/vae` |
 | runtime | Python 3.12.13; Torch 2.11.0+cu130; CUDA 13.0; Triton 3.6.0; Diffusers 0.39.0 |
 | attention backend | nvidia-cudnn-frontend 1.26.0; cuDNN backend 91900 |
-| leased GPU | physical index 0; `GPU-30b619de-87f2-1862-0d07-a595da8fe417`; NVIDIA B200 sm_100 |
+| leased GPU | physical index 0; `sha256:890ef1fed11af01dd1de49ecdd317702924af4a6e14de76c43e735e4a3a90ea6`; NVIDIA B200 sm_100 |
 | authority exclusivity | continuous sampling found zero foreign processes in all gates and timing; final memory `0 MiB` |
 | selector defaults | raw up3/mid-attention variables unset; both effective values `true` |
 

@@ -8,9 +8,9 @@ hardware: "one NVIDIA Jetson AGX Thor, sm_110, leased GPU 0, stock image sha256:
 workload: "B=1, face_view plus right_wrist_view at 448x448, H=32, D=26, exactly ten flow steps, BF16 eager oracle and fused_rmsnorm candidate, TF32 off"
 primary_metric: "bf16_fused_rmsnorm_e2e_action_chunk_ms"
 metric_direction: "lower"
-benchmark_command: "flock /mnt/users/wangxiaojian/shared/thor-gpu.lock env PYTHONPATH=/mnt/users/external-owner/wall-x ANE_MODEL_DIR=/mnt/models/wall-oss-0.5 ANE_WALLX_ROOT=/mnt/users/external-owner/wall-x ANE_WALLOSS_VARIANT=fused_rmsnorm python -m omoe.bench_walloss --candidate --variant fused_rmsnorm --out evidence/bf16-runtime-closure-fused-rmsnorm.json"
+benchmark_command: "flock $SHARED/shared/thor-gpu.lock env PYTHONPATH=$SHARED/wall-x ANE_MODEL_DIR=$DATA/wall-oss-0.5 ANE_WALLX_ROOT=$SHARED/wall-x ANE_WALLOSS_VARIANT=fused_rmsnorm python -m omoe.bench_walloss --candidate --variant fused_rmsnorm --out evidence/bf16-runtime-closure-fused-rmsnorm.json"
 benchmark_repeats: 5
-guardrail_command: "flock /mnt/users/wangxiaojian/shared/thor-gpu.lock env PYTHONPATH=/mnt/users/external-owner/wall-x ANE_MODEL_DIR=/mnt/models/wall-oss-0.5 ANE_WALLX_ROOT=/mnt/users/external-owner/wall-x ANE_WALLOSS_VARIANT=fused_rmsnorm python -m omoe.gate_walloss --negative-control"
+guardrail_command: "flock $SHARED/shared/thor-gpu.lock env PYTHONPATH=$SHARED/wall-x ANE_MODEL_DIR=$DATA/wall-oss-0.5 ANE_WALLX_ROOT=$SHARED/wall-x ANE_WALLOSS_VARIANT=fused_rmsnorm python -m omoe.gate_walloss --negative-control"
 noise_budget: "one quiet Thor; no foreign compute process; two warmups and all five synchronized samples retained for each path; no outlier removal; one complete retry only for documented foreign-GPU contention or infrastructure interruption"
 metric_level: L2
 cell: "15"
@@ -26,7 +26,7 @@ win_bar: "Phase-0 runtime-closure admission SLA: exact image, both read-only ove
 headroom_citation: "events 73-76, runs/walloss05-thor-phase0-overlay-bf16/RESULT.md, and campaigns/walloss05-thor-fp8/manager-evidence/phase0-dependency-closure-replan.md show absent torchdiffeq blocks 100% of model construction, gate, control, and timing admission; the exact read-only overlay plus complete declared-requirements reachability audit flips that precondition and passes full model-module imports, reachable API imports, all 11 loader tests, and smoke"
 budget_limit: "one read-only Codex max-effort non-Fast worker, <=5h wall, zero source/package/image-layer/overlay/container/external-checkout/checkpoint changes, one image-plus-two-overlay manifest, one declared-requirements audit, one focused CPU suite, smoke before and after, one faithful gate, one negative control, one eager benchmark and one fused_rmsnorm benchmark; no FP8 candidate, repair, graph/profile candidate, mizar import, retry except documented foreign contention, or gate/oracle/benchmark/harness change; any new dependency/API blocker parks this runtime direction"
 gate_module: omoe.gate_walloss
-gate_command: "env PYTHONPATH=/mnt/users/external-owner/wall-x ANE_MODEL_DIR=/mnt/models/wall-oss-0.5 ANE_WALLX_ROOT=/mnt/users/external-owner/wall-x ANE_WALLOSS_VARIANT=fused_rmsnorm python -m omoe.gate_walloss"
+gate_command: "env PYTHONPATH=$SHARED/wall-x ANE_MODEL_DIR=$DATA/wall-oss-0.5 ANE_WALLX_ROOT=$SHARED/wall-x ANE_WALLOSS_VARIANT=fused_rmsnorm python -m omoe.gate_walloss"
 precision: bf16
 fp8_baseline_attr: ""
 ---
@@ -55,15 +55,15 @@ precondition.
   `ane-walloss05-thor-runtime`.
 - The worktree is visible inside the container at the identical host path:
 
-  `<external-source>`
+  `$HOME/Projects/users/<user>/ane-walloss05-thor-phase0-runtime-closure-bf16`
 
   Use `docker exec --user 1000:1000 --workdir` with that exact path and pass:
 
   ```text
   HOME=/tmp/ane-walloss05-thor-fp8/container-home
-  PYTHONPATH=/mnt/users/external-owner/wall-x
-  ANE_MODEL_DIR=/mnt/models/wall-oss-0.5
-  ANE_WALLX_ROOT=/mnt/users/external-owner/wall-x
+  PYTHONPATH=$SHARED/wall-x
+  ANE_MODEL_DIR=$DATA/wall-oss-0.5
+  ANE_WALLX_ROOT=$SHARED/wall-x
   CUDA_VISIBLE_DEVICES=0
   TMPDIR=/tmp/ane-walloss05-thor-fp8
   ```
@@ -73,7 +73,7 @@ precondition.
   venv, Wall-X checkout, checkpoint, site-packages, image, mounts, or container
   writable layer.
 - Every GPU/model command inside the container must hold
-  `/mnt/users/wangxiaojian/shared/thor-gpu.lock`. The campaign lease separately
+  `$SHARED/shared/thor-gpu.lock`. The campaign lease separately
   holds `/tmp/ane-b200-gpu-0.lock`. The deterministic supervisor uses the same
   image, overlays, worktree path, and locks.
 - Do not copy, import, inspect, or reimplement mizar-robo code.
@@ -129,7 +129,7 @@ Keep `RESULT.md` and raw `evidence/` untracked.
    control once under the same conditions. Require exactly one `CONTROL PASS`.
 8. Only after gate and control pass, run the unchanged eager-oracle benchmark:
 
-   `flock /mnt/users/wangxiaojian/shared/thor-gpu.lock env PYTHONPATH=/mnt/users/external-owner/wall-x ANE_MODEL_DIR=/mnt/models/wall-oss-0.5 ANE_WALLX_ROOT=/mnt/users/external-owner/wall-x python -m omoe.bench_walloss --out evidence/bf16-runtime-closure-eager-oracle.json`
+   `flock $SHARED/shared/thor-gpu.lock env PYTHONPATH=$SHARED/wall-x ANE_MODEL_DIR=$DATA/wall-oss-0.5 ANE_WALLX_ROOT=$SHARED/wall-x python -m omoe.bench_walloss --out evidence/bf16-runtime-closure-eager-oracle.json`
 
    Then run the exact front-matter fused-RMSNorm benchmark. Retain all fixed
    warmups/samples, median/min/max, load time, output metadata, identities, and

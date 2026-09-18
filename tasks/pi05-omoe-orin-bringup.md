@@ -16,8 +16,8 @@ fp8_baseline_attr: ""
 **Slug:** `pi05-omoe-orin-bringup`
 **Role:** new-model-family substrate port (like Llama), **NOT** a mizar-robo optimize task
 **Hardware:** 1× NVIDIA Jetson Orin (sm_87)
-**Weights:** `<external-source>`
-**Engine:** **omoe** under `<external-source>` (worktree)
+**Weights:** `$HOME/Projects/models/pi05_libero_base`
+**Engine:** **omoe** under `$HOME/<user>/omoe` (worktree)
 **External anchor (read-only):** mizar-robo — do **not** edit it to chase latency
 
 > Owner correction: previous campaign wrongly treated mizar as the tip. Abort that
@@ -78,9 +78,9 @@ noise_budget: 2% or 5 ms
   in Phase-0).
 - This box has **no conda**. Use:
   ```bash
-  export ANE_MODEL_DIR=<external-source>
-  export TMPDIR=<external-source>
-  source <external-source>/.venv-gr00t/bin/activate
+  export ANE_MODEL_DIR=$HOME/Projects/models/pi05_libero_base
+  export TMPDIR=$HOME/<user>/ane-data/tmp
+  source $HOME/Projects/users/<user>/mizar-robo/.venv-gr00t/bin/activate
   # work from the omoe worktree root; package name is omoe
   ```
 - Tokenizer file may be named `paligemma_tokenizer.model` — handle in loader.

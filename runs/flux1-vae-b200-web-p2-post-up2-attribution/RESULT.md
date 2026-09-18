@@ -69,7 +69,7 @@ PASS. This repair did not alter tracked contents. The compact receipt is
 | TASK SHA-256 | `083a384da423930ac9a9ab2e681dbca5f53353b61493f5e4620a668eb61dedd6` |
 | contract SHA-256 | `177be499bee4c587939e24ad1d169bd9d6a085988f93a2b70e0b0ccb0a527785` |
 | frozen direction snapshot SHA-256 | `94ee531dc7a84ef67b1cc1d1ae0f8b601dd7da5bc96ef4e8f2b1a2a279301611` |
-| physical lease | GPU 3, UUID `GPU-705cc39e-af1d-c4c0-d97d-4155237646af`, NVIDIA B200 |
+| physical lease | GPU 3, UUID `sha256:d52a8965cb16039f8981cf945b49554622a612cc970f45f5f5b3945109d1921b`, NVIDIA B200 |
 | import closure | 65 `omoe.*` modules, all under this worktree; zero external modules |
 
 I consulted `docs/library-source-fusion.md` and consumed the pinned shared

@@ -44,7 +44,7 @@ pair 2 was stopped, the candidate remains default OFF, and the verdict is
 - Dispatch base: `17af32bff29b1668b382570e1385aaa3cc494e7a`.
 - Worker commit: `92cf094ab8f4be053a5368f43f14ad88d56e8c94`.
 - Lease: physical GPU 3 only,
-  `GPU-705cc39e-af1d-c4c0-d97d-4155237646af`; every GPU command preserved
+  `sha256:d52a8965cb16039f8981cf945b49554622a612cc970f45f5f5b3945109d1921b`; every GPU command preserved
   `CUDA_VISIBLE_DEVICES=3` and the lifecycle lock.
 - Runtime: Python 3.12.13, torch 2.11.0+cu130, CUDA 13.0, conda `sglang`.
   Vendor probe PASS: FlashInfer 0.6.12, DeepGEMM 0.1.4, Triton 3.6.0,
@@ -66,7 +66,7 @@ pair 2 was stopped, the candidate remains default OFF, and the verdict is
 The first baseline service attempt is retained only as invalid provenance in
 `evidence/baseline/c16_pre_attempt1_missing_client.log`: it reached no client
 sample because the immutable VibeSys Python path did not exist. After owner
-recovery, that exact path resolved to `<home>`; no path
+recovery, that exact path resolved to `$HOME/vibesys/.venv`; no path
 or workload was substituted. The restored benchmark SHA256 was
 `4a620ebc3d2af1458015954447fb8cff5c082b2a39613f11f5842aedba5e0fb7`,
 the independently confirmed accuracy checker SHA256 was

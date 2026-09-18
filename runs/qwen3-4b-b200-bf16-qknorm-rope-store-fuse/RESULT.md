@@ -7,7 +7,7 @@ into ONE stride-generic kernel. Same-session interleaved wall clears both the WI
 untouched.
 
 Model Qwen3-4B (36 layers, n_heads 32, n_kv 8, head_dim 128, NeoX RoPE), 1× B200
-sm_100, `conda activate sglang`, `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`.
+sm_100, `conda activate sglang`, `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`.
 
 ---
 

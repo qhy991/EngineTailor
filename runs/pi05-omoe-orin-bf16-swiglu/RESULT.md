@@ -37,7 +37,7 @@ and warnings that the benchmark command could not be inferred. Resolved from
 TASK.md as instructed: acceptance = `python -m omoe.gate_pi05` (bar 8e-3),
 metric = B=1 e2e latency (lower better), anchor = omoe tip 340.9 ms, win bar =
 ≥5% (~17 ms) or ≥20 ms. Env resolved from TASK.md §2 non-negotiables
-(`.venv-gr00t`, `ANE_MODEL_DIR=<external-source>`),
+(`.venv-gr00t`, `ANE_MODEL_DIR=$HOME/Projects/models/pi05_libero_base`),
 which is the source of truth over the generic `/goal` "conda env sglang" string.
 Box: Jetson Orin sm_87, torch 2.11.0+cu130, Triton 3.6.0, CUDA_VISIBLE_DEVICES=0
 (the leased GPU from `.gpu-lease`).

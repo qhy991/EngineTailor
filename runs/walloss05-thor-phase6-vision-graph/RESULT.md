@@ -105,12 +105,12 @@ candidate. The absent-environment default remains the accepted
 | execution | Linux/aarch64, UID/GID `1000:1000`, Python `/usr/bin/python` 3.12.3 |
 | Torch / CUDA / cuDNN | `2.9.0a0+50eac811a6.nv25.09` / CUDA `13.0` / cuDNN `91300` |
 | GPU / lease | NVIDIA Thor, SM110 `(11,0)`, `CUDA_VISIBLE_DEVICES=0`, BF16 supported |
-| Wall-X | root `/mnt/users/external-owner/wall-x`, commit `35831a3071ca837b10dcdd568aa9d0d2961a1546` |
+| Wall-X | root `$SHARED/wall-x`, commit `35831a3071ca837b10dcdd568aa9d0d2961a1546` |
 | Wall-X runtime tree | SHA-256 `0731546e4b1fa34a765da5791cf96efb24ca3493124e21629fa592b1c7d6e082` |
 | live visual source | `wall_x/model/qact/qwen2_5/modeling_qwen2_5_vl.py`, SHA-256 `7301ac9261af4dbccdc891da1273ddb9d41b53ac276016992f0d51f499b0a9ab` |
 | overlays | `qwen_vl_utils==0.0.11`, `torchdiffeq==0.2.5`, FlashAttention `2.7.4.post1` |
 | target math | matmul TF32 `False`, cuDNN TF32 `False` after `configure_runtime()` |
-| shared lock | `/mnt/users/wangxiaojian/shared/thor-gpu.lock`, device/inode `66305:31487090` |
+| shared lock | `$SHARED/shared/thor-gpu.lock`, device/inode `66305:31487090` |
 | campaign lock | `/tmp/ane-b200-gpu-0.lock`, device/inode `66305:3145742` |
 
 Every required smoke, test, model, CUDA, timing, profile, and Phase-A command
@@ -243,7 +243,7 @@ The single authorized live differential ran inside the pinned container and
 shared lock after a quiet GPU census:
 
 ```text
-flock /mnt/users/wangxiaojian/shared/thor-gpu.lock \
+flock $SHARED/shared/thor-gpu.lock \
   python evidence/phase_a_vision.py
 ```
 

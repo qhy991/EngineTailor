@@ -20,7 +20,7 @@ recipe_outcomes: ceiling-estimates-expire-when-the-tip-moves=HELD;native-fragmen
 direction_id: flux-vae-sub10-r4-gpu2-p0-exact-tip-qualification
 direction_outcome: TESTED_STOP
 direction_reason_code: MEASURED_STOP
-direction_reason: On physical GPU2 (B200 SM100, UUID GPU-df8b1d78-b06c-39a2-54f0-66b9fabf3a99, PCI 00000000:07:00.0), the accepted default-on tip decodes the fixed B=1 1024px FLUX.1 VAE workload at a fresh median vae_decode_ms=16.054880142211914 under a clean continuous NVML monitor + non-NVML watchdog; this is the campaign's first GPU2 measurement authority and sits 6.054880 ms above the <10.000 ms SLA, so the current tip does not meet the campaign SLA on GPU2.
+direction_reason: On physical GPU2 (B200 SM100, UUID sha256:d0a89d1d2fd60765346f5e7292a0e2fed591703fb9ff324ffe7c1b40df95fda7, PCI 00000000:07:00.0), the accepted default-on tip decodes the fixed B=1 1024px FLUX.1 VAE workload at a fresh median vae_decode_ms=16.054880142211914 under a clean continuous NVML monitor + non-NVML watchdog; this is the campaign's first GPU2 measurement authority and sits 6.054880 ms above the <10.000 ms SLA, so the current tip does not meet the campaign SLA on GPU2.
 direction_evidence: RESULT.md,runs/flux1-vae-b200-r4-gpu2-p0-exact-tip-qualification-r3/qualification-r22/qualification.json,runs/flux1-vae-b200-r4-gpu2-p0-exact-tip-qualification-r3/qualification-r22/evidence/benchmark-result.json,runs/flux1-vae-b200-r4-gpu2-p0-exact-tip-qualification-r3/evidence/selector-profile.json,runs/flux1-vae-b200-r4-gpu2-p0-exact-tip-qualification-r3/qualification-r22/monitor/summary.json,runs/flux1-vae-b200-r4-gpu2-p0-exact-tip-qualification-r3/qualification-r22/monitor/watchdog-summary.json
 direction_reopen_trigger: A manager-approved optimization direction targeting the up1/up2/up3 or mid-attention fragments on this GPU2 baseline, or a new intake admitting a reachable fuse candidate, reopens optimization on target flux1-vae-b200-sub10-r4-gpu2.
 summary: Fresh GPU2 (B200 SM100) Phase-0 measurement authority established — accepted default-on tip median vae_decode_ms=16.054880142211914 ms with all gates/controls/monitor/watchdog/selector green and zero source or tracked change.
@@ -69,9 +69,9 @@ not this task's acceptance.
 ## Measurement evidence (all under a live, clean GPU2 monitor/watchdog)
 
 - **Compiled contract (manager-main):** PASS pre and post (initial + final),
-  strict v2, `cd <repo>`.
+  strict v2, `cd $HOME/Agents-Native-Engine`.
 - **Environment origin + vendor probe:** PASS — python
-  `<home>`, py3.12,
+  `$HOME/.venvs/omoe-flux-r2-runtime/bin/python`, py3.12,
   torch 2.11.0+cu130, cuda 13.0, triton 3.6.0, diffusers 0.39.0, pytest 9.0.2,
   cudnn-frontend 1.26.0, cudnn-backend 91900; `omoe` resolved inside the
   worktree. (Benign `cuDNN Frontend` "multiple libcudart" warning; strict origin

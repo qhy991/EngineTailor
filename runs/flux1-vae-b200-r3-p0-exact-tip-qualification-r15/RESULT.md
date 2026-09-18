@@ -33,7 +33,7 @@ summary: R15 is verifier-rejected before CUDA or correctness authority because e
 
 `FAIL / TESTED_FAIL / VERIFIER_REJECTED`. Immutable tip and setup proofs passed, both literal readiness loops completed, the compiled-contract pre receipt was clean, and the exact manager-main compiled-contract check passed. Its post receipt was cumulatively unclean, so the zero-retry contract terminated immediately.
 
-The first violation is ledger sample 629 at `2026-08-10T01:15:07.341Z`: foreign PID `1436418`, start ticks `29943722`, cwd `<home>`, argv `<home> -m examples.llama1b.benchmark_fixed_reduce_timeline --help`, on leased UUID `GPU-705cc39e-af1d-c4c0-d97d-4155237646af`. It was not a task descendant and was not touched.
+The first violation is ledger sample 629 at `2026-08-10T01:15:07.341Z`: foreign PID `1436418`, start ticks `29943722`, cwd `$HOME/Megakernels-hazy-v2-ablations`, argv `$HOME/miniconda3/envs/sglang/bin/python -m examples.llama1b.benchmark_fixed_reduce_timeline --help`, on leased UUID `sha256:d52a8965cb16039f8981cf945b49554622a612cc970f45f5f5b3945109d1921b`. It was not a task descendant and was not touched.
 
 The orphaned watchdog (`1423237`, start ticks `29933959`) and monitor (`1419337`, start ticks `29931421`) were validated from `/proc` with PPID 1 and the exact worktree cwd/argv, then stopped through the common sentinel without signals. The watchdog exited cleanly; the monitor summary is correctly red with 1291 samples and 622 violation samples. Evidence remains under `runs/flux1-vae-b200-r3-p0-exact-tip-qualification-r15/qualification-r15/`.
 

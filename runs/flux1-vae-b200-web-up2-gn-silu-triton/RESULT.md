@@ -137,7 +137,7 @@ future direction that has enough measured evidence to report.
 
 Python `3.12.13`, torch `2.11.0+cu130`, CUDA `13.0`, Triton `3.6.0`, diffusers
 `0.39.0`, and NVIDIA B200 UUID
-`GPU-30b619de-87f2-1862-0d07-a595da8fe417`; the full package/path manifest is
+`sha256:890ef1fed11af01dd1de49ecdd317702924af4a6e14de76c43e735e4a3a90ea6`; the full package/path manifest is
 in `vendor-env.md`. No package, vendor tree, site-package, oracle, judge, or
 generated cache was modified.
 

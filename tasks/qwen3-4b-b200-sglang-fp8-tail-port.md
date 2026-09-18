@@ -9,7 +9,7 @@
 
 ## 1. Target
 - Tip `origin/main` ≥ `acb5922`. Idle B200 + flock; conda `sglang`;
-  `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`.
+  `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`.
 - Primary: fp8 B16×512. Secondary: B16×128, B64×128 no >3% regress.
 - Prefer landing **after or alongside** `fp8-tip-scoreboard` so ceilings are
   tip-fresh. If that RESULT is missing, run a minimal fp8 B16×512 profile

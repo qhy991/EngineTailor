@@ -32,7 +32,7 @@ attribution of the two arch-generic switches merged since that row.
 
 | item | value |
 |---|---|
-| Leased GPU (`.gpu-lease`) | `CUDA_VISIBLE_DEVICES=2` → physical idx 2, **UUID `GPU-df8b1d78-b06c-39a2-54f0-66b9fabf3a99`** |
+| Leased GPU (`.gpu-lease`) | `CUDA_VISIBLE_DEVICES=2` → physical idx 2, **UUID `sha256:d0a89d1d2fd60765346f5e7292a0e2fed591703fb9ff324ffe7c1b40df95fda7`** |
 | Exclusivity | leased GPU 0 MiB / 0% before every arm; 0 MiB after every clean shutdown (proven each arm; other GPUs never touched) |
 | loadavg (session span) | **26.0 → 33.2** (rose over session; other co-tenant CPU load — relevant, see §5) |
 | commit | `c54c221c4812a9ddafc940b56264407b457b4e7f` (task branch tip) |

@@ -4,7 +4,7 @@
 - GPU: NVIDIA B200
 - git: `50d64b1`
 - Command: `python -m omoe.bench_pp_tg --engine both --depths 3000,5000,8000 --n-gen 128 --repeats 3 --warmup 2 --json`
-- Artifacts: `/mnt/OS-oKqEXySb<repo>/tmp/omoe_new_benches_20260716`
+- Artifacts: `$HOME/ane-data/tmp/omoe_new_benches_20260716`
 
 | stack | mode | depth | value | tok/s |
 |---|---|---:|---:|---:|

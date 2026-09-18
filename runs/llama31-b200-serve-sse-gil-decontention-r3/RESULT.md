@@ -45,9 +45,9 @@ smoke after each edit. (5) JUDGE — WIN (both pairs + pooled ≥5%, all guardra
 | field | value |
 |---|---|
 | box | 1× NVIDIA B200 sm_100, 178 GiB |
-| leased GPU | `GPU-5b9be10b-5bfc-b658-9b31-f7ae8516dc54` (physical index 1) via `.gpu-lease` = `CUDA_VISIBLE_DEVICES=1` |
+| leased GPU | `sha256:2e6b38ab064dc71498f6c23737ea4783d292d59f717055f015b6ac4b643945b0` (physical index 1) via `.gpu-lease` = `CUDA_VISIBLE_DEVICES=1` |
 | env | conda `sglang`; Python 3.12.13; torch 2.11.0+cu130; CUDA 13.0; BF16 |
-| model | `/mnt/OS-oKqEXySb<repo>/models/Llama-3.1-8B-Instruct` |
+| model | `$HOME/ane-data/models/Llama-3.1-8B-Instruct` |
 | base commit | `3b9b91481674580482464a75c20a5ca9a135d62a` |
 | server | `python -m omoe.serve_openai --arch llama --host 127.0.0.1 --port 18133 --capacity 16 --max-len 2048` |
 

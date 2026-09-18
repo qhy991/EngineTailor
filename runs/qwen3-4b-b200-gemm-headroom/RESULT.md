@@ -15,8 +15,8 @@ ideal headroom into an accepted e2e win at batch=1, M=1.
 ## Environment Manifest
 
 ```text
-ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B
-TMPDIR=/mnt/OS-oKqEXySb<repo>/tmp
+ANE_MODEL_DIR=$DATA/models/Qwen3-4B
+TMPDIR=$HOME/ane-data/tmp
 python 3.12.13  torch 2.11.0+cu130  cuda 13.0
 gpu NVIDIA B200  178 GiB  sm_100
 ```

@@ -96,7 +96,7 @@ The only tracked worker action is the required empty provenance commit
 | Item | Observed |
 |---|---|
 | model | `x-square-robot/wall-oss-0.5`, checkpoint revision `b7dc23a82dbf70a65859c9fdd596703234597028` |
-| checkpoint config | `/mnt/models/wall-oss-0.5/config.json`, SHA-256 `9a64a8d37fa493481e2d3d936985820d8955ee6b1c2bcdedee8654066df36c0a` |
+| checkpoint config | `$DATA/wall-oss-0.5/config.json`, SHA-256 `9a64a8d37fa493481e2d3d936985820d8955ee6b1c2bcdedee8654066df36c0a` |
 | workload | B=1, `face_view` + `right_wrist_view`, 448x448, H=32, D=26, exactly ten flow steps, BF16 |
 | container | `cd7296279f9092223f664721ba6d9a5ebd891140a11635d101d3bfb66573cc75` |
 | immutable image | `sha256:516624fe3cc4a36655cca1e0da66fbbe8fb165f4b53634fa196b7e2bac8faec5` |
@@ -105,7 +105,7 @@ The only tracked worker action is the required empty provenance commit
 | GPU / lease | NVIDIA Thor, SM110 `(11,0)`, BF16 supported, `CUDA_VISIBLE_DEVICES=0` |
 | Wall-X | `35831a3071ca837b10dcdd568aa9d0d2961a1546` |
 | overlays | `qwen_vl_utils==0.0.11`, `torchdiffeq==0.2.5`, FlashAttention `2.7.4.post1` |
-| shared lock | `/mnt/users/wangxiaojian/shared/thor-gpu.lock`, device/inode `66305/31487090` |
+| shared lock | `$SHARED/shared/thor-gpu.lock`, device/inode `66305/31487090` |
 | campaign lease | `/tmp/ane-b200-gpu-0.lock`, device/inode `66305/3145742` |
 | target math | gate reported text/action PyTorch SDPA, vision FlashAttention-2, matmul TF32 `False`, cuDNN TF32 `False` |
 

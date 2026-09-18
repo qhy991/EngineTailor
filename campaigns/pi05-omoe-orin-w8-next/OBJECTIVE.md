@@ -7,7 +7,7 @@
 | Model | π₀.₅ / Pi05 (`pi05_libero_base`) |
 | Hardware | 1× Jetson AGX Orin (sm_87; INT8 TC yes, **NO FP8 TC**) |
 | Engine | **omoe** (not FlashRT / mizar tip) |
-| Weights | `<external-source>` |
+| Weights | `$HOME/Projects/models/pi05_libero_base` |
 | Cell | 13 |
 | Direction | `w8-orthogonal-200` — remaining legal W8 toward ~200 ms cold tip |
 

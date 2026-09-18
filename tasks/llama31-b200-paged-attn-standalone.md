@@ -6,7 +6,7 @@ hardware: 1x NVIDIA B200 sm_100
 workload: "OpenAI HTTP continuous batch capacity=16; VibeSys c16 concurrency=16 duration=20 max_tokens=128 temperature=0; bf16; Llama serve path with real block-paged KV + paged decode attention"
 primary_metric: vibesys_c16_aggregate_output_tokens_per_second
 metric_direction: higher
-benchmark_command: "<home> <home> --url http://127.0.0.1:18150 --concurrency 16 --duration 20 --max-tokens 128 --temperature 0 --output-json /tmp/llama31-paged-attn-c16.json"
+benchmark_command: "$HOME/vibesys/exp_env/20260722-053323-748116-5ba06b5f-qwen3-4b-fp8-b200/workspace/.venv/bin/python $HOME/vibesys/exp_env/20260722-053323-748116-5ba06b5f-qwen3-4b-fp8-b200/workspace/benchmark/benchmark.py --url http://127.0.0.1:18150 --concurrency 16 --duration 20 --max-tokens 128 --temperature 0 --output-json /tmp/llama31-paged-attn-c16.json"
 benchmark_repeats: 5
 noise_budget: "exclusive leased GPU; opposite-order same-session A/B vs tip dense path; discard 1 warmup; median of 5; 0 failed; VibeSys accuracy PASS; omoe.gate_llama 128 PASS; B=1 TG within tip x1.01 when decode graph path changes"
 win_bar: "ENABLE minimum = real block-paged KV (page_size << max_len, page table/indptr) + native-layout paged decode attention on Llama B=16 continuous-batch path, kill-switch default-OFF, gate_llama PASS, focused B=16 decode A/B shows KV-management wall drop vs dense index_put+transpose materialize. WIN = exact c16 >=5% over tip OR focused decode >=0.50 ms/step saving plus >=3% c16. Prefer culminating in a torch-free standalone C-ABI .so (store_kv and/or paged decode) per recipes/standalone-native-operator-c-abi-seam.md; FlashInfer/SGLang API reuse is the REQUIRED learning step before any standalone extract."
@@ -30,7 +30,7 @@ metric_level: L2
 **Role:** architecture consumer that LS10 said was out of guard-safe tip-patch scope  
 **Hardware:** 1× B200 (exclusive lease)  
 **Model:** `meta-llama/Llama-3.1-8B-Instruct`  
-**Weights:** `/mnt/OS-oKqEXySb<repo>/models/Llama-3.1-8B-Instruct`
+**Weights:** `$HOME/ane-data/models/Llama-3.1-8B-Instruct`
 
 Owner direction: **use paged attention**, study **SGLang source**, learn the kernels,
 and prefer ending with a **standalone** (torch-free C-ABI `.so`) version.
@@ -54,9 +54,9 @@ Before coding product paths, read and summarize into
 
 | topic | where to look (local) |
 |---|---|
-| page pool / block table | `<home>` |
-| KV write into pages | search `store_kvcache` / `set_kv_buffer` under `<home>` |
-| paged decode attn | `<home>` (`trtllm_mha_*`), FlashInfer `BatchDecodeWithPagedKVCacheWrapper` |
+| page pool / block table | `$HOME/sglang/python/sglang/srt/mem_cache/memory_pool.py` |
+| KV write into pages | search `store_kvcache` / `set_kv_buffer` under `$HOME/sglang/python/sglang` |
+| paged decode attn | `$HOME/sglang/python/sglang/kernels/ops/kvcache/` (`trtllm_mha_*`), FlashInfer `BatchDecodeWithPagedKVCacheWrapper` |
 | installed sgl-kernel / flashinfer | conda `sglang` env — **read/reuse API**, do not upgrade packages |
 
 Notes must answer: page_size choice on B200 for Llama GQA 32/8 head_dim=128;
@@ -127,8 +127,8 @@ standalone claim.
 ## 4. Env
 
 ```bash
-export ANE_MODEL_DIR=/mnt/OS-oKqEXySb<repo>/models/Llama-3.1-8B-Instruct
-export TMPDIR=/mnt/OS-oKqEXySb<repo>/tmp
+export ANE_MODEL_DIR=$HOME/ane-data/models/Llama-3.1-8B-Instruct
+export TMPDIR=$HOME/ane-data/tmp
 source $HOME/miniconda3/etc/profile.d/conda.sh && conda activate sglang
 python -m omoe.smoke   # first and after edits
 ```

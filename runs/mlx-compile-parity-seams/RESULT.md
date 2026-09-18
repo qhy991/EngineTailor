@@ -193,7 +193,7 @@ verdict rather than absolute latencies; the 0.5025% block CV shows the drift was
 absorbed.
 
 **Environment ambiguity (recorded as instructed).** The session directive set
-`ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`. That path does not exist on
+`ANE_MODEL_DIR=$DATA/models/Qwen3-4B`. That path does not exist on
 this box, and it names a different repository than the contract's
 `Qwen/Qwen3-0.6B`, so `resolve_snapshot` raises with it set. TASK.md is the
 environment source of truth and pins Qwen3-0.6B at

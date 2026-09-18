@@ -42,8 +42,8 @@ The configured gate command with `ANE_WALLOSS_SWIGLU_FUSION=1` still passes beca
 - `TASK.md`: `a34010695b1d08a766229b59d507536f5a0ea75861a7f5b705c9cf6a17614178`.
 - `.task-contract.json`: `b8821e83f17f9cf35fb2adad1dc73132f49a3e06d5fe55ac616c28abcbd31dfb`.
 - GPU lease: `CUDA_VISIBLE_DEVICES=0`, NVIDIA B200, 148 SMs.
-- Runtime: `/mnt/OS-oKqEXySb<home>`, Python 3.10.20, Torch 2.10.0+cu128, CUDA 12.8.
-- Wall-X patch root: `<home>`, commit `334c872832e3a10332054b6044b8a7127194f68e`.
+- Runtime: `$HOME/walloss/conda-envs/wallx/bin/python`, Python 3.10.20, Torch 2.10.0+cu128, CUDA 12.8.
+- Wall-X patch root: `$HOME/walloss/wall-x-prepared-padding-r11`, commit `334c872832e3a10332054b6044b8a7127194f68e`.
 
 I updated only the prepared-input attestation's dispatch-specific `TASK.md` and `.task-contract.json` hashes. No oracle, gate, harness, benchmark, profile, mask, precision, external Wall-X, or package state was changed.
 

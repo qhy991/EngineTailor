@@ -52,8 +52,8 @@ Two mergeable deliverables, both leaving the default path byte-identical and gat
 ## 0. Environment / ambiguity note
 
 - Venv `.venv-gr00t`; `ANE_MODEL_DIR` = the **model subdir**
-  `<external-source>` (loader keys on `config.json` in
-  `ANE_MODEL_DIR` itself). Lease `CUDA_VISIBLE_DEVICES=0`. `TMPDIR=<external-source>`.
+  `$HOME/Projects/models/pi05_libero_base` (loader keys on `config.json` in
+  `ANE_MODEL_DIR` itself). Lease `CUDA_VISIBLE_DEVICES=0`. `TMPDIR=$HOME/ane-data/tmp`.
 - `python -m omoe.smoke` PASS before and after every edit.
 - `bench_pi05` / `gate_pi05` time the **ORACLE** (~900 ms); the candidate `e2e_candidate_ms`
   is the `forward_candidate` paired A/B (tip ~303 ms).

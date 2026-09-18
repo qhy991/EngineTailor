@@ -87,7 +87,7 @@ and the shared Thor lock. Quiet `nvidia-smi pmon` receipts show no foreign
 compute process before the baseline, probe, gate, or control.
 
 An early command-boundary audit found that the container defaults to the
-unrelated `<external-source>` working directory, which wins
+unrelated `$HOME/Projects/users/<user>/OMOE` working directory, which wins
 over `PYTHONPATH` via `sys.path[0]`. Any exploratory output produced before
 adding the exact Docker `--workdir` is excluded. Every number below comes from
 the corrected worktree-bound rerun.

@@ -10,7 +10,7 @@ import pytest
 from omoe.models.walloss import loader as lw
 
 
-THOR_ROOT = Path("<external-source>")
+THOR_ROOT = Path("/data/wall-x")
 SIDECAR = (
     Path(__file__).resolve().parents[1]
     / "omoe"

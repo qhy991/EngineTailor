@@ -34,7 +34,7 @@ summary: "Runtime-v2 exact-tip closure, smoke, tests, and CUDA health were green
 controls, CUDA preflight, vendor probe, initial foreground smoke, and all 101
 focused tests passed. The accepted-gate command itself did not start: its
 mandatory immediate pre-inventory found Python PID `1447502` using `34556 MiB`
-on physical GPU 2 (`GPU-df8b1d78-b06c-39a2-54f0-66b9fabf3a99`).
+on physical GPU 2 (`sha256:d0a89d1d2fd60765346f5e7292a0e2fed591703fb9ff324ffe7c1b40df95fda7`).
 
 The PID disappeared before it could be attributed and a later inventory was
 empty. TASK.md nevertheless permits zero contamination retries and rejects any
@@ -82,8 +82,8 @@ selector count is promoted into this task.
 | Dispatch tree | `e52d8285f92fc48c51864553a04da6f5b76f4e33` |
 | Task / contract SHA-256 | `8569638c4a8aaa285a4c565836af08308e021d7cd7f20a7f61d94539b9726729` / `af2f5dccbacc4699cc6ee73c9cdfbeceebcbb2f32fa2f5bb2ae9f96d324af4fd` |
 | Direction / intake SHA-256 | `a7b443947b26d9310663de2ea21397504610a5d15894be333a8b266d98bafe93` / `af88f62f1899309fbccd4f198fb1e8411e9c07d2fe93c6517a5b2d726500b807` |
-| Worker Python | `<home>` |
-| Model directory | `<home>` |
+| Worker Python | `$HOME/.venvs/omoe-flux-r2-runtime/bin/python` |
+| Model directory | `$HOME/models/flux1-dev-r2/vae` |
 | Model config / weights SHA-256 | `ad6f0acb584ceb3d136d1e32b684dec65db24bffe9223df2bac0b45539d4e6b5` / `f5b59a26851551b67ae1fe58d32e76486e1e812def4696a4bea97f16604d40a3` |
 | Lease | `CUDA_VISIBLE_DEVICES=2`, NVIDIA B200 sm_100, PCI `00000000:07:00.0` |
 | Required runtime | Python 3.12.3; Torch `2.11.0+cu130`; CUDA `13.0`; Triton `3.6.0`; Diffusers `0.39.0`; pytest `9.0.2`; cuDNN Frontend `1.26.0`; backend API `91900` |

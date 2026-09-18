@@ -14,8 +14,8 @@
   `flock /tmp/ane-b200-gpu-$N.lock`.
 - Env:
   `conda activate sglang`,
-  `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`,
-  `TMPDIR=/mnt/OS-oKqEXySb<repo>/tmp`.
+  `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`,
+  `TMPDIR=$HOME/ane-data/tmp`.
 - Existing anchors:
   - rowwise `_scaled_mm`: B=1 gate 127/128=99.2%; batched stage-4
     501/512=97.9% on the fragile FA4-era scoreboard (re-measure with cuDNN).

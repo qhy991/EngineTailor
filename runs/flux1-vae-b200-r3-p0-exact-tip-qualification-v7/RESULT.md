@@ -36,14 +36,14 @@ summary: "Phase-0 qualification stopped at the first compiled-contract authority
 - **Memory:** The two pinned ANTI recipes were consulted. Both are `NOT_APPLICABLE`: the run stopped before model-path reachability, headroom, or selector evidence existed.
 - **Evidence:** The authoritative failure is preserved in `qualification-v7/logs/compiled-contract.initial.log`. Clean monitor receipts bracket the single invocation.
 - **Hypothesis:** Materializing the registered intake and pinned v7 controls would make the immutable compiled contract self-contained. This was falsified by the missing referenced broad snapshot.
-- **Try:** One invocation only: `<home> -m orchestrate.task_contract TASK.md --strict --check-compiled .task-contract.json --json-out runs/flux1-vae-b200-r3-p0-exact-tip-qualification-v7/qualification-v7/compiled-contract.initial.json`.
+- **Try:** One invocation only: `$HOME/.venvs/omoe-flux-r2-runtime/bin/python -m orchestrate.task_contract TASK.md --strict --check-compiled .task-contract.json --json-out runs/flux1-vae-b200-r3-p0-exact-tip-qualification-v7/qualification-v7/compiled-contract.initial.json`.
 - **Judge:** Verifier rejection. No undeclared snapshot was copied, the command was not retried, and no environment/module-origin, CUDA, smoke, test, gate, negative-control, rollback, benchmark, or selector authority was run.
 
 ## Monitor evidence
 
 The pinned v7 direct-NVML monitor and non-NVML watchdog remained clean through shutdown:
 
-- physical GPU 3, UUID `GPU-705cc39e-af1d-c4c0-d97d-4155237646af`;
+- physical GPU 3, UUID `sha256:d52a8965cb16039f8981cf945b49554622a612cc970f45f5f5b3945109d1921b`;
 - 690 contiguous monitor samples and zero violation samples;
 - maximum monitor start gap `0.338220396 s` (limit `1.0 s`);
 - maximum observation completion gap `0.338210058 s` (limit `1.0 s`);

@@ -50,13 +50,13 @@ Skills: `omoe-profiling`, `nsys-omoe`, KernelWiki (trtllm_mha). Study notes:
 `docs/llama-paged-kv-notes.md`).
 
 **GPU lease / exclusivity.** Leased `CUDA_VISIBLE_DEVICES=1` (physical UUID
-`GPU-5b9be10b-5bfc-b658-9b31-f7ae8516dc54`, matches `.gpu-lease`). Never
+`sha256:2e6b38ab064dc71498f6c23737ea4783d292d59f717055f015b6ac4b643945b0`, matches `.gpu-lease`). Never
 inspected/selected another GPU or overrode the lease. All four GPUs idle (0 MiB)
 before the runs (exclusive; shared-host loadavg contention is visible as c16
 run-to-run noise).
 
 **ENV repair (recorded ambiguity).** The dispatch `TMPDIR`
-(`/mnt/OS-oKqEXySb/.../ane-data/tmp`) was 100% full (51 MiB free). Redirected
+(`$DATA/.../ane-data/tmp`) was 100% full (51 MiB free). Redirected
 **scratch only** (`TMPDIR`, `TORCHINDUCTOR/TRITON_CACHE_DIR`) to `/home`
 (vda4, 56 G free); `ANE_MODEL_DIR` kept **exactly** as specified. No semantic
 change (weights read read-only from the specified dir).

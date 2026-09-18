@@ -69,9 +69,9 @@ Every other nonaccepted source-site group is below the bar.
   multiple-libcudart warning was left unchanged. The exact probe receipt is
   `runs/flux1-vae-b200-web-p1-currenttip-attribution/vendor-env.md`.
 - Lease: only `CUDA_VISIBLE_DEVICES=0`, physical UUID
-  `GPU-30b619de-87f2-1862-0d07-a595da8fe417`, NVIDIA B200 `sm_100`; initial
+  `sha256:890ef1fed11af01dd1de49ecdd317702924af4a6e14de76c43e735e4a3a90ea6`, NVIDIA B200 `sm_100`; initial
   and periodic process checks found no foreign compute process on that UUID.
-- Model: `ANE_MODEL_DIR=/mnt/OS-oKqEXySb<home>`;
+- Model: `ANE_MODEL_DIR=$HOME/models/flux1-vae`;
   resolved config size/hash `820` /
   `ad6f0acb584ceb3d136d1e32b684dec65db24bffe9223df2bac0b45539d4e6b5`;
   weights size/hash `167666902` /

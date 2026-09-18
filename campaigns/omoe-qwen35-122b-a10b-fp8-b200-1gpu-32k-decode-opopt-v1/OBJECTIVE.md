@@ -25,7 +25,7 @@ disabled. Claude and every other agent runtime are forbidden.
 | --- | --- |
 | Model | `Qwen/Qwen3.5-122B-A10B-FP8` text backbone only |
 | Revision | `a099dee70ccfcd8d5dda56aaa0b60cb8ecadabc9` |
-| Checkpoint | `<home>` |
+| Checkpoint | `$HOME/.cache/huggingface/hub/models--Qwen--Qwen3.5-122B-A10B-FP8/snapshots/a099dee70ccfcd8d5dda56aaa0b60cb8ecadabc9` |
 | Hardware | exactly one NVIDIA B200 (`sm_100`) selected from physical GPUs 0, 1, or 2 |
 | Forbidden hardware | physical GPU3: never query, select, reset, profile, or use |
 | Architecture | 48 layers: 36 Gated DeltaNet and 12 full-attention; hidden 3072; 256 routed experts, top-8, shared expert |

@@ -114,7 +114,7 @@ first-collective artifact is rejected.
 ## Profiler storage boundary
 
 The new current-DSO `.ncu-rep` files and replay sidecars are stored only at
-`/mnt/OS-oKqEXySb<repo>/profile-artifacts/qwen35-tp2-p1-clean-ncu-census-current-dso-20260810/`.
+`$HOME/ane-data/profile-artifacts/qwen35-tp2-p1-clean-ncu-census-current-dso-20260810/`.
 The compact external-artifact manifest records every filename, size, and
 SHA-256. This run archive contains no raw NCU report or profiler console log.
 

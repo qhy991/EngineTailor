@@ -154,12 +154,12 @@ or trying an intermediate/MB-only policy is not reopening evidence.
   12,713,115,648 bytes.
 - OS/platform: macOS 26.0, arm64.
 - Python: 3.11.2 at
-  `<workdir>/.venv/bin/python`.
+  `$HOME/Documents/Infinity/Agent4Kernel/SoundMind/.venv/bin/python`.
 - Packages: MLX 0.31.2, mlx-lm 0.31.3, torch 2.12.1, transformers 5.12.1,
   tokenizers 0.22.2, safetensors 0.8.0, huggingface-hub 1.20.1.
 - Lease: `CUDA_VISIBLE_DEVICES=0`, exactly as `.gpu-lease`.
 - Runtime: `TMPDIR=/tmp/ane-cbx-runtime`;
-  `ANE_MODEL_DIR=<home>`.
+  `ANE_MODEL_DIR=$HOME/.cache/huggingface/hub/models--Qwen--Qwen3-0.6B/snapshots/c1899de289a04d12100db370d81485cdf75e47ca`.
 - Model manifest: seven files, 1,519,182,365 bytes,
   SHA-256 `042737e1fdb552bc7cb75b743a1ec5576eaa860eed33d5a25c580ff31734d840`;
   311 BF16 tensors / 751,632,384 elements.

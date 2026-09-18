@@ -76,7 +76,7 @@ are preserved in `evidence/DESIGN.md` and `evidence/HYPOTHESIS.md`.
 Before Torch import, `.gpu-lease`, `ANE_CAMPAIGN_GPUS`, and
 `CUDA_VISIBLE_DEVICES` were all exactly `3`. Direct NVML bound physical
 index 3 to B200 UUID
-`GPU-3c8136ec-ae1f-f909-bf44-188e08276fe4`; current, requested, and default
+`sha256:502f6d020798baca312d25d2c70e6bbe6c2931232e04e212b385bfb3417547ec`; current, requested, and default
 power-limit fields were each exactly `1,000,000 mW`; no compute process was
 present. Synthetic admission accepted exactly masks `0`, `GpuIdle`,
 `SwPowerCap`, and their union and rejected every required disallowed class
@@ -225,7 +225,7 @@ contamination, not a reusable kernel result.
   `49ca3cdda66ab1d763fa09ff234090c449c4732b`.
 - Tracked/staged source diff from dispatch base: empty.
 - `RESULT.md` and `runs/**` remain uncommitted for supervisor archival.
-- Runtime remained `<home>`; no package,
+- Runtime remained `$HOME/.venvs/omoe-flux-r2-runtime`; no package,
   site-package, oracle, gate, benchmark, power, clock, precision, or workload
   setting was modified.
 

@@ -14,7 +14,7 @@
 
 | Field | Value |
 |---|---|
-| Model | FLUX.1 AutoencoderKL **decoder only**; weights `/mnt/OS-oKqEXySb<home>` (ModelScope `AI-ModelScope/FLUX.1-dev` `vae/`) |
+| Model | FLUX.1 AutoencoderKL **decoder only**; weights `$HOME/models/flux1-vae` (ModelScope `AI-ModelScope/FLUX.1-dev` `vae/`) |
 | Hardware | 1x NVIDIA B200 sm_100 |
 | Engine | omoe `flux_vae` family with accepted default-on overlays from predecessor |
 | Env | conda `sglang` + `diffusers==0.39.0` (match predecessor pin unless a new audited pin is recorded) |

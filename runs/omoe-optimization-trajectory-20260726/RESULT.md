@@ -119,7 +119,7 @@ and its rejected FP8 branch are rendered in
 ## Reproduce
 
 ```bash
-cd <repo>
+cd $HOME/Agents-Native-Engine
 conda run -n sglang python \
   runs/omoe-optimization-trajectory-20260726/plot_trajectory.py
 ```

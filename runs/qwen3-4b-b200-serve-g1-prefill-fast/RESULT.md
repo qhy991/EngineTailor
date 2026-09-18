@@ -38,13 +38,13 @@ rollback.
 ## Fixed target and environment
 
 - Model: `Qwen/Qwen3-4B`, weights
-  `/mnt/OS-oKqEXySb/models/Qwen3-4B`.
+  `$DATA/models/Qwen3-4B`.
 - Workload: OpenAI HTTP continuous batch, capacity 16, max length 2048;
   pinned VibeSys distinct prompts, concurrency 16, duration 20 seconds,
   max tokens 128, temperature 0.
 - Precision: BF16.
 - Lease: only `CUDA_VISIBLE_DEVICES=2`, physical GPU UUID
-  `GPU-df8b1d78-b06c-39a2-54f0-66b9fabf3a99`, NVIDIA B200, `sm_100`.
+  `sha256:d0a89d1d2fd60765346f5e7292a0e2fed591703fb9ff324ffe7c1b40df95fda7`, NVIDIA B200, `sm_100`.
   The GPU showed 0 MiB and 0% utilization before the experiment.
 - Dispatch base: `080245edaa0d323179cfbc8feca0cd53cf107752`.
 - Worker commit: `0cb546d` (`Keep Qwen G1 prefill candidate env-gated`).

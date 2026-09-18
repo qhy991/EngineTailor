@@ -2,7 +2,7 @@
 
 日期：2026-07-26  
 硬件：单卡 NVIDIA B200，GPU 3
-(`GPU-705cc39e-af1d-c4c0-d97d-4155237646af`)  
+(`sha256:d52a8965cb16039f8981cf945b49554622a612cc970f45f5f5b3945109d1921b`)  
 隔离：整个服务/直接 runner 生命周期均持有
 `/tmp/ane-b200-gpu-3.lock`；GPU 0/1 已被其他实验加锁，未抢占。
 
@@ -11,10 +11,10 @@
 历史 VibeSys 结果主体都在：
 
 - Llama-3.1-8B 实验目录：
-  `<home>`
+  `$HOME/vibesys/exp_env/20260725-011836-626166-7682a5ba-llama31-8b-b200-from-scratch`
   （10 轮、完整 Git 历史、逐轮日志、框架结果）。
 - Qwen3-4B 实验目录：
-  `<home>`
+  `$HOME/vibesys/exp_env/20260722-053323-748116-5ba06b5f-qwen3-4b-fp8-b200`
   （8 轮、完整 Git 历史、逐轮日志、框架结果）。
 
 但“所有数值都曾保存为独立 JSON”并不成立：部分早期 exact-c16 judge

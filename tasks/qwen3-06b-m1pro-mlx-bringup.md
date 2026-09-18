@@ -53,7 +53,7 @@ task-contract v1.
 Environment:
 
 ```bash
-source <workdir>/.venv/bin/activate
+source $HOME/Documents/Infinity/Agent4Kernel/SoundMind/.venv/bin/activate
 export ANE_MODEL_DIR=Qwen/Qwen3-0.6B
 export ANE_ACCELERATOR_LOCK=/tmp/ane-m1pro-metal.lock
 export TMPDIR=/tmp/ane-mlx

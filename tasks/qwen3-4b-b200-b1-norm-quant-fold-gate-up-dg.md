@@ -12,8 +12,8 @@
 - Hardware: **1× B200, pin `CUDA_VISIBLE_DEVICES=2`**, exclusive under
   `flock /tmp/ane-b200-gpu-2.lock`. Verify idle before every wall A/B.
 - Env: `conda activate sglang`,
-  `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`,
-  `TMPDIR=/mnt/OS-oKqEXySb<repo>/tmp`.
+  `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`,
+  `TMPDIR=$HOME/ane-data/tmp`.
 - Workload: **B=1** graph PP@4k/8k, `ANE_PREFILL_GEMM=fp8`. Cell 2 OPEN.
 - Success metric: B=1 fp8 **PP@8k ms** (median-of-5 interleaved A/B);
   PP@4k + TG reported.

@@ -27,7 +27,7 @@ summary: transferred the Llama LS8 context-bucketed decode attention to the Qwen
 `qwen-decode-attn-context-bucket`, floor 4.1, `campaign_phase: batched`). This is
 the **transfer of the Llama LS8 WIN** (`decode-attention-context-bucket-graph`) to
 the Qwen3 cbatch path. Worker `claude-opus-4-8[1m]`, 2026-07-26, leased B200
-(sm_100, `CUDA_VISIBLE_DEVICES=3`, UUID `GPU-705cc39e-af1d-c4c0-d97d-4155237646af`).
+(sm_100, `CUDA_VISIBLE_DEVICES=3`, UUID `sha256:d52a8965cb16039f8981cf945b49554622a612cc970f45f5f5b3945109d1921b`).
 Decision protocol (memory → evidence → hypothesis → try → judge) followed. **One**
 candidate, as budgeted.
 
@@ -304,7 +304,7 @@ fixed-bucket ladder entirely (out of this budget's scope → BACKLOG).
 ## 10. Cost / files / env
 
 - conda `sglang`; python 3.12.13; torch 2.11.0+cu130; B200 sm_100, leased device 3
-  (UUID `GPU-705cc39e-af1d-c4c0-d97d-4155237646af`). No in-session package
+  (UUID `sha256:d52a8965cb16039f8981cf945b49554622a612cc970f45f5f5b3945109d1921b`). No in-session package
   install/upgrade. Wall: ~1.2 h (well within the ≤5 h budget); 1 candidate.
 - **Worker-owned commit (source only):** `omoe/serve_openai.py` (`704be1e`).
 - **Orchestrator-owned (untracked):** this `RESULT.md`,

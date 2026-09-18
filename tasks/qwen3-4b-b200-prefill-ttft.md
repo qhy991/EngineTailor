@@ -2,7 +2,7 @@
 
 ## 1. Target (fixed; do not change)
 - Model:     Qwen/Qwen3-4B (bf16)
-             `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`
+             `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`
 - Hardware:  1x NVIDIA B200
 - Env:       conda `sglang` (torch 2.11.0+cu130). No vLLM. No separate `ane` env.
 - Workload:  single-stream chat; **PREFILL / TTFT** dominates this task
@@ -51,8 +51,8 @@ find what is still unfused / mis-wired / slower on sm_100, reuse first.
 
 ## 4. Judges / first measurements
 ```bash
-export ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B
-export TMPDIR=/mnt/OS-oKqEXySb<repo>/tmp
+export ANE_MODEL_DIR=$DATA/models/Qwen3-4B
+export TMPDIR=$HOME/ane-data/tmp
 conda activate sglang
 cd <worktree>
 
@@ -92,6 +92,6 @@ Commit; write RESULT.md; print:
 `TASK-DONE qwen3-4b-b200-prefill-ttft`
 
 ## 8. Environment notes
-- Weights: `/mnt/OS-oKqEXySb/models/Qwen3-4B`
+- Weights: `$DATA/models/Qwen3-4B`
 - Prior STOP: `runs/qwen3-4b-b200-gemm-headroom/RESULT.md`
 - Prefill profile: `runs/profile/qwen3-4b-b200/prefill-baseline/`

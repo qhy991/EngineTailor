@@ -12,8 +12,8 @@
 - Tip: `origin/main` after the SwiGLU merge (`28ff6a3` or later).
 - Hardware: 1× B200 + `flock /tmp/ane-b200-gpu-$N.lock`.
 - Env: `conda activate sglang`,
-  `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`,
-  `TMPDIR=/mnt/OS-oKqEXySb<repo>/tmp`.
+  `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`,
+  `TMPDIR=$HOME/ane-data/tmp`.
 - Primary: **bf16 B16×512** batched prefill wall.
 - Secondary: B16×128 (must not regress >3% vs tip-with-fusion-off or tip-default).
 
@@ -54,7 +54,7 @@ default-on as PARTIAL if gate-green and B16×512 ≤48.5 with clear body numbers
 - `omoe/backends/dg_swiglu.py` — default-on, build robustness, tile overrides.
 - `omoe/kernels/deepgemm_swiglu/**` and the derived `vendor/deep_gemm_omoe`
   patch set (headers / heuristics only; keep stock `site-packages` untouched).
-- `<home>` overlays **only if** you mirror the same
+- `$HOME/DeepGEMM-GLM52` overlays **only if** you mirror the same
   change into the tracked omoe patch (do not leave the engine depending on an
   untracked overlay).
 - `omoe/model.py` wiring only as needed for default-on / kill switch.

@@ -106,9 +106,9 @@ candidate, fusion, backend, quantization, threshold, or timing policy was tried.
 ### 5. Judge
 
 All commands used conda environment `sglang`, bf16, and
-`ANE_MODEL_DIR=/mnt/OS-oKqEXySb<repo>/models/Llama-3.1-8B-Instruct`
+`ANE_MODEL_DIR=$HOME/ane-data/models/Llama-3.1-8B-Instruct`
 on NVIDIA B200 sm_100 (physical GPU 0, UUID
-`GPU-30b619de-87f2-1862-0d07-a595da8fe417`).
+`sha256:890ef1fed11af01dd1de49ecdd317702924af4a6e14de76c43e735e4a3a90ea6`).
 
 Fresh graph-specific result:
 
@@ -153,7 +153,7 @@ python -m omoe.gate_llama 128
 python -m omoe.gate_llama 128 --negative-control
 python -m omoe.smoke
 python orchestrate/guard.py task/llama31-b200-cuda-graph-land-r3 \
-  --worktree <repo> \
+  --worktree $HOME/ane-llama31-b200-cuda-graph-land-r3 \
   --warnings-as-errors
 ```
 

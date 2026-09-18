@@ -51,7 +51,7 @@ floor. Existing lessons covered the observed mechanisms, so no new recipe or
 ### 2. Evidence
 
 The dispatch base was `dec378e2e4d065080a78ed5473d523e716dfbb11` on physical
-GPU 0, UUID `GPU-30b619de-87f2-1862-0d07-a595da8fe417`. The clean flag-off
+GPU 0, UUID `sha256:890ef1fed11af01dd1de49ecdd317702924af4a6e14de76c43e735e4a3a90ea6`. The clean flag-off
 baseline passed the faithful gate and negative control. Its literal samples
 were `24.396353, 24.372831, 24.347391, 24.188992, 24.345760 ms`, median
 `24.347391 ms` and span `0.207361 ms`.

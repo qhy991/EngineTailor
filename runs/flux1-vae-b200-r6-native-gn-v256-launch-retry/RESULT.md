@@ -28,7 +28,7 @@ summary: Foreign GPU3 compute violated the pre-Torch 120-sample admission, forci
 
 `STOP / BLOCKED`. The direct-NVML authority started before any task Torch or
 pynvml import and initially bound physical GPU3 to NVIDIA B200 UUID
-`GPU-3c8136ec-ae1f-f909-bf44-188e08276fe4`. Current, requested, and default
+`sha256:502f6d020798baca312d25d2c70e6bbe6c2931232e04e212b385bfb3417547ec`. Current, requested, and default
 power limits were each exactly `1,000,000 mW`; the initial clock mask was `0`,
 and the synthetic proof admitted only `0`, `GpuIdle`, `SwPowerCap`, or their
 union.

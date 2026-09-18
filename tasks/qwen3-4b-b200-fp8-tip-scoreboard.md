@@ -12,8 +12,8 @@
 - Hardware: idle B200 + `flock /tmp/ane-b200-gpu-$N.lock`;
   `nvidia-smi --query-compute-apps` before every wall A/B.
 - Env: `conda activate sglang`,
-  `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`,
-  `TMPDIR=/mnt/OS-oKqEXySb<repo>/tmp`.
+  `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`,
+  `TMPDIR=$HOME/ane-data/tmp`.
 
 ### Deliverables (SCOREBOARD — not a code WIN)
 1. Same-session medians (≥5, prefer 9):

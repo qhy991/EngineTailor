@@ -50,8 +50,8 @@ more than 1 ms and then qualified end to end.
 | Candidate HEAD | `1c3047b32d1e987ab4a28a309bdde3dce8aec188` |
 | Contract SHA-256 | `2aa3e49a476374e8a3e65fe7ddbbeaaa3a1c459e0903a7e26768289b7b749184` |
 | TASK SHA-256 | `50eed2af489df9622c2464da4c713ed1981ac68a11bb747c8504b7c3100af475` |
-| GPU lease | `CUDA_VISIBLE_DEVICES=0`; NVIDIA B200 physical UUID `GPU-30b619de-87f2-1862-0d07-a595da8fe417` |
-| Model root | `/mnt/OS-oKqEXySb<home>` |
+| GPU lease | `CUDA_VISIBLE_DEVICES=0`; NVIDIA B200 physical UUID `sha256:890ef1fed11af01dd1de49ecdd317702924af4a6e14de76c43e735e4a3a90ea6` |
+| Model root | `$HOME/models/flux1-vae` |
 | Config | resolved size 820 bytes; SHA-256 `ad6f0acb584ceb3d136d1e32b684dec65db24bffe9223df2bac0b45539d4e6b5` |
 | Weights | resolved size 167,666,902 bytes; SHA-256 `f5b59a26851551b67ae1fe58d32e76486e1e812def4696a4bea97f16604d40a3` |
 | Python / torch | Python 3.12.13; torch 2.11.0+cu130; torch CUDA 13.0 |
@@ -60,12 +60,12 @@ more than 1 ms and then qualified end to end.
 Installed candidate provenance was inspected without mutation:
 
 - cuDNN Frontend public SDPA source:
-  `<home>`,
+  `$HOME/miniconda3/envs/sglang/lib/python3.12/site-packages/cudnn/experimental/ops/sdpa.py`,
   SHA-256 `b99ab18c422dbcfa88b07a94cfb193f177700137d4366f3893736046e129809c`.
 - cuDNN Frontend distribution metadata SHA-256:
   `2dd9d7a25de295754ec154b95c2f835f87af18e6675fc36258e861eb877621b4`.
 - FlashAttention-4 capability interface:
-  `<home>`,
+  `$HOME/miniconda3/envs/sglang/lib/python3.12/site-packages/flash_attn/cute/interface.py`,
   SHA-256 `0026aeed0bf010f5895b43f181b95fde742098279ce6ff7354c1c18344ce244f`;
   distribution metadata SHA-256
   `25cd09a8b758d59279c4e0b651fd932eea6d6e65ff86246e4c4aaca139175621`.

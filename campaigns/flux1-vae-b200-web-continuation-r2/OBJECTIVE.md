@@ -17,7 +17,7 @@
 
 | Field | Value |
 |---|---|
-| Model | FLUX.1 AutoencoderKL decoder only; weights `/mnt/OS-oKqEXySb<home>` |
+| Model | FLUX.1 AutoencoderKL decoder only; weights `$HOME/models/flux1-vae` |
 | Hardware | 1x NVIDIA B200 sm_100 |
 | Engine | omoe `flux_vae` family at the audited predecessor integration tip |
 | Environment | pinned shared environment recorded by predecessor vendor receipts; no worker package mutation |

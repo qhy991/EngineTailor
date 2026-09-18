@@ -6,10 +6,10 @@ WIN. Long-context graph prefill improves by **1.25x at 2048** and **1.41x at 409
 
 ## Environment
 
-- Worktree: `<repo>`
+- Worktree: `$HOME/ane-qwen3-4b-b200-long-prefill-ttft`
 - Base SHA: `0239239e1087b5f7bf239d60a74a28d0757d2845`
 - Branch: `task/qwen3-4b-b200-long-prefill-ttft`
-- Model: `/mnt/OS-oKqEXySb/models/Qwen3-4B`
+- Model: `$DATA/models/Qwen3-4B`
 - GPU: NVIDIA B200, `sm_100`, 178 GiB
 - Python/Torch: Python 3.12.13, torch `2.11.0+cu130`
 
@@ -65,7 +65,7 @@ This removes both explicit additive mask materialization and KV `repeat_interlea
 
 Command shape: omoe-only matrix dry-run, `ANE_PROGRESS_BATCHES=1`, `ANE_PROGRESS_SHAPES=2048:64,4096:64`, `ANE_PREFILL_LENS=2048,4096`, repeats=3, warmup=3.
 
-Source: `/mnt/OS-oKqEXySb<repo>/tmp/ane-progress/20260714T180246Z/rows.json`.
+Source: `$HOME/ane-data/tmp/ane-progress/20260714T180246Z/rows.json`.
 
 | metric | shape | median | min | max | tok/s |
 |---|---|---:|---:|---:|---:|

@@ -103,7 +103,7 @@ The run used GPU 0 only, CUDA 13.0, Torch
 cuDNN.
 
 Every compile, disassembly, GPU, and model command held
-`/mnt/users/wangxiaojian/shared/thor-gpu.lock`, inode
+`$SHARED/shared/thor-gpu.lock`, inode
 `66305:31487090`, owned by UID/GID 1000. `nvidia-smi pmon` showed no foreign
 compute process before the board, final gate, or control. The image, venv,
 overlays, checkpoint, Wall-X checkout, site-packages, and staged CUTLASS tree

@@ -354,12 +354,12 @@ itself is not called saturation.
 - task base/current measured head:
   `e7a8ca34b14945fb9cefb1927792394acb98f47b`
 - leased device: `CUDA_VISIBLE_DEVICES=0`, NVIDIA B200 sm_100,
-  UUID `GPU-30b619de-87f2-1862-0d07-a595da8fe417`
+  UUID `sha256:890ef1fed11af01dd1de49ecdd317702924af4a6e14de76c43e735e4a3a90ea6`
 - Python 3.12.13; PyTorch 2.11.0+cu130; CUDA 13.0
 - FlashInfer 0.6.12; DeepGEMM 0.1.4; Triton 3.6.0;
   sgl-kernel 0.4.4; SGLang 0.5.15
 - model:
-  `/mnt/OS-oKqEXySb<repo>/models/Llama-3.1-8B-Instruct`
+  `$HOME/ane-data/models/Llama-3.1-8B-Instruct`
 - board load average start: 40.74/41.24/42.08; end:
   41.35/41.45/42.02
 - no package install/upgrade, stock site-package mutation, product edit,

@@ -2,7 +2,7 @@
 
 | Target | Value |
 |---|---|
-| Model | FLUX.1 AutoencoderKL **decoder only**; weights `/mnt/OS-oKqEXySb<home>` (ModelScope `AI-ModelScope/FLUX.1-dev` `vae/`, safetensors sha256 `f5b59a26…`) |
+| Model | FLUX.1 AutoencoderKL **decoder only**; weights `$HOME/models/flux1-vae` (ModelScope `AI-ModelScope/FLUX.1-dev` `vae/`, safetensors sha256 `f5b59a26…`) |
 | Hardware | 1x NVIDIA B200 sm_100 |
 | Engine | omoe `flux_vae` family (`runs/flux1-vae-b200-bringup`, WIN 2026-08-04) |
 | Env | conda `sglang` + `diffusers==0.39.0` |

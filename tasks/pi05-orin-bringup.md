@@ -16,8 +16,8 @@ precision: bf16
 **Slug:** `pi05-orin-bringup`
 **Role:** new-target bring-up (VLA), not a Qwen tip kernel win
 **Hardware:** 1× NVIDIA Jetson Orin (sm_87)
-**Model:** `<external-source>`
-**Engine:** `<external-source>`
+**Model:** `$HOME/Projects/models/pi05_libero_base`
+**Engine:** `$HOME/Projects/users/<user>/mizar-robo`
 **Env:** `.venv-gr00t` + SigLIP patch under site-packages transformers
 
 ---

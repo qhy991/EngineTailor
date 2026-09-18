@@ -42,12 +42,12 @@ This task does not re-derive the median — the r3 measurement authority
 - `HEAD == .task-base == 1e497ab21b1f64cd4f4112d7708c5540aecccade` ✓
 - tracked tree clean: `git status --porcelain=v1 --untracked-files=no` empty; `git diff --quiet`; `git diff --cached --quiet` ✓
 - `.gpu-lease` present (=`2`); `CUDA_VISIBLE_DEVICES == 2` ✓
-- physical GPU 2 = UUID `GPU-df8b1d78-b06c-39a2-54f0-66b9fabf3a99`, PCI `00000000:07:00.0`, `NVIDIA B200` ✓
-- `ANE_MODEL_DIR=<home>`: `config.json` + `diffusion_pytorch_model.safetensors` present, weights sha256 `f5b59a26851551b67ae1fe58d32e76486e1e812def4696a4bea97f16604d40a3` ✓
+- physical GPU 2 = UUID `sha256:d0a89d1d2fd60765346f5e7292a0e2fed591703fb9ff324ffe7c1b40df95fda7`, PCI `00000000:07:00.0`, `NVIDIA B200` ✓
+- `ANE_MODEL_DIR=$HOME/models/flux1-dev-r2/vae`: `config.json` + `diffusion_pytorch_model.safetensors` present, weights sha256 `f5b59a26851551b67ae1fe58d32e76486e1e812def4696a4bea97f16604d40a3` ✓
 
 ## 2. Environment origin + smoke
 
-- `RUNTIME_PYTHON=<home>`: python 3.12.3, **torch 2.11.0+cu130, torch.version.cuda 13.0, triton 3.6.0, diffusers 0.39.0** ✓ (intake lists python 3.12.13; box is 3.12.3 — recorded, not a step-2 gate).
+- `RUNTIME_PYTHON=$HOME/.venvs/omoe-flux-r2-runtime/bin/python`: python 3.12.3, **torch 2.11.0+cu130, torch.version.cuda 13.0, triton 3.6.0, diffusers 0.39.0** ✓ (intake lists python 3.12.13; box is 3.12.3 — recorded, not a step-2 gate).
 - `omoe` resolves inside the worktree: `omoe/__init__.py` under the worktree root ✓
 - `python -m omoe.smoke` → **SMOKE PASS** ✓
 - `nsys --version` → **NVIDIA Nsight Systems 2025.6.3.541-256337736014v0**

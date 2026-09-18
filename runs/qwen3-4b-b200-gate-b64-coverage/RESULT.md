@@ -9,7 +9,7 @@ stage stays green (the blind spot, demonstrated and closed). Deliverable is an
 **infrastructure edit to `omoe/gate.py`** — see the guard note at the end.
 
 Env: conda `sglang`, B200 sm_100, `CUDA_VISIBLE_DEVICES=1`, `ANE_MODEL_DIR=
-/mnt/OS-oKqEXySb/models/Qwen3-4B`; every GPU run under `flock
+$DATA/models/Qwen3-4B`; every GPU run under `flock
 /tmp/ane-b200-gpu-1.lock`. torch 2.11.0+cu130, sgl_kernel + flashinfer present,
 so the default shipping decode config is `qk=sgl-fused, rope=flashinfer`.
 

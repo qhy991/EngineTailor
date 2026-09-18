@@ -48,12 +48,12 @@ decode table.
 - All target/benchmark/metric/gate values taken verbatim from `.task-contract.json`
   (no legacy-contract warnings; `warnings: []`).
 - **Environment deviation (recorded per directive).** The dispatch-mandated
-  `TMPDIR=/mnt/OS-oKqEXySb/.../ane-data/tmp` sits on a mount that is **100% full of
+  `TMPDIR=$DATA/.../ane-data/tmp` sits on a mount that is **100% full of
   other projects' data** (sol-execbench 160G, AKW-Exp 31G, sglang-exp 19G, … — not
   this worker's to delete) and free space fluctuates to 0 MB as other writers hit
   it, causing ENOSPC on torch's inductor PCH, the nvcc build, and even the
   harness's stdout capture. Root disk (`/dev/vda4`) has ~54 G free. This worker's
-  scratch was redirected to root (`TMPDIR=<repo>`,
+  scratch was redirected to root (`TMPDIR=$HOME/ane-rope-store-tmp`,
   `TORCHINDUCTOR_CACHE_DIR`/`TRITON_CACHE_DIR` on root) via
   `runs/qwen3-b200-ne-rope-store-standalone/env.sh`. The **pinned conda env,
   `ANE_MODEL_DIR`, and the GPU lease (`CUDA_VISIBLE_DEVICES=0`) are UNTOUCHED**; no

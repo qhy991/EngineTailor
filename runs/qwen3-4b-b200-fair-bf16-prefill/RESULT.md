@@ -17,7 +17,7 @@ I did not change the reference oracle (`forward` / `_attn`) or any code path.
 ## Environment
 
 - Env: `conda activate sglang`
-- Model: `/mnt/OS-oKqEXySb/models/Qwen3-4B`
+- Model: `$DATA/models/Qwen3-4B`
 - GPU: NVIDIA B200, `sm_100`, 178 GiB
 - Torch: `2.11.0+cu130`
 - Lock discipline: GPU commands run under `flock /tmp/ane-b200-gpu-0.lock`

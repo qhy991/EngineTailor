@@ -14,8 +14,8 @@
 - Hardware: **GPU pin `CUDA_VISIBLE_DEVICES=1`**,
   `flock /tmp/ane-b200-gpu-1.lock`. Verify idle before every wall A/B.
 - Env: `conda activate sglang`,
-  `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`,
-  `TMPDIR=/mnt/OS-oKqEXySb<repo>/tmp`.
+  `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`,
+  `TMPDIR=$HOME/ane-data/tmp`.
 - Board: B=1 fp8 graph PP@4k/8k (`ANE_PREFILL_GEMM=fp8`). Cell 2 OPEN.
 - Tip denom: **23.67 / 52.95** ms. B32 measured fuse-ON ≈ **21.8 / 49.1** vs
   same-session OFF ≈ **23.0 / 51.7**.

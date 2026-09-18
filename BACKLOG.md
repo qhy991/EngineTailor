@@ -123,7 +123,7 @@ registered K3 SiTU faithful gate plus convicted negative control, limited to
 local operator correctness and ABI reachability. Sources:
 `campaigns/templates/OBJECTIVE.kimi-k3-b200-sglang-situ-v2.md`,
 `tasks/kimi-k3-situ-p0-abi-capture.md`, and
-`<home>`.
+`$HOME/kimi-k3-kernel-lab/target/target.json`.
 
 **FLUX-VAE-WEB-CONT-R2-P0-SELECTOR-QUALIFICATION — owner-authorized exact-tip
 selector-evidence recovery (cell 16). ELIGIBLE 2026-08-08.** The predecessor
@@ -288,7 +288,7 @@ folding qualifies only if its leaf alone clears `B`; an upsampler portfolio
 qualifies only if its conservative measured closure-minus-candidate saving
 clears `B` with a distinct executing backend. Sources:
 `runs/flux1-vae-b200-web-up2-tip-requal/RESULT.md`,
-`<home>`,
+`$HOME/vae-bakeoff-aligned-20260806.md`,
 `targets/flux1-vae-b200/ecosystem/intake.web-continuation-p2-20260806.json`,
 and
 `campaigns/flux1-vae-b200-web-continuation/manager-evidence/phase1-third-stop-post-up2-replan-20260806.md`.
@@ -658,7 +658,7 @@ ELIGIBLE with that immutable path pin; this is not a performance respawn.
 
 **P0 — Pi05 Orin Phase-0 bring-up (cell 10).** **ELIGIBLE 2026-07-23.**
 Load + timed B=1 e2e baseline on Jetson Orin via mizar-robo. Weights:
-`<external-source>`. Spec:
+`$HOME/Projects/models/pi05_libero_base`. Spec:
 `tasks/pi05-orin-bringup.md`. Headroom citation: Orin tip ~416–432 ms vs
 theoretical ~78 ms (`docs` in mizar-robo2 optimizations). WIN stretch =
 within 10% of Config E 432.13 ms.

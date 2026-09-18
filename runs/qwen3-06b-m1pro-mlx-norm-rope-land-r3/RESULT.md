@@ -62,7 +62,7 @@ performance `WIN`; no latency claim or next-candidate recommendation is made.
   and at most two full positive gates.
 
 The immutable venv
-`<workdir>/.venv` was used with
+`$HOME/Documents/Infinity/Agent4Kernel/SoundMind/.venv` was used with
 `ANE_MODEL_DIR=Qwen/Qwen3-0.6B`, `TMPDIR=/tmp/ane-mlx`, and the shared Metal
 lock. No package was installed, removed, or upgraded; stock site-packages were
 not modified. No CUDA vendor probe was run.

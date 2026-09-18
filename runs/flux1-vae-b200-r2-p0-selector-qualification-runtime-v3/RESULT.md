@@ -38,7 +38,7 @@ commands matching the two forbidden external-driver predicates. This is a
 terminal contamination event under the zero-retry contract.
 
 Physical GPU 3 itself was idle at that receipt: UUID
-`GPU-705cc39e-af1d-c4c0-d97d-4155237646af`, 4 MiB reported used, 0% utilization,
+`sha256:d52a8965cb16039f8981cf945b49554622a612cc970f45f5f5b3945109d1921b`, 4 MiB reported used, 0% utilization,
 and no compute application. That does not cure the independent global command
 predicate failure. I did not wait for the processes to disappear, rerun the
 receipt, start the CUDA preflight, run a gate, collect timing, or invoke the
@@ -81,7 +81,7 @@ and no source or default change.
 | Task / contract SHA-256 | `82f08b28d64fb4384aec3a51a881b8b2d24e5c9fd7571d6e56cd94f6a3aa1f20` / `1c1c4e3eda6207e5afa4dfec8ea4c84fd90375232c591d9dc036a3ce107aa085` |
 | Direction / intake SHA-256 | `ffe9b6c772ce22c39d7ca7cc009f46c7d299a30b71e4f6716a7671afd027a761` / `af88f62f1899309fbccd4f198fb1e8411e9c07d2fe93c6517a5b2d726500b807` |
 | Resource closure → worker start | `2026-08-09T03:57:12Z` → `2026-08-09T03:59:19Z`, 127 seconds (limit 300) |
-| Lease | physical GPU 3, UUID `GPU-705cc39e-af1d-c4c0-d97d-4155237646af` |
+| Lease | physical GPU 3, UUID `sha256:d52a8965cb16039f8981cf945b49554622a612cc970f45f5f5b3945109d1921b` |
 | Model config / weights SHA-256 | `ad6f0acb584ceb3d136d1e32b684dec65db24bffe9223df2bac0b45539d4e6b5` / `f5b59a26851551b67ae1fe58d32e76486e1e812def4696a4bea97f16604d40a3` |
 | Task-start process receipt | `evidence/process-task-start.json` |
 | Complete failure receipt | `evidence/qualification.json` |
@@ -109,7 +109,7 @@ already sufficient to trip the exact predicates.
 | Static source, control, model, and git audit | PASS |
 
 The final smoke was attempted once with the prescribed foreground `pipefail`
-and `tee` shape. The command resolved `<home>`
+and `tee` shape. The command resolved `$HOME/.local/bin/python`
 instead of the required venv interpreter, loaded user-local Torch, failed its
 imports, and emitted no `SMOKE PASS`. TASK.md forbids a smoke retry and forbids
 continuing to the focused tests after a failed smoke, so neither was attempted
@@ -141,7 +141,7 @@ default, campaign file, or shared ledger changed. No commit was created:
 `.task-base == HEAD == campaign ref`, commits after base are zero, and tracked
 and staged diffs are empty. All 16 manager-provided copies were hash-bound in
 the evidence and removed before handoff; their canonical sources remain in
-`<repo>`. The retained task artifacts are the
+`$HOME/Agents-Native-Engine`. The retained task artifacts are the
 uncommitted root result and current-run evidence under `runs/**`.
 
 TASK-DONE flux1-vae-b200-r2-p0-selector-qualification-runtime-v3

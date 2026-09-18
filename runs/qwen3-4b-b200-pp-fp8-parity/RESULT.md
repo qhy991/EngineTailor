@@ -23,8 +23,8 @@ q/o/gate_up/down path when `ANE_PREFILL_GEMM=fp8|auto`; short `auto` keeps bf16.
 Environment:
 
 ```text
-ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B
-TMPDIR=/mnt/OS-oKqEXySb<repo>/tmp
+ANE_MODEL_DIR=$DATA/models/Qwen3-4B
+TMPDIR=$HOME/ane-data/tmp
 conda env: sglang
 GPU: NVIDIA B200, torch 2.11.0+cu130, SGLang 0.5.15
 ```

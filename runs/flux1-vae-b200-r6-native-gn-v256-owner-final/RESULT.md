@@ -28,7 +28,7 @@ summary: An unrelated Nsight Compute workload entered leased GPU3 after clean ad
 
 `STOP / BLOCKED`. The direct-NVML watchdog started before any task Torch or
 pynvml import and bound physical GPU3 to NVIDIA B200 UUID
-`GPU-3c8136ec-ae1f-f909-bf44-188e08276fe4`. Current, requested, and default
+`sha256:502f6d020798baca312d25d2c70e6bbe6c2931232e04e212b385bfb3417547ec`. Current, requested, and default
 power limits were each exactly `1,000,000 mW`. Its synthetic mask proof admitted
 only none, `GpuIdle`, `SwPowerCap`, or their union and rejected every specified
 hardware/thermal/power-brake/application/user/sync/unknown class.

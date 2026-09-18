@@ -103,7 +103,7 @@ unavailable. `metric_before` and `metric_after` are intentionally blank.
 | Torch / CUDA | `2.9.0a0+50eac811a6.nv25.09` / `13.0` |
 | GPU / lease | NVIDIA Thor, SM110 `(11,0)`, BF16 supported, `CUDA_VISIBLE_DEVICES=0` |
 | GPU memory | `131881119744` bytes |
-| shared lock | `/mnt/users/wangxiaojian/shared/thor-gpu.lock`, device `66305`, inode `31487090` |
+| shared lock | `$SHARED/shared/thor-gpu.lock`, device `66305`, inode `31487090` |
 | campaign lease lock | `/tmp/ane-b200-gpu-0.lock`, device `66305`, inode `3145742` |
 | GPU process census | no compute or graphics process before the faithful gate |
 | workload | B=1, `face_view` + `right_wrist_view`, 448x448, H=32, D=26, ten flow steps, BF16 |
@@ -113,8 +113,8 @@ All Docker-inspected mounts and access modes were:
 | Source | Destination | Mode |
 |---|---|---|
 | `/lib/aarch64-linux-gnu/libutempter.so.0` | `/lib/aarch64-linux-gnu/libutempter.so.0` | read-only |
-| `<external-source>` | `/mnt` | read-write |
-| `<external-source>` | `<external-source>` | read-write |
+| `$HOME/Projects` | `/mnt` | read-write |
+| `$HOME/Projects` | `$HOME/Projects` | read-write |
 | overlay `qwen_vl_utils-0.0.11.dist-info` | `/usr/local/lib/python3.12/dist-packages/qwen_vl_utils-0.0.11.dist-info` | read-only |
 | `/lib/aarch64-linux-gnu/libevent_core-2.1.so.7` | `/lib/aarch64-linux-gnu/libevent_core-2.1.so.7` | read-only |
 | overlay `qwen_vl_utils` | `/usr/local/lib/python3.12/dist-packages/qwen_vl_utils` | read-only |

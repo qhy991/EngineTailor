@@ -86,7 +86,7 @@ top-1 ≥98% vs the bf16 reference oracle (`gate`), re-verified independently.
 
 **SGLang 0.5.15** (`ane-anchors` env; requires `ninja` on `PATH` for flashinfer JIT):
 ```bash
-export PATH=<home>:$PATH
+export PATH=$HOME/miniconda3/envs/ane-anchors/bin:$PATH
 python measure_sglang.py --model <Qwen3-4B> --batch {1,64} --input-len 64 --output-len 256
 ```
 Reports "Prefill latency" and "Decode median latency" (its own one-batch harness).
@@ -169,7 +169,7 @@ python -m omoe.bench_matrix --batch 1,16,64 --shape 64:256,2048:64 --prefill-len
 scripts/bench_progress.sh --matrix
 
 # anchors (ane-anchors) — ninja must be on PATH
-export PATH=<home>:$PATH
+export PATH=$HOME/miniconda3/envs/ane-anchors/bin:$PATH
 python -m sglang.benchmark.one_batch --model-path <Qwen3-4B> --batch-size 1 \
   --input-len 64 --output-len 256 --dtype bfloat16 --mem-fraction-static 0.5
 python measure_sglang.py --model <Qwen3-4B> --batch 1 --input-len 64 --output-len 256

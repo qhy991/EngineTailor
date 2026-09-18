@@ -165,7 +165,7 @@ or imply full-model quality/throughput on this host. A performance direction
 opens only after cited real prefill/decode workload rows are frozen and a
 synchronized upstream baseline exists. Authority:
 `campaigns/templates/OBJECTIVE.kimi-k3-b200-sglang-situ-v2.md` and
-`<home>`.
+`$HOME/kimi-k3-kernel-lab/target/target.json`.
 
 **Cell 16 — OPEN (owner-directed 2026-08-04).** The active manager Goal opens
 exactly the FLUX.1 AutoencoderKL decoder-only BF16 B=1 fixed-shape 1024px cell

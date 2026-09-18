@@ -2,7 +2,7 @@
 
 **Slug:** `qwen3-4b-b200-tg-weight-only-probe`
 **Date:** 2026-07-23 · **Box:** NVIDIA B200 (sm_100) · **Env:** conda `sglang`
-**Base:** `cc9ff8f` · **Model:** `/mnt/OS-oKqEXySb/models/Qwen3-4B` · TP=1 · B=1
+**Base:** `cc9ff8f` · **Model:** `$DATA/models/Qwen3-4B` · TP=1 · B=1
 **Type:** PROBE-first (IMPLEMENT only if projected ≥0.15 ms/step **and** a real
 kernel path is gate-green; else STOP with ceiling).
 

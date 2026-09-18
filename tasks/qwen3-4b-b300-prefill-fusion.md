@@ -99,7 +99,7 @@ When done (metric hit or floor shown):
 
 ## 8. Environment
 - B300 sm_103, CUDA on. torch/safetensors/tokenizers/flashinfer installed. Weights cached.
-- Run in conda env `ane` (`<home>`), or `conda activate ane`.
+- Run in conda env `ane` (`$HOME/miniconda3/envs/ane/bin/python`), or `conda activate ane`.
 - Anything loading the model = ~1-3 min/run. Run in FOREGROUND and WAIT.
 - Run all commands from this repo root; the module is `mini_engine`.
 - A separate parallel worker owns the decode/quant path — keep your edits to the

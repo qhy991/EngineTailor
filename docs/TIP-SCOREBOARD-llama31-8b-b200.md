@@ -4,8 +4,8 @@
 `NousResearch/Meta-Llama-3.1-8B-Instruct` mirror because the official repo is
 gated 401 with no `HF_TOKEN` on this box; official shard-hash equivalence was
 not independently established).
-**Path on disk:** `/mnt/OS-oKqEXySb<repo>/models/Llama-3.1-8B-Instruct`
-(the canonical `/mnt/OS-oKqEXySb/models/` is root-owned / not writable).
+**Path on disk:** `$HOME/ane-data/models/Llama-3.1-8B-Instruct`
+(the canonical `$DATA/models/` is root-owned / not writable).
 **HW:** NVIDIA B200, sm_100, 178 GiB. **Weights:** BF16; the current omoe
 serving policy selectively uses block-scaled FP8 for decode `gate_up,down`,
 while SGLang is BF16. **Batch:** B=1 for PP/TG; capacity/concurrency 16 for
@@ -111,7 +111,7 @@ supersedes it. Artifacts:
 ## Fresh same-day parity closure
 
 The post-graph campaign reran omoe and SGLang 0.5.15 sequentially on physical
-GPU1 (`GPU-5b9be10b-5bfc-b658-9b31-f7ae8516dc54`). Every accepted wall,
+GPU1 (`sha256:2e6b38ab064dc71498f6c23737ea4783d292d59f717055f015b6ac4b643945b0`). Every accepted wall,
 trace, anchor, gate, and control record had empty pre/post compute-app lists,
 zero foreign-PID events, and return code zero.
 
@@ -180,7 +180,7 @@ CLOSED-PARITY (2026-07-23)**.
 non-GEMM bundle WIN. The exact OpenAI HTTP workload is capacity/concurrency
 16, duration 20 s, max tokens 128, temperature 0, and distinct prompts.
 Fresh omoe and SGLang servers ran sequentially on B200
-`GPU-30b619de-87f2-1862-0d07-a595da8fe417`; each passed accuracy, discarded
+`sha256:890ef1fed11af01dd1de49ecdd317702924af4a6e14de76c43e735e4a3a90ea6`; each passed accuracy, discarded
 three warmups, retained five literal JSON clients, shut down cleanly, and
 returned the GPU idle. The first whole board was preserved as invalid because
 omoe spanned 6.0505%; its one allowed whole-board retry produced the valid
@@ -286,7 +286,7 @@ structure after attention+RoPE+overlap wins). Reproduction:
 
 **Tip requal status:** a fresh B=1 `gate_llama` + exact c16 board on *current*
 `main` tip still needs an exclusive B200 with
-`/mnt/OS-oKqEXySb/.../Llama-3.1-8B-Instruct`. Runbook:
+`$DATA/.../Llama-3.1-8B-Instruct`. Runbook:
 `scripts/llama31_b200_tip_requal.sh`. Until that lands, LS9 remains the
 citable c16 authority (do **not** prefer the pre-structural 1526.6 row below).
 
@@ -336,9 +336,9 @@ parity-clean.
 ## Reproduce
 
 ```bash
-export ANE_MODEL_DIR=/mnt/OS-oKqEXySb<repo>/models/Llama-3.1-8B-Instruct
+export ANE_MODEL_DIR=$HOME/ane-data/models/Llama-3.1-8B-Instruct
 export ANE_MODEL_REPO=meta-llama/Llama-3.1-8B-Instruct
-export TMPDIR=/mnt/OS-oKqEXySb<repo>/tmp
+export TMPDIR=$HOME/ane-data/tmp
 conda activate sglang
 
 python -m omoe.gate_llama_hf 128                  # oracle + candidate vs HF

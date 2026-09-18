@@ -12,7 +12,7 @@
 #
 #   # Prefer the installer (auto-detects GPU, puts TMPDIR/cache under --prefix):
 #   scripts/install_substrate.sh --target b200 \
-#     --prefix /mnt/OS-oKqEXySb<home>
+#     --prefix $HOME
 #
 #   # Or manual:
 #   conda env create -f environment-b200.yml   # or: conda create -n ane python=3.12

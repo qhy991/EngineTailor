@@ -31,8 +31,8 @@ integration_policy: owner_review
 **Hardware lease:** exactly one NVIDIA B200 (`CUDA_VISIBLE_DEVICES` from dispatch)
 **Weights:** `$ANE_MODEL_DIR`
 **Exact weight revision:** `b7dc23a82dbf70a65859c9fdd596703234597028`
-**Official Wall-X source (read-only):** `<home>`, commit `6764e8f`
-**Pinned environment:** `/mnt/OS-oKqEXySb<home>`
+**Official Wall-X source (read-only):** `$HOME/walloss/wall-x`, commit `6764e8f`
+**Pinned environment:** `$HOME/walloss/conda-envs/wallx`
 
 This is a bootstrap exception to the v2 dispatcher: `omoe.gate_walloss` cannot
 already be registered before the new model family exists. Treat the declared
@@ -141,7 +141,7 @@ You may add a narrowly named candidate op under `omoe/ops/walloss_*.py` or
 `omoe/ops/walloss_*.cu` only if a measured stretch candidate needs it; document
 the extra path in RESULT. Do not edit:
 
-- `<home>`;
+- `$HOME/walloss/wall-x`;
 - checkpoint files;
 - existing Qwen/Llama/Pi05 oracle, gate, bench, or loader semantics;
 - stock environment/site-packages;

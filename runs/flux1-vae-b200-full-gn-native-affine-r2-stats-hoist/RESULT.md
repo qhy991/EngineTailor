@@ -73,7 +73,7 @@ event, no query error, and exactly one disallowed throttle sample:
 
 - sample: `86`, UTC `2026-08-18T14:20:19.680Z`;
 - GPU: physical `2`, UUID
-  `GPU-9d96797d-f0d7-fe86-def6-74b324b3690f`, NVIDIA B200;
+  `sha256:6069c548e731b045ba01a5dfdc3e2ce94e2093aa679861ff24f9cfe0afd575eb`, NVIDIA B200;
 - compute process: only the task-descendant runtime PID;
 - clock-event mask: `4` (`SwPowerCap`);
 - utilization: `100%`; power: `510780 mW`; temperature: `53 C`;

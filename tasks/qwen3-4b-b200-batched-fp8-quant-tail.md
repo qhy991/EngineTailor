@@ -21,15 +21,15 @@ UE8M0 scale** (or equivalent) to remove independent pack/quant; secondary
 SwiGLU→down / norm→QKV epilogue only if profile still shows ≥5%.
 
 Read:
-- `<repo>/runs/qwen3-4b-b200-fp8-quant-fuse/RESULT.md` (B27)
-- `<repo>/runs/qwen3-4b-b200-frontier-20260723/fp8_quant_tail_summary.json`
-- `<repo>/runs/qwen3-4b-b200-frontier-20260723/FRONTIER.md`
+- `$HOME/Agents-Native-Engine/runs/qwen3-4b-b200-fp8-quant-fuse/RESULT.md` (B27)
+- `$HOME/Agents-Native-Engine/runs/qwen3-4b-b200-frontier-20260723/fp8_quant_tail_summary.json`
+- `$HOME/Agents-Native-Engine/runs/qwen3-4b-b200-frontier-20260723/FRONTIER.md`
 - `docs/library-source-fusion.md` + DeepGEMM scale contract notes
 
 ## 1. Target
 
 - Primary: fp8 `forward_prefill_batched` B16×512 and B64×128 wall ms
-- `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`, B200 exclusive
+- `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`, B200 exclusive
 - Out of scope: FA4/cuDNN swap; B=1 TG; HTTP serve; lowering gate bar;
   generic GEMM tile/2-SM/PDL re-tunes already STOP’d
 

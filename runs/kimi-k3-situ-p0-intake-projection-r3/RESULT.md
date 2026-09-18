@@ -81,12 +81,12 @@ measured.
   index were clean. Dispatch had materialized only the three allowed paths as
   untracked bytes, and the mandated receipt-source restore was still performed.
 - The leased provider was physical GPU 0, UUID
-  `GPU-30b619de-87f2-1862-0d07-a595da8fe417`, NVIDIA B200 sm_100 with driver
+  `sha256:890ef1fed11af01dd1de49ecdd317702924af4a6e14de76c43e735e4a3a90ea6`, NVIDIA B200 sm_100 with driver
   `610.43.02`; `CUDA_VISIBLE_DEVICES=0` throughout GPU work.
-- Runtime was `<home>`, Python
+- Runtime was `$HOME/.venvs/omoe-flux-r2-runtime/bin/python`, Python
   3.12.3, PyTorch `2.11.0+cu130` at git revision
   `70d99e998b4955e0049d13a98d77ae1b14db1f45`, CUDA 13.0. Pinned SGLang
-  imported from `<home>` and its clean
+  imported from `$HOME/sglang-kimi-k3-pinned/python` and its clean
   repository was exactly
   `8d050dd880b8d176d6fa374f8663b6ee4560dc42`; DeepGEMM `0.1.4.post1` and
   sgl-kernel `0.4.4` imported from the immutable dependency store.

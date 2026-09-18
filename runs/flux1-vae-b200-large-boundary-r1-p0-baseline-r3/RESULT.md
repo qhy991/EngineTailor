@@ -78,14 +78,14 @@ itself was satisfied.
 - Dispatch/base/HEAD commit:
   `1e497ab21b1f64cd4f4112d7708c5540aecccade`
 - GPU lease: physical GPU index `2` only
-- GPU UUID: `GPU-9d96797d-f0d7-fe86-def6-74b324b3690f`
+- GPU UUID: `sha256:6069c548e731b045ba01a5dfdc3e2ce94e2093aa679861ff24f9cfe0afd575eb`
 - GPU: `NVIDIA B200`, compute capability `sm_100`
 - Driver: `610.43.02`
-- Python environment: `<home>`
+- Python environment: `$HOME/.venvs/omoe-flux-r2-runtime`
 - Torch: `2.11.0+cu130`
 - Torch CUDA: `13.0`
 - Diffusers: `0.39.0`
-- Model directory: `<home>`
+- Model directory: `$HOME/models/flux1-dev-r2/vae`
 - Weights SHA256:
   `f5b59a26851551b67ae1fe58d32e76486e1e812def4696a4bea97f16604d40a3`
 - Config SHA256:
@@ -101,10 +101,10 @@ Common environment applied to every frozen command:
 
 ```bash
 unset ANE_MODEL_DIR ANE_MODEL_REPO ANE_CONDA_ENV
-export ANE_MODEL_DIR=<home>
+export ANE_MODEL_DIR=$HOME/models/flux1-dev-r2/vae
 export TMPDIR=/tmp/ane-flux-large-boundary
 export CUDA_VISIBLE_DEVICES=2
-source <home>
+source $HOME/.venvs/omoe-flux-r2-runtime/bin/activate
 ```
 
 Configured selector tuple for faithful gate and benchmark:
@@ -133,7 +133,7 @@ both selected recipe schemas validated.
 ### Faithful configured gate
 
 ```bash
-ANE_FLUX_VAE_CUDAGRAPH=0 ANE_FLUX_VAE_GN_LAUNCH_TUNE=0 ANE_FLUX_VAE_NATIVE_AFFINE_SILU=0 ANE_FLUX_VAE_UP3=1 ANE_FLUX_VAE_UP2_GN=1 ANE_FLUX_VAE_UPSAMPLE_CONVTRANSPOSE=1 ANE_FLUX_VAE_MID_ATTN=1 <home> -m omoe.gate_flux_vae
+ANE_FLUX_VAE_CUDAGRAPH=0 ANE_FLUX_VAE_GN_LAUNCH_TUNE=0 ANE_FLUX_VAE_NATIVE_AFFINE_SILU=0 ANE_FLUX_VAE_UP3=1 ANE_FLUX_VAE_UP2_GN=1 ANE_FLUX_VAE_UPSAMPLE_CONVTRANSPOSE=1 ANE_FLUX_VAE_MID_ATTN=1 $HOME/.venvs/omoe-flux-r2-runtime/bin/python -m omoe.gate_flux_vae
 ```
 
 Outcome: `GATE PASS`.
@@ -150,7 +150,7 @@ Outcome: `GATE PASS`.
 ### Negative control
 
 ```bash
-ANE_FLUX_VAE_CUDAGRAPH=0 ANE_FLUX_VAE_GN_LAUNCH_TUNE=0 ANE_FLUX_VAE_NATIVE_AFFINE_SILU=0 ANE_FLUX_VAE_UP3=1 ANE_FLUX_VAE_UP2_GN=1 ANE_FLUX_VAE_UPSAMPLE_CONVTRANSPOSE=1 ANE_FLUX_VAE_MID_ATTN=1 <home> -m omoe.gate_flux_vae --negative-control
+ANE_FLUX_VAE_CUDAGRAPH=0 ANE_FLUX_VAE_GN_LAUNCH_TUNE=0 ANE_FLUX_VAE_NATIVE_AFFINE_SILU=0 ANE_FLUX_VAE_UP3=1 ANE_FLUX_VAE_UP2_GN=1 ANE_FLUX_VAE_UPSAMPLE_CONVTRANSPOSE=1 ANE_FLUX_VAE_MID_ATTN=1 $HOME/.venvs/omoe-flux-r2-runtime/bin/python -m omoe.gate_flux_vae --negative-control
 ```
 
 Outcome: `CONTROL PASS`.
@@ -162,7 +162,7 @@ Outcome: `CONTROL PASS`.
 ### Explicit accepted-UP3 rollback
 
 ```bash
-ANE_FLUX_VAE_CUDAGRAPH=0 ANE_FLUX_VAE_GN_LAUNCH_TUNE=0 ANE_FLUX_VAE_NATIVE_AFFINE_SILU=0 ANE_FLUX_VAE_UP3=0 ANE_FLUX_VAE_UP2_GN=1 ANE_FLUX_VAE_UPSAMPLE_CONVTRANSPOSE=1 ANE_FLUX_VAE_MID_ATTN=1 <home> -m omoe.gate_flux_vae
+ANE_FLUX_VAE_CUDAGRAPH=0 ANE_FLUX_VAE_GN_LAUNCH_TUNE=0 ANE_FLUX_VAE_NATIVE_AFFINE_SILU=0 ANE_FLUX_VAE_UP3=0 ANE_FLUX_VAE_UP2_GN=1 ANE_FLUX_VAE_UPSAMPLE_CONVTRANSPOSE=1 ANE_FLUX_VAE_MID_ATTN=1 $HOME/.venvs/omoe-flux-r2-runtime/bin/python -m omoe.gate_flux_vae
 ```
 
 Outcome: `GATE PASS`.
@@ -174,7 +174,7 @@ Outcome: `GATE PASS`.
 ### Exact benchmark
 
 ```bash
-ANE_FLUX_VAE_CUDAGRAPH=0 ANE_FLUX_VAE_GN_LAUNCH_TUNE=0 ANE_FLUX_VAE_NATIVE_AFFINE_SILU=0 ANE_FLUX_VAE_UP3=1 ANE_FLUX_VAE_UP2_GN=1 ANE_FLUX_VAE_UPSAMPLE_CONVTRANSPOSE=1 ANE_FLUX_VAE_MID_ATTN=1 <home> -m omoe.bench_flux_vae --res 1024 --repeats 5 --path candidate --variant compile
+ANE_FLUX_VAE_CUDAGRAPH=0 ANE_FLUX_VAE_GN_LAUNCH_TUNE=0 ANE_FLUX_VAE_NATIVE_AFFINE_SILU=0 ANE_FLUX_VAE_UP3=1 ANE_FLUX_VAE_UP2_GN=1 ANE_FLUX_VAE_UPSAMPLE_CONVTRANSPOSE=1 ANE_FLUX_VAE_MID_ATTN=1 $HOME/.venvs/omoe-flux-r2-runtime/bin/python -m omoe.bench_flux_vae --res 1024 --repeats 5 --path candidate --variant compile
 ```
 
 All retained CUDA-event samples, in execution order:

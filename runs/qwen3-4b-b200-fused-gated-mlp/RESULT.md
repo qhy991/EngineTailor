@@ -16,13 +16,13 @@ re-scoring; no true gated dual-GEMM epilogue fusion was accepted.
 
 ## Setup
 
-- Model: Qwen3-4B bf16, `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`
+- Model: Qwen3-4B bf16, `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`
 - Hardware: NVIDIA B200, `sm_100`
 - Environment: conda `sglang`, torch `2.11.0+cu130`
 - Prompts: seeded distinct prompts, `identical_batch=False`
 - Commands used the task environment:
   - `CUDA_VISIBLE_DEVICES=0`
-  - `TMPDIR=/mnt/OS-oKqEXySb<repo>/tmp`
+  - `TMPDIR=$HOME/ane-data/tmp`
 
 ## Baseline
 
@@ -63,7 +63,7 @@ Installed primitives checked:
 KernelWiki consulted:
 
 - `kernel-gated-dual-gemm`
-- Artifact bundle: `<home>`
+- Artifact bundle: `$HOME/.claude/skills/KernelWiki/artifacts/kernels/gated-dual-gemm/`
 
 Caveat: the cited gated-dual result is NVFP4 at a different shape. It was used
 as technique context only, not acceptance evidence.

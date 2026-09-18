@@ -41,7 +41,7 @@ new transferable mechanism beyond the existing fp8/projection recipes.
 
 ## Backend Inventory
 
-Environment: `conda activate sglang`, `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`, GPU `NVIDIA B200`, torch `2.11.0+cu130`.
+Environment: `conda activate sglang`, `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`, GPU `NVIDIA B200`, torch `2.11.0+cu130`.
 
 | Backend | Import | Relevant API |
 |---|---|---|

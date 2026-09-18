@@ -78,7 +78,7 @@ I read `PHILOSOPHY.md`, `.task-contract.json`, `TASK.md`, the campaign
 `OBJECTIVE.md`, relevant `EXPERIENCE.md` entries, both accepted component
 RESULTs, the predecessor v1 RESULT, `recipes/INDEX.md`, and all eight declared
 recipes. The original composition artifact at
-`<repo>/runs/qwen35-attention-quant-composition-v1/paired-composition.json`
+`$HOME/ane-qwen35-attention-quant-composition-v1/runs/qwen35-attention-quant-composition-v1/paired-composition.json`
 matched the required SHA-256
 `f467d5587baeab2b41ce55c56f8a6457ca0e7901eab44aa220ced8aec60068ba`.
 
@@ -250,7 +250,7 @@ scaled in the same direction, so no ranking-change signal justified a second
 large trace.
 
 The raw B16 graph trace is 566,167,686 bytes, so it was externalized to
-`/mnt/OS-oKqEXySb<repo>/external-evidence/qwen35-postcombo-redelivery-profile-v2/profile-graph-b16.json`
+`$HOME/ane-data/external-evidence/qwen35-postcombo-redelivery-profile-v2/profile-graph-b16.json`
 with SHA-256
 `f49c617dec53f70cee0bb1f6dfbda44fe75a024e2addcc8236b0a622b5b0cbb4`.
 Only its URI/hash/size manifest remains under the task run; the bounded eager

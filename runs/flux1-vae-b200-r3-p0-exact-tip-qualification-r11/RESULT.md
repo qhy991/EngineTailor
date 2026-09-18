@@ -72,7 +72,7 @@ blocks and exited once via the common stop sentinel:
   process/summary bindings are recorded in
   `runs/flux1-vae-b200-r3-p0-exact-tip-qualification-r11/qualification-r11/qualification.json`.
 - Compiled-contract command, exactly once:
-  `<home> -m orchestrate.task_contract TASK.md --strict --check-compiled .task-contract.json`.
+  `$HOME/.venvs/omoe-flux-r2-runtime/bin/python -m orchestrate.task_contract TASK.md --strict --check-compiled .task-contract.json`.
 
 ## Decision protocol and reopening evidence
 

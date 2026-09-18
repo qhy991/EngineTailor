@@ -54,13 +54,13 @@ proof; LS3 final-scoreboard SGLang launch), `orchestrate/guard.py`,
 `omoe-profiling`, `nsys-omoe`, KernelWiki (trtllm_mha paged decode).
 
 **GPU lease / exclusivity.** Leased `CUDA_VISIBLE_DEVICES=1`, physical UUID
-**`GPU-5b9be10b-5bfc-b658-9b31-f7ae8516dc54`**; 0 MiB / no compute app before and after
+**`sha256:2e6b38ab064dc71498f6c23737ea4783d292d59f717055f015b6ac4b643945b0`**; 0 MiB / no compute app before and after
 every arm (exclusive). Neighbor leases ran on GPU2/GPU3 (85%/40% util) and a same-box
 SGLang on port 18143/GPU2 — **untouched**; documented shared-host contention (loadavg
 ~35/120). I never inspected/selected another GPU for work or overrode the lease.
 
 **ENV repair (recorded ambiguity).** The dispatch-designated `TMPDIR`
-(`/mnt/OS-oKqEXySb/.../ane-data/tmp`, `/dev/vdb4`) was **100% full** for the whole
+(`$DATA/.../ane-data/tmp`, `/dev/vdb4`) was **100% full** for the whole
 session (model weights still read from it read-only). torch inductor PCH writes failed
 with ENOSPC, so I redirected **scratch only** (`TMPDIR`, `TORCHINDUCTOR_CACHE_DIR`, the
 SGLang trace dir) to `/home` (`/dev/vda4`, ~54G free) and kept `ANE_MODEL_DIR` **exactly**

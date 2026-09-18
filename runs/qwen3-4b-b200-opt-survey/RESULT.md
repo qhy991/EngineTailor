@@ -14,7 +14,7 @@ Recipes consulted: `projection-weight-fusion`, `qk-norm-rope-fusion-under-graph`
 
 Primary measured evidence is `runs/profile/qwen3-4b-b200/tip-20260718/BOTTLENECK-REPORT.md`: B16x512 bf16 omoe 55.72 ms vs SGLang 49.02 ms; B16x512 fp8 omoe 43.12 ms vs SGLang 39.48 ms before the accepted epilogue fix. Section 5 attributes the bf16 delta to GEMM layout -2.4 ms, qk-norm+RoPE -2.1 ms, KV write -1.3 ms, and act_and_mul -0.9 ms. Accepted `task/qwen3-4b-b200-fp8-epilogue-numerics:RESULT.md` then moves B16x512 fp8 44.709 -> 41.913 ms with `GATE PASS`, leaving about 2.4 ms best-of gap to SGLang fp8.
 
-GPU use for this survey was limited to validation: 0 optional profile/bench sessions and 1 final gate session. `python -m omoe.smoke` passed before edits in env `sglang` with `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B` and `TMPDIR=/mnt/OS-oKqEXySb<repo>/tmp`. `python -m omoe.gate` passed on GPU 2 with top-1 127/128 = 99.2%, distinct-B16 508/512 = 99.2%, distinct-B64 2035/2048 = 99.4%, batched-prefill-B16-T128 507/512 = 99.0%, and graph decode 2.69 ms/tok.
+GPU use for this survey was limited to validation: 0 optional profile/bench sessions and 1 final gate session. `python -m omoe.smoke` passed before edits in env `sglang` with `ANE_MODEL_DIR=$DATA/models/Qwen3-4B` and `TMPDIR=$HOME/ane-data/tmp`. `python -m omoe.gate` passed on GPU 2 with top-1 127/128 = 99.2%, distinct-B16 508/512 = 99.2%, distinct-B64 2035/2048 = 99.4%, batched-prefill-B16-T128 507/512 = 99.0%, and graph decode 2.69 ms/tok.
 
 ## Analysis Answers
 

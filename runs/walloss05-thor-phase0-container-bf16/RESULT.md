@@ -101,12 +101,12 @@ relabelled as a fresh Thor denominator.
 | container ID | `ecf508d64cfa6e5d6e0062c51cb1576cac2317b3d14c3894dc4bef68d81de503` |
 | immutable image ID | `sha256:516624fe3cc4a36655cca1e0da66fbbe8fb165f4b53634fa196b7e2bac8faec5` |
 | container identity | `linux/arm64`, network `none`, configured and exec UID/GID `1000:1000` |
-| mounts | `<external-source> -> /mnt`; campaign tmpdir and leased-lock bind mounts only |
+| mounts | `$HOME/Projects -> /mnt`; campaign tmpdir and leased-lock bind mounts only |
 | Python | `3.12.3`, `/usr/bin/python` in the task-mandated stock container |
 | Torch / CUDA | `2.9.0a0+50eac811a6.nv25.09` / `13.0` |
 | GPU / lease | NVIDIA Thor, SM110, BF16 supported, `CUDA_VISIBLE_DEVICES=0` |
 | driver | `580.00` |
-| shared lock | `/mnt/users/wangxiaojian/shared/thor-gpu.lock`, device `66305`, inode `31487090` |
+| shared lock | `$SHARED/shared/thor-gpu.lock`, device `66305`, inode `31487090` |
 | campaign lease lock | `/tmp/ane-b200-gpu-0.lock`, device `66305`, inode `3145742` |
 | GPU process census | no compute or graphics process reported before the functional probe or faithful gate |
 | workload | B=1, two 448x448 cameras, H=32, D=26, exactly ten flow steps, BF16 |
@@ -146,7 +146,7 @@ only when the unchanged model gate exercised adapter registration.
 | Item | Observed |
 |---|---|
 | Wall-X HEAD | `35831a3071ca837b10dcdd568aa9d0d2961a1546` |
-| imported Wall-X | `/mnt/users/external-owner/wall-x/wall_x/__init__.py` |
+| imported Wall-X | `$SHARED/wall-x/wall_x/__init__.py` |
 | runtime/build closure SHA-256 | `0731546e4b1fa34a765da5791cf96efb24ca3493124e21629fa592b1c7d6e082` |
 | checkpoint revision | `b7dc23a82dbf70a65859c9fdd596703234597028` |
 | model size / SHA-256 | `8331486672` / `37f8f327d3f9c27f056ed078db43c0e39b8caf3df0dc0163cdb8cf92c167968a` |
@@ -164,7 +164,7 @@ pre-existing changes remain confined to the explicitly waived
 
 | Required item | Result |
 |---|---|
-| focused suite | exit 0: `10 passed, 1 skipped`; the skip is the test's hardcoded host `/home/.../wall-x` path, absent by design in the mandated `/mnt` container |
+| focused suite | exit 0: `10 passed, 1 skipped`; the skip is the test's hardcoded host `$HOME/wall-x` path, absent by design in the mandated `/mnt` container |
 | equivalent runtime-tree assertion | PASS independently through the unchanged loader: exact closure SHA-256 matched |
 | initial smoke | **SMOKE PASS** |
 | final smoke | **SMOKE PASS** |
@@ -181,9 +181,9 @@ pre-existing changes remain confined to the explicitly waived
 
 The exact focused command could not produce the task prose's requested
 `11 passed` because `tests/test_loader_walloss_thor.py` hardcodes the host path
-`<external-source>`, while this task simultaneously
+`$HOME/Projects/users/<user>/wall-x`, while this task simultaneously
 requires the stock container's equivalent mount
-`/mnt/users/external-owner/wall-x` and forbids modifying the container. The one
+`$SHARED/wall-x` and forbids modifying the container. The one
 skipped assertion was re-established against the mounted checkout by the
 loader's exact pinned closure verifier. This discrepancy does not hide the
 independent terminal failure: the configured end-to-end gate is red.

@@ -45,9 +45,9 @@ it passes because no D5 candidate was admitted.
 - `TASK.md` SHA-256: `b10a33253eaa832e7b12f6b30e70b4a510b3d2b3a21f0c0efe2c1615daa68a62`
 - `.task-contract.json` SHA-256: `d4fe255663589cce99fa606e94563b0e7c340d33b4f92f2793f65e8859f4fc84`
 - `.task-base`: `d4e8db4d17470632ddf6d54780434d9961aa53de281f1f4361d9e94d51087129`
-- Runtime: `/mnt/OS-oKqEXySb<home>`, Python 3.10.20, Torch 2.10.0+cu128, CUDA 12.8.
+- Runtime: `$HOME/walloss/conda-envs/wallx/bin/python`, Python 3.10.20, Torch 2.10.0+cu128, CUDA 12.8.
 - GPU lease: `CUDA_VISIBLE_DEVICES=0`, NVIDIA B200, 148 SMs.
-- Wall-X patch root: `<home>`, commit `334c872832e3a10332054b6044b8a7127194f68e`.
+- Wall-X patch root: `$HOME/walloss/wall-x-prepared-padding-r11`, commit `334c872832e3a10332054b6044b8a7127194f68e`.
 
 Prior outcomes read: D2 native-GQA is a WIN and remains the current path; D3
 bounded runner is a STOP; D4 SwiGLU/gate-up epilogue is a STOP. No D3/D4 source

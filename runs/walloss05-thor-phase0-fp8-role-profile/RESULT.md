@@ -113,7 +113,7 @@ anchor, not a same-harness measurement.
 | Thor sidecar | 1,159 bytes; SHA-256 `43b63cb60c091c85b2fa80a098dbc3a1346bc4ef96001cab56c840ac2c84a4c0` |
 | qwen overlay | 7 files, `qwen_vl_utils==0.0.11`, aggregate `6f3344161a123a1cfef8fe308b7a88346ec18b0a32c07de723c2282a56bca776` |
 | torchdiffeq overlay | 24 files, `torchdiffeq==0.2.5`, aggregate `488c55676eba7091375b9e81a2be8a6389f217ce4204a3a9c6ed853ee49b0526` |
-| shared lock | `/mnt/users/wangxiaojian/shared/thor-gpu.lock`, device/inode `66305/31487090` |
+| shared lock | `$SHARED/shared/thor-gpu.lock`, device/inode `66305/31487090` |
 | campaign lease | `/tmp/ane-b200-gpu-0.lock`, device/inode `66305/3145742` |
 | target math | BF16 supported; target-path matmul TF32 `False`; cuDNN TF32 `False` |
 
@@ -155,10 +155,10 @@ their PASS results.
 Exact front-matter benchmark, executed once from `evidence/profile-root`:
 
 ```text
-flock /mnt/users/wangxiaojian/shared/thor-gpu.lock env \
-  PYTHONPATH=<external-source>:/mnt/users/external-owner/wall-x \
-  ANE_MODEL_DIR=/mnt/models/wall-oss-0.5 \
-  ANE_WALLX_ROOT=/mnt/users/external-owner/wall-x \
+flock $SHARED/shared/thor-gpu.lock env \
+  PYTHONPATH=$HOME/Projects/users/<user>/ane-walloss05-thor-phase0-fp8-role-profile:$SHARED/wall-x \
+  ANE_MODEL_DIR=$DATA/wall-oss-0.5 \
+  ANE_WALLX_ROOT=$SHARED/wall-x \
   ANE_WALLOSS_VARIANT=fused_rmsnorm \
   python -m omoe.profile_walloss
 ```

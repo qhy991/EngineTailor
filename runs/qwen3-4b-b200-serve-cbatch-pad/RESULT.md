@@ -1,11 +1,11 @@
 # RESULT — qwen3-4b-b200-serve-cbatch-pad (S1b / cell 9)
 
 - Date: 2026-07-23
-- Worktree: `<repo>`
+- Worktree: `$HOME/ane-qwen3-4b-b200-serve-cbatch-pad`
 - Branch: `task/qwen3-4b-b200-serve-cbatch-pad` (base `12cea5f`)
 - GPU: B200 — serve A/B on `CUDA_VISIBLE_DEVICES=2` (flock `ane-b200-gpu-2`),
   gate + TG guardrail on GPU 3 (flock `ane-b200-gpu-3`), exclusive/idle
-- Model: `/mnt/OS-oKqEXySb/models/Qwen3-4B` **bf16** (no `ANE_PREFILL_GEMM=fp8`)
+- Model: `$DATA/models/Qwen3-4B` **bf16** (no `ANE_PREFILL_GEMM=fp8`)
 - Env: conda `sglang`, torch `2.11.0+cu130`
 - Workload: OpenAI HTTP continuous-batch, VibeSys `--concurrency 16 --duration 20
   --max-tokens 128 --temperature 0` (closed-loop, diverse prompt lengths)

@@ -76,7 +76,7 @@ actual graph altitude; CUDA `nsys`/`ncu` were not applicable.
 - Hardware: Apple M1 Pro, 14-core `applegpu_g13s`, 16 GiB unified memory,
   Metal 4; macOS 26.0 build 25A354, arm64.
 - Python: 3.11.2 from the immutable
-  `<workdir>/.venv`.
+  `$HOME/Documents/Infinity/Agent4Kernel/SoundMind/.venv`.
   Packages: MLX 0.31.2, mlx-lm 0.31.3, huggingface-hub 1.20.1,
   safetensors 0.8.0, tokenizers 0.22.2, torch 2.12.1, transformers 5.12.1.
 - Environment: `CUDA_VISIBLE_DEVICES=0`,

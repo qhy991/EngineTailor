@@ -22,15 +22,15 @@ decode steps already B=16 — see FRONTIER.md). Do **not** implement batch-size
 graph buckets.
 
 Read first (absolute tip evidence — worktree may not contain untracked runs/):
-- `<repo>/runs/qwen3-4b-b200-frontier-20260723/FRONTIER.md`
-- `<repo>/runs/qwen3-4b-b200-serve-cbatch-pad/RESULT.md`
+- `$HOME/Agents-Native-Engine/runs/qwen3-4b-b200-frontier-20260723/FRONTIER.md`
+- `$HOME/Agents-Native-Engine/runs/qwen3-4b-b200-serve-cbatch-pad/RESULT.md`
 - `omoe/graph_decode.py` (`prefill_slots`, `prefill_slots_padded`)
 - `omoe/serve_openai.py` (`ContinuousBatchEngine` admit)
 
 ## 1. Target (fixed)
 
 - Model: `Qwen/Qwen3-4B`, serve path as tip (do not flip primary claim to fp8)
-  - `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`
+  - `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`
 - Hardware: 1× B200 exclusive + `flock /tmp/ane-b200-gpu-$N.lock`
 - Env: conda `sglang`
 - Workload: VibeSys OpenAI HTTP c16 exactly
@@ -47,7 +47,7 @@ l1_command: |
   python -m omoe.serve_openai --arch qwen3 --host 127.0.0.1 --port 18140 \
       --capacity 16 --max-len 2048
   # VibeSys workspace:
-  # <home>
+  # $HOME/vibesys/exp_env/20260722-053323-748116-5ba06b5f-qwen3-4b-fp8-b200/workspace
   .venv/bin/python accuracy_checker/checker.py --url http://127.0.0.1:18140
   .venv/bin/python benchmark/benchmark.py --url http://127.0.0.1:18140 \
       --concurrency 16 --duration 20 --max-tokens 128 --temperature 0 \

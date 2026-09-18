@@ -84,7 +84,7 @@ accepted `fixed_index_capture_sdpa` default remains unchanged.
 | Wall-X | `35831a3071ca837b10dcdd568aa9d0d2961a1546` |
 | overlays | `qwen_vl_utils==0.0.11`, `torchdiffeq==0.2.5`, FlashAttention `2.7.4.post1` |
 | target math | matmul TF32 `False`, cuDNN TF32 `False` after `configure_runtime()` |
-| shared lock | `/mnt/users/wangxiaojian/shared/thor-gpu.lock`, device/inode `66305:31487090` |
+| shared lock | `$SHARED/shared/thor-gpu.lock`, device/inode `66305:31487090` |
 | campaign lock | `/tmp/ane-b200-gpu-0.lock`, device/inode `66305:3145742` |
 
 Final worker-source SHA-256 values before commit:
@@ -99,7 +99,7 @@ Final worker-source SHA-256 values before commit:
 
 Every Python, smoke, test, model, and CUDA process ran as UID/GID 1000 inside
 `ane-walloss05-thor-runtime` with the qualified HOME, worktree-first
-`PYTHONPATH`, `/mnt/models/wall-oss-0.5`, `/mnt/users/external-owner/wall-x`,
+`PYTHONPATH`, `$DATA/wall-oss-0.5`, `$SHARED/wall-x`,
 campaign TMPDIR, and leased GPU 0. The GPU census was quiet before Phase A,
 and the model command held the inode-qualified shared lock.
 

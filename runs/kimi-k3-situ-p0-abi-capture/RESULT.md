@@ -69,7 +69,7 @@ The smallest lawful seam is a new versioned external adapter/system, not an in-p
 - Pinned SGLang: clean `8d050dd880b8d176d6fa374f8663b6ee4560dc42`.
 - K3 lab: clean `1caed13e23f0f5a8d49aff4d5b0b13fa2fa04b0c`.
 - Target SHA-256: `c47fd5714b2e249c83571d1a7406e8507ac035888ad3220733d224975e56998b`.
-- Device: exactly one visible `NVIDIA B200`, compute capability `10.0`, physical lease 0, UUID `GPU-30b619de-87f2-1862-0d07-a595da8fe417`.
+- Device: exactly one visible `NVIDIA B200`, compute capability `10.0`, physical lease 0, UUID `sha256:890ef1fed11af01dd1de49ecdd317702924af4a6e14de76c43e735e4a3a90ea6`.
 - Forbidden target variables `ANE_MODEL_DIR`, `ANE_MODEL_REPO`, and `ANE_CONDA_ENV` were absent.
 - Initial smoke: PASS. Focused gate suite: 5/5 PASS. Final smoke: PASS.
 - Contract v2 validation passed against the authoritative repository root and intake digest. The generated task/base projection lacks the deliberately excluded target intake file, so projection-local validation reported only that missing projection; no contract field drift was present.

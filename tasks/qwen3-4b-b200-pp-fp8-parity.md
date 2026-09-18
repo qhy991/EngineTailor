@@ -7,7 +7,7 @@
 ## 1. Target (fixed)
 - Model: Qwen3-4B, **origin/main**.
 - Hardware: 1× B200 exclusive + flock.
-- Env: `conda activate sglang`, `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`
+- Env: `conda activate sglang`, `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`
 - Primary WIN (all):
   1. `ANE_PREFILL_GEMM=fp8` PP@4096 ≤ SGLang fp8 same-day (or ≤24.8 ms).
   2. `ANE_PREFILL_GEMM=fp8` PP@8192 ≤ SGLang fp8 same-day (or ≤54.0 ms).

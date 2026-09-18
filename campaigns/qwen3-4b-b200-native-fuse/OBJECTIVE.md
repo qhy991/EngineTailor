@@ -34,7 +34,7 @@ Pattern authority: guard-clean backend seam (no `model.py` edits), torch-free
 - **Precision:** BF16
 - **Workload:** OpenAI-compatible continuous batching, capacity **16**,
   max length **2048**, greedy T=0, pad bucket 2.0, distinct prompts
-- **Weights:** `/mnt/OS-oKqEXySb/models/Qwen3-4B`
+- **Weights:** `$DATA/models/Qwen3-4B`
 - **Correctness authority:** `python -m omoe.gate 128` + negative control
 - **Primary metric:** `qwen3_bf16_c16_graph_decode_ms_per_tok` (lower better)
 - **Secondary:** isolated native fragment wall (CUDA-event) when claiming fuse

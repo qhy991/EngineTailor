@@ -15,10 +15,10 @@
 | Field | Value |
 |---|---|
 | Model | `x-square-robot/wall-oss-0.5` |
-| Checkpoint | `/mnt/OS-oKqEXySb<home>` |
+| Checkpoint | `$HOME/walloss/models/wall-oss-0.5` |
 | Checkpoint revision | `b7dc23a82dbf70a65859c9fdd596703234597028` |
-| Wall-X | `<home>` at `6764e8f12f320819e86d5476b3ed68fb8f45b43c` |
-| Environment | `/mnt/OS-oKqEXySb<home>` |
+| Wall-X | `$HOME/walloss/wall-x` at `6764e8f12f320819e86d5476b3ed68fb8f45b43c` |
+| Environment | `$HOME/walloss/conda-envs/wallx` |
 | Hardware | 1 NVIDIA B200, SM100 |
 | Workload | B=1, two 448x448 cameras, H=32, D=26, ten flow steps, native BF16, TF32 off |
 | Primary metric | synchronized `e2e_action_chunk_ms`, lower is better |
@@ -33,7 +33,7 @@ acceptance semantics are immutable.
 The branch-local accepted optimum is R11:
 
 - worktree:
-  `<repo>`
+  `$HOME/ane-walloss05-b200-prepared-padding-r11`
 - commit: `b03bb8bef1b10cc1f4965bf22b910d8808bab3b1`
 - paired R9 to R11: `85.220581 -> 80.212460 ms`
 - saved: `5.008121 ms / 5.876657%`
@@ -48,7 +48,7 @@ choose a valid derivation/integration base. Never silently assume `main` is R11.
 R12 is a measured STOP:
 
 - worktree:
-  `<repo>`
+  `$HOME/ane-walloss05-b200-whole-call-graph-r12`
 - one non-nested whole-call graph, one `cudaGraphLaunch`, 19,839 child kernels
 - paired `80.050808 -> 81.864988 ms`
 - regression: `1.814180 ms / 2.266286%`

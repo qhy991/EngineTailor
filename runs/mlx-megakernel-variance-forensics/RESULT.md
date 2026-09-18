@@ -51,9 +51,9 @@ and tries no variant.
   imported no MLX module, loaded no model, made no Metal call, and performed no
   timing.
 - Venv:
-  `<workdir>/.venv`.
+  `$HOME/Documents/Infinity/Agent4Kernel/SoundMind/.venv`.
 - `ANE_MODEL_DIR`:
-  `<home>`.
+  `$HOME/.cache/huggingface/hub/models--Qwen--Qwen3-0.6B/snapshots/c1899de289a04d12100db370d81485cdf75e47ca`.
 - `TMPDIR`: `/tmp/ane-qwen3-06b-m1pro-metal-limit`.
 - `.gpu-lease` is exactly `1`; every Python invocation retained
   `CUDA_VISIBLE_DEVICES=1`. No CUDA vendor probe was run.

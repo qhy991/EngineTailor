@@ -10,7 +10,7 @@
 ## 1. Target (fixed)
 - Model: Qwen3-4B, **origin/main**.
 - Hardware: 1× B200 exclusive + `flock /tmp/ane-b200-gpu-$N.lock`
-- Env: `conda activate sglang`, `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`
+- Env: `conda activate sglang`, `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`
 - Precision: **`ANE_PREFILL_GEMM=bf16` only** — fp8 is out of scope for this task.
 - Primary WIN (any one + gate):
   1. Default bf16 B16×512 prefill ≤ **51.0 ms**, OR

@@ -77,7 +77,7 @@ Recipes consulted (`recipes/INDEX.md`):
 
 ## 2. Environment and exclusivity
 
-Physical GPU **GPU-30b619de-87f2-1862-0d07-a595da8fe417** (`CUDA_VISIBLE_DEVICES=0`,
+Physical GPU **sha256:890ef1fed11af01dd1de49ecdd317702924af4a6e14de76c43e735e4a3a90ea6** (`CUDA_VISIBLE_DEVICES=0`,
 the `.gpu-lease`), 0 MiB / 0% / 0 compute procs before work. Python 3.12.13,
 torch 2.11.0+cu130, CUDA 13.0, B200 sm_100. Commit at start `594bc035`
 (= `.task-base`). Vendor probe green (`runs/.../vendor-env.md`): FlashInfer

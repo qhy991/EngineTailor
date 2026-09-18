@@ -141,8 +141,8 @@ only after the complete source/report commit, as required by `TASK.md`.
 All checks used conda environment `sglang`, BF16, and:
 
 ```bash
-ANE_MODEL_DIR=/mnt/OS-oKqEXySb<repo>/models/Llama-3.1-8B-Instruct
-TMPDIR=/mnt/OS-oKqEXySb<repo>/tmp
+ANE_MODEL_DIR=$HOME/ane-data/models/Llama-3.1-8B-Instruct
+TMPDIR=$HOME/ane-data/tmp
 ```
 
 TASK-DONE llama31-b200-graph-default-land-r2

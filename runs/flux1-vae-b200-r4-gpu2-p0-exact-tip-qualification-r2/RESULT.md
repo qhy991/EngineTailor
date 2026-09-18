@@ -75,7 +75,7 @@ FileNotFoundError: [Errno 2] No such file or directory:
   it either. The two pinned manager artifacts (§1 closure table ⟷ launcher constant) are
   mutually inconsistent.
 - The expected file **does** exist in the manager/control source root at
-  `<repo>/campaigns/flux1-vae-b200-web-continuation-r2/manager-evidence/selector-profile-runtime-v5-launcher.py`
+  `$HOME/Agents-Native-Engine/campaigns/flux1-vae-b200-web-continuation-r2/manager-evidence/selector-profile-runtime-v5-launcher.py`
   (8484 bytes) but is **not** part of this task's materialization contract.
 
 ### Why the worker cannot repair this in-contract
@@ -139,7 +139,7 @@ with the accepted default-on up3/up2 Triton + native mid-attention + up1/up2 Con
 ## Monitor / watchdog cleanliness
 
 - **No foreign compute, ever:** `foreign_compute_processes: []` on all 805 ledger samples;
-  contamination scope was the leased physical UUID `GPU-df8b1d78-b06c-39a2-54f0-66b9fabf3a99`
+  contamination scope was the leased physical UUID `sha256:d0a89d1d2fd60765346f5e7292a0e2fed591703fb9ff324ffe7c1b40df95fda7`
   only (physical GPU2, PCI `00000000:07:00.0`, driver `610.43.02`), identity exact at start
   and end.
 - **All noise bounds satisfied during the genuine run:** max sample-start gap 0.201996 s,

@@ -42,7 +42,7 @@ python -m omoe.serve_openai --arch llama --host 127.0.0.1 \
 The exact dispatch-pinned interpreter exits before argument parsing:
 
 ```text
-<home>: No module named omoe.serve_openai
+$HOME/miniconda3/envs/sglang/bin/python: No module named omoe.serve_openai
 ```
 
 This is not a missing package that the worker may install. `base-manifest.exclude`
@@ -61,7 +61,7 @@ edited, no candidate was captured, and the default path is unchanged.
 The physical lease was also not exclusive during preflight. Both observations
 found a foreign `sglang::scheduler_TP1` using about 41,968 MiB on physical GPU 1;
 the process restarted from PID 1979874 to PID 2061480, and both process working
-directories resolved to `<home>`. No model workload
+directories resolved to `$HOME/kimi-k3-kernel-lab`. No model workload
 was launched from this task against the contaminated lease.
 
 ## Five-step decision record
@@ -96,13 +96,13 @@ was launched from this task against the contaminated lease.
 | Task contract | PASS v2; task SHA-256 `ae98b6377f74c9ab453809181d4e0c0b4491116d8acc4261fe17ab26e97c55cb`; compiled contract SHA-256 `84d78ee1d931a1733ec938cd89efacffd4b4ac04daeb623f00914fd3c697cc3b` |
 | Intake binding | PASS; `8645b7a59200bdd782455314e6cf30f3fd4f1b1237b0ec42e3c7721211806e34`; no admitted external candidate |
 | Dispatch/base | `e2170723f2dcfb785351c3343e1c58f5aa9d83c3`; correct `task/...-retry` branch |
-| Immutable verifier interpreter | `<home>`, from campaign `verify_env` |
+| Immutable verifier interpreter | `$HOME/miniconda3/envs/sglang/bin/python`, from campaign `verify_env` |
 | Environment | conda `sglang`; Python 3.12.13; PyTorch 2.11.0+cu130; CUDA 13.0 |
 | Vendor probe | PASS: FlashInfer 0.6.12, DeepGEMM 0.1.4, Triton 3.6.0, sgl-kernel 0.4.4, SGLang 0.5.15, FlashAttention/CuTe present |
 | SGL producer header | SHA-256 `00f0e12f053b34b6d910e1b10d0d8a69bceb8c01b785ab54c8e45dff224b4a34` |
 | Pre-edit smoke | `SMOKE PASS` under the exact conda interpreter |
 | Required server source | FAIL: absent from HEAD; exact `python -m omoe.serve_openai --help` exits 1 |
-| Leased GPU | NVIDIA B200 sm_100, UUID `GPU-5b9be10b-5bfc-b658-9b31-f7ae8516dc54`; not exclusive at both observations |
+| Leased GPU | NVIDIA B200 sm_100, UUID `sha256:2e6b38ab064dc71498f6c23737ea4783d292d59f717055f015b6ac4b643945b0`; not exclusive at both observations |
 | Gate/control, B1 TG, hard B16, focused census, c16 | Not run; exact c16 acceptance was structurally impossible before candidate implementation |
 
 The initial provenance command contained a quoting-only `python -c` syntax

@@ -68,7 +68,7 @@ TASK.md          70b55cf5ae6a69b298794d46e2840a82f927e2e6d44cb4f9c14fde3326a132c
 .task-contract   41e18771ad66807178b05b0a20d5aa07f1f58e926a50567f2fb94589345d221b
 GPU lease        CUDA_VISIBLE_DEVICES=0, NVIDIA B200 sm_100
 Wall-X patch     334c872832e3a10332054b6044b8a7127194f68e
-checkpoint       /mnt/OS-oKqEXySb<home>
+checkpoint       $HOME/walloss/models/wall-oss-0.5
 runtime          Python 3.10.20, Torch 2.10.0+cu128, Triton 3.6.0, CUDA 12.8
 ```
 

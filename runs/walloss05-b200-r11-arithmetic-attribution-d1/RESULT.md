@@ -142,7 +142,7 @@ Create a new measurement dispatch that:
 
 1. declares `ANE_WALLOSS_VARIANT=fixed_index_flat_outer_vision_graph_prepared`,
    `ANE_WALLX_PATCH_COMMIT=334c872832e3a10332054b6044b8a7127194f68e`, and
-   `ANE_WALLX_PATCH_ROOT=<home>`
+   `ANE_WALLX_PATCH_ROOT=$HOME/walloss/wall-x-prepared-padding-r11`
    in the compiled environment;
 2. updates the immutable R11 provenance attestation so the dispatched
    `TASK.md` and `.task-contract.json` hashes are the expected hashes;

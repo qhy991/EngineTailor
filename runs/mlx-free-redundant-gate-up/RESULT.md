@@ -272,7 +272,7 @@ convicted.
 
 ## 7. Environment ambiguity (recorded per the contract)
 
-The dispatch directive exports `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`,
+The dispatch directive exports `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`,
 but this task targets `Qwen/Qwen3-0.6B`. That path does not exist on this host
 (it is a Linux path; this is darwin), so `resolve_snapshot` would take the
 `source != model` branch and raise `ValueError: ANE_MODEL_DIR names a different

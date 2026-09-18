@@ -54,7 +54,7 @@ exist, plus `.task-contract.json`, for the ranked-lever and guard-surface facts.
 ## 1. Baseline + guardrails (unchanged tip, commit c42dd813)
 
 - **GPU lease / exclusivity.** Leased `CUDA_VISIBLE_DEVICES=0` (`.gpu-lease`==`0`),
-  UUID **`GPU-30b619de-87f2-1862-0d07-a595da8fe417`**, **0 MiB / 0%** before my
+  UUID **`sha256:890ef1fed11af01dd1de49ecdd317702924af4a6e14de76c43e735e4a3a90ea6`**, **0 MiB / 0%** before my
   runs. Never inspected or selected another GPU. Manifest: `evidence/env-manifest.txt`.
 - **Env.** conda `sglang`; Python 3.12.13; torch 2.11.0+cu130 (CUDA 13.0); B200
   sm_100; flashinfer 0.6.12, sglang 0.5.15, sgl_kernel 0.4.4, triton 3.6.0,

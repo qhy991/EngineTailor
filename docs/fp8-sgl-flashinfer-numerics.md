@@ -296,7 +296,7 @@ ANE_BP_SGL_REF_RESIDUAL=1
 
 ```bash
 conda activate sglang
-export ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B
+export ANE_MODEL_DIR=$DATA/models/Qwen3-4B
 
 # 标准 gate（bf16 默认）
 python -m omoe.gate 128

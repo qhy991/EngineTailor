@@ -77,7 +77,7 @@ QK-norm/RoPE fusion is not applicable because Llama has no Q/K norm.
 ## 2. Environment and manifests
 
 All server runs were sequential on physical GPU 1,
-`GPU-5b9be10b-5bfc-b658-9b31-f7ae8516dc54`, with
+`sha256:2e6b38ab064dc71498f6c23737ea4783d292d59f717055f015b6ac4b643945b0`, with
 `CUDA_VISIBLE_DEVICES=1`. The leased GPU was idle before work. The saved
 process snapshots show only the expected omoe or SGLang process on that UUID;
 a later foreign process was on a different GPU UUID.
@@ -85,9 +85,9 @@ a later foreign process was on a different GPU UUID.
 Common environment:
 
 ```bash
-export ANE_MODEL_DIR=/mnt/OS-oKqEXySb<repo>/models/Llama-3.1-8B-Instruct
-export TMPDIR=/mnt/OS-oKqEXySb<repo>/tmp
-source <home>
+export ANE_MODEL_DIR=$HOME/ane-data/models/Llama-3.1-8B-Instruct
+export TMPDIR=$HOME/ane-data/tmp
+source $HOME/miniconda3/etc/profile.d/conda.sh
 conda activate sglang
 export CUDA_VISIBLE_DEVICES=1
 ```
@@ -100,7 +100,7 @@ export CUDA_VISIBLE_DEVICES=1
 | omoe health | `mode=cbatch`, capacity 16, batched prefill on, pad bucket on, max ratio 2.0 |
 | SGLang | 0.5.15; `python -m sglang.launch_server --model-path "$ANE_MODEL_DIR" --host 127.0.0.1 --port 18133 --dtype bfloat16 --mem-fraction-static 0.8 --trust-remote-code --disable-radix-cache` |
 | SGLang backend | startup log selected its default `trtllm_mha`; radix cache disabled |
-| client | `<home> <home> --url http://127.0.0.1:18133 --concurrency 16 --duration 20 --max-tokens 128 --temperature 0 --output-json /tmp/llama31-cbatch-attribution.json` |
+| client | `$HOME/vibesys/exp_env/20260722-053323-748116-5ba06b5f-qwen3-4b-fp8-b200/workspace/.venv/bin/python $HOME/vibesys/exp_env/20260722-053323-748116-5ba06b5f-qwen3-4b-fp8-b200/workspace/benchmark/benchmark.py --url http://127.0.0.1:18133 --concurrency 16 --duration 20 --max-tokens 128 --temperature 0 --output-json /tmp/llama31-cbatch-attribution.json` |
 
 The pinned vendor probe passed. Torch, FlashInfer 0.6.12, DeepGEMM 0.1.4,
 Triton 3.6.0, sgl-kernel 0.4.4, SGLang 0.5.15, and `flash_attn.cute` are present;

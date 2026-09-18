@@ -8,7 +8,7 @@
   was idle (later claimed by the sibling `deepgemm-fp8-prefill` worker — not
   overlapped). This box is **shared**: another worker held the GPU-2 lock mid-run
   (correctly serialized by `flock`); all recorded numbers are single-tenant.
-- Model: Qwen3-4B (`/mnt/OS-oKqEXySb/models/Qwen3-4B`)
+- Model: Qwen3-4B (`$DATA/models/Qwen3-4B`)
 - git tip: `abb1682` = `origin/main` (≥ `acb5922`). torch 2.11.0+cu130 · sglang
   0.5.15 · cuda 13.0 · sm_100.
 - Guardrails: `python -m omoe.smoke` **PASS**; `ANE_PREFILL_GEMM=fp8
@@ -155,8 +155,8 @@ is already harvested; further GEMM work belongs to that task.
 ## 6. Reproduce
 
 ```bash
-export ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B
-export TMPDIR=/mnt/OS-oKqEXySb<repo>/tmp
+export ANE_MODEL_DIR=$DATA/models/Qwen3-4B
+export TMPDIR=$HOME/ane-data/tmp
 source $HOME/miniconda3/etc/profile.d/conda.sh && conda activate sglang
 export CUDA_VISIBLE_DEVICES=2   # idle GPU under flock /tmp/ane-b200-gpu-2.lock
 

@@ -12,7 +12,7 @@
   from branch `task/qwen3-4b-b200-fp8-epilogue-fuse` @ `1f2dbe1` —
   `omoe/backends/fp8_gemm.py` + `omoe/model.py` + RESULT notes).
 - Hardware: 1× B200 exclusive + `flock /tmp/ane-b200-gpu-$N.lock`
-- Env: `conda activate sglang`, `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`
+- Env: `conda activate sglang`, `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`
 - Primary WIN (all required):
   1. `ANE_PREFILL_GEMM=fp8 ANE_BP_FUSED_SWIGLU_QUANT=1 python -m omoe.gate 128`
      prints **GATE PASS** (stage-1 ≥98%), AND

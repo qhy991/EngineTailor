@@ -47,8 +47,8 @@ Win bar was ≥5%. Measured 42.21%.
 ## 1. Commands (exact)
 
 ```
-export ANE_MODEL_DIR=/mnt/OS-oKqEXySb<home>
-export TMPDIR=/mnt/OS-oKqEXySb<repo>/tmp
+export ANE_MODEL_DIR=$HOME/models/oasis-500m
+export TMPDIR=$HOME/ane-data/tmp
 export CUDA_VISIBLE_DEVICES=0                      # the dispatch lease, unchanged
 conda activate sglang
 

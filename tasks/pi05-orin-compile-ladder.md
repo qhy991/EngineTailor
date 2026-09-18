@@ -16,9 +16,9 @@ fp8_baseline_attr: ""
 **Slug:** `pi05-orin-compile-ladder`
 **Role:** tip-path infrastructure for optimization (compile + reproducible bench), then first measured wins
 **Hardware:** 1× NVIDIA Jetson Orin (sm_87, this box)
-**Model weights:** `<external-source>`
-**Engine (substrate):** `<external-source>`
-**Python:** `<external-source>/.venv-gr00t/bin/python`
+**Model weights:** `$HOME/Projects/models/pi05_libero_base`
+**Engine (substrate):** `$HOME/Projects/users/<user>/mizar-robo`
+**Python:** `$HOME/Projects/users/<user>/mizar-robo/.venv-gr00t/bin/python`
 **Prior RESULT:** `runs/pi05-orin-bringup/RESULT.md` (ENABLE, median **810.2 ms** eager)
 
 > This campaign uses **omoe orchestration** but the runtime is **mizar-robo** (VLA).
@@ -54,8 +54,8 @@ noise_budget: 2% or 5 ms
 ## 2. Environment (this box — non-negotiable)
 
 ```bash
-export MIZAR_ROOT=<external-source>
-export PI05_CKPT=<external-source>
+export MIZAR_ROOT=$HOME/Projects/users/<user>/mizar-robo
+export PI05_CKPT=$HOME/Projects/models/pi05_libero_base
 export PY=$MIZAR_ROOT/.venv-gr00t/bin/python
 # SigLIP patch must be present (already applied once); if check fails:
 #   cp -r $MIZAR_ROOT/patches/transformers/* \

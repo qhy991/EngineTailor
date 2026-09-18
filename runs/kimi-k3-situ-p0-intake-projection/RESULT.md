@@ -70,7 +70,7 @@ was authorized or measured.
 - Initial HEAD equaled `.task-base` at `5870a0c3f6b5ce6cebea50b89bf6c6d91f8f2376`;
   the tracked worktree and index were clean and the three target paths were
   absent.
-- Runtime identity: `<home>`
+- Runtime identity: `$HOME/.venvs/omoe-flux-r2-runtime/bin/python`
   (Python 3.12.3), PyTorch `2.11.0+cu130` at git revision
   `70d99e998b4955e0049d13a98d77ae1b14db1f45`, CUDA 13.0, driver
   610.43.02, NVIDIA B200 sm_100, physical GPU 0 only.

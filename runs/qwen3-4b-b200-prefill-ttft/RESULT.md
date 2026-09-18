@@ -8,7 +8,7 @@ replay avoids the eager launch stream and the post-prefill DtoD KV mirror copies
 ## Acceptance
 
 Commands used the task environment:
-`ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`, `TMPDIR=/mnt/OS-oKqEXySb<repo>/tmp`, conda env `sglang`.
+`ANE_MODEL_DIR=$DATA/models/Qwen3-4B`, `TMPDIR=$HOME/ane-data/tmp`, conda env `sglang`.
 
 | check | result |
 |---|---|

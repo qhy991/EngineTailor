@@ -37,7 +37,7 @@ for this task.
 - Model: `Qwen/Qwen3-0.6B`, revision
   `c1899de289a04d12100db370d81485cdf75e47ca`.
 - Snapshot:
-  `<home>`.
+  `$HOME/.cache/huggingface/hub/models--Qwen--Qwen3-0.6B/snapshots/c1899de289a04d12100db370d81485cdf75e47ca`.
   Manifest `sha256-v1`
   `042737e1fdb552bc7cb75b743a1ec5576eaa860eed33d5a25c580ff31734d840`,
   7 files, 1,519,182,365 bytes; safetensors contain 311 BF16 tensors and
@@ -47,7 +47,7 @@ for this task.
   `max_recommended_working_set_size=12,713,115,648` and
   `max_buffer_length=9,534,832,640`.
 - Runtime: macOS arm64, Python 3.11.2 from immutable venv
-  `<workdir>/.venv`;
+  `$HOME/Documents/Infinity/Agent4Kernel/SoundMind/.venv`;
   `mlx=0.31.2`, `mlx-lm=0.31.3`, `torch=2.12.1`,
   `transformers=5.12.1`, `tokenizers=0.22.2`,
   `safetensors=0.8.0`, `huggingface-hub=1.20.1`.

@@ -79,7 +79,7 @@ unchanged. Cell 9 residual S1c/S1d and cell 1 B30 closed STOP.
 ## Reproduce
 
 ```bash
-export ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B
+export ANE_MODEL_DIR=$DATA/models/Qwen3-4B
 export CUDA_VISIBLE_DEVICES=<idle B200>
 source ~/miniconda3/etc/profile.d/conda.sh && conda activate sglang
 flock /tmp/ane-b200-gpu-$CUDA_VISIBLE_DEVICES.lock -c '

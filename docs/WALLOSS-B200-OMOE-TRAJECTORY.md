@@ -18,7 +18,7 @@ Wall-OSS 的实验结论已经足以形成一条清晰的模型优化轨迹，�
    graph-boundary ladder 和 “2 graphs 比 1 个 19,839-node graph 更快” 这一
    负结论。
 4. 主分支 `runs/` 只归档到 R2/R3；R6--R12 的任务结果和原始证据仍在
-   `<repo>*` worktree。
+   `$HOME/ane-walloss05-b200-*` worktree。
 
 本次整理已经补齐时间线审计、transferable recipe、机器可读数据和论文风格
 图，但没有擅自把 branch-local runtime 合入主分支。因此现在是：
@@ -166,18 +166,18 @@ e2e ceiling，才值得进入 layer-local fusion、dual-GEMM epilogue、grouped 
 - transferable recipe：
   `recipes/fixed-contract-vla-megagraph-ladder.md`
 - 完整中文实验总结：
-  `<home>`
+  `$HOME/megakernel-analysis/WALLOSS05_B200_MEGAKERNEL_OPTIMIZATION_SUMMARY.md`
 - R6：
-  `<repo>/RESULT.md`
+  `$HOME/ane-walloss05-b200-rotpos-graph-r6/RESULT.md`
 - R7：
-  `<repo>/RESULT.md`
+  `$HOME/ane-walloss05-b200-flat-outer-graph-r7/RESULT.md`
 - R8：
-  `<repo>/RESULT.md`
+  `$HOME/ane-walloss05-b200-vision-qk-rope-r8/RESULT.md`
 - R9：
-  `<repo>/runs/walloss05-b200-vision-graph-r9/RESULT.md`
+  `$HOME/ane-walloss05-b200-vision-graph-r9/runs/walloss05-b200-vision-graph-r9/RESULT.md`
 - R10：
-  `<repo>/RESULT.md`
+  `$HOME/ane-walloss05-b200-static-image-count-r10/RESULT.md`
 - R11：
-  `<repo>/RESULT.md`
+  `$HOME/ane-walloss05-b200-prepared-padding-r11/RESULT.md`
 - R12：
-  `<repo>/runs/walloss05-b200-whole-call-graph-r12/RESULT.md`
+  `$HOME/ane-walloss05-b200-whole-call-graph-r12/runs/walloss05-b200-whole-call-graph-r12/RESULT.md`

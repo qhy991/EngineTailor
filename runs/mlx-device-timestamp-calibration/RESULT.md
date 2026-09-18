@@ -56,7 +56,7 @@ ignored and uncommitted under `evidence/`; `RESULT.md` is likewise uncommitted.
 - Device: Apple M1 Pro, 14-core GPU, `applegpu_g13s`, 16 GiB unified memory,
   Metal 4; macOS 26.0 build 25A354; SDK 15.2.
 - Immutable runtime: Python 3.11.2, MLX 0.31.2, mlx-lm 0.31.3 from
-  `<workdir>/.venv`.
+  `$HOME/Documents/Infinity/Agent4Kernel/SoundMind/.venv`.
 - Dispatch lease stayed `CUDA_VISIBLE_DEVICES=0`; no CUDA device or CUDA
   vendor probe was run. Every model/Metal command held
   `/tmp/ane-m1pro-metal.lock`.
@@ -65,7 +65,7 @@ ignored and uncommitted under `evidence/`; `RESULT.md` is likewise uncommitted.
   tip-critical policy found `flashinfer` absent. That dependency is not an MLX
   requirement; nothing was installed or relabelled.
 - `libmlx.dylib`:
-  `<workdir>/.venv/lib/python3.11/site-packages/mlx/lib/libmlx.dylib`,
+  `$HOME/Documents/Infinity/Agent4Kernel/SoundMind/.venv/lib/python3.11/site-packages/mlx/lib/libmlx.dylib`,
   SHA-256
   `2ee6fbd32ff22e22e1301ebe3c3bece95584104ff9cbc900513d41a095211bbd`.
 - Clang dependency scanning and the actual object depfile agreed on all

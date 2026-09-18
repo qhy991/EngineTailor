@@ -50,7 +50,7 @@ is preserved, ignored and uncommitted at
 - Model: `Qwen/Qwen3-0.6B`, revision
   `c1899de289a04d12100db370d81485cdf75e47ca`.
 - Resolved snapshot:
-  `<home>`.
+  `$HOME/.cache/huggingface/hub/models--Qwen--Qwen3-0.6B/snapshots/c1899de289a04d12100db370d81485cdf75e47ca`.
 - Snapshot manifest SHA-256:
   `042737e1fdb552bc7cb75b743a1ec5576eaa860eed33d5a25c580ff31734d840`
   (7 files, 1,519,182,365 bytes, BF16 checkpoint).

@@ -52,11 +52,11 @@ supervisor has already merged it.
 | Lease | `.gpu-lease` = physical GPU `1`; all CUDA processes used `CUDA_VISIBLE_DEVICES=1` |
 | GPU | NVIDIA B200, `sm_100`, 191,490,555,904 bytes |
 | Model | `x-square-robot/wall-oss-0.5` |
-| Checkpoint path | `/mnt/OS-oKqEXySb<home>` |
+| Checkpoint path | `$HOME/walloss/models/wall-oss-0.5` |
 | Checkpoint revision | `b7dc23a82dbf70a65859c9fdd596703234597028` |
-| Wall-X path | `<home>` (read-only) |
+| Wall-X path | `$HOME/walloss/wall-x` (read-only) |
 | Wall-X revision | `6764e8f12f320819e86d5476b3ed68fb8f45b43c` |
-| Conda | `/mnt/OS-oKqEXySb<home>` |
+| Conda | `$HOME/walloss/conda-envs/wallx` |
 | Python / Torch / CUDA | 3.10.20 / 2.10.0+cu128 / 12.8 |
 | Workload | B=1, face + right-wrist 448×448, H=32/D=26, ten Euler updates |
 | Precision | checkpoint-native BF16; matmul/cudnn TF32 both false |

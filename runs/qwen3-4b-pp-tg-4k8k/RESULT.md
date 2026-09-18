@@ -9,7 +9,7 @@
 
 - Date: 2026-07-20T08:34:00Z
 - GPU: NVIDIA B200 (CUDA_VISIBLE_DEVICES=3)
-- Model: Qwen3-4B (`/mnt/OS-oKqEXySb/models/Qwen3-4B`)
+- Model: Qwen3-4B (`$DATA/models/Qwen3-4B`)
 - git: `aa6f153` (main tip after deepgemm-body-default-on merge)
 - torch: 2.11.0+cu130 · sglang: 0.5.15
 - Harness: `python -m omoe.bench_pp_tg --arch qwen3 --depths 4096,8192 --n-gen 128 --repeats 5 --warmup 2`
@@ -109,23 +109,23 @@ bf16 PP@8k gap vs SGLang narrowed **6.7% → 3.1%** since Jul-17 merge; absolute
 ## 6. Reproduce
 
 ```bash
-export ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B
+export ANE_MODEL_DIR=$DATA/models/Qwen3-4B
 export CUDA_VISIBLE_DEVICES=<idle B200>
 source ~/miniconda3/etc/profile.d/conda.sh && conda activate sglang
 
 # bf16 both engines
 python -m omoe.bench_pp_tg --arch qwen3 \
-  --model /mnt/OS-oKqEXySb/models/Qwen3-4B \
+  --model $DATA/models/Qwen3-4B \
   --engine both --depths 4096,8192 --n-gen 128 --repeats 5 --warmup 2 --json
 
 # omoe fp8
 ANE_PREFILL_GEMM=fp8 python -m omoe.bench_pp_tg --arch qwen3 \
-  --model /mnt/OS-oKqEXySb/models/Qwen3-4B \
+  --model $DATA/models/Qwen3-4B \
   --engine omoe --depths 4096,8192 --n-gen 128 --repeats 5 --warmup 2 --json
 
 # SGLang fp8 (manual)
-python measure_sglang.py --model /mnt/OS-oKqEXySb/models/Qwen3-4B \
+python measure_sglang.py --model $DATA/models/Qwen3-4B \
   --batch 1 --input-len 4096 --output-len 1 --quantization fp8
-python measure_sglang.py --model /mnt/OS-oKqEXySb/models/Qwen3-4B \
+python measure_sglang.py --model $DATA/models/Qwen3-4B \
   --batch 1 --input-len 8192 --output-len 128 --quantization fp8
 ```

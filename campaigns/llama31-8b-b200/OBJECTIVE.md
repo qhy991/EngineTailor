@@ -6,7 +6,7 @@ starts the measured optimization campaign from the recovered `main` tip.
 | Field | Value |
 |---|---|
 | Model | `meta-llama/Llama-3.1-8B-Instruct` |
-| Weights | `/mnt/OS-oKqEXySb<repo>/models/Llama-3.1-8B-Instruct` |
+| Weights | `$HOME/ane-data/models/Llama-3.1-8B-Instruct` |
 | Hardware | 1× NVIDIA B200 (not paper H100) |
 | Anchor | SGLang same-day (vLLM optional) |
 | Metric (after bring-up) | B=1 TG@4k/8k + PP@4k/8k bf16; later optional serving concurrency-16 |

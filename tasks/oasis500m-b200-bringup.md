@@ -30,8 +30,8 @@ fp8_baseline_attr: ""
 
 **Slug:** `oasis500m-b200-bringup`
 **Role:** new world-model family substrate + correctness oracle + B200 baseline/profile
-**Weights:** `/mnt/OS-oKqEXySb<home>{oasis500m.pt,vit-l-20.pt}` (already downloaded)
-**Reference source (read-only):** `/mnt/OS-oKqEXySb<home>` (github.com/etched-ai/open-oasis, MIT)
+**Weights:** `$HOME/models/oasis-500m/{oasis500m.pt,vit-l-20.pt}` (already downloaded)
+**Reference source (read-only):** `$HOME/models/open-oasis` (github.com/etched-ai/open-oasis, MIT)
 **Pinned environment:** conda env `sglang` (torch 2.11.0+cu130, einops 0.9.0dev, timm 1.0.16, torchvision 0.26.0+cu130)
 **Reference family to copy from:** `omoe/model_llama.py`, `omoe/gate_llama.py`, `omoe/bench_llama.py`; for a CONTINUOUS-output family also read `omoe/gate_walloss.py` and `omoe/gate_pi05.py`.
 
@@ -53,8 +53,8 @@ branch is `owner_review` only; do not claim automatic integration.
 I ran this before dispatching you. Reproduce it once, then move on:
 
 ```bash
-cd /mnt/OS-oKqEXySb<home>
-M=/mnt/OS-oKqEXySb<home>
+cd $HOME/models/open-oasis
+M=$HOME/models/oasis-500m
 CUDA_VISIBLE_DEVICES=$CUDA_VISIBLE_DEVICES python generate.py \
   --oasis-ckpt $M/oasis500m.pt --vae-ckpt $M/vit-l-20.pt \
   --num-frames 40 --ddim-steps 10 --n-prompt-frames 1 --output-path /tmp/x.mp4

@@ -37,7 +37,7 @@ worker's choices.
 - Model: `Qwen/Qwen3-0.6B`, official BF16, exact revision recorded.
 - Hardware: Apple M1 Pro, 14 GPU cores, 16 GiB unified memory.
 - Environment:
-  `<workdir>/.venv`
+  `$HOME/Documents/Infinity/Agent4Kernel/SoundMind/.venv`
   (PyTorch 2.12.1/MPS, MLX, mlx-lm 0.31.3).
 - Workload of interest: B=1, `/no_think`, prompt=512, output=128,
   max-context=2048, greedy.
@@ -71,7 +71,7 @@ worker's choices.
 Start with:
 
 ```bash
-source <workdir>/.venv/bin/activate
+source $HOME/Documents/Infinity/Agent4Kernel/SoundMind/.venv/bin/activate
 python -m omoe.smoke
 python -m mlx_lm generate --help
 ```

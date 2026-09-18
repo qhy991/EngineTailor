@@ -50,7 +50,7 @@ identical. The exact FP8 gate and both CPU smoke runs passed.
   248320.
 - Lease: `.gpu-lease` and `CUDA_VISIBLE_DEVICES` were both exactly `2`.
   The benchmark admission observed physical index 2,
-  `GPU-df8b1d78-b06c-39a2-54f0-66b9fabf3a99`, 0 MiB used and no compute
+  `sha256:d0a89d1d2fd60765346f5e7292a0e2fed591703fb9ff324ffe7c1b40df95fda7`, 0 MiB used and no compute
   applications before allocation; only holder PID 1876594 appeared after the
   sentinel allocation. GPU3 was never queried or used.
 - Source state was clean before measurement and after the final smoke:
@@ -61,7 +61,7 @@ identical. The exact FP8 gate and both CPU smoke runs passed.
 The required vendor probe exited zero. Package origins are frozen in
 `vendor-env.md`: Python 3.12.3; torch 2.11.0+cu130; FlashInfer 0.6.14;
 DeepGEMM 0.1.4.post1; Triton 3.6.0; sgl-kernel 0.4.4; and flash-attn Cute
-0.0.0, all from `<home>`.
+0.0.0, all from `$HOME/.venvs/sglang-qwen35-122b/lib/python3.12/site-packages`.
 `sglang` itself is absent but is an anchor, not a `--require` tip-critical
 package. No dependency or site-package mutation occurred.
 

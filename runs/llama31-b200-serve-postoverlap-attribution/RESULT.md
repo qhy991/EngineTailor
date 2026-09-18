@@ -59,7 +59,7 @@ are the dispatch-time authority and were followed exactly.
 ## 1. Baseline + guardrails (unchanged tip)
 
 **GPU lease / exclusivity.** Leased device `CUDA_VISIBLE_DEVICES=0` (`.gpu-lease`
-== `0`), UUID **`GPU-30b619de-87f2-1862-0d07-a595da8fe417`**, 0 MiB used before my
+== `0`), UUID **`sha256:890ef1fed11af01dd1de49ecdd317702924af4a6e14de76c43e735e4a3a90ea6`**, 0 MiB used before my
 runs (exclusive). I never inspected/selected another GPU (device 2 held another
 lease's 57 GiB — untouched).
 

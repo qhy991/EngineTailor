@@ -24,8 +24,8 @@ graph-external output reset/restore is permitted.
 
 - source A: `77c88f4e7002eb660d2b03e59eedb345eb156a72`;
 - model: exact snapshot
-  `<home>`;
-- Python: `<home>`;
+  `$HOME/.cache/huggingface/hub/models--Qwen--Qwen3.5-122B-A10B-FP8/snapshots/a099dee70ccfcd8d5dda56aaa0b60cb8ecadabc9`;
+- Python: `$HOME/.venvs/sglang-qwen35-122b/bin/python`;
 - hardware: exactly one leased NVIDIA B200 on literal physical GPU2;
 - physical GPU3 is forbidden to enumerate, query, select, or use;
 - target: `omoe-qwen35-122b-a10b-fp8-b200-1gpu-32k-decode-add-rmsnorm-v1`;

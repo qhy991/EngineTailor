@@ -28,7 +28,7 @@ gate + first PP/TG board on **this** box so a later campaign can chase parity.
 - Qwen3-4B / B200 tip is saturated on several cells; next verification of the
   auto-optimization loop needs a **second model family**.
 - Paper-comparable family is Llama-3.1-8B-Instruct. Weights are **not** on
-  `/mnt/OS-oKqEXySb/models/` today (only `Qwen3-4B`, `GLM-5.2-NVFP4`).
+  `$DATA/models/` today (only `Qwen3-4B`, `GLM-5.2-NVFP4`).
 - omoe today is Qwen3(+Qwen3.5) shaped — Llama needs a real port (loader +
   `forward` without q/k norm; rope scaling).
 
@@ -38,7 +38,7 @@ gate + first PP/TG board on **this** box so a later campaign can chase parity.
 
 | Verdict | Criteria |
 |---|---|
-| **ENABLE** (minimum ship) | (1) Weights on disk under `/mnt/OS-oKqEXySb/models/Llama-3.1-8B-Instruct` (or documented path). (2) `load` + eager `forward` runs. (3) A Llama-specific gate (new module or flag) PASS with teacher-forced top-1 ≥98% vs that eager oracle + neg-control convicts. (4) Same-session **B=1** PP@4k + TG@4k (bf16) numbers for omoe + SGLang (or clear SGLang blocker). RESULT.md + EXPERIENCE one-liner. |
+| **ENABLE** (minimum ship) | (1) Weights on disk under `$DATA/models/Llama-3.1-8B-Instruct` (or documented path). (2) `load` + eager `forward` runs. (3) A Llama-specific gate (new module or flag) PASS with teacher-forced top-1 ≥98% vs that eager oracle + neg-control convicts. (4) Same-session **B=1** PP@4k + TG@4k (bf16) numbers for omoe + SGLang (or clear SGLang blocker). RESULT.md + EXPERIENCE one-liner. |
 | **WIN** (stretch) | Also PP@8k + TG@8k; omoe graph decode path exists; tip scoreboard file `docs/TIP-SCOREBOARD-llama31-8b-b200.md` started. |
 | **STOP** | HF download blocked (no license/token) **after** documenting the exact error and the command to retry once `HF_TOKEN` is set — still write RESULT with STOP + unblock steps. Do not invent fake metrics. |
 
@@ -77,8 +77,8 @@ commands are pasted in RESULT.
 - Env: `conda activate sglang`. **Override** model dir — spawn defaults to Qwen:
 
 ```bash
-export ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Llama-3.1-8B-Instruct
-export TMPDIR=/mnt/OS-oKqEXySb<repo>/tmp
+export ANE_MODEL_DIR=$DATA/models/Llama-3.1-8B-Instruct
+export TMPDIR=$HOME/ane-data/tmp
 ```
 
 ---

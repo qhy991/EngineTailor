@@ -76,7 +76,7 @@ edits were made.
 | Authority | Result |
 |---|---|
 | Dispatch lease | `CUDA_VISIBLE_DEVICES=1` only |
-| Physical GPU | NVIDIA B200, UUID `GPU-5b9be10b-5bfc-b658-9b31-f7ae8516dc54` |
+| Physical GPU | NVIDIA B200, UUID `sha256:2e6b38ab064dc71498f6c23737ea4783d292d59f717055f015b6ac4b643945b0` |
 | Exclusivity | initial 4 MiB / 0%; arm start 0 MiB / 0%; post-shutdown and final 0 MiB / 0%; no compute-app rows |
 | Task start / arm load | task start `2026-07-28T03:48:36Z`; arm `2026-07-28T04:03:31Z`; loadavg `40.79 / 41.43 / 41.65` |
 | Environment | conda `sglang`; Python 3.12.13; torch 2.11.0+cu130; CUDA 13.0 |

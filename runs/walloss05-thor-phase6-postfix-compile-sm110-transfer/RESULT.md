@@ -62,12 +62,12 @@ behavior is preserved unchanged.
 docker exec --user 1000:1000 -w <repo> \
   -e HOME=/tmp/ane-walloss05-thor-fp8/container-home \
   -e TMPDIR=/tmp/ane-walloss05-thor-fp8 -e PIP_CACHE_DIR=/tmp/ane-pip-cache \
-  -e PYTHONPATH=<repo>:/mnt/users/external-owner/wall-x \
-  -e ANE_MODEL_DIR=/mnt/models/wall-oss-0.5 -e ANE_WALLX_ROOT=/mnt/users/external-owner/wall-x \
+  -e PYTHONPATH=<repo>:$SHARED/wall-x \
+  -e ANE_MODEL_DIR=$DATA/wall-oss-0.5 -e ANE_WALLX_ROOT=$SHARED/wall-x \
   -e CUDA_VISIBLE_DEVICES=0 ane-walloss05-thor-runtime bash -lc '<command>'
 ```
 GPU-touching commands were serialized under
-`flock /mnt/users/wangxiaojian/shared/thor-gpu.lock`.
+`flock $SHARED/shared/thor-gpu.lock`.
 
 ## (1) Memory and current-tip requalification
 

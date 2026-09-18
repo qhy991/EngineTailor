@@ -181,8 +181,8 @@ fp8 GEMM backend swap, DeepGEMM body re-tune, `sgl_kernel.fused_qk_norm_rope`
 ## 7. Repro
 
 ```bash
-export ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B
-export TMPDIR=/mnt/OS-oKqEXySb<repo>/tmp
+export ANE_MODEL_DIR=$DATA/models/Qwen3-4B
+export TMPDIR=$HOME/ane-data/tmp
 source $HOME/miniconda3/etc/profile.d/conda.sh && conda activate sglang
 export CUDA_VISIBLE_DEVICES=1   # verify the GPU is actually idle first
 

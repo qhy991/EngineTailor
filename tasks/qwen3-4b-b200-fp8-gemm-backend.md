@@ -8,7 +8,7 @@
 ## 1. Target (fixed)
 - Model: Qwen3-4B, **origin/main** (includes fp8-widen).
 - Hardware: 1× B200 exclusive + flock.
-- Env: `conda activate sglang`, `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`
+- Env: `conda activate sglang`, `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`
 - Primary WIN (any):
   1. Under `ANE_PREFILL_GEMM=fp8`, B=16×512 ≤ **41.5 ms** (clear step vs ~43.1), OR
   2. Isolated GEMM microbench ≥ **1.15×** vs current `_scaled_mm` on the four

@@ -79,14 +79,14 @@ acceptance parameter.
 | Triton | 3.6.0 |
 | safetensors | 0.8.0 |
 | torchdiffeq | 0.2.5 |
-| Conda environment | `/mnt/OS-oKqEXySb<home>` |
-| Checkpoint path | `/mnt/OS-oKqEXySb<home>` |
+| Conda environment | `$HOME/walloss/conda-envs/wallx` |
+| Checkpoint path | `$HOME/walloss/models/wall-oss-0.5` |
 | Checkpoint revision | `b7dc23a82dbf70a65859c9fdd596703234597028` |
 | `config.json` SHA-256 | `9a64a8d37fa493481e2d3d936985820d8955ee6b1c2bcdedee8654066df36c0a` |
 | `model.safetensors` size | 8,331,486,672 bytes |
 | `model.safetensors` SHA-256 | `37f8f327d3f9c27f056ed078db43c0e39b8caf3df0dc0163cdb8cf92c167968a` |
 | Safetensors census | 1,061 tensors: 687 BF16, 374 FP32 |
-| Official Wall-X path | `<home>` |
+| Official Wall-X path | `$HOME/walloss/wall-x` |
 | Official Wall-X commit | `6764e8f12f320819e86d5476b3ed68fb8f45b43c` |
 | TF32 | CUDA matmul `False`; cuDNN `False` |
 | Attention backend | text/action: PyTorch SDPA; vision: FlashAttention-2 |
@@ -116,7 +116,7 @@ The checkpoint/runtime confirms:
 The environment manager repaired the initial Python-3.10 blocker with:
 
 - facade:
-  `/mnt/OS-oKqEXySb<home>`;
+  `$HOME/walloss/conda-envs/wallx/lib/python3.10/site-packages/tomllib.py`;
 - backend: already-installed `tomli 2.4.1`;
 - facade SHA-256:
   `9415ad9615e80da893e0261ea19feb88ab9f5487c0fc667a7e3eb956e2a7135d`.

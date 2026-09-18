@@ -141,7 +141,7 @@ redrawing this 100-op candidate does not reopen it.
   12,713,115,648 bytes.
 - OS/platform: macOS 26.0, arm64.
 - Python: 3.11.2 at
-  `<workdir>/.venv/bin/python`.
+  `$HOME/Documents/Infinity/Agent4Kernel/SoundMind/.venv/bin/python`.
 - Packages: MLX 0.31.2, mlx-lm 0.31.3, torch 2.12.1, transformers 5.12.1,
   tokenizers 0.22.2, safetensors 0.8.0, huggingface-hub 1.20.1.
 - Environment: `CUDA_VISIBLE_DEVICES=0`,

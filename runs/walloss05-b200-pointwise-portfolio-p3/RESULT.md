@@ -65,7 +65,7 @@ was:
 
 ```text
 model       x-square-robot/wall-oss-0.5 @ b7dc23a82dbf70a65859c9fdd596703234597028
-Wall-X      <home> @ 334c872832e3a10332054b6044b8a7127194f68e
+Wall-X      $HOME/walloss/wall-x-prepared-padding-r11 @ 334c872832e3a10332054b6044b8a7127194f68e
 GPU         leased CUDA_VISIBLE_DEVICES=0, NVIDIA B200 sm_100
 selector    fixed_index_flat_outer_vision_graph_prepared
 accepted    native GQA=1, layout glue=1

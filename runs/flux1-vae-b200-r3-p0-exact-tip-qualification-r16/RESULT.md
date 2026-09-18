@@ -34,10 +34,10 @@ The immutable task tip and file closure passed, both pinned helper-diff proofs p
 ## Evidence
 
 - Immutable HEAD and `.task-base`: `1e497ab21b1f64cd4f4112d7708c5540aecccade`.
-- Physical lease: GPU 3, UUID `GPU-705cc39e-af1d-c4c0-d97d-4155237646af`, NVIDIA B200 SM100.
+- Physical lease: GPU 3, UUID `sha256:d52a8965cb16039f8981cf945b49554622a612cc970f45f5f5b3945109d1921b`, NVIDIA B200 SM100.
 - Pinned closure: all seven ecosystem files and all seven manager controls matched their required SHA-256 values; normalized v6→v7 and v7→v8 helper hashes matched.
 - Monitor identity: PID 1588221/start ticks 30058104; 533 samples; 65 violation samples; exit 2; `clean=false`.
-- First contamination: sample 35 at `2026-08-10T01:34:15.364+00:00`, foreign non-descendant PID 1589139 under `<home>`, running `full_model_benchmark.py` on the leased GPU.
+- First contamination: sample 35 at `2026-08-10T01:34:15.364+00:00`, foreign non-descendant PID 1589139 under `$HOME/Megakernels`, running `full_model_benchmark.py` on the leased GPU.
 - Monitor timing itself stayed within bounds: maximum observation-completion gap 0.309726819 s and maximum sample-start gap 0.200277294 s.
 - Watchdog identity: PID 1588227/start ticks 30058119; clean exit; maximum heartbeat age 0.251111649 s and maximum poll gap 0.17115882103098556 s.
 - `compiled-contract-pre.json`: `clean=false`.

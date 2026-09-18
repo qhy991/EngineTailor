@@ -33,7 +33,7 @@ summary: >
 # RESULT — qwen3-4b-b200-serve-kv-scatter-pad (S1c / cell 9)
 
 - Date: 2026-07-23. Worker `claude-opus-4-8[1m]`, base `cc9ff8f`.
-- Model: `/mnt/OS-oKqEXySb/models/Qwen3-4B` **bf16** (no `ANE_PREFILL_GEMM=fp8`).
+- Model: `$DATA/models/Qwen3-4B` **bf16** (no `ANE_PREFILL_GEMM=fp8`).
 - Hardware: B200 (sm_100), conda `sglang`, torch `2.11.0+cu130`.
 - Workload: VibeSys OpenAI HTTP c16 (`--concurrency 16 --duration 20
   --max-tokens 128 --temperature 0`), the task `l1_command`.
@@ -211,8 +211,8 @@ PID exclusivity guarding** (only clean reps enter medians), the accepted
 co-tenancy methodology on this box. Reproduction:
 
 ```bash
-export ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B
-export TMPDIR=/mnt/OS-oKqEXySb<repo>/tmp
+export ANE_MODEL_DIR=$DATA/models/Qwen3-4B
+export TMPDIR=$HOME/ane-data/tmp
 conda activate sglang ; export PYTHONPATH=$PWD
 OUT=runs/qwen3-4b-b200-serve-kv-scatter-pad
 CUDA_VISIBLE_DEVICES=3 python scratch/test_kv_scatter_correct.py            # S1==0.0, 576->73

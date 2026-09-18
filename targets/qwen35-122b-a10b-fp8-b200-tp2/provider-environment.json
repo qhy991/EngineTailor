@@ -2,10 +2,10 @@
   "schema_version": 1,
   "kind": "omoe.provider-environment-gate",
   "provider": "sglang",
-  "python": "<home>",
-  "source_root": "<home>",
+  "python": "$HOME/.venvs/sglang-qwen35-122b/bin/python",
+  "source_root": "$HOME/sglang",
   "source_commit": "2a51dee179cb3ebde8cf54185017eba65217203a",
-  "model_root": "<home>",
+  "model_root": "$HOME/.cache/huggingface/hub/models--Qwen--Qwen3.5-122B-A10B-FP8/snapshots/a099dee70ccfcd8d5dda56aaa0b60cb8ecadabc9",
   "model_files": {
     "config.json": "008eaf274520a2bacb88cecce50988685f4887643c8bc760514dac2c54f4cca9",
     "model.safetensors.index.json": "bd24760f446be23cbae265215375ce0f08cec6c2be00149931631b3981f59d23"

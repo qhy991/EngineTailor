@@ -14,10 +14,10 @@
 | Field | Value |
 |---|---|
 | Model | `x-square-robot/wall-oss-0.5` |
-| Checkpoint | `/mnt/OS-oKqEXySb<home>` |
+| Checkpoint | `$HOME/walloss/models/wall-oss-0.5` |
 | Checkpoint revision | `b7dc23a82dbf70a65859c9fdd596703234597028` |
-| Prepared Wall-X | `<home>` at `334c872832e3a10332054b6044b8a7127194f68e` |
-| Environment | `/mnt/OS-oKqEXySb<home>` |
+| Prepared Wall-X | `$HOME/walloss/wall-x-prepared-padding-r11` at `334c872832e3a10332054b6044b8a7127194f68e` |
+| Environment | `$HOME/walloss/conda-envs/wallx` |
 | Hardware | one leased NVIDIA B200, SM100 |
 | Workload | B=1, two 448x448 cameras, H=32, D=26, ten flow steps, native BF16, TF32 off |
 | Primary metric | synchronized `e2e_action_chunk_ms`, lower is better |
@@ -72,7 +72,7 @@ Before any instruction-level candidate:
 Read and apply:
 
 - `docs/WALLOSS-B200-PTX-SASS-OPTIMIZATION-POTENTIAL.md`;
-- `<home>+codex.20260728160500/skills/cuda-ptx-sass-optimization/SKILL.md`;
+- `$HOME/.codex/plugins/cache/qhy991/kersor/2.3.1+codex.20260728160500/skills/cuda-ptx-sass-optimization/SKILL.md`;
 - its relevant metric-to-hypothesis, PTX/SASS audit, experiment, and workload
   policy references.
 

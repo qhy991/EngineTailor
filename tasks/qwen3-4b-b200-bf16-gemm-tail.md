@@ -11,7 +11,7 @@
 - Model: Qwen3-4B tip `main` (post `deepgemm-body-default-on` merge).
 - Hardware: 1× B200, `flock /tmp/ane-b200-gpu-$N.lock`.
 - Env: `conda activate sglang`,
-  `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`.
+  `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`.
 - **Primary board: bf16 only** — do **not** change fp8 default paths or re-enable
   fp8+SGL qk-norm (`docs/fp8-sgl-flashinfer-numerics.md`).
 - Primary metric: **batched prefill B16×512** median-of-5 wall ms.

@@ -47,13 +47,13 @@ acceptance authority.
 ## 2. Frozen target and baseline
 
 - Wall-X source:
-  `<home>` at
+  `$HOME/walloss/wall-x` at
   `6764e8f12f320819e86d5476b3ed68fb8f45b43c`.
 - Checkpoint:
-  `/mnt/OS-oKqEXySb<home>`,
+  `$HOME/walloss/models/wall-oss-0.5`,
   revision `b7dc23a82dbf70a65859c9fdd596703234597028`.
 - Environment:
-  `/mnt/OS-oKqEXySb<home>`.
+  `$HOME/walloss/conda-envs/wallx`.
 - Use only dispatch-leased physical GPU0.
 - Before editing, run:
 

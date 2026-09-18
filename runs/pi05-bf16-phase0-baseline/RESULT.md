@@ -26,7 +26,7 @@ summary: Phase-0 qualification stopped because the required pinned-vendor probe 
 
 `STOP`. The required immutable-environment probe exited 1 because
 `flashinfer`, a `tip-critical` package, is absent from the dispatched
-`<external-source>/.venv-gr00t` environment.
+`$HOME/Projects/users/<user>/mizar-robo/.venv-gr00t` environment.
 TASK.md makes that condition an immediate escalation and forbids an in-worker
 install or repair. No source, oracle, gate, harness, benchmark, fixture, recipe,
 vendor package, or `site-packages` file was changed.

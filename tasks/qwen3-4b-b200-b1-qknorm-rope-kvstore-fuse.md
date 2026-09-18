@@ -13,8 +13,8 @@
   (`nvidia-smi --query-compute-apps=pid,used_memory --format=csv`) before every
   wall A/B.
 - Env: `conda activate sglang`,
-  `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`,
-  `TMPDIR=/mnt/OS-oKqEXySb<repo>/tmp`.
+  `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`,
+  `TMPDIR=$HOME/ane-data/tmp`.
 - Workload: **B=1** graph PP@4k/8k under tip default
   `ANE_PREFILL_GEMM=fp8` (implies `ANE_B1_FP8_DG_ROLES=down`). Cell 2 OPEN.
 - Success metric: B=1 fp8 **PP@8k ms** (median-of-5 interleaved A/B vs tip);

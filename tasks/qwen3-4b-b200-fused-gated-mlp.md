@@ -3,7 +3,7 @@
 ## 1. Target (fixed; do not change)
 
 - Model: Qwen/Qwen3-4B, bf16
-  - `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`
+  - `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`
   - hidden=2560, intermediate=9728, 36 layers
 - Hardware: 1x NVIDIA B200 (`sm_100`); use an idle GPU after checking
   `nvidia-smi` (`CUDA_VISIBLE_DEVICES=0` is preferred if idle).
@@ -44,10 +44,10 @@ work, not merely graph launch count.
 Relevant local prior art:
 
 - KernelWiki page `kernel-gated-dual-gemm`
-  (`<home>`)
+  (`$HOME/.claude/skills/KernelWiki/wiki/kernels/gated-dual-gemm.md`)
 - artifact bundle
-  `<home>`
-- `<home>`: reusable CUDA Graph
+  `$HOME/.claude/skills/KernelWiki/artifacts/kernels/gated-dual-gemm/`
+- `$HOME/llm_flops/bench_glm5_decode.py`: reusable CUDA Graph
   warmup/replay timing and DeepGEMM tensor/scaling methodology.
 
 The cited B200 gated-dual result is NVFP4 at a different shape; it is a
@@ -91,8 +91,8 @@ prequantized-only result a win when runtime activation quantization is omitted.
 
 ```bash
 export CUDA_VISIBLE_DEVICES=0
-export ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B
-export TMPDIR=/mnt/OS-oKqEXySb<repo>/tmp
+export ANE_MODEL_DIR=$DATA/models/Qwen3-4B
+export TMPDIR=$HOME/ane-data/tmp
 source "$HOME/miniconda3/etc/profile.d/conda.sh"
 conda activate sglang
 

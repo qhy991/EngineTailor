@@ -97,7 +97,7 @@ All Python, smoke, compile, replay, model, and GPU commands ran as UID/GID
 image
 `sha256:516624fe3cc4a36655cca1e0da66fbbe8fb165f4b53634fa196b7e2bac8faec5`.
 The lease was exactly `CUDA_VISIBLE_DEVICES=0`. Every compile/replay/model/GPU
-command held `/mnt/users/wangxiaojian/shared/thor-gpu.lock`, identity
+command held `$SHARED/shared/thor-gpu.lock`, identity
 `66305:31487090`; the pre-proof, pre-gate, and pre-control `pmon` receipts were
 quiet.
 

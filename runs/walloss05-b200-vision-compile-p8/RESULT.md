@@ -39,7 +39,7 @@ The run used:
 - model `x-square-robot/wall-oss-0.5` at checkpoint
   `b7dc23a82dbf70a65859c9fdd596703234597028`;
 - prepared Wall-X at
-  `<home>`, commit
+  `$HOME/walloss/wall-x-prepared-padding-r11`, commit
   `334c872832e3a10332054b6044b8a7127194f68e`;
 - one leased `CUDA_VISIBLE_DEVICES=0`, NVIDIA B200, 148 SMs, compute
   capability 10.0;

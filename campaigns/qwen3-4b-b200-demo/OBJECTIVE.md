@@ -12,7 +12,7 @@ and plans the rest. Copy this file, fill it in, pass it to `cli init --objective
 - **Hardware:** 1× NVIDIA B200
 - **Workload:** B=1 decode (ms/tok) + short/long prefill (TTFT); batched decode
   throughput as a secondary lane.
-- **Env:** conda `sglang`, `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`.
+- **Env:** conda `sglang`, `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`.
 
 ## Goal (what "done" means)
 

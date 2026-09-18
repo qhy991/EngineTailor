@@ -81,7 +81,7 @@
     "accelerator": "nvidia-b200",
     "accelerator_count": 1,
     "architecture_features": [
-      "geometry-authority=<home>",
+      "geometry-authority=$HOME/kimi-k3-kernel-lab/target/target.json",
       "activation=situ",
       "latent-moe",
       "empty-expert-edge",
@@ -107,10 +107,10 @@
     "runtime_revision": "8d050dd880b8d176d6fa374f8663b6ee4560dc42",
     "software_stack": [
       "python=3.12.3",
-      "runtime-venv=<home>",
-      "runtime-python=<home>",
-      "sglang-source=<home>",
-      "dependency-wheel-store=<home>",
+      "runtime-venv=$HOME/.venvs/omoe-flux-r2-runtime",
+      "runtime-python=$HOME/.venvs/omoe-flux-r2-runtime/bin/python",
+      "sglang-source=$HOME/sglang-kimi-k3-pinned/python",
+      "dependency-wheel-store=$HOME/.venvs/sglang-qwen35-122b/lib/python3.12/site-packages-via-omoe_base_runtime.pth",
       "ANE_MODEL_DIR=unset",
       "ANE_CONDA_ENV=unset",
       "ANE_CAMPAIGN_GPUS=0",

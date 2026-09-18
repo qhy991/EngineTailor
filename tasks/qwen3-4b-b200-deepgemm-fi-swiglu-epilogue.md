@@ -11,8 +11,8 @@
 - Model: Qwen3-4B tip `main`. Hardware: 1× B200 +
   `flock /tmp/ane-b200-gpu-$N.lock` (prefer idle GPU).
 - Env: `conda activate sglang`,
-  `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`,
-  `TMPDIR=/mnt/OS-oKqEXySb<repo>/tmp`.
+  `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`,
+  `TMPDIR=$HOME/ane-data/tmp`.
 - Primary wall: **bf16** batched prefill **B16×512** (current tip ~53–54 ms vs
   SGLang ~49 ms). Secondary: **fp8** B16×512 (tip ~39.6 ≈ SGLang — only claim a
   win if clearly ahead **and** gate-green).
@@ -57,7 +57,7 @@ Worktrees may patch:
 
 | Surface | Path hints | Intent |
 |---|---|---|
-| **DeepGEMM fork** | `<home>` overlays / `deep_gemm/include/deep_gemm/{epilogue,impls}` | Dense `*_gemm_*_swiglu` (interleaved or dual-accum); reuse mega_moe SwiGLU math |
+| **DeepGEMM fork** | `$HOME/DeepGEMM-GLM52` overlays / `deep_gemm/include/deep_gemm/{epilogue,impls}` | Dense `*_gemm_*_swiglu` (interleaved or dual-accum); reuse mega_moe SwiGLU math |
 | **Installed DeepGEMM** | `site-packages/deep_gemm/...` via GLM52 overlay | Same; keep reversible (provenance.json / overlay hash) |
 | **FlashInfer CuTeDSL** | `flashinfer/fused_moe/cute_dsl/blackwell/blockscaled_*_swiglu_fusion.py` | Strip gather / NVFP4-only; dense bf16 or fp8 contiguous 1-expert path for Qwen3 shapes |
 | **FlashInfer activation** | `flashinfer/data/include/flashinfer/activation.cuh` + `jit/activation.py` | Only if GEMM epilogue slips: fuse `silu_and_mul`+rowwise fp8 quant in C++ (fp8 board); for bf16, prefer faster act kernel only with measured e2e win |

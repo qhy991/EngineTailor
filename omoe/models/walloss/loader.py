@@ -30,7 +30,7 @@ _SOURCE_COMMIT = "334c872832e3a10332054b6044b8a7127194f68e"
 _CHECKPOINT_REVISION = "b7dc23a82dbf70a65859c9fdd596703234597028"
 
 # Thor host pin (selected only when ANE_WALLX_ROOT matches _THOR_SOURCE_ROOT).
-_THOR_SOURCE_ROOT = Path("<external-source>")
+_THOR_SOURCE_ROOT = Path("/data/wall-x")
 _THOR_SOURCE_COMMIT = "35831a3071ca837b10dcdd568aa9d0d2961a1546"
 _THOR_RUNTIME_TREE_SHA256 = (
     "0731546e4b1fa34a765da5791cf96efb24ca3493124e21629fa592b1c7d6e082"
@@ -930,7 +930,7 @@ def load_walloss(
     are rejected rather than silently ignored.
 
     Set ``ANE_WALLX_ROOT`` to the Thor pin
-    ``<external-source>`` to select the Thor
+    ``ANE_WALLX_ROOT=/data/wall-x`` to select the Thor
     source/checkpoint verification path.  Leave it unset to keep the B200
     default.
     """

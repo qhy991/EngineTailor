@@ -103,8 +103,8 @@ The B26 rootfix hit two walls you must dodge or confirm early:
 ## 7. Environment
 ```bash
 source $HOME/miniconda3/etc/profile.d/conda.sh && conda activate sglang
-export ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B
-export TMPDIR=/mnt/OS-oKqEXySb<repo>/tmp
+export ANE_MODEL_DIR=$DATA/models/Qwen3-4B
+export TMPDIR=$HOME/ane-data/tmp
 ```
 GPU: single idle B200 via `flock` on `/tmp/ane-b200-gpu-<n>.lock`; verify idle
 with `nvidia-smi --query-compute-apps` before trusting any wall A/B (flock does

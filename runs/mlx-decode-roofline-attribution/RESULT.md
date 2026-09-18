@@ -70,7 +70,7 @@ protected `benchmark_decode` / `omoe.bench_mlx`. No protected module was edited
 (`git diff` against the task base touches nothing under `omoe/`).
 
 **Contract ambiguity recorded (as instructed).** The dispatch prompt exports
-`ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`. That path does not exist on
+`ANE_MODEL_DIR=$DATA/models/Qwen3-4B`. That path does not exist on
 this box and names a *different* repo than the contract's `Qwen/Qwen3-0.6B`;
 `omoe.mlx_runner.resolve_snapshot` raises on it by design. `TASK.md` is the
 environment source of truth, so every command in this RESULT ran with

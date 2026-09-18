@@ -260,7 +260,7 @@ GPU-decode lever remaining; the cell is not closable from this board.
 
 ### Env / cost
 python 3.12.13 · torch 2.11.0+cu130 · CUDA 13.0 · B200 sm_100 · sglang 0.5.15 ·
-conda `sglang` · `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/.../Llama-3.1-8B-Instruct` ·
+conda `sglang` · `ANE_MODEL_DIR=$DATA/.../Llama-3.1-8B-Instruct` ·
 `CUDA_VISIBLE_DEVICES=0`. One worker session, well within the ≤4 h budget.
 
 ## Verdict

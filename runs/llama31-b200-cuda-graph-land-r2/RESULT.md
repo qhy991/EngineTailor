@@ -116,9 +116,9 @@ attempted.
 ### 5. Judge
 
 All commands ran in the pinned sglang environment with
-ANE_MODEL_DIR=/mnt/OS-oKqEXySb<repo>/models/Llama-3.1-8B-Instruct,
+ANE_MODEL_DIR=$HOME/ane-data/models/Llama-3.1-8B-Instruct,
 on leased physical GPU 0 (NVIDIA B200, UUID
-GPU-30b619de-87f2-1862-0d07-a595da8fe417, sm_100).
+sha256:890ef1fed11af01dd1de49ecdd317702924af4a6e14de76c43e735e4a3a90ea6, sm_100).
 
 Fresh graph-specific check:
 
@@ -157,6 +157,6 @@ before the marker is emitted.
     python -m omoe.gate_llama 128
     python -m omoe.gate_llama 128 --negative-control
     python -m omoe.smoke
-    python orchestrate/guard.py task/llama31-b200-cuda-graph-land-r2 --worktree <repo> --warnings-as-errors
+    python orchestrate/guard.py task/llama31-b200-cuda-graph-land-r2 --worktree $HOME/ane-llama31-b200-cuda-graph-land-r2 --warnings-as-errors
 
 TASK-DONE llama31-b200-cuda-graph-land-r2

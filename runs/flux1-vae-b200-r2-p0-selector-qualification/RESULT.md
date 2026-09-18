@@ -120,7 +120,7 @@ receipts.
   `af88f62f...b807` respectively. All nine manager-owned control files match
   the canonical checkout byte-for-byte.
 - Physical GPU 1 is NVIDIA B200
-  `GPU-5b9be10b-5bfc-b658-9b31-f7ae8516dc54`; recorded process inventories
+  `sha256:2e6b38ab064dc71498f6c23737ea4783d292d59f717055f015b6ac4b643945b0`; recorded process inventories
   contained no foreign process.
 - Initial/final guard and contract validation pass. There are zero tracked or
   staged changes, zero commits after `.task-base`, and no source/default/test/

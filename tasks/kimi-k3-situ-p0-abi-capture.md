@@ -9,9 +9,9 @@ accelerator_count: 1
 workload: "read-only pinned-SGLang K3 SiTU ABI and capture-seam qualification; no invented route distribution and no performance claim"
 primary_metric: "abi_capture_evidence_complete"
 metric_direction: "higher"
-benchmark_command: "ANE_PREFILL_GEMM=fp8 PYTHONPATH=<home> <home> -m omoe.gate_kimi_k3_situ --fp8-baseline-attr=kimi_k3_situ_mxfp4w_g32_mxfp8a_g128"
+benchmark_command: "ANE_PREFILL_GEMM=fp8 PYTHONPATH=$HOME/sglang-kimi-k3-pinned/python $HOME/.venvs/omoe-flux-r2-runtime/bin/python -m omoe.gate_kimi_k3_situ --fp8-baseline-attr=kimi_k3_situ_mxfp4w_g32_mxfp8a_g128"
 benchmark_repeats: 1
-guardrail_command: "ANE_PREFILL_GEMM=fp8 PYTHONPATH=<home> <home> -m omoe.gate_kimi_k3_situ --fp8-baseline-attr=kimi_k3_situ_mxfp4w_g32_mxfp8a_g128 --negative-control"
+guardrail_command: "ANE_PREFILL_GEMM=fp8 PYTHONPATH=$HOME/sglang-kimi-k3-pinned/python $HOME/.venvs/omoe-flux-r2-runtime/bin/python -m omoe.gate_kimi_k3_situ --fp8-baseline-attr=kimi_k3_situ_mxfp4w_g32_mxfp8a_g128 --negative-control"
 noise_budget: "not applicable: archive-only authority task; no latency comparison or retry"
 metric_level: L2
 cell: "17"
@@ -33,7 +33,7 @@ win_bar: "evidence SLA: complete the named ABI/capture ledger or return a precis
 headroom_citation: "The lab experiment experiments/k3-situ-bringup-v1/experiment.json is DRAFT with zero workload rows; pinned source and target geometry justify authority capture, not performance headroom. Cell 17 and K3-SITU-P0-ABI-CAPTURE explicitly authorize this source-neutral prerequisite."
 budget_limit: "one archive-only worker, at most 90 minutes wall, zero product-source changes, zero performance candidates, one faithful gate/control pair, and no package/environment mutation"
 gate_module: omoe.gate_kimi_k3_situ
-gate_command: "ANE_PREFILL_GEMM=fp8 PYTHONPATH=<home> python -m omoe.gate_kimi_k3_situ --fp8-baseline-attr=kimi_k3_situ_mxfp4w_g32_mxfp8a_g128"
+gate_command: "ANE_PREFILL_GEMM=fp8 PYTHONPATH=$HOME/sglang-kimi-k3-pinned/python python -m omoe.gate_kimi_k3_situ --fp8-baseline-attr=kimi_k3_situ_mxfp4w_g32_mxfp8a_g128"
 precision: fp8
 fp8_baseline_attr: kimi_k3_situ_mxfp4w_g32_mxfp8a_g128
 ---
@@ -46,13 +46,13 @@ no candidate, modify no default, and self-dispatch nothing.
 
 ## Fixed authorities
 
-- Geometry: `<home>` at the
+- Geometry: `$HOME/kimi-k3-kernel-lab/target/target.json` at the
   contract-bound digest. Weight MXFP4 group size 32 and activation MXFP8 group
   size 128 are distinct facts.
 - Runtime source: clean pinned SGLang commit
   `8d050dd880b8d176d6fa374f8663b6ee4560dc42`.
 - Runtime Python:
-  `<home>` with only the pinned
+  `$HOME/.venvs/omoe-flux-r2-runtime/bin/python` with only the pinned
   SGLang `python/` added to `PYTHONPATH`.
 - Lease: `ANE_CAMPAIGN_GPUS=0`, with exactly physical GPU 0 exposed to CUDA.
   `ANE_MODEL_DIR` and `ANE_CONDA_ENV` must be absent.

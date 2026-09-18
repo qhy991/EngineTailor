@@ -22,7 +22,7 @@ authorize changing the reference oracle.
 - **Workload:** OpenAI-compatible continuous batching, concurrency/capacity 16,
   max length 2048, greedy temperature 0, bounded-ratio pad bucket 2.0,
   distinct prompts
-- **Weights:** `/mnt/OS-oKqEXySb/models/Qwen3-4B`
+- **Weights:** `$DATA/models/Qwen3-4B`
 - **Correctness authority:** `python -m omoe.gate 128` and negative control
 
 Recorded starting evidence:

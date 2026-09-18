@@ -6,7 +6,7 @@
 
 本地确实存在 Qwen3-4B/B200 的 VibeSys 实验：
 
-`<home>`
+`$HOME/vibesys/exp_env/20260722-053323-748116-5ba06b5f-qwen3-4b-fp8-b200`
 
 它包含 8 个框架轮次、完整 git 历史、逐轮原始日志、accuracy/benchmark
 结果，以及额外的 OMoE-compatible B=1 PP/TG 测量。上一版只审计了

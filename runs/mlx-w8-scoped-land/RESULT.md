@@ -331,7 +331,7 @@ Not pursued in this task, per "measurement only".
 ## 8. Ambiguities recorded
 
 1. **`ANE_MODEL_DIR`.** The dispatch prompt exports
-   `/mnt/OS-oKqEXySb/models/Qwen3-4B`; `/mnt` does not exist on this macOS box
+   `$DATA/models/Qwen3-4B`; `/mnt` does not exist on this macOS box
    and this TASK targets `Qwen/Qwen3-0.6B`. Honoring TASK.md as the environment
    source of truth, every command ran with **`ANE_MODEL_DIR` unset** and
    `HF_HUB_OFFLINE=1`; the gate resolved

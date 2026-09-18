@@ -75,7 +75,7 @@ board format). Skills: `.agents/skills/omoe-profiling/SKILL.md`,
 ## 1. Baseline correctness + guardrails
 
 **GPU lease / exclusivity.** Leased device `CUDA_VISIBLE_DEVICES=0` (`.gpu-lease`
-== `0`), UUID **`GPU-30b619de-87f2-1862-0d07-a595da8fe417`**. I never inspected
+== `0`), UUID **`sha256:890ef1fed11af01dd1de49ecdd317702924af4a6e14de76c43e735e4a3a90ea6`**. I never inspected
 or selected another GPU. A neighboring lease ran a bursty RL rollout on the
 **other** physical GPU (index 2, UUID `GPU-df8b1d78…`, 63 GiB ray actor + vLLM
 worker) — untouched by me, but its shared-host CPU/PCIe contention (loadavg ~36)

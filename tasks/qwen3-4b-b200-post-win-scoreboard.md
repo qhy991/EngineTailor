@@ -8,7 +8,7 @@
 - Model: Qwen3-4B tip `origin/main` (must include both WINs).
 - Hardware: idle B200 + `flock /tmp/ane-b200-gpu-$N.lock`;
   `nvidia-smi --query-compute-apps` before every wall A/B.
-- Env: `conda activate sglang`, `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`.
+- Env: `conda activate sglang`, `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`.
 
 ### Deliverables (all required — this is a SCOREBOARD task, not a code WIN)
 1. Same-session medians (≥5):

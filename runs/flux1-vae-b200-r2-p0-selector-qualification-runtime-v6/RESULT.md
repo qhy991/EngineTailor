@@ -30,7 +30,7 @@ summary: "Fail-closed before CUDA: the dispatch lease contradicts the frozen GPU
 `FAIL / TESTED_FAIL / VERIFIER_REJECTED`. The immutable worker dispatch exposes
 `CUDA_VISIBLE_DEVICES=0` and records `.gpu-lease=0`; the frozen task and manager
 resource closure require both values to equal `3` for physical GPU 3, UUID
-`GPU-705cc39e-af1d-c4c0-d97d-4155237646af`. The worker addendum forbids
+`sha256:d52a8965cb16039f8981cf945b49554622a612cc970f45f5f5b3945109d1921b`. The worker addendum forbids
 overriding the dispatch-owned lease. Using device 0 would violate the task, and
 changing to device 3 would violate the dispatch boundary, so no legal CUDA or
 NVML authority exists in this worktree.

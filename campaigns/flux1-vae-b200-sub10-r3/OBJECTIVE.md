@@ -23,7 +23,7 @@
 | Field | Value |
 |---|---|
 | Model | FLUX.1 AutoencoderKL decoder only; ModelScope `AI-ModelScope/FLUX.1-dev` VAE |
-| Model directory | `<home>` |
+| Model directory | `$HOME/models/flux1-dev-r2/vae` |
 | Model config SHA-256 | `ad6f0acb584ceb3d136d1e32b684dec65db24bffe9223df2bac0b45539d4e6b5` |
 | Model weights SHA-256 | `f5b59a26851551b67ae1fe58d32e76486e1e812def4696a4bea97f16604d40a3` |
 | Hardware | exactly one NVIDIA B200, compute capability `sm_100` |
@@ -32,7 +32,7 @@
 | Primary metric | `vae_decode_ms`, lower is better, median of five retained CUDA-event samples |
 | Final SLA | strict `vae_decode_ms < 10.000` |
 | Correctness | unchanged `python -m omoe.gate_flux_vae`, convicted negative control, and explicit rollback gates |
-| Runtime | `<home>`; no package or `site-packages` mutation |
+| Runtime | `$HOME/.venvs/omoe-flux-r2-runtime`; no package or `site-packages` mutation |
 
 The reference decoder, loader/scaling/input semantics, gate, negative control,
 benchmark, output shape/dtype checks, and metric timing boundaries are sacred.

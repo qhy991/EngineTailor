@@ -365,7 +365,7 @@ and process ids.
 - Required `scripts/bench_progress.sh --omoe-only --note
   mlx-metal-qk-norm-rope`: invoked under the Metal lock, but exited before any
   model load or measurement because this repository copy hardcodes Linux conda
-  bootstrap `<home>`, which does not
+  bootstrap `$HOME/miniconda3/etc/profile.d/conda.sh`, which does not
   exist on the prescribed macOS host. No progress row was appended. The exact
   failure is retained in `evidence/mlx-qk-norm-rope-progress.log`. Repairing
   that existing benchmark or writing tracked `docs/PROGRESS.md` was outside
@@ -384,7 +384,7 @@ verdict remains WIN.
 - Lease: physical accelerator `CUDA_VISIBLE_DEVICES=0`; no other device was
   inspected or selected.
 - Python: 3.11.2 from immutable
-  `<workdir>/.venv`.
+  `$HOME/Documents/Infinity/Agent4Kernel/SoundMind/.venv`.
 - Packages: MLX 0.31.2, mlx-lm 0.31.3, torch 2.12.1, transformers 5.12.1,
   tokenizers 0.22.2, safetensors 0.8.0, huggingface-hub 1.20.1.
 - Model: `Qwen/Qwen3-0.6B`, revision

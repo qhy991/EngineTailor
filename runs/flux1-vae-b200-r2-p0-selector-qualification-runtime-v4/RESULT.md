@@ -88,10 +88,10 @@ recommendation.
 | Task / compiled-contract SHA-256 | `bb2fd4cd89ded882fe919dcf7ee755f7fd580235c4f098799cf74e6ed0e18d5a` / `11479b779d652db4053d2be9ce0e39e418a65b65153f31662ea5f824fcd18d9f` |
 | Direction / intake SHA-256 | `b1e8682fdddcd528cc3a154d238bf184a6d15bc60198dbae3f7c230c03989171` / `af88f62f1899309fbccd4f198fb1e8411e9c07d2fe93c6517a5b2d726500b807` |
 | Resource closure → worker start | `2026-08-09T04:25:29Z` → `2026-08-09T04:28:56Z`, 207 seconds (limit 300) |
-| Worker Python | `<home>` |
-| Model directory | `<home>` |
+| Worker Python | `$HOME/.venvs/omoe-flux-r2-runtime/bin/python` |
+| Model directory | `$HOME/models/flux1-dev-r2/vae` |
 | Model config / weights SHA-256 | `ad6f0acb584ceb3d136d1e32b684dec65db24bffe9223df2bac0b45539d4e6b5` / `f5b59a26851551b67ae1fe58d32e76486e1e812def4696a4bea97f16604d40a3` |
-| Lease | physical GPU 3, `GPU-705cc39e-af1d-c4c0-d97d-4155237646af`, NVIDIA B200 sm_100 |
+| Lease | physical GPU 3, `sha256:d52a8965cb16039f8981cf945b49554622a612cc970f45f5f5b3945109d1921b`, NVIDIA B200 sm_100 |
 | Required runtime | Python 3.12.3; Torch `2.11.0+cu130`; CUDA `13.0`; Triton `3.6.0`; Diffusers `0.39.0`; pytest `9.0.2`; cuDNN Frontend `1.26.0`; backend API `91900` |
 | Optional runtime | FlashInfer `0.6.14`; DeepGEMM `0.1.4.post1`; sgl-kernel `0.4.4`; SGLang absent |
 

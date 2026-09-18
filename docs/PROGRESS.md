@@ -30,7 +30,7 @@ Matrix mode adds explicit per-row `batch/input_len/output_len` metadata.
 
 ## Latest snapshot
 
-**20260728T224538Z** · git `65e2c7b` · `NVIDIA B200` · model `/mnt/OS-oKqEXySb/models/Qwen3-4B`
+**20260728T224538Z** · git `65e2c7b` · `NVIDIA B200` · model `$DATA/models/Qwen3-4B`
 
 Note: qwen3-4b-b200-serve-two-graph-r2
 

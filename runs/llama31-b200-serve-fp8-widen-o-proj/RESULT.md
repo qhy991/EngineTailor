@@ -51,7 +51,7 @@ which never exercises `forward_static_batched`); this task widens the fp8 decode
 role mask and must prove its win on the batched decode path directly.
 
 **GPU lease / exclusivity.** Leased device `CUDA_VISIBLE_DEVICES=0` (`.gpu-lease`
-== `0`), UUID **`GPU-30b619de-87f2-1862-0d07-a595da8fe417`**. Idle at 0 MiB / 0%
+== `0`), UUID **`sha256:890ef1fed11af01dd1de49ecdd317702924af4a6e14de76c43e735e4a3a90ea6`**. Idle at 0 MiB / 0%
 util at session start and between measurements; I never inspected or selected
 another GPU. Neighboring leases ran on **other** physical GPUs (index 2 held ~22
 GiB busy throughout). Host `loadavg` ranged **~28–35** across the session

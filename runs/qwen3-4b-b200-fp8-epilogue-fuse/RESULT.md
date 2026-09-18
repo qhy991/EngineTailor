@@ -13,7 +13,7 @@ gain below.
 
 ## Environment
 
-- Model: Qwen3-4B from `ANE_MODEL_DIR=/mnt/OS-oKqEXySb/models/Qwen3-4B`
+- Model: Qwen3-4B from `ANE_MODEL_DIR=$DATA/models/Qwen3-4B`
 - GPU: NVIDIA B200, `sm_100`, 178 GiB
 - Env: `conda activate sglang`, torch `2.11.0+cu130`
 - Lock: `flock /tmp/ane-b200-gpu-0.lock`
