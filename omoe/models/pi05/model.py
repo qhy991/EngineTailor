@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Contains reference helpers derived from the openpi / LeRobot reference
+# implementation (Apache-2.0), including `make_att_2d_masks`.
+# Copyright 2025 Physical Intelligence and The HuggingFace Inc. team.
+# See NOTICE.
 """π₀.₅ (Pi05) eager ORACLE for omoe — the new VLA model family on the substrate.
 
 omoe was decoder-LLM shaped (Qwen3 / Qwen3.5 / Llama). Pi05 is a

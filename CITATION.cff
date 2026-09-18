@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+title: "EngineTailor: an agent-native LLM inference substrate"
+message: "If you use this software, please cite it as below."
+type: software
+authors:
+  - family-names: Qin
+    given-names: Haiyan
+repository-code: "https://github.com/qhy991/EngineTailor"
+abstract: >-
+  EngineTailor (omoe) builds a specialised inference engine for one
+  (model, hardware, workload) target instead of one general-purpose engine for
+  every model. AI agents run bounded optimization campaigns against a trusted
+  correctness oracle: a manager plans and dispatches worker agents into
+  isolated git worktrees, and a deterministic supervisor independently
+  verifies, integrates and archives every result.
+keywords:
+  - llm-inference
+  - gpu-kernels
+  - ai-agents
+  - autonomous-optimization
+license: MIT

@@ -1,3 +1,10 @@
+// SPDX-License-Identifier: MIT
+// Derived from DeepGEMM (https://github.com/deepseek-ai/DeepGEMM), MIT:
+//   `sm100_store_cd`.
+// Modified from upstream -- changes: the epilogue computes silu(gate) * up
+// and stores half the N width.
+// Includes CUTLASS/CuTe headers (NVIDIA, BSD-3-Clause). See NOTICE.
+//
 #pragma once
 
 // omoe: SwiGLU value-epilogue for the SM100 dense BF16 GEMM.

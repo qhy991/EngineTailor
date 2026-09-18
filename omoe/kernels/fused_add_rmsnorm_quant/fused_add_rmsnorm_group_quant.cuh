@@ -1,3 +1,10 @@
+// SPDX-License-Identifier: Apache-2.0
+// Derived from SGLang (https://github.com/sgl-project/sglang), Apache-2.0:
+//   csrc/elementwise/fused_add_rmsnorm.cuh and
+//   per_token_group_quant_8bit_v2.cuh.
+// Modified from upstream -- changes: both are folded into one launch that
+// emits group-128 UE8M0 fp8 plus a row-major fp32 scale. See NOTICE.
+//
 // Fused (residual-add) RMSNorm + group-128 UE8M0 fp8 activation quant for the
 // omoe fp8 batched-prefill path.
 //

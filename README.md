@@ -876,8 +876,24 @@ webui/           optimization-curve browser;  skills/  profiling playbooks for a
 
 ## License
 
-No license has been chosen yet — **TODO before public release**. Until a
-LICENSE file lands, all rights are reserved.
+MIT © 2026 Haiyan Qin — see [LICENSE](LICENSE).
+
+Parts of this repository are derived from third-party projects and keep their
+original licenses: two CUDA kernels under `omoe/kernels/` are derived from
+**SGLang** (Apache-2.0), one from **DeepGEMM** (MIT) and it includes
+**CUTLASS/CuTe** headers (BSD-3-Clause), and the π₀.₅ backbone under
+`omoe/models/pi05/` is derived from **LeRobot / openpi** (Apache-2.0). Each
+such file carries an SPDX header naming its upstream source and the change
+made; [NOTICE](NOTICE) lists them all, and the Apache-2.0 text is in
+[licenses/Apache-2.0.txt](licenses/Apache-2.0.txt).
+
+The operators under `native/` are original work: each ships its `src/`,
+`include/`, `build.sh` and a `provenance.txt` recording the exact `nvcc`
+invocation, and each states that upstream projects were consulted for
+algorithm semantics only (see [docs/library-source-fusion.md](docs/library-source-fusion.md)).
+
+Third-party product names are used nominatively to identify the systems
+measured against; no affiliation or endorsement is implied.
 
 ---
 

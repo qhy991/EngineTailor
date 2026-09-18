@@ -1,3 +1,9 @@
+// SPDX-License-Identifier: Apache-2.0
+// Derived from SGLang (https://github.com/sgl-project/sglang), Apache-2.0:
+//   sgl-kernel csrc/elementwise/rope.cuh -- `fused_rope_store_kernel`.
+// Modified from upstream -- changes: the Q/K RMSNorm reduction and weight
+// application are folded into the same kernel. See NOTICE.
+//
 // Fused QK-RMSNorm + RoPE + KV-store for the omoe bf16 batched-prefill prelude.
 //
 // TASK qwen3-4b-b200-bf16-qknorm-rope-store-fuse. This collapses the two SGL JIT

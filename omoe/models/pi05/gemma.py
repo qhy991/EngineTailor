@@ -1,3 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0
+# Derived from LeRobot (https://github.com/huggingface/lerobot), Apache-2.0:
+#   src/lerobot/policies/pi0/modeling_pi0.py -- PaliGemmaWithExpertModel.
+# Copyright 2025 Physical Intelligence and The HuggingFace Inc. team.
+# Modified from upstream -- changes: adapted to the omoe pi05 oracle module
+# tree and to a patched transformers build providing AdaRMSNorm. See NOTICE.
 """PaliGemma + Gemma-expert backbone for the omoe π₀.₅ (Pi05) port.
 
 This is the *trusted community compute primitive* the Pi05 oracle reuses — the
