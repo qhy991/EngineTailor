@@ -66,6 +66,9 @@ def _per_head_reference(x: torch.Tensor, weight: torch.Tensor) -> torch.Tensor:
     return normed.reshape(n_tokens, n_heads, hd)
 
 
+@unittest.skipUnless(
+    _ARTIFACT.is_file(), "prebuilt .so is not bundled in the public release"
+)
 class Linkage(unittest.TestCase):
     """The runtime .so must link only libcudart + libc/libstdc++/libgcc_s."""
 

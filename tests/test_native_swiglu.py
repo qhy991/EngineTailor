@@ -60,6 +60,9 @@ def ref_swiglu(gate_up: torch.Tensor) -> torch.Tensor:
     return (F.silu(g) * u).to(torch.bfloat16)
 
 
+@unittest.skipUnless(
+    _ARTIFACT.is_file(), "prebuilt .so is not bundled in the public release"
+)
 class Linkage(unittest.TestCase):
     """The runtime .so must link only libcudart + libc/libstdc++/libgcc_s."""
 

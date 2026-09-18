@@ -116,7 +116,7 @@ def load_model_family(
 
 
 def _load_qwen3(cfg, weights, device: str, execution_plan) -> LoadedModelFamily:
-    from ..model import Qwen3
+    from ..models.qwen3.model import Qwen3
 
     model = Qwen3(
         cfg,
@@ -128,7 +128,7 @@ def _load_qwen3(cfg, weights, device: str, execution_plan) -> LoadedModelFamily:
 
 
 def _load_llama(cfg, weights, device: str, execution_plan) -> LoadedModelFamily:
-    from ..model_llama import Llama
+    from ..models.llama.model import Llama
 
     model = Llama(
         cfg,

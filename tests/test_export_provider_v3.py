@@ -51,7 +51,11 @@ INPUTS = (
     ROOT / "runs/qwen35-122b-a10b-fp8-b200-tp2-p0/capsule-admission-v1"
 )
 PLAN = INPUTS / "execution-plan.json"
-WHEEL = next((INPUTS / "wheelhouse").glob("*.whl"))
+_WHEELS = sorted((INPUTS / "wheelhouse").glob("*.whl"))
+if not _WHEELS:  # capsule-admission fixture is not bundled in the public release
+    import unittest as _ut
+    raise _ut.SkipTest("capsule-admission-v1 wheelhouse fixture is not bundled")
+WHEEL = _WHEELS[0]
 PLAN_HASH = "cd49ef7e3114edd7e5b54da70d2d6ff5b45b7e767dadbd212382756df197ab39"
 
 

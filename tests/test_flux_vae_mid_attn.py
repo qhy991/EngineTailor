@@ -14,9 +14,14 @@ from types import SimpleNamespace
 import pytest
 import torch
 
-pytest.importorskip("diffusers", reason="FLUX contract needs diffusers")
-pytest.importorskip("cudnn", reason="FLUX mid-attention contract needs cuDNN frontend")
-pytest.importorskip("triton", reason="FLUX up3 contract needs Triton")
+import importlib.util as _ilu
+import unittest as _ut
+if _ilu.find_spec("diffusers") is None:
+    raise _ut.SkipTest("FLUX contract needs diffusers")
+if _ilu.find_spec("cudnn") is None:
+    raise _ut.SkipTest("FLUX mid-attention contract needs cuDNN frontend")
+if _ilu.find_spec("triton") is None:
+    raise _ut.SkipTest("FLUX up3 contract needs Triton")
 
 from diffusers.models.attention_processor import AttnProcessor2_0
 from omoe.backends import flux_vae_mid_attn as backend

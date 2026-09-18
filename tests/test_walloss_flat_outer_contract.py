@@ -13,6 +13,11 @@ from typing import Any
 import pytest
 import torch
 
+import importlib.util as _ilu
+import unittest as _ut
+if _ilu.find_spec("vendor") is None:  # vendor/ is not bundled in the public release
+    raise _ut.SkipTest("vendor/ is not bundled in the public release")
+
 from vendor.walloss_fixed_index import (
     PINNED_MODEL_REVISION,
     PINNED_WALL_X_REVISION,

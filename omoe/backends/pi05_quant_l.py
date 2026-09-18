@@ -511,7 +511,7 @@ def ensure_l_quant_calibrated(net, prefix_embs, prefix_mask_4d, prefix_position_
         hooks.append(orig_mlp.register_forward_pre_hook(mk_mlp(i)))
         hooks.append(orig_mlp.down_proj.register_forward_pre_hook(mk_down(i)))
 
-    from ..model_pi05 import _KVBuffer, _get_gemma_config
+    from ..models.pi05.model import _KVBuffer, _get_gemma_config
     expert_cfg = _get_gemma_config(net.action_expert_variant)
     tmp_kv = _KVBuffer(num_layers=expert_cfg.depth, num_kv_heads=expert_cfg.num_kv_heads,
                        head_dim=expert_cfg.head_dim, max_seq_len=prefix_len,

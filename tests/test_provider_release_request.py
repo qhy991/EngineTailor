@@ -20,6 +20,14 @@ from orchestrate.exporter.release_request import (
     load_provider_plugin_release_request,
 )
 
+# The capsule-admission fixture under
+# runs/qwen35-122b-a10b-fp8-b200-tp2-p0/capsule-admission-v1/ is not bundled in the public release.
+_CAPSULE = Path(__file__).parents[1] / "runs/qwen35-122b-a10b-fp8-b200-tp2-p0/capsule-admission-v1"
+if not _CAPSULE.is_dir():
+    import unittest as _ut
+    raise _ut.SkipTest("capsule-admission-v1 fixture is not bundled")
+
+
 _SOURCE = (
     Path(__file__).parents[1]
     / "runs/qwen35-122b-a10b-fp8-b200-tp2-p0/capsule-admission-v1"

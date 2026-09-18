@@ -90,8 +90,8 @@ class ExportEngineTests(unittest.TestCase):
         for relative in profile(profile_name).source_files:
             if not include_plan_sources and relative in {
                 "omoe/engine_plan.py",
-                "omoe/plan_qwen3.py",
-                "omoe/plan_llama.py",
+                "omoe/models/qwen3/plan.py",
+                "omoe/models/llama/plan.py",
             }:
                 continue
             path = repo / relative
@@ -100,7 +100,8 @@ class ExportEngineTests(unittest.TestCase):
                 path.write_text(f'"""fixture {relative}"""\n')
             else:
                 path.write_text(f"// fixture {relative}\n")
-        gate = repo / "omoe" / "gate_llama.py"
+        gate = repo / "omoe" / "models" / "llama" / "gate.py"
+        gate.parent.mkdir(parents=True, exist_ok=True)
         gate.write_text("print('GATE PASS — fixture')\n")
         self._git(repo, "add", "omoe")
         self._git(repo, "commit", "-m", "fixture runtime")
@@ -386,8 +387,8 @@ class ExportEngineTests(unittest.TestCase):
                 (second / "manifest.json").read_bytes(),
             )
             self.assertEqual(first_manifest["bundle_id"], second_manifest["bundle_id"])
-            self.assertTrue((first / "runtime" / "omoe" / "model_llama.py").is_file())
-            self.assertFalse((first / "runtime" / "omoe" / "model.py").exists())
+            self.assertTrue((first / "runtime" / "omoe" / "models" / "llama" / "model.py").is_file())
+            self.assertFalse((first / "runtime" / "omoe" / "models" / "qwen3" / "model.py").exists())
             self.assertTrue((first / "config" / "profile.json").is_file())
             embedded_contract = json.loads((first / "export-contract.json").read_text())
             self.assertNotIn("repo", embedded_contract["source"])
@@ -546,7 +547,7 @@ class ExportEngineTests(unittest.TestCase):
             sources = set(manifest["profile_descriptor"]["source_files"])
             self.assertEqual(manifest["schema_version"], 1)
             self.assertNotIn("omoe/engine_plan.py", sources)
-            self.assertNotIn("omoe/plan_llama.py", sources)
+            self.assertNotIn("omoe/models/llama/plan.py", sources)
             self.assertFalse(
                 (bundle / "runtime" / "omoe" / "engine_plan.py").exists()
             )
@@ -562,7 +563,7 @@ class ExportEngineTests(unittest.TestCase):
                 validate_control=False,
                 import_check=False,
             )
-            (bundle / "runtime" / "omoe" / "model_llama.py").write_text("tampered\n")
+            (bundle / "runtime" / "omoe" / "models" / "llama" / "model.py").write_text("tampered\n")
 
             with self.assertRaisesRegex(ExportError, "size differs|hash differs"):
                 verify_bundle(bundle)
@@ -682,11 +683,11 @@ class ExportEngineTests(unittest.TestCase):
 
         for selected in (llama, qwen, minimal):
             self.assertIn("omoe/engine_plan.py", selected.source_files)
-        self.assertIn("omoe/plan_llama.py", llama.source_files)
-        self.assertNotIn("omoe/plan_qwen3.py", llama.source_files)
+        self.assertIn("omoe/models/llama/plan.py", llama.source_files)
+        self.assertNotIn("omoe/models/qwen3/plan.py", llama.source_files)
         for selected in (qwen, minimal):
-            self.assertIn("omoe/plan_qwen3.py", selected.source_files)
-            self.assertNotIn("omoe/plan_llama.py", selected.source_files)
+            self.assertIn("omoe/models/qwen3/plan.py", selected.source_files)
+            self.assertNotIn("omoe/models/llama/plan.py", selected.source_files)
         self.assertNotIn("sglang", llama.observed_distributions)
         self.assertNotIn("sglang-kernel", llama.observed_distributions)
         self.assertIn("sglang", qwen.observed_distributions)
@@ -859,7 +860,7 @@ class ExportEngineTests(unittest.TestCase):
             repo, _run = self._repo(root)
             commit = resolve_commit(repo, "main")
             verify_tracked_checkout(repo, commit)
-            (repo / "omoe" / "model_llama.py").write_text("mutated\n")
+            (repo / "omoe" / "models" / "llama" / "model.py").write_text("mutated\n")
 
             with self.assertRaisesRegex(
                 GitSourceError,

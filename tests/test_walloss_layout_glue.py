@@ -2,6 +2,13 @@ from __future__ import annotations
 
 import torch
 
+import pytest
+
+import importlib.util as _ilu
+import unittest as _ut
+if _ilu.find_spec("vendor") is None:  # vendor/ is not bundled in the public release
+    raise _ut.SkipTest("vendor/ is not bundled in the public release")
+
 from vendor.walloss_fixed_index import (
     _fixed_attention_forward,
     _fixed_permute,

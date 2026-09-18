@@ -51,6 +51,9 @@ _FORBIDDEN = ("torch", "c10", "tvm_ffi", "tvm-ffi", "flashinfer", "sgl", "cublas
               "cudnn", "nvrtc", "triton")
 
 
+@unittest.skipUnless(
+    _ARTIFACT.is_file(), "prebuilt .so is not bundled in the public release"
+)
 class Linkage(unittest.TestCase):
     """The runtime .so must link only libcudart + libc/libstdc++/libgcc_s."""
 

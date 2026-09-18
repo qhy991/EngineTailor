@@ -6,6 +6,11 @@ from pathlib import Path
 import pytest
 import torch
 
+import importlib.util as _ilu
+import unittest as _ut
+if _ilu.find_spec("vendor") is None:  # vendor/ is not bundled in the public release
+    raise _ut.SkipTest("vendor/ is not bundled in the public release")
+
 from vendor.walloss_vision_graph import executor, vision_compile
 
 

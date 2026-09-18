@@ -139,6 +139,10 @@ def test_plugin_package_accepts_public_model_plan_entrypoint() -> None:
     assert entrypoint.to_dict()["kind"] == "model_plan"
 
 
+@pytest.mark.skipif(
+    not (Path(__file__).parents[1] / "runs/qwen35-122b-a10b-fp8-b200-tp2-p0/capsule-admission-v1").is_dir(),
+    reason="capsule-admission-v1 fixture is not bundled in the public release",
+)
 def test_embedded_provider_package_inspection_is_non_executing_and_lock_bound(
     tmp_path,
 ) -> None:

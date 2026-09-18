@@ -145,7 +145,7 @@ def _make_v2_bundle(
     # exported runtime. Other profile files can remain inert source fixtures.
     for relative in (
         "omoe/engine_plan.py",
-        "omoe/plan_qwen3.py",
+        "omoe/models/qwen3/plan.py",
         "omoe/plugin_sdk.py",
         "omoe/runtime/__init__.py",
         "omoe/runtime/abi.py",
@@ -306,7 +306,7 @@ def _make_v3_llama_bundle(root: Path) -> tuple[Path, ExecutionPlan]:
     repo, run = helper._repo(root, profile_name="llama")
     for relative in (
         "omoe/engine_plan.py",
-        "omoe/plan_llama.py",
+        "omoe/models/llama/plan.py",
         "omoe/plugin_sdk.py",
         "omoe/runtime/__init__.py",
         "omoe/runtime/abi.py",
@@ -613,13 +613,13 @@ def test_rehashed_v2_unplanned_source_selector_is_rejected(
     bundle, _plan = _make_v2_bundle(tmp_path)
     from orchestrate.exporter.verifier import verify_bundle
 
-    model = bundle / "runtime" / "omoe" / "model.py"
+    model = bundle / "runtime" / "omoe" / "models" / "qwen3" / "model.py"
     model.write_text(
         model.read_text()
         + "\nimport os\nUNPLANNED = os.environ.get('ANE_NEW_UNPLANNED')\n"
     )
     manifest = json.loads((bundle / "manifest.json").read_text())
-    _refresh_manifest_file(bundle, manifest, "runtime/omoe/model.py")
+    _refresh_manifest_file(bundle, manifest, "runtime/omoe/models/qwen3/model.py")
     _refresh_bundle_identity(bundle, manifest)
 
     with pytest.raises(ExportError, match="outside the execution-plan allowlist"):
@@ -1193,13 +1193,15 @@ def test_static_closure_rejects_missing_selected_model(tmp_path: Path) -> None:
     serve = bundle / "runtime" / "omoe" / "serve_openai.py"
     serve.parent.mkdir(parents=True)
     serve.write_text(
-        "def load_model():\n    from .model import Qwen3\n    return Qwen3\n"
+        "def load_model():\n"
+        "    from .models.qwen3.model import Qwen3\n"
+        "    return Qwen3\n"
     )
     records = [{"path": "runtime/omoe/serve_openai.py"}]
 
     with pytest.raises(
         ExportError,
-        match=r"omoe\.serve_openai -> omoe\.model",
+        match=r"omoe\.serve_openai -> omoe\.models\.qwen3\.model",
     ):
         _verify_python_closure(bundle, records, profile("qwen3"))
 

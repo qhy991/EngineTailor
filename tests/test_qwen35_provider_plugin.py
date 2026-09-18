@@ -200,6 +200,10 @@ def test_qwen35_provider_loads_through_runtime_host_without_replanning() -> None
     instance.close()
 
 
+@pytest.mark.skipif(
+    not (Path(__file__).parents[1] / "runs/qwen35-122b-a10b-fp8-b200-tp2-p0/capsule-admission-v1").is_dir(),
+    reason="capsule-admission-v1 fixture is not bundled in the public release",
+)
 def test_qwen35_capsule_inputs_are_hash_bound_and_loadable() -> None:
     root = (
         Path(__file__).parents[1]

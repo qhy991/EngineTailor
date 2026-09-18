@@ -7,6 +7,11 @@ import pytest
 import torch
 
 from omoe.models.walloss.runtime import CANDIDATE_VARIANTS, select_variant
+import importlib.util as _ilu
+import unittest as _ut
+if _ilu.find_spec("vendor") is None:  # vendor/ is not bundled in the public release
+    raise _ut.SkipTest("vendor/ is not bundled in the public release")
+
 from vendor.walloss_fixed_index import (
     ATTENTION_MODE_NATIVE_GQA,
     ATTENTION_MODE_SDPA,

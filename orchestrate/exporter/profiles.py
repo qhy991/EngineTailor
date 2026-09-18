@@ -33,9 +33,9 @@ _COMMON = (
     "omoe/__init__.py",
     "omoe/engine_plan.py",
     "omoe/serve_openai.py",
-    "omoe/loader.py",
+    "omoe/models/qwen3/loader.py",
     "omoe/kv_cache.py",
-    "omoe/graph_decode.py",
+    "omoe/models/qwen3/graph_decode.py",
     # rmsnorm/rope currently use the Op container at import time.  Keeping the
     # harness is conservative until runtime primitives are physically split.
     "omoe/harness.py",
@@ -84,8 +84,8 @@ _RUNTIME_ABI_SOURCES = (
 _OPTIONAL_MODEL_REGISTRY_SOURCE = "omoe/runtime/model_registry.py"
 
 _QWEN3 = _COMMON + (
-    "omoe/plan_qwen3.py",
-    "omoe/model.py",
+    "omoe/models/qwen3/plan.py",
+    "omoe/models/qwen3/model.py",
     "omoe/backends/attention.py",
     "omoe/backends/dg_swiglu.py",
     "omoe/backends/fp8_gemm.py",
@@ -112,8 +112,8 @@ _QWEN3 = _COMMON + (
 _QWEN3_BF16_C16 = _QWEN3
 
 _LLAMA = _COMMON + (
-    "omoe/plan_llama.py",
-    "omoe/model_llama.py",
+    "omoe/models/llama/plan.py",
+    "omoe/models/llama/model.py",
     "omoe/backends/dg_swiglu.py",
     "omoe/backends/rope.py",
     "omoe/kernels/deepgemm_swiglu/sm100_store_cd_swiglu.cuh",
@@ -122,8 +122,8 @@ _LLAMA = _COMMON + (
 _V1_OPTIONAL_PLAN_SOURCES = frozenset(
     {
         "omoe/engine_plan.py",
-        "omoe/plan_qwen3.py",
-        "omoe/plan_llama.py",
+        "omoe/models/qwen3/plan.py",
+        "omoe/models/llama/plan.py",
     }
 )
 

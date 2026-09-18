@@ -23,6 +23,7 @@ worktree — the gate re-run happens there, so dirty state can fool it.
 from __future__ import annotations
 
 import ast
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -33,9 +34,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from orchestrate.change_policy import is_whole_file_protected
 
+# A model/oracle module inside a lane package. Anything matching this must be
+# registered in MODEL_SPECS so its oracle functions are frozen by the AST check.
+_MODEL_MODULE_RE = re.compile(r"omoe/models/[^/]+/model[^/]*\.py$")
+
 MODEL_SPECS = {
-    "omoe/model.py": ["linear", "Qwen3._cos_sin", "Qwen3._attn", "Qwen3.forward"],
-    "omoe/model_qwen35.py": [
+    "omoe/models/qwen3/model.py": ["linear", "Qwen3._cos_sin", "Qwen3._attn", "Qwen3.forward"],
+    "omoe/models/qwen35/model.py": [
         "linear",
         "gemma_rmsnorm",
         "Qwen35._cos_sin",
@@ -45,7 +50,7 @@ MODEL_SPECS = {
     # Qwen3.5-122B-A10B-MoE text oracle. Reachability expansion freezes all
     # same-module helpers called by forward, including FP8 dequant reference,
     # GDN, full-attention, routing/shared-expert composition, and text RoPE.
-    "omoe/model_qwen35_moe.py": [
+    "omoe/models/qwen35/model_moe.py": [
         "Qwen35Moe._cos_sin",
         "Qwen35Moe.apply_text_rope",
         "Qwen35Moe._full_attention",
@@ -69,7 +74,7 @@ MODEL_SPECS = {
         "torch_recurrent_gated_delta_rule",
         "reference",
     ],
-    "omoe/model_llama.py": [
+    "omoe/models/llama/model.py": [
         "linear",
         "_llama_rmsnorm",
         "_llama3_inv_freq",
@@ -82,7 +87,7 @@ MODEL_SPECS = {
     # π₀.₅ (Pi05) VLA oracle — the frozen eager V→L→A forward and the reference
     # helpers it reaches. The heavy Gemma/SigLIP compute lives in the reused
     # patched-transformers stack via omoe/pi05_gemma.py (not a model* module).
-    "omoe/model_pi05.py": [
+    "omoe/models/pi05/model.py": [
         "create_sinusoidal_pos_embedding",
         "make_att_2d_masks",
         "Pi0Network.embed_prefix",
@@ -95,7 +100,7 @@ MODEL_SPECS = {
     # Wall-OSS-0.5 VLA oracle. The official Wall-X implementation is reused
     # through a revision-pinned loader; the local forward plus every same-module
     # helper it reaches are frozen. Candidate dispatch remains a separate method.
-    "omoe/model_walloss.py": [
+    "omoe/models/walloss/model.py": [
         "WallOSSModel._official_model",
         "WallOSSModel.forward",
     ],
@@ -104,7 +109,7 @@ MODEL_SPECS = {
     # wrote — and therefore what is frozen — is the diffusion-forcing rollout:
     # the noise stream, alpha schedule, DDIM update, and window slice. Candidate
     # dispatch stays in the separate forward_candidate / enable_candidate seam.
-    "omoe/model_oasis.py": [
+    "omoe/models/oasis/model.py": [
         "OasisRollout.alphas_cumprod",
         "OasisRollout.pinned_noise",
         "OasisRollout.encode_prompt",
@@ -115,7 +120,7 @@ MODEL_SPECS = {
     # FLUX.1 VAE decoder. The upstream AutoencoderKL is reused unmodified;
     # OMoE owns and freezes the Flux transformer-latent scaling plus public
     # eager decode call. Candidate dispatch remains decode_candidate.
-    "omoe/model_flux_vae.py": [
+    "omoe/models/flux/model_vae.py": [
         "scale_flux_latents_for_decode",
         "FluxVAEDecoder._decode_upstream",
         "FluxVAEDecoder.decode",
@@ -339,8 +344,7 @@ def main():
             violations.append(f"{path} (protected infrastructure) modified")
             continue
         if (
-            path.startswith("omoe/model")
-            and path.endswith(".py")
+            _MODEL_MODULE_RE.match(path)
             and path not in MODEL_SPECS
         ):
             violations.append(

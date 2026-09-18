@@ -7,6 +7,11 @@ from types import SimpleNamespace
 import pytest
 import torch
 
+import importlib.util as _ilu
+import unittest as _ut
+if _ilu.find_spec("vendor") is None:  # vendor/ is not bundled in the public release
+    raise _ut.SkipTest("vendor/ is not bundled in the public release")
+
 from vendor.walloss_vision_graph.executor import (
     EXPECTED_FULL_CU_SEQLENS,
     EXPECTED_FULLATT_BLOCK_INDEXES,

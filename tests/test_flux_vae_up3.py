@@ -22,8 +22,12 @@ import pytest
 import torch
 from torch._subclasses.fake_tensor import FakeTensor, FakeTensorMode
 
-pytest.importorskip("triton", reason="FLUX up3 contract needs Triton")
-pytest.importorskip("cudnn", reason="FLUX up3 imports the accepted cuDNN mid block")
+import importlib.util as _ilu
+import unittest as _ut
+if _ilu.find_spec("triton") is None:
+    raise _ut.SkipTest("FLUX up3 contract needs Triton")
+if _ilu.find_spec("cudnn") is None:
+    raise _ut.SkipTest("FLUX up3 imports the accepted cuDNN mid block")
 
 from omoe.backends import flux_vae_up3 as backend
 from omoe.models.flux.model_vae import (

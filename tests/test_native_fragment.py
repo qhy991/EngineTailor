@@ -22,6 +22,10 @@ import torch
 from omoe.tools import native_fragment as NF
 
 
+@unittest.skipUnless(
+    all(get().is_file() for get in NF._SO_PATHS.values()),
+    "prebuilt .so are not bundled in the public release",
+)
 class Linkage(unittest.TestCase):
     """Every native runtime .so is present and torch-free (CPU-safe)."""
 

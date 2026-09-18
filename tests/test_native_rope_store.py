@@ -83,6 +83,9 @@ def _rope_reference(x: torch.Tensor, cache: torch.Tensor,
     return R.reference(xf, cos_full, sin_full)        # q*cos + rotate_half(q)*sin
 
 
+@unittest.skipUnless(
+    _ARTIFACT.is_file(), "prebuilt .so is not bundled in the public release"
+)
 class Linkage(unittest.TestCase):
     """The runtime .so must link only libcudart + libc/libstdc++/libgcc_s."""
 

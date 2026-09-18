@@ -63,7 +63,7 @@ import os
 
 import torch
 
-from ..model_pi05 import make_att_2d_masks
+from ..models.pi05.model import make_att_2d_masks
 
 
 def orch_cache_enabled() -> bool:
