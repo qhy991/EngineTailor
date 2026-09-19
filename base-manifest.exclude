@@ -37,6 +37,9 @@ targets/*/ecosystem/ :(exclude)targets/omoe-qwen35-122b-a10b-fp8-b200-1gpu-32k-d
 targets/*/provider_plugin/
 vendor/
 
+# Paper illustrations belong to project documentation, not the runtime substrate.
+docs/paper-figures/
+
 # ---------------------------------------------------------------- per-target docs
 # Public multi-target navigation and migration material stays on main. These
 # additions do not change the reviewed executable substrate inventory.

@@ -16,6 +16,13 @@ serving infrastructure is available for workloads that need it.
 [Architecture](ARCHITECTURE.md) ·
 [Results & evidence](docs/README.md#current-measurements)
 
+[![EngineTailor paper workflow: parallel isolated tasks, serial protected acceptance, and retained evolution memory](docs/paper-figures/optimization-workflow.png)](docs/paper-figures/optimization-workflow.png)
+
+*From the paper: agents explore in isolated worktrees; protected checks decide
+which candidates advance the engine. Outcomes and reusable lessons inform the
+next task. Current admission and direction-closure rules are defined by the
+[task lifecycle](docs/TARGET-LIFECYCLE.md).*
+
 ## What you can do
 
 - **Read and run a target.** Follow its weight preparation, prefill/decode or
@@ -126,11 +133,23 @@ and the [campaign launch guide](docs/USER-GUIDE.md#launching-a-campaign-step-by-
 
 ## Results and reproducibility
 
+[![Paper optimization histories across eight target and workload panels, showing admitted states, fixed references, environment repairs and rejected or stopped branches](docs/paper-figures/optimization-trajectories.png)](docs/paper-figures/optimization-trajectories.png)
+
+*Recorded optimization histories across model, hardware and workload targets.
+Each panel is normalized to its own reference; panel heights are not a
+cross-target ranking. Connected states show cumulative history, not additive
+speedups. Gray marks environment repair; red marks failed or stopped branches.
+Click the figure for full resolution. These are historical paper results,
+not new measurements of the refactored source.*
+
+
 [Result tables](docs/USER-GUIDE.md#experimental-results) and
 [current scoreboards](docs/README.md#current-measurements) identify the model,
 hardware, workload and baseline behind each comparison. Use the exact task,
 source revision and environment when reproducing a result; see the
 [reproduction guide](docs/USER-GUIDE.md#reproducibility).
+[Figure provenance](docs/paper-figures/README.md) records the original assets
+and their checksums.
 
 This open-source repository accompanies **EngineTailor (DAI 2026)**. Its initial
 release was a curated snapshot; subsequent commits preserve maintenance and
