@@ -273,163 +273,32 @@ class Llama:
     # ---- CANDIDATE forward (gate validates this vs the oracle) ----------- #
     @torch.inference_mode()
     def forward_fast(self, input_ids, cache, key_shift=0):
-        """Default candidate path: eager prefill, CUDA-graph B=1 decode.
+        """Legacy entry into the isolated single-request implementation.
 
-        ``ANE_LLAMA_DECODE=eager`` is the operational kill switch and restores
-        the exact pre-qualification ``forward_fast`` implementation retained as
-        :meth:`forward_fast_eager`.  A graph is captured lazily per request on
-        its first one-token decode; prefill and the broken-kernel control remain
-        eager, and CPU execution never enters the CUDA graph path.
-
-        VERDICT (MERGED, default-ON / task
-        llama31-b200-graph-decode-winqual): warm, exclusive paired wall latency
-        is 24.442 -> 4.744 ms/token at 4k and 21.634 -> 4.900 at 8k
-        (5.15x / 4.42x); the default path passes the Llama gate at 126/128
-        (98.4%).  Use the eager kill switch to re-score the preserved baseline.
+        VERDICT: structural extraction; CPU equivalence is checked against the
+        immutable pre-refactor candidate. Full-model GPU qualification and
+        performance are not claimed by this code-only maintenance change.
+        The eager rollback and existing gate/benchmark inputs remain usable.
         """
-        use_graph = (
-            self.model_plan.decode_graph
-            if self.model_plan is not None
-            else os.environ.get("ANE_LLAMA_DECODE", "graph").strip().lower()
-            not in ("eager", "0", "false", "off", "no")
-        )
-        if (use_graph and key_shift == 0 and input_ids.is_cuda
-                and input_ids.numel() == 1 and cache.len > 0):
-            return self._forward_fast_graph(input_ids, cache)
-        return self.forward_fast_eager(input_ids, cache, key_shift=key_shift)
+        from omoe.models.llama.target_adapter import forward
+        return forward(self, input_ids, cache, key_shift=key_shift)
 
     @torch.inference_mode()
     def _forward_fast_graph(self, input_ids, cache):
-        decoder = getattr(cache, "_llama_graph_decoder", None)
-        if decoder is None:
-            # Import lazily to keep model_llama importable in the CPU smoke gate
-            # and to avoid a module-level model <-> graph_decode cycle.
-            from omoe.models.qwen3.graph_decode import GraphDecoder
-
-            max_len = int(cache.k[0].shape[0])
-            # KVCache uses torch.empty.  Static attention reads the fixed full
-            # buffer behind a mask, so make masked tail values finite before
-            # capture while preserving the already-computed prefix exactly.
-            for k, v in zip(cache.k, cache.v):
-                k[cache.len:].zero_()
-                v[cache.len:].zero_()
-            decoder = GraphDecoder(
-                self,
-                max_len,
-                k_buf=cache.k,
-                v_buf=cache.v,
-                graph_plan=self.graph_plan,
-            )
-            decoder.cur_len = cache.len
-            decoder.capture(input_ids)
-            cache._llama_graph_decoder = decoder
-
-        if decoder.cur_len != cache.len:
-            raise RuntimeError(
-                "Llama graph decoder and KVCache length diverged; create a "
-                "fresh cache or use ANE_LLAMA_DECODE=eager")
-        logits = decoder.step_logits(input_ids)
-        cache.len = decoder.cur_len
-        return logits
+        """Compatibility entry; graph lifetime now belongs to borrowed state."""
+        from omoe.models.llama.target_adapter import forward
+        return forward(self, input_ids, cache)
 
     @torch.inference_mode()
     def forward_fast_eager(self, input_ids, cache, key_shift=0):
-        """Faithful optimized path: fused rmsnorm (reordered reduction, 1-ULP
-        class) + causal-SDPA prefill fast path. Same math as the oracle; the gate
-        teacher-forces it against `forward` and expects top-1 >= 98%. `key_shift`
-        is the negative-control off-by-one that must break it.
+        """Required eager rollback sharing the target's explicit forward.
 
-        VERDICT (KEPT baseline / task llama31-b200-graph-decode-winqual): this
-        is the exact former public ``forward_fast`` body and remains runnable
-        through ``ANE_LLAMA_DECODE=eager`` for rollback and future A/B work.
-        It measured 24.442/21.634 ms/token at 4k/8k versus the accepted graph
-        path's 4.744/4.900 ms/token; it is kept as a rollback, not the default.
+        VERDICT: retained rollback and batched fallback; no new speed claim.
+        It is compared against the immutable pre-refactor eager implementation
+        and never calls the reference forward as a shortcut.
         """
-        w = self.w
-        T = input_ids.shape[0]
-        positions = torch.arange(cache.len, cache.len + T, device=self.device)
-        cos, sin = self._cos_sin(positions)
-        h = w["model.embed_tokens.weight"][input_ids]
-
-        for i in range(self.n_layers):
-            p = f"model.layers.{i}."
-            res = h
-            x = self._cand_norm(h, w[p + "input_layernorm.weight"])
-            qkv = linear(x, self.qkv_w[i])
-            q, k, v = qkv.split([self.q_size, self.kv_size, self.kv_size], dim=-1)
-            q = q.view(T, self.n_heads, self.head_dim)
-            k = k.view(T, self.n_kv, self.head_dim)
-            v = v.view(T, self.n_kv, self.head_dim)
-            # Fused q+k RoPE: one flashinfer cos/sin-cache kernel replaces the
-            # two per-layer reference cat+mul+add calls (top prefill residual;
-            # attribution runs/llama31-b200-pp-postfuse-confirm). Fed omoe's own
-            # llama3-scaled cos/sin so the scaling is preserved exactly. Local
-            # import keeps __init__ + module scope guard-frozen; exact
-            # reference fallback lives in the backend (kill switch
-            # ANE_LLAMA_PP_ROPE_FUSED=0).
-            from omoe.backends import rope as rope_be
-            q, k = rope_be.llama_apply_rope_fused(
-                q,
-                k,
-                cos,
-                sin,
-                enabled=(
-                    self.model_plan.prefill_rope_fused
-                    if self.model_plan is not None
-                    else None
-                ),
-            )
-            k_all, v_all = cache.append(i, k, v)
-            if key_shift == 0:
-                o = self._attn_prefill(q, k_all, v_all)
-            else:  # negative control: exercise the explicit-mask path w/ shift
-                o = self._attn(q, k_all, v_all, key_shift=key_shift)
-            o = o.reshape(T, self.n_heads * self.head_dim)
-            h = res + linear(o, w[p + "self_attn.o_proj.weight"])
-
-            res = h
-            x = self._cand_norm(h, w[p + "post_attention_layernorm.weight"])
-            # Source-fused gate_up->SwiGLU epilogue (bf16 prefill). All state and
-            # the enable/shape-probe/kill-switch logic live in dg_swiglu (keeps
-            # __init__ + module scope guard-frozen); this is a lazy, cached, T>=2048
-            # fast path with an exact two-kernel fallback. Local import so no new
-            # module-level binding is introduced here.
-            from omoe.backends import dg_swiglu
-            h_mlp = dg_swiglu.llama_mlp_gate_up(self, i, x, T)
-            h = res + linear(h_mlp, w[p + "mlp.down_proj.weight"])
-
-        cache.advance(T)
-        h = self._cand_norm(h, w["model.norm.weight"])
-        # Last-token lm_head slice (default ON). The prefill lm_head GEMM runs
-        # over ALL T final-norm rows, but only logits[-1] is ever consumed:
-        # every forward_fast / forward_fast_batched reader in gate_llama.py
-        # (candidate/batched/prefix teacher-forcing, probe, decode) and
-        # bench_llama.py takes `logits[-1]` (audited — no consumer indexes a
-        # position < T-1). Slicing the final row before the [vocab] GEMM shrinks
-        # it from M=T (4096/8192) to M=1 and is BIT-IDENTICAL for the consumed
-        # row: linear(h, W)[-1] == linear(h[-1:], W)[0] (h[-1:] is the contiguous
-        # last row, same weight, same matmul reduction). The KV cache is fully
-        # populated for all T positions above, so prefix reuse is unaffected;
-        # decode (T=1) is a no-op slice. Returning [1, vocab] is safe since every
-        # consumer takes [-1]. Kill switch ANE_LLAMA_PP_LMHEAD_SLICE=0 restores
-        # the exact former full-[T, vocab] logits path.
-        #
-        # VERDICT (task llama31-b200-pp-lmhead-slice): op-level torch.equal True
-        # at T=4096/8192 (linear(h,W)[-1] == linear(h[-1:],W)[0], and the shipped
-        # forward_fast OFF[-1] == ON[-1]). Paired same-session exclusive A/B +
-        # gate/anchor numbers are recorded in
-        # runs/llama31-b200-pp-lmhead-slice/RESULT.md. Disable with
-        # ANE_LLAMA_PP_LMHEAD_SLICE=0.
-        lm_head_w = w["lm_head.weight"]
-        use_lm_head_slice = (
-            self.model_plan.prefill_lm_head_slice
-            if self.model_plan is not None
-            else os.environ.get("ANE_LLAMA_PP_LMHEAD_SLICE", "1").strip().lower()
-            not in ("0", "false", "off", "no")
-        )
-        if use_lm_head_slice:
-            return linear(h[-1:], lm_head_w)
-        return linear(h, lm_head_w)
+        from omoe.models.llama.target_adapter import forward
+        return forward(self, input_ids, cache, key_shift=key_shift, eager=True)
 
     @torch.inference_mode()
     def forward_fast_batched(self, input_rows, caches, key_shift=0):

@@ -43,6 +43,7 @@ vendor/
 docs/USER-GUIDE.md
 docs/TARGET-ENGINE-MIGRATION.md
 docs/LLAMA-TARGET-DESIGN.md
+docs/LLAMA-TARGET-IMPLEMENTATION.md
 docs/diagrams/target-engine-organization.mmd
 docs/diagrams/target-engine-organization.svg
 omoe/models/README.md
@@ -278,3 +279,9 @@ orchestrate/claude-fable.sh
 orchestrate/sync-worker-traces.sh
 orchestrate/dispatch-paper-remaining.sh
 orchestrate/spawn_rtx5070_codex.sh
+
+# The retained Llama reference example now delegates candidate execution to
+# omoe/models/llama/b300_bf16_b1 and uses shared checkpoint/decode-graph code.
+# These exact dependencies stay in base-manifest.paths; excluding the target
+# package alone would break the retained example. Broader family pruning is
+# separate work and is not smuggled into this extraction.

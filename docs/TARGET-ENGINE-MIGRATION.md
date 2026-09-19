@@ -1,6 +1,10 @@
 # Target engine migration
 
-Status: **design and navigation implemented; runtime migration not started**.
+Status: **Llama standalone code extraction implemented; full-model/GPU
+qualification not performed**. The owner changed the first hardware target to
+B300-M2 and explicitly scoped this delivery to code refactoring plus focused
+checks. See [implementation evidence](LLAMA-TARGET-IMPLEMENTATION.md). Other
+model-family migrations and qualified publication remain future work.
 This plan applies to the EngineTailor open-source tree inspected at
 `8f99aac5d7f886cda2a33b5f6b53190b6e054de2` (release preparation, including the
 module-layout and export fixes). The reference design is OMOE
@@ -60,7 +64,7 @@ cross-consumer checks; it does not authorize editing a model on `main`.
 |---|---|---|
 | 0 — orientation (this change) | Concise README, existing detailed guide, actual source map, canonical target organization and this plan | Live links/modules resolve; no oracle, runtime, export schema or numerical claims changed; new documentation paths explicitly classified for base projection |
 | 1 — standalone dependency ownership | Decide ownership of the checkpoint reader and shared B=1 capture/replay mechanism currently under Qwen; document retained dependencies. HTTP Engine extraction is not a prerequisite. | Existing Qwen/Llama consumers and callers work; graph/state and binding checks pass; exporter closures remain complete; no numerical semantics change |
-| 2 — one complete Llama target | Pin Llama-3.1-8B/B200 single-request precision and workload from an existing task; extract only its accepted candidate path, cache, graph and run entry | Independent guard → smoke → exact target gate; HF cross-check where required by the task; paired before/after timing under a declared noise/regression rule; clean-environment closure check |
+| 2 — one complete Llama target | Pin Llama-3.1-8B/B300 single-request precision and workload from an existing task; extract only its accepted candidate path, cache, graph and run entry | Independent guard → smoke → exact target gate; HF cross-check where required by the task; paired before/after timing under a declared noise/regression rule; clean-environment closure check |
 | 3 — Qwen target paths | Apply the same organization to Qwen3-4B/B200; isolate the single-request path and the serving workload where their state/schedule differs | Existing teacher-forced and batched/prefix regressions; serving admission/cancellation and workload tests where applicable; paired E2E measurements per target; no claim inherited from Llama |
 | 4 — remaining workload types | Migrate each native hybrid, action, image or external-adapter target using the table below | Its own quality contract, independent reference and E2E benchmark; preserve existing upstream/environment provenance |
 | 5 — projection and publication, per migrated target | Update guard/module registrations, tests, exporter inventories, base exclusions/lock and qualified target publication together | Projection inventory exact; projected tree loads; runtime package loads with unrelated families absent; task archive and final qualification bind the exact published source |
@@ -103,7 +107,7 @@ do not infer acceptance from this table.
 ## First runtime task, made concrete
 
 Before writing a candidate, choose the existing Llama task/evidence that fixes
-revision, B200 identity, precision, context lengths and metric. Pin a paired
+revision, B300 identity, precision, context lengths and metric. Pin a paired
 regression criterion and budget in its compiled contract. This document does
 not invent those numerical values from the family name.
 
@@ -135,9 +139,11 @@ Use existing tests as contracts, not as a substitute for the real model:
 
 ## What this change does not certify
 
-Documentation and navigation are implemented. No model has yet been extracted
-into the illustrated target subpackage, no base/export ref has been regenerated,
-and no target was requalified. Existing artifact schema/ABI readers and
+The Llama target subpackage and legacy candidate bridge are implemented; the
+shared checkpoint reader, single-request capture/replay and existing exporter
+closures are updated. No base/export ref has been regenerated, and no target
+was requalified. The owner explicitly deferred GPU/performance qualification
+for this code-refactoring delivery. Existing artifact schema/ABI readers and
 archived reports retain their original meaning. Remaining source work is the
 staged migration above, not hidden behind a claim that the repo is already
 minimal.

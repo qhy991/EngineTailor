@@ -31,6 +31,8 @@ class RuntimeProfile:
 
 _COMMON = (
     "omoe/__init__.py",
+    "omoe/checkpoint.py",
+    "omoe/backends/decode_graph.py",
     "omoe/engine_plan.py",
     "omoe/serve_openai.py",
     "omoe/models/qwen3/loader.py",
@@ -112,6 +114,12 @@ _QWEN3 = _COMMON + (
 _QWEN3_BF16_C16 = _QWEN3
 
 _LLAMA = _COMMON + (
+    "omoe/models/llama/target_adapter.py",
+    "omoe/models/llama/b300_bf16_b1/__init__.py",
+    "omoe/models/llama/b300_bf16_b1/weights.py",
+    "omoe/models/llama/b300_bf16_b1/forward.py",
+    "omoe/models/llama/b300_bf16_b1/engine.py",
+    "omoe/models/llama/b300_bf16_b1/generate.py",
     "omoe/models/llama/plan.py",
     "omoe/models/llama/model.py",
     "omoe/backends/dg_swiglu.py",
@@ -267,10 +275,28 @@ def profile_for_source(
 
     Plan modules became mandatory with export schema V2. Historical V1 source
     commits predate those files, so their frozen descriptor must omit only
-    those known additions. Any other missing profile file remains a hard error
-    when the builder reads it.
+    those known additions. The checkpoint/decode extraction and target adapter
+    are separately detected source-layout additions (all schema versions).
+    Once a target adapter is present, every file in its closure is mandatory.
+    Issued descriptors remain frozen. Other missing files remain hard errors;
+    normal generated-bundle import checks still reject a broken source tree.
     """
     selected = profile(name)
+    pre_extraction = set()
+    if not source_exists("omoe/checkpoint.py"):
+        pre_extraction.add("omoe/checkpoint.py")
+    if not source_exists("omoe/backends/decode_graph.py"):
+        pre_extraction.add("omoe/backends/decode_graph.py")
+    if name == "llama" and not source_exists("omoe/models/llama/target_adapter.py"):
+        pre_extraction.update(
+            path for path in selected.source_files
+            if path == "omoe/models/llama/target_adapter.py"
+            or path.startswith("omoe/models/llama/b300_bf16_b1/")
+        )
+    if pre_extraction:
+        selected = replace(selected, source_files=tuple(
+            path for path in selected.source_files if path not in pre_extraction
+        ))
     if source_exists(_OPTIONAL_MODEL_REGISTRY_SOURCE):
         selected = replace(
             selected,

@@ -16,7 +16,7 @@ weights, dependencies and benchmark protocol for a reproduction.
 | Scope | Read execution | Preparation / state | Gate and measurement |
 |---|---|---|---|
 | Qwen3 native LLM | [model](qwen3/model.py), [run](qwen3/run.py) | [loader](qwen3/loader.py), [graphs](qwen3/graph_decode.py), [plan](qwen3/plan.py) | [gate](qwen3/gate.py), [PP/TG bench](qwen3/bench_pp_tg.py) |
-| Llama native LLM | [model](llama/model.py) | [plan](llama/plan.py); currently shares Qwen loader/graphs | [gate](llama/gate.py), [HF cross-check](llama/gate_hf.py), [bench](llama/bench.py) |
+| Llama native LLM | [oracle/legacy API](llama/model.py), [standalone B300 target](llama/b300_bf16_b1/README.md) | [plan](llama/plan.py); shared checkpoint I/O and B=1 graph mechanism | [gate](llama/gate.py), [HF cross-check](llama/gate_hf.py), [bench](llama/bench.py) |
 | Qwen3.5 dense, language-only | [model](qwen35/model.py), [run](qwen35/run.py) | [loader](qwen35/loader.py), [graphs](qwen35/graph_decode.py) | [gate](qwen35/gate.py) |
 | Qwen3.5 native MoE | [model](qwen35/model_moe.py) | [loader](qwen35/loader_moe.py), [graphs](qwen35/graph_decode_moe.py) | [gate](qwen35/gate_moe.py), [bench](qwen35/bench_moe.py) |
 | Pi05 action generation | [model / oracle](pi05/model.py), [backbone](pi05/gemma.py) | [loader](pi05/loader.py), [compile](pi05/compile.py), [graph](pi05/graph.py) | [gate](pi05/gate.py), [bench](pi05/bench.py) |
@@ -49,8 +49,9 @@ is a design reference, not another supported EngineTailor command.
    workload before interpreting a result.
 2. Read the loader and state ownership, then the candidate forward and
    generation/rollout loop. Inspect the independent oracle and gate separately.
-3. Follow explicit dependencies. Llama currently depends on Qwen's loader and
-   graph code; MLX, WallOSS and provider lanes require external implementations.
+3. Follow explicit dependencies. Llama's old loader import is a compatibility
+   facade over shared I/O; its standalone runtime does not import Qwen. MLX,
+   WallOSS and provider lanes require external implementations.
 4. Run the structural smoke and the task's own gate/benchmark under its pinned
    environment. Only independent target qualification admits a runtime change.
 5. Make candidate changes through the [task lifecycle](../../docs/TARGET-LIFECYCLE.md).

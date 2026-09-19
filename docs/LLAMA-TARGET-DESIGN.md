@@ -1,6 +1,9 @@
-# EngineTailor 首个目标引擎设计：Llama B200 BF16 B=1
+# EngineTailor 首个目标引擎设计：Llama BF16 B=1
 
-状态：**详细设计，尚未实现或进行 GPU 验证**。本设计依据公开版源码
+状态：**代码重构已实现；真模型 GPU 与性能尚未验证**。实施时用户将硬件从
+B200 改为 B300-M2，并明确本轮仅要求代码重构，不以权重下载和全量 GPU 验收为
+交付前提。当前实现及已完成检查见 [实施记录](LLAMA-TARGET-IMPLEMENTATION.md)。
+下文保留未来资格验证要求，不能把它们误读为已经执行。本设计依据公开版源码
 `8f99aac5d7f886cda2a33b5f6b53190b6e054de2`；组织政策已记录在
 [ARCHITECTURE.md](../ARCHITECTURE.md)，跨模型进度由
 [迁移计划](TARGET-ENGINE-MIGRATION.md)维护。这里细化第一个目标，不新增第二套
@@ -15,7 +18,7 @@ prefill、decode、缓存写入和生成循环，读完实际执行路径。HTTP
 | 项目 | 第一版选择 | 证据或限制 |
 |---|---|---|
 | 模型 | Llama-3.1-8B-Instruct | 必须锁定实际 checkpoint revision 和文件摘要；不能只填模型名 |
-| 硬件 | 单张 NVIDIA B200，TP=1 | 保留实测设备和依赖环境身份 |
+| 硬件 | 单张 NVIDIA B300，TP=1（用户更新） | 保留实测设备和依赖环境身份 |
 | 精度 | 当前 B=1 路径的 BF16 权重与计算 | 不从 serving plan 中默认开启的 FP8 字段推断此路径使用 FP8 |
 | 请求 | 一次一个请求，greedy | 不新增并发调度、采样策略或 speculative decoding |
 | 性能验证点 | PP/TG 的 4096、8192 token 上下文；TG 64 步、5 次重复 | 对应现有 `llama/bench.py`，不等于已经验证整个长度区间 |
@@ -67,14 +70,14 @@ config/safetensors，维持旧 reader 的 dtype 与 tied-embedding 行为。模�
 
 ## 3. 目标目录：六个职责足够
 
-下面是拟议布局，尚无对应可执行包。`b200_bf16_b1` 是源码路径名，不是新注册的
+下面的布局已实现。`b300_bf16_b1` 是源码路径名，不是新注册的
 `target_id`；真正身份沿用任务/目标合同。
 
 ```text
 omoe/models/llama/
   model.py                      现有参考与兼容候选入口
   gate.py、gate_hf.py、bench.py  现有验证与测量入口
-  b200_bf16_b1/
+  b300_bf16_b1/
     weights.py                  校验配置、建立只读权重布局
     forward.py                  prefill/extend 与固定缓冲区 decode
     engine.py                   实例准备、请求状态、图生命周期
@@ -92,7 +95,7 @@ omoe/models/llama/
 
 ## 4. 实例、请求和计算之间的接口
 
-以下是接口设计，不是已实现 API，也不是要求其他模型照搬的统一协议。
+以下展示职责级接口。具体已实现签名见目标 README；它不是要求其他模型照搬的统一协议。
 
 ```python
 engine = LlamaB1.load(pinned_snapshot, resolved_target)

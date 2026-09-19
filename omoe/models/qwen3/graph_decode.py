@@ -203,38 +203,40 @@ class GraphDecoder:
 
     @torch.inference_mode()
     def capture(self, first_token):
-        # Warm up on a side stream (inits cuBLAS workspaces) at a scratch row so
-        # it never touches the real sequence region.
-        self.input_id[0] = first_token
-        self.idx[0] = self.max_len - 1
-        s = torch.cuda.Stream()
-        s.wait_stream(torch.cuda.current_stream())
-        with torch.cuda.stream(s):
-            for _ in range(3):
-                self._run_static()
-        torch.cuda.current_stream().wait_stream(s)
+        # Shared B=1 mechanism only; Qwen prefill and batched graph policies
+        # remain here. This adapter owns the legacy logical length.
+        from omoe.backends.decode_graph import DecodeGraph
 
-        # Record the graph. Stream capture RECORDS without executing -- so the
-        # output isn't computed here. Every token (incl. the first) comes from a
-        # replay() in step(). The graph reads input_id/idx as tensors, so
-        # updating them in place before each replay drives the whole decode.
-        self.input_id[0] = first_token
-        self.idx[0] = self.cur_len
-        self.graph = torch.cuda.CUDAGraph()
-        with torch.cuda.graph(self.graph):
-            self.static_logits = self._run_static()
+        self.graph = None
+        self.static_logits = None
+        self._decode_capture = None
+        # Do not retain a bound decoder method: decoder -> capture -> bound
+        # method -> decoder would keep every request's CUDA storage in a cycle.
+        model = self.model
+        input_id, idx = self.input_id, self.idx
+        k_buf, v_buf, key_pos = self.k_buf, self.v_buf, self.key_pos
+        def run_static():
+            return model.forward_static(input_id, idx, k_buf, v_buf, key_pos)
+        captured = DecodeGraph(
+            run_static, input_id=input_id, position=idx, capacity=self.max_len,
+        )
+        captured.capture(first_token, position=self.cur_len,
+                         warmup_position=self.max_len - 1)
+        self._decode_capture = captured
+        # Preserve public fields read by the existing graph benchmark.
+        self.graph = captured.graph
+        self.static_logits = captured.static_logits
 
     @torch.inference_mode()
     def step_logits(self, token):
-        """Feed one token, replay the graph, and return its static logits."""
-        if isinstance(token, torch.Tensor):
-            self.input_id.copy_(token.reshape_as(self.input_id))
-        else:
-            self.input_id[0] = token
-        self.idx[0] = self.cur_len
-        self.graph.replay()
+        """Feed one token; legacy adapter alone advances cur_len."""
+        captured = getattr(self, "_decode_capture", None)
+        if captured is None:
+            raise RuntimeError("capture must complete before graph decode")
+        logits = captured.replay(token, position=self.cur_len)
         self.cur_len += 1
-        return self.static_logits
+        self.static_logits = logits
+        return logits
 
     @torch.inference_mode()
     def step(self, token):
