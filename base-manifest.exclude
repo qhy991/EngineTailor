@@ -46,6 +46,13 @@ docs/LLAMA-TARGET-DESIGN.md
 docs/LLAMA-TARGET-IMPLEMENTATION.md
 docs/MODEL-RUNTIME-REFACTOR.md
 docs/ACTION-ROLLOUT-REFACTOR.md
+docs/REFACTOR-COMPLETION.md
+# Full-tree adapter navigation reaches provider packages excluded below.
+omoe/models/llamacpp/README.md
+omoe/models/omdepth/README.md
+omoe/models/kimi/README.md
+omoe/models/qwen35/SGLANG-TP2.md
+tests/test_final_runtime_organization.py
 docs/diagrams/target-engine-organization.mmd
 docs/diagrams/target-engine-organization.svg
 omoe/models/README.md

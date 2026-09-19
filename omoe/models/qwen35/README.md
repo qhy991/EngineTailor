@@ -1,8 +1,9 @@
-# Qwen3.5：dense 执行路径与状态归属
+# Qwen3.5：dense、原生 MoE 与外部 TP2 入口
 
-当前目录同时包含 dense 原生路径、MoE 路径和 SGLang TP2 适配器。本次
-拆分仅覆盖 **dense Qwen35**；不改变 MoE / TP2 实现，也不将它们当作同一
-引擎。dense 的现有入口仍是 `python -m omoe.models.qwen35.run`。
+当前目录包含三个独立的执行范围：dense 原生路径、原生 MoE 和 SGLang
+TP2 外部适配器。它们各自保留模型、精度和工作负载约定；dense 的现有
+入口仍是 `python -m omoe.models.qwen35.run`。下文先说明 dense，再列出
+MoE 与 TP2 的状态和入口。
 
 ## 从一次请求读代码
 
@@ -58,3 +59,45 @@ CPU 小模型检查覆盖混合两类层的 fresh/prefix/单 token prefill、缓
 另将迁出的 16 个函数 AST（仅归一化 `_runtime` 访问和新增依赖参数）及
 `HybridCache` AST 与派发基线比对，并检查冻结 oracle 的传递 helper。
 没有下载权重、运行 GPU gate，或重新验证 CUDA graph / FP8 数值与性能。
+
+
+## 原生 Qwen3.5-122B-A10B MoE
+
+| 文件 | 职责 |
+| --- | --- |
+| [loader_moe.py](loader_moe.py) | 固定 checkpoint 的清单、原生 block-FP8 权重及 scale 布局检查和加载 |
+| [state_moe.py](state_moe.py) | `Qwen35Weights` 权重容器；每个请求独立的 `Qwen35State` KV、conv/recurrent buffer 与长度 |
+| [model_moe.py](model_moe.py) | `Qwen35Moe` 的完整显式 forward、分块 prefill 和冻结参考算法 |
+| [../../backends/qwen35_moe.py](../../backends/qwen35_moe.py) | 原生 FP8/专家权重契约、透明 reference 算法与候选公共算子调用 |
+| [graph_decode_moe.py](graph_decode_moe.py) | CPU 状态快照、原地恢复、固定工作负载 CUDA graph 与 replay |
+| [gate_moe.py](gate_moe.py)、[bench_moe.py](bench_moe.py) | 原有正确性检查及测量入口 |
+
+权重由 loader 构造；模型持有权重引用，请求单独持有状态。状态采用固定
+122B-A10B 布局：12 层 full-attention KV、36 层 GDN conv/recurrent，全部
+为 BF16；不能套用 dense 路径的 FP32 recurrent 约定。`forward` 在所有层
+完成后推进 `state.length`；`reset` 只将长度归零并清零 GDN 状态，不清空
+KV 或替换 buffer。graph 的快照和恢复继续持有这些固定地址。
+
+`model_moe.Qwen35State` / `model_moe.Qwen35Weights` 仍重导出同一对象，
+已有 loader、gate、benchmark 和 graph 无需改变导入。共享的 reference /
+candidate 数学通过原有 `reference` 参数选择，整个 `Qwen35Moe` 类保持
+原样；没有复制冻结算法来制造另一套引擎，也没有建立对 SGLang scheduler
+或模型类的运行时依赖。此次完成状态所有权拆分，不声明新的硬件资格或性能。
+
+检查覆盖 CPU/meta 布局、请求隔离、重置后的地址稳定，以及小 CPU buffer
+的原有 graph snapshot/restore 消费接口；未执行 CUDA graph 或全模型推理。
+
+## SGLang TP2 外部适配器
+
+[sglang_tp2_contract.py](sglang_tp2_contract.py) 固定外部 SGLang revision、
+Qwen3.5-122B-A10B-FP8 snapshot、包版本、B200 TP2 设备与工作负载，并提供
+原生 oracle 子进程接口。它与上述原生 MoE 是不同的执行提供方；历史 B200
+约定不因当前机器改为 B300 而被重新标记。
+
+- [gate_sglang_tp2.py](gate_sglang_tp2.py)：验证提供方和 teacher-forced 结果。
+- [bench_sglang_tp2.py](bench_sglang_tp2.py)：按现有固定工作负载测量。
+- [provider plugin](../../../targets/qwen35-122b-a10b-fp8-b200-tp2/provider_plugin/README.md)：
+  外部进程、配置及可导出插件的真实实现和使用约定。
+
+这些入口保留原有协议、模型来源、阈值与环境核查；本次没有启动服务或
+重新执行历史 B200 测量。

@@ -1,6 +1,6 @@
 # Target engine migration
 
-Status: **code organization delivered for the lanes below; full-model/GPU
+Status: **code organization complete for the agreed model and adapter scope; full-model/GPU
 qualification not performed**. The owner explicitly scoped these deliveries to
 refactoring and focused CPU checks, without model downloads or performance runs.
 
@@ -13,8 +13,13 @@ refactoring and focused CPU checks, without model downloads or performance runs.
 | Pi05 | candidate stage orchestration separated; network/reference stages retained | [Action/rollout batch](ACTION-ROLLOUT-REFACTOR.md) |
 | Oasis | independent candidate denoiser/capture; full rollout stays in reference module | [Action/rollout batch](ACTION-ROLLOUT-REFACTOR.md) |
 | WallOSS | contracts, reversible swaps and flow execution separated from public dispatch | [Action/rollout batch](ACTION-ROLLOUT-REFACTOR.md) |
+| MLX | snapshot, contracts, variant declarations and session state separated from installation/measurement entry | [Final batch](REFACTOR-COMPLETION.md) |
+| Qwen3.5 MoE | weights/state separated; shared frozen model math retained | [Final batch](REFACTOR-COMPLETION.md) |
+| External providers / operator adapters | explicit runtime ownership, pins, input/output and gate scope | [Final batch](REFACTOR-COMPLETION.md) |
 
-MLX, Qwen3.5 MoE and external providers have not been migrated by these batches.
+MLX, Qwen3.5 MoE and external-provider organization is included in the
+[final delivery](REFACTOR-COMPLETION.md). Native targets and external adapters
+retain their different execution and dependency contracts.
 Qualified runtime publication remains separate from code organization.
 
 This plan applies to the EngineTailor open-source tree inspected at

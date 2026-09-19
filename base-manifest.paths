@@ -142,6 +142,7 @@ omoe/models/llamacpp/gate_metal.py
 omoe/models/llamacpp/metal_contract.py
 omoe/models/llamacpp/smoke_metal.py
 omoe/models/llamacpp/testdata/qwen35_m2_teacher_forced.txt
+omoe/models/mlx/README.md
 omoe/models/mlx/__init__.py
 omoe/models/mlx/bench.py
 omoe/models/mlx/bench_product.py
@@ -154,10 +155,14 @@ omoe/models/mlx/candidate_metal_qk_norm_rope.py
 omoe/models/mlx/candidate_w8_lmhead.py
 omoe/models/mlx/candidate_w8_scoped.py
 omoe/models/mlx/candidate_w8_transformer.py
+omoe/models/mlx/contracts.py
 omoe/models/mlx/gate.py
 omoe/models/mlx/profile.py
 omoe/models/mlx/profile_stock.py
 omoe/models/mlx/runner.py
+omoe/models/mlx/runtime.py
+omoe/models/mlx/snapshot.py
+omoe/models/mlx/variants.py
 omoe/models/oasis/README.md
 omoe/models/oasis/__init__.py
 omoe/models/oasis/bench.py
@@ -235,6 +240,7 @@ omoe/models/qwen35/model_moe.py
 omoe/models/qwen35/prefill.py
 omoe/models/qwen35/run.py
 omoe/models/qwen35/sglang_tp2_contract.py
+omoe/models/qwen35/state_moe.py
 omoe/models/qwen35/testdata/qwen35_sglang_tp2_reference.json
 omoe/models/walloss/README.md
 omoe/models/walloss/__init__.py

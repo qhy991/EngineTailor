@@ -11,72 +11,79 @@ portable to hosts where the optional Apple runtime is not installed.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import importlib
-import json
-import math
-import os
 import platform
 import statistics
-import struct
 import sys
 import time
 from collections import Counter
-from dataclasses import asdict, dataclass
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Any, Callable, Iterable, Sequence
 
-DEFAULT_MODEL = "Qwen/Qwen3-0.6B"
-DEFAULT_REVISION = "c1899de289a04d12100db370d81485cdf75e47ca"
-DEFAULT_PROMPT_TOKENS = 512
-DEFAULT_STEPS = 128
-DEFAULT_MAX_CONTEXT = 2048
-DEFAULT_WARMUP = 2
-DEFAULT_REPEATS = 5
-AGREE_THRESHOLD = 0.98
-# The verified gemv candidate subsumes the memoized norm/RoPE seams and the
-# gate/up projection fusion; the verified ``compile-seams`` candidate adds the
-# order-preserving ``mx.compile`` of those two seams on top of it; the verified
-# ``w8-scoped`` candidate adds weight-only W8 projections dispatched on M --
-# quantized GEMV at M=1 decode, the same BF16 arithmetic at M>1 prefill.  Owner
-# explicitly promotes the composition to the default MLX/Metal product path;
-# ``public`` remains available as the comparison arm.
-# It is carried by the *native* variant spec below, not by the external
-# candidate staging protocol: the accepted default must never carry
-# ``external_candidate_provenance``, or every product A/B fails closed on the
-# harness's arm-A invariant.  ``gemv-projection`` (the first default's
-# packaging), ``compile-seams`` and ``w8-scoped`` (each the packaging of a
-# later default, and arm B of its own graduation A/B) stay registered as the
-# equivalent external packagings for archived reproducibility.  The verified
-# ``w8-lmhead`` candidate extends that scoped W8 lane with the tied
-# embed_tokens/lm_head table -- the last large BF16 role -- and owner promotes
-# the composition to the default MLX/Metal product path.  The verified
-# ``metal-qk-norm-rope`` lane installs that accepted product verbatim and
-# replaces only the eligible decode Q/K norm-to-RoPE seams with its fixed
-# TG256 Metal call; it is the native default, while its environment kill switch
-# restores the complete captured pre-candidate Attention path.
-DEFAULT_MLX_VARIANT = "metal-qk-norm-rope"
-SHORT_QKV_FUSE_MAX_CONTEXT = 128
-ROPE_TABLE_ROW_GRANULARITY = 1024
-SNAPSHOT_MANIFEST_ALGORITHM = "sha256-v1"
-EXTERNAL_MLX_CANDIDATE_MODULES: dict[str, str] = {
-    "gemv-projection": "omoe.models.mlx.candidate_gemv_projection",
-    "fusion": "omoe.models.mlx.candidate_fusion",
-    "attention-kv": "omoe.mlx_candidate_attention_kv",
-    "compile-seams": "omoe.models.mlx.candidate_compile_seams",
-    "w8-transformer": "omoe.models.mlx.candidate_w8_transformer",
-    "w8-scoped": "omoe.models.mlx.candidate_w8_scoped",
-    "w8-lmhead": "omoe.models.mlx.candidate_w8_lmhead",
-}
-EXTERNAL_MLX_CANDIDATE_PROTOCOL = "omoe.mlx_candidate.v1"
-
-_SNAPSHOT_PATTERNS = (
-    "*.json",
-    "*.safetensors",
-    "*.txt",
-    "*.jinja",
+from .contracts import (
+    DEFAULT_MODEL as DEFAULT_MODEL,
+    DEFAULT_REVISION as DEFAULT_REVISION,
+    DEFAULT_PROMPT_TOKENS as DEFAULT_PROMPT_TOKENS,
+    DEFAULT_STEPS as DEFAULT_STEPS,
+    DEFAULT_MAX_CONTEXT as DEFAULT_MAX_CONTEXT,
+    DEFAULT_WARMUP as DEFAULT_WARMUP,
+    DEFAULT_REPEATS as DEFAULT_REPEATS,
+    AGREE_THRESHOLD as AGREE_THRESHOLD,
+    MlxWorkload as MlxWorkload,
+    Snapshot as Snapshot,
+    Agreement as Agreement,
+    SplitPrefillResult as SplitPrefillResult,
+    BenchmarkResult as BenchmarkResult,
 )
+
+from .variants import (
+    DEFAULT_MLX_VARIANT as DEFAULT_MLX_VARIANT,
+    SHORT_QKV_FUSE_MAX_CONTEXT as SHORT_QKV_FUSE_MAX_CONTEXT,
+    ROPE_TABLE_ROW_GRANULARITY as ROPE_TABLE_ROW_GRANULARITY,
+    EXTERNAL_MLX_CANDIDATE_MODULES as EXTERNAL_MLX_CANDIDATE_MODULES,
+    EXTERNAL_MLX_CANDIDATE_PROTOCOL as EXTERNAL_MLX_CANDIDATE_PROTOCOL,
+    _VariantSpec as _VariantSpec,
+    _variant_public as _variant_public,
+    _variant_public_baseline as _variant_public_baseline,
+    _variant_fused_qkv_all as _variant_fused_qkv_all,
+    _variant_fused_gate_up_all as _variant_fused_gate_up_all,
+    _variant_fused_qkv_gate_up_all as _variant_fused_qkv_gate_up_all,
+    _variant_fused_qkv_short_context as _variant_fused_qkv_short_context,
+    _variant_oracle_rmsnorm as _variant_oracle_rmsnorm,
+    _variant_oracle_rope as _variant_oracle_rope,
+    _variant_oracle_norm_rope as _variant_oracle_norm_rope,
+    _variant_cached_rope_tables as _variant_cached_rope_tables,
+    _variant_cached_norm_weight as _variant_cached_norm_weight,
+    _variant_cached_norm_rope as _variant_cached_norm_rope,
+    _variant_cached_norm_rope_gate_up as _variant_cached_norm_rope_gate_up,
+    _variant_cached_norm_rope_gate_up_compiled as _variant_cached_norm_rope_gate_up_compiled,
+    _variant_cached_norm_rope_gate_up_compiled_w8_scoped as _variant_cached_norm_rope_gate_up_compiled_w8_scoped,
+    _variant_cached_norm_rope_gate_up_compiled_w8_scoped_lmhead as _variant_cached_norm_rope_gate_up_compiled_w8_scoped_lmhead,
+    _variant_metal_qk_norm_rope as _variant_metal_qk_norm_rope,
+    _variant_external_public_base as _variant_external_public_base,
+    MLX_VARIANTS as MLX_VARIANTS,
+)
+
+from .snapshot import (
+    SNAPSHOT_MANIFEST_ALGORITHM as SNAPSHOT_MANIFEST_ALGORITHM,
+    _SNAPSHOT_PATTERNS as _SNAPSHOT_PATTERNS,
+    _is_commit_revision as _is_commit_revision,
+    _content_revision_digest as _content_revision_digest,
+    _is_huggingface_cache_snapshot as _is_huggingface_cache_snapshot,
+    _snapshot_files as _snapshot_files,
+    _file_sha256 as _file_sha256,
+    snapshot_manifest as snapshot_manifest,
+    _safetensor_dtype_summary as _safetensor_dtype_summary,
+    resolve_snapshot as resolve_snapshot,
+    load_tokenizer as load_tokenizer,
+)
+
+from .runtime import (
+    MlxSession as MlxSession,
+)
+
+
 _PROMPT_PREFIX = "<|im_start|>user\n"
 _NO_THINK_ASSISTANT = (
     "<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
@@ -119,473 +126,6 @@ _CONTEXT_PARAGRAPHS = (
 )
 
 
-@dataclass(frozen=True)
-class MlxWorkload:
-    """The immutable workload named by ``.task-contract.json``."""
-
-    model: str = DEFAULT_MODEL
-    revision: str = DEFAULT_REVISION
-    prompt_tokens: int = DEFAULT_PROMPT_TOKENS
-    steps: int = DEFAULT_STEPS
-    max_context: int = DEFAULT_MAX_CONTEXT
-
-    def validate(self) -> "MlxWorkload":
-        if not self.model:
-            raise ValueError("model must not be empty")
-        if not self.revision:
-            raise ValueError("revision must not be empty")
-        if self.prompt_tokens < 2:
-            raise ValueError("prompt_tokens must be >= 2")
-        if self.steps < 2:
-            raise ValueError("steps must be >= 2")
-        if self.max_context < self.prompt_tokens + self.steps:
-            raise ValueError(
-                "max_context must cover prompt_tokens + steps "
-                f"({self.prompt_tokens} + {self.steps} > {self.max_context})"
-            )
-        return self
-
-    @property
-    def timed_decode_tokens(self) -> int:
-        """Prefill emits output token 1; the remaining outputs are timed."""
-
-        return self.steps - 1
-
-
-@dataclass(frozen=True)
-class Snapshot:
-    repo: str
-    requested_revision: str
-    revision: str
-    path: Path
-    size_bytes: int
-    manifest_sha256: str
-    manifest_file_count: int
-    identity_policy: str
-    weight_dtypes: tuple[tuple[str, int, int], ...]
-
-    @property
-    def precision(self) -> str:
-        """Validated storage precision for this BF16-only target."""
-
-        return self.weight_dtypes[0][0]
-
-
-@dataclass(frozen=True)
-class Agreement:
-    agree: int
-    total: int
-    threshold: float = AGREE_THRESHOLD
-
-    @property
-    def ratio(self) -> float:
-        return self.agree / self.total if self.total else 0.0
-
-    @property
-    def passed(self) -> bool:
-        return self.total > 0 and self.ratio >= self.threshold
-
-
-@dataclass(frozen=True)
-class SplitPrefillResult:
-    """Full-prompt versus incrementally appended prefill equivalence.
-
-    This does not claim cache cloning or one-prefix/many-branch cache reuse.
-    Each case creates two independent sessions.
-    """
-
-    cases: int
-    identical: int
-    oracle_matches: int
-
-    @property
-    def passed(self) -> bool:
-        return (
-            self.cases > 0
-            and self.identical == self.cases
-            and self.oracle_matches == self.cases
-        )
-
-
-@dataclass(frozen=True)
-class BenchmarkResult:
-    samples_ms_per_token: tuple[float, ...]
-    median_ms_per_token: float
-    tokens_per_second: float
-    peak_memory_bytes: int | None
-    timed_decode_tokens: int
-    warmup: int = DEFAULT_WARMUP
-
-    def __post_init__(self) -> None:
-        if len(self.samples_ms_per_token) != DEFAULT_REPEATS:
-            raise ValueError(
-                f"the task contract requires exactly {DEFAULT_REPEATS} samples"
-            )
-        if not all(math.isfinite(x) and x > 0 for x in self.samples_ms_per_token):
-            raise ValueError("all timing samples must be finite and positive")
-        expected_median = statistics.median(self.samples_ms_per_token)
-        if not math.isclose(self.median_ms_per_token, expected_median, rel_tol=1e-12):
-            raise ValueError("median_ms_per_token does not match the raw samples")
-        if not math.isclose(
-            self.tokens_per_second,
-            1000.0 / self.median_ms_per_token,
-            rel_tol=1e-12,
-        ):
-            raise ValueError("tokens_per_second does not match the median")
-        if self.timed_decode_tokens < 1:
-            raise ValueError("timed_decode_tokens must be positive")
-
-    def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
-
-
-@dataclass(frozen=True)
-class _VariantSpec:
-    fuse_qkv: bool = False
-    qkv_max_context: int | None = None
-    fuse_gate_up: bool = False
-    oracle_rmsnorm: bool = False
-    oracle_rope: bool = False
-    cache_rope_tables: bool = False
-    cache_norm_weight: bool = False
-    compile_seams: bool = False
-    scoped_w8_projections: bool = False
-    w8_lmhead_table: bool = False
-    metal_qk_norm_rope: bool = False
-
-
-def _variant_public() -> _VariantSpec:
-    """VERDICT (MERGED): public mlx-lm Qwen3 with uniform oracle-ordered
-    RMSNorm and RoPE seams.  The exact full gate held main at 126/128, repaired
-    B4 62/64 -> 63/64 PASS, kept split-prefill 2/2 and Paris green, and the
-    negative control convicted both paths.  Projections, attention, and cache
-    semantics remain public and unchanged."""
-
-    return _VariantSpec(oracle_rmsnorm=True, oracle_rope=True)
-
-
-def _variant_public_baseline() -> _VariantSpec:
-    """VERDICT (KEPT BASELINE): unmodified public mlx-lm Qwen3 scored main
-    126/128 PASS but sequential B=4 62/64 = 96.875% FAIL.  It remains runnable
-    as the frozen neutral comparison after the uniform seam remedy qualified."""
-
-    return _VariantSpec()
-
-
-def _variant_fused_qkv_all() -> _VariantSpec:
-    """VERDICT (REJECTED): concatenate Q/K/V weights into the oracle-shaped
-    BF16 GEMM at every context. Fixed-trajectory diagnostic moved batch 62/64
-    -> 64/64 but main 126/128 -> 125/128 FAIL. Kept; no speed claim."""
-
-    return _VariantSpec(fuse_qkv=True)
-
-
-def _variant_fused_gate_up_all() -> _VariantSpec:
-    """VERDICT (REJECTED): concatenate gate/up weights into one BF16 GEMM at
-    every context. Fixed-trajectory diagnostic was unchanged from public:
-    main 126/128 PASS, batch 62/64 FAIL. Kept; no speed claim."""
-
-    return _VariantSpec(fuse_gate_up=True)
-
-
-def _variant_fused_qkv_gate_up_all() -> _VariantSpec:
-    """VERDICT (REJECTED): compose universal QKV and gate/up fusion. Fixed
-    diagnostic matched QKV-only: main 125/128 FAIL, batch 64/64 PASS. Kept; no
-    speed claim."""
-
-    return _VariantSpec(fuse_qkv=True, fuse_gate_up=True)
-
-
-def _variant_fused_qkv_short_context() -> _VariantSpec:
-    """VERDICT (REJECTED): use oracle-shaped QKV BF16 projection only at total
-    context <=128 after observing that public passed the long primary stage
-    while universal QKV fusion passed the short batch stage. The composition
-    passed main 126/128, sequential B=4 64/64, split-prefill 2/2, and Paris,
-    but it is gate-tailored and therefore not a neutral trusted default. Kept
-    runnable for a future pre-registered, held-out task; no speed claim."""
-
-    return _VariantSpec(
-        fuse_qkv=True,
-        qkv_max_context=SHORT_QKV_FUSE_MAX_CONTEXT,
-    )
-
-
-def _variant_oracle_rmsnorm() -> _VariantSpec:
-    """VERDICT (KEPT, NOT SELECTED): matching the oracle's RMSNorm cast
-    boundary uniformly moved B4 62/64 -> 64/64 and held main at 126/128, but
-    the held-out 512x16 slice moved 15/16 -> 14/16.  The norm+RoPE composition
-    preserves that slice, so this standalone remedy remains default-OFF."""
-
-    return _VariantSpec(oracle_rmsnorm=True)
-
-
-def _variant_oracle_rope() -> _VariantSpec:
-    """VERDICT (REJECTED): explicit oracle-ordered RoPE alone left main at
-    126/128 and B4 at the failing 62/64, while boundary 128 moved 16/16 ->
-    15/16.  Kept default-OFF; offset and cache update semantics were unchanged."""
-
-    return _VariantSpec(oracle_rope=True)
-
-
-def _variant_oracle_norm_rope() -> _VariantSpec:
-    """VERDICT (KEPT ALIAS): explicit name for the operation-order composition
-    selected by the public default.  Diagnostic e2e held main at 126/128,
-    repaired B4 62/64 -> 63/64 PASS, and preserved every frozen public
-    boundary-matrix count."""
-
-    return _VariantSpec(oracle_rmsnorm=True, oracle_rope=True)
-
-
-def _variant_cached_rope_tables() -> _VariantSpec:
-    """VERDICT (KEPT, NOT GATED): memoize the public seams' RoPE cos/sin tables
-    instead of rebuilding them on all 56 rope calls per model call.  Bit
-    identical to ``_oracle_ordered_rope`` by the offset-sweep unit check, so it
-    carries no numerical risk of its own.  Same-session relaxed A/B moved
-    synchronized decode 16.428271 -> 15.489536 ms/token (-5.714%), i.e. nearly
-    all of the ``cached-norm-rope`` composition's win.  It spent no gate of the
-    task's two-positive budget; re-run the e2e before ever preferring it to the
-    gated composition."""
-
-    return _VariantSpec(
-        oracle_rmsnorm=True,
-        oracle_rope=True,
-        cache_rope_tables=True,
-    )
-
-
-def _variant_cached_norm_weight() -> _VariantSpec:
-    """VERDICT (KEPT, REJECTED AS A LEVER): memoize the public seams' RMSNorm
-    FP32 weight cast.  Bit identical by unit check, but the cast is one cheap
-    op against the norm's own FP32 reduction, so the same-session relaxed A/B
-    moved decode only 16.428271 -> 16.386753 ms/token (-0.253%) against 0.100%
-    measured session drift.  Kept runnable as the isolation that proves the
-    RoPE table rebuild -- not the weight cast -- is the recoverable role."""
-
-    return _VariantSpec(
-        oracle_rmsnorm=True,
-        oracle_rope=True,
-        cache_norm_weight=True,
-    )
-
-
-def _variant_cached_norm_rope() -> _VariantSpec:
-    """VERDICT (KEPT, ARCHIVE-ONLY): compose both memoized public seams.  The
-    unchanged gate reproduced every accepted ``public`` count -- teacher-forced
-    126/128 = 98.438%, sequential B=4 63/64 = 98.438%, split-prefill 2/2,
-    Paris -- and the negative control convicted it 0/128 and 0/64.  Its
-    back-to-back gate timing moved 16.438178 -> 15.400977 ms/token (-6.310%);
-    the separate bench A/B agreed at -5.996%.  This is a relaxed-host
-    exploratory result on the synchronized ``MlxRunner`` path, NOT a product
-    claim: the contract's stock ``generate_step`` denominator installs no
-    variant and cannot be moved from this file.  Default stays ``public``."""
-
-    return _VariantSpec(
-        oracle_rmsnorm=True,
-        oracle_rope=True,
-        cache_rope_tables=True,
-        cache_norm_weight=True,
-    )
-
-
-def _variant_cached_norm_rope_gate_up() -> _VariantSpec:
-    """VERDICT (ACCEPTED DEFAULT): the native packaging of the verified
-    ``gemv-projection`` content -- both memoized public seams plus the fused
-    gate/up MLP projection.  Identical computation, not a re-implementation:
-    these flags drive ``_install_builtin_variant`` to install the runner's own
-    ``_cached_weight_rmsnorm`` on the same norms (final + per-layer input/post/
-    q/k), ``_cached_table_rope`` on the same per-layer RoPE instances, and
-    ``_fused_gate_up_mlp`` on the same per-layer MLPs that
-    ``omoe.mlx_candidate_gemv_projection.install`` patches.  None of the three
-    calls invokes ``super()``, so stacking them over the oracle-ordered base
-    (external arm) and installing them directly (this arm) compute the same
-    values.  Exists so the accepted default is *native*: an external variant
-    name carries ``external_candidate_provenance``, which
-    ``omoe.models.mlx.bench_product_ab`` rejects on arm A by design."""
-
-    return _VariantSpec(
-        oracle_rmsnorm=True,
-        oracle_rope=True,
-        cache_rope_tables=True,
-        cache_norm_weight=True,
-        fuse_gate_up=True,
-    )
-
-
-def _variant_cached_norm_rope_gate_up_compiled() -> _VariantSpec:
-    """VERDICT (ACCEPTED DEFAULT): the native packaging of the verified
-    ``compile-seams`` content -- the previous default's flags plus the
-    order-preserving ``mx.compile`` of the two parity-mandated seams.
-
-    Identical computation, not a re-implementation: ``compile_seams`` swaps the
-    per-instance ``__call__`` from ``_cached_weight_rmsnorm`` /
-    ``_cached_table_rope`` to ``_compiled_weight_rmsnorm`` /
-    ``_compiled_table_rope``, which issue *the same ops on the same values in
-    the same order* through ``mx.compile`` and delegate every memo fill (RoPE
-    table growth, FP32 weight cast) back to those same runner calls.
-    ``_assert_order_preserving`` proves the transcription bit-identical at
-    install, at a decode and a prefill shape, for the 1024-wide and 128-wide
-    norms and for RoPE -- so the oracle cast/order that repaired sequential B4
-    62/64 -> 63/64 cannot silently drift.
-
-    Measured on the archived candidate (branch ``task/mlx-compile-parity-seams``,
-    ``59ad058``): 1748 -> 1071 non-view decode primitives/token (-677, -38.7%),
-    median product block B/A 0.874252 = -12.575%, gate anchor unmoved, control
-    convicted.  Disclosed accepted cost: peak MLX memory +~163 MiB from the
-    compiled graph.  Exists so the accepted default is *native*: an external
-    variant name carries ``external_candidate_provenance``, which
-    ``omoe.models.mlx.bench_product_ab`` rejects on arm A by design."""
-
-    return _VariantSpec(
-        oracle_rmsnorm=True,
-        oracle_rope=True,
-        cache_rope_tables=True,
-        cache_norm_weight=True,
-        fuse_gate_up=True,
-        compile_seams=True,
-    )
-
-
-def _variant_cached_norm_rope_gate_up_compiled_w8_scoped() -> _VariantSpec:
-    """VERDICT (ACCEPTED DEFAULT): the native packaging of the verified
-    ``w8-scoped`` content -- the previous default's compiled seams plus
-    weight-only W8 projections dispatched on M: the quantized GEMV at M=1
-    decode, the previous default's own BF16 fused gate/up arithmetic at M>1
-    prefill.
-
-    Identical computation, not a re-implementation.  The seams are the same
-    ``_compiled_weight_rmsnorm`` / ``_compiled_table_rope`` function objects the
-    external module installs over its ``public`` base (neither calls
-    ``super()``, so stacking them there and installing them directly here
-    computes the same values), and every projection call, packing helper and
-    install-time assertion is *imported from*
-    ``omoe.mlx_candidate_w8_scoped`` by ``_install_scoped_w8_projections`` --
-    same bits (8), same group size (64, affine), same quantized roles (q/k/v/o,
-    the fused gate/up concat, down_proj) and the same ``M <= 1`` threshold.
-
-    ``fuse_gate_up`` stays False on purpose: the scoped MLP call *is* the fused
-    gate/up projection with its GEMM scoped by M, and it builds the same
-    ``_omoe_gate_up_weight`` concat ``_fused_gate_up_mlp`` memoizes, so
-    installing the unscoped call underneath would be shadowed dead code.
-
-    Measured on the archived candidate (branch ``task/mlx-w8-scope-by-m``,
-    ``a9f550b``): median product block B/A 0.812391 = -18.76% decode, TTFT back
-    inside noise (+7.535 / +1.408 / -6.499 ms), gate anchor 126/128 and B4
-    63/64 unmoved, control convicted.  Disclosed accepted cost: peak MLX memory
-    +115.61 MB from holding both weight sets, which ``6890405`` converts from a
-    STOP into an owner allowance.  Exists so the accepted default is *native*:
-    an external variant name carries ``external_candidate_provenance`` and a
-    static ``external_candidate`` manifest block, which ``omoe.models.mlx.bench_product``
-    requires to be a dict and ``omoe.models.mlx.bench_product_ab`` requires to be
-    absent on arm A -- a contradiction that blocked the product A/B for every
-    MLX candidate while the default was carried by the staging protocol."""
-
-    return _VariantSpec(
-        oracle_rmsnorm=True,
-        oracle_rope=True,
-        cache_rope_tables=True,
-        cache_norm_weight=True,
-        compile_seams=True,
-        scoped_w8_projections=True,
-    )
-
-
-def _variant_cached_norm_rope_gate_up_compiled_w8_scoped_lmhead() -> _VariantSpec:
-    """VERDICT (ACCEPTED DEFAULT): the native packaging of the verified
-    ``w8-lmhead`` content -- the previous default's scoped W8 projections plus
-    the tied ``embed_tokens``/``lm_head`` table quantized to W8, the last large
-    BF16 role on the scoped lane.
-
-    Identical computation, not a re-implementation.  The scoped projections are
-    the same native install as the previous default, and every value that
-    decides the table quantization -- the bits (8), the affine group size (the
-    scoped lane's), MLX's ``QuantizedEmbedding.from_embedding`` conversion and
-    the install-time faithfulness assertions -- is *imported from*
-    ``omoe.mlx_candidate_w8_lmhead`` by ``_install_w8_lmhead_table``.  The BF16
-    table is released at install (one-way for the runner's lifetime), so the
-    lane returns ~145.86 MB against the default it extends.
-
-    The table is quantized at every M while the transformer roles stay scoped:
-    on this target the tied projection is only ever evaluated at M=1 (both
-    prefill paths take the final token through a one-token forward and MLX drops
-    the un-evaluated M>1 ``as_linear`` graph), so the M>1 path is neither made
-    slower nor less faithful.  TTFT is measured rather than argued.
-
-    Measured on the archived candidate (branch ``task/mlx-w8-lmhead-land``,
-    ``8b76bb8``): two independent paired A/B medians 0.891348 and 0.903283
-    (5/5 negative blocks each), synchronized 11.934547 ms/token beating the
-    wall-token anchor by -22.08%, gate 127/128 and sequential B4 64/64 --
-    strictly better than the scoped lane it extends (126/128, 63/64).  Exists so
-    the accepted default is *native*: an external variant name carries
-    ``external_candidate_provenance``, which ``omoe.models.mlx.bench_product_ab``
-    rejects on arm A by design."""
-
-    return _VariantSpec(
-        oracle_rmsnorm=True,
-        oracle_rope=True,
-        cache_rope_tables=True,
-        cache_norm_weight=True,
-        compile_seams=True,
-        scoped_w8_projections=True,
-        w8_lmhead_table=True,
-    )
-
-
-def _variant_metal_qk_norm_rope() -> _VariantSpec:
-    """VERDICT (ACCEPTED DEFAULT): native packaging of the verified
-    ``metal-qk-norm-rope`` lane.  Its installer composes the exact accepted
-    W8/lm-head product and patches only the 28 Attention instances with the
-    fixed TG256/head-dim-128 call.  The pre-graduation product draw measured
-    9.198437 -> 7.960359 ms/token (B/A 0.865403), with all six paired blocks
-    negative, 1.884% ratio CV, TTFT B/A 1.013112, request-e2e B/A 0.894029,
-    gate 127/128 plus B4 64/64, and control 0/128 plus 0/64.  The exact trace
-    cut 1046 -> 626 dispatches and preserved W8/SDPA/KV-copy counts.  The
-    candidate module remains the single implementation; this native registry
-    entry prevents accepted-default external-candidate provenance."""
-
-    return _VariantSpec(metal_qk_norm_rope=True)
-
-
-def _variant_external_public_base() -> _VariantSpec:
-    """Neutral base for Owner-frozen external performance candidates.
-
-    External candidates may deepen one performance role, but they start from
-    the accepted public candidate's oracle-ordered RMSNorm and RoPE seams.
-    """
-
-    return _variant_public()
-
-
-MLX_VARIANTS: dict[str, Callable[[], _VariantSpec]] = {
-    "public": _variant_public,
-    "public-baseline": _variant_public_baseline,
-    "fused-qkv-all": _variant_fused_qkv_all,
-    "fused-gate-up-all": _variant_fused_gate_up_all,
-    "fused-qkv-gate-up-all": _variant_fused_qkv_gate_up_all,
-    "fused-qkv-short-context": _variant_fused_qkv_short_context,
-    "oracle-rmsnorm": _variant_oracle_rmsnorm,
-    "oracle-rope": _variant_oracle_rope,
-    "oracle-norm-rope": _variant_oracle_norm_rope,
-    "cached-rope-tables": _variant_cached_rope_tables,
-    "cached-norm-weight": _variant_cached_norm_weight,
-    "cached-norm-rope": _variant_cached_norm_rope,
-    "cached-norm-rope-gate-up": _variant_cached_norm_rope_gate_up,
-    "cached-norm-rope-gate-up-compiled": (
-        _variant_cached_norm_rope_gate_up_compiled
-    ),
-    "cached-norm-rope-gate-up-compiled-w8-scoped": (
-        _variant_cached_norm_rope_gate_up_compiled_w8_scoped
-    ),
-    "cached-norm-rope-gate-up-compiled-w8-scoped-lmhead": (
-        _variant_cached_norm_rope_gate_up_compiled_w8_scoped_lmhead
-    ),
-    "metal-qk-norm-rope": _variant_metal_qk_norm_rope,
-    **{
-        name: _variant_external_public_base
-        for name in EXTERNAL_MLX_CANDIDATE_MODULES
-    },
-}
-
-
 def add_workload_args(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
     parser.add_argument("--model", default=DEFAULT_MODEL)
     parser.add_argument("--revision", default=DEFAULT_REVISION)
@@ -615,213 +155,6 @@ def workload_from_args(args: argparse.Namespace) -> MlxWorkload:
         steps=args.steps,
         max_context=args.max_context,
     ).validate()
-
-
-def _is_commit_revision(revision: str) -> bool:
-    return len(revision) == 40 and all(c in "0123456789abcdef" for c in revision)
-
-
-def _content_revision_digest(revision: str) -> str | None:
-    prefix = "sha256:"
-    if not revision.startswith(prefix):
-        return None
-    digest = revision[len(prefix) :]
-    if len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest):
-        raise ValueError(
-            "content-addressed revisions must be sha256:<64 lowercase hex digits>"
-        )
-    return digest
-
-
-def _is_huggingface_cache_snapshot(path: Path, model: str) -> bool:
-    expected_repo_dir = "models--" + model.replace("/", "--")
-    return (
-        path.parent.name == "snapshots"
-        and path.parent.parent.name == expected_repo_dir
-    )
-
-
-def _snapshot_files(path: Path) -> tuple[Path, ...]:
-    """Return exactly the top-level files a runtime snapshot may consume."""
-
-    files = {
-        item
-        for pattern in _SNAPSHOT_PATTERNS
-        for item in path.glob(pattern)
-        if item.is_file()
-    }
-    return tuple(sorted(files, key=lambda item: item.name))
-
-
-def _file_sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
-def snapshot_manifest(path: Path) -> tuple[str, tuple[tuple[str, int, str], ...]]:
-    """Hash file names, sizes, and contents with a stable, documented policy."""
-
-    root = path.resolve()
-    rows = tuple(
-        (item.name, item.stat().st_size, _file_sha256(item))
-        for item in _snapshot_files(root)
-    )
-    digest = hashlib.sha256()
-    digest.update(f"omoe-model-manifest:{SNAPSHOT_MANIFEST_ALGORITHM}\n".encode())
-    for name, size, content_hash in rows:
-        digest.update(
-            json.dumps(
-                [name, size, content_hash],
-                ensure_ascii=True,
-                separators=(",", ":"),
-            ).encode()
-        )
-        digest.update(b"\n")
-    return digest.hexdigest(), rows
-
-
-def _safetensor_dtype_summary(
-    paths: Sequence[Path],
-) -> tuple[tuple[str, int, int], ...]:
-    """Read safetensors headers without importing either model framework."""
-
-    counts: Counter[str] = Counter()
-    elements: Counter[str] = Counter()
-    for path in paths:
-        with path.open("rb") as stream:
-            raw_length = stream.read(8)
-            if len(raw_length) != 8:
-                raise ValueError(f"invalid safetensors header in {path}")
-            header_length = struct.unpack("<Q", raw_length)[0]
-            if header_length > path.stat().st_size - 8:
-                raise ValueError(f"invalid safetensors header length in {path}")
-            try:
-                header = json.loads(stream.read(header_length))
-            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-                raise ValueError(f"invalid safetensors JSON header in {path}") from exc
-        for name, tensor in header.items():
-            if name == "__metadata__":
-                continue
-            dtype = str(tensor.get("dtype", "UNKNOWN"))
-            shape = tensor.get("shape")
-            if not isinstance(shape, list) or not all(
-                isinstance(dimension, int) and dimension >= 0
-                for dimension in shape
-            ):
-                raise ValueError(f"invalid tensor shape for {name!r} in {path}")
-            counts[dtype] += 1
-            elements[dtype] += math.prod(shape)
-    return tuple(
-        (dtype, counts[dtype], elements[dtype])
-        for dtype in sorted(counts)
-    )
-
-
-def resolve_snapshot(model: str, revision: str = DEFAULT_REVISION) -> Snapshot:
-    """Resolve and validate one immutable snapshot for both framework paths.
-
-    Hugging Face/cache paths are accepted only when their 40-hex snapshot
-    directory matches the requested commit. Arbitrary local directories must
-    instead use ``sha256:<manifest>`` as the requested revision. This prevents
-    a caller-provided revision string from being reported as if the directory
-    had proved it.
-    """
-
-    source = os.environ.get("ANE_MODEL_DIR", "").strip() or model
-    source_path = Path(source).expanduser()
-    requested_content_digest = _content_revision_digest(revision)
-    if source_path.is_dir():
-        path = source_path.resolve()
-    else:
-        if source != model:
-            raise ValueError(
-                "ANE_MODEL_DIR names a different repository than --model: "
-                f"{source!r} != {model!r}"
-            )
-        if not _is_commit_revision(revision):
-            raise ValueError(
-                "remote model resolution requires an immutable 40-hex commit "
-                "revision"
-            )
-        from huggingface_hub import snapshot_download
-
-        path = Path(
-            snapshot_download(
-                model,
-                revision=revision,
-                allow_patterns=list(_SNAPSHOT_PATTERNS),
-            )
-        ).resolve()
-
-    required = ("config.json", "tokenizer.json")
-    missing = [name for name in required if not (path / name).is_file()]
-    weight_paths = tuple(sorted(path.glob("model*.safetensors")))
-    if not weight_paths:
-        missing.append("model*.safetensors")
-    if missing:
-        raise FileNotFoundError(f"incomplete model snapshot {path}: missing {missing}")
-
-    manifest_sha256, manifest_rows = snapshot_manifest(path)
-    if _is_commit_revision(revision):
-        if (
-            path.name != revision
-            or not _is_huggingface_cache_snapshot(path, model)
-        ):
-            raise ValueError(
-                "local/cache snapshot revision identity mismatch: requested "
-                f"{revision}, path is {path}. A commit revision requires the "
-                "matching Hugging Face cache layout; an arbitrary local "
-                "directory must use --revision sha256:<manifest>. Computed "
-                f"manifest is sha256:{manifest_sha256}"
-            )
-        resolved_revision = path.name
-        identity_policy = "huggingface_commit_dirname+sha256-v1"
-    elif requested_content_digest is not None:
-        if manifest_sha256 != requested_content_digest:
-            raise ValueError(
-                "local snapshot manifest mismatch: requested "
-                f"sha256:{requested_content_digest}, computed "
-                f"sha256:{manifest_sha256}"
-            )
-        resolved_revision = revision
-        identity_policy = "content_sha256-v1"
-    else:
-        raise ValueError(
-            "revision must be an immutable 40-hex commit for a Hugging Face "
-            "snapshot path or sha256:<manifest> for an arbitrary local directory"
-        )
-
-    weight_dtypes = _safetensor_dtype_summary(weight_paths)
-    if not weight_dtypes:
-        raise ValueError(f"snapshot contains no tensor entries: {path}")
-    non_bf16 = [dtype for dtype, _count, _elements in weight_dtypes if dtype != "BF16"]
-    if non_bf16:
-        raise ValueError(
-            "this trusted target requires BF16 safetensor weights; observed "
-            f"dtypes={non_bf16} in {path}"
-        )
-    return Snapshot(
-        repo=model,
-        requested_revision=revision,
-        revision=resolved_revision,
-        path=path,
-        size_bytes=sum(size for _name, size, _digest in manifest_rows),
-        manifest_sha256=manifest_sha256,
-        manifest_file_count=len(manifest_rows),
-        identity_policy=identity_policy,
-        weight_dtypes=weight_dtypes,
-    )
-
-
-def load_tokenizer(snapshot: Snapshot):
-    """Load the exact raw tokenizer shared by oracle and candidate."""
-
-    from tokenizers import Tokenizer
-
-    return Tokenizer.from_file(str(snapshot.path / "tokenizer.json"))
 
 
 def _encode(tokenizer: Any, text: str) -> list[int]:
@@ -1926,106 +1259,6 @@ class MlxRunner:
                 self.model = None
                 self.mx.synchronize()
                 self.mx.clear_cache()
-
-
-class MlxSession:
-    """One independent B=1 cache with raw-logit and synchronized top-1 APIs."""
-
-    def __init__(self, runner: MlxRunner):
-        self.runner = runner
-        self.mx = runner.mx
-        self.cache = runner._make_prompt_cache(runner.model)
-        self.tokens_seen = 0
-
-    def _cache_state(self) -> list[Any]:
-        return [entry.state for entry in self.cache]
-
-    def _call(self, token_ids: Sequence[int]):
-        if not token_ids:
-            raise ValueError("token_ids must not be empty")
-        x = self.mx.array([[int(x) for x in token_ids]], dtype=self.mx.uint32)
-        logits = self.runner.model(x, cache=self.cache)
-        self.tokens_seen += len(token_ids)
-        return logits[0, -1, :]
-
-    def append_logits(self, token_ids: Sequence[int], chunk_size: int = 512):
-        """Append tokens and return lazy raw logits for the final token.
-
-        All preceding tokens are evaluated cache-only in chunks, matching the
-        public ``mlx-lm.generate_step`` low-memory prefill pattern.  The caller
-        chooses whether to evaluate the returned raw logits or only its top-1.
-        """
-
-        ids = [int(x) for x in token_ids]
-        if not ids:
-            raise ValueError("token_ids must not be empty")
-        pos = 0
-        while len(ids) - pos > 1:
-            n = min(chunk_size, len(ids) - pos - 1)
-            self._call(ids[pos : pos + n])
-            self.mx.eval(self._cache_state())
-            self.mx.synchronize()
-            self.mx.clear_cache()
-            pos += n
-        return self._call(ids[pos:])
-
-    def prefill_logits(self, token_ids: Sequence[int], chunk_size: int = 512):
-        if self.tokens_seen:
-            raise RuntimeError("prefill_logits requires a fresh session")
-        return self.append_logits(token_ids, chunk_size=chunk_size)
-
-    def decode_logits(self, token_id: int):
-        if not self.tokens_seen:
-            raise RuntimeError("decode_logits requires prefill first")
-        return self._call([int(token_id)])
-
-    def materialize_logits(self, logits: Any):
-        self.mx.eval(logits, self._cache_state())
-        self.mx.synchronize()
-        return logits
-
-    def top1(self, logits: Any, *, corrupt: bool = False) -> int:
-        pred = self.mx.argmax(logits, axis=-1)
-        if corrupt:
-            pred = (pred + 1) % int(logits.shape[-1])
-        # mx.synchronize alone does not force a lazy graph.  mx.eval triggers
-        # both logits and mutated cache state; the explicit synchronize makes
-        # the timing contract visible rather than relying on .item() implicitly.
-        self.mx.eval(pred, self._cache_state())
-        self.mx.synchronize()
-        return int(pred.item())
-
-    def prefill_top1(self, token_ids: Sequence[int], *, corrupt: bool = False) -> int:
-        return self.top1(self.prefill_logits(token_ids), corrupt=corrupt)
-
-    def append_top1(self, token_ids: Sequence[int], *, corrupt: bool = False) -> int:
-        return self.top1(self.append_logits(token_ids), corrupt=corrupt)
-
-    def decode_top1(self, token_id: int, *, corrupt: bool = False) -> int:
-        return self.top1(self.decode_logits(token_id), corrupt=corrupt)
-
-    def profile_decode_top1(self, token_id: int) -> tuple[int, dict[str, float]]:
-        """Barriered diagnostic decomposition; not the production benchmark."""
-
-        t0 = time.perf_counter()
-        logits = self.decode_logits(token_id)
-        t1 = time.perf_counter()
-        pred = self.mx.argmax(logits, axis=-1)
-        t2 = time.perf_counter()
-        self.mx.async_eval(pred, self._cache_state())
-        t3 = time.perf_counter()
-        self.mx.synchronize()
-        t4 = time.perf_counter()
-        value = int(pred.item())
-        t5 = time.perf_counter()
-        return value, {
-            "lazy_graph_build_ms": (t1 - t0) * 1e3,
-            "argmax_graph_build_ms": (t2 - t1) * 1e3,
-            "async_schedule_ms": (t3 - t2) * 1e3,
-            "sync_wait_ms": (t4 - t3) * 1e3,
-            "scalar_control_ms": (t5 - t4) * 1e3,
-            "total_ms": (t5 - t0) * 1e3,
-        }
 
 
 def teacher_forced_predictions(

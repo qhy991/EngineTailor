@@ -5,7 +5,7 @@ contains model-family implementations, backend adapters and operator gates.
 They are **not interchangeable levels of support**, and most are not yet
 isolated target packages. The [architecture](../../ARCHITECTURE.md) defines the
 intended organization; the [migration plan](../../docs/TARGET-ENGINE-MIGRATION.md)
-tracks work remaining.
+records the delivered organization and target qualification obligations.
 
 The paths below exist in the release-preparation tree. A gate entry identifies
 the checker, not proof that it passes in your environment. Use the pinned task,
@@ -18,7 +18,7 @@ weights, dependencies and benchmark protocol for a reproduction.
 | Qwen3 native LLM | [oracle/legacy API](qwen3/model.py), [standalone BF16 target](qwen3/b300_bf16_b1/README.md), [run](qwen3/run.py) | [loader](qwen3/loader.py), [graphs](qwen3/graph_decode.py), [plan](qwen3/plan.py) | [gate](qwen3/gate.py), [PP/TG bench](qwen3/bench_pp_tg.py) |
 | Llama native LLM | [oracle/legacy API](llama/model.py), [standalone B300 target](llama/b300_bf16_b1/README.md) | [plan](llama/plan.py); shared checkpoint I/O and B=1 graph mechanism | [gate](llama/gate.py), [HF cross-check](llama/gate_hf.py), [bench](llama/bench.py) |
 | Qwen3.5 dense, language-only | [execution map](qwen35/README.md), [model](qwen35/model.py), [run](qwen35/run.py) | [cache](qwen35/cache.py), [prefill](qwen35/prefill.py), [decode](qwen35/decode.py), [graphs](qwen35/graph_decode.py) | [gate](qwen35/gate.py) |
-| Qwen3.5 native MoE | [model](qwen35/model_moe.py) | [loader](qwen35/loader_moe.py), [graphs](qwen35/graph_decode_moe.py) | [gate](qwen35/gate_moe.py), [bench](qwen35/bench_moe.py) |
+| Qwen3.5 native MoE | [execution map](qwen35/README.md), [model](qwen35/model_moe.py) | [state/weights](qwen35/state_moe.py), [loader](qwen35/loader_moe.py), [graphs](qwen35/graph_decode_moe.py) | [gate](qwen35/gate_moe.py), [bench](qwen35/bench_moe.py) |
 | Pi05 action generation | [path guide](pi05/README.md), [oracle/entry](pi05/model.py), [candidate runtime](pi05/runtime.py), [backbone](pi05/gemma.py) | [loader](pi05/loader.py), [compile](pi05/compile.py), [graph](pi05/graph.py) | [gate](pi05/gate.py), [bench](pi05/bench.py) |
 | WallOSS action generation, external model | [guide](walloss/README.md), [oracle](walloss/model.py), [dispatch](walloss/runtime.py), [flow](walloss/flow.py), [native swaps](walloss/swiglu.py) | [loader](walloss/loader.py) | [gate](walloss/gate.py), [bench](walloss/bench.py) |
 | Oasis rollout, upstream DiT/VAE | [guide](oasis/README.md), [rollout / oracle](oasis/model.py), [denoiser runtime](oasis/runtime.py), [context](oasis/context.py) | [loader](oasis/loader.py), [glue](oasis/glue.py) | [gate](oasis/gate.py), [reference gate](oasis/gate_ref.py), [bench](oasis/bench.py) |
@@ -32,11 +32,11 @@ own gates. Copying the Qwen gate or token-loop API into every lane is incorrect.
 
 | Integration | Current scope | Entry and contract |
 |---|---|---|
-| MLX | Target-pinned MLX-LM adapter and candidate portfolio, including Qwen3-0.6B on M1 Pro | [runner](mlx/runner.py), [gate](mlx/gate.py), [product bench](mlx/bench_product.py), [environment](../../docs/MLX-METAL.md) |
-| llama.cpp / Metal | External GGUF inference and measurement; not a native model implementation | [contract](llamacpp/metal_contract.py), [gate](llamacpp/gate_metal.py), [bench](llamacpp/bench_metal.py) |
-| Qwen3.5 SGLang TP2 | External provider lane, distinct from native MoE | [contract](qwen35/sglang_tp2_contract.py), [gate](qwen35/gate_sglang_tp2.py), [provider package](../../targets/qwen35-122b-a10b-fp8-b200-tp2/provider_plugin/README.md) |
-| OMDepth | External stereo model; EPE/D1 gate | [gate](omdepth/gate.py), [intake](../../targets/omdepth-modelv3-rtx5070-pp1280/ecosystem/review.md) |
-| Kimi K3 SiTU | Operator correctness and ABI gate only; no full-model quality or throughput claim | [operator gate](kimi/gate_k3_situ.py), [intake](../../targets/kimi-k3-b200-sglang-situ-v2/ecosystem/review.md) |
+| MLX | Target-pinned MLX-LM adapter and candidate portfolio, including Qwen3-0.6B on M1 Pro | [guide](mlx/README.md), [runner](mlx/runner.py), [gate](mlx/gate.py), [product bench](mlx/bench_product.py), [environment](../../docs/MLX-METAL.md) |
+| llama.cpp / Metal | External GGUF inference and measurement; not a native model implementation | [guide](llamacpp/README.md), [contract](llamacpp/metal_contract.py), [gate](llamacpp/gate_metal.py), [bench](llamacpp/bench_metal.py) |
+| Qwen3.5 SGLang TP2 | External provider lane, distinct from native MoE | [guide](qwen35/SGLANG-TP2.md), [contract](qwen35/sglang_tp2_contract.py), [gate](qwen35/gate_sglang_tp2.py), [provider package](../../targets/qwen35-122b-a10b-fp8-b200-tp2/provider_plugin/README.md) |
+| OMDepth | External stereo model; EPE/D1 gate | [guide](omdepth/README.md), [gate](omdepth/gate.py), [intake](../../targets/omdepth-modelv3-rtx5070-pp1280/ecosystem/review.md) |
+| Kimi K3 SiTU | Operator correctness and ABI gate only; no full-model quality or throughput claim | [guide](kimi/README.md), [operator gate](kimi/gate_k3_situ.py), [intake](../../targets/kimi-k3-b200-sglang-situ-v2/ecosystem/review.md) |
 
 GLM-5.2 is not shipped in this release. Its separate
 [glm52-min branch](https://github.com/qhy991/OMOE/tree/fd2df81e1173ae18e95bd7b63b74a9f4b8091802)
@@ -58,7 +58,8 @@ is a design reference, not another supported EngineTailor command.
    Retain a selected implementation, required rollback or measured conditional
    alternative; archive routine rejected code and its evidence.
 
-See the [current code-refactoring record](../../docs/MODEL-RUNTIME-REFACTOR.md)
+See the [final delivery record](../../docs/REFACTOR-COMPLETION.md),
+[dense/VAE code-refactoring record](../../docs/MODEL-RUNTIME-REFACTOR.md)
 and [action/rollout follow-up](../../docs/ACTION-ROLLOUT-REFACTOR.md) for
 implemented boundaries and unrun GPU qualification.
 

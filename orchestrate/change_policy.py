@@ -25,6 +25,12 @@ WHOLE_FILE_PATTERNS = (
     # Relocated readers/state still feed the trusted reference execution.
     "omoe/checkpoint.py",
     "omoe/models/qwen35/cache.py",
+    "omoe/models/qwen35/state_moe.py",
+    # MLX workload/snapshot/cache semantics feed the trusted measurement path.
+    "omoe/models/mlx/contracts.py",
+    "omoe/models/mlx/snapshot.py",
+    "omoe/models/mlx/variants.py",
+    "omoe/models/mlx/runtime.py",
     # Model lanes moved under omoe/models/<lane>/; the judge/measurement files
     # inside them keep whole-file protection at their new paths.
     "omoe/models/*/gate*.py",
