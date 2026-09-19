@@ -9,6 +9,8 @@ No GPU correctness, determinism or speedup result was produced by this review.
 
 [ARCHITECTURE.md](../ARCHITECTURE.md) owns the organization policy. This file
 owns the migration sequence and outstanding obligations. The
+[Llama pilot design (中文)](LLAMA-TARGET-DESIGN.md) specifies the first target's
+interfaces, state invariants, compatibility bridge and timing semantics. The
 [source map](../omoe/models/README.md) owns navigation to current code.
 
 ## Findings that determine the plan
@@ -57,7 +59,7 @@ cross-consumer checks; it does not authorize editing a model on `main`.
 | Stage | Concrete delivery | Evidence required before advancing |
 |---|---|---|
 | 0 — orientation (this change) | Concise README, existing detailed guide, actual source map, canonical target organization and this plan | Live links/modules resolve; no oracle, runtime, export schema or numerical claims changed; new documentation paths explicitly classified for base projection |
-| 1 — shared dependency ownership | Separate usable engine construction from HTTP adaptation; decide ownership of loader and graph code currently under Qwen; document every retained cross-family dependency | Existing Qwen/Llama imports and callers work; plan/environment binding and Runtime Host tests pass; exporter closures remain complete; no numerical semantics change |
+| 1 — standalone dependency ownership | Decide ownership of the checkpoint reader and shared B=1 capture/replay mechanism currently under Qwen; document retained dependencies. HTTP Engine extraction is not a prerequisite. | Existing Qwen/Llama consumers and callers work; graph/state and binding checks pass; exporter closures remain complete; no numerical semantics change |
 | 2 — one complete Llama target | Pin Llama-3.1-8B/B200 single-request precision and workload from an existing task; extract only its accepted candidate path, cache, graph and run entry | Independent guard → smoke → exact target gate; HF cross-check where required by the task; paired before/after timing under a declared noise/regression rule; clean-environment closure check |
 | 3 — Qwen target paths | Apply the same organization to Qwen3-4B/B200; isolate the single-request path and the serving workload where their state/schedule differs | Existing teacher-forced and batched/prefix regressions; serving admission/cancellation and workload tests where applicable; paired E2E measurements per target; no claim inherited from Llama |
 | 4 — remaining workload types | Migrate each native hybrid, action, image or external-adapter target using the table below | Its own quality contract, independent reference and E2E benchmark; preserve existing upstream/environment provenance |
@@ -66,11 +68,15 @@ cross-consumer checks; it does not authorize editing a model on `main`.
 Stage 5 is checked for each completed target, not postponed until every model
 has migrated. Tightening the global base first requires the stage-1 dependency
 audit. Keep current published refs and artifacts reproducible while that work
-is pending; do not regenerate them during a documentation review.
+is pending; do not regenerate them during a documentation review. Separate
+engine construction from HTTP in the later serving migration, not as a
+prerequisite for standalone Llama, whose gate/bench already bypass HTTP.
 
 The Llama pilot is chosen for its smaller native model path and existing HF
 cross-check. It is **not** an assumption that it is currently standalone.
-Stage 1 explicitly resolves its Qwen dependencies before extraction.
+Stage 1 explicitly resolves its Qwen dependencies before extraction. The
+[pilot design](LLAMA-TARGET-DESIGN.md) bounds the shared graph extraction to
+capture/replay; Qwen prefill and batched graphs remain with their consumers.
 
 ## Per-lane destination and verification
 
@@ -107,8 +113,9 @@ The implementation change should:
   unchanged;
 - bind the currently accepted operations explicitly in the candidate forward;
 - expose actual cache/graph lifetime and input/output behavior at the target
-  entry, with initialization excluded from steady-state timing by the existing
-  benchmark protocol;
+  entry while preserving each existing timed interval. The current Llama TG
+  benchmark includes lazy capture on a fresh cache; warmed replay is a separate
+  metric, not a replacement column;
 - retain the old accepted implementation for the paired comparison and
   required rollback, then remove redundant runtime options only after the
   qualified replacement and archival record exist;

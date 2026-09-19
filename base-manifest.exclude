@@ -42,6 +42,7 @@ vendor/
 # additions do not change the reviewed executable substrate inventory.
 docs/USER-GUIDE.md
 docs/TARGET-ENGINE-MIGRATION.md
+docs/LLAMA-TARGET-DESIGN.md
 docs/diagrams/target-engine-organization.mmd
 docs/diagrams/target-engine-organization.svg
 omoe/models/README.md

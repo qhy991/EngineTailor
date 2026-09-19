@@ -255,6 +255,10 @@ The smallest acceptable result is a **complete target**, not a folder rename:
    manifests resolve to the new closure. Rejected runtime code is archived
    before removal; its historical evidence remains usable.
 
+The [Llama pilot design](docs/LLAMA-TARGET-DESIGN.md) specifies concrete
+interfaces, state ownership, compatibility and timing for the first target.
+It does not require reorganizing HTTP serving before standalone execution.
+
 The staged plan specifies which obligations apply to each family. Work proceeds
 one target at a time, starting with Llama as the smaller complete path and then
 Qwen3, rather than multiplying frameworks or rewriting every lane at once.

@@ -10,6 +10,7 @@ contracts, current scoreboards, environment notes, and historical studies.
 - [Current model implementations, workload paths and adapters](../omoe/models/README.md)
 - [Installation, operation, campaign guide and dated results](USER-GUIDE.md)
 - [Target engine migration: findings, decisions and acceptance](TARGET-ENGINE-MIGRATION.md)
+- [Llama 首个目标详细设计：接口、状态与迁移步骤](LLAMA-TARGET-DESIGN.md)
 
 The source map distinguishes a complete workload implementation from an
 external adapter or operator gate. The architecture is the policy; the

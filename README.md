@@ -15,7 +15,8 @@ all existing lanes are already isolated.
 - **Run or read a model:** [current model and adapter map](omoe/models/README.md).
 - **Install and reproduce:** [detailed user guide](docs/USER-GUIDE.md).
 - **Understand the organization:** [architecture](ARCHITECTURE.md) and
-  [staged migration](docs/TARGET-ENGINE-MIGRATION.md).
+  [staged migration](docs/TARGET-ENGINE-MIGRATION.md), and
+  [Llama pilot design (中文)](docs/LLAMA-TARGET-DESIGN.md).
 - **Develop an optimization:** [agent rules](AGENTS.md),
   [target lifecycle](docs/TARGET-LIFECYCLE.md), [task contract](docs/TASK-CONTRACT.md).
 
