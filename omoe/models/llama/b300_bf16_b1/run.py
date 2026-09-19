@@ -3,63 +3,14 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
-from pathlib import Path
 
 import torch
 
+from omoe.checkpoint import verify_snapshot
+
 from .engine import Binding, LlamaB1
 from .generate import generate
-
-
-def verify_snapshot(snapshot, manifest):
-    """Require a user-provided SHA256 inventory; never discover/download weights."""
-    root = Path(snapshot).expanduser().resolve(strict=True)
-    expected = json.loads(Path(manifest).read_text())
-    if not isinstance(expected, dict) or not expected:
-        raise ValueError("snapshot manifest must map relative filenames to SHA256")
-    required = {"config.json"} | {p.name for p in root.glob("*.safetensors")}
-    required |= {
-        p.name
-        for p in root.iterdir()
-        if p.is_file()
-        and (
-            p.name.startswith(
-                ("tokenizer", "special_tokens", "added_tokens", "generation_config")
-            )
-            or p.name in ("chat_template.jinja", "vocab.json", "merges.txt")
-            or p.name.endswith(".model")
-        )
-    }
-    required |= {
-        str(p.relative_to(root))
-        for p in (root / "chat_templates").glob("**/*")
-        if p.is_file()
-    }
-    if (
-        not any(name.endswith(".safetensors") for name in required)
-        or not required <= expected.keys()
-    ):
-        raise ValueError(
-            "manifest must cover config, all weight shards and tokenizer assets"
-        )
-    for name, digest in expected.items():
-        if (
-            not isinstance(name, str)
-            or Path(name).is_absolute()
-            or ".." in Path(name).parts
-        ):
-            raise ValueError("manifest names must be relative paths without traversal")
-        if not isinstance(digest, str) or len(digest) != 64:
-            raise ValueError(f"invalid SHA256: {name}")
-        h = hashlib.sha256()
-        with (root / name).open("rb") as f:
-            for chunk in iter(lambda: f.read(8 * 1024 * 1024), b""):
-                h.update(chunk)
-        if h.hexdigest() != digest.lower():
-            raise ValueError(f"snapshot hash mismatch: {name}")
-    return root
 
 
 def main(argv=None):

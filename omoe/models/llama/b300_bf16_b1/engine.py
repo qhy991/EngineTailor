@@ -11,6 +11,8 @@ import torch
 import torch.nn.functional as F
 
 from omoe.kv_cache import KVCache
+from omoe.sequence import RequestState
+from omoe.sequence import cache_signature as _signature
 
 from . import forward
 from .weights import PreparedWeights
@@ -33,80 +35,6 @@ class Binding:
                 raise ValueError(f"{name} must be a boolean")
         if type(self.graph_warmup) is not int or self.graph_warmup < 0:
             raise ValueError("graph_warmup must be a nonnegative integer")
-
-
-def _signature(cache):
-    return tuple(
-        (id(t), t.data_ptr(), tuple(t.shape), tuple(t.stride()), t.dtype, t.device)
-        for t in (*cache.k, *cache.v)
-    )
-
-
-class RequestState:
-    def __init__(self, engine, cache, *, borrowed=False):
-        self._engine = weakref.ref(engine)
-        self._cache = weakref.ref(cache) if borrowed else cache
-        self.borrowed = borrowed
-        self.signature = _signature(cache)
-        self.capacity = cache.k[0].shape[0]
-        self.graph = None
-        self.valid = True
-        self.closed = False
-        self.stream = (
-            torch.cuda.current_stream(engine.weights.device)
-            if engine.weights.device.type == "cuda"
-            else None
-        )
-
-    @property
-    def cache(self):
-        if self.closed or self._cache is None:
-            raise RuntimeError("request cache is closed or no longer alive")
-        cache = self._cache() if self.borrowed else self._cache
-        if cache is None:
-            raise RuntimeError("request cache is closed or no longer alive")
-        return cache
-
-    def close(self):
-        """Release only after completion; a failed close retains ownership.
-
-        The caller can retry cleanup after a synchronization error, but the
-        request is invalid for further execution and still occupies its engine.
-        """
-        if self.closed:
-            return
-        try:
-            if self.stream is not None:
-                self.stream.synchronize()
-            if self.graph is not None:
-                self.graph.close()
-        except BaseException:
-            self.valid = False
-            raise
-        self.graph = None
-        self._cache = None
-        self.closed = True
-        engine = self._engine()
-        if (
-            engine is not None
-            and engine._active is not None
-            and engine._active() is self
-        ):
-            engine._active = None
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, exc_type, exc_value, traceback):
-        try:
-            self.close()
-        except BaseException as cleanup_error:
-            if exc_value is None:
-                raise
-            # Keep the execution error primary; cleanup did not complete and
-            # the state still retains its cache/graph for an explicit retry.
-            exc_value.add_note(f"Request cleanup also failed: {cleanup_error!r}")
-        return False
 
 
 class LlamaB1:

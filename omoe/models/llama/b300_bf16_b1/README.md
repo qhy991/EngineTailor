@@ -38,3 +38,7 @@ CUDA stream，cache.len 是唯一已提交长度。图输出被借用，下次 r
 输出 G 个 token 通常只消费 G-1 个生成 token；最后的 pending token 没有进入 KV。
 EOS 立即停止，max_new_tokens=0 不建立请求。CUDA 输入的值范围由生成入口一次检查；
 直接传入设备 token 的低层接口依赖 embedding 的设备边界检查，避免每步额外同步。
+
+请求生命周期和 greedy 生成现在与 Qwen3 共同复用 `omoe.sequence`；旧的
+`generate.py` 和 `RequestState` 导入名仍可使用。snapshot 摘要校验复用
+`omoe.checkpoint.verify_snapshot`。这些共享部分不包含模型计算或 backend 选择。

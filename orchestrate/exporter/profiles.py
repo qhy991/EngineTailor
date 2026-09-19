@@ -32,6 +32,7 @@ class RuntimeProfile:
 _COMMON = (
     "omoe/__init__.py",
     "omoe/checkpoint.py",
+    "omoe/sequence.py",
     "omoe/backends/decode_graph.py",
     "omoe/engine_plan.py",
     "omoe/serve_openai.py",
@@ -86,6 +87,13 @@ _RUNTIME_ABI_SOURCES = (
 _OPTIONAL_MODEL_REGISTRY_SOURCE = "omoe/runtime/model_registry.py"
 
 _QWEN3 = _COMMON + (
+    "omoe/models/qwen3/target_adapter.py",
+    "omoe/models/qwen3/legacy_b1.py",
+    "omoe/models/qwen3/b300_bf16_b1/__init__.py",
+    "omoe/models/qwen3/b300_bf16_b1/weights.py",
+    "omoe/models/qwen3/b300_bf16_b1/forward.py",
+    "omoe/models/qwen3/b300_bf16_b1/engine.py",
+    "omoe/models/qwen3/b300_bf16_b1/generate.py",
     "omoe/models/qwen3/plan.py",
     "omoe/models/qwen3/model.py",
     "omoe/backends/attention.py",
@@ -283,10 +291,18 @@ def profile_for_source(
     """
     selected = profile(name)
     pre_extraction = set()
+    if not source_exists("omoe/sequence.py"):
+        pre_extraction.add("omoe/sequence.py")
     if not source_exists("omoe/checkpoint.py"):
         pre_extraction.add("omoe/checkpoint.py")
     if not source_exists("omoe/backends/decode_graph.py"):
         pre_extraction.add("omoe/backends/decode_graph.py")
+    if name.startswith("qwen3") and not source_exists("omoe/models/qwen3/target_adapter.py"):
+        pre_extraction.update(
+            path for path in selected.source_files
+            if path in {"omoe/models/qwen3/target_adapter.py", "omoe/models/qwen3/legacy_b1.py"}
+            or path.startswith("omoe/models/qwen3/b300_bf16_b1/")
+        )
     if name == "llama" and not source_exists("omoe/models/llama/target_adapter.py"):
         pre_extraction.update(
             path for path in selected.source_files

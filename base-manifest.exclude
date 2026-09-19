@@ -44,6 +44,7 @@ docs/USER-GUIDE.md
 docs/TARGET-ENGINE-MIGRATION.md
 docs/LLAMA-TARGET-DESIGN.md
 docs/LLAMA-TARGET-IMPLEMENTATION.md
+docs/MODEL-RUNTIME-REFACTOR.md
 docs/diagrams/target-engine-organization.mmd
 docs/diagrams/target-engine-organization.svg
 omoe/models/README.md

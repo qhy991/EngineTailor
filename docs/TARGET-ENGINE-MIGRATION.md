@@ -3,8 +3,10 @@
 Status: **Llama standalone code extraction implemented; full-model/GPU
 qualification not performed**. The owner changed the first hardware target to
 B300-M2 and explicitly scoped this delivery to code refactoring plus focused
-checks. See [implementation evidence](LLAMA-TARGET-IMPLEMENTATION.md). Other
-model-family migrations and qualified publication remain future work.
+checks. See [implementation evidence](LLAMA-TARGET-IMPLEMENTATION.md). Qwen3 now also has an independent BF16 B=1 target; Qwen3.5 dense candidate
+phases/cache and Flux VAE candidate execution are separated. See the
+[current batch record](MODEL-RUNTIME-REFACTOR.md) for precise scope. Remaining
+model migrations and qualified publication remain future work.
 This plan applies to the EngineTailor open-source tree inspected at
 `8f99aac5d7f886cda2a33b5f6b53190b6e054de2` (release preparation, including the
 module-layout and export fixes). The reference design is OMOE
@@ -139,9 +141,11 @@ Use existing tests as contracts, not as a substitute for the real model:
 
 ## What this change does not certify
 
-The Llama target subpackage and legacy candidate bridge are implemented; the
-shared checkpoint reader, single-request capture/replay and existing exporter
-closures are updated. No base/export ref has been regenerated, and no target
+The Llama and Qwen3 target subpackages and legacy bridges are implemented;
+shared checkpoint I/O, request/generation, capture/replay and existing exporter
+closures are updated. Qwen3.5 has phase/state separation and Flux has a separate
+candidate runtime; these are different levels of isolation, documented in the
+[current batch record](MODEL-RUNTIME-REFACTOR.md). No base/export ref has been regenerated, and no target
 was requalified. The owner explicitly deferred GPU/performance qualification
 for this code-refactoring delivery. Existing artifact schema/ABI readers and
 archived reports retain their original meaning. Remaining source work is the
