@@ -19,9 +19,9 @@ weights, dependencies and benchmark protocol for a reproduction.
 | Llama native LLM | [oracle/legacy API](llama/model.py), [standalone B300 target](llama/b300_bf16_b1/README.md) | [plan](llama/plan.py); shared checkpoint I/O and B=1 graph mechanism | [gate](llama/gate.py), [HF cross-check](llama/gate_hf.py), [bench](llama/bench.py) |
 | Qwen3.5 dense, language-only | [execution map](qwen35/README.md), [model](qwen35/model.py), [run](qwen35/run.py) | [cache](qwen35/cache.py), [prefill](qwen35/prefill.py), [decode](qwen35/decode.py), [graphs](qwen35/graph_decode.py) | [gate](qwen35/gate.py) |
 | Qwen3.5 native MoE | [model](qwen35/model_moe.py) | [loader](qwen35/loader_moe.py), [graphs](qwen35/graph_decode_moe.py) | [gate](qwen35/gate_moe.py), [bench](qwen35/bench_moe.py) |
-| Pi05 action generation | [model / oracle](pi05/model.py), [backbone](pi05/gemma.py) | [loader](pi05/loader.py), [compile](pi05/compile.py), [graph](pi05/graph.py) | [gate](pi05/gate.py), [bench](pi05/bench.py) |
-| WallOSS action generation, external model | [model / oracle](walloss/model.py), [candidate runtime](walloss/runtime.py) | [loader](walloss/loader.py) | [gate](walloss/gate.py), [bench](walloss/bench.py) |
-| Oasis rollout, upstream DiT/VAE | [rollout / oracle](oasis/model.py), [context](oasis/context.py) | [loader](oasis/loader.py), [glue](oasis/glue.py) | [gate](oasis/gate.py), [reference gate](oasis/gate_ref.py), [bench](oasis/bench.py) |
+| Pi05 action generation | [path guide](pi05/README.md), [oracle/entry](pi05/model.py), [candidate runtime](pi05/runtime.py), [backbone](pi05/gemma.py) | [loader](pi05/loader.py), [compile](pi05/compile.py), [graph](pi05/graph.py) | [gate](pi05/gate.py), [bench](pi05/bench.py) |
+| WallOSS action generation, external model | [guide](walloss/README.md), [oracle](walloss/model.py), [dispatch](walloss/runtime.py), [flow](walloss/flow.py), [native swaps](walloss/swiglu.py) | [loader](walloss/loader.py) | [gate](walloss/gate.py), [bench](walloss/bench.py) |
+| Oasis rollout, upstream DiT/VAE | [guide](oasis/README.md), [rollout / oracle](oasis/model.py), [denoiser runtime](oasis/runtime.py), [context](oasis/context.py) | [loader](oasis/loader.py), [glue](oasis/glue.py) | [gate](oasis/gate.py), [reference gate](oasis/gate_ref.py), [bench](oasis/bench.py) |
 | Flux VAE decode only | [oracle](flux/model_vae.py), [candidate runtime](flux/runtime.py), [guide](flux/README.md) | [loader](flux/loader_vae.py) | [gate](flux/gate_vae.py), [bench](flux/bench_vae.py) |
 
 These implementations target different outputs. Teacher-forced token agreement
@@ -59,7 +59,8 @@ is a design reference, not another supported EngineTailor command.
    alternative; archive routine rejected code and its evidence.
 
 See the [current code-refactoring record](../../docs/MODEL-RUNTIME-REFACTOR.md)
-for implemented boundaries and unrun GPU qualification.
+and [action/rollout follow-up](../../docs/ACTION-ROLLOUT-REFACTOR.md) for
+implemented boundaries and unrun GPU qualification.
 
 This index is a navigation document, not a new runtime registry. Existing gate,
 plan, guard and export contracts remain authoritative.

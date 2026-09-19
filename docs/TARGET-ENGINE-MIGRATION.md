@@ -1,12 +1,22 @@
 # Target engine migration
 
-Status: **Llama standalone code extraction implemented; full-model/GPU
-qualification not performed**. The owner changed the first hardware target to
-B300-M2 and explicitly scoped this delivery to code refactoring plus focused
-checks. See [implementation evidence](LLAMA-TARGET-IMPLEMENTATION.md). Qwen3 now also has an independent BF16 B=1 target; Qwen3.5 dense candidate
-phases/cache and Flux VAE candidate execution are separated. See the
-[current batch record](MODEL-RUNTIME-REFACTOR.md) for precise scope. Remaining
-model migrations and qualified publication remain future work.
+Status: **code organization delivered for the lanes below; full-model/GPU
+qualification not performed**. The owner explicitly scoped these deliveries to
+refactoring and focused CPU checks, without model downloads or performance runs.
+
+| Family | Current code boundary | Record |
+|---|---|---|
+| Llama | independent B300 BF16 B=1 target and legacy candidate bridge | [Llama implementation](LLAMA-TARGET-IMPLEMENTATION.md) |
+| Qwen3 | independent BF16 B=1 subset, with explicit legacy portfolios | [Dense/VAE batch](MODEL-RUNTIME-REFACTOR.md) |
+| Qwen3.5 dense | cache, candidate prefill and static decode separated; construction still shared | [Dense/VAE batch](MODEL-RUNTIME-REFACTOR.md) |
+| Flux VAE | independent candidate decoder runtime | [Dense/VAE batch](MODEL-RUNTIME-REFACTOR.md) |
+| Pi05 | candidate stage orchestration separated; network/reference stages retained | [Action/rollout batch](ACTION-ROLLOUT-REFACTOR.md) |
+| Oasis | independent candidate denoiser/capture; full rollout stays in reference module | [Action/rollout batch](ACTION-ROLLOUT-REFACTOR.md) |
+| WallOSS | contracts, reversible swaps and flow execution separated from public dispatch | [Action/rollout batch](ACTION-ROLLOUT-REFACTOR.md) |
+
+MLX, Qwen3.5 MoE and external providers have not been migrated by these batches.
+Qualified runtime publication remains separate from code organization.
+
 This plan applies to the EngineTailor open-source tree inspected at
 `8f99aac5d7f886cda2a33b5f6b53190b6e054de2` (release preparation, including the
 module-layout and export fixes). The reference design is OMOE
@@ -64,7 +74,7 @@ cross-consumer checks; it does not authorize editing a model on `main`.
 
 | Stage | Concrete delivery | Evidence required before advancing |
 |---|---|---|
-| 0 — orientation (this change) | Concise README, existing detailed guide, actual source map, canonical target organization and this plan | Live links/modules resolve; no oracle, runtime, export schema or numerical claims changed; new documentation paths explicitly classified for base projection |
+| 0 — orientation | Concise README, existing detailed guide, actual source map, canonical target organization and this plan | Live links/modules resolve; no oracle, runtime, export schema or numerical claims changed; new documentation paths explicitly classified for base projection |
 | 1 — standalone dependency ownership | Decide ownership of the checkpoint reader and shared B=1 capture/replay mechanism currently under Qwen; document retained dependencies. HTTP Engine extraction is not a prerequisite. | Existing Qwen/Llama consumers and callers work; graph/state and binding checks pass; exporter closures remain complete; no numerical semantics change |
 | 2 — one complete Llama target | Pin Llama-3.1-8B/B300 single-request precision and workload from an existing task; extract only its accepted candidate path, cache, graph and run entry | Independent guard → smoke → exact target gate; HF cross-check where required by the task; paired before/after timing under a declared noise/regression rule; clean-environment closure check |
 | 3 — Qwen target paths | Apply the same organization to Qwen3-4B/B200; isolate the single-request path and the serving workload where their state/schedule differs | Existing teacher-forced and batched/prefix regressions; serving admission/cancellation and workload tests where applicable; paired E2E measurements per target; no claim inherited from Llama |
@@ -139,15 +149,11 @@ Use existing tests as contracts, not as a substitute for the real model:
 - `orchestrate/guard.py`, the target's gate and exact benchmark: independent
   acceptance on its pinned hardware, using the shared GPU broker where managed.
 
-## What this change does not certify
+## What these code deliveries do not certify
 
-The Llama and Qwen3 target subpackages and legacy bridges are implemented;
-shared checkpoint I/O, request/generation, capture/replay and existing exporter
-closures are updated. Qwen3.5 has phase/state separation and Flux has a separate
-candidate runtime; these are different levels of isolation, documented in the
-[current batch record](MODEL-RUNTIME-REFACTOR.md). No base/export ref has been regenerated, and no target
-was requalified. The owner explicitly deferred GPU/performance qualification
-for this code-refactoring delivery. Existing artifact schema/ABI readers and
-archived reports retain their original meaning. Remaining source work is the
-staged migration above, not hidden behind a claim that the repo is already
-minimal.
+The table above distinguishes an independent runtime from a phase/state split.
+No base or target publication ref has been regenerated, and no model was
+requalified. The owner explicitly deferred full-model GPU/performance checks
+for this code-refactoring delivery. Existing artifact readers and historical
+reports retain their original meaning. The scientific qualification obligations
+in this plan still apply before a new performance or deployment claim.

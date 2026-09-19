@@ -979,7 +979,7 @@ class ContextRuntime:
         return out
 
     def _capture(self, x_curr, t, actions):
-        from omoe.models.oasis.model import _CapturedDenoiser
+        from omoe.models.oasis.graphs import _CapturedDenoiser
 
         return _CapturedDenoiser(
             self.engine.dit, x_curr, t, actions, warmup=3,
