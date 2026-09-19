@@ -1,10 +1,28 @@
 # AGENTS.md — operating rules for agents in this repo
 
-Read [PHILOSOPHY.md](PHILOSOPHY.md) first. This file is how to *act* on it.
+Read [PHILOSOPHY.md](PHILOSOPHY.md) first, then the target organization in
+[ARCHITECTURE.md](ARCHITECTURE.md). This file is how to *act* on it.
 
 This repo is a **substrate** (**omoe** — *one model one engine*): agents build
 the best engine for one specific `(model, hardware, workload SLA)` target. There
 are two execution roles.
+
+## Target organization
+
+Use [the model source map](omoe/models/README.md) to find the actual execution
+path and support scope. A model-family directory is not proof of a complete
+target engine. Keep the target's selected forward, state ownership and
+generation/rollout schedule readable together; shared tools verify and manage
+it. Direct calls to selected upstream kernels are valid. Do not add per-op
+wrappers, a universal engine superclass, or an HTTP dependency just to make
+different workloads look alike.
+
+Follow [the migration plan](docs/TARGET-ENGINE-MIGRATION.md) for existing lanes.
+Directory moves alone do not qualify a target: preserve oracle semantics and
+update guard registrations, import/export closures, live commands and base
+inventories together. Source-changing optimization still follows the roles
+and branch lifecycle below. Architecture/documentation work does not by itself
+launch a GPU campaign or certify a runtime migration.
 
 ## Start here — determine your role before writing
 

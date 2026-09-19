@@ -38,6 +38,13 @@ targets/*/provider_plugin/
 vendor/
 
 # ---------------------------------------------------------------- per-target docs
+# Public multi-target navigation and migration material stays on main. These
+# additions do not change the reviewed executable substrate inventory.
+docs/USER-GUIDE.md
+docs/TARGET-ENGINE-MIGRATION.md
+docs/diagrams/target-engine-organization.mmd
+docs/diagrams/target-engine-organization.svg
+omoe/models/README.md
 docs/TIP-SCOREBOARD-*.md
 docs/BASELINE-*.md
 docs/ENV-*.md

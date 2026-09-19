@@ -1,388 +1,260 @@
-# Architecture and growth boundaries
+# EngineTailor architecture: one complete engine per target
 
-This document answers one question: **where should a new piece of work live?**
-It complements [PHILOSOPHY.md](PHILOSOPHY.md), which defines why the repository
-exists, and [AGENTS.md](AGENTS.md), which defines how an experiment is accepted.
+EngineTailor maintains the method for building engines and a collection of
+readable, target-specific implementations. The Python namespace remains
+`omoe`. **A target's complete inference path is the unit of organization.**
+The method, verification tools, and reusable kernels are shared; the execution
+schedule belongs to the target.
 
-`omoe` is deliberately a research substrate rather than a general framework.
-Specialization is expected. Unbounded cross-target coupling is not.
+This is the organization policy for new work. The current tree is only partly
+aligned: `omoe/models/` groups model families and runtime adapters, not fully
+isolated targets. [The source map](omoe/models/README.md) describes what exists;
+[the migration plan](docs/TARGET-ENGINE-MIGRATION.md) records the gaps and
+acceptance requirements. A proposed directory is not a qualified engine.
 
-## The three planes
+## 1. What counts as one target
 
-```text
-control plane
-  base@immutable -> target campaign -> TASK -> compiled contract
-       -> isolated worktree -> independent verify -> archive / integrate
-       -> final qualification -> promote -> strict target publication
+The identity is `(model revision, hardware/topology, precision, workload)`.
+Workload includes the input/output regime, batch or concurrency, generation or
+other output semantics, and any service/SLA requirements. Changing these facts
+requires a new qualification; a family name or hardware name alone is not an
+engine identity.
 
-runtime plane
-  gate / bench / serve -> model-family path -> execution path
-                       -> backend registry -> library or native kernel
+A target may support a **declared range**, such as several context lengths or
+captured row counts. It need not have one directory per shape. Split the source
+when execution order, state ownership, or kernel selection actually differs.
+Two target contracts can point to the same implementation if both are
+qualified; different numbers in a contract do not justify copying the code.
 
-knowledge plane
-  RESULT + raw evidence -> runs/
-  dated target outcome  -> EXPERIENCE.md
-  selected live option  -> bounded Op.variants
-  transferable lesson  -> recipes/
-```
+Three entities must stay distinct:
 
-The planes may exchange immutable descriptions and receipts. They should not
-reach into one another's mutable process state.
-
-## Source-control lifecycle boundary
-
-The branch graph is part of the architecture, not an operator convention:
-
-```text
-main --one-way projection--> base@commit --> campaign/<name>
-                                           |       ^
-                                           v       |
-                                      task/<slug>--'
-                                                verified source only
-
-campaign tip --final read-only qualification--> main target delta
-                                                + refreshed base
-                                                + orphan target/<target-id>
-```
-
-Each campaign owns exactly one fixed `(model, hardware, workload)` identity.
-Tasks start at exact campaign commits; they never inherit a moving checkout.
-WIN/ENABLE source integrates into the campaign lane, while all terminal
-outcomes write archive/experience provenance to `main`. Only a terminal
-campaign tip with an independently verified, archived measurement at that
-exact tip may be promoted. Promotion applies the post-base delta, not the
-minimal base tree, so projection deletions cannot enter `main`. The base's
-generated source receipt binds its source tree, exclusion policy, and exact
-reviewed file inventory; an unclassified new file makes projection fail closed.
-Promotion rejects committed `main` drift that overlaps qualified target paths.
-
-The stable `target/<target-id>` ref is a manifest-bounded orphan source tree.
-It excludes unrelated families, tasks, campaigns, and global knowledge from
-its reachable history. The generated `base` and target projections are never
-development destinations. See
-[docs/TARGET-LIFECYCLE.md](docs/TARGET-LIFECYCLE.md).
-
-For every runtime, ecosystem discovery crosses this boundary first as immutable
-advisory snapshots and then as a separate reviewed optimization intake. The
-generic campaign/task contract owns this step; an SGLang, native CUDA, MLX, or
-future runtime adapter only consumes the admitted trial set. Discovery may
-propose source revisions, but it cannot select a backend or prove a win. See
-[docs/ECOSYSTEM-INTAKE.md](docs/ECOSYSTEM-INTAKE.md).
-
-## The target-slice compiler
-
-Growth stays bounded by compiling one target slice before entering the runtime:
-
-```text
-                         control plane
-task contract --------> TargetSpec
-target probe ----------> CapabilitySnapshot
-experience + search ---> OptimizationPlan      (mutable; experiments)
-verified selection ----> ExecutionPlan         (immutable; runtime contract)
-                                  |
-                                  v
-                         target runtime closure
-                                  |
-                                  v
-                         Exported Engine + receipt
-```
-
-The four boundary contracts have different owners and lifetimes:
-
-| contract | contains | must not contain |
+| Entity | Responsibility | Canonical location |
 |---|---|---|
-| `TargetSpec` | model, hardware, precision, workload identity and service shape | backend guesses, search history, or untyped numeric SLA claims |
-| `CapabilitySnapshot` | observed device facts and available implementations | a policy decision about which implementation wins |
-| `ExecutionPlan` | exact model/path/backend/memory/service selections | mutable Agent state, ambient process policy, rejected candidates |
-| export contract | plan hash, runtime closure, weights/dependency contracts, qualification evidence | the Manager, knowledge-retrieval logic, or experiment backlog |
+| Model family | checkpoint semantics and trusted reference behavior | `omoe/models/<family>/` |
+| Target engine | selected compute path, state layout, and execution schedule | a bounded implementation in that family |
+| Optimization campaign | hypotheses, budget, tasks, verification, and history | `orchestrate/`, `campaigns/`, `tasks/`, `runs/` |
 
-`OptimizationPlan` deliberately does not appear in the runtime contract. It is
-the Agent's revisable argument about what to try next. An `ExecutionPlan` is the
-deterministic result of owner-approved, gate-verified choices and must be
-serializable, diffable, hashable, and replayable.
+`mlx`, `llamacpp`, `kimi`, and `omdepth` currently include adapters or gates.
+Their presence in `omoe/models/` does not establish a complete local engine.
 
-This boundary gives the Agent a **bounded target closure** to read: the
-`TargetSpec`, observed capabilities, selected model family, required execution
-path and backends, oracle/gate interfaces, and relevant indexed experience.
-Adding another model, accelerator, precision, or workload may add another
-slice; it must not force every Agent to load the cross-product of every target
-or make a shared `model.py` the implicit global planner.
+## 2. What to learn from glm52-min
 
-## Repository zones
+The reference is OMOE's
+[`glm52-min` at fd2df81e1](https://github.com/qhy991/OMOE/tree/fd2df81e1173ae18e95bd7b63b74a9f4b8091802).
+It fixes GLM-5.2-FP8, B300 TP8, batch 1. The target and draft forwards each
+show their kernel order; weights, collectives, graph capture, and speculative
+generation have separate, concrete responsibilities.
 
-| zone | responsibility | stability |
+Adopt these properties:
+
+- A reader can follow the forward in execution order, including tensor shapes,
+  precision conversions, cache writes, collectives, and synchronization.
+- Backend selection is resolved before the hot path. Calling an upstream
+  kernel directly is valid; routing every call through an `Op` registry is not
+  required. `Op` remains an exploration and checking tool.
+- A Module earns its Interface when it owns meaningful behavior: weight
+  loading, cache allocation, graph replay, or generation state. A one-line
+  wrapper that only conceals the next operation usually reduces Locality.
+- Reuse upstream implementations where appropriate. Inline execution order
+  does not mean copying library kernels, unrolling every transformer layer,
+  or reimplementing an upstream VAE or MLX model.
+- A supported range, a required rollback, and a measured conditional path have
+  explicit selection rules. A past trial alone is not a reason to keep a
+  runtime switch.
+
+Do not generalize GLM's TP8, batch size, sparse attention, or speculative loop
+to every target. Its CPU fake-model test checks the speculative algorithm; it
+does not replace real-model qualification. Its results report also records
+long-context nondeterminism and row-count-dependent numerical differences.
+The [pinned report](https://github.com/qhy991/OMOE/blob/fd2df81e1173ae18e95bd7b63b74a9f4b8091802/docs/RESULTS.md)
+is evidence for that experiment, not a guarantee for the open-source lanes.
+
+## 3. Source organization
+
+Keep one repository and the existing `omoe.models` namespace. Do not create a
+parallel `engines/` tree containing copies of the same runtime, or move every
+historical path in one change.
+
+The following is an **illustrative destination**, not a runnable package today:
+
+```text
+omoe/models/<family>/
+  README.md                  current targets, limits, commands, evidence links
+  model.py                   existing guarded oracle; retain during migration
+  loader.py                  checkpoint loading, only if genuinely shared
+  gate.py                    current trusted comparison entry
+  <target_slug>/              add when this target has a distinct execution path
+    forward.py               ordered compute, explicit prefill/decode or other stages
+    weights.py               target layout, packing, sharding; only if needed
+    cache.py                 target-owned buffers and lifetime; only if needed
+    graphs.py                capture/replay policy; only if used
+    generate.py              decode/speculation/rollout loop; name for the real task
+    run.py                   usable target entry, initialization outside timing
+    bench.py                 measurement adapter to the existing protocol
+    README.md                exact support envelope and reproduction instructions
+    tests/                   tests of this target's state and interfaces
+```
+
+A small complete engine may keep fewer files. Multi-device engines may need
+`collective.py`; a speculative engine may use `target.py`, `draft.py`, and
+`spec.py`; VLA may expose `vision`, `prefix`, and `action` stages; VAE may expose
+only `decode`. There is no mandatory universal `BaseEngine` or token interface.
+
+`<target_slug>` is an importable name mapped explicitly to the existing stable
+`target_id`. It does not replace campaign identity. Keep target intent and
+receipts in `targets/<target-id>/` using the existing contracts. A target README
+links to them; it must not introduce a second selection schema or independently
+maintained acceptance thresholds.
+
+### Data and state ownership
+
+| State | Owner | Lifetime |
 |---|---|---|
-| `omoe/harness.py`, `omoe/gate*.py`, oracle functions in `omoe/model*.py` | correctness authority | trusted; semantics do not move in optimization tasks |
-| `omoe/ops/` | small, reusable operator portfolios | stable `Op`/registry boundary; only accepted/rollback/conditional variants stay live |
-| `omoe/backends/` | dispatch to Torch, community kernels, or native ABI | model-agnostic where practical; no reverse import from a concrete model |
-| `omoe/quantization/` | training-free artifact, quality, hardware, execution-adapter, and admission contracts | backend-neutral Interface; CUDA and Metal stay separate Implementations |
-| `omoe/model*.py`, `omoe/graph*.py`, `omoe/serve*.py` | model-family execution paths | target-specialized; split by responsibility when a seam is real |
-| `native/`, `vendor/`, `targets/` | compiled assets and target manifests | provenance required; generated caches stay untracked |
-| `orchestrate/` | task, verification, campaign, archive, and export control plane | trusted infrastructure; one implementation per lifecycle transition |
-| `recipes/`, `EXPERIENCE.md` | curated, reusable knowledge | small and searchable |
-| `runs/` | immutable experiment record | indexed summaries in Git; raw evidence follows `runs/README.md` |
-| `scratch/` | disposable exploration | never a durable source of truth |
+| Checkpoint identity, layout and transformed weights | target loader | engine instance; immutable after preparation |
+| Standalone KV / latent / action / speculative state | target engine | request or rollout, reset explicitly |
+| Serving lifecycle and cancellation | Runtime Host, delegating execution policy to the serving executor | admitted request / service instance |
+| Serving page storage, block tables and scheduling | shared serving executor/storage Modules | admitted request / service instance |
+| Graph buffers and captured executable | target graph Module | engine instance, with explicit shape and address invariants |
+| Reference inputs / teacher trajectory / noise / tolerances | trusted target gate | qualification run; candidate cannot change them |
+| Candidate decisions and experiment state | campaign manager and supervisor | bounded task/campaign; never consulted by a forward |
 
-Branch lifetime follows the same ownership rule: `main`, `base`, and stable
-`target/*` refs are durable; `campaign/*` lasts while a target is being
-developed/audited; `task/*` and its worktree are deleted after exact archive
-and candidate checks. One stable target ref replaces per-experiment release
-branches.
+For a served target, preserve the existing shared executor/storage ownership
+and explicit cache-view Interface to the model. Currently `serve_openai.Engine`
+constructs page storage and the serving scheduler; the Host wraps lifecycle and
+delegates policy. Separating engine construction from HTTP must preserve those
+semantics, not introduce a competing allocator or scheduler. A standalone
+batch-1 engine can own a contiguous cache without importing service machinery.
 
-## Dependency direction
+## 4. Shared code and dependency direction
 
-New code follows these arrows:
+![Target engine and shared infrastructure](docs/diagrams/target-engine-organization.svg)
 
-```text
-CLI / gate / serve
-        |
-        v
-model-family execution path
-        |
-        +----> ops registry ----> Op + variants
-        |
-        +----> backend registry -> library/native implementation
+The diagram shows permitted dependencies, not a claim that all existing paths
+already satisfy them. In particular, construction registries legitimately load
+model implementations. Computational primitives must not import model policy.
 
-orchestrate/ ----> commands and immutable receipts
-recipes/runs <---- completed experiment evidence
-```
+| Existing zone | What belongs here | What does not |
+|---|---|---|
+| `omoe/harness.py`, family gates, `orchestrate/guard.py` | trusted checks and protocol enforcement | candidate-owned acceptance decisions |
+| `omoe/ops/` | references and bounded operator portfolios for exploration | mandatory per-call engine routing |
+| `omoe/backends/`, `omoe/kernels/`, `native/` | reusable library/ABI bindings and kernels with provenance | model-layer scheduling or a flag for each past experiment |
+| `omoe/engine_plan.py`, family `plan.py` | existing typed target and selection contracts | active request state or search policy |
+| `omoe/quantization/` | artifact, execution, quality and admission contracts across precision choices | treating a successful import or faster kernel as model-quality evidence |
+| `omoe/runtime/`, `omoe/serve_openai.py` | existing serving lifecycle and adapters | a prerequisite for every standalone target |
+| `omoe/artifacts/`, `omoe/control_plane/`, `orchestrate/exporter/` | qualification, packaging, deployment control | dependencies of a compute forward |
+| `orchestrate/` | one implementation of dispatch, verify, archive, integrate and publish | a model runtime dispatcher |
+| `runs/`, `EXPERIENCE.md`, `recipes/` | exact evidence, outcome chronology, transferable mechanisms | code imported by a running engine |
 
-In particular:
+Promote a helper to shared code when real consumers need the same semantics and
+its Interface is smaller than duplicating that behavior. Two independent
+consumers provide evidence for a reusable Seam. A one-target helper stays local
+unless it implements an established external ABI. Apply the deletion test:
+removing a shallow pass-through should reduce navigation, while removing a
+useful shared Module would duplicate substantial behavior.
 
-- An `ops` module does not import a model.
-- A backend does not import a concrete model helper. Move the shared helper to
-  `ops`, `backends`, or a neutral utility module instead.
-- Model-family code selects an implementation at construction/capture time;
-  avoid adding environment parsing to inner token loops.
-- New runtime selection flows through `TargetSpec -> CapabilitySnapshot ->
-  ExecutionPlan`. Existing `ANE_*`/`OMOE_*` selectors are compatibility inputs,
-  not a second planner.
-- Oracle state and candidate-only caches must not share mutable ownership.
-- A new hardware optimization is a named variant or backend, not another
-  conditional copied into every model path.
-- A second implementation of a control-plane transition is a refactoring
-  signal. Single and batch dispatch, verification, archive, and merge must
-  share their preparation and provenance logic.
-- Source tasks may integrate only into their campaign's recorded destination;
-  provenance tasks write only to `main`; final promotion is a separate checked
-  transition. A task must not choose its own destination.
+Existing cross-family imports are migration obligations, not patterns to copy:
+Llama loads Qwen3's loader and graph implementation, and the exporter includes
+those files in `_COMMON`. Extract or deliberately retain their actual closure
+before changing paths. Do not replace them with empty compatibility wrappers
+and call the engines isolated.
 
-Existing exceptions can be migrated incrementally. This document is a boundary
-for new work, not a request for a risky big-bang rewrite.
+## 5. One selection, several execution shapes
 
-### External runtime boundary
+For existing plan-aware lanes, preserve:
 
-An SGLang-style runtime remains outside the native `omoe` runtime plane. Its
-optimization closure is represented by `ane.sglang-e2e-target`, not by copying
-SGLang model and scheduler code into `omoe` or adding ambient backend flags.
-The contract admits an arbitrary number of pinned Git repositories, exactly
-one baseline and one candidate runtime, direct command vectors, source-root
-assertions, artifact hashes, a trusted gate/negative control, and one exact E2E
-metric. The lifecycle emits an immutable receipt; only a verified winner may
-later become an `ExecutionPlan` or exported-engine dependency.
+`TargetSpec -> CapabilitySnapshot -> ExecutionPlan -> qualified source closure`
 
-`ane.ecosystem-snapshot` records target-specific online search facts, evidence,
-immutable source revisions, and compatibility risks without making a selection.
-The runtime-neutral `ane.optimization-intake` separately pins those snapshots
-and records an explicit decision for every candidate. The SGLang manifest pins
-the intake instead of owning search freshness or admission policy. Discovered,
-deferred, and rejected projects never enter an execution plan merely because
-retrieval found them.
+The plan binds the selected implementation, precision, memory policy, and
+supported shape rules. Source implements those decisions. Loading must reject
+an incompatible plan; it must not silently reinterpret it using ambient
+`ANE_*` or `OMOE_*` settings. Legacy selectors are construction-time
+compatibility inputs with an explicit removal path, not a new policy channel.
 
-### Environment compatibility boundary
+Standalone lanes without a plan adapter keep their existing strict task and
+gate contracts while migrating. Do not advertise plan-bound export until the
+exporter actually supports and qualifies that lane. Do not invent a second
+universal configuration object just to give every target the same filenames.
 
-Legacy `ANE_*` settings and existing `OMOE_*` backend-seam selectors may be
-parsed once by an adapter at process or engine construction. The adapter
-validates them and projects them into the same typed plan fields used by native
-`TargetSpec` compilation. After that boundary:
+Sharing one source path across shapes is appropriate when a documented,
+measured rule selects the kernel. Keeping a universal backend registry in the
+token loop to accommodate unknown future targets is not. A new experiment
+lives on `task/<slug>`; only an accepted implementation, required rollback, or
+measured conditional alternative remains live after integration.
 
-- model, graph, scheduler, and service paths receive explicit plan data;
-- token loops do not read environment variables;
-- an exported plan does not change when the parent process changes;
-- unknown or contradictory legacy settings fail at compilation instead of
-  silently selecting a different path; and
-- any frozen environment emitted for an untouched backend is a compatibility
-  projection of the plan, never an independent source of truth.
+Precision specialization retains the existing
+[quantization contracts](targets/quantization/README.md): implementation
+agreement against a precision-matched reference and model quality against the
+declared baseline/floor are distinct obligations. Artifact resolution and
+execution are separate Adapters. A faster quantized candidate still needs
+quality, hardware-fit and target E2E acceptance; directory organization does
+not change those rules.
 
-During migration, direct legacy constructors may retain their historical
-behavior while plan-aware constructors are introduced. That compatibility lane
-must be named and tested; it must not justify adding new environment branches.
+## 6. Standalone inference and serving
 
-Current migration status:
+The first deliverable for a target is a complete, reproducible workload entry:
+weights and inputs in, declared outputs and measurements out. It can be a CLI
+or the existing benchmark entry; it does not need an HTTP service.
 
-- `omoe.engine_plan` owns plan-schema-v5 target, typed SLA envelope,
-  capability, graph, serve, typed KV-cache, and scale-out provider decisions, canonical JSON,
-  semantic validation, and stable hashing, while retaining byte-stable
-  plan-schema-v1/v2/v3/v4 readers for exported-plan compatibility; mutable
-  deployment queue/timeout policy remains outside this target contract; family
-  bindings live in `plan_qwen3.py` and `plan_llama.py`, so a target closure does
-  not load every model policy; typed readers reject unknown fields instead of
-  silently discarding a misspelled or future policy; schema V2+ also binds the
-  normalized target hardware identity to the capability's device name when
-  present, and checks compute capability when the target explicitly names an
-  `sm_*`, instead of treating those values as unchecked labels;
-- the Qwen3 OpenAI-serving lane compiles once in `Engine`, passes the model and
-  graph slices explicitly, bounds graph caches, binds remaining compatibility
-  flags and the qualified JIT root once at construction, and exposes the
-  effective hash and target on `/health`; startup always probes the actual
-  host, so a caller-supplied capability snapshot is an equality assertion and
-  cannot replace observation;
-- Qwen3 export schema V3 qualifies the same canonical plan and Runtime ABI,
-  snapshots them before build, binds its semantic hash and complete-file
-  SHA-256 across the receipt, portable contract, engine config, manifest, and
-  bundle inventory, starts the generated runtime through `Engine.from_plan`,
-  and runs one real generated
-  token through that exact lane during qualification; the generated smoke
-  program also embeds and asserts the receipt-bound expected plan hash;
-- plan-selected FP8 activation/GEMM and source-SwiGLU implementations are bound
-  explicitly and fail closed when unavailable instead of silently consulting
-  a changed environment; DeepGEMM FP8 and source-SwiGLU are separate feature
-  markers, and the source-SwiGLU minimum-M/fallback portfolio is recorded in
-  the model plan;
-- SGL JIT capability means its source and TVM-FFI loader closure is present,
-  not merely that a Python wrapper imports; the selected source root and
-  reachable JIT modules are bound/materialized during startup before health is
-  reported;
-- direct `Qwen3`, `GraphDecoder`, and `BatchedGraphDecoder` callers that omit a
-  plan retain their historical behavior for gates and experiment harnesses;
-- backend-local selectors not yet converted to typed arguments receive one
-  exact startup-checked compatibility projection from the plan, then bind
-  immutable/cache-once state before request execution;
-- export V1 remains readable across its historical constructor boundary:
-  current sources use `Engine.from_legacy_environment`, while source commits
-  that predate it retain `Engine(...)`; schema-V1 source profiles likewise omit
-  only the known plan modules when those files did not yet exist at the pinned
-  source commit, preserving that commit's historical closure without weakening
-  historical plan schema; in both cases the current planner cannot reinterpret their
-  frozen selectors; and
-- Llama now shares `Engine.from_plan` and Export-V3 with Qwen3: its typed model
-  and graph slices are passed into the candidate path while remaining
-  backend-local selectors receive the same one-time compatibility projection;
-  the Llama oracle remains unchanged; and
-- plan schema V3 introduced ownership of the KV layout, schema V4 adds the
-  typed target SLA envelope, and schema V5 binds provider/world/TP/collective
-  identity for target-driven scale-out. The default remains the contiguous oracle
-  path. An explicitly selected paged compatibility lane derives page count from
-  the target shape, allocates fixed Torch device pages, normalizes per-request
-  ownership through `PagedKVRuntime`, reuses page-aligned radix prefixes, and
-  fails closed for continuous batching, Llama graph decode, or an unregistered
-  paged-attention backend. Those restrictions are removed only after their GPU
-  parity and CUDA-graph gates pass.
+When the workload requires multi-request serving, use the existing Runtime
+Host and protocol adapter. Shared admission, cancellation, scheduling,
+observability and deployment policy remain maintained once. The target keeps
+its compute schedule and graph policy. Extending the Host is a separate
+infrastructure change with cross-lane conformance checks.
 
-## Where new work goes
+The [platform roadmap](docs/OMOE-ENGINE-PLATFORM.md) remains applicable to
+serving and deployment infrastructure. It is not the entry curriculum or a
+required dependency for all target engines. Existing ABI and artifact readers
+remain compatibility obligations; this organization policy does not delete
+them or claim new model coverage.
 
-| new artifact | destination |
-|---|---|
-| accepted, rollback, or conditional implementation of an existing op | existing `Op.variants` entry with its VERDICT and selection rule |
-| ordinary rejected implementation | exact `runs/<slug>/diff.patch`; promote only its transferable mechanism to `recipes/` |
-| new reusable op | one module under `omoe/ops/` plus one entry in `omoe.ops.registry` |
-| library/native implementation | `omoe/backends/` or `native/`, selected through a registry seam |
-| one model-family execution strategy | the existing family module; create a family package only when there are at least two cohesive subcomponents |
-| one target's static hardware/runtime facts | `targets/<target>.env` or its manifest |
-| task result | `runs/<slug>/RESULT.md` and compact provenance |
-| dated win or loss | one line in `EXPERIENCE.md` |
-| transferable mechanism | one recipe and one `recipes/INDEX.md` row |
-| exploratory script/output | `scratch/`; promote the conclusion before relying on it |
+## 7. Source, experiments and publication
 
-Do not create a new top-level directory for one candidate, model flag, or
-benchmark. A new top-level zone needs an owner, a README, a lifecycle, and a
-reason none of the zones above fits.
+The [existing lifecycle](docs/TARGET-LIFECYCLE.md) remains authoritative:
 
-## Training-free quantization
+- `main` owns trusted infrastructure, qualified source and durable evidence.
+- `base` is a generated, inventory-locked starting substrate; never develop on
+  it or merge its deletions back.
+- `campaign/<name>` integrates verified source for one fixed target.
+- `task/<slug>` contains one bounded experiment and is archived before cleanup.
+- `target/<target-id>` publishes the qualified, manifest-bound orphan closure.
 
-Quantization is a semantic change, so it uses two independent Seams instead of
-being encoded as another backend flag:
+A target export contains the selected runtime and required external dependency
+closure, weight/dependency contracts, and qualification receipt. It excludes
+manager state, unrelated models and rejected trials. Source export can still
+depend on pinned SGLang, FlashInfer, MLX, or an external engine: a small wrapper
+is not evidence of a small dependency closure.
 
-```text
-v3 TASK
-  |
-  +--> QuantArtifact ----> snapshot Adapter ----> pinned files + hashes
-  |          |
-  |          +-----------> execution Adapter ----> CUDA Implementation
-  |                                      `-------> Metal Implementation
-  |
-  `--> QualityContract
-             |
-             +--> same-quant reference: implementation correctness
-             `--> base-model reference or absolute floor: model quality
+`runs/` keeps results, exact diffs and bounded evidence; `EXPERIENCE.md` keeps
+chronology; `recipes/` keeps transferable mechanisms. Preserve historical paths
+and commands in archived evidence. Update live entrypoints, guard registrations,
+export profiles and projection manifests together during source migration.
 
-both oracle receipts + hardware fit + performance gate --> admission
-```
+The current base exclusion rules still contain pre-package model paths. The
+locked inventory includes more families than the stated Llama-oriented starting
+substrate. That mismatch is tracked in the migration plan; this documentation
+change does not silently regenerate or narrow `base`.
 
-`QuantArtifact` separates weight, activation, KV-cache, and compute dtypes. It
-also records scheme, group size, role scope, calibration/search provenance, and
-an explicit proof obligation that no gradients or optimizer steps were used.
-The source may be a derived PTQ artifact or imported AWQ, GPTQ, GGUF,
-MLX-packed, or FP8 safetensors. Recognizing a format does not imply that an
-execution Implementation exists for the target.
+## 8. When a target migration is done
 
-Artifact Adapters and execution Adapters are intentionally different
-Interfaces. The former resolve immutable files; the latter declare a real
-in-tree implementation and its hardware features. The current registry exposes
-the implementations that already exist: CUDA Torch/DeepGEMM FP8 and Metal MLX
-weight-only W8. Unsupported artifact/backend pairs fail closed.
+The smallest acceptable result is a **complete target**, not a folder rename:
 
-Resource admission compares measured peak bytes with the backend/OS-reported
-currently allocatable memory. It applies no policy reserve or percentage
-haircut. Energy and thermal data may be reported, but are not admission gates
-unless the hardware itself fails to complete the workload.
+1. Its README identifies the target, support limits, dependencies, source entry,
+   exact gate/benchmark contract and evidence. Unsupported modes fail explicitly.
+2. A reader can trace the actual compute and state lifetime from that entry;
+   runtime selection is fixed before execution or follows a qualified shape rule.
+3. Its import/source closure is known, including dynamic imports and native
+   assets. A clean target environment can load it without unrelated families.
+4. The protected oracle and gate semantics remain unchanged. Any oracle path
+   move is a separate reviewed infrastructure change with guard coverage and
+   equivalence evidence, never part of an optimization candidate.
+5. CPU structure checks pass; independent target E2E quality and paired timing
+   pass on the specified hardware. CPU tests do not establish numerical or
+   performance parity. A structural refactor claims no speedup without a new
+   measurement.
+6. Existing callers, selected rollback paths, export profiles and branch
+   manifests resolve to the new closure. Rejected runtime code is archived
+   before removal; its historical evidence remains usable.
 
-Merging an Adapter and promoting one quantized configuration are separate
-decisions. Adapter code may land default-off after the same-quant execution
-oracle passes. A configuration becomes default-on only after the user-selected
-quality contract, target gate, hardware fit, and pinned performance bar all
-pass.
-
-## Knowledge retention without repository sprawl
-
-The useful unit is the **conclusion plus provenance**, not every byte produced
-by a profiler:
-
-1. `RESULT.md` records the hypothesis, target, commands, numbers, and verdict.
-2. `diff.patch`, commit ids, environment/target manifests, and hashes make the
-   result reproducible.
-3. Small decisive logs belong beside the result.
-4. Large traces, tensor dumps, SQLite databases, and repeated warmup logs live
-   in external/LFS storage when available; the run keeps their URI and digest.
-5. Generalizable mechanisms are promoted to `recipes/`; target chronology is
-   promoted to `EXPERIENCE.md`.
-
-Existing archives are historical data and are not deleted or rewritten merely
-to satisfy the newer layout.
-
-An Experience Database, when introduced, is a **logical index** over these
-sources rather than a fifth competing archive:
-
-```text
-experience query
-  (hardware, model, operator, problem, constraints)
-        |
-        +--> runs/          raw experiment and provenance
-        +--> EXPERIENCE.md dated target outcome
-        +--> Op.variants    bounded accepted/rollback/conditional portfolio
-        `--> recipes/       transferable mechanism and preconditions
-```
-
-Index entries may add normalized fields and links, but they do not absorb,
-rewrite, or delete their canonical evidence. This lets knowledge retrieval
-stay compact while the experiment history remains auditable.
-
-## Structural definition of done
-
-A structural change is complete when:
-
-- it removes or centralizes a source of duplication;
-- existing oracle and candidate semantics are unchanged unless the task
-  explicitly owns them;
-- every new public component has one discoverable registry or documented entry;
-- durable evidence has a searchable summary and provenance;
-- no temporary process state becomes a new source of truth; and
-- branch growth follows the target lifecycle: fixed target identity, immutable
-  dispatch base, qualified promotion, manifest-bounded publication, and safe
-  cleanup;
-- a runtime-selection change is visible as an `ExecutionPlan` diff, rather than
-  only as a different ambient environment; and
-- the lightweight syntax/import/smoke checks relevant to the touched boundary
-  still pass.
-
-More tests are not the goal. A smaller number of authoritative boundaries is.
+The staged plan specifies which obligations apply to each family. Work proceeds
+one target at a time, starting with Llama as the smaller complete path and then
+Qwen3, rather than multiplying frameworks or rewriting every lane at once.

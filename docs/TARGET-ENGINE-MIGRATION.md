@@ -1,0 +1,136 @@
+# Target engine migration
+
+Status: **design and navigation implemented; runtime migration not started**.
+This plan applies to the EngineTailor open-source tree inspected at
+`8f99aac5d7f886cda2a33b5f6b53190b6e054de2` (release preparation, including the
+module-layout and export fixes). The reference design is OMOE
+[`glm52-min@fd2df81e1`](https://github.com/qhy991/OMOE/tree/fd2df81e1173ae18e95bd7b63b74a9f4b8091802).
+No GPU correctness, determinism or speedup result was produced by this review.
+
+[ARCHITECTURE.md](../ARCHITECTURE.md) owns the organization policy. This file
+owns the migration sequence and outstanding obligations. The
+[source map](../omoe/models/README.md) owns navigation to current code.
+
+## Findings that determine the plan
+
+| Observation in the inspected tree | Consequence |
+|---|---|
+| Qwen3 `model.py` is 2,663 lines, with oracle, constructor options, prefill, batched prefill, static decode and batched decode; `graph_decode.py` adds 1,356 lines and `plan.py` 965 | Family packaging alone does not give an agent a bounded target implementation. Select a concrete workload before extracting a path. |
+| Llama imports `qwen3.loader` in its gates/bench and `qwen3.graph_decode` in its model | Those Modules have shared consumers despite their family-local location. Deleting Qwen's package from a Llama closure is unsafe. |
+| `runtime/host.py` constructs `Engine` from `serve_openai.py`; that file also owns HTTP integration and continuous batching | The current Host still depends on the protocol-facing Module. A usable engine construction Interface must be separated before claiming protocol-independent serving. |
+| `orchestrate/exporter/profiles.py` includes Qwen's loader/graph in `_COMMON`, and retains the harness because selected ops import it | Export follows actual dependencies. A short target directory is not yet a minimal deployable closure. |
+| `base-manifest.exclude` names old flat model files, while `base-manifest.paths` includes the relocated model packages | The manifest lock is internally explicit but the stated minimal-base policy is stale. Update projection policy and lock together after dependency ownership is resolved. |
+| MLX's `runner.py` mixes runner/session logic and candidate recipes; Oasis still declares a `compile` variant whose VERDICT is STOP | Audit live portfolios against evidence. Archive a reconstructable diff before removing a rejected variant; check benchmarks and rollback requirements first. |
+| Kimi's gate covers an operator ABI, OMDepth delegates to an external root, Flux covers only the VAE | Public navigation must distinguish engines, workload implementations, adapters and operator gates. Directory presence is not equivalent to support. |
+
+These are structural observations, not claims that the measured kernels are
+slow or incorrect. The GLM report attributes its speedups to particular
+execution changes; shortening Python source alone does not establish a gain.
+
+## Decisions
+
+1. **Keep one source tree.** Retain `omoe/models/<family>/`; add a target
+   subpackage only for a materially different execution path. Do not introduce
+   an `engines/` mirror or rename `omoe` during this migration.
+2. **Keep the trusted oracle in place.** Extract candidate execution through
+   the existing guarded Seam. Moving the reference is a separate infrastructure
+   task, never a prerequisite for making the candidate readable.
+3. **Keep the target forward explicit.** Factor weight preparation, cache
+   ownership, capture and generation by responsibility. Avoid a new chain of
+   per-operator wrappers or a universal model superclass.
+4. **Share verification and proven implementation semantics.** A native dense
+   LLM and an action/diffusion model can share evidence tooling without sharing
+   generation state or numerical bars. Existing serving state stays in the
+   shared executor/storage Modules behind the Host lifecycle Interface when
+   that workload needs it.
+5. **Use existing target/plan/export contracts.** Target README files link to
+   authoritative contracts and receipts. A new target index is documentation,
+   not a second runtime registry or configuration schema.
+
+## Delivery order and acceptance
+
+Each source-changing step is a separate bounded task, with a fixed dispatch
+base and acceptance contract. Target execution changes enter through the
+campaign/task lifecycle. Shared infrastructure work has its own review and
+cross-consumer checks; it does not authorize editing a model on `main`.
+
+| Stage | Concrete delivery | Evidence required before advancing |
+|---|---|---|
+| 0 — orientation (this change) | Concise README, existing detailed guide, actual source map, canonical target organization and this plan | Live links/modules resolve; no oracle, runtime, export schema or numerical claims changed; new documentation paths explicitly classified for base projection |
+| 1 — shared dependency ownership | Separate usable engine construction from HTTP adaptation; decide ownership of loader and graph code currently under Qwen; document every retained cross-family dependency | Existing Qwen/Llama imports and callers work; plan/environment binding and Runtime Host tests pass; exporter closures remain complete; no numerical semantics change |
+| 2 — one complete Llama target | Pin Llama-3.1-8B/B200 single-request precision and workload from an existing task; extract only its accepted candidate path, cache, graph and run entry | Independent guard → smoke → exact target gate; HF cross-check where required by the task; paired before/after timing under a declared noise/regression rule; clean-environment closure check |
+| 3 — Qwen target paths | Apply the same organization to Qwen3-4B/B200; isolate the single-request path and the serving workload where their state/schedule differs | Existing teacher-forced and batched/prefix regressions; serving admission/cancellation and workload tests where applicable; paired E2E measurements per target; no claim inherited from Llama |
+| 4 — remaining workload types | Migrate each native hybrid, action, image or external-adapter target using the table below | Its own quality contract, independent reference and E2E benchmark; preserve existing upstream/environment provenance |
+| 5 — projection and publication, per migrated target | Update guard/module registrations, tests, exporter inventories, base exclusions/lock and qualified target publication together | Projection inventory exact; projected tree loads; runtime package loads with unrelated families absent; task archive and final qualification bind the exact published source |
+
+Stage 5 is checked for each completed target, not postponed until every model
+has migrated. Tightening the global base first requires the stage-1 dependency
+audit. Keep current published refs and artifacts reproducible while that work
+is pending; do not regenerate them during a documentation review.
+
+The Llama pilot is chosen for its smaller native model path and existing HF
+cross-check. It is **not** an assumption that it is currently standalone.
+Stage 1 explicitly resolves its Qwen dependencies before extraction.
+
+## Per-lane destination and verification
+
+Names below describe responsibilities, not newly implemented modules or
+registered target IDs. Reuse the stable target identity from each contract;
+do not infer acceptance from this table.
+
+| Current lane | Scope of its target implementation | Preserve / verify |
+|---|---|---|
+| Qwen3 | Separate concrete B=1 inference and multi-request serving schedules when state differs; share only proven primitives | Trusted `forward`, plan binding, teacher forcing, batched/prefix behavior, actual TTFT/TPOT or throughput contract |
+| Llama | Small explicit prefill/decode path; jointly owned checkpoint/graph behavior after stage 1 | Registered oracle functions, HF agreement, output and metric definitions; serving support independently |
+| Qwen3.5 dense | Language-only 2B path with both recurrent DeltaNet state and attention KV | Recurrent state reset, context behavior, selected BF16/FP8 path and RTX-specific dependencies |
+| Qwen3.5 MoE | Separate native MoE target from the external SGLang TP2 provider | Expert/layout semantics and TP topology; native and external receipts must not be interchanged |
+| Pi05 | Vision/prefix/action stages and the flow loop, with target graph preparation | Fixed noise/input protocol, action output quality, camera layout, flow steps, Orin-specific runtime |
+| WallOSS | Explicit adapter to the pinned upstream model, preparation, graph execution and output conversion | Reversible substitutions, accepted executor identity, action quality, B200 versus Thor qualification |
+| Oasis | Target denoiser within the frozen rollout, including graph/constant lifetime | Noise sequence, temporal window, DDIM math, complete rollout quality; remove STOP compile from live portfolio only after archival audit |
+| Flux VAE | Fixed-shape VAE decode, including latent transform and selected compiled path | Diffusers revision, scaling/shift, output quality, image shape; never describe this as a full FLUX generator |
+| MLX | Exact model/revision/quantization and selected MLX execution path | Keep independent PyTorch oracle; separate benchmark fixtures and historical candidate staging from runtime; explicit lazy-evaluation timing |
+| llama.cpp / Metal | Pinned external GGUF executable and target invocation | Model/hash, binary/source revision, quantization, output and timing protocol; no copied native model needed |
+| OMDepth | Pinned external stereo engine invocation and input/output contract | Disparity EPE/D1, resolution and data protocol; target wrapper is not model source |
+| Kimi SiTU | Operator experiment remains in tooling until full target bring-up exists | Operator quality/ABI and negative control only; full-model quality and E2E throughput are missing obligations, not implied capabilities |
+| GLM-5.2 | External reference for this design; possible later separate integration | Not included in this release. Porting it needs its own target intake, dependencies, oracle and qualification. |
+
+## First runtime task, made concrete
+
+Before writing a candidate, choose the existing Llama task/evidence that fixes
+revision, B200 identity, precision, context lengths and metric. Pin a paired
+regression criterion and budget in its compiled contract. This document does
+not invent those numerical values from the family name.
+
+The implementation change should:
+
+- leave the trusted model functions, gate tolerances and measured interval
+  unchanged;
+- bind the currently accepted operations explicitly in the candidate forward;
+- expose actual cache/graph lifetime and input/output behavior at the target
+  entry, with initialization excluded from steady-state timing by the existing
+  benchmark protocol;
+- retain the old accepted implementation for the paired comparison and
+  required rollback, then remove redundant runtime options only after the
+  qualified replacement and archival record exist;
+- update every machine consumer of changed paths: guard policy, gate registry,
+  exporter profiles, module-layout checks, source inventories and live commands.
+
+Use existing tests as contracts, not as a substitute for the real model:
+
+- `tests/test_module_layout_is_consistent.py`: live entrypoints and source paths.
+- `tests/test_execution_plan_runtime.py` and `test_backend_plan_binding.py`:
+  immutable selection, legacy compatibility, graph and model construction.
+- `tests/test_export_engine.py`, `test_export_v2_bundle.py`, and
+  `test_exporter_import_isolation.py`: packaging and selected family closure.
+- `tests/test_smoke.py`: missing optional dependencies versus broken imports.
+- `orchestrate/guard.py`, the target's gate and exact benchmark: independent
+  acceptance on its pinned hardware, using the shared GPU broker where managed.
+
+## What this change does not certify
+
+Documentation and navigation are implemented. No model has yet been extracted
+into the illustrated target subpackage, no base/export ref has been regenerated,
+and no target was requalified. Existing artifact schema/ABI readers and
+archived reports retain their original meaning. Remaining source work is the
+staged migration above, not hidden behind a claim that the repo is already
+minimal.

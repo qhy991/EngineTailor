@@ -5,6 +5,17 @@ Repository-wide design starts in
 [ARCHITECTURE.md](../ARCHITECTURE.md). This directory holds supporting
 contracts, current scoreboards, environment notes, and historical studies.
 
+## Start with a target
+
+- [Current model implementations, workload paths and adapters](../omoe/models/README.md)
+- [Installation, operation, campaign guide and dated results](USER-GUIDE.md)
+- [Target engine migration: findings, decisions and acceptance](TARGET-ENGINE-MIGRATION.md)
+
+The source map distinguishes a complete workload implementation from an
+external adapter or operator gate. The architecture is the policy; the
+migration plan explicitly separates implemented documentation from pending
+runtime work.
+
 ## Stable contracts
 
 - [Benchmark methodology](BENCHMARK-METHODOLOGY.md)
@@ -17,7 +28,6 @@ contracts, current scoreboards, environment notes, and historical studies.
 - [Capsule Catalog deployment and recovery](CAPSULE-CATALOG.md)
 - [Generic ecosystem intake](ECOSYSTEM-INTAKE.md)
 - [SGLang-style end-to-end optimization](SGLANG-E2E-OPTIMIZATION.md)
-- [Formalization](FORMALIZATION.md)
 
 ## Current measurements
 
@@ -45,6 +55,7 @@ hardware.
 
 ## Optimization floors and studies
 
+- [Agent-optimizability rubric (historical research draft)](FORMALIZATION.md)
 - [Optimization floor checklist](OPTIMIZATION-FLOOR-checklist.md)
 - [Native-engine floor checklist](NATIVE-ENGINE-FLOOR-checklist.md)
 - [Calibration](CALIBRATION.md)

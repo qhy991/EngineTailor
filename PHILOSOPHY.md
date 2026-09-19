@@ -39,6 +39,14 @@ smallest **complete** system in which an Agent can read the relevant whole,
 locate a measured bottleneck, change an implementation, verify correctness,
 measure the result, and iterate.
 
+That complete system is the target's execution path: selected kernels, weight
+layout, state lifetime and generation or rollout schedule. Organize source so
+the Agent can follow that path directly. Shared verification and campaign tools
+surround it; they do not require a universal runtime abstraction for every
+model. Standalone inference and multi-request serving have different state
+needs. The concrete source policy and current migration limits live in
+[ARCHITECTURE.md](ARCHITECTURE.md).
+
 ---
 
 ## The split: substrate, campaign, and publication

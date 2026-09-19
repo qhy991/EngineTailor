@@ -1,0 +1,26 @@
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart TB
+    C["Campaign tools<br/>target, budget, experiments"]
+    Q["Trusted qualification<br/>oracle, gate, benchmark"]
+    E["Target engine<br/>weights, ordered forward, state, loop"]
+    K["Selected implementations<br/>upstream or native kernels"]
+    H["Optional serving runtime<br/>Host lifecycle, scheduler, storage"]
+    P["Protocol adapter<br/>HTTP or another service API"]
+    A["Qualified artifact<br/>source closure, dependencies, receipt"]
+    R["Evidence and recipes<br/>outside inference execution"]
+    C -->|invokes| Q
+    Q -->|checks| E
+    E -->|calls| K
+    P -->|uses| H
+    H -->|executes| E
+    Q -.->|records| R
+    Q -.->|qualifies| A
+    E -.->|selected closure| A
+    classDef target fill:#e8f3ef,stroke:#28755e,color:#183d32
+    classDef tools fill:#eaf0fa,stroke:#476b9e,color:#243d61
+    classDef optional fill:#faf2e5,stroke:#af7b35,color:#6e4a19
+    classDef evidence fill:#f1edf6,stroke:#82649a,color:#513661
+    class E,K target
+    class C,Q tools
+    class H,P optional
+    class A,R evidence

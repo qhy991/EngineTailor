@@ -1,5 +1,12 @@
 # FORMALIZATION — a scoreable checklist for agent-optimizability
 
+**Historical research draft:** the README references and illustrative scores
+below belong to an earlier research narrative. They have not been revalidated
+against the current code or the revised navigation README. Use
+[ARCHITECTURE.md](../ARCHITECTURE.md) for current organization policy and the
+[source map](../omoe/models/README.md) for actual support scope. This draft is
+not a current architectural conformance report.
+
 > **DRAFT for human review.** This is paper-support material (§2, "gap 2"): it
 > turns the informal agent-constraints × substrate-properties matrix in
 > [README.md](../README.md) ("Why this engine is agent-native") into an

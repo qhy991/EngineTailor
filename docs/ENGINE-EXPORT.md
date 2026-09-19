@@ -1,5 +1,11 @@
 # Exporting one verified target engine
 
+See [the target engine architecture](../ARCHITECTURE.md) for source ownership
+and [the current source map](../omoe/models/README.md) for actual model scope.
+Target-local source is an organization goal, not proof of export support.
+The profiles implemented in `orchestrate/exporter/profiles.py` and qualification
+of their complete dependency closure remain authoritative.
+
 ANE is allowed to grow: runs, recipes, rejected variants, campaigns, profilers,
 and the reference oracle are the learning substrate. A deployment artifact is
 not that substrate. The release exporter compiles one owner-selected

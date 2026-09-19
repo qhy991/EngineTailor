@@ -1,0 +1,61 @@
+# Model and target source map
+
+Start with the workload you want to run or change. `omoe.models` currently
+contains model-family implementations, backend adapters and operator gates.
+They are **not interchangeable levels of support**, and most are not yet
+isolated target packages. The [architecture](../../ARCHITECTURE.md) defines the
+intended organization; the [migration plan](../../docs/TARGET-ENGINE-MIGRATION.md)
+tracks work remaining.
+
+The paths below exist in the release-preparation tree. A gate entry identifies
+the checker, not proof that it passes in your environment. Use the pinned task,
+weights, dependencies and benchmark protocol for a reproduction.
+
+## Native and upstream-backed workload implementations
+
+| Scope | Read execution | Preparation / state | Gate and measurement |
+|---|---|---|---|
+| Qwen3 native LLM | [model](qwen3/model.py), [run](qwen3/run.py) | [loader](qwen3/loader.py), [graphs](qwen3/graph_decode.py), [plan](qwen3/plan.py) | [gate](qwen3/gate.py), [PP/TG bench](qwen3/bench_pp_tg.py) |
+| Llama native LLM | [model](llama/model.py) | [plan](llama/plan.py); currently shares Qwen loader/graphs | [gate](llama/gate.py), [HF cross-check](llama/gate_hf.py), [bench](llama/bench.py) |
+| Qwen3.5 dense, language-only | [model](qwen35/model.py), [run](qwen35/run.py) | [loader](qwen35/loader.py), [graphs](qwen35/graph_decode.py) | [gate](qwen35/gate.py) |
+| Qwen3.5 native MoE | [model](qwen35/model_moe.py) | [loader](qwen35/loader_moe.py), [graphs](qwen35/graph_decode_moe.py) | [gate](qwen35/gate_moe.py), [bench](qwen35/bench_moe.py) |
+| Pi05 action generation | [model / oracle](pi05/model.py), [backbone](pi05/gemma.py) | [loader](pi05/loader.py), [compile](pi05/compile.py), [graph](pi05/graph.py) | [gate](pi05/gate.py), [bench](pi05/bench.py) |
+| WallOSS action generation, external model | [model / oracle](walloss/model.py), [candidate runtime](walloss/runtime.py) | [loader](walloss/loader.py) | [gate](walloss/gate.py), [bench](walloss/bench.py) |
+| Oasis rollout, upstream DiT/VAE | [rollout / oracle](oasis/model.py), [context](oasis/context.py) | [loader](oasis/loader.py), [glue](oasis/glue.py) | [gate](oasis/gate.py), [reference gate](oasis/gate_ref.py), [bench](oasis/bench.py) |
+| Flux VAE decode only | [decoder / oracle](flux/model_vae.py) | [loader](flux/loader_vae.py) | [gate](flux/gate_vae.py), [bench](flux/bench_vae.py) |
+
+These implementations target different outputs. Teacher-forced token agreement
+is an LLM contract; action chunks, images and rollout trajectories use their
+own gates. Copying the Qwen gate or token-loop API into every lane is incorrect.
+
+## External runtime and operator integrations
+
+| Integration | Current scope | Entry and contract |
+|---|---|---|
+| MLX | Target-pinned MLX-LM adapter and candidate portfolio, including Qwen3-0.6B on M1 Pro | [runner](mlx/runner.py), [gate](mlx/gate.py), [product bench](mlx/bench_product.py), [environment](../../docs/MLX-METAL.md) |
+| llama.cpp / Metal | External GGUF inference and measurement; not a native model implementation | [contract](llamacpp/metal_contract.py), [gate](llamacpp/gate_metal.py), [bench](llamacpp/bench_metal.py) |
+| Qwen3.5 SGLang TP2 | External provider lane, distinct from native MoE | [contract](qwen35/sglang_tp2_contract.py), [gate](qwen35/gate_sglang_tp2.py), [provider package](../../targets/qwen35-122b-a10b-fp8-b200-tp2/provider_plugin/README.md) |
+| OMDepth | External stereo model; EPE/D1 gate | [gate](omdepth/gate.py), [intake](../../targets/omdepth-modelv3-rtx5070-pp1280/ecosystem/review.md) |
+| Kimi K3 SiTU | Operator correctness and ABI gate only; no full-model quality or throughput claim | [operator gate](kimi/gate_k3_situ.py), [intake](../../targets/kimi-k3-b200-sglang-situ-v2/ecosystem/review.md) |
+
+GLM-5.2 is not shipped in this release. Its separate
+[glm52-min branch](https://github.com/qhy991/OMOE/tree/fd2df81e1173ae18e95bd7b63b74a9f4b8091802)
+is a design reference, not another supported EngineTailor command.
+
+## Reading and changing a target
+
+1. Find the current source entry above and its exact task or scoreboard in the
+   [documentation map](../../docs/README.md). Pin model, hardware, precision and
+   workload before interpreting a result.
+2. Read the loader and state ownership, then the candidate forward and
+   generation/rollout loop. Inspect the independent oracle and gate separately.
+3. Follow explicit dependencies. Llama currently depends on Qwen's loader and
+   graph code; MLX, WallOSS and provider lanes require external implementations.
+4. Run the structural smoke and the task's own gate/benchmark under its pinned
+   environment. Only independent target qualification admits a runtime change.
+5. Make candidate changes through the [task lifecycle](../../docs/TARGET-LIFECYCLE.md).
+   Retain a selected implementation, required rollback or measured conditional
+   alternative; archive routine rejected code and its evidence.
+
+This index is a navigation document, not a new runtime registry. Existing gate,
+plan, guard and export contracts remain authoritative.

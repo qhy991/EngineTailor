@@ -1,5 +1,13 @@
 # OMOE inference-engine platform north star
 
+**Scope:** this roadmap governs shared serving and deployment infrastructure.
+The repository's [target engine architecture](../ARCHITECTURE.md) governs how
+each model/workload implementation is organized. A standalone target need not
+load the Host, Catalog or service control plane; a serving target reuses their
+existing lifecycle and state contracts rather than generating private copies.
+The roadmap's milestone claims concern those facilities, not certification
+that every package under `omoe/models/` is a standalone qualified engine.
+
 > Status: ACTIVE. This is the durable architecture goal for evolving OMOE from
 > an engine-generation substrate into an open inference-engine platform. The
 > machine-readable progress ledger is
