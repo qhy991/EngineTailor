@@ -65,8 +65,9 @@ CPU 检查通过；源码投影精确匹配 **533 个文件**。MLX 的 69 个�
 
 全部运行时代码连续汇总在 `task/enginetailor-final-runtime-organization`，
 包括 Llama、dense/VAE、action/rollout 和最终 MLX/MoE/adapter 四批改动。
-此前任务与本次证据归档保留，可逐批审阅；没有把未做硬件资格验证的运行时代码
-标记为 main 上的 qualified target，也没有更新已发布 base/target 引用。
+此前任务与本次证据归档保留，可逐批审阅。2026-09-19，用户明确授权将已完成的
+代码维护改动合并到 main，并更新 README。本次合并不标记 qualified target，
+不改变归档中的 NOT_RUN 状态，也不更新已发布 base/target 引用。
 
 代码组织工作至此结束。以后要宣称某个目标的精度或性能，按该目标原有门禁
 单独验证；无需为了本次重构继续下载模型或反复运行全仓测试。
