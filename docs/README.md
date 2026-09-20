@@ -1,8 +1,8 @@
 # Documentation map
 
 Repository-wide design starts in
-[PHILOSOPHY.md](../PHILOSOPHY.md) and
-[ARCHITECTURE.md](../ARCHITECTURE.md). This directory holds supporting
+[docs/PHILOSOPHY.md](PHILOSOPHY.md) and
+[docs/ARCHITECTURE.md](ARCHITECTURE.md). This directory holds supporting
 contracts, current scoreboards, environment notes, and historical studies.
 
 ## Start with a target

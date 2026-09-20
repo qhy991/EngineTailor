@@ -1,7 +1,7 @@
 # Optional SOTA kernels for B300 (sm_103). Install AFTER core requirements.
 # Keep TMPDIR/PIP_CACHE_DIR on large storage — local root is often near-full.
 #
-#   pip install -r requirements-sota.txt
+#   pip install -r environments/requirements-sota.txt
 #   pip install flashinfer-cubin --index-url https://flashinfer.ai/whl
 #   pip install flashinfer-jit-cache --index-url https://flashinfer.ai/whl/cu130
 #   # B200/B300 (driver ≥610 / CUDA 13.3): 4.6.x is fine.

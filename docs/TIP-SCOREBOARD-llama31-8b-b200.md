@@ -346,6 +346,6 @@ python -m omoe.models.llama.gate 128                     # B=1 + B=4 + prefix + 
 python -m omoe.models.llama.gate 128 --negative-control  # B=1 and B=4 must reject
 python -m omoe.models.llama.bench --pp 4096,8192 --tg 4096,8192 --decode 64 --path fast \
   --require-noise --json-out runs/llama31-8b-b200-recovery/bench-raw.json
-python measure_sglang.py --model "$ANE_MODEL_DIR" --batch 1 --input-len 4096 --output-len 64 --mem-fraction-static 0.8
-python measure_sglang.py --model "$ANE_MODEL_DIR" --batch 1 --input-len 8192 --output-len 64 --mem-fraction-static 0.8
+python scripts/measure_sglang.py --model "$ANE_MODEL_DIR" --batch 1 --input-len 4096 --output-len 64 --mem-fraction-static 0.8
+python scripts/measure_sglang.py --model "$ANE_MODEL_DIR" --batch 1 --input-len 8192 --output-len 64 --mem-fraction-static 0.8
 ```

@@ -6,7 +6,7 @@
 
 **Environment manifest:** `b200-qwen3-4b-paper-numbers-torch211-partial-20260725`
 ([index](../paper/ENVIRONMENT-INDEX.md)). Contemporaneous boards used Torch
-**2.11**; `environment-b200.yml` / `requirements-lock.txt` now document Torch
+**2.11**; `environments/environment-b200.yml` / `environments/requirements-lock.txt` now document Torch
 **2.13** install paths — freeze SHA+Torch **per cited row**, do not assume the
 global lock.
 

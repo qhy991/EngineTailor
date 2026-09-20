@@ -1,7 +1,7 @@
 # AGENTS.md — operating rules for agents in this repo
 
-Read [PHILOSOPHY.md](PHILOSOPHY.md) first, then the target organization in
-[ARCHITECTURE.md](ARCHITECTURE.md). This file is how to *act* on it.
+Read [docs/PHILOSOPHY.md](docs/PHILOSOPHY.md) first, then the target organization in
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). This file is how to *act* on it.
 
 This repo is a **substrate** (**omoe** — *one model one engine*): agents build
 the best engine for one specific `(model, hardware, workload SLA)` target. There

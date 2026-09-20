@@ -3,7 +3,7 @@
 **Historical research draft:** the README references and illustrative scores
 below belong to an earlier research narrative. They have not been revalidated
 against the current code or the revised navigation README. Use
-[ARCHITECTURE.md](../ARCHITECTURE.md) for current organization policy and the
+[docs/ARCHITECTURE.md](ARCHITECTURE.md) for current organization policy and the
 [source map](../omoe/models/README.md) for actual support scope. This draft is
 not a current architectural conformance report.
 
@@ -206,7 +206,7 @@ plan-bound T4.
 
 ## 2. Worked scoring — omoe (this repo)
 
-Grounded in README.md, PHILOSOPHY.md, AGENTS.md, and CALIBRATION.md.
+Grounded in README.md, docs/PHILOSOPHY.md, AGENTS.md, and CALIBRATION.md.
 
 | axis | score | grounded justification |
 |---|---|---|

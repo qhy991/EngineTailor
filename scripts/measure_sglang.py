@@ -1,6 +1,6 @@
 """Parameterized SGLang one-batch benchmark.
 
-    python measure_sglang.py --model /path/to/Qwen3-4B --batch 16 --input-len 2048 --output-len 64
+    python scripts/measure_sglang.py --model /path/to/Qwen3-4B --batch 16 --input-len 2048 --output-len 64
 
 The script prints SGLang's native report and one machine-readable RESULT_JSON
 line for progress ingestion.

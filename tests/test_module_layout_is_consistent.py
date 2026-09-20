@@ -73,7 +73,7 @@ class ModuleLayout(unittest.TestCase):
         falsify the archive. runs/README.md carries the old -> new mapping.
         """
         archive_dirs = ("runs/", "campaigns/", "tasks/")
-        archive_files = {"BACKLOG.md", "CAMPAIGNS.md", "EXPERIENCE.md", "EXPERIMENT.md"}
+        archive_files = {"BACKLOG.md", "CAMPAIGNS.md", "EXPERIENCE.md", "docs/EXPERIMENT.md"}
         # deliberate stand-ins inside task-contract fixtures
         allowed = {"omoe.bench"}
         # this file necessarily quotes the pattern it checks

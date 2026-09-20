@@ -666,6 +666,6 @@ orchestrate/campaign/iteration.py
 - [Harness research evidence assessment](HARNESS-RESEARCH-EVIDENCE-ASSESSMENT.md)
 - [Megakernel as a model-optimization thesis](MEGAKERNEL-AS-MODEL-OPTIMIZATION-THESIS.md)
 - [Wall-OSS next two experiments analysis](WALLOSS-NEXT-TWO-EXPERIMENTS-ANALYSIS.md)
-- [OMoE architecture](../ARCHITECTURE.md)
-- [OMoE philosophy](../PHILOSOPHY.md)
+- [OMoE architecture](ARCHITECTURE.md)
+- [OMoE philosophy](PHILOSOPHY.md)
 - [Campaign orchestrator](../orchestrate/campaign/README.md)

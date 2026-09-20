@@ -451,7 +451,7 @@ def _packages_text(mode: str) -> str:
     if mode == "historical":
         return (
             "# MISSING: historical package list was not supplied.\n"
-            "# Do not substitute requirements-lock.txt or the current environment.\n"
+            "# Do not substitute environments/requirements-lock.txt or the current environment.\n"
         )
     rows: set[str] = set()
     for dist in importlib.metadata.distributions():

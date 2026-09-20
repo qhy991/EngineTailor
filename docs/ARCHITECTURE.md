@@ -8,8 +8,8 @@ schedule belongs to the target.
 
 This is the organization policy for new work. The current tree is only partly
 aligned: `omoe/models/` groups model families and runtime adapters, not fully
-isolated targets. [The source map](omoe/models/README.md) describes what exists;
-[the migration plan](docs/TARGET-ENGINE-MIGRATION.md) records the gaps and
+isolated targets. [The source map](../omoe/models/README.md) describes what exists;
+[the migration plan](TARGET-ENGINE-MIGRATION.md) records the gaps and
 acceptance requirements. A proposed directory is not a qualified engine.
 
 ## 1. What counts as one target
@@ -127,7 +127,7 @@ batch-1 engine can own a contiguous cache without importing service machinery.
 
 ## 4. Shared code and dependency direction
 
-![Target engine and shared infrastructure](docs/diagrams/target-engine-organization.svg)
+![Target engine and shared infrastructure](diagrams/target-engine-organization.svg)
 
 The diagram shows permitted dependencies, not a claim that all existing paths
 already satisfy them. In particular, construction registries legitimately load
@@ -182,7 +182,7 @@ lives on `task/<slug>`; only an accepted implementation, required rollback, or
 measured conditional alternative remains live after integration.
 
 Precision specialization retains the existing
-[quantization contracts](targets/quantization/README.md): implementation
+[quantization contracts](../targets/quantization/README.md): implementation
 agreement against a precision-matched reference and model quality against the
 declared baseline/floor are distinct obligations. Artifact resolution and
 execution are separate Adapters. A faster quantized candidate still needs
@@ -201,7 +201,7 @@ observability and deployment policy remain maintained once. The target keeps
 its compute schedule and graph policy. Extending the Host is a separate
 infrastructure change with cross-lane conformance checks.
 
-The [platform roadmap](docs/OMOE-ENGINE-PLATFORM.md) remains applicable to
+The [platform roadmap](OMOE-ENGINE-PLATFORM.md) remains applicable to
 serving and deployment infrastructure. It is not the entry curriculum or a
 required dependency for all target engines. Existing ABI and artifact readers
 remain compatibility obligations; this organization policy does not delete
@@ -209,7 +209,7 @@ them or claim new model coverage.
 
 ## 7. Source, experiments and publication
 
-The [existing lifecycle](docs/TARGET-LIFECYCLE.md) remains authoritative:
+The [existing lifecycle](TARGET-LIFECYCLE.md) remains authoritative:
 
 - `main` owns trusted infrastructure, qualified source and durable evidence.
 - `base` is a generated, inventory-locked starting substrate; never develop on
@@ -255,7 +255,7 @@ The smallest acceptable result is a **complete target**, not a folder rename:
    manifests resolve to the new closure. Rejected runtime code is archived
    before removal; its historical evidence remains usable.
 
-The [Llama pilot design](docs/LLAMA-TARGET-DESIGN.md) specifies concrete
+The [Llama pilot design](LLAMA-TARGET-DESIGN.md) specifies concrete
 interfaces, state ownership, compatibility and timing for the first target.
 It does not require reorganizing HTTP serving before standalone execution.
 

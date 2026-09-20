@@ -107,7 +107,7 @@ _run_sglang_cell() {
     extra=(--quantization "$quant")
   fi
   set +e
-  python "$REPO/measure_sglang.py" \
+  python "$REPO/scripts/measure_sglang.py" \
     --model "$MODEL" \
     --batch "$batch" \
     --input-len "$tlen" \

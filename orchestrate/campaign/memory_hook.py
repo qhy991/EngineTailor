@@ -33,7 +33,7 @@ _MAX_PRIOR_NOTES = 16
 _ALLOWED_REFERENCE_ROOTS = {"campaigns", "docs", "recipes", "runs", "tasks"}
 _ALLOWED_REFERENCE_FILES = {
     "AGENTS.md",
-    "PHILOSOPHY.md",
+    "docs/PHILOSOPHY.md",
     "EXPERIENCE.md",
     "CAMPAIGNS.md",
     "BACKLOG.md",

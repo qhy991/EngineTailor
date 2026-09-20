@@ -45,14 +45,14 @@ the Agent can follow that path directly. Shared verification and campaign tools
 surround it; they do not require a universal runtime abstraction for every
 model. Standalone inference and multi-request serving have different state
 needs. The concrete source policy and current migration limits live in
-[ARCHITECTURE.md](ARCHITECTURE.md).
+[docs/ARCHITECTURE.md](ARCHITECTURE.md).
 
 ---
 
 ## The split: substrate, campaign, and publication
 
 There are two kinds of code, but five branch roles. The roles are enforced by
-the [target lifecycle](docs/TARGET-LIFECYCLE.md), not left as naming folklore.
+the [target lifecycle](TARGET-LIFECYCLE.md), not left as naming folklore.
 
 **Infrastructure — the invariant. Canonical on `main`, projected onto `base`:**
 

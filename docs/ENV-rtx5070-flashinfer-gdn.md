@@ -2,7 +2,7 @@
 
 > **Paper vs install:** This file is a **machine fix note**. Paper Board B numbers
 > bind to `manifest_id=rtx5070-qwen35-2b-camera-ready-20260725`
-> (`paper/ENVIRONMENT-INDEX.md`). `requirements-lock.txt` pins Torch 2.13 for
+> (`paper/ENVIRONMENT-INDEX.md`). `environments/requirements-lock.txt` pins Torch 2.13 for
 > the `ane` env; the SGLang comparator uses a separate `ane-anchors` env with
 > Torch 2.11 + SGLang 0.5.15.
 
@@ -40,7 +40,7 @@ driver 595. Verified 2026-07-17:
 - `chunk_gated_delta_rule` OK for Qwen3.5-2B shapes (`H=16`, `D=128`)
 - `python -m omoe.smoke` PASS
 
-`requirements-lock.txt` pins 4.5.3 for this laptop path. Do **not** upgrade to
+`environments/requirements-lock.txt` pins 4.5.3 for this laptop path. Do **not** upgrade to
 4.6.x here unless the **Windows host driver** is ≥ ~610 (CUDA 13.3).
 
 `conda activate ane` also sets `CUDA_HOME=/usr/local/cuda` via

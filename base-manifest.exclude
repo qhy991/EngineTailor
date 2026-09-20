@@ -50,12 +50,15 @@ docs/LLAMA-TARGET-IMPLEMENTATION.md
 docs/MODEL-RUNTIME-REFACTOR.md
 docs/ACTION-ROLLOUT-REFACTOR.md
 docs/REFACTOR-COMPLETION.md
+docs/ROOT-LAYOUT.md
 # Full-tree adapter navigation reaches provider packages excluded below.
 omoe/models/llamacpp/README.md
 omoe/models/omdepth/README.md
 omoe/models/kimi/README.md
 omoe/models/qwen35/SGLANG-TP2.md
 tests/test_final_runtime_organization.py
+# Full-tree script relocation checks require excluded external measurement tools.
+tests/test_root_layout.py
 docs/diagrams/target-engine-organization.mmd
 docs/diagrams/target-engine-organization.svg
 omoe/models/README.md
@@ -167,9 +170,9 @@ tests/test_*kimi*.py
 tests/test_llamacpp_metal*.py
 
 # ---------------------------------------------------------------- root-level scratch
-measure_vllm.py
-measure_sglang.py
-scratch_mini_sweep.py
+scripts/measure_vllm.py
+scripts/measure_sglang.py
+scratch/scratch_mini_sweep.py
 result.jsonl
 
 # ---------------------------------------------------------------- engine platform
@@ -267,7 +270,7 @@ scripts/check_fp8_env.py
 # only from docs/OMOE-ENGINE-PLATFORM.md and its progress ledger.
 scripts/gate_provider_environment.py
 # Self-declared scratch ("Scratch: count device kernel launches ..."), and
-# ARCHITECTURE.md routes exploratory scripts to scratch/, not scripts/.
+# docs/ARCHITECTURE.md routes exploratory scripts to scratch/, not scripts/.
 scripts/count_prefill_launches.py
 
 # ---------------------------------------------------------------- operator-local launchers
@@ -283,7 +286,7 @@ scripts/count_prefill_launches.py
 # runs/worker-traces/, which .gitignore excludes. dispatch-paper-remaining.sh
 # is a one-off paper-artifact driver. spawn_rtx5070_codex.sh is a SECOND
 # implementation of dispatch — hardcoded gpt-5.5 and RTX 5070, duplicating
-# spawn.sh's worktree/tmux logic instead of wrapping it, which ARCHITECTURE.md
+# spawn.sh's worktree/tmux logic instead of wrapping it, which docs/ARCHITECTURE.md
 # names a refactoring signal; excluding it keeps that signal off the substrate
 # without deleting the operator's working script from main.
 orchestrate/claude-subscription.sh

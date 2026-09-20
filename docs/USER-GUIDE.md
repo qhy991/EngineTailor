@@ -4,7 +4,7 @@ This guide retains the detailed commands and dated result tables previously in
 the root README. Run commands from the repository root. Start with the
 [model source map](../omoe/models/README.md) to choose the actual workload;
 the Qwen examples below are not universal commands for every model.
-[ARCHITECTURE.md](../ARCHITECTURE.md) owns the current organization policy;
+[docs/ARCHITECTURE.md](ARCHITECTURE.md) owns the current organization policy;
 [AGENTS.md](../AGENTS.md) and the [target lifecycle](TARGET-LIFECYCLE.md) own
 experiment execution and acceptance. Historical results below have not been
 remeasured as part of reorganizing the documentation.
@@ -41,7 +41,7 @@ the per-target environment files.
 ```bash
 # auto-detects B200/B300; put conda/pip caches on a large mount with --prefix
 scripts/install_substrate.sh --target b200 --prefix /path/to/big/mount
-# or manually: conda env create -f environment-b200.yml   (env name: ane)
+# or manually: conda env create -f environments/environment-b200.yml   (env name: ane)
 conda activate ane        # torch + triton + flashinfer + deepgemm + sgl-kernel
 ```
 
@@ -50,7 +50,7 @@ substrate stack stays clean):
 
 ```bash
 scripts/install_anchors.sh            # auto-picks targets/b200.env or b300.env
-conda activate ane-anchors            # sglang==0.5.15 (requirements-anchors.txt)
+conda activate ane-anchors            # sglang==0.5.15 (environments/requirements-anchors.txt)
 ```
 
 **Apple silicon (MLX path):** create a venv with `mlx` + `mlx-lm` (pinned
@@ -602,7 +602,7 @@ false saturation claim.
 The repo is built so a claim is never just a number in a README:
 
 - **Protocol** — the research design is pre-registered in
-  [EXPERIMENT.md](../EXPERIMENT.md) (claims, stopping rules, ablation arms);
+  [docs/EXPERIMENT.md](EXPERIMENT.md) (claims, stopping rules, ablation arms);
   cell-level status and dated closure arguments live in
   [CAMPAIGNS.md](../CAMPAIGNS.md).
 - **Evidence chain** — every dispatched task is archived under

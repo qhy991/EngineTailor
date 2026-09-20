@@ -162,6 +162,6 @@ razor edge.
 ## See also
 
 - `docs/CALIBRATION.md` — per-target measured separation; why 98% is the bar
-- `EXPERIMENT.md` §5c A5 — precision classes, the two-board rule for claims
+- `docs/EXPERIMENT.md` §5c A5 — precision classes, the two-board rule for claims
 - `recipes/` `bottleneck: numerics-acceptance` — 14 recipes, this skill's corpus
 - skill `omoe-profiling` — pick the bottleneck **before** you build the candidate

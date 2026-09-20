@@ -118,7 +118,7 @@ python -m omoe.models.qwen3.bench_graph     # 2. fix it, and prove it's still co
 3. **Verify + measure** (`bench_graph.py`): drive both the eager reference and the
    graph path over the **same** token trajectory and check **teacher-forced top-1
    agreement ≥98%** (a faithful fused kernel's rare 1-ULP argmax flip is one
-   isolated step, not a cascade — see [PHILOSOPHY](../PHILOSOPHY.md) for why
+   isolated step, not a cascade — see [PHILOSOPHY](PHILOSOPHY.md) for why
    free-running token identity is the wrong bar), *then* report the win:
 
    ```

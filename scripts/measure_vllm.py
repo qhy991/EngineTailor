@@ -1,7 +1,7 @@
 """Parameterized vLLM decode / TTFT benchmark.
 
-    python measure_vllm.py --model /path/to/Qwen3-4B --batch 64 --input-len 64 --output-len 256
-    python measure_vllm.py --model /path/to/Qwen3-4B --prefill-only --input-len 2048
+    python scripts/measure_vllm.py --model /path/to/Qwen3-4B --batch 64 --input-len 64 --output-len 256
+    python scripts/measure_vllm.py --model /path/to/Qwen3-4B --prefill-only --input-len 2048
 
 Greedy, bf16 by default. Prints a RESULT_JSON line for progress ingestion.
 

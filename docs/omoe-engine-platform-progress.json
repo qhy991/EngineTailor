@@ -21,8 +21,8 @@
       "name": "trustworthy target-compilation foundation",
       "status": "complete",
       "evidence": [
-        "PHILOSOPHY.md",
-        "ARCHITECTURE.md",
+        "docs/PHILOSOPHY.md",
+        "docs/ARCHITECTURE.md",
         "omoe/engine_plan.py",
         "orchestrate/exporter/",
         "docs/ENGINE-EXPORT.md"

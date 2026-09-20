@@ -28,7 +28,7 @@ module-layout and export fixes). The reference design is OMOE
 [`glm52-min@fd2df81e1`](https://github.com/qhy991/OMOE/tree/fd2df81e1173ae18e95bd7b63b74a9f4b8091802).
 No GPU correctness, determinism or speedup result was produced by this review.
 
-[ARCHITECTURE.md](../ARCHITECTURE.md) owns the organization policy. This file
+[docs/ARCHITECTURE.md](ARCHITECTURE.md) owns the organization policy. This file
 owns the migration sequence and outstanding obligations. The
 [Llama pilot design (中文)](LLAMA-TARGET-DESIGN.md) specifies the first target's
 interfaces, state invariants, compatibility bridge and timing semantics. The

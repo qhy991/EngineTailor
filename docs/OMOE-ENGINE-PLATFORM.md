@@ -1,7 +1,7 @@
 # OMOE inference-engine platform north star
 
 **Scope:** this roadmap governs shared serving and deployment infrastructure.
-The repository's [target engine architecture](../ARCHITECTURE.md) governs how
+The repository's [target engine architecture](ARCHITECTURE.md) governs how
 each model/workload implementation is organized. A standalone target need not
 load the Host, Catalog or service control plane; a serving target reuses their
 existing lifecycle and state contracts rather than generating private copies.

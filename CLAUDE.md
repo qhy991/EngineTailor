@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 Operating rules for agents in this repo live in **[AGENTS.md](AGENTS.md)**; the
-north-star design is in **[PHILOSOPHY.md](PHILOSOPHY.md)**. Read both before
+north-star design is in **[docs/PHILOSOPHY.md](docs/PHILOSOPHY.md)**. Read both before
 acting.
 
 TL;DR: this is **omoe** (*one model one engine*) — a substrate for building the
@@ -23,7 +23,7 @@ session, orient before acting — the backlog lives in the repo state, not in ch
 3. Read `BACKLOG.md` — ELIGIBLE vs PARKED/BLOCKED levers with measured ceilings.
 4. List `tasks/*.md` (excl. `TEMPLATE.md`) — the declared targets.
 5. `git branch --list 'task/*'` + `git worktree list` — dispatched/in-flight work.
-6. Read `EXPERIMENT.md` §7 — the research protocol's current status and what's
+6. Read `docs/EXPERIMENT.md` §7 — the research protocol's current status and what's
    pending (e.g. steps that need the GPU box).
 
 A `task/<slug>` branch with an `EXPERIENCE.md` line but no merge is a **verified

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prepare and dispatch an ABLATION arm (EXPERIMENT.md §5) — a worker run with
+# Prepare and dispatch an ABLATION arm (docs/EXPERIMENT.md §5) — a worker run with
 # one substrate property removed, so its cost/win-rate can be compared to the
 # full-substrate arm.
 #
