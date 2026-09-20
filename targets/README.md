@@ -4,11 +4,11 @@ For model execution entrypoints, use the [model source map](../omoe/models/READM
 This directory holds environment profiles and target-specific intake/provider
 artifacts; it is not a second runtime implementation tree. Stable target IDs
 belong to the existing campaign/target contracts. Their source ownership and
-planned specialization are defined in [ARCHITECTURE.md](../ARCHITECTURE.md).
+planned specialization are defined in [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md).
 
 Hardware-specific knobs for **substrate** (`ane`) and **external anchors**
 (SGLang in `ane-anchors`). The package version of SGLang is shared
-(`requirements-anchors.txt`); only CUDA / torch **indices** differ per box.
+(`environments/requirements-anchors.txt`); only CUDA / torch **indices** differ per box.
 
 | file | when |
 |---|---|

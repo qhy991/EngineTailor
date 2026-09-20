@@ -2,7 +2,7 @@
 
 ## Critical rule
 
-`requirements-lock.txt` currently pins **Torch 2.13**. Orin paper numbers were
+`environments/requirements-lock.txt` currently pins **Torch 2.13**. Orin paper numbers were
 produced under **Torch 2.11.0+cu130**. Do **not** treat the global lock as the
 historical experiment environment.
 

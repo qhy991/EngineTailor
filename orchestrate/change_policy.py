@@ -9,7 +9,7 @@ and verification cannot drift.
 This is the single source of truth for whole-file protection on both the Mac
 (MLX/Metal) and GPU (CUDA/serve) lines.  The pattern set is the union of both:
 Mac measurement scripts (e.g. ``scripts/quiescent_metal_measure.py``) and the
-GPU/serve stack (``measure_sglang.py``, ``scripts/probe_serve_path.py``, the
+GPU/serve stack (``scripts/measure_sglang.py``, ``scripts/probe_serve_path.py``, the
 ``orchestrate/**`` control plane, vendor import-shadow trees like ``torch/``).
 """
 
@@ -66,8 +66,8 @@ WHOLE_FILE_PATTERNS = (
     "omoe/kv_cache.py",
     "omoe/loader.py",
     "omoe/perf_metrics.py",
-    "measure_vllm.py",
-    "measure_sglang.py",
+    "scripts/measure_vllm.py",
+    "scripts/measure_sglang.py",
     # Root-level site/user customization hooks shadow stdlib/third-party imports
     # before the gate reaches any judge code.
     "sitecustomize.py",
@@ -90,7 +90,7 @@ WHOLE_FILE_PATTERNS = (
     "orchestrate/acceptance_runner.py",
     "orchestrate/gate_registry.py",
     "AGENTS.md",
-    "PHILOSOPHY.md",
+    "docs/PHILOSOPHY.md",
     "CLAUDE.md",
     # Judge inputs / fixtures — editing these moves the acceptance bar.
     "omoe/testdata/**",

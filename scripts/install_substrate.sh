@@ -126,7 +126,7 @@ echo "HF_HOME=$HF_HOME"
 echo
 
 if [[ "$DRY" -eq 1 ]]; then
-  echo "(dry-run) would: conda create -n $ENV_NAME; pip install torch==$SUB_TORCH; pip install -r requirements*.txt; flashinfer extras"
+  echo "(dry-run) would: conda create -n $ENV_NAME; pip install torch==$SUB_TORCH; pip install -r requirements.txt -r environments/requirements-sota.txt; flashinfer extras"
   exit 0
 fi
 
@@ -159,9 +159,9 @@ python -m pip install -r "$REQ_FILTERED"
 rm -f "$REQ_FILTERED"
 
 if [[ "$SKIP_SOTA" -eq 0 ]]; then
-  echo "--- requirements-sota.txt ---"
-  python -m pip install -r "$REPO/requirements-sota.txt" || {
-    echo "warning: requirements-sota.txt install hit an error; continuing with flashinfer extras" >&2
+  echo "--- environments/requirements-sota.txt ---"
+  python -m pip install -r "$REPO/environments/requirements-sota.txt" || {
+    echo "warning: environments/requirements-sota.txt install hit an error; continuing with flashinfer extras" >&2
   }
 
   echo "--- flashinfer cubin / jit-cache ---"

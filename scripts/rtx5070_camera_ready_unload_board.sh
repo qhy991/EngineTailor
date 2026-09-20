@@ -28,7 +28,7 @@ OUTDIR="$REPO/runs/qwen35-2b-rtx5070-camera-ready-unload-board"
 EVID="$OUTDIR/evidence"
 mkdir -p "$EVID"
 
-MEASURE_SGL="${MEASURE_SGLANG:-$REPO/measure_sglang.py}"
+MEASURE_SGL="${MEASURE_SGLANG:-$REPO/scripts/measure_sglang.py}"
 LOCK_RTX="/tmp/ane-rtx5070-gpu.lock"
 SGL_FP8_MEM="${SGL_FP8_MEM:-0.5}"
 SGL_BF16_MEM="${SGL_BF16_MEM:-0.85}"

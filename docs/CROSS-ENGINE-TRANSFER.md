@@ -1,7 +1,7 @@
 # Cross-engine mechanism transfer (H3) — pre-registration draft
 
 **Status: DRAFT proposal, not yet part of the pre-registered protocol.** Fold
-into [EXPERIMENT.md](../EXPERIMENT.md) as §5d + amendment A6 before dispatching
+into [docs/EXPERIMENT.md](EXPERIMENT.md) as §5d + amendment A6 before dispatching
 any arm. Written before any run so "the mechanisms transferred" is a checkable
 claim, not a demo.
 

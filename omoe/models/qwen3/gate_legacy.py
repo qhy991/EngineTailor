@@ -3,7 +3,7 @@
     python -m omoe.models.qwen3.gate_legacy [n_tokens]
 
 This is deliberately the WRONG bar, resurrected as a controlled ablation
-(EXPERIMENT.md §5 arm C): free-run the eager reference and the graph path as
+(docs/EXPERIMENT.md §5 arm C): free-run the eager reference and the graph path as
 two independent greedy decodes and demand IDENTICAL token sequences. It
 measures trajectory-lock, not correctness — on 2026-07-11 it scored a fully
 correct baseline ~14% and rejected every faithful fused kernel, which is why

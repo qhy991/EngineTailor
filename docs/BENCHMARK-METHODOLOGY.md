@@ -87,13 +87,13 @@ top-1 ≥98% vs the bf16 reference oracle (`gate`), re-verified independently.
 **SGLang 0.5.15** (`ane-anchors` env; requires `ninja` on `PATH` for flashinfer JIT):
 ```bash
 export PATH=$HOME/miniconda3/envs/ane-anchors/bin:$PATH
-python measure_sglang.py --model <Qwen3-4B> --batch {1,64} --input-len 64 --output-len 256
+python scripts/measure_sglang.py --model <Qwen3-4B> --batch {1,64} --input-len 64 --output-len 256
 ```
 Reports "Prefill latency" and "Decode median latency" (its own one-batch harness).
 
-**vLLM 0.25.0** (`ane-anchors` env; `measure_vllm.py`):
+**vLLM 0.25.0** (`ane-anchors` env; `scripts/measure_vllm.py`):
 ```bash
-python measure_vllm.py --model <Qwen3-4B> --batch {1,64} --input-len 64 --output-len 256
+python scripts/measure_vllm.py --model <Qwen3-4B> --batch {1,64} --input-len 64 --output-len 256
 ```
 `enforce_eager=False` (CUDA graphs on), `gpu_memory_utilization=0.5`. Requires a
 one-symbol shim: vLLM 0.25 imports `NamespaceTool` (removed in openai 2.6); the
@@ -115,7 +115,7 @@ script stubs it — non-invasive, no installed package modified. `ms/step = wall
 Historical batched throughput curve: B=1 → 363, B=4 → 1,261, B=16 → 4,944,
 B=64 → 17,114 tok/s.
 
-² vLLM isolated prefill not separately extracted by `measure_vllm.py` (it times
+² vLLM isolated prefill not separately extracted by `scripts/measure_vllm.py` (it times
 end-to-end decode).
 
 **Read:** near-parity on batch=1 decode (historical row −3% vs SGLang, −7% vs vLLM);
@@ -172,8 +172,8 @@ scripts/bench_progress.sh --matrix
 export PATH=$HOME/miniconda3/envs/ane-anchors/bin:$PATH
 python -m sglang.benchmark.one_batch --model-path <Qwen3-4B> --batch-size 1 \
   --input-len 64 --output-len 256 --dtype bfloat16 --mem-fraction-static 0.5
-python measure_sglang.py --model <Qwen3-4B> --batch 1 --input-len 64 --output-len 256
-python measure_vllm.py --model <Qwen3-4B> --batch 1 --input-len 64 --output-len 256
+python scripts/measure_sglang.py --model <Qwen3-4B> --batch 1 --input-len 64 --output-len 256
+python scripts/measure_vllm.py --model <Qwen3-4B> --batch 1 --input-len 64 --output-len 256
 ```
 Ledger: `docs/PROGRESS.md` / `docs/progress.jsonl`. Prior calibration:
 `docs/CALIBRATION.md`. Leadership summary: `docs/LEADERSHIP-BRIEF.md`.

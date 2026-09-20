@@ -5,7 +5,7 @@ B200 改为 B300-M2，并明确本轮仅要求代码重构，不以权重下载�
 交付前提。当前实现及已完成检查见 [实施记录](LLAMA-TARGET-IMPLEMENTATION.md)。
 下文保留未来资格验证要求，不能把它们误读为已经执行。本设计依据公开版源码
 `8f99aac5d7f886cda2a33b5f6b53190b6e054de2`；组织政策已记录在
-[ARCHITECTURE.md](../ARCHITECTURE.md)，跨模型进度由
+[docs/ARCHITECTURE.md](ARCHITECTURE.md)，跨模型进度由
 [迁移计划](TARGET-ENGINE-MIGRATION.md)维护。这里细化第一个目标，不新增第二套
 运行时配置、验收协议或任务状态系统。
 

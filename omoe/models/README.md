@@ -3,7 +3,7 @@
 Start with the workload you want to run or change. `omoe.models` currently
 contains model-family implementations, backend adapters and operator gates.
 They are **not interchangeable levels of support**, and most are not yet
-isolated target packages. The [architecture](../../ARCHITECTURE.md) defines the
+isolated target packages. The [architecture](../../docs/ARCHITECTURE.md) defines the
 intended organization; the [migration plan](../../docs/TARGET-ENGINE-MIGRATION.md)
 records the delivered organization and target qualification obligations.
 

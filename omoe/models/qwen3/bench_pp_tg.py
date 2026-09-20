@@ -289,11 +289,11 @@ def run_sglang(
     mem_fraction_static: float,
     extra_args: list[str],
 ) -> list[dict[str, Any]]:
-    """Shell out to measure_sglang.py once per (mode, depth)."""
+    """Shell out to scripts/measure_sglang.py once per (mode, depth)."""
     import os
 
-    repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    measure = os.path.join(repo, "measure_sglang.py")
+    repo = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../.."))
+    measure = os.path.join(repo, "scripts/measure_sglang.py")
     rows: list[dict[str, Any]] = []
 
     def one(input_len: int, output_len: int, mode: str) -> None:
@@ -353,11 +353,11 @@ def run_vllm(
     gpu_memory_utilization: float,
     repeats: int,
 ) -> list[dict[str, Any]]:
-    """Shell out to measure_vllm.py once per (mode, depth)."""
+    """Shell out to scripts/measure_vllm.py once per (mode, depth)."""
     import os
 
-    repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    measure = os.path.join(repo, "measure_vllm.py")
+    repo = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../.."))
+    measure = os.path.join(repo, "scripts/measure_vllm.py")
     rows: list[dict[str, Any]] = []
 
     def one(input_len: int, output_len: int, mode: str, prefill_only: bool) -> None:
@@ -539,7 +539,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--gpu-memory-utilization", type=float, default=0.8,
                     help="vLLM GPU memory utilization")
     ap.add_argument("--sglang-extra", action="append", default=[],
-                    help="extra arg passed through to measure_sglang.py --extra-arg")
+                    help="extra arg passed through to scripts/measure_sglang.py --extra-arg")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--no-record", action="store_true",
                     help="do not write progress.jsonl / snapshot (default: record)")

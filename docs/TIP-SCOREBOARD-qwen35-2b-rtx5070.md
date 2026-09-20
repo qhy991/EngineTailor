@@ -11,7 +11,7 @@ SGLang 0.5.15 · torch cu130 · sm_120.
 [JSON](../paper/manifests/rtx5070-qwen35-2b-camera-ready-20260725.json) ·
 `runs/qwen35-2b-rtx5070-camera-ready-unload-board/evidence/`).
 Omoe env Torch **2.13**; SGLang comparator env Torch **2.11** — do not cite
-`requirements-lock.txt` alone as the Board B environment.
+`environments/requirements-lock.txt` alone as the Board B environment.
 
 This is the **live consumer-GPU** B=1 PP/TG dual board for Paper 1 edge cell.
 Companion packs:
@@ -81,7 +81,7 @@ flock /tmp/ane-rtx5070-gpu.lock -c '
   python -m omoe.models.llama.bench_ostd --engine omoe --omoe-engine graph \
     --depths 4096 --n-gen 128 --repeats 3 --warmup 1
 '
-# SGLang peer (conda ane-anchors): measure_sglang.py --quantization fp8 mem=0.5
+# SGLang peer (conda ane-anchors): scripts/measure_sglang.py --quantization fp8 mem=0.5
 ```
 
 Gate (camera-ready 07-25): `python -m omoe.models.qwen35.gate 128` → **PASS 127/128**;

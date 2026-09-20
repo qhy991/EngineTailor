@@ -2,8 +2,8 @@
 
 This file defines what the headline experiment *is*, before it runs. Written
 in advance so "the agent did it autonomously" is a checkable claim, not an
-anecdote. Companion: [docs/CALIBRATION.md](docs/CALIBRATION.md) (why the gate's
-numbers are evidence), [AGENTS.md](AGENTS.md) (the operating rules under test).
+anecdote. Companion: [docs/CALIBRATION.md](CALIBRATION.md) (why the gate's
+numbers are evidence), [AGENTS.md](../AGENTS.md) (the operating rules under test).
 
 ## 1. Claim under test
 
@@ -45,8 +45,8 @@ is never sufficient — see AGENTS orchestrator-step-5).
 ## 3. Stopping rule
 
 *(Amended by **A4**, §5c: §3.3 carries a 5% minimum effect size; §3 is executed
-mechanically via the cell-status ledger in [CAMPAIGNS.md](CAMPAIGNS.md), fed by
-[BACKLOG.md](BACKLOG.md).)*
+mechanically via the cell-status ledger in [CAMPAIGNS.md](../CAMPAIGNS.md), fed by
+[BACKLOG.md](../BACKLOG.md).)*
 
 The run ends when any of:
 1. the task-spec goal is met and no further spec is issued;
@@ -202,14 +202,14 @@ recorded before any run they affect:
    / `omoe.roofline` report (measured peaks from `runs/calibrate/`, not
    nominal, wherever the box has been calibrated). Bar missed within budget →
    STOP recorded in EXPERIENCE.md; no auto-respawn of the same lever.
-3. **Cell-status ledger.** [CAMPAIGNS.md](CAMPAIGNS.md) tracks every
+3. **Cell-status ledger.** [CAMPAIGNS.md](../CAMPAIGNS.md) tracks every
    (model, hardware, workload) cell as OPEN / CLOSED-ROOFLINE / CLOSED-PARITY /
    CLOSED-SATURATION / PARKED, each closure with a dated argument citing its
    EXPERIENCE.md evidence. §3.1–3.3 are *executed* by flipping a cell's status
    there. Agents may propose closures and reopen-triggers; only the owner
    opens or reopens a cell.
 4. **NEXT-lever routing.** `NEXT:`/remaining-lever findings in RESULT.md /
-   EXPERIENCE.md are appended to [BACKLOG.md](BACKLOG.md) as hypotheses
+   EXPERIENCE.md are appended to [BACKLOG.md](../BACKLOG.md) as hypotheses
    carrying their measured recoverable share — never dispatched directly.
    Items with ceiling <5% e2e are auto-PARKED. The orchestrator dispatches
    only ELIGIBLE backlog items belonging to OPEN cells.
@@ -225,7 +225,7 @@ The teacher-forced top-1 gate is calibrated for the faithful-kernel class;
 for semantic-class changes (quantization, math outside the faithful class) it
 bounds breakage but does not establish quality parity. Two rules, recorded
 before any run they affect (design pre-registered in
-[docs/QUALITY-EVAL.md](docs/QUALITY-EVAL.md)):
+[docs/QUALITY-EVAL.md](QUALITY-EVAL.md)):
 
 1. **Claim rule.** Any headline number produced by a semantic-class config
    must attach a quality-eval artifact (Tier-1 Δppl ≤1% on every slice;
@@ -264,7 +264,7 @@ run, zero special tooling; META.md and EXPERIENCE lines carry the suffix.
 - Infrastructure hardening: DONE 2026-07-12 (smoke structural floor, gate.py
   single authority, oracle guard, archive + cost instrumentation).
 - B300 progress ladder: DONE 2026-07-12 — `scripts/bench_progress.sh` +
-  [docs/PROGRESS.md](docs/PROGRESS.md) seeded (omoe sdpa 5.18 / fi_norm 3.31 /
+  [docs/PROGRESS.md](PROGRESS.md) seeded (omoe sdpa 5.18 / fi_norm 3.31 /
   fi_both 3.45 vs vLLM 2.44 / SGLang 2.55 ms/tok). Re-run after every latency claim.
 - DONE 2026-07-12: B200 calibration gate, negative control, strict check, A/B
   self-test, and D1/D2 merge decisions (see docs/CALIBRATION.md §5).

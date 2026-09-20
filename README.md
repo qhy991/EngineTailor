@@ -13,7 +13,7 @@ serving infrastructure is available for workloads that need it.
 
 [Model source map](omoe/models/README.md) ·
 [Installation & usage](docs/USER-GUIDE.md) ·
-[Architecture](ARCHITECTURE.md) ·
+[Architecture](docs/ARCHITECTURE.md) ·
 [Results & evidence](docs/README.md#current-measurements)
 
 [![EngineTailor paper workflow: parallel isolated tasks, serial protected acceptance, and retained evolution memory](docs/paper-figures/optimization-workflow.png)](docs/paper-figures/optimization-workflow.png)
@@ -67,7 +67,8 @@ and environment. GLM-5.2 is not included in this release.
 
 Use the [installation guide](docs/USER-GUIDE.md#getting-started) for CUDA,
 Apple silicon, Jetson or RTX setups. Dependencies and weights are target-specific;
-see `requirements*.txt`, `environment-b*.yml` and [target environments](targets/README.md).
+see [`requirements.txt`](requirements.txt), [`environments/`](environments/)
+and [target environments](targets/README.md).
 Agent campaigns additionally require the tools described in the
 [campaign guide](docs/USER-GUIDE.md#campaign-mode--autonomous-optimization).
 
@@ -124,6 +125,9 @@ and the [campaign launch guide](docs/USER-GUIDE.md#launching-a-campaign-step-by-
 
 | Path | Contents |
 |---|---|
+| [`docs/`](docs/README.md) | Design, experiment protocol, usage and results documentation |
+| [`environments/`](environments/) | Hardware environment definitions and optional dependency pins |
+| [`scripts/`](scripts/) | Installation, profiling and external-engine measurement tools |
 | [`omoe/models/`](omoe/models/README.md) | Model execution, state, adapters and per-model gates |
 | [`omoe/ops/`](omoe/ops/), [`omoe/backends/`](omoe/backends/), [`native/`](native/) | Operator portfolios, backend implementations and native source |
 | [`orchestrate/`](orchestrate/) | Task dispatch, independent verification, campaigns and export |
@@ -159,9 +163,12 @@ are not bundled. Native operators provide source, build scripts and provenance;
 a report may refer to raw evidence omitted from the release. See
 [archive conventions](runs/README.md) for details.
 
+See the [root-layout guide](docs/ROOT-LAYOUT.md) for moved paths and retained
+root entrypoints.
+
 ## Documentation
 
-[Philosophy](PHILOSOPHY.md) · [Architecture](ARCHITECTURE.md) ·
+[Philosophy](docs/PHILOSOPHY.md) · [Architecture](docs/ARCHITECTURE.md) ·
 [User guide](docs/USER-GUIDE.md) · [Documentation index](docs/README.md) ·
 [Refactor completion](docs/REFACTOR-COMPLETION.md) ·
 [Target qualification plan](docs/TARGET-ENGINE-MIGRATION.md)

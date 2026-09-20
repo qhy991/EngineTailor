@@ -61,7 +61,7 @@ OMoE 不是“保存所有试验代码”的仓库。它为一个固定的
 6. 各实验的 `RESULT.md`：读取真正的假设、正确性、性能和结论。
 
 准备修改仓库前，还必须阅读 [AGENTS](../AGENTS.md)、
-[EXPERIMENT](../EXPERIMENT.md) 和 [target lifecycle](TARGET-LIFECYCLE.md)。
+[EXPERIMENT](EXPERIMENT.md) 和 [target lifecycle](TARGET-LIFECYCLE.md)。
 
 ## 常用术语
 

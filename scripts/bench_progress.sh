@@ -21,7 +21,7 @@
 #   ANE_PREFILL_LENS     default 64,128,256,2048 for --matrix omoe prefill
 #   ANE_PROGRESS_REPEATS default 5 for --matrix omoe/vLLM repeats (median)
 #   ANE_PROGRESS_WARMUP  default 3 for --matrix omoe prefill warmup
-#   ANE_SGLANG_EXTRA_ARGS optional extra args passed to measure_sglang.py
+#   ANE_SGLANG_EXTRA_ARGS optional extra args passed to scripts/measure_sglang.py
 #   ANE_CONDA_OMOE       default ane
 #   ANE_CONDA_ANCHORS    default ane-anchors
 #   ANE_CONDA_VLLM       default $ANE_CONDA_ANCHORS; override for split anchor envs
@@ -255,7 +255,7 @@ if [[ "$DO_ANCHORS" -eq 1 ]]; then
             in_len="${shape%%:*}"
             out_len="${shape##*:}"
             for batch in "${_BATCH_ARR[@]}"; do
-              python measure_vllm.py --model "$MODEL" --batch "$batch" \
+              python scripts/measure_vllm.py --model "$MODEL" --batch "$batch" \
                 --input-len "$in_len" --output-len "$out_len" --repeats "$REPEATS" \
                 2>&1 | tee -a "$LOGDIR/vllm.log"
               cmd_rc=${PIPESTATUS[0]}
@@ -266,7 +266,7 @@ if [[ "$DO_ANCHORS" -eq 1 ]]; then
         if [[ "$MATRIX_PREFILL" -eq 1 ]]; then
           IFS=',' read -r -a _PREFILL_ARR <<< "$PREFILL_LENS"
           for in_len in "${_PREFILL_ARR[@]}"; do
-            python measure_vllm.py --model "$MODEL" --batch 1 \
+            python scripts/measure_vllm.py --model "$MODEL" --batch 1 \
               --input-len "$in_len" --output-len 1 --repeats "$REPEATS" --prefill-only \
               2>&1 | tee -a "$LOGDIR/vllm.log"
             cmd_rc=${PIPESTATUS[0]}
@@ -341,7 +341,7 @@ PY
               if [[ -n "$SGLANG_EXTRA_ARGS" ]]; then
                 _SGLANG_EXTRA=(--extra-arg "$SGLANG_EXTRA_ARGS")
               fi
-              python measure_sglang.py --model "$MODEL" --batch "$batch" \
+              python scripts/measure_sglang.py --model "$MODEL" --batch "$batch" \
                 --input-len "$in_len" --output-len "$out_len" \
                 "${_SGLANG_EXTRA[@]}" \
                 2>&1 | tee -a "$LOGDIR/sglang.log"

@@ -18,8 +18,7 @@ if [ ! -d "$WT" ]; then
 fi
 cp "$REPO/$TASKFILE" "$WT/TASK.md"
 rsync -a --delete --exclude '__pycache__' --exclude '*.pyc' "$REPO/omoe/" "$WT/omoe/"
-for rel in AGENTS.md PHILOSOPHY.md README.md EXPERIENCE.md EXPERIMENT.md docs scripts orchestrate tasks recipes \
-           measure_sglang.py measure_vllm.py scratch; do
+for rel in AGENTS.md README.md EXPERIENCE.md docs scripts environments orchestrate tasks recipes scratch; do
   if [ -e "$REPO/$rel" ]; then
     rsync -a "$REPO/$rel" "$WT/"
   fi

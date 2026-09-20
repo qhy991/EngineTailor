@@ -8,7 +8,7 @@
 #   ANE_TARGET=b300 scripts/install_anchors.sh
 #
 # Profiles: targets/<name>.env  (CUDA index / torch pin — not hardcoded in this script)
-# Package pin: requirements-anchors.txt  (sglang==0.5.15)
+# Package pin: environments/requirements-anchors.txt  (sglang==0.5.15)
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -97,7 +97,7 @@ detect_target() {
 TARGET="$(detect_target)"
 PROFILE="$REPO/targets/${TARGET}.env"
 COMMON="$REPO/targets/common.env"
-REQ="$REPO/requirements-anchors.txt"
+REQ="$REPO/environments/requirements-anchors.txt"
 
 [[ -f "$PROFILE" ]] || { echo "missing profile: $PROFILE" >&2; exit 1; }
 [[ -f "$REQ" ]] || { echo "missing $REQ" >&2; exit 1; }

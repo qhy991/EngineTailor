@@ -54,12 +54,12 @@ BROWSABLE_DIRS = {
     "tasks",
 }
 BROWSABLE_FILES = {
-    "ARCHITECTURE.md",
+    "docs/ARCHITECTURE.md",
     "BACKLOG.md",
     "CAMPAIGNS.md",
     "EXPERIENCE.md",
-    "EXPERIMENT.md",
-    "PHILOSOPHY.md",
+    "docs/EXPERIMENT.md",
+    "docs/PHILOSOPHY.md",
     "README.md",
 }
 INDEX_ROW = re.compile(

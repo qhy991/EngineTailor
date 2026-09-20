@@ -89,7 +89,7 @@ class HistoricalCaptureTests(unittest.TestCase):
             self.assertEqual(manifest["hardware"]["accelerator"], "NVIDIA B200")
             self.assertEqual(manifest["provenance"]["capture_mode"], "historical")
             packages = output.with_name("packages.txt").read_text(encoding="utf-8")
-            self.assertIn("Do not substitute requirements-lock.txt", packages)
+            self.assertIn("Do not substitute environments/requirements-lock.txt", packages)
 
     def test_unknown_override_field_is_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:

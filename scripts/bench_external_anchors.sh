@@ -82,5 +82,5 @@ if python -c 'import sglang' 2>/dev/null; then
     echo "SGLang: PENDING (bench failed, exit $RC)"
   fi
 else
-  echo "SGLang: PENDING — run scripts/install_anchors.sh (see requirements-anchors.txt)"
+  echo "SGLang: PENDING — run scripts/install_anchors.sh (see environments/requirements-anchors.txt)"
 fi

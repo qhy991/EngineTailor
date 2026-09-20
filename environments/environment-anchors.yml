@@ -2,7 +2,7 @@
 # GPU wheels are NOT resolved here — run scripts/install_anchors.sh after create,
 # which picks targets/b200.env or targets/b300.env from the live GPU (or ANE_TARGET).
 #
-#   conda env create -f environment-anchors.yml
+#   conda env create -f environments/environment-anchors.yml
 #   conda activate ane-anchors
 #   scripts/install_anchors.sh --target auto
 #
