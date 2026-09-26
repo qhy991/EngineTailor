@@ -200,6 +200,10 @@ campaign mode is for.
 
 ### Campaign mode — autonomous optimization
 
+The [Qwen3-0.6B Metal reproduction](reproduction/README.md) packages the
+reviewed target, environment preflight and the same campaign loop behind one
+command. The manual steps below remain the general path for a new target.
+
 #### Motivation
 
 One dispatched task is self-driving, but *a target is never one task*. Reaching
@@ -273,7 +277,7 @@ full evidence stays on disk for audit.
 #### Launching a campaign, step by step
 
 ```bash
-cd Agents-Native-Engine
+cd EngineTailor
 
 # 0) after reviewed main changes, refresh the generated minimal substrate.
 # Any unclassified path fails closed; update the manifests deliberately.
@@ -319,6 +323,13 @@ registered ecosystem intake, the floor checklist, and the repo's memory
 (`recipes/`, `EXPERIENCE.md`, `BACKLOG.md`), registers search directions,
 authors task contracts, and dispatches workers (parallel fan-out via
 `dispatch-many`). Dispatch fails closed until the generic intake is registered.
+The search has multiple rounds: establish the baseline and profile; test each
+applicable recipe against the current target; re-profile accepted changes;
+then propose new, falsifiable directions from the remaining bottlenecks and
+repeat. Recipes that lack a matching precondition or measurable headroom are
+closed with evidence instead of consuming a Worker task. Each round ends in
+the Supervisor's independent verdict, which the Manager uses to plan the
+next round. A single Worker handles one bounded task, not the whole campaign.
 The supervisor verifies each result independently, integrates eligible source
 into the campaign lane, and archives every outcome on `main`; the loop daemon
 restarts either role if it dies. **Do not** keep a second long-lived agent that

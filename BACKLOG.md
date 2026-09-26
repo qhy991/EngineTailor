@@ -22,6 +22,20 @@ ledger date as provenance.
 
 ## ELIGIBLE
 
+**QWEN3-M2-METAL-REPRO-P0 — independently requalify the public Qwen3-0.6B
+Metal baseline (cell 21). ELIGIBLE 2026-09-26 for one read-only
+`correctness_baseline` task.** This is a structural baseline item, not an
+optimization candidate: the earlier source's M1-derived default failed the
+exact M2 gate at 123/128, while the unmodified `public` path passed 127/128
+and a prior stock product path measured 17.829099 ms/token. The current source
+has since refactored the model lane. The task must pin model and environment,
+rerun the positive gate plus negative control, five-repeat stock product
+benchmark and bounded profile, then archive the independent verdict without
+runtime edits. Do not dispatch a speedup unless its fresh profile names a
+qualifying removable ≥5% product-path share. Prior-source evidence:
+`docs/reproduction/qwen3-06b-m2-metal-local-check.md`; current target and
+budget: `docs/reproduction/qwen3-06b-m2-metal.json`.
+
 **GLM52-M1-NATIVE-BRINGUP — port GLM-5.2-FP8 into omoe as a standalone engine
 (cell 20). ELIGIBLE 2026-09-09.** This is a `correctness_baseline` bring-up item,
 so its ceiling is structural rather than profiled: omoe has no tensor-parallel

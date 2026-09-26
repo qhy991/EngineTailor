@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "name": "qwen3-06b-m2-metal-successor",
+  "target_id": "qwen3-06b-m2-metal-b1-512-128",
+  "objective": "docs/reproduction/qwen3-06b-m2-metal-successor-objective.md",
+  "environment_lock": "environments/requirements-qwen3-metal.lock.txt",
+  "model": {
+    "repo_id": "Qwen/Qwen3-0.6B",
+    "revision": "c1899de289a04d12100db370d81485cdf75e47ca"
+  },
+  "hardware": {
+    "device_name": "Apple M2",
+    "memory_bytes": 17179869184
+  },
+  "workload": {
+    "batch": 1,
+    "prompt_tokens": 512,
+    "steps": 128,
+    "max_context": 2048
+  },
+  "accelerator": {
+    "kind": "metal",
+    "index": 0,
+    "lock": "/tmp/enginetailor-qwen3-m2-metal.lock"
+  },
+  "budget": {
+    "max_tasks": 4,
+    "max_wall_hours": 8,
+    "max_parallel_workers": 1
+  }
+}

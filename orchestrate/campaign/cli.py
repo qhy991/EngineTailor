@@ -870,6 +870,39 @@ def cmd_owner_reopen(args) -> int:
     return 0
 
 
+def cmd_owner_escalate(args) -> int:
+    """Evidence-close a quiescent campaign blocked by trusted infrastructure."""
+    reason = args.reason.strip()
+    raw = Path(args.evidence_path)
+    root = REPO.resolve()
+    evidence = (root / raw).resolve()
+    if not reason or raw.is_absolute() or not evidence.is_relative_to(root) or not evidence.is_file():
+        print("owner-escalate requires a reason and an existing repo-relative evidence file", file=sys.stderr)
+        return 1
+    with _state.campaign_lock(args.name):
+        st = _state.load(args.name)
+        if st.status not in {"running", "replan_required"}:
+            print(f"owner-escalate requires an active campaign (got {st.status!r})", file=sys.stderr)
+            return 1
+        if st.running_tasks():
+            print("owner-escalate requires no active tasks", file=sys.stderr)
+            return 1
+        st.status = "escalated"
+        st.invalidate_frontier()
+        _state.save(st)
+        event = _events.make_event(
+            type="escalated",
+            slug="-",
+            verdict="UNKNOWN",
+            summary=f"owner escalation: {reason}",
+            artifacts=[str(evidence.relative_to(root))],
+        )
+        _events.append(args.name, event)
+    _notify.notify_event(args.name, event)
+    print(f"escalated campaign '{args.name}' with evidence {args.evidence_path}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="orchestrate.campaign.cli")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -1040,6 +1073,12 @@ def build_parser() -> argparse.ArgumentParser:
     pn.add_argument("--name", required=True)
     pn.add_argument("--message", required=True)
     pn.set_defaults(func=cmd_notify)
+
+    poe = sub.add_parser("owner-escalate", help="terminally escalate a quiescent infrastructure blocker")
+    poe.add_argument("--name", required=True)
+    poe.add_argument("--reason", required=True)
+    poe.add_argument("--evidence-path", required=True)
+    poe.set_defaults(func=cmd_owner_escalate)
 
     pm = sub.add_parser("merge", help="apply auto-merge policy for one task")
     pm.add_argument("--name", required=True)

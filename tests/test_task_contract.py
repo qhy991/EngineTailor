@@ -132,7 +132,7 @@ class TaskContractTests(unittest.TestCase):
             with self.assertRaisesRegex(TaskContractError, "accelerator_count must be >=1"):
                 compile_task_contract(task, strict=True, repo_root=root)
 
-    def test_mlx_gate_capability_accepts_only_direct_bf16_faithful_command(self):
+    def test_mlx_gate_capability_pins_public_bf16_selector(self):
         with tempfile.TemporaryDirectory() as td:
             root, task = self._repo(Path(td))
             (root / "omoe" / "models" / "mlx").mkdir(parents=True, exist_ok=True); (root / "omoe" / "models" / "mlx" / "gate.py").write_text("")
@@ -149,8 +149,44 @@ class TaskContractTests(unittest.TestCase):
             task.write_text(
                 task.read_text().replace(
                     "python -m omoe.models.mlx.gate",
-                    "python -m omoe.models.mlx.gate --negative-control",
+                    "python -m omoe.models.mlx.gate --candidate-variant=public",
                 )
+            )
+            contract = compile_task_contract(task, strict=True, repo_root=root)
+            self.assertEqual(
+                contract["acceptance"]["argv"],
+                ["python", "-m", "omoe.models.mlx.gate", "--candidate-variant=public"],
+            )
+
+            task.write_text(
+                task.read_text().replace("--candidate-variant=public", "--candidate-variant=fusion")
+            )
+            contract = compile_task_contract(task, strict=True, repo_root=root)
+            self.assertEqual(contract["acceptance"]["argv"][-1], "--candidate-variant=fusion")
+            task.write_text(task.read_text().replace("--candidate-variant=fusion", "--candidate-variant=public"))
+
+            task.write_text(
+                task.read_text().replace("--candidate-variant=public", "--candidate-variant=compile-seams")
+            )
+            contract = compile_task_contract(task, strict=True, repo_root=root)
+            self.assertEqual(contract["acceptance"]["argv"][-1], "--candidate-variant=compile-seams")
+            task.write_text(task.read_text().replace("--candidate-variant=compile-seams", "--candidate-variant=public"))
+
+            task.write_text(task.read_text().replace("--candidate-variant=public", "--candidate-variant=public 128"))
+            with self.assertRaisesRegex(TaskContractError, "does not register positional"):
+                compile_task_contract(task, strict=True, repo_root=root)
+            task.write_text(task.read_text().replace("--candidate-variant=public 128", "--candidate-variant=public"))
+
+            task.write_text(
+                task.read_text().replace(
+                    "--candidate-variant=public", "--candidate-variant=metal-qk-norm-rope"
+                )
+            )
+            with self.assertRaisesRegex(TaskContractError, "requires one of"):
+                compile_task_contract(task, strict=True, repo_root=root)
+
+            task.write_text(
+                task.read_text().replace("--candidate-variant=metal-qk-norm-rope", "--negative-control")
             )
             with self.assertRaisesRegex(TaskContractError, "negative-control"):
                 compile_task_contract(task, strict=True, repo_root=root)

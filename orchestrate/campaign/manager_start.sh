@@ -162,19 +162,40 @@ else
   echo "[memory-hook] WARN: campaign-start note unavailable; manager launch continues" >&2
 fi
 
-# The manager is a CPU control-plane process. Clear ambient target state first,
-# then restore only values explicitly supplied for this campaign. This keeps a
-# long-lived tmux server from leaking a prior model or GPU lease into a new run.
-TARGET_ENV_COMMAND="unset ANE_MODEL_DIR ANE_MODEL_REPO ANE_CONDA_ENV CUDA_VISIBLE_DEVICES"
-if [ -n "$MODEL_DIR" ]; then
-  TARGET_ENV_COMMAND+="; export ANE_MODEL_DIR=$(printf %q "$MODEL_DIR")"
-fi
-if [ -n "$MODEL_REPO" ]; then
-  TARGET_ENV_COMMAND+="; export ANE_MODEL_REPO=$(printf %q "$MODEL_REPO")"
-fi
-if [ -n "$CONDA_ENV" ]; then
-  TARGET_ENV_COMMAND+="; export ANE_CONDA_ENV=$(printf %q "$CONDA_ENV")"
-fi
+# The manager is a CPU control-plane process. Pin every inherited target value
+# on the new tmux session, including empty values that clear stale server state.
+# Do not paste long exports (or proxy credentials) into the interactive shell:
+# tmux can truncate the paste before the readiness marker is sent.
+SESSION_ENV=(
+  -e "PYTHONNOUSERSITE=1"
+  -e "ANE_WORKER=$CAMPAIGN_WORKER"
+  -e "ANE_MODEL=$WORKER_MODEL"
+  -e "ANE_REASONING_EFFORT=$WORKER_EFFORT"
+  -e "ANE_CAMPAIGN_WORKER=$CAMPAIGN_WORKER"
+  -e "ANE_CAMPAIGN_WORKER_MODEL=$WORKER_MODEL"
+  -e "ANE_CAMPAIGN_WORKER_EFFORT=$WORKER_EFFORT"
+  -e "ANE_CODEX_FAST=$CODEX_FAST"
+  -e "ANE_REQUIRE_CODEX_GOAL=$REQUIRE_CODEX_GOAL"
+  -e "ANE_VENV=$VENV"
+  -e "ANE_ACCELERATOR_LOCK=$ACCELERATOR_LOCK"
+  -e "ANE_CAMPAIGN_GPUS=$CAMPAIGN_GPUS"
+  -e "ANE_GPU_BUSY_MEM_MIB=$GPU_BUSY_MEM_MIB"
+  -e "ANE_GPU_BUSY_UTIL_PCT=$GPU_BUSY_UTIL_PCT"
+  -e "ANE_TMPDIR=$TASK_TMPDIR"
+  -e "ANE_PIP_CACHE_DIR=$TASK_PIP_CACHE"
+  -e "TMPDIR=$TASK_TMPDIR"
+  -e "PIP_CACHE_DIR=$TASK_PIP_CACHE"
+  -e "ANE_SHELL_SETUP=$SHELL_SETUP"
+  -e "ANE_MODEL_DIR=$MODEL_DIR"
+  -e "ANE_MODEL_REPO=$MODEL_REPO"
+  -e "ANE_CONDA_ENV=$CONDA_ENV"
+  -e "CUDA_VISIBLE_DEVICES="
+)
+for key in HTTP_PROXY HTTPS_PROXY ALL_PROXY http_proxy https_proxy all_proxy NO_PROXY no_proxy; do
+  if [ "${!key+x}" = x ]; then
+    SESSION_ENV+=(-e "$key=${!key}")
+  fi
+done
 
 # Full manager brief lives on disk. Codex TUI collapses long tmux paste into
 # "[Pasted Content 1024 chars]" chips; Enter during buffering truncates the
@@ -189,6 +210,9 @@ printf '%s\n' "$GOAL_TEXT" > "$GOAL_FILE"
 printf '%s\n' "$DIRECTIVE" > "$DIRECTIVE_FILE"
 GOAL_TEXT="Manage campaign '$NAME' until campaign_state is terminal. Read and obey campaigns/$NAME/.manager-goal.txt and campaigns/$NAME/.manager-directive.txt (full brief on disk)."
 DIRECTIVE="Start now: open campaigns/$NAME/.manager-goal.txt and campaigns/$NAME/.manager-directive.txt, then execute them."
+# The durable goal verifier reads GOAL_FILE, so it must contain the exact
+# text sent to `/goal` rather than the earlier, longer explanatory draft.
+printf '%s\n' "$GOAL_TEXT" > "$GOAL_FILE"
 if tmux has-session -t "$SESSION" 2>/dev/null; then
   if [ "$REPLACE" = true ]; then
     tmux kill-session -t "$SESSION"
@@ -200,15 +224,11 @@ if tmux has-session -t "$SESSION" 2>/dev/null; then
     exit 0
   fi
 fi
-tmux new-session -d -s "$SESSION" -x 220 -y 50 -c "$REPO"
+tmux new-session -d -s "$SESSION" -x 220 -y 50 -c "$REPO" "${SESSION_ENV[@]}"
 
-# Export worker knobs into the manager shell so `cli dispatch` → spawn.sh
-# inherits the intended model/effort without relying on supervisor env.
-PROXY_EXPORT=""
-if [ -n "${HTTP_PROXY:-}" ]; then
-  PROXY_EXPORT=" HTTP_PROXY='$HTTP_PROXY' HTTPS_PROXY='${HTTPS_PROXY:-$HTTP_PROXY}' http_proxy='$HTTP_PROXY' https_proxy='${HTTPS_PROXY:-$HTTP_PROXY}' ALL_PROXY='${ALL_PROXY:-$HTTP_PROXY}' all_proxy='${ALL_PROXY:-$HTTP_PROXY}'"
-fi
-tmux send-keys -t "$SESSION" "export PYTHONNOUSERSITE=1 ANE_WORKER='$CAMPAIGN_WORKER' ANE_MODEL='$WORKER_MODEL' ANE_REASONING_EFFORT='$WORKER_EFFORT' ANE_CAMPAIGN_WORKER='$CAMPAIGN_WORKER' ANE_CAMPAIGN_WORKER_MODEL='$WORKER_MODEL' ANE_CAMPAIGN_WORKER_EFFORT='$WORKER_EFFORT' ANE_CODEX_FAST='$CODEX_FAST' ANE_REQUIRE_CODEX_GOAL='$REQUIRE_CODEX_GOAL' ANE_VENV='$VENV' ANE_ACCELERATOR_LOCK='$ACCELERATOR_LOCK' ANE_CAMPAIGN_GPUS='$CAMPAIGN_GPUS' ANE_GPU_BUSY_MEM_MIB='$GPU_BUSY_MEM_MIB' ANE_GPU_BUSY_UTIL_PCT='$GPU_BUSY_UTIL_PCT' ANE_TMPDIR='$TASK_TMPDIR' ANE_PIP_CACHE_DIR='$TASK_PIP_CACHE' TMPDIR='$TASK_TMPDIR' PIP_CACHE_DIR='$TASK_PIP_CACHE' ANE_SHELL_SETUP=$(printf %q "$SHELL_SETUP")$PROXY_EXPORT; ${TARGET_ENV_COMMAND}; mkdir -p \"\$TMPDIR\" \"\$PIP_CACHE_DIR\"; ${SHELL_SETUP} && echo MGR_SHELL_READY" Enter
+# Worker knobs and proxy variables are inherited through the tmux environment.
+# The only interactive paste is a short, credential-free command.
+tmux send-keys -t "$SESSION" 'mkdir -p "$TMPDIR" "$PIP_CACHE_DIR" && eval "$ANE_SHELL_SETUP" && echo MGR_SHELL_READY' Enter
 manager_shell_ready=false
 for _ in $(seq 1 30); do
   sleep 1
@@ -237,6 +257,13 @@ if [ "$MANAGER" = codex ]; then
     fi
     if printf '%s' "$pane" | grep -qiE 'trust this|Do you trust'; then
       tmux send-keys -t "$SESSION" Enter
+      continue
+    fi
+    if printf '%s' "$pane" | grep -qi 'Update available!' &&
+       printf '%s' "$pane" | grep -qi 'Skip' &&
+       ! printf '%s' "$pane" | grep -qi 'OpenAI Codex'; then
+      # A CLI update is outside campaign scope; choose the second menu item.
+      tmux send-keys -t "$SESSION" Down Enter
       continue
     fi
     # Legacy models can open a two-step "Select Model and Effort" picker even

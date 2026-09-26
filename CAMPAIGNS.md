@@ -9,6 +9,9 @@ Statuses: **OPEN** · **CLOSED-ROOFLINE** (§3.2) · **CLOSED-PARITY** (§3.1,
 anchor/SLA met) · **CLOSED-SATURATION** (§3.3, 3 cycles < 5%) · **PARKED**
 (blocked or owner-deprioritized; not a §3 closure).
 
+Last reviewed: 2026-09-26 (owner requested a bounded Qwen3-0.6B / Apple M2
+one-command method reproduction as cell 21. The earlier local rehearsal is
+advisory after the repository refactor; this source must be requalified).
 Last reviewed: 2026-09-09 (owner opened cell 20 GLM-5.2-FP8 / 8x B300-M3 / omoe
 native B=1 engine at 1K and 10K input; SGLang and vLLM are excluded entirely, the
 prior BS=128/32K cell-16 checkpoint does not transfer because every decode GEMM is
@@ -52,6 +55,7 @@ Last reviewed: 2026-07-23 (owner opened cell 10 pi05/Orin latency; cell 9 servin
 
 | # | cell (model / hw / workload) | status | one-line why |
 |---|---|---|---|
+| 21 | Qwen3-0.6B / Apple M2 10c / **MLX B=1 512→128 local reproduction** | **OPEN** (owner 2026-09-26) | Requalify the `public` BF16 baseline on current source through one independent campaign task, then profile and close if no measured ≥5% product-path lever exists. On the prior source, the M1-derived `metal-qk-norm-rope` default failed the M2 gate (123/128), while `public` passed 127/128; that verdict does not automatically transfer across the refactor. |
 | 20 | GLM-5.2-FP8 / 8x B300 (M3) / **omoe native engine, B=1 decode @1K+10K** | **OPEN** (owner 2026-09-09) | Port GLM-5.2 **into omoe** as a standalone engine — no SGLang/vLLM dependency as candidate, ABI donor, or anchor. omoe's own eager reference is the oracle and its first correct board is the baseline. M1 correctness -> M2 fusion -> M3 megakernel. TPOT primary, TTFT must not regress; 1K and 10K promote independently (`index_topk=2048` makes them different code paths) |
 | 19 | Qwen3.5-2B Q4_K_M / Apple M2 / **llama.cpp Metal B=1 decode** | **PARKED** (terminal import 2026-08-23) | Exact Q4 reached 1.026709x and F32 SwiGLU 0.999523x, both 3/6; no candidate cleared the frozen 5% + 5/6 bar, combined headroom was below bar, and defaults stayed unchanged |
 | 18 | Qwen3.5-122B-A10B-FP8 / 1x B200 / **native post-32768 B16+B32 graph decode** | **OPEN** (v4 exhausted; closure proposed 2026-08-11) | Accepted composition remains 1118.093 tok/s; the sole public-storage add/RMSNorm attempt is PARKED after an abrupt first-capture exit, no ELIGIBLE item remains, and CLOSED-SATURATION still requires owner confirmation |

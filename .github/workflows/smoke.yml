@@ -21,7 +21,7 @@ jobs:
       - name: Install CPU torch + deps
         run: |
           pip install torch --index-url https://download.pytorch.org/whl/cpu
-          pip install safetensors tokenizers fastapi uvicorn packaging
+          pip install safetensors tokenizers fastapi uvicorn packaging pytest numpy cryptography
       - name: CPU smoke gate
         run: python -m omoe.smoke
       - name: Release hygiene (scrub, licences, module layout)

@@ -330,6 +330,7 @@ orchestrate/external_evidence.py
 orchestrate/gate_registry.py
 orchestrate/guard.py
 orchestrate/optimization_intake.py
+orchestrate/reproduce_campaign.py
 orchestrate/sglang_e2e_contract.py
 orchestrate/sglang_e2e_runner.py
 orchestrate/spawn.sh
@@ -530,6 +531,7 @@ tests/test_quantization_weights.py
 tests/test_qwen35_moe_manifest.py
 tests/test_recipe_browser.py
 tests/test_release_is_scrubbed.py
+tests/test_reproduce_campaign.py
 tests/test_serve_path_probe.py
 tests/test_sgl_jit_aot.py
 tests/test_sglang_e2e.py

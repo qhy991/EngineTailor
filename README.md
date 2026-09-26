@@ -36,6 +36,10 @@ On managed GPU hosts, run CUDA commands through the required
 [`gpu-run` lease](AGENTS.md#shared-gpu-leases).
 [Other model commands →](omoe/models/README.md)
 
+For a small Apple-silicon method rehearsal, use the
+[one-command Qwen3-0.6B campaign](docs/reproduction/README.md). It launches the
+Manager, Worker and independent Supervisor from a pinned target configuration.
+
 ## Models and workloads
 
 Native paths cover **Llama, Qwen3, Qwen3.5 dense/MoE, Pi05, WallOSS,

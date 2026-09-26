@@ -19,6 +19,7 @@ class ControlInvocation:
 class GateCapability:
     precisions: frozenset[str]
     allowed_flags: frozenset[str]
+    value_flags: tuple[tuple[str, frozenset[str]], ...] = ()
     faithful_marker: str = "GATE PASS"
     control: ControlInvocation = ControlInvocation()
     precision_policy: str = "standard"
@@ -30,6 +31,11 @@ class GateCapability:
             raise ValueError("unsupported gate precision_policy")
         if self.max_shape_positionals not in {0, 1}:
             raise ValueError("gate max_shape_positionals must be 0 or 1")
+        value_names = [name for name, _ in self.value_flags]
+        if len(value_names) != len(set(value_names)) or any(
+            name not in self.allowed_flags or not values for name, values in self.value_flags
+        ):
+            raise ValueError("value_flags must name distinct allowed flags with values")
         if self.precision_policy == "same_quant":
             if len(self.precisions) != 1 or self.precisions & {"bf16", "fp8"}:
                 raise ValueError(
@@ -109,11 +115,15 @@ GATES = {
         max_shape_positionals=0,
     ),
     # Apple MLX/Metal Qwen3-0.6B gate. The trusted module pins the workload
-    # defaults; campaign acceptance invokes it directly without widening its
-    # faithful command surface.
+    # defaults. M2's unchanged public path passed 127/128, while the M1-derived
+    # default reached only 123/128 on that device. Admit the exact public
+    # baseline and two pre-registered, default-off parity-seam candidates for
+    # bounded successor trials; the gate still judges each against PyTorch/MPS.
     "omoe.models.mlx.gate": GateCapability(
         precisions=frozenset({"bf16"}),
-        allowed_flags=frozenset(),
+        allowed_flags=frozenset({"--candidate-variant"}),
+        value_flags=(("--candidate-variant", frozenset({"public", "fusion", "compile-seams"})),),
+        max_shape_positionals=0,
     ),
     # Pi05 VLA family gate (flow-matching action head; relerr bar in module).
     "omoe.models.pi05.gate": GateCapability(
@@ -194,6 +204,7 @@ def validate_invocation(
     positionals: list[str] = []
     seen_flags: set[str] = set()
     fp8_values: list[str] = []
+    value_flags = dict(registered.value_flags)
     for argument in argv[3:]:
         if argument == "--negative-control" or argument.startswith(
             "--negative-control="
@@ -210,6 +221,11 @@ def validate_invocation(
                 if not separator or not value:
                     raise ValueError("--fp8-baseline-attr requires '=NAME'")
                 fp8_values.append(value)
+            elif name in value_flags:
+                if not separator or value not in value_flags[name]:
+                    raise ValueError(
+                        f"{name} requires one of {sorted(value_flags[name])} as '=VALUE'"
+                    )
             elif separator:
                 raise ValueError(f"{name} does not accept a value")
             if name in seen_flags:

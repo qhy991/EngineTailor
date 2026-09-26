@@ -1,0 +1,383 @@
+"""One entry point for a governed EngineTailor campaign.
+
+The target file supplies the fixed inputs; the existing campaign CLI, manager,
+supervisor, and verifier remain the owners of planning and acceptance.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from dataclasses import dataclass
+from pathlib import Path
+
+
+REPO = Path(__file__).resolve().parents[1]
+TERMINAL = {"complete", "complete_with_skips", "stopped_incomplete", "escalated", "done"}
+NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\Z")
+
+
+class ReproductionError(RuntimeError):
+    pass
+
+
+@dataclass(frozen=True)
+class Target:
+    name: str
+    target_id: str
+    objective: Path
+    environment_lock: Path
+    repo_id: str
+    revision: str
+    device_name: str
+    memory_bytes: int
+    workload: dict[str, int]
+    accelerator: str
+    gpu_index: int
+    lock: str
+    budget: dict[str, int | float]
+    config_sha256: str
+
+
+def _inside_repo(raw: str) -> Path:
+    root = REPO.resolve()
+    path = (root / raw).resolve()
+    if not path.is_relative_to(root) or path == root:
+        raise ReproductionError(f"path must stay inside repository: {raw}")
+    return path
+
+
+def load_target(path: Path) -> Target:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ReproductionError(f"cannot read target config {path}: {exc}") from exc
+    if not isinstance(data, dict) or set(data) != {
+        "schema_version", "name", "target_id", "objective", "environment_lock",
+        "model", "hardware", "workload", "accelerator", "budget"
+    } or data["schema_version"] != 1:
+        raise ReproductionError("target config must use the exact schema_version=1 fields")
+    name, target_id = data["name"], data["target_id"]
+    if not all(isinstance(x, str) and NAME_RE.fullmatch(x) and ".." not in x for x in (name, target_id)):
+        raise ReproductionError("name and target_id must be safe nonempty slugs")
+    model, hardware, workload, accelerator, budget = (
+        data["model"], data["hardware"], data["workload"],
+        data["accelerator"], data["budget"]
+    )
+    if not isinstance(model, dict) or set(model) != {"repo_id", "revision"}:
+        raise ReproductionError("model must contain repo_id and pinned revision")
+    if not isinstance(model["repo_id"], str) or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", model["repo_id"]):
+        raise ReproductionError("model.repo_id must be an owner/repository identifier")
+    if not isinstance(model["revision"], str) or not re.fullmatch(r"[0-9a-f]{40}", model["revision"]):
+        raise ReproductionError("model.revision must be a full 40-hex commit")
+    if not isinstance(hardware, dict) or set(hardware) != {"device_name", "memory_bytes"}:
+        raise ReproductionError("hardware must contain device_name and memory_bytes")
+    if not isinstance(hardware["device_name"], str) or not hardware["device_name"]:
+        raise ReproductionError("hardware.device_name must be nonempty")
+    if type(hardware["memory_bytes"]) is not int or hardware["memory_bytes"] < 1:
+        raise ReproductionError("hardware.memory_bytes must be positive")
+    if not isinstance(workload, dict) or set(workload) != {
+        "batch", "prompt_tokens", "steps", "max_context"
+    }:
+        raise ReproductionError("workload must pin batch, prompt_tokens, steps, and max_context")
+    if any(type(value) is not int or value < 1 for value in workload.values()):
+        raise ReproductionError("workload values must be positive integers")
+    if workload["batch"] != 1 or workload["max_context"] < workload["prompt_tokens"] + workload["steps"]:
+        raise ReproductionError("Qwen Metal workload requires batch one and sufficient context")
+    if not isinstance(accelerator, dict) or set(accelerator) != {"kind", "index", "lock"}:
+        raise ReproductionError("accelerator must contain kind, index, and lock")
+    if accelerator["kind"] != "metal":
+        raise ReproductionError("this public reproduction target currently requires Metal")
+    if type(accelerator["index"]) is not int or accelerator["index"] < 0:
+        raise ReproductionError("accelerator.index must be a nonnegative integer")
+    lock = accelerator["lock"]
+    if not isinstance(lock, str) or not Path(lock).is_absolute() or "\n" in lock:
+        raise ReproductionError("accelerator.lock must be an absolute path")
+    required_budget = {"max_tasks", "max_wall_hours", "max_parallel_workers"}
+    if not isinstance(budget, dict) or set(budget) != required_budget:
+        raise ReproductionError("budget must contain max_tasks, max_wall_hours, max_parallel_workers")
+    if any(type(budget[k]) is not int or budget[k] < 1 for k in ("max_tasks", "max_parallel_workers")):
+        raise ReproductionError("task and worker budgets must be positive integers")
+    if type(budget["max_wall_hours"]) not in (int, float) or budget["max_wall_hours"] <= 0:
+        raise ReproductionError("max_wall_hours must be positive")
+    if budget["max_parallel_workers"] > budget["max_tasks"]:
+        raise ReproductionError("max_parallel_workers cannot exceed max_tasks")
+    if not isinstance(data["objective"], str):
+        raise ReproductionError("objective must be a repository-relative path")
+    objective = _inside_repo(data["objective"])
+    if not objective.is_file():
+        raise ReproductionError(f"objective not found: {objective}")
+    if not isinstance(data["environment_lock"], str):
+        raise ReproductionError("environment_lock must be a repository-relative path")
+    environment_lock = _inside_repo(data["environment_lock"])
+    if not environment_lock.is_file():
+        raise ReproductionError(f"environment lock not found: {environment_lock}")
+    config_sha256 = hashlib.sha256(json.dumps(data, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    return Target(name, target_id, objective, environment_lock, model["repo_id"], model["revision"],
+                  hardware["device_name"], hardware["memory_bytes"],
+                  workload, accelerator["kind"], accelerator["index"], lock,
+                  budget, config_sha256)
+
+
+def _run(argv: list[str], *, env: dict[str, str] | None = None, capture: bool = False) -> subprocess.CompletedProcess[str]:
+    print("+", " ".join(argv), flush=True)
+    result = subprocess.run(argv, cwd=REPO, env=env, text=True,
+                            stdout=subprocess.PIPE if capture else None,
+                            stderr=subprocess.PIPE if capture else None)
+    if result.returncode:
+        detail = (result.stderr or result.stdout or "").strip()
+        raise ReproductionError(f"command failed ({result.returncode}): {argv[0]} {detail}")
+    return result
+
+
+def _venv_python() -> Path:
+    raw = os.environ.get("ANE_VENV", "")
+    if not raw:
+        raise ReproductionError("set ANE_VENV to the prepared, pinned Python environment")
+    python = Path(raw).expanduser().resolve() / "bin/python"
+    if not python.is_file():
+        raise ReproductionError(f"ANE_VENV has no bin/python: {raw}")
+    return python
+
+
+def preflight(target: Target, *, require_main: bool) -> Path:
+    python = _venv_python()
+    for command in ("git", "tmux", "codex", "flock"):
+        if shutil.which(command) is None:
+            raise ReproductionError(f"required command missing: {command}")
+    philosophy = REPO / "docs" / "PHILOSOPHY.md"
+    if not philosophy.is_file():
+        philosophy = REPO / "PHILOSOPHY.md"  # older release checkouts
+    if not (REPO / "AGENTS.md").is_file() or not philosophy.is_file():
+        raise ReproductionError("repository agent contract is missing")
+    if require_main:
+        branch = _run(["git", "branch", "--show-current"], capture=True).stdout.strip()
+        if branch != "main":
+            raise ReproductionError(f"campaign launch must run from the main checkout, found {branch}")
+    _run([str(python), "-c", "import torch, mlx.core, mlx_lm, huggingface_hub; "
+          "assert torch.backends.mps.is_available(), 'PyTorch MPS unavailable'"], capture=True)
+    hardware = json.loads(_run([str(python), "-c", "import json, mlx.core as mx; "
+                                "print(json.dumps(mx.device_info()))"], capture=True).stdout)
+    if (hardware.get("device_name") != target.device_name or
+            hardware.get("memory_size") != target.memory_bytes):
+        raise ReproductionError(
+            f"hardware mismatch: expected {target.device_name}/{target.memory_bytes} bytes, "
+            f"observed {hardware.get('device_name')}/{hardware.get('memory_size')} bytes"
+        )
+    gate_defaults = json.loads(_run([str(python), "-c", (
+        "import json; from omoe.models.mlx import runner as r; "
+        "print(json.dumps({'model':r.DEFAULT_MODEL,'revision':r.DEFAULT_REVISION,"
+        "'prompt_tokens':r.DEFAULT_PROMPT_TOKENS,'steps':r.DEFAULT_STEPS,"
+        "'max_context':r.DEFAULT_MAX_CONTEXT}))"
+    )], capture=True).stdout)
+    expected_defaults = {"model": target.repo_id, "revision": target.revision,
+                         **{key: target.workload[key] for key in ("prompt_tokens", "steps", "max_context")}}
+    if gate_defaults != expected_defaults:
+        raise ReproductionError("trusted Qwen gate defaults differ from the reviewed target config")
+    _run([str(python), "-c", (
+        "import importlib.metadata as m, pathlib, sys; "
+        "pins=[line.strip().split('==',1) for line in pathlib.Path(sys.argv[1]).read_text().splitlines() "
+        "if line.strip() and not line.startswith('#')]; "
+        "mismatches=[f'{name}: expected {version}, found {m.version(name)}' "
+        "for name,version in pins if m.version(name)!=version]; "
+        "assert not mismatches, '; '.join(mismatches)"
+    ), str(target.environment_lock)], capture=True)
+    print(f"preflight PASS: {target.name} on {target.accelerator}, venv={python.parent.parent}")
+    return python
+
+
+def resolve_model(target: Target, python: Path, *, offline: bool) -> Path:
+    script = (
+        "from huggingface_hub import snapshot_download; "
+        "print(snapshot_download(repo_id=" + repr(target.repo_id) + ", revision=" + repr(target.revision) +
+        ", local_files_only=" + repr(offline) + "))"
+    )
+    result = _run([str(python), "-c", script], capture=True)
+    path = Path(result.stdout.strip().splitlines()[-1]).resolve()
+    if not (path / "config.json").is_file():
+        raise ReproductionError(f"model snapshot lacks config.json: {path}")
+    print(f"model snapshot: {path}")
+    return path
+
+
+def _state_path(target: Target) -> Path:
+    return REPO / "campaigns" / target.name / "campaign_state.json"
+
+
+def _receipt_path(target: Target) -> Path:
+    return _state_path(target).parent / "reproduction-source.json"
+
+
+def _receipt(target: Target) -> dict[str, str]:
+    return {
+        "config_sha256": target.config_sha256,
+        "objective_sha256": hashlib.sha256(target.objective.read_bytes()).hexdigest(),
+        "environment_sha256": hashlib.sha256(target.environment_lock.read_bytes()).hexdigest(),
+        "model_repo": target.repo_id,
+        "model_revision": target.revision,
+    }
+
+
+def _write_receipt(target: Target) -> None:
+    path = _receipt_path(target)
+    temp = path.with_suffix(".tmp")
+    temp.write_text(json.dumps(_receipt(target), indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    temp.replace(path)
+
+
+def _load_state(target: Target) -> dict:
+    try:
+        data = json.loads(_state_path(target).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ReproductionError(f"cannot read campaign state: {exc}") from exc
+    identity = data.get("target_identity", {})
+    if data.get("name") != target.name or identity.get("id") != target.target_id:
+        raise ReproductionError("existing campaign state has a different target identity")
+    return data
+
+
+def _verify_resume(target: Target) -> None:
+    state = _load_state(target)
+    try:
+        receipt = json.loads(_receipt_path(target).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ReproductionError(f"cannot safely resume without reproduction receipt: {exc}") from exc
+    if receipt != _receipt(target):
+        raise ReproductionError("target config or objective changed since campaign initialization")
+    copied = _state_path(target).parent / "OBJECTIVE.md"
+    if not copied.is_file() or copied.read_bytes() != target.objective.read_bytes():
+        raise ReproductionError("campaign objective copy differs from the reviewed objective")
+    if any(state.get("budget", {}).get(key) != value for key, value in target.budget.items()):
+        raise ReproductionError("campaign budget differs from the reviewed target config")
+
+
+def _report(target: Target, state: dict) -> None:
+    print(json.dumps({
+        "campaign": target.name,
+        "status": state.get("status"),
+        "tasks": state.get("counters", {}),
+        "state": str(_state_path(target)),
+        "events": str(_state_path(target).parent / "events.jsonl"),
+        "reproduction_source": str(_receipt_path(target)),
+    }, indent=2))
+
+
+def _session_exists(name: str) -> bool:
+    return subprocess.run(["tmux", "has-session", "-t", name], stdout=subprocess.DEVNULL,
+                          stderr=subprocess.DEVNULL).returncode == 0
+
+
+def _wait_for_manager(target: Target, *, created_after_ms: int) -> None:
+    """Prove the manager has a tracked goal before advertising a live campaign."""
+    from orchestrate.codex_goal_state import goal_was_created
+
+    loop = f"ane-loop-{target.name.replace('.', '_')}"
+    manager = f"ane-mgr-{target.name.replace('.', '_')}"
+    supervisor = f"ane-sup-{target.name.replace('.', '_')}"
+    goal_file = _state_path(target).parent / ".manager-goal.txt"
+    codex_home = Path(os.environ.get("CODEX_HOME", Path.home() / ".codex"))
+    database = codex_home / "goals_1.sqlite"
+    deadline = time.monotonic() + 180
+    while time.monotonic() < deadline:
+        if not _session_exists(loop):
+            raise ReproductionError(f"campaign loop exited before manager goal was observed: {loop}")
+        if all(_session_exists(name) for name in (manager, supervisor)) and goal_file.is_file():
+            objective = goal_file.read_text(encoding="utf-8").rstrip("\n")
+            if goal_was_created(database=database, objective=objective,
+                                created_after_ms=created_after_ms):
+                print(f"tracked manager goal observed: {manager}")
+                return
+        time.sleep(2)
+    raise ReproductionError(
+        f"manager goal was not observed within 180 seconds; inspect tmux session {loop}"
+    )
+
+
+def run_campaign(target: Target, *, offline: bool, detach: bool, interval: int) -> int:
+    existing = _state_path(target).exists()
+    if existing:
+        _verify_resume(target)  # Reject changed target facts before model work.
+        state = _load_state(target)
+        if state.get("status") in TERMINAL:
+            _report(target, state)
+            return 0 if state["status"] in {"complete", "complete_with_skips", "done"} else 1
+    python = preflight(target, require_main=True)
+    model_path = resolve_model(target, python, offline=offline)
+    env = dict(os.environ)
+    env.update({
+        "ANE_MANAGER": "codex",
+        "ANE_CAMPAIGN_WORKER": "codex",
+        "ANE_MODEL_DIR": str(model_path),
+        "ANE_CAMPAIGN_GPUS": str(target.gpu_index),
+        "ANE_ACCELERATOR_LOCK": target.lock,
+        "ANE_VENV": str(python.parent.parent),
+    })
+    _run([str(python), "-m", "omoe.smoke"], env=env)
+    if not existing:
+        _run(["bash", "scripts/make_base.sh"], env=env)
+        _run([str(python), "-m", "orchestrate.campaign.cli", "init",
+              "--name", target.name, "--target-id", target.target_id,
+              "--objective", str(target.objective.relative_to(REPO)),
+              "--substrate-ref", "base",
+              "--max-tasks", str(target.budget["max_tasks"]),
+              "--max-wall-hours", str(target.budget["max_wall_hours"]),
+              "--max-parallel-workers", str(target.budget["max_parallel_workers"])], env=env)
+        _write_receipt(target)
+    loop = f"ane-loop-{target.name.replace('.', '_')}"
+    prior_loop = _session_exists(loop)
+    started_after_ms = 0 if prior_loop else time.time_ns() // 1_000_000 - 2000
+    _run(["bash", "orchestrate/campaign/loop_start.sh", target.name], env=env)
+    _wait_for_manager(target, created_after_ms=started_after_ms)
+    print(f"campaign started: {target.name}; manager and supervisor are live")
+    if detach:
+        _report(target, _load_state(target))
+        return 0
+    previous = None
+    while True:
+        state = _load_state(target)
+        marker = (state.get("status"), tuple(sorted(state.get("counters", {}).items())))
+        if marker != previous:
+            _report(target, state)
+            previous = marker
+        if state.get("status") in TERMINAL:
+            return 0 if state["status"] in {"complete", "complete_with_skips", "done"} else 1
+        if not _session_exists(loop):
+            raise ReproductionError(f"campaign loop is absent while state is {state.get('status')}: {loop}")
+        time.sleep(interval)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=("check", "run", "status"))
+    parser.add_argument("config", type=Path, help="reviewed, pinned target JSON")
+    parser.add_argument("--offline", action="store_true", help="use only a cached model snapshot")
+    parser.add_argument("--detach", action="store_true", help="return after launching the campaign")
+    parser.add_argument("--poll-seconds", type=int, default=30)
+    args = parser.parse_args(argv)
+    try:
+        target = load_target(args.config)
+        if args.action == "status":
+            _report(target, _load_state(target))
+            return 0
+        if args.action == "check":
+            python = preflight(target, require_main=False)
+            resolve_model(target, python, offline=True)
+            return 0
+        if args.poll_seconds < 1:
+            raise ReproductionError("--poll-seconds must be positive")
+        return run_campaign(target, offline=args.offline, detach=args.detach,
+                            interval=args.poll_seconds)
+    except (ReproductionError, KeyboardInterrupt) as exc:
+        print(f"reproduction: {exc or 'interrupted; campaign remains running'}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

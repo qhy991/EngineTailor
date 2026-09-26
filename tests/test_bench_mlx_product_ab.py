@@ -58,6 +58,7 @@ class _FakeRunner:
 
 def _pair(
     *,
+    accepted_variant: str = ab.DEFAULT_MLX_VARIANT,
     candidate_variant: str = "gemv-projection",
     candidate_stream=None,
 ) -> ab.RuntimePair:
@@ -75,7 +76,7 @@ def _pair(
     accepted_runner = _FakeRunner(
         mx=mx,
         model=object(),
-        variant=ab.DEFAULT_MLX_VARIANT,
+        variant=accepted_variant,
         external_candidate_provenance=None,
     )
     candidate_runner = _FakeRunner(
@@ -134,7 +135,10 @@ def _snapshot(path: Path) -> Snapshot:
     )
 
 
-def _environment(candidate_variant: str = "gemv-projection"):
+def _environment(
+    candidate_variant: str = "gemv-projection",
+    accepted_variant: str = ab.DEFAULT_MLX_VARIANT,
+):
     external_module = ab.EXTERNAL_MLX_CANDIDATE_MODULES[candidate_variant]
     model = {
         "repo": "Qwen/Qwen3-0.6B",
@@ -161,7 +165,7 @@ def _environment(candidate_variant: str = "gemv-projection"):
             "stream_same_object_between_arms": True,
         },
         "runtime_validation": {
-            "accepted_variant": ab.DEFAULT_MLX_VARIANT,
+            "accepted_variant": accepted_variant,
             "candidate_variant": candidate_variant,
             "distinct_runners": True,
             "distinct_models": True,
@@ -172,7 +176,7 @@ def _environment(candidate_variant: str = "gemv-projection"):
             "A": {
                 "model": dict(model),
                 "mlx_lm_candidate_product_path": {
-                    "variant": ab.DEFAULT_MLX_VARIANT,
+                    "variant": accepted_variant,
                 }
             },
             "B": {
@@ -191,6 +195,7 @@ def test_parser_requires_one_preregistered_external_candidate():
         ["--candidate-variant", "gemv-projection"]
     )
     assert args.candidate_variant == "gemv-projection"
+    assert args.accepted_variant == ab.DEFAULT_MLX_VARIANT
     assert args.model == "Qwen/Qwen3-0.6B"
     assert args.prompt_tokens == 512
     assert args.steps == 128
@@ -209,6 +214,11 @@ def test_parser_requires_one_preregistered_external_candidate():
             ["--candidate-variant", "fused-qkv-all"]
         )
 
+    m2_args = ab.build_parser().parse_args(
+        ["--accepted-variant", "public", "--candidate-variant", "fusion"]
+    )
+    assert m2_args.accepted_variant == "public"
+
 
 def test_runtime_pair_requires_distinct_models_and_shared_public_symbols():
     pair = _pair()
@@ -221,6 +231,38 @@ def test_runtime_pair_requires_distinct_models_and_shared_public_symbols():
     built_in = _pair(candidate_variant="fused-qkv-all")
     with pytest.raises(ValueError, match="pre-registered external"):
         ab.validate_runtime_pair(built_in)
+
+
+def test_m2_public_accepted_arm_is_bound_through_pair_and_record():
+    pair = _pair(accepted_variant="public", candidate_variant="fusion")
+    assert ab.validate_runtime_pair(pair) is pair
+
+    def loader(_snapshot, *, variant):
+        return pair.accepted if variant == "public" else pair.candidate
+
+    loaded = ab.load_runtime_pair(
+        object(), accepted_variant="public", candidate_variant="fusion",
+        runtime_loader=loader,
+    )
+    assert loaded.accepted.variant == "public"
+    result = ab.benchmark_product_ab(
+        loaded, list(range(512)), MlxWorkload(),
+        sample_runner=lambda **kwargs: _sample(
+            8.0 if kwargs["model"] is loaded.candidate.model else 10.0
+        ),
+    )
+    environment = _environment("fusion", accepted_variant="public")
+    record = ab.build_machine_record(
+        workload=MlxWorkload(), accepted_variant="public",
+        candidate_variant="fusion", result=result, environment=environment,
+    )
+    assert record["arms"]["A"]["variant"] == "public"
+    assert record["arms"]["B"]["variant"] == "fusion"
+    with pytest.raises(ValueError, match="runtime variants"):
+        ab.build_machine_record(
+            workload=MlxWorkload(), accepted_variant=ab.DEFAULT_MLX_VARIANT,
+            candidate_variant="fusion", result=result, environment=environment,
+        )
 
 
 def test_missing_external_module_closes_already_loaded_accepted_runtime():

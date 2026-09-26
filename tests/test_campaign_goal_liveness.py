@@ -105,11 +105,12 @@ class CampaignGoalLivenessTests(unittest.TestCase):
         self.assertNotIn(
             'ANE_MODEL_DIR:-/data/models/Qwen3-4B', text
         )
-        self.assertIn(
-            "unset ANE_MODEL_DIR ANE_MODEL_REPO ANE_CONDA_ENV "
-            "CUDA_VISIBLE_DEVICES",
-            text,
-        )
+        self.assertIn('-e "ANE_MODEL_DIR=$MODEL_DIR"', text)
+        self.assertIn('-e "ANE_MODEL_REPO=$MODEL_REPO"', text)
+        self.assertIn('-e "ANE_CONDA_ENV=$CONDA_ENV"', text)
+        self.assertIn('-e "CUDA_VISIBLE_DEVICES="', text)
+        self.assertIn('"${SESSION_ENV[@]}"', text)
+        self.assertNotIn("PROXY_EXPORT=", text)
         directive = next(
             line for line in text.splitlines() if line.startswith("DIRECTIVE=")
         )

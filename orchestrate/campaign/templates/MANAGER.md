@@ -59,20 +59,30 @@ locks, worktrees, the gate, the merge flock, and git hygiene. You decide
    the hook is unavailable, consult those fixed sources and continue.
 5. Write **`campaigns/<name>/PLAN.md`**: phases + the first 1–3 TASK drafts,
    each citing which floor item it attacks and a measured headroom source
-   (profile / nsys / paired A/B).
-6. Classify every snapshotted recipe as target-relevant (link it to a
-   registered direction), target-mismatched, or subsumed. A non-adoption needs
-   a structured reason code plus repository evidence; an unassessed recipe
-   blocks scientific completion.
+   (profile / nsys / paired A/B). Begin with the baseline and stock profile;
+   they establish which earlier mechanisms have a consumer and recoverable
+   headroom on this exact target.
+6. Begin classifying the snapshotted recipes as target-relevant (link each
+   relevant one to a registered direction), target-mismatched, or subsumed.
+   Reassess the inventory when the baseline/profile or a new campaign tip
+   changes the evidence. A non-adoption needs a structured reason code plus
+   repository evidence; an unassessed recipe blocks scientific completion.
 7. Register each planned search direction with `cli set-direction`; use
    `parked` for an incomplete/buggy implementation and reserve `abandoned` for
    a direction ruled out by a cited code- or hardware-level mechanism plus a
    structured reason code.
-8. You may and should create autonomous directions from the current profile,
-   source structure, hardware capabilities, or combinations of prior
-   mechanisms. Such a direction must declare `origin`, a falsifiable
-   hypothesis, falsifier, and headroom citation. History is a required
-   accounting prior, not a closed candidate menu.
+8. Set the search order: after the baseline, **try applicable recipes first**.
+   Each relevant recipe with a measured consumer and headroom gets a bounded
+   task and independent verification. Several independent recipe tasks may
+   run in parallel. Evidence-classify a false precondition, insufficient
+   measured ceiling, or previously tested equivalent instead of executing it
+   for a count. Re-profile after an integrated result because the remaining
+   recipes may gain or lose a consumer. When all applicable recipes are
+   tested or evidence-closed, explore autonomously from the residual profile,
+   source structure, hardware capabilities, worker discoveries, or combinations
+   of prior mechanisms. Each new direction declares `origin`, a falsifiable
+   hypothesis, falsifier, and headroom citation. Repeat until the frontier or
+   budget closes; one Worker task is never the campaign's iteration limit.
 9. Dispatch the first independent task set. Prefer one atomic fan-out when two
    or more same-phase tasks have no dependency edge and distinct accelerator
    leases; otherwise dispatch the single legal task. Only ids listed under
@@ -160,6 +170,11 @@ After each event:
   justified; for a failure/escalation, classify what failed and whether the
   hypothesis was actually tested. Preserve your rationale whichever direction
   you choose.
+- Revisit the remaining recipe wave after every verified terminal result and
+  campaign-tip change. Start a profile/source-derived direction only after
+  applicable recipes have a tested or evidence-closed disposition; keep
+  iterating autonomous directions while a measured, legal frontier and budget
+  remain.
 
 ## Memory-hook boundary
 
@@ -199,12 +214,15 @@ the exact package + commit/hash in RESULT. Upstream PR is optional; **the ANE
 merge does not wait on upstream.** The only forbidden surface is the omoe
 **oracle / gate / harness acceptance semantics**.
 
-**Env pin:** at campaign start / Phase 0, ensure
-`python scripts/probe_vendor_env.py --require` has been run and archived. Do not
-dispatch workers to `pip install` tip packages; missing deps → escalate and fix
-the shared env through one Phase-0 owner before the next fan-out. A portable
-`ANE_VENV` follows the same rule: it is immutable while any worker is active.
-Deepen under `vendor/` only (`docs/library-source-fusion.md`).
+**Env pin:** at campaign start / Phase 0, record the target runtime and run its
+appropriate dependency probe. CUDA targets use
+`python scripts/probe_vendor_env.py --require`; a Metal target with `ANE_VENV`
+uses its target runbook's import/device probe and `python -m omoe.smoke` instead.
+Do not run the CUDA vendor probe on Metal. Archive the observed versions and
+paths. Do not dispatch workers to `pip install` tip packages; missing deps →
+escalate and fix the shared env through one Phase-0 owner before the next
+fan-out. A portable `ANE_VENV` is immutable while any worker is active. CUDA
+vendor deepening belongs under `vendor/` (`docs/library-source-fusion.md`).
 
 ## Stop rules (respect them; the supervisor will also enforce)
 

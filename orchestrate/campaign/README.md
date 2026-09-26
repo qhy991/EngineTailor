@@ -134,6 +134,14 @@ manager's `/goal` completion condition the campaign terminal state.
 `cli supervisor --once` only for bounded debugging or test passes; a
 stand-alone supervisor deliberately does not plan or dispatch.
 
+If a target's correct gate invocation cannot be expressed by the reviewed gate
+registry, keep the direction blocked and do not dispatch against a different
+candidate. The owner can terminally record the infrastructure blocker on a
+quiescent campaign with `cli owner-escalate --name <name> --reason <reason>
+--evidence-path <repo-relative-file>`. After an owner-reviewed correction,
+start a new campaign from the corrected substrate; the old snapshot remains
+auditable.
+
 ## Files
 
 | File | Role |
@@ -345,8 +353,15 @@ python -m orchestrate.campaign.cli set-direction --name <campaign> \
 ```
 
 New campaigns snapshot every `recipes/INDEX.md` entry into
-`direction_manifest.json`. This is an accounting inventory, not a forced
-execution order:
+`direction_manifest.json`. The inventory requires an explicit disposition for
+each recipe; it does not mean running every recipe blindly. The Manager starts
+with a baseline/profile, tries recipes whose preconditions and measured
+headroom hold on this target, and evidence-closes the rest. It then explores
+new directions from the residual profile and source, repeating independent
+verification, integration or archival, and re-profiling until the frontier or
+budget closes. The Manager follows this search order; the CLI enforces
+direction registration, dependency, budget, and completion rules, but does not
+encode recipe priority as a separate dispatch gate:
 
 ```bash
 python -m orchestrate.campaign.cli sync-memory --name <campaign>

@@ -96,6 +96,28 @@ def _finite_positive(value: Any, name: str) -> float:
     return number
 
 
+def validate_device_identity(
+    baseline_environment: Mapping[str, Any],
+    live_environment: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Bind diagnostic hardware to the exact stock baseline device."""
+    fields = ("device_name", "memory_size", "architecture")
+    baseline = baseline_environment.get("mlx_device")
+    live = live_environment.get("mlx_device")
+    if not isinstance(baseline, Mapping) or not isinstance(live, Mapping):
+        raise ValueError("baseline and live MLX device identities are required")
+    identity = {key: live.get(key) for key in fields}
+    if not isinstance(identity["device_name"], str) or not identity["device_name"]:
+        raise ValueError("live MLX device name is missing")
+    if type(identity["memory_size"]) is not int or identity["memory_size"] < 1:
+        raise ValueError("live MLX device memory size is invalid")
+    if not isinstance(identity["architecture"], str) or not identity["architecture"]:
+        raise ValueError("live MLX device architecture is missing")
+    if identity != {key: baseline.get(key) for key in fields}:
+        raise ValueError("live MLX device differs from the stock baseline")
+    return identity
+
+
 def validate_baseline_record(
     record: Mapping[str, Any],
     workload: MlxWorkload,
@@ -1258,6 +1280,9 @@ def main(argv: list[str] | None = None) -> int:
     try:
         generate_module = runtime.generation_module
         environment = stock_environment_manifest(snapshot, runtime)
+        device_identity = validate_device_identity(
+            baseline_record["environment"], environment
+        )
         baseline_product = baseline_record["environment"]["mlx_lm_product_path"]
         live_product = environment["mlx_lm_product_path"]
         baseline_callable = baseline_product["callable"]
@@ -1388,9 +1413,8 @@ def main(argv: list[str] | None = None) -> int:
             "target": {
                 "model": workload.model,
                 "revision": workload.revision,
-                "hardware": (
-                    "Apple M1 Pro, 14-core GPU, 16 GiB unified memory, Metal 4"
-                ),
+                "hardware": device_identity["device_name"],
+                "mlx_device": device_identity,
                 "batch": 1,
                 "mode": "greedy_no_think",
                 "prompt_tokens": workload.prompt_tokens,

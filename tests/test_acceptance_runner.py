@@ -118,6 +118,32 @@ class AcceptanceRunnerTests(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertEqual(payload["argv"], ["128", "--negative-control"])
 
+    def test_mlx_selector_survives_independent_control_derivation(self):
+        for variant in ("public", "fusion", "compile-seams"):
+            with self.subTest(variant=variant), tempfile.TemporaryDirectory() as td:
+                worktree = Path(td)
+                gate = worktree / "omoe" / "models" / "mlx" / "gate.py"
+                gate.parent.mkdir(parents=True)
+                gate.write_text("", encoding="utf-8")
+                task = TASK.replace(
+                    "omoe.models.qwen3.gate 128",
+                    f"omoe.models.mlx.gate --candidate-variant={variant}",
+                ).replace("gate_module: omoe.models.qwen3.gate", "gate_module: omoe.models.mlx.gate")
+                (worktree / "TASK.md").write_text(task, encoding="utf-8")
+                (worktree / ".task-contract.json").write_text(
+                    json.dumps(compile_task_contract(worktree / "TASK.md", repo_root=worktree)),
+                    encoding="utf-8",
+                )
+                faithful, _, _ = acceptance_runner.command(worktree, python_executable="/pin/python")
+                control, _, _ = acceptance_runner.command(
+                    worktree, negative_control=True, python_executable="/pin/python"
+                )
+                self.assertEqual(
+                    faithful,
+                    ["/pin/python", "-m", "omoe.models.mlx.gate", f"--candidate-variant={variant}"],
+                )
+                self.assertEqual(control, [*faithful, "--negative-control"])
+
     def test_embedded_control_reruns_faithful_argv_and_marker(self):
         with tempfile.TemporaryDirectory() as td:
             worktree, capture = self._embedded_worktree(Path(td))

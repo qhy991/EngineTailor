@@ -19,6 +19,8 @@
 # Kept on main. Recipes carry the transferable part; `source:` provenance in a
 # recipe points back at main, which is fine — base is not the audit trail.
 runs/
+docs/reproduction/
+environments/requirements-qwen3-metal.lock.txt
 profile/
 paper/
 scratch/

@@ -1,7 +1,8 @@
 """Owner-frozen same-process A/B benchmark for the MLX product path.
 
-Arm A is always the accepted :data:`~omoe.models.mlx.runner.DEFAULT_MLX_VARIANT`.
-Arm B must be one pre-registered external candidate. Both models are loaded
+Arm A is the target's explicitly selected accepted variant (the historical
+default remains the CLI default). Arm B must be one pre-registered external
+candidate. Both models are loaded
 in one process, then driven serially through the same public
 ``mlx_lm.generate.generate_step`` callable and exact generation stream.
 
@@ -57,6 +58,7 @@ WARMUP_ORDER = "ABBA"
 BLOCKS = 6
 WARMUP_PER_ARM = 2
 SAMPLES_PER_ARM = 12
+ACCEPTED_VARIANTS = frozenset({"public", DEFAULT_MLX_VARIANT})
 BLOCK_ORDERS = tuple(
     "ABBA" if block_index % 2 == 0 else "BAAB"
     for block_index in range(BLOCKS)
@@ -278,6 +280,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--steps", type=int, default=DEFAULT_STEPS)
     parser.add_argument("--max-context", type=int, default=DEFAULT_MAX_CONTEXT)
     parser.add_argument(
+        "--accepted-variant",
+        choices=tuple(sorted(ACCEPTED_VARIANTS)),
+        default=DEFAULT_MLX_VARIANT,
+        help="target-qualified accepted implementation for arm A",
+    )
+    parser.add_argument(
         "--candidate-variant",
         required=True,
         choices=tuple(sorted(EXTERNAL_MLX_CANDIDATE_MODULES)),
@@ -306,8 +314,8 @@ def validate_runtime_pair(pair: RuntimePair) -> RuntimePair:
 
     if pair.candidate_variant not in EXTERNAL_MLX_CANDIDATE_MODULES:
         raise ValueError("arm B must be one pre-registered external candidate")
-    if pair.accepted.variant != DEFAULT_MLX_VARIANT:
-        raise RuntimeError("arm A must be the accepted default variant")
+    if pair.accepted.variant not in ACCEPTED_VARIANTS:
+        raise RuntimeError("arm A is not a registered accepted variant")
     if pair.candidate.variant != pair.candidate_variant:
         raise RuntimeError("arm B runtime variant does not match its registration")
     if pair.accepted.runner is pair.candidate.runner:
@@ -369,6 +377,7 @@ def _close_loaded(runtimes: Sequence[CandidateProductRuntime]) -> None:
 def load_runtime_pair(
     snapshot: Snapshot,
     *,
+    accepted_variant: str = DEFAULT_MLX_VARIANT,
     candidate_variant: str,
     runtime_loader: Callable[..., CandidateProductRuntime] = (
         load_candidate_runtime
@@ -378,7 +387,9 @@ def load_runtime_pair(
 
     if candidate_variant not in EXTERNAL_MLX_CANDIDATE_MODULES:
         raise ValueError("arm B must be one pre-registered external candidate")
-    accepted = runtime_loader(snapshot, variant=DEFAULT_MLX_VARIANT)
+    if accepted_variant not in ACCEPTED_VARIANTS:
+        raise ValueError("arm A is not a registered accepted variant")
+    accepted = runtime_loader(snapshot, variant=accepted_variant)
     loaded = [accepted]
     try:
         try:
@@ -558,6 +569,7 @@ def pair_environment_manifest(
 def build_machine_record(
     *,
     workload: MlxWorkload,
+    accepted_variant: str = DEFAULT_MLX_VARIANT,
     candidate_variant: str,
     result: ProductABResult,
     environment: Mapping[str, Any],
@@ -568,6 +580,8 @@ def build_machine_record(
     result.validate(workload.steps)
     if candidate_variant not in EXTERNAL_MLX_CANDIDATE_MODULES:
         raise ValueError("record candidate is not a pre-registered external variant")
+    if accepted_variant not in ACCEPTED_VARIANTS:
+        raise ValueError("record arm A is not a registered accepted variant")
     validation = environment.get("runtime_validation")
     if not isinstance(validation, Mapping):
         raise ValueError("A/B runtime validation provenance is missing")
@@ -580,7 +594,7 @@ def build_machine_record(
     if any(validation.get(key) is not True for key in required_true):
         raise ValueError("A/B runtime validation provenance is not closed")
     if (
-        validation.get("accepted_variant") != DEFAULT_MLX_VARIANT
+        validation.get("accepted_variant") != accepted_variant
         or validation.get("candidate_variant") != candidate_variant
     ):
         raise ValueError("A/B runtime variants do not match the record")
@@ -637,8 +651,8 @@ def build_machine_record(
         observed = {key: model.get(key) for key in model_identity_keys}
         if observed != shared_identity:
             raise ValueError(f"A/B arm {arm} snapshot/model identity mismatch")
-    if accepted_path.get("variant") != DEFAULT_MLX_VARIANT:
-        raise ValueError("arm A product-path provenance is not the accepted default")
+    if accepted_path.get("variant") != accepted_variant:
+        raise ValueError("arm A product-path provenance does not match the accepted variant")
     if (
         accepted_environment.get("external_candidate") is not None
         or accepted_path.get("external_candidate_runtime") is not None
@@ -685,7 +699,7 @@ def build_machine_record(
         "arms": {
             ACCEPTED_ARM: {
                 "role": "accepted",
-                "variant": DEFAULT_MLX_VARIANT,
+                "variant": accepted_variant,
             },
             CANDIDATE_ARM: {
                 "role": "external_candidate",
@@ -752,7 +766,7 @@ def print_report(record: Mapping[str, Any]) -> None:
     comparison = result["comparison"]
     print("=== MLX same-process product A/B benchmark ===")
     print(
-        f"A={DEFAULT_MLX_VARIANT}, "
+        f"A={record['arms'][ACCEPTED_ARM]['variant']}, "
         f"B={record['arms'][CANDIDATE_ARM]['variant']}; "
         f"blocks={BLOCKS}, samples/arm={SAMPLES_PER_ARM}"
     )
@@ -780,6 +794,7 @@ def main(argv: list[str] | None = None) -> int:
 
     pair = load_runtime_pair(
         snapshot,
+        accepted_variant=args.accepted_variant,
         candidate_variant=args.candidate_variant,
     )
     try:
@@ -799,6 +814,7 @@ def main(argv: list[str] | None = None) -> int:
     close_runtime_pair(pair)
     record = build_machine_record(
         workload=workload,
+        accepted_variant=args.accepted_variant,
         candidate_variant=args.candidate_variant,
         result=result,
         environment=environment,

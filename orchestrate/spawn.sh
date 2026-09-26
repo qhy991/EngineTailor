@@ -307,6 +307,13 @@ if [[ "$WORKER" == "codex" ]]; then
       tmux send-keys -t "$SESSION" Enter
       continue
     fi
+    if printf '%s' "$pane" | grep -qi 'Update available!' &&
+       printf '%s' "$pane" | grep -qi 'Skip' &&
+       ! printf '%s' "$pane" | grep -qi 'OpenAI Codex'; then
+      # A CLI update is outside the task contract; choose the second item.
+      tmux send-keys -t "$SESSION" Down Enter
+      continue
+    fi
     # Interactive TUI markers (must NOT still be a bare zsh prompt only)
     if printf '%s' "$pane" | grep -qiE 'gpt-5\.|OpenAI Codex|/goal|ask codex|sandbox:|danger-full-access|ctrl\+c' &&
       ! printf '%s' "$pane" | grep -qiE 'model:[[:space:]]+loading'; then

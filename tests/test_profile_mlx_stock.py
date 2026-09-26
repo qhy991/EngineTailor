@@ -25,10 +25,27 @@ from omoe.models.mlx.profile_stock import (
     strict_reconcile_exclusive,
     trace_stock_request,
     validate_baseline_record,
+    validate_device_identity,
 )
 
 
 _NO_STREAM = object()
+
+
+def test_profile_device_identity_uses_and_matches_live_baseline_device():
+    device = {
+        "device_name": "Apple M2", "memory_size": 17179869184,
+        "architecture": "applegpu_g14g",
+    }
+    baseline = {"mlx_device": dict(device)}
+    assert validate_device_identity(baseline, baseline) == device
+    with pytest.raises(ValueError, match="differs"):
+        validate_device_identity(
+            baseline,
+            {"mlx_device": {**device, "device_name": "Apple M1 Pro"}},
+        )
+    with pytest.raises(ValueError, match="required"):
+        validate_device_identity(baseline, {})
 
 
 class _FakeMx:
