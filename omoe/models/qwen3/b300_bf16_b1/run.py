@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from collections.abc import Mapping
 import json
 
 import torch
@@ -11,6 +12,26 @@ from omoe.checkpoint import verify_snapshot
 
 from .engine import Binding, Qwen3B1
 from .generate import generate
+
+
+def _prompt_ids(tokenizer, prompt: str, *, plain: bool) -> list[int]:
+    if plain:
+        ids = tokenizer.encode(prompt)
+    else:
+        ids = tokenizer.apply_chat_template(
+            [{"role": "user", "content": prompt}],
+            add_generation_prompt=True,
+            tokenize=True,
+        )
+    if isinstance(ids, Mapping):
+        ids = ids.get("input_ids")
+    if (
+        not isinstance(ids, (list, tuple))
+        or not ids
+        or any(type(token) is not int or token < 0 for token in ids)
+    ):
+        raise TypeError("tokenizer must return a nonempty flat sequence of token IDs")
+    return list(ids)
 
 
 def main(argv=None):
@@ -57,15 +78,7 @@ def main(argv=None):
     tokenizer = AutoTokenizer.from_pretrained(
         str(snapshot), local_files_only=True, trust_remote_code=False
     )
-    ids = (
-        tokenizer.encode(args.prompt)
-        if args.plain
-        else tokenizer.apply_chat_template(
-            [{"role": "user", "content": args.prompt}],
-            add_generation_prompt=True,
-            tokenize=True,
-        )
-    )
+    ids = _prompt_ids(tokenizer, args.prompt, plain=args.plain)
     binding = Binding(
         norm=args.norm,
         rope=args.rope,
