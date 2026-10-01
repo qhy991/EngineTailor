@@ -42,7 +42,7 @@ Supervisor daemon  (deterministic; no LLM)
 ```
 
 **Hard rule:** the manager decides *what to try next*; scripts enforce the
-fixed target identity, immutable substrate/dispatch commits, GPU locks,
+fixed target identity, immutable substrate/dispatch commits, GPU admission,
 worktrees, timeouts, the gate, destination ownership, cleanup, and git hygiene.
 The complete branch contract is
 [docs/TARGET-LIFECYCLE.md](../../docs/TARGET-LIFECYCLE.md).
@@ -79,6 +79,9 @@ python -m orchestrate.campaign.cli init \
 # base@pinned -> campaign/<name> -> task/<slug>
 #             -> final promotion -> target/<target-id>.
 # Existing campaign branches require an audited --resume-integration.
+# To continue a qualified target already on reviewed main, replace
+# --substrate-ref base with --existing-target-ref <full-main-commit-SHA>.
+# This keeps the existing model path while pinning an immutable seed.
 
 # New campaigns default to generic ecosystem policy v1. If a canonical intake
 # already exists, add --optimization-intake targets/<target>/ecosystem/intake.json.
@@ -232,6 +235,18 @@ encoded in `templates/MANAGER.md` and `templates/WORKER_ADDENDUM.md` so every
 spawned TASK inherits it.
 
 ## GPU leasing
+
+For a broker-managed host, set `ANE_GPU_ALLOCATOR=broker`, `ANE_GPU_RUN` to
+the absolute `gpu-run` executable, `ANE_BROKER_SOCKET` to its socket, and
+`ANE_BROKER_OWNER` to the authorized owner before `loop_start.sh`. The manager
+and workers stay CPU-shielded with `CUDA_VISIBLE_DEVICES=-1`; the campaign's
+one logical slot does not designate a physical GPU. Each worker CUDA command
+uses `python -m orchestrate.campaign.broker --mode shared|exclusive --label
+<slug>-<phase> -- <command>`; the supervisor obtains a fresh exclusive broker
+job for independent `verify.sh`. Broker job IDs and terminal states belong in
+the task evidence. Do not use the local GPU lock route on this host.
+
+The following local allocator applies only when the host is not broker-managed.
 
 A GPU is *free* when it has neither an atomic cross-campaign `.reserve`
 sidecar nor a live external `flock`. `spawn.sh` holds the per-GPU flock for the

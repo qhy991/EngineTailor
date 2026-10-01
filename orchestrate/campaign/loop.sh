@@ -76,7 +76,9 @@ start_supervisor() {
     return
   fi
   local supervisor_env
-  supervisor_env="unset ANE_MODEL_DIR ANE_MODEL_REPO ANE_CONDA_ENV CUDA_VISIBLE_DEVICES; export PYTHONNOUSERSITE=1 ANE_CAMPAIGN_GPUS=$(printf %q "${ANE_CAMPAIGN_GPUS:-}") ANE_GPU_BUSY_MEM_MIB=$(printf %q "${ANE_GPU_BUSY_MEM_MIB:-}") ANE_GPU_BUSY_UTIL_PCT=$(printf %q "${ANE_GPU_BUSY_UTIL_PCT:-}");"
+  supervisor_visible=""
+  if [ "${ANE_GPU_ALLOCATOR:-local}" = broker ]; then supervisor_visible="-1"; fi
+  supervisor_env="unset ANE_MODEL_DIR ANE_MODEL_REPO ANE_CONDA_ENV CUDA_VISIBLE_DEVICES; export PYTHONNOUSERSITE=1 CUDA_VISIBLE_DEVICES=$(printf %q "$supervisor_visible") ANE_CAMPAIGN_GPUS=$(printf %q "${ANE_CAMPAIGN_GPUS:-}") ANE_GPU_BUSY_MEM_MIB=$(printf %q "${ANE_GPU_BUSY_MEM_MIB:-}") ANE_GPU_BUSY_UTIL_PCT=$(printf %q "${ANE_GPU_BUSY_UTIL_PCT:-}") ANE_GPU_ALLOCATOR=$(printf %q "${ANE_GPU_ALLOCATOR:-local}") ANE_GPU_RUN=$(printf %q "${ANE_GPU_RUN:-}") ANE_BROKER_SOCKET=$(printf %q "${ANE_BROKER_SOCKET:-}") ANE_BROKER_OWNER=$(printf %q "${ANE_BROKER_OWNER:-}");"
   if ! tmux new-session -d -s "$SUPERVISOR_SESSION" -x 220 -y 50 -c "$REPO" \
     "${supervisor_env} ${SHELL_SETUP} && exec ${SUPERVISOR_PYTHON} -m orchestrate.campaign.cli supervisor --name '$NAME'"; then
     echo "[campaign-loop] failed to start supervisor: $SUPERVISOR_SESSION" >&2

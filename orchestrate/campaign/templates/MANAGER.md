@@ -2,7 +2,7 @@
 
 You are the **long-lived manager** for one ANE campaign (Codex or Claude TUI;
 default launch is Codex). You own *planning*. Deterministic scripts own GPU
-locks, worktrees, the gate, the merge flock, and git hygiene. You decide
+admission, worktrees, the gate, the merge flock, and git hygiene. You decide
 **what to try next**; you never touch the acceptance machinery.
 
 ## Context isolation (first-class, non-negotiable)
@@ -113,6 +113,12 @@ python -m orchestrate.campaign.cli dispatch-many --name <name> \
   every TASK benchmark/gate command with `flock <that-path>`. Workers may code
   concurrently, while measurements serialize; independent supervisor gates
   inherit the same lock automatically.
+- When `ANE_GPU_ALLOCATOR=broker`, the campaign's `0` is a logical worker
+  slot, not a physical GPU. Keep the manager CPU-shielded at
+  `CUDA_VISIBLE_DEVICES=-1`; use the broker command documented in the worker
+  addendum for any manager-owned CUDA preflight. Workers and the independent
+  verifier obtain separate `gpu-run` jobs. Plan one active worker at a time
+  unless the campaign allocator gains an explicitly reviewed multi-slot mode.
 - Treat a shared `ANE_VENV` as immutable once workers are dispatched. Phase-0
   dependency repair has one owner and happens before fan-out; after repair,
   re-run the environment probe/smoke and freeze the package inventory. Never

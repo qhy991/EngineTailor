@@ -59,6 +59,7 @@ TASK_TMPDIR="${ANE_TMPDIR:-${TMPDIR:-/tmp}}"
 # GPU boxes and macOS).
 TASK_PIP_CACHE="${ANE_PIP_CACHE_DIR:-${PIP_CACHE_DIR:-$TASK_TMPDIR/pip-cache}}"
 GPU_VISIBLE="${CUDA_VISIBLE_DEVICES:-}"
+GPU_ALLOCATOR="${ANE_GPU_ALLOCATOR:-local}"
 GPU_LOCK="${ANE_GPU_LOCK:-}"
 GPU_LOCKS="${ANE_GPU_LOCKS:-$GPU_LOCK}"
 CAMPAIGN_GPUS="${ANE_CAMPAIGN_GPUS:-}"
@@ -66,6 +67,10 @@ GPU_BUSY_MEM_MIB="${ANE_GPU_BUSY_MEM_MIB:-}"
 GPU_BUSY_UTIL_PCT="${ANE_GPU_BUSY_UTIL_PCT:-}"
 GPU_EXPORT=""
 [ -n "$GPU_VISIBLE" ] && GPU_EXPORT=" CUDA_VISIBLE_DEVICES='$GPU_VISIBLE'"
+BROKER_EXPORT=""
+if [ "$GPU_ALLOCATOR" = broker ]; then
+  BROKER_EXPORT=" ANE_GPU_ALLOCATOR=$(printf %q "$GPU_ALLOCATOR") ANE_GPU_RUN=$(printf %q "${ANE_GPU_RUN:-}") ANE_BROKER_SOCKET=$(printf %q "${ANE_BROKER_SOCKET:-}") ANE_BROKER_OWNER=$(printf %q "${ANE_BROKER_OWNER:-}")"
+fi
 if [[ "$WORKER" == "codex" ]]; then
   MODEL="${ANE_MODEL:-gpt-5.6-sol}"
   EFFORT="${ANE_REASONING_EFFORT:-${ANE_EFFORT:-ultra}}"
@@ -242,7 +247,11 @@ else
   VENDOR_POLICY='Vendor/env policy: tip packages (FlashInfer, DeepGEMM, sgl-kernel, Triton, FA4) live in the shared pinned conda env — do NOT pip install or upgrade them in-session. If imports fail, STOP and escalate. Prefer API reuse; deepen only under vendor/ (or a documented editable pin), never stock site-packages. Cite docs/library-source-fusion.md + scripts/probe_vendor_env.py. If TASK is Phase-0 / bring-up, run: python scripts/probe_vendor_env.py --require --out runs/'"${SLUG}"'/vendor-env.md'
 fi
 
-DELIVERY_POLICY="Delivery boundary (machine-enforced): the task branch owns source/tests/recipes only. RESULT.md and every runs/** measurement are orchestrator-owned runtime artifacts: leave them present but UNTRACKED/IGNORED; never git add -f, commit, move, or delete them. Commit all worker-owned changes first. The physical GPU lease is CUDA_VISIBLE_DEVICES='${GPU_VISIBLE}' recorded in .gpu-lease; never inspect/select another GPU or override CUDA_VISIBLE_DEVICES. Finish RESULT.md with exact final non-empty line 'TASK-DONE ${SLUG}', then run 'python -m orchestrate.campaign.worker_handoff --slug ${SLUG}'. Fix every HANDOFF BLOCKED error before printing TASK-DONE in the TUI."
+if [ "$GPU_ALLOCATOR" = broker ]; then
+  DELIVERY_POLICY="Delivery boundary: commit worker-owned source/tests/recipes only; keep RESULT.md and runs/** untracked. This shell is CPU-shielded with CUDA_VISIBLE_DEVICES=-1. Every CUDA/model/gate/benchmark/profiler command MUST run through 'python -m orchestrate.campaign.broker --mode shared|exclusive --label ${SLUG}-<phase> -- <command>' (exclusive for timing/profile). The broker alone assigns physical GPU visibility. Preserve the gpuq job id and terminal state in RESULT.md. Never unset the CPU shield or run CUDA directly. Complete worker_handoff, then print TASK-DONE ${SLUG}."
+else
+  DELIVERY_POLICY="Delivery boundary (machine-enforced): the task branch owns source/tests/recipes only. RESULT.md and every runs/** measurement are orchestrator-owned runtime artifacts: leave them present but UNTRACKED/IGNORED; never git add -f, commit, move, or delete them. Commit all worker-owned changes first. The physical GPU lease is CUDA_VISIBLE_DEVICES='${GPU_VISIBLE}' recorded in .gpu-lease; never inspect/select another GPU or override CUDA_VISIBLE_DEVICES. Finish RESULT.md with exact final non-empty line 'TASK-DONE ${SLUG}', then run 'python -m orchestrate.campaign.worker_handoff --slug ${SLUG}'. Fix every HANDOFF BLOCKED error before printing TASK-DONE in the TUI."
+fi
 
 DIRECTIVE="Read .task-contract.json first (machine source of truth), then TASK.md for rationale, and carry the task out fully and autonomously. Do not ask questions — decide and act. The package is omoe (One Model One Engine), formerly mini_engine. Follow the exact target, benchmark command, metric direction, repeats, budget, and acceptance gate in .task-contract.json; if a legacy-contract warning leaves one of those unknown, resolve it from TASK.md and record the ambiguity in RESULT.md. Follow the reuse->measure->optimize->verify loop and honor every non-negotiable. ${DECISION_PROTOCOL} ${VENDOR_POLICY} ${DELIVERY_POLICY} Environment for this box: ${ENV_HINT}. Run 'python -m omoe.smoke' first and after any edit — it must PASS. The op-level harness is only a fast filter; ACCEPT a win only when the model/precision gate declared in TASK.md prints GATE PASS and record before->after numbers in RESULT.md. Never edit the reference oracle. Keep every variant with a VERDICT docstring."
 
@@ -250,7 +259,9 @@ GOAL_ENV_PROMPT="Use ${ENV_LABEL}"
 if [ -n "$MODEL_DIR" ]; then
   GOAL_ENV_PROMPT="${GOAL_ENV_PROMPT}, ANE_MODEL_DIR=${MODEL_DIR}"
 fi
-if [ -n "$GPU_VISIBLE" ]; then
+if [ "$GPU_ALLOCATOR" = broker ]; then
+  GOAL_ENV_PROMPT="${GOAL_ENV_PROMPT}, CPU shield CUDA_VISIBLE_DEVICES=-1, and broker-owned GPU jobs"
+elif [ -n "$GPU_VISIBLE" ]; then
   GOAL_ENV_PROMPT="${GOAL_ENV_PROMPT}, and only the dispatch-leased CUDA_VISIBLE_DEVICES=${GPU_VISIBLE}"
 fi
 GOAL_TEXT="Complete TASK.md for slug ${SLUG} on this box. ${GOAL_ENV_PROMPT}. Follow TASK.md model, hardware, workload, gate, and metric targets exactly. You choose optimization levers, but follow the five-step decision protocol in the directive (memory -> evidence -> hypothesis -> try -> judge). Accept only the TASK's configured GATE PASS; never stall after a green gate — write RESULT.md, commit, print TASK-DONE ${SLUG}. Commit worker-owned code only; keep RESULT.md and runs/** uncommitted, pass worker_handoff, then print TASK-DONE ${SLUG}."
@@ -277,7 +288,7 @@ PROXY_EXPORT=""
 if [ -n "${HTTP_PROXY:-}" ]; then
   PROXY_EXPORT=" HTTP_PROXY='$HTTP_PROXY' HTTPS_PROXY='${HTTPS_PROXY:-$HTTP_PROXY}' http_proxy='$HTTP_PROXY' https_proxy='${HTTPS_PROXY:-$HTTP_PROXY}' ALL_PROXY='${ALL_PROXY:-$HTTP_PROXY}' all_proxy='${ALL_PROXY:-$HTTP_PROXY}'"
 fi
-tmux send-keys -t "$SESSION" "export PYTHONNOUSERSITE=1 ANE_CAMPAIGN_GPUS='$CAMPAIGN_GPUS' ANE_GPU_BUSY_MEM_MIB='$GPU_BUSY_MEM_MIB' ANE_GPU_BUSY_UTIL_PCT='$GPU_BUSY_UTIL_PCT' TMPDIR='$TASK_TMPDIR' PIP_CACHE_DIR='$TASK_PIP_CACHE'$GPU_EXPORT$PROXY_EXPORT; ${TARGET_ENV_COMMAND}; mkdir -p \"\$TMPDIR\" \"\$PIP_CACHE_DIR\"; ${SHELL_SETUP} && echo SHELL_READY" Enter
+tmux send-keys -t "$SESSION" "export PYTHONNOUSERSITE=1 ANE_CAMPAIGN_GPUS='$CAMPAIGN_GPUS' ANE_GPU_BUSY_MEM_MIB='$GPU_BUSY_MEM_MIB' ANE_GPU_BUSY_UTIL_PCT='$GPU_BUSY_UTIL_PCT' TMPDIR='$TASK_TMPDIR' PIP_CACHE_DIR='$TASK_PIP_CACHE'$GPU_EXPORT$BROKER_EXPORT$PROXY_EXPORT; ${TARGET_ENV_COMMAND}; mkdir -p \"\$TMPDIR\" \"\$PIP_CACHE_DIR\"; ${SHELL_SETUP} && echo SHELL_READY" Enter
 # wait for SHELL_READY (fail closed — Orin login shells / Mac venv paths can be slow)
 shell_ready=false
 for _ in $(seq 1 60); do

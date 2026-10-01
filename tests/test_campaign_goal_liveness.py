@@ -108,7 +108,8 @@ class CampaignGoalLivenessTests(unittest.TestCase):
         self.assertIn('-e "ANE_MODEL_DIR=$MODEL_DIR"', text)
         self.assertIn('-e "ANE_MODEL_REPO=$MODEL_REPO"', text)
         self.assertIn('-e "ANE_CONDA_ENV=$CONDA_ENV"', text)
-        self.assertIn('-e "CUDA_VISIBLE_DEVICES="', text)
+        self.assertIn('-e "CUDA_VISIBLE_DEVICES=$MANAGER_VISIBLE"', text)
+        self.assertIn('if [ "$GPU_ALLOCATOR" = broker ]; then MANAGER_VISIBLE="-1"; fi', text)
         self.assertIn('"${SESSION_ENV[@]}"', text)
         self.assertNotIn("PROXY_EXPORT=", text)
         directive = next(

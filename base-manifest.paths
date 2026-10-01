@@ -292,6 +292,7 @@ orchestrate/archive.sh
 orchestrate/archive_intake.py
 orchestrate/campaign/README.md
 orchestrate/campaign/__init__.py
+orchestrate/campaign/broker.py
 orchestrate/campaign/cleanup.py
 orchestrate/campaign/cli.py
 orchestrate/campaign/collect.py

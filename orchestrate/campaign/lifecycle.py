@@ -156,6 +156,7 @@ def configure(
     repo: Path,
     target_id: str,
     substrate_ref: str = "base",
+    substrate_kind: str = "projection",
     integration_branch: str | None = None,
     target_branch: str | None = None,
     integration_worktree: str | Path | None = None,
@@ -187,7 +188,15 @@ def configure(
         raise LifecycleError("integration and strict target branches must differ")
 
     substrate_commit = resolve_commit(repo, substrate_ref)
-    verify_substrate(repo, substrate_commit)
+    if substrate_kind == "projection":
+        verify_substrate(repo, substrate_commit)
+    elif substrate_kind == "existing_target":
+        if not _COMMIT_RE.fullmatch(substrate_ref):
+            raise LifecycleError("existing target seed requires an exact commit SHA")
+        if _git(repo, "merge-base", "--is-ancestor", substrate_commit, "main").returncode:
+            raise LifecycleError("existing target seed must descend into trusted main")
+    else:
+        raise LifecycleError("unsupported substrate kind")
 
     if integration_worktree is None:
         integration_worktree = repo.parent / f"ane-campaign-{state.name}"
@@ -225,6 +234,7 @@ def configure(
     }
     state.substrate_ref = substrate_ref
     state.substrate_commit = substrate_commit
+    state.substrate_kind = substrate_kind
     state.integration_branch = integration_branch
     state.integration_worktree = str(worktree)
     state.integration_head = resolve_commit(repo, f"refs/heads/{integration_branch}")
@@ -252,6 +262,9 @@ def validate_state(state: Any, *, repo: Path | None = None) -> None:
             raise LifecycleError(f"target_identity.{key} must be a string")
 
     commit = str(getattr(state, "substrate_commit", ""))
+    substrate_kind = str(getattr(state, "substrate_kind", "projection"))
+    if substrate_kind not in {"projection", "existing_target"}:
+        raise LifecycleError("unsupported substrate kind")
     if not _COMMIT_RE.fullmatch(commit):
         raise LifecycleError("target lifecycle lacks a canonical substrate_commit")
     for field in (
@@ -278,7 +291,10 @@ def validate_state(state: Any, *, repo: Path | None = None) -> None:
         namespace="target",
     )
     resolved_substrate = resolve_commit(repo, commit)
-    verify_substrate(repo, resolved_substrate)
+    if substrate_kind == "projection":
+        verify_substrate(repo, resolved_substrate)
+    elif _git(repo, "merge-base", "--is-ancestor", resolved_substrate, "main").returncode:
+        raise LifecycleError("existing target seed is no longer reachable from main")
     head = resolve_commit(repo, f"refs/heads/{integration}")
     ancestry = _git(repo, "merge-base", "--is-ancestor", resolved_substrate, head)
     if ancestry.returncode != 0:
