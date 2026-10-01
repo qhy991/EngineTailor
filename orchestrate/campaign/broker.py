@@ -13,6 +13,14 @@ class BrokerConfigError(ValueError):
     pass
 
 
+# gpu-run does not inherit the client shell. These are the target inputs and
+# executable lookup needed by the same command in its broker-owned child.
+_CHILD_ENV_KEYS = (
+    "PATH", "ANE_PYTHON", "ANE_MODEL_DIR", "ANE_MODEL_REPO", "PYTHONPATH",
+    "TMPDIR", "OMOE_SGL_JIT_ROOT",
+)
+
+
 def receipt(output: str) -> tuple[str, str, str, int] | None:
     """Extract the broker's accepted, started, and terminal markers."""
     accepted = re.search(r"\[gpu-run\] accepted job (gpuq-[0-9a-f]+)\b", output)
@@ -48,13 +56,16 @@ def command(
         raise BrokerConfigError("broker label and command are required")
     if queue_timeout < 1 or run_timeout < 1:
         raise BrokerConfigError("broker timeouts must be positive")
-    return [
+    args = [
         executable, "--socket", socket, "--owner", owner,
         "--label", label, "--mode", mode, "--gpu-count", "1",
         "--estimate", "unknown", "--queue-timeout", str(queue_timeout),
         "--run-timeout", str(run_timeout), "--cwd", str(cwd.resolve()),
-        "--", *argv,
     ]
+    for key in _CHILD_ENV_KEYS:
+        if env.get(key):
+            args.extend(("--env", f"{key}={env[key]}"))
+    return [*args, "--", *argv]
 
 
 def run(
