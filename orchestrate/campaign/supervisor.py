@@ -42,7 +42,7 @@ from . import (
     notify,
     worker_handoff,
 )
-from . import state as _state
+from . import broker, state as _state
 
 REPO = _state.REPO
 VERIFY = REPO / "orchestrate" / "verify.sh"
@@ -57,6 +57,7 @@ _VERIFY_ENV_KEYS = frozenset(
         "ANE_WALLX_ROOT",
         "ANE_WALLOSS_VARIANT",
         "CUDA_VISIBLE_DEVICES",
+        "ANE_GPU_ALLOCATOR", "ANE_GPU_RUN", "ANE_BROKER_SOCKET", "ANE_BROKER_OWNER",
         "TMPDIR",
         # Optional: required on tip for smoke/gate when sgl_jit assets live
         # outside the `ane` env (e.g. ane-anchors site-packages).
@@ -124,12 +125,20 @@ def trusted_verify_env(task: dict) -> tuple[dict[str, str] | None, str]:
                 "dispatch-pinned ANE_PYTHON is not an executable absolute file",
             )
     leased_gpus = gpu.task_gpus(task)
-    expected_visible = ",".join(str(index) for index in leased_gpus)
+    broker_mode = task.get("gpu_allocator") == "broker"
+    expected_visible = "-1" if broker_mode else ",".join(str(index) for index in leased_gpus)
     if leased_gpus and resolved["CUDA_VISIBLE_DEVICES"] != expected_visible:
         return (
             None,
             "dispatch-pinned CUDA_VISIBLE_DEVICES does not match the task GPU lease set",
         )
+    if broker_mode:
+        if resolved.get("ANE_GPU_ALLOCATOR") != "broker":
+            return None, "broker verifier lacks dispatch-pinned allocator"
+        try:
+            broker.configuration(resolved)
+        except broker.BrokerConfigError as exc:
+            return None, str(exc)
     return resolved, ""
 
 
@@ -194,12 +203,18 @@ def run_verify(slug: str, task: dict) -> tuple[bool, str]:
             clean, clean_error = worktree_clean(task)
             if not clean:
                 return False, f"verify refused at lock boundary: {clean_error}"
-            r = subprocess.run(
-                ["bash", str(VERIFY), slug],
-                env=env,
-                capture_output=True,
-                text=True,
-            )
+            if task.get("gpu_allocator") == "broker":
+                r = broker.run(
+                    env, label=f"ane-{slug}-independent-verify",
+                    mode="exclusive", queue_timeout=3600,
+                    run_timeout=3600, cwd=REPO,
+                    argv=["bash", str(VERIFY), slug],
+                )
+            else:
+                r = subprocess.run(
+                    ["bash", str(VERIFY), slug], env=env,
+                    capture_output=True, text=True,
+                )
             clean, clean_error = worktree_clean(task)
             if not clean:
                 return (
@@ -222,11 +237,21 @@ def run_verify(slug: str, task: dict) -> tuple[bool, str]:
                     f"verification: "
                     f"{commit_error or f'{candidate[:12]} -> {after[:12]}'}",
                 )
-    except (gpu.GPUExclusiveLockError, ValueError, TypeError) as exc:
+    except (gpu.GPUExclusiveLockError, broker.BrokerConfigError, ValueError, TypeError) as exc:
         return False, f"verify refused: {exc}"
 
     green = r.returncode == 0 and "ALL GREEN" in r.stdout
-    tail = (r.stdout + r.stderr).strip().splitlines()[-8:]
+    output = (r.stdout + r.stderr).strip()
+    tail = output.splitlines()[-8:]
+    if task.get("gpu_allocator") == "broker":
+        broker_receipt = broker.receipt(output)
+        if broker_receipt is None:
+            green = False
+            tail.insert(0, "broker_receipt=missing")
+        else:
+            job_id, physical_gpus, terminal, exit_code = broker_receipt
+            green = green and terminal == "completed" and exit_code == 0
+            tail.insert(0, f"broker_job={job_id} physical_gpus={physical_gpus} state={terminal} exit={exit_code}")
     return green, "\n".join(tail)
 
 

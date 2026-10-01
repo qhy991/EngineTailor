@@ -20,8 +20,14 @@ snapshot/intake revision.
 - Keep root `RESULT.md` and all `runs/**` evidence present but
   **untracked/ignored**. Never use `git add -f` on them. The orchestrator
   archives both after independent verification.
-- Use only the dispatch-owned `CUDA_VISIBLE_DEVICES` recorded in `.gpu-lease`.
-  Do not probe for a “better” GPU or override the lease.
+- For a local allocator, use only the dispatch-owned `CUDA_VISIBLE_DEVICES`
+  recorded in `.gpu-lease`. Do not probe for a “better” GPU or override it.
+- On a broker-managed campaign, the worker shell is CPU-shielded at `-1`.
+  Use `python -m orchestrate.campaign.broker --mode shared|exclusive
+  --label <slug>-<phase> -- <exact command>` for every model load, CUDA gate,
+  benchmark or profiler. Use `exclusive` for timing/profile; record each
+  `gpuq-*` job id and terminal state. Only `gpu-run` grants device visibility.
+  The `.gpu-lease` value `-1` is the CPU shield, not a GPU allocation.
 - After the worker-owned commit and final RESULT marker, run
   `python -m orchestrate.campaign.worker_handoff --slug <this-slug>`. Do not
   print completion in the TUI until it reports `HANDOFF READY`.

@@ -33,6 +33,7 @@ BACKLOG.md
 # `git rm` on the directory glob would take them, so exclude members instead.
 # git pathspec magic works here: strip campaigns/ but keep the one generic template
 campaigns/ :(exclude)campaigns/templates/OBJECTIVE.example.md
+scripts/start_qwen3_4b_b300_campaign.sh
 tasks/[a-z0-9]*.md
 targets/*.env
 targets/*/ecosystem/ :(exclude)targets/omoe-qwen35-122b-a10b-fp8-b200-1gpu-32k-decode/ecosystem/broad.json :(exclude)targets/omoe-qwen35-122b-a10b-fp8-b200-1gpu-32k-decode/ecosystem/intake.json :(exclude)targets/omoe-qwen35-122b-a10b-fp8-b200-1gpu-32k-decode/ecosystem/review.md

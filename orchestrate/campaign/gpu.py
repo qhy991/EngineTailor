@@ -34,12 +34,19 @@ SELECT_LOCK = "/tmp/ane-campaign-gpu-select.lock"
 DEFAULT_GPUS = (0, 1, 2, 3)
 
 
+def broker_managed() -> bool:
+    """The broker owns physical GPU selection; campaign state owns only a slot."""
+    return os.environ.get("ANE_GPU_ALLOCATOR", "local") == "broker"
+
+
 def campaign_gpus() -> tuple[int, ...]:
     """GPU indices this campaign may lease.
 
     Override with ``ANE_CAMPAIGN_GPUS=0`` (or ``0,1``) on single-GPU boxes.
     When unset, probe ``nvidia-smi`` and fall back to ``DEFAULT_GPUS``.
     """
+    if broker_managed():
+        return (0,)  # logical worker slot; never a physical GPU index
     raw = os.environ.get("ANE_CAMPAIGN_GPUS", "").strip()
     if raw:
         return tuple(int(x.strip()) for x in raw.split(",") if x.strip() != "")
@@ -104,6 +111,10 @@ def exclusive_locks(indices: tuple[int, ...] | list[int]):
     """Acquire an ordered accelerator set or release the partial set on error."""
 
     normalized = tuple(int(index) for index in indices)
+    if broker_managed():
+        # A verifier must obtain a fresh broker lease, not a local flock.
+        yield
+        return
     if not normalized:
         yield
         return
@@ -267,6 +278,12 @@ def lease_many(
 
     if isinstance(count, bool) or not isinstance(count, int) or count < 1:
         raise ValueError("GPU lease count must be a positive integer")
+    if broker_managed():
+        if count != 1 or prefer not in (None, 0):
+            raise NoFreeGPU("broker mode currently supports one logical GPU slot")
+        if assigned_gpus(state):
+            raise NoFreeGPU("broker worker slot is occupied")
+        return (0,)
     if gpus is None:
         gpus = campaign_gpus()
     normalized = tuple(int(index) for index in gpus)
@@ -312,6 +329,8 @@ def _stamp(i: int, note: str) -> None:
 
 
 def release(i: int | None, owner: str | None = None) -> None:
+    if broker_managed():
+        return
     if i is None:
         return
     reservation = Path(RESERVE_TMPL.format(i=int(i)))
@@ -342,6 +361,8 @@ def free_count(state, gpus: tuple[int, ...] | None = None) -> int:
     prevents a forbidden or unhealthy device outside the allowlist from being
     queried merely to render campaign status.
     """
+    if broker_managed():
+        return 0 if assigned_gpus(state) else 1
     if gpus is None:
         gpus = campaign_gpus()
     busy = assigned_gpus(state)

@@ -27,7 +27,7 @@ from orchestrate.task_contract import (
     verify_compiled_contract,
 )
 
-from . import commit_pin, ecosystem, events, gpu, iteration, lifecycle
+from . import broker, commit_pin, ecosystem, events, gpu, iteration, lifecycle
 from . import state as _state
 from .collect import parse_front_matter
 
@@ -485,6 +485,11 @@ def _prepare_dispatch_plan(
 
     _require_vendor_closure(name, slug)
     accelerator_count = int(task_front_matter.get("_accelerator_count", 1))
+    broker_mode = gpu.broker_managed()
+    if broker_mode:
+        if accelerator_count != 1:
+            raise RuntimeError("broker campaign currently supports one accelerator per task")
+        broker.configuration(os.environ)
     if accelerator_count == 1:
         leased_gpus = (gpu.lease(st, prefer=gpu_prefer),)
     else:
@@ -499,13 +504,13 @@ def _prepare_dispatch_plan(
     wt = worktree_path(slug)
 
     env = dict(os.environ)
-    env["CUDA_VISIBLE_DEVICES"] = visible_devices
+    env["CUDA_VISIBLE_DEVICES"] = "-1" if broker_mode else visible_devices
     # This is the physical lease authority, while CUDA_VISIBLE_DEVICES also
     # remaps those devices inside the worker process.  Gates that enforce a
     # particular physical board must see both values from the same SSOT.
     env["ANE_CAMPAIGN_GPUS"] = visible_devices
-    env["ANE_GPU_LOCK"] = gpu.LOCK_TMPL.format(i=leased)
-    env["ANE_GPU_LOCKS"] = ":".join(
+    env["ANE_GPU_LOCK"] = "" if broker_mode else gpu.LOCK_TMPL.format(i=leased)
+    env["ANE_GPU_LOCKS"] = "" if broker_mode else ":".join(
         gpu.LOCK_TMPL.format(i=index) for index in leased_gpus
     )
     # Always pin: ambient manager knobs must not override campaign worker
@@ -555,7 +560,7 @@ def _prepare_dispatch_plan(
         # supervisor's own Python or an ambient PATH lookup.
         "ANE_PYTHON": verify_python,
         "ANE_CAMPAIGN_GPUS": visible_devices,
-        "CUDA_VISIBLE_DEVICES": visible_devices,
+        "CUDA_VISIBLE_DEVICES": "-1" if broker_mode else visible_devices,
         "TMPDIR": task_tmpdir,
     }
     if model_dir:
@@ -582,6 +587,10 @@ def _prepare_dispatch_plan(
     if jit_root:
         verify_env["OMOE_SGL_JIT_ROOT"] = jit_root
         env["OMOE_SGL_JIT_ROOT"] = jit_root
+    if broker_mode:
+        verify_env.update({key: env[key] for key in (
+            "ANE_GPU_ALLOCATOR", "ANE_GPU_RUN", "ANE_BROKER_SOCKET", "ANE_BROKER_OWNER"
+        )})
 
     return {
         "name": name,
@@ -637,6 +646,7 @@ def _prepare_dispatch_plan(
             "base_commit": dispatch_base,
             "accelerator_count": accelerator_count,
             "gpus": list(leased_gpus),
+            "gpu_allocator": "broker" if broker_mode else "local",
             "verify_env": verify_env,
         },
         "cmd": ["bash", str(SPAWN), slug, str(composed)],

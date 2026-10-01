@@ -247,6 +247,7 @@ class CampaignState:
     target_identity: dict[str, str] = field(default_factory=dict)
     substrate_ref: str = ""
     substrate_commit: str = ""
+    substrate_kind: str = "projection"
     integration_branch: str = ""
     integration_worktree: str = ""
     integration_head: str = ""
@@ -288,6 +289,7 @@ class CampaignState:
             "target_identity": self.target_identity,
             "substrate_ref": self.substrate_ref,
             "substrate_commit": self.substrate_commit,
+            "substrate_kind": self.substrate_kind,
             "integration_branch": self.integration_branch,
             "integration_worktree": self.integration_worktree,
             "integration_head": self.integration_head,
@@ -329,6 +331,7 @@ class CampaignState:
         st.target_identity = d.get("target_identity", {})
         st.substrate_ref = d.get("substrate_ref", "")
         st.substrate_commit = d.get("substrate_commit", "")
+        st.substrate_kind = d.get("substrate_kind", "projection")
         st.integration_branch = d.get("integration_branch", "")
         st.integration_worktree = d.get("integration_worktree", "")
         st.integration_head = d.get("integration_head", "")

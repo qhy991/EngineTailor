@@ -107,7 +107,8 @@ def cmd_init(args) -> int:
                 st,
                 repo=REPO,
                 target_id=args.target_id or name,
-                substrate_ref=args.substrate_ref,
+                substrate_ref=args.existing_target_ref or args.substrate_ref,
+                substrate_kind="existing_target" if args.existing_target_ref else "projection",
                 integration_branch=args.integration_branch,
                 target_branch=args.target_branch,
                 integration_worktree=args.integration_worktree,
@@ -935,6 +936,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--substrate-ref",
         default="base",
         help="minimal substrate ref pinned once at campaign initialization",
+    )
+    pi.add_argument(
+        "--existing-target-ref",
+        default=None,
+        help="exact trusted-main commit containing a previously qualified target engine",
     )
     pi.add_argument(
         "--integration-branch",
