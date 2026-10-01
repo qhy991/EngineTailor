@@ -67,6 +67,10 @@ GPU_BUSY_MEM_MIB="${ANE_GPU_BUSY_MEM_MIB:-}"
 GPU_BUSY_UTIL_PCT="${ANE_GPU_BUSY_UTIL_PCT:-}"
 GPU_EXPORT=""
 [ -n "$GPU_VISIBLE" ] && GPU_EXPORT=" CUDA_VISIBLE_DEVICES='$GPU_VISIBLE'"
+BROKER_EXPORT=""
+if [ "$GPU_ALLOCATOR" = broker ]; then
+  BROKER_EXPORT=" ANE_GPU_ALLOCATOR=$(printf %q "$GPU_ALLOCATOR") ANE_GPU_RUN=$(printf %q "${ANE_GPU_RUN:-}") ANE_BROKER_SOCKET=$(printf %q "${ANE_BROKER_SOCKET:-}") ANE_BROKER_OWNER=$(printf %q "${ANE_BROKER_OWNER:-}")"
+fi
 if [[ "$WORKER" == "codex" ]]; then
   MODEL="${ANE_MODEL:-gpt-5.6-sol}"
   EFFORT="${ANE_REASONING_EFFORT:-${ANE_EFFORT:-ultra}}"
@@ -255,7 +259,9 @@ GOAL_ENV_PROMPT="Use ${ENV_LABEL}"
 if [ -n "$MODEL_DIR" ]; then
   GOAL_ENV_PROMPT="${GOAL_ENV_PROMPT}, ANE_MODEL_DIR=${MODEL_DIR}"
 fi
-if [ -n "$GPU_VISIBLE" ]; then
+if [ "$GPU_ALLOCATOR" = broker ]; then
+  GOAL_ENV_PROMPT="${GOAL_ENV_PROMPT}, CPU shield CUDA_VISIBLE_DEVICES=-1, and broker-owned GPU jobs"
+elif [ -n "$GPU_VISIBLE" ]; then
   GOAL_ENV_PROMPT="${GOAL_ENV_PROMPT}, and only the dispatch-leased CUDA_VISIBLE_DEVICES=${GPU_VISIBLE}"
 fi
 GOAL_TEXT="Complete TASK.md for slug ${SLUG} on this box. ${GOAL_ENV_PROMPT}. Follow TASK.md model, hardware, workload, gate, and metric targets exactly. You choose optimization levers, but follow the five-step decision protocol in the directive (memory -> evidence -> hypothesis -> try -> judge). Accept only the TASK's configured GATE PASS; never stall after a green gate — write RESULT.md, commit, print TASK-DONE ${SLUG}. Commit worker-owned code only; keep RESULT.md and runs/** uncommitted, pass worker_handoff, then print TASK-DONE ${SLUG}."
@@ -282,7 +288,7 @@ PROXY_EXPORT=""
 if [ -n "${HTTP_PROXY:-}" ]; then
   PROXY_EXPORT=" HTTP_PROXY='$HTTP_PROXY' HTTPS_PROXY='${HTTPS_PROXY:-$HTTP_PROXY}' http_proxy='$HTTP_PROXY' https_proxy='${HTTPS_PROXY:-$HTTP_PROXY}' ALL_PROXY='${ALL_PROXY:-$HTTP_PROXY}' all_proxy='${ALL_PROXY:-$HTTP_PROXY}'"
 fi
-tmux send-keys -t "$SESSION" "export PYTHONNOUSERSITE=1 ANE_CAMPAIGN_GPUS='$CAMPAIGN_GPUS' ANE_GPU_BUSY_MEM_MIB='$GPU_BUSY_MEM_MIB' ANE_GPU_BUSY_UTIL_PCT='$GPU_BUSY_UTIL_PCT' TMPDIR='$TASK_TMPDIR' PIP_CACHE_DIR='$TASK_PIP_CACHE'$GPU_EXPORT$PROXY_EXPORT; ${TARGET_ENV_COMMAND}; mkdir -p \"\$TMPDIR\" \"\$PIP_CACHE_DIR\"; ${SHELL_SETUP} && echo SHELL_READY" Enter
+tmux send-keys -t "$SESSION" "export PYTHONNOUSERSITE=1 ANE_CAMPAIGN_GPUS='$CAMPAIGN_GPUS' ANE_GPU_BUSY_MEM_MIB='$GPU_BUSY_MEM_MIB' ANE_GPU_BUSY_UTIL_PCT='$GPU_BUSY_UTIL_PCT' TMPDIR='$TASK_TMPDIR' PIP_CACHE_DIR='$TASK_PIP_CACHE'$GPU_EXPORT$BROKER_EXPORT$PROXY_EXPORT; ${TARGET_ENV_COMMAND}; mkdir -p \"\$TMPDIR\" \"\$PIP_CACHE_DIR\"; ${SHELL_SETUP} && echo SHELL_READY" Enter
 # wait for SHELL_READY (fail closed — Orin login shells / Mac venv paths can be slow)
 shell_ready=false
 for _ in $(seq 1 60); do

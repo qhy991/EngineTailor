@@ -13,6 +13,14 @@ import pytest
 from orchestrate.campaign import broker, gpu, lifecycle, state, supervisor
 
 
+def test_worker_shell_explicitly_exports_broker_identity():
+    source = (Path(__file__).resolve().parents[1] / "orchestrate" / "spawn.sh").read_text()
+    assert "ANE_GPU_RUN=$(printf %q" in source
+    assert "ANE_BROKER_SOCKET=$(printf %q" in source
+    assert "ANE_BROKER_OWNER=$(printf %q" in source
+    assert "$GPU_EXPORT$BROKER_EXPORT" in source
+
+
 def test_broker_slot_is_cpu_only_and_avoids_local_gpu_probes(monkeypatch):
     monkeypatch.setenv("ANE_GPU_ALLOCATOR", "broker")
     campaign = state.CampaignState("broker-slot")
