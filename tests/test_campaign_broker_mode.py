@@ -39,7 +39,8 @@ def test_broker_slot_is_cpu_only_and_avoids_local_gpu_probes(monkeypatch):
 def test_broker_command_owns_visibility_and_uses_full_resource_bounds(tmp_path):
     env = {"ANE_GPU_RUN": "/usr/bin/true", "ANE_BROKER_SOCKET": "/tmp/broker.sock",
            "ANE_BROKER_OWNER": "research", "CUDA_VISIBLE_DEVICES": "-1",
-           "ANE_CAMPAIGN_GPUS": "0"}
+           "ANE_CAMPAIGN_GPUS": "0", "PATH": "/opt/venv/bin:/usr/bin",
+           "ANE_MODEL_DIR": "/weights/qwen3-4b", "ANE_PYTHON": "/opt/venv/bin/python"}
     expected = broker.command(env, label="one-gate", mode="exclusive",
                               queue_timeout=120, run_timeout=600,
                               cwd=tmp_path, argv=["python", "-m", "omoe.models.qwen3.gate", "128"])
@@ -48,6 +49,9 @@ def test_broker_command_owns_visibility_and_uses_full_resource_bounds(tmp_path):
     assert expected[expected.index("--gpu-count") + 1] == "1"
     assert expected[expected.index("--queue-timeout") + 1] == "120"
     assert expected[expected.index("--run-timeout") + 1] == "600"
+    assert "PATH=/opt/venv/bin:/usr/bin" in expected
+    assert "ANE_MODEL_DIR=/weights/qwen3-4b" in expected
+    assert "ANE_PYTHON=/opt/venv/bin/python" in expected
     assert expected[-4:] == ["python", "-m", "omoe.models.qwen3.gate", "128"]
     with patch.object(broker.subprocess, "run", return_value=subprocess.CompletedProcess(expected, 0)) as run:
         broker.run(env, label="one-gate", mode="exclusive", queue_timeout=120,

@@ -28,6 +28,9 @@ snapshot/intake revision.
   benchmark or profiler. Use `exclusive` for timing/profile; record each
   `gpuq-*` job id and terminal state. Only `gpu-run` grants device visibility.
   The `.gpu-lease` value `-1` is the CPU shield, not a GPU allocation.
+  The broker wrapper forwards the pinned model path and the activated Python
+  `PATH` explicitly. For task-local candidate flags, put `env KEY=VALUE`
+  after the wrapper's `--`, inside the broker child command.
 - After the worker-owned commit and final RESULT marker, run
   `python -m orchestrate.campaign.worker_handoff --slug <this-slug>`. Do not
   print completion in the TUI until it reports `HANDOFF READY`.
