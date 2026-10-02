@@ -356,6 +356,10 @@ if [[ "$WORKER" == "codex" ]]; then
       ! printf '%s' "$pane" | grep -qiE 'model:[[:space:]]+loading'; then
       # Ensure we are not still looking at a failed shell command line
       if ! printf '%s' "$pane" | grep -qiE 'Usage: codex|zsh:'; then
+        case "$EFFORT" in
+          low|medium|high|xhigh)
+            printf '%s' "$pane" | grep -Fqi "$MODEL $EFFORT" || continue ;;
+        esac
         ready=true; break
       fi
     fi

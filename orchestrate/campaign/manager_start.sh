@@ -315,6 +315,12 @@ if [ "$MANAGER" = codex ]; then
         ! printf '%s' "$pane" | grep -qiE 'model:[[:space:]]+loading' &&
         ! printf '%s' "$pane" | grep -qiE 'Select Model and Effort|Select Reasoning Level'; then
         if ! printf '%s' "$pane" | grep -qiE 'Usage: codex|zsh:'; then
+          # Newer TUIs draw the welcome screen before model metadata arrives.
+          # Wait for the requested model/effort instead of failing on that frame.
+          case "$MANAGER_EFFORT" in
+            low|medium|high|xhigh)
+              printf '%s' "$pane" | grep -Fqi "$MANAGER_MODEL $MANAGER_EFFORT" || continue ;;
+          esac
           ready=true; break
         fi
       fi
