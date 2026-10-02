@@ -7,10 +7,14 @@ acting.
 TL;DR: this is **omoe** (*one model one engine*) — a substrate for building the
 best engine for one specific `(model, hardware, workload)`. The reference oracle
 and harness are sacred — never edit their semantics. Verify the end-to-end gate
-(`python -m omoe.models.qwen3.gate` → GATE PASS: top-1 ≥98%, "Paris" probe, regression checks)
+(the task's registered target gate → GATE PASS; for Qwen3:
+`python -m omoe.models.qwen3.gate`, top-1 ≥98%, "Paris" probe, regression checks)
 before trusting any speedup — the op-level harness is only a fast filter. Optimizing = dispatch a worker subagent into a
 worktree (`orchestrate/spawn.sh`), watch it (`orchestrate/watch.sh`), verify,
 merge only verified wins, record the outcome in `EXPERIENCE.md`.
+
+In a generated `base` checkout, start with `docs/SUBSTRATE.md`. Its complete
+CPU Llama rehearsal reports SUBSTRATE CHECK PASS, not model qualification.
 
 ## Starting a session (orchestrator)
 

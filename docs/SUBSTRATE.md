@@ -7,12 +7,23 @@ not delete its model implementations or archived experiments.
 
 ## Run on a Mac or CPU workstation
 
-Use Python 3.11 or newer and Git. From this workspace:
+Use Python 3.11 or newer and Git. In the full `main` repository, first install
+the portable dependencies and generate the starting workspace:
 
 ```bash
 python3 -m venv ../enginetailor-substrate-venv
 source ../enginetailor-substrate-venv/bin/activate
 python -m pip install -r environments/requirements-substrate.txt
+ANE_PYTHON="$(command -v python)" bash scripts/make_base.sh --tests
+git worktree add --detach ../enginetailor-base base
+cd ../enginetailor-base
+```
+
+If you already have the generated `base` checkout, install its
+`requirements.txt` in a virtual environment instead. Run these commands
+**inside that generated checkout**, with the environment active:
+
+```bash
 python -m omoe.smoke
 python -m omoe.substrate --output /tmp/enginetailor-substrate.json
 python -m pytest tests

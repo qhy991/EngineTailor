@@ -157,8 +157,20 @@ Use existing tests as contracts, not as a substitute for the real model:
 ## What these code deliveries do not certify
 
 The table above distinguishes an independent runtime from a phase/state split.
-No base or target publication ref has been regenerated, and no model was
+For those runtime refactoring deliveries, no base or target publication ref
+was regenerated, and no model was
 requalified. The owner explicitly deferred full-model GPU/performance checks
 for this code-refactoring delivery. Existing artifact readers and historical
 reports retain their original meaning. The scientific qualification obligations
 in this plan still apply before a new performance or deployment claim.
+
+## Portable substrate delivery (2026-10-02)
+
+The separate `minimal-substrate` infrastructure delivery narrows the generated
+base to one existing complete Llama path plus its oracle, shared tools,
+governance and reusable recipes. `docs/SUBSTRATE.md` describes the complete
+synthetic BF16 CPU workload, exact inventory, immutable source receipt and
+verification of the projected checkout. No main model implementation or
+historical experiment is deleted. This delivery does not qualify a Mac target
+or import GLM-5.2's B300 kernels. Existing MLX reproduction seeds its fixed
+existing-target source instead of putting that target back into generic base.

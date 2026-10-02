@@ -9,8 +9,11 @@ are two execution roles.
 
 ## Target organization
 
-Use [the model source map](omoe/models/README.md) to find the actual execution
-path and support scope. A model-family directory is not proof of a complete
+On `main`, use [the model source map](omoe/models/README.md) to find the actual
+execution path and support scope. In a generated `base` checkout (identified
+by `.base-source.json`), use [the substrate guide](docs/SUBSTRATE.md): it retains
+one complete Llama example. Its CPU rehearsal is not target qualification.
+A model-family directory is not proof of a complete
 target engine. Keep the target's selected forward, state ownership and
 generation/rollout schedule readable together; shared tools verify and manage
 it. Direct calls to selected upstream kernels are valid. Do not add per-op
@@ -160,9 +163,13 @@ Then read `TASK.md` for the evidence and option menu. Do exactly that.
    After GATE PASS, finish: write `RESULT.md`, commit, print `TASK-DONE` —
    do not stall in the TUI.
 4. **The end-to-end test is the acceptance authority — always, no exceptions.**
-   A win is accepted ONLY when `python -m omoe.models.qwen3.gate` prints **GATE PASS**
-   — one command, one model load: teacher-forced top-1 **≥98%**, the "Paris"
-   probe, batched/prefix regression, and the metric timed as a median of 5.
+   A win is accepted ONLY when the task's registered target gate prints
+   **GATE PASS**. For the Qwen3 target this is
+   `python -m omoe.models.qwen3.gate` — one command, one model load:
+   teacher-forced top-1 **≥98%**, the "Paris" probe, batched/prefix regression,
+   and the metric timed as a median of 5. Other targets retain their registered
+   workload, quality checks and measurement protocol; a CPU substrate check
+   cannot replace any target gate.
    (The standalone judges — `bench_graph`, `run_qwen3`, `tour` — remain for
    debugging a red stage; acceptance is the gate.) A green op-level filter with
    a red (or unrun) gate is **not a win**. Record the gate's before→after

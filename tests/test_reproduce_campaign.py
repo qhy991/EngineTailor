@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -33,6 +34,32 @@ def _target_file(root: Path) -> Path:
 
 
 class ReproductionBoundaryTests(unittest.TestCase):
+    def test_existing_mlx_launch_pins_main_instead_of_broadening_generic_base(self):
+        with tempfile.TemporaryDirectory() as temp, mock.patch.object(repro, "REPO", Path(temp).resolve()):
+            root = Path(temp).resolve()
+            target = repro.load_target(_target_file(root))
+            source = "b" * 40
+
+            def run(argv, **kwargs):
+                return subprocess.CompletedProcess(argv, 0, source + "\n", "")
+
+            with mock.patch.object(repro, "preflight", return_value=Path("/pinned/venv/bin/python")), \
+                 mock.patch.object(repro, "resolve_model", return_value=root / "snapshot"), \
+                 mock.patch.object(repro, "_run", side_effect=run) as command, \
+                 mock.patch.object(repro, "_write_receipt"), \
+                 mock.patch.object(repro, "_wait_for_manager"), \
+                 mock.patch.object(repro, "_session_exists", return_value=False), \
+                 mock.patch.object(repro, "_load_state", return_value={}), \
+                 mock.patch.object(repro, "_report"):
+                self.assertEqual(repro.run_campaign(target, offline=True, detach=True, interval=1), 0)
+            init = next(call for call in command.call_args_list if "init" in call.args[0])
+            assert "--existing-target-ref" in init.args[0]
+            assert source in init.args[0]
+            assert "--substrate-ref" not in init.args[0]
+            projection = next(call for call in command.call_args_list
+                              if "scripts/make_base.sh" in call.args[0])
+            assert projection.kwargs["env"]["ANE_PYTHON"] == "/pinned/venv/bin/python"
+
     def test_owner_escalation_requires_evidence_and_no_active_task(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

@@ -43,6 +43,14 @@ budget, and evidence trail, not a byte-identical optimization trajectory.
 The campaign terminal verdict is separate from final qualification, source
 promotion, target publication, and any deployment claim.
 
+The generic `base` now contains only the Llama worked example and method
+tooling. This launcher continues the existing MLX implementation using the
+existing-target lifecycle at an exact trusted `main` commit; campaign state
+records that seed rather than claiming MLX is in the generic substrate.
+Existing campaign pins and terminal records remain unchanged. To explore a
+new model from the minimal substrate, start with `docs/SUBSTRATE.md` and the
+default base-backed campaign lifecycle instead of this existing-target launcher.
+
 The [M2 local check](qwen3-06b-m2-metal-local-check.md) records a complete
 one-command rehearsal on the current reorganized source: one read-only task
 passed independent verification and the campaign closed as

@@ -318,14 +318,21 @@ def run_campaign(target: Target, *, offline: bool, detach: bool, interval: int) 
         "ANE_CAMPAIGN_GPUS": str(target.gpu_index),
         "ANE_ACCELERATOR_LOCK": target.lock,
         "ANE_VENV": str(python.parent.parent),
+        "ANE_PYTHON": str(python),
     })
     _run([str(python), "-m", "omoe.smoke"], env=env)
     if not existing:
         _run(["bash", "scripts/make_base.sh"], env=env)
+        # Reproduce an existing MLX target from exact trusted-main source.
+        # The generic base intentionally contains no MLX/Qwen runtime; use the
+        # established existing-target lifecycle, never broaden base to fit it.
+        target_source = _run(["git", "rev-parse", "main"], capture=True).stdout.strip()
+        if not re.fullmatch(r"[0-9a-f]{40}", target_source):
+            raise ReproductionError("cannot pin the existing target source commit")
         _run([str(python), "-m", "orchestrate.campaign.cli", "init",
               "--name", target.name, "--target-id", target.target_id,
               "--objective", str(target.objective.relative_to(REPO)),
-              "--substrate-ref", "base",
+              "--existing-target-ref", target_source,
               "--max-tasks", str(target.budget["max_tasks"]),
               "--max-wall-hours", str(target.budget["max_wall_hours"]),
               "--max-parallel-workers", str(target.budget["max_parallel_workers"])], env=env)

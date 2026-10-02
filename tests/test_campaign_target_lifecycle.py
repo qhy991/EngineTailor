@@ -71,6 +71,43 @@ def _repo(tmp_path: Path) -> Path:
     return repo
 
 
+def test_base_presentation_copies_are_bound_and_preview_does_not_move_refs(tmp_path):
+    repo = _repo(tmp_path)
+    (repo / "scripts").mkdir()
+    shutil.copy2(Path(__file__).resolve().parents[1] / "scripts/make_base.sh",
+                 repo / "scripts/make_base.sh")
+    (repo / "docs").mkdir()
+    (repo / "environments").mkdir()
+    (repo / "docs/SUBSTRATE.md").write_text("# Portable base guide\n")
+    (repo / "environments/requirements-substrate.txt").write_text("torch==2.12.1\n")
+    paths = sorted([".base-source.json", "README.md", "requirements.txt", "shared.py",
+                    "base-manifest.exclude", "base-manifest.paths", "scripts/make_base.sh",
+                    "docs/SUBSTRATE.md", "environments/requirements-substrate.txt"])
+    (repo / "base-manifest.paths").write_text("\n".join(paths) + "\n")
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-qm", "review portable base inputs")
+    source, before = _git(repo, "rev-parse", "main"), _git(repo, "rev-parse", "base")
+    result = subprocess.run(["bash", "scripts/make_base.sh", "--check", "--source-ref", "HEAD"],
+                            cwd=repo, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr + result.stdout
+    assert _git(repo, "rev-parse", "base") == before
+    assert _git(repo, "rev-parse", "main") == source
+    result = subprocess.run(["bash", "scripts/make_base.sh"], cwd=repo,
+                            capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr + result.stdout
+    base = _git(repo, "rev-parse", "base")
+    receipt = lifecycle.verify_substrate(repo, base)
+    assert set(receipt["generated_files"]) == {"README.md", "requirements.txt"}
+    assert _git(repo, "show", "base:README.md") == "# Portable base guide"
+    # A forged projected guide must not be accepted using the old receipt.
+    _git(repo, "switch", "-q", "base")
+    (repo / "README.md").write_text("# forged guide\n")
+    _git(repo, "add", "README.md")
+    _git(repo, "commit", "-qm", "forge guide")
+    with pytest.raises(lifecycle.LifecycleError, match="does not match source"):
+        lifecycle.verify_substrate(repo, "base")
+
+
 def _configured(tmp_path: Path) -> tuple[Path, state.CampaignState]:
     repo = _repo(tmp_path)
     st = state.CampaignState("demo")

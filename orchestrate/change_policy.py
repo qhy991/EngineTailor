@@ -22,6 +22,12 @@ import fnmatch
 # The union of the Mac and GPU/serve protected-path sets.
 WHOLE_FILE_PATTERNS = (
     "omoe/harness.py",
+    # Ordinary candidates cannot broaden the generated base or rewrite its checks.
+    "omoe/substrate.py",
+    "base-manifest.*",
+    "scripts/make_base.sh",
+    "docs/SUBSTRATE.md",
+    "environments/requirements-substrate.txt",
     # Relocated readers/state still feed the trusted reference execution.
     "omoe/checkpoint.py",
     "omoe/models/qwen35/cache.py",
