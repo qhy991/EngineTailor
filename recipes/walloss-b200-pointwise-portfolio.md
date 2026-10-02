@@ -13,6 +13,7 @@ date: 2026-07-29
 preconditions: residual add is immediately consumed by ordinary RMSNorm, fixed expert slices and widths, BF16 rounded residual semantics, FP32 variance and weight, graph-static nonaliasing buffers
 model-scope: fixed-routed unequal-width transformer action heads
 failure-modes: gated residual, externally visible pre-norm tensor, adaptive norm, dynamic routing, a consumer that needs the deleted full-width materialization
+transfer: Qwen3-0.6B / Apple M4 / synchronized BF16 B1 P512 O128 (2026-10-02), runs/m4-residual-norm-fusion: BF16-rounded residual plus FP32 norm arithmetic transferred to a direct TG256 Metal prototype and retained 220/222, but this dense width-1024 seam lacks the expert scatter/convert/copy round trips that supplied the B200 gain. A 20.382% non-view primitive reduction yielded median paired gain -1.047063% with only 1/5 positive blocks. Performance DID_NOT_HOLD; restored runtime independently verified and STOP archived. Do not equate primitive counts with exact launches or infer a hardware impossibility.
 ---
 
 # Fuse the dependency-closed residual-to-next-norm seam
