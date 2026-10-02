@@ -89,7 +89,7 @@ moving `base` or `main`:
 
 ```bash
 ANE_PYTHON=/absolute/venv/bin/python \
-  bash scripts/make_base.sh --check --source-ref HEAD
+  bash scripts/make_base.sh --check --tests --source-ref HEAD
 ```
 
 After the infrastructure change is reviewed and landed on `main`:

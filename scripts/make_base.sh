@@ -23,11 +23,13 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 SOURCE_REF=main
 CHECK=0
+TESTS=0
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --check) CHECK=1; shift ;;
+    --tests) TESTS=1; shift ;;
     --source-ref) SOURCE_REF="${2:?--source-ref requires a ref}"; shift 2 ;;
-    *) echo "usage: make_base.sh [--check] [--source-ref <ref>]" >&2; exit 2 ;;
+    *) echo "usage: make_base.sh [--check] [--tests] [--source-ref <ref>]" >&2; exit 2 ;;
   esac
 done
 if [ "$CHECK" -eq 0 ] && [ "$SOURCE_REF" != main ]; then
@@ -124,6 +126,9 @@ fi
   if [ -f omoe/smoke.py ]; then
     "${ANE_PYTHON:-python}" -m omoe.smoke
     "${ANE_PYTHON:-python}" -m omoe.substrate
+    if [ "$TESTS" -eq 1 ]; then
+      "${ANE_PYTHON:-python}" -m pytest -q tests
+    fi
   fi
   if [ "$CHECK" -eq 1 ]; then
     echo "make_base: CHECK PASS from $SOURCE_REF@$MAIN_SHA; base was not changed"
@@ -136,6 +141,10 @@ fi
   git commit -qm "base: sync to main@${MAIN_SHA}"
   echo "make_base: base -> $(git rev-parse --short HEAD) (from main@${MAIN_SHA})"
 )
+
+if [ "$CHECK" -eq 1 ]; then
+  exit 0
+fi
 
 cat <<EOF
 
