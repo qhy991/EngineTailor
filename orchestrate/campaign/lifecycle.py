@@ -144,6 +144,24 @@ def verify_substrate(repo: Path, commit: str) -> dict[str, str | int]:
             raise LifecycleError(
                 f"substrate receipt does not bind projection manifest {path}"
             )
+    # Old schema-v2 receipts had no presentation overlays. New receipts bind
+    # only the two reviewed guide/dependency copies, never generated runtime.
+    generated = receipt.get("generated_files", {})
+    allowed = {"README.md": "docs/SUBSTRATE.md",
+               "requirements.txt": "environments/requirements-substrate.txt"}
+    if not isinstance(generated, dict):
+        raise LifecycleError("substrate generated_files must be an object")
+    for path, entry in generated.items():
+        if (path not in allowed or not isinstance(entry, dict)
+                or entry.get("source_path") != allowed[path]
+                or not _COMMIT_RE.fullmatch(str(entry.get("blob", "")))):
+            raise LifecycleError("unreviewed substrate generated file")
+        source_blob = _git(repo, "rev-parse", f"{source_commit}:{allowed[path]}")
+        projected_blob = _git(repo, "rev-parse", f"{commit}:{path}")
+        if (source_blob.returncode or projected_blob.returncode
+                or source_blob.stdout.strip() != entry["blob"]
+                or projected_blob.stdout.strip() != entry["blob"]):
+            raise LifecycleError(f"substrate generated file does not match source: {path}")
     main_ancestry = _git(repo, "merge-base", "--is-ancestor", source_commit, "main")
     if main_ancestry.returncode != 0:
         raise LifecycleError("substrate source commit is not reachable from current main")

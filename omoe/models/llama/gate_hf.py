@@ -23,7 +23,7 @@ import torch
 from tokenizers import Tokenizer
 
 from omoe.models.llama.gate import AGREE_THRESHOLD, DEFAULT_REPO, _new_cache, chat_prompt
-from omoe.models.qwen3.loader import find_model_dir, load_qwen3 as load_hf
+from omoe.checkpoint import find_model_dir, load_safetensors_checkpoint as load_hf
 from omoe.models.llama.model import Llama
 
 

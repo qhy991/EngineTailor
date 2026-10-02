@@ -84,6 +84,15 @@ git worktree add ../ane-base-check base
 git worktree remove ../ane-base-check
 ```
 
+The projection retains the single Llama worked example and method tooling;
+other target implementations remain on `main`. Generation now runs structural
+smoke and `python -m omoe.substrate` in the actual projection before committing
+`base`. Review committed infrastructure changes with
+`bash scripts/make_base.sh --check --source-ref HEAD`, which never moves `base`.
+`ANE_PYTHON` selects the prepared interpreter. The two receipt-bound presentation
+copies are the substrate README and portable requirements; oracle, gates and
+runtime bytes remain source-identical. See [SUBSTRATE.md](SUBSTRATE.md).
+
 Then initialize the campaign. Target lifecycle policy and generic ecosystem
 intake are the defaults:
 

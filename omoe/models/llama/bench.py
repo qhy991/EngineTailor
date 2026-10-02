@@ -27,7 +27,7 @@ import time
 import torch
 
 from omoe.kv_cache import KVCache
-from omoe.models.qwen3.loader import find_model_dir, load_qwen3 as load_hf
+from omoe.checkpoint import find_model_dir, load_safetensors_checkpoint as load_hf
 from omoe.models.llama.model import Llama
 
 DEFAULT_REPO = "meta-llama/Llama-3.1-8B-Instruct"

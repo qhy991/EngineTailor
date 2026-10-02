@@ -36,7 +36,7 @@ import torch
 from tokenizers import Tokenizer
 
 from omoe.kv_cache import KVCache
-from omoe.models.qwen3.loader import find_model_dir, load_qwen3 as load_hf  # loader is model-agnostic
+from omoe.checkpoint import find_model_dir, load_safetensors_checkpoint as load_hf
 from omoe.models.llama.model import Llama
 
 AGREE_THRESHOLD = 0.98

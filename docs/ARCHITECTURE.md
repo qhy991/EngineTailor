@@ -152,11 +152,12 @@ unless it implements an established external ABI. Apply the deletion test:
 removing a shallow pass-through should reduce navigation, while removing a
 useful shared Module would duplicate substantial behavior.
 
-Existing cross-family imports are migration obligations, not patterns to copy:
-Llama loads Qwen3's loader and graph implementation, and the exporter includes
-those files in `_COMMON`. Extract or deliberately retain their actual closure
-before changing paths. Do not replace them with empty compatibility wrappers
-and call the engines isolated.
+Existing cross-family imports are migration obligations, not patterns to copy.
+Llama's gates and benchmark now directly use the identical shared checkpoint
+reader, and standalone graph mechanics live in `omoe.backends.decode_graph`.
+The exporter and legacy consumers retain their own explicit compatibility
+closure. Do not replace real dependencies with empty wrappers and call the
+engines isolated.
 
 ## 5. One selection, several execution shapes
 
@@ -229,10 +230,12 @@ chronology; `recipes/` keeps transferable mechanisms. Preserve historical paths
 and commands in archived evidence. Update live entrypoints, guard registrations,
 export profiles and projection manifests together during source migration.
 
-The current base exclusion rules still contain pre-package model paths. The
-locked inventory includes more families than the stated Llama-oriented starting
-substrate. That mismatch is tracked in the migration plan; this documentation
-change does not silently regenerate or narrow `base`.
+The base projection now excludes model families by the current package layout
+and retains one complete Llama path. The exact lock includes method tooling,
+its tests and the reusable recipe library. `omoe.substrate` exercises the
+portable eager selection with seeded weights; it does not qualify a hardware
+target. See [the substrate guide](SUBSTRATE.md). Projection checks run inside
+the narrowed checkout before updating `base`; existing campaign pins stay fixed.
 
 ## 8. When a target migration is done
 

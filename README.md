@@ -17,6 +17,11 @@ feeds the next experiment.*
 
 ## Quick start
 
+To start from the minimal complete substrate on a Mac or CPU workstation,
+read [the substrate guide](docs/SUBSTRATE.md). It retains one Llama example,
+the protected optimization method and reusable experience. `python -m
+omoe.substrate` runs the complete CPU path without downloading weights.
+
 Follow the [installation guide](docs/USER-GUIDE.md#getting-started) for your
 hardware, then check the installation:
 
