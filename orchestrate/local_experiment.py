@@ -268,12 +268,18 @@ def run(config: dict, output: Path, *, ablations: bool, snapshot: Path | None = 
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("inventory", "check", "run"))
+    parser.add_argument("action", choices=("inventory", "check", "run", "qa"))
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--ablations", action="store_true")
     parser.add_argument("--snapshot", type=Path, help="existing pinned HF snapshot directory; strictly offline")
     args = parser.parse_args(argv)
+    if args.action == "qa":
+        if args.ablations or args.config != DEFAULT_CONFIG:
+            parser.error("qa uses its fixed question suite and three explicit backends")
+        from orchestrate.local_qa import run as run_qa
+        output = args.output or ROOT / "tmp/qa" / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
+        return run_qa(output.resolve(), args.snapshot)
     if args.action == "inventory":
         print(json.dumps(inventory(), indent=2))
         return 0

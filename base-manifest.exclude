@@ -45,6 +45,7 @@ orchestrate/deployment_bootstrap.py
 orchestrate/export_engine.py
 orchestrate/reproduce_campaign.py
 orchestrate/local_experiment.py
+orchestrate/local_qa.py
 orchestrate/sglang_e2e_contract.py
 orchestrate/sglang_e2e_runner.py
 orchestrate/claude-subscription.sh

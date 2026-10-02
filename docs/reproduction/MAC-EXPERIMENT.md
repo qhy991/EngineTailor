@@ -51,6 +51,44 @@ The primary metric is median synchronized **decode ms/token**; the first token
 comes from prefill and is outside the decode timer. This does not claim TTFT,
 serving throughput, or full-request latency. Cold initialization is in the logs.
 
+## Real questions and semantic review
+
+```bash
+bash scripts/experiment_mac.sh --qa
+```
+
+This separate one-command check asks eight fixed Chinese Harry Potter questions
+from `targets/qwen3-06b-m4-bf16/harry-potter-qa.json`. The suite pins questions,
+source links and review rubrics before generation: four factual questions, one
+false premise, two questions about a supplied short summary, and one question
+whose answer is absent from the summary. The summaries are original test text,
+not excerpts from the books. All inference is offline.
+
+It runs the unchanged PyTorch/MPS reference, MLX `public`, and the BF16
+`cached-norm-rope-gate-up-compiled` variant in separate, sequential processes.
+Each question starts a fresh cache. All paths use the same non-thinking chat
+template, greedy selection and checkpoint EOS IDs, with a 160-token output cap.
+No synthetic text pads the questions; generation stops at EOS. A length stop
+is visible as truncation. These short natural prompts have their own scope and
+do not inherit numerical qualification from the fixed-shape performance suite.
+
+The fresh `tmp/qa/<timestamp>/` directory includes `ANSWERS.md`, `summary.json`,
+the exact suite and hash, full raw token IDs/text, stop reasons, teacher-forced
+diagnostics for each question, commands, logs, weights hash and environment.
+Exit zero means all answers were collected, **not** that they are semantically
+correct. The generated report leaves semantic review pending. A reviewer must
+evaluate every answer against the rubric, accept equivalent wording, and flag
+wrong added facts; record those judgments in a separate review without changing
+raw evidence. Character checks identify replacement/control characters only;
+they cannot detect hallucination or prove readable prose.
+
+Numerical agreement checks engine fidelity. Factual/grounded review checks
+answer quality. Both are needed: 99% token agreement is not 99% factual accuracy.
+Matching wrong answers across implementations suggest a shared model/prompt
+limitation, but do not alone rule out a shared implementation issue. Semantic
+success never overrides a failed numerical gate. Eight questions are a smoke
+suite, not a general benchmark or a speedup/qualification claim.
+
 ## Ablations and evidence
 
 ```bash

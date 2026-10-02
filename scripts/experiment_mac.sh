@@ -18,4 +18,9 @@ fi
 if [[ -z "${SDKROOT:-}" && -d /Library/Developer/CommandLineTools/SDKs/MacOSX15.4.sdk ]]; then
   export SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX15.4.sdk
 fi
-exec "$python" -m enginetailor experiment run "$@"
+action=run
+if [[ "${1:-}" == "--qa" ]]; then
+  action=qa
+  shift
+fi
+exec "$python" -m enginetailor experiment "$action" "$@"
