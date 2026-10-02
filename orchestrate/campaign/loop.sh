@@ -76,10 +76,17 @@ start_supervisor() {
     return
   fi
   local supervisor_env
+  local key
+  local forwarded=()
+  for key in ENGINETAILOR_PYTHON ENGINETAILOR_REQUIRE_VENDOR_CLOSURE ENGINETAILOR_SEMANTIC_REVIEW_REQUIRED ENGINETAILOR_SEMANTIC_BASELINE ENGINETAILOR_SEMANTIC_CANDIDATE_VARIANT ENGINETAILOR_SEMANTIC_REFERENCE SDKROOT HF_HUB_OFFLINE TRANSFORMERS_OFFLINE; do
+    if [ "${!key+x}" = x ]; then
+      forwarded+=(-e "$key=${!key}")
+    fi
+  done
   supervisor_visible=""
   if [ "${ENGINETAILOR_GPU_ALLOCATOR:-local}" = broker ]; then supervisor_visible="-1"; fi
   supervisor_env="unset ENGINETAILOR_MODEL_DIR ENGINETAILOR_MODEL_REPO ENGINETAILOR_CONDA_ENV CUDA_VISIBLE_DEVICES; export PYTHONNOUSERSITE=1 CUDA_VISIBLE_DEVICES=$(printf %q "$supervisor_visible") ENGINETAILOR_CAMPAIGN_GPUS=$(printf %q "${ENGINETAILOR_CAMPAIGN_GPUS:-}") ENGINETAILOR_GPU_BUSY_MEM_MIB=$(printf %q "${ENGINETAILOR_GPU_BUSY_MEM_MIB:-}") ENGINETAILOR_GPU_BUSY_UTIL_PCT=$(printf %q "${ENGINETAILOR_GPU_BUSY_UTIL_PCT:-}") ENGINETAILOR_GPU_ALLOCATOR=$(printf %q "${ENGINETAILOR_GPU_ALLOCATOR:-local}") ENGINETAILOR_GPU_RUN=$(printf %q "${ENGINETAILOR_GPU_RUN:-}") ENGINETAILOR_BROKER_SOCKET=$(printf %q "${ENGINETAILOR_BROKER_SOCKET:-}") ENGINETAILOR_BROKER_OWNER=$(printf %q "${ENGINETAILOR_BROKER_OWNER:-}");"
-  if ! tmux new-session -d -s "$SUPERVISOR_SESSION" -x 220 -y 50 -c "$REPO" \
+  if ! tmux new-session -d -s "$SUPERVISOR_SESSION" -x 220 -y 50 -c "$REPO" ${forwarded[@]+"${forwarded[@]}"} \
     "${supervisor_env} ${SHELL_SETUP} && exec ${SUPERVISOR_PYTHON} -m orchestrate.campaign.cli supervisor --name '$NAME'"; then
     echo "[campaign-loop] failed to start supervisor: $SUPERVISOR_SESSION" >&2
     return 1

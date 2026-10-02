@@ -19,6 +19,13 @@ if [[ -z "${SDKROOT:-}" && -d /Library/Developer/CommandLineTools/SDKs/MacOSX15.
   export SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX15.4.sdk
 fi
 action=run
+if [[ "${1:-}" == "--optimize" ]]; then
+  shift
+  export ENGINETAILOR_VENV="$(cd "$(dirname "$python")/.." && pwd)"
+  exec "$python" -m enginetailor reproduce run targets/qwen3-06b-m4-bf16/optimization.json \
+    --offline --detach --semantic-review \
+    --intake targets/qwen3-06b-m4-bf16/ecosystem/intake.json "$@"
+fi
 if [[ "${1:-}" == "--qa" ]]; then
   action=qa
   shift

@@ -4,6 +4,9 @@ This first target uses existing Qwen3-0.6B BF16 weights on Apple M4 with 16 GiB
 unified memory. It measures existing implementations; it does not launch a
 source-changing agent campaign or promote runtime source.
 
+For ongoing agent-driven source optimization in tmux, use
+[`bash scripts/optimize_mac.sh --model gpt-6.1-sol --effort xhigh`](MAC-OPTIMIZATION.md).
+
 From a clean, committed `main` checkout:
 
 ```bash

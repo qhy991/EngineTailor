@@ -201,7 +201,7 @@ SESSION_ENV=(
   -e "ENGINETAILOR_CONDA_ENV=$CONDA_ENV"
   -e "CUDA_VISIBLE_DEVICES=$MANAGER_VISIBLE"
 )
-for key in HTTP_PROXY HTTPS_PROXY ALL_PROXY http_proxy https_proxy all_proxy NO_PROXY no_proxy; do
+for key in ENGINETAILOR_PYTHON ENGINETAILOR_REQUIRE_VENDOR_CLOSURE ENGINETAILOR_SEMANTIC_REVIEW_REQUIRED ENGINETAILOR_SEMANTIC_BASELINE ENGINETAILOR_SEMANTIC_CANDIDATE_VARIANT ENGINETAILOR_SEMANTIC_REFERENCE SDKROOT HF_HUB_OFFLINE TRANSFORMERS_OFFLINE HTTP_PROXY HTTPS_PROXY ALL_PROXY http_proxy https_proxy all_proxy NO_PROXY no_proxy; do
   if [ "${!key+x}" = x ]; then
     SESSION_ENV+=(-e "$key=${!key}")
   fi
@@ -299,7 +299,7 @@ if [ "$MANAGER" = codex ]; then
       continue
     fi
     if printf '%s' "$pane" | grep -qiE 'OpenAI Codex|danger-full-access|YOLO mode'; then
-      if printf '%s' "$pane" | grep -qiE 'gpt-5\.|/model to change|ask codex' &&
+      if printf '%s' "$pane" | grep -qiE 'gpt-[0-9]|/model to change|ask codex' &&
         ! printf '%s' "$pane" | grep -qiE 'model:[[:space:]]+loading' &&
         ! printf '%s' "$pane" | grep -qiE 'Select Model and Effort|Select Reasoning Level'; then
         if ! printf '%s' "$pane" | grep -qiE 'Usage: codex|zsh:'; then

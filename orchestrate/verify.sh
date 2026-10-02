@@ -39,11 +39,7 @@ run_on_accelerator() {
     "$@"
     return
   fi
-  command -v flock >/dev/null 2>&1 || {
-    echo "ENGINETAILOR_ACCELERATOR_LOCK requires the 'flock' command" >&2
-    return 1
-  }
-  flock "$ACCELERATOR_LOCK" "$@"
+  "$PYTHON_BIN" "$REPO/orchestrate/lock_run.py" --lock "$ACCELERATOR_LOCK" -- "$@"
 }
 
 # Gate config resolution (precision, fp8 attribute, gate module, environment)
@@ -52,7 +48,7 @@ run_on_accelerator() {
 # keeps this script Bash-3.2-safe on macOS (no mapfile/readarray, no empty-array
 # expansion under `set -u`) and identical across Mac and GPU boxes. The Mac
 # accelerator (Metal) exclusivity is preserved by wrapping the runner in the
-# flock wrapper above via ENGINETAILOR_ACCELERATOR_LOCK.
+# portable POSIX lock runner above via ENGINETAILOR_ACCELERATOR_LOCK.
 
 echo "=== verify $SLUG (branch $BRANCH) ==="
 echo "--- 0/3 task contract integrity ---"
@@ -71,7 +67,27 @@ echo "--- 1/3 oracle guard ---"
 
 echo "--- 2/3 smoke (in worktree) ---"
 SMOKE_MODULE="$("$PYTHON_BIN" -c 'from pathlib import Path; import sys; from orchestrate.verify_config import resolve; print(resolve(Path(sys.argv[1])).get("smoke_module", "enginetailor.smoke"))' "$WT")"
-(cd "$WT" && "$PYTHON_BIN" -m "$SMOKE_MODULE" >/dev/null) && echo "smoke: PASS ($SMOKE_MODULE)"
+(cd "$WT" && "$PYTHON_BIN" -m "$SMOKE_MODULE" >/dev/null)
+echo "smoke: PASS ($SMOKE_MODULE)"
+
+if [ "${ENGINETAILOR_SEMANTIC_REVIEW_REQUIRED:-0}" = "1" ]; then
+  echo "--- semantic output comparison review ---"
+  SEMANTIC_BASELINE="${ENGINETAILOR_SEMANTIC_BASELINE:-$(cat "$WT/.task-base")}"
+  SEMANTIC_COMMAND=(
+    "$PYTHON_BIN" "$REPO/orchestrate/semantic_compare.py" --check-review
+    --candidate-worktree "$WT" --baseline "$SEMANTIC_BASELINE"
+    --baseline-variant public
+    --candidate-variant "${ENGINETAILOR_SEMANTIC_CANDIDATE_VARIANT:-public}"
+    --output "$WT/runs/$SLUG/semantic"
+  )
+  if [ -n "${ENGINETAILOR_MODEL_DIR:-}" ]; then
+    SEMANTIC_COMMAND+=(--snapshot "$ENGINETAILOR_MODEL_DIR")
+  fi
+  if [ -n "${ENGINETAILOR_SEMANTIC_REFERENCE:-}" ]; then
+    SEMANTIC_COMMAND+=(--reference "$ENGINETAILOR_SEMANTIC_REFERENCE")
+  fi
+  "${SEMANTIC_COMMAND[@]}"
+fi
 
 echo "--- 3/3 acceptance gate (in worktree) ---"
 run_on_accelerator "$PYTHON_BIN" "$REPO/orchestrate/acceptance_runner.py" "$WT"

@@ -565,6 +565,11 @@ def _prepare_dispatch_plan(
     }
     if model_dir:
         verify_env["ENGINETAILOR_MODEL_DIR"] = model_dir
+    for key in ("ENGINETAILOR_SEMANTIC_REVIEW_REQUIRED", "ENGINETAILOR_SEMANTIC_BASELINE",
+                "ENGINETAILOR_SEMANTIC_CANDIDATE_VARIANT", "ENGINETAILOR_SEMANTIC_REFERENCE",
+                "SDKROOT", "HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE"):
+        if env.get(key):
+            verify_env[key] = env[key]
     if model_repo:
         verify_env["ENGINETAILOR_MODEL_REPO"] = model_repo
     # Wall-OSS has target-specific source pins (Thor and B200 live at different

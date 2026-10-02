@@ -15,7 +15,7 @@ import shutil
 import subprocess
 import sys
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 
@@ -98,8 +98,9 @@ def load_target(path: Path) -> Target:
     if type(accelerator["index"]) is not int or accelerator["index"] < 0:
         raise ReproductionError("accelerator.index must be a nonnegative integer")
     lock = accelerator["lock"]
-    if not isinstance(lock, str) or not Path(lock).is_absolute() or "\n" in lock:
+    if not isinstance(lock, str) or not Path(lock).expanduser().is_absolute() or "\n" in lock:
         raise ReproductionError("accelerator.lock must be an absolute path")
+    lock = str(Path(lock).expanduser())
     required_budget = {"max_tasks", "max_wall_hours", "max_parallel_workers"}
     if not isinstance(budget, dict) or set(budget) != required_budget:
         raise ReproductionError("budget must contain max_tasks, max_wall_hours, max_parallel_workers")
@@ -149,7 +150,7 @@ def _venv_python() -> Path:
 
 def preflight(target: Target, *, require_main: bool) -> Path:
     python = _venv_python()
-    for command in ("git", "tmux", "codex", "flock"):
+    for command in ("git", "tmux", "codex"):
         if shutil.which(command) is None:
             raise ReproductionError(f"required command missing: {command}")
     philosophy = REPO / "docs" / "PHILOSOPHY.md"
@@ -161,6 +162,9 @@ def preflight(target: Target, *, require_main: bool) -> Path:
         branch = _run(["git", "branch", "--show-current"], capture=True).stdout.strip()
         if branch != "main":
             raise ReproductionError(f"campaign launch must run from the main checkout, found {branch}")
+        if _run(["git", "status", "--porcelain", "--untracked-files=normal", "--", ".",
+                 ":(exclude)campaigns", ":(exclude)runs"], capture=True).stdout.strip():
+            raise ReproductionError("commit reviewed source before starting a reproducible campaign")
     _run([str(python), "-c", "import torch, mlx.core, mlx_lm, huggingface_hub; "
           "assert torch.backends.mps.is_available(), 'PyTorch MPS unavailable'"], capture=True)
     hardware = json.loads(_run([str(python), "-c", "import json, mlx.core as mx; "
@@ -194,6 +198,14 @@ def preflight(target: Target, *, require_main: bool) -> Path:
 
 
 def resolve_model(target: Target, python: Path, *, offline: bool) -> Path:
+    explicit = os.environ.get("ENGINETAILOR_MODEL_DIR")
+    local = Path.home() / "Downloads/huggingface/hub" / ("models--" + target.repo_id.replace("/", "--")) / "snapshots" / target.revision
+    if explicit or local.is_dir():
+        env = dict(os.environ, ENGINETAILOR_MODEL_DIR=explicit or str(local))
+        script = ("from enginetailor.models.mlx.snapshot import resolve_snapshot; "
+                  f"print(resolve_snapshot({target.repo_id!r}, {target.revision!r}).path)")
+        result = _run([str(python), "-c", script], env=env, capture=True)
+        return Path(result.stdout.strip().splitlines()[-1]).resolve()
     script = (
         "from huggingface_hub import snapshot_download; "
         "print(snapshot_download(repo_id=" + repr(target.repo_id) + ", revision=" + repr(target.revision) +
@@ -300,7 +312,9 @@ def _wait_for_manager(target: Target, *, created_after_ms: int) -> None:
     )
 
 
-def run_campaign(target: Target, *, offline: bool, detach: bool, interval: int) -> int:
+def run_campaign(target: Target, *, offline: bool, detach: bool, interval: int,
+                 model: str = "gpt-6.1-sol", effort: str = "xhigh",
+                 intake: Path | None = None, semantic_review: bool = False) -> int:
     existing = _state_path(target).exists()
     if existing:
         _verify_resume(target)  # Reject changed target facts before model work.
@@ -310,6 +324,7 @@ def run_campaign(target: Target, *, offline: bool, detach: bool, interval: int) 
             return 0 if state["status"] in {"complete", "complete_with_skips", "done"} else 1
     python = preflight(target, require_main=True)
     model_path = resolve_model(target, python, offline=offline)
+    Path(target.lock).parent.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ)
     env.update({
         "ENGINETAILOR_MANAGER": "codex",
@@ -319,6 +334,17 @@ def run_campaign(target: Target, *, offline: bool, detach: bool, interval: int) 
         "ENGINETAILOR_ACCELERATOR_LOCK": target.lock,
         "ENGINETAILOR_VENV": str(python.parent.parent),
         "ENGINETAILOR_PYTHON": str(python),
+        "ENGINETAILOR_MANAGER_MODEL": model,
+        "ENGINETAILOR_MANAGER_EFFORT": effort,
+        "ENGINETAILOR_CAMPAIGN_WORKER_MODEL": model,
+        "ENGINETAILOR_CAMPAIGN_WORKER_EFFORT": effort,
+        "ENGINETAILOR_CAMPAIGN_SUPERVISOR_PYTHON": str(python),
+        "ENGINETAILOR_REQUIRE_VENDOR_CLOSURE": "0",  # explicit Metal target
+        "ENGINETAILOR_CODEX_FAST": "0",
+        "ENGINETAILOR_SEMANTIC_REVIEW_REQUIRED": "1" if semantic_review else "0",
+        "ENGINETAILOR_SEMANTIC_CANDIDATE_VARIANT": "fusion",
+        "HF_HUB_OFFLINE": "1" if offline else "0",
+        "TRANSFORMERS_OFFLINE": "1" if offline else "0",
     })
     _run([str(python), "-m", "enginetailor.smoke"], env=env)
     if not existing:
@@ -329,14 +355,46 @@ def run_campaign(target: Target, *, offline: bool, detach: bool, interval: int) 
         target_source = _run(["git", "rev-parse", "main"], capture=True).stdout.strip()
         if not re.fullmatch(r"[0-9a-f]{40}", target_source):
             raise ReproductionError("cannot pin the existing target source commit")
-        _run([str(python), "-m", "orchestrate.campaign.cli", "init",
+        init = [str(python), "-m", "orchestrate.campaign.cli", "init",
               "--name", target.name, "--target-id", target.target_id,
               "--objective", str(target.objective.relative_to(REPO)),
               "--existing-target-ref", target_source,
               "--max-tasks", str(target.budget["max_tasks"]),
               "--max-wall-hours", str(target.budget["max_wall_hours"]),
-              "--max-parallel-workers", str(target.budget["max_parallel_workers"])], env=env)
+              "--max-parallel-workers", str(target.budget["max_parallel_workers"])]
+        if intake is not None:
+            init += ["--optimization-intake", str(intake)]
+        _run(init, env=env)
         _write_receipt(target)
+    state = _load_state(target)
+    env["ENGINETAILOR_SEMANTIC_BASELINE"] = state.get("substrate_commit", "")
+    launch = {"agent": "codex", "model": model, "effort": effort, "semantic_review": semantic_review,
+              "semantic_baseline": env["ENGINETAILOR_SEMANTIC_BASELINE"],
+              "candidate_variant": "fusion", "offline": offline,
+              "snapshot": str(model_path), "budget": target.budget}
+    launch_path = _state_path(target).parent / "launch.json"
+    if launch_path.exists() and json.loads(launch_path.read_text()) != launch:
+        raise ReproductionError("launch settings changed; use a new --name for a different experiment")
+    if not launch_path.exists():
+        launch_path.parent.mkdir(parents=True, exist_ok=True)
+        launch_path.write_text(json.dumps(launch, indent=2) + "\n")
+    if semantic_review:
+        reference = _state_path(target).parent / "original-output"
+        if not reference.exists():
+            prepare_env = dict(env)
+            prepare_env.pop("ENGINETAILOR_SEMANTIC_REFERENCE", None)
+            _run([str(python), "-m", "orchestrate.semantic_compare", "--prepare-reference",
+                  "--candidate-worktree", str(REPO),
+                  "--baseline", env["ENGINETAILOR_SEMANTIC_BASELINE"],
+                  "--baseline-variant", "public", "--snapshot", str(model_path),
+                  "--output", str(reference)], env=prepare_env)
+        try:
+            reference_receipt = json.loads((reference / "receipt.json").read_text())
+        except (OSError, ValueError) as exc:
+            raise ReproductionError(f"original output corpus is incomplete: {reference}") from exc
+        if reference_receipt.get("status") != "completed":
+            raise ReproductionError(f"original output corpus was not completed: {reference}")
+        env["ENGINETAILOR_SEMANTIC_REFERENCE"] = str(reference)
     loop = f"enginetailor-loop-{target.name.replace('.', '_')}"
     prior_loop = _session_exists(loop)
     started_after_ms = 0 if prior_loop else time.time_ns() // 1_000_000 - 2000
@@ -367,9 +425,37 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--offline", action="store_true", help="use only a cached model snapshot")
     parser.add_argument("--detach", action="store_true", help="return after launching the campaign")
     parser.add_argument("--poll-seconds", type=int, default=30)
+    parser.add_argument("--agent", choices=("codex",), default="codex", help="campaign manager and worker agent")
+    parser.add_argument("--model", default="gpt-6.1-sol", help="Codex model for manager and every worker")
+    parser.add_argument("--effort", choices=("low", "medium", "high", "xhigh", "max", "ultra"), default="xhigh")
+    parser.add_argument("--name", help="distinct campaign name; use for independent ablations")
+    parser.add_argument("--max-tasks", type=int)
+    parser.add_argument("--max-hours", type=float)
+    parser.add_argument("--snapshot", type=Path, help="existing pinned checkpoint; no weight download")
+    parser.add_argument("--intake", type=Path, help="reviewed generic optimization intake")
+    parser.add_argument("--semantic-review", action="store_true", help="require original/candidate output review each task")
     args = parser.parse_args(argv)
     try:
         target = load_target(args.config)
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", args.model):
+            raise ReproductionError("invalid Codex model identifier")
+        if args.name:
+            if not NAME_RE.fullmatch(args.name) or ".." in args.name:
+                raise ReproductionError("invalid campaign name")
+            target = replace(target, name=args.name)
+        budget = dict(target.budget)
+        if args.max_tasks is not None:
+            if args.max_tasks < budget["max_parallel_workers"]:
+                raise ReproductionError("max-tasks must cover at least one worker wave")
+            budget["max_tasks"] = args.max_tasks
+        if args.max_hours is not None:
+            import math
+            if not math.isfinite(args.max_hours) or args.max_hours <= 0:
+                raise ReproductionError("max-hours must be finite and positive")
+            budget["max_wall_hours"] = args.max_hours
+        target = replace(target, budget=budget)
+        if args.snapshot:
+            os.environ["ENGINETAILOR_MODEL_DIR"] = str(args.snapshot.expanduser().resolve())
         if args.action == "status":
             _report(target, _load_state(target))
             return 0
@@ -380,7 +466,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.poll_seconds < 1:
             raise ReproductionError("--poll-seconds must be positive")
         return run_campaign(target, offline=args.offline, detach=args.detach,
-                            interval=args.poll_seconds)
+                            interval=args.poll_seconds, model=args.model, effort=args.effort,
+                            intake=args.intake, semantic_review=args.semantic_review)
     except (ReproductionError, KeyboardInterrupt) as exc:
         print(f"reproduction: {exc or 'interrupted; campaign remains running'}", file=sys.stderr)
         return 1

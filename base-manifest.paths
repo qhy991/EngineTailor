@@ -119,6 +119,7 @@ orchestrate/ecosystem_snapshot.py
 orchestrate/external_evidence.py
 orchestrate/gate_registry.py
 orchestrate/guard.py
+orchestrate/lock_run.py
 orchestrate/optimization_intake.py
 orchestrate/spawn.sh
 orchestrate/task_contract.py
@@ -252,8 +253,10 @@ tests/test_campaign_broker_mode.py
 tests/test_campaign_control_plane.py
 tests/test_campaign_ecosystem.py
 tests/test_campaign_events.py
+tests/test_campaign_existing_target_promotion.py
 tests/test_campaign_goal_liveness.py
 tests/test_campaign_iteration.py
+tests/test_campaign_lock_run.py
 tests/test_campaign_memory_hook.py
 tests/test_campaign_merge_hardening.py
 tests/test_campaign_multi_gpu.py

@@ -270,17 +270,32 @@ printf '%s\n' "$DIRECTIVE" > "$WT/.worker-prompt.txt"
 printf '%s\n' "$GOAL_TEXT" > "$WT/.worker-goal.txt"
 
 tmux kill-session -t "$SESSION" 2>/dev/null || true
+# A resident tmux server can carry an older shell environment. Pass target
+# controls as separate arguments so paths and values never become shell code.
+SESSION_ENV=(
+  -e "SDKROOT=${SDKROOT:-}"
+  -e "HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-}"
+  -e "TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-}"
+  -e "ENGINETAILOR_PYTHON=${ENGINETAILOR_PYTHON:-$(command -v python3)}"
+  -e "ENGINETAILOR_ACCELERATOR_LOCK=${ENGINETAILOR_ACCELERATOR_LOCK:-}"
+  -e "ENGINETAILOR_SEMANTIC_REVIEW_REQUIRED=${ENGINETAILOR_SEMANTIC_REVIEW_REQUIRED:-0}"
+  -e "ENGINETAILOR_SEMANTIC_BASELINE=${ENGINETAILOR_SEMANTIC_BASELINE:-}"
+  -e "ENGINETAILOR_SEMANTIC_REFERENCE=${ENGINETAILOR_SEMANTIC_REFERENCE:-}"
+  -e "ENGINETAILOR_SEMANTIC_CANDIDATE_VARIANT=${ENGINETAILOR_SEMANTIC_CANDIDATE_VARIANT:-public}"
+)
 if [ -n "$GPU_LOCKS" ]; then
   IFS=':' read -r -a GPU_LOCK_ARRAY <<< "$GPU_LOCKS"
-  GPU_LOCK_COMMAND=(bash -l)
-  for ((lock_index=${#GPU_LOCK_ARRAY[@]}-1; lock_index>=0; lock_index--)); do
+  GPU_LOCK_COMMAND=("${ENGINETAILOR_PYTHON:-python3}" "$REPO/orchestrate/lock_run.py")
+  for ((lock_index=0; lock_index<${#GPU_LOCK_ARRAY[@]}; lock_index++)); do
     [ -n "${GPU_LOCK_ARRAY[$lock_index]}" ] || continue
-    GPU_LOCK_COMMAND=(flock "${GPU_LOCK_ARRAY[$lock_index]}" "${GPU_LOCK_COMMAND[@]}")
+    GPU_LOCK_COMMAND+=(--lock "${GPU_LOCK_ARRAY[$lock_index]}")
   done
+  GPU_LOCK_COMMAND+=(-- bash -l)
   tmux new-session -d -s "$SESSION" -x 220 -y 50 -c "$WT" \
+    "${SESSION_ENV[@]}" \
     "${GPU_LOCK_COMMAND[@]}"
 else
-  tmux new-session -d -s "$SESSION" -x 220 -y 50 -c "$WT"
+  tmux new-session -d -s "$SESSION" -x 220 -y 50 -c "$WT" "${SESSION_ENV[@]}"
 fi
 
 # Shell env before TUI
@@ -326,7 +341,7 @@ if [[ "$WORKER" == "codex" ]]; then
       continue
     fi
     # Interactive TUI markers (must NOT still be a bare zsh prompt only)
-    if printf '%s' "$pane" | grep -qiE 'gpt-5\.|OpenAI Codex|/goal|ask codex|sandbox:|danger-full-access|ctrl\+c' &&
+    if printf '%s' "$pane" | grep -qiE 'gpt-[0-9]|OpenAI Codex|/goal|ask codex|sandbox:|danger-full-access|ctrl\+c' &&
       ! printf '%s' "$pane" | grep -qiE 'model:[[:space:]]+loading'; then
       # Ensure we are not still looking at a failed shell command line
       if ! printf '%s' "$pane" | grep -qiE 'Usage: codex|zsh:'; then

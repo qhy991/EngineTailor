@@ -102,6 +102,7 @@ WHOLE_FILE_PATTERNS = (
     # Judge inputs / fixtures — editing these moves the acceptance bar.
     "enginetailor/testdata/**",
     "tests/fixtures/**",
+    "targets/qwen3-06b-m4-bf16/optimization-qa.json",
     "tests/test_gate*.py",
     "tests/test_perf_metrics.py",
 )

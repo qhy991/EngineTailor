@@ -109,8 +109,10 @@ python -m enginetailor campaign dispatch-many --name <name> \
   preflight is all-or-nothing; spawn failures are isolated and returned
   together. Do not use it for tasks where B consumes A's result.
 - Parallel workers normally require distinct physical accelerator leases. On
-  a single Metal device, set one shared `ENGINETAILOR_ACCELERATOR_LOCK`, and prefix
-  every TASK benchmark/gate command with `flock <that-path>`. Workers may code
+  a single Metal device, set one shared `ENGINETAILOR_ACCELERATOR_LOCK`, and use
+  `python -m orchestrate.lock_run --lock <that-path> -- <command>` for manual
+  model runs. Keep the TASK's gate command in the registered syntax; independent
+  verification wraps it automatically. Workers may code
   concurrently, while measurements serialize; independent supervisor gates
   inherit the same lock automatically.
 - When `ENGINETAILOR_GPU_ALLOCATOR=broker`, the campaign's `0` is a logical worker

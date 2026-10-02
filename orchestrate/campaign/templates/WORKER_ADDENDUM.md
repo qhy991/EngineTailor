@@ -37,6 +37,21 @@ snapshot/intake revision.
 
 ### Verdict classes (put one in RESULT front-matter)
 
+When `ENGINETAILOR_SEMANTIC_REVIEW_REQUIRED=1`, every terminal candidate must
+also retain an original-versus-candidate output review. After committing the
+candidate, run the trusted semantic comparison entry documented in
+`docs/reproduction/MAC-SEMANTIC-COMPARE.md`, using
+`ENGINETAILOR_SEMANTIC_BASELINE` as the frozen original, `public` as its variant,
+and `ENGINETAILOR_SEMANTIC_CANDIDATE_VARIANT` as the candidate variant. Store
+evidence under `runs/<slug>/semantic/`. Read every answer pair and complete the
+generated `review.json`: unchanged factual mistakes in the original are not
+optimization regressions; changes in meaning, dropped material, new nonsense
+or truncation require explanation and fail unless resolved. An uncertain pair
+blocks acceptance. Quote differences and your reasoning in RESULT.md. Rerun
+after any further source commit; stale evidence is rejected. The supervisor
+checks the evidence binding and review completion before the unchanged numeric
+gate; the review is the agent's judgment, not an independent semantic oracle.
+
 - **WIN** — measured e2e clears the win bar on the default path. Requires a
   same-session paired A/B and `GATE PASS`. Set `default_on: true`,
   `win_bar_met: true`.

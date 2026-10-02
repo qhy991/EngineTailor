@@ -3,9 +3,9 @@
 Experiment WINs accumulate on the campaign integration branch. Promotion is a
 separate authority boundary: it requires a read-only final qualification task
 whose independently verified base is exactly the current integration tip.
-Only the delta after the pinned minimal substrate is applied to ``main``; the
-projection deletions that make ``base`` small can therefore never replay onto
-the canonical integration branch.
+Only the delta after the pinned substrate or existing target is applied to
+``main``; the projection deletions that make ``base`` small can therefore never
+replay onto the canonical integration branch.
 """
 
 from __future__ import annotations
@@ -135,8 +135,13 @@ def validate(state: Any, qualification_slug: str, *, repo: Path) -> dict[str, An
         raise PromotionError(
             "integration lane contains control/evidence paths: " + ", ".join(blocked[:8])
         )
-    receipt = lifecycle.verify_substrate(repo, state.substrate_commit)
-    origin = str(receipt["source_commit"])
+    if str(getattr(state, "substrate_kind", "projection")) == "existing_target":
+        # _integration_head validated this exact seed's reachability from main.
+        # Existing targets already contain main source, not projection deletions.
+        origin = state.substrate_commit
+    else:
+        receipt = lifecycle.verify_substrate(repo, state.substrate_commit)
+        origin = str(receipt["source_commit"])
     main_changes = _git(
         repo,
         "diff",
