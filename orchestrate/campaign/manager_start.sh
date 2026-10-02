@@ -19,6 +19,7 @@
 #   ENGINETAILOR_MANAGER_EFFORT=...         codex default: ultra
 #                                  claude default: xhigh
 #   ENGINETAILOR_MANAGER_SERVICE_TIER=...   Codex service tier override, e.g. standard
+#   ENGINETAILOR_CODEX_BIN=...              exact executable path; default: codex
 #
 # Worker backends (dispatched by the manager; independent of ENGINETAILOR_MANAGER):
 #   ENGINETAILOR_CAMPAIGN_WORKER=codex|claude   (default: same as ENGINETAILOR_MANAGER)
@@ -61,6 +62,7 @@ STATE="$CDIR/campaign_state.json"
 MANAGER_TMPL="$REPO/orchestrate/campaign/templates/MANAGER.md"
 
 MANAGER="${ENGINETAILOR_MANAGER:-codex}"
+CODEX_BIN="${ENGINETAILOR_CODEX_BIN:-codex}"
 case "$MANAGER" in
   codex|claude) ;;
   *) echo "ENGINETAILOR_MANAGER must be 'codex' or 'claude' (got: $MANAGER)" >&2; exit 1 ;;
@@ -181,6 +183,7 @@ SESSION_ENV=(
   -e "ENGINETAILOR_CAMPAIGN_WORKER_MODEL=$WORKER_MODEL"
   -e "ENGINETAILOR_CAMPAIGN_WORKER_EFFORT=$WORKER_EFFORT"
   -e "ENGINETAILOR_CODEX_FAST=$CODEX_FAST"
+  -e "ENGINETAILOR_CODEX_BIN=$CODEX_BIN"
   -e "ENGINETAILOR_REQUIRE_CODEX_GOAL=$REQUIRE_CODEX_GOAL"
   -e "ENGINETAILOR_VENV=$VENV"
   -e "ENGINETAILOR_ACCELERATOR_LOCK=$ACCELERATOR_LOCK"
@@ -255,7 +258,9 @@ $manager_shell_ready || {
 
 if [ "$MANAGER" = codex ]; then
   # --yolo alone (do NOT also pass --dangerously-bypass-approvals-and-sandbox)
-  tmux send-keys -t "$SESSION" "codex --yolo -m ${MANAGER_MODEL} -c model_reasoning_effort=\"${MANAGER_EFFORT}\"${CODEX_FAST_CONFIG}" Enter
+  CODEX_COMMAND_ARGS=("$CODEX_BIN" --yolo -m "$MANAGER_MODEL" -c "model_reasoning_effort=\"$MANAGER_EFFORT\"")
+  printf -v CODEX_COMMAND '%q ' "${CODEX_COMMAND_ARGS[@]}"
+  tmux send-keys -t "$SESSION" "${CODEX_COMMAND}${CODEX_FAST_CONFIG}" Enter
   ready=false
   for _ in $(seq 1 90); do
     sleep 2

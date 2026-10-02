@@ -82,3 +82,35 @@ def test_preflight_accepts_uv_indented_lock_comments():
          mock.patch.object(Path, "read_text", return_value="# generated\nexample==1.0\n    # via dependency\n"), \
          mock.patch("sys.argv", ["-c", "fake.lock"]):
         exec(lock_script)
+
+
+def test_created_goal_without_inference_is_not_live(tmp_path):
+    import sqlite3
+    from orchestrate.codex_goal_state import goal_was_created
+    database = tmp_path / "goals.sqlite"
+    with sqlite3.connect(database) as connection:
+        connection.execute("CREATE TABLE thread_goals (objective TEXT, created_at_ms INTEGER, status TEXT, tokens_used INTEGER)")
+        connection.execute("INSERT INTO thread_goals VALUES ('target', 100, 'active', 0)")
+    args = dict(database=database, objective="target", created_after_ms=100, require_activity=True)
+    assert not goal_was_created(**args)
+    with sqlite3.connect(database) as connection:
+        connection.execute("UPDATE thread_goals SET tokens_used=200")
+    assert goal_was_created(**args)
+    with sqlite3.connect(database) as connection:
+        connection.execute("UPDATE thread_goals SET status='paused'")
+    assert not goal_was_created(**args)
+
+
+def test_desktop_cli_selected_and_explicit_binary_respected(tmp_path, monkeypatch):
+    desktop = tmp_path / "Desktop App" / "codex"
+    desktop.parent.mkdir()
+    desktop.write_text("#!/bin/sh\nexit 0\n")
+    desktop.chmod(0o755)
+    monkeypatch.delenv("ENGINETAILOR_CODEX_BIN", raising=False)
+    monkeypatch.setattr(repro, "DESKTOP_CODEX", desktop)
+    assert repro._codex_binary() == desktop
+    explicit = tmp_path / "other-codex"
+    explicit.write_bytes(desktop.read_bytes())
+    explicit.chmod(0o755)
+    monkeypatch.setenv("ENGINETAILOR_CODEX_BIN", str(explicit))
+    assert repro._codex_binary() == explicit

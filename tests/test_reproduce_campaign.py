@@ -44,6 +44,7 @@ class ReproductionBoundaryTests(unittest.TestCase):
                 return subprocess.CompletedProcess(argv, 0, source + "\n", "")
 
             with mock.patch.object(repro, "preflight", return_value=Path("/pinned/venv/bin/python")), \
+                 mock.patch.object(repro, "_codex_binary", return_value=Path("/pinned/bin/codex")), \
                  mock.patch.object(repro, "resolve_model", return_value=root / "snapshot"), \
                  mock.patch.object(repro, "_run", side_effect=run) as command, \
                  mock.patch.object(repro, "_write_receipt"), \
@@ -168,10 +169,11 @@ class ReproductionBoundaryTests(unittest.TestCase):
             codex_home = root / "codex-home"
             codex_home.mkdir()
             with sqlite3.connect(codex_home / "goals_1.sqlite") as connection:
-                connection.execute("CREATE TABLE thread_goals (objective TEXT, created_at_ms INTEGER, status TEXT)")
-                connection.execute("INSERT INTO thread_goals VALUES (?, ?, ?)", (objective, 100, "active"))
+                connection.execute("CREATE TABLE thread_goals (objective TEXT, created_at_ms INTEGER, status TEXT, tokens_used INTEGER)")
+                connection.execute("INSERT INTO thread_goals VALUES (?, ?, ?, ?)", (objective, 100, "active", 10))
             with mock.patch.dict("os.environ", {"CODEX_HOME": str(codex_home)}), \
-                 mock.patch.object(repro, "_session_exists", return_value=True):
+                 mock.patch.object(repro, "_session_exists", return_value=True), \
+                 mock.patch.object(repro.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, "", "")):
                 repro._wait_for_manager(target, created_after_ms=100)
             with mock.patch.object(repro, "_session_exists", return_value=False):
                 with self.assertRaisesRegex(repro.ReproductionError, "loop exited"):

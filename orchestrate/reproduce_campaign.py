@@ -22,6 +22,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 TERMINAL = {"complete", "complete_with_skips", "stopped_incomplete", "escalated", "done"}
 NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\Z")
+DESKTOP_CODEX = Path("/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex")
 
 
 class ReproductionError(RuntimeError):
@@ -286,8 +287,19 @@ def _session_exists(name: str) -> bool:
                           stderr=subprocess.DEVNULL).returncode == 0
 
 
+def _codex_binary() -> Path:
+    explicit = os.environ.get("ENGINETAILOR_CODEX_BIN")
+    selected = explicit or (str(DESKTOP_CODEX) if DESKTOP_CODEX.is_file() else shutil.which("codex"))
+    if not selected:
+        raise ReproductionError("Codex CLI not found; set --codex-bin")
+    path = Path(selected).expanduser().absolute()
+    if not path.is_file() or not os.access(path, os.X_OK):
+        raise ReproductionError(f"Codex CLI is not executable: {path}")
+    return path
+
+
 def _wait_for_manager(target: Target, *, created_after_ms: int) -> None:
-    """Prove the manager has a tracked goal before advertising a live campaign."""
+    """Require a tracked active goal with model usage, not only a created TUI."""
     from orchestrate.codex_goal_state import goal_was_created
 
     loop = f"enginetailor-loop-{target.name.replace('.', '_')}"
@@ -301,10 +313,14 @@ def _wait_for_manager(target: Target, *, created_after_ms: int) -> None:
         if not _session_exists(loop):
             raise ReproductionError(f"campaign loop exited before manager goal was observed: {loop}")
         if all(_session_exists(name) for name in (manager, supervisor)) and goal_file.is_file():
+            pane = subprocess.run(["tmux", "capture-pane", "-pt", manager], text=True,
+                                  capture_output=True).stdout
+            if "invalid_request_error" in pane or "Goal stalled" in pane:
+                raise ReproductionError(f"manager inference failed; inspect tmux session {manager}")
             objective = goal_file.read_text(encoding="utf-8").rstrip("\n")
             if goal_was_created(database=database, objective=objective,
-                                created_after_ms=created_after_ms):
-                print(f"tracked manager goal observed: {manager}")
+                                created_after_ms=created_after_ms, require_activity=True):
+                print(f"active manager goal with model activity observed: {manager}")
                 return
         time.sleep(2)
     raise ReproductionError(
@@ -323,11 +339,14 @@ def run_campaign(target: Target, *, offline: bool, detach: bool, interval: int,
             _report(target, state)
             return 0 if state["status"] in {"complete", "complete_with_skips", "done"} else 1
     python = preflight(target, require_main=True)
+    codex_binary = _codex_binary()
+    codex_version = _run([str(codex_binary), "--version"], capture=True).stdout.strip()
     model_path = resolve_model(target, python, offline=offline)
     Path(target.lock).parent.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ)
     env.update({
         "ENGINETAILOR_MANAGER": "codex",
+        "ENGINETAILOR_CODEX_BIN": str(codex_binary),
         "ENGINETAILOR_CAMPAIGN_WORKER": "codex",
         "ENGINETAILOR_MODEL_DIR": str(model_path),
         "ENGINETAILOR_CAMPAIGN_GPUS": str(target.gpu_index),
@@ -378,6 +397,9 @@ def run_campaign(target: Target, *, offline: bool, detach: bool, interval: int,
     if not launch_path.exists():
         launch_path.parent.mkdir(parents=True, exist_ok=True)
         launch_path.write_text(json.dumps(launch, indent=2) + "\n")
+    with (launch_path.parent / "agent-runtime.jsonl").open("a") as runtime_log:
+        runtime_log.write(json.dumps({"started_at_unix": time.time(), "codex_binary": str(codex_binary),
+                                      "codex_version": codex_version, "model": model, "effort": effort}) + "\n")
     if semantic_review:
         reference = _state_path(target).parent / "original-output"
         if not reference.exists():
@@ -426,6 +448,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--detach", action="store_true", help="return after launching the campaign")
     parser.add_argument("--poll-seconds", type=int, default=30)
     parser.add_argument("--agent", choices=("codex",), default="codex", help="campaign manager and worker agent")
+    parser.add_argument("--codex-bin", type=Path, help="exact Codex executable; defaults to desktop-bundled CLI when installed")
     parser.add_argument("--model", default="gpt-6.1-sol", help="Codex model for manager and every worker")
     parser.add_argument("--effort", choices=("low", "medium", "high", "xhigh", "max", "ultra"), default="xhigh")
     parser.add_argument("--name", help="distinct campaign name; use for independent ablations")
@@ -456,6 +479,8 @@ def main(argv: list[str] | None = None) -> int:
         target = replace(target, budget=budget)
         if args.snapshot:
             os.environ["ENGINETAILOR_MODEL_DIR"] = str(args.snapshot.expanduser().resolve())
+        if args.codex_bin:
+            os.environ["ENGINETAILOR_CODEX_BIN"] = str(args.codex_bin.expanduser().absolute())
         if args.action == "status":
             _report(target, _load_state(target))
             return 0

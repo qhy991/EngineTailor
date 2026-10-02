@@ -24,6 +24,7 @@ def goal_was_created(
     database: Path,
     objective: str,
     created_after_ms: int,
+    require_activity: bool = False,
 ) -> bool:
     """Return whether the durable store has this exact newly-created goal."""
 
@@ -36,9 +37,10 @@ def goal_was_created(
             timeout=1.0,
         )
         try:
+            columns = "status, tokens_used" if require_activity else "status"
             row = connection.execute(
-                """
-                SELECT status
+                f"""
+                SELECT {columns}
                 FROM thread_goals
                 WHERE objective = ? AND created_at_ms >= ?
                 ORDER BY created_at_ms DESC
@@ -50,6 +52,8 @@ def goal_was_created(
             connection.close()
     except (OSError, sqlite3.Error):
         return False
+    if require_activity:
+        return row is not None and row[0] == "active" and row[1] > 0
     return row is not None and row[0] in TRACKED_STATUSES
 
 

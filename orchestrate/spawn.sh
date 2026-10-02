@@ -20,6 +20,7 @@
 #   ENGINETAILOR_EFFORT=...              alias for ENGINETAILOR_REASONING_EFFORT
 #   ENGINETAILOR_CODEX_FAST=1            start Codex with the Fast service tier and
 #                               issue `/fast on` before the worker goal
+#   ENGINETAILOR_CODEX_BIN=...          exact executable path; default: codex
 #
 # Python environment:
 #   ENGINETAILOR_VENV=/absolute/path/to/.venv
@@ -42,6 +43,7 @@ SLUG="${1:?usage: spawn.sh <slug> [task-file]}"
 }
 TASKFILE="${2:-tasks/TEMPLATE.md}"
 WORKER="${ENGINETAILOR_WORKER:-codex}"
+CODEX_BIN="${ENGINETAILOR_CODEX_BIN:-codex}"
 case "$WORKER" in
   codex|claude) ;;
   *) echo "ENGINETAILOR_WORKER must be 'codex' or 'claude' (got: $WORKER)" >&2; exit 1 ;;
@@ -273,6 +275,7 @@ tmux kill-session -t "$SESSION" 2>/dev/null || true
 # A resident tmux server can carry an older shell environment. Pass target
 # controls as separate arguments so paths and values never become shell code.
 SESSION_ENV=(
+  -e "ENGINETAILOR_CODEX_BIN=$CODEX_BIN"
   -e "SDKROOT=${SDKROOT:-}"
   -e "HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-}"
   -e "TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-}"
@@ -318,7 +321,9 @@ $shell_ready || { echo "worker shell not ready (no SHELL_READY); attach: tmux at
 
 if [[ "$WORKER" == "codex" ]]; then
   # --yolo alone (do NOT also pass --dangerously-bypass-approvals-and-sandbox)
-  tmux send-keys -t "$SESSION" "codex --yolo -m ${MODEL} -c model_reasoning_effort=\"${EFFORT}\"${CODEX_FAST_CONFIG}" Enter
+  CODEX_COMMAND_ARGS=("$CODEX_BIN" --yolo -m "$MODEL" -c "model_reasoning_effort=\"$EFFORT\"")
+  printf -v CODEX_COMMAND '%q ' "${CODEX_COMMAND_ARGS[@]}"
+  tmux send-keys -t "$SESSION" "${CODEX_COMMAND}${CODEX_FAST_CONFIG}" Enter
 
   ready=false
   for _ in $(seq 1 90); do
