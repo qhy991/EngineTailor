@@ -10,6 +10,7 @@ effect:      synchronized decode 16.438178 -> 15.400977 ms/token (-6.310%) insid
 evidence:    GATE PASS, teacher-forced 126/128 = 98.438% and sequential B=4 63/64 = 98.438% both unchanged from the accepted default; negative control convicted 0/128 and 0/64; numbers in runs/qwen3-06b-m1pro-mlx-relaxed-exploratory/
 source:      runs/qwen3-06b-m1pro-mlx-relaxed-exploratory
 date:        2026-07-24
+transfer:    Qwen3-0.6B / Apple M4 / BF16 (2026-10-02), runs/m4-compile-parity-seams: existing per-instance table/weight memoization retained under compiled-seam reuse with unchanged 220/222 gate and 16 frozen answers; memoization was already in the dispatch baseline, so no additional memoization speedup is claimed
 model-scope: dense-transformer, gqa
 preconditions: a cross-backend parity seam replaced a fused vendor kernel with explicit ops, the decode step is host-dispatch bound (measure the schedule/build share first), and the recomputed quantity depends only on position and weights
 failure-modes: memoizing a quantity that depends on activations; growing the table per step instead of per bucket, which trades recompute for reallocation; claiming the win on a product path that never installs the seam

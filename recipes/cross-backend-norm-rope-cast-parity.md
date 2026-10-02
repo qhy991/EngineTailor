@@ -10,6 +10,7 @@ effect: public B4 62/64 FAIL -> 63/64 PASS; main stayed 126/128 and boundary cou
 evidence: exact enginetailor.models.mlx.gate GATE PASS plus evidence/{first_divergence.md,boundary_matrix.jsonl,final_gate.log}
 source: task/qwen3-06b-m1pro-mlx-norm-cache-parity
 date: 2026-07-24
+transfer: Qwen3-0.6B / Apple M4 / BF16 (2026-10-02), runs/m4-compile-parity-seams: explicit cast/order retained during compiled-seam reuse, 220/222 bilingual real-question agreement unchanged and 16 frozen answers identical; supervisor independently verified; does not qualify previously failing short/long synthetic prompt scopes
 model-scope: dense-transformer with RMSNorm and NeoX RoPE
 preconditions: cross-backend BF16 comparison, formula-equivalent fused primitives, first divergence before attention/cache
 failure-modes: changing only RMSNorm can move a different razor-thin logit tie; changing only RoPE may not repair the judged stage; re-run a held-out length matrix before composing
