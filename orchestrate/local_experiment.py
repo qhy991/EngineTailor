@@ -276,7 +276,7 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     if args.action == "qa":
         if args.ablations or args.config != DEFAULT_CONFIG:
-            parser.error("qa uses its fixed question suite and three explicit backends")
+            parser.error("qa uses its fixed question suite and explicit comparison backends")
         from orchestrate.local_qa import run as run_qa
         output = args.output or ROOT / "tmp/qa" / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
         return run_qa(output.resolve(), args.snapshot)

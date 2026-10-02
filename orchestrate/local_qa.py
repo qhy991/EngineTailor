@@ -20,7 +20,7 @@ from orchestrate.local_experiment import (
 )
 
 SUITE = ROOT / "targets/qwen3-06b-m4-bf16/harry-potter-qa.json"
-BACKENDS = ("reference-mps", "public", "cached-norm-rope-gate-up-compiled")
+BACKENDS = ("reference-mps", "public-baseline", "public", "cached-norm-rope-gate-up-compiled")
 
 
 def output_record(tokenizer, tokens, eos_ids):

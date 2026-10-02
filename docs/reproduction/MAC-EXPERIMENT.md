@@ -64,7 +64,8 @@ false premise, two questions about a supplied short summary, and one question
 whose answer is absent from the summary. The summaries are original test text,
 not excerpts from the books. All inference is offline.
 
-It runs the unchanged PyTorch/MPS reference, MLX `public`, and the BF16
+It runs the unchanged PyTorch/MPS reference, unmodified upstream MLX
+`public-baseline`, MLX `public` with oracle-ordered seams, and the BF16
 `cached-norm-rope-gate-up-compiled` variant in separate, sequential processes.
 Each question starts a fresh cache. All paths use the same non-thinking chat
 template, greedy selection and checkpoint EOS IDs, with a 160-token output cap.
