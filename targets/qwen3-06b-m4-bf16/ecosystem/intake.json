@@ -4,7 +4,7 @@
       "candidate_id": "mlx",
       "evidence": [
         {
-          "path": "/Users/haiyan-mini/.codex/worktrees/mac-optimize-launcher/EngineTailor/targets/qwen3-06b-m4-bf16/ecosystem/review.md",
+          "path": "review.md",
           "sha256": "d1f8b2a794f92b0eebcded1b2e1db1c29cba521afe1e26521a83d6dd0ff5de4d"
         }
       ],
@@ -15,7 +15,7 @@
       "candidate_id": "mlx-lm",
       "evidence": [
         {
-          "path": "/Users/haiyan-mini/.codex/worktrees/mac-optimize-launcher/EngineTailor/targets/qwen3-06b-m4-bf16/ecosystem/review.md",
+          "path": "review.md",
           "sha256": "d1f8b2a794f92b0eebcded1b2e1db1c29cba521afe1e26521a83d6dd0ff5de4d"
         }
       ],
@@ -28,7 +28,7 @@
   "schema_version": 1,
   "snapshots": [
     {
-      "path": "/Users/haiyan-mini/.codex/worktrees/mac-optimize-launcher/EngineTailor/targets/qwen3-06b-m4-bf16/ecosystem/broad.json",
+      "path": "broad.json",
       "sha256": "ba1e20f46e20bcaffa860206948a4d8af250f32bf02b406f7d6de01b13399fbd",
       "stage": "broad"
     }

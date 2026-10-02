@@ -44,6 +44,13 @@ def test_intake_exact_target_and_local_config_agree():
     from orchestrate.optimization_intake import load_intake
     target = repro.load_target(CONFIG)
     intake = load_intake(CONFIG.parent / "ecosystem/intake.json")
+    from orchestrate.campaign.ecosystem import _require_nested_material_in_repo
+    _require_nested_material_in_repo(intake, intake_path=CONFIG.parent / "ecosystem/intake.json",
+                                     repo_root=CONFIG.parents[2])
+    for item in intake.snapshots:
+        assert not Path(item.artifact.path).is_absolute()
+    for decision in intake.decisions:
+        assert all(not Path(item.path).is_absolute() for item in decision.evidence)
     raw = intake.to_dict()["target"]
     assert raw["model"] == target.repo_id
     assert raw["model_revision"] == target.revision
