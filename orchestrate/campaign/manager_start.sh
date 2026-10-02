@@ -265,6 +265,13 @@ if [ "$MANAGER" = codex ]; then
       printf '%s\n' "$pane" | tail -25 >&2
       exit 1
     fi
+    if printf '%s' "$pane" | grep -qi 'Hooks need review' &&
+       printf '%s' "$pane" | grep -qi 'Continue without trusting'; then
+      # Optional external hooks are outside this campaign's trusted tools.
+      # Decline new hook execution; never auto-trust arbitrary hook changes.
+      tmux send-keys -t "$SESSION" Down Down Enter
+      continue
+    fi
     if printf '%s' "$pane" | grep -qiE 'trust this|Do you trust'; then
       tmux send-keys -t "$SESSION" Enter
       continue
