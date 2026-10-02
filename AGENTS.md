@@ -66,7 +66,8 @@ target delta is promoted to `main`.
 - The **reference oracle** — the correct-but-slow reference path in `model.py`,
   `harness.py`, and the `bench_*` / `profile` tools — is **sacred**. Never change
   its semantics. It is the judge, not your code.
-- **Correctness is a value you READ, not a judgment you make.** The gate is
+- **Numerical correctness comes from the trusted gate; semantic regression
+  also requires the agent's recorded comparison of real answers.** The numerical gate is
   **teacher-forced top-1 agreement** against the reference (≥98%): both paths are
   driven by the *same* reference trajectory and compared per step, so a faithful
   fused kernel's rare 1-ULP argmax flip is one isolated step — not a cascade.
@@ -78,6 +79,60 @@ target delta is promoted to `main`.
   immutable evidence for any terminal result; source promotion to `main` still
   requires independent verification and final qualification. Reuse beats
   reinvention until a measurement proves otherwise.
+
+---
+
+## Real-question correctness protocol (every optimization experiment)
+
+The substrate carries this testing method, never a universal set of standard
+answers. Apply it when preparing each new fixed `(model, hardware, workload)`
+experiment and every subsequent optimization round:
+
+1. **Choose real inputs before optimization.** Use meaningful user questions
+   representative of the target workload, in Chinese, English, or both. Include
+   the relevant images or other inputs for multimodal targets. Pin the suite,
+   input assets, prompt/chat template, generation settings and stopping rules.
+   Do not substitute random tokens, repeated text, or keyword-only probes for
+   end-to-end behavioral correctness. Synthetic shapes remain useful for
+   performance measurements and operator-level diagnostics.
+2. **Freeze this experiment's original answers once.** Run its unoptimized
+   reference selection on those inputs before source edits. Save complete
+   decoded answers, token IDs where applicable, finish reasons, and provenance:
+   model/weight revision, original source commit, hardware, input/settings
+   hashes and output hashes. These are regression references, not factual gold
+   answers. A different experiment prepares its own source-bound corpus;
+   never adopt another experiment's answers as an unverified baseline.
+3. **Reuse the same original answers in every round.** Run the candidate on
+   identical inputs and generation settings, then compare against the frozen
+   corpus. Do not regenerate, overwrite, or progressively replace that corpus
+   with an accepted candidate's answers. Changes to the target, suite or
+   generation protocol require a separately identified experiment and baseline.
+4. **The agent reviews meaning, not literal token identity.** Read the complete
+   original/candidate answer pairs and decide whether the optimization caused
+   a regression. Equivalent wording is acceptable. An unchanged factual error
+   already present in the original model is not an optimization failure.
+   Check for changed claims, contradictions, omissions, refusals, unreadable
+   text and damaging truncation; matching keywords alone do not prove parity.
+   Record each verdict and reasoning, with excerpts for changed answers and
+   the reviewer identity. Unreviewed, uncertain or regressed cases block
+   acceptance; do not relabel uncertainty as a pass to obtain a speedup.
+5. **Keep independent numerical verification.** For language generation,
+   teacher-forced checks also use the real-question suite and the same
+   reference trajectories. Agent semantic review cannot override a failed
+   registered gate, its thresholds, or the corrupt-output negative control.
+   Likewise, a numerical PASS alone does not replace the answer review. A
+   target without this real-input protocol needs a reviewed gate adaptation
+   before an optimization can be accepted; workers must not edit the judge.
+6. **Bind the review to the measured candidate.** Save the exact candidate
+   commit, full output pairs, corpus hashes and review beside the round's
+   performance evidence, and cite them in RESULT.md. Independently verify
+   source/evidence binding before integration. A later candidate commit needs
+   fresh collection/review. Hash validation establishes provenance, not the
+   truth of an agent's semantic judgment.
+7. **Keep experiment data out of `base`.** Live suites and frozen answers belong
+   to their experiment's target/campaign directories; durable copies belong
+   in its run archive on `main`. `base` retains the general protocol and shared
+   tools/templates, not an experiment's questions, answers, or measurements.
 
 ---
 
@@ -163,6 +218,8 @@ Then read `TASK.md` for the evidence and option menu. Do exactly that.
    After GATE PASS, finish: write `RESULT.md`, commit, print `TASK-DONE` —
    do not stall in the TUI.
 4. **The end-to-end test is the acceptance authority — always, no exceptions.**
+   Complete the real-question correctness protocol above for this exact
+   candidate; both the semantic review and the independent gate must pass.
    A win is accepted ONLY when the task's registered target gate prints
    **GATE PASS**. For the Qwen3 target this is
    `python -m enginetailor.models.qwen3.gate` — one command, one model load:
@@ -260,7 +317,9 @@ python -m enginetailor campaign start <campaign>
    the ledger is a backlog entry, never a dispatch justification.
 2. **Write the task.** Copy `tasks/TEMPLATE.md`, fill the `(model, hardware,
    workload SLA)` and the reuse-first option menu. Pin the metric hard, leave the
-   method open. Per A4 the spec must pre-register an explicit **acceptance
+   method open. Bind the experiment's real-input suite, frozen original corpus,
+   generation protocol and per-round semantic review requirements in its
+   campaign/TASK evidence before dispatch. Per A4 the spec must pre-register an explicit **acceptance
    rule**: either a stable paired positive-gain anchor for an engineering
    `ENABLE`, or a numeric/external SLA for a major `WIN`. `≥5%` remains the
    default major-WIN label, not a minimum integration gain. A stable-gain rule
@@ -293,7 +352,7 @@ python -m enginetailor campaign start <campaign>
 5. **Independently verify** — this is the final authority, don't take the
    worker's word:
    ```
-   orchestrate/verify.sh <slug>      # guard -> smoke -> gate, in that order
+   orchestrate/verify.sh <slug>      # guard -> smoke -> semantic evidence -> gate
    ```
    The **guard runs first** because a branch that edited the judges or the
    oracle makes every number meaningless — the teacher-forced gate compares

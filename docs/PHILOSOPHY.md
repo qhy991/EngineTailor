@@ -186,7 +186,13 @@ candidate A / B / C and let the harness pick the winner for *this* task.
 ## Non-negotiables
 
 - The reference oracle stays on `main`. Forever. It **is** the oracle.
-- **Correctness is a value the agent reads, not a judgment it makes.** The gate is
+- **Numerical correctness is measured by the trusted gate; semantic regression
+  requires a recorded agent review of real answers.** Follow the real-question
+  protocol in [AGENTS.md](../AGENTS.md): each experiment freezes its own original
+  outputs once and compares every candidate against them. Equivalent wording
+  and unchanged original factual mistakes are not optimization regressions;
+  unresolved or regressed answers block acceptance. These corpora are experiment
+  evidence on `main`, not contents of the minimal `base`. The numerical gate is
   **teacher-forced top-1 agreement** (≥98%): both paths driven by the *same*
   reference trajectory, compared per step — so a faithful fused kernel's rare
   1-ULP argmax flip is one isolated step, not a cascade. This is what makes
