@@ -8,7 +8,7 @@ regime: frozen HF transformer stage (large-M prefill / dense forward), batch=1, 
 verdict: WIN
 effect: Pi05 L-prefix inductor fusion 277->237 ms; full e2e 450.8->414.4 (L-only) then owner bar 8e-3 unlocks STAGES=LA -> 383.9 ms (≈ mizar cold-compile 383)
 evidence: gate_pi05 relerr 7.812e-3 PASS @ bar 8e-3; L-only was 3.906e-3 @ 5e-3; kill-switch STAGES=L / COMPILE=0 retained
-source: task/pi05-omoe-orin-torch-compile + owner compiled-a-accept 2026-07-24
+source: task/pi05-enginetailor-orin-torch-compile + owner compiled-a-accept 2026-07-24
 date: 2026-07-24
 model-scope: any frozen HF-transformer stage run through inductor (Gemma/SigLIP/Llama prefill); the reopen logic generalizes to any compute-bound stage a graph-replay STOP rejected
 preconditions: a prior graph-replay/CUDA-graph attempt STOPPED the stage as "compute-bound" (replay ~1.0x); the stage has fusible non-GEMM work (RMSNorm, activation, residual, RoPE) inductor can merge into GEMM epilogues / fewer kernels; torch.compile must run under torch.no_grad() with NORMAL tensors (inference_mode tensors raise "cannot be saved for backward"); a relerr acceptance bar loose enough to absorb fusion's fp32-intermediate drift (bit-exact bars reject it; VLA bar may need owner raise twice — SDPA then compiled-A)

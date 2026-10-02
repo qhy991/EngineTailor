@@ -8,8 +8,8 @@ from types import SimpleNamespace
 
 import pytest
 
-import omoe.models.mlx.bench_stock as stock
-from omoe.models.mlx.runner import MlxWorkload, Snapshot
+import enginetailor.models.mlx.bench_stock as stock
+from enginetailor.models.mlx.runner import MlxWorkload, Snapshot
 
 
 class _FakeMx:
@@ -255,7 +255,7 @@ def test_machine_record_separates_product_baseline_from_correctness_headroom():
         created_at_utc="2026-07-24T00:00:00+00:00",
     )
 
-    assert record["schema"] == "omoe.mlx_lm_stock_generate_benchmark.v2"
+    assert record["schema"] == "enginetailor.mlx_lm_stock_generate_benchmark.v2"
     assert record["status"] == "MEASURED_STOCK_EXACT"
     assert record["target"]["prompt_tokens"] == 512
     assert record["target"]["output_tokens"] == 128

@@ -9,7 +9,7 @@ Decode timing (not --prefill-only)
 ----------------------------------
 Do **not** report ``wall(generate(N)) / N``. That folds prefill into every
 decode step and inflates ms/step by ~7% (B=1, in=2048, out=64) to >200%
-(B=64) — favouring omoe in the paper anchor table.
+(B=64) — favouring enginetailor in the paper anchor table.
 
 Instead measure median full generate (N tokens) and median TTFT
 (generate 1 token) on the same prompts, then:

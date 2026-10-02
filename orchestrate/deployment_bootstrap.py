@@ -1,4 +1,4 @@
-"""Assemble an owner deployment manifest into the OMOE control plane."""
+"""Assemble an owner deployment manifest into the ENGINETAILOR control plane."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 
-from omoe.artifacts import (
+from enginetailor.artifacts import (
     CapsuleCatalog,
     CapsuleContractError,
     CatalogHttpTransport,
@@ -23,8 +23,8 @@ from omoe.artifacts import (
     HttpSignedReleaseStatementResolver,
     ReleaseIndexHttpTransport,
 )
-from omoe.artifacts.catalog_server import read_bearer_token_file
-from omoe.control_plane import (
+from enginetailor.artifacts.catalog_server import read_bearer_token_file
+from enginetailor.control_plane import (
     AuthorityDeploymentPolicyResolver,
     CatalogDeploymentController,
     CatalogDeploymentService,
@@ -49,20 +49,20 @@ from omoe.control_plane import (
     UrllibReplicaGatewayTransport,
     UrllibReplicaMembershipTransport,
 )
-from omoe.control_plane.replica_gateway_server import (
+from enginetailor.control_plane.replica_gateway_server import (
     create_replica_gateway_app,
     read_replica_gateway_bearer_token_file,
 )
-from omoe.control_plane.replica_server import (
+from enginetailor.control_plane.replica_server import (
     read_replica_membership_bearer_token_file,
 )
-from omoe.inference_listener import (
+from enginetailor.inference_listener import (
     InferenceListenerManifest,
     PreparedInferenceListener,
     prepare_inference_listener,
 )
-from omoe.openai_gateway import OpenAIGatewayAsgiApplication
-from omoe.runtime import LocalRuntimeHost
+from enginetailor.openai_gateway import OpenAIGatewayAsgiApplication
+from enginetailor.runtime import LocalRuntimeHost
 
 from .exporter.artifact_materializer import (
     DockerOciArtifactTransport,
@@ -280,8 +280,8 @@ class DeploymentProcessOperations:
 
     def render_metrics(self) -> str:
         lines = [
-            "# TYPE omoe_deployment_process_component_info gauge",
-            "# TYPE omoe_deployment_process_component_failures_total counter",
+            "# TYPE enginetailor_deployment_process_component_info gauge",
+            "# TYPE enginetailor_deployment_process_component_failures_total counter",
         ]
         for component in self.snapshot()["components"]:
             labels = (
@@ -290,10 +290,10 @@ class DeploymentProcessOperations:
                 f'state="{component["state"]}"'
             )
             lines.append(
-                f"omoe_deployment_process_component_info{{{labels}}} 1"
+                f"enginetailor_deployment_process_component_info{{{labels}}} 1"
             )
             lines.append(
-                "omoe_deployment_process_component_failures_total"
+                "enginetailor_deployment_process_component_failures_total"
                 f'{{component="{component["name"]}",kind="{component["kind"]}"}} '
                 f'{component["failures"]}'
             )
@@ -681,7 +681,7 @@ def assemble_deployment(
                     "set": replica_set.to_dict(),
                 }
             return {
-                "kind": "omoe.deployment-operations",
+                "kind": "enginetailor.deployment-operations",
                 "schema_version": 1,
                 "service": service_state.to_dict(),
                 "process": process_state,
@@ -699,10 +699,10 @@ def assemble_deployment(
             if replica_converger is not None:
                 metrics += replica_converger.render_metrics()
             metrics += process_operations.render_metrics()
-            metrics += "# TYPE omoe_deployment_slo_alert gauge\n"
+            metrics += "# TYPE enginetailor_deployment_slo_alert gauge\n"
             for objective, alert in operations_status()["slo_alerts"].items():
                 metrics += (
-                    f'omoe_deployment_slo_alert{{objective="{objective}"}} '
+                    f'enginetailor_deployment_slo_alert{{objective="{objective}"}} '
                     f"{int(alert)}\n"
                 )
             return metrics
@@ -822,7 +822,7 @@ def run_deployment_process(
         threading.Thread(
             target=serve,
             args=(label, server),
-            name=f"omoe-deployment-{label}",
+            name=f"enginetailor-deployment-{label}",
             daemon=True,
         )
         for label, server in servers
@@ -850,7 +850,7 @@ def run_deployment_process(
 
         convergence_thread = threading.Thread(
             target=converge_membership,
-            name="omoe-deployment-replica-convergence",
+            name="enginetailor-deployment-replica-convergence",
             daemon=True,
         )
     started_threads: list[threading.Thread] = []
@@ -875,7 +875,7 @@ def run_deployment_process(
         for server_thread in started_threads:
             server_thread.join(timeout=30)
             if server_thread.is_alive():
-                label = server_thread.name.removeprefix("omoe-deployment-")
+                label = server_thread.name.removeprefix("enginetailor-deployment-")
                 server_failures.append(
                     (
                         label,
@@ -985,7 +985,7 @@ def run_deployment_from_manifest(
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m orchestrate.deployment_bootstrap",
-        description="run one owner-configured OMOE Catalog deployment unit",
+        description="run one owner-configured ENGINETAILOR Catalog deployment unit",
     )
     parser.add_argument("--manifest", type=Path, required=True)
     parser.add_argument(
@@ -1012,7 +1012,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     except KeyboardInterrupt:
         return 130
     except (DeploymentControlError, OSError, ValueError) as exc:
-        print(f"OMOE deployment: FAIL — {exc}", file=sys.stderr)
+        print(f"ENGINETAILOR deployment: FAIL — {exc}", file=sys.stderr)
         return 1
     return 0
 

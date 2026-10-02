@@ -16,7 +16,7 @@ from cryptography.x509.oid import NameOID
 
 pytest.importorskip("uvicorn")
 
-from omoe.control_plane import (
+from enginetailor.control_plane import (
     LocalReplicaMembershipStorage,
     RemoteReplicaEndpointResolver,
     ReplicaEndpointRecord,
@@ -26,7 +26,7 @@ from omoe.control_plane import (
     ReplicaSetAdmissionError,
     UrllibReplicaGatewayTransport,
 )
-from omoe.runtime import FinishReason, GenerationRequest, OutputEvent
+from enginetailor.runtime import FinishReason, GenerationRequest, OutputEvent
 
 _TOKEN = "multiprocess-replica-token-0123456789abcdef"
 
@@ -70,7 +70,7 @@ class _WorkerGateway:
 
     def resolve(self, alias, routing_key):
         if alias != "chat":
-            from omoe.control_plane import DeploymentControlError
+            from enginetailor.control_plane import DeploymentControlError
 
             raise DeploymentControlError("alias unavailable")
         return alias, routing_key
@@ -131,7 +131,7 @@ def _free_port():
 
 def _write_private_ca_identity(tmp_path):
     ca_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    ca_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "OMOE test CA")])
+    ca_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "ENGINETAILOR test CA")])
     now = datetime.now(UTC)
     ca = (
         x509.CertificateBuilder()
@@ -199,7 +199,7 @@ def _stop_worker(process, stop):
 
 
 def _wait_worker(base_url, transport):
-    from omoe.control_plane import RemoteReplicaGateway
+    from enginetailor.control_plane import RemoteReplicaGateway
 
     gateway = RemoteReplicaGateway(
         base_url,

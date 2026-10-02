@@ -25,7 +25,7 @@ from orchestrate.canonical import canonical_json_bytes
 
 
 SCHEMA_VERSION = 2
-SNAPSHOT_KIND = "ane.ecosystem-snapshot"
+SNAPSHOT_KIND = "enginetailor.ecosystem-snapshot"
 COVERAGE_STATES = {"complete", "partial", "offline", "no_match"}
 FIT_STATES = {"compatible", "plausible", "incompatible", "unverified"}
 ROLES = {

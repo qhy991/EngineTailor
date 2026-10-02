@@ -1,6 +1,6 @@
 # orchestrate/campaign/ — Codex Goal-managed campaign orchestrator (outer loop)
 
-ANE is per-task self-driving: `spawn.sh` → worker Codex Goal mode in a
+EngineTailor is per-task self-driving: `spawn.sh` → worker Codex Goal mode in a
 worktree → `RESULT.md` → independent verification. This package adds the
 **missing outer loop**: a long-lived **manager Codex `/goal`** that plans a
 campaign and dispatches workers, and a deterministic **supervisor** (no LLM)
@@ -16,19 +16,19 @@ Human
 base@immutable → campaign/<name> (one fixed model/hardware/workload)
         │
         ▼
-Campaign loop daemon (`ane-loop-<name>`)
+Campaign loop daemon (`enginetailor-loop-<name>`)
   ├─ keeps manager + supervisor sessions present while campaign is non-terminal
   └─ requires observed Codex `/goal` state for manager and worker launch
         │
         ▼
-Manager Codex `/goal`  (tmux: ane-mgr-<name>, long-lived, owns planning)
+Manager Codex `/goal`  (tmux: enginetailor-mgr-<name>, long-lived, owns planning)
   ├─ writes campaigns/<name>/PLAN.md and tasks/<slug>.md
   ├─ reads one compact deterministic `status --manager-json` projection
   ├─ dispatch-many --slug a --slug b ... (atomic parallel fan-out)
   └─ reads compact events + advisory memory notes + cited evidence
         │
         ▼
-orchestrate/spawn.sh  →  worker Codex/Claude (ane-<slug>, isolated worktree)
+orchestrate/spawn.sh  →  worker Codex/Claude (enginetailor-<slug>, isolated worktree)
         │
         ▼
 Supervisor daemon  (deterministic; no LLM)
@@ -49,7 +49,7 @@ The complete branch contract is
 
 ## Human SOP — how to start (anti dual-controller)
 
-**One human ↔ campaign channel: `ane-mgr-<name>`.** Do not keep a second
+**One human ↔ campaign channel: `enginetailor-mgr-<name>`.** Do not keep a second
 long-lived Codex/Claude that also dispatches, hand-runs `verify.sh`, or edits
 PLAN/BACKLOG in parallel with the manager (that is how bootstrap agents become
 a second Manager).
@@ -57,18 +57,18 @@ a second Manager).
 | Who | Does | Does not |
 |---|---|---|
 | **Human** | OBJECTIVE + budget; rare overrides via mgr attach / `cli notify` | Spawn workers by hand; treat Cursor/bootstrap chat as Manager |
-| **Manager** (`ane-mgr-<name>`) | PLAN, `dispatch`, react to compact events | Open worker transcripts |
-| **Supervisor** (`ane-sup-<name>`) | collect → verify → merge → notify | Plan or dispatch |
-| **Worker** (`ane-<slug>`) | One TASK → RESULT / TASK-DONE | Self-extend into the next TASK |
+| **Manager** (`enginetailor-mgr-<name>`) | PLAN, `dispatch`, react to compact events | Open worker transcripts |
+| **Supervisor** (`enginetailor-sup-<name>`) | collect → verify → merge → notify | Plan or dispatch |
+| **Worker** (`enginetailor-<slug>`) | One TASK → RESULT / TASK-DONE | Self-extend into the next TASK |
 | **Bootstrap agent** (optional) | Run the commands below once | Stay resident after mgr/sup are up |
 
 ```bash
-cd /path/to/Agents-Native-Engine
+cd /path/to/EngineTailor
 # optional Phase-0 pin
 # python scripts/probe_vendor_env.py --require --out runs/<name>/vendor-env.md
 
 # 1) init from objective + floor
-python -m orchestrate.campaign.cli init \
+python -m enginetailor campaign init \
   --name <name> \
   --target-id <stable-model-hardware-workload-id> \
   --objective campaigns/templates/OBJECTIVE.<...>.md \
@@ -87,39 +87,39 @@ python -m orchestrate.campaign.cli init \
 # already exists, add --optimization-intake targets/<target>/ecosystem/intake.json.
 # Otherwise the manager's first action is broad retrieval + explicit review,
 # followed by:
-# python -m orchestrate.campaign.cli register-intake --name <name> \
+# python -m enginetailor campaign register-intake --name <name> \
 #   --path targets/<target>/ecosystem/intake.json --sha256 <digest>
 
 # 2) start the one durable control-plane loop: manager + supervisor together.
 # Campaign loop requires Codex /goal for manager and all workers.
-export ANE_MANAGER=codex
-export ANE_MANAGER_MODEL=gpt-5.6-sol
-export ANE_MANAGER_EFFORT=ultra
-# Workers follow ANE_CAMPAIGN_WORKER* (default: same backend as manager)
-export ANE_CAMPAIGN_WORKER=codex
-export ANE_CAMPAIGN_WORKER_MODEL=gpt-5.6-sol
-export ANE_CAMPAIGN_WORKER_EFFORT=ultra
-export ANE_CODEX_FAST=0                 # non-fast unless explicitly changed
-export ANE_MODEL_DIR=...                  # model weights if not default
-bash orchestrate/campaign/loop_start.sh <name>
+export ENGINETAILOR_MANAGER=codex
+export ENGINETAILOR_MANAGER_MODEL=gpt-5.6-sol
+export ENGINETAILOR_MANAGER_EFFORT=ultra
+# Workers follow ENGINETAILOR_CAMPAIGN_WORKER* (default: same backend as manager)
+export ENGINETAILOR_CAMPAIGN_WORKER=codex
+export ENGINETAILOR_CAMPAIGN_WORKER_MODEL=gpt-5.6-sol
+export ENGINETAILOR_CAMPAIGN_WORKER_EFFORT=ultra
+export ENGINETAILOR_CODEX_FAST=0                 # non-fast unless explicitly changed
+export ENGINETAILOR_MODEL_DIR=...                  # model weights if not default
+python -m enginetailor campaign start <name>
 
 # 3) talk only to the manager
 # tmux target normalizes dots in <name> to underscores.
-tmux attach -t ane-mgr-<name>
-# or: python -m orchestrate.campaign.cli notify --name <name> --message '...'
+tmux attach -t enginetailor-mgr-<name>
+# or: python -m enginetailor campaign notify --name <name> --message '...'
 
-# Manual dispatch (inherits $ANE_CAMPAIGN_WORKER* from manager shell, or flags):
-# python -m orchestrate.campaign.cli dispatch --name <name> --slug <slug> \
+# Manual dispatch (inherits $ENGINETAILOR_CAMPAIGN_WORKER* from manager shell, or flags):
+# python -m enginetailor campaign dispatch --name <name> --slug <slug> \
 #   --worker codex --model gpt-5.6-sol --effort ultra
 
 # Parallel fan-out for independent, same-phase tasks:
-# python -m orchestrate.campaign.cli dispatch-many --name <name> \
+# python -m enginetailor campaign dispatch-many --name <name> \
 #   --slug <slug-a> --slug <slug-b> --slug <slug-c>
 
 # status anytime (read-only OK from anywhere)
-python -m orchestrate.campaign.cli status --name <name>
+python -m enginetailor campaign status --name <name>
 # compact per-turn manager Interface (obligations + legal operations only)
-python -m orchestrate.campaign.cli status --name <name> --manager-json
+python -m enginetailor campaign status --name <name> --manager-json
 ```
 
 After step 2: **stop any bootstrap Codex/Cursor agent** that was only used to
@@ -165,10 +165,10 @@ auditable.
 | `promotion.py` | final qualification check + bounded campaign-delta promotion + base refresh |
 | `target_publish.py` | manifest-bound orphan target tree + structural validation + atomic ref update |
 | `supervisor.py` | poll loop: collect → verify → merge → notify → stop rules |
-| `notify.py` | `tmux send-keys` one short event line to `ane-mgr-<name>` |
-| `gpu.py` | lease/release over `/tmp/ane-b200-gpu-{0..3}.lock` |
+| `notify.py` | `tmux send-keys` one short event line to `enginetailor-mgr-<name>` |
+| `gpu.py` | lease/release over `/tmp/enginetailor-b200-gpu-{0..3}.lock` |
 | `loop.sh` | durable manager/supervisor reconciliation while campaign is non-terminal |
-| `loop_start.sh` | start `loop.sh` in `ane-loop-<name>` with the launch env pinned |
+| `loop_start.sh` | start `loop.sh` in `enginetailor-loop-<name>` with the launch env pinned |
 | `manager_start.sh` | launch the manager (Codex default / Claude) in tmux |
 | `templates/MANAGER.md` | manager system prompt (isolation + merge + vendor rules) |
 | `templates/WORKER_ADDENDUM.md` | appended to every TASK: verdict contract, vendor rights, RESULT front-matter |
@@ -196,7 +196,7 @@ negative control). It parses RESULT front-matter (`verdict`, `default_on`,
 
 Integration mechanics:
 
-- A compatibility-named global flock `/tmp/ane-main-merge.lock` serializes
+- A compatibility-named global flock `/tmp/enginetailor-main-merge.lock` serializes
   source integration and `main` provenance writes across campaigns.
 - Dispatch records the full `base_commit`, SHA-256 pins and trusted snapshots
   for `TASK.md` / `.task-contract.json`, and an allowlisted verifier
@@ -211,7 +211,7 @@ Integration mechanics:
 - Lifecycle v1 source is sanitized and squash-committed to the campaign's
   persistent clean integration worktree. Legacy-v0 campaigns retain the old
   `main` destination. A conflict aborts and escalates; it is never forced.
-- After integration, `python -m omoe.smoke` runs on the exact destination. On
+- After integration, `python -m enginetailor.smoke` runs on the exact destination. On
   failure the exact new commit is reverted and the task escalates.
 - The staged archive and `EXPERIENCE.md` are committed separately on `main` as
   provenance. Terminal cleanup deletes a task worktree/ref only after archive,
@@ -228,17 +228,17 @@ First-class, not a last resort. Workers and the manager may **patch DeepGEMM /
 FlashInfer / sgl-kernel / Triton** and similar tip-path libraries when
 measurement shows the installed binary/API leaves headroom or blocks a correct
 fuse. Prefer a vendored/editable pin under repo control; record the exact
-package + commit/hash in RESULT. Upstream PR is optional — **the ANE merge does
+package + commit/hash in RESULT. Upstream PR is optional — **the EngineTailor merge does
 not wait on upstream.** The guard (`guard.py`) allows vendor trees; the only
-forbidden surface is the omoe **oracle / gate / harness** semantics. This is
+forbidden surface is the EngineTailor **oracle / gate / harness** semantics. This is
 encoded in `templates/MANAGER.md` and `templates/WORKER_ADDENDUM.md` so every
 spawned TASK inherits it.
 
 ## GPU leasing
 
-For a broker-managed host, set `ANE_GPU_ALLOCATOR=broker`, `ANE_GPU_RUN` to
-the absolute `gpu-run` executable, `ANE_BROKER_SOCKET` to its socket, and
-`ANE_BROKER_OWNER` to the authorized owner before `loop_start.sh`. The manager
+For a broker-managed host, set `ENGINETAILOR_GPU_ALLOCATOR=broker`, `ENGINETAILOR_GPU_RUN` to
+the absolute `gpu-run` executable, `ENGINETAILOR_BROKER_SOCKET` to its socket, and
+`ENGINETAILOR_BROKER_OWNER` to the authorized owner before `loop_start.sh`. The manager
 and workers stay CPU-shielded with `CUDA_VISIBLE_DEVICES=-1`; the campaign's
 one logical slot does not designate a physical GPU. Each worker CUDA command
 uses `python -m orchestrate.campaign.broker --mode shared|exclusive --label
@@ -269,8 +269,8 @@ siblings; every outcome is recorded separately.
 
 On a one-device Mac, parallel agent work does not create parallel Metal
 hardware. Export one shared lock before starting the manager, for example
-`ANE_ACCELERATOR_LOCK=/tmp/ane-m1pro-metal.lock`, and prefix each TASK's exact
-benchmark/gate commands with `flock /tmp/ane-m1pro-metal.lock ...`. Workers can
+`ENGINETAILOR_ACCELERATOR_LOCK=/tmp/enginetailor-m1pro-metal.lock`, and prefix each TASK's exact
+benchmark/gate commands with `flock /tmp/enginetailor-m1pro-metal.lock ...`. Workers can
 then implement concurrently while measurements serialize. The supervisor
 persists the lock with each task and automatically uses it for independent
 gates. Without that command lock, use `max_parallel_workers: 1`.
@@ -330,9 +330,9 @@ Before leaving a phase, record an existing repository artifact. A skip also
 requires the concrete incompatibility mechanism:
 
 ```bash
-python -m orchestrate.campaign.cli record-floor --name <campaign> \
+python -m enginetailor campaign record-floor --name <campaign> \
   --status complete --evidence-path runs/<slug>/RESULT.md
-python -m orchestrate.campaign.cli advance-phase --name <campaign>
+python -m enginetailor campaign advance-phase --name <campaign>
 ```
 
 Campaigns whose `phase_index` predates this ledger must backfill each earlier
@@ -342,24 +342,24 @@ index alone is deliberately not grandfathered as proof.
 Search directions are separate from task verdicts:
 
 ```bash
-python -m orchestrate.campaign.cli set-direction --name <campaign> \
+python -m enginetailor campaign set-direction --name <campaign> \
   --id cuda-graph --status in_progress --origin experience \
   --reason 'Phase 1 floor'
 
 # Register prerequisites first. A terminal tested/justified-skip disposition
 # satisfies the edge; active, parked, blocked, or missing prerequisites do not.
-python -m orchestrate.campaign.cli set-direction --name <campaign> \
+python -m enginetailor campaign set-direction --name <campaign> \
   --id cuda-graph-replay --status todo --origin experience \
   --depends-on cuda-graph --reason 'consume the completed capture probe'
 
 # Implementation trouble: returnable only with a trigger + new evidence.
-python -m orchestrate.campaign.cli set-direction --name <campaign> \
+python -m enginetailor campaign set-direction --name <campaign> \
   --id cuda-graph --status parked --origin experience \
   --reason 'capture never replayed' \
   --reopen-trigger 'instrumentation identifies why replay stays at zero'
 
 # Direction-level rejection: mechanism and cited artifact are mandatory.
-python -m orchestrate.campaign.cli set-direction --name <campaign> \
+python -m enginetailor campaign set-direction --name <campaign> \
   --id continuous-batch --status abandoned --origin experience \
   --reason 'incompatible with the fixed workload' \
   --reason-code PRECONDITION_FALSE \
@@ -379,10 +379,10 @@ direction registration, dependency, budget, and completion rules, but does not
 encode recipe priority as a separate dispatch gate:
 
 ```bash
-python -m orchestrate.campaign.cli sync-memory --name <campaign>
+python -m enginetailor campaign sync-memory --name <campaign>
 
 # A relevant prior must link to a registered direction.
-python -m orchestrate.campaign.cli classify-memory --name <campaign> \
+python -m enginetailor campaign classify-memory --name <campaign> \
   --id prefill-bucket-graph-capture --status relevant \
   --reason-code PRECONDITION_MATCH \
   --reason 'fixed prompt buckets match this target; evaluate the mechanism' \
@@ -390,7 +390,7 @@ python -m orchestrate.campaign.cli classify-memory --name <campaign> \
   --evidence-path recipes/prefill-bucket-graph-capture.md
 
 # A non-adoption is legal only with an explicit mechanism/evidence class.
-python -m orchestrate.campaign.cli classify-memory --name <campaign> \
+python -m enginetailor campaign classify-memory --name <campaign> \
   --id attention-decode-kernel-swap --status not_applicable \
   --reason-code TARGET_MISMATCH \
   --reason 'recipe targets short-context B=1 decode, objective is fixed prefill' \
@@ -401,7 +401,7 @@ The manager retains a discovery queue. A profile/source/composition direction
 can be registered even when no recipe covers it:
 
 ```bash
-python -m orchestrate.campaign.cli set-direction --name <campaign> \
+python -m enginetailor campaign set-direction --name <campaign> \
   --id native-gqa-attention --status eligible \
   --origin manager_profile_hypothesis \
   --reason 'current residual profile exposes repeated KV materialization' \
@@ -419,7 +419,7 @@ only after independent verification and archive.
 Scientific completion is a coverage gate:
 
 ```bash
-python -m orchestrate.campaign.cli close-frontier --name <campaign> \
+python -m enginetailor campaign close-frontier --name <campaign> \
   --summary 'final accepted-state profile has no uncovered material lever' \
   --evidence-path runs/<final-profile>/profile.json
 ```
@@ -433,7 +433,7 @@ Existing campaigns remain v0 by default so in-flight TASK/RESULT contracts do
 not change underneath workers. A quiescent campaign can opt in explicitly:
 
 ```bash
-python -m orchestrate.campaign.cli migrate-direction-policy \
+python -m enginetailor campaign migrate-direction-policy \
   --name <campaign> --reason 'adopt audited coverage termination' \
   --evidence-path campaigns/<campaign>/PLAN.md
 ```
@@ -483,13 +483,13 @@ be scientifically terminal and have a read-only `measurement` task with
 campaign tip. Then run:
 
 ```bash
-python -m orchestrate.campaign.cli promote-target \
+python -m enginetailor campaign promote-target \
   --name <campaign> --qualification-task <final-task> --dry-run
-python -m orchestrate.campaign.cli promote-target \
+python -m enginetailor campaign promote-target \
   --name <campaign> --qualification-task <final-task>
-python -m orchestrate.campaign.cli publish-target \
+python -m enginetailor campaign publish-target \
   --name <campaign> --spec targets/<target>/target-spec.json --dry-run
-python -m orchestrate.campaign.cli publish-target \
+python -m enginetailor campaign publish-target \
   --name <campaign> --spec targets/<target>/target-spec.json
 ```
 
@@ -551,7 +551,7 @@ losing an event. All Python readers use the canonical files. If a historical
 or interrupted write left the projection stale, repair it with:
 
 ```bash
-python -m orchestrate.campaign.cli rebuild-events --name <campaign>
+python -m enginetailor campaign rebuild-events --name <campaign>
 ```
 
 New events are runtime-validated against the vocabulary in `events.py`; the

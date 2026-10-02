@@ -3,15 +3,15 @@
 # stripping Infini/proxy ANTHROPIC_* from ~/.claude/settings.json.
 # Restores settings on exit. Do NOT `exec` — the EXIT trap must run.
 #
-#   ANE_MODEL='claude-opus-4-8[1m]' ANE_EFFORT=xhigh orchestrate/claude-subscription.sh
-#   ANE_MODEL='claude-fable-5[1m]' orchestrate/claude-subscription.sh
+#   ENGINETAILOR_MODEL='claude-opus-4-8[1m]' ENGINETAILOR_EFFORT=xhigh orchestrate/claude-subscription.sh
+#   ENGINETAILOR_MODEL='claude-fable-5[1m]' orchestrate/claude-subscription.sh
 set -euo pipefail
 
-MODEL="${ANE_MODEL:-claude-opus-4-8[1m]}"
-EFFORT="${ANE_EFFORT:-}"          # e.g. xhigh; empty = omit --effort
-PERM_MODE="${ANE_PERM_MODE:-auto}"  # auto | default | ...
+MODEL="${ENGINETAILOR_MODEL:-claude-opus-4-8[1m]}"
+EFFORT="${ENGINETAILOR_EFFORT:-}"          # e.g. xhigh; empty = omit --effort
+PERM_MODE="${ENGINETAILOR_PERM_MODE:-auto}"  # auto | default | ...
 SETTINGS="${HOME}/.claude/settings.json"
-BACKUP="/tmp/claude-settings-ane-$$.json.bak"
+BACKUP="/tmp/claude-settings-enginetailor-$$.json.bak"
 
 restore() {
   if [[ -f "$BACKUP" ]]; then

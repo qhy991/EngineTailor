@@ -58,7 +58,7 @@ class ReproductionBoundaryTests(unittest.TestCase):
             assert "--substrate-ref" not in init.args[0]
             projection = next(call for call in command.call_args_list
                               if "scripts/make_base.sh" in call.args[0])
-            assert projection.kwargs["env"]["ANE_PYTHON"] == "/pinned/venv/bin/python"
+            assert projection.kwargs["env"]["ENGINETAILOR_PYTHON"] == "/pinned/venv/bin/python"
 
     def test_owner_escalation_requires_evidence_and_no_active_task(self):
         with tempfile.TemporaryDirectory() as temp:

@@ -18,13 +18,13 @@ def _cell_key(row: dict[str, Any]) -> tuple[int, int]:
 
 def _stack_label(row: dict[str, Any]) -> str:
     stack = row.get("stack", "?")
-    if stack == "omoe":
+    if stack == "enginetailor":
         gemm = str(row.get("prefill_gemm") or row.get("config") or "bf16").lower()
         if "fp8" in gemm:
-            return "omoe fp8"
+            return "enginetailor fp8"
         if gemm == "auto":
-            return "omoe auto"
-        return "omoe bf16"
+            return "enginetailor auto"
+        return "enginetailor bf16"
     if stack == "sglang":
         q = row.get("quantization")
         if q:
@@ -90,38 +90,38 @@ def render_markdown(
         "",
         "Prefill wall ms (median). **Fair board** = bf16 vs bf16; **Best-of board** = fp8 vs fp8.",
         "",
-        "## Fair board (omoe bf16 vs SGLang bf16)",
+        "## Fair board (enginetailor bf16 vs SGLang bf16)",
         "",
-        "| cell | omoe bf16 | SGLang bf16 | omoe/SGLang |",
+        "| cell | enginetailor bf16 | SGLang bf16 | enginetailor/SGLang |",
         "|------|-----------|-------------|-------------|",
     ]
     for batch, t in cells:
         row = agg[(batch, t)]
-        omoe = row.get("omoe bf16")
+        enginetailor = row.get("enginetailor bf16")
         sg = row.get("SGLang bf16")
-        omoe_s = f"{omoe:.2f} ms" if omoe is not None else "—"
+        enginetailor_s = f"{enginetailor:.2f} ms" if enginetailor is not None else "—"
         sg_s = f"{sg:.2f} ms" if sg is not None else "—"
-        ratio_s = f"{_ratio(omoe, sg)} (omoe/SGLang)" if omoe is not None and sg is not None else "—"
-        lines.append(f"| B={batch}, T={t} | {omoe_s} | {sg_s} | {ratio_s} |")
+        ratio_s = f"{_ratio(enginetailor, sg)} (enginetailor/SGLang)" if enginetailor is not None and sg is not None else "—"
+        lines.append(f"| B={batch}, T={t} | {enginetailor_s} | {sg_s} | {ratio_s} |")
 
     lines.extend(
         [
             "",
-            "## Best-of board (omoe fp8 vs SGLang fp8)",
+            "## Best-of board (enginetailor fp8 vs SGLang fp8)",
             "",
-            "| cell | omoe fp8 | SGLang fp8 | omoe/SGLang | verdict |",
+            "| cell | enginetailor fp8 | SGLang fp8 | enginetailor/SGLang | verdict |",
             "|------|----------|------------|-------------|---------|",
         ]
     )
     for batch, t in cells:
         row = agg[(batch, t)]
-        omoe = row.get("omoe fp8")
+        enginetailor = row.get("enginetailor fp8")
         sg = row.get("SGLang fp8")
-        if omoe is not None and sg is not None:
-            ratio = omoe / sg
-            verdict = "omoe ahead" if ratio < 1.0 else ("parity" if abs(ratio - 1.0) < 0.02 else "SGLang ahead")
+        if enginetailor is not None and sg is not None:
+            ratio = enginetailor / sg
+            verdict = "enginetailor ahead" if ratio < 1.0 else ("parity" if abs(ratio - 1.0) < 0.02 else "SGLang ahead")
             lines.append(
-                f"| B={batch}, T={t} | {omoe:.2f} ms | {sg:.2f} ms | "
+                f"| B={batch}, T={t} | {enginetailor:.2f} ms | {sg:.2f} ms | "
                 f"{ratio:.3f}× | {verdict} |"
             )
         else:
@@ -133,10 +133,10 @@ def render_markdown(
             "## Notes",
             "",
         "- SGLang fp8 = `--quantization fp8` on bf16 Qwen3-4B (W8A8 dynamic on Linear GEMMs; mixed precision elsewhere).",
-        "- omoe fp8 = `ANE_PREFILL_GEMM=fp8` (4 projection GEMMs only; k/v bf16).",
-        "- Do **not** mix bf16 omoe vs fp8 SGLang (or vice versa) in primary claims.",
-        "- If omoe fp8 is **slower** than omoe bf16 on the same cell, treat omoe fp8 rows as **invalid** "
-        "(wrong conda env — need `ane` substrate with sgl_kernel; see scripts/check_fp8_env.py).",
+        "- enginetailor fp8 = `ENGINETAILOR_PREFILL_GEMM=fp8` (4 projection GEMMs only; k/v bf16).",
+        "- Do **not** mix bf16 enginetailor vs fp8 SGLang (or vice versa) in primary claims.",
+        "- If enginetailor fp8 is **slower** than enginetailor bf16 on the same cell, treat enginetailor fp8 rows as **invalid** "
+        "(wrong conda env — need `enginetailor` substrate with sgl_kernel; see scripts/check_fp8_env.py).",
         "",
         ]
     )

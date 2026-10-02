@@ -8,15 +8,15 @@ from pathlib import Path
 
 import pytest
 
-from omoe.artifacts import CapsuleDescriptor, CompilerSpecializationManifest
-from omoe.artifacts.plugin_package import PluginPackageManifest
-from omoe.engine_plan import (
+from enginetailor.artifacts import CapsuleDescriptor, CompilerSpecializationManifest
+from enginetailor.artifacts.plugin_package import PluginPackageManifest
+from enginetailor.engine_plan import (
     ExecutionPlan,
     ParallelExecutionPlan,
     TargetSpec,
     compile_execution_plan,
 )
-from omoe.plugin_sdk import (
+from enginetailor.plugin_sdk import (
     CapabilitySnapshot,
     DiscoveredPlugin,
     PluginConformanceError,
@@ -25,7 +25,7 @@ from omoe.plugin_sdk import (
     register_model_plan_plugin,
     resolve_engine_provider_bootstrap,
 )
-from omoe.runtime import (
+from enginetailor.runtime import (
     CURRENT_RUNTIME_ABI,
     CapsuleLoadSpec,
     DeploymentPolicy,
@@ -39,12 +39,12 @@ _SOURCE = (
 )
 sys.path.insert(0, str(_SOURCE))
 
-from omoe_qwen35_sglang_tp2 import (
+from enginetailor_qwen35_sglang_tp2 import (
     MODEL_PLAN,
     Qwen35SGLangPlan,
     SGLangTP2Provider,
 )
-from omoe_qwen35_sglang_tp2.plan import (
+from enginetailor_qwen35_sglang_tp2.plan import (
     HARDWARE,
     MODEL_NAME,
     MODEL_REVISION,

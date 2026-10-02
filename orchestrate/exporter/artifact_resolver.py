@@ -7,18 +7,18 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from omoe.artifacts.capsule import CapsuleCatalogEntry
-from omoe.artifacts.release_index import (
+from enginetailor.artifacts.capsule import CapsuleCatalogEntry
+from enginetailor.artifacts.release_index import (
     MappingSignedReleaseStatementResolver,
     ReleaseIndexError,
     SignedReleaseStatementResolver,
 )
-from omoe.artifacts.supply_chain import SignedSupplyChainStatement
-from omoe.control_plane.deployment import (
+from enginetailor.artifacts.supply_chain import SignedSupplyChainStatement
+from enginetailor.control_plane.deployment import (
     CapsuleArtifactResolver,
     DeploymentControlError,
 )
-from omoe.runtime.host import CapsuleLoadSpec
+from enginetailor.runtime.host import CapsuleLoadSpec
 
 from .artifact_materializer import SignedOciArtifactMaterializer
 from .contract import ExportError

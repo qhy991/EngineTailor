@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Install SGLang (and matching torch) into conda env ane-anchors.
+# Install SGLang (and matching torch) into conda env enginetailor-anchors.
 #
 #   scripts/install_anchors.sh                 # auto-detect GPU → b200|b300
 #   scripts/install_anchors.sh --target b300
 #   scripts/install_anchors.sh --target b200
 #   scripts/install_anchors.sh --target b200-cu129   # legacy CUDA 12
-#   ANE_TARGET=b300 scripts/install_anchors.sh
+#   ENGINETAILOR_TARGET=b300 scripts/install_anchors.sh
 #
 # Profiles: targets/<name>.env  (CUDA index / torch pin — not hardcoded in this script)
 # Package pin: environments/requirements-anchors.txt  (sglang==0.5.15)
@@ -13,7 +13,7 @@ set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TARGET_ARG="auto"
-ENV_NAME="${ANE_ANCHORS_ENV:-ane-anchors}"
+ENV_NAME="${ENGINETAILOR_ANCHORS_ENV:-enginetailor-anchors}"
 PREFIX=""
 SKIP_TORCH=0
 DRY=0
@@ -41,11 +41,11 @@ detect_prefix() {
     echo "$PREFIX"
     return
   fi
-  if [[ -n "${ANE_PREFIX:-}" ]]; then
-    echo "$ANE_PREFIX"
+  if [[ -n "${ENGINETAILOR_PREFIX:-}" ]]; then
+    echo "$ENGINETAILOR_PREFIX"
     return
   fi
-  # Prefer a large data mount when present (set ANE_PREFIX to point at one).
+  # Prefer a large data mount when present (set ENGINETAILOR_PREFIX to point at one).
   for cand in \
       "$HOME"; do
     if [[ -d "$cand" ]]; then
@@ -57,21 +57,21 @@ detect_prefix() {
 }
 
 PREFIX="$(detect_prefix)"
-# Prefer $PREFIX/.tmp + .cache when writable; else $PREFIX/ane-data/...
+# Prefer $PREFIX/.tmp + .cache when writable; else $PREFIX/enginetailor-data/...
 if mkdir -p "$PREFIX/.tmp" "$PREFIX/.cache/pip" 2>/dev/null; then
   export TMPDIR="${TMPDIR:-$PREFIX/.tmp}"
   export PIP_CACHE_DIR="${PIP_CACHE_DIR:-$PREFIX/.cache/pip}"
 else
-  mkdir -p "$PREFIX/ane-data/tmp" "$PREFIX/ane-data/cache/pip"
-  export TMPDIR="${TMPDIR:-$PREFIX/ane-data/tmp}"
-  export PIP_CACHE_DIR="${PIP_CACHE_DIR:-$PREFIX/ane-data/cache/pip}"
+  mkdir -p "$PREFIX/enginetailor-data/tmp" "$PREFIX/enginetailor-data/cache/pip"
+  export TMPDIR="${TMPDIR:-$PREFIX/enginetailor-data/tmp}"
+  export PIP_CACHE_DIR="${PIP_CACHE_DIR:-$PREFIX/enginetailor-data/cache/pip}"
 fi
 mkdir -p "$TMPDIR" "$PIP_CACHE_DIR"
 
 
 detect_target() {
-  if [[ -n "${ANE_TARGET:-}" && "$TARGET_ARG" == "auto" ]]; then
-    echo "$ANE_TARGET"
+  if [[ -n "${ENGINETAILOR_TARGET:-}" && "$TARGET_ARG" == "auto" ]]; then
+    echo "$ENGINETAILOR_TARGET"
     return
   fi
   if [[ "$TARGET_ARG" != "auto" ]]; then
@@ -109,18 +109,18 @@ set -a
 source "$PROFILE"
 set +a
 
-ENV_NAME="${ANE_ANCHORS_ENV:-$ENV_NAME}"
+ENV_NAME="${ENGINETAILOR_ANCHORS_ENV:-$ENV_NAME}"
 
 echo "=== install_anchors ==="
-echo "target=$ANE_TARGET  sm=$ANE_SM  cuda_tag=$ANE_CUDA_TAG"
+echo "target=$ENGINETAILOR_TARGET  sm=$ENGINETAILOR_SM  cuda_tag=$ENGINETAILOR_CUDA_TAG"
 echo "env=$ENV_NAME  prefix=$PREFIX"
-echo "torch=$ANE_TORCH_VERSION ($ANE_TORCH_INDEX)"
+echo "torch=$ENGINETAILOR_TORCH_VERSION ($ENGINETAILOR_TORCH_INDEX)"
 echo "TMPDIR=$TMPDIR  PIP_CACHE_DIR=$PIP_CACHE_DIR"
 echo "sglang pin: $(grep -E '^sglang==' "$REQ" || echo from $REQ)"
 echo
 
 if [[ "$DRY" -eq 1 ]]; then
-  echo "(dry-run) would: conda activate $ENV_NAME; pip install torch==$ANE_TORCH_VERSION --index-url $ANE_TORCH_INDEX; pip install -r $REQ"
+  echo "(dry-run) would: conda activate $ENV_NAME; pip install torch==$ENGINETAILOR_TORCH_VERSION --index-url $ENGINETAILOR_TORCH_INDEX; pip install -r $REQ"
   exit 0
 fi
 
@@ -131,11 +131,11 @@ source "$PREFIX/miniconda3/etc/profile.d/conda.sh" 2>/dev/null \
   || { echo "conda not found" >&2; exit 1; }
 
 if ! conda env list | awk '{print $1}' | grep -qx "$ENV_NAME"; then
-  echo "creating conda env $ENV_NAME (python ${ANE_PYTHON:-3.12})"
-  conda create -y -n "$ENV_NAME" "python=${ANE_PYTHON:-3.12}" pip
-  if [[ -n "${ANE_CONDA_EXTRAS:-}" ]]; then
+  echo "creating conda env $ENV_NAME (python ${ENGINETAILOR_PYTHON:-3.12})"
+  conda create -y -n "$ENV_NAME" "python=${ENGINETAILOR_PYTHON:-3.12}" pip
+  if [[ -n "${ENGINETAILOR_CONDA_EXTRAS:-}" ]]; then
     # shellcheck disable=SC2086
-    conda install -y -n "$ENV_NAME" -c conda-forge $ANE_CONDA_EXTRAS || true
+    conda install -y -n "$ENV_NAME" -c conda-forge $ENGINETAILOR_CONDA_EXTRAS || true
   fi
 fi
 
@@ -144,24 +144,24 @@ conda activate "$ENV_NAME"
 python -m pip install -U pip setuptools wheel
 
 if [[ "$SKIP_TORCH" -eq 0 ]]; then
-  echo "--- torch $ANE_TORCH_VERSION ($ANE_CUDA_TAG) ---"
+  echo "--- torch $ENGINETAILOR_TORCH_VERSION ($ENGINETAILOR_CUDA_TAG) ---"
   python -m pip install \
-    "torch==${ANE_TORCH_VERSION}" torchvision torchaudio \
-    --index-url "$ANE_TORCH_INDEX"
+    "torch==${ENGINETAILOR_TORCH_VERSION}" torchvision torchaudio \
+    --index-url "$ENGINETAILOR_TORCH_INDEX"
 fi
 
 echo "--- sglang from $REQ ---"
 # shellcheck disable=SC2086
-python -m pip install -r "$REQ" ${ANE_SGLANG_EXTRA:-}
+python -m pip install -r "$REQ" ${ENGINETAILOR_SGLANG_EXTRA:-}
 
-if [[ -n "${ANE_SGL_KERNEL_INDEX:-}" ]]; then
-  echo "--- force sglang-kernel / sgl-deep-gemm from $ANE_SGL_KERNEL_INDEX (CUDA 12 path) ---"
+if [[ -n "${ENGINETAILOR_SGL_KERNEL_INDEX:-}" ]]; then
+  echo "--- force sglang-kernel / sgl-deep-gemm from $ENGINETAILOR_SGL_KERNEL_INDEX (CUDA 12 path) ---"
   python -m pip install --force-reinstall sglang-kernel \
-    --index-url "$ANE_SGL_KERNEL_INDEX" || \
+    --index-url "$ENGINETAILOR_SGL_KERNEL_INDEX" || \
   python -m pip install --force-reinstall sgl-kernel \
-    --index-url "$ANE_SGL_KERNEL_INDEX" || true
+    --index-url "$ENGINETAILOR_SGL_KERNEL_INDEX" || true
   python -m pip install --force-reinstall sgl-deep-gemm \
-    --index-url "$ANE_SGL_KERNEL_INDEX" --no-deps || true
+    --index-url "$ENGINETAILOR_SGL_KERNEL_INDEX" --no-deps || true
 fi
 
 echo "--- verify ---"
@@ -176,5 +176,5 @@ if torch.cuda.is_available():
 PY
 
 echo
-echo "install_anchors: DONE (target=$ANE_TARGET env=$ENV_NAME)"
+echo "install_anchors: DONE (target=$ENGINETAILOR_TARGET env=$ENV_NAME)"
 echo "next: scripts/bench_progress.sh --anchors-only"

@@ -68,5 +68,5 @@ BOTH arms (the cost is cross-thread scheduling latency, not GIL-holding compute)
 Multi-process serving (SGLang: separate tokenize / detokenize / SSE processes)
 already avoids the seam, so this lever is specific to the one-process design.
 
-VERDICT: WIN — default flipped ON (`ANE_SERVE_SSE_ASYNC_DELIVERY=1`); byte-identical
+VERDICT: WIN — default flipped ON (`ENGINETAILOR_SERVE_SSE_ASYNC_DELIVERY=1`); byte-identical
 OFF rollback via `=0`.

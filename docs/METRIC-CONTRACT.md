@@ -10,7 +10,7 @@ weaken correctness. Complements `docs/OPTIMIZATION-FLOOR-checklist.md` and
 
 | Level | When | What to run | Pass rule for a latency claim |
 |---|---|---|---|
-| **L0** | After every edit; before any claim | `python -m omoe.smoke`; accept path: `python -m omoe.models.qwen3.gate` (+ neg-control) | Gate PASS |
+| **L0** | After every edit; before any claim | `python -m enginetailor.smoke`; accept path: `python -m enginetailor.models.qwen3.gate` (+ neg-control) | Gate PASS |
 | **L1 Primary** | Every WIN / ENABLE-with-perf / STOP-on-metric | **Only the campaign cell’s pinned metric** (see §2) | Same-session A/B vs tip; WIN bar in TASK |
 | **L2 Guardrails** | Before **default-ON merge** to tip | Adjacent invariants (see §2) | No regression beyond noise (§3) |
 | **L3 Full board** | Phase switch, every N merges, or “we lead everywhere” claim | B=1 PP/TG@4k/8k × bf16/fp8 + B16/64×{128,512} prefill × bf16/fp8 ± same-day SGLang | Record to tip scoreboard / `runs/` |
@@ -27,7 +27,7 @@ scripts/tip_board.sh --level L1 --cell 2 --dtype fp8        # PP@4k+8k fp8
 scripts/tip_board.sh --level L2 --cell 3 --dtype fp8 --gate # primary + guardrails + gate
 
 # ...or the underlying benches directly
-ANE_PREFILL_GEMM=fp8 python -m omoe.models.qwen3.bench_pp_tg --arch qwen3 \
+ENGINETAILOR_PREFILL_GEMM=fp8 python -m enginetailor.models.qwen3.bench_pp_tg --arch qwen3 \
   --depths 4096,8192 --n-gen 128 --repeats 5 --warmup 2
 python scratch/bench_batched_prefill.py --batch 16 --prefill-len 512 \
   --repeats 5 --warmup 2 --prefill-gemm fp8
@@ -86,16 +86,16 @@ in addition to, never instead of, the gate:
 
 ```bash
 # candidate stage-1 vs the 98% bar (same eager-oracle authority as gate stage 1)
-ANE_PREFILL_GEMM=fp8 python -m omoe.models.qwen3.tip_agree
+ENGINETAILOR_PREFILL_GEMM=fp8 python -m enginetailor.models.qwen3.tip_agree
 # side-by-side vs tip (tip = clean-env subprocess with the flag unset)
-ANE_PREFILL_GEMM=fp8 python -m omoe.models.qwen3.tip_agree --vs-tip --unset ANE_PREFILL_GEMM
+ENGINETAILOR_PREFILL_GEMM=fp8 python -m enginetailor.models.qwen3.tip_agree --vs-tip --unset ENGINETAILOR_PREFILL_GEMM
 ```
 
 Recommend default-ON only when **both** hold: `candidate_stage1 ≥ tip_stage1`
-(delta ≥ 0 tokens) **and** `candidate ≥ 98%`. `omoe.models.qwen3.tip_agree` reuses
+(delta ≥ 0 tokens) **and** `candidate ≥ 98%`. `enginetailor.models.qwen3.tip_agree` reuses
 `reference_trajectory` + `graph_teacher_forced` (gate stage 1), prints numbers,
 and exits 0 — it never edits `AGREE_THRESHOLD` and never accepts a win. The
-acceptance authority is always `python -m omoe.models.qwen3.gate` → GATE PASS.
+acceptance authority is always `python -m enginetailor.models.qwen3.gate` → GATE PASS.
 
 ### Why B32/B34-class fusions stay ENABLE/OFF under the razor
 

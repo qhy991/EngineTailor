@@ -1,7 +1,7 @@
 """Standalone fused add-RMSNorm (candidate B) -- per-op correctness + linkage.
 
 Judges the self-developed ``native/rmsnorm_b`` kernel against the reference
-oracle ``omoe/ops/rmsnorm.py`` (fp32 reduction; NOT edited here -- read only):
+oracle ``enginetailor/ops/rmsnorm.py`` (fp32 reduction; NOT edited here -- read only):
 
   1. per-op correctness across the real Qwen3-4B / c16 shapes (hidden 2560,
      bf16): the residual write-back must be BIT-EXACT to the reference's bf16
@@ -91,7 +91,7 @@ class PerOp(unittest.TestCase):
     def test_correctness_and_contract(self):
         import torch
         from native.rmsnorm_b import adapter
-        from omoe.ops import rmsnorm as R
+        from enginetailor.ops import rmsnorm as R
 
         torch.manual_seed(0)
         worst = 0.0

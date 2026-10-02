@@ -26,7 +26,7 @@ from orchestrate.optimization_intake import (
 
 
 SCHEMA_VERSION = 2
-MANIFEST_KIND = "ane.sglang-e2e-target"
+MANIFEST_KIND = "enginetailor.sglang-e2e-target"
 METRIC_DIRECTIONS = {"lower", "higher"}
 REPOSITORY_VARIANTS = {"baseline", "candidate", "shared"}
 REPOSITORY_ROLES = frozenset(ECOSYSTEM_ROLES)
@@ -44,9 +44,9 @@ _WORKLOAD_RE = re.compile(r"[a-z0-9][a-z0-9._-]*@sha256:[0-9a-f]{64}\Z")
 _SHELLS = {"bash", "dash", "fish", "ksh", "sh", "zsh"}
 _SECRET_MARKERS = ("TOKEN", "SECRET", "PASSWORD", "CREDENTIAL", "API_KEY")
 _RUNNER_ENV = {
-    "ANE_RUNTIME_BASE_URL",
-    "ANE_RUNTIME_HEALTH_URL",
-    "ANE_RUNTIME_VARIANT",
+    "ENGINETAILOR_RUNTIME_BASE_URL",
+    "ENGINETAILOR_RUNTIME_HEALTH_URL",
+    "ENGINETAILOR_RUNTIME_VARIANT",
 }
 _GLOB_META = frozenset("*?[]{}!")
 
@@ -800,7 +800,7 @@ def command_environment(
         "PYTHONHASHSEED": "0",
         "PYTHONNOUSERSITE": "1",
         "PYTHONDONTWRITEBYTECODE": "1",
-        "ANE_RUNTIME_VARIANT": variant,
+        "ENGINETAILOR_RUNTIME_VARIANT": variant,
     }
     for name in command.inherit_env:
         if name not in source:
@@ -1003,7 +1003,7 @@ def preflight_manifest(
 
     intake = manifest.load_optimization_intake()
     core = {
-        "kind": "ane.sglang-e2e-preflight",
+        "kind": "enginetailor.sglang-e2e-preflight",
         "schema_version": 2,
         "target_id": manifest.target.target_id,
         "manifest_sha256": manifest_sha256(manifest),

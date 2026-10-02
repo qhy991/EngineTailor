@@ -9,23 +9,23 @@
 # `tmux send-keys` (Codex uses /goal; Claude receives a normal directive).
 #
 # Worker backends (env):
-#   ANE_WORKER=codex    (default) — interactive TUI; send-keys /goal + directive
-#   ANE_WORKER=claude             — interactive TUI; normal directive (no /goal)
+#   ENGINETAILOR_WORKER=codex    (default) — interactive TUI; send-keys /goal + directive
+#   ENGINETAILOR_WORKER=claude             — interactive TUI; normal directive (no /goal)
 #
 # Model knobs:
-#   ANE_MODEL=...               codex default: gpt-5.6-sol
+#   ENGINETAILOR_MODEL=...               codex default: gpt-5.6-sol
 #                               claude default: claude-opus-4-8[1m]
-#   ANE_REASONING_EFFORT=...    Codex + Claude (--effort)
+#   ENGINETAILOR_REASONING_EFFORT=...    Codex + Claude (--effort)
 #                               codex default: ultra ; claude default: xhigh
-#   ANE_EFFORT=...              alias for ANE_REASONING_EFFORT
-#   ANE_CODEX_FAST=1            start Codex with the Fast service tier and
+#   ENGINETAILOR_EFFORT=...              alias for ENGINETAILOR_REASONING_EFFORT
+#   ENGINETAILOR_CODEX_FAST=1            start Codex with the Fast service tier and
 #                               issue `/fast on` before the worker goal
 #
 # Python environment:
-#   ANE_VENV=/absolute/path/to/.venv
-#     Activates that venv instead of the historical ANE_CONDA_ENV. This is the
+#   ENGINETAILOR_VENV=/absolute/path/to/.venv
+#     Activates that venv instead of the historical ENGINETAILOR_CONDA_ENV. This is the
 #     supported path for macOS/MLX workers.
-#   ANE_PIP_CACHE_DIR=/absolute/path
+#   ENGINETAILOR_PIP_CACHE_DIR=/absolute/path
 #     Overrides the historical shared-box pip cache.
 #
 # Watch: orchestrate/watch.sh <slug>
@@ -41,50 +41,50 @@ SLUG="${1:?usage: spawn.sh <slug> [task-file]}"
   exit 1
 }
 TASKFILE="${2:-tasks/TEMPLATE.md}"
-WORKER="${ANE_WORKER:-codex}"
+WORKER="${ENGINETAILOR_WORKER:-codex}"
 case "$WORKER" in
   codex|claude) ;;
-  *) echo "ANE_WORKER must be 'codex' or 'claude' (got: $WORKER)" >&2; exit 1 ;;
+  *) echo "ENGINETAILOR_WORKER must be 'codex' or 'claude' (got: $WORKER)" >&2; exit 1 ;;
 esac
 # Model/checkpoint and Conda identities are optional target facts.  Keep the
 # historical sglang Conda environment only as an activation fallback when no
 # explicit venv or shell setup is supplied.
-MODEL_DIR="${ANE_MODEL_DIR:-}"
-MODEL_REPO="${ANE_MODEL_REPO:-}"
-CONDA_ENV="${ANE_CONDA_ENV:-}"
-VENV="${ANE_VENV:-}"
-TASK_TMPDIR="${ANE_TMPDIR:-${TMPDIR:-/tmp}}"
-# Respect an explicit cache override (Mac ANE_PIP_CACHE_DIR or standard
+MODEL_DIR="${ENGINETAILOR_MODEL_DIR:-}"
+MODEL_REPO="${ENGINETAILOR_MODEL_REPO:-}"
+CONDA_ENV="${ENGINETAILOR_CONDA_ENV:-}"
+VENV="${ENGINETAILOR_VENV:-}"
+TASK_TMPDIR="${ENGINETAILOR_TMPDIR:-${TMPDIR:-/tmp}}"
+# Respect an explicit cache override (Mac ENGINETAILOR_PIP_CACHE_DIR or standard
 # PIP_CACHE_DIR), falling back to a per-task dir under TMPDIR (portable across
 # GPU boxes and macOS).
-TASK_PIP_CACHE="${ANE_PIP_CACHE_DIR:-${PIP_CACHE_DIR:-$TASK_TMPDIR/pip-cache}}"
+TASK_PIP_CACHE="${ENGINETAILOR_PIP_CACHE_DIR:-${PIP_CACHE_DIR:-$TASK_TMPDIR/pip-cache}}"
 GPU_VISIBLE="${CUDA_VISIBLE_DEVICES:-}"
-GPU_ALLOCATOR="${ANE_GPU_ALLOCATOR:-local}"
-GPU_LOCK="${ANE_GPU_LOCK:-}"
-GPU_LOCKS="${ANE_GPU_LOCKS:-$GPU_LOCK}"
-CAMPAIGN_GPUS="${ANE_CAMPAIGN_GPUS:-}"
-GPU_BUSY_MEM_MIB="${ANE_GPU_BUSY_MEM_MIB:-}"
-GPU_BUSY_UTIL_PCT="${ANE_GPU_BUSY_UTIL_PCT:-}"
+GPU_ALLOCATOR="${ENGINETAILOR_GPU_ALLOCATOR:-local}"
+GPU_LOCK="${ENGINETAILOR_GPU_LOCK:-}"
+GPU_LOCKS="${ENGINETAILOR_GPU_LOCKS:-$GPU_LOCK}"
+CAMPAIGN_GPUS="${ENGINETAILOR_CAMPAIGN_GPUS:-}"
+GPU_BUSY_MEM_MIB="${ENGINETAILOR_GPU_BUSY_MEM_MIB:-}"
+GPU_BUSY_UTIL_PCT="${ENGINETAILOR_GPU_BUSY_UTIL_PCT:-}"
 GPU_EXPORT=""
 [ -n "$GPU_VISIBLE" ] && GPU_EXPORT=" CUDA_VISIBLE_DEVICES='$GPU_VISIBLE'"
 BROKER_EXPORT=""
 if [ "$GPU_ALLOCATOR" = broker ]; then
-  BROKER_EXPORT=" ANE_GPU_ALLOCATOR=$(printf %q "$GPU_ALLOCATOR") ANE_GPU_RUN=$(printf %q "${ANE_GPU_RUN:-}") ANE_BROKER_SOCKET=$(printf %q "${ANE_BROKER_SOCKET:-}") ANE_BROKER_OWNER=$(printf %q "${ANE_BROKER_OWNER:-}")"
+  BROKER_EXPORT=" ENGINETAILOR_GPU_ALLOCATOR=$(printf %q "$GPU_ALLOCATOR") ENGINETAILOR_GPU_RUN=$(printf %q "${ENGINETAILOR_GPU_RUN:-}") ENGINETAILOR_BROKER_SOCKET=$(printf %q "${ENGINETAILOR_BROKER_SOCKET:-}") ENGINETAILOR_BROKER_OWNER=$(printf %q "${ENGINETAILOR_BROKER_OWNER:-}")"
 fi
 if [[ "$WORKER" == "codex" ]]; then
-  MODEL="${ANE_MODEL:-gpt-5.6-sol}"
-  EFFORT="${ANE_REASONING_EFFORT:-${ANE_EFFORT:-ultra}}"
-  SERVICE_TIER="${ANE_SERVICE_TIER:-${ANE_WORKER_SERVICE_TIER:-}}"
+  MODEL="${ENGINETAILOR_MODEL:-gpt-5.6-sol}"
+  EFFORT="${ENGINETAILOR_REASONING_EFFORT:-${ENGINETAILOR_EFFORT:-ultra}}"
+  SERVICE_TIER="${ENGINETAILOR_SERVICE_TIER:-${ENGINETAILOR_WORKER_SERVICE_TIER:-}}"
 else
-  MODEL="${ANE_MODEL:-claude-opus-4-8[1m]}"
-  EFFORT="${ANE_REASONING_EFFORT:-${ANE_EFFORT:-xhigh}}"
+  MODEL="${ENGINETAILOR_MODEL:-claude-opus-4-8[1m]}"
+  EFFORT="${ENGINETAILOR_REASONING_EFFORT:-${ENGINETAILOR_EFFORT:-xhigh}}"
   SERVICE_TIER=""
 fi
-CODEX_FAST="${ANE_CODEX_FAST:-0}"
+CODEX_FAST="${ENGINETAILOR_CODEX_FAST:-0}"
 case "$CODEX_FAST" in
   1|true|yes|on) CODEX_FAST=1 ;;
   0|false|no|off|'') CODEX_FAST=0 ;;
-  *) echo "ANE_CODEX_FAST must be 0/1, false/true, no/yes, or off/on (got: $CODEX_FAST)" >&2; exit 1 ;;
+  *) echo "ENGINETAILOR_CODEX_FAST must be 0/1, false/true, no/yes, or off/on (got: $CODEX_FAST)" >&2; exit 1 ;;
 esac
 CODEX_FAST_CONFIG=""
 if [[ "$CODEX_FAST" == "1" ]]; then
@@ -92,21 +92,21 @@ if [[ "$CODEX_FAST" == "1" ]]; then
 fi
 # "Tracked goal", not "Codex". Both backends now provide one: Codex via its
 # durable goal store, Claude Code via /goal + a session-scoped Stop hook.
-REQUIRE_TRACKED_GOAL="${ANE_REQUIRE_TRACKED_GOAL:-${ANE_REQUIRE_CODEX_GOAL:-0}}"
+REQUIRE_TRACKED_GOAL="${ENGINETAILOR_REQUIRE_TRACKED_GOAL:-${ENGINETAILOR_REQUIRE_CODEX_GOAL:-0}}"
 REQUIRE_CODEX_GOAL="$REQUIRE_TRACKED_GOAL"
 case "$REQUIRE_CODEX_GOAL" in
   1|true|yes|on) REQUIRE_CODEX_GOAL=1 ;;
   0|false|no|off|'') REQUIRE_CODEX_GOAL=0 ;;
-  *) echo "ANE_REQUIRE_CODEX_GOAL must be 0/1, false/true, no/yes, or off/on (got: $REQUIRE_CODEX_GOAL)" >&2; exit 1 ;;
+  *) echo "ENGINETAILOR_REQUIRE_CODEX_GOAL must be 0/1, false/true, no/yes, or off/on (got: $REQUIRE_CODEX_GOAL)" >&2; exit 1 ;;
 esac
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-WT="$(cd "$REPO/.." && pwd)/ane-$SLUG"
-SESSION="ane-$SLUG"
+WT="$(cd "$REPO/.." && pwd)/enginetailor-$SLUG"
+SESSION="enginetailor-$SLUG"
 
 if [ -n "$VENV" ]; then
   [ -f "$VENV/bin/activate" ] || {
-    echo "ANE_VENV has no bin/activate: $VENV" >&2
+    echo "ENGINETAILOR_VENV has no bin/activate: $VENV" >&2
     exit 1
   }
   ENV_ACTIVATE="source '$VENV/bin/activate'"
@@ -116,10 +116,10 @@ else
   ENV_ACTIVATE="source \"\$HOME/miniconda3/etc/profile.d/conda.sh\" && conda activate '$SELECTED_CONDA_ENV'"
   ENV_LABEL="conda env $SELECTED_CONDA_ENV"
 fi
-# Orin / no-conda / login-shell boxes: ANE_SHELL_SETUP overrides the derived
+# Orin / no-conda / login-shell boxes: ENGINETAILOR_SHELL_SETUP overrides the derived
 # activation snippet (e.g. a full venv activate or a custom conda path). When
 # unset, fall back to the Mac-venv-or-conda choice computed above.
-SHELL_SETUP="${ANE_SHELL_SETUP:-${ENV_ACTIVATE}}"
+SHELL_SETUP="${ENGINETAILOR_SHELL_SETUP:-${ENV_ACTIVATE}}"
 
 if [[ "$TASKFILE" = /* ]]; then
   TASK_SRC="$TASKFILE"
@@ -148,12 +148,12 @@ trap cleanup_task_contract EXIT
 # path had only a sentence in the worker prompt telling the agent to run it,
 # which is not a check. Every recorded Phase-0 failure on a new target in this
 # repo was a vendor closure failure (flash_attn, qwen_vl_utils, torchdiffeq,
-# flashinfer, PYTHONPATH). Waive with ANE_REQUIRE_VENDOR_CLOSURE=0 on lines with
+# flashinfer, PYTHONPATH). Waive with ENGINETAILOR_REQUIRE_VENDOR_CLOSURE=0 on lines with
 # no CUDA tip-critical stack.
-if [ "${ANE_REQUIRE_VENDOR_CLOSURE:-1}" != "0" ]; then
-  VENDOR_REPORT="${ANE_TMPDIR:-/tmp}/vendor-env-${SLUG}.md"
+if [ "${ENGINETAILOR_REQUIRE_VENDOR_CLOSURE:-1}" != "0" ]; then
+  VENDOR_REPORT="${ENGINETAILOR_TMPDIR:-/tmp}/vendor-env-${SLUG}.md"
   if ! bash -lc "${SHELL_SETUP} && cd '$REPO' && python scripts/probe_vendor_env.py --require --out '$VENDOR_REPORT'" >/dev/null 2>&1; then
-    echo "vendor closure probe failed for $SLUG; fix the shared env (do not pip install per task) or waive with ANE_REQUIRE_VENDOR_CLOSURE=0" >&2
+    echo "vendor closure probe failed for $SLUG; fix the shared env (do not pip install per task) or waive with ENGINETAILOR_REQUIRE_VENDOR_CLOSURE=0" >&2
     bash -lc "${SHELL_SETUP} && cd '$REPO' && python scripts/probe_vendor_env.py --require" 2>&1 | tail -3 >&2
     exit 1
   fi
@@ -161,9 +161,9 @@ if [ "${ANE_REQUIRE_VENDOR_CLOSURE:-1}" != "0" ]; then
 fi
 
 # Campaigns pass both the human-readable lane and the exact immutable commit.
-# One-shot callers may keep using ANE_TASK_BASE; it is resolved once here.
-TASK_BASE_REF="${ANE_TASK_BASE_REF:-${ANE_TASK_BASE:-main}}"
-TASK_BASE_COMMIT="${ANE_TASK_BASE_COMMIT:-}"
+# One-shot callers may keep using ENGINETAILOR_TASK_BASE; it is resolved once here.
+TASK_BASE_REF="${ENGINETAILOR_TASK_BASE_REF:-${ENGINETAILOR_TASK_BASE:-main}}"
+TASK_BASE_COMMIT="${ENGINETAILOR_TASK_BASE_COMMIT:-}"
 if [ -z "$TASK_BASE_COMMIT" ]; then
   TASK_BASE_COMMIT="$(git -C "$REPO" rev-parse --verify "${TASK_BASE_REF}^{commit}" 2>/dev/null)" || {
     echo "task base ref does not resolve to a commit: $TASK_BASE_REF" >&2
@@ -171,11 +171,11 @@ if [ -z "$TASK_BASE_COMMIT" ]; then
   }
 else
   RESOLVED_TASK_BASE="$(git -C "$REPO" rev-parse --verify "${TASK_BASE_COMMIT}^{commit}" 2>/dev/null)" || {
-    echo "ANE_TASK_BASE_COMMIT does not resolve: $TASK_BASE_COMMIT" >&2
+    echo "ENGINETAILOR_TASK_BASE_COMMIT does not resolve: $TASK_BASE_COMMIT" >&2
     exit 1
   }
   [ "$RESOLVED_TASK_BASE" = "$TASK_BASE_COMMIT" ] || {
-    echo "ANE_TASK_BASE_COMMIT must be one canonical full commit id" >&2
+    echo "ENGINETAILOR_TASK_BASE_COMMIT must be one canonical full commit id" >&2
     exit 1
   }
 fi
@@ -225,21 +225,21 @@ fi
 date -u +%Y-%m-%dT%H:%M:%SZ > "$WT/.task-started"
 printf '%s\n' "$GPU_VISIBLE" > "$WT/.gpu-lease"
 
-TARGET_ENV_COMMAND="unset ANE_MODEL_DIR ANE_MODEL_REPO ANE_CONDA_ENV"
+TARGET_ENV_COMMAND="unset ENGINETAILOR_MODEL_DIR ENGINETAILOR_MODEL_REPO ENGINETAILOR_CONDA_ENV"
 if [ -n "$MODEL_DIR" ]; then
-  TARGET_ENV_COMMAND+="; export ANE_MODEL_DIR=$(printf %q "$MODEL_DIR")"
+  TARGET_ENV_COMMAND+="; export ENGINETAILOR_MODEL_DIR=$(printf %q "$MODEL_DIR")"
 fi
 if [ -n "$MODEL_REPO" ]; then
-  TARGET_ENV_COMMAND+="; export ANE_MODEL_REPO=$(printf %q "$MODEL_REPO")"
+  TARGET_ENV_COMMAND+="; export ENGINETAILOR_MODEL_REPO=$(printf %q "$MODEL_REPO")"
 fi
 if [ -n "$CONDA_ENV" ]; then
-  TARGET_ENV_COMMAND+="; export ANE_CONDA_ENV=$(printf %q "$CONDA_ENV")"
+  TARGET_ENV_COMMAND+="; export ENGINETAILOR_CONDA_ENV=$(printf %q "$CONDA_ENV")"
 fi
 ENV_HINT="${TARGET_ENV_COMMAND}; export TMPDIR=$(printf %q "$TASK_TMPDIR"); ${SHELL_SETUP}"
 
 # Lightweight decision protocol: agent chooses levers; must not skip evidence.
 # Not a KerSor/KDA hard router — method stays open inside TASK.md constraints.
-DECISION_PROTOCOL='Decision protocol (YOU choose the levers; do not skip steps): (1) MEMORY — skim recipes/INDEX.md + EXPERIENCE.md for this op-class; treat ANTI/REJECTED as default-skip unless preconditions flipped. (2) EVIDENCE — before coding a speedup, read skills/omoe-profiling/SKILL.md (and nsys-omoe / ncu-report-skill when needed); measure with omoe.models.qwen3.profile / omoe.models.qwen3.profile_ops / nsys / ncu as that skill directs; name the top kernels or wall share in RESULT. (3) HYPOTHESIS — pick 1-2 levers yourself (reuse backend, fusion, bitwidth, layout, graph, epilogue, vendor deepen, …) and write the falsifiable claim. (4) TRY — smoke after every edit; gate is the only accept authority; keep variants with VERDICT. (5) JUDGE — you decide MERGED-PARTIAL vs STOP vs next candidate; if STOP, say what evidence would reopen it. Do not stall after GATE PASS — commit worker-owned source/tests/recipes, finish the uncommitted RESULT.md, run the handoff check, then print TASK-DONE.'
+DECISION_PROTOCOL='Decision protocol (YOU choose the levers; do not skip steps): (1) MEMORY — skim recipes/INDEX.md + EXPERIENCE.md for this op-class; treat ANTI/REJECTED as default-skip unless preconditions flipped. (2) EVIDENCE — before coding a speedup, read skills/enginetailor-profiling/SKILL.md (and nsys-enginetailor / ncu-report-skill when needed); measure with enginetailor.models.qwen3.profile / enginetailor.models.qwen3.profile_ops / nsys / ncu as that skill directs; name the top kernels or wall share in RESULT. (3) HYPOTHESIS — pick 1-2 levers yourself (reuse backend, fusion, bitwidth, layout, graph, epilogue, vendor deepen, …) and write the falsifiable claim. (4) TRY — smoke after every edit; gate is the only accept authority; keep variants with VERDICT. (5) JUDGE — you decide MERGED-PARTIAL vs STOP vs next candidate; if STOP, say what evidence would reopen it. Do not stall after GATE PASS — commit worker-owned source/tests/recipes, finish the uncommitted RESULT.md, run the handoff check, then print TASK-DONE.'
 
 if [ -n "$VENV" ]; then
   VENDOR_POLICY='Portable-venv policy: honor TASK.md as the environment source of truth. Do not run the CUDA vendor probe unless TASK.md explicitly targets CUDA. The shared venv is immutable inside workers: do not pip install, uninstall, or upgrade anything, including small runtime dependencies, and never mutate stock site-packages. If an import is missing, STOP and escalate so the manager can repair and re-freeze the environment before any parallel fan-out. Prefer public backend APIs before custom code.'
@@ -253,11 +253,11 @@ else
   DELIVERY_POLICY="Delivery boundary (machine-enforced): the task branch owns source/tests/recipes only. RESULT.md and every runs/** measurement are orchestrator-owned runtime artifacts: leave them present but UNTRACKED/IGNORED; never git add -f, commit, move, or delete them. Commit all worker-owned changes first. The physical GPU lease is CUDA_VISIBLE_DEVICES='${GPU_VISIBLE}' recorded in .gpu-lease; never inspect/select another GPU or override CUDA_VISIBLE_DEVICES. Finish RESULT.md with exact final non-empty line 'TASK-DONE ${SLUG}', then run 'python -m orchestrate.campaign.worker_handoff --slug ${SLUG}'. Fix every HANDOFF BLOCKED error before printing TASK-DONE in the TUI."
 fi
 
-DIRECTIVE="Read .task-contract.json first (machine source of truth), then TASK.md for rationale, and carry the task out fully and autonomously. Do not ask questions — decide and act. The package is omoe (One Model One Engine), formerly mini_engine. Follow the exact target, benchmark command, metric direction, repeats, budget, and acceptance gate in .task-contract.json; if a legacy-contract warning leaves one of those unknown, resolve it from TASK.md and record the ambiguity in RESULT.md. Follow the reuse->measure->optimize->verify loop and honor every non-negotiable. ${DECISION_PROTOCOL} ${VENDOR_POLICY} ${DELIVERY_POLICY} Environment for this box: ${ENV_HINT}. Run 'python -m omoe.smoke' first and after any edit — it must PASS. The op-level harness is only a fast filter; ACCEPT a win only when the model/precision gate declared in TASK.md prints GATE PASS and record before->after numbers in RESULT.md. Never edit the reference oracle. Keep every variant with a VERDICT docstring."
+DIRECTIVE="Read .task-contract.json first (machine source of truth), then TASK.md for rationale, and carry the task out fully and autonomously. Do not ask questions — decide and act. The package is enginetailor (One Model One Engine), formerly mini_engine. Follow the exact target, benchmark command, metric direction, repeats, budget, and acceptance gate in .task-contract.json; if a legacy-contract warning leaves one of those unknown, resolve it from TASK.md and record the ambiguity in RESULT.md. Follow the reuse->measure->optimize->verify loop and honor every non-negotiable. ${DECISION_PROTOCOL} ${VENDOR_POLICY} ${DELIVERY_POLICY} Environment for this box: ${ENV_HINT}. Run 'python -m enginetailor.smoke' first and after any edit — it must PASS. The op-level harness is only a fast filter; ACCEPT a win only when the model/precision gate declared in TASK.md prints GATE PASS and record before->after numbers in RESULT.md. Never edit the reference oracle. Keep every variant with a VERDICT docstring."
 
 GOAL_ENV_PROMPT="Use ${ENV_LABEL}"
 if [ -n "$MODEL_DIR" ]; then
-  GOAL_ENV_PROMPT="${GOAL_ENV_PROMPT}, ANE_MODEL_DIR=${MODEL_DIR}"
+  GOAL_ENV_PROMPT="${GOAL_ENV_PROMPT}, ENGINETAILOR_MODEL_DIR=${MODEL_DIR}"
 fi
 if [ "$GPU_ALLOCATOR" = broker ]; then
   GOAL_ENV_PROMPT="${GOAL_ENV_PROMPT}, CPU shield CUDA_VISIBLE_DEVICES=-1, and broker-owned GPU jobs"
@@ -288,7 +288,7 @@ PROXY_EXPORT=""
 if [ -n "${HTTP_PROXY:-}" ]; then
   PROXY_EXPORT=" HTTP_PROXY='$HTTP_PROXY' HTTPS_PROXY='${HTTPS_PROXY:-$HTTP_PROXY}' http_proxy='$HTTP_PROXY' https_proxy='${HTTPS_PROXY:-$HTTP_PROXY}' ALL_PROXY='${ALL_PROXY:-$HTTP_PROXY}' all_proxy='${ALL_PROXY:-$HTTP_PROXY}'"
 fi
-tmux send-keys -t "$SESSION" "export PYTHONNOUSERSITE=1 ANE_CAMPAIGN_GPUS='$CAMPAIGN_GPUS' ANE_GPU_BUSY_MEM_MIB='$GPU_BUSY_MEM_MIB' ANE_GPU_BUSY_UTIL_PCT='$GPU_BUSY_UTIL_PCT' TMPDIR='$TASK_TMPDIR' PIP_CACHE_DIR='$TASK_PIP_CACHE'$GPU_EXPORT$BROKER_EXPORT$PROXY_EXPORT; ${TARGET_ENV_COMMAND}; mkdir -p \"\$TMPDIR\" \"\$PIP_CACHE_DIR\"; ${SHELL_SETUP} && echo SHELL_READY" Enter
+tmux send-keys -t "$SESSION" "export PYTHONNOUSERSITE=1 ENGINETAILOR_CAMPAIGN_GPUS='$CAMPAIGN_GPUS' ENGINETAILOR_GPU_BUSY_MEM_MIB='$GPU_BUSY_MEM_MIB' ENGINETAILOR_GPU_BUSY_UTIL_PCT='$GPU_BUSY_UTIL_PCT' TMPDIR='$TASK_TMPDIR' PIP_CACHE_DIR='$TASK_PIP_CACHE'$GPU_EXPORT$BROKER_EXPORT$PROXY_EXPORT; ${TARGET_ENV_COMMAND}; mkdir -p \"\$TMPDIR\" \"\$PIP_CACHE_DIR\"; ${SHELL_SETUP} && echo SHELL_READY" Enter
 # wait for SHELL_READY (fail closed — Orin login shells / Mac venv paths can be slow)
 shell_ready=false
 for _ in $(seq 1 60); do

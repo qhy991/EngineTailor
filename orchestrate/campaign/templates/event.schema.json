@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "ANE campaign compact event",
+  "title": "EngineTailor campaign compact event",
   "description": "One state change the supervisor emits to the manager. Kept tiny on purpose: the manager must never be fed worker transcripts (TASK §3/§4).",
   "type": "object",
   "required": ["id", "ts", "type", "slug", "verdict", "gate", "summary", "artifacts"],

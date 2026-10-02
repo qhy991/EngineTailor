@@ -6,7 +6,7 @@ bottleneck:  compute-bound
 hardware:    sm_120a RTX 5070 Laptop
 regime:      prefill B=1 long-context 4k/8k
 verdict:     WIN
-effect:      omoe prompt_tps 7116.6 -> 9618.9 @4k, 6573.3 -> 9551.5 @8k
+effect:      enginetailor prompt_tps 7116.6 -> 9618.9 @4k, 6573.3 -> 9551.5 @8k
 evidence:    gate_qwen35 128 PASS 127/128; negative control convicted 111/128; bench_ollama_std qwen35-gdn-flashinfer-final
 source:      task/qwen35-2b-rtx5070-prefill-gdn-flashinfer
 date:        2026-07-17

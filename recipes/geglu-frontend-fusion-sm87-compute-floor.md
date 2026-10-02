@@ -7,8 +7,8 @@ hardware: sm_87 (Jetson Orin), torch 2.11+cu130, Triton 3.6
 regime: frozen HF-transformer prefill (large-M=968), Gemma-2B L-stage MLP, bf16
 verdict: ANTI
 effect: fused gate+up GeGLU (gelu_tanh*mul epilogue) tops out at 1.02x the inductor two-GEMM+pointwise path on the (968,2048,16384)x2 shape — BELOW the 1.2x microbench filter; wired under STAGES=LA it regresses e2e to 1300 ms (0.264x). Tip unchanged at 342.7 ms.
-evidence: microbench median-25 warm on the leased sm_87 box 2026-07-24; gate_pi05 default (down) relerr 5.859e-3 PASS @ bar 8e-3, unchanged; kill-switch (off) 385.6 ms. Numbers in runs/pi05-omoe-orin-bf16-swiglu/RESULT.md
-source: task/pi05-omoe-orin-bf16-swiglu 2026-07-24
+evidence: microbench median-25 warm on the leased sm_87 box 2026-07-24; gate_pi05 default (down) relerr 5.859e-3 PASS @ bar 8e-3, unchanged; kill-switch (off) 385.6 ms. Numbers in runs/pi05-enginetailor-orin-bf16-swiglu/RESULT.md
+source: task/pi05-enginetailor-orin-bf16-swiglu 2026-07-24
 date: 2026-07-24
 model-scope: any gated-MLP front-half (SwiGLU/GeGLU) whose two projection GEMMs already run near the hardware bf16 compute peak; the failure is bandwidth-vs-compute ratio specific, not model specific
 preconditions: measure the two projection GEMMs' achieved TFLOP/s AND the standalone gelu/silu*mul pointwise share FIRST — the epilogue-fusion ceiling is (gemm+pointwise)/gemm; on sm_87 the gate/up GEMMs are already ~95% peak (27.8/27.3 TFLOP/s) and inductor already fuses the pointwise to 0.62 ms = 11.6% of the 5.30 ms front-half, so the ceiling is only 1.111x — a *free* epilogue cannot clear a 1.2x fuse filter. This inverts the B200 gemm-swiglu-epilogue-fusion WIN (-9.6%), where the GEMM was far faster (higher TFLOP/s) so the pointwise was a larger removable fraction.

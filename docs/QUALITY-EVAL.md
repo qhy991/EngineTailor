@@ -2,7 +2,7 @@
 
 Pre-registered 2026-07-18 (owner decisions: keep it lightweight; add ollama
 Q8_0 as the deployment anchor). Implementation pending:
-[tasks/eval-quality-bringup.md](../tasks/eval-quality-bringup.md). Companion to
+[tasks/eval-quality-bringup.md (archived)](ARCHIVE.md). Companion to
 [CALIBRATION.md](CALIBRATION.md) (which justifies the *gate*; this file covers
 what the gate does NOT certify).
 
@@ -24,8 +24,8 @@ this eval gates **claims**, not merges. (Semantic configs are opt-in env
 flags; merging the code is not the same act as claiming the number.)
 
 **Two-board rule.** Precision-parity board: same byte-class on both sides
-(omoe-bf16 vs SGLang-bf16 / ollama-F16). Deployment board: each engine's
-*best shipping config* at the stated quality bar (omoe-fp8 vs SGLang-fp8 /
+(enginetailor-bf16 vs SGLang-bf16 / ollama-F16). Deployment board: each engine's
+*best shipping config* at the stated quality bar (enginetailor-fp8 vs SGLang-fp8 /
 ollama-Q8_0). A "beats X" claim never crosses boards — the 2026-07-17
 fp8-fair-anchors claim-downgrade is the recorded precedent.
 
@@ -71,7 +71,7 @@ The only instrument that covers external anchors' quant configs end-to-end.
   sample, letter-choice); optional HumanEval n=50 pass@1 where execution is
   sandboxed.
 - **Interface**: runs against any HTTP endpoint (ollama / SGLang / vLLM) and
-  the omoe run path — one harness, every engine and config.
+  the enginetailor run path — one harness, every engine and config.
 - **Statistical scope, stated honestly**: n=100 ⇒ 95% CI ≈ ±8–10 pp. Tier 2
   detects *catastrophic* capability damage and provides cross-engine
   comparability; Tier 1 is the sensitive instrument. Never cite Tier-2 deltas
@@ -86,7 +86,7 @@ therefore: t/s, same-engine Δppl, Tier-2 scores.
 
 ## 5. Placement and integrity
 
-- `omoe/eval_ppl.py` (Tier 1, in-process JUDGE) and `scripts/eval_tasks.py`
+- `enginetailor/eval_ppl.py` (Tier 1, in-process JUDGE) and `scripts/eval_tasks.py`
   (Tier 2, engine-agnostic). Both go into `guard.py` WHOLE_FILE — they decide
   claims; an editable eval could manufacture quality parity, exactly as an
   editable oracle manufactures correctness.

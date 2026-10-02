@@ -35,7 +35,7 @@ from orchestrate.sglang_e2e_contract import (
 )
 
 
-RECEIPT_KIND = "ane.sglang-e2e-receipt"
+RECEIPT_KIND = "enginetailor.sglang-e2e-receipt"
 RECEIPT_SCHEMA_VERSION = 1
 _OUTPUT_LIMIT = 16 * 1024 * 1024
 
@@ -57,8 +57,8 @@ def _run_command(
 ) -> subprocess.CompletedProcess[str]:
     environment = command_environment(command, variant=variant, environ=environ)
     health = urlsplit(runtime.health_url)
-    environment["ANE_RUNTIME_BASE_URL"] = f"{health.scheme}://{health.netloc}"
-    environment["ANE_RUNTIME_HEALTH_URL"] = runtime.health_url
+    environment["ENGINETAILOR_RUNTIME_BASE_URL"] = f"{health.scheme}://{health.netloc}"
+    environment["ENGINETAILOR_RUNTIME_HEALTH_URL"] = runtime.health_url
     process = subprocess.Popen(
         list(command.argv),
         cwd=command.cwd,
@@ -116,7 +116,7 @@ class _RunningServer:
 
 
 def _health_ready(url: str) -> bool:
-    request = Request(url, method="GET", headers={"User-Agent": "ane-sglang-e2e/1"})
+    request = Request(url, method="GET", headers={"User-Agent": "enginetailor-sglang-e2e/1"})
     try:
         with urlopen(request, timeout=1.0) as response:
             return 200 <= response.status < 300
@@ -315,7 +315,7 @@ def run_manifest(
 ) -> dict[str, Any]:
     """Run baseline then candidate; E2E evidence, not a leaf benchmark, decides."""
     preflight = preflight_manifest(manifest, environ=environ)
-    with tempfile.TemporaryDirectory(prefix="ane-sglang-e2e-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="enginetailor-sglang-e2e-") as temporary:
         log_root = Path(temporary)
         baseline = _run_variant(
             manifest,

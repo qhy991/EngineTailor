@@ -14,9 +14,9 @@
 
 三者不使用 dense LLM 的 token/request API，也没有新增统一模型基类。
 各自的说明：
-[Pi05](../omoe/models/pi05/README.md)、
-[Oasis](../omoe/models/oasis/README.md)、
-[WallOSS](../omoe/models/walloss/README.md)。
+[Pi05](../enginetailor/models/pi05/README.md)、
+[Oasis](../enginetailor/models/oasis/README.md)、
+[WallOSS](../enginetailor/models/walloss/README.md)。
 
 ## Pi05
 

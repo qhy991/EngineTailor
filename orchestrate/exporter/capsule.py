@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from omoe.artifacts import (
+from enginetailor.artifacts import (
     CapsuleContractError,
     CapsuleDescriptor,
     CompilerSpecializationError,
@@ -15,9 +15,9 @@ from omoe.artifacts import (
     ExecutionPlanEnvelope,
     PlanEnvelopeError,
 )
-from omoe.engine_plan import ExecutionPlan, ModelPlanPlugin, PlanError
-from omoe.runtime.abi import RuntimeABI, RuntimeABIError
-from omoe.runtime.host import CapsuleLoadSpec
+from enginetailor.engine_plan import ExecutionPlan, ModelPlanPlugin, PlanError
+from enginetailor.runtime.abi import RuntimeABI, RuntimeABIError
+from enginetailor.runtime.host import CapsuleLoadSpec
 
 from .common import (
     atomic_directory,
@@ -93,7 +93,7 @@ def _descriptor_from_verified_bundle(
             )
         specialization_hash = sha256_file(specialization_path)
     identity_input = {
-        "kind": "omoe.engine-capsule-identity",
+        "kind": "enginetailor.engine-capsule-identity",
         "bundle_id": manifest["bundle_id"],
         "manifest_sha256": sha256_file(bundle / "manifest.json"),
         "plan_hash": plan.plan_hash,

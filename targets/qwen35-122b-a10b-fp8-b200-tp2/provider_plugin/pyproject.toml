@@ -3,7 +3,7 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "omoe-qwen35-sglang-tp2-provider"
+name = "enginetailor-qwen35-sglang-tp2-provider"
 version = "0.1.0"
 description = "Qualified Qwen3.5-122B FP8 B200 TP2 plan and SGLang provider"
 requires-python = ">=3.11"

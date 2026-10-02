@@ -8,7 +8,7 @@ on every output — including the in-place residual / KV-store side effects. A t
 match is NOT sufficient here; the outputs must be equal to the bit.
 
 The JIT reference is invoked through the normal ``sgl_jit_ops`` surface with the AOT
-flag OFF; the AOT kernel is invoked directly through ``torch.ops.omoe_sgl_jit_aot``.
+flag OFF; the AOT kernel is invoked directly through ``torch.ops.enginetailor_sgl_jit_aot``.
 Both libraries are loaded in the same process, which also exercises the
 ``-Wl,-Bsymbolic`` stream isolation (the AOT ``.so`` must use its own
 ``TVMFFIEnvGetStream`` even with ``libtvm_ffi`` resident). We always run the JIT path
@@ -22,12 +22,12 @@ from __future__ import annotations
 import os
 import unittest
 
-os.environ.setdefault("OMOE_SGL_JIT_AOT", "0")
+os.environ.setdefault("ENGINETAILOR_SGL_JIT_AOT", "0")
 
 import torch  # noqa: E402
 
-from omoe.backends import sgl_jit_aot as aot  # noqa: E402
-from omoe.backends import sgl_jit_ops as ops  # noqa: E402
+from enginetailor.backends import sgl_jit_aot as aot  # noqa: E402
+from enginetailor.backends import sgl_jit_ops as ops  # noqa: E402
 
 HIDDEN = 2560
 HEAD_DIM = 128
@@ -53,7 +53,7 @@ class ByteIdentity(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         assert aot._load(), "AOT prebuilt library failed to load"
-        assert hasattr(torch.ops, "omoe_sgl_jit_aot")
+        assert hasattr(torch.ops, "enginetailor_sgl_jit_aot")
 
     def _equal(self, name, a, b):
         self.assertTrue(
@@ -73,7 +73,7 @@ class ByteIdentity(unittest.TestCase):
                 ops.fused_add_rmsnorm(in_j, res_j, w, EPS)  # JIT (flag off)
 
                 in_a, res_a = inp.clone(), res.clone()
-                torch.ops.omoe_sgl_jit_aot.fused_add_rmsnorm(in_a, res_a, w, EPS)
+                torch.ops.enginetailor_sgl_jit_aot.fused_add_rmsnorm(in_a, res_a, w, EPS)
 
                 self._equal(f"rmsnorm.input(n={n})", in_j, in_a)
                 self._equal(f"rmsnorm.residual(n={n})", res_j, res_a)
@@ -89,7 +89,7 @@ class ByteIdentity(unittest.TestCase):
                 ops.fused_inplace_qknorm(q_j, k_j, qw, kw, EPS, head_dim=HEAD_DIM)
 
                 q_a, k_a = q.clone(), k.clone()
-                torch.ops.omoe_sgl_jit_aot.qknorm(q_a, k_a, qw, kw, EPS)
+                torch.ops.enginetailor_sgl_jit_aot.qknorm(q_a, k_a, qw, kw, EPS)
 
                 self._equal(f"qknorm.q(n={n})", q_j, q_a)
                 self._equal(f"qknorm.k(n={n})", k_j, k_a)
@@ -106,7 +106,7 @@ class ByteIdentity(unittest.TestCase):
                 ops.apply_rope_inplace(q_j, k_j, cache, positions, is_neox=True, rope_dim=HEAD_DIM)
 
                 q_a, k_a = q.clone(), k.clone()
-                torch.ops.omoe_sgl_jit_aot.rope(q_a, k_a, cache, positions)
+                torch.ops.enginetailor_sgl_jit_aot.rope(q_a, k_a, cache, positions)
 
                 self._equal(f"rope.q(n={n})", q_j, q_a)
                 self._equal(f"rope.k(n={n})", k_j, k_a)
@@ -131,7 +131,7 @@ class ByteIdentity(unittest.TestCase):
 
                 q_a, k_a, v_a = q.clone(), k.clone(), v.clone()
                 kc_a, vc_a = kc0.clone(), vc0.clone()
-                torch.ops.omoe_sgl_jit_aot.rope_store(
+                torch.ops.enginetailor_sgl_jit_aot.rope_store(
                     q_a, k_a, v_a.view_as(k_a), kc_a, vc_a, cache, positions, out_loc
                 )
 
@@ -156,7 +156,7 @@ class ByteIdentity(unittest.TestCase):
                 row_bytes = k.shape[-1] * k.element_size()
                 num_split = 4 if row_bytes % 2048 == 0 else (2 if row_bytes % 1024 == 0 else 1)
                 kc_a, vc_a = kc0.clone(), vc0.clone()
-                torch.ops.omoe_sgl_jit_aot.store_cache(k, v, kc_a, vc_a, indices, num_split, slots)
+                torch.ops.enginetailor_sgl_jit_aot.store_cache(k, v, kc_a, vc_a, indices, num_split, slots)
 
                 self._equal(f"store_cache.k_cache(n={n})", kc_j, kc_a)
                 self._equal(f"store_cache.v_cache(n={n})", vc_j, vc_a)

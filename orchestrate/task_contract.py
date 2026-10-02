@@ -24,15 +24,15 @@ from orchestrate.change_policy import is_whole_file_protected
 from orchestrate.campaign.collect import _strip_inline_comment, parse_front_matter
 from orchestrate.gate_registry import GateCapability, capability, validate_invocation
 from orchestrate.optimization_intake import OptimizationIntakeError, load_intake
-from omoe.quantization import load_quality_contract, load_quant_artifact
+from enginetailor.quantization import load_quality_contract, load_quant_artifact
 
 CONTRACT_VERSION = 3
 SUPPORTED_CONTRACT_VERSIONS = {1, 2, 3}
-# A gate module is either substrate-level (``omoe.models.qwen3.gate*``) or the gate of one
-# model lane (``omoe.models.<lane>.gate*``). Nothing deeper qualifies, so a
+# A gate module is either substrate-level (``enginetailor.models.qwen3.gate*``) or the gate of one
+# model lane (``enginetailor.models.<lane>.gate*``). Nothing deeper qualifies, so a
 # gate still cannot be reached through an arbitrary import chain.
 _MODULE_RE = re.compile(
-    r"omoe\.(?:models\.[A-Za-z0-9_]+\.)?gate(?:_[A-Za-z0-9_]+)?\Z"
+    r"enginetailor\.(?:models\.[A-Za-z0-9_]+\.)?gate(?:_[A-Za-z0-9_]+)?\Z"
 )
 _ATTR_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\Z")
 _ENV_ASSIGNMENT_RE = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)=(.*)\Z")
@@ -404,7 +404,7 @@ def _resolve_gate(
     if not module:
         mentioned = set(
             re.findall(
-                r"python(?:3)?\s+-m\s+(omoe\.gate(?:_[A-Za-z0-9_]+)?)",
+                r"python(?:3)?\s+-m\s+(enginetailor\.gate(?:_[A-Za-z0-9_]+)?)",
                 text,
             )
         )
@@ -413,7 +413,7 @@ def _resolve_gate(
                 f"ambiguous gate modules in task: {', '.join(sorted(mentioned))}; "
                 "declare gate_module"
             )
-        module = next(iter(mentioned), "omoe.models.qwen3.gate")
+        module = next(iter(mentioned), "enginetailor.models.qwen3.gate")
         warnings.append(f"gate_module inferred as {module}; declare it in front matter")
 
     precision = front_matter.get("precision", "").strip().lower()
@@ -421,7 +421,7 @@ def _resolve_gate(
     if not precision:
         precision = (
             "fp8"
-            if re.search(r"(?:ANE_PREFILL_GEMM=|--dtype\s+)fp8\b", text)
+            if re.search(r"(?:ENGINETAILOR_PREFILL_GEMM=|--dtype\s+)fp8\b", text)
             else "bf16"
         )
         warnings.append(f"precision inferred as {precision}; declare it in front matter")
@@ -646,7 +646,7 @@ def compile_task_contract(
             (
                 parent
                 for parent in path.parents
-                if (parent / "omoe").is_dir() and (parent / "orchestrate").is_dir()
+                if (parent / "enginetailor").is_dir() and (parent / "orchestrate").is_dir()
             ),
             path.parent,
         )
@@ -884,7 +884,7 @@ def compile_task_contract(
     canonical_gate_argv = ["python", "-m", module]
     gate_environment: dict[str, str] = {}
     if precision == "fp8":
-        gate_environment["ANE_PREFILL_GEMM"] = "fp8"
+        gate_environment["ENGINETAILOR_PREFILL_GEMM"] = "fp8"
         if fp8_attr:
             canonical_gate_argv.append(f"--fp8-baseline-attr={fp8_attr}")
 
@@ -894,19 +894,19 @@ def compile_task_contract(
                 f"gate_command must invoke declared gate_module {module!r}"
             )
         if precision == "fp8":
-            if gate_command_environment.get("ANE_PREFILL_GEMM") != "fp8":
+            if gate_command_environment.get("ENGINETAILOR_PREFILL_GEMM") != "fp8":
                 raise TaskContractError(
-                    "fp8 gate_command must set ANE_PREFILL_GEMM=fp8"
+                    "fp8 gate_command must set ENGINETAILOR_PREFILL_GEMM=fp8"
                 )
         elif gate_capability.precision_policy == "same_quant" and (
-            "ANE_PREFILL_GEMM" in gate_command_environment
+            "ENGINETAILOR_PREFILL_GEMM" in gate_command_environment
         ):
             raise TaskContractError(
-                "same_quant gate_command must not set ANE_PREFILL_GEMM"
+                "same_quant gate_command must not set ENGINETAILOR_PREFILL_GEMM"
             )
-        elif gate_command_environment.get("ANE_PREFILL_GEMM") == "fp8":
+        elif gate_command_environment.get("ENGINETAILOR_PREFILL_GEMM") == "fp8":
             raise TaskContractError(
-                "precision=bf16 gate_command must not set ANE_PREFILL_GEMM=fp8"
+                "precision=bf16 gate_command must not set ENGINETAILOR_PREFILL_GEMM=fp8"
             )
         _validate_gate_argv(
             gate_command_argv,

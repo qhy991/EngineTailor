@@ -9,19 +9,19 @@ import pytest
 
 torch = pytest.importorskip("torch")
 
-from omoe import serve_openai
-from omoe.engine_plan import (
+from enginetailor import serve_openai
+from enginetailor.engine_plan import (
     DEEPGEMM_FP8_FEATURE,
     DEEPGEMM_SOURCE_SWIGLU_FEATURE,
     CapabilitySnapshot,
     GraphExecutionPlan,
-    LegacyOptions,
+    RuntimeOptions,
     PlanError,
     TargetSpec,
     compile_execution_plan,
 )
-from omoe.models.qwen3.graph_decode import BatchedGraphDecoder, GraphDecoder
-from omoe.runtime import (
+from enginetailor.models.qwen3.graph_decode import BatchedGraphDecoder, GraphDecoder
+from enginetailor.runtime import (
     DeploymentPolicy,
     FinishReason,
     GenerationCapabilities,
@@ -33,7 +33,7 @@ from omoe.runtime import (
     StructuredOutput,
     TorchPagedKVStorage,
 )
-from omoe.serve_openai import ContinuousBatchEngine, Engine
+from enginetailor.serve_openai import ContinuousBatchEngine, Engine
 
 
 def _graph_plan(**overrides) -> GraphExecutionPlan:
@@ -82,7 +82,7 @@ def _execution_plan(
     return compile_execution_plan(
         target,
         capabilities or CapabilitySnapshot(device_kind="cuda"),
-        options=LegacyOptions.from_dict(values or {}),
+        options=RuntimeOptions.from_dict(values or {}),
     )
 
 
@@ -95,13 +95,13 @@ def test_graph_decoder_prefill_uses_plan_instead_of_conflicting_environment(
     decoder._prefill_eager = lambda _ids: "eager"
     input_ids = types.SimpleNamespace(is_cuda=True)
 
-    monkeypatch.setenv("ANE_PREFILL_ORACLE", "1")
-    monkeypatch.setenv("ANE_PREFILL_EAGER", "1")
+    monkeypatch.setenv("ENGINETAILOR_PREFILL_ORACLE", "1")
+    monkeypatch.setenv("ENGINETAILOR_PREFILL_EAGER", "1")
     assert decoder.prefill(input_ids) == "planned-graph"
 
     decoder.graph_plan = _graph_plan(prefill_mode="eager")
-    monkeypatch.delenv("ANE_PREFILL_EAGER")
-    monkeypatch.delenv("ANE_PREFILL_ORACLE")
+    monkeypatch.delenv("ENGINETAILOR_PREFILL_EAGER")
+    monkeypatch.delenv("ENGINETAILOR_PREFILL_ORACLE")
     assert decoder.prefill(input_ids) == "eager"
 
 
@@ -129,7 +129,7 @@ def test_graph_decoder_oracle_selection_is_frozen_in_plan(monkeypatch) -> None:
     decoder.k_buf = []
     decoder.v_buf = []
 
-    monkeypatch.delenv("ANE_PREFILL_ORACLE", raising=False)
+    monkeypatch.delenv("ENGINETAILOR_PREFILL_ORACLE", raising=False)
     assert decoder._prefill_eager(torch.tensor([1])) == 1
     assert calls == ["oracle"]
 
@@ -143,10 +143,10 @@ def test_batched_decoder_consumes_immutable_graph_plan(monkeypatch) -> None:
         dtype=torch.float32,
     )
     plan = _graph_plan()
-    monkeypatch.setenv("ANE_DECODE_BUCKETS", "0")
-    monkeypatch.setenv("ANE_KV_COMBINED", "1")
-    monkeypatch.setenv("ANE_IDENTICAL_BATCH_FASTPATH", "1")
-    monkeypatch.setenv("ANE_DECODE_BUCKET_SIZES", "2,7")
+    monkeypatch.setenv("ENGINETAILOR_DECODE_BUCKETS", "0")
+    monkeypatch.setenv("ENGINETAILOR_KV_COMBINED", "1")
+    monkeypatch.setenv("ENGINETAILOR_IDENTICAL_BATCH_FASTPATH", "1")
+    monkeypatch.setenv("ENGINETAILOR_DECODE_BUCKET_SIZES", "2,7")
 
     decoder = BatchedGraphDecoder(model, 2, 8, graph_plan=plan)
 
@@ -158,7 +158,7 @@ def test_batched_decoder_consumes_immutable_graph_plan(monkeypatch) -> None:
     assert decoder._decode_bucket_sizes(1) == [3, 5, 8]
     assert decoder._attn_scale_bucket_sizes() == [4, 6, 8]
 
-    monkeypatch.setenv("ANE_DECODE_BUCKET_SIZES", "1,2")
+    monkeypatch.setenv("ENGINETAILOR_DECODE_BUCKET_SIZES", "1,2")
     assert decoder._decode_bucket_sizes(1) == [3, 5, 8]
 
 
@@ -293,7 +293,7 @@ def test_compiled_prefill_graph_cache_limit_tracks_prefill_mode() -> None:
     planned_eager = _execution_plan(
         capacity=1,
         max_len=16,
-        values={"ANE_PREFILL_EAGER": "1"},
+        values={"ENGINETAILOR_PREFILL_EAGER": "1"},
     )
 
     assert planned_graph.graph.prefill_mode == "graph"
@@ -307,7 +307,7 @@ def test_plan_aware_qwen_singleton_uses_planned_batched_prefill_path() -> None:
     plan = _execution_plan(
         capacity=2,
         max_len=8,
-        values={"ANE_SERVE_QWEN_TWO_GRAPH": "0"},
+        values={"ENGINETAILOR_SERVE_QWEN_TWO_GRAPH": "0"},
     )
     prompt = torch.arange(5)
     runtime = ContinuousBatchEngine.__new__(ContinuousBatchEngine)
@@ -331,8 +331,8 @@ def test_plan_aware_qwen_oracle_singleton_stays_on_oracle_path() -> None:
         capacity=2,
         max_len=8,
         values={
-            "ANE_PREFILL_ORACLE": "1",
-            "ANE_SERVE_QWEN_TWO_GRAPH": "0",
+            "ENGINETAILOR_PREFILL_ORACLE": "1",
+            "ENGINETAILOR_SERVE_QWEN_TWO_GRAPH": "0",
         },
     )
     prompt = torch.arange(5)
@@ -360,16 +360,16 @@ def test_continuous_batch_plan_does_not_project_policy_into_environment(
         capacity=2,
         max_len=8,
         values={
-            "ANE_SERVE_BATCHED_PREFILL": "0",
-            "ANE_SERVE_DECODE_RETIRE_OVERLAP": "0",
-            "ANE_SERVE_PAD_BUCKET": "0",
-            "ANE_SERVE_QWEN_TWO_GRAPH": "0",
+            "ENGINETAILOR_SERVE_BATCHED_PREFILL": "0",
+            "ENGINETAILOR_SERVE_DECODE_RETIRE_OVERLAP": "0",
+            "ENGINETAILOR_SERVE_PAD_BUCKET": "0",
+            "ENGINETAILOR_SERVE_QWEN_TWO_GRAPH": "0",
         },
     )
     for name in (
-        "ANE_IDENTICAL_BATCH_FASTPATH",
-        "ANE_UNIFORM_INDEX",
-        "ANE_LLAMA_DECODE_ATTN_SCALE",
+        "ENGINETAILOR_IDENTICAL_BATCH_FASTPATH",
+        "ENGINETAILOR_UNIFORM_INDEX",
+        "ENGINETAILOR_LLAMA_DECODE_ATTN_SCALE",
     ):
         monkeypatch.delenv(name, raising=False)
 
@@ -387,9 +387,9 @@ def test_continuous_batch_plan_does_not_project_policy_into_environment(
     fake_thread = mock.Mock()
     fake_model = types.SimpleNamespace(device="cpu")
     with (
-        mock.patch("omoe.serve_openai.BatchedGraphDecoder", FakeDecoder),
-        mock.patch("omoe.serve_openai.threading.Thread", return_value=fake_thread),
-        mock.patch("omoe.serve_openai.torch.cuda.synchronize"),
+        mock.patch("enginetailor.serve_openai.BatchedGraphDecoder", FakeDecoder),
+        mock.patch("enginetailor.serve_openai.threading.Thread", return_value=fake_thread),
+        mock.patch("enginetailor.serve_openai.torch.cuda.synchronize"),
     ):
         runtime = ContinuousBatchEngine(
             fake_model,
@@ -406,9 +406,9 @@ def test_continuous_batch_plan_does_not_project_policy_into_environment(
     assert not runtime.use_retire_overlap
     assert fake_thread.start.call_count == 1
     for name in (
-        "ANE_IDENTICAL_BATCH_FASTPATH",
-        "ANE_UNIFORM_INDEX",
-        "ANE_LLAMA_DECODE_ATTN_SCALE",
+        "ENGINETAILOR_IDENTICAL_BATCH_FASTPATH",
+        "ENGINETAILOR_UNIFORM_INDEX",
+        "ENGINETAILOR_LLAMA_DECODE_ATTN_SCALE",
     ):
         assert name not in os.environ
 
@@ -418,10 +418,10 @@ def test_contiguous_executor_consumes_unified_prefill_and_cancel_actions() -> No
         capacity=2,
         max_len=16,
         values={
-            "ANE_SERVE_BATCHED_PREFILL": "0",
-            "ANE_SERVE_DECODE_RETIRE_OVERLAP": "0",
-            "ANE_SERVE_PAD_BUCKET": "0",
-            "ANE_SERVE_QWEN_TWO_GRAPH": "0",
+            "ENGINETAILOR_SERVE_BATCHED_PREFILL": "0",
+            "ENGINETAILOR_SERVE_DECODE_RETIRE_OVERLAP": "0",
+            "ENGINETAILOR_SERVE_PAD_BUCKET": "0",
+            "ENGINETAILOR_SERVE_QWEN_TWO_GRAPH": "0",
         },
     )
 
@@ -444,9 +444,9 @@ def test_contiguous_executor_consumes_unified_prefill_and_cancel_actions() -> No
     )
     fake_thread = mock.Mock()
     with (
-        mock.patch("omoe.serve_openai.BatchedGraphDecoder", FakeDecoder),
-        mock.patch("omoe.serve_openai.threading.Thread", return_value=fake_thread),
-        mock.patch("omoe.serve_openai.torch.cuda.synchronize"),
+        mock.patch("enginetailor.serve_openai.BatchedGraphDecoder", FakeDecoder),
+        mock.patch("enginetailor.serve_openai.threading.Thread", return_value=fake_thread),
+        mock.patch("enginetailor.serve_openai.torch.cuda.synchronize"),
     ):
         runtime = ContinuousBatchEngine(
             types.SimpleNamespace(device="cpu"),
@@ -484,7 +484,7 @@ def test_engine_binds_same_plan_to_model_and_b1_graph() -> None:
     plan = _execution_plan(
         capacity=1,
         max_len=16,
-        values={"ANE_LLAMA_DECODE": "eager"},
+        values={"ENGINETAILOR_LLAMA_DECODE": "eager"},
     )
     captured = {}
 
@@ -497,23 +497,23 @@ def test_engine_binds_same_plan_to_model_and_b1_graph() -> None:
     with (
         mock.patch.dict(
             os.environ,
-            {"ANE_LLAMA_DECODE": "ambient-conflict"},
+            {"ENGINETAILOR_LLAMA_DECODE": "ambient-conflict"},
             clear=False,
         ),
         mock.patch(
-            "omoe.serve_openai.load_hf",
+            "enginetailor.serve_openai.load_hf",
             return_value=({}, {}),
         ),
-        mock.patch("omoe.models.qwen3.model.Qwen3", FakeQwen3),
+        mock.patch("enginetailor.models.qwen3.model.Qwen3", FakeQwen3),
         mock.patch(
-            "omoe.serve_openai.Tokenizer.from_file",
+            "enginetailor.serve_openai.Tokenizer.from_file",
             return_value=types.SimpleNamespace(),
         ),
         mock.patch(
-            "omoe.serve_openai._detect_cuda_capabilities",
+            "enginetailor.serve_openai._detect_cuda_capabilities",
             return_value=plan.capabilities,
         ),
-        mock.patch("omoe.serve_openai.torch.cuda.synchronize"),
+        mock.patch("enginetailor.serve_openai.torch.cuda.synchronize"),
     ):
         engine = Engine(
             "qwen3",
@@ -523,13 +523,13 @@ def test_engine_binds_same_plan_to_model_and_b1_graph() -> None:
             capabilities=plan.capabilities,
             execution_plan=plan,
         )
-        assert os.environ["ANE_LLAMA_DECODE"] == "eager"
+        assert os.environ["ENGINETAILOR_LLAMA_DECODE"] == "eager"
         assert engine.execution_plan is plan
         assert engine.model_artifact_id == "Qwen3-4B"
         assert engine.model_id == "qwen3"
         assert captured["model_plan"] is plan.model
         assert not engine._b1_graph_enabled()
-        os.environ["ANE_LLAMA_DECODE"] = "graph"
+        os.environ["ENGINETAILOR_LLAMA_DECODE"] = "graph"
         assert not engine._b1_graph_enabled()
         engine.gpu_pool.shutdown(wait=True)
 
@@ -539,9 +539,9 @@ def test_engine_constructs_paged_storage_only_from_execution_plan() -> None:
         capacity=1,
         max_len=33,
         values={
-            "ANE_KV_LAYOUT": "paged",
-            "ANE_KV_PAGE_SIZE": "16",
-            "ANE_SERVE_CBATCH": "0",
+            "ENGINETAILOR_KV_LAYOUT": "paged",
+            "ENGINETAILOR_KV_PAGE_SIZE": "16",
+            "ENGINETAILOR_SERVE_CBATCH": "0",
         },
     )
     captured = {}
@@ -565,21 +565,21 @@ def test_engine_constructs_paged_storage_only_from_execution_plan() -> None:
             self.closed = True
 
     with (
-        mock.patch("omoe.serve_openai.load_hf", return_value=({}, {})),
-        mock.patch("omoe.models.qwen3.model.Qwen3", FakeQwen3),
+        mock.patch("enginetailor.serve_openai.load_hf", return_value=({}, {})),
+        mock.patch("enginetailor.models.qwen3.model.Qwen3", FakeQwen3),
         mock.patch(
-            "omoe.runtime.torch_paged_kv.TorchPagedKVStorage",
+            "enginetailor.runtime.torch_paged_kv.TorchPagedKVStorage",
             FakePagedStorage,
         ),
         mock.patch(
-            "omoe.serve_openai.Tokenizer.from_file",
+            "enginetailor.serve_openai.Tokenizer.from_file",
             return_value=types.SimpleNamespace(),
         ),
         mock.patch(
-            "omoe.serve_openai._detect_cuda_capabilities",
+            "enginetailor.serve_openai._detect_cuda_capabilities",
             return_value=plan.capabilities,
         ),
-        mock.patch("omoe.serve_openai.torch.cuda.synchronize"),
+        mock.patch("enginetailor.serve_openai.torch.cuda.synchronize"),
     ):
         engine = Engine.from_plan(plan, model_dir="/models/Qwen3-4B")
 
@@ -604,10 +604,10 @@ def test_engine_binds_flashinfer_paged_decode_only_from_execution_plan() -> None
         max_len=33,
         capabilities=CapabilitySnapshot(device_kind="cuda", flashinfer=True),
         values={
-            "ANE_KV_LAYOUT": "paged",
-            "ANE_KV_PAGE_SIZE": "16",
-            "ANE_KV_ATTENTION_BACKEND": "flashinfer",
-            "ANE_SERVE_CBATCH": "0",
+            "ENGINETAILOR_KV_LAYOUT": "paged",
+            "ENGINETAILOR_KV_PAGE_SIZE": "16",
+            "ENGINETAILOR_KV_ATTENTION_BACKEND": "flashinfer",
+            "ENGINETAILOR_SERVE_CBATCH": "0",
         },
     )
     captured = {}
@@ -635,21 +635,21 @@ def test_engine_binds_flashinfer_paged_decode_only_from_execution_plan() -> None
             self.closed = True
 
     with (
-        mock.patch("omoe.serve_openai.load_hf", return_value=({}, {})),
-        mock.patch("omoe.models.qwen3.model.Qwen3", FakeQwen3),
+        mock.patch("enginetailor.serve_openai.load_hf", return_value=({}, {})),
+        mock.patch("enginetailor.models.qwen3.model.Qwen3", FakeQwen3),
         mock.patch(
-            "omoe.runtime.torch_paged_kv.TorchPagedKVStorage",
+            "enginetailor.runtime.torch_paged_kv.TorchPagedKVStorage",
             FakePagedStorage,
         ),
         mock.patch(
-            "omoe.serve_openai.Tokenizer.from_file",
+            "enginetailor.serve_openai.Tokenizer.from_file",
             return_value=types.SimpleNamespace(),
         ),
         mock.patch(
-            "omoe.serve_openai._detect_cuda_capabilities",
+            "enginetailor.serve_openai._detect_cuda_capabilities",
             return_value=plan.capabilities,
         ),
-        mock.patch("omoe.serve_openai.torch.cuda.synchronize"),
+        mock.patch("enginetailor.serve_openai.torch.cuda.synchronize"),
     ):
         engine = Engine.from_plan(plan, model_dir="/models/Qwen3-4B")
 
@@ -676,9 +676,9 @@ def test_engine_binds_reference_paged_decode_only_from_execution_plan() -> None:
         capacity=1,
         max_len=33,
         values={
-            "ANE_KV_LAYOUT": "paged",
-            "ANE_KV_ATTENTION_BACKEND": "reference",
-            "ANE_SERVE_CBATCH": "0",
+            "ENGINETAILOR_KV_LAYOUT": "paged",
+            "ENGINETAILOR_KV_ATTENTION_BACKEND": "reference",
+            "ENGINETAILOR_SERVE_CBATCH": "0",
         },
     )
     captured = {}
@@ -704,21 +704,21 @@ def test_engine_binds_reference_paged_decode_only_from_execution_plan() -> None:
             self.closed = True
 
     with (
-        mock.patch("omoe.serve_openai.load_hf", return_value=({}, {})),
-        mock.patch("omoe.models.qwen3.model.Qwen3", FakeQwen3),
+        mock.patch("enginetailor.serve_openai.load_hf", return_value=({}, {})),
+        mock.patch("enginetailor.models.qwen3.model.Qwen3", FakeQwen3),
         mock.patch(
-            "omoe.runtime.torch_paged_kv.TorchPagedKVStorage",
+            "enginetailor.runtime.torch_paged_kv.TorchPagedKVStorage",
             FakePagedStorage,
         ),
         mock.patch(
-            "omoe.serve_openai.Tokenizer.from_file",
+            "enginetailor.serve_openai.Tokenizer.from_file",
             return_value=types.SimpleNamespace(),
         ),
         mock.patch(
-            "omoe.serve_openai._detect_cuda_capabilities",
+            "enginetailor.serve_openai._detect_cuda_capabilities",
             return_value=plan.capabilities,
         ),
-        mock.patch("omoe.serve_openai.torch.cuda.synchronize"),
+        mock.patch("enginetailor.serve_openai.torch.cuda.synchronize"),
     ):
         engine = Engine.from_plan(plan, model_dir="/models/Qwen3-4B")
 
@@ -734,7 +734,7 @@ def test_engine_routes_paged_capacity_to_shared_continuous_scheduler() -> None:
     plan = _execution_plan(
         capacity=2,
         max_len=33,
-        values={"ANE_KV_LAYOUT": "paged"},
+        values={"ENGINETAILOR_KV_LAYOUT": "paged"},
     )
     captured = {}
 
@@ -769,25 +769,25 @@ def test_engine_routes_paged_capacity_to_shared_continuous_scheduler() -> None:
 
     tokenizer = types.SimpleNamespace()
     with (
-        mock.patch("omoe.serve_openai.load_hf", return_value=({}, {})),
-        mock.patch("omoe.models.qwen3.model.Qwen3", FakeQwen3),
+        mock.patch("enginetailor.serve_openai.load_hf", return_value=({}, {})),
+        mock.patch("enginetailor.models.qwen3.model.Qwen3", FakeQwen3),
         mock.patch(
-            "omoe.runtime.torch_paged_kv.TorchPagedKVStorage",
+            "enginetailor.runtime.torch_paged_kv.TorchPagedKVStorage",
             FakePagedStorage,
         ),
         mock.patch(
-            "omoe.runtime.paged_scheduler.PagedContinuousBatchEngine",
+            "enginetailor.runtime.paged_scheduler.PagedContinuousBatchEngine",
             FakePagedScheduler,
         ),
         mock.patch(
-            "omoe.serve_openai.Tokenizer.from_file",
+            "enginetailor.serve_openai.Tokenizer.from_file",
             return_value=tokenizer,
         ),
         mock.patch(
-            "omoe.serve_openai._detect_cuda_capabilities",
+            "enginetailor.serve_openai._detect_cuda_capabilities",
             return_value=plan.capabilities,
         ),
-        mock.patch("omoe.serve_openai.torch.cuda.synchronize"),
+        mock.patch("enginetailor.serve_openai.torch.cuda.synchronize"),
     ):
         engine = Engine.from_plan(plan, model_dir="/models/Qwen3-4B")
 
@@ -988,7 +988,7 @@ def test_serialized_eager_engine_executes_reference_generation_contract() -> Non
 
 @pytest.mark.parametrize(
     "model_path",
-    ("omoe.models.qwen3.model.Qwen3", "omoe.models.llama.model.Llama"),
+    ("enginetailor.models.qwen3.model.Qwen3", "enginetailor.models.llama.model.Llama"),
 )
 def test_qwen_and_llama_candidate_decode_consume_paged_view_directly(
     model_path: str,
@@ -1026,11 +1026,11 @@ def test_llama_engine_uses_the_same_plan_aware_construction_boundary() -> None:
     plan = compile_execution_plan(
         target,
         capabilities,
-        options=LegacyOptions.from_dict(
+        options=RuntimeOptions.from_dict(
             {
-                "ANE_LLAMA_DECODE": "eager",
-                "ANE_LLAMA_NORM": "reference",
-                "ANE_LLAMA_PP_LMHEAD_SLICE": "0",
+                "ENGINETAILOR_LLAMA_DECODE": "eager",
+                "ENGINETAILOR_LLAMA_NORM": "reference",
+                "ENGINETAILOR_LLAMA_PP_LMHEAD_SLICE": "0",
             }
         ),
     )
@@ -1055,23 +1055,23 @@ def test_llama_engine_uses_the_same_plan_aware_construction_boundary() -> None:
         mock.patch.dict(
             os.environ,
             {
-                "ANE_LLAMA_DECODE": "graph",
-                "ANE_LLAMA_NORM": "flashinfer",
-                "ANE_LLAMA_PP_LMHEAD_SLICE": "1",
+                "ENGINETAILOR_LLAMA_DECODE": "graph",
+                "ENGINETAILOR_LLAMA_NORM": "flashinfer",
+                "ENGINETAILOR_LLAMA_PP_LMHEAD_SLICE": "1",
             },
             clear=False,
         ),
-        mock.patch("omoe.serve_openai.load_hf", return_value=({}, {})),
-        mock.patch("omoe.models.llama.model.Llama", FakeLlama),
+        mock.patch("enginetailor.serve_openai.load_hf", return_value=({}, {})),
+        mock.patch("enginetailor.models.llama.model.Llama", FakeLlama),
         mock.patch(
-            "omoe.serve_openai.Tokenizer.from_file",
+            "enginetailor.serve_openai.Tokenizer.from_file",
             return_value=types.SimpleNamespace(),
         ),
         mock.patch(
-            "omoe.serve_openai._detect_cuda_capabilities",
+            "enginetailor.serve_openai._detect_cuda_capabilities",
             return_value=capabilities,
         ),
-        mock.patch("omoe.serve_openai.torch.cuda.synchronize"),
+        mock.patch("enginetailor.serve_openai.torch.cuda.synchronize"),
     ):
         engine = Engine.from_plan(plan, model_dir="/models/Llama-3.1-8B")
         assert engine.execution_plan is plan
@@ -1080,11 +1080,11 @@ def test_llama_engine_uses_the_same_plan_aware_construction_boundary() -> None:
             "model_plan": plan.model,
             "graph_plan": plan.graph,
         }
-        assert os.environ["ANE_LLAMA_DECODE"] == "eager"
-        assert os.environ["ANE_LLAMA_NORM"] == "reference"
-        assert os.environ["ANE_LLAMA_PP_LMHEAD_SLICE"] == "0"
+        assert os.environ["ENGINETAILOR_LLAMA_DECODE"] == "eager"
+        assert os.environ["ENGINETAILOR_LLAMA_NORM"] == "reference"
+        assert os.environ["ENGINETAILOR_LLAMA_PP_LMHEAD_SLICE"] == "0"
         assert not engine._b1_graph_enabled()
-        os.environ["ANE_LLAMA_DECODE"] = "graph"
+        os.environ["ENGINETAILOR_LLAMA_DECODE"] = "graph"
         assert not engine._b1_graph_enabled()
         engine.gpu_pool.shutdown(wait=True)
 
@@ -1100,29 +1100,29 @@ def test_engine_legacy_lane_preserves_qwen_v1_environment_semantics() -> None:
     with (
         mock.patch.dict(
             os.environ,
-            {"ANE_MLP_BACKEND": "native-swiglu"},
+            {"ENGINETAILOR_MLP_BACKEND": "native-swiglu"},
             clear=False,
         ),
         mock.patch(
-            "omoe.serve_openai._detect_cuda_capabilities",
+            "enginetailor.serve_openai._detect_cuda_capabilities",
             side_effect=AssertionError("legacy V1 must not probe a V2 target"),
         ),
         mock.patch(
-            "omoe.serve_openai.compile_execution_plan",
+            "enginetailor.serve_openai.compile_execution_plan",
             side_effect=AssertionError("legacy V1 must not compile a V2 plan"),
         ),
         mock.patch(
-            "omoe.serve_openai.load_hf",
+            "enginetailor.serve_openai.load_hf",
             return_value=({}, {}),
         ),
-        mock.patch("omoe.models.qwen3.model.Qwen3", FakeQwen3),
+        mock.patch("enginetailor.models.qwen3.model.Qwen3", FakeQwen3),
         mock.patch(
-            "omoe.serve_openai.Tokenizer.from_file",
+            "enginetailor.serve_openai.Tokenizer.from_file",
             return_value=types.SimpleNamespace(),
         ),
-        mock.patch("omoe.serve_openai.torch.cuda.synchronize"),
+        mock.patch("enginetailor.serve_openai.torch.cuda.synchronize"),
     ):
-        engine = Engine.from_legacy_environment(
+        engine = Engine.from_runtime_environment(
             "qwen3",
             "/models/Qwen3-4B",
             16,
@@ -1130,7 +1130,7 @@ def test_engine_legacy_lane_preserves_qwen_v1_environment_semantics() -> None:
         )
         assert engine.execution_plan is None
         assert captured["model_plan"] is None
-        assert os.environ["ANE_MLP_BACKEND"] == "native-swiglu"
+        assert os.environ["ENGINETAILOR_MLP_BACKEND"] == "native-swiglu"
         engine.gpu_pool.shutdown(wait=True)
 
 
@@ -1139,7 +1139,7 @@ def test_engine_rejects_plan_for_different_model_or_capabilities() -> None:
 
     with (
         mock.patch(
-            "omoe.serve_openai._detect_cuda_capabilities",
+            "enginetailor.serve_openai._detect_cuda_capabilities",
             return_value=plan.capabilities,
         ),
         pytest.raises(PlanError, match="model does not match"),
@@ -1155,7 +1155,7 @@ def test_engine_rejects_plan_for_different_model_or_capabilities() -> None:
 
     with (
         mock.patch(
-            "omoe.serve_openai._detect_cuda_capabilities",
+            "enginetailor.serve_openai._detect_cuda_capabilities",
             return_value=plan.capabilities,
         ),
         pytest.raises(PlanError, match="capabilities.*disagree"),
@@ -1366,7 +1366,7 @@ def test_cli_execution_plan_is_authoritative(tmp_path) -> None:
         capacity=7,
         max_len=333,
         model="Acme/Qwen3-4B@abc123",
-        values={"ANE_SERVE_QWEN_TWO_GRAPH": "0"},
+        values={"ENGINETAILOR_SERVE_QWEN_TWO_GRAPH": "0"},
     )
     plan_path = tmp_path / "execution-plan.json"
     plan_path.write_bytes(plan.to_json_bytes())
@@ -1430,7 +1430,7 @@ def test_cli_rejects_flags_that_conflict_with_execution_plan(
         capacity=7,
         max_len=333,
         model="Acme/Qwen3-4B",
-        values={"ANE_SERVE_QWEN_TWO_GRAPH": "0"},
+        values={"ENGINETAILOR_SERVE_QWEN_TWO_GRAPH": "0"},
     )
     plan_path = tmp_path / "execution-plan.json"
     plan_path.write_bytes(plan.to_json_bytes())

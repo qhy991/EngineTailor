@@ -16,8 +16,8 @@ input[i,:]     = (residual[i,:] * inv_rms) * weight
 inv_rms        = rsqrt( mean(residual[i,:]^2) + eps )   # fp32 reduction
 ```
 
-The reduction is fp32 over the bf16-rounded residual, matching the omoe reference
-oracle (`omoe/ops/rmsnorm.py:add_reference`, which is `reference(residual+delta)`).
+The reduction is fp32 over the bf16-rounded residual, matching the enginetailor reference
+oracle (`enginetailor/ops/rmsnorm.py:add_reference`, which is `reference(residual+delta)`).
 So the **residual stream is bit-exact** to the reference add and the normed output
 stays inside the bf16-ULP faithful class the teacher-forced gate accepts
 (measured worst max-abs ~1.56e-2 = 1 bf16 ULP vs the oracle, ~4× tighter than the
@@ -27,19 +27,19 @@ accepted FlashInfer path's ~6.25e-2).
 
 ```
 native/rmsnorm_a/
-  include/omoe_rmsnorm_a.h        # frozen C ABI (raw dev ptr + shape/stride + dtype enum + cudaStream_t)
+  include/enginetailor_rmsnorm_a.h        # frozen C ABI (raw dev ptr + shape/stride + dtype enum + cudaStream_t)
   src/rmsnorm_a.cu                # our own CUDA kernel + C ABI impl (one block/row, fp32 tree reduce)
   build.sh                        # nvcc -> torch-free .so with an embedded sm_100 cubin
   prebuilt/sm_100/
-    libomoe_rmsnorm_a.so          # the shipped artifact (loaded by ctypes at runtime)
+    libenginetailor_rmsnorm_a.so          # the shipped artifact (loaded by ctypes at runtime)
     provenance.txt                # nvcc/ptxas versions, flags, sha256, objdump/nm, cubin arch
   README.md                       # this file
 ```
 
-Runtime dispatch lives in `omoe/backends/native_rmsnorm_a.py` (ctypes loader +
+Runtime dispatch lives in `enginetailor/backends/native_rmsnorm_a.py` (ctypes loader +
 torch adapter) and is wired into the T1 backend seam
-`omoe/backends/sgl_jit_ops.py:fused_add_rmsnorm` — env-gated `OMOE_RMSNORM_NATIVE_A`
-(default OFF), `omoe/model.py` untouched.
+`enginetailor/backends/sgl_jit_ops.py:fused_add_rmsnorm` — env-gated `ENGINETAILOR_RMSNORM_NATIVE_A`
+(default OFF), `enginetailor/model.py` untouched.
 
 ## The dependency boundary (the point of candidate A)
 
@@ -48,9 +48,9 @@ the NVIDIA driver — **no** torch / c10 / tvm-ffi / flashinfer / sgl / cuBLAS /
 Verified in `provenance.txt` and by `tests/test_native_rmsnorm_a.py`:
 
 ```
-objdump -p prebuilt/sm_100/libomoe_rmsnorm_a.so | grep NEEDED
+objdump -p prebuilt/sm_100/libenginetailor_rmsnorm_a.so | grep NEEDED
   NEEDED  libcudart.so.13   libstdc++.so.6   libgcc_s.so.1   libc.so.6
-nm -D -u prebuilt/sm_100/libomoe_rmsnorm_a.so
+nm -D -u prebuilt/sm_100/libenginetailor_rmsnorm_a.so
   # only __cuda*/cudaGetLastError @libcudart.so.13 + glibc/libstdc++/libgcc symbols
 ```
 
@@ -63,7 +63,7 @@ a link dependency of the operator. "Standalone" is about what the `.so` **links*
 ## Build
 
 ```
-bash native/rmsnorm_a/build.sh          # OMOE_RMSNORM_A_ARCH=sm_100 by default
+bash native/rmsnorm_a/build.sh          # ENGINETAILOR_RMSNORM_A_ARCH=sm_100 by default
 ```
 Build-time tools (nvcc / ptxas / CUDA headers) are allowed but not shipped; the
 prebuilt `.so` + cubin are the shipped native surface.
@@ -71,7 +71,7 @@ prebuilt `.so` + cubin are the shipped native surface.
 ## Enable / rollback
 
 ```
-OMOE_RMSNORM_NATIVE_A=1 python -m omoe.models.qwen3.gate 128     # route the batched-prefill add-RMSNorm through native
+ENGINETAILOR_RMSNORM_NATIVE_A=1 python -m enginetailor.models.qwen3.gate 128     # route the batched-prefill add-RMSNorm through native
 ```
 Flag OFF (default), or the `.so` absent, or a non-bf16 / non-contiguous / arch
 mismatch → the seam falls back byte-for-byte to the existing SGL AOT/JIT / FlashInfer
@@ -80,7 +80,7 @@ path. The operator is a pure accelerator, never a correctness dependency.
 ## Provenance / license
 
 Our own source. Algorithm = standard RMSNorm (Zhang & Sennrich 2019) with the
-residual-add fold, matching the omoe reference. OSS consulted for the in-place
+residual-add fold, matching the enginetailor reference. OSS consulted for the in-place
 contract + dtype-cast placement only (algorithm + license), per
 `docs/library-source-fusion.md`: FlashInfer `norm.fused_add_rmsnorm` and sglang
 `jit_kernel/csrc/elementwise/fused_add_rmsnorm.cuh`. No third-party kernel source

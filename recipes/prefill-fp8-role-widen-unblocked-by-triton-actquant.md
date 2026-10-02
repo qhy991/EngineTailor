@@ -7,11 +7,11 @@ hardware: sm_120 (RTX 5070 Laptop 8GB WSL2)
 regime: prefill B=1 T=4096, declared prefill-fp8 board, graph capture
 verdict: CONDITIONAL
 effect: C3/C4 "rowwise _scaled_mm fp8 is 0.72-0.88x bf16 on skinny o/down/gdn @M=4096 -> STOP role-widening" was measured with the torch amax/divide/cast act-quant; the C6 Triton per-token act-quant (already on tip) FLIPS it -> all 4 skinny roles 1.73-1.96x bf16 @M=4096 (microbench). Razor-safe widened opt-in board mlp_gate_up(skip L15)+gdn_out+gdn_qkv gates 127/128=99.2% (== bf16) and delivers PP@4k +18.9-31.9% vs tip bf16 same-session (2 orderings) and +30.1% over the gate_up-only board; decode 85.3 vs 84.7 tok/s (no gen regression). No NEW vendored GEMM was needed: rowwise torch._scaled_mm (cuBLASLt fp8, sm_120-legal) + in-repo Triton act-quant IS the fast sm_120 fp8 GEMM
-evidence: runs/prefill-fp8-gemm-vendor-sm120/ (microbench_roles_M4096.log, pp_bf16_*/pp_fp8board_*, pp_fp8_gateup_only.log, gate_final_board.log 127/128, gate_final_negctrl.log 111/128); omoe.tools.fp8_role_microbench
+evidence: runs/prefill-fp8-gemm-vendor-sm120/ (microbench_roles_M4096.log, pp_bf16_*/pp_fp8board_*, pp_fp8_gateup_only.log, gate_final_board.log 127/128, gate_final_negctrl.log 111/128); enginetailor.tools.fp8_role_microbench
 source: task/prefill-fp8-gemm-vendor-sm120 RESULT.md (cell 7, C7)
 date: 2026-07-25
 model-scope: hybrid decoder (Gated-DeltaNet linear-attn + periodic full-attn), full_attention_interval=4
-preconditions: declared prefill-fp8 board (opt-in, default stays bf16), C6 Triton act-quant present (ANE_FP8_ACT_QUANT auto->triton when sgl_kernel absent), ANE_FP8_GEMM=rowwise pinned (deepgemm/sgl_kernel absent), sm_120, per-role layer-mask env wired, teacher-forced gate is the acceptance authority
+preconditions: declared prefill-fp8 board (opt-in, default stays bf16), C6 Triton act-quant present (ENGINETAILOR_FP8_ACT_QUANT auto->triton when sgl_kernel absent), ENGINETAILOR_FP8_GEMM=rowwise pinned (deepgemm/sgl_kernel absent), sm_120, per-role layer-mask env wired, teacher-forced gate is the acceptance authority
 failure-modes: (1) benchmarking fp8 skinny roles with the torch act-quant fallback -> reproduces C3's 0.74/0.79/0.88x SLOWER and wrongly STOPs role-widening; (2) razor budget is only ~1 extra flip vs bf16's 127/128, and role flips are NON-MONOTONIC — gdn_out is free (127), gdn_qkv alone 126, gate_up(skipL15) 126, but gate_up(skipL15)+gdn_out+gdn_qkv composes back to 127 while gdn_out+gdn_qkv (no gate_up)=125 and clean4=125; must gate the exact composed board, never assume additivity; (3) mlp_down hot layer is in 0-11 (not 12-23), full_o/gate_up hot layer is L15 — masks are tip/model-specific, re-bisect per tip; (4) 8GB PP has huge run-to-run spread (bf16 7825-8637, fp8 6783-11831) — trust same-session ratios, not absolutes
 ---
 
@@ -37,7 +37,7 @@ M=4096 flip from slower to faster:
 All 4 skinny roles clear the >=1.3x bar. **No new vendored kernel is needed** —
 the "sm_120-legal fast fp8 GEMM" the campaign was blocked on already exists as
 rowwise `torch._scaled_mm` (cuBLASLt fp8, sm_120-legal) fed by the in-repo Triton
-act-quant. deep_gemm/sgl_kernel remain absent; pin `ANE_FP8_GEMM=rowwise`.
+act-quant. deep_gemm/sgl_kernel remain absent; pin `ENGINETAILOR_FP8_GEMM=rowwise`.
 
 ## The razor is non-monotonic; gate the composed board
 
@@ -52,9 +52,9 @@ single-role numbers.
 
 ## Widened opt-in board (measured, same-session)
 
-`ANE_QWEN35_PREFILL_GEMM=fp8 ANE_FP8_GEMM=rowwise
-ANE_QWEN35_PREFILL_FP8_ROLES=mlp_gate_up,gdn_out,gdn_qkv
-ANE_QWEN35_PREFILL_FP8_MLP_GATE_UP_LAYERS=0-14,16-23`
+`ENGINETAILOR_QWEN35_PREFILL_GEMM=fp8 ENGINETAILOR_FP8_GEMM=rowwise
+ENGINETAILOR_QWEN35_PREFILL_FP8_ROLES=mlp_gate_up,gdn_out,gdn_qkv
+ENGINETAILOR_QWEN35_PREFILL_FP8_MLP_GATE_UP_LAYERS=0-14,16-23`
 
 - Gate 127/128 = 99.2% PASS (== bf16), Paris PASS, negative control 111/128 REJECT.
 - PP@4k vs tip bf16: +31.9% (fp8 first order 11024 vs 8360) / +18.9% (reversed
@@ -65,6 +65,6 @@ ANE_QWEN35_PREFILL_FP8_MLP_GATE_UP_LAYERS=0-14,16-23`
 ## Where it won't go
 
 Does NOT close Board B vs SGLang fp8 (~0.60-0.68x SGL's ~16k prompt_tps): SGL
-runs all projections in one fp8 CUTLASS `GemmUniversal`; omoe is still
+runs all projections in one fp8 CUTLASS `GemmUniversal`; enginetailor is still
 rowwise-`_scaled_mm`-bound. The SLA stretch (>= SGL fp8 x0.95) is unmet. Keep
 bf16 default (mask is tip-specific, re-bisect per tip).

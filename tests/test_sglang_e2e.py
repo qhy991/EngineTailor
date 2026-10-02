@@ -41,8 +41,8 @@ def _git(repository: Path, *args: str) -> str:
 def _repository(path: Path) -> tuple[str, str]:
     path.mkdir()
     _git(path, "init", "--initial-branch=main")
-    _git(path, "config", "user.name", "ANE Test")
-    _git(path, "config", "user.email", "ane@example.invalid")
+    _git(path, "config", "user.name", "EngineTailor Test")
+    _git(path, "config", "user.email", "enginetailor@example.invalid")
     package = path / "sglang"
     package.mkdir()
     (package / "__init__.py").write_text("__version__ = '0.test'\n")
@@ -61,8 +61,8 @@ def _candidate_repository(path: Path, baseline: Path) -> tuple[str, str]:
     )
     if result.returncode != 0:
         raise AssertionError(result.stderr or result.stdout)
-    _git(path, "config", "user.name", "ANE Test")
-    _git(path, "config", "user.email", "ane@example.invalid")
+    _git(path, "config", "user.name", "EngineTailor Test")
+    _git(path, "config", "user.email", "enginetailor@example.invalid")
     base = _git(path, "rev-parse", "HEAD")
     (path / "sglang" / "candidate.py").write_text("ENABLED = True\n")
     _git(path, "add", "sglang/candidate.py")
@@ -107,7 +107,7 @@ class FakeSGLangTarget:
             self.control,
             "bench.py",
             "import json, os\n"
-            "value = 100.0 if os.environ['ANE_RUNTIME_VARIANT'] == 'baseline' else 90.0\n"
+            "value = 100.0 if os.environ['ENGINETAILOR_RUNTIME_VARIANT'] == 'baseline' else 90.0\n"
             "payload = {'metrics': {'latency_ms': value}, 'correct': True}\n"
             "print(json.dumps(payload, sort_keys=True))\n",
         )
@@ -146,7 +146,7 @@ class FakeSGLangTarget:
         ]
         snapshot_data = {
             "schema_version": 2,
-            "kind": "ane.ecosystem-snapshot",
+            "kind": "enginetailor.ecosystem-snapshot",
             "generated_at": "2026-08-01T00:00:00Z",
             "expires_at": "2026-08-08T00:00:00Z",
             "coverage": "complete",
@@ -178,7 +178,7 @@ class FakeSGLangTarget:
         self.intake_path = self.root / "optimization-intake.json"
         intake_data = {
             "schema_version": 1,
-            "kind": "ane.optimization-intake",
+            "kind": "enginetailor.optimization-intake",
             "target": discovery_target,
             "snapshots": [
                 {
@@ -202,7 +202,7 @@ class FakeSGLangTarget:
         )
         self.data = {
             "schema_version": 2,
-            "kind": "ane.sglang-e2e-target",
+            "kind": "enginetailor.sglang-e2e-target",
             "target": {
                 "id": "fake-sglang-e2e",
                 **sglang_target,

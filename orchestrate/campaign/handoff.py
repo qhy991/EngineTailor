@@ -16,7 +16,7 @@ from typing import Mapping
 
 
 _SOURCE_DIRS = (
-    "omoe/",
+    "enginetailor/",
     "scratch/",
     "scripts/",
     "tests/",

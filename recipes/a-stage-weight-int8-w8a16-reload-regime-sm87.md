@@ -7,8 +7,8 @@ hardware:    jetson_orin (sm_87, Ampere; INT8 TC yes, NO FP8 TC; 4 MB L2)
 regime:      pi05 VLA A-stage denoise, B=1, suffix M=50, 18 layers × 10 flow steps
 verdict:     CONDITIONAL
 effect:      candidate e2e 315.3 -> 303.9 ms (-11.4 ms / -3.6%) fresh-process paired, gate relerr UNCHANGED at the bf16 tip's own 3.906e-3; net-positive faithful substrate below the campaign 5%/20 ms WIN bar (A-GEMM reload is only ~42 ms, so weight-only quant caps ~13 ms faithful)
-evidence:    omoe.models.pi05.gate PASS quant-ON (relerr 3.906e-3 == tip) AND quant-OFF byte-identical (3.906e-3); negative-control convicts (1.169); default path untouched (env-gated OFF)
-source:      runs/pi05-omoe-orin-a-weight-quant
+evidence:    enginetailor.models.pi05.gate PASS quant-ON (relerr 3.906e-3 == tip) AND quant-OFF byte-identical (3.906e-3); negative-control convicts (1.169); default path untouched (env-gated OFF)
+source:      runs/pi05-enginetailor-orin-a-weight-quant
 date:        2026-07-26
 model-scope: dual-expert VLA, gemma-300m action expert, gqa 8:1, head_dim 256
 preconditions: the A GEMMs are HBM-weight-reload bound (nsys: working set ≫ L2 across 18 layers × 10 steps); a dequant-FUSED W8A16 kernel exists (int8 weight loaded 1 byte/elem, up-converted to bf16 in-register, fp32 accumulate, per-channel scale in the epilogue — NEVER a separate dequant pass that re-materialises a bf16 weight in HBM); the e2e model gate is the accept authority

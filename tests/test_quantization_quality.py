@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from omoe.quantization import evaluate_quality, load_quality_contract
+from enginetailor.quantization import evaluate_quality, load_quality_contract
 
 
 class QualityContractTests(unittest.TestCase):

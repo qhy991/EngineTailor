@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from omoe.quantization import (
+from enginetailor.quantization import (
     HardwareEnvelope,
     load_quant_artifact,
     select_execution_adapter,
@@ -72,10 +72,10 @@ class ExecutionAdapterTests(unittest.TestCase):
         self.assertEqual(metal.adapter_id, "metal-mlx-w8-scoped-lmhead")
         self.assertEqual(
             metal.implementation,
-            "omoe.models.mlx.runner:_install_scoped_w8_projections+_install_w8_lmhead_table",
+            "enginetailor.models.mlx.runner:_install_scoped_w8_projections+_install_w8_lmhead_table",
         )
         self.assertEqual(cuda.adapter_id, "cuda-torch-fp8")
-        self.assertEqual(cuda.implementation, "omoe.backends.fp8_gemm")
+        self.assertEqual(cuda.implementation, "enginetailor.backends.fp8_gemm")
 
 
 if __name__ == "__main__":

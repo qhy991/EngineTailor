@@ -4,7 +4,7 @@
 Not a competing bench: it only reshapes the canonical benches' JSON into the
 tip-board contract (docs/METRIC-CONTRACT.md §2/§4). Three subcommands:
 
-  ppg      : read one omoe.models.qwen3.bench_pp_tg --json blob (env JF), emit rows JSONL.
+  ppg      : read one enginetailor.models.qwen3.bench_pp_tg --json blob (env JF), emit rows JSONL.
   batched  : read one bench_batched_prefill --json blob (env JF), emit rows JSONL.
   decode   : read one bench_distinct_decode --json blob (env JF), emit rows JSONL.
   finalize : fold ROWS_JSONL -> RESULTS_JSON (array) + TABLE_MD (markdown).
@@ -58,7 +58,7 @@ def emit_ppg() -> None:
         dtype = dt if mode == "pp" else "bf16"
         out = {
             "level": level, "cell": cell, "role": role,
-            "engine": r.get("stack", "omoe"),
+            "engine": r.get("stack", "enginetailor"),
             "metric": metric, "mode": mode, "dtype": dtype,
             "depth": r.get("depth", r.get("input_len")),
             "batch": r.get("batch", 1),
@@ -81,7 +81,7 @@ def emit_batched() -> None:
         ln = r.get("input_len")
         out = {
             "level": level, "cell": cell, "role": role,
-            "engine": r.get("stack", "omoe"),
+            "engine": r.get("stack", "enginetailor"),
             "metric": f"b{b}x{ln}",
             "mode": "batched_pp",
             "dtype": r.get("prefill_gemm", dt),
@@ -107,7 +107,7 @@ def emit_decode() -> None:
         out_len = r.get("output_len")
         out = {
             "level": level, "cell": cell, "role": role,
-            "engine": "omoe",
+            "engine": "enginetailor",
             "metric": f"decode_b{b}_in{inp}_out{out_len}",
             "mode": "batched_decode", "dtype": "bf16",
             "depth": inp, "batch": b,
@@ -150,7 +150,7 @@ def finalize() -> None:
     for r in rows:
         if r.get("metric") == "gate":
             lines.append(
-                f"| {r.get('role','gate')} | omoe | gate | - | - | - | **{r.get('gate','?')}** |"
+                f"| {r.get('role','gate')} | enginetailor | gate | - | - | - | **{r.get('gate','?')}** |"
             )
             continue
         ms = r.get("ms")

@@ -24,10 +24,10 @@ SLUG="${1:?usage: verify.sh <slug>}"
   exit 1
 }
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-WT="$(cd "$REPO/.." && pwd)/ane-$SLUG"
+WT="$(cd "$REPO/.." && pwd)/enginetailor-$SLUG"
 BRANCH="task/$SLUG"
-PYTHON_BIN="${ANE_PYTHON:-python3}"
-ACCELERATOR_LOCK="${ANE_ACCELERATOR_LOCK:-}"
+PYTHON_BIN="${ENGINETAILOR_PYTHON:-python3}"
+ACCELERATOR_LOCK="${ENGINETAILOR_ACCELERATOR_LOCK:-}"
 # Scripts invoked by path (guard.py, acceptance_runner.py) need the repo root
 # on PYTHONPATH so `import orchestrate` resolves outside `python -m`.
 export PYTHONPATH="${REPO}${PYTHONPATH:+:${PYTHONPATH}}"
@@ -40,7 +40,7 @@ run_on_accelerator() {
     return
   fi
   command -v flock >/dev/null 2>&1 || {
-    echo "ANE_ACCELERATOR_LOCK requires the 'flock' command" >&2
+    echo "ENGINETAILOR_ACCELERATOR_LOCK requires the 'flock' command" >&2
     return 1
   }
   flock "$ACCELERATOR_LOCK" "$@"
@@ -52,7 +52,7 @@ run_on_accelerator() {
 # keeps this script Bash-3.2-safe on macOS (no mapfile/readarray, no empty-array
 # expansion under `set -u`) and identical across Mac and GPU boxes. The Mac
 # accelerator (Metal) exclusivity is preserved by wrapping the runner in the
-# flock wrapper above via ANE_ACCELERATOR_LOCK.
+# flock wrapper above via ENGINETAILOR_ACCELERATOR_LOCK.
 
 echo "=== verify $SLUG (branch $BRANCH) ==="
 echo "--- 0/3 task contract integrity ---"
@@ -70,7 +70,7 @@ echo "--- 1/3 oracle guard ---"
 "$PYTHON_BIN" "$REPO/orchestrate/guard.py" "$BRANCH" --worktree "$WT" --warnings-as-errors
 
 echo "--- 2/3 smoke (in worktree) ---"
-SMOKE_MODULE="$("$PYTHON_BIN" -c 'from pathlib import Path; import sys; from orchestrate.verify_config import resolve; print(resolve(Path(sys.argv[1])).get("smoke_module", "omoe.smoke"))' "$WT")"
+SMOKE_MODULE="$("$PYTHON_BIN" -c 'from pathlib import Path; import sys; from orchestrate.verify_config import resolve; print(resolve(Path(sys.argv[1])).get("smoke_module", "enginetailor.smoke"))' "$WT")"
 (cd "$WT" && "$PYTHON_BIN" -m "$SMOKE_MODULE" >/dev/null) && echo "smoke: PASS ($SMOKE_MODULE)"
 
 echo "--- 3/3 acceptance gate (in worktree) ---"
@@ -83,10 +83,10 @@ echo
 echo "verify: ALL GREEN — eligible for a merge decision."
 echo "next: EXPERIENCE.md line, orchestrate/archive.sh $SLUG, then merge or keep on branch."
 echo "optional mixed-workload benches (not merge blockers):"
-echo "  (cd $WT && python3 -m omoe.models.qwen3.bench_prefill 64 256 1024)"
-echo "  (cd $WT && python3 -m omoe.models.qwen3.bench_batch)"
-echo "  (cd $WT && python3 -m omoe.models.qwen3.bench_prefix)"
+echo "  (cd $WT && python3 -m enginetailor.models.qwen3.bench_prefill 64 256 1024)"
+echo "  (cd $WT && python3 -m enginetailor.models.qwen3.bench_batch)"
+echo "  (cd $WT && python3 -m enginetailor.models.qwen3.bench_prefix)"
 echo "progress ladder vs SGLang/vLLM (record after a latency claim):"
-echo "  (cd $REPO && scripts/bench_progress.sh --omoe-only --note \"$SLUG\")"
+echo "  (cd $REPO && scripts/bench_progress.sh --enginetailor-only --note \"$SLUG\")"
 echo "  # or full: scripts/bench_progress.sh --note \"$SLUG\""
 echo "  # ledger: docs/PROGRESS.md  /  docs/progress.jsonl"

@@ -32,7 +32,7 @@ __pycache__/
 /paper/dai2026/build/
 
 # Derived: patched DeepGEMM copy, rebuilt on demand from the stock install by
-# omoe/backends/dg_swiglu.py:build(). Only the patch sources are tracked.
+# enginetailor/backends/dg_swiglu.py:build(). Only the patch sources are tracked.
 # vendor/* keeps the derived copies out; the tracked vendored assets below are
 # explicitly re-included (AOT four-ops bundle, Wall-OSS adapters, MLX counter).
 vendor/*

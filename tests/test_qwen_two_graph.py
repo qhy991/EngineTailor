@@ -7,8 +7,8 @@ import threading
 
 import torch
 
-from omoe.backends.qwen_two_graph import QwenTwoGraphRuntime, normalize_mode
-from omoe.serve_openai import ContinuousBatchEngine, _Job
+from enginetailor.backends.qwen_two_graph import QwenTwoGraphRuntime, normalize_mode
+from enginetailor.serve_openai import ContinuousBatchEngine, _Job
 
 
 class QwenTwoGraphPolicyTests(unittest.TestCase):

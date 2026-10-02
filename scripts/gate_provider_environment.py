@@ -111,7 +111,7 @@ def _config(path: Path) -> dict[str, Any]:
     }
     if not isinstance(value, dict) or set(value) != expected:
         raise ProviderEnvironmentError("provider environment config schema is invalid")
-    if value["schema_version"] != 1 or value["kind"] != "omoe.provider-environment-gate":
+    if value["schema_version"] != 1 or value["kind"] != "enginetailor.provider-environment-gate":
         raise ProviderEnvironmentError("provider environment config is unsupported")
     if not isinstance(value["distributions"], dict) or not value["distributions"]:
         raise ProviderEnvironmentError("provider distributions must be non-empty")
@@ -138,11 +138,11 @@ import deep_gemm
 import sglang
 from sglang.srt.server_args import ServerArgs
 
-expected = json.loads(__import__("os").environ["OMOE_EXPECTED_DISTRIBUTIONS"])
+expected = json.loads(__import__("os").environ["ENGINETAILOR_EXPECTED_DISTRIBUTIONS"])
 versions = {name: metadata.version(name) for name in expected}
 if versions != expected:
     raise RuntimeError(f"distribution mismatch: {versions!r}")
-expected_cuda = __import__("os").environ["OMOE_EXPECTED_TORCH_CUDA"]
+expected_cuda = __import__("os").environ["ENGINETAILOR_EXPECTED_TORCH_CUDA"]
 if torch.version.cuda != expected_cuda:
     raise RuntimeError(f"torch CUDA mismatch: {torch.version.cuda!r}")
 if not torch.cuda.is_available():
@@ -238,10 +238,10 @@ def gate(config_path: Path) -> dict[str, Any]:
     environment = dict(os.environ)
     environment["CUDA_VISIBLE_DEVICES"] = selector
     environment["PYTHONPATH"] = str(source / "python")
-    environment["OMOE_EXPECTED_DISTRIBUTIONS"] = json.dumps(
+    environment["ENGINETAILOR_EXPECTED_DISTRIBUTIONS"] = json.dumps(
         selected["distributions"], sort_keys=True, separators=(",", ":")
     )
-    environment["OMOE_EXPECTED_TORCH_CUDA"] = selected["torch_cuda"]
+    environment["ENGINETAILOR_EXPECTED_TORCH_CUDA"] = selected["torch_cuda"]
     probe_output = _run([str(python), "-c", _PROBE], env=environment)
     try:
         probe = json.loads(probe_output.splitlines()[-1])
@@ -254,7 +254,7 @@ def gate(config_path: Path) -> dict[str, Any]:
 
     return {
         "schema_version": 1,
-        "kind": "omoe.provider-environment-receipt",
+        "kind": "enginetailor.provider-environment-receipt",
         "status": "pass",
         "observed_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
         "config_sha256": _sha256(config_path),

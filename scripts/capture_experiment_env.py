@@ -308,7 +308,7 @@ def _base_manifest(cell_id: str, mode: str) -> dict[str, Any]:
         "status": "draft",
         "cell_id": cell_id,
         "evidence_date": captured_at if mode == "live" else None,
-        "omoe_sha": _git_sha() if mode == "live" else None,
+        "enginetailor_sha": _git_sha() if mode == "live" else None,
         "provenance": {
             "capture_mode": mode,
             "captured_at": captured_at,

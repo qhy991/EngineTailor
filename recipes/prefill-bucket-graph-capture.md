@@ -24,7 +24,7 @@ both per-kernel launch overhead and post-prefill KV mirror copies.
 
 The measurement contract matters: warm up enough to create the graph before
 timing, then report replay-only medians for steady-state TTFT. Keep an eager
-toggle for A/B (`ANE_PREFILL_EAGER=1` here), because the graph only pays when
+toggle for A/B (`ENGINETAILOR_PREFILL_EAGER=1` here), because the graph only pays when
 prompt lengths repeat or can be bucketed.
 
 The APXInf transfer sharpened the lifecycle boundary: startup capture cost was

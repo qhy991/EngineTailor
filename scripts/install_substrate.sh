@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install the omoe *substrate* stack into conda env `ane`.
+# Install the enginetailor *substrate* stack into conda env `enginetailor`.
 #
 #   scripts/install_substrate.sh
 #   scripts/install_substrate.sh --target b200
@@ -8,12 +8,12 @@
 #   scripts/install_substrate.sh --prefix /data/home/$USER
 #
 # Profiles: targets/<name>.env  (CUDA / torch / flashinfer indices)
-# Keep this env SEPARATE from ane-anchors (see scripts/install_anchors.sh).
+# Keep this env SEPARATE from enginetailor-anchors (see scripts/install_anchors.sh).
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TARGET_ARG="auto"
-ENV_NAME="${ANE_ENV:-ane}"
+ENV_NAME="${ENGINETAILOR_ENV:-enginetailor}"
 PREFIX=""
 SKIP_TORCH=0
 SKIP_SOTA=0
@@ -43,11 +43,11 @@ detect_prefix() {
     echo "$PREFIX"
     return
   fi
-  if [[ -n "${ANE_PREFIX:-}" ]]; then
-    echo "$ANE_PREFIX"
+  if [[ -n "${ENGINETAILOR_PREFIX:-}" ]]; then
+    echo "$ENGINETAILOR_PREFIX"
     return
   fi
-  # Prefer a large data mount when present (set ANE_PREFIX to point at one).
+  # Prefer a large data mount when present (set ENGINETAILOR_PREFIX to point at one).
   for cand in \
       "$HOME"; do
     if [[ -d "$cand" ]]; then
@@ -59,8 +59,8 @@ detect_prefix() {
 }
 
 detect_target() {
-  if [[ -n "${ANE_TARGET:-}" && "$TARGET_ARG" == "auto" ]]; then
-    echo "$ANE_TARGET"
+  if [[ -n "${ENGINETAILOR_TARGET:-}" && "$TARGET_ARG" == "auto" ]]; then
+    echo "$ENGINETAILOR_TARGET"
     return
   fi
   if [[ "$TARGET_ARG" != "auto" ]]; then
@@ -96,28 +96,28 @@ set -a
 source "$PROFILE"
 set +a
 
-# Prefer $PREFIX/.tmp + .cache when writable; else $PREFIX/ane-data/...
+# Prefer $PREFIX/.tmp + .cache when writable; else $PREFIX/enginetailor-data/...
 # (shared mounts often leave .cache owned by a previous uid.)
 if mkdir -p "$PREFIX/.tmp" "$PREFIX/.cache/pip" "$PREFIX/.cache/huggingface" 2>/dev/null; then
   export TMPDIR="${TMPDIR:-$PREFIX/.tmp}"
   export PIP_CACHE_DIR="${PIP_CACHE_DIR:-$PREFIX/.cache/pip}"
   export HF_HOME="${HF_HOME:-$PREFIX/.cache/huggingface}"
 else
-  mkdir -p "$PREFIX/ane-data/tmp" "$PREFIX/ane-data/cache/pip" "$PREFIX/ane-data/cache/huggingface"
-  export TMPDIR="${TMPDIR:-$PREFIX/ane-data/tmp}"
-  export PIP_CACHE_DIR="${PIP_CACHE_DIR:-$PREFIX/ane-data/cache/pip}"
-  export HF_HOME="${HF_HOME:-$PREFIX/ane-data/cache/huggingface}"
+  mkdir -p "$PREFIX/enginetailor-data/tmp" "$PREFIX/enginetailor-data/cache/pip" "$PREFIX/enginetailor-data/cache/huggingface"
+  export TMPDIR="${TMPDIR:-$PREFIX/enginetailor-data/tmp}"
+  export PIP_CACHE_DIR="${PIP_CACHE_DIR:-$PREFIX/enginetailor-data/cache/pip}"
+  export HF_HOME="${HF_HOME:-$PREFIX/enginetailor-data/cache/huggingface}"
 fi
 mkdir -p "$TMPDIR" "$PIP_CACHE_DIR" "$HF_HOME"
 
 
-SUB_TORCH="${ANE_SUBSTRATE_TORCH:-2.13.0}"
-SUB_INDEX="${ANE_SUBSTRATE_TORCH_INDEX:-https://download.pytorch.org/whl/cu130}"
-FI_CUBIN="${ANE_FLASHINFER_CUBIN_INDEX:-https://flashinfer.ai/whl}"
-FI_JIT="${ANE_FLASHINFER_JIT_INDEX:-https://flashinfer.ai/whl/cu130}"
+SUB_TORCH="${ENGINETAILOR_SUBSTRATE_TORCH:-2.13.0}"
+SUB_INDEX="${ENGINETAILOR_SUBSTRATE_TORCH_INDEX:-https://download.pytorch.org/whl/cu130}"
+FI_CUBIN="${ENGINETAILOR_FLASHINFER_CUBIN_INDEX:-https://flashinfer.ai/whl}"
+FI_JIT="${ENGINETAILOR_FLASHINFER_JIT_INDEX:-https://flashinfer.ai/whl/cu130}"
 
 echo "=== install_substrate ==="
-echo "target=$ANE_TARGET  sm=$ANE_SM  cuda_tag=$ANE_CUDA_TAG"
+echo "target=$ENGINETAILOR_TARGET  sm=$ENGINETAILOR_SM  cuda_tag=$ENGINETAILOR_CUDA_TAG"
 echo "env=$ENV_NAME  prefix=$PREFIX"
 echo "torch=$SUB_TORCH ($SUB_INDEX)"
 echo "TMPDIR=$TMPDIR"
@@ -137,8 +137,8 @@ source "$PREFIX/miniconda3/etc/profile.d/conda.sh" 2>/dev/null \
   || { echo "conda not found (looked under $PREFIX/miniconda3 and \$HOME)" >&2; exit 1; }
 
 if ! conda env list | awk '{print $1}' | grep -qx "$ENV_NAME"; then
-  echo "creating conda env $ENV_NAME (python ${ANE_PYTHON:-3.12})"
-  conda create -y -n "$ENV_NAME" "python=${ANE_PYTHON:-3.12}" pip
+  echo "creating conda env $ENV_NAME (python ${ENGINETAILOR_PYTHON:-3.12})"
+  conda create -y -n "$ENV_NAME" "python=${ENGINETAILOR_PYTHON:-3.12}" pip
 fi
 
 conda activate "$ENV_NAME"
@@ -146,7 +146,7 @@ conda activate "$ENV_NAME"
 python -m pip install -U pip setuptools wheel
 
 if [[ "$SKIP_TORCH" -eq 0 ]]; then
-  echo "--- torch $SUB_TORCH ($ANE_CUDA_TAG) ---"
+  echo "--- torch $SUB_TORCH ($ENGINETAILOR_CUDA_TAG) ---"
   python -m pip install "torch==${SUB_TORCH}" --index-url "$SUB_INDEX"
 fi
 
@@ -168,11 +168,11 @@ if [[ "$SKIP_SOTA" -eq 0 ]]; then
   python -m pip install flashinfer-cubin --index-url "$FI_CUBIN" || true
   python -m pip install flashinfer-jit-cache --index-url "$FI_JIT" || true
 
-  if [[ -n "${ANE_CUTLASS_EXTRA:-}" ]]; then
-    python -m pip install "${ANE_CUTLASS_EXTRA}" || true
+  if [[ -n "${ENGINETAILOR_CUTLASS_EXTRA:-}" ]]; then
+    python -m pip install "${ENGINETAILOR_CUTLASS_EXTRA}" || true
   fi
-  if [[ -n "${ANE_TVM_FFI_EXTRA:-}" ]]; then
-    python -m pip install "${ANE_TVM_FFI_EXTRA}" || true
+  if [[ -n "${ENGINETAILOR_TVM_FFI_EXTRA:-}" ]]; then
+    python -m pip install "${ENGINETAILOR_TVM_FFI_EXTRA}" || true
   fi
 fi
 
@@ -199,7 +199,7 @@ except Exception as e:
 PY
 
 echo
-echo "install_substrate: DONE (target=$ANE_TARGET env=$ENV_NAME prefix=$PREFIX)"
-echo "next: conda activate $ENV_NAME && python -m omoe.smoke"
+echo "install_substrate: DONE (target=$ENGINETAILOR_TARGET env=$ENV_NAME prefix=$PREFIX)"
+echo "next: conda activate $ENV_NAME && python -m enginetailor.smoke"
 echo "      hf download Qwen/Qwen3-4B   # if weights not cached under HF_HOME"
-echo "      python -m omoe.models.qwen3.gate 128"
+echo "      python -m enginetailor.models.qwen3.gate 128"

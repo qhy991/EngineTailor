@@ -8,17 +8,17 @@ B300 模型质量通过或可发布资格的声明。
 
 | 位置 | 当前职责 |
 |---|---|
-| `omoe/checkpoint.py` | 共享 config/safetensors 读取；旧 Qwen loader 保留同名兼容入口 |
-| `omoe/backends/decode_graph.py` | 共享单请求 capture/replay；调用方拥有位置与缓存，输出为借用 tensor |
-| `omoe/models/llama/b300_bf16_b1/weights.py` | 独立配置检查、只读权重引用和 QKV/gate-up 打包 |
-| `omoe/models/llama/b300_bf16_b1/forward.py` | 显式 prefill/extend 与单 token static decode |
-| `omoe/models/llama/b300_bf16_b1/engine.py` | 固定实现绑定、请求状态、graph 与 scratch 生命周期 |
-| `omoe/models/llama/b300_bf16_b1/generate.py` | greedy/EOS/pending token 规则 |
-| `omoe/models/llama/b300_bf16_b1/run.py` | 已锁定本地 snapshot 的独立 CLI |
-| `omoe/models/llama/target_adapter.py` | 旧 gate/bench、连续缓存及分页 serving 的兼容接入 |
+| `enginetailor/checkpoint.py` | 共享 config/safetensors 读取；旧 Qwen loader 保留同名兼容入口 |
+| `enginetailor/backends/decode_graph.py` | 共享单请求 capture/replay；调用方拥有位置与缓存，输出为借用 tensor |
+| `enginetailor/models/llama/b300_bf16_b1/weights.py` | 独立配置检查、只读权重引用和 QKV/gate-up 打包 |
+| `enginetailor/models/llama/b300_bf16_b1/forward.py` | 显式 prefill/extend 与单 token static decode |
+| `enginetailor/models/llama/b300_bf16_b1/engine.py` | 固定实现绑定、请求状态、graph 与 scratch 生命周期 |
+| `enginetailor/models/llama/b300_bf16_b1/generate.py` | greedy/EOS/pending token 规则 |
+| `enginetailor/models/llama/b300_bf16_b1/run.py` | 已锁定本地 snapshot 的独立 CLI |
+| `enginetailor/models/llama/target_adapter.py` | 旧 gate/bench、连续缓存及分页 serving 的兼容接入 |
 
 独立目标不 import 旧 Llama model、Qwen 包、服务/控制平面或兼容适配器。
-根 `omoe` 的公共 plan API 改为惰性导入，保留原 API，但不让独立推理入口承担
+根 `enginetailor` 的公共 plan API 改为惰性导入，保留原 API，但不让独立推理入口承担
 未使用的编译/plan 模块依赖。已有 Qwen/Llama 导出 profile 已补齐新传递依赖；
 这不是新的 standalone 发布格式，既有 artifact schema 未更改。
 

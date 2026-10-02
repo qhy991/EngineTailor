@@ -47,7 +47,7 @@ removable; if it fails *loudly*, you have named the real consumer.
 - The four SGL JIT ops, AOT-compiled by T1, **do** run with the whole toolchain
   blocked (`tvm-ffi`+`ninja`+`nvcc`+`nvvm`+`tileiras`) — the AOT `.so` is torch-only.
 - But the c16 runtime **does not start** under the block. Blockers, in order:
-  flashinfer `silu_and_mul` (decode MLP) → `nvcc`; omoe's own **un-AOT'd**
+  flashinfer `silu_and_mul` (decode MLP) → `nvcc`; enginetailor's own **un-AOT'd**
   `fused_qknorm_rope_store` (batched prefill, a 5th SGL JIT op T1 didn't cover) →
   `tvm_ffi.cpp.load_inline`; flashinfer `rope` → `nvcc`; and fatally, `import
   flashinfer` (c16 attention) → `libtvm_ffi.so`. Attention has no fast

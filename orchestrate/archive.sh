@@ -15,13 +15,13 @@ SLUG="${1:?usage: archive.sh <slug>}"
   exit 1
 }
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-WT="$(cd "$REPO/.." && pwd)/ane-$SLUG"
-DEST_ROOT="${ANE_ARCHIVE_ROOT:-$REPO/runs}"
+WT="$(cd "$REPO/.." && pwd)/enginetailor-$SLUG"
+DEST_ROOT="${ENGINETAILOR_ARCHIVE_ROOT:-$REPO/runs}"
 DEST="$DEST_ROOT/$SLUG"
-PINNED_BASE="${ANE_ARCHIVE_BASE_COMMIT:-}"
-PINNED_HEAD="${ANE_ARCHIVE_CANDIDATE_COMMIT:-}"
-EVIDENCE_MAX_BYTES="${ANE_ARCHIVE_EVIDENCE_MAX_BYTES:-134217728}"
-EVIDENCE_MAX_FILE_BYTES="${ANE_ARCHIVE_EVIDENCE_MAX_FILE_BYTES:-52428800}"
+PINNED_BASE="${ENGINETAILOR_ARCHIVE_BASE_COMMIT:-}"
+PINNED_HEAD="${ENGINETAILOR_ARCHIVE_CANDIDATE_COMMIT:-}"
+EVIDENCE_MAX_BYTES="${ENGINETAILOR_ARCHIVE_EVIDENCE_MAX_BYTES:-134217728}"
+EVIDENCE_MAX_FILE_BYTES="${ENGINETAILOR_ARCHIVE_EVIDENCE_MAX_FILE_BYTES:-52428800}"
 
 [ -d "$WT" ] || { echo "no worktree: $WT" >&2; exit 1; }
 [ -e "$DEST" ] && { echo "already archived: $DEST (remove it first to re-archive)" >&2; exit 1; }
@@ -200,5 +200,5 @@ echo "  git add runs/$SLUG"
 echo "  python scripts/build_run_index.py"
 echo "  git add runs/INDEX.md && git commit"
 echo "after that it is safe to:"
-echo "  tmux kill-session -t ane-$SLUG"
+echo "  tmux kill-session -t enginetailor-$SLUG"
 echo "  git worktree remove $WT"

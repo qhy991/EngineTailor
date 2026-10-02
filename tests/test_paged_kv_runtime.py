@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 import torch
 
-from omoe.runtime import (
+from enginetailor.runtime import (
     KVCapacityError,
     KVPagePool,
     PagedDecodeConfig,
@@ -390,7 +390,7 @@ def test_direct_decode_cache_returns_page_view_with_attention_parity() -> None:
 def test_paged_decode_registry_is_strict_and_factories_bind_exact_config(
     monkeypatch,
 ) -> None:
-    from omoe.runtime import paged_attention
+    from enginetailor.runtime import paged_attention
 
     monkeypatch.setattr(paged_attention, "_BACKENDS", dict(paged_attention._BACKENDS))
     config = PagedDecodeConfig(

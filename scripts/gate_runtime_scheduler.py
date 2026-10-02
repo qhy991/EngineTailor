@@ -9,13 +9,13 @@ import queue
 import time
 from pathlib import Path
 
-from omoe.engine_plan import SLAEnvelope, TargetSpec
-from omoe.runtime import (
+from enginetailor.engine_plan import SLAEnvelope, TargetSpec
+from enginetailor.runtime import (
     GenerationRequest,
     evaluate_scheduler_sla,
     scheduler_sla_from_execution_plan,
 )
-from omoe.serve_openai import Engine
+from enginetailor.serve_openai import Engine
 
 
 def _arguments() -> argparse.Namespace:
@@ -66,12 +66,12 @@ def main() -> int:
         raise ValueError("live continuous scheduler gate requires capacity >= 2")
     model_dir = str(Path(args.model_dir).resolve())
     model = args.model or Path(model_dir).name
-    prompts = args.prompt or ["Hello from OMOE", "Explain one plus one"]
+    prompts = args.prompt or ["Hello from ENGINETAILOR", "Explain one plus one"]
     target = TargetSpec(
         model=model,
         revision="",
         hardware=args.hardware,
-        workload="OMOE live scheduler SLA gate",
+        workload="ENGINETAILOR live scheduler SLA gate",
         arch=args.arch,
         precision="bf16",
         device_kind="cuda",
@@ -89,17 +89,17 @@ def main() -> int:
             ),
         ),
     )
-    environ = {"ANE_KV_LAYOUT": args.kv_layout, "ANE_SERVE_CBATCH": "1"}
+    environ = {"ENGINETAILOR_KV_LAYOUT": args.kv_layout, "ENGINETAILOR_SERVE_CBATCH": "1"}
     if args.kv_layout == "paged":
         environ.update(
             {
-                "ANE_KV_PAGE_SIZE": str(args.page_size),
-                "ANE_KV_ATTENTION_BACKEND": args.attention_backend,
-                "ANE_KV_PREFIX_CACHE": "1",
+                "ENGINETAILOR_KV_PAGE_SIZE": str(args.page_size),
+                "ENGINETAILOR_KV_ATTENTION_BACKEND": args.attention_backend,
+                "ENGINETAILOR_KV_PREFIX_CACHE": "1",
             }
         )
     if args.arch == "llama" and args.kv_layout == "paged":
-        environ["ANE_LLAMA_DECODE"] = "eager"
+        environ["ENGINETAILOR_LLAMA_DECODE"] = "eager"
 
     engine = Engine.from_target(target, model_dir=model_dir, environ=environ)
     started = time.perf_counter()
@@ -130,7 +130,7 @@ def main() -> int:
         print(
             json.dumps(
                 {
-                    "kind": "omoe.runtime-scheduler-live-gate",
+                    "kind": "enginetailor.runtime-scheduler-live-gate",
                     "passed": passed,
                     "model": model,
                     "arch": args.arch,

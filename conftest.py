@@ -1,5 +1,5 @@
 # Root conftest: put the repository root on sys.path so `pytest tests/`
-# resolves `omoe`, `orchestrate`, `scripts`, `vendor`, and `native` imports
+# resolves `enginetailor`, `orchestrate`, `scripts`, `vendor`, and `native` imports
 # without requiring an installed package (`python -m pytest` already does this;
 # a bare `pytest` invocation does not).
 import sys

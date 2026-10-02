@@ -44,7 +44,7 @@ M=512，真实 projection 形状，gaussian 激活 + weights×0.02。
 
 ## 2. GEMM-only microbench（ms/call，Qwen3-4B 形状）
 
-`ANE_FP8_GEMM=deepgemm python scratch/fp8_rootfix_bench.py --bench`。
+`ENGINETAILOR_FP8_GEMM=deepgemm python scratch/fp8_rootfix_bench.py --bench`。
 - `cublas_rw` = `torch._scaled_mm`（rowwise fp32，cuBLAS）
 - `cutlass_rw` = `sgl_kernel.fp8_scaled_mm`（rowwise fp32，CUTLASS SM100 普通 FP8）← 候选
 - `dg_block` = `deep_gemm.fp8_gemm_nt`（UE8M0 block-scale，含 act-quant）← 当前 batched
@@ -76,7 +76,7 @@ M=512，真实 projection 形状，gaussian 激活 + weights×0.02。
 
 ## 3. Gate 验收矩阵（同盒，复现 ×2）
 
-`python -m omoe.models.qwen3.gate 128`，B200 idle，FA4/fp8 修复（`db3b22b`）之后。
+`python -m enginetailor.models.qwen3.gate 128`，B200 idle，FA4/fp8 修复（`db3b22b`）之后。
 
 | 路径 | stage-1 (B=1) | stage-4 (batched) | 判定 |
 |---|---|---|---|

@@ -9,7 +9,7 @@
 //
 // Provenance: our own source. The algorithm (residual-add folded into an fp32-
 // reduction RMSNorm, in-place) is the standard RMSNorm of Zhang & Sennrich 2019
-// and matches the omoe reference in omoe/ops/rmsnorm.py:add_reference. No third-
+// and matches the enginetailor reference in enginetailor/ops/rmsnorm.py:add_reference. No third-
 // party kernel source was copied; consulted OSS (FlashInfer norm, sglang
 // jit_kernel elementwise/fused_add_rmsnorm.cuh) for the in-place contract and the
 // dtype-cast placement only (algorithm + license), per docs/library-source-fusion.md.
@@ -21,7 +21,7 @@
 #include <cuda_runtime.h>
 #include <cuda_bf16.h>
 
-#include "omoe_rmsnorm_a.h"
+#include "enginetailor_rmsnorm_a.h"
 
 namespace {
 
@@ -86,43 +86,43 @@ __global__ void fused_add_rmsnorm_bf16(__nv_bfloat16* __restrict__ input,
 
 // Shared validation for the bf16 2-D in-place contract. Returns OK or the reason
 // the caller must fall back.
-int validate(const omoe_tensor_t* input,
-             const omoe_tensor_t* residual,
-             const omoe_tensor_t* weight) {
-    if (!input || !residual || !weight) return OMOE_RMSNORM_ENULL;
-    if (!input->data || !residual->data || !weight->data) return OMOE_RMSNORM_ENULL;
-    if (input->dtype != OMOE_DT_BF16 || residual->dtype != OMOE_DT_BF16 ||
-        weight->dtype != OMOE_DT_BF16) {
-        return OMOE_RMSNORM_EDTYPE;
+int validate(const enginetailor_tensor_t* input,
+             const enginetailor_tensor_t* residual,
+             const enginetailor_tensor_t* weight) {
+    if (!input || !residual || !weight) return ENGINETAILOR_RMSNORM_ENULL;
+    if (!input->data || !residual->data || !weight->data) return ENGINETAILOR_RMSNORM_ENULL;
+    if (input->dtype != ENGINETAILOR_DT_BF16 || residual->dtype != ENGINETAILOR_DT_BF16 ||
+        weight->dtype != ENGINETAILOR_DT_BF16) {
+        return ENGINETAILOR_RMSNORM_EDTYPE;
     }
-    if (input->ndim != 2 || residual->ndim != 2) return OMOE_RMSNORM_EBADSHAPE;
+    if (input->ndim != 2 || residual->ndim != 2) return ENGINETAILOR_RMSNORM_EBADSHAPE;
     const int64_t rows = input->shape[0];
     const int64_t cols = input->shape[1];
-    if (cols <= 0 || rows < 0) return OMOE_RMSNORM_EBADSHAPE;
+    if (cols <= 0 || rows < 0) return ENGINETAILOR_RMSNORM_EBADSHAPE;
     if (residual->shape[0] != rows || residual->shape[1] != cols) {
-        return OMOE_RMSNORM_EBADSHAPE;
+        return ENGINETAILOR_RMSNORM_EBADSHAPE;
     }
-    if (weight->shape[0] != cols) return OMOE_RMSNORM_EBADSHAPE;
+    if (weight->shape[0] != cols) return ENGINETAILOR_RMSNORM_EBADSHAPE;
     // Rows may be strided; columns must be unit-stride for the scalar loads.
     if (input->stride[1] != 1 || residual->stride[1] != 1 || weight->stride[0] != 1) {
-        return OMOE_RMSNORM_ENONCONTIG;
+        return ENGINETAILOR_RMSNORM_ENONCONTIG;
     }
-    return OMOE_RMSNORM_OK;
+    return ENGINETAILOR_RMSNORM_OK;
 }
 
 }  // namespace
 
-extern "C" int omoe_rmsnorm_a_fused_add(omoe_tensor_t*       input,
-                                        omoe_tensor_t*       residual,
-                                        const omoe_tensor_t* weight,
+extern "C" int enginetailor_rmsnorm_a_fused_add(enginetailor_tensor_t*       input,
+                                        enginetailor_tensor_t*       residual,
+                                        const enginetailor_tensor_t* weight,
                                         float                eps,
                                         void*                stream) {
     const int rc = validate(input, residual, weight);
-    if (rc != OMOE_RMSNORM_OK) return rc;
+    if (rc != ENGINETAILOR_RMSNORM_OK) return rc;
 
     const int64_t rows = input->shape[0];
     const int64_t cols = input->shape[1];
-    if (rows == 0) return OMOE_RMSNORM_OK;  // nothing to do; not an error
+    if (rows == 0) return ENGINETAILOR_RMSNORM_OK;  // nothing to do; not an error
 
     const dim3 grid(static_cast<unsigned int>(rows));
     const dim3 block(kBlock);
@@ -132,7 +132,7 @@ extern "C" int omoe_rmsnorm_a_fused_add(omoe_tensor_t*       input,
         static_cast<const __nv_bfloat16*>(weight->data),
         rows, cols, input->stride[0], residual->stride[0], eps);
 
-    return cudaGetLastError() == cudaSuccess ? OMOE_RMSNORM_OK : OMOE_RMSNORM_ELAUNCH;
+    return cudaGetLastError() == cudaSuccess ? ENGINETAILOR_RMSNORM_OK : ENGINETAILOR_RMSNORM_ELAUNCH;
 }
 
-extern "C" int omoe_rmsnorm_a_abi_version(void) { return OMOE_RMSNORM_A_ABI_VERSION; }
+extern "C" int enginetailor_rmsnorm_a_abi_version(void) { return ENGINETAILOR_RMSNORM_A_ABI_VERSION; }

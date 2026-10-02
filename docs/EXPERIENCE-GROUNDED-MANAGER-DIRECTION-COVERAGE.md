@@ -1,4 +1,4 @@
-# OMoE Manager：经验驱动、保留自主性的方向探索与覆盖式终止
+# EngineTailor Manager：经验驱动、保留自主性的方向探索与覆盖式终止
 
 更新时间：2026-07-29  
 性质：控制面与论文方法分析；未启动 manager、worker 或实验
@@ -16,7 +16,7 @@ dispatch 与 manager view 复用同一门禁，未完成依赖不再依赖 promp
 
 ## 结论
 
-OMoE 不应在下面两个极端中二选一：
+EngineTailor 不应在下面两个极端中二选一：
 
 1. manager 完全自由，只尝试自己想到的少量方向，缺少经验覆盖和结束证明；
 2. manager 只能顺序执行 recipes，退化成没有研究自主性的 checklist runner。
@@ -42,7 +42,7 @@ OMoE 不应在下面两个极端中二选一：
 - 把历史 STOP 当成永久禁令；
 - 代替当前 target 的 profile 和判断。
 
-## 1. 当前 OMoE 已有基础
+## 1. 当前 EngineTailor 已有基础
 
 现有 control plane 已经具备部分能力：
 
@@ -163,10 +163,10 @@ prepared-input boundary
 - 在 WIN 后重新评估其他方向；
 - 发现 interaction effect。
 
-### 3.4 自主性是 OMoE 的研究价值之一
+### 3.4 自主性是 EngineTailor 的研究价值之一
 
 如果候选集、顺序和停止条件完全由人提前写死，manager 只是在执行 workflow。
-OMoE 的 agent-native 价值应该包括：
+EngineTailor 的 agent-native 价值应该包括：
 
 - 自主形成 hypothesis；
 - 自主选择信息增益更高的 probe；
@@ -368,7 +368,7 @@ manager 可以覆盖建议排序，但必须在 PLAN/event 中记录理由。这
 - new base commit；
 - 新的 falsifier。
 
-这与 OMoE“reject 保留为 runnable hypothesis”的哲学一致。
+这与 EngineTailor“reject 保留为 runnable hypothesis”的哲学一致。
 
 ## 10. 推荐状态机
 
@@ -594,11 +594,11 @@ Wall-OSS 已经证明 manager-generated directions 是必要的：R7、R9、R11 
 简单机械地把历史 recipes 顺序跑一遍，而是随着 accepted state 和 residual
 profile 演化出来的执行边界。
 
-## 17. 对 OMoE 论文的意义
+## 17. 对 EngineTailor 论文的意义
 
 可以将 harness 贡献表述为：
 
-> OMoE combines experience-grounded coverage with autonomous hypothesis
+> EngineTailor combines experience-grounded coverage with autonomous hypothesis
 > generation. The manager is free to create and prioritize new optimization
 > directions, but every relevant prior and every newly registered hypothesis
 > must receive an evidence-backed disposition before the campaign can claim
@@ -663,9 +663,9 @@ orchestrate/campaign/iteration.py
 
 ## 相关材料
 
-- [Harness research evidence assessment](HARNESS-RESEARCH-EVIDENCE-ASSESSMENT.md)
+- [Harness research evidence assessment (archived)](ARCHIVE.md)
 - [Megakernel as a model-optimization thesis](MEGAKERNEL-AS-MODEL-OPTIMIZATION-THESIS.md)
-- [Wall-OSS next two experiments analysis](WALLOSS-NEXT-TWO-EXPERIMENTS-ANALYSIS.md)
-- [OMoE architecture](ARCHITECTURE.md)
-- [OMoE philosophy](PHILOSOPHY.md)
+- [Wall-OSS next two experiments analysis (archived)](ARCHIVE.md)
+- [EngineTailor architecture](ARCHITECTURE.md)
+- [EngineTailor philosophy](PHILOSOPHY.md)
 - [Campaign orchestrator](../orchestrate/campaign/README.md)

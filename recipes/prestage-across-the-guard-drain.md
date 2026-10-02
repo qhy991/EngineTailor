@@ -7,7 +7,7 @@ hardware: sm_100 (B200)
 regime: diffusion/world-model denoise rollout, batch=1, fixed saturated window, 10 DDIM steps/frame, both saturated bodies CUDA-graph captured
 verdict: WIN
 effect: Oasis-500M saturated rollout — post-drain exposed host 0.7811 -> 0.3310 ms/frame, ms_per_frame_saturated 27.0483 -> 26.7364 (+1.153%, all 5 rounds same sign) while total launches/frame RISE 5630 -> 5664 (+34); bit-identical (gate rel-L2 0.000e+00, 0/138,240,000 decoded bytes differ at 200 frames)
-evidence: omoe.models.oasis.gate GATE PASS rel-L2 0.000e+00 + CONTROL PASS (convicts at 7.354e-01); runs/oasis-outofgraph-capture-and-t-hoist/evidence/{ab-4arm.json,host-attribution-graph.json,host-attribution-graph_nostage.json,launch-ledger.json,prestage-verify.json,replay-floor.json}
+evidence: enginetailor.models.oasis.gate GATE PASS rel-L2 0.000e+00 + CONTROL PASS (convicts at 7.354e-01); runs/oasis-outofgraph-capture-and-t-hoist/evidence/{ab-4arm.json,host-attribution-graph.json,host-attribution-graph_nostage.json,launch-ledger.json,prestage-verify.json,replay-floor.json}
 source: task/oasis-outofgraph-capture-and-t-hoist
 date: 2026-08-02
 model-scope: any pipeline whose inner loop is gated by a device->host predicate it must not weaken

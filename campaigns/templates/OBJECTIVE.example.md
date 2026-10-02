@@ -10,9 +10,9 @@ treat this as the **only** human goal; all sequencing comes from
 
 | Field | Value |
 |---|---|
-| Model | Qwen3-4B (`ANE_MODEL_DIR=/data/models/Qwen3-4B`) |
+| Model | Qwen3-4B (`ENGINETAILOR_MODEL_DIR=/data/models/Qwen3-4B`) |
 | Hardware | 1× NVIDIA B200 |
-| Engine | omoe (Agents-Native-Engine) |
+| Engine | EngineTailor (EngineTailor) |
 | Env | `conda activate sglang` |
 | External anchor | SGLang (same box, same day) |
 
@@ -23,7 +23,7 @@ gate PASS and not regressing TG or batched FP8 tip cells.
 
 ## Success metrics (must be measurable)
 
-1. Primary: PP@4k / PP@8k BF16 — omoe ≤ SGLang × 1.01 (same-session A/B)
+1. Primary: PP@4k / PP@8k BF16 — enginetailor ≤ SGLang × 1.01 (same-session A/B)
 2. Guardrails: TG@4k/8k BF16 not worse than tip −1%; gate stage-1 ≥98%
 3. Do **not** claim wins on identical-prompt batched decode
 
@@ -81,4 +81,4 @@ Current tip board (if continuing): `docs/TIP-SCOREBOARD-qwen3-4b-b200.md`.
 - Recipes: `recipes/INDEX.md`
 - Experience: `EXPERIENCE.md`
 - Campaigns: `CAMPAIGNS.md` / `BACKLOG.md`
-- Orchestrator TASK (policy source): `tasks/ane-campaign-orchestrator.md` §3b–3c
+- Orchestrator TASK (policy source): `tasks/enginetailor-campaign-orchestrator.md` §3b–3c

@@ -50,22 +50,22 @@ VERIFY = REPO / "orchestrate" / "verify.sh"
 
 _VERIFY_ENV_KEYS = frozenset(
     {
-        "ANE_MODEL_DIR",
-        "ANE_MODEL_REPO",
-        "ANE_PYTHON",
-        "ANE_CAMPAIGN_GPUS",
-        "ANE_WALLX_ROOT",
-        "ANE_WALLOSS_VARIANT",
+        "ENGINETAILOR_MODEL_DIR",
+        "ENGINETAILOR_MODEL_REPO",
+        "ENGINETAILOR_PYTHON",
+        "ENGINETAILOR_CAMPAIGN_GPUS",
+        "ENGINETAILOR_WALLX_ROOT",
+        "ENGINETAILOR_WALLOSS_VARIANT",
         "CUDA_VISIBLE_DEVICES",
-        "ANE_GPU_ALLOCATOR", "ANE_GPU_RUN", "ANE_BROKER_SOCKET", "ANE_BROKER_OWNER",
+        "ENGINETAILOR_GPU_ALLOCATOR", "ENGINETAILOR_GPU_RUN", "ENGINETAILOR_BROKER_SOCKET", "ENGINETAILOR_BROKER_OWNER",
         "TMPDIR",
         # Optional: required on tip for smoke/gate when sgl_jit assets live
-        # outside the `ane` env (e.g. ane-anchors site-packages).
-        "OMOE_SGL_JIT_ROOT",
+        # outside the `enginetailor` env (e.g. enginetailor-anchors site-packages).
+        "ENGINETAILOR_SGL_JIT_ROOT",
     }
 )
 # Model/checkpoint pins are target-specific and therefore optional.  The GPU
-# lease is universal; new dispatches also pin ANE_PYTHON and TMPDIR, while the
+# lease is universal; new dispatches also pin ENGINETAILOR_PYTHON and TMPDIR, while the
 # verifier keeps its historical interpreter fallback for already-running jobs.
 _VERIFY_ENV_REQUIRED = frozenset({"CUDA_VISIBLE_DEVICES"})
 
@@ -100,19 +100,19 @@ def trusted_verify_env(task: dict) -> tuple[dict[str, str] | None, str]:
     resolved: dict[str, str] = {}
     for key, value in raw.items():
         if not isinstance(value, str) or (
-            not value and key not in {"ANE_MODEL_REPO", "OMOE_SGL_JIT_ROOT"}
+            not value and key not in {"ENGINETAILOR_MODEL_REPO", "ENGINETAILOR_SGL_JIT_ROOT"}
         ):
             return (
                 None,
                 f"verify_env[{key!r}] must be a non-empty string "
-                "(ANE_MODEL_REPO may be explicitly empty; "
-                "OMOE_SGL_JIT_ROOT may be omitted)",
+                "(ENGINETAILOR_MODEL_REPO may be explicitly empty; "
+                "ENGINETAILOR_SGL_JIT_ROOT may be omitted)",
             )
         # Optional pin: absent/empty means do not override ambient at verify.
-        if key == "OMOE_SGL_JIT_ROOT" and not value:
+        if key == "ENGINETAILOR_SGL_JIT_ROOT" and not value:
             continue
         resolved[key] = value
-    verify_python = resolved.get("ANE_PYTHON")
+    verify_python = resolved.get("ENGINETAILOR_PYTHON")
     if verify_python is not None:
         python_path = Path(verify_python)
         if (
@@ -122,7 +122,7 @@ def trusted_verify_env(task: dict) -> tuple[dict[str, str] | None, str]:
         ):
             return (
                 None,
-                "dispatch-pinned ANE_PYTHON is not an executable absolute file",
+                "dispatch-pinned ENGINETAILOR_PYTHON is not an executable absolute file",
             )
     leased_gpus = gpu.task_gpus(task)
     broker_mode = task.get("gpu_allocator") == "broker"
@@ -133,7 +133,7 @@ def trusted_verify_env(task: dict) -> tuple[dict[str, str] | None, str]:
             "dispatch-pinned CUDA_VISIBLE_DEVICES does not match the task GPU lease set",
         )
     if broker_mode:
-        if resolved.get("ANE_GPU_ALLOCATOR") != "broker":
+        if resolved.get("ENGINETAILOR_GPU_ALLOCATOR") != "broker":
             return None, "broker verifier lacks dispatch-pinned allocator"
         try:
             broker.configuration(resolved)
@@ -154,7 +154,7 @@ def run_verify(slug: str, task: dict) -> tuple[bool, str]:
     On GPU boxes the candidate is verified under ``gpu.exclusive_locks`` so no
     cooperating process can race the gate. On macOS / single-Metal-device boxes
     the dispatch record carries an ``accelerator_lock`` flock path which is
-    exported as ``ANE_ACCELERATOR_LOCK`` so ``verify.sh`` serializes Metal
+    exported as ``ENGINETAILOR_ACCELERATOR_LOCK`` so ``verify.sh`` serializes Metal
     access (see ``run_on_accelerator`` there). The two are complementary and
     both apply when present.
     """
@@ -183,13 +183,13 @@ def run_verify(slug: str, task: dict) -> tuple[bool, str]:
     env.update(pinned_env)
     # New dispatches pin the provider interpreter.  Keep the supervisor
     # interpreter only as a compatibility path for already-running historical
-    # task records created before ANE_PYTHON became part of verify_env.
-    env["ANE_PYTHON"] = pinned_env.get("ANE_PYTHON", sys.executable)
+    # task records created before ENGINETAILOR_PYTHON became part of verify_env.
+    env["ENGINETAILOR_PYTHON"] = pinned_env.get("ENGINETAILOR_PYTHON", sys.executable)
     # Mac / single-Metal-device: pass the dispatch-recorded accelerator lock
     # through so verify.sh flocks the device around the gate.
     accelerator_lock = task.get("accelerator_lock")
     if accelerator_lock:
-        env["ANE_ACCELERATOR_LOCK"] = accelerator_lock
+        env["ENGINETAILOR_ACCELERATOR_LOCK"] = accelerator_lock
     try:
         with gpu.exclusive_locks(leased_gpus):
             # Re-check inside the lock: the worker session was stopped before
@@ -205,7 +205,7 @@ def run_verify(slug: str, task: dict) -> tuple[bool, str]:
                 return False, f"verify refused at lock boundary: {clean_error}"
             if task.get("gpu_allocator") == "broker":
                 r = broker.run(
-                    env, label=f"ane-{slug}-independent-verify",
+                    env, label=f"enginetailor-{slug}-independent-verify",
                     mode="exclusive", queue_timeout=3600,
                     run_timeout=3600, cwd=REPO,
                     argv=["bash", str(VERIFY), slug],
@@ -684,7 +684,7 @@ def _tick_locked(name: str, do_verify: bool = True, do_merge: bool = True) -> li
             continue
         _state.save(st)
 
-        # A reservation/flock prevents cooperating ANE jobs, but legacy or
+        # A reservation/flock prevents cooperating EngineTailor jobs, but legacy or
         # external users can still enter the physical GPU.  Never turn a
         # completed RESULT into an independently verified event while such a
         # process is present; the next tick retries after the device is idle.
@@ -736,7 +736,7 @@ def _tick_locked(name: str, do_verify: bool = True, do_merge: bool = True) -> li
             gate=summary.get("gate", "n/a"),
             metric_delta=summary.get("metric_delta"),
             summary=summary.get("summary", ""),
-            artifacts=[f"ane-{slug}/RESULT.md"],
+            artifacts=[f"enginetailor-{slug}/RESULT.md"],
         )
         events.append(name, done_ev)
         notify.notify_event(name, done_ev)

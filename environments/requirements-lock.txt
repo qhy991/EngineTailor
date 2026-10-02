@@ -1,7 +1,7 @@
-# INSTALL-TIME pin for conda env `ane` (consumer/dev substrate).
+# INSTALL-TIME pin for conda env `enginetailor` (consumer/dev substrate).
 # NOT automatically the historical environment that produced paper numbers.
 # Cite paper/ENVIRONMENT-INDEX.md manifest_id + runs/*/evidence/environment.json.
-# Known split: ane = Torch 2.13; ane-anchors (SGLang) = Torch 2.11; B200/Orin boards often Torch 2.11.
+# Known split: enginetailor = Torch 2.13; enginetailor-anchors (SGLang) = Torch 2.11; B200/Orin boards often Torch 2.11.
 
 aiohappyeyeballs==2.6.1
 aiohttp==3.13.3

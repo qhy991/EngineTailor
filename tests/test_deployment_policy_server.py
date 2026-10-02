@@ -6,18 +6,18 @@ import time
 
 import pytest
 
-from omoe.artifacts import CapsuleContractError
-from omoe.control_plane import (
+from enginetailor.artifacts import CapsuleContractError
+from enginetailor.control_plane import (
     DeploymentPolicyAuthority,
     HttpDeploymentPolicyStorage,
 )
-from omoe.control_plane.policy import DeploymentPolicyError
-from omoe.control_plane.policy_server import (
+from enginetailor.control_plane.policy import DeploymentPolicyError
+from enginetailor.control_plane.policy_server import (
     create_policy_app,
     read_policy_bearer_token_file,
     run_policy_server,
 )
-from omoe.runtime import DeploymentPolicy
+from enginetailor.runtime import DeploymentPolicy
 
 _TOKEN = "deployment-policy-test-token-0123456789abcdef"
 

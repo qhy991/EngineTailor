@@ -9,9 +9,9 @@
 set -euo pipefail
 
 SLUG="${1:?usage: watch.sh <slug>}"
-SESSION="ane-$SLUG"
+SESSION="enginetailor-$SLUG"
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-WT="$(cd "$REPO/.." && pwd)/ane-$SLUG"
+WT="$(cd "$REPO/.." && pwd)/enginetailor-$SLUG"
 
 echo "=== worker $SLUG ==="
 if tmux has-session -t "$SESSION" 2>/dev/null; then

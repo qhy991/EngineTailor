@@ -5,7 +5,7 @@ import inspect
 import pytest
 import torch
 
-from omoe.models.walloss import runtime as walloss_runtime
+from enginetailor.models.walloss import runtime as walloss_runtime
 import importlib.util as _ilu
 import unittest as _ut
 if _ilu.find_spec("vendor") is None:  # vendor/ is not bundled in the public release
@@ -63,7 +63,7 @@ def test_named_attention_compositions_are_source_visible_and_isolated() -> None:
 def test_native_gqa_swiglu_is_default_and_sdpa_remains_explicit_rollback(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.delenv("ANE_WALLOSS_VARIANT", raising=False)
+    monkeypatch.delenv("ENGINETAILOR_WALLOSS_VARIANT", raising=False)
     name, implementation = walloss_runtime.select_variant()
     assert name == "fixed_index_capture_native_gqa_swiglu"
     assert implementation is walloss_runtime.fixed_index_capture_native_gqa_swiglu

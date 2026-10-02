@@ -1,4 +1,4 @@
-"""Tests for the Oasis-500M temporal K/V context cache (`omoe/oasis_context.py`).
+"""Tests for the Oasis-500M temporal K/V context cache (`enginetailor/oasis_context.py`).
 
 TASK §2.1 asks for the falsification probe to live in the repo as a test,
 because it is the load-bearing claim of the whole direction: *frame `T-1`
@@ -16,7 +16,7 @@ The suite is in two halves:
   * **CUDA + weights** — the same causality claim on the REAL model at the REAL
     saturated shape, plus a fill/incr replay whose output must match
     `forward_eager` on identical inputs.  Skipped when the box has no GPU or
-    the checkpoint is not present, so `python -m omoe.smoke` stays GPU-free.
+    the checkpoint is not present, so `python -m enginetailor.smoke` stays GPU-free.
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ from unittest import mock
 
 import torch
 
-from omoe.models.oasis.context import (
+from enginetailor.models.oasis.context import (
     ContextRuntime,
     build_context_runtime,
     context_enabled,
@@ -38,7 +38,7 @@ from omoe.models.oasis.context import (
 def _reference():
     """The open-oasis checkout, or None when it is not on this box."""
     try:
-        from omoe.models.oasis.loader import import_reference
+        from enginetailor.models.oasis.loader import import_reference
 
         return import_reference()
     except Exception:  # noqa: BLE001 — absence is a skip, not a failure
@@ -238,16 +238,16 @@ class TemporalContextCacheTest(unittest.TestCase):
 class ContextKillSwitchTest(unittest.TestCase):
     def test_default_on_and_env_gated_off(self):
         with mock.patch.dict(os.environ, {}, clear=False):
-            os.environ.pop("OMOE_OASIS_CONTEXT", None)
+            os.environ.pop("ENGINETAILOR_OASIS_CONTEXT", None)
             self.assertTrue(context_enabled())
         for value in ("0", "off", "false", ""):
-            with mock.patch.dict(os.environ, {"OMOE_OASIS_CONTEXT": value}):
+            with mock.patch.dict(os.environ, {"ENGINETAILOR_OASIS_CONTEXT": value}):
                 self.assertFalse(context_enabled())
-        with mock.patch.dict(os.environ, {"OMOE_OASIS_CONTEXT": "1"}):
+        with mock.patch.dict(os.environ, {"ENGINETAILOR_OASIS_CONTEXT": "1"}):
             self.assertTrue(context_enabled())
 
     def test_variant_registry_and_notes(self):
-        from omoe.models.oasis.context import EXTRA_VARIANTS, all_variants, annotate_note
+        from enginetailor.models.oasis.context import EXTRA_VARIANTS, all_variants, annotate_note
 
         self.assertIn("graph_nocontext", all_variants(("eager", "graph")))
         self.assertIn("VERDICT", annotate_note("graph_nocontext", lambda: ""))
@@ -258,7 +258,7 @@ class ContextKillSwitchTest(unittest.TestCase):
 
 @unittest.skipUnless(HAVE_CUDA, "needs a CUDA device")
 @unittest.skipIf(REFERENCE is None, "open-oasis reference checkout not available")
-@unittest.skipUnless(os.environ.get("ANE_MODEL_DIR"), "needs ANE_MODEL_DIR weights")
+@unittest.skipUnless(os.environ.get("ENGINETAILOR_MODEL_DIR"), "needs ENGINETAILOR_MODEL_DIR weights")
 class OasisRealModelContextTest(unittest.TestCase):
     """The §2.1 probe on the real DiT at the real saturated window shape."""
 
@@ -266,8 +266,8 @@ class OasisRealModelContextTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        from omoe.models.oasis.loader import load_oasis
-        from omoe.models.oasis.model import OasisRollout
+        from enginetailor.models.oasis.loader import load_oasis
+        from enginetailor.models.oasis.model import OasisRollout
 
         dit, vae, _ = load_oasis(device="cuda")
         cls.engine = OasisRollout(dit, vae, device="cuda")
@@ -325,7 +325,7 @@ class OasisRealModelContextTest(unittest.TestCase):
 
     def _real_window_steps(self):
         """The 10 real `(x_curr, t, actions)` of the first saturated frame."""
-        from omoe.models.oasis.loader import import_reference, load_inputs
+        from enginetailor.models.oasis.loader import import_reference, load_inputs
 
         engine = self.engine
         frames, actions = load_inputs(import_reference(), n_prompt_frames=1,
@@ -375,7 +375,7 @@ class OasisRealModelContextTest(unittest.TestCase):
     def test_candidate_denoiser_is_bit_identical_on_the_real_workload(self):
         """The acceptance claim: on the TARGET workload every step is exact.
 
-        This is the same property `omoe.models.oasis.gate` measures end to end (rel-L2
+        This is the same property `enginetailor.models.oasis.gate` measures end to end (rel-L2
         0.000e+00, 0/24,883,200 decoded bytes), localized to the denoiser so a
         regression names the step instead of the rollout.
         """
@@ -409,7 +409,7 @@ class OasisRealModelContextTest(unittest.TestCase):
         self.assertLessEqual(
             worst, one_ulp_at_64,
             f"T=1 body drifted {worst:.3e} > {one_ulp_at_64:.3e} — more than a "
-            "retiling ULP; re-run omoe.models.oasis.gate before trusting this branch",
+            "retiling ULP; re-run enginetailor.models.oasis.gate before trusting this branch",
         )
 
 

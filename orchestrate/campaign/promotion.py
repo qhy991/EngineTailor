@@ -290,7 +290,7 @@ def promote(
             plan = validate(state, qualification_slug, repo=repo)
             main_commit = _apply_delta(repo, plan, name)
             smoke = subprocess.run(
-                [sys.executable, "-m", "omoe.smoke"],
+                [sys.executable, "-m", "enginetailor.smoke"],
                 cwd=str(repo),
                 capture_output=True,
                 text=True,

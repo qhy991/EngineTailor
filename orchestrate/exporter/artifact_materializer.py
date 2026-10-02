@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
-from omoe.artifacts.supply_chain import (
+from enginetailor.artifacts.supply_chain import (
     SignedSupplyChainStatement,
     SupplyChainError,
     verify_supply_chain_statement,
@@ -142,14 +142,14 @@ class DockerOciArtifactTransport:
         if observed_digest != digest:
             raise ExportError("OCI Registry digest differs from the requested release")
 
-        with tempfile.TemporaryDirectory(prefix="omoe-oci-materialize-") as temporary:
+        with tempfile.TemporaryDirectory(prefix="enginetailor-oci-materialize-") as temporary:
             context = Path(temporary).resolve()
             dockerfile = context / "Dockerfile"
             dockerfile.write_text(
                 f"FROM {image} AS release\n"
                 "FROM scratch\n"
-                "COPY --from=release /opt/omoe-release/capsule /capsule\n"
-                "COPY --from=release /opt/omoe-release/wheelhouse /wheelhouse\n",
+                "COPY --from=release /opt/enginetailor-release/capsule /capsule\n"
+                "COPY --from=release /opt/enginetailor-release/wheelhouse /wheelhouse\n",
                 encoding="utf-8",
             )
             self._run(

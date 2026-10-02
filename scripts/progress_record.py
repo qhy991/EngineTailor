@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Append-only progress ledger for omoe vs production anchors.
+"""Append-only progress ledger for enginetailor vs production anchors.
 
     python3 scripts/progress_record.py append --file docs/progress.jsonl <<'JSON'
     { ... one run object ... }
@@ -56,13 +56,13 @@ def cmd_append(args: argparse.Namespace) -> int:
     # Persist analytical MFU / Effective-BW estimates on every row so the
     # ledger stays self-describing outside the WebUI.
     try:
-        from omoe.perf_metrics import enrich_run
+        from enginetailor.perf_metrics import enrich_run
     except ImportError:
         # Allow running as a script without package install by adding repo root.
         import sys as _sys
         from pathlib import Path as _Path
         _sys.path.insert(0, str(_Path(__file__).resolve().parents[1]))
-        from omoe.perf_metrics import enrich_run
+        from enginetailor.perf_metrics import enrich_run
     obj = enrich_run(obj)
     path = Path(args.file)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -73,8 +73,8 @@ def cmd_append(args: argparse.Namespace) -> int:
 
 
 def parse_gate(text: str) -> dict[str, Any]:
-    """Extract gate verdict + decode ms/tok from omoe.models.qwen3.gate stdout."""
-    out: dict[str, Any] = {"stack": "omoe"}
+    """Extract gate verdict + decode ms/tok from enginetailor.models.qwen3.gate stdout."""
+    out: dict[str, Any] = {"stack": "enginetailor"}
     m = re.search(
         r"graph decode\s+([0-9.]+)\s+ms/tok.*?([0-9.]+)\s+tok/s",
         text,
@@ -140,7 +140,7 @@ def parse_vllm(text: str) -> dict[str, Any]:
 
 
 def parse_matrix(text: str) -> list[dict[str, Any]]:
-    """Extract RESULT_JSON lines or omoe.models.qwen3.bench_matrix JSON rows."""
+    """Extract RESULT_JSON lines or enginetailor.models.qwen3.bench_matrix JSON rows."""
     rows: list[dict[str, Any]] = []
     for line in text.splitlines():
         line = line.strip()
@@ -259,7 +259,7 @@ def _latest_matrix_by_shape(runs: list[dict[str, Any]]) -> dict[str, dict[str, d
             shape = _shape_label(row)
             stack = str(row.get("stack", "?"))
             config = str(row.get("config", "default"))
-            key = stack if stack != "omoe" else f"omoe:{config}"
+            key = stack if stack != "enginetailor" else f"enginetailor:{config}"
             enriched = dict(row)
             enriched["_ts"] = run.get("ts", "?")
             enriched["_git"] = run.get("git", "?")
@@ -268,14 +268,14 @@ def _latest_matrix_by_shape(runs: list[dict[str, Any]]) -> dict[str, dict[str, d
 
 
 def _coverage_status(cells: dict[str, dict[str, Any]]) -> str:
-    has_omoe = any(key.startswith("omoe:") for key in cells)
+    has_enginetailor = any(key.startswith("enginetailor:") for key in cells)
     has_sglang = "sglang" in cells
     has_vllm = "vllm" in cells
-    if has_omoe and has_sglang and has_vllm:
+    if has_enginetailor and has_sglang and has_vllm:
         return "covered"
     missing = []
-    if not has_omoe:
-        missing.append("omoe")
+    if not has_enginetailor:
+        missing.append("enginetailor")
     if not has_sglang:
         missing.append("SGLang")
     if not has_vllm:
@@ -285,10 +285,10 @@ def _coverage_status(cells: dict[str, dict[str, Any]]) -> str:
 
 def render_markdown(runs: list[dict[str, Any]]) -> str:
     lines: list[str] = []
-    lines.append("# PROGRESS — omoe vs production anchors")
+    lines.append("# PROGRESS — enginetailor vs production anchors")
     lines.append("")
     lines.append(
-        "Append-only optimization ladder. Every omoe update that claims a"
+        "Append-only optimization ladder. Every enginetailor update that claims a"
     )
     lines.append(
         "latency win should re-run `scripts/bench_progress.sh` and land a new row"
@@ -301,23 +301,23 @@ def render_markdown(runs: list[dict[str, Any]]) -> str:
     lines.append("## How to re-measure")
     lines.append("")
     lines.append("```bash")
-    lines.append("conda activate ane")
-    lines.append("# full ladder (omoe configs + SGLang + vLLM):")
+    lines.append("conda activate enginetailor")
+    lines.append("# full ladder (enginetailor configs + SGLang + vLLM):")
     lines.append("scripts/bench_progress.sh")
     lines.append("# after a kernel-only change (skip external anchors):")
-    lines.append("scripts/bench_progress.sh --omoe-only")
+    lines.append("scripts/bench_progress.sh --enginetailor-only")
     lines.append("# refresh production anchors only:")
     lines.append("scripts/bench_progress.sh --anchors-only")
-    lines.append("# multi-shape matrix (omoe + anchors):")
+    lines.append("# multi-shape matrix (enginetailor + anchors):")
     lines.append("scripts/bench_progress.sh --matrix")
     lines.append("# quick execution check:")
-    lines.append("ANE_PROGRESS_BATCHES=1 ANE_PROGRESS_SHAPES=64:4 ANE_PREFILL_LENS=64 \\")
-    lines.append("  ANE_PROGRESS_REPEATS=1 ANE_PROGRESS_WARMUP=1 \\")
-    lines.append("  ANE_SGLANG_EXTRA_ARGS='--cuda-graph-bs-decode 1 --cuda-graph-bs-prefill 64' \\")
+    lines.append("ENGINETAILOR_PROGRESS_BATCHES=1 ENGINETAILOR_PROGRESS_SHAPES=64:4 ENGINETAILOR_PREFILL_LENS=64 \\")
+    lines.append("  ENGINETAILOR_PROGRESS_REPEATS=1 ENGINETAILOR_PROGRESS_WARMUP=1 \\")
+    lines.append("  ENGINETAILOR_SGLANG_EXTRA_ARGS='--cuda-graph-bs-decode 1 --cuda-graph-bs-prefill 64' \\")
     lines.append("  scripts/bench_progress.sh --matrix --dry-run")
     lines.append("```")
     lines.append("")
-    lines.append("Shape (default): Qwen3-4B, batch=1, gate `@128` for omoe,")
+    lines.append("Shape (default): Qwen3-4B, batch=1, gate `@128` for enginetailor,")
     lines.append("external anchors `input=64 / output=256`, bf16, same GPU.")
     lines.append("Matrix mode adds explicit per-row `batch/input_len/output_len` metadata.")
     lines.append("")
@@ -382,7 +382,7 @@ def render_markdown(runs: list[dict[str, Any]]) -> str:
     lines.append("## History (all runs)")
     lines.append("")
     lines.append(
-        "| date | git | omoe sdpa | omoe fi_norm | omoe fi_both | vLLM | SGLang | note |"
+        "| date | git | enginetailor sdpa | enginetailor fi_norm | enginetailor fi_both | vLLM | SGLang | note |"
     )
     lines.append("|---|---|---:|---:|---:|---:|---:|---|")
 
@@ -405,9 +405,9 @@ def render_markdown(runs: list[dict[str, Any]]) -> str:
             "| {date} | `{git}` | {sdpa} | {fin} | {fib} | {vllm} | {sgl} | {note} ({shape}) |".format(
                 date=date,
                 git=(run.get("git") or "?")[:8],
-                sdpa=_pick(rows, "omoe", "sdpa"),
-                fin=_pick(rows, "omoe", "fi_norm"),
-                fib=_pick(rows, "omoe", "fi_both"),
+                sdpa=_pick(rows, "enginetailor", "sdpa"),
+                fin=_pick(rows, "enginetailor", "fi_norm"),
+                fib=_pick(rows, "enginetailor", "fi_both"),
                 vllm=_pick(rows, "vllm"),
                 sgl=_pick(rows, "sglang"),
                 note=_row_note(run.get("note")),
@@ -425,23 +425,23 @@ def render_markdown(runs: list[dict[str, Any]]) -> str:
                 "Latest successful row per shape/stack. Decode is ms/step; prefill is total TTFT/prefill ms."
             )
             lines.append("")
-            lines.append("| shape | omoe | SGLang | vLLM | best | status |")
+            lines.append("| shape | enginetailor | SGLang | vLLM | best | status |")
             lines.append("|---|---:|---:|---:|---|---|")
             for shape in sorted(current, key=_shape_sort_key):
                 cells = current[shape]
-                omoe_rows = {k: v for k, v in cells.items() if k.startswith("omoe:")}
-                omoe_key = min(omoe_rows, key=lambda k: _metric_value(omoe_rows[k]) or float("inf")) if omoe_rows else None
+                enginetailor_rows = {k: v for k, v in cells.items() if k.startswith("enginetailor:")}
+                enginetailor_key = min(enginetailor_rows, key=lambda k: _metric_value(enginetailor_rows[k]) or float("inf")) if enginetailor_rows else None
                 candidates = {
-                    "omoe": omoe_rows[omoe_key] if omoe_key else None,
+                    "enginetailor": enginetailor_rows[enginetailor_key] if enginetailor_key else None,
                     "SGLang": cells.get("sglang"),
                     "vLLM": cells.get("vllm"),
                 }
                 measured = {name: row for name, row in candidates.items() if row is not None}
                 best = min(measured, key=lambda name: _metric_value(measured[name]) or float("inf")) if measured else "—"
                 lines.append(
-                    "| {shape} | {omoe} | {sgl} | {vllm} | {best} | {status} |".format(
+                    "| {shape} | {enginetailor} | {sgl} | {vllm} | {best} | {status} |".format(
                         shape=shape,
-                        omoe=_fmt_metric(candidates["omoe"]) if candidates["omoe"] else "—",
+                        enginetailor=_fmt_metric(candidates["enginetailor"]) if candidates["enginetailor"] else "—",
                         sgl=_fmt_metric(candidates["SGLang"]) if candidates["SGLang"] else "—",
                         vllm=_fmt_metric(candidates["vLLM"]) if candidates["vLLM"] else "—",
                         best=best,
@@ -478,11 +478,11 @@ def render_markdown(runs: list[dict[str, Any]]) -> str:
                     )
                 )
         lines.append("")
-    lines.append("## Checklist (after each omoe update)")
+    lines.append("## Checklist (after each enginetailor update)")
     lines.append("")
-    lines.append("- [ ] `python -m omoe.models.qwen3.gate 128` PASS on the candidate config")
-    lines.append("- [ ] `python -m omoe.models.qwen3.gate --negative-control` → CONTROL PASS")
-    lines.append("- [ ] `scripts/bench_progress.sh --omoe-only` (or full) appended a row")
+    lines.append("- [ ] `python -m enginetailor.models.qwen3.gate 128` PASS on the candidate config")
+    lines.append("- [ ] `python -m enginetailor.models.qwen3.gate --negative-control` → CONTROL PASS")
+    lines.append("- [ ] `scripts/bench_progress.sh --enginetailor-only` (or full) appended a row")
     lines.append("- [ ] `scripts/bench_progress.sh --matrix` for shape-sensitive claims")
     lines.append("- [ ] Latest snapshot shows ms/tok vs SGLang/vLLM (target: close the gap)")
     lines.append("- [ ] EXPERIENCE.md line if this was a dispatched task outcome")

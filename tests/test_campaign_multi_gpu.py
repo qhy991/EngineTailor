@@ -70,7 +70,7 @@ class MultiGpuDispatchTests(unittest.TestCase):
     def test_worker_environment_setup_disables_ambient_user_site(self):
         with mock.patch.dict(
             dispatch.os.environ,
-            {"ANE_SHELL_SETUP": "source /opt/provider/bin/activate"},
+            {"ENGINETAILOR_SHELL_SETUP": "source /opt/provider/bin/activate"},
             clear=True,
         ):
             setup = dispatch._shell_setup()
@@ -103,9 +103,9 @@ class MultiGpuDispatchTests(unittest.TestCase):
                 mock.patch.dict(
                     dispatch.os.environ,
                     {
-                        "ANE_MODEL_DIR": "/models",
-                        "ANE_TMPDIR": "/tmp/ane",
-                        "ANE_PYTHON": dispatch.os.sys.executable,
+                        "ENGINETAILOR_MODEL_DIR": "/models",
+                        "ENGINETAILOR_TMPDIR": "/tmp/enginetailor",
+                        "ENGINETAILOR_PYTHON": dispatch.os.sys.executable,
                     },
                     clear=True,
                 ),
@@ -126,12 +126,12 @@ class MultiGpuDispatchTests(unittest.TestCase):
         self.assertEqual(plan["gpus"], [2, 0])
         self.assertEqual(plan["env"]["CUDA_VISIBLE_DEVICES"], "2,0")
         self.assertEqual(
-            plan["env"]["ANE_GPU_LOCKS"],
+            plan["env"]["ENGINETAILOR_GPU_LOCKS"],
             f"{gpu.LOCK_TMPL.format(i=2)}:{gpu.LOCK_TMPL.format(i=0)}",
         )
         self.assertEqual(plan["verify_env"]["CUDA_VISIBLE_DEVICES"], "2,0")
         self.assertEqual(
-            plan["verify_env"]["ANE_PYTHON"], dispatch.os.sys.executable
+            plan["verify_env"]["ENGINETAILOR_PYTHON"], dispatch.os.sys.executable
         )
         self.assertEqual(plan["task_record"]["accelerator_count"], 2)
 
@@ -140,16 +140,16 @@ class MultiGpuDispatchTests(unittest.TestCase):
             "gpu": 2,
             "gpus": [2, 0],
             "verify_env": {
-                "ANE_MODEL_DIR": "/models",
-                "ANE_MODEL_REPO": "",
-                "ANE_PYTHON": supervisor.sys.executable,
+                "ENGINETAILOR_MODEL_DIR": "/models",
+                "ENGINETAILOR_MODEL_REPO": "",
+                "ENGINETAILOR_PYTHON": supervisor.sys.executable,
                 "CUDA_VISIBLE_DEVICES": "2,0",
             },
         }
         resolved, error = supervisor.trusted_verify_env(task)
         self.assertEqual(error, "")
         self.assertEqual(resolved["CUDA_VISIBLE_DEVICES"], "2,0")
-        self.assertEqual(resolved["ANE_PYTHON"], supervisor.sys.executable)
+        self.assertEqual(resolved["ENGINETAILOR_PYTHON"], supervisor.sys.executable)
 
         task["verify_env"]["CUDA_VISIBLE_DEVICES"] = "2"
         resolved, error = supervisor.trusted_verify_env(task)

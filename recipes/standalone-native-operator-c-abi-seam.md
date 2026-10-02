@@ -7,10 +7,10 @@ hardware:    sm_100 (B200), CUDA 13.2 nvcc/ptxas, driver 13.x
 regime:      both (batched-prefill add-RMSNorm; per-token independent so decode-shape safe)
 verdict:     CONDITIONAL
 effect:      Δ≈0 latency (decode within 1%: TG@4k 2.668->2.658, TG@8k 2.808->2.807 ms/tok); durable torch-free operator substrate + stable C ABI; per-op ~1 bf16 ULP vs oracle (4x tighter than the FlashInfer path)
-evidence:    OMOE_RMSNORM_NATIVE_A=1 omoe.models.qwen3.gate 128 PASS (8/8 stages >=98.4%), neg-control PASS, guard PASS; runs/qwen3-b200-ne-rmsnorm-std-a-baseline
+evidence:    ENGINETAILOR_RMSNORM_NATIVE_A=1 enginetailor.models.qwen3.gate 128 PASS (8/8 stages >=98.4%), neg-control PASS, guard PASS; runs/qwen3-b200-ne-rmsnorm-std-a-baseline
 source:      runs/qwen3-b200-ne-rmsnorm-std-a-baseline (task/qwen3-b200-ne-rmsnorm-std-a-baseline)
 date:        2026-07-24
-preconditions: an env-gated backend seam that intercepts the op WITHOUT editing a guard-frozen module (omoe/model.py); a fixed dtype/shape surface so a cubin-only .so needs no runtime JIT; the target op is per-token independent (a prefill-wired kernel still gets gate-judged via teacher-forced top-1)
+preconditions: an env-gated backend seam that intercepts the op WITHOUT editing a guard-frozen module (enginetailor/model.py); a fixed dtype/shape surface so a cubin-only .so needs no runtime JIT; the target op is per-token independent (a prefill-wired kernel still gets gate-judged via teacher-forced top-1)
 model-scope: dense-transformer
 ---
 
@@ -27,11 +27,11 @@ the *substrate* (ABI + baseline kernel + proof harness), not a latency win.
 
 ## Why it works (mechanism)
 
-1. **The seam, not the model, carries the dispatch.** `omoe/model.py` is guard-frozen
+1. **The seam, not the model, carries the dispatch.** `enginetailor/model.py` is guard-frozen
    (`orchestrate/guard.py` MODEL_SPECS; T3 failed for a single module-level import).
-   But the ops it calls live in `omoe/backends/*` which are *not* protected. The T1
-   AOT bring-up already proved this: `OMOE_SGL_JIT_AOT` reroutes `fused_add_rmsnorm`
-   inside `omoe/backends/sgl_jit_ops.py` with model.py untouched, and it is
+   But the ops it calls live in `enginetailor/backends/*` which are *not* protected. The T1
+   AOT bring-up already proved this: `ENGINETAILOR_SGL_JIT_AOT` reroutes `fused_add_rmsnorm`
+   inside `enginetailor/backends/sgl_jit_ops.py` with model.py untouched, and it is
    gate-exercised. A new native path is one more `if native.enabled(): try native;
    except fall through` at the *top* of the same seam function. Flag OFF ⇒ the
    `enabled()` check short-circuits before any dlopen ⇒ the default path is
@@ -55,7 +55,7 @@ the *substrate* (ABI + baseline kernel + proof harness), not a latency win.
 
 4. **Correctness is oracle-judged, not bitwise-vs-OSS.** An independent kernel has a
    different fp32 reduction order, so it is NOT bit-equal to FlashInfer/SGL. Judge it
-   against `omoe/ops/rmsnorm.py:reference` (fp32 reduction) within a *stated bf16
+   against `enginetailor/ops/rmsnorm.py:reference` (fp32 reduction) within a *stated bf16
    tolerance*. Doing the residual add in bf16 then reducing the bf16-rounded residual
    in fp32 (exactly what `.float()` on the bf16 tensor does) makes the **residual
    stream bit-exact** (no cross-layer drift) and the normed output ~1 bf16 ULP — here
@@ -72,11 +72,11 @@ the *substrate* (ABI + baseline kernel + proof harness), not a latency win.
 2. `native/<op>/`: own `.cu` (obvious-correct baseline first), a C ABI header, a
    `build.sh` → cubin-only torch-free `.so` + a committed `provenance.txt`
    (nvcc/ptxas versions, flags, sha256, objdump/nm, cubin arch).
-3. `omoe/backends/native_<op>.py`: ctypes loader (lru_cache, arch + ABI-version
+3. `enginetailor/backends/native_<op>.py`: ctypes loader (lru_cache, arch + ABI-version
    guard), an `enabled()` behind the env flag, and a `NativeUnavailable`-raising
    adapter so any unsupported shape/dtype falls back.
 4. Wire the seam; add per-op oracle tests + an objdump/nm linkage assertion.
-5. Accept only on `FLAG=1 omoe.models.qwen3.gate 128` PASS + neg-control PASS + decode within 1%
+5. Accept only on `FLAG=1 enginetailor.models.qwen3.gate 128` PASS + neg-control PASS + decode within 1%
    + `orchestrate.guard <base>` PASS (model.py byte-identical) + flag-OFF reproduces
    baseline.
 

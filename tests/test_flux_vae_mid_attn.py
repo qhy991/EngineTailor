@@ -24,9 +24,9 @@ if _ilu.find_spec("triton") is None:
     raise _ut.SkipTest("FLUX up3 contract needs Triton")
 
 from diffusers.models.attention_processor import AttnProcessor2_0
-from omoe.backends import flux_vae_mid_attn as backend
-from omoe.backends import flux_vae_up3
-from omoe.models.flux.model_vae import FluxVAEDecoder
+from enginetailor.backends import flux_vae_mid_attn as backend
+from enginetailor.backends import flux_vae_up3
+from enginetailor.models.flux.model_vae import FluxVAEDecoder
 
 
 _REPO = Path(__file__).resolve().parents[1]
@@ -123,7 +123,7 @@ import os
 import torch
 assert not torch.cuda.is_initialized()
 assert "CUDNN_FRONTEND_CUDART_LIB_NAME" not in os.environ
-import omoe.backends.flux_vae_mid_attn
+import enginetailor.backends.flux_vae_mid_attn
 print(int(torch.cuda.is_initialized()))
 print(int("CUDNN_FRONTEND_CUDART_LIB_NAME" in os.environ))
 """
@@ -143,21 +143,21 @@ print(int("CUDNN_FRONTEND_CUDART_LIB_NAME" in os.environ))
 @pytest.mark.parametrize("value", [None, "1", "true", "yes", "on", " TRUE "])
 def test_mid_attention_flag_is_default_on(monkeypatch, value: str | None) -> None:
     if value is None:
-        monkeypatch.delenv("ANE_FLUX_VAE_MID_ATTN", raising=False)
+        monkeypatch.delenv("ENGINETAILOR_FLUX_VAE_MID_ATTN", raising=False)
     else:
-        monkeypatch.setenv("ANE_FLUX_VAE_MID_ATTN", value)
+        monkeypatch.setenv("ENGINETAILOR_FLUX_VAE_MID_ATTN", value)
     assert backend.flux_vae_mid_attn_enabled()
 
 
 @pytest.mark.parametrize("value", ["0", "false", "no", "off", " FALSE "])
 def test_mid_attention_flag_has_explicit_rollback(monkeypatch, value: str) -> None:
-    monkeypatch.setenv("ANE_FLUX_VAE_MID_ATTN", value)
+    monkeypatch.setenv("ENGINETAILOR_FLUX_VAE_MID_ATTN", value)
     assert not backend.flux_vae_mid_attn_enabled()
 
 
 def test_mid_attention_flag_rejects_unknown_value(monkeypatch) -> None:
-    monkeypatch.setenv("ANE_FLUX_VAE_MID_ATTN", "maybe")
-    with pytest.raises(ValueError, match="ANE_FLUX_VAE_MID_ATTN"):
+    monkeypatch.setenv("ENGINETAILOR_FLUX_VAE_MID_ATTN", "maybe")
+    with pytest.raises(ValueError, match="ENGINETAILOR_FLUX_VAE_MID_ATTN"):
         backend.flux_vae_mid_attn_enabled()
 
 

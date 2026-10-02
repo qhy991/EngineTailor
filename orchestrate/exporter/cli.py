@@ -11,10 +11,10 @@ import tempfile
 from dataclasses import replace
 from pathlib import Path
 
-from omoe.artifacts import ExecutionPlanEnvelope, PlanEnvelopeError
-from omoe.engine_plan import ExecutionPlan, PlanError
-from omoe.plugin_sdk import discover_plugin_package
-from omoe.runtime.abi import CURRENT_RUNTIME_ABI
+from enginetailor.artifacts import ExecutionPlanEnvelope, PlanEnvelopeError
+from enginetailor.engine_plan import ExecutionPlan, PlanError
+from enginetailor.plugin_sdk import discover_plugin_package
+from enginetailor.runtime.abi import CURRENT_RUNTIME_ABI
 from orchestrate.task_contract import TaskContractError, verify_compiled_contract
 
 from .builder import build, plan
@@ -45,13 +45,13 @@ from .verifier import inspect_bundle, verify_bundle
 
 _NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\Z")
 _QWEN3_BF16_C16_DEFAULTS = {
-    "ANE_BP_SRC_SWIGLU": "1",
-    "ANE_IDENTICAL_BATCH_FASTPATH": "0",
-    "ANE_PREFILL_GEMM": "bf16",
-    "ANE_SERVE_BATCHED_PREFILL": "1",
-    "ANE_SERVE_PAD_BUCKET": "1",
-    "ANE_SERVE_PAD_MAX_RATIO": "2.0",
-    "ANE_UNIFORM_INDEX": "0",
+    "ENGINETAILOR_BP_SRC_SWIGLU": "1",
+    "ENGINETAILOR_IDENTICAL_BATCH_FASTPATH": "0",
+    "ENGINETAILOR_PREFILL_GEMM": "bf16",
+    "ENGINETAILOR_SERVE_BATCHED_PREFILL": "1",
+    "ENGINETAILOR_SERVE_PAD_BUCKET": "1",
+    "ENGINETAILOR_SERVE_PAD_MAX_RATIO": "2.0",
+    "ENGINETAILOR_UNIFORM_INDEX": "0",
 }
 
 
@@ -259,7 +259,7 @@ def _init(args: argparse.Namespace) -> int:
             try:
                 plan_environment = json.loads(execution_plan_path.read_bytes())[
                     "compatibility"
-                ]["legacy_environment"]
+                ]["runtime_environment"]
             except (OSError, KeyError, TypeError, json.JSONDecodeError) as exc:
                 raise ExportError(
                     f"cannot read external plan legacy environment: {exc}"
@@ -366,9 +366,9 @@ def _qualify(args: argparse.Namespace) -> int:
     loaded = load_spec(args.spec)
     if loaded.receipt.name != "receipt.json":
         raise ExportError("qualification.receipt must end in receipt.json")
-    model_dir = args.model_dir or os.environ.get("ANE_MODEL_DIR")
+    model_dir = args.model_dir or os.environ.get("ENGINETAILOR_MODEL_DIR")
     if not model_dir:
-        raise ExportError("--model-dir or ANE_MODEL_DIR is required")
+        raise ExportError("--model-dir or ENGINETAILOR_MODEL_DIR is required")
     receipt = qualify(
         loaded,
         output=loaded.receipt.parent,
@@ -381,9 +381,9 @@ def _qualify(args: argparse.Namespace) -> int:
 
 def _build(args: argparse.Namespace) -> int:
     loaded = load_spec(args.spec)
-    model_dir = args.model_dir or os.environ.get("ANE_MODEL_DIR")
+    model_dir = args.model_dir or os.environ.get("ENGINETAILOR_MODEL_DIR")
     if not model_dir:
-        raise ExportError("--model-dir or ANE_MODEL_DIR is required")
+        raise ExportError("--model-dir or ENGINETAILOR_MODEL_DIR is required")
     output = args.output.expanduser().resolve()
     if os.path.lexists(output):
         raise FileExistsError(f"output already exists: {output}")
@@ -391,7 +391,7 @@ def _build(args: argparse.Namespace) -> int:
     # A release build never trusts a long-lived, user-writable receipt.  The
     # final commit is qualified again and the private receipt is consumed by
     # the builder in this same process before the temporary directory vanishes.
-    with tempfile.TemporaryDirectory(prefix="ane-export-transaction-") as td:
+    with tempfile.TemporaryDirectory(prefix="enginetailor-export-transaction-") as td:
         qualification_root = Path(td) / "qualification"
         transactional = replace(
             loaded,
@@ -595,7 +595,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m orchestrate.export_engine",
         description=(
-            "qualify one final Git commit and export a target-specific omoe runtime"
+            "qualify one final Git commit and export a target-specific enginetailor runtime"
         ),
     )
     sub = parser.add_subparsers(dest="command", required=True)
@@ -627,7 +627,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--execution-plan",
         type=Path,
         help=(
-            "bind one canonical omoe ExecutionPlan and the current Runtime ABI; "
+            "bind one canonical enginetailor ExecutionPlan and the current Runtime ABI; "
             "emit export schema v3"
         ),
     )
@@ -664,7 +664,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--env",
         action="append",
         default=[],
-        metavar="ANE_NAME=VALUE",
+        metavar="ENGINETAILOR_NAME=VALUE",
         help="freeze one runtime backend setting (repeatable)",
     )
     init.add_argument("--receipt", type=Path)

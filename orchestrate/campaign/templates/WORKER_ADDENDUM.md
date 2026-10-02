@@ -60,14 +60,14 @@ correct fuse, you may **patch DeepGEMM / FlashInfer / sgl-kernel / Triton** and
 similar tip-path libraries. Prefer a vendored/editable pin under repo control
 (`vendor/`, conda editable, header-JIT patch) so the merge is reproducible.
 **Record the exact package + commit/hash in RESULT.** Upstream PR is optional.
-The only forbidden surface is the omoe **oracle / gate / harness** semantics.
+The only forbidden surface is the enginetailor **oracle / gate / harness** semantics.
 
 **Do not** `pip install` / upgrade tip packages in-session — the shared env is
 pinned in Phase 0 (`python scripts/probe_vendor_env.py --require`). Missing
 imports → STOP and escalate. Never mutate stock `site-packages`; deepen under
 `vendor/` (see `docs/library-source-fusion.md`).
 
-This also applies to a shared portable `ANE_VENV`: no worker may install,
+This also applies to a shared portable `ENGINETAILOR_VENV`: no worker may install,
 uninstall, or upgrade even a small runtime dependency. Environment repair is a
 single-owner Phase-0 action performed before parallel dispatch; after that the
 manager re-freezes the package inventory and workers only consume it.
@@ -90,7 +90,7 @@ metric_direction: lower            # lower latency | higher throughput
 sla_target:                         # numeric absolute target, if TASK uses an SLA
 metric_level: L2                    # default-ON WIN requires L2 or L3
 cell: 2
-gate_module: omoe.models.qwen3.gate              # copy the model-specific TASK authority
+gate_module: enginetailor.models.qwen3.gate              # copy the model-specific TASK authority
 precision: bf16                     # fp8 requires fp8_baseline_attr below
 fp8_baseline_attr:
 recipe_outcomes: recipe-a=HELD;recipe-b=DID_NOT_HOLD

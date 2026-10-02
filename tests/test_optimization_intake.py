@@ -41,7 +41,7 @@ def _target() -> dict[str, object]:
 def _snapshot_payload(*, fit_status: str = "plausible") -> dict[str, object]:
     return {
         "schema_version": 2,
-        "kind": "ane.ecosystem-snapshot",
+        "kind": "enginetailor.ecosystem-snapshot",
         "generated_at": "2026-08-01T00:00:00Z",
         "expires_at": "2026-08-08T00:00:00Z",
         "coverage": "complete",
@@ -80,7 +80,7 @@ def _intake_payload(snapshot_path: Path, evidence: Path) -> dict[str, object]:
     snapshot_pin = ArtifactPin.from_path(snapshot_path).to_dict()
     return {
         "schema_version": 1,
-        "kind": "ane.optimization-intake",
+        "kind": "enginetailor.optimization-intake",
         "target": _target(),
         "snapshots": [{"stage": "broad", **snapshot_pin}],
         "reviewed_at": "2026-08-02T00:00:00Z",

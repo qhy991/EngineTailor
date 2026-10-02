@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
-# Dual scoreboard: omoe bf16/fp8 vs SGLang bf16/fp8 on the same prefill cells.
+# Dual scoreboard: enginetailor bf16/fp8 vs SGLang bf16/fp8 on the same prefill cells.
 #
 #   scripts/bench_fp8_fairness.sh
 #   scripts/bench_fp8_fairness.sh --dry-run
 #
 # Env:
-#   ANE_MODEL_DIR / ANE_PROGRESS_MODEL   default Qwen/Qwen3-4B
-#   ANE_FAIR_BATCHES                       default 1,16,64
-#   ANE_FAIR_PREFILL_LENS                  default 128,512,4096,8192
-#   ANE_FAIR_REPEATS                       default 5 (SGLang outer repeats; omoe internal)
-#   ANE_FAIR_WARMUP                        default 3
-#   ANE_FAIR_MEM_FRACTION                  default 0.5
+#   ENGINETAILOR_MODEL_DIR / ENGINETAILOR_PROGRESS_MODEL   default Qwen/Qwen3-4B
+#   ENGINETAILOR_FAIR_BATCHES                       default 1,16,64
+#   ENGINETAILOR_FAIR_PREFILL_LENS                  default 128,512,4096,8192
+#   ENGINETAILOR_FAIR_REPEATS                       default 5 (SGLang outer repeats; enginetailor internal)
+#   ENGINETAILOR_FAIR_WARMUP                        default 3
+#   ENGINETAILOR_FAIR_MEM_FRACTION                  default 0.5
 #   CUDA_VISIBLE_DEVICES                   pick GPU
-#   ANE_CONDA_OMOE                         default ane (fallback: sglang, ane-anchors)
-#   ANE_CONDA_SGLANG                       default sglang (fallback ane-anchors)
+#   ENGINETAILOR_CONDA_ENGINETAILOR                         default enginetailor (fallback: sglang, enginetailor-anchors)
+#   ENGINETAILOR_CONDA_SGLANG                       default sglang (fallback enginetailor-anchors)
 #
 # Writes:
 #   runs/fp8-fairness/<ts>/rows.jsonl
@@ -21,14 +21,14 @@
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-MODEL="${ANE_MODEL_DIR:-${ANE_PROGRESS_MODEL:-Qwen/Qwen3-4B}}"
-BATCHES="${ANE_FAIR_BATCHES:-1,16,64}"
-PREFILL_LENS="${ANE_FAIR_PREFILL_LENS:-128,512,4096,8192}"
-REPEATS="${ANE_FAIR_REPEATS:-5}"
-WARMUP="${ANE_FAIR_WARMUP:-3}"
-MEM_FRAC="${ANE_FAIR_MEM_FRACTION:-0.5}"
-CONDA_OMOE="${ANE_CONDA_OMOE:-ane}"
-CONDA_SGLANG="${ANE_CONDA_SGLANG:-sglang}"
+MODEL="${ENGINETAILOR_MODEL_DIR:-${ENGINETAILOR_PROGRESS_MODEL:-Qwen/Qwen3-4B}}"
+BATCHES="${ENGINETAILOR_FAIR_BATCHES:-1,16,64}"
+PREFILL_LENS="${ENGINETAILOR_FAIR_PREFILL_LENS:-128,512,4096,8192}"
+REPEATS="${ENGINETAILOR_FAIR_REPEATS:-5}"
+WARMUP="${ENGINETAILOR_FAIR_WARMUP:-3}"
+MEM_FRAC="${ENGINETAILOR_FAIR_MEM_FRACTION:-0.5}"
+CONDA_ENGINETAILOR="${ENGINETAILOR_CONDA_ENGINETAILOR:-enginetailor}"
+CONDA_SGLANG="${ENGINETAILOR_CONDA_SGLANG:-sglang}"
 DRY=0
 
 while [[ $# -gt 0 ]]; do
@@ -63,27 +63,27 @@ _activate() {
   if conda activate "$env_name" 2>/dev/null; then
     return 0
   fi
-  if [[ "$env_name" == "ane" ]]; then
+  if [[ "$env_name" == "enginetailor" ]]; then
     if conda activate sglang 2>/dev/null; then
-      echo "WARN: conda env ane not found; using sglang (run install_substrate.sh for ane)" >&2
+      echo "WARN: conda env enginetailor not found; using sglang (run install_substrate.sh for enginetailor)" >&2
       return 0
     fi
-    if conda activate ane-anchors 2>/dev/null; then
-      echo "WARN: conda env ane not found; using ane-anchors" >&2
+    if conda activate enginetailor-anchors 2>/dev/null; then
+      echo "WARN: conda env enginetailor not found; using enginetailor-anchors" >&2
       return 0
     fi
   fi
-  if [[ "$env_name" == "sglang" ]] && conda activate ane-anchors 2>/dev/null; then
-    echo "WARN: using ane-anchors instead of sglang" >&2
+  if [[ "$env_name" == "sglang" ]] && conda activate enginetailor-anchors 2>/dev/null; then
+    echo "WARN: using enginetailor-anchors instead of sglang" >&2
     return 0
   fi
   conda activate "$env_name"
 }
 
-_preflight_omoe() {
-  echo "--- omoe preflight ---"
+_preflight_enginetailor() {
+  echo "--- enginetailor preflight ---"
   if ! python3 "$REPO/scripts/check_fp8_env.py"; then
-    echo "WARN: omoe fp8 preflight failed — fp8 rows may be invalid" >&2
+    echo "WARN: enginetailor fp8 preflight failed — fp8 rows may be invalid" >&2
     return 1
   fi
   return 0
@@ -135,11 +135,11 @@ PY
   return "$rc"
 }
 
-_run_omoe() {
+_run_enginetailor() {
   local gemm="$1"
-  local log="$OUTDIR/omoe_${gemm}.log"
+  local log="$OUTDIR/enginetailor_${gemm}.log"
   set +e
-  env ANE_PREFILL_GEMM="$gemm" \
+  env ENGINETAILOR_PREFILL_GEMM="$gemm" \
     python "$REPO/scratch/bench_batched_prefill.py" \
     --model "$MODEL" \
     --batch "$BATCHES" \
@@ -174,7 +174,7 @@ echo "out=$OUTDIR"
 echo
 
 if [[ "$DRY" -eq 1 ]]; then
-  echo "(dry-run: would run omoe bf16/fp8 + SGLang bf16/fp8 on all cells)"
+  echo "(dry-run: would run enginetailor bf16/fp8 + SGLang bf16/fp8 on all cells)"
   exit 0
 fi
 
@@ -220,16 +220,16 @@ for tlen in "${_LEN_ARR[@]}"; do
   done
 done
 
-echo "--- omoe bf16 ---"
-_activate "$CONDA_OMOE"
+echo "--- enginetailor bf16 ---"
+_activate "$CONDA_ENGINETAILOR"
 cd "$REPO"
-export ANE_MODEL_DIR="${ANE_MODEL_DIR:-$MODEL}"
-_preflight_omoe || true
-_run_omoe bf16 || true
+export ENGINETAILOR_MODEL_DIR="${ENGINETAILOR_MODEL_DIR:-$MODEL}"
+_preflight_enginetailor || true
+_run_enginetailor bf16 || true
 
-echo "--- omoe fp8 ---"
-_preflight_omoe || true
-_run_omoe fp8 || true
+echo "--- enginetailor fp8 ---"
+_preflight_enginetailor || true
+_run_enginetailor fp8 || true
 
 RESULT="$OUTDIR/RESULT.md"
 python3 "$REPO/scripts/render_fp8_fairness.py" "$JSONL" \

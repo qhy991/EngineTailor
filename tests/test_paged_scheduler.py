@@ -8,7 +8,7 @@ import types
 import pytest
 import torch
 
-from omoe.runtime import (
+from enginetailor.runtime import (
     DeploymentPolicy,
     GenerationRequest,
     PagedContinuousBatchEngine,

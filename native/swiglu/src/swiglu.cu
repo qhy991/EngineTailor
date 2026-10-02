@@ -23,7 +23,7 @@
 // multiple of 8; other shapes fall back at the host adapter.
 //
 // Provenance: our own source. silu(gate)*up is standard; the concat [gate|up]
-// half-split layout matches omoe/backends/mlp.py:torch_swiglu and the model.py
+// half-split layout matches enginetailor/backends/mlp.py:torch_swiglu and the model.py
 // oracle F.silu(gate)*up. Consulted OSS (flashinfer activation silu_and_mul,
 // sgl_kernel silu_and_mul) for the vec-8 activation SEMANTICS and license only
 // (algorithm, not source), per docs/library-source-fusion.md.
@@ -37,7 +37,7 @@
 
 #include <cstdint>
 
-#include "omoe_swiglu.h"
+#include "enginetailor_swiglu.h"
 
 namespace {
 
@@ -90,25 +90,25 @@ __global__ void swiglu_bf16_kernel(
     *reinterpret_cast<uint4*>(optr) = o.raw;
 }
 
-int validate(const omoe_swiglu_desc_t* d) {
-    if (!d) return OMOE_SWIGLU_ENULL;
-    if (!d->gate_up || !d->out) return OMOE_SWIGLU_ENULL;
-    if (d->dtype != OMOE_SWIGLU_DT_BF16) return OMOE_SWIGLU_EDTYPE;
-    if (d->n_rows < 0 || d->inter <= 0) return OMOE_SWIGLU_EBADSHAPE;
+int validate(const enginetailor_swiglu_desc_t* d) {
+    if (!d) return ENGINETAILOR_SWIGLU_ENULL;
+    if (!d->gate_up || !d->out) return ENGINETAILOR_SWIGLU_ENULL;
+    if (d->dtype != ENGINETAILOR_SWIGLU_DT_BF16) return ENGINETAILOR_SWIGLU_EDTYPE;
+    if (d->n_rows < 0 || d->inter <= 0) return ENGINETAILOR_SWIGLU_EBADSHAPE;
     // The 128-bit vector path needs inter and both row strides to be multiples of
     // 8 elements (16-byte aligned rows); anything else falls back at the host.
-    if ((d->inter & 0x7) != 0) return OMOE_SWIGLU_EBADSHAPE;
-    if ((d->in_row_stride & 0x7) != 0) return OMOE_SWIGLU_EBADSHAPE;
-    if ((d->out_row_stride & 0x7) != 0) return OMOE_SWIGLU_EBADSHAPE;
-    return OMOE_SWIGLU_OK;
+    if ((d->inter & 0x7) != 0) return ENGINETAILOR_SWIGLU_EBADSHAPE;
+    if ((d->in_row_stride & 0x7) != 0) return ENGINETAILOR_SWIGLU_EBADSHAPE;
+    if ((d->out_row_stride & 0x7) != 0) return ENGINETAILOR_SWIGLU_EBADSHAPE;
+    return ENGINETAILOR_SWIGLU_OK;
 }
 
 }  // namespace
 
-extern "C" int omoe_swiglu_forward(const omoe_swiglu_desc_t* d, void* stream) {
+extern "C" int enginetailor_swiglu_forward(const enginetailor_swiglu_desc_t* d, void* stream) {
     const int rc = validate(d);
-    if (rc != OMOE_SWIGLU_OK) return rc;
-    if (d->n_rows == 0) return OMOE_SWIGLU_OK;  // nothing to do; not an error
+    if (rc != ENGINETAILOR_SWIGLU_OK) return rc;
+    if (d->n_rows == 0) return ENGINETAILOR_SWIGLU_OK;  // nothing to do; not an error
 
     cudaStream_t s = reinterpret_cast<cudaStream_t>(stream);
     const int64_t vecs_per_row = d->inter / 8;
@@ -123,9 +123,9 @@ extern "C" int omoe_swiglu_forward(const omoe_swiglu_desc_t* d, void* stream) {
         static_cast<__nv_bfloat16*>(d->out),
         d->n_rows, d->inter,
         d->in_row_stride, d->out_row_stride, vecs_per_row);
-    if (cudaGetLastError() != cudaSuccess) return OMOE_SWIGLU_ELAUNCH;
+    if (cudaGetLastError() != cudaSuccess) return ENGINETAILOR_SWIGLU_ELAUNCH;
 
-    return OMOE_SWIGLU_OK;
+    return ENGINETAILOR_SWIGLU_OK;
 }
 
-extern "C" int omoe_swiglu_abi_version(void) { return OMOE_SWIGLU_ABI_VERSION; }
+extern "C" int enginetailor_swiglu_abi_version(void) { return ENGINETAILOR_SWIGLU_ABI_VERSION; }

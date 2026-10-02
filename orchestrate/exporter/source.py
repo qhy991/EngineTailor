@@ -220,7 +220,7 @@ def verify_tracked_checkout(worktree: Path, commit: str) -> None:
 @contextlib.contextmanager
 def detached_worktree(repo: Path, commit: str) -> Iterator[Path]:
     """Materialize a clean full source tree for release qualification."""
-    parent = Path(tempfile.mkdtemp(prefix="ane-release-source-"))
+    parent = Path(tempfile.mkdtemp(prefix="enginetailor-release-source-"))
     worktree = parent / "source"
     added = False
     try:

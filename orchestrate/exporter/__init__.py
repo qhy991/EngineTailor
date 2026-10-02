@@ -1,4 +1,4 @@
-"""Build one verified, target-specific omoe deployment bundle.
+"""Build one verified, target-specific enginetailor deployment bundle.
 
 The exporter is deliberately separate from the optimization manager.  It does
 not select a model path or recommend a backend; it compiles an owner-selected

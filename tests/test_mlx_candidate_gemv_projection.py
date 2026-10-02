@@ -14,8 +14,8 @@ from types import SimpleNamespace
 
 import pytest
 
-import omoe.models.mlx.candidate_gemv_projection as gemvproj
-from omoe.models.mlx.runner import (
+import enginetailor.models.mlx.candidate_gemv_projection as gemvproj
+from enginetailor.models.mlx.runner import (
     EXTERNAL_MLX_CANDIDATE_MODULES,
     ROPE_TABLE_ROW_GRANULARITY,
     _cached_table_rope,
@@ -59,7 +59,7 @@ class _RecordingRunner:
 def test_candidate_variant_matches_registry():
     assert gemvproj.CANDIDATE_VARIANT == "gemv-projection"
     assert EXTERNAL_MLX_CANDIDATE_MODULES[gemvproj.CANDIDATE_VARIANT] == (
-        "omoe.models.mlx.candidate_gemv_projection"
+        "enginetailor.models.mlx.candidate_gemv_projection"
     )
 
 
@@ -100,18 +100,18 @@ def test_cleanup_drops_only_the_memo_caches():
     rope = gemvproj._rope_instances(model)[0]
     norm = gemvproj._norm_instances(model)[0]
     mlp = gemvproj._mlp_instances(model)[0]
-    rope._omoe_rope_tables = ("sentinel",)
-    norm._omoe_norm_weight_fp32 = "sentinel"
-    mlp._omoe_gate_up_weight = "sentinel"
+    rope._enginetailor_rope_tables = ("sentinel",)
+    norm._enginetailor_norm_weight_fp32 = "sentinel"
+    mlp._enginetailor_gate_up_weight = "sentinel"
     rope.keep = 1
     norm.keep = 1
     mlp.keep = 1
 
     cleanup()
 
-    assert not hasattr(rope, "_omoe_rope_tables")
-    assert not hasattr(norm, "_omoe_norm_weight_fp32")
-    assert not hasattr(mlp, "_omoe_gate_up_weight")
+    assert not hasattr(rope, "_enginetailor_rope_tables")
+    assert not hasattr(norm, "_enginetailor_norm_weight_fp32")
+    assert not hasattr(mlp, "_enginetailor_gate_up_weight")
     # cleanup restores nothing else; unrelated attributes survive.
     assert rope.keep == 1 and norm.keep == 1 and mlp.keep == 1
     # idempotent: a second cleanup on already-clean instances does not raise.
@@ -132,7 +132,7 @@ def test_memoized_seams_are_bit_identical_to_the_oracle():
     """
 
     mx = pytest.importorskip("mlx.core")
-    from omoe.models.mlx.runner import _oracle_ordered_rmsnorm, _oracle_ordered_rope
+    from enginetailor.models.mlx.runner import _oracle_ordered_rmsnorm, _oracle_ordered_rope
 
     dims = 128
     oracle_rope = SimpleNamespace(dims=dims, base=1_000_000.0, scale=1.0)
@@ -209,5 +209,5 @@ def test_fused_gate_up_projection_is_bit_identical_to_two_gemvs():
         mx.eval(want, got)
         assert mx.array_equal(want, got), f"fused MLP mismatch at L={length}"
         # the fused weight is memoized on the instance; drop it between shapes.
-        if hasattr(mlp, "_omoe_gate_up_weight"):
-            delattr(mlp, "_omoe_gate_up_weight")
+        if hasattr(mlp, "_enginetailor_gate_up_weight"):
+            delattr(mlp, "_enginetailor_gate_up_weight")

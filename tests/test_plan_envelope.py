@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from omoe.artifacts import ExecutionPlanEnvelope, PlanEnvelopeError
-from omoe.runtime import CURRENT_RUNTIME_ABI
+from enginetailor.artifacts import ExecutionPlanEnvelope, PlanEnvelopeError
+from enginetailor.runtime import CURRENT_RUNTIME_ABI
 from orchestrate.exporter.capsule import _descriptor_from_verified_bundle
 
 # The capsule-admission fixture under
@@ -51,8 +51,8 @@ def test_external_plan_envelope_is_inspectable_before_codec_registration() -> No
     )
     script = (
         "from pathlib import Path; "
-        "from omoe.artifacts import ExecutionPlanEnvelope; "
-        "from omoe.engine_plan import ExecutionPlan,PlanError; "
+        "from enginetailor.artifacts import ExecutionPlanEnvelope; "
+        "from enginetailor.engine_plan import ExecutionPlan,PlanError; "
         f"raw=Path({str(plan_path)!r}).read_bytes(); "
         "failed=False; "
         "\ntry: ExecutionPlan.from_json_bytes(raw)"

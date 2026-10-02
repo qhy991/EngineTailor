@@ -1012,19 +1012,19 @@ def build_parser() -> argparse.ArgumentParser:
     pd.add_argument("--gpu", type=int, default=None, help="preferred GPU index")
     pd.add_argument(
         "--worker",
-        default=os.environ.get("ANE_CAMPAIGN_WORKER", "codex"),
+        default=os.environ.get("ENGINETAILOR_CAMPAIGN_WORKER", "codex"),
         choices=["claude", "codex"],
-        help="worker backend (default: $ANE_CAMPAIGN_WORKER or codex)",
+        help="worker backend (default: $ENGINETAILOR_CAMPAIGN_WORKER or codex)",
     )
     pd.add_argument(
         "--model",
-        default=os.environ.get("ANE_CAMPAIGN_WORKER_MODEL") or None,
-        help="worker model (default: $ANE_CAMPAIGN_WORKER_MODEL, else family default)",
+        default=os.environ.get("ENGINETAILOR_CAMPAIGN_WORKER_MODEL") or None,
+        help="worker model (default: $ENGINETAILOR_CAMPAIGN_WORKER_MODEL, else family default)",
     )
     pd.add_argument(
         "--effort",
-        default=os.environ.get("ANE_CAMPAIGN_WORKER_EFFORT") or None,
-        help="reasoning effort (default: $ANE_CAMPAIGN_WORKER_EFFORT; codex=ultra, claude=xhigh)",
+        default=os.environ.get("ENGINETAILOR_CAMPAIGN_WORKER_EFFORT") or None,
+        help="reasoning effort (default: $ENGINETAILOR_CAMPAIGN_WORKER_EFFORT; codex=ultra, claude=xhigh)",
     )
     pd.add_argument("--dry-run", action="store_true")
     pd.set_defaults(func=cmd_dispatch)
@@ -1045,18 +1045,18 @@ def build_parser() -> argparse.ArgumentParser:
     )
     pdm.add_argument(
         "--worker",
-        default=os.environ.get("ANE_CAMPAIGN_WORKER", "codex"),
+        default=os.environ.get("ENGINETAILOR_CAMPAIGN_WORKER", "codex"),
         choices=["claude", "codex"],
         help="worker backend shared by this batch",
     )
     pdm.add_argument(
         "--model",
-        default=os.environ.get("ANE_CAMPAIGN_WORKER_MODEL") or None,
+        default=os.environ.get("ENGINETAILOR_CAMPAIGN_WORKER_MODEL") or None,
         help="worker model shared by this batch",
     )
     pdm.add_argument(
         "--effort",
-        default=os.environ.get("ANE_CAMPAIGN_WORKER_EFFORT") or None,
+        default=os.environ.get("ENGINETAILOR_CAMPAIGN_WORKER_EFFORT") or None,
         help="reasoning effort shared by this batch",
     )
     pdm.add_argument("--dry-run", action="store_true")

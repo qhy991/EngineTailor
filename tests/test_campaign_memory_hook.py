@@ -270,8 +270,8 @@ class CampaignMemoryHookTests(unittest.TestCase):
             "worktree": str(worktree),
             "dispatched_utc": st.created_utc,
             "verify_env": {
-                "ANE_MODEL_DIR": "/models/pinned",
-                "ANE_MODEL_REPO": "",
+                "ENGINETAILOR_MODEL_DIR": "/models/pinned",
+                "ENGINETAILOR_MODEL_REPO": "",
                 "CUDA_VISIBLE_DEVICES": "0",
             },
         }
@@ -315,8 +315,8 @@ class CampaignMemoryHookTests(unittest.TestCase):
             "worktree": str(worktree),
             "dispatched_utc": st.created_utc,
             "verify_env": {
-                "ANE_MODEL_DIR": "/models/pinned",
-                "ANE_MODEL_REPO": "",
+                "ENGINETAILOR_MODEL_DIR": "/models/pinned",
+                "ENGINETAILOR_MODEL_REPO": "",
                 "CUDA_VISIBLE_DEVICES": "0",
             },
         }

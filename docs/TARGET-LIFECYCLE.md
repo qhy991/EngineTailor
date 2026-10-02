@@ -79,17 +79,17 @@ First refresh and test the generated minimal substrate when `main` has changed:
 
 ```bash
 bash scripts/make_base.sh
-git worktree add ../ane-base-check base
-(cd ../ane-base-check && python -m omoe.smoke)
-git worktree remove ../ane-base-check
+git worktree add ../enginetailor-base-check base
+(cd ../enginetailor-base-check && python -m enginetailor.smoke)
+git worktree remove ../enginetailor-base-check
 ```
 
 The projection retains the single Llama worked example and method tooling;
 other target implementations remain on `main`. Generation now runs structural
-smoke and `python -m omoe.substrate` in the actual projection before committing
+smoke and `python -m enginetailor.substrate` in the actual projection before committing
 `base`. Review committed infrastructure changes with
 `bash scripts/make_base.sh --check --source-ref HEAD`, which never moves `base`.
-`ANE_PYTHON` selects the prepared interpreter. The two receipt-bound presentation
+`ENGINETAILOR_PYTHON` selects the prepared interpreter. The two receipt-bound presentation
 copies are the substrate README and portable requirements; oracle, gates and
 runtime bytes remain source-identical. See [SUBSTRATE.md](SUBSTRATE.md).
 
@@ -97,7 +97,7 @@ Then initialize the campaign. Target lifecycle policy and generic ecosystem
 intake are the defaults:
 
 ```bash
-python -m orchestrate.campaign.cli init \
+python -m enginetailor campaign init \
   --name qwen3-b200-pp8k \
   --target-id qwen3-4b-b200-pp8k \
   --objective campaigns/templates/OBJECTIVE.example.md \
@@ -145,7 +145,7 @@ Cleanup is normally attempted automatically after archive/integration. It can
 be retried explicitly:
 
 ```bash
-python -m orchestrate.campaign.cli cleanup-task \
+python -m enginetailor campaign cleanup-task \
   --name qwen3-b200-pp8k --slug <task-slug>
 ```
 
@@ -169,12 +169,12 @@ campaign reaches `complete` or `complete_with_skips`, preview and then promote
 it:
 
 ```bash
-python -m orchestrate.campaign.cli promote-target \
+python -m enginetailor campaign promote-target \
   --name qwen3-b200-pp8k \
   --qualification-task <final-measurement-slug> \
   --dry-run
 
-python -m orchestrate.campaign.cli promote-target \
+python -m enginetailor campaign promote-target \
   --name qwen3-b200-pp8k \
   --qualification-task <final-measurement-slug>
 ```
@@ -203,8 +203,8 @@ walks are deliberately not accepted.
   "family": "qwen3",
   "common_runtime_files": [
     "pyproject.toml",
-    "omoe/__init__.py",
-    "omoe/smoke.py"
+    "enginetailor/__init__.py",
+    "enginetailor/smoke.py"
   ],
   "overlay_files": [
     "targets/qwen3-4b-b200-pp8k.env"
@@ -216,11 +216,11 @@ walks are deliberately not accepted.
 Preview and publish:
 
 ```bash
-python -m orchestrate.campaign.cli publish-target \
+python -m enginetailor campaign publish-target \
   --name qwen3-b200-pp8k --spec targets/qwen3-4b-b200-pp8k/target-spec.json \
   --dry-run
 
-python -m orchestrate.campaign.cli publish-target \
+python -m enginetailor campaign publish-target \
   --name qwen3-b200-pp8k --spec targets/qwen3-4b-b200-pp8k/target-spec.json
 ```
 

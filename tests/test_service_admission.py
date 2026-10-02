@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from omoe.runtime import (
+from enginetailor.runtime import (
     AuthenticatedPrincipal,
     AuthenticationError,
     RateLimitError,

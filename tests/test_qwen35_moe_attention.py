@@ -6,8 +6,8 @@ from unittest import mock
 
 import torch
 
-from omoe.backends import attention
-from omoe.backends import qwen35_moe as qwen_backend
+from enginetailor.backends import attention
+from enginetailor.backends import qwen35_moe as qwen_backend
 
 
 class Qwen35MoeAttentionTest(unittest.TestCase):
@@ -18,7 +18,7 @@ class Qwen35MoeAttentionTest(unittest.TestCase):
         tree = ast.parse(inspect.getsource(qwen_backend.full_attention))
         imports = [node for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)]
         self.assertEqual(len(imports), 1)
-        self.assertEqual(imports[0].module, "omoe.backends.attention")
+        self.assertEqual(imports[0].module, "enginetailor.backends.attention")
         sentinel = object()
         with mock.patch.object(
             attention, "qwen35_full_attention", return_value=sentinel
@@ -29,12 +29,12 @@ class Qwen35MoeAttentionTest(unittest.TestCase):
 
     def test_batched_attention_is_default_on_with_exact_rollback(self):
         env = dict(os.environ)
-        env.pop("ANE_QWEN35_BATCHED_ATTENTION", None)
+        env.pop("ENGINETAILOR_QWEN35_BATCHED_ATTENTION", None)
         with mock.patch.dict(os.environ, env, clear=True):
             self.assertTrue(attention.qwen35_batched_attention_enabled())
-            os.environ["ANE_QWEN35_BATCHED_ATTENTION"] = "1"
+            os.environ["ENGINETAILOR_QWEN35_BATCHED_ATTENTION"] = "1"
             self.assertTrue(attention.qwen35_batched_attention_enabled())
-            os.environ["ANE_QWEN35_BATCHED_ATTENTION"] = "0"
+            os.environ["ENGINETAILOR_QWEN35_BATCHED_ATTENTION"] = "0"
             self.assertFalse(attention.qwen35_batched_attention_enabled())
 
     def test_full_nhd_page_view_recovers_bf16_native_state_without_copy(self):

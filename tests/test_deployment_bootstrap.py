@@ -13,8 +13,8 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from omoe.artifacts import CapsuleContractError, CatalogRoute, CatalogSnapshot
-from omoe.control_plane import (
+from enginetailor.artifacts import CapsuleContractError, CatalogRoute, CatalogSnapshot
+from enginetailor.control_plane import (
     AliasDeploymentPolicy,
     CapsuleModelDirectory,
     DeploymentBootstrapManifest,
@@ -31,13 +31,13 @@ from omoe.control_plane import (
     ReplicaMembershipSnapshot,
     TrustedKeyFile,
 )
-from omoe.inference_listener import (
+from enginetailor.inference_listener import (
     InferenceListenerManifest,
     InferencePrincipalFile,
     InferenceTenantPolicy,
 )
-from omoe.openai_gateway import OpenAIGatewayAlias, OpenAIGatewayAsgiApplication
-from omoe.runtime import DeploymentPolicy
+from enginetailor.openai_gateway import OpenAIGatewayAlias, OpenAIGatewayAsgiApplication
+from enginetailor.runtime import DeploymentPolicy
 from orchestrate.deployment_bootstrap import (
     UvicornDeploymentHealthServer,
     UvicornDeploymentInferenceServer,
@@ -113,7 +113,7 @@ def test_bootstrap_manifest_is_canonical_roundtrippable_and_credential_free(
     assert b"bearer_token_file" in raw
     assert b'"bearer_token"' not in raw
     assert b"BEGIN PRIVATE KEY" not in raw
-    assert json.loads(raw)["schema"] == "omoe.deployment-bootstrap.v1"
+    assert json.loads(raw)["schema"] == "enginetailor.deployment-bootstrap.v1"
 
     noncanonical = json.dumps(manifest.to_dict(), indent=2).encode()
     with pytest.raises(DeploymentControlError, match="not canonical"):
@@ -132,7 +132,7 @@ def test_bootstrap_manifest_rejects_unknown_inline_secret_and_schema_drift(
         DeploymentBootstrapManifest.from_json_bytes(raw)
 
     value = _manifest(tmp_path).to_dict()
-    value["schema"] = "omoe.deployment-bootstrap.v4"
+    value["schema"] = "enginetailor.deployment-bootstrap.v4"
     raw = (json.dumps(value, sort_keys=True, separators=(",", ":")) + "\n").encode()
     with pytest.raises(DeploymentControlError, match="unsupported"):
         DeploymentBootstrapManifest.from_json_bytes(raw)
@@ -167,7 +167,7 @@ def test_bootstrap_v3_replica_config_is_canonical_and_credential_external(
         replica_gateway_listener=listener,
     )
     raw = manifest.to_json_bytes()
-    assert json.loads(raw)["schema"] == "omoe.deployment-bootstrap.v3"
+    assert json.loads(raw)["schema"] == "enginetailor.deployment-bootstrap.v3"
     assert DeploymentBootstrapManifest.from_json_bytes(raw) == manifest
     assert b"gateway-client.token" in raw
     assert b'"bearer_token":' not in raw
@@ -514,7 +514,7 @@ def test_v2_bootstrap_uses_remote_versioned_policy_authority(tmp_path) -> None:
         policy_authority=policy_config,
     )
     raw = manifest.to_json_bytes()
-    assert json.loads(raw)["schema"] == "omoe.deployment-bootstrap.v2"
+    assert json.loads(raw)["schema"] == "enginetailor.deployment-bootstrap.v2"
     assert DeploymentBootstrapManifest.from_json_bytes(raw) == manifest
     _write_owner_inputs(tmp_path, manifest)
     policy_transport = _PolicyTransport()
@@ -722,7 +722,7 @@ def test_deployment_bootstrap_cli_requires_manifest_and_fails_safely(
     assert parsed.inference_manifest == tmp_path / "inference.json"
     assert main(["--manifest", str(tmp_path / "missing.json")]) == 1
     error = capsys.readouterr().err
-    assert error.startswith("OMOE deployment: FAIL")
+    assert error.startswith("ENGINETAILOR deployment: FAIL")
     assert "Traceback" not in error
 
 

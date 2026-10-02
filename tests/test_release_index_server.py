@@ -7,13 +7,13 @@ import time
 import pytest
 from cryptography.hazmat.primitives import serialization
 
-from omoe.artifacts import (
+from enginetailor.artifacts import (
     HttpSignedReleaseStatementResolver,
     LocalSignedReleaseIndex,
     ReleaseIndexError,
 )
-from omoe.artifacts.capsule import CapsuleContractError
-from omoe.artifacts.release_index_server import (
+from enginetailor.artifacts.capsule import CapsuleContractError
+from enginetailor.artifacts.release_index_server import (
     create_release_index_app,
     load_release_trust_store,
     read_release_index_bearer_token_file,

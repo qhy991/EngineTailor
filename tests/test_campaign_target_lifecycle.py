@@ -602,9 +602,9 @@ def test_promotion_rejects_committed_main_drift_on_target_paths(tmp_path: Path) 
 
 def test_strict_target_publication_is_orphan_and_manifest_bounded(tmp_path: Path) -> None:
     repo = _repo(tmp_path)
-    (repo / "omoe").mkdir()
-    (repo / "omoe" / "__init__.py").write_text("")
-    (repo / "omoe" / "smoke.py").write_text("print('SMOKE PASS')\n")
+    (repo / "enginetailor").mkdir()
+    (repo / "enginetailor" / "__init__.py").write_text("")
+    (repo / "enginetailor" / "smoke.py").write_text("print('SMOKE PASS')\n")
     (repo / "target_impl.py").write_text("TARGET = 1\n")
     _git(repo, "add", ".")
     _git(repo, "commit", "-qm", "promoted target")
@@ -640,8 +640,8 @@ def test_strict_target_publication_is_orphan_and_manifest_bounded(tmp_path: Path
                 "schema_version": 2,
                 "branch": st.target_branch,
                 "common_runtime_files": [
-                    "omoe/__init__.py",
-                    "omoe/smoke.py",
+                    "enginetailor/__init__.py",
+                    "enginetailor/smoke.py",
                     "shared.py",
                 ],
                 "overlay_files": ["target_impl.py"],

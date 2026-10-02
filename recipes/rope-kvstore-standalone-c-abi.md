@@ -7,10 +7,10 @@ hardware:    sm_100 (B200), CUDA 13.2 nvcc/ptxas, driver 13.x
 regime:      batched-prefill (per-token independent; N=B*T up to 8192); decode seam untouched
 verdict:     CONDITIONAL
 effect:      Δ≈0 latency (env-gated OFF default; decode metric byte-unchanged — the seam is prefill-only; flag-ON batched-prefill gate within noise of the flag-OFF baseline); durable THIRD torch-free operator + stable C ABI; RoPE per-op <=2 bf16 ULP vs qk_reference (worst ~1.0 ULP = 1.56e-2 @ N>=2048; 0.0 at position 0) AND the KV-cache write bitwise-exact
-evidence:    ANE_BP_SGL_QK_FUSE=0 OMOE_ROPE_STORE_NATIVE=1 omoe.models.qwen3.gate 128 PASS + neg-control PASS + guard PASS + native CALL_COUNT>0; runs/qwen3-b200-ne-rope-store-standalone
+evidence:    ENGINETAILOR_BP_SGL_QK_FUSE=0 ENGINETAILOR_ROPE_STORE_NATIVE=1 enginetailor.models.qwen3.gate 128 PASS + neg-control PASS + guard PASS + native CALL_COUNT>0; runs/qwen3-b200-ne-rope-store-standalone
 source:      runs/qwen3-b200-ne-rope-store-standalone (task/qwen3-b200-ne-rope-store-standalone)
 date:        2026-07-24
-preconditions: an env-gated backend seam that already intercepts the op WITHOUT editing the guard-frozen omoe/model.py (here sgl_jit_ops.apply_rope_inplace_with_kvcache); a fixed head_dim/rope_dim/dtype + a shared float32 cos/sin cache so a cubin-only .so needs no runtime JIT; the op is per-token independent so one warp-per-head-row kernel is correct at any token count; distinct out_loc rows (duplicate out_loc is a data race in the OSS kernel too)
+preconditions: an env-gated backend seam that already intercepts the op WITHOUT editing the guard-frozen enginetailor/model.py (here sgl_jit_ops.apply_rope_inplace_with_kvcache); a fixed head_dim/rope_dim/dtype + a shared float32 cos/sin cache so a cubin-only .so needs no runtime JIT; the op is per-token independent so one warp-per-head-row kernel is correct at any token count; distinct out_loc rows (duplicate out_loc is a data race in the OSS kernel too)
 model-scope: gqa
 transfer: extends standalone-native-operator-c-abi-seam + qknorm-per-head-standalone-c-abi to a fused elementwise-rotate + scatter-store op (two correctness classes in one operator)
 ---
@@ -34,11 +34,11 @@ and an exact **scatter store** (bitwise) — with no new seam machinery.
    dispatched `sgl_jit_aot.rope_store → JIT run_rope_store`; the native branch is
    one more `if native.enabled(): try native; except NativeUnavailable: fall
    through` at the *top*. Flag OFF ⇒ short-circuits before any dlopen ⇒
-   `omoe/model.py` byte-unchanged (guard PASS). `model.py` is never edited.
+   `enginetailor/model.py` byte-unchanged (guard PASS). `model.py` is never edited.
 
 2. **Two correctness classes, one kernel.** RoPE is an *approximate* op: the fp32
    rotate off the shared float32 cos/sin cache, rounded to bf16, is judged against
-   `omoe/ops/rope.py:qk_reference` (NeoX rotate_half) within a stated bf16
+   `enginetailor/ops/rope.py:qk_reference` (NeoX rotate_half) within a stated bf16
    tolerance — NOT bit-equal to the SGL/FlashInfer kernel (different fp32 rounding
    order). The KV write is *exact*: the kernel scatters the **same rounded bf16
    bytes** it wrote in place for k, and copies v verbatim, so `k_cache[out_loc]`/
@@ -75,7 +75,7 @@ Same 5 steps as the parent. Deltas for a rotate+store op:
    non-written slots keep their prior content.
 3. Reach the seam on the right path: the default bf16 path uses the fused
    `qknorm_rope_store` megakernel and never calls this seam — set
-   `ANE_BP_SGL_QK_FUSE=0` so the prelude calls `apply_rope_inplace_with_kvcache`
+   `ENGINETAILOR_BP_SGL_QK_FUSE=0` so the prelude calls `apply_rope_inplace_with_kvcache`
    separately, and confirm with `native_rope_store.CALL_COUNT`.
 
 ## Gotchas

@@ -1,4 +1,4 @@
-"""Covering test for omoe/tools/closure_inventory.py (Phase-0 closure-inventory tool).
+"""Covering test for enginetailor/tools/closure_inventory.py (Phase-0 closure-inventory tool).
 
 CPU-only: exercises the static closure path (``runtime=False``) plus the pure
 classification/self-check logic, so it runs without a GPU.  Validates:
@@ -21,7 +21,7 @@ import importlib.metadata
 import unittest
 from pathlib import Path
 
-from omoe.tools import closure_inventory as ci
+from enginetailor.tools import closure_inventory as ci
 
 _SCHEMA_PATH = Path(ci.__file__).with_name("closure_inventory.schema.json")
 _CLASS_ENUM = {"build-only", "startup-only", "steady-state", "unreached", "absent-optional"}

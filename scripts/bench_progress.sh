@@ -1,31 +1,31 @@
 #!/usr/bin/env bash
-# Optimization progress ladder: omoe configs vs SGLang / vLLM.
+# Optimization progress ladder: enginetailor configs vs SGLang / vLLM.
 #
 #   scripts/bench_progress.sh                 # full ladder + record
-#   scripts/bench_progress.sh --omoe-only     # substrate configs only
+#   scripts/bench_progress.sh --enginetailor-only     # substrate configs only
 #   scripts/bench_progress.sh --anchors-only  # SGLang + vLLM only
 #   scripts/bench_progress.sh --vllm-only     # vLLM anchor only
 #   scripts/bench_progress.sh --sglang-only   # SGLang anchor only
-#   scripts/bench_progress.sh --matrix        # multi-shape omoe + anchors
+#   scripts/bench_progress.sh --matrix        # multi-shape enginetailor + anchors
 #   scripts/bench_progress.sh --prefill-only  # matrix mode: TTFT/prefill rows only
 #   scripts/bench_progress.sh --decode-only   # matrix mode: decode rows only
 #   scripts/bench_progress.sh --note "..."    # annotate the ledger row
 #   scripts/bench_progress.sh --dry-run       # measure + print, do not append
 #
 # Env:
-#   ANE_PROGRESS_MODEL   default Qwen/Qwen3-4B
-#   ANE_PROGRESS_GATE_N  default 128
-#   ANE_ANCHOR_IN/OUT    default 64 / 256
-#   ANE_PROGRESS_BATCHES default 1,16,64 for --matrix
-#   ANE_PROGRESS_SHAPES  default 64:256,2048:64 for --matrix decode
-#   ANE_PREFILL_LENS     default 64,128,256,2048 for --matrix omoe prefill
-#   ANE_PROGRESS_REPEATS default 5 for --matrix omoe/vLLM repeats (median)
-#   ANE_PROGRESS_WARMUP  default 3 for --matrix omoe prefill warmup
-#   ANE_SGLANG_EXTRA_ARGS optional extra args passed to scripts/measure_sglang.py
-#   ANE_CONDA_OMOE       default ane
-#   ANE_CONDA_ANCHORS    default ane-anchors
-#   ANE_CONDA_VLLM       default $ANE_CONDA_ANCHORS; override for split anchor envs
-#   ANE_CONDA_SGLANG     default $ANE_CONDA_ANCHORS; override for split anchor envs
+#   ENGINETAILOR_PROGRESS_MODEL   default Qwen/Qwen3-4B
+#   ENGINETAILOR_PROGRESS_GATE_N  default 128
+#   ENGINETAILOR_ANCHOR_IN/OUT    default 64 / 256
+#   ENGINETAILOR_PROGRESS_BATCHES default 1,16,64 for --matrix
+#   ENGINETAILOR_PROGRESS_SHAPES  default 64:256,2048:64 for --matrix decode
+#   ENGINETAILOR_PREFILL_LENS     default 64,128,256,2048 for --matrix enginetailor prefill
+#   ENGINETAILOR_PROGRESS_REPEATS default 5 for --matrix enginetailor/vLLM repeats (median)
+#   ENGINETAILOR_PROGRESS_WARMUP  default 3 for --matrix enginetailor prefill warmup
+#   ENGINETAILOR_SGLANG_EXTRA_ARGS optional extra args passed to scripts/measure_sglang.py
+#   ENGINETAILOR_CONDA_ENGINETAILOR       default enginetailor
+#   ENGINETAILOR_CONDA_ANCHORS    default enginetailor-anchors
+#   ENGINETAILOR_CONDA_VLLM       default $ENGINETAILOR_CONDA_ANCHORS; override for split anchor envs
+#   ENGINETAILOR_CONDA_SGLANG     default $ENGINETAILOR_CONDA_ANCHORS; override for split anchor envs
 #
 # One-time SGLang install (auto B200/B300 profile):
 #   scripts/install_anchors.sh
@@ -33,7 +33,7 @@
 # Writes:
 #   docs/progress.jsonl   (append)
 #   docs/PROGRESS.md      (regenerated)
-#   $TMPDIR/ane-progress/<ts>/  raw logs
+#   $TMPDIR/enginetailor-progress/<ts>/  raw logs
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -41,22 +41,22 @@ RECORD="$REPO/scripts/progress_record.py"
 JSONL="$REPO/docs/progress.jsonl"
 MD="$REPO/docs/PROGRESS.md"
 
-MODEL="${ANE_PROGRESS_MODEL:-Qwen/Qwen3-4B}"
-GATE_N="${ANE_PROGRESS_GATE_N:-128}"
-IN_LEN="${ANE_ANCHOR_IN:-64}"
-OUT_LEN="${ANE_ANCHOR_OUT:-256}"
-BATCHES="${ANE_PROGRESS_BATCHES:-1,16,64}"
-SHAPES="${ANE_PROGRESS_SHAPES:-64:256,2048:64}"
-PREFILL_LENS="${ANE_PREFILL_LENS:-64,128,256,2048}"
-REPEATS="${ANE_PROGRESS_REPEATS:-5}"
-WARMUP="${ANE_PROGRESS_WARMUP:-3}"
-SGLANG_EXTRA_ARGS="${ANE_SGLANG_EXTRA_ARGS:-}"
-CONDA_OMOE="${ANE_CONDA_OMOE:-ane}"
-CONDA_ANCHORS="${ANE_CONDA_ANCHORS:-ane-anchors}"
-CONDA_VLLM="${ANE_CONDA_VLLM:-$CONDA_ANCHORS}"
-CONDA_SGLANG="${ANE_CONDA_SGLANG:-$CONDA_ANCHORS}"
+MODEL="${ENGINETAILOR_PROGRESS_MODEL:-Qwen/Qwen3-4B}"
+GATE_N="${ENGINETAILOR_PROGRESS_GATE_N:-128}"
+IN_LEN="${ENGINETAILOR_ANCHOR_IN:-64}"
+OUT_LEN="${ENGINETAILOR_ANCHOR_OUT:-256}"
+BATCHES="${ENGINETAILOR_PROGRESS_BATCHES:-1,16,64}"
+SHAPES="${ENGINETAILOR_PROGRESS_SHAPES:-64:256,2048:64}"
+PREFILL_LENS="${ENGINETAILOR_PREFILL_LENS:-64,128,256,2048}"
+REPEATS="${ENGINETAILOR_PROGRESS_REPEATS:-5}"
+WARMUP="${ENGINETAILOR_PROGRESS_WARMUP:-3}"
+SGLANG_EXTRA_ARGS="${ENGINETAILOR_SGLANG_EXTRA_ARGS:-}"
+CONDA_ENGINETAILOR="${ENGINETAILOR_CONDA_ENGINETAILOR:-enginetailor}"
+CONDA_ANCHORS="${ENGINETAILOR_CONDA_ANCHORS:-enginetailor-anchors}"
+CONDA_VLLM="${ENGINETAILOR_CONDA_VLLM:-$CONDA_ANCHORS}"
+CONDA_SGLANG="${ENGINETAILOR_CONDA_SGLANG:-$CONDA_ANCHORS}"
 
-DO_OMOE=1
+DO_ENGINETAILOR=1
 DO_ANCHORS=1
 DO_VLLM=1
 DO_SGLANG=1
@@ -68,10 +68,10 @@ MATRIX_PREFILL=1
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --omoe-only) DO_ANCHORS=0; shift ;;
-    --anchors-only) DO_OMOE=0; shift ;;
-    --vllm-only) DO_OMOE=0; DO_ANCHORS=1; DO_VLLM=1; DO_SGLANG=0; shift ;;
-    --sglang-only) DO_OMOE=0; DO_ANCHORS=1; DO_VLLM=0; DO_SGLANG=1; shift ;;
+    --enginetailor-only) DO_ANCHORS=0; shift ;;
+    --anchors-only) DO_ENGINETAILOR=0; shift ;;
+    --vllm-only) DO_ENGINETAILOR=0; DO_ANCHORS=1; DO_VLLM=1; DO_SGLANG=0; shift ;;
+    --sglang-only) DO_ENGINETAILOR=0; DO_ANCHORS=1; DO_VLLM=0; DO_SGLANG=1; shift ;;
     --matrix) MATRIX=1; shift ;;
     --decode-only) MATRIX_DECODE=1; MATRIX_PREFILL=0; shift ;;
     --prefill-only) MATRIX_DECODE=0; MATRIX_PREFILL=1; shift ;;
@@ -96,7 +96,7 @@ export CUDA_HOME="${CUDA_HOME:-/usr/local/cuda}"
 mkdir -p "$TMPDIR"
 
 TS="$(date -u +%Y%m%dT%H%M%SZ)"
-LOGDIR="${TMPDIR}/ane-progress/${TS}"
+LOGDIR="${TMPDIR}/enginetailor-progress/${TS}"
 mkdir -p "$LOGDIR"
 
 GIT_SHA="$(git -C "$REPO" rev-parse --short HEAD 2>/dev/null || echo unknown)"
@@ -170,8 +170,8 @@ _activate() {
   if conda activate "$env_name" 2>/dev/null; then
     return 0
   fi
-  if [[ "$env_name" == "ane-anchors" ]] && conda activate sglang 2>/dev/null; then
-    echo "WARN: conda env ane-anchors not found; using local fallback env sglang" >&2
+  if [[ "$env_name" == "enginetailor-anchors" ]] && conda activate sglang 2>/dev/null; then
+    echo "WARN: conda env enginetailor-anchors not found; using local fallback env sglang" >&2
     return 0
   fi
   conda activate "$env_name"
@@ -186,20 +186,20 @@ fi
 echo "logs=$LOGDIR"
 echo
 
-# ---------- omoe configs ----------
-if [[ "$DO_OMOE" -eq 1 ]]; then
-  _activate "$CONDA_OMOE"
+# ---------- enginetailor configs ----------
+if [[ "$DO_ENGINETAILOR" -eq 1 ]]; then
+  _activate "$CONDA_ENGINETAILOR"
   cd "$REPO"
 
-  run_omoe() {
+  run_enginetailor() {
     local cfg="$1"
     shift
-    local logfile="$LOGDIR/omoe_${cfg}.log"
-    echo "--- omoe config=$cfg ($*) ---"
+    local logfile="$LOGDIR/enginetailor_${cfg}.log"
+    echo "--- enginetailor config=$cfg ($*) ---"
     # Clear backend env then apply overrides via env KEY=VAL ...
     set +e
-    env -u ANE_ATTN_BACKEND -u ANE_NORM_BACKEND "$@" \
-      python -m omoe.models.qwen3.gate "$GATE_N" 2>&1 | tee "$logfile"
+    env -u ENGINETAILOR_ATTN_BACKEND -u ENGINETAILOR_NORM_BACKEND "$@" \
+      python -m enginetailor.models.qwen3.gate "$GATE_N" 2>&1 | tee "$logfile"
     local rc=${PIPESTATUS[0]}
     set -e
     local row
@@ -211,14 +211,14 @@ if [[ "$DO_OMOE" -eq 1 ]]; then
   }
 
   if [[ "$MATRIX" -eq 1 ]]; then
-    logfile="$LOGDIR/omoe_matrix.log"
-    echo "--- omoe matrix ---"
+    logfile="$LOGDIR/enginetailor_matrix.log"
+    echo "--- enginetailor matrix ---"
     set +e
     _MATRIX_ARGS=(--model "$MODEL" --batch "$BATCHES" --shape "$SHAPES" \
       --prefill-len "$PREFILL_LENS" --repeats "$REPEATS" --warmup "$WARMUP" --json)
     if [[ "$MATRIX_DECODE" -eq 0 ]]; then _MATRIX_ARGS+=(--prefill-only); fi
     if [[ "$MATRIX_PREFILL" -eq 0 ]]; then _MATRIX_ARGS+=(--decode-only); fi
-    python -m omoe.models.qwen3.bench_matrix "${_MATRIX_ARGS[@]}" 2>&1 | tee "$logfile"
+    python -m enginetailor.models.qwen3.bench_matrix "${_MATRIX_ARGS[@]}" 2>&1 | tee "$logfile"
     rc=${PIPESTATUS[0]}
     set -e
     rows="$(python3 "$RECORD" parse-matrix < "$logfile")"
@@ -227,11 +227,11 @@ if [[ "$DO_OMOE" -eq 1 ]]; then
     echo
   else
     # Default sdpa / reference path.
-    run_omoe sdpa ANE_ATTN_BACKEND=sdpa ANE_NORM_BACKEND=reference
+    run_enginetailor sdpa ENGINETAILOR_ATTN_BACKEND=sdpa ENGINETAILOR_NORM_BACKEND=reference
     # FlashInfer norm only (known B300 win).
-    run_omoe fi_norm ANE_ATTN_BACKEND=sdpa ANE_NORM_BACKEND=flashinfer
+    run_enginetailor fi_norm ENGINETAILOR_ATTN_BACKEND=sdpa ENGINETAILOR_NORM_BACKEND=flashinfer
     # FlashInfer attn + norm.
-    run_omoe fi_both ANE_ATTN_BACKEND=flashinfer ANE_NORM_BACKEND=flashinfer
+    run_enginetailor fi_both ENGINETAILOR_ATTN_BACKEND=flashinfer ENGINETAILOR_NORM_BACKEND=flashinfer
   fi
 fi
 
@@ -384,60 +384,60 @@ fi
 
 # ---------- record ----------
 if [[ -z "$NOTE" ]]; then
-  if [[ "$MATRIX" -eq 1 && "$DO_OMOE" -eq 1 && "$DO_ANCHORS" -eq 1 ]]; then
+  if [[ "$MATRIX" -eq 1 && "$DO_ENGINETAILOR" -eq 1 && "$DO_ANCHORS" -eq 1 ]]; then
     NOTE="matrix ladder"
-  elif [[ "$MATRIX" -eq 1 && "$DO_OMOE" -eq 1 ]]; then
-    NOTE="matrix omoe only"
+  elif [[ "$MATRIX" -eq 1 && "$DO_ENGINETAILOR" -eq 1 ]]; then
+    NOTE="matrix enginetailor only"
   elif [[ "$MATRIX" -eq 1 ]]; then
     NOTE="matrix anchors only"
-  elif [[ "$DO_OMOE" -eq 1 && "$DO_ANCHORS" -eq 1 ]]; then
+  elif [[ "$DO_ENGINETAILOR" -eq 1 && "$DO_ANCHORS" -eq 1 ]]; then
     NOTE="full ladder"
-  elif [[ "$DO_OMOE" -eq 1 ]]; then
-    NOTE="omoe only"
+  elif [[ "$DO_ENGINETAILOR" -eq 1 ]]; then
+    NOTE="enginetailor only"
   else
     NOTE="anchors only"
   fi
 fi
 
 printf '%s\n' "$ROWS_JSON" > "$LOGDIR/rows.json"
-export ANE_PROGRESS_NOTE="$NOTE"
+export ENGINETAILOR_PROGRESS_NOTE="$NOTE"
 RUN_JSON="$(
-  ANE_PROGRESS_TS="$TS" \
-  ANE_PROGRESS_GIT="$GIT_SHA" \
-  ANE_PROGRESS_HW="$HW" \
-  ANE_PROGRESS_MODEL="$MODEL" \
-  ANE_PROGRESS_GATE_N="$GATE_N" \
-  ANE_PROGRESS_IN="$IN_LEN" \
-  ANE_PROGRESS_OUT="$OUT_LEN" \
-  ANE_PROGRESS_MATRIX="$MATRIX" \
-  ANE_PROGRESS_BATCHES="$BATCHES" \
-  ANE_PROGRESS_SHAPES="$SHAPES" \
-  ANE_PREFILL_LENS="$PREFILL_LENS" \
-  ANE_PROGRESS_REPEATS="$REPEATS" \
-  ANE_PROGRESS_WARMUP="$WARMUP" \
-  ANE_PROGRESS_LOGDIR="$LOGDIR" \
+  ENGINETAILOR_PROGRESS_TS="$TS" \
+  ENGINETAILOR_PROGRESS_GIT="$GIT_SHA" \
+  ENGINETAILOR_PROGRESS_HW="$HW" \
+  ENGINETAILOR_PROGRESS_MODEL="$MODEL" \
+  ENGINETAILOR_PROGRESS_GATE_N="$GATE_N" \
+  ENGINETAILOR_PROGRESS_IN="$IN_LEN" \
+  ENGINETAILOR_PROGRESS_OUT="$OUT_LEN" \
+  ENGINETAILOR_PROGRESS_MATRIX="$MATRIX" \
+  ENGINETAILOR_PROGRESS_BATCHES="$BATCHES" \
+  ENGINETAILOR_PROGRESS_SHAPES="$SHAPES" \
+  ENGINETAILOR_PREFILL_LENS="$PREFILL_LENS" \
+  ENGINETAILOR_PROGRESS_REPEATS="$REPEATS" \
+  ENGINETAILOR_PROGRESS_WARMUP="$WARMUP" \
+  ENGINETAILOR_PROGRESS_LOGDIR="$LOGDIR" \
   python3 - <<'PY'
 import json, os
-rows = json.load(open(os.environ["ANE_PROGRESS_LOGDIR"] + "/rows.json"))
+rows = json.load(open(os.environ["ENGINETAILOR_PROGRESS_LOGDIR"] + "/rows.json"))
 print(json.dumps({
-  "ts": os.environ["ANE_PROGRESS_TS"],
-  "git": os.environ["ANE_PROGRESS_GIT"],
-  "hw": os.environ["ANE_PROGRESS_HW"],
-  "model": os.environ["ANE_PROGRESS_MODEL"],
+  "ts": os.environ["ENGINETAILOR_PROGRESS_TS"],
+  "git": os.environ["ENGINETAILOR_PROGRESS_GIT"],
+  "hw": os.environ["ENGINETAILOR_PROGRESS_HW"],
+  "model": os.environ["ENGINETAILOR_PROGRESS_MODEL"],
   "shape": {
-    "gate_n": int(os.environ["ANE_PROGRESS_GATE_N"]),
+    "gate_n": int(os.environ["ENGINETAILOR_PROGRESS_GATE_N"]),
     "batch": 1,
-    "anchor_in": int(os.environ["ANE_PROGRESS_IN"]),
-    "anchor_out": int(os.environ["ANE_PROGRESS_OUT"]),
-    "matrix": os.environ.get("ANE_PROGRESS_MATRIX") == "1",
-    "batches": os.environ.get("ANE_PROGRESS_BATCHES", ""),
-    "shapes": os.environ.get("ANE_PROGRESS_SHAPES", ""),
-    "prefill_lens": os.environ.get("ANE_PREFILL_LENS", ""),
-    "repeats": int(os.environ.get("ANE_PROGRESS_REPEATS", "0") or 0),
-    "warmup": int(os.environ.get("ANE_PROGRESS_WARMUP", "0") or 0),
+    "anchor_in": int(os.environ["ENGINETAILOR_PROGRESS_IN"]),
+    "anchor_out": int(os.environ["ENGINETAILOR_PROGRESS_OUT"]),
+    "matrix": os.environ.get("ENGINETAILOR_PROGRESS_MATRIX") == "1",
+    "batches": os.environ.get("ENGINETAILOR_PROGRESS_BATCHES", ""),
+    "shapes": os.environ.get("ENGINETAILOR_PROGRESS_SHAPES", ""),
+    "prefill_lens": os.environ.get("ENGINETAILOR_PREFILL_LENS", ""),
+    "repeats": int(os.environ.get("ENGINETAILOR_PROGRESS_REPEATS", "0") or 0),
+    "warmup": int(os.environ.get("ENGINETAILOR_PROGRESS_WARMUP", "0") or 0),
   },
-  "note": os.environ.get("ANE_PROGRESS_NOTE", ""),
-  "logdir": os.environ["ANE_PROGRESS_LOGDIR"],
+  "note": os.environ.get("ENGINETAILOR_PROGRESS_NOTE", ""),
+  "logdir": os.environ["ENGINETAILOR_PROGRESS_LOGDIR"],
   "rows": rows,
 }, ensure_ascii=False))
 PY

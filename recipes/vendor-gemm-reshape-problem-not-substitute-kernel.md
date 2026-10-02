@@ -7,7 +7,7 @@ hardware: sm_100 (B200)
 regime: many sibling projections over a SHARED input at tiny M under CUDA graph replay (33 adaLN heads, 1024 -> 6144, M=1)
 verdict: WIN
 effect: 33 per-site nvjet GEMM launches -> 1 N-concatenated nvjet launch, bit-identical (torch.equal at all 33 sites x all 32 window lengths), achieved DRAM bandwidth 1.35 -> 6.05 TB/s (16.9% -> 75.6% of peak), e2e ms_per_frame_saturated 29.688 -> 28.689 (+3.37%) at an unchanged 200-frame gate.
-evidence: runs/oasis-adaln-batched-gemm-pinned-reduction/evidence/{shipshape-exactness.json,ncu-gemm-instruction-mix.txt,paired-ab.json}; omoe.models.oasis.gate 200f GATE PASS rel-L2 0.000e+00
+evidence: runs/oasis-adaln-batched-gemm-pinned-reduction/evidence/{shipshape-exactness.json,ncu-gemm-instruction-mix.txt,paired-ab.json}; enginetailor.models.oasis.gate 200f GATE PASS rel-L2 0.000e+00
 source: task/oasis-adaln-batched-gemm-pinned-reduction
 date: 2026-08-01
 model-scope: any block-structured model with several linear heads reading one shared conditioning vector (adaLN/adaRMS modulation, MoE routers, multi-task heads)

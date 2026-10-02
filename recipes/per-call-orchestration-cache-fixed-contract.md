@@ -7,8 +7,8 @@ hardware:    sm_87 (Jetson Orin)
 regime:      flow-matching / diffusion decode, batch=1, FIXED contract (invariant padding/shape), torch.compile + CUDA-graph entry
 verdict:     CONDITIONAL
 effect:      Pi05 forward_candidate 351.97 -> 346.76 ms (+5.08 ms / +1.5%, paired) at the #2 (adarms) stack; cumulative adarms+orch 368.44 -> 347.92 ms (+20.53 / +5.6%); bit-identical (gate relerr 5.859e-3 UNCHANGED @8e-3)
-evidence:    gate_pi05 candidate-vs-oracle relerr 5.859e-03 identical orch-ON vs OFF (bit-identical), faithfulness max|Δ|=0.000e+00 over 7 orchestration tensors, neg-control convicts; runs/pi05-omoe-orin-orchestration-trim
-source:      task/pi05-omoe-orin-orchestration-trim
+evidence:    gate_pi05 candidate-vs-oracle relerr 5.859e-03 identical orch-ON vs OFF (bit-identical), faithfulness max|Δ|=0.000e+00 over 7 orchestration tensors, neg-control convicts; runs/pi05-enginetailor-orin-orchestration-trim
+source:      task/pi05-enginetailor-orin-orchestration-trim
 date:        2026-07-25
 model-scope: any fixed-contract iterative-denoise / VLA engine that rebuilds observation-layout + attention masks per forward call
 preconditions: the observation layout / attention masks / RoPE tables are INVARIANT across calls for the target contract (functions of the padding pattern + frozen shapes, NOT the pixels/tokens/noise) — key on an exact torch.equal of the padding masks so a changed pattern rebuilds; a per-call rebuild + (for a torch.compile entry) a clone-to-normal of those masks exists to eliminate; MEASURE the per-call orchestration wall-share first (here ~5 ms of 350 ≈ 1.5%) — the reclaim is bounded by it
@@ -68,7 +68,7 @@ key alone.
 
 **Reuse, not rewrite (guard-clean).** Nothing touches the frozen oracle
 `forward` / `make_att_2d_masks` / `_denoise_cache` / `_all_conds` — the cache
-*calls* them to build once, and the default path (`ANE_PI05_ORCH_CACHE=0`) runs
+*calls* them to build once, and the default path (`ENGINETAILOR_PI05_ORCH_CACHE=0`) runs
 the original rebuild verbatim (byte-identical). Ship env-gated default-OFF; a
 stacking ENABLE (recommend default-ON as a strict bit-identical improvement) —
 below a 20 ms standalone bar alone, but it lifts the adarms+orch stack to

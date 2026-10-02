@@ -53,25 +53,25 @@ EXPECTED_CUSTOM_CALLS = 28
 EXPECTED_W8_QMV_DISPATCHES = 169
 EXPECTED_SDPA_DISPATCHES = 28
 EXPECTED_KV_COPY_DISPATCHES = 56
-CUSTOM_KERNEL = "omoe_metal_qk_norm_rope_tg256_hd128"
+CUSTOM_KERNEL = "enginetailor_metal_qk_norm_rope_tg256_hd128"
 RUNTIME_CUSTOM_KERNEL = f"custom_kernel_{CUSTOM_KERNEL}__bfloat16_t"
-KILL_SWITCH_ENV = "OMOE_MLX_METAL_QK_NORM_ROPE"
+KILL_SWITCH_ENV = "ENGINETAILOR_MLX_METAL_QK_NORM_ROPE"
 MAX_OPS_ENV = "MLX_MAX_OPS_PER_BUFFER"
 MAX_MB_ENV = "MLX_MAX_MB_PER_BUFFER"
-POLICY_ENV = "OMOE_MLX_COMMAND_BUFFER_POLICY"
+POLICY_ENV = "ENGINETAILOR_MLX_COMMAND_BUFFER_POLICY"
 VARIANTS = (EXPECTED_ACCEPTED_VARIANT, EXPECTED_CANDIDATE_VARIANT)
 
-SCHEMA = "omoe.mlx_qk_norm_rope_product_ab.v1"
-DIAGNOSTIC_SCHEMA = "omoe.mlx_qk_norm_rope_mechanism.v1"
-RAW_COUNTER_SCHEMA = "omoe.mlx_stage_counter.raw.v1"
-CAPABILITY_SCHEMA = "omoe.mlx_stage_counter.capabilities.v1"
+SCHEMA = "enginetailor.mlx_qk_norm_rope_product_ab.v1"
+DIAGNOSTIC_SCHEMA = "enginetailor.mlx_qk_norm_rope_mechanism.v1"
+RAW_COUNTER_SCHEMA = "enginetailor.mlx_stage_counter.raw.v1"
+CAPABILITY_SCHEMA = "enginetailor.mlx_stage_counter.capabilities.v1"
 INTERPOSER_ABI = 1
 WARMUP_ORDER = "ABBA"
 BLOCK_ORDERS = ("ABBA", "BAAB", "ABBA", "BAAB", "ABBA", "BAAB")
 SAMPLES_PER_ARM = 12
 CHILD_TIMEOUT_SECONDS = 600.0
 PROCESS_EXIT_TIMEOUT_SECONDS = 30.0
-LOCK_PATH = "/tmp/ane-m1pro-metal.lock"
+LOCK_PATH = "/tmp/enginetailor-m1pro-metal.lock"
 
 
 class ProtocolError(RuntimeError):
@@ -279,9 +279,9 @@ def child_environment(
         env.pop(KILL_SWITCH_ENV, None)
 
     for name in (
-        "OMOE_MLX_STAGE_COUNTER_ENABLE",
-        "OMOE_MLX_STAGE_COUNTER_JSONL",
-        "OMOE_MLX_STAGE_COUNTER_PROVENANCE_SHA256",
+        "ENGINETAILOR_MLX_STAGE_COUNTER_ENABLE",
+        "ENGINETAILOR_MLX_STAGE_COUNTER_JSONL",
+        "ENGINETAILOR_MLX_STAGE_COUNTER_PROVENANCE_SHA256",
     ):
         env.pop(name, None)
     if interposer is None:
@@ -294,9 +294,9 @@ def child_environment(
     env["DYLD_INSERT_LIBRARIES"] = (
         f"{interposer}:{ambient}" if ambient else str(interposer)
     )
-    env["OMOE_MLX_STAGE_COUNTER_ENABLE"] = "1"
-    env["OMOE_MLX_STAGE_COUNTER_JSONL"] = str(jsonl)
-    env["OMOE_MLX_STAGE_COUNTER_PROVENANCE_SHA256"] = provenance_sha256
+    env["ENGINETAILOR_MLX_STAGE_COUNTER_ENABLE"] = "1"
+    env["ENGINETAILOR_MLX_STAGE_COUNTER_JSONL"] = str(jsonl)
+    env["ENGINETAILOR_MLX_STAGE_COUNTER_PROVENANCE_SHA256"] = provenance_sha256
     return env
 
 
@@ -410,7 +410,7 @@ class ProductChild:
                 POLICY_ENV: env.get(POLICY_ENV),
                 MAX_OPS_ENV: env.get(MAX_OPS_ENV),
                 MAX_MB_ENV: env.get(MAX_MB_ENV),
-                "ANE_MODEL_DIR": env.get("ANE_MODEL_DIR"),
+                "ENGINETAILOR_MODEL_DIR": env.get("ENGINETAILOR_MODEL_DIR"),
                 "TMPDIR": env.get("TMPDIR"),
                 "CUDA_VISIBLE_DEVICES": env.get("CUDA_VISIBLE_DEVICES"),
             },
@@ -772,7 +772,7 @@ def build_interposer() -> dict[str, Any]:
     )[:20]
     build_dir = (
         Path(os.environ.get("TMPDIR", "/tmp")).resolve()
-        / "omoe-mlx-stage-counter"
+        / "enginetailor-mlx-stage-counter"
         / build_key
     )
     build_dir.mkdir(parents=True, exist_ok=True)
@@ -1171,8 +1171,8 @@ def run_mechanism(
                     "DYLD_INSERT_LIBRARIES": env.get(
                         "DYLD_INSERT_LIBRARIES"
                     ),
-                    "OMOE_MLX_STAGE_COUNTER_JSONL": env.get(
-                        "OMOE_MLX_STAGE_COUNTER_JSONL"
+                    "ENGINETAILOR_MLX_STAGE_COUNTER_JSONL": env.get(
+                        "ENGINETAILOR_MLX_STAGE_COUNTER_JSONL"
                     ),
                     "CUDA_VISIBLE_DEVICES": env.get("CUDA_VISIBLE_DEVICES"),
                 },
@@ -1219,7 +1219,7 @@ def _emit(protocol: Any, value: Mapping[str, Any]) -> None:
 
 
 def _child_workload(args: argparse.Namespace) -> tuple[Any, Any, list[int]]:
-    from omoe.models.mlx.runner import (
+    from enginetailor.models.mlx.runner import (
         MlxWorkload,
         build_prompt_ids,
         load_tokenizer,
@@ -1243,8 +1243,8 @@ def _child_product(args: argparse.Namespace) -> int:
     protocol = sys.stdout
     started_at = _utc_now()
     _assert_no_mlx_imported()
-    from omoe.models.mlx.bench_product import load_candidate_runtime
-    from omoe.models.mlx.bench_stock import run_stock_generation_sample
+    from enginetailor.models.mlx.bench_product import load_candidate_runtime
+    from enginetailor.models.mlx.bench_stock import run_stock_generation_sample
 
     with contextlib.redirect_stdout(sys.stderr):
         workload, snapshot, prompt_ids = _child_workload(args)
@@ -1375,7 +1375,7 @@ def _child_mechanism(args: argparse.Namespace) -> int:
     probe = StageCounterProbe(dylib)
     initial_capability = probe.capabilities()
     _assert_no_mlx_imported()
-    from omoe.models.mlx.runner import MlxRunner
+    from enginetailor.models.mlx.runner import MlxRunner
 
     with contextlib.redirect_stdout(sys.stderr):
         workload, snapshot, prompt_ids = _child_workload(args)
@@ -1549,7 +1549,7 @@ def run_campaign(args: argparse.Namespace) -> int:
         },
         "product": product,
         "correctness": {
-            "authority": "omoe.models.mlx.gate",
+            "authority": "enginetailor.models.mlx.gate",
             "verdict": "RUN_SEPARATELY_BEFORE_THIS_BENCHMARK",
         },
         "started_at_utc": started_at,

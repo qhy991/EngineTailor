@@ -7,14 +7,14 @@ from urllib.parse import urlsplit
 import pytest
 from cryptography.hazmat.primitives import serialization
 
-from omoe.artifacts import (
+from enginetailor.artifacts import (
     CapsuleCatalog,
     CatalogAsgiApplication,
     LocalCatalogStorage,
     LocalSignedReleaseIndex,
     ReleaseIndexAsgiApplication,
 )
-from omoe.control_plane import (
+from enginetailor.control_plane import (
     CapsuleModelDirectory,
     DeploymentBootstrapManifest,
     DeploymentHealthConfig,
@@ -30,7 +30,7 @@ from omoe.control_plane import (
     ReplicaMembershipAsgiApplication,
     TrustedKeyFile,
 )
-from omoe.runtime import DeploymentPolicy
+from enginetailor.runtime import DeploymentPolicy
 from orchestrate.deployment_bootstrap import assemble_deployment
 from orchestrate.exporter.common import copy_regular_tree
 from orchestrate.exporter.supply_chain import read_signed_supply_chain
@@ -376,8 +376,8 @@ def test_owner_bootstrap_closes_catalog_release_oci_host_and_routing_chain(
         )
         metric_text = metric_body.decode()
         assert metric_status == 200
-        assert "omoe_deployment_observed_policy_revision 2" in metric_text
-        assert "omoe_deployment_applied_policy_revision 1" in metric_text
+        assert "enginetailor_deployment_observed_policy_revision 2" in metric_text
+        assert "enginetailor_deployment_applied_policy_revision 1" in metric_text
         assert f'generation="{routed.binding.deployment_generation}"' in metric_text
         assert (
             f'generation="{replacement.binding.deployment_generation}"'
@@ -385,8 +385,8 @@ def test_owner_bootstrap_closes_catalog_release_oci_host_and_routing_chain(
         )
         assert 'state="active"' in metric_text
         assert 'state="retired"' in metric_text
-        assert "omoe_deployment_reclamation_failed" in metric_text
-        assert "omoe_replica_membership_applied_revision 0" in metric_text
+        assert "enginetailor_deployment_reclamation_failed" in metric_text
+        assert "enginetailor_replica_membership_applied_revision 0" in metric_text
         assert 'error_type="TimeoutError"' in metric_text
 
         retried = assembly.supervisor.step()
@@ -422,7 +422,7 @@ def test_owner_bootstrap_closes_catalog_release_oci_host_and_routing_chain(
         assert f'generation="{rebound.binding.deployment_generation}"' in (
             restarted_metrics
         )
-        assert "omoe_deployment_applied_policy_revision 2" in restarted_metrics
+        assert "enginetailor_deployment_applied_policy_revision 2" in restarted_metrics
     finally:
         restarted.service.shutdown()
 

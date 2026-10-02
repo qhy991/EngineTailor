@@ -7,7 +7,7 @@ authors:
     given-names: Haiyan
 repository-code: "https://github.com/qhy991/EngineTailor"
 abstract: >-
-  EngineTailor (omoe) builds a specialised inference engine for one
+  EngineTailor builds a specialised inference engine for one
   (model, hardware, workload) target instead of one general-purpose engine for
   every model. AI agents run bounded optimization campaigns against a trusted
   correctness oracle: a manager plans and dispatches worker agents into

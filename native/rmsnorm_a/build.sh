@@ -4,8 +4,8 @@
 #
 # Runtime dependency boundary (the point of candidate A): the produced .so links
 # ONLY libcudart (+ libc / libstdc++ / libgcc_s) and the NVIDIA driver. Verify with
-#   objdump -p  prebuilt/sm_100/libomoe_rmsnorm_a.so | grep NEEDED
-#   nm -D -u    prebuilt/sm_100/libomoe_rmsnorm_a.so
+#   objdump -p  prebuilt/sm_100/libenginetailor_rmsnorm_a.so | grep NEEDED
+#   nm -D -u    prebuilt/sm_100/libenginetailor_rmsnorm_a.so
 # There must be NO libtorch* / libc10* / libtvm_ffi* / libflashinfer* / sgl* NEEDED.
 #
 # Build-time tools (nvcc / ptxas / CUDA headers) are allowed but NOT shipped: the
@@ -17,10 +17,10 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC="$HERE/src/rmsnorm_a.cu"
 INC="$HERE/include"
 OUTDIR="$HERE/prebuilt/sm_100"
-OUT="$OUTDIR/libomoe_rmsnorm_a.so"
+OUT="$OUTDIR/libenginetailor_rmsnorm_a.so"
 PROV="$OUTDIR/provenance.txt"
 
-ARCH="${OMOE_RMSNORM_A_ARCH:-sm_100}"      # B200 == sm_100 (compute capability 10.0)
+ARCH="${ENGINETAILOR_RMSNORM_A_ARCH:-sm_100}"      # B200 == sm_100 (compute capability 10.0)
 NVCC="${NVCC:-nvcc}"
 
 mkdir -p "$OUTDIR"
@@ -42,7 +42,7 @@ echo "flags: ${FLAGS[*]}"
 
 # --- provenance record (committed alongside the .so) ---------------------------
 {
-    echo "# omoe_rmsnorm_a build provenance"
+    echo "# enginetailor_rmsnorm_a build provenance"
     echo "built_arch: ${ARCH}"
     echo "flags: ${FLAGS[*]}"
     echo

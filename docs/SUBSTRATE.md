@@ -1,9 +1,12 @@
 # Minimal complete EngineTailor substrate
 
+The Python namespace and source directory are `enginetailor`. Configuration
+uses `ENGINETAILOR_*`. See [canonical naming](NAMING.md).
+
 `base` is the generated starting workspace: one complete Llama example,
 protected verification, bounded experiments, and reusable experience. The
-multi-model research/publication repository remains on `main`. Exclusions do
-not delete its model implementations or archived experiments.
+multi-model implementation repository remains on `main`. Previous research
+records are preserved separately under the [archive policy](ARCHIVE.md).
 
 ## Run on a Mac or CPU workstation
 
@@ -14,7 +17,7 @@ the portable dependencies and generate the starting workspace:
 python3 -m venv ../enginetailor-substrate-venv
 source ../enginetailor-substrate-venv/bin/activate
 python -m pip install -r environments/requirements-substrate.txt
-ANE_PYTHON="$(command -v python)" bash scripts/make_base.sh --tests
+ENGINETAILOR_PYTHON="$(command -v python)" bash scripts/make_base.sh --tests
 git worktree add --detach ../enginetailor-base base
 cd ../enginetailor-base
 ```
@@ -24,8 +27,8 @@ If you already have the generated `base` checkout, install its
 **inside that generated checkout**, with the environment active:
 
 ```bash
-python -m omoe.smoke
-python -m omoe.substrate --output /tmp/enginetailor-substrate.json
+python -m enginetailor.smoke
+python -m enginetailor.substrate --output /tmp/enginetailor-substrate.json
 python -m pytest tests
 ```
 
@@ -46,7 +49,7 @@ the new SDK's `arm64e.x1` stubs. Selecting the installed compatible SDK for the
 process made the unchanged smoke pass:
 
 ```bash
-SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX15.4.sdk python -m omoe.smoke
+SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX15.4.sdk python -m enginetailor.smoke
 ```
 
 This is a host-specific workaround, not a globally required SDK or permission
@@ -55,7 +58,7 @@ to hide compiler failures. The complete Llama example itself never compiles.
 You can exercise the same portable path with a **local Llama checkpoint**:
 
 ```bash
-python -m omoe.substrate \
+python -m enginetailor.substrate \
   --snapshot /absolute/local/llama-snapshot \
   --sha256-manifest /absolute/checkpoint-sha256.json \
   --prompt-ids 1,2,3,4 --steps 16 --output /tmp/llama-cpu-check.json
@@ -71,10 +74,10 @@ their declared CUDA target; they do not silently become Mac gates.
 
 | Part | Existing source and responsibility |
 |---|---|
-| Selected forward | `omoe/models/llama/b300_bf16_b1/forward.py`: ordered attention and MLP; the portable example selects eager reference norm at construction |
-| Weights and state | `weights.py`, `engine.py`, `omoe/checkpoint.py`, `kv_cache.py`, `sequence.py`: packing, checkpoint identity, cache length and request lifetime |
-| Permanent reference | `omoe/models/llama/model.py`, `gate.py`, `gate_hf.py`: frozen oracle, independent HF cross-check, original target acceptance |
-| Search and measurement | `omoe/harness.py`, `ops/registry.py`, `smoke.py`, `substrate.py`: reusable op experiments, import checks, complete CPU execution and phase timing |
+| Selected forward | `enginetailor/models/llama/b300_bf16_b1/forward.py`: ordered attention and MLP; the portable example selects eager reference norm at construction |
+| Weights and state | `weights.py`, `engine.py`, `enginetailor/checkpoint.py`, `kv_cache.py`, `sequence.py`: packing, checkpoint identity, cache length and request lifetime |
+| Permanent reference | `enginetailor/models/llama/model.py`, `gate.py`, `gate_hf.py`: frozen oracle, independent HF cross-check, original target acceptance |
+| Search and measurement | `enginetailor/harness.py`, `ops/registry.py`, `smoke.py`, `substrate.py`: reusable op experiments, import checks, complete CPU execution and phase timing |
 | Governance | `orchestrate/`: contracts, intake, Manager/Worker/Supervisor lifecycle, guard, independent verify, archive, integrate and publish |
 | Memory | `EXPERIENCE.md`, `recipes/`: retrieval evidence; neither is imported by a forward |
 | Selection contracts | `engine_plan.py`, Llama `plan.py`, `quantization/`: existing plan and task-contract dependencies, not a new runtime superclass |
@@ -99,14 +102,14 @@ From a committed infrastructure branch, review the actual projection without
 moving `base` or `main`:
 
 ```bash
-ANE_PYTHON=/absolute/venv/bin/python \
+ENGINETAILOR_PYTHON=/absolute/venv/bin/python \
   bash scripts/make_base.sh --check --tests --source-ref HEAD
 ```
 
 After the infrastructure change is reviewed and landed on `main`:
 
 ```bash
-ANE_PYTHON=/absolute/venv/bin/python bash scripts/make_base.sh
+ENGINETAILOR_PYTHON=/absolute/venv/bin/python bash scripts/make_base.sh
 git worktree add ../enginetailor-base base
 ```
 

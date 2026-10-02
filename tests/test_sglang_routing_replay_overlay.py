@@ -3,7 +3,7 @@ from __future__ import annotations
 import sys
 from types import ModuleType, SimpleNamespace
 
-from omoe import sglang_routing_replay_overlay as overlay
+from enginetailor import sglang_routing_replay_overlay as overlay
 
 
 def test_overlay_binds_fused_runner_to_exact_layer_context() -> None:

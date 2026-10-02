@@ -5,8 +5,8 @@
 # Runtime dependency boundary (the point of the native-engine campaign): the
 # produced .so links ONLY libcudart (+ libc / libstdc++ / libgcc_s) and the
 # NVIDIA driver. Verify with
-#   objdump -p  prebuilt/sm_100/libomoe_qknorm.so | grep NEEDED
-#   nm -D -u    prebuilt/sm_100/libomoe_qknorm.so
+#   objdump -p  prebuilt/sm_100/libenginetailor_qknorm.so | grep NEEDED
+#   nm -D -u    prebuilt/sm_100/libenginetailor_qknorm.so
 # There must be NO libtorch* / libc10* / libtvm_ffi* / libflashinfer* / sgl* NEEDED.
 #
 # Build-time tools (nvcc / ptxas / CUDA headers) are allowed but NOT shipped: the
@@ -17,10 +17,10 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC="$HERE/src/qknorm.cu"
 INC="$HERE/include"
 OUTDIR="$HERE/prebuilt/sm_100"
-OUT="$OUTDIR/libomoe_qknorm.so"
+OUT="$OUTDIR/libenginetailor_qknorm.so"
 PROV="$OUTDIR/provenance.txt"
 
-ARCH="${OMOE_QKNORM_ARCH:-sm_100}"      # B200 == sm_100 (compute capability 10.0)
+ARCH="${ENGINETAILOR_QKNORM_ARCH:-sm_100}"      # B200 == sm_100 (compute capability 10.0)
 NVCC="${NVCC:-nvcc}"
 
 mkdir -p "$OUTDIR"
@@ -42,7 +42,7 @@ echo "flags: ${FLAGS[*]}"
 
 # --- provenance record (committed alongside the .so) ---------------------------
 {
-    echo "# omoe_qknorm build provenance"
+    echo "# enginetailor_qknorm build provenance"
     echo "built_arch: ${ARCH}"
     echo "flags: ${FLAGS[*]}"
     echo

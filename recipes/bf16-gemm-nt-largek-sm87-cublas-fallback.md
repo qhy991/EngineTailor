@@ -8,7 +8,7 @@ regime: frozen HF-transformer prefill (large-M), single fixed shape, bf16, F.lin
 verdict: WIN
 effect: Pi05 Gemma-2B down_proj (968,16384,2048) 6.44 ms cuBLAS -> 2.59 ms Triton (2.49x, up to 2.75x); e2e 383.9 -> 340.9 ms (+11.3%)
 evidence: microbench median-25 warm; gate_pi05 relerr 5.859e-3 PASS @ bar 8e-3; kill-switch restores 384.4 ms / 7.812e-3
-source: task/pi05-omoe-orin-bf16-custom-ops 2026-07-24
+source: task/pi05-enginetailor-orin-bf16-custom-ops 2026-07-24
 date: 2026-07-24
 model-scope: any bf16 nn.Linear with LARGE contraction K on sm_87 run as F.linear (weight (N,K), so x@w.T is an NT GEMM); the pathology is layout+K specific, not model specific
 preconditions: measure cuBLAS achieved TFLOP/s vs the box bf16 peak PER SHAPE first — the win exists ONLY where cuBLAS is far below peak (down_proj ~35%); shapes already near peak (gate/up ~95%, K=2048) and small-M (M<=64) or small-K shapes LOSE to cuBLAS, so swap exactly the offending op, nothing else; the accept bar must be a relerr tolerance (faithful fp32-accumulate bf16 adds ~2.5e-3 vs fp32, not 0 vs the oracle's own lossy cuBLAS output)

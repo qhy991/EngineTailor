@@ -13,7 +13,7 @@
 //
 // Provenance: our own source. The algorithm (RMSNorm of Zhang & Sennrich 2019,
 // applied per head over head_dim with separate q/k weights, fp32 reduction) is
-// standard and matches the omoe reference in omoe/ops/rmsnorm.py:reference. No
+// standard and matches the enginetailor reference in enginetailor/ops/rmsnorm.py:reference. No
 // third-party kernel source was copied; consulted OSS (sglang jit_kernel
 // elementwise/qknorm.cuh, FlashInfer norm) for the per-head in-place contract
 // and the dtype-cast placement only (algorithm + license), per
@@ -26,7 +26,7 @@
 #include <cuda_runtime.h>
 #include <cuda_bf16.h>
 
-#include "omoe_qknorm.h"
+#include "enginetailor_qknorm.h"
 
 namespace {
 
@@ -86,35 +86,35 @@ __global__ void qknorm_bf16(__nv_bfloat16* __restrict__ base,
 
 // Validate one q/k stream descriptor against the fixed bf16 3-D per-head
 // contract. Returns OK or the reason the caller must fall back.
-int validate_stream(const omoe_qknorm_tensor_t* t,
-                    const omoe_qknorm_tensor_t* weight) {
-    if (!t || !weight) return OMOE_QKNORM_ENULL;
-    if (!t->data || !weight->data) return OMOE_QKNORM_ENULL;
-    if (t->dtype != OMOE_QKN_DT_BF16 || weight->dtype != OMOE_QKN_DT_BF16) {
-        return OMOE_QKNORM_EDTYPE;
+int validate_stream(const enginetailor_qknorm_tensor_t* t,
+                    const enginetailor_qknorm_tensor_t* weight) {
+    if (!t || !weight) return ENGINETAILOR_QKNORM_ENULL;
+    if (!t->data || !weight->data) return ENGINETAILOR_QKNORM_ENULL;
+    if (t->dtype != ENGINETAILOR_QKN_DT_BF16 || weight->dtype != ENGINETAILOR_QKN_DT_BF16) {
+        return ENGINETAILOR_QKNORM_EDTYPE;
     }
-    if (t->ndim != 3 || weight->ndim != 1) return OMOE_QKNORM_EBADSHAPE;
+    if (t->ndim != 3 || weight->ndim != 1) return ENGINETAILOR_QKNORM_EBADSHAPE;
     const int64_t num_tokens = t->shape[0];
     const int64_t num_heads  = t->shape[1];
     const int64_t head_dim   = t->shape[2];
     if (num_tokens < 0 || num_heads <= 0 || head_dim <= 0) {
-        return OMOE_QKNORM_EBADSHAPE;
+        return ENGINETAILOR_QKNORM_EBADSHAPE;
     }
-    if (weight->shape[0] != head_dim) return OMOE_QKNORM_EBADSHAPE;
+    if (weight->shape[0] != head_dim) return ENGINETAILOR_QKNORM_EBADSHAPE;
     // Only the head_dim (last) dim must be unit-stride for the scalar loads.
-    if (t->stride[2] != 1 || weight->stride[0] != 1) return OMOE_QKNORM_ENONCONTIG;
-    return OMOE_QKNORM_OK;
+    if (t->stride[2] != 1 || weight->stride[0] != 1) return ENGINETAILOR_QKNORM_ENONCONTIG;
+    return ENGINETAILOR_QKNORM_OK;
 }
 
 // Launch one warp-per-row kernel over a single q/k stream.
-int launch_stream(const omoe_qknorm_tensor_t* t,
-                  const omoe_qknorm_tensor_t* weight,
+int launch_stream(const enginetailor_qknorm_tensor_t* t,
+                  const enginetailor_qknorm_tensor_t* weight,
                   float eps, cudaStream_t stream) {
     const int64_t num_tokens = t->shape[0];
     const int64_t num_heads  = t->shape[1];
     const int64_t head_dim   = t->shape[2];
     const int64_t num_rows   = num_tokens * num_heads;
-    if (num_rows == 0) return OMOE_QKNORM_OK;  // nothing to do; not an error
+    if (num_rows == 0) return ENGINETAILOR_QKNORM_OK;  // nothing to do; not an error
 
     constexpr int kWarpsPerBlock = 8;               // 256 threads/block
     constexpr int kThreads = kWarpsPerBlock * kWarp;
@@ -126,28 +126,28 @@ int launch_stream(const omoe_qknorm_tensor_t* t,
         num_rows, num_heads, head_dim,
         t->stride[0], t->stride[1], eps);
 
-    return cudaGetLastError() == cudaSuccess ? OMOE_QKNORM_OK : OMOE_QKNORM_ELAUNCH;
+    return cudaGetLastError() == cudaSuccess ? ENGINETAILOR_QKNORM_OK : ENGINETAILOR_QKNORM_ELAUNCH;
 }
 
 }  // namespace
 
-extern "C" int omoe_qknorm_fused_inplace(omoe_qknorm_tensor_t*       q,
-                                         omoe_qknorm_tensor_t*       k,
-                                         const omoe_qknorm_tensor_t* q_weight,
-                                         const omoe_qknorm_tensor_t* k_weight,
+extern "C" int enginetailor_qknorm_fused_inplace(enginetailor_qknorm_tensor_t*       q,
+                                         enginetailor_qknorm_tensor_t*       k,
+                                         const enginetailor_qknorm_tensor_t* q_weight,
+                                         const enginetailor_qknorm_tensor_t* k_weight,
                                          float                       eps,
                                          void*                       stream) {
     int rc = validate_stream(q, q_weight);
-    if (rc != OMOE_QKNORM_OK) return rc;
+    if (rc != ENGINETAILOR_QKNORM_OK) return rc;
     rc = validate_stream(k, k_weight);
-    if (rc != OMOE_QKNORM_OK) return rc;
+    if (rc != ENGINETAILOR_QKNORM_OK) return rc;
     // q and k must share the same head_dim (a single fixed-shape operator).
-    if (q->shape[2] != k->shape[2]) return OMOE_QKNORM_EBADSHAPE;
+    if (q->shape[2] != k->shape[2]) return ENGINETAILOR_QKNORM_EBADSHAPE;
 
     cudaStream_t s = reinterpret_cast<cudaStream_t>(stream);
     rc = launch_stream(q, q_weight, eps, s);
-    if (rc != OMOE_QKNORM_OK) return rc;
+    if (rc != ENGINETAILOR_QKNORM_OK) return rc;
     return launch_stream(k, k_weight, eps, s);
 }
 
-extern "C" int omoe_qknorm_abi_version(void) { return OMOE_QKNORM_ABI_VERSION; }
+extern "C" int enginetailor_qknorm_abi_version(void) { return ENGINETAILOR_QKNORM_ABI_VERSION; }

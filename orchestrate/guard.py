@@ -10,7 +10,7 @@ The orchestrator runs it (via verify.sh) before trusting any gate re-run.
 Three protection levels, matching PHILOSOPHY's infrastructure/task split:
 
   WHOLE-FILE  the trusted infrastructure — any committed diff vs main fails.
-              Patterns may be exact paths or fnmatch globs (e.g. omoe/bench_*.py).
+              Patterns may be exact paths or fnmatch globs (e.g. enginetailor/bench_*.py).
   FUNCTION    files workers legitimately edit, whose ORACLE functions are
               frozen (AST-identical to main).
   WARN        model.py / model_qwen35.py changes outside frozen functions.
@@ -36,11 +36,11 @@ from orchestrate.change_policy import is_whole_file_protected
 
 # A model/oracle module inside a lane package. Anything matching this must be
 # registered in MODEL_SPECS so its oracle functions are frozen by the AST check.
-_MODEL_MODULE_RE = re.compile(r"omoe/models/[^/]+/model[^/]*\.py$")
+_MODEL_MODULE_RE = re.compile(r"enginetailor/models/[^/]+/model[^/]*\.py$")
 
 MODEL_SPECS = {
-    "omoe/models/qwen3/model.py": ["linear", "Qwen3._cos_sin", "Qwen3._attn", "Qwen3.forward"],
-    "omoe/models/qwen35/model.py": [
+    "enginetailor/models/qwen3/model.py": ["linear", "Qwen3._cos_sin", "Qwen3._attn", "Qwen3.forward"],
+    "enginetailor/models/qwen35/model.py": [
         "linear",
         "gemma_rmsnorm",
         "Qwen35._cos_sin",
@@ -50,7 +50,7 @@ MODEL_SPECS = {
     # Qwen3.5-122B-A10B-MoE text oracle. Reachability expansion freezes all
     # same-module helpers called by forward, including FP8 dequant reference,
     # GDN, full-attention, routing/shared-expert composition, and text RoPE.
-    "omoe/models/qwen35/model_moe.py": [
+    "enginetailor/models/qwen35/model_moe.py": [
         "Qwen35Moe._cos_sin",
         "Qwen35Moe.apply_text_rope",
         "Qwen35Moe._full_attention",
@@ -58,7 +58,7 @@ MODEL_SPECS = {
         "Qwen35Moe._moe",
         "Qwen35Moe.forward",
     ],
-    "omoe/backends/qwen35_moe.py": [
+    "enginetailor/backends/qwen35_moe.py": [
         "dequantize_weight",
         "reference_linear",
         "reference_moe",
@@ -66,7 +66,7 @@ MODEL_SPECS = {
         "rms_norm_offset",
         "gated_rms_norm",
     ],
-    "omoe/ops/gdn.py": [
+    "enginetailor/ops/gdn.py": [
         "l2norm",
         "causal_conv1d_fn",
         "causal_conv1d_update",
@@ -74,7 +74,7 @@ MODEL_SPECS = {
         "torch_recurrent_gated_delta_rule",
         "reference",
     ],
-    "omoe/models/llama/model.py": [
+    "enginetailor/models/llama/model.py": [
         "linear",
         "_llama_rmsnorm",
         "_llama3_inv_freq",
@@ -86,8 +86,8 @@ MODEL_SPECS = {
     ],
     # π₀.₅ (Pi05) VLA oracle — the frozen eager V→L→A forward and the reference
     # helpers it reaches. The heavy Gemma/SigLIP compute lives in the reused
-    # patched-transformers stack via omoe/pi05_gemma.py (not a model* module).
-    "omoe/models/pi05/model.py": [
+    # patched-transformers stack via enginetailor/pi05_gemma.py (not a model* module).
+    "enginetailor/models/pi05/model.py": [
         "create_sinusoidal_pos_embedding",
         "make_att_2d_masks",
         "Pi0Network.embed_prefix",
@@ -100,7 +100,7 @@ MODEL_SPECS = {
     # Wall-OSS-0.5 VLA oracle. The official Wall-X implementation is reused
     # through a revision-pinned loader; the local forward plus every same-module
     # helper it reaches are frozen. Candidate dispatch remains a separate method.
-    "omoe/models/walloss/model.py": [
+    "enginetailor/models/walloss/model.py": [
         "WallOSSModel._official_model",
         "WallOSSModel.forward",
     ],
@@ -109,7 +109,7 @@ MODEL_SPECS = {
     # wrote — and therefore what is frozen — is the diffusion-forcing rollout:
     # the noise stream, alpha schedule, DDIM update, and window slice. Candidate
     # dispatch stays in the separate forward_candidate / enable_candidate seam.
-    "omoe/models/oasis/model.py": [
+    "enginetailor/models/oasis/model.py": [
         "OasisRollout.alphas_cumprod",
         "OasisRollout.pinned_noise",
         "OasisRollout.encode_prompt",
@@ -118,9 +118,9 @@ MODEL_SPECS = {
         "OasisRollout.decode",
     ],
     # FLUX.1 VAE decoder. The upstream AutoencoderKL is reused unmodified;
-    # OMoE owns and freezes the Flux transformer-latent scaling plus public
+    # EngineTailor owns and freezes the Flux transformer-latent scaling plus public
     # eager decode call. Candidate dispatch remains decode_candidate.
-    "omoe/models/flux/model_vae.py": [
+    "enginetailor/models/flux/model_vae.py": [
         "scale_flux_latents_for_decode",
         "FluxVAEDecoder._decode_upstream",
         "FluxVAEDecoder.decode",
@@ -275,7 +275,7 @@ def _protected_dirty_path(path: str) -> bool:
         return True
     if path in MODEL_SPECS:
         return True
-    if path.startswith("omoe/ops/") and path.endswith(".py"):
+    if path.startswith("enginetailor/ops/") and path.endswith(".py"):
         return True
     return False
 
@@ -351,7 +351,7 @@ def main():
                 f"{path} is an unregistered model/oracle module; owner must add a MODEL_SPECS entry"
             )
             continue
-        if path in MODEL_SPECS or (path.startswith("omoe/ops/") and path.endswith(".py")):
+        if path in MODEL_SPECS or (path.startswith("enginetailor/ops/") and path.endswith(".py")):
             base_src, base_err = _show(base_ref, path)
             new_src, new_err = _show(branch, path)
             if base_src is None and new_src is not None:

@@ -32,7 +32,7 @@ from orchestrate.canonical import canonical_json_bytes
 
 
 SCHEMA_VERSION = 1
-INTAKE_KIND = "ane.optimization-intake"
+INTAKE_KIND = "enginetailor.optimization-intake"
 SNAPSHOT_STAGES = {"broad", "focused"}
 DECISION_STATES = {"admitted_for_trial", "rejected", "deferred"}
 

@@ -5,8 +5,8 @@
 # Runtime dependency boundary (the point of the native-engine campaign): the
 # produced .so links ONLY libcudart (+ libc / libstdc++ / libgcc_s) and the
 # NVIDIA driver. Verify with
-#   objdump -p  prebuilt/sm_100/libomoe_rope_store.so | grep NEEDED
-#   nm -D -u    prebuilt/sm_100/libomoe_rope_store.so
+#   objdump -p  prebuilt/sm_100/libenginetailor_rope_store.so | grep NEEDED
+#   nm -D -u    prebuilt/sm_100/libenginetailor_rope_store.so
 # There must be NO libtorch* / libc10* / libtvm_ffi* / libflashinfer* / sgl* NEEDED.
 #
 # Build-time tools (nvcc / ptxas / CUDA headers) are allowed but NOT shipped: the
@@ -17,10 +17,10 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC="$HERE/src/rope_store.cu"
 INC="$HERE/include"
 OUTDIR="$HERE/prebuilt/sm_100"
-OUT="$OUTDIR/libomoe_rope_store.so"
+OUT="$OUTDIR/libenginetailor_rope_store.so"
 PROV="$OUTDIR/provenance.txt"
 
-ARCH="${OMOE_ROPE_STORE_ARCH:-sm_100}"   # B200 == sm_100 (compute capability 10.0)
+ARCH="${ENGINETAILOR_ROPE_STORE_ARCH:-sm_100}"   # B200 == sm_100 (compute capability 10.0)
 NVCC="${NVCC:-nvcc}"
 
 mkdir -p "$OUTDIR"
@@ -42,7 +42,7 @@ echo "flags: ${FLAGS[*]}"
 
 # --- provenance record (committed alongside the .so) ---------------------------
 {
-    echo "# omoe_rope_store build provenance"
+    echo "# enginetailor_rope_store build provenance"
     echo "built_arch: ${ARCH}"
     echo "flags: ${FLAGS[*]}"
     echo

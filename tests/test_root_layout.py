@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from omoe.models.qwen3 import bench_pp_tg
+from enginetailor.models.qwen3 import bench_pp_tg
 from orchestrate.change_policy import is_whole_file_protected
 
 ROOT = Path(__file__).resolve().parents[1]

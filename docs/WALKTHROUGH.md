@@ -9,13 +9,13 @@ the README; this document is for understanding.
 Run the whole arc in one command once the model is downloaded:
 
 ```bash
-python -m omoe.models.qwen3.tour          # ★ the whole story in one command (needs the model)
-python -m omoe.models.qwen3.demo          # just the op harness: auto cuda, else cpu
-python -m omoe.models.qwen3.demo cpu      # force cpu (runs anywhere, no model needed)
-python -m omoe.ops.attention # just one op
-python -m omoe.smoke         # CPU structural floor: imports + op shapes, seconds
-python -m omoe.models.qwen3.gate          # THE acceptance gate: all judges, one model load
-python -m omoe.models.qwen3.bench_prefill # prefill latency matrix (mixed workload)
+python -m enginetailor.models.qwen3.tour          # ★ the whole story in one command (needs the model)
+python -m enginetailor.models.qwen3.demo          # just the op harness: auto cuda, else cpu
+python -m enginetailor.models.qwen3.demo cpu      # force cpu (runs anywhere, no model needed)
+python -m enginetailor.ops.attention # just one op
+python -m enginetailor.smoke         # CPU structural floor: imports + op shapes, seconds
+python -m enginetailor.models.qwen3.gate          # THE acceptance gate: all judges, one model load
+python -m enginetailor.models.qwen3.bench_prefill # prefill latency matrix (mixed workload)
 ```
 
 `tour.py` loads Qwen3-4B once and walks the arc — op → generate → profile →
@@ -56,7 +56,7 @@ The op library is wired into a real engine that loads and runs **Qwen3-4B**
 
 ```bash
 hf download Qwen/Qwen3-4B                 # ~8GB, one time
-python -m omoe.models.qwen3.run "What is the capital of France? /no_think"
+python -m enginetailor.models.qwen3.run "What is the capital of France? /no_think"
 # assistant> The capital of France is Paris.
 # [prefill 25 tok in 653 ms | decode 12 tok in 3.18s = 3.8 tok/s]
 ```
@@ -72,39 +72,39 @@ engine with every optimization *removed*, so the gap to production is now
 legible and measurable. Pass `graph` to run the optimized path:
 
 ```bash
-python -m omoe.models.qwen3.run "..." 200 graph            # ~50 tok/s (default, greedy)
-python -m omoe.models.qwen3.run "..." 200 eager            # ~3 tok/s baseline
-python -m omoe.models.qwen3.run "..." 200 graph 0.8 0.95   # temperature 0.8, top_p 0.95
+python -m enginetailor.models.qwen3.run "..." 200 graph            # ~50 tok/s (default, greedy)
+python -m enginetailor.models.qwen3.run "..." 200 eager            # ~3 tok/s baseline
+python -m enginetailor.models.qwen3.run "..." 200 graph 0.8 0.95   # temperature 0.8, top_p 0.95
 ```
 
 **Serving metrics on a fixed real prompt** (TTFT / TPOT / Generation TPS):
 
 ```bash
-python -m omoe.models.qwen3.bench_serving_metrics
+python -m enginetailor.models.qwen3.bench_serving_metrics
 # prompt: "summarize the story of War and Peace into 1000 words article"
 # reports median TTFT ms, TPOT ms, Generation TPS (tok/s)
 ```
 
-Task note: [`tasks/qwen3-4b-war-peace-serving-metrics.md`](../tasks/qwen3-4b-war-peace-serving-metrics.md).
+Task note: [`tasks/qwen3-4b-war-peace-serving-metrics.md` (archived)](ARCHIVE.md).
 
-**llama-bench-style PP + TG@depth** (omoe, optional SGLang/vLLM; **auto-records**
+**llama-bench-style PP + TG@depth** (enginetailor, optional SGLang/vLLM; **auto-records**
 to WebUI ledger with MFU/BW):
 
 ```bash
-python -m omoe.models.qwen3.bench_pp_tg --arch qwen35 --depths 4096,8192 --n-gen 128
+python -m enginetailor.models.qwen3.bench_pp_tg --arch qwen35 --depths 4096,8192 --n-gen 128
 # → appends docs/progress.jsonl + scratch/bench_results/pp_tg_*.json
 python webui/server.py   # http://127.0.0.1:8765/  filter model=Qwen3.5-2B
 ```
 
-Task note: [`tasks/qwen3-4b-pp-tg-8k.md`](../tasks/qwen3-4b-pp-tg-8k.md).
+Task note: [`tasks/qwen3-4b-pp-tg-8k.md` (archived)](ARCHIVE.md).
 
 ## The optimization loop, on a real model
 
 This is the whole thesis, executed end to end on Qwen3-4B:
 
 ```
-python -m omoe.models.qwen3.profile         # 1. WHERE is the time?
-python -m omoe.models.qwen3.bench_graph     # 2. fix it, and prove it's still correct
+python -m enginetailor.models.qwen3.profile         # 1. WHERE is the time?
+python -m enginetailor.models.qwen3.bench_graph     # 2. fix it, and prove it's still correct
 ```
 
 1. **Profile** (`profile.py`) measures wall vs *actual kernel time* and finds:
@@ -167,7 +167,7 @@ fixed pool of slots and, every step, evicts finished sequences and admits waitin
 ones — so the expensive batched-decode graph stays full instead of draining:
 
 ```bash
-python -m omoe.models.qwen3.scheduler 4     # 8 requests through 4 slots
+python -m enginetailor.models.qwen3.scheduler 4     # 8 requests through 4 slots
 #   Q: What is the capital of France?      A: The capital of France is Paris.
 #   Q: Who wrote Romeo and Juliet?         A: ...William Shakespeare...
 #   Q: What is the chemical symbol for water?  A: ...H₂O...
@@ -183,7 +183,7 @@ profiler would flag — real engines overlap/chunk prefill, which is why
 
 ## Prefix KV caching (RadixAttention-lite)
 
-SGLang's signature feature, at omoe scale. Requests that share a prefix (a
+SGLang's signature feature, at enginetailor scale. Requests that share a prefix (a
 system prompt, a few-shot preamble) compute the *same* KV for it — so cache it
 once and reuse it; each request only runs the model over its new suffix
 (`prefix_cache.py`, `bench_prefix.py`):
@@ -218,7 +218,7 @@ change, verify, measure — on its own, without a human watching. That is not th
 same as "human-friendly." An agent works under constraints an engineer doesn't,
 and every design choice here answers one of them.
 
-| An agent's constraint | Why SGLang blocks it | What omoe (one model one engine) gives it | Where |
+| An agent's constraint | Why SGLang blocks it | What enginetailor (one model one engine) gives it | Where |
 |---|---|---|---|
 | **Bounded context** — it can't hold 590k lines in its head | one kernel is entangled across ~6 files + `ForwardBatch` + memory pool | one op is one file it can read whole | `ops/*.py` |
 | **No standing intuition** — it can't glance at a kernel and *know* it's right | correctness is end-to-end, implicit, and silent when wrong | a runnable oracle per unit that returns `IDENTICAL`/`DIVERGED` | `harness.py`, every `bench_*.py` |

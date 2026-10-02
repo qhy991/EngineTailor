@@ -6,15 +6,15 @@ from pathlib import Path
 
 import pytest
 
-from omoe.artifacts import CompilerSpecializationManifest
-from omoe.engine_plan import (
+from enginetailor.artifacts import CompilerSpecializationManifest
+from enginetailor.engine_plan import (
     CapabilitySnapshot,
-    LegacyOptions,
+    RuntimeOptions,
     PlanError,
     TargetSpec,
     compile_execution_plan,
 )
-from omoe.runtime.abi import CURRENT_RUNTIME_ABI
+from enginetailor.runtime.abi import CURRENT_RUNTIME_ABI
 from orchestrate.exporter.common import canonical_json_bytes, sha256_file
 from orchestrate.exporter.contract import (
     ExportError,
@@ -64,11 +64,11 @@ def _execution_plan(
     plan = compile_execution_plan(
         target,
         capabilities,
-        options=LegacyOptions.from_dict(
+        options=RuntimeOptions.from_dict(
             environment
             or {
-                "ANE_PREFILL_GEMM": "bf16",
-                "OMOE_QKNORM_NATIVE": "0",
+                "ENGINETAILOR_PREFILL_GEMM": "bf16",
+                "ENGINETAILOR_QKNORM_NATIVE": "0",
             }
         ),
     )
@@ -141,8 +141,8 @@ def test_v2_binds_canonical_plan_without_local_path_in_digest(
     tmp_path: Path,
 ) -> None:
     environment = {
-        "ANE_PREFILL_GEMM": "bf16",
-        "OMOE_QKNORM_NATIVE": "0",
+        "ENGINETAILOR_PREFILL_GEMM": "bf16",
+        "ENGINETAILOR_QKNORM_NATIVE": "0",
     }
     plan_path = tmp_path / "execution-plan.json"
     plan = _execution_plan(plan_path, environment=environment)
@@ -171,7 +171,7 @@ def test_v1_contract_and_digest_shape_remain_plan_free(tmp_path: Path) -> None:
         _render(
             tmp_path,
             execution_plan=None,
-            runtime_environment={"ANE_PREFILL_GEMM": "bf16"},
+            runtime_environment={"ENGINETAILOR_PREFILL_GEMM": "bf16"},
         )
     )
 
@@ -190,7 +190,7 @@ def test_v3_accepts_a_llama_plan_through_the_shared_export_boundary(
         plan_path,
         arch="llama",
         model=model,
-        environment={"ANE_LLAMA_DECODE": "eager"},
+        environment={"ENGINETAILOR_LLAMA_DECODE": "eager"},
     )
 
     spec = load_spec(
@@ -237,7 +237,7 @@ def test_v3_binds_target_compiler_specializations_without_local_paths(
     manifest = CompilerSpecializationManifest.from_dict(
         {
             "schema_version": 1,
-            "kind": "omoe.compiler-specializations",
+            "kind": "enginetailor.compiler-specializations",
             "runtime_abi": CURRENT_RUNTIME_ABI.to_dict(),
             "specializations": [
                 {
@@ -305,10 +305,10 @@ def test_v3_preserves_the_typed_paged_kv_plan_slice(tmp_path: Path) -> None:
     plan = _execution_plan(
         plan_path,
         environment={
-            "ANE_KV_LAYOUT": "paged",
-            "ANE_KV_PAGE_SIZE": "32",
-            "ANE_KV_PREFIX_CACHE": "1",
-            "ANE_SERVE_CBATCH": "0",
+            "ENGINETAILOR_KV_LAYOUT": "paged",
+            "ENGINETAILOR_KV_PAGE_SIZE": "32",
+            "ENGINETAILOR_KV_PREFIX_CACHE": "1",
+            "ENGINETAILOR_SERVE_CBATCH": "0",
         },
     )
     spec = load_spec(
@@ -331,18 +331,18 @@ def test_v3_preserves_the_typed_paged_kv_plan_slice(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("environment", "capacity", "message"),
     [
-        ({"ANE_PREFILL_GEMM": "fp8", "OMOE_QKNORM_NATIVE": "0"}, CAPACITY, "exactly"),
+        ({"ENGINETAILOR_PREFILL_GEMM": "fp8", "ENGINETAILOR_QKNORM_NATIVE": "0"}, CAPACITY, "exactly"),
         (
             {
-                "ANE_PREFILL_GEMM": "bf16",
-                "OMOE_QKNORM_NATIVE": "0",
-                "ANE_SERVE_CBATCH": "1",
+                "ENGINETAILOR_PREFILL_GEMM": "bf16",
+                "ENGINETAILOR_QKNORM_NATIVE": "0",
+                "ENGINETAILOR_SERVE_CBATCH": "1",
             },
             CAPACITY,
             "exactly",
         ),
         (
-            {"ANE_PREFILL_GEMM": "bf16", "OMOE_QKNORM_NATIVE": "0"},
+            {"ENGINETAILOR_PREFILL_GEMM": "bf16", "ENGINETAILOR_QKNORM_NATIVE": "0"},
             CAPACITY + 1,
             "capacity",
         ),
@@ -369,8 +369,8 @@ def test_v2_rejects_environment_or_service_drift(
 
 def test_v2_rechecks_plan_bytes_after_spec_creation(tmp_path: Path) -> None:
     environment = {
-        "ANE_PREFILL_GEMM": "bf16",
-        "OMOE_QKNORM_NATIVE": "0",
+        "ENGINETAILOR_PREFILL_GEMM": "bf16",
+        "ENGINETAILOR_QKNORM_NATIVE": "0",
     }
     plan_path = tmp_path / "execution-plan.json"
     plan = _execution_plan(plan_path, environment=environment)
@@ -402,12 +402,12 @@ def test_renderer_rejects_noncanonical_plan_json(tmp_path: Path) -> None:
     "environment",
     [
         {
-            "ANE_PREFILL_GEMM": "bf16",
-            "OMOE_QKNORM_NATIVE": "1",
+            "ENGINETAILOR_PREFILL_GEMM": "bf16",
+            "ENGINETAILOR_QKNORM_NATIVE": "1",
         },
         {
-            "ANE_PREFILL_GEMM": "bf16",
-            "OMOE_SGL_JIT_ROOT": "/tmp/developer-only-kernels",
+            "ENGINETAILOR_PREFILL_GEMM": "bf16",
+            "ENGINETAILOR_SGL_JIT_ROOT": "/tmp/developer-only-kernels",
         },
     ],
 )

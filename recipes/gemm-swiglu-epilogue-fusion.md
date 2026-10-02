@@ -7,7 +7,7 @@ hardware:    sm_100 (B200)
 regime:      prefill, batched (B>1), long-prompt (T>=512); GEMM-M >= ~2048
 verdict:     WIN
 effect:      bf16 batched-prefill B16x512 wall 53.33 -> 48.23 ms (-9.6%) opt-in, then DEFAULT-ON at 1.20x the two-kernel path (same-session 2026-07-20: off 54.05 -> on 50.27 ms, B16x128 14.20 -> 13.32); standalone silu_and_mul ~3.9 ms/36-layers removed
-evidence:    GATE PASS 127/128 = 99.2% all 8 stages on the DEFAULT (no env) and on the ANE_BP_SRC_SWIGLU=0 kill switch; CONTROL PASS convicts at 14.8%. Numbers in runs/qwen3-4b-b200-deepgemm-body-default-on/RESULT.md + EXPERIENCE 2026-07-20.
+evidence:    GATE PASS 127/128 = 99.2% all 8 stages on the DEFAULT (no env) and on the ENGINETAILOR_BP_SRC_SWIGLU=0 kill switch; CONTROL PASS convicts at 14.8%. Numbers in runs/qwen3-4b-b200-deepgemm-body-default-on/RESULT.md + EXPERIENCE 2026-07-20.
 source:      task/qwen3-4b-b200-deepgemm-fi-swiglu-epilogue, task/qwen3-4b-b200-deepgemm-body-default-on
 date:        2026-07-20
 model-scope: dense-transformer

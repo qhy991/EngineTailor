@@ -1,11 +1,11 @@
-# 库调用 vs 源码融合：omoe 的可改性分层
+# 库调用 vs 源码融合：enginetailor 的可改性分层
 
 > **状态（2026-07-20）**：分析结论入 EXPERIENCE + recipe
 > `header-jit-source-fusion`。不是一次 WIN 跑，而是后续融合任务的决策框架。
 
 ## 1. 问题
 
-omoe 热路径大多在调开源库。跨算子融合难，是否主要因为“调库 / 黑盒边界”？
+enginetailor 热路径大多在调开源库。跨算子融合难，是否主要因为“调库 / 黑盒边界”？
 能否读源码、改源码，或只提取关键路径做成 standalone 再融合？
 
 ## 2. 结论（短）
@@ -14,7 +14,7 @@ omoe 热路径大多在调开源库。跨算子融合难，是否主要因为“
 - **不完全是**：同库、头文件 JIT（DeepGEMM、SGLang `jit_kernel`）可以改 / vendorize，
   你们已经用 DeepGEMM SwiGLU epilogue 证明过。
 - **优先策略**：对 JIT 库做「读源码 → vendor 补丁 / 合并 `.cuh`」；
-  对简单 elementwise 可「抽核心 → omoe standalone」；
+  对简单 elementwise 可「抽核心 → enginetailor standalone」；
   对 cuDNN 类墙才换后端或长期自定义。
 - **不要**一上来写整层 megakernel；GEMM 已在峰值，收益在消中间张量。
 
@@ -26,8 +26,8 @@ omoe 热路径大多在调开源库。跨算子融合难，是否主要因为“
 | **B. 开源预编译** | 部分 FlashInfer | `site-packages/flashinfer` | 可读；改完常需重编 `_C.so`；epilogue hook 有限 |
 | **C. 黑盒** | cuDNN SDPA、cuBLAS/nvjet | 无源码 epilogue | 换库 / 自己写 / 接受边界 |
 
-已落地范例：`omoe/backends/dg_swiglu.py` + `omoe/kernels/deepgemm_swiglu/` →
-`vendor/deep_gemm_omoe`（不碰 stock install）。
+已落地范例：`enginetailor/backends/dg_swiglu.py` + `enginetailor/kernels/deepgemm_swiglu/` →
+`vendor/deep_gemm_enginetailor`（不碰 stock install）。
 
 本机已存在、可直接研究的 SGL 资产：
 
@@ -57,7 +57,7 @@ cos/sin cache + gate 重验，且要保留 merged-QKV 的独立 strides，并最
 ## 5. 四条工程路线（性价比）
 
 1. **同库源码融合**（默认首选）— 改 / 合并 SGL 或 DeepGEMM 头文件。  
-2. **抽取关键路径 → omoe standalone** — 适合 RMSNorm / RoPE / silu 等小算子。  
+2. **抽取关键路径 → enginetailor standalone** — 适合 RMSNorm / RoPE / silu 等小算子。
 3. **换可融合后端** — 例如带 output-quant 的 FA/CUTLASS；先微基准。  
 4. **整层 megakernel** — 研究项；大 GEMM 无法整层驻片上。
 
@@ -65,8 +65,8 @@ cos/sin cache + gate 重验，且要保留 merged-QKV 的独立 strides，并最
 
 融合未过 WIN bar 时，仍优先采用**可读 / 可 JIT 编辑**的算子，而不是黑盒：
 
-- 例：batched prefill attention 默认 `ANE_BATCHED_ATTN=fa4`（`flash_attn.cute`），
-  即使相对 cuDNN 只有 ~0.3 ms 级持平/微赢；`ANE_BATCHED_ATTN=sdpa` 回退黑盒。
+- 例：batched prefill attention 默认 `ENGINETAILOR_BATCHED_ATTN=fa4`（`flash_attn.cute`），
+  即使相对 cuDNN 只有 ~0.3 ms 级持平/微赢；`ENGINETAILOR_BATCHED_ATTN=sdpa` 回退黑盒。
 - 不为此牺牲 gate：必须 GATE PASS，且 wall 不得显著变差（噪声内 / 略快）。
 - 黑盒（cuDNN / cuBLAS 启发式）仅在明确更快且无可视替代时保留。
 
@@ -87,15 +87,15 @@ python scripts/probe_vendor_env.py --require --out runs/<campaign>/vendor-env.md
 
 ## 6. 与当前 scoreboard 的对应
 
-Live board: [`docs/TIP-SCOREBOARD-qwen3-4b-b200.md`](TIP-SCOREBOARD-qwen3-4b-b200.md)
+Live board: [`docs/TIP-SCOREBOARD-qwen3-4b-b200.md` (archived)](ARCHIVE.md)
 （2026-07-22，tip ≥ `d3f80af`）。
 
 | 板子 | 状态（2026-07-22 tip ≥ `d3f80af`） | 源码融合含义 |
 |------|------|----------------|
 | B16×512 bf16 | qknorm-fuse + FA4 + SwiGLU ~**48.5–50.1** ms | 非 GEMM 命名杠杆已 STOP（add-norm deepen / FA4 latency bar / QKV pin…） |
 | B=1 PP@8k bf16 | DeepGEMM SwiGLU **MERGED**；~65.1 vs SGL 64.2 | 残差 ~1.4% — 低优先 |
-| B16×512 fp8 | DeepGEMM block-scaled **default-on**：~**33.7 ms**（−13.5% vs rowwise）；领先同日 SGL ~15% | kill `ANE_FP8_GEMM=rowwise`；勿默认开 SGL qknorm-full |
-| B=1 PP fp8 | **B28 WIN MERGED-DEFAULT**：`down` DeepGEMM → **23.67 / 52.95** vs SGL **24.71 / 54.92** | kill `ANE_B1_FP8_DG_ROLES=0|off|rowwise`；多 role 仍 gate-red |
+| B16×512 fp8 | DeepGEMM block-scaled **default-on**：~**33.7 ms**（−13.5% vs rowwise）；领先同日 SGL ~15% | kill `ENGINETAILOR_FP8_GEMM=rowwise`；勿默认开 SGL qknorm-full |
+| B=1 PP fp8 | **B28 WIN MERGED-DEFAULT**：`down` DeepGEMM → **23.67 / 52.95** vs SGL **24.71 / 54.92** | kill `ENGINETAILOR_B1_FP8_DG_ROLES=0|off|rowwise`；多 role 仍 gate-red |
 | Decode TG | 领先 17–26%；decode-fp8 STOP（M≤64 启动开销） | 不再主投 bitwidth |
 
 已关闭（B19–B28 相关）：post-win / fp8 tip scoreboard、FA4、CuteDSL TGV、

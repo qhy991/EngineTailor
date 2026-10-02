@@ -6,9 +6,9 @@ import pytest
 
 pytest.importorskip("torch")
 
-from omoe import engine_plan
-from omoe.backends import dg_swiglu, fp8_gemm
-from omoe.engine_plan import (
+from enginetailor import engine_plan
+from enginetailor.backends import dg_swiglu, fp8_gemm
+from enginetailor.engine_plan import (
     DEEPGEMM_FP8_FEATURE,
     DEEPGEMM_SOURCE_SWIGLU_FEATURE,
     CapabilitySnapshot,
@@ -131,9 +131,9 @@ def test_source_probe_accepts_complete_read_only_materialized_package(
     tmp_path,
 ) -> None:
     monkeypatch.setattr(dg_swiglu, "_BOUND_IMPL", None)
-    monkeypatch.delenv("ANE_BP_SRC_SWIGLU_IMPL", raising=False)
+    monkeypatch.delenv("ENGINETAILOR_BP_SRC_SWIGLU_IMPL", raising=False)
     patch_dir = tmp_path / "patch"
-    package = tmp_path / "vendor" / "deep_gemm_omoe"
+    package = tmp_path / "vendor" / "deep_gemm_enginetailor"
     patch_dir.mkdir()
     patch = f"// fixture\n{dg_swiglu._IMPL_ANCHOR}\n"
     (patch_dir / "sm100_store_cd_swiglu.cuh").write_text(patch)
@@ -149,7 +149,7 @@ def test_source_probe_accepts_complete_read_only_materialized_package(
     for path in required:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("// fixture\n")
-    (package / ".omoe-swiglu-stamp").write_text(
+    (package / ".enginetailor-swiglu-stamp").write_text(
         dg_swiglu._stamp_key(dg_swiglu._apply_impl(patch))
     )
 

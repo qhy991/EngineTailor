@@ -24,7 +24,7 @@ class GateCapability:
     control: ControlInvocation = ControlInvocation()
     precision_policy: str = "standard"
     max_shape_positionals: int = 1
-    smoke_module: str = "omoe.smoke"
+    smoke_module: str = "enginetailor.smoke"
 
     def __post_init__(self) -> None:
         if self.precision_policy not in {"standard", "same_quant"}:
@@ -45,36 +45,36 @@ class GateCapability:
                 raise ValueError(
                     "same-quant gates cannot accept --fp8-baseline-attr"
                 )
-        # A gate lives either directly under ``omoe`` (substrate-level) or inside
-        # exactly one model lane (``omoe.models.<lane>.<module>``). Deeper paths
+        # A gate lives either directly under ``enginetailor`` (substrate-level) or inside
+        # exactly one model lane (``enginetailor.models.<lane>.<module>``). Deeper paths
         # stay rejected so a gate cannot hide behind an arbitrary import chain.
         if not re.fullmatch(
-            r"omoe\.(?:models\.[A-Za-z_][A-Za-z0-9_]*\.)?[A-Za-z_][A-Za-z0-9_]*",
+            r"enginetailor\.(?:models\.[A-Za-z_][A-Za-z0-9_]*\.)?[A-Za-z_][A-Za-z0-9_]*",
             self.smoke_module,
         ):
-            raise ValueError("smoke_module must be an omoe or omoe.models.<lane> module")
+            raise ValueError("smoke_module must be an enginetailor or enginetailor.models.<lane> module")
 
 
 # Registration is intentionally explicit.  Bootstrap and ablation gates are
 # not optimization acceptance authorities and must never become eligible just
 # because their filenames happen to start with ``gate_``.
 GATES = {
-    "omoe.models.qwen3.gate": GateCapability(
+    "enginetailor.models.qwen3.gate": GateCapability(
         precisions=frozenset({"bf16", "fp8"}),
         allowed_flags=frozenset({"--strict", "--fp8-baseline-attr"}),
     ),
-    "omoe.models.llama.gate": GateCapability(
+    "enginetailor.models.llama.gate": GateCapability(
         precisions=frozenset({"bf16"}),
         allowed_flags=frozenset(),
     ),
-    "omoe.models.qwen35.gate": GateCapability(
+    "enginetailor.models.qwen35.gate": GateCapability(
         precisions=frozenset({"bf16"}),
         allowed_flags=frozenset(),
     ),
     # Native Qwen3.5-122B-A10B block-FP8 correctness authority.  Its only
     # accepted argument binds the checkpoint-native FP8 baseline declaration;
     # workload shapes and the internal negative control are module-frozen.
-    "omoe.models.qwen35.gate_moe": GateCapability(
+    "enginetailor.models.qwen35.gate_moe": GateCapability(
         precisions=frozenset({"fp8"}),
         allowed_flags=frozenset({"--fp8-baseline-attr"}),
         control=ControlInvocation(argv_suffix=(), expected_marker="GATE PASS"),
@@ -82,7 +82,7 @@ GATES = {
     # Provider-owned Qwen3.5-122B TP2 authority. The module hard-binds the
     # SGLang/model/provider identities, native semantic oracle, and protected
     # FlashInfer parity arm; the campaign may select only its declared FP8 cell.
-    "omoe.models.qwen35.gate_sglang_tp2": GateCapability(
+    "enginetailor.models.qwen35.gate_sglang_tp2": GateCapability(
         precisions=frozenset({"fp8"}),
         allowed_flags=frozenset({"--fp8-baseline-attr"}),
     ),
@@ -92,7 +92,7 @@ GATES = {
     # MXFP4 weight blocks remain group-32; the two group sizes are deliberately
     # distinct and gate-owned.  This is operator evidence, never a full-model
     # quality or throughput authority.
-    "omoe.models.kimi.gate_k3_situ": GateCapability(
+    "enginetailor.models.kimi.gate_k3_situ": GateCapability(
         precisions=frozenset({"fp8"}),
         allowed_flags=frozenset({"--fp8-baseline-attr"}),
     ),
@@ -106,7 +106,7 @@ GATES = {
     # is a declaration and not a toggle. The control is the flag form, and the
     # gate prints its marker only when every measured stage rejected a
     # deliberately broken incremental decode.
-    "omoe.gate_glm52": GateCapability(
+    "enginetailor.gate_glm52": GateCapability(
         precisions=frozenset({"fp8"}),
         allowed_flags=frozenset({"--fp8-baseline-attr"}),
         control=ControlInvocation(
@@ -119,52 +119,52 @@ GATES = {
     # default reached only 123/128 on that device. Admit the exact public
     # baseline and two pre-registered, default-off parity-seam candidates for
     # bounded successor trials; the gate still judges each against PyTorch/MPS.
-    "omoe.models.mlx.gate": GateCapability(
+    "enginetailor.models.mlx.gate": GateCapability(
         precisions=frozenset({"bf16"}),
         allowed_flags=frozenset({"--candidate-variant"}),
         value_flags=(("--candidate-variant", frozenset({"public", "fusion", "compile-seams"})),),
         max_shape_positionals=0,
     ),
     # Pi05 VLA family gate (flow-matching action head; relerr bar in module).
-    "omoe.models.pi05.gate": GateCapability(
+    "enginetailor.models.pi05.gate": GateCapability(
         precisions=frozenset({"bf16"}),
         allowed_flags=frozenset(),
     ),
     # Wall-OSS VLA family gate (continuous normalized-action agreement).
-    "omoe.models.walloss.gate": GateCapability(
+    "enginetailor.models.walloss.gate": GateCapability(
         precisions=frozenset({"bf16"}),
         allowed_flags=frozenset(),
     ),
     # Oasis-500M world-model family gate (continuous latent-frame agreement).
     # No flags: the faithful command is the bare module, and the frame count is
-    # the one allowed positional. omoe.models.oasis.gate_ref is the bootstrap
+    # the one allowed positional. enginetailor.models.oasis.gate_ref is the bootstrap
     # cross-check against open-oasis and is deliberately NOT registered.
-    "omoe.models.oasis.gate": GateCapability(
+    "enginetailor.models.oasis.gate": GateCapability(
         precisions=frozenset({"bf16"}),
         allowed_flags=frozenset(),
     ),
-    # OMDepth / BridgeDepth stereo (external ANE_OMDEPTH_ROOT engine).
+    # OMDepth / BridgeDepth stereo (external ENGINETAILOR_OMDEPTH_ROOT engine).
     # Amp path is fp16; contract precision class is fp16 (non-LLM).
-    "omoe.models.omdepth.gate": GateCapability(
+    "enginetailor.models.omdepth.gate": GateCapability(
         precisions=frozenset({"fp16", "bf16"}),
         allowed_flags=frozenset(),
     ),
     # FLUX.1 AutoencoderKL decoder (continuous RGB-tensor agreement).
     # The faithful acceptance command is bare; --negative-control is a
     # sensitivity probe and therefore intentionally excluded here.
-    "omoe.models.flux.gate_vae": GateCapability(
+    "enginetailor.models.flux.gate_vae": GateCapability(
         precisions=frozenset({"bf16"}),
         allowed_flags=frozenset(),
     ),
     # Pinned GGUF execution through an external llama.cpp/Metal checkout. The
     # same quantized values are evaluated through candidate and native
     # kill-switch fallback paths in one binary.
-    "omoe.models.llamacpp.gate_metal": GateCapability(
+    "enginetailor.models.llamacpp.gate_metal": GateCapability(
         precisions=frozenset({"q4_k_m"}),
         allowed_flags=frozenset(),
         precision_policy="same_quant",
         max_shape_positionals=0,
-        smoke_module="omoe.models.llamacpp.smoke_metal",
+        smoke_module="enginetailor.models.llamacpp.smoke_metal",
     ),
 }
 

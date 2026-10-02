@@ -5,17 +5,17 @@ from dataclasses import replace
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from omoe.artifacts import (
+from enginetailor.artifacts import (
     CapsuleCatalogEntry,
     CapsuleStatus,
     SupplyChainProvenance,
 )
-from omoe.artifacts.catalog import CapsuleCatalog
-from omoe.control_plane import (
+from enginetailor.artifacts.catalog import CapsuleCatalog
+from enginetailor.control_plane import (
     CatalogDeploymentController,
     DeploymentControlError,
 )
-from omoe.runtime import DeploymentPolicy, LocalRuntimeHost
+from enginetailor.runtime import DeploymentPolicy, LocalRuntimeHost
 from orchestrate.exporter.artifact_resolver import (
     LocalSignedArtifactResolver,
     LocalSignedCapsuleArtifact,
@@ -41,7 +41,7 @@ def _release(tmp_path):
     provenance = SupplyChainProvenance(
         package_index_url="https://packages.example/simple",
         base_image="registry.example/runtime@sha256:" + "a" * 64,
-        image_reference="registry.example/omoe/fixture:release",
+        image_reference="registry.example/enginetailor/fixture:release",
         platform="linux/amd64",
     )
     signed = sign_capsule_supply_chain(

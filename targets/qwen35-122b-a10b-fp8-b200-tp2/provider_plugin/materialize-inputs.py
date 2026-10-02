@@ -10,7 +10,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from omoe.artifacts import (
+from enginetailor.artifacts import (
     CompilerArtifact,
     CompilerBinding,
     CompilerResourceUsage,
@@ -18,18 +18,18 @@ from omoe.artifacts import (
     CompilerSpecializationManifest,
     TensorABI,
 )
-from omoe.artifacts.plugin_package import (
+from enginetailor.artifacts.plugin_package import (
     PluginEntrypoint,
     PluginPackageManifest,
 )
-from omoe.artifacts.supply_chain import WheelhouseLock
-from omoe.engine_plan import ParallelExecutionPlan, TargetSpec, compile_execution_plan
-from omoe.plugin_sdk import (
+from enginetailor.artifacts.supply_chain import WheelhouseLock
+from enginetailor.engine_plan import ParallelExecutionPlan, TargetSpec, compile_execution_plan
+from enginetailor.plugin_sdk import (
     PLUGIN_SDK_VERSION,
     CapabilitySnapshot,
     register_model_plan_plugin,
 )
-from omoe.runtime import CURRENT_RUNTIME_ABI
+from enginetailor.runtime import CURRENT_RUNTIME_ABI
 
 
 def digest(path: Path) -> str:
@@ -56,8 +56,8 @@ def main() -> int:
     repo = args.repo.resolve()
     source = repo / "targets/qwen35-122b-a10b-fp8-b200-tp2/provider_plugin/src"
     sys.path.insert(0, str(source))
-    from omoe_qwen35_sglang_tp2 import MODEL_PLAN
-    from omoe_qwen35_sglang_tp2.plan import (
+    from enginetailor_qwen35_sglang_tp2 import MODEL_PLAN
+    from enginetailor_qwen35_sglang_tp2.plan import (
         ACCELERATOR_COUNT,
         CAPACITY,
         HARDWARE,
@@ -181,7 +181,7 @@ def main() -> int:
     compiler_path.write_bytes(compiler_manifest.to_json_bytes())
 
     wheel = args.wheel.resolve()
-    expected_wheel = "omoe_qwen35_sglang_tp2_provider-0.1.0-py3-none-any.whl"
+    expected_wheel = "enginetailor_qwen35_sglang_tp2_provider-0.1.0-py3-none-any.whl"
     if wheel.name != expected_wheel or digest(wheel) != (
         "f5c5df761a3d116b9fb12360bbc104bc76dd6b84839b14604110a66c6865b197"
     ):
@@ -191,7 +191,7 @@ def main() -> int:
     shutil.copyfile(wheel, wheelhouse / wheel.name)
     wheelhouse_lock = WheelhouseLock.from_directory(wheelhouse)
     plugin_manifest = PluginPackageManifest(
-        distribution="omoe-qwen35-sglang-tp2-provider",
+        distribution="enginetailor-qwen35-sglang-tp2-provider",
         version="0.1.0",
         sdk_version=PLUGIN_SDK_VERSION,
         runtime_abi=CURRENT_RUNTIME_ABI,
@@ -201,13 +201,13 @@ def main() -> int:
             PluginEntrypoint(
                 "engine_provider",
                 "sglang-qwen35-tp2",
-                "omoe_qwen35_sglang_tp2",
+                "enginetailor_qwen35_sglang_tp2",
                 "ENGINE_PROVIDER",
             ),
             PluginEntrypoint(
                 "model_plan",
                 "qwen35_moe",
-                "omoe_qwen35_sglang_tp2",
+                "enginetailor_qwen35_sglang_tp2",
                 "MODEL_PLAN",
             ),
         ),
@@ -217,7 +217,7 @@ def main() -> int:
 
     release_request = {
         "schema_version": 1,
-        "kind": "omoe.provider-plugin-signing-request",
+        "kind": "enginetailor.provider-plugin-signing-request",
         "status": "awaiting-owner-signature",
         "product_win": False,
         "plugin_package": {
@@ -250,7 +250,7 @@ def main() -> int:
 
     evidence = {
         "schema_version": 1,
-        "kind": "omoe.target-capsule-inputs",
+        "kind": "enginetailor.target-capsule-inputs",
         "status": "qualified_baseline",
         "product_win": False,
         "plan_sha256": digest(output / "execution-plan.json"),

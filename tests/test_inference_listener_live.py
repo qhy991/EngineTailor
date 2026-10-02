@@ -19,21 +19,21 @@ from cryptography.x509.oid import NameOID
 pytest.importorskip("fastapi")
 pytest.importorskip("uvicorn")
 
-from omoe.artifacts import CapsuleCatalog, CapsuleStatus
-from omoe.control_plane import (
+from enginetailor.artifacts import CapsuleCatalog, CapsuleStatus
+from enginetailor.control_plane import (
     CatalogDeploymentController,
     CatalogDeploymentSupervisor,
     DeploymentHealthConfig,
     DeploymentRequestGateway,
 )
-from omoe.inference_listener import (
+from enginetailor.inference_listener import (
     InferenceListenerManifest,
     InferencePrincipalFile,
     InferenceTenantPolicy,
     assemble_inference_listener,
 )
-from omoe.openai_gateway import OpenAIGatewayAlias
-from omoe.runtime import DeploymentPolicy, LocalRuntimeHost, OutputEvent
+from enginetailor.openai_gateway import OpenAIGatewayAlias
+from enginetailor.runtime import DeploymentPolicy, LocalRuntimeHost, OutputEvent
 from orchestrate.deployment_bootstrap import UvicornDeploymentInferenceServer
 from tests.test_catalog_deployment_controller import _entry, _load_spec, _Resolver
 

@@ -8,7 +8,7 @@ regime: flow-matching / diffusion decode, batch=1, fixed suffix shape, N repeate
 verdict: WIN
 effect: Pi05 A-stage (10-step denoise) isolated 726 -> 145 ms (5.02x); full e2e 884.4 -> 484.6 ms (1.83x, -45.2%)
 evidence: gate_pi05 stage-2 candidate-vs-oracle relerr 0.000e+00 PASS, kill-switch PASS, negative-control CONVICTS; RESULT.md
-source: task/pi05-omoe-orin-compile-graph
+source: task/pi05-enginetailor-orin-compile-graph
 date: 2026-07-23
 model-scope: VLA flow-matching action expert / any iterative-denoise head
 preconditions: the loop re-runs the SAME fixed-shape step function N times; per-step inputs are device tensors (no host-sync in the loop); constants (KV, masks, positions, RoPE) are reusable across steps; capture warmup excluded from timing

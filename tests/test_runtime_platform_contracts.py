@@ -5,7 +5,7 @@ from dataclasses import replace
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from omoe.artifacts import (
+from enginetailor.artifacts import (
     CapsuleCatalogEntry,
     CapsuleContractError,
     CapsuleDescriptor,
@@ -14,20 +14,20 @@ from omoe.artifacts import (
     WheelhouseLock,
     sign_supply_chain_statement,
 )
-from omoe.artifacts.plugin_package import (
+from enginetailor.artifacts.plugin_package import (
     PluginEntrypoint,
     PluginPackageManifest,
     sign_plugin_package_manifest,
 )
-from omoe.engine_plan import (
+from enginetailor.engine_plan import (
     CapabilitySnapshot,
-    LegacyOptions,
+    RuntimeOptions,
     ParallelExecutionPlan,
     TargetSpec,
     compile_execution_plan,
 )
-from omoe.plugin_sdk import PLUGIN_SDK_VERSION
-from omoe.runtime import (
+from enginetailor.plugin_sdk import PLUGIN_SDK_VERSION
+from enginetailor.runtime import (
     CURRENT_RUNTIME_ABI,
     ENGINE_PROVIDER_API,
     CapsuleLoadSpec,
@@ -83,13 +83,13 @@ def _capsule() -> CapsuleDescriptor:
 
 
 def test_runtime_abi_is_fail_closed_and_minor_forward_compatible() -> None:
-    host = RuntimeABI(name="omoe.runtime", major=1, minor=3)
-    host.require_supports(RuntimeABI(name="omoe.runtime", major=1, minor=2))
+    host = RuntimeABI(name="enginetailor.runtime", major=1, minor=3)
+    host.require_supports(RuntimeABI(name="enginetailor.runtime", major=1, minor=2))
 
     with pytest.raises(RuntimeABIError, match="incompatible"):
-        host.require_supports(RuntimeABI(name="omoe.runtime", major=2, minor=0))
+        host.require_supports(RuntimeABI(name="enginetailor.runtime", major=2, minor=0))
     with pytest.raises(RuntimeABIError, match="incompatible"):
-        host.require_supports(RuntimeABI(name="omoe.runtime", major=1, minor=4))
+        host.require_supports(RuntimeABI(name="enginetailor.runtime", major=1, minor=4))
 
 
 def test_runtime_abi_and_deployment_policy_round_trip_strictly() -> None:
@@ -124,7 +124,7 @@ def test_capsule_and_catalog_contracts_round_trip() -> None:
     entry = CapsuleCatalogEntry(
         descriptor=capsule,
         status=CapsuleStatus.QUALIFIED,
-        uri="oci://registry.example/omoe/qwen3@sha256:" + _DIGEST,
+        uri="oci://registry.example/enginetailor/qwen3@sha256:" + _DIGEST,
         aliases=("qwen3-b200-c16",),
     )
     assert CapsuleCatalogEntry.from_dict(entry.to_dict()) == entry
@@ -138,7 +138,7 @@ def test_capsule_contract_rejects_tampering_and_catalog_ambiguity() -> None:
         CapsuleCatalogEntry(
             descriptor=capsule,
             status=CapsuleStatus.PRODUCTION,
-            uri="file:///srv/omoe/qwen3",
+            uri="file:///srv/enginetailor/qwen3",
             aliases=("stable", "stable"),
         )
 
@@ -166,7 +166,7 @@ def _load_spec():
     plan = compile_execution_plan(
         target,
         CapabilitySnapshot(device_kind="cuda"),
-        options=LegacyOptions.from_dict({"ANE_PREFILL_GEMM": "bf16"}),
+        options=RuntimeOptions.from_dict({"ENGINETAILOR_PREFILL_GEMM": "bf16"}),
     )
     descriptor = replace(_capsule(), plan_hash=plan.plan_hash)
     return CapsuleLoadSpec(
@@ -193,7 +193,7 @@ def _tp2_load_spec() -> CapsuleLoadSpec:
     plan = compile_execution_plan(
         target,
         CapabilitySnapshot(device_kind="cuda"),
-        options=LegacyOptions.from_dict({"ANE_PREFILL_GEMM": "bf16"}),
+        options=RuntimeOptions.from_dict({"ENGINETAILOR_PREFILL_GEMM": "bf16"}),
         parallel=ParallelExecutionPlan(
             provider="sglang",
             world_size=2,
@@ -320,11 +320,11 @@ def test_runtime_host_keeps_per_capsule_provider_versions_isolated(
             self.engine_provider = providers[version]
 
     monkeypatch.setattr(
-        "omoe.plugin_sdk.discover_plugin_package",
+        "enginetailor.plugin_sdk.discover_plugin_package",
         lambda signed, **_kwargs: (signed.manifest.version,),
     )
     monkeypatch.setattr(
-        "omoe.plugin_sdk.resolve_engine_provider_bootstrap",
+        "enginetailor.plugin_sdk.resolve_engine_provider_bootstrap",
         lambda discovered: Bootstrap(discovered[0]),
     )
     signer = Ed25519PrivateKey.generate()
@@ -417,7 +417,7 @@ def test_local_runtime_host_fails_closed_before_engine_construction() -> None:
     capsule = _load_spec()
     incompatible = replace(
         capsule.descriptor,
-        runtime_abi=RuntimeABI(name="omoe.runtime", major=2, minor=0),
+        runtime_abi=RuntimeABI(name="enginetailor.runtime", major=2, minor=0),
     )
     calls = []
     host = LocalRuntimeHost(engine_factory=lambda *_args: calls.append(True))
@@ -806,8 +806,8 @@ def test_runtime_snapshot_prometheus_and_trace_lifecycle() -> None:
     assert public_events[1].output_index == 0
     assert public_events[-1].output_index is None
     exposition = instance.prometheus_metrics()
-    assert "omoe_runtime_live{" in exposition
-    assert "omoe_runtime_active_requests{" in exposition
+    assert "enginetailor_runtime_live{" in exposition
+    assert "enginetailor_runtime_active_requests{" in exposition
 
     instance.drain()
     draining = instance.snapshot()

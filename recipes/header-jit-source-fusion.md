@@ -36,7 +36,7 @@ untouched. The win is **deleted HBM traffic**, not a faster GEMM body.
    entry if gate-clean). Prefer this.
 2. GEMM then pointwise, library has / allows value epilogue → epilogue fusion
    (see [gemm-swiglu-epilogue-fusion](gemm-swiglu-epilogue-fusion.md)).
-3. Pointwise-only and library is opaque → extract the critical loop into an omoe
+3. Pointwise-only and library is opaque → extract the critical loop into an enginetailor
    standalone CUDA/Triton kernel, then fuse on *your* boundary.
 4. Black-box attention/GEMM heuristic (cuDNN SDPA, cuBLAS cluster) → swap backend
    or accept the wall; do not expect source fusion.

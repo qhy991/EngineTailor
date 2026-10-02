@@ -7,7 +7,7 @@
  *
  * Only raw device pointers, shapes/strides, a dtype enum, and a cudaStream_t
  * (as void*) cross the ABI -- no framework tensor types. The in-place semantics
- * match omoe/ops/rmsnorm.py:add_reference exactly (fp32 reduction, bf16 I/O):
+ * match enginetailor/ops/rmsnorm.py:add_reference exactly (fp32 reduction, bf16 I/O):
  *
  *     new_res = round_bf16(residual + input)                       -> residual
  *     input   = round_bf16( float(new_res)

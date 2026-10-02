@@ -4,8 +4,8 @@ from dataclasses import replace
 
 import pytest
 
-from omoe.engine_plan import SLAEnvelope
-from omoe.runtime import (
+from enginetailor.engine_plan import SLAEnvelope
+from enginetailor.runtime import (
     SchedulerAdmissionError,
     SchedulerMetrics,
     SchedulerPolicy,

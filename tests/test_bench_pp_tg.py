@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from omoe.models.qwen3.bench_pp_tg import DEFAULT_DEPTHS, DEFAULT_N_GEN, format_table
+from enginetailor.models.qwen3.bench_pp_tg import DEFAULT_DEPTHS, DEFAULT_N_GEN, format_table
 
 
 def test_defaults_cap_at_8k():
@@ -14,7 +14,7 @@ def test_defaults_cap_at_8k():
 def test_format_table_pp_and_tg():
     text = format_table([
         {
-            "stack": "omoe",
+            "stack": "enginetailor",
             "mode": "pp",
             "metric": "prefill_ms",
             "depth": 3000,
@@ -22,7 +22,7 @@ def test_format_table_pp_and_tg():
             "tok_s": 240000.0,
         },
         {
-            "stack": "omoe",
+            "stack": "enginetailor",
             "mode": "tg",
             "metric": "decode_ms_step",
             "depth": 3000,
@@ -37,7 +37,7 @@ def test_format_table_pp_and_tg():
         },
     ])
     assert "PP / TG@depth" in text
-    assert "omoe" in text
+    assert "enginetailor" in text
     assert "3000" in text
     assert "pp_ms" in text
     assert "tg_ms/step" in text

@@ -8,15 +8,15 @@ from typing import Any
 
 import pytest
 
-from omoe.models.mlx.bench_stock import (
+from enginetailor.models.mlx.bench_stock import (
     ENTRYPOINT,
     EXPECTED_MLX_LM_VERSION,
     StockBenchmarkResult,
     StockGenerationSample,
     build_machine_record,
 )
-from omoe.models.mlx.runner import MlxWorkload
-from omoe.models.mlx.profile_stock import (
+from enginetailor.models.mlx.runner import MlxWorkload
+from enginetailor.models.mlx.profile_stock import (
     _build_share_table,
     _temporary_replacements,
     build_parser,
@@ -150,7 +150,7 @@ def test_baseline_validator_accepts_an_untampered_stock_record():
     "tamper",
     [
         lambda record: record.__setitem__(
-            "schema", "omoe.mlx_lm_stock_generate_benchmark.v1"
+            "schema", "enginetailor.mlx_lm_stock_generate_benchmark.v1"
         ),
         lambda record: record.__setitem__(
             "status", "MEASURED_STOCK_BASELINE"

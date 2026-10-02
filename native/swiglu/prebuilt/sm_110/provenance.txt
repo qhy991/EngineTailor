@@ -1,13 +1,13 @@
-# omoe_swiglu build provenance
+# enginetailor_swiglu build provenance
 built_arch: sm_110
 compute_arch: compute_110
-flags: -shared -Xcompiler -fPIC --cudart shared -gencode arch=compute_110,code=sm_110 -O3 -lineinfo --ptxas-options=-v -std=c++17 -I$HOME/Projects/users/<user>/ane-walloss05-thor-phase6-swiglu-sm110/native/swiglu/include
+flags: -shared -Xcompiler -fPIC --cudart shared -gencode arch=compute_110,code=sm_110 -O3 -lineinfo --ptxas-options=-v -std=c++17 -I$HOME/Projects/users/<user>/enginetailor-walloss05-thor-phase6-swiglu-sm110/native/swiglu/include
 so_mtime: 2026-07-30T02:04:00Z
 
 ## source/build sha256
-dadb4e05442b5f75edb71228aebdf36633594132f01c5a38a867e9aa8d3872fd  $HOME/Projects/users/<user>/ane-walloss05-thor-phase6-swiglu-sm110/native/swiglu/src/swiglu.cu
-4d68e4d70e0b35da111e3f1436e9e100f8f497cee74994dd30191dc5febb4bbf  $HOME/Projects/users/<user>/ane-walloss05-thor-phase6-swiglu-sm110/native/swiglu/include/omoe_swiglu.h
-b97109bdab5b02316ee86f6f4fbdc36b26e6be279d03ad702c2ec88cd78d24dc  $HOME/Projects/users/<user>/ane-walloss05-thor-phase6-swiglu-sm110/native/swiglu/build.sh
+dadb4e05442b5f75edb71228aebdf36633594132f01c5a38a867e9aa8d3872fd  $HOME/Projects/users/<user>/enginetailor-walloss05-thor-phase6-swiglu-sm110/native/swiglu/src/swiglu.cu
+4d68e4d70e0b35da111e3f1436e9e100f8f497cee74994dd30191dc5febb4bbf  $HOME/Projects/users/<user>/enginetailor-walloss05-thor-phase6-swiglu-sm110/native/swiglu/include/enginetailor_swiglu.h
+b97109bdab5b02316ee86f6f4fbdc36b26e6be279d03ad702c2ec88cd78d24dc  $HOME/Projects/users/<user>/enginetailor-walloss05-thor-phase6-swiglu-sm110/native/swiglu/build.sh
 
 ## nvcc/ptxas resource output
 ptxas info    : 0 bytes gmem
@@ -32,7 +32,7 @@ Cuda compilation tools, release 13.0, V13.0.88
 Build cuda_13.0.r13.0/compiler.36424714_0
 
 ## artifact sha256
-3e082d0c7ebf16d11e417453ffed6c0c371afe4ee5a4f749682c7e28112cb6b4  $HOME/Projects/users/<user>/ane-walloss05-thor-phase6-swiglu-sm110/native/swiglu/prebuilt/sm_110/libomoe_swiglu.so
+3e082d0c7ebf16d11e417453ffed6c0c371afe4ee5a4f749682c7e28112cb6b4  $HOME/Projects/users/<user>/enginetailor-walloss05-thor-phase6-swiglu-sm110/native/swiglu/prebuilt/sm_110/libenginetailor_swiglu.so
 
 ## objdump -p (NEEDED)
   NEEDED               libcudart.so.13
@@ -76,7 +76,7 @@ arch = sm_110
 code version = [1,8]
 host = linux
 compile_size = 64bit
-identifier = $HOME/Projects/users/<user>/ane-walloss05-thor-phase6-swiglu-sm110/native/swiglu/src/swiglu.cu
+identifier = $HOME/Projects/users/<user>/enginetailor-walloss05-thor-phase6-swiglu-sm110/native/swiglu/src/swiglu.cu
 
 Resource usage:
  Common:
@@ -88,7 +88,7 @@ arch = sm_110
 code version = [1,8]
 host = linux
 compile_size = 64bit
-identifier = $HOME/Projects/users/<user>/ane-walloss05-thor-phase6-swiglu-sm110/native/swiglu/src/swiglu.cu
+identifier = $HOME/Projects/users/<user>/enginetailor-walloss05-thor-phase6-swiglu-sm110/native/swiglu/src/swiglu.cu
 
 Resource usage:
  Common:

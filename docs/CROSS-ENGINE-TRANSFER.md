@@ -19,9 +19,9 @@ does not exist yet.
 
 | claim | axis | status | what actually moves |
 |---|---|---|---|
-| existing SGLang campaign | — | BUILT (`ane.sglang-e2e-target`, `campaigns/qwen35-122b-a10b-fp8-b200-tp2`) | **governance**: omoe orchestrates, gates, and admits; the runtime stays SGLang |
-| H2 (§5b) | omoe cell → omoe cell | PENDING | mechanisms across `(model, hardware)` inside one engine |
-| **H3 (this document)** | omoe substrate → vLLM / SGLang | **not started** | mechanisms across *engines* |
+| existing SGLang campaign | — | BUILT (`enginetailor.sglang-e2e-target`, `campaigns/qwen35-122b-a10b-fp8-b200-tp2`) | **governance**: enginetailor orchestrates, gates, and admits; the runtime stays SGLang |
+| H2 (§5b) | enginetailor cell → enginetailor cell | PENDING | mechanisms across `(model, hardware)` inside one engine |
+| **H3 (this document)** | enginetailor substrate → vLLM / SGLang | **not started** | mechanisms across *engines* |
 
 H3 is the claim that answers the standing objection recorded in
 `paper/DAI2026-SUBMISSION-PLAN.md` §1 — that vLLM and SGLang are already
@@ -33,7 +33,7 @@ recoverable in production engines**.
 
 ## 2. Claim under test
 
-**H3.** Mechanisms discovered and verified on the minimal omoe substrate can be
+**H3.** Mechanisms discovered and verified on the minimal enginetailor substrate can be
 re-qualified inside a pinned production engine (SGLang, then vLLM) at a
 **migration cost predictable in advance from the target engine's editability
 class**, and that prediction plus the transferred mechanism lowers measured
@@ -50,7 +50,7 @@ while the second fails.
   in the target engine faster than a cold arm, without reducing final verified
   quality.
 
-**Non-claims.** H3 does not claim omoe's runtime is faster than the target
+**Non-claims.** H3 does not claim enginetailor's runtime is faster than the target
 engine, that every mechanism transfers, or that transfer is bidirectional. It
 does not license a "beats X" statement — see §7 board discipline.
 
@@ -70,7 +70,7 @@ That recipe is currently a **retrospective lesson**. H3a promotes it to a
 |---|---|---|---|
 | **S** | mechanism lives in the engine's **own host code** — scheduler, graph capture, batching, host-sync. No third-party library boundary is crossed | transfers | small–medium — plain Python edit in the engine's own source |
 | **A** | adjacent kernels come from a header-JIT library (DeepGEMM, `sglang.jit_kernel`); cache key folds the header hash | transfers | small — bounded `.cuh` edit + one binding |
-| **B** | pointwise/elementwise loop is extractable; fusion can be re-formed on an omoe-owned boundary | transfers with a new seam | medium — new standalone kernel + call-site rewiring |
+| **B** | pointwise/elementwise loop is extractable; fusion can be re-formed on an enginetailor-owned boundary | transfers with a new seam | medium — new standalone kernel + call-site rewiring |
 | **C** | mechanism lives inside a compiled extension, cuDNN/cuBLAS heuristic, or a cross-library residual stack | does **not** transfer | none — recorded as a predicted wall |
 
 **Class S was added after the first audit run.** The A/B/C taxonomy in
@@ -129,9 +129,9 @@ cost saving here, and it keeps H2 and H3 directly comparable.
 
 | arm | information visible before target search |
 |---|---|
-| cold | generic operating rules and community-kernel inventory; empty target ledger/portfolio; **no** omoe recipes |
-| recipes | cold, plus the §4 audit rows and recipe mechanism + preconditions, stripped of omoe-specific results |
-| full transfer | recipes, plus the executable omoe variant as a reference implementation, provenance intact |
+| cold | generic operating rules and community-kernel inventory; empty target ledger/portfolio; **no** enginetailor recipes |
+| recipes | cold, plus the §4 audit rows and recipe mechanism + preconditions, stripped of enginetailor-specific results |
+| full transfer | recipes, plus the executable enginetailor variant as a reference implementation, provenance intact |
 
 Same as §5b: identical agent version, task specification, compute budget,
 dispatch policy, and target gate across arms; randomized run order; ≥3
@@ -161,7 +161,7 @@ candidate is never a transfer success.
 
 ### 6.1 Circular provenance — the mechanism came from the target engine
 
-Several omoe mechanisms are SGLang-derived. The clearest case is on record:
+Several enginetailor mechanisms are SGLang-derived. The clearest case is on record:
 `FusedQKNormRopeStoreKernel` (EXPERIENCE 2026-07-20) is a near-verbatim copy of
 SGL's `fused_rope_store_kernel` with the RMSNorm reduction folded in.
 "Transferring" such a mechanism back into SGLang is circular and must be
@@ -173,7 +173,7 @@ engine's arms, and the exclusion list ships with the §4 audit table.
 **Correction after the first audit run.** An earlier draft of this section
 asserted the rule was cheap to apply automatically "because provenance was
 recorded at the time". That is wrong, and the audit measured it: `source:`
-records the *omoe task* that discovered a mechanism, never the upstream library
+records the *enginetailor task* that discovered a mechanism, never the upstream library
 it may have been lifted from. Inferring origin from copy-language near an
 engine reference produced false positives at a rate that makes silent exclusion
 unsafe — it fired on "vendored block-scaled" (pointing at DeepGEMM, not the
@@ -200,7 +200,7 @@ A1 recorded that vLLM would not install on the B200 box; A3 recorded that the
 re-attempt is pending. Therefore:
 
 - **SGLang is the first engine.** It has a pinned commit, a registered gate
-  (`omoe.gate_qwen35_sglang_tp2`), a bench, `orchestrate/sglang_e2e_contract.py`,
+  (`enginetailor.gate_qwen35_sglang_tp2`), a bench, `orchestrate/sglang_e2e_contract.py`,
   and a clean NCU census (`profile/qwen35-tp2-p1-clean-ncu-census`).
 - **vLLM is the second engine**, and its role is narrow: to show the H3a
   prediction is not SGLang-specific. A vLLM arm run *before* the SGLang arm
@@ -220,7 +220,7 @@ the cold arm must be run rather than assumed.
 
 The target engine's gate must be instantiated and calibrated per protocol —
 fresh negative control proving the gate convicts, on that engine. A mechanism
-"verified" by omoe's gate and merely *observed* not to break SGLang is not a
+"verified" by enginetailor's gate and merely *observed* not to break SGLang is not a
 transfer hit. This is not optional overhead; it is the thing being measured in
 §8.
 
@@ -232,7 +232,7 @@ Two claims that must never be merged into one sentence:
 
 - **"mechanism M improves pinned SGLang by X%"** — the H3 board. Baseline is
   the pinned engine at its own best config; the delta is attributable to M.
-- **"omoe beats SGLang by Y%"** — the existing anchor board.
+- **"enginetailor beats SGLang by Y%"** — the existing anchor board.
 
 A5's two-board rule and the quality-eval obligation for semantic-class changes
 apply without modification. An H3 result never upgrades an anchor claim, and an
@@ -246,10 +246,10 @@ Porting a fused kernel is roughly a day of work. **Establishing that it did not
 break the engine is the expensive part**, and it is the part every practitioner
 pays repeatedly and privately.
 
-omoe's acceptance protocol is engine-agnostic by construction: teacher-forced
+enginetailor's acceptance protocol is engine-agnostic by construction: teacher-forced
 top-1 agreement against a frozen reference trajectory, a negative control that
 must convict, and independent re-verification outside the agent's control. None
-of that is specific to the omoe runtime.
+of that is specific to the enginetailor runtime.
 
 So the headline number of this experiment is not a speedup. It is:
 
@@ -286,7 +286,7 @@ first read on H3b, and produces the §8 number regardless of how the arms land.
 
 ## 10. Why the ANTI recipes are the underrated asset
 
-22 of 102 recipes carry `verdict: ANTI`. A mechanism that is ANTI on the omoe
+22 of 102 recipes carry `verdict: ANTI`. A mechanism that is ANTI on the enginetailor
 substrate but WIN inside SGLang — or the reverse — is a **stronger finding than
 any speedup**, because it shows the verdict is a property of the *engine
 structure*, not of the mechanism. That is the sharpest available argument for

@@ -36,7 +36,7 @@ def _target() -> dict[str, object]:
 def _snapshot() -> dict[str, object]:
     return {
         "schema_version": 2,
-        "kind": "ane.ecosystem-snapshot",
+        "kind": "enginetailor.ecosystem-snapshot",
         "generated_at": "2026-08-01T00:00:00Z",
         "expires_at": "2026-08-08T00:00:00Z",
         "coverage": "complete",

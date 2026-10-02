@@ -247,7 +247,7 @@ def test_flat_outer_source_has_one_graph_constructor_and_one_replay_site() -> No
     forbidden = {
         "FixedIndexActionExecutor",
         "execute_fixed_index_action",
-        "_omoe_fixed_index_executor",
+        "_enginetailor_fixed_index_executor",
     }
     names = {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
     attributes = {
@@ -572,17 +572,17 @@ def _assert_phase_a_exact(
 
 
 @pytest.mark.skipif(
-    os.environ.get("ANE_RUN_WALLOSS_FLAT_PHASE_A") != "1",
+    os.environ.get("ENGINETAILOR_RUN_WALLOSS_FLAT_PHASE_A") != "1",
     reason="leased-GPU Phase A is explicit and must run before graph timing",
 )
 def test_gpu_phase_a_full_hidden_action_all_kv_and_first_state() -> None:
     if not torch.cuda.is_available():
-        pytest.fail("ANE_RUN_WALLOSS_FLAT_PHASE_A=1 requires the leased B200")
+        pytest.fail("ENGINETAILOR_RUN_WALLOSS_FLAT_PHASE_A=1 requires the leased B200")
 
-    from omoe.models.walloss.loader import load_walloss, make_seeded_inputs
-    from omoe.models.walloss.model import configure_runtime, reset_rngs
-    from omoe.ops.walloss_rmsnorm import fused_action_rmsnorms
-    from omoe.models.walloss.runtime import _prepare_context
+    from enginetailor.models.walloss.loader import load_walloss, make_seeded_inputs
+    from enginetailor.models.walloss.model import configure_runtime, reset_rngs
+    from enginetailor.ops.walloss_rmsnorm import fused_action_rmsnorms
+    from enginetailor.models.walloss.runtime import _prepare_context
 
     configure_runtime()
     bundle = load_walloss()
@@ -683,19 +683,19 @@ def _pointer_census(snapshot: dict[str, int]) -> dict[str, Any]:
 
 
 @pytest.mark.skipif(
-    os.environ.get("ANE_RUN_WALLOSS_FLAT_GRAPH_PROBE") != "1",
+    os.environ.get("ENGINETAILOR_RUN_WALLOSS_FLAT_GRAPH_PROBE") != "1",
     reason="leased-GPU flat graph probe is explicit and runs only after Phase A",
 )
 def test_gpu_flat_outer_graph_capture_freshness_and_lifetime() -> None:
     if not torch.cuda.is_available():
-        pytest.fail("ANE_RUN_WALLOSS_FLAT_GRAPH_PROBE=1 requires the leased B200")
+        pytest.fail("ENGINETAILOR_RUN_WALLOSS_FLAT_GRAPH_PROBE=1 requires the leased B200")
     assert os.environ.get("CUDA_VISIBLE_DEVICES") == "2"
     assert torch.cuda.get_device_capability() == EXPECTED_CUDA_CAPABILITY
 
-    from omoe.models.walloss.loader import load_walloss, make_seeded_inputs
-    from omoe.models.walloss.model import configure_runtime, reset_rngs
-    from omoe.ops.walloss_rmsnorm import fused_action_rmsnorms
-    from omoe.models.walloss.runtime import _prepare_context
+    from enginetailor.models.walloss.loader import load_walloss, make_seeded_inputs
+    from enginetailor.models.walloss.model import configure_runtime, reset_rngs
+    from enginetailor.ops.walloss_rmsnorm import fused_action_rmsnorms
+    from enginetailor.models.walloss.runtime import _prepare_context
     from vendor.walloss_fixed_index.flat_outer import (
         execute_fixed_index_flat_outer_action,
     )
@@ -747,7 +747,7 @@ def test_gpu_flat_outer_graph_capture_freshness_and_lifetime() -> None:
             wall_ms = (time.perf_counter() - started) * 1000.0
             peak_allocated = torch.cuda.max_memory_allocated()
 
-            executor = model._omoe_flat_outer_executor
+            executor = model._enginetailor_flat_outer_executor
             graph_state = executor.graph_state()
             assert graph_state["graph_object_count"] == 1
             assert graph_state["capture_count"] == 1
@@ -825,7 +825,7 @@ def test_gpu_flat_outer_graph_capture_freshness_and_lifetime() -> None:
     }
     output_path = Path(
         os.environ.get(
-            "ANE_WALLOSS_FLAT_GRAPH_PROBE_JSON",
+            "ENGINETAILOR_WALLOSS_FLAT_GRAPH_PROBE_JSON",
             ROOT / "runs" / "walloss05-b200-flat-outer-graph-r7" / "graph_probe.json",
         )
     )

@@ -10,7 +10,7 @@ import pytest
 pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient
 
-from omoe.runtime import (
+from enginetailor.runtime import (
     AdmissionPipeline,
     EngineIdentity,
     EngineServiceSnapshot,
@@ -24,7 +24,7 @@ from omoe.runtime import (
     TokenLogprobs,
     Usage,
 )
-from omoe.serve_openai import build_app
+from enginetailor.serve_openai import build_app
 
 
 class _Engine:
@@ -101,13 +101,13 @@ def test_http_health_metrics_auth_tenant_trace_and_cancellation() -> None:
         assert client.get("/health/ready").json()["ready"] is True
         metrics = client.get("/metrics")
         assert metrics.status_code == 200
-        assert "omoe_runtime_ready{" in metrics.text
+        assert "enginetailor_runtime_ready{" in metrics.text
 
         response = client.post(
             "/v1/completions",
             headers={
                 "authorization": "Bearer secret",
-                "x-omoe-tenant": "tenant-a",
+                "x-enginetailor-tenant": "tenant-a",
                 "traceparent": "trace-http",
             },
             json={

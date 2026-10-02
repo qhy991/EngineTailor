@@ -298,7 +298,7 @@ def _build_commit(
         "generated-target-file",
     )
 
-    with tempfile.TemporaryDirectory(prefix="ane-target-index-") as td:
+    with tempfile.TemporaryDirectory(prefix="enginetailor-target-index-") as td:
         index_env = dict(os.environ)
         index_env["GIT_INDEX_FILE"] = str(Path(td) / "index")
         empty = _git(repo, "read-tree", "--empty", env=index_env)
@@ -324,7 +324,7 @@ def _build_commit(
 
 
 def _structural_validate(repo: Path, commit: str) -> None:
-    with tempfile.TemporaryDirectory(prefix="ane-target-validate-") as td:
+    with tempfile.TemporaryDirectory(prefix="enginetailor-target-validate-") as td:
         checkout = Path(td) / "tree"
         added = _git(repo, "worktree", "add", "--detach", str(checkout), commit)
         if added.returncode != 0:
@@ -342,9 +342,9 @@ def _structural_validate(repo: Path, commit: str) -> None:
                     "strict target compileall failed: "
                     + (compile_result.stderr or compile_result.stdout)[-400:]
                 )
-            if (checkout / "omoe" / "smoke.py").is_file():
+            if (checkout / "enginetailor" / "smoke.py").is_file():
                 smoke = subprocess.run(
-                    [sys.executable, "-m", "omoe.smoke"],
+                    [sys.executable, "-m", "enginetailor.smoke"],
                     cwd=str(checkout),
                     capture_output=True,
                     text=True,

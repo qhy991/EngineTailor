@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+# Frozen digests translated from the verified pre-migration source to the
+# canonical namespace; full functions remain frozen, including environment keys.
+
 import ast
 import hashlib
 import inspect
@@ -11,7 +14,7 @@ from pathlib import Path
 import pytest
 import torch
 
-from omoe.models.walloss import contracts, flow, runtime, swiglu
+from enginetailor.models.walloss import contracts, flow, runtime, swiglu
 
 
 class _NormalizeRelocation(ast.NodeTransformer):
@@ -69,20 +72,20 @@ BASE_DIGESTS = {
     "_set_or_delete": "25f17eeaba26a47d6f3912fb2b63a85e0865aafce7680dcd0db71e570a715c77",
     "_warm_native_specializations": "9232fbbb2390babfa2b67ff974252d643914aebaf3febb7f01885f766acd9658",
     "cuda_graph_replay": "6e6acf9ba6521a95d159f32d6a06cec1b85106491240dfdbf16a8a08095d52ca",
-    "fixed_index_capture": "b68413853eecf657ecd2e57d9f2f8058ec368461d660e274996d60e9aae3bc1c",
-    "fixed_index_capture_native_gqa": "3a132a69867e1d18167531540c688ce169dd49d2f289041f1601be0551e8c096",
-    "fixed_index_capture_native_gqa_swiglu": "4f863104735d06b6e442a0b2b5017761702b79275a914f785b86df3043f55a5f",
-    "fixed_index_capture_sdpa": "ffba0e73eb3e01227390243d5cce64050d167edca9c87e3cd456fbb3ba5279e4",
-    "fixed_index_flat_outer": "de5334f605881ba64302df7821d075e7d1365d9d11ba2c21ef9da74494256860",
-    "fixed_index_flat_outer_vision_graph": "32c5ba3accd66f3c9d6d88eff921d28139327d2855efc8fb95542f04d95d1ab0",
-    "fixed_index_flat_outer_vision_graph_prepared": "2a78522b4be90a7e1bbe4efcf26151d78cfc04e2284ab70c69b8005f6ed3c2e2",
-    "fused_rmsnorm": "b313313c340209379f4569e18f528f06e19a0325a39189db349e4101cdaa24ef",
+    "fixed_index_capture": "9bf5fe40181ad8d356cb1d48f7c6cf63914565ae944941548dfbde0e6e02bc81",
+    "fixed_index_capture_native_gqa": "0258a4ce81d0f8c109759fe791cde3bb8e2c42170f813c812c32443b9f8aeddb",
+    "fixed_index_capture_native_gqa_swiglu": "4dd91d128c6185d87b9398a90cbde89c9351f1f32b6ba7c3f447455850158232",
+    "fixed_index_capture_sdpa": "c30870849140c762c55e95055a7cae3433cbcab842d4ebe52686e2fbd4db7529",
+    "fixed_index_flat_outer": "7d50bd9a503eaffccadc277bcaa3103b622a9991f1482454555fd7f0a3fbdfce",
+    "fixed_index_flat_outer_vision_graph": "0fc41b2b6c7d14a51b5fc2e46cff3b95f2e4865abfca2239c4a598d21ca8a3fd",
+    "fixed_index_flat_outer_vision_graph_prepared": "7780661e6a9e4160850a0002e344cc75d2a4f9c86e008ad77a76dcb1fd954ac1",
+    "fused_rmsnorm": "fbce9c8a447029b7376f1b8b75e9adc040dee9639cc6aea526caa793b0c5ce60",
     "install_native_walloss_swiglus": "0a1efa1a5de7b5ce6e647778a5faa6e1d319e7a07b08de2dcb75ed1c02e41603",
-    "native_walloss_swiglus": "16f5162804657e659adb4f3b4753d34c0a18fba01a3092ffb874ec34661063ce",
+    "native_walloss_swiglus": "6a30ab1379ba81f274128f777ed5d5fee54d13921a49691cb2b0301e64695b9f",
     "official_eager": "70565603981b50a618519d2bafefffdfaded27ad6fe99683e6c6d0404720cfb7",
     "restore_native_walloss_swiglus": "3787ffb80cfdbdac570ef73554c99966dc69613ff80da7d650e70cce3f3b4561",
     "run_candidate": "8ca6aa93be20e392c260c73035345153b44b245896b7d927360a90521160ba29",
-    "select_variant": "5decaf58376baacf888a5ebc660f7da73d1c4a7c57022f9e6eb4631f8598c53a",
+    "select_variant": "72fd7317555c8d3df6f0a80e4cbf28796c831657e66b52f4740f0a1c6da672fd",
 }
 
 

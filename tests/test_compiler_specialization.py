@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from omoe.artifacts import (
+from enginetailor.artifacts import (
     CapsuleContractError,
     CapsuleDescriptor,
     CompilerArtifact,
@@ -17,8 +17,8 @@ from omoe.artifacts import (
     CompilerSpecializationManifest,
     TensorABI,
 )
-from omoe.engine_plan import CapabilitySnapshot, TargetSpec, compile_execution_plan
-from omoe.runtime import (
+from enginetailor.engine_plan import CapabilitySnapshot, TargetSpec, compile_execution_plan
+from enginetailor.runtime import (
     CURRENT_RUNTIME_ABI,
     CapsuleLoadSpec,
     DeploymentPolicy,
@@ -281,7 +281,7 @@ def test_exporter_derives_and_verifies_specialized_capsule_identity(
 
     specialization_value = specialization_manifest.to_dict()
     specialization_value["runtime_abi"] = {
-        "name": "omoe.runtime",
+        "name": "enginetailor.runtime",
         "major": 1,
         "minor": CURRENT_RUNTIME_ABI.minor - 1,
     }

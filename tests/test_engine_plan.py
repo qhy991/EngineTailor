@@ -6,26 +6,26 @@ from dataclasses import dataclass, replace
 
 import pytest
 
-from omoe.engine_plan import (
+from enginetailor.engine_plan import (
     DEEPGEMM_FP8_FEATURE,
     DEEPGEMM_SOURCE_SWIGLU_FEATURE,
     CapabilitySnapshot,
     ExecutionPlan,
     KVCacheExecutionPlan,
-    LegacyOptions,
+    RuntimeOptions,
     ParallelExecutionPlan,
     PlanError,
     SLAEnvelope,
     TargetSpec,
-    assert_legacy_environment,
+    assert_runtime_environment,
     compile_execution_plan,
     compile_graph_plan,
     compile_model_plan,
-    project_legacy_environment,
+    project_runtime_environment,
     register_arch,
 )
-from omoe.models.llama.plan import LlamaModelPlan
-from omoe.models.qwen3.plan import Qwen3ModelPlan
+from enginetailor.models.llama.plan import LlamaModelPlan
+from enginetailor.models.qwen3.plan import Qwen3ModelPlan
 
 
 def _refresh_plan_hash(value: dict[str, object]) -> None:
@@ -70,7 +70,7 @@ def _target(
 def test_registered_model_plan_codec_round_trips_external_provider_plan() -> None:
     @dataclass(frozen=True)
     class FixturePlan:
-        options: LegacyOptions
+        options: RuntimeOptions
         kind: str = "fixture_external_codec"
         marker: str = "provider-owned"
 
@@ -78,17 +78,17 @@ def test_registered_model_plan_codec_round_trips_external_provider_plan() -> Non
             return {
                 "kind": self.kind,
                 "marker": self.marker,
-                "legacy_options": self.options.to_dict(),
+                "runtime_options": self.options.to_dict(),
             }
 
         @classmethod
         def from_dict(cls, value):
-            if set(value) != {"kind", "marker", "legacy_options"}:
+            if set(value) != {"kind", "marker", "runtime_options"}:
                 raise PlanError("fixture model plan has an invalid schema")
             if value["kind"] != "fixture_external_codec":
                 raise PlanError("fixture model plan kind differs")
             return cls(
-                options=LegacyOptions.from_dict(value["legacy_options"]),
+                options=RuntimeOptions.from_dict(value["runtime_options"]),
                 marker=value["marker"],
             )
 
@@ -114,7 +114,7 @@ def test_registered_model_plan_codec_round_trips_external_provider_plan() -> Non
         max_len=32768,
         accelerator_count=2,
     )
-    options = LegacyOptions.from_dict({})
+    options = RuntimeOptions.from_dict({})
     plan = compile_execution_plan(
         target,
         CapabilitySnapshot(device_kind="cuda"),
@@ -159,7 +159,7 @@ def test_target_hardware_must_match_observed_capability_identity() -> None:
                     ("device_name", "NVIDIA H100"),
                 ),
             ),
-            options=LegacyOptions(),
+            options=RuntimeOptions(),
         )
 
     plan = compile_execution_plan(
@@ -171,7 +171,7 @@ def test_target_hardware_must_match_observed_capability_identity() -> None:
                 ("device_name", "NVIDIA B200"),
             ),
         ),
-        options=LegacyOptions(),
+        options=RuntimeOptions(),
     )
     assert plan.target.hardware == "1x NVIDIA B200"
 
@@ -180,7 +180,7 @@ def test_schema_v1_round_trip_preserves_its_canonical_wire_hash() -> None:
     current = compile_execution_plan(
         _target(),
         CapabilitySnapshot(device_kind="cuda"),
-        options=LegacyOptions(),
+        options=RuntimeOptions(),
     )
     legacy = replace(current, schema_version=1)
     raw = legacy.to_json_bytes()
@@ -211,7 +211,7 @@ def test_schema_v2_round_trip_remains_byte_stable_and_kv_free() -> None:
     current = compile_execution_plan(
         _target(),
         CapabilitySnapshot(device_kind="cuda"),
-        options=LegacyOptions(),
+        options=RuntimeOptions(),
     )
     legacy = replace(current, schema_version=2)
     raw = legacy.to_json_bytes()
@@ -227,12 +227,12 @@ def test_schema_v3_binds_paged_kv_capacity_and_round_trips() -> None:
     plan = compile_execution_plan(
         _target(capacity=4, max_len=130),
         CapabilitySnapshot(device_kind="cuda"),
-        options=LegacyOptions.from_dict(
+        options=RuntimeOptions.from_dict(
             {
-                "ANE_KV_LAYOUT": "paged",
-                "ANE_KV_PAGE_SIZE": "32",
-                "ANE_KV_PREFIX_CACHE": "1",
-                "ANE_SERVE_CBATCH": "0",
+                "ENGINETAILOR_KV_LAYOUT": "paged",
+                "ENGINETAILOR_KV_PAGE_SIZE": "32",
+                "ENGINETAILOR_KV_PREFIX_CACHE": "1",
+                "ENGINETAILOR_SERVE_CBATCH": "0",
             }
         ),
     )
@@ -250,11 +250,11 @@ def test_schema_v3_binds_paged_kv_capacity_and_round_trips() -> None:
     direct = compile_execution_plan(
         _target(capacity=1, max_len=64),
         CapabilitySnapshot(device_kind="cuda"),
-        options=LegacyOptions.from_dict(
+        options=RuntimeOptions.from_dict(
             {
-                "ANE_KV_LAYOUT": "paged",
-                "ANE_KV_ATTENTION_BACKEND": "reference",
-                "ANE_SERVE_CBATCH": "0",
+                "ENGINETAILOR_KV_LAYOUT": "paged",
+                "ENGINETAILOR_KV_ATTENTION_BACKEND": "reference",
+                "ENGINETAILOR_SERVE_CBATCH": "0",
             }
         ),
     )
@@ -276,7 +276,7 @@ def test_schema_v4_binds_typed_sla_and_preserves_v3_wire_bytes() -> None:
     plan = compile_execution_plan(
         replace(_target(), sla=sla),
         CapabilitySnapshot(device_kind="cuda"),
-        options=LegacyOptions(),
+        options=RuntimeOptions(),
     )
     schema_v4 = replace(plan, schema_version=4)
     wire = json.loads(schema_v4.to_json_bytes())
@@ -310,7 +310,7 @@ def test_schema_v5_binds_target_driven_tensor_parallel_provider() -> None:
     plan = compile_execution_plan(
         target,
         CapabilitySnapshot(device_kind="cuda"),
-        options=LegacyOptions(),
+        options=RuntimeOptions(),
         parallel=parallel,
     )
     wire = json.loads(plan.to_json_bytes())
@@ -323,7 +323,7 @@ def test_schema_v5_binds_target_driven_tensor_parallel_provider() -> None:
         compile_execution_plan(
             replace(target, accelerator_count=4),
             CapabilitySnapshot(device_kind="cuda"),
-            options=LegacyOptions(),
+            options=RuntimeOptions(),
             parallel=parallel,
         )
     with pytest.raises(PlanError, match="local provider"):
@@ -353,7 +353,7 @@ def test_paged_kv_plan_fails_closed_for_unqualified_runtime_paths() -> None:
     scheduled = compile_execution_plan(
         _target(capacity=4),
         CapabilitySnapshot(device_kind="cuda"),
-        options=LegacyOptions.from_dict({"ANE_KV_LAYOUT": "paged"}),
+        options=RuntimeOptions.from_dict({"ENGINETAILOR_KV_LAYOUT": "paged"}),
     )
     assert scheduled.serve.continuous_batch
     assert scheduled.kv_cache.total_pages > 0
@@ -362,11 +362,11 @@ def test_paged_kv_plan_fails_closed_for_unqualified_runtime_paths() -> None:
         compile_execution_plan(
             _target(capacity=1),
             CapabilitySnapshot(device_kind="cuda"),
-            options=LegacyOptions.from_dict(
+            options=RuntimeOptions.from_dict(
                 {
-                    "ANE_KV_LAYOUT": "paged",
-                    "ANE_KV_ATTENTION_BACKEND": "flashinfer",
-                    "ANE_SERVE_CBATCH": "0",
+                    "ENGINETAILOR_KV_LAYOUT": "paged",
+                    "ENGINETAILOR_KV_ATTENTION_BACKEND": "flashinfer",
+                    "ENGINETAILOR_SERVE_CBATCH": "0",
                 }
             ),
         )
@@ -374,11 +374,11 @@ def test_paged_kv_plan_fails_closed_for_unqualified_runtime_paths() -> None:
     flashinfer = compile_execution_plan(
         _target(capacity=1),
         CapabilitySnapshot(device_kind="cuda", flashinfer=True),
-        options=LegacyOptions.from_dict(
+        options=RuntimeOptions.from_dict(
             {
-                "ANE_KV_LAYOUT": "paged",
-                "ANE_KV_ATTENTION_BACKEND": "flashinfer",
-                "ANE_SERVE_CBATCH": "0",
+                "ENGINETAILOR_KV_LAYOUT": "paged",
+                "ENGINETAILOR_KV_ATTENTION_BACKEND": "flashinfer",
+                "ENGINETAILOR_SERVE_CBATCH": "0",
             }
         ),
     )
@@ -387,10 +387,10 @@ def test_paged_kv_plan_fails_closed_for_unqualified_runtime_paths() -> None:
     llama = compile_execution_plan(
         _target(arch="llama", capacity=1),
         CapabilitySnapshot(device_kind="cuda"),
-        options=LegacyOptions.from_dict(
+        options=RuntimeOptions.from_dict(
             {
-                "ANE_KV_LAYOUT": "paged",
-                "ANE_SERVE_CBATCH": "0",
+                "ENGINETAILOR_KV_LAYOUT": "paged",
+                "ENGINETAILOR_SERVE_CBATCH": "0",
             }
         ),
     )
@@ -402,7 +402,7 @@ def test_schema_v1_reader_preserves_historical_hardware_label_semantics() -> Non
     current = compile_execution_plan(
         _target(),
         CapabilitySnapshot(device_kind="cuda"),
-        options=LegacyOptions(),
+        options=RuntimeOptions(),
     )
     legacy = replace(
         current,
@@ -438,7 +438,7 @@ def test_from_dict_rejects_unknown_plan_fields(
     plan = compile_execution_plan(
         _target(),
         CapabilitySnapshot(device_kind="cuda"),
-        options=LegacyOptions(),
+        options=RuntimeOptions(),
     )
     value = plan.to_dict()
     owner = value
@@ -456,14 +456,14 @@ def test_qwen_source_swiglu_is_a_typed_capability_binding() -> None:
     unavailable = compile_execution_plan(
         target,
         CapabilitySnapshot(device_kind="cuda"),
-        options=LegacyOptions(),
+        options=RuntimeOptions(),
     )
     assert unavailable.model.source_swiglu_enabled is False
 
     available = compile_execution_plan(
         target,
         CapabilitySnapshot(device_kind="cuda", deepgemm=True),
-        options=LegacyOptions(),
+        options=RuntimeOptions(),
     )
     assert available.model.source_swiglu_enabled is True
     assert available.model.source_swiglu_min_tokens == 2048
@@ -473,7 +473,7 @@ def test_qwen_source_swiglu_is_a_typed_capability_binding() -> None:
         compile_execution_plan(
             target,
             CapabilitySnapshot(device_kind="cuda"),
-            options=LegacyOptions.from_dict({"ANE_BP_SRC_SWIGLU": "1"}),
+            options=RuntimeOptions.from_dict({"ENGINETAILOR_BP_SRC_SWIGLU": "1"}),
         )
 
 
@@ -485,35 +485,35 @@ def test_qwen_auto_binds_source_swiglu_only_for_a_reachable_shape_arm() -> None:
     automatic = compile_execution_plan(
         _target(precision="fp8"),
         capabilities,
-        options=LegacyOptions.from_dict({"ANE_PREFILL_GEMM": "auto"}),
+        options=RuntimeOptions.from_dict({"ENGINETAILOR_PREFILL_GEMM": "auto"}),
     )
     assert not automatic.model.source_swiglu_enabled
-    assert automatic.model.options.get("ANE_BP_SRC_SWIGLU") == "0"
+    assert automatic.model.options.get("ENGINETAILOR_BP_SRC_SWIGLU") == "0"
 
     reachable = compile_execution_plan(
         _target(precision="fp8"),
         capabilities,
-        options=LegacyOptions.from_dict(
+        options=RuntimeOptions.from_dict(
             {
-                "ANE_PREFILL_GEMM": "auto",
-                "ANE_PREFILL_FP8_MIN_T": "4096",
+                "ENGINETAILOR_PREFILL_GEMM": "auto",
+                "ENGINETAILOR_PREFILL_FP8_MIN_T": "4096",
             }
         ),
     )
     assert reachable.model.source_swiglu_enabled
-    assert reachable.model.options.get("ANE_BP_SRC_SWIGLU") == "1"
+    assert reachable.model.options.get("ENGINETAILOR_BP_SRC_SWIGLU") == "1"
 
     forced_fp8 = compile_execution_plan(
         _target(precision="fp8"),
         capabilities,
-        options=LegacyOptions(),
+        options=RuntimeOptions(),
     )
     assert not forced_fp8.model.source_swiglu_enabled
     with pytest.raises(PlanError, match="requires a reachable bf16 prefill shape"):
         compile_execution_plan(
             _target(precision="fp8"),
             capabilities,
-            options=LegacyOptions.from_dict({"ANE_BP_SRC_SWIGLU": "1"}),
+            options=RuntimeOptions.from_dict({"ENGINETAILOR_BP_SRC_SWIGLU": "1"}),
         )
 
 
@@ -538,12 +538,12 @@ def test_qwen_deepgemm_features_bind_independently() -> None:
     bf16 = compile_execution_plan(
         _target(),
         fp8_unavailable,
-        options=LegacyOptions(),
+        options=RuntimeOptions(),
     )
     fp8 = compile_execution_plan(
         _target(precision="fp8"),
         fp8_unavailable,
-        options=LegacyOptions(),
+        options=RuntimeOptions(),
     )
     assert bf16.model.source_swiglu_enabled
     assert fp8.model.prefill_fp8_gemm_backend == "rowwise"
@@ -551,12 +551,12 @@ def test_qwen_deepgemm_features_bind_independently() -> None:
     bf16 = compile_execution_plan(
         _target(),
         source_unavailable,
-        options=LegacyOptions(),
+        options=RuntimeOptions(),
     )
     fp8 = compile_execution_plan(
         _target(precision="fp8"),
         source_unavailable,
-        options=LegacyOptions(),
+        options=RuntimeOptions(),
     )
     assert not bf16.model.source_swiglu_enabled
     assert fp8.model.prefill_fp8_gemm_backend == "deepgemm"
@@ -575,7 +575,7 @@ def test_qwen_explicit_deepgemm_features_fail_closed() -> None:
         compile_execution_plan(
             _target(precision="fp8"),
             no_fp8,
-            options=LegacyOptions.from_dict({"ANE_FP8_GEMM": "deepgemm"}),
+            options=RuntimeOptions.from_dict({"ENGINETAILOR_FP8_GEMM": "deepgemm"}),
         )
 
     no_source = CapabilitySnapshot(
@@ -590,7 +590,7 @@ def test_qwen_explicit_deepgemm_features_fail_closed() -> None:
         compile_execution_plan(
             _target(),
             no_source,
-            options=LegacyOptions.from_dict({"ANE_BP_SRC_SWIGLU": "1"}),
+            options=RuntimeOptions.from_dict({"ENGINETAILOR_BP_SRC_SWIGLU": "1"}),
         )
 
 
@@ -632,122 +632,122 @@ def test_target_rejects_invalid_contract_fields(
         TargetSpec.from_dict(values)
 
 
-def test_legacy_options_are_an_allowlisted_immutable_snapshot() -> None:
+def test_runtime_options_are_an_allowlisted_immutable_snapshot() -> None:
     environment = {
-        "ANE_PREFILL_GEMM": "fp8",
-        "ANE_NORM_BACKEND": "reference",
-        "ANE_MODEL_DIR": "/deployment/input/is/not/a/runtime-choice",
+        "ENGINETAILOR_PREFILL_GEMM": "fp8",
+        "ENGINETAILOR_NORM_BACKEND": "reference",
+        "ENGINETAILOR_MODEL_DIR": "/deployment/input/is/not/a/runtime-choice",
         "UNRELATED": "ignored",
     }
-    options = LegacyOptions.from_environment(environment)
-    environment["ANE_PREFILL_GEMM"] = "bf16"
+    options = RuntimeOptions.from_environment(environment)
+    environment["ENGINETAILOR_PREFILL_GEMM"] = "bf16"
 
     assert options.values == (
-        ("ANE_NORM_BACKEND", "reference"),
-        ("ANE_PREFILL_GEMM", "fp8"),
+        ("ENGINETAILOR_NORM_BACKEND", "reference"),
+        ("ENGINETAILOR_PREFILL_GEMM", "fp8"),
     )
     assert options.to_dict() == {
-        "ANE_NORM_BACKEND": "reference",
-        "ANE_PREFILL_GEMM": "fp8",
+        "ENGINETAILOR_NORM_BACKEND": "reference",
+        "ENGINETAILOR_PREFILL_GEMM": "fp8",
     }
-    assert options.explicit("ANE_PREFILL_GEMM")
-    assert options.get("ANE_PREFILL_GEMM") == "fp8"
-    assert not options.explicit("ANE_MODEL_DIR")
+    assert options.explicit("ENGINETAILOR_PREFILL_GEMM")
+    assert options.get("ENGINETAILOR_PREFILL_GEMM") == "fp8"
+    assert not options.explicit("ENGINETAILOR_MODEL_DIR")
 
     with pytest.raises(PlanError, match="unknown runtime option"):
-        LegacyOptions.from_dict({"ANE_MODEL_DIR": "/tmp/model"})
+        RuntimeOptions.from_dict({"ENGINETAILOR_MODEL_DIR": "/tmp/model"})
     with pytest.raises(PlanError, match="unique and sorted"):
-        LegacyOptions(
+        RuntimeOptions(
             (
-                ("ANE_PREFILL_GEMM", "fp8"),
-                ("ANE_NORM_BACKEND", "reference"),
+                ("ENGINETAILOR_PREFILL_GEMM", "fp8"),
+                ("ENGINETAILOR_NORM_BACKEND", "reference"),
             )
         )
 
 
-def test_legacy_environment_projection_is_exact_and_scoped() -> None:
+def test_runtime_environment_projection_is_exact_and_scoped() -> None:
     environment = {
-        "ANE_PREFILL_GEMM": "ambient-conflict",
-        "ANE_SERVE_CBATCH": "0",
-        "OMOE_QKNORM_NATIVE": "1",
-        "OMOE_SGL_JIT_AOT": "1",
-        "ANE_MODEL_DIR": "/models/qwen",
+        "ENGINETAILOR_PREFILL_GEMM": "ambient-conflict",
+        "ENGINETAILOR_SERVE_CBATCH": "0",
+        "ENGINETAILOR_QKNORM_NATIVE": "1",
+        "ENGINETAILOR_SGL_JIT_AOT": "1",
+        "ENGINETAILOR_MODEL_DIR": "/models/qwen",
         "UNRELATED": "preserved",
     }
-    options = LegacyOptions.from_dict(
+    options = RuntimeOptions.from_dict(
         {
-            "ANE_PREFILL_GEMM": "fp8",
-            "ANE_NORM_BACKEND": "reference",
-            "OMOE_QKNORM_NATIVE": "0",
+            "ENGINETAILOR_PREFILL_GEMM": "fp8",
+            "ENGINETAILOR_NORM_BACKEND": "reference",
+            "ENGINETAILOR_QKNORM_NATIVE": "0",
         }
     )
 
-    project_legacy_environment(options, environment)
+    project_runtime_environment(options, environment)
 
     assert environment == {
-        "ANE_PREFILL_GEMM": "fp8",
-        "ANE_NORM_BACKEND": "reference",
-        "OMOE_QKNORM_NATIVE": "0",
-        "ANE_MODEL_DIR": "/models/qwen",
+        "ENGINETAILOR_PREFILL_GEMM": "fp8",
+        "ENGINETAILOR_NORM_BACKEND": "reference",
+        "ENGINETAILOR_QKNORM_NATIVE": "0",
+        "ENGINETAILOR_MODEL_DIR": "/models/qwen",
         "UNRELATED": "preserved",
     }
-    assert_legacy_environment(options, environment)
+    assert_runtime_environment(options, environment)
 
-    environment["ANE_PREFILL_GEMM"] = "bf16"
-    with pytest.raises(PlanError, match="environment drifted.*ANE_PREFILL_GEMM"):
-        assert_legacy_environment(options, environment)
+    environment["ENGINETAILOR_PREFILL_GEMM"] = "bf16"
+    with pytest.raises(PlanError, match="environment drifted.*ENGINETAILOR_PREFILL_GEMM"):
+        assert_runtime_environment(options, environment)
 
-    project_legacy_environment(options, environment)
-    environment["ANE_SERVE_CBATCH"] = "1"
-    with pytest.raises(PlanError, match="environment drifted.*ANE_SERVE_CBATCH"):
-        assert_legacy_environment(options, environment)
+    project_runtime_environment(options, environment)
+    environment["ENGINETAILOR_SERVE_CBATCH"] = "1"
+    with pytest.raises(PlanError, match="environment drifted.*ENGINETAILOR_SERVE_CBATCH"):
+        assert_runtime_environment(options, environment)
 
 
 def test_legacy_option_typed_parsers_fail_closed() -> None:
-    invalid_bool = LegacyOptions.from_dict({"ANE_SERVE_CBATCH": "sometimes"})
-    with pytest.raises(PlanError, match="ANE_SERVE_CBATCH"):
-        invalid_bool.enabled("ANE_SERVE_CBATCH", True)
+    invalid_bool = RuntimeOptions.from_dict({"ENGINETAILOR_SERVE_CBATCH": "sometimes"})
+    with pytest.raises(PlanError, match="ENGINETAILOR_SERVE_CBATCH"):
+        invalid_bool.enabled("ENGINETAILOR_SERVE_CBATCH", True)
 
-    invalid_choice = LegacyOptions.from_dict({"ANE_PREFILL_GEMM": "int4"})
-    with pytest.raises(PlanError, match="ANE_PREFILL_GEMM"):
+    invalid_choice = RuntimeOptions.from_dict({"ENGINETAILOR_PREFILL_GEMM": "int4"})
+    with pytest.raises(PlanError, match="ENGINETAILOR_PREFILL_GEMM"):
         invalid_choice.choice(
-            "ANE_PREFILL_GEMM",
+            "ENGINETAILOR_PREFILL_GEMM",
             "bf16",
             {"bf16", "fp8", "auto"},
         )
 
-    invalid_integer = LegacyOptions.from_dict({"ANE_RAGGED_WS_MB": "1.5"})
+    invalid_integer = RuntimeOptions.from_dict({"ENGINETAILOR_RAGGED_WS_MB": "1.5"})
     with pytest.raises(PlanError, match="integer"):
-        invalid_integer.integer("ANE_RAGGED_WS_MB", 0)
+        invalid_integer.integer("ENGINETAILOR_RAGGED_WS_MB", 0)
 
-    below_minimum = LegacyOptions.from_dict({"ANE_SERVE_PAD_MAX_RATIO": "0.5"})
+    below_minimum = RuntimeOptions.from_dict({"ENGINETAILOR_SERVE_PAD_MAX_RATIO": "0.5"})
     with pytest.raises(PlanError, match=">= 1"):
         below_minimum.number(
-            "ANE_SERVE_PAD_MAX_RATIO",
+            "ENGINETAILOR_SERVE_PAD_MAX_RATIO",
             2.0,
             minimum=1.0,
         )
 
-    invalid_list = LegacyOptions.from_dict({"ANE_DECODE_BUCKET_SIZES": "96,nope,128"})
+    invalid_list = RuntimeOptions.from_dict({"ENGINETAILOR_DECODE_BUCKET_SIZES": "96,nope,128"})
     with pytest.raises(PlanError, match="non-integer"):
-        invalid_list.integer_list("ANE_DECODE_BUCKET_SIZES", (96, 128))
+        invalid_list.integer_list("ENGINETAILOR_DECODE_BUCKET_SIZES", (96, 128))
 
-    nonfinite = LegacyOptions.from_dict({"ANE_SERVE_PAD_MAX_RATIO": "nan"})
+    nonfinite = RuntimeOptions.from_dict({"ENGINETAILOR_SERVE_PAD_MAX_RATIO": "nan"})
     with pytest.raises(PlanError, match="finite"):
-        nonfinite.number("ANE_SERVE_PAD_MAX_RATIO", 2.0)
+        nonfinite.number("ENGINETAILOR_SERVE_PAD_MAX_RATIO", 2.0)
 
 
 def test_explicit_options_take_precedence_over_environment_snapshot() -> None:
     target = _target(capacity=8)
     capabilities = CapabilitySnapshot(device_kind="cuda")
     environment = {
-        "ANE_PREFILL_GEMM": "fp8",
-        "ANE_SERVE_CBATCH": "0",
+        "ENGINETAILOR_PREFILL_GEMM": "fp8",
+        "ENGINETAILOR_SERVE_CBATCH": "0",
     }
-    explicit = LegacyOptions.from_dict(
+    explicit = RuntimeOptions.from_dict(
         {
-            "ANE_PREFILL_GEMM": "bf16",
-            "ANE_SERVE_CBATCH": "1",
+            "ENGINETAILOR_PREFILL_GEMM": "bf16",
+            "ENGINETAILOR_SERVE_CBATCH": "1",
         }
     )
 
@@ -761,8 +761,8 @@ def test_explicit_options_take_precedence_over_environment_snapshot() -> None:
     assert isinstance(plan.model, Qwen3ModelPlan)
     assert plan.model.prefill_gemm == "bf16"
     assert plan.serve.continuous_batch
-    assert plan.model.options.get("ANE_PREFILL_GEMM") == "bf16"
-    assert plan.model.options.get("ANE_SERVE_CBATCH") == "1"
+    assert plan.model.options.get("ENGINETAILOR_PREFILL_GEMM") == "bf16"
+    assert plan.model.options.get("ENGINETAILOR_SERVE_CBATCH") == "1"
     # The compiler preserves the explicit snapshot and then adds normalized
     # residual defaults, so replay no longer depends on model.py defaults.
     assert set(explicit.values).issubset(set(plan.model.options.values))
@@ -771,7 +771,7 @@ def test_explicit_options_take_precedence_over_environment_snapshot() -> None:
         target,
         capabilities,
         environ=environment,
-        options=LegacyOptions(),
+        options=RuntimeOptions(),
     )
     assert isinstance(defaulted.model, Qwen3ModelPlan)
     assert defaulted.model.prefill_gemm == "bf16"
@@ -787,18 +787,18 @@ def test_execution_plan_round_trip_and_hash_are_canonical_and_stable() -> None:
         fa4=True,
         attributes=(("compute_capability", "10.0"),),
     )
-    first_options = LegacyOptions.from_dict(
+    first_options = RuntimeOptions.from_dict(
         {
-            "ANE_SERVE_QWEN_TWO_GRAPH": "auto",
-            "ANE_PREFILL_GEMM": "fp8",
-            "ANE_DECODE_BUCKET_SIZES": "64,96,128",
+            "ENGINETAILOR_SERVE_QWEN_TWO_GRAPH": "auto",
+            "ENGINETAILOR_PREFILL_GEMM": "fp8",
+            "ENGINETAILOR_DECODE_BUCKET_SIZES": "64,96,128",
         }
     )
-    second_options = LegacyOptions.from_dict(
+    second_options = RuntimeOptions.from_dict(
         {
-            "ANE_DECODE_BUCKET_SIZES": "64,96,128",
-            "ANE_PREFILL_GEMM": "fp8",
-            "ANE_SERVE_QWEN_TWO_GRAPH": "auto",
+            "ENGINETAILOR_DECODE_BUCKET_SIZES": "64,96,128",
+            "ENGINETAILOR_PREFILL_GEMM": "fp8",
+            "ENGINETAILOR_SERVE_QWEN_TWO_GRAPH": "auto",
         }
     )
 
@@ -839,7 +839,7 @@ def test_execution_plan_round_trip_and_hash_are_canonical_and_stable() -> None:
 
     conflicting_compatibility = first.to_dict()
     conflicting_compatibility.pop("plan_hash")
-    conflicting_compatibility["compatibility"]["legacy_environment"] = {}
+    conflicting_compatibility["compatibility"]["runtime_environment"] = {}
     with pytest.raises(PlanError, match="disagrees"):
         ExecutionPlan.from_dict(conflicting_compatibility)
 
@@ -861,7 +861,7 @@ def test_qwen_capabilities_drive_default_model_and_graph_bindings() -> None:
         fa4=True,
     )
 
-    plan = compile_execution_plan(target, capabilities, options=LegacyOptions())
+    plan = compile_execution_plan(target, capabilities, options=RuntimeOptions())
 
     assert isinstance(plan.model, Qwen3ModelPlan)
     assert plan.model.norm_backend == "flashinfer"
@@ -885,14 +885,14 @@ def test_qwen_explicit_fp8_and_exact_decode_change_derived_graph_plan() -> None:
         sgl_kernel=True,
         fa4=True,
     )
-    options = LegacyOptions.from_dict(
+    options = RuntimeOptions.from_dict(
         {
-            "ANE_ROPE_BACKEND": "reference",
-            "ANE_PREFILL_GEMM": "fp8",
-            "ANE_DECODE_EXACT": "1",
-            "ANE_DECODE_BUCKET_SIZES": "64,96,64,128",
-            "ANE_SERVE_BATCHED_PREFILL": "0",
-            "ANE_SERVE_QWEN_TWO_GRAPH": "0",
+            "ENGINETAILOR_ROPE_BACKEND": "reference",
+            "ENGINETAILOR_PREFILL_GEMM": "fp8",
+            "ENGINETAILOR_DECODE_EXACT": "1",
+            "ENGINETAILOR_DECODE_BUCKET_SIZES": "64,96,64,128",
+            "ENGINETAILOR_SERVE_BATCHED_PREFILL": "0",
+            "ENGINETAILOR_SERVE_QWEN_TWO_GRAPH": "0",
         }
     )
 
@@ -915,7 +915,7 @@ def test_target_precision_drives_qwen_precision_without_legacy_flag() -> None:
     plan = compile_execution_plan(
         _target(precision="fp8"),
         CapabilitySnapshot(device_kind="cuda"),
-        options=LegacyOptions(),
+        options=RuntimeOptions(),
     )
 
     assert isinstance(plan.model, Qwen3ModelPlan)
@@ -934,7 +934,7 @@ def test_qwen_fp8_backend_bindings_are_resolved_from_capabilities() -> None:
             sgl_kernel=True,
             triton=True,
         ),
-        options=LegacyOptions(),
+        options=RuntimeOptions(),
     )
     assert deepgemm_sgl.model.prefill_fp8_gemm_backend == "deepgemm"
     assert deepgemm_sgl.model.fp8_act_quant_backend == "sgl"
@@ -942,7 +942,7 @@ def test_qwen_fp8_backend_bindings_are_resolved_from_capabilities() -> None:
     rowwise_triton = compile_execution_plan(
         _target(precision="fp8"),
         CapabilitySnapshot(device_kind="cuda", triton=True),
-        options=LegacyOptions(),
+        options=RuntimeOptions(),
     )
     assert rowwise_triton.model.prefill_fp8_gemm_backend == "rowwise"
     assert rowwise_triton.model.fp8_act_quant_backend == "triton"
@@ -960,7 +960,7 @@ def test_target_precision_rejects_conflicting_legacy_selector(
         compile_execution_plan(
             _target(precision=precision),
             CapabilitySnapshot(device_kind="cuda"),
-            options=LegacyOptions.from_dict({"ANE_PREFILL_GEMM": legacy_precision}),
+            options=RuntimeOptions.from_dict({"ENGINETAILOR_PREFILL_GEMM": legacy_precision}),
         )
 
 
@@ -969,29 +969,29 @@ def test_qwen_explicit_backend_must_exist_in_capability_snapshot() -> None:
         compile_execution_plan(
             _target(),
             CapabilitySnapshot(device_kind="cuda"),
-            options=LegacyOptions.from_dict({"ANE_NORM_BACKEND": "flashinfer"}),
+            options=RuntimeOptions.from_dict({"ENGINETAILOR_NORM_BACKEND": "flashinfer"}),
         )
 
     with pytest.raises(PlanError, match="sgl-kernel"):
         compile_execution_plan(
             _target(),
             CapabilitySnapshot(device_kind="cuda"),
-            options=LegacyOptions.from_dict({"ANE_QK_BACKEND": "sgl-fused"}),
+            options=RuntimeOptions.from_dict({"ENGINETAILOR_QK_BACKEND": "sgl-fused"}),
         )
 
 
 def test_qwen_sgl_fused_qk_requires_flashinfer_rope() -> None:
     with pytest.raises(
         PlanError,
-        match="ANE_QK_BACKEND=sgl-fused requires ANE_ROPE_BACKEND=flashinfer",
+        match="ENGINETAILOR_QK_BACKEND=sgl-fused requires ENGINETAILOR_ROPE_BACKEND=flashinfer",
     ):
         compile_execution_plan(
             _target(),
             CapabilitySnapshot(device_kind="cuda", sgl_kernel=True),
-            options=LegacyOptions.from_dict(
+            options=RuntimeOptions.from_dict(
                 {
-                    "ANE_QK_BACKEND": "sgl-fused",
-                    "ANE_ROPE_BACKEND": "reference",
+                    "ENGINETAILOR_QK_BACKEND": "sgl-fused",
+                    "ENGINETAILOR_ROPE_BACKEND": "reference",
                 }
             ),
         )
@@ -1012,24 +1012,24 @@ def test_qwen_model_plan_intrinsics_fail_closed() -> None:
 @pytest.mark.parametrize(
     "selector",
     [
-        "ANE_BATCHED_SWIGLU",
-        "ANE_BP_SPLIT_QKV",
-        "ANE_BP_KV_OVERLAP",
-        "ANE_PREFILL_FP8_KV",
-        "ANE_PREFILL_FP8_LM_HEAD",
-        "ANE_BP_FUSED_SWIGLU_QUANT",
-        "ANE_BP_FUSED_NORM_QUANT",
-        "ANE_PP_SRC_SWIGLU",
-        "ANE_BP_SGL_QK_ROPE_STORE",
-        "ANE_BP_SGL_FP8",
-        "ANE_BP_SGL_REF_RESIDUAL",
-        "ANE_BP_SGL_ADD_NORM",
-        "ANE_BP_MERGED_QKV",
-        "ANE_BP_SGL_QK_FUSE",
-        "ANE_B1_QK_FUSE",
-        "ANE_B1_FUSED_NORM_QUANT",
-        "ANE_BP_SRC_SWIGLU",
-        "ANE_FP8_GEMM_STRICT",
+        "ENGINETAILOR_BATCHED_SWIGLU",
+        "ENGINETAILOR_BP_SPLIT_QKV",
+        "ENGINETAILOR_BP_KV_OVERLAP",
+        "ENGINETAILOR_PREFILL_FP8_KV",
+        "ENGINETAILOR_PREFILL_FP8_LM_HEAD",
+        "ENGINETAILOR_BP_FUSED_SWIGLU_QUANT",
+        "ENGINETAILOR_BP_FUSED_NORM_QUANT",
+        "ENGINETAILOR_PP_SRC_SWIGLU",
+        "ENGINETAILOR_BP_SGL_QK_ROPE_STORE",
+        "ENGINETAILOR_BP_SGL_FP8",
+        "ENGINETAILOR_BP_SGL_REF_RESIDUAL",
+        "ENGINETAILOR_BP_SGL_ADD_NORM",
+        "ENGINETAILOR_BP_MERGED_QKV",
+        "ENGINETAILOR_BP_SGL_QK_FUSE",
+        "ENGINETAILOR_B1_QK_FUSE",
+        "ENGINETAILOR_B1_FUSED_NORM_QUANT",
+        "ENGINETAILOR_BP_SRC_SWIGLU",
+        "ENGINETAILOR_FP8_GEMM_STRICT",
     ],
 )
 def test_qwen_residual_boolean_options_fail_during_compilation(
@@ -1045,21 +1045,21 @@ def test_qwen_residual_boolean_options_fail_during_compilation(
                 sglang_jit=True,
                 deepgemm=True,
             ),
-            options=LegacyOptions.from_dict({selector: "bogus"}),
+            options=RuntimeOptions.from_dict({selector: "bogus"}),
         )
 
 
 @pytest.mark.parametrize(
     ("selector", "value"),
     [
-        ("ANE_BP_SGL_MODE", "bogus"),
-        ("ANE_BP_SRC_SWIGLU_IMPL", "not-an-integer"),
-        ("ANE_BP_SRC_SWIGLU_IMPL", "3"),
-        ("ANE_FP8_ACT_QUANT", "cublas"),
-        ("ANE_FP8_GEMM", "cublas"),
-        ("ANE_FP8_DG_MIN_FREE_GB", "not-a-number"),
-        ("ANE_FP8_DG_MIN_FREE_GB", "-0.1"),
-        ("ANE_FP8_DG_MIN_FREE_GB", "nan"),
+        ("ENGINETAILOR_BP_SGL_MODE", "bogus"),
+        ("ENGINETAILOR_BP_SRC_SWIGLU_IMPL", "not-an-integer"),
+        ("ENGINETAILOR_BP_SRC_SWIGLU_IMPL", "3"),
+        ("ENGINETAILOR_FP8_ACT_QUANT", "cublas"),
+        ("ENGINETAILOR_FP8_GEMM", "cublas"),
+        ("ENGINETAILOR_FP8_DG_MIN_FREE_GB", "not-a-number"),
+        ("ENGINETAILOR_FP8_DG_MIN_FREE_GB", "-0.1"),
+        ("ENGINETAILOR_FP8_DG_MIN_FREE_GB", "nan"),
     ],
 )
 def test_qwen_residual_enums_and_numbers_fail_during_compilation(
@@ -1076,22 +1076,22 @@ def test_qwen_residual_enums_and_numbers_fail_during_compilation(
                 sglang_jit=True,
                 deepgemm=True,
             ),
-            options=LegacyOptions.from_dict({selector: value}),
+            options=RuntimeOptions.from_dict({selector: value}),
         )
 
 
 @pytest.mark.parametrize(
     ("selector", "value"),
     [
-        ("ANE_B1_FP8_DG_ROLES", "unknown"),
-        ("ANE_B1_FP8_DG_ROLES", "down@:"),
-        ("ANE_B1_FP8_DG_ROLES", "down@12:"),
-        ("ANE_B1_FP8_DG_ROLES", "down@18:12"),
-        ("ANE_B1_FP8_DG_LAYERS", ":"),
-        ("ANE_B1_FP8_DG_LAYERS", "12:"),
-        ("ANE_B1_FP8_DG_LAYERS", "unknown"),
-        ("ANE_B1_FP8_DG_LAYERS", "-1:12"),
-        ("ANE_B1_FP8_DG_LAYERS", "18:12"),
+        ("ENGINETAILOR_B1_FP8_DG_ROLES", "unknown"),
+        ("ENGINETAILOR_B1_FP8_DG_ROLES", "down@:"),
+        ("ENGINETAILOR_B1_FP8_DG_ROLES", "down@12:"),
+        ("ENGINETAILOR_B1_FP8_DG_ROLES", "down@18:12"),
+        ("ENGINETAILOR_B1_FP8_DG_LAYERS", ":"),
+        ("ENGINETAILOR_B1_FP8_DG_LAYERS", "12:"),
+        ("ENGINETAILOR_B1_FP8_DG_LAYERS", "unknown"),
+        ("ENGINETAILOR_B1_FP8_DG_LAYERS", "-1:12"),
+        ("ENGINETAILOR_B1_FP8_DG_LAYERS", "18:12"),
     ],
 )
 def test_qwen_b1_role_and_layer_grammars_fail_during_compilation(
@@ -1102,9 +1102,9 @@ def test_qwen_b1_role_and_layer_grammars_fail_during_compilation(
         compile_execution_plan(
             _target(precision="fp8"),
             CapabilitySnapshot(device_kind="cuda", deepgemm=True),
-            options=LegacyOptions.from_dict(
+            options=RuntimeOptions.from_dict(
                 {
-                    "ANE_PREFILL_GEMM": "fp8",
+                    "ENGINETAILOR_PREFILL_GEMM": "fp8",
                     selector: value,
                 }
             ),
@@ -1115,12 +1115,12 @@ def test_qwen_b1_role_and_layer_grammars_fail_during_compilation(
     "options",
     [
         {
-            "ANE_PREFILL_ORACLE": "1",
-            "ANE_PREFILL_EAGER": "bogus",
+            "ENGINETAILOR_PREFILL_ORACLE": "1",
+            "ENGINETAILOR_PREFILL_EAGER": "bogus",
         },
         {
-            "ANE_SERVE_BATCHED_PREFILL": "0",
-            "ANE_SERVE_PAD_BUCKET": "bogus",
+            "ENGINETAILOR_SERVE_BATCHED_PREFILL": "0",
+            "ENGINETAILOR_SERVE_PAD_BUCKET": "bogus",
         },
     ],
 )
@@ -1134,28 +1134,28 @@ def test_qwen_short_circuit_does_not_hide_invalid_options(
         compile_execution_plan(
             _target(),
             CapabilitySnapshot(device_kind="cuda"),
-            options=LegacyOptions.from_dict(options),
+            options=RuntimeOptions.from_dict(options),
         )
 
 
 @pytest.mark.parametrize(
     ("selector", "value"),
     [
-        ("ANE_LLAMA_BATCH_ROPE_FUSED", "1"),
-        ("ANE_LLAMA_DECODE_FP8_BACKEND", "rowwise"),
-        ("ANE_LLAMA_DECODE_GEMM_FP8", "0"),
-        ("ANE_LLAMA_DECODE_NONGEMM_FUSION", "0"),
-        ("ANE_LLAMA_NORM", "reference"),
-        ("ANE_LLAMA_PP_LMHEAD_SLICE", "1"),
-        ("ANE_LLAMA_PP_ROPE_FUSED", "1"),
-        ("ANE_LLAMA_PP_SRC_SWIGLU", "1"),
-        ("ANE_NGF_ADDNORM", "1"),
-        ("ANE_NGF_KV", "1"),
-        ("ANE_NGF_SWIGLU", "1"),
-        ("ANE_SERVE_LLAMA_G1_PREFILL", "1"),
+        ("ENGINETAILOR_LLAMA_BATCH_ROPE_FUSED", "1"),
+        ("ENGINETAILOR_LLAMA_DECODE_FP8_BACKEND", "rowwise"),
+        ("ENGINETAILOR_LLAMA_DECODE_GEMM_FP8", "0"),
+        ("ENGINETAILOR_LLAMA_DECODE_NONGEMM_FUSION", "0"),
+        ("ENGINETAILOR_LLAMA_NORM", "reference"),
+        ("ENGINETAILOR_LLAMA_PP_LMHEAD_SLICE", "1"),
+        ("ENGINETAILOR_LLAMA_PP_ROPE_FUSED", "1"),
+        ("ENGINETAILOR_LLAMA_PP_SRC_SWIGLU", "1"),
+        ("ENGINETAILOR_NGF_ADDNORM", "1"),
+        ("ENGINETAILOR_NGF_KV", "1"),
+        ("ENGINETAILOR_NGF_SWIGLU", "1"),
+        ("ENGINETAILOR_SERVE_LLAMA_G1_PREFILL", "1"),
     ],
 )
-def test_qwen_rejects_llama_only_legacy_options(
+def test_qwen_rejects_llama_only_runtime_options(
     selector: str,
     value: str,
 ) -> None:
@@ -1163,7 +1163,7 @@ def test_qwen_rejects_llama_only_legacy_options(
         compile_execution_plan(
             _target(),
             CapabilitySnapshot(device_kind="cuda"),
-            options=LegacyOptions.from_dict({selector: value}),
+            options=RuntimeOptions.from_dict({selector: value}),
         )
 
 
@@ -1171,21 +1171,21 @@ def test_qwen_two_graph_auto_resolves_and_explicit_miss_fails() -> None:
     supported = compile_execution_plan(
         _target(capacity=16, max_len=2048),
         CapabilitySnapshot(device_kind="cuda"),
-        options=LegacyOptions(),
+        options=RuntimeOptions(),
     )
     assert supported.serve.qwen_two_graph_mode == "1"
 
     unsupported = compile_execution_plan(
         _target(capacity=64, max_len=512),
         CapabilitySnapshot(device_kind="cuda"),
-        options=LegacyOptions(),
+        options=RuntimeOptions(),
     )
     assert unsupported.serve.qwen_two_graph_mode == "0"
 
     disabled_continuous_batch = compile_execution_plan(
         _target(capacity=16, max_len=2048),
         CapabilitySnapshot(device_kind="cuda"),
-        options=LegacyOptions.from_dict({"ANE_SERVE_CBATCH": "0"}),
+        options=RuntimeOptions.from_dict({"ENGINETAILOR_SERVE_CBATCH": "0"}),
     )
     assert not disabled_continuous_batch.serve.continuous_batch
     assert disabled_continuous_batch.serve.qwen_two_graph_mode == "0"
@@ -1194,17 +1194,17 @@ def test_qwen_two_graph_auto_resolves_and_explicit_miss_fails() -> None:
         compile_execution_plan(
             _target(capacity=64, max_len=512),
             CapabilitySnapshot(device_kind="cuda"),
-            options=LegacyOptions.from_dict({"ANE_SERVE_QWEN_TWO_GRAPH": "1"}),
+            options=RuntimeOptions.from_dict({"ENGINETAILOR_SERVE_QWEN_TWO_GRAPH": "1"}),
         )
 
     with pytest.raises(PlanError, match="continuous batching"):
         compile_execution_plan(
             _target(capacity=16, max_len=2048),
             CapabilitySnapshot(device_kind="cuda"),
-            options=LegacyOptions.from_dict(
+            options=RuntimeOptions.from_dict(
                 {
-                    "ANE_SERVE_CBATCH": "0",
-                    "ANE_SERVE_QWEN_TWO_GRAPH": "1",
+                    "ENGINETAILOR_SERVE_CBATCH": "0",
+                    "ENGINETAILOR_SERVE_QWEN_TWO_GRAPH": "1",
                 }
             ),
         )
@@ -1214,7 +1214,7 @@ def test_execution_plan_rejects_cross_slice_semantic_tampering() -> None:
     plan = compile_execution_plan(
         _target(capacity=16, max_len=2048),
         CapabilitySnapshot(device_kind="cuda", flashinfer=True),
-        options=LegacyOptions(),
+        options=RuntimeOptions(),
     )
 
     capability_conflict = plan.to_dict()
@@ -1247,7 +1247,7 @@ def test_rehashed_plan_still_rejects_semantic_slice_tampering(
     plan = compile_execution_plan(
         _target(capacity=16, max_len=2048),
         CapabilitySnapshot(device_kind="cuda", flashinfer=True),
-        options=LegacyOptions(),
+        options=RuntimeOptions(),
     )
     tampered = plan.to_dict()
     tampered_slice = tampered[slice_name]
@@ -1270,7 +1270,7 @@ def test_qwen_serialized_decode_selector_accepts_graph_and_eager(
     plan = compile_execution_plan(
         _target(capacity=1),
         CapabilitySnapshot(device_kind="cuda"),
-        options=LegacyOptions.from_dict({"ANE_LLAMA_DECODE": selector}),
+        options=RuntimeOptions.from_dict({"ENGINETAILOR_LLAMA_DECODE": selector}),
     )
 
     assert plan.serve.serialized_decode_graph is expected
@@ -1280,10 +1280,10 @@ def test_qwen_auto_prefill_accepts_zero_token_threshold() -> None:
     plan = compile_execution_plan(
         _target(precision="fp8"),
         CapabilitySnapshot(device_kind="cuda"),
-        options=LegacyOptions.from_dict(
+        options=RuntimeOptions.from_dict(
             {
-                "ANE_PREFILL_GEMM": "auto",
-                "ANE_PREFILL_FP8_MIN_T": "0",
+                "ENGINETAILOR_PREFILL_GEMM": "auto",
+                "ENGINETAILOR_PREFILL_FP8_MIN_T": "0",
             }
         ),
     )
@@ -1295,7 +1295,7 @@ def test_qwen_auto_prefill_accepts_zero_token_threshold() -> None:
 def test_graph_backend_selection_requires_declared_capability() -> None:
     target = _target()
     capabilities = CapabilitySnapshot(device_kind="cuda")
-    options = LegacyOptions.from_dict({"ANE_BATCHED_ATTN": "cute"})
+    options = RuntimeOptions.from_dict({"ENGINETAILOR_BATCHED_ATTN": "cute"})
     model = compile_model_plan(
         "qwen3",
         capabilities=capabilities,
@@ -1319,16 +1319,16 @@ def test_llama_compile_resolves_aliases_and_disables_nested_fusions() -> None:
         flashinfer=True,
         deepgemm=True,
     )
-    options = LegacyOptions.from_dict(
+    options = RuntimeOptions.from_dict(
         {
-            "ANE_LLAMA_DECODE": "eager",
-            "ANE_LLAMA_NORM": "reference",
-            "ANE_LLAMA_DECODE_FP8_BACKEND": "scaled_mm",
-            "ANE_LLAMA_DECODE_NONGEMM_FUSION": "0",
-            "ANE_NGF_KV": "1",
-            "ANE_NGF_SWIGLU": "1",
-            "ANE_NGF_ADDNORM": "1",
-            "ANE_SERVE_LLAMA_G1_PREFILL": "1",
+            "ENGINETAILOR_LLAMA_DECODE": "eager",
+            "ENGINETAILOR_LLAMA_NORM": "reference",
+            "ENGINETAILOR_LLAMA_DECODE_FP8_BACKEND": "scaled_mm",
+            "ENGINETAILOR_LLAMA_DECODE_NONGEMM_FUSION": "0",
+            "ENGINETAILOR_NGF_KV": "1",
+            "ENGINETAILOR_NGF_SWIGLU": "1",
+            "ENGINETAILOR_NGF_ADDNORM": "1",
+            "ENGINETAILOR_SERVE_LLAMA_G1_PREFILL": "1",
         }
     )
 
@@ -1352,7 +1352,7 @@ def test_llama_target_precision_binds_decode_precision_policy() -> None:
     fp8_plan = compile_execution_plan(
         _target(arch="llama", precision="fp8"),
         CapabilitySnapshot(device_kind="cuda"),
-        options=LegacyOptions(),
+        options=RuntimeOptions(),
     )
     assert isinstance(fp8_plan.model, LlamaModelPlan)
     assert fp8_plan.model.decode_gemm_fp8
@@ -1362,5 +1362,5 @@ def test_llama_target_precision_binds_decode_precision_policy() -> None:
         compile_execution_plan(
             _target(arch="llama", precision="bf16"),
             CapabilitySnapshot(device_kind="cuda"),
-            options=LegacyOptions.from_dict({"ANE_LLAMA_DECODE_GEMM_FP8": "1"}),
+            options=RuntimeOptions.from_dict({"ENGINETAILOR_LLAMA_DECODE_GEMM_FP8": "1"}),
         )

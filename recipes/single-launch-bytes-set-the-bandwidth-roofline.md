@@ -7,7 +7,7 @@ hardware:    sm_100 (B200)
 regime:      small-M weight-streaming GEMMs under CUDA graph replay, a few MiB of weight per launch
 verdict:     ANTI
 effect:      On B200 a PERFECTLY coalesced single-launch `copy_` reaches 1.53 TB/s at 2 MiB, 3.06 at 6 MiB, 3.49 at 8 MiB and only 6.42 TB/s at 512 MiB -- so "% of ~8 TB/s peak" overstated the Oasis-500M projection headroom by 4-8x. Sized against the transfer-size roofline instead, the four incumbents run at 1.15x-1.97x of a pure memcpy of their own measured DRAM traffic, and the best exact algorithm in a 2,792-point cuBLASLt enumeration recovered 0.248 ms/frame of 1.584 ms/frame theoretical -- +0.63% e2e against a 5% bar
-evidence:    runs/oasis-gemm-tile-occupancy-cublaslt-enumeration/evidence/{bandwidth-floor.json,gemm-roofline.json,ncu-gemm-incr.txt,cublaslt-sweep.json}; omoe.models.oasis.gate 200f GATE PASS rel-L2 0.000e+00
+evidence:    runs/oasis-gemm-tile-occupancy-cublaslt-enumeration/evidence/{bandwidth-floor.json,gemm-roofline.json,ncu-gemm-incr.txt,cublaslt-sweep.json}; enginetailor.models.oasis.gate 200f GATE PASS rel-L2 0.000e+00
 source:      task/oasis-gemm-tile-occupancy-cublaslt-enumeration
 date:        2026-08-01
 model-scope: any model whose hot GEMMs stream a few MiB of weights per launch — small-batch decode, diffusion denoisers at T=1, per-block projections

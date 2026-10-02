@@ -503,7 +503,7 @@ class ArchiveEvidenceLimitTests(unittest.TestCase):
                 check=True,
             )
 
-            worktree = root / "ane-big"
+            worktree = root / "enginetailor-big"
             subprocess.run(
                 [
                     "git",
@@ -526,8 +526,8 @@ class ArchiveEvidenceLimitTests(unittest.TestCase):
                 cwd=repo,
                 env={
                     **_archive_script_environment(root),
-                    "ANE_ARCHIVE_EVIDENCE_MAX_FILE_BYTES": "16",
-                    "ANE_ARCHIVE_EVIDENCE_MAX_BYTES": "64",
+                    "ENGINETAILOR_ARCHIVE_EVIDENCE_MAX_FILE_BYTES": "16",
+                    "ENGINETAILOR_ARCHIVE_EVIDENCE_MAX_BYTES": "64",
                 },
                 capture_output=True,
                 text=True,
@@ -539,7 +539,7 @@ class ArchiveEvidenceLimitTests(unittest.TestCase):
             self.assertIn("URI/SHA-256/byte-size manifest", result.stderr)
             self.assertFalse((repo / "runs" / "big").exists())
 
-            cache_worktree = root / "ane-cache"
+            cache_worktree = root / "enginetailor-cache"
             subprocess.run(
                 [
                     "git",

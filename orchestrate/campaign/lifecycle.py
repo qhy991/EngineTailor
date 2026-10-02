@@ -217,7 +217,7 @@ def configure(
         raise LifecycleError("unsupported substrate kind")
 
     if integration_worktree is None:
-        integration_worktree = repo.parent / f"ane-campaign-{state.name}"
+        integration_worktree = repo.parent / f"enginetailor-campaign-{state.name}"
     worktree = Path(integration_worktree).expanduser().resolve()
     if worktree == repo or repo in worktree.parents:
         raise LifecycleError("integration worktree must live outside the main checkout")

@@ -6,7 +6,7 @@ from dataclasses import replace
 import pytest
 import torch
 
-from omoe.models.walloss.runtime import CANDIDATE_VARIANTS, select_variant
+from enginetailor.models.walloss.runtime import CANDIDATE_VARIANTS, select_variant
 import importlib.util as _ilu
 import unittest as _ut
 if _ilu.find_spec("vendor") is None:  # vendor/ is not bundled in the public release
@@ -284,8 +284,8 @@ def test_attention_source_orders_cache_repeat_cast_and_backends() -> None:
 def test_explicit_attention_modes_own_distinct_fail_closed_executors() -> None:
     source = inspect.getsource(execute_fixed_index_action)
 
-    assert '"_omoe_fixed_index_executor_sdpa"' in source
-    assert '"_omoe_fixed_index_executor_native_gqa"' in source
+    assert '"_enginetailor_fixed_index_executor_sdpa"' in source
+    assert '"_enginetailor_fixed_index_executor_native_gqa"' in source
     assert "executor.attention_mode != attention_mode" in source
 
 
@@ -590,12 +590,12 @@ def test_runtime_registry_retains_variants_verdicts_and_qualified_default(
     for implementation in CANDIDATE_VARIANTS.values():
         assert "VERDICT" in (inspect.getdoc(implementation) or "")
 
-    monkeypatch.delenv("ANE_WALLOSS_VARIANT", raising=False)
+    monkeypatch.delenv("ENGINETAILOR_WALLOSS_VARIANT", raising=False)
     name, implementation = select_variant()
     assert name == "fixed_index_capture_native_gqa_swiglu"
     assert implementation is CANDIDATE_VARIANTS[name]
 
-    monkeypatch.setenv("ANE_WALLOSS_VARIANT", "official_eager")
+    monkeypatch.setenv("ENGINETAILOR_WALLOSS_VARIANT", "official_eager")
     assert select_variant()[0] == "official_eager"
     assert select_variant("fused_rmsnorm")[0] == "fused_rmsnorm"
     assert select_variant("fixed_index_capture")[0] == "fixed_index_capture"

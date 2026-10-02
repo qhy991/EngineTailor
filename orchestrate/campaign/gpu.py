@@ -1,9 +1,9 @@
-"""GPU leasing over the box's ``/tmp/ane-b200-gpu-{0..3}.lock`` files.
+"""GPU leasing over the box's ``/tmp/enginetailor-b200-gpu-{0..3}.lock`` files.
 
 A campaign owns a slice of the box's GPUs.  A GPU is *free* when:
 
   1. no active task in this campaign's state is assigned to it, AND
-  2. its ``/tmp/ane-b200-gpu-<i>.lock`` is not currently held by an external
+  2. its ``/tmp/enginetailor-b200-gpu-<i>.lock`` is not currently held by an external
      ``flock`` holder (we probe non-blocking so we never steal a GPU another
      process is genuinely using).
 
@@ -28,26 +28,26 @@ try:
 except ImportError:  # pragma: no cover
     fcntl = None  # type: ignore
 
-LOCK_TMPL = "/tmp/ane-b200-gpu-{i}.lock"
-RESERVE_TMPL = "/tmp/ane-b200-gpu-{i}.reserve"
-SELECT_LOCK = "/tmp/ane-campaign-gpu-select.lock"
+LOCK_TMPL = "/tmp/enginetailor-b200-gpu-{i}.lock"
+RESERVE_TMPL = "/tmp/enginetailor-b200-gpu-{i}.reserve"
+SELECT_LOCK = "/tmp/enginetailor-campaign-gpu-select.lock"
 DEFAULT_GPUS = (0, 1, 2, 3)
 
 
 def broker_managed() -> bool:
     """The broker owns physical GPU selection; campaign state owns only a slot."""
-    return os.environ.get("ANE_GPU_ALLOCATOR", "local") == "broker"
+    return os.environ.get("ENGINETAILOR_GPU_ALLOCATOR", "local") == "broker"
 
 
 def campaign_gpus() -> tuple[int, ...]:
     """GPU indices this campaign may lease.
 
-    Override with ``ANE_CAMPAIGN_GPUS=0`` (or ``0,1``) on single-GPU boxes.
+    Override with ``ENGINETAILOR_CAMPAIGN_GPUS=0`` (or ``0,1``) on single-GPU boxes.
     When unset, probe ``nvidia-smi`` and fall back to ``DEFAULT_GPUS``.
     """
     if broker_managed():
         return (0,)  # logical worker slot; never a physical GPU index
-    raw = os.environ.get("ANE_CAMPAIGN_GPUS", "").strip()
+    raw = os.environ.get("ENGINETAILOR_CAMPAIGN_GPUS", "").strip()
     if raw:
         return tuple(int(x.strip()) for x in raw.split(",") if x.strip() != "")
     try:
@@ -165,12 +165,12 @@ def _hardware_busy(i: int) -> bool:
     """Catch legacy/unmanaged GPU users that do not participate in our locks.
 
     Thresholds default to 1024 MiB / 5% util. Laptop display compositors often
-    park ~1 GiB with util≈0 — override with ``ANE_GPU_BUSY_MEM_MIB`` /
-    ``ANE_GPU_BUSY_UTIL_PCT`` (e.g. ``2048`` / ``15`` on 8GB WSL laptops).
+    park ~1 GiB with util≈0 — override with ``ENGINETAILOR_GPU_BUSY_MEM_MIB`` /
+    ``ENGINETAILOR_GPU_BUSY_UTIL_PCT`` (e.g. ``2048`` / ``15`` on 8GB WSL laptops).
     """
     try:
-        mem_thresh = int(os.environ.get("ANE_GPU_BUSY_MEM_MIB", "1024"))
-        util_thresh = int(os.environ.get("ANE_GPU_BUSY_UTIL_PCT", "5"))
+        mem_thresh = int(os.environ.get("ENGINETAILOR_GPU_BUSY_MEM_MIB", "1024"))
+        util_thresh = int(os.environ.get("ENGINETAILOR_GPU_BUSY_UTIL_PCT", "5"))
     except ValueError:
         mem_thresh, util_thresh = 1024, 5
     try:
@@ -257,7 +257,7 @@ def lease(state, gpus: tuple[int, ...] | None = None, prefer: int | None = None)
     """Pick and record a free GPU. Caller is responsible for state.save().
 
     ``prefer`` (if free) wins; otherwise lowest free index.  Raises NoFreeGPU.
-    ``gpus`` defaults to :func:`campaign_gpus` (honors ``ANE_CAMPAIGN_GPUS``).
+    ``gpus`` defaults to :func:`campaign_gpus` (honors ``ENGINETAILOR_CAMPAIGN_GPUS``).
     """
     return lease_many(state, count=1, gpus=gpus, prefer=prefer)[0]
 
@@ -356,7 +356,7 @@ def release_many(indices: tuple[int, ...] | list[int], owner: str | None = None)
 def free_count(state, gpus: tuple[int, ...] | None = None) -> int:
     """Count leaseable devices inside the campaign GPU allowlist.
 
-    Resolve the default at call time so ``ANE_CAMPAIGN_GPUS`` applies to
+    Resolve the default at call time so ``ENGINETAILOR_CAMPAIGN_GPUS`` applies to
     status/JSON views as well as dispatch.  Besides accurate accounting, this
     prevents a forbidden or unhealthy device outside the allowlist from being
     queried merely to render campaign status.

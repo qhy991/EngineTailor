@@ -1,7 +1,7 @@
 ---
 task_contract_version: 3
 change_class: candidate
-source_change_paths: "omoe/backends/{{ADAPTER}}.py,tests/test_{{ADAPTER}}.py"
+source_change_paths: "enginetailor/backends/{{ADAPTER}}.py,tests/test_{{ADAPTER}}.py"
 integration_policy: automated
 model: "{{MODEL}}"
 hardware: "{{HARDWARE}}"

@@ -7,8 +7,8 @@ hardware:    jetson_orin (sm_87, Ampere; INT8 TC yes, NO FP8 TC; torch._int_mm C
 regime:      pi05 VLA L-prefill (Gemma-2B prefix), B=1, dense M=968, 18 layers, gate/up/down MLP GEMMs
 verdict:     CONDITIONAL
 effect:      L-prefill INT8-TC W8A8 cuts compute hard (all-layer gate/up/down e2e 305.1->251.2 ms, -53.9 ms/-17.7%) but full-depth is UNFAITHFUL (e2e action relerr 2.54e-2 > both the 8e-3 stock gate AND the 2e-2 owner bar); SmoothQuant + a selective role/layer mask recovers faithfulness to the 2e-2 owner bar (recommended gate,up,down skip2 = 260.8 ms / -44.4 ms / -14.5% @ 1.37e-2) but NO config reaches the un-editable 8e-3 stock gate (best gate,up = 1.07e-2) -> ENABLE default-OFF, cannot flip default-ON
-evidence:    microbench INT8-TC beats bf16 on real M=968 L GEMMs (gate 1.34x/up 1.29x/down 3.78x gemm-only); SmoothQuant α=0.5 recovers per-GEMM relerr <=1.6e-2; omoe.models.pi05.gate quant-OFF byte-identical 3.906e-3 PASS + negative-control convicts; quant-ON e2e action relerr is the razor (non-monotonic, error can cancel)
-source:      runs/pi05-omoe-orin-l-w8a8
+evidence:    microbench INT8-TC beats bf16 on real M=968 L GEMMs (gate 1.34x/up 1.29x/down 3.78x gemm-only); SmoothQuant α=0.5 recovers per-GEMM relerr <=1.6e-2; enginetailor.models.pi05.gate quant-OFF byte-identical 3.906e-3 PASS + negative-control convicts; quant-ON e2e action relerr is the razor (non-monotonic, error can cancel)
+source:      runs/pi05-enginetailor-orin-l-w8a8
 date:        2026-07-26
 model-scope: PaliGemma-2B language prefix, gelu_pytorch_tanh MLP, hidden 2048 / intermediate 16384
 preconditions: the L GEMMs are COMPUTE-bound at the sm_87 bf16 ceiling (nsys: L = 54% of GPU-busy at ~24-27 TFLOP/s), so weight-only quant CANNOT help (byte-cut does not cut compute) — only running the GEMM on the Ampere INT8 tensor cores with BOTH operands int8 (W8A8, int32 accumulate) cuts compute; the only INT8-TC route on this box is a self-written Triton tl.dot(out_dtype=int32) (torch._int_mm = CUBLAS_STATUS_NOT_SUPPORTED); a dequant-FUSED epilogue (per-token act scale x per-out-channel weight scale) — no naive _int_mm; the e2e model gate is the accept authority
@@ -58,7 +58,7 @@ Same-session paired A/B (candidate e2e, median-of-15), tip = 305.1 ms:
 | gate,up all | 1.07e-2 | FAIL | PASS | 264.3 | −40.8 (−13.4%) |
 
 Every masked config is well past the ≥5%/≥20 ms speed bar, but the **stock
-`omoe.models.pi05.gate` hardcodes 8e-3** and does not read `ANE_PI05_QUANT_RELERR_BAR`, so
+`enginetailor.models.pi05.gate` hardcodes 8e-3** and does not read `ENGINETAILOR_PI05_QUANT_RELERR_BAR`, so
 no quant-ON config can flip default-ON without a tip gate regression. Ships
 env-gated **default-OFF**; the default (bf16) path is byte-identical and gate-green.
 The razor is non-monotonic and error can cancel (a fragile 7.81e-3 appeared only
@@ -96,7 +96,7 @@ Frontier (compile-ON same-session paired A/B, tip ≈300–303 ms):
 **down-free `gate,up`** subset is the faithful-and-fast split the layer mask (Rung
 B) could not isolate — α0.6 skip2 = 9.766e-3 ≤2e-2 at −25.7 ms/−8.5%, the **only**
 subset still ≤2e-2 at the current A-quant-ON tip (the #8 full set now breaks 2e-2).
-Recommended ENABLE opt-in `ANE_PI05_QUANT_L=gate,up` (α0.6). Verified under the real
+Recommended ENABLE opt-in `ENGINETAILOR_PI05_QUANT_L=gate,up` (α0.6). Verified under the real
 gate: that config stage-2 FAILs at 9.766e-3, so it correctly cannot flip default-ON.
 Reopen if the gate relaxes to 2e-2 (then `gate,up` α0.6 is the down-free WIN) or the
-tip baseline drops below 7.8e-3. Source: `runs/pi05-omoe-orin-l-w8a8-rolesubset`.
+tip baseline drops below 7.8e-3. Source: `runs/pi05-enginetailor-orin-l-w8a8-rolesubset`.

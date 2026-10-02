@@ -4,7 +4,7 @@ import math
 
 import pytest
 
-from omoe.runtime import (
+from enginetailor.runtime import (
     ReferenceTokenSampler,
     RuntimeContractError,
     SamplingParameters,

@@ -84,7 +84,7 @@ class CampaignGoalLivenessTests(unittest.TestCase):
 
     def test_loop_requires_goal_mode_and_reconciles_replan(self):
         text = (REPO / "orchestrate/campaign/loop.sh").read_text()
-        self.assertIn("ANE_REQUIRE_CODEX_GOAL=1", text)
+        self.assertIn("ENGINETAILOR_REQUIRE_CODEX_GOAL=1", text)
         self.assertIn('bash "$REPO/orchestrate/campaign/manager_start.sh"', text)
         self.assertIn("failed to start manager", text)
         self.assertIn("manager exited during launch", text)
@@ -103,11 +103,11 @@ class CampaignGoalLivenessTests(unittest.TestCase):
         self.assertIn("Pursuing goal", text)
         self.assertIn("codex_goal_state.py", text)
         self.assertNotIn(
-            'ANE_MODEL_DIR:-/data/models/Qwen3-4B', text
+            'ENGINETAILOR_MODEL_DIR:-/data/models/Qwen3-4B', text
         )
-        self.assertIn('-e "ANE_MODEL_DIR=$MODEL_DIR"', text)
-        self.assertIn('-e "ANE_MODEL_REPO=$MODEL_REPO"', text)
-        self.assertIn('-e "ANE_CONDA_ENV=$CONDA_ENV"', text)
+        self.assertIn('-e "ENGINETAILOR_MODEL_DIR=$MODEL_DIR"', text)
+        self.assertIn('-e "ENGINETAILOR_MODEL_REPO=$MODEL_REPO"', text)
+        self.assertIn('-e "ENGINETAILOR_CONDA_ENV=$CONDA_ENV"', text)
         self.assertIn('-e "CUDA_VISIBLE_DEVICES=$MANAGER_VISIBLE"', text)
         self.assertIn('if [ "$GPU_ALLOCATOR" = broker ]; then MANAGER_VISIBLE="-1"; fi', text)
         self.assertIn('"${SESSION_ENV[@]}"', text)
@@ -121,24 +121,24 @@ class CampaignGoalLivenessTests(unittest.TestCase):
     def test_worker_launcher_keeps_target_artifacts_optional(self):
         text = (REPO / "orchestrate/spawn.sh").read_text()
         self.assertNotIn(
-            'ANE_MODEL_DIR:-/data/models/Qwen3-4B', text
+            'ENGINETAILOR_MODEL_DIR:-/data/models/Qwen3-4B', text
         )
         self.assertIn(
-            "unset ANE_MODEL_DIR ANE_MODEL_REPO ANE_CONDA_ENV", text
+            "unset ENGINETAILOR_MODEL_DIR ENGINETAILOR_MODEL_REPO ENGINETAILOR_CONDA_ENV", text
         )
         self.assertIn('SELECTED_CONDA_ENV="${CONDA_ENV:-sglang}"', text)
 
     def test_campaign_loop_honors_explicit_venv(self):
         loop = (REPO / "orchestrate/campaign/loop.sh").read_text()
         loop_start = (REPO / "orchestrate/campaign/loop_start.sh").read_text()
-        self.assertIn('VENV="${ANE_VENV:-}"', loop)
+        self.assertIn('VENV="${ENGINETAILOR_VENV:-}"', loop)
         self.assertIn('SHELL_SETUP="source \'$VENV/bin/activate\'"', loop)
         self.assertIn(
-            "unset ANE_MODEL_DIR ANE_MODEL_REPO ANE_CONDA_ENV "
+            "unset ENGINETAILOR_MODEL_DIR ENGINETAILOR_MODEL_REPO ENGINETAILOR_CONDA_ENV "
             "CUDA_VISIBLE_DEVICES",
             loop,
         )
-        self.assertIn("ANE_MODEL_REPO", loop_start)
+        self.assertIn("ENGINETAILOR_MODEL_REPO", loop_start)
 
     def test_init_and_operator_docs_point_to_the_one_loop(self):
         cli = (REPO / "orchestrate/campaign/cli.py").read_text()
@@ -146,7 +146,7 @@ class CampaignGoalLivenessTests(unittest.TestCase):
         agents = (REPO / "AGENTS.md").read_text()
         self.assertIn("loop_start.sh {name}", cli)
         self.assertIn("start the one durable control-plane loop", readme)
-        self.assertIn("Start every campaign with `bash orchestrate/campaign/loop_start.sh", agents)
+        self.assertIn("Start every campaign with `python -m enginetailor campaign start", agents)
 
 
 if __name__ == "__main__":

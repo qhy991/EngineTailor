@@ -3,7 +3,7 @@
 
 ``dg_weightprep_allowed`` must refuse the +4 GB block-scaled fp8 weight copy
 when either (a) ``deep_gemm`` is unimportable OR (b) free VRAM is below
-``ANE_FP8_DG_MIN_FREE_GB`` — so the declared prefill-fp8 board falls back to the
+``ENGINETAILOR_FP8_DG_MIN_FREE_GB`` — so the declared prefill-fp8 board falls back to the
 no-extra-weights rowwise ``_scaled_mm`` path instead of thrashing an 8 GB card,
 while a large card (B200/H100, free >> threshold) keeps DeepGEMM (no regression).
 """
@@ -14,7 +14,7 @@ import os
 import unittest
 from unittest import mock
 
-from omoe.backends import fp8_gemm
+from enginetailor.backends import fp8_gemm
 
 
 class TestDgWeightprepGuard(unittest.TestCase):
@@ -24,7 +24,7 @@ class TestDgWeightprepGuard(unittest.TestCase):
         self._saved_warn = fp8_gemm._DG_VRAM_WARNED
         self._saved_env = {
             k: os.environ.get(k)
-            for k in ("ANE_FP8_GEMM", "ANE_FP8_DG_MIN_FREE_GB")
+            for k in ("ENGINETAILOR_FP8_GEMM", "ENGINETAILOR_FP8_DG_MIN_FREE_GB")
         }
         fp8_gemm._DG_VRAM_WARNED = False
 
@@ -51,7 +51,7 @@ class TestDgWeightprepGuard(unittest.TestCase):
              mock.patch.object(fp8_gemm.torch.cuda, "is_available", return_value=True), \
              mock.patch.object(fp8_gemm.torch.cuda, "mem_get_info",
                                return_value=(7 * 10**9, 8 * 10**9)):
-            os.environ["ANE_FP8_DG_MIN_FREE_GB"] = "12.0"
+            os.environ["ENGINETAILOR_FP8_DG_MIN_FREE_GB"] = "12.0"
             self.assertFalse(fp8_gemm.dg_weightprep_allowed("cuda"))
 
     def test_ample_vram_keeps_deepgemm(self):
@@ -60,16 +60,16 @@ class TestDgWeightprepGuard(unittest.TestCase):
              mock.patch.object(fp8_gemm.torch.cuda, "is_available", return_value=True), \
              mock.patch.object(fp8_gemm.torch.cuda, "mem_get_info",
                                return_value=(180 * 10**9, 192 * 10**9)):
-            os.environ["ANE_FP8_DG_MIN_FREE_GB"] = "12.0"
+            os.environ["ENGINETAILOR_FP8_DG_MIN_FREE_GB"] = "12.0"
             self.assertTrue(fp8_gemm.dg_weightprep_allowed("cuda"))
 
     def test_vram_guard_opt_out_with_zero(self):
-        # ANE_FP8_DG_MIN_FREE_GB=0 disables the VRAM guard (import guard remains)
+        # ENGINETAILOR_FP8_DG_MIN_FREE_GB=0 disables the VRAM guard (import guard remains)
         with mock.patch.object(fp8_gemm, "dg_available", return_value=True), \
              mock.patch.object(fp8_gemm.torch.cuda, "is_available", return_value=True), \
              mock.patch.object(fp8_gemm.torch.cuda, "mem_get_info",
                                return_value=(1 * 10**9, 8 * 10**9)):
-            os.environ["ANE_FP8_DG_MIN_FREE_GB"] = "0"
+            os.environ["ENGINETAILOR_FP8_DG_MIN_FREE_GB"] = "0"
             self.assertTrue(fp8_gemm.dg_weightprep_allowed("cuda"))
 
 

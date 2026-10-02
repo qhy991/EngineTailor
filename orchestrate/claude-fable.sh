@@ -4,14 +4,14 @@
 # Same pattern as interactive Max/OAuth login for fable-5.
 #
 #   orchestrate/claude-fable.sh [extra claude args...]
-#   ANE_MODEL=claude-fable-5[1m] orchestrate/claude-fable.sh
+#   ENGINETAILOR_MODEL=claude-fable-5[1m] orchestrate/claude-fable.sh
 #
 # IMPORTANT: do not `exec` claude — the EXIT trap must restore settings.json.
 set -euo pipefail
 
-MODEL="${ANE_MODEL:-claude-fable-5[1m]}"
+MODEL="${ENGINETAILOR_MODEL:-claude-fable-5[1m]}"
 SETTINGS="${HOME}/.claude/settings.json"
-BACKUP="/tmp/claude-settings-ane-$$.json.bak"
+BACKUP="/tmp/claude-settings-enginetailor-$$.json.bak"
 
 restore() {
   if [[ -f "$BACKUP" ]]; then

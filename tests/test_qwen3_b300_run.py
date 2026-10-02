@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from omoe.models.qwen3.b300_bf16_b1.run import _prompt_ids
+from enginetailor.models.qwen3.b300_bf16_b1.run import _prompt_ids
 
 
 def test_chat_prompt_accepts_flat_ids_and_batch_encoding_mapping() -> None:

@@ -9,10 +9,10 @@ from pathlib import Path
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from omoe.artifacts import SupplyChainProvenance
-from omoe.artifacts.catalog import CapsuleCatalog
-from omoe.control_plane import CatalogDeploymentController, DeploymentControlError
-from omoe.runtime import DeploymentPolicy, LocalRuntimeHost
+from enginetailor.artifacts import SupplyChainProvenance
+from enginetailor.artifacts.catalog import CapsuleCatalog
+from enginetailor.control_plane import CatalogDeploymentController, DeploymentControlError
+from enginetailor.runtime import DeploymentPolicy, LocalRuntimeHost
 from orchestrate.exporter.artifact_materializer import (
     DockerOciArtifactTransport,
     SignedOciArtifactMaterializer,
@@ -44,15 +44,15 @@ def test_oci_release_image_retains_the_signed_capsule_and_wheelhouse() -> None:
         SupplyChainProvenance(
             package_index_url="https://packages.example/simple",
             base_image="registry.example/runtime@sha256:" + "f" * 64,
-            image_reference="registry.example/omoe/release:tag",
+            image_reference="registry.example/enginetailor/release:tag",
             platform="linux/amd64",
         )
     )
 
-    assert "COPY capsule /opt/omoe-release/capsule" in dockerfile
-    assert "COPY wheelhouse /opt/omoe-release/wheelhouse" in dockerfile
-    assert "rm -rf /opt/omoe-release" not in dockerfile
-    assert "WORKDIR /opt/omoe-release/capsule/payload" in dockerfile
+    assert "COPY capsule /opt/enginetailor-release/capsule" in dockerfile
+    assert "COPY wheelhouse /opt/enginetailor-release/wheelhouse" in dockerfile
+    assert "rm -rf /opt/enginetailor-release" not in dockerfile
+    assert "WORKDIR /opt/enginetailor-release/capsule/payload" in dockerfile
 
 
 def _resolver(tmp_path, *, trusted=True):
@@ -171,7 +171,7 @@ def test_docker_transport_inspects_and_extracts_with_explicit_environment(
     monkeypatch,
 ) -> None:
     digest = "sha256:" + "a" * 64
-    image = "registry.example/omoe/release:tag@" + digest
+    image = "registry.example/enginetailor/release:tag@" + digest
     calls: list[list[str]] = []
 
     def run(command, **_kwargs):

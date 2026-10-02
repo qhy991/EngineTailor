@@ -9,10 +9,10 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = (
-    "omoe/models/llamacpp/README.md",
-    "omoe/models/omdepth/README.md",
-    "omoe/models/kimi/README.md",
-    "omoe/models/qwen35/SGLANG-TP2.md",
+    "enginetailor/models/llamacpp/README.md",
+    "enginetailor/models/omdepth/README.md",
+    "enginetailor/models/kimi/README.md",
+    "enginetailor/models/qwen35/SGLANG-TP2.md",
 )
 
 
@@ -30,7 +30,7 @@ def test_adapter_local_navigation_resolves(relative):
 def test_documented_commands_match_real_entrypoints_and_options(relative):
     """Catch stale module moves or renamed options without running a gate."""
     text = (ROOT / relative).read_text().replace("\\\n", " ")
-    commands = re.findall(r"^python -m (omoe\.[\w.]+)([^\n]*)", text, re.MULTILINE)
+    commands = re.findall(r"^python -m (enginetailor\.[\w.]+)([^\n]*)", text, re.MULTILINE)
     assert commands, f"{relative} lacks a runnable entrypoint"
     for module, arguments in commands:
         source_path = ROOT.joinpath(*module.split(".")).with_suffix(".py")

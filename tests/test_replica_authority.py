@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from omoe.control_plane.replica_authority import (
+from enginetailor.control_plane.replica_authority import (
     LocalReplicaMembershipStorage,
     ReplicaAuthorityConflictError,
     ReplicaAuthorityError,

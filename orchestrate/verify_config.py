@@ -65,19 +65,19 @@ def resolve(worktree: Path) -> dict[str, Any]:
     if not module:
         mentioned = set(
             re.findall(
-                r"python(?:3)?\s+-m\s+(omoe\.gate(?:_[A-Za-z0-9_]+)?)",
+                r"python(?:3)?\s+-m\s+(enginetailor\.gate(?:_[A-Za-z0-9_]+)?)",
                 combined,
             )
         )
         if len(mentioned) > 1:
             raise ValueError(f"ambiguous gate modules in task/report: {sorted(mentioned)}")
-        module = next(iter(mentioned), "omoe.models.qwen3.gate")
+        module = next(iter(mentioned), "enginetailor.models.qwen3.gate")
 
     precision = values.get("precision", "").strip().lower()
     if not precision:
         precision = (
             "fp8"
-            if re.search(r"(?:ANE_PREFILL_GEMM=|--dtype\s+)fp8\b", combined)
+            if re.search(r"(?:ENGINETAILOR_PREFILL_GEMM=|--dtype\s+)fp8\b", combined)
             else "bf16"
         )
     attr = values.get("fp8_baseline_attr", "").strip()
@@ -99,7 +99,7 @@ def _validate(worktree: Path, config: dict[str, Any]) -> dict[str, Any]:
     attr = config["fp8_baseline_attr"]
     # Defer to the owner-reviewed gate registry for the per-gate precision class
     # rather than a hardcoded LLM allowlist: external-engine gates (e.g.
-    # omoe.models.omdepth.gate, whose reviewed capability admits fp16) are non-LLM and
+    # enginetailor.models.omdepth.gate, whose reviewed capability admits fp16) are non-LLM and
     # legitimately run precisions outside {bf16, fp8}. capability() still fails
     # closed for any unregistered module.
     registered = capability(module)
@@ -127,7 +127,7 @@ def _validate(worktree: Path, config: dict[str, Any]) -> dict[str, Any]:
     if not module_path.is_file():
         raise ValueError(f"gate module does not exist in worktree: {module_path}")
     smoke_module = registered.smoke_module
-    if smoke_module != "omoe.smoke":
+    if smoke_module != "enginetailor.smoke":
         smoke_path = worktree / (smoke_module.replace(".", "/") + ".py")
         if not smoke_path.is_file():
             raise ValueError(f"smoke module does not exist in worktree: {smoke_path}")
@@ -139,7 +139,7 @@ def _validate(worktree: Path, config: dict[str, Any]) -> dict[str, Any]:
         argv = ["python", "-m", module]
         environment = {}
         if precision == "fp8":
-            environment["ANE_PREFILL_GEMM"] = "fp8"
+            environment["ENGINETAILOR_PREFILL_GEMM"] = "fp8"
             argv.append(f"--fp8-baseline-attr={attr}")
         config["argv"] = argv
         config["environment"] = environment

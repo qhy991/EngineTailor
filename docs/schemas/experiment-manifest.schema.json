@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://omoe.dev/schemas/experiment-manifest.schema.json",
-  "title": "Omoe experiment result-cell manifest",
+  "$id": "https://enginetailor.dev/schemas/experiment-manifest.schema.json",
+  "title": "EngineTailor experiment result-cell manifest",
   "description": "Immutable provenance for one reported result cell. Null means unknown; it must never be filled from a newer global environment.",
   "type": "object",
   "additionalProperties": false,
@@ -11,7 +11,7 @@
     "status",
     "cell_id",
     "evidence_date",
-    "omoe_sha",
+    "enginetailor_sha",
     "provenance",
     "model",
     "hardware",
@@ -39,7 +39,7 @@
       "type": ["string", "null"],
       "format": "date-time"
     },
-    "omoe_sha": {
+    "enginetailor_sha": {
       "$ref": "#/$defs/nullableString"
     },
     "provenance": {

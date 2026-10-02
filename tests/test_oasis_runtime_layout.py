@@ -1,5 +1,8 @@
 """CPU-only ownership contracts; no checkpoint or CUDA is required."""
 
+# Frozen digests translated from the verified pre-migration source to the
+# canonical namespace; full functions remain frozen, including environment keys.
+
 import ast
 from contextlib import contextmanager
 import hashlib
@@ -10,33 +13,33 @@ from types import SimpleNamespace
 
 import pytest
 
-from omoe.models.oasis.model import OasisRollout
-from omoe.models.oasis.runtime import OasisDenoiserRuntime
-from omoe.models.oasis import graphs, runtime
+from enginetailor.models.oasis.model import OasisRollout
+from enginetailor.models.oasis.runtime import OasisDenoiserRuntime
+from enginetailor.models.oasis import graphs, runtime
 
 ROOT = Path(__file__).resolve().parents[1]
 # Exact method ASTs from the immutable dispatch base, not calculated from live code.
 BASE_METHODS = {
     "__init__": "c4bd3e47767a65e7e76a24bed1031ba8f11d57e302482731c82503c1b0fe6a9b",
-    "_build_pointwise_shadows": "fe5d63159d93e3f90e4190cc39112697b2cb2cb44cf456dcc16543ba64ba9af5",
-    "_build_rotary_tables": "68de099098dead467788a14f01541aeb65f6b217653f10fc36746bd717960d1d",
+    "_build_pointwise_shadows": "bd172a7e7c4cb2c77b50f45f27502bfc78ab3c8e8740b1fd549206b34554e3b4",
+    "_build_rotary_tables": "32f5787cacda53e73bfc34d0ddfee6a55caa1af455841bc04ba62c871783e3c5",
     "_build_timestep_table": "e78983bcff06ef03667e07926f3be40c8a62ebf055e83c709e6f848f00f30f22",
     "_context_cache": "aca2ddbb01b4bfca004fcf8909369e9f2f3385f304c6ab8d7efed3e83495b324",
     "_denoiser_module": "9bb251416cf7c08e38ea63999c661be3b150aaaf32fd172b2a14f31bccc2a96b",
-    "_fused_ops": "f81c3b4820b092532e0e56eaa6c1832c4714cfe5f94fcb3d77684d8445fa9a08",
+    "_fused_ops": "2fdca25249c43b6c27282e31d90eba6209a7ea8b2f82d6a9b08ee802f3b1eb92",
     "_graph_for": "3f5ecbff18a29ef82fd84fe7e6fd2779f89d5693c86a6a46b4cbaf62c0eb1f8b",
     "_rotary_modules": "dcff002991051f75d0243819abb9d44d0b53f515d892b9057b1b2446ddf93e1c",
     "_trig_cache": "a37f5456bfa6ec3bc07a8c2710a6edcb9ecc46f36af7ee8054f2a57e45e2c7c4",
-    "alphas_cumprod": "30b90f554b91e422c7eb159f59c4fe0102586bf32978b3c77e670711978a1126",
-    "candidate_note": "c279c4400206f98ced8e4a08680be41eb0408c57d29775b90ed5618dc642f402",
+    "alphas_cumprod": "d6bf417391fd52bf35336705460fba821f2aa73e1e29f612cf6dd6225c406ade",
+    "candidate_note": "80d1aa5234030ddf73b819ab0cf8ac8550c2e383e93688362d99a74b5c200b31",
     "decode": "ce5a0dcf4c5ca3c79a5d6fe7e7f3d179ca36346c468792d5f8a89b7e6551e757",
-    "disable_candidate": "f18dc5355d131c24746cd5942c6ba1906148cd299105065577f0a7074814ce08",
-    "enable_candidate": "777455948fb5315414dece04e00d16e2428329cd0817aa8fe4ab6dd16883877f",
+    "disable_candidate": "a41680ca39e8348290b48a434f204e83dc96694fdf8ea3a81893036f6a6c6615",
+    "enable_candidate": "5bfba64a580c6f9a65febaa201d0ab649164ff73f380d0175dc814505497398b",
     "encode_prompt": "cdc2e6a4413db87b5227b2da25fc0e56e109e7bc444fd6815a2c84712bbe785c",
     "forward_candidate": "5624fb171415b0292ce1ee9fb9508513358372427a28d86e3c658c3ea90ec2e1",
     "forward_eager": "0d47c2b56b77a17fb2915c82a789509b35f9cc44af13833b79c00cd5379d0677",
     "pinned_noise": "e5cf54e438cfef7c0fb61aacdc91dcb5d43ecda0b39b9da862632f84adaef15d",
-    "rollout": "e79065e8c352ea513c2664ee884f57d879e007e6e9edad6d2c8e1fb6303fcfec",
+    "rollout": "84485a94cc8e91b36e541e1b288831f713fa3f983030faaffda3361395a8d62f",
 }
 BASE_CAPTURE = "540d22278efb22b0675c491133f210de10b299412c644b2e2bbc36b09c74a2b2"
 
@@ -72,7 +75,7 @@ def digest(node):
 
 def test_frozen_oracle_and_extracted_candidate_bodies():
     trees = {
-        name: ast.parse((ROOT / f"omoe/models/oasis/{name}.py").read_text())
+        name: ast.parse((ROOT / f"enginetailor/models/oasis/{name}.py").read_text())
         for name in ("model", "runtime", "graphs")
     }
     actual = {}
@@ -91,7 +94,7 @@ def test_frozen_oracle_and_extracted_candidate_bodies():
 def test_compatibility_reaches_one_implementation():
     assert OasisRollout.forward_candidate is OasisDenoiserRuntime.forward_candidate
     assert OasisRollout.enable_candidate is OasisDenoiserRuntime.enable_candidate
-    from omoe.models.oasis.model import _CapturedDenoiser
+    from enginetailor.models.oasis.model import _CapturedDenoiser
 
     assert _CapturedDenoiser is graphs._CapturedDenoiser
     engine = OasisDenoiserRuntime(SimpleNamespace(max_frames=32), device="cpu")
@@ -117,14 +120,14 @@ def install_variant_stubs(monkeypatch, events):
 
     monkeypatch.setitem(
         sys.modules,
-        "omoe.models.oasis.pointwise",
+        "enginetailor.models.oasis.pointwise",
         SimpleNamespace(
             MISSING=missing, all_variants=lambda x: x, pointwise_enabled=lambda: True
         ),
     )
     monkeypatch.setitem(
         sys.modules,
-        "omoe.models.oasis.context",
+        "enginetailor.models.oasis.context",
         SimpleNamespace(
             CONTEXT_VARIANTS=("graph",),
             all_variants=lambda x: x,
@@ -134,7 +137,7 @@ def install_variant_stubs(monkeypatch, events):
     )
     monkeypatch.setitem(
         sys.modules,
-        "omoe.models.oasis.glue",
+        "enginetailor.models.oasis.glue",
         SimpleNamespace(
             ADALN_OFF_VARIANT="graph_noadaln",
             GLUE_VARIANTS=("graph",),
@@ -258,7 +261,7 @@ def test_dispatch_context_graph_and_eager_contexts(monkeypatch):
 def test_context_capture_resolves_graphs_without_rollout_import(monkeypatch):
     # Execute the actual method in isolation: context's optional heavy imports
     # are irrelevant to this dependency boundary and require no CUDA packages.
-    tree = ast.parse((ROOT / "omoe/models/oasis/context.py").read_text())
+    tree = ast.parse((ROOT / "enginetailor/models/oasis/context.py").read_text())
     method = next(
         n
         for n in ast.walk(tree)
@@ -274,7 +277,7 @@ def test_context_capture_resolves_graphs_without_rollout_import(monkeypatch):
     monkeypatch.setattr(
         graphs, "_CapturedDenoiser", lambda *a, **k: calls.append((a, k)) or sentinel
     )
-    monkeypatch.setitem(sys.modules, "omoe.models.oasis.model", None)
+    monkeypatch.setitem(sys.modules, "enginetailor.models.oasis.model", None)
     state = SimpleNamespace(engine=SimpleNamespace(dit="dit"), keepalive=["tables"])
     assert namespace["_capture"](state, "x", "t", "a") is sentinel
     assert calls == [

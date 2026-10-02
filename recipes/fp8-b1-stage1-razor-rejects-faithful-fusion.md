@@ -7,13 +7,13 @@ hardware:    sm_100 (B200)
 regime:      prefill, batch=1, fp8 projection GEMMs, teacher-forced n=128
 verdict:     ANTI
 effect:      full qknorm+rope+kv-store fuse: fp8 PP@8k 51.7 -> 49.1 ms (-2.6 ms/-5.0%) BUT fp8 gate stage-1 124/128=96.9% (tip 127/128=99.2%, bar 98%) -> STOP
-evidence:    ANE_B1_QK_FUSE=1 fp8 dual-gate FAIL stage-1 96.9% (fp8-baseline parity 512/512=100%); bf16 gate PASS stage-1 126/128=98.4%; runs/qwen3-4b-b200-b1-qknorm-rope-kvstore-fuse/RESULT.md
+evidence:    ENGINETAILOR_B1_QK_FUSE=1 fp8 dual-gate FAIL stage-1 96.9% (fp8-baseline parity 512/512=100%); bf16 gate PASS stage-1 126/128=98.4%; runs/qwen3-4b-b200-b1-qknorm-rope-kvstore-fuse/RESULT.md
 source:      runs/qwen3-4b-b200-b1-qknorm-rope-kvstore-fuse
 date:        2026-07-22
 model-scope: gqa
 preconditions: fp8 projection board, B=1 single-sequence prefill whose KV feeds a long teacher-forced decode, tip stage-1 already near the 98% bar (<=3-token margin)
 failure-modes: a faithful <=1-ULP q/k fusion that PASSES bf16 flips 3 teacher-forced tokens on the razor-edge fp8 B=1 stage-1 because the perturbed prefill KV feeds ALL decode steps
-transfer: qwen3-4b/b200/deepgemm-fp8-prefill 2026 — a different B=1 fp8 perturbation (UE8M0 scale coarseness) STOP'd at the IDENTICAL 124/128=96.9%; same razor, same op-class. qwen3-4b/b200/b1-bf16-qk-fuse-salvage 2026-07-23 — the "flip to WIN on bf16" branch fired: same fuse default-ON under ANE_PREFILL_GEMM=bf16 (gate 126/128=98.4% PASS, PP@4k/8k −1.8/−2.7 ms same-session A/B), hard-guarded OFF under fp8 (fp8 gate byte-identical to base 126/128) — confirms the ANTI is fp8-margin-only, not a kernel defect
+transfer: qwen3-4b/b200/deepgemm-fp8-prefill 2026 — a different B=1 fp8 perturbation (UE8M0 scale coarseness) STOP'd at the IDENTICAL 124/128=96.9%; same razor, same op-class. qwen3-4b/b200/b1-bf16-qk-fuse-salvage 2026-07-23 — the "flip to WIN on bf16" branch fired: same fuse default-ON under ENGINETAILOR_PREFILL_GEMM=bf16 (gate 126/128=98.4% PASS, PP@4k/8k −1.8/−2.7 ms same-session A/B), hard-guarded OFF under fp8 (fp8 gate byte-identical to base 126/128) — confirms the ANTI is fp8-margin-only, not a kernel defect
 ---
 
 ## Mechanism

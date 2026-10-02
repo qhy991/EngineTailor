@@ -25,7 +25,7 @@ def test_import_without_triton_disables_custom_ops() -> None:
 
         sys.meta_path.insert(0, BlockTriton())
 
-        from omoe.backends import pi05_bf16_ops
+        from enginetailor.backends import pi05_bf16_ops
 
         assert pi05_bf16_ops._HAVE_TRITON is False
         assert pi05_bf16_ops.custom_ops_mode() == "down"
@@ -35,5 +35,5 @@ def test_import_without_triton_disables_custom_ops() -> None:
         """
     )
     env = os.environ.copy()
-    env.pop("ANE_PI05_CUSTOM_OPS", None)
+    env.pop("ENGINETAILOR_PI05_CUSTOM_OPS", None)
     subprocess.run([sys.executable, "-c", script], check=True, env=env)

@@ -3,13 +3,13 @@
 Read [docs/PHILOSOPHY.md](docs/PHILOSOPHY.md) first, then the target organization in
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). This file is how to *act* on it.
 
-This repo is a **substrate** (**omoe** — *one model one engine*): agents build
+This repo is a **substrate** (**EngineTailor** — *one model, one engine*): agents build
 the best engine for one specific `(model, hardware, workload SLA)` target. There
 are two execution roles.
 
 ## Target organization
 
-On `main`, use [the model source map](omoe/models/README.md) to find the actual
+On `main`, use [the model source map](enginetailor/models/README.md) to find the actual
 execution path and support scope. In a generated `base` checkout (identified
 by `.base-source.json`), use [the substrate guide](docs/SUBSTRATE.md): it retains
 one complete Llama example. Its CPU rehearsal is not target qualification.
@@ -109,7 +109,7 @@ dispatches, a deterministic **supervisor** that verifies/merges, and bounded
 workers that finish exactly one TASK. A supervisor by itself is not a manager
 and must never be treated as one.
 
-- Start every campaign with `bash orchestrate/campaign/loop_start.sh <name>`, not
+- Start every campaign with `python -m enginetailor campaign start <name>`, not
   by launching `cli supervisor` alone. The loop keeps the supervisor alive,
   starts the manager when it is missing, and stops only at a campaign terminal
   state. It is the repository's durable equivalent of a manager `/loop`.
@@ -150,7 +150,7 @@ Then read `TASK.md` for the evidence and option menu. Do exactly that.
    consulted recipe ids in RESULT.md and say whether each held on your target.
    Then reuse: wire in an existing implementation (torch `sdpa`, FlashInfer,
    sgl-kernel, Triton, whole paths) before writing anything custom.
-2. **Smoke first, then measure.** Run `python -m omoe.smoke` (CPU-only,
+2. **Smoke first, then measure.** Run `python -m enginetailor.smoke` (CPU-only,
    ~seconds, no weights) — it imports every module and runs the op harness, so a
    dead import or drifted signature fails *here* instead of 1–3 min into a GPU
    run. It must PASS before and after every edit. Then record the immutable
@@ -165,7 +165,7 @@ Then read `TASK.md` for the evidence and option menu. Do exactly that.
 4. **The end-to-end test is the acceptance authority — always, no exceptions.**
    A win is accepted ONLY when the task's registered target gate prints
    **GATE PASS**. For the Qwen3 target this is
-   `python -m omoe.models.qwen3.gate` — one command, one model load:
+   `python -m enginetailor.models.qwen3.gate` — one command, one model load:
    teacher-forced top-1 **≥98%**, the "Paris" probe, batched/prefix regression,
    and the metric timed as a median of 5. Other targets retain their registered
    workload, quality checks and measurement protocol; a CPU substrate check
@@ -176,14 +176,14 @@ Then read `TASK.md` for the evidence and option menu. Do exactly that.
    numbers in `RESULT.md` — an accepted optimization without its e2e
    performance written to markdown does not count.
    For a new FP8 implementation, also run the precision-matched dual gate:
-   `ANE_PREFILL_GEMM=fp8 python -m omoe.models.qwen3.gate 128
+   `ENGINETAILOR_PREFILL_GEMM=fp8 python -m enginetailor.models.qwen3.gate 128
    --fp8-baseline-attr=<boolean_candidate_attr>`. It compares candidate-on
    against the accepted FP8 path (candidate-off) under identical BF16-oracle
    teacher forcing, while retaining a BF16 quality floor and relative-drop
    check. This separates implementation drift from quantization error; it does
    not remove the BF16 safety oracle.
    After a latency claim on the shared target, also ask the orchestrator (or run
-   on the host) `scripts/bench_progress.sh --omoe-only --note <slug>` so the
+   on the host) `scripts/bench_progress.sh --enginetailor-only --note <slug>` so the
    win lands in `docs/PROGRESS.md` next to SGLang/vLLM.
 5. **Finish** — candidate tasks commit on their branch; read-only measurement
    tasks leave HEAD at their immutable dispatch base. Write the report to
@@ -218,7 +218,7 @@ a target:
 # Run only after reviewed main changes. Projection fails on an unclassified path.
 bash scripts/make_base.sh
 
-python -m orchestrate.campaign.cli init \
+python -m enginetailor campaign init \
   --name <campaign> \
   --target-id <stable-model-hardware-workload-id> \
   --objective campaigns/templates/OBJECTIVE.<...>.md \
@@ -226,12 +226,12 @@ python -m orchestrate.campaign.cli init \
 
 # Create/review the generic snapshot + intake per docs/ECOSYSTEM-INTAKE.md,
 # then bind its exact digest before the first dispatch.
-python -m orchestrate.campaign.cli register-intake \
+python -m enginetailor campaign register-intake \
   --name <campaign> \
   --path targets/<target-id>/ecosystem/intake.json \
   --sha256 <intake-sha256>
 
-bash orchestrate/campaign/loop_start.sh <campaign>
+python -m enginetailor campaign start <campaign>
 ```
 
 1. **Pin the substrate, normalize the target, retrieve, then check experience
@@ -281,7 +281,7 @@ bash orchestrate/campaign/loop_start.sh <campaign>
    agent-to-agent). Dispatch pins the current campaign integration commit; do
    not hand-cut a task from moving `main`:
    ```
-   python -m orchestrate.campaign.cli dispatch \
+   python -m enginetailor campaign dispatch \
      --name <campaign> --slug <slug> --task tasks/<file>.md
    ```
    Run several in parallel — one slug/worktree/session each — to try different

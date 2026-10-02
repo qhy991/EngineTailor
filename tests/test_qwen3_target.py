@@ -4,14 +4,15 @@ from __future__ import annotations
 
 import ast
 import hashlib
+import sys
 from pathlib import Path
 
 import pytest
 import torch
 
-from omoe.kv_cache import KVCache
-from omoe.models.qwen3 import legacy_b1, target_adapter
-from omoe.models.qwen3.b300_bf16_b1 import (
+from enginetailor.kv_cache import KVCache
+from enginetailor.models.qwen3 import standalone_b1, target_adapter
+from enginetailor.models.qwen3.b300_bf16_b1 import (
     Binding,
     PreparedWeights,
     Qwen3B1,
@@ -70,17 +71,17 @@ def cache(capacity=12):
 
 def model_and_engine(monkeypatch, norm="reference"):
     for name, value in {
-        "ANE_NORM_BACKEND": norm,
-        "ANE_ROPE_BACKEND": "reference",
-        "ANE_MLP_BACKEND": "torch",
-        "ANE_PREFILL_MLP_BACKEND": "torch",
-        "ANE_GEMM_BACKEND": "torch",
-        "ANE_ATTN_BACKEND": "sdpa",
-        "ANE_QK_BACKEND": "separate",
-        "ANE_PREFILL_GEMM": "bf16",
+        "ENGINETAILOR_NORM_BACKEND": norm,
+        "ENGINETAILOR_ROPE_BACKEND": "reference",
+        "ENGINETAILOR_MLP_BACKEND": "torch",
+        "ENGINETAILOR_PREFILL_MLP_BACKEND": "torch",
+        "ENGINETAILOR_GEMM_BACKEND": "torch",
+        "ENGINETAILOR_ATTN_BACKEND": "sdpa",
+        "ENGINETAILOR_QK_BACKEND": "separate",
+        "ENGINETAILOR_PREFILL_GEMM": "bf16",
     }.items():
         monkeypatch.setenv(name, value)
-    from omoe.models.qwen3.model import Qwen3
+    from enginetailor.models.qwen3.model import Qwen3
 
     cfg, w = tiny()
     return Qwen3(cfg, dict(w), "cpu"), Qwen3B1(
@@ -93,7 +94,7 @@ def test_prefill_prefix_and_static_match_original_portfolio(monkeypatch, norm):
     model, engine = model_and_engine(monkeypatch, norm)
     a, b = cache(), cache()
     for ids in (torch.tensor([1, 2, 3]), torch.tensor([4, 5])):
-        want = legacy_b1.forward_prefill(model, ids, a)
+        want = standalone_b1.forward_prefill(model, ids, a)
         got = forward.prefill(engine, ids, b)
         torch.testing.assert_close(got, want, rtol=0, atol=0)
         assert a.len == b.len
@@ -101,7 +102,7 @@ def test_prefill_prefix_and_static_match_original_portfolio(monkeypatch, norm):
             torch.testing.assert_close(x, y, rtol=0, atol=0)
     for shift in (0, 1):
         idx, keys = torch.tensor([a.len]), torch.arange(12) + shift
-        want = legacy_b1.forward_static(model, torch.tensor([6]), idx, a.k, a.v, keys)
+        want = standalone_b1.forward_static(model, torch.tensor([6]), idx, a.k, a.v, keys)
         got = forward.static(engine, torch.tensor([6]), idx, b.k, b.v, keys)
         torch.testing.assert_close(got, want, rtol=0, atol=0)
         for x, y in zip((*a.k, *a.v), (*b.k, *b.v)):
@@ -210,8 +211,8 @@ def test_unsupported_selection_retains_explicit_legacy_route(monkeypatch, attr, 
     setattr(model, attr, value)
     assert target_adapter.legacy_reason(model)
     marker = object()
-    monkeypatch.setattr(legacy_b1, "forward_prefill", lambda *a: marker)
-    monkeypatch.setattr(legacy_b1, "forward_static", lambda *a: marker)
+    monkeypatch.setattr(standalone_b1, "forward_prefill", lambda *a: marker)
+    monkeypatch.setattr(standalone_b1, "forward_static", lambda *a: marker)
     assert target_adapter.forward_prefill(model, torch.tensor([1]), cache()) is marker
     c = cache()
     assert (
@@ -238,9 +239,9 @@ def test_standalone_import_does_not_pull_legacy_model():
         [
             sys.executable,
             "-c",
-            "import sys; import omoe.models.qwen3.b300_bf16_b1; "
-            "assert 'omoe.models.qwen3.model' not in sys.modules; "
-            "assert 'omoe.models.llama.model' not in sys.modules; "
+            "import sys; import enginetailor.models.qwen3.b300_bf16_b1; "
+            "assert 'enginetailor.models.qwen3.model' not in sys.modules; "
+            "assert 'enginetailor.models.llama.model' not in sys.modules; "
             "assert not any('models.llama.b300' in x for x in sys.modules)",
         ],
         capture_output=True,
@@ -262,7 +263,7 @@ def test_original_legacy_bodies_are_unchanged():
             "5849f1b2e52a26d3e79f6fc11f660a6ddd20f002b7d6a8a9225b96721f877734"
         ),
     }
-    tree = ast.parse(Path(legacy_b1.__file__).read_text())
+    tree = ast.parse(Path(standalone_b1.__file__).read_text())
     for node in tree.body:
         if isinstance(node, ast.FunctionDef) and node.name in expected:
             body = [
@@ -276,7 +277,10 @@ def test_original_legacy_bodies_are_unchanged():
             ]
             digest = hashlib.sha256(
                 ast.dump(
-                    ast.Module(body=body, type_ignores=[]), include_attributes=False
+                    ast.Module(body=body, type_ignores=[]), include_attributes=False,
+                    # Match the original Python 3.12 serialization on newer
+                    # Python versions too; retain the exact frozen digests.
+                    **({"show_empty": True} if sys.version_info >= (3, 13) else {}),
                 ).encode()
             ).hexdigest()
             assert digest == expected[node.name]
@@ -319,7 +323,7 @@ def test_failures_invalidate_request_after_partial_cache_write(monkeypatch):
 
 
 def test_legacy_profiler_module_hook_is_not_bypassed(monkeypatch):
-    from omoe.models.qwen3 import model as module
+    from enginetailor.models.qwen3 import model as module
 
     model, _ = model_and_engine(monkeypatch)
     called = []
@@ -336,7 +340,7 @@ def test_legacy_profiler_module_hook_is_not_bypassed(monkeypatch):
 
 
 def test_legacy_fused_qk_hook_routes_the_original_portfolio(monkeypatch):
-    from omoe.models.qwen3 import model as module
+    from enginetailor.models.qwen3 import model as module
 
     model, _ = model_and_engine(monkeypatch)
     monkeypatch.setattr(module, "fused_qk_norm_rope_sgl", lambda *args: None)

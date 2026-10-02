@@ -2,8 +2,8 @@
 
 **The engine is not the product. The method is.**
 
-**omoe** = **o**ne **m**odel **o**ne **e**ngine. This repo is not "an inference
-engine." It is a **substrate** that lets an AI agent build the *best possible*
+**EngineTailor** builds one complete engine for each fixed target. It provides
+a **substrate** that lets an AI agent build the *best possible*
 engine for one specific target — a given model, on given hardware, under a given
 workload — by reusing what already exists and writing custom code only where
 measurement proves there is headroom.
@@ -170,7 +170,7 @@ candidate A / B / C and let the harness pick the winner for *this* task.
 3. **Optimize only where measured headroom exists.** Custom code is *earned* by a
    gap, never assumed.
 4. **Accept only on the end-to-end test.** The op-level harness is a fast
-   *filter*; the full-engine e2e gate (`python -m omoe.models.qwen3.gate`: teacher-
+   *filter*; the full-engine e2e gate (`python -m enginetailor.models.qwen3.gate`: teacher-
    forced top-1 ≥98%, the "Paris" probe, batched/prefix regression — one
    command, one model load) is the sole **acceptance authority**, run every
    time before trusting a win. Record the e2e before→after numbers in markdown
@@ -246,4 +246,4 @@ safe and cheap:
 
 *Core principles locked in 2026-07-11; the target-compilation boundary was
 clarified in 2026-07-31; the target branch lifecycle was made explicit in
-2026-08-01. Home repo: `Agents-Native-Engine` (standalone).*
+2026-08-01. Home repo: `EngineTailor` (standalone).*

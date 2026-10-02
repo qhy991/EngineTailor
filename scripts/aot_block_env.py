@@ -2,9 +2,9 @@
 
 This is the **runtime-level** isolation proof that merged T1
 (``qwen3-b200-ne-p1-aot-four-ops``) deferred: it blocks the runtime-JIT
-toolchain so that, with ``OMOE_SGL_JIT_AOT=1`` and the prebuilt sm_100 ``.so``
+toolchain so that, with ``ENGINETAILOR_SGL_JIT_AOT=1`` and the prebuilt sm_100 ``.so``
 present, the qwen3-bf16-c16 runtime must run the four SGL JIT ops through the AOT
-``torch.ops.omoe_sgl_jit_aot`` library (a **torch-only** ``load_library``) or fail
+``torch.ops.enginetailor_sgl_jit_aot`` library (a **torch-only** ``load_library``) or fail
 **loudly** — it can never silently recompile via ``ninja``/``nvcc`` or reload a
 cached JIT ``.so`` via ``tvm_ffi``.
 
@@ -23,20 +23,20 @@ What gets blocked
    empty dir so no prebuilt JIT module is ever found, and a ``ctypes.dlopen``
    audit hook refuses any ``libtvm_ffi``/``libnvvm``/``tileiras``/
    ``sgl_kernel_jit_`` shared object. The AOT ``.so``
-   (``libomoe_sgl_jit_aot.so``, loaded by torch, not ctypes) is untouched.
+   (``libenginetailor_sgl_jit_aot.so``, loaded by torch, not ctypes) is untouched.
 
 Two scopes
 ----------
-* **build-only** (``OMOE_AOT_BLOCK=1``): block ``ninja`` + ``nvcc``/``nvvm``/
+* **build-only** (``ENGINETAILOR_AOT_BLOCK=1``): block ``ninja`` + ``nvcc``/``nvvm``/
   ``tileiras`` (imports + PATH + subprocess) + the runtime-JIT ``.so`` + the
   tvm-ffi module cache. This is the build-only toolchain (~365 MiB).
   ``apache-tvm-ffi`` stays importable, so the default-on DeepGEMM CuTe-DSL SwiGLU
   prefill fusion — which pulls ``apache-tvm-ffi`` via ``nvidia_cutlass_dsl`` — is
   preserved. The four AOT ops need none of the blocked toolchain.
-* **full** (additionally ``OMOE_AOT_BLOCK_TVMFFI=1``): also block ``import
+* **full** (additionally ``ENGINETAILOR_AOT_BLOCK_TVMFFI=1``): also block ``import
   tvm_ffi``. Proves the remaining ``apache-tvm-ffi`` (8.4 MiB; 373.2 MiB total)
   is not needed at runtime either. With it blocked the CuTe-DSL SwiGLU path
-  (``omoe.backends.dg_swiglu``) fails its lazy import and **gracefully falls
+  (``enginetailor.backends.dg_swiglu``) fails its lazy import and **gracefully falls
   back to the unfused two-kernel MLP** — the c16 runtime still starts, serves,
   and gates; only the batched-prefill fusion is given up. So ``apache-tvm-ffi``
   is a *runtime* dependency of the CUTLASS-DSL SwiGLU optimization, not of the
@@ -50,9 +50,9 @@ In-process::
     aot_block_env.install(block_tvm_ffi=False)   # build-only
     aot_block_env.install(block_tvm_ffi=True)    # full
 
-For a subprocess (e.g. ``omoe.serve_openai`` / ``omoe.models.qwen3.gate``) put
-``scripts/aot_block_site`` on ``PYTHONPATH`` and set ``OMOE_AOT_BLOCK=1``
-(``OMOE_AOT_BLOCK_TVMFFI=1`` for full) — the ``sitecustomize`` shim calls
+For a subprocess (e.g. ``enginetailor.serve_openai`` / ``enginetailor.models.qwen3.gate``) put
+``scripts/aot_block_site`` on ``PYTHONPATH`` and set ``ENGINETAILOR_AOT_BLOCK=1``
+(``ENGINETAILOR_AOT_BLOCK_TVMFFI=1`` for full) — the ``sitecustomize`` shim calls
 ``install()`` at interpreter startup, before anything imports the toolchain.
 
 This module is **non-destructive**: it installs/uninstalls nothing on disk, does
@@ -110,8 +110,8 @@ class _BlockedImportFinder(importlib.abc.MetaPathFinder):
             raise BlockedByHarness(
                 f"[aot-block-env] import of {fullname!r} is blocked by the "
                 "Phase-1 isolated-execution harness (runtime-JIT toolchain). The "
-                "AOT path (OMOE_SGL_JIT_AOT=1) runs the four SGL JIT ops through "
-                "torch.ops.omoe_sgl_jit_aot and needs none of it; a JIT fallback "
+                "AOT path (ENGINETAILOR_SGL_JIT_AOT=1) runs the four SGL JIT ops through "
+                "torch.ops.enginetailor_sgl_jit_aot and needs none of it; a JIT fallback "
                 "here is a bug and must fail rather than recompile."
             )
         if fullname.startswith(_JIT_MODULE_PREFIXES):
@@ -188,12 +188,12 @@ def _exec_audit_hook(event: str, args) -> None:
 def install(*, block_tvm_ffi: bool | None = None, announce: bool = False) -> dict:
     """Activate the block harness in the current interpreter (idempotent).
 
-    ``block_tvm_ffi`` defaults to the ``OMOE_AOT_BLOCK_TVMFFI`` env var. Returns
+    ``block_tvm_ffi`` defaults to the ``ENGINETAILOR_AOT_BLOCK_TVMFFI`` env var. Returns
     the diagnostic STATE snapshot.
     """
     if block_tvm_ffi is None:
         block_tvm_ffi = os.environ.get(
-            "OMOE_AOT_BLOCK_TVMFFI", "0"
+            "ENGINETAILOR_AOT_BLOCK_TVMFFI", "0"
         ).lower() in ("1", "true", "yes", "on")
 
     if STATE.get("installed"):

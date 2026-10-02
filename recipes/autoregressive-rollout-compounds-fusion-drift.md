@@ -6,8 +6,8 @@ bottleneck: numerics-acceptance
 hardware: sm_100 (B200)
 regime: autoregressive rollout that feeds its own output back (diffusion world model, 200 frames x 10 DDIM steps), batch=1
 verdict: ANTI
-effect: TorchInductor lowering of the Oasis DiT under graph replay FAILED omoe.models.oasis.gate — whole-trajectory rel-L2 8.573e-03 vs an 8.000e-03 bar, and worst SINGLE-frame rel-L2 4.215e-02 at the final frame. The bit-identical graph-only candidate scored 0.000e+00 on the same run.
-evidence: omoe.models.oasis.gate --variant=compile GATE FAIL (stages 1 and 2); the shipped graph variant GATE PASS on the identical harness
+effect: TorchInductor lowering of the Oasis DiT under graph replay FAILED enginetailor.models.oasis.gate — whole-trajectory rel-L2 8.573e-03 vs an 8.000e-03 bar, and worst SINGLE-frame rel-L2 4.215e-02 at the final frame. The bit-identical graph-only candidate scored 0.000e+00 on the same run.
+evidence: enginetailor.models.oasis.gate --variant=compile GATE FAIL (stages 1 and 2); the shipped graph variant GATE PASS on the identical harness
 source: task/oasis500m-b200-bringup
 date: 2026-07-31
 model-scope: any model whose output is re-consumed as its own next input

@@ -31,11 +31,11 @@ import pathlib
 import subprocess
 import unittest
 
-os.environ.setdefault("OMOE_KVSTORE_NATIVE", "0")  # tests call the adapter directly
+os.environ.setdefault("ENGINETAILOR_KVSTORE_NATIVE", "0")  # tests call the adapter directly
 
 import torch  # noqa: E402
 
-from omoe.backends import native_kvstore as native  # noqa: E402
+from enginetailor.backends import native_kvstore as native  # noqa: E402
 
 HEAD_DIM = 128
 N_KV = 8            # Qwen3-4B kv (== v) heads
@@ -45,7 +45,7 @@ TOKENS = [1, 16, 64, 2048, 8192]
 
 _ARTIFACT = (
     pathlib.Path(__file__).resolve().parents[1]
-    / "native" / "kvstore" / "prebuilt" / "sm_100" / "libomoe_kvstore.so"
+    / "native" / "kvstore" / "prebuilt" / "sm_100" / "libenginetailor_kvstore.so"
 )
 _FORBIDDEN = ("torch", "c10", "tvm_ffi", "tvm-ffi", "flashinfer", "sgl", "cublas",
               "cudnn", "nvrtc", "triton")
@@ -86,7 +86,7 @@ class Scatter(unittest.TestCase):
         native._lib()  # noqa: SLF001 -- assert the .so loads (clean arch/ABI fail)
 
     def test_abi_version(self):
-        self.assertEqual(native._lib().omoe_kvstore_abi_version(), 1)  # noqa: SLF001
+        self.assertEqual(native._lib().enginetailor_kvstore_abi_version(), 1)  # noqa: SLF001
 
     def _make(self, n, seed, slots=None, indices=None):
         torch.manual_seed(seed)

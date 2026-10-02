@@ -1,8 +1,8 @@
 """Per-op oracle correctness + torch-free linkage for the standalone native
 fused add-RMSNorm operator (candidate A).
 
-Three bars, all judged against the omoe reference oracle
-(``omoe/ops/rmsnorm.py``) — NOT bitwise against any SGL/FlashInfer kernel, since a
+Three bars, all judged against the enginetailor reference oracle
+(``enginetailor/ops/rmsnorm.py``) — NOT bitwise against any SGL/FlashInfer kernel, since a
 self-developed implementation has its own fp32 reduction order:
 
   1. **Per-op correctness**: across the real Qwen3-4B / c16 bf16 shapes (hidden
@@ -27,12 +27,12 @@ import pathlib
 import subprocess
 import unittest
 
-os.environ.setdefault("OMOE_RMSNORM_NATIVE_A", "0")  # tests call the adapter directly
+os.environ.setdefault("ENGINETAILOR_RMSNORM_NATIVE_A", "0")  # tests call the adapter directly
 
 import torch  # noqa: E402
 
-from omoe.backends import native_rmsnorm_a as native  # noqa: E402
-from omoe.ops import rmsnorm as R  # noqa: E402
+from enginetailor.backends import native_rmsnorm_a as native  # noqa: E402
+from enginetailor.ops import rmsnorm as R  # noqa: E402
 
 HIDDEN = 2560
 EPS = 1e-6
@@ -44,7 +44,7 @@ ATOL = 3.2e-2
 
 _ARTIFACT = (
     pathlib.Path(__file__).resolve().parents[1]
-    / "native" / "rmsnorm_a" / "prebuilt" / "sm_100" / "libomoe_rmsnorm_a.so"
+    / "native" / "rmsnorm_a" / "prebuilt" / "sm_100" / "libenginetailor_rmsnorm_a.so"
 )
 _FORBIDDEN = ("torch", "c10", "tvm_ffi", "tvm-ffi", "flashinfer", "sgl", "cublas",
               "cudnn", "nvrtc", "triton")
@@ -87,7 +87,7 @@ class OracleCorrectness(unittest.TestCase):
         native._lib()  # noqa: SLF001 — intentional: assert the .so loads
 
     def test_abi_version(self):
-        self.assertEqual(native._lib().omoe_rmsnorm_a_abi_version(), 1)  # noqa: SLF001
+        self.assertEqual(native._lib().enginetailor_rmsnorm_a_abi_version(), 1)  # noqa: SLF001
 
     def _run(self, n, d, seed):
         torch.manual_seed(seed)

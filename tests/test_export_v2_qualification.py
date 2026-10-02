@@ -5,9 +5,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from omoe.engine_plan import (
+from enginetailor.engine_plan import (
     CapabilitySnapshot,
-    LegacyOptions,
+    RuntimeOptions,
     TargetSpec,
     compile_execution_plan,
 )
@@ -27,11 +27,11 @@ def _plan_and_spec(tmp_path: Path, *, arch: str = "qwen3"):
     if arch == "qwen3":
         model = "Qwen/Qwen3-4B"
         served_model_name = "qwen3"
-        options = LegacyOptions.from_dict({"ANE_BP_SRC_SWIGLU": "0"})
+        options = RuntimeOptions.from_dict({"ENGINETAILOR_BP_SRC_SWIGLU": "0"})
     elif arch == "llama":
         model = "Meta-Llama-3.1-8B"
         served_model_name = "llama"
-        options = LegacyOptions.from_dict({"ANE_LLAMA_DECODE": "eager"})
+        options = RuntimeOptions.from_dict({"ENGINETAILOR_LLAMA_DECODE": "eager"})
     else:
         raise AssertionError(f"unsupported test architecture {arch!r}")
     target = TargetSpec(
@@ -88,14 +88,14 @@ def test_plan_aware_clean_environment_removes_ambient_selectors(
 ) -> None:
     base = {
         "PATH": "/bin",
-        "ANE_PREFILL_GEMM": "ambient",
-        "OMOE_QKNORM_NATIVE": "ambient",
-        "OMOE_NOT_A_PLAN_SELECTOR": "ambient",
+        "ENGINETAILOR_PREFILL_GEMM": "ambient",
+        "ENGINETAILOR_QKNORM_NATIVE": "ambient",
+        "ENGINETAILOR_NOT_A_PLAN_SELECTOR": "ambient",
         "PYTHONPATH": "ambient",
     }
     runtime = {
-        "ANE_PREFILL_GEMM": "bf16",
-        "OMOE_QKNORM_NATIVE": "1",
+        "ENGINETAILOR_PREFILL_GEMM": "bf16",
+        "ENGINETAILOR_QKNORM_NATIVE": "1",
     }
 
     child = _clean_environment(
@@ -106,21 +106,21 @@ def test_plan_aware_clean_environment_removes_ambient_selectors(
         plan_aware=True,
     )
 
-    assert child["ANE_PREFILL_GEMM"] == "bf16"
-    assert child["OMOE_QKNORM_NATIVE"] == "1"
-    assert "OMOE_NOT_A_PLAN_SELECTOR" not in child
+    assert child["ENGINETAILOR_PREFILL_GEMM"] == "bf16"
+    assert child["ENGINETAILOR_QKNORM_NATIVE"] == "1"
+    assert "ENGINETAILOR_NOT_A_PLAN_SELECTOR" not in child
     assert "PYTHONPATH" not in child
-    assert child["ANE_MODEL_DIR"] == str(tmp_path)
+    assert child["ENGINETAILOR_MODEL_DIR"] == str(tmp_path)
 
 
-def test_v1_clean_environment_keeps_legacy_omoe_behavior(tmp_path: Path) -> None:
+def test_clean_environment_strips_unpinned_selectors_for_every_schema(tmp_path: Path) -> None:
     child = _clean_environment(
-        {"OMOE_QKNORM_NATIVE": "ambient"},
+        {"ENGINETAILOR_QKNORM_NATIVE": "ambient"},
         contract_environment={},
         runtime_environment={},
         model_dir=tmp_path,
     )
-    assert child["OMOE_QKNORM_NATIVE"] == "ambient"
+    assert "ENGINETAILOR_QKNORM_NATIVE" not in child
 
 
 def test_plan_aware_clean_environment_rejects_contract_smuggling(
@@ -129,7 +129,7 @@ def test_plan_aware_clean_environment_rejects_contract_smuggling(
     with pytest.raises(ExportError, match="outside the execution plan"):
         _clean_environment(
             {},
-            contract_environment={"OMOE_QKNORM_NATIVE": "1"},
+            contract_environment={"ENGINETAILOR_QKNORM_NATIVE": "1"},
             runtime_environment={},
             model_dir=tmp_path,
             plan_aware=True,
@@ -188,7 +188,7 @@ def test_v1_api_smoke_uses_explicit_legacy_constructor(tmp_path: Path) -> None:
         served_model_name="llama",
     )
 
-    assert "getattr(Engine,'from_legacy_environment',Engine)" in script
+    assert "getattr(Engine,'from_runtime_environment',Engine)" in script
     assert "engine=factory('llama'," in script
     assert "Engine.from_plan" not in script
     assert "ExecutionPlan.from_json_bytes" not in script
@@ -203,7 +203,7 @@ def test_v1_api_smoke_uses_explicit_legacy_constructor(tmp_path: Path) -> None:
     )
 
     historical = script.replace(
-        "factory=getattr(Engine,'from_legacy_environment',Engine)\n",
+        "factory=getattr(Engine,'from_runtime_environment',Engine)\n",
         "",
         1,
     ).replace("engine=factory(", "engine=Engine(", 1)
@@ -289,13 +289,13 @@ def test_v2_source_cannot_introduce_an_unplanned_runtime_selector(
     monkeypatch.setattr(
         "orchestrate.exporter.qualification._profile_for_spec",
         lambda *_args, **_kwargs: SimpleNamespace(
-            source_files=("omoe/runtime.py",)
+            source_files=("enginetailor/runtime.py",)
         ),
     )
     monkeypatch.setattr(
         "orchestrate.exporter.qualification.read_blob",
         lambda *_args, **_kwargs: (
-            b'import os\nVALUE = os.environ.get("ANE_NEW_UNPLANNED")\n',
+            b'import os\nVALUE = os.environ.get("ENGINETAILOR_NEW_UNPLANNED")\n',
             "100644",
         ),
     )

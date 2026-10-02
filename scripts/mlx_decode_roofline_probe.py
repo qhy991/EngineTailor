@@ -40,7 +40,7 @@ What it measures
    measurement wins and the discrepancy is reported.
 
 3. **Reconcile** predicted vs measured.  Measured comes from the protected
-   ``omoe.models.mlx.runner.benchmark_decode`` (the contract's own warmup=2/repeats=5
+   ``enginetailor.models.mlx.runner.benchmark_decode`` (the contract's own warmup=2/repeats=5
    synchronized decode) plus the protected ``profile_decode_top1`` phase split.
    Predicted comes from (1) and (2).  The residual is named and quantified.
 
@@ -86,7 +86,7 @@ attribution.  This file is a probe: it changes nothing and claims no speedup.
 
 Usage (every GPU command must hold the box lock)::
 
-    flock /tmp/ane-m1pro-metal.lock python scripts/mlx_decode_roofline_probe.py \
+    flock /tmp/enginetailor-m1pro-metal.lock python scripts/mlx_decode_roofline_probe.py \
         --model Qwen/Qwen3-0.6B --revision <sha> \
         --prompt-tokens 512 --steps 128 --max-context 2048 \
         --repeats 5 --output evidence/decode-roofline.json
@@ -622,7 +622,7 @@ def measure_decode(
     *,
     phase_steps: int,
 ) -> dict[str, Any]:
-    from omoe.models.mlx.runner import DEFAULT_REPEATS, DEFAULT_WARMUP, benchmark_decode
+    from enginetailor.models.mlx.runner import DEFAULT_REPEATS, DEFAULT_WARMUP, benchmark_decode
 
     result = benchmark_decode(
         runner,
@@ -651,7 +651,7 @@ def measure_decode(
             "peak_memory_bytes": result.peak_memory_bytes,
             "timed_decode_tokens": result.timed_decode_tokens,
             "warmup": result.warmup,
-            "source": "omoe.models.mlx.runner.benchmark_decode (protected module, run unmodified)",
+            "source": "enginetailor.models.mlx.runner.benchmark_decode (protected module, run unmodified)",
         },
         "phase_split_ms": {
             key: {
@@ -662,7 +662,7 @@ def measure_decode(
         },
         "phase_split_steps": len(steady),
         "phase_split_source": (
-            "omoe.models.mlx.runner.MlxSession.profile_decode_top1 (protected module, "
+            "enginetailor.models.mlx.runner.MlxSession.profile_decode_top1 (protected module, "
             "run unmodified)"
         ),
     }
@@ -1137,7 +1137,7 @@ def decide(reconciled: dict[str, Any], ceilings: dict[str, Any], group_size: str
 # main
 # --------------------------------------------------------------------------
 def build_parser() -> argparse.ArgumentParser:
-    from omoe.models.mlx.runner import (
+    from enginetailor.models.mlx.runner import (
         DEFAULT_MAX_CONTEXT,
         DEFAULT_MLX_VARIANT,
         DEFAULT_MODEL,
@@ -1193,7 +1193,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     import mlx.core as mx
 
-    from omoe.models.mlx.runner import (
+    from enginetailor.models.mlx.runner import (
         MlxRunner,
         build_prompt_ids,
         environment_manifest,
@@ -1259,7 +1259,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             flush=True,
         )
 
-        print("[5/6] measured decode (protected omoe modules)", flush=True)
+        print("[5/6] measured decode (protected enginetailor modules)", flush=True)
         decode = measure_decode(
             mx, runner, prompt_ids, workload, phase_steps=args.phase_steps
         )
@@ -1308,7 +1308,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         }
 
         payload = {
-            "schema": "omoe.mlx_decode_roofline_probe.v1",
+            "schema": "enginetailor.mlx_decode_roofline_probe.v1",
             "generated_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "task": "mlx-decode-roofline-attribution",
             "claim_scope": (

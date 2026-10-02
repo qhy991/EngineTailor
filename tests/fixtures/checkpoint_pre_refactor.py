@@ -1,4 +1,4 @@
-# Frozen qualification fixture from cde9bd5768029ba830facf0eab862b6dba03ba51:omoe/models/qwen3/loader.py
+# Frozen qualification fixture from cde9bd5768029ba830facf0eab862b6dba03ba51:enginetailor/models/qwen3/loader.py
 # Original source SHA256: 0dac6788f77a94df6d491a5cb62340d06b55879c72f983c64723b8a3c04ce0ba
 # Deliberately unchanged baseline, never imported by the runtime.
 """Load a Hugging Face Qwen3 checkpoint: config + safetensors weights.
@@ -23,12 +23,12 @@ def find_model_dir(repo="Qwen/Qwen3-4B"):
     """Resolve a local model directory (no hub import).
 
     Order:
-      1. ``ANE_MODEL_DIR`` (explicit path, e.g. /data/models/Qwen3-4B)
+      1. ``ENGINETAILOR_MODEL_DIR`` (explicit path, e.g. /data/models/Qwen3-4B)
       2. ``repo`` itself if it is an existing directory with config.json
       3. Hugging Face hub cache under ``~/.cache/huggingface/hub/...``
     """
     candidates = []
-    env = os.environ.get("ANE_MODEL_DIR", "").strip()
+    env = os.environ.get("ENGINETAILOR_MODEL_DIR", "").strip()
     if env:
         candidates.append(os.path.expanduser(env))
     if repo and os.path.isdir(os.path.expanduser(repo)):
@@ -50,7 +50,7 @@ def find_model_dir(repo="Qwen/Qwen3-4B"):
     tried = candidates + ([f"HF cache for {repo}"] if "/" in repo else [])
     raise FileNotFoundError(
         f"{repo} not found (tried: {tried}). "
-        f"Set ANE_MODEL_DIR=/path/to/weights or run: hf download {repo}"
+        f"Set ENGINETAILOR_MODEL_DIR=/path/to/weights or run: hf download {repo}"
     )
 
 

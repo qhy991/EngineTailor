@@ -26,10 +26,10 @@ prefill、decode、缓存写入和生成循环，读完实际执行路径。HTTP
 | KV 容量 | 调用方显式给定，与原协议逐点一致 | bench 是上下文加 decode 步数加 4；gate 有自己的加 8 规则 |
 | 非目标能力 | 多请求 serving、分页 KV、FP8 decode、新融合、跨请求 graph 复用 | 留给独立任务，不混入第一次结构迁移 |
 
-历史依据是 [graph qualification](../runs/llama31-b200-graph-decode-winqual/RESULT.md)
-和 [guard-clean landing](../runs/llama31-b200-graph-default-land-r2/RESULT.md)。
+历史依据是 [graph qualification (archived)](ARCHIVE.md)
+和 [guard-clean landing (archived)](ARCHIVE.md)。
 它们是来源记录，不是当前提交的基线。
-[scoreboard](TIP-SCOREBOARD-llama31-8b-b200.md)还注明曾使用第三方权重镜像，
+[scoreboard (archived)](ARCHIVE.md)还注明曾使用第三方权重镜像，
 未独立建立与官方 shards 的等价性；新任务必须如实绑定实际权重，不能改名继承结论。
 
 ## 2. 当前调用链与真正需要迁出的部分
@@ -53,13 +53,13 @@ Llama 在这里没有调用 `GraphDecoder.prefill`，也没有调用 `BatchedGra
 | 现有位置 | 设计决定 |
 |---|---|
 | `qwen3/loader.py` | 先显式保留依赖；作为独立基础设施改动，迁出通用 snapshot 读取。新目标必须传入已锁定路径，不使用“缓存中排序最后的 snapshot”作为发布身份 |
-| `qwen3/graph_decode.py` | 只抽取被 Qwen/Llama 共同使用的 B=1 capture/replay 机制，候选位置为 `omoe/backends/decode_graph.py`；不让它负责模型选择、prefill 或逻辑长度 |
+| `qwen3/graph_decode.py` | 只抽取被 Qwen/Llama 共同使用的 B=1 capture/replay 机制，候选位置为 `enginetailor/backends/decode_graph.py`；不让它负责模型选择、prefill 或逻辑长度 |
 | `llama/model.py` 的候选计算 | 迁入目标自己的 forward；保留现有受保护参考函数、构造函数和类绑定 |
-| `omoe/kv_cache.py` | 首轮复用原 `KVCache`，不修改参考缓存语义。目标请求状态持有它并管理图的生命周期 |
+| `enginetailor/kv_cache.py` | 首轮复用原 `KVCache`，不修改参考缓存语义。目标请求状态持有它并管理图的生命周期 |
 | `rope.py`、`dg_swiglu.py` | 复用计算实现，单独梳理环境开关、全局可变状态和目标私有预处理；不能因函数位于公共目录就认定它已无状态 |
 | `serve_openai.py`、`runtime/host.py` | 首轮不拆；在 serving 目标迁移时处理构造与协议的依赖方向 |
 
-通用 checkpoint I/O 的候选位置为 `omoe/checkpoint.py`：只负责读取显式目录的
+通用 checkpoint I/O 的候选位置为 `enginetailor/checkpoint.py`：只负责读取显式目录的
 config/safetensors，维持旧 reader 的 dtype 与 tied-embedding 行为。模型名称到
 目录的兼容查找留在旧入口；身份校验、Llama 配置约束与权重打包属于目标
 `weights.py`。它不是新的下载器或 checkpoint registry。
@@ -74,7 +74,7 @@ config/safetensors，维持旧 reader 的 dtype 与 tied-embedding 行为。模�
 `target_id`；真正身份沿用任务/目标合同。
 
 ```text
-omoe/models/llama/
+enginetailor/models/llama/
   model.py                      现有参考与兼容候选入口
   gate.py、gate_hf.py、bench.py  现有验证与测量入口
   b300_bf16_b1/
@@ -140,7 +140,7 @@ scratch、input/index tensor 或候选开关。首轮不实现任务队列。
 构造函数本身在 guard 中受保护。迁移过渡可从旧模型取得只读的 prepared-view，
 让旧 gate 接到新候选；但最终独立目标不得通过实例化整个旧 `Llama` 来取得运行能力。
 独立 snapshot→prepared weights 路径验证完成，才算完成这个目标的提取。
-完成态的候选运行闭包也不能 import `omoe.models.llama.model` 来借用 helper。
+完成态的候选运行闭包也不能 import `enginetailor.models.llama.model` 来借用 helper。
 Llama3 RoPE 等必要纯函数可在目标中保持等价实现并逐项比对；只有确有两个消费者
 需要共享时才单独审核纯函数 Module。参考侧原绑定保持不动。
 
@@ -301,7 +301,7 @@ repeat 与 A/B 顺序；不能测完再放宽。结构维护的审核结果不�
 |---|---|---|
 | A：共享机制与可信接入 | 通用 loader 所有权、B=1 graph 机制、旧入口兼容；受保护路径由基础设施变更审核 | Qwen/Llama 双消费者测试；guard 注册与 export 清单正确；不改 oracle 数学 |
 | B：目标候选与请求状态 | 目标 forward、实例绑定、请求长度/graph 生命周期；旧 gate 候选方法接入 | oracle guard、原 gate、负对照、实际路径到达、prefix/batch 兼容以及配对测量 |
-| C：独立入口与闭包 | snapshot→weights→engine→generate→CLI，不依靠旧 Llama 实例构造 | 独立入口通过同输入比较；运行闭包排除 `omoe.models.llama.model`、`omoe.models.qwen3.*`、兼容适配器、HTTP 和控制平面；原始权重不被候选污染 |
+| C：独立入口与闭包 | snapshot→weights→engine→generate→CLI，不依靠旧 Llama 实例构造 | 独立入口通过同输入比较；运行闭包排除 `enginetailor.models.llama.model`、`enginetailor.models.qwen3.*`、兼容适配器、HTTP 和控制平面；原始权重不被候选污染 |
 | D：资格与清理 | 明确默认/rollback，更新源清单、base 排除和目标导出支持 | 精确提交的独立资格记录；所有保留调用者可用；历史代码先归档再删除 |
 
 A/B 可以分多次小提交，但不能把受保护 loader、KVCache、run/gate/bench 或 guard

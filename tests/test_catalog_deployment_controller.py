@@ -9,7 +9,7 @@ from dataclasses import replace
 
 import pytest
 
-from omoe.artifacts import (
+from enginetailor.artifacts import (
     CapsuleCatalog,
     CapsuleCatalogEntry,
     CapsuleContractError,
@@ -17,7 +17,7 @@ from omoe.artifacts import (
     CapsuleStatus,
     CatalogConflictError,
 )
-from omoe.control_plane import (
+from enginetailor.control_plane import (
     AuthorityDeploymentPolicyResolver,
     CatalogDeploymentController,
     CatalogDeploymentService,
@@ -37,13 +37,13 @@ from omoe.control_plane import (
     ReclamationOutcome,
     StaticDeploymentPolicyResolver,
 )
-from omoe.engine_plan import (
+from enginetailor.engine_plan import (
     CapabilitySnapshot,
-    LegacyOptions,
+    RuntimeOptions,
     TargetSpec,
     compile_execution_plan,
 )
-from omoe.runtime import (
+from enginetailor.runtime import (
     CURRENT_RUNTIME_ABI,
     CapsuleLoadSpec,
     DeploymentPolicy,
@@ -68,7 +68,7 @@ def _load_spec(name: str) -> CapsuleLoadSpec:
     plan = compile_execution_plan(
         target,
         CapabilitySnapshot(device_kind="cuda"),
-        options=LegacyOptions.from_dict({"ANE_PREFILL_GEMM": "bf16"}),
+        options=RuntimeOptions.from_dict({"ENGINETAILOR_PREFILL_GEMM": "bf16"}),
     )
     digest = {"stable": "a", "canary": "b"}.get(name, "c") * 64
     descriptor = CapsuleDescriptor(
@@ -1481,7 +1481,7 @@ def test_deployment_service_retries_becomes_ready_and_restarts_cleanly() -> None
     assert observed_http[0][0] == 200
     assert json.loads(observed_http[0][2])["ready"] is True
     assert observed_http[1][0] == 200
-    assert b"omoe_deployment_service_ready 1" in observed_http[1][2]
+    assert b"enginetailor_deployment_service_ready 1" in observed_http[1][2]
 
     stopped = service.status()
     assert stopped.lifecycle is DeploymentServiceLifecycle.STOPPED
@@ -1603,10 +1603,10 @@ def test_deployment_health_metrics_include_runtime_generation_identity() -> None
         0
     ].deployment_generation
     assert response[0] == 200
-    assert "omoe_deployment_service_ready" in metrics
-    assert "omoe_deployment_resident_state" in metrics
+    assert "enginetailor_deployment_service_ready" in metrics
+    assert "enginetailor_deployment_resident_state" in metrics
     assert 'state="active"' in metrics
-    assert "omoe_runtime_live" in metrics
+    assert "enginetailor_runtime_live" in metrics
     assert f'capsule_id="{stable.descriptor.capsule_id}"' in metrics
     assert f'generation="{generation}"' in metrics
     service.shutdown()

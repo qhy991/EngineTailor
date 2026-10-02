@@ -7,7 +7,7 @@ hardware: applegpu_g13s (Apple M1 Pro, Metal 4)
 regime: BF16 prefill+decode, B=1 and sequential B4
 verdict: WIN
 effect: public B4 62/64 FAIL -> 63/64 PASS; main stayed 126/128 and boundary counts stayed unchanged
-evidence: exact omoe.models.mlx.gate GATE PASS plus evidence/{first_divergence.md,boundary_matrix.jsonl,final_gate.log}
+evidence: exact enginetailor.models.mlx.gate GATE PASS plus evidence/{first_divergence.md,boundary_matrix.jsonl,final_gate.log}
 source: task/qwen3-06b-m1pro-mlx-norm-cache-parity
 date: 2026-07-24
 model-scope: dense-transformer with RMSNorm and NeoX RoPE

@@ -1,0 +1,38 @@
+"""Public CLI; delegates to the single existing implementation."""
+from __future__ import annotations
+
+import runpy
+import subprocess
+import sys
+from pathlib import Path
+
+
+def main():
+    args = sys.argv[1:]
+    if not args or args[0] in {"-h", "--help"}:
+        print("EngineTailor\nusage: python -m enginetailor <command> [arguments]\n"
+              "commands: smoke, substrate, campaign, reproduce, export, serve\n"
+              "campaign start <name> starts the governed manager/supervisor loop\n"
+              "Model entries: python -m enginetailor.models.<family>.<entry>")
+        return 0
+    command, rest = args[0], args[1:]
+    modules = {"smoke": "enginetailor.smoke", "substrate": "enginetailor.substrate",
+               "campaign": "orchestrate.campaign.cli",
+               "reproduce": "orchestrate.reproduce_campaign",
+               "export": "orchestrate.export_engine", "serve": "enginetailor.serve_openai"}
+    if command not in modules:
+        raise SystemExit(f"unknown EngineTailor command: {command}")
+    if command == "campaign" and rest[:1] == ["start"]:
+        if len(rest) != 2:
+            raise SystemExit("usage: python -m enginetailor campaign start <name>")
+        root = Path(__file__).resolve().parents[1]
+        return subprocess.call(["bash", str(root / "orchestrate/campaign/loop_start.sh"),
+                                rest[1]], cwd=root)
+    module = modules[command]
+    sys.argv = [module, *rest]
+    runpy.run_module(module, run_name="__main__", alter_sys=True)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

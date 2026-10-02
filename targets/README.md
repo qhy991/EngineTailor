@@ -1,18 +1,18 @@
 # Target profiles
 
-For model execution entrypoints, use the [model source map](../omoe/models/README.md).
+For model execution entrypoints, use the [model source map](../enginetailor/models/README.md).
 This directory holds environment profiles and target-specific intake/provider
 artifacts; it is not a second runtime implementation tree. Stable target IDs
 belong to the existing campaign/target contracts. Their source ownership and
 planned specialization are defined in [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md).
 
-Hardware-specific knobs for **substrate** (`ane`) and **external anchors**
-(SGLang in `ane-anchors`). The package version of SGLang is shared
+Hardware-specific knobs for **substrate** (`enginetailor`) and **external anchors**
+(SGLang in `enginetailor-anchors`). The package version of SGLang is shared
 (`environments/requirements-anchors.txt`); only CUDA / torch **indices** differ per box.
 
 | file | when |
 |---|---|
-| `common.env` | shared defaults (`ANE_SGLANG_VERSION`, env name) |
+| `common.env` | shared defaults (`ENGINETAILOR_SGLANG_VERSION`, env name) |
 | `b300.env` | B300 / GB300, sm_103, CUDA 13 (`cu130`) — measured |
 | `b200.env` | B200 / GB200, sm_100, CUDA 13 (`cu130`) — modern driver 610+ stacks |
 | `b200-cu129.env` | B200 legacy CUDA 12 (`cu129`) host stacks |
@@ -20,7 +20,7 @@ Hardware-specific knobs for **substrate** (`ane`) and **external anchors**
 Select with:
 
 ```bash
-# substrate (omoe)
+# substrate (enginetailor)
 scripts/install_substrate.sh                 # nvidia-smi → b200|b300
 scripts/install_substrate.sh --target b200 \
   --prefix $HOME
@@ -29,12 +29,12 @@ scripts/install_substrate.sh --target b200 \
 scripts/install_anchors.sh                   # same auto-detect
 scripts/install_anchors.sh --target b200
 scripts/install_anchors.sh --target b200-cu129   # CUDA 12 only
-ANE_TARGET=b300 scripts/install_anchors.sh
+ENGINETAILOR_TARGET=b300 scripts/install_anchors.sh
 ```
 
 `--prefix` selects the machine home/data root. Caches go under
 `$PREFIX/.tmp` + `$PREFIX/.cache/...` when writable, otherwise
-`$PREFIX/ane-data/{tmp,cache/...}` (needed when a shared mount left
+`$PREFIX/enginetailor-data/{tmp,cache/...}` (needed when a shared mount left
 `.cache` owned by another uid). Conda envs still live in the active
 conda root (on this fleet: `$HOME/miniconda3/envs/`).
 

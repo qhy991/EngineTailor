@@ -1,15 +1,15 @@
 """Focused tests for the native partial-fragment assembly harness
-(``omoe/tools/native_fragment.py``).
+(``enginetailor/tools/native_fragment.py``).
 
 The harness is an additive, default-OFF measurement surface; these tests prove it
 (1) links only torch-free native ``.so``s (CPU-safe), (2) actually dispatches all
 six native C-ABI operators and validates each against its accepted correctness
 class, failing CLOSED on any fallback, and (3) reports a coherent composed
 fragment. The slow model-level reachability probe is opt-in
-(``OMOE_FRAGMENT_SLOW=1``) so the default suite stays fast.
+(``ENGINETAILOR_FRAGMENT_SLOW=1``) so the default suite stays fast.
 
     python -m unittest tests.test_native_fragment
-    OMOE_FRAGMENT_SLOW=1 python -m unittest tests.test_native_fragment  # + reachability
+    ENGINETAILOR_FRAGMENT_SLOW=1 python -m unittest tests.test_native_fragment  # + reachability
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ import unittest
 
 import torch
 
-from omoe.tools import native_fragment as NF
+from enginetailor.tools import native_fragment as NF
 
 
 @unittest.skipUnless(
@@ -99,8 +99,8 @@ class FailClosed(unittest.TestCase):
 
 
 @unittest.skipUnless(
-    torch.cuda.is_available() and os.environ.get("OMOE_FRAGMENT_SLOW") == "1",
-    "slow model-level probe; set OMOE_FRAGMENT_SLOW=1 to run",
+    torch.cuda.is_available() and os.environ.get("ENGINETAILOR_FRAGMENT_SLOW") == "1",
+    "slow model-level probe; set ENGINETAILOR_FRAGMENT_SLOW=1 to run",
 )
 class Reachability(unittest.TestCase):
     """All-native-ON: only native-swiglu is baked into the graph-decode body; the

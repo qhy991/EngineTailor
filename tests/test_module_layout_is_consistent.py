@@ -1,6 +1,6 @@
-"""The control plane names omoe modules as data; those names must resolve.
+"""The control plane names enginetailor modules as data; those names must resolve.
 
-Commit 119fdb9 moved every model lane into ``omoe/models/<lane>/`` and updated
+Commit 119fdb9 moved every model lane into ``enginetailor/models/<lane>/`` and updated
 the machine-readable control plane but not all of its fixtures, its exporter
 profile, or ``guard.py``.  Nothing failed at import time, so the drift was only
 visible when a campaign actually dispatched.  These checks are deliberately
@@ -32,7 +32,7 @@ class ModuleLayout(unittest.TestCase):
 
     def test_every_model_module_is_registered(self):
         """A lane's model module must be in MODEL_SPECS or guard.py rejects it."""
-        for path in sorted(ROOT.glob("omoe/models/*/model*.py")):
+        for path in sorted(ROOT.glob("enginetailor/models/*/model*.py")):
             relative = path.relative_to(ROOT).as_posix()
             with self.subTest(path=relative):
                 self.assertTrue(_MODEL_MODULE_RE.match(relative))
@@ -66,7 +66,7 @@ class ModuleLayout(unittest.TestCase):
                     )
 
     def test_every_documented_command_resolves(self):
-        """A `python -m omoe.X` in live docs must name a real module.
+        """A `python -m enginetailor.X` in live docs must name a real module.
 
         `runs/`, `campaigns/`, `tasks/` and the ledgers are excluded: they
         record commands as they were executed, and rewriting them would
@@ -75,10 +75,10 @@ class ModuleLayout(unittest.TestCase):
         archive_dirs = ("runs/", "campaigns/", "tasks/")
         archive_files = {"BACKLOG.md", "CAMPAIGNS.md", "EXPERIENCE.md", "docs/EXPERIMENT.md"}
         # deliberate stand-ins inside task-contract fixtures
-        allowed = {"omoe.bench"}
+        allowed = {"enginetailor.bench"}
         # this file necessarily quotes the pattern it checks
         skip = {Path(__file__).relative_to(ROOT).as_posix()}
-        pattern = re.compile(r"python3? -m (omoe\.[A-Za-z0-9_.]+)")
+        pattern = re.compile(r"python3? -m (enginetailor\.[A-Za-z0-9_.]+)")
         tracked = subprocess.run(
             ["git", "-C", str(ROOT), "ls-files"],
             capture_output=True, text=True, check=True,
@@ -108,7 +108,7 @@ class ModuleLayout(unittest.TestCase):
         """make_base.sh fails closed on a stale lock, so keep it true.
 
         The published lock named 112 files the tree does not contain (.agents/,
-        .claude/, optics/, pre-refactor omoe/ paths) and omitted the 105 files
+        .claude/, optics/, pre-refactor enginetailor/ paths) and omitted the 105 files
         the lane refactor added, so step 0 of the documented campaign workflow
         could never pass.
         """
@@ -137,8 +137,8 @@ class ModuleLayout(unittest.TestCase):
     def test_registered_model_families_import(self):
         """serve_openai cannot load a model if these lazy imports are stale."""
         for module, symbol in (
-            ("omoe.models.qwen3.model", "Qwen3"),
-            ("omoe.models.llama.model", "Llama"),
+            ("enginetailor.models.qwen3.model", "Qwen3"),
+            ("enginetailor.models.llama.model", "Llama"),
         ):
             with self.subTest(module=module):
                 self.assertTrue(hasattr(importlib.import_module(module), symbol))

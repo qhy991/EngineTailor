@@ -9,8 +9,8 @@ import pytest
 pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient
 
-from omoe.artifacts import CapsuleCatalog, CapsuleStatus
-from omoe.control_plane import (
+from enginetailor.artifacts import CapsuleCatalog, CapsuleStatus
+from enginetailor.control_plane import (
     CatalogDeploymentController,
     CatalogDeploymentSupervisor,
     DeploymentControlError,
@@ -21,8 +21,8 @@ from omoe.control_plane import (
     ReplicaSetAdmissionError,
     ReplicaSetRequestGateway,
 )
-from omoe.openai_gateway import OpenAIGatewayAlias, OpenAIGatewayAsgiApplication
-from omoe.runtime import (
+from enginetailor.openai_gateway import OpenAIGatewayAlias, OpenAIGatewayAsgiApplication
+from enginetailor.runtime import (
     AuthenticatedPrincipal,
     DeploymentPolicy,
     FinishReason,
@@ -132,7 +132,7 @@ def test_replica_set_preserves_affinity_and_spills_at_bounded_capacity() -> None
         assert [event.text for event in sticky][-1] == "done"
         assert replicas.active_request_ids() == ()
         metrics = replicas.render_metrics()
-        assert "omoe_replica_membership_revision 0" in metrics
+        assert "enginetailor_replica_membership_revision 0" in metrics
         assert "private-tenant" not in metrics
         assert "request-" not in metrics
     finally:
@@ -307,8 +307,8 @@ def test_replica_set_accepts_structural_remote_gateway_adapter() -> None:
     status_dict = member_status.to_dict()
     assert status_dict["saturated"] is True
     metrics = replicas.render_metrics()
-    assert "omoe_replica_saturated" in metrics
-    assert "omoe_replica_endpoint_circuit_open" in metrics
+    assert "enginetailor_replica_saturated" in metrics
+    assert "enginetailor_replica_endpoint_circuit_open" in metrics
     assert [event.text for event in stream] == ["remote"]
     assert replicas.active_aliases() == ("chat",)
     assert replicas.active_request_count() == 0
@@ -441,8 +441,8 @@ def test_openai_gateway_serves_through_replica_set() -> None:
             "http-bdone",
         }
         metrics = client.get("/metrics").text
-        assert "omoe_gateway_ready 1" in metrics
-        assert "omoe_replica_membership_revision 0" in metrics
+        assert "enginetailor_gateway_ready 1" in metrics
+        assert "enginetailor_replica_membership_revision 0" in metrics
         assert "tenant" not in metrics
         replicas.publish_membership(_membership(1), expected_revision=0)
         assert client.get("/health/ready").status_code == 503

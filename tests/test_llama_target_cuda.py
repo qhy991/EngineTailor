@@ -4,7 +4,7 @@ import pytest
 import torch
 from test_llama_target import cache, old_candidate, tiny
 
-from omoe.models.llama.b300_bf16_b1 import Binding, LlamaB1, PreparedWeights
+from enginetailor.models.llama.b300_bf16_b1 import Binding, LlamaB1, PreparedWeights
 
 pytestmark = pytest.mark.skipif(
     not torch.cuda.is_available(), reason="requires a broker-managed CUDA job"

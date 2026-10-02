@@ -164,8 +164,8 @@ Git worktree to be clean, HEAD to equal the pinned commit, and all committed
 changes from base to candidate to stay inside the exact allowlist.
 
 Commands never pass through a shell. Secrets are inherited by variable name,
-not serialized. At runtime the runner injects `ANE_RUNTIME_VARIANT`,
-`ANE_RUNTIME_BASE_URL`, and `ANE_RUNTIME_HEALTH_URL` for thin benchmark/gate
+not serialized. At runtime the runner injects `ENGINETAILOR_RUNTIME_VARIANT`,
+`ENGINETAILOR_RUNTIME_BASE_URL`, and `ENGINETAILOR_RUNTIME_HEALTH_URL` for thin benchmark/gate
 wrappers.
 
 ## E2E protocol

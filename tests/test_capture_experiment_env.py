@@ -60,7 +60,7 @@ class HistoricalCaptureTests(unittest.TestCase):
                 json.dumps(
                     {
                         "evidence_date": "2026-07-22T00:00:00Z",
-                        "omoe_sha": "deadbeef",
+                        "enginetailor_sha": "deadbeef",
                         "software": {"torch": "2.11.0+cu130"},
                         "hardware": {"accelerator": "NVIDIA B200"},
                     }

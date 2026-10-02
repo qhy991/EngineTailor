@@ -26,7 +26,7 @@ from cryptography.x509.oid import NameOID
 pytest.importorskip("uvicorn")
 import uvicorn
 
-from omoe.control_plane import (
+from enginetailor.control_plane import (
     HttpReplicaMembershipStorage,
     LocalReplicaMembershipStorage,
     RemoteReplicaEndpointResolver,
@@ -38,7 +38,7 @@ from omoe.control_plane import (
     ReplicaSetAdmissionError,
     UrllibReplicaGatewayTransport,
 )
-from omoe.runtime import FinishReason, GenerationRequest, OutputEvent
+from enginetailor.runtime import FinishReason, GenerationRequest, OutputEvent
 
 _TOKEN = "bootstrap-v3-membership-authority-token-0123456789abcdef"
 _GATEWAY_TOKEN = "gateway-worker-token-0123456789abcdef"
@@ -133,7 +133,7 @@ class _WorkerGatewayFactory:
 
     def resolve(self, alias, routing_key):
         if alias != "chat":
-            from omoe.control_plane import DeploymentControlError
+            from enginetailor.control_plane import DeploymentControlError
             raise DeploymentControlError("alias unavailable")
         return alias, routing_key
 
@@ -182,7 +182,7 @@ class _SimpleGeneration:
 def _generate_private_ca(tmp_path: Path):
     """Generate a test CA + server cert bound to 127.0.0.1."""
     ca_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    ca_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "OMOE test CA")])
+    ca_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "ENGINETAILOR test CA")])
     now = datetime.now(UTC)
     ca = (
         x509.CertificateBuilder()
@@ -262,7 +262,7 @@ def _wait_http_ready(url: str, timeout: float = 10) -> None:
 
 
 def _wait_replica_ready(base_url: str, transport, timeout: float = 10) -> None:
-    from omoe.control_plane import RemoteReplicaGateway
+    from enginetailor.control_plane import RemoteReplicaGateway
     gateway = RemoteReplicaGateway(
         base_url,
         bearer_token=_GATEWAY_TOKEN,

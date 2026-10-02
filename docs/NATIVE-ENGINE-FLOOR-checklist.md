@@ -1,6 +1,6 @@
 # Native Engine Floor — Qwen3-4B / B200
 
-This is the mandatory campaign order for turning one verified omoe target into
+This is the mandatory campaign order for turning one verified enginetailor target into
 a native, AOT-compiled deployment engine.  It complements the optimization
 floor: performance still matters, but dependency removal is accepted only when
 the exact Qwen gate and target workload remain green.
@@ -18,7 +18,7 @@ its own AOT-compiled kernels.
 - Build-time dependencies and deployment-time dependencies are separate
   inventories.  Removing a package from the lock without proving isolated
   execution is not progress.
-- Every removal has a rollback seam and must pass `python -m omoe.models.qwen3.gate 128`
+- Every removal has a rollback seam and must pass `python -m enginetailor.models.qwen3.gate 128`
   plus its negative control.
 - A performance regression greater than 1% on the fixed c16/BF16 target blocks
   default-on adoption unless the owner has explicitly traded speed for size.
@@ -109,7 +109,7 @@ Exit criteria:
 
 - exact VibeSys/OpenAI c16 workload and accuracy checker pass;
 - no per-request GPU allocation on the hot path;
-- throughput is at least 99% of the accepted omoe target;
+- throughput is at least 99% of the accepted enginetailor target;
 - process RSS, startup time, and artifact bytes are recorded.
 
 ## Phase 5 — Native weight and tokenizer format
@@ -136,9 +136,9 @@ Produce the final boundary:
 
 ```text
 engine/
-  bin/omoe-qwen3-b200
-  bin/omoe-openai-server
-  lib/libomoe_qwen3_b200.so
+  bin/enginetailor-qwen3-b200
+  bin/enginetailor-openai-server
+  lib/libenginetailor_qwen3_b200.so
   model/model.pack
   model/tokenizer.bin
   manifest.json

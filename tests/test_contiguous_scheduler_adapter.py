@@ -9,12 +9,12 @@ import pytest
 
 torch = pytest.importorskip("torch")
 
-from omoe.runtime import (
+from enginetailor.runtime import (
     GenerationRequest,
     SchedulerPolicy,
     UnifiedScheduler,
 )
-from omoe.serve_openai import ContinuousBatchEngine
+from enginetailor.serve_openai import ContinuousBatchEngine
 
 
 def _shell(*, policy: SchedulerPolicy) -> ContinuousBatchEngine:

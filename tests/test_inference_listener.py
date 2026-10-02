@@ -9,23 +9,23 @@ import pytest
 pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient
 
-from omoe.artifacts import CapsuleCatalog, CapsuleContractError, CapsuleStatus
-from omoe.control_plane import (
+from enginetailor.artifacts import CapsuleCatalog, CapsuleContractError, CapsuleStatus
+from enginetailor.control_plane import (
     CatalogDeploymentController,
     CatalogDeploymentSupervisor,
     DeploymentControlError,
     DeploymentHealthConfig,
     DeploymentRequestGateway,
 )
-from omoe.inference_listener import (
+from enginetailor.inference_listener import (
     InferenceListenerManifest,
     InferencePrincipalFile,
     InferenceTenantPolicy,
     assemble_inference_listener,
     prepare_inference_listener,
 )
-from omoe.openai_gateway import OpenAIGatewayAlias
-from omoe.runtime import (
+from enginetailor.openai_gateway import OpenAIGatewayAlias
+from enginetailor.runtime import (
     DeploymentPolicy,
     FinishReason,
     LocalRuntimeHost,
@@ -103,7 +103,7 @@ def test_inference_listener_manifest_is_canonical_and_credential_free(tmp_path) 
     manifest = _manifest(tmp_path)
     raw = manifest.to_json_bytes()
     assert InferenceListenerManifest.from_json_bytes(raw) == manifest
-    assert json.loads(raw)["schema"] == "omoe.inference-listener.v1"
+    assert json.loads(raw)["schema"] == "enginetailor.inference-listener.v1"
     assert b"bearer_token_file" in raw
     assert _TOKEN.encode() not in raw
     path = (tmp_path / "inference.json").resolve()

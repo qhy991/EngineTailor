@@ -9,12 +9,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from omoe.artifacts.plugin_package import (
+from enginetailor.artifacts.plugin_package import (
     PluginPackageError,
     PluginPackageManifest,
     SignedPluginPackageManifest,
 )
-from omoe.artifacts.supply_chain import SupplyChainError
+from enginetailor.artifacts.supply_chain import SupplyChainError
 
 from .common import ensure_relative_path, sha256_file
 from .contract import ExportError
@@ -23,7 +23,7 @@ from .supply_chain import publish_signed_plugin_package, sign_plugin_package
 if TYPE_CHECKING:
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-_REQUEST_KIND = "omoe.provider-plugin-signing-request"
+_REQUEST_KIND = "enginetailor.provider-plugin-signing-request"
 _REQUEST_STATUS = "awaiting-owner-signature"
 _PRIVATE_KEY_POLICY = "external-owner-controlled-never-stored-by-target-agent"
 _OWNER_KEY_PLACEHOLDER = "<owner-assigned>"

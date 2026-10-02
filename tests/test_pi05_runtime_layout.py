@@ -1,5 +1,8 @@
 """CPU-only structure and public-entry contracts; no model weights required."""
 
+# Frozen digests translated from the verified pre-migration source to the
+# canonical namespace; full functions remain frozen, including environment keys.
+
 import ast
 import copy
 import hashlib
@@ -14,17 +17,17 @@ import torch
 
 
 ROOT = Path(__file__).resolve().parents[1]
-MODEL = ROOT / "omoe/models/pi05/model.py"
-RUNTIME = ROOT / "omoe/models/pi05/runtime.py"
+MODEL = ROOT / "enginetailor/models/pi05/model.py"
+RUNTIME = ROOT / "enginetailor/models/pi05/runtime.py"
 # Baseline: immutable dispatch HEAD 9cab589, AST digests (no Git needed in CI).
 EXPECTED = {
     "candidate": {
-        "_candidate_attn_impl": "7a8f4a55072d8e4d10b60aabcb976548e354321d82107c0241d38353caa4afcb",
-        "_denoise_compile_forward": "4fde261c8743e007ceda6c040bb19898866e219ff915de44e8f0666dffc440b0",
-        "_denoise_graph_forward": "7b63180fd129530f8bf1e432229127b592b545d4c1cea681de2abafdc1c69434",
-        "_embed_prefix_candidate": "555dac257a59695e2abb0bebe070076ad87eaabb36825a22de9cdbb48887162d",
-        "_embed_prefix_compiled": "707ce9bc590c2479410a806c104b1805881c9ef51d1a1ed733394476eacdc56a",
-        "forward_candidate": "0759f958239bdea77798c124f9338fa17547bb2e5613f0bd61f1c97e18026948",
+        "_candidate_attn_impl": "968112814d8b891937a851d5c7ef88e88d9d44d674034ccfc0f30760f344e433",
+        "_denoise_compile_forward": "563474d51a4819ebb4b816e9cba73ad7b071cf22a98c11f5ca7413fa76da5f4a",
+        "_denoise_graph_forward": "bb360e3dbbda6f5ea9456bde761627071a3bcf0b9dd99b41d1563d952bfd0d0a",
+        "_embed_prefix_candidate": "e01bac5d818fc199324ffeed5aced31d6aceda0cb647cfe03335f48314ce4fe2",
+        "_embed_prefix_compiled": "f0e976fa1dd4a7256c67e4fd41da5c81ee3cffc0cb6ac7aa0d5917007bb9d3d9",
+        "forward_candidate": "765e1c41b22832fc198f04ae5860f541dbdd4ca4d3467efa8ee617e7431de050",
     },
     "frozen": {
         "Pi0Network._all_conds": "ee96db89bd982e5069878cc74d054390a47a2f32a4a9abfd5ab0a05e6377afb2",
@@ -90,7 +93,7 @@ def test_frozen_reference_and_candidate_body_parity():
 
     tree = ast.parse(MODEL.read_text())
     functions = _function_map(tree)
-    frozen = _reachable_local_functions(tree, MODEL_SPECS["omoe/models/pi05/model.py"])
+    frozen = _reachable_local_functions(tree, MODEL_SPECS["enginetailor/models/pi05/model.py"])
     assert frozen == sorted(EXPECTED["frozen"])
     for name, expected in EXPECTED["frozen"].items():
         assert _ast_hash(functions[name]) == expected, name
@@ -136,8 +139,8 @@ def public_model(monkeypatch):
         decorator_list=[],
         type_params=[],
     )
-    module = ModuleType("omoe.models.pi05._layout_test")
-    module.__package__ = "omoe.models.pi05"
+    module = ModuleType("enginetailor.models.pi05._layout_test")
+    module.__package__ = "enginetailor.models.pi05"
     module.torch = torch
     import os
 
@@ -182,18 +185,18 @@ def public_model(monkeypatch):
         mod.__dict__.update(attrs)
         monkeypatch.setitem(sys.modules, name, mod)
 
-    backend("omoe.backends.pi05_bf16_ops", maybe_custom_ops=lambda m: Context("custom"))
-    backend("omoe.backends.pi05_orch_cache", orch_cache_enabled=lambda: False)
+    backend("enginetailor.backends.pi05_bf16_ops", maybe_custom_ops=lambda m: Context("custom"))
+    backend("enginetailor.backends.pi05_orch_cache", orch_cache_enabled=lambda: False)
     # imports retrieve both names even on disabled paths
-    sys.modules["omoe.backends.pi05_orch_cache"].get_orch_cache = lambda m: None
+    sys.modules["enginetailor.backends.pi05_orch_cache"].get_orch_cache = lambda m: None
     backend(
-        "omoe.backends.pi05_quant_l",
+        "enginetailor.backends.pi05_quant_l",
         quant_l_enabled=lambda: True,
         ensure_l_quant_calibrated=lambda *a: events.append("calibrate"),
         install_quant_l=lambda m: Context("quant"),
     )
     backend(
-        "omoe.models.pi05.compile",
+        "enginetailor.models.pi05.compile",
         compile_enabled=lambda: True,
         compile_stages=lambda: {"L", "A"},
     )
@@ -210,12 +213,12 @@ def public_model(monkeypatch):
     model._all_conds = lambda steps, device: torch.zeros(steps, 1)
     model.denoise_step = lambda *a: torch.full((1, 2, 1), 0.25)
     for key in (
-        "ANE_PI05_COMPILE_STRICT",
-        "ANE_PI05_GRAPH_STRICT",
-        "ANE_PI05_QUANT_L_STRICT",
+        "ENGINETAILOR_PI05_COMPILE_STRICT",
+        "ENGINETAILOR_PI05_GRAPH_STRICT",
+        "ENGINETAILOR_PI05_QUANT_L_STRICT",
     ):
         monkeypatch.delenv(key, raising=False)
-    monkeypatch.setenv("ANE_PI05_GRAPH", "1")
+    monkeypatch.setenv("ENGINETAILOR_PI05_GRAPH", "1")
     return model, module, events, lm, ex
 
 
@@ -270,7 +273,7 @@ def test_compile_graph_eager_order_and_context_cleanup(public_model):
 
 def test_strict_compile_failure_restores_contexts(public_model, monkeypatch):
     model, module, events, lm, ex = public_model
-    monkeypatch.setenv("ANE_PI05_COMPILE_STRICT", "1")
+    monkeypatch.setenv("ENGINETAILOR_PI05_COMPILE_STRICT", "1")
 
     def fail(*args):
         raise RuntimeError("compile failed")

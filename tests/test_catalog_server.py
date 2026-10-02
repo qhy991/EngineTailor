@@ -10,8 +10,8 @@ from urllib.request import Request, urlopen
 
 import pytest
 
-from omoe.artifacts import CapsuleContractError, CatalogSnapshot
-from omoe.artifacts.catalog_server import (
+from enginetailor.artifacts import CapsuleContractError, CatalogSnapshot
+from enginetailor.artifacts.catalog_server import (
     create_catalog_app,
     read_bearer_token_file,
     run_catalog_server,

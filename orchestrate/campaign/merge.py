@@ -6,11 +6,11 @@ per the §3b policy table.  ``merge()`` runs the mechanics only after
 
     snapshot archive against task base -> global flock -> artifact preflight
       -> sanitized source-only squash from task/<slug> to its campaign lane
-      -> post-merge omoe.smoke -> on smoke fail: git revert + escalate
+      -> post-merge enginetailor.smoke -> on smoke fail: git revert + escalate
       -> on success: archive + main EXPERIENCE/run-index provenance commit,
          kill session
 
-The compatibility-named flock (``/tmp/ane-main-merge.lock``) serializes source
+The compatibility-named flock (``/tmp/enginetailor-main-merge.lock``) serializes source
 integration and provenance writes across campaigns. Conflicts and post-merge
 smoke failures ESCALATE (event) — never force.
 """
@@ -35,7 +35,7 @@ except ImportError:  # pragma: no cover
     fcntl = None  # type: ignore
 
 REPO = _state.REPO
-MERGE_LOCK = "/tmp/ane-main-merge.lock"
+MERGE_LOCK = "/tmp/enginetailor-main-merge.lock"
 ARCHIVE = REPO / "orchestrate" / "archive.sh"
 # Paths a source-integration destination must never receive; stripped from the
 # source squash after merge.
@@ -210,11 +210,11 @@ def _archive(
         return False, "archive.sh missing"
     env = dict(os.environ)
     if root is not None:
-        env["ANE_ARCHIVE_ROOT"] = str(root)
+        env["ENGINETAILOR_ARCHIVE_ROOT"] = str(root)
     if base_commit is not None:
-        env["ANE_ARCHIVE_BASE_COMMIT"] = base_commit
+        env["ENGINETAILOR_ARCHIVE_BASE_COMMIT"] = base_commit
     if candidate_commit is not None:
-        env["ANE_ARCHIVE_CANDIDATE_COMMIT"] = candidate_commit
+        env["ENGINETAILOR_ARCHIVE_CANDIDATE_COMMIT"] = candidate_commit
     r = subprocess.run(
         ["bash", str(ARCHIVE), slug], env=env, capture_output=True, text=True
     )
@@ -723,7 +723,7 @@ def merge(name: str, slug: str, verify_green: bool, dry_run: bool = False) -> di
                 gate=summary.get("gate", "n/a"),
                 metric_delta=md,
                 summary=extra_summary,
-                artifacts=[f"ane-{slug}/RESULT.md", f"runs/{slug}/"],
+                artifacts=[f"enginetailor-{slug}/RESULT.md", f"runs/{slug}/"],
                 **kw,
             ),
         )
@@ -868,7 +868,7 @@ def merge(name: str, slug: str, verify_green: bool, dry_run: bool = False) -> di
         )
     destination_label = destination.branch
     integrated_head = ""
-    with tempfile.TemporaryDirectory(prefix=f"ane-archive-{slug}-") as td:
+    with tempfile.TemporaryDirectory(prefix=f"enginetailor-archive-{slug}-") as td:
         stage_root = Path(td)
         ok, archive_log = _archive(
             slug,
@@ -1046,7 +1046,7 @@ def merge(name: str, slug: str, verify_green: bool, dry_run: bool = False) -> di
 
             # Post-merge smoke on the exact destination tree.
             smoke = subprocess.run(
-                [sys.executable, "-m", "omoe.smoke"],
+                [sys.executable, "-m", "enginetailor.smoke"],
                 cwd=str(destination.worktree),
                 capture_output=True,
                 text=True,

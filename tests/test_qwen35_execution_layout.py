@@ -3,14 +3,14 @@ from types import SimpleNamespace
 
 import torch
 
-from omoe.models.qwen35 import cache, decode, model, prefill
+from enginetailor.models.qwen35 import cache, decode, model, prefill
 
 
 def _tiny_model(monkeypatch):
     # Exercise both cache kinds without inheriting the developer shell's plans.
     import os
     for key in list(os.environ):
-        if key.startswith("ANE_QWEN35_"):
+        if key.startswith("ENGINETAILOR_QWEN35_"):
             monkeypatch.delenv(key)
     monkeypatch.setattr(model, "HAVE_FI_NORM", False)
     cfg = dict(

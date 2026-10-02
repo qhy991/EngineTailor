@@ -16,8 +16,8 @@ class BrokerConfigError(ValueError):
 # gpu-run does not inherit the client shell. These are the target inputs and
 # executable lookup needed by the same command in its broker-owned child.
 _CHILD_ENV_KEYS = (
-    "PATH", "ANE_PYTHON", "ANE_MODEL_DIR", "ANE_MODEL_REPO", "PYTHONPATH",
-    "TMPDIR", "OMOE_SGL_JIT_ROOT",
+    "PATH", "ENGINETAILOR_PYTHON", "ENGINETAILOR_MODEL_DIR", "ENGINETAILOR_MODEL_REPO", "PYTHONPATH",
+    "TMPDIR", "ENGINETAILOR_SGL_JIT_ROOT",
 )
 
 
@@ -32,15 +32,15 @@ def receipt(output: str) -> tuple[str, str, str, int] | None:
 
 
 def configuration(env: Mapping[str, str]) -> tuple[str, str, str]:
-    executable = env.get("ANE_GPU_RUN", "").strip()
-    socket = env.get("ANE_BROKER_SOCKET", "").strip()
-    owner = env.get("ANE_BROKER_OWNER", "").strip()
+    executable = env.get("ENGINETAILOR_GPU_RUN", "").strip()
+    socket = env.get("ENGINETAILOR_BROKER_SOCKET", "").strip()
+    owner = env.get("ENGINETAILOR_BROKER_OWNER", "").strip()
     if not executable or not Path(executable).is_absolute() or not Path(executable).is_file():
-        raise BrokerConfigError("ANE_GPU_RUN must name an existing absolute broker executable")
+        raise BrokerConfigError("ENGINETAILOR_GPU_RUN must name an existing absolute broker executable")
     if not socket or not Path(socket).is_absolute():
-        raise BrokerConfigError("ANE_BROKER_SOCKET must be absolute")
+        raise BrokerConfigError("ENGINETAILOR_BROKER_SOCKET must be absolute")
     if not owner or any(char.isspace() for char in owner):
-        raise BrokerConfigError("ANE_BROKER_OWNER must be one nonempty identifier")
+        raise BrokerConfigError("ENGINETAILOR_BROKER_OWNER must be one nonempty identifier")
     return executable, socket, owner
 
 
@@ -81,7 +81,7 @@ def run(
     if env.get("CUDA_VISIBLE_DEVICES") != "-1":
         raise BrokerConfigError("broker caller must be CPU-shielded")
     broker_env = dict(env)
-    broker_env.pop("ANE_CAMPAIGN_GPUS", None)  # logical slot is not a physical id
+    broker_env.pop("ENGINETAILOR_CAMPAIGN_GPUS", None)  # logical slot is not a physical id
     return subprocess.run(args, cwd=cwd, env=broker_env, capture_output=True, text=True)
 
 

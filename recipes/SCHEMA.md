@@ -23,7 +23,7 @@ hypothesis to re-verify on each new target, not a fact to trust.
 Use the read-only browser when reviewing more than one recipe:
 
 ```bash
-python3 -m omoe.recipe_browser
+python3 -m enginetailor.recipe_browser
 ```
 
 It opens `http://127.0.0.1:8766/` and provides full-text search, verdict/op/
@@ -35,8 +35,8 @@ campaign memory. Use `Ctrl+C` to stop it; pass `--no-open` on a remote host.
 For automation or a quick audit without starting a server:
 
 ```bash
-python3 -m omoe.recipe_browser --check
-python3 -m omoe.recipe_browser --json
+python3 -m enginetailor.recipe_browser --check
+python3 -m enginetailor.recipe_browser --json
 ```
 
 `--check` exits non-zero on structural errors. Warnings, such as index metadata

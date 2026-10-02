@@ -22,7 +22,7 @@
 //     the norm reads exactly the value written back (reference parity) with no
 //     second global load.
 //
-// Numerics: matches omoe/ops/rmsnorm.py:add_reference. residual write-back is
+// Numerics: matches enginetailor/ops/rmsnorm.py:add_reference. residual write-back is
 // bit-exact to the reference's bf16 (residual+input); the normed output differs
 // only by fp32 reduction order (<= 1 bf16 ULP class), gated by teacher-forced
 // top-1 >= 98% end to end.
@@ -85,7 +85,7 @@ __device__ __forceinline__ float cta_rsqrt(float partial, float* s_warp,
 // One CTA per token. Each active thread owns one V (NP packs = NP*2 bf16), read
 // with a single wide load. The add/round/reduce/scale is INLINE (no pointer
 // helper) so the union stays in registers and the loads/stores stay vectorized.
-// Matches omoe/ops/rmsnorm.add_reference: residual := round(res+in) (bit-exact),
+// Matches enginetailor/ops/rmsnorm.add_reference: residual := round(res+in) (bit-exact),
 // input := round(float(res') * rsqrt(mean(res'^2)+eps) * float(weight)).
 template <typename V, int NP>
 __global__ void k_fars(__nv_bfloat16* __restrict__ input,

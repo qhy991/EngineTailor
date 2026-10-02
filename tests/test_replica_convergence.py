@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-from omoe.control_plane.replica_authority import (
+from enginetailor.control_plane.replica_authority import (
     ReplicaAuthorityError,
     ReplicaEndpointRecord,
     ReplicaMembershipSnapshot,
 )
-from omoe.control_plane.replica_convergence import ReplicaMembershipConverger
-from omoe.runtime import FinishReason, GenerationRequest, OutputEvent
+from enginetailor.control_plane.replica_convergence import ReplicaMembershipConverger
+from enginetailor.runtime import FinishReason, GenerationRequest, OutputEvent
 
 
 class _Storage:
@@ -104,9 +104,9 @@ def test_converger_applies_every_missing_revision_in_order() -> None:
     assert status.membership_revision == 3
     assert [item.max_concurrent_requests for item in status.members] == [8, 2]
     metrics = converger.render_metrics()
-    assert "omoe_replica_membership_applied_revision 3" in metrics
-    assert "omoe_replica_membership_converged 1" in metrics
-    assert "omoe_replica_membership_convergence_lag 0" in metrics
+    assert "enginetailor_replica_membership_applied_revision 3" in metrics
+    assert "enginetailor_replica_membership_converged 1" in metrics
+    assert "enginetailor_replica_membership_convergence_lag 0" in metrics
 
 
 def test_converger_keeps_serving_on_authority_and_materialization_failure() -> None:

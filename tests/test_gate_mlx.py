@@ -11,11 +11,11 @@ from types import SimpleNamespace
 
 import pytest
 
-import omoe.models.mlx.runner as mlx_runner_module
-from omoe.models.mlx.bench import build_parser as build_bench_parser
-from omoe.models.mlx.bench import validate_benchmark_result
-from omoe.models.mlx.gate import build_parser as build_gate_parser
-from omoe.models.mlx.runner import (
+import enginetailor.models.mlx.runner as mlx_runner_module
+from enginetailor.models.mlx.bench import build_parser as build_bench_parser
+from enginetailor.models.mlx.bench import validate_benchmark_result
+from enginetailor.models.mlx.gate import build_parser as build_gate_parser
+from enginetailor.models.mlx.runner import (
     Agreement,
     BenchmarkResult,
     EXTERNAL_MLX_CANDIDATE_MODULES,
@@ -32,7 +32,7 @@ from omoe.models.mlx.runner import (
     split_prefill_regression,
     teacher_forced_predictions,
 )
-from omoe.models.mlx.profile import reconcile_role_shares
+from enginetailor.models.mlx.profile import reconcile_role_shares
 
 
 class _Encoding:
@@ -249,7 +249,7 @@ def test_snapshot_commit_path_must_match_requested_revision(
         / revision
     )
     _write_fake_snapshot(snapshot_path)
-    monkeypatch.setenv("ANE_MODEL_DIR", str(snapshot_path))
+    monkeypatch.setenv("ENGINETAILOR_MODEL_DIR", str(snapshot_path))
 
     snapshot = resolve_snapshot("Qwen/example", revision)
 
@@ -270,7 +270,7 @@ def test_commit_named_arbitrary_directory_is_not_treated_as_cache_identity(
     revision = "a" * 40
     snapshot_path = tmp_path / revision
     _write_fake_snapshot(snapshot_path)
-    monkeypatch.setenv("ANE_MODEL_DIR", str(snapshot_path))
+    monkeypatch.setenv("ENGINETAILOR_MODEL_DIR", str(snapshot_path))
 
     with pytest.raises(ValueError, match="requires the matching Hugging Face cache"):
         resolve_snapshot("Qwen/example", revision)
@@ -284,7 +284,7 @@ def test_arbitrary_local_snapshot_requires_matching_content_revision(
     _write_fake_snapshot(snapshot_path)
     digest, first_rows = snapshot_manifest(snapshot_path)
     repeated_digest, repeated_rows = snapshot_manifest(snapshot_path)
-    monkeypatch.setenv("ANE_MODEL_DIR", str(snapshot_path))
+    monkeypatch.setenv("ENGINETAILOR_MODEL_DIR", str(snapshot_path))
 
     assert (digest, first_rows) == (repeated_digest, repeated_rows)
     snapshot = resolve_snapshot("local/example", f"sha256:{digest}")
@@ -302,7 +302,7 @@ def test_snapshot_rejects_non_bf16_weights(
     snapshot_path = tmp_path / "float32-copy"
     _write_fake_snapshot(snapshot_path, dtype="F32")
     digest, _rows = snapshot_manifest(snapshot_path)
-    monkeypatch.setenv("ANE_MODEL_DIR", str(snapshot_path))
+    monkeypatch.setenv("ENGINETAILOR_MODEL_DIR", str(snapshot_path))
 
     with pytest.raises(ValueError, match="requires BF16"):
         resolve_snapshot("local/example", f"sha256:{digest}")
@@ -436,7 +436,7 @@ def test_external_install_uses_public_base_and_cleanup_precedes_restore(
         return cleanup
 
     module = SimpleNamespace(
-        __name__="omoe.models.mlx.candidate_fusion",
+        __name__="enginetailor.models.mlx.candidate_fusion",
         CANDIDATE_VARIANT="fusion",
         install=install,
     )
@@ -449,7 +449,7 @@ def test_external_install_uses_public_base_and_cleanup_precedes_restore(
     monkeypatch.setattr(mlx_runner_module.importlib, "import_module", import_module)
 
     runner._install_variant()
-    assert imports == ["omoe.models.mlx.candidate_fusion"]
+    assert imports == ["enginetailor.models.mlx.candidate_fusion"]
     assert target()[0] == "candidate"
     assert runner.external_candidate_provenance["protocol_validated"] is True
     assert runner.external_candidate_provenance["cleanup_registered"] is True
@@ -645,14 +645,14 @@ def test_environment_manifest_records_external_protocol_without_import(
     monkeypatch.setitem(
         EXTERNAL_MLX_CANDIDATE_MODULES,
         "gemv-projection",
-        "omoe.models.mlx.runner",
+        "enginetailor.models.mlx.runner",
     )
 
     external = environment_manifest(mlx_variant="gemv-projection")
     built_in = environment_manifest(mlx_variant="public")
     provenance = external["external_candidate"]
 
-    assert provenance["module"] == "omoe.models.mlx.runner"
+    assert provenance["module"] == "enginetailor.models.mlx.runner"
     assert provenance["source_exists"] is True
     assert len(provenance["source_sha256"]) == 64
     assert provenance["candidate_variant_expected"] == "gemv-projection"

@@ -5,22 +5,22 @@ driving the canonical benches — it does **not** fork a competing bench:
 
 | under the hood | canonical bench wrapped |
 |---|---|
-| B=1 PP / TG @ 4k/8k | `python -m omoe.models.qwen3.bench_pp_tg` |
+| B=1 PP / TG @ 4k/8k | `python -m enginetailor.models.qwen3.bench_pp_tg` |
 | batched prefill B16/64 × len | `python scratch/bench_batched_prefill.py` |
-| same-day SGLang anchor (L3) | `omoe.models.qwen3.bench_pp_tg --engine sglang` |
+| same-day SGLang anchor (L3) | `enginetailor.models.qwen3.bench_pp_tg --engine sglang` |
 
 Output per run: `runs/tip-board/<ts>/{results.json, table.md, raw.log, *.json}`.
 
 ## Environment (this box)
 
 ```bash
-export ANE_MODEL_DIR=$DATA/models/Qwen3-4B
-export TMPDIR=$HOME/ane-data/tmp
+export ENGINETAILOR_MODEL_DIR=$DATA/models/Qwen3-4B
+export TMPDIR=$HOME/enginetailor-data/tmp
 export CUDA_VISIBLE_DEVICES=<idle B200>          # picks the GPU lock too
 source ~/miniconda3/etc/profile.d/conda.sh && conda activate sglang
 ```
 
-The runner takes `flock /tmp/ane-b200-gpu-$CUDA_VISIBLE_DEVICES.lock` around every
+The runner takes `flock /tmp/enginetailor-b200-gpu-$CUDA_VISIBLE_DEVICES.lock` around every
 GPU call, so it is safe to launch while other campaign work shares the box.
 
 ## Cell map (METRIC-CONTRACT §2)
@@ -33,8 +33,8 @@ GPU call, so it is safe to launch while other campaign work shares the box.
 | 4 | batched decode | B16, in=512/out=128, distinct | B64 at the same shape |
 
 `--dtype {bf16,fp8}` is **required** for the prefill cells (2, 3); cell 1's
-decode primary is bf16 on tip. `fp8` sets `ANE_PREFILL_GEMM=fp8` for the prefill
-GEMM path (implies `ANE_B1_FP8_DG_ROLES=down`).
+decode primary is bf16 on tip. `fp8` sets `ENGINETAILOR_PREFILL_GEMM=fp8` for the prefill
+GEMM path (implies `ENGINETAILOR_B1_FP8_DG_ROLES=down`).
 
 Cell 4 runs `scratch/bench_distinct_decode.py`; every row receives a seeded,
 different prompt and the result records both `prompts_distinct=true` and
@@ -58,15 +58,15 @@ scripts/tip_board.sh --level L3 --vs-sglang
 ```
 
 Flags: `--repeats N` (default 5), `--warmup N` (default 2), `--arch qwen3`,
-`--gate` (L2: run `python -m omoe.models.qwen3.gate`, record PASS/FAIL), `--vs-sglang` (L3).
+`--gate` (L2: run `python -m enginetailor.models.qwen3.gate`, record PASS/FAIL), `--vs-sglang` (L3).
 
 ## What "accept" means
 
 - The op microbench / a single `table.md` **never** accepts a WIN on its own.
 - A latency WIN needs a **same-session** L1 A/B vs tip clearing the TASK's WIN bar.
-- A default-ON merge needs L2 (guardrails within noise) **and** `python -m omoe.models.qwen3.gate`
+- A default-ON merge needs L2 (guardrails within noise) **and** `python -m enginetailor.models.qwen3.gate`
   → **GATE PASS** (top-1 ≥98%). `--gate` runs it inline; the gate is the authority.
-- fp8 accuracy: also run `python -m omoe.models.qwen3.tip_agree --vs-tip` (candidate stage-1 ≥
+- fp8 accuracy: also run `python -m enginetailor.models.qwen3.tip_agree --vs-tip` (candidate stage-1 ≥
   tip's). See `docs/METRIC-CONTRACT.md` §3 — the 98% bar is never lowered.
 
 ## RESULT wiring

@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from omoe.engine_plan import RUNTIME_OPTION_NAMES
+from enginetailor.engine_plan import RUNTIME_OPTION_NAMES
 from orchestrate.exporter.builder import build
 from orchestrate.exporter.cli import _validate_fixed_profile, main
 from orchestrate.exporter.common import (
@@ -48,13 +48,13 @@ hardware: Fixture GPU sm_100
 workload: service concurrency=4 max_len=256
 primary_metric: aggregate_throughput_tok_s
 metric_direction: higher
-benchmark_command: "python -m omoe.models.qwen3.bench_batch --concurrency 4"
+benchmark_command: "python -m enginetailor.models.qwen3.bench_batch --concurrency 4"
 benchmark_repeats: 5
 win_bar: ">=5% e2e"
 headroom_citation: runs/profile/fixture
 budget_limit: "1h / 1 candidate"
-gate_module: omoe.models.llama.gate
-gate_command: "python -m omoe.models.llama.gate 128"
+gate_module: enginetailor.models.llama.gate
+gate_command: "python -m enginetailor.models.llama.gate 128"
 precision: bf16
 fp8_baseline_attr:
 ---
@@ -89,9 +89,9 @@ class ExportEngineTests(unittest.TestCase):
 
         for relative in profile(profile_name).source_files:
             if not include_plan_sources and relative in {
-                "omoe/engine_plan.py",
-                "omoe/models/qwen3/plan.py",
-                "omoe/models/llama/plan.py",
+                "enginetailor/engine_plan.py",
+                "enginetailor/models/qwen3/plan.py",
+                "enginetailor/models/llama/plan.py",
             }:
                 continue
             path = repo / relative
@@ -100,10 +100,10 @@ class ExportEngineTests(unittest.TestCase):
                 path.write_text(f'"""fixture {relative}"""\n')
             else:
                 path.write_text(f"// fixture {relative}\n")
-        gate = repo / "omoe" / "models" / "llama" / "gate.py"
+        gate = repo / "enginetailor" / "models" / "llama" / "gate.py"
         gate.parent.mkdir(parents=True, exist_ok=True)
         gate.write_text("print('GATE PASS — fixture')\n")
-        self._git(repo, "add", "omoe")
+        self._git(repo, "add", "enginetailor")
         self._git(repo, "commit", "-m", "fixture runtime")
         source_commit = resolve_commit(repo, "main")
 
@@ -152,7 +152,7 @@ class ExportEngineTests(unittest.TestCase):
                 "--max-len",
                 "256",
                 "--env",
-                "ANE_BP_SRC_SWIGLU=0",
+                "ENGINETAILOR_BP_SRC_SWIGLU=0",
                 "--output",
                 str(spec_path),
             ]
@@ -214,7 +214,7 @@ class ExportEngineTests(unittest.TestCase):
             elif name == "benchmark":
                 argv = [sys.executable, *compiled["benchmark"]["argv"][1:]]
             elif name == "smoke":
-                argv = [sys.executable, "-m", "omoe.smoke"]
+                argv = [sys.executable, "-m", "enginetailor.smoke"]
             elif name == "guard":
                 argv = [
                     sys.executable,
@@ -280,7 +280,7 @@ class ExportEngineTests(unittest.TestCase):
         distributions.update({name: None for name in optional_distributions})
         receipt = {
             "schema_version": 1,
-            "kind": "omoe.release-qualification",
+            "kind": "enginetailor.release-qualification",
             "overall": "PASS",
             "export_contract_sha256": spec.digest,
             "source": {
@@ -292,7 +292,7 @@ class ExportEngineTests(unittest.TestCase):
             "runtime": {
                 "profile": "llama",
                 "arch": "llama",
-                "environment": {"ANE_BP_SRC_SWIGLU": "0"},
+                "environment": {"ENGINETAILOR_BP_SRC_SWIGLU": "0"},
                 "jit_policy": "runtime",
             },
             "task_contract": {
@@ -357,7 +357,7 @@ class ExportEngineTests(unittest.TestCase):
             spec.data["target"]["workload"], "service concurrency=4 max_len=256"
         )
         self.assertEqual(
-            spec.data["runtime"]["environment"], {"ANE_BP_SRC_SWIGLU": "0"}
+            spec.data["runtime"]["environment"], {"ENGINETAILOR_BP_SRC_SWIGLU": "0"}
         )
         self.assertFalse(spec.receipt.exists())
 
@@ -387,8 +387,8 @@ class ExportEngineTests(unittest.TestCase):
                 (second / "manifest.json").read_bytes(),
             )
             self.assertEqual(first_manifest["bundle_id"], second_manifest["bundle_id"])
-            self.assertTrue((first / "runtime" / "omoe" / "models" / "llama" / "model.py").is_file())
-            self.assertFalse((first / "runtime" / "omoe" / "models" / "qwen3" / "model.py").exists())
+            self.assertTrue((first / "runtime" / "enginetailor" / "models" / "llama" / "model.py").is_file())
+            self.assertFalse((first / "runtime" / "enginetailor" / "models" / "qwen3" / "model.py").exists())
             self.assertTrue((first / "config" / "profile.json").is_file())
             embedded_contract = json.loads((first / "export-contract.json").read_text())
             self.assertNotIn("repo", embedded_contract["source"])
@@ -428,7 +428,7 @@ class ExportEngineTests(unittest.TestCase):
         gate = next(
             item
             for item in descriptor["gates"]
-            if item["module"] == "omoe.models.qwen35.gate_moe"
+            if item["module"] == "enginetailor.models.qwen35.gate_moe"
         )
 
         self.assertEqual(gate["control_argv_suffix"], [])
@@ -453,7 +453,7 @@ class ExportEngineTests(unittest.TestCase):
             )
 
         loaded_gate = next(
-            item for item in loaded.gates if item.module == "omoe.models.qwen35.gate_moe"
+            item for item in loaded.gates if item.module == "enginetailor.models.qwen35.gate_moe"
         )
         self.assertEqual(loaded_gate.control_argv_suffix, ())
         self.assertEqual(loaded_gate.control_marker, "GATE PASS")
@@ -462,14 +462,14 @@ class ExportEngineTests(unittest.TestCase):
             [
                 sys.executable,
                 "-m",
-                "omoe.models.qwen35.gate_moe",
+                "enginetailor.models.qwen35.gate_moe",
                 "--fp8-baseline-attr=checkpoint_native_block_fp8",
             ],
             {
                 "gate_argv": [
                     "python",
                     "-m",
-                    "omoe.models.qwen35.gate_moe",
+                    "enginetailor.models.qwen35.gate_moe",
                     "--fp8-baseline-attr=checkpoint_native_block_fp8",
                 ]
             },
@@ -483,7 +483,7 @@ class ExportEngineTests(unittest.TestCase):
                 [
                     sys.executable,
                     "-m",
-                    "omoe.models.qwen35.gate_moe",
+                    "enginetailor.models.qwen35.gate_moe",
                     "--fp8-baseline-attr=checkpoint_native_block_fp8",
                     "--negative-control",
                 ],
@@ -491,7 +491,7 @@ class ExportEngineTests(unittest.TestCase):
                     "gate_argv": [
                         "python",
                         "-m",
-                        "omoe.models.qwen35.gate_moe",
+                        "enginetailor.models.qwen35.gate_moe",
                         "--fp8-baseline-attr=checkpoint_native_block_fp8",
                     ]
                 },
@@ -546,10 +546,10 @@ class ExportEngineTests(unittest.TestCase):
             manifest = verify_bundle(bundle)
             sources = set(manifest["profile_descriptor"]["source_files"])
             self.assertEqual(manifest["schema_version"], 1)
-            self.assertNotIn("omoe/engine_plan.py", sources)
-            self.assertNotIn("omoe/models/llama/plan.py", sources)
+            self.assertNotIn("enginetailor/engine_plan.py", sources)
+            self.assertNotIn("enginetailor/models/llama/plan.py", sources)
             self.assertFalse(
-                (bundle / "runtime" / "omoe" / "engine_plan.py").exists()
+                (bundle / "runtime" / "enginetailor" / "engine_plan.py").exists()
             )
 
     def test_tamper_is_detected(self):
@@ -563,7 +563,7 @@ class ExportEngineTests(unittest.TestCase):
                 validate_control=False,
                 import_check=False,
             )
-            (bundle / "runtime" / "omoe" / "models" / "llama" / "model.py").write_text("tampered\n")
+            (bundle / "runtime" / "enginetailor" / "models" / "llama" / "model.py").write_text("tampered\n")
 
             with self.assertRaisesRegex(ExportError, "size differs|hash differs"):
                 verify_bundle(bundle)
@@ -575,7 +575,7 @@ class ExportEngineTests(unittest.TestCase):
             receipt_path = self._receipt(spec_path)
             receipt = json.loads(receipt_path.read_text())
             receipt["checks"]["api_smoke"]["argv"][3] = (
-                "from omoe.serve_openai import Engine\n"
+                "from enginetailor.serve_openai import Engine\n"
                 "Engine.from_plan(None,model_dir='/models/model')\n"
             )
             receipt_path.write_bytes(canonical_json_bytes(receipt))
@@ -682,12 +682,12 @@ class ExportEngineTests(unittest.TestCase):
         minimal = profile("qwen3-bf16-c16")
 
         for selected in (llama, qwen, minimal):
-            self.assertIn("omoe/engine_plan.py", selected.source_files)
-        self.assertIn("omoe/models/llama/plan.py", llama.source_files)
-        self.assertNotIn("omoe/models/qwen3/plan.py", llama.source_files)
+            self.assertIn("enginetailor/engine_plan.py", selected.source_files)
+        self.assertIn("enginetailor/models/llama/plan.py", llama.source_files)
+        self.assertNotIn("enginetailor/models/qwen3/plan.py", llama.source_files)
         for selected in (qwen, minimal):
-            self.assertIn("omoe/models/qwen3/plan.py", selected.source_files)
-            self.assertNotIn("omoe/models/llama/plan.py", selected.source_files)
+            self.assertIn("enginetailor/models/qwen3/plan.py", selected.source_files)
+            self.assertNotIn("enginetailor/models/llama/plan.py", selected.source_files)
         self.assertNotIn("sglang", llama.observed_distributions)
         self.assertNotIn("sglang-kernel", llama.observed_distributions)
         self.assertIn("sglang", qwen.observed_distributions)
@@ -695,7 +695,7 @@ class ExportEngineTests(unittest.TestCase):
         self.assertNotIn("sglang", minimal.observed_distributions)
         self.assertIn("sglang-kernel", minimal.observed_distributions)
         self.assertIn("apache-tvm-ffi", minimal.required_distributions)
-        self.assertIn("omoe/backends/sgl_jit_runtime.py", minimal.source_files)
+        self.assertIn("enginetailor/backends/sgl_jit_runtime.py", minimal.source_files)
         self.assertIn(
             "nvidia-cutlass-dsl-libs-cu13",
             llama.observed_distributions,
@@ -715,22 +715,22 @@ class ExportEngineTests(unittest.TestCase):
             if path.suffix == ".py":
                 selectors.update(
                     re.findall(
-                        r"(?:ANE|OMOE)_[A-Z0-9_]+",
+                        r"ENGINETAILOR_[A-Z0-9_]+",
                         path.read_text(),
                     )
                 )
 
         non_policy_inputs = {
-            "ANE_MODEL_DIR",
-            "ANE_WORKER",
+            "ENGINETAILOR_MODEL_DIR",
+            "ENGINETAILOR_WORKER",
             # Shared backend documentation for another model family; Qwen3
             # never dispatches this selector.
-            "ANE_QWEN35_DECODE_GEMM_BACKEND",
+            "ENGINETAILOR_QWEN35_DECODE_GEMM_BACKEND",
             # C++ compile-time macro names in the vendored DeepGEMM patch,
             # not process-environment selectors.
-            "OMOE_SWIGLU_IMPL",
-            "OMOE_SWIGLU_N",
-            "OMOE_SWIGLU_N0",
+            "ENGINETAILOR_SWIGLU_IMPL",
+            "ENGINETAILOR_SWIGLU_N",
+            "ENGINETAILOR_SWIGLU_N0",
         }
         self.assertEqual(
             sorted(selectors - RUNTIME_OPTION_NAMES - non_policy_inputs),
@@ -755,8 +755,8 @@ class ExportEngineTests(unittest.TestCase):
     def test_source_swiglu_dependencies_are_conditional_roots(self):
         selected = profile("llama")
 
-        disabled = _active_observed_distributions(selected, {"ANE_BP_SRC_SWIGLU": "0"})
-        enabled = _active_observed_distributions(selected, {"ANE_BP_SRC_SWIGLU": "1"})
+        disabled = _active_observed_distributions(selected, {"ENGINETAILOR_BP_SRC_SWIGLU": "0"})
+        enabled = _active_observed_distributions(selected, {"ENGINETAILOR_BP_SRC_SWIGLU": "1"})
 
         self.assertNotIn("sgl-deep-gemm", disabled)
         self.assertTrue(set(selected.source_swiglu_distributions) <= set(enabled))
@@ -810,8 +810,8 @@ class ExportEngineTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             cache = Path(td) / "cache"
             environment = {
-                "HOME": "/proc/ane-home",
-                "OMOE_CACHE_DIR": str(cache),
+                "HOME": "/proc/enginetailor-home",
+                "ENGINETAILOR_CACHE_DIR": str(cache),
             }
 
             _apply_external_cache_environment(environment)
@@ -845,8 +845,8 @@ class ExportEngineTests(unittest.TestCase):
             root = Path(td)
             _repo, _run, spec_path = self._spec(root)
             text = spec_path.read_text().replace(
-                'ANE_BP_SRC_SWIGLU = "0"',
-                'ANE_BP_SRC_SWIGLU = "false"',
+                'ENGINETAILOR_BP_SRC_SWIGLU = "0"',
+                'ENGINETAILOR_BP_SRC_SWIGLU = "false"',
                 1,
             )
             spec_path.write_text(text)
@@ -860,7 +860,7 @@ class ExportEngineTests(unittest.TestCase):
             repo, _run = self._repo(root)
             commit = resolve_commit(repo, "main")
             verify_tracked_checkout(repo, commit)
-            (repo / "omoe" / "models" / "llama" / "model.py").write_text("mutated\n")
+            (repo / "enginetailor" / "models" / "llama" / "model.py").write_text("mutated\n")
 
             with self.assertRaisesRegex(
                 GitSourceError,

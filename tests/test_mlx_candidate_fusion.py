@@ -12,8 +12,8 @@ from types import SimpleNamespace
 
 import pytest
 
-import omoe.models.mlx.candidate_fusion as fusion
-from omoe.models.mlx.runner import (
+import enginetailor.models.mlx.candidate_fusion as fusion
+from enginetailor.models.mlx.runner import (
     EXTERNAL_MLX_CANDIDATE_MODULES,
     ROPE_TABLE_ROW_GRANULARITY,
     _cached_table_rope,
@@ -55,7 +55,7 @@ class _RecordingRunner:
 def test_candidate_variant_matches_registry():
     assert fusion.CANDIDATE_VARIANT == "fusion"
     assert EXTERNAL_MLX_CANDIDATE_MODULES[fusion.CANDIDATE_VARIANT] == (
-        "omoe.models.mlx.candidate_fusion"
+        "enginetailor.models.mlx.candidate_fusion"
     )
 
 
@@ -90,15 +90,15 @@ def test_cleanup_drops_only_the_memo_caches():
 
     rope = fusion._rope_instances(model)[0]
     norm = fusion._norm_instances(model)[0]
-    rope._omoe_rope_tables = ("sentinel",)
-    norm._omoe_norm_weight_fp32 = "sentinel"
+    rope._enginetailor_rope_tables = ("sentinel",)
+    norm._enginetailor_norm_weight_fp32 = "sentinel"
     rope.keep = 1
     norm.keep = 1
 
     cleanup()
 
-    assert not hasattr(rope, "_omoe_rope_tables")
-    assert not hasattr(norm, "_omoe_norm_weight_fp32")
+    assert not hasattr(rope, "_enginetailor_rope_tables")
+    assert not hasattr(norm, "_enginetailor_norm_weight_fp32")
     # cleanup restores nothing else; unrelated attributes survive.
     assert rope.keep == 1 and norm.keep == 1
     # idempotent: a second cleanup on already-clean instances does not raise.
@@ -119,7 +119,7 @@ def test_memoized_seams_are_bit_identical_to_the_oracle():
     """
 
     mx = pytest.importorskip("mlx.core")
-    from omoe.models.mlx.runner import _oracle_ordered_rmsnorm, _oracle_ordered_rope
+    from enginetailor.models.mlx.runner import _oracle_ordered_rmsnorm, _oracle_ordered_rope
 
     dims = 128
     oracle_rope = SimpleNamespace(dims=dims, base=1_000_000.0, scale=1.0)

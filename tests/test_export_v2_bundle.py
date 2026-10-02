@@ -8,15 +8,15 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from omoe.artifacts import CompilerSpecializationManifest
-from omoe.engine_plan import (
+from enginetailor.artifacts import CompilerSpecializationManifest
+from enginetailor.engine_plan import (
     CapabilitySnapshot,
     ExecutionPlan,
-    LegacyOptions,
+    RuntimeOptions,
     TargetSpec,
     compile_execution_plan,
 )
-from omoe.runtime.abi import CURRENT_RUNTIME_ABI
+from enginetailor.runtime.abi import CURRENT_RUNTIME_ABI
 from orchestrate.exporter.builder import (
     _LAUNCHER,
     _launcher_v1_legacy_variant,
@@ -54,11 +54,11 @@ from tests.test_compiler_specialization import _manifest as _compiler_manifest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 QWEN_TASK = export_fixture.TASK.replace(
-    "gate_module: omoe.models.llama.gate",
-    "gate_module: omoe.models.qwen3.gate",
+    "gate_module: enginetailor.models.llama.gate",
+    "gate_module: enginetailor.models.qwen3.gate",
 ).replace(
-    'gate_command: "python -m omoe.models.llama.gate 128"',
-    'gate_command: "python -m omoe.models.qwen3.gate 128"',
+    'gate_command: "python -m enginetailor.models.llama.gate 128"',
+    'gate_command: "python -m enginetailor.models.qwen3.gate 128"',
 )
 
 
@@ -144,41 +144,41 @@ def _make_v2_bundle(
     # The fixture repository must exercise the real plan parser used by an
     # exported runtime. Other profile files can remain inert source fixtures.
     for relative in (
-        "omoe/engine_plan.py",
-        "omoe/models/qwen3/plan.py",
-        "omoe/plugin_sdk.py",
-        "omoe/runtime/__init__.py",
-        "omoe/runtime/abi.py",
-        "omoe/runtime/contracts.py",
-        "omoe/runtime/flashinfer_paged.py",
-        "omoe/runtime/generation.py",
-        "omoe/runtime/host.py",
-        "omoe/runtime/model_registry.py",
-        "omoe/runtime/observability.py",
-        "omoe/runtime/paged_attention.py",
-        "omoe/runtime/paged_kv.py",
-        "omoe/runtime/paged_scheduler.py",
-        "omoe/runtime/providers.py",
-        "omoe/runtime/requests.py",
-        "omoe/runtime/scheduler.py",
-        "omoe/runtime/admission.py",
-        "omoe/runtime/service_control.py",
-        "omoe/runtime/structured_output.py",
-        "omoe/runtime/torch_paged_kv.py",
-        "omoe/artifacts/__init__.py",
-        "omoe/artifacts/capsule.py",
-        "omoe/artifacts/catalog.py",
-        "omoe/artifacts/catalog_http.py",
-        "omoe/versioned_snapshot_http.py",
-        "omoe/artifacts/compiler_specialization.py",
-        "omoe/artifacts/plugin_package.py",
-        "omoe/artifacts/plan_envelope.py",
-        "omoe/artifacts/supply_chain.py",
+        "enginetailor/engine_plan.py",
+        "enginetailor/models/qwen3/plan.py",
+        "enginetailor/plugin_sdk.py",
+        "enginetailor/runtime/__init__.py",
+        "enginetailor/runtime/abi.py",
+        "enginetailor/runtime/contracts.py",
+        "enginetailor/runtime/flashinfer_paged.py",
+        "enginetailor/runtime/generation.py",
+        "enginetailor/runtime/host.py",
+        "enginetailor/runtime/model_registry.py",
+        "enginetailor/runtime/observability.py",
+        "enginetailor/runtime/paged_attention.py",
+        "enginetailor/runtime/paged_kv.py",
+        "enginetailor/runtime/paged_scheduler.py",
+        "enginetailor/runtime/providers.py",
+        "enginetailor/runtime/requests.py",
+        "enginetailor/runtime/scheduler.py",
+        "enginetailor/runtime/admission.py",
+        "enginetailor/runtime/service_control.py",
+        "enginetailor/runtime/structured_output.py",
+        "enginetailor/runtime/torch_paged_kv.py",
+        "enginetailor/artifacts/__init__.py",
+        "enginetailor/artifacts/capsule.py",
+        "enginetailor/artifacts/catalog.py",
+        "enginetailor/artifacts/catalog_http.py",
+        "enginetailor/versioned_snapshot_http.py",
+        "enginetailor/artifacts/compiler_specialization.py",
+        "enginetailor/artifacts/plugin_package.py",
+        "enginetailor/artifacts/plan_envelope.py",
+        "enginetailor/artifacts/supply_chain.py",
     ):
         (repo / relative).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(REPO_ROOT / relative, repo / relative)
-    (repo / "omoe" / "models" / "qwen3" / "gate.py").write_text("print('GATE PASS — fixture')\n")
-    helper._git(repo, "add", "omoe")
+    (repo / "enginetailor" / "models" / "qwen3" / "gate.py").write_text("print('GATE PASS — fixture')\n")
+    helper._git(repo, "add", "enginetailor")
     helper._git(repo, "commit", "-m", "real execution plan parser")
 
     task = run / "TASK.md"
@@ -186,7 +186,7 @@ def _make_v2_bundle(
     compiled = compile_task_contract(task, strict=True, repo_root=repo)
     (run / ".task-contract.json").write_bytes(canonical_json_bytes(compiled))
 
-    options = LegacyOptions.from_dict({"ANE_BP_SRC_SWIGLU": "0"})
+    options = RuntimeOptions.from_dict({"ENGINETAILOR_BP_SRC_SWIGLU": "0"})
     target = TargetSpec(
         model="Fixture-1B",
         hardware="Fixture GPU sm_100",
@@ -305,40 +305,40 @@ def _make_v3_llama_bundle(root: Path) -> tuple[Path, ExecutionPlan]:
     helper = _helper()
     repo, run = helper._repo(root, profile_name="llama")
     for relative in (
-        "omoe/engine_plan.py",
-        "omoe/models/llama/plan.py",
-        "omoe/plugin_sdk.py",
-        "omoe/runtime/__init__.py",
-        "omoe/runtime/abi.py",
-        "omoe/runtime/contracts.py",
-        "omoe/runtime/flashinfer_paged.py",
-        "omoe/runtime/generation.py",
-        "omoe/runtime/host.py",
-        "omoe/runtime/model_registry.py",
-        "omoe/runtime/observability.py",
-        "omoe/runtime/paged_attention.py",
-        "omoe/runtime/paged_kv.py",
-        "omoe/runtime/paged_scheduler.py",
-        "omoe/runtime/providers.py",
-        "omoe/runtime/requests.py",
-        "omoe/runtime/scheduler.py",
-        "omoe/runtime/admission.py",
-        "omoe/runtime/service_control.py",
-        "omoe/runtime/structured_output.py",
-        "omoe/runtime/torch_paged_kv.py",
-        "omoe/artifacts/__init__.py",
-        "omoe/artifacts/capsule.py",
-        "omoe/artifacts/catalog.py",
-        "omoe/artifacts/catalog_http.py",
-        "omoe/versioned_snapshot_http.py",
-        "omoe/artifacts/compiler_specialization.py",
-        "omoe/artifacts/plugin_package.py",
-        "omoe/artifacts/plan_envelope.py",
-        "omoe/artifacts/supply_chain.py",
+        "enginetailor/engine_plan.py",
+        "enginetailor/models/llama/plan.py",
+        "enginetailor/plugin_sdk.py",
+        "enginetailor/runtime/__init__.py",
+        "enginetailor/runtime/abi.py",
+        "enginetailor/runtime/contracts.py",
+        "enginetailor/runtime/flashinfer_paged.py",
+        "enginetailor/runtime/generation.py",
+        "enginetailor/runtime/host.py",
+        "enginetailor/runtime/model_registry.py",
+        "enginetailor/runtime/observability.py",
+        "enginetailor/runtime/paged_attention.py",
+        "enginetailor/runtime/paged_kv.py",
+        "enginetailor/runtime/paged_scheduler.py",
+        "enginetailor/runtime/providers.py",
+        "enginetailor/runtime/requests.py",
+        "enginetailor/runtime/scheduler.py",
+        "enginetailor/runtime/admission.py",
+        "enginetailor/runtime/service_control.py",
+        "enginetailor/runtime/structured_output.py",
+        "enginetailor/runtime/torch_paged_kv.py",
+        "enginetailor/artifacts/__init__.py",
+        "enginetailor/artifacts/capsule.py",
+        "enginetailor/artifacts/catalog.py",
+        "enginetailor/artifacts/catalog_http.py",
+        "enginetailor/versioned_snapshot_http.py",
+        "enginetailor/artifacts/compiler_specialization.py",
+        "enginetailor/artifacts/plugin_package.py",
+        "enginetailor/artifacts/plan_envelope.py",
+        "enginetailor/artifacts/supply_chain.py",
     ):
         (repo / relative).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(REPO_ROOT / relative, repo / relative)
-    helper._git(repo, "add", "omoe")
+    helper._git(repo, "add", "enginetailor")
     helper._git(repo, "commit", "-m", "plan-aware Llama runtime")
 
     target = TargetSpec(
@@ -363,10 +363,10 @@ def _make_v3_llama_bundle(root: Path) -> tuple[Path, ExecutionPlan]:
     plan = compile_execution_plan(
         target,
         capabilities,
-        options=LegacyOptions.from_dict(
+        options=RuntimeOptions.from_dict(
             {
-                "ANE_BP_SRC_SWIGLU": "0",
-                "ANE_LLAMA_DECODE_GEMM_FP8": "0",
+                "ENGINETAILOR_BP_SRC_SWIGLU": "0",
+                "ENGINETAILOR_LLAMA_DECODE_GEMM_FP8": "0",
             }
         ),
     )
@@ -587,11 +587,11 @@ def test_rehashed_v2_dead_code_plan_smoke_is_rejected(tmp_path: Path) -> None:
     receipt_path = bundle / "verification" / "receipt.json"
     receipt = json.loads(receipt_path.read_text())
     receipt["checks"]["api_smoke"]["argv"][3] = (
-        "from omoe.serve_openai import Engine\n"
-        "engine=Engine.from_legacy_environment("
+        "from enginetailor.serve_openai import Engine\n"
+        "engine=Engine.from_runtime_environment("
         "'qwen3','/models/model',256,4)\n"
         "if False:\n"
-        " from omoe.engine_plan import ExecutionPlan\n"
+        " from enginetailor.engine_plan import ExecutionPlan\n"
         " ExecutionPlan.from_json_bytes(open('execution-plan.json','rb').read())\n"
         " Engine.from_plan(None,model_dir='/models/model')\n"
     )
@@ -613,13 +613,13 @@ def test_rehashed_v2_unplanned_source_selector_is_rejected(
     bundle, _plan = _make_v2_bundle(tmp_path)
     from orchestrate.exporter.verifier import verify_bundle
 
-    model = bundle / "runtime" / "omoe" / "models" / "qwen3" / "model.py"
+    model = bundle / "runtime" / "enginetailor" / "models" / "qwen3" / "model.py"
     model.write_text(
         model.read_text()
-        + "\nimport os\nUNPLANNED = os.environ.get('ANE_NEW_UNPLANNED')\n"
+        + "\nimport os\nUNPLANNED = os.environ.get('ENGINETAILOR_NEW_UNPLANNED')\n"
     )
     manifest = json.loads((bundle / "manifest.json").read_text())
-    _refresh_manifest_file(bundle, manifest, "runtime/omoe/models/qwen3/model.py")
+    _refresh_manifest_file(bundle, manifest, "runtime/enginetailor/models/qwen3/model.py")
     _refresh_bundle_identity(bundle, manifest)
 
     with pytest.raises(ExportError, match="outside the execution-plan allowlist"):
@@ -632,7 +632,7 @@ def test_v3_runtime_abi_is_bound_everywhere_and_fails_closed(
     bundle, _plan = _make_v2_bundle(tmp_path)
     from orchestrate.exporter.verifier import verify_bundle
 
-    incompatible = {"name": "omoe.runtime", "major": 2, "minor": 0}
+    incompatible = {"name": "enginetailor.runtime", "major": 2, "minor": 0}
 
     contract_path = bundle / "export-contract.json"
     contract = json.loads(contract_path.read_text())
@@ -885,7 +885,7 @@ def test_concrete_oci_publish_binds_builder_digest_and_provenance(
         wheelhouse=wheelhouse,
         package_index_url="https://packages.example/simple",
         base_image="registry.example/cuda@sha256:" + "a" * 64,
-        image_reference="registry.example/omoe/fixture:release",
+        image_reference="registry.example/enginetailor/fixture:release",
         platform="linux/amd64",
         builder_executable=builder,
         key_id="release",
@@ -910,7 +910,7 @@ def test_concrete_oci_publish_binds_builder_digest_and_provenance(
             wheelhouse=wheelhouse,
             package_index_url="https://packages.example/simple",
             base_image="registry.example/cuda@sha256:" + "a" * 64,
-            image_reference="registry.example/omoe/fixture:release",
+            image_reference="registry.example/enginetailor/fixture:release",
             platform="linux/amd64",
             builder_executable=builder,
             key_id="release",
@@ -970,7 +970,7 @@ def test_oci_publish_faults_never_emit_a_signed_statement(
             wheelhouse=wheelhouse,
             package_index_url="https://packages.example/simple",
             base_image="registry.example/cuda@sha256:" + "a" * 64,
-            image_reference="registry.example/omoe/fixture:release",
+            image_reference="registry.example/enginetailor/fixture:release",
             platform="linux/amd64",
             builder_executable=builder,
             key_id="release",
@@ -1190,18 +1190,18 @@ def test_v2_launcher_template_is_generated_without_mutating_v1() -> None:
 
 def test_static_closure_rejects_missing_selected_model(tmp_path: Path) -> None:
     bundle = tmp_path / "bundle"
-    serve = bundle / "runtime" / "omoe" / "serve_openai.py"
+    serve = bundle / "runtime" / "enginetailor" / "serve_openai.py"
     serve.parent.mkdir(parents=True)
     serve.write_text(
         "def load_model():\n"
         "    from .models.qwen3.model import Qwen3\n"
         "    return Qwen3\n"
     )
-    records = [{"path": "runtime/omoe/serve_openai.py"}]
+    records = [{"path": "runtime/enginetailor/serve_openai.py"}]
 
     with pytest.raises(
         ExportError,
-        match=r"omoe\.serve_openai -> omoe\.models\.qwen3\.model",
+        match=r"enginetailor\.serve_openai -> enginetailor\.models\.qwen3\.model",
     ):
         _verify_python_closure(bundle, records, profile("qwen3"))
 

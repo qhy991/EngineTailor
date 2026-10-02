@@ -6,7 +6,7 @@ import pytest
 
 torch = pytest.importorskip("torch")
 
-from omoe.runtime import TorchPagedKVStorage
+from enginetailor.runtime import TorchPagedKVStorage
 
 
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA is required")

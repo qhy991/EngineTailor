@@ -6,15 +6,15 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from omoe.artifacts import CapsuleCatalog, CapsuleStatus
-from omoe.control_plane import (
+from enginetailor.artifacts import CapsuleCatalog, CapsuleStatus
+from enginetailor.control_plane import (
     CatalogDeploymentController,
     CatalogDeploymentSupervisor,
     DeploymentControlError,
     DeploymentRequestGateway,
     DeploymentRole,
 )
-from omoe.runtime import (
+from enginetailor.runtime import (
     DeploymentPolicy,
     FinishReason,
     GenerationRequest,

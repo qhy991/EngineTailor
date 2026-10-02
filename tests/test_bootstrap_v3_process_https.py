@@ -16,8 +16,8 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 pytest.importorskip("uvicorn")
 
-from omoe.artifacts import CatalogSnapshot
-from omoe.control_plane import (
+from enginetailor.artifacts import CatalogSnapshot
+from enginetailor.control_plane import (
     DeploymentBootstrapManifest,
     DeploymentHealthConfig,
     DeploymentServiceConfig,
@@ -31,12 +31,12 @@ from omoe.control_plane import (
     UrllibReplicaGatewayTransport,
     UrllibReplicaMembershipTransport,
 )
-from omoe.inference_listener import (
+from enginetailor.inference_listener import (
     InferenceListenerManifest,
     InferencePrincipalFile,
     InferenceTenantPolicy,
 )
-from omoe.openai_gateway import OpenAIGatewayAlias
+from enginetailor.openai_gateway import OpenAIGatewayAlias
 from tests.test_replica_multiprocess_https import _TOKEN as _GATEWAY_TOKEN
 from tests.test_replica_multiprocess_https import (
     _free_port,
@@ -76,7 +76,7 @@ def _run_membership_authority(
     certificate: str,
     private_key: str,
 ) -> None:
-    from omoe.control_plane.replica_server import run_replica_membership_server
+    from enginetailor.control_plane.replica_server import run_replica_membership_server
 
     run_replica_membership_server(
         storage_root,
@@ -90,7 +90,7 @@ def _run_membership_authority(
 
 
 def _run_edge_bootstrap(manifest_path: str, inference_path: str) -> None:
-    from omoe.inference_listener import prepare_inference_listener
+    from enginetailor.inference_listener import prepare_inference_listener
     from orchestrate.deployment_bootstrap import (
         UvicornDeploymentHealthServer,
         UvicornDeploymentInferenceServer,
@@ -372,7 +372,7 @@ def test_bootstrap_v3_signal_and_private_ca_authority_restart_gate(tmp_path) -> 
         )
         assert operations_status == 200
         operations = json.loads(operations_body)
-        assert operations["kind"] == "omoe.deployment-operations"
+        assert operations["kind"] == "enginetailor.deployment-operations"
         assert operations["schema_version"] == 1
         assert operations["replica"]["convergence"]["lag"] == 0
         assert operations["slo_alerts"] == {
@@ -395,8 +395,8 @@ def test_bootstrap_v3_signal_and_private_ca_authority_restart_gate(tmp_path) -> 
             f"http://127.0.0.1:{health_port}/metrics"
         )
         assert metrics_status == 200
-        assert b"omoe_deployment_process_component_info" in metrics_body
-        assert b'omoe_deployment_slo_alert{objective="availability"} 0' in (
+        assert b"enginetailor_deployment_process_component_info" in metrics_body
+        assert b'enginetailor_deployment_slo_alert{objective="availability"} 0' in (
             metrics_body
         )
         _generate(inference_port, "before-scale-zero")

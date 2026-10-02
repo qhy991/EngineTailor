@@ -138,12 +138,12 @@ def _run(argv: list[str], *, env: dict[str, str] | None = None, capture: bool = 
 
 
 def _venv_python() -> Path:
-    raw = os.environ.get("ANE_VENV", "")
+    raw = os.environ.get("ENGINETAILOR_VENV", "")
     if not raw:
-        raise ReproductionError("set ANE_VENV to the prepared, pinned Python environment")
+        raise ReproductionError("set ENGINETAILOR_VENV to the prepared, pinned Python environment")
     python = Path(raw).expanduser().resolve() / "bin/python"
     if not python.is_file():
-        raise ReproductionError(f"ANE_VENV has no bin/python: {raw}")
+        raise ReproductionError(f"ENGINETAILOR_VENV has no bin/python: {raw}")
     return python
 
 
@@ -172,7 +172,7 @@ def preflight(target: Target, *, require_main: bool) -> Path:
             f"observed {hardware.get('device_name')}/{hardware.get('memory_size')} bytes"
         )
     gate_defaults = json.loads(_run([str(python), "-c", (
-        "import json; from omoe.models.mlx import runner as r; "
+        "import json; from enginetailor.models.mlx import runner as r; "
         "print(json.dumps({'model':r.DEFAULT_MODEL,'revision':r.DEFAULT_REVISION,"
         "'prompt_tokens':r.DEFAULT_PROMPT_TOKENS,'steps':r.DEFAULT_STEPS,"
         "'max_context':r.DEFAULT_MAX_CONTEXT}))"
@@ -278,9 +278,9 @@ def _wait_for_manager(target: Target, *, created_after_ms: int) -> None:
     """Prove the manager has a tracked goal before advertising a live campaign."""
     from orchestrate.codex_goal_state import goal_was_created
 
-    loop = f"ane-loop-{target.name.replace('.', '_')}"
-    manager = f"ane-mgr-{target.name.replace('.', '_')}"
-    supervisor = f"ane-sup-{target.name.replace('.', '_')}"
+    loop = f"enginetailor-loop-{target.name.replace('.', '_')}"
+    manager = f"enginetailor-mgr-{target.name.replace('.', '_')}"
+    supervisor = f"enginetailor-sup-{target.name.replace('.', '_')}"
     goal_file = _state_path(target).parent / ".manager-goal.txt"
     codex_home = Path(os.environ.get("CODEX_HOME", Path.home() / ".codex"))
     database = codex_home / "goals_1.sqlite"
@@ -312,15 +312,15 @@ def run_campaign(target: Target, *, offline: bool, detach: bool, interval: int) 
     model_path = resolve_model(target, python, offline=offline)
     env = dict(os.environ)
     env.update({
-        "ANE_MANAGER": "codex",
-        "ANE_CAMPAIGN_WORKER": "codex",
-        "ANE_MODEL_DIR": str(model_path),
-        "ANE_CAMPAIGN_GPUS": str(target.gpu_index),
-        "ANE_ACCELERATOR_LOCK": target.lock,
-        "ANE_VENV": str(python.parent.parent),
-        "ANE_PYTHON": str(python),
+        "ENGINETAILOR_MANAGER": "codex",
+        "ENGINETAILOR_CAMPAIGN_WORKER": "codex",
+        "ENGINETAILOR_MODEL_DIR": str(model_path),
+        "ENGINETAILOR_CAMPAIGN_GPUS": str(target.gpu_index),
+        "ENGINETAILOR_ACCELERATOR_LOCK": target.lock,
+        "ENGINETAILOR_VENV": str(python.parent.parent),
+        "ENGINETAILOR_PYTHON": str(python),
     })
-    _run([str(python), "-m", "omoe.smoke"], env=env)
+    _run([str(python), "-m", "enginetailor.smoke"], env=env)
     if not existing:
         _run(["bash", "scripts/make_base.sh"], env=env)
         # Reproduce an existing MLX target from exact trusted-main source.
@@ -337,7 +337,7 @@ def run_campaign(target: Target, *, offline: bool, detach: bool, interval: int) 
               "--max-wall-hours", str(target.budget["max_wall_hours"]),
               "--max-parallel-workers", str(target.budget["max_parallel_workers"])], env=env)
         _write_receipt(target)
-    loop = f"ane-loop-{target.name.replace('.', '_')}"
+    loop = f"enginetailor-loop-{target.name.replace('.', '_')}"
     prior_loop = _session_exists(loop)
     started_after_ms = 0 if prior_loop else time.time_ns() // 1_000_000 - 2000
     _run(["bash", "orchestrate/campaign/loop_start.sh", target.name], env=env)

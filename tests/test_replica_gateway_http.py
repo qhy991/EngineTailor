@@ -12,19 +12,19 @@ import pytest
 pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient
 
-from omoe.artifacts import CapsuleContractError
-from omoe.control_plane.replica_authority import ReplicaEndpointRecord
-from omoe.control_plane.replica_gateway_http import (
+from enginetailor.artifacts import CapsuleContractError
+from enginetailor.control_plane.replica_authority import ReplicaEndpointRecord
+from enginetailor.control_plane.replica_gateway_http import (
     RemoteReplicaEndpointResolver,
     RemoteReplicaGateway,
     RemoteReplicaGatewayError,
     ReplicaGatewayAsgiApplication,
 )
-from omoe.control_plane.replica_gateway_server import (
+from enginetailor.control_plane.replica_gateway_server import (
     read_replica_gateway_bearer_token_file,
     run_replica_gateway_server,
 )
-from omoe.runtime import FinishReason, GenerationRequest, OutputEvent
+from enginetailor.runtime import FinishReason, GenerationRequest, OutputEvent
 
 _TOKEN = "remote-replica-token-0123456789abcdef"
 
@@ -66,7 +66,7 @@ class _Gateway:
     def resolve(self, alias, routing_key):
         self.resolutions.append((alias, routing_key))
         if alias == "missing":
-            from omoe.control_plane.deployment import DeploymentControlError
+            from enginetailor.control_plane.deployment import DeploymentControlError
 
             raise DeploymentControlError("not found")
         return (alias, routing_key, len(self.resolutions))
@@ -178,7 +178,7 @@ def _route_response(token="a" * 43):
         200,
         _json(
             {
-                "kind": "omoe.replica-route",
+                "kind": "enginetailor.replica-route",
                 "route_token": token,
                 "schema_version": 1,
             }
@@ -249,7 +249,7 @@ def test_gateway_service_auth_canonical_bounds_expiry_and_capacity() -> None:
 
     resolve_body = {
         "alias": "chat",
-        "kind": "omoe.replica-route-resolution",
+        "kind": "enginetailor.replica-route-resolution",
         "routing_key_sha256": "1" * 64,
         "schema_version": 1,
     }
@@ -287,7 +287,7 @@ def test_gateway_service_auth_canonical_bounds_expiry_and_capacity() -> None:
     expired_token = first.json()["route_token"]
     generation_body = _json(
         {
-            "kind": "omoe.replica-generation",
+            "kind": "enginetailor.replica-generation",
             "request": _request().to_dict(),
             "route_token": expired_token,
             "schema_version": 1,
@@ -327,7 +327,7 @@ def test_remote_stream_rejects_malformed_events_and_cancels_owner() -> None:
             _json(
                 {
                     "cancelled": True,
-                    "kind": "omoe.replica-cancellation-result",
+                    "kind": "enginetailor.replica-cancellation-result",
                     "schema_version": 1,
                 }
             ),

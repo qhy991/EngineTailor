@@ -24,15 +24,15 @@ Qualified runtime publication remains separate from code organization.
 
 This plan applies to the EngineTailor open-source tree inspected at
 `8f99aac5d7f886cda2a33b5f6b53190b6e054de2` (release preparation, including the
-module-layout and export fixes). The reference design is OMOE
-[`glm52-min@fd2df81e1`](https://github.com/qhy991/OMOE/tree/fd2df81e1173ae18e95bd7b63b74a9f4b8091802).
+module-layout and export fixes). The reference design is ENGINETAILOR
+[`glm52-min@fd2df81e1` (archived)](ARCHIVE.md).
 No GPU correctness, determinism or speedup result was produced by this review.
 
 [docs/ARCHITECTURE.md](ARCHITECTURE.md) owns the organization policy. This file
 owns the migration sequence and outstanding obligations. The
 [Llama pilot design (中文)](LLAMA-TARGET-DESIGN.md) specifies the first target's
 interfaces, state invariants, compatibility bridge and timing semantics. The
-[source map](../omoe/models/README.md) owns navigation to current code.
+[source map](../enginetailor/models/README.md) owns navigation to current code.
 
 ## Findings that determine the plan
 
@@ -52,9 +52,9 @@ execution changes; shortening Python source alone does not establish a gain.
 
 ## Decisions
 
-1. **Keep one source tree.** Retain `omoe/models/<family>/`; add a target
+1. **Keep one source tree.** Retain `enginetailor/models/<family>/`; add a target
    subpackage only for a materially different execution path. Do not introduce
-   an `engines/` mirror or rename `omoe` during this migration.
+   an `engines/` mirror or rename `enginetailor` during this migration.
 2. **Keep the trusted oracle in place.** Extract candidate execution through
    the existing guarded Seam. Moving the reference is a separate infrastructure
    task, never a prerequisite for making the candidate readable.

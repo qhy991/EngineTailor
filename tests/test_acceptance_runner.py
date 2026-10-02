@@ -17,13 +17,13 @@ hardware: cpu
 workload: shape=128
 primary_metric: latency_ms
 metric_direction: lower
-benchmark_command: "python -m omoe.bench 128"
+benchmark_command: "python -m enginetailor.bench 128"
 benchmark_repeats: 1
 win_bar: ">=5% e2e"
 headroom_citation: runs/profile/test
 budget_limit: "1h / 1 candidate"
-gate_module: omoe.models.qwen3.gate
-gate_command: "GATE_TOKEN=contract python -m omoe.models.qwen3.gate 128"
+gate_module: enginetailor.models.qwen3.gate
+gate_command: "GATE_TOKEN=contract python -m enginetailor.models.qwen3.gate 128"
 precision: bf16
 fp8_baseline_attr:
 ---
@@ -31,11 +31,11 @@ test task
 """
 
 EMBEDDED_TASK = (
-    TASK.replace("gate_module: omoe.models.qwen3.gate", "gate_module: omoe.models.qwen35.gate_moe")
+    TASK.replace("gate_module: enginetailor.models.qwen3.gate", "gate_module: enginetailor.models.qwen35.gate_moe")
     .replace(
-        'gate_command: "GATE_TOKEN=contract python -m omoe.models.qwen3.gate 128"',
-        'gate_command: "GATE_TOKEN=contract ANE_PREFILL_GEMM=fp8 python -m '
-        'omoe.models.qwen35.gate_moe '
+        'gate_command: "GATE_TOKEN=contract python -m enginetailor.models.qwen3.gate 128"',
+        'gate_command: "GATE_TOKEN=contract ENGINETAILOR_PREFILL_GEMM=fp8 python -m '
+        'enginetailor.models.qwen35.gate_moe '
         '--fp8-baseline-attr=checkpoint_native_block_fp8"',
     )
     .replace("precision: bf16", "precision: fp8")
@@ -48,7 +48,7 @@ EMBEDDED_TASK = (
 
 class AcceptanceRunnerTests(unittest.TestCase):
     def _worktree(self, root: Path) -> tuple[Path, Path]:
-        package = root / "omoe"
+        package = root / "enginetailor"
         (package / "models" / "qwen3").mkdir(parents=True)
         (package / "__init__.py").write_text("")
         capture = root / "capture.json"
@@ -57,8 +57,8 @@ class AcceptanceRunnerTests(unittest.TestCase):
             "from pathlib import Path\n"
             f"Path({str(capture)!r}).write_text(json.dumps("
             "{'argv': sys.argv[1:], 'token': os.environ.get('GATE_TOKEN'), "
-            "'ambient_fp8': os.environ.get('ANE_PREFILL_GEMM'), "
-            "'campaign_gpus': os.environ.get('ANE_CAMPAIGN_GPUS')}))\n"
+            "'ambient_fp8': os.environ.get('ENGINETAILOR_PREFILL_GEMM'), "
+            "'campaign_gpus': os.environ.get('ENGINETAILOR_CAMPAIGN_GPUS')}))\n"
             "print('CONTROL PASS — test' if '--negative-control' in sys.argv "
             "else 'GATE PASS — test')\n"
         )
@@ -69,7 +69,7 @@ class AcceptanceRunnerTests(unittest.TestCase):
         return root, capture
 
     def _embedded_worktree(self, root: Path) -> tuple[Path, Path]:
-        package = root / "omoe"
+        package = root / "enginetailor"
         (package / "models" / "qwen35").mkdir(parents=True)
         (package / "models" / "qwen3").mkdir(parents=True)
         (package / "__init__.py").write_text("")
@@ -93,8 +93,8 @@ class AcceptanceRunnerTests(unittest.TestCase):
             rc = acceptance_runner.execute(
                 worktree,
                 environ={
-                    "ANE_CAMPAIGN_GPUS": "0",
-                    "ANE_PREFILL_GEMM": "fp8",
+                    "ENGINETAILOR_CAMPAIGN_GPUS": "0",
+                    "ENGINETAILOR_PREFILL_GEMM": "fp8",
                 },
             )
             payload = json.loads(capture.read_text())
@@ -122,13 +122,13 @@ class AcceptanceRunnerTests(unittest.TestCase):
         for variant in ("public", "fusion", "compile-seams"):
             with self.subTest(variant=variant), tempfile.TemporaryDirectory() as td:
                 worktree = Path(td)
-                gate = worktree / "omoe" / "models" / "mlx" / "gate.py"
+                gate = worktree / "enginetailor" / "models" / "mlx" / "gate.py"
                 gate.parent.mkdir(parents=True)
                 gate.write_text("", encoding="utf-8")
                 task = TASK.replace(
-                    "omoe.models.qwen3.gate 128",
-                    f"omoe.models.mlx.gate --candidate-variant={variant}",
-                ).replace("gate_module: omoe.models.qwen3.gate", "gate_module: omoe.models.mlx.gate")
+                    "enginetailor.models.qwen3.gate 128",
+                    f"enginetailor.models.mlx.gate --candidate-variant={variant}",
+                ).replace("gate_module: enginetailor.models.qwen3.gate", "gate_module: enginetailor.models.mlx.gate")
                 (worktree / "TASK.md").write_text(task, encoding="utf-8")
                 (worktree / ".task-contract.json").write_text(
                     json.dumps(compile_task_contract(worktree / "TASK.md", repo_root=worktree)),
@@ -140,7 +140,7 @@ class AcceptanceRunnerTests(unittest.TestCase):
                 )
                 self.assertEqual(
                     faithful,
-                    ["/pin/python", "-m", "omoe.models.mlx.gate", f"--candidate-variant={variant}"],
+                    ["/pin/python", "-m", "enginetailor.models.mlx.gate", f"--candidate-variant={variant}"],
                 )
                 self.assertEqual(control, [*faithful, "--negative-control"])
 
@@ -154,7 +154,7 @@ class AcceptanceRunnerTests(unittest.TestCase):
             )
             payload = json.loads(capture.read_text())
 
-        registered = capability("omoe.models.qwen35.gate_moe")
+        registered = capability("enginetailor.models.qwen35.gate_moe")
         self.assertEqual(rc, 0)
         self.assertEqual(
             payload["argv"],
@@ -168,7 +168,7 @@ class AcceptanceRunnerTests(unittest.TestCase):
             worktree, _ = self._embedded_worktree(Path(td))
             # The embedded contract's gate is the qwen35 one, so the wrong marker
             # has to be written there to be the marker the runner actually reads.
-            (worktree / "omoe" / "models" / "qwen35" / "gate_moe.py").write_text(
+            (worktree / "enginetailor" / "models" / "qwen35" / "gate_moe.py").write_text(
                 "print('CONTROL PASS — wrong embedded marker')\n"
             )
             rc = acceptance_runner.execute(
@@ -182,7 +182,7 @@ class AcceptanceRunnerTests(unittest.TestCase):
     def test_negative_control_accepts_colon_delimited_registered_verdict(self):
         with tempfile.TemporaryDirectory() as td:
             worktree, _ = self._worktree(Path(td))
-            (worktree / "omoe" / "models" / "qwen3" / "gate.py").write_text(
+            (worktree / "enginetailor" / "models" / "qwen3" / "gate.py").write_text(
                 "import sys\n"
                 "print('CONTROL PASS: convicted' if '--negative-control' "
                 "in sys.argv else 'GATE PASS: faithful')\n"
@@ -198,7 +198,7 @@ class AcceptanceRunnerTests(unittest.TestCase):
     def test_zero_exit_without_registered_verdict_fails(self):
         with tempfile.TemporaryDirectory() as td:
             worktree, _ = self._worktree(Path(td))
-            (worktree / "omoe" / "models" / "qwen3" / "gate.py").write_text("print('not a verdict')\n")
+            (worktree / "enginetailor" / "models" / "qwen3" / "gate.py").write_text("print('not a verdict')\n")
             rc = acceptance_runner.execute(worktree, environ={})
 
         self.assertEqual(rc, 1)
@@ -206,7 +206,7 @@ class AcceptanceRunnerTests(unittest.TestCase):
     def test_timeout_terminates_gate_process_group(self):
         with tempfile.TemporaryDirectory() as td:
             worktree, _ = self._worktree(Path(td))
-            (worktree / "omoe" / "models" / "qwen3" / "gate.py").write_text(
+            (worktree / "enginetailor" / "models" / "qwen3" / "gate.py").write_text(
                 "import time\n"
                 "time.sleep(10)\n"
                 "print('GATE PASS — too late')\n"

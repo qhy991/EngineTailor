@@ -7,7 +7,7 @@ hardware:    sm_100 (B200), cuDNN sdpa_sm80 legacy HMMA path; the mechanism is a
 regime:      attention whose SEQUENCE is far shorter than the selected kernel's tile (here q_len=32 in a 128-row tile), at any batch x heads count
 verdict:     ANTI
 effect:      A kernel sitting 10x off its DRAM-traffic floor looks like recoverable bandwidth and is not. Oasis-500M temporal SDPA measured 67.55 us/launch at 10.42x its memcpy floor with ncu reporting only 420 GB/s (6.7% of the 6.25 TB/s attainable line) -- but the cost is TILE QUANTIZATION x LOW OCCUPANCY, both properties of the selected kernel binary and neither reachable from the call site. sm__inst_executed_pipe_tensor.sum = 2,359,296 over 2304 CTAs = 1024 tensor instructions per CTA against a 64-instruction minimum for the real 32x32x64 QK^T + 32x64x32 PV at m16n8k16 = 16.0x wasted tensor math; launch__registers_per_thread = 255 (architectural max) forces 1 block/SM = 12.45% occupancy. 13 invocation-only variants were all torch.equal and NONE was faster (best 1.002x)
-evidence:    runs/oasis-outofgraph-ddim-region/evidence/{ncu-sdpa.json,sdpa-cells.json,sdpa-sweeps.json}; runs/oasis-tip-roofline-census/evidence/temporal-layout-probe.json; omoe.models.oasis.gate 200f GATE PASS rel-L2 0.000e+00
+evidence:    runs/oasis-outofgraph-ddim-region/evidence/{ncu-sdpa.json,sdpa-cells.json,sdpa-sweeps.json}; runs/oasis-tip-roofline-census/evidence/temporal-layout-probe.json; enginetailor.models.oasis.gate 200f GATE PASS rel-L2 0.000e+00
 source:      task/oasis-outofgraph-ddim-region
 date:        2026-08-02
 model-scope: any attention where the sequence dimension is much smaller than the kernel's tile -- diffusion denoisers over a short temporal window, B=1 decode, per-block cross-attention, sliding windows

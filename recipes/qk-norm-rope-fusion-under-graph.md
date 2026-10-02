@@ -7,10 +7,10 @@ hardware: sm_100 (B200)
 regime: decode, batch=1, short context, CUDA graph
 verdict: CONDITIONAL
 effect: kernels/tok 1137 -> 769 (-368) but gate only 2.80 -> 2.76 ms/tok (~1.01x); misses layer-megakernel win bar
-evidence: ANE_QK_BACKEND=sgl-fused gate top-1 127/128 = 99.2% PASS; count_launches -368 kernels/tok; RESULT.md for task/qwen3-4b-b200-layer-megakernel
+evidence: ENGINETAILOR_QK_BACKEND=sgl-fused gate top-1 127/128 = 99.2% PASS; count_launches -368 kernels/tok; RESULT.md for task/qwen3-4b-b200-layer-megakernel
 source: task/qwen3-4b-b200-layer-megakernel
 date: 2026-07-15
-transfer: qwen3-4b/b200/fair-distinct-decode-v2 (2026-07-16) — the SAME fusion, extended to the batched decode path (forward_static_batched, ANE_QK_BACKEND=sgl-fused), recovers ~0.28 ms/step at B=64: distinct B=64 short 3.636->3.360, long 6.365->6.077 (ms/step). The B=1 "marginal under graph" verdict FLIPS with batch — see body; qwen3-4b/b200/serve-two-graph-r2 (2026-07-28) HELD — after whole-admit graph capture, the entire remaining replay was only 3.430 ms/admit (<5% served-wall ceiling), so a separate qk-norm/RoPE deepening candidate was correctly rejected
+transfer: qwen3-4b/b200/fair-distinct-decode-v2 (2026-07-16) — the SAME fusion, extended to the batched decode path (forward_static_batched, ENGINETAILOR_QK_BACKEND=sgl-fused), recovers ~0.28 ms/step at B=64: distinct B=64 short 3.636->3.360, long 6.365->6.077 (ms/step). The B=1 "marginal under graph" verdict FLIPS with batch — see body; qwen3-4b/b200/serve-two-graph-r2 (2026-07-28) HELD — after whole-admit graph capture, the entire remaining replay was only 3.430 ms/admit (<5% served-wall ceiling), so a separate qk-norm/RoPE deepening candidate was correctly rejected
 model-scope: qwen3/gqa with q/k head RMSNorm before NeoX RoPE
 preconditions: SGL fused_qk_norm_rope available, QKV packed as q/k/v, graph path already using fused norm and fused q+k RoPE
 failure-modes: graph replay hides much of the launch gap; replacement kernel can increase GPU-busy time even while launch count falls
@@ -48,7 +48,7 @@ prompts, identical fast path inactive):
 | B | short 64:256 | long 2048:64 |
 |---|---|---|
 | default (separate norm+rope) | 3.636 | 6.365 |
-| `ANE_QK_BACKEND=sgl-fused` | 3.360 | 6.077 |
+| `ENGINETAILOR_QK_BACKEND=sgl-fused` | 3.360 | 6.077 |
 
 ~0.28 ms/step recovered at both contexts — the single largest lever in that
 task, and enough (stacked with `flashinfer-swiglu` + exact-length decode

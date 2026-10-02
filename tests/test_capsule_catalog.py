@@ -6,7 +6,7 @@ from dataclasses import replace
 
 import pytest
 
-from omoe.artifacts import (
+from enginetailor.artifacts import (
     CapsuleCatalog,
     CapsuleCatalogEntry,
     CapsuleContractError,
@@ -17,7 +17,7 @@ from omoe.artifacts import (
     HttpCatalogStorage,
     LocalCatalogStorage,
 )
-from omoe.runtime import CURRENT_RUNTIME_ABI
+from enginetailor.runtime import CURRENT_RUNTIME_ABI
 
 
 def _entry(name: str, status: CapsuleStatus = CapsuleStatus.CANDIDATE):

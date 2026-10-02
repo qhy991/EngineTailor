@@ -3,7 +3,7 @@
 The production tensors are hundreds of MiB, so these tests exercise the
 ``torch.library.triton_op`` fake/meta implementation.  No CUDA kernel is
 compiled or launched here.  Numerical and timing authority remains
-``python -m omoe.models.flux.gate_vae`` as required by ``TASK.md``.
+``python -m enginetailor.models.flux.gate_vae`` as required by ``TASK.md``.
 """
 
 from __future__ import annotations
@@ -29,8 +29,8 @@ if _ilu.find_spec("triton") is None:
 if _ilu.find_spec("cudnn") is None:
     raise _ut.SkipTest("FLUX up3 imports the accepted cuDNN mid block")
 
-from omoe.backends import flux_vae_up3 as backend
-from omoe.models.flux.model_vae import (
+from enginetailor.backends import flux_vae_up3 as backend
+from enginetailor.models.flux.model_vae import (
     FluxVAEDecoder,
     configure_runtime,
     scale_flux_latents_for_decode,
@@ -118,7 +118,7 @@ def test_backend_import_does_not_initialize_cuda() -> None:
     snippet = """
 import torch
 assert not torch.cuda.is_initialized()
-import omoe.backends.flux_vae_up3
+import enginetailor.backends.flux_vae_up3
 print(int(torch.cuda.is_initialized()))
 """
     proc = subprocess.run(
@@ -204,22 +204,22 @@ def test_all_signatures_run_through_fake_dispatch(
 
 @pytest.mark.parametrize("value", ["0", "false", "no", "off", " FALSE "])
 def test_up3_flag_has_explicit_false_spellings(monkeypatch, value: str) -> None:
-    monkeypatch.setenv("ANE_FLUX_VAE_UP3", value)
+    monkeypatch.setenv("ENGINETAILOR_FLUX_VAE_UP3", value)
     assert not backend.flux_vae_up3_enabled()
 
 
 @pytest.mark.parametrize("value", [None, "1", "true", "yes", "on", " TRUE "])
 def test_up3_flag_is_default_on(monkeypatch, value: str | None) -> None:
     if value is None:
-        monkeypatch.delenv("ANE_FLUX_VAE_UP3", raising=False)
+        monkeypatch.delenv("ENGINETAILOR_FLUX_VAE_UP3", raising=False)
     else:
-        monkeypatch.setenv("ANE_FLUX_VAE_UP3", value)
+        monkeypatch.setenv("ENGINETAILOR_FLUX_VAE_UP3", value)
     assert backend.flux_vae_up3_enabled()
 
 
 def test_up3_flag_rejects_unknown_values(monkeypatch) -> None:
-    monkeypatch.setenv("ANE_FLUX_VAE_UP3", "unknown")
-    with pytest.raises(ValueError, match="ANE_FLUX_VAE_UP3"):
+    monkeypatch.setenv("ENGINETAILOR_FLUX_VAE_UP3", "unknown")
+    with pytest.raises(ValueError, match="ENGINETAILOR_FLUX_VAE_UP3"):
         backend.flux_vae_up3_enabled()
 
 

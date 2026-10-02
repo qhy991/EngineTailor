@@ -8,7 +8,7 @@ from unittest import mock
 from scripts import probe_serve_path
 
 try:
-    from omoe.serve_openai import Engine
+    from enginetailor.serve_openai import Engine
 except ModuleNotFoundError as exc:
     if exc.name != "torch":
         raise
@@ -44,12 +44,12 @@ class ServePathMetricsTests(unittest.TestCase):
 
     def test_b1_mode_reports_graph_or_eager_from_runtime_switch(self):
         engine = _engine()
-        with mock.patch.dict(os.environ, {"ANE_LLAMA_DECODE": "graph"}):
+        with mock.patch.dict(os.environ, {"ENGINETAILOR_LLAMA_DECODE": "graph"}):
             self.assertEqual(
                 engine.path_metrics()["serve_path"],
                 "serialized_graph_decode",
             )
-        with mock.patch.dict(os.environ, {"ANE_LLAMA_DECODE": "eager"}):
+        with mock.patch.dict(os.environ, {"ENGINETAILOR_LLAMA_DECODE": "eager"}):
             self.assertEqual(
                 engine.path_metrics()["serve_path"],
                 "serialized_eager_decode",

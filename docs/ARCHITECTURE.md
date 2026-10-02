@@ -1,14 +1,14 @@
 # EngineTailor architecture: one complete engine per target
 
 EngineTailor maintains the method for building engines and a collection of
-readable, target-specific implementations. The Python namespace remains
-`omoe`. **A target's complete inference path is the unit of organization.**
+readable, target-specific implementations. The public Python namespace is
+`enginetailor`, with implementation files under `enginetailor/`. **A target's complete inference path is the unit of organization.**
 The method, verification tools, and reusable kernels are shared; the execution
 schedule belongs to the target.
 
 This is the organization policy for new work. The current tree is only partly
-aligned: `omoe/models/` groups model families and runtime adapters, not fully
-isolated targets. [The source map](../omoe/models/README.md) describes what exists;
+aligned: `enginetailor/models/` groups model families and runtime adapters, not fully
+isolated targets. [The source map](../enginetailor/models/README.md) describes what exists;
 [the migration plan](TARGET-ENGINE-MIGRATION.md) records the gaps and
 acceptance requirements. A proposed directory is not a qualified engine.
 
@@ -30,17 +30,17 @@ Three entities must stay distinct:
 
 | Entity | Responsibility | Canonical location |
 |---|---|---|
-| Model family | checkpoint semantics and trusted reference behavior | `omoe/models/<family>/` |
+| Model family | checkpoint semantics and trusted reference behavior | `enginetailor/models/<family>/` |
 | Target engine | selected compute path, state layout, and execution schedule | a bounded implementation in that family |
 | Optimization campaign | hypotheses, budget, tasks, verification, and history | `orchestrate/`, `campaigns/`, `tasks/`, `runs/` |
 
 `mlx`, `llamacpp`, `kimi`, and `omdepth` currently include adapters or gates.
-Their presence in `omoe/models/` does not establish a complete local engine.
+Their presence in `enginetailor/models/` does not establish a complete local engine.
 
 ## 2. What to learn from glm52-min
 
-The reference is OMOE's
-[`glm52-min` at fd2df81e1](https://github.com/qhy991/OMOE/tree/fd2df81e1173ae18e95bd7b63b74a9f4b8091802).
+The reference is ENGINETAILOR's
+[`glm52-min` at fd2df81e1 (archived)](ARCHIVE.md).
 It fixes GLM-5.2-FP8, B300 TP8, batch 1. The target and draft forwards each
 show their kernel order; weights, collectives, graph capture, and speculative
 generation have separate, concrete responsibilities.
@@ -66,19 +66,19 @@ Do not generalize GLM's TP8, batch size, sparse attention, or speculative loop
 to every target. Its CPU fake-model test checks the speculative algorithm; it
 does not replace real-model qualification. Its results report also records
 long-context nondeterminism and row-count-dependent numerical differences.
-The [pinned report](https://github.com/qhy991/OMOE/blob/fd2df81e1173ae18e95bd7b63b74a9f4b8091802/docs/RESULTS.md)
+The [archived report](ARCHIVE.md)
 is evidence for that experiment, not a guarantee for the open-source lanes.
 
 ## 3. Source organization
 
-Keep one repository and the existing `omoe.models` namespace. Do not create a
+Keep one repository and the existing `enginetailor.models` namespace. Do not create a
 parallel `engines/` tree containing copies of the same runtime, or move every
 historical path in one change.
 
 The following is an **illustrative destination**, not a runnable package today:
 
 ```text
-omoe/models/<family>/
+enginetailor/models/<family>/
   README.md                  current targets, limits, commands, evidence links
   model.py                   existing guarded oracle; retain during migration
   loader.py                  checkpoint loading, only if genuinely shared
@@ -135,13 +135,13 @@ model implementations. Computational primitives must not import model policy.
 
 | Existing zone | What belongs here | What does not |
 |---|---|---|
-| `omoe/harness.py`, family gates, `orchestrate/guard.py` | trusted checks and protocol enforcement | candidate-owned acceptance decisions |
-| `omoe/ops/` | references and bounded operator portfolios for exploration | mandatory per-call engine routing |
-| `omoe/backends/`, `omoe/kernels/`, `native/` | reusable library/ABI bindings and kernels with provenance | model-layer scheduling or a flag for each past experiment |
-| `omoe/engine_plan.py`, family `plan.py` | existing typed target and selection contracts | active request state or search policy |
-| `omoe/quantization/` | artifact, execution, quality and admission contracts across precision choices | treating a successful import or faster kernel as model-quality evidence |
-| `omoe/runtime/`, `omoe/serve_openai.py` | existing serving lifecycle and adapters | a prerequisite for every standalone target |
-| `omoe/artifacts/`, `omoe/control_plane/`, `orchestrate/exporter/` | qualification, packaging, deployment control | dependencies of a compute forward |
+| `enginetailor/harness.py`, family gates, `orchestrate/guard.py` | trusted checks and protocol enforcement | candidate-owned acceptance decisions |
+| `enginetailor/ops/` | references and bounded operator portfolios for exploration | mandatory per-call engine routing |
+| `enginetailor/backends/`, `enginetailor/kernels/`, `native/` | reusable library/ABI bindings and kernels with provenance | model-layer scheduling or a flag for each past experiment |
+| `enginetailor/engine_plan.py`, family `plan.py` | existing typed target and selection contracts | active request state or search policy |
+| `enginetailor/quantization/` | artifact, execution, quality and admission contracts across precision choices | treating a successful import or faster kernel as model-quality evidence |
+| `enginetailor/runtime/`, `enginetailor/serve_openai.py` | existing serving lifecycle and adapters | a prerequisite for every standalone target |
+| `enginetailor/artifacts/`, `enginetailor/control_plane/`, `orchestrate/exporter/` | qualification, packaging, deployment control | dependencies of a compute forward |
 | `orchestrate/` | one implementation of dispatch, verify, archive, integrate and publish | a model runtime dispatcher |
 | `runs/`, `EXPERIENCE.md`, `recipes/` | exact evidence, outcome chronology, transferable mechanisms | code imported by a running engine |
 
@@ -154,7 +154,7 @@ useful shared Module would duplicate substantial behavior.
 
 Existing cross-family imports are migration obligations, not patterns to copy.
 Llama's gates and benchmark now directly use the identical shared checkpoint
-reader, and standalone graph mechanics live in `omoe.backends.decode_graph`.
+reader, and standalone graph mechanics live in `enginetailor.backends.decode_graph`.
 The exporter and legacy consumers retain their own explicit compatibility
 closure. Do not replace real dependencies with empty wrappers and call the
 engines isolated.
@@ -168,7 +168,7 @@ For existing plan-aware lanes, preserve:
 The plan binds the selected implementation, precision, memory policy, and
 supported shape rules. Source implements those decisions. Loading must reject
 an incompatible plan; it must not silently reinterpret it using ambient
-`ANE_*` or `OMOE_*` settings. Legacy selectors are construction-time
+`ENGINETAILOR_*` or `ENGINETAILOR_*` settings. Legacy selectors are construction-time
 compatibility inputs with an explicit removal path, not a new policy channel.
 
 Standalone lanes without a plan adapter keep their existing strict task and
@@ -202,7 +202,7 @@ observability and deployment policy remain maintained once. The target keeps
 its compute schedule and graph policy. Extending the Host is a separate
 infrastructure change with cross-lane conformance checks.
 
-The [platform roadmap](OMOE-ENGINE-PLATFORM.md) remains applicable to
+The [platform roadmap](ENGINETAILOR-ENGINE-PLATFORM.md) remains applicable to
 serving and deployment infrastructure. It is not the entry curriculum or a
 required dependency for all target engines. Existing ABI and artifact readers
 remain compatibility obligations; this organization policy does not delete
@@ -232,7 +232,7 @@ export profiles and projection manifests together during source migration.
 
 The base projection now excludes model families by the current package layout
 and retains one complete Llama path. The exact lock includes method tooling,
-its tests and the reusable recipe library. `omoe.substrate` exercises the
+its tests and the reusable recipe library. `enginetailor.substrate` exercises the
 portable eager selection with seeded weights; it does not qualify a hardware
 target. See [the substrate guide](SUBSTRATE.md). Projection checks run inside
 the narrowed checkout before updating `base`; existing campaign pins stay fixed.

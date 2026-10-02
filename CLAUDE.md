@@ -4,11 +4,11 @@ Operating rules for agents in this repo live in **[AGENTS.md](AGENTS.md)**; the
 north-star design is in **[docs/PHILOSOPHY.md](docs/PHILOSOPHY.md)**. Read both before
 acting.
 
-TL;DR: this is **omoe** (*one model one engine*) — a substrate for building the
+TL;DR: this is **EngineTailor** (*one model one engine*) — a substrate for building the
 best engine for one specific `(model, hardware, workload)`. The reference oracle
 and harness are sacred — never edit their semantics. Verify the end-to-end gate
 (the task's registered target gate → GATE PASS; for Qwen3:
-`python -m omoe.models.qwen3.gate`, top-1 ≥98%, "Paris" probe, regression checks)
+`python -m enginetailor.models.qwen3.gate`, top-1 ≥98%, "Paris" probe, regression checks)
 before trusting any speedup — the op-level harness is only a fast filter. Optimizing = dispatch a worker subagent into a
 worktree (`orchestrate/spawn.sh`), watch it (`orchestrate/watch.sh`), verify,
 merge only verified wins, record the outcome in `EXPERIENCE.md`.

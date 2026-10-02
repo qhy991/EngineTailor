@@ -5,15 +5,15 @@ from dataclasses import dataclass
 
 import torch
 
-from omoe.artifacts import LocalCatalogStorage
-from omoe.engine_plan import (
+from enginetailor.artifacts import LocalCatalogStorage
+from enginetailor.engine_plan import (
     CapabilitySnapshot,
-    LegacyOptions,
+    RuntimeOptions,
     ParallelExecutionPlan,
     TargetSpec,
     compile_execution_plan,
 )
-from omoe.plugin_sdk import (
+from enginetailor.plugin_sdk import (
     ENGINE_PROVIDER_API,
     PLUGIN_SDK_VERSION,
     AdmissionContext,
@@ -32,7 +32,7 @@ from omoe.plugin_sdk import (
     check_trace_lifecycle_plugin,
     check_trace_sink_plugin,
 )
-from omoe.runtime import (
+from enginetailor.runtime import (
     CURRENT_RUNTIME_ABI,
     FinishReason,
     InMemoryTraceSink,
@@ -51,7 +51,7 @@ def test_public_sdk_descriptor_binds_runtime_abi() -> None:
     assert descriptor.sdk_version == PLUGIN_SDK_VERSION
     assert descriptor.runtime_abi == CURRENT_RUNTIME_ABI
     try:
-        PluginSDKDescriptor(sdk_version="omoe.plugin/2.0")
+        PluginSDKDescriptor(sdk_version="enginetailor.plugin/2.0")
     except PluginConformanceError as exc:
         assert "unsupported" in str(exc)
     else:
@@ -110,11 +110,11 @@ def test_model_and_auth_plugin_conformance_reports() -> None:
 def test_model_plan_plugin_conformance_round_trips_without_registration() -> None:
     @dataclass(frozen=True)
     class Plan:
-        options: LegacyOptions
+        options: RuntimeOptions
         kind: str = "fixture_sdk_plan"
 
         def to_dict(self):
-            return {"kind": self.kind, "legacy_options": self.options.to_dict()}
+            return {"kind": self.kind, "runtime_options": self.options.to_dict()}
 
     class Plugin:
         arch = "fixture_sdk_plan"
@@ -124,13 +124,13 @@ def test_model_plan_plugin_conformance_round_trips_without_registration() -> Non
             return Plan(options)
 
         def from_dict(self, value):
-            assert set(value) == {"kind", "legacy_options"}
-            return Plan(LegacyOptions.from_dict(value["legacy_options"]))
+            assert set(value) == {"kind", "runtime_options"}
+            return Plan(RuntimeOptions.from_dict(value["runtime_options"]))
 
     report = check_model_plan_plugin(
         Plugin(),
         capabilities=CapabilitySnapshot(device_kind="cuda"),
-        options=LegacyOptions.from_dict({}),
+        options=RuntimeOptions.from_dict({}),
         precision="fp8",
     )
     report.require()
@@ -141,7 +141,7 @@ def test_model_plan_plugin_conformance_round_trips_without_registration() -> Non
     failed = check_model_plan_plugin(
         Broken(),
         capabilities=CapabilitySnapshot(device_kind="cuda"),
-        options=LegacyOptions.from_dict({}),
+        options=RuntimeOptions.from_dict({}),
         precision="fp8",
     )
     assert not failed.passed and "kind differs" in failed.failures[0]
@@ -386,7 +386,7 @@ def test_target_bound_engine_provider_conformance() -> None:
     plan = compile_execution_plan(
         target,
         CapabilitySnapshot(device_kind="cuda"),
-        options=LegacyOptions(),
+        options=RuntimeOptions(),
         parallel=ParallelExecutionPlan(
             provider="sglang",
             world_size=2,

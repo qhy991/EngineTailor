@@ -189,7 +189,7 @@ class MergePolicyTests(unittest.TestCase):
     def test_path_overlap_detects_parent_and_exact_paths(self):
         self.assertTrue(merge._paths_overlap("runs/sample", "runs/sample/RESULT.md"))
         self.assertTrue(merge._paths_overlap("EXPERIENCE.md", "EXPERIENCE.md"))
-        self.assertFalse(merge._paths_overlap("docs/progress.jsonl", "omoe/model.py"))
+        self.assertFalse(merge._paths_overlap("docs/progress.jsonl", "enginetailor/model.py"))
 
     def test_manual_merge_refuses_legacy_unpinned_task(self):
         st = state.CampaignState("campaign")
@@ -243,7 +243,7 @@ class ManagerSessionTests(unittest.TestCase):
     def test_campaign_dots_are_normalized_for_tmux_targets(self):
         self.assertEqual(
             notify.manager_session("qwen3-0.6b-m1pro-mlx"),
-            "ane-mgr-qwen3-0_6b-m1pro-mlx",
+            "enginetailor-mgr-qwen3-0_6b-m1pro-mlx",
         )
 
 
@@ -261,7 +261,7 @@ metric_after: 106
 metric_direction: higher
 metric_level: L2
 cell: 4
-gate_module: omoe.models.qwen35.gate
+gate_module: enginetailor.models.qwen35.gate
 precision: fp8
 fp8_baseline_attr: use_fast_path
 summary: faster
@@ -280,7 +280,7 @@ TASK-DONE sample
         self.assertEqual(summary["metric_level"], "L2")
         self.assertEqual(summary["cell"], "4")
         self.assertEqual(summary["metric_delta"]["direction"], "higher")
-        self.assertEqual(summary["gate_module"], "omoe.models.qwen35.gate")
+        self.assertEqual(summary["gate_module"], "enginetailor.models.qwen35.gate")
         self.assertEqual(summary["precision"], "fp8")
         self.assertEqual(summary["fp8_baseline_attr"], "use_fast_path")
 
@@ -353,10 +353,10 @@ class GpuLeaseTests(unittest.TestCase):
 
 class GuardTests(unittest.TestCase):
     def test_stock_benchmark_and_profile_are_protected_infrastructure(self):
-        self.assertTrue(guard._is_whole_file_protected("omoe/bench_mlx_stock.py"))
-        self.assertTrue(guard._is_whole_file_protected("omoe/profile_mlx_stock.py"))
-        self.assertTrue(guard._is_whole_file_protected("omoe/pi05_gemma.py"))
-        self.assertFalse(guard._is_whole_file_protected("omoe/mlx_runtime.py"))
+        self.assertTrue(guard._is_whole_file_protected("enginetailor/bench_mlx_stock.py"))
+        self.assertTrue(guard._is_whole_file_protected("enginetailor/profile_mlx_stock.py"))
+        self.assertTrue(guard._is_whole_file_protected("enginetailor/pi05_gemma.py"))
+        self.assertFalse(guard._is_whole_file_protected("enginetailor/mlx_runtime.py"))
 
     def test_import_shadow_paths_are_whole_file_protected(self):
         self.assertTrue(guard._is_whole_file_protected("torch.py"))
@@ -409,8 +409,8 @@ class VerifyConfigTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             wt = Path(td)
             (wt / "TASK.md").write_text("---\nprecision: fp8\n---\n")
-            (wt / "omoe").mkdir()
-            (wt / "omoe" / "models" / "qwen3").mkdir(parents=True, exist_ok=True) or (wt / "omoe" / "models" / "qwen3" / "gate.py").write_text("")
+            (wt / "enginetailor").mkdir()
+            (wt / "enginetailor" / "models" / "qwen3").mkdir(parents=True, exist_ok=True) or (wt / "enginetailor" / "models" / "qwen3" / "gate.py").write_text("")
             with self.assertRaisesRegex(ValueError, "fp8_baseline_attr"):
                 verify_config.resolve(wt)
 
@@ -418,27 +418,27 @@ class VerifyConfigTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             wt = Path(td)
             (wt / "TASK.md").write_text(
-                "---\ngate_module: omoe.models.qwen35.gate\nprecision: bf16\n---\n"
+                "---\ngate_module: enginetailor.models.qwen35.gate\nprecision: bf16\n---\n"
             )
-            (wt / "omoe").mkdir()
-            (wt / "omoe" / "models" / "qwen35").mkdir(parents=True, exist_ok=True) or (wt / "omoe" / "models" / "qwen35" / "gate.py").write_text("")
+            (wt / "enginetailor").mkdir()
+            (wt / "enginetailor" / "models" / "qwen35").mkdir(parents=True, exist_ok=True) or (wt / "enginetailor" / "models" / "qwen35" / "gate.py").write_text("")
             config = verify_config.resolve(wt)
-            self.assertEqual(config["gate_module"], "omoe.models.qwen35.gate")
+            self.assertEqual(config["gate_module"], "enginetailor.models.qwen35.gate")
 
     def test_resolves_registered_mlx_gate(self):
         with tempfile.TemporaryDirectory() as td:
             wt = Path(td)
             (wt / "TASK.md").write_text(
-                "---\ngate_module: omoe.models.mlx.gate\n"
-                "gate_command: \"python -m omoe.models.mlx.gate\"\n"
+                "---\ngate_module: enginetailor.models.mlx.gate\n"
+                "gate_command: \"python -m enginetailor.models.mlx.gate\"\n"
                 "precision: bf16\n---\n"
             )
-            (wt / "omoe").mkdir()
-            (wt / "omoe" / "models" / "mlx").mkdir(parents=True, exist_ok=True) or (wt / "omoe" / "models" / "mlx" / "gate.py").write_text("")
+            (wt / "enginetailor").mkdir()
+            (wt / "enginetailor" / "models" / "mlx").mkdir(parents=True, exist_ok=True) or (wt / "enginetailor" / "models" / "mlx" / "gate.py").write_text("")
             config = verify_config.resolve(wt)
-            self.assertEqual(config["gate_module"], "omoe.models.mlx.gate")
+            self.assertEqual(config["gate_module"], "enginetailor.models.mlx.gate")
             self.assertEqual(
-                config["argv"], ["python", "-m", "omoe.models.mlx.gate"]
+                config["argv"], ["python", "-m", "enginetailor.models.mlx.gate"]
             )
 
 
@@ -448,22 +448,22 @@ class DispatchContractTests(unittest.TestCase):
         text = """---
 task_contract_version: 2
 change_class: protected_infrastructure
-source_change_paths: omoe/bench_mlx_stock.py
+source_change_paths: enginetailor/bench_mlx_stock.py
 integration_policy: owner_review
 model: Qwen3-0.6B
 hardware: Apple M1 Pro
 workload: batch=1 decode
 primary_metric: median_ms_per_token
 metric_direction: lower
-benchmark_command: "python -m omoe.models.mlx.bench_stock"
+benchmark_command: "python -m enginetailor.models.mlx.bench_stock"
 benchmark_repeats: 5
-guardrail_command: "python -m omoe.smoke"
+guardrail_command: "python -m enginetailor.smoke"
 noise_budget: "<=2%"
 win_bar: ">=5% e2e"
 headroom_citation: runs/profile/sample
 budget_limit: "2h / 2 candidates"
-gate_module: omoe.models.llama.gate
-gate_command: "python -m omoe.models.llama.gate 128"
+gate_module: enginetailor.models.llama.gate
+gate_command: "python -m enginetailor.models.llama.gate 128"
 precision: bf16
 fp8_baseline_attr:
 campaign_phase: correctness_baseline
@@ -505,7 +505,7 @@ direction_id: {direction_id}
 win_bar: '>=5% e2e'
 headroom_citation: runs/profile/sample
 budget_limit: 4h / 3 candidates
-gate_module: omoe.models.qwen3.gate
+gate_module: enginetailor.models.qwen3.gate
 precision: bf16
 ---
 task
@@ -700,10 +700,10 @@ task
                 mock.patch.dict(
                     dispatch.os.environ,
                     {
-                        "ANE_MODEL_DIR": "/models/dispatch",
-                        "ANE_MODEL_REPO": "/repos/dispatch",
-                        "ANE_TMPDIR": "/tmp/dispatch",
-                        "ANE_WALLX_ROOT": "/sources/wall-x",
+                        "ENGINETAILOR_MODEL_DIR": "/models/dispatch",
+                        "ENGINETAILOR_MODEL_REPO": "/repos/dispatch",
+                        "ENGINETAILOR_TMPDIR": "/tmp/dispatch",
+                        "ENGINETAILOR_WALLX_ROOT": "/sources/wall-x",
                     },
                     clear=True,
                 ),
@@ -738,13 +738,13 @@ task
             self.assertEqual(
                 task["verify_env"],
                 {
-                    "ANE_CAMPAIGN_GPUS": "3",
-                    "ANE_MODEL_DIR": "/models/dispatch",
-                    "ANE_MODEL_REPO": "/repos/dispatch",
-                    "ANE_PYTHON": dispatch.os.path.abspath(
+                    "ENGINETAILOR_CAMPAIGN_GPUS": "3",
+                    "ENGINETAILOR_MODEL_DIR": "/models/dispatch",
+                    "ENGINETAILOR_MODEL_REPO": "/repos/dispatch",
+                    "ENGINETAILOR_PYTHON": dispatch.os.path.abspath(
                         dispatch.os.sys.executable
                     ),
-                    "ANE_WALLX_ROOT": "/sources/wall-x",
+                    "ENGINETAILOR_WALLX_ROOT": "/sources/wall-x",
                     "CUDA_VISIBLE_DEVICES": "3",
                     "TMPDIR": "/tmp/dispatch",
                 },
@@ -753,7 +753,7 @@ task
 
 class SupervisorTests(unittest.TestCase):
     def test_finished_worker_session_stops_without_releasing_gpu_reservation(self):
-        task = {"session": "ane-sample", "gpu": 2}
+        task = {"session": "enginetailor-sample", "gpu": 2}
         completed = mock.Mock(returncode=0, stdout="", stderr="")
         with (
             mock.patch.object(
@@ -767,7 +767,7 @@ class SupervisorTests(unittest.TestCase):
         self.assertTrue(stopped)
         self.assertTrue(stopped_again)
         run.assert_called_once_with(
-            ["tmux", "kill-session", "-t", "ane-sample"],
+            ["tmux", "kill-session", "-t", "enginetailor-sample"],
             capture_output=True,
             text=True,
         )
@@ -776,7 +776,7 @@ class SupervisorTests(unittest.TestCase):
         self.assertIn("worker_stopped_utc", task)
 
     def test_failed_worker_session_kill_is_retried(self):
-        task = {"session": "ane-sample", "gpu": 2}
+        task = {"session": "enginetailor-sample", "gpu": 2}
         still_present = [
             mock.Mock(returncode=1, stdout="", stderr="kill failed"),
             mock.Mock(returncode=0, stdout="", stderr=""),
@@ -972,9 +972,9 @@ class SupervisorTests(unittest.TestCase):
             "gpu": 2,
             "candidate_commit": "a" * 40,
             "verify_env": {
-                "ANE_MODEL_DIR": "/models/pinned",
-                "ANE_MODEL_REPO": "/repos/pinned",
-                "ANE_WALLX_ROOT": "/sources/thor/wall-x",
+                "ENGINETAILOR_MODEL_DIR": "/models/pinned",
+                "ENGINETAILOR_MODEL_REPO": "/repos/pinned",
+                "ENGINETAILOR_WALLX_ROOT": "/sources/thor/wall-x",
                 "CUDA_VISIBLE_DEVICES": "2",
                 "TMPDIR": "/tmp/pinned",
             },
@@ -1006,9 +1006,9 @@ class SupervisorTests(unittest.TestCase):
                 supervisor.os,
                 "environ",
                 {
-                    "ANE_MODEL_DIR": "/models/ambient",
-                    "ANE_MODEL_REPO": "/repos/ambient",
-                    "ANE_WALLX_ROOT": "/mnt/stale/wall-x",
+                    "ENGINETAILOR_MODEL_DIR": "/models/ambient",
+                    "ENGINETAILOR_MODEL_REPO": "/repos/ambient",
+                    "ENGINETAILOR_WALLX_ROOT": "/mnt/stale/wall-x",
                     "CUDA_VISIBLE_DEVICES": "7",
                     "TMPDIR": "/tmp/ambient",
                 },
@@ -1020,12 +1020,12 @@ class SupervisorTests(unittest.TestCase):
             green, _ = supervisor.run_verify("sample", task)
 
         self.assertTrue(green)
-        self.assertEqual(run.call_args.kwargs["env"]["ANE_PYTHON"], supervisor.sys.executable)
+        self.assertEqual(run.call_args.kwargs["env"]["ENGINETAILOR_PYTHON"], supervisor.sys.executable)
         self.assertEqual(run.call_args.kwargs["env"]["CUDA_VISIBLE_DEVICES"], "2")
-        self.assertEqual(run.call_args.kwargs["env"]["ANE_MODEL_DIR"], "/models/pinned")
-        self.assertEqual(run.call_args.kwargs["env"]["ANE_MODEL_REPO"], "/repos/pinned")
+        self.assertEqual(run.call_args.kwargs["env"]["ENGINETAILOR_MODEL_DIR"], "/models/pinned")
+        self.assertEqual(run.call_args.kwargs["env"]["ENGINETAILOR_MODEL_REPO"], "/repos/pinned")
         self.assertEqual(
-            run.call_args.kwargs["env"]["ANE_WALLX_ROOT"],
+            run.call_args.kwargs["env"]["ENGINETAILOR_WALLX_ROOT"],
             "/sources/thor/wall-x",
         )
         self.assertEqual(run.call_args.kwargs["env"]["TMPDIR"], "/tmp/pinned")
@@ -1039,10 +1039,10 @@ class SupervisorTests(unittest.TestCase):
         task = {
             "gpu": 2,
             "candidate_commit": "a" * 40,
-            "accelerator_lock": "/tmp/ane-m1pro-metal.lock",
+            "accelerator_lock": "/tmp/enginetailor-m1pro-metal.lock",
             "verify_env": {
-                "ANE_MODEL_DIR": "/models/pinned",
-                "ANE_MODEL_REPO": "/repos/pinned",
+                "ENGINETAILOR_MODEL_DIR": "/models/pinned",
+                "ENGINETAILOR_MODEL_REPO": "/repos/pinned",
                 "CUDA_VISIBLE_DEVICES": "2",
                 "TMPDIR": "/tmp/pinned",
             },
@@ -1079,8 +1079,8 @@ class SupervisorTests(unittest.TestCase):
 
         self.assertTrue(green)
         self.assertEqual(
-            run.call_args.kwargs["env"]["ANE_ACCELERATOR_LOCK"],
-            "/tmp/ane-m1pro-metal.lock",
+            run.call_args.kwargs["env"]["ENGINETAILOR_ACCELERATOR_LOCK"],
+            "/tmp/enginetailor-m1pro-metal.lock",
         )
 
     def test_verify_rejects_candidate_movement_after_command(self):
@@ -1089,8 +1089,8 @@ class SupervisorTests(unittest.TestCase):
             "gpu": 2,
             "candidate_commit": "a" * 40,
             "verify_env": {
-                "ANE_MODEL_DIR": "/models/pinned",
-                "ANE_MODEL_REPO": "",
+                "ENGINETAILOR_MODEL_DIR": "/models/pinned",
+                "ENGINETAILOR_MODEL_REPO": "",
                 "CUDA_VISIBLE_DEVICES": "2",
             },
         }
@@ -1129,8 +1129,8 @@ class SupervisorTests(unittest.TestCase):
             "gpu": 2,
             "candidate_commit": "a" * 40,
             "verify_env": {
-                "ANE_MODEL_DIR": "/models/pinned",
-                "ANE_MODEL_REPO": "",
+                "ENGINETAILOR_MODEL_DIR": "/models/pinned",
+                "ENGINETAILOR_MODEL_REPO": "",
                 "CUDA_VISIBLE_DEVICES": "2",
             },
         }
@@ -1151,7 +1151,7 @@ class SupervisorTests(unittest.TestCase):
                 side_effect=[
                     (True, "clean"),
                     (True, "clean"),
-                    (False, "tracked/index change remains: omoe/model.py"),
+                    (False, "tracked/index change remains: enginetailor/model.py"),
                 ],
             ),
             mock.patch.object(
@@ -1171,8 +1171,8 @@ class SupervisorTests(unittest.TestCase):
             "gpu": 2,
             "candidate_commit": "a" * 40,
             "verify_env": {
-                "ANE_MODEL_DIR": "/models/pinned",
-                "ANE_MODEL_REPO": "",
+                "ENGINETAILOR_MODEL_DIR": "/models/pinned",
+                "ENGINETAILOR_MODEL_REPO": "",
                 "CUDA_VISIBLE_DEVICES": "2",
             },
         }
@@ -1217,8 +1217,8 @@ class SupervisorTests(unittest.TestCase):
                 "worktree": str(wt),
                 "dispatched_utc": st.created_utc,
                 "verify_env": {
-                    "ANE_MODEL_DIR": "/models/pinned",
-                    "ANE_MODEL_REPO": "",
+                    "ENGINETAILOR_MODEL_DIR": "/models/pinned",
+                    "ENGINETAILOR_MODEL_REPO": "",
                     "CUDA_VISIBLE_DEVICES": "1",
                 },
             }
@@ -1255,8 +1255,8 @@ class SupervisorTests(unittest.TestCase):
                 "worktree": str(wt),
                 "dispatched_utc": st.created_utc,
                 "verify_env": {
-                    "ANE_MODEL_DIR": "/models/pinned",
-                    "ANE_MODEL_REPO": "",
+                    "ENGINETAILOR_MODEL_DIR": "/models/pinned",
+                    "ENGINETAILOR_MODEL_REPO": "",
                     "CUDA_VISIBLE_DEVICES": "2",
                 },
             }
@@ -1297,8 +1297,8 @@ class SupervisorTests(unittest.TestCase):
                 "worktree": str(wt),
                 "dispatched_utc": st.created_utc,
                 "verify_env": {
-                    "ANE_MODEL_DIR": "/models/pinned",
-                    "ANE_MODEL_REPO": "",
+                    "ENGINETAILOR_MODEL_DIR": "/models/pinned",
+                    "ENGINETAILOR_MODEL_REPO": "",
                     "CUDA_VISIBLE_DEVICES": "2",
                 },
             }
@@ -1325,8 +1325,8 @@ class SupervisorTests(unittest.TestCase):
                 "worktree": str(wt),
                 "dispatched_utc": st.created_utc,
                 "verify_env": {
-                    "ANE_MODEL_DIR": "/models/pinned",
-                    "ANE_MODEL_REPO": "",
+                    "ENGINETAILOR_MODEL_DIR": "/models/pinned",
+                    "ENGINETAILOR_MODEL_REPO": "",
                     "CUDA_VISIBLE_DEVICES": "2",
                 },
             }
@@ -1516,20 +1516,20 @@ class WorkerModelEffortResolveTests(unittest.TestCase):
         w, m, e = dispatch.resolve_worker_model_effort("claude", environ={})
         self.assertEqual((w, m, e), ("claude", "claude-opus-4-8[1m]", "xhigh"))
 
-    def test_campaign_knobs_beat_ambient_ane_model(self):
+    def test_campaign_knobs_beat_ambient_enginetailor_model(self):
         env = {
-            "ANE_MODEL": "gpt-stale",
-            "ANE_REASONING_EFFORT": "low",
-            "ANE_CAMPAIGN_WORKER_MODEL": "gpt-5.6-sol",
-            "ANE_CAMPAIGN_WORKER_EFFORT": "ultra",
+            "ENGINETAILOR_MODEL": "gpt-stale",
+            "ENGINETAILOR_REASONING_EFFORT": "low",
+            "ENGINETAILOR_CAMPAIGN_WORKER_MODEL": "gpt-5.6-sol",
+            "ENGINETAILOR_CAMPAIGN_WORKER_EFFORT": "ultra",
         }
         w, m, e = dispatch.resolve_worker_model_effort("codex", environ=env)
         self.assertEqual((w, m, e), ("codex", "gpt-5.6-sol", "ultra"))
 
     def test_explicit_args_win(self):
         env = {
-            "ANE_CAMPAIGN_WORKER_MODEL": "gpt-5.6-sol",
-            "ANE_CAMPAIGN_WORKER_EFFORT": "ultra",
+            "ENGINETAILOR_CAMPAIGN_WORKER_MODEL": "gpt-5.6-sol",
+            "ENGINETAILOR_CAMPAIGN_WORKER_EFFORT": "ultra",
         }
         w, m, e = dispatch.resolve_worker_model_effort(
             "claude", model="claude-opus-4-8[1m]", effort="xhigh", environ=env

@@ -12,7 +12,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
-from omoe.artifacts import (
+from enginetailor.artifacts import (
     SignedSupplyChainStatement,
     SupplyChainError,
     SupplyChainProvenance,
@@ -21,7 +21,7 @@ from omoe.artifacts import (
     sign_supply_chain_statement,
     verify_supply_chain_statement,
 )
-from omoe.artifacts.plugin_package import (
+from enginetailor.artifacts.plugin_package import (
     PluginPackageError,
     PluginPackageManifest,
     SignedPluginPackageManifest,
@@ -42,15 +42,15 @@ if TYPE_CHECKING:
         Ed25519PublicKey,
     )
 
-    from omoe.plugin_sdk import EngineProviderBootstrap
-    from omoe.runtime import (
+    from enginetailor.plugin_sdk import EngineProviderBootstrap
+    from enginetailor.runtime import (
         DeploymentPolicy,
         HostedEngineInstance,
         LocalRuntimeHost,
         RuntimeABI,
         TraceSink,
     )
-    from omoe.runtime.host import CapsuleLoadSpec
+    from enginetailor.runtime.host import CapsuleLoadSpec
 
 
 def _read_regular_file(path: str | Path, *, label: str) -> bytes:
@@ -161,7 +161,7 @@ def materialize_capsule_wheelhouse(
         raise ExportError("wheelhouse output must not mutate the immutable Capsule")
     index = _package_index_url(index_url)
     requirements_bytes = requirements.read_bytes()
-    with tempfile.TemporaryDirectory(prefix="omoe-wheelhouse-lock-") as scratch:
+    with tempfile.TemporaryDirectory(prefix="enginetailor-wheelhouse-lock-") as scratch:
         frozen_requirements = Path(scratch) / requirements.name
         frozen_requirements.write_bytes(requirements_bytes)
         with atomic_directory(destination) as staging:
@@ -216,12 +216,12 @@ def _oci_release_dockerfile(provenance: SupplyChainProvenance) -> str:
     """Render the runnable image while retaining its signed release inputs."""
     return (
         f"FROM {provenance.base_image}\n"
-        "COPY wheelhouse /opt/omoe-release/wheelhouse\n"
-        "COPY capsule /opt/omoe-release/capsule\n"
-        "WORKDIR /opt/omoe-release/capsule/payload\n"
+        "COPY wheelhouse /opt/enginetailor-release/wheelhouse\n"
+        "COPY capsule /opt/enginetailor-release/capsule\n"
+        "WORKDIR /opt/enginetailor-release/capsule/payload\n"
         "RUN python -m pip --isolated install --no-index --no-deps "
-        "--find-links=/opt/omoe-release/wheelhouse "
-        "-r /opt/omoe-release/capsule/payload/locks/requirements-runtime.txt\n"
+        "--find-links=/opt/enginetailor-release/wheelhouse "
+        "-r /opt/enginetailor-release/capsule/payload/locks/requirements-runtime.txt\n"
         "ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1\n"
         'ENTRYPOINT ["python", "engine.py", "serve"]\n'
     )
@@ -269,7 +269,7 @@ def build_and_push_capsule_oci(
         raise ExportError(f"invalid OCI release provenance: {exc}") from exc
     builder = _regular_executable(builder_executable)
 
-    with tempfile.TemporaryDirectory(prefix="omoe-oci-build-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="enginetailor-oci-build-") as temporary:
         scratch = Path(temporary).resolve()
         context = scratch / "context"
         context.mkdir()
@@ -786,13 +786,13 @@ def resolve_signed_provider_capsule(
         trust_store=trust_store,
     )
     try:
-        from omoe.plugin_sdk import (
+        from enginetailor.plugin_sdk import (
             PluginConformanceError,
             discover_plugin_package,
             resolve_engine_provider_bootstrap,
         )
-        from omoe.runtime.contracts import RuntimeContractError
-        from omoe.runtime.providers import require_engine_provider_support
+        from enginetailor.runtime.contracts import RuntimeContractError
+        from enginetailor.runtime.providers import require_engine_provider_support
 
         discovered = discover_plugin_package(
             embedded_plugin,
@@ -844,7 +844,7 @@ def admit_signed_provider_capsule(
     independently re-verifies the Capsule statement and wheelhouse before that
     constructor can run. A failed load closes the newly created Host.
     """
-    from omoe.runtime import CURRENT_RUNTIME_ABI, LocalRuntimeHost
+    from enginetailor.runtime import CURRENT_RUNTIME_ABI, LocalRuntimeHost
 
     load_spec, bootstrap = resolve_signed_provider_capsule(
         capsule,

@@ -7,13 +7,13 @@ hardware:    sm_100 (B200), sm_103 (B300)
 regime:      decode, batched B=16, any context (metric = graph-decode ms/step, prefill excluded)
 verdict:     ANTI
 effect:      of six merged env-gated native C-ABI ops (add-RMSNorm A/B, q/k-norm, RoPE+KV-store, bare KV-store, SwiGLU), ONLY native-swiglu is baked into the decode graph; the other five fire only in batched prefill (measured graph-decode calls: swiglu 144, others 0). A qknorm+rope_store fuse removes a real 160 KB/layer q,k write+reread (rope_store is the hottest native op, 22.5% of the fragment) but has ~0% ceiling on the decode metric because neither op is on that path.
-evidence:    python -m omoe.tools.native_fragment --reachability (per-op regime-split call counts); gate 128 PASS all-native-OFF and all-native-ON, negative control convicts both; runs/qwen3-b200-native-partial-assembly-claude-r2
+evidence:    python -m enginetailor.tools.native_fragment --reachability (per-op regime-split call counts); gate 128 PASS all-native-OFF and all-native-ON, negative control convicts both; runs/qwen3-b200-native-partial-assembly-claude-r2
 source:      runs/qwen3-b200-native-partial-assembly-claude-r2 (task/qwen3-b200-native-partial-assembly-claude-r2)
 date:        2026-07-25
 model-scope: dense-transformer, gqa
 transfer:    sm_103/GLM-5.2 2026-08-03 HELD (W13 M16/M32 leaf WIN, but actual TP8/DP8/EP8 serving routed local M1/M2 and emitted zero candidate hits; diagnostic throughput 518.5175 -> 517.9349 tok/s was not candidate evidence), sm_100/flux1-vae-b200 RE-VERIFIED (matched the full 228-launch production trace to generated symbols and upstream decoder regions before nominating the seven reachable up3 GroupNorm/SiLU/residual chains; source availability alone was not treated as metric reachability)
 preconditions: native ops wired through a backend seam that only ONE regime calls (here forward_prefill_batched); a primary metric that excludes the reaching regime (graph-decode ms/step excludes prefill); a partial-fragment harness able to split per-op dispatch counts by regime (capture vs prefill)
-failure-modes: a set env flag is NOT execution — the megakernel prelude (ANE_BP_SGL_QK_FUSE=1) bypasses the native qknorm/rope_store seams even with the flags ON; native-swiglu's seam falls back to flashinfer SILENTLY (no AOT twin), visible only as a zero CALL_COUNT; CUDA-graph replay does not re-enter Python, so count dispatches during CAPTURE, not replay
+failure-modes: a set env flag is NOT execution — the megakernel prelude (ENGINETAILOR_BP_SGL_QK_FUSE=1) bypasses the native qknorm/rope_store seams even with the flags ON; native-swiglu's seam falls back to flashinfer SILENTLY (no AOT twin), visible only as a zero CALL_COUNT; CUDA-graph replay does not re-enter Python, so count dispatches during CAPTURE, not replay
 ---
 
 # Reachability, not flag state, gates an op-fusion's ceiling on a metric
@@ -28,7 +28,7 @@ no matter how expensive the op is standalone.
 
 ## Why it works (mechanism)
 
-A partial-fragment harness (`omoe/tools/native_fragment.py`) assembles the six
+A partial-fragment harness (`enginetailor/tools/native_fragment.py`) assembles the six
 merged torch-free native C-ABI ops on real B=16 decode-shaped rows and, with all
 flags ON, counts each op's dispatches during (a) graph-decode **capture** and
 (b) batched **prefill**. On current Qwen3-4B tip:
@@ -66,7 +66,7 @@ C-ABI ops never inherited that decode reachability.
 ## Gotchas
 
 - **Flag ≠ execution.** Prove with counts. The megakernel selector
-  (`ANE_BP_SGL_QK_FUSE`) and the mode selector (`ANE_BP_SGL_MODE`) decide whether
+  (`ENGINETAILOR_BP_SGL_QK_FUSE`) and the mode selector (`ENGINETAILOR_BP_SGL_MODE`) decide whether
   the separate native seams fire at all; only `mode=store` reaches bare kvstore,
   only `qk_fuse=0` reaches separate qknorm+rope_store.
 - **Priority shadowing.** With both add-RMSNorm A and B ON, A wins (seam checks A

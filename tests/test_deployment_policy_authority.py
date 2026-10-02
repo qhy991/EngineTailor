@@ -6,8 +6,8 @@ from urllib.parse import urlsplit
 
 import pytest
 
-from omoe.artifacts import CatalogSnapshot
-from omoe.control_plane import (
+from enginetailor.artifacts import CatalogSnapshot
+from enginetailor.control_plane import (
     AuthorityDeploymentPolicyResolver,
     DeploymentPolicyAsgiApplication,
     DeploymentPolicyAuthority,
@@ -17,7 +17,7 @@ from omoe.control_plane import (
     HttpDeploymentPolicyStorage,
     LocalDeploymentPolicyStorage,
 )
-from omoe.runtime import DeploymentPolicy, LocalRuntimeHost
+from enginetailor.runtime import DeploymentPolicy, LocalRuntimeHost
 from tests.test_catalog_deployment_controller import _load_spec
 
 

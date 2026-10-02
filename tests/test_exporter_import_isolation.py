@@ -51,7 +51,7 @@ import torch
 def fail_compile(*_args, **_kwargs):
     raise AssertionError('torch.compile called during import')
 torch.compile = fail_compile
-import omoe.ops.rmsnorm
+import enginetailor.ops.rmsnorm
 print('imported')
 """
     result = subprocess.run(

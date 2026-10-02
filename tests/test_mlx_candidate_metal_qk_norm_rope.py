@@ -6,8 +6,8 @@ from types import SimpleNamespace
 
 import pytest
 
-import omoe.models.mlx.candidate_metal_qk_norm_rope as candidate
-from omoe.models.mlx.runner import (
+import enginetailor.models.mlx.candidate_metal_qk_norm_rope as candidate
+from enginetailor.models.mlx.runner import (
     DEFAULT_MLX_VARIANT,
     EXTERNAL_MLX_CANDIDATE_MODULES,
     MLX_VARIANTS,
@@ -45,17 +45,17 @@ def _routing_fixture(mx, *, offset=7, rows=16):
     q_norm = SimpleNamespace(
         weight=mx.zeros((128,), dtype=mx.bfloat16),
         eps=1e-6,
-        _omoe_norm_weight_fp32=mx.ones((128,), dtype=mx.float32),
+        _enginetailor_norm_weight_fp32=mx.ones((128,), dtype=mx.float32),
     )
     k_norm = SimpleNamespace(
         weight=mx.zeros((128,), dtype=mx.bfloat16),
         eps=1e-6,
-        _omoe_norm_weight_fp32=mx.ones((128,), dtype=mx.float32),
+        _enginetailor_norm_weight_fp32=mx.ones((128,), dtype=mx.float32),
     )
     cos = _shaped(mx, (1, 1, rows, 128), 43, -0.2)
     sin = _shaped(mx, (1, 1, rows, 128), 37, 0.4)
     rope = SimpleNamespace(
-        _omoe_rope_tables=(mx.bfloat16, rows, cos, sin)
+        _enginetailor_rope_tables=(mx.bfloat16, rows, cos, sin)
     )
     attention = SimpleNamespace(
         n_heads=16,
@@ -152,9 +152,9 @@ def test_routing_consumes_existing_bf16_rows_without_promotion():
     assert tuple(state["cos_row"].shape) == (1, 1, 1, 128)
     assert mx.array_equal(
         state["cos_row"],
-        attention.rope._omoe_rope_tables[2][:, :, cache.offset : cache.offset + 1],
+        attention.rope._enginetailor_rope_tables[2][:, :, cache.offset : cache.offset + 1],
     )
-    assert vars(attention.rope).keys() == {"_omoe_rope_tables"}
+    assert vars(attention.rope).keys() == {"_enginetailor_rope_tables"}
 
 
 @pytest.mark.parametrize(
@@ -197,14 +197,14 @@ def test_every_routing_miss_uses_fallback(monkeypatch, mutation):
     elif mutation == "epsilon":
         attention.k_norm.eps = 1e-5
     elif mutation == "q_memo":
-        del attention.q_norm._omoe_norm_weight_fp32
+        del attention.q_norm._enginetailor_norm_weight_fp32
     elif mutation == "k_memo":
-        del attention.k_norm._omoe_norm_weight_fp32
+        del attention.k_norm._enginetailor_norm_weight_fp32
     elif mutation == "table_dtype":
-        tables = attention.rope._omoe_rope_tables
-        attention.rope._omoe_rope_tables = (mx.float32, *tables[1:])
+        tables = attention.rope._enginetailor_rope_tables
+        attention.rope._enginetailor_rope_tables = (mx.float32, *tables[1:])
     elif mutation == "table_coverage":
-        cache.offset = attention.rope._omoe_rope_tables[1]
+        cache.offset = attention.rope._enginetailor_rope_tables[1]
     assert candidate._routing_state(attention, x, cache) is None
 
 
@@ -265,7 +265,7 @@ class _RecordingRunner:
 
 
 def test_install_composes_accepted_base_and_patches_only_attention(monkeypatch):
-    from omoe.models.mlx import candidate_w8_lmhead as accepted_base
+    from enginetailor.models.mlx import candidate_w8_lmhead as accepted_base
 
     runner = _RecordingRunner(_fake_model())
     cleaned = []
@@ -293,7 +293,7 @@ def test_install_composes_accepted_base_and_patches_only_attention(monkeypatch):
 
 
 def test_install_rejects_non_target_layer_count(monkeypatch):
-    from omoe.models.mlx import candidate_w8_lmhead as accepted_base
+    from enginetailor.models.mlx import candidate_w8_lmhead as accepted_base
 
     monkeypatch.setattr(accepted_base, "install", lambda _runner: None)
     with pytest.raises(ValueError, match="exactly 28"):

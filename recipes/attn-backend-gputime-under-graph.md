@@ -40,6 +40,6 @@ GPU-time) where the kernel is launch/tail-effect-bound rather than roofline-
 bound — but there attention is a tiny wall share, so the absolute e2e saving
 (−0.37 ms) still misses the bar. FA4/Cute is graph-capturable (replay maxabs
 0.0) and faithful (maxabs 4.9e-4 vs cuDNN, sdpa-FLASH class) — kept as an opt-in
-A/B lever (`ANE_BATCHED_ATTN=fa4`), default stays cuDNN. Reopen only if a much
+A/B lever (`ENGINETAILOR_BATCHED_ATTN=fa4`), default stays cuDNN. Reopen only if a much
 longer T / larger H makes attention a bigger non-roofline share, or a backend
 exposes an fp8/quant epilogue cuDNN lacks.

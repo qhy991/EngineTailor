@@ -7,10 +7,10 @@ hardware:    sm_100 (B200), CUDA 13.x nvcc/ptxas, driver 13.x
 regime:      decode + static-batched (per-token independent; N tokens, gate_up (N, 2*inter) bf16); ON the decode metric path
 verdict:     CONDITIONAL
 effect:      Δ≈0 latency ON the decode metric path (flag-ON within the 1% guardrail: bench_pp_tg TG@4k 2.6907->2.6677 ms/tok -0.85%, TG@8k 2.8308->2.8077 ms/tok -0.81%); durable FIFTH torch-free operator + stable C ABI; oracle-judged silu(gate)*up measured 0.0 error vs the fp32 reference (rtol 2^-7 / atol 2^-6). Fifth/final campaign op; first one wired on the timed decode path.
-evidence:    ANE_MLP_BACKEND=native-swiglu omoe.models.qwen3.gate 128 PASS (8/8 stages, top-1 126/128=98.4%) + neg-control PASS + flag-ON decode within 1% (bench_pp_tg) + guard PASS + native CALL_COUNT>0 (probe delta=3 for B in {1,16,64}); runs/qwen3-b200-ne-swiglu-standalone
+evidence:    ENGINETAILOR_MLP_BACKEND=native-swiglu enginetailor.models.qwen3.gate 128 PASS (8/8 stages, top-1 126/128=98.4%) + neg-control PASS + flag-ON decode within 1% (bench_pp_tg) + guard PASS + native CALL_COUNT>0 (probe delta=3 for B in {1,16,64}); runs/qwen3-b200-ne-swiglu-standalone
 source:      runs/qwen3-b200-ne-swiglu-standalone (task/qwen3-b200-ne-swiglu-standalone)
 date:        2026-07-25
-preconditions: an env-selectable backend REGISTRY the model already reads generically (here omoe/backends/mlp.py:get, read by model.py:313 self._swiglu = mlp_backends.get(self.mlp_backend)) so registering a new name needs NO model.py edit; a fixed dtype/shape surface (bf16, inter % 8 == 0) so a cubin-only .so needs no runtime JIT; the op is memory-bound so an own vectorized kernel can stay within the 1% flag-ON decode guardrail; correctness is oracle-judged (fp32-accumulated silu(gate)*up), not bitwise vs FlashInfer
+preconditions: an env-selectable backend REGISTRY the model already reads generically (here enginetailor/backends/mlp.py:get, read by model.py:313 self._swiglu = mlp_backends.get(self.mlp_backend)) so registering a new name needs NO model.py edit; a fixed dtype/shape surface (bf16, inter % 8 == 0) so a cubin-only .so needs no runtime JIT; the op is memory-bound so an own vectorized kernel can stay within the 1% flag-ON decode guardrail; correctness is oracle-judged (fp32-accumulated silu(gate)*up), not bitwise vs FlashInfer
 model-scope: dense-transformer (any SwiGLU/GeGLU MLP with a concat [gate|up] layout)
 transfer: fifth application of standalone-native-operator-c-abi-seam (after qknorm, rope-store, kvstore); the FIRST one wired ON the decode metric path (the four floor ops were prefill-only, so their decode was byte-unchanged by construction) — so the 1% flag-ON decode guardrail is a REAL acceptance bar here, not a formality
 ---
@@ -27,9 +27,9 @@ libtorch/tvm-ffi/flashinfer at runtime) without touching the frozen model/oracle
 by dispatching a self-developed CUDA kernel from an **existing backend seam**.
 Here the op is the decode-MLP activation `silu(gate) * up` over the half-split
 `gate_up`, and the seam is not a call-site `if` but a **backend registry**:
-`omoe/backends/mlp.py:get` maps a name → activation fn, and `model.py:313` reads
+`enginetailor/backends/mlp.py:get` maps a name → activation fn, and `model.py:313` reads
 `mlp_backends.get(self.mlp_backend)` generically, so adding `native-swiglu` to the
-registry (plus the `MLP_BACKENDS` whitelist that gates `ANE_MLP_BACKEND`) is
+registry (plus the `MLP_BACKENDS` whitelist that gates `ENGINETAILOR_MLP_BACKEND`) is
 guard-clean and `model.py` stays byte-identical.
 
 **Two lessons beyond the four floor ops:**
@@ -59,9 +59,9 @@ guard-clean and `model.py` stays byte-identical.
 1. **The registry is the seam.** No new call-site `if` is needed: the model
    already selects the activation via `mlp_backends.get(name)`. Register
    `native_swiglu` in `get()` and add `native-swiglu` to `MLP_BACKENDS` (the
-   `ANE_MLP_BACKEND` whitelist in `omoe/backends/__init__.py`, else the env value
+   `ENGINETAILOR_MLP_BACKEND` whitelist in `enginetailor/backends/__init__.py`, else the env value
    silently falls back to the default and the kernel is never hit). Both edits are
-   in `omoe/backends/*` — not guard-protected — so `model.py` is byte-identical
+   in `enginetailor/backends/*` — not guard-protected — so `model.py` is byte-identical
    (guard PASS). Selecting the backend IS the opt-in; default stays
    `flashinfer-swiglu`.
 
@@ -97,7 +97,7 @@ Same 5 steps as the parent. Deltas for a decode-path activation:
 2. Judge against the fp32-accumulated reference within a stated bf16 tolerance —
    here the error is 0.0, but STATE the tolerance (`rtol=2⁻⁷, atol=2⁻⁶`), do not
    claim bitwise-vs-OSS.
-3. Reach the seam by selecting `ANE_MLP_BACKEND=native-swiglu`; confirm the kernel
+3. Reach the seam by selecting `ENGINETAILOR_MLP_BACKEND=native-swiglu`; confirm the kernel
    is genuinely hit with `native_swiglu.CALL_COUNT` (bumps only on a real native
    dispatch, never on fallback). Verify flag-ON decode is within 1% of the default
    with the contract benchmark, not just the gate's own timing line.
@@ -107,7 +107,7 @@ Same 5 steps as the parent. Deltas for a decode-path activation:
 - Inherit every gotcha from the parent recipes (no root `.py`/`.so`; never
   `torch.ops.load_library`; first launch during eager warmup; no alloc/sync in the
   C entry point).
-- **The whitelist is a second, easy-to-miss edit.** `ANE_MLP_BACKEND` is validated
+- **The whitelist is a second, easy-to-miss edit.** `ENGINETAILOR_MLP_BACKEND` is validated
   against `MLP_BACKENDS`; register the name in `get()` AND the tuple, or the env
   var silently resolves to the default and your kernel is never dispatched (the
   gate would still PASS — on the *default* kernel — masking the miss). `CALL_COUNT`

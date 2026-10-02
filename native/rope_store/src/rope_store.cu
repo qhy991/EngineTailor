@@ -20,8 +20,8 @@
 // kernel itself rounded, so the cache write is BITWISE-exact vs the in-place q/k.
 //
 // Provenance: our own source. The algorithm (RoPE of Su et al. 2021, NeoX
-// rotate_half form; KV-cache scatter) is standard and matches the omoe reference
-// omoe/ops/rope.py:qk_reference. No third-party kernel source was copied; consulted
+// rotate_half form; KV-cache scatter) is standard and matches the enginetailor reference
+// enginetailor/ops/rope.py:qk_reference. No third-party kernel source was copied; consulted
 // OSS (sglang jit_kernel elementwise/rope.cuh) for the cos_sin_cache row layout,
 // the -k_offset host trick's SEMANTICS, and the fp32-rotate placement only
 // (algorithm + license), per docs/library-source-fusion.md.
@@ -33,7 +33,7 @@
 #include <cuda_runtime.h>
 #include <cuda_bf16.h>
 
-#include "omoe_rope_store.h"
+#include "enginetailor_rope_store.h"
 
 namespace {
 
@@ -141,31 +141,31 @@ __global__ void v_store_kernel(const __nv_bfloat16* __restrict__ v,
     }
 }
 
-int validate(const omoe_rope_store_desc_t* d) {
-    if (!d) return OMOE_RS_ENULL;
+int validate(const enginetailor_rope_store_desc_t* d) {
+    if (!d) return ENGINETAILOR_RS_ENULL;
     if (!d->q || !d->k || !d->v || !d->k_cache || !d->v_cache
         || !d->cos_sin_cache || !d->positions || !d->out_loc) {
-        return OMOE_RS_ENULL;
+        return ENGINETAILOR_RS_ENULL;
     }
-    if (d->dtype != OMOE_RS_DT_BF16) return OMOE_RS_EDTYPE;
-    if (d->idtype != OMOE_RS_ID_I32 && d->idtype != OMOE_RS_ID_I64) return OMOE_RS_EDTYPE;
-    if (!d->is_neox) return OMOE_RS_EUNSUP;                    // NeoX only
-    if (d->rope_dim <= 0 || (d->rope_dim & 1)) return OMOE_RS_EBADSHAPE;  // need even
+    if (d->dtype != ENGINETAILOR_RS_DT_BF16) return ENGINETAILOR_RS_EDTYPE;
+    if (d->idtype != ENGINETAILOR_RS_ID_I32 && d->idtype != ENGINETAILOR_RS_ID_I64) return ENGINETAILOR_RS_EDTYPE;
+    if (!d->is_neox) return ENGINETAILOR_RS_EUNSUP;                    // NeoX only
+    if (d->rope_dim <= 0 || (d->rope_dim & 1)) return ENGINETAILOR_RS_EBADSHAPE;  // need even
     if (d->num_tokens < 0 || d->num_qo_heads <= 0 || d->num_kv_heads <= 0) {
-        return OMOE_RS_EBADSHAPE;
+        return ENGINETAILOR_RS_EBADSHAPE;
     }
-    return OMOE_RS_OK;
+    return ENGINETAILOR_RS_OK;
 }
 
 }  // namespace
 
-extern "C" int omoe_rope_store(const omoe_rope_store_desc_t* d, void* stream) {
+extern "C" int enginetailor_rope_store(const enginetailor_rope_store_desc_t* d, void* stream) {
     const int rc = validate(d);
-    if (rc != OMOE_RS_OK) return rc;
-    if (d->num_tokens == 0) return OMOE_RS_OK;  // nothing to do; not an error
+    if (rc != ENGINETAILOR_RS_OK) return rc;
+    if (d->num_tokens == 0) return ENGINETAILOR_RS_OK;  // nothing to do; not an error
 
     cudaStream_t s = reinterpret_cast<cudaStream_t>(stream);
-    const int is_i32 = (d->idtype == OMOE_RS_ID_I32) ? 1 : 0;
+    const int is_i32 = (d->idtype == ENGINETAILOR_RS_ID_I32) ? 1 : 0;
 
     constexpr int kWarpsPerBlock = 8;                 // 256 threads/block
     constexpr int kThreads = kWarpsPerBlock * kWarp;
@@ -184,7 +184,7 @@ extern "C" int omoe_rope_store(const omoe_rope_store_desc_t* d, void* stream) {
             d->q_token_stride, d->q_head_stride,
             d->k_token_stride, d->k_head_stride,
             d->cache_row_stride, d->cos_sin_row_stride);
-        if (cudaGetLastError() != cudaSuccess) return OMOE_RS_ELAUNCH;
+        if (cudaGetLastError() != cudaSuccess) return ENGINETAILOR_RS_ELAUNCH;
     }
 
     // --- Kernel 2: v (unrotated) -> v_cache ---
@@ -197,10 +197,10 @@ extern "C" int omoe_rope_store(const omoe_rope_store_desc_t* d, void* stream) {
             d->out_loc, is_i32,
             d->num_tokens, d->num_kv_heads, d->rope_dim,
             d->v_token_stride, d->v_head_stride, d->cache_row_stride);
-        if (cudaGetLastError() != cudaSuccess) return OMOE_RS_ELAUNCH;
+        if (cudaGetLastError() != cudaSuccess) return ENGINETAILOR_RS_ELAUNCH;
     }
 
-    return OMOE_RS_OK;
+    return ENGINETAILOR_RS_OK;
 }
 
-extern "C" int omoe_rope_store_abi_version(void) { return OMOE_ROPE_STORE_ABI_VERSION; }
+extern "C" int enginetailor_rope_store_abi_version(void) { return ENGINETAILOR_ROPE_STORE_ABI_VERSION; }

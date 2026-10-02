@@ -1,8 +1,8 @@
 """Per-op oracle correctness + torch-free linkage for the standalone native
 fused in-place q/k RMSNorm operator (second native-engine standalone operator).
 
-Three bars, all judged against the omoe reference oracle
-(``omoe/ops/rmsnorm.py:reference`` applied PER HEAD over head_dim) — NOT bitwise
+Three bars, all judged against the enginetailor reference oracle
+(``enginetailor/ops/rmsnorm.py:reference`` applied PER HEAD over head_dim) — NOT bitwise
 against the SGL warp/CTA ``qknorm.cuh`` kernel, since a self-developed
 implementation has its own fp32 reduction order:
 
@@ -29,12 +29,12 @@ import pathlib
 import subprocess
 import unittest
 
-os.environ.setdefault("OMOE_QKNORM_NATIVE", "0")  # tests call the adapter directly
+os.environ.setdefault("ENGINETAILOR_QKNORM_NATIVE", "0")  # tests call the adapter directly
 
 import torch  # noqa: E402
 
-from omoe.backends import native_qknorm as native  # noqa: E402
-from omoe.ops import rmsnorm as R  # noqa: E402
+from enginetailor.backends import native_qknorm as native  # noqa: E402
+from enginetailor.ops import rmsnorm as R  # noqa: E402
 
 HEAD_DIM = 128
 N_QO = 32   # Qwen3-4B q heads
@@ -48,7 +48,7 @@ ATOL = 3.2e-2
 
 _ARTIFACT = (
     pathlib.Path(__file__).resolve().parents[1]
-    / "native" / "qknorm" / "prebuilt" / "sm_100" / "libomoe_qknorm.so"
+    / "native" / "qknorm" / "prebuilt" / "sm_100" / "libenginetailor_qknorm.so"
 )
 _FORBIDDEN = ("torch", "c10", "tvm_ffi", "tvm-ffi", "flashinfer", "sgl", "cublas",
               "cudnn", "nvrtc", "triton")
@@ -102,7 +102,7 @@ class OracleCorrectness(unittest.TestCase):
         native._lib()  # noqa: SLF001 — assert the .so loads (clean arch/ABI fail)
 
     def test_abi_version(self):
-        self.assertEqual(native._lib().omoe_qknorm_abi_version(), 1)  # noqa: SLF001
+        self.assertEqual(native._lib().enginetailor_qknorm_abi_version(), 1)  # noqa: SLF001
 
     def _run(self, n_tokens, seed):
         torch.manual_seed(seed)

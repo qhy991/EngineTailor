@@ -1,12 +1,12 @@
 # Exporting one verified target engine
 
 See [the target engine architecture](ARCHITECTURE.md) for source ownership
-and [the current source map](../omoe/models/README.md) for actual model scope.
+and [the current source map](../enginetailor/models/README.md) for actual model scope.
 Target-local source is an organization goal, not proof of export support.
 The profiles implemented in `orchestrate/exporter/profiles.py` and qualification
 of their complete dependency closure remain authoritative.
 
-ANE is allowed to grow: runs, recipes, rejected variants, campaigns, profilers,
+EngineTailor is allowed to grow: runs, recipes, rejected variants, campaigns, profilers,
 and the reference oracle are the learning substrate. A deployment artifact is
 not that substrate. The release exporter compiles one owner-selected
 `(model, hardware, declared workload)` target into a hash-inventoried runtime
@@ -58,7 +58,7 @@ The exporter has three strict, separately verified schemas:
   and Llama export. It freezes the historical environment contract and keeps
   the effective source closure resolved for the pinned commit. Current runtime
   sources enter
-  `Engine.from_legacy_environment`; source commits that predate that named
+  `Engine.from_runtime_environment`; source commits that predate that named
   constructor fall back to their historical `Engine(...)` call. V2 fields are
   not accepted as optional V1 additions.
 
@@ -66,12 +66,12 @@ All schemas retain a strict reader. A V1/V2 artifact is never silently
 reinterpreted as V3, and a V2/V3 artifact without its exact plan sidecar is
 invalid. Typed plan objects also reject unknown fields, so an Agent API caller
 cannot silently lose a misspelled or newer policy before hashing. The runtime
-source closure includes `omoe/engine_plan.py` plus only the selected family
+source closure includes `enginetailor/engine_plan.py` plus only the selected family
 policy (`plan_qwen3.py` or `plan_llama.py`). For schema V1 only, a pinned source
 commit that predates those three files retains its historical closure; the
 profile resolver may omit only those known-absent plan files. Every other
 missing source remains an error, and schemas V2/V3 never perform this downgrade.
-V3 additionally includes the public `omoe.runtime` ABI/contract modules in its
+V3 additionally includes the public `enginetailor.runtime` ABI/contract modules in its
 qualified source closure.
 
 ## Trust model
@@ -207,7 +207,7 @@ deploy/receipts/qwen3-4b-b200-c16/
 │   └── hardware.log
 └── assets/
     └── vendor/
-        ├── deep_gemm_omoe/       # when source-fused SwiGLU is enabled
+        ├── deep_gemm_enginetailor/       # when source-fused SwiGLU is enabled
         └── sgl_jit/              # narrow Qwen JIT sources/headers + license
 ```
 
@@ -266,7 +266,7 @@ tests, profilers, and gates:
 ```text
 dist/<target>/
 ├── runtime/
-│   ├── omoe/                   # selected model/runtime/backends/kernels only
+│   ├── enginetailor/                   # selected model/runtime/backends/kernels only
 │   └── vendor/                 # qualified derived runtime assets, if needed
 ├── config/
 │   ├── engine.json
@@ -335,7 +335,7 @@ wheel.
 
 DeepGEMM/CUDA build roots are added to the active closure only when source
 SwiGLU is selected: from the typed model-plan field in V2/V3 and from
-`ANE_BP_SRC_SWIGLU` in V1. When selected, all of them must be installed and
+`ENGINETAILOR_BP_SRC_SWIGLU` in V1. When selected, all of them must be installed and
 pinned.
 
 V2/V3 currently fail closed when a plan selects an unmaterialized native/AOT
@@ -392,13 +392,13 @@ Every full runtime startup verifies:
 
 The V3 launcher first verifies its Runtime ABI, parses
 `config/execution-plan.json`, clears
-all allow-listed `ANE_*` and `OMOE_*` runtime selectors, projects exactly the
+all allow-listed `ENGINETAILOR_*` and `ENGINETAILOR_*` runtime selectors, projects exactly the
 plan's residual compatibility options, and calls `Engine.from_plan`. Startup
 then binds the remaining cached backend flags and qualified JIT source root,
 and preflights the selected shape-specific JIT modules; request entrypoints
 consume immutable plan/bound state and do not rescan the environment. The V1
 launcher retains its historical behavior: it clears
-ambient `ANE_*` selectors, reapplies the frozen environment from
+ambient `ENGINETAILOR_*` selectors, reapplies the frozen environment from
 `config/engine.json`, and uses the named legacy constructor when the selected
 source commit provides it, otherwise its historical direct constructor.
 
@@ -412,8 +412,8 @@ allowlist.
 
 Host, port, and external model mount remain deployment inputs. Writable
 compiler/JIT caches for Torch, Triton, CUDA, FlashInfer, TVM-FFI, and SGLang are
-rooted outside the immutable bundle under `OMOE_CACHE_DIR` (default
-`/tmp/omoe-cache`).
+rooted outside the immutable bundle under `ENGINETAILOR_CACHE_DIR` (default
+`/tmp/enginetailor-cache`).
 
 The residual environment in V2/V3 is only a compatibility projection for
 backend-local seams that do not yet accept typed bindings. It is not a second
@@ -425,7 +425,7 @@ Source-SwiGLU's minimum token count and allowed shape fallback are serialized
 as portfolio policy. Once a backend accepts typed plan data directly, its
 projection can disappear without changing plan or target semantics.
 
-The shipped HTTP protocol is the actual current omoe subset:
+The shipped HTTP protocol is the actual current enginetailor subset:
 
 - `GET /health`
 - `GET /v1/models`
@@ -479,7 +479,7 @@ python -m orchestrate.export_engine publish-capsule \
   --wheelhouse dist/wheelhouse \
   --index-url https://packages.example/simple \
   --base-image registry.example/cuda@sha256:<64-hex-digest> \
-  --image registry.example/omoe/qwen3-4b:release \
+  --image registry.example/enginetailor/qwen3-4b:release \
   --builder-executable /usr/bin/docker \
   --max-push-attempts 2 \
   --key-id release-2026 \
@@ -566,7 +566,7 @@ Deterministic fault gates cover bounded retry exhaustion, authentication-style
 push failure, malformed build metadata, failed/malformed registry inspection,
 digest disagreement, and the invariant that no statement is published on any
 of those paths. `tests/test_registry_live.py`, enabled explicitly with
-`OMOE_RUN_REGISTRY_LIVE=1`, adds an ephemeral Registry 3, self-signed TLS,
+`ENGINETAILOR_RUN_REGISTRY_LIVE=1`, adds an ephemeral Registry 3, self-signed TLS,
 bcrypt authentication, isolated credentials/builder/network, a confirmed
 temporary connection failure, bounded recovery, authenticated Registry HEAD,
 and final signature verification. The test uses a synthetic transport Capsule

@@ -22,7 +22,7 @@
 // a pure performance knob; it never changes which bytes are written.
 //
 // Provenance: our own source. The algorithm (a gather/scatter memcpy of fixed
-// rows into an index-addressed cache) is standard and matches the omoe seam
+// rows into an index-addressed cache) is standard and matches the enginetailor seam
 // sgl_jit_ops.store_cache / the SGL jit_kernel elementwise/kvcache.cuh
 // `StoreKVCacheKernel`. No third-party kernel source was copied; consulted OSS
 // (sglang jit_kernel elementwise/kvcache.cuh) for the coalesced warp-copy split
@@ -38,7 +38,7 @@
 #include <cassert>
 #include <cstdint>
 
-#include "omoe_kvstore.h"
+#include "enginetailor_kvstore.h"
 
 namespace {
 
@@ -120,26 +120,26 @@ __global__ void store_kvcache_kernel(
                     v + item * v_row_stride + off, chunk, lane);
 }
 
-int validate(const omoe_kvstore_desc_t* d) {
-    if (!d) return OMOE_KV_ENULL;
+int validate(const enginetailor_kvstore_desc_t* d) {
+    if (!d) return ENGINETAILOR_KV_ENULL;
     if (!d->k || !d->v || !d->k_cache || !d->v_cache || !d->indices) {
-        return OMOE_KV_ENULL;
+        return ENGINETAILOR_KV_ENULL;
     }
-    if (d->idtype != OMOE_KV_ID_I32 && d->idtype != OMOE_KV_ID_I64) {
-        return OMOE_KV_EDTYPE;
+    if (d->idtype != ENGINETAILOR_KV_ID_I32 && d->idtype != ENGINETAILOR_KV_ID_I64) {
+        return ENGINETAILOR_KV_EDTYPE;
     }
     if (d->batch_size < 0 || d->row_bytes <= 0 || (d->row_bytes & 0x3)) {
-        return OMOE_KV_EBADSHAPE;  // need a positive, 4-byte-multiple row width
+        return ENGINETAILOR_KV_EBADSHAPE;  // need a positive, 4-byte-multiple row width
     }
-    return OMOE_KV_OK;
+    return ENGINETAILOR_KV_OK;
 }
 
 }  // namespace
 
-extern "C" int omoe_kvstore_store(const omoe_kvstore_desc_t* d, void* stream) {
+extern "C" int enginetailor_kvstore_store(const enginetailor_kvstore_desc_t* d, void* stream) {
     const int rc = validate(d);
-    if (rc != OMOE_KV_OK) return rc;
-    if (d->batch_size == 0) return OMOE_KV_OK;  // nothing to do; not an error
+    if (rc != ENGINETAILOR_KV_OK) return rc;
+    if (d->batch_size == 0) return ENGINETAILOR_KV_OK;  // nothing to do; not an error
 
     // Resolve the warps-per-row split: honor the caller's hint when it evenly
     // divides row_bytes, else fall back to 1 (any positive split is correct;
@@ -148,7 +148,7 @@ extern "C" int omoe_kvstore_store(const omoe_kvstore_desc_t* d, void* stream) {
     if (num_split <= 0 || (d->row_bytes % num_split) != 0) num_split = 1;
 
     cudaStream_t s = reinterpret_cast<cudaStream_t>(stream);
-    const int is_i32 = (d->idtype == OMOE_KV_ID_I32) ? 1 : 0;
+    const int is_i32 = (d->idtype == ENGINETAILOR_KV_ID_I32) ? 1 : 0;
 
     constexpr int kWarpsPerBlock = 8;                 // 256 threads/block
     constexpr int kThreads = kWarpsPerBlock * kWarp;
@@ -164,9 +164,9 @@ extern "C" int omoe_kvstore_store(const omoe_kvstore_desc_t* d, void* stream) {
         d->batch_size, num_split, d->row_bytes,
         d->k_row_stride_bytes, d->v_row_stride_bytes, d->cache_row_stride_bytes,
         d->indices_stride, d->size_limit);
-    if (cudaGetLastError() != cudaSuccess) return OMOE_KV_ELAUNCH;
+    if (cudaGetLastError() != cudaSuccess) return ENGINETAILOR_KV_ELAUNCH;
 
-    return OMOE_KV_OK;
+    return ENGINETAILOR_KV_OK;
 }
 
-extern "C" int omoe_kvstore_abi_version(void) { return OMOE_KVSTORE_ABI_VERSION; }
+extern "C" int enginetailor_kvstore_abi_version(void) { return ENGINETAILOR_KVSTORE_ABI_VERSION; }

@@ -5,8 +5,8 @@
 # Runtime dependency boundary (the point of the native-engine campaign): the
 # produced .so links ONLY libcudart (+ libc / libstdc++ / libgcc_s) and the
 # NVIDIA driver. Verify with
-#   objdump -p  prebuilt/sm_100/libomoe_swiglu.so | grep NEEDED
-#   nm -D -u    prebuilt/sm_100/libomoe_swiglu.so
+#   objdump -p  prebuilt/sm_100/libenginetailor_swiglu.so | grep NEEDED
+#   nm -D -u    prebuilt/sm_100/libenginetailor_swiglu.so
 # There must be NO libtorch* / libc10* / libtvm_ffi* / libflashinfer* / sgl* NEEDED.
 #
 # Build-time tools (nvcc / ptxas / CUDA headers) are allowed but NOT shipped: the
@@ -16,18 +16,18 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC="$HERE/src/swiglu.cu"
 INC="$HERE/include"
-ARCH="${OMOE_SWIGLU_ARCH:-sm_100}"   # B200=sm_100; Jetson AGX Thor=sm_110.
+ARCH="${ENGINETAILOR_SWIGLU_ARCH:-sm_100}"   # B200=sm_100; Jetson AGX Thor=sm_110.
 if [[ ! "$ARCH" =~ ^sm_[0-9]+a?$ ]]; then
-    echo "unsupported OMOE_SWIGLU_ARCH=$ARCH (expected sm_<digits>[a])" >&2
+    echo "unsupported ENGINETAILOR_SWIGLU_ARCH=$ARCH (expected sm_<digits>[a])" >&2
     exit 2
 fi
 COMPUTE_ARCH="compute_${ARCH#sm_}"
 OUTDIR="$HERE/prebuilt/$ARCH"
-OUT="$OUTDIR/libomoe_swiglu.so"
+OUT="$OUTDIR/libenginetailor_swiglu.so"
 PROV="$OUTDIR/provenance.txt"
 
 NVCC="${NVCC:-nvcc}"
-BUILD_LOG="$(mktemp "${TMPDIR:-/tmp}/omoe-swiglu-build.XXXXXX")"
+BUILD_LOG="$(mktemp "${TMPDIR:-/tmp}/enginetailor-swiglu-build.XXXXXX")"
 trap 'rm -f "$BUILD_LOG"' EXIT
 
 mkdir -p "$OUTDIR"
@@ -53,14 +53,14 @@ test -s "$OUT"
 
 # --- provenance record (committed alongside the .so) ---------------------------
 {
-    echo "# omoe_swiglu build provenance"
+    echo "# enginetailor_swiglu build provenance"
     echo "built_arch: ${ARCH}"
     echo "compute_arch: ${COMPUTE_ARCH}"
     echo "flags: ${FLAGS[*]}"
     echo "so_mtime: $(date -u -r "$OUT" +%Y-%m-%dT%H:%M:%SZ)"
     echo
     echo "## source/build sha256"
-    sha256sum "$SRC" "$INC/omoe_swiglu.h" "$HERE/build.sh"
+    sha256sum "$SRC" "$INC/enginetailor_swiglu.h" "$HERE/build.sh"
     echo
     echo "## nvcc/ptxas resource output"
     cat "$BUILD_LOG"

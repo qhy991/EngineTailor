@@ -4,16 +4,16 @@
     python scripts/mb_pi05_geglu.py
 
 Reproduces the evidence behind recipe `geglu-frontend-fusion-sm87-compute-floor`
-(task pi05-omoe-orin-bf16-swiglu, VERDICT: STOP). Median-25 warm, CUDA events, on
+(task pi05-enginetailor-orin-bf16-swiglu, VERDICT: STOP). Median-25 warm, CUDA events, on
 the real Gemma-2B L-stage MLP front-half shape (M=968, K=2048, N=16384):
 
   1. Baseline decomposition: cuBLAS gate/up GEMM achieved TFLOP/s + the standalone
      gelu_tanh*mul pointwise (eager and inductor) → the epilogue-fusion CEILING
      = (t_gemm + t_pointwise) / t_gemm. If < the 1.2x fuse filter, STOP.
-  2. The wired fused kernel (`omoe.backends.pi05_bf16_ops.fused_geglu`,
+  2. The wired fused kernel (`enginetailor.backends.pi05_bf16_ops.fused_geglu`,
      interleaved single-accumulator) vs the inductor two-GEMM+pointwise path.
 
-The op-level number is a FAST FILTER only — acceptance is `python -m omoe.models.pi05.gate`.
+The op-level number is a FAST FILTER only — acceptance is `python -m enginetailor.models.pi05.gate`.
 """
 from __future__ import annotations
 
@@ -72,7 +72,7 @@ def main():
     full_c = torch.compile(_full); full_c(x, gw, uw)
     t_ind = bench(lambda: full_c(x, gw, uw))
 
-    from omoe.backends.pi05_bf16_ops import fused_geglu
+    from enginetailor.backends.pi05_bf16_ops import fused_geglu
     wcat = torch.empty((2 * N, K), device=dev, dtype=dt)
     wcat[0::2] = gw; wcat[1::2] = uw
     out = fused_geglu(x, wcat)

@@ -1,4 +1,4 @@
-"""ANE campaign orchestrator — the long-lived outer loop.
+"""EngineTailor campaign orchestrator — the long-lived outer loop.
 
 A Codex manager in persistent ``/goal`` mode plans a campaign and dispatches
 Codex workers via ``orchestrate/spawn.sh``.  The deterministic supervisor

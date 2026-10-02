@@ -17,7 +17,7 @@ failure-modes: flashinfer-down fails top-1 on this target; cold/long-ctx e2e may
 
 FlashInfer `mm_bf16` can beat torch on a few exact decode-M shapes, but the
 win is role-specific. Keep a graph-only `_decode_linear_static` dispatcher
-behind `ANE_QWEN35_DECODE_GEMM_BACKEND` and map only the measured winners:
+behind `ENGINETAILOR_QWEN35_DECODE_GEMM_BACKEND` and map only the measured winners:
 
 - `flashinfer-cudnn-tail` → `attn.v`, `gdn.a`, `gdn.b`, `gdn.out` (cuDNN)
 - `flashinfer-down` → `mlp.down` (TinyGEMM; gate-riskier on this box)

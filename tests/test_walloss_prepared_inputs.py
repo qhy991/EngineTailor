@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import pytest
 import torch
 
-from omoe.models.walloss import runtime as walloss_runtime
+from enginetailor.models.walloss import runtime as walloss_runtime
 import importlib.util as _ilu
 import unittest as _ut
 if _ilu.find_spec("vendor") is None:  # vendor/ is not bundled in the public release
@@ -20,7 +20,7 @@ from vendor.walloss_prepared_inputs import executor as prepared
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "vendor" / "walloss_prepared_inputs" / "executor.py"
-RUNTIME = ROOT / "omoe" / "walloss_runtime.py"
+RUNTIME = ROOT / "enginetailor" / "walloss_runtime.py"
 
 
 def test_fixed_prepared_contract_is_explicit_and_closed() -> None:
@@ -393,7 +393,7 @@ def test_runtime_cold_seals_then_hot_holds_context_through_finalize(
         events.append("action")
         return torch.zeros(1)
 
-    from omoe.ops import walloss_rmsnorm
+    from enginetailor.ops import walloss_rmsnorm
     from vendor import walloss_prepared_inputs, walloss_vision_graph
     from vendor.walloss_fixed_index import flat_outer
 

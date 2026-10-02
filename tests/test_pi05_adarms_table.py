@@ -1,5 +1,5 @@
 """Unit tests for the π₀.₅ AdaRMS modulation-table precompute
-(task pi05-omoe-orin-adarms-mod-table, beat-PhyAI #2).
+(task pi05-enginetailor-orin-adarms-mod-table, beat-PhyAI #2).
 
 The lever hoists the per-step ``self.dense(cond)`` AdaRMS projection out of the
 denoise loop by projecting the whole deterministic ``(num_steps, cond)`` table ONCE
@@ -18,7 +18,7 @@ from unittest import mock
 import torch
 import torch.nn as nn
 
-from omoe.backends.pi05_adarms_table import (
+from enginetailor.backends.pi05_adarms_table import (
     _CachedModulationDense,
     adarms_table_enabled,
     install_modulation_tables,
@@ -121,13 +121,13 @@ class TestAdarmsModulationTable(unittest.TestCase):
 
     def test_env_gate_default_on(self):
         with mock.patch.dict(os.environ, {}, clear=False):
-            os.environ.pop("ANE_PI05_ADARMS_TABLE", None)
+            os.environ.pop("ENGINETAILOR_PI05_ADARMS_TABLE", None)
             self.assertTrue(adarms_table_enabled())
         for off in ("0", "off", "false", "no", ""):
-            with mock.patch.dict(os.environ, {"ANE_PI05_ADARMS_TABLE": off}):
+            with mock.patch.dict(os.environ, {"ENGINETAILOR_PI05_ADARMS_TABLE": off}):
                 self.assertFalse(adarms_table_enabled())
         for on in ("1", "on", "true", "yes"):
-            with mock.patch.dict(os.environ, {"ANE_PI05_ADARMS_TABLE": on}):
+            with mock.patch.dict(os.environ, {"ENGINETAILOR_PI05_ADARMS_TABLE": on}):
                 self.assertTrue(adarms_table_enabled())
 
 

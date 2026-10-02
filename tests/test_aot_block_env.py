@@ -1,19 +1,19 @@
 """Covering test for the Phase-1 isolated-execution block harness.
 
 Asserts, through the *real* activation mechanism (the ``scripts/aot_block_site``
-``sitecustomize`` shim on ``PYTHONPATH`` + ``OMOE_AOT_BLOCK``), that:
+``sitecustomize`` shim on ``PYTHONPATH`` + ``ENGINETAILOR_AOT_BLOCK``), that:
 
   * build-only scope blocks ``import ninja`` and shadows ``nvcc``/``ninja`` on
     PATH while leaving ``apache-tvm-ffi`` importable (so the CuTe-DSL SwiGLU
     prefill fusion is preserved);
   * full scope additionally blocks ``import tvm_ffi`` and makes the runtime-JIT
     loader (``sgl_jit_runtime.load_jit``) fail *loudly* instead of recompiling;
-  * with ``OMOE_SGL_JIT_AOT=1`` and the prebuilt sm_100 ``.so`` present,
+  * with ``ENGINETAILOR_SGL_JIT_AOT=1`` and the prebuilt sm_100 ``.so`` present,
     ``sgl_jit_aot.enabled()`` is True under both scopes — i.e. the four ops are
     served by the AOT ``torch.ops`` library, not the JIT toolchain.
 
 Each scenario runs in a fresh child interpreter, exactly as the serve-proof boots
-``omoe.serve_openai`` under the harness.
+``enginetailor.serve_openai`` under the harness.
 
     python -m unittest tests.test_aot_block_env
 """
@@ -40,7 +40,7 @@ except Exception:  # noqa: BLE001
 
 _HAS_TVM_FFI = importlib.util.find_spec("tvm_ffi") is not None
 
-_AOT_SO = _REPO / "vendor" / "sgl_jit_aot" / "prebuilt" / "sm_100" / "libomoe_sgl_jit_aot.so"
+_AOT_SO = _REPO / "vendor" / "sgl_jit_aot" / "prebuilt" / "sm_100" / "libenginetailor_sgl_jit_aot.so"
 
 
 def _run_under_harness(snippet: str, *, full: bool, aot_on: bool) -> dict:
@@ -52,9 +52,9 @@ def _run_under_harness(snippet: str, *, full: bool, aot_on: bool) -> dict:
     env["PYTHONPATH"] = os.pathsep.join(
         [str(_SITE), str(_REPO), env.get("PYTHONPATH", "")]
     ).rstrip(os.pathsep)
-    env["OMOE_AOT_BLOCK"] = "1"
-    env["OMOE_AOT_BLOCK_TVMFFI"] = "1" if full else "0"
-    env["OMOE_SGL_JIT_AOT"] = "1" if aot_on else "0"
+    env["ENGINETAILOR_AOT_BLOCK"] = "1"
+    env["ENGINETAILOR_AOT_BLOCK_TVMFFI"] = "1" if full else "0"
+    env["ENGINETAILOR_SGL_JIT_AOT"] = "1" if aot_on else "0"
     proc = subprocess.run(
         [sys.executable, "-c", snippet],
         cwd=str(_REPO),
@@ -105,7 +105,7 @@ print(json.dumps(out))
 _LOAD_JIT_PROBE = r"""
 import json
 import aot_block_env
-from omoe.backends import sgl_jit_runtime as rt
+from enginetailor.backends import sgl_jit_runtime as rt
 out = {}
 try:
     rt.load_jit("bf16_t",
@@ -124,7 +124,7 @@ print(json.dumps(out))
 _ENABLED_PROBE = r"""
 import json
 import aot_block_env
-from omoe.backends import sgl_jit_aot as aot
+from enginetailor.backends import sgl_jit_aot as aot
 out = {"enabled": bool(aot.enabled()), "availability": aot.availability(),
        "block_scope": aot_block_env.STATE.get("scope")}
 # tvm_ffi must be absent from the AOT loader's own imports.

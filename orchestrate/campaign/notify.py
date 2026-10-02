@@ -1,6 +1,6 @@
 """Notify the manager — one short line via ``tmux send-keys``.
 
-The manager runs in tmux session ``ane-mgr-<name>`` (Codex or Claude TUI).
+The manager runs in tmux session ``enginetailor-mgr-<name>`` (Codex or Claude TUI).
 The supervisor injects a compact, human-readable event summary (never a
 transcript).  We type the line into the manager's TUI prompt and press Enter
 so the manager treats it as an incoming message and re-plans.
@@ -19,7 +19,7 @@ from . import events
 def manager_session(name: str) -> str:
     # tmux normalizes dots in created session names and otherwise interprets
     # them as target delimiters in later send-keys calls.
-    return f"ane-mgr-{name.replace('.', '_')}"
+    return f"enginetailor-mgr-{name.replace('.', '_')}"
 
 
 def _session_exists(session: str) -> bool:

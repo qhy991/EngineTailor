@@ -1,7 +1,7 @@
 ---
 task_contract_version: 2
 change_class: candidate                     # candidate | measurement | protected_infrastructure
-source_change_paths: "omoe/ops/{{OP}}.py,tests/test_{{OP}}.py"
+source_change_paths: "enginetailor/ops/{{OP}}.py,tests/test_{{OP}}.py"
 integration_policy: automated               # automated | archive_only | owner_review
 model: "{{MODEL}}"
 hardware: "{{HARDWARE}}"
@@ -34,7 +34,7 @@ win_bar: {{WIN_BAR}}                   # explicit acceptance rule: stable paired
                                        # numeric/external SLA for major WIN
 headroom_citation: {{HEADROOM}}
 budget_limit: {{BUDGET}}
-gate_module: {{GATE_MODULE}}          # e.g. omoe.gate, omoe.gate_qwen35
+gate_module: {{GATE_MODULE}}          # e.g. enginetailor.gate, enginetailor.gate_qwen35
 gate_command: "{{GATE_COMMAND}}"      # exact acceptance command; include fp8 env/attr
 precision: {{PRECISION}}              # bf16 | fp8
 fp8_baseline_attr: {{FP8_ATTR}}       # required for fp8 dual gate; blank for bf16
@@ -87,8 +87,8 @@ the recorded search was offline/no-match/all-rejected; never omit the search.
 
 - L1 = primary only; L2 = primary + guardrails + gate; L3 = full board (owner/phase-switch).
 - **Accuracy (fp8 default-ON):** keep global top-1 ≥98% AND run the tip-relative
-  diagnostic `ANE_PREFILL_GEMM=fp8 python -m omoe.tip_agree --vs-tip --unset ANE_PREFILL_GEMM`
-  (candidate stage-1 ≥ tip's). Neither replaces `python -m omoe.gate`.
+  diagnostic `ENGINETAILOR_PREFILL_GEMM=fp8 python -m enginetailor.tip_agree --vs-tip --unset ENGINETAILOR_PREFILL_GEMM`
+  (candidate stage-1 ≥ tip's). Neither replaces `python -m enginetailor.gate`.
 
 ## 2. Ground rules (non-negotiable)
 - Work ONLY in this worktree. Never change the reference oracle (the reference
@@ -97,7 +97,7 @@ the recorded search was offline/no-match/all-rejected; never omit the search.
   FlashInfer, sgl-kernel, Triton, whole paths) over writing a kernel. Custom code
   must be justified by a measured gap.
 - Every change passes the **teacher-forced top-1 agreement gate** (≥98%) before you
-  claim any win. `python -m omoe.bench_graph` — it drives both the reference
+  claim any win. `python -m enginetailor.bench_graph` — it drives both the reference
   and your change on the SAME trajectory and compares per-step argmax, so a faithful
   fused kernel's rare 1-ULP flip is one isolated step, not a cascade. (Free-running
   token-identity is the WRONG bar — it fails even the correct engine over a long
@@ -105,9 +105,9 @@ the recorded search was offline/no-match/all-rejected; never omit the search.
   Faster-but-wrong = a FAILED task. If verify says FAIL, debug it. Keep diffs surgical.
 
 ## 3. Infrastructure you must use (the judges)
-- Structural floor:     python -m omoe.smoke    (CPU, seconds — run first and after every edit)
-- Find the bottleneck:  python -m omoe.profile
-  (then `python -m omoe.profile_ops`; nsys/ncu per `skills/omoe-profiling/SKILL.md`)
+- Structural floor:     python -m enginetailor.smoke    (CPU, seconds — run first and after every edit)
+- Find the bottleneck:  python -m enginetailor.profile
+  (then `python -m enginetailor.profile_ops`; nsys/ncu per `skills/enginetailor-profiling/SKILL.md`)
 - Prefer reuse:         FlashInfer / sgl-kernel / torch backends before custom CUDA
 - Vendor deepen OK:     patch DeepGEMM / FlashInfer / sgl JIT headers when APIs
   leave headroom — **only** under `vendor/` (or a documented editable pin);
@@ -171,4 +171,4 @@ roofline shown, or task budget exhausted):
 ## 8. Environment
 - {{HARDWARE}}, CUDA on. torch/safetensors/tokenizers installed. Weights cached.
 - Anything loading the model = ~1-3 min/run. Run in FOREGROUND and WAIT.
-- Run all commands from this repo root; the module is `omoe`.
+- Run all commands from this repo root; the module is `enginetailor`.

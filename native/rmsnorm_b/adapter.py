@@ -39,7 +39,7 @@ class NativeError(RuntimeError):
 
 
 def so_path() -> pathlib.Path:
-    override = os.environ.get("OMOE_RMSNORM_NATIVE_B_SO")
+    override = os.environ.get("ENGINETAILOR_RMSNORM_NATIVE_B_SO")
     return pathlib.Path(override).expanduser() if override else _DEFAULT_SO
 
 

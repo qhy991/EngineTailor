@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from omoe.quantization import QuantizationContractError, load_quant_artifact
+from enginetailor.quantization import QuantizationContractError, load_quant_artifact
 
 
 VALID_ARTIFACT = {

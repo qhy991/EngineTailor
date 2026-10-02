@@ -1,13 +1,13 @@
 # Installation, operation and experiments
 
-This guide retains the detailed commands and dated result tables previously in
-the root README. Run commands from the repository root. Start with the
-[model source map](../omoe/models/README.md) to choose the actual workload;
+Run commands from the repository root. For a weight-free Mac/CPU starting
+point, use [the complete minimal substrate](SUBSTRATE.md). For real models, use the
+[model source map](../enginetailor/models/README.md) to choose the actual workload;
 the Qwen examples below are not universal commands for every model.
 [docs/ARCHITECTURE.md](ARCHITECTURE.md) owns the current organization policy;
 [AGENTS.md](../AGENTS.md) and the [target lifecycle](TARGET-LIFECYCLE.md) own
-experiment execution and acceptance. Historical results below have not been
-remeasured as part of reorganizing the documentation.
+experiment execution and acceptance. Previous measurements are preserved under
+the [archive policy](ARCHIVE.md); this guide describes current startup paths.
 
 ## GPU allocation
 
@@ -41,8 +41,8 @@ the per-target environment files.
 ```bash
 # auto-detects B200/B300; put conda/pip caches on a large mount with --prefix
 scripts/install_substrate.sh --target b200 --prefix /path/to/big/mount
-# or manually: conda env create -f environments/environment-b200.yml   (env name: ane)
-conda activate ane        # torch + triton + flashinfer + deepgemm + sgl-kernel
+# or manually: conda env create -f environments/environment-b200.yml   (env name: enginetailor)
+conda activate enginetailor        # torch + triton + flashinfer + deepgemm + sgl-kernel
 ```
 
 **External-anchor env** (SGLang / vLLM live in a *separate* env so the
@@ -50,7 +50,7 @@ substrate stack stays clean):
 
 ```bash
 scripts/install_anchors.sh            # auto-picks targets/b200.env or b300.env
-conda activate ane-anchors            # sglang==0.5.15 (environments/requirements-anchors.txt)
+conda activate enginetailor-anchors            # sglang==0.5.15 (environments/requirements-anchors.txt)
 ```
 
 **Apple silicon (MLX path):** create a venv with `mlx` + `mlx-lm` (pinned
@@ -66,23 +66,23 @@ up front):
 python scripts/probe_vendor_env.py --require --out runs/<name>/vendor-env.md
 ```
 
-### Get weights and point omoe at them
+### Get weights and point EngineTailor at them
 
 ```bash
 hf download Qwen/Qwen3-4B
-export ANE_MODEL_DIR=/path/to/models/Qwen3-4B   # every tool honors this
+export ENGINETAILOR_MODEL_DIR=/path/to/models/Qwen3-4B   # every tool honors this
 ```
 
 ### Sanity checks (in order, cheapest first)
 
 ```bash
-python -m omoe.smoke      # CPU-only structural floor: imports + op shapes, ~seconds
-python -m omoe.models.qwen3.demo       # op harness: auto cuda, else cpu (no model needed)
-python -m omoe.models.qwen3.tour       # ★ the whole story, one command (loads the model once)
-python -m omoe.models.qwen3.gate       # THE acceptance gate: all judges, one model load
+python -m enginetailor.smoke      # CPU-only structural floor: imports + op shapes, ~seconds
+python -m enginetailor.models.qwen3.demo       # op harness: auto cuda, else cpu (no model needed)
+python -m enginetailor.models.qwen3.tour       # ★ the whole story, one command (loads the model once)
+python -m enginetailor.models.qwen3.gate       # THE acceptance gate: all judges, one model load
 ```
 
-If `omoe.models.qwen3.gate` prints **GATE PASS**, your box reproduces the trusted baseline
+If `enginetailor.models.qwen3.gate` prints **GATE PASS**, your box reproduces the trusted baseline
 and you are ready to optimize.
 
 ---
@@ -90,29 +90,29 @@ and you are ready to optimize.
 ## Running the engine
 
 ```bash
-python -m omoe.models.qwen3.run "What is the capital of France? /no_think"
+python -m enginetailor.models.qwen3.run "What is the capital of France? /no_think"
 # assistant> The capital of France is Paris.
 
-python -m omoe.models.qwen3.run "..." 200 graph     # optimized CUDA-graph path (~50 tok/s)
-python -m omoe.models.qwen3.run "..." 200 eager     # de-optimized reference (~3 tok/s)
+python -m enginetailor.models.qwen3.run "..." 200 graph     # optimized CUDA-graph path (~50 tok/s)
+python -m enginetailor.models.qwen3.run "..." 200 eager     # de-optimized reference (~3 tok/s)
 
-python -m omoe.models.qwen3.profile                        # where is the time?
-python -m omoe.models.qwen3.bench_pp_tg --depths 4096,8192 # llama-bench-style PP/TG matrix
-python -m omoe.models.qwen3.bench_serving_metrics          # TTFT / TPOT / gen TPS on a fixed prompt
+python -m enginetailor.models.qwen3.profile                        # where is the time?
+python -m enginetailor.models.qwen3.bench_pp_tg --depths 4096,8192 # llama-bench-style PP/TG matrix
+python -m enginetailor.models.qwen3.bench_serving_metrics          # TTFT / TPOT / gen TPS on a fixed prompt
 ```
 
-Model-specific gates exist per target (`omoe.models.qwen3.gate`, `omoe.models.qwen35.gate`,
-`omoe.models.llama.gate`, `omoe.models.pi05.gate`, `omoe.models.walloss.gate`, `omoe.models.mlx.gate`).
+Model-specific gates exist per target (`enginetailor.models.qwen3.gate`, `enginetailor.models.qwen35.gate`,
+`enginetailor.models.llama.gate`, `enginetailor.models.pi05.gate`, `enginetailor.models.walloss.gate`, `enginetailor.models.mlx.gate`).
 After any latency change on an anchored target, record it next to the
 production engines:
 
 ```bash
-scripts/bench_progress.sh                 # omoe configs + SGLang + vLLM
-scripts/bench_progress.sh --omoe-only     # fast loop after a kernel tweak
+scripts/bench_progress.sh                 # enginetailor configs + SGLang + vLLM
+scripts/bench_progress.sh --enginetailor-only     # fast loop after a kernel tweak
 ```
 
 Results append to [docs/PROGRESS.md](../docs/PROGRESS.md) +
-[docs/progress.jsonl](../docs/progress.jsonl); per-target tip boards live in
+[docs/progress.jsonl (archived)](ARCHIVE.md); per-target tip boards live in
 [docs/](../docs/README.md). A qualified target can be exported as a minimal,
 hash-inventoried single-model runtime with an OpenAI-compatible server — see
 [docs/ENGINE-EXPORT.md](../docs/ENGINE-EXPORT.md).
@@ -121,7 +121,7 @@ hash-inventoried single-model runtime with an OpenAI-compatible server — see
 
 ## The optimization workflow
 
-omoe has **two tiers of automation** sharing one worker mechanism. Campaign
+EngineTailor has **two tiers of automation** sharing one worker mechanism. Campaign
 mode is the required entry for new target development; single-task mode remains
 for bounded diagnostics and legacy/manual operation.
 
@@ -164,15 +164,15 @@ gate command, and three pre-registered discipline fields:
 python -m orchestrate.task_contract tasks/<slug>.md --strict
 ```
 
-**3. Dispatch a worker agent** (creates worktree `../ane-<slug>` on branch
+**3. Dispatch a worker agent** (creates worktree `../enginetailor-<slug>` on branch
 `task/<slug>`, compiles the contract to `.task-contract.json`, launches the
-agent in tmux session `ane-<slug>`):
+agent in tmux session `enginetailor-<slug>`):
 
 ```bash
 orchestrate/spawn.sh <slug> tasks/<slug>.md
-# knobs: ANE_WORKER=codex|claude  ANE_MODEL=...  ANE_EFFORT=...
-#        ANE_MODEL_DIR=...  ANE_VENV=... | ANE_CONDA_ENV=...
-#        ANE_GPU_LOCK=/tmp/lock (unmanaged hosts only; see GPU allocation above)
+# knobs: ENGINETAILOR_WORKER=codex|claude  ENGINETAILOR_MODEL=...  ENGINETAILOR_EFFORT=...
+#        ENGINETAILOR_MODEL_DIR=...  ENGINETAILOR_VENV=... | ENGINETAILOR_CONDA_ENV=...
+#        ENGINETAILOR_GPU_LOCK=/tmp/lock (unmanaged hosts only; see GPU allocation above)
 ```
 
 The worker runs the whole loop autonomously — memory → evidence → hypothesis →
@@ -237,13 +237,13 @@ Human (owner)
   └─ OBJECTIVE.md  +  optimization-floor checklist  +  budget
         │   cli init  →  loop_start.sh
         ▼
-Campaign loop daemon (tmux: ane-loop-<name>)          durable, restart-safe
+Campaign loop daemon (tmux: enginetailor-loop-<name>)          durable, restart-safe
   keeps the two roles below alive until the campaign reaches a terminal state
         │
         ├───────────────────────────────┬─────────────────────────────────────┐
         ▼                               ▼                                     │
   MANAGER — plans (LLM)           SUPERVISOR — verifies (no LLM)              │
-  tmux: ane-mgr-<name>            tmux: ane-sup-<name>, deterministic         │
+  tmux: enginetailor-mgr-<name>            tmux: enginetailor-sup-<name>, deterministic         │
   · writes PLAN.md                · polls for TASK-DONE                       │
   · authors tasks/<slug>.md       · rejects malformed handoffs early          │
   · registers directions          · compacts RESULT.md → events/*.json        │
@@ -256,7 +256,7 @@ Campaign loop daemon (tmux: ane-loop-<name>)          durable, restart-safe
         │                                                                     │
         ▼                                                                     │
   WORKERS (1..N in parallel, GPU-leased)                                      │
-  tmux: ane-<slug> · git worktree ../ane-<slug> · branch task/<slug>          │
+  tmux: enginetailor-<slug> · git worktree ../enginetailor-<slug> · branch task/<slug>          │
   reuse → measure → optimize → gate → RESULT.md → TASK-DONE  ─────────────────┘
 ```
 
@@ -291,7 +291,7 @@ cp campaigns/templates/OBJECTIVE.example.md campaigns/templates/OBJECTIVE.<name>
 $EDITOR campaigns/templates/OBJECTIVE.<name>.md
 
 # 3) initialize from one immutable base commit
-python -m orchestrate.campaign.cli init \
+python -m enginetailor campaign init \
   --name <name> \
   --target-id <stable-model-hardware-workload-id> \
   --objective campaigns/templates/OBJECTIVE.<name>.md \
@@ -301,21 +301,21 @@ python -m orchestrate.campaign.cli init \
 
 # 4) before dispatch, create and review the generic ecosystem snapshot/intake
 # described in docs/ECOSYSTEM-INTAKE.md, then bind its exact digest
-python -m orchestrate.campaign.cli register-intake \
+python -m enginetailor campaign register-intake \
   --name <name> \
   --path targets/<target-id>/ecosystem/intake.json \
   --sha256 <intake-sha256>
 
 # 5) choose the agent backends, then start the ONE durable control loop
-export ANE_MANAGER=codex          ANE_MANAGER_MODEL=<model>  ANE_MANAGER_EFFORT=<effort>
-export ANE_CAMPAIGN_WORKER=codex  ANE_CAMPAIGN_WORKER_MODEL=<model>
-export ANE_MODEL_DIR=/path/to/weights
-bash orchestrate/campaign/loop_start.sh <name>
+export ENGINETAILOR_MANAGER=codex          ENGINETAILOR_MANAGER_MODEL=<model>  ENGINETAILOR_MANAGER_EFFORT=<effort>
+export ENGINETAILOR_CAMPAIGN_WORKER=codex  ENGINETAILOR_CAMPAIGN_WORKER_MODEL=<model>
+export ENGINETAILOR_MODEL_DIR=/path/to/weights
+python -m enginetailor campaign start <name>
 
 # 6) observe — read-only status anytime, or attach to the manager
-python -m orchestrate.campaign.cli status --name <name>
-tmux attach -t ane-mgr-<name>          # the one human ↔ campaign channel
-python -m orchestrate.campaign.cli notify --name <name> --message '...'   # nudge it
+python -m enginetailor campaign status --name <name>
+tmux attach -t enginetailor-mgr-<name>          # the one human ↔ campaign channel
+python -m enginetailor campaign notify --name <name> --message '...'   # nudge it
 ```
 
 From here the campaign is self-driving: the manager reads the objective, the
@@ -337,7 +337,7 @@ also dispatches or merges — one campaign, one manager.
 
 On a single-accelerator machine (e.g. a Mac), export a shared measurement lock
 so workers implement in parallel but *measure* serially:
-`ANE_ACCELERATOR_LOCK=/tmp/ane-metal.lock` (the supervisor honors it for its
+`ENGINETAILOR_ACCELERATOR_LOCK=/tmp/enginetailor-metal.lock` (the supervisor honors it for its
 own gates), or set `max_parallel_workers: 1`.
 
 #### Defining the objective
@@ -350,7 +350,7 @@ asks for exactly what the manager needs:
 |---|---|
 | **Target** | model + weights path, hardware, env, external anchor engine |
 | **Goal** | one sentence, e.g. *"close the B=1 BF16 PP@4k/8k gap vs SGLang without regressing TG or gate"* |
-| **Success metrics** | measurable bars: primary metric + guardrails (e.g. *omoe ≤ SGLang × 1.01 same-session; TG not worse than tip −1%; gate ≥98%*) |
+| **Success metrics** | measurable bars: primary metric + guardrails (e.g. *enginetailor ≤ SGLang × 1.01 same-session; TG not worse than tip −1%; gate ≥98%*) |
 | **Budget** | the knob table below |
 | **Merge surface** | what may auto-merge (WIN / ENABLE policy), vendor-patching rights |
 | **Out of scope** | e.g. editing judges, re-litigating CLOSED recipes, quality claims without the eval pack |
@@ -447,189 +447,10 @@ escalations, and cell open/close decisions — see
 
 ---
 
-## Experimental results
+## Evidence and reproduction
 
-**Methodology in one paragraph.** Every number below comes from an archived run
-(`runs/<slug>/`) with a pinned environment; anchors (SGLang / vLLM / Ollama /
-stock MLX) are measured on the *same box, same day*, unloaded between engines;
-correctness is the teacher-forced top-1 ≥98% gate (typically 126–128/128) plus
-semantic probe and regression checks, with a negative control that must convict;
-timing is median-of-5 after warmup. Comparisons follow dual-board hygiene:
-optimization A/B on our own ladder (Board A) is never conflated with
-precision-matched absolute peer comparison (Board B). Full contract:
-[docs/BENCHMARK-METHODOLOGY.md](../docs/BENCHMARK-METHODOLOGY.md),
-[docs/METRIC-CONTRACT.md](../docs/METRIC-CONTRACT.md). Do **not** read the cells
-below as one cross-hardware leaderboard; each cell is its own claim.
-Paper-grade packs with all footnotes live with the paper, not in this repository.
-
-### Qwen3-4B on 1×B200 (datacenter, sm_100)
-
-Frozen camera-ready board 2026-07-26 (tip `e829bc8`): omoe and both SGLang
-precisions measured in one session on one GPU, five samples per cell, all
-samples archived (`runs/qwen3-4b-b200-camera-ready-20260726/`). SGLang 0.5.15.
-
-| Metric | omoe | SGLang | Δ |
-|---|---:|---:|---|
-| TG@4k BF16 (ms/tok) | **2.669** | 3.533 | **−24.4%** |
-| TG@8k BF16 (ms/tok) | **2.804** | 3.645 | **−23.1%** |
-| PP@4k BF16 (ms) | **27.89** | 29.73 | **−6.2%** |
-| PP@8k BF16 (ms) | **61.41** | 64.68 | **−5.1%** |
-| PP@4k FP8 (ms) | **23.02** | 24.66 | **−6.6%** |
-| PP@8k FP8 (ms) | **52.33** | 54.55 | **−4.1%** |
-| B16×512 FP8 batched prefill (ms) | **~33.7** | ~39.5–39.9 | **~−15%** |
-| HTTP c16 (vs VibeSys, 2026-07-23) | **1796.4 tok/s**, TTFT 181 ms | 1609.2 tok/s, TTFT 192 ms | **+11.6%** |
-
-What moved the needle (each row = one campaign task, archived under `runs/`):
-
-| Lever (optimized component) | Board | Measured effect |
-|---|---|---|
-| Selective FP8 DeepGEMM on `down`-proj only (B28) | B=1 FP8 prefill | 26.19→23.67 / 58.08→52.95 ms — flips FP8 PP from behind to ahead of SGLang; widening to more roles *fails the gate* (the "role razor") |
-| QK-norm+RoPE+KV-store fusion, default-ON on BF16 (B32s) | B=1 BF16 prefill | 29.2/64.8 → 27.5/62.1 ms |
-| DeepGEMM FP8 batched prefill | B16×512 | 38.94→33.68 ms (−13.5%) |
-| Pad-to-bucket admission (S1b) | HTTP c16 | +11.5–11.9% paired — raises batched-prefill share ~20%→~56% |
-| qk-fuse + SwiGLU + combined KV (vllm-decode-gap) | B=16 distinct decode | 3.14→2.71 ms/step — closes the vLLM-class batched decode gap |
-| SwiGLU fused into GEMM epilogue | BF16 batched | ~−7% |
-
-**Open, honestly:** BF16 batched prefill is ~parity (cell OPEN); HTTP c16
-against *SGLang* (a stronger serving anchor than VibeSys) is 2882 vs 5579 tok/s
-(2026-07-28) — profiled to eager-prefill wall share (52.5%) and G=1 admission
-(70.8%), i.e. a scheduler/paged-KV architecture gap, not a kernel gap. That is
-the current campaign frontier.
-
-### Llama-3.1-8B-Instruct on 1×B200 (BF16, SGLang 0.5.15, 2026-07-25)
-
-| Metric | omoe | SGLang | Δ |
-|---|---:|---:|---|
-| TG@4k (ms/tok) | 4.4018 | 4.3853 | +0.4% (parity) |
-| TG@8k (ms/tok) | 4.5062 | 4.4899 | +0.4% (parity) |
-| PP@4k (ms) | **43.97** | 45.25 | **−2.8%** |
-| PP@8k (ms) | **94.47** | 100.85 | **−6.3%** |
-| HTTP c16 (tok/s) | 2798 → 3465 (later ladder) | 4131 / 4171 | 0.68× → **0.83×** (open) |
-
-The serving ladder is the interesting systems result — +83% from three verified
-levers, each a paired A/B:
-
-| Lever | Same-session effect | Mechanism |
-|---|---:|---|
-| Optimized-prefill reuse on admit (G=1) | +5.3% | reuse the fast prefill path in the scheduler |
-| Device-feedback retirement overlap | **+51.3%** | inter-graph idle gap 3.726→0.306 ms/step |
-| Batched q+k RoPE fusion | +12.1% | 320→32 RoPE launches per step |
-| Context-bucketed decode attention | +9.2% | attend live context, not max_len |
-
-**Key observation:** B=1 parity/ahead while serving remains 0.83× SGLang
-localizes the remaining gap in continuous-batching architecture (paged KV,
-chunked-prefill overlap) rather than kernels — the same residual named on the
-Qwen serving cell, from an independent model.
-
-### Qwen3.5-2B on RTX 5070 Laptop 8 GB (edge, sm_120, WSL2)
-
-Camera-ready unload board 2026-07-25 (tip `f323316`), gate 127/128; anchors
-Ollama F16 and SGLang 0.5.15 fp8/bf16:
-
-| Metric (tok/s, higher better) | omoe | Anchor | Δ |
-|---|---:|---:|---|
-| decode gen@4k — tip (fp8 lm_head) | **82.2** | SGLang fp8 81.98 | **1.003× (parity)** |
-| decode gen@4k — bf16 | **74.9** | SGLang bf16 61.57 | **1.22×** |
-| decode gen@4k / @8k — ladder | 32.8 → **≥71.6** / 28.8 → **≥68.6** | Ollama F16 ~67–69 / ~65–66 | **exceeds Ollama** |
-| PP@4k — tip bf16 | **8131** | SGLang bf16 7864 | 1.03× |
-| PP@4k — tip bf16 vs SGLang **fp8** | 8131 | 13141 | **0.62× (open gap)** |
-
-Mechanism ladder: CUDA-graph + split-K + in-graph argmax (decode ladder vs
-Ollama); fp8 `lm_head` + dot repair (~+11% decode); opt-in razor-scoped fp8
-`gate_up` layer mask (+13.6% PP); Triton fused act-quant (op 39.7×, e2e +3%);
-role-widened fp8 (+19–32% opt-in, still 0.68× SGLang fp8). **Key observation:**
-kernel-diff attribution shows the remaining prefill gap is GEMM bitwidth/MFU on
-sm_120 (no shipped DeepGEMM/`sgl_kernel` for this part), not graph topology —
-an honest hardware-support boundary, documented rather than papered over.
-
-### Qwen3-0.6B on Apple M1 Pro (MLX / Metal 4, 16 GB unified)
-
-Baseline is stock `mlx-lm` 0.31.3; external anchor Ollama q8_0; gate 127/128 +
-B4 64/64 with convicting negative control. Campaign-driven (ASSISTED mode):
-
-| Stage | post-first ms/token | Note |
-|---|---:|---|
-| Stock `mlx-lm` baseline | 15.710 | calibrated product metric, median-of-5 |
-| compile-seams default (WIN) | 15.181 → 13.148 | same-session A/B; cached-norm-rope-gate-up compiled seams |
-| W8-scoped + native w8 `lm_head` (shipping default) | **11.117 (89.95 tok/s)** | **beats the Ollama q8_0 anchor on both timing conventions** |
-
-Plus a Metal-kernel campaign line: a fused Q/K-norm→RoPE Metal kernel cut
-decode dispatches 1046→626 for a further **−13.5%** product win (merged
-default-ON, 2026-07-29); a follow-up targets the post-QK residual/RMSNorm seam
-(626→399 dispatches projected). **Key observation:** on Apple silicon the
-binding constraint is *command-buffer dispatch count*, not FLOPs — the same
-launch-bound diagnosis as CUDA decode, reached by the same profiling loop on a
-completely different stack.
-
-### π₀.₅ (Pi05) VLA on Jetson AGX Orin (robotics edge, sm_87)
-
-B=1 cold action chunk (3 cameras, 10 flow steps, BF16, M=968), CUDA-event
-protocol, frozen environment manifest. External anchor: **PhyAI**, an
-independent Pi05 engine (FlashInfer + whole-step CUDA graph):
-
-| Metric | Value |
-|---|---|
-| Phase-0 → tip | **866.2 → 313.27 ms (2.77×)**, gate-safe ladder, oracle untouched |
-| vs PhyAI, same protocol, 5 timed runs | omoe **313.27 ms** (IQR 6.29) vs PhyAI **333.88 ms** (IQR 1.43) — **20.6 ms ahead** |
-
-Levers: Triton bf16 `down_proj`, staged `torch.compile`, whole-step CUDA
-graphs, fused AdaRMSNorm+RoPE, residual-FMA + KV-cat fusion — each behind a
-kill-switch env var, each landed through the campaign gate. **Key observation:**
-the omoe loop transfers beyond LLMs — a vision-language-action model with flow
-matching, on an embedded board, beat a purpose-built independent engine using
-the same substrate discipline.
-
-### Wall-OSS-0.5 VLA on 1×B200 and Jetson Thor (SM110)
-
-| Platform | Trajectory | Δ |
-|---|---|---|
-| B200 (B=1, 2×448² cameras, 10 Euler steps) | **684.9 → 80.2 ms** across the R-ladder | **8.54× (−88.3%)** |
-| Thor SM110 (16-task autonomous campaign) | **610.3 → 292.5 ms** (checkpoint-native BF16, fixed-index capture + native GQA) | **−52.1%** |
-
-B200 ladder highlights: fixed-index suffix graph replay (−71.7%), 9 suffix
-replays folded into one flat action graph (−31.3%), sibling vision/action
-graphs (−32.4%), certified prepared inputs deleting inter-graph host syncs
-(−5.9%). **Key observations:** the negative result is as instructive as the
-wins — combining everything into one 19,839-node whole-call graph *regressed*
-2.3% (two graphs beat one; graph count is not the objective function), and on
-Thor the campaign measured the complete legal SM110 FP8 portfolio and correctly
-accepted *none* of it, ending at an evidence-backed budget stop instead of a
-false saturation claim.
-
-### Cross-cell reading (positioning, not a leaderboard)
-
-| Dimension | RTX 5070 (edge LLM) | B200 Qwen3-4B | B200 Llama-3.1-8B | Orin / Thor (VLA) | M1 Pro (MLX) |
-|---|---|---|---|---|---|
-| Primary anchor | Ollama + SGLang | SGLang + VibeSys | SGLang | PhyAI / own phase-0 | Ollama q8_0 + stock MLX |
-| Decode / e2e | ≥ anchors | **ahead 23–24%** | parity | **2.77× / 8.5× / −52%** | **ahead of q8_0** |
-| Prefill | mixed (fp8 gap named) | **ahead both precisions** | ahead 3–6% | — | — |
-| Serving | n/a | +11.6% VibeSys; SGLang gap open | 0.83×, open | — | — |
-| Role in the story | consumer-HW specialist | flagship datacenter cell | serving-architecture evidence | beyond-LLM transfer | beyond-CUDA transfer |
-
----
-
-## Reproducibility
-
-The repo is built so a claim is never just a number in a README:
-
-- **Protocol** — the research design is pre-registered in
-  [docs/EXPERIMENT.md](EXPERIMENT.md) (claims, stopping rules, ablation arms);
-  cell-level status and dated closure arguments live in
-  [CAMPAIGNS.md](../CAMPAIGNS.md).
-- **Evidence chain** — every dispatched task is archived under
-  [`runs/<slug>/`](../runs/INDEX.md) (task, result, diff, measurement evidence);
-  every outcome is one dated line in [EXPERIENCE.md](../EXPERIENCE.md); every
-  transferable mechanism is a recipe in [recipes/](../recipes/INDEX.md) keyed by
-  (op × bottleneck × hardware).
-- **Environments** — per-target env files (`environment-*.yml`,
-  `requirements*.txt`, `targets/*.env`), a vendor probe
-  (`scripts/probe_vendor_env.py`), and frozen paper manifests
-  (the paper's environment index, distributed with the paper).
-- **Anchors** — external engines are installed in a separate env by
-  `scripts/install_anchors.sh` and re-measured on the same box/day by
-  `scripts/bench_progress.sh`; the append-only ledger is
-  [docs/progress.jsonl](../docs/progress.jsonl).
-- **To reproduce a headline cell**: install (above) → `export ANE_MODEL_DIR`
-  → `python -m omoe.models.qwen3.gate` (must PASS) → run the cell's benchmark from its tip
-  scoreboard in [docs/](../docs/README.md), which pins the exact command, tip SHA,
-  and kill-switch env vars for every claimed number.
+Record new measurements against the exact source and target under test.
+Previous experiment tables and machine-specific launch configurations are
+preserved separately under the [archive policy](ARCHIVE.md).
+Use [the substrate guide](SUBSTRATE.md) for a Mac/CPU rehearsal and the
+[model source map](../enginetailor/models/README.md) to select a real-model gate.

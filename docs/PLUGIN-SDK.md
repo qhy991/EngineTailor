@@ -1,11 +1,11 @@
-# OMOE public plugin SDK
+# ENGINETAILOR public plugin SDK
 
 The public SDK is stable infrastructure. A target optimization task may produce
 a target-specific plugin and its evidence, but it must not regenerate the SDK,
 registries, conformance logic, Runtime Host, or service control plane.
 
-Import extension contracts only from `omoe.plugin_sdk`. The SDK descriptor
-currently identifies `omoe.plugin/1.3` and binds the compatible Runtime ABI.
+Import extension contracts only from `enginetailor.plugin_sdk`. The SDK descriptor
+currently identifies `enginetailor.plugin/1.3` and binds the compatible Runtime ABI.
 An SDK version describes the extension API; the Runtime ABI describes whether
 an immutable Engine Capsule can be loaded by a Host. They are related but are
 not interchangeable version numbers.

@@ -6,8 +6,8 @@ from types import SimpleNamespace
 import pytest
 import torch
 
-from omoe.models.flux.model_vae import FluxVAEDecoder
-from omoe.models.flux.runtime import FluxVAERuntime
+from enginetailor.models.flux.model_vae import FluxVAEDecoder
+from enginetailor.models.flux.runtime import FluxVAERuntime
 
 
 class TinyVAE:
@@ -76,8 +76,8 @@ def test_old_api_uses_single_candidate_implementation(monkeypatch):
 def test_standalone_runtime_does_not_import_oracle():
     subprocess.run(
         [sys.executable, '-c',
-         "import sys; from omoe.models.flux.runtime import FluxVAERuntime; "
-         "assert 'omoe.models.flux.model_vae' not in sys.modules"],
+         "import sys; from enginetailor.models.flux.runtime import FluxVAERuntime; "
+         "assert 'enginetailor.models.flux.model_vae' not in sys.modules"],
         check=True,
     )
 
@@ -95,10 +95,10 @@ def test_standalone_runtime_does_not_import_oracle():
 )
 def test_backend_shape_policy_and_mid_validation(monkeypatch, shape, dtype, device, up3, mid, expected):
     validations = []
-    monkeypatch.setitem(sys.modules, 'omoe.backends.flux_vae_up3', SimpleNamespace(
+    monkeypatch.setitem(sys.modules, 'enginetailor.backends.flux_vae_up3', SimpleNamespace(
         flux_vae_up3_enabled=lambda: up3,
     ))
-    monkeypatch.setitem(sys.modules, 'omoe.backends.flux_vae_mid_attn', SimpleNamespace(
+    monkeypatch.setitem(sys.modules, 'enginetailor.backends.flux_vae_mid_attn', SimpleNamespace(
         flux_vae_mid_attn_enabled=lambda: mid,
         validate_flux_vae_mid_attn_runtime=lambda vae, x: validations.append((vae, x)),
     ))
@@ -117,7 +117,7 @@ def test_backend_shape_policy_and_mid_validation(monkeypatch, shape, dtype, devi
 
 
 def test_compile_caches_remain_distinct(monkeypatch):
-    monkeypatch.setitem(sys.modules, 'omoe.backends.flux_vae_up3', SimpleNamespace(
+    monkeypatch.setitem(sys.modules, 'enginetailor.backends.flux_vae_up3', SimpleNamespace(
         decode_flux_vae_up3=lambda vae, x, **kwargs: (x, kwargs),
     ))
     monkeypatch.setattr(torch, 'compile', lambda fn, **kwargs: fn)

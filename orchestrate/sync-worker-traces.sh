@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Refresh local copies of Claude/Codex ANE worker traces into runs/worker-traces/
+# Refresh local copies of Claude/Codex EngineTailor worker traces into runs/worker-traces/
 set -euo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DEST="$REPO/runs/worker-traces"
@@ -8,7 +8,7 @@ mkdir -p "$DEST/claude" "$DEST/codex" "$DEST/tmux-panes"
 # Claude project dirs are named after the worktree path with '/' -> '-'.
 HOME_SLUG="${HOME//\//-}"
 REPO_SLUG="${REPO//\//-}"
-for src in "$HOME"/.claude/projects/"$HOME_SLUG"-ane-* \
+for src in "$HOME"/.claude/projects/"$HOME_SLUG"-enginetailor-* \
            "$HOME"/.claude/projects/"$REPO_SLUG"; do
   [ -d "$src" ] || continue
   name=$(basename "$src")
@@ -21,7 +21,7 @@ import sys, shutil
 from pathlib import Path
 dest = Path(sys.argv[1]); dest.mkdir(parents=True, exist_ok=True)
 src_root = Path.home()/'.codex'/'sessions'
-keys = ('ane-qwen', 'Agents-Native-Engine', 'ane-qwen3', str(Path.home()/'ane-'))
+keys = ('enginetailor-qwen', 'EngineTailor', 'enginetailor-qwen3', str(Path.home()/'enginetailor-'))
 copied=[]
 for f in sorted(src_root.rglob('*.jsonl')):
     raw = f.read_bytes()
@@ -36,7 +36,7 @@ print(f'codex: {len(copied)} files')
 PY
 
 # live panes
-tmux ls 2>/dev/null | awk -F: '/^ane-/{print $1}' | while read -r sess; do
+tmux ls 2>/dev/null | awk -F: '/^enginetailor-/{print $1}' | while read -r sess; do
   tmux capture-pane -t "$sess" -p -S -5000 > "$DEST/tmux-panes/${sess}.txt" || true
 done
 

@@ -96,7 +96,7 @@ def test_single_expert_attention_matches_generic_bitwise(monkeypatch) -> None:
     position_embeddings = (torch.empty(0), torch.empty(0))
     prefix = _PrefixCache()
 
-    monkeypatch.setenv("ANE_WALLOSS_NATIVE_GQA", "0")
+    monkeypatch.setenv("ENGINETAILOR_WALLOSS_NATIVE_GQA", "0")
     monkeypatch.setenv(layout_glue.ENV, "0")
     expected = _fixed_attention_forward(
         attention,

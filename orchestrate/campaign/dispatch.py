@@ -49,13 +49,13 @@ _DEFAULT_TASK_TMPDIR = os.environ.get("TMPDIR", "/tmp")
 
 def _shell_setup() -> str:
     """The env activation spawn.sh will use, so the probe sees the worker's env."""
-    explicit = os.environ.get("ANE_SHELL_SETUP", "").strip()
+    explicit = os.environ.get("ENGINETAILOR_SHELL_SETUP", "").strip()
     if explicit:
         return f"export PYTHONNOUSERSITE=1 && {explicit}"
-    venv = os.environ.get("ANE_VENV", "").strip()
+    venv = os.environ.get("ENGINETAILOR_VENV", "").strip()
     if venv:
         return f'export PYTHONNOUSERSITE=1 && source "{venv}/bin/activate"'
-    conda = os.environ.get("ANE_CONDA_ENV", "sglang").strip() or "sglang"
+    conda = os.environ.get("ENGINETAILOR_CONDA_ENV", "sglang").strip() or "sglang"
     return (
         'export PYTHONNOUSERSITE=1 && '
         'source "$HOME/miniconda3/etc/profile.d/conda.sh" '
@@ -71,11 +71,11 @@ def _require_vendor_closure(name: str, slug: str) -> None:
     flash_attn, qwen_vl_utils, torchdiffeq, flashinfer, and a PYTHONPATH that
     omitted the repository root.  The probe is cheap and the lease is not.
 
-    Set ANE_REQUIRE_VENDOR_CLOSURE=0 to waive (Metal/Mac lines have no CUDA
+    Set ENGINETAILOR_REQUIRE_VENDOR_CLOSURE=0 to waive (Metal/Mac lines have no CUDA
     tip-critical stack); the waiver is recorded in the report path either way.
     """
 
-    if os.environ.get("ANE_REQUIRE_VENDOR_CLOSURE", "1").strip() == "0":
+    if os.environ.get("ENGINETAILOR_REQUIRE_VENDOR_CLOSURE", "1").strip() == "0":
         return
     out = _state.campaign_dir(name) / f"vendor-env-{slug}.md"
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -96,7 +96,7 @@ def _require_vendor_closure(name: str, slug: str) -> None:
         raise RuntimeError(
             f"vendor closure probe failed before dispatching {slug}: {detail}. "
             f"Fix the shared env (do not pip install per task) or waive with "
-            f"ANE_REQUIRE_VENDOR_CLOSURE=0. Report: {out.as_posix()}"
+            f"ENGINETAILOR_REQUIRE_VENDOR_CLOSURE=0. Report: {out.as_posix()}"
         )
 
 
@@ -182,31 +182,31 @@ def resolve_worker_model_effort(
     """Resolve ``(worker, model, effort)`` for spawn.sh.
 
     Priority (model/effort):
-      explicit arg > ANE_CAMPAIGN_WORKER_{MODEL,EFFORT} > ANE_MODEL /
-      ANE_REASONING_EFFORT|ANE_EFFORT > worker-family default.
+      explicit arg > ENGINETAILOR_CAMPAIGN_WORKER_{MODEL,EFFORT} > ENGINETAILOR_MODEL /
+      ENGINETAILOR_REASONING_EFFORT|ENGINETAILOR_EFFORT > worker-family default.
     """
     env = environ if environ is not None else os.environ
-    w = (worker or env.get("ANE_CAMPAIGN_WORKER") or env.get("ANE_WORKER") or _DEFAULT_WORKER).strip()
+    w = (worker or env.get("ENGINETAILOR_CAMPAIGN_WORKER") or env.get("ENGINETAILOR_WORKER") or _DEFAULT_WORKER).strip()
     if w not in ("codex", "claude"):
         raise ValueError(f"worker must be 'codex' or 'claude' (got: {w})")
     resolved_model = (
         model
-        or env.get("ANE_CAMPAIGN_WORKER_MODEL")
-        or env.get("ANE_MODEL")
+        or env.get("ENGINETAILOR_CAMPAIGN_WORKER_MODEL")
+        or env.get("ENGINETAILOR_MODEL")
         or _DEFAULT_MODEL[w]
     )
     resolved_effort = (
         effort
-        or env.get("ANE_CAMPAIGN_WORKER_EFFORT")
-        or env.get("ANE_REASONING_EFFORT")
-        or env.get("ANE_EFFORT")
+        or env.get("ENGINETAILOR_CAMPAIGN_WORKER_EFFORT")
+        or env.get("ENGINETAILOR_REASONING_EFFORT")
+        or env.get("ENGINETAILOR_EFFORT")
         or _DEFAULT_EFFORT[w]
     )
     return w, resolved_model, resolved_effort
 
 
 def worktree_path(slug: str) -> Path:
-    return REPO.parent / f"ane-{slug}"
+    return REPO.parent / f"enginetailor-{slug}"
 
 
 def compose_task(name: str, slug: str, task_src: str | Path) -> Path:
@@ -500,7 +500,7 @@ def _prepare_dispatch_plan(
         )
     leased = leased_gpus[0]
     visible_devices = ",".join(str(index) for index in leased_gpus)
-    session = f"ane-{slug}"
+    session = f"enginetailor-{slug}"
     wt = worktree_path(slug)
 
     env = dict(os.environ)
@@ -508,88 +508,88 @@ def _prepare_dispatch_plan(
     # This is the physical lease authority, while CUDA_VISIBLE_DEVICES also
     # remaps those devices inside the worker process.  Gates that enforce a
     # particular physical board must see both values from the same SSOT.
-    env["ANE_CAMPAIGN_GPUS"] = visible_devices
-    env["ANE_GPU_LOCK"] = "" if broker_mode else gpu.LOCK_TMPL.format(i=leased)
-    env["ANE_GPU_LOCKS"] = "" if broker_mode else ":".join(
+    env["ENGINETAILOR_CAMPAIGN_GPUS"] = visible_devices
+    env["ENGINETAILOR_GPU_LOCK"] = "" if broker_mode else gpu.LOCK_TMPL.format(i=leased)
+    env["ENGINETAILOR_GPU_LOCKS"] = "" if broker_mode else ":".join(
         gpu.LOCK_TMPL.format(i=index) for index in leased_gpus
     )
     # Always pin: ambient manager knobs must not override campaign worker
     # selection or the verifier's model/GPU/temp inputs.
-    env["ANE_WORKER"] = worker
-    env["ANE_CAMPAIGN_WORKER"] = worker
-    env["ANE_MODEL"] = model
-    env["ANE_CAMPAIGN_WORKER_MODEL"] = model
-    env["ANE_REASONING_EFFORT"] = effort
-    env["ANE_EFFORT"] = effort
-    env["ANE_CAMPAIGN_WORKER_EFFORT"] = effort
+    env["ENGINETAILOR_WORKER"] = worker
+    env["ENGINETAILOR_CAMPAIGN_WORKER"] = worker
+    env["ENGINETAILOR_MODEL"] = model
+    env["ENGINETAILOR_CAMPAIGN_WORKER_MODEL"] = model
+    env["ENGINETAILOR_REASONING_EFFORT"] = effort
+    env["ENGINETAILOR_EFFORT"] = effort
+    env["ENGINETAILOR_CAMPAIGN_WORKER_EFFORT"] = effort
     # spawn.sh creates the task branch from this exact immutable commit. The
     # symbolic ref is provenance only; it may advance when sibling workers
     # merge, while every member of this dispatch remains pinned.
-    env["ANE_TASK_BASE_REF"] = dispatch_base_ref
-    env["ANE_TASK_BASE_COMMIT"] = dispatch_base
+    env["ENGINETAILOR_TASK_BASE_REF"] = dispatch_base_ref
+    env["ENGINETAILOR_TASK_BASE_COMMIT"] = dispatch_base
     # Model artifacts are optional target facts, not controller defaults.
     # A weight-free operator campaign must not silently inherit Qwen weights.
-    model_dir = env.get("ANE_MODEL_DIR", "").strip()
-    model_repo = env.get("ANE_MODEL_REPO", "").strip()
-    task_tmpdir = env.get("ANE_TMPDIR") or _DEFAULT_TASK_TMPDIR
-    verify_python = env.get("ANE_PYTHON", "").strip() or os.path.abspath(
+    model_dir = env.get("ENGINETAILOR_MODEL_DIR", "").strip()
+    model_repo = env.get("ENGINETAILOR_MODEL_REPO", "").strip()
+    task_tmpdir = env.get("ENGINETAILOR_TMPDIR") or _DEFAULT_TASK_TMPDIR
+    verify_python = env.get("ENGINETAILOR_PYTHON", "").strip() or os.path.abspath(
         os.sys.executable
     )
     verify_python_path = Path(verify_python)
     if not verify_python_path.is_absolute():
-        raise RuntimeError("ANE_PYTHON must be an absolute interpreter path")
+        raise RuntimeError("ENGINETAILOR_PYTHON must be an absolute interpreter path")
     if not verify_python_path.is_file() or not os.access(verify_python_path, os.X_OK):
         raise RuntimeError(
-            f"ANE_PYTHON is not an executable file: {verify_python_path}"
+            f"ENGINETAILOR_PYTHON is not an executable file: {verify_python_path}"
         )
     verify_python = str(verify_python_path)
     for key, value in (
-        ("ANE_MODEL_DIR", model_dir),
-        ("ANE_MODEL_REPO", model_repo),
+        ("ENGINETAILOR_MODEL_DIR", model_dir),
+        ("ENGINETAILOR_MODEL_REPO", model_repo),
     ):
         if value:
             env[key] = value
         else:
             env.pop(key, None)
-    env["ANE_TMPDIR"] = task_tmpdir
-    env["ANE_PYTHON"] = verify_python
+    env["ENGINETAILOR_TMPDIR"] = task_tmpdir
+    env["ENGINETAILOR_PYTHON"] = verify_python
     verify_env = {
         # The long-lived deterministic supervisor is intentionally allowed to
         # run in a small controller environment.  Verification, however, must
         # use the provider interpreter selected at dispatch, not the
         # supervisor's own Python or an ambient PATH lookup.
-        "ANE_PYTHON": verify_python,
-        "ANE_CAMPAIGN_GPUS": visible_devices,
+        "ENGINETAILOR_PYTHON": verify_python,
+        "ENGINETAILOR_CAMPAIGN_GPUS": visible_devices,
         "CUDA_VISIBLE_DEVICES": "-1" if broker_mode else visible_devices,
         "TMPDIR": task_tmpdir,
     }
     if model_dir:
-        verify_env["ANE_MODEL_DIR"] = model_dir
+        verify_env["ENGINETAILOR_MODEL_DIR"] = model_dir
     if model_repo:
-        verify_env["ANE_MODEL_REPO"] = model_repo
+        verify_env["ENGINETAILOR_MODEL_REPO"] = model_repo
     # Wall-OSS has target-specific source pins (Thor and B200 live at different
     # roots). Preserve an explicit dispatch root so independent verification
     # cannot inherit a stale root from the long-lived supervisor process.
-    wallx_root = env.get("ANE_WALLX_ROOT", "").strip()
+    wallx_root = env.get("ENGINETAILOR_WALLX_ROOT", "").strip()
     if wallx_root:
-        verify_env["ANE_WALLX_ROOT"] = wallx_root
-        env["ANE_WALLX_ROOT"] = wallx_root
+        verify_env["ENGINETAILOR_WALLX_ROOT"] = wallx_root
+        env["ENGINETAILOR_WALLX_ROOT"] = wallx_root
     # Wall-OSS keeps every experimental executor explicit/default-off and
     # selects it through this candidate kill switch.  Pin the selector into the
     # verifier environment just like the model directory so an independent
     # family gate judges the dispatched candidate rather than silently falling
     # back to fused_rmsnorm.
-    walloss_variant = env.get("ANE_WALLOSS_VARIANT", "").strip()
+    walloss_variant = env.get("ENGINETAILOR_WALLOSS_VARIANT", "").strip()
     if walloss_variant:
-        verify_env["ANE_WALLOSS_VARIANT"] = walloss_variant
-        env["ANE_WALLOSS_VARIANT"] = walloss_variant
-    jit_root = env.get("OMOE_SGL_JIT_ROOT", "").strip()
+        verify_env["ENGINETAILOR_WALLOSS_VARIANT"] = walloss_variant
+        env["ENGINETAILOR_WALLOSS_VARIANT"] = walloss_variant
+    jit_root = env.get("ENGINETAILOR_SGL_JIT_ROOT", "").strip()
     if jit_root:
-        verify_env["OMOE_SGL_JIT_ROOT"] = jit_root
-        env["OMOE_SGL_JIT_ROOT"] = jit_root
+        verify_env["ENGINETAILOR_SGL_JIT_ROOT"] = jit_root
+        env["ENGINETAILOR_SGL_JIT_ROOT"] = jit_root
     if broker_mode:
         verify_env.update({key: env[key] for key in (
-            "ANE_GPU_ALLOCATOR", "ANE_GPU_RUN", "ANE_BROKER_SOCKET", "ANE_BROKER_OWNER"
+            "ENGINETAILOR_GPU_ALLOCATOR", "ENGINETAILOR_GPU_RUN", "ENGINETAILOR_BROKER_SOCKET", "ENGINETAILOR_BROKER_OWNER"
         )})
 
     return {
@@ -642,7 +642,7 @@ def _prepare_dispatch_plan(
                 if st.lifecycle_policy_version >= 1
                 else "main"
             ),
-            "accelerator_lock": env.get("ANE_ACCELERATOR_LOCK", ""),
+            "accelerator_lock": env.get("ENGINETAILOR_ACCELERATOR_LOCK", ""),
             "base_commit": dispatch_base,
             "accelerator_count": accelerator_count,
             "gpus": list(leased_gpus),
@@ -886,7 +886,7 @@ def dispatch_many(
     failed: list[dict] = []
     with ThreadPoolExecutor(
         max_workers=len(prepared),
-        thread_name_prefix=f"ane-dispatch-{name}",
+        thread_name_prefix=f"enginetailor-dispatch-{name}",
     ) as pool:
         futures = {pool.submit(_launch_prepared, plan): plan for plan in prepared}
         for future in as_completed(futures):
@@ -1012,9 +1012,9 @@ def _dry_run_result(plan: dict[str, Any]) -> dict:
         "task_source_path": str(Path(plan["composed_task"]).resolve()),
         "verify_env": plan["verify_env"],
         "env": {
-            "ANE_WORKER": plan["worker"],
-            "ANE_MODEL": plan["model"],
-            "ANE_REASONING_EFFORT": plan["effort"],
+            "ENGINETAILOR_WORKER": plan["worker"],
+            "ENGINETAILOR_MODEL": plan["model"],
+            "ENGINETAILOR_REASONING_EFFORT": plan["effort"],
         },
     }
 

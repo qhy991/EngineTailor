@@ -24,7 +24,7 @@ out[r, j] = bf16( (g * sigmoid(g)) * u )       # g = fp32(gate[r,j]), u = fp32(u
 Fixed Qwen3-4B shapes: `gate_up` is `(N, 2·9728)` bf16, `out` is `(N, 9728)` bf16
 (`intermediate_size = 9728`); `N` is the token count (decode B∈{1,16,64};
 static-batched N up to a few thousand). This matches
-`omoe/backends/mlp.py:torch_swiglu` and the `model.py` oracle `F.silu(gate)*up` —
+`enginetailor/backends/mlp.py:torch_swiglu` and the `model.py` oracle `F.silu(gate)*up` —
 but the runtime `.so` shares nothing with FlashInfer/SGL: it is our own CUDA
 source.
 
@@ -43,7 +43,7 @@ identical to the fp32 reference) across the real contiguous and row-strided shap
 
 The four prior ops were prefill-wired, so flag-ON decode was byte-unchanged by
 construction. **This op is different**: the graph-decode path calls
-`self._swiglu(gate_up)` directly (`omoe/model.py:1797`, `:1934`), so the native
+`self._swiglu(gate_up)` directly (`enginetailor/model.py:1797`, `:1934`), so the native
 kernel runs *on the decode metric path*. Acceptance therefore requires flag-ON
 decode **within 1%** of the default backend — a slow kernel that blows the
 guardrail is a STOP, not a merge. The kernel is memory-bound; it uses 128-bit
@@ -55,10 +55,10 @@ request budget.
 
 The runtime `.so` links only `libcudart` + `libc`/`libstdc++`/`libgcc_s` + the
 NVIDIA driver — **no** `libtorch*` / `libc10*` / `libtvm_ffi*` / `libflashinfer*`
-/ `sgl*`. A stable C ABI (`include/omoe_swiglu.h`) carries only raw device
+/ `sgl*`. A stable C ABI (`include/enginetailor_swiglu.h`) carries only raw device
 pointers + **element** shapes/strides + a dtype enum + a `cudaStream_t` (as
 `void*`). torch appears ONLY in the ctypes adapter
-(`omoe/backends/native_swiglu.py`) — *dispatch-time* use in the calling process,
+(`enginetailor/backends/native_swiglu.py`) — *dispatch-time* use in the calling process,
 never a link dep. Proven four ways: `objdump -p`, `nm -D -u`, a clean-child
 `/proc/self/maps` probe (a torch-free process loads + calls the ABI), and the
 `tests/test_native_swiglu.py` linkage assertions.
@@ -67,12 +67,12 @@ never a link dep. Proven four ways: `objdump -p`, `nm -D -u`, a clean-child
 
 ```
 native/swiglu/
-  include/omoe_swiglu.h                  # frozen C ABI (ABI version 1)
+  include/enginetailor_swiglu.h                  # frozen C ABI (ABI version 1)
   src/swiglu.cu                          # our own 128-bit-vectorized fp32-silu kernel
   build.sh                               # nvcc -> target-specific cubin-only .so
-  prebuilt/sm_100/libomoe_swiglu.so      # committed artifact (SASS cubin embedded)
+  prebuilt/sm_100/libenginetailor_swiglu.so      # committed artifact (SASS cubin embedded)
   prebuilt/sm_100/provenance.txt         # nvcc/ptxas versions, flags, sha256, objdump/nm, SASS
-  prebuilt/sm_110/libomoe_swiglu.so      # Thor artifact, source-built with CUDA 13.0
+  prebuilt/sm_110/libenginetailor_swiglu.so      # Thor artifact, source-built with CUDA 13.0
   prebuilt/sm_110/provenance.txt         # SM110 resources, deps, arch, and SASS receipts
 ```
 
@@ -80,7 +80,7 @@ native/swiglu/
 
 ```
 bash native/swiglu/build.sh                    # default B200 sm_100
-OMOE_SWIGLU_ARCH=sm_110 bash native/swiglu/build.sh  # Jetson AGX Thor
+ENGINETAILOR_SWIGLU_ARCH=sm_110 bash native/swiglu/build.sh  # Jetson AGX Thor
 ```
 
 Each cubin is embedded with matching compute/code architecture, so the runtime
@@ -89,26 +89,26 @@ live CUDA compute capability; unsupported devices fail closed.
 
 ## Runtime wiring
 
-Selected by `ANE_MLP_BACKEND=native-swiglu` — `omoe/backends/mlp.py` registers
+Selected by `ENGINETAILOR_MLP_BACKEND=native-swiglu` — `enginetailor/backends/mlp.py` registers
 `native_swiglu` in `get()`, and `model.py:313` reads
-`mlp_backends.get(self.mlp_backend)` **generically**, so `omoe/model.py` is
+`mlp_backends.get(self.mlp_backend)` **generically**, so `enginetailor/model.py` is
 byte-identical (guard PASS). Selecting the backend IS the opt-in; the default
 stays `flashinfer-swiglu`. The loader dlopen's the `.so` with ctypes; any
 missing-artifact / arch-mismatch / unsupported-shape case raises
 `NativeUnavailable` and the backend falls back to the default `silu_and_mul` — a
 pure accelerator, never a correctness dependency. Override the artifact path with
-`OMOE_SWIGLU_NATIVE_SO`. A monotonic `CALL_COUNT` proves the native kernel was
+`ENGINETAILOR_SWIGLU_NATIVE_SO`. A monotonic `CALL_COUNT` proves the native kernel was
 really exercised (not silently fallen back).
 
-For the qualified Wall-OSS/Thor composition, the absent-`ANE_WALLOSS_VARIANT`
+For the qualified Wall-OSS/Thor composition, the absent-`ENGINETAILOR_WALLOSS_VARIANT`
 default is `fixed_index_capture_native_gqa_swiglu`. Set
-`ANE_WALLOSS_VARIANT=fixed_index_capture_native_gqa` to restore the accepted
+`ENGINETAILOR_WALLOSS_VARIANT=fixed_index_capture_native_gqa` to restore the accepted
 native-GQA path without native SwiGLU dispatch.
 
 ## Correctness / acceptance
 
 Oracle-judged bf16 tolerance (measured 0.0 error vs the fp32 reference). Accepted
-only when `ANE_MLP_BACKEND=native-swiglu python -m omoe.models.qwen3.gate 128` prints GATE PASS
+only when `ENGINETAILOR_MLP_BACKEND=native-swiglu python -m enginetailor.models.qwen3.gate 128` prints GATE PASS
 (top-1 ≥ 98%) + negative control PASS + flag-ON decode within 1% of the default,
 with the native `CALL_COUNT` proving the kernel was really exercised, and
-`orchestrate.guard` PASS (`omoe/model.py` byte-identical).
+`orchestrate.guard` PASS (`enginetailor/model.py` byte-identical).

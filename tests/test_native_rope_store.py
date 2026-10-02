@@ -8,7 +8,7 @@ Bars, split by the two correctness parts the TASK fixes:
      c16 bf16 shapes (rope_dim=128; q=32 heads, k=v=8 kv heads; token counts
      1/16/64 decode + 2048/8192 batched-prefill; varied positions incl. 0), each
      length-128 head vector of the in-place-rotated q and k matches
-     ``omoe/ops/rope.py:qk_reference`` within a stated BF16 tolerance (<= 2 bf16
+     ``enginetailor/ops/rope.py:qk_reference`` within a stated BF16 tolerance (<= 2 bf16
      ULP; measured worst ~1 ULP ~= 1.6e-2). cos/sin come from the SAME shared
      float32 cos_sin_cache the model builds (``cat(cos(freqs), sin(freqs))``).
   2. **KV-cache write (BITWISE-exact)**: ``k_cache[out_loc]`` equals the rotated
@@ -31,12 +31,12 @@ import pathlib
 import subprocess
 import unittest
 
-os.environ.setdefault("OMOE_ROPE_STORE_NATIVE", "0")  # tests call the adapter directly
+os.environ.setdefault("ENGINETAILOR_ROPE_STORE_NATIVE", "0")  # tests call the adapter directly
 
 import torch  # noqa: E402
 
-from omoe.backends import native_rope_store as native  # noqa: E402
-from omoe.ops import rope as R  # noqa: E402
+from enginetailor.backends import native_rope_store as native  # noqa: E402
+from enginetailor.ops import rope as R  # noqa: E402
 
 HEAD_DIM = 128
 N_QO = 32   # Qwen3-4B q heads
@@ -50,14 +50,14 @@ ATOL = 3.2e-2
 
 _ARTIFACT = (
     pathlib.Path(__file__).resolve().parents[1]
-    / "native" / "rope_store" / "prebuilt" / "sm_100" / "libomoe_rope_store.so"
+    / "native" / "rope_store" / "prebuilt" / "sm_100" / "libenginetailor_rope_store.so"
 )
 _FORBIDDEN = ("torch", "c10", "tvm_ffi", "tvm-ffi", "flashinfer", "sgl", "cublas",
               "cudnn", "nvrtc", "triton")
 
 
 def _cos_sin_cache(max_pos: int, device) -> torch.Tensor:
-    """The SGL/omoe shared float32 cos/sin cache, exactly as
+    """The SGL/enginetailor shared float32 cos/sin cache, exactly as
     ``model._sgl_rope_cache``: ``cat(cos(freqs), sin(freqs))`` (T, 128)."""
     inv_freq = 1.0 / (THETA ** (torch.arange(0, HEAD_DIM, 2, device=device).float() / HEAD_DIM))
     pos = torch.arange(max_pos, device=device)
@@ -118,7 +118,7 @@ class OracleAndStore(unittest.TestCase):
         native._lib()  # noqa: SLF001 -- assert the .so loads (clean arch/ABI fail)
 
     def test_abi_version(self):
-        self.assertEqual(native._lib().omoe_rope_store_abi_version(), 1)  # noqa: SLF001
+        self.assertEqual(native._lib().enginetailor_rope_store_abi_version(), 1)  # noqa: SLF001
 
     def _make(self, n_tokens, seed, positions=None, out_loc=None, slots=None):
         torch.manual_seed(seed)

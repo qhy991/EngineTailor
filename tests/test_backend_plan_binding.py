@@ -7,8 +7,8 @@ from unittest import mock
 import pytest
 import torch
 
-from omoe.models.qwen3 import model as model_module
-from omoe.backends import (
+from enginetailor.models.qwen3 import model as model_module
+from enginetailor.backends import (
     dg_swiglu,
     fp8_gemm,
     fused_add_rmsnorm_quant,
@@ -88,7 +88,7 @@ def test_plan_selected_deepgemm_hot_path_ignores_later_env_drift(
     expected = object()
     quantize = mock.Mock(return_value=expected)
     monkeypatch.setattr(fp8_gemm, "_DG", (object(), quantize))
-    monkeypatch.setenv("ANE_FP8_GEMM", "rowwise")
+    monkeypatch.setenv("ENGINETAILOR_FP8_GEMM", "rowwise")
 
     assert fp8_gemm.dg_quantize_act(object()) is expected
     quantize.assert_called_once()
@@ -162,10 +162,10 @@ def test_load_records_the_impl_selected_before_import(
     isolated_dg_binding,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    loaded = ModuleType("deep_gemm_omoe")
+    loaded = ModuleType("deep_gemm_enginetailor")
     vendor = str(dg_swiglu._VENDOR)
     monkeypatch.setattr(dg_swiglu, "build", lambda: dg_swiglu._PKG)
-    monkeypatch.setitem(sys.modules, "deep_gemm_omoe", loaded)
+    monkeypatch.setitem(sys.modules, "deep_gemm_enginetailor", loaded)
     monkeypatch.setattr(sys, "path", [vendor, *sys.path])
 
     dg_swiglu.bind_impl(2)
@@ -353,6 +353,6 @@ def test_sgl_plan_compatibility_rejects_prebound_legacy_arm() -> None:
             "_flag_on",
             return_value=False,
         ),
-        pytest.raises(RuntimeError, match="OMOE_RMSNORM_NATIVE_A"),
+        pytest.raises(RuntimeError, match="ENGINETAILOR_RMSNORM_NATIVE_A"),
     ):
         sgl_jit_ops.bind_plan_compatibility(require_jit_assets=False)

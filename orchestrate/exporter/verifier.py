@@ -13,18 +13,18 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from omoe.artifacts import (
+from enginetailor.artifacts import (
     CompilerSpecializationError,
     CompilerSpecializationManifest,
     ExecutionPlanEnvelope,
     PlanEnvelopeError,
 )
-from omoe.artifacts.plugin_package import (
+from enginetailor.artifacts.plugin_package import (
     PluginPackageError,
     inspect_engine_provider_package_bundle,
 )
-from omoe.engine_plan import RUNTIME_OPTION_NAMES
-from omoe.runtime.abi import CURRENT_RUNTIME_ABI, RuntimeABI, RuntimeABIError
+from enginetailor.engine_plan import RUNTIME_OPTION_NAMES
+from enginetailor.runtime.abi import CURRENT_RUNTIME_ABI, RuntimeABI, RuntimeABIError
 
 from .common import (
     bundle_identity,
@@ -213,7 +213,7 @@ def _load_profile_descriptor(
         if (
             normalized != source
             or len(relative.parts) < 2
-            or relative.parts[0] != "omoe"
+            or relative.parts[0] != "enginetailor"
         ):
             raise ExportError(f"runtime profile source path is unsafe: {source}")
         if source.endswith(".py"):
@@ -325,7 +325,7 @@ def _load_manifest(bundle: Path) -> tuple[dict[str, Any], bytes]:
     schema_version = manifest.get("schema_version")
     if schema_version not in {1, 2, 3}:
         raise ExportError("unsupported bundle manifest schema")
-    if manifest.get("kind") != "omoe.target-runtime":
+    if manifest.get("kind") != "enginetailor.target-runtime":
         raise ExportError("bundle manifest has the wrong kind")
     expected_fields = {
         "schema_version",
@@ -357,7 +357,7 @@ def _load_manifest(bundle: Path) -> tuple[dict[str, Any], bytes]:
 
 
 def _expected_role(relative: str) -> str:
-    if relative.startswith("runtime/omoe/kernels/"):
+    if relative.startswith("runtime/enginetailor/kernels/"):
         return "kernel-source"
     if relative.startswith("runtime/vendor/"):
         return "derived-runtime"
@@ -488,18 +488,18 @@ def _verify_python_closure(
     selected: RuntimeProfile,
 ) -> None:
     selected_plan_module = {
-        "qwen3": "omoe.models.qwen3.plan",
-        "llama": "omoe.models.llama.plan",
+        "qwen3": "enginetailor.models.qwen3.plan",
+        "llama": "enginetailor.models.llama.plan",
     }.get(selected.arch)
     selected_model_module = {
-        "qwen3": "omoe.models.qwen3.model",
-        "llama": "omoe.models.llama.model",
+        "qwen3": "enginetailor.models.qwen3.model",
+        "llama": "enginetailor.models.llama.model",
     }.get(selected.arch)
-    known_model_modules = {"omoe.models.qwen3.model", "omoe.models.llama.model"}
+    known_model_modules = {"enginetailor.models.qwen3.model", "enginetailor.models.llama.model"}
     modules: dict[str, tuple[ast.AST, bool]] = {}
     for record in records:
         relative = record["path"]
-        if not relative.startswith("runtime/omoe/") or not relative.endswith(".py"):
+        if not relative.startswith("runtime/enginetailor/") or not relative.endswith(".py"):
             continue
         path = bundle / relative
         try:
@@ -533,7 +533,7 @@ def _verify_python_closure(
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
                 for alias in node.names:
-                    if alias.name.startswith("omoe") and alias.name not in modules:
+                    if alias.name.startswith("enginetailor") and alias.name not in modules:
                         raise ExportError(
                             "bundle internal import is unresolved: "
                             f"{module_name} -> {alias.name}"
@@ -549,24 +549,24 @@ def _verify_python_closure(
                         ) from exc
                 else:
                     target = node.module or ""
-                if not target.startswith("omoe"):
+                if not target.startswith("enginetailor"):
                     continue
                 if target not in modules:
                     if (
                         selected.execution_mode == "engine-provider"
-                        and module_name == "omoe.runtime.host"
-                        and target == "omoe.serve_openai"
+                        and module_name == "enginetailor.runtime.host"
+                        and target == "enginetailor.serve_openai"
                         and node in function_scoped_imports
                     ):
                         continue
                     if (
-                        module_name == "omoe.serve_openai"
+                        module_name == "enginetailor.serve_openai"
                         and target in known_model_modules
                         and target != selected_model_module
                     ):
                         continue
                     if (
-                        module_name == "omoe.runtime.model_registry"
+                        module_name == "enginetailor.runtime.model_registry"
                         and target in known_model_modules
                         and target != selected_model_module
                         and node in function_scoped_imports
@@ -578,8 +578,8 @@ def _verify_python_closure(
                     # family policy; imports for other families are unreachable
                     # in that profile and are not part of its runtime closure.
                     if (
-                        module_name == "omoe.engine_plan"
-                        and target in {"omoe.models.qwen3.plan", "omoe.models.llama.plan"}
+                        module_name == "enginetailor.engine_plan"
+                        and target in {"enginetailor.models.qwen3.plan", "enginetailor.models.llama.plan"}
                         and node in function_scoped_imports
                         and (
                             selected.execution_mode == "engine-provider"
@@ -594,7 +594,7 @@ def _verify_python_closure(
                         f"bundle internal import is unresolved: {module_name} -> {target}"
                     )
                 if (
-                    module_name == "omoe.runtime.model_registry"
+                    module_name == "enginetailor.runtime.model_registry"
                     and target in known_model_modules
                     and node in function_scoped_imports
                 ):
@@ -606,8 +606,8 @@ def _verify_python_closure(
                     # import check still enforce the runtime closure.
                     continue
                 if (
-                    module_name == "omoe.runtime.host"
-                    and target == "omoe.serve_openai"
+                    module_name == "enginetailor.runtime.host"
+                    and target == "enginetailor.serve_openai"
                     and node in function_scoped_imports
                 ):
                     # The compatibility factory is another deliberate lazy seam:
@@ -714,7 +714,7 @@ def _load_export_contract(
     runtime_environment = _mapping(
         contract_runtime.get("environment"), "export contract runtime environment"
     )
-    allowed_prefixes = ("ANE_",) if schema_version == 1 else ("ANE_", "OMOE_")
+    allowed_prefixes = ("ENGINETAILOR_",)
     if not all(
         isinstance(key, str)
         and key.startswith(allowed_prefixes)
@@ -844,7 +844,7 @@ def _verify_launcher_binding(bundle: Path, manifest: dict[str, Any]) -> None:
         # commits remain rebuildable.
         accepted = {_LAUNCHER}
         constructor = (
-            "Engine.from_legacy_environment"
+            "Engine.from_runtime_environment"
             if _bundled_engine_supports_named_legacy_constructor(bundle)
             else "Engine"
         )
@@ -868,9 +868,9 @@ def _verify_launcher_binding(bundle: Path, manifest: dict[str, Any]) -> None:
 
 
 def _bundled_engine_supports_named_legacy_constructor(bundle: Path) -> bool:
-    path = bundle / "runtime" / "omoe" / "serve_openai.py"
+    path = bundle / "runtime" / "enginetailor" / "serve_openai.py"
     try:
-        tree = ast.parse(path.read_bytes(), filename="runtime/omoe/serve_openai.py")
+        tree = ast.parse(path.read_bytes(), filename="runtime/enginetailor/serve_openai.py")
     except (OSError, SyntaxError) as exc:
         raise ExportError(f"cannot inspect bundled Engine compatibility API: {exc}")
     return _engine_supports_named_legacy_constructor(tree)
@@ -890,7 +890,7 @@ def _verify_runtime_selector_closure(
     selectors: set[str] = set()
     for record in records:
         relative = record["path"]
-        if not relative.startswith("runtime/omoe/") or not relative.endswith(".py"):
+        if not relative.startswith("runtime/enginetailor/") or not relative.endswith(".py"):
             continue
         try:
             tree = ast.parse((bundle / relative).read_bytes(), filename=relative)
@@ -960,7 +960,7 @@ def _verify_check_argv(
         valid = (
             len(argv) == 3
             and Path(argv[0]).name.startswith("python")
-            and argv[1:] == ["-m", "omoe.smoke"]
+            and argv[1:] == ["-m", "enginetailor.smoke"]
         )
     elif name in ("api_smoke", "hardware"):
         valid = (
@@ -1147,7 +1147,7 @@ def _verify_receipt_binding(
     schema_version = manifest.get("schema_version")
     if receipt.get("schema_version") != schema_version:
         raise ExportError("unsupported embedded qualification receipt schema")
-    if receipt.get("kind") != "omoe.release-qualification":
+    if receipt.get("kind") != "enginetailor.release-qualification":
         raise ExportError("embedded qualification receipt has the wrong kind")
     if receipt.get("overall") != "PASS":
         raise ExportError("embedded qualification receipt is not PASS")
@@ -1402,7 +1402,7 @@ def _verify_receipt_binding(
             str(record.get("path", "")), label="embedded qualification asset"
         )
         allowed_roots = (
-            Path("assets/vendor/deep_gemm_omoe"),
+            Path("assets/vendor/deep_gemm_enginetailor"),
             Path("assets/vendor/sgl_jit"),
             _COMPILER_ASSET_ROOT,
         )
@@ -1516,8 +1516,8 @@ def _bundled_execution_plan_summary(
                 "plan_hash": plan.plan_hash,
                 "target_spec": plan.target.to_dict(),
                 "capability_snapshot": value["capability_snapshot"],
-                "legacy_environment": value["compatibility"][
-                    "legacy_environment"
+                "runtime_environment": value["compatibility"][
+                    "runtime_environment"
                 ],
             }
         except (OSError, KeyError, TypeError, json.JSONDecodeError, PlanEnvelopeError) as exc:
@@ -1526,12 +1526,12 @@ def _bundled_execution_plan_summary(
             ) from exc
     elif execution_mode == "local-engine":
         parser_script = (
-            "from omoe.engine_plan import ExecutionPlan\n"
+            "from enginetailor.engine_plan import ExecutionPlan\n"
             "plan=ExecutionPlan.from_json_bytes(path.read_bytes())\n"
             "summary={'plan_hash':plan.plan_hash,"
             "'target_spec':plan.target.to_dict(),"
             "'capability_snapshot':plan.capabilities.to_dict(),"
-            "'legacy_environment':plan.model.options.to_dict()}\n"
+            "'runtime_environment':plan.model.options.to_dict()}\n"
         )
     else:
         raise ExportError("unsupported execution-plan verifier mode")
@@ -1545,7 +1545,7 @@ def _bundled_execution_plan_summary(
     )
     environment = dict(os.environ)
     for key in list(environment):
-        if key.startswith(("ANE_", "OMOE_")) or key in (
+        if key.startswith("ENGINETAILOR_") or key in (
             "PYTHONHOME",
             "PYTHONPATH",
             "PYTHONPYCACHEPREFIX",
@@ -1663,11 +1663,11 @@ def _verify_execution_plan_binding(
         if attributes.get(field) != expected:
             raise ExportError(f"execution-plan capability differs from target: {field}")
 
-    legacy_environment = _mapping(
-        summary.get("legacy_environment"),
+    runtime_environment = _mapping(
+        summary.get("runtime_environment"),
         "execution-plan legacy environment",
     )
-    if legacy_environment != _mapping(
+    if runtime_environment != _mapping(
         runtime.get("environment"), "manifest runtime environment"
     ):
         raise ExportError(
@@ -1781,8 +1781,8 @@ def _source_swiglu_enabled(environment: object) -> bool:
     if not isinstance(environment, dict):
         return True
     return (
-        environment.get("ANE_BP_SRC_SWIGLU", "1") != "0"
-        and environment.get("ANE_LLAMA_PP_SRC_SWIGLU", "1") != "0"
+        environment.get("ENGINETAILOR_BP_SRC_SWIGLU", "1") != "0"
+        and environment.get("ENGINETAILOR_LLAMA_PP_SRC_SWIGLU", "1") != "0"
     )
 
 
@@ -1810,7 +1810,7 @@ def _bound_source_swiglu_enabled(
         return value
     if model.get("kind") == "llama":
         return _source_swiglu_enabled(
-            _mapping(model.get("legacy_options"), "Llama legacy options")
+            _mapping(model.get("runtime_options"), "Llama legacy options")
         )
     raise ExportError("execution-plan model kind is unsupported")
 
@@ -1822,7 +1822,7 @@ def _apply_external_cache_environment(
 ) -> None:
     """Mirror the generated launcher's writable, out-of-bundle cache policy."""
     cache_input = Path(
-        environment.get("OMOE_CACHE_DIR", "/tmp/omoe-cache")
+        environment.get("ENGINETAILOR_CACHE_DIR", "/tmp/enginetailor-cache")
     ).expanduser()
     if working_directory is not None and not cache_input.is_absolute():
         cache_input = working_directory / cache_input
@@ -1877,7 +1877,7 @@ def _verify_profile_closure(
         else source_swiglu_enabled
     )
     has_vendor_runtime = any(
-        path.startswith("runtime/vendor/deep_gemm_omoe/") for path in runtime_assets
+        path.startswith("runtime/vendor/deep_gemm_enginetailor/") for path in runtime_assets
     )
     has_sgl_jit_runtime = any(
         path.startswith("runtime/vendor/sgl_jit/") for path in runtime_assets
@@ -2075,15 +2075,15 @@ def _isolated_import(
         else source_swiglu_enabled
     )
     dynamic_check = (
-        "import omoe.backends.dg_swiglu as dg_swiglu\n"
+        "import enginetailor.backends.dg_swiglu as dg_swiglu\n"
         "assert dg_swiglu.load() is not None, 'source-fused SwiGLU failed to load'\n"
         if swiglu_enabled
         else ""
     )
     entry_import = (
-        "import omoe.runtime.host as runtime_entry\n"
+        "import enginetailor.runtime.host as runtime_entry\n"
         if selected.execution_mode == "engine-provider"
-        else "import omoe.serve_openai as runtime_entry\n"
+        else "import enginetailor.serve_openai as runtime_entry\n"
     )
     script = (
         "import importlib,pathlib,sys\n"
@@ -2102,7 +2102,7 @@ def _isolated_import(
     )
     environment = dict(os.environ)
     for key in list(environment):
-        if key.startswith(("ANE_", "OMOE_")) or key in (
+        if key.startswith("ENGINETAILOR_") or key in (
             "PYTHONHOME",
             "PYTHONPATH",
             "PYTHONPYCACHEPREFIX",

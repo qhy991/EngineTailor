@@ -1,6 +1,6 @@
-# omoe_swiglu build provenance
+# enginetailor_swiglu build provenance
 built_arch: sm_100
-flags: -shared -Xcompiler -fPIC --cudart shared -gencode arch=compute_100,code=sm_100 -O3 -std=c++17 -I$HOME/ane-qwen3-b200-ne-swiglu-standalone/native/swiglu/include
+flags: -shared -Xcompiler -fPIC --cudart shared -gencode arch=compute_100,code=sm_100 -O3 -std=c++17 -I$HOME/enginetailor-qwen3-b200-ne-swiglu-standalone/native/swiglu/include
 so_mtime: 2026-07-25T02:59:51Z
 
 ## nvcc --version
@@ -18,7 +18,7 @@ Cuda compilation tools, release 13.2, V13.2.78
 Build cuda_13.2.r13.2/compiler.37668154_0
 
 ## sha256(.so)
-e4e79795d799e77beabd23b74c737138d4ac82957f727813eb45cdae4c708c05  $HOME/ane-qwen3-b200-ne-swiglu-standalone/native/swiglu/prebuilt/sm_100/libomoe_swiglu.so
+e4e79795d799e77beabd23b74c737138d4ac82957f727813eb45cdae4c708c05  $HOME/enginetailor-qwen3-b200-ne-swiglu-standalone/native/swiglu/prebuilt/sm_100/libenginetailor_swiglu.so
 
 ## objdump -p (NEEDED)
   NEEDED               libcudart.so.13
@@ -49,8 +49,8 @@ e4e79795d799e77beabd23b74c737138d4ac82957f727813eb45cdae4c708c05  $HOME/ane-qwen
                  U cudaGetLastError@libcudart.so.13
 
 ## embedded cubin arch (cuobjdump -lelf)
-ELF file    1: libomoe_swiglu.1.sm_100.cubin
-ELF file    2: libomoe_swiglu.2.sm_100.cubin
+ELF file    1: libenginetailor_swiglu.1.sm_100.cubin
+ELF file    2: libenginetailor_swiglu.2.sm_100.cubin
 
 ## SASS memory ops (want LDG.E.128 / STG.E.128, not scalar LDG.E)
       1         /*0190*/                   LDG.E.128.CONSTANT R8, desc[UR6][R14.64] ;                  /* 0x000000060e087981 */

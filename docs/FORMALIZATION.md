@@ -4,7 +4,7 @@
 below belong to an earlier research narrative. They have not been revalidated
 against the current code or the revised navigation README. Use
 [docs/ARCHITECTURE.md](ARCHITECTURE.md) for current organization policy and the
-[source map](../omoe/models/README.md) for actual support scope. This draft is
+[source map](../enginetailor/models/README.md) for actual support scope. This draft is
 not a current architectural conformance report.
 
 > **DRAFT for human review.** This is paper-support material (§2, "gap 2"): it
@@ -204,7 +204,7 @@ plan-bound T4.
 
 ---
 
-## 2. Worked scoring — omoe (this repo)
+## 2. Worked scoring — enginetailor (this repo)
 
 Grounded in README.md, docs/PHILOSOPHY.md, AGENTS.md, and CALIBRATION.md.
 
@@ -212,13 +212,13 @@ Grounded in README.md, docs/PHILOSOPHY.md, AGENTS.md, and CALIBRATION.md.
 |---|---|---|
 | **A1 bounded context** | **2** | One op = one file (`ops/*.py`) bundling reference + variants + `make_inputs` + `check` + `bench` (README §"The idea"). Optimizing attention is "open `ops/attention.py`, add a variant." No `ForwardBatch`/memory-pool entanglement. |
 | **A2 no intuition** | **2** | Every `Op` carries a naive `reference` oracle and a `check` that returns `IDENTICAL`/`DIVERGED`; `harness.py` + `bench_*.py` make correctness a read value (README §"Why agent-native", "correctness is a value the agent can read, not a judgment it has to make"). |
-| **A3 silent wrongness** | **2** | `python -m omoe.models.qwen3.gate` is the sole, mandatory acceptance authority: teacher-forced top-1 ≥98%, "Paris" probe, batched/prefix regression, run every time (AGENTS §worker-4). Calibrated: negative control scores 14.1%, faithful baseline 100%, threshold 98% (CALIBRATION §1) — demonstrated separation. |
+| **A3 silent wrongness** | **2** | `python -m enginetailor.models.qwen3.gate` is the sole, mandatory acceptance authority: teacher-forced top-1 ≥98%, "Paris" probe, batched/prefix regression, run every time (AGENTS §worker-4). Calibrated: negative control scores 14.1%, faithful baseline 100%, threshold 98% (CALIBRATION §1) — demonstrated separation. |
 | **A4 search not insight** | **2** | `profile.py` reports wall vs. actual kernel time and names decode as launch-bound in one number; README notes a naive GPU-timeline metric would hide this and the profiler was itself debugged to tell the truth. |
 | **A5 fast local feedback** | **2** | Op filter is seconds, in-process, CPU-or-CUDA; `smoke` runs CPU-only in seconds with no weights; the real target is a 4B model on one GPU, not 671B on a cluster. The demonstrated agent run closed the whole loop in ~11 min (README §"Proof"). |
 | **total** | **10 / 10** | The substrate was *designed against this rubric* — it is the reference implementation of a 2 on every axis, so a perfect score is expected, not surprising, and is not independent evidence of the rubric's discriminating power. |
 
-**Caveat (honest):** omoe scoring 10/10 is close to tautological — the
-axes are lifted from the same README section that describes omoe's design
+**Caveat (honest):** enginetailor scoring 10/10 is close to tautological — the
+axes are lifted from the same README section that describes enginetailor's design
 intent. The rubric earns its keep only if it *also* scores other substrates
 informatively; the contrast below is where it does work.
 

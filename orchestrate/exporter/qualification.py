@@ -25,16 +25,16 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from omoe.artifacts import (
+from enginetailor.artifacts import (
     CompilerSpecializationError,
     CompilerSpecializationManifest,
 )
-from omoe.engine_plan import (
+from enginetailor.engine_plan import (
     RUNTIME_OPTION_NAMES,
     known_arches,
     register_model_plan_plugin,
 )
-from omoe.runtime.abi import CURRENT_RUNTIME_ABI, RuntimeABI, RuntimeABIError
+from enginetailor.runtime.abi import CURRENT_RUNTIME_ABI, RuntimeABI, RuntimeABIError
 from orchestrate import acceptance_runner
 from orchestrate.gate_registry import capability
 from orchestrate.task_contract import TaskContractError, verify_compiled_contract
@@ -62,9 +62,9 @@ from .source import (
 
 RECEIPT_VERSION = 1
 _VERDICT_RE = re.compile(r"^(?:GATE|CONTROL) (?:PASS|FAIL)(?:\s|$)")
-_RUNTIME_SELECTOR_LITERAL_RE = re.compile(rb"\b(?:ANE|OMOE)_[A-Z0-9_]+\b")
-_RUNTIME_SELECTOR_TEXT_RE = re.compile(r"\b(?:ANE|OMOE)_[A-Z0-9_]+\b")
-_DEPLOYMENT_INPUT_NAMES = frozenset({"ANE_MODEL_DIR", "ANE_MODEL_REPO"})
+_RUNTIME_SELECTOR_LITERAL_RE = re.compile(rb"\bENGINETAILOR_[A-Z0-9_]+\b")
+_RUNTIME_SELECTOR_TEXT_RE = re.compile(r"\bENGINETAILOR_[A-Z0-9_]+\b")
+_DEPLOYMENT_INPUT_NAMES = frozenset({"ENGINETAILOR_MODEL_DIR", "ENGINETAILOR_MODEL_REPO"})
 _CONTROL_PATHS = (
     "orchestrate/guard.py",
     "orchestrate/task_contract.py",
@@ -132,7 +132,7 @@ def _engine_supports_named_legacy_constructor(tree: ast.AST) -> bool:
         if isinstance(node, ast.ClassDef) and node.name == "Engine":
             return any(
                 isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef))
-                and child.name == "from_legacy_environment"
+                and child.name == "from_runtime_environment"
                 for child in node.body
             )
     return False
@@ -142,9 +142,9 @@ def _source_engine_supports_named_legacy_constructor(
     spec: LoadedSpec,
     commit: str,
 ) -> bool:
-    blob, _mode = read_blob(spec.repo, commit, "omoe/serve_openai.py")
+    blob, _mode = read_blob(spec.repo, commit, "enginetailor/serve_openai.py")
     try:
-        tree = ast.parse(blob, filename="omoe/serve_openai.py")
+        tree = ast.parse(blob, filename="enginetailor/serve_openai.py")
     except SyntaxError as exc:
         raise ExportError(
             f"cannot inspect source Engine compatibility API: {exc}"
@@ -282,8 +282,7 @@ def _clean_environment(
     child = dict(base)
     for key in list(child):
         if (
-            key.startswith("ANE_")
-            or (plan_aware and key.startswith("OMOE_"))
+            key.startswith("ENGINETAILOR_")
             or key in ("PYTHONHOME", "PYTHONPATH")
         ):
             child.pop(key, None)
@@ -302,8 +301,8 @@ def _clean_environment(
         unplanned = sorted(
             key
             for key, value in contract_environment.items()
-            if key.startswith(("ANE_", "OMOE_"))
-            and key not in {"ANE_MODEL_DIR", "ANE_MODEL_REPO"}
+            if key.startswith("ENGINETAILOR_")
+            and key not in {"ENGINETAILOR_MODEL_DIR", "ENGINETAILOR_MODEL_REPO"}
             and runtime_environment.get(key) != value
         )
         if unplanned:
@@ -313,7 +312,7 @@ def _clean_environment(
             )
     child.update(runtime_environment)
     child.update(contract_environment)
-    child["ANE_MODEL_DIR"] = str(model_dir)
+    child["ENGINETAILOR_MODEL_DIR"] = str(model_dir)
     return child
 
 
@@ -607,9 +606,9 @@ def _api_smoke_script(
                 "assert hashlib.sha256(open(plugin_wheel,'rb').read()).hexdigest()=="
                 f"{provider_plugin['sha256']!r}\n"
                 "sys.path.insert(0,plugin_wheel)\n"
-                "from omoe.engine_plan import ExecutionPlan,register_model_plan_plugin\n"
-                "from omoe.plugin_sdk import check_model_plan_plugin\n"
-                "from omoe.runtime.providers import require_engine_provider_support\n"
+                "from enginetailor.engine_plan import ExecutionPlan,register_model_plan_plugin\n"
+                "from enginetailor.plugin_sdk import check_model_plan_plugin\n"
+                "from enginetailor.runtime.providers import require_engine_provider_support\n"
                 f"bootstrap=importlib.import_module({provider_plugin['module']!r})\n"
                 "model_plan=getattr(bootstrap,"
                 f"{provider_plugin['model_plan_attribute']!r})\n"
@@ -625,9 +624,9 @@ def _api_smoke_script(
                 "require_engine_provider_support(provider,plan)\n"
                 f"assert plan.target.served_model_name == {served_model_name!r}\n"
                 "assert plan.parallel.provider==provider.name\n"
-                "from omoe.runtime.contracts import DeploymentPolicy,EngineIdentity\n"
-                "from omoe.runtime.host import HostedEngineInstance\n"
-                "from omoe.serve_openai import build_app\n"
+                "from enginetailor.runtime.contracts import DeploymentPolicy,EngineIdentity\n"
+                "from enginetailor.runtime.host import HostedEngineInstance\n"
+                "from enginetailor.serve_openai import build_app\n"
                 "class ProbeEngine:\n"
                 " arch=plan.target.arch\n"
                 " model_id=plan.target.served_model_name\n"
@@ -654,8 +653,8 @@ def _api_smoke_script(
         return (
             "import sys\n"
             f"sys.path.insert(0, {root!r})\n"
-            "from omoe.engine_plan import ExecutionPlan\n"
-            "from omoe.serve_openai import Engine,build_app\n"
+            "from enginetailor.engine_plan import ExecutionPlan\n"
+            "from enginetailor.serve_openai import Engine,build_app\n"
             f"raw=open({str(execution_plan)!r},'rb').read()\n"
             "plan=ExecutionPlan.from_json_bytes(raw)\n"
             f"assert plan.plan_hash == {execution_plan_hash!r}\n"
@@ -677,8 +676,8 @@ def _api_smoke_script(
     return (
         "import sys\n"
         f"sys.path.insert(0, {root!r})\n"
-        "from omoe.serve_openai import Engine,build_app\n"
-        "factory=getattr(Engine,'from_legacy_environment',Engine)\n"
+        "from enginetailor.serve_openai import Engine,build_app\n"
+        "factory=getattr(Engine,'from_runtime_environment',Engine)\n"
         "engine=factory("
         f"{arch!r},{str(model_dir)!r},{max_len!r},{capacity!r})\n"
         f"engine.model_id={served_model_name!r}\n"
@@ -868,17 +867,17 @@ def _validate_api_smoke_script(
             served_model_name=served_model_name,
         )
         historical = current.replace(
-            "factory=getattr(Engine,'from_legacy_environment',Engine)\n",
+            "factory=getattr(Engine,'from_runtime_environment',Engine)\n",
             "",
             1,
         ).replace("engine=factory(", "engine=Engine(", 1)
         named = current.replace(
-            "factory=getattr(Engine,'from_legacy_environment',Engine)\n",
+            "factory=getattr(Engine,'from_runtime_environment',Engine)\n",
             "",
             1,
         ).replace(
             "engine=factory(",
-            "engine=Engine.from_legacy_environment(",
+            "engine=Engine.from_runtime_environment(",
             1,
         )
         accepted = {current}
@@ -914,8 +913,8 @@ def _write_log(
 def _swiglu_source_enabled(environment: Mapping[str, str]) -> bool:
     # Llama adds a family-local gate on top of the shared source-SwiGLU gate.
     return (
-        environment.get("ANE_BP_SRC_SWIGLU", "1") != "0"
-        and environment.get("ANE_LLAMA_PP_SRC_SWIGLU", "1") != "0"
+        environment.get("ENGINETAILOR_BP_SRC_SWIGLU", "1") != "0"
+        and environment.get("ENGINETAILOR_LLAMA_PP_SRC_SWIGLU", "1") != "0"
     )
 
 
@@ -1502,7 +1501,7 @@ def qualify(
 
             smoke_record, smoke_output = _check(
                 "smoke",
-                [sys.executable, "-m", "omoe.smoke"],
+                [sys.executable, "-m", "enginetailor.smoke"],
                 cwd=worktree,
                 environment=child_environment,
                 timeout_seconds=min(timeout_seconds, 600),
@@ -1644,7 +1643,7 @@ def qualify(
                     file_record(path, relative_to=staging, role="derived-runtime")
                     for path in copied
                 )
-            vendor_source = worktree / "vendor" / "deep_gemm_omoe"
+            vendor_source = worktree / "vendor" / "deep_gemm_enginetailor"
             source_swiglu_enabled = _plan_source_swiglu_enabled(
                 execution_plan,
                 spec.data["runtime"]["environment"],
@@ -1653,7 +1652,7 @@ def qualify(
                 if not vendor_source.is_dir():
                     raise ExportError(
                         "source-fused SwiGLU is enabled but qualification did not "
-                        "materialize vendor/deep_gemm_omoe; disable it explicitly "
+                        "materialize vendor/deep_gemm_enginetailor; disable it explicitly "
                         "or qualify in the complete target environment"
                     )
                 missing_vendor = [
@@ -1667,7 +1666,7 @@ def qualify(
                         + ", ".join(missing_vendor)
                     )
                 vendor_destination = (
-                    staging / "assets" / "vendor" / "deep_gemm_omoe"
+                    staging / "assets" / "vendor" / "deep_gemm_enginetailor"
                 )
                 copied = _copy_vendor_runtime(vendor_source, vendor_destination)
                 assets.extend(
@@ -1689,7 +1688,7 @@ def qualify(
         weights = _weight_inventory(final_model_files, model_before)
         receipt = {
             "schema_version": schema_version,
-            "kind": "omoe.release-qualification",
+            "kind": "enginetailor.release-qualification",
             "overall": "PASS",
             "export_contract_sha256": spec.digest,
             "source": {
@@ -1785,7 +1784,7 @@ def validate_receipt(spec: LoadedSpec) -> dict[str, Any]:
         or receipt_schema not in {1, 2, 3}
     ):
         raise ExportError("unsupported release receipt schema")
-    if receipt.get("kind") != "omoe.release-qualification":
+    if receipt.get("kind") != "enginetailor.release-qualification":
         raise ExportError("qualification receipt has the wrong kind")
     if receipt.get("overall") != "PASS":
         raise ExportError("qualification receipt is not PASS")
@@ -2181,7 +2180,7 @@ def validate_receipt(spec: LoadedSpec) -> dict[str, Any]:
             str(record.get("path", "")), label="qualification asset"
         )
         allowed_roots = (
-            Path("assets/vendor/deep_gemm_omoe"),
+            Path("assets/vendor/deep_gemm_enginetailor"),
             Path("assets/vendor/sgl_jit"),
             _COMPILER_ASSET_ROOT,
         )

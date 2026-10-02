@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 import unittest
 
-from omoe.perf_metrics import (
+from enginetailor.perf_metrics import (
     DEVICE_PEAKS,
     METRICS_VERSION,
     QWEN3_4B,
@@ -89,7 +89,7 @@ class CostTests(unittest.TestCase):
 class EstimateRowTests(unittest.TestCase):
     def _decode_row(self, **kw):
         base = {
-            "stack": "omoe",
+            "stack": "enginetailor",
             "metric": "decode_ms_step",
             "batch": 1,
             "input_len": 64,
@@ -118,7 +118,7 @@ class EstimateRowTests(unittest.TestCase):
         self.assertAlmostEqual(est["effective_bw_gbs"] / approx, 1.0, delta=0.05)
 
     def test_same_cost_across_stacks(self):
-        a = estimate_row(self._decode_row(stack="omoe", ms_step=2.6))
+        a = estimate_row(self._decode_row(stack="enginetailor", ms_step=2.6))
         b = estimate_row(self._decode_row(stack="sglang", ms_step=3.2))
         self.assertEqual(a["model_flops"], b["model_flops"])
         self.assertEqual(a["estimated_bytes"], b["estimated_bytes"])
@@ -160,7 +160,7 @@ class EstimateRowTests(unittest.TestCase):
 
     def test_prefill_row(self):
         est = estimate_row({
-            "stack": "omoe",
+            "stack": "enginetailor",
             "metric": "prefill_ms",
             "batch": 1,
             "input_len": 2048,

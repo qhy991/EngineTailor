@@ -10,7 +10,7 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from omoe.artifacts import (
+from enginetailor.artifacts import (
     CapsuleDescriptor,
     SignatureVerificationError,
     SignedSupplyChainStatement,
@@ -21,20 +21,20 @@ from omoe.artifacts import (
     sign_supply_chain_statement,
     verify_supply_chain_statement,
 )
-from omoe.artifacts.plugin_package import (
+from enginetailor.artifacts.plugin_package import (
     PluginEntrypoint,
     PluginPackageManifest,
     sign_plugin_package_manifest,
 )
-from omoe.engine_plan import (
+from enginetailor.engine_plan import (
     CapabilitySnapshot,
-    LegacyOptions,
+    RuntimeOptions,
     ParallelExecutionPlan,
     TargetSpec,
     compile_execution_plan,
 )
-from omoe.plugin_sdk import PLUGIN_SDK_VERSION
-from omoe.runtime import (
+from enginetailor.plugin_sdk import PLUGIN_SDK_VERSION
+from enginetailor.runtime import (
     CURRENT_RUNTIME_ABI,
     ENGINE_PROVIDER_API,
     CapsuleLoadSpec,
@@ -112,9 +112,9 @@ def test_signed_provider_resolution_establishes_trust_before_target_import(
         order.append("join-bootstrap")
         return Bootstrap()
 
-    monkeypatch.setattr("omoe.plugin_sdk.discover_plugin_package", discover)
+    monkeypatch.setattr("enginetailor.plugin_sdk.discover_plugin_package", discover)
     monkeypatch.setattr(
-        "omoe.plugin_sdk.resolve_engine_provider_bootstrap",
+        "enginetailor.plugin_sdk.resolve_engine_provider_bootstrap",
         resolve_bootstrap,
     )
 
@@ -130,7 +130,7 @@ def test_signed_provider_resolution_establishes_trust_before_target_import(
         order.append("check-provider-support")
 
     monkeypatch.setattr(
-        "omoe.runtime.providers.require_engine_provider_support",
+        "enginetailor.runtime.providers.require_engine_provider_support",
         require_support,
     )
     capsule_wheels = tmp_path / "capsule-wheels"
@@ -195,7 +195,7 @@ def test_signed_provider_resolution_rejects_statement_substitution_before_import
         lambda *_args: (embedded, tmp_path),
     )
     monkeypatch.setattr(
-        "omoe.plugin_sdk.discover_plugin_package",
+        "enginetailor.plugin_sdk.discover_plugin_package",
         lambda *_args, **_kwargs: pytest.fail(
             "substituted Provider statement reached target discovery"
         ),
@@ -226,7 +226,7 @@ def test_signed_provider_resolution_never_discovers_after_capsule_trust_failure(
         ),
     )
     monkeypatch.setattr(
-        "omoe.plugin_sdk.discover_plugin_package",
+        "enginetailor.plugin_sdk.discover_plugin_package",
         lambda *_args, **_kwargs: pytest.fail(
             "target plugin discovery ran before Capsule trust"
         ),
@@ -266,7 +266,7 @@ def test_signed_provider_admission_enters_host_before_provider_construction(
     plan = compile_execution_plan(
         target,
         CapabilitySnapshot(device_kind="cuda"),
-        options=LegacyOptions.from_dict({"ANE_LLAMA_DECODE": "eager"}),
+        options=RuntimeOptions.from_dict({"ENGINETAILOR_LLAMA_DECODE": "eager"}),
         parallel=ParallelExecutionPlan(provider="fixture-provider"),
     )
     descriptor = replace(_descriptor(), plan_hash=plan.plan_hash)
@@ -307,13 +307,13 @@ def test_signed_provider_admission_enters_host_before_provider_construction(
         lambda *_args, **_kwargs: events.append("verify-capsule"),
     )
     monkeypatch.setattr(
-        "omoe.plugin_sdk.discover_plugin_package",
+        "enginetailor.plugin_sdk.discover_plugin_package",
         lambda *_args, **_kwargs: (
             events.append("verify-discover-plugin") or (object(),)
         ),
     )
     monkeypatch.setattr(
-        "omoe.plugin_sdk.resolve_engine_provider_bootstrap",
+        "enginetailor.plugin_sdk.resolve_engine_provider_bootstrap",
         lambda _discovered: events.append("join-bootstrap") or Bootstrap(),
     )
     monkeypatch.setattr(
@@ -322,7 +322,7 @@ def test_signed_provider_admission_enters_host_before_provider_construction(
         or unsigned_load_spec,
     )
     monkeypatch.setattr(
-        "omoe.runtime.providers.require_engine_provider_support",
+        "enginetailor.runtime.providers.require_engine_provider_support",
         lambda actual_provider, actual_plan: events.append("resolver-support"),
     )
 
@@ -353,11 +353,11 @@ def test_signed_provider_admission_enters_host_before_provider_construction(
         return original_verify(statement, trust_store)
 
     monkeypatch.setattr(
-        "omoe.artifacts.supply_chain.verify_supply_chain_statement",
+        "enginetailor.artifacts.supply_chain.verify_supply_chain_statement",
         host_verify,
     )
     original_host_support = __import__(
-        "omoe.runtime.host", fromlist=["require_engine_provider_support"]
+        "enginetailor.runtime.host", fromlist=["require_engine_provider_support"]
     ).require_engine_provider_support
 
     def host_support(actual_provider, actual_plan):
@@ -365,7 +365,7 @@ def test_signed_provider_admission_enters_host_before_provider_construction(
         return original_host_support(actual_provider, actual_plan)
 
     monkeypatch.setattr(
-        "omoe.runtime.host.require_engine_provider_support",
+        "enginetailor.runtime.host.require_engine_provider_support",
         host_support,
     )
 
@@ -461,7 +461,7 @@ def test_signed_provider_admission_rechecks_capsule_before_provider_create(
     plan = compile_execution_plan(
         target,
         CapabilitySnapshot(device_kind="cuda"),
-        options=LegacyOptions.from_dict({"ANE_LLAMA_DECODE": "eager"}),
+        options=RuntimeOptions.from_dict({"ENGINETAILOR_LLAMA_DECODE": "eager"}),
         parallel=ParallelExecutionPlan(provider="fixture-provider"),
     )
     descriptor = replace(_descriptor(), plan_hash=plan.plan_hash)
@@ -659,7 +659,7 @@ def test_v2_supply_chain_statement_binds_build_and_index_provenance(tmp_path) ->
     provenance = SupplyChainProvenance(
         package_index_url="https://packages.example/simple",
         base_image="registry.example/cuda@sha256:" + "a" * 64,
-        image_reference="registry.example/omoe/fixture:release",
+        image_reference="registry.example/enginetailor/fixture:release",
         platform="linux/amd64",
     )
     statement = SupplyChainStatement(
@@ -686,7 +686,7 @@ def guarded(name, *args, **kwargs):
         raise RuntimeError('cryptography import is forbidden')
     return real_import(name, *args, **kwargs)
 builtins.__import__ = guarded
-from omoe.artifacts.capsule import CapsuleDescriptor
+from enginetailor.artifacts.capsule import CapsuleDescriptor
 print(CapsuleDescriptor.__name__)
 """
     result = subprocess.run(

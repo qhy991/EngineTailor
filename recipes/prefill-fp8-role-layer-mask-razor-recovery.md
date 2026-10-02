@@ -7,11 +7,11 @@ hardware: sm_120 (RTX 5070 Laptop)
 regime: prefill, batch=1, graph, mlp_gate_up fp8 projections, teacher-forced n=128
 verdict: CONDITIONAL
 effect: all-24-layer mlp_gate_up fp8 PP@4k 8353 -> 10167 prompt_tps (1.22x) but gate stage-1 125/128=97.7% FAIL; drop the single razor-hot full-attention layer (mask 0-14,16-23) -> gate 126/128=98.4% PASS at PP@4k 9488 prompt_tps (1.136x), gen -1.8%
-evidence: ANE_QWEN35_PREFILL_GEMM=fp8 ANE_QWEN35_PREFILL_FP8_MLP_GATE_UP_LAYERS=0-14,16-23 gate_qwen35 128 PASS 126/128, negative-control convicts 109/128; runs/qwen35-2b-rtx5070-prefill-fp8-board-beat-sgl/RESULT.md
+evidence: ENGINETAILOR_QWEN35_PREFILL_GEMM=fp8 ENGINETAILOR_QWEN35_PREFILL_FP8_MLP_GATE_UP_LAYERS=0-14,16-23 gate_qwen35 128 PASS 126/128, negative-control convicts 109/128; runs/qwen35-2b-rtx5070-prefill-fp8-board-beat-sgl/RESULT.md
 source: task/prefill-fp8-board-beat-sgl RESULT.md
 date: 2026-07-25
 model-scope: hybrid decoder (Gated-DeltaNet linear-attn + periodic full-attn), full_attention_interval=4
-preconditions: declared prefill-fp8 board (opt-in, default stays bf16), per-role layer-mask env wired (ANE_QWEN35_PREFILL_FP8_<ROLE>_LAYERS), teacher-forced gate is the acceptance authority, tip stage-1 razor <=1 token below the bar under whole-role fp8
+preconditions: declared prefill-fp8 board (opt-in, default stays bf16), per-role layer-mask env wired (ENGINETAILOR_QWEN35_PREFILL_FP8_<ROLE>_LAYERS), teacher-forced gate is the acceptance authority, tip stage-1 razor <=1 token below the bar under whole-role fp8
 failure-modes: whole-role (all-layer) mlp_gate_up fp8 razor-fails stage-1 by exactly 1 token (125/128); the hot layer is model/tip-specific so a baked-in default mask is fragile -> keep it as an opt-in env recipe, re-bisect per tip
 ---
 
@@ -26,7 +26,7 @@ teacher-forced step reads it, so a per-layer fp8 quant error in the residual
 stream amplifies into ~3 argmax flips.
 
 The recovery is a **per-role layer mask**, not abandoning the role. A forward
-bisect over `ANE_QWEN35_PREFILL_FP8_MLP_GATE_UP_LAYERS` localizes the flip to a
+bisect over `ENGINETAILOR_QWEN35_PREFILL_FP8_MLP_GATE_UP_LAYERS` localizes the flip to a
 **single argmax-hot layer** (here layer 15, a `full_attention` layer under
 `full_attention_interval=4`): masks `0-11`/`0-12`/`0-13`/`0-14` all PASS
 (126-127/128) while `0-15` drops to 125/128. Skipping only that layer —

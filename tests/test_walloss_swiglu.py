@@ -6,8 +6,8 @@ from types import SimpleNamespace
 import pytest
 import torch
 
-from omoe.backends import native_swiglu
-from omoe.models.walloss import runtime as walloss_swiglu
+from enginetailor.backends import native_swiglu
+from enginetailor.models.walloss import runtime as walloss_swiglu
 
 
 class _FakeSiLU:
@@ -242,9 +242,9 @@ def test_candidate_forbids_artifact_override_before_mutation(
 ) -> None:
     model = _FakeModel()
     originals = _all_mlps(model)
-    monkeypatch.setenv("OMOE_SWIGLU_NATIVE_SO", "/tmp/not-authorized.so")
+    monkeypatch.setenv("ENGINETAILOR_SWIGLU_NATIVE_SO", "/tmp/not-authorized.so")
 
-    with pytest.raises(RuntimeError, match="forbids OMOE_SWIGLU_NATIVE_SO"):
+    with pytest.raises(RuntimeError, match="forbids ENGINETAILOR_SWIGLU_NATIVE_SO"):
         with walloss_swiglu.native_walloss_swiglus(
             model,
             negative_control=False,

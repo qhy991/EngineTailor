@@ -8,7 +8,7 @@ historical experiment environment.
 
 Paper-facing fair claim binds to the frozen manifest:
 
-- `runs/pi05-omoe-orin-fair-remeasure-beat/evidence/environment.json`
+- `runs/pi05-enginetailor-orin-fair-remeasure-beat/evidence/environment.json`
 - cell `paper:pi05-orin:fair-phyai-cuda-event`
 - index: `paper/ENVIRONMENT-INDEX.md`
 
@@ -16,7 +16,7 @@ Paper-facing fair claim binds to the frozen manifest:
 
 | role | interpreter | torch | notes |
 |---|---|---|---|
-| Omoe tip | `mizar-robo/.venv-gr00t` | 2.11.0+cu130 | Triton 3.6.0; tip env FUSED_A/FUSED_A2 default-ON |
+| EngineTailor tip | `mizar-robo/.venv-gr00t` | 2.11.0+cu130 | Triton 3.6.0; tip env FUSED_A/FUSED_A2 default-ON |
 | PhyAI peer | `phyai/.venv` | 2.11.0+cu130 | FlashInfer 0.6.12; whole-step CUDA graph |
 
 Weights: `pi05_libero_base` (hashes in frozen `environment.json`).
@@ -26,7 +26,7 @@ Weights: `pi05_libero_base` (hashes in frozen `environment.json`).
 - Board: NVIDIA Jetson AGX Orin Developer Kit
 - L4T R39.2.0 / Ubuntu 24.04 / driver 595.78
 - `nvpmodel` MAXN; `jetson_clocks` **not** locked
-- GPU exclusivity via `flock /tmp/ane-b200-gpu-0.lock`
+- GPU exclusivity via `flock /tmp/enginetailor-b200-gpu-0.lock`
 
 ## Reproduce fair remasure
 
@@ -34,7 +34,7 @@ Weights: `pi05_libero_base` (hashes in frozen `environment.json`).
 # from repo root, with tip + PhyAI interpreters on PATH via the remasure wrapper
 bash scratch/remeasure_fair_tip_vs_phyai.sh
 python scripts/capture_experiment_env.py \
-  --run-dir runs/pi05-omoe-orin-fair-remeasure-beat --verify
+  --run-dir runs/pi05-enginetailor-orin-fair-remeasure-beat --verify
 ```
 
 ## Capture a new Orin cell

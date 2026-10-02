@@ -7,10 +7,10 @@ hardware:    sm_100 (B200), CUDA 13.2 nvcc/ptxas, driver 13.x
 regime:      batched-prefill store seam (per-row independent; N=B*T up to a few thousand); decode seam untouched
 verdict:     CONDITIONAL
 effect:      Δ≈0 latency (env-gated OFF default; decode metric byte-unchanged — the seam is prefill-only; flag-ON gate within noise of the flag-OFF baseline); durable FOURTH/LAST torch-free operator + stable C ABI; KV write BITWISE-exact (torch.equal) — a single correctness class, no tolerance. Completes standalone coverage of the four floor seam ops.
-evidence:    ANE_BP_SGL_MODE=store OMOE_KVSTORE_NATIVE=1 omoe.models.qwen3.gate 128 PASS + neg-control PASS + guard PASS + native CALL_COUNT>0 (144 hits/prefill stage); runs/qwen3-b200-ne-kvstore-standalone
+evidence:    ENGINETAILOR_BP_SGL_MODE=store ENGINETAILOR_KVSTORE_NATIVE=1 enginetailor.models.qwen3.gate 128 PASS + neg-control PASS + guard PASS + native CALL_COUNT>0 (144 hits/prefill stage); runs/qwen3-b200-ne-kvstore-standalone
 source:      runs/qwen3-b200-ne-kvstore-standalone (task/qwen3-b200-ne-kvstore-standalone)
 date:        2026-07-25
-preconditions: an env-gated backend seam that already intercepts the op WITHOUT editing the guard-frozen omoe/model.py (here sgl_jit_ops.store_cache); the op is a pure scatter (no math) so correctness is entirely bitwise; a fixed row width (num_kv*head_dim) so a cubin-only .so needs no runtime JIT; per-row independent so one warp-per-row(-split) byte copy is correct at any batch count; distinct slot ids (duplicate index is a data race in the OSS kernel too)
+preconditions: an env-gated backend seam that already intercepts the op WITHOUT editing the guard-frozen enginetailor/model.py (here sgl_jit_ops.store_cache); the op is a pure scatter (no math) so correctness is entirely bitwise; a fixed row width (num_kv*head_dim) so a cubin-only .so needs no runtime JIT; per-row independent so one warp-per-row(-split) byte copy is correct at any batch count; distinct slot ids (duplicate index is a data race in the OSS kernel too)
 model-scope: gqa
 transfer: fourth application of standalone-native-operator-c-abi-seam (after qknorm + rope-store); the FIRST purely-bitwise seam op (no oracle-judged component) — the acceptance is torch.equal only
 ---
@@ -41,7 +41,7 @@ untouched.
    `sgl_jit_aot.store_cache → JIT StoreKVCacheKernel`; the native branch is one
    more `if native.enabled(): try native; except NativeUnavailable: fall through`
    inserted after the `row_bytes/num_split/size_limit` defaults are resolved. Flag
-   OFF ⇒ short-circuits before any dlopen ⇒ `omoe/model.py` byte-unchanged (guard
+   OFF ⇒ short-circuits before any dlopen ⇒ `enginetailor/model.py` byte-unchanged (guard
    PASS). `model.py` is never edited.
 
 2. **Pure scatter ⇒ one bitwise class.** For each source row t,
@@ -84,7 +84,7 @@ Same 5 steps as the parent. Deltas for a pure-scatter op:
    state.
 3. Reach the seam on the right path: the default bf16 path fuses store into the
    `qknorm_rope_store` megakernel (or the separate rope+store) and never calls
-   the bare store seam — set `ANE_BP_SGL_MODE=store` so the prelude runs the store
+   the bare store seam — set `ENGINETAILOR_BP_SGL_MODE=store` so the prelude runs the store
    piece separately, and confirm with `native_kvstore.CALL_COUNT`.
 
 ## Gotchas

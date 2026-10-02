@@ -9,7 +9,7 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from omoe.artifacts.plugin_package import (
+from enginetailor.artifacts.plugin_package import (
     PluginEntrypoint,
     PluginPackageError,
     PluginPackageManifest,
@@ -18,13 +18,13 @@ from omoe.artifacts.plugin_package import (
     discover_signed_plugin_package,
     inspect_engine_provider_package_bundle,
 )
-from omoe.artifacts.supply_chain import WheelhouseLock
-from omoe.plugin_sdk import (
+from enginetailor.artifacts.supply_chain import WheelhouseLock
+from enginetailor.plugin_sdk import (
     PLUGIN_SDK_VERSION,
     discover_plugin_package,
     sign_plugin_package_manifest,
 )
-from omoe.runtime import CURRENT_RUNTIME_ABI, RuntimeABI
+from enginetailor.runtime import CURRENT_RUNTIME_ABI, RuntimeABI
 from orchestrate.exporter.cli import main as export_main
 
 
@@ -230,7 +230,7 @@ def test_signed_plugin_discovery_rejects_trust_abi_sdk_and_ambient_origin(
     incompatible = PluginPackageManifest(
         distribution=manifest.distribution,
         version=manifest.version,
-        sdk_version="omoe.plugin/0.1",
+        sdk_version="enginetailor.plugin/0.1",
         runtime_abi=manifest.runtime_abi,
         dependency_lock=manifest.dependency_lock,
         wheel=manifest.wheel,
@@ -254,7 +254,7 @@ def test_signed_plugin_discovery_rejects_trust_abi_sdk_and_ambient_origin(
             wheelhouse=wheelhouse,
             trust_store={"plugin-publisher": private.public_key()},
             sdk_version=PLUGIN_SDK_VERSION,
-            host_runtime_abi=RuntimeABI("omoe.runtime", 1, 0),
+            host_runtime_abi=RuntimeABI("enginetailor.runtime", 1, 0),
         )
 
     ambient = PluginPackageManifest(
@@ -388,7 +388,7 @@ def guarded(name, *args, **kwargs):
         raise RuntimeError('cryptography import is forbidden')
     return real_import(name, *args, **kwargs)
 builtins.__import__ = guarded
-from omoe.plugin_sdk import PLUGIN_SDK_VERSION
+from enginetailor.plugin_sdk import PLUGIN_SDK_VERSION
 print(PLUGIN_SDK_VERSION)
 """
     result = subprocess.run(

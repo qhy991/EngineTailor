@@ -20,13 +20,13 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from omoe.artifacts import (
+from enginetailor.artifacts import (
     CapsuleCatalogEntry,
     CapsuleStatus,
     CatalogRoute,
     CatalogSnapshot,
 )
-from omoe.control_plane import (
+from enginetailor.control_plane import (
     CapsuleModelDirectory,
     DeploymentBootstrapManifest,
     DeploymentHealthConfig,
@@ -37,7 +37,7 @@ from omoe.control_plane import (
     RemoteAuthorityConfig,
     TrustedKeyFile,
 )
-from omoe.runtime import DeploymentPolicy
+from enginetailor.runtime import DeploymentPolicy
 from orchestrate.deployment_bootstrap import assemble_deployment
 from orchestrate.exporter.artifact_materializer import (
     DockerOciArtifactTransport,
@@ -52,8 +52,8 @@ from orchestrate.exporter.supply_chain import (
 from tests.test_export_v2_bundle import _make_v2_bundle
 
 pytestmark = pytest.mark.skipif(
-    os.environ.get("OMOE_RUN_REGISTRY_LIVE") != "1",
-    reason="set OMOE_RUN_REGISTRY_LIVE=1 for the Docker Registry gate",
+    os.environ.get("ENGINETAILOR_RUN_REGISTRY_LIVE") != "1",
+    reason="set ENGINETAILOR_RUN_REGISTRY_LIVE=1 for the Docker Registry gate",
 )
 
 _FIXTURE_DISTRIBUTIONS = (
@@ -106,7 +106,7 @@ def _fixture_wheel(path: Path, distribution: str) -> None:
         archive.writestr(
             f"{dist_info}/WHEEL",
             "Wheel-Version: 1.0\n"
-            "Generator: omoe-registry-live-gate\n"
+            "Generator: enginetailor-registry-live-gate\n"
             "Root-Is-Purelib: true\n"
             "Tag: py3-none-any\n",
         )
@@ -362,7 +362,7 @@ def _wait_for_registry(registry: str, certificate: Path) -> None:
 
 def _base_image_digest(docker: str, env: dict[str, str]) -> str:
     reference = os.environ.get(
-        "OMOE_REGISTRY_GATE_BASE_IMAGE",
+        "ENGINETAILOR_REGISTRY_GATE_BASE_IMAGE",
         "docker.io/library/python:3.11-slim",
     )
     completed = _run(
@@ -392,16 +392,16 @@ def test_authenticated_registry_retry_and_post_push_digest(
         pytest.skip("docker and openssl are required")
 
     suffix = uuid.uuid4().hex[:12]
-    registry_container = f"omoe-registry-live-{suffix}"
-    builder_name = f"omoe-registry-live-{suffix}"
-    network_name = f"omoe-registry-live-{suffix}"
+    registry_container = f"enginetailor-registry-live-{suffix}"
+    builder_name = f"enginetailor-registry-live-{suffix}"
+    network_name = f"enginetailor-registry-live-{suffix}"
     docker_config = tmp_path / "docker-config"
     auth = tmp_path / "auth"
     tls = tmp_path / "tls"
     for directory in (docker_config, auth, tls):
         directory.mkdir()
 
-    username = "omoe-live-gate"
+    username = "enginetailor-live-gate"
     password = uuid.uuid4().hex
     isolated_env = os.environ.copy()
     isolated_env["DOCKER_CONFIG"] = str(docker_config)
@@ -470,7 +470,7 @@ def test_authenticated_registry_retry_and_post_push_digest(
                 "--env",
                 "REGISTRY_AUTH=htpasswd",
                 "--env",
-                "REGISTRY_AUTH_HTPASSWD_REALM=OMOE live gate",
+                "REGISTRY_AUTH_HTPASSWD_REALM=ENGINETAILOR live gate",
                 "--env",
                 "REGISTRY_AUTH_HTPASSWD_PATH=/auth/htpasswd",
                 "--env",
@@ -551,10 +551,10 @@ def test_authenticated_registry_retry_and_post_push_digest(
                 wheelhouse=wheelhouse,
                 package_index_url="https://pypi.org/simple",
                 base_image=base_image,
-                image_reference=f"{registry}/omoe/transport-fixture:unauthenticated",
+                image_reference=f"{registry}/enginetailor/transport-fixture:unauthenticated",
                 platform="linux/amd64",
                 builder_executable=docker,
-                key_id="omoe-live-gate",
+                key_id="enginetailor-live-gate",
                 private_key=private_key,
                 output=unauthenticated_output,
             )
@@ -636,10 +636,10 @@ def test_authenticated_registry_retry_and_post_push_digest(
             wheelhouse=wheelhouse,
             package_index_url="https://pypi.org/simple",
             base_image=base_image,
-            image_reference=f"{registry}/omoe/transport-fixture:release",
+            image_reference=f"{registry}/enginetailor/transport-fixture:release",
             platform="linux/amd64",
             builder_executable=wrapper,
-            key_id="omoe-live-gate",
+            key_id="enginetailor-live-gate",
             private_key=private_key,
             output=output,
             max_push_attempts=2,
@@ -652,7 +652,7 @@ def test_authenticated_registry_retry_and_post_push_digest(
             capsule,
             signed=signed,
             wheelhouse=wheelhouse,
-            trust_store={"omoe-live-gate": private_key.public_key()},
+            trust_store={"enginetailor-live-gate": private_key.public_key()},
         )
         assert verified.oci_digest == signed.statement.oci_digest
 
@@ -662,7 +662,7 @@ def test_authenticated_registry_retry_and_post_push_digest(
                 wrapper,
                 environment=isolated_env,
             ),
-            trust_store={"omoe-live-gate": private_key.public_key()},
+            trust_store={"enginetailor-live-gate": private_key.public_key()},
         )
         cached = materializer.materialize(signed)
         assert materializer.materialize(signed) == cached
@@ -670,7 +670,7 @@ def test_authenticated_registry_retry_and_post_push_digest(
             cached.capsule,
             signed=signed,
             wheelhouse=cached.wheelhouse,
-            trust_store={"omoe-live-gate": private_key.public_key()},
+            trust_store={"enginetailor-live-gate": private_key.public_key()},
         )
         cached_wheel = next(cached.wheelhouse.glob("*.whl"))
         cached_wheel.write_bytes(cached_wheel.read_bytes() + b"tamper")
@@ -684,7 +684,7 @@ def test_authenticated_registry_retry_and_post_push_digest(
             restored.capsule,
             signed=signed,
             wheelhouse=restored.wheelhouse,
-            trust_store={"omoe-live-gate": private_key.public_key()},
+            trust_store={"enginetailor-live-gate": private_key.public_key()},
         )
         deployment_model = tmp_path / "deployment-model"
         deployment_model.mkdir()

@@ -3,8 +3,8 @@
 import torch
 import pytest
 
-from omoe.models.qwen35 import model_moe, state_moe
-from omoe.models.qwen35.graph_decode_moe import Qwen35StateSnapshot, state_sha256
+from enginetailor.models.qwen35 import model_moe, state_moe
+from enginetailor.models.qwen35.graph_decode_moe import Qwen35StateSnapshot, state_sha256
 
 
 def test_public_state_and_weight_imports_are_identical():

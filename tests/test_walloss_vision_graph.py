@@ -152,11 +152,11 @@ def test_scoped_patch_requires_exactly_one_call() -> None:
 def test_provenance_guard_rejects_missing_wall_x_environment(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.delenv("ANE_WALLX_PATCH_COMMIT", raising=False)
-    monkeypatch.delenv("ANE_WALLX_PATCH_ROOT", raising=False)
+    monkeypatch.delenv("ENGINETAILOR_WALLX_PATCH_COMMIT", raising=False)
+    monkeypatch.delenv("ENGINETAILOR_WALLX_PATCH_ROOT", raising=False)
     with pytest.raises(
         VisionGraphContractError,
-        match="ANE_WALLX_PATCH_COMMIT",
+        match="ENGINETAILOR_WALLX_PATCH_COMMIT",
     ):
         _validate_provenance(_FakeVisual())
 

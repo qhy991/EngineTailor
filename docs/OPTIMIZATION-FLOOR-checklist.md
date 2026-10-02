@@ -3,7 +3,7 @@ Related: `docs/METRIC-CONTRACT.md` (L0–L3 e2e ladder + accuracy policy).
 
 
 **Purpose:** mandatory phased playbook for a manager agent optimizing one
-`(model, hardware, workload)` target (ANE / omoe style).  
+`(model, hardware, workload)` target in EngineTailor.
 Distilled from the **Qwen3-4B / 1×B200** campaign (2026-07-11 → 07-22) and
 `recipes/INDEX.md`. Treat as **default order**, not a suggestion list.
 
@@ -30,7 +30,7 @@ Related: `docs/TIP-SCOREBOARD-qwen3-4b-b200.md`, `docs/OPTIMIZATION-LEDGER-qwen3
 | # | Rule | Why (Qwen3-4B evidence) |
 |---|---|---|
 | G1 | Never edit oracle / judges (`forward` reference, harness, gate semantics) | Acceptance authority; edited oracle self-passes |
-| G2 | Accept wins **only** on `python -m omoe.models.qwen3.gate` → GATE PASS (top-1 ≥98%) | Op microbench green ≠ e2e; free-running bit-exact falsely rejects faithful fusions |
+| G2 | Accept wins **only** on `python -m enginetailor.models.qwen3.gate` → GATE PASS (top-1 ≥98%) | Op microbench green ≠ e2e; free-running bit-exact falsely rejects faithful fusions |
 | G3 | Same-session A/B for latency claims; warm CUDA graphs before timing | Capture/first-run pollutes medians; cross-day drift ±0.5–1 ms |
 | G4 | Distinct prompts for batched decode vs SGLang `one_batch` | Identical-batch fastpath is not a fair anchor |
 | G5 | Keep REJECTED/STOP variants with VERDICT; write EXPERIENCE one-liner | Re-score when gate/preconditions flip (FI rmsnorm story) |
@@ -62,11 +62,11 @@ After any ENABLE, Manager must dispatch a consumer TASK (or explicitly park with
 
 | Step | Action | Done when |
 |---|---|---|
-| 0.1 | Pin env (conda, torch/CUDA, model path `ANE_MODEL_DIR`) | smoke PASS |
+| 0.1 | Pin env (conda, torch/CUDA, model path `ENGINETAILOR_MODEL_DIR`) | smoke PASS |
 | 0.1a | **Vendor probe (explicit):** `python scripts/probe_vendor_env.py --require --out runs/<campaign>/vendor-env.md` | tip-critical packages present; A/B/C tiers recorded |
 | 0.1b | Shared-env rule: **no** in-worker `pip install` / upgrade of tip packages; missing deps → escalate & fix the pinned env offline | probe green or human escalate |
 | 0.1c | Vendor deepen surface: edit **`vendor/`** (or documented editable pin) only — never mutate stock `site-packages`; see `docs/library-source-fusion.md` | policy echoed in PLAN / OBJECTIVE |
-| 0.2 | Run `python -m omoe.models.qwen3.gate` (+ negative control must convict) | GATE PASS + CONTROL PASS |
+| 0.2 | Run `python -m enginetailor.models.qwen3.gate` (+ negative control must convict) | GATE PASS + CONTROL PASS |
 | 0.3 | Record B=1 decode ms/tok + short prefill | numbers in campaign baseline file |
 | 0.4 | Same-day SGLang (and optional vLLM) one_batch anchors | bf16 + fp8 if claiming quant |
 | 0.5 | Confirm teacher-forced top-1 gate (not free-running bit-exact) | documented in PLAN |
@@ -153,7 +153,7 @@ silently editing global `site-packages`; per-task `pip install` that drifts the 
 | Priority | Rule |
 |---|---|
 | 5.1 | Prefer **scoped** contracts: batched block-FP8 + B=1 selective roles + rowwise elsewhere |
-| 5.2 | Never claim fp8 board without gate on the **recommended** env (`ANE_PREFILL_GEMM=fp8`, …) |
+| 5.2 | Never claim fp8 board without gate on the **recommended** env (`ENGINETAILOR_PREFILL_GEMM=fp8`, …) |
 | 5.3 | If stage-1 margin ≤3 tokens, treat fusion as research (env-gated OFF) even if ms look great |
 | 5.4 | Quality-eval / ppl (if in protocol queue) before semantic marketing claims |
 
@@ -197,7 +197,7 @@ Use as **order-of-magnitude** intuition, not frozen SLAs:
 | B28 selective `down` DG | B=1 FP8 PP clears SGLang SLA |
 | B32–B34 QK fuse | Real −1.5–2.6 ms but fp8 razor STOP; keep OFF |
 
-Full tables: `runs/omoe-vs-sglang-evolution-20260722/REMEASURED.md`.
+Full tables: `runs/enginetailor-vs-sglang-evolution-20260722/REMEASURED.md`.
 
 ---
 

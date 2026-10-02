@@ -10,7 +10,7 @@ review, and what editability class each is likely to land in.
     python scripts/audit_cross_engine_transfer.py --engine vllm --json out.json
 
 Recipe parsing, the recipe/non-recipe boundary, and structural issues come from
-``omoe.recipe_browser.build_catalog`` -- this tool adds transfer triage on top
+``enginetailor.recipe_browser.build_catalog`` -- this tool adds transfer triage on top
 and deliberately does not re-implement the corpus reader.
 
 This tool does NOT decide the class. It collects evidence, proposes a class,
@@ -52,7 +52,7 @@ REPO = Path(__file__).resolve().parent.parent
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
-from omoe.recipe_browser import build_catalog  # noqa: E402
+from enginetailor.recipe_browser import build_catalog  # noqa: E402
 
 # ---------------------------------------------------------------- signals
 
@@ -105,7 +105,7 @@ CLASS_A = (
 )
 CLASS_B = (
     r"standalone|extract(?:ed|ing)? the|own boundary|re-?form|hand-?written kernel"
-    r"|Triton kernel|omoe kernel"
+    r"|Triton kernel|enginetailor kernel"
 )
 CLASS_C = (
     r"_C\.so|black.?box|opaque|not editable|closed[- ]source"
@@ -226,7 +226,7 @@ graph-capture paths are plain Python. This audit adds class **S** and drives it 
 controlled `technique:` vocabulary rather than prose.
 
 **2. §6.1's provenance exclusion cannot be automated from current metadata.** `source:`
-records the omoe task that discovered a mechanism, never the upstream library it may have
+records the enginetailor task that discovered a mechanism, never the upstream library it may have
 been copied from. Inferring origin from copy-language near an engine reference was
 measured on this corpus and produced false positives at an unacceptable rate. Provenance
 is therefore reported as a REVIEW QUEUE, not an exclusion.
@@ -295,7 +295,7 @@ def render(rows: list[dict], engine: str, root: Path | None, issues: int) -> str
     if anti:
         o.append(f"\n## ANTI mechanisms among candidates ({len(anti)}) — §10\n")
         o.append(
-            "A mechanism that is ANTI on the omoe substrate but WIN inside the target "
+            "A mechanism that is ANTI on the enginetailor substrate but WIN inside the target "
             "engine (or the reverse) shows the verdict is a property of engine "
             "structure, not of the mechanism. Pre-register the expected direction for "
             "at least two per round.\n"

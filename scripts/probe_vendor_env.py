@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Phase-0 vendor / third-party stack probe for ANE campaigns.
+"""Phase-0 vendor / third-party stack probe for EngineTailor campaigns.
 
 Purpose
 -------
@@ -165,7 +165,7 @@ def build_report() -> Report:
             "deep_gemm",
             tier=TIER_A,
             role="tip-recommended",
-            editable_hint="NEVER edit site-packages; deepen via vendor/deep_gemm_omoe (NVRTC headers)",
+            editable_hint="NEVER edit site-packages; deepen via vendor/deep_gemm_enginetailor (NVRTC headers)",
         ),
         _probe_pkg(
             "triton",
@@ -196,16 +196,16 @@ def build_report() -> Report:
 
     assets = [
         AssetRow(
-            name="omoe DeepGEMM SwiGLU patch sources",
-            path=str(REPO / "omoe" / "kernels" / "deepgemm_swiglu"),
-            present=(REPO / "omoe" / "kernels" / "deepgemm_swiglu").is_dir(),
+            name="enginetailor DeepGEMM SwiGLU patch sources",
+            path=str(REPO / "enginetailor" / "kernels" / "deepgemm_swiglu"),
+            present=(REPO / "enginetailor" / "kernels" / "deepgemm_swiglu").is_dir(),
             note="canonical patch inputs; materialize into vendor/ at runtime",
         ),
         AssetRow(
-            name="vendor/deep_gemm_omoe",
-            path=str(REPO / "vendor" / "deep_gemm_omoe"),
-            present=(REPO / "vendor" / "deep_gemm_omoe").is_dir(),
-            note="derived editable copy (gitignored); created by omoe.backends.dg_swiglu on demand",
+            name="vendor/deep_gemm_enginetailor",
+            path=str(REPO / "vendor" / "deep_gemm_enginetailor"),
+            present=(REPO / "vendor" / "deep_gemm_enginetailor").is_dir(),
+            note="derived editable copy (gitignored); created by enginetailor.backends.dg_swiglu on demand",
         ),
         AssetRow(
             name="docs/library-source-fusion.md",

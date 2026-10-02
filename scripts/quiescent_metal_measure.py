@@ -31,12 +31,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping, Protocol, Sequence
 
-from omoe.models.mlx.runner import DEFAULT_MLX_VARIANT
+from enginetailor.models.mlx.runner import DEFAULT_MLX_VARIANT
 
-SCHEMA = "omoe.macos_quiescent_metal_measure.v1"
-EXPECTED_BENCHMARK_SCHEMA = "omoe.mlx_lm_stock_generate_benchmark.v2"
+SCHEMA = "enginetailor.macos_quiescent_metal_measure.v1"
+EXPECTED_BENCHMARK_SCHEMA = "enginetailor.mlx_lm_stock_generate_benchmark.v2"
 EXPECTED_BENCHMARK_STATUS = "MEASURED_STOCK_EXACT"
-EXPECTED_PRODUCT_AB_SCHEMA = "omoe.mlx_lm_product_ab_benchmark.v2"
+EXPECTED_PRODUCT_AB_SCHEMA = "enginetailor.mlx_lm_product_ab_benchmark.v2"
 EXPECTED_PRODUCT_AB_STATUS = "MEASURED_PRODUCT_AB_EXACT"
 EXPECTED_GENERATION_STREAM = "mlx_lm.generate.generation_stream"
 EXPECTED_GENERATION_ENTRYPOINT = "mlx_lm.generate.generate_step"
@@ -70,7 +70,7 @@ SIDECAR_FAILED = "SIDECAR_FAILED"
 
 _ACCELERATOR_PROCESS_RE = re.compile(
     r"^(?:\S*/)?python(?:3(?:\.\d+)?)?(?:\s+-\S+)*\s+-m\s+"
-    r"(?:omoe\.(?:bench|gate|profile)_mlx(?:_stock)?|mlx_lm)(?:\s|$)",
+    r"(?:enginetailor\.(?:bench|gate|profile)_mlx(?:_stock)?|mlx_lm)(?:\s|$)",
     re.IGNORECASE,
 )
 _DRAWIO_EXPORT_RE = re.compile(
@@ -857,7 +857,7 @@ def _validate_product_ab_provenance(record: Mapping[str, Any]) -> None:
 
     correctness = _mapping(record.get("correctness"), "correctness")
     if (
-        correctness.get("authority") != "omoe.models.mlx.gate"
+        correctness.get("authority") != "enginetailor.models.mlx.gate"
         or correctness.get("verdict") != "NOT_RUN_BY_THIS_BENCHMARK"
     ):
         raise ValueError("product A/B correctness authority drifted")

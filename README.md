@@ -2,73 +2,67 @@
 
 **AI agents that build and optimize inference engines for a fixed model,
 hardware and workload.** Agents profile bottlenecks, reuse or specialize
-kernels, and retain independently verified improvements. The Python package
-is `omoe`.
+kernels, and retain independently verified improvements.
 
-[Get started](docs/USER-GUIDE.md#getting-started) ·
-[Models](omoe/models/README.md) ·
-[Architecture](docs/ARCHITECTURE.md) ·
-[Documentation](docs/README.md)
+The Python package and command entry are `enginetailor`; configuration uses
+`ENGINETAILOR_*`. [Naming](docs/NAMING.md) · [Architecture](docs/ARCHITECTURE.md) ·
+[Model source map](enginetailor/models/README.md) · [Documentation](docs/README.md)
 
-[![Parallel agent tasks and serial protected acceptance](docs/paper-figures/optimization-workflow.png)](docs/paper-figures/optimization-workflow.png)
+## Start from the minimal substrate
 
-*Agents propose changes; trusted checks decide what persists. Every outcome
-feeds the next experiment.*
-
-## Quick start
-
-To start from the minimal complete substrate on a Mac or CPU workstation,
-read [the substrate guide](docs/SUBSTRATE.md). It retains one Llama example,
-the protected optimization method and reusable experience. `python -m
-omoe.substrate` runs the complete CPU path without downloading weights.
-
-Follow the [installation guide](docs/USER-GUIDE.md#getting-started) for your
-hardware, then check the installation:
+The generated `base` branch contains one complete worked Llama path, its
+reference oracle, the optimization method and reusable recipes. On a Mac or
+CPU workstation, follow [the substrate guide](docs/SUBSTRATE.md) to install the
+small pinned environment, then run:
 
 ```bash
-python -m omoe.smoke
+python -m enginetailor smoke
+python -m enginetailor substrate
 ```
 
-With the Qwen3-4B CUDA environment and local weights ready:
+The substrate check executes a small complete model with synthetic weights:
+loading, prefill, cache updates, decoding and correctness comparison. It does
+not download a checkpoint or qualify real-model performance.
+
+## Add a model, hardware and workload
+
+Pin the exact target tuple, establish its reference and workload-specific gate,
+then use the governed campaign lifecycle. Keep the target's selected forward,
+state ownership and generation schedule readable together. Shared tools manage
+verification, evidence and publication.
 
 ```bash
-export ANE_MODEL_DIR=/path/to/models/Qwen3-4B
-python -m omoe.models.qwen3.run "What is the capital of France? /no_think"
-python -m omoe.models.qwen3.gate
+python -m enginetailor campaign init --help
+python -m enginetailor campaign start <campaign-name>
+python -m enginetailor campaign status --name <campaign-name>
 ```
 
-On managed GPU hosts, run CUDA commands through the required
+See [the target lifecycle](docs/TARGET-LIFECYCLE.md),
+[adaptation and startup](docs/USER-GUIDE.md) and [agent rules](AGENTS.md).
+
+## Existing model paths
+
+`main` also contains Llama, Qwen3, Qwen3.5, Pi05, WallOSS, Oasis and Flux VAE
+paths, plus MLX, llama.cpp, SGLang and OMDepth integrations. Their dependencies,
+support limits and gates are listed in the [source map](enginetailor/models/README.md).
+A family directory does not establish qualification for a new target.
+
+With the appropriate CUDA environment and local Qwen3-4B weights:
+
+```bash
+export ENGINETAILOR_MODEL_DIR=/absolute/path/to/Qwen3-4B
+python -m enginetailor.models.qwen3.run "What is the capital of France? /no_think"
+python -m enginetailor.models.qwen3.gate
+```
+
+On managed GPU hosts, run CUDA work through the required
 [`gpu-run` lease](AGENTS.md#shared-gpu-leases).
-[Other model commands →](omoe/models/README.md)
 
-For a small Apple-silicon method rehearsal, use the
-[one-command Qwen3-0.6B campaign](docs/reproduction/README.md). It launches the
-Manager, Worker and independent Supervisor from a pinned target configuration.
+## Evidence
 
-## Models and workloads
-
-Native paths cover **Llama, Qwen3, Qwen3.5 dense/MoE, Pi05, WallOSS,
-Oasis and Flux VAE**. Integrations include **MLX, llama.cpp, SGLang TP2
-and OMDepth**; Kimi SiTU provides an operator gate.
-[Per-model scope and dependencies →](omoe/models/README.md)
-
-## Results
-
-[![Recorded optimization trajectories across eight target workloads](docs/paper-figures/optimization-trajectories.png)](docs/paper-figures/optimization-trajectories.png)
-
-*Historical paper results. Each panel uses its own reference; heights are not
-comparable across targets. Red branches retain failed or stopped candidates.*
-
-[Result tables](docs/USER-GUIDE.md#experimental-results) ·
-[Reproduce](docs/USER-GUIDE.md#reproducibility) ·
-[Figure provenance](docs/paper-figures/README.md)
-
-## Development
-
-Read [AGENTS.md](AGENTS.md) to run bounded optimization tasks.
-[The target lifecycle](docs/TARGET-LIFECYCLE.md) covers verification and
-publication; [recipes](recipes/INDEX.md) capture reusable lessons, and
-[runs](runs/README.md) preserve experiment evidence.
+New experiment evidence belongs in `runs/`; transferable mechanisms belong
+in [recipes](recipes/INDEX.md). Previous research records and measurement boards
+are preserved separately under the [archive policy](docs/ARCHIVE.md).
 
 ## License
 

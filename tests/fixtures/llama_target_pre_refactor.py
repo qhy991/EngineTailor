@@ -1,9 +1,9 @@
-# Frozen qualification fixture from cde9bd5768029ba830facf0eab862b6dba03ba51:omoe/models/llama/model.py
+# Frozen qualification fixture from cde9bd5768029ba830facf0eab862b6dba03ba51:enginetailor/models/llama/model.py
 # Original source SHA256: d92269ee886b4beedc4153df8de47bf8ecca4e7bfb112b35fa2c14a66abbf630
 # Deliberately unchanged baseline, never imported by the runtime.
-"""Llama-3.1-8B-Instruct eager port for omoe (one model one engine).
+"""Llama-3.1-8B-Instruct eager port for enginetailor (one model one engine).
 
-This is the *second model family* on the substrate. omoe was Qwen3(+Qwen3.5)
+This is the *second model family* on the substrate. enginetailor was Qwen3(+Qwen3.5)
 shaped; this adds a real Llama port so the auto-optimization loop can be verified
 against a paper-comparable family (VibeServe Scenario A). It is deliberately a
 thin, legible vertical slice — an eager ORACLE `forward` you trust on sight, plus
@@ -15,7 +15,7 @@ How Llama-3.1-8B differs from Qwen3-4B (and what this file encodes):
 
   1. **No q/k norm.** Qwen3 RMSNorms each attention head after the q/k
      projections and before RoPE. Llama does NOT — q/k go straight from the
-     projection into RoPE. (Compare `omoe/model.py::Qwen3.forward`.)
+     projection into RoPE. (Compare `enginetailor/model.py::Qwen3.forward`.)
   2. **llama3 RoPE scaling.** `rope_scaling.rope_type == "llama3"` rescales the
      inverse frequencies (factor 8, low/high 1/4, orig ctx 8192) so the model
      extrapolates to 128k context. `_llama3_inv_freq` reproduces the HF math
@@ -37,8 +37,8 @@ import os
 import torch
 import torch.nn.functional as F
 
-from omoe.ops.rmsnorm import reference as rmsnorm
-from omoe.ops.rope import reference as rope_ref
+from enginetailor.ops.rmsnorm import reference as rmsnorm
+from enginetailor.ops.rope import reference as rope_ref
 
 try:  # fused norm is the real tip kernel; reference path never needs it
     import flashinfer  # noqa: F401
@@ -55,7 +55,7 @@ def _llama_rmsnorm(x, weight, eps):
     """Hugging Face Llama RMSNorm ordering for the reference path.
 
     Llama casts the normalized activation back to the input dtype before the
-    weight multiply.  The generic omoe RMSNorm reference multiplies in fp32 and
+    weight multiply.  The generic enginetailor RMSNorm reference multiplies in fp32 and
     casts afterward; both are sensible formulations, but they are not the same
     BF16 oracle.
     """
@@ -152,12 +152,12 @@ class Llama:
         # Candidate norm backend: fused flashinfer rmsnorm (the real tip kernel;
         # reorders the reduction -> 1-ULP different) when available, else torch's
         # fused rms_norm. Overridable for A/B; the ORACLE `forward` always uses
-        # the reference. `ANE_LLAMA_NORM=reference` makes the candidate identical.
+        # the reference. `ENGINETAILOR_LLAMA_NORM=reference` makes the candidate identical.
         self.norm_backend = (
             model_plan.norm_backend
             if model_plan is not None
             else (
-                os.environ.get("ANE_LLAMA_NORM", "").strip()
+                os.environ.get("ENGINETAILOR_LLAMA_NORM", "").strip()
                 or (
                     "flashinfer"
                     if (_HAS_FLASHINFER and device != "cpu")
@@ -278,7 +278,7 @@ class Llama:
     def forward_fast(self, input_ids, cache, key_shift=0):
         """Default candidate path: eager prefill, CUDA-graph B=1 decode.
 
-        ``ANE_LLAMA_DECODE=eager`` is the operational kill switch and restores
+        ``ENGINETAILOR_LLAMA_DECODE=eager`` is the operational kill switch and restores
         the exact pre-qualification ``forward_fast`` implementation retained as
         :meth:`forward_fast_eager`.  A graph is captured lazily per request on
         its first one-token decode; prefill and the broken-kernel control remain
@@ -293,7 +293,7 @@ class Llama:
         use_graph = (
             self.model_plan.decode_graph
             if self.model_plan is not None
-            else os.environ.get("ANE_LLAMA_DECODE", "graph").strip().lower()
+            else os.environ.get("ENGINETAILOR_LLAMA_DECODE", "graph").strip().lower()
             not in ("eager", "0", "false", "off", "no")
         )
         if (use_graph and key_shift == 0 and input_ids.is_cuda
@@ -307,7 +307,7 @@ class Llama:
         if decoder is None:
             # Import lazily to keep model_llama importable in the CPU smoke gate
             # and to avoid a module-level model <-> graph_decode cycle.
-            from omoe.models.qwen3.graph_decode import GraphDecoder
+            from enginetailor.models.qwen3.graph_decode import GraphDecoder
 
             max_len = int(cache.k[0].shape[0])
             # KVCache uses torch.empty.  Static attention reads the fixed full
@@ -330,7 +330,7 @@ class Llama:
         if decoder.cur_len != cache.len:
             raise RuntimeError(
                 "Llama graph decoder and KVCache length diverged; create a "
-                "fresh cache or use ANE_LLAMA_DECODE=eager")
+                "fresh cache or use ENGINETAILOR_LLAMA_DECODE=eager")
         logits = decoder.step_logits(input_ids)
         cache.len = decoder.cur_len
         return logits
@@ -344,7 +344,7 @@ class Llama:
 
         VERDICT (KEPT baseline / task llama31-b200-graph-decode-winqual): this
         is the exact former public ``forward_fast`` body and remains runnable
-        through ``ANE_LLAMA_DECODE=eager`` for rollback and future A/B work.
+        through ``ENGINETAILOR_LLAMA_DECODE=eager`` for rollback and future A/B work.
         It measured 24.442/21.634 ms/token at 4k/8k versus the accepted graph
         path's 4.744/4.900 ms/token; it is kept as a rollback, not the default.
         """
@@ -365,12 +365,12 @@ class Llama:
             v = v.view(T, self.n_kv, self.head_dim)
             # Fused q+k RoPE: one flashinfer cos/sin-cache kernel replaces the
             # two per-layer reference cat+mul+add calls (top prefill residual;
-            # attribution runs/llama31-b200-pp-postfuse-confirm). Fed omoe's own
+            # attribution runs/llama31-b200-pp-postfuse-confirm). Fed enginetailor's own
             # llama3-scaled cos/sin so the scaling is preserved exactly. Local
             # import keeps __init__ + module scope guard-frozen; exact
             # reference fallback lives in the backend (kill switch
-            # ANE_LLAMA_PP_ROPE_FUSED=0).
-            from omoe.backends import rope as rope_be
+            # ENGINETAILOR_LLAMA_PP_ROPE_FUSED=0).
+            from enginetailor.backends import rope as rope_be
             q, k = rope_be.llama_apply_rope_fused(
                 q,
                 k,
@@ -397,7 +397,7 @@ class Llama:
             # __init__ + module scope guard-frozen); this is a lazy, cached, T>=2048
             # fast path with an exact two-kernel fallback. Local import so no new
             # module-level binding is introduced here.
-            from omoe.backends import dg_swiglu
+            from enginetailor.backends import dg_swiglu
             h_mlp = dg_swiglu.llama_mlp_gate_up(self, i, x, T)
             h = res + linear(h_mlp, w[p + "mlp.down_proj.weight"])
 
@@ -414,7 +414,7 @@ class Llama:
         # last row, same weight, same matmul reduction). The KV cache is fully
         # populated for all T positions above, so prefix reuse is unaffected;
         # decode (T=1) is a no-op slice. Returning [1, vocab] is safe since every
-        # consumer takes [-1]. Kill switch ANE_LLAMA_PP_LMHEAD_SLICE=0 restores
+        # consumer takes [-1]. Kill switch ENGINETAILOR_LLAMA_PP_LMHEAD_SLICE=0 restores
         # the exact former full-[T, vocab] logits path.
         #
         # VERDICT (task llama31-b200-pp-lmhead-slice): op-level torch.equal True
@@ -422,12 +422,12 @@ class Llama:
         # forward_fast OFF[-1] == ON[-1]). Paired same-session exclusive A/B +
         # gate/anchor numbers are recorded in
         # runs/llama31-b200-pp-lmhead-slice/RESULT.md. Disable with
-        # ANE_LLAMA_PP_LMHEAD_SLICE=0.
+        # ENGINETAILOR_LLAMA_PP_LMHEAD_SLICE=0.
         lm_head_w = w["lm_head.weight"]
         use_lm_head_slice = (
             self.model_plan.prefill_lm_head_slice
             if self.model_plan is not None
-            else os.environ.get("ANE_LLAMA_PP_LMHEAD_SLICE", "1").strip().lower()
+            else os.environ.get("ENGINETAILOR_LLAMA_PP_LMHEAD_SLICE", "1").strip().lower()
             not in ("0", "false", "off", "no")
         )
         if use_lm_head_slice:
@@ -459,7 +459,7 @@ class Llama:
         4k and 8k and the full Llama gate passes 126/128 (98.4%).  Exclusive
         paired wall latency is 24.442 -> 4.744 ms/token at 4k and 21.634 ->
         4.900 at 8k, clearing both task bars.  The eager ``forward`` oracle is
-        untouched; ``ANE_LLAMA_DECODE=eager`` retains the old candidate path.
+        untouched; ``ENGINETAILOR_LLAMA_DECODE=eager`` retains the old candidate path.
         """
         w = self.w
         cos, sin = self._cos_sin(idx)
@@ -610,7 +610,7 @@ class Llama:
         # oracle guard sees no ambient change. Read the kill switch ONCE here
         # (baked into the captured decode graph). OFF => the byte-identical two
         # `rope_ref` calls below (exact current tip).
-        from omoe.backends.rope import (
+        from enginetailor.backends.rope import (
             llama_apply_rope_fused_batched as _batch_rope_fused,
             llama_batch_rope_enabled as _batch_rope_enabled,
         )
@@ -623,7 +623,7 @@ class Llama:
         # b200-serve-fp8-gate-probe, backlog LS11). FUNCTION-LOCAL import; kill
         # switch read ONCE here (baked into the captured decode graph). OFF
         # restores the byte-identical bf16 `linear` MLP below.
-        from omoe.backends.fp8_gemm import (
+        from enginetailor.backends.fp8_gemm import (
             llama_decode_gemm_fp8_enabled as _decode_fp8_enabled,
             llama_decode_mlp_fp8 as _decode_mlp_fp8,
         )
@@ -643,7 +643,7 @@ class Llama:
         # into the served CUDA graph. Master OFF executes the literal current-tip
         # loop below; ON is reached only with CUDA inputs, the decoder's existing
         # combined KV storage, and the two required FlashInfer entrypoints.
-        from omoe.backends.nongemm_fusion import (
+        from enginetailor.backends.nongemm_fusion import (
             fused_add_norm as _fused_add_norm,
             fusion_flags as _fusion_flags,
             nongemm_fusion_available as _nongemm_available,
@@ -673,7 +673,7 @@ class Llama:
                 _kv_fused, _swiglu_reject, _add_norm_fused = _fusion_flags()
             if _swiglu_reject and not _rejected_swiglu_available():
                 raise RuntimeError(
-                    "ANE_NGF_SWIGLU=1 selected, but the retained "
+                    "ENGINETAILOR_NGF_SWIGLU=1 selected, but the retained "
                     "flashinfer.silu_and_mul arm is unavailable"
                 )
         w = self.w

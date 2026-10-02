@@ -15,11 +15,11 @@ ROOT = Path(__file__).resolve().parents[1]
 # Files that declare, in their own prose, that they copy or closely follow
 # upstream source. Each must name a licence and its upstream.
 DERIVED = {
-    "omoe/kernels/qknorm_rope_store/fused_qknorm_rope_store.cuh": "Apache-2.0",
-    "omoe/kernels/fused_add_rmsnorm_quant/fused_add_rmsnorm_group_quant.cuh": "Apache-2.0",
-    "omoe/kernels/deepgemm_swiglu/sm100_store_cd_swiglu.cuh": "MIT",
-    "omoe/models/pi05/gemma.py": "Apache-2.0",
-    "omoe/models/pi05/model.py": "Apache-2.0",
+    "enginetailor/kernels/qknorm_rope_store/fused_qknorm_rope_store.cuh": "Apache-2.0",
+    "enginetailor/kernels/fused_add_rmsnorm_quant/fused_add_rmsnorm_group_quant.cuh": "Apache-2.0",
+    "enginetailor/kernels/deepgemm_swiglu/sm100_store_cd_swiglu.cuh": "MIT",
+    "enginetailor/models/pi05/gemma.py": "Apache-2.0",
+    "enginetailor/models/pi05/model.py": "Apache-2.0",
 }
 
 

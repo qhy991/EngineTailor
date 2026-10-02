@@ -8,7 +8,7 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from omoe.artifacts.plugin_package import (
+from enginetailor.artifacts.plugin_package import (
     PluginPackageSignatureError,
     SignedPluginPackageManifest,
     verify_plugin_package_manifest,
@@ -77,7 +77,7 @@ def test_loads_real_target_request_without_importing_plugin(tmp_path) -> None:
     assert request.manifest_path == (release / "plugin-package-manifest.json").resolve()
     assert request.wheelhouse_path == (release / "wheelhouse").resolve()
     assert request.output_path == Path("provider-plugin.signed.json")
-    assert request.manifest.distribution == "omoe-qwen35-sglang-tp2-provider"
+    assert request.manifest.distribution == "enginetailor-qwen35-sglang-tp2-provider"
     assert request.summary()["wheel_count"] == 1
     assert request.summary()["product_win"] is False
 

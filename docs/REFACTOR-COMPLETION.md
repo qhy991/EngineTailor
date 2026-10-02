@@ -1,6 +1,6 @@
 # EngineTailor 模型组织重构：交付记录
 
-本次约定的代码重构已覆盖现有模型和外部适配器。设计参考 OMOE
+本次约定的代码重构已覆盖现有模型和外部适配器。设计参考 ENGINETAILOR
 `glm52-min@fd2df81e1173ae18e95bd7b63b74a9f4b8091802`：让一个具体目标的执行路径、
 权重准备和状态生命周期可以直接阅读，共享验证与工具，不增加统一模型基类。
 
@@ -25,12 +25,12 @@
 | OMDepth | 明确外部模型调用、数据和 EPE/D1 输出契约 | gate 本身不校验上游 commit/权重摘要；见适配器说明 |
 | Kimi SiTU | 明确 operator ABI、正确性和负对照入口 | 算子实验，不宣称完整模型或 E2E 吞吐支持 |
 
-直接导航见 [模型源码地图](../omoe/models/README.md)。
+直接导航见 [模型源码地图](../enginetailor/models/README.md)。
 MLX、MoE 和外部适配器的具体入口分别见
-[MLX](../omoe/models/mlx/README.md)、[Qwen3.5](../omoe/models/qwen35/README.md)、
-[llama.cpp](../omoe/models/llamacpp/README.md)、
-[SGLang TP2](../omoe/models/qwen35/SGLANG-TP2.md)、
-[OMDepth](../omoe/models/omdepth/README.md)、[Kimi](../omoe/models/kimi/README.md)。
+[MLX](../enginetailor/models/mlx/README.md)、[Qwen3.5](../enginetailor/models/qwen35/README.md)、
+[llama.cpp](../enginetailor/models/llamacpp/README.md)、
+[SGLang TP2](../enginetailor/models/qwen35/SGLANG-TP2.md)、
+[OMDepth](../enginetailor/models/omdepth/README.md)、[Kimi](../enginetailor/models/kimi/README.md)。
 
 ## 共享代码与兼容性
 

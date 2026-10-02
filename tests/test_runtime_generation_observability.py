@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from omoe.runtime import DeploymentPolicy, LocalRuntimeHost
+from enginetailor.runtime import DeploymentPolicy, LocalRuntimeHost
 from tests.test_catalog_deployment_controller import _load_spec
 
 
@@ -36,7 +36,7 @@ def test_parallel_generations_have_distinct_health_and_metric_identity() -> None
         {
             line.split(" ", 1)[0]
             for line in metrics.splitlines()
-            if line.startswith("omoe_runtime_")
+            if line.startswith("enginetailor_runtime_")
         }
     ) == 6
 

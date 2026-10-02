@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from omoe.models.qwen35 import gate_sglang_tp2 as gate
+from enginetailor.models.qwen35 import gate_sglang_tp2 as gate
 from orchestrate.gate_registry import validate_invocation
 
 
@@ -19,7 +19,7 @@ def _reference() -> dict:
     prefix_outputs = [[21, 22], [31, 32]]
     return {
         "schema_version": gate.REFERENCE_SCHEMA_VERSION,
-        "kind": "omoe.qwen35-sglang-tp2-reference",
+        "kind": "enginetailor.qwen35-sglang-tp2-reference",
         "identity": {
             "model_revision": gate.MODEL_REVISION,
             "sglang_base_commit": gate.BASE_SGLANG_COMMIT,
@@ -162,11 +162,11 @@ class SGLangTp2GateTests(unittest.TestCase):
 
     def test_registered_faithful_command_is_narrow(self):
         capability = validate_invocation(
-            "omoe.models.qwen35.gate_sglang_tp2",
+            "enginetailor.models.qwen35.gate_sglang_tp2",
             [
                 "python",
                 "-m",
-                "omoe.models.qwen35.gate_sglang_tp2",
+                "enginetailor.models.qwen35.gate_sglang_tp2",
                 f"--fp8-baseline-attr={gate.EXPECTED_ATTR}",
             ],
             precision="fp8",
@@ -176,11 +176,11 @@ class SGLangTp2GateTests(unittest.TestCase):
 
         with self.assertRaisesRegex(ValueError, "does not register gate flag"):
             validate_invocation(
-                "omoe.models.qwen35.gate_sglang_tp2",
+                "enginetailor.models.qwen35.gate_sglang_tp2",
                 [
                     "python",
                     "-m",
-                    "omoe.models.qwen35.gate_sglang_tp2",
+                    "enginetailor.models.qwen35.gate_sglang_tp2",
                     f"--fp8-baseline-attr={gate.EXPECTED_ATTR}",
                     "--capture-reference=/tmp/reference.json",
                 ],
@@ -190,11 +190,11 @@ class SGLangTp2GateTests(unittest.TestCase):
 
         with self.assertRaisesRegex(ValueError, "does not register gate flag"):
             validate_invocation(
-                "omoe.models.qwen35.gate_sglang_tp2",
+                "enginetailor.models.qwen35.gate_sglang_tp2",
                 [
                     "python",
                     "-m",
-                    "omoe.models.qwen35.gate_sglang_tp2",
+                    "enginetailor.models.qwen35.gate_sglang_tp2",
                     f"--fp8-baseline-attr={gate.EXPECTED_ATTR}",
                     "--capture-native-candidate=/tmp/diagnostic.json",
                 ],
@@ -498,7 +498,7 @@ class SGLangTp2GateTests(unittest.TestCase):
             manifest.write_text(
                 json.dumps(
                     {
-                        "schema": "omoe.runtime-artifact-manifest/1",
+                        "schema": "enginetailor.runtime-artifact-manifest/1",
                         "artifacts": [
                             {
                                 "path": str(artifact),

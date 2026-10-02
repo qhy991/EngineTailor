@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Start the long-lived MANAGER for a campaign in tmux `ane-mgr-<name>`.
+# Start the long-lived MANAGER for a campaign in tmux `enginetailor-mgr-<name>`.
 #
 #   orchestrate/campaign/manager_start.sh <name> [--attach] [--replace]
 #
@@ -10,25 +10,25 @@
 # waits on a human to merge — the supervisor + merge.py own that.
 #
 # Manager backends (env):
-#   ANE_MANAGER=codex    (default) — interactive Codex TUI; /goal + directive
-#   ANE_MANAGER=claude             — interactive Claude TUI; /goal + directive
+#   ENGINETAILOR_MANAGER=codex    (default) — interactive Codex TUI; /goal + directive
+#   ENGINETAILOR_MANAGER=claude             — interactive Claude TUI; /goal + directive
 #
 # Manager model knobs:
-#   ANE_MANAGER_MODEL=...          codex default: gpt-5.6-sol
+#   ENGINETAILOR_MANAGER_MODEL=...          codex default: gpt-5.6-sol
 #                                  claude default: claude-opus-4-8[1m]
-#   ANE_MANAGER_EFFORT=...         codex default: ultra
+#   ENGINETAILOR_MANAGER_EFFORT=...         codex default: ultra
 #                                  claude default: xhigh
-#   ANE_MANAGER_SERVICE_TIER=...   Codex service tier override, e.g. standard
+#   ENGINETAILOR_MANAGER_SERVICE_TIER=...   Codex service tier override, e.g. standard
 #
-# Worker backends (dispatched by the manager; independent of ANE_MANAGER):
-#   ANE_CAMPAIGN_WORKER=codex|claude   (default: same as ANE_MANAGER)
-#   ANE_CAMPAIGN_WORKER_MODEL=...
-#   ANE_CAMPAIGN_WORKER_EFFORT=...
-#   ANE_CODEX_FAST=1                enable Fast tier for both Codex manager
+# Worker backends (dispatched by the manager; independent of ENGINETAILOR_MANAGER):
+#   ENGINETAILOR_CAMPAIGN_WORKER=codex|claude   (default: same as ENGINETAILOR_MANAGER)
+#   ENGINETAILOR_CAMPAIGN_WORKER_MODEL=...
+#   ENGINETAILOR_CAMPAIGN_WORKER_EFFORT=...
+#   ENGINETAILOR_CODEX_FAST=1                enable Fast tier for both Codex manager
 #                                   and every Codex worker it dispatches
 #
 # Python environment:
-#   ANE_VENV=/absolute/path/to/.venv
+#   ENGINETAILOR_VENV=/absolute/path/to/.venv
 #     Activates that venv for the manager and all spawned workers instead of
 #     the historical `conda activate sglang`.
 set -euo pipefail
@@ -55,37 +55,37 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 # in a later -t target is parsed as a pane delimiter. Compute the actual name
 # once so new-session, send-keys, notify.py, and user-facing commands agree.
 SESSION_NAME="${NAME//./_}"
-SESSION="ane-mgr-$SESSION_NAME"
+SESSION="enginetailor-mgr-$SESSION_NAME"
 CDIR="$REPO/campaigns/$NAME"
 STATE="$CDIR/campaign_state.json"
 MANAGER_TMPL="$REPO/orchestrate/campaign/templates/MANAGER.md"
 
-MANAGER="${ANE_MANAGER:-codex}"
+MANAGER="${ENGINETAILOR_MANAGER:-codex}"
 case "$MANAGER" in
   codex|claude) ;;
-  *) echo "ANE_MANAGER must be 'codex' or 'claude' (got: $MANAGER)" >&2; exit 1 ;;
+  *) echo "ENGINETAILOR_MANAGER must be 'codex' or 'claude' (got: $MANAGER)" >&2; exit 1 ;;
 esac
 # A campaign invariant is that the manager runs under a TRACKED GOAL that
 # survives its own turn -- not that it runs on a particular vendor. Codex
 # provides that with /goal + a durable goal store; Claude Code provides it
-# with /goal + a session-scoped Stop hook. ANE_REQUIRE_CODEX_GOAL is kept as
+# with /goal + a session-scoped Stop hook. ENGINETAILOR_REQUIRE_CODEX_GOAL is kept as
 # a back-compat alias for the era when only Codex had it.
-REQUIRE_TRACKED_GOAL="${ANE_REQUIRE_TRACKED_GOAL:-${ANE_REQUIRE_CODEX_GOAL:-0}}"
+REQUIRE_TRACKED_GOAL="${ENGINETAILOR_REQUIRE_TRACKED_GOAL:-${ENGINETAILOR_REQUIRE_CODEX_GOAL:-0}}"
 REQUIRE_CODEX_GOAL="$REQUIRE_TRACKED_GOAL"
 case "$REQUIRE_CODEX_GOAL" in
   1|true|yes|on) REQUIRE_CODEX_GOAL=1 ;;
   0|false|no|off|'') REQUIRE_CODEX_GOAL=0 ;;
-  *) echo "ANE_REQUIRE_CODEX_GOAL must be 0/1, false/true, no/yes, or off/on (got: $REQUIRE_CODEX_GOAL)" >&2; exit 1 ;;
+  *) echo "ENGINETAILOR_REQUIRE_CODEX_GOAL must be 0/1, false/true, no/yes, or off/on (got: $REQUIRE_CODEX_GOAL)" >&2; exit 1 ;;
 esac
 
 if [ "$MANAGER" = codex ]; then
-  MANAGER_MODEL="${ANE_MANAGER_MODEL:-gpt-5.6-sol}"
-  MANAGER_EFFORT="${ANE_MANAGER_EFFORT:-ultra}"
-  MANAGER_SERVICE_TIER="${ANE_MANAGER_SERVICE_TIER:-}"
+  MANAGER_MODEL="${ENGINETAILOR_MANAGER_MODEL:-gpt-5.6-sol}"
+  MANAGER_EFFORT="${ENGINETAILOR_MANAGER_EFFORT:-ultra}"
+  MANAGER_SERVICE_TIER="${ENGINETAILOR_MANAGER_SERVICE_TIER:-}"
 else
-  MANAGER_MODEL="${ANE_MANAGER_MODEL:-claude-opus-4-8[1m]}"
+  MANAGER_MODEL="${ENGINETAILOR_MANAGER_MODEL:-claude-opus-4-8[1m]}"
   # Empty / none / off → omit --effort (matches local working: model + skip-permissions only).
-  _raw_effort="${ANE_MANAGER_EFFORT-xhigh}"
+  _raw_effort="${ENGINETAILOR_MANAGER_EFFORT-xhigh}"
   case "${_raw_effort}" in
     ''|none|off|-) MANAGER_EFFORT="" ;;
     *) MANAGER_EFFORT="$_raw_effort" ;;
@@ -95,25 +95,25 @@ fi
 
 # Workers default to the same backend/model family as the manager, but can
 # be overridden independently (e.g. Codex manager + Claude workers).
-CAMPAIGN_WORKER="${ANE_CAMPAIGN_WORKER:-$MANAGER}"
+CAMPAIGN_WORKER="${ENGINETAILOR_CAMPAIGN_WORKER:-$MANAGER}"
 case "$CAMPAIGN_WORKER" in
   codex|claude) ;;
-  *) echo "ANE_CAMPAIGN_WORKER must be 'codex' or 'claude' (got: $CAMPAIGN_WORKER)" >&2; exit 1 ;;
+  *) echo "ENGINETAILOR_CAMPAIGN_WORKER must be 'codex' or 'claude' (got: $CAMPAIGN_WORKER)" >&2; exit 1 ;;
 esac
 if [ "$CAMPAIGN_WORKER" = codex ]; then
-  WORKER_MODEL="${ANE_CAMPAIGN_WORKER_MODEL:-gpt-5.6-sol}"
-  WORKER_EFFORT="${ANE_CAMPAIGN_WORKER_EFFORT:-ultra}"
-  WORKER_SERVICE_TIER="${ANE_CAMPAIGN_WORKER_SERVICE_TIER:-$MANAGER_SERVICE_TIER}"
+  WORKER_MODEL="${ENGINETAILOR_CAMPAIGN_WORKER_MODEL:-gpt-5.6-sol}"
+  WORKER_EFFORT="${ENGINETAILOR_CAMPAIGN_WORKER_EFFORT:-ultra}"
+  WORKER_SERVICE_TIER="${ENGINETAILOR_CAMPAIGN_WORKER_SERVICE_TIER:-$MANAGER_SERVICE_TIER}"
 else
-  WORKER_MODEL="${ANE_CAMPAIGN_WORKER_MODEL:-claude-opus-4-8[1m]}"
-  WORKER_EFFORT="${ANE_CAMPAIGN_WORKER_EFFORT:-xhigh}"
+  WORKER_MODEL="${ENGINETAILOR_CAMPAIGN_WORKER_MODEL:-claude-opus-4-8[1m]}"
+  WORKER_EFFORT="${ENGINETAILOR_CAMPAIGN_WORKER_EFFORT:-xhigh}"
   WORKER_SERVICE_TIER=""
 fi
-CODEX_FAST="${ANE_CODEX_FAST:-0}"
+CODEX_FAST="${ENGINETAILOR_CODEX_FAST:-0}"
 case "$CODEX_FAST" in
   1|true|yes|on) CODEX_FAST=1 ;;
   0|false|no|off|'') CODEX_FAST=0 ;;
-  *) echo "ANE_CODEX_FAST must be 0/1, false/true, no/yes, or off/on (got: $CODEX_FAST)" >&2; exit 1 ;;
+  *) echo "ENGINETAILOR_CODEX_FAST must be 0/1, false/true, no/yes, or off/on (got: $CODEX_FAST)" >&2; exit 1 ;;
 esac
 CODEX_FAST_CONFIG=""
 if [ "$CODEX_FAST" = "1" ]; then
@@ -122,26 +122,26 @@ fi
 
 # Model/checkpoint and Conda identities are optional target facts.  Never
 # synthesize Qwen defaults for a weight-free or non-Qwen campaign.
-MODEL_DIR="${ANE_MODEL_DIR:-}"
-MODEL_REPO="${ANE_MODEL_REPO:-}"
-TASK_TMPDIR="${ANE_TMPDIR:-${TMPDIR:-/tmp}}"
-TASK_PIP_CACHE="${ANE_PIP_CACHE_DIR:-${PIP_CACHE_DIR:-$TASK_TMPDIR/pip-cache}}"
-VENV="${ANE_VENV:-}"
-ACCELERATOR_LOCK="${ANE_ACCELERATOR_LOCK:-}"
-CAMPAIGN_GPUS="${ANE_CAMPAIGN_GPUS:-}"
-GPU_ALLOCATOR="${ANE_GPU_ALLOCATOR:-local}"
-GPU_RUN="${ANE_GPU_RUN:-}"
-BROKER_SOCKET="${ANE_BROKER_SOCKET:-}"
-BROKER_OWNER="${ANE_BROKER_OWNER:-}"
+MODEL_DIR="${ENGINETAILOR_MODEL_DIR:-}"
+MODEL_REPO="${ENGINETAILOR_MODEL_REPO:-}"
+TASK_TMPDIR="${ENGINETAILOR_TMPDIR:-${TMPDIR:-/tmp}}"
+TASK_PIP_CACHE="${ENGINETAILOR_PIP_CACHE_DIR:-${PIP_CACHE_DIR:-$TASK_TMPDIR/pip-cache}}"
+VENV="${ENGINETAILOR_VENV:-}"
+ACCELERATOR_LOCK="${ENGINETAILOR_ACCELERATOR_LOCK:-}"
+CAMPAIGN_GPUS="${ENGINETAILOR_CAMPAIGN_GPUS:-}"
+GPU_ALLOCATOR="${ENGINETAILOR_GPU_ALLOCATOR:-local}"
+GPU_RUN="${ENGINETAILOR_GPU_RUN:-}"
+BROKER_SOCKET="${ENGINETAILOR_BROKER_SOCKET:-}"
+BROKER_OWNER="${ENGINETAILOR_BROKER_OWNER:-}"
 MANAGER_VISIBLE=""
 if [ "$GPU_ALLOCATOR" = broker ]; then MANAGER_VISIBLE="-1"; fi
-GPU_BUSY_MEM_MIB="${ANE_GPU_BUSY_MEM_MIB:-}"
-GPU_BUSY_UTIL_PCT="${ANE_GPU_BUSY_UTIL_PCT:-}"
-CONDA_ENV="${ANE_CONDA_ENV:-}"
+GPU_BUSY_MEM_MIB="${ENGINETAILOR_GPU_BUSY_MEM_MIB:-}"
+GPU_BUSY_UTIL_PCT="${ENGINETAILOR_GPU_BUSY_UTIL_PCT:-}"
+CONDA_ENV="${ENGINETAILOR_CONDA_ENV:-}"
 
 if [ -n "$VENV" ]; then
   [ -f "$VENV/bin/activate" ] || {
-    echo "ANE_VENV has no bin/activate: $VENV" >&2
+    echo "ENGINETAILOR_VENV has no bin/activate: $VENV" >&2
     exit 1
   }
   ENV_ACTIVATE="source '$VENV/bin/activate'"
@@ -151,9 +151,9 @@ else
   ENV_ACTIVATE="source \"\$HOME/miniconda3/etc/profile.d/conda.sh\" && conda activate '$SELECTED_CONDA_ENV'"
   ENV_LABEL="conda env $SELECTED_CONDA_ENV"
 fi
-# Orin / no-conda / login-shell boxes: ANE_SHELL_SETUP overrides the derived
+# Orin / no-conda / login-shell boxes: ENGINETAILOR_SHELL_SETUP overrides the derived
 # activation snippet. When unset, fall back to the Mac-venv-or-conda choice.
-SHELL_SETUP="${ANE_SHELL_SETUP:-${ENV_ACTIVATE}}"
+SHELL_SETUP="${ENGINETAILOR_SHELL_SETUP:-${ENV_ACTIVATE}}"
 
 [ -f "$STATE" ] || { echo "no campaign state: $STATE (run \`cli init\` first)" >&2; exit 1; }
 [ -f "$MANAGER_TMPL" ] || { echo "no manager template: $MANAGER_TMPL" >&2; exit 1; }
@@ -174,31 +174,31 @@ fi
 # tmux can truncate the paste before the readiness marker is sent.
 SESSION_ENV=(
   -e "PYTHONNOUSERSITE=1"
-  -e "ANE_WORKER=$CAMPAIGN_WORKER"
-  -e "ANE_MODEL=$WORKER_MODEL"
-  -e "ANE_REASONING_EFFORT=$WORKER_EFFORT"
-  -e "ANE_CAMPAIGN_WORKER=$CAMPAIGN_WORKER"
-  -e "ANE_CAMPAIGN_WORKER_MODEL=$WORKER_MODEL"
-  -e "ANE_CAMPAIGN_WORKER_EFFORT=$WORKER_EFFORT"
-  -e "ANE_CODEX_FAST=$CODEX_FAST"
-  -e "ANE_REQUIRE_CODEX_GOAL=$REQUIRE_CODEX_GOAL"
-  -e "ANE_VENV=$VENV"
-  -e "ANE_ACCELERATOR_LOCK=$ACCELERATOR_LOCK"
-  -e "ANE_CAMPAIGN_GPUS=$CAMPAIGN_GPUS"
-  -e "ANE_GPU_ALLOCATOR=$GPU_ALLOCATOR"
-  -e "ANE_GPU_RUN=$GPU_RUN"
-  -e "ANE_BROKER_SOCKET=$BROKER_SOCKET"
-  -e "ANE_BROKER_OWNER=$BROKER_OWNER"
-  -e "ANE_GPU_BUSY_MEM_MIB=$GPU_BUSY_MEM_MIB"
-  -e "ANE_GPU_BUSY_UTIL_PCT=$GPU_BUSY_UTIL_PCT"
-  -e "ANE_TMPDIR=$TASK_TMPDIR"
-  -e "ANE_PIP_CACHE_DIR=$TASK_PIP_CACHE"
+  -e "ENGINETAILOR_WORKER=$CAMPAIGN_WORKER"
+  -e "ENGINETAILOR_MODEL=$WORKER_MODEL"
+  -e "ENGINETAILOR_REASONING_EFFORT=$WORKER_EFFORT"
+  -e "ENGINETAILOR_CAMPAIGN_WORKER=$CAMPAIGN_WORKER"
+  -e "ENGINETAILOR_CAMPAIGN_WORKER_MODEL=$WORKER_MODEL"
+  -e "ENGINETAILOR_CAMPAIGN_WORKER_EFFORT=$WORKER_EFFORT"
+  -e "ENGINETAILOR_CODEX_FAST=$CODEX_FAST"
+  -e "ENGINETAILOR_REQUIRE_CODEX_GOAL=$REQUIRE_CODEX_GOAL"
+  -e "ENGINETAILOR_VENV=$VENV"
+  -e "ENGINETAILOR_ACCELERATOR_LOCK=$ACCELERATOR_LOCK"
+  -e "ENGINETAILOR_CAMPAIGN_GPUS=$CAMPAIGN_GPUS"
+  -e "ENGINETAILOR_GPU_ALLOCATOR=$GPU_ALLOCATOR"
+  -e "ENGINETAILOR_GPU_RUN=$GPU_RUN"
+  -e "ENGINETAILOR_BROKER_SOCKET=$BROKER_SOCKET"
+  -e "ENGINETAILOR_BROKER_OWNER=$BROKER_OWNER"
+  -e "ENGINETAILOR_GPU_BUSY_MEM_MIB=$GPU_BUSY_MEM_MIB"
+  -e "ENGINETAILOR_GPU_BUSY_UTIL_PCT=$GPU_BUSY_UTIL_PCT"
+  -e "ENGINETAILOR_TMPDIR=$TASK_TMPDIR"
+  -e "ENGINETAILOR_PIP_CACHE_DIR=$TASK_PIP_CACHE"
   -e "TMPDIR=$TASK_TMPDIR"
   -e "PIP_CACHE_DIR=$TASK_PIP_CACHE"
-  -e "ANE_SHELL_SETUP=$SHELL_SETUP"
-  -e "ANE_MODEL_DIR=$MODEL_DIR"
-  -e "ANE_MODEL_REPO=$MODEL_REPO"
-  -e "ANE_CONDA_ENV=$CONDA_ENV"
+  -e "ENGINETAILOR_SHELL_SETUP=$SHELL_SETUP"
+  -e "ENGINETAILOR_MODEL_DIR=$MODEL_DIR"
+  -e "ENGINETAILOR_MODEL_REPO=$MODEL_REPO"
+  -e "ENGINETAILOR_CONDA_ENV=$CONDA_ENV"
   -e "CUDA_VISIBLE_DEVICES=$MANAGER_VISIBLE"
 )
 for key in HTTP_PROXY HTTPS_PROXY ALL_PROXY http_proxy https_proxy all_proxy NO_PROXY no_proxy; do
@@ -209,7 +209,7 @@ done
 
 # Full manager brief lives on disk. Codex TUI collapses long tmux paste into
 # "[Pasted Content 1024 chars]" chips; Enter during buffering truncates the
-# prompt and ANE_REQUIRE_CODEX_GOAL then kills the session. Keep /goal short.
+# prompt and ENGINETAILOR_REQUIRE_CODEX_GOAL then kills the session. Keep /goal short.
 GOAL_FILE="$REPO/campaigns/$NAME/.manager-goal.txt"
 DIRECTIVE_FILE="$REPO/campaigns/$NAME/.manager-directive.txt"
 GOAL_TEXT="Manage campaign '$NAME' until CampaignState reaches a legitimate terminal state. The canonical operating contract is orchestrate/campaign/templates/MANAGER.md; dispatching one worker is not completion."
@@ -238,7 +238,7 @@ tmux new-session -d -s "$SESSION" -x 220 -y 50 -c "$REPO" "${SESSION_ENV[@]}"
 
 # Worker knobs and proxy variables are inherited through the tmux environment.
 # The only interactive paste is a short, credential-free command.
-tmux send-keys -t "$SESSION" 'mkdir -p "$TMPDIR" "$PIP_CACHE_DIR" && eval "$ANE_SHELL_SETUP" && echo MGR_SHELL_READY' Enter
+tmux send-keys -t "$SESSION" 'mkdir -p "$TMPDIR" "$PIP_CACHE_DIR" && eval "$ENGINETAILOR_SHELL_SETUP" && echo MGR_SHELL_READY' Enter
 manager_shell_ready=false
 for _ in $(seq 1 30); do
   sleep 1
@@ -321,7 +321,7 @@ if [ "$MANAGER" = codex ]; then
   esac
 else
   # Match local working launch: model + skip-permissions. Effort is optional
-  # (ANE_MANAGER_EFFORT empty → omit --effort). Claude Code has no /goal.
+  # (ENGINETAILOR_MANAGER_EFFORT empty → omit --effort). Claude Code has no /goal.
   CLAUDE_CMD="claude --model '$MANAGER_MODEL' --dangerously-skip-permissions"
   if [ -n "${MANAGER_EFFORT}" ]; then
     CLAUDE_CMD="claude --model '$MANAGER_MODEL' --effort '$MANAGER_EFFORT' --dangerously-skip-permissions"

@@ -1,4 +1,4 @@
-# OMOE Capsule Catalog operations
+# ENGINETAILOR Capsule Catalog operations
 
 The Capsule Catalog is shared platform infrastructure. It is deployed once per
 control-plane authority; target agents publish immutable Capsule records to it
@@ -12,14 +12,14 @@ be `0600` or stricter. Secrets are intentionally not accepted through command
 line values or environment variables.
 
 ```bash
-install -d -m 0700 /var/lib/omoe/catalog /run/secrets
+install -d -m 0700 /var/lib/enginetailor/catalog /run/secrets
 umask 077
 printf '%s' '<at-least-32-random-characters>' \
-  > /run/secrets/omoe-catalog-token
+  > /run/secrets/enginetailor-catalog-token
 
-python -m omoe.artifacts.catalog_server \
-  --storage-root /var/lib/omoe/catalog \
-  --bearer-token-file /run/secrets/omoe-catalog-token \
+python -m enginetailor.artifacts.catalog_server \
+  --storage-root /var/lib/enginetailor/catalog \
+  --bearer-token-file /run/secrets/enginetailor-catalog-token \
   --host 0.0.0.0 --port 8081 \
   --tls-certificate /run/secrets/catalog.crt \
   --tls-private-key /run/secrets/catalog.key
@@ -134,7 +134,7 @@ routes new requests to the new binding while existing requests drain on their
 original EngineInstance.
 
 The optional OpenAI-compatible adapter is a separate host process surface over
-that gateway. `model`/`x-omoe-alias` selects only an operator-configured alias;
+that gateway. `model`/`x-enginetailor-alias` selects only an operator-configured alias;
 authentication, scope, tenant, rate, and concurrency admission completes
 before the tenant id becomes the canary routing key. Both non-streaming and SSE
 requests use the same normalized `GenerationRequest`; a real ASGI disconnect
@@ -143,7 +143,7 @@ credentials, prompts, tenants, and raw routing keys never enter Catalog,
 DeploymentPolicy, Capsule descriptors, or gateway metrics.
 
 The policy authority has a standalone production entrypoint at
-`python -m omoe.control_plane.policy_server`. It shares the Catalog/release
+`python -m enginetailor.control_plane.policy_server`. It shares the Catalog/release
 server hardening contract: owner-only token file, loopback-safe defaults,
 TLS/private-key validation, one worker, hidden proxy/server/date headers, and
 startup validation of the process-locked immutable revision history.
@@ -198,7 +198,7 @@ Run the assembled ownership unit only from that manifest:
 
 ```bash
 python -m orchestrate.deployment_bootstrap \
-  --manifest /etc/omoe/deployment.json \
+  --manifest /etc/enginetailor/deployment.json \
   --log-level info
 ```
 

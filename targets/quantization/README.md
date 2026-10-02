@@ -1,7 +1,7 @@
 # Training-free quantization contracts
 
 This directory holds immutable, reviewable inputs for quantization tasks. The
-runtime Interface is `omoe.quantization`; task contract v3 embeds the file
+runtime Interface is `enginetailor.quantization`; task contract v3 embeds the file
 hashes so a worker cannot silently change either the artifact or the quality
 bar after dispatch.
 
@@ -56,16 +56,16 @@ remain in the external cache and must not be committed.
 
 ```bash
 # Validate both contracts without loading weights.
-python -m omoe.quantization validate \
+python -m enginetailor.quantization validate \
   --artifact targets/quantization/<artifact>.json \
   --quality targets/quantization/<quality>.json
 
 # Resolve locally or download the exact pinned revision and print its receipt.
-python -m omoe.quantization fetch \
+python -m enginetailor.quantization fetch \
   --artifact targets/quantization/<artifact>.json
 
 # Apply the user quality SLA to a metric JSON artifact.
-python -m omoe.quantization quality \
+python -m enginetailor.quantization quality \
   --contract targets/quantization/<quality>.json \
   --observations runs/eval/<slug>/metrics.json
 ```

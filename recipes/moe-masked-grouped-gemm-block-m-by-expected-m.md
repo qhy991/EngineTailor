@@ -51,9 +51,9 @@ to be hidden or already known by the scheduler.
 4. Put the chosen policy in the target's deterministic execution plan or the
    DeepGEMM host heuristic.  Do not tune in the token loop.
 5. Re-run the model gate.  The measured `-17.6%` is an operator-chain result,
-   not an OMoE end-to-end claim.
+   not an EngineTailor end-to-end claim.
 
-OMoE's vendored DeepGEMM already exposes
+EngineTailor's vendored DeepGEMM already exposes
 `m_grouped_fp8_fp4_gemm_nt_masked`, but a wrapper alone is insufficient if the
 host `_C` heuristic still fixes BM128.  Prefer a source-pinned heuristic rebuild
 over `set_mk_alignment_for_contiguous_layout`, whose process-global state can

@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from omoe.artifacts import (
+from enginetailor.artifacts import (
     HttpSignedReleaseStatementResolver,
     LocalSignedReleaseIndex,
     ReleaseIndexAsgiApplication,
@@ -16,7 +16,7 @@ from omoe.artifacts import (
     ReleaseNotFoundError,
     release_id_digest,
 )
-from omoe.control_plane import DeploymentControlError
+from enginetailor.control_plane import DeploymentControlError
 from orchestrate.exporter.artifact_materializer import SignedOciArtifactMaterializer
 from orchestrate.exporter.artifact_resolver import OciSignedArtifactResolver
 from orchestrate.exporter.common import copy_regular_tree

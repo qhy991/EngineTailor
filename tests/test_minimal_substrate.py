@@ -12,8 +12,8 @@ import pytest
 import torch
 from safetensors.torch import save_file
 
-from omoe import checkpoint
-from omoe.substrate import check, fixture, main, measure
+from enginetailor import checkpoint
+from enginetailor.substrate import check, fixture, main, measure
 
 
 def test_complete_workload_and_five_sample_measurement():
@@ -30,7 +30,7 @@ def test_complete_workload_and_five_sample_measurement():
 
 
 def test_check_convicts_corrupted_candidate(monkeypatch):
-    from omoe.models.llama.b300_bf16_b1 import LlamaB1
+    from enginetailor.models.llama.b300_bf16_b1 import LlamaB1
     original = LlamaB1.prefill
 
     def corrupt(self, *args, **kwargs):
@@ -64,7 +64,7 @@ def test_snapshot_load_generate_measure_does_not_mutate_checkpoint(tmp_path):
 
 
 def test_llama_judges_load_the_exact_shared_reader():
-    from omoe.models.llama import bench, gate, gate_hf
+    from enginetailor.models.llama import bench, gate, gate_hf
     for module in (bench, gate, gate_hf):
         assert module.load_hf is checkpoint.load_safetensors_checkpoint
         assert module.find_model_dir is checkpoint.find_model_dir
@@ -78,12 +78,12 @@ class Block(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, path=None, target=None):
         if fullname.startswith(('flashinfer', 'deep_gemm')):
             raise ModuleNotFoundError(fullname)
-        if fullname.startswith(('omoe.models.qwen', 'omoe.models.mlx',
-                                'omoe.runtime', 'omoe.artifacts', 'omoe.control_plane',
+        if fullname.startswith(('enginetailor.models.qwen', 'enginetailor.models.mlx',
+                                'enginetailor.runtime', 'enginetailor.artifacts', 'enginetailor.control_plane',
                                 'fastapi', 'mlx')):
             raise RuntimeError('forbidden substrate dependency: ' + fullname)
 sys.meta_path.insert(0, Block())
-from omoe.substrate import main
+from enginetailor.substrate import main
 raise SystemExit(main(['--steps', '8']))
 """
     env = dict(os.environ, PYTHONNOUSERSITE="1")
@@ -98,10 +98,10 @@ def test_projected_inventory_has_one_model_and_no_platform_or_native_assets():
     paths = {s for s in (root / "base-manifest.paths").read_text().splitlines()
              if s and not s.startswith("#")}
     families = {p.split("/")[2] for p in paths
-                if p.startswith("omoe/models/") and p.endswith(".py")
+                if p.startswith("enginetailor/models/") and p.endswith(".py")
                 and len(p.split("/")) > 3}
     assert families == {"llama"}
-    assert not any(p.startswith(("native/", "omoe/runtime/", "omoe/artifacts/",
-                                 "omoe/control_plane/", "runs/", "vendor/")) for p in paths)
-    assert {"omoe/substrate.py", "orchestrate/campaign/loop_start.sh",
+    assert not any(p.startswith(("native/", "enginetailor/runtime/", "enginetailor/artifacts/",
+                                 "enginetailor/control_plane/", "runs/", "vendor/")) for p in paths)
+    assert {"enginetailor/substrate.py", "orchestrate/campaign/loop_start.sh",
             "orchestrate/verify.sh", "orchestrate/guard.py", "recipes/INDEX.md"} <= paths

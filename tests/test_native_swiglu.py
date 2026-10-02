@@ -31,7 +31,7 @@ import unittest
 import torch  # noqa: E402
 import torch.nn.functional as F  # noqa: E402
 
-from omoe.backends import native_swiglu as native  # noqa: E402
+from enginetailor.backends import native_swiglu as native  # noqa: E402
 
 INTER = 9728          # Retained Qwen3-4B intermediate width.
 # Real c16 token counts: decode B in {1,16,64}, static-batched N up to a few k.
@@ -46,7 +46,7 @@ STATED_ATOL = 2.0 ** -6   # 0.015625
 _ARTIFACT = native._artifact_path()
 _B200_ARTIFACT = (
     pathlib.Path(__file__).resolve().parents[1]
-    / "native" / "swiglu" / "prebuilt" / "sm_100" / "libomoe_swiglu.so"
+    / "native" / "swiglu" / "prebuilt" / "sm_100" / "libenginetailor_swiglu.so"
 )
 _FORBIDDEN = ("torch", "c10", "tvm_ffi", "tvm-ffi", "flashinfer", "sgl", "cublas",
               "cudnn", "nvrtc", "triton")
@@ -104,7 +104,7 @@ class Swiglu(unittest.TestCase):
         torch.manual_seed(0)
 
     def test_abi_version(self):
-        self.assertEqual(native._lib().omoe_swiglu_abi_version(), native._ABI_VERSION)
+        self.assertEqual(native._lib().enginetailor_swiglu_abi_version(), native._ABI_VERSION)
 
     def _check(self, gate_up, label):
         before = native.CALL_COUNT

@@ -13,10 +13,10 @@ from urllib.request import urlopen
 import pytest
 from cryptography.hazmat.primitives import serialization
 
-from omoe.artifacts import CapsuleCatalog, LocalCatalogStorage, LocalSignedReleaseIndex
-from omoe.artifacts.catalog_server import create_catalog_app
-from omoe.artifacts.release_index_server import create_release_index_app
-from omoe.control_plane import (
+from enginetailor.artifacts import CapsuleCatalog, LocalCatalogStorage, LocalSignedReleaseIndex
+from enginetailor.artifacts.catalog_server import create_catalog_app
+from enginetailor.artifacts.release_index_server import create_release_index_app
+from enginetailor.control_plane import (
     CapsuleModelDirectory,
     DeploymentBootstrapManifest,
     DeploymentHealthConfig,
@@ -28,7 +28,7 @@ from omoe.control_plane import (
     RemoteAuthorityConfig,
     TrustedKeyFile,
 )
-from omoe.runtime import DeploymentPolicy
+from enginetailor.runtime import DeploymentPolicy
 from orchestrate.deployment_bootstrap import (
     UvicornDeploymentHealthServer,
     assemble_deployment,
@@ -291,7 +291,7 @@ def test_live_deployment_reconstructs_from_authorities_and_reuses_cache(
                                     ready_lines = [
                                         line
                                         for line in cutover_metrics.splitlines()
-                                        if line.startswith("omoe_runtime_ready{")
+                                        if line.startswith("enginetailor_runtime_ready{")
                                     ]
                                     assert len(ready_lines) == 2
                                     assert {line.rsplit(" ", 1)[1] for line in ready_lines} == {
@@ -335,8 +335,8 @@ def test_live_deployment_reconstructs_from_authorities_and_reuses_cache(
             assert observer_errors == []
             assert outcome.pending_capsule_ids == ()
             assert observations[0]["ready"] is True
-            assert "omoe_deployment_service_ready 1" in observations[1]
-            assert "omoe_deployment_applied_policy_revision 2" in observations[1]
+            assert "enginetailor_deployment_service_ready 1" in observations[1]
+            assert "enginetailor_deployment_applied_policy_revision 2" in observations[1]
             assert not assembly.host.health_snapshot().live
             expected_engines = 2 if restart == 0 else 3
             assert lifecycle_events.count("engine-create") == expected_engines

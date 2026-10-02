@@ -7,7 +7,7 @@ hardware: sm_100 (B200)
 regime: diffusion/world-model denoise rollout, batch=1, fixed saturated window, 10 DDIM steps/frame
 verdict: WIN
 effect: Oasis-500M DiT saturated rollout — device->host syncs 32 -> 0 per denoiser forward (the residual 2 host scalar reads are CPU-tensor, not syncs), host launches 2447 -> 2206, ms_per_frame_saturated PENDING_MEDIAN5; bit-identical (gate rel-L2 0.000e+00). It is also what made CUDA graph capture legal at all.
-evidence: omoe.models.oasis.gate GATE PASS (rel-L2 0.000e+00, cosine 1.000000, negative control CONVICTS at 6.700e-01); runs/oasis500m-b200-bringup/profile-ledger.json, contract-median5.json
+evidence: enginetailor.models.oasis.gate GATE PASS (rel-L2 0.000e+00, cosine 1.000000, negative control CONVICTS at 6.700e-01); runs/oasis500m-b200-bringup/profile-ledger.json, contract-median5.json
 source: task/oasis500m-b200-bringup
 date: 2026-07-31
 model-scope: any reused third-party denoiser whose helper libraries build constants per call

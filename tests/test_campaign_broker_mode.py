@@ -15,14 +15,14 @@ from orchestrate.campaign import broker, gpu, lifecycle, state, supervisor
 
 def test_worker_shell_explicitly_exports_broker_identity():
     source = (Path(__file__).resolve().parents[1] / "orchestrate" / "spawn.sh").read_text()
-    assert "ANE_GPU_RUN=$(printf %q" in source
-    assert "ANE_BROKER_SOCKET=$(printf %q" in source
-    assert "ANE_BROKER_OWNER=$(printf %q" in source
+    assert "ENGINETAILOR_GPU_RUN=$(printf %q" in source
+    assert "ENGINETAILOR_BROKER_SOCKET=$(printf %q" in source
+    assert "ENGINETAILOR_BROKER_OWNER=$(printf %q" in source
     assert "$GPU_EXPORT$BROKER_EXPORT" in source
 
 
 def test_broker_slot_is_cpu_only_and_avoids_local_gpu_probes(monkeypatch):
-    monkeypatch.setenv("ANE_GPU_ALLOCATOR", "broker")
+    monkeypatch.setenv("ENGINETAILOR_GPU_ALLOCATOR", "broker")
     campaign = state.CampaignState("broker-slot")
     with patch.object(gpu, "_hardware_busy", side_effect=AssertionError("local GPU probe")):
         assert gpu.free_count(campaign) == 1
@@ -37,26 +37,26 @@ def test_broker_slot_is_cpu_only_and_avoids_local_gpu_probes(monkeypatch):
 
 
 def test_broker_command_owns_visibility_and_uses_full_resource_bounds(tmp_path):
-    env = {"ANE_GPU_RUN": "/usr/bin/true", "ANE_BROKER_SOCKET": "/tmp/broker.sock",
-           "ANE_BROKER_OWNER": "research", "CUDA_VISIBLE_DEVICES": "-1",
-           "ANE_CAMPAIGN_GPUS": "0", "PATH": "/opt/venv/bin:/usr/bin",
-           "ANE_MODEL_DIR": "/weights/qwen3-4b", "ANE_PYTHON": "/opt/venv/bin/python"}
+    env = {"ENGINETAILOR_GPU_RUN": "/usr/bin/true", "ENGINETAILOR_BROKER_SOCKET": "/tmp/broker.sock",
+           "ENGINETAILOR_BROKER_OWNER": "research", "CUDA_VISIBLE_DEVICES": "-1",
+           "ENGINETAILOR_CAMPAIGN_GPUS": "0", "PATH": "/opt/venv/bin:/usr/bin",
+           "ENGINETAILOR_MODEL_DIR": "/weights/qwen3-4b", "ENGINETAILOR_PYTHON": "/opt/venv/bin/python"}
     expected = broker.command(env, label="one-gate", mode="exclusive",
                               queue_timeout=120, run_timeout=600,
-                              cwd=tmp_path, argv=["python", "-m", "omoe.models.qwen3.gate", "128"])
-    assert expected[0] == env["ANE_GPU_RUN"]
+                              cwd=tmp_path, argv=["python", "-m", "enginetailor.models.qwen3.gate", "128"])
+    assert expected[0] == env["ENGINETAILOR_GPU_RUN"]
     assert expected[expected.index("--mode") + 1] == "exclusive"
     assert expected[expected.index("--gpu-count") + 1] == "1"
     assert expected[expected.index("--queue-timeout") + 1] == "120"
     assert expected[expected.index("--run-timeout") + 1] == "600"
     assert "PATH=/opt/venv/bin:/usr/bin" in expected
-    assert "ANE_MODEL_DIR=/weights/qwen3-4b" in expected
-    assert "ANE_PYTHON=/opt/venv/bin/python" in expected
-    assert expected[-4:] == ["python", "-m", "omoe.models.qwen3.gate", "128"]
+    assert "ENGINETAILOR_MODEL_DIR=/weights/qwen3-4b" in expected
+    assert "ENGINETAILOR_PYTHON=/opt/venv/bin/python" in expected
+    assert expected[-4:] == ["python", "-m", "enginetailor.models.qwen3.gate", "128"]
     with patch.object(broker.subprocess, "run", return_value=subprocess.CompletedProcess(expected, 0)) as run:
         broker.run(env, label="one-gate", mode="exclusive", queue_timeout=120,
                    run_timeout=600, cwd=tmp_path, argv=expected[-4:])
-        assert "ANE_CAMPAIGN_GPUS" not in run.call_args.kwargs["env"]
+        assert "ENGINETAILOR_CAMPAIGN_GPUS" not in run.call_args.kwargs["env"]
         assert run.call_args.kwargs["env"]["CUDA_VISIBLE_DEVICES"] == "-1"
     with pytest.raises(broker.BrokerConfigError, match="CPU-shielded"):
         broker.run({**env, "CUDA_VISIBLE_DEVICES": "0"}, label="one-gate",
@@ -75,10 +75,10 @@ def test_broker_receipt_requires_started_and_terminal_events():
 
 def test_broker_verifier_requires_pinned_cpu_shield():
     task = {"gpu_allocator": "broker", "gpus": [0], "verify_env": {
-        "CUDA_VISIBLE_DEVICES": "-1", "ANE_CAMPAIGN_GPUS": "0",
-        "ANE_GPU_ALLOCATOR": "broker", "ANE_GPU_RUN": "/usr/bin/true",
-        "ANE_BROKER_SOCKET": "/tmp/broker.sock", "ANE_BROKER_OWNER": "research",
-        "ANE_PYTHON": sys.executable, "TMPDIR": "/tmp"}}
+        "CUDA_VISIBLE_DEVICES": "-1", "ENGINETAILOR_CAMPAIGN_GPUS": "0",
+        "ENGINETAILOR_GPU_ALLOCATOR": "broker", "ENGINETAILOR_GPU_RUN": "/usr/bin/true",
+        "ENGINETAILOR_BROKER_SOCKET": "/tmp/broker.sock", "ENGINETAILOR_BROKER_OWNER": "research",
+        "ENGINETAILOR_PYTHON": sys.executable, "TMPDIR": "/tmp"}}
     env, reason = supervisor.trusted_verify_env(task)
     assert reason == "" and env is not None
     task["verify_env"]["CUDA_VISIBLE_DEVICES"] = "0"

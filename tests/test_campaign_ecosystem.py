@@ -37,11 +37,11 @@ def _repo_with_intake(tmp_path: Path) -> tuple[Path, Path, str]:
     repo = tmp_path / "repo"
     target_dir = repo / "targets" / "demo"
     target_dir.mkdir(parents=True)
-    (repo / "omoe" / "models" / "qwen3").mkdir(parents=True, exist_ok=True)
-    (repo / "omoe" / "models" / "qwen3" / "gate.py").write_text("")
+    (repo / "enginetailor" / "models" / "qwen3").mkdir(parents=True, exist_ok=True)
+    (repo / "enginetailor" / "models" / "qwen3" / "gate.py").write_text("")
     snapshot_payload = {
         "schema_version": 2,
-        "kind": "ane.ecosystem-snapshot",
+        "kind": "enginetailor.ecosystem-snapshot",
         "generated_at": "2026-08-01T00:00:00Z",
         "expires_at": "2026-08-08T00:00:00Z",
         "coverage": "complete",
@@ -69,7 +69,7 @@ def _repo_with_intake(tmp_path: Path) -> tuple[Path, Path, str]:
     evidence_path.write_text("Reviewed source, license, API, and trial boundary.\n")
     intake_payload = {
         "schema_version": 1,
-        "kind": "ane.optimization-intake",
+        "kind": "enginetailor.optimization-intake",
         "target": _target(),
         "snapshots": [
             {
@@ -113,13 +113,13 @@ hardware: "1x NVIDIA B200"
 workload: "decode p128 o256 c8"
 primary_metric: latency_ms
 metric_direction: lower
-benchmark_command: "python -m omoe.bench"
+benchmark_command: "python -m enginetailor.bench"
 benchmark_repeats: 5
 win_bar: ">=5% e2e"
 headroom_citation: targets/demo/profile.md
 budget_limit: "2h / 2 candidates"
-gate_module: omoe.models.qwen3.gate
-gate_command: "python -m omoe.models.qwen3.gate"
+gate_module: enginetailor.models.qwen3.gate
+gate_command: "python -m enginetailor.models.qwen3.gate"
 precision: bf16
 ecosystem_policy_version: 1
 optimization_intake_path: targets/demo/optimization-intake.json
@@ -180,8 +180,8 @@ def test_registered_intake_closure_materializes_into_task_worktree(
     ecosystem.register(state, intake_path, repo_root=repo)
     worktree = tmp_path / "worktree"
     worktree.mkdir()
-    (worktree / "omoe" / "models" / "qwen3").mkdir(parents=True, exist_ok=True)
-    (worktree / "omoe" / "models" / "qwen3" / "gate.py").write_text("")
+    (worktree / "enginetailor" / "models" / "qwen3").mkdir(parents=True, exist_ok=True)
+    (worktree / "enginetailor" / "models" / "qwen3" / "gate.py").write_text("")
 
     paths = ecosystem.materialize(state, worktree, repo_root=repo)
 

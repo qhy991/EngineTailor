@@ -11,10 +11,10 @@ from pathlib import Path
 import pytest
 import torch
 
-from omoe.kv_cache import KVCache
-from omoe.models.llama.b300_bf16_b1 import Binding, LlamaB1, PreparedWeights, generate
-from omoe.models.llama.b300_bf16_b1.forward import static
-from omoe.models.llama.b300_bf16_b1.run import verify_snapshot
+from enginetailor.kv_cache import KVCache
+from enginetailor.models.llama.b300_bf16_b1 import Binding, LlamaB1, PreparedWeights, generate
+from enginetailor.models.llama.b300_bf16_b1.forward import static
+from enginetailor.models.llama.b300_bf16_b1.run import verify_snapshot
 
 
 def tiny(device="cpu"):
@@ -208,8 +208,8 @@ def test_binding_isolation_and_reference_quality(monkeypatch):
     ids = torch.tensor([1, 2, 3])
     with engine.new_request(8) as state:
         initial = engine.prefill(ids, state).clone()
-    monkeypatch.setenv("ANE_LLAMA_NORM", "reference")
-    monkeypatch.setenv("ANE_LLAMA_PP_LMHEAD_SLICE", "0")
+    monkeypatch.setenv("ENGINETAILOR_LLAMA_NORM", "reference")
+    monkeypatch.setenv("ENGINETAILOR_LLAMA_PP_LMHEAD_SLICE", "0")
     LlamaB1(
         PreparedWeights.prepare(cfg, w), Binding(norm="reference", last_logits=False)
     )
@@ -293,7 +293,7 @@ def test_configuration_and_layout_rejected_before_execution():
 
 
 def test_legacy_candidate_bridge_reaches_target_for_interleaved_and_batched_caches():
-    from omoe.models.llama.model import Llama
+    from enginetailor.models.llama.model import Llama
 
     cfg, weights = tiny()
     current = Llama(cfg, dict(weights), "cpu")
@@ -315,7 +315,7 @@ def test_legacy_candidate_bridge_reaches_target_for_interleaved_and_batched_cach
 
 
 def test_legacy_bridge_copied_prefix_and_negative_control_use_new_forward():
-    from omoe.models.llama.model import Llama
+    from enginetailor.models.llama.model import Llama
 
     cfg, weights = tiny()
     model = Llama(cfg, dict(weights), "cpu")
@@ -335,7 +335,7 @@ def test_legacy_bridge_copied_prefix_and_negative_control_use_new_forward():
 
 
 def test_legacy_bridge_cache_can_be_discarded_without_close():
-    from omoe.models.llama.model import Llama
+    from enginetailor.models.llama.model import Llama
 
     cfg, weights = tiny()
     model = Llama(cfg, dict(weights), "cpu")
@@ -348,16 +348,16 @@ def test_legacy_bridge_cache_can_be_discarded_without_close():
 
 
 def test_legacy_flags_are_resolved_at_adapter_boundary(monkeypatch):
-    from omoe.models.llama.model import Llama
+    from enginetailor.models.llama.model import Llama
 
     cfg, weights = tiny()
     model = Llama(cfg, dict(weights), "cpu")
     first = cache()
     ids = torch.tensor([1, 2, 3])
-    monkeypatch.setenv("ANE_LLAMA_PP_LMHEAD_SLICE", "1")
+    monkeypatch.setenv("ENGINETAILOR_LLAMA_PP_LMHEAD_SLICE", "1")
     assert model.forward_fast(ids, first).shape == (1, 31)
     engine = model._standalone_b1_engine
-    monkeypatch.setenv("ANE_LLAMA_PP_LMHEAD_SLICE", "0")
+    monkeypatch.setenv("ENGINETAILOR_LLAMA_PP_LMHEAD_SLICE", "0")
     assert model.forward_fast(ids, cache()).shape == (3, 31)
     assert engine.binding.last_logits is True
     assert model._standalone_b1_engine.binding.last_logits is False
@@ -428,8 +428,8 @@ def test_context_cleanup_does_not_mask_execution_failure():
 
 @pytest.mark.parametrize("direct_decode", [False, True])
 def test_legacy_paged_serving_full_forward_is_preserved(direct_decode):
-    from omoe.models.llama.model import Llama
-    from omoe.runtime.torch_paged_kv import TorchPagedKVStorage
+    from enginetailor.models.llama.model import Llama
+    from enginetailor.runtime.torch_paged_kv import TorchPagedKVStorage
 
     cfg, weights = tiny()
     current = Llama(cfg, dict(weights), "cpu")

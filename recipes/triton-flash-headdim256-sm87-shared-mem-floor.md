@@ -7,8 +7,8 @@ hardware: sm_87 (Jetson Orin, Ampere)
 regime: prefill, B=1, medium-context (S≈968), GQA 8:1, head_dim 256, bf16
 verdict: ANTI
 effect: hand-written Triton flash 1.85 ms/call = 0.50× mem-eff SDPA (0.92 ms) at head_dim 256; BM≥128 OutOfResources (needs 230 KiB > 164 KiB sm_87 shared mem); tip's compiled-eager attention (236.5 ms L) already < mem-eff SDPA (243.6 ms L)
-evidence: GATE PASS tip unchanged (relerr 5.859e-3 @ 8e-3); microbench runs/pi05-omoe-orin-bf16-attn-v/mb_flash.py + mb_attn_lprefix.py
-source: runs/pi05-omoe-orin-bf16-attn-v, task/pi05-omoe-orin-bf16-attn-v
+evidence: GATE PASS tip unchanged (relerr 5.859e-3 @ 8e-3); microbench runs/pi05-enginetailor-orin-bf16-attn-v/mb_flash.py + mb_attn_lprefix.py
+source: runs/pi05-enginetailor-orin-bf16-attn-v, task/pi05-enginetailor-orin-bf16-attn-v
 date: 2026-07-24
 model-scope: gqa
 preconditions: head_dim ≥ 256, sm_87 (or any arch whose shared-mem budget is < ~2·BM·head_dim·4 B for a usable BM), flash/cuDNN SDPA backend ABSENT so mem-eff is the incumbent, attention is a small (<win-bar) share of e2e wall
@@ -49,4 +49,4 @@ Reopen only if: a head_dim-256 FLASH/cuDNN SDPA backend lands on sm_87; Triton
 gains a head_dim-256 tiling that fits the 164 KiB budget (e.g. bf16-accumulate or
 split-D); or the workload grows attention to a non-trivial wall share (much longer
 S, or a batched regime). Kept env-gated-OFF as `flash_attention()` in
-`omoe/backends/pi05_bf16_ops.py` (not model-wired: a confirmed 2× loss).
+`enginetailor/backends/pi05_bf16_ops.py` (not model-wired: a confirmed 2× loss).

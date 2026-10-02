@@ -13,23 +13,23 @@ from typing import Any
 
 import tomllib
 
-from omoe.artifacts import (
+from enginetailor.artifacts import (
     CompilerSpecializationError,
     CompilerSpecializationManifest,
     ExecutionPlanEnvelope,
     PlanEnvelopeError,
 )
-from omoe.artifacts.plugin_package import (
+from enginetailor.artifacts.plugin_package import (
     PluginPackageError,
     SignedPluginPackageManifest,
     verify_plugin_package_manifest,
 )
-from omoe.engine_plan import (
+from enginetailor.engine_plan import (
     RUNTIME_OPTION_NAMES,
     ExecutionPlan,
     PlanError,
 )
-from omoe.runtime.abi import RuntimeABI, RuntimeABIError
+from enginetailor.runtime.abi import RuntimeABI, RuntimeABIError
 
 from .common import canonical_json_bytes, sha256_file
 from .profiles import profile
@@ -38,7 +38,7 @@ SPEC_VERSION = 1
 SUPPORTED_SPEC_VERSIONS = frozenset({1, 2, 3})
 _NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\Z")
 _COMMIT_RE = re.compile(r"[0-9a-f]{40,64}\Z")
-_ENV_RE = re.compile(r"ANE_[A-Z0-9_]+\Z")
+_ENV_RE = re.compile(r"ENGINETAILOR_[A-Z0-9_]+\Z")
 _SECRET_PARTS = ("TOKEN", "PASSWORD", "SECRET", "API_KEY")
 
 
@@ -309,13 +309,13 @@ def _validate_execution_plan_binding(
     # Keep these variants in the research substrate, but fail closed until a
     # qualification profile materializes their exact bytes into the bundle.
     external_path_selectors = {
-        "OMOE_KVSTORE_NATIVE_SO",
-        "OMOE_QKNORM_NATIVE_SO",
-        "OMOE_RMSNORM_NATIVE_A_SO",
-        "OMOE_ROPE_STORE_NATIVE_SO",
-        "OMOE_SGL_JIT_AOT_SO",
-        "OMOE_SGL_JIT_ROOT",
-        "OMOE_SWIGLU_NATIVE_SO",
+        "ENGINETAILOR_KVSTORE_NATIVE_SO",
+        "ENGINETAILOR_QKNORM_NATIVE_SO",
+        "ENGINETAILOR_RMSNORM_NATIVE_A_SO",
+        "ENGINETAILOR_ROPE_STORE_NATIVE_SO",
+        "ENGINETAILOR_SGL_JIT_AOT_SO",
+        "ENGINETAILOR_SGL_JIT_ROOT",
+        "ENGINETAILOR_SWIGLU_NATIVE_SO",
     }
     external_paths = sorted(external_path_selectors & set(plan_environment))
     if external_paths:
@@ -324,12 +324,12 @@ def _validate_execution_plan_binding(
             "materialized by the plan-bound exporter: " + ", ".join(external_paths)
         )
     unmaterialized_switches = {
-        "OMOE_KVSTORE_NATIVE",
-        "OMOE_QKNORM_NATIVE",
-        "OMOE_RMSNORM_NATIVE_A",
-        "OMOE_RMSNORM_NATIVE_B",
-        "OMOE_ROPE_STORE_NATIVE",
-        "OMOE_SGL_JIT_AOT",
+        "ENGINETAILOR_KVSTORE_NATIVE",
+        "ENGINETAILOR_QKNORM_NATIVE",
+        "ENGINETAILOR_RMSNORM_NATIVE_A",
+        "ENGINETAILOR_RMSNORM_NATIVE_B",
+        "ENGINETAILOR_ROPE_STORE_NATIVE",
+        "ENGINETAILOR_SGL_JIT_AOT",
     }
     enabled_unmaterialized = sorted(
         name
@@ -340,7 +340,7 @@ def _validate_execution_plan_binding(
         getattr(plan.model, "mlp_backend", None) == "native-swiglu"
         or getattr(plan.model, "prefill_mlp_backend", None) == "native-swiglu"
     ):
-        enabled_unmaterialized.append("ANE_*_MLP_BACKEND=native-swiglu")
+        enabled_unmaterialized.append("ENGINETAILOR_*_MLP_BACKEND=native-swiglu")
     if enabled_unmaterialized:
         raise ExportError(
             "execution plan selects native/AOT assets that are not materialized "
@@ -508,14 +508,14 @@ def load_spec(path: str | Path, *, require_receipt: bool = False) -> LoadedSpec:
         if schema_version == 1:
             if not isinstance(key, str) or not _ENV_RE.fullmatch(key):
                 raise ExportError(
-                    f"runtime.environment key must be an ANE_* name: {key!r}"
+                    f"runtime.environment key must be an ENGINETAILOR_* name: {key!r}"
                 )
         elif not isinstance(key, str) or key not in RUNTIME_OPTION_NAMES:
             raise ExportError(
                 f"schema-v{schema_version} runtime.environment key is not in the "
                 f"execution-plan allowlist: {key!r}"
             )
-        if key in ("ANE_MODEL_DIR", "ANE_MODEL_REPO"):
+        if key in ("ENGINETAILOR_MODEL_DIR", "ENGINETAILOR_MODEL_REPO"):
             raise ExportError(
                 f"{key} is a deployment input, not a frozen backend setting"
             )
@@ -523,9 +523,9 @@ def load_spec(path: str | Path, *, require_receipt: bool = False) -> LoadedSpec:
             raise ExportError(f"secrets must not be stored in the export spec: {key}")
         if not isinstance(value, str):
             raise ExportError(f"runtime.environment.{key} must be a string")
-        if key == "ANE_BP_SRC_SWIGLU" and value not in {"0", "1"}:
+        if key == "ENGINETAILOR_BP_SRC_SWIGLU" and value not in {"0", "1"}:
             raise ExportError(
-                "runtime.environment.ANE_BP_SRC_SWIGLU must be literal '0' or '1'"
+                "runtime.environment.ENGINETAILOR_BP_SRC_SWIGLU must be literal '0' or '1'"
             )
         normalized_environment[key] = value
     runtime["environment"] = normalized_environment
@@ -772,7 +772,7 @@ def load_spec(path: str | Path, *, require_receipt: bool = False) -> LoadedSpec:
             try:
                 envelope_value = json.loads(execution_plan_path.read_bytes())
                 compatibility_environment = envelope_value["compatibility"][
-                    "legacy_environment"
+                    "runtime_environment"
                 ]
                 capability_attributes = dict(
                     envelope_value["capability_snapshot"]["attributes"]

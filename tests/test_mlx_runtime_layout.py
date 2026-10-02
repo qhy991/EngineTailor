@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from omoe.models.mlx import contracts, runner, runtime, snapshot, variants
+from enginetailor.models.mlx import contracts, runner, runtime, snapshot, variants
 
 
 def test_public_imports_share_owned_objects():

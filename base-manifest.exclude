@@ -18,26 +18,26 @@ webui/
 
 # CURRENT family layout: new families are excluded by default.
 # Llama now uses the shared checkpoint reader without a Qwen facade.
-omoe/models/ :(exclude)omoe/models/__init__.py :(exclude)omoe/models/llama/
-omoe/models/llama/bench_ostd.py
-omoe/models/llama/b300_bf16_b1/run.py
-omoe/models/llama/b300_bf16_b1/README.md
+enginetailor/models/ :(exclude)enginetailor/models/__init__.py :(exclude)enginetailor/models/llama/
+enginetailor/models/llama/bench_ostd.py
+enginetailor/models/llama/b300_bf16_b1/run.py
+enginetailor/models/llama/b300_bf16_b1/README.md
 
 # No service platform, provider overlay or native CUDA asset in the baseline.
 native/
-omoe/kernels/
-omoe/control_plane/
-omoe/artifacts/
-omoe/runtime/
-omoe/instrumentation/
-omoe/tools/
-omoe/backends/ :(exclude)omoe/backends/__init__.py :(exclude)omoe/backends/decode_graph.py :(exclude)omoe/backends/dg_swiglu.py :(exclude)omoe/backends/rope.py
-omoe/ops/attn_decode.py
-omoe/ops/gdn_decode.py
-omoe/ops/sampling.py
-omoe/ops/walloss_rmsnorm.py
-:(glob)omoe/*.py :(exclude)omoe/__init__.py :(exclude)omoe/checkpoint.py :(exclude)omoe/engine_plan.py :(exclude)omoe/harness.py :(exclude)omoe/kv_cache.py :(exclude)omoe/perf_metrics.py :(exclude)omoe/roofline.py :(exclude)omoe/sequence.py :(exclude)omoe/smoke.py :(exclude)omoe/substrate.py
-omoe/testdata/
+enginetailor/kernels/
+enginetailor/control_plane/
+enginetailor/artifacts/
+enginetailor/runtime/
+enginetailor/instrumentation/
+enginetailor/tools/
+enginetailor/backends/ :(exclude)enginetailor/backends/__init__.py :(exclude)enginetailor/backends/decode_graph.py :(exclude)enginetailor/backends/dg_swiglu.py :(exclude)enginetailor/backends/rope.py
+enginetailor/ops/attn_decode.py
+enginetailor/ops/gdn_decode.py
+enginetailor/ops/sampling.py
+enginetailor/ops/walloss_rmsnorm.py
+:(glob)enginetailor/*.py :(exclude)enginetailor/__init__.py :(exclude)enginetailor/__main__.py :(exclude)enginetailor/checkpoint.py :(exclude)enginetailor/engine_plan.py :(exclude)enginetailor/harness.py :(exclude)enginetailor/kv_cache.py :(exclude)enginetailor/perf_metrics.py :(exclude)enginetailor/roofline.py :(exclude)enginetailor/sequence.py :(exclude)enginetailor/smoke.py :(exclude)enginetailor/substrate.py
+enginetailor/testdata/
 
 # Retain one implementation of campaign, dispatch, verify, archive and publish.
 orchestrate/exporter/
@@ -49,21 +49,20 @@ orchestrate/sglang_e2e_runner.py
 orchestrate/claude-subscription.sh
 orchestrate/claude-fable.sh
 orchestrate/sync-worker-traces.sh
-orchestrate/dispatch-paper-remaining.sh
 orchestrate/spawn_rtx5070_codex.sh
 orchestrate/ablate.sh
 
 # Method documents only; historical boards and platform roadmaps stay on main.
-docs/ :(exclude)docs/PHILOSOPHY.md :(exclude)docs/ARCHITECTURE.md :(exclude)docs/SUBSTRATE.md :(exclude)docs/TARGET-LIFECYCLE.md :(exclude)docs/TASK-CONTRACT.md :(exclude)docs/ECOSYSTEM-INTAKE.md :(exclude)docs/EXPERIMENT.md :(exclude)docs/FORMALIZATION.md :(exclude)docs/METRIC-CONTRACT.md :(exclude)docs/BENCHMARK-METHODOLOGY.md :(exclude)docs/CALIBRATION.md :(exclude)docs/OPTIMIZATION-FLOOR-checklist.md :(exclude)docs/NATIVE-ENGINE-FLOOR-checklist.md :(exclude)docs/QUALITY-EVAL.md :(exclude)docs/library-source-fusion.md :(exclude)docs/schemas/experiment-manifest.schema.json
+docs/ :(exclude)docs/PHILOSOPHY.md :(exclude)docs/ARCHITECTURE.md :(exclude)docs/SUBSTRATE.md :(exclude)docs/NAMING.md :(exclude)docs/ARCHIVE.md :(exclude)docs/TARGET-LIFECYCLE.md :(exclude)docs/TASK-CONTRACT.md :(exclude)docs/ECOSYSTEM-INTAKE.md :(exclude)docs/EXPERIMENT.md :(exclude)docs/FORMALIZATION.md :(exclude)docs/METRIC-CONTRACT.md :(exclude)docs/BENCHMARK-METHODOLOGY.md :(exclude)docs/CALIBRATION.md :(exclude)docs/OPTIMIZATION-FLOOR-checklist.md :(exclude)docs/NATIVE-ENGINE-FLOOR-checklist.md :(exclude)docs/QUALITY-EVAL.md :(exclude)docs/library-source-fusion.md :(exclude)docs/schemas/experiment-manifest.schema.json
 
 # Portable dependencies and evidence capture; no vendor-install prerequisite.
 environments/ :(exclude)environments/requirements-substrate.txt
 scripts/ :(exclude)scripts/make_base.sh :(exclude)scripts/build_run_index.py :(exclude)scripts/probe_vendor_env.py :(exclude)scripts/capture_experiment_env.py
-skills/ :(exclude)skills/omoe-profiling/ :(exclude)skills/omoe-acceptance/ :(exclude)skills/nsys-omoe/
+skills/ :(exclude)skills/enginetailor-profiling/ :(exclude)skills/enginetailor-acceptance/ :(exclude)skills/nsys-enginetailor/
 .github/workflows/
 
 # Test the projected subjects. Other target names may appear as contract data.
-tests/ :(exclude)tests/test_campaign*.py :(exclude)tests/test_acceptance_runner.py :(exclude)tests/test_task_contract.py :(exclude)tests/test_direction_coverage.py :(exclude)tests/test_optimization_intake.py :(exclude)tests/test_ecosystem_snapshot.py :(exclude)tests/test_external_evidence.py :(exclude)tests/test_archive_intake.py :(exclude)tests/test_capture_experiment_env.py :(exclude)tests/test_perf_metrics.py :(exclude)tests/test_smoke.py :(exclude)tests/test_checkpoint.py :(exclude)tests/fixtures/checkpoint_pre_refactor.py :(exclude)tests/test_decode_graph.py :(exclude)tests/test_minimal_substrate.py :(exclude)tests/test_quantization*.py
+tests/ :(exclude)tests/test_campaign*.py :(exclude)tests/test_acceptance_runner.py :(exclude)tests/test_task_contract.py :(exclude)tests/test_direction_coverage.py :(exclude)tests/test_optimization_intake.py :(exclude)tests/test_ecosystem_snapshot.py :(exclude)tests/test_external_evidence.py :(exclude)tests/test_archive_intake.py :(exclude)tests/test_capture_experiment_env.py :(exclude)tests/test_perf_metrics.py :(exclude)tests/test_smoke.py :(exclude)tests/test_checkpoint.py :(exclude)tests/fixtures/checkpoint_pre_refactor.py :(exclude)tests/test_decode_graph.py :(exclude)tests/test_minimal_substrate.py :(exclude)tests/test_naming.py :(exclude)tests/test_quantization*.py
 
 result.jsonl
 # This file also tests Qwen's legacy graph facade; shared graph tests remain on main.

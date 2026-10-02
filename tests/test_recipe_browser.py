@@ -7,7 +7,7 @@ import urllib.request
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
-from omoe.recipe_browser import (
+from enginetailor.recipe_browser import (
     build_catalog,
     make_handler,
     render_app,
@@ -156,7 +156,7 @@ Useful body.
 
         with urllib.request.urlopen(base + "/", timeout=2) as response:
             self.assertEqual(response.status, 200)
-            self.assertIn(b"OMoE Recipe Review", response.read())
+            self.assertIn(b"EngineTailor Recipe Review", response.read())
         with self.assertRaises(urllib.error.HTTPError) as private:
             urllib.request.urlopen(base + "/file?path=.git/config", timeout=2)
         self.assertEqual(private.exception.code, 404)

@@ -53,7 +53,7 @@ MAIN_TREE=$(git rev-parse "$MAIN_COMMIT^{tree}")
 EXCLUDE_MANIFEST_SHA=$(git rev-parse "$MAIN_COMMIT:$EXCLUDE_MANIFEST")
 PATH_MANIFEST_SHA=$(git rev-parse "$MAIN_COMMIT:$PATH_MANIFEST")
 
-WT=$(mktemp -d -t ane-base-XXXXXX)
+WT=$(mktemp -d -t enginetailor-base-XXXXXX)
 trap 'git worktree remove --force "$WT" >/dev/null 2>&1 || true' EXIT
 if [ "$CHECK" -eq 1 ]; then
   git worktree add -q --detach "$WT" "$MAIN_COMMIT"
@@ -100,8 +100,8 @@ fi
   # A negative manifest alone can silently admit a new target-specific file
   # when its name misses every exclusion glob. Lock the complete projected
   # inventory so each added/removed base path is an explicit owner decision.
-  EXPECTED_PATHS=$(mktemp -t ane-base-expected-XXXXXX)
-  ACTUAL_PATHS=$(mktemp -t ane-base-actual-XXXXXX)
+  EXPECTED_PATHS=$(mktemp -t enginetailor-base-expected-XXXXXX)
+  ACTUAL_PATHS=$(mktemp -t enginetailor-base-actual-XXXXXX)
   trap 'rm -f -- "$EXPECTED_PATHS" "$ACTUAL_PATHS"' EXIT
   sed -e 's/[[:space:]]*$//' -e '/^[[:space:]]*#/d' -e '/^[[:space:]]*$/d' \
     "$PATH_MANIFEST" > "$EXPECTED_PATHS"
@@ -122,12 +122,12 @@ fi
     exit 1
   fi
   # Verify the actual projected checkout, not the multi-model source tree.
-  # Minimal Git fixtures in lifecycle tests have no omoe package.
-  if [ -f omoe/smoke.py ]; then
-    "${ANE_PYTHON:-python}" -m omoe.smoke
-    "${ANE_PYTHON:-python}" -m omoe.substrate
+  # Minimal Git fixtures in lifecycle tests have no enginetailor package.
+  if [ -f enginetailor/smoke.py ]; then
+    "${ENGINETAILOR_PYTHON:-python}" -m enginetailor.smoke
+    "${ENGINETAILOR_PYTHON:-python}" -m enginetailor.substrate
     if [ "$TESTS" -eq 1 ]; then
-      "${ANE_PYTHON:-python}" -m pytest -q tests
+      "${ENGINETAILOR_PYTHON:-python}" -m pytest -q tests
     fi
   fi
   if [ "$CHECK" -eq 1 ]; then
@@ -149,7 +149,7 @@ fi
 cat <<EOF
 
 next:
-  git worktree add ../ane-check base && (cd ../ane-check && python -m omoe.smoke)
+  git worktree add ../enginetailor-check base && (cd ../enginetailor-check && python -m enginetailor.smoke)
   python -m orchestrate.campaign.cli init --name <name> --target-id <target-id> \
     --objective <objective.md>
 EOF

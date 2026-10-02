@@ -52,7 +52,7 @@ replace the *loader* too:
   residual/KV side effects (`tests/test_sgl_jit_aot.py`).
 - Startup-import (isolated four-ops seam): JIT path maps `libtvm_ffi.so` + the 4
   `sgl_kernel_jit_*.so` and imports `tvm_ffi`; AOT path maps only
-  `libomoe_sgl_jit_aot.so` + torch — none of tvm_ffi/ninja/nvcc/nvvm/tileiras.
+  `libenginetailor_sgl_jit_aot.so` + torch — none of tvm_ffi/ninja/nvcc/nvvm/tileiras.
 - No default-path regression: gate PASS + decode within noise flag ON and OFF.
 
 ## Gotchas
@@ -66,4 +66,4 @@ replace the *loader* too:
 - **One TU per op.** The four `.cuh` define clashing anonymous-namespace globals;
   compile each in its own `.cu` (mirrors the JIT one-TU-per-op build) and link.
 - **`in_closure` vs reachable.** A dep can be reachable at boot in the dev env yet
-  out of the release closure; classify with `omoe/tools/closure_inventory.py`.
+  out of the release closure; classify with `enginetailor/tools/closure_inventory.py`.

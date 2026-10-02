@@ -41,7 +41,7 @@ the direction the roadmap's "paged KV blocks" item points toward.
 > arXiv:2309.06180. https://arxiv.org/abs/2309.06180
 
 **RadixAttention / SGLang.** The repo's `prefix_cache.py` is described as
-"RadixAttention-lite": prefix KV sharing in omoe, exact reuse of a
+"RadixAttention-lite": prefix KV sharing in enginetailor, exact reuse of a
 shared prefix's KV. The roadmap's "radix *tree* over prefixes" targets the full
 version. SGLang is also the entire foil of the paper (the 590k-line engine an
 agent stalls on).

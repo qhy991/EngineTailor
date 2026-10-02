@@ -7,7 +7,7 @@ hardware:    any (PyTorch semantics; measured on sm_100 / B200, torch 2.11)
 regime:      deleting an upstream `.contiguous()` whose result is also used to SHAPE a persistent allocation via `zeros_like` / `empty_like` / `ones_like`
 verdict:     ANTI
 effect:      Eliding a `.contiguous()` is a local, provably bit-identical copy deletion -- but if the elided tensor also feeds a `*_like` allocator, the allocation SILENTLY changes layout. `torch.zeros_like` defaults to `memory_format=torch.preserve_format`, which preserves the stride PERMUTATION and re-densifies; it does NOT fall back to contiguous for a non-dense input. Measured on Oasis-500M's temporal K/V cache: dense `v` stride [32768,2048,64,1] -> `zeros_like` [32768,2048,64,1] contiguous; strided chunk view `v` stride [3072,64,442368,1] -> `zeros_like` **[1024,64,147456,1]**, `is_contiguous()` **False**. The cache silently became T-major, in a buffer two captured CUDA graphs hold baked pointers into
-evidence:    runs/oasis-residual-launch-config-and-copy-elision/evidence/{copy-exactness.json,arm-audit.json}; omoe.models.oasis.gate 200f GATE PASS rel-L2 0.000e+00 on all four arms
+evidence:    runs/oasis-residual-launch-config-and-copy-elision/evidence/{copy-exactness.json,arm-audit.json}; enginetailor.models.oasis.gate 200f GATE PASS rel-L2 0.000e+00 on all four arms
 source:      task/oasis-residual-launch-config-and-copy-elision
 date:        2026-08-02
 model-scope: any engine with a persistent K/V or activation cache allocated from a live tensor by `*_like`, where an optimization removes a `.contiguous()` upstream of that allocation

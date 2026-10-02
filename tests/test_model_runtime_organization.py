@@ -16,7 +16,7 @@ from orchestrate.guard import _func
 ROOT = Path(__file__).resolve().parents[1]
 
 EXPECTED = {
-    "omoe/models/flux/model_vae.py": {
+    "enginetailor/models/flux/model_vae.py": {
         "FluxVAEDecoder._decode_upstream": (
             "82203aaa2a60a514e1d04a87174ccece9b32a799f4439c82c4795bdf86cc1fbd"
         ),
@@ -30,7 +30,7 @@ EXPECTED = {
             "d885c8878e11c7fd68818f9ad922c1a843bc7be24d88658010c0d464fd5e35f2"
         ),
     },
-    "omoe/models/qwen3/model.py": {
+    "enginetailor/models/qwen3/model.py": {
         "Qwen3._attn": (
             "3636a0b01b3c11d15b574b33fabc8f5cd44f9d1f81e7ff87b835563a9d320a65"
         ),
@@ -45,7 +45,7 @@ EXPECTED = {
         ),
         "linear": ("4997f9f3d0d99dd683f76a67d584a8369f93455d6c50257d5c4a849a9f2434e9"),
     },
-    "omoe/models/qwen35/model.py": {
+    "enginetailor/models/qwen35/model.py": {
         "Qwen35._cos_sin": (
             "faf29cb440392620c708b950c1804912424d1e00035d4eb6dd468e6081b733e9"
         ),
@@ -110,13 +110,13 @@ def test_frozen_reference_asts_are_unchanged():
 
 
 def test_dense_targets_share_state_generation_and_snapshot_verifier():
-    from omoe import checkpoint, sequence
-    from omoe.models.llama.b300_bf16_b1 import engine as llama_engine
-    from omoe.models.llama.b300_bf16_b1 import generate as llama_generate
-    from omoe.models.llama.b300_bf16_b1 import run as llama_cli
-    from omoe.models.qwen3.b300_bf16_b1 import engine as qwen_engine
-    from omoe.models.qwen3.b300_bf16_b1 import generate as qwen_generate
-    from omoe.models.qwen3.b300_bf16_b1 import run as qwen_cli
+    from enginetailor import checkpoint, sequence
+    from enginetailor.models.llama.b300_bf16_b1 import engine as llama_engine
+    from enginetailor.models.llama.b300_bf16_b1 import generate as llama_generate
+    from enginetailor.models.llama.b300_bf16_b1 import run as llama_cli
+    from enginetailor.models.qwen3.b300_bf16_b1 import engine as qwen_engine
+    from enginetailor.models.qwen3.b300_bf16_b1 import generate as qwen_generate
+    from enginetailor.models.qwen3.b300_bf16_b1 import run as qwen_cli
 
     assert (
         llama_engine.RequestState is qwen_engine.RequestState is sequence.RequestState
@@ -133,35 +133,35 @@ def test_export_profiles_keep_current_and_historical_source_closures():
     from orchestrate.exporter.profiles import profile, profile_for_source
 
     new_qwen = {
-        "omoe/models/qwen3/target_adapter.py",
-        "omoe/models/qwen3/legacy_b1.py",
-        "omoe/models/qwen3/b300_bf16_b1/engine.py",
-        "omoe/models/qwen3/b300_bf16_b1/forward.py",
+        "enginetailor/models/qwen3/target_adapter.py",
+        "enginetailor/models/qwen3/standalone_b1.py",
+        "enginetailor/models/qwen3/b300_bf16_b1/engine.py",
+        "enginetailor/models/qwen3/b300_bf16_b1/forward.py",
     }
     for name in ("qwen3", "qwen3-bf16-c16"):
         assert new_qwen <= set(profile(name).source_files)
-        assert "omoe/sequence.py" in profile(name).source_files
+        assert "enginetailor/sequence.py" in profile(name).source_files
         for schema in (1, 2, 3):
             prior = profile_for_source(
                 name,
                 schema_version=schema,
-                source_exists=lambda p: p != "omoe/sequence.py"
+                source_exists=lambda p: p != "enginetailor/sequence.py"
                 and p not in new_qwen
-                and not p.startswith("omoe/models/qwen3/b300_bf16_b1/"),
+                and not p.startswith("enginetailor/models/qwen3/b300_bf16_b1/"),
             )
             assert not (new_qwen & set(prior.source_files))
             partial = profile_for_source(
                 name,
                 schema_version=schema,
-                source_exists=lambda p: p != "omoe/models/qwen3/b300_bf16_b1/engine.py",
+                source_exists=lambda p: p != "enginetailor/models/qwen3/b300_bf16_b1/engine.py",
             )
-            assert "omoe/models/qwen3/b300_bf16_b1/engine.py" in partial.source_files
-    assert "omoe/sequence.py" in profile("llama").source_files
+            assert "enginetailor/models/qwen3/b300_bf16_b1/engine.py" in partial.source_files
+    assert "enginetailor/sequence.py" in profile("llama").source_files
 
 
 def test_relocated_reference_dependencies_remain_protected():
     from orchestrate.change_policy import is_whole_file_protected
-    assert is_whole_file_protected("omoe/checkpoint.py")
-    assert is_whole_file_protected("omoe/models/qwen35/cache.py")
-    assert not is_whole_file_protected("omoe/models/qwen35/prefill.py")
-    assert not is_whole_file_protected("omoe/models/flux/runtime.py")
+    assert is_whole_file_protected("enginetailor/checkpoint.py")
+    assert is_whole_file_protected("enginetailor/models/qwen35/cache.py")
+    assert not is_whole_file_protected("enginetailor/models/qwen35/prefill.py")
+    assert not is_whole_file_protected("enginetailor/models/flux/runtime.py")

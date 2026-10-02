@@ -52,7 +52,7 @@ regressed 2.9--4.5% because waiting for K+V delayed work that formerly began as
 soon as K arrived.  The reusable unit is therefore mechanism plus execution
 shape, never a PTX diff.
 
-Before applying this transfer in OMoE, prove that the selected backend reaches
+Before applying this transfer in EngineTailor, prove that the selected backend reaches
 the CUDA-core paged symbol.  `use_tensor_cores=True`, trtllm-gen, or cuDNN SDPA
 select different kernels and invalidate the evidence.  Keep this recipe ANTI
 for its registered short-context B1 regime; treat the transfer as a candidate

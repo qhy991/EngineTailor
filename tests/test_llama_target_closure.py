@@ -10,14 +10,14 @@ import importlib.abc
 import sys
 class Block(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, path=None, target=None):
-        if fullname.startswith(('omoe.models.qwen3', 'omoe.models.llama.model',
-            'omoe.models.llama.target_adapter', 'omoe.engine_plan',
-            'omoe.serve', 'omoe.runtime',
-            'omoe.artifacts', 'orchestrate')):
+        if fullname.startswith(('enginetailor.models.qwen3', 'enginetailor.models.llama.model',
+            'enginetailor.models.llama.target_adapter', 'enginetailor.engine_plan',
+            'enginetailor.serve', 'enginetailor.runtime',
+            'enginetailor.artifacts', 'orchestrate')):
             raise AssertionError('forbidden runtime import: '+fullname)
 sys.meta_path.insert(0,Block())
-from omoe.models.llama.b300_bf16_b1 import LlamaB1, Binding, PreparedWeights
-from omoe.models.llama.b300_bf16_b1.run import main
+from enginetailor.models.llama.b300_bf16_b1 import LlamaB1, Binding, PreparedWeights
+from enginetailor.models.llama.b300_bf16_b1.run import main
 try:
     main(['--help'])
 except SystemExit as e:
@@ -43,14 +43,14 @@ import importlib.abc
 import sys
 class Block(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, path=None, target=None):
-        if fullname.startswith(('omoe.models.qwen3', 'omoe.models.llama.model',
-            'omoe.models.llama.target_adapter', 'omoe.engine_plan',
-            'omoe.serve', 'omoe.runtime',
-            'omoe.artifacts', 'orchestrate')):
+        if fullname.startswith(('enginetailor.models.qwen3', 'enginetailor.models.llama.model',
+            'enginetailor.models.llama.target_adapter', 'enginetailor.engine_plan',
+            'enginetailor.serve', 'enginetailor.runtime',
+            'enginetailor.artifacts', 'orchestrate')):
             raise AssertionError('forbidden runtime import: '+fullname)
 sys.meta_path.insert(0,Block())
 import torch
-from omoe.models.llama.b300_bf16_b1 import LlamaB1, Binding, generate
+from enginetailor.models.llama.b300_bf16_b1 import LlamaB1, Binding, generate
 engine=LlamaB1.load(sys.argv[1],binding=Binding(),device='cpu')
 out=generate(engine,torch.tensor([1,2,3]),max_new_tokens=3)
 assert len(out.token_ids)==3 and out.committed_tokens==5
@@ -64,12 +64,12 @@ assert len(out.token_ids)==3 and out.committed_tokens==5
 def test_root_public_plan_api_is_lazy_and_preserved():
     script = r"""
 import sys
-import omoe
-assert 'omoe.engine_plan' not in sys.modules
-from omoe import TargetSpec, PlanError
-from omoe.engine_plan import TargetSpec as actual, PlanError as error
+import enginetailor
+assert 'enginetailor.engine_plan' not in sys.modules
+from enginetailor import TargetSpec, PlanError
+from enginetailor.engine_plan import TargetSpec as actual, PlanError as error
 assert TargetSpec is actual and PlanError is error
-assert all(name in dir(omoe) for name in omoe.__all__)
+assert all(name in dir(enginetailor) for name in enginetailor.__all__)
 """
     result = subprocess.run(
         [
@@ -90,22 +90,22 @@ def test_existing_export_profiles_include_the_new_runtime_closure():
 
     for name in ("qwen3", "qwen3-bf16-c16", "llama"):
         selected = profile(name)
-        assert "omoe/checkpoint.py" in selected.source_files
-        assert "omoe/backends/decode_graph.py" in selected.source_files
+        assert "enginetailor/checkpoint.py" in selected.source_files
+        assert "enginetailor/backends/decode_graph.py" in selected.source_files
     current = profile("llama")
-    assert "omoe/models/llama/target_adapter.py" in current.source_files
-    assert "omoe/models/llama/b300_bf16_b1/engine.py" in current.source_files
+    assert "enginetailor/models/llama/target_adapter.py" in current.source_files
+    assert "enginetailor/models/llama/b300_bf16_b1/engine.py" in current.source_files
     # The historical source layout predates the extraction. New layouts may
     # not omit a broken target submodule just because that file is absent.
     added = {
-        "omoe/checkpoint.py",
-        "omoe/backends/decode_graph.py",
-        "omoe/models/llama/target_adapter.py",
+        "enginetailor/checkpoint.py",
+        "enginetailor/backends/decode_graph.py",
+        "enginetailor/models/llama/target_adapter.py",
     }
 
     def historical_exists(path):
         return path not in added and not path.startswith(
-            "omoe/models/llama/b300_bf16_b1/"
+            "enginetailor/models/llama/b300_bf16_b1/"
         )
 
     for version in (1, 2, 3):
@@ -114,12 +114,12 @@ def test_existing_export_profiles_include_the_new_runtime_closure():
         )
         assert not added.intersection(historical.source_files)
         assert not any(
-            p.startswith("omoe/models/llama/b300_bf16_b1/")
+            p.startswith("enginetailor/models/llama/b300_bf16_b1/")
             for p in historical.source_files
         )
         incomplete = profile_for_source(
             "llama",
             schema_version=version,
-            source_exists=lambda p: p != "omoe/models/llama/b300_bf16_b1/engine.py",
+            source_exists=lambda p: p != "enginetailor/models/llama/b300_bf16_b1/engine.py",
         )
-        assert "omoe/models/llama/b300_bf16_b1/engine.py" in incomplete.source_files
+        assert "enginetailor/models/llama/b300_bf16_b1/engine.py" in incomplete.source_files

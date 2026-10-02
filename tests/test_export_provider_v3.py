@@ -15,14 +15,14 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from omoe.artifacts.plugin_package import (
+from enginetailor.artifacts.plugin_package import (
     PluginPackageManifest,
     SignedPluginPackageManifest,
     sign_plugin_package_manifest,
 )
-from omoe.runtime.abi import CURRENT_RUNTIME_ABI
-from omoe.runtime.contracts import DeploymentPolicy, RuntimeContractError
-from omoe.runtime.host import LocalRuntimeHost
+from enginetailor.runtime.abi import CURRENT_RUNTIME_ABI
+from enginetailor.runtime.contracts import DeploymentPolicy, RuntimeContractError
+from enginetailor.runtime.host import LocalRuntimeHost
 from orchestrate.exporter.builder import _launcher_v3, build
 from orchestrate.exporter.capsule import seal_bundle
 from orchestrate.exporter.common import canonical_json_bytes, sha256_file
@@ -63,9 +63,9 @@ def _plugin() -> dict[str, str]:
     return {
         "wheel": str(WHEEL),
         "sha256": sha256_file(WHEEL),
-        "distribution": "omoe-qwen35-sglang-tp2-provider",
+        "distribution": "enginetailor-qwen35-sglang-tp2-provider",
         "version": "0.1.0",
-        "module": "omoe_qwen35_sglang_tp2",
+        "module": "enginetailor_qwen35_sglang_tp2",
         "model_plan_attribute": "MODEL_PLAN",
         "engine_provider_attribute": "ENGINE_PROVIDER",
     }
@@ -160,7 +160,7 @@ def _provider_spec(
             max_len=target["max_len"],
             model_mount="/models/model",
             receipt=tmp_path / "receipt.json",
-            runtime_environment=plan["compatibility"]["legacy_environment"],
+            runtime_environment=plan["compatibility"]["runtime_environment"],
             execution_plan=PLAN,
             runtime_abi=CURRENT_RUNTIME_ABI,
             provider_plugin=WHEEL,
@@ -169,7 +169,7 @@ def _provider_spec(
             provider_plugin_key_id=key_id,
             provider_plugin_distribution=plugin_manifest.distribution,
             provider_plugin_version=plugin_manifest.version,
-            provider_plugin_module="omoe_qwen35_sglang_tp2",
+            provider_plugin_module="enginetailor_qwen35_sglang_tp2",
             provider_model_plan_attribute="MODEL_PLAN",
             provider_engine_attribute="ENGINE_PROVIDER",
         )
@@ -183,7 +183,7 @@ def test_provider_profile_freezes_external_execution_semantics() -> None:
     assert selected.execution_mode == "engine-provider"
     assert descriptor["schema_version"] == 2
     assert descriptor["execution_mode"] == "engine-provider"
-    assert "omoe.models.qwen35.gate_sglang_tp2" in selected.gate_modules
+    assert "enginetailor.models.qwen35.gate_sglang_tp2" in selected.gate_modules
     assert selected.model_types == ("*",)
 
 
@@ -277,7 +277,7 @@ def test_bundle_provider_inspection_is_non_executing_and_lock_complete(
         "key_id": signed.key_id,
         "distribution": manifest.distribution,
         "version": manifest.version,
-        "module": "omoe_qwen35_sglang_tp2",
+        "module": "enginetailor_qwen35_sglang_tp2",
         "model_plan_attribute": "MODEL_PLAN",
         "engine_provider_attribute": "ENGINE_PROVIDER",
     }
@@ -405,10 +405,10 @@ def _sealed_provider_capsule(
                 if path.suffix == ".py"
                 else f"// fixture {relative}\n"
             )
-    (repo / "omoe/gate_qwen35_sglang_tp2.py").write_text(
+    (repo / "enginetailor/gate_qwen35_sglang_tp2.py").write_text(
         "print('GATE PASS — fixture')\n"
     )
-    helper._git(repo, "add", "omoe")
+    helper._git(repo, "add", "enginetailor")
     helper._git(repo, "commit", "-m", "provider runtime closure")
     commit = resolve_commit(repo, "main")
 
@@ -418,11 +418,11 @@ def _sealed_provider_capsule(
         export_fixture.TASK.replace("Fixture-1B", target["model"])
         .replace("Fixture GPU sm_100", target["hardware"])
         .replace("service concurrency=4 max_len=256", target["workload"])
-        .replace("gate_module: omoe.models.llama.gate", "gate_module: omoe.models.qwen35.gate_sglang_tp2")
+        .replace("gate_module: enginetailor.models.llama.gate", "gate_module: enginetailor.models.qwen35.gate_sglang_tp2")
         .replace(
-            'gate_command: "python -m omoe.models.llama.gate 128"',
-            'gate_command: "ANE_PREFILL_GEMM=fp8 python -m '
-            'omoe.models.qwen35.gate_sglang_tp2 '
+            'gate_command: "python -m enginetailor.models.llama.gate 128"',
+            'gate_command: "ENGINETAILOR_PREFILL_GEMM=fp8 python -m '
+            'enginetailor.models.qwen35.gate_sglang_tp2 '
             '--fp8-baseline-attr=sglang_checkpoint_native_block_fp8"',
         )
         .replace("precision: bf16", "precision: fp8")
@@ -466,7 +466,7 @@ def _sealed_provider_capsule(
     receipt["runtime"] = {
         "profile": "engine-provider",
         "arch": target["arch"],
-        "environment": plan_value["compatibility"]["legacy_environment"],
+        "environment": plan_value["compatibility"]["runtime_environment"],
         "jit_policy": "runtime",
     }
     receipt["environment"]["hardware"] = {
@@ -586,12 +586,12 @@ def test_real_provider_capsule_reaches_local_runtime_host_after_both_trust_roots
         archive.extractall(installed)
     monkeypatch.syspath_prepend(str(installed))
     for module_name in tuple(sys.modules):
-        if module_name == "omoe_qwen35_sglang_tp2" or module_name.startswith(
-            "omoe_qwen35_sglang_tp2."
+        if module_name == "enginetailor_qwen35_sglang_tp2" or module_name.startswith(
+            "enginetailor_qwen35_sglang_tp2."
         ):
             monkeypatch.delitem(sys.modules, module_name)
     importlib.invalidate_caches()
-    from omoe import engine_plan as engine_plan_registry
+    from enginetailor import engine_plan as engine_plan_registry
 
     monkeypatch.delitem(
         engine_plan_registry._REGISTERED_ARCH_PLANS,

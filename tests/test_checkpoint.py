@@ -15,7 +15,7 @@ from unittest.mock import patch
 import torch
 from safetensors.torch import save_file
 
-from omoe.checkpoint import find_model_dir, load_safetensors_checkpoint
+from enginetailor.checkpoint import find_model_dir, load_safetensors_checkpoint
 
 _source = (
     Path(__file__).parent / "fixtures" / "checkpoint_pre_refactor.py"
@@ -71,7 +71,7 @@ class CheckpointIO(unittest.TestCase):
     def test_explicit_reader_ignores_ambient_model_directory(self):
         root = self.snapshot()
         before = {p.name: p.read_bytes() for p in root.iterdir()}
-        with patch.dict(os.environ, {"ANE_MODEL_DIR": str(self.root / "missing")}):
+        with patch.dict(os.environ, {"ENGINETAILOR_MODEL_DIR": str(self.root / "missing")}):
             _, one = load_safetensors_checkpoint(root, "cpu")
             _, two = load_safetensors_checkpoint(root, "cpu")
         one.pop("model.norm.weight")
@@ -93,11 +93,11 @@ class CheckpointIO(unittest.TestCase):
         self.snapshot(str(snaps / "a"))
         latest = self.snapshot(str(snaps / "z"))
         with patch.dict(
-            os.environ, {"HOME": str(home), "ANE_MODEL_DIR": str(explicit)}
+            os.environ, {"HOME": str(home), "ENGINETAILOR_MODEL_DIR": str(explicit)}
         ):
             self.assertEqual(find_model_dir(str(local)), str(explicit))
             self.assertEqual(find_model_dir(str(local)), legacy_find(str(local)))
-        with patch.dict(os.environ, {"HOME": str(home), "ANE_MODEL_DIR": ""}):
+        with patch.dict(os.environ, {"HOME": str(home), "ENGINETAILOR_MODEL_DIR": ""}):
             self.assertEqual(find_model_dir(str(local)), str(local))
             self.assertEqual(find_model_dir("example/model"), str(latest))
             self.assertEqual(
@@ -114,11 +114,11 @@ import sys
 sys.path.insert(0, sys.argv[1])
 class BlockModel(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, path=None, target=None):
-        if fullname.startswith(('omoe.models', 'omoe.runtime',
-                                'omoe.serve_openai', 'orchestrate')):
+        if fullname.startswith(('enginetailor.models', 'enginetailor.runtime',
+                                'enginetailor.serve_openai', 'orchestrate')):
             raise AssertionError('forbidden dependency: ' + fullname)
 sys.meta_path.insert(0, BlockModel())
-from omoe.checkpoint import load_safetensors_checkpoint
+from enginetailor.checkpoint import load_safetensors_checkpoint
 assert callable(load_safetensors_checkpoint)
 """
         result = subprocess.run(

@@ -6,7 +6,7 @@ import json
 import unittest
 from pathlib import Path
 
-from omoe.quantization.__main__ import main
+from enginetailor.quantization.__main__ import main
 
 
 class QuantizationCliTests(unittest.TestCase):

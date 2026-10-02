@@ -7,7 +7,7 @@ hardware:    sm_100 (B200)
 regime:      diffusion-forcing video rollout, B=1, sliding window T=32, 10 DDIM steps/frame, fixed-contract saturated window under CUDA-graph replay
 verdict:     WIN
 effect:      Oasis-500M ms_per_frame_saturated 123.73 -> 39.49 (-68.08%, median-of-5 round-blocked, all 5 rounds same sign, span 0.10/0.18 ms vs a 5.00 ms budget); ms_per_denoiser_forward 12.37 -> 3.95; GPU busy/frame 127.05 -> 39.72 while launches/frame RISE 8430 -> 8692
-evidence:    omoe.models.oasis.gate GATE PASS at both 36 and 200 frames with rel-L2 0.000e+00, worst single-frame 0.000e+00, 0/138,240,000 decoded bytes differing at production length; negative control CONVICTS (6.700e-01); runs/oasis-context-frame-redundant-recompute/{paired-ab.json,step-split.json,gate-final.log}
+evidence:    enginetailor.models.oasis.gate GATE PASS at both 36 and 200 frames with rel-L2 0.000e+00, worst single-frame 0.000e+00, 0/138,240,000 decoded bytes differing at production length; negative control CONVICTS (6.700e-01); runs/oasis-context-frame-redundant-recompute/{paired-ab.json,step-split.json,gate-final.log}
 source:      task/oasis-context-frame-redundant-recompute
 date:        2026-08-01
 model-scope: any iterative denoiser whose inner loop rewrites ONE position of a sequence that is attended causally — diffusion forcing, autoregressive world models, video DiTs with a causal frame axis

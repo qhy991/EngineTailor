@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from omoe.runtime import (
+from enginetailor.runtime import (
     RuntimeContractError,
     StructuredOutput,
     compile_structured_output,

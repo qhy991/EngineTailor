@@ -82,10 +82,10 @@ against the full-substrate arm. Hypotheses stated now, tested later:
 C and D already have observational evidence from the repo's own history; the
 ablation runs make them controlled.
 
-**Mechanisms** (`orchestrate/ablate.sh <A|B|C|D> <slug> [task-file]` prepares
+**Mechanisms** (`orchestrate/ablate.sh <A|B|C|D> <slug> <task-file>` prepares
 the modified worktree, then hands off to spawn.sh): arm A blanks the
 worktree's EXPERIENCE.md body; arm C replaces the acceptance authority with
-`omoe.gate_legacy` (free-running token-identity — the retired bar) via
+`enginetailor.gate_legacy` (free-running token-identity — the retired bar) via
 the task contract; arms B and D are **instruction-level** (a protocol
 addendum appended to TASK.md forbidding the op filter / kept-variants), with
 compliance checked post-hoc from RESULT.md and the transcript — this is the
@@ -198,8 +198,8 @@ recorded before any run they affect:
 2. **Pre-registered dispatch.** Every task spec must state, *at dispatch*:
    (a) a WIN bar (≥5% e2e or an explicit external-anchor/SLA target), (b) a
    budget (wall-clock and/or candidate cap), and (c) a **headroom citation** —
-   the recoverable share from a calibrated `python -m omoe.profile_ops`
-   / `omoe.roofline` report (measured peaks from `runs/calibrate/`, not
+   the recoverable share from a calibrated `python -m enginetailor.profile_ops`
+   / `enginetailor.roofline` report (measured peaks from `runs/calibrate/`, not
    nominal, wherever the box has been calibrated). Bar missed within budget →
    STOP recorded in EXPERIENCE.md; no auto-respawn of the same lever.
 3. **Cell-status ledger.** [CAMPAIGNS.md](../CAMPAIGNS.md) tracks every
@@ -244,7 +244,7 @@ run, zero special tooling; META.md and EXPERIENCE lines carry the suffix.
 ## 6. Threats to validity
 
 - **Agent nondeterminism.** Log the worker model/version per run (spawn.sh's
-  `ANE_MODEL`); report across-run spread, not single anecdotes.
+  `ENGINETAILOR_MODEL`); report across-run spread, not single anecdotes.
 - **Hardware variance.** Median-of-5 timing, environment manifest in every
   RESULT.md; same machine for a whole arm.
 - **Contaminated knowledge.** Workers may know engine tricks from training.
@@ -264,7 +264,7 @@ run, zero special tooling; META.md and EXPERIENCE lines carry the suffix.
 - Infrastructure hardening: DONE 2026-07-12 (smoke structural floor, gate.py
   single authority, oracle guard, archive + cost instrumentation).
 - B300 progress ladder: DONE 2026-07-12 — `scripts/bench_progress.sh` +
-  [docs/PROGRESS.md](PROGRESS.md) seeded (omoe sdpa 5.18 / fi_norm 3.31 /
+  [docs/PROGRESS.md](PROGRESS.md) seeded (enginetailor sdpa 5.18 / fi_norm 3.31 /
   fi_both 3.45 vs vLLM 2.44 / SGLang 2.55 ms/tok). Re-run after every latency claim.
 - DONE 2026-07-12: B200 calibration gate, negative control, strict check, A/B
   self-test, and D1/D2 merge decisions (see docs/CALIBRATION.md §5).

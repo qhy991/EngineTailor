@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 import torch
 
-from omoe.backends.decode_graph import DecodeGraph
+from enginetailor.backends.decode_graph import DecodeGraph
 
 
 class SimulatedCudaTensor(torch.Tensor):
@@ -242,11 +242,11 @@ import sys
 sys.path.insert(0, sys.argv[1])
 class Block(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, path=None, target=None):
-        if fullname.startswith(('omoe.models', 'omoe.serve', 'orchestrate',
+        if fullname.startswith(('enginetailor.models', 'enginetailor.serve', 'orchestrate',
                                 'flashinfer', 'flash_attn')):
             raise AssertionError('unexpected graph dependency: ' + fullname)
 sys.meta_path.insert(0, Block())
-from omoe.backends.decode_graph import DecodeGraph
+from enginetailor.backends.decode_graph import DecodeGraph
 """
         result = subprocess.run(
             [sys.executable, "-I", "-B", "-c", script, str(root)],
@@ -264,7 +264,7 @@ class LegacyGraphAdapter(unittest.TestCase):
         import weakref
         from types import SimpleNamespace
 
-        from omoe.models.qwen3.graph_decode import GraphDecoder
+        from enginetailor.models.qwen3.graph_decode import GraphDecoder
 
         class Capture:
             def __init__(self, callback, **kwargs):
@@ -287,7 +287,7 @@ class LegacyGraphAdapter(unittest.TestCase):
         decoder.k_buf, decoder.v_buf = [], []
         decoder.key_pos = torch.arange(8)
         decoder.max_len, decoder.cur_len = 8, 3
-        with patch("omoe.backends.decode_graph.DecodeGraph", Capture):
+        with patch("enginetailor.backends.decode_graph.DecodeGraph", Capture):
             decoder.capture(2)
             self.assertIs(decoder.graph, decoder._decode_capture.graph)
             self.assertIs(decoder.step_logits(2), decoder.static_logits)

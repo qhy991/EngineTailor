@@ -7,7 +7,7 @@ hardware: sm_100 (B200)
 regime: VLA flow-matching action generation, batch=1, fixed two-camera input, fixed 10-step Euler schedule
 verdict: WIN
 effect: Wall-OSS representative verified states 684.920 -> 80.212 ms (8.54x trajectory anchor, not one paired ablation); paired wins were RMSNorm -8.75%, suffix graph -71.705%, flat action graph -31.320%, vision graph -32.421%, and prepared boundary -5.877%; one whole-call graph regressed +2.266% and STOPped
-evidence: docs/WALLOSS-B200-OMOE-TRAJECTORY.md; paper/manifests/walloss05-b200-optimization-trajectory-20260728.json; task-local R6--R12 RESULT.md files and paired JSON receipts
+evidence: docs/WALLOSS-B200-ENGINETAILOR-TRAJECTORY.md; paper/manifests/walloss05-b200-optimization-trajectory-20260728.json; task-local R6--R12 RESULT.md files and paired JSON receipts
 source: tasks/walloss05-b200-rotpos-graph-r6 through walloss05-b200-whole-call-graph-r12
 date: 2026-07-28
 model-scope: fixed-shape VLA / diffusion / flow-matching pipelines with expensive host orchestration around repeated device work

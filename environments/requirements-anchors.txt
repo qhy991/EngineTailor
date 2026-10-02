@@ -1,6 +1,6 @@
 # Production-engine anchors (SGLang).
 #
-# Install into the SEPARATE conda env `ane-anchors` — never into `ane`.
+# Install into the SEPARATE conda env `enginetailor-anchors` — never into `enginetailor`.
 # The substrate stack (torch 2.13 / flashinfer 0.6.14) must stay clean;
 # SGLang pulls its own torch/flashinfer pins.
 #

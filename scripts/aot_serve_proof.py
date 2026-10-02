@@ -1,9 +1,9 @@
 #!/usr/bin/env python
 """Serve-proof for the Phase-1 isolated-execution AOT path.
 
-Boots ``omoe.serve_openai`` (qwen3, c16) in a child interpreter with the
+Boots ``enginetailor.serve_openai`` (qwen3, c16) in a child interpreter with the
 ``aot_block_env`` block harness active (via the ``scripts/aot_block_site``
-``sitecustomize`` shim) and ``OMOE_SGL_JIT_AOT=1``, then:
+``sitecustomize`` shim) and ``ENGINETAILOR_SGL_JIT_AOT=1``, then:
 
   1. polls ``/health`` and records the c16 serving mode;
   2. drives the OpenAI c16 workload — 16 distinct concurrent ``/v1/completions``
@@ -42,7 +42,7 @@ from pathlib import Path
 
 _REPO = Path(__file__).resolve().parents[1]
 _SITE = _REPO / "scripts" / "aot_block_site"
-_AOT_SO = _REPO / "vendor" / "sgl_jit_aot" / "prebuilt" / "sm_100" / "libomoe_sgl_jit_aot.so"
+_AOT_SO = _REPO / "vendor" / "sgl_jit_aot" / "prebuilt" / "sm_100" / "libenginetailor_sgl_jit_aot.so"
 
 # 16 distinct prompts = the c16 concurrency workload; index 0 is the accuracy probe.
 _PROMPTS = [
@@ -70,9 +70,9 @@ def _harness_env(scope: str) -> dict:
     env["PYTHONPATH"] = os.pathsep.join(
         [str(_SITE), str(_REPO), env.get("PYTHONPATH", "")]
     ).rstrip(os.pathsep)
-    env["OMOE_AOT_BLOCK"] = "1"
-    env["OMOE_AOT_BLOCK_TVMFFI"] = "1" if scope == "full" else "0"
-    env["OMOE_SGL_JIT_AOT"] = "1"
+    env["ENGINETAILOR_AOT_BLOCK"] = "1"
+    env["ENGINETAILOR_AOT_BLOCK_TVMFFI"] = "1" if scope == "full" else "0"
+    env["ENGINETAILOR_SGL_JIT_AOT"] = "1"
     return env
 
 
@@ -94,7 +94,7 @@ def _completion(base: str, prompt: str, max_tokens: int) -> str:
 
 
 def _maps_of_interest(pid: int) -> dict:
-    interest = ("libomoe_sgl_jit_aot", "libtvm_ffi", "libnvvm", "tileiras",
+    interest = ("libenginetailor_sgl_jit_aot", "libtvm_ffi", "libnvvm", "tileiras",
                 "sgl_kernel_jit_", "libnvrtc", "libcutlass", "_cutlass")
     found: dict[str, list[str]] = {k: [] for k in interest}
     try:
@@ -139,16 +139,16 @@ def main(argv: list[str] | None = None) -> int:
     result["env"] = {
         k: env.get(k)
         for k in (
-            "OMOE_SGL_JIT_AOT", "OMOE_AOT_BLOCK", "OMOE_AOT_BLOCK_TVMFFI",
-            "ANE_MLP_BACKEND", "ANE_PREFILL_MLP_BACKEND", "ANE_BATCHED_SWIGLU",
-            "ANE_BP_SRC_SWIGLU", "ANE_QK_BACKEND", "ANE_ROPE_BACKEND",
+            "ENGINETAILOR_SGL_JIT_AOT", "ENGINETAILOR_AOT_BLOCK", "ENGINETAILOR_AOT_BLOCK_TVMFFI",
+            "ENGINETAILOR_MLP_BACKEND", "ENGINETAILOR_PREFILL_MLP_BACKEND", "ENGINETAILOR_BATCHED_SWIGLU",
+            "ENGINETAILOR_BP_SRC_SWIGLU", "ENGINETAILOR_QK_BACKEND", "ENGINETAILOR_ROPE_BACKEND",
         )
         if env.get(k) is not None
     }
 
     with open(log_path, "w") as logf:
         proc = subprocess.Popen(
-            [sys.executable, "-m", "omoe.serve_openai", "--arch", args.arch,
+            [sys.executable, "-m", "enginetailor.serve_openai", "--arch", args.arch,
              "--capacity", str(args.capacity), "--max-len", str(args.max_len),
              "--host", "127.0.0.1", "--port", str(args.port)],
             cwd=str(_REPO), env=env, stdout=logf, stderr=subprocess.STDOUT,
@@ -220,7 +220,7 @@ def main(argv: list[str] | None = None) -> int:
     result["jit_so_compiled_under_harness"] = jit_so
 
     maps = result.get("maps", {})
-    aot_mapped = bool(maps.get("libomoe_sgl_jit_aot"))
+    aot_mapped = bool(maps.get("libenginetailor_sgl_jit_aot"))
     jit_op_mapped = bool(maps.get("sgl_kernel_jit_"))
     nvvm_mapped = bool(maps.get("libnvvm"))
     tileiras_mapped = bool(maps.get("tileiras"))

@@ -9,14 +9,14 @@ import pytest
 pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient
 
-from omoe.artifacts import CapsuleCatalog, CapsuleStatus
-from omoe.control_plane import (
+from enginetailor.artifacts import CapsuleCatalog, CapsuleStatus
+from enginetailor.control_plane import (
     CatalogDeploymentController,
     CatalogDeploymentSupervisor,
     DeploymentRequestGateway,
 )
-from omoe.openai_gateway import OpenAIGatewayAlias, OpenAIGatewayAsgiApplication
-from omoe.runtime import (
+from enginetailor.openai_gateway import OpenAIGatewayAlias, OpenAIGatewayAsgiApplication
+from enginetailor.runtime import (
     AuthenticatedPrincipal,
     DeploymentPolicy,
     FinishReason,
@@ -144,12 +144,12 @@ def test_openai_gateway_admits_tenant_then_routes_stable_and_canary() -> None:
 
     mismatch = client.post(
         "/v1/completions",
-        headers={"x-omoe-alias": "other"},
+        headers={"x-enginetailor-alias": "other"},
         json={"model": "chat", "prompt": "hello", "max_tokens": 1},
     )
     assert mismatch.status_code == 400
     metrics = client.get("/metrics").text
-    assert "omoe_gateway_ready 1" in metrics
+    assert "enginetailor_gateway_ready 1" in metrics
     assert "secret" not in metrics
     assert all(tenant not in metrics for tenant in tenant_by_capsule.values())
     supervisor.shutdown()

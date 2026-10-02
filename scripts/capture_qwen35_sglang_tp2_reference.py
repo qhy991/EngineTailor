@@ -10,8 +10,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from omoe.models.qwen35.gate_sglang_tp2 import EXPECTED_ATTR, GateError, validate_lease
-from omoe.models.qwen35.gate_sglang_tp2 import main as gate_main
+from enginetailor.models.qwen35.gate_sglang_tp2 import EXPECTED_ATTR, GateError, validate_lease
+from enginetailor.models.qwen35.gate_sglang_tp2 import main as gate_main
 from orchestrate.campaign import gpu
 
 

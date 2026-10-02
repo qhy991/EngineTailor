@@ -12,8 +12,8 @@ import pytest
 pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient
 
-from omoe.artifacts import CapsuleContractError
-from omoe.control_plane.replica_authority import (
+from enginetailor.artifacts import CapsuleContractError
+from enginetailor.control_plane.replica_authority import (
     HttpReplicaMembershipStorage,
     LocalReplicaMembershipStorage,
     ReplicaAuthorityConflictError,
@@ -22,8 +22,8 @@ from omoe.control_plane.replica_authority import (
     ReplicaMembershipSnapshot,
     UrllibReplicaMembershipTransport,
 )
-from omoe.control_plane.replica_http import ReplicaMembershipAsgiApplication
-from omoe.control_plane.replica_server import (
+from enginetailor.control_plane.replica_http import ReplicaMembershipAsgiApplication
+from enginetailor.control_plane.replica_server import (
     create_replica_membership_app,
     read_replica_membership_bearer_token_file,
     run_replica_membership_server,
@@ -54,7 +54,7 @@ def test_urllib_membership_transport_uses_host_ssl_context(monkeypatch) -> None:
         return Response()
 
     monkeypatch.setattr(
-        "omoe.control_plane.replica_authority.urlopen",
+        "enginetailor.control_plane.replica_authority.urlopen",
         urlopen,
     )
     transport = UrllibReplicaMembershipTransport(ssl_context=context)

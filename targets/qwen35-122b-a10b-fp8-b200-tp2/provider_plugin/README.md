@@ -1,6 +1,6 @@
 # Qwen3.5 SGLang TP2 provider plugin
 
-This is target-specific Capsule content, not shared OMOE infrastructure. It
+This is target-specific Capsule content, not shared ENGINETAILOR infrastructure. It
 contains exactly two public Plugin SDK 1.3 entrypoints:
 
 - `MODEL_PLAN`: the canonical `qwen35_moe` model-plan compiler/reader;

@@ -3,25 +3,25 @@
 #
 #   scripts/bench_external_anchors.sh
 #
-# Prefer the dedicated conda env `ane-anchors` (SGLang / optional vLLM live
-# there so `ane` stays a clean substrate stack). Writes markdown to stdout.
+# Prefer the dedicated conda env `enginetailor-anchors` (SGLang / optional vLLM live
+# there so `enginetailor` stays a clean substrate stack). Writes markdown to stdout.
 #
 # One-time install (auto-detects B200 vs B300 via targets/*.env):
 #   scripts/install_anchors.sh
 #
-# For the full optimization ladder (omoe configs + anchors + ledger):
+# For the full optimization ladder (enginetailor configs + anchors + ledger):
 #   scripts/bench_progress.sh
 set -euo pipefail
 
-MODEL="${ANE_ANCHOR_MODEL:-Qwen/Qwen3-4B}"
-IN_LEN="${ANE_ANCHOR_IN:-64}"
-OUT_LEN="${ANE_ANCHOR_OUT:-256}"
+MODEL="${ENGINETAILOR_ANCHOR_MODEL:-Qwen/Qwen3-4B}"
+IN_LEN="${ENGINETAILOR_ANCHOR_IN:-64}"
+OUT_LEN="${ENGINETAILOR_ANCHOR_OUT:-256}"
 DATE_UTC="$(date -u +%Y-%m-%d)"
 
 if [ -f "$HOME/miniconda3/etc/profile.d/conda.sh" ]; then
   # shellcheck disable=SC1091
   source "$HOME/miniconda3/etc/profile.d/conda.sh"
-  conda activate ane-anchors 2>/dev/null || true
+  conda activate enginetailor-anchors 2>/dev/null || true
 fi
 
 echo "## external anchors ($DATE_UTC)"
@@ -57,7 +57,7 @@ PY
     echo "vLLM: PENDING (bench failed, exit $RC)"
   fi
 else
-  echo "vLLM: PENDING — create env ane-anchors and pip install vllm (+ conda-forge ffmpeg)"
+  echo "vLLM: PENDING — create env enginetailor-anchors and pip install vllm (+ conda-forge ffmpeg)"
 fi
 echo
 

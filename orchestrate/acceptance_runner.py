@@ -29,18 +29,18 @@ def _clean_environment(
 ) -> dict[str, str]:
     """Remove ambient candidate knobs, then apply the trusted contract."""
     child = dict(environ)
-    preserved_ane = {
+    preserved_enginetailor = {
         key: child[key]
         # These are dispatch-pinned authorities, not candidate selectors.
         # The supervisor clears ambient values before restoring its trusted
         # verify_env; preserve them across the second sanitization boundary.
-        for key in ("ANE_MODEL_DIR", "ANE_MODEL_REPO", "ANE_CAMPAIGN_GPUS")
+        for key in ("ENGINETAILOR_MODEL_DIR", "ENGINETAILOR_MODEL_REPO", "ENGINETAILOR_CAMPAIGN_GPUS")
         if key in child
     }
     for key in list(child):
-        if key.startswith("ANE_") or key in ("PYTHONHOME", "PYTHONPATH"):
+        if key.startswith("ENGINETAILOR_") or key in ("PYTHONHOME", "PYTHONPATH"):
             child.pop(key, None)
-    child.update(preserved_ane)
+    child.update(preserved_enginetailor)
     child.update(contract_environment)
     return child
 

@@ -10,7 +10,7 @@ set -euo pipefail
 
 python_bin=$HOME/miniconda3/envs/sglang/bin/python
 provider_site=$HOME/.venvs/sglang-qwen35-122b/lib/python3.12/site-packages
-overlay_root=${ANE_SGLANG_TRANSFORMERS_OVERLAY:-$HOME/ane-data/tmp/sglang-transformers5-overlay-v1}
+overlay_root=${ENGINETAILOR_SGLANG_TRANSFORMERS_OVERLAY:-$HOME/enginetailor-data/tmp/sglang-transformers5-overlay-v1}
 
 test -x "$python_bin"
 mkdir -p "$overlay_root"

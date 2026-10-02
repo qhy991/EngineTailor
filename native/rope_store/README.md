@@ -18,8 +18,8 @@ for each token t  (position p = positions[t], slot l = out_loc[t]):
 ```
 
 `rope_dim = head_dim = 128`, θ = 1e6 (baked into the caller's `cos_sin_cache`),
-32 q heads / 8 kv heads, BF16. This matches the omoe reference oracle
-`omoe/ops/rope.py:qk_reference` and the SGL `jit_kernel/elementwise/rope.cuh`
+32 q heads / 8 kv heads, BF16. This matches the enginetailor reference oracle
+`enginetailor/ops/rope.py:qk_reference` and the SGL `jit_kernel/elementwise/rope.cuh`
 `fused_rope_store_kernel` contract — but the runtime `.so` shares nothing with
 either: it is our own CUDA source.
 
@@ -37,9 +37,9 @@ either: it is our own CUDA source.
 
 The runtime `.so` links only `libcudart` + `libc`/`libstdc++`/`libgcc_s` + the
 NVIDIA driver — **no** `libtorch*` / `libc10*` / `libtvm_ffi*` / `libflashinfer*`
-/ `sgl*`. A stable C ABI (`include/omoe_rope_store.h`) carries only raw device
+/ `sgl*`. A stable C ABI (`include/enginetailor_rope_store.h`) carries only raw device
 pointers + shape/stride + dtype/idtype enums + a `cudaStream_t` (as `void*`).
-torch appears ONLY in the test adapter (`omoe/backends/native_rope_store.py`) and
+torch appears ONLY in the test adapter (`enginetailor/backends/native_rope_store.py`) and
 the reference oracle — *dispatch-time* use in the calling process, never a link
 dep. Proven three ways: `objdump -p`, `nm -D -u`, and a fresh-process
 `/proc/self/maps` probe (`tests/test_native_rope_store.py`).
@@ -48,10 +48,10 @@ dep. Proven three ways: `objdump -p`, `nm -D -u`, and a fresh-process
 
 ```
 native/rope_store/
-  include/omoe_rope_store.h              # frozen C ABI (ABI version 1)
+  include/enginetailor_rope_store.h              # frozen C ABI (ABI version 1)
   src/rope_store.cu                      # our own warp-per-head-row CUDA kernels
   build.sh                               # nvcc -> cubin-only sm_100 torch-free .so
-  prebuilt/sm_100/libomoe_rope_store.so  # committed artifact (SASS cubin embedded)
+  prebuilt/sm_100/libenginetailor_rope_store.so  # committed artifact (SASS cubin embedded)
   prebuilt/sm_100/provenance.txt         # nvcc/ptxas versions, flags, sha256, objdump/nm
 ```
 
@@ -66,17 +66,17 @@ never invokes the toolchain.
 
 ## Runtime wiring
 
-Env-gated `OMOE_ROPE_STORE_NATIVE` (default **OFF**). When ON, the loader dlopen's
+Env-gated `ENGINETAILOR_ROPE_STORE_NATIVE` (default **OFF**). When ON, the loader dlopen's
 the `.so` with ctypes and the seam
-`omoe/backends/sgl_jit_ops.apply_rope_inplace_with_kvcache` dispatches it at the
+`enginetailor/backends/sgl_jit_ops.apply_rope_inplace_with_kvcache` dispatches it at the
 top (before the AOT/JIT branch); any shape/dtype/launch mismatch raises
 `NativeUnavailable` and falls through to the existing AOT/JIT `run_rope_store`.
-`omoe/model.py` is byte-identical (guard PASS). Override the artifact path with
-`OMOE_ROPE_STORE_NATIVE_SO`.
+`enginetailor/model.py` is byte-identical (guard PASS). Override the artifact path with
+`ENGINETAILOR_ROPE_STORE_NATIVE_SO`.
 
 The seam is the **batched-prefill** rope_store path. The default bf16 decode/
 prefill uses the fused `qknorm_rope_store` megakernel, which does not call this
-seam; to exercise the native kernel via the gate, set `ANE_BP_SGL_QK_FUSE=0`
+seam; to exercise the native kernel via the gate, set `ENGINETAILOR_BP_SGL_QK_FUSE=0`
 (disables the megakernel → the prelude calls `apply_rope_inplace_with_kvcache`
 separately). The graph-decode path never touches this seam, so the decode metric
 is byte-unchanged whether the flag is ON or OFF.
@@ -84,6 +84,6 @@ is byte-unchanged whether the flag is ON or OFF.
 ## Correctness / acceptance
 
 Oracle-judged RoPE (≤ 2 bf16 ULP) + bitwise-exact KV write. Accepted only when
-`ANE_BP_SGL_QK_FUSE=0 OMOE_ROPE_STORE_NATIVE=1 python -m omoe.models.qwen3.gate 128` prints
+`ENGINETAILOR_BP_SGL_QK_FUSE=0 ENGINETAILOR_ROPE_STORE_NATIVE=1 python -m enginetailor.models.qwen3.gate 128` prints
 GATE PASS (top-1 ≥ 98%) + negative control PASS + decode within 1% of flag-OFF,
 with the native `CALL_COUNT` proving the kernel was really exercised.

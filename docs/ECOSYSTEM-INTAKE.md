@@ -53,7 +53,7 @@ stock path, an optional focused pass includes the measured phase, operator,
 shapes, dtype/layout, topology, and reachable E2E share. It prevents an
 impressive but irrelevant leaf-kernel result from consuming the campaign.
 
-Each immutable `ane.ecosystem-snapshot` records:
+Each immutable `enginetailor.ecosystem-snapshot` records:
 
 - the exact discovery target (including accelerator count, generic hardware
   features, and software stack), queries, generation/expiry window, and coverage;
@@ -62,7 +62,7 @@ Each immutable `ane.ecosystem-snapshot` records:
 - mechanisms, support claims, unresolved risks, and a preliminary fit status.
 
 A snapshot never contains an admission decision. The separate
-`ane.optimization-intake` pins one broad snapshot and zero or more focused
+`enginetailor.optimization-intake` pins one broad snapshot and zero or more focused
 snapshots, verifies that all target tuples agree, and records exactly one
 decision for every candidate: `admitted_for_trial`, `rejected`, or `deferred`.
 Admission requires compatible/plausible fit, upstream evidence, a reason, and
@@ -81,7 +81,7 @@ python -m orchestrate.ecosystem_snapshot ecosystem.draft.json \
 python -m orchestrate.optimization_intake intake.draft.json \
   --canonical-output targets/<target-id>/ecosystem/intake.json
 
-python -m orchestrate.campaign.cli register-intake \
+python -m enginetailor campaign register-intake \
   --name <campaign> \
   --path targets/<target-id>/ecosystem/intake.json \
   --sha256 <intake-sha256>

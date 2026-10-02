@@ -6,9 +6,9 @@ bottleneck:  launch-bound
 hardware:    sm_100 (B200)
 regime:      decode, batched (B>=16) and B=1-capable, any context
 verdict:     WIN
-effect:      B=16 distinct decode 2.715 -> 2.610 ms/step (short), 3.442 -> 3.315 (long); isolated A/B (same fused kernels, ANE_KV_COMBINED on/off)
+effect:      B=16 distinct decode 2.715 -> 2.610 ms/step (short), 3.442 -> 3.315 (long); isolated A/B (same fused kernels, ENGINETAILOR_KV_COMBINED on/off)
 evidence:    trajectory BIT-IDENTICAL to two-write path (scratch/check_combined_kv.py); GATE PASS 127/128 top-1 99.2%, control convicts 14.8%
-source:      task/qwen3-4b-b200-vllm-decode-gap (RESULT.md), omoe/graph_decode.py + omoe/model.py forward_static_batched
+source:      task/qwen3-4b-b200-vllm-decode-gap (RESULT.md), enginetailor/graph_decode.py + enginetailor/model.py forward_static_batched
 date:        2026-07-16
 model-scope: gqa
 preconditions: qk-norm+RoPE already fused so k and v are CONTIGUOUS [k|v] in the qkv projection tail; KV read tolerates a strided seqlen dim (cudnn SDPA does)
@@ -53,7 +53,7 @@ cudnn flash-SDPA reads strided seqlen fine (measured no read-side regression).
 
 - The KV read must accept a strided seqlen dimension. cudnn SDPA does; a kernel
   that demands contiguous KV would copy the whole buffer each step (disaster).
-  A/B the read (ANE_KV_COMBINED on/off) before trusting it.
+  A/B the read (ENGINETAILOR_KV_COMBINED on/off) before trusting it.
 - `qkv[:, q_size:].view(B, 2, n_kv, d)` is valid because the trailing 2·kv_size
   columns are contiguous per row; the row (dim-0) stride being larger is fine
   for `view` (only the split dim must be contiguous).

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import unittest
 
-from omoe.quantization import (
+from enginetailor.quantization import (
     HardwareEnvelope,
     admit_peak_memory,
     detect_cuda_envelope,

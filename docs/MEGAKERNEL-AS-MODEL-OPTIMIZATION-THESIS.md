@@ -1,11 +1,11 @@
-# 将 Megakernelization 作为模型优化主线：基于 Wall-OSS/OMoE 的研究判断
+# 将 Megakernelization 作为模型优化主线：基于 Wall-OSS/EngineTailor 的研究判断
 
 更新时间：2026-07-28  
-性质：已有实验的分析与论文定位，不包含新实验，不启动 OMoE manager/worker
+性质：已有实验的分析与论文定位，不包含新实验，不启动 EngineTailor manager/worker
 
 ## 执行结论
 
-Megakernel 可以作为 OMoE 模型优化的一条主线，但主线不应定义为“把模型做成
+Megakernel 可以作为 EngineTailor 模型优化的一条主线，但主线不应定义为“把模型做成
 尽可能大的单一 CUDA kernel”，而应定义为：
 
 > **Target-conditioned adaptive megakernelization**：在固定的
@@ -23,7 +23,7 @@ Wall-OSS/B200 已经证明这条路线成立：
 - 当前 accepted optimum 是 R11 dual execution-megakernel，而不是 R12
   whole-call graph。
 
-这使 megakernelization 不只是一个实现技巧，而可以成为一套由 OMoE harness
+这使 megakernelization 不只是一个实现技巧，而可以成为一套由 EngineTailor harness
 驱动的优化方法论。
 
 ## 1. 为什么不能把主线写成“kernel 越大越好”
@@ -139,7 +139,7 @@ T_{\text{device-math}}
   memory、occupancy 和调度风险；
 - 超大 graph 可能减少 host 边界，同时增加 graph-driver 开销。
 
-因此 OMoE 不应使用 “kernel count 最少” 作为 reward，而应始终使用完整
+因此 EngineTailor 不应使用 “kernel count 最少” 作为 reward，而应始终使用完整
 模型的 gated end-to-end metric。
 
 ## 4. Wall-OSS 已形成的优化轨迹
@@ -211,7 +211,7 @@ R11 使用两个 graph launches，R12 只使用一个；但 R12 更慢 `2.266%`�
 | R10 | static synchronization audit | 放弃 direct bridge，转向 certified prepared API |
 | R12 | paired performance gate | 保留 R11 dual graph，不继续追求 one graph |
 
-这说明 OMoE gate 不是实验完成后的形式检查，而是 search policy 的组成部分。
+这说明 EngineTailor gate 不是实验完成后的形式检查，而是 search policy 的组成部分。
 
 ## 6. 为什么这可以成为论文主线，而不只是工程报告
 
@@ -247,11 +247,11 @@ R8、R10、R12 分别表达：
 - graph-driver 性能边界。
 
 这些失败不是附录噪声，而是用于下一 target 决策的 transferable knowledge。
-它们已经被整理到 OMoE 的 timeline、recipe 和 trajectory manifest。
+它们已经被整理到 EngineTailor 的 timeline、recipe 和 trajectory manifest。
 
 ### 6.4 Agent-native 的作用
 
-OMoE manager/worker 的研究价值不应表述为“自动运行命令”，而应表述为：
+EngineTailor manager/worker 的研究价值不应表述为“自动运行命令”，而应表述为：
 
 - 根据 profile 选择下一级 boundary hypothesis；
 - 编译固定 benchmark 和 correctness contract；
@@ -260,7 +260,7 @@ OMoE manager/worker 的研究价值不应表述为“自动运行命令”，而
 - 将 outcome 写回 chronology、variant portfolio 和 recipe；
 - 从失败边界恢复，而不污染 accepted rollback。
 
-这样 megakernelization 是 OMoE harness 上的一条可执行搜索策略，而不是一个
+这样 megakernelization 是 EngineTailor harness 上的一条可执行搜索策略，而不是一个
 人工维护的优化清单。
 
 ## 7. 当前实验能够支撑的论文结论
@@ -397,7 +397,7 @@ R11 约 `80.21 ms` 中已有约 `72.09 ms` GPU busy。若要求下一候选至�
 
 1. **Problem**：operator-level optimization 忽略大量 host/runtime
    orchestration，而最大化 fusion 又可能回退。
-2. **Method**：OMoE 在固定 target contract 下逐级扩大 boundary。
+2. **Method**：EngineTailor 在固定 target contract 下逐级扩大 boundary。
 3. **Gates**：oracle、fresh process、mutation、negative control 和 paired
    performance。
 4. **Trajectory**：Wall-OSS 从 RMSNorm 到 R11 dual megakernel。
@@ -412,7 +412,7 @@ R11 约 `80.21 ms` 中已有约 `72.09 ms` GPU busy。若要求下一候选至�
 - Figure B：phase-local paired performance cards；
 - Figure C：wall time / GPU busy / host gap decomposition；
 - Figure D：boundary size 与 latency 的非单调曲线；
-- Figure E：OMoE profile → candidate → gate → memory 状态机。
+- Figure E：EngineTailor profile → candidate → gate → memory 状态机。
 
 ## 11. 最终研究判断
 
@@ -439,17 +439,17 @@ R11 约 `80.21 ms` 中已有约 `72.09 ms` GPU busy。若要求下一候选至�
 
 ### 最准确的主张
 
-> OMoE 能够把 megakernel optimization 组织成一条 target-conditioned、
+> EngineTailor 能够把 megakernel optimization 组织成一条 target-conditioned、
 > correctness-gated、performance-driven 的执行边界搜索主线；Wall-OSS
 > 证明该搜索可以获得数量级 trajectory improvement，也可以在结构更大但
 > 性能更差的 whole-call graph 处正确停止。
 
 ## 相关材料
 
-- [Wall-OSS next two experiments analysis](WALLOSS-NEXT-TWO-EXPERIMENTS-ANALYSIS.md)
-- [Wall-OSS B200 OMoE trajectory and performance breakdown](WALLOSS-B200-OMOE-TRAJECTORY.md)
-- [Harness research evidence assessment](HARNESS-RESEARCH-EVIDENCE-ASSESSMENT.md)
-- [OMoE architecture](ARCHITECTURE.md)
-- [OMoE philosophy](PHILOSOPHY.md)
+- [Wall-OSS next two experiments analysis (archived)](ARCHIVE.md)
+- [Wall-OSS B200 EngineTailor trajectory and performance breakdown (archived)](ARCHIVE.md)
+- [Harness research evidence assessment (archived)](ARCHIVE.md)
+- [EngineTailor architecture](ARCHITECTURE.md)
+- [EngineTailor philosophy](PHILOSOPHY.md)
 - [Fixed-contract VLA megagraph ladder recipe](../recipes/fixed-contract-vla-megagraph-ladder.md)
 - [Machine-readable Wall-OSS trajectory](../paper/manifests/walloss05-b200-optimization-trajectory-20260728.json)

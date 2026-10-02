@@ -9,11 +9,11 @@
 
 | 模型/部分 | 新的阅读入口 | 实际完成的边界 |
 |---|---|---|
-| Qwen3 BF16 B=1 | [目标 README](../omoe/models/qwen3/b300_bf16_b1/README.md) | 独立 weights、forward、engine、generate、CLI；支持的 BF16 组合进入新路径 |
-| Qwen3 原有其他组合 | [兼容选择](../omoe/models/qwen3/target_adapter.py)、[原 B=1 执行体](../omoe/models/qwen3/legacy_b1.py) | FP8、source-SwiGLU、其他 GEMM/attention 组合继续执行原代码，原因可查询 |
-| Qwen3.5 dense | [路径与状态说明](../omoe/models/qwen35/README.md) | HybridCache、candidate prefill、static decode 及其专用 helper 分开；旧方法签名保留 |
-| Flux VAE | [候选 runtime](../omoe/models/flux/README.md) | 独立候选准备、编译缓存与 decode；不反向 import 原 oracle 模块 |
-| Llama + Qwen3 共用部分 | [sequence.py](../omoe/sequence.py)、[checkpoint.py](../omoe/checkpoint.py) | 相同请求生命周期、greedy pending-token 逻辑、snapshot 摘要校验维护一份 |
+| Qwen3 BF16 B=1 | [目标 README](../enginetailor/models/qwen3/b300_bf16_b1/README.md) | 独立 weights、forward、engine、generate、CLI；支持的 BF16 组合进入新路径 |
+| Qwen3 原有其他组合 | [兼容选择](../enginetailor/models/qwen3/target_adapter.py)、[原 B=1 执行体](../enginetailor/models/qwen3/standalone_b1.py) | FP8、source-SwiGLU、其他 GEMM/attention 组合继续执行原代码，原因可查询 |
+| Qwen3.5 dense | [路径与状态说明](../enginetailor/models/qwen35/README.md) | HybridCache、candidate prefill、static decode 及其专用 helper 分开；旧方法签名保留 |
+| Flux VAE | [候选 runtime](../enginetailor/models/flux/README.md) | 独立候选准备、编译缓存与 decode；不反向 import 原 oracle 模块 |
+| Llama + Qwen3 共用部分 | [sequence.py](../enginetailor/sequence.py)、[checkpoint.py](../enginetailor/checkpoint.py) | 相同请求生命周期、greedy pending-token 逻辑、snapshot 摘要校验维护一份 |
 
 没有引入统一模型基类。共享 `sequence.py` 只服务当前两个具有相同连续缓存与
 生成接口的自回归模型；不要求 VAE、DeltaNet 或动作模型使用它。

@@ -15,7 +15,7 @@ export PYTHONNOUSERSITE=1
 NAME="${1:?usage: loop.sh <campaign-name> [--once] [--interval SEC]}"
 shift
 ONCE=false
-INTERVAL="${ANE_CAMPAIGN_LOOP_INTERVAL:-20}"
+INTERVAL="${ENGINETAILOR_CAMPAIGN_LOOP_INTERVAL:-20}"
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --once) ONCE=true ;;
@@ -41,16 +41,16 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 STATE="$REPO/campaigns/$NAME/campaign_state.json"
 [ -f "$STATE" ] || { echo "no campaign state: $STATE" >&2; exit 1; }
 SESSION_SUFFIX="${NAME//./_}"
-SUPERVISOR_SESSION="ane-sup-$SESSION_SUFFIX"
-MANAGER_SESSION="ane-mgr-$SESSION_SUFFIX"
-CONDA_ENV="${ANE_CONDA_ENV:-}"
-VENV="${ANE_VENV:-}"
-SUPERVISOR_PYTHON="${ANE_CAMPAIGN_SUPERVISOR_PYTHON:-python}"
-if [ -n "${ANE_SHELL_SETUP:-}" ]; then
-  SHELL_SETUP="$ANE_SHELL_SETUP"
+SUPERVISOR_SESSION="enginetailor-sup-$SESSION_SUFFIX"
+MANAGER_SESSION="enginetailor-mgr-$SESSION_SUFFIX"
+CONDA_ENV="${ENGINETAILOR_CONDA_ENV:-}"
+VENV="${ENGINETAILOR_VENV:-}"
+SUPERVISOR_PYTHON="${ENGINETAILOR_CAMPAIGN_SUPERVISOR_PYTHON:-python}"
+if [ -n "${ENGINETAILOR_SHELL_SETUP:-}" ]; then
+  SHELL_SETUP="$ENGINETAILOR_SHELL_SETUP"
 elif [ -n "$VENV" ]; then
   [ -f "$VENV/bin/activate" ] || {
-    echo "ANE_VENV has no bin/activate: $VENV" >&2
+    echo "ENGINETAILOR_VENV has no bin/activate: $VENV" >&2
     exit 1
   }
   SHELL_SETUP="source '$VENV/bin/activate'"
@@ -77,8 +77,8 @@ start_supervisor() {
   fi
   local supervisor_env
   supervisor_visible=""
-  if [ "${ANE_GPU_ALLOCATOR:-local}" = broker ]; then supervisor_visible="-1"; fi
-  supervisor_env="unset ANE_MODEL_DIR ANE_MODEL_REPO ANE_CONDA_ENV CUDA_VISIBLE_DEVICES; export PYTHONNOUSERSITE=1 CUDA_VISIBLE_DEVICES=$(printf %q "$supervisor_visible") ANE_CAMPAIGN_GPUS=$(printf %q "${ANE_CAMPAIGN_GPUS:-}") ANE_GPU_BUSY_MEM_MIB=$(printf %q "${ANE_GPU_BUSY_MEM_MIB:-}") ANE_GPU_BUSY_UTIL_PCT=$(printf %q "${ANE_GPU_BUSY_UTIL_PCT:-}") ANE_GPU_ALLOCATOR=$(printf %q "${ANE_GPU_ALLOCATOR:-local}") ANE_GPU_RUN=$(printf %q "${ANE_GPU_RUN:-}") ANE_BROKER_SOCKET=$(printf %q "${ANE_BROKER_SOCKET:-}") ANE_BROKER_OWNER=$(printf %q "${ANE_BROKER_OWNER:-}");"
+  if [ "${ENGINETAILOR_GPU_ALLOCATOR:-local}" = broker ]; then supervisor_visible="-1"; fi
+  supervisor_env="unset ENGINETAILOR_MODEL_DIR ENGINETAILOR_MODEL_REPO ENGINETAILOR_CONDA_ENV CUDA_VISIBLE_DEVICES; export PYTHONNOUSERSITE=1 CUDA_VISIBLE_DEVICES=$(printf %q "$supervisor_visible") ENGINETAILOR_CAMPAIGN_GPUS=$(printf %q "${ENGINETAILOR_CAMPAIGN_GPUS:-}") ENGINETAILOR_GPU_BUSY_MEM_MIB=$(printf %q "${ENGINETAILOR_GPU_BUSY_MEM_MIB:-}") ENGINETAILOR_GPU_BUSY_UTIL_PCT=$(printf %q "${ENGINETAILOR_GPU_BUSY_UTIL_PCT:-}") ENGINETAILOR_GPU_ALLOCATOR=$(printf %q "${ENGINETAILOR_GPU_ALLOCATOR:-local}") ENGINETAILOR_GPU_RUN=$(printf %q "${ENGINETAILOR_GPU_RUN:-}") ENGINETAILOR_BROKER_SOCKET=$(printf %q "${ENGINETAILOR_BROKER_SOCKET:-}") ENGINETAILOR_BROKER_OWNER=$(printf %q "${ENGINETAILOR_BROKER_OWNER:-}");"
   if ! tmux new-session -d -s "$SUPERVISOR_SESSION" -x 220 -y 50 -c "$REPO" \
     "${supervisor_env} ${SHELL_SETUP} && exec ${SUPERVISOR_PYTHON} -m orchestrate.campaign.cli supervisor --name '$NAME'"; then
     echo "[campaign-loop] failed to start supervisor: $SUPERVISOR_SESSION" >&2
@@ -100,13 +100,13 @@ start_manager() {
   # fire-and-forget prompt. manager_start exports the same requirement to every
   # worker it dispatches. This is deliberately NOT a vendor requirement: Codex
   # provides it via its durable goal store, Claude Code via /goal + a
-  # session-scoped Stop hook, and ANE_MANAGER selects between them.
+  # session-scoped Stop hook, and ENGINETAILOR_MANAGER selects between them.
   # Scripts are intentionally runnable via `bash` even when a checkout does
   # not preserve executable bits.  Do not turn a missing mode bit into a
   # false-positive healthy loop with no manager.
   # Export the historical Codex-specific name as an exact compatibility alias;
   # manager_start normalizes both names to the same tracked-goal invariant.
-  if ! ANE_REQUIRE_CODEX_GOAL=1 ANE_REQUIRE_TRACKED_GOAL=1 \
+  if ! ENGINETAILOR_REQUIRE_CODEX_GOAL=1 ENGINETAILOR_REQUIRE_TRACKED_GOAL=1 \
       bash "$REPO/orchestrate/campaign/manager_start.sh" "$NAME"; then
     echo "[campaign-loop] failed to start manager: $MANAGER_SESSION" >&2
     return 1

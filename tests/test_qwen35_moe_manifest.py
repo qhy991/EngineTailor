@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 import unittest
 
-from omoe.models.qwen35.loader_moe import (
+from enginetailor.models.qwen35.loader_moe import (
     build_manifest,
     estimate_memory,
     iter_tensors,
@@ -15,9 +15,9 @@ from omoe.models.qwen35.loader_moe import (
 class Qwen35ManifestTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        raw = os.environ.get("ANE_MODEL_DIR", "")
+        raw = os.environ.get("ENGINETAILOR_MODEL_DIR", "")
         if not raw or not (Path(raw) / "model.safetensors.index.json").is_file():
-            raise unittest.SkipTest("ANE_MODEL_DIR does not contain the pinned checkpoint")
+            raise unittest.SkipTest("ENGINETAILOR_MODEL_DIR does not contain the pinned checkpoint")
         cls.model_dir = Path(raw)
         cls.manifest = build_manifest(cls.model_dir)
 

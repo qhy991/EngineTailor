@@ -1,6 +1,6 @@
-# omoe_rmsnorm_a build provenance
+# enginetailor_rmsnorm_a build provenance
 built_arch: sm_100
-flags: -shared -Xcompiler -fPIC --cudart shared -gencode arch=compute_100,code=sm_100 -O3 -std=c++17 -I$HOME/ane-qwen3-b200-ne-rmsnorm-std-a-baseline/native/rmsnorm_a/include
+flags: -shared -Xcompiler -fPIC --cudart shared -gencode arch=compute_100,code=sm_100 -O3 -std=c++17 -I$HOME/enginetailor-qwen3-b200-ne-rmsnorm-std-a-baseline/native/rmsnorm_a/include
 
 ## nvcc --version
 nvcc: NVIDIA (R) Cuda compiler driver
@@ -17,7 +17,7 @@ Cuda compilation tools, release 13.2, V13.2.78
 Build cuda_13.2.r13.2/compiler.37668154_0
 
 ## sha256(.so)
-100e14c524ffed167798dc44879143ecf3a416264a296b9dc3b95c2cc07bcfb7  $HOME/ane-qwen3-b200-ne-rmsnorm-std-a-baseline/native/rmsnorm_a/prebuilt/sm_100/libomoe_rmsnorm_a.so
+100e14c524ffed167798dc44879143ecf3a416264a296b9dc3b95c2cc07bcfb7  $HOME/enginetailor-qwen3-b200-ne-rmsnorm-std-a-baseline/native/rmsnorm_a/prebuilt/sm_100/libenginetailor_rmsnorm_a.so
 
 ## objdump -p (NEEDED)
   NEEDED               libcudart.so.13
@@ -48,5 +48,5 @@ Build cuda_13.2.r13.2/compiler.37668154_0
                  U cudaGetLastError@libcudart.so.13
 
 ## embedded cubin arch (cuobjdump -lelf)
-ELF file    1: libomoe_rmsnorm_a.1.sm_100.cubin
-ELF file    2: libomoe_rmsnorm_a.2.sm_100.cubin
+ELF file    1: libenginetailor_rmsnorm_a.1.sm_100.cubin
+ELF file    2: libenginetailor_rmsnorm_a.2.sm_100.cubin

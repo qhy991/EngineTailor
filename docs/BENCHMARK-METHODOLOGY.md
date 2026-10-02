@@ -1,12 +1,12 @@
-# Benchmark Methodology — omoe vs production engines
+# Benchmark Methodology — enginetailor vs production engines
 
-> Status note, 2026-07-14: the active substrate package is `omoe`. Older rows in
+> Status note, 2026-07-14: the active substrate package is `enginetailor`. Older rows in
 > this document were measured under the retired `mini_engine` name on B300 and
 > remain historical evidence only. Current shape-sensitive claims should be
 > recorded through `scripts/bench_progress.sh --matrix`, which writes explicit
 > `batch/input_len/output_len` metadata to `docs/progress.jsonl`.
 
-**Purpose.** Define a defensible, reproducible comparison of `omoe` against
+**Purpose.** Define a defensible, reproducible comparison of `enginetailor` against
 production inference engines (vLLM, SGLang, Mini-SGLang) on one `(model, hardware)`
 target, with the environment baselines, exact measurement commands, current
 results, and — critically — an honest audit of what the suite does and does **not**
@@ -34,9 +34,9 @@ Where a number is historical/stale it is marked as such.
 Each engine runs in its own conda env; they are **not** on a common software stack
 (see §3 caveat).
 
-| | **omoe** | **vLLM · SGLang** | **Mini-SGLang** |
+| | **enginetailor** | **vLLM · SGLang** | **Mini-SGLang** |
 |---|---|---|---|
-| conda env | `ane` | `ane-anchors` | *(none — not installed)* |
+| conda env | `enginetailor` | `enginetailor-anchors` | *(none — not installed)* |
 | python | 3.12.13 | 3.12.13 | 3.12.13 ¹ |
 | **torch** | **2.13.0+cu130** | **2.11.0+cu130** | **2.9.0+cu130** ¹ |
 | triton | 3.7.1 | 3.6.0 | unknown |
@@ -54,11 +54,11 @@ them no longer exists and the numbers are **not reproducible** as of 2026-07-13.
    the comparison (2.13 / 2.11 / 2.9), with different flashinfer/triton. Same GPU,
    driver, and CUDA toolkit, so the comparison is fair on **hardware** but is not a
    clean-room A/B on the **software stack**. A torch/flashinfer delta can move
-   latency by a few percent — i.e. within the current omoe-vs-anchor gap.
+   latency by a few percent — i.e. within the current enginetailor-vs-anchor gap.
 2. **Mini-SGLang is not currently benchmarkable.** It is not installed in any env
    and needs its own (torch-2.9) environment to reinstall. Any Mini-SGLang number
    in older docs is stale.
-3. **No cross-engine correctness control yet** (see §7). omoe has a
+3. **No cross-engine correctness control yet** (see §7). enginetailor has a
    teacher-forced top-1 gate; the anchors are trusted to be correct but are not
    verified to emit valid/matching output in this harness.
 
@@ -70,28 +70,28 @@ them no longer exists and the numbers are **not reproducible** as of 2026-07-13.
 | precision | bf16 | weights + activations + KV |
 | input length | **64** (only) | ⚠ single shape — see §8 |
 | output length | **256** (only) | ⚠ single shape — see §8 |
-| batch size | **1** and **64** (anchors); 1/4/16/64 (historical omoe/mini_engine rows) | ⚠ sparse curve — see §8 |
+| batch size | **1** and **64** (anchors); 1/4/16/64 (historical enginetailor/mini_engine rows) | ⚠ sparse curve — see §8 |
 | sampling | greedy (temperature 0) | `ignore_eos=True` to force full output length |
 
 ## 5. Measurement methodology (exact, per engine)
 
-**omoe** (`ane` env, from repo root):
+**enginetailor** (`enginetailor` env, from repo root):
 ```bash
-python -m omoe.models.qwen3.gate 128                # acceptance gate: top-1 + regressions + B=1 decode timing
-python -m omoe.models.qwen3.bench_matrix --batch 1,16,64 --shape 64:256,2048:64 --prefill-len 64,128,256,2048
-scripts/bench_progress.sh --matrix     # append multi-shape omoe + anchor rows to progress
+python -m enginetailor.models.qwen3.gate 128                # acceptance gate: top-1 + regressions + B=1 decode timing
+python -m enginetailor.models.qwen3.bench_matrix --batch 1,16,64 --shape 64:256,2048:64 --prefill-len 64,128,256,2048
+scripts/bench_progress.sh --matrix     # append multi-shape enginetailor + anchor rows to progress
 ```
 Decode metric = CUDA-graph replay, median of 5. Correctness = teacher-forced
 top-1 ≥98% vs the bf16 reference oracle (`gate`), re-verified independently.
 
-**SGLang 0.5.15** (`ane-anchors` env; requires `ninja` on `PATH` for flashinfer JIT):
+**SGLang 0.5.15** (`enginetailor-anchors` env; requires `ninja` on `PATH` for flashinfer JIT):
 ```bash
-export PATH=$HOME/miniconda3/envs/ane-anchors/bin:$PATH
+export PATH=$HOME/miniconda3/envs/enginetailor-anchors/bin:$PATH
 python scripts/measure_sglang.py --model <Qwen3-4B> --batch {1,64} --input-len 64 --output-len 256
 ```
 Reports "Prefill latency" and "Decode median latency" (its own one-batch harness).
 
-**vLLM 0.25.0** (`ane-anchors` env; `scripts/measure_vllm.py`):
+**vLLM 0.25.0** (`enginetailor-anchors` env; `scripts/measure_vllm.py`):
 ```bash
 python scripts/measure_vllm.py --model <Qwen3-4B> --batch {1,64} --input-len 64 --output-len 256
 ```
@@ -104,7 +104,7 @@ script stubs it — non-invasive, no installed package modified. `ms/step = wall
 
 ## 6. Results (measured 2026-07-13, idle GPU)
 
-| scenario | metric | vLLM | SGLang | **omoe / historical mini_engine** | Mini-SGLang |
+| scenario | metric | vLLM | SGLang | **enginetailor / historical mini_engine** | Mini-SGLang |
 |---|---|--:|--:|--:|--:|
 | batch=1 decode | ms/tok | **2.41** | 2.51 | 2.58 | — (stale 2.58) |
 | batch=1 decode | tok/s | 415 | 398 | 387 | — |
@@ -124,7 +124,7 @@ SGLang). The historical row leads on none.
 
 ## 7. Correctness / accuracy
 
-- **omoe:** teacher-forced top-1 agreement ≥98% vs its own bf16 reference
+- **enginetailor:** teacher-forced top-1 agreement ≥98% vs its own bf16 reference
   oracle, every measured config (`gate` = GATE PASS), plus a "Paris" probe,
   batched-rows-identical, and prefix-cache-identical regressions, and a negative
   control that must convict a broken kernel.
@@ -141,10 +141,10 @@ SGLang). The historical row leads on none.
 | high-batch throughput (B=64) | ✅ (mini-SGLang missing) |
 | prefill / TTFT | ⚠ partial (vLLM missing) |
 | **latency–throughput curve** (B∈{1,4,16,32,64,128,256}) | ❌ anchors only at 1 & 64 |
-| **long context** (in∈{1k,2k,4k}, decode w/ long KV) | ⚠ partial: `python -m omoe.models.qwen3.bench_pp_tg` covers PP + TG@depth at **3k/5k/8k** for omoe (+ optional SGLang); >8k not in default task |
+| **long context** (in∈{1k,2k,4k}, decode w/ long KV) | ⚠ partial: `python -m enginetailor.models.qwen3.bench_pp_tg` covers PP + TG@depth at **3k/5k/8k** for enginetailor (+ optional SGLang); >8k not in default task |
 | output-length variation | ❌ (only 256) |
 | **cross-engine correctness** | ❌ |
-| real serving (variable concurrency, TTFT+ITL @ latency SLA) | ⚠ partial: single-stream real prompt via `python -m omoe.models.qwen3.bench_serving_metrics` (War and Peace → 1000-word article); no concurrency SLA yet |
+| real serving (variable concurrency, TTFT+ITL @ latency SLA) | ⚠ partial: single-stream real prompt via `python -m enginetailor.models.qwen3.bench_serving_metrics` (War and Peace → 1000-word article); no concurrency SLA yet |
 | Mini-SGLang (any scenario) | ❌ not installed |
 
 **Assessment:** the suite covers **2 of ~6 primary evaluation dimensions** well
@@ -162,14 +162,14 @@ sufficient** for a rigorous external claim.
 ## 9. Reproduce
 
 ```bash
-# omoe (ane)
-conda activate ane
-python -m omoe.models.qwen3.gate 128
-python -m omoe.models.qwen3.bench_matrix --batch 1,16,64 --shape 64:256,2048:64 --prefill-len 64,128,256,2048
+# enginetailor (enginetailor)
+conda activate enginetailor
+python -m enginetailor.models.qwen3.gate 128
+python -m enginetailor.models.qwen3.bench_matrix --batch 1,16,64 --shape 64:256,2048:64 --prefill-len 64,128,256,2048
 scripts/bench_progress.sh --matrix
 
-# anchors (ane-anchors) — ninja must be on PATH
-export PATH=$HOME/miniconda3/envs/ane-anchors/bin:$PATH
+# anchors (enginetailor-anchors) — ninja must be on PATH
+export PATH=$HOME/miniconda3/envs/enginetailor-anchors/bin:$PATH
 python -m sglang.benchmark.one_batch --model-path <Qwen3-4B> --batch-size 1 \
   --input-len 64 --output-len 256 --dtype bfloat16 --mem-fraction-static 0.5
 python scripts/measure_sglang.py --model <Qwen3-4B> --batch 1 --input-len 64 --output-len 256
@@ -210,9 +210,9 @@ duplicate paths, and paths outside the declared artifact root.
 
 ## 10. Analytical MFU / Effective BW (estimated)
 
-The progress WebUI and new ledger rows attach a `perf_estimate` block so omoe /
+The progress WebUI and new ledger rows attach a `perf_estimate` block so enginetailor /
 SGLang / vLLM can be compared on **utilization**, not only latency. These are
-**analytical estimates** (`omoe/perf_metrics.py`, `version=v1-estimated`):
+**analytical estimates** (`enginetailor/perf_metrics.py`, `version=v1-estimated`):
 
 | field | definition |
 |---|---|

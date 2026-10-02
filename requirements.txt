@@ -7,7 +7,7 @@ torch==2.13.0
 safetensors>=0.4.0
 tokenizers>=0.20.0
 
-# OpenAI-compatible HTTP serving surface (omoe.serve_openai).
+# OpenAI-compatible HTTP serving surface (enginetailor.serve_openai).
 fastapi>=0.139.0,<0.140
 uvicorn>=0.51.0,<0.52
 

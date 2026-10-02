@@ -18,10 +18,10 @@
 
 ### 1.1 目标
 
-把 SGLang 在 batched prefill 上更快的 JIT 内核接到 omoe，替换部分 FlashInfer /
+把 SGLang 在 batched prefill 上更快的 JIT 内核接到 enginetailor，替换部分 FlashInfer /
 `copy_` 路径：
 
-| 组件 | SGLang JIT | omoe 原路径 |
+| 组件 | SGLang JIT | enginetailor 原路径 |
 |------|------------|-------------|
 | Q/K RMSNorm | `sglang.jit_kernel.norm.fused_inplace_qknorm` | FlashInfer `rmsnorm` |
 | RoPE + KV 写入 | `sglang.jit_kernel.rope.apply_rope_inplace_with_kvcache` | FlashInfer RoPE + `torch.copy_` |
@@ -42,8 +42,8 @@ bf16 上组合是 **WIN**；fp8 上「更快但 gate 红」——不是单一 ke
 
 ## 2. 验收标准（gate）
 
-omoe 的权威验收是 teacher-forced **top-1 agreement ≥ 98%**（`python -m omoe.models.qwen3.gate`），
-不是 free-running token 一致，也不是 op 级 maxabs（见 `AGENTS.md` / `omoe/gate.py`）。
+enginetailor 的权威验收是 teacher-forced **top-1 agreement ≥ 98%**（`python -m enginetailor.models.qwen3.gate`），
+不是 free-running token 一致，也不是 op 级 maxabs（见 `AGENTS.md` / `enginetailor/gate.py`）。
 
 ### 2.1 关键 stage：batched-prefill-B16-T128
 
@@ -63,7 +63,7 @@ batched prefill，再 decode 32 步。fp8 精度问题 **集中出现在此 stag
 对新的 fp8 实现，可用 precision-matched dual gate：
 
 ```bash
-ANE_PREFILL_GEMM=fp8 python -m omoe.models.qwen3.gate 128 \
+ENGINETAILOR_PREFILL_GEMM=fp8 python -m enginetailor.models.qwen3.gate 128 \
   --fp8-baseline-attr=_bp_sgl_fp8
 ```
 
@@ -79,16 +79,16 @@ ANE_PREFILL_GEMM=fp8 python -m omoe.models.qwen3.gate 128 \
 **502/512 = 98.0%**（略低于 99.8%）。**标准 gate 的 stage-4 97.5% 才是
 fp8+SGL qk-norm 失败的最终证据**——dual gate 是辅助，不能替代 stage-4。
 
-Dual gate 的设计动机（`omoe/gate.py`）：在 fp8 路径上区分 **实现回归** 与
+Dual gate 的设计动机（`enginetailor/gate.py`）：在 fp8 路径上区分 **实现回归** 与
 **量化本身的质量边界**，避免两个 fp8 路径一起相对 BF16 oracle 漂移。
 
 ---
 
 ## 3. 排查过程：组件消融
 
-通过 `ANE_BP_SGL_MODE` 拆分 SGL prelude 各段（定义见 `omoe/model.py`）：
+通过 `ENGINETAILOR_BP_SGL_MODE` 拆分 SGL prelude 各段（定义见 `enginetailor/model.py`）：
 
-| `ANE_BP_SGL_MODE` | QK-norm | RoPE | KV store |
+| `ENGINETAILOR_BP_SGL_MODE` | QK-norm | RoPE | KV store |
 |-------------------|---------|------|----------|
 | `full` | SGL | SGL fused | SGL fused |
 | `qknorm` | SGL | FlashInfer | `copy_` |
@@ -96,14 +96,14 @@ Dual gate 的设计动机（`omoe/gate.py`）：在 fp8 路径上区分 **实现
 | `store` | FlashInfer | FlashInfer | SGL |
 | **`rope_store`** | **FlashInfer** | **SGL fused** | **SGL fused** |
 
-环境：`ANE_PREFILL_GEMM=fp8`，`ANE_BP_SGL_FP8=1`。
+环境：`ENGINETAILOR_PREFILL_GEMM=fp8`，`ENGINETAILOR_BP_SGL_FP8=1`。
 
 ### 3.1 RoPE：已定位并修复
 
 **现象**：FlashInfer on-the-fly RoPE（从 `positions` + `inv_freq` 算 cos/sin）
 vs SGLang float32 **cos/sin cache** RoPE，tensor 级约 **2 ULP** 差异。
 
-**修复**：在 omoe 中统一使用共享 float32 cos/sin cache
+**修复**：在 enginetailor 中统一使用共享 float32 cos/sin cache
 （`_sgl_rope_cache` / `_rope_qk_cos_sin_cache`），使 FI 与 SGL RoPE **bit-exact**
 （maxabs=0）。
 
@@ -115,7 +115,7 @@ vs SGLang float32 **cos/sin cache** RoPE，tensor 级约 **2 ULP** 差异。
 隔离 probe：`scratch/sgl_prelude_component_probe.py`
 
 ```bash
-ANE_PREFILL_GEMM=fp8 ANE_BP_SGL_FP8=1 ANE_BP_SGL_MODE=store \
+ENGINETAILOR_PREFILL_GEMM=fp8 ENGINETAILOR_BP_SGL_FP8=1 ENGINETAILOR_BP_SGL_MODE=store \
   python scratch/sgl_prelude_component_probe.py
 ```
 
@@ -144,8 +144,8 @@ FI fused_add_rmsnorm  →  fp8 q/k/v GEMM  →  qk-norm  →  RoPE  →  KV writ
 **数值自洽的慢路径**（研究用，未 default）：
 
 ```bash
-ANE_PREFILL_GEMM=fp8 ANE_BP_SGL_FP8=1 \
-  ANE_BP_SGL_REF_RESIDUAL=1 ANE_BP_SGL_MODE=full
+ENGINETAILOR_PREFILL_GEMM=fp8 ENGINETAILOR_BP_SGL_FP8=1 \
+  ENGINETAILOR_BP_SGL_REF_RESIDUAL=1 ENGINETAILOR_BP_SGL_MODE=full
 ```
 
 - 整条 batched fp8 改用 **reference residual / layernorm**（不用 FI fused_add_rmsnorm）
@@ -169,7 +169,7 @@ RoPE 对齐后，仅保留：
 | Standard gate stage-4 | **98.0% PASS** |
 | fp8 B16×512 墙钟 | **~39.5 ms**（与 SGLang fp8 持平） |
 
-**fp8 默认策略**（`omoe/model.py`）：若 `ANE_BP_SGL_MODE` 未显式设置且为 `full`，
+**fp8 默认策略**（`enginetailor/model.py`）：若 `ENGINETAILOR_BP_SGL_MODE` 未显式设置且为 `full`，
 在 fp8 下 **自动降级为 `rope_store`**。
 
 ---
@@ -213,14 +213,14 @@ flowchart TB
 
 ## 5. 与「SGLang 服务端 fp8 是否正确」的区别
 
-| | SGLang 服务端 fp8 | omoe fp8 + 部分 SGL JIT |
+| | SGLang 服务端 fp8 | enginetailor fp8 + 部分 SGL JIT |
 |--|-------------------|-------------------------|
 | 栈 | 端到端 SGL 自有实现 | FI norm/residual + fp8 GEMM + 可选 SGL 片段 |
 | 自洽性 | 内部一致 | 需显式保证片段与 FI/fp8 栈契约一致 |
-| omoe gate | 不适用 | stage-4 是硬门槛 |
+| enginetailor gate | 不适用 | stage-4 是硬门槛 |
 
-**不能**把 omoe 上 fp8+SGL qk-norm 的 97.5% 等同于「SGL fp8 内核错误」——
-这是 **omoe 拼装路径** 在 fp8 下的兼容性问题。
+**不能**把 enginetailor 上 fp8+SGL qk-norm 的 97.5% 等同于「SGL fp8 内核错误」——
+这是 **enginetailor 拼装路径** 在 fp8 下的兼容性问题。
 
 ---
 
@@ -228,32 +228,32 @@ flowchart TB
 
 | 板子 | SGL prelude | 环境变量要点 |
 |------|-------------|--------------|
-| **bf16** | `MODE=full` | `ANE_BP_SGL_QK_ROPE_STORE=1`（默认 ON） |
-| **fp8** | 自动 **`rope_store`** | `ANE_BP_SGL_FP8=1`（默认 ON）；未显式设 `ANE_BP_SGL_MODE` 时 `full` → `rope_store` |
-| **fp8 + SGL qk-norm** | 不 default | 需 `ANE_BP_SGL_REF_RESIDUAL=1` + `MODE=full` 才数值自洽，且极慢 |
+| **bf16** | `MODE=full` | `ENGINETAILOR_BP_SGL_QK_ROPE_STORE=1`（默认 ON） |
+| **fp8** | 自动 **`rope_store`** | `ENGINETAILOR_BP_SGL_FP8=1`（默认 ON）；未显式设 `ENGINETAILOR_BP_SGL_MODE` 时 `full` → `rope_store` |
+| **fp8 + SGL qk-norm** | 不 default | 需 `ENGINETAILOR_BP_SGL_REF_RESIDUAL=1` + `MODE=full` 才数值自洽，且极慢 |
 
 ### 6.1 相关环境变量
 
 ```bash
 # SGL prelude 总开关（bf16/fp8 默认 ON）
-ANE_BP_SGL_QK_ROPE_STORE=1   # 设为 0 则整条回到 FlashInfer + copy
+ENGINETAILOR_BP_SGL_QK_ROPE_STORE=1   # 设为 0 则整条回到 FlashInfer + copy
 
 # fp8 下是否启用 SGL prelude（默认 ON）
-ANE_BP_SGL_FP8=1
+ENGINETAILOR_BP_SGL_FP8=1
 
 # 组件模式；fp8 且未显式设置时，full 自动降为 rope_store
-ANE_BP_SGL_MODE=full|qknorm|rope|store|rope_store
+ENGINETAILOR_BP_SGL_MODE=full|qknorm|rope|store|rope_store
 
 # 研究用：fp8 下用 reference residual/layernorm，使 SGL qk-norm 栈自洽（慢）
-ANE_BP_SGL_REF_RESIDUAL=1
+ENGINETAILOR_BP_SGL_REF_RESIDUAL=1
 ```
 
 ### 6.2 代码位置
 
 | 内容 | 路径 |
 |------|------|
-| Prelude 逻辑与 mode 降级 | `omoe/model.py`（`_bp_sgl_*`，`forward_prefill_batched`） |
-| Dual gate | `omoe/gate.py`（`--fp8-baseline-attr=`） |
+| Prelude 逻辑与 mode 降级 | `enginetailor/model.py`（`_bp_sgl_*`，`forward_prefill_batched`） |
+| Dual gate | `enginetailor/gate.py`（`--fp8-baseline-attr=`） |
 | Tensor 级组件 probe | `scratch/sgl_prelude_component_probe.py` |
 | 任务说明 | `tasks/qwen3-4b-b200-sglang-qk-rope-store-port.md` |
 
@@ -273,7 +273,7 @@ ANE_BP_SGL_REF_RESIDUAL=1
    （不能仅靠 isolated maxabs=0）。
 
 3. **Residual 栈升级且不失速**  
-   找到比 `ANE_BP_SGL_REF_RESIDUAL=1` 更快、又能与 SGL qk-norm 自洽的 norm 路径
+   找到比 `ENGINETAILOR_BP_SGL_REF_RESIDUAL=1` 更快、又能与 SGL qk-norm 自洽的 norm 路径
    （当前 reference 路径 +37% wall，不可 ship）。
 
 ---
@@ -296,24 +296,24 @@ ANE_BP_SGL_REF_RESIDUAL=1
 
 ```bash
 conda activate sglang
-export ANE_MODEL_DIR=$DATA/models/Qwen3-4B
+export ENGINETAILOR_MODEL_DIR=$DATA/models/Qwen3-4B
 
 # 标准 gate（bf16 默认）
-python -m omoe.models.qwen3.gate 128
+python -m enginetailor.models.qwen3.gate 128
 
 # fp8 基线（已 ship 的 rope_store 默认）
-ANE_PREFILL_GEMM=fp8 python -m omoe.models.qwen3.gate 128
+ENGINETAILOR_PREFILL_GEMM=fp8 python -m enginetailor.models.qwen3.gate 128
 
 # fp8 + 显式 full（预期 stage-4 FAIL）
-ANE_PREFILL_GEMM=fp8 ANE_BP_SGL_FP8=1 ANE_BP_SGL_MODE=full \
-  python -m omoe.models.qwen3.gate 128
+ENGINETAILOR_PREFILL_GEMM=fp8 ENGINETAILOR_BP_SGL_FP8=1 ENGINETAILOR_BP_SGL_MODE=full \
+  python -m enginetailor.models.qwen3.gate 128
 
 # fp8 dual gate 诊断
-ANE_PREFILL_GEMM=fp8 python -m omoe.models.qwen3.gate 128 \
+ENGINETAILOR_PREFILL_GEMM=fp8 python -m enginetailor.models.qwen3.gate 128 \
   --fp8-baseline-attr=_bp_sgl_fp8
 
 # 组件级 maxabs（单层 q/k，非 e2e gate）
-ANE_PREFILL_GEMM=fp8 ANE_BP_SGL_FP8=1 ANE_BP_SGL_MODE=store \
+ENGINETAILOR_PREFILL_GEMM=fp8 ENGINETAILOR_BP_SGL_FP8=1 ENGINETAILOR_BP_SGL_MODE=store \
   python scratch/sgl_prelude_component_probe.py
 ```
 

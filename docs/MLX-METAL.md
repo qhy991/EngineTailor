@@ -47,9 +47,9 @@ PyTorch, MLX, or `mlx-lm`, and do not run the CUDA vendor probe for this task.
 
 ```bash
 source $HOME/Documents/Infinity/Agent4Kernel/SoundMind/.venv/bin/activate
-export ANE_MODEL_DIR=Qwen/Qwen3-0.6B
-export ANE_ACCELERATOR_LOCK=/tmp/ane-m1pro-metal.lock
-export TMPDIR=/tmp/ane-mlx
+export ENGINETAILOR_MODEL_DIR=Qwen/Qwen3-0.6B
+export ENGINETAILOR_ACCELERATOR_LOCK=/tmp/enginetailor-m1pro-metal.lock
+export TMPDIR=/tmp/enginetailor-mlx
 ```
 
 The runner resolves the repository at the full revision above and passes the
@@ -87,7 +87,7 @@ OS versions.
 Run the weight-free import/harness check before any model-bearing command:
 
 ```bash
-python -m omoe.smoke
+python -m enginetailor.smoke
 ```
 
 All model-bearing commands below acquire the same physical-GPU lock. Do not
@@ -98,7 +98,7 @@ remove `flock`, use a different lock file, or run two of them concurrently.
 Positive acceptance gate:
 
 ```bash
-flock /tmp/ane-m1pro-metal.lock python -m omoe.models.mlx.gate \
+flock /tmp/enginetailor-m1pro-metal.lock python -m enginetailor.models.mlx.gate \
   --model Qwen/Qwen3-0.6B \
   --revision c1899de289a04d12100db370d81485cdf75e47ca \
   --prompt-tokens 512 --steps 128 --max-context 2048
@@ -119,7 +119,7 @@ that result and then call the composition a trusted baseline.
 Required negative control:
 
 ```bash
-flock /tmp/ane-m1pro-metal.lock python -m omoe.models.mlx.gate \
+flock /tmp/enginetailor-m1pro-metal.lock python -m enginetailor.models.mlx.gate \
   --model Qwen/Qwen3-0.6B \
   --revision c1899de289a04d12100db370d81485cdf75e47ca \
   --prompt-tokens 512 --steps 128 --max-context 2048 \
@@ -133,7 +133,7 @@ process is evidence that rejection works; it is not a positive `GATE PASS`.
 Stock deployment/product benchmark:
 
 ```bash
-flock /tmp/ane-m1pro-metal.lock python -m omoe.models.mlx.bench_stock \
+flock /tmp/enginetailor-m1pro-metal.lock python -m enginetailor.models.mlx.bench_stock \
   --model Qwen/Qwen3-0.6B \
   --revision c1899de289a04d12100db370d81485cdf75e47ca \
   --prompt-tokens 512 --steps 128 \
@@ -151,7 +151,7 @@ deployment baseline. See
 Candidate product-path benchmark:
 
 ```bash
-flock /tmp/ane-m1pro-metal.lock python -m omoe.models.mlx.bench_product \
+flock /tmp/enginetailor-m1pro-metal.lock python -m enginetailor.models.mlx.bench_product \
   --candidate-variant public \
   --model Qwen/Qwen3-0.6B \
   --revision c1899de289a04d12100db370d81485cdf75e47ca \
@@ -170,7 +170,7 @@ claim from unpaired samples.
 Stock-path topology diagnostic:
 
 ```bash
-flock /tmp/ane-m1pro-metal.lock python -m omoe.models.mlx.profile_stock \
+flock /tmp/enginetailor-m1pro-metal.lock python -m enginetailor.models.mlx.profile_stock \
   --model Qwen/Qwen3-0.6B \
   --revision c1899de289a04d12100db370d81485cdf75e47ca \
   --prompt-tokens 512 --steps 128 --max-context 2048 \
@@ -188,7 +188,7 @@ mixed with the exact-v2 denominator.
 Custom correctness-adapter timing diagnostic:
 
 ```bash
-flock /tmp/ane-m1pro-metal.lock python -m omoe.models.mlx.bench \
+flock /tmp/enginetailor-m1pro-metal.lock python -m enginetailor.models.mlx.bench \
   --model Qwen/Qwen3-0.6B \
   --revision c1899de289a04d12100db370d81485cdf75e47ca \
   --prompt-tokens 512 --steps 128 \
@@ -204,7 +204,7 @@ optimization.
 Custom correctness-adapter profile artifact:
 
 ```bash
-flock /tmp/ane-m1pro-metal.lock python -m omoe.models.mlx.profile \
+flock /tmp/enginetailor-m1pro-metal.lock python -m enginetailor.models.mlx.profile \
   --model Qwen/Qwen3-0.6B \
   --revision c1899de289a04d12100db370d81485cdf75e47ca \
   --prompt-tokens 512 --steps 128 --max-context 2048 \
@@ -214,7 +214,7 @@ flock /tmp/ane-m1pro-metal.lock python -m omoe.models.mlx.profile \
 Optional MLX command-buffer capture attempt:
 
 ```bash
-flock /tmp/ane-m1pro-metal.lock python -m omoe.models.mlx.profile \
+flock /tmp/enginetailor-m1pro-metal.lock python -m enginetailor.models.mlx.profile \
   --model Qwen/Qwen3-0.6B \
   --revision c1899de289a04d12100db370d81485cdf75e47ca \
   --prompt-tokens 512 --steps 128 --max-context 2048 \
@@ -298,7 +298,7 @@ it must not invent kernel names or shares from Python wall roles.
 
 The default path is
 `runs/profile/qwen3-06b-m1pro-mlx-bringup/profile.json`. The schema identifier is
-`omoe.mlx_metal_profile.v1`; durations are milliseconds, memory quantities are
+`enginetailor.mlx_metal_profile.v1`; durations are milliseconds, memory quantities are
 bytes, and shares are ratios or percentages labeled explicitly. The artifact
 contains these top-level evidence groups:
 

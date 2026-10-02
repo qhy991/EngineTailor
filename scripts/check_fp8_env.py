@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Preflight checks before omoe fp8 fairness benchmarks."""
+"""Preflight checks before enginetailor fp8 fairness benchmarks."""
 
 from __future__ import annotations
 
@@ -34,13 +34,13 @@ def main() -> int:
     except ImportError:
         print("WARN: flashinfer missing — batched prefill may regress", file=sys.stderr)
 
-    gemm = os.environ.get("ANE_PREFILL_GEMM", "bf16")
-    print(f"ANE_PREFILL_GEMM={gemm}")
+    gemm = os.environ.get("ENGINETAILOR_PREFILL_GEMM", "bf16")
+    print(f"ENGINETAILOR_PREFILL_GEMM={gemm}")
 
     if not ok:
         print(
-            "\nUse the omoe substrate env: scripts/install_substrate.sh "
-            "(conda env `ane`), not bare `sglang`.",
+            "\nUse the enginetailor substrate env: scripts/install_substrate.sh "
+            "(conda env `enginetailor`), not bare `sglang`.",
             file=sys.stderr,
         )
         return 2
