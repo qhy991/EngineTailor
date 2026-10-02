@@ -1,5 +1,12 @@
 # Mac continuous source optimization
 
+Start with the [README preparation checklist](../../README.md#prepare-before-launching).
+`bash scripts/optimize_mac.sh --help` shows options without preparing an
+environment. Add `--check` to validate the selected environment, hardware and
+local checkpoint without creating a campaign, generating answers or starting
+tmux. The check may prepare the pinned environment; it does not validate
+agent service access or run the full model correctness gate.
+
 ```bash
 bash scripts/optimize_mac.sh --agent codex --model gpt-6.1-sol --effort xhigh \
   --max-hours 8 --max-tasks 12

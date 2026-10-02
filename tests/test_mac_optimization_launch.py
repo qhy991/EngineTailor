@@ -8,6 +8,35 @@ from orchestrate import reproduce_campaign as repro
 CONFIG = Path(__file__).resolve().parents[1] / "targets/qwen3-06b-m4-bf16/optimization.json"
 
 
+def test_wrapper_help_needs_no_python_environment(tmp_path, monkeypatch):
+    import subprocess
+    monkeypatch.setenv("ENGINETAILOR_PYTHON", str(tmp_path / "does-not-exist"))
+    script = CONFIG.parents[2] / "scripts/optimize_mac.sh"
+    result = subprocess.run(["/bin/bash", str(script), "--help"], cwd=tmp_path,
+                            text=True, capture_output=True)
+    assert result.returncode == 0
+    assert "--check" in result.stdout
+    assert "not the inference model" in result.stdout
+
+
+def test_wrapper_check_cannot_dispatch_run_and_preserves_spaced_paths(tmp_path, monkeypatch):
+    import subprocess
+    import sys
+    fake = tmp_path / "prepared environment" / "bin" / "python"
+    fake.parent.mkdir(parents=True)
+    fake.write_text(f"#!{sys.executable}\nimport json,sys\nprint(json.dumps(sys.argv[1:]))\n")
+    fake.chmod(0o755)
+    monkeypatch.setenv("ENGINETAILOR_PYTHON", str(fake))
+    script = CONFIG.parents[2] / "scripts/optimize_mac.sh"
+    result = subprocess.run(["/bin/bash", str(script), "--snapshot", "/weights/with spaces", "--check"],
+                            cwd=tmp_path, text=True, capture_output=True, check=True)
+    argv = json.loads(result.stdout)
+    assert argv[:4] == ["-m", "enginetailor", "reproduce", "check"]
+    assert "run" not in argv
+    assert "--check" not in argv
+    assert argv[argv.index("--snapshot") + 1] == "/weights/with spaces"
+
+
 def test_explicit_agent_and_budget_arguments_reach_campaign():
     with mock.patch.object(repro, "run_campaign", return_value=0) as run:
         assert repro.main(["run", str(CONFIG), "--offline", "--detach",

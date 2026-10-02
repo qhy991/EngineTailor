@@ -8,7 +8,214 @@ The Python package and command entry are `enginetailor`; configuration uses
 `ENGINETAILOR_*`. [Naming](docs/NAMING.md) · [Architecture](docs/ARCHITECTURE.md) ·
 [Model source map](enginetailor/models/README.md) · [Documentation](docs/README.md)
 
-## Start from the minimal substrate
+## Campaigns and tasks: where branches start
+
+A **campaign** optimizes one fixed model revision, hardware, precision and
+workload. A **task** tries one bounded optimization inside that campaign.
+
+**Each task does not restart from `base`.** A new target campaign pins a reviewed
+`base` commit; its tasks branch from the campaign's current accepted commit.
+Verified improvements accumulate, while rejected candidates leave that tip
+unchanged. An existing trusted target can instead start from an exact `main`
+commit; the prepared Mac experiment uses this existing-target route.
+
+```mermaid
+flowchart TD
+    A[Prepare target and environment] --> B[Pin campaign starting commit]
+    B --> C[Freeze original answers to real questions]
+    C --> D[Profile bottlenecks and retrieve reusable solutions]
+    D --> E[Manager writes a bounded TASK]
+    E --> F[Worker branches from current campaign tip]
+    F --> G[Optimize, compare answers and measure performance]
+    G --> H[Supervisor independently verifies and archives]
+    H -->|Accepted| I[Update campaign tip]
+    H -->|Rejected| J[Keep tip and record lesson]
+    I --> D
+    J --> D
+    D -->|Stop conditions met| K[Terminal report and eligible final qualification]
+```
+
+Only the qualified final target implementation is promoted to `main`. `base`
+is a one-way generated projection of reusable infrastructure; nobody develops
+on it or merges it back into `main`. Experiment-specific questions, standard
+answers and measurements stay with their experiment. Budget exhaustion is
+recorded as incomplete, not proof that optimization is finished.
+
+## Prepare before launching
+
+| Prepare | Required content | Recorded in |
+|---|---|---|
+| Model and weights | Exact revision, precision, tokenizer/processor and complete local checkpoint | Target configuration and checkpoint hashes |
+| Hardware and environment | Actual device, memory, device count, drivers/runtime and pinned packages | Target configuration, dependency lock and environment probe |
+| Workload | Input/output regime, context, batch/concurrency, generation/stopping rules and multimodal assets where applicable | Objective and TASK contract |
+| Real questions | Meaningful Chinese/English inputs representative of the workload, with fixed templates and assets | Experiment-specific suite selected before optimization |
+| Original execution and judges | Working loading, forward, state/cache and generation; independently checked reference, registered gate, negative control, benchmark and profiler | Target implementation and trusted verification tools |
+| Objective and budget | Primary metric, SLA/guardrails, prospective gain rule, wall time, task count and worker concurrency | `OBJECTIVE.md`, campaign configuration and TASK |
+| Reuse evidence | Reviewed upstream candidates, exact versions, applicable recipes and measured headroom before source trials | Ecosystem intake and profiling evidence |
+| Agent and tools | Git, tmux, authenticated Codex supporting the chosen model/effort, and accelerator leases where required | Launcher options and runtime receipt |
+
+You supply inputs and target requirements. The launcher/manager records machine
+probes and source identities, generates original answers, profiles bottlenecks
+and prepares bounded tasks. **You do not hand-write standard model answers.**
+Each campaign freezes its own original-output corpus before source optimization.
+A new model/hardware target needs a working reference and trusted gate adaptation
+first; a model-family folder or a changed JSON label does not establish support.
+
+## One-command optimization: prepared Mac target
+
+Run from a clean, committed **`main` checkout**. The prepared preset is
+**Qwen3-0.6B BF16, Apple M4 / 16 GiB, batch 1, prompt 512 / output 128,
+context 2048**. Other targets require their own adaptation.
+
+1. Have Git, tmux and an authenticated Codex CLI installed. The launcher prefers
+   the desktop application's bundled CLI when present; `--codex-bin` selects an
+   explicit executable. The selected agent model must work with that CLI.
+2. Install `uv` to let the script prepare an isolated Python 3.14 environment,
+   or set `ENGINETAILOR_PYTHON` to a prepared pinned environment's `bin/python`.
+   Initial environment preparation may need network access; model weights stay
+   offline and are never downloaded by the launcher.
+3. Prepare local `Qwen/Qwen3-0.6B` weights at revision
+   `c1899de289a04d12100db370d81485cdf75e47ca`, including config, tokenizer,
+   generation config and weight files. Pass the directory with `--snapshot`.
+4. Choose a new name for an independent run. Review the files below and commit
+   any reviewed changes before starting. Keep running experiments' targets,
+   questions, generation settings and original answers fixed.
+
+| Prepared file | Purpose |
+|---|---|
+| [optimization.json](targets/qwen3-06b-m4-bf16/optimization.json) | Model, hardware, workload, budget and measurement lock |
+| [OBJECTIVE.md](targets/qwen3-06b-m4-bf16/OBJECTIVE.md) | Scope, allowed source, acceptance rules and manager instructions |
+| [optimization-qa.json](targets/qwen3-06b-m4-bf16/optimization-qa.json) | This preset's 16 real Chinese/English questions; not a universal suite |
+| [requirements-mac.lock](environments/requirements-mac.lock) | Exact dependency versions |
+| [ecosystem/intake.json](targets/qwen3-06b-m4-bf16/ecosystem/intake.json) | Reviewed upstream reuse candidates and evidence |
+
+Start optimization with one command:
+
+```bash
+bash scripts/optimize_mac.sh \
+  --name my-qwen3-m4-run \
+  --snapshot /absolute/path/to/Qwen3-0.6B-snapshot \
+  --agent codex --model gpt-6.1-sol --effort xhigh \
+  --max-hours 8 --max-tasks 12
+```
+
+**`--model` selects the Codex agent model, not the inference model.** The inference
+model is pinned in `optimization.json`; `--snapshot` must match it. This preset
+uses one active worker to serialize measurements on the local GPU.
+
+```bash
+bash scripts/optimize_mac.sh --help
+bash scripts/optimize_mac.sh --check --snapshot /absolute/path/to/Qwen3-0.6B-snapshot
+```
+
+`--help` performs no setup. `--check` may prepare the environment and checks
+hardware, packages and local weights; it does not create a campaign, generate
+answers or launch tmux. It does not prove model-service access or full-model
+correctness; those are exercised during launch and baseline validation.
+
+On launch the script pins source, registers intake, freezes original answers
+once, and starts loop, manager and supervisor sessions. It returns after a
+tracked manager Goal records actual model activity. Optimization continues in
+tmux. Re-run the same command to resume with saved settings; use a new name for
+a different agent model or budget. Changing the inference target requires a
+new reviewed target configuration and adaptation.
+
+Fixed measurements are separate: `bash scripts/experiment_mac.sh` runs the
+measurement protocol, `--ablations` adds prepared BF16 comparisons, and `--qa`
+inspects answers. See [the optimization runbook](docs/reproduction/MAC-OPTIMIZATION.md)
+and [measurement guide](docs/reproduction/MAC-EXPERIMENT.md).
+
+## What happens in each optimization task
+
+1. The manager selects a measured bottleneck, consults recipes and upstream
+   implementations, and writes `TASK.md`: source base, allowed files, gate,
+   metric, acceptance rule and time/candidate budget.
+2. A worker receives a `task/<slug>` branch, worktree and tmux session. It runs
+   smoke and baseline checks, changes only permitted source, and measures
+   alternating baseline/candidate pairs under the accelerator lock or lease.
+3. The worker compares complete candidate answers with the frozen originals and
+   records semantic verdicts and reasons. Equivalent wording and unchanged
+   original factual mistakes are acceptable. Regression, uncertainty or an
+   incomplete review blocks acceptance. Numerical checks also use real inputs;
+   synthetic shapes remain useful for timing and operator diagnostics.
+4. The supervisor checks source boundaries, smoke and review provenance, then
+   independently reruns the registered gate and negative control. A numerical
+   PASS alone does not replace semantic review.
+5. Eligible improvements enter `campaign/<name>`; every terminal result is
+   archived, including rejects. The manager updates its plan and continues.
+
+**The semantic baseline stays fixed for the campaign. Performance comparisons
+use each task's immutable dispatch base.** This prevents accumulated answer
+drift while measuring incremental improvements fairly.
+
+## Follow progress and find results
+
+```bash
+tmux attach -t enginetailor-mgr-my-qwen3-m4-run
+# Detach without stopping work: Ctrl+b, then d.
+
+# Use the selected pinned Python environment:
+python -m enginetailor campaign status --name my-qwen3-m4-run --manager-json
+```
+
+| Location / session | Contents |
+|---|---|
+| `campaigns/<name>/PLAN.md` and `campaign_state.json` | Plan, phase, active tasks and terminal status |
+| `campaigns/<name>/original-output/` | This experiment's original answers and provenance |
+| `campaigns/<name>/launch.json` and `agent-runtime.jsonl` | Agent settings, budget and exact CLI path/version |
+| Worker `RESULT.md` and `runs/<slug>/` | Report, answer comparisons and measurements; final archive lands on `main` |
+| `enginetailor-mgr-<name>` | Manager agent: plan and dispatch |
+| `enginetailor-<slug>` | Worker agent: one bounded optimization |
+| `enginetailor-sup-<name>` | Independent verification and integration |
+| `enginetailor-loop-<name>` | Keeps manager and supervisor sessions alive |
+
+A provisional speedup is not an accepted result: check verification and
+integration status. Final target publication needs exact-tip qualification;
+deployment also needs the exported target's hardware requalification. The
+launcher does not push to GitHub.
+
+## Bring a different model, hardware or workload
+
+The campaign lifecycle is reusable; the one-command Mac preset is currently
+specialized. Prepare the checklist above using the [adaptation guide](docs/USER-GUIDE.md),
+[model source map](enginetailor/models/README.md) and
+[ecosystem intake workflow](docs/ECOSYSTEM-INTAKE.md).
+
+After the trusted substrate, target objective, runtime/gate adaptation and
+reviewed intake are ready, initialize once from `main` with the prepared target
+environment:
+
+```bash
+bash scripts/make_base.sh
+python -m enginetailor campaign init \
+  --name my-new-target \
+  --target-id my-model-hardware-workload \
+  --objective targets/my-target/OBJECTIVE.md \
+  --substrate-ref base \
+  --optimization-intake targets/my-target/ecosystem/intake.json
+```
+
+Then one script starts its manager/supervisor loop:
+
+```bash
+ENGINETAILOR_VENV=/absolute/path/to/prepared-venv \
+ENGINETAILOR_MODEL_DIR=/absolute/path/to/local-checkpoint \
+ENGINETAILOR_CODEX_BIN=/absolute/path/to/supported/codex \
+ENGINETAILOR_MANAGER_MODEL=gpt-6.1-sol \
+ENGINETAILOR_MANAGER_EFFORT=xhigh \
+ENGINETAILOR_CAMPAIGN_WORKER_MODEL=gpt-6.1-sol \
+ENGINETAILOR_CAMPAIGN_WORKER_EFFORT=xhigh \
+bash orchestrate/campaign/loop_start.sh my-new-target
+```
+
+The generic loop does not provision dependencies or automatically invent model
+adapters and trusted gates. The objective must instruct the manager to freeze
+original answers before source edits and require review in every task. Follow
+[AGENTS.md](AGENTS.md#real-question-correctness-protocol-every-optimization-experiment)
+and [the target lifecycle](docs/TARGET-LIFECYCLE.md). On broker-managed GPU hosts,
+configure and use the required [`gpu-run` leases](AGENTS.md#shared-gpu-leases).
+
+## Explore the minimal substrate without weights
 
 The generated `base` branch contains one complete worked Llama path, its
 reference oracle, the optimization method and reusable recipes. On a Mac or
@@ -23,27 +230,6 @@ python -m enginetailor substrate
 The substrate check executes a small complete model with synthetic weights:
 loading, prefill, cache updates, decoding and correctness comparison. It does
 not download a checkpoint or qualify real-model performance.
-
-## Add a model, hardware and workload
-
-For the first real-model experiment on a 16 GiB M4 with local Qwen3-0.6B
-weights, run `bash scripts/experiment_mac.sh`; add `--ablations` for the fixed
-BF16 comparison. See [the Mac experiment guide](docs/reproduction/MAC-EXPERIMENT.md)
-for its offline weight selection, checks, timing scope and result files.
-
-Pin the exact target tuple, establish its reference and workload-specific gate,
-then use the governed campaign lifecycle. Keep the target's selected forward,
-state ownership and generation schedule readable together. Shared tools manage
-verification, evidence and publication.
-
-```bash
-python -m enginetailor campaign init --help
-python -m enginetailor campaign start <campaign-name>
-python -m enginetailor campaign status --name <campaign-name>
-```
-
-See [the target lifecycle](docs/TARGET-LIFECYCLE.md),
-[adaptation and startup](docs/USER-GUIDE.md) and [agent rules](AGENTS.md).
 
 ## Existing model paths
 
