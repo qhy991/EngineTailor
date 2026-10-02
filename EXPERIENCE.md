@@ -12,3 +12,5 @@ Consult [recipes](recipes/INDEX.md) before proposing a repeated mechanism.
 - 2026-10-02T13:20:20Z campaign-merge **m4-residual-norm-fusion** [STOP] gate=PASS synchronized_decode_ms_per_token 17.023816268->17.212648622 — Three gate-correct residual/norm trials failed latency admission; accepted dispatch-base runtime restored with complete evidence.
 
 - 2026-10-02T14:21:34Z campaign-merge **m4-projection-fusion** [STOP] gate=PASS synchronized_decode_ms_per_token 17.102988188977235->17.284738519673574 — Three numerical-gate-correct candidates failed stable latency admission; accepted compiled parity seams retained with all sixteen original answers identical.
+
+- 2026-10-02T15:32:45Z campaign-merge **m4-joint-qk-norm-rope** [STOP] gate=PASS synchronized_decode_ms_per_token 16.943603669310182->16.995601708655645 — Three numerical-gate-correct joint QK norm RoPE candidates each have only two of five positive paired gains and miss the all-positive one-percent rule; accepted
