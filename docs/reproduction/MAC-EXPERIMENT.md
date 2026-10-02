@@ -31,6 +31,7 @@ The reviewed inputs are in
 
 | Shape | Input tokens | Output tokens | Batch |
 |---|---:|---:|---:|
+| Existing standard gate | 512 | 128 | 1 |
 | Short chat | 128 | 128 | 1 |
 | Long input | 1024 | 128 | 1 |
 | Long output | 128 | 256 | 1 |
@@ -63,8 +64,9 @@ steps add gate/up fusion and compilation separately. `public` uses the existing
 oracle-ordered norm/RoPE seams and is not unmodified upstream MLX. The default
 quantized runtime is deliberately not selected by this BF16 experiment.
 
-Every arm keeps identical weights, inputs and checks. A failed baseline stops
-the run. A failing ablation remains a recorded failure and receives no accepted
+Every arm keeps identical weights, inputs and checks. A failed baseline skips
+that shape's ablations; other shapes are checked independently. Any failure
+makes the overall run exit nonzero. A failing ablation remains a recorded failure and receives no accepted
 speedup. Measurements run sequentially; a difference between medians is not a
 paired, noise-calibrated optimization claim.
 

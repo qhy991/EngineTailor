@@ -65,9 +65,10 @@ def load_config(path: Path) -> dict:
 
 
 def inventory() -> list[dict]:
-    cache = Path(os.environ.get("HF_HUB_CACHE", Path(os.environ.get("HF_HOME", Path.home() / ".cache/huggingface")) / "hub"))
+    caches = {Path.home() / "Downloads/huggingface/hub",
+              Path(os.environ.get("HF_HUB_CACHE", Path(os.environ.get("HF_HOME", Path.home() / ".cache/huggingface")) / "hub"))}
     found = []
-    for path in sorted(cache.glob("models--*/snapshots/*")):
+    for path in sorted({p.resolve() for cache in caches for p in cache.glob("models--*/snapshots/*")}):
         weights = sorted(p for p in path.glob("*.safetensors") if p.is_file())
         found.append({"repository": path.parent.parent.name[8:].replace("--", "/"),
                       "revision": path.name, "path": str(path),
@@ -247,7 +248,12 @@ def run(config: dict, output: Path, *, ablations: bool, snapshot: Path | None = 
                     write_report(output, report)
                     print(f"{workload['name']}/{variant}: {row['status']}", flush=True)
                     if variant == "public" and row["status"] != "passed":
-                        raise ValueError(f"baseline gate failed: {log.name}; no optimization admitted")
+                        if ablations:
+                            report["results"].extend({"workload": workload["name"], "variant": v,
+                                "status": "skipped", "reason": "baseline gate failed"} for v in config["variants"][1:])
+                        # Other workload contracts remain independently testable.
+                        write_report(output, report)
+                        break
             report["status"] = "passed" if all(r["status"] == "passed" for r in report["results"]) else "failed"
     except (Exception, KeyboardInterrupt) as exc:
         report["status"] = "failed"
