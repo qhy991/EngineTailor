@@ -14,7 +14,7 @@ model-scope: any block-structured model with several linear heads reading one sh
 preconditions: N sibling nn.Linear sites consume the SAME input tensor; small M (the win comes from weight-read efficiency, not arithmetic); a same-shape reference path retained for a per-shape torch.equal check
 failure-modes: batching along the BATCH axis instead of concatenating along N is NOT bit-exact (measured within 3.906e-03 -- inside a typical gate tolerance, and still wrong on a feedback rollout); the concatenated weight table costs one extra copy of the weights in VRAM (388 MiB here) because instance-attribute shadows keep the originals referenced for exact reversal. **CORRECTED 2026-08-01 -- do not apply the v1 decision rule.** Its step "if the incumbent is on the good path AND far from roofline, the headroom is real" was refuted at M=144 on this same target: judged against a DATASHEET 8 TB/s the four block projections read as 10-29% of peak, and against a measured single-launch memcpy of their own traffic they are at 1.15x-1.97x, i.e. essentially optimal. Only the mechanism below survives.
 supersedes:
-transfer: refines walloss-b200-m32-gemm-portfolio -- that ANTI forbids substituting a WEAKER instruction path, not reshaping the PROBLEM on the same vendor path. But it is itself bounded by single-launch-bytes-set-the-bandwidth-roofline, which supplies the yardstick this recipe originally got wrong: the operative variable is BYTES PER LAUNCH, not CTA count.
+transfer: refines walloss-b200-m32-gemm-portfolio -- that ANTI forbids substituting a WEAKER instruction path, not reshaping the PROBLEM on the same vendor path. But it is itself bounded by single-launch-bytes-set-the-bandwidth-roofline, which supplies the yardstick this recipe originally got wrong: the operative variable is BYTES PER LAUNCH, not CTA count; Qwen3-0.6B/Apple M4/BF16/B1 P512 O128 synchronized decode (2026-10-02) DID_NOT_HOLD — three installed-MLX sibling projection trials retained 220/222 but median paired gains -1.162237%, -1.103601%, -0.371341%, positive blocks 1/5,1/5,0/5; runs/m4-projection-fusion/RESULT.md
 ---
 
 `walloss-b200-m32-gemm-portfolio` is a correct and useful ANTI: at tiny M, a
@@ -107,3 +107,14 @@ denoise step. Reading it *fewer times* (stacking the schedule's steps into one
 `M=9` GEMM) is a separate, also-bit-exact lever worth another 516 µs/frame.
 Reading *fewer bytes* requires a **lossless** fp16 re-encoding; fp8/int8 is a
 per-op rounding difference and is closed on any feedback rollout.
+
+## Transfer: installed MLX GEMMs on M4 BF16 (2026-10-02)
+
+Shared-input gate/up and decode QKV consolidation, including a compiled
+gate/up/SwiGLU/down consumer, failed the prospective stable paired rule on
+Qwen3-0.6B/M4. All numerical gates passed; all three median paired gains were
+negative. The projection-weight-fusion transfer records the complete-consumer
+and extra-weight costs. This does not transfer CUDA bandwidth attribution to
+Metal or prove all sibling consolidation impossible. Retain the measured
+consumer/E2E test before selecting a reshape. Supervisor-verified evidence:
+runs/m4-projection-fusion/RESULT.md.
