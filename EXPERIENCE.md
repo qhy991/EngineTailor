@@ -16,3 +16,5 @@ Consult [recipes](recipes/INDEX.md) before proposing a repeated mechanism.
 - 2026-10-02T15:32:45Z campaign-merge **m4-joint-qk-norm-rope** [STOP] gate=PASS synchronized_decode_ms_per_token 16.943603669310182->16.995601708655645 — Three numerical-gate-correct joint QK norm RoPE candidates each have only two of five positive paired gains and miss the all-positive one-percent rule; accepted
 
 - 2026-10-02T16:42:48Z campaign-merge **m4-attention-consumer-compile** [STOP] gate=PASS synchronized_decode_ms_per_token 16.820326440898413->16.716311677204587 — Three numerical-gate-correct attention consumer candidates missed the one-percent median paired anchor; final composition had 5/5 positive gains and median0.622
+
+- 2026-10-02T17:28:00Z campaign-merge **m4-cache-store-consumer** [STOP] gate=PASS synchronized_decode_ms_per_token 16.852722771653234->16.961775259843545 — One byte-exact and numerical-gate-correct compiled store candidate missed the all-positive one-percent anchor; accepted dispatch-base runtime retained.
