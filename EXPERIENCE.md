@@ -18,3 +18,5 @@ Consult [recipes](recipes/INDEX.md) before proposing a repeated mechanism.
 - 2026-10-02T16:42:48Z campaign-merge **m4-attention-consumer-compile** [STOP] gate=PASS synchronized_decode_ms_per_token 16.820326440898413->16.716311677204587 — Three numerical-gate-correct attention consumer candidates missed the one-percent median paired anchor; final composition had 5/5 positive gains and median0.622
 
 - 2026-10-02T17:28:00Z campaign-merge **m4-cache-store-consumer** [STOP] gate=PASS synchronized_decode_ms_per_token 16.852722771653234->16.961775259843545 — One byte-exact and numerical-gate-correct compiled store candidate missed the all-positive one-percent anchor; accepted dispatch-base runtime retained.
+
+- 2026-10-02T18:03:57Z campaign-merge **m4-final-qualification** [WIN] gate=PASS synchronized_decode_ms_per_token 17.97746883464178->16.87610662991674 — Read-only exact-tip qualification passes with 220/222 agreement, corrupt control conviction, 16 identical original-output pairs and 6.126347 percent median pair
