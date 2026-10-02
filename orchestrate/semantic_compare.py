@@ -7,7 +7,7 @@ it never grades the original model's factual accuracy as an optimization error.
 from __future__ import annotations
 
 import argparse
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -37,6 +37,22 @@ POLICY = (
 )
 GENERATION = {"sampling": "greedy", "thinking": False, "max_new_tokens": 160,
               "max_context": 2048, "stop": "checkpoint EOS or token budget"}
+RUNTIME = "mlx"
+
+
+def configure_target(runtime: str, suite: Path | None):
+    """Select one supported execution adapter and an experiment-owned corpus."""
+    global RUNTIME, SUITE, MODEL, REVISION
+    if runtime not in {"mlx", "qwen3-cuda"}:
+        raise ValueError("unsupported semantic runtime")
+    if runtime == "qwen3-cuda" and suite is None:
+        raise ValueError("CUDA semantic review requires an experiment-specific suite")
+    RUNTIME = runtime
+    if suite is not None:
+        SUITE = suite.expanduser().resolve(strict=True)
+    if runtime == "qwen3-cuda":
+        MODEL = "Qwen/Qwen3-4B"
+        REVISION = "1cfa9a7208912126459214e8b04321603b3df60c"
 
 
 def sha256(path: Path) -> str:
@@ -125,6 +141,15 @@ def snapshot_identity(path: Path):
     from enginetailor.models.mlx.snapshot import resolve_snapshot, snapshot_manifest
     if not path.expanduser().is_dir():
         raise ValueError("snapshot must already exist locally; downloads are forbidden")
+    if RUNTIME == "qwen3-cuda":
+        from enginetailor.models.mlx.snapshot import snapshot_manifest
+        root = path.expanduser().resolve()
+        config = json.loads((root / "config.json").read_text())
+        if (config.get("model_type"), config.get("hidden_size"), config.get("num_hidden_layers")) != ("qwen3", 2560, 36):
+            raise ValueError("CUDA semantic target requires the pinned Qwen3-4B geometry")
+        digest, rows = snapshot_manifest(root)
+        return {"path": str(root), "model": MODEL, "revision": REVISION,
+                "manifest_sha256": digest, "files": [list(row) for row in rows]}
     previous = os.environ.get("ENGINETAILOR_MODEL_DIR")
     try:
         os.environ["ENGINETAILOR_MODEL_DIR"] = str(path.expanduser().resolve())
@@ -140,6 +165,11 @@ def snapshot_identity(path: Path):
 
 
 def local_snapshot(requested: Path | None) -> Path:
+    if RUNTIME == "qwen3-cuda":
+        raw = requested or os.environ.get("ENGINETAILOR_MODEL_DIR")
+        if not raw or not Path(raw).is_dir():
+            raise ValueError("CUDA semantic collection requires an existing local checkpoint")
+        return Path(raw).resolve()
     trusted_imports()
     from orchestrate.local_experiment import DEFAULT_CONFIG, load_config, resolve_model
     return resolve_model(load_config(DEFAULT_CONFIG), requested)
@@ -199,6 +229,8 @@ def worker(args):
     # The trusted script is outside the detached checkout. Explicitly select
     # its cwd as the only repository import root before loading runtime code.
     sys.path.insert(0, str(source))
+    if RUNTIME == "qwen3-cuda":
+        return cuda_worker(args, source)
     from enginetailor.models.mlx import runner as runtime
     if not Path(runtime.__file__).resolve().is_relative_to(source):
         raise ValueError("runtime import escaped the selected source checkout")
@@ -232,6 +264,56 @@ def worker(args):
             print(f"{args.worker}/{case['id']}: {row['finish_reason']} {text}", flush=True)
     finally:
         runner.close()
+    if clean_commit(source) != result["source_commit"]:
+        raise ValueError("worker source changed during generation")
+
+
+def cuda_worker(args, source):
+    import torch
+    from enginetailor.models.qwen3 import model as runtime
+    from enginetailor.models.qwen3.loader import load_qwen3
+    from enginetailor.models.qwen3.graph_decode import GraphDecoder
+    if args.variant != "public" or not Path(runtime.__file__).resolve().is_relative_to(source):
+        raise ValueError("CUDA review requires the selected checkout's public BF16 path")
+    if os.environ.get("CUDA_VISIBLE_DEVICES") in {None, "", "-1"} or not torch.cuda.is_available():
+        raise ValueError("CUDA collection must run inside an admitted broker job")
+    expected = json.loads((args.output / "request.json").read_text())
+    inputs = json.loads((args.output / "inputs.json").read_text())
+    if clean_commit(source) != expected[args.worker + "_commit"]:
+        raise ValueError("worker source commit moved")
+    root = Path(expected["snapshot"]["path"])
+    snap = snapshot_identity(root)
+    if snap != expected["snapshot"]:
+        raise ValueError("worker checkpoint contents differ from pinned request")
+    cfg, weights = load_qwen3(str(root), device="cuda", dtype=torch.bfloat16)
+    model = runtime.Qwen3(cfg, weights, "cuda")
+    tokenizer = evidence_tokenizer(root)
+    result = {"schema": SCHEMA, "role": args.worker, "source_commit": clean_commit(source),
+              "variant": args.variant, "snapshot_sha256": snap["manifest_sha256"],
+              "inputs_sha256": sha256(args.output / "inputs.json"), "answers": []}
+    with torch.inference_mode():
+        for case in inputs["cases"]:
+            decoder = GraphDecoder(model, GENERATION["max_context"])
+            token = decoder.prefill(torch.tensor(case["prompt_token_ids"], device="cuda"))
+            tokens = [int(token)]
+            if token not in inputs["eos_token_ids"]:
+                decoder.capture(token)
+                for _ in range(159):
+                    token = int(decoder.step(token))
+                    tokens.append(token)
+                    if token in inputs["eos_token_ids"]:
+                        break
+            text = tokenizer.decode(tokens, skip_special_tokens=True)
+            result["answers"].append({**case, "text": text,
+                "raw_text": tokenizer.decode(tokens, skip_special_tokens=False),
+                "token_ids": tokens, "generated_tokens": len(tokens),
+                "finish_reason": "eos" if tokens[-1] in inputs["eos_token_ids"] else "length",
+                "replacement_characters": text.count("\ufffd"),
+                "unexpected_controls": sum(unicodedata.category(c) == "Cc" and c not in "\n\r\t" for c in text)})
+            save_json(args.output / f"{args.worker}.json", result)
+            print(f"{args.worker}/{case['id']}: {text}", flush=True)
+            torch.cuda.synchronize()
+            del decoder
     if clean_commit(source) != result["source_commit"]:
         raise ValueError("worker source changed during generation")
 
@@ -286,6 +368,7 @@ def run_worker(source: Path, role: str, variant: str, output: Path, snapshot: Pa
            if not k.startswith(("ENGINETAILOR_", "PYTHONPATH", "PYTORCH_", "MLX_"))}
     env.update(ENGINETAILOR_MODEL_DIR=str(snapshot), HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", PYTHONUNBUFFERED="1")
     argv = [sys.executable, str(SCRIPT), "--worker", role, "--variant", variant, "--output", str(output)]
+    argv += ["--runtime", RUNTIME, "--suite", str(SUITE)]
     with (output / f"{role}.log").open("x") as stream:
         subprocess.run(argv, cwd=source, env=env, stdout=stream, stderr=subprocess.STDOUT,
                        timeout=timeout, check=True)
@@ -342,8 +425,17 @@ def collect(args) -> int:
     receipt = {"schema": SCHEMA, "kind": "reference" if prepare else "comparison",
                "status": "failed", "created_at": datetime.now(timezone.utc).isoformat()}
     try:
-        with metal_lock():
-            environment = preflight(load_config(DEFAULT_CONFIG))
+        if RUNTIME == "qwen3-cuda":
+            if os.environ.get("CUDA_VISIBLE_DEVICES") in {None, "", "-1"}:
+                raise ValueError("CUDA collection must run inside an admitted broker job")
+            environment = {"runtime": RUNTIME, "python": sys.version.split()[0]}
+            lease = nullcontext()
+        else:
+            environment = None
+            lease = metal_lock()
+        with lease:
+            if environment is None:
+                environment = preflight(load_config(DEFAULT_CONFIG))
             suite = read_suite()
             (output / "suite.json").write_bytes(SUITE.read_bytes())
             snapshot = snapshot_identity(local_snapshot(args.snapshot))
@@ -528,6 +620,10 @@ def check_review(args) -> int:
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--runtime", choices=("mlx", "qwen3-cuda"),
+                        default=os.environ.get("ENGINETAILOR_SEMANTIC_RUNTIME", "mlx"))
+    parser.add_argument("--suite", type=Path,
+                        default=os.environ.get("ENGINETAILOR_SEMANTIC_SUITE"))
     parser.add_argument("--candidate-worktree", type=Path, default=Path.cwd())
     parser.add_argument("--baseline", help="exact original source SHA; defaults to semantic env pin, then .task-base")
     parser.add_argument("--snapshot", type=Path, help="existing pinned local checkpoint; never downloaded")
@@ -541,6 +637,7 @@ def main(argv=None):
     parser.add_argument("--worker", choices=("original", "candidate"), help=argparse.SUPPRESS)
     parser.add_argument("--variant", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    configure_target(args.runtime, args.suite)
     if not 1 <= args.timeout <= 3600:
         parser.error("timeout must be in [1, 3600]")
     if args.prepare_reference and args.check_review:
