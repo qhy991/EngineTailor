@@ -1,63 +1,30 @@
-"""External MLX performance candidate: the ``fusion`` host-dispatch lane.
+"""External MLX ``fusion`` candidate: compile the memoized parity seams.
 
-``CANDIDATE_VARIANT = "fusion"``.  Registered in
-:data:`enginetailor.models.mlx.runner.EXTERNAL_MLX_CANDIDATE_MODULES`; absent on ``main`` by
-design.  This module installs a bit-exact, per-token primitive-count reduction
-on top of the accepted-public oracle-ordered RMSNorm+RoPE base, into the *same
-model instance* that the public ``mlx_lm.generate.generate_step`` product path
-drives.  Both A/B arms run through that one public ``generate_step``; arm A is
-the accepted ``public`` variant (oracle norm/rope, recomputed per call) and arm
-B is this candidate (the same seams, memoized).
+Reuse the runner's order-preserving RMSNorm and RoPE compiled bodies on the
+same per-instance seams as dispatch-base fusion. The FP32 norm weight memo and
+bucketed RoPE table owner remain unchanged; the moving offset is sliced outside
+the compiled rotation. Gate/up and QKV projections retain their existing calls.
 
-Hypothesis under test
----------------------
-The accepted-public parity seams replaced MLX's fused ``mx.fast.rope`` /
-``mx.fast.rms_norm`` with explicit op chains to match the frozen oracle's cast
-and rotate ordering (``recipes/cross-backend-norm-rope-cast-parity.md``).  That
-is correct, but the explicit NeoX RoPE re-derives the position-only
-``arange/inv_freq/outer-product/concat/cos/sin`` on all 56 rope calls per model
-call (7,168 rebuilds per 128-token request), and the explicit RMSNorm re-casts
-its frozen weight to FP32 on all 113 norm calls per model call -- pure
-host-dispatch overhead when the decode step is dispatch-bound.
+Hypothesis: compiling the explicit parity arithmetic reduces graph building
+and command submission on synchronized BF16 B1/P512/O128 M4 decode, giving
+positive gain in every alternating paired block and >=1% median paired gain.
+The unchanged bilingual gate and original-output review decide correctness.
 
-On the *synchronized* ``MlxRunner`` path this composition already won -6.310% at
-an identical gate (``recipes/parity-seam-table-memoization.md``; the built-in
-``cached-norm-rope`` variant, which cannot be measured on the product benchmark
-because the stock bench installs no variant).  The 79.8% host/control share that
-made it win was measured only on that synchronized path.  The open question this
-candidate answers is whether the primitive-count reduction *transfers to the
-product path*, where ``generate_step`` pipelines host dispatch under
-``mx.async_eval`` -- or whether async_eval overlaps the freed dispatch, hiding
-it (``PRODUCT_HOST_DISPATCH_HIDDEN``).  A clean sub-5% result is the substantive
-finding, not a failure.
-
-VERDICT (STOP: host_contention -- kept for re-scoring)
+VERDICT (ENABLE: stable synchronized decode gain on M4)
 ------------------------------------------------------
-The mechanism is correct and installed: ``enginetailor.models.mlx.gate --candidate-variant
-fusion`` PASSed with counts *identical* to accepted-public (teacher-forced
-126/128, sequential B4 63/64, split-prefill 2/2, Paris) and the negative control
-was convicted (0/128, 0/64) -- bit-exact at the gate.  On the synchronized
-adapter path the reduction moved decode -5.40% (18.488 vs 19.544 ms/token,
-back-to-back gate timing today).  A stable *unquiesced* product-A/B dry-run
-showed ~4.7% (median paired-block B/A 0.9530; blocks 0.9482-0.9548), i.e. the
-reduction transfers only *partially* to ``generate_step`` because its
-``mx.async_eval`` one-token lookahead overlaps ~0.7pp of the freed host
-dispatch.  But the authoritative quiescent sidecar admitted 0/30 calibration
-windows (foreign-CPU + swap pressure from co-resident owner apps; not on this
-worker to kill), so NO ``MEASURED_PRODUCT_AB`` exists and no WIN/HIDDEN verdict
-can be claimed.  Kept default-OFF (external candidate, absent on ``main``).
-REOPEN by re-running the exact ``fusion`` sidecar on a quiescent host: the
-dry-run signal predicts ``PRODUCT_HOST_DISPATCH_HIDDEN`` (~4.7% < 5%), but only a
-quiescent window can decide WIN(>=5%) vs HIDDEN(<5%).
-
-Numerics
---------
-The installed calls are the trusted runner's own verified, bit-exact
-``_cached_table_rope`` and ``_cached_weight_rmsnorm`` -- reused, never
-reimplemented -- so this lane introduces no new numerics of its own.  Row ``p``
-of the cached RoPE table is the same FP32 ``p * scale * inv_freq`` the per-call
-form computes for ``arange(offset, offset+L)``, so ``[offset:offset+L]``
-reproduces it value-for-value; the FP32 weight cast is hoisted once per norm.
+Five alternating AB/BA blocks give positive gains of 6.110%, 3.051%, 4.325%,
+3.679% and 3.239%: median paired gain 3.679%, above the 1% engineering anchor
+and below the optional 5% WIN bar. Median arm medians are 17.805467 -> 17.058541
+ms/token. The registered bilingual gate preserves 220/222 (99.10%), Chinese
+108/109 and English 112/113 in every arm; the corrupted control is convicted
+at 0/222. Peak gate memory is 1,694,527,572 -> 1,798,520,916 bytes.
+Selection stays in the explicitly requested ``fusion`` slot because this
+synchronized latency consumer benefits without changing parity arithmetic.
+The cached calls in dispatch base 2187626 are its rollback. This is not an
+asynchronous product-path claim. Integration also requires the source-bound
+original-output review in runs/m4-compile-parity-seams/; RESULT.md binds the
+final qualification and review. This reuses the existing compiled bodies and
+install-time bit-identity assertion, with no projection or quantization change.
 """
 
 from __future__ import annotations
@@ -95,17 +62,21 @@ def _rope_instances(model: Any) -> list[Any]:
 
 
 def install(runner) -> Callable[[], None]:
-    """Install the memoized RoPE/RMSNorm seams on ``runner``'s own instances.
+    """Install the compiled RoPE/RMSNorm seams on ``runner``'s own instances.
 
     Uses ``runner.install_private_call`` so each patch is a per-instance dynamic
     subclass that the runner restores on close (no global class patch --
     ``global_class_patch_allowed`` is False).  The reused calls fully replace the
-    base oracle ``__call__`` with the bit-identical memoized form.  Returns a
+    base oracle ``__call__`` with the order-preserving compiled form. Returns a
     cleanup that drops the per-instance memo caches; the class restores are owned
     by the runner's restore stack.
     """
 
-    from enginetailor.models.mlx.runner import _cached_table_rope, _cached_weight_rmsnorm
+    from enginetailor.models.mlx.runner import (
+        _assert_order_preserving,
+        _compiled_table_rope,
+        _compiled_weight_rmsnorm,
+    )
 
     model = runner.model
     if not getattr(model, "layers", None):
@@ -113,11 +84,12 @@ def install(runner) -> Callable[[], None]:
 
     ropes = _rope_instances(model)
     norms = _norm_instances(model)
+    _assert_order_preserving(norms, ropes)
 
     for rope in ropes:
-        runner.install_private_call(rope, _cached_table_rope, "fusion_rope")
+        runner.install_private_call(rope, _compiled_table_rope, "fusion_rope")
     for norm in norms:
-        runner.install_private_call(norm, _cached_weight_rmsnorm, "fusion_norm")
+        runner.install_private_call(norm, _compiled_weight_rmsnorm, "fusion_norm")
 
     def cleanup() -> None:
         # The runner restores the private subclasses; drop the per-instance memo
@@ -126,8 +98,9 @@ def install(runner) -> Callable[[], None]:
             if hasattr(rope, "_enginetailor_rope_tables"):
                 delattr(rope, "_enginetailor_rope_tables")
         for norm in norms:
+            if hasattr(norm, "_enginetailor_compiled_norm"):
+                delattr(norm, "_enginetailor_compiled_norm")
             if hasattr(norm, "_enginetailor_norm_weight_fp32"):
                 delattr(norm, "_enginetailor_norm_weight_fp32")
 
     return cleanup
-
