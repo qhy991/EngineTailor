@@ -188,7 +188,7 @@ def preflight(target: Target, *, require_main: bool) -> Path:
     _run([str(python), "-c", (
         "import importlib.metadata as m, pathlib, sys; "
         "pins=[line.strip().split('==',1) for line in pathlib.Path(sys.argv[1]).read_text().splitlines() "
-        "if line.strip() and not line.startswith('#')]; "
+        "if line.strip() and not line.lstrip().startswith('#')]; "
         "mismatches=[f'{name}: expected {version}, found {m.version(name)}' "
         "for name,version in pins if m.version(name)!=version]; "
         "assert not mismatches, '; '.join(mismatches)"

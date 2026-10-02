@@ -50,3 +50,28 @@ def test_intake_exact_target_and_local_config_agree():
     assert raw["accelerator"] == target.device_name
     assert raw["workload"] == "chat-p512-o128-b1"
     assert raw["accelerator_count"] == target.budget["max_parallel_workers"] == 1
+
+
+def test_preflight_accepts_uv_indented_lock_comments():
+    import subprocess
+    target = repro.load_target(CONFIG)
+    calls = []
+    def run(argv, **kwargs):
+        calls.append(argv)
+        if "print(json.dumps(mx.device_info()))" in argv[-1]:
+            output = json.dumps({"device_name": target.device_name, "memory_size": target.memory_bytes})
+        elif "from enginetailor.models.mlx import runner" in argv[-1]:
+            output = json.dumps({"model": target.repo_id, "revision": target.revision,
+                                 **{k: target.workload[k] for k in ("prompt_tokens", "steps", "max_context")}})
+        else:
+            output = ""
+        return subprocess.CompletedProcess(argv, 0, output, "")
+    with mock.patch.object(repro, "_venv_python", return_value=Path("/fake/bin/python")), \
+         mock.patch.object(repro.shutil, "which", return_value="/fake/bin/tool"), \
+         mock.patch.object(repro, "_run", side_effect=run):
+        repro.preflight(target, require_main=False)
+    lock_script = calls[-1][2]
+    with mock.patch("importlib.metadata.version", return_value="1.0"), \
+         mock.patch.object(Path, "read_text", return_value="# generated\nexample==1.0\n    # via dependency\n"), \
+         mock.patch("sys.argv", ["-c", "fake.lock"]):
+        exec(lock_script)
