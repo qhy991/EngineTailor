@@ -26,6 +26,11 @@ not download a checkpoint or qualify real-model performance.
 
 ## Add a model, hardware and workload
 
+For the first real-model experiment on a 16 GiB M4 with local Qwen3-0.6B
+weights, run `bash scripts/experiment_mac.sh`; add `--ablations` for the fixed
+BF16 comparison. See [the Mac experiment guide](docs/reproduction/MAC-EXPERIMENT.md)
+for its offline weight selection, checks, timing scope and result files.
+
 Pin the exact target tuple, establish its reference and workload-specific gate,
 then use the governed campaign lifecycle. Keep the target's selected forward,
 state ownership and generation schedule readable together. Shared tools manage
