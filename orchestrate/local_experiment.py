@@ -174,6 +174,9 @@ def parse_gate(text: str, returncode: int) -> dict:
     samples_line = re.findall(r"^timing_samples_ms_per_token=(\[.*\])$", text, re.M)
     result = {"status": "failed", "returncode": returncode,
               "stages": re.findall(r"^stage=.*$", text, re.M)}
+    observed = re.search(r"^stage=teacher_forced agree=(\d+) total=(\d+)\b", text, re.M)
+    if observed:
+        result["top1"] = f"{observed[1]}/{observed[2]}"
     if returncode or len(terminal) != 1 or not terminal[0].startswith("PASS") or len(samples_line) != 1:
         return result
     samples = json.loads(samples_line[0])
@@ -221,14 +224,12 @@ def run(config: dict, output: Path, *, ablations: bool, snapshot: Path | None = 
             env = {k: v for k, v in os.environ.items() if not k.startswith(("ENGINETAILOR_", "PYTHONPATH", "PYTORCH_", "MLX_"))}
             env.update(ENGINETAILOR_MODEL_DIR=snapshot, HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", PYTHONUNBUFFERED="1")
             # Validate the same snapshot contract consumed by every child gate.
-            files = {}
-            for path in sorted(Path(snapshot).iterdir()):
-                if path.is_file() and path.suffix in {".json", ".jinja", ".safetensors"}:
-                    with path.open("rb") as stream:
-                        files[path.name] = hashlib.file_digest(stream, "sha256").hexdigest()
+            from enginetailor.models.mlx.snapshot import snapshot_manifest
+            digest, rows = snapshot_manifest(Path(snapshot))
+            files = {name: content_hash for name, _size, content_hash in rows}
             manifest = output / "snapshot-sha256.json"
             manifest.write_text(json.dumps(files, indent=2) + "\n")
-            report["snapshot"] = {"path": snapshot, "files": files}
+            report["snapshot"] = {"path": snapshot, "manifest_sha256": digest, "files": files}
             write_report(output, report)
             code, text = run_command([sys.executable, "-m", "enginetailor.smoke"], output / "smoke.log", env, config["timeout_seconds"])
             if code or "SMOKE PASS" not in text:

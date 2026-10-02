@@ -29,6 +29,8 @@ def test_config_rejects_model_gate_mismatch_and_path_injection(tmp_path):
 def test_gate_evidence_cannot_turn_failed_or_incomplete_run_green():
     text = 'timing_samples_ms_per_token=[1, 2, 3, 4, 5]\nGATE PASS top1=126/128 median_ms_per_token=3\n'
     assert experiment.parse_gate(text, 0)["median_ms_per_token"] == 3
+    failed = experiment.parse_gate("stage=teacher_forced agree=125 total=128 percent=97.656 FAIL\nGATE FAIL\n", 1)
+    assert failed["status"] == "failed" and failed["top1"] == "125/128"
     for bad, code in [(text, 1), (text + "GATE FAIL\n", 0),
                       (text.replace("126/128", "125/128"), 0),
                       (text.replace("1, 2, 3, 4, 5", "1, 2, 3, 4"), 0),
