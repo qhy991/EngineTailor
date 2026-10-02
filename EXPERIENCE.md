@@ -8,3 +8,5 @@ Consult [recipes](recipes/INDEX.md) before proposing a repeated mechanism.
 |---|---|---|---|---|---|
 
 - 2026-10-02T12:04:33Z campaign-merge **m4-compile-parity-seams** [WIN] gate=PASS synchronized_decode_ms_per_token 17.588072834626->16.67144783464 — Stable paired synchronized decode gain 5.211628 percent qualifies WIN; bilingual gate and 16 original-output pairs preserved.
+
+- 2026-10-02T13:20:20Z campaign-merge **m4-residual-norm-fusion** [STOP] gate=PASS synchronized_decode_ms_per_token 17.023816268->17.212648622 — Three gate-correct residual/norm trials failed latency admission; accepted dispatch-base runtime restored with complete evidence.
