@@ -116,11 +116,15 @@ orchestrate/canonical.py
 orchestrate/change_policy.py
 orchestrate/codex_goal_state.py
 orchestrate/ecosystem_snapshot.py
+orchestrate/experiment_adapters/__init__.py
+orchestrate/experiment_environment.py
+orchestrate/experiment_target.py
 orchestrate/external_evidence.py
 orchestrate/gate_registry.py
 orchestrate/guard.py
 orchestrate/lock_run.py
 orchestrate/optimization_intake.py
+orchestrate/reproduce_campaign.py
 orchestrate/spawn.sh
 orchestrate/task_contract.py
 orchestrate/verify.sh
@@ -234,6 +238,7 @@ requirements.txt
 scripts/build_run_index.py
 scripts/capture_experiment_env.py
 scripts/make_base.sh
+scripts/optimize.sh
 scripts/probe_vendor_env.py
 skills/enginetailor-acceptance/SKILL.md
 skills/enginetailor-profiling/SKILL.md

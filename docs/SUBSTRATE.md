@@ -8,6 +8,14 @@ protected verification, bounded experiments, and reusable experience. The
 multi-model implementation repository remains on `main`. Previous research
 records are preserved separately under the [archive policy](ARCHIVE.md).
 
+The shared `scripts/optimize.sh --config <experiment.json>` entry and launch
+contracts are included in `base`. Concrete model/hardware launch adapters,
+target presets and original-answer corpora stay on `main`. A new target first
+needs its runnable original and trusted judges through the bring-up lifecycle;
+the portable launcher does not make unsupported hardware work by changing a
+configuration label. See `docs/reproduction/PORTABLE-EXPERIMENTS.md` on `main`
+for configuration and NVIDIA broker setup.
+
 ## Run on a Mac or CPU workstation
 
 Use Python 3.11 or newer and Git. In the full `main` repository, first install

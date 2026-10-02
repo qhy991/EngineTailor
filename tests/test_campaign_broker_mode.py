@@ -40,7 +40,9 @@ def test_broker_command_owns_visibility_and_uses_full_resource_bounds(tmp_path):
     env = {"ENGINETAILOR_GPU_RUN": "/usr/bin/true", "ENGINETAILOR_BROKER_SOCKET": "/tmp/broker.sock",
            "ENGINETAILOR_BROKER_OWNER": "research", "CUDA_VISIBLE_DEVICES": "-1",
            "ENGINETAILOR_CAMPAIGN_GPUS": "0", "PATH": "/opt/venv/bin:/usr/bin",
-           "ENGINETAILOR_MODEL_DIR": "/weights/qwen3-4b", "ENGINETAILOR_PYTHON": "/opt/venv/bin/python"}
+           "ENGINETAILOR_MODEL_DIR": "/weights/qwen3-4b", "ENGINETAILOR_PYTHON": "/opt/venv/bin/python",
+           "ENGINETAILOR_SEMANTIC_REVIEW_REQUIRED": "1",
+           "ENGINETAILOR_SEMANTIC_RUNTIME": "qwen3-cuda", "ENGINETAILOR_SEMANTIC_SUITE": "/target/questions.json"}
     expected = broker.command(env, label="one-gate", mode="exclusive",
                               queue_timeout=120, run_timeout=600,
                               cwd=tmp_path, argv=["python", "-m", "enginetailor.models.qwen3.gate", "128"])
@@ -52,6 +54,9 @@ def test_broker_command_owns_visibility_and_uses_full_resource_bounds(tmp_path):
     assert "PATH=/opt/venv/bin:/usr/bin" in expected
     assert "ENGINETAILOR_MODEL_DIR=/weights/qwen3-4b" in expected
     assert "ENGINETAILOR_PYTHON=/opt/venv/bin/python" in expected
+    assert "ENGINETAILOR_SEMANTIC_REVIEW_REQUIRED=1" in expected
+    assert "ENGINETAILOR_SEMANTIC_RUNTIME=qwen3-cuda" in expected
+    assert "ENGINETAILOR_SEMANTIC_SUITE=/target/questions.json" in expected
     assert expected[-4:] == ["python", "-m", "enginetailor.models.qwen3.gate", "128"]
     with patch.object(broker.subprocess, "run", return_value=subprocess.CompletedProcess(expected, 0)) as run:
         broker.run(env, label="one-gate", mode="exclusive", queue_timeout=120,

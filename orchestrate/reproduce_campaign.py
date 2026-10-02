@@ -45,6 +45,7 @@ class Target:
     lock: str
     budget: dict[str, int | float]
     config_sha256: str
+    experiment: dict | None = None
 
 
 def _inside_repo(raw: str) -> Path:
@@ -60,6 +61,9 @@ def load_target(path: Path) -> Target:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         raise ReproductionError(f"cannot read target config {path}: {exc}") from exc
+    if isinstance(data, dict) and data.get("schema_version") == 2:
+        from orchestrate.experiment_target import load
+        return load(data, root=REPO, target_type=Target, error=ReproductionError)
     if not isinstance(data, dict) or set(data) != {
         "schema_version", "name", "target_id", "objective", "environment_lock",
         "model", "hardware", "workload", "accelerator", "budget"
@@ -151,7 +155,7 @@ def _venv_python() -> Path:
 
 def preflight(target: Target, *, require_main: bool) -> Path:
     python = _venv_python()
-    for command in ("git", "tmux", "codex"):
+    for command in ("git", "tmux"):
         if shutil.which(command) is None:
             raise ReproductionError(f"required command missing: {command}")
     philosophy = REPO / "docs" / "PHILOSOPHY.md"
@@ -166,39 +170,28 @@ def preflight(target: Target, *, require_main: bool) -> Path:
         if _run(["git", "status", "--porcelain", "--untracked-files=normal", "--", ".",
                  ":(exclude)campaigns", ":(exclude)runs"], capture=True).stdout.strip():
             raise ReproductionError("commit reviewed source before starting a reproducible campaign")
-    _run([str(python), "-c", "import torch, mlx.core, mlx_lm, huggingface_hub; "
-          "assert torch.backends.mps.is_available(), 'PyTorch MPS unavailable'"], capture=True)
-    hardware = json.loads(_run([str(python), "-c", "import json, mlx.core as mx; "
-                                "print(json.dumps(mx.device_info()))"], capture=True).stdout)
-    if (hardware.get("device_name") != target.device_name or
-            hardware.get("memory_size") != target.memory_bytes):
-        raise ReproductionError(
-            f"hardware mismatch: expected {target.device_name}/{target.memory_bytes} bytes, "
-            f"observed {hardware.get('device_name')}/{hardware.get('memory_size')} bytes"
-        )
-    gate_defaults = json.loads(_run([str(python), "-c", (
-        "import json; from enginetailor.models.mlx import runner as r; "
-        "print(json.dumps({'model':r.DEFAULT_MODEL,'revision':r.DEFAULT_REVISION,"
-        "'prompt_tokens':r.DEFAULT_PROMPT_TOKENS,'steps':r.DEFAULT_STEPS,"
-        "'max_context':r.DEFAULT_MAX_CONTEXT}))"
-    )], capture=True).stdout)
-    expected_defaults = {"model": target.repo_id, "revision": target.revision,
-                         **{key: target.workload[key] for key in ("prompt_tokens", "steps", "max_context")}}
-    if gate_defaults != expected_defaults:
-        raise ReproductionError("trusted Qwen gate defaults differ from the reviewed target config")
-    _run([str(python), "-c", (
-        "import importlib.metadata as m, pathlib, sys; "
-        "pins=[line.strip().split('==',1) for line in pathlib.Path(sys.argv[1]).read_text().splitlines() "
-        "if line.strip() and not line.lstrip().startswith('#')]; "
-        "mismatches=[f'{name}: expected {version}, found {m.version(name)}' "
-        "for name,version in pins if m.version(name)!=version]; "
-        "assert not mismatches, '; '.join(mismatches)"
-    ), str(target.environment_lock)], capture=True)
+    if target.experiment:
+        from orchestrate.experiment_target import adapter, check_packages, environment
+        environment(target)
+        check_packages(target, python, _run)
+        _run([str(python), "-c", "import sys; assert sys.version.split()[0].startswith(sys.argv[1]+'.') or sys.version.split()[0]==sys.argv[1]", target.experiment["python"]], capture=True)
+        adapter(target).preflight(target, python, _run)
+        _run([str(python), "-c", "from orchestrate.semantic_compare import configure_target,read_suite; "
+              "from pathlib import Path; import sys; configure_target(sys.argv[1],Path(sys.argv[2])); read_suite()",
+              adapter(target).semantic_runtime(target), str(REPO / target.experiment["semantic"]["suite"])], capture=True)
+    else:
+        from orchestrate.experiment_adapters.mlx_qwen3 import preflight as mlx_preflight
+        mlx_preflight(target, python, _run)
     print(f"preflight PASS: {target.name} on {target.accelerator}, venv={python.parent.parent}")
     return python
 
 
+
+
 def resolve_model(target: Target, python: Path, *, offline: bool) -> Path:
+    if target.experiment:
+        from orchestrate.experiment_target import adapter
+        return adapter(target).resolve_model(target, python, offline, _run)
     explicit = os.environ.get("ENGINETAILOR_MODEL_DIR")
     local = Path.home() / "Downloads/huggingface/hub" / ("models--" + target.repo_id.replace("/", "--")) / "snapshots" / target.revision
     if explicit or local.is_dir():
@@ -229,13 +222,20 @@ def _receipt_path(target: Target) -> Path:
 
 
 def _receipt(target: Target) -> dict[str, str]:
-    return {
+    result = {
         "config_sha256": target.config_sha256,
         "objective_sha256": hashlib.sha256(target.objective.read_bytes()).hexdigest(),
         "environment_sha256": hashlib.sha256(target.environment_lock.read_bytes()).hexdigest(),
         "model_repo": target.repo_id,
         "model_revision": target.revision,
     }
+    if target.experiment:
+        from orchestrate.experiment_target import adapter
+        for key, path in {"suite": REPO / target.experiment["semantic"]["suite"],
+                          "intake": REPO / target.experiment["intake"],
+                          "adapter": Path(adapter(target).__file__)}.items():
+            result[key + "_sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+    return result
 
 
 def _write_receipt(target: Target) -> None:
@@ -331,6 +331,12 @@ def _wait_for_manager(target: Target, *, created_after_ms: int) -> None:
 def run_campaign(target: Target, *, offline: bool, detach: bool, interval: int,
                  model: str = "gpt-6.1-sol", effort: str = "xhigh",
                  intake: Path | None = None, semantic_review: bool = False) -> int:
+    if target.experiment:
+        semantic_review = True
+        configured_intake = (REPO / target.experiment["intake"]).resolve()
+        if intake is not None and intake.resolve() != configured_intake:
+            raise ReproductionError("intake override differs from reviewed experiment config")
+        intake = configured_intake
     existing = _state_path(target).exists()
     if existing:
         _verify_resume(target)  # Reject changed target facts before model work.
@@ -342,7 +348,8 @@ def run_campaign(target: Target, *, offline: bool, detach: bool, interval: int,
     codex_binary = _codex_binary()
     codex_version = _run([str(codex_binary), "--version"], capture=True).stdout.strip()
     model_path = resolve_model(target, python, offline=offline)
-    Path(target.lock).parent.mkdir(parents=True, exist_ok=True)
+    if target.lock:
+        Path(target.lock).parent.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ)
     env.update({
         "ENGINETAILOR_MANAGER": "codex",
@@ -365,19 +372,22 @@ def run_campaign(target: Target, *, offline: bool, detach: bool, interval: int,
         "HF_HUB_OFFLINE": "1" if offline else "0",
         "TRANSFORMERS_OFFLINE": "1" if offline else "0",
     })
+    if target.experiment:
+        from orchestrate.experiment_target import environment
+        env.update(environment(target))
+        if env["ENGINETAILOR_GPU_ALLOCATOR"] == "broker":
+            env["CUDA_VISIBLE_DEVICES"] = "-1"  # CPU shield, never physical placement.
     _run([str(python), "-m", "enginetailor.smoke"], env=env)
     if not existing:
         _run(["bash", "scripts/make_base.sh"], env=env)
-        # Reproduce an existing MLX target from exact trusted-main source.
-        # The generic base intentionally contains no MLX/Qwen runtime; use the
-        # established existing-target lifecycle, never broaden base to fit it.
-        target_source = _run(["git", "rev-parse", "main"], capture=True).stdout.strip()
+        source = target.experiment["source"] if target.experiment else {"kind": "existing", "ref": "main"}
+        target_source = _run(["git", "rev-parse", "--verify", source["ref"] + "^{commit}"], capture=True).stdout.strip()
         if not re.fullmatch(r"[0-9a-f]{40}", target_source):
-            raise ReproductionError("cannot pin the existing target source commit")
+            raise ReproductionError("cannot pin the campaign source commit")
         init = [str(python), "-m", "orchestrate.campaign.cli", "init",
               "--name", target.name, "--target-id", target.target_id,
               "--objective", str(target.objective.relative_to(REPO)),
-              "--existing-target-ref", target_source,
+              "--existing-target-ref" if source["kind"] == "existing" else "--substrate-ref", target_source,
               "--max-tasks", str(target.budget["max_tasks"]),
               "--max-wall-hours", str(target.budget["max_wall_hours"]),
               "--max-parallel-workers", str(target.budget["max_parallel_workers"])]
@@ -389,7 +399,7 @@ def run_campaign(target: Target, *, offline: bool, detach: bool, interval: int,
     env["ENGINETAILOR_SEMANTIC_BASELINE"] = state.get("substrate_commit", "")
     launch = {"agent": "codex", "model": model, "effort": effort, "semantic_review": semantic_review,
               "semantic_baseline": env["ENGINETAILOR_SEMANTIC_BASELINE"],
-              "candidate_variant": "fusion", "offline": offline,
+              "candidate_variant": env["ENGINETAILOR_SEMANTIC_CANDIDATE_VARIANT"], "offline": offline,
               "snapshot": str(model_path), "budget": target.budget}
     launch_path = _state_path(target).parent / "launch.json"
     if launch_path.exists() and json.loads(launch_path.read_text()) != launch:
@@ -405,11 +415,16 @@ def run_campaign(target: Target, *, offline: bool, detach: bool, interval: int,
         if not reference.exists():
             prepare_env = dict(env)
             prepare_env.pop("ENGINETAILOR_SEMANTIC_REFERENCE", None)
-            _run([str(python), "-m", "orchestrate.semantic_compare", "--prepare-reference",
+            command = [str(python), "-m", "orchestrate.semantic_compare", "--prepare-reference",
                   "--candidate-worktree", str(REPO),
                   "--baseline", env["ENGINETAILOR_SEMANTIC_BASELINE"],
-                  "--baseline-variant", "public", "--snapshot", str(model_path),
-                  "--output", str(reference)], env=prepare_env)
+                  "--baseline-variant", target.experiment["semantic"]["baseline_variant"] if target.experiment else "public",
+                  "--snapshot", str(model_path), "--output", str(reference)]
+            if target.experiment:
+                from orchestrate.experiment_target import device_run
+                device_run(target, command, run=_run, env=prepare_env, locks_internally=True)
+            else:
+                _run(command, env=prepare_env)
         try:
             reference_receipt = json.loads((reference / "receipt.json").read_text())
         except (OSError, ValueError) as exc:
@@ -493,7 +508,7 @@ def main(argv: list[str] | None = None) -> int:
         return run_campaign(target, offline=args.offline, detach=args.detach,
                             interval=args.poll_seconds, model=args.model, effort=args.effort,
                             intake=args.intake, semantic_review=args.semantic_review)
-    except (ReproductionError, KeyboardInterrupt) as exc:
+    except (ReproductionError, ValueError, ImportError, KeyboardInterrupt) as exc:
         print(f"reproduction: {exc or 'interrupted; campaign remains running'}", file=sys.stderr)
         return 1
 

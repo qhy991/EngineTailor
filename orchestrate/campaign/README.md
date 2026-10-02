@@ -236,6 +236,20 @@ spawned TASK inherits it.
 
 ## GPU leasing
 
+For Qwen3-4B CUDA campaigns, set `ENGINETAILOR_SEMANTIC_RUNTIME=qwen3-cuda`
+and `ENGINETAILOR_SEMANTIC_SUITE` to the experiment's frozen real-question
+JSON (160 output tokens, 2048 context limit). Prepare its original corpus once
+with `python -m orchestrate.semantic_compare --prepare-reference --runtime
+qwen3-cuda --suite <path> --baseline <full-source-SHA> --snapshot <local-model>
+--output <reference-directory>` inside a broker job. Pin that directory through
+`ENGINETAILOR_SEMANTIC_REFERENCE` and enable
+`ENGINETAILOR_SEMANTIC_REVIEW_REQUIRED=1`. Each Worker collects against that
+corpus and reviews every full answer; independent verification validates the
+source/checkpoint/input/output binding and rejects unresolved/regressed reviews.
+This supplements the unchanged numerical gate; it does not certify absolute
+factual accuracy. `CODEX_HOME` is forwarded explicitly so an experiment can use
+its own private login cache without inheriting another tmux session's account.
+
 For a broker-managed host, set `ENGINETAILOR_GPU_ALLOCATOR=broker`, `ENGINETAILOR_GPU_RUN` to
 the absolute `gpu-run` executable, `ENGINETAILOR_BROKER_SOCKET` to its socket, and
 `ENGINETAILOR_BROKER_OWNER` to the authorized owner before `loop_start.sh`. The manager

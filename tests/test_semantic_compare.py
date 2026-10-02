@@ -10,6 +10,34 @@ import pytest
 from orchestrate import semantic_compare as sc
 
 
+def test_cuda_adapter_requires_experiment_owned_suite(tmp_path, monkeypatch):
+    for key in ("RUNTIME", "SUITE", "MODEL", "REVISION"):
+        monkeypatch.setattr(sc, key, getattr(sc, key))
+    with pytest.raises(ValueError, match="experiment-specific suite"):
+        sc.configure_target("qwen3-cuda", None)
+    suite = tmp_path / "questions.json"
+    suite.write_text("{}")
+    sc.configure_target("qwen3-cuda", suite)
+    assert sc.MODEL == "Qwen/Qwen3-4B"
+    assert sc.SUITE == suite
+    with pytest.raises(ValueError, match="unsupported"):
+        sc.configure_target("invented", suite)
+
+
+def test_cuda_collection_refuses_cpu_shield_before_model_load(tmp_path, monkeypatch):
+    monkeypatch.setattr(sc, "RUNTIME", "qwen3-cuda")
+    monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "-1")
+    monkeypatch.delenv("ENGINETAILOR_SEMANTIC_REFERENCE", raising=False)
+    repo, baseline = repo_fixture(tmp_path)
+    output = tmp_path / "outputs"
+    args = Namespace(candidate_worktree=repo, baseline=baseline,
+                     prepare_reference=True, reference=None, output=output)
+    assert sc.collect(args) == 1
+    receipt = json.loads((output / "receipt.json").read_text())
+    assert "admitted broker job" in receipt["error"]
+    assert not (output / "original.json").exists()
+
+
 def command(repo, *args):
     return subprocess.check_output(["git", "-C", str(repo), *args], text=True).strip()
 
