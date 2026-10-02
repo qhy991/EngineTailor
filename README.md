@@ -61,7 +61,25 @@ Each campaign freezes its own original-output corpus before source optimization.
 A new model/hardware target needs a working reference and trusted gate adaptation
 first; a model-family folder or a changed JSON label does not establish support.
 
-## One-command optimization: prepared Mac target
+## One command on different hardware
+
+The public entry is `scripts/optimize.sh --config <experiment.json>`. The same
+launcher handles environment preparation, immutable source selection, intake,
+experiment-owned original answers, and the tmux optimization loop. It does not
+select a model or hardware backend by inspecting the host.
+
+| Configuration | Runtime adapter | Resource policy | Validation status |
+|---|---|---|---|
+| [Mac example](targets/qwen3-06b-m4-bf16/optimization-v2.json) | `mlx_qwen3` | One worker and a Metal measurement lock | Local M4 preflight tested |
+| [NVIDIA template](docs/reproduction/qwen3-cuda.example.json) | `cuda_qwen3` | Existing `gpu-run` broker; admitted physical device | Launch contracts tested; fill host facts and qualify on NVIDIA |
+| Another architecture/model | A reviewed module in `orchestrate/experiment_adapters/` | Explicit resource admission | Requires its reference, gate and semantic execution adaptation |
+
+Runtime support remains explicit. A launch adapter is a preparation boundary,
+not a universal engine class and not proof that an arbitrary model works.
+See [the portable experiment guide](docs/reproduction/PORTABLE-EXPERIMENTS.md)
+for the configuration contract, NVIDIA preparation, and extension requirements.
+
+## Example: launch the prepared Mac target
 
 Run from a clean, committed **`main` checkout**. The prepared preset is
 **Qwen3-0.6B BF16, Apple M4 / 16 GiB, batch 1, prompt 512 / output 128,
@@ -83,7 +101,7 @@ context 2048**. Other targets require their own adaptation.
 
 | Prepared file | Purpose |
 |---|---|
-| [optimization.json](targets/qwen3-06b-m4-bf16/optimization.json) | Model, hardware, workload, budget and measurement lock |
+| [optimization-v2.json](targets/qwen3-06b-m4-bf16/optimization-v2.json) | Model, hardware, workload, adapter, Python, source, resource policy, suite, intake and budget |
 | [OBJECTIVE.md](targets/qwen3-06b-m4-bf16/OBJECTIVE.md) | Scope, allowed source, acceptance rules and manager instructions |
 | [optimization-qa.json](targets/qwen3-06b-m4-bf16/optimization-qa.json) | This preset's 16 real Chinese/English questions; not a universal suite |
 | [requirements-mac.lock](environments/requirements-mac.lock) | Exact dependency versions |
@@ -92,7 +110,7 @@ context 2048**. Other targets require their own adaptation.
 Start optimization with one command:
 
 ```bash
-bash scripts/optimize_mac.sh \
+bash scripts/optimize.sh --config targets/qwen3-06b-m4-bf16/optimization-v2.json \
   --name my-qwen3-m4-run \
   --snapshot /absolute/path/to/Qwen3-0.6B-snapshot \
   --agent codex --model gpt-6.1-sol --effort xhigh \
@@ -100,12 +118,13 @@ bash scripts/optimize_mac.sh \
 ```
 
 **`--model` selects the Codex agent model, not the inference model.** The inference
-model is pinned in `optimization.json`; `--snapshot` must match it. This preset
+model is pinned in the selected config; `--snapshot` must match it. This preset
 uses one active worker to serialize measurements on the local GPU.
 
 ```bash
-bash scripts/optimize_mac.sh --help
-bash scripts/optimize_mac.sh --check --snapshot /absolute/path/to/Qwen3-0.6B-snapshot
+bash scripts/optimize.sh --help
+bash scripts/optimize.sh --config targets/qwen3-06b-m4-bf16/optimization-v2.json \
+  --check --snapshot /absolute/path/to/Qwen3-0.6B-snapshot
 ```
 
 `--help` performs no setup. `--check` may prepare the environment and checks
@@ -119,6 +138,12 @@ tracked manager Goal records actual model activity. Optimization continues in
 tmux. Re-run the same command to resume with saved settings; use a new name for
 a different agent model or budget. Changing the inference target requires a
 new reviewed target configuration and adaptation.
+
+Existing schema-1 campaigns keep their original configuration and launcher so
+their source receipts and frozen answers remain valid. Start new runs through
+the portable entry. If the host needs `SDKROOT` or a vendor-specific environment,
+prepare it explicitly; the portable launcher does not choose a macOS SDK or
+install a CUDA stack by guessing from the machine.
 
 Fixed measurements are separate: `bash scripts/experiment_mac.sh` runs the
 measurement protocol, `--ablations` adds prepared BF16 comparisons, and `--qa`
@@ -176,10 +201,24 @@ launcher does not push to GitHub.
 
 ## Bring a different model, hardware or workload
 
-The campaign lifecycle is reusable; the one-command Mac preset is currently
-specialized. Prepare the checklist above using the [adaptation guide](docs/USER-GUIDE.md),
+Prepare a schema-2 experiment config and the checklist above using the
+[portable experiment guide](docs/reproduction/PORTABLE-EXPERIMENTS.md), [adaptation guide](docs/USER-GUIDE.md),
 [model source map](enginetailor/models/README.md) and
 [ecosystem intake workflow](docs/ECOSYSTEM-INTAKE.md).
+
+When that target's original path and judges are ready, use the same entry:
+
+```bash
+ENGINETAILOR_PYTHON=/absolute/path/to/prepared-env/bin/python \
+bash scripts/optimize.sh --config targets/my-target/experiment.json \
+  --snapshot /absolute/path/to/pinned-snapshot \
+  --name my-target-run --model gpt-6.1-sol --effort xhigh
+```
+
+For an entirely new engine with no runnable original yet, first use the
+bring-up lifecycle below from `base`; establish the reference and trusted gates
+before freezing answers and starting source optimization. The launcher cannot
+manufacture a trusted judge simply from a new model or hardware name.
 
 After the trusted substrate, target objective, runtime/gate adaptation and
 reviewed intake are ready, initialize once from `main` with the prepared target
