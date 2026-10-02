@@ -110,3 +110,7 @@ vendor-gemm-reshape-problem-not-substitute-kernel did not produce an admitted
 gain on Qwen3-0.6B/M4 BF16 synchronized B1 P512/O128. All three paired trials
 retained green numerical gates but missed stable latency admission. See their
 transfer entries and runs/m4-projection-fusion/RESULT.md.
+
+2026-10-02 QK transfer update: qk-norm-rope-fusion-under-graph records three
+M4 BF16 worker latency misses plus independent rejection of canonical semantic
+delivery. No source was integrated; graph-node reduction did not establish gain.

@@ -10,7 +10,7 @@ effect: kernels/tok 1137 -> 769 (-368) but gate only 2.80 -> 2.76 ms/tok (~1.01x
 evidence: ENGINETAILOR_QK_BACKEND=sgl-fused gate top-1 127/128 = 99.2% PASS; count_launches -368 kernels/tok; RESULT.md for task/qwen3-4b-b200-layer-megakernel
 source: task/qwen3-4b-b200-layer-megakernel
 date: 2026-07-15
-transfer: qwen3-4b/b200/fair-distinct-decode-v2 (2026-07-16) — the SAME fusion, extended to the batched decode path (forward_static_batched, ENGINETAILOR_QK_BACKEND=sgl-fused), recovers ~0.28 ms/step at B=64: distinct B=64 short 3.636->3.360, long 6.365->6.077 (ms/step). The B=1 "marginal under graph" verdict FLIPS with batch — see body; qwen3-4b/b200/serve-two-graph-r2 (2026-07-28) HELD — after whole-admit graph capture, the entire remaining replay was only 3.430 ms/admit (<5% served-wall ceiling), so a separate qk-norm/RoPE deepening candidate was correctly rejected
+transfer: qwen3-4b/b200/fair-distinct-decode-v2 (2026-07-16) — the SAME fusion, extended to the batched decode path (forward_static_batched, ENGINETAILOR_QK_BACKEND=sgl-fused), recovers ~0.28 ms/step at B=64: distinct B=64 short 3.636->3.360, long 6.365->6.077 (ms/step). The B=1 "marginal under graph" verdict FLIPS with batch — see body; qwen3-4b/b200/serve-two-graph-r2 (2026-07-28) HELD — after whole-admit graph capture, the entire remaining replay was only 3.430 ms/admit (<5% served-wall ceiling), so a separate qk-norm/RoPE deepening candidate was correctly rejected; Qwen3-0.6B/M4/BF16 synchronized B1 P512 O128 (2026-10-02) worker latency DID_NOT_HOLD — Metal, compiled join and lean Metal medians -0.234241%, -0.098438%, -0.733444%, each2/5 positive and worker numerical220/222; independent verifier rejected canonical semantic receipt, no source integrated; runs/m4-joint-qk-norm-rope/RESULT.md
 model-scope: qwen3/gqa with q/k head RMSNorm before NeoX RoPE
 preconditions: SGL fused_qk_norm_rope available, QKV packed as q/k/v, graph path already using fused norm and fused q+k RoPE
 failure-modes: graph replay hides much of the launch gap; replacement kernel can increase GPU-busy time even while launch count falls
@@ -60,3 +60,23 @@ proportion to the fused kernels' GPU-BUSY share, which grows with batch — so a
 Correctness held: op-level q rel-err 5.8e-3 / v exact; gate 127/128=99.2% PASS;
 batched free-running stays token-identical to the default path (0/8 immediate
 divergences, one late 1-ULP cascade).
+
+## Transfer: M4 BF16 synchronized consumer (2026-10-02)
+
+The matching B1/L1, Q16/K8, head_dim128 BF16 consumer was tested using an existing
+fixed Metal kernel, an installed-MLX compiled join, and lean routing around the
+same Metal kernel. Worker raw paired evidence records220/222 in all thirty
+numerical arms, but median paired gains -0.234241%, -0.098438%, -0.733444%, each
+with only2/5 positive blocks. No trial met the all-positive >=1% prospective
+admission rule. The Metal graph fell26->5 primitive nodes; these are not exact
+launch counts. Local exact consumer probes did not predict stable E2E recovery.
+
+Independent verification was RED: the worker left a failed canonical semantic
+receipt while its completed review bundle remained nested under final/. The
+archive preserves both. Do not label this source independently qualified or
+repair the immutable archive after rejection. Accepted runtime was restored
+and no QK source entered integration. These latency observations reinforce the
+need to measure the complete selected path, without isolating GPU-busy cost or
+proving hardware impossibility. Reopen only with changed measured consumer or
+implementation evidence. See runs/m4-joint-qk-norm-rope/ and campaign after-qk/
+paired-audit.json for the distinction between worker measurements and rejection.
