@@ -8,3 +8,4 @@ preserved under the [archive policy](docs/ARCHIVE.md).
 | Direction | Target | Recoverable share | Status | Evidence |
 |---|---|---|---|---|
 | m4-host-dispatch | qwen3-06b-m4-bf16-p512-o128 | 65.69% diagnostic host/control zero-cost ceiling; achievable gain unknown | ELIGIBLE | runs/mac-qwen3-opt-bootstrap/RESULT.md; bounded candidate trials require paired positive gain + unchanged gate + semantic preservation |
+| m4-decoder-block-state | qwen3-06b-m4-bf16-p512-o128 | Fresh complete stateful decoder-block screen: 9/9 byte-exact outputs/full KV, 9/9 positive isolated walls, median 2.229699%; native build 0.033500..0.042750 vs compiled 0.010416..0.012125 ms/block. E2E recoverable share unproven; local effects are not additive. | ELIGIBLE | campaigns/qwen3-m4-bf16-continuation/bootstrap/RESULT.md; state-discovery.json; bounded source-distinct block requires unchanged all-positive >=1% alternating paired gate and frozen-answer review |
