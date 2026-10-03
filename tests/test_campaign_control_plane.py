@@ -1563,6 +1563,39 @@ class WorkerModelEffortResolveTests(unittest.TestCase):
         self.assertEqual(args.worker, "codex")
 
 
+class WorkerTimeoutInitTests(unittest.TestCase):
+    def test_cli_timeout_reaches_saved_campaign_budget(self):
+        from orchestrate.campaign import cli
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            obj, floor, cdir = root / "objective.md", root / "floor.md", root / "campaign"
+            obj.write_text("fixed target")
+            floor.write_text("fixed floor")
+            cdir.mkdir()
+            args = cli.build_parser().parse_args([
+                "init", "--name", "bounded-worker", "--objective", str(obj),
+                "--floor", str(floor), "--lifecycle-policy", "legacy-main",
+                "--ecosystem-policy", "optional", "--worker-timeout-hours", "0.75",
+            ])
+            with (mock.patch.object(cli._state, "exists", return_value=False),
+                  mock.patch.object(cli._state, "campaign_dir", return_value=cdir),
+                  mock.patch.object(cli._state, "save") as save,
+                  mock.patch.object(cli._direction_inventory, "sync", return_value={"total": 0, "snapshot_sha256": "a" * 64}),
+                  contextlib.redirect_stdout(__import__("io").StringIO())):
+                self.assertEqual(cli.cmd_init(args), 0)
+                self.assertEqual(save.call_args.args[0].budget["worker_timeout_hours"], 0.75)
+
+    def test_cli_rejects_unbounded_or_nonpositive_timeout(self):
+        from orchestrate.campaign import cli
+        for raw in ("0", "-1", "inf", "nan"):
+            with self.subTest(raw=raw), contextlib.redirect_stderr(__import__("io").StringIO()):
+                with self.assertRaises(SystemExit):
+                    cli.build_parser().parse_args([
+                        "init", "--name", "bounded-worker", "--objective", "objective.md",
+                        "--worker-timeout-hours", raw,
+                    ])
+
+
 class OwnerReopenTests(unittest.TestCase):
     def test_reopens_quiescent_escalation_after_owner_correction(self):
         from orchestrate.campaign import cli

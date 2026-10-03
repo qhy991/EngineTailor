@@ -28,6 +28,7 @@ from __future__ import annotations
 import argparse
 import datetime as _dt
 import json
+import math
 import os
 import shutil
 import sys
@@ -83,7 +84,7 @@ def cmd_init(args) -> int:
 
     # Budget overrides from flags.
     for k in ("max_parallel_workers", "max_tasks", "max_wall_hours",
-              "min_e2e_gain", "max_consecutive_stops"):
+              "min_e2e_gain", "max_consecutive_stops", "worker_timeout_hours"):
         v = getattr(args, k, None)
         if v is not None:
             st.budget[k] = v
@@ -916,6 +917,13 @@ def cmd_owner_escalate(args) -> int:
     return 0
 
 
+def _positive_hours(raw: str) -> float:
+    value = float(raw)
+    if not math.isfinite(value) or value <= 0:
+        raise argparse.ArgumentTypeError("hours must be finite and positive")
+    return value
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="orchestrate.campaign.cli")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -927,6 +935,8 @@ def build_parser() -> argparse.ArgumentParser:
     pi.add_argument("--max-parallel-workers", dest="max_parallel_workers", type=int)
     pi.add_argument("--max-tasks", dest="max_tasks", type=int)
     pi.add_argument("--max-wall-hours", dest="max_wall_hours", type=float)
+    pi.add_argument("--worker-timeout-hours", type=_positive_hours,
+                    help="Supervisor hard wall limit per worker awaiting a valid terminal report (default: 8)")
     pi.add_argument("--min-e2e-gain", dest="min_e2e_gain", type=float)
     pi.add_argument("--max-consecutive-stops", dest="max_consecutive_stops", type=int)
     pi.add_argument("--no-auto-merge", action="store_true")
