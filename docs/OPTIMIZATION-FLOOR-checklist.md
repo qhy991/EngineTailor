@@ -23,6 +23,47 @@ Distilled from the **Qwen3-4B / 1×B200** campaign (2026-07-11 → 07-22) and
 Related: `docs/TIP-SCOREBOARD-qwen3-4b-b200.md`, `docs/OPTIMIZATION-LEDGER-qwen3-4b-b200.md`,
 `EXPERIENCE.md`, `CAMPAIGNS.md`, `BACKLOG.md`.
 
+## Required common-optimization coverage on every backend
+
+The historical CUDA examples below are backend-specific evidence, not a reason
+to skip the corresponding execution-path mechanism on another architecture.
+Before custom leaf-kernel work or a saturation claim, the manager maintains
+`campaigns/<name>/OPTIMIZATION-COVERAGE.md` with one row per mechanism below.
+Each row identifies the selected source/entry, actual backend implementation,
+scope, evidence, disposition and next action. Use `enabled_verified`,
+`pending`, `tested_rejected`, `blocked` or `out_of_scope`; missing measurements
+are `pending`, not proof of incompatibility. Adoption requires the campaign's
+unchanged quality and performance gates. Applicable beneficial mechanisms
+belong in the selected runtime, not merely in an optional unused variant.
+
+| Mechanism | Required assessment |
+|---|---|
+| Graph compilation/capture/replay | Assess local operator subgraphs, decoder-block scope and full decode-step scope separately. Identify what is actually compiled/captured, warmed and reused. CUDA Graph and MLX compilation are distinct mechanisms; a profiler trace/capture is not executable replay. Local norm/RoPE compilation alone does not close whole-step graph coverage. |
+| Host scheduling and synchronization | Attribute graph construction, launch, scalar readback and waits; preserve the declared timing/streaming contract. Evaluate avoidable overhead without hiding required synchronization outside timing. |
+| State and allocation reuse | Check KV capacity, buffer ownership, allocation/copy overhead, offsets, masks, shape buckets and reset behavior. Explain dynamic-state constraints on graph reuse and fallback paths. |
+| Constant and weight preparation | Check memoized constants, layout/prepacking and redundant conversion; account for preparation cost and memory. |
+| Fusion | Check norm/RoPE, residual+norm, QKV/gate-up, activation and surrounding consumers; reuse archived negative evidence for the same implementation and conditions. |
+| Attention and GEMM/GEMV backend | Verify the selected vendor/compiled path, real shapes/dtypes/layouts and silent fallbacks; measure complete consumers before writing replacement kernels. |
+| Workload-dependent methods | Explicitly assess prefill, batching, prefix reuse, quantization and speculative decoding against this target's contract. A scope mismatch needs a concrete reason and a separate target when required. |
+
+For a target with substantial host dispatch, graph execution is foundational
+work to investigate before leaf-kernel tuning. Use the backend's supported
+compiler or replay path and conduct a bounded implementation trial when its
+preconditions and measured consumer hold. A failed narrow attention fusion is
+not evidence against every decoder-block or whole-step graph implementation.
+Conversely, do not rerun an identical failed candidate to fill a checklist.
+Record cache/mask/state semantics, compilation/retrace counts, warmup cost,
+peak memory, actual execution-path evidence, paired E2E timing and correctness.
+
+Every unenabled applicable mechanism requires a measured rejection or a
+specific code/hardware blocker with a reopen condition. Pending or blocked
+mandatory coverage prevents a claim that common optimizations are complete;
+budget expiry with unresolved coverage is an incomplete campaign. Do not force
+on a slower or incorrect path merely because its technique is conventional.
+This is a manager review obligation; the existing direction/floor records and
+task gates remain the machine-enforced authority. The table alone grants no
+dispatch or integration permission.
+
 ---
 
 ## Global non-negotiables (every phase)

@@ -51,6 +51,14 @@ admission, worktrees, the gate, the merge flock, and git hygiene. You decide
 3. Read **`docs/OPTIMIZATION-FLOOR-checklist.md`** — the **mandatory phase
    order**. You must complete earlier phases (or record a measured SKIP with
    evidence) before spending budget on later ones.
+   Maintain `campaigns/<name>/OPTIMIZATION-COVERAGE.md` using its backend-neutral
+   common-optimization checklist. Separate local subgraph, decoder-block and
+   full decode-step graph coverage. Prioritize applicable graph execution and
+   scheduling work before custom leaf kernels; verify the selected runtime
+   actually uses each adopted optimization. Unsupported CUDA APIs do not prove
+   that another backend lacks graph compilation. Pending/blocked coverage
+   cannot be presented as saturation; use bounded trials, existing negative
+   evidence, explicit blockers and unchanged campaign acceptance rules.
 4. Run `cli sync-memory --name <name>`. If present, open the campaign-start note under
    **`campaigns/<name>/memory-hooks/campaign-start.md`**, then consult its
    cited **CAMPAIGNS.md / BACKLOG.md / EXPERIENCE.md / recipes/INDEX.md**

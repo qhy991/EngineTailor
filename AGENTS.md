@@ -178,6 +178,16 @@ broker or set `CUDA_VISIBLE_DEVICES` yourself.
 
 ## Campaign liveness — mandatory for long-running optimization
 
+Managers must maintain the backend-neutral common-optimization coverage in
+[the optimization floor](docs/OPTIMIZATION-FLOOR-checklist.md#required-common-optimization-coverage-on-every-backend).
+Graph optimization is foundational: distinguish local subgraph compilation,
+decoder-block compilation and full decode-step capture/compilation/replay.
+Assess each applicable scope and enable independently verified beneficial
+paths. Local RMSNorm/RoPE fusion alone cannot mark whole-step graph work done;
+absence of CUDA on a non-CUDA target does not close its graph-compilation row.
+Every unenabled common mechanism needs evidence and a concrete disposition.
+Unresolved coverage must be reported as incomplete, never as saturation.
+
 Campaign work has three distinct roles: a **Codex manager** that plans and
 dispatches, a deterministic **supervisor** that verifies/merges, and bounded
 workers that finish exactly one TASK. A supervisor by itself is not a manager
