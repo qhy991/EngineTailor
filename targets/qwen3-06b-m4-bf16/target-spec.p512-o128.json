@@ -48,21 +48,19 @@
     "enginetailor/models/mlx/candidate_fusion.py",
     "enginetailor/models/mlx/gate_questions.py",
     "enginetailor/models/mlx/bench.py",
-    "enginetailor/models/mlx/profile.py",
     "orchestrate/__init__.py",
     "orchestrate/lock_run.py",
     "orchestrate/local_qa.py",
     "orchestrate/local_experiment.py"
   ],
   "overlay_files": [
-    "environments/requirements-mac.txt",
     "environments/requirements-mac.lock",
     "targets/qwen3-06b-m4-bf16/optimization-qa.json",
     "LICENSE",
     "NOTICE"
   ],
   "generated_source_overrides": [],
-  "selection_note": "Selected fusion and public comparison only; unselected registry variants do not define this deployment scope. Exact hardware source projection requalification required.",
+  "selection_note": "Selected fusion and public comparison only; unselected registry variants do not define this deployment scope. Exact hardware source projection requalification required. The public delivery excludes the research profiler and duplicate unpinned dependency list; these remain on main. Requalification of this narrower target commit is required.",
   "qualified_integration_commit": "f9bc6092bff8cc8ed0192c4042d3785f299fa031",
   "qualification_archive": "runs/m4-final-qualification",
   "selection_argument": "--candidate-variant",

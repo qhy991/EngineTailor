@@ -72,11 +72,20 @@ Pin `scope.required_native_swiglu=true` when the accepted source requires it.
 The spec binds the actual checkpoint manifest and this experiment's frozen
 original receipt; do not ship original answers in the target.
 
+The prepared declaration is
+`targets/qwen3-4b-b300m3-b1-bf16-pp4k8k-tg128/target-spec.json`. It pins the
+closure exercised by the independent B300 rehearsal and excludes the unused
+root dependency list. The publisher fills source and delivery provenance from
+the actual promotion. The declaration requires the accepted source-bound native
+SwiGLU implementation; stock main without that qualified source promotion does
+not satisfy it. It does not certify a target or override final qualification.
+
 Once that final task is independently green and archived:
 
 ```bash
 python -m orchestrate.campaign.cli deliver-target --name qwen-b300-first \
-  --qualification-task final-check --spec targets/your-target/target-spec.json \
+  --qualification-task final-check \
+  --spec targets/qwen3-4b-b300m3-b1-bf16-pp4k8k-tg128/target-spec.json \
   --snapshot /path/to/Qwen3-4B
 ```
 
