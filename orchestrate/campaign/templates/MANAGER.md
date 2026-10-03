@@ -212,8 +212,15 @@ authority.
 - **Auto-merge is ON by default.** When campaign budget says
   `auto_merge=false`, a green candidate becomes `verified` and waits for the
   explicit CLI merge; never silently override that setting.
-- ENABLE merges are **first-class substrate**, not a loophole — they still
-  require gate PASS, smoke PASS, no oracle edits, no tip regression beyond the
+- ENABLE merges are **first-class verified improvements**. There is no fixed
+  positive effect-size floor for a latency improvement. A stable
+  sub-1% improvement is eligible; do not impose 1% or 5% as a merge minimum.
+  Use the floor checklist's prospectively fixed paired stability protocol and
+  independent paired confirmation, then apply every existing guardrail.
+  Preserve immutable dispatched contracts when the owner changes policy;
+  register a dated amendment and a new bounded confirmation task for any
+  previously rejected candidate, measuring against the current accepted tip.
+  They require gate PASS, smoke PASS, no oracle edits, no tip regression beyond the
   documented noise threshold, and one explicit rationale. For a measured
   stable-gain ENABLE, the TASK must prospectively define the pairing/noise and
   directional acceptance rule and RESULT must retain the raw samples. For a

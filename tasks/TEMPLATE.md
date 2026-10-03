@@ -32,6 +32,8 @@ ecosystem_candidate_ids: "{{ECOSYSTEM_CANDIDATE_IDS}}" # admitted ids used here,
 win_bar: {{WIN_BAR}}                   # explicit acceptance rule: stable paired
                                        # positive-gain anchor for ENABLE, or a
                                        # numeric/external SLA for major WIN
+                                       # No minimum gain % for ENABLE; require
+                                       # predeclared stability + independent pairs
 headroom_citation: {{HEADROOM}}
 budget_limit: {{BUDGET}}
 gate_module: {{GATE_MODULE}}          # e.g. enginetailor.gate, enginetailor.gate_qwen35

@@ -68,6 +68,28 @@ dispatch or integration permission.
 
 ## Global non-negotiables (every phase)
 
+**Current integration rule (owner amendment, 2026-10-03):** there is no 1%,
+5%, or absolute-millisecond minimum for adopting a performance improvement.
+Any strictly positive improvement that meets its pre-registered paired
+stability rule, independent confirmation and all quality/resource guardrails
+is eligible as `ENABLE`. The optional 5% major-WIN label and historical
+saturation counters do not veto a stable smaller improvement or justify
+parking its measured backlog item. Pending stable-gain opportunities must be
+resolved within budget before claiming the measured frontier is exhausted.
+Record effect sizes at full precision; never round a small gain into a pass.
+
+Default stable-gain protocol: five pre-registered alternating AB/BA pairs
+against the immutable dispatch base, with every pair positive and median gain
+strictly greater than zero; independently repeat five pairs on that same
+source pair in a separate measurement session with the same directional rule.
+Keep the target's existing warmups/repeats and resource isolation. Record all
+samples, order and environmental anomalies. No optional stopping, dropping
+unfavorable blocks or repeating unchanged candidates until a favorable draw.
+A failed or inconclusive confirmation is not admission. An alternative
+noise/confidence protocol may be specified before measurements; it must test
+reproducible positive gain without a fixed minimum effect size. Numerical and
+semantic gates, negative control and declared resource constraints remain fixed.
+
 | # | Rule | Why (Qwen3-4B evidence) |
 |---|---|---|
 | G1 | Never edit oracle / judges (`forward` reference, harness, gate semantics) | Acceptance authority; edited oracle self-passes |

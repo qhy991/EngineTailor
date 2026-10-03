@@ -241,6 +241,21 @@ before any run they affect (design pre-registered in
 slug suffixes: `<slug>-r2`, `<slug>-r3` — one worktree/branch/archive per
 run, zero special tooling; META.md and EXPERIENCE lines carry the suffix.
 
+**A6 (2026-10-03) — stable positive gains have no integration size floor.**
+The owner explicitly removed the M4 campaign's 1% ENABLE threshold: every
+stable positive improvement is to be adopted subject to unchanged correctness,
+semantic review and declared resource guardrails. This applies prospectively
+to new task contracts. Use pre-registered paired measurements and independent
+paired confirmation as defined in the optimization floor; a positive median
+alone is insufficient. There is no fixed minimum percentage or absolute time
+saving. The 5% major-WIN label remains a reporting category, not an integration
+requirement. This supersedes A4's automatic parking by effect size and any
+later 1% task-template default, but does not rewrite historical measurements,
+verdicts or immutable dispatched contracts. Previously threshold-only rejects
+may receive bounded confirmation under the new rule against the current tip;
+they are not automatically wins. Preserve failed draws and prohibit optional
+stopping. Budget limits and unresolved-coverage reporting remain in force.
+
 ## 6. Threats to validity
 
 - **Agent nondeterminism.** Log the worker model/version per run (spawn.sh's

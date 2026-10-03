@@ -352,7 +352,15 @@ python -m enginetailor campaign start <campaign>
    rule**: either a stable paired positive-gain anchor for an engineering
    `ENABLE`, or a numeric/external SLA for a major `WIN`. `≥5%` remains the
    default major-WIN label, not a minimum integration gain. A stable-gain rule
-   must name the pairing/noise criterion and the directional decision; an
+   has **no fixed positive effect-size floor**: do not require 1%, 5%, or a
+   minimum absolute millisecond saving for source integration. Any positive
+   gain that satisfies the prospectively fixed stability protocol and all
+   guardrails is eligible as ENABLE, including sub-1% improvements. Require
+   independent paired confirmation; a positive point estimate alone is not
+   stability. Historical task contracts remain immutable: an owner-approved
+   rule change takes effect through a dated amendment and new bounded tasks,
+   never by relabeling old results or editing an active compiled contract.
+   A stable-gain rule must name the pairing/noise criterion and the directional decision; an
    open-ended “improve” is not a contract. Also pin a **budget** (wall-clock /
    candidate cap; acceptance rule missed within budget → STOP, no auto-respawn)
    and a **headroom citation** (the recoverable share from a calibrated
