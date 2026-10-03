@@ -71,3 +71,16 @@ CPU 检查通过；源码投影精确匹配 **533 个文件**。MLX 的 69 个�
 
 代码组织工作至此结束。以后要宣称某个目标的精度或性能，按该目标原有门禁
 单独验证；无需为了本次重构继续下载模型或反复运行全仓测试。
+
+## 交付闭包收敛：MLX 参考生成（2026-10-03）
+
+M4 的真实问题 gate 原先为了调用 `reference_answer`，经 `local_qa` 导入整套
+`local_experiment`。参考生成现在由
+`enginetailor/models/qwen3/reference_generation.py` 唯一持有；其函数 AST 与迁移前
+一致。研究命令仍导入同一函数，gate 直接使用该模块。新模块加入 whole-file
+保护，普通候选不能修改参考的缓存、生成或停止规则。
+
+M4 target 声明以这个小模块替换 `local_qa.py` 和 `local_experiment.py`。
+研究工具和历史证据继续由 main 持有。这个声明没有重新发布现有 target，
+也没有改变 M4、M1 Pro/W8 或 B300 的硬件资格；新的精确 target 提交仍需
+按交付流程重新验证。与 profiler/未锁定依赖清单的排除相互独立。

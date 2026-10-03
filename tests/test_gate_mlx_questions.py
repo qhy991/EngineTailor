@@ -3,11 +3,70 @@ from __future__ import annotations
 
 from dataclasses import replace
 import json
+from pathlib import Path
+import subprocess
+import sys
 
 import pytest
 
 from enginetailor.models.mlx import gate_questions as gate
 from orchestrate.gate_registry import capability, validate_invocation
+
+
+@pytest.mark.parametrize("steps,eos,expected", [(5, {5}, [4, 5]), (3, {7}, [4, 5, 6]), (1, {7}, [4])])
+def test_reference_generation_keeps_eos_budget_and_cache_contract(steps, eos, expected):
+    import torch
+    from enginetailor.models.qwen3.reference_generation import reference_answer
+
+    class Model:
+        n_layers, n_kv, head_dim = 1, 1, 2
+        device, dtype = "cpu", torch.float32
+
+        def __init__(self):
+            self.calls = []
+            self.cache = None
+
+        def forward(self, ids, cache):
+            assert torch.is_inference_mode_enabled()
+            assert ids.dtype == torch.long
+            if self.cache is None:
+                self.cache = cache
+                assert cache.k[0].shape == (16, 1, 2)
+            else:
+                assert cache is self.cache
+                assert len(ids) == 1
+            self.calls.append((ids.tolist(), cache.len))
+            cache.advance(len(ids))
+            logits = torch.zeros(len(ids), 8)
+            logits[-1, int(ids[-1]) + 1] = 1
+            return logits
+
+    model = Model()
+    assert reference_answer(model, [1, 3], steps, 16, eos) == expected
+    assert model.calls == [([1, 3], 0), *[([token], index + 2) for index, token in enumerate(expected[:-1])]]
+    assert model.cache.len == len(expected) + 1
+
+
+def test_reference_module_import_does_not_load_experiment_tools():
+    # A fresh process detects a transitive import even if another test already
+    # loaded the research tools. Importing this oracle needs no torch or MLX.
+    root = Path(__file__).resolve().parents[1]
+    subprocess.run([sys.executable, "-c", """
+import sys
+from enginetailor.models.qwen3.reference_generation import reference_answer
+assert 'orchestrate.local_qa' not in sys.modules
+assert 'orchestrate.local_experiment' not in sys.modules
+assert 'torch' not in sys.modules
+from orchestrate.change_policy import is_whole_file_protected
+assert is_whole_file_protected('enginetailor/models/qwen3/reference_generation.py')
+"""], cwd=root, check=True)
+
+
+def test_research_entry_reuses_the_protected_reference_function():
+    from enginetailor.models.qwen3.reference_generation import reference_answer
+    from orchestrate import local_qa
+
+    assert local_qa.reference_answer is reference_answer
 
 
 def references(zh_steps=7, en_steps=7):

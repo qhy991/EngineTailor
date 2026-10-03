@@ -30,6 +30,7 @@ WHOLE_FILE_PATTERNS = (
     "environments/requirements-substrate.txt",
     # Relocated readers/state still feed the trusted reference execution.
     "enginetailor/checkpoint.py",
+    "enginetailor/models/qwen3/reference_generation.py",
     "enginetailor/models/qwen35/cache.py",
     "enginetailor/models/qwen35/state_moe.py",
     # MLX workload/snapshot/cache semantics feed the trusted measurement path.

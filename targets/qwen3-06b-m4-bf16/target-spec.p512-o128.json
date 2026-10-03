@@ -39,6 +39,7 @@
     "enginetailor/models/qwen3/__init__.py",
     "enginetailor/models/qwen3/loader.py",
     "enginetailor/models/qwen3/model.py",
+    "enginetailor/models/qwen3/reference_generation.py",
     "enginetailor/models/mlx/__init__.py",
     "enginetailor/models/mlx/contracts.py",
     "enginetailor/models/mlx/variants.py",
@@ -49,9 +50,7 @@
     "enginetailor/models/mlx/gate_questions.py",
     "enginetailor/models/mlx/bench.py",
     "orchestrate/__init__.py",
-    "orchestrate/lock_run.py",
-    "orchestrate/local_qa.py",
-    "orchestrate/local_experiment.py"
+    "orchestrate/lock_run.py"
   ],
   "overlay_files": [
     "environments/requirements-mac.lock",
