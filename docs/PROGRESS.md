@@ -46,11 +46,3 @@ corrupt control convicted,16 frozen original answers unchanged. This observation
 does not alter the separate paired gains above. [Delivery audit](../campaigns/qwen3-m4-bf16-continuation/DELIVERY-FINAL-AUDIT.json)
 and [receipt](../campaigns/qwen3-m4-bf16-continuation/delivery-qualification/758767007f0e-1790999521651027000/receipt.json)
 bind the exact immutable target, raw evidence and qualification note.
-
-
-Local exact target7587670 is now hardware-qualified through its public run.py.
-Unpaired delivered benchmark18.545931ms/token,53.920183tokens/s;220/222,
-corrupt control convicted,16 frozen original answers unchanged. This observation
-does not alter the separate paired gains above. [Delivery audit](../campaigns/qwen3-m4-bf16-continuation/DELIVERY-FINAL-AUDIT.json)
-and [receipt](../campaigns/qwen3-m4-bf16-continuation/delivery-qualification/758767007f0e-1790999521651027000/receipt.json)
-bind the exact immutable target, raw evidence and qualification note.
