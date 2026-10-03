@@ -457,6 +457,18 @@ def cmd_publish_target(args) -> int:
     return 0
 
 
+def cmd_qualify_target(args) -> int:
+    from .target_qualify import qualify
+    import subprocess
+    try:
+        qualify(args.name, repo=REPO, snapshot=Path(args.snapshot).expanduser().resolve(),
+                timeout=args.timeout, review_path=args.semantic_review)
+    except (_target_publish.PublishError, OSError, ValueError, subprocess.SubprocessError) as exc:
+        print(f"target qualification error: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def _validated_evidence_paths(values: list[str] | None) -> list[str]:
     """Resolve evidence to existing, repository-contained files."""
     if not values:
@@ -1124,12 +1136,19 @@ def build_parser() -> argparse.ArgumentParser:
         "--spec",
         default=None,
         help=(
-            "schema-v2 target projection spec; defaults to the previous strict "
+            "schema-v3 target delivery spec; defaults to the previous strict "
             "target branch's target-spec.json"
         ),
     )
     ppb.add_argument("--dry-run", action="store_true")
     ppb.set_defaults(func=cmd_publish_target)
+
+    pqt = sub.add_parser("qualify-target", help="test the exact published target and register its hardware qualification note")
+    pqt.add_argument("--name", required=True)
+    pqt.add_argument("--snapshot", required=True)
+    pqt.add_argument("--timeout", type=int, default=1800, help="per-command wall timeout in seconds")
+    pqt.add_argument("--semantic-review", help="agent review bound to changed inference answer pairs")
+    pqt.set_defaults(func=cmd_qualify_target)
 
     prf = sub.add_parser(
         "record-floor",

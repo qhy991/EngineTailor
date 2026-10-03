@@ -262,3 +262,15 @@ vendor deepening belongs under `vendor/` (`docs/library-source-fusion.md`).
   `gate.py`, `harness.py`, fixtures).
 - Never open worker transcripts.
 - Never claim a WIN without a same-session paired A/B and GATE PASS.
+
+## Target delivery completion
+
+When completing the authorized target publication, follow
+`docs/TARGET-DELIVERY.md` and the Target delivery section of `AGENTS.md`.
+Prepare the schema-3 delivery spec on trusted main, use `publish-target`, then
+`qualify-target` on the exact exported commit through its public `run.py`.
+Default inference must use the accepted implementation; complete real answers
+must be compared to the campaign's frozen originals. Archive logs and the
+hash-bound receipt, verify the qualification note and `hardware_qualified`
+state, and report local versus remote publication accurately. A generated tree,
+structural smoke pass or pending-hardware marker is not completed delivery.

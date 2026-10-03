@@ -192,13 +192,14 @@ refreshes `base` on success.
 
 ## Publish the strict target branch
 
-The first publication requires a schema-v2 projection spec. Every listed path
+Publication requires a schema-v3 delivery spec following
+[TARGET-DELIVERY.md](TARGET-DELIVERY.md). Every listed runtime path
 is a repository-relative regular file; directories and inferred dependency
 walks are deliberately not accepted.
 
 ```json
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "branch": "target/qwen3-4b-b200-pp8k",
   "family": "qwen3",
   "common_runtime_files": [
@@ -212,6 +213,11 @@ walks are deliberately not accepted.
   "generated_source_overrides": []
 }
 ```
+
+This fragment illustrates only the source inventory, not a complete publishable
+spec. Add the selected implementation, gate/control/benchmark commands and the
+mandatory delivery contract from TARGET-DELIVERY.md. The concrete complete
+example on main is `targets/qwen3-06b-m4-bf16/target-spec.p512-o128.json`.
 
 Preview and publish:
 
@@ -227,12 +233,15 @@ python -m enginetailor campaign publish-target \
 The publisher builds a parentless Git tree through a temporary index, emits a
 blob-bound manifest, runs `compileall` and available smoke checks in a detached
 worktree, then conditionally updates the target ref. A later publication may
-reuse the previous branch's spec and named generated overrides.
+reuse the previous schema-3 spec. Runtime source overrides from older targets
+are forbidden; only standard delivery files are generated.
 
 Structural validation is not a substitute for hardware qualification. A new
 publication is explicitly recorded as
-`published_pending_hardware_requalification`; run the declared gate and
-workload benchmark from that exact target commit before deployment.
+`published_pending_hardware_requalification`. Run `qualify-target --name <name>
+--snapshot <weights>` to execute the public entry on the exact hardware, compare
+real answers, preserve evidence and register `hardware_qualified` plus its
+exact-commit qualification note before deployment.
 
 ## Compatibility
 
@@ -240,3 +249,12 @@ Historical campaign state remains lifecycle version 0 and retains its
 main-based behavior. It is readable but is not silently migrated. New
 campaigns use target lifecycle v1 by default; `--lifecycle-policy legacy-main`
 is compatibility-only and should not be used for new optimization work.
+## Target delivery interface
+
+New target publications follow [TARGET-DELIVERY.md](TARGET-DELIVERY.md):
+schema-3 source and delivery contracts, a generated default-selected `run.py`,
+and `qualify-target` to exercise the exact exported commit on hardware and
+register its hash-bound receipt/qualification note. Source inventory fragments
+above describe the source lifecycle; a structural PASS alone is not
+completed user delivery. Existing schema-2 projections must be republished and
+requalified before claiming the new delivery contract.

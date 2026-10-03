@@ -26,6 +26,7 @@ docs/OPTIMIZATION-FLOOR-checklist.md
 docs/PHILOSOPHY.md
 docs/QUALITY-EVAL.md
 docs/SUBSTRATE.md
+docs/TARGET-DELIVERY.md
 docs/TARGET-LIFECYCLE.md
 docs/TASK-CONTRACT.md
 docs/library-source-fusion.md
@@ -106,6 +107,7 @@ orchestrate/campaign/promotion.py
 orchestrate/campaign/state.py
 orchestrate/campaign/supervisor.py
 orchestrate/campaign/target_publish.py
+orchestrate/campaign/target_qualify.py
 orchestrate/campaign/templates/AUDITOR.md
 orchestrate/campaign/templates/MANAGER.md
 orchestrate/campaign/templates/RESULT.schema.md
@@ -126,6 +128,7 @@ orchestrate/lock_run.py
 orchestrate/optimization_intake.py
 orchestrate/reproduce_campaign.py
 orchestrate/spawn.sh
+orchestrate/target_entry.py
 orchestrate/task_contract.py
 orchestrate/verify.sh
 orchestrate/verify_config.py
@@ -265,6 +268,7 @@ tests/test_campaign_lock_run.py
 tests/test_campaign_memory_hook.py
 tests/test_campaign_merge_hardening.py
 tests/test_campaign_multi_gpu.py
+tests/test_campaign_target_delivery.py
 tests/test_campaign_target_environment.py
 tests/test_campaign_target_lifecycle.py
 tests/test_capture_experiment_env.py

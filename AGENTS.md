@@ -136,6 +136,25 @@ experiment and every subsequent optimization round:
 
 ---
 
+## Target delivery — mandatory after final source qualification
+
+Follow [docs/TARGET-DELIVERY.md](docs/TARGET-DELIVERY.md) when creating or updating
+a `target/*` delivery. Agents author a reviewed schema-3 spec and use
+`publish-target`; never hand-edit a target branch or change protected runtime
+bytes during projection. The delivered `run.py` must select the accepted
+implementation by default and provide real inference, environment checks,
+gate/control, benchmark and exact-commit status.
+
+Run `qualify-target --name <campaign> --snapshot <weights>` on the exact target
+hardware through that public entry. Compare all outputs against the frozen
+experiment originals using the real-question protocol above. Only the tool's
+green exact-commit receipt permits `hardware_qualified`; the receipt and raw
+evidence stay on main and qualification notes attach to the immutable target
+commit. Retain licenses, dependency pins, model/hardware/workload scope and
+usable reproduction instructions. No source-only or self-reported PASS counts
+as completed delivery. Publication to a remote remains subject to the user's
+existing authorization.
+
 ## Shared GPU leases
 
 On a host managed by `qhy991-agent-gpu-broker`, every CUDA command, model

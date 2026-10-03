@@ -1,5 +1,5 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "branch": "target/qwen3-06b-m4-bf16-p512-o128",
   "family": "qwen3",
   "selected_variant": "fusion",
@@ -57,10 +57,63 @@
   "overlay_files": [
     "environments/requirements-mac.txt",
     "environments/requirements-mac.lock",
-    "targets/qwen3-06b-m4-bf16/optimization-qa.json"
+    "targets/qwen3-06b-m4-bf16/optimization-qa.json",
+    "LICENSE",
+    "NOTICE"
   ],
   "generated_source_overrides": [],
   "selection_note": "Selected fusion and public comparison only; unselected registry variants do not define this deployment scope. Exact hardware source projection requalification required.",
   "qualified_integration_commit": "f9bc6092bff8cc8ed0192c4042d3785f299fa031",
-  "qualification_archive": "runs/m4-final-qualification"
+  "qualification_archive": "runs/m4-final-qualification",
+  "selection_argument": "--candidate-variant",
+  "delivery": {
+    "schema_version": 1,
+    "python": "3.14",
+    "requirements": "environments/requirements-mac.lock",
+    "tools": [
+      "orchestrate/target_mlx.py"
+    ],
+    "commands": {
+      "check": [
+        "{python}",
+        "-m",
+        "orchestrate.target_mlx",
+        "check"
+      ],
+      "infer": [
+        "{python}",
+        "-m",
+        "orchestrate.target_mlx",
+        "infer"
+      ]
+    },
+    "resource": {
+      "kind": "lock",
+      "lock": "~/.cache/enginetailor/metal-measure.lock"
+    },
+    "hardware": {
+      "device_name": "Apple M4",
+      "memory_bytes": 17179869184
+    },
+    "checkpoint": {
+      "repo_id": "Qwen/Qwen3-0.6B",
+      "manifest_sha256": "1db0473c3ee3b7b4bf53e6c7cdd836b3ff1053125ad4c7d9172dda562d0d495f"
+    },
+    "generation": {
+      "sampling": "greedy",
+      "thinking": false,
+      "max_new_tokens": 160,
+      "max_context": 2048,
+      "stop": "checkpoint EOS or token budget"
+    },
+    "semantic_reference": "campaigns/qwen3-m4-bf16-opt/original-output",
+    "semantic_receipt_sha256": "78942dbc2d75ff25ab1f90bd294f452c96b79fce8098a174625dee971107f7b3",
+    "validators": {
+      "check": "CHECK_JSON ",
+      "gate": "GATE PASS",
+      "control": "CONTROL PASS",
+      "bench": "BENCHMARK_JSON "
+    },
+    "example_prompt": "哈利·波特在哪所学校上学？"
+  }
 }

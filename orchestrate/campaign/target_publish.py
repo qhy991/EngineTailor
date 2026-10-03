@@ -13,6 +13,8 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -114,8 +116,8 @@ def _load_spec(
                     f"not {target[key]!r}"
                 )
 
-    if int(spec.get("schema_version", 0)) != 2:
-        raise PublishError("strict target projection requires target-spec schema_version 2")
+    if int(spec.get("schema_version", 0)) != 3:
+        raise PublishError("new publications require target-spec schema_version 3 and the delivery contract; see docs/TARGET-DELIVERY.md")
     if spec.get("branch") != state.target_branch:
         raise PublishError(
             f"target spec branch {spec.get('branch')!r} != {state.target_branch!r}"
@@ -127,6 +129,12 @@ def _load_spec(
         spec[key] = [_safe_path(item) for item in values]
     if not spec["common_runtime_files"]:
         raise PublishError("target spec has no common runtime closure")
+    if set(spec["generated_source_overrides"]) - {"README.md", "TARGET.md", "AGENTS.md", "target-spec.json", "target-manifest.json", "run.py"}:
+        raise PublishError("delivery publication cannot carry runtime source overrides from an older target")
+    _validate_delivery(spec)
+    # Runtime bytes remain pinned to the promoted source. Delivery tooling has
+    # its own reviewed main pin; adding a launcher never rewrites the oracle.
+    spec["delivery_source_commit"] = lifecycle.resolve_commit(repo, "main")
     target = state.target_identity
     spec.update(
         {
@@ -142,10 +150,7 @@ def _load_spec(
             "source_repository": repo.name,
             "base_commit": state.promotion.get("base_commit", ""),
             "previous_projection_commit": previous,
-            "qualification": (
-                "promoted_source_qualified; strict projection requires exact "
-                "hardware requalification"
-            ),
+            "qualification": "source qualified; exact-target hardware status is recorded in qualification notes",
         }
     )
     spec.setdefault("tree_policy", {})
@@ -159,6 +164,60 @@ def _load_spec(
         }
     )
     return spec, previous
+
+
+def _validate_delivery(spec: dict[str, Any]) -> None:
+    delivery = spec.get("delivery")
+    required = {"schema_version", "python", "requirements", "tools", "commands", "resource",
+                "hardware", "checkpoint", "generation", "semantic_reference", "semantic_receipt_sha256", "validators", "example_prompt"}
+    if not isinstance(delivery, dict) or set(delivery) != required or delivery.get("schema_version") != 1:
+        raise PublishError("delivery must provide the exact documented schema-version-1 contract")
+    if not spec.get("selected_variant") or not spec.get("selection_argument"):
+        raise PublishError("target must pin selected_variant and selection_argument")
+    if not isinstance(delivery["python"], str) or not re.fullmatch(r"3\.\d+", delivery["python"]):
+        raise PublishError("delivery.python must pin Python major.minor")
+    if not isinstance(delivery["example_prompt"], str) or not delivery["example_prompt"].strip():
+        raise PublishError("delivery requires a meaningful example prompt")
+    closure = set(spec["common_runtime_files"] + spec["overlay_files"])
+    if "LICENSE" not in closure:
+        raise PublishError("target delivery must retain the repository LICENSE")
+    if _safe_path(delivery["requirements"]) not in closure:
+        raise PublishError("dependency lock must be included in the target closure")
+    if not isinstance(delivery["tools"], list) or not delivery["tools"]:
+        raise PublishError("delivery requires reviewed adapter tools")
+    for item in delivery["tools"]:
+        if not _safe_path(item).startswith("orchestrate/") or item in closure:
+            raise PublishError("delivery tools must be distinct orchestrate files, never runtime overrides")
+    if set(delivery["commands"]) != {"check", "infer"}:
+        raise PublishError("delivery requires check and infer argv commands")
+    for argv in delivery["commands"].values():
+        if not isinstance(argv, list) or not argv or argv[0] != "{python}" or not all(isinstance(x, str) and x for x in argv):
+            raise PublishError("delivery commands must be nonempty argv arrays starting with {python}")
+    for key in ("gate_command", "control_command", "benchmark_command"):
+        argv = shlex.split(spec.get(key, ""))
+        selector = spec["selection_argument"]
+        values = [x.split("=", 1)[1] for x in argv if x.startswith(selector + "=")]
+        values += [argv[i + 1] for i, x in enumerate(argv[:-1]) if x == selector]
+        if not argv or argv[0] not in {"python", "python3", "{python}"} or values != [spec["selected_variant"]]:
+            raise PublishError(f"{key} must explicitly select the single qualified implementation")
+    resource = delivery["resource"]
+    if resource.get("kind") == "lock":
+        if not resource.get("lock") or not Path(resource["lock"]).expanduser().is_absolute():
+            raise PublishError("lock resource requires an absolute or home-relative lock path")
+        if "orchestrate/lock_run.py" not in closure:
+            raise PublishError("lock resource helper missing from closure")
+    elif resource.get("kind") == "broker":
+        if "orchestrate/campaign/broker.py" not in delivery["tools"] or any(type(resource.get(k)) is not int or resource[k] <= 0 for k in ("queue_timeout", "run_timeout")):
+            raise PublishError("broker resource requires its helper and bounded timeouts")
+    else:
+        raise PublishError("unmanaged target accelerator use is forbidden")
+    if set(delivery["validators"]) != {"gate", "control", "bench", "check"}:
+        raise PublishError("declare validators for every hardware qualification command")
+    if any(not isinstance(v, str) or not v.strip() for v in delivery["validators"].values()):
+        raise PublishError("success validators cannot be empty")
+    _safe_path(delivery["semantic_reference"])
+    if not isinstance(delivery["semantic_receipt_sha256"], str) or len(delivery["semantic_receipt_sha256"]) != 64:
+        raise PublishError("pin the experiment-owned original-output receipt SHA256")
 
 
 def _tree_blob(repo: Path, ref: str, path: str) -> tuple[str, str]:
@@ -222,6 +281,63 @@ This orphan-root checkout contains only the manifest-bound runtime closure and
 target overlays. Global task history, campaign events, and unrelated model or
 hardware paths remain on main. Re-run the declared gate and workload benchmark
 on the exact hardware before deployment.
+
+## Prepare
+
+Use Python {spec['delivery']['python']} and install the pinned dependencies in an
+isolated environment:
+
+```bash
+python{spec['delivery']['python']} -m venv .venv
+.venv/bin/python -m pip install -r {spec['delivery']['requirements']}
+export ENGINETAILOR_MODEL_DIR=/absolute/path/to/the/pinned/local/snapshot
+```
+
+Weights are supplied separately and stay offline. Model revision, checkpoint
+hashes, hardware, generation settings and implementation are pinned in
+`target-spec.json`. The selected implementation is **{spec['selected_variant']}**;
+the entry supplies it automatically and accepts no variant override.
+
+## Use
+
+```bash
+.venv/bin/python run.py check
+.venv/bin/python run.py infer --prompt {shlex.quote(spec['delivery']['example_prompt'])}
+.venv/bin/python run.py gate
+.venv/bin/python run.py control
+.venv/bin/python run.py bench
+.venv/bin/python run.py status
+```
+
+`--snapshot /path/to/weights` can replace the environment variable. Inference
+also accepts `--questions suite.json --output /path/outside/source/answers.json`.
+Outputs are complete answers under the fixed generation policy; benchmark
+numbers describe the declared workload and do not qualify arbitrary prompts.
+Hardware work uses the declared lock or GPU broker. Keep the lock shared with
+other experiments on that device. No agent, tmux service, or HTTP server is
+needed to use this target.
+
+`run.py` is the supported delivery interface. Internal registries may retain
+other names for reference-code integrity; those names are outside this target's
+support contract. Source files are checked against the manifest before use.
+
+## Qualification and provenance
+
+Runtime source: `{spec['source_commit']}`.
+Delivery tooling source: `{spec['delivery_source_commit']}`.
+Hardware qualification binds the exact target commit in a Git note rather than
+changing the commit that was tested. After fetching the target, fetch its notes:
+
+```bash
+git fetch origin refs/notes/enginetailor-target-qualification:refs/notes/enginetailor-target-qualification
+python run.py status
+```
+
+Absent notes mean **unverified here**, not a PASS. Raw tests, original answers,
+semantic review and the hashed qualification receipt stay in the main repository.
+A changed runtime, launcher, dependency lock or target spec requires publication
+and qualification of a new target commit. Start new optimization campaigns from
+the reviewed substrate or trusted main lifecycle; do not develop on this branch.
 """
     target_md = f"""# Canonical strict target: {state.target_branch}
 
@@ -240,6 +356,7 @@ is bound by `target-spec.json` and `target-manifest.json`.
         "README.md": readme.encode(),
         "TARGET.md": target_md.encode(),
         "target-spec.json": _canonical_json(spec),
+        "AGENTS.md": b"# Published EngineTailor target\n\nThis is an immutable, manifest-bound delivery snapshot. Do not optimize or\nedit source on this target branch. Start/resume work through the main\nrepository's AGENTS.md and docs/TARGET-DELIVERY.md lifecycle.\n\nUse run.py as the supported interface; it binds the qualified implementation.\nInternal registry names do not extend support. Never alter an oracle, fixture,\nmanifest or qualification record to make a check pass. Changed bytes require\na new publication and exact-target qualification from trusted main tooling.\n\nRun python run.py --help for inference, checks and benchmark usage. Hardware\nqualification is attached to the exact Git commit in qualification notes;\nmissing notes mean unverified here. Raw evidence and original answers stay\nin the main repository.\n",
     }
 
 
@@ -262,7 +379,7 @@ def _build_commit(
             mode, blob = _tree_blob(repo, source, path)
             entries[path] = (mode, blob, role)
 
-    standard_generated = {"README.md", "TARGET.md", "target-spec.json", "target-manifest.json"}
+    standard_generated = {"README.md", "TARGET.md", "AGENTS.md", "target-spec.json", "target-manifest.json", "run.py"}
     for path in spec["generated_source_overrides"]:
         if path in standard_generated:
             continue
@@ -275,6 +392,16 @@ def _build_commit(
         mode, blob = _tree_blob(repo, previous, path)
         entries[path] = (mode, blob, "generated-target-file")
 
+    tools_source = spec["delivery_source_commit"]
+    for path in spec["delivery"]["tools"]:
+        if path in entries or path in standard_generated:
+            raise PublishError(f"delivery tool collides with target source: {path}")
+        mode, blob = _tree_blob(repo, tools_source, path)
+        entries[path] = (mode, blob, "delivery-tool")
+    if "run.py" in entries:
+        raise PublishError("run.py is owned by the reviewed delivery generator")
+    entries["run.py"] = (*_tree_blob(repo, tools_source, "orchestrate/target_entry.py"), "delivery-entry")
+
     for path, data in _generated_docs(state, spec).items():
         entries[path] = ("100644", _hash_blob(repo, data), "generated-target-file")
 
@@ -286,6 +413,7 @@ def _build_commit(
         "schema_version": 1,
         "branch": state.target_branch,
         "source_commit": source,
+        "delivery_source_commit": tools_source,
         "files": manifest_entries,
         "file_count": len(manifest_entries),
         "inventory_sha256": hashlib.sha256(
@@ -342,6 +470,10 @@ def _structural_validate(repo: Path, commit: str) -> None:
                     "strict target compileall failed: "
                     + (compile_result.stderr or compile_result.stdout)[-400:]
                 )
+            for action in ("--help", "verify-source"):
+                result = subprocess.run([sys.executable, "run.py", action], cwd=checkout, capture_output=True, text=True)
+                if result.returncode:
+                    raise PublishError(f"target entry {action} failed: {(result.stderr or result.stdout)[-400:]}")
             if (checkout / "enginetailor" / "smoke.py").is_file():
                 smoke = subprocess.run(
                     [sys.executable, "-m", "enginetailor.smoke"],
@@ -412,6 +544,7 @@ def publish(
                 "target_file_count": len(manifest_entries) + 1,
             }
         )
+        state.promotion.pop("hardware_qualification", None)
         _state.save(state)
         return {
             "branch": state.target_branch,

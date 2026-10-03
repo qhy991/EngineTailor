@@ -254,6 +254,25 @@ original answers before source edits and require review in every task. Follow
 and [the target lifecycle](docs/TARGET-LIFECYCLE.md). On broker-managed GPU hosts,
 configure and use the required [`gpu-run` leases](AGENTS.md#shared-gpu-leases).
 
+## Use a completed target
+
+Each qualified `target/<target-id>` branch is an independently usable source
+snapshot with a generated README, dependency lock and `run.py`. After following
+its environment and local-weight preparation:
+
+```bash
+python run.py check --snapshot /absolute/path/to/pinned/weights
+python run.py infer --snapshot /absolute/path/to/pinned/weights --prompt '哈利·波特在哪所学校上学？'
+python run.py bench --snapshot /absolute/path/to/pinned/weights
+python run.py status
+```
+
+The entry selects the accepted implementation automatically. Its exact-commit
+hardware qualification lives in a Git note and a hashed evidence receipt on
+main; fetch qualification notes as described by the target README. Missing
+notes report `unverified_here`. Agents create and qualify these deliverables
+using the mandatory [target delivery contract](docs/TARGET-DELIVERY.md).
+
 ## Explore the minimal substrate without weights
 
 The generated `base` branch contains one complete worked Llama path, its

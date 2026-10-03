@@ -511,7 +511,19 @@ Promotion applies only the qualified delta after the campaign's pinned
 substrate commit to `main`, smoke-checks it, and refreshes `base`. Publication
 then creates an atomically updated orphan `target/<target-id>` tree containing
 only manifest-listed source. The target ref remains explicitly pending exact
-hardware requalification after structural validation. See the canonical
+hardware requalification after structural validation. New publications require
+the schema-3 [target delivery contract](../../docs/TARGET-DELIVERY.md), which
+generates a default-selected inference interface and complete usage guide.
+Finish delivery using:
+
+```bash
+python -m orchestrate.campaign.cli qualify-target \
+  --name <campaign> --snapshot /absolute/path/to/pinned/weights
+```
+
+This executes the exact target's public entry, preserves evidence on main,
+registers a qualification note without changing tested source, and updates
+`publication_status` to `hardware_qualified` only on PASS. See the canonical
 [target lifecycle](../../docs/TARGET-LIFECYCLE.md) for the projection spec and
 recovery invariants.
 

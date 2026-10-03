@@ -606,6 +606,14 @@ def test_strict_target_publication_is_orphan_and_manifest_bounded(tmp_path: Path
     (repo / "enginetailor" / "__init__.py").write_text("")
     (repo / "enginetailor" / "smoke.py").write_text("print('SMOKE PASS')\n")
     (repo / "target_impl.py").write_text("TARGET = 1\n")
+    (repo / "orchestrate").mkdir()
+    (repo / "orchestrate/__init__.py").write_text("")
+    (repo / "orchestrate/fake_delivery.py").write_text("print('CHECK PASS')\n")
+    root = Path(__file__).resolve().parents[1]
+    for name in ("target_entry.py", "lock_run.py"):
+        shutil.copyfile(root / "orchestrate" / name, repo / "orchestrate" / name)
+    (repo / "requirements.lock").write_text("")
+    (repo / "LICENSE").write_text("Test fixture license\n")
     _git(repo, "add", ".")
     _git(repo, "commit", "-qm", "promoted target")
     source = _git(repo, "rev-parse", "HEAD")
@@ -637,14 +645,30 @@ def test_strict_target_publication_is_orphan_and_manifest_bounded(tmp_path: Path
     spec_path.write_text(
         json.dumps(
             {
-                "schema_version": 2,
+                "schema_version": 3,
                 "branch": st.target_branch,
+                "selected_variant": "fusion",
+                "selection_argument": "--candidate-variant",
+                "gate_command": "python target_impl.py --candidate-variant=fusion",
+                "control_command": "python target_impl.py --candidate-variant=fusion --negative-control",
+                "benchmark_command": "python target_impl.py --candidate-variant=fusion",
+                "delivery": {
+                    "schema_version": 1, "python": "3.14", "requirements": "requirements.lock",
+                    "tools": ["orchestrate/fake_delivery.py"],
+                    "commands": {"check": ["{python}", "-m", "orchestrate.fake_delivery"], "infer": ["{python}", "-m", "orchestrate.fake_delivery"]},
+                    "resource": {"kind": "lock", "lock": str(tmp_path / "device.lock")},
+                    "hardware": {}, "checkpoint": {}, "generation": {}, "semantic_reference": "campaigns/demo/original-output",
+                    "semantic_receipt_sha256": "a" * 64,
+                    "validators": {"check": "CHECK PASS", "gate": "GATE PASS", "control": "CONTROL PASS", "bench": "BENCHMARK_JSON "},
+                    "example_prompt": "What is two plus two?",
+                },
                 "common_runtime_files": [
                     "enginetailor/__init__.py",
                     "enginetailor/smoke.py",
                     "shared.py",
+                    "orchestrate/__init__.py", "orchestrate/lock_run.py", "requirements.lock",
                 ],
-                "overlay_files": ["target_impl.py"],
+                "overlay_files": ["target_impl.py", "LICENSE"],
                 "generated_source_overrides": [
                     "README.md",
                     "TARGET.md",
@@ -680,4 +704,6 @@ def test_strict_target_publication_is_orphan_and_manifest_bounded(tmp_path: Path
     assert "target-manifest.json" in files
     projected = json.loads(_git(repo, "show", f"{target_commit}:target-spec.json"))
     assert projected["source_commit"] == source
-    assert "requalification" in projected["qualification"]
+    assert "qualification notes" in projected["qualification"]
+    assert "run.py" in files
+    assert projected["delivery_source_commit"] == source
