@@ -62,9 +62,9 @@
     "NOTICE"
   ],
   "generated_source_overrides": [],
-  "selection_note": "Selected fusion and public comparison only; unselected registry variants do not define this deployment scope. Exact hardware source projection requalification required.",
-  "qualified_integration_commit": "f9bc6092bff8cc8ed0192c4042d3785f299fa031",
-  "qualification_archive": "runs/m4-final-qualification",
+  "selection_note": "Selected qualified BF16 fusion and original public comparison only; complete owned decoder-block compilation with native growth/prefill fallback. Scope and dependency pins unchanged. Exact exported-commit public-interface hardware qualification remains required.",
+  "qualified_integration_commit": "16955ccf8b48f6eeff9d23e691f83f01e8ea2209",
+  "qualification_archive": "runs/m4-continuation-final-qualification",
   "selection_argument": "--candidate-variant",
   "delivery": {
     "schema_version": 1,
@@ -106,14 +106,14 @@
       "max_context": 2048,
       "stop": "checkpoint EOS or token budget"
     },
-    "semantic_reference": "campaigns/qwen3-m4-bf16-opt/original-output",
-    "semantic_receipt_sha256": "78942dbc2d75ff25ab1f90bd294f452c96b79fce8098a174625dee971107f7b3",
+    "semantic_reference": "campaigns/qwen3-m4-bf16-continuation/original-output",
+    "semantic_receipt_sha256": "9986d9f2dde97ee74adf4127e4de7479ffe5709e455afd2fa98ce19eff5f000b",
     "validators": {
       "check": "CHECK_JSON ",
       "gate": "GATE PASS",
       "control": "CONTROL PASS",
       "bench": "BENCHMARK_JSON "
     },
-    "example_prompt": "哈利·波特在哪所学校上学？"
+    "example_prompt": "\u54c8\u5229\u00b7\u6ce2\u7279\u5728\u54ea\u6240\u5b66\u6821\u4e0a\u5b66\uff1f"
   }
 }
