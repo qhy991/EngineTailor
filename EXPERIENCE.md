@@ -24,3 +24,5 @@ Consult [recipes](recipes/INDEX.md) before proposing a repeated mechanism.
 - 2026-10-02T18:38:03Z campaign-merge **m4-bf16-head-gemv** [STOP] gate=PASS synchronized_decode_ms_per_token 16.684985889775465->16.772311354307163 — Bounded BF16 tied-head consumer trial stopped at the permitted first filter; accepted compiled norm/RoPE runtime retained and final gate/control/original-output
 
 - 2026-10-03T01:33:54Z campaign-merge **m4-decoder-block-compile** [ENABLE] gate=PASS synchronized_decode_ms_per_token 19.16927033858869->18.722515417341743 — Complete explicit-state block enables a 2.095172 percent median paired synchronized decode gain; all five pairs positive, gate 220/222 unchanged and all sixteen
+
+- 2026-10-03T02:13:05Z campaign-merge **m4-full-decode-step-compile** [STOP] gate=PASS synchronized_decode_ms_per_token 18.9280597087203->18.660707346426772 — STOP; whole-step immutable-weight closure median paired gain 0.913431 percent, 5/5 positive; final numerical and frozen-original review green.
