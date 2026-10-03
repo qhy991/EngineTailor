@@ -16,6 +16,12 @@ CUDA13.3. Prepare compatible vendor packages and expose the CUDA tools in PATH.
 Workers do not upgrade packages. The launcher may provision a fresh uv
 environment, or you can select an already prepared interpreter.
 
+The file pins direct requirements, including SGLang's measured
+`flash-attn-4==4.0.0b15` prerequisite. Automatic preparation resolves and installs
+their transitive dependencies; it is not a complete transitive package lock.
+Hardware qualification records the resulting environment. An explicitly supplied
+`ENGINETAILOR_PYTHON` is checked without reprovisioning it.
+
 Set `ENGINETAILOR_PYTHON`, `ENGINETAILOR_GPU_RUN`,
 `ENGINETAILOR_BROKER_SOCKET` and `ENGINETAILOR_BROKER_OWNER` for that host.
 Codex must be authenticated and support the selected agent model/effort.

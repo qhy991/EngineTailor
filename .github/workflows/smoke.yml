@@ -21,11 +21,13 @@ jobs:
       - name: Install CPU torch + deps
         run: |
           pip install torch --index-url https://download.pytorch.org/whl/cpu
-          pip install safetensors tokenizers fastapi uvicorn packaging pytest numpy cryptography
+          pip install safetensors tokenizers fastapi uvicorn packaging pytest numpy cryptography uv
       - name: CPU smoke gate
         run: python -m enginetailor.smoke
       - name: Reference generation and real-question gate contracts
         run: python -m pytest -q tests/test_gate_mlx_questions.py tests/test_local_qa.py
+      - name: Portable environment bootstrap contracts
+        run: python -m pytest -q tests/test_experiment_target.py
       - name: Release hygiene (scrub, licences, module layout)
         run: |
           python -m unittest tests.test_release_is_scrubbed -v
