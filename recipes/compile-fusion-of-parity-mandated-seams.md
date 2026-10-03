@@ -10,7 +10,7 @@ effect:      1748 -> 1071 non-view graph primitives per decode token (-677, -38.
 evidence:    GATE PASS with the anchor UNMOVED — teacher-forced 126/128 = 98.438%, sequential B=4 63/64 = 98.438%, split-prefill 2/2, Paris — negative control convicted 0/128 and 0/64; independent supervisor verify ALL GREEN; merged e718f0f, record 5488c48
 source:      runs/mlx-compile-parity-seams, runs/mlx-compile-seams-default, runs/mlx-compile-seams-extend
 date:        2026-07-25
-transfer:    Qwen3-0.6B / Apple M4 / BF16 / synchronized B1 P512 O128 (2026-10-02), runs/m4-compile-parity-seams: 5/5 positive alternating paired blocks, median paired gain 5.211628%; median arm medians 17.588073 -> 16.772755 ms/token (headline median-gain block 17.588073 -> 16.671448); real-question gate 220/222 unchanged, control 0/222 convicted, 16/16 frozen answers identical, supervisor ALL GREEN and campaign integration f9bc609; +99.18 MiB measured peak; no asynchronous product-path claim | same target, runs/m4-attention-consumer-compile: wider pure prefix/input-norm-prefix/mask-free-tail composition DID_NOT_HOLD the predeclared1% median anchor (-0.610710,+0.880049,+0.622836%;1/5,5/5,5/5 positive); restored final source independently green with16 identical pairs, prototype source not admitted; dynamic boolean-mask shapeless capture unsupported
+transfer:    Qwen3-0.6B / Apple M4 / BF16 / synchronized B1 P512 O128 (2026-10-02), runs/m4-compile-parity-seams: 5/5 positive alternating paired blocks, median paired gain 5.211628%; median arm medians 17.588073 -> 16.772755 ms/token (headline median-gain block 17.588073 -> 16.671448); real-question gate 220/222 unchanged, control 0/222 convicted, 16/16 frozen answers identical, supervisor ALL GREEN and campaign integration f9bc609; +99.18 MiB measured peak; no asynchronous product-path claim | same target, runs/m4-attention-consumer-compile: wider pure prefix/input-norm-prefix/mask-free-tail composition DID_NOT_HOLD the predeclared1% median anchor (-0.610710,+0.880049,+0.622836%;1/5,5/5,5/5 positive); restored final source independently green with16 identical pairs, prototype source not admitted; dynamic boolean-mask shapeless capture unsupported | same target (2026-10-03), runs/m4-decoder-block-compile: complete explicit-state decoder block HELD, 5/5 positive alternating pairs median2.095172%; arm medians19.169270->18.722515ms/token;220/222 and16 identical answers, independent ALL GREEN/integration16955ccf;276 boundary cases and6216 real layer states exact; native capacity buckets with array offsets, peak+48bytes; full decode-step scope remains separate
 model-scope: dense-transformer, gqa
 preconditions: a cross-backend parity seam replaced a fused vendor kernel with an explicit elementwise chain; the decode step is dispatch-bound (measure per-kernel dispatch cost and the elementwise share FIRST); the framework has a graph compiler that preserves the op order it is given; the seam runs on fixed shapes at decode
 failure-modes: reverting to the native fused kernel instead of compiling the explicit chain (re-breaks the parity the seam exists to protect); reordering a cast to enable a fusion; assuming every surviving elementwise op is fusable, OR treating a measured barrier as impassable (one CSE barrier here was later defeated); compiling across a shape that changes per step, which thrashes recompilation; claiming e2e proportional to the launch-count cut
@@ -59,6 +59,17 @@ bytes floor went from 42.9% to **50.3%** of it — after one pass, bytes became 
 majority term and the lever class changed.
 
 ## Where it saturates — measure, do not extrapolate
+
+M4 stateful boundary transfer (2026-10-03), `runs/m4-decoder-block-compile`:
+one pure function from input norm through final residual, including explicit
+full KV outputs and array-valued moving index, passes the prospective E2E rule
+at2.095172% median paired gain (all five positive). Native capacity-specialized
+masking reuses traces while offsets change; native growth and Python state
+publication remain outside.276 boundary/fallback cases and6,216 real state
+comparisons are byte-exact. This broader stateful consumer succeeds where the
+earlier narrower prefix/tail failed; their negatives describe those boundaries,
+not all compiler scope. Isolated retained-cache gains were only filters. Full
+decode-step compilation still needs its own measured source-bound trial.
 
 M4 transfer follow-up (2026-10-02), `runs/m4-attention-consumer-compile`:
 larger pure attention prefix, input-norm plus prefix, and that prefix plus a

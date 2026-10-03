@@ -12,3 +12,18 @@ bash scripts/bench_progress.sh --enginetailor-only --note <task-slug>
 Use the required exclusive GPU lease on managed hosts. New records go to
 `docs/progress.jsonl`; the board generator renders them here. A Mac/CPU substrate
 check is structural validation and cannot populate a CUDA performance board.
+
+## Apple M4 BF16 synchronized decode
+
+This is a separately qualified Metal workload, not a CPU substrate or a CUDA
+board entry. Qwen3-0.6B revisionc1899de, official BF16, M4/16GiB,
+B1/P512/O128/context2048, greedy nonthinking,127 synchronized post-prefill calls,
+two warmups/five repeats. No comparable same-host SGLang/vLLM anchor is asserted.
+
+| Date / source | Baseline -> candidate ms/token (median arm medians) | Median paired gain | Quality / evidence |
+|---|---:|---:|---|
+| 2026-10-03 complete decoder block, campaign16955ccf | 19.169270 ->18.722515 | 2.095172%,5/5 positive alternating AB/BA blocks | Independent ALL GREEN;220/222, control0/222,16 original answers identical. [RESULT](../runs/m4-decoder-block-compile/RESULT.md), [manager recomputation](../campaigns/qwen3-m4-bf16-continuation/bootstrap/block-manager-audit.json). Campaign integration; final target delivery pending. |
+
+Absolute medians belong to this paired session; startup and previous-day
+observations are not a cross-session speed comparison. This incremental gain
+is distinct from the inherited6.126347% prior public-to-final qualification.
