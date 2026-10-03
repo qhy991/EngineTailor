@@ -19,3 +19,17 @@ semantic records. See `campaigns/qwen3-m4-bf16-opt/SATURATION-AUDIT.md` and
 `FINAL-SCOREBOARD.md`. This proposes measured frontier closure; it does not
 claim an absolute roofline or external-engine parity. Cell remains OPEN until
 the owner confirms the status change.
+
+
+2026-10-03 continuation owner decision pending: renewed finite-frontier closure
+proposal after mandatory local/block/full-step graph and common-method coverage,
+including OWNER-STABLE-GAIN's reopened sub1% candidates. Sole new source is the
+independently accepted decoder block16955ccf; final exact-tip read-only archive
+and manager audit confirm incremental2.312994092%/5positive and separate fresh
+public cumulative15.220115089%/5positive,220/222 and16 unchanged original answers.
+Full-step confirmation4/5positive and attention prefix/tail0/5 each fail the new
+stability rule; every raw draw retained.11 directions/101 memory entries closed,
+no unresolved measured applicable consumer, no hardware-ceiling claim. See
+campaigns/qwen3-m4-bf16-continuation/FRONTIER-AUDIT.md and SCOREBOARD.md.
+The cell remains OPEN until owner confirmation; canonical campaign terminal
+and hardware-qualified delivery are separate from this owner ledger decision.

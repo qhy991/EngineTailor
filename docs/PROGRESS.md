@@ -27,3 +27,14 @@ two warmups/five repeats. No comparable same-host SGLang/vLLM anchor is asserted
 Absolute medians belong to this paired session; startup and previous-day
 observations are not a cross-session speed comparison. This incremental gain
 is distinct from the inherited6.126347% prior public-to-final qualification.
+
+
+2026-10-03 exact final-source confirmation16955ccf: incremental seed-fusion to
+final-fusion median paired gain2.312994092%, all5 positive; separate original
+public to final15.220115089%, all5 positive. No percentage composition or
+cross-session ratio. [Final RESULT](../runs/m4-continuation-final-qualification/RESULT.md)
+and [manager audit](../campaigns/qwen3-m4-bf16-continuation/after-qualification/paired-manager-audit.json)
+retain both cohorts, all raw draws/source hashes,220/222, control0/222 and16
+complete identical frozen answers. Exported-interface qualification remains
+required separately. Current source selection is complete decoder-block MLX
+compilation, with native growth/prefill and unsupported-regime fallback.
