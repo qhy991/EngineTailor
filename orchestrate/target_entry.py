@@ -49,7 +49,7 @@ def command(spec, action, python):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Run this exact qualified target; model, precision and implementation are pinned.")
-    parser.add_argument("action", choices=("check", "infer", "gate", "control", "bench", "status", "verify-source"))
+    parser.add_argument("action", choices=("prepare", "check", "infer", "gate", "control", "bench", "status", "verify-source"))
     parser.add_argument("--snapshot", type=Path, help="complete local pinned weights; never downloaded")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--prompt", help="one real question")
@@ -69,10 +69,23 @@ def main(argv=None):
         print(note.stdout if note.returncode == 0 else json.dumps({"status": "unverified_here", "target_commit": head.stdout.strip(),
               "instruction": "Fetch qualification notes or run the main repository's qualify-target command."}), end="\n")
         return 0
+    if args.action == "prepare":
+        if args.prompt or args.questions or args.output:
+            parser.error("prompt/questions/output are only valid for infer")
+        if "prepare" not in spec["delivery"]["commands"]:
+            parser.error("this target needs no native preparation")
+        env = dict(os.environ, CUDA_VISIBLE_DEVICES="-1", PYTHONNOUSERSITE="1",
+                   ENGINETAILOR_TARGET_SPEC=str(root / "target-spec.json"))
+        env.pop("PYTHONPATH", None)
+        result = subprocess.run(command(spec, "prepare", sys.executable), cwd=root, env=env)
+        verify(root)
+        return result.returncode
     if args.action == "infer" and not (args.prompt or args.questions):
         parser.error("infer requires --prompt or --questions")
     if args.action != "infer" and (args.prompt or args.questions or args.output):
         parser.error("prompt/questions/output are only valid for infer")
+    if args.output and args.output.expanduser().resolve().is_relative_to(root):
+        parser.error("write answer records outside the immutable target source")
     env = dict(os.environ, HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", PYTHONNOUSERSITE="1")
     env.pop("PYTHONPATH", None)
     env["ENGINETAILOR_TARGET_SPEC"] = str(root / "target-spec.json")

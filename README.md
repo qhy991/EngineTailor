@@ -72,6 +72,7 @@ select a model or hardware backend by inspecting the host.
 |---|---|---|---|
 | [Mac example](targets/qwen3-06b-m4-bf16/optimization-v2.json) | `mlx_qwen3` | One worker and a Metal measurement lock | Local M4 preflight tested |
 | [NVIDIA template](docs/reproduction/qwen3-cuda.example.json) | `cuda_qwen3` | Existing `gpu-run` broker; admitted physical device | Launch contracts tested; fill host facts and qualify on NVIDIA |
+| [Qwen3-4B B300 preset](targets/qwen3-4b-b300m3-b1-bf16-pp4k8k-tg128/experiment.json) | `cuda_qwen3` | One worker, bounded broker stages | Exact prepared target; see [launch, continuation and delivery](docs/reproduction/QWEN3-B300.md) |
 | Another architecture/model | A reviewed module in `orchestrate/experiment_adapters/` | Explicit resource admission | Requires its reference, gate and semantic execution adaptation |
 
 Runtime support remains explicit. A launch adapter is a preparation boundary,

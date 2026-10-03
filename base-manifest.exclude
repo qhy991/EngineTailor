@@ -46,6 +46,7 @@ orchestrate/export_engine.py
 # Launch orchestration is shared; concrete model/hardware adapters are not.
 orchestrate/experiment_adapters/ :(exclude)orchestrate/experiment_adapters/__init__.py
 orchestrate/target_mlx.py
+orchestrate/target_qwen3.py
 orchestrate/local_experiment.py
 orchestrate/local_qa.py
 orchestrate/semantic_compare.py

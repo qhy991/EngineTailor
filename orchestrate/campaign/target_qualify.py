@@ -111,6 +111,9 @@ def qualify(name, *, repo, snapshot, timeout=1800, review_path=None):
                         return text
                     for action in ("verify-source", "check", "gate", "control", "bench"):
                         print(f"qualifying {commit[:12]}: {action}", flush=True)
+                        if action == "check" and "prepare" in delivery["commands"]:
+                            print(f"qualifying {commit[:12]}: CPU native preparation", flush=True)
+                            run("prepare")
                         run(action)
                     print(f"qualifying {commit[:12]}: real-question inference", flush=True)
                     run("infer", ("--questions", reference / "suite.json", "--output", output / "answers.json"))

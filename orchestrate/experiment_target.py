@@ -33,7 +33,11 @@ def load(data, *, root, target_type, error):
         if not isinstance(data[key], str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", data[key]) or ".." in data[key]:
             raise error(f"invalid {key}")
     model, hw, acc, budget, exp = (data[k] for k in ("model", "hardware", "accelerator", "budget", "experiment"))
-    fields(model, "repo_id revision", "model")
+    if not isinstance(model, dict) or set(model) not in ({"repo_id", "revision"}, {"repo_id", "revision", "manifest_sha256"}):
+        raise error("model requires repo_id/revision and may pin manifest_sha256")
+    manifest = model.get("manifest_sha256", "")
+    if "manifest_sha256" in model and (not isinstance(manifest, str) or not re.fullmatch(r"[0-9a-f]{64}", manifest)):
+        raise error("checkpoint manifest must be a full lowercase SHA256")
     if not re.fullmatch(r"[\w.-]+/[\w.-]+", str(model["repo_id"])) or not re.fullmatch(r"[0-9a-f]{40}", str(model["revision"])):
         raise error("model requires repository identity and exact 40-hex revision")
     fields(hw, "device_name memory_bytes", "hardware")
@@ -46,7 +50,13 @@ def load(data, *, root, target_type, error):
         raise error("accelerator.lock must be an absolute path or empty for broker admission")
     if not isinstance(data["workload"], dict) or not data["workload"]:
         raise error("workload must be a nonempty adapter-specific object")
-    fields(budget, "max_tasks max_wall_hours max_parallel_workers", "budget")
+    if not isinstance(budget, dict) or set(budget) not in ({"max_tasks", "max_wall_hours", "max_parallel_workers"},
+                          {"max_tasks", "max_wall_hours", "max_parallel_workers", "worker_timeout_hours"}):
+        raise error("invalid budget fields")
+    if "worker_timeout_hours" in budget:
+        timeout = budget["worker_timeout_hours"]
+        if type(timeout) not in (int, float) or not math.isfinite(timeout) or timeout <= 0:
+            raise error("worker_timeout_hours must be finite and positive")
     if any(type(budget[k]) is not int or budget[k] < 1 for k in ("max_tasks", "max_parallel_workers")) or budget["max_parallel_workers"] > budget["max_tasks"]:
         raise error("invalid task/worker budget")
     hours = budget["max_wall_hours"]
@@ -79,7 +89,8 @@ def load(data, *, root, target_type, error):
     target = target_type(data["name"], data["target_id"], file(data["objective"]), file(data["environment_lock"]),
                          model["repo_id"], model["revision"], hw["device_name"], hw["memory_bytes"],
                          data["workload"], acc["kind"], acc["index"], str(Path(acc["lock"]).expanduser()) if acc["lock"] else "",
-                         budget, hashlib.sha256(json.dumps(data, sort_keys=True, separators=(",", ":")).encode()).hexdigest(), exp)
+                         budget, hashlib.sha256(json.dumps(data, sort_keys=True, separators=(",", ":")).encode()).hexdigest(), exp,
+                         checkpoint_manifest=manifest)
     adapter(target).validate(target)
     return target
 
@@ -149,7 +160,13 @@ def resolve_hf(target, python, offline, run):
         out = run([str(python), "-c", "from huggingface_hub import snapshot_download; "
                    f"print(snapshot_download(repo_id={target.repo_id!r}, revision={target.revision!r}, local_files_only={offline!r}))"], capture=True)
         path = Path(out.stdout.strip().splitlines()[-1]).resolve()
-    if path.name != target.revision or not (path / "config.json").is_file():
+    if not (path / "config.json").is_file():
+        raise repro.ReproductionError("snapshot lacks config.json")
+    if target.checkpoint_manifest:
+        from enginetailor.models.mlx.snapshot import snapshot_manifest
+        if snapshot_manifest(path)[0] != target.checkpoint_manifest:
+            raise repro.ReproductionError("checkpoint content differs from the reviewed manifest")
+    elif path.name != target.revision:
         raise repro.ReproductionError("use the pinned HF snapshots/<revision> directory with config.json")
     if not any(path.glob("*.safetensors")):
         raise repro.ReproductionError("snapshot has no safetensors weights")

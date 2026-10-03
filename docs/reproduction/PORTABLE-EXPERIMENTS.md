@@ -20,6 +20,9 @@ CLI options; inference model identity belongs to the reviewed configuration.
    weights and tokenizer. `--snapshot` selects it; otherwise the adapter uses
    the standard Hugging Face cache, including `HF_HOME`. The entry stays offline
    for weights. It does not search a particular user's Downloads directory.
+   Schema2 may additionally pin `model.manifest_sha256`. In that case the
+   supplied directory can have any name; every consumed checkpoint asset must
+   match the reviewed content identity.
 4. Supply real Chinese/English questions, a reviewed ecosystem intake, a working
    original path, protected numerical gate and negative control, benchmark and
    profiler. The OBJECTIVE pins their commands and acceptance rules; TASK
@@ -52,6 +55,12 @@ are hashed in `reproduction-source.json`. Resume rejects changed facts. Use a
 new campaign for changed model, workload, suite, adapter or agent settings;
 never overwrite a frozen original corpus. Source ref selection must obey the
 existing lifecycle; choosing `base` does not insert excluded target code into it.
+
+Budgets may also declare positive finite `worker_timeout_hours`, forwarded to
+the Supervisor. `--continue-from <terminal-parent>` starts a new named round
+from that parent's qualified promoted main commit when its reproduction facts
+match. It cannot resume an unpromoted candidate. See the complete
+[Qwen B300 path](QWEN3-B300.md).
 
 ## NVIDIA hosts
 

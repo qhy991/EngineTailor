@@ -44,6 +44,13 @@ campaigns that improve the same `(model, hardware, workload)` tuple.
 
 ## Why this stays bounded
 
+Search completion and version delivery have separate acceptance conditions.
+A terminal budget-stopped `stopped_incomplete` campaign can promote its exact
+independently verified, archived final qualification. It keeps its search
+status and unresolved directions; promotion never changes it to scientifically
+complete. Active or fault-escalated campaigns remain ineligible, and every
+existing source, archive, guard and exact-tip requirement still applies.
+
 - A campaign binds its first task's exact model, hardware, and workload. Later
   task drift is rejected before dispatch.
 - The pinned substrate must carry `.base-source.json`, binding the exact source

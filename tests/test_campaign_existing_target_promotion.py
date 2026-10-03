@@ -84,6 +84,26 @@ def test_existing_target_promotion_uses_seed_without_projection_receipt(existing
     assert set(plan["changed_paths"]) == {"engine.py", "target_only.py"}
 
 
+def test_budget_stopped_tip_can_be_delivered_without_claiming_search_completion(existing_target):
+    repo, campaign, head = existing_target
+    campaign.status = "stopped_incomplete"
+    campaign.directions["unexplored"] = {"status": "active"}
+    plan = promotion.validate(campaign, "final-check", repo=repo)
+    assert plan["integration_commit"] == head
+    assert plan["search_outcome"] == campaign.status == "stopped_incomplete"
+    campaign.tasks["final-check"]["verify"]["green"] = False
+    with pytest.raises(promotion.PromotionError, match="independent green"):
+        promotion.validate(campaign, "final-check", repo=repo)
+
+
+@pytest.mark.parametrize("status", ["running", "escalated", "replan_required"])
+def test_live_or_faulted_campaign_cannot_be_promoted(existing_target, status):
+    repo, campaign, _ = existing_target
+    campaign.status = status
+    with pytest.raises(promotion.PromotionError, match="terminal"):
+        promotion.validate(campaign, "final-check", repo=repo)
+
+
 def test_existing_target_promotion_applies_only_seed_delta(existing_target):
     repo, campaign, head = existing_target
     (repo / "unrelated.py").write_text("UNRELATED = 'updated on main'\n")

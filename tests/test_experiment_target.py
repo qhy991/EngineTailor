@@ -71,11 +71,37 @@ def test_config_budget_nan_is_rejected(target_file):
         repro.load_target(target_file)
 
 
+@pytest.mark.parametrize("timeout", [0, -1, float("inf"), float("nan"), True])
+def test_worker_timeout_is_validated_before_launch(target_file, timeout):
+    data = json.loads(target_file.read_text())
+    data["budget"]["worker_timeout_hours"] = timeout
+    target_file.write_text(json.dumps(data))
+    with pytest.raises(repro.ReproductionError, match="worker_timeout_hours"):
+        repro.load_target(target_file)
+
+
 def test_suite_mutation_invalidates_resume_receipt(target_file):
     target = repro.load_target(target_file)
     before = repro._receipt(target)
     (target_file.parent / "suite.json").write_text('{"changed":true}')
     assert repro._receipt(target) != before
+
+
+def test_content_pinned_snapshot_does_not_require_an_hf_directory_name(target_file, monkeypatch):
+    from enginetailor.models.mlx.snapshot import snapshot_manifest
+    weights = target_file.parent / "my-local-weights"
+    weights.mkdir()
+    (weights / "config.json").write_text("{}")
+    (weights / "model.safetensors").write_bytes(b"test content identity only")
+    data = json.loads(target_file.read_text())
+    data["model"]["manifest_sha256"] = snapshot_manifest(weights)[0]
+    target_file.write_text(json.dumps(data))
+    target = repro.load_target(target_file)
+    monkeypatch.setenv("ENGINETAILOR_MODEL_DIR", str(weights))
+    assert config.resolve_hf(target, Path("/python"), True, mock.Mock()) == weights
+    (weights / "model.safetensors").write_bytes(b"changed")
+    with pytest.raises(repro.ReproductionError, match="content differs"):
+        config.resolve_hf(target, Path("/python"), True, mock.Mock())
 
 
 @pytest.fixture
@@ -99,6 +125,18 @@ def test_device_command_requires_completed_broker_receipt(target_file, broker_en
     assert argv[argv.index("--run-timeout") + 1] == "240"
     assert argv[argv.index("--") + 1:] == ["/pinned/python", "probe.py"]
     assert run.call_args.kwargs["env"]["CUDA_VISIBLE_DEVICES"] == "-1"
+
+
+def test_public_target_broker_child_receives_its_manifest_spec(broker_env, tmp_path, monkeypatch):
+    from orchestrate.campaign.broker import command
+    spec = tmp_path / 'target-spec.json'
+    monkeypatch.setenv('ENGINETAILOR_TARGET_SPEC', str(spec))
+    monkeypatch.setenv('XDG_CACHE_HOME', str(tmp_path/'cache'))
+    import os
+    argv = command(os.environ, label='target-gate', mode='exclusive', queue_timeout=60,
+                   run_timeout=120, cwd=tmp_path, argv=['/pinned/python','-m','orchestrate.target_qwen3','gate'])
+    assert f'ENGINETAILOR_TARGET_SPEC={spec}' in argv
+    assert f'XDG_CACHE_HOME={tmp_path / "cache"}' in argv
 
 
 def test_cuda_probe_checks_admitted_device(target_file, broker_env):

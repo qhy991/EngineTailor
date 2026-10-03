@@ -188,8 +188,8 @@ def _validate_delivery(spec: dict[str, Any]) -> None:
     for item in delivery["tools"]:
         if not _safe_path(item).startswith("orchestrate/") or item in closure:
             raise PublishError("delivery tools must be distinct orchestrate files, never runtime overrides")
-    if set(delivery["commands"]) != {"check", "infer"}:
-        raise PublishError("delivery requires check and infer argv commands")
+    if set(delivery["commands"]) not in ({"check", "infer"}, {"prepare", "check", "infer"}):
+        raise PublishError("delivery requires check/infer argv commands and may declare CPU prepare")
     for argv in delivery["commands"].values():
         if not isinstance(argv, list) or not argv or argv[0] != "{python}" or not all(isinstance(x, str) and x for x in argv):
             raise PublishError("delivery commands must be nonempty argv arrays starting with {python}")
@@ -308,6 +308,11 @@ the entry supplies it automatically and accepts no variant override.
 .venv/bin/python run.py bench
 .venv/bin/python run.py status
 ```
+
+If this target declares native preparation, run `.venv/bin/python run.py prepare`
+before device work. It uses no GPU and builds the source-bound accelerator in
+your cache. The CUDA compiler must already be installed. Device checks reject a
+missing required accelerator rather than claim performance from a fallback.
 
 `--snapshot /path/to/weights` can replace the environment variable. Inference
 also accepts `--questions suite.json --output /path/outside/source/answers.json`.
@@ -476,7 +481,7 @@ def _structural_validate(repo: Path, commit: str) -> None:
                     raise PublishError(f"target entry {action} failed: {(result.stderr or result.stdout)[-400:]}")
             if (checkout / "enginetailor" / "smoke.py").is_file():
                 smoke = subprocess.run(
-                    [sys.executable, "-m", "enginetailor.smoke"],
+                    [sys.executable, "-m", "enginetailor.smoke", "--runtime-only"],
                     cwd=str(checkout),
                     capture_output=True,
                     text=True,

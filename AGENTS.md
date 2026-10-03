@@ -401,11 +401,14 @@ python -m enginetailor campaign start <campaign>
    is eligible. The deterministic merge path source-squashes eligible
    WIN/ENABLE code into the clean `campaign/<name>` worktree and runs smoke on
    that exact result. STOP/FAIL source stays out of the integration lane. Once
-   the campaign is scientifically terminal, dispatch one read-only final
+   the campaign approaches scientific closure or its budget limit, dispatch one read-only final
    qualification from its exact tip; only that green, archived result permits
    `promote-target` to apply the bounded target delta to `main`. Then publish
    the strict orphan `target/<target-id>` source projection. Never merge
    `base` back into `main`.
+   A terminal `stopped_incomplete` campaign may deliver that exact qualified
+   version. Preserve its incomplete search status and unresolved directions;
+   source qualification and delivery do not declare scientific saturation.
 7. **Record it.** Append one line to `EXPERIENCE.md` (win or loss). Route any
    `NEXT:`/remaining-lever findings into `BACKLOG.md` with their measured
    recoverable share. A ceiling below the optional major-WIN bar is not an

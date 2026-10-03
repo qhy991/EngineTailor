@@ -470,6 +470,27 @@ def cmd_qualify_target(args) -> int:
     return 0
 
 
+def cmd_deliver_target(args) -> int:
+    """Compose the existing source/publication/hardware authorities in order."""
+    from .target_qualify import qualify
+    import subprocess
+    try:
+        st = _state.load(args.name)
+        if st.promotion.get("status") == "promoted":
+            if st.promotion.get("qualification_task") != args.qualification_task:
+                raise _promotion.PromotionError("existing promotion binds a different qualification task")
+        else:
+            _promotion.promote(args.name, args.qualification_task, repo=REPO)
+        _target_publish.publish(args.name, repo=REPO, spec_path=args.spec)
+        qualify(args.name, repo=REPO, snapshot=Path(args.snapshot).expanduser().resolve(),
+                timeout=args.timeout, review_path=args.semantic_review)
+    except (_promotion.PromotionError, _target_publish.PublishError, OSError,
+            ValueError, subprocess.SubprocessError) as exc:
+        print(f"target delivery error: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def _validated_evidence_paths(values: list[str] | None) -> list[str]:
     """Resolve evidence to existing, repository-contained files."""
     if not values:
@@ -1159,6 +1180,15 @@ def build_parser() -> argparse.ArgumentParser:
     pqt.add_argument("--timeout", type=int, default=1800, help="per-command wall timeout in seconds")
     pqt.add_argument("--semantic-review", help="agent review bound to changed inference answer pairs")
     pqt.set_defaults(func=cmd_qualify_target)
+
+    pdt = sub.add_parser("deliver-target", help="promote qualified source, publish, then qualify the public target")
+    pdt.add_argument("--name", required=True)
+    pdt.add_argument("--qualification-task", required=True)
+    pdt.add_argument("--spec", required=True)
+    pdt.add_argument("--snapshot", required=True)
+    pdt.add_argument("--timeout", type=int, default=1800)
+    pdt.add_argument("--semantic-review")
+    pdt.set_defaults(func=cmd_deliver_target)
 
     prf = sub.add_parser(
         "record-floor",
