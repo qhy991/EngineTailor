@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "filename": "targets-20261004-r2.tar.gz",
+  "bytes": 7373658,
+  "sha256": "1bc07640afb036e0ec8331e8eab263edb43363bdd01bb46272e30c20d9b67616",
+  "candidate_count": 24,
+  "qualified": false,
+  "hardware_tested": false,
+  "reproduce": "python -m orchestrate.branch_migration prepare --source-repo SOURCE_CLONE --output NEW_DIRECTORY"
+}

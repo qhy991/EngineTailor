@@ -4,7 +4,7 @@ import subprocess
 import tempfile
 import unittest
 
-from orchestrate.branch_migration import check, convert_python, destination, prepare_one, safe_path
+from orchestrate.branch_migration import canonical_text, check, convert_python, destination, prepare_one, safe_path
 
 
 class MigrationTests(unittest.TestCase):
@@ -33,6 +33,7 @@ class MigrationTests(unittest.TestCase):
                 safe_path(path)
 
     def test_backend_paths_are_distinct(self):
+        self.assertEqual('"enginetailor_top1" ENGINETAILOR_MODEL_DIR', canonical_text('"ane_top1" ANE_MODEL_DIR'))
         self.assertNotEqual(destination("glm53/runtime.py", {"id": "hygon"}, {}),
                             destination("glm53/runtime.py", {"id": "metax"}, {}))
 

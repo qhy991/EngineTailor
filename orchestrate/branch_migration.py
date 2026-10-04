@@ -47,6 +47,7 @@ def canonical_text(text):
     text = text.replace("Agents-Native-Engine", "EngineTailor")
     text = text.replace("ANE_", "ENGINETAILOR_").replace("OMOE_", "ENGINETAILOR_")
     text = text.replace("omoe", "enginetailor").replace("OMOE", "ENGINETAILOR").replace("Omoe", "EngineTailor")
+    text = re.sub(r"(?<![A-Za-z0-9])ane(?=$|[^A-Za-z0-9])", "enginetailor", text)
     return re.sub(r"\bANE\b", "EngineTailor", text)
 
 

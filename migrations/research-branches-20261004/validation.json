@@ -5,7 +5,7 @@
   "qualified": false,
   "hardware_tested": false,
   "catalog_sha256": "0aed9c11cf55af582a2c28d839abe9d96f5f529320d1515e84ddf346d074e63a",
-  "tool_sha256": "5ce9a9e1b250d3e14c17b935e2ef0d4e763b23ec5ff50422fafbd8e8bf5165c5",
+  "tool_sha256": "02f7ad11bf3b8098ff3038f1a0481f04e4f144e7897faa3e734b92a86b598116",
   "candidate_count": 24,
   "file_count": 2302,
   "python_file_count": 1384,
@@ -514,99 +514,99 @@
   "packets": [
     {
       "id": "flux1-vae-b200",
-      "receipt_sha256": "0f3453d9cfce4a9a6019899070f7828df995418ba1a9275d4a18068debc83453"
+      "receipt_sha256": "9adce5caaa0ab1b1b5fd043a2649b54be51d43094bd10eae983007deefef59ba"
     },
     {
       "id": "glm52-b200-mla-m16-m32-bootstrap",
-      "receipt_sha256": "c756666215cc2caa213b684f59c09726767cc7a1861f0ba1a62a978c696dbe69"
+      "receipt_sha256": "0451402f973090d952733781902b9b26947a53d1e8fd530419bd46c275b9da26"
     },
     {
       "id": "llama31-8b-b200-b1-pp-tg-4k8k",
-      "receipt_sha256": "49637be357d774fcdcc079cf4c9630c34935cb91a02d378a12031db9d83ddc9d"
+      "receipt_sha256": "7f9f63e294042a4053722c4d2ac9b0a16316cf3d4199aeec517e20085fb45dcb"
     },
     {
       "id": "llama31-8b-b200-serve-c16",
-      "receipt_sha256": "dc9cecaac549c9087e30616c1771359ae9c3927ede9f57e985bcf39759e880ea"
+      "receipt_sha256": "b96d82f6712b160453d918669553a1b1c68c0517ebd77e67e02cb793d377dae5"
     },
     {
       "id": "oasis500m-b200-worldmodel-generation",
-      "receipt_sha256": "c97beefc73a71e6cf0d87eed9eb5d123ce3a601a675e6bfbc3ca6f4c3fe9bb73"
+      "receipt_sha256": "0ab331a96dafd3d9d7100c6608ba613da3c0673a965ddd80180d68f5efbd5d82"
     },
     {
       "id": "pi05-orin-b1-3cam-10step-bf16",
-      "receipt_sha256": "38e756b41a87a73051305c4996d1290a13182d6d98a5a6e3db6c4a6eccf5e282"
+      "receipt_sha256": "56ca91287f96ffd314669bc80dadc8edd3206e9aa9e2ec5f07b49abbaf81278d"
     },
     {
       "id": "qwen3-06b-m1pro-b1-p512-d128-mlx",
-      "receipt_sha256": "6139bfef82171c1c898e363b65723ce9025d35b931f39445fa5cf7aacd65a16d"
+      "receipt_sha256": "8d34b97c37ff5bf2dc7dc815b37e75b51e08b15025ea229881f625a1eeed93db"
     },
     {
       "id": "qwen3-4b-b200-b1-pp-tg-4k8k",
-      "receipt_sha256": "83624cb31f751327504086fe49affb8d5c360459c488909fde009d72577bccf1"
+      "receipt_sha256": "0835498f35735b7c6011a17c97ad52c53573d29cb16d1f256e8d51a907e4d6e7"
     },
     {
       "id": "qwen3-4b-b200-serve-c16",
-      "receipt_sha256": "9adcbe7f7cbb3778493ba62fcda11d2bd569c764d6c80b2040cdc23018b0598d"
+      "receipt_sha256": "7d4b443eddadcd855f99425bfe9f8f9a9091050ce5c2771e2d2086696b70c1b3"
     },
     {
       "id": "qwen3-4b-b300-b1-prefill-decode",
-      "receipt_sha256": "8ae1050f8c739c34d76dd4b213db44b332a3ec93ed00b33388e8da2c204acbd1"
+      "receipt_sha256": "70dee46550ac9e050c37e7f4765bbe2ab875e48939df5992fcfabdb7ceb9dd9f"
     },
     {
       "id": "qwen35-2b-rtx5070-b1-decode-4k8k",
-      "receipt_sha256": "a35b693f320aa52972ae66f2f724ffabd6b8ae41197c74ae89fb92e34d5c072f"
+      "receipt_sha256": "22561d4da32b5c020301af0d7da413064e6414bfe0eab047ee8cdddc6c517375"
     },
     {
       "id": "walloss05-b200-b1-2cam-h32d26-10step-bf16",
-      "receipt_sha256": "f548db3c69003c30c147803561dce33d5234763726fc02149e6e2a08ddddef98"
+      "receipt_sha256": "5af938ebb742449f1b7be3c0a5b836df945e2009683b393ab008076798fe486d"
     },
     {
       "id": "walloss05-thor-b1-2cam-h32d26-10step-fp8",
-      "receipt_sha256": "ea16a7e498cdbe8464e52f5d3f79af6c7c5291c9c6eee1ee4e8974c2de07fa2b"
+      "receipt_sha256": "3f01b0d132205ed13219ae9589b33f14e601b2161b5d050fcd64d61056e1e8b7"
     },
     {
       "id": "llama31-latest-candidate",
-      "receipt_sha256": "1f0ddcd1b781efb53404c52b73ebf36ce232dcbd33522adfb72f50bec4e21759"
+      "receipt_sha256": "24c1aa3013ed8ade23599aa2379b21bbe713e800b0f1c98e3f4bd3b529633476"
     },
     {
       "id": "qwen35-122b-a10b-fp8-b200-native",
-      "receipt_sha256": "68c112dec25b72988a5ab37d589183a5d1bfcd2701086dee437274f203f646d7"
+      "receipt_sha256": "739533e0c00c479d12086ed560e0c0ee07ff163efea12d9832084522eb02dbee"
     },
     {
       "id": "qwen35-122b-a10b-fp8-b300-native",
-      "receipt_sha256": "04204ed74ed8a0d2266fead4c5672bcbcee52181732e8615326a9261f58a2b54"
+      "receipt_sha256": "57f2b77f1700ca783ffb514f1862d17f8f4246be5bfd4fa3adf08a09743b79fa"
     },
     {
       "id": "glm52-b300-tp8-aligned",
-      "receipt_sha256": "baa6d1b9db8e4fbae30d79f0c81d2ef96ab28fe3a53c404899f1edd6c8738b8e"
+      "receipt_sha256": "2e46bbf56ca305e2ecc35343dd4d3520176c5966d28191797ca41d99503bd962"
     },
     {
       "id": "glm52-b300-tp8-cells",
-      "receipt_sha256": "357dd419f4945324050318a0fe970202f857ef8b828a4b48d9612bd9747be5f2"
+      "receipt_sha256": "9bdeebd01fea80ab46309121cc875fa4cd2707e4c9619ec53ed8638d6e5e8dbf"
     },
     {
       "id": "glm52-b300-tp8-local-reuse",
-      "receipt_sha256": "2f1858590e08d0aea29a67a9679def904dcfdaf82c56a6a9df046f62e30c29a8"
+      "receipt_sha256": "81ba89018ebb0177bf7a065f8a44c2fc1842b4af66d6a85cb87604580b249645"
     },
     {
       "id": "glm52-b300-tp8-straight-line",
-      "receipt_sha256": "cb0f754c229f36633d6bc4ad5e8af9cf828e0d182cbf4afb4f80826d4f88c05b"
+      "receipt_sha256": "76d180a227b16cf0eb2b449d3efe58dbdb6b756b34692da371beba381a462181"
     },
     {
       "id": "glm52-b300-tp8-phase-split",
-      "receipt_sha256": "1fbd1c35781b5c02b356190ce5a05c2082b5f3db7e4db62b2cb2c733b5307daa"
+      "receipt_sha256": "c8a450bd7fb769ad03a2e3edc942c78e9696985ae625fde1b3b3072ba3c4ca91"
     },
     {
       "id": "glm52-b300-tp8-speculative",
-      "receipt_sha256": "64862ace69804d6e3c8526823b4bb6517258e90145575360bc8efcaeb979aaa2"
+      "receipt_sha256": "d75991da42bea5427e8ef0b532b741018907392e3a765b921c63b93529dfd241"
     },
     {
       "id": "glm53-flash-metax-c550",
-      "receipt_sha256": "11c0fc524ada86bc9d5b54d1e40cd81dc3580f30da0ecb11a948eebb9c04379d"
+      "receipt_sha256": "897f46b4f35f6a126c1225247de460ee3e132847a5501267b540df72fc97aaf3"
     },
     {
       "id": "glm53-flash-hygon-tp8",
-      "receipt_sha256": "978c4d9b6d1234d77ca3368737d865fa6257c3bc731dd5fe159022a271ceec58"
+      "receipt_sha256": "b7338093e7db3113ee7fb8141623d2ac4e97b46fc51d88f4b4fad8d652a19edb"
     }
   ],
   "repository_tests": {
