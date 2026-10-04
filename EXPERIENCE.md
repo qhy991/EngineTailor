@@ -32,3 +32,5 @@ Consult [recipes](recipes/INDEX.md) before proposing a repeated mechanism.
 - 2026-10-04T09:16:59Z campaign-merge **m4-standalone-packaging** [STOP] gate=PASS synchronized_decode_ms_per_token 16.818340220598607->16.80182316523837 — STOP; packaging source bound is 28 files and 175011 bytes including generated allowance, gate/control and 16 exact original answers pass, but the independent ma
 
 - 2026-10-04T10:21:30Z campaign-merge **m4-standalone-confirmation-packaging** [ENABLE] gate=PASS synchronized_decode_ms_per_token 16.55978362997682->16.55832349217779 — Packaging ENABLE at 28 files and 175011-byte conservative bound; both fresh20 confidence sets pass; no inference speedup claim.
+
+- 2026-10-04T10:35:28Z campaign-merge **m4-standalone-confirmation-final** [ENABLE] gate=PASS synchronized_decode_ms_per_token 16.55978362997682->16.55832349217779 — Read-only exact-tip packaging qualification ENABLE; gate220/222, control0/222,16 identical frozen outputs,28 files/175011-byte bound and both archived20-pair co
