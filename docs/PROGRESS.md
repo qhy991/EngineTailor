@@ -81,3 +81,21 @@ peak+48bytes. Separate absolute free-running complete-answer diagnostic
 has no baseline or gain claim. Exact f83f2432 runtime matches a2f600c9; final
 source/public qualification pending. [Archived result](../runs/minicpm-decoder-block-compile/RESULT.md)
 and [both receipts/full review](../campaigns/minicpm5-m4-agent-18h/measurement-review/BLOCK-ADMISSION-REVIEW.md).
+
+|2026-10-04 complete decode step,1603e11f|A -> B request ms|Geometric B/A|Upper one-sided95%|
+|---|---:|---:|---:|
+|Worker40-arm counterbalanced set|1608.678822 ->1576.422665|0.979948665217|0.981769510163|
+|Fresh independent manager40-arm set|1589.264219 ->1556.543901|0.979411656213|0.986437789812|
+
+Both complete sets pass all16 case guards;432/433, EN262/262/ZH170/171,
+corrupt0/433 and14 identical/two equivalent complete frozen-answer pairs pass.
+One manager quartet above1 remains in the fixed confidence analysis. Paired
+peak6318714980bytes is equal in both arms. Separate absolute free-running
+complete-answer wall1570.176443ms/435 EOS tokens has no gain claim. Integrated
+1603e11f matches all nine runtime files of measured8dd4e62b;88 archived manager
+packet hashes revalidated. The full-step body includes embedding/all42 blocks/
+norm/full head; native growth, prefill and required readback remain outside.
+[Archived result](../runs/minicpm-full-step-compile/RESULT.md) and
+[independent admission](../campaigns/minicpm5-m4-agent-18h/measurement-review/FULL-ADMISSION-REVIEW.md).
+Final exact-tip and public-target qualification remain pending; these separate
+session estimates are not a cumulative speedup.
