@@ -47,6 +47,7 @@ EVENT_TYPES = {
     "direction_updated",
     "direction_policy_migrated",
     "optimization_intake_registered",
+    "bootstrap_reviewed",
     "owner_reopen",
     "escalated",
     "stopped",

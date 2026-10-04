@@ -23,6 +23,7 @@ import contextlib
 import datetime as _dt
 import json
 import os
+import signal
 import subprocess
 import sys
 import time
@@ -151,6 +152,39 @@ def worktree_clean(task: dict) -> tuple[bool, str]:
     return handoff.worktree_inputs_clean(worktree)
 
 
+def _campaign_deadline(st) -> float:
+    return _parse_ts(st.created_utc).timestamp() + float(st.budget.get("max_wall_hours", 48)) * 3600
+
+
+def _run_before_deadline(argv, *, env, deadline):
+    """Bound the entire local verifier tree, including children holding locks."""
+    remaining = deadline - time.time()
+    if remaining <= 0:
+        raise TimeoutError("campaign wall deadline reached before verification")
+    process = subprocess.Popen(argv, env=env, text=True, stdout=subprocess.PIPE,
+                               stderr=subprocess.PIPE, start_new_session=True)
+    try:
+        stdout, stderr = process.communicate(timeout=remaining)
+    except subprocess.TimeoutExpired:
+        # A plain subprocess.run(timeout=...) kills only the shell and leaves
+        # its model/gate child resident. The fresh session is our exact group.
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(process.pid, signal.SIGTERM)
+        try:
+            stdout, stderr = process.communicate(timeout=2)
+        except subprocess.TimeoutExpired:
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(process.pid, signal.SIGKILL)
+            stdout, stderr = process.communicate(timeout=2)
+        # The leader may exit before a child that ignored TERM; kill the group
+        # again rather than treating leader exit as proof of child shutdown.
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(process.pid, signal.SIGKILL)
+        raise TimeoutError("campaign wall deadline terminated verification process group\n"
+                           + (stdout + stderr)[-2000:])
+    return subprocess.CompletedProcess(argv, process.returncode, stdout, stderr)
+
+
 def run_verify(slug: str, task: dict) -> tuple[bool, str]:
     """Verify exactly the dispatch-pinned candidate in its pinned environment.
 
@@ -207,12 +241,18 @@ def run_verify(slug: str, task: dict) -> tuple[bool, str]:
             if not clean:
                 return False, f"verify refused at lock boundary: {clean_error}"
             if task.get("gpu_allocator") == "broker":
+                remaining = max(0, int(float(task.get("verification_deadline_unix", time.time() + 7200)) - time.time()))
+                if remaining < 2:
+                    return False, "campaign wall deadline reached before broker verification"
                 r = broker.run(
                     env, label=f"enginetailor-{slug}-independent-verify",
-                    mode="exclusive", queue_timeout=3600,
-                    run_timeout=3600, cwd=REPO,
+                    mode="exclusive", queue_timeout=min(3600, max(1, remaining // 2)),
+                    run_timeout=min(3600, max(1, remaining // 2)), cwd=REPO,
                     argv=["bash", str(VERIFY), slug],
                 )
+            elif task.get("verification_deadline_unix") is not None:
+                r = _run_before_deadline(["bash", str(VERIFY), slug], env=env,
+                                         deadline=float(task["verification_deadline_unix"]))
             else:
                 r = subprocess.run(
                     ["bash", str(VERIFY), slug], env=env,
@@ -240,7 +280,7 @@ def run_verify(slug: str, task: dict) -> tuple[bool, str]:
                     f"verification: "
                     f"{commit_error or f'{candidate[:12]} -> {after[:12]}'}",
                 )
-    except (gpu.GPUExclusiveLockError, broker.BrokerConfigError, ValueError, TypeError) as exc:
+    except (gpu.GPUExclusiveLockError, broker.BrokerConfigError, ValueError, TypeError, TimeoutError) as exc:
         return False, f"verify refused: {exc}"
 
     green = r.returncode == 0 and "ALL GREEN" in r.stdout
@@ -531,6 +571,12 @@ def _tick_locked(name: str, do_verify: bool = True, do_merge: bool = True) -> li
     if st.status in coverage.TERMINAL_CAMPAIGN_STATUSES:
         return emitted
 
+    # Do not enter another potentially long model verification after expiry.
+    # This also handles a campaign waiting indefinitely in replan_required.
+    if time.time() >= _campaign_deadline(st):
+        _check_stop_rules(name, emitted)
+        return emitted
+
     worker_timeout_h = float(st.budget.get("worker_timeout_hours", 8))
 
     for slug in list(st.running_tasks()):
@@ -750,6 +796,7 @@ def _tick_locked(name: str, do_verify: bool = True, do_merge: bool = True) -> li
 
         # --- 3/4) verify -------------------------------------------
         task["status"] = "verify"
+        task["verification_deadline_unix"] = _campaign_deadline(st)
         _state.save(st)
         green, log = run_verify(slug, task)
         task["verify"] = {
@@ -832,16 +879,41 @@ def _tick_locked(name: str, do_verify: bool = True, do_merge: bool = True) -> li
 
 def _check_stop_rules(name: str, emitted: list[dict]) -> None:
     st = _state.load(name)
-    if (
-        st.status in coverage.TERMINAL_CAMPAIGN_STATUSES
-        or st.status == "replan_required"
-    ):
+    if st.status in coverage.TERMINAL_CAMPAIGN_STATUSES:
         return
     stop_condition = iteration.campaign_stop_condition(st)
     if stop_condition:
         reason = stop_condition["reason"]
         kind = stop_condition["kind"]
-        if st.direction_policy_version < 1:
+        if kind == "replan" and st.status == "replan_required":
+            return
+        stop_errors = []
+        if kind == "budget":
+            for slug in list(st.running_tasks()):
+                task = st.tasks[slug]
+                stopped, error = _stop_finished_worker_session(task)
+                if not stopped:
+                    task["worker_stop_error"] = error
+                    stop_errors.append(f"{slug}: {error}")
+                    continue
+                # Preserve all raw evidence/worktree bytes. Budget interruption
+                # is not an independently verified candidate or automatic archive.
+                task["status"] = "stopped"
+                task["budget_stop_reason"] = reason
+                gpu.release_many(gpu.task_gpus(task), owner=st.name)
+                task["gpu"], task["gpus"] = None, []
+            manager = {"session": f"enginetailor-mgr-{name.replace('.', '_')}"}
+            manager_stopped, error = _stop_finished_worker_session(manager)
+            if not manager_stopped:
+                stop_errors.append(f"manager: {error}")
+            # No dependency on an agent noticing a notification and stopping
+            # itself after the human's wall-clock budget has elapsed.
+            if stop_errors:
+                st.status = "escalated"
+                reason += "; shutdown unconfirmed: " + "; ".join(stop_errors)
+        if stop_errors:
+            pass
+        elif st.direction_policy_version < 1:
             st.status = "done"
         elif kind == "replan":
             st.status = "replan_required"

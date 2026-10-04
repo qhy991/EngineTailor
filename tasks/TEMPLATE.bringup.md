@@ -47,9 +47,18 @@ This is **Stage 1**, and it is a bootstrap exception to the v2 dispatcher.
 (`change_class: protected_infrastructure`). It runs through the owner-review
 workflow instead, from the minimal-substrate branch:
 
+Use the isolated `campaign/<name>` worktree initialized from `base` for this
+owner-controlled bring-up. Do not use `target/*`: those refs are qualified
+deployment projections. Do not send an unregistered judge through the ordinary
+optimization dispatcher. Record the exact bootstrap source, independent
+reference cross-check and reviewed gate registration before enabling workers.
+
 ```bash
-git worktree add -b target/{{SLUG}} ../enginetailor-{{SLUG}} base
-bash orchestrate/spawn.sh {{SLUG}} --task tasks/{{SLUG}}-bringup.md
+python -m enginetailor campaign init --name {{SLUG}} \
+  --target-id {{TARGET_ID}} --substrate-ref base \
+  --objective campaigns/{{SLUG}}/OBJECTIVE.md
+# Work in the state's integration_worktree on campaign/{{SLUG}}.
+# Complete owner-reviewed bootstrap, then launch the governed campaign loop.
 ```
 
 `base` carries the Op harness, the generic operator portfolio, the control

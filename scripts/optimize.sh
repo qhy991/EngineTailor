@@ -14,11 +14,14 @@ Usage: bash scripts/optimize.sh --config targets/<target>/experiment.json [optio
   --max-hours N --max-tasks N --codex-bin PATH
   --worker-timeout-hours N  Hard Supervisor worker wall limit
   --continue-from NAME      New campaign from a qualified promoted parent
+  --bootstrap-receipt PATH  Reviewed initial implementation for an initialized base campaign
 Environment: ENGINETAILOR_PYTHON selects an already prepared Python environment.
 Otherwise uv provisions the config's Python, pinned requirements and dependencies.
 Weights are offline; the command returns after the tmux manager becomes active.
 NVIDIA broker hosts also require ENGINETAILOR_GPU_RUN, ENGINETAILOR_BROKER_SOCKET,
 and ENGINETAILOR_BROKER_OWNER. The broker chooses the physical device.
+A new model requires a reviewed reference/bootstrap before optimization. A bootstrap
+receipt pins that initial source and evidence; it does not qualify an optimization.
 HELP
     exit 0
   fi

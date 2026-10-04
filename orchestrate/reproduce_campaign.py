@@ -47,6 +47,7 @@ class Target:
     config_sha256: str
     experiment: dict | None = None
     checkpoint_manifest: str = ""
+    bootstrap_receipt: Path | None = None
 
 
 def _inside_repo(raw: str) -> Path:
@@ -241,6 +242,8 @@ def _receipt(target: Target) -> dict[str, str]:
                           "intake": REPO / target.experiment["intake"],
                           "adapter": Path(adapter(target).__file__)}.items():
             result[key + "_sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+    if target.bootstrap_receipt is not None:
+        result["bootstrap_receipt_sha256"] = hashlib.sha256(target.bootstrap_receipt.read_bytes()).hexdigest()
     return result
 
 
@@ -262,6 +265,95 @@ def _load_state(target: Target) -> dict:
     return data
 
 
+def _verify_state_contract(target: Target, state: dict) -> None:
+    copied = _state_path(target).parent / "OBJECTIVE.md"
+    if not copied.is_file() or copied.read_bytes() != target.objective.read_bytes():
+        raise ReproductionError("campaign objective copy differs from the reviewed objective")
+    if any(state.get("budget", {}).get(key) != value for key, value in target.budget.items()):
+        raise ReproductionError("campaign budget differs from the reviewed target config")
+
+
+def _bootstrap_source(target: Target, state: dict, *, adopting: bool = False) -> str:
+    """Admit an explicitly reviewed initial implementation without relabeling base.
+
+    The review and its evidence must already be committed on trusted main. This
+    is a source-bound bringup attestation, never an optimization acceptance gate.
+    A worker cannot switch its frozen reference by supplying an arbitrary SHA.
+    """
+    if target.bootstrap_receipt is None:
+        return state.get("substrate_commit", "")
+    if not target.experiment or target.experiment["source"]["kind"] != "base":
+        raise ReproductionError("bootstrap receipt requires an experiment descended from base")
+
+    def trusted_bytes(path: Path) -> bytes:
+        path = path.resolve()
+        if not path.is_relative_to(REPO.resolve()) or not path.is_file():
+            raise ReproductionError("bootstrap review and evidence must be repository files")
+        rel = path.relative_to(REPO.resolve()).as_posix()
+        blob = subprocess.run(["git", "show", f"main:{rel}"], cwd=REPO, capture_output=True)
+        if blob.returncode or blob.stdout != path.read_bytes():
+            raise ReproductionError(f"bootstrap review/evidence differs from committed main: {rel}")
+        return blob.stdout
+
+    try:
+        review = json.loads(trusted_bytes(target.bootstrap_receipt))
+    except (OSError, ValueError) as exc:
+        raise ReproductionError(f"cannot read bootstrap receipt: {exc}") from exc
+    fields = {"schema_version", "status", "kind", "campaign", "target_id",
+              "substrate_commit", "baseline_commit", "config_sha256", "reviewer", "evidence"}
+    if (not isinstance(review, dict) or set(review) != fields
+            or review["schema_version"] != 1 or review["status"] != "reviewed"
+            or review["kind"] != "unoptimized_reference_bootstrap"
+            or review["campaign"] != target.name or review["target_id"] != target.target_id
+            or review["config_sha256"] != target.config_sha256
+            or not isinstance(review["reviewer"], str) or not review["reviewer"].strip()
+            or any(not isinstance(review[k], str) or not re.fullmatch(r"[0-9a-f]{40}", review[k])
+                   for k in ("substrate_commit", "baseline_commit"))):
+        raise ReproductionError("invalid or mismatched reviewed bootstrap receipt")
+    if review["substrate_commit"] != state.get("substrate_commit") or state.get("substrate_kind") != "projection":
+        raise ReproductionError("bootstrap must preserve the campaign's original projected base")
+    evidence = review["evidence"]
+    if not isinstance(evidence, list) or not evidence:
+        raise ReproductionError("bootstrap review requires hashed evidence")
+    for item in evidence:
+        if (not isinstance(item, dict) or set(item) != {"path", "sha256"}
+                or not isinstance(item["path"], str)
+                or not isinstance(item["sha256"], str)
+                or not re.fullmatch(r"[0-9a-f]{64}", item["sha256"])):
+            raise ReproductionError("invalid bootstrap evidence binding")
+        raw = trusted_bytes(_inside_repo(item["path"]))
+        if hashlib.sha256(raw).hexdigest() != item["sha256"]:
+            raise ReproductionError(f"bootstrap evidence hash mismatch: {item['path']}")
+    baseline = review["baseline_commit"]
+    branch = state.get("integration_branch")
+    if branch != "campaign/" + target.name:
+        raise ReproductionError("bootstrap campaign integration branch mismatch")
+    _run(["git", "merge-base", "--is-ancestor", review["substrate_commit"], baseline], capture=True)
+    _run(["git", "merge-base", "--is-ancestor", baseline, branch], capture=True)
+    if adopting:
+        tip = _run(["git", "rev-parse", "--verify", branch + "^{commit}"], capture=True).stdout.strip()
+        if (state.get("tasks") or state.get("counters", {}).get("dispatched", 0)
+                or tip != baseline or state.get("integration_head") not in {baseline, review["substrate_commit"]}):
+            raise ReproductionError("bootstrap adoption requires the initial exact integration tip before dispatch")
+    return baseline
+
+
+def _adopt_bootstrap(target: Target) -> None:
+    """Reconcile the reviewed bringup tip through the campaign state owner."""
+    from orchestrate.campaign import events, state
+    with state.campaign_lock(target.name):
+        current = state.load(target.name)
+        _verify_state_contract(target, current.to_dict())
+        baseline = _bootstrap_source(target, current.to_dict(), adopting=True)
+        current.integration_head = baseline
+        state.save(current)
+        events.append(target.name, events.make_event(
+            type="bootstrap_reviewed", slug="-", verdict="UNKNOWN",
+            summary=f"Reviewed initial implementation {baseline}; original substrate ancestry retained. No optimization acceptance implied.",
+            artifacts=[str(target.bootstrap_receipt.relative_to(REPO.resolve()))]))
+        _write_receipt(target)
+
+
 def _verify_resume(target: Target) -> None:
     state = _load_state(target)
     try:
@@ -270,11 +362,8 @@ def _verify_resume(target: Target) -> None:
         raise ReproductionError(f"cannot safely resume without reproduction receipt: {exc}") from exc
     if receipt != _receipt(target):
         raise ReproductionError("target config or objective changed since campaign initialization")
-    copied = _state_path(target).parent / "OBJECTIVE.md"
-    if not copied.is_file() or copied.read_bytes() != target.objective.read_bytes():
-        raise ReproductionError("campaign objective copy differs from the reviewed objective")
-    if any(state.get("budget", {}).get(key) != value for key, value in target.budget.items()):
-        raise ReproductionError("campaign budget differs from the reviewed target config")
+    _verify_state_contract(target, state)
+    _bootstrap_source(target, state)
 
 
 def continuation_source(target: Target, name: str) -> str:
@@ -369,9 +458,16 @@ def run_campaign(target: Target, *, offline: bool, detach: bool, interval: int,
             raise ReproductionError("intake override differs from reviewed experiment config")
         intake = configured_intake
     existing = _state_path(target).exists()
+    adopting_bootstrap = existing and target.bootstrap_receipt is not None and not _receipt_path(target).exists()
+    if target.bootstrap_receipt is not None and (not existing or continued_source):
+        raise ReproductionError("bootstrap launch requires its initialized base campaign; it cannot seed a new or continued experiment")
     if existing:
-        _verify_resume(target)  # Reject changed target facts before model work.
         state = _load_state(target)
+        if adopting_bootstrap:
+            _verify_state_contract(target, state)
+            _bootstrap_source(target, state, adopting=True)
+        else:
+            _verify_resume(target)  # Reject changed target facts before model work.
         if continued_source and state.get("substrate_commit") != continued_source:
             raise ReproductionError("resumed campaign differs from the requested continuation source")
         if state.get("status") in TERMINAL:
@@ -411,6 +507,8 @@ def run_campaign(target: Target, *, offline: bool, detach: bool, interval: int,
         if env["ENGINETAILOR_GPU_ALLOCATOR"] == "broker":
             env["CUDA_VISIBLE_DEVICES"] = "-1"  # CPU shield, never physical placement.
     _run([str(python), "-m", "enginetailor.smoke"], env=env)
+    if adopting_bootstrap:
+        _adopt_bootstrap(target)
     if not existing:
         _run(["bash", "scripts/make_base.sh"], env=env)
         source = target.experiment["source"] if target.experiment else {"kind": "existing", "ref": "main"}
@@ -431,11 +529,13 @@ def run_campaign(target: Target, *, offline: bool, detach: bool, interval: int,
         _run(init, env=env)
         _write_receipt(target)
     state = _load_state(target)
-    env["ENGINETAILOR_SEMANTIC_BASELINE"] = state.get("substrate_commit", "")
+    env["ENGINETAILOR_SEMANTIC_BASELINE"] = _bootstrap_source(target, state)
     launch = {"agent": "codex", "model": model, "effort": effort, "semantic_review": semantic_review,
               "semantic_baseline": env["ENGINETAILOR_SEMANTIC_BASELINE"],
               "candidate_variant": env["ENGINETAILOR_SEMANTIC_CANDIDATE_VARIANT"], "offline": offline,
               "snapshot": str(model_path), "budget": target.budget}
+    if target.bootstrap_receipt is not None:
+        launch["bootstrap_receipt_sha256"] = hashlib.sha256(target.bootstrap_receipt.read_bytes()).hexdigest()
     launch_path = _state_path(target).parent / "launch.json"
     if launch_path.exists() and json.loads(launch_path.read_text()) != launch:
         raise ReproductionError("launch settings changed; use a new --name for a different experiment")
@@ -466,6 +566,23 @@ def run_campaign(target: Target, *, offline: bool, detach: bool, interval: int,
             raise ReproductionError(f"original output corpus is incomplete: {reference}") from exc
         if reference_receipt.get("status") != "completed":
             raise ReproductionError(f"original output corpus was not completed: {reference}")
+        if target.bootstrap_receipt is not None:
+            # An old/incomplete directory must not silently replace this reviewed
+            # initial implementation's frozen originals on a resumed launch.
+            try:
+                request = json.loads((reference / "request.json").read_text())
+                artifacts = reference_receipt["artifacts"]
+                if (request["original_commit"] != env["ENGINETAILOR_SEMANTIC_BASELINE"]
+                        or request["baseline_variant"] != target.experiment["semantic"]["baseline_variant"]
+                        or request["suite_sha256"] != hashlib.sha256((REPO / target.experiment["semantic"]["suite"]).read_bytes()).hexdigest()
+                        or not {"request.json", "original.json", "suite.json", "inputs.json"}.issubset(artifacts)):
+                    raise ValueError("original source or suite differs from reviewed bootstrap")
+                for filename, digest in artifacts.items():
+                    artifact = (reference / filename).resolve()
+                    if not artifact.is_relative_to(reference.resolve()) or hashlib.sha256(artifact.read_bytes()).hexdigest() != digest:
+                        raise ValueError("original artifact hash mismatch")
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                raise ReproductionError(f"invalid bootstrap original corpus: {exc}") from exc
         env["ENGINETAILOR_SEMANTIC_REFERENCE"] = str(reference)
     loop = f"enginetailor-loop-{target.name.replace('.', '_')}"
     prior_loop = _session_exists(loop)
@@ -506,12 +623,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-hours", type=float)
     parser.add_argument("--worker-timeout-hours", type=float, help="Supervisor hard wall limit per worker")
     parser.add_argument("--continue-from", help="terminal parent campaign with qualified promoted source")
+    parser.add_argument("--bootstrap-receipt", type=Path,
+                        help="committed reviewed initial implementation receipt for an already initialized base campaign")
     parser.add_argument("--snapshot", type=Path, help="existing pinned checkpoint; no weight download")
     parser.add_argument("--intake", type=Path, help="reviewed generic optimization intake")
     parser.add_argument("--semantic-review", action="store_true", help="require original/candidate output review each task")
     args = parser.parse_args(argv)
     try:
         target = load_target(args.config)
+        if args.bootstrap_receipt:
+            target = replace(target, bootstrap_receipt=args.bootstrap_receipt.expanduser().resolve())
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", args.model):
             raise ReproductionError("invalid Codex model identifier")
         if args.name:

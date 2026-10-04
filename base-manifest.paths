@@ -259,6 +259,7 @@ tests/test_acceptance_runner.py
 tests/test_archive_intake.py
 tests/test_campaign_broker_mode.py
 tests/test_campaign_control_plane.py
+tests/test_campaign_deadline.py
 tests/test_campaign_ecosystem.py
 tests/test_campaign_events.py
 tests/test_campaign_existing_target_promotion.py

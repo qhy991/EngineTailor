@@ -21,14 +21,6 @@ def campaign_stop_condition(
     now_utc: _dt.datetime | None = None,
 ) -> dict[str, str] | None:
     """Return the budget transition the supervisor must apply, if any."""
-    consecutive_stops = int(st.counters.get("consecutive_stops", 0))
-    max_stops = int(st.budget.get("max_consecutive_stops", 3))
-    if consecutive_stops >= max_stops:
-        return {
-            "kind": "replan",
-            "reason": f"max_consecutive_stops={max_stops} hit",
-        }
-
     created = _dt.datetime.strptime(
         st.created_utc, "%Y-%m-%dT%H:%M:%SZ"
     ).replace(tzinfo=_dt.timezone.utc)
@@ -37,11 +29,17 @@ def campaign_stop_condition(
         raise ValueError("now_utc must be timezone-aware")
     elapsed_hours = (now - created).total_seconds() / 3600.0
     max_wall_hours = float(st.budget.get("max_wall_hours", 48))
-    if elapsed_hours > max_wall_hours:
+    if elapsed_hours >= max_wall_hours:
         return {
             "kind": "budget",
             "reason": f"max_wall_hours={max_wall_hours:g} exceeded",
         }
+
+    # An exhausted wall budget cannot be postponed by repeated replanning.
+    consecutive_stops = int(st.counters.get("consecutive_stops", 0))
+    max_stops = int(st.budget.get("max_consecutive_stops", 3))
+    if consecutive_stops >= max_stops:
+        return {"kind": "replan", "reason": f"max_consecutive_stops={max_stops} hit"}
 
     max_tasks = int(st.budget.get("max_tasks", 20))
     if int(st.counters.get("dispatched", 0)) >= max_tasks and not st.running_tasks():

@@ -30,7 +30,8 @@ workload. A **task** tries one bounded optimization inside that campaign.
 `base` commit; its tasks branch from the campaign's current accepted commit.
 Verified improvements accumulate, while rejected candidates leave that tip
 unchanged. An existing trusted target can instead start from an exact `main`
-commit; the prepared Mac experiment uses this existing-target route.
+commit; the Qwen3 Mac preset uses this existing-target route. The MiniCPM5
+campaign instead starts from `base` and records its reviewed model bring-up.
 
 ```mermaid
 flowchart TD
@@ -84,6 +85,7 @@ select a model or hardware backend by inspecting the host.
 | Configuration | Runtime adapter | Resource policy | Validation status |
 |---|---|---|---|
 | [Mac example](targets/qwen3-06b-m4-bf16/optimization-v2.json) | `mlx_qwen3` | One worker and a Metal measurement lock | Local M4 preflight tested |
+| [MiniCPM5 local-agent experiment](targets/minicpm5-2b-m4-bf16-agent-v1/experiment.json) | `mlx_minicpm` | One worker, Metal lock, 18-hour wall budget | New-model bring-up; [campaign instructions and evidence](campaigns/minicpm5-m4-agent-18h/README.md) |
 | [NVIDIA template](docs/reproduction/qwen3-cuda.example.json) | `cuda_qwen3` | Existing `gpu-run` broker; admitted physical device | Launch contracts tested; fill host facts and qualify on NVIDIA |
 | [Qwen3-4B B300 preset](targets/qwen3-4b-b300m3-b1-bf16-pp4k8k-tg128/experiment.json) | `cuda_qwen3` | One worker, bounded broker stages | Exact prepared target; see [launch, continuation and delivery](docs/reproduction/QWEN3-B300.md) |
 | Another architecture/model | A reviewed module in `orchestrate/experiment_adapters/` | Explicit resource admission | Requires its reference, gate and semantic execution adaptation |

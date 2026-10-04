@@ -42,15 +42,21 @@ RUNTIME = "mlx"
 
 def configure_target(runtime: str, suite: Path | None):
     """Select one supported execution adapter and an experiment-owned corpus."""
-    global RUNTIME, SUITE, MODEL, REVISION
-    if runtime not in {"mlx", "mlx-m4", "qwen3-cuda"}:
+    global RUNTIME, SUITE, MODEL, REVISION, GENERATION
+    if runtime not in {"mlx", "mlx-m4", "qwen3-cuda", "minicpm-mlx"}:
         raise ValueError("unsupported semantic runtime")
-    if runtime == "qwen3-cuda" and suite is None:
-        raise ValueError("CUDA semantic review requires an experiment-specific suite")
+    if runtime in {"qwen3-cuda", "minicpm-mlx"} and suite is None:
+        raise ValueError("semantic review requires an experiment-specific suite")
     RUNTIME = runtime
     if suite is not None:
         SUITE = suite.expanduser().resolve(strict=True)
-    if runtime == "qwen3-cuda":
+    GENERATION = {"sampling": "greedy", "thinking": False, "max_new_tokens": 160,
+                  "max_context": 2048, "stop": "checkpoint EOS or token budget"}
+    if runtime == "minicpm-mlx":
+        MODEL = "openbmb/MiniCPM5-2B"
+        REVISION = "f97400052a43d642bbc6e9975e2397e3ae6a6b52"
+        GENERATION.update(max_new_tokens=256, max_context=4096)
+    elif runtime == "qwen3-cuda":
         MODEL = "Qwen/Qwen3-4B"
         REVISION = "1cfa9a7208912126459214e8b04321603b3df60c"
     else:
@@ -121,6 +127,9 @@ def baseline_worktree(repo: Path, commit: str):
 
 
 def read_suite(path: Path | None = None):
+    if RUNTIME == "minicpm-mlx":
+        from enginetailor.models.minicpm.contract import read_suite as read_minicpm_suite
+        return read_minicpm_suite(path or SUITE)
     data = json.loads((path or SUITE).read_bytes())
     cases = data.get("cases")
     if (data.get("schema_version") != 1 or data.get("max_new_tokens") != 160
@@ -141,6 +150,9 @@ def trusted_imports():
 
 def snapshot_identity(path: Path):
     trusted_imports()
+    if RUNTIME == "minicpm-mlx":
+        from enginetailor.models.minicpm.contract import snapshot_identity as minicpm_identity
+        return minicpm_identity(path)
     from enginetailor.models.mlx.snapshot import resolve_snapshot, snapshot_manifest
     if not path.expanduser().is_dir():
         raise ValueError("snapshot must already exist locally; downloads are forbidden")
@@ -168,10 +180,10 @@ def snapshot_identity(path: Path):
 
 
 def local_snapshot(requested: Path | None) -> Path:
-    if RUNTIME == "qwen3-cuda":
+    if RUNTIME in {"qwen3-cuda", "minicpm-mlx"}:
         raw = requested or os.environ.get("ENGINETAILOR_MODEL_DIR")
         if not raw or not Path(raw).is_dir():
-            raise ValueError("CUDA semantic collection requires an existing local checkpoint")
+            raise ValueError("semantic collection requires an existing local checkpoint")
         return Path(raw).resolve()
     trusted_imports()
     from orchestrate.local_experiment import DEFAULT_CONFIG, load_config, resolve_model
@@ -179,11 +191,20 @@ def local_snapshot(requested: Path | None) -> Path:
 
 
 def evidence_tokenizer(snapshot: Path):
+    if RUNTIME == "minicpm-mlx":
+        from enginetailor.models.minicpm.contract import load_tokenizer
+        return load_tokenizer(snapshot)
     from tokenizers import Tokenizer
     return Tokenizer.from_file(str(snapshot / "tokenizer.json"))
 
 
 def fixed_inputs(suite, snapshot: Path):
+    if RUNTIME == "minicpm-mlx":
+        from enginetailor.models.minicpm.contract import fixed_inputs as minicpm_inputs
+        inputs = minicpm_inputs(suite, snapshot)
+        if inputs["generation"] != GENERATION:
+            raise ValueError("MiniCPM generation differs from the trusted semantic contract")
+        return inputs
     # Tokenize once with the trusted, explicit Qwen no-think envelope. Every
     # source checkout receives this identical integer list rather than making
     # its own prompt using candidate-controlled code.
@@ -207,7 +228,7 @@ def fixed_inputs(suite, snapshot: Path):
 def greedy_answer(session, prompt, eos):
     token = int(session.prefill_top1(prompt))
     out = [token]
-    for _ in range(159):
+    for _ in range(GENERATION["max_new_tokens"] - 1):
         if token in eos:
             break
         token = int(session.decode_top1(token))
@@ -232,6 +253,8 @@ def worker(args):
     # The trusted script is outside the detached checkout. Explicitly select
     # its cwd as the only repository import root before loading runtime code.
     sys.path.insert(0, str(source))
+    if RUNTIME == "minicpm-mlx":
+        return minicpm_worker(args, source)
     if RUNTIME == "qwen3-cuda":
         return cuda_worker(args, source)
     if RUNTIME == "mlx-m4":
@@ -275,6 +298,45 @@ def worker(args):
     finally:
         runner.close()
     if clean_commit(source) != result["source_commit"]:
+        raise ValueError("worker source changed during generation")
+
+
+def minicpm_worker(args, source):
+    from enginetailor.models.minicpm import engine as runtime
+    if args.variant not in {"public", "candidate"}:
+        raise ValueError("MiniCPM semantic review requires public or candidate")
+    if not Path(runtime.__file__).resolve().is_relative_to(source):
+        raise ValueError("runtime import escaped the selected source checkout")
+    expected = json.loads((args.output / "request.json").read_text())
+    inputs = json.loads((args.output / "inputs.json").read_text())
+    commit = clean_commit(source)
+    if commit != expected[args.worker + "_commit"]:
+        raise ValueError("worker source commit moved")
+    snapshot = Path(expected["snapshot"]["path"])
+    if snapshot_identity(snapshot) != expected["snapshot"]:
+        raise ValueError("worker checkpoint contents differ from pinned request")
+    tokenizer = evidence_tokenizer(snapshot)
+    result = {"schema": SCHEMA, "role": args.worker, "source_commit": commit,
+              "variant": args.variant, "snapshot_sha256": expected["snapshot"]["manifest_sha256"],
+              "inputs_sha256": sha256(args.output / "inputs.json"), "answers": []}
+    runner = runtime.Engine(snapshot, variant=args.variant)
+    try:
+        for case in inputs["cases"]:
+            tokens = greedy_answer(runner.new_session(), case["prompt_token_ids"], inputs["eos_token_ids"])
+            # Native tool-call XML delimiters are tokenizer special tokens;
+            # stripping them would hide structural correctness from review.
+            text = tokenizer.decode(tokens, skip_special_tokens=False)
+            row = {**case, "text": text, "raw_text": tokenizer.decode(tokens, skip_special_tokens=False),
+                   "token_ids": tokens, "generated_tokens": len(tokens),
+                   "finish_reason": "eos" if tokens[-1] in inputs["eos_token_ids"] else "length",
+                   "replacement_characters": text.count("\ufffd"),
+                   "unexpected_controls": sum(unicodedata.category(c) == "Cc" and c not in "\n\r\t" for c in text)}
+            result["answers"].append(row)
+            save_json(args.output / f"{args.worker}.json", result)
+            print(f"{args.worker}/{case['id']}: {row['finish_reason']} {text}", flush=True)
+    finally:
+        runner.close()
+    if clean_commit(source) != commit:
         raise ValueError("worker source changed during generation")
 
 
@@ -361,13 +423,14 @@ def write_pairs_markdown(output: Path, pairs, request):
     lines = ["# Original and optimized answers", "", POLICY, "",
              f"Original source: `{request['original_commit']}` ({request['baseline_variant']}).",
              f"Candidate source: `{request['candidate_commit']}` ({request['candidate_variant']}).", "",
-             "Greedy no-think generation, checkpoint EOS or 160 new tokens; review every complete answer.", "",
+             f"Greedy no-think generation, checkpoint EOS or {GENERATION['max_new_tokens']} new tokens; review every complete answer.", "",
              "Edit review.json to record changed-answer judgments. Receipt validation checks evidence and review coverage; it does not independently prove semantics.", ""]
     for pair in pairs:
-        lines += [f"## {pair['id']}", "", pair["question"], "", "Rubric context: " + pair["rubric"], ""]
+        lines += [f"## {pair['id']}", "", case_description(pair), "", "Rubric context: " + pair["rubric"], ""]
         for role in ("original", "candidate"):
             row = pair[role]
-            lines += ["### " + role.capitalize(), "", row["text"], "",
+            display = "```text\n" + row["raw_text"] + "\n```" if RUNTIME == "minicpm-mlx" else row["text"]
+            lines += ["### " + role.capitalize(), "", display, "",
                       f"Finish: {row['finish_reason']}; tokens: {row['generated_tokens']}; replacement characters: {row['replacement_characters']}; controls: {row['unexpected_controls']}.", ""]
         lines += [f"Exact output identical: {pair['identical']}", ""]
     (output / "pairs.md").write_text("\n".join(lines) + "\n")
@@ -420,9 +483,27 @@ def frozen_reference(path: Path, expected):
     return (path / "original.json").read_bytes(), descriptor
 
 
+def case_description(case):
+    if "question" in case:
+        return case["question"]
+    return "```json\n" + json.dumps({key: case[key] for key in ("messages", "tools") if key in case}, ensure_ascii=False, indent=2) + "\n```"
+
+
+@contextmanager
+def minicpm_metal_lock():
+    import fcntl
+    raw = os.environ.get("ENGINETAILOR_ACCELERATOR_LOCK")
+    if not raw or not Path(raw).expanduser().is_absolute():
+        raise ValueError("MiniCPM collection requires an explicit absolute accelerator lock")
+    path = Path(raw).expanduser()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a") as stream:
+        fcntl.flock(stream, fcntl.LOCK_EX)
+        yield
+
+
 def collect(args) -> int:
     trusted_imports()
-    from orchestrate.local_experiment import DEFAULT_CONFIG, load_config, metal_lock, preflight
     candidate = args.candidate_worktree.resolve()
     baseline = baseline_pin(candidate, args.baseline)
     prepare = getattr(args, "prepare_reference", False)
@@ -440,10 +521,22 @@ def collect(args) -> int:
                 raise ValueError("CUDA collection must run inside an admitted broker job")
             environment = {"runtime": RUNTIME, "python": sys.version.split()[0]}
             lease = nullcontext()
+        elif RUNTIME == "minicpm-mlx":
+            environment = {"runtime": RUNTIME, "python": sys.version.split()[0]}
+            lease = minicpm_metal_lock()
         else:
+            from orchestrate.local_experiment import DEFAULT_CONFIG, load_config, metal_lock, preflight
             environment = None
             lease = metal_lock()
         with lease:
+            if RUNTIME == "minicpm-mlx":
+                import mlx.core as mx
+                if not mx.metal.is_available():
+                    raise ValueError("MiniCPM collection requires Metal")
+                hardware = mx.device_info()
+                if hardware.get("device_name") != "Apple M4" or hardware.get("memory_size") != 17179869184:
+                    raise ValueError("MiniCPM experiment requires Apple M4 with 16 GiB")
+                environment["hardware"] = hardware
             if environment is None:
                 environment = preflight(load_config(DEFAULT_CONFIG))
             suite = read_suite()
@@ -476,7 +569,8 @@ def collect(args) -> int:
                 lines = ["# Frozen original answers", "", f"Source: `{baseline}`; variant: {args.baseline_variant}.", "",
                          "These are the original model's saved outputs, including any existing factual errors.", ""]
                 for case, row in zip(suite["cases"], original_result["answers"]):
-                    lines += [f"## {case['id']}", "", case["question"], "", row["text"], ""]
+                    display = "```text\n" + row["raw_text"] + "\n```" if RUNTIME == "minicpm-mlx" else row["text"]
+                    lines += [f"## {case['id']}", "", case_description(case), "", display, ""]
                 (output / "standard-answers.md").write_text("\n".join(lines) + "\n")
                 names = ("suite.json", "inputs.json", "request.json", "original.json", "standard-answers.md")
             else:
@@ -504,21 +598,21 @@ def collect(args) -> int:
 def validate_answer(row, case, eos):
     tokens = row.get("token_ids")
     if (row.get("id") != case["id"] or row.get("prompt_token_ids") != case["prompt_token_ids"]
-            or not isinstance(tokens, list) or not 1 <= len(tokens) <= 160
+            or not isinstance(tokens, list) or not 1 <= len(tokens) <= GENERATION["max_new_tokens"]
             or any(type(token) is not int or token < 0 for token in tokens)
             or row.get("generated_tokens") != len(tokens)):
         raise ValueError("invalid output ids, input ids, or generation length")
     if any(token in eos for token in tokens[:-1]):
         raise ValueError("generation continued after EOS")
     finish = "eos" if tokens[-1] in eos else "length"
-    if row.get("finish_reason") != finish or (finish == "length" and len(tokens) != 160):
+    if row.get("finish_reason") != finish or (finish == "length" and len(tokens) != GENERATION["max_new_tokens"]):
         raise ValueError("invalid EOS/length stop record")
     if not isinstance(row.get("text"), str) or not isinstance(row.get("raw_text"), str):
         raise ValueError("answers require complete readable and raw text")
 
 
 def validate_decoded_answer(row, tokenizer):
-    text = tokenizer.decode(row["token_ids"], skip_special_tokens=True)
+    text = tokenizer.decode(row["token_ids"], skip_special_tokens=RUNTIME != "minicpm-mlx")
     raw = tokenizer.decode(row["token_ids"], skip_special_tokens=False)
     if row["text"] != text or row["raw_text"] != raw:
         raise ValueError("recorded answer text does not decode from the recorded token ids")
@@ -559,11 +653,11 @@ def validate_review(review, pairs, digest):
         for field in ("baseline_assessment", "candidate_assessment", "introduced_change"):
             if not isinstance(row.get(field), str) or len(row[field].strip()) < 16:
                 raise ValueError("changed-answer review needs baseline/candidate assessments and a change explanation")
-    if changed:
+    if changed or RUNTIME == "minicpm-mlx":
         reviewer = review.get("reviewer", {})
         if (not reviewer.get("name", "").strip() or reviewer.get("kind") not in {"agent", "human"}
                 or len(reviewer.get("method", "").strip()) < 16):
-            raise ValueError("non-identical answers require an identified agent or human reviewer")
+            raise ValueError("semantic answers require an identified agent or human reviewer")
 
 
 def check_review(args) -> int:
@@ -630,7 +724,7 @@ def check_review(args) -> int:
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--runtime", choices=("mlx", "mlx-m4", "qwen3-cuda"),
+    parser.add_argument("--runtime", choices=("mlx", "mlx-m4", "qwen3-cuda", "minicpm-mlx"),
                         default=os.environ.get("ENGINETAILOR_SEMANTIC_RUNTIME", "mlx"))
     parser.add_argument("--suite", type=Path,
                         default=os.environ.get("ENGINETAILOR_SEMANTIC_SUITE"))

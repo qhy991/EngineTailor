@@ -59,6 +59,15 @@ class GateCapability:
 # not optimization acceptance authorities and must never become eligible just
 # because their filenames happen to start with ``gate_``.
 GATES = {
+    # MiniCPM5-2B on Apple M4: experiment-owned bilingual agent inputs,
+    # independent HF/MPS reference trajectories, and corrupt-output control.
+    "enginetailor.models.minicpm.gate": GateCapability(
+        precisions=frozenset({"bf16"}),
+        allowed_flags=frozenset({"--candidate-variant"}),
+        value_flags=(("--candidate-variant", frozenset({"public", "candidate"})),),
+        max_shape_positionals=0,
+        smoke_module="enginetailor.models.minicpm.smoke",
+    ),
     "enginetailor.models.qwen3.gate": GateCapability(
         precisions=frozenset({"bf16", "fp8"}),
         allowed_flags=frozenset({"--strict", "--fp8-baseline-attr"}),

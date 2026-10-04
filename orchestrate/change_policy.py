@@ -41,6 +41,14 @@ WHOLE_FILE_PATTERNS = (
     "enginetailor/models/mlx/m4/reference.py",
     "enginetailor/models/mlx/m4/runtime.py",
     "enginetailor/models/mlx/m4/support.py",
+    # MiniCPM oracle, native chat inputs, checkpoint provenance, measurement
+    # schedule and its experiment-owned questions are trusted together.
+    "enginetailor/models/minicpm/contract.py",
+    "enginetailor/models/minicpm/reference.py",
+    "enginetailor/models/minicpm/__init__.py",
+    "enginetailor/models/__init__.py",
+    "targets/minicpm5-2b-m4-bf16-agent-v1/**",
+    "tests/test_minicpm*.py",
     # Model lanes moved under enginetailor/models/<lane>/; the judge/measurement files
     # inside them keep whole-file protection at their new paths.
     "enginetailor/models/*/gate*.py",
@@ -79,6 +87,7 @@ WHOLE_FILE_PATTERNS = (
     "enginetailor/perf_metrics.py",
     "scripts/measure_vllm.py",
     "scripts/measure_sglang.py",
+    "scripts/measure_minicpm_pairs.py",
     # Root-level site/user customization hooks shadow stdlib/third-party imports
     # before the gate reaches any judge code.
     "sitecustomize.py",
@@ -87,6 +96,9 @@ WHOLE_FILE_PATTERNS = (
     "torch/**",
     "tokenizers/**",
     "transformers/**",
+    "mlx/**",
+    "mlx_lm/**",
+    "safetensors/**",
     "scripts/bench_progress.sh",
     "scripts/progress_record.py",
     "scripts/probe_serve_path.py",
