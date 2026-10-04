@@ -46,3 +46,25 @@ corrupt control convicted,16 frozen original answers unchanged. This observation
 does not alter the separate paired gains above. [Delivery audit](../campaigns/qwen3-m4-bf16-continuation/DELIVERY-FINAL-AUDIT.json)
 and [receipt](../campaigns/qwen3-m4-bf16-continuation/delivery-qualification/758767007f0e-1790999521651027000/receipt.json)
 bind the exact immutable target, raw evidence and qualification note.
+
+## MiniCPM5-2B Apple M4 BF16 agent requests
+
+Fixed revisionf9740005, M4/16GiB, B1/ctx4096/o256, sixteen bilingual real requests,
+four equal category weights, native greedy nonthinking, fresh KV and frozen
+teacher trajectories. Primary is synchronized complete request latency, with one
+untimed whole-suite pass and one measured pass per immutable process.
+
+|2026-10-04 local compilation / table composition|A -> B request ms|Geometric B/A|Upper one-sided95%|
+|---|---:|---:|---:|
+|Worker40-arm counterbalanced set|1730.547689 ->1687.309262|0.975014599345|0.979815145236|
+|Fresh independent manager40-arm set|1741.740576 ->1680.871553|0.965052761791|0.972366721948|
+
+Both sets pass all case guards;430/433, EN262/262/ZH168/171, corrupt0/433 and
+all16 complete frozen answers unchanged. Peak+45.014599MiB. Source integration
+b2b69a71 equals measured bac1d330 runtime bytes; final/public target qualification
+is pending. [Worker result](../runs/minicpm-local-parity-compile/RESULT.md) and
+[admission review](../campaigns/minicpm5-m4-agent-18h/measurement-review/LOCAL-ADMISSION-REVIEW.md)
+retain separate estimates, complete archived raw sets and limitations. No
+cross-session percentage composition or same-host SGLang/vLLM claim. The CUDA/
+Qwen progress script selects a different runtime; this Metal lane records its
+registered metric directly rather than running that unrelated benchmark.
