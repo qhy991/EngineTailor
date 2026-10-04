@@ -268,6 +268,7 @@ tests/test_campaign_lock_run.py
 tests/test_campaign_memory_hook.py
 tests/test_campaign_merge_hardening.py
 tests/test_campaign_multi_gpu.py
+tests/test_campaign_notify.py
 tests/test_campaign_target_delivery.py
 tests/test_campaign_target_environment.py
 tests/test_campaign_target_lifecycle.py

@@ -12,6 +12,7 @@ print the line and return False rather than raising.
 from __future__ import annotations
 
 import subprocess
+import time
 
 from . import events
 
@@ -38,10 +39,19 @@ def notify(name: str, message: str, enter: bool = True) -> bool:
     # -l = literal, so slashes / spaces are not interpreted as tmux keys.
     subprocess.run(["tmux", "send-keys", "-t", session, "-l", message], check=False)
     if enter:
+        # Let the TUI's paste-burst buffer settle. An immediate Enter after a
+        # long literal payload can be consumed as a pasted newline, leaving
+        # the notification in the composer instead of waking the manager.
+        time.sleep(0.5)
         subprocess.run(["tmux", "send-keys", "-t", session, "Enter"], check=False)
     return True
 
 
 def notify_event(name: str, event: dict) -> bool:
     """Render a compact event and send it to the manager."""
+    # The manager has just classified this recipe itself. The durable ledger
+    # retains it; echoing a whole inventory back floods the live prompt and
+    # delays actionable worker/verification events.
+    if event.get("type") == "memory_classified":
+        return False
     return notify(name, "EVENT " + events.one_line(event))
