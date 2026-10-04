@@ -1,5 +1,10 @@
 # Target engine migration
 
+The separate [research-branch conversion](../migrations/research-branches-20261004/README.md)
+pins current research branches and archived targets, materializes renamed source
+closures outside the public checkout, and records static checks and outstanding
+hardware obligations. It does not change the qualification status below.
+
 Status: **code organization complete for the agreed model and adapter scope; full-model/GPU
 qualification not performed**. The owner explicitly scoped these deliveries to
 refactoring and focused CPU checks, without model downloads or performance runs.

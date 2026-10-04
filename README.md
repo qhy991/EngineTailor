@@ -21,6 +21,10 @@ Only these are long-lived public branch roles. `campaign/*`, `task/*` and
 evidence have been preserved. Retired `model/*` and release-preparation branches
 are archived externally; they are not deployment choices.
 
+For previous research branches, use the [offline migration catalog](migrations/research-branches-20261004/README.md).
+It covers 24 source candidates with reproducible conversion and static checks;
+hardware qualification remains required before deployment or optimization admission.
+
 ## Campaigns and tasks: where branches start
 
 A **campaign** optimizes one fixed model revision, hardware, precision and

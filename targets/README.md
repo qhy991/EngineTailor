@@ -1,5 +1,9 @@
 # Target profiles
 
+Previously separate research branches have an [offline migration catalog](../migrations/research-branches-20261004/README.md).
+It provides source-bound candidate packets and validation obligations; these
+are not qualified deployment targets or ready-made optimization configurations.
+
 For model execution entrypoints, use the [model source map](../enginetailor/models/README.md).
 This directory holds environment profiles and target-specific intake/provider
 artifacts; it is not a second runtime implementation tree. Stable target IDs

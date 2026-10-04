@@ -1,0 +1,3621 @@
+{
+  "schema_version": 1,
+  "source_repository": "https://github.com/qhy991/omoe",
+  "captured_date": "2026-10-04",
+  "state": "offline_migration_not_qualification",
+  "candidates": [
+    {
+      "id": "flux1-vae-b200",
+      "source_ref": "refs/tags/arch/archive/home-20260809/omoe/target/flux1-vae-b200",
+      "source_commit": "5df5a1c3fd1d43845b6355751193c1e62da70fa8",
+      "source_repository": "https://github.com/qhy991/omoe",
+      "family": "flux1-vae",
+      "hardware": "1x NVIDIA B200 sm_100 under one exclusive campaign GPU lease; CUDA 13.0; torch 2.11.0+cu130",
+      "workload": "decode-only latent B=1,C=16,H=128,W=128 to BF16 RGB 1024x1024; seed=0; fixed-shape torch.compile candidate; median-of-5 CUDA-event timing; exclude load, compile, input creation, output checks, encode, DiT, and IO",
+      "model_revision": null,
+      "roots": [
+        "omoe/__init__.py",
+        "omoe/backends/__init__.py",
+        "omoe/backends/flux_vae_mid_attn.py",
+        "omoe/backends/flux_vae_up3.py",
+        "omoe/bench_flux_vae.py",
+        "omoe/engine_plan.py",
+        "omoe/gate_flux_vae.py",
+        "omoe/loader_flux_vae.py",
+        "omoe/model_flux_vae.py"
+      ],
+      "entry_module": "omoe.gate_flux_vae",
+      "evidence_paths": [
+        "target-spec.json",
+        "target-manifest.json",
+        "TARGET.md",
+        "README.md"
+      ],
+      "fallback_commit": "0e54b18e1f798b2feeb6d605012823fdbd7ab875",
+      "status": "prepared_unverified",
+      "qualification_required": [
+        "checkpoint revision and manifest",
+        "exact hardware and runtime lock",
+        "experiment-owned real inputs and frozen original outputs",
+        "independent numerical gate and negative control",
+        "complete semantic/output review",
+        "paired end-to-end timing and exact source closure"
+      ],
+      "gpu_tested": false,
+      "historical_spec": {
+        "base_commit": "aed62f45fd38d57acc39c74622c1e6c10a48cd15",
+        "benchmark_command": "python -m omoe.bench_flux_vae --res 1024 --warmup 3 --repeats 5 --path candidate --variant compile",
+        "branch": "target/flux1-vae-b200",
+        "common_runtime_files": [
+          "omoe/__init__.py",
+          "omoe/backends/__init__.py",
+          "omoe/engine_plan.py"
+        ],
+        "family": "flux1-vae",
+        "gate": "python -m omoe.gate_flux_vae",
+        "generated_source_overrides": [],
+        "hardware": "1x NVIDIA B200 sm_100 under one exclusive campaign GPU lease; CUDA 13.0; torch 2.11.0+cu130",
+        "history_mode": "orphan_root",
+        "model": "FLUX.1 AutoencoderKL decoder; ModelScope AI-ModelScope/FLUX.1-dev vae; weights sha256 f5b59a26851551b67ae1fe58d32e76486e1e812def4696a4bea97f16604d40a3",
+        "overlay_files": [
+          "omoe/backends/flux_vae_mid_attn.py",
+          "omoe/backends/flux_vae_up3.py",
+          "omoe/bench_flux_vae.py",
+          "omoe/gate_flux_vae.py",
+          "omoe/loader_flux_vae.py",
+          "omoe/model_flux_vae.py"
+        ],
+        "precision": "bf16",
+        "previous_projection_commit": null,
+        "qualification": "promoted_source_qualified; strict projection requires exact hardware requalification",
+        "schema_version": 2,
+        "source_commit": "0e54b18e1f798b2feeb6d605012823fdbd7ab875",
+        "source_repository": "Agents-Native-Engine",
+        "tree_policy": {
+          "campaign_events_excluded": true,
+          "hardware_assets_scoped": true,
+          "knowledge_plane_external": true,
+          "one_model_family": true,
+          "task_history_excluded": true
+        },
+        "workload": "decode-only latent B=1,C=16,H=128,W=128 to BF16 RGB 1024x1024; seed=0; fixed-shape torch.compile candidate; median-of-5 CUDA-event timing; exclude load, compile, input creation, output checks, encode, DiT, and IO"
+      }
+    },
+    {
+      "id": "glm52-b200-mla-m16-m32-bootstrap",
+      "source_ref": "refs/tags/arch/archive/home-20260809/omoe/target/glm52/b200/mla-m16-m32-bootstrap",
+      "source_commit": "0fb23fbd57933a947141d8a021f213e810719ee6",
+      "source_repository": "https://github.com/qhy991/omoe",
+      "family": "glm52",
+      "hardware": "NVIDIA B200 planned; this Phase-0 adapter was CPU-only",
+      "workload": "MLA sparse-combine M16/M32 with dynamic page counts",
+      "model_revision": null,
+      "roots": [
+        "omoe/__init__.py",
+        "omoe/bench_sglang_glm52_mla.py",
+        "omoe/gate_sglang_glm52_mla.py",
+        "omoe/ops/__init__.py",
+        "omoe/ops/registry.py",
+        "omoe/quantization/__init__.py",
+        "omoe/quantization/admission.py",
+        "omoe/quantization/contract.py",
+        "omoe/quantization/execution.py",
+        "omoe/quantization/hardware.py",
+        "omoe/quantization/quality.py",
+        "omoe/quantization/weights.py",
+        "omoe/smoke.py"
+      ],
+      "entry_module": "omoe.gate_sglang_glm52_mla",
+      "evidence_paths": [
+        "target-spec.json",
+        "target-manifest.json",
+        "TARGET.md",
+        "README.md"
+      ],
+      "fallback_commit": "a1b073c309d2b6cf3f2d6ac67f23e4e917e47e80",
+      "status": "prepared_unverified",
+      "qualification_required": [
+        "checkpoint revision and manifest",
+        "exact hardware and runtime lock",
+        "experiment-owned real inputs and frozen original outputs",
+        "independent numerical gate and negative control",
+        "complete semantic/output review",
+        "paired end-to-end timing and exact source closure"
+      ],
+      "gpu_tested": false,
+      "historical_spec": {
+        "base_commit": "ccb72803254cdf362715bf7c2d78450acaf8dd7d",
+        "branch": "target/glm52/b200/mla-m16-m32-bootstrap",
+        "branch_kind": "strict_target_source",
+        "common_runtime_files": [
+          "environment-b200.yml",
+          "omoe/ops/__init__.py",
+          "omoe/quantization/__init__.py",
+          "omoe/quantization/admission.py",
+          "omoe/quantization/contract.py",
+          "omoe/quantization/execution.py",
+          "omoe/quantization/hardware.py",
+          "omoe/quantization/quality.py",
+          "omoe/quantization/weights.py",
+          "orchestrate/__init__.py",
+          "orchestrate/acceptance_runner.py",
+          "orchestrate/campaign/__init__.py",
+          "orchestrate/campaign/collect.py",
+          "orchestrate/change_policy.py",
+          "orchestrate/exporter/common.py",
+          "orchestrate/task_contract.py",
+          "orchestrate/verify_config.py"
+        ],
+        "family": "glm52",
+        "gate": "python -m omoe.gate_sglang_glm52_mla (production inputs required)",
+        "generated_source_overrides": [
+          "README.md",
+          "TARGET.md",
+          "omoe/__init__.py",
+          "omoe/ops/registry.py",
+          "omoe/smoke.py",
+          "orchestrate/exporter/__init__.py",
+          "orchestrate/gate_registry.py",
+          "recipes/INDEX.md"
+        ],
+        "hardware": "NVIDIA B200 planned; this Phase-0 adapter was CPU-only",
+        "history_mode": "orphan_root",
+        "knowledge_plane": {
+          "canonical_branch": "main",
+          "retention_snapshot_main_commit": "2c5e8cb378de743d97881740a8047824895bc711",
+          "shipped_in_target": false,
+          "task_recovery_bundle": "/home/qinhaiyan/ane-retention-archives/20260801-owner-approved-cleanup-v1/pre-cleanup-refs.bundle"
+        },
+        "model": "GLM-5.2 production SGLang plus FlashMLA",
+        "overlay_files": [
+          "docs/SGLANG-EXTERNAL-TARGET.md",
+          "omoe/bench_sglang_glm52_mla.py",
+          "omoe/gate_sglang_glm52_mla.py",
+          "orchestrate/external_spawn.py",
+          "orchestrate/external_target.py",
+          "orchestrate/external_verify.py",
+          "orchestrate/gate_registry.py",
+          "tests/test_external_target.py",
+          "tests/test_gate_sglang_glm52_mla_contract.py"
+        ],
+        "precision": "bf16",
+        "previous_projection_commit": "784fe401a4c33ad700daeb4683723d9b178aa3fd",
+        "qualification": "bootstrap_only_not_production; no GPU GATE PASS",
+        "schema_version": 2,
+        "source_commit": "a1b073c309d2b6cf3f2d6ac67f23e4e917e47e80",
+        "source_repository": "/home/qinhaiyan/Agents-Native-Engine-glm52-mla-adapter",
+        "structural_validation": {
+          "commands": [
+            "python -m compileall -q .",
+            "python -m omoe.smoke"
+          ],
+          "production_gate_required": true
+        },
+        "tree_policy": {
+          "campaign_events_excluded": true,
+          "control_plane_excluded_except_target_adapter": true,
+          "generated_operator_registry": true,
+          "hardware_assets_scoped": true,
+          "knowledge_plane_external": true,
+          "one_model_family": true,
+          "task_history_excluded": true
+        },
+        "workload": "MLA sparse-combine M16/M32 with dynamic page counts"
+      }
+    },
+    {
+      "id": "llama31-8b-b200-b1-pp-tg-4k8k",
+      "source_ref": "refs/tags/arch/archive/home-20260809/omoe/target/llama31-8b/b200/b1-pp-tg-4k8k",
+      "source_commit": "c1df578357fb88d43e37fcce04262afabe8834a6",
+      "source_repository": "https://github.com/qhy991/omoe",
+      "family": "llama31",
+      "hardware": "1x NVIDIA B200 sm_100",
+      "workload": "BF16 batch=1 prefill and token generation at 4k/8k context",
+      "model_revision": null,
+      "roots": [
+        "omoe/__init__.py",
+        "omoe/backends/__init__.py",
+        "omoe/backends/dg_swiglu.py",
+        "omoe/backends/fp8_gemm.py",
+        "omoe/backends/nongemm_fusion.py",
+        "omoe/backends/rope.py",
+        "omoe/engine_plan.py",
+        "omoe/gate_llama.py",
+        "omoe/graph_decode.py",
+        "omoe/harness.py",
+        "omoe/kernels/deepgemm_swiglu/sm100_store_cd_swiglu.cuh",
+        "omoe/kv_cache.py",
+        "omoe/loader.py",
+        "omoe/model_llama.py",
+        "omoe/ops/__init__.py",
+        "omoe/ops/attention.py",
+        "omoe/ops/mlp.py",
+        "omoe/ops/registry.py",
+        "omoe/ops/rmsnorm.py",
+        "omoe/ops/rope.py",
+        "omoe/plan_llama.py",
+        "omoe/smoke.py"
+      ],
+      "entry_module": "omoe.gate_llama",
+      "evidence_paths": [
+        "target-spec.json",
+        "target-manifest.json",
+        "TARGET.md",
+        "README.md"
+      ],
+      "fallback_commit": "34722ae6bf997cd3d8f8a67cb67da2b8e984fc1b",
+      "status": "prepared_unverified",
+      "qualification_required": [
+        "checkpoint revision and manifest",
+        "exact hardware and runtime lock",
+        "experiment-owned real inputs and frozen original outputs",
+        "independent numerical gate and negative control",
+        "complete semantic/output review",
+        "paired end-to-end timing and exact source closure"
+      ],
+      "gpu_tested": false,
+      "historical_spec": {
+        "base_commit": "ccb72803254cdf362715bf7c2d78450acaf8dd7d",
+        "branch": "target/llama31-8b/b200/b1-pp-tg-4k8k",
+        "branch_kind": "strict_target_source",
+        "common_runtime_files": [
+          "environment-b200.yml",
+          "omoe/__init__.py",
+          "omoe/backends/__init__.py",
+          "omoe/backends/dg_swiglu.py",
+          "omoe/backends/fp8_gemm.py",
+          "omoe/backends/nongemm_fusion.py",
+          "omoe/backends/rope.py",
+          "omoe/engine_plan.py",
+          "omoe/graph_decode.py",
+          "omoe/harness.py",
+          "omoe/kernels/deepgemm_swiglu/sm100_store_cd_swiglu.cuh",
+          "omoe/kv_cache.py",
+          "omoe/loader.py",
+          "omoe/model_llama.py",
+          "omoe/ops/__init__.py",
+          "omoe/ops/attention.py",
+          "omoe/ops/mlp.py",
+          "omoe/ops/rmsnorm.py",
+          "omoe/ops/rope.py",
+          "omoe/plan_llama.py"
+        ],
+        "family": "llama31",
+        "gate": "python -m omoe.gate_llama 128",
+        "generated_source_overrides": [
+          "README.md",
+          "TARGET.md",
+          "omoe/ops/registry.py",
+          "omoe/smoke.py",
+          "recipes/INDEX.md"
+        ],
+        "hardware": "1x NVIDIA B200 sm_100",
+        "history_mode": "orphan_root",
+        "knowledge_plane": {
+          "canonical_branch": "main",
+          "retention_snapshot_main_commit": "2c5e8cb378de743d97881740a8047824895bc711",
+          "shipped_in_target": false,
+          "task_recovery_bundle": "/home/qinhaiyan/ane-retention-archives/20260801-owner-approved-cleanup-v1/pre-cleanup-refs.bundle"
+        },
+        "model": "meta-llama/Llama-3.1-8B-Instruct",
+        "overlay_files": [
+          "campaigns/llama31-8b-b200-pp/OBJECTIVE.md",
+          "campaigns/llama31-8b-b200/OBJECTIVE.md",
+          "docs/TIP-SCOREBOARD-llama31-8b-b200.md"
+        ],
+        "precision": "bf16",
+        "previous_projection_commit": "fbaa39142c52ed24373a19a9b35b853f707e1470",
+        "qualification": "historical_evidence_only; projection requires requalification",
+        "schema_version": 2,
+        "source_commit": "34722ae6bf997cd3d8f8a67cb67da2b8e984fc1b",
+        "source_repository": "/home/qinhaiyan/Agents-Native-Engine",
+        "structural_validation": {
+          "commands": [
+            "python -m compileall -q .",
+            "python -m omoe.smoke"
+          ],
+          "production_gate_required": true
+        },
+        "tree_policy": {
+          "campaign_events_excluded": true,
+          "control_plane_excluded_except_target_adapter": true,
+          "generated_operator_registry": true,
+          "hardware_assets_scoped": true,
+          "knowledge_plane_external": true,
+          "one_model_family": true,
+          "task_history_excluded": true
+        },
+        "workload": "BF16 batch=1 prefill and token generation at 4k/8k context"
+      }
+    },
+    {
+      "id": "llama31-8b-b200-serve-c16",
+      "source_ref": "refs/tags/arch/archive/home-20260809/omoe/target/llama31-8b/b200/serve-c16",
+      "source_commit": "6c26bbb967dbcb5c5a8a8c73f1ad6dbbada0e32a",
+      "source_repository": "https://github.com/qhy991/omoe",
+      "family": "llama31",
+      "hardware": "1x NVIDIA B200 sm_100",
+      "workload": "OpenAI serving, continuous batch capacity=16, max_len=2048, max_tokens=128",
+      "model_revision": null,
+      "roots": [
+        "omoe/__init__.py",
+        "omoe/backends/__init__.py",
+        "omoe/backends/dg_swiglu.py",
+        "omoe/backends/fp8_gemm.py",
+        "omoe/backends/nongemm_fusion.py",
+        "omoe/backends/rope.py",
+        "omoe/engine_plan.py",
+        "omoe/gate_llama.py",
+        "omoe/graph_decode.py",
+        "omoe/harness.py",
+        "omoe/kernels/deepgemm_swiglu/sm100_store_cd_swiglu.cuh",
+        "omoe/kv_cache.py",
+        "omoe/loader.py",
+        "omoe/model_llama.py",
+        "omoe/ops/__init__.py",
+        "omoe/ops/attention.py",
+        "omoe/ops/mlp.py",
+        "omoe/ops/registry.py",
+        "omoe/ops/rmsnorm.py",
+        "omoe/ops/rope.py",
+        "omoe/plan_llama.py",
+        "omoe/serve_openai.py",
+        "omoe/smoke.py"
+      ],
+      "entry_module": "omoe.gate_llama",
+      "evidence_paths": [
+        "target-spec.json",
+        "target-manifest.json",
+        "TARGET.md",
+        "README.md"
+      ],
+      "fallback_commit": "34722ae6bf997cd3d8f8a67cb67da2b8e984fc1b",
+      "status": "prepared_unverified",
+      "qualification_required": [
+        "checkpoint revision and manifest",
+        "exact hardware and runtime lock",
+        "experiment-owned real inputs and frozen original outputs",
+        "independent numerical gate and negative control",
+        "complete semantic/output review",
+        "paired end-to-end timing and exact source closure"
+      ],
+      "gpu_tested": false,
+      "historical_spec": {
+        "base_commit": "ccb72803254cdf362715bf7c2d78450acaf8dd7d",
+        "branch": "target/llama31-8b/b200/serve-c16",
+        "branch_kind": "strict_target_source",
+        "common_runtime_files": [
+          "environment-b200.yml",
+          "omoe/__init__.py",
+          "omoe/backends/__init__.py",
+          "omoe/backends/dg_swiglu.py",
+          "omoe/backends/fp8_gemm.py",
+          "omoe/backends/nongemm_fusion.py",
+          "omoe/backends/rope.py",
+          "omoe/engine_plan.py",
+          "omoe/graph_decode.py",
+          "omoe/harness.py",
+          "omoe/kernels/deepgemm_swiglu/sm100_store_cd_swiglu.cuh",
+          "omoe/kv_cache.py",
+          "omoe/loader.py",
+          "omoe/model_llama.py",
+          "omoe/ops/__init__.py",
+          "omoe/ops/attention.py",
+          "omoe/ops/mlp.py",
+          "omoe/ops/rmsnorm.py",
+          "omoe/ops/rope.py",
+          "omoe/plan_llama.py"
+        ],
+        "family": "llama31",
+        "gate": "python -m omoe.gate_llama 128",
+        "generated_source_overrides": [
+          "README.md",
+          "TARGET.md",
+          "omoe/ops/registry.py",
+          "omoe/smoke.py",
+          "recipes/INDEX.md"
+        ],
+        "hardware": "1x NVIDIA B200 sm_100",
+        "history_mode": "orphan_root",
+        "knowledge_plane": {
+          "canonical_branch": "main",
+          "retention_snapshot_main_commit": "2c5e8cb378de743d97881740a8047824895bc711",
+          "shipped_in_target": false,
+          "task_recovery_bundle": "/home/qinhaiyan/ane-retention-archives/20260801-owner-approved-cleanup-v1/pre-cleanup-refs.bundle"
+        },
+        "model": "meta-llama/Llama-3.1-8B-Instruct",
+        "overlay_files": [
+          "campaigns/llama31-8b-b200-serve-cbatch/OBJECTIVE.md",
+          "campaigns/llama31-8b-b200-serve-mechanism/OBJECTIVE.md",
+          "campaigns/llama31-8b-b200-serve-structural/OBJECTIVE.md",
+          "docs/TIP-SCOREBOARD-llama31-8b-b200.md",
+          "docs/vibesys-llama31-8b-b200-reproduce.md",
+          "omoe/serve_openai.py"
+        ],
+        "precision": "bf16",
+        "previous_projection_commit": "c3beaea3b9a0385f6dc3094c2a1dce49261c0e42",
+        "qualification": "historical_evidence_only; active structural campaign not frozen",
+        "schema_version": 2,
+        "source_commit": "34722ae6bf997cd3d8f8a67cb67da2b8e984fc1b",
+        "source_repository": "/home/qinhaiyan/Agents-Native-Engine",
+        "structural_validation": {
+          "commands": [
+            "python -m compileall -q .",
+            "python -m omoe.smoke"
+          ],
+          "production_gate_required": true
+        },
+        "tree_policy": {
+          "campaign_events_excluded": true,
+          "control_plane_excluded_except_target_adapter": true,
+          "generated_operator_registry": true,
+          "hardware_assets_scoped": true,
+          "knowledge_plane_external": true,
+          "one_model_family": true,
+          "task_history_excluded": true
+        },
+        "workload": "OpenAI serving, continuous batch capacity=16, max_len=2048, max_tokens=128"
+      }
+    },
+    {
+      "id": "oasis500m-b200-worldmodel-generation",
+      "source_ref": "refs/tags/arch/archive/home-20260809/omoe/target/oasis500m/b200/worldmodel-generation",
+      "source_commit": "1c1593fffb7570c45e6b602fee32612e2df4b7aa",
+      "source_repository": "https://github.com/qhy991/omoe",
+      "family": "oasis500m",
+      "hardware": "1x NVIDIA B200 sm_100",
+      "workload": "frozen Oasis world-model generation board",
+      "model_revision": null,
+      "roots": [
+        "omoe/__init__.py",
+        "omoe/bench_oasis.py",
+        "omoe/gate_oasis.py",
+        "omoe/gate_oasis_ref.py",
+        "omoe/hf_crosscheck.py",
+        "omoe/loader_oasis.py",
+        "omoe/model_oasis.py",
+        "omoe/ops/__init__.py",
+        "omoe/ops/registry.py",
+        "omoe/smoke.py"
+      ],
+      "entry_module": "omoe.gate_oasis",
+      "evidence_paths": [
+        "target-spec.json",
+        "target-manifest.json",
+        "TARGET.md",
+        "README.md"
+      ],
+      "fallback_commit": "34722ae6bf997cd3d8f8a67cb67da2b8e984fc1b",
+      "status": "prepared_unverified",
+      "qualification_required": [
+        "checkpoint revision and manifest",
+        "exact hardware and runtime lock",
+        "experiment-owned real inputs and frozen original outputs",
+        "independent numerical gate and negative control",
+        "complete semantic/output review",
+        "paired end-to-end timing and exact source closure"
+      ],
+      "gpu_tested": false,
+      "historical_spec": {
+        "base_commit": "ccb72803254cdf362715bf7c2d78450acaf8dd7d",
+        "branch": "target/oasis500m/b200/worldmodel-generation",
+        "branch_kind": "strict_target_source",
+        "common_runtime_files": [
+          "environment-b200.yml",
+          "omoe/hf_crosscheck.py",
+          "omoe/ops/__init__.py"
+        ],
+        "family": "oasis500m",
+        "gate": "python -m omoe.gate_oasis",
+        "generated_source_overrides": [
+          "README.md",
+          "TARGET.md",
+          "omoe/__init__.py",
+          "omoe/ops/registry.py",
+          "omoe/smoke.py",
+          "recipes/INDEX.md"
+        ],
+        "hardware": "1x NVIDIA B200 sm_100",
+        "history_mode": "orphan_root",
+        "knowledge_plane": {
+          "canonical_branch": "main",
+          "retention_snapshot_main_commit": "2c5e8cb378de743d97881740a8047824895bc711",
+          "shipped_in_target": false,
+          "task_recovery_bundle": "/home/qinhaiyan/ane-retention-archives/20260801-owner-approved-cleanup-v1/pre-cleanup-refs.bundle"
+        },
+        "model": "Oasis-500M DiT-S/2 + ViT-L/20 VAE",
+        "overlay_files": [
+          "campaigns/oasis-b200/OBJECTIVE.md",
+          "omoe/bench_oasis.py",
+          "omoe/gate_oasis.py",
+          "omoe/gate_oasis_ref.py",
+          "omoe/loader_oasis.py",
+          "omoe/model_oasis.py"
+        ],
+        "precision": "bf16/tf32-off per campaign contract",
+        "previous_projection_commit": "2be75e3aaf7ffb9c791ccd3ccc7c760d322311d3",
+        "qualification": "historical_evidence_only; active campaign not frozen",
+        "schema_version": 2,
+        "source_commit": "34722ae6bf997cd3d8f8a67cb67da2b8e984fc1b",
+        "source_repository": "/home/qinhaiyan/Agents-Native-Engine",
+        "structural_validation": {
+          "commands": [
+            "python -m compileall -q .",
+            "python -m omoe.smoke"
+          ],
+          "production_gate_required": true
+        },
+        "tree_policy": {
+          "campaign_events_excluded": true,
+          "control_plane_excluded_except_target_adapter": true,
+          "generated_operator_registry": true,
+          "hardware_assets_scoped": true,
+          "knowledge_plane_external": true,
+          "one_model_family": true,
+          "task_history_excluded": true
+        },
+        "workload": "frozen Oasis world-model generation board"
+      }
+    },
+    {
+      "id": "pi05-orin-b1-3cam-10step-bf16",
+      "source_ref": "refs/tags/arch/archive/home-20260809/omoe/target/pi05/orin/b1-3cam-10step-bf16",
+      "source_commit": "dd34e15b36cb49f558f8d7a009fd3392ba7411f2",
+      "source_repository": "https://github.com/qhy991/omoe",
+      "family": "pi05",
+      "hardware": "NVIDIA Jetson AGX Orin sm_87",
+      "workload": "batch=1, three cameras, action chunk (50,32), ten flow steps, under 200 ms SLA",
+      "model_revision": null,
+      "roots": [
+        "omoe/__init__.py",
+        "omoe/backends/__init__.py",
+        "omoe/backends/pi05_adarms_table.py",
+        "omoe/backends/pi05_bf16_ops.py",
+        "omoe/backends/pi05_flashinfer_attn.py",
+        "omoe/backends/pi05_fused_a.py",
+        "omoe/backends/pi05_orch_cache.py",
+        "omoe/backends/pi05_quant_a.py",
+        "omoe/backends/pi05_quant_l.py",
+        "omoe/bench_pi05.py",
+        "omoe/compile_pi05.py",
+        "omoe/gate_pi05.py",
+        "omoe/graph_pi05.py",
+        "omoe/loader.py",
+        "omoe/loader_pi05.py",
+        "omoe/model_pi05.py",
+        "omoe/ops/__init__.py",
+        "omoe/ops/registry.py",
+        "omoe/pi05_gemma.py",
+        "omoe/smoke.py"
+      ],
+      "entry_module": "omoe.gate_pi05",
+      "evidence_paths": [
+        "target-spec.json",
+        "target-manifest.json",
+        "TARGET.md",
+        "README.md"
+      ],
+      "fallback_commit": "34722ae6bf997cd3d8f8a67cb67da2b8e984fc1b",
+      "status": "prepared_unverified",
+      "qualification_required": [
+        "checkpoint revision and manifest",
+        "exact hardware and runtime lock",
+        "experiment-owned real inputs and frozen original outputs",
+        "independent numerical gate and negative control",
+        "complete semantic/output review",
+        "paired end-to-end timing and exact source closure"
+      ],
+      "gpu_tested": false,
+      "historical_spec": {
+        "base_commit": "ccb72803254cdf362715bf7c2d78450acaf8dd7d",
+        "branch": "target/pi05/orin/b1-3cam-10step-bf16",
+        "branch_kind": "strict_target_source",
+        "common_runtime_files": [
+          "omoe/backends/__init__.py",
+          "omoe/loader.py",
+          "omoe/ops/__init__.py"
+        ],
+        "family": "pi05",
+        "gate": "python -m omoe.gate_pi05 10",
+        "generated_source_overrides": [
+          "README.md",
+          "TARGET.md",
+          "omoe/__init__.py",
+          "omoe/ops/registry.py",
+          "omoe/smoke.py",
+          "recipes/INDEX.md",
+          "tests/test_pi05_adarms_table.py"
+        ],
+        "hardware": "NVIDIA Jetson AGX Orin sm_87",
+        "history_mode": "orphan_root",
+        "knowledge_plane": {
+          "canonical_branch": "main",
+          "retention_snapshot_main_commit": "2c5e8cb378de743d97881740a8047824895bc711",
+          "shipped_in_target": false,
+          "task_recovery_bundle": "/home/qinhaiyan/ane-retention-archives/20260801-owner-approved-cleanup-v1/pre-cleanup-refs.bundle"
+        },
+        "model": "Pi05 pi05_libero_base",
+        "overlay_files": [
+          "campaigns/pi05-omoe-orin-bf16-under200/OBJECTIVE.md",
+          "campaigns/pi05-omoe-orin/OBJECTIVE.md",
+          "docs/ENV-orin-pi05.md",
+          "docs/TIP-SCOREBOARD-pi05-omoe-orin.md",
+          "omoe/backends/pi05_adarms_table.py",
+          "omoe/backends/pi05_bf16_ops.py",
+          "omoe/backends/pi05_flashinfer_attn.py",
+          "omoe/backends/pi05_fused_a.py",
+          "omoe/backends/pi05_orch_cache.py",
+          "omoe/backends/pi05_quant_a.py",
+          "omoe/backends/pi05_quant_l.py",
+          "omoe/bench_pi05.py",
+          "omoe/compile_pi05.py",
+          "omoe/gate_pi05.py",
+          "omoe/graph_pi05.py",
+          "omoe/loader_pi05.py",
+          "omoe/model_pi05.py",
+          "omoe/pi05_gemma.py",
+          "tests/test_pi05_adarms_table.py",
+          "tests/test_pi05_bf16_ops_import.py"
+        ],
+        "precision": "strict bf16",
+        "previous_projection_commit": "6360ad4350d7dd16a94f40be054627827fa6e5ff",
+        "qualification": "structural_projection_only; Orin requalification required",
+        "schema_version": 2,
+        "source_commit": "34722ae6bf997cd3d8f8a67cb67da2b8e984fc1b",
+        "source_repository": "/home/qinhaiyan/Agents-Native-Engine",
+        "structural_validation": {
+          "commands": [
+            "python -m compileall -q .",
+            "python -m omoe.smoke"
+          ],
+          "production_gate_required": true
+        },
+        "tree_policy": {
+          "campaign_events_excluded": true,
+          "control_plane_excluded_except_target_adapter": true,
+          "generated_operator_registry": true,
+          "hardware_assets_scoped": true,
+          "knowledge_plane_external": true,
+          "one_model_family": true,
+          "task_history_excluded": true
+        },
+        "workload": "batch=1, three cameras, action chunk (50,32), ten flow steps, under 200 ms SLA"
+      }
+    },
+    {
+      "id": "qwen3-06b-m1pro-b1-p512-d128-mlx",
+      "source_ref": "refs/tags/arch/archive/home-20260809/omoe/target/qwen3-06b/m1pro/b1-p512-d128-mlx",
+      "source_commit": "f4ccf9fc8fb1a7f4d9ff72052e952b1d6d60172d",
+      "source_repository": "https://github.com/qhy991/omoe",
+      "family": "qwen3-06b-mlx",
+      "hardware": "Apple M1 Pro 14-core GPU, 16 GiB",
+      "workload": "batch=1, prompt=512, decode=128, max_context=2048, greedy no-think",
+      "model_revision": null,
+      "roots": [
+        "omoe/__init__.py",
+        "omoe/bench_mlx.py",
+        "omoe/bench_mlx_product.py",
+        "omoe/bench_mlx_product_ab.py",
+        "omoe/bench_mlx_stock.py",
+        "omoe/gate_mlx.py",
+        "omoe/loader.py",
+        "omoe/mlx_candidate_compile_seams.py",
+        "omoe/mlx_candidate_fusion.py",
+        "omoe/mlx_candidate_gemv_projection.py",
+        "omoe/mlx_candidate_metal_qk_norm_rope.py",
+        "omoe/mlx_candidate_w8_lmhead.py",
+        "omoe/mlx_candidate_w8_scoped.py",
+        "omoe/mlx_candidate_w8_transformer.py",
+        "omoe/mlx_runner.py",
+        "omoe/ops/__init__.py",
+        "omoe/ops/registry.py",
+        "omoe/profile_mlx.py",
+        "omoe/profile_mlx_stock.py",
+        "omoe/smoke.py",
+        "vendor/mlx_stage_counter/metal_stage_counter.mm"
+      ],
+      "entry_module": "omoe.gate_mlx",
+      "evidence_paths": [
+        "target-spec.json",
+        "target-manifest.json",
+        "TARGET.md",
+        "README.md"
+      ],
+      "fallback_commit": "34722ae6bf997cd3d8f8a67cb67da2b8e984fc1b",
+      "status": "prepared_unverified",
+      "qualification_required": [
+        "checkpoint revision and manifest",
+        "exact hardware and runtime lock",
+        "experiment-owned real inputs and frozen original outputs",
+        "independent numerical gate and negative control",
+        "complete semantic/output review",
+        "paired end-to-end timing and exact source closure"
+      ],
+      "gpu_tested": false,
+      "historical_spec": {
+        "base_commit": "ccb72803254cdf362715bf7c2d78450acaf8dd7d",
+        "branch": "target/qwen3-06b/m1pro/b1-p512-d128-mlx",
+        "branch_kind": "strict_target_source",
+        "common_runtime_files": [
+          "omoe/loader.py",
+          "omoe/ops/__init__.py",
+          "orchestrate/__init__.py"
+        ],
+        "family": "qwen3-06b-mlx",
+        "gate": "python -m omoe.gate_mlx",
+        "generated_source_overrides": [
+          "README.md",
+          "TARGET.md",
+          "omoe/__init__.py",
+          "omoe/ops/registry.py",
+          "omoe/smoke.py",
+          "orchestrate/change_policy.py",
+          "recipes/INDEX.md",
+          "tests/test_bench_mlx_product.py",
+          "tests/test_gate_mlx.py"
+        ],
+        "hardware": "Apple M1 Pro 14-core GPU, 16 GiB",
+        "history_mode": "orphan_root",
+        "knowledge_plane": {
+          "canonical_branch": "main",
+          "retention_snapshot_main_commit": "2c5e8cb378de743d97881740a8047824895bc711",
+          "shipped_in_target": false,
+          "task_recovery_bundle": "/home/qinhaiyan/ane-retention-archives/20260801-owner-approved-cleanup-v1/pre-cleanup-refs.bundle"
+        },
+        "model": "Qwen/Qwen3-0.6B",
+        "overlay_files": [
+          "campaigns/qwen3-06b-m1pro-mlx-codex56-ultra/OBJECTIVE.md",
+          "campaigns/qwen3-06b-m1pro-mlx-metal-limit/OBJECTIVE.md",
+          "campaigns/qwen3-06b-m1pro-mlx-w4-megakernel/OBJECTIVE.md",
+          "docs/MLX-METAL.md",
+          "docs/MLX-STOCK-BASELINE.md",
+          "omoe/bench_mlx.py",
+          "omoe/bench_mlx_product.py",
+          "omoe/bench_mlx_product_ab.py",
+          "omoe/bench_mlx_stock.py",
+          "omoe/gate_mlx.py",
+          "omoe/mlx_candidate_compile_seams.py",
+          "omoe/mlx_candidate_fusion.py",
+          "omoe/mlx_candidate_gemv_projection.py",
+          "omoe/mlx_candidate_metal_qk_norm_rope.py",
+          "omoe/mlx_candidate_w8_lmhead.py",
+          "omoe/mlx_candidate_w8_scoped.py",
+          "omoe/mlx_candidate_w8_transformer.py",
+          "omoe/mlx_runner.py",
+          "omoe/profile_mlx.py",
+          "omoe/profile_mlx_stock.py",
+          "tests/test_bench_mlx_product.py",
+          "tests/test_bench_mlx_product_ab.py",
+          "tests/test_bench_mlx_stock.py",
+          "tests/test_gate_mlx.py",
+          "tests/test_mlx_candidate_fusion.py",
+          "tests/test_mlx_candidate_gemv_projection.py",
+          "tests/test_mlx_candidate_metal_qk_norm_rope.py",
+          "tests/test_profile_mlx_stock.py",
+          "vendor/mlx_stage_counter/metal_stage_counter.mm"
+        ],
+        "precision": "mixed/quantized MLX target",
+        "previous_projection_commit": "312589dbc563ff311498e1665bbe06d8cd53e63d",
+        "qualification": "structural_projection_only; M1 Pro requalification required",
+        "schema_version": 2,
+        "source_commit": "34722ae6bf997cd3d8f8a67cb67da2b8e984fc1b",
+        "source_repository": "/home/qinhaiyan/Agents-Native-Engine",
+        "structural_validation": {
+          "commands": [
+            "python -m compileall -q .",
+            "python -m omoe.smoke"
+          ],
+          "production_gate_required": true
+        },
+        "tree_policy": {
+          "campaign_events_excluded": true,
+          "control_plane_excluded_except_target_adapter": true,
+          "generated_operator_registry": true,
+          "hardware_assets_scoped": true,
+          "knowledge_plane_external": true,
+          "one_model_family": true,
+          "task_history_excluded": true
+        },
+        "workload": "batch=1, prompt=512, decode=128, max_context=2048, greedy no-think"
+      }
+    },
+    {
+      "id": "qwen3-4b-b200-b1-pp-tg-4k8k",
+      "source_ref": "refs/tags/arch/archive/home-20260809/omoe/target/qwen3-4b/b200/b1-pp-tg-4k8k",
+      "source_commit": "30219dfe969cb424bd72997d479c476f42bd47c3",
+      "source_repository": "https://github.com/qhy991/omoe",
+      "family": "qwen3-4b",
+      "hardware": "1x NVIDIA B200 sm_100",
+      "workload": "BF16 batch=1 prefill and token generation at 4k/8k context",
+      "model_revision": null,
+      "roots": [
+        "native/__init__.py",
+        "native/kvstore/README.md",
+        "native/kvstore/build.sh",
+        "native/kvstore/include/omoe_kvstore.h",
+        "native/kvstore/prebuilt/sm_100/provenance.txt",
+        "native/kvstore/src/kvstore.cu",
+        "native/qknorm/README.md",
+        "native/qknorm/build.sh",
+        "native/qknorm/include/omoe_qknorm.h",
+        "native/qknorm/prebuilt/sm_100/provenance.txt",
+        "native/qknorm/src/qknorm.cu",
+        "native/rmsnorm_a/README.md",
+        "native/rmsnorm_a/build.sh",
+        "native/rmsnorm_a/include/omoe_rmsnorm_a.h",
+        "native/rmsnorm_a/prebuilt/sm_100/provenance.txt",
+        "native/rmsnorm_a/src/rmsnorm_a.cu",
+        "native/rmsnorm_b/__init__.py",
+        "native/rmsnorm_b/adapter.py",
+        "native/rmsnorm_b/build.sh",
+        "native/rmsnorm_b/include/rmsnorm_b.h",
+        "native/rmsnorm_b/src/rmsnorm_b.cu",
+        "native/rope_store/README.md",
+        "native/rope_store/build.sh",
+        "native/rope_store/include/omoe_rope_store.h",
+        "native/rope_store/prebuilt/sm_100/provenance.txt",
+        "native/rope_store/src/rope_store.cu",
+        "native/swiglu/README.md",
+        "native/swiglu/build.sh",
+        "native/swiglu/include/omoe_swiglu.h",
+        "native/swiglu/prebuilt/sm_100/provenance.txt",
+        "native/swiglu/src/swiglu.cu",
+        "omoe/__init__.py",
+        "omoe/backends/__init__.py",
+        "omoe/backends/attention.py",
+        "omoe/backends/dg_swiglu.py",
+        "omoe/backends/fp8_gemm.py",
+        "omoe/backends/fused_add_rmsnorm_quant.py",
+        "omoe/backends/gemm.py",
+        "omoe/backends/mlp.py",
+        "omoe/backends/native_kvstore.py",
+        "omoe/backends/native_qknorm.py",
+        "omoe/backends/native_rmsnorm_a.py",
+        "omoe/backends/native_rope_store.py",
+        "omoe/backends/native_swiglu.py",
+        "omoe/backends/nongemm_fusion.py",
+        "omoe/backends/norm.py",
+        "omoe/backends/qwen_two_graph.py",
+        "omoe/backends/rmsnorm_native_b.py",
+        "omoe/backends/rope.py",
+        "omoe/backends/sgl_fused_qknorm_rope_store.py",
+        "omoe/backends/sgl_jit_aot.py",
+        "omoe/backends/sgl_jit_ops.py",
+        "omoe/backends/sgl_jit_runtime.py",
+        "omoe/bench_batch.py",
+        "omoe/bench_graph.py",
+        "omoe/bench_matrix.py",
+        "omoe/bench_ollama_std.py",
+        "omoe/bench_pp_tg.py",
+        "omoe/bench_prefill.py",
+        "omoe/bench_prefix.py",
+        "omoe/bench_serving_metrics.py",
+        "omoe/count_launches.py",
+        "omoe/engine_plan.py",
+        "omoe/gate.py",
+        "omoe/gate_legacy.py",
+        "omoe/graph_decode.py",
+        "omoe/harness.py",
+        "omoe/kernels/deepgemm_swiglu/sm100_store_cd_swiglu.cuh",
+        "omoe/kernels/fused_add_rmsnorm_quant/fused_add_rmsnorm_group_quant.cuh",
+        "omoe/kernels/qknorm_rope_store/fused_qknorm_rope_store.cuh",
+        "omoe/kv_cache.py",
+        "omoe/loader.py",
+        "omoe/model.py",
+        "omoe/ops/__init__.py",
+        "omoe/ops/attention.py",
+        "omoe/ops/mlp.py",
+        "omoe/ops/registry.py",
+        "omoe/ops/rmsnorm.py",
+        "omoe/ops/rope.py",
+        "omoe/ops/sampling.py",
+        "omoe/perf_metrics.py",
+        "omoe/plan_qwen3.py",
+        "omoe/prefix_cache.py",
+        "omoe/profile.py",
+        "omoe/run_qwen3.py",
+        "omoe/scheduler.py",
+        "omoe/serve_openai.py",
+        "omoe/smoke.py",
+        "omoe/time_prefill.py",
+        "omoe/tip_agree.py",
+        "omoe/tour.py"
+      ],
+      "entry_module": "omoe.gate",
+      "evidence_paths": [
+        "target-spec.json",
+        "target-manifest.json",
+        "TARGET.md",
+        "README.md"
+      ],
+      "fallback_commit": "34722ae6bf997cd3d8f8a67cb67da2b8e984fc1b",
+      "status": "prepared_unverified",
+      "qualification_required": [
+        "checkpoint revision and manifest",
+        "exact hardware and runtime lock",
+        "experiment-owned real inputs and frozen original outputs",
+        "independent numerical gate and negative control",
+        "complete semantic/output review",
+        "paired end-to-end timing and exact source closure"
+      ],
+      "gpu_tested": false,
+      "historical_spec": {
+        "base_commit": "ccb72803254cdf362715bf7c2d78450acaf8dd7d",
+        "branch": "target/qwen3-4b/b200/b1-pp-tg-4k8k",
+        "branch_kind": "strict_target_source",
+        "common_runtime_files": [
+          "environment-b200.yml",
+          "native/__init__.py",
+          "native/kvstore/README.md",
+          "native/kvstore/build.sh",
+          "native/kvstore/include/omoe_kvstore.h",
+          "native/kvstore/prebuilt/sm_100/libomoe_kvstore.so",
+          "native/kvstore/prebuilt/sm_100/provenance.txt",
+          "native/kvstore/src/kvstore.cu",
+          "native/qknorm/README.md",
+          "native/qknorm/build.sh",
+          "native/qknorm/include/omoe_qknorm.h",
+          "native/qknorm/prebuilt/sm_100/libomoe_qknorm.so",
+          "native/qknorm/prebuilt/sm_100/provenance.txt",
+          "native/qknorm/src/qknorm.cu",
+          "native/rmsnorm_a/README.md",
+          "native/rmsnorm_a/build.sh",
+          "native/rmsnorm_a/include/omoe_rmsnorm_a.h",
+          "native/rmsnorm_a/prebuilt/sm_100/libomoe_rmsnorm_a.so",
+          "native/rmsnorm_a/prebuilt/sm_100/provenance.txt",
+          "native/rmsnorm_a/src/rmsnorm_a.cu",
+          "native/rmsnorm_b/__init__.py",
+          "native/rmsnorm_b/adapter.py",
+          "native/rmsnorm_b/build.sh",
+          "native/rmsnorm_b/include/rmsnorm_b.h",
+          "native/rmsnorm_b/prebuilt/sm_100/librmsnorm_b.so",
+          "native/rmsnorm_b/src/rmsnorm_b.cu",
+          "native/rope_store/README.md",
+          "native/rope_store/build.sh",
+          "native/rope_store/include/omoe_rope_store.h",
+          "native/rope_store/prebuilt/sm_100/libomoe_rope_store.so",
+          "native/rope_store/prebuilt/sm_100/provenance.txt",
+          "native/rope_store/src/rope_store.cu",
+          "native/swiglu/README.md",
+          "native/swiglu/build.sh",
+          "native/swiglu/include/omoe_swiglu.h",
+          "native/swiglu/prebuilt/sm_100/libomoe_swiglu.so",
+          "native/swiglu/prebuilt/sm_100/provenance.txt",
+          "native/swiglu/src/swiglu.cu",
+          "omoe/__init__.py",
+          "omoe/backends/__init__.py",
+          "omoe/backends/attention.py",
+          "omoe/backends/dg_swiglu.py",
+          "omoe/backends/fp8_gemm.py",
+          "omoe/backends/fused_add_rmsnorm_quant.py",
+          "omoe/backends/gemm.py",
+          "omoe/backends/mlp.py",
+          "omoe/backends/native_kvstore.py",
+          "omoe/backends/native_qknorm.py",
+          "omoe/backends/native_rmsnorm_a.py",
+          "omoe/backends/native_rope_store.py",
+          "omoe/backends/native_swiglu.py",
+          "omoe/backends/nongemm_fusion.py",
+          "omoe/backends/norm.py",
+          "omoe/backends/rmsnorm_native_b.py",
+          "omoe/backends/rope.py",
+          "omoe/backends/sgl_fused_qknorm_rope_store.py",
+          "omoe/backends/sgl_jit_aot.py",
+          "omoe/backends/sgl_jit_ops.py",
+          "omoe/backends/sgl_jit_runtime.py",
+          "omoe/engine_plan.py",
+          "omoe/graph_decode.py",
+          "omoe/harness.py",
+          "omoe/kernels/deepgemm_swiglu/sm100_store_cd_swiglu.cuh",
+          "omoe/kernels/fused_add_rmsnorm_quant/fused_add_rmsnorm_group_quant.cuh",
+          "omoe/kernels/qknorm_rope_store/fused_qknorm_rope_store.cuh",
+          "omoe/kv_cache.py",
+          "omoe/loader.py",
+          "omoe/ops/__init__.py",
+          "omoe/ops/attention.py",
+          "omoe/ops/mlp.py",
+          "omoe/ops/rmsnorm.py",
+          "omoe/ops/rope.py",
+          "omoe/ops/sampling.py",
+          "omoe/perf_metrics.py",
+          "omoe/prefix_cache.py"
+        ],
+        "family": "qwen3-4b",
+        "gate": "python -m omoe.gate 128",
+        "generated_source_overrides": [
+          "README.md",
+          "TARGET.md",
+          "omoe/ops/registry.py",
+          "omoe/smoke.py",
+          "recipes/INDEX.md"
+        ],
+        "hardware": "1x NVIDIA B200 sm_100",
+        "history_mode": "orphan_root",
+        "knowledge_plane": {
+          "canonical_branch": "main",
+          "retention_snapshot_main_commit": "2c5e8cb378de743d97881740a8047824895bc711",
+          "shipped_in_target": false,
+          "task_recovery_bundle": "/home/qinhaiyan/ane-retention-archives/20260801-owner-approved-cleanup-v1/pre-cleanup-refs.bundle"
+        },
+        "model": "Qwen/Qwen3-4B",
+        "overlay_files": [
+          "docs/CAMPAIGN-2026-07-17-pp-tg-4k8k.md",
+          "docs/OPTIMIZATION-LEDGER-qwen3-4b-b200.md",
+          "docs/TIP-SCOREBOARD-qwen3-4b-b200.md",
+          "omoe/backends/qwen_two_graph.py",
+          "omoe/bench_batch.py",
+          "omoe/bench_graph.py",
+          "omoe/bench_matrix.py",
+          "omoe/bench_ollama_std.py",
+          "omoe/bench_pp_tg.py",
+          "omoe/bench_prefill.py",
+          "omoe/bench_prefix.py",
+          "omoe/bench_serving_metrics.py",
+          "omoe/count_launches.py",
+          "omoe/gate.py",
+          "omoe/gate_legacy.py",
+          "omoe/model.py",
+          "omoe/plan_qwen3.py",
+          "omoe/profile.py",
+          "omoe/run_qwen3.py",
+          "omoe/scheduler.py",
+          "omoe/serve_openai.py",
+          "omoe/time_prefill.py",
+          "omoe/tip_agree.py",
+          "omoe/tour.py",
+          "targets/b200-cu129.env",
+          "targets/b200.env",
+          "targets/common.env",
+          "tests/test_qwen3_plan_residual_defaults.py",
+          "tests/test_qwen_two_graph.py"
+        ],
+        "precision": "bf16",
+        "previous_projection_commit": "2473d553727ea124774fe3847d9ef36a2b8798f6",
+        "qualification": "historical_evidence_only; projection requires requalification",
+        "schema_version": 2,
+        "source_commit": "34722ae6bf997cd3d8f8a67cb67da2b8e984fc1b",
+        "source_repository": "/home/qinhaiyan/Agents-Native-Engine",
+        "structural_validation": {
+          "commands": [
+            "python -m compileall -q .",
+            "python -m omoe.smoke"
+          ],
+          "production_gate_required": true
+        },
+        "tree_policy": {
+          "campaign_events_excluded": true,
+          "control_plane_excluded_except_target_adapter": true,
+          "generated_operator_registry": true,
+          "hardware_assets_scoped": true,
+          "knowledge_plane_external": true,
+          "one_model_family": true,
+          "task_history_excluded": true
+        },
+        "workload": "BF16 batch=1 prefill and token generation at 4k/8k context"
+      }
+    },
+    {
+      "id": "qwen3-4b-b200-serve-c16",
+      "source_ref": "refs/tags/arch/archive/home-20260809/omoe/target/qwen3-4b/b200/serve-c16",
+      "source_commit": "de49db3e556c4f56495f48b436e3a57e477cbea5",
+      "source_repository": "https://github.com/qhy991/omoe",
+      "family": "qwen3-4b",
+      "hardware": "1x NVIDIA B200 sm_100",
+      "workload": "OpenAI serving, continuous batch capacity=16, max_len=2048, max_tokens=128",
+      "model_revision": null,
+      "roots": [
+        "native/__init__.py",
+        "native/kvstore/README.md",
+        "native/kvstore/build.sh",
+        "native/kvstore/include/omoe_kvstore.h",
+        "native/kvstore/prebuilt/sm_100/provenance.txt",
+        "native/kvstore/src/kvstore.cu",
+        "native/qknorm/README.md",
+        "native/qknorm/build.sh",
+        "native/qknorm/include/omoe_qknorm.h",
+        "native/qknorm/prebuilt/sm_100/provenance.txt",
+        "native/qknorm/src/qknorm.cu",
+        "native/rmsnorm_a/README.md",
+        "native/rmsnorm_a/build.sh",
+        "native/rmsnorm_a/include/omoe_rmsnorm_a.h",
+        "native/rmsnorm_a/prebuilt/sm_100/provenance.txt",
+        "native/rmsnorm_a/src/rmsnorm_a.cu",
+        "native/rmsnorm_b/__init__.py",
+        "native/rmsnorm_b/adapter.py",
+        "native/rmsnorm_b/build.sh",
+        "native/rmsnorm_b/include/rmsnorm_b.h",
+        "native/rmsnorm_b/src/rmsnorm_b.cu",
+        "native/rope_store/README.md",
+        "native/rope_store/build.sh",
+        "native/rope_store/include/omoe_rope_store.h",
+        "native/rope_store/prebuilt/sm_100/provenance.txt",
+        "native/rope_store/src/rope_store.cu",
+        "native/swiglu/README.md",
+        "native/swiglu/build.sh",
+        "native/swiglu/include/omoe_swiglu.h",
+        "native/swiglu/prebuilt/sm_100/provenance.txt",
+        "native/swiglu/src/swiglu.cu",
+        "omoe/__init__.py",
+        "omoe/backends/__init__.py",
+        "omoe/backends/attention.py",
+        "omoe/backends/dg_swiglu.py",
+        "omoe/backends/fp8_gemm.py",
+        "omoe/backends/fused_add_rmsnorm_quant.py",
+        "omoe/backends/gemm.py",
+        "omoe/backends/mlp.py",
+        "omoe/backends/native_kvstore.py",
+        "omoe/backends/native_qknorm.py",
+        "omoe/backends/native_rmsnorm_a.py",
+        "omoe/backends/native_rope_store.py",
+        "omoe/backends/native_swiglu.py",
+        "omoe/backends/nongemm_fusion.py",
+        "omoe/backends/norm.py",
+        "omoe/backends/qwen_two_graph.py",
+        "omoe/backends/rmsnorm_native_b.py",
+        "omoe/backends/rope.py",
+        "omoe/backends/sgl_fused_qknorm_rope_store.py",
+        "omoe/backends/sgl_jit_aot.py",
+        "omoe/backends/sgl_jit_ops.py",
+        "omoe/backends/sgl_jit_runtime.py",
+        "omoe/bench_batch.py",
+        "omoe/bench_graph.py",
+        "omoe/bench_matrix.py",
+        "omoe/bench_ollama_std.py",
+        "omoe/bench_pp_tg.py",
+        "omoe/bench_prefill.py",
+        "omoe/bench_prefix.py",
+        "omoe/bench_serving_metrics.py",
+        "omoe/count_launches.py",
+        "omoe/engine_plan.py",
+        "omoe/gate.py",
+        "omoe/gate_legacy.py",
+        "omoe/graph_decode.py",
+        "omoe/harness.py",
+        "omoe/kernels/deepgemm_swiglu/sm100_store_cd_swiglu.cuh",
+        "omoe/kernels/fused_add_rmsnorm_quant/fused_add_rmsnorm_group_quant.cuh",
+        "omoe/kernels/qknorm_rope_store/fused_qknorm_rope_store.cuh",
+        "omoe/kv_cache.py",
+        "omoe/loader.py",
+        "omoe/model.py",
+        "omoe/ops/__init__.py",
+        "omoe/ops/attention.py",
+        "omoe/ops/mlp.py",
+        "omoe/ops/registry.py",
+        "omoe/ops/rmsnorm.py",
+        "omoe/ops/rope.py",
+        "omoe/ops/sampling.py",
+        "omoe/perf_metrics.py",
+        "omoe/plan_qwen3.py",
+        "omoe/prefix_cache.py",
+        "omoe/profile.py",
+        "omoe/run_qwen3.py",
+        "omoe/scheduler.py",
+        "omoe/serve_openai.py",
+        "omoe/smoke.py",
+        "omoe/time_prefill.py",
+        "omoe/tip_agree.py",
+        "omoe/tour.py",
+        "vendor/sgl_jit_aot/README.md",
+        "vendor/sgl_jit_aot/aot_common.cuh",
+        "vendor/sgl_jit_aot/aot_shims.cu",
+        "vendor/sgl_jit_aot/build_aot.py",
+        "vendor/sgl_jit_aot/op_kvcache.cu",
+        "vendor/sgl_jit_aot/op_qknorm.cu",
+        "vendor/sgl_jit_aot/op_rmsnorm.cu",
+        "vendor/sgl_jit_aot/op_rope.cu",
+        "vendor/sgl_jit_aot/prebuilt/sm_100/manifest.json",
+        "vendor/sgl_jit_aot/src/LICENSE",
+        "vendor/sgl_jit_aot/src/csrc/elementwise/fused_add_rmsnorm.cuh",
+        "vendor/sgl_jit_aot/src/csrc/elementwise/kvcache.cuh",
+        "vendor/sgl_jit_aot/src/csrc/elementwise/qknorm.cuh",
+        "vendor/sgl_jit_aot/src/csrc/elementwise/rope.cuh",
+        "vendor/sgl_jit_aot/src/include/sgl_kernel/impl/norm.cuh",
+        "vendor/sgl_jit_aot/src/include/sgl_kernel/math.cuh",
+        "vendor/sgl_jit_aot/src/include/sgl_kernel/runtime.cuh",
+        "vendor/sgl_jit_aot/src/include/sgl_kernel/source_location.h",
+        "vendor/sgl_jit_aot/src/include/sgl_kernel/tensor.h",
+        "vendor/sgl_jit_aot/src/include/sgl_kernel/tile.cuh",
+        "vendor/sgl_jit_aot/src/include/sgl_kernel/type.cuh",
+        "vendor/sgl_jit_aot/src/include/sgl_kernel/utils.cuh",
+        "vendor/sgl_jit_aot/src/include/sgl_kernel/utils.h",
+        "vendor/sgl_jit_aot/src/include/sgl_kernel/vec.cuh",
+        "vendor/sgl_jit_aot/src/include/sgl_kernel/warp.cuh",
+        "vendor/sgl_jit_aot/startup_import_probe.py"
+      ],
+      "entry_module": "omoe.gate",
+      "evidence_paths": [
+        "target-spec.json",
+        "target-manifest.json",
+        "TARGET.md",
+        "README.md"
+      ],
+      "fallback_commit": "34722ae6bf997cd3d8f8a67cb67da2b8e984fc1b",
+      "status": "prepared_unverified",
+      "qualification_required": [
+        "checkpoint revision and manifest",
+        "exact hardware and runtime lock",
+        "experiment-owned real inputs and frozen original outputs",
+        "independent numerical gate and negative control",
+        "complete semantic/output review",
+        "paired end-to-end timing and exact source closure"
+      ],
+      "gpu_tested": false,
+      "historical_spec": {
+        "base_commit": "ccb72803254cdf362715bf7c2d78450acaf8dd7d",
+        "branch": "target/qwen3-4b/b200/serve-c16",
+        "branch_kind": "strict_target_source",
+        "common_runtime_files": [
+          "environment-b200.yml",
+          "native/__init__.py",
+          "native/kvstore/README.md",
+          "native/kvstore/build.sh",
+          "native/kvstore/include/omoe_kvstore.h",
+          "native/kvstore/prebuilt/sm_100/libomoe_kvstore.so",
+          "native/kvstore/prebuilt/sm_100/provenance.txt",
+          "native/kvstore/src/kvstore.cu",
+          "native/qknorm/README.md",
+          "native/qknorm/build.sh",
+          "native/qknorm/include/omoe_qknorm.h",
+          "native/qknorm/prebuilt/sm_100/libomoe_qknorm.so",
+          "native/qknorm/prebuilt/sm_100/provenance.txt",
+          "native/qknorm/src/qknorm.cu",
+          "native/rmsnorm_a/README.md",
+          "native/rmsnorm_a/build.sh",
+          "native/rmsnorm_a/include/omoe_rmsnorm_a.h",
+          "native/rmsnorm_a/prebuilt/sm_100/libomoe_rmsnorm_a.so",
+          "native/rmsnorm_a/prebuilt/sm_100/provenance.txt",
+          "native/rmsnorm_a/src/rmsnorm_a.cu",
+          "native/rmsnorm_b/__init__.py",
+          "native/rmsnorm_b/adapter.py",
+          "native/rmsnorm_b/build.sh",
+          "native/rmsnorm_b/include/rmsnorm_b.h",
+          "native/rmsnorm_b/prebuilt/sm_100/librmsnorm_b.so",
+          "native/rmsnorm_b/src/rmsnorm_b.cu",
+          "native/rope_store/README.md",
+          "native/rope_store/build.sh",
+          "native/rope_store/include/omoe_rope_store.h",
+          "native/rope_store/prebuilt/sm_100/libomoe_rope_store.so",
+          "native/rope_store/prebuilt/sm_100/provenance.txt",
+          "native/rope_store/src/rope_store.cu",
+          "native/swiglu/README.md",
+          "native/swiglu/build.sh",
+          "native/swiglu/include/omoe_swiglu.h",
+          "native/swiglu/prebuilt/sm_100/libomoe_swiglu.so",
+          "native/swiglu/prebuilt/sm_100/provenance.txt",
+          "native/swiglu/src/swiglu.cu",
+          "omoe/__init__.py",
+          "omoe/backends/__init__.py",
+          "omoe/backends/attention.py",
+          "omoe/backends/dg_swiglu.py",
+          "omoe/backends/fp8_gemm.py",
+          "omoe/backends/fused_add_rmsnorm_quant.py",
+          "omoe/backends/gemm.py",
+          "omoe/backends/mlp.py",
+          "omoe/backends/native_kvstore.py",
+          "omoe/backends/native_qknorm.py",
+          "omoe/backends/native_rmsnorm_a.py",
+          "omoe/backends/native_rope_store.py",
+          "omoe/backends/native_swiglu.py",
+          "omoe/backends/nongemm_fusion.py",
+          "omoe/backends/norm.py",
+          "omoe/backends/rmsnorm_native_b.py",
+          "omoe/backends/rope.py",
+          "omoe/backends/sgl_fused_qknorm_rope_store.py",
+          "omoe/backends/sgl_jit_aot.py",
+          "omoe/backends/sgl_jit_ops.py",
+          "omoe/backends/sgl_jit_runtime.py",
+          "omoe/engine_plan.py",
+          "omoe/graph_decode.py",
+          "omoe/harness.py",
+          "omoe/kernels/deepgemm_swiglu/sm100_store_cd_swiglu.cuh",
+          "omoe/kernels/fused_add_rmsnorm_quant/fused_add_rmsnorm_group_quant.cuh",
+          "omoe/kernels/qknorm_rope_store/fused_qknorm_rope_store.cuh",
+          "omoe/kv_cache.py",
+          "omoe/loader.py",
+          "omoe/ops/__init__.py",
+          "omoe/ops/attention.py",
+          "omoe/ops/mlp.py",
+          "omoe/ops/rmsnorm.py",
+          "omoe/ops/rope.py",
+          "omoe/ops/sampling.py",
+          "omoe/perf_metrics.py",
+          "omoe/prefix_cache.py"
+        ],
+        "family": "qwen3-4b",
+        "gate": "python -m omoe.gate 128",
+        "generated_source_overrides": [
+          "README.md",
+          "TARGET.md",
+          "omoe/ops/registry.py",
+          "omoe/smoke.py",
+          "recipes/INDEX.md",
+          "vendor/sgl_jit_aot/prebuilt/sm_100/manifest.json"
+        ],
+        "hardware": "1x NVIDIA B200 sm_100",
+        "history_mode": "orphan_root",
+        "knowledge_plane": {
+          "canonical_branch": "main",
+          "retention_snapshot_main_commit": "2c5e8cb378de743d97881740a8047824895bc711",
+          "shipped_in_target": false,
+          "task_recovery_bundle": "/home/qinhaiyan/ane-retention-archives/20260801-owner-approved-cleanup-v1/pre-cleanup-refs.bundle"
+        },
+        "model": "Qwen/Qwen3-4B",
+        "overlay_files": [
+          "campaigns/qwen3-4b-b200-serve-mechanism/OBJECTIVE.md",
+          "campaigns/qwen3-4b-b200-serve-transfer/OBJECTIVE.md",
+          "docs/MANAGER-BRIEF-serve-cbatch-pad.md",
+          "docs/MANAGER-BRIEF-serve-cbatch-ttft.md",
+          "docs/TIP-SCOREBOARD-qwen3-4b-b200.md",
+          "omoe/backends/qwen_two_graph.py",
+          "omoe/bench_batch.py",
+          "omoe/bench_graph.py",
+          "omoe/bench_matrix.py",
+          "omoe/bench_ollama_std.py",
+          "omoe/bench_pp_tg.py",
+          "omoe/bench_prefill.py",
+          "omoe/bench_prefix.py",
+          "omoe/bench_serving_metrics.py",
+          "omoe/count_launches.py",
+          "omoe/gate.py",
+          "omoe/gate_legacy.py",
+          "omoe/model.py",
+          "omoe/plan_qwen3.py",
+          "omoe/profile.py",
+          "omoe/run_qwen3.py",
+          "omoe/scheduler.py",
+          "omoe/serve_openai.py",
+          "omoe/time_prefill.py",
+          "omoe/tip_agree.py",
+          "omoe/tour.py",
+          "targets/b200-cu129.env",
+          "targets/b200.env",
+          "targets/common.env",
+          "tests/test_qwen3_plan_residual_defaults.py",
+          "tests/test_qwen_two_graph.py",
+          "vendor/sgl_jit_aot/README.md",
+          "vendor/sgl_jit_aot/aot_common.cuh",
+          "vendor/sgl_jit_aot/aot_shims.cu",
+          "vendor/sgl_jit_aot/build_aot.py",
+          "vendor/sgl_jit_aot/op_kvcache.cu",
+          "vendor/sgl_jit_aot/op_qknorm.cu",
+          "vendor/sgl_jit_aot/op_rmsnorm.cu",
+          "vendor/sgl_jit_aot/op_rope.cu",
+          "vendor/sgl_jit_aot/prebuilt/sm_100/libomoe_sgl_jit_aot.so",
+          "vendor/sgl_jit_aot/prebuilt/sm_100/manifest.json",
+          "vendor/sgl_jit_aot/src/LICENSE",
+          "vendor/sgl_jit_aot/src/csrc/elementwise/fused_add_rmsnorm.cuh",
+          "vendor/sgl_jit_aot/src/csrc/elementwise/kvcache.cuh",
+          "vendor/sgl_jit_aot/src/csrc/elementwise/qknorm.cuh",
+          "vendor/sgl_jit_aot/src/csrc/elementwise/rope.cuh",
+          "vendor/sgl_jit_aot/src/include/sgl_kernel/impl/norm.cuh",
+          "vendor/sgl_jit_aot/src/include/sgl_kernel/math.cuh",
+          "vendor/sgl_jit_aot/src/include/sgl_kernel/runtime.cuh",
+          "vendor/sgl_jit_aot/src/include/sgl_kernel/source_location.h",
+          "vendor/sgl_jit_aot/src/include/sgl_kernel/tensor.h",
+          "vendor/sgl_jit_aot/src/include/sgl_kernel/tile.cuh",
+          "vendor/sgl_jit_aot/src/include/sgl_kernel/type.cuh",
+          "vendor/sgl_jit_aot/src/include/sgl_kernel/utils.cuh",
+          "vendor/sgl_jit_aot/src/include/sgl_kernel/utils.h",
+          "vendor/sgl_jit_aot/src/include/sgl_kernel/vec.cuh",
+          "vendor/sgl_jit_aot/src/include/sgl_kernel/warp.cuh",
+          "vendor/sgl_jit_aot/startup_import_probe.py"
+        ],
+        "precision": "bf16",
+        "previous_projection_commit": "3cbfba0bbbb2bf875ee1afb2b6bcbf0f1f108319",
+        "qualification": "historical_evidence_only; projection requires requalification",
+        "schema_version": 2,
+        "source_commit": "34722ae6bf997cd3d8f8a67cb67da2b8e984fc1b",
+        "source_repository": "/home/qinhaiyan/Agents-Native-Engine",
+        "structural_validation": {
+          "commands": [
+            "python -m compileall -q .",
+            "python -m omoe.smoke"
+          ],
+          "production_gate_required": true
+        },
+        "tree_policy": {
+          "campaign_events_excluded": true,
+          "control_plane_excluded_except_target_adapter": true,
+          "generated_operator_registry": true,
+          "hardware_assets_scoped": true,
+          "knowledge_plane_external": true,
+          "one_model_family": true,
+          "task_history_excluded": true
+        },
+        "workload": "OpenAI serving, continuous batch capacity=16, max_len=2048, max_tokens=128"
+      }
+    },
+    {
+      "id": "qwen3-4b-b300-b1-prefill-decode",
+      "source_ref": "refs/tags/arch/archive/home-20260809/omoe/target/qwen3-4b/b300/b1-prefill-decode",
+      "source_commit": "93f73b0ccfd1ab1743df456140273fa06bd6e233",
+      "source_repository": "https://github.com/qhy991/omoe",
+      "family": "qwen3-4b",
+      "hardware": "1x NVIDIA B300 sm_103",
+      "workload": "batch=1 prefill and decode latency",
+      "model_revision": null,
+      "roots": [
+        "native/__init__.py",
+        "native/kvstore/README.md",
+        "native/kvstore/build.sh",
+        "native/kvstore/include/omoe_kvstore.h",
+        "native/kvstore/src/kvstore.cu",
+        "native/qknorm/README.md",
+        "native/qknorm/build.sh",
+        "native/qknorm/include/omoe_qknorm.h",
+        "native/qknorm/src/qknorm.cu",
+        "native/rmsnorm_a/README.md",
+        "native/rmsnorm_a/build.sh",
+        "native/rmsnorm_a/include/omoe_rmsnorm_a.h",
+        "native/rmsnorm_a/src/rmsnorm_a.cu",
+        "native/rmsnorm_b/__init__.py",
+        "native/rmsnorm_b/adapter.py",
+        "native/rmsnorm_b/build.sh",
+        "native/rmsnorm_b/include/rmsnorm_b.h",
+        "native/rmsnorm_b/src/rmsnorm_b.cu",
+        "native/rope_store/README.md",
+        "native/rope_store/build.sh",
+        "native/rope_store/include/omoe_rope_store.h",
+        "native/rope_store/src/rope_store.cu",
+        "native/swiglu/README.md",
+        "native/swiglu/build.sh",
+        "native/swiglu/include/omoe_swiglu.h",
+        "native/swiglu/src/swiglu.cu",
+        "omoe/__init__.py",
+        "omoe/backends/__init__.py",
+        "omoe/backends/attention.py",
+        "omoe/backends/dg_swiglu.py",
+        "omoe/backends/fp8_gemm.py",
+        "omoe/backends/fused_add_rmsnorm_quant.py",
+        "omoe/backends/gemm.py",
+        "omoe/backends/mlp.py",
+        "omoe/backends/native_kvstore.py",
+        "omoe/backends/native_qknorm.py",
+        "omoe/backends/native_rmsnorm_a.py",
+        "omoe/backends/native_rope_store.py",
+        "omoe/backends/native_swiglu.py",
+        "omoe/backends/nongemm_fusion.py",
+        "omoe/backends/norm.py",
+        "omoe/backends/qwen_two_graph.py",
+        "omoe/backends/rmsnorm_native_b.py",
+        "omoe/backends/rope.py",
+        "omoe/backends/sgl_fused_qknorm_rope_store.py",
+        "omoe/backends/sgl_jit_aot.py",
+        "omoe/backends/sgl_jit_ops.py",
+        "omoe/backends/sgl_jit_runtime.py",
+        "omoe/bench_batch.py",
+        "omoe/bench_graph.py",
+        "omoe/bench_matrix.py",
+        "omoe/bench_ollama_std.py",
+        "omoe/bench_pp_tg.py",
+        "omoe/bench_prefill.py",
+        "omoe/bench_prefix.py",
+        "omoe/bench_serving_metrics.py",
+        "omoe/count_launches.py",
+        "omoe/engine_plan.py",
+        "omoe/gate.py",
+        "omoe/gate_legacy.py",
+        "omoe/graph_decode.py",
+        "omoe/harness.py",
+        "omoe/kernels/deepgemm_swiglu/sm100_store_cd_swiglu.cuh",
+        "omoe/kernels/fused_add_rmsnorm_quant/fused_add_rmsnorm_group_quant.cuh",
+        "omoe/kernels/qknorm_rope_store/fused_qknorm_rope_store.cuh",
+        "omoe/kv_cache.py",
+        "omoe/loader.py",
+        "omoe/model.py",
+        "omoe/ops/__init__.py",
+        "omoe/ops/attention.py",
+        "omoe/ops/mlp.py",
+        "omoe/ops/registry.py",
+        "omoe/ops/rmsnorm.py",
+        "omoe/ops/rope.py",
+        "omoe/ops/sampling.py",
+        "omoe/perf_metrics.py",
+        "omoe/plan_qwen3.py",
+        "omoe/prefix_cache.py",
+        "omoe/profile.py",
+        "omoe/run_qwen3.py",
+        "omoe/scheduler.py",
+        "omoe/serve_openai.py",
+        "omoe/smoke.py",
+        "omoe/time_prefill.py",
+        "omoe/tip_agree.py",
+        "omoe/tour.py"
+      ],
+      "entry_module": "omoe.gate",
+      "evidence_paths": [
+        "target-spec.json",
+        "target-manifest.json",
+        "TARGET.md",
+        "README.md"
+      ],
+      "fallback_commit": "34722ae6bf997cd3d8f8a67cb67da2b8e984fc1b",
+      "status": "prepared_unverified",
+      "qualification_required": [
+        "checkpoint revision and manifest",
+        "exact hardware and runtime lock",
+        "experiment-owned real inputs and frozen original outputs",
+        "independent numerical gate and negative control",
+        "complete semantic/output review",
+        "paired end-to-end timing and exact source closure"
+      ],
+      "gpu_tested": false,
+      "historical_spec": {
+        "base_commit": "ccb72803254cdf362715bf7c2d78450acaf8dd7d",
+        "branch": "target/qwen3-4b/b300/b1-prefill-decode",
+        "branch_kind": "strict_target_source",
+        "common_runtime_files": [
+          "environment-b300.yml",
+          "native/__init__.py",
+          "native/kvstore/README.md",
+          "native/kvstore/build.sh",
+          "native/kvstore/include/omoe_kvstore.h",
+          "native/kvstore/src/kvstore.cu",
+          "native/qknorm/README.md",
+          "native/qknorm/build.sh",
+          "native/qknorm/include/omoe_qknorm.h",
+          "native/qknorm/src/qknorm.cu",
+          "native/rmsnorm_a/README.md",
+          "native/rmsnorm_a/build.sh",
+          "native/rmsnorm_a/include/omoe_rmsnorm_a.h",
+          "native/rmsnorm_a/src/rmsnorm_a.cu",
+          "native/rmsnorm_b/__init__.py",
+          "native/rmsnorm_b/adapter.py",
+          "native/rmsnorm_b/build.sh",
+          "native/rmsnorm_b/include/rmsnorm_b.h",
+          "native/rmsnorm_b/src/rmsnorm_b.cu",
+          "native/rope_store/README.md",
+          "native/rope_store/build.sh",
+          "native/rope_store/include/omoe_rope_store.h",
+          "native/rope_store/src/rope_store.cu",
+          "native/swiglu/README.md",
+          "native/swiglu/build.sh",
+          "native/swiglu/include/omoe_swiglu.h",
+          "native/swiglu/src/swiglu.cu",
+          "omoe/__init__.py",
+          "omoe/backends/__init__.py",
+          "omoe/backends/attention.py",
+          "omoe/backends/dg_swiglu.py",
+          "omoe/backends/fp8_gemm.py",
+          "omoe/backends/fused_add_rmsnorm_quant.py",
+          "omoe/backends/gemm.py",
+          "omoe/backends/mlp.py",
+          "omoe/backends/native_kvstore.py",
+          "omoe/backends/native_qknorm.py",
+          "omoe/backends/native_rmsnorm_a.py",
+          "omoe/backends/native_rope_store.py",
+          "omoe/backends/native_swiglu.py",
+          "omoe/backends/nongemm_fusion.py",
+          "omoe/backends/norm.py",
+          "omoe/backends/rmsnorm_native_b.py",
+          "omoe/backends/rope.py",
+          "omoe/backends/sgl_fused_qknorm_rope_store.py",
+          "omoe/backends/sgl_jit_aot.py",
+          "omoe/backends/sgl_jit_ops.py",
+          "omoe/backends/sgl_jit_runtime.py",
+          "omoe/engine_plan.py",
+          "omoe/graph_decode.py",
+          "omoe/harness.py",
+          "omoe/kernels/deepgemm_swiglu/sm100_store_cd_swiglu.cuh",
+          "omoe/kernels/fused_add_rmsnorm_quant/fused_add_rmsnorm_group_quant.cuh",
+          "omoe/kernels/qknorm_rope_store/fused_qknorm_rope_store.cuh",
+          "omoe/kv_cache.py",
+          "omoe/loader.py",
+          "omoe/ops/__init__.py",
+          "omoe/ops/attention.py",
+          "omoe/ops/mlp.py",
+          "omoe/ops/rmsnorm.py",
+          "omoe/ops/rope.py",
+          "omoe/ops/sampling.py",
+          "omoe/perf_metrics.py",
+          "omoe/prefix_cache.py"
+        ],
+        "family": "qwen3-4b",
+        "gate": "python -m omoe.gate 128",
+        "generated_source_overrides": [
+          "README.md",
+          "TARGET.md",
+          "omoe/ops/registry.py",
+          "omoe/smoke.py",
+          "recipes/INDEX.md"
+        ],
+        "hardware": "1x NVIDIA B300 sm_103",
+        "history_mode": "orphan_root",
+        "knowledge_plane": {
+          "canonical_branch": "main",
+          "retention_snapshot_main_commit": "2c5e8cb378de743d97881740a8047824895bc711",
+          "shipped_in_target": false,
+          "task_recovery_bundle": "/home/qinhaiyan/ane-retention-archives/20260801-owner-approved-cleanup-v1/pre-cleanup-refs.bundle"
+        },
+        "model": "Qwen/Qwen3-4B",
+        "overlay_files": [
+          "omoe/backends/qwen_two_graph.py",
+          "omoe/bench_batch.py",
+          "omoe/bench_graph.py",
+          "omoe/bench_matrix.py",
+          "omoe/bench_ollama_std.py",
+          "omoe/bench_pp_tg.py",
+          "omoe/bench_prefill.py",
+          "omoe/bench_prefix.py",
+          "omoe/bench_serving_metrics.py",
+          "omoe/count_launches.py",
+          "omoe/gate.py",
+          "omoe/gate_legacy.py",
+          "omoe/model.py",
+          "omoe/plan_qwen3.py",
+          "omoe/profile.py",
+          "omoe/run_qwen3.py",
+          "omoe/scheduler.py",
+          "omoe/serve_openai.py",
+          "omoe/time_prefill.py",
+          "omoe/tip_agree.py",
+          "omoe/tour.py",
+          "targets/b300.env",
+          "targets/common.env",
+          "tests/test_qwen3_plan_residual_defaults.py",
+          "tests/test_qwen_two_graph.py"
+        ],
+        "precision": "bf16",
+        "previous_projection_commit": "a298a7f10baebf93c524917b0987c1999c36cd40",
+        "qualification": "historical_evidence_only; projection requires B300 requalification",
+        "schema_version": 2,
+        "source_commit": "34722ae6bf997cd3d8f8a67cb67da2b8e984fc1b",
+        "source_repository": "/home/qinhaiyan/Agents-Native-Engine",
+        "structural_validation": {
+          "commands": [
+            "python -m compileall -q .",
+            "python -m omoe.smoke"
+          ],
+          "production_gate_required": true
+        },
+        "tree_policy": {
+          "campaign_events_excluded": true,
+          "control_plane_excluded_except_target_adapter": true,
+          "generated_operator_registry": true,
+          "hardware_assets_scoped": true,
+          "knowledge_plane_external": true,
+          "one_model_family": true,
+          "task_history_excluded": true
+        },
+        "workload": "batch=1 prefill and decode latency"
+      }
+    },
+    {
+      "id": "qwen35-2b-rtx5070-b1-decode-4k8k",
+      "source_ref": "refs/tags/arch/archive/home-20260809/omoe/target/qwen35-2b/rtx5070/b1-decode-4k8k",
+      "source_commit": "04bf0b69930b765aa746df6ea5373f21f08a5253",
+      "source_repository": "https://github.com/qhy991/omoe",
+      "family": "qwen35",
+      "hardware": "1x NVIDIA RTX 5070 Laptop sm_120, 8 GiB",
+      "workload": "batch=1 decode throughput at 4k/8k context",
+      "model_revision": null,
+      "roots": [
+        "omoe/__init__.py",
+        "omoe/backends/__init__.py",
+        "omoe/backends/fp8_gemm.py",
+        "omoe/backends/gemm.py",
+        "omoe/backends/nongemm_fusion.py",
+        "omoe/backends/rope.py",
+        "omoe/bench_ollama_std.py",
+        "omoe/gate_qwen35.py",
+        "omoe/graph_decode_qwen35.py",
+        "omoe/harness.py",
+        "omoe/loader.py",
+        "omoe/loader_qwen35.py",
+        "omoe/model_qwen35.py",
+        "omoe/ops/__init__.py",
+        "omoe/ops/attention.py",
+        "omoe/ops/attn_decode.py",
+        "omoe/ops/gdn.py",
+        "omoe/ops/gdn_decode.py",
+        "omoe/ops/mlp.py",
+        "omoe/ops/registry.py",
+        "omoe/ops/rmsnorm.py",
+        "omoe/ops/rope.py",
+        "omoe/perf_metrics.py",
+        "omoe/run_qwen35.py",
+        "omoe/smoke.py"
+      ],
+      "entry_module": "omoe.gate_qwen35",
+      "evidence_paths": [
+        "target-spec.json",
+        "target-manifest.json",
+        "TARGET.md",
+        "README.md"
+      ],
+      "fallback_commit": "34722ae6bf997cd3d8f8a67cb67da2b8e984fc1b",
+      "status": "prepared_unverified",
+      "qualification_required": [
+        "checkpoint revision and manifest",
+        "exact hardware and runtime lock",
+        "experiment-owned real inputs and frozen original outputs",
+        "independent numerical gate and negative control",
+        "complete semantic/output review",
+        "paired end-to-end timing and exact source closure"
+      ],
+      "gpu_tested": false,
+      "historical_spec": {
+        "base_commit": "ccb72803254cdf362715bf7c2d78450acaf8dd7d",
+        "branch": "target/qwen35-2b/rtx5070/b1-decode-4k8k",
+        "branch_kind": "strict_target_source",
+        "common_runtime_files": [
+          "omoe/backends/__init__.py",
+          "omoe/backends/fp8_gemm.py",
+          "omoe/backends/gemm.py",
+          "omoe/backends/nongemm_fusion.py",
+          "omoe/backends/rope.py",
+          "omoe/harness.py",
+          "omoe/loader.py",
+          "omoe/ops/__init__.py",
+          "omoe/ops/attention.py",
+          "omoe/ops/attn_decode.py",
+          "omoe/ops/gdn.py",
+          "omoe/ops/gdn_decode.py",
+          "omoe/ops/mlp.py",
+          "omoe/ops/rmsnorm.py",
+          "omoe/ops/rope.py",
+          "omoe/perf_metrics.py"
+        ],
+        "family": "qwen35",
+        "gate": "python -m omoe.gate_qwen35 128",
+        "generated_source_overrides": [
+          "README.md",
+          "TARGET.md",
+          "omoe/__init__.py",
+          "omoe/smoke.py",
+          "recipes/INDEX.md"
+        ],
+        "hardware": "1x NVIDIA RTX 5070 Laptop sm_120, 8 GiB",
+        "history_mode": "orphan_root",
+        "knowledge_plane": {
+          "canonical_branch": "main",
+          "retention_snapshot_main_commit": "2c5e8cb378de743d97881740a8047824895bc711",
+          "shipped_in_target": false,
+          "task_recovery_bundle": "/home/qinhaiyan/ane-retention-archives/20260801-owner-approved-cleanup-v1/pre-cleanup-refs.bundle"
+        },
+        "model": "Qwen/Qwen3.5-2B",
+        "overlay_files": [
+          "campaigns/qwen35-2b-rtx5070-beat-sglang/OBJECTIVE.md",
+          "docs/BASELINE-qwen35-2b-rtx5070.md",
+          "docs/ENV-rtx5070-flashinfer-gdn.md",
+          "docs/TIP-SCOREBOARD-qwen35-2b-rtx5070.md",
+          "docs/TRANSFER-EXPERIMENT-qwen35-2b-rtx5070-paper-support-2026-07-26.md",
+          "omoe/bench_ollama_std.py",
+          "omoe/gate_qwen35.py",
+          "omoe/graph_decode_qwen35.py",
+          "omoe/loader_qwen35.py",
+          "omoe/model_qwen35.py",
+          "omoe/run_qwen35.py"
+        ],
+        "precision": "bf16",
+        "previous_projection_commit": "802ddf7eb162392d0ab699806bb78c89839ba713",
+        "qualification": "structural_projection_only; RTX5070 requalification required",
+        "schema_version": 2,
+        "source_commit": "34722ae6bf997cd3d8f8a67cb67da2b8e984fc1b",
+        "source_repository": "/home/qinhaiyan/Agents-Native-Engine",
+        "structural_validation": {
+          "commands": [
+            "python -m compileall -q .",
+            "python -m omoe.smoke"
+          ],
+          "production_gate_required": true
+        },
+        "tree_policy": {
+          "campaign_events_excluded": true,
+          "control_plane_excluded_except_target_adapter": true,
+          "generated_operator_registry": true,
+          "hardware_assets_scoped": true,
+          "knowledge_plane_external": true,
+          "one_model_family": true,
+          "task_history_excluded": true
+        },
+        "workload": "batch=1 decode throughput at 4k/8k context"
+      }
+    },
+    {
+      "id": "walloss05-b200-b1-2cam-h32d26-10step-bf16",
+      "source_ref": "refs/tags/arch/archive/home-20260809/omoe/target/walloss05/b200/b1-2cam-h32d26-10step-bf16",
+      "source_commit": "549f16cfb15a057afec516fb2804daf099baff1f",
+      "source_repository": "https://github.com/qhy991/omoe",
+      "family": "walloss05",
+      "hardware": "1x NVIDIA B200 sm_100",
+      "workload": "batch=1, two 448x448 cameras, action H=32/D=26, ten flow steps",
+      "model_revision": null,
+      "roots": [
+        "native/swiglu/README.md",
+        "native/swiglu/build.sh",
+        "native/swiglu/include/omoe_swiglu.h",
+        "native/swiglu/prebuilt/sm_100/provenance.txt",
+        "native/swiglu/src/swiglu.cu",
+        "omoe/__init__.py",
+        "omoe/backends/__init__.py",
+        "omoe/backends/native_swiglu.py",
+        "omoe/bench_walloss.py",
+        "omoe/gate_walloss.py",
+        "omoe/loader_walloss.py",
+        "omoe/model_walloss.py",
+        "omoe/ops/__init__.py",
+        "omoe/ops/registry.py",
+        "omoe/ops/walloss_rmsnorm.py",
+        "omoe/profile_walloss.py",
+        "omoe/smoke.py",
+        "omoe/walloss_runtime.py",
+        "vendor/walloss_fixed_index/README.md",
+        "vendor/walloss_fixed_index/__init__.py",
+        "vendor/walloss_fixed_index/flat_outer.py",
+        "vendor/walloss_fixed_index/full_step_compile.py",
+        "vendor/walloss_fixed_index/layout_glue.py",
+        "vendor/walloss_fixed_index/native_gqa.py",
+        "vendor/walloss_fixed_index/pointwise_portfolio.cpp",
+        "vendor/walloss_fixed_index/pointwise_portfolio.cu",
+        "vendor/walloss_fixed_index/pointwise_portfolio.h",
+        "vendor/walloss_fixed_index/pointwise_portfolio.py",
+        "vendor/walloss_fixed_index/postfix_compile.py",
+        "vendor/walloss_prepared_inputs/README.md",
+        "vendor/walloss_prepared_inputs/__init__.py",
+        "vendor/walloss_prepared_inputs/executor.py",
+        "vendor/walloss_vision_graph/README.md",
+        "vendor/walloss_vision_graph/__init__.py",
+        "vendor/walloss_vision_graph/executor.py",
+        "vendor/walloss_vision_graph/vision_compile.py"
+      ],
+      "entry_module": "omoe.gate_walloss",
+      "evidence_paths": [
+        "target-spec.json",
+        "target-manifest.json",
+        "TARGET.md",
+        "README.md"
+      ],
+      "fallback_commit": "34722ae6bf997cd3d8f8a67cb67da2b8e984fc1b",
+      "status": "prepared_unverified",
+      "qualification_required": [
+        "checkpoint revision and manifest",
+        "exact hardware and runtime lock",
+        "experiment-owned real inputs and frozen original outputs",
+        "independent numerical gate and negative control",
+        "complete semantic/output review",
+        "paired end-to-end timing and exact source closure"
+      ],
+      "gpu_tested": false,
+      "historical_spec": {
+        "base_commit": "ccb72803254cdf362715bf7c2d78450acaf8dd7d",
+        "branch": "target/walloss05/b200/b1-2cam-h32d26-10step-bf16",
+        "branch_kind": "strict_target_source",
+        "common_runtime_files": [
+          "environment-b200.yml",
+          "native/swiglu/README.md",
+          "native/swiglu/build.sh",
+          "native/swiglu/include/omoe_swiglu.h",
+          "native/swiglu/prebuilt/sm_100/libomoe_swiglu.so",
+          "native/swiglu/prebuilt/sm_100/provenance.txt",
+          "native/swiglu/src/swiglu.cu",
+          "omoe/backends/__init__.py",
+          "omoe/backends/native_swiglu.py",
+          "omoe/ops/__init__.py"
+        ],
+        "family": "walloss05",
+        "gate": "python -m omoe.gate_walloss",
+        "generated_source_overrides": [
+          "README.md",
+          "TARGET.md",
+          "omoe/__init__.py",
+          "omoe/ops/registry.py",
+          "omoe/smoke.py",
+          "recipes/INDEX.md",
+          "tests/test_walloss_native_gqa.py"
+        ],
+        "hardware": "1x NVIDIA B200 sm_100",
+        "history_mode": "orphan_root",
+        "knowledge_plane": {
+          "canonical_branch": "main",
+          "retention_snapshot_main_commit": "2c5e8cb378de743d97881740a8047824895bc711",
+          "shipped_in_target": false,
+          "task_recovery_bundle": "/home/qinhaiyan/ane-retention-archives/20260801-owner-approved-cleanup-v1/pre-cleanup-refs.bundle"
+        },
+        "model": "x-square-robot/wall-oss-0.5",
+        "overlay_files": [
+          "campaigns/walloss05-b200-kernel-megakernel-continuation/OBJECTIVE.md",
+          "campaigns/walloss05-b200-layer-boundary-megakernel/OBJECTIVE.md",
+          "docs/WALLOSS-B200-OMOE-TRAJECTORY.md",
+          "docs/WALLOSS-B200-PTX-SASS-OPTIMIZATION-POTENTIAL.md",
+          "docs/WALLOSS-NEXT-TWO-EXPERIMENTS-ANALYSIS.md",
+          "omoe/bench_walloss.py",
+          "omoe/gate_walloss.py",
+          "omoe/loader_walloss.py",
+          "omoe/model_walloss.py",
+          "omoe/ops/walloss_rmsnorm.py",
+          "omoe/profile_walloss.py",
+          "omoe/walloss_runtime.py",
+          "tests/test_walloss_fixed_index.py",
+          "tests/test_walloss_flat_outer_contract.py",
+          "tests/test_walloss_full_step_compile.py",
+          "tests/test_walloss_layout_glue.py",
+          "tests/test_walloss_native_gqa.py",
+          "tests/test_walloss_pointwise_portfolio.py",
+          "tests/test_walloss_postfix_compile.py",
+          "tests/test_walloss_prepared_inputs.py",
+          "tests/test_walloss_swiglu.py",
+          "tests/test_walloss_vision_compile.py",
+          "tests/test_walloss_vision_graph.py",
+          "vendor/walloss_fixed_index/README.md",
+          "vendor/walloss_fixed_index/__init__.py",
+          "vendor/walloss_fixed_index/flat_outer.py",
+          "vendor/walloss_fixed_index/full_step_compile.py",
+          "vendor/walloss_fixed_index/layout_glue.py",
+          "vendor/walloss_fixed_index/native_gqa.py",
+          "vendor/walloss_fixed_index/pointwise_portfolio.cpp",
+          "vendor/walloss_fixed_index/pointwise_portfolio.cu",
+          "vendor/walloss_fixed_index/pointwise_portfolio.h",
+          "vendor/walloss_fixed_index/pointwise_portfolio.py",
+          "vendor/walloss_fixed_index/postfix_compile.py",
+          "vendor/walloss_prepared_inputs/README.md",
+          "vendor/walloss_prepared_inputs/__init__.py",
+          "vendor/walloss_prepared_inputs/executor.py",
+          "vendor/walloss_vision_graph/README.md",
+          "vendor/walloss_vision_graph/__init__.py",
+          "vendor/walloss_vision_graph/executor.py",
+          "vendor/walloss_vision_graph/vision_compile.py"
+        ],
+        "precision": "bf16",
+        "previous_projection_commit": "b2e91c5cf44a78b593d97803391fa96a957b1073",
+        "qualification": "historical_evidence_only; active continuation not frozen",
+        "schema_version": 2,
+        "source_commit": "34722ae6bf997cd3d8f8a67cb67da2b8e984fc1b",
+        "source_repository": "/home/qinhaiyan/Agents-Native-Engine",
+        "structural_validation": {
+          "commands": [
+            "python -m compileall -q .",
+            "python -m omoe.smoke"
+          ],
+          "production_gate_required": true
+        },
+        "tree_policy": {
+          "campaign_events_excluded": true,
+          "control_plane_excluded_except_target_adapter": true,
+          "generated_operator_registry": true,
+          "hardware_assets_scoped": true,
+          "knowledge_plane_external": true,
+          "one_model_family": true,
+          "task_history_excluded": true
+        },
+        "workload": "batch=1, two 448x448 cameras, action H=32/D=26, ten flow steps"
+      }
+    },
+    {
+      "id": "walloss05-thor-b1-2cam-h32d26-10step-fp8",
+      "source_ref": "refs/tags/arch/archive/home-20260809/omoe/target/walloss05/thor/b1-2cam-h32d26-10step-fp8",
+      "source_commit": "2f9173055d9361d63d167629833daeee549f47dc",
+      "source_repository": "https://github.com/qhy991/omoe",
+      "family": "walloss05",
+      "hardware": "NVIDIA Jetson AGX Thor sm_110",
+      "workload": "batch=1, two 448x448 cameras, action H=32/D=26, ten flow steps",
+      "model_revision": null,
+      "roots": [
+        "native/swiglu/README.md",
+        "native/swiglu/build.sh",
+        "native/swiglu/include/omoe_swiglu.h",
+        "native/swiglu/prebuilt/sm_110/provenance.txt",
+        "native/swiglu/src/swiglu.cu",
+        "omoe/__init__.py",
+        "omoe/backends/__init__.py",
+        "omoe/backends/native_swiglu.py",
+        "omoe/bench_walloss.py",
+        "omoe/gate_walloss.py",
+        "omoe/loader_walloss.py",
+        "omoe/model_walloss.py",
+        "omoe/ops/__init__.py",
+        "omoe/ops/registry.py",
+        "omoe/ops/walloss_rmsnorm.py",
+        "omoe/profile_walloss.py",
+        "omoe/smoke.py",
+        "omoe/testdata/walloss05_thor/config.yml",
+        "omoe/walloss_runtime.py",
+        "vendor/walloss_fixed_index/README.md",
+        "vendor/walloss_fixed_index/__init__.py",
+        "vendor/walloss_fixed_index/flat_outer.py",
+        "vendor/walloss_fixed_index/full_step_compile.py",
+        "vendor/walloss_fixed_index/layout_glue.py",
+        "vendor/walloss_fixed_index/native_gqa.py",
+        "vendor/walloss_fixed_index/pointwise_portfolio.cpp",
+        "vendor/walloss_fixed_index/pointwise_portfolio.cu",
+        "vendor/walloss_fixed_index/pointwise_portfolio.h",
+        "vendor/walloss_fixed_index/pointwise_portfolio.py",
+        "vendor/walloss_fixed_index/postfix_compile.py",
+        "vendor/walloss_prepared_inputs/README.md",
+        "vendor/walloss_prepared_inputs/__init__.py",
+        "vendor/walloss_prepared_inputs/executor.py",
+        "vendor/walloss_vision_graph/README.md",
+        "vendor/walloss_vision_graph/__init__.py",
+        "vendor/walloss_vision_graph/executor.py",
+        "vendor/walloss_vision_graph/vision_compile.py"
+      ],
+      "entry_module": "omoe.gate_walloss",
+      "evidence_paths": [
+        "target-spec.json",
+        "target-manifest.json",
+        "TARGET.md",
+        "README.md"
+      ],
+      "fallback_commit": "34722ae6bf997cd3d8f8a67cb67da2b8e984fc1b",
+      "status": "prepared_unverified",
+      "qualification_required": [
+        "checkpoint revision and manifest",
+        "exact hardware and runtime lock",
+        "experiment-owned real inputs and frozen original outputs",
+        "independent numerical gate and negative control",
+        "complete semantic/output review",
+        "paired end-to-end timing and exact source closure"
+      ],
+      "gpu_tested": false,
+      "historical_spec": {
+        "base_commit": "ccb72803254cdf362715bf7c2d78450acaf8dd7d",
+        "branch": "target/walloss05/thor/b1-2cam-h32d26-10step-fp8",
+        "branch_kind": "strict_target_source",
+        "common_runtime_files": [
+          "native/swiglu/README.md",
+          "native/swiglu/build.sh",
+          "native/swiglu/include/omoe_swiglu.h",
+          "native/swiglu/prebuilt/sm_110/libomoe_swiglu.so",
+          "native/swiglu/prebuilt/sm_110/provenance.txt",
+          "native/swiglu/src/swiglu.cu",
+          "omoe/backends/__init__.py",
+          "omoe/backends/native_swiglu.py",
+          "omoe/ops/__init__.py"
+        ],
+        "family": "walloss05",
+        "gate": "python -m omoe.gate_walloss",
+        "generated_source_overrides": [
+          "README.md",
+          "TARGET.md",
+          "omoe/__init__.py",
+          "omoe/ops/registry.py",
+          "omoe/smoke.py",
+          "recipes/INDEX.md",
+          "tests/test_walloss_native_gqa.py"
+        ],
+        "hardware": "NVIDIA Jetson AGX Thor sm_110",
+        "history_mode": "orphan_root",
+        "knowledge_plane": {
+          "canonical_branch": "main",
+          "retention_snapshot_main_commit": "2c5e8cb378de743d97881740a8047824895bc711",
+          "shipped_in_target": false,
+          "task_recovery_bundle": "/home/qinhaiyan/ane-retention-archives/20260801-owner-approved-cleanup-v1/pre-cleanup-refs.bundle"
+        },
+        "model": "x-square-robot/wall-oss-0.5",
+        "overlay_files": [
+          "campaigns/walloss05-thor-fp8/OBJECTIVE.md",
+          "omoe/bench_walloss.py",
+          "omoe/gate_walloss.py",
+          "omoe/loader_walloss.py",
+          "omoe/model_walloss.py",
+          "omoe/ops/walloss_rmsnorm.py",
+          "omoe/profile_walloss.py",
+          "omoe/testdata/walloss05_thor/config.yml",
+          "omoe/walloss_runtime.py",
+          "tests/test_loader_walloss_thor.py",
+          "tests/test_walloss_fixed_index.py",
+          "tests/test_walloss_flat_outer_contract.py",
+          "tests/test_walloss_full_step_compile.py",
+          "tests/test_walloss_layout_glue.py",
+          "tests/test_walloss_native_gqa.py",
+          "tests/test_walloss_pointwise_portfolio.py",
+          "tests/test_walloss_postfix_compile.py",
+          "tests/test_walloss_prepared_inputs.py",
+          "tests/test_walloss_swiglu.py",
+          "tests/test_walloss_vision_compile.py",
+          "tests/test_walloss_vision_graph.py",
+          "vendor/walloss_fixed_index/README.md",
+          "vendor/walloss_fixed_index/__init__.py",
+          "vendor/walloss_fixed_index/flat_outer.py",
+          "vendor/walloss_fixed_index/full_step_compile.py",
+          "vendor/walloss_fixed_index/layout_glue.py",
+          "vendor/walloss_fixed_index/native_gqa.py",
+          "vendor/walloss_fixed_index/pointwise_portfolio.cpp",
+          "vendor/walloss_fixed_index/pointwise_portfolio.cu",
+          "vendor/walloss_fixed_index/pointwise_portfolio.h",
+          "vendor/walloss_fixed_index/pointwise_portfolio.py",
+          "vendor/walloss_fixed_index/postfix_compile.py",
+          "vendor/walloss_prepared_inputs/README.md",
+          "vendor/walloss_prepared_inputs/__init__.py",
+          "vendor/walloss_prepared_inputs/executor.py",
+          "vendor/walloss_vision_graph/README.md",
+          "vendor/walloss_vision_graph/__init__.py",
+          "vendor/walloss_vision_graph/executor.py",
+          "vendor/walloss_vision_graph/vision_compile.py"
+        ],
+        "precision": "fp8 GEMM target; attention bf16/fp16",
+        "previous_projection_commit": "cf0ca6553ec9eff8ee8e17ad6f4a2dcaa1d027d6",
+        "qualification": "stopped_incomplete; Thor requalification and completion required",
+        "schema_version": 2,
+        "source_commit": "34722ae6bf997cd3d8f8a67cb67da2b8e984fc1b",
+        "source_repository": "/home/qinhaiyan/Agents-Native-Engine",
+        "structural_validation": {
+          "commands": [
+            "python -m compileall -q .",
+            "python -m omoe.smoke"
+          ],
+          "production_gate_required": true
+        },
+        "tree_policy": {
+          "campaign_events_excluded": true,
+          "control_plane_excluded_except_target_adapter": true,
+          "generated_operator_registry": true,
+          "hardware_assets_scoped": true,
+          "knowledge_plane_external": true,
+          "one_model_family": true,
+          "task_history_excluded": true
+        },
+        "workload": "batch=1, two 448x448 cameras, action H=32/D=26, ten flow steps"
+      }
+    },
+    {
+      "id": "llama31-latest-candidate",
+      "source_ref": "refs/remotes/origin/llama31",
+      "source_commit": "b2ebe43af90f6cc65bbb45b87d070157ce74e502",
+      "source_repository": "https://github.com/qhy991/omoe",
+      "family": "llama",
+      "hardware": "NVIDIA; exact B200/B300 target must be selected",
+      "workload": "family branch; split fixed workload before qualification",
+      "model_revision": null,
+      "roots": [
+        "omoe/model_llama.py",
+        "omoe/plan_llama.py",
+        "omoe/gate_llama.py",
+        "omoe/gate_llama_hf.py",
+        "omoe/bench_llama.py"
+      ],
+      "entry_module": "omoe.gate_llama",
+      "evidence_paths": [
+        "paper/LLAMA31-8B-B200-SYSTEMATIC-RESULTS.md"
+      ],
+      "fallback_commit": null,
+      "status": "prepared_unverified",
+      "qualification_required": [
+        "checkpoint revision and manifest",
+        "exact hardware and runtime lock",
+        "experiment-owned real inputs and frozen original outputs",
+        "independent numerical gate and negative control",
+        "complete semantic/output review",
+        "paired end-to-end timing and exact source closure"
+      ],
+      "gpu_tested": false
+    },
+    {
+      "id": "qwen35-122b-a10b-fp8-b200-native",
+      "source_ref": "refs/remotes/origin/qwen35",
+      "source_commit": "31e8e240611fd2d04da5fbde83cdae1d21572c47",
+      "source_repository": "https://github.com/qhy991/omoe",
+      "family": "qwen35",
+      "hardware": "B200 single GPU",
+      "workload": "context32768; batches16/32; decode128; repeats5",
+      "model_revision": null,
+      "roots": [
+        "omoe/model_qwen35_moe.py",
+        "omoe/gate_qwen35_moe.py",
+        "omoe/bench_qwen35_moe.py"
+      ],
+      "entry_module": "omoe.gate_qwen35_moe",
+      "evidence_paths": [
+        "docs/ENV-qwen35-moe-b300.md"
+      ],
+      "fallback_commit": null,
+      "status": "prepared_unverified",
+      "qualification_required": [
+        "checkpoint revision and manifest",
+        "exact hardware and runtime lock",
+        "experiment-owned real inputs and frozen original outputs",
+        "independent numerical gate and negative control",
+        "complete semantic/output review",
+        "paired end-to-end timing and exact source closure"
+      ],
+      "gpu_tested": false
+    },
+    {
+      "id": "qwen35-122b-a10b-fp8-b300-native",
+      "source_ref": "refs/remotes/origin/qwen35",
+      "source_commit": "31e8e240611fd2d04da5fbde83cdae1d21572c47",
+      "source_repository": "https://github.com/qhy991/omoe",
+      "family": "qwen35",
+      "hardware": "B300 single GPU",
+      "workload": "context32768; batches16/32; decode128; repeats5",
+      "model_revision": null,
+      "roots": [
+        "omoe/model_qwen35_moe.py",
+        "omoe/gate_qwen35_moe.py",
+        "omoe/bench_qwen35_moe.py"
+      ],
+      "entry_module": "omoe.gate_qwen35_moe",
+      "evidence_paths": [
+        "docs/ENV-qwen35-moe-b300.md"
+      ],
+      "fallback_commit": null,
+      "status": "prepared_unverified",
+      "qualification_required": [
+        "checkpoint revision and manifest",
+        "exact hardware and runtime lock",
+        "experiment-owned real inputs and frozen original outputs",
+        "independent numerical gate and negative control",
+        "complete semantic/output review",
+        "paired end-to-end timing and exact source closure"
+      ],
+      "gpu_tested": false
+    },
+    {
+      "id": "glm52-b300-tp8-aligned",
+      "source_ref": "refs/remotes/origin/glm52",
+      "source_commit": "890f3d6ed70ef2e9d438275cb9123a17e9c58f0b",
+      "source_repository": "https://github.com/qhy991/omoe",
+      "family": "glm52",
+      "hardware": "B300 TP8",
+      "workload": "full78 1k/1k MTPoff needs explicit selection; quick defaults are only10layers",
+      "model_revision": null,
+      "roots": [
+        "omoe/glm52/",
+        "benchmarks/glm52/"
+      ],
+      "entry_module": "benchmarks.glm52.run",
+      "evidence_paths": [
+        "omoe/glm52/README.md",
+        "docs/GLM52-SGLANG-PARITY-LOG.md"
+      ],
+      "fallback_commit": "d3584bc22016a2a1fd7db1e0162cfcba57cd5c44",
+      "status": "prepared_unverified",
+      "qualification_required": [
+        "checkpoint revision and manifest",
+        "exact hardware and runtime lock",
+        "experiment-owned real inputs and frozen original outputs",
+        "independent numerical gate and negative control",
+        "complete semantic/output review",
+        "paired end-to-end timing and exact source closure"
+      ],
+      "gpu_tested": false,
+      "fallback_reason": "Restore absent lazy family-plan dependencies from pinned research main; original branch blobs take precedence; combined runtime remains unqualified."
+    },
+    {
+      "id": "glm52-b300-tp8-cells",
+      "source_ref": "refs/remotes/origin/campaign/glm52-cells-on-phase-split-20260917",
+      "source_commit": "f310257b0a14a8ebccf191ddea2d7ec1620c8f79",
+      "source_repository": "https://github.com/qhy991/omoe",
+      "family": "glm52",
+      "hardware": "B300 TP8",
+      "workload": "full78 1k/1k MTPoff needs explicit selection; quick defaults are only10layers",
+      "model_revision": null,
+      "roots": [
+        "omoe/glm52/",
+        "benchmarks/glm52/"
+      ],
+      "entry_module": "benchmarks.glm52.run",
+      "evidence_paths": [
+        "omoe/glm52/README.md",
+        "docs/GLM52-SGLANG-PARITY-LOG.md"
+      ],
+      "fallback_commit": "d3584bc22016a2a1fd7db1e0162cfcba57cd5c44",
+      "status": "prepared_unverified",
+      "qualification_required": [
+        "checkpoint revision and manifest",
+        "exact hardware and runtime lock",
+        "experiment-owned real inputs and frozen original outputs",
+        "independent numerical gate and negative control",
+        "complete semantic/output review",
+        "paired end-to-end timing and exact source closure"
+      ],
+      "gpu_tested": false,
+      "fallback_reason": "Restore absent lazy family-plan dependencies from pinned research main; original branch blobs take precedence; combined runtime remains unqualified."
+    },
+    {
+      "id": "glm52-b300-tp8-local-reuse",
+      "source_ref": "refs/remotes/origin/campaign/glm52-local-op-reuse-20260916",
+      "source_commit": "69fe24a5fa9d59b13221e5fecf0c2d0ba1abb557",
+      "source_repository": "https://github.com/qhy991/omoe",
+      "family": "glm52",
+      "hardware": "B300 TP8",
+      "workload": "full78 1k/1k MTPoff needs explicit selection; quick defaults are only10layers",
+      "model_revision": null,
+      "roots": [
+        "omoe/glm52/",
+        "benchmarks/glm52/"
+      ],
+      "entry_module": "benchmarks.glm52.run",
+      "evidence_paths": [
+        "omoe/glm52/README.md",
+        "docs/GLM52-SGLANG-PARITY-LOG.md"
+      ],
+      "fallback_commit": null,
+      "status": "prepared_unverified",
+      "qualification_required": [
+        "checkpoint revision and manifest",
+        "exact hardware and runtime lock",
+        "experiment-owned real inputs and frozen original outputs",
+        "independent numerical gate and negative control",
+        "complete semantic/output review",
+        "paired end-to-end timing and exact source closure"
+      ],
+      "gpu_tested": false
+    },
+    {
+      "id": "glm52-b300-tp8-straight-line",
+      "source_ref": "refs/remotes/origin/campaign/glm52-straight-line-forward-20260917",
+      "source_commit": "6bb623f131809f1179591565c8d489df06911f08",
+      "source_repository": "https://github.com/qhy991/omoe",
+      "family": "glm52",
+      "hardware": "B300 TP8",
+      "workload": "full78 1k/1k MTPoff needs explicit selection; quick defaults are only10layers",
+      "model_revision": null,
+      "roots": [
+        "omoe/glm52/",
+        "benchmarks/glm52/"
+      ],
+      "entry_module": "benchmarks.glm52.run",
+      "evidence_paths": [
+        "omoe/glm52/README.md",
+        "docs/GLM52-SGLANG-PARITY-LOG.md"
+      ],
+      "fallback_commit": "d3584bc22016a2a1fd7db1e0162cfcba57cd5c44",
+      "status": "prepared_unverified",
+      "qualification_required": [
+        "checkpoint revision and manifest",
+        "exact hardware and runtime lock",
+        "experiment-owned real inputs and frozen original outputs",
+        "independent numerical gate and negative control",
+        "complete semantic/output review",
+        "paired end-to-end timing and exact source closure"
+      ],
+      "gpu_tested": false,
+      "fallback_reason": "Restore absent lazy family-plan dependencies from pinned research main; original branch blobs take precedence; combined runtime remains unqualified."
+    },
+    {
+      "id": "glm52-b300-tp8-phase-split",
+      "source_ref": "refs/remotes/origin/task/ops-phase-split",
+      "source_commit": "88376b90b2a344edd1b5145d81c3d23ab1597b43",
+      "source_repository": "https://github.com/qhy991/omoe",
+      "family": "glm52",
+      "hardware": "B300 TP8",
+      "workload": "full78 1k/1k MTPoff needs explicit selection; quick defaults are only10layers",
+      "model_revision": null,
+      "roots": [
+        "omoe/glm52/",
+        "benchmarks/glm52/"
+      ],
+      "entry_module": "benchmarks.glm52.run",
+      "evidence_paths": [
+        "omoe/glm52/README.md",
+        "docs/GLM52-SGLANG-PARITY-LOG.md"
+      ],
+      "fallback_commit": null,
+      "status": "prepared_unverified",
+      "qualification_required": [
+        "checkpoint revision and manifest",
+        "exact hardware and runtime lock",
+        "experiment-owned real inputs and frozen original outputs",
+        "independent numerical gate and negative control",
+        "complete semantic/output review",
+        "paired end-to-end timing and exact source closure"
+      ],
+      "gpu_tested": false
+    },
+    {
+      "id": "glm52-b300-tp8-speculative",
+      "source_ref": "refs/remotes/origin/glm52-min",
+      "source_commit": "fd2df81e1173ae18e95bd7b63b74a9f4b8091802",
+      "source_repository": "https://github.com/qhy991/omoe",
+      "family": "glm52",
+      "hardware": "B300 TP8",
+      "workload": "B1; prompts<=2048; k=0 or5, declare exact output budget",
+      "model_revision": null,
+      "roots": [
+        "glm52/",
+        "tests/test_spec.py"
+      ],
+      "entry_module": "glm52.run",
+      "evidence_paths": [
+        "README.md",
+        "requirements.txt",
+        "docs/RESULTS.md"
+      ],
+      "fallback_commit": null,
+      "status": "prepared_unverified",
+      "qualification_required": [
+        "checkpoint revision and manifest",
+        "exact hardware and runtime lock",
+        "experiment-owned real inputs and frozen original outputs",
+        "independent numerical gate and negative control",
+        "complete semantic/output review",
+        "paired end-to-end timing and exact source closure"
+      ],
+      "gpu_tested": false
+    },
+    {
+      "id": "glm53-flash-metax-c550",
+      "source_ref": "refs/remotes/origin/glm53-flash-metax",
+      "source_commit": "d6b057c0324540fd45a9229b7046ce9343b66107",
+      "source_repository": "https://github.com/qhy991/omoe",
+      "family": "glm53",
+      "hardware": "MetaX C550; TP topology requires review",
+      "workload": "text path; external operator bundle; inspect is not inference",
+      "model_revision": null,
+      "roots": [
+        "glm53/",
+        "tests/test_glm53_config.py"
+      ],
+      "entry_module": "glm53.inspect",
+      "evidence_paths": [
+        "glm53/README.md",
+        "docs/GLM53-C550-EXPERIMENT.md",
+        "requirements.txt"
+      ],
+      "fallback_commit": null,
+      "status": "prepared_unverified",
+      "qualification_required": [
+        "checkpoint revision and manifest",
+        "exact hardware and runtime lock",
+        "experiment-owned real inputs and frozen original outputs",
+        "independent numerical gate and negative control",
+        "complete semantic/output review",
+        "paired end-to-end timing and exact source closure"
+      ],
+      "gpu_tested": false
+    },
+    {
+      "id": "glm53-flash-hygon-tp8",
+      "source_ref": "refs/remotes/origin/campaign/glm53-flash-hygon-recovery-20260924",
+      "source_commit": "8b934c0779f9593c667cac0c71efff63d12e6801",
+      "source_repository": "https://github.com/qhy991/omoe",
+      "family": "glm53",
+      "hardware": "Hygon BW1100 HCU TP8 / DTK2604",
+      "workload": "text-only eager MTPoff; frozen prompt IDs; max length32768",
+      "model_revision": null,
+      "roots": [
+        "glm53/",
+        "tests/test_glm53_config.py",
+        "tests/test_glm53_hygon.py"
+      ],
+      "entry_module": "glm53.run",
+      "evidence_paths": [
+        "docs/GLM53-HYGON-BW1100.md",
+        "requirements.txt"
+      ],
+      "fallback_commit": null,
+      "status": "prepared_unverified",
+      "qualification_required": [
+        "checkpoint revision and manifest",
+        "exact hardware and runtime lock",
+        "experiment-owned real inputs and frozen original outputs",
+        "independent numerical gate and negative control",
+        "complete semantic/output review",
+        "paired end-to-end timing and exact source closure"
+      ],
+      "gpu_tested": false
+    }
+  ],
+  "source_refs": [
+    {
+      "ref": "refs/remotes/origin/audit/task-branch-retention-20260801",
+      "commit": "4268da705b5e37492e3586bf45fe9483b7ae6082",
+      "disposition": "infrastructure_or_history"
+    },
+    {
+      "ref": "refs/remotes/origin/base",
+      "commit": "2b66788accec247b1a9d48cad1b2255e9eef2a25",
+      "disposition": "infrastructure_or_history"
+    },
+    {
+      "ref": "refs/remotes/origin/campaign/glm52-cells-on-phase-split-20260917",
+      "commit": "f310257b0a14a8ebccf191ddea2d7ec1620c8f79",
+      "disposition": "migration_candidate",
+      "candidate": "glm52-b300-tp8-cells"
+    },
+    {
+      "ref": "refs/remotes/origin/campaign/glm52-local-op-reuse-20260916",
+      "commit": "69fe24a5fa9d59b13221e5fecf0c2d0ba1abb557",
+      "disposition": "migration_candidate",
+      "candidate": "glm52-b300-tp8-local-reuse"
+    },
+    {
+      "ref": "refs/remotes/origin/campaign/glm52-sglang-parity-20260915-published",
+      "commit": "69fe24a5fa9d59b13221e5fecf0c2d0ba1abb557",
+      "disposition": "same_commit_alias",
+      "candidate": "glm52-b300-tp8-local-reuse"
+    },
+    {
+      "ref": "refs/remotes/origin/campaign/glm52-straight-line-forward-20260917",
+      "commit": "6bb623f131809f1179591565c8d489df06911f08",
+      "disposition": "migration_candidate",
+      "candidate": "glm52-b300-tp8-straight-line"
+    },
+    {
+      "ref": "refs/remotes/origin/campaign/glm53-flash-hygon-recovery-20260924",
+      "commit": "8b934c0779f9593c667cac0c71efff63d12e6801",
+      "disposition": "migration_candidate",
+      "candidate": "glm53-flash-hygon-tp8"
+    },
+    {
+      "ref": "refs/remotes/origin/glm52",
+      "commit": "890f3d6ed70ef2e9d438275cb9123a17e9c58f0b",
+      "disposition": "migration_candidate",
+      "candidate": "glm52-b300-tp8-aligned"
+    },
+    {
+      "ref": "refs/remotes/origin/glm52-min",
+      "commit": "fd2df81e1173ae18e95bd7b63b74a9f4b8091802",
+      "disposition": "migration_candidate",
+      "candidate": "glm52-b300-tp8-speculative"
+    },
+    {
+      "ref": "refs/remotes/origin/glm53-flash-metax",
+      "commit": "d6b057c0324540fd45a9229b7046ce9343b66107",
+      "disposition": "migration_candidate",
+      "candidate": "glm53-flash-metax-c550"
+    },
+    {
+      "ref": "refs/remotes/origin/llama31",
+      "commit": "b2ebe43af90f6cc65bbb45b87d070157ce74e502",
+      "disposition": "migration_candidate",
+      "candidate": "llama31-latest-candidate"
+    },
+    {
+      "ref": "refs/remotes/origin/main",
+      "commit": "d3584bc22016a2a1fd7db1e0162cfcba57cd5c44",
+      "disposition": "infrastructure_or_history"
+    },
+    {
+      "ref": "refs/remotes/origin/public",
+      "commit": "04aa56cc8659d228399bd00ffda40983d20f3efe",
+      "disposition": "infrastructure_or_history"
+    },
+    {
+      "ref": "refs/remotes/origin/qwen35",
+      "commit": "31e8e240611fd2d04da5fbde83cdae1d21572c47",
+      "disposition": "migration_candidate",
+      "candidate": "qwen35-122b-a10b-fp8-b300-native"
+    },
+    {
+      "ref": "refs/remotes/origin/task/ops-phase-split",
+      "commit": "88376b90b2a344edd1b5145d81c3d23ab1597b43",
+      "disposition": "migration_candidate",
+      "candidate": "glm52-b300-tp8-phase-split"
+    },
+    {
+      "ref": "refs/tags/arch/archive/b200-omoe-committed-snapshot-20260821",
+      "commit": "0160b48b574ccc2485a3622be3ec59708561e036",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/b200-qwen35-attention-quant-composition-20260906",
+      "commit": "c4c64b3bf02e397cdc467cd0d38fda9466c28281",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/b200-qwen35-native-bringup-evidence-20260906",
+      "commit": "f15640981455bc0c98bd9c4b645410566f5e7aff",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/glm52-mla-adapter/task/glm52-mla-external-adapter-bootstrap",
+      "commit": "a1b073c309d2b6cf3f2d6ac67f23e4e917e47e80",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/agent/mlx-m1pro-megakernel-results-20260730",
+      "commit": "a3eea0bfa8b0e7586552cbebf6c6b8ca361149a2",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/audit/task-branch-retention-20260801",
+      "commit": "4268da705b5e37492e3586bf45fe9483b7ae6082",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/backup/b300-main-snapshot",
+      "commit": "176368820362f22020148f004ebad40674e64291",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/backup/server-recycle-ane-main",
+      "commit": "176368820362f22020148f004ebad40674e64291",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/base",
+      "commit": "e7d0cc29c54d7710445056cd88401cd861e8bbbe",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/campaign/flux1-vae-b200",
+      "commit": "1aa88078b6485cd7c61a6eb1ac45f1af9b9c7b5e",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/campaign/flux1-vae-b200-web-continuation",
+      "commit": "1e497ab21b1f64cd4f4112d7708c5540aecccade",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/campaign/flux1-vae-b200-web-continuation-r2",
+      "commit": "1e497ab21b1f64cd4f4112d7708c5540aecccade",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/campaign/llama31-b200-mk-islands",
+      "commit": "0e540cc63bf24a33ed509e595d3099c69a69229f",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/campaign/omoe-qwen35-122b-a10b-fp8-b200-1gpu-32k-decode",
+      "commit": "ecf30f310f9a83c7be6b0a2a114ca63340057359",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/campaign/omoe-qwen35-122b-a10b-fp8-b200-1gpu-32k-decode-opopt-v1",
+      "commit": "3873379647f01a680ca3d0503ee4f8b79ac4344e",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/campaign/omoe-qwen35-122b-a10b-fp8-b200-1gpu-32k-decode-opopt-v2",
+      "commit": "97b5ea8e54d2710987dea323095f88684ec45f79",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/campaign/omoe-qwen35-122b-a10b-fp8-b200-1gpu-32k-decode-opopt-v3",
+      "commit": "e7d0cc29c54d7710445056cd88401cd861e8bbbe",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/campaign/qwen35-122b-a10b-fp8-b200-tp2",
+      "commit": "ecf30f310f9a83c7be6b0a2a114ca63340057359",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/infra/flux1-vae-b200-bootstrap",
+      "commit": "e5a9c95cf141b86bcb1650d89b6ca88c46b97aa6",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/infra/occam-simplification",
+      "commit": "992ea26aa3c13d2ba7bb6d5c9f044c1f96d7404e",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/infra/walloss05-b200-rotpos-loader-r6",
+      "commit": "8fc10e91f2ead0fe297324ae39a25a0911b2a167",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/manager/llama-ptx-sass-20260729",
+      "commit": "e3c439f18af148eea4662a06425b859e9631bcea",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/manager/qwen3-b200-ptx-sass-20260729",
+      "commit": "fbd743e8359bc1dec0ed8cd4572231d995628863",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/probe/d3-gemv",
+      "commit": "945d5192e0becf640c3e7199e4c579b8d8b4d61a",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/probe/quant-m1-survey",
+      "commit": "992182cd005b125f1ab7dbb82ddbafa9ec6b56a0",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/refactor/env-plan-glue",
+      "commit": "a620fda25e83dafbeebef1c706cc918dc8662ca3",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/review/graph-decode-env-parsers-20260801",
+      "commit": "f80c36fd8a0e7077cd9d6a11afc61475eaa3e845",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/substrate/llama31-b200-mk",
+      "commit": "0e540cc63bf24a33ed509e595d3099c69a69229f",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/target/flux1-vae-b200",
+      "commit": "5df5a1c3fd1d43845b6355751193c1e62da70fa8",
+      "disposition": "migration_candidate",
+      "candidate": "flux1-vae-b200"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/target/glm52/b200/mla-m16-m32-bootstrap",
+      "commit": "0fb23fbd57933a947141d8a021f213e810719ee6",
+      "disposition": "migration_candidate",
+      "candidate": "glm52-b200-mla-m16-m32-bootstrap"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/target/llama31-8b/b200/b1-pp-tg-4k8k",
+      "commit": "c1df578357fb88d43e37fcce04262afabe8834a6",
+      "disposition": "migration_candidate",
+      "candidate": "llama31-8b-b200-b1-pp-tg-4k8k"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/target/llama31-8b/b200/serve-c16",
+      "commit": "6c26bbb967dbcb5c5a8a8c73f1ad6dbbada0e32a",
+      "disposition": "migration_candidate",
+      "candidate": "llama31-8b-b200-serve-c16"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/target/oasis500m/b200/worldmodel-generation",
+      "commit": "1c1593fffb7570c45e6b602fee32612e2df4b7aa",
+      "disposition": "migration_candidate",
+      "candidate": "oasis500m-b200-worldmodel-generation"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/target/pi05/orin/b1-3cam-10step-bf16",
+      "commit": "dd34e15b36cb49f558f8d7a009fd3392ba7411f2",
+      "disposition": "migration_candidate",
+      "candidate": "pi05-orin-b1-3cam-10step-bf16"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/target/qwen3-06b/m1pro/b1-p512-d128-mlx",
+      "commit": "f4ccf9fc8fb1a7f4d9ff72052e952b1d6d60172d",
+      "disposition": "migration_candidate",
+      "candidate": "qwen3-06b-m1pro-b1-p512-d128-mlx"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/target/qwen3-4b/b200/b1-pp-tg-4k8k",
+      "commit": "30219dfe969cb424bd72997d479c476f42bd47c3",
+      "disposition": "migration_candidate",
+      "candidate": "qwen3-4b-b200-b1-pp-tg-4k8k"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/target/qwen3-4b/b200/serve-c16",
+      "commit": "de49db3e556c4f56495f48b436e3a57e477cbea5",
+      "disposition": "migration_candidate",
+      "candidate": "qwen3-4b-b200-serve-c16"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/target/qwen3-4b/b300/b1-prefill-decode",
+      "commit": "93f73b0ccfd1ab1743df456140273fa06bd6e233",
+      "disposition": "migration_candidate",
+      "candidate": "qwen3-4b-b300-b1-prefill-decode"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/target/qwen35-2b/rtx5070/b1-decode-4k8k",
+      "commit": "04bf0b69930b765aa746df6ea5373f21f08a5253",
+      "disposition": "migration_candidate",
+      "candidate": "qwen35-2b-rtx5070-b1-decode-4k8k"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/target/walloss05/b200/b1-2cam-h32d26-10step-bf16",
+      "commit": "549f16cfb15a057afec516fb2804daf099baff1f",
+      "disposition": "migration_candidate",
+      "candidate": "walloss05-b200-b1-2cam-h32d26-10step-bf16"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/target/walloss05/thor/b1-2cam-h32d26-10step-fp8",
+      "commit": "2f9173055d9361d63d167629833daeee549f47dc",
+      "disposition": "migration_candidate",
+      "candidate": "walloss05-thor-b1-2cam-h32d26-10step-fp8"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/flux1-vae-b200-bringup",
+      "commit": "14e05aa3e283716e2b23d72c91ab8cb5eb77e2f4",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/flux1-vae-b200-dirgate-pilot",
+      "commit": "0c171c71a230d9ea6defa7c3b322f80a85e92664",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/flux1-vae-b200-web-p2-post-up2-attribution",
+      "commit": "e94efbf9de6a5d13172177f26319f4ee7703eb79",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/flux1-vae-b200-web-terminal-qualification",
+      "commit": "1e497ab21b1f64cd4f4112d7708c5540aecccade",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/flux1-vae-b200-web-up1-up2-convtranspose-r2",
+      "commit": "ca505c34117c79b88a4d8b400b3cd3f7e8b5a716",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/flux1-vae-b200-web-up2-tip-requal",
+      "commit": "e94efbf9de6a5d13172177f26319f4ee7703eb79",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/llama31-8b-b200-fp8-fp4-decode-feasibility",
+      "commit": "e6a9c3dbbf249343d69b4c98cad0cc0aaff464d8",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/llama31-8b-b200-vs-vibesys-reproduce",
+      "commit": "03840515f814801c17370b49c36002d85cca4081",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/llama31-b200-attention-gqa-stream",
+      "commit": "c9416e97184372350002825e576f1c0c8a754313",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/llama31-b200-b384-attention-warps",
+      "commit": "96f8bce53339461ce8447f88bcd696c291deaca5",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/llama31-b200-cluster4-parent-scaffold",
+      "commit": "624284190fe097944ca18453d9e6438f3b4eb1c2",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/llama31-b200-cutlass-gemm",
+      "commit": "d97aa6d48962f13ac7bf033238e50a2036d3e916",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/llama31-b200-cutlass-gemm-v2",
+      "commit": "5190826f88eb9e5b5b65660e88713dfb086ec40d",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/llama31-b200-down-norm-tile-dag",
+      "commit": "ffd9d6ee24765a54996f03aeb36440687d45c0d4",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/llama31-b200-e33-hybrid-escape",
+      "commit": "cfe40526ae8134ed596e487bd4894f4b68f33a82",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/llama31-b200-full-megakernel",
+      "commit": "07004eacf43a6bff75c4fc9b6ff8ff11f52e2d35",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/llama31-b200-full-standalone",
+      "commit": "1ce571aef1b2e4e802ab7491bc2bccbaf59cbc6f",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/llama31-b200-gated-dual-dataflow-proto",
+      "commit": "543c1467cc4267a65f23ea355f0a2ac922e8e7b3",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/llama31-b200-gated-dual-three-plane",
+      "commit": "227a8483374591830fdcef53888a9d0a82969d5e",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/llama31-b200-graph-decode-winqual",
+      "commit": "9583a4f644025546d7ddf5638a3290cbd32ee963",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/llama31-b200-graph-ladder",
+      "commit": "da6cc0daed4d0f1d922f154b174503b776513c25",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/llama31-b200-megakernel-c40-kv-pipeline",
+      "commit": "7d7385ff1c483f4f62f04fe6a4d571ffb9e8389b",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/llama31-b200-megakernel-c45-dataflow-residual-epilogue",
+      "commit": "d8f40be38a89a48e0ccbc9cf3de561128615b223",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/llama31-b200-megakernel-c45-fast-softmax",
+      "commit": "34a9fa5b4901d2c2cefdaa71f61a03a75ef9e502",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/llama31-b200-megakernel-c46-gated-dual-dataflow",
+      "commit": "f65c7ab441cec8f793ebda1d5e00b4f50ceab376",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/llama31-b200-megakernel-phase5-fused-add-rmsnorm",
+      "commit": "03768e90ff04f72e2aa64bcfd22a24d96920f258",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/llama31-b200-megakernel-phase6-full-lmhead-kv-induction",
+      "commit": "d2a194b31038ece270b55283f2cfadd3b25b3c49",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/llama31-b200-megakernel-phase7-cta-local-mlp",
+      "commit": "89ea50a97b92eaf250c3b0c810d8ba4b631ecba7",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/llama31-b200-megakernel-phase7-historical-k-l2-prefetch",
+      "commit": "d2a194b31038ece270b55283f2cfadd3b25b3c49",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/llama31-b200-megakernel-phase8-shared-kv",
+      "commit": "7d75b47d124098af458c35d338a78eb0f5b67361",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/llama31-b200-megakernel-phase9-phase-timing",
+      "commit": "017a2f26b23c772205a340dfecc6eb6cd6c4b43a",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/llama31-b200-native-rope-qk-standalone",
+      "commit": "ed5d9a2bfbab749c5e173f6276da228e26c9c8c2",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/llama31-b200-paged-attn-standalone",
+      "commit": "acb26fe2e9126a20616e04122b0d7192163d3b9f",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/llama31-b200-phase-specialized-gated-dual-c43",
+      "commit": "164551f1fb9162b5f7481b19d1195e3633221bb6",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/llama31-b200-pp-lmhead-slice",
+      "commit": "8b3429aa957ac50168c905feaa3040da7734b792",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/llama31-b200-pp-swiglu-epilogue",
+      "commit": "195e7c04f5e1246f3ab41de7893721df990dd2c3",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/llama31-b200-qkv-attention-dataflow-c48",
+      "commit": "245caf87572be64894cb355338c9246d09282d28",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/llama31-b200-serve-cbatch-retire-overlap",
+      "commit": "c300e072dc14e8ca942715c5d36be603705da4ad",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/llama31-b200-serve-fp8-decode-impl",
+      "commit": "ce9d27ef2894f52cb20ed485fba44027099bd6b2",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/llama31-b200-serve-fp8-gate-probe-claude-r2",
+      "commit": "bc3a70a9e24cf30ca1c43f6ef8def42443df8e8c",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/llama31-b200-serve-nongemm-fusion-bundle",
+      "commit": "af6dc785e89911d8f7a10f8cfb4cd4430d27a705",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/llama31-b200-serve-postoverlap-attn-scale",
+      "commit": "28df7d08117c0c328752410516d436fcae53473c",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/llama31-b200-serve-postoverlap-rope-reland",
+      "commit": "cb9f59d600b0245e6d1cbc9d54f07e05a6f7bef8",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/llama31-b200-serve-postoverlap-rope-reland-r2",
+      "commit": "794745d351ee29cfd6cddfa8f98491dc87c85c88",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/llama31-b200-serve-scheduler-attribution",
+      "commit": "c0427db2f5af0a75220442eb0c29bcb7be403dfc",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/llama31-b200-serve-sse-gil-decontention-r3",
+      "commit": "a40ad18a4ee14521a1596fa48fd6b9962685764e",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/llama31-b200-sub3ms-gated-dual-c44",
+      "commit": "99b41414c677bda9a125a21fde2022a6a2913879",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/llama31-b200-tk-dataflow-sub3ms",
+      "commit": "bb32c257c65708f2e62fd500c99a7b25f9f852e2",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/llama31-b200-tk-gated-production-probe",
+      "commit": "da36096b1c584de85628ae44fad65d4092be3457",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/llama31-b200-tk-o-cluster4-dsm-probe",
+      "commit": "7f101ead32d6fac58e9ead48eb4ae9cf7031f57d",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/llama32-1b-b1-attn-dataflow",
+      "commit": "aeb8345bcac91dfed689c6b914c4234d9757a043",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/llama32-1b-b200-hazy-fair",
+      "commit": "de2371572692503740290f02a60e6643e9033004",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/llama32-1b-b200-pure-ptx-qkv-gemv-p1",
+      "commit": "94f377210f9a71584747b18ab9eadb9d2c41c275",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/llama32-1b-b200-pure-ptx-rmsnorm-p0",
+      "commit": "94f377210f9a71584747b18ab9eadb9d2c41c275",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/oasis-adaln-batched-gemm-pinned-reduction",
+      "commit": "a9504e73388de9d311e116042a98091b00cac601",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/oasis-adaln-mstack-frame-hoist",
+      "commit": "4fffb63d812fd1c24ef5f3eb599b86fbef909cdb",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/oasis-context-frame-redundant-recompute",
+      "commit": "6f1d135be5b5e5ba476fd506b2c673402186c5c3",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/oasis-gemm-tile-occupancy-cublaslt-enumeration",
+      "commit": "1840620edcb237915f916784c429f3edf7d7f034",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/oasis-incremental-body-kernel-count-floor",
+      "commit": "69b573b644c7f338d0ef286e7aabf35958db6023",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/oasis-pointwise-guard-clean-redelivery",
+      "commit": "422d2c16369f1ae8ce918140681abf54fd9130b3",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/oasis-pointwise-kernel-count-floor",
+      "commit": "bccb62a8770e8013527913203130eece5d9c5805",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/oasis-sdpa-sm80-legacy-dispatch",
+      "commit": "80ef8af96e7791fc40d7f660f888cc4693862686",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/oasis500m-b200-bringup",
+      "commit": "25a54817e23b6e53d6dc47f7e8aa30135320b469",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/qwen3-4b-b200-b1-norm-quant-fold-gate-up-dg",
+      "commit": "78817a87a2a05e05f513a8d67e6524eaf22ff7ed",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/qwen3-4b-b200-b1-qk-fuse-flashinfer-bitexact",
+      "commit": "4f1b93b148067f49309c279ffa677dcb3f18cd7c",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/qwen3-4b-b200-b1-qknorm-rope-kvstore-fuse",
+      "commit": "aa44497392c365cb4adc495d2a789c25d1863882",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/qwen3-4b-b200-batched-prefill",
+      "commit": "853f8bed5dc9303aaf9e622123fb4f9fa217be1e",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/qwen3-4b-b200-batched-prefill-fp8",
+      "commit": "962ea170ff6dea0e5b8f8c8b8f4b188bfd0ec983",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/qwen3-4b-b200-batched-prefill-residual",
+      "commit": "ed6e553a308ca35d4e65a5393d0769e3338c8451",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/qwen3-4b-b200-fair-bf16-prefill",
+      "commit": "2f2b30e044f8d073192b2069336b64ba897b248a",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/qwen3-4b-b200-fair-distinct-v2",
+      "commit": "eaef8dd8567ceae6e98195556941c2a739e88d03",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/qwen3-4b-b200-fp4-prefill-feasibility",
+      "commit": "746a256b8f82d5cdb6d08556ef98293dcdc9a4c3",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/qwen3-4b-b200-fp8-decode-explore",
+      "commit": "91005127f35f57a20ba41f50410a8d0d51577b95",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/qwen3-4b-b200-fp8-epilogue-fuse",
+      "commit": "1f2dbe1baa652ed5602fe328a87bda11f7c84feb",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/qwen3-4b-b200-fp8-epilogue-numerics",
+      "commit": "18eafa36e068778182fc890f90f62e8941c42fe5",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/qwen3-4b-b200-fp8-gemm-backend",
+      "commit": "4fee933654ca89bfe8a74c39999a541345f3c2e0",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/qwen3-4b-b200-fp8-widen-linears",
+      "commit": "975ed088ab19eaf97f0d7c1eeb8caf5f8397dd0d",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/qwen3-4b-b200-fused-gated-mlp",
+      "commit": "a364371fe5fce3a23bce3ec03d506f7ee164d5b1",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/qwen3-4b-b200-gate-b64-coverage",
+      "commit": "d21f29e337b4becc8075e678ba5b43ac7163c425",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/qwen3-4b-b200-gemm-epilogue-probe",
+      "commit": "f9d74eee74e63497dedaf750e1774c3a4e32ba88",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/qwen3-4b-b200-opt-survey",
+      "commit": "16b750a268192ab2c4d8c13aafd0b00172bb0098",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/qwen3-4b-b200-paper-ablation-A-r1",
+      "commit": "d5f70da0043af60381cad16242df0d1cde8f8aad",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/qwen3-4b-b200-paper-ablation-B-r1",
+      "commit": "8a1675a0003bdd9d383eb8eff36eddda499ee6d2",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/qwen3-4b-b200-paper-ablation-C-r1",
+      "commit": "08851f6db23b8a93c3e57456a312d1c07e42647b",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/qwen3-4b-b200-paper-ablation-C-r2",
+      "commit": "f940f165d5defb47ce6f02e6a718f36094fb8939",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/qwen3-4b-b200-paper-ablation-D-r1",
+      "commit": "4198927e8b1a442fb1f6ce0ccd62f87c61941147",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/qwen3-4b-b200-paper-ablation-D-r2",
+      "commit": "c4325f922a0330454043a9e1f7eef92a304bf4a6",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/qwen3-4b-b200-paper-ablation-full-r1",
+      "commit": "4976a1b6b7b2e9994b64c526fb952fd687b1650f",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/qwen3-4b-b200-paper-ablation-full-r2",
+      "commit": "d33102b7a858ab991bd36d47fc471226f73047dd",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/qwen3-4b-b200-paper-p0-anchors",
+      "commit": "d9bf354480cea95ecb826411ec775d15e9578fc6",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/qwen3-4b-b200-paper-p1-calibration",
+      "commit": "e2f801699be5d9cf277fff0834fb2d7edc00f123",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/qwen3-4b-b200-paper-p1-d2-retime",
+      "commit": "964097cbf4957d7f78aba7380b8e5e7b8ad26746",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/qwen3-4b-b200-paper-p2-hygiene",
+      "commit": "4f425300d441505fe7cf1bb0666cab83a1202ee8",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/qwen3-4b-b200-pp-absolute-fp8",
+      "commit": "9592f059d23607c0c020c4197d698e8f441360ab",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/qwen3-4b-b200-pp-fp8-parity",
+      "commit": "f1f221f125a061c7f92595bfea12c7421a6eb1b2",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/qwen3-4b-b200-pp-tg-4k8k",
+      "commit": "01e48281ba15754c335ea3a78a4e2d685bac27d6",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/qwen3-4b-b200-prefill-nongemm-fuse",
+      "commit": "2885ed4c5565655346238b63dac5a4819143c969",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/qwen3-4b-b200-tg-weight-only-probe",
+      "commit": "1f3d4fc3c7f18343aad8219bb521f0d787ebaba0",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/qwen3-4b-b200-vllm-decode-gap",
+      "commit": "c050c92aec1b1c89b54ef78f970e6bb75f1c3c14",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/qwen3-4b-b300-quant-gemm-v2",
+      "commit": "493d15e7b6f942742de2a165327cf528ed2b6979",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/qwen3-b200-native-partial-assembly-claude-r2",
+      "commit": "e0d1cf239a69b0d9b8056157e9357e31861fc740",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/qwen3-b200-native-partial-assembly-enable-r3",
+      "commit": "0be81085410efdb5a22a07cf9571f9605f3d1d74",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/qwen3-b200-native-partial-assembly-enable-r4",
+      "commit": "6c47d471fbefdc1ee9e2966d5016393978dd5e27",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/qwen3-b200-ne-kvstore-standalone",
+      "commit": "8aa1af628b52bbaf55f4e57a0638acb162d68c98",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/qwen3-b200-ne-p0-closure-inventory",
+      "commit": "b10cd15f390cab1a41fca6934476cd157d1c7910",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/qwen3-b200-ne-p1-build-only-removal",
+      "commit": "79e849fab16760f739c187b16fa9bbc724ba12f0",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/qwen3-b200-ne-qknorm-standalone",
+      "commit": "920c38341e04c5b81f0680c6edee66e204a1c163",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/qwen3-b200-ne-rmsnorm-std-a-baseline",
+      "commit": "43824ca185d17a2d863c605128d90dd3322b75c7",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/qwen3-b200-ne-rmsnorm-std-b-consolidate",
+      "commit": "f023f17d96f3a923dacb3bb8215c22bd059e0414",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/qwen3-b200-ne-rmsnorm-std-b-optimized",
+      "commit": "1ea413173883b6e92c70ed440ff0b3f0d40e387e",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/qwen3-b200-ne-rope-store-standalone",
+      "commit": "9fc3e3dbd71f1c689f42fce2bc3e467b0512b5a7",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/qwen3-b200-ne-swiglu-standalone",
+      "commit": "27e91b540387281233180ad72a289abda3884bbf",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/qwen35-122b-a10b-fp8-b200-native-bringup",
+      "commit": "c2dd99a26c0c22408a6095fb61e95d950bd9447f",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/walloss05-b200-cold-oracle-r5",
+      "commit": "50ed429b7e6f8af151ac4b639cf83a6f4e08149b",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/walloss05-b200-fixed-index-capture-r2",
+      "commit": "31a1a3da9ee41da50ef3e943a48a13a1511008e4",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/walloss05-b200-fixed-index-state-lifetime-r4",
+      "commit": "50ed429b7e6f8af151ac4b639cf83a6f4e08149b",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/walloss05-b200-fixed-index-vendor-r3",
+      "commit": "ebeb69db55c940d1ddc77837ebfdac3b8c6ac676",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/walloss05-b200-flat-outer-graph-r7",
+      "commit": "4319dcba2c2c9b23a62e6642505fe86e38796088",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/walloss05-b200-omoe-bringup",
+      "commit": "76c7f77115975ee68d7107112ac435e82f89df91",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/walloss05-b200-pointwise-portfolio-p3",
+      "commit": "88d4bd4c859b4e6eeadc772811244440e7dd3edd",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/walloss05-b200-pointwise-portfolio-p3-r2",
+      "commit": "eb739d6c26772641c6b5fdc4d2859719d4f1c587",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/walloss05-b200-prepared-padding-r11",
+      "commit": "cf9bf46cc72ea187803d7a37bce34cf09a6bee72",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/walloss05-b200-rmsnorm-glue",
+      "commit": "95b0854f5fae79d4411ad48bb25946214a236fc5",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/walloss05-b200-rotpos-graph-r6",
+      "commit": "5fceb48e8de6a5a547e2ed150d05b1d71af19095",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/walloss05-b200-static-image-count-r10",
+      "commit": "36766e6a1fecd4ea905a099d01e8d32fecfd50cd",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/walloss05-b200-vision-graph-r9",
+      "commit": "c933494599c1d971d0bfd1c42d1753cd0d3699df",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/walloss05-b200-vision-qk-rope-r8",
+      "commit": "5f2425d6b7c5e386f62f0e113fdfde3c7d7125b6",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/walloss05-b200-wallx-provenance-r11",
+      "commit": "9af8a468567925b189a5aa10b5c416c2e0abe544",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/omoe/task/walloss05-b200-whole-call-graph-r12",
+      "commit": "ff00aa009421179a6e20cfdad467597b57c31167",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/vibesys/llama31-8b-b200-vibesys-reproduce",
+      "commit": "285493aca6b2967c4e65fef31c0f3cce10bf86dd",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/wall-x/fix/rot-pos-shared-barrier-r6",
+      "commit": "837d859cc583442b099d9a1b096cab621906b525",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/wall-x/task/prepared-padding-r11",
+      "commit": "334c872832e3a10332054b6044b8a7127194f68e",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/walloss/main",
+      "commit": "64341b50eea963bc249f70db01691938e9f5aff2",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/walloss/task/walloss05-b200-bounded-action-persistent-runner-d3",
+      "commit": "b3700040abb5608dd1573f1917d8f116633635b1",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/walloss/task/walloss05-b200-gpu-image-preprocess-consumer-d7",
+      "commit": "849d3e786db9c582d629041a1821d364609ed925",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/walloss/task/walloss05-b200-gpu-image-preprocess-fusion-d6",
+      "commit": "b629b787856e93bd436d50d7754535c174f57694",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/walloss/task/walloss05-b200-gpu-image-preprocess-fusion-d6-r2",
+      "commit": "505c4e6a7f6765ba811d4a825988fd02fcaa5fe8",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/walloss/task/walloss05-b200-native-gqa-attention-d2",
+      "commit": "9e912080b3b44ffb86c3f885b93c666fb623a64d",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/walloss/task/walloss05-b200-r11-arithmetic-attribution-d1",
+      "commit": "4e181a9a67c81a4f57ce362e01470c03d5999a3f",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/walloss/task/walloss05-b200-r11-arithmetic-attribution-d1-r2",
+      "commit": "bc0d0c4ab22089e20dbd48a63856098f2c2b659d",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/walloss/task/walloss05-b200-sm100-exact-shape-bf16-gemm-d5",
+      "commit": "68cded9b882632abe35ac8593b87ac0daa7ef828",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/home-20260809/walloss/task/walloss05-b200-swiglu-gate-up-epilogue-d4",
+      "commit": "dc2edc9d2e733bbe4dc524fea4f4093f97890945",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/arch/archive/llama31-bs16-graph-megakernel-r1-control-pre-source-port-20260818",
+      "commit": "6def6473f9faa3041e494a8cf502ba70cef35b48",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/lane/glm52-owner-review-phase0",
+      "commit": "663a1dd7431d4fc51c3cdf8ae31ae64c9d381b17",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/omoe-qwen35-tp2-p1-clean-ncu-census-20260810",
+      "commit": "937797d61e555d3d58f735afc02f9428489bd76e",
+      "disposition": "historical_evidence"
+    },
+    {
+      "ref": "refs/tags/pre-simplify-20260917",
+      "commit": "890f3d6ed70ef2e9d438275cb9123a17e9c58f0b",
+      "disposition": "historical_evidence"
+    }
+  ],
+  "module_relocations": {
+    "omoe/bench_flux_vae.py": "enginetailor/models/flux/bench_vae.py",
+    "omoe/gate_flux_vae.py": "enginetailor/models/flux/gate_vae.py",
+    "omoe/loader_flux_vae.py": "enginetailor/models/flux/loader_vae.py",
+    "omoe/model_flux_vae.py": "enginetailor/models/flux/model_vae.py",
+    "omoe/gate_kimi_k3_situ.py": "enginetailor/models/kimi/gate_k3_situ.py",
+    "omoe/bench_llama.py": "enginetailor/models/llama/bench.py",
+    "omoe/bench_ollama_std.py": "enginetailor/models/llama/bench_ostd.py",
+    "omoe/gate_llama.py": "enginetailor/models/llama/gate.py",
+    "omoe/gate_llama_hf.py": "enginetailor/models/llama/gate_hf.py",
+    "omoe/model_llama.py": "enginetailor/models/llama/model.py",
+    "omoe/plan_llama.py": "enginetailor/models/llama/plan.py",
+    "omoe/bench_llamacpp_metal.py": "enginetailor/models/llamacpp/bench_metal.py",
+    "omoe/gate_llamacpp_metal.py": "enginetailor/models/llamacpp/gate_metal.py",
+    "omoe/llamacpp_metal_contract.py": "enginetailor/models/llamacpp/metal_contract.py",
+    "omoe/smoke_llamacpp_metal.py": "enginetailor/models/llamacpp/smoke_metal.py",
+    "omoe/testdata/qwen35_m2_teacher_forced.txt": "enginetailor/models/llamacpp/testdata/qwen35_m2_teacher_forced.txt",
+    "omoe/bench_mlx.py": "enginetailor/models/mlx/bench.py",
+    "omoe/bench_mlx_product.py": "enginetailor/models/mlx/bench_product.py",
+    "omoe/bench_mlx_product_ab.py": "enginetailor/models/mlx/bench_product_ab.py",
+    "omoe/bench_mlx_stock.py": "enginetailor/models/mlx/bench_stock.py",
+    "omoe/mlx_candidate_compile_seams.py": "enginetailor/models/mlx/candidate_compile_seams.py",
+    "omoe/mlx_candidate_fusion.py": "enginetailor/models/mlx/candidate_fusion.py",
+    "omoe/mlx_candidate_gemv_projection.py": "enginetailor/models/mlx/candidate_gemv_projection.py",
+    "omoe/mlx_candidate_metal_qk_norm_rope.py": "enginetailor/models/mlx/candidate_metal_qk_norm_rope.py",
+    "omoe/mlx_candidate_w8_lmhead.py": "enginetailor/models/mlx/candidate_w8_lmhead.py",
+    "omoe/mlx_candidate_w8_scoped.py": "enginetailor/models/mlx/candidate_w8_scoped.py",
+    "omoe/mlx_candidate_w8_transformer.py": "enginetailor/models/mlx/candidate_w8_transformer.py",
+    "omoe/gate_mlx.py": "enginetailor/models/mlx/gate.py",
+    "omoe/profile_mlx.py": "enginetailor/models/mlx/profile.py",
+    "omoe/profile_mlx_stock.py": "enginetailor/models/mlx/profile_stock.py",
+    "omoe/mlx_runner.py": "enginetailor/models/mlx/runner.py",
+    "omoe/bench_oasis.py": "enginetailor/models/oasis/bench.py",
+    "omoe/oasis_context.py": "enginetailor/models/oasis/context.py",
+    "omoe/gate_oasis.py": "enginetailor/models/oasis/gate.py",
+    "omoe/gate_oasis_ref.py": "enginetailor/models/oasis/gate_ref.py",
+    "omoe/oasis_glue.py": "enginetailor/models/oasis/glue.py",
+    "omoe/loader_oasis.py": "enginetailor/models/oasis/loader.py",
+    "omoe/model_oasis.py": "enginetailor/models/oasis/model.py",
+    "omoe/oasis_pointwise.py": "enginetailor/models/oasis/pointwise.py",
+    "omoe/gate_omdepth.py": "enginetailor/models/omdepth/gate.py",
+    "omoe/bench_pi05.py": "enginetailor/models/pi05/bench.py",
+    "omoe/compile_pi05.py": "enginetailor/models/pi05/compile.py",
+    "omoe/gate_pi05.py": "enginetailor/models/pi05/gate.py",
+    "omoe/pi05_gemma.py": "enginetailor/models/pi05/gemma.py",
+    "omoe/graph_pi05.py": "enginetailor/models/pi05/graph.py",
+    "omoe/loader_pi05.py": "enginetailor/models/pi05/loader.py",
+    "omoe/model_pi05.py": "enginetailor/models/pi05/model.py",
+    "omoe/bench_batch.py": "enginetailor/models/qwen3/bench_batch.py",
+    "omoe/bench_graph.py": "enginetailor/models/qwen3/bench_graph.py",
+    "omoe/bench_matrix.py": "enginetailor/models/qwen3/bench_matrix.py",
+    "omoe/bench_pp_tg.py": "enginetailor/models/qwen3/bench_pp_tg.py",
+    "omoe/bench_prefill.py": "enginetailor/models/qwen3/bench_prefill.py",
+    "omoe/bench_prefix.py": "enginetailor/models/qwen3/bench_prefix.py",
+    "omoe/bench_serving_metrics.py": "enginetailor/models/qwen3/bench_serving_metrics.py",
+    "omoe/count_launches.py": "enginetailor/models/qwen3/count_launches.py",
+    "omoe/demo.py": "enginetailor/models/qwen3/demo.py",
+    "omoe/gate.py": "enginetailor/models/qwen3/gate.py",
+    "omoe/gate_legacy.py": "enginetailor/models/qwen3/gate_legacy.py",
+    "omoe/graph_decode.py": "enginetailor/models/qwen3/graph_decode.py",
+    "omoe/hf_crosscheck.py": "enginetailor/models/qwen3/hf_crosscheck.py",
+    "omoe/loader.py": "enginetailor/models/qwen3/loader.py",
+    "omoe/model.py": "enginetailor/models/qwen3/model.py",
+    "omoe/plan_qwen3.py": "enginetailor/models/qwen3/plan.py",
+    "omoe/profile.py": "enginetailor/models/qwen3/profile.py",
+    "omoe/profile_ops.py": "enginetailor/models/qwen3/profile_ops.py",
+    "omoe/run_qwen3.py": "enginetailor/models/qwen3/run.py",
+    "omoe/scheduler.py": "enginetailor/models/qwen3/scheduler.py",
+    "omoe/time_prefill.py": "enginetailor/models/qwen3/time_prefill.py",
+    "omoe/tip_agree.py": "enginetailor/models/qwen3/tip_agree.py",
+    "omoe/tour.py": "enginetailor/models/qwen3/tour.py",
+    "omoe/bench_qwen35_moe.py": "enginetailor/models/qwen35/bench_moe.py",
+    "omoe/bench_qwen35_sglang_tp2.py": "enginetailor/models/qwen35/bench_sglang_tp2.py",
+    "omoe/capture_qwen35_sglang_tp2_ncu.py": "enginetailor/models/qwen35/capture_sglang_tp2_ncu.py",
+    "omoe/capture_qwen35_sglang_tp2_profile.py": "enginetailor/models/qwen35/capture_sglang_tp2_profile.py",
+    "omoe/gate_qwen35.py": "enginetailor/models/qwen35/gate.py",
+    "omoe/gate_qwen35_moe.py": "enginetailor/models/qwen35/gate_moe.py",
+    "omoe/gate_qwen35_sglang_tp2.py": "enginetailor/models/qwen35/gate_sglang_tp2.py",
+    "omoe/graph_decode_qwen35.py": "enginetailor/models/qwen35/graph_decode.py",
+    "omoe/graph_decode_qwen35_moe.py": "enginetailor/models/qwen35/graph_decode_moe.py",
+    "omoe/loader_qwen35.py": "enginetailor/models/qwen35/loader.py",
+    "omoe/loader_qwen35_moe.py": "enginetailor/models/qwen35/loader_moe.py",
+    "omoe/model_qwen35.py": "enginetailor/models/qwen35/model.py",
+    "omoe/model_qwen35_moe.py": "enginetailor/models/qwen35/model_moe.py",
+    "omoe/run_qwen35.py": "enginetailor/models/qwen35/run.py",
+    "omoe/qwen35_sglang_tp2_contract.py": "enginetailor/models/qwen35/sglang_tp2_contract.py",
+    "omoe/testdata/qwen35_sglang_tp2_reference.json": "enginetailor/models/qwen35/testdata/qwen35_sglang_tp2_reference.json",
+    "omoe/bench_walloss.py": "enginetailor/models/walloss/bench.py",
+    "omoe/gate_walloss.py": "enginetailor/models/walloss/gate.py",
+    "omoe/loader_walloss.py": "enginetailor/models/walloss/loader.py",
+    "omoe/model_walloss.py": "enginetailor/models/walloss/model.py",
+    "omoe/profile_walloss.py": "enginetailor/models/walloss/profile.py",
+    "omoe/walloss_runtime.py": "enginetailor/models/walloss/runtime.py",
+    "omoe/testdata/walloss05_thor/config.yml": "enginetailor/models/walloss/testdata/walloss05_thor/config.yml"
+  }
+}

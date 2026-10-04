@@ -1,0 +1,617 @@
+{
+  "schema_version": 1,
+  "date": "2026-10-04",
+  "scope": "offline_source_conversion",
+  "qualified": false,
+  "hardware_tested": false,
+  "catalog_sha256": "0aed9c11cf55af582a2c28d839abe9d96f5f529320d1515e84ddf346d074e63a",
+  "tool_sha256": "5ce9a9e1b250d3e14c17b935e2ef0d4e763b23ec5ff50422fafbd8e8bf5165c5",
+  "candidate_count": 24,
+  "file_count": 2302,
+  "python_file_count": 1384,
+  "checks": [
+    {
+      "id": "flux1-vae-b200",
+      "files": 58,
+      "python_files": 26,
+      "syntax_and_hashes": "pass",
+      "missing_source": [],
+      "unresolved_internal_imports": [],
+      "entry_module": "enginetailor.models.flux.gate_vae",
+      "entry_present": true,
+      "relocated_path_review": [],
+      "hardware_tested": false,
+      "qualified": false
+    },
+    {
+      "id": "glm52-b200-mla-m16-m32-bootstrap",
+      "files": 53,
+      "python_files": 22,
+      "syntax_and_hashes": "pass",
+      "missing_source": [],
+      "unresolved_internal_imports": [],
+      "entry_module": "enginetailor.gate_sglang_glm52_mla",
+      "entry_present": true,
+      "relocated_path_review": [],
+      "hardware_tested": false,
+      "qualified": false
+    },
+    {
+      "id": "llama31-8b-b200-b1-pp-tg-4k8k",
+      "files": 61,
+      "python_files": 29,
+      "syntax_and_hashes": "pass",
+      "missing_source": [],
+      "unresolved_internal_imports": [],
+      "entry_module": "enginetailor.models.llama.gate",
+      "entry_present": true,
+      "relocated_path_review": [],
+      "hardware_tested": false,
+      "qualified": false
+    },
+    {
+      "id": "llama31-8b-b200-serve-c16",
+      "files": 117,
+      "python_files": 50,
+      "syntax_and_hashes": "pass",
+      "missing_source": [],
+      "unresolved_internal_imports": [],
+      "entry_module": "enginetailor.models.llama.gate",
+      "entry_present": true,
+      "relocated_path_review": [],
+      "hardware_tested": false,
+      "qualified": false
+    },
+    {
+      "id": "oasis500m-b200-worldmodel-generation",
+      "files": 48,
+      "python_files": 16,
+      "syntax_and_hashes": "pass",
+      "missing_source": [],
+      "unresolved_internal_imports": [],
+      "entry_module": "enginetailor.models.oasis.gate",
+      "entry_present": true,
+      "relocated_path_review": [
+        {
+          "path": "enginetailor/models/oasis/loader.py",
+          "line": 153,
+          "code": "origin = getattr(module, \"__file__\", \"\") or \"\""
+        }
+      ],
+      "hardware_tested": false,
+      "qualified": false
+    },
+    {
+      "id": "pi05-orin-b1-3cam-10step-bf16",
+      "files": 58,
+      "python_files": 26,
+      "syntax_and_hashes": "pass",
+      "missing_source": [],
+      "unresolved_internal_imports": [],
+      "entry_module": "enginetailor.models.pi05.gate",
+      "entry_present": true,
+      "relocated_path_review": [],
+      "hardware_tested": false,
+      "qualified": false
+    },
+    {
+      "id": "qwen3-06b-m1pro-b1-p512-d128-mlx",
+      "files": 127,
+      "python_files": 59,
+      "syntax_and_hashes": "pass",
+      "missing_source": [],
+      "unresolved_internal_imports": [],
+      "entry_module": "enginetailor.models.mlx.gate",
+      "entry_present": true,
+      "relocated_path_review": [
+        {
+          "path": "enginetailor/models/mlx/bench_product_ab.py",
+          "line": 481,
+          "code": "benchmark_source = Path(__file__).resolve()"
+        },
+        {
+          "path": "enginetailor/models/mlx/runner.py",
+          "line": 932,
+          "code": "source_path = Path(__file__).resolve().with_name(f\"{module_name}.py\")"
+        }
+      ],
+      "hardware_tested": false,
+      "qualified": false
+    },
+    {
+      "id": "qwen3-4b-b200-b1-pp-tg-4k8k",
+      "files": 143,
+      "python_files": 76,
+      "syntax_and_hashes": "pass",
+      "missing_source": [],
+      "unresolved_internal_imports": [],
+      "entry_module": "enginetailor.models.qwen3.gate",
+      "entry_present": true,
+      "relocated_path_review": [
+        {
+          "path": "enginetailor/models/llama/bench_ostd.py",
+          "line": 46,
+          "code": "REPO = Path(__file__).resolve().parents[3]"
+        },
+        {
+          "path": "enginetailor/models/qwen3/bench_pp_tg.py",
+          "line": 295,
+          "code": "repo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))"
+        },
+        {
+          "path": "enginetailor/models/qwen3/bench_pp_tg.py",
+          "line": 359,
+          "code": "repo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))"
+        },
+        {
+          "path": "enginetailor/models/qwen3/bench_pp_tg.py",
+          "line": 447,
+          "code": "cwd=Path(__file__).resolve().parents[3],"
+        },
+        {
+          "path": "enginetailor/models/qwen3/bench_pp_tg.py",
+          "line": 471,
+          "code": "repo = Path(__file__).resolve().parents[3]"
+        }
+      ],
+      "hardware_tested": false,
+      "qualified": false
+    },
+    {
+      "id": "qwen3-4b-b200-serve-c16",
+      "files": 143,
+      "python_files": 76,
+      "syntax_and_hashes": "pass",
+      "missing_source": [],
+      "unresolved_internal_imports": [],
+      "entry_module": "enginetailor.models.qwen3.gate",
+      "entry_present": true,
+      "relocated_path_review": [
+        {
+          "path": "enginetailor/models/llama/bench_ostd.py",
+          "line": 46,
+          "code": "REPO = Path(__file__).resolve().parents[3]"
+        },
+        {
+          "path": "enginetailor/models/qwen3/bench_pp_tg.py",
+          "line": 295,
+          "code": "repo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))"
+        },
+        {
+          "path": "enginetailor/models/qwen3/bench_pp_tg.py",
+          "line": 359,
+          "code": "repo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))"
+        },
+        {
+          "path": "enginetailor/models/qwen3/bench_pp_tg.py",
+          "line": 447,
+          "code": "cwd=Path(__file__).resolve().parents[3],"
+        },
+        {
+          "path": "enginetailor/models/qwen3/bench_pp_tg.py",
+          "line": 471,
+          "code": "repo = Path(__file__).resolve().parents[3]"
+        }
+      ],
+      "hardware_tested": false,
+      "qualified": false
+    },
+    {
+      "id": "qwen3-4b-b300-b1-prefill-decode",
+      "files": 143,
+      "python_files": 76,
+      "syntax_and_hashes": "pass",
+      "missing_source": [],
+      "unresolved_internal_imports": [],
+      "entry_module": "enginetailor.models.qwen3.gate",
+      "entry_present": true,
+      "relocated_path_review": [
+        {
+          "path": "enginetailor/models/llama/bench_ostd.py",
+          "line": 46,
+          "code": "REPO = Path(__file__).resolve().parents[3]"
+        },
+        {
+          "path": "enginetailor/models/qwen3/bench_pp_tg.py",
+          "line": 295,
+          "code": "repo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))"
+        },
+        {
+          "path": "enginetailor/models/qwen3/bench_pp_tg.py",
+          "line": 359,
+          "code": "repo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))"
+        },
+        {
+          "path": "enginetailor/models/qwen3/bench_pp_tg.py",
+          "line": 447,
+          "code": "cwd=Path(__file__).resolve().parents[3],"
+        },
+        {
+          "path": "enginetailor/models/qwen3/bench_pp_tg.py",
+          "line": 471,
+          "code": "repo = Path(__file__).resolve().parents[3]"
+        }
+      ],
+      "hardware_tested": false,
+      "qualified": false
+    },
+    {
+      "id": "qwen35-2b-rtx5070-b1-decode-4k8k",
+      "files": 64,
+      "python_files": 32,
+      "syntax_and_hashes": "pass",
+      "missing_source": [],
+      "unresolved_internal_imports": [],
+      "entry_module": "enginetailor.models.qwen35.gate",
+      "entry_present": true,
+      "relocated_path_review": [
+        {
+          "path": "enginetailor/models/llama/bench_ostd.py",
+          "line": 46,
+          "code": "REPO = Path(__file__).resolve().parents[3]"
+        }
+      ],
+      "hardware_tested": false,
+      "qualified": false
+    },
+    {
+      "id": "walloss05-b200-b1-2cam-h32d26-10step-bf16",
+      "files": 69,
+      "python_files": 31,
+      "syntax_and_hashes": "pass",
+      "missing_source": [],
+      "unresolved_internal_imports": [],
+      "entry_module": "enginetailor.models.walloss.gate",
+      "entry_present": true,
+      "relocated_path_review": [
+        {
+          "path": "enginetailor/models/walloss/loader.py",
+          "line": 39,
+          "code": "Path(__file__).resolve().parent / \"testdata\" / \"walloss05_thor\" / \"config.yml\""
+        },
+        {
+          "path": "enginetailor/models/walloss/loader.py",
+          "line": 907,
+          "code": "imported_root = Path(wall_x.__file__).resolve().parents[1]"
+        }
+      ],
+      "hardware_tested": false,
+      "qualified": false
+    },
+    {
+      "id": "walloss05-thor-b1-2cam-h32d26-10step-fp8",
+      "files": 70,
+      "python_files": 31,
+      "syntax_and_hashes": "pass",
+      "missing_source": [],
+      "unresolved_internal_imports": [],
+      "entry_module": "enginetailor.models.walloss.gate",
+      "entry_present": true,
+      "relocated_path_review": [
+        {
+          "path": "enginetailor/models/walloss/loader.py",
+          "line": 39,
+          "code": "Path(__file__).resolve().parent / \"testdata\" / \"walloss05_thor\" / \"config.yml\""
+        },
+        {
+          "path": "enginetailor/models/walloss/loader.py",
+          "line": 907,
+          "code": "imported_root = Path(wall_x.__file__).resolve().parents[1]"
+        }
+      ],
+      "hardware_tested": false,
+      "qualified": false
+    },
+    {
+      "id": "llama31-latest-candidate",
+      "files": 127,
+      "python_files": 53,
+      "syntax_and_hashes": "pass",
+      "missing_source": [],
+      "unresolved_internal_imports": [],
+      "entry_module": "enginetailor.models.llama.gate",
+      "entry_present": true,
+      "relocated_path_review": [],
+      "hardware_tested": false,
+      "qualified": false
+    },
+    {
+      "id": "qwen35-122b-a10b-fp8-b200-native",
+      "files": 60,
+      "python_files": 28,
+      "syntax_and_hashes": "pass",
+      "missing_source": [],
+      "unresolved_internal_imports": [],
+      "entry_module": "enginetailor.models.qwen35.gate_moe",
+      "entry_present": true,
+      "relocated_path_review": [],
+      "hardware_tested": false,
+      "qualified": false
+    },
+    {
+      "id": "qwen35-122b-a10b-fp8-b300-native",
+      "files": 60,
+      "python_files": 28,
+      "syntax_and_hashes": "pass",
+      "missing_source": [],
+      "unresolved_internal_imports": [],
+      "entry_module": "enginetailor.models.qwen35.gate_moe",
+      "entry_present": true,
+      "relocated_path_review": [],
+      "hardware_tested": false,
+      "qualified": false
+    },
+    {
+      "id": "glm52-b300-tp8-aligned",
+      "files": 182,
+      "python_files": 146,
+      "syntax_and_hashes": "pass",
+      "missing_source": [],
+      "unresolved_internal_imports": [],
+      "entry_module": "benchmarks.glm52.run",
+      "entry_present": true,
+      "relocated_path_review": [
+        {
+          "path": "enginetailor/models/glm52/b300_tp8_aligned/ops/cells.py",
+          "line": 20,
+          "code": "path = Path(module.__file__).parents[1] / 'PROVENANCE.json'"
+        },
+        {
+          "path": "enginetailor/models/glm52/b300_tp8_aligned/ops/moe_state.py",
+          "line": 72,
+          "code": "path = importlib.import_module(name).__file__"
+        }
+      ],
+      "hardware_tested": false,
+      "qualified": false
+    },
+    {
+      "id": "glm52-b300-tp8-cells",
+      "files": 181,
+      "python_files": 145,
+      "syntax_and_hashes": "pass",
+      "missing_source": [],
+      "unresolved_internal_imports": [],
+      "entry_module": "benchmarks.glm52.run",
+      "entry_present": true,
+      "relocated_path_review": [
+        {
+          "path": "enginetailor/models/glm52/b300_tp8_aligned/ops/cells.py",
+          "line": 20,
+          "code": "path = Path(module.__file__).parents[1] / 'PROVENANCE.json'"
+        },
+        {
+          "path": "enginetailor/models/glm52/b300_tp8_aligned/ops/moe_state.py",
+          "line": 72,
+          "code": "path = importlib.import_module(name).__file__"
+        }
+      ],
+      "hardware_tested": false,
+      "qualified": false
+    },
+    {
+      "id": "glm52-b300-tp8-local-reuse",
+      "files": 128,
+      "python_files": 95,
+      "syntax_and_hashes": "pass",
+      "missing_source": [],
+      "unresolved_internal_imports": [],
+      "entry_module": "benchmarks.glm52.run",
+      "entry_present": true,
+      "relocated_path_review": [
+        {
+          "path": "enginetailor/models/glm52/b300_tp8_aligned/ops/moe_sglang.py",
+          "line": 68,
+          "code": "path = importlib.import_module(name).__file__"
+        }
+      ],
+      "hardware_tested": false,
+      "qualified": false
+    },
+    {
+      "id": "glm52-b300-tp8-straight-line",
+      "files": 182,
+      "python_files": 146,
+      "syntax_and_hashes": "pass",
+      "missing_source": [],
+      "unresolved_internal_imports": [],
+      "entry_module": "benchmarks.glm52.run",
+      "entry_present": true,
+      "relocated_path_review": [
+        {
+          "path": "enginetailor/models/glm52/b300_tp8_aligned/ops/cells.py",
+          "line": 20,
+          "code": "path = Path(module.__file__).parents[1] / 'PROVENANCE.json'"
+        },
+        {
+          "path": "enginetailor/models/glm52/b300_tp8_aligned/ops/moe_state.py",
+          "line": 72,
+          "code": "path = importlib.import_module(name).__file__"
+        }
+      ],
+      "hardware_tested": false,
+      "qualified": false
+    },
+    {
+      "id": "glm52-b300-tp8-phase-split",
+      "files": 157,
+      "python_files": 123,
+      "syntax_and_hashes": "pass",
+      "missing_source": [],
+      "unresolved_internal_imports": [],
+      "entry_module": "benchmarks.glm52.run",
+      "entry_present": true,
+      "relocated_path_review": [
+        {
+          "path": "enginetailor/models/glm52/b300_tp8_aligned/ops/moe_state.py",
+          "line": 72,
+          "code": "path = importlib.import_module(name).__file__"
+        }
+      ],
+      "hardware_tested": false,
+      "qualified": false
+    },
+    {
+      "id": "glm52-b300-tp8-speculative",
+      "files": 15,
+      "python_files": 15,
+      "syntax_and_hashes": "pass",
+      "missing_source": [],
+      "unresolved_internal_imports": [],
+      "entry_module": "enginetailor.models.glm52.b300_tp8_speculative.run",
+      "entry_present": true,
+      "relocated_path_review": [],
+      "hardware_tested": false,
+      "qualified": false
+    },
+    {
+      "id": "glm53-flash-metax-c550",
+      "files": 28,
+      "python_files": 27,
+      "syntax_and_hashes": "pass",
+      "missing_source": [],
+      "unresolved_internal_imports": [],
+      "entry_module": "enginetailor.models.glm53.metax_c550.inspect",
+      "entry_present": true,
+      "relocated_path_review": [],
+      "hardware_tested": false,
+      "qualified": false
+    },
+    {
+      "id": "glm53-flash-hygon-tp8",
+      "files": 28,
+      "python_files": 28,
+      "syntax_and_hashes": "pass",
+      "missing_source": [],
+      "unresolved_internal_imports": [],
+      "entry_module": "enginetailor.models.glm53.hygon_tp8.run",
+      "entry_present": true,
+      "relocated_path_review": [
+        {
+          "path": "enginetailor/models/glm53/hygon_tp8/performance.py",
+          "line": 101,
+          "code": "overlay_source = Path(__file__).with_name(\"hygon_safe_prefill_topk.py\")"
+        }
+      ],
+      "hardware_tested": false,
+      "qualified": false
+    }
+  ],
+  "cpu_tests": [
+    {
+      "name": "migration tool",
+      "passed": 6
+    },
+    {
+      "name": "GLM52 speculative state",
+      "passed": 8
+    },
+    {
+      "name": "GLM53 Hygon configuration/adapter",
+      "passed": 8
+    }
+  ],
+  "packets": [
+    {
+      "id": "flux1-vae-b200",
+      "receipt_sha256": "0f3453d9cfce4a9a6019899070f7828df995418ba1a9275d4a18068debc83453"
+    },
+    {
+      "id": "glm52-b200-mla-m16-m32-bootstrap",
+      "receipt_sha256": "c756666215cc2caa213b684f59c09726767cc7a1861f0ba1a62a978c696dbe69"
+    },
+    {
+      "id": "llama31-8b-b200-b1-pp-tg-4k8k",
+      "receipt_sha256": "49637be357d774fcdcc079cf4c9630c34935cb91a02d378a12031db9d83ddc9d"
+    },
+    {
+      "id": "llama31-8b-b200-serve-c16",
+      "receipt_sha256": "dc9cecaac549c9087e30616c1771359ae9c3927ede9f57e985bcf39759e880ea"
+    },
+    {
+      "id": "oasis500m-b200-worldmodel-generation",
+      "receipt_sha256": "c97beefc73a71e6cf0d87eed9eb5d123ce3a601a675e6bfbc3ca6f4c3fe9bb73"
+    },
+    {
+      "id": "pi05-orin-b1-3cam-10step-bf16",
+      "receipt_sha256": "38e756b41a87a73051305c4996d1290a13182d6d98a5a6e3db6c4a6eccf5e282"
+    },
+    {
+      "id": "qwen3-06b-m1pro-b1-p512-d128-mlx",
+      "receipt_sha256": "6139bfef82171c1c898e363b65723ce9025d35b931f39445fa5cf7aacd65a16d"
+    },
+    {
+      "id": "qwen3-4b-b200-b1-pp-tg-4k8k",
+      "receipt_sha256": "83624cb31f751327504086fe49affb8d5c360459c488909fde009d72577bccf1"
+    },
+    {
+      "id": "qwen3-4b-b200-serve-c16",
+      "receipt_sha256": "9adcbe7f7cbb3778493ba62fcda11d2bd569c764d6c80b2040cdc23018b0598d"
+    },
+    {
+      "id": "qwen3-4b-b300-b1-prefill-decode",
+      "receipt_sha256": "8ae1050f8c739c34d76dd4b213db44b332a3ec93ed00b33388e8da2c204acbd1"
+    },
+    {
+      "id": "qwen35-2b-rtx5070-b1-decode-4k8k",
+      "receipt_sha256": "a35b693f320aa52972ae66f2f724ffabd6b8ae41197c74ae89fb92e34d5c072f"
+    },
+    {
+      "id": "walloss05-b200-b1-2cam-h32d26-10step-bf16",
+      "receipt_sha256": "f548db3c69003c30c147803561dce33d5234763726fc02149e6e2a08ddddef98"
+    },
+    {
+      "id": "walloss05-thor-b1-2cam-h32d26-10step-fp8",
+      "receipt_sha256": "ea16a7e498cdbe8464e52f5d3f79af6c7c5291c9c6eee1ee4e8974c2de07fa2b"
+    },
+    {
+      "id": "llama31-latest-candidate",
+      "receipt_sha256": "1f0ddcd1b781efb53404c52b73ebf36ce232dcbd33522adfb72f50bec4e21759"
+    },
+    {
+      "id": "qwen35-122b-a10b-fp8-b200-native",
+      "receipt_sha256": "68c112dec25b72988a5ab37d589183a5d1bfcd2701086dee437274f203f646d7"
+    },
+    {
+      "id": "qwen35-122b-a10b-fp8-b300-native",
+      "receipt_sha256": "04204ed74ed8a0d2266fead4c5672bcbcee52181732e8615326a9261f58a2b54"
+    },
+    {
+      "id": "glm52-b300-tp8-aligned",
+      "receipt_sha256": "baa6d1b9db8e4fbae30d79f0c81d2ef96ab28fe3a53c404899f1edd6c8738b8e"
+    },
+    {
+      "id": "glm52-b300-tp8-cells",
+      "receipt_sha256": "357dd419f4945324050318a0fe970202f857ef8b828a4b48d9612bd9747be5f2"
+    },
+    {
+      "id": "glm52-b300-tp8-local-reuse",
+      "receipt_sha256": "2f1858590e08d0aea29a67a9679def904dcfdaf82c56a6a9df046f62e30c29a8"
+    },
+    {
+      "id": "glm52-b300-tp8-straight-line",
+      "receipt_sha256": "cb0f754c229f36633d6bc4ad5e8af9cf828e0d182cbf4afb4f80826d4f88c05b"
+    },
+    {
+      "id": "glm52-b300-tp8-phase-split",
+      "receipt_sha256": "1fbd1c35781b5c02b356190ce5a05c2082b5f3db7e4db62b2cb2c733b5307daa"
+    },
+    {
+      "id": "glm52-b300-tp8-speculative",
+      "receipt_sha256": "64862ace69804d6e3c8526823b4bb6517258e90145575360bc8efcaeb979aaa2"
+    },
+    {
+      "id": "glm53-flash-metax-c550",
+      "receipt_sha256": "11c0fc524ada86bc9d5b54d1e40cd81dc3580f30da0ecb11a948eebb9c04379d"
+    },
+    {
+      "id": "glm53-flash-hygon-tp8",
+      "receipt_sha256": "978c4d9b6d1234d77ca3368737d865fa6257c3bc731dd5fe159022a271ceec58"
+    }
+  ],
+  "repository_tests": {
+    "passed": 17,
+    "subtests_passed": 97,
+    "includes_migration_tool_tests": true
+  }
+}
