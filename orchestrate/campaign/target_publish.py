@@ -10,12 +10,15 @@ the promoted source commit.
 
 from __future__ import annotations
 
+import ast
+import builtins
 import hashlib
 import json
 import os
 import re
 import shlex
 import subprocess
+import symtable
 import sys
 import tempfile
 from pathlib import Path, PurePosixPath
@@ -268,6 +271,20 @@ def _update_index(
 def _generated_docs(state: Any, spec: dict[str, Any]) -> dict[str, bytes]:
     target = state.target_identity
     qualification = spec["qualification"]
+    preparation = ""
+    if "prepare" in spec["delivery"]["commands"]:
+        preparation = """Run `.venv/bin/python run.py prepare` before device work. It builds the
+source-bound accelerator in your cache without acquiring the device. Install
+the target's required native toolchain first. Device checks reject a missing
+required accelerator rather than claim performance from a fallback.
+
+"""
+    reference_note = ""
+    if spec.get("reference_relocations"):
+        reference_note = """Reference-helper extraction blobs use the delivery tooling source, with
+unchanged helper and consumer ASTs checked against the runtime source.
+`target-spec.json` records the exact relocation; the manifest binds every blob.
+"""
     readme = f"""# {state.target_branch}
 
 Strict target-source tree for one inference target.
@@ -309,12 +326,7 @@ the entry supplies it automatically and accepts no variant override.
 .venv/bin/python run.py status
 ```
 
-If this target declares native preparation, run `.venv/bin/python run.py prepare`
-before device work. It uses no GPU and builds the source-bound accelerator in
-your cache. The CUDA compiler must already be installed. Device checks reject a
-missing required accelerator rather than claim performance from a fallback.
-
-`--snapshot /path/to/weights` can replace the environment variable. Inference
+{preparation}`--snapshot /path/to/weights` can replace the environment variable. Inference
 also accepts `--questions suite.json --output /path/outside/source/answers.json`.
 Outputs are complete answers under the fixed generation policy; benchmark
 numbers describe the declared workload and do not qualify arbitrary prompts.
@@ -330,6 +342,7 @@ support contract. Source files are checked against the manifest before use.
 
 Runtime source: `{spec['source_commit']}`.
 Delivery tooling source: `{spec['delivery_source_commit']}`.
+{reference_note}
 Hardware qualification binds the exact target commit in a Git note rather than
 changing the commit that was tested. After fetching the target, fetch its notes:
 
@@ -365,6 +378,99 @@ is bound by `target-spec.json` and `target-manifest.json`.
     }
 
 
+def _reference_relocations(repo: Path, spec: dict[str, Any]) -> dict[str, tuple[str, str]]:
+    """Copy reviewed helper extractions only when their oracle AST is unchanged.
+
+    Candidate runtime remains pinned to the promoted source. This narrow bridge
+    lets a gate stop importing research tools without blessing arbitrary changes
+    from newer main. Both helper and consumers are copied as complete Git blobs;
+    no target file is rewritten during export. Hardware requalification is still
+    mandatory for the resulting commit.
+    """
+    from orchestrate.change_policy import is_whole_file_protected
+
+    declarations = spec.get("reference_relocations", [])
+    if not isinstance(declarations, list):
+        raise PublishError("reference_relocations must be a list")
+    selected = set(spec["common_runtime_files"])
+    result: dict[str, tuple[str, str]] = {}
+
+    def read(ref, path):
+        content = _git(repo, "show", f"{ref}:{path}")
+        if content.returncode:
+            raise PublishError(f"reference relocation cannot read {ref}:{path}")
+        try:
+            return ast.parse(content.stdout), content.stdout
+        except SyntaxError as exc:
+            raise PublishError(f"invalid reference module: {path}") from exc
+
+    def dump(node):
+        return ast.dump(node, include_attributes=False)
+
+    for row in declarations:
+        if not isinstance(row, dict) or set(row) != {"from", "to", "symbol", "consumers"}:
+            raise PublishError("reference relocation requires from/to/symbol/consumers")
+        old, new = _safe_path(row["from"]), _safe_path(row["to"])
+        symbol, consumers = row["symbol"], row["consumers"]
+        if not isinstance(symbol, str) or not symbol.isidentifier() or not isinstance(consumers, list) or not consumers:
+            raise PublishError("invalid reference relocation symbol or consumers")
+        consumers = [_safe_path(p) for p in consumers]
+        paths = [old, new, *consumers]
+        if old in selected or new not in selected or any(p not in selected for p in consumers):
+            raise PublishError("reference relocation must remove the old module and include its closure")
+        if len(set(paths)) != len(paths) or any(p in result for p in paths):
+            raise PublishError("overlapping reference relocations are not supported")
+        if not all(is_whole_file_protected(p) for p in paths):
+            raise PublishError("reference relocation cannot replace candidate runtime")
+        before, before_text = read(spec["source_commit"], old)
+        after, _ = read(spec["delivery_source_commit"], new)
+        functions = [n for n in before.body if isinstance(n, ast.FunctionDef) and n.name == symbol]
+        if len(functions) != 1:
+            raise PublishError("reference relocation requires one original function")
+        function = functions[0]
+        # Only a module docstring, matching future imports and the exact helper
+        # may be introduced. No import-time code or replacement globals.
+        body = list(after.body)
+        if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant) and isinstance(body[0].value.value, str):
+            body.pop(0)
+        futures = [n for n in before.body if isinstance(n, ast.ImportFrom) and n.module == "__future__"]
+        expected = [*futures, function]
+        if dump(ast.Module(body=body, type_ignores=[])) != dump(ast.Module(body=expected, type_ignores=[])):
+            raise PublishError("reference relocation changed helper semantics")
+        if function.decorator_list or function.returns or function.args.defaults or any(function.args.kw_defaults):
+            raise PublishError("reference relocation requires a self-contained helper")
+        if any(a.annotation for a in [*function.args.posonlyargs, *function.args.args, *function.args.kwonlyargs,
+                                      *([function.args.vararg] if function.args.vararg else []),
+                                      *([function.args.kwarg] if function.args.kwarg else [])]):
+            raise PublishError("reference relocation does not move evaluated annotations")
+        table = symtable.symtable(before_text, old, "exec")
+        scope = next(c for c in table.get_children() if c.get_name() == symbol)
+        scopes = [scope]
+        while scopes:
+            current = scopes.pop()
+            scopes.extend(current.get_children())
+            for item in current.get_symbols():
+                if item.is_global() and (item.get_name() not in vars(builtins) or item.get_name() in table.get_identifiers()):
+                    raise PublishError("reference relocation depends on module globals")
+        old_module = old.removesuffix(".py").replace("/", ".")
+        new_module = new.removesuffix(".py").replace("/", ".")
+        for path in consumers:
+            prior, _ = read(spec["source_commit"], path)
+            updated, _ = read(spec["delivery_source_commit"], path)
+            count = 0
+            for node in ast.walk(updated):
+                if isinstance(node, ast.ImportFrom) and node.level == 0 and node.module == new_module:
+                    if len(node.names) != 1 or node.names[0].name != symbol:
+                        raise PublishError("reference relocation consumer imports another symbol")
+                    node.module = old_module
+                    count += 1
+            if not count or dump(prior) != dump(updated):
+                raise PublishError("reference relocation changed consumer semantics")
+            result[path] = _tree_blob(repo, spec["delivery_source_commit"], path)
+        result[new] = _tree_blob(repo, spec["delivery_source_commit"], new)
+    return result
+
+
 def _build_commit(
     state: Any,
     spec: dict[str, Any],
@@ -373,6 +479,7 @@ def _build_commit(
     repo: Path,
 ) -> tuple[str, list[dict[str, str]]]:
     source = spec["source_commit"]
+    relocated = _reference_relocations(repo, spec)
     entries: dict[str, tuple[str, str, str]] = {}
     for role, key in (
         ("shared-runtime-closure", "common_runtime_files"),
@@ -381,8 +488,12 @@ def _build_commit(
         for path in spec[key]:
             if path in entries:
                 raise PublishError(f"duplicate target projection path {path}")
-            mode, blob = _tree_blob(repo, source, path)
-            entries[path] = (mode, blob, role)
+            if path in relocated:
+                mode, blob = relocated[path]
+                entries[path] = (mode, blob, "relocated-reference")
+            else:
+                mode, blob = _tree_blob(repo, source, path)
+                entries[path] = (mode, blob, role)
 
     standard_generated = {"README.md", "TARGET.md", "AGENTS.md", "target-spec.json", "target-manifest.json", "run.py"}
     for path in spec["generated_source_overrides"]:

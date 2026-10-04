@@ -53,6 +53,8 @@ adapter extension, not fabricated text prompts.
    bytes come from the promoted source commit; delivery tools come from a
    separately recorded reviewed-main commit. Their file hashes are in the same
    manifest. Generation must not replace a runtime file with a delivery tool.
+   A reviewed reference-helper extraction may use the strictly checked
+   `reference_relocations` mechanism below to remove research-only dependencies.
 6. Run `qualify-target` on the exact hardware. It materializes the precise
    published commit and uses **the public run.py interface** for source checks,
    environment checks, numerical gate, negative control, benchmark and all real
@@ -109,6 +111,34 @@ assumption belongs in the generic entry or publisher. Hardware/model constraints
 belong in the adapter and must fail explicitly outside the declared scope.
 
 ## Qualification is attached to a commit
+
+### Removing a reference helper's research dependencies
+
+An already-promoted gate can still import a reference helper from an experiment
+module. After a separately reviewed extraction on main, the spec may declare
+`reference_relocations`: each entry has `from` (old module path), `to` (new module
+path), `symbol` (one function), and `consumers` (gate module paths). The old module
+must be absent from the delivery closure, and the destination and consumers
+must be included. All involved paths must be protected reference infrastructure.
+
+The publisher reads the original from the immutable promoted commit and the
+extraction from its reviewed-main tooling pin. It requires the exact same
+function AST, matching future imports, no decorators/defaults/annotations or
+module-global dependencies, and no other executable statements in the new
+module. Consumer ASTs must be identical after normalizing only that import's
+module name. Any changed threshold, generation logic or candidate implementation
+is rejected. It copies the complete reviewed blobs without rewriting code, and
+marks their manifest role `relocated-reference`; all other runtime files retain
+the original promoted source pin. The spec and both source commits preserve the
+proof inputs. This is not an optimization or general source override.
+
+Use this only for the exact promoted version to which the declaration applies.
+After a future source promotion already contains the independent helper, remove
+the obsolete relocation declaration. Every new target still needs the complete
+public-interface hardware qualification and frozen-answer comparison before it
+is distributed as deployable. Keep the last qualified remote commit until then.
+
+### Immutable receipts
 
 Tests cannot certify a commit and then edit that commit's README to say PASS:
 that would create another untested commit. The source spec therefore points to

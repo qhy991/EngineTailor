@@ -59,6 +59,14 @@
     "NOTICE"
   ],
   "generated_source_overrides": [],
+  "reference_relocations": [
+    {
+      "from": "orchestrate/local_qa.py",
+      "to": "enginetailor/models/qwen3/reference_generation.py",
+      "symbol": "reference_answer",
+      "consumers": ["enginetailor/models/mlx/gate_questions.py"]
+    }
+  ],
   "selection_note": "Selected qualified BF16 fusion and original public comparison only; complete owned decoder-block compilation with native growth/prefill fallback. The delivery excludes the research profiler, duplicate unpinned dependencies and research orchestration. Scope and dependency pins unchanged. This narrower source closure requires fresh exact-commit qualification before publication as deployable.",
   "qualified_integration_commit": "16955ccf8b48f6eeff9d23e691f83f01e8ea2209",
   "qualification_archive": "runs/m4-continuation-final-qualification",

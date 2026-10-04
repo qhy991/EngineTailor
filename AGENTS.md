@@ -145,6 +145,12 @@ bytes during projection. The delivered `run.py` must select the accepted
 implementation by default and provide real inference, environment checks,
 gate/control, benchmark and exact-commit status.
 
+For an already-reviewed reference-helper extraction, use the constrained
+`reference_relocations` declaration in the delivery contract. The publisher
+checks unchanged helper/consumer ASTs and copies reviewed Git blobs; it cannot
+admit a candidate change or replace hardware requalification. Keep research
+modules out of deployment closures once their helper dependency is removed.
+
 Run `qualify-target --name <campaign> --snapshot <weights>` on the exact target
 hardware through that public entry. Compare all outputs against the frozen
 experiment originals using the real-question protocol above. Only the tool's

@@ -198,3 +198,96 @@ def test_changed_answers_need_complete_bound_agent_review(delivery):
     assert qual.semantic_review(reference,candidate,review)["status"]=="PASS"
     review["cases"][0]["verdict"]="uncertain"
     with pytest.raises(pub.PublishError,match="uncertainty"): qual.semantic_review(reference,candidate,review)
+
+
+@pytest.fixture
+def relocated_reference(delivery):
+    repo, path, spec = delivery
+    old = "orchestrate/research.py"
+    new = "enginetailor/models/qwen3/reference_generation.py"
+    consumer = "enginetailor/models/qwen3/gate.py"
+    helper = "def reference_answer(tokens):\n    return len(tokens)\n"
+    for name in (new, consumer):
+        (repo / name).parent.mkdir(parents=True, exist_ok=True)
+    (repo / old).write_text(helper + "\ndef unrelated_research():\n    raise RuntimeError('not deployed')\n")
+    (repo / consumer).write_text("from orchestrate.research import reference_answer\nTHRESHOLD = 0.98\n")
+    git(repo, "add", old, consumer)
+    git(repo, "commit", "-qm", "qualified original reference")
+    original = git(repo, "rev-parse", "HEAD")
+    st = state.load("demo")
+    st.promotion["main_commit"] = original
+    state.save(st)
+    (repo / new).write_text(helper)
+    (repo / consumer).write_text("from enginetailor.models.qwen3.reference_generation import reference_answer\nTHRESHOLD = 0.98\n")
+    git(repo, "add", new, consumer)
+    git(repo, "commit", "-qm", "reviewed extraction without semantic changes")
+    spec["common_runtime_files"] += [new, consumer]
+    spec["reference_relocations"] = [dict(**{"from": old, "to": new}, symbol="reference_answer", consumers=[consumer])]
+    path.write_text(json.dumps(spec))
+    return repo, path, spec, original
+
+
+def test_reference_extraction_removes_research_and_still_requires_qualification(relocated_reference):
+    repo, path, spec, original = relocated_reference
+    result = pub.publish("demo", repo=repo, spec_path=path)
+    commit = result["target_commit"]
+    files = git(repo, "ls-tree", "-r", "--name-only", commit).splitlines()
+    assert "orchestrate/research.py" not in files
+    manifest = json.loads(git(repo, "show", f"{commit}:target-manifest.json"))
+    readme = git(repo, "show", f"{commit}:README.md")
+    assert "run.py prepare" not in readme
+    assert "CUDA compiler" not in readme
+    assert manifest["source_commit"] == original
+    moved = [f for f in manifest["files"] if f["role"] == "relocated-reference"]
+    assert {f["path"] for f in moved} == {spec["reference_relocations"][0]["to"], *spec["reference_relocations"][0]["consumers"]}
+    for item in moved:
+        assert item["git_blob"] == git(repo, "rev-parse", f"main:{item['path']}")
+    assert state.load("demo").promotion["publication_status"] == "published_pending_hardware_requalification"
+    assert qual.qualify("demo", repo=repo, snapshot=repo / "weights", timeout=30)["target_commit"] == commit
+
+
+@pytest.mark.parametrize("mutation", ["function", "gate", "side_effect", "global", "uncommitted", "candidate"])
+def test_reference_extraction_cannot_change_oracle_or_acceptance(relocated_reference, mutation):
+    repo, path, spec, original = relocated_reference
+    row = spec["reference_relocations"][0]
+    helper, consumer = repo / row["to"], repo / row["consumers"][0]
+    if mutation == "function":
+        helper.write_text(helper.read_text().replace("len(tokens)", "0"))
+    elif mutation == "gate":
+        consumer.write_text(consumer.read_text().replace("0.98", "0.01"))
+    elif mutation == "side_effect":
+        helper.write_text(helper.read_text() + "print('unreviewed import-time action')\n")
+    elif mutation == "global":
+        # Equal function ASTs are insufficient if the old module supplied globals.
+        old = repo / row["from"]
+        old.write_text("LIMIT=3\ndef reference_answer(tokens):\n    return LIMIT\n")
+        git(repo, "add", row["from"])
+        git(repo, "commit", "-qm", "global-dependent reference")
+        st = state.load("demo")
+        st.promotion["main_commit"] = git(repo, "rev-parse", "HEAD")
+        state.save(st)
+        helper.write_text("def reference_answer(tokens):\n    return LIMIT\n")
+    elif mutation == "candidate":
+        original_consumer = row["consumers"][0]
+        candidate_path = "enginetailor/models/qwen3/candidate.py"
+        (repo / candidate_path).write_text(consumer.read_text())
+        spec["common_runtime_files"].remove(original_consumer)
+        spec["common_runtime_files"].append(candidate_path)
+        row["consumers"] = [candidate_path]
+        path.write_text(json.dumps(spec))
+        git(repo, "add", candidate_path)
+        git(repo, "commit", "-qm", "candidate cannot masquerade as a reference consumer")
+    else:
+        # A file that exists only in the working tree cannot become deployed code.
+        old_destination = row["to"]
+        spec["reference_relocations"][0]["to"] = "enginetailor/models/qwen3/gate_new.py"
+        spec["common_runtime_files"].remove(old_destination)
+        spec["common_runtime_files"].append(row["to"])
+        (repo / row["to"]).write_text(helper.read_text())
+        path.write_text(json.dumps(spec))
+    if mutation not in {"uncommitted", "candidate"}:
+        git(repo, "add", str(helper), str(consumer))
+        git(repo, "commit", "-qm", "unqualified reference mutation")
+    with pytest.raises(pub.PublishError):
+        pub.publish("demo", repo=repo, spec_path=path)
+    assert not git(repo, "branch", "--list", "target/demo")
