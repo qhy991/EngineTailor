@@ -51,3 +51,8 @@ to retain status when cloning. Read the repository LICENSE/NOTICE and the pinned
 upstream MLX/MLX-LM/Transformers dependency licenses; model weight licensing remains
 the checkpoint provider's license. No external-engine parity, changed-precision
 quality, speculative decoding or B>1 serving support is implied.
+
+THIRD-PARTY-NOTICES.md identifies the fixed OpenBMB checkpoint's Apache-2.0
+declaration and the retained exact MLX, MLX-LM, Transformers, PyTorch and
+Safetensors wheel license/notice files. The source projection also includes the
+repository's full Apache-2.0 text so NOTICE references remain usable offline.
