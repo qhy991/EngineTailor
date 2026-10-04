@@ -294,6 +294,12 @@ python run.py bench --snapshot /absolute/path/to/pinned/weights
 python run.py status
 ```
 
+The current M4 delivery contains 28 files totaling 130,439 Git blob bytes,
+including its generated documentation and manifest (weights and third-party
+dependencies are separate). It retains the selected compiled decoder block.
+The [delivery record](campaigns/m4-standalone-confirmation/DELIVERY.md) binds
+the exact hardware-qualified commit, complete-answer checks and packaging study.
+
 The entry selects the accepted implementation automatically. Its exact-commit
 hardware qualification lives in a Git note and a hashed evidence receipt on
 main; fetch qualification notes as described by the target README. Missing
