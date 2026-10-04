@@ -205,7 +205,12 @@ def _check_recipes():
     return structural
 
 
-def main():
+def main(argv=None):
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--runtime-only", action="store_true",
+                        help="check runtime imports/ops in a published target without research recipes")
+    args = parser.parse_args(argv)
     print("=" * 72)
     print("enginetailor :: CPU smoke gate  (imports + op shapes, no GPU/weights)")
     print("=" * 72)
@@ -213,8 +218,9 @@ def main():
     import_failures = _import_all()
     print("\n[2/3] op harness on CPU (tiny shapes)")
     struct_failures = _check_ops()
-    print("\n[3/3] recipe schema (recipes/)")
-    struct_failures += _check_recipes()
+    if not args.runtime_only:
+        print("\n[3/3] recipe schema (recipes/)")
+        struct_failures += _check_recipes()
     print("\n" + "=" * 72)
     if import_failures or struct_failures:
         for name, e in import_failures:

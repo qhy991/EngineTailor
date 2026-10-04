@@ -112,6 +112,38 @@ def test_stale_reference_never_runs_target(delivery):
     assert state.load("demo").promotion["publication_status"] != "hardware_qualified"
 
 
+def test_cpu_prepare_does_not_acquire_a_device_or_require_weights(delivery, tmp_path):
+    repo, path, spec = delivery
+    spec["delivery"]["commands"]["prepare"] = ["{python}", "-c", "import os; assert os.environ['CUDA_VISIBLE_DEVICES']=='-1'; print('PREPARED')"]
+    path.write_text(json.dumps(spec))
+    pub.publish("demo", repo=repo, spec_path=path)
+    checkout = tmp_path / "prepared"
+    git(repo, "worktree", "add", "--detach", str(checkout), "target/demo")
+    try:
+        result = subprocess.run([sys.executable, "run.py", "prepare"], cwd=checkout, capture_output=True, text=True)
+        assert result.returncode == 0, result.stderr
+        assert result.stdout.strip() == "PREPARED"
+    finally:
+        git(repo, "worktree", "remove", "--force", str(checkout))
+
+
+def test_delivery_command_composes_existing_authorities_and_stops_on_red(delivery, monkeypatch):
+    from orchestrate.campaign import cli
+    repo, path, spec = delivery
+    monkeypatch.setattr(cli, "REPO", repo)
+    st = state.load("demo")
+    st.promotion["qualification_task"] = "final-check"
+    state.save(st)
+    args = cli.build_parser().parse_args(["deliver-target", "--name", "demo", "--qualification-task", "final-check",
+                                          "--spec", str(path), "--snapshot", str(repo / "weights")])
+    with mock.patch.object(cli._target_publish, "publish", side_effect=pub.PublishError("bad closure")), \
+         mock.patch("orchestrate.campaign.target_qualify.qualify") as qualification:
+        assert cli.cmd_deliver_target(args) == 1
+        qualification.assert_not_called()
+    assert cli.cmd_deliver_target(args) == 0
+    assert state.load("demo").promotion["publication_status"] == "hardware_qualified"
+
+
 def test_failed_control_cannot_register_qualification_even_with_pass_text(delivery):
     repo,path,spec=delivery
     adapter=repo/"orchestrate/fake.py"

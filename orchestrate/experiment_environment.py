@@ -34,7 +34,7 @@ def main(argv=None):
             subprocess.run(["uv", "venv", "--python", version, str(venv)], check=True, cwd=REPO)
         # Never change an explicitly supplied interpreter. Automatic environments
         # have a content-addressed path; preflight checks installed pins every run.
-        subprocess.run(["uv", "pip", "sync", "--python", python, str(target.environment_lock)], check=True, cwd=REPO)
+        subprocess.run(["uv", "pip", "install", "--python", python, "-r", str(target.environment_lock)], check=True, cwd=REPO)
     python = str(Path(python).expanduser().absolute())
     env = dict(os.environ, ENGINETAILOR_PYTHON=python,
                ENGINETAILOR_VENV=str(Path(python).parent.parent))

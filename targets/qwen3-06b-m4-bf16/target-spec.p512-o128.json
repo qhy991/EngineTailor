@@ -39,6 +39,7 @@
     "enginetailor/models/qwen3/__init__.py",
     "enginetailor/models/qwen3/loader.py",
     "enginetailor/models/qwen3/model.py",
+    "enginetailor/models/qwen3/reference_generation.py",
     "enginetailor/models/mlx/__init__.py",
     "enginetailor/models/mlx/contracts.py",
     "enginetailor/models/mlx/variants.py",
@@ -48,21 +49,17 @@
     "enginetailor/models/mlx/candidate_fusion.py",
     "enginetailor/models/mlx/gate_questions.py",
     "enginetailor/models/mlx/bench.py",
-    "enginetailor/models/mlx/profile.py",
     "orchestrate/__init__.py",
-    "orchestrate/lock_run.py",
-    "orchestrate/local_qa.py",
-    "orchestrate/local_experiment.py"
+    "orchestrate/lock_run.py"
   ],
   "overlay_files": [
-    "environments/requirements-mac.txt",
     "environments/requirements-mac.lock",
     "targets/qwen3-06b-m4-bf16/optimization-qa.json",
     "LICENSE",
     "NOTICE"
   ],
   "generated_source_overrides": [],
-  "selection_note": "Selected qualified BF16 fusion and original public comparison only; complete owned decoder-block compilation with native growth/prefill fallback. Scope and dependency pins unchanged. Exact exported-commit public-interface hardware qualification remains required.",
+  "selection_note": "Selected qualified BF16 fusion and original public comparison only; complete owned decoder-block compilation with native growth/prefill fallback. The delivery excludes the research profiler, duplicate unpinned dependencies and research orchestration. Scope and dependency pins unchanged. This narrower source closure requires fresh exact-commit qualification before publication as deployable.",
   "qualified_integration_commit": "16955ccf8b48f6eeff9d23e691f83f01e8ea2209",
   "qualification_archive": "runs/m4-continuation-final-qualification",
   "selection_argument": "--candidate-variant",

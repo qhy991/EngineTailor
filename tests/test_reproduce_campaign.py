@@ -34,6 +34,51 @@ def _target_file(root: Path) -> Path:
 
 
 class ReproductionBoundaryTests(unittest.TestCase):
+    def test_continuation_requires_qualified_promoted_parent_and_unchanged_facts(self):
+        from dataclasses import replace
+        with tempfile.TemporaryDirectory() as temp, mock.patch.object(repro, "REPO", Path(temp)):
+            root = Path(temp)
+            target = repro.load_target(_target_file(root))
+            parent = replace(target, name="previous")
+            cdir = root / "campaigns/previous"
+            cdir.mkdir(parents=True)
+            data = dict(name="previous", target_identity={"id": target.target_id},
+                        status="stopped_incomplete", tasks={}, promotion={"status": "promoted", "main_commit": "b"*40})
+            (cdir / "campaign_state.json").write_text(json.dumps(data))
+            repro._write_receipt(parent)
+            with mock.patch.object(repro, "_run") as command:
+                self.assertEqual(repro.continuation_source(target, "previous"), "b"*40)
+                command.assert_called_once_with(["git", "merge-base", "--is-ancestor", "b"*40, "main"], capture=True)
+            data["promotion"] = {}
+            (cdir / "campaign_state.json").write_text(json.dumps(data))
+            with self.assertRaisesRegex(repro.ReproductionError, "qualified and promoted"):
+                repro.continuation_source(target, "previous")
+            data["status"] = "running"
+            (cdir / "campaign_state.json").write_text(json.dumps(data))
+            with self.assertRaisesRegex(repro.ReproductionError, "terminal"):
+                repro.continuation_source(target, "previous")
+
+    def test_worker_timeout_reaches_the_campaign_initializer(self):
+        from dataclasses import replace
+        with tempfile.TemporaryDirectory() as temp, mock.patch.object(repro, "REPO", Path(temp).resolve()):
+            root = Path(temp)
+            target = repro.load_target(_target_file(root))
+            target = replace(target, budget={**target.budget, "worker_timeout_hours": 1})
+            def command(args, **kwargs):
+                return subprocess.CompletedProcess(args, 0, "codex-cli 0.160.0\n" if args[-1:] == ["--version"] else "b"*40, "")
+            with mock.patch.object(repro, "preflight", return_value=Path("/pinned/bin/python")), \
+                 mock.patch.object(repro, "_codex_binary", return_value=Path("/codex")), \
+                 mock.patch.object(repro, "resolve_model", return_value=root), \
+                 mock.patch.object(repro, "_run", side_effect=command) as run, \
+                 mock.patch.object(repro, "_write_receipt"), \
+                 mock.patch.object(repro, "_load_state", return_value={"substrate_commit": "b"*40}), \
+                 mock.patch.object(repro, "_session_exists", return_value=False), \
+                 mock.patch.object(repro, "_wait_for_manager"), \
+                 mock.patch.object(repro, "_report"):
+                repro.run_campaign(target, offline=True, detach=True, interval=1)
+            init = next(c.args[0] for c in run.call_args_list if "orchestrate.campaign.cli" in c.args[0])
+            self.assertEqual(init[init.index("--worker-timeout-hours")+1], "1")
+
     def test_existing_mlx_launch_pins_main_instead_of_broadening_generic_base(self):
         with tempfile.TemporaryDirectory() as temp, mock.patch.object(repro, "REPO", Path(temp).resolve()):
             root = Path(temp).resolve()

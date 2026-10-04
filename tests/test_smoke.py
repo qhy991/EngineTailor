@@ -5,6 +5,26 @@ from unittest import mock
 from enginetailor.smoke import _missing_optional_dependency
 
 
+def test_published_runtime_smoke_excludes_only_research_recipe_checks():
+    from enginetailor import smoke
+    import pytest
+    with mock.patch.object(smoke, "_import_all", return_value=[]), \
+         mock.patch.object(smoke, "_check_ops", return_value=[]), \
+         mock.patch.object(smoke, "_check_recipes", return_value=[]) as recipes:
+        with pytest.raises(SystemExit) as result:
+            smoke.main(["--runtime-only"])
+        assert result.value.code == 0
+        recipes.assert_not_called()
+        with pytest.raises(SystemExit):
+            smoke.main([])
+        recipes.assert_called_once()
+    with mock.patch.object(smoke, "_import_all", return_value=[("bad", ImportError("broken"))]), \
+         mock.patch.object(smoke, "_check_ops", return_value=[]):
+        with pytest.raises(SystemExit) as result:
+            smoke.main(["--runtime-only"])
+        assert result.value.code == 1
+
+
 def _triton_language_missing() -> ModuleNotFoundError:
     error = ModuleNotFoundError("No module named 'triton.language'")
     error.name = "triton.language"

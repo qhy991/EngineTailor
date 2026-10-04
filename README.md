@@ -8,6 +8,19 @@ The Python package and command entry are `enginetailor`; configuration uses
 `ENGINETAILOR_*`. [Naming](docs/NAMING.md) · [Architecture](docs/ARCHITECTURE.md) ·
 [Model source map](enginetailor/models/README.md) · [Documentation](docs/README.md)
 
+## Choose a branch
+
+| Need | Branch |
+|---|---|
+| Run an already qualified engine | `target/<model-hardware-workload>` |
+| Develop the method or inspect experiment evidence | `main` |
+| Start a new target from the generated substrate | `base` |
+
+Only these are long-lived public branch roles. `campaign/*`, `task/*` and
+`codex/*` are temporary working branches, removed after their work and exact
+evidence have been preserved. Retired `model/*` and release-preparation branches
+are archived externally; they are not deployment choices.
+
 ## Campaigns and tasks: where branches start
 
 A **campaign** optimizes one fixed model revision, hardware, precision and
@@ -72,6 +85,7 @@ select a model or hardware backend by inspecting the host.
 |---|---|---|---|
 | [Mac example](targets/qwen3-06b-m4-bf16/optimization-v2.json) | `mlx_qwen3` | One worker and a Metal measurement lock | Local M4 preflight tested |
 | [NVIDIA template](docs/reproduction/qwen3-cuda.example.json) | `cuda_qwen3` | Existing `gpu-run` broker; admitted physical device | Launch contracts tested; fill host facts and qualify on NVIDIA |
+| [Qwen3-4B B300 preset](targets/qwen3-4b-b300m3-b1-bf16-pp4k8k-tg128/experiment.json) | `cuda_qwen3` | One worker, bounded broker stages | Exact prepared target; see [launch, continuation and delivery](docs/reproduction/QWEN3-B300.md) |
 | Another architecture/model | A reviewed module in `orchestrate/experiment_adapters/` | Explicit resource admission | Requires its reference, gate and semantic execution adaptation |
 
 Runtime support remains explicit. A launch adapter is a preparation boundary,
@@ -259,6 +273,19 @@ configure and use the required [`gpu-run` leases](AGENTS.md#shared-gpu-leases).
 Each qualified `target/<target-id>` branch is an independently usable source
 snapshot with a generated README, dependency lock and `run.py`. After following
 its environment and local-weight preparation:
+
+For the qualified Qwen3-0.6B BF16 Apple M4 target, clone only its delivery:
+
+```bash
+git clone --single-branch --depth 1 \
+  --branch target/qwen3-06b-m4-bf16-p512-o128 \
+  https://github.com/qhy991/EngineTailor.git qwen3-m4
+cd qwen3-m4
+```
+
+Follow this checkout's README to install pinned dependencies and supply weights.
+It contains the selected engine and its verification tools, without campaign
+managers, experiment archives or other targets. Then run:
 
 ```bash
 python run.py check --snapshot /absolute/path/to/pinned/weights

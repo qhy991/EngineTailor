@@ -25,9 +25,12 @@ adapter extension, not fabricated text prompts.
 ## Agent procedure
 
 1. Read AGENTS.md, PHILOSOPHY, ARCHITECTURE and TARGET-LIFECYCLE. Verify the
-   campaign is scientifically terminal, exact-tip qualification is independently
+   campaign is terminal, exact-tip qualification is independently
    green and archived, and source promotion is recorded. Never use an intermediate
    worker claim as the deployment source.
+   A budget-stopped `stopped_incomplete` campaign can deliver this qualified
+   version while its scientific search remains incomplete. Preserve that status
+   and unresolved directions; delivery does not certify saturation.
 2. Prepare a **schema-3** target spec on main. Pin the accepted implementation,
    reference comparison, weight revision/content identity, hardware, precision,
    workload, generation policy, Python version, package lock and success-record
@@ -55,6 +58,9 @@ adapter extension, not fabricated text prompts.
    environment checks, numerical gate, negative control, benchmark and all real
    questions. It preserves logs, outputs, hashes and a receipt on main. No test
    may silently import a model from the full main checkout.
+   Targets with native accelerators declare a CPU-only `prepare` command. Run
+   the public `run.py prepare` before acquiring device leases; all required
+   source-bound artifacts must be available before `check` or inference.
 7. Compare complete answers against the original experiment corpus. Identical
    records can pass automatically. For changed wording, read every pair and
    supply `--semantic-review` with `pairs_sha256`, `reviewer`, and ordered

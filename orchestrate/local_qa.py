@@ -15,6 +15,7 @@ import subprocess
 import sys
 import unicodedata
 
+from enginetailor.models.qwen3.reference_generation import reference_answer
 from orchestrate.local_experiment import (
     ROOT, DEFAULT_CONFIG, load_config, metal_lock, preflight, resolve_model, run_command,
 )
@@ -31,22 +32,6 @@ def output_record(tokenizer, tokens, eos_ids):
             "replacement_characters": text.count("\ufffd"),
             "unexpected_controls": sum(unicodedata.category(c) == "Cc" and c not in "\n\r\t" for c in text),
             "semantic_review": "pending"}
-
-
-def reference_answer(model, prompt, steps, context, eos):
-    import torch
-    from enginetailor.kv_cache import KVCache
-    with torch.inference_mode():
-        cache = KVCache(model.n_layers, context, model.n_kv, model.head_dim, model.device, model.dtype)
-        logits = model.forward(torch.tensor(prompt, dtype=torch.long, device=model.device), cache)
-        tokens = []
-        for _ in range(steps):
-            token = int(logits[-1].argmax())
-            tokens.append(token)
-            if token in eos or len(tokens) == steps:
-                break
-            logits = model.forward(torch.tensor([token], dtype=torch.long, device=model.device), cache)
-        return tokens
 
 
 def worker(backend: str, output: Path):

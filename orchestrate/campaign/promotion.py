@@ -24,7 +24,7 @@ class PromotionError(RuntimeError):
     """A target promotion invariant failed."""
 
 
-_PROMOTABLE_CAMPAIGN_STATES = {"complete", "complete_with_skips"}
+_PROMOTABLE_CAMPAIGN_STATES = {"complete", "complete_with_skips", "stopped_incomplete"}
 
 
 def _git(
@@ -90,7 +90,7 @@ def validate(state: Any, qualification_slug: str, *, repo: Path) -> dict[str, An
         raise PromotionError("legacy main-based campaigns cannot use target promotion")
     if state.status not in _PROMOTABLE_CAMPAIGN_STATES:
         raise PromotionError(
-            "campaign must be scientifically terminal before promotion "
+            "campaign must be terminal before promotion "
             f"(got {state.status!r})"
         )
     if state.running_tasks():
@@ -165,6 +165,7 @@ def validate(state: Any, qualification_slug: str, *, repo: Path) -> dict[str, An
             + ", ".join(overlaps[:8])
         )
     return {
+        "search_outcome": state.status,
         "target_id": target["id"],
         "substrate_commit": state.substrate_commit,
         "substrate_source_commit": origin,
@@ -328,6 +329,7 @@ def promote(
                 "base_commit": base_commit,
                 "target_branch": state.target_branch,
                 "publication_status": "pending",
+                "search_outcome": state.status,
             }
             _state.save(state)
         return {

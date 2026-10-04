@@ -236,6 +236,12 @@ spawned TASK inherits it.
 
 ## GPU leasing
 
+Set `campaign init --worker-timeout-hours 1` when a bounded campaign cannot
+spend the default eight hours waiting for one Worker. The deterministic
+Supervisor enforces this existing budget field even when an agent is waiting
+for its inference connection. TASK trial/handoff limits and the campaign wall
+budget remain separate, and independent verification retains its own bound.
+
 For Qwen3-4B CUDA campaigns, set `ENGINETAILOR_SEMANTIC_RUNTIME=qwen3-cuda`
 and `ENGINETAILOR_SEMANTIC_SUITE` to the experiment's frozen real-question
 JSON (160 output tokens, 2048 context limit). Prepare its original corpus once

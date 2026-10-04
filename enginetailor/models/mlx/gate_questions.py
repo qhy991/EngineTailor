@@ -142,7 +142,7 @@ def _reference_questions(snapshot, tokenizer, cases) -> tuple[ReferenceQuestion,
 
     from enginetailor.models.qwen3.loader import load_qwen3
     from enginetailor.models.qwen3.model import Qwen3
-    from orchestrate.local_qa import reference_answer
+    from enginetailor.models.qwen3.reference_generation import reference_answer
 
     if not torch.backends.mps.is_available():
         raise RuntimeError("real-question gate requires PyTorch/MPS on the fixed Apple target")

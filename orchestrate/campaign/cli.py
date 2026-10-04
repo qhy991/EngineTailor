@@ -28,6 +28,7 @@ from __future__ import annotations
 import argparse
 import datetime as _dt
 import json
+import math
 import os
 import shutil
 import sys
@@ -83,7 +84,7 @@ def cmd_init(args) -> int:
 
     # Budget overrides from flags.
     for k in ("max_parallel_workers", "max_tasks", "max_wall_hours",
-              "min_e2e_gain", "max_consecutive_stops"):
+              "min_e2e_gain", "max_consecutive_stops", "worker_timeout_hours"):
         v = getattr(args, k, None)
         if v is not None:
             st.budget[k] = v
@@ -465,6 +466,27 @@ def cmd_qualify_target(args) -> int:
                 timeout=args.timeout, review_path=args.semantic_review)
     except (_target_publish.PublishError, OSError, ValueError, subprocess.SubprocessError) as exc:
         print(f"target qualification error: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def cmd_deliver_target(args) -> int:
+    """Compose the existing source/publication/hardware authorities in order."""
+    from .target_qualify import qualify
+    import subprocess
+    try:
+        st = _state.load(args.name)
+        if st.promotion.get("status") == "promoted":
+            if st.promotion.get("qualification_task") != args.qualification_task:
+                raise _promotion.PromotionError("existing promotion binds a different qualification task")
+        else:
+            _promotion.promote(args.name, args.qualification_task, repo=REPO)
+        _target_publish.publish(args.name, repo=REPO, spec_path=args.spec)
+        qualify(args.name, repo=REPO, snapshot=Path(args.snapshot).expanduser().resolve(),
+                timeout=args.timeout, review_path=args.semantic_review)
+    except (_promotion.PromotionError, _target_publish.PublishError, OSError,
+            ValueError, subprocess.SubprocessError) as exc:
+        print(f"target delivery error: {exc}", file=sys.stderr)
         return 1
     return 0
 
@@ -916,6 +938,13 @@ def cmd_owner_escalate(args) -> int:
     return 0
 
 
+def _positive_hours(raw: str) -> float:
+    value = float(raw)
+    if not math.isfinite(value) or value <= 0:
+        raise argparse.ArgumentTypeError("hours must be finite and positive")
+    return value
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="orchestrate.campaign.cli")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -927,6 +956,8 @@ def build_parser() -> argparse.ArgumentParser:
     pi.add_argument("--max-parallel-workers", dest="max_parallel_workers", type=int)
     pi.add_argument("--max-tasks", dest="max_tasks", type=int)
     pi.add_argument("--max-wall-hours", dest="max_wall_hours", type=float)
+    pi.add_argument("--worker-timeout-hours", type=_positive_hours,
+                    help="Supervisor hard wall limit per worker awaiting a valid terminal report (default: 8)")
     pi.add_argument("--min-e2e-gain", dest="min_e2e_gain", type=float)
     pi.add_argument("--max-consecutive-stops", dest="max_consecutive_stops", type=int)
     pi.add_argument("--no-auto-merge", action="store_true")
@@ -1149,6 +1180,15 @@ def build_parser() -> argparse.ArgumentParser:
     pqt.add_argument("--timeout", type=int, default=1800, help="per-command wall timeout in seconds")
     pqt.add_argument("--semantic-review", help="agent review bound to changed inference answer pairs")
     pqt.set_defaults(func=cmd_qualify_target)
+
+    pdt = sub.add_parser("deliver-target", help="promote qualified source, publish, then qualify the public target")
+    pdt.add_argument("--name", required=True)
+    pdt.add_argument("--qualification-task", required=True)
+    pdt.add_argument("--spec", required=True)
+    pdt.add_argument("--snapshot", required=True)
+    pdt.add_argument("--timeout", type=int, default=1800)
+    pdt.add_argument("--semantic-review")
+    pdt.set_defaults(func=cmd_deliver_target)
 
     prf = sub.add_parser(
         "record-floor",

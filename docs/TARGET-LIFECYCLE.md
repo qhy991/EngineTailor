@@ -44,6 +44,13 @@ campaigns that improve the same `(model, hardware, workload)` tuple.
 
 ## Why this stays bounded
 
+Search completion and version delivery have separate acceptance conditions.
+A terminal budget-stopped `stopped_incomplete` campaign can promote its exact
+independently verified, archived final qualification. It keeps its search
+status and unresolved directions; promotion never changes it to scientifically
+complete. Active or fault-escalated campaigns remain ineligible, and every
+existing source, archive, guard and exact-tip requirement still applies.
+
 - A campaign binds its first task's exact model, hardware, and workload. Later
   task drift is rejected before dispatch.
 - The pinned substrate must carry `.base-source.json`, binding the exact source
@@ -72,6 +79,26 @@ The implementation result of a successful target is therefore durable twice:
 its qualified source lands on `main`, while its minimal deployment closure is
 published on the stable target branch. Failed hypotheses survive as evidence
 and transferable recipes, not as live global branches or dead source paths.
+
+### Public branch retention
+
+Keep `main`, generated `base`, and one stable `target/<target-id>` per qualified
+deployment. `model/*` is retired: a model family without a qualified hardware
+and workload contract is not a deployment branch. `codex/*`, `task/*` and
+`campaign/*` exist only while their work needs an active branch.
+
+After an infrastructure PR is merged, verify its exact head matches the remote
+branch before deleting that branch; squash merges need the PR's recorded head,
+not an ancestry-only test. Preserve open PRs and post-merge commits. Before
+retiring historical branches, create and verify an external Git bundle with
+their exact ref inventory and restoration instructions. Use expected-tip
+leases for remote deletion so concurrent work is never removed.
+
+Task cleanup still uses the archive/candidate checks above. Campaign cleanup
+requires terminal state, no live worker, archived state/events, and preservation
+of its integration tip and qualification receipts. Preserve uncommitted and
+ignored evidence separately before removing a worktree. Do not replace retired
+branches with another public `archive/*` branch namespace.
 
 ## Start a target campaign
 

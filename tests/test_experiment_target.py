@@ -2,6 +2,8 @@
 import json
 import subprocess
 import sys
+import shutil
+import zipfile
 from pathlib import Path
 from unittest import mock
 
@@ -9,6 +11,60 @@ import pytest
 
 from orchestrate import experiment_target as config
 from orchestrate import reproduce_campaign as repro
+from orchestrate import experiment_environment as bootstrap
+
+
+def _bootstrap_wheel(directory, name, dependency=None):
+    module = name.replace("-", "_")
+    info = f"{module}-1.0.dist-info"
+    files = {
+        f"{module}.py": "VALUE = 1\n",
+        f"{info}/METADATA": f"Metadata-Version: 2.1\nName: {name}\nVersion: 1.0\n" +
+                             (f"Requires-Dist: {dependency}==1.0\n" if dependency else ""),
+        f"{info}/WHEEL": "Wheel-Version: 1.0\nRoot-Is-Purelib: true\nTag: py3-none-any\n",
+    }
+    files[f"{info}/RECORD"] = "".join(f"{path},,\n" for path in [*files, f"{info}/RECORD"])
+    with zipfile.ZipFile(directory / f"{module}-1.0-py3-none-any.whl", "w") as wheel:
+        for path, contents in files.items():
+            wheel.writestr(path, contents)
+
+
+@pytest.mark.skipif(not shutil.which("uv"), reason="bootstrap requires the uv CLI")
+def test_fresh_bootstrap_installs_required_transitive_package(target_file, tmp_path, monkeypatch):
+    wheels = tmp_path / "wheels"
+    wheels.mkdir()
+    _bootstrap_wheel(wheels, "enginetailor-bootstrap-child")
+    _bootstrap_wheel(wheels, "enginetailor-bootstrap-parent", "enginetailor-bootstrap-child")
+    (tmp_path / "uv.toml").write_text(f"[pip]\nno-index = true\nfind-links = [{json.dumps(str(wheels))}]\n")
+    (tmp_path / "requirements.lock").write_text("enginetailor-bootstrap-parent==1.0\n")
+    data = json.loads(target_file.read_text())
+    data["experiment"]["python"] = f"{sys.version_info.major}.{sys.version_info.minor}"
+    target_file.write_text(json.dumps(data))
+    monkeypatch.delenv("ENGINETAILOR_PYTHON", raising=False)
+    monkeypatch.setenv("ENGINETAILOR_VENV", str(tmp_path / "venv"))
+    monkeypatch.setenv("UV_OFFLINE", "true")
+    monkeypatch.setenv("UV_CACHE_DIR", str(tmp_path / "uv-cache"))
+    monkeypatch.setenv("UV_PYTHON_DOWNLOADS", "never")
+    monkeypatch.setattr(bootstrap, "REPO", tmp_path)
+    monkeypatch.chdir(tmp_path)
+    executed = []
+    monkeypatch.setattr(bootstrap.os, "execve", lambda *args: executed.append(args))
+    bootstrap.main(["--config", str(target_file), "--check"])
+    python, command, env = executed[0]
+    subprocess.run([python, "-c", "import enginetailor_bootstrap_parent, enginetailor_bootstrap_child"], check=True)
+    assert command[3] == "check"
+    assert env["ENGINETAILOR_PYTHON"] == python
+
+
+def test_prepared_interpreter_is_never_reprovisioned(target_file, tmp_path, monkeypatch):
+    monkeypatch.setenv("ENGINETAILOR_PYTHON", sys.executable)
+    monkeypatch.setattr(bootstrap, "REPO", tmp_path)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(bootstrap.subprocess, "run", lambda *a, **k: pytest.fail("prepared environment changed"))
+    executed = []
+    monkeypatch.setattr(bootstrap.os, "execve", lambda *args: executed.append(args))
+    bootstrap.main(["--config", str(target_file), "--check"])
+    assert executed[0][0] == str(Path(sys.executable).absolute())
 
 
 @pytest.fixture
@@ -71,11 +127,37 @@ def test_config_budget_nan_is_rejected(target_file):
         repro.load_target(target_file)
 
 
+@pytest.mark.parametrize("timeout", [0, -1, float("inf"), float("nan"), True])
+def test_worker_timeout_is_validated_before_launch(target_file, timeout):
+    data = json.loads(target_file.read_text())
+    data["budget"]["worker_timeout_hours"] = timeout
+    target_file.write_text(json.dumps(data))
+    with pytest.raises(repro.ReproductionError, match="worker_timeout_hours"):
+        repro.load_target(target_file)
+
+
 def test_suite_mutation_invalidates_resume_receipt(target_file):
     target = repro.load_target(target_file)
     before = repro._receipt(target)
     (target_file.parent / "suite.json").write_text('{"changed":true}')
     assert repro._receipt(target) != before
+
+
+def test_content_pinned_snapshot_does_not_require_an_hf_directory_name(target_file, monkeypatch):
+    from enginetailor.models.mlx.snapshot import snapshot_manifest
+    weights = target_file.parent / "my-local-weights"
+    weights.mkdir()
+    (weights / "config.json").write_text("{}")
+    (weights / "model.safetensors").write_bytes(b"test content identity only")
+    data = json.loads(target_file.read_text())
+    data["model"]["manifest_sha256"] = snapshot_manifest(weights)[0]
+    target_file.write_text(json.dumps(data))
+    target = repro.load_target(target_file)
+    monkeypatch.setenv("ENGINETAILOR_MODEL_DIR", str(weights))
+    assert config.resolve_hf(target, Path("/python"), True, mock.Mock()) == weights
+    (weights / "model.safetensors").write_bytes(b"changed")
+    with pytest.raises(repro.ReproductionError, match="content differs"):
+        config.resolve_hf(target, Path("/python"), True, mock.Mock())
 
 
 @pytest.fixture
@@ -99,6 +181,18 @@ def test_device_command_requires_completed_broker_receipt(target_file, broker_en
     assert argv[argv.index("--run-timeout") + 1] == "240"
     assert argv[argv.index("--") + 1:] == ["/pinned/python", "probe.py"]
     assert run.call_args.kwargs["env"]["CUDA_VISIBLE_DEVICES"] == "-1"
+
+
+def test_public_target_broker_child_receives_its_manifest_spec(broker_env, tmp_path, monkeypatch):
+    from orchestrate.campaign.broker import command
+    spec = tmp_path / 'target-spec.json'
+    monkeypatch.setenv('ENGINETAILOR_TARGET_SPEC', str(spec))
+    monkeypatch.setenv('XDG_CACHE_HOME', str(tmp_path/'cache'))
+    import os
+    argv = command(os.environ, label='target-gate', mode='exclusive', queue_timeout=60,
+                   run_timeout=120, cwd=tmp_path, argv=['/pinned/python','-m','orchestrate.target_qwen3','gate'])
+    assert f'ENGINETAILOR_TARGET_SPEC={spec}' in argv
+    assert f'XDG_CACHE_HOME={tmp_path / "cache"}' in argv
 
 
 def test_cuda_probe_checks_admitted_device(target_file, broker_env):

@@ -46,6 +46,7 @@ class Target:
     budget: dict[str, int | float]
     config_sha256: str
     experiment: dict | None = None
+    checkpoint_manifest: str = ""
 
 
 def _inside_repo(raw: str) -> Path:
@@ -107,8 +108,13 @@ def load_target(path: Path) -> Target:
         raise ReproductionError("accelerator.lock must be an absolute path")
     lock = str(Path(lock).expanduser())
     required_budget = {"max_tasks", "max_wall_hours", "max_parallel_workers"}
-    if not isinstance(budget, dict) or set(budget) != required_budget:
+    if not isinstance(budget, dict) or set(budget) not in (required_budget, required_budget | {"worker_timeout_hours"}):
         raise ReproductionError("budget must contain max_tasks, max_wall_hours, max_parallel_workers")
+    if "worker_timeout_hours" in budget:
+        import math
+        timeout = budget["worker_timeout_hours"]
+        if type(timeout) not in (int, float) or not math.isfinite(timeout) or timeout <= 0:
+            raise ReproductionError("worker_timeout_hours must be finite and positive")
     if any(type(budget[k]) is not int or budget[k] < 1 for k in ("max_tasks", "max_parallel_workers")):
         raise ReproductionError("task and worker budgets must be positive integers")
     if type(budget["max_wall_hours"]) not in (int, float) or budget["max_wall_hours"] <= 0:
@@ -271,6 +277,29 @@ def _verify_resume(target: Target) -> None:
         raise ReproductionError("campaign budget differs from the reviewed target config")
 
 
+def continuation_source(target: Target, name: str) -> str:
+    """Continue from a qualified promoted main commit, never an orphan target ref."""
+    parent = replace(target, name=name)
+    data = _load_state(parent)
+    if data.get("status") not in TERMINAL:
+        raise ReproductionError("continuation requires a terminal parent campaign")
+    if any(t.get("status") not in {"archived", "done", "failed", "stopped", "verified"}
+           for t in data.get("tasks", {}).values()):
+        raise ReproductionError("parent campaign still has active tasks")
+    try:
+        recorded = json.loads(_receipt_path(parent).read_text())
+    except (OSError, ValueError) as exc:
+        raise ReproductionError("continuation requires the parent's reproduction receipt") from exc
+    if recorded != _receipt(target):
+        raise ReproductionError("continuation model, config, environment, suite or adapter changed")
+    promotion = data.get("promotion", {})
+    commit = promotion.get("main_commit", "")
+    if promotion.get("status") != "promoted" or not re.fullmatch(r"[0-9a-f]{40}", commit):
+        raise ReproductionError("parent target source must be independently qualified and promoted first")
+    _run(["git", "merge-base", "--is-ancestor", commit, "main"], capture=True)
+    return commit
+
+
 def _report(target: Target, state: dict) -> None:
     print(json.dumps({
         "campaign": target.name,
@@ -330,7 +359,9 @@ def _wait_for_manager(target: Target, *, created_after_ms: int) -> None:
 
 def run_campaign(target: Target, *, offline: bool, detach: bool, interval: int,
                  model: str = "gpt-6.1-sol", effort: str = "xhigh",
-                 intake: Path | None = None, semantic_review: bool = False) -> int:
+                 intake: Path | None = None, semantic_review: bool = False,
+                 continue_from: str | None = None) -> int:
+    continued_source = continuation_source(target, continue_from) if continue_from else None
     if target.experiment:
         semantic_review = True
         configured_intake = (REPO / target.experiment["intake"]).resolve()
@@ -341,6 +372,8 @@ def run_campaign(target: Target, *, offline: bool, detach: bool, interval: int,
     if existing:
         _verify_resume(target)  # Reject changed target facts before model work.
         state = _load_state(target)
+        if continued_source and state.get("substrate_commit") != continued_source:
+            raise ReproductionError("resumed campaign differs from the requested continuation source")
         if state.get("status") in TERMINAL:
             _report(target, state)
             return 0 if state["status"] in {"complete", "complete_with_skips", "done"} else 1
@@ -381,18 +414,20 @@ def run_campaign(target: Target, *, offline: bool, detach: bool, interval: int,
     if not existing:
         _run(["bash", "scripts/make_base.sh"], env=env)
         source = target.experiment["source"] if target.experiment else {"kind": "existing", "ref": "main"}
-        target_source = _run(["git", "rev-parse", "--verify", source["ref"] + "^{commit}"], capture=True).stdout.strip()
+        target_source = continued_source or _run(["git", "rev-parse", "--verify", source["ref"] + "^{commit}"], capture=True).stdout.strip()
         if not re.fullmatch(r"[0-9a-f]{40}", target_source):
             raise ReproductionError("cannot pin the campaign source commit")
         init = [str(python), "-m", "orchestrate.campaign.cli", "init",
               "--name", target.name, "--target-id", target.target_id,
               "--objective", str(target.objective.relative_to(REPO)),
-              "--existing-target-ref" if source["kind"] == "existing" else "--substrate-ref", target_source,
+              "--existing-target-ref" if continued_source or source["kind"] == "existing" else "--substrate-ref", target_source,
               "--max-tasks", str(target.budget["max_tasks"]),
               "--max-wall-hours", str(target.budget["max_wall_hours"]),
               "--max-parallel-workers", str(target.budget["max_parallel_workers"])]
         if intake is not None:
             init += ["--optimization-intake", str(intake)]
+        if "worker_timeout_hours" in target.budget:
+            init += ["--worker-timeout-hours", str(target.budget["worker_timeout_hours"])]
         _run(init, env=env)
         _write_receipt(target)
     state = _load_state(target)
@@ -469,6 +504,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--name", help="distinct campaign name; use for independent ablations")
     parser.add_argument("--max-tasks", type=int)
     parser.add_argument("--max-hours", type=float)
+    parser.add_argument("--worker-timeout-hours", type=float, help="Supervisor hard wall limit per worker")
+    parser.add_argument("--continue-from", help="terminal parent campaign with qualified promoted source")
     parser.add_argument("--snapshot", type=Path, help="existing pinned checkpoint; no weight download")
     parser.add_argument("--intake", type=Path, help="reviewed generic optimization intake")
     parser.add_argument("--semantic-review", action="store_true", help="require original/candidate output review each task")
@@ -482,6 +519,13 @@ def main(argv: list[str] | None = None) -> int:
                 raise ReproductionError("invalid campaign name")
             target = replace(target, name=args.name)
         budget = dict(target.budget)
+        if args.continue_from and (not NAME_RE.fullmatch(args.continue_from) or args.continue_from == target.name):
+            raise ReproductionError("continuation needs a different valid parent campaign name")
+        if args.worker_timeout_hours is not None:
+            import math
+            if not math.isfinite(args.worker_timeout_hours) or args.worker_timeout_hours <= 0:
+                raise ReproductionError("worker-timeout-hours must be finite and positive")
+            budget["worker_timeout_hours"] = args.worker_timeout_hours
         if args.max_tasks is not None:
             if args.max_tasks < budget["max_parallel_workers"]:
                 raise ReproductionError("max-tasks must cover at least one worker wave")
@@ -505,9 +549,12 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.poll_seconds < 1:
             raise ReproductionError("--poll-seconds must be positive")
-        return run_campaign(target, offline=args.offline, detach=args.detach,
-                            interval=args.poll_seconds, model=args.model, effort=args.effort,
-                            intake=args.intake, semantic_review=args.semantic_review)
+        launch_args = dict(offline=args.offline, detach=args.detach,
+                           interval=args.poll_seconds, model=args.model, effort=args.effort,
+                           intake=args.intake, semantic_review=args.semantic_review)
+        if args.continue_from:
+            launch_args["continue_from"] = args.continue_from
+        return run_campaign(target, **launch_args)
     except (ReproductionError, ValueError, ImportError, KeyboardInterrupt) as exc:
         print(f"reproduction: {exc or 'interrupted; campaign remains running'}", file=sys.stderr)
         return 1

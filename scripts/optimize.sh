@@ -12,8 +12,10 @@ Usage: bash scripts/optimize.sh --config targets/<target>/experiment.json [optio
   --model MODEL      Codex agent model, not the inference model
   --effort EFFORT    Agent reasoning effort (default xhigh)
   --max-hours N --max-tasks N --codex-bin PATH
+  --worker-timeout-hours N  Hard Supervisor worker wall limit
+  --continue-from NAME      New campaign from a qualified promoted parent
 Environment: ENGINETAILOR_PYTHON selects an already prepared Python environment.
-Otherwise uv provisions the config's Python and exact dependency lock.
+Otherwise uv provisions the config's Python, pinned requirements and dependencies.
 Weights are offline; the command returns after the tmux manager becomes active.
 NVIDIA broker hosts also require ENGINETAILOR_GPU_RUN, ENGINETAILOR_BROKER_SOCKET,
 and ENGINETAILOR_BROKER_OWNER. The broker chooses the physical device.
