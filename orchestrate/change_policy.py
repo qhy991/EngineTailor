@@ -38,6 +38,9 @@ WHOLE_FILE_PATTERNS = (
     "enginetailor/models/mlx/snapshot.py",
     "enginetailor/models/mlx/variants.py",
     "enginetailor/models/mlx/runtime.py",
+    "enginetailor/models/mlx/m4/reference.py",
+    "enginetailor/models/mlx/m4/runtime.py",
+    "enginetailor/models/mlx/m4/support.py",
     # Model lanes moved under enginetailor/models/<lane>/; the judge/measurement files
     # inside them keep whole-file protection at their new paths.
     "enginetailor/models/*/gate*.py",
@@ -88,6 +91,9 @@ WHOLE_FILE_PATTERNS = (
     "scripts/progress_record.py",
     "scripts/probe_serve_path.py",
     "scripts/quiescent_metal_measure.py",
+    "scripts/check_m4_packaging.py",
+    "scripts/check_m4_reference.py",
+    "scripts/audit_m4_closure.py",
     # Worker branches may consume but never rewrite the control plane. Changes
     # here require a separate owner-reviewed infrastructure landing.
     "orchestrate/**",

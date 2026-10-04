@@ -133,6 +133,14 @@ GATES = {
         value_flags=(("--candidate-variant", frozenset({"public", "fusion", "compile-seams"})),),
         max_shape_positionals=0,
     ),
+    # Standalone M4 packaging lane: identical bilingual oracle protocol,
+    # selected standalone runtime and the required public comparison only.
+    "enginetailor.models.mlx.gate_m4": GateCapability(
+        precisions=frozenset({"bf16"}),
+        allowed_flags=frozenset({"--candidate-variant"}),
+        value_flags=(("--candidate-variant", frozenset({"public", "fusion"})),),
+        max_shape_positionals=0,
+    ),
     # Pi05 VLA family gate (flow-matching action head; relerr bar in module).
     "enginetailor.models.pi05.gate": GateCapability(
         precisions=frozenset({"bf16"}),

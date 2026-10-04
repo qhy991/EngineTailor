@@ -43,7 +43,7 @@ RUNTIME = "mlx"
 def configure_target(runtime: str, suite: Path | None):
     """Select one supported execution adapter and an experiment-owned corpus."""
     global RUNTIME, SUITE, MODEL, REVISION
-    if runtime not in {"mlx", "qwen3-cuda"}:
+    if runtime not in {"mlx", "mlx-m4", "qwen3-cuda"}:
         raise ValueError("unsupported semantic runtime")
     if runtime == "qwen3-cuda" and suite is None:
         raise ValueError("CUDA semantic review requires an experiment-specific suite")
@@ -53,6 +53,9 @@ def configure_target(runtime: str, suite: Path | None):
     if runtime == "qwen3-cuda":
         MODEL = "Qwen/Qwen3-4B"
         REVISION = "1cfa9a7208912126459214e8b04321603b3df60c"
+    else:
+        MODEL = "Qwen/Qwen3-0.6B"
+        REVISION = "c1899de289a04d12100db370d81485cdf75e47ca"
 
 
 def sha256(path: Path) -> str:
@@ -231,18 +234,25 @@ def worker(args):
     sys.path.insert(0, str(source))
     if RUNTIME == "qwen3-cuda":
         return cuda_worker(args, source)
-    from enginetailor.models.mlx import runner as runtime
+    if RUNTIME == "mlx-m4":
+        from enginetailor.models.mlx.m4 import engine as runtime
+        from enginetailor.models.mlx.snapshot import resolve_snapshot, load_tokenizer
+        if args.variant not in {"public", "fusion"}:
+            raise ValueError("standalone M4 semantic review requires public or fusion")
+    else:
+        from enginetailor.models.mlx import runner as runtime
+        resolve_snapshot, load_tokenizer = runtime.resolve_snapshot, runtime.load_tokenizer
+        validate_variant(runtime, args.variant)
     if not Path(runtime.__file__).resolve().is_relative_to(source):
         raise ValueError("runtime import escaped the selected source checkout")
-    validate_variant(runtime, args.variant)
     expected = json.loads((args.output / "request.json").read_text())
     inputs = json.loads((args.output / "inputs.json").read_text())
     if clean_commit(source) != expected[args.worker + "_commit"]:
         raise ValueError("worker source commit moved")
-    snap = runtime.resolve_snapshot(MODEL, REVISION)
+    snap = resolve_snapshot(MODEL, REVISION)
     if snap.manifest_sha256 != expected["snapshot"]["manifest_sha256"]:
         raise ValueError("worker checkpoint contents differ from pinned request")
-    tokenizer = runtime.load_tokenizer(snap)
+    tokenizer = load_tokenizer(snap)
     result = {"schema": SCHEMA, "role": args.worker, "source_commit": clean_commit(source),
               "variant": args.variant, "snapshot_sha256": snap.manifest_sha256,
               "inputs_sha256": sha256(args.output / "inputs.json"), "answers": []}
@@ -620,7 +630,7 @@ def check_review(args) -> int:
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--runtime", choices=("mlx", "qwen3-cuda"),
+    parser.add_argument("--runtime", choices=("mlx", "mlx-m4", "qwen3-cuda"),
                         default=os.environ.get("ENGINETAILOR_SEMANTIC_RUNTIME", "mlx"))
     parser.add_argument("--suite", type=Path,
                         default=os.environ.get("ENGINETAILOR_SEMANTIC_SUITE"))

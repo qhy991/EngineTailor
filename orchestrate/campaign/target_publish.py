@@ -334,9 +334,8 @@ Hardware work uses the declared lock or GPU broker. Keep the lock shared with
 other experiments on that device. No agent, tmux service, or HTTP server is
 needed to use this target.
 
-`run.py` is the supported delivery interface. Internal registries may retain
-other names for reference-code integrity; those names are outside this target's
-support contract. Source files are checked against the manifest before use.
+`run.py` is the supported delivery interface. The target spec declares its
+supported implementation. Source files are checked against the manifest before use.
 
 ## Qualification and provenance
 
