@@ -18,15 +18,18 @@ contains the engine, validation interface, documentation and dependency pins.
 | Fixed dependency | Retained full upstream text |
 |---|---|
 | MLX 0.31.2 | licenses/mlx-0.31.2-LICENSE.txt (MIT, Apple) |
+| MLX-Metal 0.31.2 | licenses/mlx-metal-0.31.2-LICENSE.txt (MIT, Apple) and licenses/mlx-metal-0.31.2-metal-cpp-LICENSE.txt (Apache-2.0, Apple) |
 | MLX-LM 0.31.3 | licenses/mlx-lm-0.31.3-LICENSE.txt (MIT, Apple) |
 | Transformers 5.4.0 | licenses/transformers-5.4.0-LICENSE.txt (Apache-2.0) |
 | PyTorch 2.12.1 | licenses/torch-2.12.1-LICENSE.txt and licenses/torch-2.12.1-NOTICE.txt, including bundled third-party terms |
 | Safetensors 0.7.0 | licenses/safetensors-0.7.0-LICENSE.txt (Apache-2.0) |
 
-The six files above were copied byte-for-byte from these exact installed wheels,
+The eight files above were copied byte-for-byte from these exact installed wheels,
 preserving every copyright and notice. The main campaign's
 licensing/provenance.json records paths, sizes, versions and SHA256 values plus
-the pinned public model-metadata/README hashes. Other locked environment
+the pinned public model-metadata/README hashes; licensing/metal-provenance.json
+separately records the two MLX-Metal notices and binds the original inventory.
+Other locked environment
 dependencies retain their own licenses in their installed distributions.
 environments/requirements-mac.lock fixes the complete environment used by this
 experiment. License inventory does not imply hardware qualification; use the
