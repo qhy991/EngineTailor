@@ -28,3 +28,5 @@ Consult [recipes](recipes/INDEX.md) before proposing a repeated mechanism.
 - 2026-10-03T02:13:05Z campaign-merge **m4-full-decode-step-compile** [STOP] gate=PASS synchronized_decode_ms_per_token 18.9280597087203->18.660707346426772 — STOP; whole-step immutable-weight closure median paired gain 0.913431 percent, 5/5 positive; final numerical and frozen-original review green.
 
 - 2026-10-03T03:36:33Z campaign-merge **m4-continuation-final-qualification** [ENABLE] gate=PASS synchronized_decode_ms_per_token 18.761898944838208->18.327937330697722 — Exact final source quality qualified; incremental median paired gain 2.312994092 percent (5/5 positive), cumulative 15.220115089 percent (5/5 positive).
+
+- 2026-10-04T09:16:59Z campaign-merge **m4-standalone-packaging** [STOP] gate=PASS synchronized_decode_ms_per_token 16.818340220598607->16.80182316523837 — STOP; packaging source bound is 28 files and 175011 bytes including generated allowance, gate/control and 16 exact original answers pass, but the independent ma
