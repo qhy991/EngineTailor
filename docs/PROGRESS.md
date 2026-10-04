@@ -68,3 +68,16 @@ retain separate estimates, complete archived raw sets and limitations. No
 cross-session percentage composition or same-host SGLang/vLLM claim. The CUDA/
 Qwen progress script selects a different runtime; this Metal lane records its
 registered metric directly rather than running that unrelated benchmark.
+
+|2026-10-04 complete decoder block, f83f2432|A -> B request ms|Geometric B/A|Upper one-sided95%|
+|---|---:|---:|---:|
+|Worker40-arm counterbalanced set|1655.756135 ->1621.655049|0.979404523825|0.983880568033|
+|Fresh independent manager40-arm set|1637.895668 ->1605.060261|0.979952687112|0.986432569990|
+
+Both complete sets pass;432/433, EN262/262/ZH170/171, corrupt0/433 and all16
+complete frozen-original pairs reviewed (14 identical/two equivalent). Paired
+peak+48bytes. Separate absolute free-running complete-answer diagnostic
+1616.383994ms includes native text decoding,435 EOS tokens and fresh KV; it
+has no baseline or gain claim. Exact f83f2432 runtime matches a2f600c9; final
+source/public qualification pending. [Archived result](../runs/minicpm-decoder-block-compile/RESULT.md)
+and [both receipts/full review](../campaigns/minicpm5-m4-agent-18h/measurement-review/BLOCK-ADMISSION-REVIEW.md).

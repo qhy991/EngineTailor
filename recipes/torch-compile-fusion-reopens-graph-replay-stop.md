@@ -13,7 +13,7 @@ date: 2026-07-24
 model-scope: any frozen HF-transformer stage run through inductor (Gemma/SigLIP/Llama prefill); the reopen logic generalizes to any compute-bound stage a graph-replay STOP rejected
 preconditions: a prior graph-replay/CUDA-graph attempt STOPPED the stage as "compute-bound" (replay ~1.0x); the stage has fusible non-GEMM work (RMSNorm, activation, residual, RoPE) inductor can merge into GEMM epilogues / fewer kernels; torch.compile must run under torch.no_grad() with NORMAL tensors (inference_mode tensors raise "cannot be saved for backward"); a relerr acceptance bar loose enough to absorb fusion's fp32-intermediate drift (bit-exact bars reject it; VLA bar may need owner raise twice — SDPA then compiled-A)
 failure-modes: reduce-overhead cannot cudagraph a stage that mutates a captured input in place (a shared KV `.copy_`) -> "skipping cudagraphs due to mutated inputs", so default==reduce-overhead (fusion only) there; per-stage fusion drift STACKS against a tight razor (compiled-L over sdpa = 5.9e-3; over EAGER = 3.9e-3; compiled-A adds ~7.8e-3 — needs bar ≥8e-3); compiling a 10x-unrolled loop (denoise_all_steps) hangs inductor lowering -> compile the single step and reuse it in the loop
-transfer: sm_100/Wall-OSS-0.5 fixed-shape action postfix 2026-07-29 HELD (52.438213->47.158296 ms, 10.068835%; 1,503 graph-child launches removed)
+transfer: sm_100/Wall-OSS-0.5 fixed-shape action postfix 2026-07-29 HELD (52.438213->47.158296 ms, 10.068835%; 1,503 graph-child launches removed); Apple M4/MiniCPM5-2B BF16 2026-10-04 PARTIAL ADAPTATION of compiler-boundary hypothesis (worker2.059548%/manager2.004731%, separate40-arm sets; no prior MiniCPM replay STOP or Inductor API transfer)
 ---
 
 A **graph-replay STOP that concluded "compute-bound" is not a torch.compile STOP.**
@@ -75,3 +75,17 @@ it must not be generalized into a whole hybrid serving stack until the exact
 compiled region is capture-safe. Reducing only the batch ceiling is not a
 sufficient safety repair. Evidence:
 `runs/qwen35-tp2-p14-torch-compile/RESULT.md`.
+
+## Partial transfer: MiniCPM5-2B on Apple M4, 2026-10-04
+
+MLX complete decoder-block compilation is independently admitted: two separate
+counterbalanced40-arm sets give2.059548% worker and2.004731% fresh manager gains,
+with432/433 registered quality, corrupt conviction and all16 full frozen-answer
+reviews passing. The reusable distinction is compiler optimization versus replay
+amortization; there is no measured MiniCPM replay STOP to reopen, no Inductor API
+or CUDA launch attribution, and no transferred tolerance. Residual Add/cast/
+square/reduction remain separate in the selected compiled graph. This result
+supports the bounded compiler-body hypothesis, not every original precondition.
+
+[Complete independent evidence](../campaigns/minicpm5-m4-agent-18h/measurement-review/BLOCK-ADMISSION-REVIEW.md),
+[archived result](../runs/minicpm-decoder-block-compile/RESULT.md).

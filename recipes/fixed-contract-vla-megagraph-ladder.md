@@ -13,7 +13,7 @@ date: 2026-07-28
 model-scope: fixed-shape VLA / diffusion / flow-matching pipelines with expensive host orchestration around repeated device work
 preconditions: exact model and shape contract; stable tensor addresses; no hot-path host scalar reads; capture-safe indexing; immutable graph ownership; paired opposite-order A/B; output oracle plus a negative control
 failure-modes: local graph timing can hide a cross-process kernel race; micro-oracle exactness can fail at the first real layer; a prepared-input bridge can move rather than remove synchronization; fewer graph launches can regress when one graph has tens of thousands of nodes; cross-epoch medians are not additive
-transfer: use the ladder as a decision procedure, not as a fixed implementation — repair capture prerequisites, capture the repeated suffix, flatten only when the boundary is measured, capture fixed upstream towers, certify the smallest host/device boundary, and stop coarsening when paired wall time no longer improves
+transfer: use the ladder as a decision procedure, not as a fixed implementation — repair capture prerequisites, capture the repeated suffix, flatten only when the boundary is measured, capture fixed upstream towers, certify the smallest host/device boundary, and stop coarsening when paired wall time no longer improves; Apple M4/MiniCPM5-2B BF16 2026-10-04 ADAPTED decoder-block boundary (worker2.059548% and independent manager2.004731%; separate counterbalanced40-arm sets; no CUDA replay or kernel-count claim)
 ---
 
 A fixed-shape VLA pipeline should be optimized as a sequence of measured
@@ -68,3 +68,21 @@ paired result misses the bar, then re-profile device arithmetic. Only pursue an
 arithmetic megakernel when kernel-level evidence identifies a recoverable
 device-time ceiling large enough to move the end-to-end metric.
 
+
+## Transfer: MiniCPM5-2B on Apple M4, 2026-10-04
+
+The boundary ladder transfers as a decision procedure: local compilation/table
+composition was independently admitted first; the next complete explicit-array
+block body preserves native BF16 projections, attention and SwiGLU while driving
+moving KV/index state. Worker1655.756135->1621.655049ms and fresh manager
+1637.895668->1605.060261ms both satisfy their prospective confidence/case rules.
+These are separate complete40-arm sets, not a combined estimate. Gate432/433,
+corrupt0/433 and all16 complete frozen-answer pairs pass (14 identical/two
+equivalent). Native allocation/growth and Python state publication remain
+outside the pure body; full-step and prefill graph scopes remain unresolved.
+Actual compiled graph retains separate residual Add/cast/square/reduction nodes;
+one compiler boundary does not prove that fusion or fewer physical GPU launches.
+
+[Archived result](../runs/minicpm-decoder-block-compile/RESULT.md) and
+[manager admission](../campaigns/minicpm5-m4-agent-18h/measurement-review/BLOCK-ADMISSION-REVIEW.md)
+bind source, ownership probes, all answers and both raw timing receipts.
