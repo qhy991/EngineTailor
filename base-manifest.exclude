@@ -47,6 +47,7 @@ orchestrate/export_engine.py
 orchestrate/experiment_adapters/ :(exclude)orchestrate/experiment_adapters/__init__.py
 orchestrate/target_mlx.py
 orchestrate/target_m4.py
+orchestrate/target_minicpm.py
 orchestrate/target_qwen3.py
 orchestrate/local_experiment.py
 orchestrate/local_qa.py
