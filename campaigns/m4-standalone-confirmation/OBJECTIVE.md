@@ -29,7 +29,7 @@ BF16 B1/P512/O128/ctx2048 non-thinking greedy;127 synchronized timed decode
 calls, two warmups and five repeated samples per benchmark arm. No download,
 dependency change, kernel search, new precision or workload is authorized.
 
-Seed is{{SEED}}. Immutable A worktree is
+Seed is13bb09c4d175954c275c0a768844453d2fc9f11c. Immutable A worktree is
 /Users/haiyan-mini/.codex/worktrees/m4-noise-calibration/EngineTailor
 at that exact seed. It must remain clean and fixed. Candidate applies only
 the exact archived candidate.patch (hash in original-binding.json), touching
