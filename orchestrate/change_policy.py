@@ -92,6 +92,7 @@ WHOLE_FILE_PATTERNS = (
     "scripts/probe_serve_path.py",
     "scripts/quiescent_metal_measure.py",
     "scripts/check_m4_packaging.py",
+    "scripts/check_m4_packaging_confidence.py",
     "scripts/check_m4_reference.py",
     "scripts/audit_m4_closure.py",
     # Worker branches may consume but never rewrite the control plane. Changes
