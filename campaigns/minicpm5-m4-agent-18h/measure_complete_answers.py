@@ -78,7 +78,7 @@ def main():
     corpus = contract.validate_corpus(contract.REFERENCE_PATH,
                                       contract.SUITE_PATH, args.snapshot)
     tokenizer = contract.load_tokenizer(args.snapshot)
-    suite = json.loads(contract.SUITE_PATH.read_text())
+    suite = contract.read_suite(contract.SUITE_PATH)
     inputs = contract.fixed_inputs(suite, args.snapshot, tokenizer=tokenizer)
     if ([c['id'] for c in inputs['cases']] != [c['id'] for c in corpus['cases']]
             or any(a['prompt_token_ids'] != b['prompt_token_ids']
