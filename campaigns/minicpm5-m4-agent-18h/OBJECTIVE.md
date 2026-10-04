@@ -99,3 +99,14 @@ Qwen3.5 download. For long helper programs write an ordinary task-owned file
 and execute it rather than fragile multiline shell payloads. At budget end,
 publish only an independently qualified source closure. Record unresolved
 directions as incomplete, not scientifically saturated.
+
+## Prospective timing amendment,2026-10-04
+
+The initial same-source ten-pair A/A failed and is archived unchanged at
+runs/minicpm-aa-calibration. Under the explicit amendment authority above,
+new tasks use measurement-review/TIMING-AMENDMENT-20261004.md: ten four-arm
+ABBA/BAAB counterbalanced quartets, each arm unchanged repeats1/full-suite warmup,
+same ratio/95%/3%/quality thresholds and fresh independent confirmation. It must
+first pass the single bounded read-only minicpm-aa-balanced-v2 calibration.
+This amendment does not retroactively admit v1 evidence, change any corpus or
+extend the original18h budget. Source search remains blocked until calibration.
