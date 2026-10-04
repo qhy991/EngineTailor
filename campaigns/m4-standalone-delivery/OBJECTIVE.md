@@ -22,7 +22,7 @@ speedup or completion of a new optimization search.
 
 ## Source and authority boundary
 
-Seed from exact reviewed main commit `{{PENDING_TRUSTED_INFRA_MAIN_SHA}}`.
+Seed from exact reviewed main commit `7713698bbaa160353a7a47e6daec5d288ec0ad59`.
 Before initialization, trusted support/reference/gate/benchmark/semantic
 adapters land separately with parity evidence. The seed's
 `enginetailor/models/mlx/m4/engine.py` is a reviewed baseline bridge re-exporting
@@ -98,3 +98,40 @@ Only after source promotion: publish the reviewed minimal schema-3 closure,
 qualify its public entry on the exact M4, compare the frozen originals again,
 then replace the remote target. Keep the previous qualified remote version
 until all these checks pass.
+
+## Concrete launch instructions
+
+The baseline source pin is7713698bbaa160353a7a47e6daec5d288ec0ad59.
+Use the two existing TASK drafts. Candidate TASK is ready after strict validation;
+bind only the final TASK's verified-integration/result placeholders after Task1.
+Apply the exact archived candidate.patch in the dispatched task worktree with
+git apply; the two runtime files and extraction test are the only source edits.
+Run its34 CPU tests plus smoke. Prepared source is input, never accepted evidence.
+
+Semantic collector runtime ismlx-m4, baseline variant public and candidate fusion.
+Reference is the absolute main-checkout original-public-output directory via
+ENGINETAILOR_SEMANTIC_REFERENCE. Both public and accepted fusion originals were
+collected before any candidate dispatch and all16 match previous immutable
+originals exactly (baseline-answer-parity.json). Never regenerate either corpus.
+
+Run scripts/check_m4_packaging.py directly (it owns the Metal lock), one fixed
+set per invocation. Use the immutable preparation worktree as A:
+/Users/haiyan-mini/.codex/worktrees/m4-standalone-delivery/EngineTailor
+It remains clean at7713698bbaa160353a7a47e6daec5d288ec0ad59 throughout qualification.
+Worker collects its set; manager independently collects confirmation on the
+exact committed worker source before final promotion. Each reports PASS only
+under the declared thresholds. Automatic gate verification alone does not
+establish these extra packaging criteria. Do not promote without both sets.
+
+The trusted closure command ispython -m scripts.audit_m4_closure --source-root
+<candidate-worktree> --spec <main-root>/campaigns/m4-standalone-delivery/target-spec.json
+--output <fresh-path>. It rejects the legacy bridge and historical imports.
+Its size bound is conservative; published files must be recounted exactly.
+
+After independently accepted Task1, bind the final read-only TASK to its exact
+integration SHA and archived RESULT. Use the same immutable A for timing; no
+new source change. Let the supervisor archive final qualification. Stop at the
+two-task budget; preserve incomplete optimization-floor coverage honestly.
+The parent chat owns final source promotion/publication/push and branch cleanup
+after independently checking evidence. Manager must not push or invent a new
+campaign/task after this bounded delivery check.

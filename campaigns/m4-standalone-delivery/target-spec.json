@@ -88,8 +88,8 @@
       "max_context": 2048,
       "stop": "checkpoint EOS or token budget"
     },
-    "semantic_reference": "campaigns/m4-standalone-delivery/original-output",
-    "semantic_receipt_sha256": "PENDING_EXPERIMENT_REFERENCE",
+    "semantic_reference": "campaigns/m4-standalone-delivery/original-public-output",
+    "semantic_receipt_sha256": "453f9eef78d3f0f3bdcb5c648a432ae630d025b11ca330b237ea59887cd40256",
     "validators": {
       "check": "CHECK_JSON ",
       "gate": "GATE PASS",
