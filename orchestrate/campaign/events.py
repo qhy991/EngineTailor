@@ -49,6 +49,7 @@ EVENT_TYPES = {
     "optimization_intake_registered",
     "bootstrap_reviewed",
     "owner_reopen",
+    "owner_continuation",
     "escalated",
     "stopped",
 }

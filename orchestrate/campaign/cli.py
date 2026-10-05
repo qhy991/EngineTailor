@@ -36,6 +36,7 @@ from pathlib import Path
 
 from . import cleanup as _cleanup
 from . import collect as _collect
+from . import continuation as _continuation
 from . import coverage as _coverage
 from . import dispatch as _dispatch
 from . import ecosystem as _ecosystem
@@ -56,6 +57,17 @@ REPO = _state.REPO
 
 
 # ------------------------------------------------------------------- init
+def cmd_continue(args) -> int:
+    """Apply a committed owner-authorized epoch and qualified source re-seed."""
+    try:
+        record = _continuation.continue_campaign(args.name, args.spec, repo=REPO, dry_run=args.dry_run)
+    except (OSError, ValueError, RuntimeError) as exc:
+        print(f"continue error: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps(record, indent=2, sort_keys=True))
+    return 0
+
+
 def cmd_init(args) -> int:
     name = args.name
     if _state.exists(name) and not args.force:
@@ -869,14 +881,9 @@ def cmd_owner_reopen(args) -> int:
             )
             return 1
 
-        created = _dt.datetime.strptime(
-            st.created_utc, "%Y-%m-%dT%H:%M:%SZ"
-        ).replace(tzinfo=_dt.timezone.utc)
-        elapsed_hours = (
-            _dt.datetime.now(_dt.timezone.utc) - created
-        ).total_seconds() / 3600.0
-        max_hours = float(st.budget.get("max_wall_hours", 48))
-        if elapsed_hours > max_hours:
+        created, deadline = st.wall_window()
+        max_hours = (deadline - created).total_seconds() / 3600.0
+        if _dt.datetime.now(_dt.timezone.utc) >= deadline:
             print(
                 f"cannot reopen: max_wall_hours={max_hours:g} is already exhausted",
                 file=sys.stderr,
@@ -1361,6 +1368,12 @@ def build_parser() -> argparse.ArgumentParser:
     por.add_argument("--stops", type=int)
     por.add_argument("--consecutive-stops", type=int, required=True)
     por.set_defaults(func=cmd_owner_reopen)
+
+    pc = sub.add_parser("continue", help="append a committed owner-authorized stage and qualified continuation seed")
+    pc.add_argument("--name", required=True)
+    pc.add_argument("--spec", required=True)
+    pc.add_argument("--dry-run", action="store_true")
+    pc.set_defaults(func=cmd_continue)
 
     return p
 

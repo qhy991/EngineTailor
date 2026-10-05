@@ -87,6 +87,7 @@ orchestrate/campaign/cleanup.py
 orchestrate/campaign/cli.py
 orchestrate/campaign/collect.py
 orchestrate/campaign/commit_pin.py
+orchestrate/campaign/continuation.py
 orchestrate/campaign/coverage.py
 orchestrate/campaign/direction_inventory.py
 orchestrate/campaign/direction_outcome.py
@@ -258,6 +259,7 @@ tests/fixtures/checkpoint_pre_refactor.py
 tests/test_acceptance_runner.py
 tests/test_archive_intake.py
 tests/test_campaign_broker_mode.py
+tests/test_campaign_continuation.py
 tests/test_campaign_control_plane.py
 tests/test_campaign_deadline.py
 tests/test_campaign_ecosystem.py

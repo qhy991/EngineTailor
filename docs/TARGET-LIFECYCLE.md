@@ -102,6 +102,16 @@ branches with another public `archive/*` branch namespace.
 
 ## Start a target campaign
 
+An explicitly owner-authorized additional stage may use `campaign continue`
+with a committed schema-1 continuation spec. This preserves the original state,
+clock, counters, tasks and integration ref and appends an independently checked
+epoch. Its `qualified_continuation` seed consists of reviewed main plus exact
+inventoried runtime blobs from an independently green archived read-only tip
+qualification. It is distinct from a main-qualified `existing_target` seed.
+Old qualification cannot qualify the new commit; ordinary final qualification,
+main-drift, protected/control-delta, promotion and delivery checks still apply.
+See the [reviewed initial recovery](../campaigns/minicpm5-m4-agent-18h/continuation-24h/RECOVERY-REVIEW.md).
+
 First refresh and test the generated minimal substrate when `main` has changed:
 
 ```bash

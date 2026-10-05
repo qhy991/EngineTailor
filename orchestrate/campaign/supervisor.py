@@ -153,7 +153,7 @@ def worktree_clean(task: dict) -> tuple[bool, str]:
 
 
 def _campaign_deadline(st) -> float:
-    return _parse_ts(st.created_utc).timestamp() + float(st.budget.get("max_wall_hours", 48)) * 3600
+    return st.wall_window()[1].timestamp()
 
 
 def _run_before_deadline(argv, *, env, deadline):

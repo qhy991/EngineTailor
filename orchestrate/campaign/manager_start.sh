@@ -219,6 +219,19 @@ GOAL_TEXT="Manage campaign '$NAME' until CampaignState reaches a legitimate term
 
 DIRECTIVE="Read orchestrate/campaign/templates/MANAGER.md, $OBJ_PATH, $FLOOR_PATH, and campaigns/$NAME/OBJECTIVE.md. Then run python -m orchestrate.campaign.cli status --name $NAME --manager-json. If present, read $MEMORY_NOTE as advisory evidence. Continue the canonical manager loop now; worker defaults are $CAMPAIGN_WORKER/$WORKER_MODEL/$WORKER_EFFORT and fast=$CODEX_FAST."
 
+# A recovered manager must read the current owner epoch before historical
+# clocks/freeze decisions. This is read-only metadata from the supported API.
+CONTINUATION_SPEC="$(python3 - "$STATE" <<'PY'
+import json, sys
+st = json.load(open(sys.argv[1], encoding="utf-8"))
+epochs = st.get("continuations", [])
+print(epochs[-1]["spec_path"] if epochs else "")
+PY
+)"
+if [ -n "$CONTINUATION_SPEC" ]; then
+  DIRECTIVE="First read $CONTINUATION_SPEC and its committed authorization and budget, then $(dirname "$CONTINUATION_SPEC")/COMPARISON-BRIEF.md and PLAN.md. The active owner epoch supersedes historical clock/freeze prohibitions; preserve old history and originals. $DIRECTIVE"
+fi
+
 printf '%s\n' "$GOAL_TEXT" > "$GOAL_FILE"
 printf '%s\n' "$DIRECTIVE" > "$DIRECTIVE_FILE"
 GOAL_TEXT="Manage campaign '$NAME' until campaign_state is terminal. Read and obey campaigns/$NAME/.manager-goal.txt and campaigns/$NAME/.manager-directive.txt (full brief on disk)."

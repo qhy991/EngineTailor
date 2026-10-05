@@ -281,7 +281,7 @@ def validate_state(state: Any, *, repo: Path | None = None) -> None:
 
     commit = str(getattr(state, "substrate_commit", ""))
     substrate_kind = str(getattr(state, "substrate_kind", "projection"))
-    if substrate_kind not in {"projection", "existing_target"}:
+    if substrate_kind not in {"projection", "existing_target", "qualified_continuation"}:
         raise LifecycleError("unsupported substrate kind")
     if not _COMMIT_RE.fullmatch(commit):
         raise LifecycleError("target lifecycle lacks a canonical substrate_commit")
@@ -311,6 +311,9 @@ def validate_state(state: Any, *, repo: Path | None = None) -> None:
     resolved_substrate = resolve_commit(repo, commit)
     if substrate_kind == "projection":
         verify_substrate(repo, resolved_substrate)
+    elif substrate_kind == "qualified_continuation":
+        from .continuation import verify_seed
+        verify_seed(state, repo=repo)
     elif _git(repo, "merge-base", "--is-ancestor", resolved_substrate, "main").returncode:
         raise LifecycleError("existing target seed is no longer reachable from main")
     head = resolve_commit(repo, f"refs/heads/{integration}")

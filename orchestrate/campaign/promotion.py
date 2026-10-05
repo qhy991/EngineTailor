@@ -135,7 +135,7 @@ def validate(state: Any, qualification_slug: str, *, repo: Path) -> dict[str, An
         raise PromotionError(
             "integration lane contains control/evidence paths: " + ", ".join(blocked[:8])
         )
-    if str(getattr(state, "substrate_kind", "projection")) == "existing_target":
+    if str(getattr(state, "substrate_kind", "projection")) in {"existing_target", "qualified_continuation"}:
         # _integration_head validated this exact seed's reachability from main.
         # Existing targets already contain main source, not projection deletions.
         origin = state.substrate_commit

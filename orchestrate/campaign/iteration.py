@@ -21,15 +21,12 @@ def campaign_stop_condition(
     now_utc: _dt.datetime | None = None,
 ) -> dict[str, str] | None:
     """Return the budget transition the supervisor must apply, if any."""
-    created = _dt.datetime.strptime(
-        st.created_utc, "%Y-%m-%dT%H:%M:%SZ"
-    ).replace(tzinfo=_dt.timezone.utc)
+    created, deadline = st.wall_window()
     now = now_utc or _dt.datetime.now(_dt.timezone.utc)
     if now.tzinfo is None:
         raise ValueError("now_utc must be timezone-aware")
-    elapsed_hours = (now - created).total_seconds() / 3600.0
-    max_wall_hours = float(st.budget.get("max_wall_hours", 48))
-    if elapsed_hours >= max_wall_hours:
+    max_wall_hours = (deadline - created).total_seconds() / 3600.0
+    if now >= deadline:
         return {
             "kind": "budget",
             "reason": f"max_wall_hours={max_wall_hours:g} exceeded",
@@ -286,6 +283,12 @@ def manager_view(
         "campaign": st.name,
         "status": st.status,
         "terminal": terminal,
+        "active_window": {
+            "start_utc": st.wall_window()[0].strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "deadline_utc": st.wall_window()[1].strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "stage": st.continuations[-1]["stage"] if st.continuations else "original",
+            "source_search_cutoff_utc": st.continuations[-1].get("source_search_cutoff_utc") if st.continuations else None,
+        },
         "pending_stop_transition": stop_condition,
         "phase": {
             "current": st.current_phase(),
