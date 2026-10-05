@@ -98,3 +98,5 @@ campaigns/minicpm5-m4-agent-18h/measurement-review. Original deadline unchanged.
 - 2026-10-05T12:33:33Z campaign-merge **minicpm-attention-live-key-view** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1576.685203976954->1585.0288430527098 — Task-authorized STOP at the fixed native attention view filter; accepted executable retained with final-commit numerical/control, sixteen complete answer review
 
 - 2026-10-05T13:41:41Z campaign-merge **minicpm-rounded-residual-norm** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1605.874408600562->1611.6991417342554 — Task-authorized resource-filter STOP; accepted executable retained with final-commit gate/control, all16 frozen-answer meaning reviews and complete nativeEOS co
+
+- 2026-10-05T14:46:44Z campaign-merge **minicpm-kv-and-prefix-diagnostics** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1622.3574659793665->1622.3574659793665 — Unchanged bee04dc4 passes full retained-source quality and80-row primary;40-step state observer and40-arm real-prefix shadow finish without source adoption or p
