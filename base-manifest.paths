@@ -105,6 +105,7 @@ orchestrate/campaign/memory_hook.py
 orchestrate/campaign/merge.py
 orchestrate/campaign/notify.py
 orchestrate/campaign/promotion.py
+orchestrate/campaign/search_finalize.py
 orchestrate/campaign/state.py
 orchestrate/campaign/supervisor.py
 orchestrate/campaign/target_publish.py

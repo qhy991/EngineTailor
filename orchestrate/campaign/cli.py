@@ -49,6 +49,7 @@ from . import lifecycle as _lifecycle
 from . import merge as _merge
 from . import notify as _notify
 from . import promotion as _promotion
+from . import search_finalize as _search_finalize
 from . import state as _state
 from . import supervisor as _supervisor
 from . import target_publish as _target_publish
@@ -65,6 +66,17 @@ def cmd_continue(args) -> int:
         print(f"continue error: {exc}", file=sys.stderr)
         return 1
     print(json.dumps(record, indent=2, sort_keys=True))
+    return 0
+
+
+def cmd_finalize_source_search(args) -> int:
+    try:
+        result = _search_finalize.finalize(args.name, args.qualification_task,
+            args.evidence_path, repo=REPO, dry_run=args.dry_run)
+    except (OSError, ValueError, RuntimeError) as exc:
+        print(f"finalize-source-search error: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps(result, indent=2, sort_keys=True))
     return 0
 
 
@@ -1164,6 +1176,14 @@ def build_parser() -> argparse.ArgumentParser:
         help="owner-recovery only: leave the minimal substrate refresh pending",
     )
     ppt.set_defaults(func=cmd_promote_target)
+
+    pfs = sub.add_parser("finalize-source-search",
+        help="stop an authorized continuation at its committed source cutoff after exact-tip qualification")
+    pfs.add_argument("--name", required=True)
+    pfs.add_argument("--qualification-task", required=True)
+    pfs.add_argument("--evidence-path", action="append", required=True)
+    pfs.add_argument("--dry-run", action="store_true")
+    pfs.set_defaults(func=cmd_finalize_source_search)
 
     ppb = sub.add_parser(
         "publish-target",

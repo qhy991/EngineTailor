@@ -9,6 +9,8 @@ import subprocess
 
 import pytest
 from orchestrate.campaign import continuation as c, iteration, lifecycle, merge, promotion, state, supervisor
+from orchestrate.campaign import search_finalize
+from orchestrate.campaign import collect
 
 
 def git(repo, *args):
@@ -201,3 +203,92 @@ def test_receipt_tampering_and_repeated_stage_are_rejected(prepared):
     current.continuations[-1]["deadline_utc"] = "2099-01-01T00:00:00Z"
     with pytest.raises(lifecycle.LifecycleError, match="clock/stage"):
         lifecycle.validate_state(current, repo=repo)
+
+
+@pytest.fixture
+def final_reserve(prepared):
+    repo, old, spec, review = prepared
+    c.continue_campaign(old.name, "campaigns/old/continuation/spec.json", repo=repo)
+    current = state.load(old.name)
+    qualify(current, "new-final", current.integration_head)
+    archive = repo / "runs/new-final"
+    archive.mkdir(parents=True)
+    head = current.integration_head
+    (archive / "RESULT.md").write_text(f"---\nslug: new-final\nverdict: STOP\ngate: PASS\ncandidate_commit: {head}\nsuccessful_source_qualification: true\n---\nFresh exact-tip qualification.\nTASK-DONE new-final\n")
+    (archive / "META.md").write_text(f"- base:        {head}\n- head:        {head}\n")
+    (archive / "diff.patch").write_text("")
+    current.tasks["new-final"]["result"] = collect.collect(archive / "RESULT.md")
+    current.directions["unresolved"] = {"status": "todo", "reason": "measurement missing"}
+    evidence = repo / "campaigns/old/closeout.md"
+    evidence.write_text("Exact source qualified; scientific directions remain unresolved.\n")
+    source_root = Path(__file__).resolve().parents[1]
+    for path in ("orchestrate/campaign/search_finalize.py", "orchestrate/campaign/cli.py"):
+        dest = repo / path
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes((source_root / path).read_bytes())
+    commit(repo, "reviewed finalization tooling and closeout")
+    state.save(current)
+    now = c._parse(current.continuations[-1]["source_search_cutoff_utc"]) + dt.timedelta(seconds=1)
+    return repo, current, now
+
+
+def test_source_finalize_dry_run_then_stop_preserves_search_and_clock(final_reserve):
+    repo, current, now = final_reserve
+    before = state.state_path(current.name).read_bytes()
+    refs = git(repo, "show-ref")
+    evidence = ["campaigns/old/closeout.md"]
+    dry = search_finalize.finalize(current.name, "new-final", evidence, repo=repo, now=now, dry_run=True)
+    assert dry["status"] == "stopped_incomplete" and not dry["scientific_completion"]
+    assert state.state_path(current.name).read_bytes() == before
+    assert git(repo, "show-ref") == refs
+    result = search_finalize.finalize(current.name, "new-final", evidence, repo=repo, now=now)
+    after = state.load(current.name).to_dict()
+    expected = current.to_dict()
+    expected["status"] = "stopped_incomplete"
+    assert after == expected
+    assert (repo / result["receipt"]).is_file()
+    assert result["directions_unresolved"] and not result["public_delivery_qualified"]
+
+
+@pytest.mark.parametrize("bad", ["early", "expired", "active", "unarchived", "old-tip", "red", "diagnostic", "archive-marker", "archive-source", "archive-delta", "dirty-evidence", "dirty-tool", "clock"])
+def test_source_finalize_refuses_invalid_reserve_without_mutation(final_reserve, bad):
+    repo, current, now = final_reserve
+    evidence = ["campaigns/old/closeout.md"]
+    if bad == "early":
+        now -= dt.timedelta(seconds=2)
+    elif bad == "expired":
+        now = c._parse(current.continuations[-1]["deadline_utc"])
+    elif bad == "active":
+        current.tasks["working"] = {"status": "running"}
+    elif bad == "unarchived":
+        current.tasks["new-final"]["merge"]["archived"] = False
+    elif bad == "old-tip":
+        current.tasks["new-final"]["base_commit"] = "0" * 40
+    elif bad == "red":
+        current.tasks["new-final"]["verify"]["green"] = False
+    elif bad == "diagnostic":
+        current.tasks["new-final"]["result"]["front_matter"]["successful_source_qualification"] = "false"
+    elif bad == "archive-marker":
+        report = repo / "runs/new-final/RESULT.md"
+        report.write_text(report.read_text().replace("successful_source_qualification: true", "successful_source_qualification: false"))
+        commit(repo, "archive marker disagrees with collected result")
+    elif bad == "archive-source":
+        (repo / "runs/new-final/META.md").write_text("wrong source\n")
+        commit(repo, "archive source binding changed")
+    elif bad == "archive-delta":
+        (repo / "runs/new-final/diff.patch").write_text("unexpected source delta\n")
+        commit(repo, "read-only archive has a source delta")
+    elif bad == "dirty-evidence":
+        (repo / evidence[0]).write_text("unreviewed\n")
+    elif bad == "dirty-tool":
+        (repo / "orchestrate/campaign/search_finalize.py").write_text("unreviewed\n")
+    elif bad == "clock":
+        current.continuations[-1]["source_search_cutoff_utc"] = "2099-01-01T00:00:00Z"
+    state.save(current)
+    before = state.state_path(current.name).read_bytes()
+    refs = git(repo, "show-ref")
+    with pytest.raises((ValueError, RuntimeError)):
+        search_finalize.finalize(current.name, "new-final", evidence, repo=repo, now=now)
+    assert state.state_path(current.name).read_bytes() == before
+    assert git(repo, "show-ref") == refs
+    assert not (repo / "campaigns/old/source-search-closeout").exists()

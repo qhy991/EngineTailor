@@ -192,6 +192,26 @@ is either a known handoff artifact or a discardable cache.
 
 ## Final qualification and promotion
 
+An owner-authorized continuation may pin an earlier source-search cutoff and a
+separate hard deadline with at least90minutes reserved for delivery. After that
+committed cutoff, a fresh exact-tip read-only qualification is independently
+green and archived, and every task is archived with no active worker, use:
+
+```bash
+python -m enginetailor campaign finalize-source-search \
+  --name <campaign> --qualification-task <fresh-final-slug> \
+  --evidence-path <committed-manager-closeout> --dry-run
+```
+
+Review the plan, then repeat without `--dry-run`. The command verifies the
+original committed continuation authority, refuses before the source cutoff or
+at/after the hard deadline, and requires committed unchanged tooling/evidence.
+It records `stopped_incomplete` while preserving the source, clock, counters and
+all search dispositions. It neither closes the scientific frontier nor qualifies
+public delivery. Continue promotion, schema3 publication and exact public-entry
+hardware qualification within the original hard deadline. A diagnostic STOP
+cannot substitute for the explicit successful final source qualification.
+
 End the campaign with a read-only task built from the current campaign tip:
 
 ```yaml
