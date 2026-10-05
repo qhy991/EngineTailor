@@ -27,7 +27,7 @@ from orchestrate.task_contract import (
     verify_compiled_contract,
 )
 
-from . import broker, commit_pin, ecosystem, events, gpu, iteration, lifecycle
+from . import broker, commit_pin, ecosystem, events, gpu, iteration, lifecycle, task_budget
 from . import state as _state
 from .collect import parse_front_matter
 
@@ -439,6 +439,8 @@ def validate_task_contract(st, task_path: Path) -> dict[str, Any]:
     fm["_change_class"] = str(policy.get("change_class", ""))
     fm["_integration_policy"] = str(policy.get("integration_policy", ""))
     fm["_source_change_paths"] = list(policy.get("source_change_paths", []))
+    if "worker_wall_minutes" in policy:
+        fm["_worker_wall_minutes"] = policy["worker_wall_minutes"]
     try:
         lifecycle.bind_task_target(st, fm)
     except lifecycle.LifecycleError as exc:
@@ -471,6 +473,14 @@ def _prepare_dispatch_plan(
         st, [task_front_matter["direction_id"]]
     )
     trusted_task_bytes = composed.read_bytes()
+    try:
+        worker_budget = task_budget.plan(
+            st, task_front_matter.get("_worker_wall_minutes"),
+            change_class=task_front_matter.get("_change_class", ""),
+            source_sha256=hashlib.sha256(trusted_task_bytes).hexdigest(),
+        )
+    except ValueError as exc:
+        raise RuntimeError(f"worker budget preflight failed: {exc}") from exc
 
     try:
         dispatch_base_ref = lifecycle.dispatch_ref(st, repo=REPO)
@@ -504,6 +514,9 @@ def _prepare_dispatch_plan(
     wt = worktree_path(slug)
 
     env = dict(os.environ)
+    env.pop("ENGINETAILOR_TASK_DEADLINE_UTC", None)
+    if worker_budget is not None:
+        env["ENGINETAILOR_TASK_DEADLINE_UTC"] = worker_budget["deadline_utc"]
     env["CUDA_VISIBLE_DEVICES"] = "-1" if broker_mode else visible_devices
     # This is the physical lease authority, while CUDA_VISIBLE_DEVICES also
     # remaps those devices inside the worker process.  Gates that enforce a
@@ -614,6 +627,7 @@ def _prepare_dispatch_plan(
         "base_commit": dispatch_base,
         "verify_env": verify_env,
         "task_record": {
+            **({"worker_budget": worker_budget} if worker_budget is not None else {}),
             "worker": worker,
             "model": model,
             "effort": effort,

@@ -72,6 +72,25 @@ class TaskContractTests(unittest.TestCase):
         task = tasks / "sample.md"
         return root, task
 
+    def test_optional_worker_budget_preserves_old_contract_shape(self):
+        with tempfile.TemporaryDirectory() as td:
+            root, task = self._repo(Path(td))
+            task.write_text(V2_TASK)
+            old = compile_task_contract(task, strict=True, repo_root=root)
+            self.assertNotIn("worker_wall_minutes", old["policy"])
+            task.write_text(V2_TASK.replace("budget_limit:", "worker_wall_minutes: 180\nbudget_limit:"))
+            new = compile_task_contract(task, strict=True, repo_root=root)
+            self.assertEqual(new["policy"]["worker_wall_minutes"], 180)
+            self.assertEqual(old["benchmark"], new["benchmark"])
+            self.assertEqual(old["acceptance"], new["acceptance"])
+            for raw in ("0", "-1", "180.0", "true", "inf", "nan", ""):
+                task.write_text(V2_TASK.replace("budget_limit:", f"worker_wall_minutes: {raw}\nbudget_limit:"))
+                with self.subTest(raw=raw), self.assertRaises(TaskContractError):
+                    compile_task_contract(task, strict=True, repo_root=root)
+            task.write_text(V1_TASK.replace("budget_limit:", "worker_wall_minutes: 180\nbudget_limit:"))
+            with self.assertRaises(TaskContractError):
+                compile_task_contract(task, strict=True, repo_root=root)
+
     def test_v1_compiles_exact_benchmark_and_gate(self):
         with tempfile.TemporaryDirectory() as td:
             root, task = self._repo(Path(td))

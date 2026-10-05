@@ -43,7 +43,7 @@ from . import (
     notify,
     worker_handoff,
 )
-from . import broker, state as _state
+from . import broker, task_budget, state as _state
 
 REPO = _state.REPO
 VERIFY = REPO / "orchestrate" / "verify.sh"
@@ -577,10 +577,33 @@ def _tick_locked(name: str, do_verify: bool = True, do_merge: bool = True) -> li
         _check_stop_rules(name, emitted)
         return emitted
 
-    worker_timeout_h = float(st.budget.get("worker_timeout_hours", 8))
-
     for slug in list(st.running_tasks()):
         task = st.tasks[slug]
+        worker_timeout_h = float(st.budget.get("worker_timeout_hours", 8))
+        bounded, budget_error = task_budget.verify(st, task)
+        if budget_error:
+            _fail_provenance(name, st, slug, task,
+                             f"worker budget integrity failed: {budget_error}", emitted)
+            continue
+        if bounded is not None:
+            worker_timeout_h = bounded["wall_minutes"] / 60
+            if (time.time() >= task_budget.parse_utc(bounded["deadline_utc"]).timestamp()
+                    and not task.get("worker_stopped_utc")):
+                stopped, stop_error = _stop_finished_worker_session(task)
+                if not stopped:
+                    _fail_provenance(name, st, slug, task,
+                        f"worker deadline expired; shutdown unconfirmed: {stop_error}",
+                        emitted, finish_worker=False)
+                    continue
+                task["status"] = "failed"
+                _finish_worker(st, task)
+                _state.save(st)
+                ev = events.make_event(type="worker_timeout", slug=slug, verdict="FAIL",
+                    summary=f"dispatch-pinned worker deadline {bounded['deadline_utc']} exceeded before supervisor-confirmed handoff")
+                events.append(name, ev)
+                notify.notify_event(name, ev)
+                emitted.append(ev)
+                continue
         wt = Path(task["worktree"])
         result = wt / "RESULT.md"
 

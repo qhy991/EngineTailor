@@ -268,6 +268,12 @@ elif [ -n "$GPU_VISIBLE" ]; then
 fi
 GOAL_TEXT="Complete TASK.md for slug ${SLUG} on this box. ${GOAL_ENV_PROMPT}. Follow TASK.md model, hardware, workload, gate, and metric targets exactly. You choose optimization levers, but follow the five-step decision protocol in the directive (memory -> evidence -> hypothesis -> try -> judge). Accept only the TASK's configured GATE PASS; never stall after a green gate — write RESULT.md, commit, print TASK-DONE ${SLUG}. Commit worker-owned code only; keep RESULT.md and runs/** uncommitted, pass worker_handoff, then print TASK-DONE ${SLUG}."
 
+if [ -n "${ENGINETAILOR_TASK_DEADLINE_UTC:-}" ]; then
+  WORKER_CLOCK=" Dispatch-pinned worker deadline: ${ENGINETAILOR_TASK_DEADLINE_UTC}. This includes setup, lock waits, complete collection and supervisor-observed handoff; reserve report time and at least one supervisor poll. Never extend this clock or shorten the registered acceptance set."
+  DIRECTIVE+="$WORKER_CLOCK"
+  GOAL_TEXT+="$WORKER_CLOCK"
+fi
+
 printf '%s\n' "$DIRECTIVE" > "$WT/.worker-prompt.txt"
 printf '%s\n' "$GOAL_TEXT" > "$WT/.worker-goal.txt"
 
@@ -281,6 +287,7 @@ SESSION_ENV=(
   -e "HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-}"
   -e "TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-}"
   -e "ENGINETAILOR_PYTHON=${ENGINETAILOR_PYTHON:-$(command -v python3)}"
+  -e "ENGINETAILOR_TASK_DEADLINE_UTC=${ENGINETAILOR_TASK_DEADLINE_UTC:-}"
   -e "ENGINETAILOR_ACCELERATOR_LOCK=${ENGINETAILOR_ACCELERATOR_LOCK:-}"
   -e "ENGINETAILOR_SEMANTIC_REVIEW_REQUIRED=${ENGINETAILOR_SEMANTIC_REVIEW_REQUIRED:-0}"
   -e "ENGINETAILOR_SEMANTIC_BASELINE=${ENGINETAILOR_SEMANTIC_BASELINE:-}"

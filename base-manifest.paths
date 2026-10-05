@@ -107,6 +107,7 @@ orchestrate/campaign/notify.py
 orchestrate/campaign/promotion.py
 orchestrate/campaign/state.py
 orchestrate/campaign/supervisor.py
+orchestrate/campaign/task_budget.py
 orchestrate/campaign/target_publish.py
 orchestrate/campaign/target_qualify.py
 orchestrate/campaign/templates/AUDITOR.md
@@ -275,6 +276,7 @@ tests/test_campaign_notify.py
 tests/test_campaign_target_delivery.py
 tests/test_campaign_target_environment.py
 tests/test_campaign_target_lifecycle.py
+tests/test_campaign_task_budget.py
 tests/test_capture_experiment_env.py
 tests/test_checkpoint.py
 tests/test_direction_coverage.py

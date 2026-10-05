@@ -313,6 +313,17 @@ gates. Without that command lock, use `max_parallel_workers: 1`.
   `resume-replan --reason ... --evidence-path ...`.
 - `worker_timeout_hours` (default 8) — a worker with no `RESULT.md` past this →
   `worker_timeout` event, task failed.
+- New v2/v3 TASKs may explicitly declare `worker_wall_minutes: 180` (positive
+  integer) to replace that task's default timeout. Dispatch pins an absolute
+  clock, checks the complete duration fits the active campaign end and a
+  continuation's source cutoff for candidate tasks, and passes the deadline to
+  the worker Goal/directive/environment. The supervisor checks its immutable
+  compiled binding and must observe/stop the completed worker before expiry.
+  Include lock queues, setup, collection, report and at least one supervisor
+  poll; independent verification has the separately bounded campaign window.
+  Missing optional field preserves old contract bytes and timeout behavior.
+  This never edits an old/active contract, campaign clock, historical counter,
+  acceptance sample count or quality gate.
 - `auto_merge` — ON by default. When false, a green merge-eligible task stops
   in terminal `verified` state for an explicit `cli merge`.
 

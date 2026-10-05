@@ -558,6 +558,16 @@ def compile_task_contract(
         version=version,
     )
 
+    worker_wall_minutes = None
+    if "worker_wall_minutes" in front_matter:
+        raw_minutes = front_matter["worker_wall_minutes"].strip()
+        if version < 2 or not re.fullmatch(r"[1-9][0-9]*", raw_minutes):
+            raise TaskContractError("worker_wall_minutes requires v2+ and a positive integer")
+        try:
+            worker_wall_minutes = int(raw_minutes)
+        except ValueError as exc:
+            raise TaskContractError("invalid worker_wall_minutes integer") from exc
+
     module, precision, fp8_attr, gate_capability = _resolve_gate(
         front_matter,
         text,
@@ -982,6 +992,8 @@ def compile_task_contract(
     }
     if quantization_contract is not None:
         contract["quantization"] = quantization_contract
+    if worker_wall_minutes is not None:
+        contract["policy"]["worker_wall_minutes"] = worker_wall_minutes
     if optimization_intake_contract is not None:
         contract["optimization_intake"] = optimization_intake_contract
     if lifecycle_contract is not None:
