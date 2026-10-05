@@ -214,10 +214,16 @@ def final_reserve(prepared):
     archive = repo / "runs/new-final"
     archive.mkdir(parents=True)
     head = current.integration_head
-    (archive / "RESULT.md").write_text(f"---\nslug: new-final\nverdict: STOP\ngate: PASS\ncandidate_commit: {head}\nsuccessful_source_qualification: true\n---\nFresh exact-tip qualification.\nTASK-DONE new-final\n")
+    (archive / "RESULT.md").write_text(f"---\nslug: new-final\nverdict: STOP\ngate: PASS\ndefault_on: false\ncandidate_commit: {head}\nsuccessful_source_qualification: true\n---\nFresh exact-tip qualification.\nTASK-DONE new-final\n")
     (archive / "META.md").write_text(f"- base:        {head}\n- head:        {head}\n")
     (archive / "diff.patch").write_text("")
-    current.tasks["new-final"]["result"] = collect.collect(archive / "RESULT.md")
+    # supervisor.tick persists only these compact fields, not collect's full
+    # front_matter object (see supervisor.py's collecting transition).
+    summary = collect.collect(archive / "RESULT.md")
+    current.tasks["new-final"]["result"] = {
+        "verdict": summary["verdict"], "gate": summary["gate"],
+        "collected_utc": state.utcnow(), "candidate_commit": head,
+    }
     current.directions["unresolved"] = {"status": "todo", "reason": "measurement missing"}
     evidence = repo / "campaigns/old/closeout.md"
     evidence.write_text("Exact source qualified; scientific directions remain unresolved.\n")
@@ -250,7 +256,7 @@ def test_source_finalize_dry_run_then_stop_preserves_search_and_clock(final_rese
     assert result["directions_unresolved"] and not result["public_delivery_qualified"]
 
 
-@pytest.mark.parametrize("bad", ["early", "expired", "active", "unarchived", "old-tip", "red", "diagnostic", "archive-marker", "archive-source", "archive-delta", "dirty-evidence", "dirty-tool", "clock"])
+@pytest.mark.parametrize("bad", ["early", "expired", "active", "unarchived", "old-tip", "red", "diagnostic", "archive-marker", "archive-verdict", "archive-gate", "archive-default", "archive-candidate", "archive-slug", "archive-final-line", "compact-candidate", "compact-verdict", "archive-source", "archive-delta", "dirty-evidence", "dirty-tool", "clock"])
 def test_source_finalize_refuses_invalid_reserve_without_mutation(final_reserve, bad):
     repo, current, now = final_reserve
     evidence = ["campaigns/old/closeout.md"]
@@ -267,11 +273,29 @@ def test_source_finalize_refuses_invalid_reserve_without_mutation(final_reserve,
     elif bad == "red":
         current.tasks["new-final"]["verify"]["green"] = False
     elif bad == "diagnostic":
-        current.tasks["new-final"]["result"]["front_matter"]["successful_source_qualification"] = "false"
+        report = repo / "runs/new-final/RESULT.md"
+        report.write_text(report.read_text().replace("successful_source_qualification: true", "successful_source_qualification: false"))
+        commit(repo, "diagnostic is not final source qualification")
     elif bad == "archive-marker":
         report = repo / "runs/new-final/RESULT.md"
         report.write_text(report.read_text().replace("successful_source_qualification: true", "successful_source_qualification: false"))
-        commit(repo, "archive marker disagrees with collected result")
+        # Dirty archive bytes are not an authority even if compact state is green.
+    elif bad in {"archive-verdict", "archive-gate", "archive-default", "archive-candidate", "archive-slug", "archive-final-line"}:
+        report = repo / "runs/new-final/RESULT.md"
+        old, new = {
+            "archive-verdict": ("verdict: STOP", "verdict: FAIL"),
+            "archive-gate": ("gate: PASS", "gate: FAIL"),
+            "archive-default": ("default_on: false", "default_on: true"),
+            "archive-candidate": (f"candidate_commit: {current.integration_head}", "candidate_commit: " + "0" * 40),
+            "archive-slug": ("slug: new-final", "slug: different"),
+            "archive-final-line": ("TASK-DONE new-final", "TASK-DONE different"),
+        }[bad]
+        report.write_text(report.read_text().replace(old, new))
+        commit(repo, "archived qualification disagrees with compact verified task")
+    elif bad == "compact-candidate":
+        current.tasks["new-final"]["result"]["candidate_commit"] = "0" * 40
+    elif bad == "compact-verdict":
+        current.tasks["new-final"]["result"]["verdict"] = "FAIL"
     elif bad == "archive-source":
         (repo / "runs/new-final/META.md").write_text("wrong source\n")
         commit(repo, "archive source binding changed")

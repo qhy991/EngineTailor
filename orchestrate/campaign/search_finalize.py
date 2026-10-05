@@ -36,14 +36,27 @@ def validate(st, qualification_slug, evidence_paths, *, repo, now=None):
         raise SearchFinalizeError("every task must be durably archived before source finalization")
     head = promotion._integration_head(st, repo)
     task = promotion._qualification_task(st, qualification_slug, head)
-    front_matter = task.get("result", {}).get("front_matter", {})
-    if collect._to_bool(front_matter.get("successful_source_qualification", "")) is not True:
-        raise SearchFinalizeError("task must explicitly record successful final source qualification")
     archive = continuation._path(f"runs/{qualification_slug}")
     archived_result = continuation._committed(repo, "main", archive + "/RESULT.md")
-    archived_fm = collect.parse_front_matter(archived_result.decode())
-    if archived_fm != front_matter or archived_fm.get("slug") != qualification_slug or archived_fm.get("candidate_commit") != head:
-        raise SearchFinalizeError("committed qualification report does not bind collected result and exact tip")
+    report_path = repo / archive / "RESULT.md"
+    if report_path.is_symlink() or report_path.read_bytes() != archived_result:
+        raise SearchFinalizeError("qualification report must be committed unchanged on main")
+    # supervisor persists a compact result, not collect's front_matter object.
+    # The immutable main archive owns the explicit qualification marker; bind
+    # its parsed result back to all compact result fields and verified exact tip.
+    report = collect.collect(report_path)
+    front_matter = report["front_matter"]
+    if collect._to_bool(front_matter.get("successful_source_qualification", "")) is not True:
+        raise SearchFinalizeError("task must explicitly record successful final source qualification")
+    compact = task["result"]
+    if (front_matter.get("slug") != qualification_slug
+            or front_matter.get("candidate_commit") != head
+            or compact.get("candidate_commit") != head
+            or report["gate"] != compact.get("gate") or report["gate"] != "PASS"
+            or report["verdict"] != compact.get("verdict") or report["verdict"] != "STOP"
+            or report["default_on"] is not False
+            or report["task_done_slug"] != qualification_slug):
+        raise SearchFinalizeError("committed qualification report does not bind compact result, final marker and exact tip")
     meta = continuation._committed(repo, "main", archive + "/META.md")
     if f"- base:        {head}" not in meta.decode() or f"- head:        {head}" not in meta.decode():
         raise SearchFinalizeError("committed qualification archive does not bind exact source")
