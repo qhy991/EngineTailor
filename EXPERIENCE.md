@@ -116,3 +116,5 @@ campaigns/minicpm5-m4-agent-18h/measurement-review. Original deadline unchanged.
 - 2026-10-05T21:53:15Z campaign-merge **minicpm-prefill-runtime-normalizer** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1532.5894802767118->1540.0734431590718 — STOP; quality 430/433 and 16 identical originals; all 1344 full KV arrays equal; ordinary A/B/B release 8 active/0 cached; complete worker40 ratio 1.00488321431
 
 - 2026-10-05T22:27:47Z campaign-merge **minicpm-cb-direct-interpreter-diagnostic** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1531.2092543467386->1531.2092543467386 — Archive-only resource STOP; unchanged-source quality/control/all16 answer reviews/80-row primary/full nativeEOS pass, but the sole direct-app observer probe cra
+
+- 2026-10-05T23:43:31Z campaign-merge **minicpm-prefill-block-runtime-factor** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1585.8848005154468->1577.3737602255492 — STOP; gate430/433 and16 identical originals; all1344 fullKV arrays equal; public A/B/B release8active/0cached; complete worker40 ratio0.994633254391,upper95%1.0
