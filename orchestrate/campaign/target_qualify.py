@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import datetime as dt
 import json
 import os
 from pathlib import Path
@@ -48,9 +49,23 @@ def semantic_review(reference, candidate, review=None):
     return {"status": "PASS", "pairs_sha256": binding, "pairs": pairs, "review": review}
 
 
-def qualify(name, *, repo, snapshot, timeout=1800, review_path=None):
+def qualify(name, *, repo, snapshot, timeout=1800, review_path=None, deadline=None):
     if timeout < 1:
         raise PublishError("qualification timeout must be positive")
+    end = None
+    if deadline is not None:
+        try:
+            end = dt.datetime.fromisoformat(str(deadline).replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise PublishError("qualification deadline must be an absolute timestamp") from exc
+        if end.tzinfo is None:
+            raise PublishError("qualification deadline must include a timezone")
+
+    def remaining():
+        return (end - dt.datetime.now(dt.timezone.utc)).total_seconds() if end else float("inf")
+
+    if remaining() <= 15:
+        raise PublishError("qualification deadline lacks command and cleanup time")
     with state.campaign_lock(name):
         campaign = state.load(name)
         promotion = campaign.promotion
@@ -82,6 +97,8 @@ def qualify(name, *, repo, snapshot, timeout=1800, review_path=None):
                    "source_commit": spec["source_commit"], "delivery_source_commit": spec["delivery_source_commit"],
                    "reference_receipt_sha256": digest(receipt_path), "created_at": state.utcnow(),
                    "commands": {}, "artifacts": {}}
+        if end:
+            receipt["deadline_utc"] = end.astimezone(dt.timezone.utc).isoformat()
         try:
             with tempfile.TemporaryDirectory(prefix="enginetailor-delivery-check-") as tmp:
                 checkout = Path(tmp) / "target"
@@ -89,21 +106,31 @@ def qualify(name, *, repo, snapshot, timeout=1800, review_path=None):
                     raise PublishError("cannot create exact target qualification checkout")
                 try:
                     def run(action, extra=()):
+                        # Leave the existing termination grace inside the absolute
+                        # deadline. No new command starts in that cleanup reserve.
+                        command_timeout = min(timeout, remaining() - 15)
+                        if command_timeout <= 0:
+                            raise PublishError("qualification deadline lacks command and cleanup time")
                         argv = [sys.executable, "run.py", action, "--snapshot", str(snapshot), *map(str, extra)]
                         with (output / f"{action}.log").open("w") as log:
                             process = subprocess.Popen(argv, cwd=checkout, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+                            receipt["commands"][action] = {"argv": argv, "pid":process.pid,
+                                "started_at":state.utcnow(), "effective_timeout_seconds":command_timeout,
+                                "returncode":None}
                             try:
-                                code = process.wait(timeout=timeout)
+                                code = process.wait(timeout=command_timeout)
                             except subprocess.TimeoutExpired:
                                 os.killpg(process.pid, signal.SIGTERM)
                                 try:
-                                    process.wait(timeout=15)
+                                    process.wait(timeout=min(15,max(0,remaining())))
                                 except subprocess.TimeoutExpired:
                                     os.killpg(process.pid, signal.SIGKILL)
                                     process.wait()
+                                receipt["commands"][action].update(returncode=process.returncode,
+                                    timed_out=True, finished_at=state.utcnow())
                                 raise
                         text = (output / f"{action}.log").read_text()
-                        receipt["commands"][action] = {"argv": argv, "returncode": code}
+                        receipt["commands"][action].update(returncode=code,finished_at=state.utcnow())
                         if code:
                             raise PublishError(f"target {action} failed; see {output / (action + '.log')}")
                         if action in delivery["validators"] and not any(line.startswith(delivery["validators"][action]) for line in text.splitlines()):
@@ -129,6 +156,8 @@ def qualify(name, *, repo, snapshot, timeout=1800, review_path=None):
                     _git(repo, "worktree", "remove", "--force", str(checkout))
             if _git(repo, "rev-parse", campaign.target_branch).stdout.strip() != commit:
                 raise PublishError("target branch moved during qualification")
+            if remaining() <= 0:
+                raise PublishError("qualification deadline expired before completion")
             receipt["status"] = "PASS"
         finally:
             receipt["finished_at"] = state.utcnow()

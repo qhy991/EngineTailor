@@ -487,7 +487,7 @@ def cmd_qualify_target(args) -> int:
     import subprocess
     try:
         qualify(args.name, repo=REPO, snapshot=Path(args.snapshot).expanduser().resolve(),
-                timeout=args.timeout, review_path=args.semantic_review)
+                timeout=args.timeout, review_path=args.semantic_review, deadline=args.deadline)
     except (_target_publish.PublishError, OSError, ValueError, subprocess.SubprocessError) as exc:
         print(f"target qualification error: {exc}", file=sys.stderr)
         return 1
@@ -1205,6 +1205,7 @@ def build_parser() -> argparse.ArgumentParser:
     pqt.add_argument("--name", required=True)
     pqt.add_argument("--snapshot", required=True)
     pqt.add_argument("--timeout", type=int, default=1800, help="per-command wall timeout in seconds")
+    pqt.add_argument("--deadline", help="absolute timestamp with timezone; bounds all commands and cleanup")
     pqt.add_argument("--semantic-review", help="agent review bound to changed inference answer pairs")
     pqt.set_defaults(func=cmd_qualify_target)
 

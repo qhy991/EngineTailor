@@ -60,6 +60,11 @@ adapter extension, not fabricated text prompts.
    environment checks, numerical gate, negative control, benchmark and all real
    questions. It preserves logs, outputs, hashes and a receipt on main. No test
    may silently import a model from the full main checkout.
+   `--timeout` bounds each command. A fixed campaign window also supplies
+   `--deadline <absolute timestamp with timezone>` to bound the complete
+   qualification, including termination cleanup. It reserves15seconds before
+   that deadline, refuses new commands in the reserve, retains failed receipts
+   on timeout and cannot register an expired qualification.
    Targets with native accelerators declare a CPU-only `prepare` command. Run
    the public `run.py prepare` before acquiring device leases; all required
    source-bound artifacts must be available before `check` or inference.

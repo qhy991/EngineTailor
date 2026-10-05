@@ -1,5 +1,6 @@
 """Publication and execution contracts without a device or live agent."""
 import hashlib
+import datetime as dt
 import json
 from pathlib import Path
 import shutil
@@ -83,12 +84,14 @@ else:
     return repo, path, spec
 
 
-def test_publication_then_real_interface_qualification_registers_exact_commit(delivery):
+@pytest.mark.parametrize("bounded", [False, True])
+def test_publication_then_real_interface_qualification_registers_exact_commit(delivery, bounded):
     repo, path, spec = delivery
     result = pub.publish("demo", repo=repo, spec_path=path)
     commit = result["target_commit"]
     before = git(repo,"rev-parse","target/demo")
-    note = qual.qualify("demo",repo=repo,snapshot=repo/"weights",timeout=30)
+    deadline=(dt.datetime.now(dt.timezone.utc)+dt.timedelta(seconds=60)).isoformat() if bounded else None
+    note = qual.qualify("demo",repo=repo,snapshot=repo/"weights",timeout=30,deadline=deadline)
     assert note["target_commit"] == before == git(repo,"rev-parse","target/demo")
     assert note["status"] == "hardware_qualified"
     assert state.load("demo").promotion["publication_status"] == "hardware_qualified"
@@ -98,6 +101,51 @@ def test_publication_then_real_interface_qualification_registers_exact_commit(de
     receipt = json.loads((repo/note["receipt"]).read_text())
     assert set(receipt["commands"]) == {"verify-source","check","gate","control","bench","infer"}
     assert all(row["returncode"]==0 for row in receipt["commands"].values())
+    assert ("deadline_utc" in receipt) is bounded
+
+
+@pytest.mark.parametrize("deadline", ["yesterday", "2026-10-05T20:00:00", "2000-01-01T00:00:00Z"])
+def test_invalid_or_expired_qualification_deadline_preserves_state_refs_and_evidence(delivery, deadline):
+    repo,path,spec=delivery
+    pub.publish("demo",repo=repo,spec_path=path)
+    before=state.state_path("demo").read_bytes()
+    refs=git(repo,"show-ref")
+    with pytest.raises(pub.PublishError,match="deadline"):
+        qual.qualify("demo",repo=repo,snapshot=repo/"weights",deadline=deadline)
+    assert state.state_path("demo").read_bytes()==before and git(repo,"show-ref")==refs
+    assert not (repo/"campaigns/demo/delivery-qualification").exists()
+
+
+def test_qualification_absolute_deadline_clips_command_and_keeps_failed_receipt(delivery):
+    repo,path,spec=delivery
+    adapter=repo/"orchestrate/fake.py"
+    # This is an actual public entry under lock_run, not a mocked Popen: the
+    # sleeping CPU adapter represents an unfinished bounded hardware command.
+    adapter.write_text(adapter.read_text().replace("action=sys.argv[1]",
+        "action=sys.argv[1]\nif action=='check':\n    import time\n    time.sleep(60)"))
+    git(repo,"add","orchestrate/fake.py");git(repo,"commit","-qm","bounded fake command")
+    st=state.load("demo");st.promotion["main_commit"]=git(repo,"rev-parse","HEAD");state.save(st)
+    pub.publish("demo",repo=repo,spec_path=path)
+    deadline=dt.datetime.now(dt.timezone.utc)+dt.timedelta(seconds=17)
+    with pytest.raises(subprocess.TimeoutExpired):
+        qual.qualify("demo",repo=repo,snapshot=repo/"weights",timeout=60,deadline=deadline.isoformat())
+    st=state.load("demo")
+    assert st.promotion["publication_status"]=="published_pending_hardware_requalification"
+    receipt_path=next((repo/"campaigns/demo/delivery-qualification").glob("*/receipt.json"))
+    receipt=json.loads(receipt_path.read_text())
+    assert receipt["status"]=="failed" and set(receipt["commands"])=={"verify-source","check"}
+    assert receipt["commands"]["check"]["timed_out"] and receipt["commands"]["check"]["effective_timeout_seconds"]<2
+    assert dt.datetime.fromisoformat(receipt["finished_at"])<=deadline
+    assert not _device_lock_held(Path(spec["delivery"]["resource"]["lock"]))
+
+
+def _device_lock_held(path):
+    import fcntl
+    with path.open("a") as stream:
+        try:fcntl.flock(stream,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BlockingIOError:return True
+        fcntl.flock(stream,fcntl.LOCK_UN)
+        return False
     pub.publish("demo", repo=repo, spec_path=path)
     assert state.load("demo").promotion["publication_status"] == "published_pending_hardware_requalification"
     assert "hardware_qualification" not in state.load("demo").promotion
