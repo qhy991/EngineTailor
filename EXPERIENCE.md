@@ -84,3 +84,5 @@ campaigns/minicpm5-m4-agent-18h/measurement-review. Original deadline unchanged.
 - 2026-10-05T01:44:45Z campaign-merge **minicpm-final-profile** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1628.6711872459268->1628.6711872459268 — Read-only STOP with green gate/control and sixteen reviewed frozen-original pairs, one complete eighty-row absolute benchmark, full EOS wall and source-bound pr
 
 - 2026-10-05T02:06:24Z campaign-merge **minicpm-final-qualification** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1669.7617328045426->1669.7617328045426 — Successful read-only worker qualification at frozen1603e11f with green gate/control, sixteen complete reviewed pairs, eighty primary samples and full EOS wall; 
+
+- 2026-10-05T06:30:19Z campaign-merge **minicpm-continuation-seed-decode-attribution** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1620.38752010462->1620.38752010462 — Read-only migrated-seed qualification PASS with all16 reviewed answers,80 primary samples and complete EOS wall; no optimization or source change.
