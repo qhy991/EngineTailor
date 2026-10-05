@@ -1,5 +1,13 @@
 # EngineTailor experience ledger
 
+2026-10-05 minicpm-selected-projection-screen STOP/GREEN/archive: unchanged1603
+absolute1573.695252ms; all16 meanings pass. Prototype432/433/all1344 finalKV
+comparisons exact but only4/20 fixed arms, ratio/CI/nomination null.2.113GB
+duplicate packed weights and local B-function reference survive engine close;
+no timing cause or optimization gain established. Replan separate single-storage
+row-view lifetime/fresh-process diagnostic; never redraw/pool archived partials.
+See campaigns/minicpm5-m4-agent-18h/measurement-review/SCREEN-REVIEW.md.
+
 This ledger records new experiments against the canonical source. Previous
 experiment records are preserved under the [archive policy](docs/ARCHIVE.md).
 Consult [recipes](recipes/INDEX.md) before proposing a repeated mechanism.
