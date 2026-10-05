@@ -128,6 +128,39 @@ class CampaignGoalLivenessTests(unittest.TestCase):
         )
         self.assertIn('SELECTED_CONDA_ENV="${CONDA_ENV:-sglang}"', text)
 
+    def test_deadline_worker_goal_stays_short_and_directive_keeps_clock(self):
+        text = (REPO / "orchestrate/spawn.sh").read_text()
+        start = text.index('if [ -n "${ENGINETAILOR_TASK_DEADLINE_UTC:-}" ]; then')
+        end = text.index('\nfi', start) + len('\nfi')
+        clock_block = text[start:end]
+        script = '''
+SLUG=minicpm-prefill-last-position-head
+GOAL_TEXT=historical-goal
+DIRECTIVE=full-target-contract
+'''
+        for deadline in ("", "2026-10-05T10:33:40Z"):
+            with self.subTest(deadline=deadline):
+                check = subprocess.run(
+                    ["bash", "-c", script + clock_block
+                     + '\nprintf "%s\\n%s\\n" "$GOAL_TEXT" "$DIRECTIVE"'],
+                    env={"ENGINETAILOR_TASK_DEADLINE_UTC": deadline},
+                    capture_output=True, text=True, check=True,
+                )
+                goal, directive = check.stdout.splitlines()
+                if deadline:
+                    self.assertLess(len("/goal " + goal), 512)
+                    self.assertIn("TASK.md", goal)
+                    self.assertIn("worker_handoff", goal)
+                    self.assertIn(deadline, goal)
+                    self.assertIn("complete acceptance sets", goal)
+                    self.assertTrue(directive.startswith("full-target-contract"))
+                    self.assertIn(deadline, directive)
+                    self.assertIn("supervisor-observed handoff", directive)
+                    self.assertIn("Never extend this clock", directive)
+                else:
+                    self.assertEqual(goal, "historical-goal")
+                    self.assertEqual(directive, "full-target-contract")
+
     def test_campaign_loop_honors_explicit_venv(self):
         loop = (REPO / "orchestrate/campaign/loop.sh").read_text()
         loop_start = (REPO / "orchestrate/campaign/loop_start.sh").read_text()

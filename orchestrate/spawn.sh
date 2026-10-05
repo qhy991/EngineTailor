@@ -271,7 +271,10 @@ GOAL_TEXT="Complete TASK.md for slug ${SLUG} on this box. ${GOAL_ENV_PROMPT}. Fo
 if [ -n "${ENGINETAILOR_TASK_DEADLINE_UTC:-}" ]; then
   WORKER_CLOCK=" Dispatch-pinned worker deadline: ${ENGINETAILOR_TASK_DEADLINE_UTC}. This includes setup, lock waits, complete collection and supervisor-observed handoff; reserve report time and at least one supervisor poll. Never extend this clock or shorten the registered acceptance set."
   DIRECTIVE+="$WORKER_CLOCK"
-  GOAL_TEXT+="$WORKER_CLOCK"
+  # Long slash commands can become a paste chip and reach Codex as ordinary
+  # prompt text. Keep this new-clock Goal compact; TASK and DIRECTIVE retain
+  # the complete target, environment, evidence and timing requirements.
+  GOAL_TEXT="Complete TASK.md for slug ${SLUG}, verified by its exact registered quality/performance evidence and worker_handoff. Preserve its source, oracle, frozen answers, environment and complete acceptance sets. Commit worker-owned code only; leave RESULT.md and runs/** uncommitted. Finish TASK-DONE ${SLUG} before dispatch-pinned deadline ${ENGINETAILOR_TASK_DEADLINE_UTC}; reserve handoff time. Never extend the deadline."
 fi
 
 printf '%s\n' "$DIRECTIVE" > "$WT/.worker-prompt.txt"
