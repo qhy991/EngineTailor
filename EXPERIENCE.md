@@ -68,3 +68,13 @@ Consult [recipes](recipes/INDEX.md) before proposing a repeated mechanism.
 - 2026-10-04T23:28:07Z manager-review **minicpm-native-consumer-profile** [STOP/archive only] — Complete16-pair manager meaning review PASS,14 identical/two equivalent; independently432/433 EN262/ZH170/control0. CPU audits validate all9 unchanged1603e11f bytes, full outputs/fresh corpus receipts,80 primary raw records/1592.106639ms absolute and84 consumer scopes/252 samples. Prefill module probes reach all42 layers; selected compiled decode bypasses them. EagerM1 decomposition cannot supply compiled removable share despite matching two top1s. [Review and limitations](campaigns/minicpm5-m4-agent-18h/measurement-review/NATIVE-CONSUMER-REVIEW.md). Remaining projection/residual/attention coverage unresolved; distinct same-schedule gate/up headroom screen follows, not source admission or saturation.
 
 - 2026-10-04T23:57:33Z campaign-merge **minicpm-selected-projection-screen** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1573.6952517717464->1573.6952517717464 — Incomplete non-admitting headroom screen; preserve all partial data and unchanged1603e11f, no source adoption or gain claim.
+# 2026-10-05 MiniCPM5/M4 single-storage screen closeout
+
+minicpm-one-storage-projection-screen: unchanged1603e11f,read-only worker STOP,
+independent archive pending.17/20fresh-process arms/272measuredrows;source/433
+teachersteps/1344full-capacityhashes/single-storage filters pass. No CI/nomination,
+repeats5missing after lock queue,full-wall23.697secondslate. ROOT reads14identical/
+2equivalent complete original pairs. Four descriptivequartets favor unchangedA,
+but incomplete data cannot admit/reject a full timing protocol or prove hardware
+impossibility. No source/gain; evidence ONE-STORAGE-REVIEW.md/RAW-AUDIT.json under
+campaigns/minicpm5-m4-agent-18h/measurement-review. Original deadline unchanged.
