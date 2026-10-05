@@ -88,3 +88,5 @@ campaigns/minicpm5-m4-agent-18h/measurement-review. Original deadline unchanged.
 - 2026-10-05T06:30:19Z campaign-merge **minicpm-continuation-seed-decode-attribution** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1620.38752010462->1620.38752010462 — Read-only migrated-seed qualification PASS with all16 reviewed answers,80 primary samples and complete EOS wall; no optimization or source change.
 
 - 2026-10-05T07:03:14Z campaign-merge **minicpm-mlx-core-version-screen** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1620.38752010462->1637.5439695660339 — Completed read-only core-only version screen with green worker quality,16 identical canonical full outputs,80 primary samples and full EOS/profile diagnostics; 
+
+- 2026-10-05T10:14:12Z campaign-merge **minicpm-prefill-last-position-head** [WIN] gate=PASS equal_category_geomean_request_latency_ms 1976.221445885919->1615.8932656963043 — Complete worker40-arm set passes the fixed stability and case rule with 18.233188 percent geometric latency gain; independent manager confirmation remains requi
