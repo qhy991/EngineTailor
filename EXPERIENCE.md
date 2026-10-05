@@ -104,3 +104,5 @@ campaigns/minicpm5-m4-agent-18h/measurement-review. Original deadline unchanged.
 - 2026-10-05T17:24:59Z campaign-merge **minicpm-packed-residual-ownership** [ENABLE] gate=PASS equal_category_geomean_request_latency_ms 1593.658160821232->1581.002280969396 — Single packed BF16 residual/norm buffer passes public release and exact quality; full worker40-arm ratio 0.992058598159, upper95 0.998876441538; recommend admis
 
 - 2026-10-05T18:20:07Z campaign-merge **minicpm-physical-decode-attribution** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1563.7333471804213->1563.7333471804213 — Read-only archive-only STOP; registered quality, all16 frozen-answer reviews,80-row primary and full nativeEOS wall pass; public query exposes timestamps only a
+
+- 2026-10-05T19:46:24Z campaign-merge **minicpm-lm-nested-stack-screen** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1538.900691741832->1538.900691741832 — Complete read-only nested software screen; all64 full answer pairs are identical, all320 primary/auxiliary rows and256 Latin rows retained, accepted source and 
