@@ -78,3 +78,5 @@ repeats5missing after lock queue,full-wall23.697secondslate. ROOT reads14identic
 but incomplete data cannot admit/reject a full timing protocol or prove hardware
 impossibility. No source/gain; evidence ONE-STORAGE-REVIEW.md/RAW-AUDIT.json under
 campaigns/minicpm5-m4-agent-18h/measurement-review. Original deadline unchanged.
+
+- 2026-10-05T01:14:18Z campaign-merge **minicpm-one-storage-projection-screen** [STOP] gate=PASS — Read-only STOP,17/20 screen arms, missing repeats5 benchmark and late full-wall completion; no source adoption or gain.
