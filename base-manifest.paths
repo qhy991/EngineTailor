@@ -107,9 +107,9 @@ orchestrate/campaign/notify.py
 orchestrate/campaign/promotion.py
 orchestrate/campaign/state.py
 orchestrate/campaign/supervisor.py
-orchestrate/campaign/task_budget.py
 orchestrate/campaign/target_publish.py
 orchestrate/campaign/target_qualify.py
+orchestrate/campaign/task_budget.py
 orchestrate/campaign/templates/AUDITOR.md
 orchestrate/campaign/templates/MANAGER.md
 orchestrate/campaign/templates/RESULT.schema.md
