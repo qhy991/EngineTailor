@@ -94,3 +94,5 @@ campaigns/minicpm5-m4-agent-18h/measurement-review. Original deadline unchanged.
 - 2026-10-05T10:56:35Z campaign-merge **minicpm-native-ordered-rmsnorm** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1621.9679806572626->1597.7998408251062 — Native norm reuse stopped at the task-authorized negative filter; accepted executable runtime retained with fresh final-commit gate/control, all sixteen answer 
 
 - 2026-10-05T11:38:46Z campaign-merge **minicpm-one-storage-qkv** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1587.5188493597507->1618.409757118119 — One-storage QKV stopped at the authorized negative filter; accepted arithmetic retained with exact-final-commit gate/control, sixteen complete semantic reviews 
+
+- 2026-10-05T12:33:33Z campaign-merge **minicpm-attention-live-key-view** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1576.685203976954->1585.0288430527098 — Task-authorized STOP at the fixed native attention view filter; accepted executable retained with final-commit numerical/control, sixteen complete answer review
