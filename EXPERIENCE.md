@@ -80,3 +80,5 @@ impossibility. No source/gain; evidence ONE-STORAGE-REVIEW.md/RAW-AUDIT.json und
 campaigns/minicpm5-m4-agent-18h/measurement-review. Original deadline unchanged.
 
 - 2026-10-05T01:14:18Z campaign-merge **minicpm-one-storage-projection-screen** [STOP] gate=PASS — Read-only STOP,17/20 screen arms, missing repeats5 benchmark and late full-wall completion; no source adoption or gain.
+
+- 2026-10-05T01:44:45Z campaign-merge **minicpm-final-profile** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1628.6711872459268->1628.6711872459268 — Read-only STOP with green gate/control and sixteen reviewed frozen-original pairs, one complete eighty-row absolute benchmark, full EOS wall and source-bound pr
