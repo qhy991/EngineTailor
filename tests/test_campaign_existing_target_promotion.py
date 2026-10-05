@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import subprocess
 from pathlib import Path
 from unittest import mock
@@ -250,3 +251,134 @@ def test_existing_target_preserves_main_owner_write_guards(existing_target, owne
     assert _git(repo, "rev-parse", "main") == before
     assert (repo / path).read_text() == content
     assert not (repo / "target_only.py").exists()
+
+
+@pytest.fixture
+def failed_base_promotion(existing_target):
+    """Real ordinary projection failure, then committed inventory classification."""
+    repo, campaign, head = existing_target
+    source = Path(__file__).resolve().parents[1]
+    for relative in ("scripts/make_base.sh", "orchestrate/campaign/promotion.py",
+                     "orchestrate/campaign/cli.py", "orchestrate/campaign/events.py"):
+        dest = repo / relative
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes((source / relative).read_bytes())
+    (repo / "review.md").write_text("CPU fixture inventory preparation\n")
+    (repo / "base-manifest.exclude").write_text("engine.py\nreview.md\ncampaigns/**\n")
+    (repo / "base-manifest.paths").touch()
+    _git(repo, "add", ".")
+    inventory = set(_git(repo, "ls-files").splitlines()) - {"engine.py", "review.md"}
+    inventory.add(".base-source.json")
+    (repo / "base-manifest.paths").write_text("\n".join(sorted(inventory)) + "\n")
+    _git(repo, "add", "base-manifest.paths")
+    _git(repo, "commit", "-qm", "reviewed minimal fixture projection")
+    campaign.status = "stopped_incomplete"
+    real_run = subprocess.run
+
+    def run_fixture(argv, **kwargs):
+        # This minimal Git fixture has no model/runtime package. Only its
+        # post-apply CPU import smoke is simulated; the base shell/Git are real.
+        if len(argv) == 3 and argv[1:] == ["-m", "enginetailor.smoke"]:
+            return subprocess.CompletedProcess(argv, 0, "fixture smoke\n", "")
+        return real_run(argv, **kwargs)
+
+    with mock.patch.object(state, "REPO", repo), mock.patch.object(state, "CAMPAIGNS_DIR", repo / "campaigns"), \
+         mock.patch.object(merge, "REPO", repo), \
+         mock.patch.object(promotion.subprocess, "run", side_effect=run_fixture):
+        state.save(campaign)
+        with pytest.raises(promotion.PromotionError, match="base refresh failed"):
+            promotion.promote(campaign.name, "final-check", repo=repo)
+        failed = state.load(campaign.name)
+        assert failed.promotion["status"] == "promoted_base_refresh_failed"
+        source_commit = failed.promotion["main_commit"]
+        assert _git(repo, "show", "main:engine.py") == "TARGET = 9"
+        # target_only.py is target runtime in this fixture, so classify it out
+        # after seeing the real inventory failure, without changing its bytes.
+        with (repo / "base-manifest.exclude").open("a") as stream:
+            stream.write("target_only.py\n")
+        (repo / "review.md").write_text("Post-promotion target_only.py exclusion reviewed; qualified source unchanged.\n")
+        _git(repo, "add", "base-manifest.exclude", "review.md")
+        _git(repo, "commit", "-qm", "classify actual promoted target path")
+        yield repo, failed, head, source_commit
+
+
+def test_failed_base_refresh_has_supported_source_preserving_recovery(failed_base_promotion):
+    repo, failed, head, promoted = failed_base_promotion
+    main = _git(repo, "rev-parse", "main")
+    before = state.load(failed.name).to_dict()
+    plan = promotion.recover_base(failed.name, ["review.md"], repo=repo, dry_run=True)
+    assert plan["base_refresh_called"] is False
+    assert state.load(failed.name).to_dict() == before
+    result = promotion.recover_base(failed.name, ["review.md"], repo=repo)
+    after = state.load(failed.name)
+    assert after.promotion["status"] == "promoted"
+    assert after.promotion["main_commit"] == promoted
+    assert after.promotion["integration_commit"] == head
+    assert after.promotion["publication_status"] == "pending"
+    assert after.status == "stopped_incomplete"
+    assert after.counters == failed.counters
+    assert after.wall_window() == failed.wall_window()
+    assert _git(repo, "rev-parse", "main") == main
+    assert result["prior_failed_promotion"] == failed.promotion
+    assert json.loads((repo / result["receipt"]).read_text())["public_hardware_qualification"] is False
+    receipt = lifecycle.verify_substrate(repo, after.promotion["base_commit"])
+    assert receipt["source_commit"] == main
+    assert _git(repo, "show", "main:target_only.py") == "SELECTED = True"
+    assert "target_only.py" not in _git(repo, "ls-tree", "-r", "--name-only", "base").splitlines()
+    assert not result["source_reapplied"]
+    event = json.loads((repo / "campaigns" / failed.name / "events.jsonl").read_text().splitlines()[-1])
+    assert event["type"] == "promotion_base_recovered"
+    with pytest.raises(promotion.PromotionError, match="promoted_base_refresh_failed"):
+        promotion.recover_base(failed.name, ["review.md"], repo=repo)
+
+
+@pytest.mark.parametrize("bad", ["live", "active", "unarchived", "red", "tip", "target", "source", "mode", "review", "staged", "tool"])
+def test_base_recovery_refuses_broken_authority_before_builder(failed_base_promotion, bad):
+    repo, campaign, _head, _promoted = failed_base_promotion
+    if bad == "live":
+        campaign.status = "running"
+    elif bad == "active":
+        campaign.tasks["other"] = {"status": "running", "merge": {"archived": True}}
+    elif bad == "unarchived":
+        campaign.tasks["final-check"]["merge"]["archived"] = False
+    elif bad == "red":
+        campaign.tasks["final-check"]["verify"]["green"] = False
+    elif bad == "tip":
+        campaign.promotion["integration_commit"] = "0" * 40
+    elif bad == "target":
+        campaign.promotion["target_branch"] = "target/changed"
+    elif bad == "source":
+        (repo / "engine.py").write_text("TARGET = 'unqualified'\n")
+        _git(repo, "add", "engine.py")
+        _git(repo, "commit", "-qm", "unqualified source drift")
+    elif bad == "mode":
+        _git(repo, "update-index", "--chmod=+x", "engine.py")
+        _git(repo, "commit", "-qm", "unqualified mode drift with identical bytes")
+    elif bad == "review":
+        (repo / "review.md").write_text("uncommitted review\n")
+    elif bad == "staged":
+        (repo / "unrelated.py").write_text("STAGED = True\n")
+        _git(repo, "add", "unrelated.py")
+    elif bad == "tool":
+        with (repo / "orchestrate/campaign/promotion.py").open("a") as stream:
+            stream.write("# uncommitted tooling\n")
+    state.save(campaign)
+    before = state.load(campaign.name).to_dict()
+    with mock.patch.object(promotion, "_refresh_base") as builder:
+        with pytest.raises(promotion.PromotionError):
+            promotion.recover_base(campaign.name, ["review.md"], repo=repo)
+        builder.assert_not_called()
+    assert state.load(campaign.name).to_dict() == before
+
+
+def test_repeated_base_failure_or_invalid_receipt_cannot_upgrade_state(failed_base_promotion):
+    repo, campaign, _head, promoted = failed_base_promotion
+    before = state.load(campaign.name).to_dict()
+    with mock.patch.object(promotion, "_refresh_base", side_effect=promotion.PromotionError("still unclassified")):
+        with pytest.raises(promotion.PromotionError, match="still unclassified"):
+            promotion.recover_base(campaign.name, ["review.md"], repo=repo)
+    assert state.load(campaign.name).to_dict() == before
+    with mock.patch.object(promotion, "_refresh_base", return_value=promoted):
+        with pytest.raises(lifecycle.LifecycleError, match="lacks .base-source"):
+            promotion.recover_base(campaign.name, ["review.md"], repo=repo)
+    assert state.load(campaign.name).to_dict() == before

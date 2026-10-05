@@ -10,6 +10,8 @@ replay onto the canonical integration branch.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -339,3 +341,114 @@ def promote(
             "publication_status": "pending",
             "dry_run": False,
         }
+
+
+def validate_base_recovery(state: Any, evidence_paths: list[str], *, repo: Path) -> dict[str, Any]:
+    """Check an already-promoted delta; never apply or nominate target source."""
+    prior = state.promotion
+    if prior.get("status") != "promoted_base_refresh_failed":
+        raise PromotionError("base recovery requires promoted_base_refresh_failed")
+    if state.status not in _PROMOTABLE_CAMPAIGN_STATES or state.running_tasks():
+        raise PromotionError("base recovery requires a terminal quiescent campaign")
+    if any(not task.get("merge", {}).get("archived") for task in state.tasks.values()):
+        raise PromotionError("base recovery requires every task archived")
+    head = _integration_head(state, repo)
+    if head != prior.get("integration_commit") or head != state.integration_head:
+        raise PromotionError("integration moved after the recorded promotion")
+    if prior.get("target_branch") != state.target_branch:
+        raise PromotionError("target identity moved after the recorded promotion")
+    _qualification_task(state, prior.get("qualification_task", ""), head)
+    promoted = lifecycle.resolve_commit(repo, str(prior.get("main_commit", "")))
+    main = lifecycle.resolve_commit(repo, "refs/heads/main")
+    if _git(repo, "merge-base", "--is-ancestor", promoted, main).returncode:
+        raise PromotionError("recorded promotion is no longer reachable from main")
+    delta = _git(repo, "diff", "--name-only", "--no-renames", f"{state.substrate_commit}..{head}", "--")
+    applied = _git(repo, "diff-tree", "--no-commit-id", "--name-only", "-r", promoted)
+    parents = _git(repo, "rev-list", "--parents", "-n", "1", promoted)
+    if delta.returncode or applied.returncode or parents.returncode or len(parents.stdout.split()) != 2:
+        raise PromotionError("cannot bind the original single-commit source promotion")
+    paths = delta.stdout.splitlines()
+    if not paths or sorted(paths) != sorted(applied.stdout.splitlines()):
+        raise PromotionError("recorded main commit is not exactly the qualified target delta")
+    checked = set(paths)
+    # Include unchanged target helpers beside modified runtime files. A later
+    # main-only gate/helper edit must not disappear behind delta-only equality.
+    prefixes = {str(Path(path).parent) for path in paths if path.startswith("enginetailor/models/")}
+    for prefix in prefixes:
+        for commit in (head, promoted, main):
+            listed = _git(repo, "ls-tree", "-r", "--name-only", commit, "--", prefix + "/")
+            if listed.returncode:
+                raise PromotionError("cannot enumerate qualified target closure")
+            checked.update(listed.stdout.splitlines())
+    for path in sorted(checked):
+        # Git tree entries bind type/mode as well as blob bytes, including
+        # legitimate deletions. A mode/symlink change is source drift too.
+        entries = [_git(repo, "--literal-pathspecs", "ls-tree", commit, "--", path)
+                   for commit in (head, promoted, main)]
+        if any(entry.returncode for entry in entries) or len({entry.stdout for entry in entries}) != 1:
+            raise PromotionError("qualified promoted source drifted: " + path)
+    ready, reason = _merge._main_ready(state.name, touched_paths=tuple(sorted(checked)))
+    if not ready:
+        raise PromotionError(reason)
+    if _git(repo, "diff", "--cached", "--quiet").returncode != 0:
+        raise PromotionError("base recovery requires a clean main index")
+    evidence = {}
+    if not evidence_paths:
+        raise PromotionError("committed base inventory review evidence is required")
+    for raw in evidence_paths:
+        candidate = repo / raw
+        path = candidate.resolve()
+        if candidate.is_symlink() or not path.is_relative_to(repo.resolve()) or not path.is_file():
+            raise PromotionError("base review must be a repository file")
+        relative = path.relative_to(repo.resolve()).as_posix()
+        blob = _git(repo, "show", f"{main}:{relative}", text=False)
+        if blob.returncode or blob.stdout != path.read_bytes():
+            raise PromotionError("base review must be committed unchanged on main")
+        evidence[relative] = hashlib.sha256(blob.stdout).hexdigest()
+    for relative in ("orchestrate/campaign/promotion.py", "orchestrate/campaign/cli.py", "orchestrate/campaign/events.py", "scripts/make_base.sh"):
+        blob = _git(repo, "show", f"{main}:{relative}", text=False)
+        if blob.returncode or blob.stdout != (repo / relative).read_bytes():
+            raise PromotionError("base recovery tooling must be committed unchanged")
+    return {"campaign": state.name, "main_source_commit": main,
+            "promoted_main_commit": promoted, "integration_commit": head,
+            "qualification_task": prior["qualification_task"], "checked_source_paths": sorted(checked),
+            "review_evidence_sha256": evidence, "search_outcome": state.status,
+            "source_reapplied": False, "qualification_or_clock_changed": False}
+
+
+def recover_base(name: str, evidence_paths: list[str], *, repo: Path, dry_run: bool = False) -> dict[str, Any]:
+    """Finish a failed ordinary base refresh after committed inventory review."""
+    from . import events
+    if _state.campaign_dir(name).resolve() != (repo / "campaigns" / name).resolve():
+        raise PromotionError("campaign state directory does not belong to the recovery repository")
+    with _state.campaign_lock(name), _merge._merge_lock():
+        state = _state.load(name)
+        plan = validate_base_recovery(state, evidence_paths, repo=repo)
+        if dry_run:
+            return {**plan, "dry_run": True, "base_refresh_called": False}
+        prior = dict(state.promotion)
+        base = _refresh_base(repo)
+        receipt = lifecycle.verify_substrate(repo, base)
+        if receipt["source_commit"] != plan["main_source_commit"] or lifecycle.resolve_commit(repo, "main") != plan["main_source_commit"]:
+            raise PromotionError("base refresh does not bind the reviewed unchanged main source")
+        # Recheck qualification and all source bytes after the real builder.
+        if validate_base_recovery(state, evidence_paths, repo=repo) != plan:
+            raise PromotionError("recovery authority changed during base refresh")
+        recovered = {**plan, "base_commit": base, "recovered_utc": _state.utcnow(),
+                     "prior_failed_promotion": prior, "status": "promoted",
+                     "public_hardware_qualification": False}
+        folder = _state.campaign_dir(name) / "promotion-base-recovery"
+        folder.mkdir(exist_ok=True)
+        output = folder / (plan["main_source_commit"][:12] + "-" + base[:12] + ".json")
+        with output.open("x") as stream:
+            json.dump(recovered, stream, sort_keys=True, indent=2)
+            stream.write("\n")
+        relative = output.relative_to(repo.resolve()).as_posix()
+        state.promotion = {**prior, "status": "promoted", "base_commit": base,
+                           "publication_status": "pending", "base_recovered_utc": recovered["recovered_utc"],
+                           "base_recovery_receipt": relative, "search_outcome": state.status}
+        _state.save(state)
+        events.append(name, events.make_event(type="promotion_base_recovered", slug="-",
+            summary="Reviewed base inventory refresh recovered; exact archived qualified source and original failed promotion retained. No source reapplication, clock/search change or public hardware qualification.",
+            artifacts=[relative, *evidence_paths]))
+        return {**recovered, "receipt": relative, "dry_run": False}

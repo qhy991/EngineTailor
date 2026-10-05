@@ -482,6 +482,17 @@ def cmd_publish_target(args) -> int:
     return 0
 
 
+def cmd_recover_promotion_base(args) -> int:
+    try:
+        paths = _validated_evidence_paths(args.evidence_path)
+        out = _promotion.recover_base(args.name, paths, repo=REPO, dry_run=args.dry_run)
+    except (_promotion.PromotionError, _lifecycle.LifecycleError, OSError, ValueError) as exc:
+        print(f"promotion base recovery error: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps(out, indent=2))
+    return 0
+
+
 def cmd_qualify_target(args) -> int:
     from .target_qualify import qualify
     import subprocess
@@ -1176,6 +1187,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="owner-recovery only: leave the minimal substrate refresh pending",
     )
     ppt.set_defaults(func=cmd_promote_target)
+
+    pbr = sub.add_parser("recover-promotion-base",
+        help="finish an already-promoted target's failed base refresh after committed inventory review")
+    pbr.add_argument("--name", required=True)
+    pbr.add_argument("--evidence-path", action="append", required=True)
+    pbr.add_argument("--dry-run", action="store_true")
+    pbr.set_defaults(func=cmd_recover_promotion_base)
 
     pfs = sub.add_parser("finalize-source-search",
         help="stop an authorized continuation at its committed source cutoff after exact-tip qualification")

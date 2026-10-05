@@ -236,6 +236,31 @@ python -m enginetailor campaign promote-target \
   --qualification-task <final-measurement-slug>
 ```
 
+If the qualified source was committed but the ordinary `base` refresh fails,
+promotion records `promoted_base_refresh_failed`. Preserve the failure and
+inspect the actual promoted paths. Classify target/evidence exclusions or review
+the generic substrate inventory on `main`, commit that review, and run
+`bash scripts/make_base.sh --check`. Then preview and finish the supported recovery:
+
+```bash
+python -m enginetailor campaign recover-promotion-base \
+  --name qwen3-b200-pp8k --evidence-path <committed-inventory-review> --dry-run
+python -m enginetailor campaign recover-promotion-base \
+  --name qwen3-b200-pp8k --evidence-path <committed-inventory-review>
+```
+
+Recovery requires the exact independently green archived qualification, a
+terminal quiescent campaign, every task archived, the original single-commit
+promotion still reachable on `main`, and unchanged qualified source (including
+adjacent target helpers). Committed review/tool bytes and a clean index are
+required. It runs the normal projection builder and checks the resulting
+receipt against the reviewed current `main`; it preserves the failed promotion
+in a new receipt and updates only base/publication readiness. It never reapplies
+source, rebinds the campaign seed, changes its clock/search outcome, or grants
+public hardware qualification. Publication and actual public qualification
+remain mandatory. `--no-refresh-base` is an owner recovery option, not a routine
+way to bypass an unreviewed inventory failure.
+
 Promotion checks that the qualification task started at the exact current
 integration tip. Qualified path authority comes only from
 `substrate_commit..integration_commit`; patch contents for those exact paths

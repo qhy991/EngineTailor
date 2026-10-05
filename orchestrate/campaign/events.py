@@ -50,6 +50,7 @@ EVENT_TYPES = {
     "bootstrap_reviewed",
     "owner_reopen",
     "owner_continuation",
+    "promotion_base_recovered",
     "escalated",
     "stopped",
 }
