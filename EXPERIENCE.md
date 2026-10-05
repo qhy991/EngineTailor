@@ -90,3 +90,5 @@ campaigns/minicpm5-m4-agent-18h/measurement-review. Original deadline unchanged.
 - 2026-10-05T07:03:14Z campaign-merge **minicpm-mlx-core-version-screen** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1620.38752010462->1637.5439695660339 — Completed read-only core-only version screen with green worker quality,16 identical canonical full outputs,80 primary samples and full EOS/profile diagnostics; 
 
 - 2026-10-05T10:14:12Z campaign-merge **minicpm-prefill-last-position-head** [WIN] gate=PASS equal_category_geomean_request_latency_ms 1976.221445885919->1615.8932656963043 — Complete worker40-arm set passes the fixed stability and case rule with 18.233188 percent geometric latency gain; independent manager confirmation remains requi
+
+- 2026-10-05T10:56:35Z campaign-merge **minicpm-native-ordered-rmsnorm** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1621.9679806572626->1597.7998408251062 — Native norm reuse stopped at the task-authorized negative filter; accepted executable runtime retained with fresh final-commit gate/control, all sixteen answer 
