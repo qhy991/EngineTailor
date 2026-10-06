@@ -1,0 +1,114 @@
+{
+  "schema_version": 2,
+  "campaign": "minicpm5-m4-dspark-24h",
+  "slug": "minicpm-dspark-residual-profile",
+  "worktree": "/Users/haiyan-mini/Agent4Kernel/enginetailor-minicpm-dspark-residual-profile",
+  "base_commit": "95f60191620ffd26b8a88910134f564229c8e60f",
+  "candidate_commit": "95f60191620ffd26b8a88910134f564229c8e60f",
+  "task_sha256": "ce8c48be50428b2d07238b90029d19cc17f279c091fe4e39ba1bb463660464ee",
+  "contract_sha256": "62c656fb615cc062a064480141a61573c2465b33fc3d49c97bef542ef8a7537f",
+  "retain_local_originals": true,
+  "external_root": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/minicpm-dspark-residual-profile",
+  "metadata_files": [
+    {
+      "path": "runs/minicpm-dspark-residual-profile/evidence/actual-layer0-attention.gputrace/MTLBuffer-5-0",
+      "sha256": "fda93e85fbb16e7fdc06b57f8bd66d4f5a1cac48c3a050439b514dd17ec02ad3"
+    },
+    {
+      "path": "runs/minicpm-dspark-residual-profile/evidence/actual-layer0-attention.gputrace/MTLBuffer-6-0",
+      "sha256": "97c1b54416934947d4d8e9ae6629ea690c1e6334296f28ac727aebca16a5eaf5"
+    },
+    {
+      "path": "runs/minicpm-dspark-residual-profile/evidence/actual-layer0-attention.gputrace/MTLBuffer-7-0",
+      "sha256": "5409e7f1b75cd179e7bdeb01d4f55b70e61cce44eedb7797e6078076ff8fe760"
+    },
+    {
+      "path": "runs/minicpm-dspark-residual-profile/evidence/actual-layer0-attention.gputrace/capture",
+      "sha256": "33175f0980f3b5a346be70ada54323bcbaa4ddec8f7f2e915a2a89da0927a802"
+    },
+    {
+      "path": "runs/minicpm-dspark-residual-profile/evidence/actual-layer0-attention.gputrace/delta-device-resources-0x76835b8000",
+      "sha256": "71c59c0023ff77acc74cf351848802abe11143afd294b7cbfeae237ac6a89c41"
+    },
+    {
+      "path": "runs/minicpm-dspark-residual-profile/evidence/actual-layer0-attention.gputrace/device-resources-0x76835b8000",
+      "sha256": "ec04a7109a8088b7bcdb0eed42e09d430a801da6801aa2371de668fe86f513b5"
+    },
+    {
+      "path": "runs/minicpm-dspark-residual-profile/evidence/actual-layer0-attention.gputrace/index",
+      "sha256": "9a32bd7f91b0780fed36d5edb4e06963a5e670ea0a952e68c60f0fc23a450706"
+    },
+    {
+      "path": "runs/minicpm-dspark-residual-profile/evidence/actual-layer0-attention.gputrace/metadata",
+      "sha256": "370cb442ee02e769eecb0c1dae00cf3d0b0f2e6eb8e427baf9c297677280037f"
+    },
+    {
+      "path": "runs/minicpm-dspark-residual-profile/evidence/actual-layer0-attention.gputrace/startup-0-platform",
+      "sha256": "29e74d118ae80aaca0d39eadae0a3ea8a69c1c3ada39f7adaa4f944f89dfb095"
+    },
+    {
+      "path": "runs/minicpm-dspark-residual-profile/evidence/actual-layer0-attention.gputrace/startup-1-platform",
+      "sha256": "307bca216804762e9741cc4d56a78333351e51a2b9ba29b1b623c5c07df79550"
+    },
+    {
+      "path": "runs/minicpm-dspark-residual-profile/evidence/actual-layer0-attention.gputrace/store0",
+      "sha256": "1dcff1909822863690117ab7fcc1dae964cabadc29a5fe4a66603d7c54f8ed45"
+    },
+    {
+      "path": "runs/minicpm-dspark-residual-profile/evidence/actual-layer0-attention.gputrace/unsorted-capture",
+      "sha256": "bf2b67207afe793e163171e9c36429006de8fe668a7588f3a2074d9547b1a295"
+    },
+    {
+      "path": "runs/minicpm-dspark-residual-profile/evidence/actual-layer0-attention.gputrace/unused-device-resources-0x76835b8000",
+      "sha256": "f0df7bf5dc76c7551c5dee505e57943084311e04fab47e4ae5962fa9d48524eb"
+    },
+    {
+      "path": "runs/minicpm-dspark-residual-profile/evidence/capture_native_sdpa.py",
+      "sha256": "92fd60cdcf295fef788f30a005124407a92733275e9e5980c815b9e2729a9e88"
+    },
+    {
+      "path": "runs/minicpm-dspark-residual-profile/evidence/native_diagnostics.py",
+      "sha256": "1e09019ff63bf6817ac10d367854a92f21c10f9b27a883ea3957cd3d4195761b"
+    },
+    {
+      "path": "runs/minicpm-dspark-residual-profile/evidence/native-capture-child.json",
+      "sha256": "af05bf299fb9ab995cbbbde2988af3e38f5f93d6346c7753cc1d0b56260a9bd5"
+    },
+    {
+      "path": "runs/minicpm-dspark-residual-profile/native-capture-child.log",
+      "sha256": "6e2d52e55e209b7c3af7709e3a63172dfc5f80486242899ae2579ca1d55263f3"
+    },
+    {
+      "path": "runs/minicpm-dspark-residual-profile/evidence/native-diagnostics.json",
+      "sha256": "30977fdce19eda77356eb24e3085f4f8fff9a5fe0c9fed77c20c782ba6683732"
+    },
+    {
+      "path": "runs/minicpm-dspark-residual-profile/evidence/native-diagnostics-job.json",
+      "sha256": "5a682d3d33516524e880c55b338d4a55ec009902a179967e462ec1dbcfc73b90"
+    },
+    {
+      "path": "runs/minicpm-dspark-residual-profile/evidence/native-tools.json",
+      "sha256": "b7adbfb2bb900568d69ed1b1cc721dd9d7ac3e62935e1f83333b613bbdaf26cf"
+    },
+    {
+      "path": "runs/minicpm-dspark-residual-profile/evidence/raw-evidence-manifest.json",
+      "sha256": "91fb0f7398b280c6ffbab8f753168577f280635fd379e29398a568142faebed5"
+    },
+    {
+      "path": "runs/minicpm-dspark-residual-profile/evidence/actual-layer0-attention-inputs.npz",
+      "sha256": "ab1e6e8da4b78821c0e8b8b0ba9a903233719adbb6b4deaacdee142144f180e7"
+    }
+  ],
+  "artifacts": [
+    {
+      "kind": "metal_capture_blob",
+      "source_path": "runs/minicpm-dspark-residual-profile/evidence/actual-layer0-attention.gputrace/231131F2A31A0D0D",
+      "external_path": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/minicpm-dspark-residual-profile/8c8bfcece8c0610745b68879771e5aa1b92b29fa5e17172e5508e4f5153d8d15.gputraceblob",
+      "size_bytes": 157748008,
+      "sha256": "8c8bfcece8c0610745b68879771e5aa1b92b29fa5e17172e5508e4f5153d8d15",
+      "producer": "Pinned public MLX0.31.2 Metal capture of one actual layer0 causal SDPA, evidence/capture_native_sdpa.py SHA92fd60cdcf295fef788f30a005124407a92733275e9e5980c815b9e2729a9e88 and native_diagnostics.py SHA1e09019ff63bf6817ac10d367854a92f21c10f9b27a883ea3957cd3d4195761b",
+      "reproduction": "Retain all capture sidecars/buffers and the exact source inputs/producer/child metadata. Restore this byte-identical blob at actual-layer0-attention.gputrace/231131F2A31A0D0D beside those retained bundle members; producer execution requires the common Metal lock and a separately authorized bounded task.",
+      "reason": "Opaque actual-layer0 SDPA diagnostic capture exceeds compact per-file limit. Retain original/external bytes and all13 other bundle members, inputs, producers, logs, full outputs/reviews and measurements under unchanged limits; no decoded production shader-time/traffic claim or cleanup authority."
+    }
+  ]
+}
