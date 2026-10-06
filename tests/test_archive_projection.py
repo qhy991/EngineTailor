@@ -103,6 +103,101 @@ class ArchiveProjectionTests(unittest.TestCase):
         self.assertEqual(self.sha(self.ext), before)
         self.assertTrue((self.dest / "ARCHIVE-RETENTION-SPEC.json").is_file())
 
+    def add_observer(self):
+        self.library = self.raw.parent / "dispatch_observer.dylib"
+        self.library.write_bytes(b"CPU fixture observer binary")
+        self.producer = self.library.with_suffix(".m")
+        self.producer.write_text("// exact diagnostic producer fixture\n")
+        self.library_external = self.ext.parent / (self.sha(self.library) + ".dylib")
+        shutil.copy2(self.library, self.library_external)
+        self.data["schema_version"] = 4
+        self.data["artifacts"][0]["kind"] = "diagnostic_npz"
+        self.data["metadata_files"].append({"path":str(self.producer.relative_to(self.wt)),
+                                           "sha256":self.sha(self.producer)})
+        self.data["artifacts"].append({
+            "kind":"metal_dispatch_observer_library", "source_path":str(self.library.relative_to(self.wt)),
+            "external_path":str(self.library_external), "size_bytes":self.library.stat().st_size,
+            "sha256":self.sha(self.library), "source_code_path":str(self.producer.relative_to(self.wt)),
+            "source_code_sha256":self.sha(self.producer), "producer":"CPU fixture source/build version",
+            "reproduction":"Retain producer and build command; never used by gate",
+            "reason":"Diagnostic observer binary is external-only; originals retained"})
+
+    def test_v4_observer_retains_exact_producer_and_blocks_cleanup(self):
+        self.add_observer()
+        self.seal()
+        result = self.archive()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertFalse((self.dest / "evidence/evidence/dispatch_observer.dylib").exists())
+        self.assertEqual((self.dest / "evidence/evidence/dispatch_observer.m").read_bytes(), self.producer.read_bytes())
+        self.assertEqual(self.sha(self.library), self.sha(self.library_external))
+        self.assertIn("cleanup-task is blocked", result.stdout)
+        receipt = json.loads((self.dest / "EXTERNAL-RETENTION.json").read_bytes())
+        self.assertEqual(receipt["schema_version"], 4)
+        self.assertTrue(receipt["retain_local_originals"])
+
+    def test_v4_observer_exact_scope_and_producer_fail_closed(self):
+        mutations = {
+            "old schema":lambda f:f.data.update(schema_version=3),
+            "unbound producer":lambda f:f.data["metadata_files"].pop(),
+            "wrong producer path":lambda f:f.data["artifacts"][1].update(source_code_path=str(f.small.relative_to(f.wt))),
+            "producer hash changed":lambda f:f.data["artifacts"][1].update(source_code_sha256="a"*64),
+            "producer bytes changed":lambda f:f.producer.write_text("changed"),
+            "missing producer":lambda f:f.producer.unlink(),
+            "copy missing":lambda f:f.library_external.unlink(),
+            "copy tamper":lambda f:f.library_external.write_bytes(b"z"*f.library.stat().st_size),
+            "source tamper":lambda f:f.library.write_bytes(b"z"*f.library.stat().st_size),
+            "duplicate":lambda f:f.data["artifacts"].append(dict(f.data["artifacts"][1])),
+            "escape":lambda f:f.data["artifacts"][1].update(source_path="runs/big/evidence/../evidence/dispatch_observer.dylib"),
+            "source symlink":lambda f:(f.library.unlink(),f.library.symlink_to(f.library_external)),
+            "copy symlink":lambda f:(f.library_external.unlink(),f.library_external.symlink_to(f.library)),
+            "arbitrary library":lambda f:f.data["artifacts"][1].update(source_path=str(f.raw.relative_to(f.wt))),
+            "unbound binary":lambda f:(f.raw.parent/"extra_observer.dylib").write_bytes(b"x"),
+            "metadata limit":lambda f:f.producer.write_text("x"*8193),
+        }
+        for name, mutation in mutations.items():
+            with self.subTest(name=name):
+                fixture = ArchiveProjectionTests()
+                fixture.setUp()
+                try:
+                    fixture.add_observer()
+                    mutation(fixture)
+                    fixture.seal()
+                    result = fixture.archive()
+                    self.assertNotEqual(result.returncode,0,result.stdout)
+                    self.assertFalse(fixture.dest.exists())
+                finally:
+                    fixture.doCleanups()
+
+    def test_v4_observer_bytes_and_producer_rechecked_after_copy(self):
+        import sys
+        from unittest import mock
+        from orchestrate import archive_intake
+        with mock.patch.dict(sys.modules, {"archive_intake": archive_intake}):
+            from orchestrate import archive_projection
+        for which in ("source", "external", "producer"):
+            with self.subTest(which=which):
+                fixture = ArchiveProjectionTests()
+                fixture.setUp()
+                try:
+                    fixture.add_observer()
+                    fixture.seal()
+                    copy = archive_projection.shutil.copy2
+                    def mutate_after_producer_copy(source, target):
+                        result = copy(source, target)
+                        if source == fixture.producer:
+                            p = {"source":fixture.library, "external":fixture.library_external,
+                                 "producer":fixture.producer}[which]
+                            p.write_bytes(b"z" * p.stat().st_size)
+                        return result
+                    with mock.patch.object(archive_projection.shutil, "copy2", side_effect=mutate_after_producer_copy):
+                        with self.assertRaisesRegex(archive_projection.ProjectionError,"digest mismatch"):
+                            archive_projection.project(repo=fixture.repo,worktree=fixture.wt,slug="big",
+                                base=fixture.base,head=fixture.base,spec_path=fixture.spec,
+                                destination=fixture.dest,max_bytes=32768,max_file_bytes=8192)
+                    self.assertFalse(fixture.dest.exists())
+                finally:
+                    fixture.doCleanups()
+
     def test_unbound_large_file_still_rejected(self):
         result = self.archive(with_spec=False)
         self.assertNotEqual(result.returncode, 0)

@@ -5,6 +5,8 @@ capture blobs from the Git copy. Schema1 remains NPZ-only; schema2 requires an
 explicit kind for every artifact and restricts capture blobs to bundle members.
 Schema3 additionally admits exact typed MTLBuffer resource snapshots, while
 keeping capture sidecars and all other evidence under the ordinary limits.
+Schema4 adds a diagnostic Metal dispatch observer library with its exact retained
+same-stem Objective-C producer. This never admits a binary to Git or runtime.
 Both original and external bytes are verified; neither is moved or removed.
 All other evidence retains the existing intake and size-limit policy.
 """
@@ -96,7 +98,7 @@ def project(*, repo: Path, worktree: Path, slug: str, base: str, head: str,
               "candidate_commit", "task_sha256", "contract_sha256",
               "retain_local_originals", "metadata_files", "artifacts", "external_root"}
     if (not isinstance(data, dict) or set(data) != fields
-            or type(data["schema_version"]) is not int or data["schema_version"] not in {1, 2, 3}):
+            or type(data["schema_version"]) is not int or data["schema_version"] not in {1, 2, 3, 4}):
         raise ProjectionError("invalid retention spec schema")
     campaign = data["campaign"]
     if not isinstance(campaign, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", campaign) or ".." in campaign:
@@ -150,7 +152,10 @@ def project(*, repo: Path, worktree: Path, slug: str, base: str, head: str,
             raise ProjectionError("duplicate metadata binding")
         metadata_paths.add(p)
         checked_file(p, entry["sha256"])
-        if p.suffix.casefold() not in {".json", ".py", ".md", ".log", ".txt"}:
+        text_suffixes = {".json", ".py", ".md", ".log", ".txt"}
+        if data["schema_version"] == 4:
+            text_suffixes.add(".m")
+        if p.suffix.casefold() not in text_suffixes:
             raise ProjectionError("metadata must remain compact text evidence")
 
     artifacts = data["artifacts"]
@@ -159,15 +164,19 @@ def project(*, repo: Path, worktree: Path, slug: str, base: str, head: str,
     omit: dict[Path, dict] = {}
     external_paths = set()
     for entry in artifacts:
+        kind = entry.get("kind", "diagnostic_npz") if isinstance(entry, dict) else None
         artifact_fields = {"source_path", "external_path", "size_bytes", "sha256", "producer", "reproduction", "reason"}
         if data["schema_version"] >= 2:
             artifact_fields.add("kind")
+        if data["schema_version"] == 4 and kind == "metal_dispatch_observer_library":
+            artifact_fields.update({"source_code_path", "source_code_sha256"})
         if not isinstance(entry, dict) or set(entry) != artifact_fields:
             raise ProjectionError("invalid raw artifact binding")
-        kind = entry.get("kind", "diagnostic_npz")
         allowed_kinds = {"diagnostic_npz", "metal_capture_blob"}
-        if data["schema_version"] == 3:
+        if data["schema_version"] >= 3:
             allowed_kinds.add("metal_capture_buffer")
+        if data["schema_version"] == 4:
+            allowed_kinds.add("metal_dispatch_observer_library")
         if not isinstance(kind, str) or kind not in allowed_kinds:
             raise ProjectionError("unsupported raw artifact kind")
         for field in ("producer", "reproduction", "reason"):
@@ -179,6 +188,15 @@ def project(*, repo: Path, worktree: Path, slug: str, base: str, head: str,
             raise ProjectionError("raw artifacts must occupy the exact diagnostic evidence subtree")
         if kind == "diagnostic_npz" and source.suffix != ".npz":
             raise ProjectionError("diagnostic_npz requires a reviewed raw NPZ tensor")
+        if kind == "metal_dispatch_observer_library":
+            evidence_relative = rel.parts[1:] if rel.parts[0] == "evidence" else rel.parts[3:]
+            if (len(evidence_relative) != 1
+                    or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*_observer[.]dylib", source.name)):
+                raise ProjectionError("observer library requires a direct diagnostic *_observer.dylib")
+            producer = source_file(entry["source_code_path"])
+            if producer != source.with_suffix(".m") or producer not in metadata_paths:
+                raise ProjectionError("observer library requires retained same-stem Objective-C source metadata")
+            checked_file(producer, entry["source_code_sha256"])
         if kind in {"metal_capture_blob", "metal_capture_buffer"}:
             evidence_relative = rel.parts[1:] if rel.parts[0] == "evidence" else rel.parts[3:]
             member_pattern = (r"[0-9A-F]{16}" if kind == "metal_capture_blob" else
@@ -261,6 +279,8 @@ def project(*, repo: Path, worktree: Path, slug: str, base: str, head: str,
         for source, entry in omit.items():
             checked_file(source, entry["sha256"], entry["size_bytes"])
             checked_file(Path(entry["external_path"]), entry["sha256"], entry["size_bytes"])
+            if entry.get("kind") == "metal_dispatch_observer_library":
+                checked_file(worktree / entry["source_code_path"], entry["source_code_sha256"])
         if spec_path.read_bytes() != raw or git(repo, "rev-parse", "refs/heads/main^{commit}") != authority:
             raise ProjectionError("retention authority moved during projection")
         (stage / "ARCHIVE-RETENTION-SPEC.json").write_bytes(raw)

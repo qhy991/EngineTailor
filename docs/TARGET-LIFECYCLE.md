@@ -241,6 +241,12 @@ selected under the unchanged compact per-file and aggregate limits. Raw buffers
 and library blobs remain locally and externally, with the original bundle paths
 recorded for reconstruction. Their presence proves retention, not successful
 capture or production lowering, and a failed diagnostic remains labelled failed.
+Schema4 adds `metal_dispatch_observer_library` for a direct diagnostic
+`*_observer.dylib` under the exact evidence subtree. It also requires explicit
+`source_code_path`/`source_code_sha256` for retained same-stem Objective-C `.m`
+metadata, alongside build/reproduction provenance. This only retains an exact
+external binary copy; it does not add a library to Git, execute it, admit it as a
+runtime dependency or relax any gate. Older schemas do not gain this support.
 Both copies must be regular files with canonical paths; external bytes must
 remain outside every Git worktree. Only those explicit typed raw bindings are
 omitted from the Git copy. Other gates, reviews, timings and metadata retain
