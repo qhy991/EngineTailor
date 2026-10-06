@@ -7,7 +7,7 @@ state is preserved under the [archive policy](docs/ARCHIVE.md).
 | Cell | Model | Hardware | Workload | Status | Evidence |
 |---|---|---|---|---|---|
 | m4-bf16-p512-o128 | Qwen3-0.6B c1899de | Apple M4 / 16 GiB | chat-p512-o128-b1 BF16 | OPEN | runs/mac-qwen3-opt-bootstrap/RESULT.md; fixed target optimization requested by owner |
-| minicpm5-m4-agent-v1 | MiniCPM5-2B f974000 | Apple M4 / 16 GiB | agent-v1-b1-ctx4096-o256 BF16 | OPEN | campaigns/minicpm5-m4-agent-18h/OBJECTIVE.md; bootstrap/RESULT.md; original18h preserved; fixed additional24h through2026-10-06T05:05:52Z; accepteddf295dd7. Forwarded260 STOP/ROOTd385307 localizes old-descriptor consumer mismatch before MLX. New CPU complete closure supports one separate90min consumer-bound diagnostic; old86/139/exit1 immutable. Final exact-tip source/public qualification pending, unresolved search and no saturation |
+| minicpm5-m4-agent-v1 | MiniCPM5-2B f974000 | Apple M4 / 16 GiB | agent-v1-b1-ctx4096-o256 BF16 | OPEN | campaigns/minicpm5-m4-agent-18h/continuation-24h/FINAL-DELIVERY-REPORT.md. Original18h/fixed24h history preserved. Qualifieddf295dd7 promoted45a9bf9b; parentless public1dc682fc real M4 hardware_qualified03:47:50Z. Source search stopped_incomplete by supported03:35:52 cutoff;7directions/3memory unresolved. No scientific saturation/roofline/parity claim or owner cell-status flip. |
 
 2026-10-02 owner decision pending: propose **CLOSED-SATURATION** for
 `m4-bf16-p512-o128` under EXPERIMENT§3.3/A4. After one integrated≥5% source

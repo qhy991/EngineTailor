@@ -6,8 +6,8 @@ bottleneck: capture-incompatibility
 hardware: applegpu_g16g (Apple M4), MLX 0.31.2
 regime: compiled decode, BF16 batch=1, width2048, native KV capacities256..2304
 verdict: CONDITIONAL
-effect: fixed sequential A/B/B owners each release to8 active bytes and zero cached bytes; non-admitting short/long consumer filter B/A0.990321/0.974109
-evidence: release and168 arithmetic seam comparisons PASS; runs/minicpm-packed-residual-ownership; full registered quality and both40-arm stability sets remain required
+effect: Complete worker40 request1593.658161->1581.002281ms (0.794140%); independent manager40 request1591.930388->1572.864728ms (1.197644%); both fixed stability/case rules PASS, admitted ENABLE. Ordinary A/B/B release8active/0cached; no physical-cause or cumulative gain claim.
+evidence: runs/minicpm-packed-residual-ownership; campaigns/minicpm5-m4-agent-18h/measurement-review/PACKED-ADMISSION-REVIEW.md, PACKED-WORKER-AUDIT.json and PACKED-MANAGER-AUDIT.json; gate430/433 EN262/ZH168/control rejected/all16 complete meanings PASS; exact-df final qualification and public1dc682fc qualified.
 source: runs/minicpm-packed-residual-ownership
 date: 2026-10-05
 preconditions: two required same-dtype outputs can occupy one fixed contiguous allocation, both slice consumers remain live, engine-owned compiler and kernel closures release normally
@@ -45,3 +45,13 @@ seams and21 identical predictions per case, the complete compiled candidate
 changed some live KV values. Therefore the unchanged teacher-forced quality
 gate, full frozen-answer review and complete paired E2E stability protocol
 remain necessary; release success and local equivalence do not admit source.
+
+ROOT curated the independently admitted result on2026-10-06 after source
+promotion and base recovery. Both complete40-arm sets passed ratio<1,
+one-sided95% upper bound<1 and every-case median ratio<=1.03. The engineering
+gain has no imposed minimum effect-size floor. Live KV drift remains recorded;
+registered teacher-forced overall/per-language quality and all16 full original
+answer reviews passed. The final exact source and public target also passed.
+This measured source result does not identify why the earlier dual-output owner
+retained roots or prove physical launch/traffic savings. The conditional verdict
+preserves geometry, rounding, ownership and consumer preconditions for transfer.

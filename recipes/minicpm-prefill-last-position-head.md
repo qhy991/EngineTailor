@@ -6,8 +6,8 @@ bottleneck: compute-bound
 hardware: applegpu_g16g (Apple M4), 16 GiB unified memory
 regime: prefill, BF16 B1, real prompt lengths76..2032, untied full130560 vocabulary
 verdict: CONDITIONAL
-effect: Exploratory synchronized native fresh prefill P342 552.928->501.743ms, P2029 3379.909->2870.441ms; all16 median pairs favor final-row projection, with large retained timing spikes and no E2E admission from this filter.
-evidence: runs/minicpm-prefill-last-position-head/native-filter.json (48 full comparisons, first top1 and all84 state arrays bit-identical); exact committed gate and full40-arm disposition live in RESULT.md, not this exploratory evidence.
+effect: Independent complete worker40 request1976.221446->1615.893266ms (18.233188%); manager40 request1967.256589->1584.141178ms (19.474603%); both fixed stability/case rules PASS, source admitted as WIN. Separate incremental pairs, no cumulative or physical-cause claim.
+evidence: runs/minicpm-prefill-last-position-head; campaigns/minicpm5-m4-agent-18h/measurement-review/HEAD-ADMISSION-REVIEW.md, HEAD-WORKER-AUDIT.json and HEAD-MANAGER-AUDIT.json; gate432/433 EN262/ZH170, corrupt0/433,16 complete answer meanings PASS; final public1dc682fc qualified with430/433 and16 identical originals.
 source: runs/minicpm-prefill-last-position-head
 date: 2026-10-05
 preconditions: actual session consumes only final logits row, full decoder/KV still required, unchanged head dtype and full vocabulary, complete fresh-session consumer synchronization, full quality and paired E2E verification
@@ -33,6 +33,12 @@ dtype and no external embeddings. Keep complete-step decode, native growth
 fallback and public rollback. Compare every first token and complete cache
 array, then require the unchanged numerical/per-language gate, all frozen real
 answer reviews, corrupt control and both complete counterbalanced timing sets.
-The schema verdict remains CONDITIONAL until the manager curates the exact
-source-bound end-to-end result; the immutable candidate recipe makes no claim
-about acceptance that depends on later collection.
+ROOT curated the source-bound result after qualified source promotion and base
+recovery on2026-10-06. Both independently complete40-arm sets passed the fixed
+ratio<1, one-sided95% upper bound<1 and every-case median ratio<=1.03 rules.
+All source-associated timing spikes remain in the raw data. Allocation pressure,
+host interference and physical shader attribution are unresolved; the exploratory
+filter's head-cost fraction does not explain the larger request gain. The
+conditional verdict describes transfer preconditions, not pending admission on
+this pinned target. Re-establish the full consumer and independent quality and
+timing protocol on any new backend or workload.
