@@ -30,3 +30,15 @@ currentdf includes accepted head/packed-residual consumers. New20-arm set is a
 nomination filter only, never source admission; both separate complete40-arm
 source sets/allquality/publicownership/fixed24h/final90min remain mandatory.
 No physical traffic ceiling or scientific closure; final delivery remains pending.
+
+2026-10-06T00:45Z ROOT update for ELIGIBLE minicpm-parity-graph: current
+single-storage254/255/256 and full ROOT review0ce44a6 give complete20 ratio
+0.998360745181/upper1.023348743892, nominationfalse; source df unchanged.
+Owned historical67754 crash/UUID/disassembly plus CPU fake-symbol calibration
+measure RTLD_NEXT self-resolution; direct forwarding calls once. Separate
+minicpm-cb-forwarded-device-diagnostic consumes one CPU-prepared two-site public
+forwarding build,90min read-only +30min independent archive/ROOT before03:05Z.
+One tinyA/B, no worker rebuild/fix/retry; conditional full auxiliary quality,
+nativeEOS/ownership/fixedABBA before envelopes. Old86/139 immutable. No source
+admission, shader-busy/DRAM closure or saturation; both40/allquality/fixed24h/
+final90min unchanged. Fresh exact-tip qualification and public delivery follow.
