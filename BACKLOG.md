@@ -31,6 +31,17 @@ nomination filter only, never source admission; both separate complete40-arm
 source sets/allquality/publicownership/fixed24h/final90min remain mandatory.
 No physical traffic ceiling or scientific closure; final delivery remains pending.
 
+2026-10-06T01:13Z ROOT update for ELIGIBLE minicpm-parity-graph: forwarded
+258STOP/259GREEN/260archive and full ROOT d385307 preserve unchangeddf. Actual
+tiny consumer loads old descriptor after new runner, causing duplicate adapters
+and assertion before MLX. New complete filename closure passes both actual
+consumer paths under CPU native-load interception; same binary, zero builds.
+Separate90min consumer-bound diagnostic keeps full required source authority,
+one tiny/no retry and every auxiliary quality/ownership/fixedABBA obligation.
+Complete90+20archive/ROOT+110final envelope fits fixed05:05:52Z; no quant/draft
+120min contract fits and phase prerequisites remain unresolved. Third STOP needs
+ordinary supported replan; fresh exact-tip final source/public qualification follows.
+
 2026-10-06T00:45Z ROOT update for ELIGIBLE minicpm-parity-graph: current
 single-storage254/255/256 and full ROOT review0ce44a6 give complete20 ratio
 0.998360745181/upper1.023348743892, nominationfalse; source df unchanged.
