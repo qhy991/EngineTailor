@@ -76,7 +76,7 @@ if [ "${ENGINETAILOR_SEMANTIC_REVIEW_REQUIRED:-0}" = "1" ]; then
   SEMANTIC_COMMAND=(
     "$PYTHON_BIN" "$REPO/orchestrate/semantic_compare.py" --check-review
     --candidate-worktree "$WT" --baseline "$SEMANTIC_BASELINE"
-    --baseline-variant public
+    --baseline-variant "${ENGINETAILOR_SEMANTIC_BASELINE_VARIANT:-public}"
     --candidate-variant "${ENGINETAILOR_SEMANTIC_CANDIDATE_VARIANT:-public}"
     --output "$WT/runs/$SLUG/semantic"
   )

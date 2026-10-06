@@ -104,6 +104,7 @@ class MultiGpuDispatchTests(unittest.TestCase):
                     dispatch.os.environ,
                     {
                         "ENGINETAILOR_MODEL_DIR": "/models",
+                        "ENGINETAILOR_SEMANTIC_BASELINE_VARIANT": "candidate",
                         "ENGINETAILOR_TMPDIR": "/tmp/enginetailor",
                         "ENGINETAILOR_PYTHON": dispatch.os.sys.executable,
                     },
@@ -130,6 +131,7 @@ class MultiGpuDispatchTests(unittest.TestCase):
             f"{gpu.LOCK_TMPL.format(i=2)}:{gpu.LOCK_TMPL.format(i=0)}",
         )
         self.assertEqual(plan["verify_env"]["CUDA_VISIBLE_DEVICES"], "2,0")
+        self.assertEqual(plan["verify_env"]["ENGINETAILOR_SEMANTIC_BASELINE_VARIANT"], "candidate")
         self.assertEqual(
             plan["verify_env"]["ENGINETAILOR_PYTHON"], dispatch.os.sys.executable
         )
@@ -144,11 +146,13 @@ class MultiGpuDispatchTests(unittest.TestCase):
                 "ENGINETAILOR_MODEL_REPO": "",
                 "ENGINETAILOR_PYTHON": supervisor.sys.executable,
                 "CUDA_VISIBLE_DEVICES": "2,0",
+                "ENGINETAILOR_SEMANTIC_BASELINE_VARIANT": "candidate",
             },
         }
         resolved, error = supervisor.trusted_verify_env(task)
         self.assertEqual(error, "")
         self.assertEqual(resolved["CUDA_VISIBLE_DEVICES"], "2,0")
+        self.assertEqual(resolved["ENGINETAILOR_SEMANTIC_BASELINE_VARIANT"], "candidate")
         self.assertEqual(resolved["ENGINETAILOR_PYTHON"], supervisor.sys.executable)
 
         task["verify_env"]["CUDA_VISIBLE_DEVICES"] = "2"

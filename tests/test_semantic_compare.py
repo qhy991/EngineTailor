@@ -383,3 +383,53 @@ def test_collection_failure_cannot_be_validated(tmp_path, monkeypatch):
     assert json.loads((args.output / "receipt.json").read_text())["status"] == "failed"
     with pytest.raises(ValueError, match="completed"):
         sc.check_review(args)
+
+
+@pytest.mark.parametrize("environment_variant,explicit_variant,expected", [
+    (None, None, "public"), ("candidate", None, "candidate"),
+    ("candidate", "public", "public"),
+])
+def test_baseline_selection_is_explicit_without_changing_legacy_default(
+        tmp_path, monkeypatch, environment_variant, explicit_variant, expected):
+    if environment_variant is None:
+        monkeypatch.delenv("ENGINETAILOR_SEMANTIC_BASELINE_VARIANT", raising=False)
+    else:
+        monkeypatch.setenv("ENGINETAILOR_SEMANTIC_BASELINE_VARIANT", environment_variant)
+    captured = []
+    monkeypatch.setattr(sc, "configure_target", lambda *args: None)
+    monkeypatch.setattr(sc, "collect", lambda args: captured.append(args.baseline_variant) or 0)
+    argv = ["--output", str(tmp_path / "outputs")]
+    if explicit_variant is not None:
+        argv += ["--baseline-variant", explicit_variant]
+    assert sc.main(argv) == 0
+    assert captured == [expected]
+
+
+@pytest.mark.parametrize("variant", [None, "candidate"])
+def test_verifier_passes_dispatch_baseline_selection_to_review(tmp_path, variant):
+    import os
+    import shutil
+    import subprocess
+    import sys
+    repo = tmp_path / "repo"
+    (repo / "orchestrate").mkdir(parents=True)
+    shutil.copy(Path(__file__).resolve().parents[1] / "orchestrate/verify.sh",
+                repo / "orchestrate/verify.sh")
+    (tmp_path / "enginetailor-fixture").mkdir()
+    calls = tmp_path / "calls.jsonl"
+    executable = tmp_path / "fake-python"
+    executable.write_text("#!" + sys.executable + "\n" +
+        "import json, os, sys\n" +
+        "with open(os.environ['BASELINE_TEST_CALLS'], 'a') as stream: stream.write(json.dumps(sys.argv[1:]) + '\\n')\n" +
+        "if '-c' in sys.argv: print('enginetailor.smoke')\n")
+    executable.chmod(0o755)
+    env = {k:v for k,v in os.environ.items() if not k.startswith("ENGINETAILOR_")}
+    env.update(ENGINETAILOR_PYTHON=str(executable), ENGINETAILOR_SEMANTIC_REVIEW_REQUIRED="1",
+               ENGINETAILOR_SEMANTIC_BASELINE="a" * 40, BASELINE_TEST_CALLS=str(calls))
+    if variant is not None:
+        env['ENGINETAILOR_SEMANTIC_BASELINE_VARIANT'] = variant
+    subprocess.run(["bash", str(repo / "orchestrate/verify.sh"), "fixture"],
+                   env=env, check=True, capture_output=True, text=True)
+    recorded = [json.loads(line) for line in calls.read_text().splitlines()]
+    review = next(row for row in recorded if '--check-review' in row)
+    assert review[review.index('--baseline-variant') + 1] == (variant or 'public')
