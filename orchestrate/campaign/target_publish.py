@@ -285,6 +285,10 @@ required accelerator rather than claim performance from a fallback.
 unchanged helper and consumer ASTs checked against the runtime source.
 `target-spec.json` records the exact relocation; the manifest binds every blob.
 """
+    guide_note = "".join(
+        f"Before validation, follow [DELIVERY.md]({path}) for target setup and required external data.\n\n"
+        for path in spec["overlay_files"] if path.rsplit("/", 1)[-1] == "DELIVERY.md"
+    )
     readme = f"""# {state.target_branch}
 
 Strict target-source tree for one inference target.
@@ -317,6 +321,7 @@ the entry supplies it automatically and accepts no variant override.
 
 ## Use
 
+{guide_note}\
 ```bash
 .venv/bin/python run.py check
 .venv/bin/python run.py infer --prompt {shlex.quote(spec['delivery']['example_prompt'])}
