@@ -80,3 +80,25 @@ Main0f2a9cf trusted judges are independently byte-bound and CPU-reviewed;
 real-model gate/control/state and eventual public ON/OFF qualification remain
 mandatory. Registered direction minicpm-dspark-native-bringup depends on the
 closed preparation direction and recorded correctness_baseline floor.
+
+2026-10-06T07:38Z native DSpark outcome and fresh quality direction:
+Native bring-up archived FAIL at a68c795; source remains excluded. Block ZH167/171
+fails the registered98% bar despite22 state edges and nonregressing full answers.
+Two new and one recovered mismatch sites are not a one-site numerical cause.
+Normal1566.046177->1189.796791ms and fixed643944.897371->4276.449137ms are
+complete rejected-source cost observations, not admitted gain or a ceiling.
+
+**minicpm-dspark-block-parity — ELIGIBLE** for OPEN minicpm5-m4-agent-v1.
+Exact archive shows OFF/no-taps, tapped explicit-loop prefill/returned packed taps
+and multirow projections/SDPA change together. Separate identical-input OFF T1,
+tapped T1 and tapped eight-row controls before one uniform repair. Consult the
+model-specific cast parity, runtime normalizer, packed ownership, native
+reachability and row-batching recipes; re-establish compiler-factor consumption
+or first-divergence preconditions, never import the old timing rejects as wins.
+New120min/two-version contract includes unchanged a68 reconstruction and one
+repair, with full fresh gate/control/ON16 reviews and both640-output cost studies.
+Measured ON normal verify wall50.310075%,draft14.680764%,prefill34.954355% nominates
+the actual consumer only, with no physical recoverable-share claim. Strategic
+ENABLE can only establish default-OFF selectable support under the unchanged
+external SLA. Registered direction depends on the archived native attempt;
+clock and prior candidate cap remain unchanged.
