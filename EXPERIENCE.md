@@ -174,3 +174,5 @@ runtime stays only in exact archived diff349c379a; admitted a84/defaultOFF
 unchanged. Live norm-factor diagnostics re-establish a compiler arithmetic
 precondition for this distinct fresh tapped body, not a source-gain admission,
 unique compiler cause, broad prefill impossibility or hardware ceiling.
+
+- 2026-10-06T21:09:07Z campaign-merge **minicpm-dspark-native-attention** [STOP] gate=FAIL equal_category_geomean_request_latency_ms 1097.6556303485029->1055.9944496359753 — One committed public native-SDPA geometry candidate; complete worker draw GATE FAIL due to Chinese code-review latency guard, with default OFF and all raw colle
