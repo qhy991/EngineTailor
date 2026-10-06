@@ -231,6 +231,16 @@ a direct16-uppercase-hex filename inside an explicitly bound diagnostic
 inputs, producer scripts, full output reviews and reproduction metadata remain
 in the bounded compact archive. An opaque native capture is retained evidence;
 it does not establish decoded production shader time or traffic.
+Schema3 adds the explicit `metal_capture_buffer` kind for a direct
+`MTLBuffer-<decimal>-<decimal>` resource-snapshot member of a `*.gputrace` bundle.
+This is a separate opt-in authority for large live-resource snapshots; schema2
+does not acquire buffer support. Each snapshot still needs its own exact
+source/external path, size, digest, producer and reproduction binding. Capture
+sidecars, input arrays, source scripts, gates, timings and answer reviews remain
+selected under the unchanged compact per-file and aggregate limits. Raw buffers
+and library blobs remain locally and externally, with the original bundle paths
+recorded for reconstruction. Their presence proves retention, not successful
+capture or production lowering, and a failed diagnostic remains labelled failed.
 Both copies must be regular files with canonical paths; external bytes must
 remain outside every Git worktree. Only those explicit typed raw bindings are
 omitted from the Git copy. Other gates, reviews, timings and metadata retain

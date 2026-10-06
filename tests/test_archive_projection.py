@@ -293,3 +293,125 @@ class ArchiveProjectionTests(unittest.TestCase):
                     self.assertFalse(fixture.dest.exists())
                 finally:
                     fixture.doCleanups()
+
+    def add_capture_buffer(self):
+        self.add_capture()
+        self.buffer = self.capture.parent / "MTLBuffer-1280-0"
+        self.buffer.write_bytes(b"live captured BF16 resource" * 4096)
+        self.buffer_external = self.ext.parent / (self.sha(self.buffer) + ".mtlbuffer")
+        shutil.copy2(self.buffer, self.buffer_external)
+        self.sidecar = self.capture.parent / "device-resources-0x1234"
+        self.sidecar.write_bytes(b"native resource table")
+        self.data["schema_version"] = 3
+        self.data["artifacts"].append({
+            "kind": "metal_capture_buffer", "source_path": str(self.buffer.relative_to(self.wt)),
+            "external_path": str(self.buffer_external), "size_bytes": self.buffer.stat().st_size,
+            "sha256": self.sha(self.buffer), "producer": "bounded native capture fixture",
+            "reproduction": "restore snapshot at exact bundle path with retained resource sidecars",
+            "reason": "failed diagnostic retains live resource snapshots; not lowering proof",
+        })
+        self.seal()
+
+    def test_v3_buffer_snapshot_keeps_sidecars_originals_and_cleanup_block(self):
+        self.add_capture_buffer()
+        before = [self.sha(p) for p in (self.raw, self.capture, self.buffer)]
+        result = self.archive()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        receipt = json.loads((self.dest / "EXTERNAL-RETENTION.json").read_text())
+        self.assertEqual(receipt["schema_version"], 3)
+        self.assertEqual([x["kind"] for x in receipt["external_artifacts"]],
+                         ["diagnostic_npz", "metal_capture_blob", "metal_capture_buffer"])
+        self.assertEqual(receipt["external_bytes"], sum(p.stat().st_size for p in
+                                                      (self.raw, self.capture, self.buffer)))
+        self.assertEqual([self.sha(p) for p in (self.raw, self.capture, self.buffer)], before)
+        self.assertEqual([self.sha(p) for p in (self.ext, self.capture_external, self.buffer_external)], before)
+        self.assertFalse((self.dest / "evidence/evidence" / self.buffer.parent.name / self.buffer.name).exists())
+        for p in (self.capture_metadata, self.sidecar):
+            self.assertEqual((self.dest / "evidence/evidence" / p.parent.name / p.name).read_bytes(), p.read_bytes())
+        self.assertIn("local raw evidence originals, task ref and worktree must remain intact", result.stdout)
+        self.assertNotIn("git worktree remove", result.stdout)
+        from types import SimpleNamespace
+        from unittest import mock
+        from orchestrate.campaign import cleanup
+        state = SimpleNamespace(tasks={"big": {"merge": {"archived": True}}}, cleanup_policy="safe")
+        with mock.patch.object(cleanup, "_git", side_effect=AssertionError("must retain originals/ref")):
+            self.assertEqual(cleanup.cleanup_task(state, "big", repo=self.repo)["status"], "blocked")
+
+    def test_buffer_snapshots_fail_closed_and_cannot_hide_sidecars(self):
+        def rename_buffer(f, name):
+            target = f.buffer.with_name(name)
+            f.buffer.rename(target)
+            f.data["artifacts"][2]["source_path"] = str(target.relative_to(f.wt))
+        def move_buffer(f, target):
+            target.parent.mkdir(parents=True, exist_ok=True)
+            f.buffer.rename(target)
+            f.data["artifacts"][2]["source_path"] = str(target.relative_to(f.wt))
+        mutations = {
+            "schema2 rejects buffer kind": lambda f: f.data.update(schema_version=2),
+            "missing type": lambda f: f.data["artifacts"][2].pop("kind"),
+            "buffer labelled library": lambda f: f.data["artifacts"][2].update(kind="metal_capture_blob"),
+            "library labelled buffer": lambda f: f.data["artifacts"][1].update(kind="metal_capture_buffer"),
+            "sidecar labelled buffer": lambda f: f.data["artifacts"][2].update(source_path=str(f.sidecar.relative_to(f.wt))),
+            "wrong case": lambda f: rename_buffer(f, "mtlbuffer-1280-0"),
+            "extra suffix": lambda f: rename_buffer(f, "MTLBuffer-1280-0.json"),
+            "negative id": lambda f: rename_buffer(f, "MTLBuffer--1-0"),
+            "noncanonical id": lambda f: rename_buffer(f, "MTLBuffer-01280-0"),
+            "nested resource": lambda f: move_buffer(f, f.buffer.parent / "nested" / f.buffer.name),
+            "outside capture": lambda f: move_buffer(f, f.raw.parent / f.buffer.name),
+            "wrong bundle suffix": lambda f: move_buffer(f, f.raw.parent / "capture.trace" / f.buffer.name),
+            "traversal": lambda f: f.data["artifacts"][2].update(source_path="runs/big/evidence/../evidence/actual-layer0-attention.gputrace/MTLBuffer-1280-0"),
+            "missing snapshot": lambda f: f.buffer.unlink(),
+            "missing copy": lambda f: f.buffer_external.unlink(),
+            "source changed": lambda f: f.buffer.write_bytes(b"z" * f.buffer.stat().st_size),
+            "copy changed": lambda f: f.buffer_external.write_bytes(b"z" * f.buffer.stat().st_size),
+            "duplicate buffer": lambda f: f.data["artifacts"].append(dict(f.data["artifacts"][2])),
+            "source symlink": lambda f: (f.buffer.unlink(), f.buffer.symlink_to(f.buffer_external)),
+            "copy symlink": lambda f: (f.buffer_external.unlink(), f.buffer_external.symlink_to(f.buffer)),
+            "unbound large snapshot": lambda f: (f.buffer.parent / "MTLBuffer-9-0").write_bytes(f.buffer.read_bytes()),
+            "sidecar limit unchanged": lambda f: f.sidecar.write_bytes(b"x" * 8193),
+        }
+        for name, mutation in mutations.items():
+            with self.subTest(name=name):
+                fixture = ArchiveProjectionTests()
+                fixture.setUp()
+                try:
+                    fixture.add_capture_buffer()
+                    mutation(fixture)
+                    fixture.seal()
+                    result = fixture.archive()
+                    self.assertNotEqual(result.returncode, 0, result.stdout)
+                    self.assertFalse(fixture.dest.exists())
+                finally:
+                    fixture.doCleanups()
+
+    def test_buffer_snapshot_bytes_rechecked_after_compact_copy(self):
+        import sys
+        from unittest import mock
+        from orchestrate import archive_intake
+        with mock.patch.dict(sys.modules, {"archive_intake": archive_intake}):
+            from orchestrate import archive_projection
+        for which in ("source", "external"):
+            with self.subTest(which=which):
+                fixture = ArchiveProjectionTests()
+                fixture.setUp()
+                try:
+                    fixture.add_capture_buffer()
+                    copy = archive_projection.shutil.copy2
+                    changed = False
+                    def change_after_copy(source, target):
+                        nonlocal changed
+                        result = copy(source, target)
+                        if not changed:
+                            p = fixture.buffer if which == "source" else fixture.buffer_external
+                            p.write_bytes(b"z" * p.stat().st_size)
+                            changed = True
+                        return result
+                    with mock.patch.object(archive_projection.shutil, "copy2", side_effect=change_after_copy):
+                        with self.assertRaisesRegex(archive_projection.ProjectionError, "digest mismatch"):
+                            archive_projection.project(repo=fixture.repo, worktree=fixture.wt,
+                                slug="big", base=fixture.base, head=fixture.base,
+                                spec_path=fixture.spec, destination=fixture.dest,
+                                max_bytes=32768, max_file_bytes=8192)
+                    self.assertFalse(fixture.dest.exists())
+                finally:
+                    fixture.doCleanups()

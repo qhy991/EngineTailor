@@ -3,6 +3,8 @@
 This only omits explicitly bound diagnostic NPZ tensors or typed native Metal
 capture blobs from the Git copy. Schema1 remains NPZ-only; schema2 requires an
 explicit kind for every artifact and restricts capture blobs to bundle members.
+Schema3 additionally admits exact typed MTLBuffer resource snapshots, while
+keeping capture sidecars and all other evidence under the ordinary limits.
 Both original and external bytes are verified; neither is moved or removed.
 All other evidence retains the existing intake and size-limit policy.
 """
@@ -94,7 +96,7 @@ def project(*, repo: Path, worktree: Path, slug: str, base: str, head: str,
               "candidate_commit", "task_sha256", "contract_sha256",
               "retain_local_originals", "metadata_files", "artifacts", "external_root"}
     if (not isinstance(data, dict) or set(data) != fields
-            or type(data["schema_version"]) is not int or data["schema_version"] not in {1, 2}):
+            or type(data["schema_version"]) is not int or data["schema_version"] not in {1, 2, 3}):
         raise ProjectionError("invalid retention spec schema")
     campaign = data["campaign"]
     if not isinstance(campaign, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", campaign) or ".." in campaign:
@@ -158,12 +160,15 @@ def project(*, repo: Path, worktree: Path, slug: str, base: str, head: str,
     external_paths = set()
     for entry in artifacts:
         artifact_fields = {"source_path", "external_path", "size_bytes", "sha256", "producer", "reproduction", "reason"}
-        if data["schema_version"] == 2:
+        if data["schema_version"] >= 2:
             artifact_fields.add("kind")
         if not isinstance(entry, dict) or set(entry) != artifact_fields:
             raise ProjectionError("invalid raw artifact binding")
         kind = entry.get("kind", "diagnostic_npz")
-        if not isinstance(kind, str) or kind not in {"diagnostic_npz", "metal_capture_blob"}:
+        allowed_kinds = {"diagnostic_npz", "metal_capture_blob"}
+        if data["schema_version"] == 3:
+            allowed_kinds.add("metal_capture_buffer")
+        if not isinstance(kind, str) or kind not in allowed_kinds:
             raise ProjectionError("unsupported raw artifact kind")
         for field in ("producer", "reproduction", "reason"):
             if not isinstance(entry[field], str) or not entry[field].strip():
@@ -174,12 +179,14 @@ def project(*, repo: Path, worktree: Path, slug: str, base: str, head: str,
             raise ProjectionError("raw artifacts must occupy the exact diagnostic evidence subtree")
         if kind == "diagnostic_npz" and source.suffix != ".npz":
             raise ProjectionError("diagnostic_npz requires a reviewed raw NPZ tensor")
-        if kind == "metal_capture_blob":
+        if kind in {"metal_capture_blob", "metal_capture_buffer"}:
             evidence_relative = rel.parts[1:] if rel.parts[0] == "evidence" else rel.parts[3:]
+            member_pattern = (r"[0-9A-F]{16}" if kind == "metal_capture_blob" else
+                              r"MTLBuffer-(?:0|[1-9][0-9]*)-(?:0|[1-9][0-9]*)")
             if (len(evidence_relative) != 2
                     or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*[.]gputrace", evidence_relative[0])
-                    or not re.fullmatch(r"[0-9A-F]{16}", evidence_relative[1])):
-                raise ProjectionError("metal_capture_blob requires one direct16-hex member of a diagnostic.gputrace bundle")
+                    or not re.fullmatch(member_pattern, evidence_relative[1])):
+                raise ProjectionError(f"{kind} requires one direct typed member of a diagnostic.gputrace bundle")
         external = absolute(entry["external_path"])
         if not inside(external, external_root) or any(inside(external, root) for root in forbidden_roots):
             raise ProjectionError("external artifact must be outside all Git worktrees")
