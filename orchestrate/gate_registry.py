@@ -25,10 +25,19 @@ class GateCapability:
     precision_policy: str = "standard"
     max_shape_positionals: int = 1
     smoke_module: str = "enginetailor.smoke"
+    # Owner-reviewed gates may be newer than an immutable existing-target seed.
+    # Execute their registered module bytes from the trusted control checkout;
+    # the candidate worktree remains the runtime source under test.
+    trusted_entry: bool = False
+    semantic_module: str | None = None
 
     def __post_init__(self) -> None:
         if self.precision_policy not in {"standard", "same_quant"}:
             raise ValueError("unsupported gate precision_policy")
+        if self.semantic_module is not None and not re.fullmatch(
+                r"enginetailor\.models\.[A-Za-z_][A-Za-z0-9_]*\.gate_[A-Za-z_][A-Za-z0-9_]*",
+                self.semantic_module):
+            raise ValueError("semantic_module must be an explicitly registered model gate adapter")
         if self.max_shape_positionals not in {0, 1}:
             raise ValueError("gate max_shape_positionals must be 0 or 1")
         value_names = [name for name, _ in self.value_flags]
@@ -59,6 +68,16 @@ class GateCapability:
 # not optimization acceptance authorities and must never become eligible just
 # because their filenames happen to start with ``gate_``.
 GATES = {
+    # Separate experiment, unchanged >=98% scorer, own frozen independent
+    # oracle, actual official BF16 proposal/verification and state edges.
+    "enginetailor.models.minicpm.gate_dspark": GateCapability(
+        precisions=frozenset({"bf16"}),
+        allowed_flags=frozenset(),
+        max_shape_positionals=0,
+        smoke_module="enginetailor.models.minicpm.smoke",
+        trusted_entry=True,
+        semantic_module="enginetailor.models.minicpm.gate_semantic_dspark",
+    ),
     # MiniCPM5-2B on Apple M4: experiment-owned bilingual agent inputs,
     # independent HF/MPS reference trajectories, and corrupt-output control.
     "enginetailor.models.minicpm.gate": GateCapability(

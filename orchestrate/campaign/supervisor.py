@@ -52,6 +52,7 @@ VERIFY = REPO / "orchestrate" / "verify.sh"
 _VERIFY_ENV_KEYS = frozenset(
     {
         "ENGINETAILOR_MODEL_DIR",
+        "ENGINETAILOR_DSPARK_DRAFT_DIR",
         "ENGINETAILOR_MODEL_REPO",
         "ENGINETAILOR_PYTHON",
         "ENGINETAILOR_CAMPAIGN_GPUS",

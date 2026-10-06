@@ -34,7 +34,8 @@ def _clean_environment(
         # These are dispatch-pinned authorities, not candidate selectors.
         # The supervisor clears ambient values before restoring its trusted
         # verify_env; preserve them across the second sanitization boundary.
-        for key in ("ENGINETAILOR_MODEL_DIR", "ENGINETAILOR_MODEL_REPO", "ENGINETAILOR_CAMPAIGN_GPUS")
+        for key in ("ENGINETAILOR_MODEL_DIR", "ENGINETAILOR_MODEL_REPO", "ENGINETAILOR_CAMPAIGN_GPUS",
+                    "ENGINETAILOR_DSPARK_DRAFT_DIR")
         if key in child
     }
     for key in list(child):
@@ -105,8 +106,17 @@ def command(
     config = resolve(worktree)
     argv = list(config["argv"])
     argv[0] = python_executable or sys.executable
+    registered = capability(str(config["gate_module"]))
     if negative_control:
-        argv = capability(str(config["gate_module"])).control.resolve(argv)
+        argv = registered.control.resolve(argv)
+    if registered.trusted_entry:
+        # Registry-owned opt-in only: TASK/RESULT/environment cannot choose an
+        # executable. Avoid importing a same-named worker gate from its cwd.
+        root = Path(__file__).resolve().parents[1]
+        entry = root.joinpath(*str(config["gate_module"]).split(".")).with_suffix(".py")
+        if not entry.is_file() or not entry.resolve().is_relative_to(root):
+            raise ValueError("registered trusted gate entry is missing or escaped control checkout")
+        argv = [argv[0], str(entry), "--runtime-worktree", str(worktree.resolve()), *argv[3:]]
     return argv, dict(config["environment"]), config
 
 

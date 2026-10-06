@@ -222,3 +222,36 @@ class AcceptanceRunnerTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_registered_trusted_gate_uses_control_bytes_and_exact_runtime_checkout(tmp_path, monkeypatch):
+    from dataclasses import replace
+    from orchestrate import acceptance_runner as runner, gate_registry
+    module = "enginetailor.models.minicpm.gate"
+    monkeypatch.setitem(gate_registry.GATES, module,
+                        replace(gate_registry.GATES[module], trusted_entry=True))
+    worker_shadow = tmp_path / "enginetailor/models/minicpm/gate.py"
+    worker_shadow.parent.mkdir(parents=True)
+    worker_shadow.write_text("raise AssertionError('worker judge must not execute')\n")
+    monkeypatch.setattr(runner, "resolve", lambda _: {
+        "argv": ["python", "-m", module, "--candidate-variant=candidate"],
+        "gate_module": module, "environment": {}})
+    argv, environment, _ = runner.command(tmp_path, python_executable="/trusted/python")
+    trusted = Path(runner.__file__).resolve().parents[1] / "enginetailor/models/minicpm/gate.py"
+    assert argv == ["/trusted/python", str(trusted), "--runtime-worktree", str(tmp_path.resolve()),
+                    "--candidate-variant=candidate"]
+    assert environment == {}
+    control, _, _ = runner.command(tmp_path, negative_control=True,
+                                   python_executable="/trusted/python")
+    assert control == [*argv, "--negative-control"]
+
+
+def test_unregistered_trusted_entry_is_never_selected_by_task_environment(tmp_path, monkeypatch):
+    from orchestrate import acceptance_runner as runner
+    module = "enginetailor.models.minicpm.gate"
+    monkeypatch.setattr(runner, "resolve", lambda _: {
+        "argv": ["python", "-m", module, "--candidate-variant=candidate"],
+        "gate_module": module, "environment": {"ENGINETAILOR_TRUSTED_ENTRY": "/evil"},
+        "trusted_entry": True})
+    argv, _, _ = runner.command(tmp_path, python_executable="/trusted/python")
+    assert argv == ["/trusted/python", "-m", module, "--candidate-variant=candidate"]
