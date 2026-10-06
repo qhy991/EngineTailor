@@ -63,22 +63,29 @@ quality_oracle: base-model""",
 )
 
 
-def test_trusted_registered_gate_resolves_without_a_worker_judge(tmp_path):
+def test_trusted_registered_gate_resolves_without_a_worker_judge(tmp_path, monkeypatch):
+    from dataclasses import replace
+    from orchestrate import gate_registry
+    # Exercise the shared trusted-entry contract using the worked family that
+    # exists in both source main and its generated substrate projection.
+    module = "enginetailor.models.llama.gate"
+    monkeypatch.setitem(gate_registry.GATES, module,
+                        replace(gate_registry.GATES[module], trusted_entry=True))
     task = tmp_path / "TASK.md"
-    task.write_text(V2_TASK.replace("enginetailor.models.qwen3.gate 128", "enginetailor.models.minicpm.gate_dspark")
-                    .replace("enginetailor.models.qwen3.gate", "enginetailor.models.minicpm.gate_dspark"))
-    smoke = tmp_path / "enginetailor/models/minicpm/smoke.py"
+    task.write_text(V2_TASK.replace("enginetailor.models.qwen3.gate 128", module)
+                    .replace("enginetailor.models.qwen3.gate", module))
+    smoke = tmp_path / "enginetailor/models/llama/smoke.py"
     smoke.parent.mkdir(parents=True)
     smoke.write_text("# immutable seed CPU smoke\n")
     compiled = compile_task_contract(task, strict=True, repo_root=tmp_path)
     path = tmp_path / ".task-contract.json"
     path.write_text(json.dumps(compiled))
-    assert not (smoke.parent / "gate_dspark.py").exists()
+    assert not (smoke.parent / "gate.py").exists()
     resolved = verify_config.resolve(tmp_path)
-    assert resolved["gate_module"] == "enginetailor.models.minicpm.gate_dspark"
+    assert resolved["gate_module"] == module
     from orchestrate import acceptance_runner
     argv, env, _ = acceptance_runner.command(tmp_path)
-    trusted = Path(acceptance_runner.__file__).resolve().parents[1] / "enginetailor/models/minicpm/gate_dspark.py"
+    trusted = Path(acceptance_runner.__file__).resolve().parents[1] / "enginetailor/models/llama/gate.py"
     assert argv[1] == str(trusted) and argv[3] == str(tmp_path.resolve())
     assert env["PYTHONSAFEPATH"] == "1"
 
