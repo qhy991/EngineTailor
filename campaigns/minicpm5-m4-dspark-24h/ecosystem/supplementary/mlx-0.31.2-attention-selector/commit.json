@@ -1,0 +1,35 @@
+{
+  "sha": "68cf2fddd8de5edd8ab3d926391772b2e2cedad8",
+  "node_id": "C_kwDOKzRn19oAKDY4Y2YyZmRkZDhkZTVlZGQ4YWIzZDkyNjM5MTc3MmIyZTJjZWRhZDg",
+  "url": "https://api.github.com/repos/ml-explore/mlx/git/commits/68cf2fddd8de5edd8ab3d926391772b2e2cedad8",
+  "html_url": "https://github.com/ml-explore/mlx/commit/68cf2fddd8de5edd8ab3d926391772b2e2cedad8",
+  "author": {
+    "name": "Cameron Churchwell",
+    "email": "53796107+CameronChurchwell@users.noreply.github.com",
+    "date": "2026-04-22T00:35:20Z"
+  },
+  "committer": {
+    "name": "GitHub",
+    "email": "noreply@github.com",
+    "date": "2026-04-22T00:35:20Z"
+  },
+  "tree": {
+    "sha": "daeca1f087e8437eb1a00ed96876728a47e5923a",
+    "url": "https://api.github.com/repos/ml-explore/mlx/git/trees/daeca1f087e8437eb1a00ed96876728a47e5923a"
+  },
+  "message": "Fix mx.prod vjp for complex types (#3433)",
+  "parents": [
+    {
+      "sha": "c594e6ec3809dba0aa46a1e5619ce235a5069d8f",
+      "url": "https://api.github.com/repos/ml-explore/mlx/git/commits/c594e6ec3809dba0aa46a1e5619ce235a5069d8f",
+      "html_url": "https://github.com/ml-explore/mlx/commit/c594e6ec3809dba0aa46a1e5619ce235a5069d8f"
+    }
+  ],
+  "verification": {
+    "verified": true,
+    "reason": "valid",
+    "signature": "-----BEGIN PGP SIGNATURE-----\n\nwsFcBAABCAAQBQJp6BfICRC1aQ7uu5UhlAAAF4EQAD0Abuo/jCVIZ3Nzg/DIcKL1\n0Ztg+DQPtgZW3EAWa64GwAjYo2+cCqx6i8icoNOPk/HmbmoNDjgb1b1n3Ye6z0O/\nA9v5U5Ek0zTjMxRKkbLbMYZHGN9l8+COq8idg4UOUpLbTW7/ObfWXge111W8e8a5\nz2BJRexl4bvJ/TzEAW1KLSrK9kTznMu1JEvh2r1GEu40+xbFI9tHccCgQf/KSHp5\nByJ8y4+TNiNAG2lJmVOOgkACgfokyKUpvdT9W6JYcPdFIlJfpBiMnfxoHomA8WJr\n34+j+lPN7Rt1+2vNyeaPTGFKGM81fG6FXqrLEf2bMUFBGPS69KuloB3hVmXmET5T\nhYTdih92NJduLe2W6bwRcpp3MA30VW1vpMWGGt6Lm0303otyiQmIvupZWcsX4vlJ\nZhiptboHyUcTKrmDgf9U0JzjUWWz5zKsiA8pu/1fQVtw1R7L8mIV+D+tICQkb/ST\nregUmEAm1RZxJ42Oq3HuyX2j2bJ7qUX0ySvTIkyqc56vlTqSZgAgbZq+zt+Zt880\nSsV7Ktgx9wQUESgP+SlrD0jMHKJigjb+N85vpdF54I9xfRvT3mOs1Vt2G3FHTdzK\nYeuOTve/2+oDyHg9O+rTm3Zo97gHMoZ5+8XggzNAvmXmqBrO60rOdFD3qEbYt7eZ\nkXljGyPrJ2y75gSu6OjI\n=2fHm\n-----END PGP SIGNATURE-----\n",
+    "payload": "tree daeca1f087e8437eb1a00ed96876728a47e5923a\nparent c594e6ec3809dba0aa46a1e5619ce235a5069d8f\nauthor Cameron Churchwell <53796107+CameronChurchwell@users.noreply.github.com> 1776818120 -0500\ncommitter GitHub <noreply@github.com> 1776818120 -0700\n\nFix mx.prod vjp for complex types (#3433)",
+    "verified_at": "2026-04-22T00:35:21Z"
+  }
+}
