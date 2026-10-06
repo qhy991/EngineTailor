@@ -199,6 +199,7 @@ recipes/minicpm-packed-residual-ownership.md
 recipes/minicpm-prefill-last-position-head.md
 recipes/minicpm-prefill-runtime-normalizer.md
 recipes/mlx-padded-batch-retains-m1-projection-reduction.md
+recipes/mlx-shapeless-draft-geometry-partition.md
 recipes/mma-fragment-writeback-mapping-is-a-port-contract.md
 recipes/moe-masked-grouped-gemm-block-m-by-expected-m.md
 recipes/native-elementwise-256bit-vectorization.md

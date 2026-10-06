@@ -2,6 +2,7 @@
 
 | id | op | bottleneck | verdict | hook |
 |---|---|---|---|---|
+| [mlx-shapeless-draft-geometry-partition](mlx-shapeless-draft-geometry-partition.md) | e2e.pipeline | capture-incompatibility | CONDITIONAL | Separate fresh/nonempty prefix and context geometry, pass live positions/KV and publish state outside the pure proposal body.102 eager-identical calls do not establish gain; both full source draws STOP, default OFF. |
 | [mlx-padded-batch-retains-m1-projection-reduction](mlx-padded-batch-retains-m1-projection-reduction.md) | gemm.projection | launch-bound | CONDITIONAL | Owned K+1 row padding prevents installed MLX batch folding and keeps M1 GEMV reduction; actual width8 calls2360->295, two full source draws gain68.30%/67.85%, default OFF. Reprove consumed lowering/state/full quality; no physical bandwidth claim. |
 | [minicpm-prefill-last-position-head](minicpm-prefill-last-position-head.md) | gemm.projection | compute-bound | CONDITIONAL | Keep complete decoder/KV and project its final consumed row; independent worker40/manager40 gains18.233188%/19.474603% pass quality/stability. Source admitted; transfer needs the actual consumer, not isolated head barriers. |
 | [minicpm-prefill-runtime-normalizer](minicpm-prefill-runtime-normalizer.md) | rmsnorm | numerics-acceptance | CONDITIONAL | Inspect actual static-scalar lowering and preserve norm cast order with a consumed runtime factor. Bounded old-source quality intervention429->432/433; both full production40-arm compositions miss stability and remain rejected. |
