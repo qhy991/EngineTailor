@@ -10,6 +10,12 @@ import pytest
 from orchestrate import semantic_compare as sc
 
 
+@pytest.fixture(autouse=True)
+def isolated_reference_environment(monkeypatch):
+    # CPU fixtures own their original-output corpus, even in a live manager.
+    monkeypatch.delenv("ENGINETAILOR_SEMANTIC_REFERENCE", raising=False)
+
+
 def test_cuda_adapter_requires_experiment_owned_suite(tmp_path, monkeypatch):
     for key in ("RUNTIME", "SUITE", "MODEL", "REVISION"):
         monkeypatch.setattr(sc, key, getattr(sc, key))
@@ -420,8 +426,8 @@ def test_verifier_passes_dispatch_baseline_selection_to_review(tmp_path, variant
     executable = tmp_path / "fake-python"
     executable.write_text("#!" + sys.executable + "\n" +
         "import json, os, sys\n" +
-        "with open(os.environ['BASELINE_TEST_CALLS'], 'a') as stream: stream.write(json.dumps(sys.argv[1:]) + '\\n')\n" +
-        "if '-c' in sys.argv: print('enginetailor.smoke')\n")
+        "with open(os.environ['BASELINE_TEST_CALLS'], 'a') as stream: stream.write(json.dumps({'argv':sys.argv[1:], 'safe_path':os.environ.get('PYTHONSAFEPATH')}) + '\\n')\n" +
+        "if '-c' in sys.argv: print(os.path.join(sys.argv[-1], 'orchestrate', 'semantic_compare.py') if 'semantic_module' in sys.argv[2] else 'enginetailor.smoke')\n")
     executable.chmod(0o755)
     env = {k:v for k,v in os.environ.items() if not k.startswith("ENGINETAILOR_")}
     env.update(ENGINETAILOR_PYTHON=str(executable), ENGINETAILOR_SEMANTIC_REVIEW_REQUIRED="1",
@@ -431,5 +437,7 @@ def test_verifier_passes_dispatch_baseline_selection_to_review(tmp_path, variant
     subprocess.run(["bash", str(repo / "orchestrate/verify.sh"), "fixture"],
                    env=env, check=True, capture_output=True, text=True)
     recorded = [json.loads(line) for line in calls.read_text().splitlines()]
-    review = next(row for row in recorded if '--check-review' in row)
+    review_call = next(row for row in recorded if '--check-review' in row['argv'])
+    assert review_call['safe_path'] == '1'
+    review = review_call['argv']
     assert review[review.index('--baseline-variant') + 1] == (variant or 'public')
