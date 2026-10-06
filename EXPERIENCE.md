@@ -136,3 +136,5 @@ campaigns/minicpm5-m4-agent-18h/measurement-review. Original deadline unchanged.
 - 2026-10-06T06:00:58Z campaign-merge **minicpm-dspark-preparation** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1668.5824294090064->1668.5824294090064 — Read-only no-draft preparation with green registered gate/control,16 unchanged reviewed answers,80 primary samples,full EOS/profile evidence and strict official
 
 - 2026-10-06T07:19:07Z campaign-merge **minicpm-dspark-native-bringup** [FAIL] gate=FAIL equal_category_geomean_request_latency_ms 1566.0461773357752->1189.796790751555 — FAIL archive-only; real BF16 DSpark state edges pass but Chinese numerical gate fails; full outputs and measured cost retained.
+
+- 2026-10-06T09:53:45Z campaign-merge **minicpm-dspark-block-parity** [ENABLE] gate=PASS equal_category_geomean_request_latency_ms 1593.008235225378->3603.987496480665 — Qualified default-OFF official BF16 DSpark manual support;430/433 overall and ZH168/171; both complete cost studies retained/reviewed; no speedup claim.
