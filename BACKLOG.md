@@ -65,3 +65,18 @@ independent BF16 oracle and fresh complete-consumer/profile evidence only.
 It is not measured DSpark headroom, source admission or a speedup claim.
 Campaign tasks/minicpm-dspark-preparation.md pins120min, no source edits,
 full16case meanings/80primary rows, immutable stack and official BF16 block7.
+
+2026-10-06T06:20Z DSpark preparation independently verified and archived:
+**minicpm-dspark-native-bringup — ELIGIBLE** for OPEN minicpm5-m4-agent-v1.
+Fresh exact6247 complete-EOS1709.352ms/TPOT60.058ms/TTFT301.313ms,
+peak5837574252bytes,415/417 selected full-step hits and zero block hits are
+recorded in runs/minicpm-dspark-preparation/RESULT.md and measurement-summary.json.
+Repeated target invocation is the measured consumer for native seven-proposal,
+eight-row verification; its achievable gain is unknown. This bounded120min,
+two-version task admits only correct manually selectable default-OFF support
+under the prospective external support SLA, with full ON semantics and both
+normalEOS/fixed64 OFF/ON cost datasets. No default-ON or speedup claim.
+Main0f2a9cf trusted judges are independently byte-bound and CPU-reviewed;
+real-model gate/control/state and eventual public ON/OFF qualification remain
+mandatory. Registered direction minicpm-dspark-native-bringup depends on the
+closed preparation direction and recorded correctness_baseline floor.
