@@ -74,7 +74,8 @@ def cmd_continue(args) -> int:
 def cmd_finalize_source_search(args) -> int:
     try:
         result = _search_finalize.finalize(args.name, args.qualification_task,
-            args.evidence_path, repo=REPO, dry_run=args.dry_run)
+            args.evidence_path, repo=REPO, dry_run=args.dry_run,
+            reserve_spec=getattr(args, "reserve_spec", None))
     except (OSError, ValueError, RuntimeError) as exc:
         print(f"finalize-source-search error: {exc}", file=sys.stderr)
         return 1
@@ -1328,6 +1329,7 @@ def build_parser() -> argparse.ArgumentParser:
     pfs.add_argument("--name", required=True)
     pfs.add_argument("--qualification-task", required=True)
     pfs.add_argument("--evidence-path", action="append", required=True)
+    pfs.add_argument("--reserve-spec", help="committed additive earlier delivery reserve; original owner clocks remain unchanged")
     pfs.add_argument("--dry-run", action="store_true")
     pfs.set_defaults(func=cmd_finalize_source_search)
 

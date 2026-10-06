@@ -1,6 +1,9 @@
 """End an authorized continuation's source budget while preserving delivery time.
 
-Only the committed source cutoff is authority. A fresh exact-tip read-only
+The default authority is the committed source cutoff. An explicitly reviewed
+delivery-reserve spec can exhaust the research allocation earlier within a
+bound original minimum-reserve window, without changing its clocks.
+A fresh exact-tip read-only
 qualification must already be independently green and archived. This records
 stopped_incomplete, never scientific closure or hardware-qualified delivery.
 """
@@ -9,6 +12,7 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import json
+import math
 from pathlib import Path
 
 from . import collect, continuation, coverage, events, lifecycle, merge, promotion, state
@@ -18,7 +22,120 @@ class SearchFinalizeError(ValueError):
     pass
 
 
-def validate(st, qualification_slug, evidence_paths, *, repo, now=None):
+_RESERVE_FIELDS = {"schema_version", "purpose", "campaign", "target_id", "reviewer",
+    "window_authority", "authorization_excerpt", "integration_commit",
+    "qualification_task", "earliest_finalize_utc", "remaining_operations_minutes",
+    "scheduling_evidence"}
+_OPERATIONS = {"promotion_projection", "public_inference_semantic_review",
+    "public_mode_checks_gate_control", "joint_public_benchmark",
+    "benchmark_review_receipt", "recovery"}
+_MINIMUM_RESERVE_AUTHORIZATION = ("Reserve at least the final two hours for final source "
+    "qualification, full comparison/review, archive, promotion and public hardware qualification.")
+
+
+def _regular_committed(repo, raw, expected=None):
+    relative = continuation._path(str(raw))
+    path = repo.resolve() / relative
+    if path.resolve(strict=True) != path or not path.is_file():
+        raise SearchFinalizeError("reserve input must be a canonical regular repository file")
+    data = continuation._committed(repo, "main", relative, expected)
+    if path.read_bytes() != data:
+        raise SearchFinalizeError("reserve input must be committed unchanged on main")
+    return data
+
+
+def _positive_minutes(value):
+    try:
+        valid = type(value) in (int, float) and math.isfinite(value) and value > 0
+    except OverflowError:
+        valid = False
+    if not valid:
+        raise SearchFinalizeError("reserve allocations must be positive finite minutes")
+    return value
+
+
+def _require_digest(value):
+    if (not isinstance(value, str) or len(value) != 64
+            or any(char not in "0123456789abcdef" for char in value)):
+        raise SearchFinalizeError("reserve binding requires an exact SHA256 digest")
+    return value
+
+
+def _delivery_reserve(st, slug, raw, head, task, *, repo, now, cutoff, end):
+    """Validate additive planning authority; all final qualification checks remain."""
+    if st.substrate_kind != "existing_target" or st.continuations or not st.original_window:
+        raise SearchFinalizeError("earlier reserve requires a bound original existing-target window")
+    data = _regular_committed(repo, raw)
+    spec = json.loads(data)
+    if (not isinstance(spec, dict) or set(spec) != _RESERVE_FIELDS or type(spec["schema_version"]) is not int
+            or spec["schema_version"] != 1 or spec["purpose"] != "final_delivery_reserve"
+            or spec["campaign"] != st.name or spec["target_id"] != st.target_identity["id"]
+            or not isinstance(spec["reviewer"], str) or not spec["reviewer"].strip()
+            or spec["integration_commit"] != head or spec["qualification_task"] != slug):
+        raise SearchFinalizeError("delivery reserve spec does not bind this campaign/task/source")
+    window = st.original_window
+    authority = {key: window[key] for key in ("spec_path", "spec_sha256", "review_commit")}
+    if spec["window_authority"] != authority:
+        raise SearchFinalizeError("delivery reserve differs from original window authority")
+    owner = _regular_committed(repo, window["authorization_path"], window["authorization_sha256"])
+    normalize = lambda value: " ".join(value.split())
+    if (spec["authorization_excerpt"] != _MINIMUM_RESERVE_AUTHORIZATION
+            or normalize(_MINIMUM_RESERVE_AUTHORIZATION) not in normalize(owner.decode())):
+        raise SearchFinalizeError("owner authorization lacks explicit minimum delivery reserve")
+    if not isinstance(spec["earliest_finalize_utc"], str):
+        raise SearchFinalizeError("delivery reserve time must be an exact UTC timestamp")
+    earliest = continuation._parse(spec["earliest_finalize_utc"])
+    start, _ = st.wall_window()
+    if not start < earliest < cutoff or not earliest <= now < end:
+        raise SearchFinalizeError("delivery reserve is early, expired or outside the original window")
+    operations = spec["remaining_operations_minutes"]
+    if not isinstance(operations, dict) or set(operations) != _OPERATIONS:
+        raise SearchFinalizeError("delivery reserve must cover every remaining operation")
+    total = sum(_positive_minutes(value) for value in operations.values())
+    if not (end-cutoff).total_seconds()/60 < total <= (end-now).total_seconds()/60:
+        raise SearchFinalizeError("remaining delivery budget is insufficient or no longer fits")
+    timing = spec["scheduling_evidence"]
+    if not isinstance(timing, dict) or set(timing) != {"path", "sha256"}:
+        raise SearchFinalizeError("delivery reserve lacks exact scheduling evidence")
+    measured = json.loads(_regular_committed(repo, timing["path"], _require_digest(timing["sha256"])))
+    if not isinstance(measured, dict) or measured.get("runtime_commit") != head:
+        raise SearchFinalizeError("scheduling evidence has a stale runtime commit")
+    collection_minutes = _positive_minutes(measured.get("recorded_request_and_preparation_minutes"))
+    if operations["joint_public_benchmark"] < collection_minutes:
+        raise SearchFinalizeError("benchmark allocation omits recorded full collection cost")
+    from .verification_evidence import validate_record
+    verification = task["verify"].get("evidence")
+    if not isinstance(verification, dict):
+        raise SearchFinalizeError("earlier reserve requires durable independent raw verification")
+    # Safe cleanup can remove the final measurement worker. Revalidate retained
+    # raw logs/tools/inputs and the same exact source in the clean integration.
+    destination = Path(st.integration_worktree).resolve(strict=True)
+    if (lifecycle.resolve_commit(destination, "HEAD") != head
+            or continuation._git(destination, "status", "--porcelain").strip()):
+        raise SearchFinalizeError("delivery reserve integration worktree must be clean at exact tip")
+    validate_record(repo.resolve(), verification, {**task, "worktree": str(destination)}, head)
+    receipt = json.loads(_regular_committed(repo, verification["path"], verification["sha256"]))
+    receipt_folder = Path(verification["path"]).parent
+    for binding in receipt["raw_output"]:
+        _regular_committed(repo, (receipt_folder / binding["path"]).as_posix(), binding["sha256"])
+    for binding in receipt["tools_after"]:
+        _regular_committed(repo, binding["path"], binding["sha256"])
+    bindings = {binding["path"]: binding["sha256"] for binding in receipt["source_after"]}
+    if not bindings or measured.get("runtime_sha256") != bindings:
+        raise SearchFinalizeError("scheduling evidence does not bind the complete verified runtime")
+    artifacts = measured.get("artifact_sha256")
+    if not isinstance(artifacts, dict) or not artifacts:
+        raise SearchFinalizeError("scheduling evidence requires retained cost artifacts")
+    for path, digest in artifacts.items():
+        _regular_committed(repo, path, _require_digest(digest))
+    return {"path": continuation._path(str(raw)), "sha256": hashlib.sha256(data).hexdigest(),
+        "earliest_finalize_utc": spec["earliest_finalize_utc"],
+        "remaining_operations_minutes": operations, "total_remaining_minutes": total,
+        "scheduling_evidence": timing, "independent_verification": verification,
+        "original_window_authority": authority}
+
+
+def validate(st, qualification_slug, evidence_paths, *, repo, now=None, reserve_spec=None):
     now = now or dt.datetime.now(dt.timezone.utc)
     if not ((st.substrate_kind == "qualified_continuation" and st.continuations)
             or (st.substrate_kind == "existing_target" and st.original_window)):
@@ -29,7 +146,7 @@ def validate(st, qualification_slug, evidence_paths, *, repo, now=None):
     start, end = st.wall_window()
     if not start < cutoff < end or (end - cutoff).total_seconds() < 90 * 60:
         raise SearchFinalizeError("committed source cutoff lacks the required final reserve")
-    if not cutoff <= now < end:
+    if not now < end or (reserve_spec is None and now < cutoff):
         raise SearchFinalizeError("source cutoff has not arrived or the hard deadline expired")
     if st.status not in {"running", "replan_required"} or st.running_tasks():
         raise SearchFinalizeError("source finalization requires a live quiescent campaign")
@@ -63,6 +180,8 @@ def validate(st, qualification_slug, evidence_paths, *, repo, now=None):
         raise SearchFinalizeError("committed qualification archive does not bind exact source")
     if continuation._committed(repo, "main", archive + "/diff.patch").strip():
         raise SearchFinalizeError("read-only qualification archive has a source delta")
+    reserve = (_delivery_reserve(st, qualification_slug, reserve_spec, head, task,
+        repo=repo, now=now, cutoff=cutoff, end=end) if reserve_spec is not None else None)
     if not evidence_paths:
         raise SearchFinalizeError("committed manager closeout evidence is required")
     evidence = {}
@@ -90,13 +209,15 @@ def validate(st, qualification_slug, evidence_paths, *, repo, now=None):
         "directions_unresolved": summary["directions_unresolved"],
         "memory_unresolved": summary["memory_unresolved"],
         "scientific_completion": False, "public_delivery_qualified": False,
-        "clock_source_defaults_and_search_dispositions_changed": False}
+        "clock_source_defaults_and_search_dispositions_changed": False,
+        "trigger": "committed_delivery_reserve" if reserve else "owner_source_cutoff",
+        "delivery_reserve": reserve}
 
 
-def finalize(name, qualification_slug, evidence_paths, *, repo, dry_run=False, now=None):
+def finalize(name, qualification_slug, evidence_paths, *, repo, dry_run=False, now=None, reserve_spec=None):
     with state.campaign_lock(name), merge._merge_lock():
         st = state.load(name)
-        plan = validate(st, qualification_slug, evidence_paths, repo=repo, now=now)
+        plan = validate(st, qualification_slug, evidence_paths, repo=repo, now=now, reserve_spec=reserve_spec)
         if dry_run:
             return {**plan, "dry_run": True}
         folder = state.campaign_dir(name) / "source-search-closeout"
@@ -109,6 +230,9 @@ def finalize(name, qualification_slug, evidence_paths, *, repo, dry_run=False, n
         state.save(st)
         relative = output.relative_to(repo.resolve()).as_posix()
         events.append(name, events.make_event(type="stopped", slug="-", verdict="UNKNOWN",
-            summary="Committed source-search cutoff reached; fresh exact-tip qualification green and all tasks archived. Search stopped_incomplete; original clock, counters and unresolved coverage preserved. Public delivery remains required within the hard deadline.",
-            artifacts=[relative, *plan["manager_evidence_sha256"]]))
+            summary=("Committed delivery reserve started; " if plan["delivery_reserve"] else
+                     "Committed source-search cutoff reached; ") +
+                    "fresh exact-tip qualification green and all tasks archived. Search stopped_incomplete; original clock, counters and unresolved coverage preserved. Public delivery remains required within the hard deadline.",
+            artifacts=[relative, *plan["manager_evidence_sha256"],
+                *([plan["delivery_reserve"]["path"]] if plan["delivery_reserve"] else [])]))
         return {**plan, "receipt": relative, "receipt_sha256": hashlib.sha256(output.read_bytes()).hexdigest()}

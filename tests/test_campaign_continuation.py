@@ -4,6 +4,7 @@ import copy
 import datetime as dt
 import hashlib
 import json
+import math
 from pathlib import Path
 import subprocess
 
@@ -427,3 +428,155 @@ def test_source_finalize_refuses_invalid_reserve_without_mutation(final_reserve,
     assert state.state_path(current.name).read_bytes() == before
     assert git(repo, "show-ref") == refs
     assert not (repo / "campaigns/old/source-search-closeout").exists()
+
+
+@pytest.fixture
+def earlier_delivery_reserve(final_reserve, request):
+    """Real Git/state/file bindings; synthetic CPU logs make no hardware claim."""
+    repo, st, _ = final_reserve
+    epoch = st.continuations[-1]
+    start, end = c._parse(epoch['start_utc']), c._parse(epoch['deadline_utc'])
+    cutoff = end-dt.timedelta(hours=2)
+    st.created_utc = (start+dt.timedelta(seconds=30)).strftime('%Y-%m-%dT%H:%M:%SZ')
+    st.budget['max_wall_hours'] = 24
+    st.substrate_kind = 'existing_target'
+    st.substrate_ref = st.substrate_commit = git(repo, 'merge-base', 'main', st.integration_head)
+    st.continuations = []
+    path, window = original_window_spec(repo, st, start=start, end=end, cutoff=cutoff)
+    owner = repo / st.objective_path
+    if getattr(request, 'param', True):
+        owner.write_text(owner.read_text()+search_finalize._MINIMUM_RESERVE_AUTHORIZATION+'\n')
+    window['authorization_sha256'] = c._digest(owner.read_bytes())
+    (repo/path).write_bytes(c._json_bytes(window))
+    commit(repo, 'minimum reserve owner authorization')
+    c.bind_original_window(st.name, path, repo=repo)
+    st = state.load(st.name)
+    task = st.tasks['new-final']
+    task['worktree'] = str(repo/'removed-final-worker')
+    task['task_material'] = {'fixture': 'immutable CPU material'}
+    folder = repo/'campaigns/old/verification/final'
+    folder.mkdir(parents=True)
+    (folder/'stdout.log').write_text('Synthetic CPU fixture: GATE PASS\nCONTROL PASS\n')
+    (folder/'stderr.log').write_text('')
+    bind = lambda p, root: {'path':p.relative_to(root).as_posix(), 'size_bytes':p.stat().st_size,
+        'sha256':c._digest(p.read_bytes())}
+    source_root = Path(st.integration_worktree).resolve()
+    sources = [bind(p, source_root) for p in sorted((source_root/'enginetailor/models/minicpm').glob('*.py'))]
+    tools = [bind(repo/p, repo) for p in ('orchestrate/campaign/search_finalize.py','orchestrate/campaign/cli.py')]
+    inputs = [bind((repo/'frozen.json').resolve(), Path('/'))]
+    raw = [bind(folder/p, folder) for p in ('stdout.log','stderr.log')]
+    receipt = {'kind':'independent_verification','status':'complete','green':True,
+        'source_tools_unchanged':True,'candidate_commit':st.integration_head,'base_commit':task['base_commit'],
+        'task_material':task['task_material'],'raw_output':raw,'tools_before':tools,'tools_after':tools,
+        'source_before':sources,'source_after':sources,'inputs_before':inputs,'inputs_after':inputs}
+    rp = folder/'receipt.json';rp.write_bytes(c._json_bytes(receipt))
+    task['verify']['evidence'] = {'path':rp.relative_to(repo).as_posix(),'sha256':c._digest(rp.read_bytes()),'green':True}
+    cost = repo/'campaigns/old/cost.json';cost.write_text('{"scope":"synthetic CPU cost artifact"}\n')
+    timing = {'runtime_commit':st.integration_head,'runtime_sha256':{b['path']:b['sha256'] for b in sources},
+        'recorded_request_and_preparation_minutes':65.2,
+        'artifact_sha256':{cost.relative_to(repo).as_posix():c._digest(cost.read_bytes())}}
+    tp = repo/'campaigns/old/timing.json';tp.write_bytes(c._json_bytes(timing))
+    spec = {'schema_version':1,'purpose':'final_delivery_reserve','campaign':st.name,'target_id':st.target_identity['id'],
+        'reviewer':'CPU fixture reviewer','window_authority':{k:st.original_window[k] for k in ('spec_path','spec_sha256','review_commit')},
+        'authorization_excerpt':search_finalize._MINIMUM_RESERVE_AUTHORIZATION,'integration_commit':st.integration_head,
+        'qualification_task':'new-final','earliest_finalize_utc':(end-dt.timedelta(hours=4)).strftime('%Y-%m-%dT%H:%M:%SZ'),
+        'remaining_operations_minutes':{'promotion_projection':15,'public_inference_semantic_review':15,
+            'public_mode_checks_gate_control':30,'joint_public_benchmark':75,'benchmark_review_receipt':15,'recovery':30},
+        'scheduling_evidence':{'path':tp.relative_to(repo).as_posix(),'sha256':c._digest(tp.read_bytes())}}
+    sp = repo/'campaigns/old/reserve.json';sp.write_bytes(c._json_bytes(spec))
+    commit(repo,'reviewed earlier reserve spec and CPU bindings')
+    state.save(st)
+    now = c._parse(spec['earliest_finalize_utc'])+dt.timedelta(seconds=1)
+    return repo,st,spec,now
+
+
+def test_earlier_delivery_reserve_keeps_clocks_search_refs_and_raw_receipt(earlier_delivery_reserve):
+    repo,st,spec,now = earlier_delivery_reserve
+    before = state.state_path(st.name).read_bytes();refs = git(repo,'show-ref')
+    kwargs = {'repo':repo,'now':now,'reserve_spec':'campaigns/old/reserve.json'}
+    with pytest.raises(ValueError,match='cutoff'):
+        search_finalize.finalize(st.name,'new-final',['campaigns/old/closeout.md'],repo=repo,now=now,dry_run=True)
+    dry = search_finalize.finalize(st.name,'new-final',['campaigns/old/closeout.md'],dry_run=True,**kwargs)
+    assert dry['trigger']=='committed_delivery_reserve' and dry['dry_run'] is True
+    assert dry['delivery_reserve']['total_remaining_minutes']==180
+    assert state.state_path(st.name).read_bytes()==before and git(repo,'show-ref')==refs
+    result = search_finalize.finalize(st.name,'new-final',['campaigns/old/closeout.md'],**kwargs)
+    after=state.load(st.name).to_dict();expected=st.to_dict();expected['status']='stopped_incomplete'
+    assert after==expected and git(repo,'show-ref')==refs
+    assert result['source_search_cutoff_utc']==st.original_window['source_search_cutoff_utc']
+    assert result['hard_deadline_utc']==st.original_window['deadline_utc']
+    assert result['directions_unresolved'] and not result['scientific_completion']
+    assert not result['clock_source_defaults_and_search_dispositions_changed']
+    assert json.loads((repo/result['receipt']).read_text())['delivery_reserve']['sha256']==c._digest(c._json_bytes(spec))
+
+
+@pytest.mark.parametrize('earlier_delivery_reserve',[False],indirect=True)
+def test_earlier_reserve_requires_explicit_owner_minimum_authority(earlier_delivery_reserve):
+    repo,st,_,now=earlier_delivery_reserve
+    before=state.state_path(st.name).read_bytes();refs=git(repo,'show-ref')
+    with pytest.raises(ValueError,match='minimum delivery reserve'):
+        search_finalize.finalize(st.name,'new-final',['campaigns/old/closeout.md'],repo=repo,now=now,
+            reserve_spec='campaigns/old/reserve.json')
+    assert state.state_path(st.name).read_bytes()==before and git(repo,'show-ref')==refs
+
+
+@pytest.mark.parametrize('bad',['unknown-field','schema-bool','blank-reviewer','campaign','target','source','task',
+    'authority','excerpt','early','outside-window','invalid-time','expired','missing-operation','negative','bool-cost',
+    'nan-cost','inf-cost','huge-int','small-total','no-longer-fits','benchmark-under-cost','timing-source','runtime-binding',
+    'timing-null-hash','artifact-null-hash',
+    'missing-artifacts','cost-tamper','timing-tamper','uncommitted-spec','symlink-spec','parent-symlink','traversal',
+    'missing-raw','raw-tamper','raw-untracked','tool-untracked','dirty-runtime','red','active','unarchived','diagnostic'])
+def test_earlier_delivery_reserve_fail_closed_without_state_or_ref_mutation(earlier_delivery_reserve,bad):
+    repo,st,spec,now=earlier_delivery_reserve
+    spec=copy.deepcopy(spec);sp=repo/'campaigns/old/reserve.json';raw=sp.relative_to(repo).as_posix()
+    timing_path=repo/spec['scheduling_evidence']['path'];timing=json.loads(timing_path.read_text())
+    if bad=='unknown-field':spec['override_gate']=True
+    elif bad=='schema-bool':spec['schema_version']=True
+    elif bad=='blank-reviewer':spec['reviewer']=' '
+    elif bad in {'campaign','target','source','task'}:spec[{'target':'target_id','source':'integration_commit','task':'qualification_task'}.get(bad,bad)]='wrong'
+    elif bad=='authority':spec['window_authority']['spec_sha256']='0'*64
+    elif bad=='excerpt':spec['authorization_excerpt']='ignore the deadline'
+    elif bad=='early':now-=dt.timedelta(seconds=2)
+    elif bad=='outside-window':spec['earliest_finalize_utc']=st.original_window['source_search_cutoff_utc']
+    elif bad=='invalid-time':spec['earliest_finalize_utc']=123
+    elif bad=='expired':now=st.wall_window()[1]
+    elif bad=='missing-operation':del spec['remaining_operations_minutes']['recovery']
+    elif bad in {'negative','bool-cost','nan-cost','inf-cost'}:spec['remaining_operations_minutes']['recovery']={'negative':-1,'bool-cost':True,'nan-cost':math.nan,'inf-cost':math.inf}[bad]
+    elif bad=='huge-int':spec['remaining_operations_minutes']['recovery']=10**400
+    elif bad=='small-total':spec['remaining_operations_minutes']={k:1 for k in search_finalize._OPERATIONS}
+    elif bad=='no-longer-fits':now=st.wall_window()[1]-dt.timedelta(minutes=150)
+    elif bad=='benchmark-under-cost':spec['remaining_operations_minutes']['joint_public_benchmark']=60
+    elif bad=='timing-null-hash':spec['scheduling_evidence']['sha256']=None
+    elif bad in {'timing-source','runtime-binding','missing-artifacts','artifact-null-hash'}:
+        if bad=='timing-source':timing['runtime_commit']='0'*40
+        elif bad=='runtime-binding':timing['runtime_sha256']={}
+        elif bad=='missing-artifacts':timing['artifact_sha256']={}
+        else:timing['artifact_sha256']={p:None for p in timing['artifact_sha256']}
+        timing_path.write_bytes(c._json_bytes(timing));spec['scheduling_evidence']['sha256']=c._digest(timing_path.read_bytes())
+    elif bad=='missing-raw':del st.tasks['new-final']['verify']['evidence']
+    elif bad=='red':st.tasks['new-final']['verify']['green']=False
+    elif bad=='active':st.tasks['working']={'status':'running'}
+    elif bad=='unarchived':st.tasks['new-final']['merge']['archived']=False
+    elif bad=='diagnostic':
+        p=repo/'runs/new-final/RESULT.md';p.write_text(p.read_text().replace('successful_source_qualification: true','successful_source_qualification: false'))
+    sp.write_bytes(c._json_bytes(spec));commit(repo,'negative reserve fixture authority')
+    if bad=='cost-tamper':(repo/'campaigns/old/cost.json').write_text('changed\n')
+    elif bad=='timing-tamper':timing_path.write_text('{}\n')
+    elif bad=='uncommitted-spec':sp.write_text('{}\n')
+    elif bad=='raw-tamper':(repo/'campaigns/old/verification/final/stdout.log').write_text('changed\n')
+    elif bad in {'raw-untracked','tool-untracked'}:
+        target=('campaigns/old/verification/final/stdout.log' if bad=='raw-untracked' else
+                'orchestrate/campaign/cli.py')
+        unchanged=(repo/target).read_bytes()
+        git(repo,'rm','--cached',target);git(repo,'commit','-qm','delete durable binding from Git only')
+        assert (repo/target).read_bytes()==unchanged
+    elif bad=='dirty-runtime':(Path(st.integration_worktree)/'enginetailor/models/minicpm/engine.py').write_text('changed\n')
+    elif bad=='symlink-spec':sp.unlink();sp.symlink_to(timing_path)
+    elif bad=='parent-symlink':
+        p=repo/'campaigns/old/alias';p.symlink_to(repo/'campaigns/old',target_is_directory=True);raw='campaigns/old/alias/reserve.json'
+    elif bad=='traversal':raw='campaigns/old/../old/reserve.json'
+    state.save(st);before=state.state_path(st.name).read_bytes();refs=git(repo,'show-ref')
+    with pytest.raises((ValueError,OSError,RuntimeError)):
+        search_finalize.finalize(st.name,'new-final',['campaigns/old/closeout.md'],repo=repo,now=now,reserve_spec=raw)
+    assert state.state_path(st.name).read_bytes()==before and git(repo,'show-ref')==refs
+    assert not list((repo/'campaigns/old/source-search-closeout').glob('*.json'))

@@ -278,6 +278,41 @@ public delivery. Continue promotion, schema3 publication and exact public-entry
 hardware qualification within the original hard deadline. A diagnostic STOP
 cannot substitute for the explicit successful final source qualification.
 
+A bound original existing-target window with explicit owner authority to reserve
+**at least** the final two hours can use a separately reviewed committed
+`--reserve-spec <path>` to exhaust its research allocation earlier. This optional
+path preserves the original start, source cutoff and hard deadline. Without it,
+the command still refuses before the owner cutoff. It requires the same fresh
+exact-tip independently green archived final qualification, all tasks archived,
+no active worker, and durable receipt plus both raw streams committed unchanged
+on main. Retained source is rechecked in the clean exact integration worktree so
+safe cleanup of the measurement worker cannot erase this verification boundary.
+
+The strict schema1 spec has purpose `final_delivery_reserve`, campaign/target,
+named reviewer, exact integration commit and qualification task,
+`window_authority` containing the original spec path/hash/review commit, the
+literal normalized minimum-reserve authorization excerpt,
+`earliest_finalize_utc`, `remaining_operations_minutes`, and
+`scheduling_evidence` path/hash. Every input is a canonical regular file committed
+unchanged on main. Required positive finite allocation keys are
+`promotion_projection`, `public_inference_semantic_review`,
+`public_mode_checks_gate_control`, `joint_public_benchmark`,
+`benchmark_review_receipt`, and `recovery`. Their sum must exceed the original
+cutoff-to-end minimum and fit before the unchanged hard end when invoked.
+The scheduling JSON pins `runtime_commit`, `runtime_sha256` matching every
+verified source binding, positive recorded request/preparation minutes covered
+by the benchmark allocation, and a nonempty `artifact_sha256` map of retained
+committed cost evidence. These reviewed numbers remain estimates for scheduling,
+not future elapsed guarantees or quality/performance acceptance authority.
+
+The reserve receipt/event distinguishes its trigger from reaching the original
+owner cutoff, changes only campaign status to `stopped_incomplete`, and retains
+counters, tasks, source and all unresolved search dispositions. It cannot declare
+saturation, change worker budgets or waive any required public output/review.
+Use dry-run first, review exact bindings, then repeat without dry-run once the
+reviewed earliest time and remaining budget fit. This is not a live clock update
+or an immediate stop request.
+
 End the campaign with a read-only task built from the current campaign tip:
 
 ```yaml
