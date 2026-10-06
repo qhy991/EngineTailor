@@ -128,3 +128,5 @@ campaigns/minicpm5-m4-agent-18h/measurement-review. Original deadline unchanged.
 - 2026-10-06T01:08:08Z campaign-merge **minicpm-cb-forwarded-device-diagnostic** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1563.9839792284279->1563.9839792284279 — Archive-only resource STOP; unchanged-source gate/control, all16 frozen-answer reviews,80-row primary and complete nativeEOS pass; sole instrumented tiny route 
 
 - 2026-10-06T01:36:11Z campaign-merge **minicpm-cb-consumer-bound-diagnostic** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1555.8903553057116->1555.8903553057116 — Read-only STOP at unchanged df295dd7; full retained-source quality, 80 primary rows and native EOS pass; one tiny route passes and the complete auxiliary/four-a
+
+- 2026-10-06T01:59:24Z campaign-merge **minicpm-continuation-final-qualification** [STOP] gate=PASS — Successful read-only worker qualification at unchanged df295dd7; gate/control and sixteen complete original-answer reviews pass, all eighty primary samples and 
