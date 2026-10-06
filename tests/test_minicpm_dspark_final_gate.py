@@ -11,10 +11,12 @@ from orchestrate import target_minicpm_dspark as public
 
 
 def test_public_default_off_uses_untapped_judge_not_joint_tapped_t1():
+    from enginetailor.models import minicpm
     final = ModuleType("enginetailor.models.minicpm.gate_dspark_final")
     final.run_untapped = mock.Mock(return_value=({}, 0))
     final.run = mock.Mock(return_value=({}, 0))
     with mock.patch.dict("sys.modules", {final.__name__: final}), \
+         mock.patch.object(minicpm, "gate_dspark_final", final, create=True), \
          mock.patch.object(public, "external_corpus", return_value=Path("/new/oracle.json")), \
          mock.patch.object(gate_dspark, "run", return_value=({}, 0)) as historical:
         assert public.validation_action("gate", Path("/weights"), Path("/draft"),
@@ -241,10 +243,11 @@ def test_process_deadline_retains_streamed_bytes_without_python_finally():
             process.communicate(timeout=5)
 
 
-def test_final_trusted_entry_resolves_without_copying_judge_into_old_seed(tmp_path):
+@pytest.mark.parametrize("module", ["enginetailor.models.minicpm.gate_dspark_final",
+                                    "enginetailor.models.minicpm.gate_dspark_gain"])
+def test_final_trusted_entry_resolves_without_copying_judge_into_old_seed(tmp_path, module):
     from orchestrate import acceptance_runner
     from orchestrate.task_contract import compile_task_contract
-    module = "enginetailor.models.minicpm.gate_dspark_final"
     source = Path(__file__).resolve().parents[1]
     draft = (source / "campaigns/minicpm5-m4-dspark-24h/tasks/minicpm-dspark-final-qualification.DRAFT.md").read_text()
     draft = draft.replace("enginetailor.models.minicpm.gate_dspark", module)
@@ -265,19 +268,21 @@ def test_final_trusted_entry_resolves_without_copying_judge_into_old_seed(tmp_pa
     compiled = compile_task_contract(tmp_path / "TASK.md", repo_root=tmp_path, strict=True)
     (tmp_path / ".task-contract.json").write_text(json.dumps(compiled))
     argv, environment, config = acceptance_runner.command(tmp_path, python_executable="/pin/python")
-    assert argv == ["/pin/python", str(source / "enginetailor/models/minicpm/gate_dspark_final.py"),
+    assert argv == ["/pin/python", str(source.joinpath(*module.split(".")).with_suffix(".py")),
                     "--runtime-worktree", str(tmp_path)]
     assert environment["PYTHONSAFEPATH"] == "1"
     controlled, _, _ = acceptance_runner.command(tmp_path, negative_control=True, python_executable="/pin/python")
     assert controlled == [*argv, "--negative-control"]
 
 
-def test_final_authority_is_protected_registered_and_environment_preflighted(tmp_path):
+@pytest.mark.parametrize("module", ["enginetailor.models.minicpm.gate_dspark_final",
+                                    "enginetailor.models.minicpm.gate_dspark_gain"])
+def test_final_authority_is_protected_registered_and_environment_preflighted(tmp_path, module):
     from orchestrate.change_policy import is_whole_file_protected
     from orchestrate.gate_registry import capability, validate_invocation
     from orchestrate.campaign.dispatch import validate_semantic_dispatch_environment
-    module = "enginetailor.models.minicpm.gate_dspark_final"
-    assert is_whole_file_protected("enginetailor/models/minicpm/gate_dspark_final.py")
+    assert is_whole_file_protected("/".join(module.split(".")) + ".py")
+    assert is_whole_file_protected("enginetailor/models/minicpm/bench_dspark_pair.py")
     assert capability(module).trusted_entry
     validate_invocation(module, ["python", "-m", module], precision="bf16", fp8_baseline_attr="")
     with pytest.raises(ValueError):
