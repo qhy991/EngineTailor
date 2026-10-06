@@ -227,17 +227,19 @@ if __name__ == "__main__":
 def test_registered_trusted_gate_uses_control_bytes_and_exact_runtime_checkout(tmp_path, monkeypatch):
     from dataclasses import replace
     from orchestrate import acceptance_runner as runner, gate_registry
-    module = "enginetailor.models.minicpm.gate"
+    # This is a shared path-resolution test: use the worked family retained in
+    # generated base. Concrete MiniCPM authority tests remain on main.
+    module = "enginetailor.models.llama.gate"
     monkeypatch.setitem(gate_registry.GATES, module,
                         replace(gate_registry.GATES[module], trusted_entry=True))
-    worker_shadow = tmp_path / "enginetailor/models/minicpm/gate.py"
+    worker_shadow = tmp_path / "enginetailor/models/llama/gate.py"
     worker_shadow.parent.mkdir(parents=True)
     worker_shadow.write_text("raise AssertionError('worker judge must not execute')\n")
     monkeypatch.setattr(runner, "resolve", lambda _: {
         "argv": ["python", "-m", module, "--candidate-variant=candidate"],
         "gate_module": module, "environment": {}})
     argv, environment, _ = runner.command(tmp_path, python_executable="/trusted/python")
-    trusted = Path(runner.__file__).resolve().parents[1] / "enginetailor/models/minicpm/gate.py"
+    trusted = Path(runner.__file__).resolve().parents[1] / "enginetailor/models/llama/gate.py"
     assert argv == ["/trusted/python", str(trusted), "--runtime-worktree", str(tmp_path.resolve()),
                     "--candidate-variant=candidate"]
     assert environment == {"PYTHONSAFEPATH": "1"}
