@@ -215,17 +215,24 @@ The command refuses deletion unless `runs/<slug>/META.md` exists, the worktree
 and `task/<slug>` ref still equal the pinned candidate commit, and all residue
 is either a known handoff artifact or a discardable cache.
 
-### Retained raw tensors and independent verification recovery
+### Retained raw diagnostics and independent verification recovery
 
 The compact Git archive keeps its existing per-file and aggregate limits.
-A controller may commit a schema-1 retention spec at
+A controller may commit a retention spec at
 `campaigns/<name>/archive-retention/<slug>.json`, then pass its absolute path
 as `ENGINETAILOR_ARCHIVE_RETENTION_SPEC` to the supported campaign `merge` command.
 The spec pins the worktree, dispatch base, candidate commit, TASK/contract hashes,
-compact metadata hashes and each diagnostic NPZ's exact relative source path,
+compact metadata hashes and each raw artifact's exact relative source path,
 external root/path, byte size, SHA-256, producer, reproduction and reason.
+Schema1 remains restricted to diagnostic NPZ tensors. Schema2 requires a `kind`
+for every artifact: `diagnostic_npz` or `metal_capture_blob`. The latter requires
+a direct16-uppercase-hex filename inside an explicitly bound diagnostic
+`*.gputrace` bundle under this task's evidence subtree. Capture sidecars, buffers,
+inputs, producer scripts, full output reviews and reproduction metadata remain
+in the bounded compact archive. An opaque native capture is retained evidence;
+it does not establish decoded production shader time or traffic.
 Both copies must be regular files with canonical paths; external bytes must
-remain outside every Git worktree. Only those explicit raw tensor bindings are
+remain outside every Git worktree. Only those explicit typed raw bindings are
 omitted from the Git copy. Other gates, reviews, timings and metadata retain
 normal intake and limits. Missing, changed, duplicate, escaping or symlinked
 bindings fail before projection. `EXTERNAL-RETENTION.json` records the verified

@@ -1,6 +1,8 @@
 """Project compact evidence using an exact, committed controller retention spec.
 
-This only omits explicitly bound diagnostic NPZ tensors from the Git copy.
+This only omits explicitly bound diagnostic NPZ tensors or typed native Metal
+capture blobs from the Git copy. Schema1 remains NPZ-only; schema2 requires an
+explicit kind for every artifact and restricts capture blobs to bundle members.
 Both original and external bytes are verified; neither is moved or removed.
 All other evidence retains the existing intake and size-limit policy.
 """
@@ -91,7 +93,8 @@ def project(*, repo: Path, worktree: Path, slug: str, base: str, head: str,
     fields = {"schema_version", "campaign", "slug", "worktree", "base_commit",
               "candidate_commit", "task_sha256", "contract_sha256",
               "retain_local_originals", "metadata_files", "artifacts", "external_root"}
-    if not isinstance(data, dict) or set(data) != fields or data["schema_version"] != 1:
+    if (not isinstance(data, dict) or set(data) != fields
+            or type(data["schema_version"]) is not int or data["schema_version"] not in {1, 2}):
         raise ProjectionError("invalid retention spec schema")
     campaign = data["campaign"]
     if not isinstance(campaign, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", campaign) or ".." in campaign:
@@ -154,20 +157,34 @@ def project(*, repo: Path, worktree: Path, slug: str, base: str, head: str,
     omit: dict[Path, dict] = {}
     external_paths = set()
     for entry in artifacts:
-        if not isinstance(entry, dict) or set(entry) != {"source_path", "external_path", "size_bytes", "sha256", "producer", "reproduction", "reason"}:
-            raise ProjectionError("invalid tensor binding")
+        artifact_fields = {"source_path", "external_path", "size_bytes", "sha256", "producer", "reproduction", "reason"}
+        if data["schema_version"] == 2:
+            artifact_fields.add("kind")
+        if not isinstance(entry, dict) or set(entry) != artifact_fields:
+            raise ProjectionError("invalid raw artifact binding")
+        kind = entry.get("kind", "diagnostic_npz")
+        if not isinstance(kind, str) or kind not in {"diagnostic_npz", "metal_capture_blob"}:
+            raise ProjectionError("unsupported raw artifact kind")
         for field in ("producer", "reproduction", "reason"):
             if not isinstance(entry[field], str) or not entry[field].strip():
-                raise ProjectionError(f"tensor binding needs {field}")
+                raise ProjectionError(f"raw artifact binding needs {field}")
         source = source_file(entry["source_path"])
         rel = source.relative_to(worktree)
-        if source.suffix != ".npz" or not (rel.parts[0] == "evidence" or rel.parts[:3] == ("runs", slug, "evidence")):
-            raise ProjectionError("only explicitly reviewed raw diagnostic NPZ tensors may be externalized")
+        if not (rel.parts[0] == "evidence" or rel.parts[:3] == ("runs", slug, "evidence")):
+            raise ProjectionError("raw artifacts must occupy the exact diagnostic evidence subtree")
+        if kind == "diagnostic_npz" and source.suffix != ".npz":
+            raise ProjectionError("diagnostic_npz requires a reviewed raw NPZ tensor")
+        if kind == "metal_capture_blob":
+            evidence_relative = rel.parts[1:] if rel.parts[0] == "evidence" else rel.parts[3:]
+            if (len(evidence_relative) != 2
+                    or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*[.]gputrace", evidence_relative[0])
+                    or not re.fullmatch(r"[0-9A-F]{16}", evidence_relative[1])):
+                raise ProjectionError("metal_capture_blob requires one direct16-hex member of a diagnostic.gputrace bundle")
         external = absolute(entry["external_path"])
         if not inside(external, external_root) or any(inside(external, root) for root in forbidden_roots):
             raise ProjectionError("external artifact must be outside all Git worktrees")
         if source in omit or external in external_paths:
-            raise ProjectionError("duplicate tensor binding")
+            raise ProjectionError("duplicate raw artifact binding")
         checked_file(source, entry["sha256"], entry["size_bytes"])
         checked_file(external, entry["sha256"], entry["size_bytes"])
         omit[source] = entry
@@ -204,7 +221,7 @@ def project(*, repo: Path, worktree: Path, slug: str, base: str, head: str,
             selected.append((source, target, digest(source), size))
     if not metadata_paths <= {source for source, _, _, _ in selected}:
         raise ProjectionError("all bound metadata must be retained in the compact archive")
-    receipt = {"schema_version": 1, "campaign": campaign, "slug": slug,
+    receipt = {"schema_version": data["schema_version"], "campaign": campaign, "slug": slug,
                "base_commit": base, "candidate_commit": head,
                "authority_commit": authority, "spec_path": authority_path,
                "spec_sha256": hashlib.sha256(raw).hexdigest(),

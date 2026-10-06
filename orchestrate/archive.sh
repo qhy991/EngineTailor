@@ -197,7 +197,7 @@ git -C "$WT" diff HEAD > "$DEST/uncommitted.patch" || true
   echo "- evidence:    $evidence_bytes bytes copied from worktree runs/$SLUG/"
   echo "- transient:   $transient_files runtime-cache/process-id files omitted from the archive copy"
   if [ -n "$retention_spec" ]; then
-    echo "- external:    EXTERNAL-RETENTION.json binds omitted raw tensors; local originals retained, cleanup blocked"
+    echo "- external:    EXTERNAL-RETENTION.json binds omitted raw evidence; local originals retained, cleanup blocked"
   fi
   [ -n "$missing" ] && echo "- MISSING:    $missing (worker did not produce these)"
   echo
@@ -215,7 +215,7 @@ echo "  git add runs/$SLUG"
 echo "  python scripts/build_run_index.py"
 echo "  git add runs/INDEX.md && git commit"
 if [ -n "$retention_spec" ]; then
-  echo "local tensor originals, task ref and worktree must remain intact: $WT"
+  echo "local raw evidence originals, task ref and worktree must remain intact: $WT"
   echo "compact archive success does not authorize cleanup; cleanup-task is blocked"
 else
   echo "after that it is safe to:"

@@ -91,7 +91,7 @@ class ArchiveProjectionTests(unittest.TestCase):
         before = self.sha(self.raw)
         result = self.archive()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("local tensor originals, task ref and worktree must remain intact", result.stdout)
+        self.assertIn("local raw evidence originals, task ref and worktree must remain intact", result.stdout)
         self.assertNotIn("it is safe to", result.stdout)
         self.assertNotIn("git worktree remove", result.stdout)
         self.assertFalse((self.dest / "evidence/evidence/raw.npz").exists())
@@ -191,3 +191,105 @@ class ArchiveProjectionTests(unittest.TestCase):
         self.assertIn("local originals", result["reason"])
         self.assertEqual(self.sha(self.raw), before)
         self.assertTrue(self.wt.exists())
+
+    def add_capture(self):
+        self.capture = self.raw.parent / "actual-layer0-attention.gputrace/231131F2A31A0D0D"
+        self.capture.parent.mkdir()
+        self.capture.write_bytes(b"opaque native capture" * 4096)
+        self.capture_external = self.ext.parent / (self.sha(self.capture) + ".gputraceblob")
+        shutil.copy2(self.capture, self.capture_external)
+        self.capture_metadata = self.capture.parent / "metadata.json"
+        self.capture_metadata.write_text('{"scope":"one real layer0 SDPA; not production GPU busy"}\n')
+        self.data["schema_version"] = 2
+        self.data["artifacts"][0]["kind"] = "diagnostic_npz"
+        self.data["artifacts"].append({
+            "kind": "metal_capture_blob", "source_path": str(self.capture.relative_to(self.wt)),
+            "external_path": str(self.capture_external), "size_bytes": self.capture.stat().st_size,
+            "sha256": self.sha(self.capture), "producer": "bounded public MLX Metal capture fixture",
+            "reproduction": "restore exact blob at original bundle path beside retained metadata",
+            "reason": "opaque native diagnostic; no physical attribution claim",
+        })
+        self.data["metadata_files"].append({"path": str(self.capture_metadata.relative_to(self.wt)),
+                                             "sha256": self.sha(self.capture_metadata)})
+        self.seal()
+
+    def test_v2_typed_capture_retention_keeps_metadata_and_all_originals(self):
+        self.add_capture()
+        before = self.capture.read_bytes()
+        result = self.archive()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.capture.read_bytes(), before)
+        self.assertEqual(self.capture_external.read_bytes(), before)
+        self.assertFalse((self.dest / "evidence/evidence/actual-layer0-attention.gputrace/231131F2A31A0D0D").exists())
+        self.assertEqual((self.dest / "evidence/evidence/actual-layer0-attention.gputrace/metadata.json").read_bytes(), self.capture_metadata.read_bytes())
+        receipt = json.loads((self.dest / "EXTERNAL-RETENTION.json").read_text())
+        self.assertEqual([x["kind"] for x in receipt["external_artifacts"]], ["diagnostic_npz", "metal_capture_blob"])
+        self.assertEqual(receipt["schema_version"], 2)
+        self.assertIn("local raw evidence originals, task ref and worktree must remain intact", result.stdout)
+        self.assertNotIn("git worktree remove", result.stdout)
+
+    def test_capture_kinds_and_paths_fail_closed(self):
+        mutations = {
+            "v1 cannot gain capture support": lambda f: f.data.update(schema_version=1),
+            "missing kind": lambda f: f.data["artifacts"][1].pop("kind"),
+            "unknown kind": lambda f: f.data["artifacts"][1].update(kind="arbitrary_blob"),
+            "non-string kind": lambda f: f.data["artifacts"][1].update(kind={}),
+            "boolean schema": lambda f: f.data.update(schema_version=True),
+            "tensor labelled capture": lambda f: f.data["artifacts"][0].update(kind="metal_capture_blob"),
+            "capture labelled tensor": lambda f: f.data["artifacts"][1].update(kind="diagnostic_npz"),
+            "text labelled capture": lambda f: f.data["artifacts"][1].update(source_path="runs/big/evidence/gate.json"),
+            "capture metadata labelled raw": lambda f: f.data["artifacts"][1].update(source_path=str(f.capture_metadata.relative_to(f.wt))),
+            "source tamper": lambda f: f.capture.write_bytes(b"z" * f.capture.stat().st_size),
+            "external tamper": lambda f: f.capture_external.write_bytes(b"z" * f.capture.stat().st_size),
+            "missing external": lambda f: f.capture_external.unlink(),
+            "duplicate capture": lambda f: f.data["artifacts"].append(dict(f.data["artifacts"][1])),
+            "symlink source": lambda f: (f.capture.unlink(), f.capture.symlink_to(f.capture_external)),
+            "symlink external": lambda f: (f.capture_external.unlink(), f.capture_external.symlink_to(f.capture)),
+            "unbound capture": lambda f: (f.capture.parent / "AAAAAAAAAAAAAAAA").write_bytes(f.capture.read_bytes()),
+            "metadata tamper": lambda f: f.capture_metadata.write_text("changed"),
+        }
+        for name, mutation in mutations.items():
+            with self.subTest(name=name):
+                fixture = ArchiveProjectionTests()
+                fixture.setUp()
+                try:
+                    fixture.add_capture()
+                    mutation(fixture)
+                    fixture.seal()
+                    result = fixture.archive()
+                    self.assertNotEqual(result.returncode, 0, result.stdout)
+                    self.assertFalse(fixture.dest.exists())
+                finally:
+                    fixture.doCleanups()
+
+    def test_capture_copies_are_rechecked_after_compact_copy(self):
+        import sys
+        from unittest import mock
+        from orchestrate import archive_intake
+        with mock.patch.dict(sys.modules, {"archive_intake": archive_intake}):
+            from orchestrate import archive_projection
+        for which in ("source", "external"):
+            with self.subTest(which=which):
+                fixture = ArchiveProjectionTests()
+                fixture.setUp()
+                try:
+                    fixture.add_capture()
+                    original_copy = archive_projection.shutil.copy2
+                    changed = False
+                    def change_after_copy(source, target):
+                        nonlocal changed
+                        result = original_copy(source, target)
+                        if not changed:
+                            victim = fixture.capture if which == "source" else fixture.capture_external
+                            victim.write_bytes(b"z" * victim.stat().st_size)
+                            changed = True
+                        return result
+                    with mock.patch.object(archive_projection.shutil, "copy2", side_effect=change_after_copy):
+                        with self.assertRaisesRegex(archive_projection.ProjectionError, "digest mismatch"):
+                            archive_projection.project(repo=fixture.repo, worktree=fixture.wt,
+                                slug="big", base=fixture.base, head=fixture.base,
+                                spec_path=fixture.spec, destination=fixture.dest,
+                                max_bytes=32768, max_file_bytes=8192)
+                    self.assertFalse(fixture.dest.exists())
+                finally:
+                    fixture.doCleanups()
