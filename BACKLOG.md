@@ -1,5 +1,22 @@
 # EngineTailor measured backlog
 
+2026-10-06T22:30:10Z — **minicpm-dspark-norm-padding-layout — ELIGIBLE**
+for OPEN minicpm5-m4-agent-v1/path_bringup/floor1.5, candidate.py only, admitted
+a84 unchanged. Existing projection-fusion-lowering direction nominates the
+owned BF16 norm-to-K+1 vector boundary, preserving TG256 and both rounding seams.
+Selected full verification exposure is about45.5percent; actual padding recovery
+is unknown and must be measured in the first10min before coding, otherwise STOP.
+Current exact-a84 five base arms give a ten-same-source request/preparation proxy
+7.696986min; accepted full640 comparison process30.264051min, subtotal37.961037
+before numerical/control/semantic/edit/review overhead. This is not a forecast.
+One version/85min worker+30min independent/full review/archive; last legal
+dispatch22:35:37Z, followed by complete290min final/public envelope. Both actual
+all-positive five-pair sets, every case<=1.03, all quality/state/control, worker960
+and independent320 reviews/defaultOFF remain mandatory. Evidence: campaign
+memory-review/NORM-PADDING-TASK-ACTIVATION-REVIEW-20261006.json (004c960d);
+measurement-review/MARKOV-INDEPENDENT-ARCHIVE-REVIEW-20261006.json (b203d80f).
+No redraw, arithmetic waiver, clock extension or broad fusion/graph closure.
+
 Add a direction only with measured recoverable share, a fixed target, an
 explicit eligibility decision and a bounded acceptance rule. Missing
 measurement is not a dispatch justification. Previous backlog decisions are
