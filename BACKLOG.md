@@ -113,3 +113,20 @@ minicpm-dspark-block-parity is TESTED_ENABLE: fresh independent430/433 EN262/ZH1
 
 2026-10-06T15:31:24Z — **minicpm-dspark-projection-reshape — ELIGIBLE** for OPEN minicpm5-m4-agent-v1/current path_bringup/floor1.2. Next bounded slug minicpm-dspark-batched-m1-projections uses unchanged admitted95f after row-grid STOP/archive7403325f. Fresh base-source80 measured requests expose verification82.089249% inclusive phase wall at3715.523646ms; this is a consumer share, not removable physical headroom. Exact MLX68cf2fdd source folds ordinary contiguous batch reshapes into M8. A padded vector batch with shared weight view is a distinct conditional M1 geometry; actual installed compiled lowering and weighted widths1..8 must be proved within25min, with all padding/copy costs timed. Candidate.py-only/two versions/180min plus60min independent envelope, both fixed all-positive five-pair sets, full worker960/independent320 review and unchanged quality/state/memory/defaultOFF gates. Evidence: campaigns/minicpm5-m4-dspark-24h/memory-review/BATCHED-M1-SOURCE-GEOMETRY-REVIEW-20261006.json; measurement-review/ROW-GRID-TERMINAL-FULL-REVIEW-20261006.json; runs/minicpm-dspark-row-grid-batch/evidence/source-pair.json. No duplicate baseline or source-row-grid redraw.
 2026-10-06T17:20:59Z — **minicpm-dspark-draft-graph — ELIGIBLE** for OPEN minicpm5-m4-agent-v1/current path_bringup/floor1.2. Next bounded slug minicpm-dspark-official-draft-graph changes dspark.py only against admitted a84f8e94, byte-identical to measured b98f0229. Current ON draft16.157723percent inclusive wall and normal/fixed64 draft16.113143/21.580771percent nominate the unchanged eager official five-layer proposal body; no physical ceiling is inferred. Public MLX0.31.2 whole-body compilation with explicit moving arrays/returned KV and full7-row head/Markov chain is reuse-first; first25min real-weight/state feasibility,180min/two-version worker plus60min independent fits before23:20:37Z reserve. Both all-positive five-pair sets, full worker960/fresh16/independent320 reviews, current quality/state/resource controls and defaultOFF remain mandatory. Evidence: campaigns/minicpm5-m4-dspark-24h/measurement-review/BATCHED-M1-FRESH-PHASE-COLLECTION-ACCOUNTING-20261006.json; measurement-review/BATCHED-M1-INTEGRATION-ARCHIVE-AUDIT-20261006.json; memory-review/TRUSTED-OFFICIAL-DRAFT-GRAPH-PROSPECTIVE-REVIEW-20261006.json. No new baseline or owner clock extension.
+
+2026-10-06T18:25:03Z — **minicpm-dspark-tapped-prefill-graph — BLOCKED** for
+OPEN minicpm5-m4-agent-v1/current path_bringup/floor1.6. This distinct complete
+fresh tapped target consumer is unchanged by the active dspark.py-only drafter
+task. Current admitted a84/b98 prefill37.489169percent source wall and
+normal ON38.317192percent expose a consumer, not a physical ceiling. Prepared
+strict draft/review0668beaa propose reuse-first whole MLX target prefill with
+explicit moving inputs,84 returned KV arrays, five complete taps, unchanged
+untapped OFF/verify/draft/acceptance and both stable source draws/full1280 reviews.
+Preserve old numerical-red/factor timing outcomes. Dependency is the active
+official draft direction's terminal verification/archive; activation additionally
+requires actual admitted tip/fresh cost/quality evidence and the entire120+60min
+envelope before23:20:37Z (latest provisional20:20:37Z start). The strict draft's
+prospective ELIGIBLE field is not current backlog authority. Evidence:
+campaigns/minicpm5-m4-dspark-24h/memory-review/TAPPED-PREFILL-FRONTIER-SPLIT-20261006.md;
+memory-review/TAPPED-PREFILL-AND-DELIVERY-PREPARATION-REVIEW-20261006.json. If the
+envelope does not fit, retain incomplete search and enter final qualification.
