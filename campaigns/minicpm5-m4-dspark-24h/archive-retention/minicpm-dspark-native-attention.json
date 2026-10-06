@@ -1,0 +1,56 @@
+{
+  "schema_version": 4,
+  "campaign": "minicpm5-m4-dspark-24h",
+  "slug": "minicpm-dspark-native-attention",
+  "worktree": "/Users/haiyan-mini/Agent4Kernel/enginetailor-minicpm-dspark-native-attention",
+  "base_commit": "a84f8e94aa2bf44733c1806be13b4b55ca7c8dd5",
+  "candidate_commit": "01d96687840e288a443bfa2878385d682b2709aa",
+  "task_sha256": "5994f0edd893867605886a69ef5a220f36b7a012f5c16ee0421fa4cfc28d7e60",
+  "contract_sha256": "630b70ee5f879ecf48d1b266ef67fbb841715367a8ba334b9dc3239901b0d4b1",
+  "retain_local_originals": true,
+  "external_root": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/minicpm-dspark-native-attention",
+  "metadata_files": [
+    {
+      "path": "runs/minicpm-dspark-native-attention/evidence/dispatch_observer.m",
+      "sha256": "55128bc92b34def08c5f9b16128ff108da9fe273bdc94b262ef5db673401324d"
+    },
+    {
+      "path": "runs/minicpm-dspark-native-attention/evidence/observer-build.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runs/minicpm-dspark-native-attention/evidence/observer-dispatch.json",
+      "sha256": "cd8e2f22f40919cfc9bab5e6b2bc636e15741f7c34bae888d0c6fb9871128859"
+    },
+    {
+      "path": "runs/minicpm-dspark-native-attention/evidence/observer-v1.json",
+      "sha256": "0ecae1019792d67812d2e69ce1f7112c0c62cada8c02165824c443b16fd17a5e"
+    },
+    {
+      "path": "runs/minicpm-dspark-native-attention/evidence/observer-v1.log",
+      "sha256": "7960728dce225c2671af26cc0f6410a0a7a8f80dbb0e299d8ab98cc3b5de7266"
+    },
+    {
+      "path": "runs/minicpm-dspark-native-attention/evidence/feasibility.py",
+      "sha256": "8b1052bbb193429f56e753b8c23714eea66525633843c891fda3d54bec8f998b"
+    },
+    {
+      "path": "runs/minicpm-dspark-native-attention/evidence/artifact-manifest.json",
+      "sha256": "3f5660b2056140da84d2da6d8e315f6e30b862561acb678c75ec09d6c7c048f0"
+    }
+  ],
+  "artifacts": [
+    {
+      "kind": "metal_dispatch_observer_library",
+      "source_path": "runs/minicpm-dspark-native-attention/evidence/dispatch_observer.dylib",
+      "external_path": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/minicpm-dspark-native-attention/a395d657ea00957897c6269946cd200a4b5b62b2f1d4c94c1d235e5c39eb2aab.dylib",
+      "size_bytes": 52536,
+      "sha256": "a395d657ea00957897c6269946cd200a4b5b62b2f1d4c94c1d235e5c39eb2aab",
+      "source_code_path": "runs/minicpm-dspark-native-attention/evidence/dispatch_observer.m",
+      "source_code_sha256": "55128bc92b34def08c5f9b16128ff108da9fe273bdc94b262ef5db673401324d",
+      "producer": "Terminal transparent process-local Objective-C Metal dispatch observer; exact source and binary hashes bound here. Empty build log is retained and is not proof of a captured compiler command.",
+      "reproduction": "Retain the exact binary and same-stem source plus observer-dispatch.json, observer-v1.json/log and feasibility.py. A source reconstruction can use clang -dynamiclib -framework Foundation -framework Metal with the pinned SDK; that is a reproduction recipe, not a claim that the empty original build log recorded it. Any model/Metal diagnostic requires a new bounded authorized task and common lock. No preload in trusted gate, control or timing.",
+      "reason": "Binary is external-only under ordinary intake. Exact external retention omits only this diagnostic library from compact Git selection. Keep all source/build/diagnostic metadata, complete gates/control, five-pair draws, outputs/reviews/timings and local original/ref/worktree. No source adoption, performance or physical-duration claim."
+    }
+  ]
+}
