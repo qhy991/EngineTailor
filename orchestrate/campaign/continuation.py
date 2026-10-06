@@ -59,6 +59,76 @@ def _parse(value: str) -> dt.datetime:
     return dt.datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
 
 
+_ORIGINAL_WINDOW_FIELDS = {"schema_version", "campaign", "created_utc", "max_wall_hours",
+    "authorization_path", "authorization_sha256", "start_utc", "deadline_utc", "source_search_cutoff_utc"}
+
+
+def verify_original_window(st, *, repo):
+    """A state record cannot replace its committed owner-clock authority."""
+    record = st.original_window
+    if not lifecycle._COMMIT_RE.fullmatch(str(record.get("review_commit", ""))):
+        raise ContinuationError("original window requires an exact committed review")
+    spec = json.loads(_committed(repo, record["review_commit"], record["spec_path"], record["spec_sha256"]))
+    if (set(spec) != _ORIGINAL_WINDOW_FIELDS or spec["schema_version"] != 1 or spec["campaign"] != st.name
+            or spec["created_utc"] != st.created_utc or spec["max_wall_hours"] != st.budget["max_wall_hours"]
+            or spec["authorization_path"] != st.objective_path or record.get("stage") != "original"
+            or any(record.get(key) != spec[key] for key in
+                   ("start_utc", "deadline_utc", "source_search_cutoff_utc", "authorization_path", "authorization_sha256"))):
+        raise ContinuationError("original window differs from its committed owner authority")
+    _committed(repo, record["review_commit"], spec["authorization_path"], spec["authorization_sha256"])
+    _git(repo, "merge-base", "--is-ancestor", record["review_commit"], "main")
+    st.wall_window()
+
+
+def bind_original_window(name, spec_path, *, repo, dry_run=False, now=None):
+    """Shorten the original existing-target clock; never reseed or extend it."""
+    with state.campaign_lock(name):
+        st = state.load(name)
+        if (st.lifecycle_policy_version != 1 or st.substrate_kind != "existing_target"
+                or st.continuations or st.original_window or st.promotion
+                or st.status not in {"running", "replan_required"}):
+            raise ContinuationError("original clock binding requires an unbound live existing-target campaign")
+        if st.running_tasks() or any(task.get("status") not in state.TERMINAL_STATES
+                                    or task.get("merge", {}).get("archived") is not True for task in st.tasks.values()):
+            raise ContinuationError("original clock binding requires all tasks terminal and archived")
+        lifecycle.validate_state(st, repo=repo)
+        relative = _path(str(spec_path))
+        review = _git(repo, "rev-parse", "main").decode().strip()
+        raw = _committed(repo, review, relative)
+        if (repo / relative).is_symlink() or (repo / relative).read_bytes() != raw:
+            raise ContinuationError("original window spec must be committed unchanged on main")
+        spec = json.loads(raw)
+        if set(spec) != _ORIGINAL_WINDOW_FIELDS:
+            raise ContinuationError("original window spec has undocumented fields")
+        before = state.state_path(name).read_bytes()
+        record = {"stage": "original", "review_commit": review, "spec_path": relative,
+                  "spec_sha256": _digest(raw), "before_state_sha256": _digest(before),
+                  "bound_utc": (now or dt.datetime.now(dt.timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                  **{key: spec[key] for key in ("start_utc", "deadline_utc", "source_search_cutoff_utc",
+                                              "authorization_path", "authorization_sha256")}}
+        st.original_window = record
+        verify_original_window(st, repo=repo)
+        start, end = st.wall_window()
+        current = now or dt.datetime.now(dt.timezone.utc)
+        if not start <= current < _parse(record["source_search_cutoff_utc"]) < end:
+            raise ContinuationError("original clock binding requires remaining source and delivery time")
+        for path in ("orchestrate/campaign/continuation.py", "orchestrate/campaign/state.py", "orchestrate/campaign/cli.py"):
+            if _committed(repo, review, path) != (repo / path).read_bytes():
+                raise ContinuationError("original-window tooling must be committed unchanged on main")
+        if dry_run:
+            return {**record, "dry_run": True}
+        event = events.make_event(type="window_bound", slug="-", verdict="UNKNOWN",
+            summary=f"Committed earlier original owner clock {record['start_utc']}..{record['deadline_utc']}; source cutoff {record['source_search_cutoff_utc']}; init time, counters, source and task history preserved.",
+            artifacts=[relative, f"campaigns/{name}/original-window-binding/receipt.json"])
+        folder = state.campaign_dir(name) / "original-window-binding"
+        folder.mkdir(exist_ok=True)
+        (folder / "before-state.json").write_bytes(before)
+        (folder / "receipt.json").write_bytes(_json_bytes(record))
+        state.save(st)
+        events.append(name, event)
+        return record
+
+
 def validate_plan(st, spec: dict, *, repo: Path, review_commit: str,
                   now: dt.datetime | None = None) -> dict:
     """Read-only preflight; every scope and clock comes from committed review."""

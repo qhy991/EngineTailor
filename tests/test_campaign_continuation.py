@@ -256,6 +256,117 @@ def test_source_finalize_dry_run_then_stop_preserves_search_and_clock(final_rese
     assert result["directions_unresolved"] and not result["public_delivery_qualified"]
 
 
+def original_window_spec(repo, st, *, start, end, cutoff):
+    fmt = lambda value: value.strftime("%Y-%m-%dT%H:%M:%SZ")
+    st.objective_path = "campaigns/old/OWNER-ORIGINAL.md"
+    owner = repo / st.objective_path
+    owner.write_text(f"Owner original window {fmt(start)}..{fmt(end)}; source cutoff {fmt(cutoff)}. Init cannot extend it.\n")
+    spec = {"schema_version": 1, "campaign": st.name, "created_utc": st.created_utc,
+            "max_wall_hours": st.budget["max_wall_hours"], "authorization_path": st.objective_path,
+            "authorization_sha256": c._digest(owner.read_bytes()), "start_utc": fmt(start),
+            "deadline_utc": fmt(end), "source_search_cutoff_utc": fmt(cutoff)}
+    path = "campaigns/old/original-window.json"
+    (repo / path).write_bytes(c._json_bytes(spec))
+    source_root = Path(__file__).resolve().parents[1]
+    for relative in ("orchestrate/campaign/continuation.py", "orchestrate/campaign/state.py", "orchestrate/campaign/cli.py"):
+        destination = repo / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes((source_root / relative).read_bytes())
+    commit(repo, "reviewed earlier original clock and binding tooling")
+    state.save(st)
+    return path, spec
+
+
+@pytest.fixture
+def original_window(prepared):
+    repo, st, _, _ = prepared
+    now = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
+    init = now - dt.timedelta(minutes=1)
+    st.created_utc = init.strftime("%Y-%m-%dT%H:%M:%SZ")
+    st.status = "running"
+    start = init - dt.timedelta(seconds=30)
+    end = start + dt.timedelta(hours=18)
+    path, spec = original_window_spec(repo, st, start=start, end=end, cutoff=end-dt.timedelta(hours=2))
+    return repo, st, path, spec
+
+
+def test_original_window_dry_run_binding_preserves_history_and_all_refs(original_window):
+    from orchestrate.campaign import task_budget
+    repo, st, path, spec = original_window
+    before = state.state_path(st.name).read_bytes()
+    refs = git(repo, "show-ref")
+    dry = c.bind_original_window(st.name, path, repo=repo, dry_run=True)
+    assert dry["dry_run"] and state.state_path(st.name).read_bytes() == before
+    assert git(repo, "show-ref") == refs
+    c.bind_original_window(st.name, path, repo=repo)
+    after = state.load(st.name)
+    expected = st.to_dict()
+    expected["original_window"] = after.original_window
+    assert after.to_dict() == expected and git(repo, "show-ref") == refs
+    assert after.wall_window() == (c._parse(spec["start_utc"]), c._parse(spec["deadline_utc"]))
+    assert after.source_search_cutoff() == spec["source_search_cutoff_utc"]
+    c.verify_original_window(after, repo=repo)
+    late = c._parse(spec["source_search_cutoff_utc"]) - dt.timedelta(minutes=1)
+    with pytest.raises(ValueError, match="does not fit"):
+        task_budget.plan(after, 10, change_class="candidate", source_sha256="a"*64, now=late)
+    measurement = task_budget.plan(after, 10, change_class="measurement", source_sha256="a"*64, now=late)
+    assert measurement["ceiling_utc"] == spec["deadline_utc"]
+    assert (state.campaign_dir(st.name)/"original-window-binding/before-state.json").read_bytes() == before
+    assert after.original_window["before_state_sha256"] == hashlib.sha256(before).hexdigest()
+
+
+@pytest.mark.parametrize("bad", ["extension", "later-start", "short-reserve", "dirty-spec", "wrong-owner", "wrong-init", "active", "unarchived", "terminal"])
+def test_original_window_rejects_without_state_or_ref_changes(original_window, bad):
+    repo, st, path, spec = original_window
+    if bad == "active":
+        st.tasks["working"] = {"status":"running"}
+    elif bad == "unarchived":
+        st.tasks["final-check"]["merge"]["archived"] = False
+    elif bad == "terminal":
+        st.status = "stopped_incomplete"
+    else:
+        if bad == "extension": spec["deadline_utc"] = "2099-01-01T00:00:00Z"
+        if bad == "later-start": spec["start_utc"] = (c._parse(st.created_utc)+dt.timedelta(seconds=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        if bad == "short-reserve": spec["source_search_cutoff_utc"] = (c._parse(spec["deadline_utc"])-dt.timedelta(minutes=89)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        if bad == "wrong-owner": spec["authorization_sha256"] = "0"*64
+        if bad == "wrong-init": spec["created_utc"] = "2000-01-01T00:00:00Z"
+        (repo/path).write_bytes(c._json_bytes(spec))
+        if bad == "dirty-spec":
+            (repo/path).write_bytes((repo/path).read_bytes()+b"\n")
+        if bad != "dirty-spec": commit(repo, "invalid owner-clock fixture")
+    state.save(st)
+    before, refs = state.state_path(st.name).read_bytes(), git(repo,"show-ref")
+    with pytest.raises((ValueError, RuntimeError)):
+        c.bind_original_window(st.name, path, repo=repo)
+    assert state.state_path(st.name).read_bytes() == before and git(repo,"show-ref") == refs
+    assert not (state.campaign_dir(st.name)/"original-window-binding").exists()
+
+
+def test_original_window_state_cannot_override_committed_authority(original_window):
+    repo, st, path, spec = original_window
+    c.bind_original_window(st.name, path, repo=repo)
+    current = state.load(st.name)
+    current.original_window["deadline_utc"] = (c._parse(spec["deadline_utc"])+dt.timedelta(seconds=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    with pytest.raises(ValueError, match="committed owner authority"):
+        lifecycle.validate_state(current, repo=repo)
+
+
+def test_source_finalize_supports_bound_original_existing_target_window(final_reserve):
+    repo, current, now = final_reserve
+    epoch = current.continuations[-1]
+    current.created_utc = (c._parse(epoch["start_utc"])+dt.timedelta(seconds=30)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    current.budget["max_wall_hours"] = 24
+    current.substrate_kind = "existing_target"
+    current.substrate_ref = current.substrate_commit = git(repo, "merge-base", "main", current.integration_head)
+    current.continuations = []
+    path, _ = original_window_spec(repo, current, start=c._parse(epoch["start_utc"]),
+        end=c._parse(epoch["deadline_utc"]), cutoff=c._parse(epoch["source_search_cutoff_utc"]))
+    c.bind_original_window(current.name, path, repo=repo)
+    result = search_finalize.finalize(current.name, "new-final", ["campaigns/old/closeout.md"], repo=repo, now=now)
+    assert result["stage"] == "original" and result["status"] == "stopped_incomplete"
+    assert not result["scientific_completion"] and not result["public_delivery_qualified"]
+
+
 @pytest.mark.parametrize("bad", ["early", "expired", "active", "unarchived", "old-tip", "red", "diagnostic", "archive-marker", "archive-verdict", "archive-gate", "archive-default", "archive-candidate", "archive-slug", "archive-final-line", "compact-candidate", "compact-verdict", "archive-source", "archive-delta", "dirty-evidence", "dirty-tool", "clock"])
 def test_source_finalize_refuses_invalid_reserve_without_mutation(final_reserve, bad):
     repo, current, now = final_reserve

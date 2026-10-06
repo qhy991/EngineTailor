@@ -112,6 +112,19 @@ Old qualification cannot qualify the new commit; ordinary final qualification,
 main-drift, protected/control-delta, promotion and delivery checks still apply.
 See the [reviewed initial recovery](../campaigns/minicpm5-m4-agent-18h/continuation-24h/RECOVERY-REVIEW.md).
 
+An existing-target campaign whose owner clock precedes initialization can bind
+that earlier original window with `campaign bind-original-window --name <name>
+--spec <committed-spec> --dry-run`, then repeat without `--dry-run`. The exact
+schema-1 spec pins the campaign, initialization time, wall-hour limit, committed
+objective path/hash, start, deadline and source-search cutoff. This operation
+requires a live unpromoted campaign with every task terminal and archived. It
+cannot extend the initialization-derived deadline or duration, start later,
+reseed source, reset counters, or reopen a terminal campaign. It preserves the
+exact pre-bind state bytes/hash and records the committed authority separately.
+Candidate budgets end at the cutoff; measurement and delivery budgets end at
+the hard deadline, with at least90minutes reserved. Reload a quiescent supervisor
+after binding so subsequent dispatches use the committed clock.
+
 First refresh and test the generated minimal substrate when `main` has changed:
 
 ```bash
@@ -192,8 +205,9 @@ is either a known handoff artifact or a discardable cache.
 
 ## Final qualification and promotion
 
-An owner-authorized continuation may pin an earlier source-search cutoff and a
-separate hard deadline with at least90minutes reserved for delivery. After that
+An owner-authorized continuation or bound original existing-target window may
+pin an earlier source-search cutoff and a separate hard deadline with
+at least90minutes reserved for delivery. After that
 committed cutoff, a fresh exact-tip read-only qualification is independently
 green and archived, and every task is archived with no active worker, use:
 
@@ -204,7 +218,7 @@ python -m enginetailor campaign finalize-source-search \
 ```
 
 Review the plan, then repeat without `--dry-run`. The command verifies the
-original committed continuation authority, refuses before the source cutoff or
+original committed window authority, refuses before the source cutoff or
 at/after the hard deadline, and requires committed unchanged tooling/evidence.
 It records `stopped_incomplete` while preserving the source, clock, counters and
 all search dispositions. It neither closes the scientific frontier nor qualifies

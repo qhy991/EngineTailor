@@ -20,10 +20,11 @@ class SearchFinalizeError(ValueError):
 
 def validate(st, qualification_slug, evidence_paths, *, repo, now=None):
     now = now or dt.datetime.now(dt.timezone.utc)
-    if st.substrate_kind != "qualified_continuation" or not st.continuations:
-        raise SearchFinalizeError("source reserve requires an owner-authorized continuation")
+    if not ((st.substrate_kind == "qualified_continuation" and st.continuations)
+            or (st.substrate_kind == "existing_target" and st.original_window)):
+        raise SearchFinalizeError("source reserve requires a committed owner-authorized window")
     lifecycle.validate_state(st, repo=repo)
-    epoch = st.continuations[-1]
+    epoch = st.continuations[-1] if st.continuations else st.original_window
     cutoff = continuation._parse(epoch["source_search_cutoff_utc"])
     start, end = st.wall_window()
     if not start < cutoff < end or (end - cutoff).total_seconds() < 90 * 60:

@@ -28,8 +28,8 @@ def plan(st, minutes: int | None, *, change_class: str, source_sha256: str,
     window_start, ceiling = st.wall_window()
     if start < window_start:
         raise ValueError("worker budget cannot start before active campaign window")
-    if change_class == "candidate" and st.continuations:
-        cutoff = st.continuations[-1].get("source_search_cutoff_utc")
+    if change_class == "candidate":
+        cutoff = st.source_search_cutoff()
         if cutoff:
             ceiling = min(ceiling, parse_utc(cutoff))
     # Compare first: even an arbitrarily large integer cannot overflow timedelta.

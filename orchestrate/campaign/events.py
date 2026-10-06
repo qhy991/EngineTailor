@@ -31,6 +31,7 @@ except ImportError:  # pragma: no cover
 
 # Event ``type`` vocabulary (see TASK §3 compact-event block).
 EVENT_TYPES = {
+    "window_bound",
     "dispatched",
     "task_done",
     "verify_pass",

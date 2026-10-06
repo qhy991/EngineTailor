@@ -80,6 +80,17 @@ def cmd_finalize_source_search(args) -> int:
     return 0
 
 
+def cmd_bind_original_window(args) -> int:
+    try:
+        record = _continuation.bind_original_window(args.name, args.spec,
+            repo=REPO, dry_run=args.dry_run)
+    except (OSError, ValueError, RuntimeError) as exc:
+        print(f"bind-original-window error: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps(record, indent=2, sort_keys=True))
+    return 0
+
+
 def cmd_init(args) -> int:
     name = args.name
     if _state.exists(name) and not args.force:
@@ -1199,8 +1210,15 @@ def build_parser() -> argparse.ArgumentParser:
     pbr.add_argument("--dry-run", action="store_true")
     pbr.set_defaults(func=cmd_recover_promotion_base)
 
+    pbw = sub.add_parser("bind-original-window",
+        help="bind a committed earlier owner clock without extending or reseeding an existing-target campaign")
+    pbw.add_argument("--name", required=True)
+    pbw.add_argument("--spec", required=True)
+    pbw.add_argument("--dry-run", action="store_true")
+    pbw.set_defaults(func=cmd_bind_original_window)
+
     pfs = sub.add_parser("finalize-source-search",
-        help="stop an authorized continuation at its committed source cutoff after exact-tip qualification")
+        help="stop at a committed owner source cutoff after exact-tip qualification")
     pfs.add_argument("--name", required=True)
     pfs.add_argument("--qualification-task", required=True)
     pfs.add_argument("--evidence-path", action="append", required=True)

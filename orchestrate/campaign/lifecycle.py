@@ -300,6 +300,9 @@ def validate_state(state: Any, *, repo: Path | None = None) -> None:
     if repo is None:
         return
     repo = repo.resolve()
+    if getattr(state, "original_window", {}):
+        from .continuation import verify_original_window
+        verify_original_window(state, repo=repo)
     integration = str(state.integration_branch)
     validate_branch(repo, integration, label="integration", namespace="campaign")
     validate_branch(

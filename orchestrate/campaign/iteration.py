@@ -287,7 +287,7 @@ def manager_view(
             "start_utc": st.wall_window()[0].strftime("%Y-%m-%dT%H:%M:%SZ"),
             "deadline_utc": st.wall_window()[1].strftime("%Y-%m-%dT%H:%M:%SZ"),
             "stage": st.continuations[-1]["stage"] if st.continuations else "original",
-            "source_search_cutoff_utc": st.continuations[-1].get("source_search_cutoff_utc") if st.continuations else None,
+            "source_search_cutoff_utc": st.source_search_cutoff(),
         },
         "pending_stop_transition": stop_condition,
         "phase": {
