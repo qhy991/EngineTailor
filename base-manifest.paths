@@ -234,6 +234,7 @@ recipes/single-launch-bytes-set-the-bandwidth-roofline.md
 recipes/single-mean-page-correction-underestimates-softmax-mass.md
 recipes/sm89-source-fp8-mma-toolchain-preflight.md
 recipes/small-m-cta-downshape-can-remove-latency-hiding.md
+recipes/speculative-attention-arithmetic-changes-cycle-count.md
 recipes/sse-delivery-async-native-gil-decontention.md
 recipes/standalone-native-operator-c-abi-seam.md
 recipes/swiglu-activation-standalone-c-abi.md
