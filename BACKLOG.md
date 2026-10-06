@@ -1,5 +1,25 @@
 # EngineTailor measured backlog
 
+2026-10-06T22:48:14Z — **minicpm-dspark-final-qualification — ELIGIBLE**
+for OPEN minicpm5-m4-agent-v1/path_bringup/floor1.8. This is mandatory read-only
+qualification of exact admitted a84f8e94, not a source-gain experiment. Activation
+633cce60 rebinds both archived source admissions, raw independent receipts,
+256 artifacts and ten runtime blobs. Actual untapped OFF, tapped T1/block7,
+separate corrupt control, state edges, fresh32 named semantic decisions and all
+640 normal/fixed64 occurrences are required. Zero source candidates/commits;
+90min worker plus30min independent/archive and170min public closure. Exact-source
+640 processes recorded30.264051min; allocations are prospective, not guarantees.
+Search remains incomplete. Source cutoff03:20:37Z and hard end05:20:37Z unchanged.
+
+2026-10-06T22:48:14Z — **minicpm-dspark-norm-padding-layout — TESTED_STOP**.
+Archived early feasibility result has no runtime delta (empty bookkeeping commit
+d1bc0e97); twelve diagnostic pairs give four positive and median−0.140280percent.
+All86 width8 arrays exact; acceptance/control/semantic sets were not reached.
+Audit51b59610 validates30 archived files1291262bytes and red independent receipt
+a1593aaf, which refused missing semantic evidence before any model gate.
+The broader projection/fusion direction is reopened through the supported
+controller because this single carrier screen does not test sibling mechanisms.
+
 2026-10-06T22:30:10Z — **minicpm-dspark-norm-padding-layout — ELIGIBLE**
 for OPEN minicpm5-m4-agent-v1/path_bringup/floor1.5, candidate.py only, admitted
 a84 unchanged. Existing projection-fusion-lowering direction nominates the
