@@ -13,6 +13,7 @@ date: 2026-10-05
 model-scope: dense-transformer, gqa
 preconditions: Actual pinned compiler exposes static inverse-count serialization drift and same-input ordered-norm diagnostics; actual array argument can preserve trusted FP32/BF16 cast order and ordinary ownership; transfer must re-establish these conditions
 failure-modes: Python float or captured array can reintroduce constant lowering; diagnostic graph cuts/roots can change fusion; restored quality does not establish shader identity or speed; factor/compiler closures must release through ordinary close
+transfer: MiniCPM5-2B official BF16 DSpark / Apple M4 (2026-10-06) NOT_APPLICABLE to this repair: actual same-input ordered/original/per-row norm arrays equal, explicit factor challenges consume outputs but norm-lowering divergence prerequisite absent. No normalizer intervention or old timing gain adopted. Exact95f6019, runs/minicpm-dspark-block-parity.
 ---
 
 Curated by Codex sole manager /root on2026-10-06 from the complete immutable

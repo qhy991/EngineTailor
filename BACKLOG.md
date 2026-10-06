@@ -102,3 +102,9 @@ the actual consumer only, with no physical recoverable-share claim. Strategic
 ENABLE can only establish default-OFF selectable support under the unchanged
 external SLA. Registered direction depends on the archived native attempt;
 clock and prior candidate cap remain unchanged.
+
+2026-10-06T09:56:56.039401Z DSpark admitted-consumer update:
+
+minicpm-dspark-block-parity is TESTED_ENABLE: fresh independent430/433 EN262/ZH168/control0/all22 edges, full16 semantic and640 cost-output reviews; supported exact95f6019 integration/archive581723d. This default-OFF manual support is slower (normal1593.008235->3603.987496ms; fixed3976.495635->13084.131726ms), not a gain.
+
+**minicpm-dspark-residual-profile — ELIGIBLE** for OPEN minicpm5-m4-agent-v1, current path_bringup/floor1.1. Fresh admitted ON normal verify82.099505percent and fixed90.079919percent synchronized wall cost identify the actual consumer for read-only attribution, with no physical recoverable-ceiling claim. Exact95f6019/archived source and new full640/ON16 review binding prerequisite are satisfied prospectively by the revised TASK.120min/zero source candidates, native tooling only, separate local/block/full-step/draft/8row graph scopes and state/host construction measurements. Evidence: runs/minicpm-dspark-block-parity/RESULT.md; campaign memory-review/MANAGER-PARITY-INTEGRATION-PROFILE-REVIEW.json and REMAINING-MEASUREMENT-PLAN.md.

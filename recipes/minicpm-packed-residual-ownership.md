@@ -13,6 +13,7 @@ date: 2026-10-05
 preconditions: two required same-dtype outputs can occupy one fixed contiguous allocation, both slice consumers remain live, engine-owned compiler and kernel closures release normally
 model-scope: dense-transformer, pre-norm, BF16 cast-before-weight norm
 failure-modes: alias-sensitive consumers, unequal dtypes, unsupported geometry, changing either BF16 rounding boundary, treating logical nodes as physical launches, treating successful release as proof of an old retention cause
+transfer: MiniCPM5-2B official BF16 DSpark / Apple M4 (2026-10-06) HELD for retained cast/geometry and live-consumer correctness: qualified OFF packed mechanism preserved; rowwise packed residual consumers and actual target/draft/tap prefix rollback pass all22 real edges plus430/433 and full semantics at95f6019. No new A/B/B destructor/release attribution or standalone layout gain claimed. Evidence runs/minicpm-dspark-block-parity and independent event122.
 ---
 
 Two simultaneous outputs can retain their values and logical byte count while
