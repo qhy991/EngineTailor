@@ -144,3 +144,16 @@ campaigns/minicpm5-m4-agent-18h/measurement-review. Original deadline unchanged.
 - 2026-10-06T12:10:26Z campaign-merge **minicpm-dspark-residual-profile** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1670.6196041861726->3724.8183643158036 — Complete exact-source measurement SLA; default-OFF DSpark support remains correct but ON costs 2.229603x normal and 3.337593x fixed64 OFF; archive only.
 
 - 2026-10-06T15:22:10Z campaign-merge **minicpm-dspark-row-grid-batch** [STOP] gate=FAIL equal_category_geomean_request_latency_ms 3715.523645827978->3662.0665699275055 — One exact-source row-grid candidate preserves answers and state but fails stable source-gain admission; archive only, default OFF retained.
+# 2026-10-06 row-grid source performance trial — STOP
+
+MiniCPM5-2B/M4/BF16/fresh-B1 agent-v1, candidateab743d9873a34998a668984d8a73090a38685d49
+against admitted95f6019: independent TG256 packed residual/norm row groups
+preserved quality/state and reviewed answers, but stable source gain failed.
+Worker aggregate3715.523646->3662.066570ms is descriptive; worker fifth pair
+-0.962613% and fresh independent first pair -0.875141% reject admission. Both
+complete five-pair draws and all1280 full-output occurrences are retained.
+DefaultOFF and integration95f remain unchanged. No redraw, source adoption,
+new recipe, physical-ceiling or broad impossibility claim. Archive:
+[RESULT](runs/minicpm-dspark-row-grid-batch/RESULT.md), manager
+[full review](campaigns/minicpm5-m4-dspark-24h/measurement-review/ROW-GRID-TERMINAL-FULL-REVIEW-20261006.json)
+and [dated prose correction](campaigns/minicpm5-m4-dspark-24h/measurement-review/ROW-GRID-RESULT-CORRECTION-20261006.md).
