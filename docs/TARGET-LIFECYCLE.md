@@ -125,6 +125,18 @@ Candidate budgets end at the cutoff; measurement and delivery budgets end at
 the hard deadline, with at least90minutes reserved. Reload a quiescent supervisor
 after binding so subsequent dispatches use the committed clock.
 
+DSpark support dispatch requires explicit candidate-baseline/DSpark-ON semantic
+selectors, frozen reference/baseline and an existing official draft directory
+in the caller environment before worktree or lease reservation. A supervisor
+restart cannot change an already captured task environment. For an unfinished
+task with a caller-binding mistake, `campaign bind-task-semantic-environment`
+accepts only a committed exact-task/contract/base/target/gate/prior-environment
+spec. The separately recorded overlay can set only candidate baseline,
+DSpark ON and the explicit draft directory. It preserves the original
+environment, TASK, compiled contract, source, lease, deadline and counters.
+Missing/stale authority or changed original pins fails verification closed.
+No numerical, semantic or resource requirement can be relaxed by this repair.
+
 First refresh and test the generated minimal substrate when `main` has changed:
 
 ```bash

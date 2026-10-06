@@ -16,7 +16,7 @@
         "budget_hit", "replan_required", "frontier_closed",
         "campaign_complete", "memory_classified", "direction_updated",
         "direction_policy_migrated", "optimization_intake_registered",
-        "bootstrap_reviewed", "owner_reopen", "owner_continuation", "window_bound", "promotion_base_recovered", "escalated", "stopped"
+        "bootstrap_reviewed", "owner_reopen", "owner_continuation", "window_bound", "environment_bound", "promotion_base_recovered", "escalated", "stopped"
       ]
     },
     "slug": {"type": "string"},

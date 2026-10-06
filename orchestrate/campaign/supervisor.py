@@ -117,6 +117,12 @@ def trusted_verify_env(task: dict) -> tuple[dict[str, str] | None, str]:
         if key == "ENGINETAILOR_SGL_JIT_ROOT" and not value:
             continue
         resolved[key] = value
+    if task.get("semantic_environment_binding"):
+        try:
+            from .continuation import resolve_task_semantic_binding
+            resolved.update(resolve_task_semantic_binding(task, repo=REPO))
+        except (OSError, ValueError, KeyError, RuntimeError) as exc:
+            return None, f"semantic environment binding rejected: {exc}"
     verify_python = resolved.get("ENGINETAILOR_PYTHON")
     if verify_python is not None:
         python_path = Path(verify_python)

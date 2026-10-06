@@ -448,6 +448,25 @@ def validate_task_contract(st, task_path: Path) -> dict[str, Any]:
     return fm
 
 
+def validate_semantic_dispatch_environment(front_matter, environ=None):
+    """Reject an unusable DSpark support verifier before reserving work or a lease."""
+    if front_matter.get("gate_module") != "enginetailor.models.minicpm.gate_dspark":
+        return
+    env = os.environ if environ is None else environ
+    expected = {"ENGINETAILOR_SEMANTIC_REVIEW_REQUIRED": "1",
+                "ENGINETAILOR_SEMANTIC_BASELINE_VARIANT": "candidate",
+                "ENGINETAILOR_SEMANTIC_CANDIDATE_VARIANT": "dspark-on"}
+    for key, value in expected.items():
+        if env.get(key) != value:
+            raise RuntimeError(f"DSpark dispatch requires explicit {key}={value}")
+    for key in ("ENGINETAILOR_DSPARK_DRAFT_DIR", "ENGINETAILOR_SEMANTIC_REFERENCE"):
+        path = Path(env.get(key, ""))
+        if not path.is_absolute() or not path.is_dir():
+            raise RuntimeError(f"DSpark dispatch requires existing absolute {key}")
+    if not env.get("ENGINETAILOR_SEMANTIC_BASELINE"):
+        raise RuntimeError("DSpark dispatch requires the frozen semantic baseline commit")
+
+
 def _prepare_dispatch_plan(
     name: str,
     st,
@@ -472,6 +491,7 @@ def _prepare_dispatch_plan(
     iteration.require_dispatchable(
         st, [task_front_matter["direction_id"]]
     )
+    validate_semantic_dispatch_environment(task_front_matter)
     trusted_task_bytes = composed.read_bytes()
     try:
         worker_budget = task_budget.plan(

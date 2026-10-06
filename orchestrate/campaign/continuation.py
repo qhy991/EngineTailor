@@ -129,6 +129,90 @@ def bind_original_window(name, spec_path, *, repo, dry_run=False, now=None):
         return record
 
 
+_SEMANTIC_BINDING_FIELDS = {"schema_version", "campaign", "slug", "task_sha256",
+    "contract_sha256", "base_commit", "target_id", "gate_module",
+    "prior_verify_env_sha256", "environment", "reason", "evidence_paths"}
+_DSPARK_SELECTIONS = {"ENGINETAILOR_SEMANTIC_BASELINE_VARIANT": "candidate",
+                     "ENGINETAILOR_SEMANTIC_CANDIDATE_VARIANT": "dspark-on"}
+
+
+def resolve_task_semantic_binding(task, *, repo):
+    """Resolve an additive committed correction; original dispatch pins remain evidence."""
+    record = task["semantic_environment_binding"]
+    if not lifecycle._COMMIT_RE.fullmatch(str(record.get("review_commit", ""))):
+        raise ContinuationError("semantic environment binding requires a committed review")
+    spec = json.loads(_committed(repo, record["review_commit"], record["spec_path"], record["spec_sha256"]))
+    if (set(spec) != _SEMANTIC_BINDING_FIELDS or spec["schema_version"] != 1
+            or spec["campaign"] != record.get("campaign") or spec["slug"] != record.get("slug")
+            or spec["base_commit"] != task.get("base_commit") or spec["target_id"] != task.get("target_id")
+            or spec["prior_verify_env_sha256"] != _digest(_json_bytes(task["verify_env"]))
+            or any(spec[key] != task.get("task_material", {}).get(key)
+                   for key in ("task_sha256", "contract_sha256"))):
+        raise ContinuationError("semantic environment binding differs from immutable dispatch")
+    from . import commit_pin
+    ok, error = commit_pin.validate_task_material(task)
+    if not ok:
+        raise ContinuationError(error)
+    contract = json.loads(Path(task["task_material"]["contract_snapshot"]).read_bytes())
+    if (spec["gate_module"] != "enginetailor.models.minicpm.gate_dspark"
+            or contract["acceptance"]["gate_module"] != spec["gate_module"]
+            or contract["lifecycle"]["target_id"] != spec["target_id"]):
+        raise ContinuationError("semantic binding requires the unchanged registered DSpark support contract")
+    environment = spec["environment"]
+    if (not isinstance(environment, dict) or set(environment) != {*_DSPARK_SELECTIONS, "ENGINETAILOR_DSPARK_DRAFT_DIR"}
+            or any(environment.get(key) != value for key, value in _DSPARK_SELECTIONS.items())):
+        raise ContinuationError("semantic binding must require candidate baseline and DSpark ON; no other override")
+    draft = environment["ENGINETAILOR_DSPARK_DRAFT_DIR"]
+    if not isinstance(draft, str) or not Path(draft).is_absolute() or not Path(draft).is_dir():
+        raise ContinuationError("semantic binding requires an explicit existing absolute draft directory")
+    if not spec["reason"].strip() or not spec["evidence_paths"]:
+        raise ContinuationError("semantic binding requires a recorded reason and committed evidence")
+    for path in spec["evidence_paths"]:
+        _committed(repo, record["review_commit"], path)
+    from .dispatch import validate_semantic_dispatch_environment
+    validate_semantic_dispatch_environment({"gate_module": spec["gate_module"]},
+                                          {**task["verify_env"], **environment})
+    _git(repo, "merge-base", "--is-ancestor", record["review_commit"], "main")
+    return dict(environment)
+
+
+def bind_task_semantic_environment(name, slug, spec_path, *, repo, dry_run=False):
+    """Correct only semantic selectors/draft location without changing a running TASK or budget."""
+    with state.campaign_lock(name):
+        st = state.load(name)
+        lifecycle.validate_state(st, repo=repo)
+        task = st.tasks[slug]
+        if (st.status != "running" or task.get("status") not in {"queued", "running"}
+                or task.get("result") or task.get("verify") or task.get("candidate_commit")
+                or task.get("semantic_environment_binding")):
+            raise ContinuationError("semantic binding requires an unfinished, unbound dispatched task")
+        relative = _path(str(spec_path))
+        review = _git(repo, "rev-parse", "main").decode().strip()
+        raw = _committed(repo, review, relative)
+        if (repo / relative).is_symlink() or (repo / relative).read_bytes() != raw:
+            raise ContinuationError("semantic environment spec must be committed unchanged on main")
+        record = {"campaign": name, "slug": slug, "review_commit": review, "spec_path": relative,
+                  "spec_sha256": _digest(raw), "bound_utc": state.utcnow()}
+        before = _json_bytes(task)
+        task["semantic_environment_binding"] = record
+        environment = resolve_task_semantic_binding(task, repo=repo)
+        for path in ("orchestrate/campaign/continuation.py", "orchestrate/campaign/supervisor.py", "orchestrate/campaign/cli.py"):
+            if _committed(repo, review, path) != (repo / path).read_bytes():
+                raise ContinuationError("semantic binding tooling must be committed unchanged on main")
+        if dry_run:
+            return {**record, "environment": environment, "dry_run": True}
+        folder = state.campaign_dir(name) / "semantic-environment-bindings" / slug
+        folder.mkdir(parents=True, exist_ok=False)
+        (folder / "before-task.json").write_bytes(before)
+        (folder / "receipt.json").write_bytes(_json_bytes({**record, "environment": environment,
+                                                          "before_task_sha256": _digest(before)}))
+        state.save(st)
+        events.append(name, events.make_event(type="environment_bound", slug=slug, verdict="UNKNOWN",
+            summary="Committed DSpark ON semantic environment correction; original dispatch environment, TASK/contract, source, lease and budget preserved.",
+            artifacts=[relative, f"campaigns/{name}/semantic-environment-bindings/{slug}/receipt.json"]))
+        return {**record, "environment": environment}
+
+
 def validate_plan(st, spec: dict, *, repo: Path, review_commit: str,
                   now: dt.datetime | None = None) -> dict:
     """Read-only preflight; every scope and clock comes from committed review."""

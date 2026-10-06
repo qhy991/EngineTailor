@@ -91,6 +91,17 @@ def cmd_bind_original_window(args) -> int:
     return 0
 
 
+def cmd_bind_task_semantic_environment(args) -> int:
+    try:
+        record = _continuation.bind_task_semantic_environment(args.name, args.slug, args.spec,
+            repo=REPO, dry_run=args.dry_run)
+    except (OSError, ValueError, KeyError, RuntimeError) as exc:
+        print(f"bind-task-semantic-environment error: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps(record, indent=2, sort_keys=True))
+    return 0
+
+
 def cmd_init(args) -> int:
     name = args.name
     if _state.exists(name) and not args.force:
@@ -1216,6 +1227,14 @@ def build_parser() -> argparse.ArgumentParser:
     pbw.add_argument("--spec", required=True)
     pbw.add_argument("--dry-run", action="store_true")
     pbw.set_defaults(func=cmd_bind_original_window)
+
+    pbe = sub.add_parser("bind-task-semantic-environment",
+        help="bind a committed DSpark ON semantic selector/draft-location correction; preserve original dispatch/TASK/budget")
+    pbe.add_argument("--name", required=True)
+    pbe.add_argument("--slug", required=True)
+    pbe.add_argument("--spec", required=True)
+    pbe.add_argument("--dry-run", action="store_true")
+    pbe.set_defaults(func=cmd_bind_task_semantic_environment)
 
     pfs = sub.add_parser("finalize-source-search",
         help="stop at a committed owner source cutoff after exact-tip qualification")
