@@ -164,3 +164,13 @@ and [dated prose correction](campaigns/minicpm5-m4-dspark-24h/measurement-review
 - 2026-10-06T18:40:32Z campaign-merge **minicpm-dspark-official-draft-graph** [STOP] gate=FAIL equal_category_geomean_request_latency_ms 1102.463256783833->1106.0395200160424 — Official full-proposal MLX compilation was faithful but failed its complete registered source-gain anchor; archive STOP only, default OFF.
 
 - 2026-10-06T19:54:09Z campaign-merge **minicpm-dspark-tapped-prefill-graph** [STOP] gate=FAIL equal_category_geomean_request_latency_ms 1098.2663089936084->1092.1349972394944 — Archive-only STOP at1f47c2d3; one negative pair rejects source admission despite quality430/433 on all three paths.
+
+2026-10-06T19:55:15Z — MiniCPM5/M4 tapped whole-prefill1f47c2d3 **STOP**:
+worker1098.266309->1092.134997ms but pair3 -1.953298percent; independent
+1093.438134->1084.958274ms/all five positive misses per-case1.03 guard.
+Actual untappedOFF/tappedT1/block430/433 EN262/ZH168, worker corrupt0/all22
+state edges and full1280 meanings/diagnostic occurrences reviewed. Rejected
+runtime stays only in exact archived diff349c379a; admitted a84/defaultOFF
+unchanged. Live norm-factor diagnostics re-establish a compiler arithmetic
+precondition for this distinct fresh tapped body, not a source-gain admission,
+unique compiler cause, broad prefill impossibility or hardware ceiling.

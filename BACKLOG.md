@@ -145,3 +145,22 @@ physical ceiling. Latest complete-envelope start20:20:37Z; otherwise enter final
 qualification and retain untried scope incomplete. Evidence: campaigns/
 minicpm5-m4-dspark-24h/measurement-review/OFFICIAL-DRAFT-GRAPH-INDEPENDENT-ARCHIVE-REVIEW-20261006.json;
 campaigns/minicpm5-m4-dspark-24h/memory-review/TAPPED-PREFILL-EXACT-SOURCE-COST-PREFLIGHT-20261006.json.
+
+2026-10-06T19:55:15Z — **minicpm-dspark-native-attention — ELIGIBLE** for
+OPEN minicpm5-m4-agent-v1/path_bringup/floor1.8, actual admitted a84 unchanged
+after tapped-prefill STOP/archive349c379a/event210. Fresh base80 requests expose
+verification45.629064percent inclusive wall at1098.266309ms; this is a consumer
+share, not attention-only or removable physical headroom. Exact MLX0.31.2
+source68cf2fdd requires rows*GQA<=32 for native short-query attention: actual
+16:2/head128 widths5..8 select fallback. Terminal b98 width8 retains84 attention
+GEMMs. A bounded two-call batch2/head4/zero-stride one-head KV broadcast option
+preserves original-offset masks/head order in64 CPU geometry cases; actual
+real-weight full-consumer/native lowering/math/state proof remains mandatory.
+Candidate.py only/two versions/120min plus60min independent, both complete
+all-positive five-pair source draws and worker960/independent320 reviews, all
+quality/control/state/memory guards/defaultOFF. Entire envelope ends before
+23:20:37Z; latest start20:20:37Z. Evidence: campaign memory-review/
+NATIVE-ATTENTION-SELECTOR-PREFLIGHT-20261006.json (40b8f098),
+NATIVE-ATTENTION-EXACT-SOURCE-COST-PREFLIGHT-20261006.json (061a1afd),
+measurement-review/TAPPED-PREFILL-GRAPH-INDEPENDENT-ARCHIVE-REVIEW-20261006.json
+(4b193770). No redraw, backend arithmetic waiver or hardware-ceiling claim.
