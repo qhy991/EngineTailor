@@ -80,6 +80,7 @@ orchestrate/__init__.py
 orchestrate/acceptance_runner.py
 orchestrate/archive.sh
 orchestrate/archive_intake.py
+orchestrate/archive_projection.py
 orchestrate/campaign/README.md
 orchestrate/campaign/__init__.py
 orchestrate/campaign/broker.py
@@ -116,6 +117,7 @@ orchestrate/campaign/templates/MANAGER.md
 orchestrate/campaign/templates/RESULT.schema.md
 orchestrate/campaign/templates/WORKER_ADDENDUM.md
 orchestrate/campaign/templates/event.schema.json
+orchestrate/campaign/verification_evidence.py
 orchestrate/campaign/worker_handoff.py
 orchestrate/canonical.py
 orchestrate/change_policy.py
@@ -263,6 +265,7 @@ tasks/TEMPLATE.quantization.md
 tests/fixtures/checkpoint_pre_refactor.py
 tests/test_acceptance_runner.py
 tests/test_archive_intake.py
+tests/test_archive_projection.py
 tests/test_campaign_broker_mode.py
 tests/test_campaign_continuation.py
 tests/test_campaign_control_plane.py
@@ -277,10 +280,12 @@ tests/test_campaign_memory_hook.py
 tests/test_campaign_merge_hardening.py
 tests/test_campaign_multi_gpu.py
 tests/test_campaign_notify.py
+tests/test_campaign_reverify.py
 tests/test_campaign_target_delivery.py
 tests/test_campaign_target_environment.py
 tests/test_campaign_target_lifecycle.py
 tests/test_campaign_task_budget.py
+tests/test_campaign_verification_evidence.py
 tests/test_capture_experiment_env.py
 tests/test_checkpoint.py
 tests/test_direction_coverage.py

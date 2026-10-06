@@ -215,6 +215,46 @@ The command refuses deletion unless `runs/<slug>/META.md` exists, the worktree
 and `task/<slug>` ref still equal the pinned candidate commit, and all residue
 is either a known handoff artifact or a discardable cache.
 
+### Retained raw tensors and independent verification recovery
+
+The compact Git archive keeps its existing per-file and aggregate limits.
+A controller may commit a schema-1 retention spec at
+`campaigns/<name>/archive-retention/<slug>.json`, then pass its absolute path
+as `ENGINETAILOR_ARCHIVE_RETENTION_SPEC` to the supported campaign `merge` command.
+The spec pins the worktree, dispatch base, candidate commit, TASK/contract hashes,
+compact metadata hashes and each diagnostic NPZ's exact relative source path,
+external root/path, byte size, SHA-256, producer, reproduction and reason.
+Both copies must be regular files with canonical paths; external bytes must
+remain outside every Git worktree. Only those explicit raw tensor bindings are
+omitted from the Git copy. Other gates, reviews, timings and metadata retain
+normal intake and limits. Missing, changed, duplicate, escaping or symlinked
+bindings fail before projection. `EXTERNAL-RETENTION.json` records the verified
+selection; cleanup remains blocked and local originals, task ref and worktree
+remain intact. Compact archival never authorizes their removal.
+
+The supervisor now preserves complete independent stdout/stderr and before/after
+source, registered-family judge/tool and frozen-input hashes in controller-owned
+`campaigns/<name>/independent-verification/<slug>/` receipts, including refusals,
+failures and deadline-terminated partial output. A read-only task derives its
+model family from the registered gate. New receipts are rechecked at merge;
+retention recovery requires a valid independent raw-output receipt.
+
+If an escalated task's earlier verifier discarded its full output, retain the
+old record and obtain a fresh bounded receipt through:
+
+```bash
+python -m enginetailor campaign reverify --name <name> --slug <slug> \
+  --wall-minutes 30 --reason "recover independent raw gate/control evidence"
+```
+
+This command requires a running quiescent campaign and controller-confirmed
+worker shutdown. It acquires a fresh lease and uses the same trusted invocation,
+exact candidate and effective dispatch environment. Its deadline is bounded by
+the campaign hard end and at most120minutes. It preserves the immutable dispatch,
+worker budget, counters and earlier verification record; it neither respawns a
+worker nor changes source. Commit the receipt and full logs as evidence before
+retrying integration. Worker gate output cannot replace this receipt.
+
 ## Final qualification and promotion
 
 An owner-authorized continuation or bound original existing-target window may

@@ -765,6 +765,15 @@ def merge(name: str, slug: str, verify_green: bool, dry_run: bool = False) -> di
             )
         else:
             reason = ""
+            evidence = verification.get("evidence")
+            if "evidence" in verification or os.environ.get("ENGINETAILOR_ARCHIVE_RETENTION_SPEC"):
+                try:
+                    if not isinstance(evidence, dict):
+                        raise ValueError("missing independent raw-output receipt")
+                    from .verification_evidence import validate_record
+                    validate_record(REPO, evidence, task, candidate_commit)
+                except (OSError, ValueError, KeyError, TypeError) as exc:
+                    reason = f"merge refused: independent verification evidence invalid: {exc}"
         if reason:
             if dry_run:
                 return {

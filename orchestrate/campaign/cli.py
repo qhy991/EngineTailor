@@ -32,6 +32,8 @@ import math
 import os
 import shutil
 import sys
+import time
+import copy
 from pathlib import Path
 
 from . import cleanup as _cleanup
@@ -425,6 +427,84 @@ def cmd_notify(args) -> int:
 
 
 # ------------------------------------------------------------------- merge
+def cmd_reverify(args) -> int:
+    """Fresh bounded independent verification without rewriting the dispatch."""
+    if not 1 <= args.wall_minutes <= 120 or not args.reason.strip():
+        print("reverify requires wall-minutes within 1..120 and a reason", file=sys.stderr)
+        return 1
+    leases = ()
+    try:
+        with _state.campaign_lock(args.name):
+            st = _state.load(args.name)
+            task = st.tasks.get(args.slug)
+            if st.status != "running":
+                raise ValueError("reverify requires an active running campaign")
+            if not isinstance(task, dict) or task.get("status") != "failed":
+                raise ValueError("reverify requires a retained failed/escalated task")
+            if st.running_tasks():
+                raise ValueError("reverify requires no active campaign task")
+            if not task.get("worker_stopped_utc"):
+                raise ValueError("reverify requires controller-confirmed worker shutdown")
+            material_ok, error = _supervisor.commit_pin.validate_task_material(task)
+            if not material_ok:
+                raise ValueError(error)
+            candidate, error = _supervisor.commit_pin.validate_candidate(task, args.slug)
+            if candidate is None:
+                raise ValueError(error)
+            clean, error = _supervisor.worktree_clean(task)
+            if not clean:
+                raise ValueError(error)
+            pinned_env, error = _supervisor.trusted_verify_env(task)
+            if pinned_env is None:
+                raise ValueError(error)
+            deadline = min(st.wall_window()[1].timestamp(), time.time() + args.wall_minutes * 60)
+            if deadline <= time.time():
+                raise ValueError("campaign hard deadline has elapsed")
+            count = int(task.get("accelerator_count", 1))
+            allowlist = pinned_env.get("ENGINETAILOR_CAMPAIGN_GPUS")
+            devices = tuple(int(x) for x in allowlist.split(",")) if allowlist else None
+            leases = _gpu.lease_many(st, count=count, gpus=devices)
+            recovery_task = copy.deepcopy(task)
+            recovery_task.update(gpu=leases[0], gpus=list(leases), verification_deadline_unix=deadline)
+            recovery = {"status": "running", "started_utc": _state.utcnow(),
+                        "candidate_commit": candidate, "deadline_unix": deadline,
+                        "leased_gpus": list(leases), "reason": args.reason}
+            task.setdefault("verification_recovery_history", []).append(recovery)
+            _state.save(st)
+            try:
+                green, log = _supervisor.run_verify(args.slug, recovery_task,
+                    evidence_root=_state.campaign_dir(args.name) / "independent-verification" / args.slug)
+            except (OSError, RuntimeError, ValueError) as exc:
+                green, log = False, f"verification infrastructure failed: {exc}"
+            old = task.get("verify")
+            if old is not None:
+                task.setdefault("verify_history", []).append(copy.deepcopy(old))
+            task["verify"] = {"green": green, "log": log, "utc": _state.utcnow(),
+                              "candidate_commit": candidate,
+                              "evidence": recovery_task.get("verify_evidence")}
+            recovery.update(status="complete", ended_utc=_state.utcnow(), green=green,
+                            evidence=recovery_task.get("verify_evidence"))
+            _state.save(st)
+            evidence = recovery_task.get("verify_evidence")
+            evidence_path = evidence.get("path") if isinstance(evidence, dict) else None
+            prefix = f"campaigns/{args.name}/independent-verification/"
+            artifacts = [evidence_path] if isinstance(evidence_path, str) and evidence_path.startswith(prefix) else []
+            event = _events.make_event(type="verify_pass" if green else "verify_fail", slug=args.slug,
+                verdict=task.get("result", {}).get("verdict", "UNKNOWN"),
+                gate="PASS" if green else "FAIL",
+                summary="bounded independent reverify: " + ("ALL GREEN" if green else log[-160:]),
+                artifacts=artifacts)
+            _events.append(args.name, event)
+    except (OSError, ValueError, RuntimeError) as exc:
+        print(f"reverify error: {exc}", file=sys.stderr)
+        return 1
+    finally:
+        if leases:
+            _gpu.release_many(leases, owner=args.name)
+    print(json.dumps(task["verify"], indent=2))
+    return 0 if green else 2
+
+
 def cmd_merge(args) -> int:
     try:
         with _state.campaign_lock(args.name):
@@ -1184,6 +1264,13 @@ def build_parser() -> argparse.ArgumentParser:
     poe.add_argument("--reason", required=True)
     poe.add_argument("--evidence-path", required=True)
     poe.set_defaults(func=cmd_owner_escalate)
+
+    prv = sub.add_parser("reverify", help="bounded independent verification of a retained escalated task")
+    prv.add_argument("--name", required=True)
+    prv.add_argument("--slug", required=True)
+    prv.add_argument("--wall-minutes", type=int, required=True)
+    prv.add_argument("--reason", required=True)
+    prv.set_defaults(func=cmd_reverify)
 
     pm = sub.add_parser("merge", help="apply auto-merge policy for one task")
     pm.add_argument("--name", required=True)

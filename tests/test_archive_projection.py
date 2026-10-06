@@ -1,0 +1,193 @@
+"""Real archive projection: retained originals and fail-closed bindings."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+SOURCE = Path(__file__).resolve().parents[1]
+
+class ArchiveProjectionTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name).resolve()
+        self.repo = self.root / "repo"
+        self.repo.mkdir()
+        self.git("init", "-q", "-b", "main")
+        self.git("config", "user.email", "test@example.com")
+        self.git("config", "user.name", "Test")
+        (self.repo / "orchestrate").mkdir()
+        for name in ("archive.sh", "archive_intake.py", "archive_projection.py"):
+            src = SOURCE / "orchestrate" / name
+            if src.exists():
+                shutil.copy2(src, self.repo / "orchestrate" / name)
+        (self.repo / "code.py").write_text("value = 1\n")
+        self.git("add", ".")
+        self.git("commit", "-qm", "base")
+        self.base = self.git("rev-parse", "HEAD")
+        self.wt = self.root / "enginetailor-big"
+        self.git("worktree", "add", "-qb", "task/big", str(self.wt))
+        (self.wt / ".task-base").write_text(self.base + "\n")
+        (self.wt / "TASK.md").write_text("immutable task\n")
+        (self.wt / ".task-contract.json").write_text("{}\n")
+        (self.wt / "RESULT.md").write_text("report\n")
+        self.raw = self.wt / "runs/big/evidence/raw.npz"
+        self.raw.parent.mkdir(parents=True)
+        self.raw.write_bytes(b"original tensor bytes" * 4096)
+        self.small = self.raw.parent / "gate.json"
+        self.small.write_text('{"gate":"PASS"}\n')
+        self.ext = self.root / "external" / (self.sha(self.raw) + ".npz")
+        self.ext.parent.mkdir()
+        shutil.copy2(self.raw, self.ext)
+        self.spec = self.repo / "campaigns/test/archive-retention/big.json"
+        self.spec.parent.mkdir(parents=True)
+        self.data = {
+            "schema_version": 1, "campaign": "test", "slug": "big",
+            "worktree": str(self.wt), "base_commit": self.base,
+            "candidate_commit": self.base,
+            "task_sha256": self.sha(self.wt / "TASK.md"),
+            "contract_sha256": self.sha(self.wt / ".task-contract.json"),
+            "retain_local_originals": True, "external_root": str(self.ext.parent),
+            "metadata_files": [{"path": "runs/big/evidence/gate.json", "sha256": self.sha(self.small)}],
+            "artifacts": [{"source_path": "runs/big/evidence/raw.npz", "external_path": str(self.ext),
+                "size_bytes": self.raw.stat().st_size, "sha256": self.sha(self.raw),
+                "producer": "fixture-v1", "reproduction": "fixture CPU generation",
+                "reason": "raw diagnostic tensor; compact gate and provenance retained"}],
+        }
+        self.seal()
+        self.dest = self.repo / "runs/big"
+
+    def git(self, *args):
+        return subprocess.check_output(["git", "-C", str(self.repo), *args], text=True).strip()
+
+    @staticmethod
+    def sha(path):
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+
+    def seal(self):
+        self.spec.write_text(json.dumps(self.data, indent=2) + "\n")
+        self.git("add", str(self.spec.relative_to(self.repo)))
+        self.git("commit", "-qm", "review exact retention", "--allow-empty")
+
+    def archive(self, *, with_spec=True):
+        env = dict(os.environ)
+        # A bounded compact payload, while raw tensor exceeds the per-file cap.
+        env.update(ENGINETAILOR_ARCHIVE_EVIDENCE_MAX_FILE_BYTES="8192",
+                   ENGINETAILOR_ARCHIVE_EVIDENCE_MAX_BYTES="32768",
+                   ENGINETAILOR_ARCHIVE_BASE_COMMIT=self.base,
+                   ENGINETAILOR_ARCHIVE_CANDIDATE_COMMIT=self.base)
+        if with_spec:
+            env["ENGINETAILOR_ARCHIVE_RETENTION_SPEC"] = str(self.spec)
+        else:
+            env.pop("ENGINETAILOR_ARCHIVE_RETENTION_SPEC", None)
+        return subprocess.run(["bash", str(self.repo / "orchestrate/archive.sh"), "big"],
+            cwd=self.repo, env=env, capture_output=True, text=True)
+
+    def test_committed_binding_projects_compact_payload_without_touching_originals(self):
+        before = self.sha(self.raw)
+        result = self.archive()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("local tensor originals, task ref and worktree must remain intact", result.stdout)
+        self.assertNotIn("it is safe to", result.stdout)
+        self.assertNotIn("git worktree remove", result.stdout)
+        self.assertFalse((self.dest / "evidence/evidence/raw.npz").exists())
+        self.assertEqual((self.dest / "evidence/evidence/gate.json").read_bytes(), self.small.read_bytes())
+        receipt = json.loads((self.dest / "EXTERNAL-RETENTION.json").read_text())
+        self.assertTrue(receipt["retain_local_originals"])
+        self.assertEqual(receipt["external_bytes"], self.raw.stat().st_size)
+        self.assertEqual(self.sha(self.raw), before)
+        self.assertEqual(self.sha(self.ext), before)
+        self.assertTrue((self.dest / "ARCHIVE-RETENTION-SPEC.json").is_file())
+
+    def test_unbound_large_file_still_rejected(self):
+        result = self.archive(with_spec=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("exceeds per-file archive limit", result.stderr)
+        self.assertFalse(self.dest.exists())
+
+    def test_invalid_binding_fails_before_any_archive(self):
+        mutations = {
+            "external missing": lambda f: f.ext.unlink(),
+            "external tamper": lambda f: f.ext.write_bytes(b"z" * f.raw.stat().st_size),
+            "source tamper": lambda f: f.raw.write_bytes(b"z" * f.raw.stat().st_size),
+            "duplicate": lambda f: f.data["artifacts"].append(dict(f.data["artifacts"][0])),
+            "traversal": lambda f: f.data["artifacts"][0].update(source_path="runs/big/evidence/../evidence/raw.npz"),
+            "outside Git": lambda f: f.data["artifacts"][0].update(external_path=str(f.raw)),
+            "root escape": lambda f: f.data.update(external_root=str(f.root / "repo")),
+            "not raw": lambda f: f.data["artifacts"][0].update(source_path="runs/big/evidence/gate.json"),
+            "stale candidate": lambda f: f.data.update(candidate_commit="a" * 40),
+            "stale task": lambda f: f.data.update(task_sha256="a" * 64),
+            "metadata tamper": lambda f: f.small.write_text("changed"),
+            "unlisted large": lambda f: (f.raw.parent / "unbound.npz").write_bytes(f.raw.read_bytes()),
+            "blank producer": lambda f: f.data["artifacts"][0].update(producer=" "),
+            "metadata duplicate": lambda f: f.data["metadata_files"].append(dict(f.data["metadata_files"][0])),
+        }
+        for name, mutation in mutations.items():
+            with self.subTest(name=name):
+                fixture = ArchiveProjectionTests()
+                fixture.setUp()
+                try:
+                    mutation(fixture)
+                    fixture.seal()
+                    result = fixture.archive()
+                    self.assertNotEqual(result.returncode, 0, result.stdout)
+                    self.assertFalse(fixture.dest.exists())
+                finally:
+                    fixture.doCleanups()
+
+    def test_dirty_spec_rejected(self):
+        self.spec.write_text(self.spec.read_text() + " ")
+        self.assertNotEqual(self.archive().returncode, 0)
+        self.assertFalse(self.dest.exists())
+
+    def test_symlink_source_and_external_rejected(self):
+        for which in ("source", "external", "external parent"):
+            with self.subTest(which=which):
+                # Keep the original bytes in a real location; the alias must fail.
+                if which == "source":
+                    self.raw.unlink()
+                    self.raw.symlink_to(self.ext)
+                elif which == "external":
+                    self.raw.unlink(missing_ok=True)
+                    self.raw.write_bytes(b"original tensor bytes" * 4096)
+                    self.ext.unlink()
+                    self.ext.symlink_to(self.raw)
+                else:
+                    self.ext.unlink()
+                    self.ext.write_bytes(self.raw.read_bytes())
+                    alias = self.root / "alias"
+                    alias.symlink_to(self.ext.parent, target_is_directory=True)
+                    self.data["artifacts"][0]["external_path"] = str(alias / self.ext.name)
+                    self.seal()
+                result = self.archive()
+                self.assertNotEqual(result.returncode, 0)
+                self.assertFalse(self.dest.exists())
+
+    def test_selected_payload_limits_and_overlap_still_apply(self):
+        self.small.write_bytes(b"x" * 8193)
+        self.data["metadata_files"][0]["sha256"] = self.sha(self.small)
+        self.seal()
+        result = self.archive()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("per-file archive limit", result.stderr)
+        self.assertFalse(self.dest.exists())
+
+    def test_compact_archive_cannot_authorize_cleanup_of_raw_originals(self):
+        from types import SimpleNamespace
+        from unittest import mock
+        from orchestrate.campaign import cleanup
+        self.dest.mkdir(parents=True)
+        (self.dest / "META.md").write_text("candidate receipt")
+        (self.dest / "EXTERNAL-RETENTION.json").write_text('{"retain_local_originals":true}')
+        state = SimpleNamespace(tasks={"big": {"merge": {"archived": True}}}, cleanup_policy="safe")
+        before = self.sha(self.raw)
+        with mock.patch.object(cleanup, "_git", side_effect=AssertionError("cleanup must not touch refs/worktree")):
+            result = cleanup.cleanup_task(state, "big", repo=self.repo)
+        self.assertEqual(result["status"], "blocked")
+        self.assertIn("local originals", result["reason"])
+        self.assertEqual(self.sha(self.raw), before)
+        self.assertTrue(self.wt.exists())

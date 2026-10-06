@@ -76,6 +76,17 @@ done
 WORKER_EVIDENCE="$WT/runs/$SLUG"
 evidence_bytes=0
 evidence_roots=()
+retention_spec="${ENGINETAILOR_ARCHIVE_RETENTION_SPEC:-}"
+if [ -n "$retention_spec" ]; then
+  # Controller authority is committed on main and pins every omitted tensor.
+  # The helper stages a byte-verified compact copy without touching originals.
+  evidence_bytes="$(python "$REPO/orchestrate/archive_projection.py" \
+    --repo "$REPO" --worktree "$WT" --slug "$SLUG" \
+    --base "$PINNED_BASE" --head "$PINNED_HEAD" \
+    --spec "$retention_spec" --destination "$DEST" \
+    --max-bytes "$EVIDENCE_MAX_BYTES" \
+    --max-file-bytes "$EVIDENCE_MAX_FILE_BYTES")"
+else
 for evidence_root in "$WT/evidence" "$WORKER_EVIDENCE"; do
   [ -d "$evidence_root" ] || continue
   evidence_roots+=("$evidence_root")
@@ -112,6 +123,7 @@ done
 if [ "${#evidence_roots[@]}" -gt 0 ]; then
   python "$REPO/orchestrate/archive_intake.py" --check "${evidence_roots[@]}"
 fi
+fi
 
 mkdir -p "$DEST"
 
@@ -121,7 +133,7 @@ missing=""
 for f in TASK.md RESULT.md .task-started .task-base .task-contract.json; do
   if [ -f "$WT/$f" ]; then cp "$WT/$f" "$DEST/$f"; else missing="$missing $f"; fi
 done
-if [ -d "$WT/evidence" ]; then
+if [ -z "$retention_spec" ] && [ -d "$WT/evidence" ]; then
   cp -R "$WT/evidence" "$DEST/evidence"
 fi
 
@@ -129,7 +141,7 @@ fi
 # whole directory under evidence/ so a source merge cannot collide with its
 # runtime report, and so cleanup never destroys the raw gate/profile record.
 transient_files=0
-if [ -d "$WORKER_EVIDENCE" ]; then
+if [ -z "$retention_spec" ] && [ -d "$WORKER_EVIDENCE" ]; then
   mkdir -p "$DEST/evidence"
   cp -a "$WORKER_EVIDENCE/." "$DEST/evidence/"
 fi
@@ -184,6 +196,9 @@ git -C "$WT" diff HEAD > "$DEST/uncommitted.patch" || true
   echo "- worktree:    $WT"
   echo "- evidence:    $evidence_bytes bytes copied from worktree runs/$SLUG/"
   echo "- transient:   $transient_files runtime-cache/process-id files omitted from the archive copy"
+  if [ -n "$retention_spec" ]; then
+    echo "- external:    EXTERNAL-RETENTION.json binds omitted raw tensors; local originals retained, cleanup blocked"
+  fi
   [ -n "$missing" ] && echo "- MISSING:    $missing (worker did not produce these)"
   echo
   echo "Files: TASK.md (human contract), .task-contract.json (compiled agent brief),"
@@ -199,6 +214,11 @@ echo "next: stage the run, refresh its navigation index, then commit:"
 echo "  git add runs/$SLUG"
 echo "  python scripts/build_run_index.py"
 echo "  git add runs/INDEX.md && git commit"
-echo "after that it is safe to:"
-echo "  tmux kill-session -t enginetailor-$SLUG"
-echo "  git worktree remove $WT"
+if [ -n "$retention_spec" ]; then
+  echo "local tensor originals, task ref and worktree must remain intact: $WT"
+  echo "compact archive success does not authorize cleanup; cleanup-task is blocked"
+else
+  echo "after that it is safe to:"
+  echo "  tmux kill-session -t enginetailor-$SLUG"
+  echo "  git worktree remove $WT"
+fi

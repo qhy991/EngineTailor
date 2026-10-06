@@ -1,0 +1,144 @@
+{
+  "schema_version": 1,
+  "campaign": "minicpm5-m4-dspark-24h",
+  "slug": "minicpm-dspark-block-parity",
+  "worktree": "/Users/haiyan-mini/Agent4Kernel/enginetailor-minicpm-dspark-block-parity",
+  "base_commit": "6247e326454e347f594ace9e0d3c2f1008d2ff4e",
+  "candidate_commit": "eb0cb566e10db711cddd676400a11c4a34afc91a",
+  "task_sha256": "510c94fea2a6da15f537f150a9b1fbaf9af740cee5539215f8ec881a2f470199",
+  "contract_sha256": "f33c37380291aefb4feaa89703785e9da69804a81f64769ca393f703142ebb3d",
+  "retain_local_originals": true,
+  "external_root": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/minicpm-dspark-block-parity",
+  "metadata_files": [
+    {
+      "path": "runs/minicpm-dspark-block-parity/evidence/external-tensors.manifest.json",
+      "sha256": "1a9eea402892175c73c61e81fb1a5c7fef663159be81ffb09a219a0b19ddd856"
+    },
+    {
+      "path": "runs/minicpm-dspark-block-parity/evidence/external-tensors.binding.json",
+      "sha256": "01b415c39740db61076e45e00030b79226936cba047c05ff51aa7b11b419656c"
+    },
+    {
+      "path": "runs/minicpm-dspark-block-parity/evidence/controls.py",
+      "sha256": "919e83cf61dbd8f1421add346ad0c9bb9b090ae9aa08a60f1dce12bca0e34831"
+    },
+    {
+      "path": "runs/minicpm-dspark-block-parity/evidence/controls-block-corrected.process.json",
+      "sha256": "58d2bcada50dc7aa3b5e3c88136418e3e46b969a1af55b1b7512d16d87f5ba9a"
+    },
+    {
+      "path": "runs/minicpm-dspark-block-parity/evidence/controls.process.json",
+      "sha256": "6fe4bd96aa77b2c620b375defa1cb9d9af899af769440eb5b2257e421c2924c6"
+    }
+  ],
+  "artifacts": [
+    {
+      "source_path": "runs/minicpm-dspark-block-parity/evidence/corrected-tap-block8-code-zh-review.npz",
+      "external_path": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/minicpm-dspark-block-parity/6952fa722c6c8098c4c4b6905b9a4fdfb22ff59a5def74ac1fb1f2892e54f828.npz",
+      "size_bytes": 9521313,
+      "sha256": "6952fa722c6c8098c4c4b6905b9a4fdfb22ff59a5def74ac1fb1f2892e54f828",
+      "producer": "Diagnostic controls on reconstruction3a71f760fd9501f06ba586c1eb9987647c8f6b54; immutable pinned MLX0.31.2/MLX-LM0.31.3/numpy environment",
+      "reproduction": "Read evidence/controls.py and controls*.process.json at the archived exact reconstruction; run the same mode/input trajectory under the single common Metal lock. All current originals remain unchanged.",
+      "reason": "Raw diagnostic activation/KV/projection tensors from controlled reconstruction; all gates, reviews, timings and reproducible diagnostic scripts remain in compact Git evidence."
+    },
+    {
+      "source_path": "runs/minicpm-dspark-block-parity/evidence/corrected-tap-block8-retrieve-zh-exception.npz",
+      "external_path": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/minicpm-dspark-block-parity/e94f53af976c26192d47e6587fa713664a8d147d4b8e5dd45eb1dc79b6c4e7a3.npz",
+      "size_bytes": 204365500,
+      "sha256": "e94f53af976c26192d47e6587fa713664a8d147d4b8e5dd45eb1dc79b6c4e7a3",
+      "producer": "Diagnostic controls on reconstruction3a71f760fd9501f06ba586c1eb9987647c8f6b54; immutable pinned MLX0.31.2/MLX-LM0.31.3/numpy environment",
+      "reproduction": "Read evidence/controls.py and controls*.process.json at the archived exact reconstruction; run the same mode/input trajectory under the single common Metal lock. All current originals remain unchanged.",
+      "reason": "Raw diagnostic activation/KV/projection tensors from controlled reconstruction; all gates, reviews, timings and reproducible diagnostic scripts remain in compact Git evidence."
+    },
+    {
+      "source_path": "runs/minicpm-dspark-block-parity/evidence/corrected-tap-block8-tool-en-read.npz",
+      "external_path": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/minicpm-dspark-block-parity/3125bfcf4346151e392fc18fcb1757b1f3f54c2778c4852cb1a301848378b14c.npz",
+      "size_bytes": 35364014,
+      "sha256": "3125bfcf4346151e392fc18fcb1757b1f3f54c2778c4852cb1a301848378b14c",
+      "producer": "Diagnostic controls on reconstruction3a71f760fd9501f06ba586c1eb9987647c8f6b54; immutable pinned MLX0.31.2/MLX-LM0.31.3/numpy environment",
+      "reproduction": "Read evidence/controls.py and controls*.process.json at the archived exact reconstruction; run the same mode/input trajectory under the single common Metal lock. All current originals remain unchanged.",
+      "reason": "Raw diagnostic activation/KV/projection tensors from controlled reconstruction; all gates, reviews, timings and reproducible diagnostic scripts remain in compact Git evidence."
+    },
+    {
+      "source_path": "runs/minicpm-dspark-block-parity/evidence/corrected-tap-block8-tool-zh-search.npz",
+      "external_path": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/minicpm-dspark-block-parity/799aa93a299c5e32aefa1896ab325592afb2eadea6f113684553d4b6c531a39e.npz",
+      "size_bytes": 35765710,
+      "sha256": "799aa93a299c5e32aefa1896ab325592afb2eadea6f113684553d4b6c531a39e",
+      "producer": "Diagnostic controls on reconstruction3a71f760fd9501f06ba586c1eb9987647c8f6b54; immutable pinned MLX0.31.2/MLX-LM0.31.3/numpy environment",
+      "reproduction": "Read evidence/controls.py and controls*.process.json at the archived exact reconstruction; run the same mode/input trajectory under the single common Metal lock. All current originals remain unchanged.",
+      "reason": "Raw diagnostic activation/KV/projection tensors from controlled reconstruction; all gates, reviews, timings and reproducible diagnostic scripts remain in compact Git evidence."
+    },
+    {
+      "source_path": "runs/minicpm-dspark-block-parity/evidence/off-t1-code-zh-review.npz",
+      "external_path": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/minicpm-dspark-block-parity/c2336ffdffaff215e05b77c7981bb4520662c490e183dd473408e5b108a49510.npz",
+      "size_bytes": 7869919,
+      "sha256": "c2336ffdffaff215e05b77c7981bb4520662c490e183dd473408e5b108a49510",
+      "producer": "Diagnostic controls on reconstruction3a71f760fd9501f06ba586c1eb9987647c8f6b54; immutable pinned MLX0.31.2/MLX-LM0.31.3/numpy environment",
+      "reproduction": "Read evidence/controls.py and controls*.process.json at the archived exact reconstruction; run the same mode/input trajectory under the single common Metal lock. All current originals remain unchanged.",
+      "reason": "Raw diagnostic activation/KV/projection tensors from controlled reconstruction; all gates, reviews, timings and reproducible diagnostic scripts remain in compact Git evidence."
+    },
+    {
+      "source_path": "runs/minicpm-dspark-block-parity/evidence/off-t1-retrieve-zh-exception.npz",
+      "external_path": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/minicpm-dspark-block-parity/fd4796f4f034ed5210ebe06ecaa172149f01990ca69e466fb76277fbb607bc5a.npz",
+      "size_bytes": 164086223,
+      "sha256": "fd4796f4f034ed5210ebe06ecaa172149f01990ca69e466fb76277fbb607bc5a",
+      "producer": "Diagnostic controls on reconstruction3a71f760fd9501f06ba586c1eb9987647c8f6b54; immutable pinned MLX0.31.2/MLX-LM0.31.3/numpy environment",
+      "reproduction": "Read evidence/controls.py and controls*.process.json at the archived exact reconstruction; run the same mode/input trajectory under the single common Metal lock. All current originals remain unchanged.",
+      "reason": "Raw diagnostic activation/KV/projection tensors from controlled reconstruction; all gates, reviews, timings and reproducible diagnostic scripts remain in compact Git evidence."
+    },
+    {
+      "source_path": "runs/minicpm-dspark-block-parity/evidence/off-t1-tool-en-read.npz",
+      "external_path": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/minicpm-dspark-block-parity/208bad0cc95f6ca16788770d11e839de6fa1ea447b613158fe3c27bd4bf9e901.npz",
+      "size_bytes": 28393578,
+      "sha256": "208bad0cc95f6ca16788770d11e839de6fa1ea447b613158fe3c27bd4bf9e901",
+      "producer": "Diagnostic controls on reconstruction3a71f760fd9501f06ba586c1eb9987647c8f6b54; immutable pinned MLX0.31.2/MLX-LM0.31.3/numpy environment",
+      "reproduction": "Read evidence/controls.py and controls*.process.json at the archived exact reconstruction; run the same mode/input trajectory under the single common Metal lock. All current originals remain unchanged.",
+      "reason": "Raw diagnostic activation/KV/projection tensors from controlled reconstruction; all gates, reviews, timings and reproducible diagnostic scripts remain in compact Git evidence."
+    },
+    {
+      "source_path": "runs/minicpm-dspark-block-parity/evidence/off-t1-tool-zh-search.npz",
+      "external_path": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/minicpm-dspark-block-parity/c90e44f2dbf84d0b3aac05f842169d9dde63c6b5c1c12a0240bde99aeecf048a.npz",
+      "size_bytes": 28716770,
+      "sha256": "c90e44f2dbf84d0b3aac05f842169d9dde63c6b5c1c12a0240bde99aeecf048a",
+      "producer": "Diagnostic controls on reconstruction3a71f760fd9501f06ba586c1eb9987647c8f6b54; immutable pinned MLX0.31.2/MLX-LM0.31.3/numpy environment",
+      "reproduction": "Read evidence/controls.py and controls*.process.json at the archived exact reconstruction; run the same mode/input trajectory under the single common Metal lock. All current originals remain unchanged.",
+      "reason": "Raw diagnostic activation/KV/projection tensors from controlled reconstruction; all gates, reviews, timings and reproducible diagnostic scripts remain in compact Git evidence."
+    },
+    {
+      "source_path": "runs/minicpm-dspark-block-parity/evidence/tap-t1-code-zh-review.npz",
+      "external_path": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/minicpm-dspark-block-parity/db092968aefeb9a83b99c3041b11f9832e664218f38f1cf11daf3cbb5f2dfdbb.npz",
+      "size_bytes": 9402124,
+      "sha256": "db092968aefeb9a83b99c3041b11f9832e664218f38f1cf11daf3cbb5f2dfdbb",
+      "producer": "Diagnostic controls on reconstruction3a71f760fd9501f06ba586c1eb9987647c8f6b54; immutable pinned MLX0.31.2/MLX-LM0.31.3/numpy environment",
+      "reproduction": "Read evidence/controls.py and controls*.process.json at the archived exact reconstruction; run the same mode/input trajectory under the single common Metal lock. All current originals remain unchanged.",
+      "reason": "Raw diagnostic activation/KV/projection tensors from controlled reconstruction; all gates, reviews, timings and reproducible diagnostic scripts remain in compact Git evidence."
+    },
+    {
+      "source_path": "runs/minicpm-dspark-block-parity/evidence/tap-t1-retrieve-zh-exception.npz",
+      "external_path": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/minicpm-dspark-block-parity/17be85a0fdfb808d6ee41c4eb035c5fe90947d69d4bb8407d39015e2e3f58bca.npz",
+      "size_bytes": 204025105,
+      "sha256": "17be85a0fdfb808d6ee41c4eb035c5fe90947d69d4bb8407d39015e2e3f58bca",
+      "producer": "Diagnostic controls on reconstruction3a71f760fd9501f06ba586c1eb9987647c8f6b54; immutable pinned MLX0.31.2/MLX-LM0.31.3/numpy environment",
+      "reproduction": "Read evidence/controls.py and controls*.process.json at the archived exact reconstruction; run the same mode/input trajectory under the single common Metal lock. All current originals remain unchanged.",
+      "reason": "Raw diagnostic activation/KV/projection tensors from controlled reconstruction; all gates, reviews, timings and reproducible diagnostic scripts remain in compact Git evidence."
+    },
+    {
+      "source_path": "runs/minicpm-dspark-block-parity/evidence/tap-t1-tool-en-read.npz",
+      "external_path": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/minicpm-dspark-block-parity/4a2f880438a25e2798803ad74ea85065d3f67c4b3e5b86894a2377c85f38917e.npz",
+      "size_bytes": 35025365,
+      "sha256": "4a2f880438a25e2798803ad74ea85065d3f67c4b3e5b86894a2377c85f38917e",
+      "producer": "Diagnostic controls on reconstruction3a71f760fd9501f06ba586c1eb9987647c8f6b54; immutable pinned MLX0.31.2/MLX-LM0.31.3/numpy environment",
+      "reproduction": "Read evidence/controls.py and controls*.process.json at the archived exact reconstruction; run the same mode/input trajectory under the single common Metal lock. All current originals remain unchanged.",
+      "reason": "Raw diagnostic activation/KV/projection tensors from controlled reconstruction; all gates, reviews, timings and reproducible diagnostic scripts remain in compact Git evidence."
+    },
+    {
+      "source_path": "runs/minicpm-dspark-block-parity/evidence/tap-t1-tool-zh-search.npz",
+      "external_path": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/minicpm-dspark-block-parity/d07df4bcc5f8225ae42465b97182f83d4e92d5cae21535304801133d764cc494.npz",
+      "size_bytes": 35427282,
+      "sha256": "d07df4bcc5f8225ae42465b97182f83d4e92d5cae21535304801133d764cc494",
+      "producer": "Diagnostic controls on reconstruction3a71f760fd9501f06ba586c1eb9987647c8f6b54; immutable pinned MLX0.31.2/MLX-LM0.31.3/numpy environment",
+      "reproduction": "Read evidence/controls.py and controls*.process.json at the archived exact reconstruction; run the same mode/input trajectory under the single common Metal lock. All current originals remain unchanged.",
+      "reason": "Raw diagnostic activation/KV/projection tensors from controlled reconstruction; all gates, reviews, timings and reproducible diagnostic scripts remain in compact Git evidence."
+    }
+  ]
+}

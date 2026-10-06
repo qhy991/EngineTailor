@@ -145,6 +145,13 @@ def cleanup_task(state: Any, slug: str, *, repo: Path) -> dict[str, Any]:
     archive = repo / "runs" / slug
     if not archive.is_dir() or not (archive / "META.md").is_file():
         return {"status": "blocked", "reason": "main run archive is incomplete"}
+    if (archive / "EXTERNAL-RETENTION.json").exists():
+        # Compact Git success is not permission to delete local raw evidence.
+        # Keep the original task worktree/ref until separately authorized cleanup.
+        return {
+            "status": "blocked",
+            "reason": "external-retention archive requires local originals to remain intact",
+        }
 
     candidate = task.get("candidate_commit")
     if not isinstance(candidate, str) or len(candidate) != 40:

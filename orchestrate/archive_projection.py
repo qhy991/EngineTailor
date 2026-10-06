@@ -1,0 +1,269 @@
+"""Project compact evidence using an exact, committed controller retention spec.
+
+This only omits explicitly bound diagnostic NPZ tensors from the Git copy.
+Both original and external bytes are verified; neither is moved or removed.
+All other evidence retains the existing intake and size-limit policy.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path, PurePosixPath
+import re
+import shutil
+import subprocess
+import tempfile
+
+from archive_intake import Retention, classify_evidence_path
+
+
+class ProjectionError(ValueError):
+    pass
+
+
+def digest(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def git(repo: Path, *args: str) -> str:
+    result = subprocess.run(["git", "-C", str(repo), *args], capture_output=True)
+    if result.returncode:
+        raise ProjectionError(f"cannot verify Git authority: {result.stderr.decode().strip()}")
+    return result.stdout.decode().strip()
+
+
+def absolute(raw: object) -> Path:
+    if not isinstance(raw, str) or not raw:
+        raise ProjectionError("path must be a nonempty canonical absolute string")
+    p = Path(raw)
+    if not p.is_absolute() or str(p) != raw or os.path.normpath(raw) != raw:
+        raise ProjectionError(f"noncanonical absolute path: {raw!r}")
+    if p.resolve(strict=True) != p:
+        raise ProjectionError(f"symlink path is forbidden: {p}")
+    return p
+
+
+def relative(raw: object) -> PurePosixPath:
+    if not isinstance(raw, str) or not raw:
+        raise ProjectionError("source path must be a nonempty relative string")
+    p = PurePosixPath(raw)
+    if p.is_absolute() or str(p) != raw or any(x in {".", ".."} for x in p.parts):
+        raise ProjectionError(f"noncanonical relative path: {raw!r}")
+    return p
+
+
+def checked_file(path: Path, expected_hash: object, size: object = None) -> None:
+    absolute(str(path))
+    if not path.is_file():
+        raise ProjectionError(f"not a regular file: {path}")
+    if not isinstance(expected_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", expected_hash):
+        raise ProjectionError(f"invalid digest for {path}")
+    if size is not None:
+        if isinstance(size, bool) or not isinstance(size, int) or size < 0:
+            raise ProjectionError(f"invalid byte size for {path}")
+        if path.stat().st_size != size:
+            raise ProjectionError(f"byte size mismatch: {path}")
+    if digest(path) != expected_hash:
+        raise ProjectionError(f"digest mismatch: {path}")
+
+
+def inside(path: Path, root: Path) -> bool:
+    return path == root or root in path.parents
+
+
+def project(*, repo: Path, worktree: Path, slug: str, base: str, head: str,
+            spec_path: Path, destination: Path, max_bytes: int,
+            max_file_bytes: int) -> dict:
+    repo = absolute(str(repo))
+    worktree = absolute(str(worktree))
+    spec_path = absolute(str(spec_path))
+    if git(repo, "branch", "--show-current") != "main":
+        raise ProjectionError("retention authority must be read from canonical main")
+    raw = spec_path.read_bytes()
+    data = json.loads(raw)
+    fields = {"schema_version", "campaign", "slug", "worktree", "base_commit",
+              "candidate_commit", "task_sha256", "contract_sha256",
+              "retain_local_originals", "metadata_files", "artifacts", "external_root"}
+    if not isinstance(data, dict) or set(data) != fields or data["schema_version"] != 1:
+        raise ProjectionError("invalid retention spec schema")
+    campaign = data["campaign"]
+    if not isinstance(campaign, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", campaign) or ".." in campaign:
+        raise ProjectionError("invalid campaign name")
+    authority_path = f"campaigns/{campaign}/archive-retention/{slug}.json"
+    if spec_path != repo / authority_path:
+        raise ProjectionError("spec must occupy the exact controller campaign path")
+    authority = git(repo, "rev-parse", "refs/heads/main^{commit}")
+    committed = subprocess.run(["git", "-C", str(repo), "show", f"{authority}:{authority_path}"], capture_output=True)
+    if committed.returncode or committed.stdout != raw:
+        raise ProjectionError("retention spec must match committed main bytes")
+    if (data["slug"] != slug or data["worktree"] != str(worktree)
+            or data["base_commit"] != base or data["candidate_commit"] != head
+            or data["retain_local_originals"] is not True):
+        raise ProjectionError("retention spec does not bind this exact task/base/candidate")
+    if not re.fullmatch(r"[0-9a-f]{40}", base) or not re.fullmatch(r"[0-9a-f]{40}", head):
+        raise ProjectionError("retention requires complete commit pins")
+    checked_file(worktree / "TASK.md", data["task_sha256"])
+    checked_file(worktree / ".task-contract.json", data["contract_sha256"])
+    if (git(worktree, "rev-parse", "HEAD^{commit}") != head
+            or git(repo, "rev-parse", f"refs/heads/task/{slug}^{{commit}}") != head
+            or (worktree / ".task-base").read_text().strip() != base):
+        raise ProjectionError("task ref/base moved")
+    roots = [p for p in (worktree / "evidence", worktree / "runs" / slug) if p.exists()]
+    registered = [Path(line.removeprefix("worktree ")).resolve() for line in
+                  git(repo, "worktree", "list", "--porcelain").splitlines()
+                  if line.startswith("worktree ")]
+    forbidden_roots = [repo, worktree, *registered]
+    external_root = absolute(data["external_root"])
+    if not external_root.is_dir() or any(inside(external_root, root) for root in forbidden_roots):
+        raise ProjectionError("external root must be outside all Git worktrees")
+    if any((parent / ".git").exists() for parent in (external_root, *external_root.parents)):
+        raise ProjectionError("external root is inside a Git repository")
+
+    def source_file(raw_path: object) -> Path:
+        p = worktree / relative(raw_path)
+        if not any(inside(p, root) for root in roots):
+            raise ProjectionError(f"source outside exact evidence roots: {p}")
+        absolute(str(p))
+        return p
+
+    metadata = data["metadata_files"]
+    if not isinstance(metadata, list) or not metadata:
+        raise ProjectionError("producer/manifest/reproduction metadata must be bound")
+    metadata_paths = set()
+    for entry in metadata:
+        if not isinstance(entry, dict) or set(entry) != {"path", "sha256"}:
+            raise ProjectionError("invalid metadata binding")
+        p = source_file(entry["path"])
+        if p in metadata_paths:
+            raise ProjectionError("duplicate metadata binding")
+        metadata_paths.add(p)
+        checked_file(p, entry["sha256"])
+        if p.suffix.casefold() not in {".json", ".py", ".md", ".log", ".txt"}:
+            raise ProjectionError("metadata must remain compact text evidence")
+
+    artifacts = data["artifacts"]
+    if not isinstance(artifacts, list) or not artifacts:
+        raise ProjectionError("artifacts must be a nonempty exact binding list")
+    omit: dict[Path, dict] = {}
+    external_paths = set()
+    for entry in artifacts:
+        if not isinstance(entry, dict) or set(entry) != {"source_path", "external_path", "size_bytes", "sha256", "producer", "reproduction", "reason"}:
+            raise ProjectionError("invalid tensor binding")
+        for field in ("producer", "reproduction", "reason"):
+            if not isinstance(entry[field], str) or not entry[field].strip():
+                raise ProjectionError(f"tensor binding needs {field}")
+        source = source_file(entry["source_path"])
+        rel = source.relative_to(worktree)
+        if source.suffix != ".npz" or not (rel.parts[0] == "evidence" or rel.parts[:3] == ("runs", slug, "evidence")):
+            raise ProjectionError("only explicitly reviewed raw diagnostic NPZ tensors may be externalized")
+        external = absolute(entry["external_path"])
+        if not inside(external, external_root) or any(inside(external, root) for root in forbidden_roots):
+            raise ProjectionError("external artifact must be outside all Git worktrees")
+        if source in omit or external in external_paths:
+            raise ProjectionError("duplicate tensor binding")
+        checked_file(source, entry["sha256"], entry["size_bytes"])
+        checked_file(external, entry["sha256"], entry["size_bytes"])
+        omit[source] = entry
+        external_paths.add(external)
+
+    selected = []
+    targets = set()
+    evidence_bytes = 0
+    transient = 0
+    for root in roots:
+        for source in sorted(root.rglob("*")):
+            absolute(str(source))  # rejects symlink files AND directory aliases
+            if source.is_dir():
+                continue
+            if not source.is_file():
+                raise ProjectionError(f"nonregular evidence: {source}")
+            if source in omit:
+                continue
+            relative_path = source.relative_to(root)
+            retention = classify_evidence_path(relative_path)
+            if retention is Retention.DISCARD:
+                transient += 1
+                continue
+            if retention is Retention.EXTERNAL:
+                raise ProjectionError(f"external-only evidence is not bound: {source}")
+            size = source.stat().st_size
+            if size > max_file_bytes:
+                raise ProjectionError(f"evidence file exceeds per-file archive limit {max_file_bytes} bytes: {source}")
+            target = Path("evidence") / relative_path
+            if target in targets:
+                raise ProjectionError(f"overlapping evidence roots collide: {target}")
+            targets.add(target)
+            evidence_bytes += size
+            selected.append((source, target, digest(source), size))
+    if not metadata_paths <= {source for source, _, _, _ in selected}:
+        raise ProjectionError("all bound metadata must be retained in the compact archive")
+    receipt = {"schema_version": 1, "campaign": campaign, "slug": slug,
+               "base_commit": base, "candidate_commit": head,
+               "authority_commit": authority, "spec_path": authority_path,
+               "spec_sha256": hashlib.sha256(raw).hexdigest(),
+               "retain_local_originals": True,
+               "external_artifacts": artifacts,
+               "external_bytes": sum(e["size_bytes"] for e in artifacts),
+               "selected_evidence_bytes": evidence_bytes,
+               "transient_files_omitted": transient,
+               "selected_files": [{"path": str(t), "sha256": h, "size_bytes": n}
+                                  for _, t, h, n in selected]}
+    receipt_bytes = (json.dumps(receipt, indent=2) + "\n").encode()
+    # Metadata is also bounded. External raw bytes alone are exempted.
+    total = evidence_bytes + len(raw) + len(receipt_bytes)
+    if len(raw) > max_file_bytes or len(receipt_bytes) > max_file_bytes:
+        raise ProjectionError("retention metadata exceeds per-file archive limit")
+    if total > max_bytes:
+        raise ProjectionError(f"selected worker evidence is {total} bytes; aggregate archive limit is {max_bytes}")
+    if destination.exists():
+        raise ProjectionError("archive destination already exists")
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".archive-projection-", dir=destination.parent) as td:
+        stage = Path(td) / "payload"
+        stage.mkdir()
+        for source, target, expected_hash, size in selected:
+            copied = stage / target
+            copied.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, copied)
+            checked_file(copied, expected_hash, size)
+            checked_file(source, expected_hash, size)
+        for source, entry in omit.items():
+            checked_file(source, entry["sha256"], entry["size_bytes"])
+            checked_file(Path(entry["external_path"]), entry["sha256"], entry["size_bytes"])
+        if spec_path.read_bytes() != raw or git(repo, "rev-parse", "refs/heads/main^{commit}") != authority:
+            raise ProjectionError("retention authority moved during projection")
+        (stage / "ARCHIVE-RETENTION-SPEC.json").write_bytes(raw)
+        (stage / "EXTERNAL-RETENTION.json").write_bytes(receipt_bytes)
+        stage.rename(destination)
+    return receipt
+
+
+def main() -> int:
+    p = argparse.ArgumentParser(description=__doc__)
+    for name in ("repo", "worktree", "spec", "destination"):
+        p.add_argument("--" + name, required=True, type=Path)
+    for name in ("slug", "base", "head"):
+        p.add_argument("--" + name, required=True)
+    p.add_argument("--max-bytes", required=True, type=int)
+    p.add_argument("--max-file-bytes", required=True, type=int)
+    args = p.parse_args()
+    try:
+        receipt = project(repo=args.repo, worktree=args.worktree, slug=args.slug,
+                          base=args.base, head=args.head, spec_path=args.spec,
+                          destination=args.destination, max_bytes=args.max_bytes,
+                          max_file_bytes=args.max_file_bytes)
+    except (ValueError, OSError) as exc:
+        p.exit(1, f"FATAL: archive retention: {exc}\n")
+    print(receipt["selected_evidence_bytes"])
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
