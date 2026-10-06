@@ -130,3 +130,18 @@ prospective ELIGIBLE field is not current backlog authority. Evidence:
 campaigns/minicpm5-m4-dspark-24h/memory-review/TAPPED-PREFILL-FRONTIER-SPLIT-20261006.md;
 memory-review/TAPPED-PREFILL-AND-DELIVERY-PREPARATION-REVIEW-20261006.json. If the
 envelope does not fit, retain incomplete search and enter final qualification.
+
+2026-10-06T18:42:36Z — **minicpm-dspark-tapped-prefill-graph — ELIGIBLE**,
+superseding the preceding BLOCKED row after canonical event205/main3fc34491.
+OPEN minicpm5-m4-agent-v1/path_bringup/floor1.6, actual admitted a84 unchanged;
+fresh exact-base80 rows expose prefill37.9334076percent, request1102.463257ms.
+Full1280 output/independent/archive review67c7da22 and cost0946f70e bind that
+consumer;44.283180min is preceding complete five-job elapsed, not forecast.
+The next bounded whole tapped-prefill graph task keeps all84 KV/five taps,
+untappedOFF/verify/draft/acceptance, both stable five-pair sets/full1280 reviews,
+120min worker plus60min independent and original clocks. New graph must prove
+actual real-weight feasibility/parity in first20min; exposure is not a calibrated
+physical ceiling. Latest complete-envelope start20:20:37Z; otherwise enter final
+qualification and retain untried scope incomplete. Evidence: campaigns/
+minicpm5-m4-dspark-24h/measurement-review/OFFICIAL-DRAFT-GRAPH-INDEPENDENT-ARCHIVE-REVIEW-20261006.json;
+campaigns/minicpm5-m4-dspark-24h/memory-review/TAPPED-PREFILL-EXACT-SOURCE-COST-PREFLIGHT-20261006.json.
