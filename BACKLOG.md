@@ -55,3 +55,13 @@ One tinyA/B, no worker rebuild/fix/retry; conditional full auxiliary quality,
 nativeEOS/ownership/fixedABBA before envelopes. Old86/139 immutable. No source
 admission, shader-busy/DRAM closure or saturation; both40/allquality/fixed24h/
 final90min unchanged. Fresh exact-tip qualification and public delivery follow.
+
+2026-10-06 DSpark campaign preparation: **minicpm-dspark-preparation — ELIGIBLE**
+for OPEN minicpm5-m4-agent-v1. Historical exact-qualified df refresh reports
+TPOT54.3048ms/E2E1569.0024ms in reports/minicpm-df295dd7-refresh/REPORT.md;
+SEED-AUDIT.json binds all9 runtime bytes to new existing-target seed6247.
+This nominates read-only preparation of new candidate/no-draft originals,
+independent BF16 oracle and fresh complete-consumer/profile evidence only.
+It is not measured DSpark headroom, source admission or a speedup claim.
+Campaign tasks/minicpm-dspark-preparation.md pins120min, no source edits,
+full16case meanings/80primary rows, immutable stack and official BF16 block7.
