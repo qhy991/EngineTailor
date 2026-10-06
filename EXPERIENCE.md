@@ -157,3 +157,5 @@ new recipe, physical-ceiling or broad impossibility claim. Archive:
 [RESULT](runs/minicpm-dspark-row-grid-batch/RESULT.md), manager
 [full review](campaigns/minicpm5-m4-dspark-24h/measurement-review/ROW-GRID-TERMINAL-FULL-REVIEW-20261006.json)
 and [dated prose correction](campaigns/minicpm5-m4-dspark-24h/measurement-review/ROW-GRID-RESULT-CORRECTION-20261006.md).
+
+- 2026-10-06T17:11:49Z campaign-merge **minicpm-dspark-batched-m1-projections** [ENABLE] gate=PASS equal_category_geomean_request_latency_ms 3599.8240156484985->1142.561838730638 — The worker nominates a stable engineering ENABLE for the existing manual-ON
