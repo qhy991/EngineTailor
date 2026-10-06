@@ -175,6 +175,14 @@ def _respect_integration_policy(decision: dict[str, str], task: dict) -> dict[st
     return adjusted
 
 
+def decide_for_task(summary, verify_green, task, min_e2e_gain=0.05):
+    """Select registered gain interpretation; retain historical policy otherwise."""
+    from . import source_gain_policy
+    if source_gain_policy.selected(task):
+        return source_gain_policy.decide(summary, verify_green, REPO, task, min_e2e_gain)
+    return decide(summary, verify_green, min_e2e_gain)
+
+
 # ------------------------------------------------------------- mechanics
 @contextlib.contextmanager
 def _merge_lock():
@@ -701,9 +709,10 @@ def merge(name: str, slug: str, verify_green: bool, dry_run: bool = False) -> di
     wt = Path(task["worktree"])
     summary = _collect.collect(wt / "RESULT.md")
     dec = _respect_integration_policy(
-        decide(
+        decide_for_task(
             summary,
             verify_green,
+            task,
             min_e2e_gain=float(st.budget.get("min_e2e_gain", 0.05)),
         ),
         task,
@@ -1103,6 +1112,8 @@ def merge(name: str, slug: str, verify_green: bool, dry_run: bool = False) -> di
         "destination": destination_label,
         "integration_commit": integrated_head,
     }
+    if "source_gain_evidence" in dec:
+        task["merge"]["source_gain_evidence"] = dec["source_gain_evidence"]
     if st.lifecycle_policy_version >= 1:
         st.integration_head = integrated_head
     _bump_counters(

@@ -51,6 +51,9 @@ orchestrate/target_mlx.py
 orchestrate/target_m4.py
 orchestrate/target_minicpm.py
 orchestrate/target_minicpm_dspark.py
+# Target-specific full-answer review binding is loaded only for its registered
+# authority; the shared source_gain_policy selector has no family imports.
+orchestrate/campaign/source_gain_review.py
 orchestrate/target_qwen3.py
 orchestrate/local_experiment.py
 orchestrate/local_qa.py
@@ -78,3 +81,6 @@ tests/ :(exclude)tests/test_campaign*.py :(exclude)tests/test_acceptance_runner.
 result.jsonl
 # This file also tests Qwen's legacy graph facade; shared graph tests remain on main.
 tests/test_decode_graph.py
+# This suite uses the concrete MiniCPM corpus and pair fixtures. The separate
+# absent-family policy regression is retained in the shared substrate.
+tests/test_campaign_source_gain_policy.py

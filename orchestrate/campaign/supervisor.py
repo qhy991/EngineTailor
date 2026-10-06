@@ -897,9 +897,10 @@ def _tick_locked(name: str, do_verify: bool = True, do_merge: bool = True) -> li
 
         # --- 5) merge policy ---------------------------------------
         if do_merge:
-            policy = merge.decide(
+            policy = merge.decide_for_task(
                 summary,
                 green,
+                task,
                 min_e2e_gain=float(st.budget.get("min_e2e_gain", 0.05)),
             )
             if policy["action"] == "merge" and not bool(st.budget.get("auto_merge", True)):

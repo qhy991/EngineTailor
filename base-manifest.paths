@@ -107,6 +107,7 @@ orchestrate/campaign/merge.py
 orchestrate/campaign/notify.py
 orchestrate/campaign/promotion.py
 orchestrate/campaign/search_finalize.py
+orchestrate/campaign/source_gain_policy.py
 orchestrate/campaign/state.py
 orchestrate/campaign/supervisor.py
 orchestrate/campaign/target_publish.py
@@ -281,6 +282,7 @@ tests/test_campaign_merge_hardening.py
 tests/test_campaign_multi_gpu.py
 tests/test_campaign_notify.py
 tests/test_campaign_reverify.py
+tests/test_campaign_source_gain_substrate.py
 tests/test_campaign_target_delivery.py
 tests/test_campaign_target_environment.py
 tests/test_campaign_target_lifecycle.py

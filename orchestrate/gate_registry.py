@@ -30,8 +30,14 @@ class GateCapability:
     # the candidate worktree remains the runtime source under test.
     trusted_entry: bool = False
     semantic_module: str | None = None
+    # A separately reviewed faithful gate may prove an incremental gain for
+    # an already supported manual path, without selecting it over the default.
+    incremental_source_gain: bool = False
 
     def __post_init__(self) -> None:
+        if type(self.incremental_source_gain) is not bool or (self.incremental_source_gain
+                and (not self.trusted_entry or self.semantic_module is None)):
+            raise ValueError("incremental source gain needs a trusted entry and semantic authority")
         if self.precision_policy not in {"standard", "same_quant"}:
             raise ValueError("unsupported gate precision_policy")
         if self.semantic_module is not None and not re.fullmatch(
@@ -75,6 +81,7 @@ GATES = {
         smoke_module="enginetailor.models.minicpm.smoke",
         trusted_entry=True,
         semantic_module="enginetailor.models.minicpm.gate_semantic_dspark",
+        incremental_source_gain=True,
     ),
     # Final/public qualification also covers actual untapped no-draft Engine
     # on this experiment's frozen corpus. Historical tapped T1/block stays intact.
