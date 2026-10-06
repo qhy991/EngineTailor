@@ -173,8 +173,24 @@ def _validate_delivery(spec: dict[str, Any]) -> None:
     delivery = spec.get("delivery")
     required = {"schema_version", "python", "requirements", "tools", "commands", "resource",
                 "hardware", "checkpoint", "generation", "semantic_reference", "semantic_receipt_sha256", "validators", "example_prompt"}
-    if not isinstance(delivery, dict) or set(delivery) != required or delivery.get("schema_version") != 1:
-        raise PublishError("delivery must provide the exact documented schema-version-1 contract")
+    version = delivery.get("schema_version") if isinstance(delivery, dict) else None
+    if version == 2:
+        required |= {"modes", "auxiliary_checkpoint"}
+    if not isinstance(delivery, dict) or set(delivery) != required or version not in {1, 2}:
+        raise PublishError("delivery must provide the exact documented version1 or version2 contract")
+    if version == 2:
+        modes = delivery["modes"]
+        if not isinstance(modes, dict) or set(modes) != {"default", "supported", "benchmark_scope"}:
+            raise PublishError("delivery modes require default, supported and benchmark_scope")
+        if modes["benchmark_scope"] != "joint":
+            raise PublishError("version2 requires joint comparison of every supported mode")
+        names = modes["supported"]
+        if (not isinstance(names, list) or len(names) < 2
+                or any(not isinstance(x, str) or not re.fullmatch(r"[a-z][a-z0-9-]*", x) for x in names)
+                or len(set(names)) != len(names) or modes["default"] not in names):
+            raise PublishError("delivery modes must be unique supported names including the default")
+        if not isinstance(delivery["auxiliary_checkpoint"], dict) or not delivery["auxiliary_checkpoint"]:
+            raise PublishError("delivery version2 requires a pinned auxiliary checkpoint")
     if not spec.get("selected_variant") or not spec.get("selection_argument"):
         raise PublishError("target must pin selected_variant and selection_argument")
     if not isinstance(delivery["python"], str) or not re.fullmatch(r"3\.\d+", delivery["python"]):
@@ -289,6 +305,15 @@ unchanged helper and consumer ASTs checked against the runtime source.
         f"Before validation, follow [DELIVERY.md]({path}) for target setup and required external data.\n\n"
         for path in spec["overlay_files"] if path.rsplit("/", 1)[-1] == "DELIVERY.md"
     )
+    mode_note = ""
+    if spec["delivery"]["schema_version"] == 2:
+        modes = spec["delivery"]["modes"]
+        mode_note = (f"Public default mode: **{modes['default']}**. Supported modes: "
+                     + ", ".join(f"`{mode}`" for mode in modes["supported"])
+                     + ". Select with `--mode`; supply the pinned auxiliary weights with "
+                     "`--auxiliary-snapshot /path/to/weights` (`--draft-snapshot` is an alias). "
+                     "The target adapter rejects unsupported modes and checkpoint contents. "
+                     "Hardware qualification covers every advertised mode.\n\n")
     readme = f"""# {state.target_branch}
 
 Strict target-source tree for one inference target.
@@ -331,7 +356,7 @@ the entry supplies it automatically and accepts no variant override.
 .venv/bin/python run.py status
 ```
 
-{preparation}`--snapshot /path/to/weights` can replace the environment variable. Inference
+{preparation}{mode_note}`--snapshot /path/to/weights` can replace the environment variable. Inference
 also accepts `--questions suite.json --output /path/outside/source/answers.json`.
 Outputs are complete answers under the fixed generation policy; benchmark
 numbers describe the declared workload and do not qualify arbitrary prompts.

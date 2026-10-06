@@ -1,5 +1,6 @@
 """CPU interface tests; none claims MiniCPM hardware qualification."""
 import copy
+import hashlib
 import json
 from pathlib import Path
 import tempfile
@@ -8,6 +9,7 @@ import unittest
 from unittest import mock
 
 from orchestrate import target_minicpm as adapter
+from orchestrate import target_minicpm_dspark as dspark
 from enginetailor.models.minicpm import contract, gate
 
 
@@ -17,6 +19,129 @@ def spec():
             "delivery": {"python": "3.14", "generation": copy.deepcopy(adapter.GENERATION),
                          "checkpoint": {"repo_id": contract.MODEL},
                          "hardware": {"device_name": "Apple M4", "memory_bytes": 17179869184}}}
+
+
+def dspark_spec():
+    value = spec()
+    value["delivery"].update(schema_version=2, modes=copy.deepcopy(dspark.MODES),
+                             auxiliary_checkpoint=dspark.auxiliary_pin())
+    return value
+
+
+class DSparkDeliveryTests(unittest.TestCase):
+    def test_default_off_and_pinned_modes_and_draft_semantics(self):
+        value = dspark_spec()
+        self.assertEqual(dspark.public_mode(value, {}), "dspark-off")
+        self.assertEqual(dspark.public_mode(value, {"ENGINETAILOR_TARGET_MODE": "dspark-on"}), "dspark-on")
+        with self.assertRaises(ValueError):
+            dspark.public_mode(value, {"ENGINETAILOR_TARGET_MODE": "public"})
+        for field, replacement in (("revision", "other"), ("precision", "q4"), ("block_size", 6),
+                                   ("target_layer_ids", [2, 11, 21, 31, 40]), ("lookup", True)):
+            changed = dspark_spec()
+            changed["delivery"]["auxiliary_checkpoint"][field] = replacement
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                dspark.validate_spec(changed)
+        changed = dspark_spec()
+        changed["delivery"]["modes"]["default"] = "dspark-on"
+        with self.assertRaises(ValueError):
+            dspark.validate_spec(changed)
+
+    def test_off_does_not_require_draft_and_ambient_legacy_selector_cannot_supply_it(self):
+        value = dspark_spec()
+        self.assertEqual(dspark.auxiliary_snapshot(value, required=False, environ={}), (None, None))
+        with self.assertRaisesRegex(ValueError, "draft-snapshot"):
+            dspark.auxiliary_snapshot(value, required=True, environ={"ENGINETAILOR_DSPARK_DRAFT_DIR": "/wrong"})
+
+    def test_old_oracle_and_unpinned_corpus_rejected(self):
+        with self.assertRaisesRegex(ValueError, "external"):
+            dspark.external_corpus({})
+        with self.assertRaisesRegex(ValueError, "new DSpark experiment"):
+            dspark.external_corpus({"ENGINETAILOR_MINICPM_REFERENCE_CORPUS": str(contract.REFERENCE_PATH)})
+
+    def test_on_inference_runs_native_drafter_and_preserves_full_raw_answers(self):
+        calls = []
+        class Engine:
+            block_size = 7
+            lookup = False
+            draft = types.SimpleNamespace(weight_dtypes={"bfloat16"})
+            target_engine = types.SimpleNamespace(weight_dtypes={"bfloat16"}, synchronize=lambda: None,
+                mx=types.SimpleNamespace(get_peak_memory=lambda: 1000))
+            def __init__(self, snapshot, draft, **kwargs):
+                calls.append((snapshot, draft, kwargs))
+            def generate(self, prompt, **kwargs):
+                calls.append(("fresh-generate", prompt, kwargs))
+                return {"token_ids": [8, 9], "finish_reason": "eos", "stats": {
+                    "proposal_calls": 1, "proposed_tokens": 7, "verify_calls": 1,
+                    "accepted_proposals": 1, "fallback_calls": 0}}
+            def close(self):
+                calls.append("closed")
+        module = types.ModuleType("enginetailor.models.minicpm.dspark")
+        module.DSparkEngine = Engine
+        tokenizer = mock.Mock()
+        tokenizer.decode.return_value = '<function name="read_file"></function><|im_end|>'
+        inputs = {"generation": adapter.GENERATION, "eos_token_ids": [9], "cases": [
+            {"id": "one", "prompt_token_ids": [1]}, {"id": "two", "prompt_token_ids": [2]}]}
+        with mock.patch.dict("sys.modules", {module.__name__: module}), \
+             mock.patch.object(contract, "load_tokenizer", return_value=tokenizer), \
+             mock.patch.object(contract, "fixed_inputs", return_value=inputs):
+            result = dspark.infer(dspark_spec(), Path("/target"), {"manifest_sha256": "target"}, {},
+                mode="dspark-on", draft_snapshot=Path("/official"), draft_identity={"weights_sha256": "official"})
+        self.assertEqual(result["mode"], "dspark-on")
+        self.assertEqual([a["token_ids"] for a in result["answers"]], [[8, 9], [8, 9]])
+        self.assertEqual(sum(c[0] == "fresh-generate" for c in calls if isinstance(c, tuple)), 2)
+        self.assertEqual(calls[-1], "closed")
+        for call in tokenizer.decode.call_args_list:
+            self.assertFalse(call.kwargs["skip_special_tokens"])
+
+    def test_public_benchmark_invokes_both_complete_protocols_once(self):
+        from enginetailor.models.minicpm import bench_dspark
+        studies = {}
+        def full_study(snapshot, draft, destination, **kwargs):
+            protocol = "fixed64" if kwargs.get("fixed64") else "normal-eos"
+            arms, rows = [], []
+            for repeat in range(5):
+                for mode in ("off", "on"):
+                    outputs = {warmup: [dict(id=f"case-{case:02d}", mode=mode, repeat=repeat,
+                        warmup=warmup, token_ids=[case, 9], raw_text=f'<function name="case-{case}"></function><|im_end|>',
+                        finish_reason="length" if protocol == "fixed64" else "eos")
+                        for case in range(16)] for warmup in (True, False)}
+                    arms.append(dict(mode=mode, repeat=repeat, warmup=outputs[True]))
+                    rows.extend(outputs[False])
+            study = dict(source_commit="exact-target-commit", arms=arms, rows=rows, summary={"off": {}, "on": {}})
+            destination.mkdir(parents=True)
+            (destination / "comparison.json").write_text(json.dumps(study))
+            studies[protocol] = study
+            return study
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td) / "source"
+            root.mkdir()
+            output = Path(td) / "evidence"
+            with mock.patch.dict("os.environ", {"ENGINETAILOR_TARGET_EVIDENCE_DIR": str(output)}), \
+                 mock.patch.object(bench_dspark, "run", side_effect=full_study) as run:
+                self.assertEqual(dspark.validation_action("bench", Path("/target"), Path("/draft"), root=root), 0)
+            self.assertEqual(run.call_count, 2)
+            self.assertEqual(run.call_args_list[0].kwargs, {"runtime_worktree": root, "repeats": 5})
+            self.assertEqual(run.call_args_list[1].kwargs, {"runtime_worktree": root, "repeats": 5, "fixed64": True})
+            payload = json.loads((output / "review-records.json").read_text())
+            self.assertEqual(payload["target_commit"], "exact-target-commit")
+            self.assertEqual(payload["modes"], ["dspark-off", "dspark-on"])
+            records = payload["records"]
+            self.assertEqual(len(records), 640)
+            self.assertEqual(len({row["record_id"] for row in records}), 640)
+            expected = {(protocol, "dspark-" + mode, repeat, warmup, f"case-{case:02d}")
+                for protocol in studies for mode in ("off", "on") for repeat in range(5)
+                for warmup in (True, False) for case in range(16)}
+            self.assertEqual({(row["protocol"], row["mode"], row["repeat"], row["warmup"], row["case_id"])
+                              for row in records}, expected)
+            source_rows = {(protocol, "dspark-" + row["mode"], row["repeat"], row["warmup"], row["id"]): row
+                for protocol, study in studies.items()
+                for row in [*study["rows"], *(row for arm in study["arms"] for row in arm["warmup"]) ]}
+            for row in records:
+                original = source_rows[(row["protocol"], row["mode"], row["repeat"], row["warmup"], row["case_id"])]
+                for field in ("token_ids", "raw_text", "finish_reason"):
+                    self.assertEqual(row[field], original[field])
+            for artifact in payload["source_artifacts"]:
+                self.assertEqual(artifact["sha256"], hashlib.sha256((output / artifact["path"]).read_bytes()).hexdigest())
 
 
 class DeliveryTests(unittest.TestCase):

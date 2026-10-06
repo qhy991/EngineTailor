@@ -65,17 +65,24 @@ adapter extension, not fabricated text prompts.
    qualification, including termination cleanup. It reserves15seconds before
    that deadline, refuses new commands in the reserve, retains failed receipts
    on timeout and cannot register an expired qualification.
+   A resumed version2 qualification inherits the earlier of its staged receipt's
+   deadline and the supplied deadline. Omitting the flag or supplying a later
+   timestamp cannot extend the original window; a tighter bound is recorded in
+   the resumed receipt and applied to every remaining command.
    Targets with native accelerators declare a CPU-only `prepare` command. Run
    the public `run.py prepare` before acquiring device leases; all required
    source-bound artifacts must be available before `check` or inference.
-7. Compare complete answers against the original experiment corpus. Identical
-   records can pass automatically. For changed wording, read every pair and
+7. Compare complete answers against the original experiment corpus. Version1
+   retains its historical automatic identical-record check. For changed wording, read every pair and
    supply `--semantic-review` with `pairs_sha256`, `reviewer`, and ordered
    `cases` containing `id`, `verdict` (`equivalent` or `unchanged`) and a concrete
    `reason`. Existing original factual errors are not engine regressions.
    Regression, uncertainty, missing cases or stale bindings block qualification.
    The tool reruns the interface and accepts the review only if the pair hash
    still matches. An unchanged source does not excuse an untested new launcher.
+   Version2 requires a named recorded review of every complete answer, including
+   identical answers, for every advertised mode. Follow the staged flow below;
+   missing review never permits `hardware_qualified`.
 8. Confirm campaign `publication_status=hardware_qualified`, exact-commit Git
    note and receipt agree. Commit the receipt and its raw evidence to main.
    Refresh base from reviewed main; it contains the method, never this target's
@@ -97,6 +104,48 @@ republish and rerun the checks. For a text target on another accelerator,
 reuse run.py and the qualification tool, supply its check/inference adapter and
 resource closure, and validate on that hardware. No Metal or CUDA default is
 chosen by the generic publisher.
+
+## Version2 modes and staged reviews
+
+The schema-3 spec can select delivery-contract version2 by adding `modes` and
+`auxiliary_checkpoint` to the version1 delivery fields. `modes` declares the
+default, ordered supported names and `benchmark_scope: joint`. The public entry
+accepts only those names through `--mode`; ambient selectors cannot override
+the default. `--auxiliary-snapshot` (alias `--draft-snapshot`) supplies the
+auxiliary checkpoint explicitly. Its concrete adapter verifies the reviewed
+identity and supported semantics before model execution. The generic publisher's
+runtime source protections remain unchanged.
+
+Qualification first collects every mode's full inference output, with distinct
+source checks before and after collection. Without all mode reviews it seals a
+`review_required` receipt and registers a hash-bound pending review in campaign
+state. Each mode's semantic review supplies the pending `binding` fields
+(`target_commit`, `mode`, `answers_sha256`, `reference_receipt_sha256`),
+`pairs_sha256`, a named `reviewer`, and ordered decisions for every pair. Changed
+answers also require literal `original_excerpt` and `candidate_excerpt` bound
+to the complete raw answers. Pass this file as `--semantic-review`, with
+`--resume-receipt <pending receipt>`, the same snapshots and the bounded deadline.
+The qualifier reuses the exact sealed inference files, including their separately
+archived timings, rather than executing inference again to attach a review.
+
+After semantic review, every public mode executes check, numerical gate and
+negative control. The default mode invokes one joint benchmark covering all
+advertised modes and protocols. Concrete adapters retain every full warmup and
+measured answer and provide a hash-bound `review-records.json` plus underlying
+source artifacts. Post-benchmark source and branch checks finish before a
+second pending receipt is sealed. Attach a full `--benchmark-review` through
+`--resume-receipt`; this review-only resume reruns no model commands. Copy its
+pending binding fields, `pairs_sha256`, named reviewer and all ordered output
+decisions. `diagnostic` is permitted only for fixed64 outputs, with a concrete
+reason and source-bound excerpts for changed outputs; normal EOS outputs must
+be unchanged or semantically equivalent.
+
+Both resumes validate the registered pending receipt digest, exact current
+target commit, qualifier bytes, frozen reference, all archived artifact hashes
+and completed command evidence. Original receipts stay immutable. Only complete
+mode and benchmark reviews, green public commands and an unexpired inherited
+deadline permit a new PASS receipt, exact-commit qualification note and
+`hardware_qualified` state. CPU fixture success does not qualify any hardware.
 
 ## Specification and selection
 

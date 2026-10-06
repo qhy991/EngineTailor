@@ -498,7 +498,9 @@ def cmd_qualify_target(args) -> int:
     import subprocess
     try:
         qualify(args.name, repo=REPO, snapshot=Path(args.snapshot).expanduser().resolve(),
-                timeout=args.timeout, review_path=args.semantic_review, deadline=args.deadline)
+                timeout=args.timeout, review_path=args.semantic_review, deadline=args.deadline,
+                auxiliary_snapshot=args.auxiliary_snapshot,
+                benchmark_review_path=args.benchmark_review, resume_receipt=args.resume_receipt)
     except (_target_publish.PublishError, OSError, ValueError, subprocess.SubprocessError) as exc:
         print(f"target qualification error: {exc}", file=sys.stderr)
         return 1
@@ -518,7 +520,9 @@ def cmd_deliver_target(args) -> int:
             _promotion.promote(args.name, args.qualification_task, repo=REPO)
         _target_publish.publish(args.name, repo=REPO, spec_path=args.spec)
         qualify(args.name, repo=REPO, snapshot=Path(args.snapshot).expanduser().resolve(),
-                timeout=args.timeout, review_path=args.semantic_review)
+                timeout=args.timeout, review_path=args.semantic_review, deadline=args.deadline,
+                auxiliary_snapshot=args.auxiliary_snapshot,
+                benchmark_review_path=args.benchmark_review, resume_receipt=args.resume_receipt)
     except (_promotion.PromotionError, _target_publish.PublishError, OSError,
             ValueError, subprocess.SubprocessError) as exc:
         print(f"target delivery error: {exc}", file=sys.stderr)
@@ -1222,9 +1226,12 @@ def build_parser() -> argparse.ArgumentParser:
     pqt = sub.add_parser("qualify-target", help="test the exact published target and register its hardware qualification note")
     pqt.add_argument("--name", required=True)
     pqt.add_argument("--snapshot", required=True)
+    pqt.add_argument("--auxiliary-snapshot", "--draft-snapshot", dest="auxiliary_snapshot")
+    pqt.add_argument("--benchmark-review", help="full output review bound to joint benchmark records")
+    pqt.add_argument("--resume-receipt", help="exact-target staged receipt awaiting semantic or benchmark review")
     pqt.add_argument("--timeout", type=int, default=1800, help="per-command wall timeout in seconds")
     pqt.add_argument("--deadline", help="absolute timestamp with timezone; bounds all commands and cleanup")
-    pqt.add_argument("--semantic-review", help="agent review bound to changed inference answer pairs")
+    pqt.add_argument("--semantic-review", help="agent full-answer review; version2 requires every advertised mode")
     pqt.set_defaults(func=cmd_qualify_target)
 
     pdt = sub.add_parser("deliver-target", help="promote qualified source, publish, then qualify the public target")
@@ -1233,7 +1240,11 @@ def build_parser() -> argparse.ArgumentParser:
     pdt.add_argument("--spec", required=True)
     pdt.add_argument("--snapshot", required=True)
     pdt.add_argument("--timeout", type=int, default=1800)
+    pdt.add_argument("--deadline", help="absolute timestamp with timezone; bounds all commands and cleanup")
     pdt.add_argument("--semantic-review")
+    pdt.add_argument("--auxiliary-snapshot", "--draft-snapshot", dest="auxiliary_snapshot")
+    pdt.add_argument("--benchmark-review")
+    pdt.add_argument("--resume-receipt")
     pdt.set_defaults(func=cmd_deliver_target)
 
     prf = sub.add_parser(
