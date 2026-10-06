@@ -63,6 +63,33 @@ quality_oracle: base-model""",
 )
 
 
+def test_trusted_registered_gate_resolves_without_a_worker_judge(tmp_path):
+    task = tmp_path / "TASK.md"
+    task.write_text(V2_TASK.replace("enginetailor.models.qwen3.gate 128", "enginetailor.models.minicpm.gate_dspark")
+                    .replace("enginetailor.models.qwen3.gate", "enginetailor.models.minicpm.gate_dspark"))
+    smoke = tmp_path / "enginetailor/models/minicpm/smoke.py"
+    smoke.parent.mkdir(parents=True)
+    smoke.write_text("# immutable seed CPU smoke\n")
+    compiled = compile_task_contract(task, strict=True, repo_root=tmp_path)
+    path = tmp_path / ".task-contract.json"
+    path.write_text(json.dumps(compiled))
+    assert not (smoke.parent / "gate_dspark.py").exists()
+    resolved = verify_config.resolve(tmp_path)
+    assert resolved["gate_module"] == "enginetailor.models.minicpm.gate_dspark"
+    from orchestrate import acceptance_runner
+    argv, env, _ = acceptance_runner.command(tmp_path)
+    trusted = Path(acceptance_runner.__file__).resolve().parents[1] / "enginetailor/models/minicpm/gate_dspark.py"
+    assert argv[1] == str(trusted) and argv[3] == str(tmp_path.resolve())
+    assert env["PYTHONSAFEPATH"] == "1"
+
+
+def test_legacy_gate_still_requires_worker_source(tmp_path):
+    task = tmp_path / "TASK.md"
+    task.write_text(V2_TASK)
+    with __import__("pytest").raises(TaskContractError, match="gate module does not exist"):
+        compile_task_contract(task, strict=True, repo_root=tmp_path)
+
+
 class TaskContractTests(unittest.TestCase):
     def _repo(self, root: Path) -> tuple[Path, Path]:
         (root / "enginetailor" / "models" / "qwen3").mkdir(parents=True)

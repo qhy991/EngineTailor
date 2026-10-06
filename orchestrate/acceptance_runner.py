@@ -117,7 +117,13 @@ def command(
         if not entry.is_file() or not entry.resolve().is_relative_to(root):
             raise ValueError("registered trusted gate entry is missing or escaped control checkout")
         argv = [argv[0], str(entry), "--runtime-worktree", str(worktree.resolve()), *argv[3:]]
-    return argv, dict(config["environment"]), config
+    environment = dict(config["environment"])
+    if registered.trusted_entry:
+        # Absolute model-lane scripts otherwise put profile.py ahead of the
+        # standard library profile module when Transformers imports cProfile.
+        # The trusted entry explicitly adds only its control repository root.
+        environment["PYTHONSAFEPATH"] = "1"
+    return argv, environment, config
 
 
 def execute(

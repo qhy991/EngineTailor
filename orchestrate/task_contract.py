@@ -887,7 +887,8 @@ def compile_task_contract(
         raise TaskContractError(
             "direction_policy_version must be 0 or 1"
         )
-    module_path = root / (module.replace(".", "/") + ".py")
+    gate_root = Path(__file__).resolve().parents[1] if gate_capability.trusted_entry else root
+    module_path = gate_root / (module.replace(".", "/") + ".py")
     if version >= 1 and not module_path.is_file():
         raise TaskContractError(f"gate module does not exist: {module_path}")
 

@@ -240,7 +240,7 @@ def test_registered_trusted_gate_uses_control_bytes_and_exact_runtime_checkout(t
     trusted = Path(runner.__file__).resolve().parents[1] / "enginetailor/models/minicpm/gate.py"
     assert argv == ["/trusted/python", str(trusted), "--runtime-worktree", str(tmp_path.resolve()),
                     "--candidate-variant=candidate"]
-    assert environment == {}
+    assert environment == {"PYTHONSAFEPATH": "1"}
     control, _, _ = runner.command(tmp_path, negative_control=True,
                                    python_executable="/trusted/python")
     assert control == [*argv, "--negative-control"]
