@@ -53,6 +53,8 @@ class Session:
         self.engine = engine
         self.cache = make_prompt_cache(engine.model)
         self.offset = 0
+        self.last_hidden_taps = None
+        self.last_logits = None
 
     def prefill_top1(self, prompt_ids):
         if self.offset or not prompt_ids:
@@ -66,11 +68,53 @@ class Session:
 
     def _step(self, tokens):
         mx = self.engine.mx
+        if self.engine.capture_hidden_taps:
+            # Prefill/decode are distinct public operations. Calling the class
+            # implementation avoids reporting their internal compute as a new
+            # public block-verification call to runtime observers.
+            rows = Session.verify_top1(self, tokens)
+            return rows[-1]
         logits = self.engine.model(mx.array([tokens], dtype=mx.int32), cache=self.cache)
         top = mx.argmax(logits[:, -1, :], axis=-1)
         mx.eval(top, [item.state for item in self.cache])
         self.offset += len(tokens)
         return int(top.item())
+
+    def verify_top1(self, tokens):
+        """Consume every causal row; retain actual logits, taps and native KV."""
+        if not self.engine.capture_hidden_taps or not tokens:
+            raise ValueError("verification requires a tapped target and nonempty rows")
+        if self.offset + len(tokens) > 4096:
+            raise ValueError("target verification exceeds4096")
+        mx = self.engine.mx
+        inputs = mx.array([tokens], dtype=mx.int32)
+        if self.offset == 0:
+            from mlx_lm.models.base import create_attention_mask
+            model = self.engine.model
+            h = model.model.embed_tokens(inputs)
+            mask = create_attention_mask(h, self.cache[0])
+            taps = []
+            for index, (layer, cache) in enumerate(zip(model.layers, self.cache)):
+                h = layer(h, mask, cache=cache)
+                if index in (1, 10, 20, 30, 39):
+                    taps.append(h)
+            self.last_hidden_taps = mx.concatenate(taps, axis=-1)
+            # Preserve the qualified fresh-prefill final-row output head.
+            self.last_logits = model.lm_head(model.model.norm(h)[:, -1:, :])
+            self.engine.local_seams.prefill_head_hits += 1
+        else:
+            self.last_logits, self.last_hidden_taps = self.engine.local_seams.verify(inputs, self.cache)
+        top = mx.argmax(self.last_logits, axis=-1)
+        mx.eval(top, self.last_hidden_taps, self.last_logits, [c.state for c in self.cache])
+        self.offset += len(tokens)
+        return [int(t) for t in top.reshape(-1).tolist()]
+
+    def trim_to(self, offset):
+        if not 0 <= offset <= self.offset:
+            raise ValueError("invalid target rollback")
+        for cache in self.cache:
+            cache.trim(self.offset - offset)
+        self.offset = offset
 
 
 class Engine:
@@ -85,7 +129,7 @@ class Engine:
     Final quality and paired timing disposition is bound to this commit in RESULT.
     """
 
-    def __init__(self, snapshot_path: str | Path, variant: str = "candidate"):
+    def __init__(self, snapshot_path: str | Path, variant: str = "candidate", *, capture_hidden_taps=False):
         if variant not in {"public", "candidate"}:
             raise ValueError("expected public or candidate selection")
         import mlx.core as mx
@@ -93,6 +137,9 @@ class Engine:
         from mlx.utils import tree_flatten
         self.mx = mx
         self.variant = variant
+        self.capture_hidden_taps = bool(capture_hidden_taps)
+        if self.capture_hidden_taps and variant != "candidate":
+            raise ValueError("tapped verification requires the qualified candidate selection")
         self.model, config = load_model(Path(snapshot_path), lazy=False)
         if (config.get("model_type"), config.get("hidden_size"),
                 config.get("num_hidden_layers"), config.get("vocab_size")) != (

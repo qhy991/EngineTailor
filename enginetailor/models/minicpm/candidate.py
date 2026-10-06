@@ -94,6 +94,7 @@ class LocalSeams:
 
     def __init__(self, engine):
         self.mx = engine.mx
+        self.capture_hidden_taps = engine.capture_hidden_taps
         self.tables = {}
         self.norms = {}
         self.rotations = {}
@@ -334,6 +335,33 @@ class LocalSeams:
             raise ValueError("packed residual requires one shared norm epsilon")
         residual_norm = _make_packed_residual_norm(mx, final_eps)
         self.residual_norm = residual_norm
+        capture_taps = self.capture_hidden_taps
+
+        def project_rows(x, weight):
+            """VERDICT: batched M1 trial; untapped and single-row rollback stays.
+
+            Public padding owns every strided read. Its extra element per row
+            prevents contiguous-batch collapse into M8, while matrix row stride
+            K retains the original GEMV reduction. Shared weights are a view.
+            Full registered quality and paired timing decide source admission;
+            DSpark remains manual ON and the default stays OFF.
+            """
+            if not capture_taps or x.shape[1] == 1:
+                return x @ weight.T
+            rows, k = x.shape[1:]
+            padded = mx.pad(x.reshape(rows, k), ((0, 0), (0, 1)))
+            # Last read (rows-1)*(k+1)+(k-1) < owned rows*(k+1).
+            vectors = mx.as_strided(padded, shape=(rows, 1, k),
+                                    strides=(k + 1, k, 1))
+            return (vectors @ weight.T[None, :, :]).reshape(1, rows, weight.shape[0])
+
+        def packed_rows(x, delta, weight):
+            if x.shape[1] == 1:
+                return residual_norm(x, delta, weight)
+            # Same qualified TG256 arithmetic, independently on each causal row.
+            pairs = [residual_norm(x[:, i:i + 1], delta[:, i:i + 1], weight)
+                     for i in range(x.shape[1])]
+            return tuple(mx.concatenate([p[j] for p in pairs], axis=1) for j in (0, 1))
 
         def body(tokens, states, index, cos, sin):
             self.step_traces += 1
@@ -345,20 +373,26 @@ class LocalSeams:
                 return weight * (f * mx.rsqrt(variance + eps)).astype(y.dtype)
 
             x = embed[tokens]
+            rows = tokens.shape[1]
             delta = None
-            mask = (mx.arange(states[0][0].shape[2]) <= index[0]).reshape(1, 1, 1, -1)
+            if rows == 1:
+                mask = (mx.arange(states[0][0].shape[2]) <= index[0]).reshape(1, 1, 1, -1)
+            else:
+                mask = (mx.arange(states[0][0].shape[2])[None, :] <=
+                        index[0] + mx.arange(rows)[:, None])[None, None, :, :]
             updated = []
+            taps = []
             # This loop is traced once per native capacity, not called per token.
-            for (keys, values), w, config in zip(states, weights, configurations):
+            for layer_index, ((keys, values), w, config) in enumerate(zip(states, weights, configurations)):
                 ni, np, wq, wk, wv, wo, wg, wu, wd = w
                 heads, kv_heads, dims, input_eps, post_eps, scale = config
                 if delta is None:
                     n = norm(x, ni, input_eps)
                 else:
-                    x, n = residual_norm(x, delta, ni)
-                q = (n @ wq.T).reshape(1, 1, heads, dims).transpose(0, 2, 1, 3)
-                k = (n @ wk.T).reshape(1, 1, kv_heads, dims).transpose(0, 2, 1, 3)
-                v = (n @ wv.T).reshape(1, 1, kv_heads, dims).transpose(0, 2, 1, 3)
+                    x, n = packed_rows(x, delta, ni)
+                q = project_rows(n, wq).reshape(1, rows, heads, dims).transpose(0, 2, 1, 3)
+                k = project_rows(n, wk).reshape(1, rows, kv_heads, dims).transpose(0, 2, 1, 3)
+                v = project_rows(n, wv).reshape(1, rows, kv_heads, dims).transpose(0, 2, 1, 3)
 
                 def rotate(y):
                     half = mx.concatenate((-y[..., dims // 2:],
@@ -370,12 +404,18 @@ class LocalSeams:
                 values = mx.slice_update(values, v, index, axes=(2,))
                 y = mx.fast.scaled_dot_product_attention(q, keys, values,
                                                         scale=scale, mask=mask)
-                attention_delta = y.transpose(0, 2, 1, 3).reshape(1, 1, heads * dims) @ wo.T
-                h, n = residual_norm(x, attention_delta, np)
+                attention_delta = project_rows(y.transpose(0, 2, 1, 3).reshape(1, rows, heads * dims), wo)
+                h, n = packed_rows(x, attention_delta, np)
                 x = h
-                delta = swiglu(n @ wg.T, n @ wu.T) @ wd.T
+                delta = project_rows(swiglu(project_rows(n, wg), project_rows(n, wu)), wd)
                 updated.append((keys, values))
-            x, n = residual_norm(x, delta, final_weight)
+                if capture_taps and layer_index in (1, 10, 20, 30, 39):
+                    # First output of the same packed kernel is the actual rounded residual.
+                    residual, _ = packed_rows(x, delta, ni)
+                    taps.append(residual)
+            x, n = packed_rows(x, delta, final_weight)
+            if capture_taps:
+                return project_rows(n, head), tuple(updated), mx.concatenate(taps, axis=-1)
             return n @ head.T, tuple(updated)
 
         self.step = mx.compile(body)
@@ -436,6 +476,37 @@ class LocalSeams:
                 self.step_first_use_ms = 1000 * (time.perf_counter() - start)
             return logits
         return call
+
+    def verify(self, inputs, cache):
+        """VERDICT: manually selected tapped causal block; OFF keeps its T1 path.
+
+        Public MLX compilation retains the complete causal attention block.
+        Projections preserve single-row GEMM arithmetic; each row retains the
+        accepted packed residual kernel, norm/RoPE tables and all42 native KV.
+        Exact committed candidate gate and full cost evidence govern support.
+        """
+        mx = self.mx
+        rows = inputs.shape[1]
+        offset = cache[0].offset
+        if (not self.capture_hidden_taps or inputs.shape[0] != 1 or not 1 <= rows <= 8
+                or offset + rows > self.capacity or any(c.offset != offset for c in cache)):
+            raise ValueError("unsupported tapped verification shape/state")
+        capacity = min(self.capacity, -(-(offset + rows) // cache[0].step) * cache[0].step)
+        for c in cache:
+            if c.keys is None or c.values is None:
+                raise ValueError("verification requires allocated native KV")
+            if c.keys.shape[2] < capacity:
+                pad = capacity - c.keys.shape[2]
+                c.keys = mx.pad(c.keys, ((0, 0), (0, 0), (0, pad), (0, 0)))
+                c.values = mx.pad(c.values, ((0, 0), (0, 0), (0, pad), (0, 0)))
+        _, cos, sin = next(iter(self.tables.values()))
+        logits, states, taps = self.step(
+            inputs, tuple((c.keys, c.values) for c in cache), mx.array([offset], mx.int32),
+            cos[:, :, offset:offset + rows, :], sin[:, :, offset:offset + rows, :])
+        for c, (keys, values) in zip(cache, states):
+            c.keys, c.values, c.offset = keys, values, offset + rows
+        self.step_hits += 1
+        return logits, taps
 
     def close(self):
         for instance, original in reversed(self.restores):
