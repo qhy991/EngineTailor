@@ -180,3 +180,5 @@ unique compiler cause, broad prefill impossibility or hardware ceiling.
 - 2026-10-06T22:22:05Z campaign-merge **minicpm-dspark-markov-subgraph** [STOP] gate=FAIL equal_category_geomean_request_latency_ms 1085.3078350799722->1093.1371313368993 — Markov-only mx.compile preserves seven proposals, native state and full meanings but fails the fixed five-pair source-gain rule; archive source, default OFF, no
 
 - 2026-10-06T22:40:44Z campaign-merge **minicpm-dspark-norm-padding-layout** [STOP] gate=n/a — Mandatory first10-minute feasibility STOP; all86 width8 outputs exact but4of12 positive diagnostic pairs and median paired gain negative0.140280percent; no targ
+
+- 2026-10-06T23:34:11Z campaign-merge **minicpm-dspark-final-qualification** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1519.350355729461->1519.350355729461 — Successful unchanged-source worker qualification with GATE/CONTROL PASS, fresh32 reviewed semantic answers, complete640 reviewed comparison outputs and clean so
