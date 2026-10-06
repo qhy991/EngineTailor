@@ -450,7 +450,9 @@ def validate_task_contract(st, task_path: Path) -> dict[str, Any]:
 
 def validate_semantic_dispatch_environment(front_matter, environ=None):
     """Reject an unusable DSpark support verifier before reserving work or a lease."""
-    if front_matter.get("gate_module") != "enginetailor.models.minicpm.gate_dspark":
+    if front_matter.get("gate_module") not in {
+            "enginetailor.models.minicpm.gate_dspark",
+            "enginetailor.models.minicpm.gate_dspark_final"}:
         return
     env = os.environ if environ is None else environ
     expected = {"ENGINETAILOR_SEMANTIC_REVIEW_REQUIRED": "1",

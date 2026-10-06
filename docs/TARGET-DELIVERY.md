@@ -147,6 +147,16 @@ mode and benchmark reviews, green public commands and an unexpired inherited
 deadline permit a new PASS receipt, exact-commit qualification note and
 `hardware_qualified` state. CPU fixture success does not qualify any hardware.
 
+For the MiniCPM DSpark version2 adapter, public OFF gate/control execute an
+actual `Engine(candidate,capture_hidden_taps=False)` against the DSpark
+experiment's frozen oracle. Public ON and the final registered
+`gate_dspark_final` authority also retain the unchanged genuine-drafter tapped
+T1/block7 checks. The historical joint gate's `off_teacher_forced` field denotes
+tapped T1; it does not establish untapped OFF numerical coverage. All three
+paths keep the same overall and per-language >=98% scorer and separate corrupt
+invocation. Component output streams into raw logs before completion; only
+component verdict lines are prefixed, leaving one aggregate acceptance verdict.
+
 ## Specification and selection
 
 `common_runtime_files` and `overlay_files` enumerate the promoted source.

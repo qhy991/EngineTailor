@@ -122,7 +122,9 @@ def infer(spec, snapshot, identity, suite, *, mode, draft_snapshot=None, draft_i
         engine.close()
 
 
-def validation_action(action, snapshot, draft_snapshot, *, root, repeats=5):
+def validation_action(action, snapshot, draft_snapshot, *, root, mode="dspark-off", repeats=5):
+    if mode not in MODES["supported"]:
+        raise ValueError("unsupported public DSpark mode")
     if action == "bench":
         from enginetailor.models.minicpm.bench_dspark import run
         raw = os.environ.get("ENGINETAILOR_TARGET_EVIDENCE_DIR")
@@ -154,10 +156,14 @@ def validation_action(action, snapshot, draft_snapshot, *, root, repeats=5):
               "review_artifact": {"path": record_path.name, "sha256": sha256_file(record_path)},
               "scope": "both full16x5 OFF/ON comparisons, all arm warmups retained; no speed admission"}, sort_keys=True))
         return 0
-    from enginetailor.models.minicpm import gate_dspark
+    from enginetailor.models.minicpm import gate_dspark_final
     reference = external_corpus()
-    _, code = gate_dspark.run(snapshot, draft_snapshot, runtime_worktree=root,
-                              corrupt=action == "control", reference_path=reference)
+    if mode == "dspark-off":
+        _, code = gate_dspark_final.run_untapped(snapshot, runtime_worktree=root,
+            corrupt=action == "control", reference_path=reference)
+    else:
+        _, code = gate_dspark_final.run(snapshot, draft_snapshot, runtime_worktree=root,
+            corrupt=action == "control", reference_path=reference)
     return code
 
 
@@ -185,7 +191,7 @@ def main(argv=None):
         print("CHECK_JSON " + json.dumps(report, sort_keys=True))
         return 0
     if args.action in {"gate", "control", "bench"}:
-        return validation_action(args.action, snapshot, draft, root=root, repeats=args.repeats)
+        return validation_action(args.action, snapshot, draft, root=root, mode=mode, repeats=args.repeats)
     suite = off.validate_questions(args.questions) if args.questions else {
         "generation": off.GENERATION, "cases": [{"id": "question", "messages": [
             {"role": "system", "content": off.SYSTEM}, {"role": "user", "content": args.prompt}]}]}

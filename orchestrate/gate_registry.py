@@ -68,6 +68,16 @@ class GateCapability:
 # not optimization acceptance authorities and must never become eligible just
 # because their filenames happen to start with ``gate_``.
 GATES = {
+    # Final/public qualification also covers actual untapped no-draft Engine
+    # on this experiment's frozen corpus. Historical tapped T1/block stays intact.
+    "enginetailor.models.minicpm.gate_dspark_final": GateCapability(
+        precisions=frozenset({"bf16"}),
+        allowed_flags=frozenset(),
+        max_shape_positionals=0,
+        smoke_module="enginetailor.models.minicpm.smoke",
+        trusted_entry=True,
+        semantic_module="enginetailor.models.minicpm.gate_semantic_dspark",
+    ),
     # Separate experiment, unchanged >=98% scorer, own frozen independent
     # oracle, actual official BF16 proposal/verification and state edges.
     "enginetailor.models.minicpm.gate_dspark": GateCapability(
