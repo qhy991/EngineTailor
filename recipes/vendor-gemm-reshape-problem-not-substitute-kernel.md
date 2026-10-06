@@ -14,7 +14,7 @@ model-scope: any block-structured model with several linear heads reading one sh
 preconditions: N sibling nn.Linear sites consume the SAME input tensor; small M (the win comes from weight-read efficiency, not arithmetic); a same-shape reference path retained for a per-shape torch.equal check
 failure-modes: batching along the BATCH axis instead of concatenating along N is NOT bit-exact (measured within 3.906e-03 -- inside a typical gate tolerance, and still wrong on a feedback rollout); the concatenated weight table costs one extra copy of the weights in VRAM (388 MiB here) because instance-attribute shadows keep the originals referenced for exact reversal. **CORRECTED 2026-08-01 -- do not apply the v1 decision rule.** Its step "if the incumbent is on the good path AND far from roofline, the headroom is real" was refuted at M=144 on this same target: judged against a DATASHEET 8 TB/s the four block projections read as 10-29% of peak, and against a measured single-launch memcpy of their own traffic they are at 1.15x-1.97x, i.e. essentially optimal. Only the mechanism below survives.
 supersedes:
-transfer: refines walloss-b200-m32-gemm-portfolio -- that ANTI forbids substituting a WEAKER instruction path, not reshaping the PROBLEM on the same vendor path. But it is itself bounded by single-launch-bytes-set-the-bandwidth-roofline, which supplies the yardstick this recipe originally got wrong: the operative variable is BYTES PER LAUNCH, not CTA count; Qwen3-0.6B/Apple M4/BF16/B1 P512 O128 synchronized decode (2026-10-02) DID_NOT_HOLD — three installed-MLX sibling projection trials retained 220/222 but median paired gains -1.162237%, -1.103601%, -0.371341%, positive blocks 1/5,1/5,0/5; runs/m4-projection-fusion/RESULT.md
+transfer: refines walloss-b200-m32-gemm-portfolio -- that ANTI forbids substituting a WEAKER instruction path, not reshaping the PROBLEM on the same vendor path. But it is itself bounded by single-launch-bytes-set-the-bandwidth-roofline, which supplies the yardstick this recipe originally got wrong: the operative variable is BYTES PER LAUNCH, not CTA count; Qwen3-0.6B/Apple M4/BF16/B1 P512 O128 synchronized decode (2026-10-02) DID_NOT_HOLD — three installed-MLX sibling projection trials retained 220/222 but median paired gains -1.162237%, -1.103601%, -0.371341%, positive blocks 1/5,1/5,0/5; runs/m4-projection-fusion/RESULT.md; MiniCPM5-2B official BF16 DSpark / Apple M4 (2026-10-06) HELD for consumed padded M1 shared-weight vector batching: worker/independent median source gains68.303315/67.845717percent, unchanged430/433 EN262 ZH168 and full1280-output review; runs/minicpm-dspark-batched-m1-projections. Scope and earlier failures retained; see mlx-padded-batch-retains-m1-projection-reduction.
 ---
 
 `walloss-b200-m32-gemm-portfolio` is a correct and useful ANTI: at tiny M, a
@@ -118,3 +118,19 @@ and extra-weight costs. This does not transfer CUDA bandwidth attribution to
 Metal or prove all sibling consolidation impossible. Retain the measured
 consumer/E2E test before selecting a reshape. Supervisor-verified evidence:
 runs/m4-projection-fusion/RESULT.md.
+
+## Transfer: retain M1 reduction inside a real vector batch (2026-10-06)
+
+MiniCPM5-2B official BF16 DSpark on M4 independently HELD the broader method of
+reshaping the consumed vendor problem. This trial did not concatenate sibling
+weights along N. Owned K+1 vector rows prevented installed MLX batch folding,
+so a shared-weight vector batch retained the same M1 GEMV pipelines/reductions.
+At actual compiled width8, projection calls2360->295 and86 consumer arrays were
+exact; both full source draws passed with medians68.303315/67.845717percent.
+The originating CUDA batch-axis rejection remains historical and scoped to
+its tested lowering. The new conditional recipe
+[mlx-padded-batch-retains-m1-projection-reduction](mlx-padded-batch-retains-m1-projection-reduction.md)
+binds the different native geometry and complete gates/reviews. No CUDA
+bandwidth attribution transfers to Metal; default OFF and final qualification
+requirements remain. Evidence: runs/minicpm-dspark-batched-m1-projections and
+campaigns/minicpm5-m4-dspark-24h/measurement-review/BATCHED-M1-INDEPENDENT-RECEIPT-REVIEW-20261006.json.
