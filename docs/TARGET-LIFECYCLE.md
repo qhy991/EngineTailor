@@ -62,6 +62,13 @@ existing source, archive, guard and exact-tip requirement still applies.
   it; it cannot silently expand the substrate.
 - Every worker starts from an immutable campaign commit. A moving symbolic ref
   is recorded only as provenance.
+- For a registry-owned trusted gate entry, task compilation resolves declared
+  recipe files and their index from the controller checkout, alongside that
+  trusted gate. An immutable runtime seed may predate reviewed knowledge.
+  TASK bytes, compiled executable fields and the worker's pinned intake still
+  receive their original checks; no recipe or judge is copied into the seed.
+  Missing controller recipes/index entries fail closed, and worker replacements
+  cannot supply them. Other gates retain their worker-local recipe authority.
 - WIN/ENABLE source accumulates only on the campaign lane during exploration.
   STOP/FAIL source is not merged; its measurements and lesson are still
   archived on `main`.

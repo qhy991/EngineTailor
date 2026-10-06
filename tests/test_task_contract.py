@@ -90,6 +90,117 @@ def test_trusted_registered_gate_resolves_without_a_worker_judge(tmp_path, monke
     assert env["PYTHONSAFEPATH"] == "1"
 
 
+def _trusted_recipe_fixture(tmp_path, monkeypatch, *, trusted=True):
+    from dataclasses import replace
+    from orchestrate import gate_registry, task_contract
+    module = "enginetailor.models.llama.gate"
+    monkeypatch.setitem(gate_registry.GATES, module,
+                        replace(gate_registry.GATES[module], trusted_entry=trusted))
+    controller = tmp_path / "controller"
+    worker = tmp_path / "worker"
+    controller.mkdir()
+    worker.mkdir()
+    recipes = controller / "recipes"
+    recipes.mkdir()
+    (recipes / "graph-capture.md").write_text("reviewed controller recipe\n")
+    (recipes / "INDEX.md").write_text("[graph-capture](graph-capture.md)\n")
+    gate = controller / "enginetailor/models/llama/gate.py"
+    gate.parent.mkdir(parents=True)
+    gate.write_text("# controller-owned judge\n")
+    smoke = worker / "enginetailor/models/llama/smoke.py"
+    smoke.parent.mkdir(parents=True)
+    smoke.write_text("# immutable runtime seed smoke\n")
+    monkeypatch.setattr(task_contract, "__file__", str(controller / "orchestrate/task_contract.py"))
+    body = V2_TASK.replace("enginetailor.models.qwen3.gate 128", module)
+    body = body.replace("enginetailor.models.qwen3.gate", module)
+    body = body.replace("headroom_citation:", "recipe_ids: graph-capture\nheadroom_citation:")
+    task = worker / "TASK.md"
+    task.write_text(body)
+    compiled = compile_task_contract(task, strict=True, repo_root=controller)
+    (worker / ".task-contract.json").write_text(json.dumps(compiled))
+    return controller, worker, compiled
+
+
+def test_trusted_recipe_resolves_from_controller_without_changing_old_seed(tmp_path, monkeypatch):
+    controller, worker, stored = _trusted_recipe_fixture(tmp_path, monkeypatch)
+    assert not (worker / "recipes").exists()
+    resolved = verify_config.resolve(worker)
+    assert resolved["argv"] == stored["acceptance"]["argv"]
+    assert resolved["environment"] == stored["acceptance"]["environment"]
+    verified = verify_compiled_contract(worker / "TASK.md", worker / ".task-contract.json", repo_root=worker)
+    assert verified["policy"] == stored["policy"]
+    assert not (worker / "recipes").exists()
+
+
+def test_worker_recipe_cannot_replace_missing_trusted_recipe(tmp_path, monkeypatch):
+    import pytest
+    controller, worker, _ = _trusted_recipe_fixture(tmp_path, monkeypatch)
+    (controller / "recipes/graph-capture.md").unlink()
+    (worker / "recipes").mkdir()
+    (worker / "recipes/graph-capture.md").write_text("worker replacement\n")
+    (worker / "recipes/INDEX.md").write_text("[graph-capture](graph-capture.md)\n")
+    with pytest.raises(TaskContractError, match="missing files"):
+        verify_config.resolve(worker)
+
+
+def test_worker_index_cannot_replace_missing_trusted_index_entry(tmp_path, monkeypatch):
+    import pytest
+    controller, worker, _ = _trusted_recipe_fixture(tmp_path, monkeypatch)
+    (controller / "recipes/INDEX.md").write_text("# no declared entry\n")
+    (worker / "recipes").mkdir()
+    (worker / "recipes/INDEX.md").write_text("[graph-capture](graph-capture.md)\n")
+    with pytest.raises(TaskContractError, match="not present"):
+        verify_config.resolve(worker)
+
+
+def test_missing_trusted_recipe_index_fails_closed(tmp_path, monkeypatch):
+    import pytest
+    controller, worker, _ = _trusted_recipe_fixture(tmp_path, monkeypatch)
+    (controller / "recipes/INDEX.md").unlink()
+    with pytest.raises(TaskContractError, match="index does not exist"):
+        verify_config.resolve(worker)
+
+
+def test_nontrusted_gate_still_requires_worker_recipe_material(tmp_path, monkeypatch):
+    import pytest
+    _, worker, _ = _trusted_recipe_fixture(tmp_path, monkeypatch, trusted=False)
+    with pytest.raises(TaskContractError, match="index does not exist"):
+        verify_config.resolve(worker)
+
+
+def test_trusted_recipe_lookup_does_not_admit_stale_compiled_contract(tmp_path, monkeypatch):
+    import pytest
+    _, worker, stored = _trusted_recipe_fixture(tmp_path, monkeypatch)
+    stored["policy"]["recipe_ids"] = []
+    (worker / ".task-contract.json").write_text(json.dumps(stored))
+    with pytest.raises(TaskContractError, match="stale or changed"):
+        verify_config.resolve(worker)
+
+
+def test_trusted_recipe_lookup_does_not_admit_changed_task_bytes(tmp_path, monkeypatch):
+    import pytest
+    _, worker, _ = _trusted_recipe_fixture(tmp_path, monkeypatch)
+    task = worker / "TASK.md"
+    task.write_text(task.read_text() + "\nchanged task\n")
+    with pytest.raises(TaskContractError, match="source hash mismatch"):
+        verify_config.resolve(worker)
+
+
+def test_trusted_recipe_authority_does_not_replace_worker_intake_root(tmp_path, monkeypatch):
+    import pytest
+    controller, worker, _ = _trusted_recipe_fixture(tmp_path, monkeypatch)
+    intake = controller / "intake.json"
+    intake.write_text("{}\n")
+    task = worker / "TASK.md"
+    fields = ("ecosystem_policy_version: 1\noptimization_intake_path: intake.json\n"
+              "optimization_intake_sha256: " + "0" * 64 + "\n"
+              "ecosystem_candidate_ids: none\n")
+    task.write_text(task.read_text().replace("headroom_citation:", fields + "headroom_citation:"))
+    with pytest.raises(TaskContractError, match="optimization_intake_path does not exist") as caught:
+        compile_task_contract(task, repo_root=worker)
+    assert str(worker / "intake.json") in str(caught.value)
+
+
 def test_legacy_gate_still_requires_worker_source(tmp_path):
     task = tmp_path / "TASK.md"
     task.write_text(V2_TASK)

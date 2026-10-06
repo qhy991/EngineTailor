@@ -869,9 +869,14 @@ def compile_task_contract(
             "quality_oracle": quality_oracle,
         }
 
+    # Registry-owned trusted entries compile against controller knowledge.
+    # An immutable runtime seed can predate a declared, reviewed recipe. Keep
+    # all other repository material bound to root, including the task's intake;
+    # never let a worker supply or repair the trusted recipe/index authority.
+    gate_root = Path(__file__).resolve().parents[1] if gate_capability.trusted_entry else root
     recipe_ids_value = front_matter.get("recipe_ids", "").strip()
     recipe_ids = (
-        validate_recipe_ids(recipe_ids_value, root)
+        validate_recipe_ids(recipe_ids_value, gate_root)
         if recipe_ids_value
         else []
     )
@@ -887,7 +892,6 @@ def compile_task_contract(
         raise TaskContractError(
             "direction_policy_version must be 0 or 1"
         )
-    gate_root = Path(__file__).resolve().parents[1] if gate_capability.trusted_entry else root
     module_path = gate_root / (module.replace(".", "/") + ".py")
     if version >= 1 and not module_path.is_file():
         raise TaskContractError(f"gate module does not exist: {module_path}")
