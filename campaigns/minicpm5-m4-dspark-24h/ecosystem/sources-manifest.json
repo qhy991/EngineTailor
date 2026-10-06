@@ -1,0 +1,218 @@
+[
+  {
+    "path": "sources/deepspec/LICENSE",
+    "sha256": "474817ff0d848f0d44cea7f5ac0b488fe74f599f2a656476a94f215e5e4094c7",
+    "bytes": 1077,
+    "url": "https://github.com/deepseek-ai/DeepSpec/blob/005e03b81cec38b7da6399833d609ee89a2587f2/LICENSE",
+    "revision": "005e03b81cec38b7da6399833d609ee89a2587f2",
+    "representation": "raw source bytes"
+  },
+  {
+    "path": "sources/deepspec/deepspec/modeling/dspark/common.py",
+    "sha256": "45273cf6c806cdb1ad249df3e3b4d4dd34be47e74ae342608f60ede39febd088",
+    "bytes": 9516,
+    "url": "https://github.com/deepseek-ai/DeepSpec/blob/005e03b81cec38b7da6399833d609ee89a2587f2/deepspec/modeling/dspark/common.py",
+    "revision": "005e03b81cec38b7da6399833d609ee89a2587f2",
+    "representation": "raw source bytes"
+  },
+  {
+    "path": "sources/llama-cpp/LICENSE",
+    "sha256": "94f29bbed6a22c35b992c5c6ebf0e7c92f13b836b90f36f461c9cf2f0f1d010d",
+    "bytes": 1078,
+    "url": "https://github.com/ggml-org/llama.cpp/blob/5e03bdd8700948b9c41c54dd1b00f28a2aebc03f/LICENSE",
+    "revision": "5e03bdd8700948b9c41c54dd1b00f28a2aebc03f",
+    "representation": "raw source bytes"
+  },
+  {
+    "path": "sources/llama-cpp/common/speculative.cpp",
+    "sha256": "632c95729d52e258e7bec14db78b4acc2291d615ec9d803cb0acb7844a3f7dc4",
+    "bytes": 120705,
+    "url": "https://github.com/ggml-org/llama.cpp/blob/5e03bdd8700948b9c41c54dd1b00f28a2aebc03f/common/speculative.cpp",
+    "revision": "5e03bdd8700948b9c41c54dd1b00f28a2aebc03f",
+    "representation": "raw source bytes"
+  },
+  {
+    "path": "sources/llama-cpp/conversion/qwen.py",
+    "sha256": "1fab554607c647b5aae453759a8e17c96ff1dea5af2ec28885793fa87ecc18be",
+    "bytes": 48254,
+    "url": "https://github.com/ggml-org/llama.cpp/blob/5e03bdd8700948b9c41c54dd1b00f28a2aebc03f/conversion/qwen.py",
+    "revision": "5e03bdd8700948b9c41c54dd1b00f28a2aebc03f",
+    "representation": "raw source bytes"
+  },
+  {
+    "path": "sources/llama-cpp/convert_hf_to_gguf.py",
+    "sha256": "e9a1da876330bbce9687541ab31736542a01b4ac43c6686126514a50f122fb7f",
+    "bytes": 13012,
+    "url": "https://github.com/ggml-org/llama.cpp/blob/5e03bdd8700948b9c41c54dd1b00f28a2aebc03f/convert_hf_to_gguf.py",
+    "revision": "5e03bdd8700948b9c41c54dd1b00f28a2aebc03f",
+    "representation": "raw source bytes"
+  },
+  {
+    "path": "sources/llama-cpp/docs/speculative.md",
+    "sha256": "f2d69e906e20c7c5f0059c8ba0e09638511fd730d6e104dc79d75716a6ff568c",
+    "bytes": 23799,
+    "url": "https://github.com/ggml-org/llama.cpp/blob/5e03bdd8700948b9c41c54dd1b00f28a2aebc03f/docs/speculative.md",
+    "revision": "5e03bdd8700948b9c41c54dd1b00f28a2aebc03f",
+    "representation": "raw source bytes"
+  },
+  {
+    "path": "sources/minicpm/LICENSE",
+    "sha256": "202d02b14796563546e1a1d1e761410fa9e399bf7e1b85d8b43c972658341202",
+    "bytes": 11335,
+    "url": "https://github.com/OpenBMB/MiniCPM/blob/316cfb1cea39f39cfa16b4f5703b77495c2340be/LICENSE",
+    "revision": "316cfb1cea39f39cfa16b4f5703b77495c2340be",
+    "representation": "raw source bytes"
+  },
+  {
+    "path": "sources/minicpm/docs/deployment/llama_cpp.md",
+    "sha256": "0413d9c3fe8b6ca7a4d736967b6756681426486a0fbb518c844d4d986217527e",
+    "bytes": 3476,
+    "url": "https://github.com/OpenBMB/MiniCPM/blob/316cfb1cea39f39cfa16b4f5703b77495c2340be/docs/deployment/llama_cpp.md",
+    "revision": "316cfb1cea39f39cfa16b4f5703b77495c2340be",
+    "representation": "raw source bytes"
+  },
+  {
+    "path": "sources/mlx/LICENSE",
+    "sha256": "ccfab7ccb2ea306f71531c8ca77bb55507606cd90768b1e32b8b52ab5b48cf01",
+    "bytes": 1066,
+    "url": "https://github.com/ml-explore/mlx/blob/68cf2fddd8de5edd8ab3d926391772b2e2cedad8/LICENSE",
+    "revision": "68cf2fddd8de5edd8ab3d926391772b2e2cedad8",
+    "representation": "raw source bytes"
+  },
+  {
+    "path": "sources/mlx-dspark/LICENSE",
+    "sha256": "edf4d0f3d04785d44a38ba97a554056714e7c10514b60f0479a98622b3b3ede5",
+    "bytes": 1064,
+    "url": "https://github.com/ARahim3/mlx-dspark/blob/d6042f38f0aa7dd3e03a2a406111d725056d45a3/LICENSE",
+    "revision": "d6042f38f0aa7dd3e03a2a406111d725056d45a3",
+    "representation": "raw source bytes"
+  },
+  {
+    "path": "sources/mlx-dspark/NOTICE",
+    "sha256": "3b55cedea0c145108d4b221da5ab1576829b0a73b68ed61027c673abfb7f1b17",
+    "bytes": 3591,
+    "url": "https://github.com/ARahim3/mlx-dspark/blob/d6042f38f0aa7dd3e03a2a406111d725056d45a3/NOTICE",
+    "revision": "d6042f38f0aa7dd3e03a2a406111d725056d45a3",
+    "representation": "raw source bytes"
+  },
+  {
+    "path": "sources/mlx-dspark/README.md",
+    "sha256": "8c8161f1d4d8791580cb1be31ad9f670d456d7849d805a2f67c31ac5aada129f",
+    "bytes": 108150,
+    "url": "https://github.com/ARahim3/mlx-dspark/blob/d6042f38f0aa7dd3e03a2a406111d725056d45a3/README.md",
+    "revision": "d6042f38f0aa7dd3e03a2a406111d725056d45a3",
+    "representation": "raw source bytes"
+  },
+  {
+    "path": "sources/mlx-dspark/pyproject.toml",
+    "sha256": "9480b7397f49d0eccaefaf1a47ff0da6aea85270ea877eb32140d1632e531c4a",
+    "bytes": 5343,
+    "url": "https://github.com/ARahim3/mlx-dspark/blob/d6042f38f0aa7dd3e03a2a406111d725056d45a3/pyproject.toml",
+    "revision": "d6042f38f0aa7dd3e03a2a406111d725056d45a3",
+    "representation": "raw source bytes"
+  },
+  {
+    "path": "sources/mlx-dspark/src/mlx_dspark/config.py",
+    "sha256": "161e3be2a4b879df8c0ef23cd0c52fedbed9102966084240bcfb995dd902d66a",
+    "bytes": 31665,
+    "url": "https://github.com/ARahim3/mlx-dspark/blob/d6042f38f0aa7dd3e03a2a406111d725056d45a3/src/mlx_dspark/config.py",
+    "revision": "d6042f38f0aa7dd3e03a2a406111d725056d45a3",
+    "representation": "raw source bytes"
+  },
+  {
+    "path": "sources/mlx-dspark/src/mlx_dspark/generate.py",
+    "sha256": "5daf551b3fcc157d0fd9b3485a850fd7a837136ff4026fa0baee2f3f8077ecfd",
+    "bytes": 77921,
+    "url": "https://github.com/ARahim3/mlx-dspark/blob/d6042f38f0aa7dd3e03a2a406111d725056d45a3/src/mlx_dspark/generate.py",
+    "revision": "d6042f38f0aa7dd3e03a2a406111d725056d45a3",
+    "representation": "raw source bytes"
+  },
+  {
+    "path": "sources/mlx-dspark/src/mlx_dspark/load.py",
+    "sha256": "9cb4a59078bcbc7818116b6f4bd9b5bed52feb44abd094f2b51b16ec0f11ca54",
+    "bytes": 59266,
+    "url": "https://github.com/ARahim3/mlx-dspark/blob/d6042f38f0aa7dd3e03a2a406111d725056d45a3/src/mlx_dspark/load.py",
+    "revision": "d6042f38f0aa7dd3e03a2a406111d725056d45a3",
+    "representation": "raw source bytes"
+  },
+  {
+    "path": "sources/mlx-dspark/src/mlx_dspark/model.py",
+    "sha256": "adabf51b0d4c0afd4718e5aa1cc600da0652debfd625291cfa35df1e567b0fde",
+    "bytes": 32070,
+    "url": "https://github.com/ARahim3/mlx-dspark/blob/d6042f38f0aa7dd3e03a2a406111d725056d45a3/src/mlx_dspark/model.py",
+    "revision": "d6042f38f0aa7dd3e03a2a406111d725056d45a3",
+    "representation": "raw source bytes"
+  },
+  {
+    "path": "sources/mlx-dspark/src/mlx_dspark/target.py",
+    "sha256": "39c7d914862271b1e75b468f84beaee02c035485f960776449afb3dabcf3e93b",
+    "bytes": 41861,
+    "url": "https://github.com/ARahim3/mlx-dspark/blob/d6042f38f0aa7dd3e03a2a406111d725056d45a3/src/mlx_dspark/target.py",
+    "revision": "d6042f38f0aa7dd3e03a2a406111d725056d45a3",
+    "representation": "raw source bytes"
+  },
+  {
+    "path": "sources/mlx-dspark/tests/test_generate_helpers.py",
+    "sha256": "fdc1a5a9327db1886f2e4b45e1dd97105508540117c3fcb34b3ab9c9f8dab0cc",
+    "bytes": 14210,
+    "url": "https://github.com/ARahim3/mlx-dspark/blob/d6042f38f0aa7dd3e03a2a406111d725056d45a3/tests/test_generate_helpers.py",
+    "revision": "d6042f38f0aa7dd3e03a2a406111d725056d45a3",
+    "representation": "raw source bytes"
+  },
+  {
+    "path": "sources/mlx-dspark/tests/test_model.py",
+    "sha256": "62f32270d242b4ea49e6354a46b1264cfa97cec6c9bff9d31c32aeb07dfd5c72",
+    "bytes": 12016,
+    "url": "https://github.com/ARahim3/mlx-dspark/blob/d6042f38f0aa7dd3e03a2a406111d725056d45a3/tests/test_model.py",
+    "revision": "d6042f38f0aa7dd3e03a2a406111d725056d45a3",
+    "representation": "raw source bytes"
+  },
+  {
+    "path": "sources/mlx-lm/LICENSE",
+    "sha256": "ccfab7ccb2ea306f71531c8ca77bb55507606cd90768b1e32b8b52ab5b48cf01",
+    "bytes": 1066,
+    "url": "https://github.com/ml-explore/mlx-lm/blob/ed1fca4cef15a824c5f1702c80f70b4cffc8e4dd/LICENSE",
+    "revision": "ed1fca4cef15a824c5f1702c80f70b4cffc8e4dd",
+    "representation": "raw source bytes"
+  },
+  {
+    "path": "sources/official-draft/README.md",
+    "sha256": "136eca2280c1fb7d67c18fa0f4540999fcbc028d3ed0c347c94d8f157854e333",
+    "bytes": 4089,
+    "url": "https://huggingface.co/openbmb/MiniCPM5-2B-DSpark/blob/114a20fdbf53220712c7fbdd7dccddbf1dedebb4/README.md",
+    "revision": "114a20fdbf53220712c7fbdd7dccddbf1dedebb4",
+    "representation": "raw source bytes"
+  },
+  {
+    "path": "sources/official-draft/config.json",
+    "sha256": "bfbcab77ce2b466928deeb23109e7ff7738639c499d45f2c15941743b475d14b",
+    "bytes": 1414,
+    "url": "https://huggingface.co/openbmb/MiniCPM5-2B-DSpark/blob/114a20fdbf53220712c7fbdd7dccddbf1dedebb4/config.json",
+    "revision": "114a20fdbf53220712c7fbdd7dccddbf1dedebb4",
+    "representation": "raw source bytes"
+  },
+  {
+    "path": "sources/official-draft/model-api.json",
+    "sha256": "ffcd6ca73359ed342a48087670ca50aa0ada57418cb237891b79a8586a249040",
+    "bytes": 2549,
+    "url": "https://huggingface.co/api/models/openbmb/MiniCPM5-2B-DSpark/revision/114a20fdbf53220712c7fbdd7dccddbf1dedebb4?blobs=true",
+    "revision": "114a20fdbf53220712c7fbdd7dccddbf1dedebb4",
+    "representation": "raw source bytes"
+  },
+  {
+    "path": "sources/official-draft/safetensors-header.json",
+    "sha256": "573a49fca722a2f0e62f9b18e76f5107fa41cfc444d293273fd0fcae340f30dc",
+    "bytes": 10270,
+    "url": "https://huggingface.co/openbmb/MiniCPM5-2B-DSpark/resolve/114a20fdbf53220712c7fbdd7dccddbf1dedebb4/model.safetensors",
+    "revision": "114a20fdbf53220712c7fbdd7dccddbf1dedebb4",
+    "representation": "JSON header parsed from HTTP206 Range bytes=0-65535; no full weights download"
+  },
+  {
+    "path": "sources/sglang/LICENSE",
+    "sha256": "1495e1e757ef4d0925a2350563cf5754bb23c51701a8ec4fb3c5cdcbedae6747",
+    "bytes": 11346,
+    "url": "https://github.com/sgl-project/sglang/blob/b524de2de6890b5d343f17d7c6f5b1cc6b5e35c4/LICENSE",
+    "revision": "b524de2de6890b5d343f17d7c6f5b1cc6b5e35c4",
+    "representation": "raw source bytes"
+  }
+]
