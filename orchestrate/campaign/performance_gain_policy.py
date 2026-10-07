@@ -36,6 +36,8 @@ def confirmation(repo, task):
     if (receipt["selected_gate"] != module or capability(module).source_gain_protocol != pins.PROTOCOL_ID):
         raise ValueError("performance receipt lacks exact registered source authority")
     mode = selection(contract)
+    from . import performance_calibration as calibration
+    calibration_proof = calibration.confirm(repo, task, contract, mode)
     entries = [json.loads(line[len("MEASUREMENT_JSON "):]) for line in (receipt_path.parent/"stdout.log").read_text().splitlines()
                if line.startswith("MEASUREMENT_JSON ")]
     scoped = [r for r in entries if r.get("trusted_gate_sha256") == sha256_file(gate.__file__)]
@@ -66,6 +68,7 @@ def confirmation(repo, task):
                     "mode": "gain", "protocol_id": pins.PROTOCOL_ID, "reference_sha256": pins.REFERENCE_SHA256,
                     "original_sha256": pins.ORIGINAL_SHA256, "original_worker_sha256": pins.ORIGINAL_WORKER_SHA256,
                     "benchmark_sha256": sha256_file(bench.__file__), "dspark_default_on": False,
+                    "producer_bindings": bench.producers(),
                     "default_on_admission": False, "source_default_active": mode == "off"}
         if any(draw.get(k) != value for k, value in expected.items()):
             raise ValueError(label+" performance producer/corpus/source/protocol mismatch")
@@ -83,6 +86,7 @@ def confirmation(repo, task):
         computed[label] = result
     computed["reviews"] = reviews.complete_reviews(repo, task, evidence["sha256"], worker, independent,
                                                    review_path, raw_path, slug, originals)
+    computed["reviews"]["performance_calibration"] = calibration_proof
     return computed
 
 

@@ -44,6 +44,7 @@ def fixture(ratio=.999, selection="off", aa=False, single=False):
                      "model_preparation_ms":20.,"preparation_peak_memory_bytes":1000,"peak_memory_bytes":800,
                      "lifecycle_peak_memory_bytes":1000,"summary":bench.summarize(rows[16:]),
                      "environment":copy.deepcopy(ENV),"environment_sha256":canonical_hash(ENV),
+                     "producer_bindings":bench.producers(),
                      "swap_before":{"raw":"Swapins: 0.\nSwapouts: 0.","counters":{"Swapins":0,"Swapouts":0}},
                      "swap_after":{"raw":"Swapins: 0.\nSwapouts: 0.","counters":{"Swapins":0,"Swapouts":0}}})
     return arms

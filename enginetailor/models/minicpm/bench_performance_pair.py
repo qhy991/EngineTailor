@@ -9,6 +9,7 @@ interval rule, and never admits source.
 from __future__ import annotations
 
 import argparse
+from datetime import datetime, timezone
 import importlib.metadata
 import json
 import math
@@ -38,6 +39,19 @@ from scripts.measure_minicpm_pairs import geometric, positive
 ARM_PREFIX = "PERFORMANCE_ARM_JSON "
 DRAW_PREFIX = "PERFORMANCE_SOURCE_MEASUREMENT_JSON "
 LIMIT = existing.LIMIT
+
+
+def producers():
+    paths = ("enginetailor/models/minicpm/bench_performance_pair.py",
+             "enginetailor/models/minicpm/performance_contract.py",
+             "enginetailor/models/minicpm/bench_dspark_pair.py",
+             "enginetailor/models/minicpm/bench_dspark.py",
+             "scripts/measure_minicpm_balanced.py", "scripts/measure_minicpm_pairs.py")
+    return {path: sha256_file(CONTROL_ROOT/path) for path in paths}
+
+
+def utc_from_ns(value):
+    return datetime.fromtimestamp(value/1e9, timezone.utc).isoformat().replace("+00:00", "Z")
 
 
 def visible_tokens(row):
@@ -135,6 +149,7 @@ def run_off_arm(snapshot, draft_snapshot, root, expected, repeat, role):
 
 
 def run_arm(snapshot, draft_snapshot, root, expected, quartet, position, role, occurrence, selection):
+    producer_bindings = producers()
     before = vm_snapshot()  # before any model preparation
     # Environment sampling imports MLX but creates no model outside this arm.
     import mlx.core as mx
@@ -149,8 +164,11 @@ def run_arm(snapshot, draft_snapshot, root, expected, quartet, position, role, o
     # accidentally retain the historical EOS-inclusive TPOT convention.
     arm["summary"] = summarize(arm["rows"][16:])
     after = vm_snapshot()  # existing arm closes the model before this sample
+    if producers() != producer_bindings:
+        raise ValueError("trusted source-arm producer changed during collection")
     arm.update(quartet=quartet, position=position, occurrence=occurrence,
                protocol_id=pins.PROTOCOL_ID, environment=env, environment_sha256=canonical_hash(env),
+               producer_bindings=producer_bindings,
                swap_before=before, swap_after=after,
                latency_scope="native complete answer including tokenizer decode; not HTTP",
                ttft_scope="internal first generated token; not client arrival",
@@ -180,6 +198,8 @@ def validate_arms(arms, base, candidate, cases, selection, *, expected_identity=
             raise ValueError("source quartet runtime bytes mismatch")
         if arm.get("environment_sha256") != canonical_hash(arm["environment"]):
             raise ValueError("source arm environment hash mismatch")
+        if arm.get("producer_bindings") != producers():
+            raise ValueError("source arm trusted producer binding mismatch")
         if env is not None and arm["environment"] != env:
             raise ValueError("source quartet environment changed")
         env = arm["environment"]
@@ -281,6 +301,8 @@ def decide(arms, base, candidate, cases, selection, *, mode="gain", **bindings):
 
 
 def run_study(snapshot, draft_snapshot, root, selection, *, calibrate=False, arm_executor=None):
+    started_ns = time.time_ns()
+    producer_bindings = producers()
     deadline = min(time.monotonic()+3600, float(os.environ.get("ENGINETAILOR_ACCEPTANCE_DEADLINE_MONOTONIC", "inf")))
     pins.require_frozen()
     if selection not in {"off", "on"}:
@@ -326,9 +348,15 @@ def run_study(snapshot, draft_snapshot, root, selection, *, calibrate=False, arm
             raise ValueError("immutable base source changed during forty arms")
     if clean_commit(root) != candidate or existing.runtime_bindings(root) != candidate_bindings:
         raise ValueError("candidate source changed during forty arms")
+    if producers() != producer_bindings:
+        raise ValueError("trusted producer changed during forty arms")
     result.update(benchmark_sha256=sha256_file(__file__), reference_sha256=pins.REFERENCE_SHA256,
                   original_sha256=pins.ORIGINAL_SHA256, original_worker_sha256=pins.ORIGINAL_WORKER_SHA256,
-                  base_runtime_bindings=base_bindings, candidate_runtime_bindings=candidate_bindings)
+                  base_runtime_bindings=base_bindings, candidate_runtime_bindings=candidate_bindings,
+                  status="completed", producer_bindings=producer_bindings, started_unix_ns=started_ns,
+                  started_utc=utc_from_ns(started_ns))
+    result["finished_unix_ns"] = time.time_ns()
+    result["finished_utc"] = utc_from_ns(result["finished_unix_ns"])
     print(DRAW_PREFIX + json.dumps(result, ensure_ascii=False), flush=True)
     return result
 
@@ -340,6 +368,7 @@ def main():
     parser.add_argument("--snapshot", default=os.environ.get("ENGINETAILOR_MODEL_DIR"))
     parser.add_argument("--draft-snapshot", default=os.environ.get("ENGINETAILOR_DSPARK_DRAFT_DIR"))
     parser.add_argument("--calibrate", action="store_true")
+    parser.add_argument("--output", type=Path, help="immutable complete JSON receipt; required for calibration")
     parser.add_argument("--arm", action="store_true")
     parser.add_argument("--expected-commit")
     parser.add_argument("--quartet", type=int, choices=range(10))
@@ -349,6 +378,10 @@ def main():
     args = parser.parse_args()
     if not args.snapshot or not args.draft_snapshot:
         parser.error("pinned target and official BF16 draft required")
+    if args.calibrate and args.output is None:
+        parser.error("calibration requires a fresh --output JSON receipt and preserved full stdout log")
+    if args.output is not None and args.output.exists():
+        parser.error("output evidence is immutable; choose a fresh path")
     if args.arm:
         if not args.expected_commit or None in (args.quartet, args.position, args.occurrence) or not args.role or args.calibrate:
             parser.error("internal arm needs exact complete source/quartet identity")
@@ -357,6 +390,11 @@ def main():
     else:
         result = run_study(args.snapshot, args.draft_snapshot, args.runtime_worktree,
                            args.selection, calibrate=args.calibrate)
+        if args.output is not None:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            with args.output.open("x") as stream:
+                json.dump(result, stream, ensure_ascii=False, indent=2)
+                stream.write("\n")
         raise SystemExit(0 if result["calibration_passed" if args.calibrate else "incremental_gain_passed"] else 1)
 
 

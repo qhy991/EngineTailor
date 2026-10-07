@@ -16,6 +16,7 @@ import hashlib
 import os
 import re
 import subprocess
+import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
@@ -439,6 +440,7 @@ def validate_task_contract(st, task_path: Path) -> dict[str, Any]:
     fm["_change_class"] = str(policy.get("change_class", ""))
     fm["_integration_policy"] = str(policy.get("integration_policy", ""))
     fm["_source_change_paths"] = list(policy.get("source_change_paths", []))
+    fm["_performance_calibration"] = compiled["acceptance"].get("performance_calibration")
     if "worker_wall_minutes" in policy:
         fm["_worker_wall_minutes"] = policy["worker_wall_minutes"]
     try:
@@ -452,6 +454,11 @@ def validate_semantic_dispatch_environment(front_matter, environ=None):
     """Reject an unusable DSpark support verifier before reserving work or a lease."""
     module = front_matter.get("gate_module")
     if module in {"enginetailor.models.minicpm.gate_performance_gain", "enginetailor.models.minicpm.gate_performance_final"}:
+        if module.endswith("gate_performance_final") and (
+                front_matter.get("_change_class", front_matter.get("change_class")) != "measurement"
+                or front_matter.get("_integration_policy", front_matter.get("integration_policy")) != "archive_only"
+                or front_matter.get("_source_change_paths", front_matter.get("source_change_paths", ""))):
+            raise RuntimeError("qualification-only final dispatch requires measurement/archive_only with no source changes")
         env = os.environ if environ is None else environ
         import shlex
         argv = shlex.split(front_matter.get("gate_command", ""))
@@ -541,6 +548,17 @@ def _prepare_dispatch_plan(
         )
         if dispatch_base is None:
             raise RuntimeError(f"cannot pin dispatch base: {base_error}")
+
+    performance_calibration = None
+    if task_front_matter.get("gate_module") == "enginetailor.models.minicpm.gate_performance_gain":
+        from . import performance_calibration as calibration
+        import shlex
+        selection = calibration.selection(shlex.split(task_front_matter["gate_command"]))
+        performance_calibration = calibration.validate(REPO,
+            task_front_matter.get("_performance_calibration"), dispatch_base, selection)
+        # This controller timestamp is captured before allocator/worktree
+        # reservation and later checked alongside immutable TASK material.
+        performance_calibration["reservation_not_before_unix_ns"] = time.time_ns()
 
     _require_vendor_closure(name, slug)
     accelerator_count = int(task_front_matter.get("_accelerator_count", 1))
@@ -676,6 +694,7 @@ def _prepare_dispatch_plan(
         "base_commit": dispatch_base,
         "verify_env": verify_env,
         "task_record": {
+            **({"performance_calibration": performance_calibration} if performance_calibration is not None else {}),
             **({"worker_budget": worker_budget} if worker_budget is not None else {}),
             "worker": worker,
             "model": model,

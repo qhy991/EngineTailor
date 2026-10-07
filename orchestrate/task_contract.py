@@ -574,6 +574,19 @@ def compile_task_contract(
         strict_v1=version >= 1,
         warnings=warnings,
     )
+    if gate_capability.qualification_only and (change_class != "measurement"
+            or integration_policy != "archive_only" or source_change_paths):
+        raise TaskContractError("qualification-only gate requires measurement/archive_only and no source changes")
+    performance_calibration = None
+    if gate_capability.source_gain_protocol is not None:
+        calibration_path = front_matter.get("performance_calibration_path", "").strip()
+        calibration_sha = front_matter.get("performance_calibration_sha256", "").strip()
+        relative = Path(calibration_path)
+        if (not calibration_path or relative.is_absolute() or str(relative) != calibration_path
+                or ".." in relative.parts or not calibration_path.startswith("campaigns/")
+                or not re.fullmatch(r"[0-9a-f]{64}", calibration_sha)):
+            raise TaskContractError("source quartet gate requires exact relative performance_calibration_path and sha256")
+        performance_calibration = {"path": calibration_path, "sha256": calibration_sha}
 
     model = front_matter.get("model", "").strip() or _markdown_field(text, "Model")
     hardware = front_matter.get("hardware", "").strip() or _markdown_field(text, "Hardware")
@@ -944,6 +957,8 @@ def compile_task_contract(
         "argv": gate_command_argv or canonical_gate_argv,
         "canonical_argv": canonical_gate_argv,
     }
+    if performance_calibration is not None:
+        acceptance_contract["performance_calibration"] = performance_calibration
     if gate_capability.precision_policy == "same_quant":
         acceptance_contract["precision_policy"] = "same_quant"
 

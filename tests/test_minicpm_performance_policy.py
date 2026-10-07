@@ -31,6 +31,7 @@ def setup(tmp_path,monkeypatch,ratio=.999999):
     pair=bench.decide(arms,BASE,CANDIDATE,CASES,"off",expected_identity=IDENTITY,expected_bindings=BINDINGS)
     pair.update(reference_sha256=pins.REFERENCE_SHA256,original_sha256=pins.ORIGINAL_SHA256,
                 original_worker_sha256=pins.ORIGINAL_WORKER_SHA256,benchmark_sha256=sha(Path(bench.__file__)),
+                producer_bindings=bench.producers(),
                 base_runtime_bindings=BINDINGS["base"],candidate_runtime_bindings=BINDINGS["candidate"])
     primary=copy.deepcopy(pair)
     contract=tmp_path/"contract.json"
@@ -51,6 +52,8 @@ def setup(tmp_path,monkeypatch,ratio=.999999):
               "quality":{"control_passed":True},"source_pair":None,"dspark_default_on":False,"default_on_admission":False,"source_default_active":True}]
     monkeypatch.setattr(policy.commit_pin,"validate_task_material",lambda _: (True,""))
     monkeypatch.setattr(policy.verification_evidence,"validate_record",lambda *_:None)
+    from orchestrate.campaign import performance_calibration
+    monkeypatch.setattr(performance_calibration,"confirm",lambda *_:{"fixture":"separately tested full calibration"})
     monkeypatch.setattr(merge,"REPO",tmp_path)
     subprocess.run(["git","init","-b","main",str(tmp_path)],check=True,capture_output=True)
     subprocess.run(["git","-C",str(tmp_path),"config","user.email","fixture@example.invalid"],check=True)
@@ -181,3 +184,12 @@ def test_dispatch_selector_mismatch_refuses_before_any_corpus_or_worker(monkeypa
          "ENGINETAILOR_SEMANTIC_CANDIDATE_VARIANT":"dspark-on"}
     with pytest.raises(RuntimeError,match="dspark-off"):dispatch.validate_semantic_dispatch_environment(fm,env)
     assert not called
+
+
+def test_source_policy_refuses_complete_dual_draws_without_controller_calibration_proof(tmp_path,monkeypatch):
+    from orchestrate.campaign import performance_calibration
+    real_confirm=performance_calibration.confirm
+    task,summary,_,_=setup(tmp_path,monkeypatch)
+    monkeypatch.setattr(performance_calibration,"confirm",real_confirm)
+    result=merge.decide_for_task(summary,True,task)
+    assert result["action"]=="archive" and "calibration proof" in result["reason"]
