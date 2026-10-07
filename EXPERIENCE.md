@@ -48,3 +48,5 @@ Consult [recipes](recipes/INDEX.md) before proposing a repeated mechanism.
 - 2026-10-07T13:38:28Z campaign-merge **asr-m2-path-profile** [STOP] gate=PASS equal_language_geomean_fixed_trajectory_request_latency_ms 1132.128775590864->1226.78217117831 — Sixty stock rows and two complete diagnostic suite passes collected on immutable dispatch HEAD; smoke, numerical gate, corrupt control and six frozen-original r
 
 - 2026-10-07T14:37:21Z campaign-merge **asr-m2-aa-case-balanced** [STOP] gate=PASS equal_language_geomean_fixed_trajectory_request_latency_ms 1989.2928213703017->1986.663149108219 — Forty same-source arms and all 480 warmup/measured rows retained; calibration FAIL, numerical/control/semantic/smoke PASS, zero source candidates and unchanged 
+
+- 2026-10-07T15:36:07Z campaign-merge **asr-m2-aa-shared-engine** [STOP] gate=PASS equal_language_geomean_fixed_trajectory_request_latency_ms 1659.2466223069293->1721.159596472402 — Forty arms and 480 rows retained with one Engine; calibration FAIL, gate/control/semantic/smoke PASS, zero source candidates and unchanged dispatch HEAD.
