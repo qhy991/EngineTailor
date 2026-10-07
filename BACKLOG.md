@@ -1,5 +1,16 @@
 # EngineTailor measured backlog
 
+2026-10-07 — **minicpm-perf-own-quality-calibration — ELIGIBLE** for OPEN
+minicpm5-m4-agent-v1/correctness_baseline/floor0.2. Verified seed archive retains
+own118c originals/new0af8 MPS oracle and same-source OFF1611.4372/ON1112.1106ms;
+these are selection costs, not a gain. Reviewed main d51e7c4b now supports own
+numerical/control authority and fixed40-arm ON A/A. One90min read-only task,
+zero source candidates, canonical32 mode pairs and all1280 occurrences reviewed;
+strict resource/noise/pin/provenance guards. A real passing main-committed A/A
+is a precondition for later source choice/reservation. No runtime headroom or
+common-family closure claimed. Evidence: campaign PLAN.md, BASELINE-BINDING-REVIEW.md,
+measurement-review/ROOT-INTEGRATION-REVIEW-20261007.md; runs/minicpm-perf-seed-preparation/RESULT.md.
+
 2026-10-07 — **minicpm-perf-seed-preparation — ELIGIBLE** for OPEN
 minicpm5-m4-agent-v1/correctness_baseline/floor0.2 in the new12h performance
 campaign. Read-only preparation of own OFF originals, independent MPS oracle,
