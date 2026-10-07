@@ -1,5 +1,21 @@
 # EngineTailor measured backlog
 
+2026-10-07T02:11:27Z — **minicpm-dspark-tap-residual-reuse — ELIGIBLE**
+for OPEN minicpm5-m4-agent-v1/path_bringup/floor1.5, qualified a84 unchanged.
+New next-layer residual reuse removes five redundant tap-only packed producers
+without adding arithmetic/kernel; old norm-padding explicitly kept taps unchanged.
+Accepted source exposes37.489169percent prefill/16.157723draft/46.296119verify
+inclusive wall, not removable ceilings. First10min actual full consumer/lowering/
+all86-array and lifetime screen before one source version; no source count gain
+claim. One60min worker fits original03:20:37Z cutoff, complete fixed paired
+draws/full960+320 reviews and all numerical/state/control/resource guards remain.
+Measured44.283min complete source collection plus31.798min public joint640
+supports one narrow attempt and a conditional complete final schedule; if actual
+costs do not fit, retain old qualifieddf20140e. No new epoch or clock reset.
+Evidence: campaigns/minicpm5-m4-dspark-24h/OWNER-REMAINING-PERFORMANCE-ADVICE-20261007.md,
+OWNER-REMAINING-WINDOW-PERFORMANCE-20261007.md, BATCHED-M1-FRESH-PHASE-COLLECTION-ACCOUNTING-20261006.json
+under that campaign's measurement-review, and task minicpm-dspark-tap-residual-reuse.
+
 2026-10-06T22:48:14Z — **minicpm-dspark-final-qualification — ELIGIBLE**
 for OPEN minicpm5-m4-agent-v1/path_bringup/floor1.8. This is mandatory read-only
 qualification of exact admitted a84f8e94, not a source-gain experiment. Activation
