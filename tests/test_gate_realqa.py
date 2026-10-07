@@ -78,8 +78,8 @@ def test_quality_memory_peak_survives_diagnostic_reset(capsys):
 def test_quality_resource_rejection_retains_observations(failure, capsys):
     before, after = {"swapins": 10, "swapouts": 20}, {"swapins": 10, "swapouts": 20}
     peaks = {"preparation": 1000, "quality": 2000, "post_diagnostic": 100}
-    if failure == "swapin": after["swapins"] += 1
-    elif failure == "swapout": after["swapouts"] += 1
+    if failure == "swapin": after["swapins"] -= 1
+    elif failure == "swapout": after["swapouts"] -= 1
     elif failure == "initial_peak": peaks["preparation"] = bench.LIMIT + 1
     elif failure == "invalid_peak": peaks["quality"] = True
     elif failure == "invalid_counter": after["swapins"] = True
@@ -128,7 +128,7 @@ def test_incomplete_or_tampered_evidence_fails_closed(mutation):
     elif mutation == "env": arm["environment"]["packages"]["mlx"] = "0.31.1"
     elif mutation == "hardware": arm["environment"]["mlx_device"]["memory_size"] = 0
     elif mutation == "memory": arm["peak_memory_bytes"] = bench.LIMIT + 1
-    elif mutation == "swap": arm["swap_after"]["swapouts"] = 1
+    elif mutation == "swap": arm["swap_before"]["swapouts"] = 1
     elif mutation == "payload": row["raw_text"] += "unreviewed"
     elif mutation == "nan": row["e2e_ms"] = float("nan")
     elif mutation == "arrival": row["token_arrivals_ms"] = [70., 20., 80.]
@@ -138,6 +138,32 @@ def test_incomplete_or_tampered_evidence_fails_closed(mutation):
     elif mutation == "cache": row["cached_tokens"] = 1
     elif mutation == "native_stop": arm["native_diagnostic"][0]["finish_reason"] = "length"
     with pytest.raises(ValueError):
+        decide(arms)
+
+
+def test_increasing_host_swap_is_retained_telemetry(capsys):
+    before, after = {"swapins": 10, "swapouts": 20}, {"swapins": 74, "swapouts": 22}
+    assert gate.quality_resources(BASE, before, after, {"quality": 2000}, []) == 2000
+    assert json.loads(capsys.readouterr().out.removeprefix("REALQA_RESOURCE_JSON "))["swap_after"] == after
+    arms = fixture()
+    arms[0].update(swap_before=before, swap_after=after)
+    assert decide(arms)["gain_passed"]
+
+
+@pytest.mark.parametrize("counter", [None, True, -1, 0.5, "2"])
+def test_invalid_host_swap_does_not_become_telemetry(counter):
+    arms = fixture()
+    arms[0]["swap_after"]["swapins"] = counter
+    with pytest.raises(ValueError, match="swap counters"):
+        decide(arms)
+
+
+def test_previous_zero_swap_protocol_cannot_be_reused():
+    old = {k: v for k, v in bench.PROTOCOL.items() if k != "resource_policy"}
+    old["schema"] = "enginetailor.realqa_pair.v1"
+    arms = fixture()
+    arms[0]["protocol_sha256"] = bench.canonical_hash(old)
+    with pytest.raises(ValueError, match="protocol binding"):
         decide(arms)
 
 

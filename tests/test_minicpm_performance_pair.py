@@ -192,7 +192,7 @@ def test_malformed_or_incomplete_quartets_fail_closed(mutation):
     elif mutation=="summary":a["summary"]["samples"]=1
     elif mutation=="memory":a["peak_memory_bytes"]=bench.LIMIT+1
     elif mutation=="cold_memory":a["lifecycle_peak_memory_bytes"]=800
-    elif mutation=="swap":a["swap_after"]["counters"]["Swapouts"]=1
+    elif mutation=="swap":a["swap_before"]["counters"]["Swapouts"]=1
     elif mutation=="environment":a["environment"]["versions"]["mlx"]="other"
     elif mutation=="nan":r["latency_ms"]=math.nan
     elif mutation=="ttft":r["ttft_ms"]=2.
@@ -203,6 +203,29 @@ def test_malformed_or_incomplete_quartets_fail_closed(mutation):
         r["output_sha256"]=canonical_hash({k:r[k] for k in ("token_ids","raw_text","finish_reason")})
     elif mutation=="off_draft":r["stats"].update(proposal_calls=1,proposed_tokens=7)
     with pytest.raises(ValueError):decide(arms)
+
+
+def test_increasing_host_swap_keeps_all_arms_and_gain_checks():
+    arms = fixture()
+    arms[0]["swap_after"]["counters"].update(Swapins=64, Swapouts=2)
+    result = decide(arms)
+    assert result["incremental_gain_passed"] and len(result["arms"]) == 40
+    assert result["arms"][0]["swap_after"]["counters"]["Swapins"] == 64
+
+
+@pytest.mark.parametrize("counter", [None, True, -1, 0.5, "2"])
+def test_invalid_host_swap_counters_still_reject(counter):
+    arms = fixture()
+    arms[0]["swap_after"]["counters"]["Swapins"] = counter
+    with pytest.raises(ValueError, match="swap counters"):
+        decide(arms)
+
+
+def test_old_zero_swap_protocol_arms_cannot_be_reused():
+    arms = fixture()
+    arms[0]["protocol_id"] = "minicpm-performance-source-quartets-v1"
+    with pytest.raises(ValueError):
+        decide(arms)
 
 
 def test_unchanged_on_generator_accounting_and_same40_arm_protocol():

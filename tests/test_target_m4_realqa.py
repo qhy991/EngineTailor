@@ -312,12 +312,32 @@ class ReceiptTests(unittest.TestCase):
             lambda a: a["rows"][16].update(ttft_ms=float("inf")),
             lambda a: a["rows"][16].update(cached_tokens=False),
             lambda a: a["rows"][16].update(token_ids=[10, 2, 10]),
-            lambda a: a["swap_after"].update(swapouts=1),
+            lambda a: a["swap_before"].update(swapouts=1),
             lambda a: a.update(preparation_peak_memory_bytes=public.LIMIT+1)]
         for modifier in modifiers:
             with self.subTest(modifier=modifier):
                 item = make_arm(0); modifier(item)
                 with self.assertRaises((ValueError, KeyError)): public.validate_arm(item, 0, data, binding)
+
+    def test_swap_activity_is_telemetry_but_invalid_counters_reject(self):
+        data, binding, make_arm = proof_fixture()
+        item = make_arm(0)
+        item["swap_after"].update(swapins=64, swapouts=2)
+        public.validate_arm(item, 0, data, binding)
+        for value in (None, True, -1, 0.5, "2"):
+            with self.subTest(value=value):
+                item["swap_after"]["swapins"] = value
+                with self.assertRaises(ValueError): public.validate_arm(item, 0, data, binding)
+
+    def test_finish_job_retains_increasing_swap_with_source_checks(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "target-spec.json").write_text("{}")
+            source = {key: key for key in ("manifest_sha256", "source_commit", "delivery_source_commit", "inventory_sha256", "snapshot_sha256")}
+            after = {"swapins": 64, "swapouts": 2}
+            with patch.object(public, "swap_state", return_value=after), patch.object(public, "verify_source", return_value={k:v for k,v in source.items() if k != "snapshot_sha256"}), patch.object(public, "snapshot", return_value=SimpleNamespace(manifest_sha256=source["snapshot_sha256"])):
+                self.assertEqual(public.finish_job(root, source, {"swapins": 0, "swapouts": 0}), after)
+                with self.assertRaises(ValueError): public.finish_job(root, source, {"swapins": 65, "swapouts": 0})
 
     def test_summary_rejects_missing_arm_or_changed_tpot_availability(self):
         data, binding, make_arm = proof_fixture(); arms = [make_arm(i) for i in range(40)]

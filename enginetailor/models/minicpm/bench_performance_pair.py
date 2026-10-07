@@ -240,9 +240,9 @@ def validate_arms(arms, base, candidate, cases, selection, *, expected_identity=
         if type(arm["model_preparation_ms"]) not in (int, float) or not math.isfinite(arm["model_preparation_ms"]) or arm["model_preparation_ms"] < 0:
             raise ValueError("source arm preparation time invalid")
         for counter in ("Swapins", "Swapouts"):
-            values = [arm[k]["counters"][counter] for k in ("swap_before", "swap_after")]
-            if any(type(v) is not int or v < 0 for v in values) or values[0] != values[1]:
-                raise ValueError("source lifecycle observed swapping or invalid swap counters")
+            values = [arm.get(k, {}).get("counters", {}).get(counter) for k in ("swap_before", "swap_after")]
+            if any(type(v) is not int or v < 0 for v in values) or values[1] < values[0]:
+                raise ValueError("source lifecycle lacks valid nondecreasing host swap counters")
         if len(arm["rows"]) != 32:
             raise ValueError("source arm lacks full16 warmup and full16 measured answers")
         for i, row in enumerate(arm["rows"]):

@@ -41,7 +41,7 @@ class GateCapability:
         if type(self.qualification_only) is not bool or (self.qualification_only and (
                 not self.trusted_entry or self.incremental_source_gain or self.source_gain_protocol is not None)):
             raise ValueError("qualification-only authority cannot admit source gains")
-        if self.source_gain_protocol is not None and (self.source_gain_protocol != "minicpm-performance-source-quartets-v1"
+        if self.source_gain_protocol is not None and (self.source_gain_protocol != "minicpm-performance-source-quartets-v2"
                 or not self.trusted_entry or self.semantic_module is None or self.incremental_source_gain):
             raise ValueError("source gain protocol needs a separate registered trusted/semantic authority")
         if not self.required_flags <= self.allowed_flags:
@@ -102,7 +102,7 @@ GATES = {
         required_flags=frozenset({"--selection"}), max_shape_positionals=0,
         smoke_module="enginetailor.models.minicpm.smoke", trusted_entry=True,
         semantic_module="enginetailor.models.minicpm.gate_semantic_performance",
-        source_gain_protocol="minicpm-performance-source-quartets-v1",
+        source_gain_protocol="minicpm-performance-source-quartets-v2",
     ),
     "enginetailor.models.minicpm.gate_performance_final": GateCapability(
         precisions=frozenset({"bf16"}), allowed_flags=frozenset(), max_shape_positionals=0,

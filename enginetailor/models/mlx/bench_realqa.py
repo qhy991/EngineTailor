@@ -42,7 +42,8 @@ LIMIT = 17179869184
 ARM_PREFIX = "REALQA_ARM_JSON "
 ROW_PREFIX = "REALQA_ROW_JSON "
 PROTOCOL = {
-    "schema": "enginetailor.realqa_pair.v1", "quartets": list(QUARTETS),
+    "schema": "enginetailor.realqa_pair.v2", "quartets": list(QUARTETS),
+    "resource_policy": "host-swap-telemetry-v1; valid nonnegative nondecreasing counters; allocator peak<=16GiB",
     "arm": "fresh process; complete ordered16 warmup then measured16; native16 diagnostic afterward",
     "primary": "HTTP client request start through terminal SSE/[DONE]/response closure",
     "ttft_tpot": "complete-event client arrival before JSON parsing; terminal EOS excluded",
@@ -694,8 +695,10 @@ def validate_arms(arms, base, candidate, inputs, bindings, identity):
         for key in ("preparation_peak_memory_bytes", "peak_memory_bytes"):
             if type(arm[key]) is not int or not 0 <= arm[key] <= LIMIT:
                 raise ValueError("arm exceeds16GiB or lacks lifecycle memory evidence")
-        if any(arm["swap_after"][k] != arm["swap_before"][k] for k in ("swapins", "swapouts")):
-            raise ValueError("system swapped during measured arm")
+        for key in ("swapins", "swapouts"):
+            before, after = (arm.get(side, {}).get(key) for side in ("swap_before", "swap_after"))
+            if type(before) is not int or before < 0 or type(after) is not int or after < before:
+                raise ValueError("measured arm lacks valid nondecreasing host swap counters")
         if len(arm["rows"]) != 32 or len(arm["native_diagnostic"]) != 16:
             raise ValueError("arm lacks complete warmup/measured/native suites")
         for row_index, row in enumerate(arm["rows"]):

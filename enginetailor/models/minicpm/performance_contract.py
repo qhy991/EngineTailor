@@ -21,7 +21,9 @@ ORIGINAL_REQUEST_SHA256 = "75c622275c6126bdfa5d5024019e5d480ee27b64234da274facb6
 REFERENCE_RECEIPT_SHA256 = "090ce8195f0c3740c98e18c4c01aa3a351e9694b9278d3414db742185c218c2e"
 SUITE_SHA256 = "9d7c0174608a8f4263beedf2ed842e12149c8e9fe8840331d5b850aa2e2d6842"
 SNAPSHOT_SHA256 = "c3f8e36ff8c072b78f25e90cd501963c46f0effd667c7a0d8eb493b5c94ead4b"
-PROTOCOL_ID = "minicpm-performance-source-quartets-v1"
+# v2 changes only host swap from a zero-delta veto to required telemetry.
+# Old arms/receipts must not be reinterpreted under this prospective policy.
+PROTOCOL_ID = "minicpm-performance-source-quartets-v2"
 
 
 def require_frozen():

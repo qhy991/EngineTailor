@@ -192,6 +192,8 @@ def public_realqa_review(reference, folder, proof, candidate, *, spec, target_co
             or inputs != frozen_inputs or request.get("inputs") != inputs
             or _realqa_hash(inputs) != opt["inputs_sha256"]
             or _realqa_hash(request.get("protocol")) != opt["protocol_sha256"]
+            or request.get("protocol", {}).get("schema") != "enginetailor.public_realqa_protocol.v2"
+            or request.get("protocol", {}).get("resource_policy") != "host-swap-telemetry-v1; valid nonnegative nondecreasing counters; allocator peak<=16GiB"
             or request.get("generation") != spec["delivery"]["generation"]
             or inputs.get("generation") != request["generation"]
             or candidate.get("generation") != request["generation"]
@@ -233,8 +235,8 @@ def public_realqa_review(reference, folder, proof, candidate, *, spec, target_co
                 raise PublishError("public realQA lacks bounded lifecycle memory evidence")
         for key in ("swapins", "swapouts"):
             before, after = value.get("swap_before", {}).get(key), value.get("swap_after", {}).get(key)
-            if type(before) is not int or before < 0 or type(after) is not int or after != before:
-                raise PublishError("public realQA lacks unchanged system swap evidence")
+            if type(before) is not int or before < 0 or type(after) is not int or after < before:
+                raise PublishError("public realQA lacks valid nondecreasing host swap counters")
 
     def check_answer(row, case, answer):
         tokens, prompt = row.get("token_ids"), row.get("prompt_token_ids")

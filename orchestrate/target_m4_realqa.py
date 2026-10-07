@@ -34,7 +34,8 @@ VOCAB = 151936
 METRIC = "equal_category_geomean_complete_answer_e2e_ms"
 QUARTETS = tuple("ABBA" if i % 2 == 0 else "BAAB" for i in range(10))
 PROTOCOL = {
-    "schema": "enginetailor.public_realqa_protocol.v1",
+    "schema": "enginetailor.public_realqa_protocol.v2",
+    "resource_policy": "host-swap-telemetry-v1; valid nonnegative nondecreasing counters; allocator peak<=16GiB",
     "quartets": list(QUARTETS), "source_pair": "same immutable public manifest for A and B",
     "arms": 40, "cases": 16,
     "arm": "fresh child process/model; ordered16 HTTP warmup then ordered16 HTTP measured then ordered16 native diagnostic",
@@ -436,8 +437,7 @@ def memory(runner):
 
 def finish_job(root, source, before_swap):
     after = swap_state()
-    if any(after[k] != before_swap[k] for k in ("swapins", "swapouts")):
-        raise ValueError("system swapped during public model job")
+    validate_swap_counters(before_swap, after)
     if verify_source(root) != {k: source[k] for k in ("manifest_sha256", "source_commit", "delivery_source_commit", "inventory_sha256")}:
         raise ValueError("public source manifest changed during job")
     spec = json.loads((Path(root) / "target-spec.json").read_text())
@@ -479,7 +479,7 @@ def quality(root, snap, binding, *, corrupt=False):
     before = swap_state()
     record = {**binding, "schema": "enginetailor.public_realqa_quality_observations.v1",
         "action": "control" if corrupt else "gate", "status": "running", "swap_before": before,
-        "stages": [], "resource_guard": "entire oracle/load/selected generation/diagnostic/close lifetime; no swap delta; allocator peak<=16GiB"}
+        "stages": [], "resource_guard": PROTOCOL["resource_policy"]}
     destination = None
     if os.environ.get("ENGINETAILOR_TARGET_EVIDENCE_DIR") is not None:
         folder = evidence_root(root) / "public-realqa-quality"
@@ -842,6 +842,14 @@ def positive(value):
     return type(value) in {int, float} and math.isfinite(value) and value > 0
 
 
+def validate_swap_counters(before, after):
+    """Host-wide activity is telemetry, not evidence of model interference."""
+    for key in ("swapins", "swapouts"):
+        start, end = before.get(key), after.get(key)
+        if type(start) is not int or start < 0 or type(end) is not int or end < start:
+            raise ValueError("public measurement lacks valid nondecreasing host swap counters")
+
+
 def validate_arm(result, index, data, binding):
     if (any(result[k] != binding[k] for k in binding) or result.get("schema") != BENCH_SCHEMA
             or result.get("status") != "completed" or result.get("arm_index") != index
@@ -854,11 +862,7 @@ def validate_arm(result, index, data, binding):
     for key in ("preparation_peak_memory_bytes", "peak_memory_bytes"):
         if type(result.get(key)) is not int or not 0 <= result[key] <= LIMIT:
             raise ValueError("public arm lacks lifecycle16GiB memory evidence")
-    if any(type(result[side][k]) is not int or result[side][k] < 0
-            for side in ("swap_before", "swap_after") for k in ("swapins", "swapouts")):
-        raise ValueError("public arm lacks valid swap counters")
-    if any(result["swap_before"][k] != result["swap_after"][k] for k in ("swapins", "swapouts")):
-        raise ValueError("public arm swapped")
+    validate_swap_counters(result.get("swap_before", {}), result.get("swap_after", {}))
     for row_index, row in enumerate(result["rows"]):
         case, meta = binding["inputs"]["cases"][row_index%16], data["cases"][row_index%16]
         if (any(row[k] != case[k] for k in case) or row.get("warmup") is not (row_index < 16)

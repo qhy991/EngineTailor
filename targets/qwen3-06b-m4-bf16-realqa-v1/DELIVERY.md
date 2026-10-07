@@ -117,9 +117,12 @@ reference trajectory. Each must reach **at least 98% overall, Chinese and
 English**. `control` must convict trusted corruption in both paths. An aggregate
 `GATE PASS` or `CONTROL PASS` appears only after all required checks pass. The
 old P512/O128 measurement remains a diagnostic, separate from realQA timing.
-Lifetime allocator peaks must stay within 16 GiB and system swap counters must
-not increase, including reference collection, imports, load, generation and
-cleanup. Allocator peaks are not a whole-system resident-memory measurement.
+Lifetime allocator peaks must stay within 16 GiB. Under the prospective v2
+protocol, system swap counters remain required, valid, nonnegative and
+nondecreasing telemetry across reference collection, imports, load, generation
+and cleanup; increasing host-wide activity alone does not veto a run.
+Allocator peaks are not a whole-system resident-memory measurement. Earlier
+v1 evidence retains its original verdict and cannot qualify under v2.
 
 ## Complete benchmark evidence
 

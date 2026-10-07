@@ -269,7 +269,7 @@ def public_realqa(delivery):
                     raw_text="answer<EOS>", finish_reason="eos") for i, c in enumerate(cases)]
     inputs = dict(generation=generation, eos_token_ids=[3],
                   cases=[dict(id=a["id"], prompt_token_ids=a["prompt_token_ids"]) for a in answers])
-    protocol = dict(schema="enginetailor.public_realqa_benchmark.v1", quartets=["ABBA" if i % 2 == 0 else "BAAB" for i in range(10)])
+    protocol = dict(schema="enginetailor.public_realqa_protocol.v2", resource_policy="host-swap-telemetry-v1; valid nonnegative nondecreasing counters; allocator peak<=16GiB", quartets=["ABBA" if i % 2 == 0 else "BAAB" for i in range(10)])
     for name, value in (("suite.json", dict(cases=cases)), ("inputs.json", inputs),
                         ("original.json", dict(snapshot_sha256="weights", answers=answers)),
                         ("request.json", dict(generation=generation))):
@@ -299,13 +299,13 @@ if action=='infer':
 elif action=='bench':
     parent=Path(os.environ['ENGINETAILOR_TARGET_EVIDENCE_DIR']); out=parent/'public-realqa-bench'; out.mkdir(parents=True)
     inputs=dict(generation=d['generation'],eos_token_ids=[3],cases=[dict(id=a['id'],prompt_token_ids=a['prompt_token_ids']) for a in answers])
-    protocol=dict(schema='enginetailor.public_realqa_benchmark.v1',quartets=['ABBA' if i%2==0 else 'BAAB' for i in range(10)])
+    protocol=dict(schema='enginetailor.public_realqa_protocol.v2',resource_policy='host-swap-telemetry-v1; valid nonnegative nondecreasing counters; allocator peak<=16GiB',quartets=['ABBA' if i%2==0 else 'BAAB' for i in range(10)])
     save(out/'inputs.json',inputs)
     save(out/'request.json',dict(**identity,schema='enginetailor.public_realqa_benchmark.v1',status='completed',same_source=True,speed_admission=False,inputs=inputs,protocol=protocol,generation=d['generation'],eos_token_ids=[3]))
     for i in range(40):
         rows=[dict(**c,**{k:v for k,v in a.items() if k!='id'},warmup=warm,wire_finish_reason='stop',e2e_ms=10.+j,ttft_ms=5.,tpot_ms=1. if j%2 else None,token_arrivals_ms=[5.+k for k in range(len(a['token_ids']))],visible_token_ids=a['token_ids'][:-1],cached_tokens=0,done_received=True) for warm in (True,False) for j,(c,a) in enumerate(zip(cases,answers))]
         native=[dict(**c,**{k:v for k,v in a.items() if k!='id'},native_e2e_ms=8.) for c,a in zip(cases,answers)]
-        save(out/f'arm{i:02d}.json',dict(**identity,schema='enginetailor.public_realqa_benchmark.v1',status='completed',arm_index=i,quartet=i//4,position=i%4,role=protocol['quartets'][i//4][i%4],rows=rows,native_diagnostic=native,preparation_peak_memory_bytes=1000,peak_memory_bytes=2000,swap_before={'swapins':0,'swapouts':0},swap_after={'swapins':0,'swapouts':0}))
+        save(out/f'arm{i:02d}.json',dict(**identity,schema='enginetailor.public_realqa_benchmark.v1',status='completed',arm_index=i,quartet=i//4,position=i%4,role=protocol['quartets'][i//4][i%4],rows=rows,native_diagnostic=native,preparation_peak_memory_bytes=1000,peak_memory_bytes=2000,swap_before={'swapins':0,'swapouts':0},swap_after={'swapins':64,'swapouts':2}))
     def score(rows,key):
         grouped={}
         for row in rows:
@@ -343,7 +343,7 @@ def public_realqa_pending(repo, **kwargs):
     return staged, review_path
 
 
-def test_public_realqa_identical_requires_review_and_resume_runs_no_models(public_realqa):
+def test_public_realqa_increasing_swap_still_requires_review_and_resume_runs_no_models(public_realqa):
     repo, _, _ = public_realqa
     staged, review_path = public_realqa_pending(repo)
     before = staged.read_bytes()
@@ -504,7 +504,7 @@ def test_public_realqa_recomputes_full_raw_binding_after_hashes_are_resigned(pub
     if mutation == "missing_done": arm["rows"][0]["done_received"] = False
     if mutation == "oversized_memory": arm["peak_memory_bytes"] = 17179869185
     if mutation == "bool_memory": arm["preparation_peak_memory_bytes"] = False
-    if mutation == "swap": arm["swap_after"]["swapouts"] = 1
+    if mutation == "swap": arm["swap_before"]["swapouts"] = 3
     if mutation == "missing_swap": del arm["swap_before"]
     arm_path.write_text(json.dumps(arm))
     if mutation in {"inputs", "protocol"}:
@@ -526,6 +526,38 @@ def test_public_realqa_recomputes_full_raw_binding_after_hashes_are_resigned(pub
             json.loads((staged.parent / "answers.json").read_text()), spec=spec, target_commit=metadata["target_commit"],
             manifest_sha256=qual._target_manifest_sha256(repo, metadata["target_commit"], spec),
             answers_sha256=qual.digest(staged.parent / "answers.json"))
+
+
+def test_public_realqa_rejects_resigned_v1_protocol(public_realqa):
+    """Even matching legacy hashes cannot reinterpret v1 evidence under v2."""
+    repo, _, _ = public_realqa
+    staged, _ = public_realqa_pending(repo)
+    metadata = json.loads(staged.read_text())
+    proof = metadata["public_realqa"]
+    evidence = staged.parent / "benchmark/public-realqa-bench"
+    request_path = evidence / "request.json"
+    request = json.loads(request_path.read_text())
+    request["protocol"]["schema"] = "enginetailor.public_realqa_protocol.v1"
+    del request["protocol"]["resource_policy"]
+    legacy_hash = qual._realqa_hash(request["protocol"])
+    request["protocol_sha256"] = legacy_hash
+    request_path.write_text(json.dumps(request))
+    spec = pub._read_json_blob(repo, metadata["target_commit"], "target-spec.json")
+    spec["delivery"]["qualification_review"]["protocol_sha256"] = legacy_hash
+    proof["protocol_sha256"] = legacy_hash
+    candidate = json.loads((staged.parent / "answers.json").read_text())
+    candidate["protocol_sha256"] = legacy_hash
+    receipt_path = evidence / "receipt.json"
+    receipt = json.loads(receipt_path.read_text())
+    receipt["artifacts"]["request.json"] = qual.digest(request_path)
+    receipt_path.write_text(json.dumps(receipt))
+    proof["receipt"]["sha256"] = qual.digest(receipt_path)
+    if "receipt_sha256" in proof:
+        proof["receipt_sha256"] = qual.digest(receipt_path)
+    with pytest.raises(pub.PublishError, match="frozen suite/input/generation settings differ"):
+        qual.public_realqa_review(repo / spec["delivery"]["semantic_reference"], staged.parent / "benchmark", proof,
+            candidate, spec=spec, target_commit=metadata["target_commit"],
+            manifest_sha256=proof["manifest_sha256"], answers_sha256=qual.digest(staged.parent / "answers.json"))
 
 
 @pytest.mark.parametrize("mutation", ["schema", "unknown_field", "missing_hash", "bad_hash", "version2", "unknown_api", "bool_version"])

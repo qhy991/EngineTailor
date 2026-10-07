@@ -109,11 +109,12 @@ def validate_measured_answers(root, evidence, *, same_source=False):
 
 
 def quality_resources(source, swap_before, swap_after, peaks, phases):
-    """Persist resource observations before enforcing the unchanged limits."""
+    """Keep host swap as telemetry; enforce valid counters and allocator limits."""
     observation = {"schema": "enginetailor.realqa_quality_resources.v1",
         "source_commit": source, "swap_before": swap_before, "swap_after": swap_after,
         "peak_memory_bytes_by_phase": peaks, "phase_swap_observations": phases,
-        "swap_counter_scope": "whole host; process attribution unknown"}
+        "swap_counter_scope": "whole host; process attribution unknown",
+        "resource_policy": "host-swap-telemetry-v1"}
     print("REALQA_RESOURCE_JSON " + json.dumps(observation), flush=True)
     if not peaks or any(type(value) is not int or not 0 <= value <= 17179869184
                         for value in peaks.values()):
@@ -121,8 +122,8 @@ def quality_resources(source, swap_before, swap_after, peaks, phases):
     if any(type(state.get(key)) is not int or state[key] < 0
            for state in (swap_before, swap_after) for key in ("swapins", "swapouts")):
         raise ValueError("invalid numerical quality swap counters")
-    if any(swap_after[key] != swap_before[key] for key in ("swapins", "swapouts")):
-        raise ValueError("system swapped during numerical quality lifetime")
+    if any(swap_after[key] < swap_before[key] for key in ("swapins", "swapouts")):
+        raise ValueError("numerical quality host swap counters decreased")
     return max(peaks.values())
 
 
