@@ -1,0 +1,128 @@
+{
+  "schema_version": 1,
+  "model": "Qwen/Qwen3-ASR-1.7B",
+  "revision": "d69410f1c275f2b0fa60cbb9960edfcdb0ae0aec",
+  "generation": {
+    "sampling": "greedy",
+    "max_new_tokens": 256,
+    "stop": "checkpoint EOS or token budget"
+  },
+  "workload": {
+    "mode": "offline-ASR",
+    "batch_size": 1,
+    "concurrency": 1,
+    "languages": [
+      "zh",
+      "en"
+    ],
+    "cases": 6,
+    "context": "",
+    "forced_language": true,
+    "input": "immutable real speech files; official mono 16k float32 normalization",
+    "duration_range_s": [
+      3,
+      20
+    ],
+    "output": "complete transcription",
+    "name": "offline-asr-b1-zh3-en3-o256",
+    "max_new_tokens": 256
+  },
+  "cases": [
+    {
+      "id": "qwen-zh",
+      "language": "zh",
+      "audio_path": "/Users/haiyan-infiniai/Agent4Kernel/enginetailor/weights/qwen3-asr-audio-v1/qwen_zh.wav",
+      "audio_sha256": "46dbc998c9d1d48111267c40741dd3200f2e5bcf4075f8c4c97f4451160dce50",
+      "bytes": 134570,
+      "sample_rate": 16000,
+      "channels": 1,
+      "frames": 67263,
+      "duration_s": 4.2039375,
+      "source_url": "https://qianwen-res.oss-cn-beijing.aliyuncs.com/Qwen3-ASR-Repo/asr_zh.wav",
+      "source_reference": "https://github.com/QwenLM/Qwen3-ASR/blob/7c6daf77a2421100f5fb066495372c00129d39ff/README.md",
+      "license": "AISHELL-1 fixture; Apache-2.0 dataset license inferred from identical AISHELL BAC009S0764W0121 fixture; Qwen-hosted audio has no separate asset license declaration.",
+      "license_reference": "https://www.openslr.org/33/",
+      "rubric": "Compare the complete spoken utterance with the frozen original transcript. Preserve words, negation, named entities and numbers; do not accept omissions, added claims, unreadable text or truncation. Equivalent punctuation and unchanged original ASR errors are acceptable."
+    },
+    {
+      "id": "funasr-zh",
+      "language": "zh",
+      "audio_path": "/Users/haiyan-infiniai/Agent4Kernel/enginetailor/weights/qwen3-asr-audio-v1/funasr_zh.wav",
+      "audio_sha256": "a1bd32dc78493c123f9625a66deee562aed2895f53fbc39f2cca3be7e6f4f20f",
+      "bytes": 177572,
+      "sample_rate": 16000,
+      "channels": 1,
+      "frames": 88747,
+      "duration_s": 5.5466875,
+      "source_url": "https://isv-data.oss-cn-hangzhou.aliyuncs.com/ics/MaaS/ASR/test_audio/asr_example_zh.wav",
+      "source_reference": "https://github.com/modelscope/FunASR/blob/66d7a4c264a5993a2a63ed00c1f402c296ee521a/runtime/python/http/README.md",
+      "license": "First-party public demo recording; FunASR code is MIT but audio-specific redistribution license not stated. Retain as local research input; do not infer the code license covers the recording.",
+      "license_reference": "https://github.com/modelscope/FunASR/blob/66d7a4c264a5993a2a63ed00c1f402c296ee521a/LICENSE",
+      "rubric": "Compare the complete spoken utterance with the frozen original transcript. Preserve words, negation, named entities and numbers; do not accept omissions, added claims, unreadable text or truncation. Equivalent punctuation and unchanged original ASR errors are acceptable."
+    },
+    {
+      "id": "wenet-aishell-zh",
+      "language": "zh",
+      "audio_path": "/Users/haiyan-infiniai/Agent4Kernel/enginetailor/weights/qwen3-asr-audio-v1/wenet_aishell_zh.wav",
+      "audio_sha256": "2f9fc9c912bb71c85fb286cb88b599c81efb8f727c727a5ea8f6d1c89c55ac13",
+      "bytes": 137036,
+      "sample_rate": 16000,
+      "channels": 1,
+      "frames": 68496,
+      "duration_s": 4.281,
+      "source_url": "https://raw.githubusercontent.com/wenet-e2e/wenet/d17059667d6afe0680d19b3a4948ab825ef25105/test/resources/aishell-BAC009S0724W0121.wav",
+      "source_reference": "https://github.com/wenet-e2e/wenet/blob/d17059667d6afe0680d19b3a4948ab825ef25105/test/resources/aishell-BAC009S0724W0121.wav",
+      "license": "AISHELL-1, Apache License 2.0.",
+      "license_reference": "https://www.openslr.org/33/",
+      "rubric": "Compare the complete spoken utterance with the frozen original transcript. Preserve words, negation, named entities and numbers; do not accept omissions, added claims, unreadable text or truncation. Equivalent punctuation and unchanged original ASR errors are acceptable."
+    },
+    {
+      "id": "qwen-en",
+      "language": "en",
+      "audio_path": "/Users/haiyan-infiniai/Agent4Kernel/enginetailor/weights/qwen3-asr-audio-v1/qwen_en.wav",
+      "audio_sha256": "f9b4440ac8393e47c14a6240e9739dea09b645bb1592b8f2dd48feb9666cea7f",
+      "bytes": 2172458,
+      "sample_rate": 48000,
+      "channels": 1,
+      "frames": 722459,
+      "duration_s": 15.051229166666667,
+      "source_url": "https://qianwen-res.oss-cn-beijing.aliyuncs.com/Qwen3-ASR-Repo/asr_en.wav",
+      "source_reference": "https://github.com/QwenLM/Qwen3-ASR/blob/7c6daf77a2421100f5fb066495372c00129d39ff/README.md",
+      "license": "First-party public demo recording; Qwen3-ASR code Apache-2.0, but separate audio asset license not stated. Retain as local research input.",
+      "license_reference": "https://github.com/QwenLM/Qwen3-ASR/blob/7c6daf77a2421100f5fb066495372c00129d39ff/LICENSE",
+      "rubric": "Compare the complete spoken utterance with the frozen original transcript. Preserve words, negation, named entities and numbers; do not accept omissions, added claims, unreadable text or truncation. Equivalent punctuation and unchanged original ASR errors are acceptable."
+    },
+    {
+      "id": "whisper-jfk-en",
+      "language": "en",
+      "audio_path": "/Users/haiyan-infiniai/Agent4Kernel/enginetailor/weights/qwen3-asr-audio-v1/whisper_jfk_en.flac",
+      "audio_sha256": "63a4b1e4c1dc655ac70961ffbf518acd249df237e5a0152faae9a4a836949715",
+      "bytes": 1152693,
+      "sample_rate": 44100,
+      "channels": 2,
+      "frames": 485100,
+      "duration_s": 11.0,
+      "source_url": "https://raw.githubusercontent.com/openai/whisper/main/tests/jfk.flac",
+      "source_reference": "https://github.com/openai/whisper/blob/main/tests/test_transcribe.py",
+      "license": "JFK inaugural speech excerpt, US federal work/public domain; OpenAI Whisper distributes test fixture under its MIT repository license.",
+      "license_reference": "https://www.jfklibrary.org/learn/about-jfk/historic-speeches/inaugural-address",
+      "rubric": "Compare the complete spoken utterance with the frozen original transcript. Preserve words, negation, named entities and numbers; do not accept omissions, added claims, unreadable text or truncation. Equivalent punctuation and unchanged original ASR errors are acceptable."
+    },
+    {
+      "id": "wenet-librispeech-en",
+      "language": "en",
+      "audio_path": "/Users/haiyan-infiniai/Agent4Kernel/enginetailor/weights/qwen3-asr-audio-v1/wenet_librispeech_en.wav",
+      "audio_sha256": "a4d977939c2f673b370e7dd5840118947a8ae95f6d62d3a88f32b40c0631aaee",
+      "bytes": 279404,
+      "sample_rate": 16000,
+      "channels": 1,
+      "frames": 139680,
+      "duration_s": 8.73,
+      "source_url": "https://raw.githubusercontent.com/wenet-e2e/wenet/d17059667d6afe0680d19b3a4948ab825ef25105/test/resources/librispeech-1995-1837-0001.wav",
+      "source_reference": "https://github.com/wenet-e2e/wenet/blob/d17059667d6afe0680d19b3a4948ab825ef25105/test/resources/librispeech-1995-1837-0001.wav",
+      "license": "LibriSpeech, Creative Commons Attribution 4.0.",
+      "license_reference": "https://www.openslr.org/12/",
+      "rubric": "Compare the complete spoken utterance with the frozen original transcript. Preserve words, negation, named entities and numbers; do not accept omissions, added claims, unreadable text or truncation. Equivalent punctuation and unchanged original ASR errors are acceptable."
+    }
+  ]
+}

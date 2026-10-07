@@ -43,16 +43,20 @@ RUNTIME = "mlx"
 def configure_target(runtime: str, suite: Path | None):
     """Select one supported execution adapter and an experiment-owned corpus."""
     global RUNTIME, SUITE, MODEL, REVISION, GENERATION
-    if runtime not in {"mlx", "mlx-m4", "qwen3-cuda", "minicpm-mlx"}:
+    if runtime not in {"mlx", "mlx-m4", "qwen3-cuda", "minicpm-mlx", "qwen3-asr-mlx"}:
         raise ValueError("unsupported semantic runtime")
-    if runtime in {"qwen3-cuda", "minicpm-mlx"} and suite is None:
+    if runtime in {"qwen3-cuda", "minicpm-mlx", "qwen3-asr-mlx"} and suite is None:
         raise ValueError("semantic review requires an experiment-specific suite")
     RUNTIME = runtime
     if suite is not None:
         SUITE = suite.expanduser().resolve(strict=True)
     GENERATION = {"sampling": "greedy", "thinking": False, "max_new_tokens": 160,
                   "max_context": 2048, "stop": "checkpoint EOS or token budget"}
-    if runtime == "minicpm-mlx":
+    if runtime == "qwen3-asr-mlx":
+        trusted_imports()
+        from enginetailor.models.qwen3_asr.contract import MODEL as model, REVISION as revision, GENERATION as generation
+        MODEL, REVISION, GENERATION = model, revision, dict(generation)
+    elif runtime == "minicpm-mlx":
         MODEL = "openbmb/MiniCPM5-2B"
         REVISION = "f97400052a43d642bbc6e9975e2397e3ae6a6b52"
         GENERATION.update(max_new_tokens=256, max_context=4096)
@@ -127,6 +131,9 @@ def baseline_worktree(repo: Path, commit: str):
 
 
 def read_suite(path: Path | None = None):
+    if RUNTIME == "qwen3-asr-mlx":
+        from enginetailor.models.qwen3_asr.contract import read_suite as read_asr_suite
+        return read_asr_suite(path or SUITE)
     if RUNTIME == "minicpm-mlx":
         from enginetailor.models.minicpm.contract import read_suite as read_minicpm_suite
         return read_minicpm_suite(path or SUITE)
@@ -150,6 +157,9 @@ def trusted_imports():
 
 def snapshot_identity(path: Path):
     trusted_imports()
+    if RUNTIME == "qwen3-asr-mlx":
+        from enginetailor.models.qwen3_asr.contract import snapshot_identity as asr_identity
+        return asr_identity(path)
     if RUNTIME == "minicpm-mlx":
         from enginetailor.models.minicpm.contract import snapshot_identity as minicpm_identity
         return minicpm_identity(path)
@@ -180,7 +190,7 @@ def snapshot_identity(path: Path):
 
 
 def local_snapshot(requested: Path | None) -> Path:
-    if RUNTIME in {"qwen3-cuda", "minicpm-mlx"}:
+    if RUNTIME in {"qwen3-cuda", "minicpm-mlx", "qwen3-asr-mlx"}:
         raw = requested or os.environ.get("ENGINETAILOR_MODEL_DIR")
         if not raw or not Path(raw).is_dir():
             raise ValueError("semantic collection requires an existing local checkpoint")
@@ -191,6 +201,9 @@ def local_snapshot(requested: Path | None) -> Path:
 
 
 def evidence_tokenizer(snapshot: Path):
+    if RUNTIME == "qwen3-asr-mlx":
+        from enginetailor.models.qwen3_asr.contract import load_tokenizer
+        return load_tokenizer(snapshot)
     if RUNTIME == "minicpm-mlx":
         from enginetailor.models.minicpm.contract import load_tokenizer
         return load_tokenizer(snapshot)
@@ -199,6 +212,12 @@ def evidence_tokenizer(snapshot: Path):
 
 
 def fixed_inputs(suite, snapshot: Path):
+    if RUNTIME == "qwen3-asr-mlx":
+        from enginetailor.models.qwen3_asr.contract import fixed_inputs as asr_inputs
+        inputs = asr_inputs(suite, snapshot)
+        if inputs["generation"] != GENERATION:
+            raise ValueError("ASR generation differs from the trusted semantic contract")
+        return inputs
     if RUNTIME == "minicpm-mlx":
         from enginetailor.models.minicpm.contract import fixed_inputs as minicpm_inputs
         inputs = minicpm_inputs(suite, snapshot)
@@ -253,6 +272,9 @@ def worker(args):
     # The trusted script is outside the detached checkout. Explicitly select
     # its cwd as the only repository import root before loading runtime code.
     sys.path.insert(0, str(source))
+    if RUNTIME == "qwen3-asr-mlx":
+        from enginetailor.models.qwen3_asr.collector import worker as asr_worker
+        return asr_worker(args, source)
     if RUNTIME == "minicpm-mlx":
         return minicpm_worker(args, source)
     if RUNTIME == "qwen3-cuda":
@@ -401,7 +423,8 @@ def paired_answers(suite, original, candidate):
         raise ValueError("both output collections must cover every question exactly once in order")
     pairs = []
     for case, before, after in zip(suite["cases"], original["answers"], candidate["answers"]):
-        if before["prompt_token_ids"] != after["prompt_token_ids"]:
+        if (before["prompt_token_ids"] != after["prompt_token_ids"]
+                or (RUNTIME == "qwen3-asr-mlx" and before["audio_sha256"] != after["audio_sha256"])):
             raise ValueError("original/candidate input mismatch")
         pairs.append({**case, "original": before, "candidate": after,
                       "identical": answer_identity(before) == answer_identity(after)})
@@ -420,10 +443,15 @@ def new_review(pairs, digest):
 
 
 def write_pairs_markdown(output: Path, pairs, request):
+    generation_description = (
+        f"Fixed ASR generation: {json.dumps(GENERATION, ensure_ascii=False, sort_keys=True)}; review every complete transcript."
+        if RUNTIME == "qwen3-asr-mlx" else
+        f"Greedy no-think generation, checkpoint EOS or {GENERATION['max_new_tokens']} new tokens; review every complete answer."
+    )
     lines = ["# Original and optimized answers", "", POLICY, "",
              f"Original source: `{request['original_commit']}` ({request['baseline_variant']}).",
              f"Candidate source: `{request['candidate_commit']}` ({request['candidate_variant']}).", "",
-             f"Greedy no-think generation, checkpoint EOS or {GENERATION['max_new_tokens']} new tokens; review every complete answer.", "",
+             generation_description, "",
              "Edit review.json to record changed-answer judgments. Receipt validation checks evidence and review coverage; it does not independently prove semantics.", ""]
     for pair in pairs:
         lines += [f"## {pair['id']}", "", case_description(pair), "", "Rubric context: " + pair["rubric"], ""]
@@ -484,6 +512,9 @@ def frozen_reference(path: Path, expected):
 
 
 def case_description(case):
+    if RUNTIME == "qwen3-asr-mlx":
+        return "```json\n" + json.dumps({key: value for key, value in case.items()
+                                         if key != "rubric"}, ensure_ascii=False, indent=2) + "\n```"
     if "question" in case:
         return case["question"]
     return "```json\n" + json.dumps({key: case[key] for key in ("messages", "tools") if key in case}, ensure_ascii=False, indent=2) + "\n```"
@@ -494,7 +525,7 @@ def minicpm_metal_lock():
     import fcntl
     raw = os.environ.get("ENGINETAILOR_ACCELERATOR_LOCK")
     if not raw or not Path(raw).expanduser().is_absolute():
-        raise ValueError("MiniCPM collection requires an explicit absolute accelerator lock")
+        raise ValueError("Metal collection requires an explicit absolute accelerator lock")
     path = Path(raw).expanduser()
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a") as stream:
@@ -521,7 +552,7 @@ def collect(args) -> int:
                 raise ValueError("CUDA collection must run inside an admitted broker job")
             environment = {"runtime": RUNTIME, "python": sys.version.split()[0]}
             lease = nullcontext()
-        elif RUNTIME == "minicpm-mlx":
+        elif RUNTIME in {"minicpm-mlx", "qwen3-asr-mlx"}:
             environment = {"runtime": RUNTIME, "python": sys.version.split()[0]}
             lease = minicpm_metal_lock()
         else:
@@ -529,6 +560,9 @@ def collect(args) -> int:
             environment = None
             lease = metal_lock()
         with lease:
+            if RUNTIME == "qwen3-asr-mlx":
+                from enginetailor.models.qwen3_asr.collector import preflight as asr_preflight
+                environment["hardware"] = asr_preflight()
             if RUNTIME == "minicpm-mlx":
                 import mlx.core as mx
                 if not mx.metal.is_available():
@@ -596,6 +630,9 @@ def collect(args) -> int:
 
 
 def validate_answer(row, case, eos):
+    if RUNTIME == "qwen3-asr-mlx":
+        from enginetailor.models.qwen3_asr.collector import validate_answer as validate_asr_answer
+        return validate_asr_answer(row, case, eos)
     tokens = row.get("token_ids")
     if (row.get("id") != case["id"] or row.get("prompt_token_ids") != case["prompt_token_ids"]
             or not isinstance(tokens, list) or not 1 <= len(tokens) <= GENERATION["max_new_tokens"]
@@ -612,6 +649,9 @@ def validate_answer(row, case, eos):
 
 
 def validate_decoded_answer(row, tokenizer):
+    if RUNTIME == "qwen3-asr-mlx":
+        from enginetailor.models.qwen3_asr.collector import validate_decoded_answer as validate_asr_decoded
+        return validate_asr_decoded(row, tokenizer)
     text = tokenizer.decode(row["token_ids"], skip_special_tokens=RUNTIME != "minicpm-mlx")
     raw = tokenizer.decode(row["token_ids"], skip_special_tokens=False)
     if row["text"] != text or row["raw_text"] != raw:
@@ -653,7 +693,7 @@ def validate_review(review, pairs, digest):
         for field in ("baseline_assessment", "candidate_assessment", "introduced_change"):
             if not isinstance(row.get(field), str) or len(row[field].strip()) < 16:
                 raise ValueError("changed-answer review needs baseline/candidate assessments and a change explanation")
-    if changed or RUNTIME == "minicpm-mlx":
+    if changed or RUNTIME in {"minicpm-mlx", "qwen3-asr-mlx"}:
         reviewer = review.get("reviewer", {})
         if (not reviewer.get("name", "").strip() or reviewer.get("kind") not in {"agent", "human"}
                 or len(reviewer.get("method", "").strip()) < 16):
@@ -724,7 +764,7 @@ def check_review(args) -> int:
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--runtime", choices=("mlx", "mlx-m4", "qwen3-cuda", "minicpm-mlx"),
+    parser.add_argument("--runtime", choices=("mlx", "mlx-m4", "qwen3-cuda", "minicpm-mlx", "qwen3-asr-mlx"),
                         default=os.environ.get("ENGINETAILOR_SEMANTIC_RUNTIME", "mlx"))
     parser.add_argument("--suite", type=Path,
                         default=os.environ.get("ENGINETAILOR_SEMANTIC_SUITE"))
@@ -741,6 +781,13 @@ def main(argv=None):
     parser.add_argument("--worker", choices=("original", "candidate"), help=argparse.SUPPRESS)
     parser.add_argument("--variant", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    if args.worker and args.runtime == "qwen3-asr-mlx":
+        # Configuration imports the ASR contract. Select the isolated checkout
+        # before that first package import, or Python would cache the main
+        # package path and later load its runtime instead of the candidate.
+        sys.path.insert(0, str(Path.cwd().resolve()))
+        if str(ROOT) not in sys.path:
+            sys.path.append(str(ROOT))
     configure_target(args.runtime, args.suite)
     if not 1 <= args.timeout <= 3600:
         parser.error("timeout must be in [1, 3600]")

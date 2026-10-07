@@ -1,0 +1,178 @@
+{
+  "candidates": [
+    {
+      "evidence_urls": [
+        "https://github.com/ml-explore/mlx/tree/68cf2fddd8de5edd8ab3d926391772b2e2cedad8"
+      ],
+      "fit_status": "compatible",
+      "id": "mlx",
+      "license_spdx": "MIT",
+      "mechanisms": [
+        "compiled computation graphs",
+        "Metal SDPA and fused normalization",
+        "asynchronous evaluation"
+      ],
+      "name": "mlx",
+      "repository": "https://github.com/ml-explore/mlx",
+      "revision": "68cf2fddd8de5edd8ab3d926391772b2e2cedad8",
+      "risks": [
+        "Compilation scopes and numerical changes require per-candidate gate"
+      ],
+      "role": "compiler",
+      "support_claims": [
+        "Installed 0.31.2 Metal device probe reports Apple M2"
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/sgl-project/sglang-omni/tree/8eee6add144088cf415b706e1e4391e2d0888477"
+      ],
+      "fit_status": "plausible",
+      "id": "sglang-omni",
+      "license_spdx": "Apache-2.0",
+      "mechanisms": [
+        "native MLX ASR",
+        "asynchronous decode",
+        "chunked KV growth"
+      ],
+      "name": "sglang-omni",
+      "repository": "https://github.com/sgl-project/sglang-omni",
+      "revision": "8eee6add144088cf415b706e1e4391e2d0888477",
+      "risks": [
+        "Full server dependency closure unqualified locally",
+        "Standalone model files retain MIT origin notices",
+        "Documented serving MLX path expects converted checkpoint; exact endpoint timing must be qualified"
+      ],
+      "role": "runtime",
+      "support_claims": [
+        "Qwen3-ASR cookbook provides Apple MLX and Torch MPS paths",
+        "standalone sglang_omni_mlx ASR model available"
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/QwenLM/Qwen3-ASR/tree/7c6daf77a2421100f5fb066495372c00129d39ff"
+      ],
+      "fit_status": "compatible",
+      "id": "qwen-reference",
+      "license_spdx": "Apache-2.0",
+      "mechanisms": [
+        "official processor",
+        "independent Transformers forward"
+      ],
+      "name": "Qwen3-ASR",
+      "repository": "https://github.com/QwenLM/Qwen3-ASR",
+      "revision": "7c6daf77a2421100f5fb066495372c00129d39ff",
+      "risks": [
+        "MPS BF16 must be measured locally"
+      ],
+      "role": "model_implementation",
+      "support_claims": [
+        "Official package supports Qwen3-ASR-1.7B"
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/moona3k/mlx-qwen3-asr/tree/41878a11cf338c59e13edc84bf4cb35f4b0f3ff6"
+      ],
+      "fit_status": "unverified",
+      "id": "mlx-qwen3-asr",
+      "license_spdx": "UNKNOWN",
+      "mechanisms": [
+        "alternative MLX full model"
+      ],
+      "name": "mlx-qwen3-asr",
+      "repository": "https://github.com/moona3k/mlx-qwen3-asr",
+      "revision": "41878a11cf338c59e13edc84bf4cb35f4b0f3ff6",
+      "risks": [
+        "Different execution/conversion path; unreviewed license and workload equivalence; deferred pending measured headroom"
+      ],
+      "role": "model_implementation",
+      "support_claims": [
+        "Source repository discovered during broad retrieval"
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/antirez/qwen-asr/tree/924694251d9e0f18e5d86bbd06aa3ab5f870002d"
+      ],
+      "fit_status": "unverified",
+      "id": "qwen-asr-c",
+      "license_spdx": "UNKNOWN",
+      "mechanisms": [
+        "CPU BLAS",
+        "streaming encoder cache"
+      ],
+      "name": "qwen-asr",
+      "repository": "https://github.com/antirez/qwen-asr",
+      "revision": "924694251d9e0f18e5d86bbd06aa3ab5f870002d",
+      "risks": [
+        "Different execution/conversion path; unreviewed license and workload equivalence; deferred pending measured headroom"
+      ],
+      "role": "runtime",
+      "support_claims": [
+        "Source repository discovered during broad retrieval"
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/second-state/qwen3_asr_rs/tree/3fa673441682350b12da5c21429fea71ce212023"
+      ],
+      "fit_status": "unverified",
+      "id": "qwen-asr-rust",
+      "license_spdx": "UNKNOWN",
+      "mechanisms": [
+        "Rust MLX execution"
+      ],
+      "name": "qwen3_asr_rs",
+      "repository": "https://github.com/second-state/qwen3_asr_rs",
+      "revision": "3fa673441682350b12da5c21429fea71ce212023",
+      "risks": [
+        "Different execution/conversion path; unreviewed license and workload equivalence; deferred pending measured headroom"
+      ],
+      "role": "runtime",
+      "support_claims": [
+        "Source repository discovered during broad retrieval"
+      ]
+    }
+  ],
+  "coverage": "partial",
+  "expires_at": "2026-10-14T09:26:59Z",
+  "generated_at": "2026-10-07T09:26:59Z",
+  "kind": "enginetailor.ecosystem-snapshot",
+  "queries": [
+    "Qwen3-ASR official ModelScope weights and Transformers reference",
+    "Qwen3-ASR Apple Metal MLX runtime compiler attention cache optimization",
+    "SGLang-Omni Qwen3-ASR Apple MLX BF16 scheduler graph support",
+    "Qwen3-ASR Metal quantization streaming benchmark; exact target excludes quantization streaming and distributed communication"
+  ],
+  "schema_version": 2,
+  "target": {
+    "accelerator": "Apple M2",
+    "accelerator_count": 1,
+    "architecture_features": [
+      "audio-encoder",
+      "dense",
+      "gqa",
+      "rope",
+      "gated-mlp"
+    ],
+    "hardware_features": [
+      "unified-memory=16GiB",
+      "applegpu_g14g"
+    ],
+    "model": "Qwen/Qwen3-ASR-1.7B",
+    "model_revision": "d69410f1c275f2b0fa60cbb9960edfcdb0ae0aec",
+    "precision": "bf16",
+    "runtime": "mlx",
+    "runtime_revision": "68cf2fddd8de5edd8ab3d926391772b2e2cedad8",
+    "software_stack": [
+      "mlx=0.31.2",
+      "torch=2.12.1",
+      "transformers=4.57.6",
+      "qwen-asr=0.0.6",
+      "macOS=15.7.3"
+    ],
+    "workload": "offline-asr-b1-zh3-en3-o256"
+  }
+}

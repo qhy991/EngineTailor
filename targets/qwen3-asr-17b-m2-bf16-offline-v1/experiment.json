@@ -1,0 +1,67 @@
+{
+  "schema_version": 2,
+  "name": "qwen3-asr-m2-12h-20261007",
+  "target_id": "qwen3-asr-17b-m2-bf16-offline-v1",
+  "objective": "campaigns/qwen3-asr-m2-12h-20261007/OBJECTIVE.md",
+  "environment_lock": "targets/qwen3-asr-17b-m2-bf16-offline-v1/environment.lock",
+  "model": {
+    "repo_id": "Qwen/Qwen3-ASR-1.7B",
+    "revision": "d69410f1c275f2b0fa60cbb9960edfcdb0ae0aec",
+    "manifest_sha256": "c754ccc03f265167f9d2620bcc593b2637f096ce5276fb57c602341a940be301"
+  },
+  "hardware": {
+    "device_name": "Apple M2",
+    "memory_bytes": 17179869184
+  },
+  "workload": {
+    "mode": "offline-ASR",
+    "batch_size": 1,
+    "concurrency": 1,
+    "languages": [
+      "zh",
+      "en"
+    ],
+    "cases": 6,
+    "context": "",
+    "forced_language": true,
+    "input": "immutable real speech files; official mono 16k float32 normalization",
+    "duration_range_s": [
+      3,
+      20
+    ],
+    "output": "complete transcription",
+    "name": "offline-asr-b1-zh3-en3-o256",
+    "max_new_tokens": 256
+  },
+  "accelerator": {
+    "kind": "metal",
+    "index": 0,
+    "lock": "/Users/haiyan-infiniai/.cache/enginetailor/metal-measure.lock"
+  },
+  "budget": {
+    "max_tasks": 32,
+    "max_wall_hours": 12,
+    "max_parallel_workers": 1,
+    "worker_timeout_hours": 1
+  },
+  "experiment": {
+    "adapter": "mlx_qwen3_asr",
+    "python": "3.12.14",
+    "source": {
+      "kind": "base",
+      "ref": "base"
+    },
+    "resources": {
+      "mode": "lock",
+      "queue_timeout": 600,
+      "run_timeout": 3600
+    },
+    "semantic": {
+      "suite": "targets/qwen3-asr-17b-m2-bf16-offline-v1/suite.json",
+      "baseline_variant": "public",
+      "candidate_variant": "candidate"
+    },
+    "intake": "targets/qwen3-asr-17b-m2-bf16-offline-v1/ecosystem/intake.json",
+    "require_vendor_closure": false
+  }
+}

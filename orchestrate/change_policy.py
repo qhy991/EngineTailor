@@ -43,6 +43,12 @@ WHOLE_FILE_PATTERNS = (
     "enginetailor/models/mlx/m4/support.py",
     # MiniCPM oracle, native chat inputs, checkpoint provenance, measurement
     # schedule and its experiment-owned questions are trusted together.
+    "enginetailor/models/qwen3_asr/contract.py",
+    "enginetailor/models/qwen3_asr/reference.py",
+    "enginetailor/models/qwen3_asr/collector.py",
+    "enginetailor/models/qwen3_asr/__init__.py",
+    "targets/qwen3-asr-17b-m2-bf16-offline-v1/**",
+    "tests/test_qwen3_asr*.py",
     "enginetailor/models/minicpm/contract.py",
     "enginetailor/models/minicpm/reference.py",
     "enginetailor/models/minicpm/__init__.py",

@@ -1,0 +1,108 @@
+{
+  "decisions": [
+    {
+      "candidate_id": "mlx",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "083baaa6b2137265569f5974e0ff1b789b872c6567f0e447c01c76f325a456fe"
+        }
+      ],
+      "reason": "Installed Metal compiler/library admitted for bounded graph/kernel trials after qualified baseline.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "sglang-omni",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "083baaa6b2137265569f5974e0ff1b789b872c6567f0e447c01c76f325a456fe"
+        }
+      ],
+      "reason": "Source-inspected native MLX forward admitted for bootstrap/reuse and equivalent external comparison; serving equivalence remains unqualified.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "qwen-reference",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "083baaa6b2137265569f5974e0ff1b789b872c6567f0e447c01c76f325a456fe"
+        }
+      ],
+      "reason": "Official unmodified reference and preprocessing only; never an optimizer-editable judge.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "mlx-qwen3-asr",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "083baaa6b2137265569f5974e0ff1b789b872c6567f0e447c01c76f325a456fe"
+        }
+      ],
+      "reason": "Alternative runtime requires mechanism headroom, license and workload equivalence review before a bounded trial.",
+      "status": "deferred"
+    },
+    {
+      "candidate_id": "qwen-asr-c",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "083baaa6b2137265569f5974e0ff1b789b872c6567f0e447c01c76f325a456fe"
+        }
+      ],
+      "reason": "Alternative runtime requires mechanism headroom, license and workload equivalence review before a bounded trial.",
+      "status": "deferred"
+    },
+    {
+      "candidate_id": "qwen-asr-rust",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "083baaa6b2137265569f5974e0ff1b789b872c6567f0e447c01c76f325a456fe"
+        }
+      ],
+      "reason": "Alternative runtime requires mechanism headroom, license and workload equivalence review before a bounded trial.",
+      "status": "deferred"
+    }
+  ],
+  "kind": "enginetailor.optimization-intake",
+  "reviewed_at": "2026-10-07T09:26:59Z",
+  "schema_version": 1,
+  "snapshots": [
+    {
+      "path": "broad.json",
+      "sha256": "38fc6776728acc139d42b0edec54edf565a2cef875e3482386ab582c3529642c",
+      "stage": "broad"
+    }
+  ],
+  "target": {
+    "accelerator": "Apple M2",
+    "accelerator_count": 1,
+    "architecture_features": [
+      "audio-encoder",
+      "dense",
+      "gqa",
+      "rope",
+      "gated-mlp"
+    ],
+    "hardware_features": [
+      "unified-memory=16GiB",
+      "applegpu_g14g"
+    ],
+    "model": "Qwen/Qwen3-ASR-1.7B",
+    "model_revision": "d69410f1c275f2b0fa60cbb9960edfcdb0ae0aec",
+    "precision": "bf16",
+    "runtime": "mlx",
+    "runtime_revision": "68cf2fddd8de5edd8ab3d926391772b2e2cedad8",
+    "software_stack": [
+      "mlx=0.31.2",
+      "torch=2.12.1",
+      "transformers=4.57.6",
+      "qwen-asr=0.0.6",
+      "macOS=15.7.3"
+    ],
+    "workload": "offline-asr-b1-zh3-en3-o256"
+  }
+}
