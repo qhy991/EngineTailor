@@ -64,3 +64,5 @@ Consult [recipes](recipes/INDEX.md) before proposing a repeated mechanism.
 - 2026-10-07T22:36:13Z campaign-merge **asr-m2-astra-msl-single-simd** [STOP] gate=PASS — Correct default-off TG32 decode capability; all prescribed diagnostic samples retained, complete quality passed, archive-only STOP with no E2E gain admission.
 
 - 2026-10-07T22:54:16Z campaign-merge **asr-m2-astra-msl-consumer-compile** [STOP] gate=PASS — Correct compiled-consumer capability on exact source with complete quality and execution proof; STOP archive-only default-off, without performance admission.
+
+- 2026-10-07T23:17:29Z campaign-merge **asr-m2-astra-msl-block-compile** [STOP] gate=PASS — Correct explicit-state decoder-block capability with complete state, graph, primitive and model evidence; STOP archive-only default-off without performance admi
