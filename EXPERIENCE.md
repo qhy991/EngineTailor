@@ -1,5 +1,8 @@
 # EngineTailor experience ledger
 
+2026-10-07 — qwen-astra-baseline-profile: same-source worker40 A/A PASS229.011663→230.001730ms, independent40 FAIL231.089613→229.973732ms (ratio0.995171218, interval[0.991475344,0.998880868] excludes1). All3840 primary outputs bind reviewed semantic16; numerical220/222 both draws and80 server exits0. Calibration false positive retained; no gain/merge/redraw. Archive6a22d29b; campaign CALIBRATION-FAILURE-REPLAN.md. Complete-head compiler diagnostic6/10 positive remains inconclusive, not a source win.
+
+
 2026-10-05 minicpm-selected-projection-screen STOP/GREEN/archive: unchanged1603
 absolute1573.695252ms; all16 meanings pass. Prototype432/433/all1344 finalKV
 comparisons exact but only4/20 fixed arms, ratio/CI/nomination null.2.113GB

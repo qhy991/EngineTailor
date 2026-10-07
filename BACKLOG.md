@@ -1,5 +1,18 @@
 # EngineTailor measured backlog
 
+2026-10-07 16:54UTC — **qwen-astra-baseline-profile — TESTED_FAIL** after
+independent full40. Worker A/A PASS229.011663→230.001730ms; supervisor same-source
+231.089613→229.973732ms, ratio0.995171218 with interval[0.991475344,0.998880868]
+excludes1. Numerical/meaning/timing guards pass, all80 servers exit0;3840 primary
+joins rechecked. No source change/merge; archive6a22d29b. Preserve false-positive
+calibration without pooling/redraw. A90min actual TM8/BM4/TN4 MSL head draft is
+**PENDING OWNER PHASE EXCEPTION**, not ELIGIBLE: full native consumer3.979ms,
+same-expression compiler3.8257085ms has only6/10 positive pairs and inconclusive
+interval; recoverable lower bound0. New mapping differs from native TM4/BM8
+and old one-row/SIMD reject. All source acceptance rules and original clock stay.
+Evidence: campaigns/qwen3-m4-astra-10h-20261007/CALIBRATION-FAILURE-REPLAN.md and
+preparation/BASELINE-WORKER-AUDIT.json. Current floor0 is not complete.
+
 2026-10-07 — **qwen-astra-baseline-profile — ELIGIBLE** for OPEN
 qwen3-06b-m4-bf16-realqa-v1/correctness_baseline/floor0.2 after independently
 reviewed bridge cleanup integration and current MiniCPM resource handoff.
