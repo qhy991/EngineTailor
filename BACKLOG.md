@@ -1,5 +1,15 @@
 # EngineTailor measured backlog
 
+2026-10-07 — **qwen-astra-baseline-profile — ELIGIBLE** for OPEN
+qwen3-06b-m4-bf16-realqa-v1/correctness_baseline/floor0.2 after independently
+reviewed bridge cleanup integration and current MiniCPM resource handoff.
+Prior realQA calibration accepted0/40 arms because first server exit was-9;
+isolated BF16 M1 head3.497605ms/norm+head3.525958ms is only a provisional
+consumer envelope. One new90min archive-only full40 calibration/profile,
+independent full40, numerical/control/full-answer review, unchangeddf22.
+No source gain or ceiling closure. Evidence: new campaign PLAN.md,
+preparation/ORIGINAL-ADOPTION.json and tasks/qwen-astra-baseline-profile.md.
+
 2026-10-07 13:25UTC — **minicpm-perf-msl-query-norm-rope — ELIGIBLE** for OPEN
 minicpm5-m4-agent-v1/path_bringup/floor1.4. Exactdf22; both complete40 v2
 calibrations and2560 meanings PASS committed66710082. Actual official-drafter
