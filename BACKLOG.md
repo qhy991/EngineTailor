@@ -1,5 +1,16 @@
 # EngineTailor measured backlog
 
+2026-10-07 — **minicpm-perf-seed-preparation — ELIGIBLE** for OPEN
+minicpm5-m4-agent-v1/correctness_baseline/floor0.2 in the new12h performance
+campaign. Read-only preparation of own OFF originals, independent MPS oracle,
+seed ON answers and actual current profile. Historical HTTP OFF1569.00ms and
+native ON1146.27ms are different timing boundaries; post-gain ON inclusive
+37.489169% prefill/16.157723% draft/46.296119% verify motivate attribution only.
+No removable ceiling or source gain assumed. Fixed75min/zero source candidates,
+own corpus, old gate/control supplementary, all320 native EOS outputs reviewed.
+Evidence: campaigns/minicpm5-m4-performance-12h-20261007/OBJECTIVE.md, PLAN.md;
+docs/FRAMEWORK-COMPARISON.md; old OWNER-REMAINING-PERFORMANCE-ADVICE-20261007.md.
+
 2026-10-07T03:14:53Z — **minicpm-dspark-tap-residual-reuse — TESTED_STOP**
 at the first consumer nomination screen. Sixteen width1..8 consumers retain
 all1,376 materialized array identities. Width8 five-pair medians are +0.685001%
