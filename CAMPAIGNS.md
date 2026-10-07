@@ -8,6 +8,7 @@ state is preserved under the [archive policy](docs/ARCHIVE.md).
 |---|---|---|---|---|---|
 | m4-bf16-p512-o128 | Qwen3-0.6B c1899de | Apple M4 / 16 GiB | chat-p512-o128-b1 BF16 | OPEN | runs/mac-qwen3-opt-bootstrap/RESULT.md; fixed target optimization requested by owner |
 | minicpm5-m4-agent-v1 | MiniCPM5-2B f974000 | Apple M4 / 16 GiB | agent-v1-b1-ctx4096-o256 BF16 | OPEN | campaigns/minicpm5-m4-agent-18h/OBJECTIVE.md; bootstrap/RESULT.md; owner-authorized 18h target campaign |
+| qwen3-asr-m2-offline-v1 | Qwen3-ASR-1.7B d69410f | Apple M2 / 16 GiB | offline-asr-b1-zh3-en3-o256 BF16 | OPEN | campaigns/qwen3-asr-m2-12h-20261007/OBJECTIVE.md; bootstrap/receipt.json; runs/asr-m2-aa-calibration/RESULT.md; owner-authorized twelve-hour target campaign, calibration/search unresolved |
 
 2026-10-02 owner decision pending: propose **CLOSED-SATURATION** for
 `m4-bf16-p512-o128` under EXPERIMENT§3.3/A4. After one integrated≥5% source
