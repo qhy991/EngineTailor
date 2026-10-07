@@ -1,5 +1,22 @@
 # EngineTailor measured backlog
 
+2026-10-07T03:14:53Z — **minicpm-dspark-tap-residual-reuse — TESTED_STOP**
+at the first consumer nomination screen. Sixteen width1..8 consumers retain
+all1,376 materialized array identities. Width8 five-pair medians are +0.685001%
+for tool-en-read (3/5 positive) and −0.297705% for retrieve-zh-table (2/5 positive).
+Physical removal was not established. No source was nominated: final945987c8
+is an empty bookkeeping commit whose entire tree equals qualifieda84.
+The later complete registered draw is A/A, with only3/5 positive pairs and a
+history-zh-correction case ratio1.035684>1.03; its1137.32→1122.43ms point estimate
+is not a tap-reuse gain. All960 worker occurrences and fresh16 answers bind
+complete previously read payloads; manager review023a8221 preserves raw evidence.
+Independent verification/archive remains pending at this observation.
+The broader fusion, invariant-host and state/layout methods remain unresolved.
+At03:14:53Z only5m44s remain before the original03:20:37Z source cutoff;
+this task's recorded full collection alone consumed46.611286min. A new complete
+source trial cannot fit. Preserve qualifieddf20140e and finish canonical review
+and archive within05:20:37Z; this is a budget disposition, not saturation.
+
 2026-10-07T02:11:27Z — **minicpm-dspark-tap-residual-reuse — ELIGIBLE**
 for OPEN minicpm5-m4-agent-v1/path_bringup/floor1.5, qualified a84 unchanged.
 New next-layer residual reuse removes five redundant tap-only packed producers

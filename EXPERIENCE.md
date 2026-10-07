@@ -183,4 +183,17 @@ unique compiler cause, broad prefill impossibility or hardware ceiling.
 
 - 2026-10-06T23:34:11Z campaign-merge **minicpm-dspark-final-qualification** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1519.350355729461->1519.350355729461 — Successful unchanged-source worker qualification with GATE/CONTROL PASS, fresh32 reviewed semantic answers, complete640 reviewed comparison outputs and clean so
 
+2026-10-07T03:21:04Z — MiniCPM5/M4 **tap-residual-reuse STOP**: first
+width1..8 full-consumer filter keeps1,376 arrays exact but width8 medians
+have opposite signs (+0.685001%/−0.297705%); physical work removal unproved.
+No source nominated; empty945987c8 tree equals a84. The complete subsequent
+worker and independent draws are explicitly A/A and fail stability/case guards;
+independent median−2.738570%,2/5 positive. All1,280 full occurrence meanings
+reviewed through exact complete prior payloads, plus fresh16 semantic answers;
+65 canonical archive files9,911,052bytes match. Three numerical paths430/433
+and22 edges pass, worker separate corrupt0/433; independent separate corrupt
+invocation was not reached after timing failure. No redraw or source merge.
+Qualifieda84/df20140e/defaultOFF retained. This is a narrow outcome, not a new
+transferable lowering recipe or proof that generic fusion/host/state cannot help.
+
 - 2026-10-07T03:18:56Z campaign-merge **minicpm-dspark-tap-residual-reuse** [STOP] gate=FAIL equal_category_geomean_request_latency_ms 1137.3169382642457->1122.430845900763 — Early source-nomination STOP; retained runtime is exactly the immutable a84 dispatch tree.
