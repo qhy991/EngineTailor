@@ -137,7 +137,12 @@ def _load_spec(
     _validate_delivery(spec)
     # Runtime bytes remain pinned to the promoted source. Delivery tooling has
     # its own reviewed main pin; adding a launcher never rewrites the oracle.
-    spec["delivery_source_commit"] = lifecycle.resolve_commit(repo, "main")
+    if state.promotion.get("status") == "existing_source_requalified":
+        from .existing_source import revalidate
+        proof = revalidate(state, repo=repo, spec_path=spec_path)
+        spec["delivery_source_commit"] = proof["reviewed_main_commit"]
+    else:
+        spec["delivery_source_commit"] = lifecycle.resolve_commit(repo, "main")
     target = state.target_identity
     spec.update(
         {
@@ -298,6 +303,9 @@ def _update_index(
 def _generated_docs(state: Any, spec: dict[str, Any]) -> dict[str, bytes]:
     target = state.target_identity
     qualification = spec["qualification"]
+    selection_note = spec.get("selection_note", "")
+    if not isinstance(selection_note, str):
+        raise PublishError("selection_note must be literal text")
     preparation = ""
     if "prepare" in spec["delivery"]["commands"]:
         preparation = """Run `.venv/bin/python run.py prepare` before device work. It builds the
@@ -357,6 +365,8 @@ the entry supplies it automatically and accepts no variant override.
 
 ## Use
 
+{selection_note}
+
 {guide_note}\
 ```bash
 .venv/bin/python run.py check
@@ -405,6 +415,8 @@ the reviewed substrate or trusted main lifecycle; do not develop on this branch.
 - Qualification: {qualification}
 - Source commit: `{spec['source_commit']}`
 - Previous projection: `{spec.get('previous_projection_commit') or 'none'}`
+
+{selection_note}
 
 This is an orphan-root strict target-source snapshot. Its reachable Git history
 excludes the global control, evidence, and knowledge planes. Exact provenance
@@ -661,9 +673,18 @@ def publish(
         if state.lifecycle_policy_version < 1:
             raise PublishError("legacy campaigns do not have a strict target lifecycle")
         promotion = state.promotion
-        if promotion.get("status") != "promoted":
+        if promotion.get("status") == "existing_source_requalified" or "reuse_proof" in promotion:
+            from .existing_source import revalidate
+            proof = revalidate(state, repo=repo, spec_path=spec_path)
+            import datetime
+            if datetime.datetime.now(datetime.timezone.utc) >= state.wall_window()[1]:
+                raise PublishError("unchanged-source publication cannot extend the owner hard deadline")
+            source = proof["source_commit"]
+            spec_path = proof["spec_path"]
+        elif promotion.get("status") != "promoted":
             raise PublishError("campaign source must be promoted before target publication")
-        source = str(promotion.get("main_commit", ""))
+        else:
+            source = str(promotion.get("main_commit", ""))
         if lifecycle.resolve_commit(repo, source) != source:
             raise PublishError("promotion main commit is unavailable")
         ancestor = _git(repo, "merge-base", "--is-ancestor", source, "main")

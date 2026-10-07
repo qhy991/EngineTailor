@@ -570,6 +570,19 @@ def cmd_promote_target(args) -> int:
     return 0
 
 
+def cmd_bind_existing_source(args) -> int:
+    try:
+        from .existing_source import bind
+        out = bind(args.name, args.qualification_task, repo=REPO, spec_path=args.spec,
+                   reviewed_main_commit=args.reviewed_main_commit, evidence_path=args.evidence_path,
+                   dry_run=args.dry_run)
+    except (RuntimeError, OSError, ValueError, KeyError, ImportError) as exc:
+        print(f"existing-source binding error: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps(out, indent=2))
+    return 0
+
+
 def cmd_publish_target(args) -> int:
     try:
         out = _target_publish.publish(
@@ -616,7 +629,7 @@ def cmd_deliver_target(args) -> int:
     import subprocess
     try:
         st = _state.load(args.name)
-        if st.promotion.get("status") == "promoted":
+        if st.promotion.get("status") in {"promoted", "existing_source_requalified"}:
             if st.promotion.get("qualification_task") != args.qualification_task:
                 raise _promotion.PromotionError("existing promotion binds a different qualification task")
         else:
@@ -1301,6 +1314,16 @@ def build_parser() -> argparse.ArgumentParser:
         help="owner-recovery only: leave the minimal substrate refresh pending",
     )
     ppt.set_defaults(func=cmd_promote_target)
+
+    pbs = sub.add_parser("bind-existing-source",
+        help="bind fresh final qualification of an unchanged existing target without applying source")
+    pbs.add_argument("--name", required=True)
+    pbs.add_argument("--qualification-task", required=True)
+    pbs.add_argument("--spec", required=True)
+    pbs.add_argument("--reviewed-main-commit", required=True)
+    pbs.add_argument("--evidence-path", required=True)
+    pbs.add_argument("--dry-run", action="store_true")
+    pbs.set_defaults(func=cmd_bind_existing_source)
 
     pbr = sub.add_parser("recover-promotion-base",
         help="finish an already-promoted target's failed base refresh after committed inventory review")

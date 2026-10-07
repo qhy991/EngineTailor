@@ -347,6 +347,12 @@ def public_realqa_review(reference, folder, proof, candidate, *, spec, target_co
 
 
 def _register_receipt(campaign, repo, spec, commit, receipt_path, receipt):
+    if campaign.promotion.get("status") == "existing_source_requalified" or "reuse_proof" in campaign.promotion:
+        from .existing_source import revalidate, validate_public_spec
+        proof = revalidate(campaign, repo=repo)
+        validate_public_spec(repo, spec, proof)
+        if dt.datetime.now(dt.timezone.utc) >= campaign.wall_window()[1]:
+            raise PublishError("unchanged-source qualification exceeded the owner hard deadline")
     relative = receipt_path.resolve().relative_to(repo.resolve()).as_posix()
     note = {"status": "hardware_qualified", "target_commit": commit,
             "receipt": relative, "receipt_sha256": digest(receipt_path),
@@ -531,9 +537,19 @@ def qualify(name, *, repo, snapshot, timeout=1800, review_path=None, deadline=No
         promotion = campaign.promotion
         commit = promotion.get("target_commit", "")
         current = _git(repo, "rev-parse", campaign.target_branch).stdout.strip()
-        if promotion.get("status") != "promoted" or not commit or current != commit:
+        if promotion.get("status") not in {"promoted", "existing_source_requalified"} or not commit or current != commit:
             raise PublishError("qualification requires the exact current published target")
         spec = _read_json_blob(repo, commit, "target-spec.json")
+        if promotion.get("status") == "existing_source_requalified" or "reuse_proof" in promotion:
+            from .existing_source import revalidate, validate_public_spec
+            proof = revalidate(campaign, repo=repo)
+            validate_public_spec(repo, spec, proof)
+            hard_end = campaign.wall_window()[1]
+            if end is not None and end > hard_end:
+                raise PublishError("unchanged-source qualification cannot extend the owner hard deadline")
+            end = hard_end if end is None else end
+            if remaining() <= 15:
+                raise PublishError("qualification deadline lacks command and cleanup time")
         if spec.get("schema_version") != 3:
             raise PublishError("republish with the delivery contract before qualifying")
         delivery = spec["delivery"]

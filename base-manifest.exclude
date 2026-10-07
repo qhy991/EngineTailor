@@ -6,6 +6,9 @@
 runs/
 # Source-bound experiment reports are evidence, never the shared substrate.
 reports/
+# This narrow own-corpus reuse authority is target preparation, not substrate.
+orchestrate/campaign/existing_source.py
+tests/test_campaign_existing_source.py
 profile/
 paper/
 scratch/
