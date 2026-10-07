@@ -8,6 +8,7 @@ No arm, case, anomaly or quartet may be trimmed or redrawn.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import importlib
 import json
 import math
@@ -144,6 +145,124 @@ def swap_state():
     return counts
 
 
+def remaining(default=1200, *, reserve=0):
+    """Respect the earliest inherited acceptance deadline, including cleanup."""
+    raw = os.environ.get("ENGINETAILOR_ACCEPTANCE_DEADLINE_MONOTONIC")
+    if raw is None:
+        return default
+    bound = float(raw)
+    if not math.isfinite(bound):
+        raise ValueError("invalid realqa child deadline")
+    seconds = min(default, bound - time.monotonic() - reserve)
+    if seconds <= 0:
+        raise TimeoutError("realqa child deadline expired")
+    return seconds
+
+
+def _group_alive(pid):
+    try:
+        os.killpg(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+
+
+@contextlib.contextmanager
+def _standalone_metal_lock(path=None):
+    """Same common lease, retained by inheriting live benchmark descendants."""
+    import fcntl
+    path = Path(path) if path is not None else Path.home() / ".cache/enginetailor/metal-measure.lock"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    descriptor = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        try:
+            fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise ValueError("another EngineTailor local experiment holds the Metal lock") from exc
+        os.set_inheritable(descriptor, True)
+        yield
+    finally:
+        # An explicit LOCK_UN would also unlock inherited copies in live
+        # descendants. Closing releases only this owner's descriptor.
+        os.close(descriptor)
+
+
+class _ServerTermination(BaseException):
+    pass
+
+
+@contextlib.contextmanager
+def _owned_server(snapshot, root, expected, port_file, log):
+    """Bound this arm's server group while preserving its inherited lease."""
+    server = None
+    pending = False
+    handlers = {signum: signal.getsignal(signum) for signum in (signal.SIGTERM, signal.SIGINT)}
+    def forward(signum, unused):
+        nonlocal pending
+        first = not pending
+        pending = True
+        if server is not None:
+            with contextlib.suppress(ProcessLookupError, PermissionError):
+                os.killpg(server.pid, signum)
+        if first:
+            raise _ServerTermination(signum)
+    def cleanup_signal(signum, unused):
+        if server is not None:
+            with contextlib.suppress(ProcessLookupError, PermissionError):
+                os.killpg(server.pid, signum)
+    leak = False
+    try:
+        for signum in handlers:
+            signal.signal(signum, forward)
+        environment = child_environment(snapshot)
+        bound = time.monotonic() + 1200
+        inherited = environment.get("ENGINETAILOR_ACCEPTANCE_DEADLINE_MONOTONIC")
+        if inherited is not None:
+            inherited = float(inherited)
+            if not math.isfinite(inherited):
+                raise ValueError("invalid realqa child deadline")
+            bound = min(bound, inherited)
+        if bound - time.monotonic() <= 0.3:
+            raise TimeoutError("realqa server lacks cleanup time")
+        environment["ENGINETAILOR_ACCEPTANCE_DEADLINE_MONOTONIC"] = str(bound)
+        server = subprocess.Popen([sys.executable, "-P", str(Path(__file__).resolve()),
+            "--server", "--runtime-worktree", str(root), "--expected-commit", expected,
+            "--snapshot", str(snapshot), "--port-file", str(port_file)],
+            cwd=CONTROL_ROOT, env=environment, stdout=log, stderr=subprocess.STDOUT,
+            start_new_session=True, close_fds=False)
+        if pending:
+            raise _ServerTermination()
+        yield server
+        if server.poll() is not None:
+            leak = _group_alive(server.pid)
+    finally:
+        try:
+            for signum in handlers:
+                signal.signal(signum, cleanup_signal)
+            if server is not None:
+                with contextlib.suppress(ProcessLookupError, PermissionError):
+                    os.killpg(server.pid, signal.SIGTERM)
+                try:
+                    server.wait(timeout=0.2)
+                except subprocess.TimeoutExpired:
+                    pass
+                with contextlib.suppress(ProcessLookupError, PermissionError):
+                    os.killpg(server.pid, signal.SIGKILL)
+                server.wait()
+                until = time.monotonic() + 0.08
+                while _group_alive(server.pid) and time.monotonic() < until:
+                    time.sleep(0.01)
+                if _group_alive(server.pid):
+                    raise ValueError("realqa server group did not finish cleanup")
+        finally:
+            for signum, handler in handlers.items():
+                signal.signal(signum, handler)
+    if leak:
+        raise ValueError("realqa server descendants survived leader exit")
+
+
 def _check_tokens(tokens, eos):
     if (not isinstance(tokens, list) or not 1 <= len(tokens) <= 160
             or any(type(t) is not int or not 0 <= t < 151936 for t in tokens)
@@ -217,6 +336,9 @@ def selected_stream(runner, ids, eos, *, teacher_tokens=None):
 def serve(args):
     """One owned model lifetime, no lock nesting; same transport as report bridge."""
     from enginetailor.models.mlx.snapshot import load_tokenizer, resolve_snapshot
+    if "ENGINETAILOR_ACCEPTANCE_DEADLINE_MONOTONIC" not in os.environ:
+        os.environ["ENGINETAILOR_ACCEPTANCE_DEADLINE_MONOTONIC"] = str(time.monotonic() + 1200)
+    remaining(reserve=0.3)
     root = Path(args.runtime_worktree).resolve(strict=True)
     if clean_commit(root) != args.expected_commit:
         raise ValueError("server source moved")
@@ -224,12 +346,16 @@ def serve(args):
     snapshot_record = snapshot_identity(Path(args.snapshot))
     runtime = runtime_module(root)
     snap = resolve_snapshot(DEFAULT_MODEL, DEFAULT_REVISION)
+    # The absolute deadline survives intermediary death; an orphan cannot sit
+    # idle indefinitely with either a model or its inherited lease resident.
     runner = runtime.MlxRunner(snap, variant="fusion")
-    tokenizer = load_tokenizer(snap)
-    inputs = trusted_inputs(args.snapshot)
-    eos = inputs["eos_token_ids"]
     server = None
+    expired = False
+    previous = {signum: signal.getsignal(signum) for signum in (signal.SIGTERM, signal.SIGINT)}
     try:
+        tokenizer = load_tokenizer(snap)
+        inputs = trusted_inputs(args.snapshot)
+        eos = inputs["eos_token_ids"]
         hardware = dict(runner.mx.device_info())
         if (hardware.get("device_name") != "Apple M4"
                 or hardware.get("memory_size") != LIMIT
@@ -323,13 +449,27 @@ def serve(args):
             raise KeyboardInterrupt
         signal.signal(signal.SIGTERM, terminate)
         try:
-            server.serve_forever()
+            while True:
+                server.timeout = min(0.1, remaining(reserve=0.3))
+                server.handle_request()
         except KeyboardInterrupt:
             pass
+        except TimeoutError:
+            expired = True
     finally:
-        if server is not None:
-            server.server_close()
-        runner.close()
+        try:
+            for signum in previous:
+                signal.signal(signum, lambda *_: None)
+            try:
+                if server is not None:
+                    server.server_close()
+            finally:
+                runner.close()
+        finally:
+            for signum, handler in previous.items():
+                signal.signal(signum, handler)
+    if expired:
+        raise TimeoutError("realqa server deadline expired; arm must fail")
     if clean_commit(root) != args.expected_commit or runtime_bindings(root) != bindings:
         raise ValueError("server source changed during owned lifetime")
 
@@ -424,55 +564,47 @@ def _run_arm(snapshot, root, expected, quartet, position, role, *, output=None, 
     with tempfile.TemporaryDirectory(prefix="enginetailor-realqa-arm-") as tmp:
         port_file = Path(tmp) / "port"
         with tempfile.TemporaryFile(mode="w+") as log:
-            server = subprocess.Popen([sys.executable, "-P", str(Path(__file__).resolve()),
-                "--server", "--runtime-worktree", str(root), "--expected-commit", expected,
-                "--snapshot", str(snapshot), "--port-file", str(port_file)],
-                cwd=CONTROL_ROOT, env=child_environment(snapshot), stdout=log, stderr=subprocess.STDOUT)
+            server = None
             try:
-                deadline = time.monotonic() + 180
-                while not port_file.is_file():
-                    if server.poll() is not None or time.monotonic() > deadline:
-                        raise ValueError("owned realqa bridge failed readiness")
-                    time.sleep(0.05)
-                url = "http://127.0.0.1:" + port_file.read_text()
-                info = json_request(url)
-                state["server_info"] = info
-                _persist_partial(output, state)
-                if (info["source_commit"] != expected or info["runtime_bindings"] != bindings
-                        or info["snapshot"] != identity
-                        or info["inputs_sha256"] != canonical_hash(inputs)
-                        or info["suite_sha256"] != quality.SUITE_SHA256):
-                    raise ValueError("server/client source, checkpoint or inputs mismatch")
-                for warmup in (True, False):
-                    for case in inputs["cases"]:
-                        measured = stream_measure(url, {"prompt": case["prompt_token_ids"],
-                            "n_predict": 160, "ignore_eos": False}, inputs["eos_token_ids"])
-                        row = {**case, **measured, "warmup": warmup, "quartet": quartet,
-                            "position": position, "role": role, "source_commit": expected,
-                            "raw_text": tokenizer.decode(measured["output_token_ids"], skip_special_tokens=False),
-                            "text": tokenizer.decode(measured["output_token_ids"], skip_special_tokens=True)}
-                        row["output_sha256"] = canonical_hash({k: row[k] for k in
-                            ("output_token_ids", "raw_text", "text", "finish_reason")})
-                        rows.append(row)
-                        _persist_partial(output, state)
-                        print("REALQA_PROGRESS " + json.dumps({"quartet": quartet, "position": position,
-                            "role": role, "id": row["id"], "warmup": warmup,
-                            "e2e_ms": row["e2e_ms"]}), flush=True)
-                for case in inputs["cases"]:
-                    native.append({**case, **json_request(url + "/native", {
-                        "prompt": case["prompt_token_ids"], "n_predict": 160, "ignore_eos": False})})
+                with _owned_server(snapshot, root, expected, port_file, log) as server:
+                    deadline = time.monotonic() + remaining(180, reserve=0.3)
+                    while not port_file.is_file():
+                        if server.poll() is not None or time.monotonic() > deadline:
+                            raise ValueError("owned realqa bridge failed readiness")
+                        time.sleep(0.05)
+                    url = "http://127.0.0.1:" + port_file.read_text()
+                    info = json_request(url)
+                    state["server_info"] = info
                     _persist_partial(output, state)
-                final_info = json_request(url)
+                    if (info["source_commit"] != expected or info["runtime_bindings"] != bindings
+                            or info["snapshot"] != identity
+                            or info["inputs_sha256"] != canonical_hash(inputs)
+                            or info["suite_sha256"] != quality.SUITE_SHA256):
+                        raise ValueError("server/client source, checkpoint or inputs mismatch")
+                    for warmup in (True, False):
+                        for case in inputs["cases"]:
+                            measured = stream_measure(url, {"prompt": case["prompt_token_ids"],
+                                "n_predict": 160, "ignore_eos": False}, inputs["eos_token_ids"])
+                            row = {**case, **measured, "warmup": warmup, "quartet": quartet,
+                                "position": position, "role": role, "source_commit": expected,
+                                "raw_text": tokenizer.decode(measured["output_token_ids"], skip_special_tokens=False),
+                                "text": tokenizer.decode(measured["output_token_ids"], skip_special_tokens=True)}
+                            row["output_sha256"] = canonical_hash({k: row[k] for k in
+                                ("output_token_ids", "raw_text", "text", "finish_reason")})
+                            rows.append(row)
+                            _persist_partial(output, state)
+                            print("REALQA_PROGRESS " + json.dumps({"quartet": quartet, "position": position,
+                                "role": role, "id": row["id"], "warmup": warmup,
+                                "e2e_ms": row["e2e_ms"]}), flush=True)
+                    for case in inputs["cases"]:
+                        native.append({**case, **json_request(url + "/native", {
+                            "prompt": case["prompt_token_ids"], "n_predict": 160, "ignore_eos": False})})
+                        _persist_partial(output, state)
+                    final_info = json_request(url)
             finally:
-                server.terminate()
-                try:
-                    server.wait(timeout=5)
-                except subprocess.TimeoutExpired:
-                    server.kill()
-                    server.wait()
                 log.seek(0)
                 server_log = log.read()
-                state.update(server_returncode=server.returncode, server_log=server_log)
+                state.update(server_returncode=None if server is None else server.returncode, server_log=server_log)
                 _persist_partial(output, state)
                 if server_log:
                     print("REALQA_SERVER_LOG " + json.dumps(server_log), flush=True)
@@ -787,8 +919,7 @@ def main():
                 output=args.arm_output)
     else:
         # Standalone benchmark is also a complete owned Metal job.
-        from orchestrate.local_experiment import metal_lock
-        with metal_lock():
+        with _standalone_metal_lock():
             result = run_pair(args.snapshot, args.runtime_worktree, args.mode,
                 output=args.output or (worker_output(args.runtime_worktree) if args.mode == "gain" else None))
             if (args.mode == "gain" and not result["gain_passed"]

@@ -119,3 +119,24 @@ assign paging to a process. The reported peak retains the maximum before and
 after the fixed-shape diagnostic resets MLX's peak counter. No primary HTTP
 timing, pairing, quality threshold, oracle or frozen answer is changed. A
 resource rejection cannot be converted to acceptance by this logging update.
+
+Lease descriptors passed by `lock_run` remain inheritable through the canonical
+acceptance runner, gate, arm and owned server. A forced intermediate-parent death
+therefore cannot release the common Metal lease while a descendant lives. The
+standalone benchmark acquires the same common path once, marks its descriptor
+inheritable and closes its own descriptor on exit; it does not explicitly unlock
+live inherited copies. The canonical gate and its arms never acquire another
+lock. No environment variable is treated as proof that a lease is held.
+
+Each arm owns a separate server process group, forwards termination, gives it
+0.2 seconds to close, then kills/reaps and rejects a surviving group. Repeated
+termination signals cannot interrupt that cleanup. The server keeps the earliest
+inherited absolute acceptance deadline, with a bounded1200-second fallback for
+direct internal invocation; its idle HTTP loop expires and closes the runner
+without waiting for a client. Cleanup reserves0.3 seconds. This cooperative
+idle deadline does not preempt a blocked native operation: inherited lease
+ownership still prevents concurrent admission until that process exits, and
+outer group termination remains the enforced active-command bound. Server logs
+and partial observations remain retained on failures. None of this changes the
+oracle, selected token loop, client timestamp boundaries, primary protocol,
+forty arms, statistical rule, source binding or no-redraw policy.

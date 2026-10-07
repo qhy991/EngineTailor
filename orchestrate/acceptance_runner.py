@@ -125,7 +125,9 @@ def _run_captured(
     try:
         process = subprocess.Popen(argv, cwd=cwd, env=child_environment,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-            start_new_session=True)
+            # Preserve only descriptors already marked inheritable by the
+            # outer lock runner; a killed intermediary cannot free a live job.
+            start_new_session=True, close_fds=False)
         reader = threading.Thread(target=stream, daemon=True)
         reader.start()
         if pending_signal is not None:
