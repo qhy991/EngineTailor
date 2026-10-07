@@ -13,6 +13,13 @@ import pytest
 from orchestrate import target_entry
 from orchestrate.campaign import state, target_publish as pub, target_qualify as qual
 
+_REAL_POPEN = subprocess.Popen
+
+
+def forbid_public_model_commands(argv, *args, **kwargs):
+    assert "run.py" not in argv, "review resume must not rerun public model commands"
+    return _REAL_POPEN(argv, *args, **kwargs)
+
 
 def git(repo, *args):
     return subprocess.check_output(["git", "-C", str(repo), *args], text=True).strip()
@@ -248,6 +255,309 @@ def test_changed_answers_need_complete_bound_agent_review(delivery):
     assert qual.semantic_review(reference,candidate,review)["status"]=="PASS"
     review["cases"][0]["verdict"]="uncertain"
     with pytest.raises(pub.PublishError,match="uncertainty"): qual.semantic_review(reference,candidate,review)
+
+
+@pytest.fixture
+def public_realqa(delivery):
+    repo, path, spec = delivery
+    ref = repo / spec["delivery"]["semantic_reference"]
+    generation = dict(max_new_tokens=160, max_context=2048, sampling="greedy", thinking=False,
+                      stop="checkpoint EOS or token budget")
+    cases = [dict(id=f"case{i}", question=f"Real question {i}?", language="en" if i % 2 else "zh",
+                  category=f"category{i % 4}") for i in range(16)]
+    answers = [dict(id=c["id"], prompt_token_ids=[i + 1], token_ids=[2, 4, 3] if i % 2 else [2, 3], text="answer",
+                    raw_text="answer<EOS>", finish_reason="eos") for i, c in enumerate(cases)]
+    inputs = dict(generation=generation, eos_token_ids=[3],
+                  cases=[dict(id=a["id"], prompt_token_ids=a["prompt_token_ids"]) for a in answers])
+    protocol = dict(schema="enginetailor.public_realqa_benchmark.v1", quartets=["ABBA" if i % 2 == 0 else "BAAB" for i in range(10)])
+    for name, value in (("suite.json", dict(cases=cases)), ("inputs.json", inputs),
+                        ("original.json", dict(snapshot_sha256="weights", answers=answers)),
+                        ("request.json", dict(generation=generation))):
+        (ref / name).write_text(json.dumps(value))
+    (ref / "receipt.json").write_text(json.dumps(dict(status="completed", kind="reference",
+        artifacts={p.name: qual.digest(p) for p in ref.iterdir() if p.name != "receipt.json"})))
+    spec["delivery"].update(generation=generation, checkpoint=dict(manifest_sha256="weights"),
+        semantic_receipt_sha256=qual.digest(ref / "receipt.json"), qualification_review=dict(
+            schema="enginetailor.public_realqa_review.v1", selected_api="Session.prefill_top1/decode_top1",
+            suite_sha256=qual.digest(ref / "suite.json"), inputs_sha256=qual._realqa_hash(inputs),
+            protocol_sha256=qual._realqa_hash(protocol)))
+    adapter = repo / "orchestrate/fake.py"
+    adapter.write_text('''import hashlib, json, math, os, statistics, sys
+from pathlib import Path
+def h(obj): return hashlib.sha256(json.dumps(obj,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode()).hexdigest()
+def digest(p): return hashlib.sha256(p.read_bytes()).hexdigest()
+def save(p,obj): p.write_text(json.dumps(obj))
+specpath=Path(os.environ['ENGINETAILOR_TARGET_SPEC']); spec=json.loads(specpath.read_text()); d=spec['delivery']; opt=d['qualification_review']
+environment={'hardware':d['hardware'],'python':sys.version.split()[0],'packages':{'mlx':'0.31.2','mlx-lm':'0.31.3'}}
+identity={k:opt[k] for k in ('suite_sha256','inputs_sha256','protocol_sha256','selected_api')}
+identity.update(source_commit=spec['source_commit'],delivery_source_commit=spec['delivery_source_commit'],selected_variant=spec['selected_variant'],snapshot_sha256='weights',manifest_sha256=digest(specpath.parent/'target-manifest.json'),environment_sha256=h(environment),environment=environment)
+cases=[dict(id=f'case{i}',question=f'Real question {i}?',language='en' if i%2 else 'zh',category=f'category{i%4}') for i in range(16)]
+answers=[dict(id=c['id'],prompt_token_ids=[i+1],token_ids=[2,4,3] if i%2 else [2,3],text='answer',raw_text='answer<EOS>',finish_reason='eos') for i,c in enumerate(cases)]
+action=sys.argv[1]
+if action=='infer':
+    save(Path(sys.argv[sys.argv.index('--output')+1]),dict(**identity,generation=d['generation'],answers=answers))
+elif action=='bench':
+    parent=Path(os.environ['ENGINETAILOR_TARGET_EVIDENCE_DIR']); out=parent/'public-realqa-bench'; out.mkdir(parents=True)
+    inputs=dict(generation=d['generation'],eos_token_ids=[3],cases=[dict(id=a['id'],prompt_token_ids=a['prompt_token_ids']) for a in answers])
+    protocol=dict(schema='enginetailor.public_realqa_benchmark.v1',quartets=['ABBA' if i%2==0 else 'BAAB' for i in range(10)])
+    save(out/'inputs.json',inputs)
+    save(out/'request.json',dict(**identity,schema='enginetailor.public_realqa_benchmark.v1',status='completed',same_source=True,speed_admission=False,inputs=inputs,protocol=protocol,generation=d['generation'],eos_token_ids=[3]))
+    for i in range(40):
+        rows=[dict(**c,**{k:v for k,v in a.items() if k!='id'},warmup=warm,wire_finish_reason='stop',e2e_ms=10.+j,ttft_ms=5.,tpot_ms=1. if j%2 else None,token_arrivals_ms=[5.+k for k in range(len(a['token_ids']))],visible_token_ids=a['token_ids'][:-1],cached_tokens=0,done_received=True) for warm in (True,False) for j,(c,a) in enumerate(zip(cases,answers))]
+        native=[dict(**c,**{k:v for k,v in a.items() if k!='id'},native_e2e_ms=8.) for c,a in zip(cases,answers)]
+        save(out/f'arm{i:02d}.json',dict(**identity,schema='enginetailor.public_realqa_benchmark.v1',status='completed',arm_index=i,quartet=i//4,position=i%4,role=protocol['quartets'][i//4][i%4],rows=rows,native_diagnostic=native,preparation_peak_memory_bytes=1000,peak_memory_bytes=2000,swap_before={'swapins':0,'swapouts':0},swap_after={'swapins':0,'swapouts':0}))
+    def score(rows,key):
+        grouped={}
+        for row in rows:
+            if row[key] is not None: grouped.setdefault(row['category'],[]).append(math.log(row[key]))
+        return math.exp(statistics.mean(statistics.mean(v) for v in grouped.values())) if grouped else None
+    medians=[dict(id=c['id'],category=c['category'],e2e_ms=10.+i,ttft_ms=5.,tpot_ms=1. if i%2 else None) for i,c in enumerate(cases)]
+    scores=[score(rows[16:],'e2e_ms')]*40
+    summary=dict(metric=dict(name='equal_category_geomean_complete_answer_e2e_ms',direction='lower',value_ms=math.exp(statistics.mean(map(math.log,scores)))),arm_scores_ms=scores,case_medians=medians,category_scores_ms={c:score([r for r in medians if r['category']==c],'e2e_ms') for c in sorted({r['category'] for r in medians})},ttft_ms=score(medians,'ttft_ms'),tpot_ms=score(medians,'tpot_ms'),native_median_e2e_ms=8.,peak_memory_bytes=2000,output_occurrences=1920,same_source=True,speed_admission=False,selected_api=identity['selected_api'])
+    save(out/'summary.json',summary)
+    artifacts={p.name:digest(p) for p in out.iterdir()}
+    save(out/'receipt.json',dict(schema='enginetailor.public_realqa_benchmark.v1',status='completed',artifacts=artifacts,**{k:identity[k] for k in ('source_commit','delivery_source_commit','manifest_sha256')}))
+    print('BENCHMARK_JSON '+json.dumps(dict(**identity,schema='enginetailor.public_realqa_benchmark.v1',status='PASS',same_source=True,speed_admission=False,evidence_directory='public-realqa-bench',receipt=dict(path='public-realqa-bench/receipt.json',sha256=digest(out/'receipt.json')),summary=summary)))
+else: print(dict(check='CHECK_JSON {}',gate='GATE PASS',control='CONTROL PASS')[action])
+''')
+    path.write_text(json.dumps(spec))
+    git(repo, "add", "orchestrate/fake.py", str(ref.relative_to(repo)), "spec.json")
+    git(repo, "commit", "-qm", "reviewed CPU public realQA fixture")
+    pub.publish("demo", repo=repo, spec_path=path)
+    return repo, path, spec
+
+
+def public_realqa_pending(repo, **kwargs):
+    with pytest.raises(pub.PublishError, match="public realQA needs identified review"):
+        qual.qualify("demo", repo=repo, snapshot=repo / "weights", timeout=30, **kwargs)
+    staged = repo / state.load("demo").promotion["pending_hardware_review"]["receipt"]
+    pending = json.loads((staged.parent / "public-realqa-review.json").read_text())
+    assert pending["status"] == "review_required" and len(pending["occurrences"]) == 1920
+    assert json.loads((staged.parent / "semantic-review.json").read_text())["status"] == "review_required"
+    assert all(c["verdict"] == "review_required" and not c["reason"] for c in pending["review_template"]["cases"])
+    review = {**pending["review_template"], "reviewer": "CPU fixture independent reviewer", "reviewer_kind": "agent",
+              "method": "Read every complete original and public inference answer; exact benchmark joins checked."}
+    review["cases"] = [{"id": p["id"], "verdict": "unchanged", "reason": "Read complete bound answer."} for p in pending["pairs"]]
+    review_path = repo / "identified-public-review.json"
+    review_path.write_text(json.dumps(review))
+    return staged, review_path
+
+
+def test_public_realqa_identical_requires_review_and_resume_runs_no_models(public_realqa):
+    repo, _, _ = public_realqa
+    staged, review_path = public_realqa_pending(repo)
+    before = staged.read_bytes()
+    with mock.patch.object(qual.subprocess, "Popen", side_effect=forbid_public_model_commands):
+        with pytest.raises(pub.PublishError, match="already sealed"):
+            qual.qualify("demo", repo=repo, snapshot=repo / "weights", review_path=review_path)
+    with mock.patch.object(qual.subprocess, "Popen", side_effect=forbid_public_model_commands):
+        note = qual.qualify("demo", repo=repo, snapshot=repo / "weights", timeout=30,
+                            review_path=review_path, resume_receipt=staged)
+    assert note["status"] == "hardware_qualified" and staged.read_bytes() == before
+    receipt = json.loads((repo / note["receipt"]).read_text())
+    assert receipt["status"] == "PASS" and receipt["resumed_from_receipt"]["sha256"] == qual.digest(staged)
+
+
+def test_public_realqa_does_not_silently_ignore_separate_benchmark_review(public_realqa):
+    repo, _, _ = public_realqa
+    with mock.patch.object(qual.subprocess, "Popen", side_effect=forbid_public_model_commands):
+        with pytest.raises(pub.PublishError, match="one combined --semantic-review"):
+            qual.qualify("demo", repo=repo, snapshot=repo / "weights", benchmark_review_path=repo / "review.json")
+    assert not (repo / "campaigns/demo/delivery-qualification").exists()
+
+
+@pytest.mark.parametrize("field,value", [("reviewer", " "), ("reviewer_kind", "unknown"), ("method", ""), ("method", "x"),
+    ("answers_sha256", "wrong"), ("benchmark_receipt_sha256", "wrong"), ("manifest_sha256", "wrong")])
+def test_public_realqa_review_identity_and_bindings_fail_closed(public_realqa, field, value):
+    repo, _, _ = public_realqa
+    staged, review_path = public_realqa_pending(repo)
+    review = json.loads(review_path.read_text()); review[field] = value; review_path.write_text(json.dumps(review))
+    with pytest.raises(pub.PublishError):
+        qual.qualify("demo", repo=repo, snapshot=repo / "weights", review_path=review_path, resume_receipt=staged)
+    assert state.load("demo").promotion["publication_status"] != "hardware_qualified"
+
+
+@pytest.mark.parametrize("mutation", ["missing", "reordered", "blank_reason", "uncertain"])
+def test_public_realqa_every_identical_case_needs_explicit_review(public_realqa, mutation):
+    repo, _, _ = public_realqa
+    staged, review_path = public_realqa_pending(repo)
+    review = json.loads(review_path.read_text())
+    if mutation == "missing": review["cases"].pop()
+    if mutation == "reordered": review["cases"].reverse()
+    if mutation == "blank_reason": review["cases"][0]["reason"] = " "
+    if mutation == "uncertain": review["cases"][0]["verdict"] = "uncertain"
+    review_path.write_text(json.dumps(review))
+    with pytest.raises(pub.PublishError):
+        qual.qualify("demo", repo=repo, snapshot=repo / "weights", review_path=review_path, resume_receipt=staged)
+
+
+def test_public_realqa_bound_uncertainty_is_retained_and_cannot_be_relabelled(public_realqa):
+    repo, _, _ = public_realqa
+    staged, review_path = public_realqa_pending(repo)
+    before = staged.read_bytes()
+    review = json.loads(review_path.read_text()); review["cases"][0]["verdict"] = "uncertain"
+    review_path.write_text(json.dumps(review))
+    with pytest.raises(pub.PublishError, match="uncertainty"):
+        qual.qualify("demo", repo=repo, snapshot=repo / "weights", review_path=review_path, resume_receipt=staged)
+    failed_path = next((repo / "campaigns/demo/delivery-qualification").glob("*-review-failure-*/receipt.json"))
+    failed = json.loads(failed_path.read_text())
+    assert failed["status"] == "failed" and failed["failure"]["type"] == "semantic_review"
+    assert failed["prior_collection"]["sha256"] == qual.digest(staged)
+    assert (failed_path.parent / "review.json").read_bytes() == review_path.read_bytes()
+    review["cases"][0]["verdict"] = "unchanged"; review_path.write_text(json.dumps(review))
+    with mock.patch.object(qual.subprocess, "Popen", side_effect=forbid_public_model_commands):
+        for resume in (None, staged):
+            with pytest.raises(pub.PublishError, match="forbids same-target redraw or review relabel"):
+                qual.qualify("demo", repo=repo, snapshot=repo / "weights", review_path=review_path, resume_receipt=resume)
+    assert staged.read_bytes() == before and state.load("demo").promotion["publication_status"] != "hardware_qualified"
+
+
+def test_public_realqa_resource_failure_before_primary_arms_cannot_redraw(public_realqa):
+    repo, path, _ = public_realqa
+    adapter = repo / "orchestrate/fake.py"
+    adapter.write_text(adapter.read_text() + "\nif action=='gate': raise RuntimeError('fixture global swapins resource failure')\n")
+    git(repo, "add", "orchestrate/fake.py"); git(repo, "commit", "-qm", "reviewed resource failure fixture")
+    pub.publish("demo", repo=repo, spec_path=path)
+    with pytest.raises(pub.PublishError, match="target gate failed"):
+        qual.qualify("demo", repo=repo, snapshot=repo / "weights", timeout=30)
+    failed_path = next((repo / "campaigns/demo/delivery-qualification").glob("*/receipt.json"))
+    before = failed_path.read_bytes(); failed = json.loads(before)
+    assert failed["status"] == "failed" and failed["failure"]["type"] == "PublishError"
+    assert failed["manifest_sha256"] and failed["source_commit"] and failed["delivery_source_commit"]
+    assert "swapins resource failure" in (failed_path.parent / "gate.log").read_text()
+    assert "bench" not in failed["commands"]
+    with mock.patch.object(qual.subprocess, "Popen", side_effect=forbid_public_model_commands):
+        for resume in (None, failed_path):
+            with pytest.raises(pub.PublishError, match="forbids same-target redraw"):
+                qual.qualify("demo", repo=repo, snapshot=repo / "weights", resume_receipt=resume)
+    assert failed_path.read_bytes() == before
+
+
+@pytest.mark.parametrize("mutation", ["changed", "missing", "extra", "reference", "source_ref"])
+def test_public_realqa_resume_rejects_changed_collection(public_realqa, mutation):
+    repo, _, spec = public_realqa
+    staged, review_path = public_realqa_pending(repo)
+    arm = staged.parent / "benchmark/public-realqa-bench/arm39.json"
+    if mutation == "changed": arm.write_text(arm.read_text() + "\n")
+    if mutation == "missing": arm.unlink()
+    if mutation == "extra": (arm.parent / "extra.json").write_text("{}")
+    if mutation == "reference": (repo / spec["delivery"]["semantic_reference"] / "original.json").write_text("{}")
+    if mutation == "source_ref": git(repo, "update-ref", "refs/heads/target/demo", "main")
+    with mock.patch.object(qual.subprocess, "Popen", side_effect=forbid_public_model_commands):
+        with pytest.raises(pub.PublishError):
+            qual.qualify("demo", repo=repo, snapshot=repo / "weights", review_path=review_path, resume_receipt=staged)
+
+
+@pytest.mark.parametrize("bound", ["omitted", "later", "earlier"])
+def test_public_realqa_review_resume_cannot_extend_deadline(public_realqa, bound):
+    repo, _, _ = public_realqa
+    end = dt.datetime.now(dt.timezone.utc) + dt.timedelta(seconds=120)
+    staged, review_path = public_realqa_pending(repo, deadline=end.isoformat())
+    supplied = end + dt.timedelta(seconds=120) if bound == "later" else end - dt.timedelta(seconds=30) if bound == "earlier" else None
+    note = qual.qualify("demo", repo=repo, snapshot=repo / "weights", review_path=review_path,
+                        resume_receipt=staged, deadline=supplied.isoformat() if supplied else None)
+    receipt = json.loads((repo / note["receipt"]).read_text())
+    assert dt.datetime.fromisoformat(receipt["deadline_utc"]) == (min(end, supplied) if supplied else end)
+
+
+@pytest.mark.parametrize("mutation", ["arm_order", "role", "bool_position", "bool_quartet", "warmup_order",
+    "case_order", "missing_warmup", "missing_native", "duplicate_case", "changed_native", "changed_measured",
+    "changed_warmup", "raw_text", "bad_token", "negative_token", "bool_token", "early_eos", "short_length",
+    "wire_finish", "api", "source", "environment", "inputs", "protocol", "extra_artifact",
+    "nan_e2e", "infinite_arrival", "zero_native", "arrival_order", "wrong_ttft", "wrong_tpot",
+    "cached", "missing_done", "oversized_memory", "bool_memory", "swap", "missing_swap", "summary_drift"])
+def test_public_realqa_recomputes_full_raw_binding_after_hashes_are_resigned(public_realqa, mutation):
+    repo, _, _ = public_realqa
+    staged, _ = public_realqa_pending(repo)
+    metadata = json.loads(staged.read_text()); proof = metadata["public_realqa"]
+    evidence = staged.parent / "benchmark/public-realqa-bench"
+    arm_path = evidence / "arm00.json"; arm = json.loads(arm_path.read_text())
+    if mutation == "arm_order": arm["arm_index"] = 1
+    if mutation == "role": arm["role"] = "B"
+    if mutation == "bool_position": arm["position"] = False
+    if mutation == "bool_quartet": arm["quartet"] = False
+    if mutation == "warmup_order": arm["rows"][0]["warmup"] = False
+    if mutation == "case_order": arm["rows"][0], arm["rows"][1] = arm["rows"][1], arm["rows"][0]
+    if mutation == "missing_warmup": arm["rows"].pop(0)
+    if mutation == "missing_native": arm["native_diagnostic"].pop()
+    if mutation == "duplicate_case": arm["rows"][1] = arm["rows"][0]
+    if mutation == "changed_native": arm["native_diagnostic"][0]["text"] = "different"
+    if mutation == "changed_measured": arm["rows"][16]["text"] = "different"
+    if mutation == "changed_warmup": arm["rows"][0]["text"] = "different"
+    if mutation == "raw_text": arm["rows"][0]["raw_text"] = "partial"
+    if mutation == "bad_token": arm["rows"][0]["token_ids"] = [151936, 3]
+    if mutation == "negative_token": arm["rows"][0]["token_ids"] = [-1, 3]
+    if mutation == "bool_token": arm["rows"][0]["token_ids"] = [True, 3]
+    if mutation == "early_eos": arm["rows"][0]["token_ids"] = [3, 2, 3]
+    if mutation == "short_length": arm["rows"][0].update(token_ids=[2], finish_reason="length")
+    if mutation == "wire_finish": arm["rows"][0]["wire_finish_reason"] = "length"
+    if mutation == "api": arm["selected_api"] = "different"
+    if mutation == "source": arm["source_commit"] = "different"
+    if mutation == "environment": arm["environment_sha256"] = "different"
+    if mutation == "nan_e2e": arm["rows"][0]["e2e_ms"] = float("nan")
+    if mutation == "infinite_arrival": arm["rows"][0]["token_arrivals_ms"][1] = float("inf")
+    if mutation == "zero_native": arm["native_diagnostic"][0]["native_e2e_ms"] = 0
+    if mutation == "arrival_order": arm["rows"][0]["token_arrivals_ms"].reverse()
+    if mutation == "wrong_ttft": arm["rows"][0]["ttft_ms"] = 4
+    if mutation == "wrong_tpot": arm["rows"][0]["tpot_ms"] = 1
+    if mutation == "cached": arm["rows"][0]["cached_tokens"] = 1
+    if mutation == "missing_done": arm["rows"][0]["done_received"] = False
+    if mutation == "oversized_memory": arm["peak_memory_bytes"] = 17179869185
+    if mutation == "bool_memory": arm["preparation_peak_memory_bytes"] = False
+    if mutation == "swap": arm["swap_after"]["swapouts"] = 1
+    if mutation == "missing_swap": del arm["swap_before"]
+    arm_path.write_text(json.dumps(arm))
+    if mutation in {"inputs", "protocol"}:
+        request_path = evidence / "request.json"; request = json.loads(request_path.read_text())
+        if mutation == "inputs": request["inputs"]["cases"][0]["prompt_token_ids"] = [99]
+        else: request["protocol"]["quartets"] = ["AAAA"] * 10
+        request_path.write_text(json.dumps(request))
+    if mutation == "extra_artifact": (evidence / "arm40.json").write_text("{}")
+    if mutation == "summary_drift":
+        summary_path = evidence / "summary.json"; summary = json.loads(summary_path.read_text())
+        summary["metric"]["value_ms"] /= 2; summary_path.write_text(json.dumps(summary)); proof["summary"] = summary
+    # Refresh all raw hashes and proof so a hash-only validator would accept.
+    receipt_path = evidence / "receipt.json"; receipt = json.loads(receipt_path.read_text())
+    receipt["artifacts"] = {name: qual.digest(evidence / name) for name in receipt["artifacts"]}
+    receipt_path.write_text(json.dumps(receipt)); proof["receipt"]["sha256"] = qual.digest(receipt_path)
+    spec = pub._read_json_blob(repo, metadata["target_commit"], "target-spec.json")
+    with pytest.raises(pub.PublishError):
+        qual.public_realqa_review(repo / spec["delivery"]["semantic_reference"], staged.parent / "benchmark", proof,
+            json.loads((staged.parent / "answers.json").read_text()), spec=spec, target_commit=metadata["target_commit"],
+            manifest_sha256=qual._target_manifest_sha256(repo, metadata["target_commit"], spec),
+            answers_sha256=qual.digest(staged.parent / "answers.json"))
+
+
+@pytest.mark.parametrize("mutation", ["schema", "unknown_field", "missing_hash", "bad_hash", "version2", "unknown_api", "bool_version"])
+def test_public_realqa_opt_in_schema_is_explicit_and_fail_closed(delivery, mutation):
+    _, _, spec = delivery
+    opt = dict(schema="enginetailor.public_realqa_review.v1", selected_api="Session.prefill_top1/decode_top1", suite_sha256="a" * 64,
+               inputs_sha256="b" * 64, protocol_sha256="c" * 64)
+    spec["delivery"]["qualification_review"] = opt
+    if mutation == "schema": opt["schema"] = "unknown"
+    if mutation == "unknown_field": opt["automatic_identical_pass"] = True
+    if mutation == "missing_hash": del opt["suite_sha256"]
+    if mutation == "bad_hash": opt["suite_sha256"] = "G" * 64
+    if mutation == "version2": spec["delivery"]["schema_version"] = 2
+    if mutation == "unknown_api": opt["selected_api"] = "future-unknown-schedule"
+    if mutation == "bool_version": spec["delivery"]["schema_version"] = True
+    with pytest.raises(pub.PublishError, match="qualification_review"):
+        pub._validate_delivery(spec)
+
+
+def test_public_realqa_expired_inherited_deadline_blocks_review_only_resume(public_realqa):
+    repo, _, _ = public_realqa
+    end = dt.datetime.now(dt.timezone.utc) + dt.timedelta(seconds=120)
+    staged, review_path = public_realqa_pending(repo, deadline=end.isoformat())
+    class LateDate(dt.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            late = end + dt.timedelta(seconds=1)
+            return late.astimezone(tz) if tz else late.replace(tzinfo=None)
+    with mock.patch.object(qual.dt, "datetime", LateDate), mock.patch.object(qual.subprocess, "Popen", side_effect=forbid_public_model_commands):
+        with pytest.raises(pub.PublishError, match="deadline expired"):
+            qual.qualify("demo", repo=repo, snapshot=repo / "weights", review_path=review_path, resume_receipt=staged)
+    assert state.load("demo").promotion["publication_status"] != "hardware_qualified"
 
 
 def multiple_modes(delivery):

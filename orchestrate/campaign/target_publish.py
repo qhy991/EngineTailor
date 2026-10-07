@@ -174,6 +174,17 @@ def _validate_delivery(spec: dict[str, Any]) -> None:
     required = {"schema_version", "python", "requirements", "tools", "commands", "resource",
                 "hardware", "checkpoint", "generation", "semantic_reference", "semantic_receipt_sha256", "validators", "example_prompt"}
     version = delivery.get("schema_version") if isinstance(delivery, dict) else None
+    if isinstance(delivery, dict) and "qualification_review" in delivery:
+        required.add("qualification_review")
+        review = delivery["qualification_review"]
+        if (type(version) is not int or version != 1 or not isinstance(review, dict)
+                or set(review) != {"schema", "selected_api", "suite_sha256", "inputs_sha256", "protocol_sha256"}
+                or review.get("schema") != "enginetailor.public_realqa_review.v1"
+                or not isinstance(review.get("selected_api"), str)
+                or review["selected_api"] not in {"Session.prefill_top1/decode_top1", "MlxRunner.stream_tokens"}
+                or any(not isinstance(review.get(key), str) or not re.fullmatch(r"[0-9a-f]{64}", review[key])
+                       for key in ("suite_sha256", "inputs_sha256", "protocol_sha256"))):
+            raise PublishError("qualification_review requires the exact single-mode public realQA review contract")
     if version == 2:
         required |= {"modes", "auxiliary_checkpoint"}
     if not isinstance(delivery, dict) or set(delivery) != required or version not in {1, 2}:

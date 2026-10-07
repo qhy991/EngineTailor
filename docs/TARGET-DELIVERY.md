@@ -157,6 +157,87 @@ paths keep the same overall and per-language >=98% scorer and separate corrupt
 invocation. Component output streams into raw logs before completion; only
 component verdict lines are prefixed, leaving one aggregate acceptance verdict.
 
+## Opt-in single-mode public realQA review
+
+A delivery-contract version1 spec can explicitly add `qualification_review`:
+
+```json
+{
+  "schema": "enginetailor.public_realqa_review.v1",
+  "selected_api": "Session.prefill_top1/decode_top1",
+  "suite_sha256": "<SHA-256 of the frozen suite.json bytes>",
+  "inputs_sha256": "<canonical SHA-256 of the frozen inputs object>",
+  "protocol_sha256": "<canonical SHA-256 of the reviewed public benchmark protocol>"
+}
+```
+
+Use the actual accepted source's selected API; a future stream selection requires
+its own reviewed spec and qualification. All three hashes must be lowercase
+64-character hex. Canonical object hashes use UTF-8 JSON with `ensure_ascii=False`,
+sorted keys and separators `(',', ':')`; raw artifact hashes cover exact bytes.
+This opt-in is only for one fixed implementation and the complete sixteen-case,
+normal-EOS greedy output160/context2048 realQA workload. It does not declare
+extra modes or an auxiliary checkpoint. Specs without this field retain their
+historical qualification behavior.
+
+The public benchmark writes outside the target under
+`ENGINETAILOR_TARGET_EVIDENCE_DIR/public-realqa-bench`. Its single
+`BENCHMARK_JSON` proof uses schema `enginetailor.public_realqa_benchmark.v1`,
+`status: PASS`, `same_source: true`, `speed_admission: false`, relative
+`evidence_directory: public-realqa-bench`, and a `receipt` descriptor containing
+`path: public-realqa-bench/receipt.json` and its raw `sha256`. The completed
+receipt hashes exactly `inputs.json`, `request.json`, `summary.json` and ordered
+`arm00.json` through `arm39.json`. Request, arms, inference and proof bind the
+actual manifest SHA, promoted `source_commit`, reviewed `delivery_source_commit`,
+selected variant/API, snapshot, suite, canonical inputs/protocol and environment.
+Request also retains the full inputs, protocol, generation, EOS and environment
+objects. Each arm identifies integer arm/quartet/position and alternating
+ABBA/BAAB role; it retains 32 ordered HTTP answers (sixteen warmup then sixteen
+measured) and sixteen ordered `native_diagnostic` answers. Complete answer keys
+are `id`, `prompt_token_ids`, `token_ids`, `text`, `raw_text`, `finish_reason`;
+HTTP rows also retain `warmup` and `wire_finish_reason`. Case language/category
+remain bound to the suite. EOS must terminate the token list; a length finish
+requires the complete160-token budget.
+
+Qualification runs the public checks, gate, corrupt control, benchmark and full
+inference, verifies source before and after, and joins **all 1,920 benchmark
+occurrences** exactly to the sixteen public inference answers. It then seals a
+`review_required` receipt and a `public-realqa-review.json` containing complete
+original/public pairs, occurrence bindings and a `review_template`. Even
+identical answers require an identified review. Copy the template to a file
+outside the sealed collection, fill `reviewer`, `reviewer_kind` (`agent` or
+`human`), a concrete `method` of at least sixteen characters, and every ordered
+case's explicit `unchanged`/`equivalent` verdict and reason. Changed original/public pairs require literal original and
+candidate excerpts. These are identified, hash-bound records, not cryptographic
+signatures. This is one combined inference/benchmark review; `--benchmark-review`
+is rejected for this opt-in. Supply the completed file with `--semantic-review` and
+`--resume-receipt` to the qualifier; it validates all sealed bytes and authority
+without rerunning any model commands or replacing raw output. The original
+deadline remains the upper bound, including when a later deadline is supplied.
+Only the resulting green exact-commit receipt registers `hardware_qualified`.
+
+A pending collection permits only review-only resume. Failed opt-in collection
+receipts retain exact target/source/manifest/tool authority, raw artifacts and
+failure context; fresh collection and resume both reject that exact failed
+target. An identified, bound uncertain/regressed semantic verdict is retained
+as a separate failed-review receipt and cannot be relabelled to admit it. Blank
+or incomplete reviewer metadata remains pending and can be completed. This
+version does not automatically classify or retry startup failures: even a
+documented zero-observation infrastructure recovery requires a separately
+identified, reviewed publication/qualification. Keep every prior failure and
+write the evidence-backed replan; a resource, numerical, quality or semantic
+failure is not a startup retry. Never clear receipts or reset the deadline to
+obtain a favorable draw.
+
+This schema reviews the sixteen unique public inference outputs and proves
+that every benchmark occurrence is one of those exact outputs. It cannot attach
+a separate semantic review to a different benchmark answer. Such an occurrence
+is retained and blocks for missing bound review; token differences do not
+establish a numerical or semantic regression. A separately reviewed schema
+would be needed to support those additional outputs. Public same-source
+measurements establish no source speedup; campaign performance admission and
+the unchanged numerical oracle remain independent authorities.
+
 ## Specification and selection
 
 `common_runtime_files` and `overlay_files` enumerate the promoted source.
