@@ -110,3 +110,12 @@ uses the original session generation schedule. If a later candidate selects
 controller-reviewed adaptation to consume that same selected Interface before
 delivery qualification. This change does not certify a stream candidate through
 the old public session-only delivery path.
+
+Resource failures retain a `REALQA_RESOURCE_JSON` observation before rejection.
+The whole-host swapin/swapout equality rule, full numerical quality lifetime and
+16GiB cap remain fixed. Stage observations distinguish oracle completion,
+candidate preparation, numerical completion and candidate close; they do not
+assign paging to a process. The reported peak retains the maximum before and
+after the fixed-shape diagnostic resets MLX's peak counter. No primary HTTP
+timing, pairing, quality threshold, oracle or frozen answer is changed. A
+resource rejection cannot be converted to acceptance by this logging update.

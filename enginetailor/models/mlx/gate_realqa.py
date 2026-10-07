@@ -108,10 +108,29 @@ def validate_measured_answers(root, evidence, *, same_source=False):
         "source_pair": {"base": base, "candidate": pair_request["candidate_commit"]}}
 
 
+def quality_resources(source, swap_before, swap_after, peaks, phases):
+    """Persist resource observations before enforcing the unchanged limits."""
+    observation = {"schema": "enginetailor.realqa_quality_resources.v1",
+        "source_commit": source, "swap_before": swap_before, "swap_after": swap_after,
+        "peak_memory_bytes_by_phase": peaks, "phase_swap_observations": phases,
+        "swap_counter_scope": "whole host; process attribution unknown"}
+    print("REALQA_RESOURCE_JSON " + json.dumps(observation), flush=True)
+    if not peaks or any(type(value) is not int or not 0 <= value <= 17179869184
+                        for value in peaks.values()):
+        raise ValueError("quality lifetime exceeds16GiB or has invalid memory observations")
+    if any(type(state.get(key)) is not int or state[key] < 0
+           for state in (swap_before, swap_after) for key in ("swapins", "swapouts")):
+        raise ValueError("invalid numerical quality swap counters")
+    if any(swap_after[key] != swap_before[key] for key in ("swapins", "swapouts")):
+        raise ValueError("system swapped during numerical quality lifetime")
+    return max(peaks.values())
+
+
 def run_quality(snapshot, root, *, corrupt=False):
     root = Path(root).resolve(strict=True)
     source, bindings = clean_commit(root), runtime_bindings(root)
     swap_before = swap_state()
+    resource_phases = [{"phase": "lifetime_start", "swap": swap_before}]
     inputs = trusted_inputs(snapshot)
     identity = snapshot_identity(Path(snapshot))
     os.environ["ENGINETAILOR_MODEL_DIR"] = str(Path(snapshot).resolve())
@@ -123,13 +142,17 @@ def run_quality(snapshot, root, *, corrupt=False):
     # package search paths for candidate runtime execution. The scorer and
     # reference generation bodies are unchanged gate_m4 code.
     references = quality._reference_questions(snap, tokenizer, cases)
+    resource_phases.append({"phase": "oracle_complete", "swap": swap_state()})
     expected_prompts = {c["id"]: c["prompt_token_ids"] for c in inputs["cases"]}
     if any(list(r.prompt_ids) != expected_prompts[r.case.id] for r in references):
         raise ValueError("HTTP and numerical prompts differ")
     runtime = runtime_module(root)
     runner = runtime.MlxRunner(snap, variant="fusion")
+    resource_peaks = {}
     timing = None
     try:
+        resource_peaks["preparation"] = runner.memory_stats()["peak_bytes"]
+        resource_phases.append({"phase": "candidate_ready", "swap": swap_state()})
         if (runner.variant != "fusion" or set(runner.weight_dtypes) != {"bfloat16"}
                 or set(runtime.mlx_parameter_dtype_summary(runner.model)) != {"bfloat16"}):
             raise ValueError("numerical path must execute selected BF16 fusion")
@@ -159,22 +182,22 @@ def run_quality(snapshot, root, *, corrupt=False):
                 sum(r.total for c, r in stream_cases if c.language == language))) for language in quality.LANGUAGES))
         print("selected_stream_api=" + selected_api(runner), flush=True)
         quality._print_results(stream_results, control=corrupt)
+        resource_peaks["quality"] = runner.memory_stats()["peak_bytes"]
+        resource_phases.append({"phase": "quality_complete", "swap": swap_state()})
         # Keep the original P512/O128 synchronized measurement as a diagnostic,
         # never substitute it for real-answer client E2E admission.
         if not corrupt:
             timing = benchmark_decode(runner, build_prompt_ids(tokenizer, workload.prompt_tokens),
                                       workload, warmup=DEFAULT_WARMUP, repeats=DEFAULT_REPEATS).to_dict()
-        peak = runner.memory_stats()["peak_bytes"]
-        if type(peak) is not int or not 0 <= peak <= 17179869184:
-            raise ValueError("quality lifetime exceeds16GiB")
+        resource_peaks["post_diagnostic"] = runner.memory_stats()["peak_bytes"]
     finally:
         runner.close()
     if (clean_commit(root) != source or runtime_bindings(root) != bindings
             or snapshot_identity(Path(snapshot)) != identity):
         raise ValueError("numerical source/checkpoint changed")
     swap_after = swap_state()
-    if any(swap_after[k] != swap_before[k] for k in ("swapins", "swapouts")):
-        raise ValueError("system swapped during numerical quality lifetime")
+    resource_phases.append({"phase": "candidate_closed", "swap": swap_after})
+    peak = quality_resources(source, swap_before, swap_after, resource_peaks, resource_phases)
     reference_rows = [{"id": r.case.id, "language": r.case.language,
         "prompt_token_ids": list(r.prompt_ids), "token_ids": list(r.tokens)} for r in references]
     result = {"source_commit": source, "runtime_bindings": bindings,
@@ -192,6 +215,7 @@ def run_quality(snapshot, root, *, corrupt=False):
                                       for language, r in stream_results.languages},
         "peak_memory_bytes": peak, "environment": environment,
         "swap_before": swap_before, "swap_after": swap_after,
+        "quality_resource_observations": {"peaks": resource_peaks, "phases": resource_phases},
         "fixed_shape_diagnostic": timing, "semantic_review": "separate_required_review"}
     print("REALQA_QUALITY_JSON " + json.dumps(result, ensure_ascii=False), flush=True)
     return result

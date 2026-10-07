@@ -65,6 +65,33 @@ def test_small_gain_has_no_effect_floor_and_t_df9():
     assert len(result["case_quartet_ratios"]["case0"]) == 10
 
 
+def test_quality_memory_peak_survives_diagnostic_reset(capsys):
+    stable = {"swapins": 24, "swapouts": 0}
+    peaks = {"preparation": 6000, "quality": 9000, "post_diagnostic": 1000}
+    assert gate.quality_resources(BASE, stable, stable, peaks, []) == 9000
+    record = json.loads(capsys.readouterr().out.removeprefix("REALQA_RESOURCE_JSON "))
+    assert record["peak_memory_bytes_by_phase"] == peaks
+    assert record["source_commit"] == BASE
+
+
+@pytest.mark.parametrize("failure", ["swapin", "swapout", "initial_peak", "invalid_peak", "invalid_counter"])
+def test_quality_resource_rejection_retains_observations(failure, capsys):
+    before, after = {"swapins": 10, "swapouts": 20}, {"swapins": 10, "swapouts": 20}
+    peaks = {"preparation": 1000, "quality": 2000, "post_diagnostic": 100}
+    if failure == "swapin": after["swapins"] += 1
+    elif failure == "swapout": after["swapouts"] += 1
+    elif failure == "initial_peak": peaks["preparation"] = bench.LIMIT + 1
+    elif failure == "invalid_peak": peaks["quality"] = True
+    elif failure == "invalid_counter": after["swapins"] = True
+    with pytest.raises(ValueError):
+        gate.quality_resources(BASE, before, after, peaks, [{"phase": "candidate_closed", "swap": after}])
+    output = capsys.readouterr().out
+    record = json.loads(output.removeprefix("REALQA_RESOURCE_JSON "))
+    assert record["swap_before"] == before and record["swap_after"] == after
+    assert record["peak_memory_bytes_by_phase"] == peaks
+    assert "GATE PASS" not in output and "CONTROL PASS" not in output
+
+
 def test_aa_needs_containment_one_and_is_not_a_gain():
     result = decide(fixture(1.))
     assert result["calibration_passed"]
