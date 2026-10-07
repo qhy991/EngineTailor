@@ -4,6 +4,12 @@ This is the canonical source-control lifecycle for building one specialized
 engine without turning the repository into a cross-product of models,
 accelerators, workloads, and abandoned experiments.
 
+After an explicit owner reopening of an unchanged qualified tip, source
+finalization retains the earlier closeout and writes a timestamped receipt.
+It checks the earlier receipt against committed unchanged main bytes and binds
+its hash in the new receipt. The same clock, qualification, archive and
+quiescence checks apply; this creates no extra research epoch or source admission.
+
 ## Branch roles
 
 ```text

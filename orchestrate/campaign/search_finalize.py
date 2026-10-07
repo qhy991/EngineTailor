@@ -214,15 +214,41 @@ def validate(st, qualification_slug, evidence_paths, *, repo, now=None, reserve_
         "delivery_reserve": reserve}
 
 
+def _receipt_target(folder, plan, repo):
+    """An owner-reopened unchanged tip gets another receipt, never an overwrite."""
+    stem = plan["stage"] + "-" + plan["integration_commit"][:12]
+    previous = []
+    for path in folder.glob(stem + "*.json"):
+        relative = path.relative_to(repo.resolve()).as_posix()
+        raw = _regular_committed(repo, relative)
+        record = json.loads(raw)
+        pins = ("campaign", "stage", "integration_commit", "source_search_cutoff_utc",
+                "hard_deadline_utc", "qualification_task")
+        if (not isinstance(record, dict) or record.get("schema_version") != 1
+                or any(record.get(k) != plan[k] for k in pins)
+                or record.get("status") != "stopped_incomplete"
+                or record.get("scientific_completion") is not False
+                or not isinstance(record.get("finalized_utc"), str)
+                or continuation._parse(record["finalized_utc"]) >= continuation._parse(plan["finalized_utc"])):
+            raise SearchFinalizeError("prior closeout does not bind an earlier unchanged qualified window")
+        previous.append((record["finalized_utc"], relative, hashlib.sha256(raw).hexdigest()))
+    if not previous:
+        return folder / (stem + ".json")
+    _, relative, digest = max(previous)
+    plan["previous_closeout"] = {"path": relative, "sha256": digest}
+    stamp = continuation._parse(plan["finalized_utc"]).strftime("%Y%m%dT%H%M%SZ")
+    return folder / (stem + "-" + stamp + ".json")
+
+
 def finalize(name, qualification_slug, evidence_paths, *, repo, dry_run=False, now=None, reserve_spec=None):
     with state.campaign_lock(name), merge._merge_lock():
         st = state.load(name)
         plan = validate(st, qualification_slug, evidence_paths, repo=repo, now=now, reserve_spec=reserve_spec)
+        folder = state.campaign_dir(name) / "source-search-closeout"
+        output = _receipt_target(folder, plan, repo)
         if dry_run:
             return {**plan, "dry_run": True}
-        folder = state.campaign_dir(name) / "source-search-closeout"
         folder.mkdir(exist_ok=True)
-        output = folder / (plan["stage"] + "-" + plan["integration_commit"][:12] + ".json")
         with output.open("x") as stream:
             json.dump(plan, stream, sort_keys=True, indent=2)
             stream.write("\n")

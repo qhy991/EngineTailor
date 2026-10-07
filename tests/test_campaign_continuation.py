@@ -257,6 +257,63 @@ def test_source_finalize_dry_run_then_stop_preserves_search_and_clock(final_rese
     assert result["directions_unresolved"] and not result["public_delivery_qualified"]
 
 
+def test_source_refinalize_preserves_committed_prior_receipt_and_state(final_reserve):
+    repo, current, now = final_reserve
+    evidence = ["campaigns/old/closeout.md"]
+    first = search_finalize.finalize(current.name, "new-final", evidence, repo=repo, now=now)
+    path = repo / first["receipt"]
+    raw = path.read_bytes()
+    commit(repo, "retain first closeout")
+    # Simulate only supported owner-reopen's status transition. All actual
+    # finalizer lifecycle, task, clock and material checks still run.
+    reopened = state.load(current.name)
+    reopened.status = "running"
+    state.save(reopened)
+    before = state.state_path(current.name).read_bytes()
+    later = now + dt.timedelta(seconds=1)
+    dry = search_finalize.finalize(current.name, "new-final", evidence, repo=repo, now=later, dry_run=True)
+    assert state.state_path(current.name).read_bytes() == before
+    assert dry["previous_closeout"] == {"path": first["receipt"], "sha256": hashlib.sha256(raw).hexdigest()}
+    second = search_finalize.finalize(current.name, "new-final", evidence, repo=repo, now=later)
+    assert second["receipt"] != first["receipt"] and path.read_bytes() == raw
+    expected = reopened.to_dict()
+    expected["status"] = "stopped_incomplete"
+    assert state.load(current.name).to_dict() == expected
+    assert len(list(path.parent.glob("*.json"))) == 2
+
+
+@pytest.mark.parametrize("bad", ["uncommitted", "local-tamper", "symlink", "foreign-window", "future", "missing-timestamp"])
+def test_source_refinalize_rejects_unbound_prior_without_mutation(final_reserve, bad):
+    repo, current, now = final_reserve
+    evidence = ["campaigns/old/closeout.md"]
+    first = search_finalize.finalize(current.name, "new-final", evidence, repo=repo, now=now)
+    path = repo / first["receipt"]
+    if bad in {"foreign-window", "future", "missing-timestamp"}:
+        data = json.loads(path.read_bytes())
+        if bad == "missing-timestamp":
+            data.pop("finalized_utc")
+        else:
+            data["hard_deadline_utc" if bad == "foreign-window" else "finalized_utc"] = "2099-01-01T00:00:00Z"
+        path.write_bytes(c._json_bytes(data))
+    if bad != "uncommitted":
+        commit(repo, "retain prior closeout")
+    if bad == "local-tamper":
+        path.write_text(path.read_text()+" ")
+    elif bad == "symlink":
+        retained = path.with_suffix(".retained")
+        path.rename(retained)
+        path.symlink_to(retained)
+    reopened = state.load(current.name)
+    reopened.status = "running"
+    state.save(reopened)
+    before = state.state_path(current.name).read_bytes()
+    files = list(path.parent.iterdir())
+    with pytest.raises((ValueError, RuntimeError)):
+        search_finalize.finalize(current.name, "new-final", evidence, repo=repo, now=now+dt.timedelta(seconds=1))
+    assert state.state_path(current.name).read_bytes() == before
+    assert list(path.parent.iterdir()) == files
+
+
 def original_window_spec(repo, st, *, start, end, cutoff):
     fmt = lambda value: value.strftime("%Y-%m-%dT%H:%M:%SZ")
     st.objective_path = "campaigns/old/OWNER-ORIGINAL.md"
