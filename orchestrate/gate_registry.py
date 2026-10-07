@@ -74,6 +74,17 @@ class GateCapability:
 # not optimization acceptance authorities and must never become eligible just
 # because their filenames happen to start with ``gate_``.
 GATES = {
+    # Separately identified Qwen3 M4 real-answer workload. Trusted controller
+    # bytes measure immutable candidate runtime; gain and qualification are
+    # distinct prospective modes, never worker-controlled thresholds.
+    "enginetailor.models.mlx.gate_realqa": GateCapability(
+        precisions=frozenset({"bf16"}),
+        allowed_flags=frozenset({"--mode"}),
+        value_flags=(("--mode", frozenset({"gain", "qualify", "calibrate"})),),
+        max_shape_positionals=0,
+        trusted_entry=True,
+        semantic_module="enginetailor.models.mlx.gate_semantic_realqa",
+    ),
     "enginetailor.models.minicpm.gate_dspark_gain": GateCapability(
         precisions=frozenset({"bf16"}),
         allowed_flags=frozenset(),

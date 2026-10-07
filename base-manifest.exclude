@@ -4,6 +4,8 @@
 
 # Research records, target state, and external source copies stay on main.
 runs/
+# Source-bound experiment reports are evidence, never the shared substrate.
+reports/
 profile/
 paper/
 scratch/
