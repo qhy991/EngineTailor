@@ -1,0 +1,145 @@
+# Qwen3-0.6B / M4 BF16 / real-question latency / twelve hours
+
+Fixed target qwen3-06b-m4-bf16-realqa-v1, Qwen/Qwen3-0.6B revision
+c1899de289a04d12100db370d81485cdf75e47ca, Apple M4/16GiB, BF16,
+context2048/output160, unchanged16-question optimization-qa.json.
+This is a separately identified real-question workload, not old P512/O128.
+Selected source is enginetailor/models/mlx/m4/engine.py variant fusion,
+not legacy candidate_fusion.py. Source matches promoted dec7b1fdae; public
+qualified target6d60bf84 is evidence only. Freeze baseline fusion with
+semantic_compare --runtime mlx-m4; preserve public reference rollback and
+unchanged gate_m4 numerical authority. Fixed P512/O128 is a diagnostic guard,
+not the new primary.
+
+Today's full16x5 comparison is reports/qwen3-m4-framework-20261007/REPORT.md,
+summary.json, quality-review.json, plan.json, inputs.json and program/bridge.py;
+companion llama results in reports/qwen3-m4-llama-20261007. Complete-answer
+latency ET220.410818ms, SGLang208.395893ms, llamaF16187.062995ms, stockMLX221.234519ms;
+TTFT49.334467/45.851897/31.294265ms; TPOT15.907153/15.285635/14.526153ms.
+These are descriptive historical anchors, not a stable-gain test. Short-answer
+ET timing was noisy (max/min up to2.096); investigate scheduling/control/
+transport with A/A before a tiny-gain claim. External semantic uncertainty is
+recorded in quality-review.json; do not call every faster framework equivalent.
+
+First measured directions: host per-token synchronization and generation
+schedule/stream overlap; prefill/last-token head and short-request initialization;
+full-step compiler versus existing block scope; attention/KV memory traffic and
+layout only if fresh profile demonstrates recoverable share. Reuse upstream
+MLX-LM generation ideas selectively. Preserve output streaming/EOS and real
+client arrival measurement. Prior full-step/attention confirmations failed
+stability: a changed workload or mechanism needs fresh headroom, not a redraw.
+Inspect reports before deciding whether compute or bridge overhead dominates.
+
+
+## Owner instruction, clock and priority
+
+The human explicitly requests a NEW twelve-hour optimization plan for current
+implementations that trail other inference engines. Performance is the FIRST
+objective. This is not a support-only or documentation-only campaign. Each lane
+has twelve elapsed hours from its initialization; the two M4 lanes run during
+the same window, not twelve hours each in sequence. Count preparation and lock
+wait in the budget. Reserve the final TWO hours for exact-tip qualification,
+complete answer review, archive, promotion and hardware-qualified delivery.
+Read created_at from campaign_state.json, write exact UTC/local deadline and
+source cutoff to PLAN, and use supported clock/finalization tooling. Never
+extend time, reset old clocks, or quietly shorten the measurement set. Up to
+24 bounded tasks, one worker per lane, ordinarily <=90 minutes per task and
+<=120 minutes hard worker timeout, bounded by remaining source/closeout time.
+Three STOPs require evidence-backed replan and resume while time remains.
+Only a legitimate closed frontier or elapsed budget normally terminates work;
+unresolved common optimization coverage means stopped_incomplete, not saturation.
+
+## Source, roles, and first bounded preparation
+
+Seed exact trusted main df22b0b8cf10bd820643a0b5325a33b53b99b32b. The bootstrap
+review found zero target-runtime diff against the respective qualified source
+promotion. Do not base tasks on an orphan target or reopen old campaigns.
+Read AGENTS.md, PHILOSOPHY, ARCHITECTURE, source map, TARGET-LIFECYCLE,
+ECOSYSTEM-INTAKE, EXPERIENCE, CAMPAIGNS, BACKLOG, recipes and common floor.
+Manager plans/dispatches; deterministic supervisor independently verifies and
+integrates; isolated bounded Goal workers edit source. No target edits on main.
+Use campaign start, keep tracked manager/worker Goals and supervisor live.
+
+First establish the exact current real-answer baseline and measured bottleneck.
+Freeze this experiment's own full original answers once before source edits,
+with source/weights/suite/template/generation/output/environment hashes. Existing
+corpora are supplementary provenance, never an unverified replacement. Both
+candidate and independent verification retain >=98% teacher-forced agreement
+overall AND per language, corrupt-output control, and complete semantic pair
+review. Equivalent wording is allowed; uncertain or regressed cases block.
+The original model's existing factual mistakes are not optimization regressions.
+
+The historical fixed-shape gate is NOT by itself the new performance authority.
+If the new primary cannot be expressed in a registered trusted acceptance gate,
+prepare and independently review a narrow controller-owned adaptation before
+candidate dispatch. Preserve the original numerical oracle/scorer semantics,
+source guards and negative control. Do not let workers edit their judge. Manager
+may implement/review trusted measurement infrastructure through an isolated
+infrastructure branch and controlled main integration; this is authorized
+preparation, not runtime optimization on main and not a measured gain. Reuse
+existing comparison adapters and paired-gate mechanisms rather than inventing
+a new general runtime. Target first source-changing performance experiment
+within 90 minutes; if preparation exceeds this, record concrete blocker and
+revised remaining search time, and continue useful authorized work.
+
+## Prospective performance acceptance
+
+Primary: normal-EOS complete-answer end-to-end latency on the pinned 16 real
+questions, fresh request state, greedy/nonthinking, batch/concurrency one.
+Record TTFT, TPOT, all output tokens/finish reasons, per-case/category latency,
+peak memory, environment and actual selected path. Match client timing boundary
+for comparisons; internal generation times cannot stand in for HTTP TTFT/E2E.
+Keep a native full-answer measurement to attribute adapter/transport overhead.
+Do not optimize answers by shortening budgets, changing template/stops/cache,
+changing model precision, returning stored answers or skipping actual inference.
+
+For any new performance-admission protocol, pre-register ten counterbalanced
+ABBA/BAAB quartets, each arm a full untimed suite warmup then one full measured
+suite. Compute equal-category geometric mean complete-answer latency per arm;
+on ten quartet log ratios require candidate/base ratio <1 with one-sided95%
+Student-t upper bound <1 (df9), and each case's median ratio <=1.03. Independently
+repeat the complete set against the SAME immutable source pair. TTFT and TPOT
+equal-category aggregate ratios must each be <=1.03 when defined; single-token
+TPOT remains unavailable. Keep memory within16GiB without swapping. Run A/A
+calibration before choosing candidates; do not alter this rule after a candidate
+result. No effect-size floor: any independently stable positive gain can ENABLE;
+>=5% only changes the major-WIN label. Keep every raw arm/anomaly, no trimming,
+optional stopping or repeated draws of an unchanged failed candidate. Preserve
+existing stricter task contracts and special default-ON requirements.
+
+Historical external numbers motivate priorities; they do not prove paired gain
+or same-day parity. Do not repeat previously completed SGLang/llama benchmarks
+merely to fill a table. First refresh only EngineTailor using the exact earlier
+method and clearly label date/version/precision differences. A definitive
+competitive parity claim needs a fresh controlled anchor; otherwise report the
+historical comparison honestly. Record metric improvements AND numerical and
+semantic results beside each accepted commit, then update bilingual experiment
+reports and framework comparison tables without mixing languages.
+
+## Resources and completion
+
+The peer lane shares this Apple M4/16GiB. Every Metal model, service, benchmark,
+profile and qualification must use ONE common accelerator lock:
+/Users/haiyan-mini/.cache/enginetailor/metal-measure.lock.
+Public qualification/semantic tools already own it: do not nest locks. A server
+and its measurements are one bounded lock scope; cleanup before releasing it.
+No resident model between jobs. CPU planning and builds may overlap. No CUDA
+work here. B200 read-only SSH preflight timed out on2026-10-07; historical B200,
+RTX5070 and B300 comparisons are not running targets and no remote qualification
+is implied. Do not spend this M4 budget diagnosing unavailable remote machines.
+
+Pinned environment /Users/haiyan-mini/Agent4Kernel/enginetailor-mac-venv,
+MLX0.31.2/MLX-LM0.31.3. Do not mutate it. A dependency change requires an isolated
+inventoried environment, fresh controls and separate explicit scope accounting.
+Use the registered reviewed intake, then targeted retrieval when bottlenecks
+change candidate choice. Maintain separate local-subgraph, decoder-block and
+full-step graph rows; Metal's lack of CUDA does not close compilation coverage.
+
+At source cutoff stop new source work and qualify the exact accepted tip. Archive
+all terminal outcomes, preserve rejected diffs and transferable recipes, promote
+only independently qualified delta, then publish and qualify the public target.
+No speedup is also a valid scientific outcome; report it with exact data and
+remaining directions. Do not claim saturation when budget is the reason to stop.
+The bootstrap chat supplies this authority and observes startup; this lane's
+manager is the sole dispatcher and owns PLAN from launch onward. Other modified
+campaign files in main belong to prior tasks: do not stage/reset them wholesale.
