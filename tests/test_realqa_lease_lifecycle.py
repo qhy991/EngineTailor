@@ -1,5 +1,7 @@
 """CPU-only private-lease and realQA server lifecycle regression fixtures."""
 import contextlib
+import inspect
+import io
 import json
 import os
 from pathlib import Path
@@ -155,6 +157,63 @@ def test_actual_nonzero_server_exit_still_rejects_arm(tmp_path, monkeypatch, pha
     assert not output.exists()
 
 
+def test_cancellation_between_grace_selection_and_cutoff_initialization(tmp_path, monkeypatch):
+    clock, fired, killed = [1000.], [False], [False]
+    class Process:
+        pid = 12345
+        def poll(self): return -9 if killed[0] else None
+        def wait(self, timeout):
+            if killed[0]: return -9
+            clock[0] += timeout
+            raise subprocess.TimeoutExpired("fixture", timeout)
+    def monotonic():
+        frame = inspect.currentframe().f_back
+        if (frame.f_code.co_name == "_owned_server"
+                and frame.f_locals.get("grace") == bench.SERVER_EXIT_GRACE
+                and frame.f_locals.get("cleanup_until") is None and not fired[0]):
+            fired[0] = True
+            signal.getsignal(signal.SIGTERM)(signal.SIGTERM, None)
+        return clock[0]
+    def killpg(pid, signum):
+        if signum == signal.SIGKILL:
+            killed[0] = True
+    monkeypatch.delenv("ENGINETAILOR_ACCEPTANCE_DEADLINE_MONOTONIC", raising=False)
+    monkeypatch.setattr(bench.time, "monotonic", monotonic)
+    monkeypatch.setattr(bench.subprocess, "Popen", lambda *a, **k: Process())
+    monkeypatch.setattr(bench.os, "killpg", killpg)
+    monkeypatch.setattr(bench, "_group_alive", lambda *_: False)
+    with pytest.raises(bench._ServerTermination):
+        with bench._owned_server(tmp_path, tmp_path, "same", tmp_path / "port", io.StringIO()):
+            pass
+    assert fired[0] and killed[0]
+    assert clock[0] - 1000 <= bench.SERVER_CANCEL_GRACE + 1e-6
+
+
+class BrokenLog:
+    def __init__(self, stream, operation):
+        self.stream, self.operation = stream, operation
+    def fileno(self): return self.stream.fileno()
+    def write(self, value):
+        if self.operation == "write": raise OSError("log storage unavailable")
+        return self.stream.write(value)
+    def flush(self):
+        if self.operation == "flush": raise OSError("log storage unavailable")
+        return self.stream.flush()
+
+
+@pytest.mark.parametrize("operation", ["write", "flush"])
+def test_log_io_failure_cannot_bypass_owned_process_cleanup(tmp_path, monkeypatch, operation):
+    use_cpu_server(tmp_path, monkeypatch, "runner")
+    monkeypatch.setenv("ENGINETAILOR_ACCEPTANCE_DEADLINE_MONOTONIC", str(time.monotonic() + 8))
+    with (tmp_path / "server.log").open("w+") as log:
+        with bench._owned_server(tmp_path, tmp_path, "same", tmp_path / "port",
+                                 BrokenLog(log, operation)) as server:
+            wait_for(tmp_path / "port")
+            bench.json_request("http://127.0.0.1:" + (tmp_path / "port").read_text())
+    assert server.returncode == 0
+    assert not bench._group_alive(server.pid)
+
+
 @pytest.mark.parametrize("killed_role", ["outer", "gate", "arm"])
 @pytest.mark.parametrize("lease_owner", ["canonical", "standalone"])
 def test_private_lease_survives_every_forced_intermediate_death(tmp_path, killed_role, lease_owner):
@@ -251,6 +310,22 @@ def fake_server_dependencies(tmp_path, monkeypatch):
     args = SimpleNamespace(runtime_worktree=tmp_path, expected_commit="same", snapshot=tmp_path,
         port_file=tmp_path / "port")
     return args, closed
+
+
+@pytest.mark.parametrize("operation", ["write", "flush"])
+def test_log_io_failure_cannot_bypass_runner_cleanup(tmp_path, monkeypatch, operation):
+    args, closed = fake_server_dependencies(tmp_path, monkeypatch)
+    monkeypatch.setenv("ENGINETAILOR_ACCEPTANCE_DEADLINE_MONOTONIC", str(time.monotonic() + 2))
+    class Server:
+        server_port = 12345
+        def __init__(self, *args): pass
+        def handle_request(self): raise KeyboardInterrupt()
+        def server_close(self): pass
+    monkeypatch.setattr(bench, "HTTPServer", Server)
+    with monkeypatch.context() as patch:
+        patch.setattr(sys, "stdout", BrokenLog(io.StringIO(), operation))
+        bench.serve(args)
+    assert closed == [True]
 
 
 def test_actual_idle_http_server_expires_and_closes_runner(tmp_path, monkeypatch):

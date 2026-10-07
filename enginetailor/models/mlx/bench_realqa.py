@@ -200,9 +200,12 @@ class _ServerTermination(BaseException):
 
 
 def _server_lifecycle(phase, *, log=None, **details):
-    print("REALQA_SERVER_LIFECYCLE " + json.dumps({"phase": phase,
-        "monotonic": time.monotonic(), "pid": os.getpid(), **details}),
-        file=log, flush=True)
+    message = "REALQA_SERVER_LIFECYCLE " + json.dumps({"phase": phase,
+        "monotonic": time.monotonic(), "pid": os.getpid(), **details})
+    # Diagnostics must never bypass process or runner cleanup if the log
+    # device fails (including a closed text stream).
+    with contextlib.suppress(OSError, ValueError):
+        print(message, file=log, flush=True)
 
 
 @contextlib.contextmanager
@@ -265,6 +268,11 @@ def _owned_server(snapshot, root, expected, port_file, log):
                 # enclosing capture wrapper's short escalation window.
                 grace = SERVER_EXIT_GRACE if completed and not pending else SERVER_CANCEL_GRACE
                 cleanup_until = min(time.monotonic() + grace, bound - SERVER_CLEANUP_RESERVE)
+                # A signal can arrive after choosing the normal grace but
+                # before initializing its cutoff; the handler then has no
+                # cutoff to shorten. Once initialized, both paths only lower it.
+                if pending:
+                    cleanup_until = min(cleanup_until, time.monotonic() + SERVER_CANCEL_GRACE)
                 _server_lifecycle("term", log=log, server_pid=server.pid,
                     completed=completed, deadline=bound, graceful_until=cleanup_until)
                 with contextlib.suppress(ProcessLookupError, PermissionError):
