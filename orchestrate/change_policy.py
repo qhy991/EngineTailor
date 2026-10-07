@@ -88,6 +88,9 @@ WHOLE_FILE_PATTERNS = (
     "scripts/measure_vllm.py",
     "scripts/measure_sglang.py",
     "scripts/measure_minicpm_pairs.py",
+    "scripts/measure_minicpm_balanced.py",
+    "campaigns/minicpm5-m4-performance-12h-20261007/reference/**",
+    "campaigns/minicpm5-m4-performance-12h-20261007/original-output/**",
     # Root-level site/user customization hooks shadow stdlib/third-party imports
     # before the gate reaches any judge code.
     "sitecustomize.py",

@@ -33,8 +33,15 @@ class GateCapability:
     # A separately reviewed faithful gate may prove an incremental gain for
     # an already supported manual path, without selecting it over the default.
     incremental_source_gain: bool = False
+    source_gain_protocol: str | None = None
+    required_flags: frozenset[str] = frozenset()
 
     def __post_init__(self) -> None:
+        if self.source_gain_protocol is not None and (self.source_gain_protocol != "minicpm-performance-source-quartets-v1"
+                or not self.trusted_entry or self.semantic_module is None or self.incremental_source_gain):
+            raise ValueError("source gain protocol needs a separate registered trusted/semantic authority")
+        if not self.required_flags <= self.allowed_flags:
+            raise ValueError("required gate flags must be allowed")
         if type(self.incremental_source_gain) is not bool or (self.incremental_source_gain
                 and (not self.trusted_entry or self.semantic_module is None)):
             raise ValueError("incremental source gain needs a trusted entry and semantic authority")
@@ -84,6 +91,19 @@ GATES = {
         max_shape_positionals=0,
         trusted_entry=True,
         semantic_module="enginetailor.models.mlx.gate_semantic_realqa",
+    ),
+    "enginetailor.models.minicpm.gate_performance_gain": GateCapability(
+        precisions=frozenset({"bf16"}), allowed_flags=frozenset({"--selection"}),
+        value_flags=(("--selection", frozenset({"off", "on"})),),
+        required_flags=frozenset({"--selection"}), max_shape_positionals=0,
+        smoke_module="enginetailor.models.minicpm.smoke", trusted_entry=True,
+        semantic_module="enginetailor.models.minicpm.gate_semantic_performance",
+        source_gain_protocol="minicpm-performance-source-quartets-v1",
+    ),
+    "enginetailor.models.minicpm.gate_performance_final": GateCapability(
+        precisions=frozenset({"bf16"}), allowed_flags=frozenset(), max_shape_positionals=0,
+        smoke_module="enginetailor.models.minicpm.smoke", trusted_entry=True,
+        semantic_module="enginetailor.models.minicpm.gate_semantic_performance",
     ),
     "enginetailor.models.minicpm.gate_dspark_gain": GateCapability(
         precisions=frozenset({"bf16"}),
@@ -314,6 +334,8 @@ def validate_invocation(
             continue
         positionals.append(argument)
 
+    if not registered.required_flags <= seen_flags:
+        raise ValueError("gate_command lacks required explicit selection flag")
     if len(positionals) > registered.max_shape_positionals:
         if registered.max_shape_positionals == 0:
             raise ValueError(f"{module} does not register positional gate arguments")

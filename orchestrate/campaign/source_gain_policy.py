@@ -17,7 +17,8 @@ from . import commit_pin, verification_evidence
 def selected(task):
     try:
         contract = json.loads(Path(task["task_material"]["contract_snapshot"]).read_bytes())
-        return capability(contract["acceptance"]["gate_module"]).incremental_source_gain
+        registered = capability(contract["acceptance"]["gate_module"])
+        return registered.incremental_source_gain or registered.source_gain_protocol is not None
     except (OSError, ValueError, KeyError, TypeError):
         return False
 
@@ -105,6 +106,10 @@ def confirmation(repo, task):
 
 def decide(summary, verify_green, repo, task, min_e2e_gain):
     """Interpret a manual-path ENABLE/WIN without a support-only fallback."""
+    contract = json.loads(Path(task["task_material"]["contract_snapshot"]).read_bytes())
+    if capability(contract["acceptance"]["gate_module"]).source_gain_protocol is not None:
+        from . import performance_gain_policy
+        return performance_gain_policy.decide(summary, verify_green, repo, task, min_e2e_gain)
     from . import source_gain_review as review_binding
     if not summary.get("present") or summary.get("task_done") is not True:
         return {"action": "wait", "reason": "incremental source gain awaits complete RESULT/TASK-DONE"}

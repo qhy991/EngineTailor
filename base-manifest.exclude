@@ -56,6 +56,8 @@ orchestrate/target_minicpm_dspark.py
 # Target-specific full-answer review binding is loaded only for its registered
 # authority; the shared source_gain_policy selector has no family imports.
 orchestrate/campaign/source_gain_review.py
+orchestrate/campaign/performance_gain_policy.py
+orchestrate/campaign/performance_gain_review.py
 orchestrate/target_qwen3.py
 orchestrate/local_experiment.py
 orchestrate/local_qa.py
