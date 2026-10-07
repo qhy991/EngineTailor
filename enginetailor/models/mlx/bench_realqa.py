@@ -41,6 +41,11 @@ T95_DF9 = 1.8331129326536335
 LIMIT = 17179869184
 ARM_PREFIX = "REALQA_ARM_JSON "
 ROW_PREFIX = "REALQA_ROW_JSON "
+# A normal arm must close the runner, validate source and exit Python. This
+# prospective allowance is outside request timing, inside the inherited budget.
+SERVER_EXIT_GRACE = 5.0
+SERVER_CANCEL_GRACE = 0.2
+SERVER_CLEANUP_RESERVE = 0.3
 PROTOCOL = {
     "schema": "enginetailor.realqa_pair.v2", "quartets": list(QUARTETS),
     "resource_policy": "host-swap-telemetry-v1; valid nonnegative nondecreasing counters; allocator peak<=16GiB",
@@ -194,11 +199,19 @@ class _ServerTermination(BaseException):
     pass
 
 
+def _server_lifecycle(phase, *, log=None, **details):
+    print("REALQA_SERVER_LIFECYCLE " + json.dumps({"phase": phase,
+        "monotonic": time.monotonic(), "pid": os.getpid(), **details}),
+        file=log, flush=True)
+
+
 @contextlib.contextmanager
 def _owned_server(snapshot, root, expected, port_file, log):
     """Bound this arm's server group while preserving its inherited lease."""
     server = None
     pending = False
+    completed = False
+    cleanup_until = None
     handlers = {signum: signal.getsignal(signum) for signum in (signal.SIGTERM, signal.SIGINT)}
     def forward(signum, unused):
         nonlocal pending
@@ -210,6 +223,10 @@ def _owned_server(snapshot, root, expected, port_file, log):
         if first:
             raise _ServerTermination(signum)
     def cleanup_signal(signum, unused):
+        nonlocal pending, cleanup_until
+        pending = True
+        if cleanup_until is not None:
+            cleanup_until = min(cleanup_until, time.monotonic() + SERVER_CANCEL_GRACE)
         if server is not None:
             with contextlib.suppress(ProcessLookupError, PermissionError):
                 os.killpg(server.pid, signum)
@@ -236,6 +253,7 @@ def _owned_server(snapshot, root, expected, port_file, log):
         if pending:
             raise _ServerTermination()
         yield server
+        completed = True
         if server.poll() is not None:
             leak = _group_alive(server.pid)
     finally:
@@ -243,16 +261,31 @@ def _owned_server(snapshot, root, expected, port_file, log):
             for signum in handlers:
                 signal.signal(signum, cleanup_signal)
             if server is not None:
+                # Error/cancellation cleanup must still finish inside the
+                # enclosing capture wrapper's short escalation window.
+                grace = SERVER_EXIT_GRACE if completed and not pending else SERVER_CANCEL_GRACE
+                cleanup_until = min(time.monotonic() + grace, bound - SERVER_CLEANUP_RESERVE)
+                _server_lifecycle("term", log=log, server_pid=server.pid,
+                    completed=completed, deadline=bound, graceful_until=cleanup_until)
                 with contextlib.suppress(ProcessLookupError, PermissionError):
                     os.killpg(server.pid, signal.SIGTERM)
-                try:
-                    server.wait(timeout=0.2)
-                except subprocess.TimeoutExpired:
-                    pass
+                while time.monotonic() < cleanup_until:
+                    try:
+                        server.wait(timeout=min(0.05, max(0, cleanup_until - time.monotonic())))
+                        break
+                    except subprocess.TimeoutExpired:
+                        pass
+                _server_lifecycle("group_kill", log=log, server_pid=server.pid,
+                    leader_returncode=server.poll(), cancelled=pending, graceful_until=cleanup_until)
                 with contextlib.suppress(ProcessLookupError, PermissionError):
                     os.killpg(server.pid, signal.SIGKILL)
-                server.wait()
-                until = time.monotonic() + 0.08
+                try:
+                    server.wait(timeout=max(0, min(0.2, bound - time.monotonic())))
+                except subprocess.TimeoutExpired as exc:
+                    raise ValueError("realqa server did not reap within cleanup deadline") from exc
+                _server_lifecycle("reaped", log=log, server_pid=server.pid,
+                    returncode=server.poll())
+                until = min(time.monotonic() + 0.08, bound)
                 while _group_alive(server.pid) and time.monotonic() < until:
                     time.sleep(0.01)
                 if _group_alive(server.pid):
@@ -262,6 +295,8 @@ def _owned_server(snapshot, root, expected, port_file, log):
                 signal.signal(signum, handler)
     if leak:
         raise ValueError("realqa server descendants survived leader exit")
+    if pending and completed:
+        raise _ServerTermination()
 
 
 def _check_tokens(tokens, eos):
@@ -447,6 +482,7 @@ def serve(args):
         server = HTTPServer(("127.0.0.1", 0), Handler)
         Path(args.port_file).write_text(str(server.server_port))
         def terminate(*unused):
+            _server_lifecycle("term_received")
             raise KeyboardInterrupt
         signal.signal(signal.SIGTERM, terminate)
         try:
@@ -463,16 +499,22 @@ def serve(args):
                 signal.signal(signum, lambda *_: None)
             try:
                 if server is not None:
+                    _server_lifecycle("http_close_start")
                     server.server_close()
+                    _server_lifecycle("http_close_done")
             finally:
+                _server_lifecycle("runner_close_start")
                 runner.close()
+                _server_lifecycle("runner_close_done")
         finally:
             for signum, handler in previous.items():
                 signal.signal(signum, handler)
     if expired:
         raise TimeoutError("realqa server deadline expired; arm must fail")
+    _server_lifecycle("source_validation_start")
     if clean_commit(root) != args.expected_commit or runtime_bindings(root) != bindings:
         raise ValueError("server source changed during owned lifetime")
+    _server_lifecycle("source_validation_done")
 
 
 def json_request(url, payload=None):

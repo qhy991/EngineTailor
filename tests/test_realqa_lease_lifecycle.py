@@ -6,6 +6,7 @@ from pathlib import Path
 import signal
 import subprocess
 import sys
+import threading
 import time
 from types import SimpleNamespace
 
@@ -15,6 +16,7 @@ from enginetailor.models.mlx import bench_realqa as bench
 from enginetailor.models.mlx import snapshot
 
 ROOT = Path(__file__).resolve().parents[1]
+SHUTDOWN_FIXTURE = ROOT / "tests/fixtures/realqa_server_shutdown.py"
 
 
 def wait_for(path, timeout=5):
@@ -22,6 +24,135 @@ def wait_for(path, timeout=5):
     while not path.exists() and time.monotonic() < until:
         time.sleep(.01)
     assert path.exists(), str(path)
+
+
+def use_cpu_server(tmp_path, monkeypatch, phase):
+    """Replace only the executable; preserve the real ownership/serve chain."""
+    real_popen = subprocess.Popen
+    def launch(argv, **kwargs):
+        # run_arm chooses its own private port path.
+        if "--port-file" in argv:
+            port = Path(argv[argv.index("--port-file") + 1])
+            if port != tmp_path / "port":
+                (tmp_path / "port").symlink_to(port)
+        return real_popen([sys.executable, str(SHUTDOWN_FIXTURE), str(ROOT),
+                          str(tmp_path), phase], **kwargs)
+    monkeypatch.setattr(bench.subprocess, "Popen", launch)
+
+
+@pytest.mark.parametrize("phase", ["runner", "validation", "interpreter"])
+def test_actual_server_gets_bounded_grace_through_all_exit_phases(tmp_path, monkeypatch, phase):
+    use_cpu_server(tmp_path, monkeypatch, phase)
+    deadline = time.monotonic() + 8
+    monkeypatch.setenv("ENGINETAILOR_ACCEPTANCE_DEADLINE_MONOTONIC", str(deadline))
+    with (tmp_path / "server.log").open("w+") as log:
+        with bench._owned_server(tmp_path, tmp_path, "same", tmp_path / "port", log) as server:
+            wait_for(tmp_path / "port")
+            bench.json_request("http://127.0.0.1:" + (tmp_path / "port").read_text())
+            started = time.monotonic()
+        elapsed = time.monotonic() - started
+    events = [json.loads(line)["phase"] for line in (tmp_path / "events.jsonl").read_text().splitlines()]
+    assert server.returncode == 0, (server.returncode, events, elapsed)
+    assert events[-1] == "interpreter_exit_done"
+    assert .45 <= elapsed < 3
+    assert float(json.loads((tmp_path / "child.json").read_text())["deadline"]) == deadline
+    assert not bench._group_alive(server.pid)
+
+
+@pytest.mark.parametrize("budget", [1.3, 8])
+def test_hung_normal_close_is_clipped_to_grace_and_inherited_deadline(tmp_path, monkeypatch, budget):
+    use_cpu_server(tmp_path, monkeypatch, "hang")
+    deadline = time.monotonic() + budget
+    monkeypatch.setenv("ENGINETAILOR_ACCEPTANCE_DEADLINE_MONOTONIC", str(deadline))
+    with (tmp_path / "server.log").open("w+") as log:
+        with bench._owned_server(tmp_path, tmp_path, "same", tmp_path / "port", log) as server:
+            wait_for(tmp_path / "port")
+            bench.json_request("http://127.0.0.1:" + (tmp_path / "port").read_text())
+            started = time.monotonic()
+        assert time.monotonic() < deadline
+        assert time.monotonic() - started < 5.3
+    assert server.returncode == -signal.SIGKILL
+    assert not bench._group_alive(server.pid)
+
+
+@pytest.mark.parametrize("termination", ["error", "signal", "signal_during_cleanup"])
+def test_error_or_signal_never_waits_normal_grace(tmp_path, monkeypatch, termination):
+    use_cpu_server(tmp_path, monkeypatch, "hang")
+    monkeypatch.setenv("ENGINETAILOR_ACCEPTANCE_DEADLINE_MONOTONIC", str(time.monotonic() + 8))
+    thread = None
+    original = signal.getsignal(signal.SIGTERM)
+    def cancel_during_close():
+        until = time.monotonic() + 2
+        while time.monotonic() < until:
+            path = tmp_path / "events.jsonl"
+            if path.exists() and "runner_close_start" in path.read_text():
+                os.kill(os.getpid(), signal.SIGTERM)
+                time.sleep(.05)
+                os.kill(os.getpid(), signal.SIGTERM)
+                return
+            time.sleep(.005)
+    with (tmp_path / "server.log").open("w+") as log:
+        with pytest.raises(RuntimeError if termination == "error" else bench._ServerTermination):
+            with bench._owned_server(tmp_path, tmp_path, "same", tmp_path / "port", log) as server:
+                wait_for(tmp_path / "port")
+                bench.json_request("http://127.0.0.1:" + (tmp_path / "port").read_text())
+                started = time.monotonic()
+                if termination == "error":
+                    raise RuntimeError("client failed")
+                if termination == "signal":
+                    os.kill(os.getpid(), signal.SIGTERM)
+                thread = threading.Thread(target=cancel_during_close)
+                thread.start()
+    if thread is not None:
+        thread.join(timeout=2)
+        assert not thread.is_alive()
+    assert time.monotonic() - started < .8
+    assert not bench._group_alive(server.pid)
+    assert signal.getsignal(signal.SIGTERM) is original
+
+
+def test_inherited_private_lease_covers_slow_close_and_descendants(tmp_path, monkeypatch):
+    import fcntl
+    use_cpu_server(tmp_path, monkeypatch, "descendant")
+    monkeypatch.setenv("ENGINETAILOR_ACCEPTANCE_DEADLINE_MONOTONIC", str(time.monotonic() + 8))
+    lease = bench._standalone_metal_lock(tmp_path / "private.lock")
+    lease.__enter__()
+    try:
+        with (tmp_path / "server.log").open("w+") as log, (tmp_path / "private.lock").open("r+") as contender:
+            with bench._owned_server(tmp_path, tmp_path, "same", tmp_path / "port", log) as server:
+                wait_for(tmp_path / "port")
+                bench.json_request("http://127.0.0.1:" + (tmp_path / "port").read_text())
+                lease.__exit__(None, None, None)
+                with pytest.raises(BlockingIOError):
+                    fcntl.flock(contender, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fcntl.flock(contender, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    finally:
+        lease.__exit__(None, None, None)
+    assert server.returncode == 0
+    assert not bench._group_alive(server.pid)
+    with pytest.raises(ProcessLookupError):
+        os.kill(int((tmp_path / "descendant.pid").read_text()), 0)
+
+
+@pytest.mark.parametrize("phase,code", [("nonzero", 7), ("source_changed", 1)])
+def test_actual_nonzero_server_exit_still_rejects_arm(tmp_path, monkeypatch, phase, code):
+    from orchestrate import semantic_compare
+    use_cpu_server(tmp_path, monkeypatch, phase)
+    monkeypatch.setenv("ENGINETAILOR_ACCEPTANCE_DEADLINE_MONOTONIC", str(time.monotonic() + 8))
+    monkeypatch.setattr(bench, "clean_commit", lambda *_: "same")
+    monkeypatch.setattr(bench, "runtime_bindings", lambda *_: {})
+    monkeypatch.setattr(bench, "trusted_inputs", lambda *_: {"eos_token_ids": [2], "cases": []})
+    monkeypatch.setattr(bench, "snapshot_identity", lambda *_: {})
+    monkeypatch.setattr(bench, "swap_state", lambda: {"swapins": 0, "swapouts": 0})
+    monkeypatch.setattr(semantic_compare, "evidence_tokenizer", lambda *_: object())
+    output = tmp_path / "arm.json"
+    with pytest.raises(ValueError, match="owned bridge failed cleanup"):
+        bench.run_arm(tmp_path, tmp_path, "same", 0, 0, "base", output=output)
+    partial = json.loads(Path(str(output) + ".partial.json").read_text())
+    assert partial["status"] == "failed" and partial["server_returncode"] == code
+    assert ("source_validation_done" if code == 7 else "server source changed") in partial["server_log"]
+    assert "reaped" in partial["server_log"]
+    assert not output.exists()
 
 
 @pytest.mark.parametrize("killed_role", ["outer", "gate", "arm"])
@@ -221,9 +352,10 @@ def test_repeated_termination_during_cleanup_does_not_interrupt_reap(tmp_path, m
     monkeypatch.setattr(bench.subprocess, "Popen", lambda *a, **k: Process())
     monkeypatch.setattr(bench.os, "killpg", lambda pid, signum: signals.append(signum))
     monkeypatch.setattr(bench, "_group_alive", lambda *_: False)
-    with bench._owned_server(tmp_path, tmp_path, "same", tmp_path / "port", None): pass
+    with pytest.raises(bench._ServerTermination):
+        with bench._owned_server(tmp_path, tmp_path, "same", tmp_path / "port", None): pass
     assert signals == [signal.SIGTERM, signal.SIGTERM, signal.SIGKILL]
-    assert waits == [{"timeout": .2}, {}]
+    assert waits == [{"timeout": .05}, {"timeout": .05}, {"timeout": .2}]
     assert signal.getsignal(signal.SIGTERM) is original
 
 
@@ -239,7 +371,7 @@ def test_first_termination_enters_cleanup_and_restores_handlers(tmp_path, monkey
         with bench._owned_server(tmp_path, tmp_path, "same", tmp_path / "port", None):
             signal.getsignal(signal.SIGTERM)(signal.SIGTERM, None)
     assert calls == [("signal", signal.SIGTERM), ("signal", signal.SIGTERM),
-        ("wait", {"timeout": .2}), ("signal", signal.SIGKILL), ("wait", {})]
+        ("wait", {"timeout": .05}), ("signal", signal.SIGKILL), ("wait", {"timeout": .2})]
     assert signal.getsignal(signal.SIGTERM) is original
 
 
