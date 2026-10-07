@@ -60,3 +60,5 @@ Consult [recipes](recipes/INDEX.md) before proposing a repeated mechanism.
 - 2026-10-07T19:45:30Z campaign-merge **asr-m2-final-qualification** [STOP] gate=PASS equal_language_geomean_fixed_trajectory_request_latency_ms 1165.8924986873933->1165.8924986873933 — Unchanged exact-tip numerical/control/semantic/source checks pass; all thirty original benchmark samples retained; STOP/defaultOFF/archive_only with unresolved 
 
 - 2026-10-07T22:12:04Z campaign-merge **asr-m2-astra-msl-residual-rms** [STOP] gate=PASS — Correctness capability anchor satisfied on exact committed candidate; STOP archive-only default-off, with no accepted gain.
+
+- 2026-10-07T22:36:13Z campaign-merge **asr-m2-astra-msl-single-simd** [STOP] gate=PASS — Correct default-off TG32 decode capability; all prescribed diagnostic samples retained, complete quality passed, archive-only STOP with no E2E gain admission.
