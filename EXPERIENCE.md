@@ -199,3 +199,5 @@ transferable lowering recipe or proof that generic fusion/host/state cannot help
 - 2026-10-07T03:18:56Z campaign-merge **minicpm-dspark-tap-residual-reuse** [STOP] gate=FAIL equal_category_geomean_request_latency_ms 1137.3169382642457->1122.430845900763 — Early source-nomination STOP; retained runtime is exactly the immutable a84 dispatch tree.
 
 - 2026-10-07T04:52:59Z campaign-merge **minicpm-perf-seed-preparation** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1611.437151309389->1112.1106215310022 — Read-only seed preparation complete; frozen OFF/MPS/ON evidence, supplementary quality/control, all320 normal-EOS reviews and selected OFF/ON attribution retain
+
+- 2026-10-07T05:11:41Z campaign-merge **qwen-realqa-baseline-profile-aa** [FAIL] gate=FAIL — Archive-only FAIL at unchanged df22b0b8; resource rejection precedes every primary arm, with complete semantic review and supplemental native/state evidence ret
