@@ -287,6 +287,19 @@ retrying integration. Worker gate output cannot replace this receipt.
 
 ## Final qualification and promotion
 
+An explicit owner reopening within the original window can retain an earlier
+qualified delivery while trying new source. A later promotion still requires a
+fresh, independently green archived read-only qualification of the new exact
+tip. The ordinary main-overlap guard recognizes only this campaign's recorded
+prior hardware-qualified promotion: its source trees/modes must still match
+main, its immutable target ref and Git qualification note must match, and its
+green public receipt plus every raw artifact must remain committed unchanged
+and locally retained as regular files. Foreign source drift still refuses
+promotion. The new delta starts at the prior qualified integration commit;
+the original substrate, budgets and clocks remain pinned. Promotion retains the
+previous qualified delivery record in `previous_promotions` and marks the new
+publication pending until its own public hardware qualification succeeds.
+
 An owner-authorized continuation or bound original existing-target window may
 pin an earlier source-search cutoff and a separate hard deadline with
 at least90minutes reserved for delivery. After that

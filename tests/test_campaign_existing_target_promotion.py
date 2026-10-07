@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import hashlib
 import subprocess
 from pathlib import Path
 from unittest import mock
@@ -382,3 +383,160 @@ def test_repeated_base_failure_or_invalid_receipt_cannot_upgrade_state(failed_ba
         with pytest.raises(lifecycle.LifecycleError, match="lacks .base-source"):
             promotion.recover_base(campaign.name, ["review.md"], repo=repo)
     assert state.load(campaign.name).to_dict() == before
+
+
+@pytest.fixture
+def qualified_resumption(existing_target):
+    repo, campaign, old_head = existing_target
+    plan = promotion.validate(campaign, "final-check", repo=repo)
+    with mock.patch.object(merge, "REPO", repo):
+        promoted = promotion._apply_delta(repo, plan, campaign.name)
+    campaign.tasks["prior-check"] = campaign.tasks.pop("final-check")
+    target = _git(repo, "commit-tree", f"{promoted}^{{tree}}", "-m", "public target")
+    _git(repo, "update-ref", "refs/heads/" + campaign.target_branch, target)
+    folder = repo / "campaigns" / campaign.name / "qualified-public"
+    folder.mkdir(parents=True)
+    raw = folder / "gate.log"
+    raw.write_text("GATE PASS\n")
+    receipt = folder / "receipt.json"
+    receipt.write_text(json.dumps({"schema": "enginetailor.target_delivery_qualification.v1",
+        "status": "PASS", "source_commit": promoted,
+        "target_commit": target, "target_branch": campaign.target_branch,
+        "commands": {action: {"returncode": 0} for action in ("check", "gate", "control", "infer", "bench")},
+        "artifacts": {"gate.log": hashlib.sha256(raw.read_bytes()).hexdigest()}}))
+    note = {"status": "hardware_qualified", "source_commit": promoted, "target_commit": target,
+            "receipt": receipt.relative_to(repo).as_posix(),
+            "receipt_sha256": hashlib.sha256(receipt.read_bytes()).hexdigest()}
+    note_file = repo / "note.json"
+    note_file.write_text(json.dumps(note))
+    _git(repo, "notes", "--ref=enginetailor-target-qualification", "add", "-F", str(note_file), target)
+    note_file.unlink()
+    _git(repo, "add", "campaigns")
+    _git(repo, "commit", "-qm", "retain public receipt and raw output")
+    campaign.promotion = {"status": "promoted", "publication_status": "hardware_qualified",
+        "main_commit": promoted, "integration_commit": old_head, "qualification_task": "prior-check",
+        "target_branch": campaign.target_branch, "target_commit": target, "hardware_qualification": note}
+    _git(repo, "switch", "-q", campaign.integration_branch)
+    (repo / "engine.py").write_text("TARGET = 10\n")
+    _git(repo, "add", "engine.py")
+    _git(repo, "commit", "-qm", "new independently qualified source")
+    _qualify(campaign, _git(repo, "rev-parse", "HEAD"))
+    _git(repo, "switch", "-q", "main")
+    return repo, campaign, old_head, receipt, raw
+
+
+def test_same_window_qualified_resumption_preserves_seed_and_applies_only_new_delta(qualified_resumption):
+    repo, campaign, old_head, _receipt, _raw = qualified_resumption
+    before = campaign.to_dict()
+    plan = promotion.validate(campaign, "final-check", repo=repo)
+    assert plan["substrate_source_commit"] == campaign.substrate_commit
+    assert plan["delta_base_commit"] == old_head
+    assert plan["qualified_previous_promotion"]["target_commit"] == campaign.promotion["target_commit"]
+    assert campaign.to_dict() == before
+    with mock.patch.object(merge, "REPO", repo):
+        promotion._apply_delta(repo, plan, campaign.name)
+    assert _git(repo, "diff", "--name-only", "main^", "main") == "engine.py"
+    assert _git(repo, "show", "main:engine.py") == "TARGET = 10"
+
+
+@pytest.mark.parametrize("bad", ["source", "mode", "foreign-overlap", "note", "ref", "receipt",
+                                      "untracked-raw", "raw", "symlink", "prior-red", "new-red", "not-qualified",
+                                      "ancestry", "incomplete", "traversal", "mode-scope"])
+def test_qualified_resumption_fails_closed(qualified_resumption, bad):
+    repo, campaign, _old_head, receipt, raw = qualified_resumption
+    if bad in {"source", "mode", "foreign-overlap"}:
+        path = "target_only.py" if bad == "foreign-overlap" else "engine.py"
+        if bad == "mode":
+            _git(repo, "update-index", "--chmod=+x", path)
+        else:
+            (repo / path).write_text("FOREIGN = True\n")
+            _git(repo, "add", path)
+        _git(repo, "commit", "-qm", "foreign main drift")
+    elif bad == "note":
+        _git(repo, "notes", "--ref=enginetailor-target-qualification", "remove", campaign.promotion["target_commit"])
+    elif bad == "ref":
+        _git(repo, "update-ref", "refs/heads/" + campaign.target_branch, campaign.substrate_commit)
+    elif bad == "receipt":
+        receipt.write_text("{}")
+    elif bad == "untracked-raw":
+        _git(repo, "rm", "--cached", raw.relative_to(repo).as_posix())
+        _git(repo, "commit", "-qm", "drop retained raw stream from Git")
+        assert raw.read_text() == "GATE PASS\n"
+    elif bad == "raw":
+        raw.write_text("GATE FAIL\n")
+    elif bad == "symlink":
+        copy = repo / "outside.log"
+        copy.write_bytes(raw.read_bytes())
+        raw.unlink()
+        raw.symlink_to(copy)
+    elif bad == "prior-red":
+        campaign.tasks["prior-check"]["verify"]["green"] = False
+    elif bad == "new-red":
+        campaign.tasks["final-check"]["verify"]["green"] = False
+    elif bad == "not-qualified":
+        campaign.promotion["publication_status"] = "pending"
+    elif bad == "ancestry":
+        campaign.promotion["integration_commit"] = campaign.substrate_commit
+    else:
+        payload = json.loads(receipt.read_text())
+        if bad == "incomplete":
+            payload["commands"].pop("control")
+        elif bad == "traversal":
+            payload["artifacts"]["../qualified-public/gate.log"] = payload["artifacts"]["gate.log"]
+        else:
+            payload["modes"] = {"required": ["changed-mode"]}
+        receipt.write_text(json.dumps(payload))
+        note = campaign.promotion["hardware_qualification"]
+        note["receipt_sha256"] = hashlib.sha256(receipt.read_bytes()).hexdigest()
+        note_file = repo / "note.json"
+        note_file.write_text(json.dumps(note))
+        _git(repo, "notes", "--ref=enginetailor-target-qualification", "add", "-f", "-F", str(note_file), campaign.promotion["target_commit"])
+        note_file.unlink()
+        _git(repo, "add", receipt.relative_to(repo).as_posix())
+        _git(repo, "commit", "-qm", "bind deliberately invalid public receipt")
+    before = campaign.to_dict()
+    with pytest.raises(promotion.PromotionError):
+        promotion.validate(campaign, "final-check", repo=repo)
+    assert campaign.to_dict() == before
+
+
+def test_new_promotion_retains_prior_qualified_delivery_history(qualified_resumption):
+    repo, campaign, _old_head, _receipt, _raw = qualified_resumption
+    prior = dict(campaign.promotion)
+    with mock.patch.object(state, "REPO", repo), mock.patch.object(state, "CAMPAIGNS_DIR", repo / "campaigns"), \
+         mock.patch.object(merge, "REPO", repo), mock.patch.object(promotion, "_refresh_base", return_value="fixture-base"):
+        state.save(campaign)
+        real_run = subprocess.run
+        def run_fixture(argv, **kwargs):
+            if len(argv) == 3 and argv[1:] == ["-m", "enginetailor.smoke"]:
+                return subprocess.CompletedProcess(argv, 0, "fixture smoke\n", "")
+            return real_run(argv, **kwargs)
+        with mock.patch.object(promotion.subprocess, "run", side_effect=run_fixture):
+            promotion.promote(campaign.name, "final-check", repo=repo)
+        after = state.load(campaign.name)
+    assert after.promotion["previous_promotions"] == [prior]
+    assert after.promotion["publication_status"] == "pending"
+    assert after.substrate_commit == campaign.substrate_commit
+    assert after.wall_window() == campaign.wall_window()
+    assert after.counters == campaign.counters
+
+
+def test_new_promotion_base_failure_retains_prior_qualified_delivery(qualified_resumption):
+    repo, campaign, _old_head, _receipt, _raw = qualified_resumption
+    prior = dict(campaign.promotion)
+    with mock.patch.object(state, "REPO", repo), mock.patch.object(state, "CAMPAIGNS_DIR", repo / "campaigns"), \
+         mock.patch.object(merge, "REPO", repo), \
+         mock.patch.object(promotion, "_refresh_base", side_effect=promotion.PromotionError("fixture base failure")):
+        state.save(campaign)
+        real_run = subprocess.run
+        def run_fixture(argv, **kwargs):
+            if len(argv) == 3 and argv[1:] == ["-m", "enginetailor.smoke"]:
+                return subprocess.CompletedProcess(argv, 0, "fixture smoke\n", "")
+            return real_run(argv, **kwargs)
+        with mock.patch.object(promotion.subprocess, "run", side_effect=run_fixture):
+            with pytest.raises(promotion.PromotionError, match="fixture base failure"):
+                promotion.promote(campaign.name, "final-check", repo=repo)
+        after = state.load(campaign.name)
+    assert after.promotion["previous_promotions"] == [prior]
+    assert after.promotion["status"] == "promoted_base_refresh_failed"
+    assert _git(repo, "rev-parse", campaign.target_branch) == prior["target_commit"]
