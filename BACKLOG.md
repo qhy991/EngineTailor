@@ -7,7 +7,7 @@ query BF16(1,7,16,128) norm→RoPE native0.1841875ms/compiled0.1823955ms;
 400 counterbalanced samples, captured real input/offset342, output exact.
 60 consumers on actual12-proposal request give11.05125ms descriptive isolated
 serial envelope, recoverable production lower bound0, not E2E saving.
-ONE30min bounded source-distinct MSL kernel/consumer, no sweep or calibration
+ONE20min bounded source-distinct MSL kernel/consumer, no sweep or calibration
 repeat. Original14:02:09/16:02:09UTC unchanged; full40 and separate independent40,
 all quality/state/layout/semantic/16GiB controls mandatory for admission; actual
 budget exhaustion yields retained STOP without shortened gate. Evidence:
