@@ -56,3 +56,5 @@ Consult [recipes](recipes/INDEX.md) before proposing a repeated mechanism.
 - 2026-10-07T18:01:22Z campaign-merge **asr-m2-aa-case-local** [STOP] gate=PASS equal_language_geomean_fixed_trajectory_request_latency_ms 1418.860545836212->1395.902949312526 — Forty logical arms and all 480 requests complete with one Engine and unchanged dispatch HEAD; two case bands fail while gate/control/six complete semantic revie
 
 - 2026-10-07T19:06:11Z campaign-merge **asr-m2-aa-position-balanced** [STOP] gate=PASS equal_language_geomean_fixed_trajectory_request_latency_ms 1443.7369314147331->1449.8321793784467 — Forty logical arms and all720 requests complete; exact case-position balance, numerical gate, corrupt control, six semantic reviews and smoke pass, but one fixe
+
+- 2026-10-07T19:45:30Z campaign-merge **asr-m2-final-qualification** [STOP] gate=PASS equal_language_geomean_fixed_trajectory_request_latency_ms 1165.8924986873933->1165.8924986873933 — Unchanged exact-tip numerical/control/semantic/source checks pass; all thirty original benchmark samples retained; STOP/defaultOFF/archive_only with unresolved 
