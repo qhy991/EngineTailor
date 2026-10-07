@@ -52,3 +52,5 @@ Consult [recipes](recipes/INDEX.md) before proposing a repeated mechanism.
 - 2026-10-07T15:36:07Z campaign-merge **asr-m2-aa-shared-engine** [STOP] gate=PASS equal_language_geomean_fixed_trajectory_request_latency_ms 1659.2466223069293->1721.159596472402 — Forty arms and 480 rows retained with one Engine; calibration FAIL, gate/control/semantic/smoke PASS, zero source candidates and unchanged dispatch HEAD.
 
 - 2026-10-07T16:39:47Z campaign-merge **asr-m2-observer-boundary-profile** [STOP] gate=PASS equal_language_geomean_fixed_trajectory_request_latency_ms 1406.9514041049974->1413.2984860739782 — Eight observer arms and eighteen actual BF16 dual-output captures complete; gate/control/semantic/smoke pass with unchanged dispatch HEAD, no source candidates 
+
+- 2026-10-07T18:01:22Z campaign-merge **asr-m2-aa-case-local** [STOP] gate=PASS equal_language_geomean_fixed_trajectory_request_latency_ms 1418.860545836212->1395.902949312526 — Forty logical arms and all 480 requests complete with one Engine and unchanged dispatch HEAD; two case bands fail while gate/control/six complete semantic revie
