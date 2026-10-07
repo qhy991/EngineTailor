@@ -211,3 +211,5 @@ transferable lowering recipe or proof that generic fusion/host/state cannot help
 - 2026-10-07T11:42:19Z campaign-merge **minicpm-perf-telemetry-v2-quality-profile-aa** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1141.7079872897527->1136.2233958270863 — Successful archive-only measurement STOP; zero source candidates or commits; default remains OFF; complete40 A/A calibration and own gate/control/meaning review
 
 - 2026-10-07T14:52:51Z campaign-merge **minicpm-perf-msl-query-norm-rope** [FAIL] gate=n/a — Timed-out MSL trial025aa56a preserved; primitive-only observations and32 semantic files do not admit source or claim model speedup; qualified integration remain
+
+- 2026-10-07T16:41:30Z campaign-merge **qwen-astra-baseline-profile** [STOP] gate=PASS equal_category_geomean_complete_answer_e2e_ms 229.01166266563197->230.0017303909085 — Complete passing worker calibration and focused profiles on immutable df22b0b8; archive only, zero source changes and zero admitted gain.
