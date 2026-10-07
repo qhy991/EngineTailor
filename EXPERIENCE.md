@@ -42,3 +42,5 @@ Consult [recipes](recipes/INDEX.md) before proposing a repeated mechanism.
 - 2026-10-07T10:45:03Z campaign-merge **asr-m2-aa-calibration** [STOP] gate=PASS equal_language_geomean_fixed_trajectory_request_latency_ms 1566.5460223535179->1638.3412647453301 — Forty valid same-source serial arms; A/A calibration FAIL, numerical and semantic correctness PASS, unchanged HEAD; STOP without a gain claim.
 
 - 2026-10-07T11:26:41Z campaign-merge **asr-m2-aa-persistent-process** [STOP] gate=PASS equal_language_geomean_fixed_trajectory_request_latency_ms 1681.2046256368274->1734.5203006376896 — Forty valid unchanged-source arms retained in one interpreter; calibration FAIL; gate/control/smoke and six frozen-original reviews PASS; unchanged dispatch HEA
+
+- 2026-10-07T12:36:08Z campaign-merge **asr-m2-aa-resident-engines** [STOP] gate=PASS equal_language_geomean_fixed_trajectory_request_latency_ms 1567.0989866349867->1586.0169206458722 — Forty valid serial arms from two label-owned BF16 Engines; calibration FAIL; gate/control and six complete frozen-original reviews PASS; unchanged dispatch HEAD
