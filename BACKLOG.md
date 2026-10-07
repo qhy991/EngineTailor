@@ -1,5 +1,19 @@
 # EngineTailor measured backlog
 
+2026-10-07 13:25UTC — **minicpm-perf-msl-query-norm-rope — ELIGIBLE** for OPEN
+minicpm5-m4-agent-v1/path_bringup/floor1.4. Exactdf22; both complete40 v2
+calibrations and2560 meanings PASS committed66710082. Actual official-drafter
+query BF16(1,7,16,128) norm→RoPE native0.1841875ms/compiled0.1823955ms;
+400 counterbalanced samples, captured real input/offset342, output exact.
+60 consumers on actual12-proposal request give11.05125ms descriptive isolated
+serial envelope, recoverable production lower bound0, not E2E saving.
+ONE30min bounded source-distinct MSL kernel/consumer, no sweep or calibration
+repeat. Original14:02:09/16:02:09UTC unchanged; full40 and separate independent40,
+all quality/state/layout/semantic/16GiB controls mandatory for admission; actual
+budget exhaustion yields retained STOP without shortened gate. Evidence:
+campaign measurement-review/MSL-QUERY-CONSUMER-DECISION-20261007.md and
+qnorm-rope-headroom-20261007/report.json; ROOT-INDEPENDENT-REVIEW.json c5d04840.
+
 2026-10-07 — **minicpm-perf-own-quality-calibration — ELIGIBLE** for OPEN
 minicpm5-m4-agent-v1/correctness_baseline/floor0.2. Verified seed archive retains
 own118c originals/new0af8 MPS oracle and same-source OFF1611.4372/ON1112.1106ms;
