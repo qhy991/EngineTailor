@@ -69,15 +69,20 @@ def confirmation(repo, task):
                     "original_sha256": pins.ORIGINAL_SHA256, "original_worker_sha256": pins.ORIGINAL_WORKER_SHA256,
                     "benchmark_sha256": sha256_file(bench.__file__), "dspark_default_on": False,
                     "producer_bindings": bench.producers(),
+                    "tpot_scope": bench.TPOT_SCOPE,
                     "default_on_admission": False, "source_default_active": mode == "off"}
         if any(draw.get(k) != value for k, value in expected.items()):
             raise ValueError(label+" performance producer/corpus/source/protocol mismatch")
         if draw["environment_sha256"] != independent["environment_sha256"] or draw["environment"] != independent["environment"]:
             raise ValueError("both source draws must use identical pinned environment")
+        if any(draw[key] != calibration_proof[key] for key in ("identity", "environment", "environment_sha256",
+                                                              "base_runtime_bindings", "producer_bindings", "tpot_scope")):
+            raise ValueError(label+" source draw differs from prior A/A environment/input/base/producer binding")
         if any(draw[role+"_runtime_bindings"] != bindings[role] for role in bindings):
             raise ValueError("both source draws must use SAME immutable runtime bytes")
         result = bench.decide(draw["arms"], task["base_commit"], candidate, cases, mode,
-                              expected_identity=independent["identity"], expected_bindings=bindings)
+                              expected_identity=calibration_proof["identity"], expected_bindings=bindings,
+                              expected_environment=calibration_proof["environment"])
         if result["incremental_gain_passed"] is not True:
             raise ValueError(label+" complete forty-arm draw misses prospective stability/guard rule")
         for key in ("statistical", "timing_guards", "identity", "environment", "environment_sha256", "incremental_gain_passed"):

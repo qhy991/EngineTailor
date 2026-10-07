@@ -70,6 +70,7 @@ def validate(repo,binding,base,mode,*,as_of_unix_ns=None,main_commit=None):
     expected={"status":"completed","mode":"aa","selection":mode,"protocol_id":pins.PROTOCOL_ID,
               "base_commit":base,"candidate_commit":base,"benchmark_sha256":sha256_file(bench.__file__),
               "producer_bindings":bench.producers(),"original_sha256":pins.ORIGINAL_SHA256,
+              "tpot_scope":bench.TPOT_SCOPE,
               "reference_sha256":pins.REFERENCE_SHA256,"original_worker_sha256":pins.ORIGINAL_WORKER_SHA256,
               "dspark_default_on":False,"default_on_admission":False,"source_default_active":mode=="off"}
     if any(data.get(k)!=v for k,v in expected.items()):
@@ -98,6 +99,9 @@ def validate(repo,binding,base,mode,*,as_of_unix_ns=None,main_commit=None):
         if data.get(key)!=result[key]:
             raise ValueError("calibration summary differs from all forty raw arms")
     return {**binding,"main_commit":recorded_commit,"base_commit":base,"selection":mode,
+            "identity":result["identity"],"environment":result["environment"],
+            "environment_sha256":result["environment_sha256"],"base_runtime_bindings":bindings,
+            "producer_bindings":data["producer_bindings"],"tpot_scope":bench.TPOT_SCOPE,
             "finished_unix_ns":finished,"validated_unix_ns":validated,
             "validated_utc":bench.utc_from_ns(validated)}
 

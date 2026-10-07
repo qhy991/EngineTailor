@@ -63,6 +63,8 @@ def test_full_committed_same_source40_arm_calibration_bound_before_reservation(t
     contract={"acceptance":{"performance_calibration":binding}}
     assert calibration.confirm(tmp_path,task,contract,"off")==proof
     assert proof["finished_unix_ns"]<proof["validated_unix_ns"]<=reserved
+    for key in ("identity","environment","environment_sha256","base_runtime_bindings","producer_bindings","tpot_scope"):
+        assert proof[key]==data[key]
 
 
 @pytest.mark.parametrize("mutation",["missing","hash","uncommitted","wrongmode","selection","source","runtime","producer","corpus",
@@ -94,7 +96,8 @@ def test_missing_stale_or_incomplete_calibration_cannot_reserve_source(tmp_path,
     with pytest.raises((ValueError,FileNotFoundError)):calibration.validate(tmp_path,binding,base,"off")
 
 
-@pytest.mark.parametrize("mutation",["missingproof","after_reservation","wrong_task_sha","wrong_dispatch_source","after_dispatch","staleproof"])
+@pytest.mark.parametrize("mutation",["missingproof","after_reservation","wrong_task_sha","wrong_dispatch_source","after_dispatch","staleproof",
+    "environment","identity","base_runtime_bindings","producer_bindings","tpot_scope"])
 def test_source_confirmation_rechecks_pre_reservation_proof(tmp_path,monkeypatch,mutation):
     base,data,path,_,binding=setup(tmp_path,monkeypatch)
     proof=calibration.validate(tmp_path,binding,base,"off")
@@ -107,7 +110,25 @@ def test_source_confirmation_rechecks_pre_reservation_proof(tmp_path,monkeypatch
     elif mutation=="wrong_dispatch_source":task["base_commit"]="c"*40
     elif mutation=="after_dispatch":task["dispatched_utc"]=bench.utc_from_ns(reserved-2*10**9)
     elif mutation=="staleproof":proof["finished_unix_ns"]-=1
+    elif mutation=="environment":proof["environment"]["platform"]="macOS-27.1-arm64-arm-64bit-Mach-O"
+    elif mutation=="identity":proof["identity"]["inputs_sha256"]="stale"
+    elif mutation=="base_runtime_bindings":proof["base_runtime_bindings"]={}
+    elif mutation=="producer_bindings":proof["producer_bindings"]={}
+    elif mutation=="tpot_scope":proof["tpot_scope"]="visible emission"
     with pytest.raises(ValueError):calibration.confirm(tmp_path,task,contract,"off")
+
+
+@pytest.mark.parametrize("mutation",["hardware","mlx","prefix"])
+def test_committed_resealed_a_a_with_uniform_unapproved_environment_cannot_make_proof(tmp_path,monkeypatch,mutation):
+    base,data,path,seal,binding=setup(tmp_path,monkeypatch)
+    env=copy.deepcopy(data["environment"])
+    if mutation=="hardware":env["hardware"]["device_name"]="Apple M5"
+    elif mutation=="mlx":env["versions"]["mlx"]="unapproved"
+    else:env["prefix"]="/other/venv"
+    for arm in data["arms"]:arm.update(environment=copy.deepcopy(env),environment_sha256=canonical_hash(env))
+    data.update(environment=env,environment_sha256=canonical_hash(env))
+    binding=seal()  # Valid Git/receipt/raw hashes cannot authorize another environment.
+    with pytest.raises(ValueError,match="M4|MLX|environment"):calibration.validate(tmp_path,binding,base,"off")
 
 
 def task_text(module,final=False):

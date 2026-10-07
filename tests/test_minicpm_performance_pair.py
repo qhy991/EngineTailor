@@ -18,7 +18,9 @@ CASES = [{"id": f"case{i}", "category": f"category{i//4}", "language": "en" if i
 IDENTITY = {"snapshot": {"path": "target", "revision": "target"}, "draft": {"path": "draft", "revision": "official"},
             "suite_sha256": "suite", "inputs_sha256": "inputs"}
 BINDINGS = {"base": {"runtime.py": "old"}, "candidate": {"runtime.py": "new"}}
-ENV = {"hardware": {"device_name": "Apple M4", "memory_size": bench.LIMIT}, "versions": {"mlx":"0.31.2", "mlx-lm":"0.31.3"}}
+ENV = {"hardware": {"device_name": "Apple M4", "memory_size": bench.LIMIT},
+       "versions": {"mlx":"0.31.2", "mlx-lm":"0.31.3"}, "prefix":bench.ENVIRONMENT_PREFIX,
+       "python":"3.14.3 CPU fixture", "platform":"macOS-27.0-arm64-arm-64bit-Mach-O"}
 
 
 def fixture(ratio=.999, selection="off", aa=False, single=False):
@@ -36,7 +38,8 @@ def fixture(ratio=.999, selection="off", aa=False, single=False):
                 row = {**case, **payload, "output_sha256":canonical_hash(payload), "stats":stats,
                        "role":role,"repeat":quartet,"mode":selection,"source_commit":source,
                        "warmup":warmup,"latency_ms":latency,"ttft_ms":1.}
-                row.update(visible_output_tokens=bench.visible_tokens(row), tpot_ms=bench.actual_tpot(row))
+                row.update(visible_output_tokens=bench.visible_tokens(row), tpot_ms=bench.actual_tpot(row),
+                           tpot_scope=bench.TPOT_SCOPE)
                 rows.append(row)
         arms.append({**IDENTITY,"role":role,"repeat":quartet,"quartet":quartet,"position":position,"occurrence":occurrence,
                      "mode":selection,"protocol_id":pins.PROTOCOL_ID,"source_commit":source,
@@ -45,6 +48,7 @@ def fixture(ratio=.999, selection="off", aa=False, single=False):
                      "lifecycle_peak_memory_bytes":1000,"summary":bench.summarize(rows[16:]),
                      "environment":copy.deepcopy(ENV),"environment_sha256":canonical_hash(ENV),
                      "producer_bindings":bench.producers(),
+                     "tpot_scope":bench.TPOT_SCOPE,
                      "swap_before":{"raw":"Swapins: 0.\nSwapouts: 0.","counters":{"Swapins":0,"Swapouts":0}},
                      "swap_after":{"raw":"Swapins: 0.\nSwapouts: 0.","counters":{"Swapins":0,"Swapouts":0}}})
     return arms
@@ -63,6 +67,7 @@ def test_no_small_effect_floor_and_all40_fresh_roles_retained():
     assert sum(len(a["rows"]) for a in result["arms"])==1280
     assert not result["dspark_default_on"] and not result["default_on_admission"]
     assert result["source_default_active"]
+    assert result["tpot_scope"]==bench.TPOT_SCOPE
 
 
 def test_a_a_same_source_same_schedule_cannot_admit_source():
@@ -120,6 +125,55 @@ def test_visible_single_token_tpot_remains_unavailable():
     result=decide(fixture(single=True))
     assert result["timing_guards"]["tpot_ms"]["aggregate_ratio"] is None
     assert result["timing_guards"]["tpot_ms"]["available_cases"]==[]
+
+
+@pytest.mark.parametrize("mutation",["hardware","memory","memory_type","mlx","mlx-lm","prefix","python","platform","missing"])
+def test_resealed_uniform_unapproved_environment_is_rejected_by_raw_recompute(mutation):
+    arms=fixture();env=copy.deepcopy(ENV)
+    if mutation=="hardware":env["hardware"]["device_name"]="Apple M5"
+    elif mutation=="memory":env["hardware"]["memory_size"]+=1
+    elif mutation=="memory_type":env["hardware"]["memory_size"]=float(bench.LIMIT)
+    elif mutation in {"mlx","mlx-lm"}:env["versions"][mutation]="unapproved"
+    elif mutation=="prefix":env["prefix"]="/other/venv"
+    elif mutation=="python":env["python"]="3.13.9"
+    elif mutation=="platform":env["platform"]="Linux-x86_64"
+    else:env.pop("prefix")
+    for arm in arms:arm.update(environment=copy.deepcopy(env),environment_sha256=canonical_hash(env))
+    with pytest.raises(ValueError,match="environment|M4|MLX|Python"):decide(arms)
+
+
+def test_approved_but_different_environment_needs_fresh_a_a():
+    arms=fixture();different=copy.deepcopy(ENV);different["platform"]="macOS-27.1-arm64-arm-64bit-Mach-O"
+    bench.validate_environment(different)
+    for arm in arms:arm.update(environment=copy.deepcopy(different),environment_sha256=canonical_hash(different))
+    with pytest.raises(ValueError,match="prior A/A"):
+        bench.decide(arms,BASE,CANDIDATE,CASES,"off",expected_environment=ENV)
+
+
+@pytest.mark.parametrize("scope",["arm","row"])
+def test_completion_proxy_cannot_be_relabeled_visible_or_http(scope):
+    arms=fixture();target=arms[0] if scope=="arm" else arms[0]["rows"][0]
+    target["tpot_scope"]="visible emission/HTTP TPOT"
+    with pytest.raises(ValueError,match="TPOT proxy scope"):decide(arms)
+
+
+def test_completion_proxy_includes_eos_and_decode_time_without_claiming_visible_emission():
+    row={"token_ids":[2,3,1],"finish_reason":"eos","latency_ms":100.,"ttft_ms":10.}
+    assert bench.visible_tokens(row)==2 and bench.actual_tpot(row)==90.
+    row["latency_ms"]+=7.
+    assert bench.actual_tpot(row)==97.  # Completion overhead remains in the numerator.
+    assert "inclEOS handling/decoding" in bench.TPOT_SCOPE and "not visible emission/HTTP" in bench.TPOT_SCOPE
+
+
+def test_collector_uses_same_pure_environment_validator(monkeypatch):
+    from types import SimpleNamespace
+    monkeypatch.setattr(bench.sys,"prefix",ENV["prefix"])
+    monkeypatch.setattr(bench.sys,"version",ENV["python"])
+    monkeypatch.setattr(bench.platform,"platform",lambda:ENV["platform"])
+    monkeypatch.setattr(bench.importlib.metadata,"version",lambda name:ENV["versions"][name])
+    assert bench.environment(SimpleNamespace(device_info=lambda:ENV["hardware"]))==ENV
+    with pytest.raises(ValueError,match="M4"):
+        bench.environment(SimpleNamespace(device_info=lambda:{"device_name":"Apple M5","memory_size":bench.LIMIT}))
 
 
 @pytest.mark.parametrize("mutation",["missing_arm","order","occurrence","missing_row","warmup","commit","input","runtime",
@@ -191,12 +245,13 @@ def test_unfrozen_digest_blocks_before_any_runtime(monkeypatch):
 
 
 @pytest.mark.parametrize("selection",["off","on"])
-def test_reused_raw_arm_normalization_retains_summary_and_visible_tpot(monkeypatch,selection):
+def test_reused_raw_arm_normalization_retains_summary_and_visible_tpot(monkeypatch,capsys,selection):
     import sys
     from types import SimpleNamespace
     raw=copy.deepcopy(fixture(selection=selection,single=True)[0])
     for row in raw["rows"]:
         row.pop("visible_output_tokens")
+        row.pop("tpot_scope")
         row["tpot_ms"]=(row["latency_ms"]-row["ttft_ms"])/(len(row["token_ids"])-1)
     raw["summary"]={"stale":True}
     monkeypatch.setattr(bench,"vm_snapshot",lambda:{"raw":"", "counters":{"Swapins":0,"Swapouts":0}})
@@ -208,6 +263,12 @@ def test_reused_raw_arm_normalization_retains_summary_and_visible_tpot(monkeypat
     arm=bench.run_arm("target","draft",Path("."),BASE,0,0,"base",0,selection)
     assert all(r["visible_output_tokens"]==1 and r["tpot_ms"] is None for r in arm["rows"])
     assert arm["summary"]==bench.summarize(arm["rows"][16:])
+    assert arm["tpot_scope"]==bench.TPOT_SCOPE and all(r["tpot_scope"]==bench.TPOT_SCOPE for r in arm["rows"])
+    if selection=="on":
+        import json
+        rows=[json.loads(line.removeprefix("PERFORMANCE_ROW_JSON ")) for line in capsys.readouterr().out.splitlines()
+              if line.startswith("PERFORMANCE_ROW_JSON ")]
+        assert len(rows)==32 and all(r["tpot_scope"]==bench.TPOT_SCOPE and r["tpot_ms"] is None for r in rows)
 
 
 @pytest.mark.parametrize("failure",[False,True])

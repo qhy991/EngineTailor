@@ -39,6 +39,9 @@ from scripts.measure_minicpm_pairs import geometric, positive
 ARM_PREFIX = "PERFORMANCE_ARM_JSON "
 DRAW_PREFIX = "PERFORMANCE_SOURCE_MEASUREMENT_JSON "
 LIMIT = existing.LIMIT
+ENVIRONMENT_PREFIX = "/Users/haiyan-mini/Agent4Kernel/enginetailor-mac-venv"
+TPOT_SCOPE = ("completion-normalized internal TPOT proxy inclEOS handling/decoding; "
+              "not visible emission/HTTP")
 
 
 def producers():
@@ -59,6 +62,7 @@ def visible_tokens(row):
 
 
 def actual_tpot(row):
+    """Completion minus internal TTFT per visible interval, not emission timing."""
     count = visible_tokens(row)
     return (row["latency_ms"]-row["ttft_ms"])/(count-1) if count > 1 else None
 
@@ -81,18 +85,30 @@ def vm_snapshot():
     return {"raw": raw, "counters": counters}
 
 
-def environment(mx):
-    hardware = mx.device_info()
-    if hardware.get("device_name") != "Apple M4" or hardware.get("memory_size") != LIMIT:
+def validate_environment(env):
+    """Pure raw-evidence check, shared by collection and controller recomputation."""
+    if not isinstance(env, dict) or set(env) != {"python", "prefix", "platform", "versions", "hardware"}:
+        raise ValueError("source arms need complete pinned environment evidence")
+    hardware = env["hardware"]
+    if (not isinstance(hardware, dict) or hardware.get("device_name") != "Apple M4"
+            or type(hardware.get("memory_size")) is not int or hardware["memory_size"] != LIMIT):
         raise ValueError("source arms require exact Apple M4/16GiB hardware")
-    versions = {name: importlib.metadata.version(name) for name in ("mlx", "mlx-lm")}
-    if versions != {"mlx": "0.31.2", "mlx-lm": "0.31.3"}:
+    if env["versions"] != {"mlx": "0.31.2", "mlx-lm": "0.31.3"}:
         raise ValueError("source arm changed the pinned MLX environment")
-    expected_prefix = Path("/Users/haiyan-mini/Agent4Kernel/enginetailor-mac-venv").resolve()
-    if Path(sys.prefix).resolve() != expected_prefix:
+    if env["prefix"] != ENVIRONMENT_PREFIX:
         raise ValueError("source arms require the immutable campaign environment")
-    return {"python": sys.version, "prefix": str(expected_prefix), "platform": platform.platform(),
-            "versions": versions, "hardware": hardware}
+    if (not isinstance(env["python"], str) or not env["python"].startswith("3.14.")
+            or not isinstance(env["platform"], str) or not env["platform"].startswith("macOS-")
+            or "-arm64-" not in env["platform"]):
+        raise ValueError("source arms require pinned Python3.14/macOS arm64")
+    return env
+
+
+def environment(mx):
+    return validate_environment({"python": sys.version, "prefix": str(Path(sys.prefix).resolve()),
+        "platform": platform.platform(),
+        "versions": {name: importlib.metadata.version(name) for name in ("mlx", "mlx-lm")},
+        "hardware": mx.device_info()})
 
 
 def run_off_arm(snapshot, draft_snapshot, root, expected, repeat, role):
@@ -127,8 +143,9 @@ def run_off_arm(snapshot, draft_snapshot, root, expected, repeat, role):
                        "repeat": repeat, "role": role, "mode": "off", "source_commit": expected,
                        "warmup": warmup, "latency_ms": latency, "stats": stats,
                        "ttft_ms": stats["ttft_ms"],
-                       "tpot_ms": (latency - stats["ttft_ms"]) / (len(tokens)-1) if len(tokens)>1 else None,
+                       "tpot_scope": TPOT_SCOPE,
                        "output_sha256": canonical_hash(payload)}
+                row.update(visible_output_tokens=visible_tokens(row), tpot_ms=actual_tpot(row))
                 rows.append(row)
                 print("PERFORMANCE_ROW_JSON " + json.dumps(row, ensure_ascii=False), flush=True)
             counters["after_warmup" if warmup else "after_measured"] = compiler_counters(runner)
@@ -159,6 +176,11 @@ def run_arm(snapshot, draft_snapshot, root, expected, quartet, position, role, o
     for row in arm["rows"]:
         row["visible_output_tokens"] = visible_tokens(row)
         row["tpot_ms"] = actual_tpot(row)
+        row["tpot_scope"] = TPOT_SCOPE
+        if selection == "on":
+            # Reused ON diagnostic rows retain their legacy prefix/convention;
+            # these own-protocol rows carry the normalized proxy and scope.
+            print("PERFORMANCE_ROW_JSON " + json.dumps(row, ensure_ascii=False), flush=True)
     # Keep derived evidence synchronized after adapting the reused collector.
     # The current summary uses only latency, but future additions must not
     # accidentally retain the historical EOS-inclusive TPOT convention.
@@ -172,12 +194,14 @@ def run_arm(snapshot, draft_snapshot, root, expected, quartet, position, role, o
                swap_before=before, swap_after=after,
                latency_scope="native complete answer including tokenizer decode; not HTTP",
                ttft_scope="internal first generated token; not client arrival",
+               tpot_scope=TPOT_SCOPE,
                memory_scope="fresh child MLX allocator lifecycle peak; host swap counters cover arm")
     print(ARM_PREFIX + json.dumps(arm, ensure_ascii=False), flush=True)
     return arm
 
 
-def validate_arms(arms, base, candidate, cases, selection, *, expected_identity=None, expected_bindings=None):
+def validate_arms(arms, base, candidate, cases, selection, *, expected_identity=None,
+                  expected_bindings=None, expected_environment=None):
     if selection not in {"off", "on"} or len(arms) != 40 or len(cases) != 16:
         raise ValueError("source study requires explicit OFF/ON and forty complete sixteen-case arms")
     if len({c["id"] for c in cases}) != 16:
@@ -196,8 +220,13 @@ def validate_arms(arms, base, candidate, cases, selection, *, expected_identity=
         identity = current
         if expected_bindings is not None and arm["runtime_bindings"] != expected_bindings[role]:
             raise ValueError("source quartet runtime bytes mismatch")
+        validate_environment(arm["environment"])
+        if expected_environment is not None and arm["environment"] != expected_environment:
+            raise ValueError("source draw environment differs from prior A/A calibration")
         if arm.get("environment_sha256") != canonical_hash(arm["environment"]):
             raise ValueError("source arm environment hash mismatch")
+        if arm.get("tpot_scope") != TPOT_SCOPE:
+            raise ValueError("source arm TPOT proxy scope mismatch")
         if arm.get("producer_bindings") != producers():
             raise ValueError("source arm trusted producer binding mismatch")
         if env is not None and arm["environment"] != env:
@@ -234,6 +263,8 @@ def validate_arms(arms, base, candidate, cases, selection, *, expected_identity=
             if ttft > latency or stats["ttft_ms"] != ttft:
                 raise ValueError("source TTFT binding mismatch")
             tpot = actual_tpot(row)
+            if row.get("tpot_scope") != TPOT_SCOPE:
+                raise ValueError("source row TPOT proxy scope mismatch")
             if row.get("visible_output_tokens") != visible_tokens(row) or row["tpot_ms"] != tpot or tpot is not None and tpot <= 0:
                 raise ValueError("source TPOT binding mismatch; single-token TPOT is unavailable")
             for value in (stats["timing_ms"].get(k) for k in ("prefill", "draft", "verify", "emit")):
@@ -297,7 +328,8 @@ def decide(arms, base, candidate, cases, selection, *, mode="gain", **bindings):
             "source_default_active": selection == "off", "identity": identity,
             "environment": env, "environment_sha256": canonical_hash(env), "arms": arms,
             "latency_scope": "native complete answer including decode; no HTTP parity claim",
-            "ttft_scope": "internal first generated token; no client arrival inference"}
+            "ttft_scope": "internal first generated token; no client arrival inference",
+            "tpot_scope": TPOT_SCOPE}
 
 
 def run_study(snapshot, draft_snapshot, root, selection, *, calibrate=False, arm_executor=None):

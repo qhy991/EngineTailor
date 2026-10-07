@@ -53,7 +53,9 @@ def setup(tmp_path,monkeypatch,ratio=.999999):
     monkeypatch.setattr(policy.commit_pin,"validate_task_material",lambda _: (True,""))
     monkeypatch.setattr(policy.verification_evidence,"validate_record",lambda *_:None)
     from orchestrate.campaign import performance_calibration
-    monkeypatch.setattr(performance_calibration,"confirm",lambda *_:{"fixture":"separately tested full calibration"})
+    seal_calibration={key:copy.deepcopy(pair[key]) for key in ("identity","environment","environment_sha256",
+        "base_runtime_bindings","producer_bindings","tpot_scope")}
+    monkeypatch.setattr(performance_calibration,"confirm",lambda *_:copy.deepcopy(seal_calibration))
     monkeypatch.setattr(merge,"REPO",tmp_path)
     subprocess.run(["git","init","-b","main",str(tmp_path)],check=True,capture_output=True)
     subprocess.run(["git","-C",str(tmp_path),"config","user.email","fixture@example.invalid"],check=True)
@@ -104,6 +106,7 @@ def setup(tmp_path,monkeypatch,ratio=.999999):
     seal()
     seal.worker_review=worker_review;seal.primary=primary;seal.ledger=ledger;seal.worker_path=worker_path;seal.raw=raw
     seal.semantic_calls=semantic_calls;seal.real_run=real_run
+    seal.calibration=seal_calibration
     return task,summary,records,seal
 
 
@@ -193,3 +196,18 @@ def test_source_policy_refuses_complete_dual_draws_without_controller_calibratio
     monkeypatch.setattr(performance_calibration,"confirm",real_confirm)
     result=merge.decide_for_task(summary,True,task)
     assert result["action"]=="archive" and "calibration proof" in result["reason"]
+
+
+@pytest.mark.parametrize("field",["environment","environment_sha256","identity","base_runtime_bindings","producer_bindings","tpot_scope"])
+def test_complete_dual_draws_cannot_admit_with_different_prior_calibration_binding(tmp_path,monkeypatch,field):
+    task,summary,_,seal=setup(tmp_path,monkeypatch)
+    if field=="environment":
+        seal.calibration[field]["platform"]="macOS-27.1-arm64-arm-64bit-Mach-O"
+        seal.calibration["environment_sha256"]=canonical_hash(seal.calibration[field])
+        bench.validate_environment(seal.calibration[field])  # Both individually approved still must agree.
+    elif field=="identity":seal.calibration[field]["inputs_sha256"]="differentAAinputs"
+    elif field=="base_runtime_bindings":seal.calibration[field]={"runtime.py":"differentAAbytes"}
+    elif field=="producer_bindings":seal.calibration[field]={"producer.py":"differentAAproducer"}
+    else:seal.calibration[field]="differentAAvalue"
+    result=merge.decide_for_task(summary,True,task)
+    assert result["action"]=="archive" and "prior A/A" in result["reason"]
