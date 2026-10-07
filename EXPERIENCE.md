@@ -205,3 +205,5 @@ transferable lowering recipe or proof that generic fusion/host/state cannot help
 - 2026-10-07T06:24:53Z campaign-merge **minicpm-perf-own-quality-calibration** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1113.2049943913794->1133.7840508007423 — Archive-only STOP; GATE/control/semantic PASS; all40 arms and1280 occurrences retained and reviewed; A/A failed host swap, no completed aa.json, no source commi
 
 - 2026-10-07T07:03:06Z campaign-merge **qwen-realqa-sequential-resource-aa** [FAIL] gate=FAIL — Archive-only FAIL at immutable df22b0b8; numerical and full-answer checks pass individually, but faithful and corrupt resource lifetimes reject before all40 pri
+
+- 2026-10-07T10:03:39Z campaign-merge **qwen-realqa-telemetry-v2-profile-aa** [FAIL] gate=FAIL — Archive-only FAIL at immutable df22b0b8; numerical220/222, corrupt0/222 and full-answer reviews pass individually, but first bridge cleanup blocks full40 calibr
