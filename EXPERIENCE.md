@@ -38,3 +38,5 @@ Consult [recipes](recipes/INDEX.md) before proposing a repeated mechanism.
 - 2026-10-04T12:20:31Z campaign-merge **minicpm-aa-calibration** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1715.7657061423872->1704.553518268071 — Complete immutable A/A collection failed its interval-containing-1 criterion; gate, corrupt control, sixteen frozen-original reviews and CPU smoke pass; unchang
 
 - 2026-10-04T13:47:44Z campaign-merge **minicpm-aa-balanced-v2** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1768.1051627140585->1746.6084396839428 — Read-only balanced v2 A/A calibration PASS, numerical/control/16 complete semantic pairs/smoke PASS, unchanged exact dispatch HEAD, no optimization gain.
+
+- 2026-10-07T10:45:03Z campaign-merge **asr-m2-aa-calibration** [STOP] gate=PASS equal_language_geomean_fixed_trajectory_request_latency_ms 1566.5460223535179->1638.3412647453301 — Forty valid same-source serial arms; A/A calibration FAIL, numerical and semantic correctness PASS, unchanged HEAD; STOP without a gain claim.
