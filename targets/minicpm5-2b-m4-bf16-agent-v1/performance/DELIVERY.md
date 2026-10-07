@@ -28,7 +28,9 @@ Before numerical gate/control or the joint benchmark, set
 `ENGINETAILOR_MINICPM_REFERENCE_CORPUS` to the absolute local path of that exact
 oracle JSON. It must remain outside this target tree. The adapter refuses the
 historical campaign oracle, arbitrary replacement bytes and an internal corpus
-or symlink. It changes only scoped data digests and restores them on success,
+or internal path alias. An external alias to the exact external own oracle is
+allowed after resolving the path and verifying its hash. It changes only scoped
+data digests and restores them on success,
 control or exception. Inference/check need no oracle directory. Semantic originals
 stay in the controller repository at the spec's receipt-bound external path for
 staged complete-answer reviews; neither original corpus is shipped here.
@@ -50,7 +52,10 @@ TTFT/TPOT or HTTP comparison parity.
 
 The pinned Python3.14/macOS arm64/M4/16GiB environment, complete checkpoint
 identity, exact dependency lock and retained licenses remain mandatory. The
-entry owns the common Metal lock. This adapter adds no native build artifact or
+entry owns the common Metal lock `~/.cache/enginetailor/metal-measure.lock`.
+The own-campaign adapter rejects any ambient `ENGINETAILOR_ACCELERATOR_LOCK`
+override that resolves elsewhere before public/model delegation. An absent
+override or an exact override retains that shared lock. This adapter adds no native build artifact or
 CPU prepare requirement; selected MLX compiler/custom Metal preparation retains
 its existing runtime behavior. Run public checks, all mode answer collection,
 reviews, controls and benchmark on the exact target hardware within the original

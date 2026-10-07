@@ -103,6 +103,15 @@ def external_corpus(root, environ=None):
     return path
 
 
+def verify_resource_lock(spec, environ=None):
+    """An ambient override must resolve to the same shared Metal lock."""
+    env = os.environ if environ is None else environ
+    pinned = Path(spec["delivery"]["resource"]["lock"]).expanduser().resolve()
+    selected = env.get("ENGINETAILOR_ACCELERATOR_LOCK", spec["delivery"]["resource"]["lock"])
+    if not selected or Path(selected).expanduser().resolve() != pinned:
+        raise ValueError("ambient accelerator lock differs from this campaign's shared Metal lock")
+
+
 def verify_public_tree(root, spec):
     """Reject a valid-looking manifest with imports from another source checkout."""
     root = Path(root).resolve(strict=True)
@@ -161,6 +170,7 @@ def main(argv=None):
     spec_path = raw.resolve(strict=True)
     spec = json.loads(spec_path.read_text())
     validate_spec(spec)
+    verify_resource_lock(spec)
     root = spec_path.parent
     verify_public_tree(root, spec)
     public.public_mode(spec)  # Refuse unsupported selectors before execution.

@@ -85,6 +85,35 @@ def test_own_corpus_is_external_and_historical_adapter_keeps_old_binding(tmp_pat
     alias = public_root / "oracle-link.json"; alias.symlink_to(OWN)
     with pytest.raises(ValueError, match="external"):
         adapter.external_corpus(public_root, {"ENGINETAILOR_MINICPM_REFERENCE_CORPUS": str(alias)})
+    external_alias = tmp_path / "external-oracle-link.json"; external_alias.symlink_to(OWN)
+    assert adapter.external_corpus(public_root, {"ENGINETAILOR_MINICPM_REFERENCE_CORPUS": str(external_alias)}) == OWN
+    internal_alias = tmp_path / "internal-oracle-link.json"; internal_alias.symlink_to(inside)
+    with pytest.raises(ValueError, match="external"):
+        adapter.external_corpus(public_root, {"ENGINETAILOR_MINICPM_REFERENCE_CORPUS": str(internal_alias)})
+    assert bindings() == before
+
+
+@pytest.mark.parametrize("override", [None, "~/.cache/enginetailor/metal-measure.lock", "absolute"])
+def test_shared_resource_lock_default_and_exact_override_pass(override):
+    spec = ready_spec()
+    if override == "absolute":
+        override = str(Path(spec["delivery"]["resource"]["lock"]).expanduser().resolve())
+    env = {} if override is None else {"ENGINETAILOR_ACCELERATOR_LOCK": override}
+    adapter.verify_resource_lock(spec, env)
+
+
+@pytest.mark.parametrize("action", ["check", "infer", "gate", "control", "bench"])
+@pytest.mark.parametrize("override", ["/other/metal.lock", ""])
+def test_wrong_ambient_lock_refused_before_public_preflight_or_model_delegation(tmp_path, monkeypatch, action, override):
+    spec = ready_spec(); path = tmp_path / "target-spec.json"; path.write_text(json.dumps(spec))
+    monkeypatch.setenv("ENGINETAILOR_TARGET_SPEC", str(path))
+    monkeypatch.setenv("ENGINETAILOR_ACCELERATOR_LOCK", override)
+    before = bindings()
+    with mock.patch.object(adapter, "verify_public_tree") as verify, \
+         mock.patch.object(old, "public_mode") as mode, mock.patch.object(old, "main") as execute:
+        with pytest.raises(ValueError, match="shared Metal lock"):
+            adapter.main([action])
+    verify.assert_not_called(); mode.assert_not_called(); execute.assert_not_called()
     assert bindings() == before
 
 
@@ -155,6 +184,8 @@ def test_public_entry_preserves_external_reference_and_resets_ambient_mode(tmp_p
     monkeypatch.setattr(target_entry, "__file__", str(tmp_path / "run.py"))
     monkeypatch.setenv("ENGINETAILOR_MINICPM_REFERENCE_CORPUS", str(OWN))
     monkeypatch.setenv("ENGINETAILOR_TARGET_MODE", "dspark-on")
+    exact_lock = str(Path(spec["delivery"]["resource"]["lock"]).expanduser().resolve())
+    monkeypatch.setenv("ENGINETAILOR_ACCELERATOR_LOCK", exact_lock)
     monkeypatch.setenv("PYTHONPATH", "/research/escape")
     seen = []
     def process(argv, *, cwd, env):
@@ -163,8 +194,10 @@ def test_public_entry_preserves_external_reference_and_resets_ambient_mode(tmp_p
         assert target_entry.main(["gate", "--snapshot", str(tmp_path / "weights")]) == 0
     argv, cwd, env = seen[0]
     assert adapter.MODULE in argv and "orchestrate.lock_run" in argv
+    assert argv[argv.index("--lock") + 1] == exact_lock
     assert cwd == tmp_path and env["ENGINETAILOR_TARGET_MODE"] == "dspark-off"
     assert env["ENGINETAILOR_MINICPM_REFERENCE_CORPUS"] == str(OWN)
+    adapter.verify_resource_lock(spec, env)
     assert "PYTHONPATH" not in env
 
 
