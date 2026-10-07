@@ -51,6 +51,8 @@ orchestrate/branch_migration.py
 orchestrate/experiment_adapters/ :(exclude)orchestrate/experiment_adapters/__init__.py
 orchestrate/target_mlx.py
 orchestrate/target_m4.py
+# Concrete M4 real-question public delivery adapter; not shared substrate.
+orchestrate/target_m4_realqa.py
 orchestrate/target_minicpm.py
 orchestrate/target_minicpm_dspark.py
 orchestrate/target_minicpm_performance.py
