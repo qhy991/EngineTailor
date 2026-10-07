@@ -312,6 +312,115 @@ main; fetch qualification notes as described by the target README. Missing
 notes report `unverified_here`. Agents create and qualify these deliverables
 using the mandatory [target delivery contract](docs/TARGET-DELIVERY.md).
 
+## Use a local model with Claude Code (experimental)
+
+You can use an existing Claude Code installation as the agent client. On an
+Apple Silicon Mac, [the local example](scripts/serve_mlx_anthropic.py) loads
+**Qwen3-0.6B BF16** once through EngineTailor's existing `public` MLX runner and
+exposes an Anthropic Messages API at `http://127.0.0.1:18134`. Claude Code
+executes file and command tools, then returns their results to the local model.
+The server itself never executes tools.
+
+This example runs from the full **`main` checkout**. It is a bounded integration
+demo, separate from the qualified M4 `target/*` delivery above. It does not
+select that target's optimized implementation or certify another model,
+hardware, context length, or agent workload.
+
+**1. Prepare the environment and weights.** Reuse a prepared MLX environment,
+or create one with Python 3.12 on macOS arm64:
+
+```bash
+git clone --branch main https://github.com/qhy991/EngineTailor.git
+cd EngineTailor
+python3.12 -m venv .venv-claude
+source .venv-claude/bin/activate
+python -m pip install 'mlx==0.31.2' 'mlx-lm==0.31.3' 'transformers==5.17.0'
+```
+
+Use an existing complete BF16 snapshot at revision
+`c1899de289a04d12100db370d81485cdf75e47ca`. If you need the weights, download
+that exact revision; the command prints its local snapshot path:
+
+```bash
+hf download Qwen/Qwen3-0.6B \
+  --revision c1899de289a04d12100db370d81485cdf75e47ca
+```
+
+Keep the Hugging Face cache layout, including the revision-named directory.
+The server validates the local snapshot and never downloads weights at startup.
+
+**2. Start the local model service.** In the repository terminal, pass the
+snapshot path printed above. Use the same local token in both terminals:
+
+```bash
+export ANTHROPIC_AUTH_TOKEN='local-demo-token'
+python scripts/serve_mlx_anthropic.py \
+  --snapshot /absolute/path/to/models--Qwen--Qwen3-0.6B/snapshots/c1899de289a04d12100db370d81485cdf75e47ca \
+  --max-context 4096
+```
+
+Wait for `Listening on http://127.0.0.1:18134`. Check readiness with
+`curl http://127.0.0.1:18134/health`. The model stays loaded, each request gets a
+fresh KV cache, and one request runs at a time. The server holds the existing
+Metal lock at `~/.cache/enginetailor/metal-measure.lock`; an active owner blocks
+startup. Use the existing `ENGINETAILOR_ACCELERATOR_LOCK` setting if your
+prepared environment uses another lock. Press **Ctrl+C** to release the model
+and lock. Complete request logging is opt-in with `--records-dir`.
+
+**3. Connect your existing Claude Code.** In another terminal, create a small
+file, then ask the local model to read it through Claude Code's real `Read`
+tool:
+
+```bash
+mkdir -p /tmp/enginetailor-claude-demo
+cd /tmp/enginetailor-claude-demo
+python3 -c 'import secrets; from pathlib import Path; Path("nonce.txt").write_text("ET_LOCAL_" + secrets.token_hex(6) + "\n")'
+
+ANTHROPIC_BASE_URL=http://127.0.0.1:18134 \
+ANTHROPIC_AUTH_TOKEN=local-demo-token \
+ANTHROPIC_API_KEY='' \
+ANTHROPIC_DEFAULT_HAIKU_MODEL=enginetailor-qwen3-06b-local \
+CLAUDE_CODE_MAX_OUTPUT_TOKENS=256 \
+MAX_THINKING_TOKENS=0 \
+CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 \
+claude -p 'Use Read on /tmp/enginetailor-claude-demo/nonce.txt, then return its actual contents.' \
+  --model enginetailor-qwen3-06b-local \
+  --tools Read --allowedTools Read --permission-mode dontAsk \
+  --safe-mode --setting-sources '' --no-session-persistence
+```
+
+These settings apply to this invocation. The demo disables customizations and
+restricts the available tools to keep the prompt small. To try interactive
+file editing, omit `-p` and its prompt, use `--tools Read,Edit,Bash`, and omit
+`--allowedTools Read --permission-mode dontAsk`; Claude Code then uses its
+normal permission prompts.
+
+**Observed support and limits.** Local tests used Claude Code **2.1.226**,
+Apple M2 **16 GB**, MLX **0.31.2**, MLX-LM **0.31.3**, and Transformers **5.17.0**.
+Actual `Read` and tool-result roundtrips worked. An explicitly guided
+`Read → Edit → Bash` repair changed a small function and passed an independent
+test. Natural-language repair, arithmetic, exact-output formatting, and path
+selection also failed in other probes. Qwen3-0.6B is an integration example;
+these observations do not establish reliable coding-agent quality.
+
+The default full tool set used **17,477 input tokens** in the tested client.
+It exceeded the demo's 4096-token limit. The tested Claude Code version assumes
+200K for this custom model ID; that display does not describe the backend.
+The server enforces its actual limit and rejects overflow. A separate
+20K-context diagnostic ran but still failed the file task. Start with the necessary tools; increasing
+`--max-context` alone does not make a workload qualified. The adapter supports
+text and client-side tool blocks, greedy non-thinking generation, `auto`/`none`
+tool selection, and at most 512 output tokens. Unsupported content, enabled
+thinking, custom stops, and other tool-selection modes fail explicitly.
+Client caching and effort annotations do not change greedy decoding.
+It implements `/v1/messages`, streaming events, token counting,
+`/v1/models`, and `/health`.
+
+Claude Code requires the [Anthropic Messages protocol](https://code.claude.com/docs/en/llm-gateway-protocol),
+so the existing OpenAI-compatible CUDA server is a different client interface.
+Anthropic [does not support non-Claude models through gateways](https://code.claude.com/docs/en/llm-gateway).
+This example's compatibility is maintained and tested by EngineTailor.
+
 ## Explore the minimal substrate without weights
 
 The generated `base` branch contains one complete worked Llama path, its
