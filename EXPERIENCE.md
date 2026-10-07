@@ -66,3 +66,5 @@ Consult [recipes](recipes/INDEX.md) before proposing a repeated mechanism.
 - 2026-10-07T22:54:16Z campaign-merge **asr-m2-astra-msl-consumer-compile** [STOP] gate=PASS — Correct compiled-consumer capability on exact source with complete quality and execution proof; STOP archive-only default-off, without performance admission.
 
 - 2026-10-07T23:17:29Z campaign-merge **asr-m2-astra-msl-block-compile** [STOP] gate=PASS — Correct explicit-state decoder-block capability with complete state, graph, primitive and model evidence; STOP archive-only default-off without performance admi
+
+- 2026-10-07T23:43:05Z campaign-merge **asr-m2-astra-msl-full-step** [STOP] gate=PASS — Complete decode-step compilation capability is correct on the pinned ASR target; STOP archive-only default-off with full state primitive gate control and semant
