@@ -44,6 +44,13 @@ CAMPAIGNS = {
         "window_path": "campaigns/minicpm5-m4-astra-12h-20261008/OWNER-WINDOW.json",
         "window_sha256": "f19f8d115496e9cc4a879d92b4c659031e24efd4ea6ad808f8973fdfd414de7a",
     },
+    "minicpm5-m4-astra-renewal-20261008": {
+        "slug": "minicpm-astra-renewal-final-source-qualification", "created_utc": "2026-10-08T10:27:33Z",
+        "start_utc": "2026-10-08T10:20:16Z", "source_search_cutoff_utc": "2026-10-08T22:01:03Z",
+        "deadline_utc": "2026-10-09T00:51:03Z",
+        "window_path": "campaigns/minicpm5-m4-astra-renewal-20261008/OWNER-WINDOW.json",
+        "window_sha256": "03243f397accbd04c8f1240d6b18c8cbc61e16dee63982a4161ca46343750412",
+    },
 }
 
 

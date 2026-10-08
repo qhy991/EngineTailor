@@ -431,7 +431,7 @@ def binding_fixture(repository,monkeypatch,campaign=pins.CAMPAIGN):
         window = json.loads(window_raw)
         write(repo,policy["window_path"],window_raw)
         write(repo,window["authorization_path"],(REPO/window["authorization_path"]).read_bytes())
-        st.budget = {"max_wall_hours":12.0}
+        st.budget = {"max_wall_hours":window["max_wall_hours"]}
         st.continuations = []
         st.objective_path = window["authorization_path"]
         st.original_window = {"stage":"original", "review_commit":commit(repo),
@@ -579,10 +579,10 @@ def test_reviewed_campaign_clocks_cannot_change(repository, monkeypatch, campaig
         reuse.validate(st, reuse.CAMPAIGNS[campaign]["slug"], **args)
 
 
+@pytest.mark.parametrize("campaign", ["minicpm5-m4-astra-12h-20261008", "minicpm5-m4-astra-renewal-20261008"])
 @pytest.mark.parametrize("mutation", ["missing", "uncommitted", "symlink", "spec_path", "spec_sha256",
     "review_commit", "authorization_path", "authorization_sha256", "stage", "budget", "continuation"])
-def test_astra_window_requires_original_committed_authority(repository, monkeypatch, mutation):
-    campaign = "minicpm5-m4-astra-12h-20261008"
+def test_astra_window_requires_original_committed_authority(repository, monkeypatch, mutation, campaign):
     st, spec, review, args = binding_fixture(repository, monkeypatch, campaign)
     policy = reuse.CAMPAIGNS[campaign]
     path = args["repo"] / policy["window_path"]
@@ -614,3 +614,48 @@ def test_astra_final_qualification_keeps_frozen_experiment_identity(repository, 
     assert spec["experiment_binding"]["reference_sha256"] == pins.REFERENCE_SHA256
     assert st.created_utc == "2026-10-08T00:51:09Z"
     assert proof["owner_window"]["start_utc"] == "2026-10-08T00:51:03Z"
+
+
+def test_renewal_final_qualification_keeps_own_window_and_original_experiment(repository, monkeypatch):
+    campaign = "minicpm5-m4-astra-renewal-20261008"
+    st, spec, review, args = binding_fixture(repository, monkeypatch, campaign)
+    policy = reuse.CAMPAIGNS[campaign]
+    proof = reuse.validate(st, policy["slug"], **args)
+    assert policy == {
+        "slug": "minicpm-astra-renewal-final-source-qualification",
+        "created_utc": "2026-10-08T10:27:33Z", "start_utc": "2026-10-08T10:20:16Z",
+        "source_search_cutoff_utc": "2026-10-08T22:01:03Z", "deadline_utc": "2026-10-09T00:51:03Z",
+        "window_path": f"campaigns/{campaign}/OWNER-WINDOW.json",
+        "window_sha256": "03243f397accbd04c8f1240d6b18c8cbc61e16dee63982a4161ca46343750412",
+    }
+    assert proof["campaign"] == campaign and proof["source_applied"] is False
+    assert proof["changed_paths"] == [] and st.budget["max_wall_hours"] == 15.0
+    assert proof["owner_window"]["start_utc"] == policy["start_utc"]
+    assert proof["owner_window"]["deadline_utc"] == policy["deadline_utc"]
+    assert spec["experiment_binding"]["campaign"] == pins.CAMPAIGN
+    assert spec["experiment_binding"]["original_sha256"] == pins.ORIGINAL_SHA256
+    assert spec["experiment_binding"]["reference_sha256"] == pins.REFERENCE_SHA256
+    assert spec["delivery"]["modes"]["default"] == "dspark-off"
+
+
+@pytest.mark.parametrize("boundary", ["archive", "receipt", "review"])
+def test_renewal_refuses_prior_astra_qualification_at_every_boundary(repository, monkeypatch, boundary):
+    campaign = "minicpm5-m4-astra-renewal-20261008"
+    prior = "minicpm5-m4-astra-12h-20261008"
+    slug = reuse.CAMPAIGNS[campaign]["slug"]
+    if boundary == "archive":
+        st, _, _, _ = archive_fixture(repository, campaign)
+        foreign, _, _, _ = archive_fixture(repository, prior)
+        st.tasks.update(foreign.tasks)
+        with pytest.raises(ValueError, match="dispatch snapshot"):
+            reuse._task_archive(repository[0], st, reuse.CAMPAIGNS[prior]["slug"], repository[1])
+    elif boundary == "receipt":
+        st, task, seed, receipt, seal = independent_fixture(repository, monkeypatch, campaign)
+        task["verify"]["evidence"]["path"] = task["verify"]["evidence"]["path"].replace(campaign, prior)
+        with pytest.raises(ValueError, match="this campaign final task"):
+            reuse._independent(repository[0], st, task, seed, pins)
+    else:
+        st, spec, review, args = binding_fixture(repository, monkeypatch, campaign)
+        args["evidence_path"] = args["evidence_path"].replace(campaign, prior)
+        with pytest.raises(ValueError, match="this campaign delivery-review"):
+            reuse.validate(st, slug, **args)
