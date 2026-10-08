@@ -218,3 +218,5 @@ transferable lowering recipe or proof that generic fusion/host/state cannot help
 - 2026-10-07T16:41:30Z campaign-merge **qwen-astra-baseline-profile** [STOP] gate=PASS equal_category_geomean_complete_answer_e2e_ms 229.01166266563197->230.0017303909085 — Complete passing worker calibration and focused profiles on immutable df22b0b8; archive only, zero source changes and zero admitted gain.
 
 - 2026-10-08T01:37:25Z campaign-merge **minicpm-astra-os2701-calibration** [STOP] gate=PASS — Archive-only STOP with quality/control PASS,32 canonical answers reviewed and544 actual outputs reviewed; full40 calibration is incomplete and admits no source,
+
+2026-10-08 — MiniCPM5/M4 BF16 agent-v1, minicpm-astra-os2701-calibration: STOP/archive9c7d4882, exactdf22 unchanged; independent quality/control PASS, but full40 A/A interrupted at17arms after outcome-blind malformed-contract invalidation78044a55. No complete calibration/performance number, source gain or floor transfer; manager incident addendum records controller root cause. Parked IMPLEMENTATION_BLOCKED, correctly compiled replacement registered; no new runtime recipe.
