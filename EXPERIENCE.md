@@ -235,3 +235,5 @@ transferable lowering recipe or proof that generic fusion/host/state cannot help
 - 2026-10-08T02:52:52Z campaign-merge **minicpm-astra-os2701-calibration-v2** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1093.9728678029796->1095.7325251846346 — Full40 A/A calibration PASS, numerical and corrupt control PASS, canonical32 and all1280 occurrence reviews complete, unchanged dispatch HEAD, archive-only STOP
 
 - 2026-10-08T07:08:41Z campaign-merge **minicpm-astra-msl-query-qualification** [STOP] gate=FAIL equal_category_geomean_request_latency_ms 1100.5023213937347->1102.2455324652296 — Measured STOP; full40 latency 1100.502321 to 1102.245532 ms fails gain admission, with quality/control/32 canonical and1280 actual output reviews complete; DSpa
+
+- 2026-10-08T10:04:26Z campaign-merge **minicpm-astra-final-source-qualification** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1501.3597657146709->1501.3597657146709 — Successful read-only final source qualification at unchanged df22 with full32 plus320 answer coverage; scientific common optimization coverage remains incomplet
