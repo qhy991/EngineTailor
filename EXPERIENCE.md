@@ -106,3 +106,5 @@ Consult [recipes](recipes/INDEX.md) before proposing a repeated mechanism.
 - 2026-10-08T11:38:14Z campaign-merge **asr-m2-10h-final-qualification** [STOP] gate=PASS equal_language_geomean_fixed_trajectory_request_latency_ms 3734.3626819427177->3734.3626819427177 — Stock exact-source quality PASS; STOP archive-only with unpaired timing and explicit schedule noncompliance.
 
 - 2026-10-08T13:34:46Z campaign-merge **asr-m2-24h-shared-source-pair** [STOP] gate=PASS equal_language_geomean_fixed_trajectory_request_latency_ms 3125.1346658856082->3094.177168730007 — Completed fixed40arm exploratory stock versus exact19b7 comparison and quality chain; mandatory STOP defaultOFF archive_only with no gain admission.
+
+- 2026-10-08T14:42:40Z campaign-merge **asr-m2-24h-shared-view-aa** [STOP] gate=PASS equal_language_geomean_fixed_trajectory_request_latency_ms 3042.6749566207272->2919.33676345816 — Complete fixed40arm calibrationFAIL with numerical/control/semantic/ownership/source checksPASS; unchanged stock HEAD, mandatory STOP archive_only defaultOFF.
