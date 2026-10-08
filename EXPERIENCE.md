@@ -100,3 +100,5 @@ Consult [recipes](recipes/INDEX.md) before proposing a repeated mechanism.
 - 2026-10-08T09:15:58Z campaign-merge **asr-m2-10h-msl-attention-tg256-r1** [FAIL] gate=n/a — Unstarted attention worker; zero samples and unchanged stock; manager failure archive only.
 
 - 2026-10-08T10:08:19Z campaign-merge **asr-m2-10h-msl-attention-tg256-r2** [FAIL] gate=n/a — Manager-recovered timeout FAIL; preserve committed TG256 source and all artifacts without source adoption or independent quality claim.
+
+- 2026-10-08T10:58:12Z campaign-merge **asr-m2-10h-shared-weights-source-pair** [FAIL] gate=n/a — Manager-recovered timeout FAIL with29of40arms retained;metadata/precheck evidence improved but no complete comparison,calibration or gain admission.
