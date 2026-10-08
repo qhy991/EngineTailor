@@ -8,13 +8,15 @@ replacement with numeric/control/32 canonical/1280 occurrence reviews; no source
 profile repetition or redraw. Evidence: campaigns/minicpm5-m4-astra-12h-20261008/
 preparation/CALIBRATION-TRANSFER-AUDIT.json and OBJECTIVE.md. Original12h fixed.
 
-2026-10-08 — **minicpm-astra-msl-query-qualification — ELIGIBLE AFTER CALIBRATION**
+2026-10-08 — **minicpm-astra-msl-query-qualification — ELIGIBLE**
 for OPEN minicpm5-m4-agent-v1/path_bringup/floor1.4. New150min task restores
 exact025aa56a query norm/RoPE MSL ondf22, with full worker40 plus independent40.
 Old20min timeout remains FAIL/PARKED with no E2E negative draw. All43 retained
 artifacts/source hashes validate; primitive196.0835→176.854µs and
 173.6665→161.3125µs are exploratory only. Current calibration/floor prerequisite
-must complete before dispatch; no effect-size floor or unchanged negative redraw.
+is satisfied by archived calibration-v2 and independent complete numerical and
+semantic adoption reviews; supported floor activation precedes dispatch.
+No effect-size floor or unchanged negative redraw.
 Evidence: current campaign preparation/ARCHIVED-CANDIDATE-AUDIT.json and PLAN.md.
 
 2026-10-07 16:54UTC — **qwen-astra-baseline-profile — TESTED_FAIL** after
