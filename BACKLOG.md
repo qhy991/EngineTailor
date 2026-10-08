@@ -1,5 +1,22 @@
 # EngineTailor measured backlog
 
+2026-10-08 — **minicpm-astra-os2701-calibration — ELIGIBLE** for OPEN
+minicpm5-m4-agent-v1/correctness_baseline/floor0.2. Exactdf22 source and all
+historical v2 A/A receipts validate, but actual OS update27.0→27.0.1 at00:25:35UTC
+violates exact calibration environment matching. One90min read-only full40
+replacement with numeric/control/32 canonical/1280 occurrence reviews; no source,
+profile repetition or redraw. Evidence: campaigns/minicpm5-m4-astra-12h-20261008/
+preparation/CALIBRATION-TRANSFER-AUDIT.json and OBJECTIVE.md. Original12h fixed.
+
+2026-10-08 — **minicpm-astra-msl-query-qualification — ELIGIBLE AFTER CALIBRATION**
+for OPEN minicpm5-m4-agent-v1/path_bringup/floor1.4. New150min task restores
+exact025aa56a query norm/RoPE MSL ondf22, with full worker40 plus independent40.
+Old20min timeout remains FAIL/PARKED with no E2E negative draw. All43 retained
+artifacts/source hashes validate; primitive196.0835→176.854µs and
+173.6665→161.3125µs are exploratory only. Current calibration/floor prerequisite
+must complete before dispatch; no effect-size floor or unchanged negative redraw.
+Evidence: current campaign preparation/ARCHIVED-CANDIDATE-AUDIT.json and PLAN.md.
+
 2026-10-07 16:54UTC — **qwen-astra-baseline-profile — TESTED_FAIL** after
 independent full40. Worker A/A PASS229.011663→230.001730ms; supervisor same-source
 231.089613→229.973732ms, ratio0.995171218 with interval[0.991475344,0.998880868]
