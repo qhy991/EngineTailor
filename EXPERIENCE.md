@@ -239,3 +239,5 @@ transferable lowering recipe or proof that generic fusion/host/state cannot help
 - 2026-10-08T10:04:26Z campaign-merge **minicpm-astra-final-source-qualification** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1501.3597657146709->1501.3597657146709 — Successful read-only final source qualification at unchanged df22 with full32 plus320 answer coverage; scientific common optimization coverage remains incomplet
 
 - 2026-10-08T11:43:03Z campaign-merge **minicpm-astra-tapped-consumer-dispatch-diagnostic** [STOP] gate=PASS complete_tapped_verification_consumer_latency_ms 8844.650659996396->9002.043297635013 — Completed read-only diagnostic with green quality/control/32 meaning reviews and all20 full-census arms; native observer bias prevents production attribution, s
+
+- 2026-10-08T12:19:21Z campaign-merge **minicpm-astra-drafter-ffn-graph** [STOP] gate=n/a — Complete 20-arm pre-edit screen missed its fixed confidence bound; runtime unchanged, one authorized empty bookkeeping commit, no source admission.
