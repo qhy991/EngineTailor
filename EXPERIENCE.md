@@ -82,3 +82,5 @@ Consult [recipes](recipes/INDEX.md) before proposing a repeated mechanism.
 - 2026-10-08T04:31:21Z campaign-merge **asr-m2-10h-gateup-consumer-r3** [STOP] gate=PASS — One decode gate/up fusion executes inside the unchanged authored MSL full-step path; full numerical/control/semantic quality passes, local18-state720-sample tim
 
 - 2026-10-08T04:47:20Z campaign-merge **asr-m2-10h-audio-encoder-compile** [FAIL] gate=n/a — Unstarted encoder worker; unchanged stock and no experiment data; manager failure archive only.
+
+- 2026-10-08T05:22:55Z campaign-merge **asr-m2-10h-audio-encoder-compile-r1** [STOP] gate=PASS — One stable complete audio encoder callable covers all six real inputs with exact BF16 outputs; numerical/control/semantic/smoke/guard pass on the committed cand
