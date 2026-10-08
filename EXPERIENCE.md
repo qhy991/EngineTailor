@@ -70,3 +70,5 @@ Consult [recipes](recipes/INDEX.md) before proposing a repeated mechanism.
 - 2026-10-07T23:43:05Z campaign-merge **asr-m2-astra-msl-full-step** [STOP] gate=PASS — Complete decode-step compilation capability is correct on the pinned ASR target; STOP archive-only default-off with full state primitive gate control and semant
 
 - 2026-10-08T00:15:16Z campaign-merge **asr-m2-astra-full-step-aa** [STOP] gate=PASS equal_language_geomean_fixed_trajectory_request_latency_ms 1626.482899847578->1626.9624620725415 — Forty-arm exact-source A/A calibration FAIL; numerical gate corrupt control and six frozen-original reviews pass; mandatory STOP archive-only default-off with n
+
+- 2026-10-08T03:06:55Z campaign-merge **asr-m2-10h-full-step-paired** [FAIL] gate=n/a — Manager recovered immutable source and partial evidence after worker_timeout;12 of40 arms completed; no full paired statistics, semantic acceptance, independent
