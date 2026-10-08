@@ -110,3 +110,5 @@ Consult [recipes](recipes/INDEX.md) before proposing a repeated mechanism.
 - 2026-10-08T14:42:40Z campaign-merge **asr-m2-24h-shared-view-aa** [STOP] gate=PASS equal_language_geomean_fixed_trajectory_request_latency_ms 3042.6749566207272->2919.33676345816 — Complete fixed40arm calibrationFAIL with numerical/control/semantic/ownership/source checksPASS; unchanged stock HEAD, mandatory STOP archive_only defaultOFF.
 
 - 2026-10-08T15:40:07Z campaign-merge **asr-m2-24h-attention-source-pair** [STOP] gate=PASS equal_language_geomean_fixed_trajectory_request_latency_ms 3098.082122312715->2957.665253473502 — Complete exactTG256attention source comparison and fresh quality chain; mandatory STOP archive_only defaultOFF with no admitted gain.
+
+- 2026-10-08T16:40:05Z campaign-merge **asr-m2-24h-encoder-source-pair** [STOP] gate=PASS equal_language_geomean_fixed_trajectory_request_latency_ms 2987.99318656742->3023.6149164683466 — Completed40arms and480requests with707shared parameter proofs and fresh gate/control/semantic PASS; mandatory STOP archive_only defaultOFF, no performance admis
