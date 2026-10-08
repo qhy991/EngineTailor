@@ -130,3 +130,5 @@ Consult [recipes](recipes/INDEX.md) before proposing a repeated mechanism.
 - 2026-10-08T22:24:02Z campaign-merge **asr-m2-24h-msl-kv-growth** [STOP] gate=PASS equal_language_geomean_fixed_trajectory_request_latency_ms 2951.6066646446498->2847.8062076880956 — Actual fixedTG256 MSL growth preserves complete KV state and fresh quality; complete local and40arm exploration finishes mandatory STOP archive_only defaultOFF.
 
 - 2026-10-08T22:54:19Z campaign-merge **asr-m2-24h-kv-init-consumer** [STOP] gate=PASS equal_language_geomean_fixed_trajectory_request_latency_ms 1482.5995341637147->1482.5995341637147 — Complete first-KV diagnosis with12original requests,168exact states,144native replay calls and fresh gate/control/semantic PASS; mandatory STOP archive_only def
+
+- 2026-10-08T23:47:08Z campaign-merge **asr-m2-24h-msl-kv-init** [STOP] gate=PASS equal_language_geomean_fixed_trajectory_request_latency_ms 2795.943058962184->2807.656368250289 — Correct and reachable fixedTG256 initialization completes168state proofs,360local calls,707shared weights,40source arms and fresh quality; mandatory STOP archiv
