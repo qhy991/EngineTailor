@@ -94,3 +94,5 @@ Consult [recipes](recipes/INDEX.md) before proposing a repeated mechanism.
 - 2026-10-08T08:17:14Z campaign-merge **asr-m2-10h-shared-weights-aa-r1** [FAIL] gate=n/a — Unstarted control worker; zero samples and unchanged stock; manager failure archive only.
 
 - 2026-10-08T08:49:36Z campaign-merge **asr-m2-10h-shared-weights-aa-r2** [STOP] gate=PASS — Shared-weight source-view apparatus preparation STOP at BF16 DLPack metadata export, zero of forty arms collected, unchanged source and no latency result.
+
+- 2026-10-08T09:02:52Z campaign-merge **asr-m2-10h-msl-attention-tg256** [FAIL] gate=n/a — Unstarted attention worker; zero samples and unchanged stock; manager failure archive only.
