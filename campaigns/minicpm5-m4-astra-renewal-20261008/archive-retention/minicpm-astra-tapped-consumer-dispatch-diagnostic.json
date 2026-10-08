@@ -1,0 +1,1188 @@
+{
+  "schema_version": 5,
+  "campaign": "minicpm5-m4-astra-renewal-20261008",
+  "slug": "minicpm-astra-tapped-consumer-dispatch-diagnostic",
+  "worktree": "/Users/haiyan-mini/Agent4Kernel/enginetailor-minicpm-astra-tapped-consumer-dispatch-diagnostic",
+  "base_commit": "df22b0b8cf10bd820643a0b5325a33b53b99b32b",
+  "candidate_commit": "df22b0b8cf10bd820643a0b5325a33b53b99b32b",
+  "task_sha256": "9c3fee98f1b793cd410bd7dc03cc04c080cb8d0633a0c1d55f136f85c0ad0b3e",
+  "contract_sha256": "f37635c957e7ebacc1eeaf1a55a0447f87b3f2ac66d3e6cb729cd70325db8f84",
+  "retain_local_originals": true,
+  "metadata_files": [
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/MANAGER-REPRODUCTION-SUPPLEMENT.json",
+      "sha256": "c5868e32708db11ee57ed6af07b83222b382438d7ea90c2582fb4cd5c90b42c7"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/archive-intake-check.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-00.json.summary.json",
+      "sha256": "05394c1c17cb0126be6e6ec644a8407ccf7e08e794cd213f8f6f801de6d6cfc5"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-00.live.json",
+      "sha256": "34e19d240d2c577929c8fa58d11eb99b25333871cffcd41a8757cc8b693d1f63"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-00.log",
+      "sha256": "366c6cc47fcbe63ee4fb4518bc20eba615f1551f1a6e2ed759cee560b285d0a6"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-00.status.json",
+      "sha256": "6eff092a1409bd106e2b0d81bc95418a3a11b7c1debe79a9cb0fe283d0646b0f"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-01.json.summary.json",
+      "sha256": "1d879bdb4020411a95d8f28a998f91b8250e37a5a2b855a09fe28b6f31e29cbc"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-01.live.json",
+      "sha256": "b6b66152d75f0aba18d4c0acbc2254a822b20b133aa001d9d54dd170796c1adc"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-01.log.summary.json",
+      "sha256": "1982b5e0dc27971480e16ca729bee766db3583b27fe12f394b9206740ce9ec98"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-01.status.json",
+      "sha256": "b78776b28e74594dae0802819f70d3984ff8542f7d22a5facde8095fe66fc699"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-02.json.summary.json",
+      "sha256": "3903d3d48a612ee7ac1acbfcf4be8083e7e9dc42caecf4541ed6dfb03ea87a85"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-02.live.json",
+      "sha256": "c37f7c9504b1a4bbf09c88546c50021a205cdd0896fe7721b86a1fbdbb681800"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-02.log.summary.json",
+      "sha256": "0a30fc66f574a0ba02e6fba900039952c54c94febc55541676962a8304a83207"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-02.status.json",
+      "sha256": "bfa37559247686f5f9126e7366c5d956d9e7521c8d1ddc643b7d8a1be411433a"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-03.json.summary.json",
+      "sha256": "69332782712870f6485521281f374704c8cf91e05d6f3fbd6a822097c9568c28"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-03.live.json",
+      "sha256": "d813620d7f26050c1c82bcd9b0c900b63237b4805a5f6e6cd321706ef31f641c"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-03.log",
+      "sha256": "366c6cc47fcbe63ee4fb4518bc20eba615f1551f1a6e2ed759cee560b285d0a6"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-03.status.json",
+      "sha256": "2ab00cce4d3a3c9ddc9ecf6e0aa301942b73c9022f1b55d45c163d51cdc3ffcb"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-04.json.summary.json",
+      "sha256": "eb50dc10cd91f47f2d63c261444967cba042574538846259262a0e0f2c159a11"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-04.live.json",
+      "sha256": "53b2257a113397e3b4054c0eeb74927d2632a8c316d26f8586ddd1e2e234bc46"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-04.log.summary.json",
+      "sha256": "21542f8c3d80265de0d3f099fbe66d66505783fdaa6957bfe4bb8544f6f4ccbc"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-04.status.json",
+      "sha256": "50f63c35e2dc5fb3343a516fedee5c5a9e9c168bc8dc2a8335fed3101fae3ba8"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-05.json.summary.json",
+      "sha256": "9116230b50f0d0832aa8f30e1c8ee2d45a21495d3e862bb401eb05cb34521469"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-05.live.json",
+      "sha256": "0c76a693ef2ba5cfb0e515e4050f16d5181d05a8c3b55bf6cf98b9cb979eb7b1"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-05.log",
+      "sha256": "366c6cc47fcbe63ee4fb4518bc20eba615f1551f1a6e2ed759cee560b285d0a6"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-05.status.json",
+      "sha256": "4f44d9e20d3924020169779c0f90194fe5a55b030e1e14cbf055081213f2f3c2"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-06.json.summary.json",
+      "sha256": "2fbd158ed6375f358b80a617ebf66f7c83664ff44c9488b8f86c332adea54263"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-06.live.json",
+      "sha256": "2cf41767c6f4265700b98254092cbd092901e5127eee633868dbdfb6a78282a6"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-06.log",
+      "sha256": "366c6cc47fcbe63ee4fb4518bc20eba615f1551f1a6e2ed759cee560b285d0a6"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-06.status.json",
+      "sha256": "176b3a7855c5aae1528681118d78520272e252d1dfbf00d8979cc30a9f1e8bb6"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-07.json.summary.json",
+      "sha256": "0c792bc7b696d695bc674627e42cff3edf4590a05c62e2bc2d14d8909ec58374"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-07.live.json",
+      "sha256": "7e174d0160acd7852cda63df4365ce318d61547b83f31c00c2eb64998e00e939"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-07.log.summary.json",
+      "sha256": "6a9115a6b7b4c49566019ce3fb9abfe0d5d2b2e041d0f62203c7ec0933c87c74"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-07.status.json",
+      "sha256": "8575f9674bf7cce973b5b6b572b78a96db197abd19d6109520ea51372cee071d"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-08.json.summary.json",
+      "sha256": "9e832724771ef273f125122aeb4cc01a546d3e333bfcae2a56cc3acf773f0e70"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-08.live.json",
+      "sha256": "8454a8591254c9cdcbbbdb3735a9c4b2f28870ffe159a2fa06bce2970da58a33"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-08.log",
+      "sha256": "366c6cc47fcbe63ee4fb4518bc20eba615f1551f1a6e2ed759cee560b285d0a6"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-08.status.json",
+      "sha256": "8186227764efeb7f4fdafcbdc67a41faf9570cd0f85dee4ac2135a2ce22d9d35"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-09.json.summary.json",
+      "sha256": "79acbe536204da5b86e52deafec446d2d9a4372f97684b6928f997be733a6e37"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-09.live.json",
+      "sha256": "95965900b93fa91a5597f9011abf886a9835d5ad121a89b61f233284c0feeb27"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-09.log.summary.json",
+      "sha256": "928cd3a989fb93b11d718168ef5fae1a45a32309472757accf25a20565e2c83e"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-09.status.json",
+      "sha256": "6649428788b2f80c69878fab8985f5b54ea18c126f96f11ba4027756b1faed06"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-10.json.summary.json",
+      "sha256": "a7e917fe7e5d5efed81895220b24273f88c6e3fc712b814bfd806aeb116f7067"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-10.live.json",
+      "sha256": "1781ea549f8f44d3156fa6d5b23a8a4d82d92c6a144f2e36476ba7e31d1b11ea"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-10.log.summary.json",
+      "sha256": "61f8b83206870839e0dd6fe3dad9dfdb5ceb143a9f71a7ce1c06a1bf7425f3fb"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-10.status.json",
+      "sha256": "10140036bcba476b7382a884f057dd41ad9652e7c8c0a7bbaa9a3002840fa1dd"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-11.json.summary.json",
+      "sha256": "c9b110db9aa3e59dacce75858a9f9ba09ec87c87c346d5dadce693979e40a9fc"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-11.live.json",
+      "sha256": "1aae8a682e11e8e5edb39c8ff01ab692a0de81714e2587e1ee86967f12c7953c"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-11.log",
+      "sha256": "366c6cc47fcbe63ee4fb4518bc20eba615f1551f1a6e2ed759cee560b285d0a6"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-11.status.json",
+      "sha256": "32479e1e1a40220888114abcb978caf5ec4c9ab82d1c1720b471ee436c235353"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-12.json.summary.json",
+      "sha256": "04e02ca48eee4224f337c3f15caa8eaf1e743c7ed5138d50a051b868940854f2"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-12.live.json",
+      "sha256": "c3460a08dd8d3869c98b05ff9ee388c5af964d9cdb4ecd94a1928322bd42e1da"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-12.log.summary.json",
+      "sha256": "cc1ea24b1bfa6c62227c5994ceea8c94ee4a90afc983f6a6fef92b322f45d77d"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-12.status.json",
+      "sha256": "e7dd78073c38642c2bd014e0fc9a7ca2ac387fd13a77d473bb48d686accab6e8"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-13.json.summary.json",
+      "sha256": "3a83804518fa8cdbe8d47c21cab4afbeaf5374e97cd05e0677c8f7a6d9d6afab"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-13.live.json",
+      "sha256": "073ea60caa45bb9fffed166ef30c8bd6a4c0dd3bf6a1a4abc166a1e6b696db6e"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-13.log",
+      "sha256": "366c6cc47fcbe63ee4fb4518bc20eba615f1551f1a6e2ed759cee560b285d0a6"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-13.status.json",
+      "sha256": "13add59e2248366fb80555364cd236eff039e607ce37480c48788ba0100b7855"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-14.json.summary.json",
+      "sha256": "beb0471f138004cbce948cee9041aff56bc9d2314ebc9418a9e742cc5fdaf109"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-14.live.json",
+      "sha256": "879e3dab387a46a32909d588cb32ae739c0699765b21c71a9ae0ff07c9c55b7c"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-14.log",
+      "sha256": "366c6cc47fcbe63ee4fb4518bc20eba615f1551f1a6e2ed759cee560b285d0a6"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-14.status.json",
+      "sha256": "c985731a50a2ca9834897c6d079645b955bf278d5d2ba605fb7116ff67b14c09"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-15.json.summary.json",
+      "sha256": "411907b8854d6fd2523be5cdb5c00d300e28be7299c2c49cff1e4afee5543a1e"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-15.live.json",
+      "sha256": "41a4864b6da414d0bb83943b5aea0254f286df801adcc410bd52efaf6d1b8540"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-15.log.summary.json",
+      "sha256": "f9add85f5e6e3a313f8f9452163527d963414138d03b3c4d77af4896a7e1c8d1"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-15.status.json",
+      "sha256": "be0028bf3978ebd5bfda9a56b4e409d03dd353fbcf7d479a151c6312b42271cb"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-16.json.summary.json",
+      "sha256": "0e458c8e9d12f171e73ef88d63c02212f8fdc756cde4f55c0d265b3a8ed6eab4"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-16.live.json",
+      "sha256": "697fd469b5bdad8bc13aa44b9c7ea91b14827964cc517e49f1e4998c8f262209"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-16.log",
+      "sha256": "366c6cc47fcbe63ee4fb4518bc20eba615f1551f1a6e2ed759cee560b285d0a6"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-16.status.json",
+      "sha256": "10d13dc4359ad99c72cc66e525148729e595329fb8013cdd8b41f021069fb13e"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-17.json.summary.json",
+      "sha256": "ff2325ff49fa7b566e74b5116a21247f50bac9197c105defae82f18f3be06dc6"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-17.live.json",
+      "sha256": "c6c37b1fec53262c6062dfb4f68ad4f49be16c99f2b7996b9f55bfdad9549493"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-17.log.summary.json",
+      "sha256": "1ec8cd15f5110e4251e89e9b42ee458a2dca6952c5c16feb92b7acd58d706e95"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-17.status.json",
+      "sha256": "57b800fbb7501313f68156efd3c621e00f53c587dcbfbc74c92dacbacad5e6fe"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-18.json.summary.json",
+      "sha256": "f469a26f4819698d718c2952c471c2b102ea1926282a8e8745b37789c270152a"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-18.live.json",
+      "sha256": "39faaba332ee64511ca21b43a0fc0d4215d68e1f5ed2179bafe4abb013961cfa"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-18.log.summary.json",
+      "sha256": "1b6cf3c3df558221440ba4d592ac80c91167b0e10ded9355a6bd62a2aac51d2b"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-18.status.json",
+      "sha256": "bf250f334d8df03646462face65ce0a6efcfa9f9d4ad2ebec825e5bedff168a6"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-19.json.summary.json",
+      "sha256": "53293bcc4ce85ba987ad31b54309bb8cf5b90336f9165ceacda3b3d3f7ad8c0a"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-19.live.json",
+      "sha256": "f65d0087b14c408a84b2610152cb368f372603b1c4494025a0b7c9e828b625ab"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-19.log",
+      "sha256": "366c6cc47fcbe63ee4fb4518bc20eba615f1551f1a6e2ed759cee560b285d0a6"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-19.status.json",
+      "sha256": "f0130556770f56bb9c6a9d0004cbbf9de0513127a21027caaf0918ad8dab4f87"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/audit-analysis.log",
+      "sha256": "d01506426b7c0a48892e949851c7b413fc3d84cd58b6d9262f7e6750915e65c3"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/audit_analysis.py",
+      "sha256": "3d9ab589a72c23c659e72d19c492346380d3b115c71dd9ca941616cbdf4a1190"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/benchmark.log",
+      "sha256": "6680c509f7db49c43b821364548f577369c6be87904ad7ed12f01045a95e346b"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/capture-partial.json.summary.json",
+      "sha256": "4b227cd221342b78f3f433a90941b356615b8303e97d9a5d9253d2aa604c0d39"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/capture-regions.json",
+      "sha256": "aba7eae82a918d87b36a33d03838419ae33f2a99309380c8060a74cfe1da1e9b"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/capture.json.summary.json",
+      "sha256": "79cc66c8270d4a7fdac353f07c42880b05f82a8b5c5a9cb72c2bc32380a6eb83"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/capture.live.json",
+      "sha256": "10ab9d373def434e994fa9456c4c263493597164efaafb3f8d4ffcc8b2c6996e"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/capture.log",
+      "sha256": "d0557b119c681f3641fdb07104c886e364cbcdd1b6c459eed2c406da174bff02"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/capture.status.json",
+      "sha256": "e93bfbeddab30e7f125791216722f8e8ab8d3462690fb233d6311bee8e13075e"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/census-frozen.json",
+      "sha256": "0d99ede9af16b385d02968d8d2b17c738dfebce0a891595ffb009b9201744285"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/collect_quality.py",
+      "sha256": "4c28c4b8ea2b4670ee1802a097c6168816b2dc4a022b344c7530a5cdaa6b01b9"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/collect_semantic_safe.py",
+      "sha256": "c80e9a950b0797ca904aaf6ff19a31e3d16af5875568492b2e37f675222aee1a"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/completion-analysis.json",
+      "sha256": "2b7711c1f2df777ee502923c7acb8e92e77b220ddfe52feff65ebc1d96815a13"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/consumer-screen.json",
+      "sha256": "d7767cfc76b57c2e6505fc23dc866df1de45072543231011d6d7b913d13985b2"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/control.json",
+      "sha256": "9c208eb30e60cb14f13bb09a06f62092af2bff93ae9a6b96df95f16b5bf61825"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/control.live.json",
+      "sha256": "6d24f7afd0a4789e7f8c64e93a357ecff53b85cc573a45e0175cf7fb5682f0e4"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/control.log",
+      "sha256": "bf86ddf9cc5a3dd9659a96aea93a4af791071027bf27bdab5a2f2bd52dcdebb3"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/control.status.json",
+      "sha256": "73036b3673e6b9157d1bfcf63010a9c97bbc487f9df50bf9c6f8bc0e1ea24733"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/dispatch_observer_v2.m",
+      "sha256": "00b949e9148ee129de327b3401f32ec6c69d06cdb20c52ce28d72976629c47c3"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/external-state-manifest.json",
+      "sha256": "06537c1772db4530f273fa0daa60b13d1776842a70680ae49782a1501857e666"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/final-source-and-environment.json",
+      "sha256": "bc072a4715b9d015b92dec5d06f975df82c0ccfafa34221b3d803481209f90bb"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/gate.json",
+      "sha256": "aeb1f11250f90bbe4ac75b8d32856a702dde0f0339a387a7e3d691b3f663b768"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/gate.live.json",
+      "sha256": "6c6c5cbe9e69b16dbffa270f5f34e387bf39431f07e8f2bec2d711ecd4e4a214"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/gate.log",
+      "sha256": "14eb2b5efaa344c922cbf497733108f93daab8446e35df6b1a9480c1e89910ac"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/gate.status.json",
+      "sha256": "710c5e03d2fe342b6122a41b056fb5c91fdb55f62e89fff820a65d8cab131d88"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/guard-final.log",
+      "sha256": "5f1d6a1086ef78679aff0b62c76bc0d529a21b64a76c369f32a583e7b454ba9c"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/import-path-diagnostic.log",
+      "sha256": "17b468e7d6d3b143782a1e5bb2b6b1aaeb144201a2d4439df8d62a140b00e0cb"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/measurement-scope.md",
+      "sha256": "01ab0c396e6a7bdf908bc055274175986cd4a3c9358f5b45a723e7f4074b3dcd"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/native-dispatch-census.json",
+      "sha256": "83cbccfe18e8f8b02e938e7203d37779bdbdfc6dfddf9a0c05b1cbb7894ec72f"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/native-dispatch-summary.json",
+      "sha256": "875b0d0532fcc12c4262572d15ea132a6570b2ad2394aa7f313ce8c4e74e5196"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/observer-external-manifest.json",
+      "sha256": "cdfec989d504686f764c19a95bcc34eb4ac44a78f4a25b83e47e299b90321338"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/paging-audit.json",
+      "sha256": "9ca999bbc84baf805e9c2c44734f215b93fdea81c00f7d5567219fdd3ad0cd15"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/protocol-frozen.json",
+      "sha256": "83ab4fae5ed0481c22da74112fcf3449bc9bee7d4b93da570d259df4f4405f23"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/review_semantics.py",
+      "sha256": "8c3f1ee37c10c15e0c5e0d3947ee67b32f5e8ebb6766a052b03bdb9bfffd72ce"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/screen.py",
+      "sha256": "b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/semantic/attempt-1-setup-failure/candidate.log",
+      "sha256": "5cbc2afeb1b227b9a68008771eaef2b0362138d13a1070359f27d6b354765b0a"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/semantic/attempt-1-setup-failure/inputs.json",
+      "sha256": "1699362543cd3ec34e7eaceb8c1d24312cb5bb7d87e84510a85ea8869c7730a4"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/semantic/attempt-1-setup-failure/original.json",
+      "sha256": "118c1d5ea8abe079d31c3704b14bae22d34a6c563b257fb0ea45a2ade4640cc3"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/semantic/attempt-1-setup-failure/receipt.json",
+      "sha256": "8836ea2e434fc0bab5dfd1d3ae4d261d7d9dcdce2ac6e505e4854807386629dc"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/semantic/attempt-1-setup-failure/request.json",
+      "sha256": "d9b97153716bdae0f62bbdd8d880b70ee6e513c13b220d5547ae9aade0e16c42"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/semantic/attempt-1-setup-failure/suite.json",
+      "sha256": "9d7c0174608a8f4263beedf2ed842e12149c8e9fe8840331d5b850aa2e2d6842"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/semantic/candidate.json",
+      "sha256": "61c2a7461b750f27ccf4d3de353593698632918ca6651b5f562a14883a1e8895"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/semantic/candidate.log",
+      "sha256": "2064291954a766a6d40d532055237a72a0bf68b75a4b0688d4761316bba645ed"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/semantic/complete/candidate.json",
+      "sha256": "61c2a7461b750f27ccf4d3de353593698632918ca6651b5f562a14883a1e8895"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/semantic/complete/candidate.log",
+      "sha256": "2064291954a766a6d40d532055237a72a0bf68b75a4b0688d4761316bba645ed"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/semantic/complete/inputs.json",
+      "sha256": "1699362543cd3ec34e7eaceb8c1d24312cb5bb7d87e84510a85ea8869c7730a4"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/semantic/complete/original.json",
+      "sha256": "118c1d5ea8abe079d31c3704b14bae22d34a6c563b257fb0ea45a2ade4640cc3"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/semantic/complete/pairs.json",
+      "sha256": "2bf538c7b60e381da62774c11cc62d487ac8446589ad3a9ff3112ececfa27c7d"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/semantic/complete/pairs.md",
+      "sha256": "9f03afb50d50833a2f7a492dcb266e1a88c48ed2da8a73d55c5ef635b4ec8340"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/semantic/complete/receipt.json",
+      "sha256": "6ae99227493da57670feccb1ed5b2b64bd275c12965d969708ee1b9a6deeafa1"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/semantic/complete/request.json",
+      "sha256": "d9b97153716bdae0f62bbdd8d880b70ee6e513c13b220d5547ae9aade0e16c42"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/semantic/complete/review.json",
+      "sha256": "8dfc256b72c80a2fdda662034df95b68d211ea4d5c749208deed5c0016585dca"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/semantic/complete/suite.json",
+      "sha256": "9d7c0174608a8f4263beedf2ed842e12149c8e9fe8840331d5b850aa2e2d6842"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/semantic/inputs.json",
+      "sha256": "1699362543cd3ec34e7eaceb8c1d24312cb5bb7d87e84510a85ea8869c7730a4"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/semantic/original.json",
+      "sha256": "118c1d5ea8abe079d31c3704b14bae22d34a6c563b257fb0ea45a2ade4640cc3"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/semantic/pairs.json",
+      "sha256": "2bf538c7b60e381da62774c11cc62d487ac8446589ad3a9ff3112ececfa27c7d"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/semantic/pairs.md",
+      "sha256": "9f03afb50d50833a2f7a492dcb266e1a88c48ed2da8a73d55c5ef635b4ec8340"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/semantic/receipt.json",
+      "sha256": "6ae99227493da57670feccb1ed5b2b64bd275c12965d969708ee1b9a6deeafa1"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/semantic/request.json",
+      "sha256": "d9b97153716bdae0f62bbdd8d880b70ee6e513c13b220d5547ae9aade0e16c42"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/semantic/review.json",
+      "sha256": "8dfc256b72c80a2fdda662034df95b68d211ea4d5c749208deed5c0016585dca"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/semantic/suite.json",
+      "sha256": "9d7c0174608a8f4263beedf2ed842e12149c8e9fe8840331d5b850aa2e2d6842"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/semantic-canonicalization.json",
+      "sha256": "9895a39eb2ac69145a1d2b2affbf2bb404b66843c121b4ddb460db83fea6fb5f"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/semantic-check.log",
+      "sha256": "a962c093c8edae1eb62953918c0360146994c2925af51b9f1a0a297ae4ae71fa"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/semantic-off/candidate.json",
+      "sha256": "71b924d5b9a7b8ba303381ce306143679d968771133aeceaa3f05f032c739e19"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/semantic-off/candidate.log",
+      "sha256": "f10367664f84ab53e15a8cf3b54210752c6b98c78ddd325fbf585f64cd91a3bd"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/semantic-off/inputs.json",
+      "sha256": "1699362543cd3ec34e7eaceb8c1d24312cb5bb7d87e84510a85ea8869c7730a4"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/semantic-off/original.json",
+      "sha256": "118c1d5ea8abe079d31c3704b14bae22d34a6c563b257fb0ea45a2ade4640cc3"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/semantic-off/pairs.json",
+      "sha256": "903fda86872b232d4a4f2e084e43e5a7e7e10fc85854c21c81774d9a405d3b30"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/semantic-off/pairs.md",
+      "sha256": "5a32076697c076d3cae53c90fede2e0d187ce89804d2c7af07b6bdafde5a5d05"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/semantic-off/receipt.json",
+      "sha256": "766073eb0bc33e14daaaf2aaede97c4bbf0b50168faae898f756c3c767747ba1"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/semantic-off/request.json",
+      "sha256": "eaebf3328deb97afaf0fb1eeed5f187ac0011a792f7366e572049b4dd30d2a2a"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/semantic-off/review.json",
+      "sha256": "cc760553a0310a7972d833a2d8cb64b8ef44a9e57f8016ba9e6ff5d4d5e978b4"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/semantic-off/suite.json",
+      "sha256": "9d7c0174608a8f4263beedf2ed842e12149c8e9fe8840331d5b850aa2e2d6842"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/semantic-off-check-retry.log",
+      "sha256": "a962c093c8edae1eb62953918c0360146994c2925af51b9f1a0a297ae4ae71fa"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/semantic-off-check.log",
+      "sha256": "546fdc1b1a6883fce1b8ef47054b0eae63aadec8f871e37e03db947dacc661e9"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/semantic-off.live.json",
+      "sha256": "7a981457e47dcd6fd93ce2deb694a6d9da2ed9f1c5a07b33b9a453ef141ef39c"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/semantic-off.log",
+      "sha256": "98eec0a9411ef5542dd931938e437224eccbad109ea36b2933c9aca6d874073c"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/semantic-off.status.json",
+      "sha256": "b321d0bf2d9fffec584ccd6b1e667fe285979d6cb9070f69bce6e64412561d82"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/semantic-on-safe.live.json",
+      "sha256": "127b6d78ba675969c2c3b4c8f4f0318bb848859dff9a26b0ba974fdebfe4d1a2"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/semantic-on-safe.log",
+      "sha256": "ba27412abd746243fe1724a5be02d21822987e12365c22ca7b4e7fcafcd78a1d"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/semantic-on-safe.status.json",
+      "sha256": "741f5e55647f93f542076e99bd0728e8a0f98c6732be128f578665923cf6c8ec"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/semantic.live.json",
+      "sha256": "4ea8cd323eb6d9b02f34bcf399387fb627cac572988ea9fc299b51547f76af52"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/semantic.log",
+      "sha256": "9302ba9e6dcbc9ba314243e36b22d47fc24daba526b08bb85b481a8c1dd6c03f"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/semantic.status.json",
+      "sha256": "7eb48d3ff6c36cc42e2c6b5f54b2f4905d2db77351d2f9d6766ba1c6992e41f1"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/smoke-before.log",
+      "sha256": "44c430c689c898c0da91988976f7f438c514e25c59354bf120f56af711657bc6"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/smoke-final.log",
+      "sha256": "44c430c689c898c0da91988976f7f438c514e25c59354bf120f56af711657bc6"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/smoke-helpers.log",
+      "sha256": "44c430c689c898c0da91988976f7f438c514e25c59354bf120f56af711657bc6"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/smoke-screen.log",
+      "sha256": "44c430c689c898c0da91988976f7f438c514e25c59354bf120f56af711657bc6"
+    },
+    {
+      "path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/smoke-semantic-safe.log",
+      "sha256": "44c430c689c898c0da91988976f7f438c514e25c59354bf120f56af711657bc6"
+    }
+  ],
+  "artifacts": [
+    {
+      "source_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-00.json",
+      "external_path": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/minicpm-astra-tapped-consumer-dispatch-diagnostic/raw-streams/arm-00.json",
+      "sha256": "8780900888ccbf2c6ac775f52ffd79fd0f58b19c4d61aaa98d7f1457578caaa4",
+      "size_bytes": 8737923,
+      "kind": "diagnostic_arm_json",
+      "source_code_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/screen.py",
+      "source_code_sha256": "b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050",
+      "summary_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-00.json.summary.json",
+      "summary_sha256": "05394c1c17cb0126be6e6ec644a8407ccf7e08e794cd213f8f6f801de6d6cfc5",
+      "producer": "Exact df22 screen.py b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050; native observer source 00b949e9148ee129de327b3401f32ec6c69d06cdb20c52ce28d72976629c47c3 for B only",
+      "reproduction": "Restore the exact external bytes to source_path after hash/size validation; recompute same-stem summary with schema5 archive_projection helpers. Historical measured driver argv/environment and original-build limitations are retained in MANAGER-REPRODUCTION-SUPPLEMENT.json. Do not execute historical screen.py against existing evidence or redraw the failed observer cohort.",
+      "reason": "Preserve all raw diagnostic records losslessly outside Git and locally; exact derived summary retains every timing, answer, binding and nondispatch marker under unchanged compact archive limits. Archive-only STOP; no production attribution."
+    },
+    {
+      "source_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-01.json",
+      "external_path": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/minicpm-astra-tapped-consumer-dispatch-diagnostic/raw-streams/arm-01.json",
+      "sha256": "89ed4c99881eaccb2453ad560956359615405997d6c41cc66649c8ff4b6b6b55",
+      "size_bytes": 8737916,
+      "kind": "diagnostic_arm_json",
+      "source_code_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/screen.py",
+      "source_code_sha256": "b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050",
+      "summary_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-01.json.summary.json",
+      "summary_sha256": "1d879bdb4020411a95d8f28a998f91b8250e37a5a2b855a09fe28b6f31e29cbc",
+      "producer": "Exact df22 screen.py b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050; native observer source 00b949e9148ee129de327b3401f32ec6c69d06cdb20c52ce28d72976629c47c3 for B only",
+      "reproduction": "Restore the exact external bytes to source_path after hash/size validation; recompute same-stem summary with schema5 archive_projection helpers. Historical measured driver argv/environment and original-build limitations are retained in MANAGER-REPRODUCTION-SUPPLEMENT.json. Do not execute historical screen.py against existing evidence or redraw the failed observer cohort.",
+      "reason": "Preserve all raw diagnostic records losslessly outside Git and locally; exact derived summary retains every timing, answer, binding and nondispatch marker under unchanged compact archive limits. Archive-only STOP; no production attribution."
+    },
+    {
+      "source_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-01.log",
+      "external_path": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/minicpm-astra-tapped-consumer-dispatch-diagnostic/raw-streams/arm-01.log",
+      "sha256": "528748663bed476ed469790b729a29093dbd1fbb7eac4fae87d3edb88733828e",
+      "size_bytes": 26453248,
+      "kind": "metal_dispatch_stream",
+      "source_code_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/screen.py",
+      "source_code_sha256": "b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050",
+      "summary_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-01.log.summary.json",
+      "summary_sha256": "1982b5e0dc27971480e16ca729bee766db3583b27fe12f394b9206740ce9ec98",
+      "producer": "Exact df22 screen.py b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050; native observer source 00b949e9148ee129de327b3401f32ec6c69d06cdb20c52ce28d72976629c47c3 for B only",
+      "reproduction": "Restore the exact external bytes to source_path after hash/size validation; recompute same-stem summary with schema5 archive_projection helpers. Historical measured driver argv/environment and original-build limitations are retained in MANAGER-REPRODUCTION-SUPPLEMENT.json. Do not execute historical screen.py against existing evidence or redraw the failed observer cohort.",
+      "reason": "Preserve all raw diagnostic records losslessly outside Git and locally; exact derived summary retains every timing, answer, binding and nondispatch marker under unchanged compact archive limits. Archive-only STOP; no production attribution.",
+      "arm_json_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-01.json",
+      "arm_json_sha256": "89ed4c99881eaccb2453ad560956359615405997d6c41cc66649c8ff4b6b6b55",
+      "observer_source_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/dispatch_observer_v2.m",
+      "observer_source_sha256": "00b949e9148ee129de327b3401f32ec6c69d06cdb20c52ce28d72976629c47c3"
+    },
+    {
+      "source_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-02.json",
+      "external_path": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/minicpm-astra-tapped-consumer-dispatch-diagnostic/raw-streams/arm-02.json",
+      "sha256": "aa7a661b27687860e1af163545899699a3ff38792dbddb5fa41ae75449542b20",
+      "size_bytes": 8737920,
+      "kind": "diagnostic_arm_json",
+      "source_code_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/screen.py",
+      "source_code_sha256": "b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050",
+      "summary_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-02.json.summary.json",
+      "summary_sha256": "3903d3d48a612ee7ac1acbfcf4be8083e7e9dc42caecf4541ed6dfb03ea87a85",
+      "producer": "Exact df22 screen.py b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050; native observer source 00b949e9148ee129de327b3401f32ec6c69d06cdb20c52ce28d72976629c47c3 for B only",
+      "reproduction": "Restore the exact external bytes to source_path after hash/size validation; recompute same-stem summary with schema5 archive_projection helpers. Historical measured driver argv/environment and original-build limitations are retained in MANAGER-REPRODUCTION-SUPPLEMENT.json. Do not execute historical screen.py against existing evidence or redraw the failed observer cohort.",
+      "reason": "Preserve all raw diagnostic records losslessly outside Git and locally; exact derived summary retains every timing, answer, binding and nondispatch marker under unchanged compact archive limits. Archive-only STOP; no production attribution."
+    },
+    {
+      "source_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-02.log",
+      "external_path": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/minicpm-astra-tapped-consumer-dispatch-diagnostic/raw-streams/arm-02.log",
+      "sha256": "528748663bed476ed469790b729a29093dbd1fbb7eac4fae87d3edb88733828e",
+      "size_bytes": 26453248,
+      "kind": "metal_dispatch_stream",
+      "source_code_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/screen.py",
+      "source_code_sha256": "b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050",
+      "summary_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-02.log.summary.json",
+      "summary_sha256": "0a30fc66f574a0ba02e6fba900039952c54c94febc55541676962a8304a83207",
+      "producer": "Exact df22 screen.py b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050; native observer source 00b949e9148ee129de327b3401f32ec6c69d06cdb20c52ce28d72976629c47c3 for B only",
+      "reproduction": "Restore the exact external bytes to source_path after hash/size validation; recompute same-stem summary with schema5 archive_projection helpers. Historical measured driver argv/environment and original-build limitations are retained in MANAGER-REPRODUCTION-SUPPLEMENT.json. Do not execute historical screen.py against existing evidence or redraw the failed observer cohort.",
+      "reason": "Preserve all raw diagnostic records losslessly outside Git and locally; exact derived summary retains every timing, answer, binding and nondispatch marker under unchanged compact archive limits. Archive-only STOP; no production attribution.",
+      "arm_json_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-02.json",
+      "arm_json_sha256": "aa7a661b27687860e1af163545899699a3ff38792dbddb5fa41ae75449542b20",
+      "observer_source_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/dispatch_observer_v2.m",
+      "observer_source_sha256": "00b949e9148ee129de327b3401f32ec6c69d06cdb20c52ce28d72976629c47c3"
+    },
+    {
+      "source_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-03.json",
+      "external_path": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/minicpm-astra-tapped-consumer-dispatch-diagnostic/raw-streams/arm-03.json",
+      "sha256": "e356a86884ec17dffdf205af482da6e77c268df3067be14614337ad1e2e32b05",
+      "size_bytes": 8737947,
+      "kind": "diagnostic_arm_json",
+      "source_code_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/screen.py",
+      "source_code_sha256": "b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050",
+      "summary_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-03.json.summary.json",
+      "summary_sha256": "69332782712870f6485521281f374704c8cf91e05d6f3fbd6a822097c9568c28",
+      "producer": "Exact df22 screen.py b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050; native observer source 00b949e9148ee129de327b3401f32ec6c69d06cdb20c52ce28d72976629c47c3 for B only",
+      "reproduction": "Restore the exact external bytes to source_path after hash/size validation; recompute same-stem summary with schema5 archive_projection helpers. Historical measured driver argv/environment and original-build limitations are retained in MANAGER-REPRODUCTION-SUPPLEMENT.json. Do not execute historical screen.py against existing evidence or redraw the failed observer cohort.",
+      "reason": "Preserve all raw diagnostic records losslessly outside Git and locally; exact derived summary retains every timing, answer, binding and nondispatch marker under unchanged compact archive limits. Archive-only STOP; no production attribution."
+    },
+    {
+      "source_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-04.json",
+      "external_path": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/minicpm-astra-tapped-consumer-dispatch-diagnostic/raw-streams/arm-04.json",
+      "sha256": "91a43f0d0b7ba9a9a8c2a07a56b38de5d9252e054de5f5e62672db3fb5c79cbb",
+      "size_bytes": 8737911,
+      "kind": "diagnostic_arm_json",
+      "source_code_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/screen.py",
+      "source_code_sha256": "b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050",
+      "summary_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-04.json.summary.json",
+      "summary_sha256": "eb50dc10cd91f47f2d63c261444967cba042574538846259262a0e0f2c159a11",
+      "producer": "Exact df22 screen.py b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050; native observer source 00b949e9148ee129de327b3401f32ec6c69d06cdb20c52ce28d72976629c47c3 for B only",
+      "reproduction": "Restore the exact external bytes to source_path after hash/size validation; recompute same-stem summary with schema5 archive_projection helpers. Historical measured driver argv/environment and original-build limitations are retained in MANAGER-REPRODUCTION-SUPPLEMENT.json. Do not execute historical screen.py against existing evidence or redraw the failed observer cohort.",
+      "reason": "Preserve all raw diagnostic records losslessly outside Git and locally; exact derived summary retains every timing, answer, binding and nondispatch marker under unchanged compact archive limits. Archive-only STOP; no production attribution."
+    },
+    {
+      "source_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-04.log",
+      "external_path": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/minicpm-astra-tapped-consumer-dispatch-diagnostic/raw-streams/arm-04.log",
+      "sha256": "528748663bed476ed469790b729a29093dbd1fbb7eac4fae87d3edb88733828e",
+      "size_bytes": 26453248,
+      "kind": "metal_dispatch_stream",
+      "source_code_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/screen.py",
+      "source_code_sha256": "b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050",
+      "summary_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-04.log.summary.json",
+      "summary_sha256": "21542f8c3d80265de0d3f099fbe66d66505783fdaa6957bfe4bb8544f6f4ccbc",
+      "producer": "Exact df22 screen.py b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050; native observer source 00b949e9148ee129de327b3401f32ec6c69d06cdb20c52ce28d72976629c47c3 for B only",
+      "reproduction": "Restore the exact external bytes to source_path after hash/size validation; recompute same-stem summary with schema5 archive_projection helpers. Historical measured driver argv/environment and original-build limitations are retained in MANAGER-REPRODUCTION-SUPPLEMENT.json. Do not execute historical screen.py against existing evidence or redraw the failed observer cohort.",
+      "reason": "Preserve all raw diagnostic records losslessly outside Git and locally; exact derived summary retains every timing, answer, binding and nondispatch marker under unchanged compact archive limits. Archive-only STOP; no production attribution.",
+      "arm_json_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-04.json",
+      "arm_json_sha256": "91a43f0d0b7ba9a9a8c2a07a56b38de5d9252e054de5f5e62672db3fb5c79cbb",
+      "observer_source_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/dispatch_observer_v2.m",
+      "observer_source_sha256": "00b949e9148ee129de327b3401f32ec6c69d06cdb20c52ce28d72976629c47c3"
+    },
+    {
+      "source_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-05.json",
+      "external_path": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/minicpm-astra-tapped-consumer-dispatch-diagnostic/raw-streams/arm-05.json",
+      "sha256": "a082600c24d4dbed454d3556fc7f22d6e408502f759d8c0adfb1b52aca2d72e8",
+      "size_bytes": 8737936,
+      "kind": "diagnostic_arm_json",
+      "source_code_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/screen.py",
+      "source_code_sha256": "b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050",
+      "summary_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-05.json.summary.json",
+      "summary_sha256": "9116230b50f0d0832aa8f30e1c8ee2d45a21495d3e862bb401eb05cb34521469",
+      "producer": "Exact df22 screen.py b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050; native observer source 00b949e9148ee129de327b3401f32ec6c69d06cdb20c52ce28d72976629c47c3 for B only",
+      "reproduction": "Restore the exact external bytes to source_path after hash/size validation; recompute same-stem summary with schema5 archive_projection helpers. Historical measured driver argv/environment and original-build limitations are retained in MANAGER-REPRODUCTION-SUPPLEMENT.json. Do not execute historical screen.py against existing evidence or redraw the failed observer cohort.",
+      "reason": "Preserve all raw diagnostic records losslessly outside Git and locally; exact derived summary retains every timing, answer, binding and nondispatch marker under unchanged compact archive limits. Archive-only STOP; no production attribution."
+    },
+    {
+      "source_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-06.json",
+      "external_path": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/minicpm-astra-tapped-consumer-dispatch-diagnostic/raw-streams/arm-06.json",
+      "sha256": "7353da43b47ff75c2057829e67bd1671c96d1715ba93ac05babaa9dbdb175818",
+      "size_bytes": 8737937,
+      "kind": "diagnostic_arm_json",
+      "source_code_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/screen.py",
+      "source_code_sha256": "b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050",
+      "summary_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-06.json.summary.json",
+      "summary_sha256": "2fbd158ed6375f358b80a617ebf66f7c83664ff44c9488b8f86c332adea54263",
+      "producer": "Exact df22 screen.py b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050; native observer source 00b949e9148ee129de327b3401f32ec6c69d06cdb20c52ce28d72976629c47c3 for B only",
+      "reproduction": "Restore the exact external bytes to source_path after hash/size validation; recompute same-stem summary with schema5 archive_projection helpers. Historical measured driver argv/environment and original-build limitations are retained in MANAGER-REPRODUCTION-SUPPLEMENT.json. Do not execute historical screen.py against existing evidence or redraw the failed observer cohort.",
+      "reason": "Preserve all raw diagnostic records losslessly outside Git and locally; exact derived summary retains every timing, answer, binding and nondispatch marker under unchanged compact archive limits. Archive-only STOP; no production attribution."
+    },
+    {
+      "source_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-07.json",
+      "external_path": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/minicpm-astra-tapped-consumer-dispatch-diagnostic/raw-streams/arm-07.json",
+      "sha256": "dc5609076fb41cef38e0bf65afbcd2bfa8d80414be7fc78015b37f3a43e5c534",
+      "size_bytes": 8737906,
+      "kind": "diagnostic_arm_json",
+      "source_code_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/screen.py",
+      "source_code_sha256": "b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050",
+      "summary_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-07.json.summary.json",
+      "summary_sha256": "0c792bc7b696d695bc674627e42cff3edf4590a05c62e2bc2d14d8909ec58374",
+      "producer": "Exact df22 screen.py b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050; native observer source 00b949e9148ee129de327b3401f32ec6c69d06cdb20c52ce28d72976629c47c3 for B only",
+      "reproduction": "Restore the exact external bytes to source_path after hash/size validation; recompute same-stem summary with schema5 archive_projection helpers. Historical measured driver argv/environment and original-build limitations are retained in MANAGER-REPRODUCTION-SUPPLEMENT.json. Do not execute historical screen.py against existing evidence or redraw the failed observer cohort.",
+      "reason": "Preserve all raw diagnostic records losslessly outside Git and locally; exact derived summary retains every timing, answer, binding and nondispatch marker under unchanged compact archive limits. Archive-only STOP; no production attribution."
+    },
+    {
+      "source_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-07.log",
+      "external_path": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/minicpm-astra-tapped-consumer-dispatch-diagnostic/raw-streams/arm-07.log",
+      "sha256": "528748663bed476ed469790b729a29093dbd1fbb7eac4fae87d3edb88733828e",
+      "size_bytes": 26453248,
+      "kind": "metal_dispatch_stream",
+      "source_code_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/screen.py",
+      "source_code_sha256": "b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050",
+      "summary_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-07.log.summary.json",
+      "summary_sha256": "6a9115a6b7b4c49566019ce3fb9abfe0d5d2b2e041d0f62203c7ec0933c87c74",
+      "producer": "Exact df22 screen.py b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050; native observer source 00b949e9148ee129de327b3401f32ec6c69d06cdb20c52ce28d72976629c47c3 for B only",
+      "reproduction": "Restore the exact external bytes to source_path after hash/size validation; recompute same-stem summary with schema5 archive_projection helpers. Historical measured driver argv/environment and original-build limitations are retained in MANAGER-REPRODUCTION-SUPPLEMENT.json. Do not execute historical screen.py against existing evidence or redraw the failed observer cohort.",
+      "reason": "Preserve all raw diagnostic records losslessly outside Git and locally; exact derived summary retains every timing, answer, binding and nondispatch marker under unchanged compact archive limits. Archive-only STOP; no production attribution.",
+      "arm_json_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-07.json",
+      "arm_json_sha256": "dc5609076fb41cef38e0bf65afbcd2bfa8d80414be7fc78015b37f3a43e5c534",
+      "observer_source_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/dispatch_observer_v2.m",
+      "observer_source_sha256": "00b949e9148ee129de327b3401f32ec6c69d06cdb20c52ce28d72976629c47c3"
+    },
+    {
+      "source_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-08.json",
+      "external_path": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/minicpm-astra-tapped-consumer-dispatch-diagnostic/raw-streams/arm-08.json",
+      "sha256": "850d1c8f9c27c3c5dc0281b8f1e400663f3706985fc1d017b7228cdbab0ef027",
+      "size_bytes": 8737908,
+      "kind": "diagnostic_arm_json",
+      "source_code_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/screen.py",
+      "source_code_sha256": "b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050",
+      "summary_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-08.json.summary.json",
+      "summary_sha256": "9e832724771ef273f125122aeb4cc01a546d3e333bfcae2a56cc3acf773f0e70",
+      "producer": "Exact df22 screen.py b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050; native observer source 00b949e9148ee129de327b3401f32ec6c69d06cdb20c52ce28d72976629c47c3 for B only",
+      "reproduction": "Restore the exact external bytes to source_path after hash/size validation; recompute same-stem summary with schema5 archive_projection helpers. Historical measured driver argv/environment and original-build limitations are retained in MANAGER-REPRODUCTION-SUPPLEMENT.json. Do not execute historical screen.py against existing evidence or redraw the failed observer cohort.",
+      "reason": "Preserve all raw diagnostic records losslessly outside Git and locally; exact derived summary retains every timing, answer, binding and nondispatch marker under unchanged compact archive limits. Archive-only STOP; no production attribution."
+    },
+    {
+      "source_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-09.json",
+      "external_path": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/minicpm-astra-tapped-consumer-dispatch-diagnostic/raw-streams/arm-09.json",
+      "sha256": "948da0d4a0b9c4c73f915b82a7407adc956b155c50ee5033cf86a226e2295b9a",
+      "size_bytes": 8737924,
+      "kind": "diagnostic_arm_json",
+      "source_code_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/screen.py",
+      "source_code_sha256": "b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050",
+      "summary_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-09.json.summary.json",
+      "summary_sha256": "79acbe536204da5b86e52deafec446d2d9a4372f97684b6928f997be733a6e37",
+      "producer": "Exact df22 screen.py b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050; native observer source 00b949e9148ee129de327b3401f32ec6c69d06cdb20c52ce28d72976629c47c3 for B only",
+      "reproduction": "Restore the exact external bytes to source_path after hash/size validation; recompute same-stem summary with schema5 archive_projection helpers. Historical measured driver argv/environment and original-build limitations are retained in MANAGER-REPRODUCTION-SUPPLEMENT.json. Do not execute historical screen.py against existing evidence or redraw the failed observer cohort.",
+      "reason": "Preserve all raw diagnostic records losslessly outside Git and locally; exact derived summary retains every timing, answer, binding and nondispatch marker under unchanged compact archive limits. Archive-only STOP; no production attribution."
+    },
+    {
+      "source_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-09.log",
+      "external_path": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/minicpm-astra-tapped-consumer-dispatch-diagnostic/raw-streams/arm-09.log",
+      "sha256": "528748663bed476ed469790b729a29093dbd1fbb7eac4fae87d3edb88733828e",
+      "size_bytes": 26453248,
+      "kind": "metal_dispatch_stream",
+      "source_code_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/screen.py",
+      "source_code_sha256": "b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050",
+      "summary_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-09.log.summary.json",
+      "summary_sha256": "928cd3a989fb93b11d718168ef5fae1a45a32309472757accf25a20565e2c83e",
+      "producer": "Exact df22 screen.py b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050; native observer source 00b949e9148ee129de327b3401f32ec6c69d06cdb20c52ce28d72976629c47c3 for B only",
+      "reproduction": "Restore the exact external bytes to source_path after hash/size validation; recompute same-stem summary with schema5 archive_projection helpers. Historical measured driver argv/environment and original-build limitations are retained in MANAGER-REPRODUCTION-SUPPLEMENT.json. Do not execute historical screen.py against existing evidence or redraw the failed observer cohort.",
+      "reason": "Preserve all raw diagnostic records losslessly outside Git and locally; exact derived summary retains every timing, answer, binding and nondispatch marker under unchanged compact archive limits. Archive-only STOP; no production attribution.",
+      "arm_json_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-09.json",
+      "arm_json_sha256": "948da0d4a0b9c4c73f915b82a7407adc956b155c50ee5033cf86a226e2295b9a",
+      "observer_source_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/dispatch_observer_v2.m",
+      "observer_source_sha256": "00b949e9148ee129de327b3401f32ec6c69d06cdb20c52ce28d72976629c47c3"
+    },
+    {
+      "source_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-10.json",
+      "external_path": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/minicpm-astra-tapped-consumer-dispatch-diagnostic/raw-streams/arm-10.json",
+      "sha256": "fcc5f6f91ac697d11f7fae54bffde10558c37c2d0b9687f9030861d38882ea5b",
+      "size_bytes": 8737916,
+      "kind": "diagnostic_arm_json",
+      "source_code_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/screen.py",
+      "source_code_sha256": "b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050",
+      "summary_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-10.json.summary.json",
+      "summary_sha256": "a7e917fe7e5d5efed81895220b24273f88c6e3fc712b814bfd806aeb116f7067",
+      "producer": "Exact df22 screen.py b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050; native observer source 00b949e9148ee129de327b3401f32ec6c69d06cdb20c52ce28d72976629c47c3 for B only",
+      "reproduction": "Restore the exact external bytes to source_path after hash/size validation; recompute same-stem summary with schema5 archive_projection helpers. Historical measured driver argv/environment and original-build limitations are retained in MANAGER-REPRODUCTION-SUPPLEMENT.json. Do not execute historical screen.py against existing evidence or redraw the failed observer cohort.",
+      "reason": "Preserve all raw diagnostic records losslessly outside Git and locally; exact derived summary retains every timing, answer, binding and nondispatch marker under unchanged compact archive limits. Archive-only STOP; no production attribution."
+    },
+    {
+      "source_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-10.log",
+      "external_path": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/minicpm-astra-tapped-consumer-dispatch-diagnostic/raw-streams/arm-10.log",
+      "sha256": "528748663bed476ed469790b729a29093dbd1fbb7eac4fae87d3edb88733828e",
+      "size_bytes": 26453248,
+      "kind": "metal_dispatch_stream",
+      "source_code_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/screen.py",
+      "source_code_sha256": "b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050",
+      "summary_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-10.log.summary.json",
+      "summary_sha256": "61f8b83206870839e0dd6fe3dad9dfdb5ceb143a9f71a7ce1c06a1bf7425f3fb",
+      "producer": "Exact df22 screen.py b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050; native observer source 00b949e9148ee129de327b3401f32ec6c69d06cdb20c52ce28d72976629c47c3 for B only",
+      "reproduction": "Restore the exact external bytes to source_path after hash/size validation; recompute same-stem summary with schema5 archive_projection helpers. Historical measured driver argv/environment and original-build limitations are retained in MANAGER-REPRODUCTION-SUPPLEMENT.json. Do not execute historical screen.py against existing evidence or redraw the failed observer cohort.",
+      "reason": "Preserve all raw diagnostic records losslessly outside Git and locally; exact derived summary retains every timing, answer, binding and nondispatch marker under unchanged compact archive limits. Archive-only STOP; no production attribution.",
+      "arm_json_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-10.json",
+      "arm_json_sha256": "fcc5f6f91ac697d11f7fae54bffde10558c37c2d0b9687f9030861d38882ea5b",
+      "observer_source_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/dispatch_observer_v2.m",
+      "observer_source_sha256": "00b949e9148ee129de327b3401f32ec6c69d06cdb20c52ce28d72976629c47c3"
+    },
+    {
+      "source_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-11.json",
+      "external_path": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/minicpm-astra-tapped-consumer-dispatch-diagnostic/raw-streams/arm-11.json",
+      "sha256": "a48aa2da4bb329b425f4945a236d9ffdcfe1fea8acebf8589390554d5fa24786",
+      "size_bytes": 8737916,
+      "kind": "diagnostic_arm_json",
+      "source_code_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/screen.py",
+      "source_code_sha256": "b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050",
+      "summary_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-11.json.summary.json",
+      "summary_sha256": "c9b110db9aa3e59dacce75858a9f9ba09ec87c87c346d5dadce693979e40a9fc",
+      "producer": "Exact df22 screen.py b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050; native observer source 00b949e9148ee129de327b3401f32ec6c69d06cdb20c52ce28d72976629c47c3 for B only",
+      "reproduction": "Restore the exact external bytes to source_path after hash/size validation; recompute same-stem summary with schema5 archive_projection helpers. Historical measured driver argv/environment and original-build limitations are retained in MANAGER-REPRODUCTION-SUPPLEMENT.json. Do not execute historical screen.py against existing evidence or redraw the failed observer cohort.",
+      "reason": "Preserve all raw diagnostic records losslessly outside Git and locally; exact derived summary retains every timing, answer, binding and nondispatch marker under unchanged compact archive limits. Archive-only STOP; no production attribution."
+    },
+    {
+      "source_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-12.json",
+      "external_path": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/minicpm-astra-tapped-consumer-dispatch-diagnostic/raw-streams/arm-12.json",
+      "sha256": "dd2234a9a64031696d5c55e65f731e369ce241f6d6654c870a36faebd1d53f0a",
+      "size_bytes": 8737932,
+      "kind": "diagnostic_arm_json",
+      "source_code_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/screen.py",
+      "source_code_sha256": "b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050",
+      "summary_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-12.json.summary.json",
+      "summary_sha256": "04e02ca48eee4224f337c3f15caa8eaf1e743c7ed5138d50a051b868940854f2",
+      "producer": "Exact df22 screen.py b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050; native observer source 00b949e9148ee129de327b3401f32ec6c69d06cdb20c52ce28d72976629c47c3 for B only",
+      "reproduction": "Restore the exact external bytes to source_path after hash/size validation; recompute same-stem summary with schema5 archive_projection helpers. Historical measured driver argv/environment and original-build limitations are retained in MANAGER-REPRODUCTION-SUPPLEMENT.json. Do not execute historical screen.py against existing evidence or redraw the failed observer cohort.",
+      "reason": "Preserve all raw diagnostic records losslessly outside Git and locally; exact derived summary retains every timing, answer, binding and nondispatch marker under unchanged compact archive limits. Archive-only STOP; no production attribution."
+    },
+    {
+      "source_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-12.log",
+      "external_path": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/minicpm-astra-tapped-consumer-dispatch-diagnostic/raw-streams/arm-12.log",
+      "sha256": "528748663bed476ed469790b729a29093dbd1fbb7eac4fae87d3edb88733828e",
+      "size_bytes": 26453248,
+      "kind": "metal_dispatch_stream",
+      "source_code_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/screen.py",
+      "source_code_sha256": "b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050",
+      "summary_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-12.log.summary.json",
+      "summary_sha256": "cc1ea24b1bfa6c62227c5994ceea8c94ee4a90afc983f6a6fef92b322f45d77d",
+      "producer": "Exact df22 screen.py b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050; native observer source 00b949e9148ee129de327b3401f32ec6c69d06cdb20c52ce28d72976629c47c3 for B only",
+      "reproduction": "Restore the exact external bytes to source_path after hash/size validation; recompute same-stem summary with schema5 archive_projection helpers. Historical measured driver argv/environment and original-build limitations are retained in MANAGER-REPRODUCTION-SUPPLEMENT.json. Do not execute historical screen.py against existing evidence or redraw the failed observer cohort.",
+      "reason": "Preserve all raw diagnostic records losslessly outside Git and locally; exact derived summary retains every timing, answer, binding and nondispatch marker under unchanged compact archive limits. Archive-only STOP; no production attribution.",
+      "arm_json_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-12.json",
+      "arm_json_sha256": "dd2234a9a64031696d5c55e65f731e369ce241f6d6654c870a36faebd1d53f0a",
+      "observer_source_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/dispatch_observer_v2.m",
+      "observer_source_sha256": "00b949e9148ee129de327b3401f32ec6c69d06cdb20c52ce28d72976629c47c3"
+    },
+    {
+      "source_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-13.json",
+      "external_path": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/minicpm-astra-tapped-consumer-dispatch-diagnostic/raw-streams/arm-13.json",
+      "sha256": "1217c6ddbc1a2a11cc7ee8245e5fe52fb080662fefd21f9097bb210892268da0",
+      "size_bytes": 8737933,
+      "kind": "diagnostic_arm_json",
+      "source_code_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/screen.py",
+      "source_code_sha256": "b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050",
+      "summary_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-13.json.summary.json",
+      "summary_sha256": "3a83804518fa8cdbe8d47c21cab4afbeaf5374e97cd05e0677c8f7a6d9d6afab",
+      "producer": "Exact df22 screen.py b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050; native observer source 00b949e9148ee129de327b3401f32ec6c69d06cdb20c52ce28d72976629c47c3 for B only",
+      "reproduction": "Restore the exact external bytes to source_path after hash/size validation; recompute same-stem summary with schema5 archive_projection helpers. Historical measured driver argv/environment and original-build limitations are retained in MANAGER-REPRODUCTION-SUPPLEMENT.json. Do not execute historical screen.py against existing evidence or redraw the failed observer cohort.",
+      "reason": "Preserve all raw diagnostic records losslessly outside Git and locally; exact derived summary retains every timing, answer, binding and nondispatch marker under unchanged compact archive limits. Archive-only STOP; no production attribution."
+    },
+    {
+      "source_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-14.json",
+      "external_path": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/minicpm-astra-tapped-consumer-dispatch-diagnostic/raw-streams/arm-14.json",
+      "sha256": "87d2b8d2ef9c1b0ae072c2639083debe89f3a3b59c5a0e73f8e21d721d3afdcb",
+      "size_bytes": 8737944,
+      "kind": "diagnostic_arm_json",
+      "source_code_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/screen.py",
+      "source_code_sha256": "b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050",
+      "summary_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-14.json.summary.json",
+      "summary_sha256": "beb0471f138004cbce948cee9041aff56bc9d2314ebc9418a9e742cc5fdaf109",
+      "producer": "Exact df22 screen.py b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050; native observer source 00b949e9148ee129de327b3401f32ec6c69d06cdb20c52ce28d72976629c47c3 for B only",
+      "reproduction": "Restore the exact external bytes to source_path after hash/size validation; recompute same-stem summary with schema5 archive_projection helpers. Historical measured driver argv/environment and original-build limitations are retained in MANAGER-REPRODUCTION-SUPPLEMENT.json. Do not execute historical screen.py against existing evidence or redraw the failed observer cohort.",
+      "reason": "Preserve all raw diagnostic records losslessly outside Git and locally; exact derived summary retains every timing, answer, binding and nondispatch marker under unchanged compact archive limits. Archive-only STOP; no production attribution."
+    },
+    {
+      "source_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-15.json",
+      "external_path": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/minicpm-astra-tapped-consumer-dispatch-diagnostic/raw-streams/arm-15.json",
+      "sha256": "321a2615f1e30a83ecb897cd8a5fa79545bbef5ef05414467393be184d458a02",
+      "size_bytes": 8737918,
+      "kind": "diagnostic_arm_json",
+      "source_code_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/screen.py",
+      "source_code_sha256": "b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050",
+      "summary_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-15.json.summary.json",
+      "summary_sha256": "411907b8854d6fd2523be5cdb5c00d300e28be7299c2c49cff1e4afee5543a1e",
+      "producer": "Exact df22 screen.py b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050; native observer source 00b949e9148ee129de327b3401f32ec6c69d06cdb20c52ce28d72976629c47c3 for B only",
+      "reproduction": "Restore the exact external bytes to source_path after hash/size validation; recompute same-stem summary with schema5 archive_projection helpers. Historical measured driver argv/environment and original-build limitations are retained in MANAGER-REPRODUCTION-SUPPLEMENT.json. Do not execute historical screen.py against existing evidence or redraw the failed observer cohort.",
+      "reason": "Preserve all raw diagnostic records losslessly outside Git and locally; exact derived summary retains every timing, answer, binding and nondispatch marker under unchanged compact archive limits. Archive-only STOP; no production attribution."
+    },
+    {
+      "source_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-15.log",
+      "external_path": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/minicpm-astra-tapped-consumer-dispatch-diagnostic/raw-streams/arm-15.log",
+      "sha256": "528748663bed476ed469790b729a29093dbd1fbb7eac4fae87d3edb88733828e",
+      "size_bytes": 26453248,
+      "kind": "metal_dispatch_stream",
+      "source_code_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/screen.py",
+      "source_code_sha256": "b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050",
+      "summary_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-15.log.summary.json",
+      "summary_sha256": "f9add85f5e6e3a313f8f9452163527d963414138d03b3c4d77af4896a7e1c8d1",
+      "producer": "Exact df22 screen.py b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050; native observer source 00b949e9148ee129de327b3401f32ec6c69d06cdb20c52ce28d72976629c47c3 for B only",
+      "reproduction": "Restore the exact external bytes to source_path after hash/size validation; recompute same-stem summary with schema5 archive_projection helpers. Historical measured driver argv/environment and original-build limitations are retained in MANAGER-REPRODUCTION-SUPPLEMENT.json. Do not execute historical screen.py against existing evidence or redraw the failed observer cohort.",
+      "reason": "Preserve all raw diagnostic records losslessly outside Git and locally; exact derived summary retains every timing, answer, binding and nondispatch marker under unchanged compact archive limits. Archive-only STOP; no production attribution.",
+      "arm_json_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-15.json",
+      "arm_json_sha256": "321a2615f1e30a83ecb897cd8a5fa79545bbef5ef05414467393be184d458a02",
+      "observer_source_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/dispatch_observer_v2.m",
+      "observer_source_sha256": "00b949e9148ee129de327b3401f32ec6c69d06cdb20c52ce28d72976629c47c3"
+    },
+    {
+      "source_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-16.json",
+      "external_path": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/minicpm-astra-tapped-consumer-dispatch-diagnostic/raw-streams/arm-16.json",
+      "sha256": "8bb5240165ccb00633e6e9738ef0352676dc015f510cc8f2fd045a16cf9d9f13",
+      "size_bytes": 8737896,
+      "kind": "diagnostic_arm_json",
+      "source_code_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/screen.py",
+      "source_code_sha256": "b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050",
+      "summary_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-16.json.summary.json",
+      "summary_sha256": "0e458c8e9d12f171e73ef88d63c02212f8fdc756cde4f55c0d265b3a8ed6eab4",
+      "producer": "Exact df22 screen.py b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050; native observer source 00b949e9148ee129de327b3401f32ec6c69d06cdb20c52ce28d72976629c47c3 for B only",
+      "reproduction": "Restore the exact external bytes to source_path after hash/size validation; recompute same-stem summary with schema5 archive_projection helpers. Historical measured driver argv/environment and original-build limitations are retained in MANAGER-REPRODUCTION-SUPPLEMENT.json. Do not execute historical screen.py against existing evidence or redraw the failed observer cohort.",
+      "reason": "Preserve all raw diagnostic records losslessly outside Git and locally; exact derived summary retains every timing, answer, binding and nondispatch marker under unchanged compact archive limits. Archive-only STOP; no production attribution."
+    },
+    {
+      "source_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-17.json",
+      "external_path": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/minicpm-astra-tapped-consumer-dispatch-diagnostic/raw-streams/arm-17.json",
+      "sha256": "36fabfb9bc66819a203391e1edda901c72a9370a9835201f5ebe306647d7199d",
+      "size_bytes": 8737929,
+      "kind": "diagnostic_arm_json",
+      "source_code_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/screen.py",
+      "source_code_sha256": "b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050",
+      "summary_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-17.json.summary.json",
+      "summary_sha256": "ff2325ff49fa7b566e74b5116a21247f50bac9197c105defae82f18f3be06dc6",
+      "producer": "Exact df22 screen.py b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050; native observer source 00b949e9148ee129de327b3401f32ec6c69d06cdb20c52ce28d72976629c47c3 for B only",
+      "reproduction": "Restore the exact external bytes to source_path after hash/size validation; recompute same-stem summary with schema5 archive_projection helpers. Historical measured driver argv/environment and original-build limitations are retained in MANAGER-REPRODUCTION-SUPPLEMENT.json. Do not execute historical screen.py against existing evidence or redraw the failed observer cohort.",
+      "reason": "Preserve all raw diagnostic records losslessly outside Git and locally; exact derived summary retains every timing, answer, binding and nondispatch marker under unchanged compact archive limits. Archive-only STOP; no production attribution."
+    },
+    {
+      "source_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-17.log",
+      "external_path": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/minicpm-astra-tapped-consumer-dispatch-diagnostic/raw-streams/arm-17.log",
+      "sha256": "528748663bed476ed469790b729a29093dbd1fbb7eac4fae87d3edb88733828e",
+      "size_bytes": 26453248,
+      "kind": "metal_dispatch_stream",
+      "source_code_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/screen.py",
+      "source_code_sha256": "b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050",
+      "summary_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-17.log.summary.json",
+      "summary_sha256": "1ec8cd15f5110e4251e89e9b42ee458a2dca6952c5c16feb92b7acd58d706e95",
+      "producer": "Exact df22 screen.py b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050; native observer source 00b949e9148ee129de327b3401f32ec6c69d06cdb20c52ce28d72976629c47c3 for B only",
+      "reproduction": "Restore the exact external bytes to source_path after hash/size validation; recompute same-stem summary with schema5 archive_projection helpers. Historical measured driver argv/environment and original-build limitations are retained in MANAGER-REPRODUCTION-SUPPLEMENT.json. Do not execute historical screen.py against existing evidence or redraw the failed observer cohort.",
+      "reason": "Preserve all raw diagnostic records losslessly outside Git and locally; exact derived summary retains every timing, answer, binding and nondispatch marker under unchanged compact archive limits. Archive-only STOP; no production attribution.",
+      "arm_json_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-17.json",
+      "arm_json_sha256": "36fabfb9bc66819a203391e1edda901c72a9370a9835201f5ebe306647d7199d",
+      "observer_source_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/dispatch_observer_v2.m",
+      "observer_source_sha256": "00b949e9148ee129de327b3401f32ec6c69d06cdb20c52ce28d72976629c47c3"
+    },
+    {
+      "source_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-18.json",
+      "external_path": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/minicpm-astra-tapped-consumer-dispatch-diagnostic/raw-streams/arm-18.json",
+      "sha256": "11af83a80e784609142b0aecb1e2c392197ab701bdf230ee316d2978db392bd8",
+      "size_bytes": 8737917,
+      "kind": "diagnostic_arm_json",
+      "source_code_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/screen.py",
+      "source_code_sha256": "b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050",
+      "summary_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-18.json.summary.json",
+      "summary_sha256": "f469a26f4819698d718c2952c471c2b102ea1926282a8e8745b37789c270152a",
+      "producer": "Exact df22 screen.py b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050; native observer source 00b949e9148ee129de327b3401f32ec6c69d06cdb20c52ce28d72976629c47c3 for B only",
+      "reproduction": "Restore the exact external bytes to source_path after hash/size validation; recompute same-stem summary with schema5 archive_projection helpers. Historical measured driver argv/environment and original-build limitations are retained in MANAGER-REPRODUCTION-SUPPLEMENT.json. Do not execute historical screen.py against existing evidence or redraw the failed observer cohort.",
+      "reason": "Preserve all raw diagnostic records losslessly outside Git and locally; exact derived summary retains every timing, answer, binding and nondispatch marker under unchanged compact archive limits. Archive-only STOP; no production attribution."
+    },
+    {
+      "source_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-18.log",
+      "external_path": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/minicpm-astra-tapped-consumer-dispatch-diagnostic/raw-streams/arm-18.log",
+      "sha256": "528748663bed476ed469790b729a29093dbd1fbb7eac4fae87d3edb88733828e",
+      "size_bytes": 26453248,
+      "kind": "metal_dispatch_stream",
+      "source_code_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/screen.py",
+      "source_code_sha256": "b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050",
+      "summary_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-18.log.summary.json",
+      "summary_sha256": "1b6cf3c3df558221440ba4d592ac80c91167b0e10ded9355a6bd62a2aac51d2b",
+      "producer": "Exact df22 screen.py b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050; native observer source 00b949e9148ee129de327b3401f32ec6c69d06cdb20c52ce28d72976629c47c3 for B only",
+      "reproduction": "Restore the exact external bytes to source_path after hash/size validation; recompute same-stem summary with schema5 archive_projection helpers. Historical measured driver argv/environment and original-build limitations are retained in MANAGER-REPRODUCTION-SUPPLEMENT.json. Do not execute historical screen.py against existing evidence or redraw the failed observer cohort.",
+      "reason": "Preserve all raw diagnostic records losslessly outside Git and locally; exact derived summary retains every timing, answer, binding and nondispatch marker under unchanged compact archive limits. Archive-only STOP; no production attribution.",
+      "arm_json_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-18.json",
+      "arm_json_sha256": "11af83a80e784609142b0aecb1e2c392197ab701bdf230ee316d2978db392bd8",
+      "observer_source_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/dispatch_observer_v2.m",
+      "observer_source_sha256": "00b949e9148ee129de327b3401f32ec6c69d06cdb20c52ce28d72976629c47c3"
+    },
+    {
+      "source_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-19.json",
+      "external_path": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/minicpm-astra-tapped-consumer-dispatch-diagnostic/raw-streams/arm-19.json",
+      "sha256": "44f350ae985217a4ed80ff6c74f98d8f171493e8f971e0f5354e55b25a8baed2",
+      "size_bytes": 8737935,
+      "kind": "diagnostic_arm_json",
+      "source_code_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/screen.py",
+      "source_code_sha256": "b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050",
+      "summary_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/arm-19.json.summary.json",
+      "summary_sha256": "53293bcc4ce85ba987ad31b54309bb8cf5b90336f9165ceacda3b3d3f7ad8c0a",
+      "producer": "Exact df22 screen.py b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050; native observer source 00b949e9148ee129de327b3401f32ec6c69d06cdb20c52ce28d72976629c47c3 for B only",
+      "reproduction": "Restore the exact external bytes to source_path after hash/size validation; recompute same-stem summary with schema5 archive_projection helpers. Historical measured driver argv/environment and original-build limitations are retained in MANAGER-REPRODUCTION-SUPPLEMENT.json. Do not execute historical screen.py against existing evidence or redraw the failed observer cohort.",
+      "reason": "Preserve all raw diagnostic records losslessly outside Git and locally; exact derived summary retains every timing, answer, binding and nondispatch marker under unchanged compact archive limits. Archive-only STOP; no production attribution."
+    },
+    {
+      "source_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/capture-partial.json",
+      "external_path": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/minicpm-astra-tapped-consumer-dispatch-diagnostic/raw-streams/capture-partial.json",
+      "sha256": "c85071dae051d51f6a2eb8f2577f6d8aeee7a88423cf13c5a1902d19b96ae7f4",
+      "size_bytes": 14745043,
+      "kind": "diagnostic_capture_json",
+      "source_code_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/screen.py",
+      "source_code_sha256": "b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050",
+      "summary_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/capture-partial.json.summary.json",
+      "summary_sha256": "4b227cd221342b78f3f433a90941b356615b8303e97d9a5d9253d2aa604c0d39",
+      "producer": "Exact df22 screen.py b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050; native observer source 00b949e9148ee129de327b3401f32ec6c69d06cdb20c52ce28d72976629c47c3 for B only",
+      "reproduction": "Restore the exact external bytes to source_path after hash/size validation; recompute same-stem summary with schema5 archive_projection helpers. Historical measured driver argv/environment and original-build limitations are retained in MANAGER-REPRODUCTION-SUPPLEMENT.json. Do not execute historical screen.py against existing evidence or redraw the failed observer cohort.",
+      "reason": "Preserve all raw diagnostic records losslessly outside Git and locally; exact derived summary retains every timing, answer, binding and nondispatch marker under unchanged compact archive limits. Archive-only STOP; no production attribution."
+    },
+    {
+      "source_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/capture.json",
+      "external_path": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/minicpm-astra-tapped-consumer-dispatch-diagnostic/raw-streams/capture.json",
+      "sha256": "fc64e2df8072c80ddde364c551d9c6f6ff80a822e931833aa8b787c9a5facd53",
+      "size_bytes": 14747805,
+      "kind": "diagnostic_capture_json",
+      "source_code_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/screen.py",
+      "source_code_sha256": "b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050",
+      "summary_path": "runs/minicpm-astra-tapped-consumer-dispatch-diagnostic/capture.json.summary.json",
+      "summary_sha256": "79cc66c8270d4a7fdac353f07c42880b05f82a8b5c5a9cb72c2bc32380a6eb83",
+      "producer": "Exact df22 screen.py b00de87a4c6aa05b66a7f5e0e756085270c1bd3eefad0ebe623d6aaaf42aa050; native observer source 00b949e9148ee129de327b3401f32ec6c69d06cdb20c52ce28d72976629c47c3 for B only",
+      "reproduction": "Restore the exact external bytes to source_path after hash/size validation; recompute same-stem summary with schema5 archive_projection helpers. Historical measured driver argv/environment and original-build limitations are retained in MANAGER-REPRODUCTION-SUPPLEMENT.json. Do not execute historical screen.py against existing evidence or redraw the failed observer cohort.",
+      "reason": "Preserve all raw diagnostic records losslessly outside Git and locally; exact derived summary retains every timing, answer, binding and nondispatch marker under unchanged compact archive limits. Archive-only STOP; no production attribution."
+    }
+  ],
+  "external_root": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/minicpm-astra-tapped-consumer-dispatch-diagnostic/raw-streams"
+}
