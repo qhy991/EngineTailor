@@ -310,3 +310,11 @@ NATIVE-ATTENTION-SELECTOR-PREFLIGHT-20261006.json (40b8f098),
 NATIVE-ATTENTION-EXACT-SOURCE-COST-PREFLIGHT-20261006.json (061a1afd),
 measurement-review/TAPPED-PREFILL-GRAPH-INDEPENDENT-ARCHIVE-REVIEW-20261006.json
 (4b193770). No redraw, backend arithmetic waiver or hardware-ceiling claim.
+
+2026-10-08T01:26Z — **minicpm-astra-os2701-calibration-v2 — ELIGIBLE**,
+OPEN minicpm5-m4-agent-v1/correctness_baseline/floor0.2. New complete full40
+read-only contract following outcome-blind infrastructure invalidation of
+minicpm-astra-os2701-calibration. Evidence: campaign preparation/CONTRACT-DEFECT-OUTCOME-BLIND-DECISION.json and PROSPECTIVE-TASK-COMPILE-AUDIT.json.
+Same df22 source, OS27.0.1 material mismatch, full quality/control/canonical32
+and1280 occurrence review,90min bounded, no statistical redraw/pooling/shortening.
+No source gain or final qualification claim; old immutable evidence preserved.
