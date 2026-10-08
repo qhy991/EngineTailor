@@ -1,0 +1,13 @@
+# run: asr-m2-10h-msl-qk-norm-rope
+- branch:      task/asr-m2-10h-msl-qk-norm-rope
+- base:        b46ed5c2417d43ca1151633130472dcd703d4765
+- head:        8045e5e54deb02986121fb705dc7173b184920dd
+- archived-at: 2026-10-08T07:13:58Z
+- worktree:    /Users/haiyan-infiniai/Agent4Kernel/enginetailor-asr-m2-10h-msl-qk-norm-rope
+- evidence:    11163164 bytes copied from worktree runs/asr-m2-10h-msl-qk-norm-rope/
+- transient:   1 runtime-cache/process-id files omitted from the archive copy
+
+Files: TASK.md (human contract), .task-contract.json (compiled agent brief),
+RESULT.md (worker report), evidence/ (raw task evidence, when present), commits.txt,
+diffstat.txt, diff.patch (branch vs dispatch base), uncommitted.txt and
+uncommitted.patch (WIP state), and evidence/ (raw worker measurements).
