@@ -295,6 +295,29 @@ Schema4 adds `metal_dispatch_observer_library` for a direct diagnostic
 metadata, alongside build/reproduction provenance. This only retains an exact
 external binary copy; it does not add a library to Git, execute it, admit it as a
 runtime dependency or relax any gate. Older schemas do not gain this support.
+Schema5 adds three narrow kinds directly under `runs/<slug>/`:
+`diagnostic_arm_json` for `arm-NN.json` (exactly two digits),
+`diagnostic_capture_json` for `capture.json` or `capture-partial.json`, and
+`metal_dispatch_stream` for an observer-enabled arm's same-stem `arm-NN.log`.
+Each requires `source_code_path`/`source_code_sha256` for the retained Python
+producer and `summary_path`/`summary_sha256` for a retained
+`<original-filename>.summary.json` in the same directory. Both must also appear
+in `metadata_files`. Raw JSON must bind the exact candidate commit and producer
+hash, and arm identity must match its filename. The summary has exactly
+`schema_version: 1`, `source_path`, `source_sha256`, and `payload`: the raw JSON
+with only tensor array-descriptor maps removed from arm `warmup`/`samples` rows
+or capture `records[].input`/`output`. Projection recomputes and compares this
+payload, preserving every timing, answer, result and provenance field.
+Dispatch streams additionally require `arm_json_path`/`arm_json_sha256` for the
+same-stem raw arm and `observer_source_path`/`observer_source_sha256` for retained
+native `.m` producer metadata matching that arm's observer binding. Their summary
+payload contains those arm path/hash fields, exact `record_counts` by native
+`OBS_BYTES`/`OBS_GROUPS`/`OBS_THREADS` category, and all install/phase/call `markers`
+in order. Any unrecognized log line fails closed. Only an observer-enabled arm
+with native records qualifies; small observer-off marker logs remain in Git.
+The producer and summary hashes are checked again after copying. Gates, answer
+reviews, compact summaries and producer source remain subject to unchanged
+limits. Schemas1–4 do not gain diagnostic JSON or text-stream support.
 Both copies must be regular files with canonical paths; external bytes must
 remain outside every Git worktree. Only those explicit typed raw bindings are
 omitted from the Git copy. Other gates, reviews, timings and metadata retain

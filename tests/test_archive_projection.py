@@ -1,5 +1,6 @@
 """Real archive projection: retained originals and fail-closed bindings."""
 import hashlib
+import copy
 import json
 import os
 from pathlib import Path
@@ -197,6 +198,243 @@ class ArchiveProjectionTests(unittest.TestCase):
                     self.assertFalse(fixture.dest.exists())
                 finally:
                     fixture.doCleanups()
+
+    def add_diagnostics(self):
+        root = self.wt / "runs/big"
+        self.script = root / "screen.py"
+        self.script.write_text("# exact replay producer; CPU fixture\n")
+        self.native = root / "dispatch_observer_v2.m"
+        self.native.write_text("// exact native stream producer; CPU fixture\n")
+        for p in (self.script, self.native):
+            self.data["metadata_files"].append({"path": str(p.relative_to(self.wt)), "sha256": self.sha(p)})
+        self.data["schema_version"] = 5
+        self.data["artifacts"][0]["kind"] = "diagnostic_npz"
+        binding = {"commit": self.base, "script_sha256": self.sha(self.script),
+                   "observer_source_sha256": self.sha(self.native)}
+        arrays = {str(i): {"shape": [1, 8], "dtype": "float32", "full_value_fp32_sha256": "a" * 64,
+                          "nonfinite_count": 0, "host_owns_data": True} for i in range(128)}
+        arm_payload = {"arm_index": 1, "observer_enabled": True, "binding": binding,
+                       "warmup": [{"arrays": arrays, "latency_ms": 2.5, "top1_equal": True}],
+                       "samples": [{"arrays": arrays, "latency_ms": 1.5, "top1_equal": True}],
+                       "total_consumer_ms": 1.5, "finished": True}
+        capture_payload = {"binding": binding, "records": [{"input": {"arrays": arrays, "offset": 3},
+                           "output": {"arrays": arrays, "offset": 11}, "capture_latency_ms": 2.5}],
+                           "answers": [{"case": "real-question", "text": "Complete original answer."}]}
+        self.diagnostics = []
+        for name, kind, payload in (("arm-01.json", "diagnostic_arm_json", arm_payload),
+                                    ("capture.json", "diagnostic_capture_json", capture_payload),
+                                    ("capture-partial.json", "diagnostic_capture_json", capture_payload),
+                                    ("arm-01.log", "metal_dispatch_stream", None)):
+            p = root / name
+            if payload is not None:
+                p.write_text(json.dumps(payload) + "\n")
+                compact = copy.deepcopy(payload)
+                if kind == "diagnostic_arm_json":
+                    for phase in ("warmup", "samples"):
+                        for row in compact[phase]:
+                            del row["arrays"]
+                else:
+                    for row in compact["records"]:
+                        for side in ("input", "output"):
+                            del row[side]["arrays"]
+            else:
+                markers = ["OBSERVER INSTALLED FixtureContext", "PHASE_BEGIN samples", "CALL_BEGIN samples 0",
+                           "CALL_END samples 0", "PHASE_END samples"]
+                p.write_text("\n".join(markers[:3]) + "\n" +
+                             "OBS_GROUPS 1 1 8 TG 32 1 4 PIPELINE gemv_fixture\n" * 512 +
+                             "\n".join(markers[3:]) + "\n")
+                arm = root / "arm-01.json"
+                compact = {"arm_json_path": str(arm.relative_to(self.wt)), "arm_json_sha256": self.sha(arm),
+                           "record_counts": {"OBS_GROUPS": 512}, "markers": markers}
+            external = self.ext.parent / name
+            shutil.copy2(p, external)
+            summary = p.with_suffix(p.suffix + ".summary.json")
+            summary.write_text(json.dumps({"schema_version": 1, "source_path": str(p.relative_to(self.wt)),
+                                          "source_sha256": self.sha(p), "payload": compact}) + "\n")
+            entry = {"kind": kind, "source_path": str(p.relative_to(self.wt)), "external_path": str(external),
+                     "size_bytes": p.stat().st_size, "sha256": self.sha(p),
+                     "source_code_path": str(self.script.relative_to(self.wt)), "source_code_sha256": self.sha(self.script),
+                     "summary_path": str(summary.relative_to(self.wt)), "summary_sha256": self.sha(summary),
+                     "producer": "exact retained replay and native producer source",
+                     "reproduction": "CPU fixture; restore externally retained original by hash",
+                     "reason": "large diagnostic records; all timings and answers retained"}
+            if kind == "metal_dispatch_stream":
+                entry.update(arm_json_path=str(arm.relative_to(self.wt)), arm_json_sha256=self.sha(arm),
+                             observer_source_path=str(self.native.relative_to(self.wt)), observer_source_sha256=self.sha(self.native))
+            self.data["artifacts"].append(entry)
+            self.data["metadata_files"].append({"path": str(summary.relative_to(self.wt)), "sha256": self.sha(summary)})
+            self.diagnostics.append(p)
+
+    def rebind_diagnostic(self, index):
+        entry = self.data["artifacts"][index]
+        p = self.wt / entry["source_path"]
+        shutil.copy2(p, entry["external_path"])
+        entry.update(sha256=self.sha(p), size_bytes=p.stat().st_size)
+
+    def test_v5_diagnostics_keep_timings_answers_producers_and_originals(self):
+        self.add_diagnostics()
+        self.seal()
+        before = {p: self.sha(p) for p in self.diagnostics}
+        result = self.archive()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        receipt = json.loads((self.dest / "EXTERNAL-RETENTION.json").read_text())
+        self.assertEqual(receipt["schema_version"], 5)
+        for entry in self.data["artifacts"][1:]:
+            p = self.wt / entry["source_path"]
+            self.assertEqual(self.sha(p), before[p])
+            self.assertEqual(self.sha(Path(entry["external_path"])), before[p])
+            self.assertFalse((self.dest / "evidence" / p.name).exists())
+            summary = self.wt / entry["summary_path"]
+            self.assertEqual((self.dest / "evidence" / summary.name).read_bytes(), summary.read_bytes())
+        arm = json.loads((self.dest / "evidence/arm-01.json.summary.json").read_text())["payload"]
+        self.assertEqual(arm["samples"], [{"latency_ms": 1.5, "top1_equal": True}])
+        capture = json.loads((self.dest / "evidence/capture.json.summary.json").read_text())["payload"]
+        self.assertEqual(capture["answers"][0]["text"], "Complete original answer.")
+        for p in (self.script, self.native):
+            self.assertEqual((self.dest / "evidence" / p.name).read_bytes(), p.read_bytes())
+        self.assertIn("cleanup-task is blocked", result.stdout)
+        self.assertEqual(self.git("rev-parse", "task/big"), self.base)
+
+    def test_v5_diagnostic_bindings_fail_closed(self):
+        def rename(f, index, name):
+            entry = f.data["artifacts"][index]
+            old = f.wt / entry["source_path"]
+            new = old.parent / name
+            new.parent.mkdir(parents=True, exist_ok=True)
+            old.rename(new)
+            entry["source_path"] = str(new.relative_to(f.wt))
+        def edit_json(f, index, transform):
+            p = f.wt / f.data["artifacts"][index]["source_path"]
+            value = json.loads(p.read_text())
+            transform(value)
+            p.write_text(json.dumps(value))
+            f.rebind_diagnostic(index)
+        def change_summary(f, type_only=False):
+            entry = f.data["artifacts"][1]
+            p = f.wt / entry["summary_path"]
+            value = json.loads(p.read_text())
+            if type_only:
+                value["payload"]["finished"] = 1
+            else:
+                value["payload"]["samples"][0]["latency_ms"] = 0.01
+            p.write_text(json.dumps(value))
+            entry["summary_sha256"] = f.sha(p)
+            next(m for m in f.data["metadata_files"] if m["path"] == entry["summary_path"])["sha256"] = f.sha(p)
+        mutations = {
+            **{f"legacy schema {v}": lambda f, v=v: f.data.update(schema_version=v) for v in (1, 2, 3, 4)},
+            "wrong kind": lambda f: f.data["artifacts"][1].update(kind="diagnostic_json"),
+            "non-string kind": lambda f: f.data["artifacts"][1].update(kind={}),
+            "missing kind": lambda f: f.data["artifacts"][1].pop("kind"),
+            "gate filename": lambda f: rename(f, 1, "gate.json"),
+            "review filename": lambda f: rename(f, 2, "review.json"),
+            "arbitrary log": lambda f: rename(f, 4, "gate.log"),
+            "unbounded arm number": lambda f: rename(f, 1, "arm-001.json"),
+            "nested run file": lambda f: rename(f, 1, "nested/arm-01.json"),
+            "evidence subtree": lambda f: rename(f, 1, "evidence/arm-01.json"),
+            "traversal": lambda f: f.data["artifacts"][1].update(source_path="runs/big/../big/arm-01.json"),
+            "arm as capture": lambda f: f.data["artifacts"][1].update(kind="diagnostic_capture_json"),
+            "no metadata": lambda f: f.data.update(metadata_files=[]),
+            "unbound summary": lambda f: f.data["metadata_files"].pop(),
+            "unbound script": lambda f: f.data["metadata_files"].pop(1),
+            "unbound observer": lambda f: f.data["metadata_files"].pop(2),
+            "wrong producer hash": lambda f: f.data["artifacts"][1].update(source_code_sha256="b" * 64),
+            "wrong summary hash": lambda f: f.data["artifacts"][1].update(summary_sha256="b" * 64),
+            "wrong arm hash": lambda f: f.data["artifacts"][4].update(arm_json_sha256="b" * 64),
+            "wrong native hash": lambda f: f.data["artifacts"][4].update(observer_source_sha256="b" * 64),
+            "wrong raw hash": lambda f: f.data["artifacts"][1].update(sha256="b" * 64),
+            "wrong raw size": lambda f: f.data["artifacts"][1].update(size_bytes=1),
+            "missing external": lambda f: Path(f.data["artifacts"][1]["external_path"]).unlink(),
+            "external tamper": lambda f: Path(f.data["artifacts"][2]["external_path"]).write_text("changed"),
+            "source symlink": lambda f: (f.diagnostics[0].unlink(), f.diagnostics[0].symlink_to(f.data["artifacts"][1]["external_path"])),
+            "moved candidate identity": lambda f: edit_json(f, 1, lambda d: d["binding"].update(commit="b" * 40)),
+            "wrong producer identity": lambda f: edit_json(f, 1, lambda d: d["binding"].update(script_sha256="b" * 64)),
+            "wrong arm identity": lambda f: edit_json(f, 1, lambda d: d.update(arm_index=2)),
+            "boolean arm identity": lambda f: edit_json(f, 1, lambda d: d.update(arm_index=True)),
+            "no capture records": lambda f: edit_json(f, 2, lambda d: d.update(records=[])),
+            "arbitrary arrays": lambda f: edit_json(f, 1, lambda d: d["samples"][0].update(arrays={"gate": {"verdict": "PASS"}})),
+            "modified compact timing": change_summary,
+            "modified compact value type": lambda f: change_summary(f, type_only=True),
+            "non-diagnostic stream output": lambda f: (f.diagnostics[3].write_text("GATE PASS\n"), f.rebind_diagnostic(4)),
+            "duplicate raw binding": lambda f: f.data["artifacts"].append(dict(f.data["artifacts"][1])),
+            "unbound large raw": lambda f: (f.diagnostics[0].parent / "arm-02.json").write_bytes(f.diagnostics[0].read_bytes()),
+        }
+        for name, mutation in mutations.items():
+            with self.subTest(name=name):
+                fixture = ArchiveProjectionTests()
+                fixture.setUp()
+                try:
+                    fixture.add_diagnostics()
+                    mutation(fixture)
+                    fixture.seal()
+                    result = fixture.archive()
+                    self.assertNotEqual(result.returncode, 0, result.stdout)
+                    self.assertFalse(fixture.dest.exists())
+                finally:
+                    fixture.doCleanups()
+
+    def test_v5_diagnostic_dependencies_rechecked_after_copy(self):
+        import sys
+        from unittest import mock
+        from orchestrate import archive_intake
+        with mock.patch.dict(sys.modules, {"archive_intake": archive_intake}):
+            from orchestrate import archive_projection
+        for which in ("source", "external", "script", "observer", "summary"):
+            with self.subTest(which=which):
+                fixture = ArchiveProjectionTests()
+                fixture.setUp()
+                try:
+                    fixture.add_diagnostics()
+                    fixture.seal()
+                    original_copy = archive_projection.shutil.copy2
+                    changed = False
+                    def change_after_copy(source, target):
+                        nonlocal changed
+                        result = original_copy(source, target)
+                        if not changed:
+                            entry = fixture.data["artifacts"][1]
+                            victim = {"source": fixture.diagnostics[0], "external": Path(entry["external_path"]),
+                                      "script": fixture.script, "observer": fixture.native,
+                                      "summary": fixture.wt / entry["summary_path"]}[which]
+                            victim.write_bytes(b"z" * victim.stat().st_size)
+                            changed = True
+                        return result
+                    with mock.patch.object(archive_projection.shutil, "copy2", side_effect=change_after_copy):
+                        with self.assertRaisesRegex(archive_projection.ProjectionError, "digest mismatch"):
+                            archive_projection.project(repo=fixture.repo, worktree=fixture.wt, slug="big",
+                                base=fixture.base, head=fixture.base, spec_path=fixture.spec,
+                                destination=fixture.dest, max_bytes=32768, max_file_bytes=8192)
+                    self.assertFalse(fixture.dest.exists())
+                finally:
+                    fixture.doCleanups()
+
+    def test_v5_keeps_existing_typed_artifacts_supported(self):
+        self.add_capture_buffer()
+        self.add_observer()
+        self.data["schema_version"] = 5
+        self.seal()
+        result = self.archive()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_v5_compact_summary_limit_unchanged(self):
+        self.add_diagnostics()
+        entry = self.data["artifacts"][2]
+        raw = self.wt / entry["source_path"]
+        summary = self.wt / entry["summary_path"]
+        payload = json.loads(raw.read_text())
+        compact = json.loads(summary.read_text())
+        payload["answers"][0]["text"] = "x" * 8193
+        compact["payload"]["answers"][0]["text"] = payload["answers"][0]["text"]
+        raw.write_text(json.dumps(payload))
+        self.rebind_diagnostic(2)
+        compact["source_sha256"] = entry["sha256"]
+        summary.write_text(json.dumps(compact))
+        entry["summary_sha256"] = self.sha(summary)
+        next(m for m in self.data["metadata_files"] if m["path"] == entry["summary_path"])["sha256"] = self.sha(summary)
+        self.seal()
+        result = self.archive()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("per-file archive limit", result.stderr)
+        self.assertFalse(self.dest.exists())
 
     def test_unbound_large_file_still_rejected(self):
         result = self.archive(with_spec=False)
