@@ -29,6 +29,47 @@ SLUG = "minicpm-perf-final-source-qualification"
 ROOT = "/Users/haiyan-mini/Agent4Kernel/EngineTailor"
 BENCHMARK = ["python", "-P", ROOT + "/enginetailor/models/minicpm/bench_dspark.py",
              "--runtime-worktree", ".", "--repeats=5", "--output", "runs/" + SLUG + "/comparison-normal"]
+# Campaign authority is separate from the unchanged frozen experiment in
+# performance_contract. Only these reviewed owner windows may reuse its seed.
+CAMPAIGNS = {
+    "minicpm5-m4-performance-12h-20261007": {
+        "slug": SLUG, "created_utc": "2026-10-07T04:02:09Z",
+        "start_utc": "2026-10-07T04:02:09Z", "source_search_cutoff_utc": "2026-10-07T14:02:09Z",
+        "deadline_utc": "2026-10-07T16:02:09Z",
+    },
+    "minicpm5-m4-astra-12h-20261008": {
+        "slug": "minicpm-astra-final-source-qualification", "created_utc": "2026-10-08T00:51:09Z",
+        "start_utc": "2026-10-08T00:51:03Z", "source_search_cutoff_utc": "2026-10-08T10:51:03Z",
+        "deadline_utc": "2026-10-08T12:51:03Z",
+        "window_path": "campaigns/minicpm5-m4-astra-12h-20261008/OWNER-WINDOW.json",
+        "window_sha256": "f19f8d115496e9cc4a879d92b4c659031e24efd4ea6ad808f8973fdfd414de7a",
+    },
+}
+
+
+def _campaign(st):
+    if st.name not in CAMPAIGNS:
+        raise ExistingSourceError("unchanged-source reuse requires a reviewed campaign identity")
+    return CAMPAIGNS[st.name]
+
+
+def _benchmark(slug):
+    return [*BENCHMARK[:-1], "runs/" + slug + "/comparison-normal"]
+
+
+def _owner_window(repo, st, policy):
+    parse = lambda value: dt.datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
+    if (st.created_utc != policy["created_utc"]
+            or st.wall_window() != (parse(policy["start_utc"]), parse(policy["deadline_utc"]))
+            or st.original_window.get("source_search_cutoff_utc") != policy["source_search_cutoff_utc"]):
+        raise ExistingSourceError("reuse cannot alter the original created_utc/cutoff/hard deadline")
+    if "window_path" in policy:
+        from .continuation import verify_original_window
+        if (getattr(st, "continuations", []) or st.original_window.get("spec_path") != policy["window_path"]
+                or st.original_window.get("spec_sha256") != policy["window_sha256"]):
+            raise ExistingSourceError("reuse requires this campaign's exact original owner-window proof")
+        committed(repo, policy["window_path"], policy["window_sha256"])
+        verify_original_window(st, repo=repo)
 
 
 def digest(raw):
@@ -90,6 +131,7 @@ def _closure(repo, spec, seed, reviewed):
 
 
 def _task_archive(repo, st, slug, seed):
+    campaign_policy = _campaign(st)
     task = promotion._qualification_task(st, slug, seed)
     if task.get("source_change_paths") != []:
         raise ExistingSourceError("final qualification cannot authorize source changes")
@@ -99,7 +141,7 @@ def _task_archive(repo, st, slug, seed):
                                 (".task-contract.json", "contract_sha256", "contract_snapshot")):
         raw = committed(repo, archive + "/" + name, material[pin])
         location = Path(material[snapshot])
-        snapshot_root = (repo / "campaigns" / "minicpm5-m4-performance-12h-20261007" / "dispatch-snapshots"
+        snapshot_root = (repo / "campaigns" / st.name / "dispatch-snapshots"
                          / f"{slug}-{material['task_sha256'][:12]}-{material['contract_sha256'][:12]}")
         expected_name = "TASK.md" if name == "TASK.md" else "task-contract.json"
         if not location.is_absolute() or location != snapshot_root / expected_name:
@@ -111,12 +153,12 @@ def _task_archive(repo, st, slug, seed):
     from orchestrate.gate_registry import capability, validate_invocation
     validate_invocation(GATE, acceptance["argv"], precision=acceptance["precision"],
                         fp8_baseline_attr=acceptance.get("fp8_baseline_attr") or "")
-    if (slug != SLUG or front.get("qualification_purpose") != PURPOSE
+    if (slug != campaign_policy["slug"] or front.get("qualification_purpose") != PURPOSE
             or contract.get("source_sha256") != material["task_sha256"]
             or policy.get("change_class") != "measurement" or policy.get("integration_policy") != "archive_only"
             or policy.get("source_change_paths") != [] or acceptance.get("gate_module") != GATE
             or not capability(GATE).qualification_only
-            or benchmark.get("argv") != BENCHMARK or benchmark.get("repeats") != 5
+            or benchmark.get("argv") != _benchmark(campaign_policy["slug"]) or benchmark.get("repeats") != 5
             or benchmark.get("environment") != {} or acceptance.get("environment") != {}
             or benchmark.get("guardrail_argv") != ["python", "-m", GATE, "--negative-control"]
             or benchmark.get("guardrail_environment") != {}):
@@ -211,8 +253,9 @@ def _raw_gate(records, seed, pins):
 
 
 def _independent(repo, st, task, seed, pins):
+    slug = _campaign(st)["slug"]
     evidence = task["verify"]["evidence"]
-    prefix = f"campaigns/{pins.CAMPAIGN}/independent-verification/{SLUG}/"
+    prefix = f"campaigns/{st.name}/independent-verification/{slug}/"
     if not evidence.get("path", "").startswith(prefix) or Path(evidence["path"]).name != "receipt.json":
         raise ExistingSourceError("independent receipt must belong to this campaign final task")
     destination = Path(st.integration_worktree).resolve(strict=True)
@@ -221,8 +264,8 @@ def _independent(repo, st, task, seed, pins):
     verification_evidence.validate_record(repo, evidence, {**task, "worktree": str(destination)}, seed)
     receipt = json.loads(committed(repo, evidence["path"], evidence["sha256"]))
     if (receipt.get("schema_version") != 1 or receipt.get("returncode") != 0 or receipt.get("selected_gate") != GATE
-            or receipt.get("slug") != SLUG
-            or receipt.get("argv") != ["bash", str(repo / "orchestrate/verify.sh"), SLUG]
+            or receipt.get("slug") != slug
+            or receipt.get("argv") != ["bash", str(repo / "orchestrate/verify.sh"), slug]
             or Path(receipt.get("accelerator_lock", "")).expanduser().resolve() != Path("~/.cache/enginetailor/metal-measure.lock").expanduser().resolve()
             or receipt.get("effective_verify_env") != task.get("verify_env")):
         raise ExistingSourceError("independent receipt must bind the final authority and captured environment")
@@ -319,11 +362,12 @@ def validate(st, slug, *, repo, spec_path, reviewed_main_commit, evidence_path):
     from orchestrate import target_minicpm_performance as adapter
     from .target_publish import _validate_delivery
     repo = repo.resolve(strict=True)
+    policy = _campaign(st)
     pins.require_frozen()
     for path in [pins.REFERENCE_PATH, pins.REFERENCE_PATH.with_suffix(".receipt.json"), pins.SUITE_PATH,
                  *(p for p in pins.ORIGINAL_PATH.iterdir() if p.is_file())]:
         committed(repo, path.relative_to(repo).as_posix(), digest(path.read_bytes()))
-    if (st.name != pins.CAMPAIGN or st.substrate_kind != "existing_target"
+    if (st.substrate_kind != "existing_target"
             or st.target_identity.get("id") != "minicpm5-2b-m4-bf16-agent-v1"
             or st.target_branch != "target/minicpm5-2b-m4-bf16-agent-v1"
             or st.status not in promotion._PROMOTABLE_CAMPAIGN_STATES or st.running_tasks()
@@ -332,14 +376,10 @@ def validate(st, slug, *, repo, spec_path, reviewed_main_commit, evidence_path):
     seed = promotion._integration_head(st, repo)
     if seed != st.substrate_commit or seed != pins.ORIGINAL_SOURCE_COMMIT or promotion._git(repo, "diff", "--name-only", st.substrate_commit, seed).stdout:
         raise ExistingSourceError("reuse requires exact integration==seed and empty delta")
-    if (st.created_utc != "2026-10-07T04:02:09Z"
-            or st.wall_window() != (dt.datetime(2026, 10, 7, 4, 2, 9, tzinfo=dt.timezone.utc),
-                                    dt.datetime(2026, 10, 7, 16, 2, 9, tzinfo=dt.timezone.utc))
-            or st.original_window.get("source_search_cutoff_utc") != "2026-10-07T14:02:09Z"):
-        raise ExistingSourceError("reuse cannot alter the original created_utc/cutoff/hard deadline")
+    _owner_window(repo, st, policy)
     reviewed = _exact_commit(repo, reviewed_main_commit)
     for path in (spec_path, evidence_path):
-        if not isinstance(path, str) or not path.startswith(f"campaigns/{pins.CAMPAIGN}/delivery-review/"):
+        if not isinstance(path, str) or not path.startswith(f"campaigns/{st.name}/delivery-review/"):
             raise ExistingSourceError("reuse spec and independent review must remain in this campaign delivery-review")
     raw_spec = committed(repo, spec_path, ref=reviewed)
     committed(repo, spec_path, digest(raw_spec))

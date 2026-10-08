@@ -20,6 +20,11 @@ REPO = Path(__file__).resolve().parents[1]
 DRAFT = "campaigns/" + pins.CAMPAIGN + "/delivery-review/target-spec.performance.unchanged-source.DRAFT.json"
 
 
+@pytest.fixture(params=tuple(reuse.CAMPAIGNS))
+def campaign(request):
+    return request.param
+
+
 def git(repo, *args):
     p = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True)
     assert not p.returncode, p.stderr
@@ -75,47 +80,48 @@ def test_closed_scope_rejects_caller_expansion_omission_and_overlay_origins(muta
         reuse._closure(REPO, spec, pins.ORIGINAL_SOURCE_COMMIT, reuse.TEMPLATE_COMMIT)
 
 
-def archive_fixture(repository):
+def archive_fixture(repository, campaign=pins.CAMPAIGN):
     repo, seed = repository
-    archive = "runs/" + reuse.SLUG
+    slug = reuse.CAMPAIGNS[campaign]["slug"]
+    archive = "runs/" + slug
     text = ("---\nqualification_purpose: final_own_corpus_source\n---\nCPU fixture\n").encode()
     contract = {"source_sha256": reuse.digest(text), "policy": {"change_class": "measurement",
         "integration_policy": "archive_only", "source_change_paths": []},
         "acceptance": {"gate_module": reuse.GATE, "argv": ["python", "-m", reuse.GATE],
                        "precision": "bf16", "environment": {}},
-        "benchmark": {"argv": reuse.BENCHMARK, "repeats": 5, "environment": {},
+        "benchmark": {"argv": reuse._benchmark(slug), "repeats": 5, "environment": {},
                       "guardrail_argv": ["python", "-m", reuse.GATE, "--negative-control"],
                       "guardrail_environment": {}}}
     contract_path = write(repo, archive + "/.task-contract.json", contract)
     write(repo, archive + "/TASK.md", text)
-    snapshot = f"campaigns/{pins.CAMPAIGN}/dispatch-snapshots/{reuse.SLUG}-{reuse.digest(text)[:12]}-{sha256_file(contract_path)[:12]}"
+    snapshot = f"campaigns/{campaign}/dispatch-snapshots/{slug}-{reuse.digest(text)[:12]}-{sha256_file(contract_path)[:12]}"
     task_copy = write(repo, snapshot + "/TASK.md", text)
     contract_copy = write(repo, snapshot + "/task-contract.json", contract_path.read_bytes())
     write(repo, archive + "/.task-base", seed.encode())
     write(repo, archive + "/diff.patch", b"")
     write(repo, archive + "/META.md", f"- base:        {seed}\n- head:        {seed}\n".encode())
-    result = f"---\nslug: {reuse.SLUG}\ncandidate_commit: {seed}\nsuccessful_source_qualification: true\nverdict: STOP\ngate: PASS\ndefault_on: false\n---\nTASK-DONE {reuse.SLUG}\n"
+    result = f"---\nslug: {slug}\ncandidate_commit: {seed}\nsuccessful_source_qualification: true\nverdict: STOP\ngate: PASS\ndefault_on: false\n---\nTASK-DONE {slug}\n"
     write(repo, archive + "/RESULT.md", result.encode())
     task = {"change_class": "measurement", "integration_policy": "archive_only", "source_change_paths": [],
             "base_commit": seed, "candidate_commit": seed, "verify": {"green": True, "candidate_commit": seed},
             "merge": {"archived": True, "action": "archive"}, "result": {"gate": "PASS", "verdict": "STOP", "candidate_commit": seed},
             "task_material": {"task_sha256": reuse.digest(text), "contract_sha256": sha256_file(contract_path),
                               "task_snapshot": str(task_copy), "contract_snapshot": str(contract_copy)}}
-    st = SimpleNamespace(tasks={reuse.SLUG: task})
+    st = SimpleNamespace(name=campaign, tasks={slug: task})
     commit(repo)
     return st, task, contract, archive
 
 
-def test_committed_archive_validation_survives_deleted_worker(repository):
-    st, task, contract, archive = archive_fixture(repository)
+def test_committed_archive_validation_survives_deleted_worker(repository, campaign):
+    st, task, contract, archive = archive_fixture(repository, campaign)
     task["worktree"] = "/already/cleaned/worker"
-    assert reuse._task_archive(repository[0], st, reuse.SLUG, repository[1]) == (task, contract, archive)
+    assert reuse._task_archive(repository[0], st, reuse.CAMPAIGNS[campaign]["slug"], repository[1]) == (task, contract, archive)
 
 
 @pytest.mark.parametrize("mutation", ["purpose", "calibrate", "repeats", "gate", "paths", "candidate", "result", "diff", "base", "snapshot", "uncommitted"])
-def test_green_preparation_calibration_source_changes_and_stale_archives_refused(repository, mutation):
+def test_green_preparation_calibration_source_changes_and_stale_archives_refused(repository, mutation, campaign):
     repo, seed = repository
-    st, task, contract, archive = archive_fixture(repository)
+    st, task, contract, archive = archive_fixture(repository, campaign)
     if mutation in {"calibrate", "repeats", "gate", "paths"}:
         if mutation == "calibrate": contract["benchmark"]["argv"] = ["python", "bench_performance_pair.py", "--calibrate", "--selection=on"]
         elif mutation == "repeats": contract["benchmark"]["repeats"] = 1
@@ -137,7 +143,7 @@ def test_green_preparation_calibration_source_changes_and_stale_archives_refused
     else: write(repo, archive + "/TASK.md", b"local uncommitted")
     if mutation != "uncommitted": commit(repo)
     with pytest.raises((ValueError, RuntimeError)):
-        reuse._task_archive(repo, st, reuse.SLUG, seed)
+        reuse._task_archive(repo, st, reuse.CAMPAIGNS[campaign]["slug"], seed)
 
 
 def raw_fixture(seed):
@@ -183,14 +189,14 @@ def test_resealed_malformed_raw_final_gate_or_control_is_refused(repository, mut
     with pytest.raises(ValueError): reuse._raw_gate(records, seed, pins)
 
 
-def answer_fixture(repository, monkeypatch):
+def answer_fixture(repository, monkeypatch, campaign=pins.CAMPAIGN):
     repo, seed = repository
     original = json.loads((pins.ORIGINAL_PATH / "original.json").read_bytes())
     suite = json.loads(pins.SUITE_PATH.read_bytes())
     inputs = json.loads((pins.ORIGINAL_PATH / "inputs.json").read_bytes())
     request = json.loads((pins.ORIGINAL_PATH / "request.json").read_bytes())
     originals = {a["id"]: a for a in original["answers"]}
-    archive = "runs/" + reuse.SLUG
+    archive = "runs/" + reuse.CAMPAIGNS[campaign]["slug"]
     root = repo / archive / "evidence"
     draft = {"path": "/fixture/official-draft", "identity": "CPU identity stub, never weights"}
     from enginetailor.models.minicpm import dspark_contract
@@ -228,7 +234,7 @@ def answer_fixture(repository, monkeypatch):
                 full.append({**row, "role": mode, "source_commit": seed, "protocol": "normal"})
         data["arms"].append(arm)
     data["summary"] = {mode: bench_dspark.summarize([r for r in full if r["mode"] == mode and not r["warmup"]]) for mode in ("off", "on")}
-    prefix = {"schema": "enginetailor.final_own_corpus_source.v1", "purpose": reuse.PURPOSE, "campaign": pins.CAMPAIGN,
+    prefix = {"schema": "enginetailor.final_own_corpus_source.v1", "purpose": reuse.PURPOSE, "campaign": campaign,
               "source_commit": seed, "original_sha256": pins.ORIGINAL_SHA256, "reference_sha256": pins.REFERENCE_SHA256,
               "suite_sha256": pins.SUITE_SHA256}
     review = {**prefix, "reviewer": "CPU Fixture", "benchmark_sha256": data["benchmark_sha256"],
@@ -246,20 +252,20 @@ def answer_fixture(repository, monkeypatch):
         commit(repo)
     seal()
     task = {"candidate_commit": seed, "verify_env": {"ENGINETAILOR_DSPARK_DRAFT_DIR": draft["path"]}}
-    st = SimpleNamespace(name=pins.CAMPAIGN, integration_worktree="/fixture/integration")
+    st = SimpleNamespace(name=campaign, integration_worktree="/fixture/integration")
     return st, task, archive, data, review, seal, calls
 
 
-def test_both_explicit_modes_and_all320_complete_normal_answer_reviews(repository, monkeypatch):
-    st, task, archive, data, review, seal, calls = answer_fixture(repository, monkeypatch)
+def test_both_explicit_modes_and_all320_complete_normal_answer_reviews(repository, monkeypatch, campaign):
+    st, task, archive, data, review, seal, calls = answer_fixture(repository, monkeypatch, campaign)
     assert reuse._answers(repository[0], st, task, archive, repository[1], pins)["sha256"]
     assert [a[a.index("--candidate-variant") + 1] for a in calls] == ["dspark-off", "dspark-on"]
     assert len(review["occurrences"]) == 320
 
 
 @pytest.mark.parametrize("mutation", ["missingoff", "missingon", "staleon", "corpus", "missingoccurrence", "missingpayload", "regressed", "diagnostic", "arms", "summary", "source", "drafter"])
-def test_resealed_stale_either_mode_or_incomplete_normal_outputs_refused(repository, monkeypatch, mutation):
-    st, task, archive, data, review, seal, calls = answer_fixture(repository, monkeypatch)
+def test_resealed_stale_either_mode_or_incomplete_normal_outputs_refused(repository, monkeypatch, mutation, campaign):
+    st, task, archive, data, review, seal, calls = answer_fixture(repository, monkeypatch, campaign)
     root = repository[0] / archive / "evidence"
     if mutation in {"missingoff", "missingon"}:
         folder = "semantic" if mutation == "missingoff" else "semantic-on"
@@ -320,8 +326,12 @@ def test_ordinary_empty_delta_promotion_still_refuses_without_application(reposi
         promotion._apply_delta(repository[0], {"changed_paths": []}, "fixture")
 
 
-def independent_fixture(repository, monkeypatch):
+def independent_fixture(repository, monkeypatch, campaign=pins.CAMPAIGN):
     repo, _ = repository
+    policy = reuse.CAMPAIGNS[campaign]
+    slug = policy["slug"]
+    start = dt.datetime.fromisoformat(policy["start_utc"].replace("Z", "+00:00"))
+    stamp = lambda minutes: (start + dt.timedelta(minutes=minutes)).isoformat()
     engine = write(repo, "enginetailor/models/minicpm/engine.py", b"# not a runnable model\n")
     tool = write(repo, "orchestrate/verify.py", b"# CPU receipt producer fixture\n")
     seed = commit(repo)
@@ -337,19 +347,19 @@ def independent_fixture(repository, monkeypatch):
            "ENGINETAILOR_SEMANTIC_BASELINE": seed, "ENGINETAILOR_SEMANTIC_REFERENCE": str(original),
            "ENGINETAILOR_SEMANTIC_SUITE": str(suite)}
     task = {"base_commit": seed, "candidate_commit": seed, "task_material": {"fixture": "pinned"},
-            "verify_env": env, "dispatched_utc": "2026-10-07T04:10:00Z", "verify": {}}
-    st = SimpleNamespace(integration_worktree=str(destination), wall_window=lambda: (
-        dt.datetime(2026,10,7,4,2,9,tzinfo=dt.timezone.utc), dt.datetime(2026,10,7,16,2,9,tzinfo=dt.timezone.utc)))
-    folder = f"campaigns/{pins.CAMPAIGN}/independent-verification/{reuse.SLUG}/cpu-fixture"
+            "verify_env": env, "dispatched_utc": stamp(10), "verify": {}}
+    st = SimpleNamespace(name=campaign, integration_worktree=str(destination),
+                         wall_window=lambda: (start, start + dt.timedelta(hours=12)))
+    folder = f"campaigns/{campaign}/independent-verification/{slug}/cpu-fixture"
     stdout = write(repo, folder + "/stdout.log", "".join("MEASUREMENT_JSON " + json.dumps(r) + "\n" for r in raw_fixture(seed)).encode())
     stderr = write(repo, folder + "/stderr.log", b"")
     binding = reuse.verification_evidence.Capture.bind
     receipt = {"schema_version": 1, "kind": "independent_verification", "status": "complete", "green": True,
-               "source_tools_unchanged": True, "returncode": 0, "selected_gate": reuse.GATE, "slug": reuse.SLUG,
+               "source_tools_unchanged": True, "returncode": 0, "selected_gate": reuse.GATE, "slug": slug,
                "candidate_commit": seed, "base_commit": seed, "controller_commit": seed, "task_material": task["task_material"],
                "accelerator_lock": "~/.cache/enginetailor/metal-measure.lock", "effective_verify_env": env,
-               "argv": ["bash", str(repo/"orchestrate/verify.sh"), reuse.SLUG],
-               "started_utc": "2026-10-07T05:00:00Z", "ended_utc": "2026-10-07T05:01:00Z",
+               "argv": ["bash", str(repo/"orchestrate/verify.sh"), slug],
+               "started_utc": stamp(60), "ended_utc": stamp(61),
                "raw_output": binding([stdout,stderr],stdout.parent)}
     for prefix, paths, root in (("tools", [engine,tool],repo),
                                ("source", [destination/"enginetailor/models/minicpm/engine.py"],destination),
@@ -363,20 +373,20 @@ def independent_fixture(repository, monkeypatch):
     return st, task, seed, receipt, seal
 
 
-def test_complete_committed_independent_raw_receipt_and_retained_seed_worktree(repository,monkeypatch):
-    st,task,seed,receipt,seal = independent_fixture(repository,monkeypatch)
+def test_complete_committed_independent_raw_receipt_and_retained_seed_worktree(repository,monkeypatch,campaign):
+    st,task,seed,receipt,seal = independent_fixture(repository,monkeypatch,campaign)
     assert reuse._independent(repository[0],st,task,seed,pins) == task["verify"]["evidence"]
 
 
 @pytest.mark.parametrize("mutation", ["tools", "sources", "inputs", "controller", "outsidewindow", "predispatch", "wrongenv", "wrongselector", "oldbaseline", "lock", "selectedgate", "returncode", "argv", "localraw"])
-def test_resealed_or_uncommitted_independent_receipt_cannot_omit_binding(repository,monkeypatch,mutation):
-    st,task,seed,receipt,seal = independent_fixture(repository,monkeypatch)
+def test_resealed_or_uncommitted_independent_receipt_cannot_omit_binding(repository,monkeypatch,mutation,campaign):
+    st,task,seed,receipt,seal = independent_fixture(repository,monkeypatch,campaign)
     if mutation in {"tools","sources","inputs"}:
         prefix = "source" if mutation=="sources" else mutation
         receipt[prefix+"_before"] = receipt[prefix+"_after"] = []
     elif mutation == "controller": receipt["controller_commit"] = "b" * 40
-    elif mutation == "outsidewindow": receipt["ended_utc"] = "2026-10-07T16:03:00Z"
-    elif mutation == "predispatch": receipt["started_utc"] = "2026-10-07T04:09:00Z"
+    elif mutation == "outsidewindow": receipt["ended_utc"] = (st.wall_window()[1] + dt.timedelta(minutes=1)).isoformat()
+    elif mutation == "predispatch": receipt["started_utc"] = (st.wall_window()[0] + dt.timedelta(minutes=9)).isoformat()
     elif mutation == "wrongenv": receipt["effective_verify_env"] = {}
     elif mutation == "wrongselector": receipt["effective_verify_env"]["ENGINETAILOR_SEMANTIC_CANDIDATE_VARIANT"] = "dspark-on"
     elif mutation == "oldbaseline": receipt["effective_verify_env"]["ENGINETAILOR_SEMANTIC_BASELINE"] = "b" * 40
@@ -392,14 +402,16 @@ def test_resealed_or_uncommitted_independent_receipt_cannot_omit_binding(reposit
         reuse._independent(repository[0],st,task,seed,pins)
 
 
-def binding_fixture(repository,monkeypatch):
+def binding_fixture(repository,monkeypatch,campaign=pins.CAMPAIGN):
     """Compose real committed archive/spec/review checks; device leaves are stubs.
 
     The leaves have separate raw/census/320-output tests above and unchanged
     semantic parser tests. This is not a live final qualification fixture.
     """
     repo,seed = repository
-    st0,task,contract,archive = archive_fixture(repository)
+    policy = reuse.CAMPAIGNS[campaign]
+    slug = policy["slug"]
+    st0,task,contract,archive = archive_fixture(repository,campaign)
     copied = []
     for source in [pins.REFERENCE_PATH,pins.REFERENCE_PATH.with_suffix(".receipt.json"),pins.SUITE_PATH,*pins.ORIGINAL_PATH.iterdir()]:
         if source.is_file(): copied.append(write(repo,source.relative_to(REPO).as_posix(),source.read_bytes()))
@@ -408,18 +420,29 @@ def binding_fixture(repository,monkeypatch):
     monkeypatch.setattr(pins,"SUITE_PATH",repo/pins.SUITE_PATH.relative_to(REPO))
     monkeypatch.setattr(pins,"ORIGINAL_SOURCE_COMMIT",seed)
     monkeypatch.setattr(pins,"require_frozen",lambda:None)
-    st = SimpleNamespace(name=pins.CAMPAIGN,substrate_kind="existing_target",status="stopped_incomplete",
+    st = SimpleNamespace(name=campaign,substrate_kind="existing_target",status="stopped_incomplete",
         target_identity={"id":"minicpm5-2b-m4-bf16-agent-v1","model":"M","hardware":"H","workload":"W"},
         target_branch="target/minicpm5-2b-m4-bf16-agent-v1",substrate_commit=seed,tasks=st0.tasks,
-        running_tasks=lambda:[],promotion={},created_utc="2026-10-07T04:02:09Z",
-        wall_window=lambda:(dt.datetime(2026,10,7,4,2,9,tzinfo=dt.timezone.utc),dt.datetime(2026,10,7,16,2,9,tzinfo=dt.timezone.utc)),
-        original_window={"source_search_cutoff_utc":"2026-10-07T14:02:09Z"})
+        running_tasks=lambda:[],promotion={},created_utc=policy["created_utc"],
+        wall_window=lambda:tuple(dt.datetime.fromisoformat(policy[k].replace("Z", "+00:00")) for k in ("start_utc", "deadline_utc")),
+        original_window={"source_search_cutoff_utc":policy["source_search_cutoff_utc"]})
+    if "window_path" in policy:
+        window_raw = (REPO/policy["window_path"]).read_bytes()
+        window = json.loads(window_raw)
+        write(repo,policy["window_path"],window_raw)
+        write(repo,window["authorization_path"],(REPO/window["authorization_path"]).read_bytes())
+        st.budget = {"max_wall_hours":12.0}
+        st.continuations = []
+        st.objective_path = window["authorization_path"]
+        st.original_window = {"stage":"original", "review_commit":commit(repo),
+            "spec_path":policy["window_path"], "spec_sha256":policy["window_sha256"],
+            **{k:window[k] for k in ("start_utc","deadline_utc","source_search_cutoff_utc","authorization_path","authorization_sha256")}}
     monkeypatch.setattr(promotion,"_integration_head",lambda *_:seed)
     mode,blob = target_publish._tree_blob(repo,seed,"engine.py")
     def closure(*args):
         return {"engine.py":{"origin":seed,"mode":mode,"blob":blob}}, {"orchestrate/tool.py":{"origin":args[3],"mode":mode,"blob":blob}}
     monkeypatch.setattr(reuse,"_closure",closure)
-    receipt = {"path":"campaigns/"+pins.CAMPAIGN+"/verification/receipt.json","sha256":"c"*64,"green":True}
+    receipt = {"path":"campaigns/"+campaign+"/verification/receipt.json","sha256":"c"*64,"green":True}
     answer_proof = {"path":archive+"/evidence/final-source-qualification.json","sha256":"d"*64}
     monkeypatch.setattr(reuse,"_independent",lambda *_:copy.deepcopy(receipt))
     monkeypatch.setattr(reuse,"_answers",lambda *_:copy.deepcopy(answer_proof))
@@ -427,24 +450,25 @@ def binding_fixture(repository,monkeypatch):
     spec["source_commit"] = seed
     spec["experiment_binding"].update(accepted_source_commit=seed,final_qualification_source_commit=seed,
         final_qualification_receipt_sha256=receipt["sha256"])
-    path = "campaigns/"+pins.CAMPAIGN+"/delivery-review/READY.json"
+    path = "campaigns/"+campaign+"/delivery-review/READY.json"
     p=write(repo,path,spec)
-    review = {"schema":"enginetailor.existing_source_review.v1","campaign":pins.CAMPAIGN,"source_commit":seed,
-        "qualification_task":reuse.SLUG,"spec_sha256":sha256_file(p),"independent_verification":receipt,"full_answer_proof":answer_proof,
+    review = {"schema":"enginetailor.existing_source_review.v1","campaign":campaign,"source_commit":seed,
+        "qualification_task":slug,"spec_sha256":sha256_file(p),"independent_verification":receipt,"full_answer_proof":answer_proof,
         "seed_closure":{"engine.py":{"mode":mode,"blob":blob}},"delivery_tools":{"orchestrate/tool.py":{"mode":mode,"blob":blob}},
         "reviewer":"Independent CPU Fixture","reason":"Exercise orchestration binding only, no hardware claim.","verdict":"PASS"}
-    evidence="campaigns/"+pins.CAMPAIGN+"/delivery-review/REVIEW.json"
+    evidence="campaigns/"+campaign+"/delivery-review/REVIEW.json"
     write(repo,evidence,review)
     reviewed=commit(repo)
     args={"repo":repo,"spec_path":path,"reviewed_main_commit":reviewed,"evidence_path":evidence}
     return st,spec,review,args
 
 
-def test_honest_reuse_proof_and_post_bind_revalidation(repository,monkeypatch):
-    st,spec,review,args=binding_fixture(repository,monkeypatch)
-    proof=reuse.validate(st,reuse.SLUG,**args)
+def test_honest_reuse_proof_and_post_bind_revalidation(repository,monkeypatch,campaign):
+    st,spec,review,args=binding_fixture(repository,monkeypatch,campaign)
+    slug = reuse.CAMPAIGNS[campaign]["slug"]
+    proof=reuse.validate(st,slug,**args)
     st.promotion={"status":reuse.STATUS,"source_applied":False,"changed_paths":[],"source_commit":proof["source_commit"],
-        "qualification_task":reuse.SLUG,"reuse_proof":proof}
+        "qualification_task":slug,"reuse_proof":proof}
     assert reuse.revalidate(st,repo=args["repo"])==proof
     assert "main_commit" not in st.promotion and proof["changed_paths"]==[]
     public={**spec,"model":"M","hardware":"H","workload":"W","history_mode":"orphan_root",
@@ -457,15 +481,16 @@ def test_honest_reuse_proof_and_post_bind_revalidation(repository,monkeypatch):
 
 
 @pytest.mark.parametrize("mutation",["running","oldcampaign","active","unarchived","wrongreview","wrongreceipt","wrongsource","staleproof","fakepromotion"])
-def test_admission_and_repeat_boundaries_refuse_forged_stale_or_live_state(repository,monkeypatch,mutation):
-    st,spec,review,args=binding_fixture(repository,monkeypatch)
-    proof=reuse.validate(st,reuse.SLUG,**args)
+def test_admission_and_repeat_boundaries_refuse_forged_stale_or_live_state(repository,monkeypatch,mutation,campaign):
+    st,spec,review,args=binding_fixture(repository,monkeypatch,campaign)
+    slug = reuse.CAMPAIGNS[campaign]["slug"]
+    proof=reuse.validate(st,slug,**args)
     st.promotion={"status":reuse.STATUS,"source_applied":False,"changed_paths":[],"source_commit":proof["source_commit"],
-        "qualification_task":reuse.SLUG,"reuse_proof":proof}
+        "qualification_task":slug,"reuse_proof":proof}
     if mutation=="running":st.status="running"
     elif mutation=="oldcampaign":st.name="minicpm5-m4-dspark-24h"
     elif mutation=="active":st.running_tasks=lambda:["active"]
-    elif mutation=="unarchived":st.tasks[reuse.SLUG]["merge"]["archived"]=False
+    elif mutation=="unarchived":st.tasks[slug]["merge"]["archived"]=False
     elif mutation=="wrongreview":
         review["delivery_tools"]={}
         write(args["repo"],args["evidence_path"],review)
@@ -479,3 +504,113 @@ def test_admission_and_repeat_boundaries_refuse_forged_stale_or_live_state(repos
     else:st.promotion.update(status="promoted",main_commit=proof["source_commit"])
     with pytest.raises((ValueError,RuntimeError)):
         reuse.revalidate(st,repo=args["repo"])
+
+
+def other_campaign(campaign):
+    return next(name for name in reuse.CAMPAIGNS if name != campaign)
+
+
+@pytest.mark.parametrize("mutation", ["snapshot", "benchmark", "slug"])
+def test_other_reviewed_campaign_cannot_supply_final_archive(repository, campaign, mutation):
+    repo, seed = repository
+    st, task, contract, archive = archive_fixture(repository, campaign)
+    slug = reuse.CAMPAIGNS[campaign]["slug"]
+    other = other_campaign(campaign)
+    other_slug = reuse.CAMPAIGNS[other]["slug"]
+    if mutation == "snapshot":
+        for key in ("task_snapshot", "contract_snapshot"):
+            path = Path(task["task_material"][key])
+            crossed = Path(str(path).replace("/" + campaign + "/", "/" + other + "/"))
+            write(repo, crossed.relative_to(repo).as_posix(), path.read_bytes())
+            task["task_material"][key] = str(crossed)
+    elif mutation == "benchmark":
+        contract["benchmark"]["argv"] = reuse._benchmark(other_slug)
+        path = write(repo, archive + "/.task-contract.json", contract)
+        material = task["task_material"]
+        material["contract_sha256"] = sha256_file(path)
+        folder = f"campaigns/{campaign}/dispatch-snapshots/{slug}-{material['task_sha256'][:12]}-{material['contract_sha256'][:12]}"
+        for name, key, raw in (("TASK.md", "task_snapshot", (repo/archive/"TASK.md").read_bytes()),
+                               ("task-contract.json", "contract_snapshot", path.read_bytes())):
+            material[key] = str(write(repo, folder + "/" + name, raw))
+    else:
+        # Even a complete, valid archive from the other allowed lane is not
+        # this campaign's final task.
+        foreign, _, _, _ = archive_fixture(repository, other)
+        st.tasks.update(foreign.tasks)
+        slug = other_slug
+    commit(repo)
+    with pytest.raises(ValueError, match="snapshot|final own-corpus"):
+        reuse._task_archive(repo, st, slug, seed)
+
+
+@pytest.mark.parametrize("mutation", ["path", "slug", "argv"])
+def test_other_reviewed_campaign_cannot_supply_independent_receipt(repository, monkeypatch, campaign, mutation):
+    st, task, seed, receipt, seal = independent_fixture(repository, monkeypatch, campaign)
+    other = other_campaign(campaign)
+    other_slug = reuse.CAMPAIGNS[other]["slug"]
+    if mutation == "path":
+        task["verify"]["evidence"]["path"] = task["verify"]["evidence"]["path"].replace(campaign, other)
+    else:
+        if mutation == "slug": receipt["slug"] = other_slug
+        else: receipt["argv"][-1] = other_slug
+        seal()
+    with pytest.raises(ValueError):
+        reuse._independent(repository[0], st, task, seed, pins)
+
+
+@pytest.mark.parametrize("field", ["spec_path", "evidence_path"])
+def test_other_reviewed_campaign_cannot_supply_delivery_review(repository, monkeypatch, campaign, field):
+    st, spec, review, args = binding_fixture(repository, monkeypatch, campaign)
+    args[field] = args[field].replace(campaign, other_campaign(campaign))
+    with pytest.raises(ValueError, match="this campaign delivery-review"):
+        reuse.validate(st, reuse.CAMPAIGNS[campaign]["slug"], **args)
+
+
+@pytest.mark.parametrize("field", ["created_utc", "start_utc", "source_search_cutoff_utc", "deadline_utc"])
+def test_reviewed_campaign_clocks_cannot_change(repository, monkeypatch, campaign, field):
+    st, spec, review, args = binding_fixture(repository, monkeypatch, campaign)
+    if field == "created_utc": st.created_utc = "2026-10-09T00:00:00Z"
+    elif field == "source_search_cutoff_utc": st.original_window[field] = "2026-10-09T00:00:00Z"
+    else:
+        start, end = st.wall_window()
+        st.wall_window = lambda: (start + dt.timedelta(seconds=field == "start_utc"),
+                                  end + dt.timedelta(seconds=field == "deadline_utc"))
+    with pytest.raises(ValueError, match="original created_utc/cutoff/hard deadline"):
+        reuse.validate(st, reuse.CAMPAIGNS[campaign]["slug"], **args)
+
+
+@pytest.mark.parametrize("mutation", ["missing", "uncommitted", "symlink", "spec_path", "spec_sha256",
+    "review_commit", "authorization_path", "authorization_sha256", "stage", "budget", "continuation"])
+def test_astra_window_requires_original_committed_authority(repository, monkeypatch, mutation):
+    campaign = "minicpm5-m4-astra-12h-20261008"
+    st, spec, review, args = binding_fixture(repository, monkeypatch, campaign)
+    policy = reuse.CAMPAIGNS[campaign]
+    path = args["repo"] / policy["window_path"]
+    if mutation == "missing": path.unlink()
+    elif mutation == "uncommitted": path.write_text("{}\n")
+    elif mutation == "symlink":
+        retained = path.with_name("retained-window.json")
+        path.rename(retained)
+        path.symlink_to(retained)
+    elif mutation == "spec_path": st.original_window[mutation] = policy["window_path"].replace(campaign, pins.CAMPAIGN)
+    elif mutation == "spec_sha256": st.original_window[mutation] = "b" * 64
+    elif mutation == "review_commit": st.original_window[mutation] = repository[1]
+    elif mutation == "authorization_path": st.original_window[mutation] = "unreviewed.md"
+    elif mutation == "authorization_sha256": st.original_window[mutation] = "b" * 64
+    elif mutation == "stage": st.original_window[mutation] = "continuation"
+    elif mutation == "budget": st.budget["max_wall_hours"] = 13
+    else: st.continuations = [{"unreviewed": True}]
+    with pytest.raises((ValueError, FileNotFoundError)):
+        reuse.validate(st, policy["slug"], **args)
+
+
+def test_astra_final_qualification_keeps_frozen_experiment_identity(repository, monkeypatch):
+    campaign = "minicpm5-m4-astra-12h-20261008"
+    st, spec, review, args = binding_fixture(repository, monkeypatch, campaign)
+    proof = reuse.validate(st, reuse.CAMPAIGNS[campaign]["slug"], **args)
+    assert proof["campaign"] == campaign
+    assert spec["experiment_binding"]["campaign"] == pins.CAMPAIGN
+    assert spec["experiment_binding"]["original_sha256"] == pins.ORIGINAL_SHA256
+    assert spec["experiment_binding"]["reference_sha256"] == pins.REFERENCE_SHA256
+    assert st.created_utc == "2026-10-08T00:51:09Z"
+    assert proof["owner_window"]["start_utc"] == "2026-10-08T00:51:03Z"
