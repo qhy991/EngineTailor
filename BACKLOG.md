@@ -1,5 +1,14 @@
 # EngineTailor measured backlog
 
+2026-10-08T07:08Z — **minicpm-astra-msl-query-qualification — TESTED_STOP**,
+superseding its earlier ELIGIBLE row. Complete worker40 ratio1.001584014,
+upper95%1.004486708 and independent40 ratio0.9982930633, upper1.0039655503
+both miss prospective stability. Archive5139070c, receipt6534bb3a; no source
+admitted, df22 retained. Reopen requires changed source or newly measured
+complete-consumer evidence under a new registered task, never an unchanged redraw.
+Broad graph, host, sibling-projection and state directions remain incomplete.
+
+
 2026-10-08T05:37Z — **minicpm-astra-final-source-qualification — ELIGIBLE**
 for the mandatory final exact-tip read-only qualification, OPEN
 minicpm5-m4-agent-v1/path_bringup/floor1.8. Registered behind the active MSL

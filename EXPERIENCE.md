@@ -1,5 +1,16 @@
 # EngineTailor experience ledger
 
+2026-10-08 — minicpm-astra-msl-query-qualification TESTED_STOP: exact query
+RMSNorm128/native-order RoPE MSL restored as ee7c2575 on df22, manual DSpark ON.
+Worker40 1100.502321→1102.245532ms, ratio1.001584014/upper95%1.004486708;
+independent40 ratio0.9982930633/upper1.0039655503. Both stable-gain rules fail;
+no pooling/redraw/source admission. Numerical430/433 (EN262/262,ZH168/171),
+worker corrupt0/433/22edges and complete32+1280 meanings pass; inherited factual
+errors retained. Primitive gain did not establish E2E gain or a causal ceiling.
+Archive5139070c; independent receipt6534bb3a and manager reviewb86391bc.
+No new isolated transferable mechanism; unchanged candidate cannot be retried.
+
+
 2026-10-07 — qwen-astra-baseline-profile: same-source worker40 A/A PASS229.011663→230.001730ms, independent40 FAIL231.089613→229.973732ms (ratio0.995171218, interval[0.991475344,0.998880868] excludes1). All3840 primary outputs bind reviewed semantic16; numerical220/222 both draws and80 server exits0. Calibration false positive retained; no gain/merge/redraw. Archive6a22d29b; campaign CALIBRATION-FAILURE-REPLAN.md. Complete-head compiler diagnostic6/10 positive remains inconclusive, not a source win.
 
 
