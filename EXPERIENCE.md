@@ -243,3 +243,5 @@ transferable lowering recipe or proof that generic fusion/host/state cannot help
 - 2026-10-08T12:19:21Z campaign-merge **minicpm-astra-drafter-ffn-graph** [STOP] gate=n/a — Complete 20-arm pre-edit screen missed its fixed confidence bound; runtime unchanged, one authorized empty bookkeeping commit, no source admission.
 
 - 2026-10-08T12:57:27Z campaign-merge **minicpm-astra-target-eval-roots** [STOP] gate=n/a — Incomplete pre-edit screen STOP at the fixed cutoff; all retained completed calls match full content/state, no source change or performance admission, one empty
+
+- 2026-10-08T15:07:20Z campaign-merge **minicpm-astra-target-eval-roots-prepared** [STOP] gate=n/a — Complete fresh screen preserved all state but did not nominate the root change; unchanged runtime retained with one empty bookkeeping commit.
