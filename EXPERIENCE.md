@@ -102,3 +102,5 @@ Consult [recipes](recipes/INDEX.md) before proposing a repeated mechanism.
 - 2026-10-08T10:08:19Z campaign-merge **asr-m2-10h-msl-attention-tg256-r2** [FAIL] gate=n/a — Manager-recovered timeout FAIL; preserve committed TG256 source and all artifacts without source adoption or independent quality claim.
 
 - 2026-10-08T10:58:12Z campaign-merge **asr-m2-10h-shared-weights-source-pair** [FAIL] gate=n/a — Manager-recovered timeout FAIL with29of40arms retained;metadata/precheck evidence improved but no complete comparison,calibration or gain admission.
+
+- 2026-10-08T11:38:14Z campaign-merge **asr-m2-10h-final-qualification** [STOP] gate=PASS equal_language_geomean_fixed_trajectory_request_latency_ms 3734.3626819427177->3734.3626819427177 — Stock exact-source quality PASS; STOP archive-only with unpaired timing and explicit schedule noncompliance.
