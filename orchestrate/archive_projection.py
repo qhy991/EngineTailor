@@ -118,6 +118,21 @@ def diagnostic_json_payload(source: Path, kind: str, head: str, producer_hash: s
             if (not isinstance(arrays, dict) or not arrays
                     or not all(isinstance(v, dict) and set(v) == descriptor_fields for v in arrays.values())):
                 raise ProjectionError("only typed tensor array descriptors may leave compact JSON")
+            for descriptor in arrays.values():
+                shape = descriptor["shape"]
+                dtype = descriptor["dtype"]
+                known_dtypes = {"bool", "bool_", "uint8", "uint16", "uint32", "uint64",
+                                "int8", "int16", "int32", "int64", "float16", "float32",
+                                "float64", "bfloat16", "complex64", "complex128"}
+                if (not isinstance(shape, list) or len(shape) > 64
+                        or not all(type(dimension) is int and dimension >= 0 for dimension in shape)
+                        or not isinstance(dtype, str) or len(dtype) > 64
+                        or dtype.removeprefix("mlx.core.") not in known_dtypes
+                        or not isinstance(descriptor["full_value_fp32_sha256"], str)
+                        or not re.fullmatch(r"[0-9a-f]{64}", descriptor["full_value_fp32_sha256"])
+                        or type(descriptor["nonfinite_count"]) is not int or descriptor["nonfinite_count"] < 0
+                        or type(descriptor["host_owns_data"]) is not bool):
+                    raise ProjectionError("tensor array descriptor values must have bounded strict types")
             del row["arrays"]
     return payload
 
