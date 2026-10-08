@@ -88,3 +88,5 @@ Consult [recipes](recipes/INDEX.md) before proposing a repeated mechanism.
 - 2026-10-08T06:09:46Z campaign-merge **asr-m2-10h-text-prefill-compile** [STOP] gate=PASS — Correct complete prefill graph with full explicit KV, six shape traces, unchanged MSL and M1 decoding; mixed local timings, mandatory STOP archive-only default-
 
 - 2026-10-08T07:13:58Z campaign-merge **asr-m2-10h-msl-qk-norm-rope** [STOP] gate=PASS — Authored TG32 native-order QK RMSNorm/RoPE executes in full decode with exact local state and unchanged quality; archive-only STOP with no gain admission.
+
+- 2026-10-08T08:08:38Z campaign-merge **asr-m2-10h-shared-weights-aa** [FAIL] gate=n/a — Unstarted control worker; zero samples and unchanged stock; manager failure archive only.
