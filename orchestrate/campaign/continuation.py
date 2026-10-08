@@ -59,6 +59,175 @@ def _parse(value: str) -> dt.datetime:
     return dt.datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
 
 
+# One reviewed controller incident, not a general target-identity migration.
+_WORKLOAD_CAMPAIGN = "minicpm5-m4-astra-12h-20261008"
+_WORKLOAD_SLUG = "minicpm-astra-os2701-calibration"
+_WORKLOAD_SEED = "df22b0b8cf10bd820643a0b5325a33b53b99b32b"
+_WORKLOAD_OLD = ("agent-v1-b1-ctx4096-o256; BF16; batch=1; sixteen bilingual real requests; "
+                 "four equal-weight categories; native checkpoint")
+_WORKLOAD_SUFFIX = "chat template; greedy non-thinking; fresh KV per request; frozen-original teacher trajectories"
+_WORKLOAD_TARGET = {"id": "minicpm5-2b-m4-bf16-agent-v1",
+    "model": "openbmb/MiniCPM5-2B revision f97400052a43d642bbc6e9975e2397e3ae6a6b52",
+    "hardware": "Apple M4 GPU, 16 GiB unified memory, macOS arm64", "workload": _WORKLOAD_OLD}
+_WORKLOAD_TASK_SHA = "10dc9ea826485aec2ef90a976279d23545ad4b6edcffb8df843c6304470e66dd"
+_WORKLOAD_CONTRACT_SHA = "51aafae4700baa8ec0cb73a20e312de3afda89ffe0c3f1dac32f7f4971134c94"
+_WORKLOAD_ROOT = "campaigns/" + _WORKLOAD_CAMPAIGN
+_WORKLOAD_NEXT = _WORKLOAD_ROOT + "/tasks/" + _WORKLOAD_SLUG + "-v2.md"
+_WORKLOAD_NEXT_SHA = "eee9c8da418506158647133494beec22121e1e9ecd2ab445f6ef924cc7d4d135"
+_WORKLOAD_PROOF = {
+    _WORKLOAD_ROOT + "/OBJECTIVE.md": "10b47156d6b1a0ba51b2df3699e12ca219382d7e49c3bfa81cdf3fa8457a1082",
+    _WORKLOAD_ROOT + "/preparation/CONTRACT-DEFECT-OUTCOME-BLIND-DECISION.json":
+        "6321ee6564731a3eeaa15ddcc09a304fba682d71b1e89ae656b2db3cab99c2e3",
+    _WORKLOAD_ROOT + "/preparation/CONTRACT-DEFECT-MANAGER-ADDENDUM.json":
+        "591e1b896e7279fd9d23c9f2532ed78be1ae1b47316872db8526676c7ed49aa7",
+    _WORKLOAD_ROOT + "/preparation/calibration-v2-independent-review/INDEPENDENT-REVIEW.json":
+        "0816dba49a09acac3de50fe60df06406ba54a0bd5ac70be7a983932ee05f9340",
+    "campaigns/minicpm5-m4-performance-12h-20261007/original-output/original.json":
+        "118c1d5ea8abe079d31c3704b14bae22d34a6c563b257fb0ea45a2ade4640cc3",
+    "campaigns/minicpm5-m4-performance-12h-20261007/reference/oracle.json":
+        "0af8bbe9316a9b72df0d69a1ddc830bc355c8dca8947b03a857efa598d29090c",
+}
+
+
+def recover_initial_workload(name, evidence_path, sha256, *, repo, dry_run=False, now=None):
+    """Repair only the first folded-field binding; never reinterpret its result.
+
+    The original TASK, compiled contract, snapshots, archive, clocks and source
+    stay byte-for-byte intact. Ordinary bind_task_target still rejects drift.
+    """
+    from . import collect, existing_source
+    from orchestrate.task_contract import compile_task_contract
+
+    with state.campaign_lock(name):
+        st = state.load(name)
+        if (name != _WORKLOAD_CAMPAIGN or st.name != name or st.lifecycle_policy_version != 1
+                or st.substrate_kind != "existing_target" or st.status != "running"
+                or st.target_identity != _WORKLOAD_TARGET or st.promotion or st.continuations
+                or st.current_phase() != "correctness_baseline" or st.phase_index != 0
+                or st.floor_progress or set(st.tasks) != {_WORKLOAD_SLUG}
+                or st.running_tasks() or st.counters.get("dispatched") != 1
+                or st.counters.get("wins") != 0 or st.counters.get("enables") != 0):
+            raise ContinuationError("recovery requires this incident's quiescent first binding, without admission")
+        lifecycle.validate_state(st, repo=repo)
+        existing_source._owner_window(repo, st, existing_source.CAMPAIGNS[name])
+        current = now or dt.datetime.now(dt.timezone.utc)
+        if not st.wall_window()[0] <= current < _parse(st.original_window["source_search_cutoff_utc"]):
+            raise ContinuationError("workload recovery cannot extend the original source window")
+        if (st.substrate_ref != _WORKLOAD_SEED or st.substrate_commit != _WORKLOAD_SEED
+                or st.integration_head != _WORKLOAD_SEED
+                or st.integration_branch != "campaign/" + name
+                or lifecycle.resolve_commit(repo, st.integration_branch) != _WORKLOAD_SEED):
+            raise ContinuationError("workload recovery requires the unchanged exact seed")
+        integration = Path(st.integration_worktree)
+        if (not integration.is_absolute() or integration.resolve(strict=True) != integration
+                or _git(integration, "rev-parse", "HEAD").decode().strip() != _WORKLOAD_SEED
+                or _git(integration, "branch", "--show-current").decode().strip() != st.integration_branch
+                or _git(integration, "status", "--porcelain").strip()):
+            raise ContinuationError("workload recovery requires a clean exact integration checkout")
+
+        expected_review = {"schema_version": 1, "kind": "astra_initial_workload_recovery",
+            "campaign": name, "target_identity_before": _WORKLOAD_TARGET,
+            "seed_commit": _WORKLOAD_SEED, "first_task": _WORKLOAD_SLUG,
+            "first_task_sha256": _WORKLOAD_TASK_SHA, "first_contract_sha256": _WORKLOAD_CONTRACT_SHA,
+            "corrected_task_path": _WORKLOAD_NEXT, "corrected_task_sha256": _WORKLOAD_NEXT_SHA,
+            "corrected_workload": _WORKLOAD_OLD + " " + _WORKLOAD_SUFFIX,
+            "disposition": "identity_repair_only_no_retrospective_acceptance", "verdict": "PASS"}
+        if (evidence_path != _WORKLOAD_ROOT + "/preparation/WORKLOAD-BINDING-RECOVERY-REVIEW.json"
+                or not isinstance(sha256, str) or len(sha256) != 64):
+            raise ContinuationError("require the incident's exact committed recovery review and digest")
+        review_raw = existing_source.committed(repo, evidence_path, sha256)
+        review = json.loads(review_raw)
+        if (set(review) != set(expected_review) | {"reviewer", "reason"}
+                or any(review.get(k) != v for k, v in expected_review.items())
+                or any(not isinstance(review.get(k), str) or not review[k].strip() for k in ("reviewer", "reason"))):
+            raise ContinuationError("recovery review does not bind the exact incident and prospective task")
+        bindings = {evidence_path: sha256}
+        for path, digest in _WORKLOAD_PROOF.items():
+            existing_source.committed(repo, path, digest)
+            bindings[path] = digest
+        task = st.tasks[_WORKLOAD_SLUG]
+        if (task.get("status") != "archived" or task.get("base_commit") != _WORKLOAD_SEED
+                or task.get("candidate_commit") != _WORKLOAD_SEED
+                or task.get("change_class") != "measurement" or task.get("integration_policy") != "archive_only"
+                or task.get("source_change_paths") != [] or (task.get("merge") or {}).get("archived") is not True
+                or task["merge"].get("action") != "archive"
+                or (task.get("result") or {}).get("verdict") not in {"STOP", "FAIL"}):
+            raise ContinuationError("first task must be terminal, archived and source-free")
+        material = task.get("task_material") or {}
+        archive = "runs/" + _WORKLOAD_SLUG
+        snapshot = (_WORKLOAD_ROOT + "/dispatch-snapshots/" + _WORKLOAD_SLUG + "-"
+                    + _WORKLOAD_TASK_SHA[:12] + "-" + _WORKLOAD_CONTRACT_SHA[:12])
+        retained = {}
+        for filename, key, snapshot_name, digest in (
+                ("TASK.md", "task", "TASK.md", _WORKLOAD_TASK_SHA),
+                (".task-contract.json", "contract", "task-contract.json", _WORKLOAD_CONTRACT_SHA)):
+            path = archive + "/" + filename
+            raw = existing_source.committed(repo, path, digest)
+            location = repo / snapshot / snapshot_name
+            if (material.get(key + "_sha256") != digest or material.get(key + "_snapshot") != str(location)
+                    or location.resolve(strict=True) != location or not location.is_file()
+                    or location.read_bytes() != raw):
+                raise ContinuationError("immutable first dispatch snapshot differs from its committed archive")
+            bindings[path] = digest
+            retained[key] = raw
+        front = collect.parse_front_matter(retained["task"].decode())
+        contract = json.loads(retained["contract"])
+        folded = "workload: " + _WORKLOAD_OLD + "\n  " + _WORKLOAD_SUFFIX + "\n"
+        if (folded not in retained["task"].decode().split("---", 2)[1]
+                or front.get("workload") != _WORKLOAD_OLD
+                or contract.get("target") != {k: v for k, v in _WORKLOAD_TARGET.items() if k != "id"} | {"accelerator_count": 1}
+                or contract.get("source_sha256") != _WORKLOAD_TASK_SHA
+                or contract.get("lifecycle", {}).get("target_id") != _WORKLOAD_TARGET["id"]):
+            raise ContinuationError("original folded TASK does not prove precisely this truncation")
+        for filename in ("RESULT.md", "META.md", "diff.patch", "uncommitted.patch"):
+            path = archive + "/" + filename
+            retained[filename] = existing_source.committed(repo, path)
+            bindings[path] = _digest(retained[filename])
+        result = collect.parse_front_matter(retained["RESULT.md"].decode())
+        meta = retained["META.md"].decode().splitlines()
+        if (result.get("slug") != _WORKLOAD_SLUG or result.get("verdict") != task["result"]["verdict"]
+                or result.get("win_bar_met") != "false" or result.get("default_on") != "false"
+                or result.get("strategic_merge") != "false" or retained["diff.patch"] or retained["uncommitted.patch"]
+                or any(f"- {key}:" not in "\n".join(meta) or
+                       [line.split(":", 1)[1].strip() for line in meta if line.startswith(f"- {key}:")] != [_WORKLOAD_SEED]
+                       for key in ("base", "head"))):
+            raise ContinuationError("archive cannot retroactively admit source, a win or default ON")
+        prospective = existing_source.committed(repo, _WORKLOAD_NEXT, _WORKLOAD_NEXT_SHA)
+        bindings[_WORKLOAD_NEXT] = _WORKLOAD_NEXT_SHA
+        next_front = collect.parse_front_matter(prospective.decode())
+        compiled = compile_task_contract(repo / _WORKLOAD_NEXT, strict=True, repo_root=repo)
+        full = expected_review["corrected_workload"]
+        if (next_front.get("workload") != full or compiled["target"]["workload"] != full
+                or compiled["lifecycle"]["target_id"] != _WORKLOAD_TARGET["id"]
+                or any(compiled["target"].get(k) != _WORKLOAD_TARGET[k] for k in ("model", "hardware"))):
+            raise ContinuationError("prospective task does not preserve the intended exact target")
+
+        before = st.to_dict()
+        after = copy.deepcopy(before)
+        after["target_identity"]["workload"] = full
+        root = state.campaign_dir(name) / "workload-binding-recovery"
+        if root.exists() or root.is_symlink():
+            raise ContinuationError("immutable workload recovery receipt already exists")
+        record = {"schema_version": 1, "campaign": name, "utc": state.utcnow(),
+            "reviewed_main_commit": _git(repo, "rev-parse", "main").decode().strip(),
+            "evidence_bindings": bindings, "before_state_sha256": _digest(_json_bytes(before)),
+            "after_state_sha256": _digest(_json_bytes(after)), "changed_field": "target_identity.workload",
+            "old_workload": _WORKLOAD_OLD, "corrected_workload": full,
+            "disposition": expected_review["disposition"], "dry_run": dry_run}
+        event = events.make_event(type="workload_binding_recovered", slug=_WORKLOAD_SLUG,
+            summary="Repaired initial folded workload identity only; archived invalid task and all clocks/source remain unchanged.",
+            artifacts=[evidence_path, (root / "receipt.json").relative_to(repo).as_posix()])
+        if not dry_run:
+            root.mkdir()
+            for filename, payload in (("before-state.json", before), ("after-state.json", after), ("receipt.json", record)):
+                with (root / filename).open("xb") as handle:
+                    handle.write(_json_bytes(payload))
+            st.target_identity = after["target_identity"]
+            state.save(st)
+            events.append(name, event)
+        return record
+
+
 _ORIGINAL_WINDOW_FIELDS = {"schema_version", "campaign", "created_utc", "max_wall_hours",
     "authorization_path", "authorization_sha256", "start_utc", "deadline_utc", "source_search_cutoff_utc"}
 

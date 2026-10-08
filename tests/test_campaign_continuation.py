@@ -14,6 +14,274 @@ from orchestrate.campaign import search_finalize
 from orchestrate.campaign import collect
 
 
+@pytest.fixture
+def workload_incident(tmp_path, monkeypatch):
+    """Real Git/archive/window/compile boundaries; no model or production state."""
+    from orchestrate.campaign import existing_source
+    from orchestrate.task_contract import compile_task_contract
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    git(repo, "init", "-q", "-b", "main")
+    git(repo, "config", "user.email", "tests@example.invalid")
+    git(repo, "config", "user.name", "Tests")
+    (repo / ".gitignore").write_text("campaign_state.json\ndirection_manifest.json\n.*lock\nevents/\nevents.jsonl\nworkload-binding-recovery/\n")
+    seed = commit(repo, "unchanged runtime seed")
+    monkeypatch.setattr(c, "_WORKLOAD_SEED", seed)
+    name, slug = c._WORKLOAD_CAMPAIGN, c._WORKLOAD_SLUG
+    root = repo / c._WORKLOAD_ROOT
+    root.mkdir(parents=True)
+    owner = root / "OBJECTIVE.md"
+    owner.write_text("Owner fixed workload and original clock.\n")
+    proofs = {owner.relative_to(repo).as_posix(): c._digest(owner.read_bytes())}
+    monkeypatch.setattr(c, "_WORKLOAD_PROOF", proofs)
+    st = state.CampaignState(name, created_utc="2026-10-08T00:51:09Z", status="running")
+    st.lifecycle_policy_version = 1
+    st.target_identity = dict(c._WORKLOAD_TARGET)
+    st.substrate_kind = "existing_target"
+    st.substrate_ref = st.substrate_commit = st.integration_head = seed
+    st.integration_branch = "campaign/" + name
+    st.integration_worktree = str(tmp_path / "integration")
+    st.target_branch = "target/" + c._WORKLOAD_TARGET["id"]
+    st.cleanup_policy = "safe"
+    st.objective_path = owner.relative_to(repo).as_posix()
+    st.budget["max_wall_hours"] = 12
+    st.counters.update(dispatched=1, wins=0, enables=0, stops=1, consecutive_stops=1)
+    window = {"schema_version": 1, "campaign": name, "created_utc": st.created_utc,
+        "max_wall_hours": 12, "authorization_path": st.objective_path,
+        "authorization_sha256": proofs[st.objective_path], "start_utc": "2026-10-08T00:51:03Z",
+        "deadline_utc": "2026-10-08T12:51:03Z", "source_search_cutoff_utc": "2026-10-08T10:51:03Z"}
+    window_path = root / "OWNER-WINDOW.json"
+    window_path.write_bytes(c._json_bytes(window))
+    policy = dict(existing_source.CAMPAIGNS[name], window_sha256=c._digest(window_path.read_bytes()))
+    monkeypatch.setitem(existing_source.CAMPAIGNS, name, policy)
+    window_commit = commit(repo, "reviewed owner window")
+    st.original_window = {**window, "stage": "original", "review_commit": window_commit,
+        "spec_path": window_path.relative_to(repo).as_posix(), "spec_sha256": policy["window_sha256"]}
+    git(repo, "worktree", "add", "-qb", st.integration_branch, st.integration_worktree, seed)
+    text = f"""---
+task_contract_version: 2
+change_class: measurement
+source_change_paths: ''
+integration_policy: archive_only
+model: {c._WORKLOAD_TARGET['model']}
+hardware: {c._WORKLOAD_TARGET['hardware']}
+workload: {c._WORKLOAD_OLD}
+  {c._WORKLOAD_SUFFIX}
+primary_metric: latency_ms
+metric_direction: lower
+benchmark_command: python -m enginetailor.models.minicpm.bench_dspark
+benchmark_repeats: 40
+guardrail_command: python -m enginetailor.models.minicpm.gate_performance_final --negative-control
+noise_budget: paired complete40
+win_bar: >=5% e2e
+headroom_citation: frozen profile
+budget_limit: 90min
+gate_module: enginetailor.models.minicpm.gate_performance_final
+gate_command: python -m enginetailor.models.minicpm.gate_performance_final
+precision: bf16
+lifecycle_policy_version: 1
+target_id: {c._WORKLOAD_TARGET['id']}
+---
+"""
+    tasks = root / "tasks"
+    tasks.mkdir()
+    original = tasks / (slug + ".md")
+    original.write_text(text)
+    original_raw = original.read_bytes()
+    contract_raw = c._json_bytes(compile_task_contract(original, strict=True, repo_root=repo))
+    task_sha, contract_sha = c._digest(original_raw), c._digest(contract_raw)
+    monkeypatch.setattr(c, "_WORKLOAD_TASK_SHA", task_sha)
+    monkeypatch.setattr(c, "_WORKLOAD_CONTRACT_SHA", contract_sha)
+    snapshot = root / "dispatch-snapshots" / f"{slug}-{task_sha[:12]}-{contract_sha[:12]}"
+    snapshot.mkdir(parents=True)
+    archive = repo / "runs" / slug
+    archive.mkdir(parents=True)
+    for parent, first, second in ((snapshot, "TASK.md", "task-contract.json"), (archive, "TASK.md", ".task-contract.json")):
+        (parent / first).write_bytes(original_raw)
+        (parent / second).write_bytes(contract_raw)
+    (archive / "RESULT.md").write_text(f"---\nslug: {slug}\nverdict: STOP\ngate: PASS\nwin_bar_met: false\ndefault_on: false\nstrategic_merge: false\n---\nHistorical worker claim; no statistical admission.\n")
+    (archive / "META.md").write_text(f"- base: {seed}\n- head: {seed}\n")
+    for file in ("diff.patch", "uncommitted.patch"):
+        (archive / file).write_text("")
+    corrected = repo / c._WORKLOAD_NEXT
+    corrected.write_text(text.replace("\n  " + c._WORKLOAD_SUFFIX, " " + c._WORKLOAD_SUFFIX))
+    next_sha = c._digest(corrected.read_bytes())
+    monkeypatch.setattr(c, "_WORKLOAD_NEXT_SHA", next_sha)
+    st.tasks[slug] = {"status": "archived", "base_commit": seed, "candidate_commit": seed,
+        "change_class": "measurement", "integration_policy": "archive_only", "source_change_paths": [],
+        "result": {"verdict": "STOP", "gate": "PASS"}, "merge": {"action": "archive", "archived": True},
+        "task_material": {"task_sha256": task_sha, "contract_sha256": contract_sha,
+            "task_snapshot": str(snapshot / "TASK.md"), "contract_snapshot": str(snapshot / "task-contract.json")}}
+    review = {"schema_version": 1, "kind": "astra_initial_workload_recovery", "campaign": name,
+        "target_identity_before": dict(c._WORKLOAD_TARGET), "seed_commit": seed, "first_task": slug,
+        "first_task_sha256": task_sha, "first_contract_sha256": contract_sha,
+        "corrected_task_path": c._WORKLOAD_NEXT, "corrected_task_sha256": next_sha,
+        "corrected_workload": c._WORKLOAD_OLD + " " + c._WORKLOAD_SUFFIX,
+        "disposition": "identity_repair_only_no_retrospective_acceptance", "verdict": "PASS",
+        "reviewer": "independent CPU reviewer", "reason": "Exact first-field truncation proved from retained TASK."}
+    path = c._WORKLOAD_ROOT + "/preparation/WORKLOAD-BINDING-RECOVERY-REVIEW.json"
+    (repo / path).parent.mkdir()
+    (repo / path).write_bytes(c._json_bytes(review))
+    commit(repo, "immutable incident archive and independently reviewed repair")
+    monkeypatch.setattr(state, "REPO", repo)
+    monkeypatch.setattr(state, "CAMPAIGNS_DIR", repo / "campaigns")
+    state.save(st)
+    return repo, st, path, review
+
+
+def recover_workload(fixture, **kwargs):
+    repo, st, path, _ = fixture
+    return c.recover_initial_workload(st.name, path, c._digest((repo / path).read_bytes()),
+        repo=repo, now=c._parse("2026-10-08T01:40:00Z"), **kwargs)
+
+
+def test_initial_workload_recovery_changes_only_identity_and_retains_receipt(workload_incident):
+    repo, st, _, review = workload_incident
+    before = st.to_dict()
+    refs = git(repo, "show-ref")
+    evidence = {p: p.read_bytes() for p in (repo / "runs").rglob("*") if p.is_file()}
+    record = recover_workload(workload_incident)
+    expected = copy.deepcopy(before)
+    expected["target_identity"]["workload"] = review["corrected_workload"]
+    assert state.load(st.name).to_dict() == expected
+    assert git(repo, "show-ref") == refs
+    assert all(path.read_bytes() == raw for path, raw in evidence.items())
+    root = repo / c._WORKLOAD_ROOT / "workload-binding-recovery"
+    assert json.loads((root / "before-state.json").read_bytes()) == before
+    assert json.loads((root / "after-state.json").read_bytes()) == expected
+    assert record["before_state_sha256"] == c._digest(c._json_bytes(before))
+    assert record["after_state_sha256"] == c._digest(c._json_bytes(expected))
+    event = json.loads(next((repo / c._WORKLOAD_ROOT / "events").glob("*.json")).read_bytes())
+    assert event["type"] == "workload_binding_recovered" and event["gate"] == "n/a"
+    with pytest.raises(ValueError):
+        recover_workload(workload_incident)
+
+
+def test_initial_workload_recovery_dry_run_and_normal_drift_rejection(workload_incident):
+    repo, st, _, review = workload_incident
+    before = state.state_path(st.name).read_bytes()
+    incoming = {k: v for k, v in st.target_identity.items() if k != "id"}
+    incoming["workload"] = review["corrected_workload"]
+    with pytest.raises(lifecycle.LifecycleError, match="task target differs"):
+        lifecycle.bind_task_target(st, incoming)
+    record = recover_workload(workload_incident, dry_run=True)
+    assert record["dry_run"] is True
+    assert state.state_path(st.name).read_bytes() == before
+    assert not (repo / c._WORKLOAD_ROOT / "workload-binding-recovery").exists()
+    recover_workload(workload_incident)
+    after = state.load(st.name)
+    lifecycle.bind_task_target(after, incoming)
+    incoming["workload"] += "; changed"
+    with pytest.raises(lifecycle.LifecycleError, match="task target differs"):
+        lifecycle.bind_task_target(after, incoming)
+
+
+def test_initial_workload_recovery_allows_archived_fail_without_reinterpreting_it(workload_incident):
+    repo, st, _, _ = workload_incident
+    st.tasks[c._WORKLOAD_SLUG]["result"] = {"verdict": "FAIL", "gate": "FAIL"}
+    result = repo / "runs" / c._WORKLOAD_SLUG / "RESULT.md"
+    result.write_text(result.read_text().replace("verdict: STOP", "verdict: FAIL").replace("gate: PASS", "gate: FAIL"))
+    commit(repo, "retain failed read-only task")
+    state.save(st)
+    recover_workload(workload_incident)
+    assert state.load(st.name).tasks[c._WORKLOAD_SLUG]["result"] == {"verdict": "FAIL", "gate": "FAIL"}
+
+
+@pytest.mark.parametrize("bad", ["foreign-campaign", "foreign-path", "digest", "expired"])
+def test_initial_workload_recovery_rejects_other_authority(workload_incident, bad):
+    repo, st, path, _ = workload_incident
+    name, digest, now = st.name, c._digest((repo / path).read_bytes()), c._parse("2026-10-08T01:40:00Z")
+    if bad == "foreign-campaign":
+        st.name = name = "minicpm5-m4-performance-12h-20261007"
+        state.save(st)
+    elif bad == "foreign-path": path = path.replace("WORKLOAD-BINDING", "COPIED-WORKLOAD-BINDING")
+    elif bad == "digest": digest = "0" * 64
+    else: now = c._parse("2026-10-08T10:51:03Z")
+    before = state.state_path(name).read_bytes()
+    with pytest.raises(ValueError):
+        c.recover_initial_workload(name, path, digest, repo=repo, now=now)
+    assert state.state_path(name).read_bytes() == before
+
+
+def test_initial_workload_recovery_cli_routes_explicit_hashed_review(monkeypatch, capsys):
+    from orchestrate.campaign import cli
+    seen = {}
+    def recover(name, path, digest, **kwargs):
+        seen.update(name=name, path=path, digest=digest, **kwargs)
+        return {"dry_run": True}
+    monkeypatch.setattr(c, "recover_initial_workload", recover)
+    assert cli.main(["recover-initial-workload", "--name", c._WORKLOAD_CAMPAIGN,
+        "--evidence-path", "review.json", "--sha256", "a" * 64, "--dry-run"]) == 0
+    assert seen == {"name": c._WORKLOAD_CAMPAIGN, "path": "review.json", "digest": "a" * 64,
+                    "repo": cli.REPO, "dry_run": True}
+    assert json.loads(capsys.readouterr().out)["dry_run"] is True
+
+
+@pytest.mark.parametrize("bad", ["active", "not-archived", "merge", "win", "source", "candidate", "second-task",
+    "target", "hardware", "workload", "seed", "promotion", "floor", "phase", "clock", "cutoff", "continuation",
+    "dirty-integration", "snapshot-path", "snapshot-bytes", "snapshot-symlink", "archive-bytes", "archive-win",
+    "diff", "uncommitted-source", "archive-head", "review-uncommitted", "review-symlink", "review-wrong-slug",
+    "review-wrong-workload", "next-task", "owner-changed", "already-receipted"])
+def test_initial_workload_recovery_refuses_without_mutation(workload_incident, bad):
+    repo, st, path, review = workload_incident
+    task = st.tasks[c._WORKLOAD_SLUG]
+    archive = repo / "runs" / c._WORKLOAD_SLUG
+    if bad == "active": task["status"] = "verify"
+    elif bad == "not-archived": task["merge"]["archived"] = False
+    elif bad == "merge": task["merge"]["action"] = "merge"
+    elif bad == "win": task["result"]["verdict"] = "WIN"
+    elif bad == "source": task["source_change_paths"] = ["engine.py"]
+    elif bad == "candidate": task["candidate_commit"] = git(repo, "rev-parse", "main")
+    elif bad == "second-task": st.tasks["another"] = copy.deepcopy(task)
+    elif bad in {"target", "hardware", "workload"}: st.target_identity[{"target": "id"}.get(bad, bad)] += " changed"
+    elif bad == "seed": st.substrate_commit = git(repo, "rev-parse", "main")
+    elif bad == "promotion": st.promotion = {"status": "promoted"}
+    elif bad == "floor": st.floor_progress = {"correctness_baseline": {"status": "complete"}}
+    elif bad == "phase": st.phase_index = 1
+    elif bad == "clock": st.created_utc = "2026-10-08T00:51:10Z"
+    elif bad == "cutoff": st.original_window["source_search_cutoff_utc"] = "2026-10-08T11:51:03Z"
+    elif bad == "continuation": st.continuations = [{"start_utc": "2026-10-08T00:51:03Z", "deadline_utc": "2026-10-09T00:51:03Z", "additional_wall_hours": 24}]
+    elif bad == "dirty-integration": (Path(st.integration_worktree) / "untracked").write_text("dirty")
+    elif bad == "snapshot-path": task["task_material"]["task_snapshot"] = str(archive / "TASK.md")
+    elif bad in {"snapshot-bytes", "snapshot-symlink"}:
+        snapshot = Path(task["task_material"]["task_snapshot"])
+        snapshot.unlink()
+        if bad == "snapshot-bytes": snapshot.write_text("changed")
+        else: snapshot.symlink_to(archive / "TASK.md")
+    elif bad in {"archive-bytes", "archive-win", "diff", "uncommitted-source", "archive-head"}:
+        if bad == "archive-bytes": (archive / "TASK.md").write_text("changed")
+        elif bad == "archive-win": (archive / "RESULT.md").write_text((archive / "RESULT.md").read_text().replace("win_bar_met: false", "win_bar_met: true"))
+        elif bad == "archive-head": (archive / "META.md").write_text("- base: " + c._WORKLOAD_SEED + "\n- head: " + git(repo, "rev-parse", "main") + "\n")
+        else: (archive / ("diff.patch" if bad == "diff" else "uncommitted.patch")).write_text("runtime delta")
+        commit(repo, "bad archive must still be rejected even when committed")
+    elif bad.startswith("review-"):
+        if bad == "review-symlink":
+            actual = repo / (path + ".actual")
+            (repo / path).rename(actual)
+            (repo / path).symlink_to(actual)
+        else:
+            if bad == "review-wrong-slug": review["first_task"] += "-other"
+            elif bad == "review-wrong-workload": review["corrected_workload"] += "; relaxed"
+            else: review["reason"] += " uncommitted"
+            (repo / path).write_bytes(c._json_bytes(review))
+            if bad != "review-uncommitted": commit(repo, "bad review")
+    elif bad == "next-task":
+        (repo / c._WORKLOAD_NEXT).write_text((repo / c._WORKLOAD_NEXT).read_text().replace(c._WORKLOAD_SUFFIX, "shortened"))
+        commit(repo, "changed prospective task")
+    elif bad == "owner-changed":
+        (repo / st.objective_path).write_text("new owner clock/workload")
+        commit(repo, "changed authority")
+    elif bad == "already-receipted": (repo / c._WORKLOAD_ROOT / "workload-binding-recovery").mkdir()
+    state.save(st)
+    before = state.state_path(st.name).read_bytes()
+    refs = git(repo, "show-ref")
+    with pytest.raises((ValueError, OSError, lifecycle.LifecycleError)):
+        recover_workload(workload_incident)
+    assert state.state_path(st.name).read_bytes() == before
+    assert git(repo, "show-ref") == refs
+    assert not list((repo / c._WORKLOAD_ROOT / "events").glob("*.json"))
+
+
 def git(repo, *args):
     p = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True)
     assert p.returncode == 0, p.stderr

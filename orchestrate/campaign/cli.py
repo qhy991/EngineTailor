@@ -609,6 +609,17 @@ def cmd_recover_promotion_base(args) -> int:
     return 0
 
 
+def cmd_recover_initial_workload(args) -> int:
+    try:
+        out = _continuation.recover_initial_workload(args.name, args.evidence_path, args.sha256,
+                                                   repo=REPO, dry_run=args.dry_run)
+    except (OSError, ValueError, KeyError, RuntimeError) as exc:
+        print(f"initial workload recovery error: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps(out, indent=2))
+    return 0
+
+
 def cmd_qualify_target(args) -> int:
     from .target_qualify import qualify
     import subprocess
@@ -1331,6 +1342,14 @@ def build_parser() -> argparse.ArgumentParser:
     pbr.add_argument("--evidence-path", action="append", required=True)
     pbr.add_argument("--dry-run", action="store_true")
     pbr.set_defaults(func=cmd_recover_promotion_base)
+
+    pwr = sub.add_parser("recover-initial-workload",
+        help="repair only the reviewed Astra first-dispatch folded workload incident after terminal archive")
+    pwr.add_argument("--name", required=True)
+    pwr.add_argument("--evidence-path", required=True)
+    pwr.add_argument("--sha256", required=True)
+    pwr.add_argument("--dry-run", action="store_true")
+    pwr.set_defaults(func=cmd_recover_initial_workload)
 
     pbw = sub.add_parser("bind-original-window",
         help="bind a committed earlier owner clock without extending or reseeding an existing-target campaign")

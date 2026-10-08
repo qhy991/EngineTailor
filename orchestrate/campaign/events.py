@@ -53,6 +53,7 @@ EVENT_TYPES = {
     "owner_reopen",
     "owner_continuation",
     "promotion_base_recovered",
+    "workload_binding_recovered",
     "escalated",
     "stopped",
 }
