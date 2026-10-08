@@ -124,3 +124,5 @@ Consult [recipes](recipes/INDEX.md) before proposing a repeated mechanism.
 - 2026-10-08T20:50:28Z campaign-merge **asr-m2-24h-constant-source-pair** [STOP] gate=PASS equal_language_geomean_fixed_trajectory_request_latency_ms 2868.6231774477396->2845.1493225205018 — One correct original-callable position-table candidate and complete fixed40arm exploration; fresh numerical/control/semantic PASS; mandatory STOP archive_only d
 
 - 2026-10-08T21:13:14Z campaign-merge **asr-m2-24h-kv-growth-consumer** [STOP] gate=PASS equal_language_geomean_fixed_trajectory_request_latency_ms 1204.475947625915->1204.475947625915 — Complete24stock timing calls and28growth captures; full-state capture proof invalid,0of224replay calls, fresh quality passes; mandatory archive-only STOP and un
+
+- 2026-10-08T21:33:19Z campaign-merge **asr-m2-24h-kv-snapshot-consumer** [STOP] gate=PASS equal_language_geomean_fixed_trajectory_request_latency_ms 2898.2783432896817->2898.2783432896817 — Complete immutable-descriptor diagnosis with all224original-consumer replay calls and fresh gate/control/semantic PASS; mandatory STOP archive_only defaultOFF,u
