@@ -120,3 +120,5 @@ Consult [recipes](recipes/INDEX.md) before proposing a repeated mechanism.
 - 2026-10-08T19:26:56Z campaign-merge **asr-m2-24h-gateup-source-pair** [STOP] gate=PASS equal_language_geomean_fixed_trajectory_request_latency_ms 2843.168627391469->2877.4349016815354 — Exact649 restored once; complete40arm original/prepared-source comparison, ownership and quality pass; descriptive performance conditions fail and mandatory STO
 
 - 2026-10-08T20:05:07Z campaign-merge **asr-m2-24h-host-envelope** [STOP] gate=PASS equal_language_geomean_fixed_trajectory_request_latency_ms 3462.858688743841->1775.53647909457 — All48stock timing-path calls and12observer-on greedy checks retained; actual M2 queue coverage, gate, corrupt control and semantic review pass; mandatory archiv
+
+- 2026-10-08T20:50:28Z campaign-merge **asr-m2-24h-constant-source-pair** [STOP] gate=PASS equal_language_geomean_fixed_trajectory_request_latency_ms 2868.6231774477396->2845.1493225205018 — One correct original-callable position-table candidate and complete fixed40arm exploration; fresh numerical/control/semantic PASS; mandatory STOP archive_only d
