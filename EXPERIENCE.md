@@ -220,3 +220,5 @@ transferable lowering recipe or proof that generic fusion/host/state cannot help
 - 2026-10-08T01:37:25Z campaign-merge **minicpm-astra-os2701-calibration** [STOP] gate=PASS — Archive-only STOP with quality/control PASS,32 canonical answers reviewed and544 actual outputs reviewed; full40 calibration is incomplete and admits no source,
 
 2026-10-08 — MiniCPM5/M4 BF16 agent-v1, minicpm-astra-os2701-calibration: STOP/archive9c7d4882, exactdf22 unchanged; independent quality/control PASS, but full40 A/A interrupted at17arms after outcome-blind malformed-contract invalidation78044a55. No complete calibration/performance number, source gain or floor transfer; manager incident addendum records controller root cause. Parked IMPLEMENTATION_BLOCKED, correctly compiled replacement registered; no new runtime recipe.
+
+- 2026-10-08T02:52:52Z campaign-merge **minicpm-astra-os2701-calibration-v2** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1093.9728678029796->1095.7325251846346 — Full40 A/A calibration PASS, numerical and corrupt control PASS, canonical32 and all1280 occurrence reviews complete, unchanged dispatch HEAD, archive-only STOP
