@@ -1,5 +1,19 @@
 # EngineTailor measured backlog
 
+2026-10-08T05:37Z — **minicpm-astra-final-source-qualification — ELIGIBLE**
+for the mandatory final exact-tip read-only qualification, OPEN
+minicpm5-m4-agent-v1/path_bringup/floor1.8. Registered behind the active MSL
+direction; no concurrent dispatch or source edit. The manager must first
+resolve remaining source work and bind the actual final integration tip.
+Sixty-minute worker retains own-corpus OFF/T1/block numerical/control checks,
+32 canonical answer reviews and all320 normal-EOS benchmark occurrences;
+independent green archive precedes promotion/public delivery. This is mandatory
+qualification, not an optimization-headroom claim. Scheduling evidence is
+campaigns/minicpm5-m4-astra-12h-20261008/preparation/DELIVERY-READINESS-AUDIT.json
+(135–170min full closeout); final collection planned by10:01:03UTC, hard end
+12:51:03UTC unchanged. Explicit primary semantic selector is dspark-off;
+supplementary ON comparison remains required.
+
 2026-10-08 — **minicpm-astra-os2701-calibration — ELIGIBLE** for OPEN
 minicpm5-m4-agent-v1/correctness_baseline/floor0.2. Exactdf22 source and all
 historical v2 A/A receipts validate, but actual OS update27.0→27.0.1 at00:25:35UTC
