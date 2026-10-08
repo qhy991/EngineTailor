@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "campaign": "minicpm5-m4-astra-12h-20261008",
+  "created_utc": "2026-10-08T00:51:09Z",
+  "max_wall_hours": 12.0,
+  "authorization_path": "campaigns/minicpm5-m4-astra-12h-20261008/OBJECTIVE.md",
+  "authorization_sha256": "10b47156d6b1a0ba51b2df3699e12ca219382d7e49c3bfa81cdf3fa8457a1082",
+  "start_utc": "2026-10-08T00:51:03Z",
+  "deadline_utc": "2026-10-08T12:51:03Z",
+  "source_search_cutoff_utc": "2026-10-08T10:51:03Z"
+}
