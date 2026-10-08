@@ -76,3 +76,5 @@ Consult [recipes](recipes/INDEX.md) before proposing a repeated mechanism.
 - 2026-10-08T03:20:56Z campaign-merge **asr-m2-10h-gateup-consumer** [FAIL] gate=n/a — Manager failure report for unstarted worker; no code change or device experiment; preserve launch and task evidence with independent verification absent.
 
 - 2026-10-08T03:36:17Z campaign-merge **asr-m2-10h-gateup-consumer-r1** [FAIL] gate=n/a — Manager recovered blocked zero-activity worker; unchanged stock, no candidate or measurements, failure archive only.
+
+- 2026-10-08T04:04:14Z campaign-merge **asr-m2-10h-gateup-consumer-r2** [FAIL] gate=n/a — Manager failure report for unstarted worker; no code change or device experiment; preserve launch and task evidence with independent verification absent.
