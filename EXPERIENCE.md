@@ -114,3 +114,5 @@ Consult [recipes](recipes/INDEX.md) before proposing a repeated mechanism.
 - 2026-10-08T16:40:05Z campaign-merge **asr-m2-24h-encoder-source-pair** [STOP] gate=PASS equal_language_geomean_fixed_trajectory_request_latency_ms 2987.99318656742->3023.6149164683466 — Completed40arms and480requests with707shared parameter proofs and fresh gate/control/semantic PASS; mandatory STOP archive_only defaultOFF, no performance admis
 
 - 2026-10-08T17:36:10Z campaign-merge **asr-m2-24h-prefill-source-pair** [STOP] gate=PASS equal_language_geomean_fixed_trajectory_request_latency_ms 3058.146356497347->2929.3438662055282 — All40arms and480requests completed with707shared parameter proofs, exact archived prefill source and fresh gate/control/semantic PASS; mandatory STOP archive_on
+
+- 2026-10-08T18:25:28Z campaign-merge **asr-m2-24h-qk-source-pair** [STOP] gate=PASS equal_language_geomean_fixed_trajectory_request_latency_ms 2858.6669613646013->2902.2035574311058 — Complete40arm exact stock/public versus8045/candidate comparison with fresh numerical/control/semantic PASS; mandatory STOP archive_only defaultOFF and no gain 
