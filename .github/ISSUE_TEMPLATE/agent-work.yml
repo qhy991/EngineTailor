@@ -1,0 +1,33 @@
+name: Agent work
+description: Define the work and its issue dependencies before implementation.
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: Describe the problem, scope, and intended result.
+    validations:
+      required: true
+  - type: textarea
+    id: blocks
+    attributes:
+      label: Blocks
+      description: Downstream issues waiting on this work. One reference per line, or None.
+      placeholder: "- #234\nOr: None."
+    validations:
+      required: true
+  - type: textarea
+    id: blocked-by
+    attributes:
+      label: Blocked by
+      description: Prerequisite issues. One reference per line, or None.
+      placeholder: "- #123\nOr: None."
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: State the observable evidence needed to finish the issue.
+    validations:
+      required: true

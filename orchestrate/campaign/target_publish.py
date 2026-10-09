@@ -508,6 +508,11 @@ def _build_commit(
         entries[path] = (mode, blob, "generated-target-file")
 
     tools_source = spec["delivery_source_commit"]
+    if "CONTRIBUTING.md" in entries:
+        raise PublishError("CONTRIBUTING.md is owned by the reviewed repository policy")
+    entries["CONTRIBUTING.md"] = (
+        *_tree_blob(repo, tools_source, "CONTRIBUTING.md"), "repository-policy"
+    )
     for path in spec["delivery"]["tools"]:
         if path in entries or path in standard_generated:
             raise PublishError(f"delivery tool collides with target source: {path}")

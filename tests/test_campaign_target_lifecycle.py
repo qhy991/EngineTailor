@@ -614,6 +614,7 @@ def test_strict_target_publication_is_orphan_and_manifest_bounded(tmp_path: Path
         shutil.copyfile(root / "orchestrate" / name, repo / "orchestrate" / name)
     (repo / "requirements.lock").write_text("")
     (repo / "LICENSE").write_text("Test fixture license\n")
+    (repo / "CONTRIBUTING.md").write_text("Open an issue before work. Record Blocks and Blocked by.\n")
     _git(repo, "add", ".")
     _git(repo, "commit", "-qm", "promoted target")
     source = _git(repo, "rev-parse", "HEAD")
