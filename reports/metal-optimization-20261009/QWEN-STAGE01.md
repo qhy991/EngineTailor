@@ -1,6 +1,6 @@
 # Qwen3 M4 stage01 — delivery pending
 
-Status at 2026-10-09 08:49 UTC: the campaign has admitted one source change,
+Status at 2026-10-09 08:50 UTC: the campaign has admitted one source change,
 async native-shape prefill, at `84ab19d76233da2f41e2872c242021b848e657a0`.
 Final source qualification is running. Promotion, public target publication and
 exact public-entry hardware qualification have not yet completed. Search coverage
@@ -75,6 +75,14 @@ The worker same-source timing is252.725612->253.223091ms. Independent full40 and
 the final archive are still pending. Same-source timings are descriptive and
 cannot add another gain claim; the changed absolute latency from earlier studies
 is retained without an unmeasured causal explanation.
+
+Event161 records the worker handoff at08:50:27 UTC with
+`successful_source_qualification: true` for the worker checks only. The draw's
+gain and calibration flags remain false. Its Chinese Voldemort case ratio is
+1.043470656301, above the source-gain guard. The prospectively fixed read-only
+qualify mode applies no gain or calibration test; this result neither changes
+those flags nor admits another optimization. Independent verification remains
+the next authority.
 
 Only an independently green exact-tip archive permits supported promotion.
 Publication then requires the reviewed schema-3 closure and qualification through

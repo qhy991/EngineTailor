@@ -567,3 +567,10 @@ control0/222. Source/checkpoint/package/original bindings match. Same-source
 252.73->253.22ms is descriptive and establishes no new speedup. Worker handoff,
 independent verification and exact archive are still pending; public delivery
 has not occurred.
+
+Event161 at08:50:27UTC records final worker handoff, STOP/archive-only with
+successful_source_qualification:true for its completed checks. Supervisor
+independent qualification is pending. Gain/calibration flags stay false;
+Chinese Voldemort ratio1.043470656301 exceeds the source-gain guard. The fixed
+same-source qualify contract applies no gain admission test, and this draw
+is not another optimization win. Accepted source and original clock are unchanged.
