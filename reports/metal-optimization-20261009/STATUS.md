@@ -103,3 +103,9 @@ qualification evidence. A separate APXInf Qwen3.5-2B job currently holds the
 same Metal lock; the worker keeps serialization and its unchanged02:40:38Z
 handoff deadline. Other jobs are not interrupted. Two additional agent slots
 remain available, but later-floor source tasks still require phase0 completion.
+
+The peer semantic collector refused that occupied lock before model preflight
+at01:48:23Z. Controller preserved its sole275-byte failed receipt with matching
+hash and released the canonical path; [custody receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/CONTROLLER-PEER-SEMANTIC-RECOVERY.json).
+CPU preparation continues while the worker waits for actual lock release.
+No model draw, gate change or deadline extension occurred.
