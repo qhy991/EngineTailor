@@ -1,5 +1,11 @@
 # Qwen3-0.6B / M4 BF16 realQA — continuous optimization stage 01
 
+**Current owner amendment:** [OWNER-PARALLEL-20261009.md](OWNER-PARALLEL-20261009.md)
+confirms12hours total at the unchanged original deadline, allows three concurrent
+task workers with serialized Metal measurements, and forbids automatic budget
+renewal. It supersedes the one-worker and renewal wording retained below for
+provenance. The original committed clock authorization remains unchanged.
+
 ## Authority, role and clock
 
 The owner's October9 request authorizes continued local Metal optimization,

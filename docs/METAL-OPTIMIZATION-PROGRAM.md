@@ -3,9 +3,10 @@
 The owner requested continued optimization, priority for models still behind
 SGLang, an evidence-based completion standard, and complete recipe management.
 The owner explicitly restricted this program to **local Metal**. Remote CUDA
-campaigns are outside it. This is standing authority to execute successive
-bounded stages while a legal, evidence-backed direction remains; it does not
-extend any historical TASK or campaign deadline.
+campaigns are outside it. The subsequent explicit budget amendment fixes the
+current run at12hours and allows up to three concurrent task workers. Continue
+legal work throughout that window; a further stage after its hard end needs
+renewed owner authority. No historical TASK or campaign deadline is extended.
 
 ## Priority and comparisons
 
@@ -73,16 +74,18 @@ owner's confirmation under AGENTS; ordinary next-task decisions do not.
 
 ## Continuous operation without blind retries
 
-Use12-hour stages by default (an agent-selected operating budget, not an owner
-promise of a specific duration), at most12 tasks and one Metal worker. Reserve
+The owner-confirmed current budget is12hours total, at most12 tasks and three
+concurrent workers. Keep the original08:43:22–20:43:22 China-time window on
+October9; do not restart its clock. Reserve
 the final two hours for exact-tip qualification, archives and delivery. Before
 dispatch, account for the worker, independent verification and semantic review;
 do not start a chain that cannot fit. Preserve each stage's clock and failures.
 
 At every terminal result, the manager updates the plan and dispatches the next
-legal direction. At a stage end, the coordinator may initialize the next stage
-under this standing authority only with a written next hypothesis, target
-ranking, remaining-headroom evidence and a source seed allowed by TARGET-LIFECYCLE.
+legal direction. At the hard end, the coordinator closes out this stage and
+records the next hypothesis, target ranking, remaining-headroom evidence and
+a source seed allowed by TARGET-LIFECYCLE for a future authorized stage.
+It must not automatically renew the twelve-hour budget.
 No discarded experiment is retried without changed preconditions or a distinct
 mechanism. Do not reset STOP history through renaming a campaign. Preserve
 cumulative context and write the mandatory replan before a fourth direction.
@@ -96,8 +99,11 @@ active workers first and restart only the missing component. Preserve and
 report persistent authentication failures; do not create a competing manager.
 Stop workloads and report the concrete blocker if no legal progress exists.
 
-All model/service/profile jobs use the common Metal lock. No overlapping Metal
-campaign, package upgrade, new checkpoint download, weakened oracle or
+Up to three task agents may prepare and implement concurrently. All model loads,
+services, correctness/profile/benchmark jobs and heavy builds use the common
+Metal lock; measurements and resident models remain serialized on one M4.
+See the [owner concurrency amendment](../campaigns/qwen3-m4-extreme-20261009-s01/OWNER-PARALLEL-20261009.md).
+No overlapping Metal campaign, package upgrade, new checkpoint download, weakened oracle or
 acceptance threshold, unrelated app termination, or experiment on main.
 Necessary trusted-infrastructure repairs require bounded author/reviewer work
 and regression checks. External publication follows existing authorization.
