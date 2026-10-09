@@ -213,3 +213,9 @@ observed. [Progress receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/prepa
 This is collection progress only. A later single-pass prefill candidate draft
 is prepared and strictly compiles, but awaits the host result and exact-source
 review. No second model task is dispatched.
+
+All40 host-task primary arms are now present; the last appeared03:29:46Z.
+[Full arm inventory](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/HOST-DIAGNOSTIC-FULL-ARM-INVENTORY.json).
+The bounded observer process also ran and exited. Worker93252 remains live;
+these process/file observations do not establish a quality or diagnostic PASS.
+Terminal report, manager review and independent verification remain pending.
