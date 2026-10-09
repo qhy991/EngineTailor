@@ -327,3 +327,12 @@ Audit: campaigns/qwen3-m4-extreme-20261009-s01/preparation/HEAD-NOMINATION-TERMI
 2026-10-09T16:52Z manager: qwen-engine-seed-calibration archivef3deef35 is independently green on exactd770; independent213.098781->213.839229ms is same-source, not gain. Both40-arm draws and3840 original-output joins audited; quality220/222/control0/222. Calibration supported, selected-schedule attribution inconclusive because observer instantiated MlxSession instead of accepted LazyPrefillSession. Next: distinct causal selected-session diagnostic, no unchanged redraw or runtime admission. No new recipe. Evidence: campaigns/qwen3-m4-engine-8h-20261009-s02/preparation/CALIBRATION-TERMINAL-AUDIT.json.
 
 - 2026-10-09T17:41:57Z campaign-merge **qwen-engine-selected-schedule-diagnostic** [STOP] gate=PASS equal_category_geomean_complete_answer_e2e_ms 212.9365757231909->213.94921795451478 — Unchanged-source canonical full40 and control pass; both complete native studies reject nomination on TTFT, with execution also losing complete-request latency.
+
+2026-10-09 stage02 — qwen-engine-selected-schedule-diagnostic STOP/PASS,
+archive e39f9be2, unchanged d770. Native execution R1.038813918 and graph-only
+R0.991764783/U0.995548982 both fail TTFT (1.184524229/1.194176643). Both full
+state/output checks pass; independent unchanged-source HTTP213.587653->213.991476ms
+and all6400 total answer joins pass, no gain/source claim. Graph-only constructs
+successor before first yield; actual native prefill_top1 is a distinct boundary
+for one future prospective test. Physical cause remains unknown; no same-form redraw.
+Evidence: campaigns/qwen3-m4-engine-8h-20261009-s02/preparation/SELECTED-SCHEDULE-TERMINAL-AUDIT.json.

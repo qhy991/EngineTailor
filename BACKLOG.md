@@ -624,3 +624,14 @@ preparation/INDEPENDENT-STARTUP-REVIEW.json and tasks/qwen-engine-seed-calibrati
 under that campaign. This new-stage authority preserves all stage01 failures.
 
 2026-10-09T16:52Z stage02: **qwen-engine-seed-calibration — TESTED_STOP / calibration supported**, both full40 and3840 joins green; source unchanged. **qwen-engine-selected-schedule-diagnostic — ELIGIBLE**, OPEN realqa cell, path_bringup/floor1.1 after phase0 record. Actual selected LazyPrefillSession differs from observer's MlxSession; compare execution lookahead and graph-only lookahead with all roots, full KV, EOS and cleanup charged. Removable lower bound0 / upper unknown; diagnose before source. Two fixed task-local forms, complete state/answer checks, each one prospective40-arm native study plus canonical qualification and independent full40;75worker+35verification minutes (prospective revision of unissued draft for two-form correctness cost). Existing failed directions remain excluded. Evidence: campaigns/qwen3-m4-engine-8h-20261009-s02/preparation/ENGINE-DESIGN-OPTIONS.md and CALIBRATION-TERMINAL-AUDIT.json.
+
+2026-10-09T17:44Z stage02 — **qwen-engine-selected-schedule-diagnostic — TESTED_STOP**;
+both frozen native forms fail TTFT despite graph-only stable0.8235percent completion
+gain. **qwen-engine-decode-only-schedule — ELIGIBLE**, OPEN realqa cell/path_bringup/
+floor1.1, existing device-feedback direction with supported reopening. Preserve
+native prefill_top1/first yield before any successor, overlap only later decode.
+Physical recoverable lower0/upperUNKNOWN; source-distinct complete native40 screen
+must pass before production edits. Oneform75+35minutes plus80final qualification,
+latest dispatch17:50Z, sourcecutoff21:16:22Z. No old sample reuse or source admission
+from native timing. Evidence: stage02 preparation/DECODE-ONLY-SCHEDULE-OPTIONS.md,
+SELECTED-SCHEDULE-WORKER-AUDIT.json and SELECTED-SCHEDULE-TERMINAL-AUDIT.json.
