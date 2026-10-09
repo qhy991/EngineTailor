@@ -5,7 +5,7 @@ Owner scope: local Metal only. Program and completion standard:
 
 | Priority | Target | Latest ET / SGLang completion | Other exposed gap | Decision |
 |---|---|---|---|---|
-|1|Qwen3-0.6B M4 BF16 realQA|217.11 /198.34ms, October9 descriptive study|Two peer answers uncertain; allocator peaks unavailable; versions differ|Async-prefill ENABLE integrated; independent214.813->213.283ms; KV128/64 and prefix block rejected; position-preparation task active|
+|1|Qwen3-0.6B M4 BF16 realQA|217.11 /198.34ms, October9 descriptive study|Two peer answers uncertain; allocator peaks unavailable; versions differ|Async-prefill ENABLE integrated; independent214.813->213.283ms; later native screens archived without admission; final source qualification active at84ab19d7|
 |2|MiniCPM5-2B M4 BF16 agent|1569.00 /1585.58ms, ET-1.05%|TPOT54.30 /53.36ms, ET+1.76%|Hold while Qwen owns Metal; reevaluate after Qwen stage|
 
 These are descriptive point estimates, not superiority tests. Current Qwen is
@@ -544,3 +544,12 @@ and exact-source preflight at84ab. Handoff09:00:41Z and independent/archive
 records source/spec/task hashes and mandatory checks for continuity after the
 supervisor's task-budget shutdown. It grants no parallel control or premature
 qualification. Dispatch is next; the original clock remains unchanged.
+
+At08:22:34UTC the final read-only qualification is live, event160, at exact
+accepted source84ab19d7. The [launch receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/FINAL-SOURCE-QUALIFICATION-LAUNCH-RECEIPT.json)
+binds composed TASK/contract hashes, Codex477 and its active tracked Goal.
+No canonical candidate or primary arm existed at that observation. All12 task
+attempts are counted; no new source dispatch is available. The earlier TASK
+handoff09:00:41Z binds despite the launcher deadline09:06:01Z. Final independent
+qualification, promotion and exact public-target qualification remain pending;
+the original12:43:22Z hard end and incomplete search status are unchanged.
