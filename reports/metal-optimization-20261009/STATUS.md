@@ -453,3 +453,9 @@ selects a distinct head-lowering trial subject to final preflight. Accepted84ab
 remains unchanged. Ten directions remain unresolved; this is not saturation.
 Original18:43:22China source cutoff and20:43:22 hard end, three agent slots and
 one physical M4 lock remain fixed. Final qualification and delivery are pending.
+
+At07:25UTC supported resume acknowledged the committed replan. Head preflight and
+strict contract pass at84ab; worker handoff08:54:40Z, independent/archive09:29:40Z.
+Final qualification retains one task slot. No tests, large searches or compilation
+may overlap timed collection. Recipe INDEX is hash-bound and unchanged because
+this terminal result supplies no new general lesson. Dispatch is next.

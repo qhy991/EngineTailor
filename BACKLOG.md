@@ -2,6 +2,19 @@
 
 ## 2026-10-09 local Metal restart — current campaign
 
+2026-10-09T07:25Z — **qwen-extreme-projection-lowering — ELIGIBLE** for
+OPEN realQA-v1/path_bringup/floor1.8. Preparation STOP is archived3067d6ff;
+three-STOP replan acknowledged. Actual84ab source/upstream/recipe bindings and
+lock availability pass; strict v2 task selects one TM8/BM4 complete-head mapping,
+distinct from the rejected one-row prototype. Fresh32-state complete native,
+same-expression compiler and candidate consumers must nominate before source
+installation; complete-request and all three full40 gates remain unchanged.
+Measured3.6070215ms head envelope is not removable GPU time; lower bound0.
+Handoff08:54:40Z, independent/archive09:29:40Z, source cutoff10:43:22Z and final
+qualification slot reserved. No CPU tests, large searches or compilation during
+timed model runs. Evidence: campaign preparation/HEAD-NOMINATION-FINAL-PREFLIGHT.json,
+HEAD-NOMINATION-DISPATCH-WINDOW.json and REPLAN-AFTER-PREPARATION.md.
+
 2026-10-09T07:23Z — **qwen-extreme-constant-preparation — TESTED_STOP**.
 Archive3067d6ff; complete native ratio1.016307707 and four cases fail1.03.
 No HTTP gain draw or runtime admission. Observer bias and CPU-test interference
