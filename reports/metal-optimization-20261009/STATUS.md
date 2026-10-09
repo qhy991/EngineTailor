@@ -637,3 +637,15 @@ All model work has ended before the unchanged12:43:22Z hard end. No automatic
 next stage or manager restart; wait for new user authority. Existing107 recipes
 and archives remain managed; the padded-M1 transfer/INDEX now record this exact
 qualified delivery while preserving its limited native-arithmetic scope.
+
+## New owner-authorized eight-hour stage — 2026-10-09 15:16:22UTC
+
+The owner requested another8hours of engine optimization. New campaign
+`qwen3-m4-engine-8h-20261009-s02` pins trusted main d7706768, including qualified
+async-prefix runtime and the new engine-design/hillclimb planning feedback.
+Hard end23:16:22Z, source cutoff21:16:22Z, maximum3 workers/16 attempts, one Metal
+measurement lock. Stage01 and its results remain terminal and unchanged.
+The stage02 OBJECTIVE, CLOCK and preparation/BOOTSTRAP.json record this new
+authority and CPU source/corpus/checkpoint/environment verification. Initial
+direction is current-seed calibration and causal consumer/observer diagnosis;
+no new gain or saturation is claimed. Live launch evidence follows there.

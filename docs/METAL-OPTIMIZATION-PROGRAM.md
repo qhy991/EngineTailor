@@ -1,5 +1,17 @@
 # Continuous Metal optimization — owner direction, 2026-10-09
 
+## Latest authority: eight-hour engine-design stage 02
+
+The owner subsequently requested “请继续启动一个engine 优化任务吧，执行8h”.
+The new stage is [qwen3-m4-engine-8h-20261009-s02](../campaigns/qwen3-m4-engine-8h-20261009-s02/OBJECTIVE.md):
+2026-10-09T15:16:22Z–23:16:22Z, source cutoff21:16:22Z, at most three workers
+on one serialized Metal device, maximum16 total dispatch attempts. All work
+counts within eight hours, with two hours reserved for final qualification and
+delivery. Use Astra/xhigh and the new engine-design/planning-feedback skills.
+Stage01 remains stopped_incomplete and all its clocks/counters remain unchanged.
+The twelve-hour wording below describes that previous stage. No automatic renewal
+of either stage is authorized. Exact stage02 scope and acceptance are in OBJECTIVE.
+
 The owner requested continued optimization, priority for models still behind
 SGLang, an evidence-based completion standard, and complete recipe management.
 The owner explicitly restricted this program to **local Metal**. Remote CUDA
