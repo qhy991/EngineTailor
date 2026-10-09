@@ -2,6 +2,25 @@
 
 ## 2026-10-09 local Metal restart — current campaign
 
+2026-10-09T08:12Z — **qwen-extreme-final-source-qualification — ELIGIBLE**.
+The last source task is archived0011a94b with runtime unchanged at84ab19d7.
+Its exact oversized NPZ remains local and externally hash-bound through the
+supported retention contract. All prerequisites are terminal; the sole remaining
+dispatch slot belongs to read-only exact-tip qualification. No further source
+trial may consume it. Full worker/independent qualification and public delivery
+remain required within the original12:43:22Z hard end.
+
+2026-10-09T08:12Z — **qwen-extreme-projection-lowering — TESTED_STOP**.
+One TM8/BM4 screen is exact over32 real states but fails candidate/compiler
+aggregate1.005567067774 and nine state guards against each reference. No production
+install, whole-request candidate filter or HTTP gain draw. Independent gain
+verification correctly refuses the missing worker receipt before any model draw;
+machine direction is tested_fail. Archive0011a94b and manager
+preparation/HEAD-NOMINATION-TERMINAL-AUDIT.json preserve every sample and both raw
+tensor copies. No physical cause, roofline, general ANTI or unchanged retry.
+Reopen only for a source-distinct mapping/changed backend condition with fresh
+complete-consumer evidence and the unchanged full acceptance protocol.
+
 2026-10-09T08:00Z — **qwen-extreme-projection-lowering — RUNNING**.
 The original pinned Codex configuration reached the ready prompt at07:39Z;
 supported same-slug recovery event153 launched one tracked worker at07:41:11Z.

@@ -303,3 +303,13 @@ campaigns/qwen3-m4-extreme-20261009-s01/preparation/PREFIX-BLOCK-TERMINAL-AUDIT.
 2026-10-09 manager audit: **qwen-extreme-constant-preparation** STOP/archive3067d6ff; native409.113121182→415.784817956ms, ratio1.016307707 and four case-cap failures. All288 complete outputs and15,561 raw state arrays audited; no HTTP admission. Runtime restored to84ab, independent receipt rejected before model collection. Observer bias and CPU-test interference remain; no redraw or general mechanism conclusion. Audit: campaigns/qwen3-m4-extreme-20261009-s01/preparation/DECODE-PREPARATION-TERMINAL-AUDIT.json.
 
 - 2026-10-09T08:05:36Z campaign-merge **qwen-extreme-head-row-mapping** [STOP] gate=n/a — STOP at the prospective fixed consumer filter; exact rejected source and all samples preserved, accepted runtime unchanged, ownership regression tests committed
+
+2026-10-09 manager audit: **qwen-extreme-head-row-mapping** STOP/archive0011a94b.
+The single full-head mapping is bit-exact on32 real states, but candidate/compiler
+ratio1.005567067774 and nine case guards against each reference fail nomination;
+candidate/native ratio0.983701627581 cannot override those guards. All771 samples,
+96 complete BF16 arrays,64 full difference arrays and80 native answers checked.
+No production install or HTTP draw; accepted runtime84ab unchanged. Supported
+retention preserves the68,111,494-byte NPZ locally and externally; archive retry
+adds no observation. No isolated physical mechanism or new recipe lesson.
+Audit: campaigns/qwen3-m4-extreme-20261009-s01/preparation/HEAD-NOMINATION-TERMINAL-AUDIT.json.

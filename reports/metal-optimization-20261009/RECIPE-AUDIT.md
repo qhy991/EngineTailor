@@ -183,3 +183,17 @@ ordered arithmetic remain inherited properties. Observer/CPU interference
 prevents a physical slowdown explanation. No new recipe or general ANTI; retain
 all reconstruction evidence and prohibit unchanged redraw. Manager audit is
 campaign preparation/DECODE-PREPARATION-TERMINAL-AUDIT.json.
+
+2026-10-09 08:12 UTC head curation: archive0011a94b preserves the complete fixed
+TM8/BM4 screen. Candidate/compiler ratio1.005567067774 and nine state guards
+against each reference fail despite exact full logits. No production candidate
+or HTTP admission was reached. This supports existing complete-consumer and
+arithmetic review methods; it does not isolate a new mapping/register/traffic
+mechanism. No new recipe, generalized ANTI or INDEX entry. The exact rejected
+source and full arrays remain reconstructable through the archive retention spec.
+
+The pinned-venv recipe browser check returned `recipes=107 changed=0 errors=0
+warnings=0`. INDEX SHA256 remains
+5753bac496193e3ffbc7c22f84125d005b50b17922620f4671ce7fabc53376ea.
+This is the pre-final-task closeout check; repeat only if recipe files change
+before final reporting. Unresolved recipe associations remain incomplete.

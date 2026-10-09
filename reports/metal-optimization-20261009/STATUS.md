@@ -521,3 +521,18 @@ candidate017b1635. The [collection receipt](../../campaigns/qwen3-m4-extreme-202
 records source and hashes only. No primary HTTP request or arm was present;
 terminal assessment and independent verification remain pending. Accepted source
 is still84ab, and the earlier task/campaign deadlines remain unchanged.
+
+At 08:12 UTC the head trial is archived STOP0011a94b. Its candidate/compiler
+ratio1.005567067774 and nine state guards against each reference fail the fixed
+consumer screen; no production install or HTTP gain draw. The
+[terminal audit](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/HEAD-NOMINATION-TERMINAL-AUDIT.json)
+checks81 archive files,771 samples, full tensors and80 native answers. Accepted
+runtime stays84ab, retaining the independently verified async-prefill ENABLE.
+
+The oversized raw NPZ caused the first archive failure. Supported retention now
+preserves both hash-identical copies; cleanup is blocked intentionally. The
+[recovery receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/HEAD-ARCHIVE-RECOVERY-RECEIPT.json)
+proves unchanged source, task, net counters and clock. The loop/supervisor is live
+again with the original manager. Final qualification now owns the sole remaining
+task slot. Search coverage remains incomplete; final source and public hardware
+qualification are still pending within the original12:43:22 UTC hard end.
