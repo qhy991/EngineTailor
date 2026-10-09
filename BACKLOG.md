@@ -2,6 +2,13 @@
 
 ## 2026-10-09 local Metal restart — current campaign
 
+2026-10-09T07:23Z — **qwen-extreme-constant-preparation — TESTED_STOP**.
+Archive3067d6ff; complete native ratio1.016307707 and four cases fail1.03.
+No HTTP gain draw or runtime admission. Observer bias and CPU-test interference
+remain limitations; no unchanged retry. Reopen requires a source-distinct
+mechanism with fresh net complete-request evidence. See campaign
+preparation/DECODE-PREPARATION-TERMINAL-AUDIT.json and REPLAN-AFTER-PREPARATION.md.
+
 2026-10-09T06:45Z — **qwen-extreme-constant-preparation — ELIGIBLE** for
 OPEN realQA-v1/path_bringup/floor1.1, with measurement before any source edit.
 Prefix archiveb813d935 leaves accepted84ab and its M1 body unchanged. The selected

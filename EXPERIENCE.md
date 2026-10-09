@@ -299,3 +299,5 @@ unchanged; no new general mechanism recipe or unchanged retry. Evidence:
 campaigns/qwen3-m4-extreme-20261009-s01/preparation/PREFIX-BLOCK-TERMINAL-AUDIT.json.
 
 - 2026-10-09T07:15:06Z campaign-merge **qwen-extreme-constant-preparation** [STOP] gate=n/a — STOP after the complete one-form native screen; only accepted-runtime regression tests committed, trial and all measurements preserved, no HTTP gain claimed.
+
+2026-10-09 manager audit: **qwen-extreme-constant-preparation** STOP/archive3067d6ff; native409.113121182→415.784817956ms, ratio1.016307707 and four case-cap failures. All288 complete outputs and15,561 raw state arrays audited; no HTTP admission. Runtime restored to84ab, independent receipt rejected before model collection. Observer bias and CPU-test interference remain; no redraw or general mechanism conclusion. Audit: campaigns/qwen3-m4-extreme-20261009-s01/preparation/DECODE-PREPARATION-TERMINAL-AUDIT.json.

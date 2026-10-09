@@ -174,3 +174,12 @@ No new recipe or generalized ANTI was created. Existing arithmetic, consumer
 reachability and state-ownership lessons remain scoped methods. The campaign
 terminal audits bind the exact files and decisions; catalogue count remains107.
 This is incremental curation, not the required final stage browser check.
+
+
+2026-10-09 07:23UTC preparation curation: archive3067d6ff preserves a failed
+one-form native screen, ratio1.016307707/four case failures. Existing exact-key
+orchestration recipe did not transfer performance; table-memo lifetime and
+ordered arithmetic remain inherited properties. Observer/CPU interference
+prevents a physical slowdown explanation. No new recipe or general ANTI; retain
+all reconstruction evidence and prohibit unchanged redraw. Manager audit is
+campaign preparation/DECODE-PREPARATION-TERMINAL-AUDIT.json.

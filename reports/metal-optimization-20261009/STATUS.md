@@ -441,3 +441,15 @@ At07:09:52UTC both candidatec31578e5 and base84ab canonical16-answer files are
 present. The committed diff is test-only, with no primary HTTP request/arm.
 The [collection receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/DECODE-PREPARATION-CANONICAL-RECEIPT.json)
 records metadata; terminal performance/meaning adjudication is still pending.
+
+
+At07:23UTC preparation is archived STOP3067d6ff. Its native complete-request
+ratio1.016307707 and four case regressions fail the fixed screen; no HTTP draw
+or runtime admission. [Manager audit](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/DECODE-PREPARATION-TERMINAL-AUDIT.json)
+checks139 archive files,288 outputs and full source/state/environment custody.
+CPU interference and observer bias remain explicit limitations; no redraw.
+The [required replan](../../campaigns/qwen3-m4-extreme-20261009-s01/REPLAN-AFTER-PREPARATION.md)
+selects a distinct head-lowering trial subject to final preflight. Accepted84ab
+remains unchanged. Ten directions remain unresolved; this is not saturation.
+Original18:43:22China source cutoff and20:43:22 hard end, three agent slots and
+one physical M4 lock remain fixed. Final qualification and delivery are pending.
