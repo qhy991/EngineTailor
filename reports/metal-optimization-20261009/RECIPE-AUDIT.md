@@ -161,3 +161,16 @@ No duplicate recipe added. New SHA256
 was synchronized and reassessed through classify-memory as relevant to the
 tested single-pass direction. Inventory remains 107 recipes. CPU smoke and
 recipe INDEX/schema validation passed; stage-close browser audit remains due.
+
+
+## Stage01 bounded rejects — 2026-10-09 07:00UTC
+
+The manager audited the KV allocation and fresh-prefix block archives after the
+async-prefix ENABLE. Both retained complete answer/state evidence but failed
+prospective native case guards; prefix also lost the aggregate. No isolated
+physical cause of those losses was proved. Their full reports/diffs remain in
+runs/qwen-extreme-kv-allocation-quantum and runs/qwen-extreme-prefill-compilation.
+No new recipe or generalized ANTI was created. Existing arithmetic, consumer
+reachability and state-ownership lessons remain scoped methods. The campaign
+terminal audits bind the exact files and decisions; catalogue count remains107.
+This is incremental curation, not the required final stage browser check.

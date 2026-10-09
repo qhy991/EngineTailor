@@ -429,3 +429,9 @@ Event146 at06:46:50UTC dispatched position preparation from84ab. The
 [launch receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/DECODE-PREPARATION-LAUNCH-RECEIPT.json)
 binds exact TASK/contract, live process and active tracked Goal with nonzero
 activity. No completed model measurement or source gain is inferred from launch.
+
+
+At06:56UTC the position-preparation worker is live with a completed64-row native
+baseline on84ab. The [first baseline receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/DECODE-PREPARATION-FIRST-BASELINE-RECEIPT.json)
+records collection metadata only; no canonical candidate or HTTP arm was present.
+The active experiment has not been adjudicated.
