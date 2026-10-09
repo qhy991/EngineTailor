@@ -12,6 +12,16 @@ all 107 mechanisms have been independently re-proved. The complete machine
 inventory, source hashes, per-run worker dispositions, recipe links and review
 depth are in [RECIPE-INVENTORY.json](RECIPE-INVENTORY.json).
 
+At05:30UTC the manager added a limited native-arithmetic design transfer to
+`mlx-padded-batch-retains-m1-projection-reduction` after independently auditing
+the Qwen async-prefix ENABLE. Its INDEX hook changed in the same curation.
+The implementation does not use padded batching or establish physical overlap.
+Exact evidence is in campaign preparation/LAZY-PREFILL-TERMINAL-AUDIT.json.
+No duplicate recipe was created; catalogue count remains107. At05:34UTC the
+changed recipe hash466d6bb6 was reclassified against the admitted scheduling
+direction, with implementation-transfer limits retained. Recipe browser check:
+107 entries,1 changed,0 errors,0 warnings. Stage-close check remains required.
+
 ## Scope and exact counts
 
 Runs were selected by an existing `TASK.md` mentioning Apple M4 / M4 / Metal

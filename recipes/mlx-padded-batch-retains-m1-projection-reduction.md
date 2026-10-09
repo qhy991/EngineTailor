@@ -13,7 +13,7 @@ date: 2026-10-06
 model-scope: dense-transformer with shared projection weights and independent row reductions
 preconditions: exact installed backend preserves GEMV for matrix M1; consumed noncontiguous batch stride prevents M folding; owned padded buffer covers every read; complete timed consumer includes pad/copy/view costs; numerical/state/semantic/resource gates and independent paired gain remain authoritative
 failure-modes: contiguous reshape can fold rows into M8 GEMM and change BF16 reductions; a fake singleton stride can trigger a copy; another wheel/compiler/shape can change dispatch; narrow array equality is not model acceptance; native observer counts establish neither device timing nor physical traffic; source-pair gains do not admit default ON
-transfer: MiniCPM5-2B official BF16 DSpark / Apple M4 agent-v1 (2026-10-06) independently HELD under two complete five-pair source draws and all1280 reviewed occurrences; exact verified source integrated; later final source qualification and public hardware qualification completed at target df20140e26ea1ef0951747fa192a3891afa24845 on2026-10-07, with defaultOFF and incomplete source search retained (campaigns/minicpm5-m4-dspark-24h/FINAL-DELIVERY-REPORT.md)
+transfer: MiniCPM5-2B official BF16 DSpark / Apple M4 agent-v1 (2026-10-06) independently HELD under two complete five-pair source draws and all1280 reviewed occurrences; exact verified source integrated; later final source qualification and public hardware qualification completed at target df20140e26ea1ef0951747fa192a3891afa24845 on2026-10-07, with defaultOFF and incomplete source search retained (campaigns/minicpm5-m4-dspark-24h/FINAL-DELIVERY-REPORT.md); Qwen3-0.6B/M4 realQA 2026-10-09 design-constraint transfer only, native N-1/M1 retained in async-prefix candidate8d4fdb20 with identical answers/state and independent214.813089438->213.283102580ms; integrated84ab19d7, archive7e43c913. No padded batching or transfer of its dispatch mechanism.
 ---
 
 The incumbent preserved each row's BF16 reduction by issuing a separate M1
@@ -56,3 +56,13 @@ completed at `df20140e26ea1ef0951747fa192a3891afa24845` on 2026-10-07.
 This closes the historical pending-delivery note for that source and environment.
 It does not admit default ON: two real cases remained slower, and the campaign
 explicitly retained eighteen unresolved methods.
+
+Qwen3 realQA supplies a limited design-constraint transfer. Its async-prefix
+candidate retained native N-1/M1 arithmetic and all16 complete answers/state,
+with independent complete-answer gain0.712241% and TPOT+1.8101% inside its3% cap.
+The earlier whole-prompt candidate changed one answer length and failed a case
+guard; the fully-lazy native-shape form also failed its exploratory case cap.
+See the [exact archive audit](../campaigns/qwen3-m4-extreme-20261009-s01/preparation/LAZY-PREFILL-TERMINAL-AUDIT.json).
+This supports checking consumed arithmetic while changing scheduling. It does
+not apply padded batching, isolate geometry as the sole rejection cause, prove
+physical overlap, or make every native-shape schedule beneficial.

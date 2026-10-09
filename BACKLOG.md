@@ -1,6 +1,21 @@
 # EngineTailor measured backlog
 
-## 2026-10-09 local Metal restart — current first task
+## 2026-10-09 local Metal restart — current campaign
+
+2026-10-09T05:36Z — **qwen-extreme-kv-allocation-quantum — ELIGIBLE**.
+Rebound to admitted84ab19d7; native capacity256 remains on all16 real state
+cases, with unchanged full-history growth and compiled consumer. Fresh plain
+dispatch-base profile required before edits. Preserve async-prefill ownership;
+test only128/64, one frozen candidate, all unchanged guards. Exact handoff
+07:05:56Z and independent/archive reserve07:40:56Z fit original cutoff10:43:22Z.
+Evidence: campaign preparation/KV-QUANTUM-ACCEPTED-TIP-REVIEW.json and
+KV-QUANTUM-DISPATCH-WINDOW.json. One final qualification slot remains reserved.
+
+2026-10-09T05:30Z — **qwen-extreme-lazy-prefill-boundary — TESTED_WIN / ENABLE**.
+Independent214.813089438->213.283102580ms, ratio0.992877590178, upper95
+0.998215703916; all guards PASS. Integrated84ab19d7, archive7e43c913, all16
+answers unchanged and5760 primary joins audited. Next: rebind native-KV allocation
+to this source and collect its fresh baseline. Broader graph/host coverage remains.
 
 2026-10-09T04:43Z — **qwen-extreme-kv-allocation-quantum — QUEUED**.
 Prospective floor1.2 native-state trial, dependent on active prefill-boundary.

@@ -5,7 +5,7 @@ Owner scope: local Metal only. Program and completion standard:
 
 | Priority | Target | Latest ET / SGLang completion | Other exposed gap | Decision |
 |---|---|---|---|---|
-|1|Qwen3-0.6B M4 BF16 realQA|217.11 /198.34ms, October9 descriptive study|Two peer answers uncertain; allocator peaks unavailable; versions differ|Async-prefill worker ENABLE; independent verification pending|
+|1|Qwen3-0.6B M4 BF16 realQA|217.11 /198.34ms, October9 descriptive study|Two peer answers uncertain; allocator peaks unavailable; versions differ|Async-prefill ENABLE integrated; independent214.813->213.283ms; KV allocation next|
 |2|MiniCPM5-2B M4 BF16 agent|1569.00 /1585.58ms, ET-1.05%|TPOT54.30 /53.36ms, ET+1.76%|Hold while Qwen owns Metal; reevaluate after Qwen stage|
 
 These are descriptive point estimates, not superiority tests. Current Qwen is
@@ -14,7 +14,9 @@ October9; MiniCPM remains October5. The previous October7 Qwen observation was
 See [exact comparison boundaries](../../docs/FRAMEWORK-COMPARISON.md) and the
 current worker audit linked below.
 No NVIDIA target is selected. DSpark internal measurements are not mixed into
-this HTTP table. No new speedup has yet been accepted by this restart.
+this HTTP table. Async-prefix scheduling is now admitted to the campaign with
+an independently verified0.712241% complete-answer gain. The peer table retains
+its separate descriptive scope.
 
 New stage: [qwen3-m4-extreme-20261009-s01](../../campaigns/qwen3-m4-extreme-20261009-s01/OBJECTIVE.md).
 Exact source seed df22b0b8cf10bd820643a0b5325a33b53b99b32b. The old Qwen A/A
@@ -344,3 +346,15 @@ outputs. The fully lazy alternative remains rejected by its case cap.
 Supervisor independent verification started at 05:15:40 UTC. Source admission,
 final target qualification and delivery remain pending. The current accepted
 source is still df22; the historical peer table is not replaced by worker data.
+
+At05:29UTC independent verification passed and integrated source at84ab19d7;
+archive7e43c913 preserves the experiment. Independent full40 is214.813089438
+->213.283102580ms, ratio0.992877590178, one-sided95% upper0.998215703916.
+Worst case1.011657472486 passes. TTFT falls7.6501%; TPOT rises1.8101%, within
+the3% cap. All16 answers remain unchanged; quality/control and all5760 primary
+output joins across three draws pass.
+The [terminal audit](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/LAZY-PREFILL-TERMINAL-AUDIT.json)
+verifies279 archive files, runtime/package/checkpoint bindings,42 raw state files
+and exact integration bytes. Next is native-KV allocation on the admitted source.
+Final source qualification, public delivery and search coverage remain incomplete;
+this source-pair result is not a new SGLang comparison.
