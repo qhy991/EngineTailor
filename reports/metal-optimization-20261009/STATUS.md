@@ -5,7 +5,7 @@ Owner scope: local Metal only. Program and completion standard:
 
 | Priority | Target | Latest ET / SGLang completion | Other exposed gap | Decision |
 |---|---|---|---|---|
-|1|Qwen3-0.6B M4 BF16 realQA|217.11 /198.34ms, October9 descriptive study|Two peer answers uncertain; allocator peaks unavailable; versions differ|Async-prefill ENABLE integrated; independent214.813->213.283ms; later native screens archived without admission; final source qualification active at84ab19d7|
+|1|Qwen3-0.6B M4 BF16 realQA|217.11 /198.34ms, October9 descriptive study|Two peer answers uncertain; allocator peaks unavailable; versions differ|Async-prefill ENABLE integrated; independent214.813->213.283ms; later native screens archived without admission; final source independently qualified; main6639f523/local target356799762765 published; public delivery blocked by arm30 service cleanup|
 |2|MiniCPM5-2B M4 BF16 agent|1569.00 /1585.58ms, ET-1.05%|TPOT54.30 /53.36ms, ET+1.76%|Hold while Qwen owns Metal; reevaluate after Qwen stage|
 
 These are descriptive point estimates, not superiority tests. Current Qwen is
@@ -36,11 +36,12 @@ evidence. Recipe catalog structural check at audit start:107 entries,0 errors,
 0 warnings. Preserve all experiment archives, including rejected source diffs;
 maintain reusable lessons separately without keeping rejected runtime variants.
 
-The campaign manager owns current-stage status and recipe updates. The periodic
-coordinator monitors liveness and stage closeout. Until exact-tip qualification
-and closure criteria are met, the search is **incomplete**.
+The campaign reached its task-budget stop at09:10:28 UTC; its manager and workers
+have exited. The coordinator owns the prepared delivery handoff and final records.
+Search remains **incomplete**, independently of delivery qualification.
 
-Coordinator heartbeat: automation `metal`, active every15minutes on this chat.
+Coordinator heartbeat: automation `metal`; terminal-stage monitoring must not
+restart optimization or redraw the failed public target.
 
 ## Stage01 launch and owner amendment — 2026-10-09 01:00UTC
 
@@ -574,3 +575,32 @@ independent qualification is pending. Gain/calibration flags stay false;
 Chinese Voldemort ratio1.043470656301 exceeds the source-gain guard. The fixed
 same-source qualify contract applies no gain admission test, and this draw
 is not another optimization win. Accepted source and original clock are unchanged.
+
+## Coordinator delivery handoff — 2026-10-09 09:29 UTC
+
+Final source qualification is independently green and archived at790269fc. The
+coordinator rechecked141 archive files and all3,840 complete benchmark output
+occurrences against the reviewed original/candidate pairs. Supported promotion
+created main6639f523; strict local publication created target356799762765. The
+exact target public check, numerical gate and corrupt control passed. Public
+full40 benchmark and identified answer review are pending under the original
+12:43:22Z hard end. No new source trial or campaign restart is permitted.
+
+See [the stage report](QWEN-STAGE01.md) for the independent0.712241% source gain,
+descriptive SGLang gap, unsuccessful trials and remaining search obligations.
+
+## Public delivery failure preserved — 2026-10-09 09:42 UTC
+
+The sole public benchmark stopped at09:36:36Z after30 completed arms. Arm30
+finished its32 HTTP and16 native outputs, then server cleanup returned-9. All103
+sealed artifacts and1,488 output occurrences are retained and audited. Check,
+numerical gate and corrupt control passed, but full40/public inference and
+hardware qualification did not complete. Public status is unverified_here.
+
+The unchanged adapter's0.4-second grace can produce the same-9 exit in a
+CPU-only delayed-cleanup probe; this is not a proved actual MLX cause. No model
+process remains and the Metal lock is free. The public-delivery direction is
+blocked through the supported CLI with an evidence-backed repair/reopen condition.
+The source-qualified main promotion and accepted0.712241% gain remain recorded
+separately. Do not restart the terminal campaign, retry this target, or treat the
+remaining clock as permission to alter the judge. See [the stage report](QWEN-STAGE01.md).

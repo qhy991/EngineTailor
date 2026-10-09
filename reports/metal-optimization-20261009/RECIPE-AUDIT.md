@@ -197,3 +197,21 @@ warnings=0`. INDEX SHA256 remains
 5753bac496193e3ffbc7c22f84125d005b50b17922620f4671ce7fabc53376ea.
 This is the pre-final-task closeout check; repeat only if recipe files change
 before final reporting. Unresolved recipe associations remain incomplete.
+
+## Final source and failed public delivery custody — 2026-10-09 09:42UTC
+
+Final source archive790269fc is independently green. Coordinator audit rehashed
+141 files and3,840 output occurrences; this unchanged-source qualification is an
+outcome, not a new recipe. Public target356799762765 later failed cleanup after30
+complete arms; all103 sealed artifacts and1,488 observed outputs remain in campaign
+delivery-qualification with a bound failure audit. The conditional CPU cleanup
+probe does not isolate the real model shutdown cause and creates no general ANTI.
+
+Existing107 recipes and INDEX remain intact. This stage's bounded last-position
+head and padded-M1 arithmetic transfers remain the curated reusable updates; the
+public failure does not falsify the admitted async-prefill source-pair gain. A
+post-measurement final browser check returned `recipes=107 changed=0 errors=0
+warnings=0`. Recipe INDEX SHA256 remains
+5753bac496193e3ffbc7c22f84125d005b50b17922620f4671ce7fabc53376ea.
+No duplicate recipe or unsupported closure-transfer claim was added. Eight
+directions and25 memory associations remain incomplete.
