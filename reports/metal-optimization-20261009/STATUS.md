@@ -405,3 +405,11 @@ Dispatch event142 at06:16:41UTC launched the fresh-prefix task from84ab19d7.
 confirms the live worker and active Goal with nonzero activity, exact source and
 TASK/contract hashes. At06:17:15UTC no primary HTTP arms were present. The fixed
 earlier handoff07:44:57UTC still binds; no new result or source gain is claimed.
+
+At06:23:46UTC the live prefix worker had written its completed64-row native
+baseline metadata on accepted84ab. The
+[first baseline receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/PREFIX-BLOCK-FIRST-BASELINE-RECEIPT.json)
+binds that observation. No canonical candidate, primary HTTP request or acceptance
+arm was present. Native timings remain unreviewed until terminal handoff; no new
+gain or qualification is claimed. CPU planning identified a separate position
+preparation hypothesis, queued behind this task and requiring fresh attribution.
