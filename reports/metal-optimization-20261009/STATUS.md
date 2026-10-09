@@ -193,3 +193,11 @@ calibration, zero-draw contention and a completed descriptive study are distinct
 outcomes. Phase0 evidence now permits path-bringup after supported recording;
 the next task measures host-observer bias.13 directions/38 memory items remain
 unresolved. Original12h budget and three-agent/one-M4 amendment are unchanged.
+
+Phase0 recorded complete and path-bringup activated03:10:33Z. The read-only
+`qwen-extreme-host-boundary-diagnostic` dispatched03:12:50Z at unchanged df22.
+The [launch receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/HOST-DIAGNOSTIC-LAUNCH-RECEIPT.json)
+verifies Astra/xhigh/fast0, live PID93252 and an active tracked Goal with nonzero
+activity. Handoff03:57:07Z; full independent/archive envelope04:32:07Z. One
+worker is active; two agent slots remain, and all Metal work stays serialized.
+No model-result or source-gain claim follows from launch.
