@@ -2,6 +2,16 @@
 
 ## 2026-10-09 local Metal restart — current campaign
 
+2026-10-09T08:00Z — **qwen-extreme-projection-lowering — RUNNING**.
+The original pinned Codex configuration reached the ready prompt at07:39Z;
+supported same-slug recovery event153 launched one tracked worker at07:41:11Z.
+The failed attempt/event152 remains preserved and counted. TASK/contract are
+identical and handoff08:54:40Z still binds. Native baseline metadata and canonical
+16-answer metadata now exist; no HTTP acceptance arm is present and the trial
+has not been adjudicated. Exactly one dispatch slot remains, reserved for final
+source qualification. Evidence: campaign preparation/HEAD-LAUNCH-RECOVERY-PREFLIGHT.json,
+HEAD-NOMINATION-LAUNCH-RECEIPT.json and HEAD-NOMINATION-CANONICAL-RECEIPT.json.
+
 2026-10-09T07:37Z — **qwen-extreme-projection-lowering — BLOCKED**.
 Event152 records pre-model launcher failure; no Goal, model draw or source change.
 Pinned Codex startup reproduces workspace-routing account/read timeout, including

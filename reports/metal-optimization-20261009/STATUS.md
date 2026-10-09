@@ -515,3 +515,9 @@ the task budget. A delivery handoff is being prepared before that final dispatch
 After actual manager shutdown, the existing coordinator can finish authorized
 promotion, publication and public qualification within the same 12:43:22 UTC
 hard end. The source search remains incomplete, with no new stage or budget.
+
+At 08:00:45 UTC the live head worker has canonical metadata for16 answers at
+candidate017b1635. The [collection receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/HEAD-NOMINATION-CANONICAL-RECEIPT.json)
+records source and hashes only. No primary HTTP request or arm was present;
+terminal assessment and independent verification remain pending. Accepted source
+is still84ab, and the earlier task/campaign deadlines remain unchanged.
