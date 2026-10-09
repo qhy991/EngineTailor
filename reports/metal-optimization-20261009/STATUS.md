@@ -86,3 +86,12 @@ Supervisor independent full40 began01:27:10Z and is pending. No phase advance,
 source admission, fresh SGLang superiority or target qualification is claimed.
 Fresh bounded profile evidence is available for the next decision; full-step
 graph and other unresolved mechanisms remain incomplete.
+
+At01:42:09Z independent verification passed; archive d8d67051 completed01:42:14Z.
+Independent full40:218.30380→217.45700ms, ratio0.99612102, interval
+[0.98876672,1.00353002]. Quality/control and all1920 answer joins passed. The
+[post-archive audit](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/CALIBRATION-INDEPENDENT-AUDIT.json)
+also rehashed the installed packages, checkpoint, originals and exact source.
+The new-environment calibration prerequisite is satisfied, with no source
+change or accepted speedup. Current-day SGLang anchor0.4 is the next bounded
+task; whole phase0 and source optimization remain pending that evidence.

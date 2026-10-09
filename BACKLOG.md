@@ -2,6 +2,21 @@
 
 ## 2026-10-09 local Metal restart — current first task
 
+2026-10-09T01:44Z — **qwen-extreme-os2701-calibration — TESTED_STOP**,
+superseding the initial ELIGIBLE entry below. Worker and independent full40
+calibrations PASS on macOS27.0.1 at unchanged df22, archive d8d67051. No source
+gain; historical macOS27.0 failure remains immutable. Exact outputs/packages/
+checkpoint/source audit: campaigns/qwen3-m4-extreme-20261009-s01/preparation/CALIBRATION-INDEPENDENT-AUDIT.json.
+
+- **qwen-extreme-competitive-anchor — ELIGIBLE**, same OPEN realQA cell,
+  correctness_baseline/floor0.4, measurement/archive-only. Historical ET220.41
+  versus SGLang208.40ms has software and two answer uncertainties; fresh new-OS
+  calibration/profile is now independently green. One bounded retained-env
+  peer study resolves the anchor gap, with complete answers/lengths, cleanup
+  and resource limits recorded. No source-gain claim or unchanged A/A retry.
+  Scope and CPU shutdown-cause evidence:
+  campaigns/qwen3-m4-extreme-20261009-s01/preparation/PEER-COMPARISON-PREFLIGHT.md.
+
 - **qwen-extreme-os2701-calibration — ELIGIBLE**, cell
   `qwen3-06b-m4-bf16-realqa-v1`, floor0.2, measurement/archive-only.
   The verified macOS27.0→27.0.1 epoch permits one new registered worker40
