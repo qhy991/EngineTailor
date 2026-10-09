@@ -1,5 +1,9 @@
 # orchestrate/campaign/ — Codex Goal-managed campaign orchestrator (outer loop)
 
+Managers use [prospective experiment plans and attributed feedback](../../docs/AGENT-OPTIMIZATION.md)
+to compare predictions, costs and mechanisms. This advisory Interface leaves
+the existing direction, dispatch, verification and terminal authorities intact.
+
 EngineTailor is per-task self-driving: `spawn.sh` → worker Codex Goal mode in a
 worktree → `RESULT.md` → independent verification. This package adds the
 **missing outer loop**: a long-lived **manager Codex `/goal`** that plans a

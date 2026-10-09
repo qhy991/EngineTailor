@@ -1,5 +1,15 @@
 # Exact reviewed minimal substrate inventory.
+.agents/skills/enginetailor-acceptance/SKILL.md
+.agents/skills/enginetailor-engine-design/SKILL.md
+.agents/skills/enginetailor-hillclimb/SKILL.md
+.agents/skills/enginetailor-profiling/SKILL.md
+.agents/skills/nsys-enginetailor/SKILL.md
 .base-source.json
+.claude/skills/enginetailor-acceptance/SKILL.md
+.claude/skills/enginetailor-engine-design/SKILL.md
+.claude/skills/enginetailor-hillclimb/SKILL.md
+.claude/skills/enginetailor-profiling/SKILL.md
+.claude/skills/nsys-enginetailor/SKILL.md
 .gitignore
 AGENTS.md
 CITATION.cff
@@ -12,6 +22,7 @@ base-manifest.exclude
 base-manifest.paths
 campaigns/templates/OBJECTIVE.example.md
 conftest.py
+docs/AGENT-OPTIMIZATION.md
 docs/ARCHITECTURE.md
 docs/ARCHIVE.md
 docs/BENCHMARK-METHODOLOGY.md
@@ -95,6 +106,7 @@ orchestrate/campaign/direction_outcome.py
 orchestrate/campaign/dispatch.py
 orchestrate/campaign/ecosystem.py
 orchestrate/campaign/events.py
+orchestrate/campaign/experiment_planning.py
 orchestrate/campaign/gpu.py
 orchestrate/campaign/handoff.py
 orchestrate/campaign/iteration.py
@@ -256,6 +268,8 @@ scripts/make_base.sh
 scripts/optimize.sh
 scripts/probe_vendor_env.py
 skills/enginetailor-acceptance/SKILL.md
+skills/enginetailor-engine-design/SKILL.md
+skills/enginetailor-hillclimb/SKILL.md
 skills/enginetailor-profiling/SKILL.md
 skills/nsys-enginetailor/SKILL.md
 targets/quantization/README.md
@@ -277,6 +291,7 @@ tests/test_campaign_deadline.py
 tests/test_campaign_ecosystem.py
 tests/test_campaign_events.py
 tests/test_campaign_existing_target_promotion.py
+tests/test_campaign_experiment_planning.py
 tests/test_campaign_goal_liveness.py
 tests/test_campaign_iteration.py
 tests/test_campaign_lock_run.py

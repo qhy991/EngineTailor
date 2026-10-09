@@ -45,6 +45,7 @@ from . import ecosystem as _ecosystem
 from . import direction_inventory as _direction_inventory
 from . import direction_outcome as _direction_outcome
 from . import events as _events
+from . import experiment_planning as _experiment_planning
 from . import gpu as _gpu
 from . import iteration as _iteration
 from . import lifecycle as _lifecycle
@@ -57,6 +58,34 @@ from . import supervisor as _supervisor
 from . import target_publish as _target_publish
 
 REPO = _state.REPO
+
+
+def cmd_record_experiment(args) -> int:
+    """Write advisory evidence without mutating a campaign's control state."""
+    try:
+        document = json.loads(Path(args.path).read_text())
+        with _state.campaign_lock(args.name):
+            st = _state.load(args.name)
+            writer = (_experiment_planning.record_review if args.review
+                      else _experiment_planning.record_plan)
+            record = writer(st, document, repo=REPO)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        print(f"experiment record error: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps(record, indent=2, sort_keys=True))
+    return 0
+
+
+def cmd_experiment_feedback(args) -> int:
+    try:
+        st = _state.load(args.name)
+        report = _experiment_planning.feedback(
+            st, repo=REPO, events=_events.read_all(args.name))
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        print(f"experiment feedback error: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps(report, indent=2, sort_keys=True))
+    return 0
 
 
 # ------------------------------------------------------------------- init
@@ -1201,6 +1230,16 @@ def build_parser() -> argparse.ArgumentParser:
     )
     ps.add_argument("--events", type=int, default=5)
     ps.set_defaults(func=cmd_status)
+
+    for command, review in (("record-experiment-plan", False),
+                            ("record-experiment-review", True)):
+        parser = sub.add_parser(command, help="record immutable advisory experiment evidence")
+        parser.add_argument("--name", required=True)
+        parser.add_argument("--path", required=True, help="JSON document; see docs/AGENT-OPTIMIZATION.md")
+        parser.set_defaults(func=cmd_record_experiment, review=review)
+    pef = sub.add_parser("experiment-feedback", help="read attributed experiment outcomes; never launches work")
+    pef.add_argument("--name", required=True)
+    pef.set_defaults(func=cmd_experiment_feedback)
 
     pre = sub.add_parser(
         "rebuild-events",

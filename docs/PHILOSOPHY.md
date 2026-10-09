@@ -119,6 +119,11 @@ only from owner-selected, verified choices. Search policy and discarded ideas
 belong to the control and knowledge planes; they are not shipped into the
 token loop.
 
+The manager records prospective experiment decisions and attributed outcome
+interpretations through the [planning feedback Interface](AGENT-OPTIMIZATION.md).
+Predictions and costs inform the next experiment; they never replace the
+independent performance gate or alter an immutable task contract.
+
 ---
 
 ## The Agent workflow
