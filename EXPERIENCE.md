@@ -286,3 +286,5 @@ CPU audit: campaigns/qwen3-m4-extreme-20261009-s01/preparation/SINGLE-PASS-PREFI
 - 2026-10-09T06:09:07Z campaign-merge **qwen-extreme-kv-allocation-quantum** [STOP] gate=n/a — STOP after both complete fixed native filters; runtime restored to84ab, regression tests committed, state and answer evidence retained; no HTTP admission claime
 
 - 2026-10-09 manager audit: KV allocation128/64 archive427873fa preserves448 complete native outputs and full populated state, but house1.062026736/house-en1.034597775 fail the fixed1.03 case guard despite aggregate0.990504632/0.996803285. No HTTP draw or runtime source admission; independent pre-model receipt rejection retained. Accepted84ab/native256 unchanged. Outcome-only curation; no general performance ANTI, no unchanged redraw. See campaigns/qwen3-m4-extreme-20261009-s01/preparation/KV-QUANTUM-TERMINAL-AUDIT.json.
+
+- 2026-10-09T06:42:10Z campaign-merge **qwen-extreme-prefill-compilation** [STOP] gate=n/a — STOP after the complete one-form native screen; accepted runtime restored, regression tests committed, complete state and answer evidence retained, no HTTP gain
