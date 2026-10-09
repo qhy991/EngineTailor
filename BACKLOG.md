@@ -17,6 +17,16 @@ Reopen only after actual lock availability and a full new bounded collection,
 review, independent verification and archive envelope fit the original clock.
 Audit: campaigns/qwen3-m4-extreme-20261009-s01/preparation/PEER-ARCHIVE-AUDIT.json.
 
+2026-10-09T02:24Z — **qwen-extreme-competitive-anchor — ELIGIBLE** for new
+slug qwen-extreme-competitive-available, superseding the resource block above.
+Actual flock is now available and prior owner PIDs84169/30482 are absent; no
+service was stopped by this manager. Prior archive contains zero model draws.
+New bounds: latest canonical start02:32:38Z, handoff03:19:38Z, independent/archive
+envelope03:54:38Z, unchanged owner cutoff/end. Evidence:
+campaigns/qwen3-m4-extreme-20261009-s01/preparation/PEER-AVAILABLE-DISPATCH-WINDOW.json.
+Full fixed primary and peer sets remain mandatory; this is not a calibration or
+failed-candidate acceptance redraw.
+
 - **qwen-extreme-competitive-anchor — ELIGIBLE**, same OPEN realQA cell,
   correctness_baseline/floor0.4, measurement/archive-only. Historical ET220.41
   versus SGLang208.40ms has software and two answer uncertainties; fresh new-OS

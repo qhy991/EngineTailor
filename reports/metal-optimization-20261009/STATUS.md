@@ -131,3 +131,9 @@ performance remain unmeasured. [Archive custody audit](../../campaigns/qwen3-m4-
 checks all63 archived files, preserved failure and source/package/checkpoint
 bindings. The direction is explicitly blocked on resource availability; phase0
 is incomplete. No new worker will be dispatched into the same occupied lock.
+
+At02:24:38Z the actual lock was available and both previous APXInf PIDs were
+absent. Manager is reopening the untested anchor under a new bounded task;
+[availability and window receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/PEER-AVAILABLE-DISPATCH-WINDOW.json).
+Handoff03:19:38Z and independent/archive envelope03:54:38Z fit the unchanged
+owner clock. Previous failure stays archived; no measurement result is implied.
