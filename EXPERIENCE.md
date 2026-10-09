@@ -336,3 +336,5 @@ and all6400 total answer joins pass, no gain/source claim. Graph-only constructs
 successor before first yield; actual native prefill_top1 is a distinct boundary
 for one future prospective test. Physical cause remains unknown; no same-form redraw.
 Evidence: campaigns/qwen3-m4-engine-8h-20261009-s02/preparation/SELECTED-SCHEDULE-TERMINAL-AUDIT.json.
+
+- 2026-10-09T18:10:00Z campaign-merge **qwen-engine-decode-only-schedule** [STOP] gate=FAIL — STOP after complete native40; completion improves1.029151percent but TPOT regresses6.509512percent; production remains at dispatch base and gain admission is ab
