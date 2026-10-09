@@ -134,3 +134,5 @@ Consult [recipes](recipes/INDEX.md) before proposing a repeated mechanism.
 - 2026-10-08T23:47:08Z campaign-merge **asr-m2-24h-msl-kv-init** [STOP] gate=PASS equal_language_geomean_fixed_trajectory_request_latency_ms 2795.943058962184->2807.656368250289 — Correct and reachable fixedTG256 initialization completes168state proofs,360local calls,707shared weights,40source arms and fresh quality; mandatory STOP archiv
 
 - 2026-10-09T00:51:00Z campaign-merge **asr-m2-24h-msl-kv-init-vec4** [STOP] gate=PASS equal_language_geomean_fixed_trajectory_request_latency_ms 3052.468314109225->3025.5411381149875 — Correct reachable vec4 candidate completes the fixed local and full-source exploration; mandatory STOP archive_only defaultOFF.
+
+- 2026-10-09T04:10:50Z campaign-merge **asr-m2-op-mlp-gemv** [STOP] gate=PASS complete_mlp_consumer_latency_ms 2.665976699167899->3.1953260358191047 — One committed MSL mechanism;18real stock states,1584fixed complete-MLP calls and all outputs exact;3612selected real-ASR MSL calls;gate/control/semantic PASS;no
