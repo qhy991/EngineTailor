@@ -366,3 +366,10 @@ candidate measurement was present at that observation. Semantic comparisons
 retain the original df22 corpus; performance pairs use the accepted84ab19d7
 base. Worker handoff remains07:05:56UTC /15:05:56China; campaign source cutoff
 18:43:22China and hard end20:43:22China remain unchanged.
+
+At05:52UTC live worker-owned PID8194 runs the allocation64 state diagnostic
+under shared-lock wrapper6887. Goal activity has increased; canonical semantic
+candidate and primary arms are still absent at this observation. This is
+[actual diagnostic execution](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/KV-QUANTUM-FIRST-DIAGNOSTIC-RECEIPT.json),
+not a quality or performance verdict. The next fresh-prefix compiler draft is
+prepared and strictly validated, with an explicit dependency on this KV trial.
