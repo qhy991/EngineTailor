@@ -553,3 +553,9 @@ attempts are counted; no new source dispatch is available. The earlier TASK
 handoff09:00:41Z binds despite the launcher deadline09:06:01Z. Final independent
 qualification, promotion and exact public-target qualification remain pending;
 the original12:43:22Z hard end and incomplete search status are unchanged.
+
+At08:27:15UTC all16 canonical final-task answers are present at unchanged84ab.
+The [collection receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/FINAL-SOURCE-QUALIFICATION-CANONICAL-RECEIPT.json)
+binds the exact candidate hash and selected Session API. No primary HTTP request
+or arm existed then. This confirms collection progress; worker and independent
+qualification remain pending.
