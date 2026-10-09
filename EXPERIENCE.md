@@ -142,3 +142,5 @@ Consult [recipes](recipes/INDEX.md) before proposing a repeated mechanism.
 - 2026-10-09T05:03:09Z campaign-merge **asr-m2-op-head-tm8** [STOP] gate=PASS complete_output_head_consumer_latency_ms 30.5429895625->27.1528698125 — One committed TM8/BM4/TG128 MSL head; 12 exact fixtures, all 8448 full outputs exact, 135 selected ASR head calls, gate/control/semantic PASS; AA fails 5 states
 
 - 2026-10-09T05:23:20Z campaign-merge **asr-m2-op-gqa-pair** [FAIL] gate=FAIL — Captured27real stock states and216exact native prerequisite calls; committed one paired-query TG1024 implementation; pipeline limit896 blocks all candidate outp
+
+- 2026-10-09T06:15:07Z campaign-merge **asr-m2-op-gqa-layout** [STOP] gate=PASS complete_sdpa_projection_consumer_latency_ms 1.1445062275115319->1.2910661509750316 — One address specialization permits actual TG1024 execution; 27 restored native replays, 27 candidate prechecks and 19008 complete timed outputs are exact; 3612 
