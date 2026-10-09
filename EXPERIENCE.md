@@ -347,3 +347,5 @@ stream semantic collector causes receipt rejection before numerical work.
 Handoff exact-base conflict repaired in trusted-main484ed59f without commit,
 contract or gate fabrication. Existing arrival ledger/source justifies one
 new yield-before-submit hypothesis, not recovery of the failed form.
+
+- 2026-10-09T18:40:02Z campaign-merge **qwen-engine-yield-before-submit** [STOP] gate=FAIL — STOP after native nomination and incomplete production validation; native completion improves1.857884percent with all guards passing, but source gain authority 
