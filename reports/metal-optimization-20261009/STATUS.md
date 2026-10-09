@@ -273,3 +273,9 @@ process exited, and the registered control process later ran under the common
 lock. The worker remains active without a terminal report. The
 [full arm inventory](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/SINGLE-PASS-PREFILL-WORKER-FULL-ARM-INVENTORY.json)
 preserves hashes only; gate/control verdict and source acceptance are pending.
+
+Coordinator audit reports the candidate is unaccepted: aggregate ratio
+0.94613386, but voldemort-en ratio 1.03155356 exceeds the fixed 1.03 case guard.
+The registered gain gate refused confirmation. Quality/control cannot override
+this failed guard; no unchanged redraw or source integration is permitted.
+Manager terminal review and supervisor archive reconciliation remain pending.
