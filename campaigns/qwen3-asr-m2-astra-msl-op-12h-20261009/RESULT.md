@@ -1,9 +1,8 @@
 **No optimization gain is admitted. Stock source `5be0df6839ed6bceebcf290a5d40d73a1602598c` remains selected and is independently quality-qualified.**
 
-This report reflects canonical state at **2026-10-09T12:59:39.424064+00:00**. Campaign status is
+This report reflects canonical state at **2026-10-09T14:42:58.848258+00:00**. Campaign status is
 **running**. All14 dispatched tasks are archived and safely cleaned through
-the canonical lifecycle:12 STOP and2 historical FAIL. The manager Goal remains
-incomplete until the remaining lifecycle actions are observed and audited. The
+the canonical lifecycle:12 STOP and2 historical FAIL. The manager Goal remains incomplete until the remaining lifecycle actions are observed and audited. The
 absolute deadline remains **2026-10-09 15:17:03 UTC / 23:17:03 Shanghai**.
 
 The fixed target is original BF16 Qwen3-ASR-1.7B revision
