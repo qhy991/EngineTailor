@@ -109,3 +109,10 @@ at01:48:23Z. Controller preserved its sole275-byte failed receipt with matching
 hash and released the canonical path; [custody receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/CONTROLLER-PEER-SEMANTIC-RECOVERY.json).
 CPU preparation continues while the worker waits for actual lock release.
 No model draw, gate change or deadline extension occurred.
+
+At02:00:26Z the actual lock remained occupied and canonical semantic collection
+had not started. Worker CPU preflight is complete. It bounds primary start at
+02:12Z and prioritizes full qualification/control before the unchanged02:40:38Z
+handoff; a peer study that cannot fit its full20-minute cap and report reserve
+will remain explicitly unstarted/incomplete. Prospective host-scheduling source
+work is being prepared on CPU, with no phase advance or source dispatch.
