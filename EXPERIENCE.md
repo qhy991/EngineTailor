@@ -138,3 +138,5 @@ Consult [recipes](recipes/INDEX.md) before proposing a repeated mechanism.
 - 2026-10-09T04:10:50Z campaign-merge **asr-m2-op-mlp-gemv** [STOP] gate=PASS complete_mlp_consumer_latency_ms 2.665976699167899->3.1953260358191047 — One committed MSL mechanism;18real stock states,1584fixed complete-MLP calls and all outputs exact;3612selected real-ASR MSL calls;gate/control/semantic PASS;no
 
 - 2026-10-09T04:30:08Z campaign-merge **asr-m2-op-head-consumer** [STOP] gate=PASS complete_output_head_consumer_latency_ms 28.2159323125->28.2159323125 — All 12 real captures and 4224 complete native calls are exact; fixed local control fails 7 state bands; fresh gate, corrupt control and six complete semantic ju
+
+- 2026-10-09T05:03:09Z campaign-merge **asr-m2-op-head-tm8** [STOP] gate=PASS complete_output_head_consumer_latency_ms 30.5429895625->27.1528698125 — One committed TM8/BM4/TG128 MSL head; 12 exact fixtures, all 8448 full outputs exact, 135 selected ASR head calls, gate/control/semantic PASS; AA fails 5 states
