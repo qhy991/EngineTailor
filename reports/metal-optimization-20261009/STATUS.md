@@ -373,3 +373,11 @@ candidate and primary arms are still absent at this observation. This is
 [actual diagnostic execution](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/KV-QUANTUM-FIRST-DIAGNOSTIC-RECEIPT.json),
 not a quality or performance verdict. The next fresh-prefix compiler draft is
 prepared and strictly validated, with an explicit dependency on this KV trial.
+
+At05:57:26UTC both exact semantic collections are present: accepted base84ab19d7
+and candidatecf4aac46, each with16 answers and originaldf22 provenance. The
+[collection receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/KV-QUANTUM-COLLECTION-RECEIPT.json)
+preserves file hashes and source/API bindings; it does not certify meaning or
+acceptance. Zero primary arms were present at that observation. The existing
+gate's separate realqa/base-semantic requirement was clarified to the worker
+without editing its active contract, judges or deadlines.
