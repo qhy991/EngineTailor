@@ -488,3 +488,17 @@ failed launch. One supported same-slug retry is now justified by actual startup
 recovery. The failed attempt counter remains, leaving exactly one final dispatch
 slot after retry. Absolute expansion07:59:40Z/canonical08:09:40Z/handoff08:54:40Z
 and original campaign deadlines remain unchanged; no acceptance redraw exists.
+
+
+Event153 at07:41:11UTC confirms the supported same-slug launch recovered.
+HEAD-NOMINATION-LAUNCH-RECEIPT.json verifies live Codex35138 and active Goal
+01a11f9b-b791-7e22-8fa1-1476b8071c5e with nonzero activity. TASKecdf6a5c and
+contractc857332e are byte-identical to the preserved failed attempt. No primary
+arm or canonical candidate was present at07:41:49UTC. Launch is not acceptance.
+
+The mechanical retry deadline09:10:55Z is later than the unchanged TASK handoff
+08:54:40Z; the earlier TASK expansion07:59:40Z/canonical08:09:40Z/collection
+08:44:40Z limits still bind. Eleven dispatch attempts are counted. Exactly one
+slot remains and is reserved for final read-only source qualification after this
+worker's terminal reconciliation; no more source tasks can consume that slot.
+The original source cutoff/hard end remain unchanged, with Metal timing isolation.
