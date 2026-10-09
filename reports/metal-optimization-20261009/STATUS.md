@@ -5,7 +5,7 @@ Owner scope: local Metal only. Program and completion standard:
 
 | Priority | Target | Latest ET / SGLang completion | Other exposed gap | Decision |
 |---|---|---|---|---|
-|1|Qwen3-0.6B M4 BF16 realQA|217.11 /198.34ms, October9 descriptive study|Two peer answers uncertain; allocator peaks unavailable; versions differ|Host worker gate PASS; independent verification pending; prefill trial prepared|
+|1|Qwen3-0.6B M4 BF16 realQA|217.11 /198.34ms, October9 descriptive study|Two peer answers uncertain; allocator peaks unavailable; versions differ|Host independently PASS/archive; nomination inconclusive; prefill source trial next|
 |2|MiniCPM5-2B M4 BF16 agent|1569.00 /1585.58ms, ET-1.05%|TPOT54.30 /53.36ms, ET+1.76%|Hold while Qwen owns Metal; reevaluate after Qwen stage|
 
 These are descriptive point estimates, not superiority tests. Current Qwen is
@@ -235,3 +235,11 @@ The next proposed source experiment is distinct single-pass prefill, subject
 to independent host verification/archive and exact source/window preflight.
 The supervisor is still verifying; no independent PASS or scientific closure
 is claimed here. All original deadlines and acceptance rules remain unchanged.
+
+At 03:50:13 UTC independent host verification passed; archive dcff03de completed
+03:50:17 UTC. The [archive audit](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/HOST-DIAGNOSTIC-INDEPENDENT-AUDIT.json)
+verifies all 165 files and 1,920 independent outputs. Independent latency
+214.96654 -> 215.16469 ms, quality 220/222, corrupt control PASS. No source gain.
+Host scheduling remains blocked by inconclusive attribution; single-pass prefill
+is now the next eligible bounded source trial. Original deadline and reserve
+remain unchanged; unresolved coverage is incomplete.

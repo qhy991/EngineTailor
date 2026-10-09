@@ -259,3 +259,13 @@ transferable lowering recipe or proof that generic fusion/host/state cannot help
 - 2026-10-09T03:10:11.425323+00:00 manager audit **qwen-extreme-competitive-available**: independent PASS/archive0296869e, unchanged df22; full40 214.444502277→214.438345877ms,1920 joins,220/222 and control0/222.463 archive files verified. Fixed peer ET217.111461/SG198.336202ms remains descriptive with two uncertain answers, differing software/lengths and unavailable allocator peaks. No source gain or new transferable runtime recipe. Phase0 exit evidence recorded for supported advance, three-STOP replan identifies lightweight host observation as missing prerequisite; coverage incomplete.
 
 - 2026-10-09T03:50:16Z campaign-merge **qwen-extreme-host-boundary-diagnostic** [STOP] gate=PASS equal_category_geomean_complete_answer_e2e_ms 215.64924479672615->216.06661891432336 — Read-only STOP/archive-only; full40 GATE PASS, CONTROL PASS, all16 answer reviews and all160 observer joins pass at unchanged df22; source nomination inconclusi
+
+2026-10-09 — qwen-extreme-host-boundary-diagnostic TESTED_STOP, archive dcff03de:
+worker 40 215.649244797 -> 216.066618914 ms; independent 40 214.966543870 ->
+215.164685300 ms, interval [0.994726621, 1.007155425], quality 220/222 and control
+0/222. Unchanged df22, zero source commits; all 3,840 primary and 160 observer
+outputs match 16 fully reviewed answers. All four second observer suites were
+slower; pooled I/P 0.992847506 is not calibrated overhead. Serial API topology
+holds across 780 decode boundaries; useful physical overlap remains unproven.
+No new mechanism recipe or graph/host closure. Manager audits preserve complete
+archive/source/package bindings; next distinct trial is single-pass prefill.

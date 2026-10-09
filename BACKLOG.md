@@ -2,6 +2,30 @@
 
 ## 2026-10-09 local Metal restart — current first task
 
+2026-10-09T03:51Z — **qwen-extreme-host-boundary-diagnostic — TESTED_STOP**.
+Independent full 40/control PASS and archive dcff03de; unchanged df22. Worker
+and independent source qualification pass, but observer order effects leave
+source nomination inconclusive. All 160 observer outputs and both 1,920-output
+primary sets join reviewed answers. No calibrated overhead or physical idle claim.
+
+2026-10-09T03:51Z — **qwen-extreme-device-feedback — BLOCKED**.
+The source draft's required usable host nomination remains unresolved; no source
+implementation was tested. Reopen only with new source-bound evidence resolving
+order bias/useful overlap, or a separately justified prospective scheduling
+experiment with measured consumer headroom. Preserve the diagnostic outcome;
+no unchanged observer retry. Evidence: campaign preparation/HOST-DIAGNOSTIC-WORKER-AUDIT.json
+and HOST-DIAGNOSTIC-INDEPENDENT-AUDIT.json.
+
+2026-10-09T03:51Z — **qwen-extreme-single-pass-prefill — ELIGIBLE**.
+OPEN realQA cell, path_bringup floor 1.6. The calibrated whole TTFT envelope is
+48.625995209 -> 48.288816628 ms; exact df22 executes a cache-only N-1 prefix and
+separate final-token M1 call. Consolidating the prompt schedule is a distinct
+source hypothesis; prefix head logits are already lazy-dead. Fresh source rebind
+confirms the selected Session consumer; no host source landed. At most two forms,
+one frozen candidate, 90 worker + 35 independent minutes and all unchanged
+acceptance guards. Source/KV reduction risk and full consumer tests are explicit
+in tasks/qwen-extreme-single-pass-prefill.DRAFT.md and preparation/SINGLE-PASS-PREFILL-PREFLIGHT.md.
+
 2026-10-09T03:10:11.425323+00:00 — **qwen-extreme-competitive-anchor — TESTED_STOP**.
 Available-resource follow-up independently PASS, archive0296869e, complete
 bounded peer study; no source changes. Two peer answer uncertainties and missing
