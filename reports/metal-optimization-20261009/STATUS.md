@@ -323,3 +323,10 @@ and has begun its required full40 confirmation on the same source pair.
 [Confirmation phase receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/LAZY-PREFILL-WORKER-CONFIRMATION-START.json).
 This is the pre-registered second worker draw; supervisor verification and
 source admission remain pending.
+
+At 05:12 UTC (13:12 China), all 40 worker confirmation arms are complete.
+The [confirmation inventory](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/LAZY-PREFILL-WORKER-CONFIRMATION-INVENTORY.json)
+preserves the completed receipt and verifies all 43 sealed artifact hashes.
+The gate process has exited and the worker remains live. Final worker reporting,
+complete answer review and supervisor independent verification are still pending;
+this receipt makes no source-admission claim.
