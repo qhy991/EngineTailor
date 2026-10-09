@@ -149,3 +149,9 @@ answers bound to df22 and Session selection, before the latest-start cutoff.
 [First-output receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/PEER-AVAILABLE-FIRST-MEASUREMENT-RECEIPT.json).
 Full qualification/control, peer collection and independent review are pending;
 artifact presence does not establish quality or performance PASS.
+
+At02:37:43Z,27 primary arms were present and qualification PID16568 remained
+live. No partial timing result is used for a decision. Coordinator confirmed
+that the old APXInf service ended without root/manager termination or human
+stop approval. That resolved contention grants no future termination authority.
+The current task and original12-hour deadline remain unchanged.
