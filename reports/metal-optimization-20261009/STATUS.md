@@ -478,3 +478,13 @@ Two dispatch slots remain; reserve one for final qualification. Same-TASK retry
 must first demonstrate startup recovery and retain handoff08:54:40Z, source
 cutoff10:43:22Z and hard end12:43:22Z. All failed evidence/counters remain.
 Head performance is untested, not rejected. Accepted84ab remains unchanged.
+
+
+At07:40UTC a fresh startup-only probe on the original pinned Codex configuration
+reached the Astra/xhigh ready prompt; its empty session exited normally. No config,
+auth or package change was needed. HEAD-LAUNCH-RECOVERY-PREFLIGHT.json revalidates
+identical TASK/contract, unchanged84ab, absent model evidence and the preserved
+failed launch. One supported same-slug retry is now justified by actual startup
+recovery. The failed attempt counter remains, leaving exactly one final dispatch
+slot after retry. Absolute expansion07:59:40Z/canonical08:09:40Z/handoff08:54:40Z
+and original campaign deadlines remain unchanged; no acceptance redraw exists.
