@@ -306,3 +306,8 @@ At 04:45 UTC (12:45 China), canonical answers appeared for candidate 8d4fdb20:
 16 records bound to the selected Session API. The [canonical receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/LAZY-PREFILL-FIRST-CANONICAL-RECEIPT.json)
 preserves its hash/source/timestamp and live worker Goal. Complete review,
 quality/control, full timing and independent source admission remain pending.
+
+At 04:47 UTC canonical worker timing is live under benchmark PID74343, with
+initial full40 arm files present. The [first primary receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/LAZY-PREFILL-FIRST-PRIMARY-RECEIPT.json)
+records only hashes, counts and timestamps. The immutable candidate is8d4fdb20;
+full worker and independent acceptance remain pending.
