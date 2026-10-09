@@ -358,3 +358,11 @@ verifies279 archive files, runtime/package/checkpoint bindings,42 raw state file
 and exact integration bytes. Next is native-KV allocation on the admitted source.
 Final source qualification, public delivery and search coverage remain incomplete;
 this source-pair result is not a new SGLang comparison.
+
+At05:41:57UTC the manager dispatched the bounded native-KV allocation trial
+from84ab19d7. Its [launch receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/KV-QUANTUM-LAUNCH-RECEIPT.json)
+records a live Goal with nonzero activity and exact task/source hashes. No new
+candidate measurement was present at that observation. Semantic comparisons
+retain the original df22 corpus; performance pairs use the accepted84ab19d7
+base. Worker handoff remains07:05:56UTC /15:05:56China; campaign source cutoff
+18:43:22China and hard end20:43:22China remain unchanged.
