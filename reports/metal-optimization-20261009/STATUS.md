@@ -5,7 +5,7 @@ Owner scope: local Metal only. Program and completion standard:
 
 | Priority | Target | Latest ET / SGLang completion | Other exposed gap | Decision |
 |---|---|---|---|---|
-|1|Qwen3-0.6B M4 BF16 realQA|217.11 /198.34ms, October9 descriptive study|Two peer answers uncertain; allocator peaks unavailable; versions differ|Async-prefill ENABLE integrated; independent214.813->213.283ms; KV128/64 rejected; fresh-prefix block task next|
+|1|Qwen3-0.6B M4 BF16 realQA|217.11 /198.34ms, October9 descriptive study|Two peer answers uncertain; allocator peaks unavailable; versions differ|Async-prefill ENABLE integrated; independent214.813->213.283ms; KV128/64 rejected; fresh-prefix block task active|
 |2|MiniCPM5-2B M4 BF16 agent|1569.00 /1585.58ms, ET-1.05%|TPOT54.30 /53.36ms, ET+1.76%|Hold while Qwen owns Metal; reevaluate after Qwen stage|
 
 These are descriptive point estimates, not superiority tests. Current Qwen is
@@ -399,3 +399,9 @@ preflight. Worker handoff07:44:57UTC; independent/archive reserve08:19:57UTC.
 One final qualification slot remains reserved. The owner-authorized three agent
 slots share ONE M4 lock; source cutoff18:43:22 China and hard end20:43:22 remain
 unchanged. No scientific closure or completed target delivery is claimed.
+
+Dispatch event142 at06:16:41UTC launched the fresh-prefix task from84ab19d7.
+[Launch receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/PREFIX-BLOCK-LAUNCH-RECEIPT.json)
+confirms the live worker and active Goal with nonzero activity, exact source and
+TASK/contract hashes. At06:17:15UTC no primary HTTP arms were present. The fixed
+earlier handoff07:44:57UTC still binds; no new result or source gain is claimed.
