@@ -288,3 +288,12 @@ CPU audit: campaigns/qwen3-m4-extreme-20261009-s01/preparation/SINGLE-PASS-PREFI
 - 2026-10-09 manager audit: KV allocation128/64 archive427873fa preserves448 complete native outputs and full populated state, but house1.062026736/house-en1.034597775 fail the fixed1.03 case guard despite aggregate0.990504632/0.996803285. No HTTP draw or runtime source admission; independent pre-model receipt rejection retained. Accepted84ab/native256 unchanged. Outcome-only curation; no general performance ANTI, no unchanged redraw. See campaigns/qwen3-m4-extreme-20261009-s01/preparation/KV-QUANTUM-TERMINAL-AUDIT.json.
 
 - 2026-10-09T06:42:10Z campaign-merge **qwen-extreme-prefill-compilation** [STOP] gate=n/a — STOP after the complete one-form native screen; accepted runtime restored, regression tests committed, complete state and answer evidence retained, no HTTP gain
+
+
+2026-10-09 manager audit: **qwen-extreme-prefill-compilation** STOP/archiveb813d935;
+native283.893171768→284.280670563ms, ratio1.001364946, with school-en1.055019034
+and voldemort-en1.045837619 failing1.03. All256 plain outputs and15,561 raw
+state difference arrays audited; no HTTP draw or runtime admission. Supervisor
+refuses missing worker receipt before independent collection. Accepted84ab
+unchanged; no new general mechanism recipe or unchanged retry. Evidence:
+campaigns/qwen3-m4-extreme-20261009-s01/preparation/PREFIX-BLOCK-TERMINAL-AUDIT.json.

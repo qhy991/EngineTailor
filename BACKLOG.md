@@ -2,6 +2,27 @@
 
 ## 2026-10-09 local Metal restart — current campaign
 
+2026-10-09T06:45Z — **qwen-extreme-constant-preparation — ELIGIBLE** for
+OPEN realQA-v1/path_bringup/floor1.1, with measurement before any source edit.
+Prefix archiveb813d935 leaves accepted84ab and its M1 body unchanged. The selected
+router builds28 index arrays and56 position-row slices per uniform M1 call;
+historical complete lazy construction0.6028125ms is an inclusive, order-confounded
+envelope, not this preparation share. Fresh full baseline and bounded actual
+preparation attribution are mandatory; absent usable headroom means STOP without
+coding. One exact-key position-only form, fixed complete native filter, one frozen
+candidate and unchanged three full40 draws. Handoff08:14:54Z, independent/archive
+08:49:54Z; source cutoff10:43:22Z, hard end12:43:22Z and final slot unchanged.
+Evidence: campaign preparation/DECODE-PREPARATION-FINAL-PREFLIGHT.json and
+DECODE-PREPARATION-DISPATCH-WINDOW.json. No inherited cache or full-step gain.
+
+2026-10-09T06:45Z — **qwen-extreme-prefill-compilation — TESTED_STOP**.
+Archiveb813d935; fixed native ratio1.001364946, school-en1.055019034 and
+voldemort-en1.045837619 exceed1.03. No HTTP draw or runtime admission; supervisor
+rejects missing worker receipt before independent draw. All256 plain outputs,
+273 state observations and15,561 raw difference arrays audited. A changed
+source/workload mechanism addressing these regressions is required to reopen;
+no unchanged retry or general graph ceiling. See PREFIX-BLOCK-TERMINAL-AUDIT.json.
+
 2026-10-09T06:15Z — **qwen-extreme-prefill-compilation — ELIGIBLE**.
 KV archive427873fa leaves accepted84ab/native256 unchanged. Exact source/API/recipe
 bindings rechecked; strict v2 contract PASS. One fresh-prefix block compiler,
