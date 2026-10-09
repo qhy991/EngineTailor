@@ -1,6 +1,6 @@
 # recipes index — one line each (update in the same commit as the recipe)
 
-Latest local Metal curation audit: [2026-10-09 inventory and dispositions](../reports/metal-optimization-20261009/RECIPE-AUDIT.md).
+Latest local Metal curation audit: `reports/metal-optimization-20261009/RECIPE-AUDIT.md`.
 The audit covers archived M4 results and recipe custody; it is not a new performance qualification.
 
 | id | op | bottleneck | verdict | hook |
