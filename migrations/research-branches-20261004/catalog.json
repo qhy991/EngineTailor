@@ -164,7 +164,7 @@
           "canonical_branch": "main",
           "retention_snapshot_main_commit": "2c5e8cb378de743d97881740a8047824895bc711",
           "shipped_in_target": false,
-          "task_recovery_bundle": "/home/qinhaiyan/ane-retention-archives/20260801-owner-approved-cleanup-v1/pre-cleanup-refs.bundle"
+          "task_recovery_bundle": "$HOME/ane-retention-archives/20260801-owner-approved-cleanup-v1/pre-cleanup-refs.bundle"
         },
         "model": "GLM-5.2 production SGLang plus FlashMLA",
         "overlay_files": [
@@ -183,7 +183,7 @@
         "qualification": "bootstrap_only_not_production; no GPU GATE PASS",
         "schema_version": 2,
         "source_commit": "a1b073c309d2b6cf3f2d6ac67f23e4e917e47e80",
-        "source_repository": "/home/qinhaiyan/Agents-Native-Engine-glm52-mla-adapter",
+        "source_repository": "$HOME/Agents-Native-Engine-glm52-mla-adapter",
         "structural_validation": {
           "commands": [
             "python -m compileall -q .",
@@ -295,7 +295,7 @@
           "canonical_branch": "main",
           "retention_snapshot_main_commit": "2c5e8cb378de743d97881740a8047824895bc711",
           "shipped_in_target": false,
-          "task_recovery_bundle": "/home/qinhaiyan/ane-retention-archives/20260801-owner-approved-cleanup-v1/pre-cleanup-refs.bundle"
+          "task_recovery_bundle": "$HOME/ane-retention-archives/20260801-owner-approved-cleanup-v1/pre-cleanup-refs.bundle"
         },
         "model": "meta-llama/Llama-3.1-8B-Instruct",
         "overlay_files": [
@@ -308,7 +308,7 @@
         "qualification": "historical_evidence_only; projection requires requalification",
         "schema_version": 2,
         "source_commit": "34722ae6bf997cd3d8f8a67cb67da2b8e984fc1b",
-        "source_repository": "/home/qinhaiyan/Agents-Native-Engine",
+        "source_repository": "$HOME/Agents-Native-Engine",
         "structural_validation": {
           "commands": [
             "python -m compileall -q .",
@@ -421,7 +421,7 @@
           "canonical_branch": "main",
           "retention_snapshot_main_commit": "2c5e8cb378de743d97881740a8047824895bc711",
           "shipped_in_target": false,
-          "task_recovery_bundle": "/home/qinhaiyan/ane-retention-archives/20260801-owner-approved-cleanup-v1/pre-cleanup-refs.bundle"
+          "task_recovery_bundle": "$HOME/ane-retention-archives/20260801-owner-approved-cleanup-v1/pre-cleanup-refs.bundle"
         },
         "model": "meta-llama/Llama-3.1-8B-Instruct",
         "overlay_files": [
@@ -437,7 +437,7 @@
         "qualification": "historical_evidence_only; active structural campaign not frozen",
         "schema_version": 2,
         "source_commit": "34722ae6bf997cd3d8f8a67cb67da2b8e984fc1b",
-        "source_repository": "/home/qinhaiyan/Agents-Native-Engine",
+        "source_repository": "$HOME/Agents-Native-Engine",
         "structural_validation": {
           "commands": [
             "python -m compileall -q .",
@@ -521,7 +521,7 @@
           "canonical_branch": "main",
           "retention_snapshot_main_commit": "2c5e8cb378de743d97881740a8047824895bc711",
           "shipped_in_target": false,
-          "task_recovery_bundle": "/home/qinhaiyan/ane-retention-archives/20260801-owner-approved-cleanup-v1/pre-cleanup-refs.bundle"
+          "task_recovery_bundle": "$HOME/ane-retention-archives/20260801-owner-approved-cleanup-v1/pre-cleanup-refs.bundle"
         },
         "model": "Oasis-500M DiT-S/2 + ViT-L/20 VAE",
         "overlay_files": [
@@ -537,7 +537,7 @@
         "qualification": "historical_evidence_only; active campaign not frozen",
         "schema_version": 2,
         "source_commit": "34722ae6bf997cd3d8f8a67cb67da2b8e984fc1b",
-        "source_repository": "/home/qinhaiyan/Agents-Native-Engine",
+        "source_repository": "$HOME/Agents-Native-Engine",
         "structural_validation": {
           "commands": [
             "python -m compileall -q .",
@@ -632,7 +632,7 @@
           "canonical_branch": "main",
           "retention_snapshot_main_commit": "2c5e8cb378de743d97881740a8047824895bc711",
           "shipped_in_target": false,
-          "task_recovery_bundle": "/home/qinhaiyan/ane-retention-archives/20260801-owner-approved-cleanup-v1/pre-cleanup-refs.bundle"
+          "task_recovery_bundle": "$HOME/ane-retention-archives/20260801-owner-approved-cleanup-v1/pre-cleanup-refs.bundle"
         },
         "model": "Pi05 pi05_libero_base",
         "overlay_files": [
@@ -662,7 +662,7 @@
         "qualification": "structural_projection_only; Orin requalification required",
         "schema_version": 2,
         "source_commit": "34722ae6bf997cd3d8f8a67cb67da2b8e984fc1b",
-        "source_repository": "/home/qinhaiyan/Agents-Native-Engine",
+        "source_repository": "$HOME/Agents-Native-Engine",
         "structural_validation": {
           "commands": [
             "python -m compileall -q .",
@@ -760,7 +760,7 @@
           "canonical_branch": "main",
           "retention_snapshot_main_commit": "2c5e8cb378de743d97881740a8047824895bc711",
           "shipped_in_target": false,
-          "task_recovery_bundle": "/home/qinhaiyan/ane-retention-archives/20260801-owner-approved-cleanup-v1/pre-cleanup-refs.bundle"
+          "task_recovery_bundle": "$HOME/ane-retention-archives/20260801-owner-approved-cleanup-v1/pre-cleanup-refs.bundle"
         },
         "model": "Qwen/Qwen3-0.6B",
         "overlay_files": [
@@ -799,7 +799,7 @@
         "qualification": "structural_projection_only; M1 Pro requalification required",
         "schema_version": 2,
         "source_commit": "34722ae6bf997cd3d8f8a67cb67da2b8e984fc1b",
-        "source_repository": "/home/qinhaiyan/Agents-Native-Engine",
+        "source_repository": "$HOME/Agents-Native-Engine",
         "structural_validation": {
           "commands": [
             "python -m compileall -q .",
@@ -1035,7 +1035,7 @@
           "canonical_branch": "main",
           "retention_snapshot_main_commit": "2c5e8cb378de743d97881740a8047824895bc711",
           "shipped_in_target": false,
-          "task_recovery_bundle": "/home/qinhaiyan/ane-retention-archives/20260801-owner-approved-cleanup-v1/pre-cleanup-refs.bundle"
+          "task_recovery_bundle": "$HOME/ane-retention-archives/20260801-owner-approved-cleanup-v1/pre-cleanup-refs.bundle"
         },
         "model": "Qwen/Qwen3-4B",
         "overlay_files": [
@@ -1074,7 +1074,7 @@
         "qualification": "historical_evidence_only; projection requires requalification",
         "schema_version": 2,
         "source_commit": "34722ae6bf997cd3d8f8a67cb67da2b8e984fc1b",
-        "source_repository": "/home/qinhaiyan/Agents-Native-Engine",
+        "source_repository": "$HOME/Agents-Native-Engine",
         "structural_validation": {
           "commands": [
             "python -m compileall -q .",
@@ -1337,7 +1337,7 @@
           "canonical_branch": "main",
           "retention_snapshot_main_commit": "2c5e8cb378de743d97881740a8047824895bc711",
           "shipped_in_target": false,
-          "task_recovery_bundle": "/home/qinhaiyan/ane-retention-archives/20260801-owner-approved-cleanup-v1/pre-cleanup-refs.bundle"
+          "task_recovery_bundle": "$HOME/ane-retention-archives/20260801-owner-approved-cleanup-v1/pre-cleanup-refs.bundle"
         },
         "model": "Qwen/Qwen3-4B",
         "overlay_files": [
@@ -1405,7 +1405,7 @@
         "qualification": "historical_evidence_only; projection requires requalification",
         "schema_version": 2,
         "source_commit": "34722ae6bf997cd3d8f8a67cb67da2b8e984fc1b",
-        "source_repository": "/home/qinhaiyan/Agents-Native-Engine",
+        "source_repository": "$HOME/Agents-Native-Engine",
         "structural_validation": {
           "commands": [
             "python -m compileall -q .",
@@ -1625,7 +1625,7 @@
           "canonical_branch": "main",
           "retention_snapshot_main_commit": "2c5e8cb378de743d97881740a8047824895bc711",
           "shipped_in_target": false,
-          "task_recovery_bundle": "/home/qinhaiyan/ane-retention-archives/20260801-owner-approved-cleanup-v1/pre-cleanup-refs.bundle"
+          "task_recovery_bundle": "$HOME/ane-retention-archives/20260801-owner-approved-cleanup-v1/pre-cleanup-refs.bundle"
         },
         "model": "Qwen/Qwen3-4B",
         "overlay_files": [
@@ -1660,7 +1660,7 @@
         "qualification": "historical_evidence_only; projection requires B300 requalification",
         "schema_version": 2,
         "source_commit": "34722ae6bf997cd3d8f8a67cb67da2b8e984fc1b",
-        "source_repository": "/home/qinhaiyan/Agents-Native-Engine",
+        "source_repository": "$HOME/Agents-Native-Engine",
         "structural_validation": {
           "commands": [
             "python -m compileall -q .",
@@ -1771,7 +1771,7 @@
           "canonical_branch": "main",
           "retention_snapshot_main_commit": "2c5e8cb378de743d97881740a8047824895bc711",
           "shipped_in_target": false,
-          "task_recovery_bundle": "/home/qinhaiyan/ane-retention-archives/20260801-owner-approved-cleanup-v1/pre-cleanup-refs.bundle"
+          "task_recovery_bundle": "$HOME/ane-retention-archives/20260801-owner-approved-cleanup-v1/pre-cleanup-refs.bundle"
         },
         "model": "Qwen/Qwen3.5-2B",
         "overlay_files": [
@@ -1792,7 +1792,7 @@
         "qualification": "structural_projection_only; RTX5070 requalification required",
         "schema_version": 2,
         "source_commit": "34722ae6bf997cd3d8f8a67cb67da2b8e984fc1b",
-        "source_repository": "/home/qinhaiyan/Agents-Native-Engine",
+        "source_repository": "$HOME/Agents-Native-Engine",
         "structural_validation": {
           "commands": [
             "python -m compileall -q .",
@@ -1910,7 +1910,7 @@
           "canonical_branch": "main",
           "retention_snapshot_main_commit": "2c5e8cb378de743d97881740a8047824895bc711",
           "shipped_in_target": false,
-          "task_recovery_bundle": "/home/qinhaiyan/ane-retention-archives/20260801-owner-approved-cleanup-v1/pre-cleanup-refs.bundle"
+          "task_recovery_bundle": "$HOME/ane-retention-archives/20260801-owner-approved-cleanup-v1/pre-cleanup-refs.bundle"
         },
         "model": "x-square-robot/wall-oss-0.5",
         "overlay_files": [
@@ -1961,7 +1961,7 @@
         "qualification": "historical_evidence_only; active continuation not frozen",
         "schema_version": 2,
         "source_commit": "34722ae6bf997cd3d8f8a67cb67da2b8e984fc1b",
-        "source_repository": "/home/qinhaiyan/Agents-Native-Engine",
+        "source_repository": "$HOME/Agents-Native-Engine",
         "structural_validation": {
           "commands": [
             "python -m compileall -q .",
@@ -2079,7 +2079,7 @@
           "canonical_branch": "main",
           "retention_snapshot_main_commit": "2c5e8cb378de743d97881740a8047824895bc711",
           "shipped_in_target": false,
-          "task_recovery_bundle": "/home/qinhaiyan/ane-retention-archives/20260801-owner-approved-cleanup-v1/pre-cleanup-refs.bundle"
+          "task_recovery_bundle": "$HOME/ane-retention-archives/20260801-owner-approved-cleanup-v1/pre-cleanup-refs.bundle"
         },
         "model": "x-square-robot/wall-oss-0.5",
         "overlay_files": [
@@ -2128,7 +2128,7 @@
         "qualification": "stopped_incomplete; Thor requalification and completion required",
         "schema_version": 2,
         "source_commit": "34722ae6bf997cd3d8f8a67cb67da2b8e984fc1b",
-        "source_repository": "/home/qinhaiyan/Agents-Native-Engine",
+        "source_repository": "$HOME/Agents-Native-Engine",
         "structural_validation": {
           "commands": [
             "python -m compileall -q .",
