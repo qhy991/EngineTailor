@@ -295,3 +295,9 @@ verifies live worker PID 40263 and an active Goal with nonzero activity. Worker
 handoff is 06:04:31 UTC; independent/archive reserve ends 06:39:31 UTC. All
 model work remains serialized on one M4. No new measurement or source gain
 is claimed; final source cutoff 10:43:22 UTC and hard end 12:43:22 UTC remain.
+
+At 04:39 UTC (12:39 China), the prefill-boundary worker produced exploratory
+model-output rows; the worker and its Goal remain live. The
+[first measurement receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/LAZY-PREFILL-FIRST-EXPLORATORY-RECEIPT.json)
+preserves metadata and source hashes. Canonical acceptance remains unstarted;
+no speedup or PASS is inferred from the artifact.
