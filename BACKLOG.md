@@ -2,6 +2,16 @@
 
 ## 2026-10-09 local Metal restart — current campaign
 
+2026-10-09T05:51Z — **qwen-extreme-prefill-compilation — QUEUED**.
+CPU source review at accepted84ab19d7 identifies448 logical native multirow
+prefix-block fallbacks across16 questions/14 shapes. Archived native prefill
+44.605433671ms is an inclusive envelope, removable lower bound0. One fresh-block
+compiler form is distinct from rejected whole-step and changed-token-geometry
+trials. Strict v2 DRAFT passes; active KV allocation is an explicit dependency.
+Rebind actual terminal tip/cache policy and collect a fresh baseline before edits.
+Evidence: campaign preparation/PREFIX-BLOCK-SOURCE-REVIEW.json and
+PREFIX-BLOCK-PREFLIGHT.md. This is not a measured gain or dispatch authorization.
+
 2026-10-09T05:36Z — **qwen-extreme-kv-allocation-quantum — ELIGIBLE**.
 Rebound to admitted84ab19d7; native capacity256 remains on all16 real state
 cases, with unchanged full-history growth and compiled consumer. Fresh plain
