@@ -154,3 +154,5 @@ Consult [recipes](recipes/INDEX.md) before proposing a repeated mechanism.
 - 2026-10-09T09:59:32Z campaign-merge **asr-m2-op-head-packed** [FAIL] gate=PASS complete_output_head_consumer_latency_ms 18.201950437500003->20.7204295 — FAIL/incomplete canonical semantic delivery; completed8448-call draw fails AA and AB, numerical gate/control PASS, successor semantic collection complete with s
 
 - 2026-10-09T10:31:44Z campaign-merge **asr-m2-op-head-receipt** [STOP] gate=PASS teacher_forced_top1_agreement_percent 99.25925925925925->99.25925925925925 — Exact-source recovery completed with fresh GATE PASS, CONTROL PASS, six-pair review and canonical SEMANTIC REVIEW ACCEPTED; STOP, default OFF, archive_only, wit
+
+- 2026-10-09T11:20:26Z campaign-merge **asr-m2-op-mlp-down-packed** [STOP] gate=PASS complete_mlp_consumer_latency_ms 2.4071840911863336->2.478530811059933 — One committed down-only MSL mechanism; 18 exact filters and 12672 exact complete MLP calls; 3612 evaluated selected down outputs; gate/control/canonical semanti
