@@ -569,7 +569,7 @@ p.server(None,None,data,binding,sys.argv[1])
             self.assertEqual(record["checkpoint_sha256_at_failure"],binding["snapshot_sha256"])
 
     def test_minimal_delivery_closure_imports_without_campaign_modules(self):
-        paths=["enginetailor/__init__.py","enginetailor/models/__init__.py","enginetailor/models/mlx/__init__.py", "enginetailor/models/mlx/m4/__init__.py","orchestrate/__init__.py", "enginetailor/models/mlx/m4/engine.py","enginetailor/models/mlx/m4/kernels.py","enginetailor/models/mlx/m4/runtime.py", "enginetailor/models/mlx/contracts.py","enginetailor/models/mlx/snapshot.py","enginetailor/models/mlx/m4/support.py", "enginetailor/models/mlx/gate_m4.py","enginetailor/models/mlx/m4/reference.py","enginetailor/checkpoint.py","enginetailor/kv_cache.py", "orchestrate/lock_run.py","orchestrate/target_m4_realqa.py"]
+        paths=["enginetailor/__init__.py","enginetailor/models/__init__.py","enginetailor/models/mlx/__init__.py", "enginetailor/models/mlx/m4/__init__.py","orchestrate/__init__.py", "enginetailor/models/mlx/m4/engine.py","enginetailor/models/mlx/m4/prefill_schedule.py","enginetailor/models/mlx/m4/kernels.py","enginetailor/models/mlx/m4/runtime.py", "enginetailor/models/mlx/contracts.py","enginetailor/models/mlx/snapshot.py","enginetailor/models/mlx/m4/support.py", "enginetailor/models/mlx/gate_m4.py","enginetailor/models/mlx/m4/reference.py","enginetailor/checkpoint.py","enginetailor/kv_cache.py", "orchestrate/lock_run.py","orchestrate/target_m4_realqa.py"]
         with tempfile.TemporaryDirectory() as folder:
             destination=Path(folder)
             for name in paths:

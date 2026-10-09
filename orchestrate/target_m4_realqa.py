@@ -670,6 +670,8 @@ def server(root, snap, data, binding, port_file):
     eos = binding["inputs"]["eos_token_ids"]
     http = None
     expired = False
+    retiring = False
+    retirement_identity = {key: binding[key] for key in ("source_commit", "delivery_source_commit", "manifest_sha256")}
     try:
         info = {**binding, "selected_api": selected_api(runner),
                 "preparation_peak_memory_bytes": memory(runner)}
@@ -687,7 +689,17 @@ def server(root, snap, data, binding, port_file):
             def do_GET(self):
                 self.json({**info, "peak_memory_bytes": memory(runner)})
             def do_POST(self):
+                nonlocal retiring
                 payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                if self.path == "/retire":
+                    if payload != retirement_identity:
+                        self.send_error(400, "Retirement identity differs from this server")
+                        return
+                    retiring = True
+                    # Acknowledge the request, not successful cleanup. The parent
+                    # must wait for exit0 after the outer finally closes the runner.
+                    self.json({"retiring": True, **retirement_identity})
+                    return
                 ids = payload["prompt"]
                 if (payload.get("n_predict") != 160 or payload.get("ignore_eos") is not False
                         or not any(row["prompt_token_ids"] == ids for row in binding["inputs"]["cases"])):
@@ -728,7 +740,7 @@ def server(root, snap, data, binding, port_file):
         def terminate(*unused): raise KeyboardInterrupt
         signal.signal(signal.SIGTERM, terminate)
         try:
-            while True:
+            while not retiring:
                 http.timeout = min(0.1, remaining(reserve=0.5))
                 http.handle_request()
         except KeyboardInterrupt:
@@ -822,6 +834,12 @@ def arm(root, snap, data, binding, index, destination):
                     save(partial, result, exclusive=False)
                 final = _json_request(url)
                 result["peak_memory_bytes"] = final["peak_memory_bytes"]
+                retirement = {key: binding[key] for key in ("source_commit", "delivery_source_commit", "manifest_sha256")}
+                if _json_request(url + "/retire", retirement) != {"retiring": True, **retirement}:
+                    raise ValueError("public server retirement acknowledgment differs")
+                # Normal completion owns its existing command deadline. Emergency
+                # SIGTERM/SIGKILL grace remains for interruption or a stuck child.
+                process.wait(timeout=remaining(reserve=0.5))
         if process.returncode != 0:
             raise ValueError("public server failed cleanup")
         result.update(swap_before=before, swap_after=finish_job(root, binding, before), status="completed")
