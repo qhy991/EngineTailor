@@ -5,7 +5,7 @@ Owner scope: local Metal only. Program and completion standard:
 
 | Priority | Target | Latest ET / SGLang completion | Other exposed gap | Decision |
 |---|---|---|---|---|
-|1|Qwen3-0.6B M4 BF16 realQA|217.11 /198.34ms, October9 descriptive study|Two peer answers uncertain; allocator peaks unavailable; versions differ|Host independently PASS/archive; nomination inconclusive; prefill source trial active|
+|1|Qwen3-0.6B M4 BF16 realQA|217.11 /198.34ms, October9 descriptive study|Two peer answers uncertain; allocator peaks unavailable; versions differ|Async-prefill worker ENABLE; independent verification pending|
 |2|MiniCPM5-2B M4 BF16 agent|1569.00 /1585.58ms, ET-1.05%|TPOT54.30 /53.36ms, ET+1.76%|Hold while Qwen owns Metal; reevaluate after Qwen stage|
 
 These are descriptive point estimates, not superiority tests. Current Qwen is
@@ -330,3 +330,17 @@ preserves the completed receipt and verifies all 43 sealed artifact hashes.
 The gate process has exited and the worker remains live. Final worker reporting,
 complete answer review and supervisor independent verification are still pending;
 this receipt makes no source-admission claim.
+
+At 05:15:39 UTC the worker recommended ENABLE for async-prefix candidate
+8d4fdb20. Its two full40 draws are 215.507919 -> 212.990700 ms and
+215.979863 -> 213.861481 ms (1.168040% and 0.980824% lower completion latency).
+Both fixed stability and case guards pass. TPOT increases 1.3191% and 1.5114%,
+within the 3% cap; TTFT decreases. Quality is 220/222 on both selected paths,
+and the corrupt control is 0/222. All 16 complete answers remain unchanged.
+The [manager worker audit](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/LAZY-PREFILL-WORKER-AUDIT.json)
+recomputes both draws and rejoins all 3840 primary outputs plus 384 exploratory
+outputs. The fully lazy alternative remains rejected by its case cap.
+
+Supervisor independent verification started at 05:15:40 UTC. Source admission,
+final target qualification and delivery remain pending. The current accepted
+source is still df22; the historical peer table is not replaced by worker data.
