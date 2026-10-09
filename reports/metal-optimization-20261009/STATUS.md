@@ -5,13 +5,14 @@ Owner scope: local Metal only. Program and completion standard:
 
 | Priority | Target | Latest ET / SGLang completion | Other exposed gap | Decision |
 |---|---|---|---|---|
-|1|Qwen3-0.6B M4 BF16 realQA|220.41 /208.40ms, ET+5.76%|TTFT+7.59%; TPOT+4.05%|New environment calibration, then measured source optimization|
-|1 current|Qwen3-0.6B M4 BF16 realQA|217.11 /198.34ms, descriptive worker study|Two peer answers uncertain; allocator peaks unavailable; versions differ|Full peer study complete; ET independent qualification pending|
+|1|Qwen3-0.6B M4 BF16 realQA|217.11 /198.34ms, October9 descriptive study|Two peer answers uncertain; allocator peaks unavailable; versions differ|Full peer study complete; ET independent qualification pending|
 |2|MiniCPM5-2B M4 BF16 agent|1569.00 /1585.58ms, ET-1.05%|TPOT54.30 /53.36ms, ET+1.76%|Hold while Qwen owns Metal; reevaluate after Qwen stage|
 
-These are historical point estimates, not fresh superiority tests. Qwen is
-October7, MiniCPM peers October5; versions differ and peer answers include
-uncertainty. See [exact comparison boundaries](../../docs/FRAMEWORK-COMPARISON.md).
+These are descriptive point estimates, not superiority tests. Current Qwen is
+October9; MiniCPM remains October5. The previous October7 Qwen observation was
+220.41/208.40ms. Retained versions differ and peer answers include uncertainty.
+See [exact comparison boundaries](../../docs/FRAMEWORK-COMPARISON.md) and the
+current worker audit linked below.
 No NVIDIA target is selected. DSpark internal measurements are not mixed into
 this HTTP table. No new speedup has yet been accepted by this restart.
 
