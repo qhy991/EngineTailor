@@ -5,7 +5,7 @@ Owner scope: local Metal only. Program and completion standard:
 
 | Priority | Target | Latest ET / SGLang completion | Other exposed gap | Decision |
 |---|---|---|---|---|
-|1|Qwen3-0.6B M4 BF16 realQA|217.11 /198.34ms, October9 descriptive study|Two peer answers uncertain; allocator peaks unavailable; versions differ|Async-prefill ENABLE integrated; independent214.813->213.283ms; KV128/64 and prefix block rejected; position-preparation task prepared|
+|1|Qwen3-0.6B M4 BF16 realQA|217.11 /198.34ms, October9 descriptive study|Two peer answers uncertain; allocator peaks unavailable; versions differ|Async-prefill ENABLE integrated; independent214.813->213.283ms; KV128/64 and prefix block rejected; position-preparation task active|
 |2|MiniCPM5-2B M4 BF16 agent|1569.00 /1585.58ms, ET-1.05%|TPOT54.30 /53.36ms, ET+1.76%|Hold while Qwen owns Metal; reevaluate after Qwen stage|
 
 These are descriptive point estimates, not superiority tests. Current Qwen is
@@ -423,3 +423,9 @@ admission draw occurred. Accepted84ab and its async-prefix improvement remain.
 The next bounded position-preparation task requires actual cost attribution
 before any source edit, with handoff08:14:54UTC and unchanged original clock.
 Up to3 agents remain authorized; the single physical M4 stays serialized.
+
+
+Event146 at06:46:50UTC dispatched position preparation from84ab. The
+[launch receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/DECODE-PREPARATION-LAUNCH-RECEIPT.json)
+binds exact TASK/contract, live process and active tracked Goal with nonzero
+activity. No completed model measurement or source gain is inferred from launch.
