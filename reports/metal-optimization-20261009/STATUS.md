@@ -5,7 +5,7 @@ Owner scope: local Metal only. Program and completion standard:
 
 | Priority | Target | Latest ET / SGLang completion | Other exposed gap | Decision |
 |---|---|---|---|---|
-|1|Qwen3-0.6B M4 BF16 realQA|217.11 /198.34ms, October9 descriptive study|Two peer answers uncertain; allocator peaks unavailable; versions differ|Full peer study complete; ET independent qualification pending|
+|1|Qwen3-0.6B M4 BF16 realQA|217.11 /198.34ms, October9 descriptive study|Two peer answers uncertain; allocator peaks unavailable; versions differ|Peer archive and ET independent qualification PASS; host diagnostic next|
 |2|MiniCPM5-2B M4 BF16 agent|1569.00 /1585.58ms, ET-1.05%|TPOT54.30 /53.36ms, ET+1.76%|Hold while Qwen owns Metal; reevaluate after Qwen stage|
 
 These are descriptive point estimates, not superiority tests. Current Qwen is
@@ -180,3 +180,16 @@ Worker identical-source qualification216.47585→215.25755ms has interval
 [0.98904262,0.99973035], which excludes1. This is retained as qualification
 telemetry, not a calibration PASS or source speedup. Supervisor independent
 full40/control and archive remain pending; phase0 is not advanced yet.
+
+At03:04:15Z independent verification passed and archive0296869e completed
+03:04:21Z. The [archive audit](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/PEER-AVAILABLE-INDEPENDENT-AUDIT.json)
+checks463 files, the full40 independent draw and1920 complete answer joins.
+Independent primary214.44450→214.43835ms; quality220/222 and corrupt control0/222.
+No source changed. Peer uncertainty, version/length differences and unavailable
+allocator peaks remain; no superiority or resource-parity claim.
+
+The three-STOP pause is handled by the [evidence-backed replan](../../campaigns/qwen3-m4-extreme-20261009-s01/REPLAN-AFTER-ANCHOR.md):
+calibration, zero-draw contention and a completed descriptive study are distinct
+outcomes. Phase0 evidence now permits path-bringup after supported recording;
+the next task measures host-observer bias.13 directions/38 memory items remain
+unresolved. Original12h budget and three-agent/one-M4 amendment are unchanged.

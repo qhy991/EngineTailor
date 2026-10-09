@@ -2,6 +2,19 @@
 
 ## 2026-10-09 local Metal restart — current first task
 
+2026-10-09T03:10:11.425323+00:00 — **qwen-extreme-competitive-anchor — TESTED_STOP**.
+Available-resource follow-up independently PASS, archive0296869e, complete
+bounded peer study; no source changes. Two peer answer uncertainties and missing
+allocator peaks prevent parity claims. Zero-draw cd9a3271 failure remains intact.
+Phase0 completion evidence: campaigns/qwen3-m4-extreme-20261009-s01/FLOOR0-EVIDENCE.md.
+
+2026-10-09T03:10:11.425323+00:00 — **qwen-extreme-host-boundary-diagnostic — ELIGIBLE**
+after supported phase0 record/advance. OPEN cell, path_bringup/floor1.1; diagnostic
+hypothesis and45+35min envelope unchanged from queued entry. Fresh archived
+anchor and independent receipts satisfy dependencies. Exact dispatch window
+will be bound before launch. REPLAN-AFTER-ANCHOR.md records source/profile
+nomination, observer limits, unchanged clock and recipe rationale.
+
 2026-10-09T02:45Z — **qwen-extreme-host-boundary-diagnostic — QUEUED**,
 OPEN realQA cell, path_bringup/floor1.1, read-only/archive-only. Fresh calibration's
 all-call observer distorts complete requests (school-en113.557/149.757ms);
