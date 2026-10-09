@@ -349,3 +349,5 @@ contract or gate fabrication. Existing arrival ledger/source justifies one
 new yield-before-submit hypothesis, not recovery of the failed form.
 
 - 2026-10-09T18:40:02Z campaign-merge **qwen-engine-yield-before-submit** [STOP] gate=FAIL — STOP after native nomination and incomplete production validation; native completion improves1.857884percent with all guards passing, but source gain authority 
+
+2026-10-09 stage02 — qwen-engine-yield-before-submit STOP/gate FAIL: nativeR0.981421162/U0.985013751 and every guard pass; all1280 outputs/21774 arrays audited. Production observer accumulates released-object integer IDs and stops after228 arrays; no runtime fault or source gain established. Registered semantic binding passes; exact-base gain gate refuses. Preserve prepared source and incomplete production result. Evidence: stage02 preparation/YIELD-BEFORE-SUBMIT-TERMINAL-AUDIT.json. No new runtime recipe.

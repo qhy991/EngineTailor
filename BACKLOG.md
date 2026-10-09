@@ -646,3 +646,5 @@ preserving EOS/full request boundaries and ownership. Removable physical share
 unknown; new full40 all-guard nomination before edits.65+20minutes and80final
 reserve, latest18:25Z. Evidence: stage02 REPLAN-AFTER-DECODE-ONLY.md and
 preparation/DECODE-ONLY-TERMINAL-AUDIT.json. No unchanged redraw or guard change.
+
+2026-10-09T18:46Z stage02 — qwen-engine-yield-before-submit PARKED / production verification incomplete. Prepared recovery qwen-engine-yield-prepared-recovery ELIGIBLE for OPEN realqa/path_bringup/floor1.1 only after supported reopening with new per-resume observer CPU proof. Exact archived source, completed native nomination reused without redraw, fresh complete production checks and all three HTTP40 draws.45worker+20independent+80final minutes, latest18:50Z; original clocks/counters fixed. Evidence: stage02 REPLAN-YIELD-PREPARED-RECOVERY.md and preparation/yield-recovery/REVIEW.json.
