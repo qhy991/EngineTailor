@@ -356,7 +356,9 @@ def completion_commit_ready(
     signal races the subsequent ``git commit`` and makes the oracle guard see
     an uncommitted protected-path edit.  The dispatch base is already recorded
     in ``.task-base``; candidate tasks must be ahead of that base, while a
-    read-only measurement must remain exactly on it. No tracked/index change or
+    read-only measurement must remain exactly on it. A failed nomination may
+    finish at the exact base with explicit STOP/FAIL/default-OFF and no
+    acceptance claim, without manufacturing a source commit. No tracked/index change or
     undeclared source path may remain, and the candidate cannot commit
     orchestrator-owned RESULT/run evidence. Untracked RESULT/run artifacts are
     copied separately by archive.sh.
@@ -388,7 +390,13 @@ def completion_commit_ready(
             True,
         )
     try:
-        if int(ahead.stdout.strip()) < 1 and task.get("change_class") != "measurement":
+        if (
+            int(ahead.stdout.strip()) < 1
+            and task.get("change_class") != "measurement"
+            and not handoff.unchanged_candidate_stop(
+                wt, slug, base, candidate, str(task.get("change_class", ""))
+            )
+        ):
             return (
                 False,
                 "TASK-DONE present but worker HEAD has no commit after .task-base",

@@ -251,6 +251,14 @@ worktree, not into `main`. The exact destination commit is recorded. Archive
 and `EXPERIENCE.md` provenance are still committed on `main` for every terminal
 outcome.
 
+A candidate whose nomination screen fails before source edits may hand off at
+its exact dispatch base. Its final report must explicitly declare `STOP`,
+`gate: FAIL`, and `default_on`, `win_bar_met`, and `strategic_merge` all false,
+with matching task identity. Do not manufacture a no-op commit. Dispatch
+binding, source cleanliness, independent verification and archive checks still
+run; this exception grants no gate PASS or source admission. Other candidate
+handoffs still require a commit after their dispatch base.
+
 Cleanup is normally attempted automatically after archive/integration. It can
 be retried explicitly:
 

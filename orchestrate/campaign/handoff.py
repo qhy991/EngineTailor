@@ -14,6 +14,8 @@ import subprocess
 from pathlib import Path
 from typing import Mapping
 
+from . import collect
+
 
 _SOURCE_DIRS = (
     "enginetailor/",
@@ -119,6 +121,37 @@ def compiled_change_intent(worktree: Path) -> tuple[str, list[str], str]:
     ):
         return "", [], "compiled change intent has invalid types"
     return change_class, paths, ""
+
+
+def unchanged_candidate_stop(
+    worktree: Path,
+    slug: str,
+    base_commit: str,
+    candidate_commit: str,
+    change_class: str,
+) -> bool:
+    """Allow a failed nomination to finish without manufacturing a commit.
+
+    This only waives the ahead-of-base check. Source cleanliness, dispatch
+    binding, independent verification and archive policy still apply.
+    """
+    if change_class != "candidate" or candidate_commit != base_commit:
+        return False
+    try:
+        result = collect.collect(worktree / "RESULT.md")
+    except OSError:
+        return False
+    front = result.get("front_matter", {})
+    return (
+        result.get("slug") == slug
+        and result.get("task_done_slug") == slug
+        and front.get("verdict", "").strip().upper() == "STOP"
+        and front.get("gate", "").strip().upper() == "FAIL"
+        and all(
+            result.get(key) is False
+            for key in ("default_on", "win_bar_met", "strategic_merge")
+        )
+    )
 
 
 def change_scope_clean(
