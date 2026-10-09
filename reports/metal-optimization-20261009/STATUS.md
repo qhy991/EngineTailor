@@ -256,3 +256,9 @@ worker 66531 and its Goal remained active. The
 [first exploratory receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/SINGLE-PASS-PREFILL-FIRST-EXPLORATORY-RECEIPT.json)
 records metadata and hashes only. Canonical semantic/acceptance collection had
 not begun; no screen PASS or speedup is inferred from file presence.
+
+At 04:01:19 UTC (12:01:19 China), canonical candidate answers appeared: 16 records
+bound to candidate 0c27c59c and the expected Session API. The
+[first canonical receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/SINGLE-PASS-PREFILL-FIRST-CANONICAL-RECEIPT.json)
+records hash, timestamp and source identity. Review, numerical/control checks,
+full paired timing and independent source admission remain pending.
