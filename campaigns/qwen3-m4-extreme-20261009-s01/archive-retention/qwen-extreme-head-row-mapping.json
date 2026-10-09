@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "campaign": "qwen3-m4-extreme-20261009-s01",
+  "slug": "qwen-extreme-head-row-mapping",
+  "worktree": "/Users/haiyan-mini/Agent4Kernel/enginetailor-qwen-extreme-head-row-mapping",
+  "base_commit": "84ab19d76233da2f41e2872c242021b848e657a0",
+  "candidate_commit": "017b1635316d7e522a6a431f54e220aaa72cbb12",
+  "task_sha256": "ecdf6a5cb8777d06992beedf60395a0f41871c6186b7ebbcc5375b7482394aa1",
+  "contract_sha256": "c857332eda38b56908f47ab1e1b6280f1ccb1b1e456bcbb367b04da1d4cc7fdd",
+  "retain_local_originals": true,
+  "external_root": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/qwen-extreme-head-row-mapping",
+  "metadata_files": [
+    {
+      "path": "runs/qwen-extreme-head-row-mapping/evidence/screen.py",
+      "sha256": "01e96be40fba11f8a9b6a24b8f7ef53692ac5f69664a516b6b6e15695dbcf804"
+    },
+    {
+      "path": "runs/qwen-extreme-head-row-mapping/evidence/screen.json",
+      "sha256": "b0533606fdd3af1bee8b0a2ba185704a3fed6e9c343f652a8d6dfec4b4b37c28"
+    },
+    {
+      "path": "runs/qwen-extreme-head-row-mapping/evidence/capture.py",
+      "sha256": "8c04310376be21a5a3d35e9e3d1188d2816d8d838eecbad70c206958c0e701ac"
+    },
+    {
+      "path": "runs/qwen-extreme-head-row-mapping/evidence/capture.json",
+      "sha256": "6ad11f76c4cacf1a61fe39c9f6823cad7756d6bdfd046225b04de0fd7fff3ce9"
+    },
+    {
+      "path": "runs/qwen-extreme-head-row-mapping/evidence/rejected-head_gemv.py",
+      "sha256": "0cc83ad7a3fc32b7ed089c38bfdc81cda98836144567d76d8dd383ed8978d380"
+    },
+    {
+      "path": "runs/qwen-extreme-head-row-mapping/evidence/trial-stop.json",
+      "sha256": "e3ef70bab153cbda81a0468a284a57467901ad55ac2bb92cc955ea59ad3f5510"
+    },
+    {
+      "path": "runs/qwen-extreme-head-row-mapping/evidence/terminal-audit.json",
+      "sha256": "c7aaa40c267f80d13bd1af79d5a67810e44bccda8c6456655cc5878b08f2be7c"
+    },
+    {
+      "path": "runs/qwen-extreme-head-row-mapping/evidence/final-custody.json",
+      "sha256": "99cc0ae210c77c17a3aa1bdad4cba0339fe73abd69bbd0ff847314fbb5823a47"
+    },
+    {
+      "path": "runs/qwen-extreme-head-row-mapping/evidence/bindings-audit.json",
+      "sha256": "de4c2021631dc216614b67675efdd019ae8d41ee1e3c908edcc21b9e3114be0b"
+    }
+  ],
+  "artifacts": [
+    {
+      "source_path": "runs/qwen-extreme-head-row-mapping/evidence/full-logits-and-differences.npz",
+      "external_path": "/Users/haiyan-mini/.cache/enginetailor/external-evidence/qwen-extreme-head-row-mapping/e4706b18cf0890a6cce8106e355c87668ce7d5c7ca78f0f373150f88da6c9554.npz",
+      "size_bytes": 68111494,
+      "sha256": "e4706b18cf0890a6cce8106e355c87668ce7d5c7ca78f0f373150f88da6c9554",
+      "producer": "The retained screen.py single fixed native/compiler/TM8-BM4 consumer run; exact helper is rejected-head_gemv.py, inputs are states.npz bound by capture.json, and all samples/descriptors are in screen.json.",
+      "reproduction": "Read this unchanged NPZ offline with numpy.load(allow_pickle=False); verify each full BF16 role array and float32 difference against screen.json. Producer reconstruction uses the immutable dispatch source plus the retained rejected helper and captured states. A new model execution requires separate authorization and the common Metal lock; this archive recovery does not rerun the failed screen.",
+      "reason": "The 68,111,494-byte diagnostic NPZ exceeds the unchanged 52,428,800-byte per-file Git archive limit. Preserve both exact local and external copies and all compact metadata, samples, answers, reviews and source. Omit only this NPZ from compact Git projection; no evidence removal, acceptance or runtime admission."
+    }
+  ]
+}
