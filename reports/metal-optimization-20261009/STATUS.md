@@ -116,3 +116,10 @@ had not started. Worker CPU preflight is complete. It bounds primary start at
 handoff; a peer study that cannot fit its full20-minute cap and report reserve
 will remain explicitly unstarted/incomplete. Prospective host-scheduling source
 work is being prepared on CPU, with no phase advance or source dispatch.
+
+At02:12:18Z the latest primary-start bound passed with the actual lock still
+occupied and no canonical semantic output. Manager directed the live worker to
+preserve the unstarted qualification/control/peer outcome and finish its report
+within02:40:38Z. [Cutoff receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/PEER-LATEST-START-CUTOFF.json).
+Terminal verification/archive is pending. Phase0 remains incomplete; no later
+source task or repeated blocked collection has been dispatched.
