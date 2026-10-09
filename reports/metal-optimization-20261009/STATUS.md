@@ -262,3 +262,8 @@ bound to candidate 0c27c59c and the expected Session API. The
 [first canonical receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/SINGLE-PASS-PREFILL-FIRST-CANONICAL-RECEIPT.json)
 records hash, timestamp and source identity. Review, numerical/control checks,
 full paired timing and independent source admission remain pending.
+
+Canonical worker timing has started. At 04:03 UTC benchmark PID 93277 was live
+and the first `realqa/worker/armNN.json` files were present. The
+[first primary receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/SINGLE-PASS-PREFILL-FIRST-PRIMARY-RECEIPT.json)
+preserves metadata; complete worker and independent confirmation remain pending.
