@@ -288,3 +288,10 @@ Independent verification refused before a model draw; archive 2a24f82b retained
 the candidate and no source merged. Campaign tip remains df22. A separate
 native-shape prefill barrier trial is being prepared; host-feedback remains
 blocked and the original 12-hour clock is unchanged.
+
+The separate native-shape prefill-boundary trial dispatched at 04:35:14 UTC
+(12:35:14 China) from unchanged df22. The [launch receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/LAZY-PREFILL-LAUNCH-RECEIPT.json)
+verifies live worker PID 40263 and an active Goal with nonzero activity. Worker
+handoff is 06:04:31 UTC; independent/archive reserve ends 06:39:31 UTC. All
+model work remains serialized on one M4. No new measurement or source gain
+is claimed; final source cutoff 10:43:22 UTC and hard end 12:43:22 UTC remain.
