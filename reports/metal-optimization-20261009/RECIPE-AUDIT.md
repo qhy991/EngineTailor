@@ -215,3 +215,20 @@ warnings=0`. Recipe INDEX SHA256 remains
 5753bac496193e3ffbc7c22f84125d005b50b17922620f4671ce7fabc53376ea.
 No duplicate recipe or unsupported closure-transfer claim was added. Eight
 directions and25 memory associations remain incomplete.
+
+
+## Repaired qualified delivery — 2026-10-09 10:20:44UTC
+
+Targetf09c886f passed exact public hardware qualification with full40/1,920 joins
+and sixteen complete identified reviews. Old356799 failure remains preserved.
+The existing padded-M1 recipe transfer and INDEX now record final Qwen delivery;
+this remains a native-arithmetic design constraint, not padded batching, physical
+overlap or new performance evidence. No additional recipe was created. The
+repair diagnosis and CPU/hardware evidence stay in the campaign archive.
+Source search has seven unresolved directions and24 unresolved associations.
+The new recipe hash is synchronized and reclassified against the existing
+independently admitted lazy-prefill direction; catalogue remains107.
+
+Final check after that transfer update: `recipes=107 changed=1 errors=0 warnings=0`.
+INDEX SHA256: `7ce607714ba1294967fccc832122fb55b5f026e76b6e876690a8d3390a5f9b2c`. Exact classification and source hash are
+in campaign preparation/RECIPE-CLOSEOUT-CHECK.json.

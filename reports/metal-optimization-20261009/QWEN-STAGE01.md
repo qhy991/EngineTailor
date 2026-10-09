@@ -1,12 +1,15 @@
-# Qwen3 M4 stage01 — source promoted; public delivery blocked
+# Qwen3 M4 stage01 — qualified local delivery; search incomplete
 
-Status at 2026-10-09 09:42 UTC: source search is `stopped_incomplete` after all
-12 dispatch attempts. Final source `84ab19d76233da2f41e2872c242021b848e657a0`
-passed independent qualification and was archived at `790269fc79cb9cf476d2508e9907843b4737e387`.
-Supported promotion committed its three-file delta to main at `6639f523c33d8b2c76e485172c184c9450b4171c`.
-The strict local target is `3567997627651bdd16d9aa30237ef647b51b108c`; its public
-hardware qualification failed during service cleanup. It is not hardware-qualified.
-Search coverage remains incomplete; this report does not declare saturation.
+Status at2026-10-09 10:20:44UTC: local target
+`f09c886f4fc9e208b05ccc639ea389e0f349cbe9` is **hardware-qualified**. Its public
+entry completed all40 arms, all1,920 output joins, sixteen full-answer reviews,
+numerical gate and corrupt control. Green receipt, Git note and public status agree.
+Final source84ab19d7 was independently qualified, archived at790269fc and promoted
+to main6639f523. Repair97a57d0d changes only delivery-server retirement; all
+runtime bytes remain the accepted source. Old target356799 remains failed and
+its evidence is retained. Search is **stopped_incomplete** at12/12 task attempts,
+with seven source directions unresolved. No saturation or SGLang superiority
+is claimed. The original12:43:22Z hard end was not extended.
 
 ## Scope and fixed budget
 
@@ -126,12 +129,57 @@ reviewed lifecycle diagnosis/repair and a lawful new qualification identity;
 repackaging the same failed bytes, dropping the failed arm or weakening cleanup
 is not a repair.
 
+## Reviewed normal retirement repair
+
+The [bounded replan](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/PUBLIC-RETIREMENT-REPAIR-REPLAN.md)
+records independent author/reviewer authority and exact before/after adapter
+hashes. Normal arm completion now requests source-bound retirement and waits
+for exit0 after runner cleanup within the inherited deadline. Emergency grace,
+SIGKILL, descendant checks, lease ownership, all numerical/resource validators
+and the complete40 protocol remain unchanged. The historical failure cause is
+not inferred from the CPU reproduction.
+
+Forty adapter tests,107 delivery tests,10 lease tests and smoke passed. The
+existing minimal-closure test omitted an already-required prefill_schedule.py;
+its base failure and one-file inventory correction are retained. Publication
+review proves all21 runtime/overlay files unchanged, with only actual adapter
+bytes and derived metadata differing. Tool pin isf93d4fcd; source pin stays6639.
+New targetf09c886f owns one prospectively authorized complete public collection.
+This is infrastructure recovery within the original budget, not a thirteenth
+optimization task, a redraw of the failed target or a new performance result.
+
+## Completed exact public qualification
+
+At10:20:44UTC the reviewed receipt registered hardware_qualified for targetf09c886f.
+[Green receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/delivery-qualification/f09c886f4fc9-1791540446515284000/reviewed-receipt-1791541244286227000.json)
+SHA256: `5454e9f0bf980fa29d455040ac1012ca1e322d6836849e9d4328c4f732439b09`.
+The [coordinator audit](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/PUBLIC-REPAIRED-DELIVERY-AUDIT.json)
+verifies138 sealed artifacts,5,660,334 bytes, all40 arms and640 warm/640 measured/
+640 native output joins. It binds the identified review of every complete
+original/public pair; all16 remain unchanged, including original factual errors.
+The review-only resume ran no model commands and retained the sealed collection.
+
+Public Session and selected-stream gates are220/222, with108/109 Chinese and
+112/113 English; corrupt control is0/222. The public same-source complete-answer
+metric is214.420196ms, TTFT44.956279ms and TPOT15.811453ms; peak allocator memory
+is1,351,636,200 bytes. These describe this exact delivery. They do not constitute
+another source-pair gain, a refreshed SGLang comparison or a resolved explanation
+for previous absolute-latency differences. The independently admitted source gain
+remains0.712241% from its fixed paired experiment.
+
+Public run.py status matches the qualification note and campaign publication
+state. All model/owned service processes exited and the common Metal lock is
+free. Source search remains stopped_incomplete: supported direction reconciliation
+closes only public delivery, for11/18 closed directions and83/107 closed recipe
+associations. Seven directions and24 associations remain unresolved. No task,
+manager, clock or budget was restarted; the heartbeat is paused after closeout.
+
 ## Remaining search and recipe custody
 
-Eight directions and25 recipe associations remain unresolved before public
+Seven source directions and24 recipe associations remain unresolved after public
 delivery. Full-step graph execution, broader block geometry, host feedback,
 state ownership, attention dispatch and arithmetic seams retain separate evidence
-gaps. Public delivery can close its delivery direction only; it cannot close
+gaps. Public delivery closed its delivery direction only; it cannot close
 these source mechanisms. The [coverage record](../../campaigns/qwen3-m4-extreme-20261009-s01/OPTIMIZATION-COVERAGE.md)
 and [recipe audit](RECIPE-AUDIT.md) retain scope and reopen conditions.
 
@@ -139,7 +187,9 @@ The catalogue has107 recipes. This stage added bounded transfer evidence to the
 existing last-position-head and padded-M1 arithmetic recipes; routine negative
 screens and unchanged-source qualification remain archived outcomes, not new
 recipes. The final browser check after model timing stopped passed:107 recipes, zero
-errors and zero warnings. Delivery failure adds no general mechanism recipe.
+errors and zero warnings. The delivery lifecycle diagnosis/repair and failed draw are retained as infrastructure
+evidence. The existing padded-M1 recipe and INDEX record exact Qwen delivery
+qualification without claiming a new mechanism or performance transfer.
 
 A future authorized stage should keep Qwen3 as the first target until a valid
 current same-contract comparison resolves its observed SGLang gap. First establish

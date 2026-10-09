@@ -13,7 +13,7 @@ date: 2026-10-06
 model-scope: dense-transformer with shared projection weights and independent row reductions
 preconditions: exact installed backend preserves GEMV for matrix M1; consumed noncontiguous batch stride prevents M folding; owned padded buffer covers every read; complete timed consumer includes pad/copy/view costs; numerical/state/semantic/resource gates and independent paired gain remain authoritative
 failure-modes: contiguous reshape can fold rows into M8 GEMM and change BF16 reductions; a fake singleton stride can trigger a copy; another wheel/compiler/shape can change dispatch; narrow array equality is not model acceptance; native observer counts establish neither device timing nor physical traffic; source-pair gains do not admit default ON
-transfer: MiniCPM5-2B official BF16 DSpark / Apple M4 agent-v1 (2026-10-06) independently HELD under two complete five-pair source draws and all1280 reviewed occurrences; exact verified source integrated; later final source qualification and public hardware qualification completed at target df20140e26ea1ef0951747fa192a3891afa24845 on2026-10-07, with defaultOFF and incomplete source search retained (campaigns/minicpm5-m4-dspark-24h/FINAL-DELIVERY-REPORT.md); Qwen3-0.6B/M4 realQA 2026-10-09 design-constraint transfer only, native N-1/M1 retained in async-prefix candidate8d4fdb20 with identical answers/state and independent214.813089438->213.283102580ms; integrated84ab19d7, archive7e43c913. No padded batching or transfer of its dispatch mechanism.
+transfer: MiniCPM5-2B official BF16 DSpark / Apple M4 agent-v1 (2026-10-06) independently HELD under two complete five-pair source draws and all1280 reviewed occurrences; exact verified source integrated; later final source qualification and public hardware qualification completed at target df20140e26ea1ef0951747fa192a3891afa24845 on2026-10-07, with defaultOFF and incomplete source search retained (campaigns/minicpm5-m4-dspark-24h/FINAL-DELIVERY-REPORT.md); Qwen3-0.6B/M4 realQA 2026-10-09 design-constraint transfer only, native N-1/M1 retained in async-prefix candidate8d4fdb20 with identical answers/state and independent214.813089438->213.283102580ms; integrated84ab19d7, archive7e43c913; final source and exact public targetf09c886f4fc9e208b05ccc639ea389e0f349cbe9 hardware-qualified on2026-10-09 (reports/metal-optimization-20261009/QWEN-STAGE01.md). No padded batching or transfer of its dispatch mechanism.
 ---
 
 The incumbent preserved each row's BF16 reduction by issuing a separate M1
@@ -66,3 +66,9 @@ See the [exact archive audit](../campaigns/qwen3-m4-extreme-20261009-s01/prepara
 This supports checking consumed arithmetic while changing scheduling. It does
 not apply padded batching, isolate geometry as the sole rejection cause, prove
 physical overlap, or make every native-shape schedule beneficial.
+
+The Qwen final public delivery completed all40 arms and1,920 reviewed output
+joins at targetf09c886f on2026-10-09. Its repaired delivery-server retirement
+changes no model runtime or arithmetic. This closes that exact delivery only;
+the same-source public metric is not another speed transfer and source search
+remains incomplete. The prior target356799 cleanup failure remains archived.

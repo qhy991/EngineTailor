@@ -604,3 +604,36 @@ blocked through the supported CLI with an evidence-backed repair/reopen conditio
 The source-qualified main promotion and accepted0.712241% gain remain recorded
 separately. Do not restart the terminal campaign, retry this target, or treat the
 remaining clock as permission to alter the judge. See [the stage report](QWEN-STAGE01.md).
+
+
+## Reviewed lifecycle repair and distinct publication — 2026-10-09 10:10 UTC
+
+The [reviewed replan](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/PUBLIC-RETIREMENT-REPAIR-REPLAN.md)
+addresses the missing normal retirement transition. Infrastructure repair97a57d0d
+passed independent source/authority review,40 adapter tests,107 delivery tests,
+10 lease tests and smoke. All21 runtime/overlay paths remain byte-identical.
+New local targetf09c886f4fc9e208b05ccc639ea389e0f349cbe9 uses toolpinf93d4fcd;
+its single full qualification is active under the unchanged12:43:22Z hard end.
+Old target356799 and all failed artifacts remain failed and retained. No manager
+restart, source optimization, runtime promotion or task-counter change occurred.
+Hardware qualification is pending collection and identified full-answer review.
+
+
+## Qualified public delivery and stage closeout — 2026-10-09 10:20:44UTC
+
+Exact local targetf09c886f4fc9e208b05ccc639ea389e0f349cbe9 is hardware_qualified.
+The repaired adapter passed one full40 collection, all1,920 output joins and
+identified review of all16 complete unchanged original/public answer pairs.
+Numerical gate220/222 and corrupt control0/222 pass; source/manifest, resources,
+Git note and public run.py status agree. Coordinator audit:
+campaigns/qwen3-m4-extreme-20261009-s01/preparation/PUBLIC-REPAIRED-DELIVERY-AUDIT.json. Old target356799 and its failed
+collection remain immutable. Public214.420196ms is same-source descriptive
+measurement, not an additional speed gain or SGLang comparison.
+
+Only delivery closes:11/18 directions and83/107 memory associations closed,
+seven source directions and24 associations unresolved. The12-task source budget
+is exhausted and search remains stopped_incomplete, not scientific saturation.
+All model work has ended before the unchanged12:43:22Z hard end. No automatic
+next stage or manager restart; wait for new user authority. Existing107 recipes
+and archives remain managed; the padded-M1 transfer/INDEX now record this exact
+qualified delivery while preserving its limited native-arithmetic scope.
