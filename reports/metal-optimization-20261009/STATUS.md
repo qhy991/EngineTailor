@@ -137,3 +137,9 @@ absent. Manager is reopening the untested anchor under a new bounded task;
 [availability and window receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/PEER-AVAILABLE-DISPATCH-WINDOW.json).
 Handoff03:19:38Z and independent/archive envelope03:54:38Z fit the unchanged
 owner clock. Previous failure stays archived; no measurement result is implied.
+
+`qwen-extreme-competitive-available` dispatched02:25:39Z at unchanged df22.
+Its Astra/xhigh/fast0 Codex process and active Goal with nonzero activity are
+verified in the [launch receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/PEER-AVAILABLE-LAUNCH-RECEIPT.json).
+One worker is active. Latest canonical start02:32:38Z and manager handoff03:19:38Z
+remain binding; this is launch evidence, not a model-measurement receipt.
