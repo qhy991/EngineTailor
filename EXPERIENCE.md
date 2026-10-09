@@ -297,3 +297,5 @@ state difference arrays audited; no HTTP draw or runtime admission. Supervisor
 refuses missing worker receipt before independent collection. Accepted84ab
 unchanged; no new general mechanism recipe or unchanged retry. Evidence:
 campaigns/qwen3-m4-extreme-20261009-s01/preparation/PREFIX-BLOCK-TERMINAL-AUDIT.json.
+
+- 2026-10-09T07:15:06Z campaign-merge **qwen-extreme-constant-preparation** [STOP] gate=n/a — STOP after the complete one-form native screen; only accepted-runtime regression tests committed, trial and all measurements preserved, no HTTP gain claimed.
