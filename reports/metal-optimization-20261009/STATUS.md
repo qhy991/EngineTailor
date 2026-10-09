@@ -67,3 +67,8 @@ lock. No completed primary arm JSON existed at that observation. The
 preserves file hash, count, time and process evidence. Model-output collection
 has begun; worker full40 and independent full40 remain unverified. No latency
 claim, calibration PASS or source admission follows from this liveness record.
+
+The first completed primary arm appeared at01:08:25Z. A subsequent
+[primary-arm receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/FIRST-PRIMARY-ARMS-RECEIPT.json)
+records the growing `armNN.json` inventory and live calibrationPID87137. It
+checks artifact presence/hashes only and makes no partial-draw timing judgment.
