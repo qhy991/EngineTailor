@@ -536,3 +536,11 @@ proves unchanged source, task, net counters and clock. The loop/supervisor is li
 again with the original manager. Final qualification now owns the sole remaining
 task slot. Search coverage remains incomplete; final source and public hardware
 qualification are still pending within the original12:43:22 UTC hard end.
+
+At 08:20 UTC the final read-only qualification task passes strict compilation
+and exact-source preflight at84ab. Handoff09:00:41Z and independent/archive
+09:35:41Z retain ample public-delivery reserve. The
+[bound delivery handoff](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/POST-TERMINAL-DELIVERY-HANDOFF.md)
+records source/spec/task hashes and mandatory checks for continuity after the
+supervisor's task-budget shutdown. It grants no parallel control or premature
+qualification. Dispatch is next; the original clock remains unchanged.
