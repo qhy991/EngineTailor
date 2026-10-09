@@ -635,3 +635,14 @@ must pass before production edits. Oneform75+35minutes plus80final qualification
 latest dispatch17:50Z, sourcecutoff21:16:22Z. No old sample reuse or source admission
 from native timing. Evidence: stage02 preparation/DECODE-ONLY-SCHEDULE-OPTIONS.md,
 SELECTED-SCHEDULE-WORKER-AUDIT.json and SELECTED-SCHEDULE-TERMINAL-AUDIT.json.
+
+2026-10-09T18:17Z stage02 — **qwen-engine-decode-only-schedule — TESTED_STOP
+nomination / TESTED_FAIL independent binding**, archive5e63c0fa, unchangedd770.
+**qwen-engine-yield-before-submit — ELIGIBLE after replan**, same device-feedback
+direction, OPEN realqa/path_bringup/floor1.1. Frozen prior code delays current
+visible delivery until successor submission; measured first decode gaps grow
+while EOS gaps shrink. New form yields current first and submits on resume,
+preserving EOS/full request boundaries and ownership. Removable physical share
+unknown; new full40 all-guard nomination before edits.65+20minutes and80final
+reserve, latest18:25Z. Evidence: stage02 REPLAN-AFTER-DECODE-ONLY.md and
+preparation/DECODE-ONLY-TERMINAL-AUDIT.json. No unchanged redraw or guard change.

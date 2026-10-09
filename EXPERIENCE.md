@@ -338,3 +338,12 @@ for one future prospective test. Physical cause remains unknown; no same-form re
 Evidence: campaigns/qwen3-m4-engine-8h-20261009-s02/preparation/SELECTED-SCHEDULE-TERMINAL-AUDIT.json.
 
 - 2026-10-09T18:10:00Z campaign-merge **qwen-engine-decode-only-schedule** [STOP] gate=FAIL — STOP after complete native40; completion improves1.029151percent but TPOT regresses6.509512percent; production remains at dispatch base and gain admission is ab
+
+2026-10-09 stage02 — qwen-engine-decode-only-schedule STOP/gate FAIL,
+archive5e63c0fa, unchangedd770. NativeR0.989708490/U0.992749580/case1.001841846/
+TTFT0.995148304 but TPOT1.065095120 rejects. All1280 outputs and21774 arrays
+audited. Independent guard/smoke pass; historical rather than registered selected-
+stream semantic collector causes receipt rejection before numerical work.
+Handoff exact-base conflict repaired in trusted-main484ed59f without commit,
+contract or gate fabrication. Existing arrival ledger/source justifies one
+new yield-before-submit hypothesis, not recovery of the failed form.
