@@ -301,3 +301,8 @@ model-output rows; the worker and its Goal remain live. The
 [first measurement receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/LAZY-PREFILL-FIRST-EXPLORATORY-RECEIPT.json)
 preserves metadata and source hashes. Canonical acceptance remains unstarted;
 no speedup or PASS is inferred from the artifact.
+
+At 04:45 UTC (12:45 China), canonical answers appeared for candidate 8d4fdb20:
+16 records bound to the selected Session API. The [canonical receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/LAZY-PREFILL-FIRST-CANONICAL-RECEIPT.json)
+preserves its hash/source/timestamp and live worker Goal. Complete review,
+quality/control, full timing and independent source admission remain pending.
