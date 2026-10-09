@@ -613,3 +613,12 @@ No source gain or final qualification claim; old immutable evidence preserved.
 2026-10-08T13:17Z — **minicpm-astra-renewal-target-eval-roots — PARKED / incomplete**. Archive1ca3d786 retains11 complete arms and one partial at the fixed25-minute cutoff; empty bookkeeping b8552b7d has the exactdf22 tree. No complete effect estimate or nominated source. Independent contract/guard/smoke PASS, missing fresh semantic receipt refused. Reopen only after an independently audited pinned ready helper, complete ownership/retention/reducer checks, realistic full-chain budget and reviewed new fixed20 task committed before old performance inspection; exclude the entire old partial study regardless of unseen values. No continuation/pooling/redraw/calibration. Evidence: campaigns/minicpm5-m4-astra-renewal-20261008/preparation/eval-root-budget-review/TERMINAL-ADOPTION.md and REVIEW.md. Same direction history/counters remain; broad coverage incomplete.
 
 2026-10-08T14:35Z — **minicpm-astra-renewal-target-eval-roots — ELIGIBLE on supported reopening**. New evidence f29ef82e supplies audited exact prepared helpers, full descriptor/paging/cleanup/finalization checks and22 independent CPU tests. New slug minicpm-astra-target-eval-roots-prepared uses SAME direction/floor1.1/source df22, a fresh complete fixed20/142 census and unchanged full40+independent40 admission; old partial draw entirely excluded before effect inspection.35min screen,195min complete chain, latest18:46:03Z, original reserve/deadlines. Evidence: campaigns/minicpm5-m4-astra-renewal-20261008/REPLAN-AFTER-EVAL-ROOTS.md and preparation/eval-root-ready/TASK-REVIEW.json. No unchanged failed-effect redraw or source claim.
+
+2026-10-09 stage02: **qwen-engine-seed-calibration — ELIGIBLE**, OPEN cell
+qwen3-06b-m4-bf16-realqa-v1, floor0.2. Accepted async-prefix source d7706768
+has no fresh calibration; old df22 calibration and84ab mode=qualify are different
+conditions. One full40 worker plus independent full40 and bounded current
+consumer profile, zero source edits. Current recoverable time is unknown.
+Evidence: campaigns/qwen3-m4-engine-8h-20261009-s02/preparation/BOOTSTRAP.json,
+preparation/INDEPENDENT-STARTUP-REVIEW.json and tasks/qwen-engine-seed-calibration.md
+under that campaign. This new-stage authority preserves all stage01 failures.
