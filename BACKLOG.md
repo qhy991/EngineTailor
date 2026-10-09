@@ -2,6 +2,19 @@
 
 ## 2026-10-09 local Metal restart — current first task
 
+2026-10-09T02:45Z — **qwen-extreme-host-boundary-diagnostic — QUEUED**,
+OPEN realQA cell, path_bringup/floor1.1, read-only/archive-only. Fresh calibration's
+all-call observer distorts complete requests (school-en113.557/149.757ms);
+the2.755291ms construction median is not removable headroom. A fixed lightweight
+plain/observer diagnostic with160 full outputs measures this missing prerequisite.
+45-minute worker plus35-minute independent envelope, unchanged source and full
+qualification/control; no gain or calibration redraw. Register source candidate
+only after usable observed boundaries and review. Draft:
+campaigns/qwen3-m4-extreme-20261009-s01/tasks/qwen-extreme-host-boundary-diagnostic.DRAFT.md.
+The diagnostic depends on calibration and the current anchor; phase0 and an
+exact dispatch window remain pending. Host device-feedback direction now
+depends on this diagnostic through supported campaign controls.
+
 2026-10-09T01:44Z — **qwen-extreme-os2701-calibration — TESTED_STOP**,
 superseding the initial ELIGIBLE entry below. Worker and independent full40
 calibrations PASS on macOS27.0.1 at unchanged df22, archive d8d67051. No source
