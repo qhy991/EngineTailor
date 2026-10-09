@@ -80,3 +80,12 @@ the generated minimal base.
 
 See [validation.json](validation.json) for the checks actually performed and
 [the candidate index](INDEX.md) for each source and remaining limitations.
+
+## Path normalization on 2026-10-09
+
+Issue #17 replaces machine-specific Linux home prefixes in catalog.json with
+the documented $HOME notation. All source refs, file identities and dispositions
+are unchanged. validation.json remains the original 2026-10-04 receipt for the
+original catalog. path-normalization-20261009.json binds the original commit and
+old/new catalog hashes and lists the only changed fields. This metadata edit
+does not repeat source conversion or claim hardware qualification.
