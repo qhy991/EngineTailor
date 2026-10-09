@@ -58,3 +58,12 @@ preserved all six failed precollection artifacts with matching hashes and freed
 the canonical output path. The worker may resume with inherited safe-path
 settings; no package/source/gate change, acceptance redraw or deadline extension
 was made. [Controller custody receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/CONTROLLER-SEMANTIC-RECOVERY.json).
+
+At01:07:47Z (09:07:47 China), the resumed semantic collection had produced the
+canonical16-answer candidate file (mtime01:06:15Z). The registered calibration
+process PID87137 and lock wrapper PID87136 were live and held the common Metal
+lock. No completed primary arm JSON existed at that observation. The
+[first actual output receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/FIRST-MEASUREMENT-RECEIPT.json)
+preserves file hash, count, time and process evidence. Model-output collection
+has begun; worker full40 and independent full40 remain unverified. No latency
+claim, calibration PASS or source admission follows from this liveness record.
