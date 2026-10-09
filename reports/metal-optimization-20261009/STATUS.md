@@ -435,3 +435,9 @@ At06:56UTC the position-preparation worker is live with a completed64-row native
 baseline on84ab. The [first baseline receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/DECODE-PREPARATION-FIRST-BASELINE-RECEIPT.json)
 records collection metadata only; no canonical candidate or HTTP arm was present.
 The active experiment has not been adjudicated.
+
+
+At07:09:52UTC both candidatec31578e5 and base84ab canonical16-answer files are
+present. The committed diff is test-only, with no primary HTTP request/arm.
+The [collection receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/DECODE-PREPARATION-CANONICAL-RECEIPT.json)
+records metadata; terminal performance/meaning adjudication is still pending.
