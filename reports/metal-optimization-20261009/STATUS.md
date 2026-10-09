@@ -32,8 +32,29 @@ evidence. Recipe catalog structural check at audit start:107 entries,0 errors,
 0 warnings. Preserve all experiment archives, including rejected source diffs;
 maintain reusable lessons separately without keeping rejected runtime variants.
 
-The periodic coordinator follows the program and updates this file at stage
-boundaries. Until exact-tip qualification and closure criteria are met, the
-search is **incomplete**.
+The campaign manager owns current-stage status and recipe updates. The periodic
+coordinator monitors liveness and stage closeout. Until exact-tip qualification
+and closure criteria are met, the search is **incomplete**.
 
 Coordinator heartbeat: automation `metal`, active every15minutes on this chat.
+
+## Stage01 launch and owner amendment — 2026-10-09 01:00UTC
+
+The calibration task was dispatched at00:50:54Z from exactdf22. Both manager and
+worker have active tracked Goals and observed live processes; worker selection
+is Codex/Astra/xhigh/fast0. The [launch receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/LAUNCH-RECEIPT.json)
+binds the immutable TASK/contract and distinguishes preparation artifacts from
+actual measurement. No new calibration PASS or source gain is claimed.
+
+The owner now permits up to3 concurrent worker agents within the original total
+12hours, on ONE physical M4. Agent-session lease slots0,1,2 do not represent
+three GPUs; all model/heavy work uses the same Metal lock. The active contract,
+source cutoff18:43:22 China and hard end20:43:22 China remain unchanged. After
+closeout, wait for added owner budget; automatic stage renewal is superseded.
+See [the prospective amendment](../../campaigns/qwen3-m4-extreme-20261009-s01/OWNER-PARALLEL-20261009.md).
+
+A semantic child import failed before model output or any timing arm. The manager
+preserved all six failed precollection artifacts with matching hashes and freed
+the canonical output path. The worker may resume with inherited safe-path
+settings; no package/source/gate change, acceptance redraw or deadline extension
+was made. [Controller custody receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/CONTROLLER-SEMANTIC-RECOVERY.json).
