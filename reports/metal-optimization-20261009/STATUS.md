@@ -6,6 +6,7 @@ Owner scope: local Metal only. Program and completion standard:
 | Priority | Target | Latest ET / SGLang completion | Other exposed gap | Decision |
 |---|---|---|---|---|
 |1|Qwen3-0.6B M4 BF16 realQA|220.41 /208.40ms, ET+5.76%|TTFT+7.59%; TPOT+4.05%|New environment calibration, then measured source optimization|
+|1 current|Qwen3-0.6B M4 BF16 realQA|217.11 /198.34ms, descriptive worker study|Two peer answers uncertain; allocator peaks unavailable; versions differ|Full peer study complete; ET independent qualification pending|
 |2|MiniCPM5-2B M4 BF16 agent|1569.00 /1585.58ms, ET-1.05%|TPOT54.30 /53.36ms, ET+1.76%|Hold while Qwen owns Metal; reevaluate after Qwen stage|
 
 These are historical point estimates, not fresh superiority tests. Qwen is
@@ -165,3 +166,16 @@ The next prospective step is a queued read-only host-boundary diagnostic,
 dependent on the current anchor and phase0 completion. Its strict v2 draft
 measures observer bias before source scheduling is considered; no source trial
 has been dispatched or gain accepted.
+
+At02:50:41Z the worker reported STOP/archive-only with gate/control PASS and
+unchanged df22. The [manager worker audit](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/PEER-AVAILABLE-WORKER-AUDIT.json)
+rechecks all1920 primary and256 peer occurrences, complete answer reviews,
+eight serialized clean services, timing reduction and runtime/package/checkpoint
+bindings. Current descriptive ET/SGLang completion is217.11146/198.33620ms.
+SGLang retains two uncertain station answers, and actual peer allocator peaks
+are unavailable. No quality/resource parity or superiority is established.
+
+Worker identical-source qualification216.47585→215.25755ms has interval
+[0.98904262,0.99973035], which excludes1. This is retained as qualification
+telemetry, not a calibration PASS or source speedup. Supervisor independent
+full40/control and archive remain pending; phase0 is not advanced yet.
