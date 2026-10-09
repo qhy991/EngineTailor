@@ -1,6 +1,6 @@
 # Qwen3 M4 stage01 — delivery pending
 
-Status at 2026-10-09 08:32 UTC: the campaign has admitted one source change,
+Status at 2026-10-09 08:49 UTC: the campaign has admitted one source change,
 async native-shape prefill, at `84ab19d76233da2f41e2872c242021b848e657a0`.
 Final source qualification is running. Promotion, public target publication and
 exact public-entry hardware qualification have not yet completed. Search coverage
@@ -68,9 +68,13 @@ recovery retain the original task, deadlines and counted failed attempt.
 
 The last task, `qwen-extreme-final-source-qualification`, is read-only at exact
 `84ab19d7`, with worker handoff 09:00:41 UTC. Its canonical 16-answer collection
-is present and the manager has read every complete pair. Worker full40,
-independent full40, controls, occurrence joins and final archive are still
-pending. Same-source timings are descriptive and cannot add another gain claim.
+is present and the manager has read every complete pair. Worker full40, numerical
+gate, corrupt control and all1,920 occurrence joins pass the
+[manager evidence audit](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/FINAL-SOURCE-WORKER-AUDIT.json).
+The worker same-source timing is252.725612->253.223091ms. Independent full40 and
+the final archive are still pending. Same-source timings are descriptive and
+cannot add another gain claim; the changed absolute latency from earlier studies
+is retained without an unmeasured causal explanation.
 
 Only an independently green exact-tip archive permits supported promotion.
 Publication then requires the reviewed schema-3 closure and qualification through

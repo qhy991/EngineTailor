@@ -559,3 +559,11 @@ The [collection receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/preparati
 binds the exact candidate hash and selected Session API. No primary HTTP request
 or arm existed then. This confirms collection progress; worker and independent
 qualification remain pending.
+
+At08:49:26UTC the [completed worker evidence audit](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/FINAL-SOURCE-WORKER-AUDIT.json)
+passes for final source84ab: full40, all1920 output joins, complete16-answer
+review,220/222 teacher-forced agreement, both language floors and corrupt
+control0/222. Source/checkpoint/package/original bindings match. Same-source
+252.73->253.22ms is descriptive and establishes no new speedup. Worker handoff,
+independent verification and exact archive are still pending; public delivery
+has not occurred.
