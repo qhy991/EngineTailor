@@ -313,3 +313,5 @@ No production install or HTTP draw; accepted runtime84ab unchanged. Supported
 retention preserves the68,111,494-byte NPZ locally and externally; archive retry
 adds no observation. No isolated physical mechanism or new recipe lesson.
 Audit: campaigns/qwen3-m4-extreme-20261009-s01/preparation/HEAD-NOMINATION-TERMINAL-AUDIT.json.
+
+- 2026-10-09T09:10:24Z campaign-merge **qwen-extreme-final-source-qualification** [STOP] gate=PASS equal_category_geomean_complete_answer_e2e_ms 252.72561224661672->253.22309050876302 — Complete worker full40 qualification and corrupt control passed with all1920 reviewed joins; independent supervisor verification remains pending.
