@@ -271,3 +271,10 @@ No new mechanism recipe or graph/host closure. Manager audits preserve complete
 archive/source/package bindings; next distinct trial is single-pass prefill.
 
 - 2026-10-09T04:22:55Z campaign-merge **qwen-extreme-single-pass-prefill** [STOP] gate=FAIL equal_category_geomean_complete_answer_e2e_ms 215.88628346399315->204.25732278299154 — Archive-only STOP; full40 aggregate 215.886283->204.257323ms cannot override the failed 1.03 case cap; no source admission.
+
+2026-10-09T04:30Z — Manager reconciled **qwen-extreme-single-pass-prefill**
+STOP/FAIL, archive 2a24f82b: full40 aggregate gain 5.386614% fails one immutable
+case guard (1.03155356). All 1,920 outputs join 15 identical answers and one
+equivalent +1-token answer. Independent verifier refuses before any draw;
+diagnostic quality/control do not admit source. Current df22 unchanged.
+CPU audit: campaigns/qwen3-m4-extreme-20261009-s01/preparation/SINGLE-PASS-PREFILL-TERMINAL-AUDIT.json.

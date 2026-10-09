@@ -13,6 +13,7 @@ date: 2026-10-05
 preconditions: actual session consumes only final logits row, full decoder/KV still required, unchanged head dtype and full vocabulary, complete fresh-session consumer synchronization, full quality and paired E2E verification
 model-scope: dense-transformer, gqa
 failure-modes: lazy backend may already prune unused head rows; slicing earlier decoder positions corrupts KV history; changing GEMM row count can change BF16 rounding; isolated barrier head timing overstates removable consumer cost; free-running length changes cannot prove speedup
+transfer: Qwen3-0.6B/M4 BF16 realQA on2026-10-09 did not satisfy the head-work precondition because prefix logits were already lazy-dead. Distinct full-prompt schedule candidate0c27 reduced aggregate worker latency215.886283->204.257323ms but failed case ratio1.03155356>1.03; archive2a24f82b, no admission or confirmation draw. See campaign SINGLE-PASS-PREFILL-TERMINAL-AUDIT.json.
 ---
 
 Keep the full prompt decoder and cache publication, then restrict the output
@@ -42,3 +43,12 @@ filter's head-cost fraction does not explain the larger request gain. The
 conditional verdict describes transfer preconditions, not pending admission on
 this pinned target. Re-establish the full consumer and independent quality and
 timing protocol on any new backend or workload.
+
+Qwen3 transfer on 2026-10-09 retained full decoder history but changed the last
+prompt token from native M1 to a multi-token backbone. Fifteen complete answers
+remained identical; one equivalent answer gained a token. The primary aggregate
+improvement could not override its pre-registered per-case latency failure.
+This rejects that exact source under that contract; it does not establish a
+general prefill ceiling or prove a unique cause. The manager rehashed the
+[complete archive](../runs/qwen-extreme-single-pass-prefill/RESULT.md) and checked
+all 1,920 output joins. Retain native-shape alternatives as separate hypotheses.

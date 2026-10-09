@@ -2,6 +2,24 @@
 
 ## 2026-10-09 local Metal restart — current first task
 
+2026-10-09T04:30Z — **qwen-extreme-single-pass-prefill — TESTED_STOP**.
+Archive 2a24f82b, candidate 0c27c59c; worker40 215.886283 -> 204.257323 ms,
+ratio 0.946133860408, but voldemort-en 1.031553562443 exceeds 1.03. Independent
+verification rejects the failed worker receipt before a draw. Fifteen exact
+answers and one equivalent +1-token answer; no source admission or unchanged
+redraw. Reopen requires a source-distinct mechanism and unchanged full guards.
+Evidence: campaigns/qwen3-m4-extreme-20261009-s01/preparation/SINGLE-PASS-PREFILL-TERMINAL-AUDIT.json.
+
+2026-10-09T04:30Z — **qwen-extreme-lazy-prefill-boundary — ELIGIBLE**
+for OPEN realQA-v1/path_bringup/floor 1.1 after the archived prefill result.
+Preserve native prefix N-1 and final M1 geometry; test deferred prefix evaluation
+or one asynchronous prefix submission without the intermediate global drain.
+Fresh native prefill 46.794193 ms/15.1667% is the measured consumer envelope,
+with removable lower bound zero. No head projection savings or source-gain
+transfer is assumed. Two bounded forms, one frozen candidate, 90 worker +
+35 independent/archive minutes, unchanged three full40 draws and all guards.
+Evidence: campaign preparation/LAZY-PREFILL-PREFLIGHT.md; exact window pending.
+
 2026-10-09T04:05Z — **qwen-extreme-final-source-qualification — QUEUED**.
 Mandatory read-only exact-tip closeout, current path_bringup floor 1.8; reserve
 one task slot, 45 worker + 35 independent/archive minutes and at least 40 further

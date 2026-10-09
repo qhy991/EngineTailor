@@ -140,3 +140,14 @@ The audit verifies catalogue structure, draft custody and the stated recent
 curation decisions. It does not re-read every historical answer pair, rerun
 historical performance, validate every external tensor blob, or prove all 107
 recipe claims. Those limits remain explicit in the inventory.
+
+## 2026-10-09 04:34 UTC manager curation
+
+Updated existing minicpm-prefill-last-position-head with the Qwen transfer
+limitation after rejected source 0c27 and exact archive 2a24f82b. Prefix head
+work was already lazy-dead; aggregate timing cannot override the fixed case cap.
+No duplicate recipe added. New SHA256
+55009626ba46171785c388ad09f341cb6ec777305f4bd32baccb7632e76bcee9
+was synchronized and reassessed through classify-memory as relevant to the
+tested single-pass direction. Inventory remains 107 recipes. CPU smoke and
+recipe INDEX/schema validation passed; stage-close browser audit remains due.

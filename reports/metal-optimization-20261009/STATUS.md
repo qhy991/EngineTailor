@@ -279,3 +279,12 @@ Coordinator audit reports the candidate is unaccepted: aggregate ratio
 The registered gain gate refused confirmation. Quality/control cannot override
 this failed guard; no unchanged redraw or source integration is permitted.
 Manager terminal review and supervisor archive reconciliation remain pending.
+
+At 04:30 UTC the manager completed the [terminal archive audit](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/SINGLE-PASS-PREFILL-TERMINAL-AUDIT.json):
+144 files, full40 recomputation, all 1,920 answer joins, source/package/checkpoint
+bindings and all 16 complete meanings checked. Worker metric 215.88628 ->
+204.25732 ms remains rejected because one case ratio is 1.03155356 > 1.03.
+Independent verification refused before a model draw; archive 2a24f82b retained
+the candidate and no source merged. Campaign tip remains df22. A separate
+native-shape prefill barrier trial is being prepared; host-feedback remains
+blocked and the original 12-hour clock is unchanged.
