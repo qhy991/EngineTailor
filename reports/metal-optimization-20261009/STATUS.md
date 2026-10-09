@@ -143,3 +143,9 @@ Its Astra/xhigh/fast0 Codex process and active Goal with nonzero activity are
 verified in the [launch receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/PEER-AVAILABLE-LAUNCH-RECEIPT.json).
 One worker is active. Latest canonical start02:32:38Z and manager handoff03:19:38Z
 remain binding; this is launch evidence, not a model-measurement receipt.
+
+Actual model output appeared02:28:13Z: the canonical candidate file contains16
+answers bound to df22 and Session selection, before the latest-start cutoff.
+[First-output receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/PEER-AVAILABLE-FIRST-MEASUREMENT-RECEIPT.json).
+Full qualification/control, peer collection and independent review are pending;
+artifact presence does not establish quality or performance PASS.
