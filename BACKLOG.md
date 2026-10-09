@@ -2,6 +2,17 @@
 
 ## 2026-10-09 local Metal restart — current first task
 
+2026-10-09T04:05Z — **qwen-extreme-final-source-qualification — QUEUED**.
+Mandatory read-only exact-tip closeout, current path_bringup floor 1.8; reserve
+one task slot, 45 worker + 35 independent/archive minutes and at least 40 further
+minutes for public operations before the unchanged 12:43:22Z hard end. Strict
+v2 draft is prepared, but actual final tip/API, completed source search and
+archived admitted evidence must be rebound before ELIGIBLE/dispatch. Explicit
+successful_source_qualification marker, complete worker/independent full40,
+all meaning joins and exact immutable archive are required. Public delivery is
+a separate dependent direction and remains unresolved. Evidence:
+campaigns/qwen3-m4-extreme-20261009-s01/preparation/FINAL-SOURCE-QUALIFICATION-DRAFT-RECEIPT.json.
+
 2026-10-09T03:51Z — **qwen-extreme-host-boundary-diagnostic — TESTED_STOP**.
 Independent full 40/control PASS and archive dcff03de; unchanged df22. Worker
 and independent source qualification pass, but observer order effects leave
