@@ -155,3 +155,13 @@ live. No partial timing result is used for a decision. Coordinator confirmed
 that the old APXInf service ended without root/manager termination or human
 stop approval. That resolved contention grants no future termination authority.
 The current task and original12-hour deadline remain unchanged.
+
+The latest [collection progress receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/PEER-AVAILABLE-COLLECTION-PROGRESS.json)
+binds all40 primary-arm files and the present peer output/review artifacts.
+Worker PID5529 is live; the terminal report and independent verdict remain
+pending. File presence is not a quality, cleanup or performance PASS.
+
+The next prospective step is a queued read-only host-boundary diagnostic,
+dependent on the current anchor and phase0 completion. Its strict v2 draft
+measures observer bias before source scheduling is considered; no source trial
+has been dispatched or gain accepted.
