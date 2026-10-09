@@ -207,3 +207,9 @@ before the03:22:07Z admission bound. [First actual output receipt](../../campaig
 binds its exact hash, source and selected Session API. Worker remains live.
 Full qualification, the fixed lightweight observation and independent review
 are pending; no source change or measured improvement is claimed.
+
+At03:21:58Z the host diagnostic qualification is live with14 of40 arm files
+observed. [Progress receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/HOST-DIAGNOSTIC-ARM-PROGRESS.json).
+This is collection progress only. A later single-pass prefill candidate draft
+is prepared and strictly compiles, but awaits the host result and exact-source
+review. No second model task is dispatched.
