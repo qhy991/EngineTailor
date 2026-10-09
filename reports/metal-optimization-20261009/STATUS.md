@@ -250,3 +250,9 @@ checks an active tracked Goal and live worker process, immutable task hashes,
 and all 24 unrelated tracked edits. One agent slot is occupied on one physical
 M4; all model work remains serialized. Worker handoff is 05:22:23 UTC,
 independent/archive envelope 05:57:23 UTC. No source gain or task PASS is claimed.
+
+At 04:00 UTC (12:00 China), exploratory prefill result artifacts appeared while
+worker 66531 and its Goal remained active. The
+[first exploratory receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/SINGLE-PASS-PREFILL-FIRST-EXPLORATORY-RECEIPT.json)
+records metadata and hashes only. Canonical semantic/acceptance collection had
+not begun; no screen PASS or speedup is inferred from file presence.
