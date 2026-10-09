@@ -201,3 +201,9 @@ verifies Astra/xhigh/fast0, live PID93252 and an active tracked Goal with nonzer
 activity. Handoff03:57:07Z; full independent/archive envelope04:32:07Z. One
 worker is active; two agent slots remain, and all Metal work stays serialized.
 No model-result or source-gain claim follows from launch.
+
+The diagnostic task produced its canonical16-answer file at03:14:37Z,
+before the03:22:07Z admission bound. [First actual output receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/HOST-DIAGNOSTIC-FIRST-MEASUREMENT-RECEIPT.json)
+binds its exact hash, source and selected Session API. Worker remains live.
+Full qualification, the fixed lightweight observation and independent review
+are pending; no source change or measured improvement is claimed.
