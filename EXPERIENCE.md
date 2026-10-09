@@ -150,3 +150,5 @@ Consult [recipes](recipes/INDEX.md) before proposing a repeated mechanism.
 - 2026-10-09T08:02:24Z campaign-merge **asr-m2-op-decoder-qkv** [STOP] gate=PASS complete_text_attention_consumer_latency_ms 1.3880736691354103->1.5769676606735965 — One committed segmented MSL QKV entry preserves all 707 original parameter owners;27 exact stock states and 19008 complete calls;3612 evaluated selected decode 
 
 - 2026-10-09T08:29:49Z campaign-merge **asr-m2-op-encoder-quartet** [STOP] gate=PASS complete_audio_attention_consumer_latency_ms 2.039273375->1.9150518124999998 — Finished exact source restoration, fresh 27-state prechecks, all 19008 fixed calls, full quality and semantic review; quartet-end validation does not qualify lo
+
+- 2026-10-09T09:59:32Z campaign-merge **asr-m2-op-head-packed** [FAIL] gate=PASS complete_output_head_consumer_latency_ms 18.201950437500003->20.7204295 — FAIL/incomplete canonical semantic delivery; completed8448-call draw fails AA and AB, numerical gate/control PASS, successor semantic collection complete with s
