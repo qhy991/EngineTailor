@@ -278,3 +278,5 @@ case guard (1.03155356). All 1,920 outputs join 15 identical answers and one
 equivalent +1-token answer. Independent verifier refuses before any draw;
 diagnostic quality/control do not admit source. Current df22 unchanged.
 CPU audit: campaigns/qwen3-m4-extreme-20261009-s01/preparation/SINGLE-PASS-PREFILL-TERMINAL-AUDIT.json.
+
+- 2026-10-09T05:29:35Z campaign-merge **qwen-extreme-lazy-prefill-boundary** [ENABLE] gate=PASS equal_category_geomean_complete_answer_e2e_ms 215.9798634357275->213.86148060204414 — Native-shape async prefill preserves answers and state; two full40 worker draws pass with 1.168040percent and 0.980824percent complete-answer gains; supervisor 
