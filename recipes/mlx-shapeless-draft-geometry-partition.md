@@ -13,6 +13,7 @@ date: 2026-10-06
 preconditions: complete consumed proposal body, immutable BF16 weights, explicit current positions and ten valid-prefix arrays, fresh versus retained geometry separation, fixed context row count per function, native state publication and scratch trim outside pure graph
 model-scope: dense-transformer, gqa, trained block drafter
 failure-modes: successful callable trace can still change logits/proposals; shape metadata and empty/nonempty state are not automatically live; Python tracing counters do not measure replay or physical launches; fidelity alone does not establish paired latency gain
+transfer: MiniCPM5-2B official BF16 DSpark / Apple M4 (2026-10-08) ADAPTED to fixed-seven-row stateless FFN closures: all624 restored complete proposal calls preserve logits/proposals/full KV; five traces without warmed retrace. Complete20-arm census screen ratio0.999063560/upper95 1.000457480 fails nomination. No runtime edit, model gate, source admission or general graph closure. Evidence runs/minicpm-astra-drafter-ffn-graph and independent ffn-screen-review/REVIEW.md.
 ---
 
 The useful boundary is live state and geometry, not whether the compiler returns
@@ -66,3 +67,12 @@ Evidence: [exact source diff](../runs/minicpm-dspark-official-draft-graph/diff.p
 [immutable result](../runs/minicpm-dspark-official-draft-graph/RESULT.md),
 and the independent archive review named above. The rejected implementation
 remains reconstructible from this archive and is absent from the admitted tip.
+
+A [separate fixed-row FFN screen](../runs/minicpm-astra-drafter-ffn-graph/RESULT.md)
+on 2026-10-08 kept geometry and state outside five stateless closures. All 624
+complete proposals matched restored native logits, proposals and full KV state;
+five closures traced once. The actual complete-consumer ratio was
+0.999063560068 with upper95 1.000457480097, so nomination failed despite the
+positive point estimate. The [independent CPU review](../campaigns/minicpm5-m4-astra-renewal-20261008/preparation/ffn-screen-review/REVIEW.md)
+recomputed all twenty arms. This supports the boundary and measurement cautions,
+without isolating a new cause of flat timing or ruling out other graph scopes.

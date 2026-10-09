@@ -1,5 +1,19 @@
 # EngineTailor measured backlog
 
+## 2026-10-09 local Metal restart — current first task
+
+- **qwen-extreme-os2701-calibration — ELIGIBLE**, cell
+  `qwen3-06b-m4-bf16-realqa-v1`, floor0.2, measurement/archive-only.
+  The verified macOS27.0→27.0.1 epoch permits one new registered worker40
+  plus independent40, with every old failure preserved and unchanged judge.
+  [Environment evidence](campaigns/qwen3-m4-extreme-20261009-s01/preparation/ENVIRONMENT-EPOCH.md),
+  [bounded TASK](campaigns/qwen3-m4-extreme-20261009-s01/tasks/qwen-extreme-os2701-calibration.md).
+  Historical head3.979ms is a profile lead, not current removable time.
+  Source experiments depend on independent calibration and fresh profile.
+  Follow [the continuous Metal program](docs/METAL-OPTIMIZATION-PROGRAM.md);
+  no unchanged redraw or inference of saturation from a STOP streak.
+
+
 2026-10-08T07:08Z — **minicpm-astra-msl-query-qualification — TESTED_STOP**,
 superseding its earlier ELIGIBLE row. Complete worker40 ratio1.001584014,
 upper95%1.004486708 and independent40 ratio0.9982930633, upper1.0039655503

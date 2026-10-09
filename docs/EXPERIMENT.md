@@ -44,6 +44,12 @@ is never sufficient — see AGENTS orchestrator-step-5).
 
 ## 3. Stopping rule
 
+**Prospective Metal amendment, 2026-10-09:** New local Metal stages under the
+owner's continuous-optimization request use the stricter
+[evidence-closed standard](METAL-OPTIMIZATION-PROGRAM.md). Three STOPs or three
+cycles without a5% WIN trigger replan, not saturation. Historical contracts and
+recorded verdicts below remain immutable.
+
 *(Amended by **A4**, §5c: §3.3 carries a 5% minimum effect size; §3 is executed
 mechanically via the cell-status ledger in [CAMPAIGNS.md](../CAMPAIGNS.md), fed by
 [BACKLOG.md](../BACKLOG.md).)*

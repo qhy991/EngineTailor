@@ -1,0 +1,142 @@
+# Local Metal recipe custody and curation audit — 2026-10-09
+
+The canonical catalogue contains **107 recipes, all tracked in Git**. The local
+M4 archive scan found **74 tracked RESULT reports** and **3 recipe drafts in
+canonical archived patches; all 3 already have tracked, indexed catalogue
+files**. This audit found no missing draft in that bounded scan. It added three
+recent transfer notes and corrected one stale delivery status, without creating
+new recipes from ordinary failed measurements.
+
+This is a custody and curation audit, not a fresh numerical gate or a claim that
+all 107 mechanisms have been independently re-proved. The complete machine
+inventory, source hashes, per-run worker dispositions, recipe links and review
+depth are in [RECIPE-INVENTORY.json](RECIPE-INVENTORY.json).
+
+## Scope and exact counts
+
+Runs were selected by an existing `TASK.md` mentioning Apple M4 / M4 / Metal
+and an existing `RESULT.md`. The 74 matches are the local October Qwen3 and
+MiniCPM work, including the initial `mac-qwen3-local` baseline. Older M1 evidence
+and remote CUDA experiments were not requalified. Worker `recipe_outcomes`
+record consultation or application; a `HELD` label alone is not proof of a
+performance transfer.
+
+| Check | Result |
+|---|---:|
+| Catalogue recipes / Git-tracked recipes | 107 / 107 |
+| Recipes whose primary hardware field names Apple/Metal | 11 |
+| Catalogue recipes directly citing one of these M4 runs | 20 |
+| M4 RESULT reports / Git-tracked RESULT reports | 74 / 74 |
+| Structured recipe-outcome references / distinct IDs | 157 / 38 |
+| Unknown referenced recipe IDs | 0 |
+| Recipe drafts in top-level archived patches / curated files | 3 / 3 |
+| Broken explicit local Markdown links in those 20 linked recipes | 0 |
+| Recent Astra/Perf recipe-disposition sections reviewed | 13 |
+| New recipes / added transfer annotations / stale status repairs | 0 / 3 / 1 |
+
+`python3 -m enginetailor.recipe_browser --check` after the edits returned:
+
+```text
+recipes=107 changed=4 errors=0 warnings=0
+```
+
+The browser's changed count covers recipe documents, not INDEX or this report.
+No target source, archived task contract, frozen corpus or campaign state was
+changed. No model or GPU command was run.
+
+## Draft custody
+
+| Archived draft | Catalogue disposition |
+|---|---|
+| [last-position head diff](../../runs/minicpm-prefill-last-position-head/diff.patch) | [minicpm-prefill-last-position-head](../../recipes/minicpm-prefill-last-position-head.md): curated conditional mechanism; independent admission and later delivery are recorded. |
+| [packed residual diff](../../runs/minicpm-packed-residual-ownership/diff.patch) | [minicpm-packed-residual-ownership](../../recipes/minicpm-packed-residual-ownership.md): curated ownership mechanism; accepted gain, release constraints and DSpark transfer retained. |
+| [runtime normalizer diff](../../runs/minicpm-prefill-runtime-normalizer/diff.patch) | [minicpm-prefill-runtime-normalizer](../../recipes/minicpm-prefill-runtime-normalizer.md): curated conditional numerical mechanism from a rejected performance candidate; failed source draws remain explicit. |
+
+Three additional October Metal mechanisms were curated in the canonical
+catalogue outside those worker recipe diffs: [padded M1 projection](../../recipes/mlx-padded-batch-retains-m1-projection-reduction.md),
+[shapeless draft geometry](../../recipes/mlx-shapeless-draft-geometry-partition.md),
+and [speculative attention arithmetic](../../recipes/speculative-attention-arithmetic-changes-cycle-count.md).
+Each already has an INDEX entry and archive/review references. A failed candidate
+can therefore remain useful without retaining its runtime as a live variant.
+
+## Repairs made now
+
+1. **Query-only MSL cast-parity transfer:** added the 2026-10-08 MiniCPM result to
+   [cross-backend-norm-rope-cast-parity](../../recipes/cross-backend-norm-rope-cast-parity.md).
+   OFF/T1/block quality stayed 430/433 with all 22 state edges and answer reviews.
+   Worker40 ratio 1.001584014, upper95 1.004486708; independent40 ratio
+   0.998293063, upper95 1.003965550. Both fail stable-gain admission. The note
+   records preserved casts and correctness, not a performance win.
+2. **Fixed-row FFN graph counterexample:** added the faithful 624-call,
+   twenty-arm complete-proposal screen to
+   [mlx-shapeless-draft-geometry-partition](../../recipes/mlx-shapeless-draft-geometry-partition.md).
+   Ratio 0.999063560068, upper95 1.000457480097 fails nomination. The existing
+   boundary lesson applies; no new timing cause or general graph ceiling was
+   established.
+3. **Full-cache eval-root counterexample:** added the complete consumer result to
+   [native-fragment-reachability-gates-fuse](../../recipes/native-fragment-reachability-gates-fuse.md).
+   Removing 11,844 logical view constructions was not proved to remove physical
+   copies. All 5,680 invocations retained state, but ratio 1.006274516712,
+   upper95 1.019664448618 and the exact-capacity guard reject nomination.
+4. **Delivery status:** the padded-M1 recipe still said public qualification was
+   pending. Its [exact delivery report](../../campaigns/minicpm5-m4-dspark-24h/FINAL-DELIVERY-REPORT.md)
+   establishes target `df20140e26ea1ef0951747fa192a3891afa24845` as qualified on
+   2026-10-07. The note now reflects that completed qualification while retaining
+   default OFF, two slower ON cases and incomplete optimization coverage.
+
+The report is linked from [recipes/INDEX.md](../../recipes/INDEX.md), so future
+reviewers can reach the complete custody inventory without searching campaign
+transcripts.
+
+## Recent results that do not warrant another recipe
+
+The following thirteen curation decisions retain the report and raw evidence;
+none supplies a new isolated transferable mechanism requiring a separate file.
+Consulting an existing recipe is not itself a new transfer event.
+
+| Run(s) | Curation decision |
+|---|---|
+| `minicpm-perf-seed-preparation` | Frozen-corpus and actual-consumer preparation; no candidate mechanism. |
+| `minicpm-perf-own-quality-calibration` | A/A failed the historical resource rule; no kernel mechanism tested. |
+| `minicpm-perf-telemetry-v2-quality-profile-aa` | Same-source calibration/profile; no source gain. |
+| `minicpm-perf-msl-query-norm-rope` | Timed-out candidate preserved; later exact-source qualification supplies the result. |
+| `minicpm-astra-os2701-calibration` | Incomplete calibration, not a new source mechanism. |
+| `minicpm-astra-os2701-calibration-v2` | Completed same-source calibration; no optimization candidate. |
+| `minicpm-astra-msl-query-qualification` | Existing cast-parity transfer updated above; performance STOP retained. |
+| `minicpm-astra-final-source-qualification` | Read-only unchanged-source qualification, no new gain or mechanism. |
+| `minicpm-astra-tapped-consumer-dispatch-diagnostic` | Reachability/observer evidence, not isolated recoverable cost. |
+| `minicpm-astra-drafter-ffn-graph` | Existing geometry/consumer warning updated above. |
+| `minicpm-astra-target-eval-roots` | Incomplete old screen; preserve all partials, no pooling or timing conclusion. |
+| `minicpm-astra-target-eval-roots-prepared` | Complete new screen rejects nomination; existing counterexample updated above. |
+| `qwen-astra-baseline-profile` | Worker A/A passes but independent A/A excludes 1 and fails; complete-head diagnostic is inconclusive. No admitted gain or isolated cause. |
+
+Each exact RESULT path and SHA256 is retained in the JSON inventory. All thirteen
+are present in `EXPERIENCE.md`. Of all 74 runs, only the initial
+`mac-qwen3-local` infrastructure/baseline report lacks a slug mention in that
+ledger; its dedicated tracked report is present and claims no optimization WIN.
+It is not an unarchived candidate or a lost recipe.
+
+## Existing whole-catalogue scope review and continuing management
+
+The earlier [MiniCPM scope audit](../../campaigns/minicpm5-m4-performance-12h-20261007/memory-review/RECIPE-SCOPE-EVIDENCE.md)
+and [manager review](../../campaigns/minicpm5-m4-performance-12h-20261007/memory-review/ROOT-RECIPE-SCOPE-REVIEW.md)
+record reading all 107 recipe bodies on 2026-10-07: 69 relevant, 34 narrowly
+not applicable and four selected equivalents. That is historical source-bound
+classification, not this audit claiming to re-read every body or permission to
+close a new Qwen campaign. The recipe bytes changed by this audit require fresh
+memory synchronization and source-specific review before reuse.
+
+For each new terminal task, the manager should keep one explicit disposition:
+new general mechanism → curate recipe and INDEX; independently re-tested existing
+mechanism → append bounded transfer; ordinary result/incomplete measurement →
+retain archive and ledger with the reason no recipe was created. Record negative
+transfers as well as wins, preserve original acceptance thresholds, and update
+qualification status only from an exact receipt. Recipe recommendations never
+replace the current numerical gate, semantic review, calibration or paired gain
+rule. Do not mark a whole method complete merely because a consulted recipe's
+related task is terminal.
+
+The audit verifies catalogue structure, draft custody and the stated recent
+curation decisions. It does not re-read every historical answer pair, rerun
+historical performance, validate every external tensor blob, or prove all 107
+recipe claims. Those limits remain explicit in the inventory.

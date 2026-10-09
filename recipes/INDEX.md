@@ -1,5 +1,8 @@
 # recipes index — one line each (update in the same commit as the recipe)
 
+Latest local Metal curation audit: [2026-10-09 inventory and dispositions](../reports/metal-optimization-20261009/RECIPE-AUDIT.md).
+The audit covers archived M4 results and recipe custody; it is not a new performance qualification.
+
 | id | op | bottleneck | verdict | hook |
 |---|---|---|---|---|
 | [speculative-attention-arithmetic-changes-cycle-count](speculative-attention-arithmetic-changes-cycle-count.md) | attention.decode | numerics-acceptance | CONDITIONAL | Hidden-tap arithmetic can change draft acceptance and verification cycles despite green teacher-forced/state/semantic checks. Both full source draws fail the Chinese case guard; retain per-case counters and natural-output length, without isolated GPU or ceiling claims. |
