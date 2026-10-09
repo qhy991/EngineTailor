@@ -112,6 +112,12 @@ belong in the adapter and must fail explicitly outside the declared scope.
 
 ## Qualification is attached to a commit
 
+The publisher includes `CONTRIBUTING.md` from the reviewed delivery-tooling commit
+and binds it in the target manifest as repository policy. It remains separate
+from the selected runtime source. The contribution policy applies to target
+branches too; a new target commit does not inherit an older commit's hardware
+qualification note.
+
 ### Removing a reference helper's research dependencies
 
 An already-promoted gate can still import a reference helper from an experiment

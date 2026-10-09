@@ -31,6 +31,7 @@ def delivery(tmp_path, monkeypatch):
     (repo / "orchestrate/__init__.py").write_text("")
     (repo / "requirements.lock").write_text("")
     (repo / "LICENSE").write_text("Test fixture license\n")
+    (repo / "CONTRIBUTING.md").write_text("Open an issue before work. Record Blocks and Blocked by.\n")
     (repo / "orchestrate/fake.py").write_text('''import json, os, sys
 from pathlib import Path
 action=sys.argv[1]
@@ -87,6 +88,7 @@ def test_publication_then_real_interface_qualification_registers_exact_commit(de
     repo, path, spec = delivery
     result = pub.publish("demo", repo=repo, spec_path=path)
     commit = result["target_commit"]
+    assert git(repo, "show", f"{commit}:CONTRIBUTING.md") == (repo / "CONTRIBUTING.md").read_text().strip()
     before = git(repo,"rev-parse","target/demo")
     note = qual.qualify("demo",repo=repo,snapshot=repo/"weights",timeout=30)
     assert note["target_commit"] == before == git(repo,"rev-parse","target/demo")

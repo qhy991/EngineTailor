@@ -1,5 +1,8 @@
 # AGENTS.md — operating rules for agents in this repo
 
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before starting work. Open or reuse an
+issue with explicit Blocks and Blocked by sections, then link the corresponding PR.
+
 Read [docs/PHILOSOPHY.md](docs/PHILOSOPHY.md) first, then the target organization in
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). This file is how to *act* on it.
 
