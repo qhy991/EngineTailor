@@ -72,3 +72,17 @@ The first completed primary arm appeared at01:08:25Z. A subsequent
 [primary-arm receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/FIRST-PRIMARY-ARMS-RECEIPT.json)
 records the growing `armNN.json` inventory and live calibrationPID87137. It
 checks artifact presence/hashes only and makes no partial-draw timing judgment.
+
+At01:27:10Z the worker reported calibration PASS, STOP/archive-only, with no
+source changes:216.28933→216.23757ms, A/A ratio0.99976070 and interval
+[0.99280212,1.00676806]. Identical-source variation is not an optimization gain.
+Teacher-forced agreement is220/222 overall,108/109 Chinese and112/113 English;
+the corrupt control fails as intended. Manager read all16 complete pairs and
+independently matched1920 primary plus33 profile outputs to them, and checked
+43 receipt-artifact hashes and280 runtime files. See the
+[manager audit](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/CALIBRATION-WORKER-AUDIT.json).
+
+Supervisor independent full40 began01:27:10Z and is pending. No phase advance,
+source admission, fresh SGLang superiority or target qualification is claimed.
+Fresh bounded profile evidence is available for the next decision; full-step
+graph and other unresolved mechanisms remain incomplete.
