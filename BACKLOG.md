@@ -2,6 +2,16 @@
 
 ## 2026-10-09 local Metal restart — current campaign
 
+2026-10-09T07:37Z — **qwen-extreme-projection-lowering — BLOCKED**.
+Event152 records pre-model launcher failure; no Goal, model draw or source change.
+Pinned Codex startup reproduces workspace-routing account/read timeout, including
+supported proxy options. Head mechanism remains untested. The controller retained
+exact launch files/state/event and released only the own idle session. Reopen on
+verified startup recovery and feasible unchanged08:54:40Z handoff; same-slug
+supported retry consumes one of two remaining dispatch slots, leaving the final
+qualification slot reserved. No counter reset, new clock or fabricated archive.
+Evidence: campaign preparation/HEAD-LAUNCH-RECOVERY-STATUS.json.
+
 2026-10-09T07:25Z — **qwen-extreme-projection-lowering — ELIGIBLE** for
 OPEN realQA-v1/path_bringup/floor1.8. Preparation STOP is archived3067d6ff;
 three-STOP replan acknowledged. Actual84ab source/upstream/recipe bindings and

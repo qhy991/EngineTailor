@@ -459,3 +459,22 @@ strict contract pass at84ab; worker handoff08:54:40Z, independent/archive09:29:4
 Final qualification retains one task slot. No tests, large searches or compilation
 may overlap timed collection. Recipe INDEX is hash-bound and unchanged because
 this terminal result supplies no new general lesson. Dispatch is next.
+
+
+At07:37UTC the head launch is infrastructure-blocked, event152. No worker Goal,
+RESULT, source change or model draw exists. A controller snapshot preserves all
+launch files, original failed state/event and the unchanged84ab worktree. The
+only retained session was an audited idle lock wrapper/bash; the manager closed
+that own failed session and verified slot0 released, without touching other jobs.
+Pinned Codex startup-only probes fail account/read workspace routing discovery
+(code-32603), including system-proxy and explicit existing-proxy options. Doctor
+shows HTTP timeouts; proxy WebSocket handshake succeeds. No auth, package or
+configuration changes, duplicate worker or dispatch retry occurred.
+
+The supported dispatcher truncated original stderr to a worktree-progress prefix;
+HEAD-LAUNCH-RECOVERY-STATUS.json distinguishes that retained prefix from the
+separate exact startup error. Complete original launch stderr was not exposed.
+Two dispatch slots remain; reserve one for final qualification. Same-TASK retry
+must first demonstrate startup recovery and retain handoff08:54:40Z, source
+cutoff10:43:22Z and hard end12:43:22Z. All failed evidence/counters remain.
+Head performance is untested, not rejected. Accepted84ab remains unchanged.
