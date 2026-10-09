@@ -267,3 +267,9 @@ Canonical worker timing has started. At 04:03 UTC benchmark PID 93277 was live
 and the first `realqa/worker/armNN.json` files were present. The
 [first primary receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/SINGLE-PASS-PREFILL-FIRST-PRIMARY-RECEIPT.json)
 preserves metadata; complete worker and independent confirmation remain pending.
+
+All 40 worker benchmark arm files were observed by 04:15:24 UTC. The benchmark
+process exited, and the registered control process later ran under the common
+lock. The worker remains active without a terminal report. The
+[full arm inventory](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/SINGLE-PASS-PREFILL-WORKER-FULL-ARM-INVENTORY.json)
+preserves hashes only; gate/control verdict and source acceptance are pending.
