@@ -5,7 +5,7 @@ Owner scope: local Metal only. Program and completion standard:
 
 | Priority | Target | Latest ET / SGLang completion | Other exposed gap | Decision |
 |---|---|---|---|---|
-|1|Qwen3-0.6B M4 BF16 realQA|217.11 /198.34ms, October9 descriptive study|Two peer answers uncertain; allocator peaks unavailable; versions differ|Peer archive and ET independent qualification PASS; host diagnostic next|
+|1|Qwen3-0.6B M4 BF16 realQA|217.11 /198.34ms, October9 descriptive study|Two peer answers uncertain; allocator peaks unavailable; versions differ|Host worker gate PASS; independent verification pending; prefill trial prepared|
 |2|MiniCPM5-2B M4 BF16 agent|1569.00 /1585.58ms, ET-1.05%|TPOT54.30 /53.36ms, ET+1.76%|Hold while Qwen owns Metal; reevaluate after Qwen stage|
 
 These are descriptive point estimates, not superiority tests. Current Qwen is
@@ -219,3 +219,19 @@ All40 host-task primary arms are now present; the last appeared03:29:46Z.
 The bounded observer process also ran and exited. Worker93252 remains live;
 these process/file observations do not establish a quality or diagnostic PASS.
 Terminal report, manager review and independent verification remain pending.
+
+## Host diagnostic worker result — 2026-10-09 03:44 UTC
+
+Worker STOP/archive-only at unchanged df22: complete-answer latency
+215.64924 -> 216.06662 ms, quality 220/222, corrupt control PASS. No source change
+or speedup. The [manager CPU audit](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/HOST-DIAGNOSTIC-WORKER-AUDIT.json)
+checks all 1,920 primary and 160 observer payloads against the 16 complete
+reviewed answers, plus source/package/checkpoint/original hashes.
+
+Observer timing follows suite order, so pooled near-parity cannot calibrate
+its overhead or quantify removable GPU idle. The diagnostic nomination is
+inconclusive. Host-feedback dispatch remains withheld under its draft prerequisite.
+The next proposed source experiment is distinct single-pass prefill, subject
+to independent host verification/archive and exact source/window preflight.
+The supervisor is still verifying; no independent PASS or scientific closure
+is claimed here. All original deadlines and acceptance rules remain unchanged.
