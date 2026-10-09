@@ -5,7 +5,7 @@ Owner scope: local Metal only. Program and completion standard:
 
 | Priority | Target | Latest ET / SGLang completion | Other exposed gap | Decision |
 |---|---|---|---|---|
-|1|Qwen3-0.6B M4 BF16 realQA|217.11 /198.34ms, October9 descriptive study|Two peer answers uncertain; allocator peaks unavailable; versions differ|Host independently PASS/archive; nomination inconclusive; prefill source trial next|
+|1|Qwen3-0.6B M4 BF16 realQA|217.11 /198.34ms, October9 descriptive study|Two peer answers uncertain; allocator peaks unavailable; versions differ|Host independently PASS/archive; nomination inconclusive; prefill source trial active|
 |2|MiniCPM5-2B M4 BF16 agent|1569.00 /1585.58ms, ET-1.05%|TPOT54.30 /53.36ms, ET+1.76%|Hold while Qwen owns Metal; reevaluate after Qwen stage|
 
 These are descriptive point estimates, not superiority tests. Current Qwen is
@@ -243,3 +243,10 @@ verifies all 165 files and 1,920 independent outputs. Independent latency
 Host scheduling remains blocked by inconclusive attribution; single-pass prefill
 is now the next eligible bounded source trial. Original deadline and reserve
 remain unchanged; unresolved coverage is incomplete.
+
+Single-pass prefill dispatched at 03:53:42 UTC (11:53:42 China), exact df22,
+Codex/Astra/xhigh/fast0. The [launch receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/SINGLE-PASS-PREFILL-LAUNCH-RECEIPT.json)
+checks an active tracked Goal and live worker process, immutable task hashes,
+and all 24 unrelated tracked edits. One agent slot is occupied on one physical
+M4; all model work remains serialized. Worker handoff is 05:22:23 UTC,
+independent/archive envelope 05:57:23 UTC. No source gain or task PASS is claimed.
