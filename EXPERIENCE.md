@@ -144,3 +144,5 @@ Consult [recipes](recipes/INDEX.md) before proposing a repeated mechanism.
 - 2026-10-09T05:23:20Z campaign-merge **asr-m2-op-gqa-pair** [FAIL] gate=FAIL — Captured27real stock states and216exact native prerequisite calls; committed one paired-query TG1024 implementation; pipeline limit896 blocks all candidate outp
 
 - 2026-10-09T06:15:07Z campaign-merge **asr-m2-op-gqa-layout** [STOP] gate=PASS complete_sdpa_projection_consumer_latency_ms 1.1445062275115319->1.2910661509750316 — One address specialization permits actual TG1024 execution; 27 restored native replays, 27 candidate prechecks and 19008 complete timed outputs are exact; 3612 
+
+- 2026-10-09T07:26:38Z campaign-merge **asr-m2-op-encoder-qkv** [STOP] gate=PASS complete_audio_attention_consumer_latency_ms 1.7073176875->1.611611875 — Completed one default-off native QKV candidate, all 27 captures and 19008 fixed calls, 216 selected full consumers and fresh gate/control/semantic quality; AA f
