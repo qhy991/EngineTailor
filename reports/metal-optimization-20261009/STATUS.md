@@ -311,3 +311,9 @@ At 04:47 UTC canonical worker timing is live under benchmark PID74343, with
 initial full40 arm files present. The [first primary receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/LAZY-PREFILL-FIRST-PRIMARY-RECEIPT.json)
 records only hashes, counts and timestamps. The immutable candidate is8d4fdb20;
 full worker and independent acceptance remain pending.
+
+All40 canonical worker arms and the completed draw receipt were observed by
+04:58:30 UTC. The [full arm inventory](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/LAZY-PREFILL-WORKER-FULL-ARM-INVENTORY.json)
+checks sealed artifact hashes. The benchmark process exited; the worker remains
+active. Collection integrity does not establish quality, gain or independent
+admission; the terminal report and required verification remain pending.
