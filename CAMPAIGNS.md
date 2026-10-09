@@ -6,7 +6,7 @@ state is preserved under the [archive policy](docs/ARCHIVE.md).
 
 | Cell | Model | Hardware | Workload | Status | Evidence |
 |---|---|---|---|---|---|
-| qwen3-06b-m4-bf16-realqa-v1 | Qwen3-0.6B c1899de | Apple M4 /16GiB | realqa-v1-b1-ctx2048-o160 BF16 | OPEN | October9 stage: macOS27.0.1 worker40 and independent40 calibration PASS, archived d8d67051 at unchanged df22; old OS27.0 independent FAIL remains immutable. Current-day peer anchor0.4 pending; no source gain, phase exception or saturation claim. Original12h clock and three-agent/one-M4 amendment apply. |
+| qwen3-06b-m4-bf16-realqa-v1 | Qwen3-0.6B c1899de | Apple M4 /16GiB | realqa-v1-b1-ctx2048-o160 BF16 | OPEN | October9 calibration worker40/independent40 PASS, archive d8d67051, unchanged df22; old OS27.0 FAIL preserved. Peer archive cd9a3271 has zero model draws after occupied-lock cutoff; verification rejected missing semantic evidence before the model gate. Anchor0.4 remains blocked/incomplete. No source gain, phase exception or saturation claim. Original12h clock and three-agent/one-M4 amendment apply. |
 | m4-bf16-p512-o128 | Qwen3-0.6B c1899de | Apple M4 / 16 GiB | chat-p512-o128-b1 BF16 | OPEN | runs/mac-qwen3-opt-bootstrap/RESULT.md; fixed target optimization requested by owner |
 | minicpm5-m4-agent-v1 | MiniCPM5-2B f974000 | Apple M4 / 16 GiB | agent-v1-b1-ctx4096-o256 BF16 | OPEN | campaigns/minicpm5-m4-agent-18h/continuation-24h/FINAL-DELIVERY-REPORT.md. Original18h/fixed24h history preserved. Qualifieddf295dd7 promoted45a9bf9b; parentless public1dc682fc real M4 hardware_qualified03:47:50Z. Source search stopped_incomplete by supported03:35:52 cutoff;7directions/3memory unresolved. No scientific saturation/roofline/parity claim or owner cell-status flip. |
 

@@ -8,6 +8,15 @@ calibrations PASS on macOS27.0.1 at unchanged df22, archive d8d67051. No source
 gain; historical macOS27.0 failure remains immutable. Exact outputs/packages/
 checkpoint/source audit: campaigns/qwen3-m4-extreme-20261009-s01/preparation/CALIBRATION-INDEPENDENT-AUDIT.json.
 
+2026-10-09T02:18Z — **qwen-extreme-competitive-anchor — BLOCKED**,
+superseding the initial ELIGIBLE entry below. Archive cd9a3271 contains zero
+model draws: the common Metal lock remained occupied through the02:12Z latest
+start. Independent verification stopped at missing semantic evidence after
+guard/smoke PASS. This does not reject the peer hypothesis or complete floor0.4.
+Reopen only after actual lock availability and a full new bounded collection,
+review, independent verification and archive envelope fit the original clock.
+Audit: campaigns/qwen3-m4-extreme-20261009-s01/preparation/PEER-ARCHIVE-AUDIT.json.
+
 - **qwen-extreme-competitive-anchor — ELIGIBLE**, same OPEN realQA cell,
   correctness_baseline/floor0.4, measurement/archive-only. Historical ET220.41
   versus SGLang208.40ms has software and two answer uncertainties; fresh new-OS

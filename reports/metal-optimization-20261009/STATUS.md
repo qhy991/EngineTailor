@@ -123,3 +123,11 @@ preserve the unstarted qualification/control/peer outcome and finish its report
 within02:40:38Z. [Cutoff receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/PEER-LATEST-START-CUTOFF.json).
 Terminal verification/archive is pending. Phase0 remains incomplete; no later
 source task or repeated blocked collection has been dispatched.
+
+The peer task is now archived at `cd9a3271` (02:15:24Z), with unchanged df22 and
+zero model draws. Independent verification passed guard/smoke, then rejected
+the missing semantic receipt before any numerical gate. Thus quality and peer
+performance remain unmeasured. [Archive custody audit](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/PEER-ARCHIVE-AUDIT.json)
+checks all63 archived files, preserved failure and source/package/checkpoint
+bindings. The direction is explicitly blocked on resource availability; phase0
+is incomplete. No new worker will be dispatched into the same occupied lock.
