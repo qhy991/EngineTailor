@@ -502,3 +502,16 @@ The mechanical retry deadline09:10:55Z is later than the unchanged TASK handoff
 slot remains and is reserved for final read-only source qualification after this
 worker's terminal reconciliation; no more source tasks can consume that slot.
 The original source cutoff/hard end remain unchanged, with Metal timing isolation.
+
+At 07:45:05 UTC the recovered head worker had completed its 64-row native
+baseline on accepted 84ab19d7. The
+[baseline receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/HEAD-NOMINATION-FIRST-BASELINE-RECEIPT.json)
+records collection metadata only. No canonical candidate or primary HTTP arm
+was present at that observation; no trial verdict or source admission is claimed.
+
+The [closeout review](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/TASK-BUDGET-CLOSEOUT-REVIEW.md)
+identifies that the supervisor can stop the manager when the final task exhausts
+the task budget. A delivery handoff is being prepared before that final dispatch.
+After actual manager shutdown, the existing coordinator can finish authorized
+promotion, publication and public qualification within the same 12:43:22 UTC
+hard end. The source search remains incomplete, with no new stage or budget.
