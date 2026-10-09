@@ -2,6 +2,17 @@
 
 ## 2026-10-09 local Metal restart — current first task
 
+2026-10-09T04:43Z — **qwen-extreme-kv-allocation-quantum — QUEUED**.
+Prospective floor1.2 native-state trial, dependent on active prefill-boundary.
+Current capacity256 versus populated35..95 gives a real masked compiled-block
+consumer; test only native instance quanta128 and64 while preserving growth,
+full history and accepted prefill. Logical storage reduction is not measured
+time or physical traffic; removable lower bound0. Strict DRAFT prepared,
+90 worker+35 independent/archive minutes, one frozen candidate, all unchanged
+full40/quality/meaning/resource guards. Rebind actual source/profile/window
+before ELIGIBLE or dispatch. Evidence: campaign preparation/KV-QUANTUM-PREFLIGHT.md,
+KV-QUANTUM-SOURCE-REVIEW.json and KV-QUANTUM-DRAFT-RECEIPT.json.
+
 2026-10-09T04:30Z — **qwen-extreme-single-pass-prefill — TESTED_STOP**.
 Archive 2a24f82b, candidate 0c27c59c; worker40 215.886283 -> 204.257323 ms,
 ratio 0.946133860408, but voldemort-en 1.031553562443 exceeds 1.03. Independent
