@@ -95,3 +95,11 @@ also rehashed the installed packages, checkpoint, originals and exact source.
 The new-environment calibration prerequisite is satisfied, with no source
 change or accepted speedup. Current-day SGLang anchor0.4 is the next bounded
 task; whole phase0 and source optimization remain pending that evidence.
+
+At01:46:33Z `qwen-extreme-competitive-anchor` was dispatched on df22 with a live
+Astra/xhigh/fast0 Goal. [Launch receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/PEER-LAUNCH-RECEIPT.json).
+It will collect one bounded current-OS comparison and the registered read-only
+qualification evidence. A separate APXInf Qwen3.5-2B job currently holds the
+same Metal lock; the worker keeps serialization and its unchanged02:40:38Z
+handoff deadline. Other jobs are not interrupted. Two additional agent slots
+remain available, but later-floor source tasks still require phase0 completion.
