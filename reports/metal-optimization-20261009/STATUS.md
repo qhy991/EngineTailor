@@ -317,3 +317,9 @@ All40 canonical worker arms and the completed draw receipt were observed by
 checks sealed artifact hashes. The benchmark process exited; the worker remains
 active. Collection integrity does not establish quality, gain or independent
 admission; the terminal report and required verification remain pending.
+
+At 05:00 UTC the registered worker gain gate is live under the common lock
+and has begun its required full40 confirmation on the same source pair.
+[Confirmation phase receipt](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/LAZY-PREFILL-WORKER-CONFIRMATION-START.json).
+This is the pre-registered second worker draw; supervisor verification and
+source admission remain pending.
