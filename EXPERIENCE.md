@@ -245,3 +245,5 @@ transferable lowering recipe or proof that generic fusion/host/state cannot help
 - 2026-10-08T12:57:27Z campaign-merge **minicpm-astra-target-eval-roots** [STOP] gate=n/a — Incomplete pre-edit screen STOP at the fixed cutoff; all retained completed calls match full content/state, no source change or performance admission, one empty
 
 - 2026-10-08T15:07:20Z campaign-merge **minicpm-astra-target-eval-roots-prepared** [STOP] gate=n/a — Complete fresh screen preserved all state but did not nominate the root change; unchanged runtime retained with one empty bookkeeping commit.
+
+- 2026-10-09T01:42:12Z campaign-merge **qwen-extreme-os2701-calibration** [STOP] gate=PASS equal_category_geomean_complete_answer_e2e_ms 216.28933042270734->216.23757259534256 — Worker macOS27.0.1 calibration PASS with full quality/control/meaning/resource evidence and bounded profile; STOP/archive-only at unchanged df22, zero source co
