@@ -5,7 +5,7 @@ Owner scope: local Metal only. Program and completion standard:
 
 | Priority | Target | Latest ET / SGLang completion | Other exposed gap | Decision |
 |---|---|---|---|---|
-|1|Qwen3-0.6B M4 BF16 realQA|217.11 /198.34ms, October9 descriptive study|Two peer answers uncertain; allocator peaks unavailable; versions differ|Async-prefill ENABLE integrated; independent214.813->213.283ms; KV allocation next|
+|1|Qwen3-0.6B M4 BF16 realQA|217.11 /198.34ms, October9 descriptive study|Two peer answers uncertain; allocator peaks unavailable; versions differ|Async-prefill ENABLE integrated; independent214.813->213.283ms; KV128/64 rejected; fresh-prefix block task next|
 |2|MiniCPM5-2B M4 BF16 agent|1569.00 /1585.58ms, ET-1.05%|TPOT54.30 /53.36ms, ET+1.76%|Hold while Qwen owns Metal; reevaluate after Qwen stage|
 
 These are descriptive point estimates, not superiority tests. Current Qwen is
@@ -381,3 +381,21 @@ preserves file hashes and source/API bindings; it does not certify meaning or
 acceptance. Zero primary arms were present at that observation. The existing
 gate's separate realqa/base-semantic requirement was clarified to the worker
 without editing its active contract, judges or deadlines.
+
+
+## KV terminal audit and next source task — 06:15 UTC
+
+[qwen-extreme-kv-allocation-quantum](../../runs/qwen-extreme-kv-allocation-quantum/RESULT.md)
+is archived STOP427873fa: native128/64 aggregate ratios0.990505/0.996803, but
+worst cases1.062027/1.034598 exceed1.03. No HTTP acceptance draw or runtime
+admission. Supervisor source guard/smoke/semantic validation passed; gain
+verification failed on the missing required HTTP receipt before a model draw.
+[Manager audit](../../campaigns/qwen3-m4-extreme-20261009-s01/preparation/KV-QUANTUM-TERMINAL-AUDIT.json)
+checks448 native outputs, full raw state/logit differences and source/environment
+custody. Accepted source remains84ab19d7 with async-prefill ENABLE and native256.
+
+The fresh-prefix decoder-block task is selected after strict v2 and exact-source
+preflight. Worker handoff07:44:57UTC; independent/archive reserve08:19:57UTC.
+One final qualification slot remains reserved. The owner-authorized three agent
+slots share ONE M4 lock; source cutoff18:43:22 China and hard end20:43:22 remain
+unchanged. No scientific closure or completed target delivery is claimed.

@@ -2,6 +2,21 @@
 
 ## 2026-10-09 local Metal restart — current campaign
 
+2026-10-09T06:15Z — **qwen-extreme-prefill-compilation — ELIGIBLE**.
+KV archive427873fa leaves accepted84ab/native256 unchanged. Exact source/API/recipe
+bindings rechecked; strict v2 contract PASS. One fresh-prefix block compiler,
+new baseline before edits; preserve M1 and async ownership. Handoff07:44:57Z,
+independent/archive08:19:57Z, original cutoff10:43:22Z. Evidence: campaign
+preparation/PREFIX-BLOCK-FINAL-PREFLIGHT.json and PREFIX-BLOCK-DISPATCH-WINDOW.json.
+
+2026-10-09T06:15Z — **qwen-extreme-kv-allocation-quantum — TESTED_STOP**.
+Both fixed native filters failed case<=1.03:128 house1.062026736,64 house-en1.034597775.
+Aggregate ratios0.990504632/0.996803285 do not override the caps. No HTTP draw;
+independent receipt red for missing required worker receipt; no runtime admission.
+All448 native outputs and full state evidence audited. Reopen requires new
+source/workload evidence; no unchanged retry or mechanism-impossibility claim.
+Evidence: campaign preparation/KV-QUANTUM-TERMINAL-AUDIT.json, archive427873fa.
+
 2026-10-09T05:51Z — **qwen-extreme-prefill-compilation — QUEUED**.
 CPU source review at accepted84ab19d7 identifies448 logical native multirow
 prefix-block fallbacks across16 questions/14 shapes. Archived native prefill
