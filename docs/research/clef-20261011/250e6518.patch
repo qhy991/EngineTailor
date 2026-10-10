@@ -1,0 +1,104 @@
+From 250e6518c696892ffbb4d137bce1b9c96e01a483 Mon Sep 17 00:00:00 2001
+From: qhy991 <846726600@qq.com>
+Date: Sat, 10 Oct 2026 23:19:44 +0800
+Subject: [PATCH] Bind final intent to trusted protocol and make archive retry
+ receipt-based
+
+---
+ orchestrate/campaign/merge.py       |  8 ++++++++
+ orchestrate/task_contract.py        |  4 ++++
+ tests/test_archive_receipt_retry.py | 31 +++++++++++++++++++++++++++++
+ tests/test_task_intents.py          |  8 ++++++++
+ 4 files changed, 51 insertions(+)
+ create mode 100644 tests/test_archive_receipt_retry.py
+
+diff --git a/orchestrate/campaign/merge.py b/orchestrate/campaign/merge.py
+index 19358f68..822fb700 100644
+--- a/orchestrate/campaign/merge.py
++++ b/orchestrate/campaign/merge.py
+@@ -784,6 +784,14 @@ def merge(name: str, slug: str, verify_green: bool, dry_run: bool = False) -> di
+     if not task:
+         raise RuntimeError(f"unknown task '{slug}' in campaign '{name}'")
+ 
++    prior = task.get("merge") or {}
++    reassessment = (task.get("request_protocol") or {}).get("validation_scope") == "reassessment"
++    if (task.get("status") == "archived" and prior.get("archived") is True
++            and prior.get("action") in {"archive", "reject"} and not reassessment):
++        # A terminal receipt survives cleanup of its task worktree. Replaying
++        # that receipt must not reread a deleted checkout or count the result twice.
++        return {"slug": slug, **prior, "already_archived": True}
++
+     from . import collect as _collect
+ 
+     wt = Path(task["worktree"])
+diff --git a/orchestrate/task_contract.py b/orchestrate/task_contract.py
+index f9a95d6a..83fb95f3 100644
+--- a/orchestrate/task_contract.py
++++ b/orchestrate/task_contract.py
+@@ -1142,6 +1142,10 @@ def compile_task_contract(
+     if "ecosystem_policy_version" in front_matter:
+         contract["policy"]["ecosystem_policy_version"] = ecosystem_policy_version
+     protocol = _compile_request_protocol(front_matter, root, module, change_class, integration_policy)
++    if front_matter.get("task_intent", "").strip().lower() == "final_qualification":
++        if not protocol or protocol.get("validation_scope") != "final_best":
++            raise TaskContractError("final_qualification requires the registered final_best request protocol")
++
+     if protocol is not None:
+         if any(key.startswith("ENGINETAILOR_REQUEST_") for values in
+                (gate_command_environment, benchmark_environment, guardrail_environment) for key in values):
+diff --git a/tests/test_archive_receipt_retry.py b/tests/test_archive_receipt_retry.py
+new file mode 100644
+index 00000000..d0fa84a2
+--- /dev/null
++++ b/tests/test_archive_receipt_retry.py
+@@ -0,0 +1,31 @@
++from types import SimpleNamespace
++from unittest.mock import patch
++
++import pytest
++from orchestrate.campaign import merge, collect
++
++
++def test_archived_retry_survives_removed_worktree(tmp_path):
++    task = {"status": "archived", "worktree": str(tmp_path / "removed"),
++            "merge": {"action": "archive", "archived": True, "reason": "screen STOP"}}
++    state = SimpleNamespace(tasks={"trial": task}, counters={"stops": 1})
++    with patch.object(merge._state, "load", return_value=state), patch.object(collect, "collect") as read, patch.object(merge, "_bump_counters") as bump:
++        first = merge.merge("campaign", "trial", False)
++        second = merge.merge("campaign", "trial", False)
++    assert first == second
++    assert first["already_archived"] is True
++    read.assert_not_called()
++    bump.assert_not_called()
++    assert state.counters["stops"] == 1
++
++
++@pytest.mark.parametrize("status,archived,protocol", [
++    ("failed", False, {}),
++    ("archived", True, {"validation_scope": "reassessment"}),
++])
++def test_failed_archive_and_reassessment_are_not_short_circuited(tmp_path, status, archived, protocol):
++    task = {"status": status, "worktree": str(tmp_path), "request_protocol": protocol,
++            "merge": {"action": "archive", "archived": archived}}
++    with patch.object(merge._state, "load", return_value=SimpleNamespace(tasks={"trial": task})), patch.object(collect, "collect", side_effect=RuntimeError("normal path")):
++        with pytest.raises(RuntimeError, match="normal path"):
++            merge.merge("campaign", "trial", False)
+diff --git a/tests/test_task_intents.py b/tests/test_task_intents.py
+index 50aafd15..782777ae 100644
+--- a/tests/test_task_intents.py
++++ b/tests/test_task_intents.py
+@@ -45,3 +45,11 @@ def test_archive_retry_counts_once_only_after_success():
+         merge._count_archived_outcome(st, task, "STOP", archived=True)
+         merge._count_archived_outcome(st, task, "STOP", archived=True)
+         bump.assert_called_once_with(st, "STOP", verified_win=False, verified_enable=False)
++
++def test_final_intent_rejects_generic_gate(tmp_path):
++    from tests.test_task_contract import V2_TASK, TaskContractTests
++    from orchestrate.task_contract import compile_task_contract
++    root, task = TaskContractTests()._repo(tmp_path)
++    task.write_text(V2_TASK.replace("change_class: candidate", "task_intent: final_qualification\nchange_class: measurement").replace('source_change_paths: "enginetailor/ops/attention.py,tests/test_attention.py"', 'source_change_paths: ""').replace("integration_policy: automated", "integration_policy: archive_only"))
++    with pytest.raises(TaskContractError, match="final_best"):
++        compile_task_contract(task, strict=True, repo_root=root)
+-- 
+2.40.0
+

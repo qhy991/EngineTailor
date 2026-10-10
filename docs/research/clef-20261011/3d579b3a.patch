@@ -1,0 +1,47 @@
+From 3d579b3a3894c4c25d45f67134dc4f83f564f9d7 Mon Sep 17 00:00:00 2001
+From: qhy991 <846726600@qq.com>
+Date: Sun, 11 Oct 2026 07:15:08 +0800
+Subject: [PATCH] test(clef): exercise execution directory through context
+ preflight
+
+---
+ tests/test_clef_execution_binding.py | 26 ++++++++++++++++++++++++++
+ 1 file changed, 26 insertions(+)
+
+diff --git a/tests/test_clef_execution_binding.py b/tests/test_clef_execution_binding.py
+index 09845333..fe25c6e4 100644
+--- a/tests/test_clef_execution_binding.py
++++ b/tests/test_clef_execution_binding.py
+@@ -35,3 +35,29 @@ def test_current_ledger_mirror_accepted_old_rejected(tmp_path, monkeypatch):
+         else:
+             with pytest.raises(ValueError, match="noncanonical"):
+                 explore_gate.mirror_evidence()
++
++
++def test_explore_context_checks_real_execution_directory_before_loading(tmp_path, monkeypatch):
++    monkeypatch.setattr(protocol, "DATA_ROOT", tmp_path)
++    amendment = tmp_path / "cap.md"
++    amendment.write_text("fixed request cap")
++    performance = tmp_path / protocol.CAMPAIGN_PATH / "amendments/PERFORMANCE-SHARE-v3.md"
++    performance.parent.mkdir(parents=True)
++    performance.write_text("fixed performance policy")
++    from enginetailor.models.clef_flash.contract import sha256
++    monkeypatch.setattr(explore_gate, "PERFORMANCE_AMENDMENT_SHA256", sha256(performance))
++    contract = {"request_protocol": {
++        "validation_protocol_version": 2, "validation_scope": "exploration",
++        "model_request_limit": 20, "worker_request_limit": 16, "verifier_request_limit": 4,
++        "protocol_amendment_path": "cap.md", "protocol_amendment_sha256": sha256(amendment),
++        "performance_amendment_path": str(performance.relative_to(tmp_path)),
++        "performance_amendment_sha256": sha256(performance), "round_id": "fresh-round"}}
++    monkeypatch.setenv("ENGINETAILOR_REQUEST_ROUND", "fresh-round")
++    monkeypatch.setenv("ENGINETAILOR_REQUEST_ROLE", "worker")
++    with mock.patch("orchestrate.task_contract.verify_compiled_contract", return_value=contract), \
++            mock.patch.object(protocol, "validate_environment", side_effect=RuntimeError("reached environment check")):
++        for campaign, message in ((protocol.EXECUTION_CAMPAIGN_PATH, "reached environment check"),
++                                  (protocol.CAMPAIGN_PATH, "canonical campaign")):
++            monkeypatch.setenv("ENGINETAILOR_REQUEST_BUDGET", str(tmp_path / campaign / "request-budgets/fresh-round.jsonl"))
++            with pytest.raises((RuntimeError, ValueError), match=message):
++                explore_gate.context()
+-- 
+2.40.0
+
