@@ -10,6 +10,7 @@ __pycache__/
 /evidence/
 /.task-contract.json
 /campaigns/*/.state.lock
+/campaigns/*/.events.lock
 
 # Live campaign/process state. Durable campaign decisions are the JSON state,
 # event records, TASK snapshots, and memory hooks; process logs and pids are not
