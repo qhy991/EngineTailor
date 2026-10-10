@@ -365,6 +365,10 @@ def _answers(repo, st, task, archive, seed, pins):
 
 
 def validate(st, slug, *, repo, spec_path, reviewed_main_commit, evidence_path):
+    if st.name == "qwen3-m4-text-agent-12h-20261010-s04":
+        from .text_existing_source import validate as validate_text
+        return validate_text(st, slug, repo=repo, spec_path=spec_path,
+                             reviewed_main_commit=reviewed_main_commit, evidence_path=evidence_path)
     from enginetailor.models.minicpm import performance_contract as pins
     from orchestrate import target_minicpm_performance as adapter
     from .target_publish import _validate_delivery
@@ -441,6 +445,9 @@ def revalidate(st, *, repo, spec_path=None):
 
 def validate_public_spec(repo, spec, proof):
     """Reject target spec substitution after a legitimate reuse binding."""
+    if proof.get("kind") == "reused_text_agent_source":
+        from .text_existing_source import validate_public_spec as validate_text_spec
+        return validate_text_spec(repo, spec, proof)
     original = json.loads(committed(repo, proof["spec_path"], proof["spec_sha256"]))
     # The existing publisher owns only these generated provenance fields.
     generated = {"branch", "family", "model", "hardware", "workload", "history_mode", "source_repository",

@@ -171,6 +171,11 @@ def _load_spec(
             "knowledge_plane_external": True,
         }
     )
+    if spec["delivery"].get("qualification_review", {}).get("schema") == "enginetailor.public_text_agent_review.v1":
+        from .target_text_qualify import require_audit
+        from .target_text_corpus import native_corpus
+        require_audit(repo, spec)
+        native_corpus(repo, spec)
     return spec, previous
 
 
@@ -184,12 +189,18 @@ def _validate_delivery(spec: dict[str, Any]) -> None:
         review = delivery["qualification_review"]
         if (type(version) is not int or version != 1 or not isinstance(review, dict)
                 or set(review) != {"schema", "selected_api", "suite_sha256", "inputs_sha256", "protocol_sha256"}
-                or review.get("schema") != "enginetailor.public_realqa_review.v1"
+                or review.get("schema") not in {"enginetailor.public_realqa_review.v1", "enginetailor.public_text_agent_review.v1"}
                 or not isinstance(review.get("selected_api"), str)
                 or review["selected_api"] not in {"Session.prefill_top1/decode_top1", "MlxRunner.stream_tokens"}
                 or any(not isinstance(review.get(key), str) or not re.fullmatch(r"[0-9a-f]{64}", review[key])
                        for key in ("suite_sha256", "inputs_sha256", "protocol_sha256"))):
             raise PublishError("qualification_review requires the exact single-mode public realQA review contract")
+        if review["schema"] == "enginetailor.public_text_agent_review.v1":
+            from orchestrate.target_agent_text import validate_spec
+            try:
+                validate_spec(spec)
+            except (KeyError, TypeError, ValueError) as exc:
+                raise PublishError("invalid fixed text-agent delivery contract") from exc
     if version == 2:
         required |= {"modes", "auxiliary_checkpoint"}
     if not isinstance(delivery, dict) or set(delivery) != required or version not in {1, 2}:
@@ -407,6 +418,26 @@ A changed runtime, launcher, dependency lock or target spec requires publication
 and qualification of a new target commit. Start new optimization campaigns from
 the reviewed substrate or trusted main lifecycle; do not develop on this branch.
 """
+    if spec["delivery"].get("qualification_review", {}).get("schema") == "enginetailor.public_text_agent_review.v1":
+        setup = """This fixed experiment consumes all212 materialized requests, preserving each
+request's output allowance. Export the manifest-bound input bundle and select a
+new external evidence directory. Gate, control and benchmark share this directory;
+control validates the trajectory produced by gate without another model run.
+
+```bash
+export ENGINETAILOR_TARGET_EVIDENCE_DIR=/absolute/path/to/new-text-evidence/benchmark
+mkdir -p "$ENGINETAILOR_TARGET_EVIDENCE_DIR"
+.venv/bin/python -c 'import json, os; from pathlib import Path; p = Path(os.environ["ENGINETAILOR_TARGET_EVIDENCE_DIR"]).parent / "questions.json"; p.write_text(json.dumps(json.loads(Path("target-spec.json").read_text())["text_agent_inputs"], ensure_ascii=False), encoding="utf-8")'
+```
+
+"""
+        readme = readme.replace("```bash\n.venv/bin/python run.py check\n",
+                                setup + "```bash\n.venv/bin/python run.py check\n", 1)
+        example = ".venv/bin/python run.py infer --prompt " + shlex.quote(spec["delivery"]["example_prompt"])
+        readme = readme.replace(example,
+            '.venv/bin/python run.py infer --questions "$ENGINETAILOR_TARGET_EVIDENCE_DIR/../questions.json" --output "$ENGINETAILOR_TARGET_EVIDENCE_DIR/../answers.json"', 1)
+        readme = readme.replace('Inference\nalso accepts `--questions suite.json --output /path/outside/source/answers.json`.',
+            'Inference requires the exact exported input bundle and an external output file; single-prompt inference is outside this fixed delivery interface.')
     target_md = f"""# Canonical strict target: {state.target_branch}
 
 - Model: {target['model']}

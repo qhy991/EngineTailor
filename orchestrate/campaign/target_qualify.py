@@ -555,6 +555,12 @@ def qualify(name, *, repo, snapshot, timeout=1800, review_path=None, deadline=No
         if spec.get("schema_version") != 3:
             raise PublishError("republish with the delivery contract before qualifying")
         delivery = spec["delivery"]
+        if delivery.get("qualification_review", {}).get("schema") == "enginetailor.public_text_agent_review.v1":
+            _validate_delivery(spec)
+            from .target_text_qualify import qualify as qualify_text
+            return qualify_text(campaign, repo=repo, spec=spec, commit=commit, snapshot=snapshot,
+                timeout=timeout, end=end, review_path=review_path, resume_receipt=resume_receipt,
+                auxiliary_snapshot=auxiliary_snapshot, benchmark_review_path=benchmark_review_path)
         public_review = "qualification_review" in delivery
         if public_review:
             _validate_delivery(spec)

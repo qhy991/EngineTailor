@@ -31,6 +31,10 @@ _OPERATIONS = {"promotion_projection", "public_inference_semantic_review",
     "benchmark_review_receipt", "recovery"}
 _MINIMUM_RESERVE_AUTHORIZATION = ("Reserve at least the final two hours for final source "
     "qualification, full comparison/review, archive, promotion and public hardware qualification.")
+_TEXT_STAGE04 = "qwen3-m4-text-agent-12h-20261010-s04"
+_TEXT_STAGE04_AUTHORIZATION = ("Reserve the last two hours and at least one task for final "
+    "exact-tip qualification, full212 evaluation, archive and delivery.")
+_TEXT_STAGE04_REVIEW_SHA256 = "0039ad50acd61101ef801795605e7e067312b6ec171b3473df369f54310f207e"
 
 
 def _regular_committed(repo, raw, expected=None):
@@ -61,6 +65,32 @@ def _require_digest(value):
     return value
 
 
+def _reserve_authority(st, spec, owner, *, repo):
+    normalize = lambda value: " ".join(value.split())
+    excerpt = spec["authorization_excerpt"]
+    if (excerpt == _MINIMUM_RESERVE_AUTHORIZATION
+            and normalize(excerpt) in normalize(owner.decode())):
+        return
+    expected_window = {
+        "stage": "original",
+        "start_utc": "2026-10-10T14:02:29Z",
+        "source_search_cutoff_utc": "2026-10-11T00:02:29Z",
+        "deadline_utc": "2026-10-11T02:02:29Z",
+        "authorization_path": f"campaigns/{_TEXT_STAGE04}/OBJECTIVE.md",
+        "authorization_sha256": "a931cad018302ef103fb21a2c8cb3c7538a182eeb42cedb1cbff4744bd34c271",
+    }
+    if (st.name != _TEXT_STAGE04
+            or st.target_identity.get("id") != "qwen3-06b-m4-bf16-text-agent32-v1"
+            or any(st.original_window.get(key) != value for key, value in expected_window.items())
+            or excerpt != _TEXT_STAGE04_AUTHORIZATION
+            or normalize(excerpt) not in normalize(owner.decode())
+            or hashlib.sha256(owner).hexdigest() != expected_window["authorization_sha256"]):
+        raise SearchFinalizeError("owner authorization lacks explicit minimum delivery reserve")
+    _regular_committed(repo,
+        f"campaigns/{_TEXT_STAGE04}/preparation/ROOT-TEXT-DELIVERY-REVIEW.json",
+        _TEXT_STAGE04_REVIEW_SHA256)
+
+
 def _delivery_reserve(st, slug, raw, head, task, *, repo, now, cutoff, end):
     """Validate additive planning authority; all final qualification checks remain."""
     if st.substrate_kind != "existing_target" or st.continuations or not st.original_window:
@@ -78,10 +108,7 @@ def _delivery_reserve(st, slug, raw, head, task, *, repo, now, cutoff, end):
     if spec["window_authority"] != authority:
         raise SearchFinalizeError("delivery reserve differs from original window authority")
     owner = _regular_committed(repo, window["authorization_path"], window["authorization_sha256"])
-    normalize = lambda value: " ".join(value.split())
-    if (spec["authorization_excerpt"] != _MINIMUM_RESERVE_AUTHORIZATION
-            or normalize(_MINIMUM_RESERVE_AUTHORIZATION) not in normalize(owner.decode())):
-        raise SearchFinalizeError("owner authorization lacks explicit minimum delivery reserve")
+    _reserve_authority(st, spec, owner, repo=repo)
     if not isinstance(spec["earliest_finalize_utc"], str):
         raise SearchFinalizeError("delivery reserve time must be an exact UTC timestamp")
     earliest = continuation._parse(spec["earliest_finalize_utc"])

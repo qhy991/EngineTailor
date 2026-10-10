@@ -11,6 +11,16 @@ runs/
 reports/
 # This narrow own-corpus reuse authority is target preparation, not substrate.
 orchestrate/campaign/existing_source.py
+orchestrate/campaign/text_existing_source.py
+orchestrate/campaign/target_text_corpus.py
+orchestrate/campaign/target_text_qualify.py
+orchestrate/target_agent_text.py
+orchestrate/target_agent_text_consumer.py
+orchestrate/target_agent_text_protocol.py
+tests/test_text_delivery_reserve.py
+tests/test_text_delivery_consumer.py
+tests/test_text_delivery_evidence.py
+tests/test_text_delivery_reuse.py
 tests/test_campaign_existing_source.py
 profile/
 paper/
