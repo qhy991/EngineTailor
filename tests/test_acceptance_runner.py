@@ -3,7 +3,10 @@ from __future__ import annotations
 import json
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
+
+import pytest
 
 from orchestrate import acceptance_runner
 from orchestrate.gate_registry import capability
@@ -257,3 +260,34 @@ def test_unregistered_trusted_entry_is_never_selected_by_task_environment(tmp_pa
         "trusted_entry": True})
     argv, _, _ = runner.command(tmp_path, python_executable="/trusted/python")
     assert argv == ["/trusted/python", "-m", module, "--candidate-variant=candidate"]
+
+
+@pytest.mark.parametrize("entry", ["execute", "cli"])
+@pytest.mark.parametrize("override", [None, 17.5])
+def test_ordinary_gate_timeout_default_and_override(tmp_path, monkeypatch, entry, override):
+    module = "enginetailor.models.llama.gate"
+    monkeypatch.setattr(acceptance_runner, "resolve", lambda _: {
+        "argv": ["python", "-m", module], "gate_module": module,
+        "environment": {}, "mode": "compiled"})
+    observed = []
+
+    def capture(argv, *, cwd, environment, timeout_seconds):
+        observed.append(timeout_seconds)
+        return 0, "GATE PASS\n"
+
+    monkeypatch.setattr(acceptance_runner, "_run_captured", capture)
+    if entry == "execute":
+        rc = acceptance_runner.execute(tmp_path, environ={}, timeout_seconds=override)
+    else:
+        argv = [str(tmp_path)]
+        if override is not None:
+            argv += ["--timeout-seconds", str(override)]
+        rc = acceptance_runner.main(argv)
+    assert rc == 0
+    assert observed == [3600 if override is None else override]
+
+
+@pytest.mark.parametrize("invalid", [True, False, 0, -1, 1.5, "3600", None])
+def test_registry_rejects_invalid_default_timeout(invalid):
+    with pytest.raises(ValueError, match="positive integer"):
+        replace(capability("enginetailor.models.llama.gate"), default_timeout_seconds=invalid)

@@ -36,8 +36,11 @@ class GateCapability:
     source_gain_protocol: str | None = None
     required_flags: frozenset[str] = frozenset()
     qualification_only: bool = False
+    default_timeout_seconds: int = 3600
 
     def __post_init__(self) -> None:
+        if type(self.default_timeout_seconds) is not int or self.default_timeout_seconds <= 0:
+            raise ValueError("gate timeout must be a positive integer number of seconds")
         if type(self.qualification_only) is not bool or (self.qualification_only and (
                 not self.trusted_entry or self.incremental_source_gain or self.source_gain_protocol is not None)):
             raise ValueError("qualification-only authority cannot admit source gains")
@@ -92,6 +95,7 @@ GATES = {
         required_flags=frozenset({"--mode"}), max_shape_positionals=0,
         trusted_entry=True,
         semantic_module="enginetailor.models.mlx.gate_semantic_agent_text",
+        default_timeout_seconds=7200,
     ),
     # Separately identified Qwen3 M4 real-answer workload. Trusted controller
     # bytes measure immutable candidate runtime; gain and qualification are

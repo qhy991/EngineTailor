@@ -23,7 +23,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from orchestrate.gate_registry import capability
 from orchestrate.verify_config import resolve
 
-DEFAULT_TIMEOUT_SECONDS = 3600.0
 _VERDICT_RE = re.compile(r"^(?:GATE|CONTROL) (?:PASS|FAIL)(?::|\s|$)")
 
 
@@ -240,7 +239,7 @@ def execute(
     negative_control: bool = False,
     environ: Mapping[str, str] | None = None,
     python_executable: str | None = None,
-    timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
+    timeout_seconds: float | None = None,
 ) -> int:
     """Run the faithful gate or its registered control invocation."""
     argv, contract_environment, config = command(
@@ -248,6 +247,8 @@ def execute(
         negative_control=negative_control,
         python_executable=python_executable,
     )
+    if timeout_seconds is None:
+        timeout_seconds = capability(str(config["gate_module"])).default_timeout_seconds
     if timeout_seconds <= 0:
         raise ValueError("timeout_seconds must be positive")
     child_environment = _clean_environment(
@@ -295,7 +296,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--timeout-seconds",
         type=float,
-        default=DEFAULT_TIMEOUT_SECONDS,
+        default=None,
     )
     args = parser.parse_args(argv)
     try:

@@ -14,6 +14,34 @@ from orchestrate.gate_registry import capability, validate_invocation
 from orchestrate.task_contract import TaskContractError, compile_task_contract
 
 
+@pytest.mark.parametrize("entry", ["execute", "cli"])
+@pytest.mark.parametrize("override", [None, 17.5])
+def test_text_agent_registered_timeout_and_explicit_override(tmp_path, monkeypatch, entry, override):
+    from orchestrate import acceptance_runner, gate_registry
+    assert {name: gate.default_timeout_seconds for name, gate in gate_registry.GATES.items()
+            if gate.default_timeout_seconds != 3600} == {protocol.GATE_MODULE: 7200}
+    monkeypatch.setattr(acceptance_runner, "resolve", lambda _: {
+        "argv": ["python", "-m", protocol.GATE_MODULE, "--mode=calibrate"],
+        "gate_module": protocol.GATE_MODULE, "mode": "compiled", "environment": {}})
+    observed = []
+
+    def capture(argv, *, cwd, environment, timeout_seconds):
+        assert Path(argv[1]) == Path(gate.__file__).resolve()
+        observed.append(timeout_seconds)
+        return 0, "GATE PASS\n"
+
+    monkeypatch.setattr(acceptance_runner, "_run_captured", capture)
+    if entry == "execute":
+        rc = acceptance_runner.execute(tmp_path, environ={}, timeout_seconds=override)
+    else:
+        argv = [str(tmp_path)]
+        if override is not None:
+            argv += ["--timeout-seconds", str(override)]
+        rc = acceptance_runner.main(argv)
+    assert rc == 0
+    assert observed == [7200 if override is None else override]
+
+
 def arms(ratio=.999):
     result = []
     for pair, order in enumerate(protocol.PAIRS):
