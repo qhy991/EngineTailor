@@ -12,7 +12,7 @@ source: 735460e232cb2248c7fa6ad59d28a1735c58329e
 date: 2026-10-10
 preconditions: pinned PyTorch7269437d655783a26cba32aa88195b741ff496aa, general MPSGraph SDPA selected by additive BF16 mask, growing KV shapes, process-wide graph cache without inspected eviction API
 model-scope: dense-transformer
-transfer: AppleM4/Qwen3-0.6B-BF16-text-agent 2026-10-10 HELD for allocation diagnosis only, full32K numerical qualification remains blocked
+transfer: AppleM4/Qwen3-0.6B-BF16-text-agent 2026-10-10 HELD for allocation diagnosis; reviewed process-lifetime diagnostic completed30720input+256output with exact KV transport, but numerical32 and quality qualification remain incomplete
 failure-modes: empty_cache and lower allocator watermarks do not evict retained SDPA graphs; driver memory is not tensor-only memory
 ---
 
@@ -41,3 +41,21 @@ capacity. Bound the number of graph shapes per process and include CPU copies,
 state-transfer I/O and peak memory in the next design. A different PyTorch pin,
 mask route or attention kernel needs new evidence rather than inheriting this
 diagnosis or a proposed repair.
+
+The separately reviewed one-prefill-call-per-process diagnostic subsequently
+completed the exact failed30,720-input request through its256-token cap. It took
+1,039.766seconds across76 reaped child processes and observed at most
+10,219,487,232 driver bytes. Immutable KV deltas totalled3,552,460,800bytes;
+layer-wise restoration avoided retaining a full CPU duplicate of the cache.
+All75 state handoffs matched their recorded prefix hashes. Prior short/8K arms
+also preserved complete original tokens/text. See the campaign's
+`preparation/MPS-PROCESS-LIFETIME-LONG-AUDIT.json` and
+`preparation/mps-process-lifetime-long-v1/result.json`.
+
+This bounds one physical lifetime workaround; it does not change this ANTI
+verdict for allocator cleanup alone. The long answer was truncated JSON, there
+was no complete long original for parity, and boundary memory samples are not a
+continuous peak. The adapter was not admitted into the trusted collector before
+the fixed campaign budget expired. Preserve the original oracle and answer
+corpus when revisiting it. Account for repeated state reads, reload time and
+successful-case scratch cleanup before planning a multi-case collection.
