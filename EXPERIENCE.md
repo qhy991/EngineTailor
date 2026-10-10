@@ -156,3 +156,9 @@ Consult [recipes](recipes/INDEX.md) before proposing a repeated mechanism.
 - 2026-10-09T10:31:44Z campaign-merge **asr-m2-op-head-receipt** [STOP] gate=PASS teacher_forced_top1_agreement_percent 99.25925925925925->99.25925925925925 — Exact-source recovery completed with fresh GATE PASS, CONTROL PASS, six-pair review and canonical SEMANTIC REVIEW ACCEPTED; STOP, default OFF, archive_only, wit
 
 - 2026-10-09T11:20:26Z campaign-merge **asr-m2-op-mlp-down-packed** [STOP] gate=PASS complete_mlp_consumer_latency_ms 2.4071840911863336->2.478530811059933 — One committed down-only MSL mechanism; 18 exact filters and 12672 exact complete MLP calls; 3612 evaluated selected down outputs; gate/control/canonical semanti
+
+- 2026-10-09T11:43:23Z campaign-merge **asr-m2-op-mlp-residual** [STOP] gate=PASS complete_post_attention_mlp_residual_latency_ms 1.1709520156606368->1.1806025659821087 — One committed residual epilogue;18exact states and12672exact full-consumer calls;AA PASS,AB no gain;3612 evaluated selected outputs;gate/control/canonical seman
+
+- 2026-10-09T11:56:05Z campaign-merge **asr-m2-op-final-qualification** [STOP] gate=PASS equal_language_geomean_fixed_trajectory_request_latency_ms 1182.6107087483554->1182.6107087483554 — Stock exact-source quality PASS; complete original benchmark and six frozen-original reviews retained; STOP defaultOFF archive_only with unresolved search and p
+
+- 2026-10-09T12:29:46Z campaign-merge **asr-m2-op-mlp-bm8** [STOP] gate=PASS complete_post_attention_mlp_residual_latency_ms 1.1855937834647312->1.2026588756032632 — One BM8/TG256 source;18exact full/direct filters;12672exact full-consumer calls;AA PASS,AB fails;3612evaluated down outputs;fresh gate/control/semantic review P
