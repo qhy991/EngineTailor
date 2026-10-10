@@ -142,3 +142,23 @@ Consult [recipes](recipes/INDEX.md) before proposing a repeated mechanism.
 - 2026-10-09T05:03:09Z campaign-merge **asr-m2-op-head-tm8** [STOP] gate=PASS complete_output_head_consumer_latency_ms 30.5429895625->27.1528698125 — One committed TM8/BM4/TG128 MSL head; 12 exact fixtures, all 8448 full outputs exact, 135 selected ASR head calls, gate/control/semantic PASS; AA fails 5 states
 
 - 2026-10-09T05:23:20Z campaign-merge **asr-m2-op-gqa-pair** [FAIL] gate=FAIL — Captured27real stock states and216exact native prerequisite calls; committed one paired-query TG1024 implementation; pipeline limit896 blocks all candidate outp
+
+- 2026-10-09T06:15:07Z campaign-merge **asr-m2-op-gqa-layout** [STOP] gate=PASS complete_sdpa_projection_consumer_latency_ms 1.1445062275115319->1.2910661509750316 — One address specialization permits actual TG1024 execution; 27 restored native replays, 27 candidate prechecks and 19008 complete timed outputs are exact; 3612 
+
+- 2026-10-09T07:26:38Z campaign-merge **asr-m2-op-encoder-qkv** [STOP] gate=PASS complete_audio_attention_consumer_latency_ms 1.7073176875->1.611611875 — Completed one default-off native QKV candidate, all 27 captures and 19008 fixed calls, 216 selected full consumers and fresh gate/control/semantic quality; AA f
+
+- 2026-10-09T08:02:24Z campaign-merge **asr-m2-op-decoder-qkv** [STOP] gate=PASS complete_text_attention_consumer_latency_ms 1.3880736691354103->1.5769676606735965 — One committed segmented MSL QKV entry preserves all 707 original parameter owners;27 exact stock states and 19008 complete calls;3612 evaluated selected decode 
+
+- 2026-10-09T08:29:49Z campaign-merge **asr-m2-op-encoder-quartet** [STOP] gate=PASS complete_audio_attention_consumer_latency_ms 2.039273375->1.9150518124999998 — Finished exact source restoration, fresh 27-state prechecks, all 19008 fixed calls, full quality and semantic review; quartet-end validation does not qualify lo
+
+- 2026-10-09T09:59:32Z campaign-merge **asr-m2-op-head-packed** [FAIL] gate=PASS complete_output_head_consumer_latency_ms 18.201950437500003->20.7204295 — FAIL/incomplete canonical semantic delivery; completed8448-call draw fails AA and AB, numerical gate/control PASS, successor semantic collection complete with s
+
+- 2026-10-09T10:31:44Z campaign-merge **asr-m2-op-head-receipt** [STOP] gate=PASS teacher_forced_top1_agreement_percent 99.25925925925925->99.25925925925925 — Exact-source recovery completed with fresh GATE PASS, CONTROL PASS, six-pair review and canonical SEMANTIC REVIEW ACCEPTED; STOP, default OFF, archive_only, wit
+
+- 2026-10-09T11:20:26Z campaign-merge **asr-m2-op-mlp-down-packed** [STOP] gate=PASS complete_mlp_consumer_latency_ms 2.4071840911863336->2.478530811059933 — One committed down-only MSL mechanism; 18 exact filters and 12672 exact complete MLP calls; 3612 evaluated selected down outputs; gate/control/canonical semanti
+
+- 2026-10-09T11:43:23Z campaign-merge **asr-m2-op-mlp-residual** [STOP] gate=PASS complete_post_attention_mlp_residual_latency_ms 1.1709520156606368->1.1806025659821087 — One committed residual epilogue;18exact states and12672exact full-consumer calls;AA PASS,AB no gain;3612 evaluated selected outputs;gate/control/canonical seman
+
+- 2026-10-09T11:56:05Z campaign-merge **asr-m2-op-final-qualification** [STOP] gate=PASS equal_language_geomean_fixed_trajectory_request_latency_ms 1182.6107087483554->1182.6107087483554 — Stock exact-source quality PASS; complete original benchmark and six frozen-original reviews retained; STOP defaultOFF archive_only with unresolved search and p
+
+- 2026-10-09T12:29:46Z campaign-merge **asr-m2-op-mlp-bm8** [STOP] gate=PASS complete_post_attention_mlp_residual_latency_ms 1.1855937834647312->1.2026588756032632 — One BM8/TG256 source;18exact full/direct filters;12672exact full-consumer calls;AA PASS,AB fails;3612evaluated down outputs;fresh gate/control/semantic review P
