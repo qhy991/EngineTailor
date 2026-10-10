@@ -2,9 +2,10 @@
 name: enginetailor-engine-design
 description: >-
   Design an EngineTailor target's complete execution path and bounded optimization
-  experiments. Use when changing execution order, state ownership, graph scope,
-  memory layout, or a production call boundary, or when profiling shows that local
-  kernel tuning misses the bottleneck. Keep routine local edits lightweight.
+  experiments. Use for prefill/decode specialization, selective fusion or
+  megakernel design, changes to execution order, state ownership, graph scope,
+  memory layout or production boundaries, and bottlenecks beyond local kernel
+  tuning. Keep routine local edits lightweight.
 ---
 
 # Engine design from measured work
@@ -41,6 +42,56 @@ evidence altitude; use only tools available for the pinned backend and worktree.
 Separate measured bottlenecks, inferred causes and proposed changes. If
 instrumentation changes synchronization or execution, bound its disturbance
 before treating the observed shares as production headroom.
+
+## Specialize prefill and decode; qualify the complete workload
+
+For autoregressive targets, profile and choose execution strategies separately
+for prefill and decode at the declared batch, query length and KV length. Record
+the selected kernels, layouts, tiling and compilation boundaries for each phase.
+Existing shared implementations may remain selected when measurements support
+them; specialization does not require duplicate engines or weights. For other
+targets, use their actual stages and explain why prefill/decode does not apply.
+
+Treat compute-heavy prefill and bandwidth/launch-sensitive decode as hypotheses,
+not labels that replace measurement. Short prefills, large batches and long KV
+contexts can change the bottleneck. Attribute device work, host submission,
+synchronization and memory traffic where observable; keep missing evidence unknown.
+
+Include the handoff: cache layout conversion, allocation, state readiness and
+first-token materialization. Preserve cache ownership, offsets, masks, precision
+and lifetime across both phases. Phase measurements are diagnostic filters; the
+registered workload metric, TTFT/TPOT guardrails where applicable, real-answer
+checks and independent verification decide admission. Never move required work
+outside timing or trade away a guardrail to make one phase look faster.
+
+## Choose fusion boundaries by net benefit
+
+Use megakernel ideas to search for useful regions of the execution graph.
+Distinguish dataflow fusion, which avoids intermediate materialization, from
+device-side scheduling across operations, which may overlap loads and computation
+or remove launch gaps. Graph compilation/replay is another option; compiling a
+whole function does not prove it executes as one kernel. Assess each mechanism
+against the actual backend's synchronization and resource capabilities.
+
+For a proposed fusion, record:
+
+- Phase, shape range, producer/consumer region and exact boundary to change.
+- Work removed: intermediate bytes, launches, repeated work or waits, with a
+  measured critical-path share and an estimated absolute saving. Avoid double
+  counting overlapping costs; a smaller launch count alone is not headroom.
+- Added costs: registers and spills, shared/threadgroup memory, reduced resident
+  parallelism, synchronization, recomputation, layout conversion, compilation and
+  any loss of an efficient upstream matmul or attention implementation.
+- A discriminating comparison against the selected path and applicable library,
+  graph or smaller-fusion alternatives, plus the result that would falsify the
+  predicted benefit. Test only alternatives justified by evidence and budget.
+
+Keep independent kernels when fusion loses on the declared workload. Expand a
+region only when its dependencies and expected net benefit justify the cost;
+there is no requirement to fuse all operations or try every possible partition.
+Preserve required casts, reductions and state effects, and verify numerical and
+semantic correctness. Local savings nominate a candidate; only stable end-to-end
+gain under the prospective contract and independent verification admits it.
 
 ## Compare designs when the structure changes
 

@@ -82,6 +82,22 @@ target delta is promoted to `main`.
 
 ---
 
+## Engine design principles
+
+- **Specialize prefill and decode by measured shape and bottleneck.** Select
+  kernels and execution policies separately while preserving shared weight and
+  KV semantics. Include the phase handoff in measurements; qualify the complete
+  workload and its TTFT/TPOT guardrails where applicable. Other targets use their
+  actual stages.
+- **Fuse only where the execution graph has recoverable cost.** Use megakernel
+  ideas for data reuse and device-side scheduling, with explicit estimates of
+  removed work and added resource/synchronization costs. Kernel count or larger
+  compilation scope is not proof of gain; retain only independently verified
+  beneficial selections.
+
+Apply [engine design](skills/enginetailor-engine-design/SKILL.md) and record the
+decision through [experiment planning](docs/AGENT-OPTIMIZATION.md).
+
 ## Real-question correctness protocol (every optimization experiment)
 
 The substrate carries this testing method, never a universal set of standard

@@ -223,9 +223,12 @@ def test_claim_verification_and_manager_interpretation_remain_separate(campaign)
         "within_predicted_interval": True, "authority": "manager interpretation only"}
     assert row["controller_recorded_merge"]["action"] == "archive"
     assert row["observed_cost"]["worker_elapsed"] == 10
-    assert row["observed_cost"]["verification_elapsed"] == 20
+    assert row["observed_cost"]["post_worker_elapsed"] == 20
+    assert row["observed_cost"]["verification_elapsed"] is None
+    assert row["observed_cost"]["measurement_completion"] == "unknown"
     assert row["cost_comparison"] == {
-        "worker_overrun_minutes": -5, "verification_overrun_minutes": 0}
+        "worker_overrun_minutes": -5, "verification_overrun_minutes": None,
+        "verification_basis": "post-worker elapsed; compared only after a complete measurement"}
     assert st.to_dict() == before
     with pytest.raises(FileExistsError):
         planning.record_review(st, {**review, "conclusion": "supported"}, repo=repo)

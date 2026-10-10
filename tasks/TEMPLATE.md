@@ -92,6 +92,19 @@ the recorded search was offline/no-match/all-rejected; never omit the search.
   diagnostic `ENGINETAILOR_PREFILL_GEMM=fp8 python -m enginetailor.tip_agree --vs-tip --unset ENGINETAILOR_PREFILL_GEMM`
   (candidate stage-1 ≥ tip's). Neither replaces `python -m enginetailor.gate`.
 
+## 1c. Phase and fusion hypothesis (fill for this experiment)
+
+Use `skills/enginetailor-engine-design/SKILL.md`. Name the affected phase and
+batch/query/KV shapes, measured bottleneck, selected implementation and expected
+effect at the registered boundary. For autoregressive targets, distinguish
+prefill, decode and their handoff; other targets name their actual stages.
+For fusion, identify the producer/consumer region, work removed, added resource
+and synchronization costs, relevant alternatives and falsifier. Cite the
+prospective plan/evidence; keep estimates separate from measured results.
+Explain which diagnostics test the mechanism and how the compiled contract
+checks the full workload and applicable phase guardrails. No fusion proposal
+is required when a different measured lever is selected.
+
 ## 2. Ground rules (non-negotiable)
 - Work ONLY in this worktree. Never change the reference oracle (the reference
   path in model.py), harness.py, or the bench_*/profile tools — they are the judges.
@@ -146,6 +159,9 @@ check the library is importable here; if not, note it and move on.}}
 - Target metric + measured `main` baseline.
 - Each candidate: implementation, gate verdict (top-1 % / PASS-FAIL),
   before->after numbers — INCLUDE the rejects.
+- Phase/fusion outcome: compare the predicted removable work with measured
+  phase, handoff and full-workload results; explain added costs and unresolved
+  attribution. Local improvement alone does not establish source admission.
 - Winner: what shipped, which files, final number + speedup.
 - Roofline note: near the hardware limit now, or is there more?
 - The gate's environment manifest block (python/torch/cuda/GPU), pasted.

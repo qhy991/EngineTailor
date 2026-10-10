@@ -8,8 +8,12 @@ stand-alone supervisor with no planning manager.
 from __future__ import annotations
 
 from pathlib import Path
+import datetime
+import json
+import os
 import sqlite3
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -92,6 +96,50 @@ class CampaignGoalLivenessTests(unittest.TestCase):
         self.assertIn("start_supervisor", text)
         self.assertIn("start_manager", text)
         self.assertIn("complete_with_skips", text)
+
+    def test_expired_owner_window_keeps_supervisor_cleanup_without_manager_recovery(self):
+        text = (REPO / "orchestrate/campaign/loop.sh").read_text()
+        functions = text[text.index("campaign_status() {"):text.index("\nwhile true; do")]
+        now = datetime.datetime.now(datetime.timezone.utc)
+        stamp = lambda value: value.strftime("%Y-%m-%dT%H:%M:%SZ")
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "campaign_state.json"
+            for status, expired in (("running", True), ("replan_required", True),
+                                    ("running", False), ("stopped_incomplete", True)):
+                with self.subTest(status=status, expired=expired):
+                    end = now + datetime.timedelta(hours=-1 if expired else 1)
+                    state = {
+                        "name": "test-deadline", "status": status,
+                        "created_utc": stamp(now - datetime.timedelta(hours=2)),
+                        "substrate_kind": "existing_target",
+                        "budget": {"max_wall_hours": 12},
+                        "original_window": {
+                            "stage": "original", "start_utc": stamp(now - datetime.timedelta(hours=6)),
+                            "deadline_utc": stamp(end),
+                            "source_search_cutoff_utc": stamp(end - datetime.timedelta(hours=2)),
+                        },
+                    }
+                    raw = json.dumps(state)
+                    path.write_text(raw)
+                    script = functions + '''
+start_supervisor() { echo supervisor-cleanup; }
+start_manager() { echo manager-start; }
+reconcile_once
+'''
+                    result = subprocess.run(
+                        ["bash", "-c", script], capture_output=True, text=True,
+                        env={**os.environ, "REPO": str(REPO), "STATE": str(path),
+                             "SUPERVISOR_PYTHON": sys.executable},
+                    )
+                    self.assertEqual(path.read_text(), raw)
+                    if status == "stopped_incomplete":
+                        self.assertEqual(result.returncode, 2, result.stderr)
+                        self.assertNotIn("supervisor-cleanup", result.stdout)
+                    else:
+                        self.assertEqual(result.returncode, 0, result.stderr)
+                        self.assertIn("supervisor-cleanup", result.stdout)
+                    self.assertEqual("manager-start" in result.stdout,
+                                     status == "running" and not expired)
 
     def test_manager_goal_is_campaign_scoped_and_non_destructive_by_default(self):
         text = (REPO / "orchestrate/campaign/manager_start.sh").read_text()

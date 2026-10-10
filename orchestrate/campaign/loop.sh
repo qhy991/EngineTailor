@@ -67,6 +67,19 @@ print(json.load(open(sys.argv[1], encoding="utf-8")).get("status", ""))
 PY
 }
 
+campaign_window_open() {
+  "$SUPERVISOR_PYTHON" - "$REPO" "$STATE" <<'PY'
+import datetime
+import json
+import sys
+sys.path.insert(0, sys.argv[1])
+from orchestrate.campaign.state import CampaignState
+with open(sys.argv[2], encoding="utf-8") as handle:
+    st = CampaignState.from_dict(json.load(handle))
+print("yes" if datetime.datetime.now(datetime.timezone.utc) < st.wall_window()[1] else "no")
+PY
+}
+
 session_exists() {
   tmux has-session -t "$1" 2>/dev/null
 }
@@ -126,7 +139,7 @@ start_manager() {
 }
 
 reconcile_once() {
-  local status
+  local status window_open
   status="$(campaign_status)"
   case "$status" in
     complete|complete_with_skips|stopped_incomplete|escalated|done)
@@ -135,6 +148,13 @@ reconcile_once() {
       ;;
     running|replan_required)
       start_supervisor || return 1
+      # The supervisor still owns deadline shutdown and evidence preservation.
+      # Do not resurrect a manager while its terminal-state update is pending.
+      window_open="$(campaign_window_open)" || return 1
+      if [ "$window_open" = no ]; then
+        echo "[campaign-loop] hard deadline reached; supervisor cleanup only"
+        return 0
+      fi
       start_manager || return 1
       echo "[campaign-loop] healthy status=$status sup=$SUPERVISOR_SESSION mgr=$MANAGER_SESSION"
       ;;

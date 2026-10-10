@@ -1,0 +1,378 @@
+"""Independent text-agent quality and fixed perf8 source-gain authority.
+
+The canonical verifier holds the common Metal lock. Direct model invocations
+also need lock_run.py and a finite deadline. No mode omits a quality case.
+"""
+from __future__ import annotations
+
+import argparse
+import contextlib
+import json
+import os
+from pathlib import Path
+import sys
+import time
+
+CONTROL_ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(CONTROL_ROOT))
+from enginetailor.models.mlx.agent_text_protocol import (
+    GATE_MODULE, LIMIT, METRIC, PAIRS, PERFORMANCE_IDS, PROTOCOL, canonical_hash,
+    decide_pairs, numerical_decision)
+from enginetailor.models.mlx import gate_semantic_agent_text as semantic
+from orchestrate.semantic_compare import baseline_worktree, clean_commit, commit_pin, git, sha256
+from orchestrate.acceptance_runner import _run_captured
+
+
+def evidence_root(root):
+    branch = git(root, "branch", "--show-current")
+    if not branch.startswith("task/"):
+        raise ValueError("text-agent gate requires a bounded task worktree")
+    return Path(root) / "runs" / branch[5:]
+
+
+def validate_mode_contract(root, mode):
+    contract, _pins, _paths = semantic.load_pins(root)
+    modes = [arg.split("=", 1)[1] for arg in contract["acceptance"]["argv"] if arg.startswith("--mode=")]
+    if modes != [mode]:
+        raise ValueError("gate mode differs from the compiled task")
+    policy = contract["policy"]
+    if mode == "gain":
+        if policy["change_class"] != "candidate":
+            raise ValueError("source gain requires a candidate task")
+    elif (policy["change_class"] != "measurement" or policy["integration_policy"] != "archive_only"
+            or policy["source_change_paths"]):
+        raise ValueError("calibrate/qualify require a read-only archive-only task")
+    if (contract["benchmark"]["primary_metric"] != METRIC
+            or contract["benchmark"]["repeats"] != 6 or contract["benchmark"]["direction"] != "lower"):
+        raise ValueError("task metric differs from the fixed text-agent protocol")
+    return contract
+
+
+def source_pair(root, mode):
+    candidate = clean_commit(Path(root))
+    base = commit_pin(Path(root), (Path(root) / ".task-base").read_text().strip())
+    if mode != "gain":
+        if candidate != base:
+            raise ValueError("read-only measurement source moved from dispatch base")
+    elif candidate == base or git(root, "merge-base", base, candidate) != base:
+        raise ValueError("gain requires a committed descendant of the immutable dispatch base")
+    return base, candidate
+
+
+def collect_child(root, source, output, snapshot, materialized, *, role="candidate", ids=None,
+                  reference=None, warmup=False):
+    from enginetailor.models.mlx import agent_text_eval as runner
+    fd = runner.inherited_metal_lock_fd()
+    argv = [sys.executable, "-P", str(Path(runner.__file__).resolve()), "collect",
+        "--materialized", str(materialized), "--output", str(output),
+        "--runtime-worktree", str(root), "--expected-commit", source,
+        "--snapshot", str(snapshot), "--role", role, "--no-resume", "--lock-fd", str(fd)]
+    if ids is not None:
+        for case in ids:
+            argv += ["--case-id", case]
+    if reference is not None:
+        argv += ["--reference", str(reference)]
+    if warmup:
+        argv.append("--warmup")
+    from enginetailor.models.mlx.bench_realqa import child_environment
+    code, _output = _run_captured(argv, cwd=Path(root), environment=child_environment(snapshot),
+                                   timeout_seconds=runner.check_deadline())
+    if code:
+        raise ValueError(f"text-agent {role} child failed with status {code}; partial evidence retained")
+    return runner.load_collection(output)
+
+
+def validate_collection(data, *, source, role, materialized, ids, reference_receipt=None, warmup=False):
+    from enginetailor.models.mlx import agent_text_eval as runner
+    binding = data["manifest"]["binding"]
+    oracle_paths = ("enginetailor/models/mlx/m4/reference.py", "enginetailor/checkpoint.py", "enginetailor/kv_cache.py")
+    if (data["receipt"].get("status") != "completed" or binding["source"]["commit"] != source
+            or binding["role"] != role or binding["materialized"] != materialized["binding"]
+            or binding["case_ids"] != list(ids) or binding["warmup"] != warmup
+            or binding["collector_sha256"] != sha256(Path(runner.__file__))
+            or binding["oracle_sha256"] != {name: sha256(CONTROL_ROOT / name) for name in oracle_paths}
+            or binding["reference_receipt_sha256"] != reference_receipt
+            or [row["id"] for row in data["rows"]] != list(ids)
+            or binding["selection"] != ("public" if role == "behavioral_reference" else
+                                         "pytorch_mps" if role == "numerical_reference" else "fusion")):
+        raise ValueError("collection provenance, source, role, selection or full scope differs")
+    if any(row.get("error") or not row["token_ids"] for row in data["rows"]):
+        raise ValueError("failed, unsupported or incomplete cases block acceptance")
+    if role != "numerical_reference":
+        environment = binding["environment"]
+        device = environment["mlx_device"]
+        if (device.get("device_name") != "Apple M4" or device.get("memory_size") != LIMIT
+                or environment["packages"].get("mlx") != "0.31.2"
+                or environment["packages"].get("mlx-lm") != "0.31.3"):
+            raise ValueError("text-agent hardware or pinned MLX environment differs")
+        for row in data["rows"]:
+            for stats in [*row["memory"].values(), row.get("runtime_preparation_memory", {})]:
+                peak = stats.get("peak_bytes")
+                if type(peak) is not int or not 0 <= peak <= LIMIT:
+                    raise ValueError("missing/invalid or excessive memory observation")
+    return binding
+
+
+def normalized_rows(data):
+    return [{**row, "finish_reason": "eos" if row["finish_reason"] == "stop" else row["finish_reason"],
+             "visible_tokens": row["timing"]["non_eos_output_tokens"],
+             "peak_memory_bytes": max(stats["peak_bytes"] for stats in
+                 [*row["memory"].values(), row["runtime_preparation_memory"]])}
+            for row in data["rows"]]
+
+
+def validate_oracle_approval(numerical, paths):
+    """A chunked numerical baseline needs separately reviewed adaptation evidence."""
+    from enginetailor.models.mlx import agent_text_eval as runner
+    binding = numerical["manifest"]["binding"]
+    strategy = binding["oracle_prefill"]
+    if strategy == {"strategy": "full_prompt", "chunk_size": None}:
+        return None
+    if strategy != {"strategy": "fixed_chunks", "chunk_size": 512} or "oracle_review" not in paths:
+        raise ValueError("adapted numerical oracle lacks a dispatch-bound review")
+    review = json.loads(paths["oracle_review"].read_text())
+    if (review.get("schema") != "enginetailor.text_agent_oracle_review.v1"
+            or review.get("strategy") != strategy or review.get("verdict") != "approved"
+            or review.get("collector_sha256") != binding["collector_sha256"]
+            or review.get("oracle_sha256") != binding["oracle_sha256"]
+            or len(review.get("reason", "").strip()) < 24):
+        raise ValueError("oracle adaptation review differs from the exact reference implementation")
+    reviewer = review.get("reviewer", {})
+    if (reviewer.get("kind") not in {"agent", "human"} or not reviewer.get("name", "").strip()
+            or len(reviewer.get("method", "").strip()) < 16):
+        raise ValueError("oracle adaptation requires an identified reviewer")
+    evidence = {}
+    for name in ("full_reference", "chunked_teacher"):
+        descriptor = review[name]
+        path = CONTROL_ROOT / descriptor["path"]
+        if (not path.resolve(strict=True).is_relative_to(CONTROL_ROOT)
+                or sha256(path / "receipt.json") != descriptor["receipt_sha256"]):
+            raise ValueError("oracle adaptation evidence binding changed")
+        evidence[name] = path
+        collection = runner.load_collection(path)
+        observed = collection["manifest"]["binding"]
+        if any(observed[key] != binding[key] for key in
+               ("source", "snapshot", "materialized", "collector_sha256", "oracle_sha256")):
+            raise ValueError("oracle adaptation review used different source, weights, inputs or judge")
+    parity = runner.oracle_parity(evidence["full_reference"], evidence["chunked_teacher"])
+    required = {"extract-zh--short--natural", "extract-en--short--natural",
+                "summary-zh--2k--middle", "summary-en--2k--middle"}
+    if {row["id"] for row in parity["cases"]} != required or len(parity["cases"]) != 4:
+        raise ValueError("oracle adaptation lacks the fixed bilingual short/2k comparison")
+    if (not parity["aggregate"]["passed"] or any(not row["agreement"]["passed"]
+            or row["negative_control"]["passed"] for row in parity["cases"])):
+        raise ValueError("oracle adaptation numerical parity or corrupt-output control failed")
+    return {"review_sha256": sha256(paths["oracle_review"]), "parity_sha256": canonical_hash(parity)}
+
+
+def join_outputs(measured, reviewed):
+    accepted = {row["id"]: row for row in reviewed}
+    for row in measured:
+        if row["id"] not in accepted or semantic.answer_payload(row) != semantic.answer_payload(accepted[row["id"]]):
+            raise ValueError("actual measured output lacks an exact complete-answer review join")
+
+
+def run_draw(root, mode, output, snapshot, paths, materialized):
+    from enginetailor.models.mlx import agent_text_eval as runner
+    base, candidate = source_pair(root, mode)
+    output = Path(output)
+    output.mkdir(parents=True, exist_ok=False)
+    request = {"schema": "enginetailor.text_agent_draw.v1", "base_commit": base,
+        "candidate_commit": candidate, "protocol": PROTOCOL, "protocol_sha256": canonical_hash(PROTOCOL),
+        "manifest_sha256": sha256(paths["manifest"]), "started_at_ns": time.time_ns()}
+    runner.write_exclusive(output / "request.json", request)
+    arms, identities = [], {}
+    reference_snapshot = runner.load_collection(paths["reference"])["manifest"]["binding"]["snapshot"]
+    with (baseline_worktree(Path(root), base) if mode == "gain" else contextlib.nullcontext(Path(root))) as base_tree:
+        for pair, order in enumerate(PAIRS):
+            for position, letter in enumerate(order):
+                role = "base" if letter == "A" else "candidate"
+                tree, source = (base_tree, base) if role == "base" else (Path(root), candidate)
+                data = collect_child(tree, source, output / f"arm{len(arms):02d}", snapshot,
+                    paths["manifest"].parent, ids=PERFORMANCE_IDS, warmup=True)
+                binding = validate_collection(data, source=source, role="candidate", materialized=materialized,
+                    ids=PERFORMANCE_IDS, warmup=True)
+                if binding["snapshot"] != reference_snapshot:
+                    raise ValueError("performance checkpoint differs from the frozen experiment originals")
+                identity = {key: binding[key] for key in ("source", "snapshot", "selection", "versions")}
+                identity["environment"] = binding["environment"]
+                if role in identities and identity != identities[role]:
+                    raise ValueError("source execution identity changed between paired arms")
+                identities[role] = identity
+                arms.append({"pair": pair, "position": position, "role": role, "rows": normalized_rows(data)})
+    result = {**decide_pairs(arms), "base_commit": base, "candidate_commit": candidate,
+              "execution_identity": identities, "evidence_directory": str(output)}
+    runner.write_exclusive(output / "summary.json", result)
+    runner.write_exclusive(output / "receipt.json", {"status": "completed",
+        "request_sha256": sha256(output / "request.json"), "summary_sha256": sha256(output / "summary.json"),
+        "arm_receipts": {f"arm{i:02d}": sha256(output / f"arm{i:02d}" / "receipt.json") for i in range(12)}})
+    return result
+
+
+def load_draw(path, root, mode, materialized):
+    from enginetailor.models.mlx import agent_text_eval as runner
+    path = Path(path)
+    receipt = json.loads((path / "receipt.json").read_text())
+    if (receipt.get("status") != "completed" or receipt["request_sha256"] != sha256(path / "request.json")
+            or receipt["summary_sha256"] != sha256(path / "summary.json")
+            or set(receipt["arm_receipts"]) != {f"arm{i:02d}" for i in range(12)}):
+        raise ValueError("paired draw receipt is incomplete or changed")
+    base, candidate = source_pair(root, mode)
+    expected_sources = {"base": base, "candidate": candidate}
+    arms, collections = [], []
+    summary = json.loads((path / "summary.json").read_text())
+    for pair, order in enumerate(PAIRS):
+        for position, letter in enumerate(order):
+            index, role = len(arms), "base" if letter == "A" else "candidate"
+            arm_path = path / f"arm{index:02d}"
+            if sha256(arm_path / "receipt.json") != receipt["arm_receipts"][arm_path.name]:
+                raise ValueError("raw paired arm receipt changed")
+            data = runner.load_collection(arm_path)
+            binding = validate_collection(data, source=expected_sources[role], role="candidate",
+                materialized=materialized, ids=PERFORMANCE_IDS, warmup=True)
+            warmup_rows = [json.loads((arm_path / runner._case_filename(case, "warmup")).read_text())["row"]
+                           for case in PERFORMANCE_IDS]
+            validate_collection({**data, "rows": warmup_rows}, source=expected_sources[role], role="candidate",
+                materialized=materialized, ids=PERFORMANCE_IDS, warmup=True)
+            identity = {key: binding[key] for key in ("source", "snapshot", "selection", "versions")}
+            identity["environment"] = binding["environment"]
+            if summary["execution_identity"][role] != identity:
+                raise ValueError("paired arm execution identity differs from its summary")
+            arms.append({"pair": pair, "position": position, "role": role, "rows": normalized_rows(data)})
+            data["evidence_directory"] = str(arm_path)
+            data["warmup_rows"] = warmup_rows
+            collections.append((role, data))
+    computed = decide_pairs(arms)
+    if (any(summary.get(key) != value for key, value in computed.items())
+            or summary["base_commit"] != base or summary["candidate_commit"] != candidate):
+        raise ValueError("paired summary does not reproduce from its complete raw arms")
+    return summary, collections
+
+
+def confirmations(root):
+    """A successful required verification can be repeated; a failed draw cannot."""
+    observed = sorted(Path(root).glob("confirm-*"))
+    for path in observed:
+        result = path / "result.json"
+        if not result.is_file() or json.loads(result.read_text()).get("passed") is not True:
+            raise ValueError("earlier same-source confirmation failed or is incomplete; redraw forbidden")
+    return observed
+
+
+def run(root, mode, snapshot, *, corrupt=False, measure_only=False):
+    from enginetailor.models.mlx import agent_text_eval as runner
+    root = Path(root).resolve(strict=True)
+    validate_mode_contract(root, mode)
+    _contract, pins, paths = semantic.load_pins(root)
+    materialized = runner.load_materialized(paths["manifest"].parent)
+    ids = [row["id"] for row in materialized["requests"]]
+    if len(ids) != 212:
+        raise ValueError("acceptance scope must remain all212")
+    base, candidate = source_pair(root, mode)
+    candidate_evidence = evidence_root(root) / "text-agent" / candidate
+    if measure_only:
+        result = run_draw(root, mode, candidate_evidence / "worker", snapshot, paths, materialized)
+        print("TEXT_AGENT_DRAW_JSON " + json.dumps(result, ensure_ascii=False), flush=True)
+        return 0 if result["gain_passed" if mode == "gain" else "calibration_passed" if mode == "calibrate" else "guardrails_passed"] else 1
+    original = runner.load_collection(paths["reference"])
+    numerical = runner.load_collection(paths["numerical"])
+    original_source = original["manifest"]["binding"]["source"]["commit"]
+    for role, data in (("behavioral_reference", original), ("numerical_reference", numerical)):
+        validate_collection(data, source=original_source, role=role, materialized=materialized, ids=ids)
+    if original["manifest"]["binding"]["snapshot"] != numerical["manifest"]["binding"]["snapshot"]:
+        raise ValueError("behavioral and numerical originals use different checkpoints")
+    oracle_review = validate_oracle_approval(numerical, paths)
+    semantic_dir = evidence_root(root) / "semantic"
+    review = semantic.check_review(root, semantic_dir)
+    reviewed = runner.load_collection(semantic_dir / "candidate")
+    base_rows = reviewed["rows"]
+    if mode == "gain":
+        base_dir = evidence_root(root) / "text-agent" / "base-semantic"
+        semantic.check_review(root, base_dir, expected_commit=base)
+        base_rows = runner.load_collection(base_dir / "candidate")["rows"]
+    worker, worker_arms = load_draw(candidate_evidence / "worker", root, mode, materialized) if mode in {"gain", "calibrate"} else (None, [])
+    if worker is not None and not worker["gain_passed" if mode == "gain" else "calibration_passed"]:
+        raise ValueError("worker paired draw failed its prospective gain/calibration rule")
+    earlier = confirmations(candidate_evidence)
+    if corrupt:
+        if not earlier:
+            raise ValueError("negative control requires this exact source's completed independent trajectory collection")
+        numeric_path = earlier[-1] / "independent-numerical"
+        prediction = runner.load_collection(numeric_path)
+        validate_collection(prediction, source=candidate, role="teacher_forced", materialized=materialized,
+            ids=ids, reference_receipt=pins["numerical"]["sha256"])
+        quality = numerical_decision(prediction["rows"], ids, corrupt=True)
+        ok = quality["control_passed"]
+        print("TEXT_AGENT_CONTROL_JSON " + json.dumps(quality), flush=True)
+        print("CONTROL PASS" if ok else "CONTROL FAIL", flush=True)
+        return 0 if ok else 1
+    destination = candidate_evidence / f"confirm-{time.time_ns()}"
+    destination.mkdir(parents=True, exist_ok=False)
+    numeric_path = destination / "independent-numerical"
+    # An incomplete or failed same-source attempt permanently occupies this
+    # record. Source changes require a new commit and fresh review; no redraw.
+    runner.write_exclusive(destination / "admission.json", {"status": "started", "candidate_commit": candidate,
+        "trusted_gate_sha256": sha256(Path(__file__)), "started_at_ns": time.time_ns()})
+    independent = collect_child(root, candidate, destination / "independent-answers", snapshot,
+                                paths["manifest"].parent)
+    validate_collection(independent, source=candidate, role="candidate", materialized=materialized, ids=ids)
+    join_outputs(independent["rows"], reviewed["rows"])
+    if (independent["manifest"]["binding"]["snapshot"] != original["manifest"]["binding"]["snapshot"]
+            or independent["manifest"]["binding"]["source"] != reviewed["manifest"]["binding"]["source"]):
+        raise ValueError("independent full answers differ from reviewed source/checkpoint bindings")
+    prediction = collect_child(root, candidate, numeric_path, snapshot, paths["manifest"].parent,
+                               role="teacher_forced", reference=paths["numerical"])
+    validate_collection(prediction, source=candidate, role="teacher_forced", materialized=materialized,
+        ids=ids, reference_receipt=pins["numerical"]["sha256"])
+    reference_rows = {row["id"]: row for row in numerical["rows"]}
+    for row in prediction["rows"]:
+        if (row["reference_token_ids"] != reference_rows[row["id"]]["token_ids"]
+                or row["prompt_ids"] != reference_rows[row["id"]]["prompt_ids"]):
+            raise ValueError("teacher forcing trajectory differs from frozen MPS oracle")
+    quality = numerical_decision(prediction["rows"], ids)
+    if not quality["passed"]:
+        raise ValueError("full212 numerical fidelity failed; unsupported scope cannot be removed")
+    pair = run_draw(root, mode, destination / "independent-draw", snapshot, paths, materialized)
+    pair, independent_arms = load_draw(destination / "independent-draw", root, mode, materialized)
+    if worker is not None and worker["execution_identity"] != pair["execution_identity"]:
+        raise ValueError("independent and worker execution identities differ")
+    for role, data in worker_arms + independent_arms:
+        join_outputs(data["rows"], base_rows if role == "base" else reviewed["rows"])
+        # Warmup outputs are measured work too: retain and join their full text.
+        join_outputs(data["warmup_rows"], base_rows if role == "base" else reviewed["rows"])
+    ok = pair["gain_passed" if mode == "gain" else "calibration_passed" if mode == "calibrate" else "guardrails_passed"]
+    result = {"schema": "enginetailor.text_agent_gate.v1", "source_commit": candidate,
+        "mode": mode, "corrupt": False, "passed": ok, "quality": quality, "paired": pair,
+        "semantic": review, "pins": pins, "oracle_review": oracle_review, "worker_draw": worker,
+        "trusted_gate_sha256": sha256(Path(__file__)),
+        "metric": {"name": METRIC, "direction": "lower", "base_ms": pair["primary_values_ms"]["base"],
+            "candidate_ms": pair["primary_values_ms"]["candidate"], "candidate_base_ratio": pair["candidate_base_ratio"]}}
+    runner.write_exclusive(destination / "result.json", result)
+    print("MEASUREMENT_JSON " + json.dumps(result, ensure_ascii=False), flush=True)
+    print("GATE PASS" if ok else "GATE FAIL", flush=True)
+    return 0 if ok else 1
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--mode", required=True, choices=("gain", "calibrate", "qualify"))
+    parser.add_argument("--runtime-worktree", type=Path, default=Path.cwd())
+    parser.add_argument("--negative-control", action="store_true")
+    parser.add_argument("--measure-only", action="store_true", help="worker draw; never prints a gate verdict")
+    parser.add_argument("--deadline-utc", help="bounded direct worker invocation; verifier inherits its stricter deadline")
+    args = parser.parse_args(argv)
+    try:
+        if args.measure_only and args.negative_control:
+            raise ValueError("worker measurement and negative control are distinct actions")
+        snapshot = Path(os.environ["ENGINETAILOR_MODEL_DIR"]).resolve(strict=True)
+        from enginetailor.models.mlx import agent_text_eval as runner
+        with runner.deadline_guard(args.deadline_utc):
+            return run(args.runtime_worktree, args.mode, snapshot, corrupt=args.negative_control, measure_only=args.measure_only)
+    except (Exception, KeyboardInterrupt) as exc:
+        print(f"TEXT AGENT EVIDENCE REJECTED: {str(exc) or 'interrupted'}", file=sys.stderr)
+        print("CONTROL FAIL" if args.negative_control else "GATE FAIL", flush=True)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

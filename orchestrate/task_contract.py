@@ -957,6 +957,62 @@ def compile_task_contract(
         "argv": gate_command_argv or canonical_gate_argv,
         "canonical_argv": canonical_gate_argv,
     }
+    if module == "enginetailor.models.mlx.gate_agent_text":
+        from enginetailor.models.mlx.agent_text_protocol import METRIC, PROTOCOL, TARGET_ID, canonical_hash
+        if front_matter.get("target_id", "").strip() != TARGET_ID:
+            raise TaskContractError("text-agent gate requires its separately identified target")
+        if primary_metric != METRIC or direction != "lower" or repeats != 6:
+            raise TaskContractError("text-agent gate requires its fixed perf8 metric, lower direction and six pairs")
+        modes = [arg.split("=", 1)[1] for arg in acceptance_contract["argv"] if arg.startswith("--mode=")]
+        if len(modes) != 1 or (change_class == "candidate" and modes != ["gain"]):
+            raise TaskContractError("text-agent candidate source requires explicit gain mode")
+        if change_class != "candidate" and (change_class != "measurement"
+                or integration_policy != "archive_only" or source_change_paths
+                or modes[0] not in {"calibrate", "qualify"}):
+            raise TaskContractError("text-agent calibration/qualification requires read-only archive-only measurement")
+        pins = {"protocol_sha256": canonical_hash(PROTOCOL)}
+        def text_evidence_path(name):
+            local = root / name
+            if local.is_file():
+                return local
+            # Immutable existing-target task seeds need not carry experiment
+            # corpora. The trusted compiler can read its controller's evidence.
+            return Path(__file__).resolve().parents[1] / name
+        for label, field, suffix in (("manifest", "text_agent_manifest", ""),
+                ("reference", "text_agent_reference", "/receipt.json"),
+                ("numerical", "text_agent_numerical", "/receipt.json")):
+            raw_name = front_matter.get(field + "_path", "").strip()
+            parsed = _parse_contract_path(raw_name + suffix, field + "_path")
+            name = parsed[:-len(suffix)] if suffix else parsed
+            digest_field = field + ("_receipt_sha256" if suffix else "_sha256")
+            digest = front_matter.get(digest_field, "").strip()
+            bound = text_evidence_path(name + suffix)
+            allowed_roots = (root, Path(__file__).resolve().parents[1])
+            if (not name.startswith(("campaigns/", "targets/")) or not _HEX64_RE.fullmatch(digest)
+                    or not bound.is_file() or bound.is_symlink()
+                    or not any(bound.resolve().is_relative_to(parent) for parent in allowed_roots)
+                    or hashlib.sha256(bound.read_bytes()).hexdigest() != digest):
+                raise TaskContractError(f"{field} requires existing experiment-owned evidence and exact SHA256")
+            pins[label] = {"path": name, "sha256": digest}
+        review_name = front_matter.get("text_agent_oracle_review_path", "").strip()
+        review_sha = front_matter.get("text_agent_oracle_review_sha256", "").strip()
+        if review_name or review_sha:
+            review_name = _parse_contract_path(review_name, "text_agent_oracle_review_path")
+            review_path = text_evidence_path(review_name)
+            if (not review_name.startswith("campaigns/") or not _HEX64_RE.fullmatch(review_sha)
+                    or not review_path.is_file() or review_path.is_symlink()
+                    or not any(review_path.resolve().is_relative_to(parent) for parent in allowed_roots)
+                    or hashlib.sha256(review_path.read_bytes()).hexdigest() != review_sha):
+                raise TaskContractError("text-agent adapted oracle requires exact reviewed evidence")
+            pins["oracle_review"] = {"path": review_name, "sha256": review_sha}
+        try:
+            numerical_manifest = json.loads(text_evidence_path(pins["numerical"]["path"] + "/manifest.json").read_text())
+            oracle_strategy = numerical_manifest["binding"]["oracle_prefill"]
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            raise TaskContractError("text-agent numerical reference lacks its oracle strategy binding") from exc
+        if oracle_strategy != {"strategy": "full_prompt", "chunk_size": None} and "oracle_review" not in pins:
+            raise TaskContractError("adapted text-agent numerical reference requires a pinned oracle review")
+        acceptance_contract["text_agent"] = pins
     if performance_calibration is not None:
         acceptance_contract["performance_calibration"] = performance_calibration
     if gate_capability.precision_policy == "same_quant":

@@ -1,6 +1,6 @@
 """Prospective experiment decisions and attributed feedback, never acceptance.
 
-Plans and reviews are immutable sidecars. Campaign state, direction snapshots,
+The CLI cannot overwrite plans or reviews. Campaign state, direction snapshots,
 dispatch, verification, and merge remain the existing authorities. In particular,
 a manager's interpretation of a number is not an independent measurement.
 """
@@ -8,16 +8,17 @@ from __future__ import annotations
 
 from collections import Counter
 import datetime as dt
-import hashlib
 import json
 import math
 import os
-from pathlib import Path, PurePosixPath
-import stat
+from pathlib import Path
 import tempfile
 from typing import Any
 
 from . import coverage, state
+from .experiment_files import (contained_path as _path, digest as _digest,
+                               evidence_binding, file_sha as _file_sha,
+                               read_json as _json)
 
 PURPOSES = {"optimization", "diagnostic", "calibration", "qualification", "recovery"}
 CONCLUSIONS = {"supported", "falsified", "inconclusive", "not_tested"}
@@ -34,43 +35,6 @@ REVIEW_FIELDS = {
 }
 
 
-def _digest(value: Any) -> str:
-    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":"),
-                                     allow_nan=False).encode()).hexdigest()
-
-
-def _file_sha(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
-def _path(repo: Path, raw: str) -> Path:
-    if not isinstance(raw, str) or not raw:
-        raise ValueError("evidence path must be a repository-relative string")
-    relative = PurePosixPath(raw)
-    if relative.is_absolute() or str(relative) != raw or ".." in relative.parts:
-        raise ValueError("noncanonical repository-relative path")
-    path = repo.resolve() / raw
-    if path.resolve() != path:
-        raise ValueError("symbolic links are not planning evidence")
-    return path
-
-
-def _json(path: Path) -> dict:
-    metadata = path.stat()
-    if not stat.S_ISREG(metadata.st_mode):
-        raise ValueError("planning JSON must be a regular file")
-    if metadata.st_size > 2 * 1024 * 1024:
-        raise ValueError("planning JSON exceeds 2 MiB")
-    value = json.loads(path.read_text())
-    if not isinstance(value, dict):
-        raise ValueError("planning JSON must be an object")
-    return value
-
-
 def _text(value: Any, label: str) -> str:
     if not isinstance(value, str) or not value.strip() or len(value) > 4000:
         raise ValueError(f"{label} requires nonempty text of at most 4000 characters")
@@ -85,8 +49,8 @@ def _number(value: Any, label: str, *, nonnegative: bool = False) -> float:
     return float(value)
 
 
-def _fields(value: dict, expected: set[str]) -> None:
-    if set(value) != expected or type(value.get("schema_version")) is not int or value["schema_version"] != 1:
+def _fields(value: dict, expected: set[str], *, versions=(1,)) -> None:
+    if set(value) != expected or type(value.get("schema_version")) is not int or value["schema_version"] not in versions:
         raise ValueError(f"invalid schema; missing={sorted(expected - set(value))}, "
                          f"unknown={sorted(set(value) - expected)}")
 
@@ -141,7 +105,11 @@ def record_plan(st: state.CampaignState, document: dict, *, repo: Path) -> dict:
     """Called under the campaign lock, before a slug is dispatched."""
     from .iteration import campaign_stop_condition
 
-    _fields(document, PLAN_FIELDS)
+    from . import experiment_protocol
+
+    version = document.get("schema_version")
+    fields = PLAN_FIELDS | {"task_path"} if version == 2 else PLAN_FIELDS
+    _fields(document, fields, versions=(1, 2))
     slug = state.validate_name(document["task_slug"], "task slug")
     if st.status != "running" or campaign_stop_condition(st) is not None:
         raise ValueError("prospective plans require a running campaign within its budget")
@@ -181,12 +149,16 @@ def record_plan(st: state.CampaignState, document: dict, *, repo: Path) -> dict:
             raise ValueError("each alternative needs option and reason_not_selected")
         for key, value in alternative.items():
             _text(value, key)
+    task_snapshot = experiment_protocol.capture_plan(repo, document) if version == 2 else None
     bindings = _evidence(repo, document["evidence_paths"])
+    if task_snapshot and document["task_path"] not in document["evidence_paths"]:
+        bindings.append({"path": task_snapshot["path"], "sha256": task_snapshot["sha256"]})
     return _create(_location(st, repo, "plans", slug), {
         "kind": "prospective_experiment_plan", "campaign": st.name,
         "recorded_utc": state.utcnow(), "plan": document,
         "direction_snapshot_sha256": st.direction_snapshot_sha256(direction_id),
         "target_identity": st.target_identity, "evidence": bindings,
+        **({"task_snapshot": task_snapshot} if task_snapshot else {}),
     })
 
 
@@ -222,12 +194,21 @@ def record_review(st: state.CampaignState, document: dict, *, repo: Path) -> dic
 
 
 def _receipt(task: dict, slug: str, repo: Path) -> dict:
+    from . import experiment_protocol
+
     verification = task.get("verify") or {}
     evidence = verification.get("evidence")
     result = {"controller_recorded_green": verification.get("green"),
               "receipt_binding": "unavailable", "evidence": evidence,
-              "independent_metric": None}
+              "independent_metric": None, "metric_binding": {"status": "unavailable"},
+              "measurement_completion": "unknown", "execution": "unknown",
+              "started_utc": None, "ended_utc": None}
     if not evidence:
+        log = verification.get("log", "")
+        if verification.get("green") is False and (
+                log in {"verify.sh missing", "verify refused: task has no retained GPU lease"}
+                or log.startswith("verification evidence initialization failed:")):
+            result["execution"] = "not_started"
         return result
     try:
         path = _path(repo, evidence["path"])
@@ -243,6 +224,18 @@ def _receipt(task: dict, slug: str, repo: Path) -> dict:
                 or receipt.get("green") is not verification.get("green")):
             raise ValueError("receipt hash/task/source binding mismatch")
         result["receipt_binding"] = "intact_historical_record"
+        result.update(started_utc=receipt.get("started_utc"), ended_utc=receipt.get("ended_utc"))
+        if type(receipt.get("returncode")) is int:
+            result["execution"] = "finished"
+        elif any(receipt.get("reason", "").startswith(prefix) for prefix in (
+                "task material changed at lock boundary:", "candidate moved at lock boundary:",
+                "worktree changed at lock boundary:", "campaign wall deadline reached before broker verification")):
+            result["execution"] = "not_started"
+        metric = experiment_protocol.measurement(repo, task, path, receipt)
+        result.update(independent_metric=metric["metric"],
+                      metric_binding={key: value for key, value in metric.items()
+                                      if key not in {"metric", "measurement_completion"}},
+                      measurement_completion=metric["measurement_completion"])
     except (OSError, ValueError, KeyError, TypeError) as exc:
         result.update(receipt_binding="invalid", error=str(exc))
     return result
@@ -260,6 +253,8 @@ def _minutes(start: Any, end: Any) -> float | None:
 
 def feedback(st: state.CampaignState, *, repo: Path, events=(), read_receipts: bool = True) -> dict:
     """Read all outcomes, including losses and unplanned legacy tasks. No writes."""
+    from . import experiment_protocol
+
     errors = []
     plans, reviews = {}, {}
     for kind, records in (("plans", plans), ("reviews", reviews)):
@@ -276,7 +271,7 @@ def feedback(st: state.CampaignState, *, repo: Path, events=(), read_receipts: b
     claims = {event["slug"]: event.get("metric_delta") for event in events
               if event.get("type") == "task_done"}
     rows = []
-    for slug in sorted(set(st.tasks) | set(plans)):
+    for slug in sorted(set(st.tasks) | set(plans) | set(reviews)):
         task = st.tasks.get(slug, {})
         plan_record = plans.get(slug)
         plan = plan_record["plan"] if plan_record else None
@@ -295,44 +290,79 @@ def feedback(st: state.CampaignState, *, repo: Path, events=(), read_receipts: b
                        or review["candidate_commit"] != task.get("candidate_commit") or binding != "current"):
             errors.append({"task_slug": slug, "error": "review binding is stale"})
             review = None
+        evidence = {"plan": evidence_binding(repo, plan_record, check=read_receipts),
+                    "review": evidence_binding(repo, review_record, check=read_receipts)}
+        for role, checked in evidence.items():
+            errors.extend({"task_slug": slug, "record": role, **error} for error in checked["errors"])
+        protocol = experiment_protocol.plan_binding(repo, plan_record, task, check=read_receipts)
+        if protocol["status"] == "invalid":
+            errors.append({"task_slug": slug, "record": "protocol", "error": protocol["error"]})
         verification = task.get("verify") or {}
+        receipt = _receipt(task, slug, repo) if read_receipts else None
+        if receipt:
+            for label, checked in (("receipt", receipt), ("metric", receipt["metric_binding"])):
+                if "error" in checked:
+                    errors.append({"task_slug": slug, "record": label, "error": checked["error"]})
         worker_end = task.get("worker_stopped_utc") or (task.get("result") or {}).get("collected_utc")
         cost = {"worker_elapsed": _minutes(task.get("dispatched_utc"), worker_end),
-                "verification_elapsed": _minutes(worker_end, verification.get("utc")),
+                "post_worker_elapsed": _minutes(worker_end, verification.get("utc")),
+                "verification_elapsed": _minutes((receipt or {}).get("started_utc"), (receipt or {}).get("ended_utc")),
+                "verification_execution": (receipt or {}).get("execution", "not_checked"),
+                "measurement_completion": (receipt or {}).get("measurement_completion", "not_checked"),
                 "unit": "minutes; elapsed includes queue/overhead, not accelerator occupancy"}
         predicted = plan.get("expected_gain_percent") if plan else None
         observed = review.get("observed_gain_percent") if review else None
+        task_advice_bound = binding == "current" and (
+            protocol["status"] in {"matched", "unbound_legacy"}
+            or protocol["status"] == "unsupported" and protocol.get("task_contract") == "matched")
         comparison = None
-        if predicted is not None and observed is not None and binding == "current":
+        if (predicted is not None and observed is not None and task_advice_bound
+                and all(item["status"] == "intact" for item in evidence.values())):
             comparison = {"within_predicted_interval": predicted[0] <= observed <= predicted[1],
                           "authority": "manager interpretation only"}
+            if protocol["status"] == "unsupported":
+                comparison["scope"] = "same TASK only; no supported measurement protocol"
         cost_comparison = None
-        if plan and binding == "current":
+        if plan and task_advice_bound and evidence["plan"]["status"] == "intact":
             cost_comparison = {
-                key + "_overrun_minutes": (cost[key + "_elapsed"] - plan["cost_minutes"][key]
-                    if cost[key + "_elapsed"] is not None else None)
-                for key in ("worker", "verification")
+                "worker_overrun_minutes": (cost["worker_elapsed"] - plan["cost_minutes"]["worker"]
+                    if cost["worker_elapsed"] is not None else None),
+                "verification_overrun_minutes": (cost["post_worker_elapsed"] - plan["cost_minutes"]["verification"]
+                    if cost["post_worker_elapsed"] is not None and cost["measurement_completion"] == "complete" else None),
+                "verification_basis": "post-worker elapsed; compared only after a complete measurement",
             }
+        independent_comparison = None
+        metric = (receipt or {}).get("independent_metric")
+        if (predicted is not None and metric and metric["gain_percent"] is not None
+                and binding == "current" and protocol["status"] == "matched"
+                and evidence["plan"]["status"] == "intact"):
+            independent_comparison = {
+                "within_predicted_interval": predicted[0] <= metric["gain_percent"] <= predicted[1],
+                "observed_gain_percent": metric["gain_percent"],
+                "authority": "controller-bound historical measurement; not acceptance"}
         rows.append({
-            "task_slug": slug, "status": task.get("status", "planned"),
+            "task_slug": slug, "status": task.get("status", "planned" if plan else "orphan_review"),
             "purpose": plan["purpose"] if plan else "unclassified_legacy",
             "base_commit": task.get("base_commit") or (plan or {}).get("base_commit"),
             "candidate_commit": task.get("candidate_commit"), "plan_binding": binding,
+            "evidence_binding": evidence, "protocol_binding": protocol,
             "plan": plan_record, "worker_metric_claim": claims.get(slug),
-            "verification": _receipt(task, slug, repo) if read_receipts else None,
+            "verification": receipt,
             "controller_recorded_merge": {key: (task.get("merge") or {}).get(key)
                 for key in ("action", "archived", "integration_commit")},
             "observed_cost": cost, "manager_interpretation": review,
             "forecast_comparison": comparison,
+            "independent_forecast_comparison": independent_comparison,
             "cost_comparison": cost_comparison,
         })
-    return {"schema_version": 1, "campaign": st.name, "advisory": True,
+    return {"schema_version": 2, "campaign": st.name, "advisory": True,
             "campaign_status": st.status, "terminal": st.status in coverage.TERMINAL_CAMPAIGN_STATUSES,
             "counts_by_purpose": dict(Counter(row["purpose"] for row in rows)),
             "counts_by_task_status": dict(Counter(row["status"] for row in rows)),
             "records": rows, "errors": errors,
             "limits": ["No automatic ranking, dispatch, acceptance, or budget extension.",
-                       "No common independent metric schema exists; missing metrics stay null.",
+                       "Only registered RealQA and text-agent adapters expose independent numbers; other schemas stay unsupported.",
+                       "Evidence hashes are checked only by full feedback, not compact status.",
                        "Historical receipt binding is not a new hardware verification.",
                        "Do not add parallel elapsed times or compose gains across different source pairs."]}
 

@@ -23,6 +23,29 @@ def utc() -> str:
     return datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z")
 
 
+def text_agent_inputs(repo: Path, contract: dict) -> list[Path]:
+    """Bind nested frozen outputs as well as their top-level receipts."""
+    pins = contract["acceptance"]["text_agent"]
+    def contained(raw):
+        relative = PurePosixPath(raw)
+        path = repo / relative
+        if (relative.is_absolute() or ".." in relative.parts or str(relative) != raw
+                or not path.resolve(strict=True).is_relative_to(repo.resolve())):
+            raise ValueError("text-agent evidence escaped the exact controller checkout")
+        return path
+    manifest = contained(pins["manifest"]["path"])
+    result = [manifest, manifest.parent / "requests.jsonl", manifest.parent / "answer-key.json"]
+    for name in ("reference", "numerical"):
+        result.extend(contained(pins[name]["path"]).rglob("*.json"))
+    if "oracle_review" in pins:
+        review_path = contained(pins["oracle_review"]["path"])
+        result.append(review_path)
+        review = json.loads(review_path.read_text())
+        for name in ("full_reference", "chunked_teacher"):
+            result.extend(contained(review[name]["path"]).rglob("*.json"))
+    return sorted(set(result))
+
+
 def validate_record(repo: Path, record: dict, task: dict, candidate: str) -> None:
     """Recheck receipt, raw logs, tools, runtime and frozen inputs at merge."""
     def path_under(root: Path, raw: str) -> Path:
@@ -101,7 +124,13 @@ class Capture:
         reference = pinned_env.get("ENGINETAILOR_SEMANTIC_REFERENCE")
         if reference:
             inputs.extend(sorted(Path(reference).glob("*.json")))
-        self.inputs = inputs
+        if selected_gate == "enginetailor.models.mlx.gate_agent_text":
+            contract = json.loads((self.worktree / ".task-contract.json").read_text())
+            inputs.extend(text_agent_inputs(repo, contract))
+            suite_root = repo / "targets/text-agent-eval-v1"
+            self.tools.append(suite_root / "suite.py")
+            inputs.extend(suite_root.glob("*.json"))
+        self.inputs = sorted(set(inputs))
         self.data = {"schema_version": 1, "kind": "independent_verification",
                      "slug": slug, "candidate_commit": candidate,
                      "base_commit": task["base_commit"], "started_utc": utc(),

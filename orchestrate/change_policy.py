@@ -41,6 +41,10 @@ WHOLE_FILE_PATTERNS = (
     "enginetailor/models/mlx/m4/reference.py",
     "enginetailor/models/mlx/m4/runtime.py",
     "enginetailor/models/mlx/m4/support.py",
+    "enginetailor/models/mlx/agent_text_eval.py",
+    "enginetailor/models/mlx/agent_text_protocol.py",
+    "targets/text-agent-eval-v1/**",
+    "tests/test_agent_text*.py",
     # MiniCPM oracle, native chat inputs, checkpoint provenance, measurement
     # schedule and its experiment-owned questions are trusted together.
     "enginetailor/models/minicpm/contract.py",

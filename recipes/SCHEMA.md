@@ -73,6 +73,22 @@ recipe to apply; REQUIRED in spirit for CONDITIONAL/ANTI), `model-scope:`
 re-verification events: `sm_103/Qwen3-4B 2026-07-12 HELD (1.56x)`),
 `failure-modes:`, `supersedes:`.
 
+## Phase and fusion transfer conditions
+
+For a transferable specialization or fusion lesson, use `regime` to identify
+the measured phase and batch/query/KV shape range. Use `preconditions` and the
+body for the selected backend, producer/consumer boundary, state/layout contract
+and any shape-based selection rule. Use `both` only with evidence for both phases.
+
+Explain which work disappeared and which resource or synchronization costs
+increased. Distinguish local/phase measurements from full-workload and independent
+acceptance results in `effect` and `evidence`; include handoff costs and applicable
+TTFT/TPOT guardrails. Missing attribution remains unknown. An inconclusive timing
+result alone is not an ANTI mechanism. When evidence establishes a reusable
+lesson, state the conditions under which it transfers or should be revisited.
+These are content requirements within the existing schema, not new frontmatter
+keys or a requirement to rewrite historical recipes.
+
 ## Vocabularies (open — extend, don't force-fit)
 
 - **op:** rmsnorm | attention.decode | attention.prefill | gemm.projection |
