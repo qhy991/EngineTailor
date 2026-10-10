@@ -106,7 +106,9 @@ orchestrate/campaign/direction_outcome.py
 orchestrate/campaign/dispatch.py
 orchestrate/campaign/ecosystem.py
 orchestrate/campaign/events.py
+orchestrate/campaign/experiment_files.py
 orchestrate/campaign/experiment_planning.py
+orchestrate/campaign/experiment_protocol.py
 orchestrate/campaign/gpu.py
 orchestrate/campaign/handoff.py
 orchestrate/campaign/iteration.py
@@ -215,6 +217,7 @@ recipes/mlx-padded-batch-retains-m1-projection-reduction.md
 recipes/mlx-shapeless-draft-geometry-partition.md
 recipes/mma-fragment-writeback-mapping-is-a-port-contract.md
 recipes/moe-masked-grouped-gemm-block-m-by-expected-m.md
+recipes/mps-sdpa-shape-cache-retention.md
 recipes/native-elementwise-256bit-vectorization.md
 recipes/native-fragment-reachability-gates-fuse.md
 recipes/norm-quant-fold-blockscale-fp8.md
@@ -292,6 +295,7 @@ tests/test_campaign_deadline.py
 tests/test_campaign_ecosystem.py
 tests/test_campaign_events.py
 tests/test_campaign_existing_target_promotion.py
+tests/test_campaign_experiment_feedback.py
 tests/test_campaign_experiment_planning.py
 tests/test_campaign_goal_liveness.py
 tests/test_campaign_iteration.py
