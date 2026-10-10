@@ -9,7 +9,7 @@ import argparse
 import contextlib
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import sys
 import time
 
@@ -82,14 +82,39 @@ def collect_child(root, source, output, snapshot, materialized, *, role="candida
     return runner.load_collection(output)
 
 
-def validate_collection(data, *, source, role, materialized, ids, reference_receipt=None, warmup=False):
+def validate_collector_binding(binding, role, *, proof=False):
+    """Only numerical originals and explicit oracle proofs admit the new collector."""
     from enginetailor.models.mlx import agent_text_eval as runner
+    if "oracle_lifetime" in binding:
+        from enginetailor.models.mlx import agent_text_oracle_lifetime as lifetime
+        if role != "numerical_reference" and not (proof and role == "oracle_teacher_forced"):
+            raise ValueError("oracle lifetime collector is forbidden for behavioral, candidate or performance evidence")
+        lifetime.check_sources(binding)
+        if (binding["role"] != role or binding["warmup"] is not False
+                or binding["selection"] != "pytorch_mps" or binding["numerical_threshold"] != 0.98
+                or binding["oracle_prefill"] != {"strategy": "fixed_chunks", "chunk_size": 512}):
+            raise ValueError("oracle lifetime collector role or numerical protocol differs")
+    elif binding["collector_sha256"] != sha256(Path(runner.__file__)):
+        raise ValueError("collection helper source changed")
+
+
+def load_numerical_collection(path):
+    from enginetailor.models.mlx import agent_text_eval as runner
+    data = runner.load_collection(path)
+    validate_collector_binding(data["manifest"]["binding"], "numerical_reference")
+    if "oracle_lifetime" in data["manifest"]["binding"]:
+        from enginetailor.models.mlx import agent_text_oracle_lifetime as lifetime
+        data = lifetime.load_collection(path)
+    return data
+
+
+def validate_collection(data, *, source, role, materialized, ids, reference_receipt=None, warmup=False):
     binding = data["manifest"]["binding"]
+    validate_collector_binding(binding, role)
     oracle_paths = ("enginetailor/models/mlx/m4/reference.py", "enginetailor/checkpoint.py", "enginetailor/kv_cache.py")
     if (data["receipt"].get("status") != "completed" or binding["source"]["commit"] != source
             or binding["role"] != role or binding["materialized"] != materialized["binding"]
             or binding["case_ids"] != list(ids) or binding["warmup"] != warmup
-            or binding["collector_sha256"] != sha256(Path(runner.__file__))
             or binding["oracle_sha256"] != {name: sha256(CONTROL_ROOT / name) for name in oracle_paths}
             or binding["reference_receipt_sha256"] != reference_receipt
             or [row["id"] for row in data["rows"]] != list(ids)
@@ -140,7 +165,101 @@ def normalized_rows(data):
             for row in data["rows"]]
 
 
-def validate_oracle_approval(numerical, paths):
+ORACLE_LIFETIME_PROOF_IDS = ("extract-en--short--natural", "memory-en--8k--middle")
+
+
+def oracle_evidence_path(descriptor, *, control_root=None, review=False):
+    root = Path(control_root or CONTROL_ROOT).resolve(strict=True)
+    raw = descriptor["path"]
+    relative = PurePosixPath(raw)
+    path = root / relative
+    if (not relative.parts or relative.parts[0] not in {"campaigns", "targets"}
+            or relative.is_absolute() or ".." in relative.parts or str(relative) != raw
+            or path.resolve(strict=True) != path or not path.is_relative_to(root)):
+        raise ValueError("oracle adaptation evidence path is not canonical and contained")
+    bound = path if review else path / "receipt.json"
+    if (not bound.is_file() or bound.is_symlink()
+            or sha256(bound) != descriptor["sha256" if review else "receipt_sha256"]):
+        raise ValueError("oracle adaptation evidence binding changed")
+    return path
+
+
+def validate_oracle_approval(numerical, paths, *, control_root=None):
+    """Compose the existing prefill review with proof from the exact new collector."""
+    from enginetailor.models.mlx import agent_text_eval as runner
+    binding = numerical["manifest"]["binding"]
+    validate_collector_binding(binding, "numerical_reference")
+    if "oracle_lifetime" not in binding:
+        return _validate_chunked_oracle_approval(numerical, paths, control_root=control_root)
+    from enginetailor.models.mlx import agent_text_oracle_lifetime as lifetime
+    if "oracle_review" not in paths:
+        raise ValueError("oracle lifetime originals require a versioned approval")
+    review = json.loads(paths["oracle_review"].read_text())
+    if (review.get("schema") != "enginetailor.text_agent_oracle_review.v2"
+            or review.get("verdict") != "approved" or review.get("strategy") != binding["oracle_prefill"]
+            or review.get("collector_sha256") != binding["collector_sha256"]
+            or review.get("oracle_lifetime") != binding["oracle_lifetime"]
+            or review.get("oracle_sha256") != binding["oracle_sha256"]
+            or len(review.get("reason", "").strip()) < 24):
+        raise ValueError("oracle lifetime approval differs from the exact collector and policy")
+    reviewer = review.get("reviewer", {})
+    if (reviewer.get("kind") not in {"agent", "human"} or not reviewer.get("name", "").strip()
+            or len(reviewer.get("method", "").strip()) < 16):
+        raise ValueError("oracle lifetime approval requires an identified reviewer")
+    prior = oracle_evidence_path(review["chunked_review"], control_root=control_root, review=True)
+    old_binding = {key: value for key, value in binding.items() if key != "oracle_lifetime"}
+    old_binding["collector_sha256"] = binding["oracle_lifetime"]["helper_sha256"]
+    chunked = _validate_chunked_oracle_approval({"manifest": {"binding": old_binding}},
+        {"oracle_review": prior}, control_root=control_root)
+    proof = review["lifetime_proof"]
+    if set(proof) != {"reference", "free", "teacher"}:
+        raise ValueError("oracle lifetime proof requires reference, free and teacher collections")
+    evidence, collections = {}, {}
+    for name, role in (("reference", "numerical_reference"), ("free", "numerical_reference"),
+                       ("teacher", "oracle_teacher_forced")):
+        path = oracle_evidence_path(proof[name], control_root=control_root)
+        evidence[name] = path
+        data = runner.load_collection(path) if name == "reference" else lifetime.load_collection(path)
+        observed = data["manifest"]["binding"]
+        validate_collector_binding(observed, role, proof=True)
+        if (("oracle_lifetime" in observed) != (name != "reference")
+                or observed["role"] != role or observed["selection"] != "pytorch_mps"
+                or observed["warmup"] is not False or observed["case_ids"] != list(ORACLE_LIFETIME_PROOF_IDS)
+                or observed["oracle_prefill"] != {"strategy": "fixed_chunks", "chunk_size": 512}
+                or observed["reference_receipt_sha256"] != (proof["reference"]["receipt_sha256"] if name == "teacher" else None)
+                or any(observed[key] != binding[key] for key in
+                       ("source", "snapshot", "materialized", "oracle_sha256", "generation", "versions",
+                        "eos_token_ids", "vocab_size", "suite_scoring_sha256"))
+                or [row["id"] for row in data["rows"]] != list(ORACLE_LIFETIME_PROOF_IDS)
+                or any(row.get("error") or not row["token_ids"] for row in data["rows"])):
+            raise ValueError("oracle lifetime proof source, inputs, role or complete scope differs")
+        collections[name] = data
+    comparisons = []
+    for original, free, teacher in zip(*(collections[name]["rows"] for name in ("reference", "free", "teacher"))):
+        if (any(original[key] != free[key] for key in
+                ("id", "request", "prompt_ids", "token_ids", "text", "raw_text", "finish_reason"))
+                or teacher["prompt_ids"] != original["prompt_ids"]
+                or teacher["reference_token_ids"] != original["token_ids"]
+                or teacher["request"] != original["request"] or teacher["finish_reason"] != "teacher_forced"):
+            raise ValueError("oracle lifetime proof changed the frozen output or teacher trajectory")
+        agreement = runner.numerical_agreement(teacher["token_ids"], original["token_ids"], vocab_size=binding["vocab_size"])
+        control = runner.numerical_agreement(teacher["token_ids"], original["token_ids"], vocab_size=binding["vocab_size"], corrupt=True)
+        if (teacher["agreement"] != agreement or teacher["negative_control"] != control
+                or not agreement["passed"] or control["passed"]):
+            raise ValueError("oracle lifetime proof numerical parity or shifted-token control failed")
+        prefixes = []
+        for name, row in (("free", free), ("teacher", teacher)):
+            transport = evidence[name] / row["oracle_lifetime"]["transport_manifest"]
+            prefixes.append(json.loads(transport.read_text())["final_prefix_bindings"])
+        if prefixes[0] != prefixes[1]:
+            raise ValueError("oracle lifetime free and teacher final cache prefixes differ")
+        comparisons.append({"id": original["id"], "agreement": agreement, "negative_control": control,
+                            "final_prefix_sha256": canonical_hash(prefixes[0])})
+    return {"review_sha256": sha256(paths["oracle_review"]), "chunked_review": chunked,
+            "lifetime_proof_sha256": canonical_hash({"receipts": proof, "cases": comparisons})}
+
+
+def _validate_chunked_oracle_approval(numerical, paths, *, control_root=None):
     """A chunked numerical baseline needs separately reviewed adaptation evidence."""
     from enginetailor.models.mlx import agent_text_eval as runner
     binding = numerical["manifest"]["binding"]
@@ -163,10 +282,7 @@ def validate_oracle_approval(numerical, paths):
     evidence = {}
     for name in ("full_reference", "chunked_teacher"):
         descriptor = review[name]
-        path = CONTROL_ROOT / descriptor["path"]
-        if (not path.resolve(strict=True).is_relative_to(CONTROL_ROOT)
-                or sha256(path / "receipt.json") != descriptor["receipt_sha256"]):
-            raise ValueError("oracle adaptation evidence binding changed")
+        path = oracle_evidence_path(descriptor, control_root=control_root)
         evidence[name] = path
         collection = runner.load_collection(path)
         observed = collection["manifest"]["binding"]
@@ -295,7 +411,7 @@ def run(root, mode, snapshot, *, corrupt=False, measure_only=False):
         print("TEXT_AGENT_DRAW_JSON " + json.dumps(result, ensure_ascii=False), flush=True)
         return 0 if result["gain_passed" if mode == "gain" else "calibration_passed" if mode == "calibrate" else "guardrails_passed"] else 1
     original = runner.load_collection(paths["reference"])
-    numerical = runner.load_collection(paths["numerical"])
+    numerical = load_numerical_collection(paths["numerical"])
     original_source = original["manifest"]["binding"]["source"]["commit"]
     for role, data in (("behavioral_reference", original), ("numerical_reference", numerical)):
         validate_collection(data, source=original_source, role=role, materialized=materialized,

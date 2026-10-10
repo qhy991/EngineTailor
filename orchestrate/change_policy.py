@@ -42,6 +42,7 @@ WHOLE_FILE_PATTERNS = (
     "enginetailor/models/mlx/m4/runtime.py",
     "enginetailor/models/mlx/m4/support.py",
     "enginetailor/models/mlx/agent_text_eval.py",
+    "enginetailor/models/mlx/agent_text_oracle_lifetime.py",
     "enginetailor/models/mlx/agent_text_protocol.py",
     "targets/text-agent-eval-v1/**",
     "tests/test_agent_text*.py",

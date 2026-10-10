@@ -497,6 +497,8 @@ class TaskContractTests(unittest.TestCase):
         for protected_path in (
             "enginetailor/bench_mlx_stock.py",
             "enginetailor/profile_mlx_stock.py",
+            "enginetailor/models/mlx/agent_text_oracle_lifetime.py",
+            "tests/test_agent_text_oracle_lifetime.py",
         ):
             with self.subTest(path=protected_path), tempfile.TemporaryDirectory() as td:
                 root, task = self._repo(Path(td))

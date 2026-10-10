@@ -24,25 +24,47 @@ def utc() -> str:
 
 
 def text_agent_inputs(repo: Path, contract: dict) -> list[Path]:
-    """Bind nested frozen outputs as well as their top-level receipts."""
+    """Bind frozen outputs, versioned proof and compact transport JSON, never KV blobs."""
+    repo = repo.resolve(strict=True)
     pins = contract["acceptance"]["text_agent"]
     def contained(raw):
         relative = PurePosixPath(raw)
         path = repo / relative
         if (relative.is_absolute() or ".." in relative.parts or str(relative) != raw
-                or not path.resolve(strict=True).is_relative_to(repo.resolve())):
+                or path.resolve(strict=True) != path or not path.is_relative_to(repo)):
             raise ValueError("text-agent evidence escaped the exact controller checkout")
         return path
+    def collection(raw):
+        directory = contained(raw)
+        for path in directory.rglob("*"):
+            contained(str(path.relative_to(repo)))
+            if path.is_file() and path.suffix == ".json":
+                if path.stat().st_size > 8 * 1024**2:
+                    raise ValueError("unbounded text-agent evidence JSON")
+                result.append(path)
     manifest = contained(pins["manifest"]["path"])
-    result = [manifest, manifest.parent / "requests.jsonl", manifest.parent / "answer-key.json"]
+    result = [manifest, contained(str(manifest.parent.relative_to(repo) / "requests.jsonl")),
+              contained(str(manifest.parent.relative_to(repo) / "answer-key.json"))]
     for name in ("reference", "numerical"):
-        result.extend(contained(pins[name]["path"]).rglob("*.json"))
+        collection(pins[name]["path"])
     if "oracle_review" in pins:
         review_path = contained(pins["oracle_review"]["path"])
         result.append(review_path)
         review = json.loads(review_path.read_text())
+        if review.get("schema") == "enginetailor.text_agent_oracle_review.v2":
+            from enginetailor.models.mlx.gate_agent_text import oracle_evidence_path
+            prior = oracle_evidence_path(review["chunked_review"], control_root=repo, review=True)
+            result.append(prior)
+            for descriptor in review["lifetime_proof"].values():
+                path = oracle_evidence_path(descriptor, control_root=repo)
+                collection(str(path.relative_to(repo)))
+            if set(review["lifetime_proof"]) != {"reference", "free", "teacher"}:
+                raise ValueError("unknown oracle lifetime proof coverage")
+            review = json.loads(prior.read_text())
+        if review.get("schema") != "enginetailor.text_agent_oracle_review.v1":
+            raise ValueError("unknown text-agent oracle review version")
         for name in ("full_reference", "chunked_teacher"):
-            result.extend(contained(review[name]["path"]).rglob("*.json"))
+            collection(review[name]["path"])
     return sorted(set(result))
 
 

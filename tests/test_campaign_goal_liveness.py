@@ -8,6 +8,7 @@ stand-alone supervisor with no planning manager.
 from __future__ import annotations
 
 from pathlib import Path
+import argparse
 import datetime
 import json
 import os
@@ -16,8 +17,10 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from orchestrate.codex_goal_state import goal_was_created
+from orchestrate.campaign import manager_health
 
 
 REPO = Path(__file__).resolve().parents[1]
@@ -124,6 +127,7 @@ class CampaignGoalLivenessTests(unittest.TestCase):
                     script = functions + '''
 start_supervisor() { echo supervisor-cleanup; }
 start_manager() { echo manager-start; }
+reconcile_manager() { start_manager; }
 reconcile_once
 '''
                     result = subprocess.run(
@@ -228,6 +232,159 @@ DIRECTIVE=full-target-contract
         self.assertIn("loop_start.sh {name}", cli)
         self.assertIn("start the one durable control-plane loop", readme)
         self.assertIn("Start every campaign with `python -m enginetailor campaign start", agents)
+
+
+class ManagerHealthTests(unittest.TestCase):
+    def decide(self, **changes):
+        values = dict(status="running", window_open=True,
+                      process={"session_present": True, "command": "codex"},
+                      goal={"status": "active"}, jobs=[], active_tasks=[], idle_seconds=0)
+        values.update(changes)
+        return manager_health.decision(**values)
+
+    def test_existing_tmux_cannot_hide_blocked_paused_or_limited_goal(self):
+        for status in ("blocked", "paused", "usage_limited", "budget_limited", "complete"):
+            with self.subTest(status=status):
+                self.assertEqual(self.decide(goal={"status": status}),
+                                 ("owner_required", "goal_" + status))
+
+    def test_only_missing_or_empty_active_manager_is_recovered(self):
+        self.assertEqual(self.decide(process={"session_present": False})[0], "start")
+        self.assertEqual(self.decide(process={"session_present": True, "command": "bash", "descendants": []})[0], "restart")
+        self.assertEqual(self.decide(process={"session_present": True, "command": "bash", "descendants": [12]})[0], "owner_required")
+        self.assertEqual(self.decide(process={"session_present": False, "bound_process_alive": True})[0], "owner_required")
+        self.assertEqual(self.decide(process={"session_present": False}, goal={"status": "blocked"})[0], "owner_required")
+        self.assertEqual(self.decide(goal=None)[0], "owner_required")
+
+    def test_quiet_measurement_and_completed_preparation_differ(self):
+        running = [{"phase": "running"}]
+        self.assertEqual(self.decide(idle_seconds=3600, jobs=running),
+                         ("none", "bounded_preparation_running"))
+        self.assertEqual(self.decide(goal={"status": "blocked"}, jobs=running),
+                         ("none", "blocked_goal_waiting_for_bounded_preparation"))
+        for phase in ("awaiting_owner_handoff", "deadline_exceeded", "exited_without_receipt"):
+            self.assertEqual(self.decide(goal={"status": "blocked"}, jobs=[{"phase": phase}]),
+                             ("owner_required", "preparation_needs_handoff"))
+        self.assertEqual(self.decide(idle_seconds=3600)[0], "owner_required")
+        self.assertEqual(self.decide(idle_seconds=3600, active_tasks=["existing-worker"])[0], "none")
+
+    def test_terminal_clock_never_recovers_or_extends(self):
+        for state in manager_health.TERMINAL:
+            self.assertEqual(self.decide(status=state, process={"session_present": False}),
+                             ("none", "terminal_or_deadline"))
+        self.assertEqual(self.decide(window_open=False)[0], "none")
+
+    def test_goal_binding_selects_exact_thread_and_rejects_ambiguity(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            database = Path(temporary) / "goals.sqlite"
+            with sqlite3.connect(database) as connection:
+                connection.execute("CREATE TABLE thread_goals (thread_id TEXT, objective TEXT, status TEXT, "
+                                   "created_at_ms INTEGER, updated_at_ms INTEGER, tokens_used INTEGER)")
+                connection.executemany("INSERT INTO thread_goals VALUES (?, 'objective', ?, ?, 110, 1)",
+                                       [("old", "active", 99), ("first", "blocked", 101), ("second", "active", 102)])
+            with self.assertRaisesRegex(ValueError, "ambiguous"):
+                manager_health.exact_goal(database, "objective", 100)
+            self.assertEqual(manager_health.exact_goal(database, "objective", 100, "first")["status"], "blocked")
+
+    def fixture(self, directory):
+        now = datetime.datetime.now(datetime.timezone.utc)
+        stamp = lambda value: value.strftime("%Y-%m-%dT%H:%M:%SZ")
+        state = {"name": "health-test", "status": "running", "budget": {"max_wall_hours": 12},
+                 "created_utc": stamp(now), "dispatched_count": 3,
+                 "original_window": {"stage": "original", "start_utc": stamp(now),
+                                     "deadline_utc": stamp(now + datetime.timedelta(hours=3)),
+                                     "source_search_cutoff_utc": stamp(now + datetime.timedelta(hours=1))},
+                 "substrate_kind": "existing_target"}
+        (directory / "campaign_state.json").write_text(json.dumps(state))
+        return now
+
+    def test_finite_preparation_receipt_and_bound_handoff_preserve_campaign(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            now = self.fixture(directory)
+            before = (directory / "campaign_state.json").read_bytes()
+            args = argparse.Namespace(job_id="prepare", owner="owner", command=[sys.executable, "-c", "print('prepared')"],
+                                      deadline_utc=(now + datetime.timedelta(seconds=30)).isoformat())
+            self.assertEqual(manager_health.run_preparation(args, directory), 0)
+            job_dir = directory / "manager-preparation/prepare"
+            result = manager_health.read_json(job_dir / "result.json")
+            self.assertEqual(result["exit_code"], 0)
+            self.assertFalse(result["timed_out"])
+            self.assertEqual(manager_health.preparation_state(directory, now)[0]["phase"], "awaiting_owner_handoff")
+            evidence = directory / "review.md"
+            evidence.write_text("Owner reviewed the exact preparation result; approved next action is recorded.")
+            with patch.object(manager_health, "campaign_dir", return_value=directory), patch.object(sys, "argv", [
+                "manager_health", "acknowledge-preparation", "--name", "health-test", "--job-id", "prepare",
+                "--evidence", str(evidence)]):
+                self.assertEqual(manager_health.main(), 0)
+            self.assertEqual(manager_health.preparation_state(directory, now)[0]["phase"], "handed_off")
+            evidence.write_text("changed review")
+            self.assertEqual(manager_health.preparation_state(directory, now)[0]["phase"], "awaiting_owner_handoff")
+            self.assertEqual((directory / "campaign_state.json").read_bytes(), before)
+            with self.assertRaises(FileExistsError):
+                manager_health.run_preparation(args, directory)
+
+    def test_preparation_deadline_and_failure_are_not_success(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            now = self.fixture(directory)
+            for job_id, code, seconds, expected in (("timeout", "import time; time.sleep(20)", .2, 124),
+                                                   ("failure", "raise SystemExit(7)", 30, 7)):
+                args = argparse.Namespace(job_id=job_id, owner="owner", command=[sys.executable, "-c", code],
+                                          deadline_utc=(datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(seconds=seconds)).isoformat())
+                self.assertEqual(manager_health.run_preparation(args, directory), expected)
+                result = manager_health.read_json(directory / "manager-preparation" / job_id / "result.json")
+                self.assertEqual(result["exit_code"], expected)
+                self.assertEqual(result["timed_out"], expected == 124)
+            self.assertTrue(all(job["phase"] == "awaiting_owner_handoff"
+                                for job in manager_health.preparation_state(directory, now)))
+
+    def test_pid_reuse_cannot_keep_preparation_healthy(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            now = self.fixture(directory)
+            job_dir = directory / "manager-preparation/job"
+            manager_health.write_json(job_dir / "job.json", {
+                "job_id": "job", "owner": "owner", "pid": 123, "process_identity": "old identity",
+                "deadline_utc": (now + datetime.timedelta(minutes=5)).isoformat()})
+            with patch.object(manager_health, "process_identity", return_value="new identity"):
+                self.assertEqual(manager_health.preparation_state(directory, now)[0]["phase"], "exited_without_receipt")
+
+    def test_health_history_emits_transitions_once(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            report = {"action": "owner_required", "reason": "goal_blocked", "preparation": [], "active_tasks": []}
+            self.assertTrue(manager_health.record_health(directory, report))
+            self.assertFalse(manager_health.record_health(directory, report))
+            self.assertEqual(len((directory / "manager-health-events.jsonl").read_text().splitlines()), 1)
+
+    def test_completion_notifies_active_manager_once_and_never_resumes_blocked_goal(self):
+        for status in ("active", "blocked"):
+            with self.subTest(status=status), tempfile.TemporaryDirectory() as temporary:
+                directory = Path(temporary)
+                report = {"campaign": "health-test", "action": "owner_required",
+                          "reason": "preparation_needs_handoff", "preparation": [{"phase": "awaiting_owner_handoff"}],
+                          "active_tasks": [], "goal": {"status": status}, "process": {"session_present": True}}
+                with patch.object(manager_health, "campaign_dir", return_value=directory), \
+                     patch.object(manager_health, "inspect", return_value=report), \
+                     patch("orchestrate.campaign.notify.notify") as notify, \
+                     patch.object(sys, "argv", ["manager_health", "check", "--name", "health-test"]), \
+                     patch("builtins.print"):
+                    self.assertEqual(manager_health.main(), 0)
+                    self.assertEqual(manager_health.main(), 0)
+                    self.assertEqual(notify.call_count, 1 if status == "active" else 0)
+
+    def test_failed_health_inspection_leaves_actionable_owner_evidence(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            with patch.object(manager_health, "campaign_dir", return_value=directory), \
+                 patch.object(manager_health, "inspect", side_effect=PermissionError("process inspection denied")), \
+                 patch.object(sys, "argv", ["manager_health", "check", "--name", "health-test"]), \
+                 patch("builtins.print"):
+                self.assertEqual(manager_health.main(), 0)
+            report = manager_health.read_json(directory / "manager-health.json")
+            self.assertEqual(report["action"], "owner_required")
+            self.assertEqual(report["reason"], "health_inspection_failed")
 
 
 if __name__ == "__main__":

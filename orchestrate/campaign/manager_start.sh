@@ -234,6 +234,7 @@ fi
 
 printf '%s\n' "$GOAL_TEXT" > "$GOAL_FILE"
 printf '%s\n' "$DIRECTIVE" > "$DIRECTIVE_FILE"
+printf '%s\n' "Read manager-health.json and manager-preparation/ if present. Reconcile existing tasks and finite preparation before dispatch. Completed preparation needs a result-bound review and acknowledge-preparation handoff; protected infrastructure changes still require owner authority. Preserve all clocks and task counts." >> "$DIRECTIVE_FILE"
 GOAL_TEXT="Manage campaign '$NAME' until campaign_state is terminal. Read and obey campaigns/$NAME/.manager-goal.txt and campaigns/$NAME/.manager-directive.txt (full brief on disk)."
 DIRECTIVE="Start now: open campaigns/$NAME/.manager-goal.txt and campaigns/$NAME/.manager-directive.txt, then execute them."
 # The durable goal verifier reads GOAL_FILE, so it must contain the exact
@@ -461,6 +462,17 @@ else
       tmux kill-session -t "$SESSION" 2>/dev/null || true
       exit 1
     fi
+  fi
+fi
+
+if [ "$MANAGER" = codex ]; then
+  # Bind the exact fresh durable row for ongoing health checks. A transient
+  # TUI banner proves launch, but cannot distinguish an active Goal from a
+  # blocked manager hours later.
+  if ! (cd "$REPO" && python3 -m orchestrate.campaign.manager_health bind-launch \
+      --name "$NAME" --created-after-ms "$GOAL_SENT_AT_MS"); then
+    echo "manager Goal launch binding failed; owner review required: $SESSION" >&2
+    exit 1
   fi
 fi
 

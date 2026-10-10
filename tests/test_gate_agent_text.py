@@ -315,7 +315,8 @@ def text_task(tmp_path, *, strategy=None, original_ids=None, numerical_ids=None,
             bound.write_text(json.dumps({"rows": [{"id": case} for case in full_case_ids()]}))
             materialized_sha = hashlib.sha256(bound.read_bytes()).hexdigest()
         else:
-            binding = {"case_ids": (original_ids if original_ids is not None else full_case_ids()) if name == "reference"
+            from enginetailor.models.mlx import agent_text_eval as runner
+            binding = {"collector_sha256": gate.sha256(Path(runner.__file__)), "case_ids": (original_ids if original_ids is not None else full_case_ids()) if name == "reference"
                        else (numerical_ids if numerical_ids is not None else protocol.round_case_ids(full_case_ids())),
                        "role": "behavioral_reference" if name == "reference" else "numerical_reference",
                        "selection": original_selection if name == "reference" else "pytorch_mps",
@@ -447,3 +448,260 @@ def test_independent_capture_binds_nested_originals_and_both_reference_roles(tmp
     pins["reference"]["path"] = "../outside"
     with pytest.raises(ValueError):
         text_agent_inputs(tmp_path, {"acceptance": {"text_agent": pins}})
+
+
+def lifetime_review_fixture(tmp_path, monkeypatch):
+    from enginetailor.models.mlx import agent_text_eval as runner
+    from enginetailor.models.mlx import agent_text_oracle_lifetime as lifetime
+    stored = {}
+    common = {"source": {"commit": "a" * 40}, "snapshot": {"manifest_sha256": "weights"},
+        "materialized": {"manifest.json": "inputs"}, "generation": runner.GENERATION,
+        "versions": {"torch": "2.12.1"}, "eos_token_ids": [9], "vocab_size": 10,
+        "suite_scoring_sha256": "scoring", "oracle_sha256": {
+            name: gate.sha256(gate.CONTROL_ROOT / name) for name in lifetime.ORACLE_PATHS},
+        "collector_sha256": gate.sha256(Path(runner.__file__)), "role": "numerical_reference",
+        "selection": "pytorch_mps", "warmup": False, "reference_receipt_sha256": None,
+        "numerical_threshold": .98, "oracle_prefill": {"strategy": "fixed_chunks", "chunk_size": 512}}
+    def collection(name, ids, *, adapted=False, teacher=False, reference=None, full=False):
+        path = tmp_path / "campaigns/proof" / name
+        path.mkdir(parents=True)
+        binding = {**copy.deepcopy(common), "case_ids": list(ids)}
+        if full:
+            binding["oracle_prefill"] = {"strategy": "full_prompt", "chunk_size": None}
+        if adapted:
+            binding.update(collector_sha256=gate.sha256(Path(lifetime.__file__)), oracle_lifetime=lifetime.lifetime_policy())
+        if teacher:
+            binding.update(role="oracle_teacher_forced", reference_receipt_sha256=reference["receipt_sha256"])
+        rows = []
+        for case in ids:
+            row = {"id": case, "prompt_ids": [1, 2], "token_ids": [3, 4, 9], "text": "complete answer",
+                "raw_text": "complete answer<eos>", "finish_reason": "teacher_forced" if teacher else "stop",
+                "request": {"id": case, "generation": {"max_new_tokens": 10}}, "error": None}
+            if teacher:
+                row.update(reference_token_ids=[3, 4, 9], agreement=runner.numerical_agreement([3, 4, 9], [3, 4, 9], vocab_size=10),
+                    negative_control=runner.numerical_agreement([3, 4, 9], [3, 4, 9], vocab_size=10, corrupt=True))
+            if adapted:
+                transport = path / "transport" / runner.digest(case) / "manifest.json"
+                transport.parent.mkdir(parents=True)
+                transport.write_text(json.dumps({"final_prefix_bindings": [{"sha256": "b" * 64}]}))
+                row["oracle_lifetime"] = {"schema": lifetime.SCHEMA, "transport_manifest": str(transport.relative_to(path)),
+                    "transport_manifest_sha256": gate.sha256(transport)}
+            rows.append(row)
+        manifest = {"binding": binding}
+        (path / "manifest.json").write_text(json.dumps(manifest))
+        receipt = {"status": "completed", "artifacts": {"manifest.json": gate.sha256(path / "manifest.json")}}
+        (path / "receipt.json").write_text(json.dumps(receipt))
+        stored[path] = {"manifest": manifest, "receipt": receipt, "rows": rows}
+        return {"path": str(path.relative_to(tmp_path)), "receipt_sha256": gate.sha256(path / "receipt.json")}
+    old_ids = ("extract-zh--short--natural", "extract-en--short--natural", "summary-zh--2k--middle", "summary-en--2k--middle")
+    full = collection("full", old_ids, full=True)
+    chunk = collection("chunk", old_ids, teacher=True, reference=full)
+    reviewer = {"kind": "agent", "name": "CPU fixture reviewer", "method": "Read exact source and complete proof outputs"}
+    prior = {"schema": "enginetailor.text_agent_oracle_review.v1", "strategy": common["oracle_prefill"],
+        "collector_sha256": common["collector_sha256"], "oracle_sha256": common["oracle_sha256"],
+        "full_reference": full, "chunked_teacher": chunk, "reviewer": reviewer, "verdict": "approved",
+        "reason": "Exact old prefill equivalence fixture, with unchanged numerical control."}
+    prior_path = tmp_path / "campaigns/proof/prior.json"
+    prior_path.write_text(json.dumps(prior))
+    reference = collection("reference", gate.ORACLE_LIFETIME_PROOF_IDS)
+    free = collection("free", gate.ORACLE_LIFETIME_PROOF_IDS, adapted=True)
+    teacher = collection("teacher", gate.ORACLE_LIFETIME_PROOF_IDS, adapted=True, teacher=True, reference=reference)
+    numerical = stored[tmp_path / free["path"]]
+    binding = numerical["manifest"]["binding"]
+    review = {"schema": "enginetailor.text_agent_oracle_review.v2", "strategy": common["oracle_prefill"],
+        "collector_sha256": binding["collector_sha256"], "oracle_sha256": common["oracle_sha256"],
+        "oracle_lifetime": binding["oracle_lifetime"], "reviewer": reviewer, "verdict": "approved",
+        "reason": "Exact collector proof is separate from the unchanged old prefill review.",
+        "chunked_review": {"path": str(prior_path.relative_to(tmp_path)), "sha256": gate.sha256(prior_path)},
+        "lifetime_proof": {"reference": reference, "free": free, "teacher": teacher}}
+    review_path = tmp_path / "campaigns/proof/review.json"
+    review_path.write_text(json.dumps(review))
+    monkeypatch.setattr(runner, "load_collection", lambda path, **_: stored[Path(path)])
+    monkeypatch.setattr(lifetime, "load_collection", lambda path, **_: stored[Path(path)])
+    return numerical, review_path, review, stored
+
+
+def test_lifetime_approval_composes_old_review_and_exact_new_proof(tmp_path, monkeypatch):
+    numerical, path, review, _ = lifetime_review_fixture(tmp_path, monkeypatch)
+    result = gate.validate_oracle_approval(numerical, {"oracle_review": path}, control_root=tmp_path)
+    assert result["chunked_review"]["review_sha256"] == review["chunked_review"]["sha256"]
+    assert result["review_sha256"] == gate.sha256(path)
+    assert len(result["lifetime_proof_sha256"]) == 64
+
+
+@pytest.mark.parametrize("failure", ["unknown_version", "old_relabelled", "diagnostic_relabelled", "stale_hash", "stale_helper",
+    "lower_threshold", "wrong_role", "wrong_source", "wrong_snapshot", "wrong_inputs", "wrong_trajectory", "wrong_receipt", "control", "prediction",
+    "missing_8k", "cache_prefix", "changed_free_text"])
+def test_lifetime_approval_rejects_stale_or_incomplete_proof(tmp_path, monkeypatch, failure):
+    numerical, path, review, stored = lifetime_review_fixture(tmp_path, monkeypatch)
+    teacher = stored[tmp_path / review["lifetime_proof"]["teacher"]["path"]]
+    free = stored[tmp_path / review["lifetime_proof"]["free"]["path"]]
+    if failure == "unknown_version": review["schema"] = "enginetailor.text_agent_oracle_review.v3"
+    elif failure == "old_relabelled": review = {"schema": "enginetailor.text_agent_oracle_review.v2", "verdict": "approved"}
+    elif failure == "diagnostic_relabelled": review["oracle_lifetime"]["schema"] = "enginetailor.mps_process_lifetime_diagnostic.v2"
+    elif failure == "stale_hash": numerical["manifest"]["binding"]["collector_sha256"] = "0" * 64
+    elif failure == "stale_helper": numerical["manifest"]["binding"]["oracle_lifetime"]["helper_sha256"] = "0" * 64
+    elif failure == "lower_threshold": numerical["manifest"]["binding"]["numerical_threshold"] = .97
+    elif failure == "wrong_role": teacher["manifest"]["binding"]["role"] = "candidate"
+    elif failure == "wrong_source": teacher["manifest"]["binding"]["source"] = {"commit": "different"}
+    elif failure == "wrong_snapshot": teacher["manifest"]["binding"]["snapshot"] = {"manifest_sha256": "different"}
+    elif failure == "wrong_inputs": teacher["manifest"]["binding"]["materialized"] = {"manifest.json": "different"}
+    elif failure == "wrong_trajectory": teacher["rows"][0]["reference_token_ids"][0] = 5
+    elif failure == "wrong_receipt": teacher["manifest"]["binding"]["reference_receipt_sha256"] = "0" * 64
+    elif failure == "control": teacher["rows"][0]["negative_control"]["passed"] = True
+    elif failure == "prediction": teacher["rows"][0]["token_ids"][0] = 5
+    elif failure == "missing_8k": teacher["rows"].pop()
+    elif failure == "cache_prefix":
+        transport = tmp_path / review["lifetime_proof"]["teacher"]["path"] / teacher["rows"][0]["oracle_lifetime"]["transport_manifest"]
+        transport.write_text(json.dumps({"final_prefix_bindings": [{"sha256": "wrong"}]}))
+    elif failure == "changed_free_text": free["rows"][0]["text"] = "damaging truncation"
+    path.write_text(json.dumps(review))
+    with pytest.raises((ValueError, KeyError)):
+        gate.validate_oracle_approval(numerical, {"oracle_review": path}, control_root=tmp_path)
+
+
+@pytest.mark.parametrize("role", ["behavioral_reference", "candidate", "teacher_forced", "oracle_teacher_forced"])
+def test_lifetime_collector_cannot_replace_behavioral_candidate_or_perf(role):
+    from enginetailor.models.mlx import agent_text_oracle_lifetime as lifetime
+    binding = {"oracle_lifetime": lifetime.lifetime_policy()}
+    with pytest.raises(ValueError, match="forbidden"):
+        gate.validate_collector_binding(binding, role)
+
+
+def test_frozen_behavioral212_retains_unchanged_helper_binding():
+    from enginetailor.models.mlx import agent_text_eval as runner
+    ids = full_case_ids()
+    observation = {"active_bytes": 1, "cache_bytes": 1, "peak_bytes": 2}
+    binding = {"source": {"commit": "frozen"}, "role": "behavioral_reference", "selection": "public",
+        "materialized": {"manifest.json": "unchanged"}, "case_ids": ids, "warmup": False,
+        "collector_sha256": gate.sha256(Path(runner.__file__)), "reference_receipt_sha256": None,
+        "oracle_sha256": {name: gate.sha256(gate.CONTROL_ROOT / name) for name in
+            ("enginetailor/models/mlx/m4/reference.py", "enginetailor/checkpoint.py", "enginetailor/kv_cache.py")},
+        "environment": {"mlx_device": {"device_name": "Apple M4", "memory_size": protocol.LIMIT},
+                        "packages": {"mlx": "0.31.2", "mlx-lm": "0.31.3"}}}
+    data = {"manifest": {"binding": binding}, "receipt": {"status": "completed"}, "rows": [
+        {"id": case, "token_ids": [9], "error": None, "runtime_preparation_memory": observation,
+         "memory": {"before": observation, "after": observation}} for case in ids]}
+    assert len(ids) == 212
+    gate.validate_collection(data, source="frozen", role="behavioral_reference",
+                             materialized={"binding": binding["materialized"]}, ids=ids)
+    binding["collector_sha256"] = "0" * 64
+    with pytest.raises(ValueError, match="helper source changed"):
+        gate.validate_collection(data, source="frozen", role="behavioral_reference",
+                                 materialized={"binding": binding["materialized"]}, ids=ids)
+
+
+def test_capture_binds_composed_proof_nested_transport_and_ignores_raw_kv(tmp_path, monkeypatch):
+    from orchestrate.campaign.verification_evidence import Capture, text_agent_inputs
+    _, review_path, review, _ = lifetime_review_fixture(tmp_path, monkeypatch)
+    materialized = tmp_path / "campaigns/materialized"
+    materialized.mkdir()
+    for name in ("manifest.json", "requests.jsonl", "answer-key.json"):
+        (materialized / name).write_text("{}")
+    free = tmp_path / review["lifetime_proof"]["free"]["path"]
+    transport = next(free.glob("transport/*/manifest.json"))
+    (transport.parent / "delta-000.bin").write_bytes(b"raw payload must not be copied")
+    pins = {"manifest": {"path": "campaigns/materialized/manifest.json"},
+        "reference": review["lifetime_proof"]["reference"], "numerical": review["lifetime_proof"]["free"],
+        "oracle_review": {"path": str(review_path.relative_to(tmp_path))}}
+    paths = text_agent_inputs(tmp_path, {"acceptance": {"text_agent": pins}})
+    assert transport in paths and tmp_path / review["chunked_review"]["path"] in paths
+    assert not any(path.suffix == ".bin" for path in paths)
+    before = Capture.bind(paths, tmp_path)
+    transport.write_text('{"changed":true}')
+    assert before != Capture.bind(paths, tmp_path)
+    assert any("full/receipt.json" in row["path"] for row in before)
+    assert any("teacher/transport/" in row["path"] for row in before)
+    review["lifetime_proof"]["teacher"]["path"] = "../outside"
+    review_path.write_text(json.dumps(review))
+    with pytest.raises(ValueError, match="canonical and contained"):
+        text_agent_inputs(tmp_path, {"acceptance": {"text_agent": pins}})
+
+
+@pytest.mark.parametrize("kind", ["file", "directory"])
+def test_capture_rejects_nested_metadata_symlinks(tmp_path, kind):
+    from orchestrate.campaign.verification_evidence import text_agent_inputs
+    for name in ("reference", "numerical", "inputs"):
+        (tmp_path / "campaigns" / name).mkdir(parents=True)
+    for name in ("manifest.json", "requests.jsonl", "answer-key.json"):
+        (tmp_path / "campaigns/inputs" / name).write_text("{}")
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "payload.json").write_text("{}")
+    link = tmp_path / "campaigns/numerical" / ("nested" if kind == "directory" else "nested.json")
+    link.symlink_to(outside if kind == "directory" else outside / "payload.json", target_is_directory=kind == "directory")
+    pins = {"manifest": {"path": "campaigns/inputs/manifest.json"},
+            "reference": {"path": "campaigns/reference"}, "numerical": {"path": "campaigns/numerical"}}
+    with pytest.raises(ValueError, match="escaped"):
+        text_agent_inputs(tmp_path, {"acceptance": {"text_agent": pins}})
+
+
+@pytest.mark.parametrize("failure", ["stale_hash", "missing_policy", "unknown_policy", "behavioral_adapter", "unknown_review", "v1_relabelled"])
+def test_task_compiler_rejects_unknown_or_stale_collector_before_dispatch(tmp_path, failure):
+    from enginetailor.models.mlx import agent_text_eval as runner
+    from enginetailor.models.mlx import agent_text_oracle_lifetime as lifetime
+    task = text_task(tmp_path)
+    label = "reference" if failure == "behavioral_adapter" else "numerical"
+    directory = tmp_path / "campaigns/test" / label
+    manifest = json.loads((directory / "manifest.json").read_text())
+    binding = manifest["binding"]
+    if failure == "stale_hash": binding["collector_sha256"] = "0" * 64
+    elif failure in {"missing_policy", "unknown_policy", "behavioral_adapter"}:
+        binding["collector_sha256"] = gate.sha256(Path(lifetime.__file__))
+        if failure != "missing_policy":
+            binding["oracle_lifetime"] = lifetime.lifetime_policy()
+            if failure == "unknown_policy": binding["oracle_lifetime"]["schema"] = "unknown.v2"
+    else:
+        binding["oracle_prefill"] = {"strategy": "fixed_chunks", "chunk_size": 512}
+    (directory / "manifest.json").write_text(json.dumps(manifest))
+    receipt_path = directory / "receipt.json"
+    old_sha = gate.sha256(receipt_path)
+    receipt = json.loads(receipt_path.read_text())
+    receipt["artifacts"]["manifest.json"] = gate.sha256(directory / "manifest.json")
+    receipt_path.write_text(json.dumps(receipt))
+    text = task.read_text().replace(old_sha, gate.sha256(receipt_path))
+    review = {"schema": "enginetailor.text_agent_oracle_review.v3" if failure == "unknown_review" else
+              "enginetailor.text_agent_oracle_review.v2", "verdict": "approved",
+              "collector_sha256": gate.sha256(Path(runner.__file__))}
+    review_path = tmp_path / "campaigns/test/review.json"
+    review_path.write_text(json.dumps(review))
+    text = text.replace("precision: bf16", "precision: bf16\ntext_agent_oracle_review_path: campaigns/test/review.json\n"
+                        "text_agent_oracle_review_sha256: " + gate.sha256(review_path))
+    task.write_text(text)
+    with pytest.raises(TaskContractError, match="exact reviewed collector proof"):
+        compile_task_contract(task, strict=True, repo_root=tmp_path)
+
+
+def test_task_compiler_admits_complete32_with_composed_proof_and_rechecks_hashes(tmp_path, monkeypatch):
+    from enginetailor.models.mlx import agent_text_eval as runner
+    task = text_task(tmp_path)
+    numerical, review_path, review, stored = lifetime_review_fixture(tmp_path, monkeypatch)
+    materialized = {"manifest.json": gate.sha256(tmp_path / "campaigns/test/manifest.json")}
+    for data in stored.values():
+        data["manifest"]["binding"]["materialized"] = materialized
+    original = copy.deepcopy(numerical)
+    binding = original["manifest"]["binding"]
+    binding.pop("oracle_lifetime")
+    binding.update(role="behavioral_reference", selection="public", case_ids=full_case_ids(),
+                   collector_sha256=gate.sha256(Path(runner.__file__)))
+    complete = copy.deepcopy(numerical)
+    complete["manifest"]["binding"]["case_ids"] = protocol.round_case_ids(full_case_ids())
+    text = task.read_text()
+    for name, data in (("reference", original), ("numerical", complete)):
+        directory = tmp_path / "campaigns/test" / name
+        receipt_path = directory / "receipt.json"
+        prior_sha = gate.sha256(receipt_path)
+        (directory / "manifest.json").write_text(json.dumps(data["manifest"]))
+        data["receipt"]["artifacts"]["manifest.json"] = gate.sha256(directory / "manifest.json")
+        receipt_path.write_text(json.dumps(data["receipt"]))
+        stored[directory] = data
+        text = text.replace(prior_sha, gate.sha256(receipt_path))
+    text = text.replace("precision: bf16", "precision: bf16\ntext_agent_oracle_review_path: "
+        + str(review_path.relative_to(tmp_path)) + "\ntext_agent_oracle_review_sha256: " + gate.sha256(review_path))
+    task.write_text(text)
+    result = compile_task_contract(task, strict=True, repo_root=tmp_path)
+    assert len(result["acceptance"]["text_agent"]["round_case_ids"]) == 32
+    teacher = stored[tmp_path / review["lifetime_proof"]["teacher"]["path"]]
+    teacher["manifest"]["binding"]["collector_sha256"] = "0" * 64
+    with pytest.raises(TaskContractError, match="exact reviewed collector proof"):
+        compile_task_contract(task, strict=True, repo_root=tmp_path)

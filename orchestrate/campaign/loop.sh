@@ -138,6 +138,35 @@ start_manager() {
   echo "[campaign-loop] started manager: $MANAGER_SESSION"
 }
 
+reconcile_manager() {
+  local action
+  # Explicitly waived Claude campaigns retain their existing session check;
+  # a Claude Stop hook has no row in the Codex Goal database.
+  if [ "${ENGINETAILOR_MANAGER:-codex}" != codex ]; then
+    start_manager
+    return
+  fi
+  action="$(cd "$REPO" && "$SUPERVISOR_PYTHON" -m orchestrate.campaign.manager_health check --name "$NAME")" || return 1
+  case "$action" in
+    start) start_manager || return 1 ;;
+    restart)
+      # Health permits replacement only for an empty shell/dead pane with no
+      # descendants and an active Goal. Recheck just before removing it.
+      action="$(cd "$REPO" && "$SUPERVISOR_PYTHON" -m orchestrate.campaign.manager_health check --name "$NAME")" || return 1
+      if [ "$action" = restart ]; then
+        tmux kill-session -t "$MANAGER_SESSION" || return 1
+        start_manager || return 1
+      fi
+      ;;
+    none) ;;
+    owner_required)
+      echo "[campaign-loop] owner action required: campaigns/$NAME/manager-health.json" >&2
+      return 1
+      ;;
+    *) echo "[campaign-loop] unknown manager health action: $action" >&2; return 1 ;;
+  esac
+}
+
 reconcile_once() {
   local status window_open
   status="$(campaign_status)"
@@ -155,7 +184,7 @@ reconcile_once() {
         echo "[campaign-loop] hard deadline reached; supervisor cleanup only"
         return 0
       fi
-      start_manager || return 1
+      reconcile_manager || return 1
       echo "[campaign-loop] healthy status=$status sup=$SUPERVISOR_SESSION mgr=$MANAGER_SESSION"
       ;;
     *)

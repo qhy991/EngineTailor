@@ -113,6 +113,7 @@ orchestrate/campaign/iteration.py
 orchestrate/campaign/lifecycle.py
 orchestrate/campaign/loop.sh
 orchestrate/campaign/loop_start.sh
+orchestrate/campaign/manager_health.py
 orchestrate/campaign/manager_start.sh
 orchestrate/campaign/memory_hook.py
 orchestrate/campaign/merge.py

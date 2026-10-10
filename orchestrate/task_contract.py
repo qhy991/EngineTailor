@@ -1034,6 +1034,24 @@ def compile_task_contract(
             raise TaskContractError("text-agent numerical oracle strategy is unsupported")
         if oracle_strategy != {"strategy": "full_prompt", "chunk_size": None} and "oracle_review" not in pins:
             raise TaskContractError("adapted text-agent numerical reference requires a pinned oracle review")
+        try:
+            from enginetailor.models.mlx.gate_agent_text import (
+                load_numerical_collection, validate_collector_binding, validate_oracle_approval)
+            validate_collector_binding(bindings["reference"], "behavioral_reference")
+            validate_collector_binding(bindings["numerical"], "numerical_reference")
+            numerical = {"manifest": {"binding": bindings["numerical"]}}
+            if "oracle_lifetime" in bindings["numerical"]:
+                numerical_path = text_evidence_path(pins["numerical"]["path"] + "/manifest.json").parent
+                numerical = load_numerical_collection(numerical_path)
+                if any(bindings["reference"][key] != bindings["numerical"][key]
+                       for key in ("source", "snapshot", "materialized")):
+                    raise ValueError("numerical originals differ from the frozen behavioral experiment")
+            if "oracle_review" in pins:
+                review_path = text_evidence_path(pins["oracle_review"]["path"])
+                evidence_root = root if review_path.is_relative_to(root) else Path(__file__).resolve().parents[1]
+                validate_oracle_approval(numerical, {"oracle_review": review_path}, control_root=evidence_root)
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            raise TaskContractError("text-agent dispatch requires the exact reviewed collector proof") from exc
         acceptance_contract["text_agent"] = pins
     if performance_calibration is not None:
         acceptance_contract["performance_calibration"] = performance_calibration
