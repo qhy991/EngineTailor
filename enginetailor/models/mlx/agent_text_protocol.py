@@ -1,4 +1,4 @@
-"""Fixed text-agent v1 quality scope and prospective performance decisions.
+"""Fixed round32 quality scope and prospective perf8 decisions.
 
 These CPU validators never run a model. Absolute task scores are descriptive;
 they cannot replace numerical agreement or the recorded full-answer review.
@@ -10,10 +10,22 @@ import json
 import math
 import statistics
 
-TARGET_ID = "qwen3-06b-m4-bf16-text-agent-v1"
+TARGET_ID = "qwen3-06b-m4-bf16-text-agent32-v1"
 GATE_MODULE = "enginetailor.models.mlx.gate_agent_text"
 METRIC = "text_agent_perf8_geomean_complete_response_ms"
 LIMIT = 17179869184
+PHASE_CASE_COUNT = 212
+ROUND_SELECTION = {
+    "clarify": ("short", "natural"), "edit": ("short", "natural"),
+    "extract": ("short", "natural"), "rewrite": ("short", "natural"),
+    "tool_recovery": ("short", "natural"), "tool_select": ("short", "natural"),
+    "synthesis": ("short", "natural"),
+    "summary": ("2k", "middle"), "aggregate": ("2k", "front"), "conflict": ("2k", "end"),
+    "memory": ("8k", "middle"), "temporal_abstention": ("8k", "front"), "untrusted_text": ("8k", "end"),
+    "semantic_retrieval": ("32k", "middle"), "join": ("32k", "front"), "policy": ("32k", "end"),
+}
+COHORT32 = frozenset(f"{family}-{language}--{length}--{position}"
+    for family, (length, position) in ROUND_SELECTION.items() for language in ("zh", "en"))
 PERFORMANCE_IDS = tuple(
     f"{family}-{language}--{length}--{position}"
     for family, length, position in (("synthesis", "short", "natural"),
@@ -23,8 +35,13 @@ PERFORMANCE_IDS = tuple(
 )
 PAIRS = ("AB", "BA", "AB", "BA", "AB", "BA")
 PROTOCOL = {
-    "schema": "enginetailor.text_agent_pair.v1",
-    "quality_scope": "all212; independent frozen PyTorch/MPS BF16 trajectories and full-answer review against separately frozen unoptimized MLX/public originals",
+    "schema": "enginetailor.text_agent_pair.v2",
+    "target_id": TARGET_ID,
+    "quality_scope": "round32: one fixed case per seed,16families x zh/en; independent frozen PyTorch/MPS BF16 trajectories and complete-answer review against the matching cases from frozen public212 originals",
+    "round_selection": {family: {"length": length, "position": position}
+                        for family, (length, position) in ROUND_SELECTION.items()},
+    "round_order": "filter the immutable full212 manifest order by the fixed cohort; never select by observed results",
+    "phase_scope": "public originals cover all212; separate candidate212 phase reports do not confer full212 per-round admission; optional phase numerical212 reports are separate from required numerical32",
     "numerical_acceptance": "overall, each language and each length>=98%; per-case agreement reported without a separate per-case threshold",
     "selections": {"behavioral_reference": "public", "numerical_reference": "PyTorch/MPS", "performance_base": "fusion", "candidate": "fusion"},
     "performance_ids": list(PERFORMANCE_IDS), "pairs": list(PAIRS),
@@ -36,10 +53,22 @@ PROTOCOL = {
     "sign_test": "one-sided p=1/64 assumes independent exchangeable pair signs under the null; fixed counterbalanced order",
     "calibration": "all six A/A aggregate ratios in[1/1.03,1.03] and all guardrails; no gain claim",
     "independent": "supervisor repeats the same12arms and all guards against the same immutable pair",
-    "resource_policy": "each observed allocator peak<=16GiB; missing/invalid observations fail",
+    "resource_policy": "MLX active allocator peak<=16GiB and each observed same-snapshot active+cache<=16GiB at preparation/before/after; active/cache/peak require nonnegative integers; missing observations fail; full-lifetime reserved peak unknown; never add an active peak to a cache observation from another time",
+    "memory_report_scope": "draw maxima summarize preparation and measured-request before/after snapshots; warmup snapshots are checked separately; full-lifetime reserved peak is unknown",
     "no_redraw": True, "effect_size_floor": None,
-    "claim_scope": "only the fixed perf8 workload; all212 timings are descriptive",
+    "claim_scope": "performance only on fixed perf8, contained in round32; phasefull212 quality and timing reports are separate descriptive evidence",
 }
+
+
+def round_case_ids(manifest_ids):
+    """Select the approved cohort in the original complete materialization order."""
+    manifest_ids = list(manifest_ids)
+    if len(manifest_ids) != PHASE_CASE_COUNT or len(set(manifest_ids)) != PHASE_CASE_COUNT:
+        raise ValueError("round32 selection requires the complete unique ordered212 materialization")
+    selected = [case_id for case_id in manifest_ids if case_id in COHORT32]
+    if len(selected) != 32 or set(selected) != COHORT32 or not set(PERFORMANCE_IDS) <= set(selected):
+        raise ValueError("materialization lacks the exact approved round32 cohort or perf8 cases")
+    return selected
 
 
 def canonical_hash(value):
@@ -62,8 +91,9 @@ def geomean(values):
 
 def numerical_decision(rows, expected_ids, *, corrupt=False):
     """Score the recorded selected stream against the SAME reference trajectory."""
-    if [r["id"] for r in rows] != list(expected_ids) or len(set(expected_ids)) != 212:
-        raise ValueError("numerical evidence must cover the complete ordered212 scope")
+    if ([r["id"] for r in rows] != list(expected_ids) or len(expected_ids) != 32
+            or set(expected_ids) != COHORT32):
+        raise ValueError("numerical evidence must cover the exact ordered round32 cohort")
     groups = {}
     cases = []
     for row in rows:
@@ -113,7 +143,9 @@ def decide_pairs(arms):
             rows = arm["rows"]
             for row in rows:
                 peak = row["peak_memory_bytes"]
-                if (type(peak) is not int or not 0 <= peak <= LIMIT or row.get("error")
+                observed_total = row.get("max_observed_active_plus_cache_bytes")
+                if (type(peak) is not int or not 0 <= peak <= LIMIT
+                        or type(observed_total) is not int or not 0 <= observed_total <= LIMIT or row.get("error")
                         or not row.get("token_ids") or row.get("finish_reason") not in {"eos", "length"}):
                     raise ValueError("performance arm has a failed/incomplete request or invalid resource observation")
                 timing = row["timing"]
@@ -163,6 +195,10 @@ def decide_pairs(arms):
             "pairs": pairs, "pair_ratios": pair_ratios, "guard_ratios": guards,
             "guardrails_passed": guard_passed, "primary_values_ms": primary,
             "candidate_base_ratio": primary["candidate"] / primary["base"],
+            "peak_memory_bytes": max(row["peak_memory_bytes"] for arm in arms for row in arm["rows"]),
+            "max_observed_active_plus_cache_bytes": max(row["max_observed_active_plus_cache_bytes"]
+                                                       for arm in arms for row in arm["rows"]),
+            "full_lifetime_reserved_peak_bytes": None,
             "gain_passed": guard_passed and all(ratio < 1 for ratio in pair_ratios),
             "calibration_passed": guard_passed and all(1 / 1.03 <= ratio <= 1.03 for ratio in pair_ratios),
             "sign_test_one_sided_p": 1 / 64 if all(ratio < 1 for ratio in pair_ratios) else None}

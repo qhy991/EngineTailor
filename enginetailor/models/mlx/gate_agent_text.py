@@ -1,4 +1,4 @@
-"""Independent text-agent quality and fixed perf8 source-gain authority.
+"""Independent round32 quality and fixed perf8 source-gain authority.
 
 The canonical verifier holds the common Metal lock. Direct model invocations
 also need lock_run.py and a finite deadline. No mode omits a quality case.
@@ -17,7 +17,7 @@ CONTROL_ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(CONTROL_ROOT))
 from enginetailor.models.mlx.agent_text_protocol import (
     GATE_MODULE, LIMIT, METRIC, PAIRS, PERFORMANCE_IDS, PROTOCOL, canonical_hash,
-    decide_pairs, numerical_decision)
+    decide_pairs, numerical_decision, round_case_ids)
 from enginetailor.models.mlx import gate_semantic_agent_text as semantic
 from orchestrate.semantic_compare import baseline_worktree, clean_commit, commit_pin, git, sha256
 from orchestrate.acceptance_runner import _run_captured
@@ -106,18 +106,37 @@ def validate_collection(data, *, source, role, materialized, ids, reference_rece
                 or environment["packages"].get("mlx-lm") != "0.31.3"):
             raise ValueError("text-agent hardware or pinned MLX environment differs")
         for row in data["rows"]:
-            for stats in [*row["memory"].values(), row.get("runtime_preparation_memory", {})]:
-                peak = stats.get("peak_bytes")
-                if type(peak) is not int or not 0 <= peak <= LIMIT:
-                    raise ValueError("missing/invalid or excessive memory observation")
+            memory_observations(row)
     return binding
+
+
+def memory_observations(row):
+    """Check active peaks and contemporaneous active+cache snapshots separately."""
+    memory = row.get("memory", {})
+    if not isinstance(memory, dict):
+        raise ValueError("request memory snapshots must be mappings")
+    snapshots = [row.get("runtime_preparation_memory", {}),
+                 memory.get("before", {}), memory.get("after", {})]
+    peaks, observed_totals = [], []
+    for stats in snapshots:
+        if not isinstance(stats, dict):
+            raise ValueError("preparation/before/after memory snapshots must be mappings")
+        active, cached, peak = (stats.get(key) for key in ("active_bytes", "cache_bytes", "peak_bytes"))
+        if any(type(value) is not int or value < 0 for value in (active, cached, peak)):
+            raise ValueError("memory snapshots require nonnegative integer active, cache and peak bytes")
+        if peak > LIMIT or active + cached > LIMIT:
+            raise ValueError("active allocator peak or observed active+cache exceeds16GiB")
+        peaks.append(peak)
+        observed_totals.append(active + cached)
+    return {"peak_memory_bytes": max(peaks),
+            "max_observed_active_plus_cache_bytes": max(observed_totals),
+            "full_lifetime_reserved_peak_bytes": None}
 
 
 def normalized_rows(data):
     return [{**row, "finish_reason": "eos" if row["finish_reason"] == "stop" else row["finish_reason"],
              "visible_tokens": row["timing"]["non_eos_output_tokens"],
-             "peak_memory_bytes": max(stats["peak_bytes"] for stats in
-                 [*row["memory"].values(), row["runtime_preparation_memory"]])}
+             **memory_observations(row)}
             for row in data["rows"]]
 
 
@@ -265,9 +284,10 @@ def run(root, mode, snapshot, *, corrupt=False, measure_only=False):
     validate_mode_contract(root, mode)
     _contract, pins, paths = semantic.load_pins(root)
     materialized = runner.load_materialized(paths["manifest"].parent)
-    ids = [row["id"] for row in materialized["requests"]]
-    if len(ids) != 212:
-        raise ValueError("acceptance scope must remain all212")
+    full_ids = [row["id"] for row in materialized["requests"]]
+    ids = round_case_ids(full_ids)
+    if pins.get("round_case_ids") != ids:
+        raise ValueError("compiled round32 cohort differs from the materialized manifest")
     base, candidate = source_pair(root, mode)
     candidate_evidence = evidence_root(root) / "text-agent" / candidate
     if measure_only:
@@ -278,7 +298,8 @@ def run(root, mode, snapshot, *, corrupt=False, measure_only=False):
     numerical = runner.load_collection(paths["numerical"])
     original_source = original["manifest"]["binding"]["source"]["commit"]
     for role, data in (("behavioral_reference", original), ("numerical_reference", numerical)):
-        validate_collection(data, source=original_source, role=role, materialized=materialized, ids=ids)
+        validate_collection(data, source=original_source, role=role, materialized=materialized,
+                            ids=full_ids if role == "behavioral_reference" else ids)
     if original["manifest"]["binding"]["snapshot"] != numerical["manifest"]["binding"]["snapshot"]:
         raise ValueError("behavioral and numerical originals use different checkpoints")
     oracle_review = validate_oracle_approval(numerical, paths)
@@ -314,14 +335,14 @@ def run(root, mode, snapshot, *, corrupt=False, measure_only=False):
     runner.write_exclusive(destination / "admission.json", {"status": "started", "candidate_commit": candidate,
         "trusted_gate_sha256": sha256(Path(__file__)), "started_at_ns": time.time_ns()})
     independent = collect_child(root, candidate, destination / "independent-answers", snapshot,
-                                paths["manifest"].parent)
+                                paths["manifest"].parent, ids=ids)
     validate_collection(independent, source=candidate, role="candidate", materialized=materialized, ids=ids)
     join_outputs(independent["rows"], reviewed["rows"])
     if (independent["manifest"]["binding"]["snapshot"] != original["manifest"]["binding"]["snapshot"]
             or independent["manifest"]["binding"]["source"] != reviewed["manifest"]["binding"]["source"]):
         raise ValueError("independent full answers differ from reviewed source/checkpoint bindings")
     prediction = collect_child(root, candidate, numeric_path, snapshot, paths["manifest"].parent,
-                               role="teacher_forced", reference=paths["numerical"])
+                               role="teacher_forced", reference=paths["numerical"], ids=ids)
     validate_collection(prediction, source=candidate, role="teacher_forced", materialized=materialized,
         ids=ids, reference_receipt=pins["numerical"]["sha256"])
     reference_rows = {row["id"]: row for row in numerical["rows"]}
@@ -331,7 +352,7 @@ def run(root, mode, snapshot, *, corrupt=False, measure_only=False):
             raise ValueError("teacher forcing trajectory differs from frozen MPS oracle")
     quality = numerical_decision(prediction["rows"], ids)
     if not quality["passed"]:
-        raise ValueError("full212 numerical fidelity failed; unsupported scope cannot be removed")
+        raise ValueError("round32 numerical fidelity failed; cohort cases cannot be removed")
     pair = run_draw(root, mode, destination / "independent-draw", snapshot, paths, materialized)
     pair, independent_arms = load_draw(destination / "independent-draw", root, mode, materialized)
     if worker is not None and worker["execution_identity"] != pair["execution_identity"]:
@@ -343,6 +364,8 @@ def run(root, mode, snapshot, *, corrupt=False, measure_only=False):
     ok = pair["gain_passed" if mode == "gain" else "calibration_passed" if mode == "calibrate" else "guardrails_passed"]
     result = {"schema": "enginetailor.text_agent_gate.v1", "source_commit": candidate,
         "mode": mode, "corrupt": False, "passed": ok, "quality": quality, "paired": pair,
+        "quality_scope": {"round_case_ids": ids, "original_case_count": len(full_ids),
+                          "phasefull212_status": "separate_report_not_certified_by_round_gate"},
         "semantic": review, "pins": pins, "oracle_review": oracle_review, "worker_draw": worker,
         "trusted_gate_sha256": sha256(Path(__file__)),
         "metric": {"name": METRIC, "direction": "lower", "base_ms": pair["primary_values_ms"]["base"],

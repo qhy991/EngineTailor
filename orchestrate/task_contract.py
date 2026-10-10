@@ -958,7 +958,7 @@ def compile_task_contract(
         "canonical_argv": canonical_gate_argv,
     }
     if module == "enginetailor.models.mlx.gate_agent_text":
-        from enginetailor.models.mlx.agent_text_protocol import METRIC, PROTOCOL, TARGET_ID, canonical_hash
+        from enginetailor.models.mlx.agent_text_protocol import METRIC, PROTOCOL, TARGET_ID, canonical_hash, round_case_ids
         if front_matter.get("target_id", "").strip() != TARGET_ID:
             raise TaskContractError("text-agent gate requires its separately identified target")
         if primary_metric != METRIC or direction != "lower" or repeats != 6:
@@ -1006,10 +1006,32 @@ def compile_task_contract(
                 raise TaskContractError("text-agent adapted oracle requires exact reviewed evidence")
             pins["oracle_review"] = {"path": review_name, "sha256": review_sha}
         try:
-            numerical_manifest = json.loads(text_evidence_path(pins["numerical"]["path"] + "/manifest.json").read_text())
-            oracle_strategy = numerical_manifest["binding"]["oracle_prefill"]
+            materialized = json.loads(text_evidence_path(pins["manifest"]["path"]).read_text())
+            full_ids = [row["id"] for row in materialized["rows"]]
+            selected_ids = round_case_ids(full_ids)
+            bindings = {}
+            for label, role, selection, ids in (
+                    ("reference", "behavioral_reference", "public", full_ids),
+                    ("numerical", "numerical_reference", "pytorch_mps", selected_ids)):
+                directory = pins[label]["path"]
+                manifest_path = text_evidence_path(directory + "/manifest.json")
+                receipt = json.loads(text_evidence_path(directory + "/receipt.json").read_text())
+                manifest_bytes = manifest_path.read_bytes()
+                binding = json.loads(manifest_bytes)["binding"]
+                if (receipt.get("status") != "completed"
+                        or receipt["artifacts"]["manifest.json"] != hashlib.sha256(manifest_bytes).hexdigest()
+                        or binding["role"] != role or binding["selection"] != selection
+                        or binding["case_ids"] != ids
+                        or binding["materialized"]["manifest.json"] != pins["manifest"]["sha256"]):
+                    raise ValueError("frozen reference role, complete receipt or fixed case scope differs")
+                bindings[label] = binding
+            pins["round_case_ids"] = selected_ids
+            oracle_strategy = bindings["numerical"]["oracle_prefill"]
         except (OSError, ValueError, KeyError, TypeError) as exc:
-            raise TaskContractError("text-agent numerical reference lacks its oracle strategy binding") from exc
+            raise TaskContractError("text-agent dispatch requires completed public212 originals and fixed numerical32 references") from exc
+        if oracle_strategy not in ({"strategy": "full_prompt", "chunk_size": None},
+                                   {"strategy": "fixed_chunks", "chunk_size": 512}):
+            raise TaskContractError("text-agent numerical oracle strategy is unsupported")
         if oracle_strategy != {"strategy": "full_prompt", "chunk_size": None} and "oracle_review" not in pins:
             raise TaskContractError("adapted text-agent numerical reference requires a pinned oracle review")
         acceptance_contract["text_agent"] = pins

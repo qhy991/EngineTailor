@@ -1,4 +1,4 @@
-"""Full-answer review for the separately bound text-agent experiment.
+"""Complete round32 answer review against the experiment's public212 originals.
 
 The original corpus is the unoptimized MLX public selection. The independent
 MPS trajectory corpus serves numerical checks only and cannot replace it.
@@ -12,11 +12,11 @@ import sys
 
 CONTROL_ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(CONTROL_ROOT))
-from enginetailor.models.mlx.agent_text_protocol import GATE_MODULE, PROTOCOL, canonical_hash
+from enginetailor.models.mlx.agent_text_protocol import GATE_MODULE, PROTOCOL, canonical_hash, round_case_ids
 from orchestrate.semantic_compare import clean_commit, sha256
 
-SCHEMA = "enginetailor.text_agent_semantic.v1"
-POLICY = "Read every full original/candidate answer; compare claims, omissions, contradictions, refusals, readability and damaging truncation. Preserve baseline mistakes in absolute scoring; no candidate regression or uncertainty is acceptable."
+SCHEMA = "enginetailor.text_agent_semantic.v2"
+POLICY = "Read every full original/candidate answer in the fixed round32 cohort selected from public212 originals; compare claims, omissions, contradictions, refusals, readability and damaging truncation. Preserve baseline mistakes in absolute scoring; no candidate regression or uncertainty is acceptable. Phasefull212 review is separate and is not implied by this round review."
 
 
 def load_pins(root):
@@ -43,10 +43,13 @@ def answer_payload(row):
 
 
 def make_pairs(original_rows, candidate_rows):
-    if len(original_rows) != 212 or [r["id"] for r in original_rows] != [r["id"] for r in candidate_rows]:
-        raise ValueError("semantic review requires the complete ordered212 corpus")
+    selected = round_case_ids([row["id"] for row in original_rows])
+    if [row["id"] for row in candidate_rows] != selected or any(row.get("error") for row in original_rows):
+        raise ValueError("semantic review requires full public212 originals and the exact ordered candidate32 cohort")
+    originals = {row["id"]: row for row in original_rows}
     result = []
-    for original, candidate in zip(original_rows, candidate_rows):
+    for candidate in candidate_rows:
+        original = originals[candidate["id"]]
         if original.get("error") or candidate.get("error"):
             raise ValueError("failed or unsupported requests cannot become semantic passes")
         if original["prompt_ids"] != candidate["prompt_ids"]:
@@ -123,6 +126,12 @@ def checked_collections(root, candidate_path, reference_path=None, *, expected_c
             or candidate_binding["source"]["commit"] != (expected_commit or clean_commit(Path(root)))):
         raise ValueError("semantic collection source or explicit reference/candidate selection differs")
     materialized = runner.load_materialized(paths["manifest"].parent)
+    full_ids = [row["id"] for row in materialized["requests"]]
+    selected = round_case_ids(full_ids)
+    if (pins.get("round_case_ids") != selected
+            or original_binding["case_ids"] != full_ids or [row["id"] for row in original["rows"]] != full_ids
+            or candidate_binding["case_ids"] != selected or [row["id"] for row in candidate["rows"]] != selected):
+        raise ValueError("semantic evidence must bind full public212 originals and fixed round32 candidates")
     for binding in (original_binding, candidate_binding):
         if (binding["materialized"] != materialized["binding"]
                 or binding["collector_sha256"] != sha256(Path(runner.__file__))):

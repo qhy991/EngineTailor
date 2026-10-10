@@ -22,7 +22,8 @@ def arms(ratio=.999):
             value = 100 * (ratio if role == "candidate" else 1)
             result.append({"pair": pair, "position": position, "role": role,
                 "rows": [{"id": case, "token_ids": [3, 4, 151645], "visible_tokens": 2,
-                    "finish_reason": "eos", "peak_memory_bytes": 2000, "error": None,
+                    "finish_reason": "eos", "peak_memory_bytes": 2000,
+                    "max_observed_active_plus_cache_bytes": 2500, "error": None,
                     "timing": {"e2e_ms": value, "ttft_ms": value * .2, "tpot_ms": value * .5}}
                     for case in protocol.PERFORMANCE_IDS]})
     return result
@@ -74,18 +75,40 @@ def test_case_and_phase_guards_are_three_percent(metric):
     assert not protocol.decide_pairs(data)["guardrails_passed"]
 
 
-def numerical_rows():
+def full_case_ids():
     seeds = json.loads((Path(__file__).parents[1] / "targets/text-agent-eval-v1/cases.json").read_text())["cases"]
-    ids = [f"{case['id']}--{length}--{position}" for case in seeds
+    return [f"{case['id']}--{length}--{position}" for case in seeds
         for length in ("short", "2k", "8k", "32k") if length == "short" or case["long_context_eligible"]
         for position in (("natural",) if length == "short" else ("front", "middle", "end"))]
-    return [{"id": case, "token_ids": [1] * 100, "reference_token_ids": [1] * 100, "error": None} for case in ids]
+
+
+def numerical_rows():
+    return [{"id": case, "token_ids": [1] * 100, "reference_token_ids": [1] * 100, "error": None}
+            for case in protocol.round_case_ids(full_case_ids())]
+
+
+def test_round32_is_prospective_balanced_and_keeps_manifest_order():
+    from collections import Counter
+    full = full_case_ids()
+    selected = protocol.round_case_ids(full)
+    assert len(full) == 212 and len(selected) == 32
+    assert selected == [case for case in full if case in protocol.COHORT32]
+    assert Counter(case.split("--")[0].rsplit("-", 1)[1] for case in selected) == {"zh": 16, "en": 16}
+    assert Counter(case.split("--")[1] for case in selected) == {"short": 14, "2k": 6, "8k": 6, "32k": 6}
+    assert len({case.split("--")[0] for case in selected}) == 32
+    assert set(protocol.PERFORMANCE_IDS) <= set(selected)
+    assert "aggregate-zh--2k--front" in selected
+    assert "policy-en--32k--end" in selected
+    for invalid in (full[:-1], full[:-1] + [full[0]],
+                    [case.replace("policy-en--32k--end", "policy-en--32k--elsewhere") for case in full]):
+        with pytest.raises(ValueError):
+            protocol.round_case_ids(invalid)
 
 
 def test_numerical_complete_scope_group98_and_corrupt_control():
     rows = numerical_rows()
     ids = [row["id"] for row in rows]
-    assert len(ids) == 212
+    assert len(ids) == 32
     assert protocol.numerical_decision(rows, ids)["passed"]
     assert protocol.numerical_decision(rows, ids, corrupt=True)["control_passed"]
     rows[0]["token_ids"] = [2] * 3 + [1] * 97
@@ -97,6 +120,25 @@ def test_numerical_complete_scope_group98_and_corrupt_control():
     assert not protocol.numerical_decision(rows, ids)["passed"]
     with pytest.raises(ValueError):
         protocol.numerical_decision(rows[:-1], ids)
+    with pytest.raises(ValueError):
+        protocol.numerical_decision(rows[::-1], ids)
+
+
+def test_semantic_pairs_select_fixed32_from_complete_public212():
+    original = [{"id": case, "prompt_ids": [1, 2], "token_ids": [3], "text": "Full answer.",
+                 "raw_text": "Full answer.", "finish_reason": "stop", "error": None}
+                for case in full_case_ids()]
+    candidate = copy.deepcopy([row for row in original if row["id"] in protocol.COHORT32])
+    pairs = semantic.make_pairs(original, candidate)
+    assert [pair["id"] for pair in pairs] == protocol.round_case_ids(full_case_ids())
+    assert all(pair["identical"] for pair in pairs)
+    for invalid_original, invalid_candidate in ((candidate, candidate), (original, original),
+            (original, candidate[::-1]), (original, candidate[:-1])):
+        with pytest.raises(ValueError):
+            semantic.make_pairs(invalid_original, invalid_candidate)
+    candidate[-1]["id"] = next(case for case in full_case_ids() if case not in protocol.COHORT32)
+    with pytest.raises(ValueError):
+        semantic.make_pairs(original, candidate)
 
 
 def review_fixture():
@@ -157,7 +199,7 @@ def test_registry_requires_explicit_mode_and_separate_semantic_authority():
 def test_new_protocol_is_exposed_without_claiming_realqa():
     from orchestrate.campaign.experiment_protocol import protocol_for
     result = protocol_for({"acceptance": {"gate_module": protocol.GATE_MODULE}})
-    assert result["id"] == "enginetailor.text_agent_pair.v1"
+    assert result["id"] == "enginetailor.text_agent_pair.v2"
     assert result["metric_name"] == protocol.METRIC
 
 
@@ -175,6 +217,71 @@ def test_output_join_rejects_changed_measured_answers():
         gate.join_outputs([{**row, "text": "different"}], [row])
 
 
+def memory_row():
+    return {"runtime_preparation_memory": {"active_bytes": 1800, "cache_bytes": 900, "peak_bytes": 3000},
+            "memory": {"before": {"active_bytes": 1500, "cache_bytes": 500, "peak_bytes": 2000},
+                       "after": {"active_bytes": 1779564672, "cache_bytes": 9371964348, "peak_bytes": 7041889776}}}
+
+
+def memory_snapshot(row, phase):
+    return row["runtime_preparation_memory"] if phase == "preparation" else row["memory"][phase]
+
+
+def test_resource_report_separates_active_peak_from_observed_active_plus_cache():
+    observed = gate.memory_observations(memory_row())
+    assert observed == {"peak_memory_bytes": 7041889776,
+                        "max_observed_active_plus_cache_bytes": 11151529020,
+                        "full_lifetime_reserved_peak_bytes": None}
+
+
+@pytest.mark.parametrize("phase", ["preparation", "before", "after"])
+@pytest.mark.parametrize("field", ["active_bytes", "cache_bytes", "peak_bytes"])
+@pytest.mark.parametrize("value", [None, True, -1, 1.5, float("nan")])
+def test_every_memory_snapshot_requires_nonnegative_integer_counters(phase, field, value):
+    row = memory_row()
+    memory_snapshot(row, phase)[field] = value
+    with pytest.raises(ValueError, match="nonnegative integer"):
+        gate.memory_observations(row)
+
+
+@pytest.mark.parametrize("phase", ["preparation", "before", "after"])
+def test_observed_active_plus_cache_limit_applies_to_each_snapshot(phase):
+    row = memory_row()
+    memory_snapshot(row, phase).update(active_bytes=1, cache_bytes=protocol.LIMIT, peak_bytes=100)
+    with pytest.raises(ValueError, match="observed active\\+cache"):
+        gate.memory_observations(row)
+
+
+@pytest.mark.parametrize("phase", ["preparation", "before", "after"])
+def test_original_active_peak_limit_still_applies(phase):
+    row = memory_row()
+    memory_snapshot(row, phase).update(active_bytes=1, cache_bytes=1, peak_bytes=protocol.LIMIT + 1)
+    with pytest.raises(ValueError, match="active allocator peak"):
+        gate.memory_observations(row)
+
+
+def test_never_adds_active_peak_to_cache_from_a_different_time():
+    row = memory_row()
+    row["runtime_preparation_memory"] = {"active_bytes": protocol.LIMIT - 1, "cache_bytes": 0, "peak_bytes": protocol.LIMIT - 1}
+    row["memory"]["after"] = {"active_bytes": 1, "cache_bytes": protocol.LIMIT - 1, "peak_bytes": 1}
+    observed = gate.memory_observations(row)
+    assert observed["peak_memory_bytes"] == protocol.LIMIT - 1
+    assert observed["max_observed_active_plus_cache_bytes"] == protocol.LIMIT
+    assert observed["full_lifetime_reserved_peak_bytes"] is None
+
+
+def test_pair_decision_preserves_resource_names_and_rejects_missing_or_excessive_observed_total():
+    result = protocol.decide_pairs(arms())
+    assert result["peak_memory_bytes"] == 2000
+    assert result["max_observed_active_plus_cache_bytes"] == 2500
+    assert result["full_lifetime_reserved_peak_bytes"] is None
+    for value in (None, True, -1, protocol.LIMIT + 1):
+        data = arms()
+        data[0]["rows"][0]["max_observed_active_plus_cache_bytes"] = value
+        with pytest.raises(ValueError):
+            protocol.decide_pairs(data)
+
+
 def test_failed_or_incomplete_confirmation_forbids_favorable_redraw(tmp_path):
     previous = tmp_path / "confirm-1"
     previous.mkdir()
@@ -187,7 +294,8 @@ def test_failed_or_incomplete_confirmation_forbids_favorable_redraw(tmp_path):
     assert gate.confirmations(tmp_path) == [previous]
 
 
-def text_task(tmp_path, *, strategy=None):
+def text_task(tmp_path, *, strategy=None, original_ids=None, numerical_ids=None,
+              original_selection="public", completed=True):
     from test_task_contract import V2_TASK
     task = V2_TASK.replace("source_change_paths: \"enginetailor/ops/attention.py,tests/test_attention.py\"",
                           "source_change_paths: enginetailor/models/mlx/m4/engine.py")
@@ -197,16 +305,28 @@ def text_task(tmp_path, *, strategy=None):
     task = task.replace('gate_command: "python -m enginetailor.models.qwen3.gate 128"',
                         'gate_command: "python -m ' + protocol.GATE_MODULE + ' --mode=gain"')
     fields = ["lifecycle_policy_version: 1", "target_id: " + protocol.TARGET_ID]
+    materialized_sha = None
     for name in ("manifest", "reference", "numerical"):
         relative = f"campaigns/test/{name}" + (".json" if name == "manifest" else "")
         path = tmp_path / relative
         bound = path if name == "manifest" else path / "receipt.json"
         bound.parent.mkdir(parents=True, exist_ok=True)
-        bound.write_text("{}")
+        if name == "manifest":
+            bound.write_text(json.dumps({"rows": [{"id": case} for case in full_case_ids()]}))
+            materialized_sha = hashlib.sha256(bound.read_bytes()).hexdigest()
+        else:
+            binding = {"case_ids": (original_ids if original_ids is not None else full_case_ids()) if name == "reference"
+                       else (numerical_ids if numerical_ids is not None else protocol.round_case_ids(full_case_ids())),
+                       "role": "behavioral_reference" if name == "reference" else "numerical_reference",
+                       "selection": original_selection if name == "reference" else "pytorch_mps",
+                       "materialized": {"manifest.json": materialized_sha},
+                       "oracle_prefill": strategy or {"strategy": "full_prompt", "chunk_size": None}}
+            manifest = path / "manifest.json"
+            manifest.write_text(json.dumps({"binding": binding}))
+            bound.write_text(json.dumps({"status": "completed" if completed else "incomplete",
+                "artifacts": {"manifest.json": hashlib.sha256(manifest.read_bytes()).hexdigest()}}))
         suffix = "_sha256" if name == "manifest" else "_receipt_sha256"
         fields += [f"text_agent_{name}_path: {relative}", f"text_agent_{name}{suffix}: {hashlib.sha256(bound.read_bytes()).hexdigest()}"]
-        if name == "numerical":
-            (path / "manifest.json").write_text(json.dumps({"binding": {"oracle_prefill": strategy or {"strategy": "full_prompt", "chunk_size": None}}}))
     task = task.replace("precision: bf16", "precision: bf16\n" + "\n".join(fields))
     target = tmp_path / "task.md"
     target.write_text(task)
@@ -219,7 +339,25 @@ def test_task_compiles_separate_frozen_corpora_and_fixed_protocol(tmp_path):
     pins = result["acceptance"]["text_agent"]
     assert pins["protocol_sha256"] == protocol.canonical_hash(protocol.PROTOCOL)
     assert pins["reference"]["path"] != pins["numerical"]["path"]
+    assert pins["round_case_ids"] == protocol.round_case_ids(full_case_ids())
     (tmp_path / pins["reference"]["path"] / "receipt.json").write_text("changed")
+    with pytest.raises(TaskContractError):
+        compile_task_contract(path, strict=True, repo_root=tmp_path)
+
+
+@pytest.mark.parametrize("failure", ["original32", "numeric212", "numeric_order", "fusion_original", "incomplete", "unbound_manifest", "old_target"])
+def test_task_cannot_dispatch_with_an_unapproved_reference_scope(tmp_path, failure):
+    options = {}
+    if failure == "original32": options["original_ids"] = protocol.round_case_ids(full_case_ids())
+    elif failure == "numeric212": options["numerical_ids"] = full_case_ids()
+    elif failure == "numeric_order": options["numerical_ids"] = protocol.round_case_ids(full_case_ids())[::-1]
+    elif failure == "fusion_original": options["original_selection"] = "fusion"
+    elif failure == "incomplete": options["completed"] = False
+    path = text_task(tmp_path, **options)
+    if failure == "unbound_manifest":
+        (tmp_path / "campaigns/test/numerical/manifest.json").write_text("{}")
+    elif failure == "old_target":
+        path.write_text(path.read_text().replace(protocol.TARGET_ID, "qwen3-06b-m4-bf16-text-agent-v1"))
     with pytest.raises(TaskContractError):
         compile_task_contract(path, strict=True, repo_root=tmp_path)
 
@@ -259,8 +397,9 @@ def test_draw_runs_only_fixed_perf8_and_roundtrips_all_twelve_arms(tmp_path, mon
         rows = arms(.999)[len(calls)]["rows"]
         for row in rows:
             row["finish_reason"] = "stop"
-            row["memory"] = {"before": {"peak_bytes": 2000}, "after": {"peak_bytes": 2000}}
-            row["runtime_preparation_memory"] = {"peak_bytes": 3000}
+            row["memory"] = {"before": {"active_bytes": 1500, "cache_bytes": 500, "peak_bytes": 2000},
+                             "after": {"active_bytes": 1200, "cache_bytes": 1300, "peak_bytes": 2000}}
+            row["runtime_preparation_memory"] = {"active_bytes": 1800, "cache_bytes": 900, "peak_bytes": 3000}
             row["timing"]["non_eos_output_tokens"] = row["visible_tokens"]
             row["raw_text"] = row["text"] = "full answer"
             target = output / runner._case_filename(row["id"], "warmup")
