@@ -53,7 +53,7 @@ def round_prompt() -> str:
     helper = Path(__file__).resolve().parents[1] / 'round_progress.py'
     return (
         "Read AGENTS.md, TASK.md, runs/LATEST.md and the prior handoffs before one bounded experiment. "
-        "Query the trusted evaluator's best action and start from its verified best; never treat an unverified HEAD as best. "
+        "Run the trusted preflight from your own execution permissions before experiments. Query the trusted evaluator's best action and start from its verified best; never treat an unverified HEAD as best. "
         "Keep the frozen correctness reference and original deadline. Reuse failed evidence; do not redraw spent trials. "
         "After each turn record a handoff using python " + str(helper) +
         " record --workspace . --round <unique-id> --outcome experiment|blocked|status "
@@ -64,6 +64,24 @@ def round_prompt() -> str:
         "Save transferable mechanisms with supporting evidence under runs/<round>/recipes; distinguish hypotheses, "
         "local measurements and independent acceptance. Do not modify the judge or invent a passing result.\n"
     )
+
+
+def submission_preflight(workspace: Path) -> dict:
+    """Probe a configured external judge without starting the task clock."""
+    descriptor = workspace / 'trusted-judge.json'
+    if not descriptor.exists():
+        return {'status': 'not_configured'}
+    binding = json.loads(descriptor.read_text())
+    candidate = subprocess.check_output(['git', '-C', str(workspace), 'rev-parse', 'HEAD'], text=True).strip()
+    command = [binding['python'], binding['adapter'], '--config', binding['config'],
+               '--config-sha256', binding['sha256'], 'preflight', '--candidate', candidate,
+               '--round', 'launch-preflight']
+    result = subprocess.run(command, cwd=binding['controller'], check=True,
+                            capture_output=True, text=True, timeout=60)
+    receipt = json.loads(result.stdout)
+    if receipt.get('status') != 'PASS' or receipt.get('model_requests') != 0:
+        raise ValueError('submission preflight did not prove a zero-model PASS')
+    return receipt
 
 
 def prepare(workspace: Path, *, python: str, agent: str, hours: float, flow: str = "goal") -> dict:
@@ -146,6 +164,8 @@ def start(workspace: Path, *, resume: bool = False) -> dict:
                 raise ValueError(f'protected package input changed: {name}')
         if environment(manifest['python']) != manifest['environment']:
             raise ValueError('installed Humanize changed after preparation')
+        preflight = submission_preflight(workspace)
+        write_receipt(directory / 'submission-preflight.json', preflight)
         previous = status(workspace)
         if previous.get('progress', {}).get('status') == 'blocked':
             raise ValueError('progress is blocked; record a changed precondition with new evidence before resuming')
