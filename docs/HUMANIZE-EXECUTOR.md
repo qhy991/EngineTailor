@@ -2,7 +2,9 @@
 
 Issue: #32
 
-The optional executor runs one Humanize Goal flow directly in a prepared workspace.
+The optional executor runs one pinned Humanize flow in a prepared workspace.
+Select `--flow ralph_loop` for the upstream built-in Ralph loop; `--flow goal`
+retains the earlier custom Codex Goal flow.
 It does not start the legacy manager, loop or worker launcher. Existing campaigns
 continue using their existing execution path. Do not run both on one target at once.
 
@@ -21,7 +23,7 @@ uv pip install --python /path/to/hmz-env/bin/python \
   'hmz @ git+https://github.com/humanfia/humanize@e70fdb1242ffc4ed6bf049644456e5b6712287c9'
 python -m orchestrate.campaign.hmz_executor prepare \
   --workspace /path/to/package --python /path/to/hmz-env/bin/python \
-  --agent codex/gpt-6-astra:xhigh --hours 12
+  --agent codex/gpt-6-astra:xhigh --hours 12 --flow ralph_loop
 python -m orchestrate.campaign.hmz_executor start --workspace /path/to/package
 ```
 
@@ -42,15 +44,17 @@ conversation; it does not recover the old conversation. Existing request ledgers
 belong to the evaluation service and must not be reset. Authentication failures
 remain visible in receipts and are not retried indefinitely.
 
-The custom flow requires Codex's Goal capability. Health requires observation of
-a durable Goal record as well as a live host. Scripted SDK tests prove flow wiring
+The custom Goal flow requires Codex's Goal capability and an observed durable
+Goal record. Ralph health requires a live host and observed agent activity; it
+does not require a Codex Goal record. Neither health check proves useful progress
+or correct experimental results. Scripted SDK tests prove flow wiring
 and exact resume only; authenticated lifecycle and target runs remain separate
 validation evidence. The default EngineTailor execution path is unchanged.
 
 ## Recipe retention and publication
 
-This is a custom resumable Goal flow, not the upstream Ralph loop. It retains
-execution state; it does not automatically curate or publish recipes.
+Both flow choices retain execution state. Neither automatically curates or
+publishes recipes.
 
 Every completed round must retain its candidate diff, source hash, evaluation
 receipts and RESULT.md under `runs/<round>/`. When a result explains a transferable
@@ -70,3 +74,12 @@ trusted source and baseline paths, frozen inputs, and a persistent request ledge
 Its inclusion does not publish or qualify a Clef engine. CPU tests use isolated
 fixtures; authenticated smoke proves the agent connection only, not Metal
 correctness, performance or final target qualification.
+
+## Local isolation on Apple Silicon
+
+Run candidates in a dedicated worktree with a pinned Python environment and keep
+the evaluator and immutable baseline outside the candidate allowlist. This is
+process and filesystem organization, not a Docker container or an adversarial
+security sandbox. The local worker can use Metal; a GPU-less Linux container from
+a CUDA workflow cannot provide the same Apple Metal execution path. Do not treat
+source hashes or file allowlists as an operating-system permission boundary.

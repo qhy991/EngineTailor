@@ -77,3 +77,7 @@ tests/ :(exclude)tests/test_hmz_executor.py :(exclude)tests/test_campaign*.py :(
 result.jsonl
 # This file also tests Qwen's legacy graph facade; shared graph tests remain on main.
 tests/test_decode_graph.py
+
+# Optional Clef-specific judge adapters require external target sources.
+orchestrate/hmz_clef_judge.py
+orchestrate/hmz_review.py
