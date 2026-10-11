@@ -63,7 +63,7 @@ orchestrate/spawn_rtx5070_codex.sh
 orchestrate/ablate.sh
 
 # Method documents only; historical boards and platform roadmaps stay on main.
-docs/ :(exclude)docs/HUMANIZE-EXECUTOR.md :(exclude)docs/PHILOSOPHY.md :(exclude)docs/ARCHITECTURE.md :(exclude)docs/SUBSTRATE.md :(exclude)docs/NAMING.md :(exclude)docs/ARCHIVE.md :(exclude)docs/TARGET-LIFECYCLE.md :(exclude)docs/TARGET-DELIVERY.md :(exclude)docs/TASK-CONTRACT.md :(exclude)docs/ECOSYSTEM-INTAKE.md :(exclude)docs/EXPERIMENT.md :(exclude)docs/FORMALIZATION.md :(exclude)docs/METRIC-CONTRACT.md :(exclude)docs/BENCHMARK-METHODOLOGY.md :(exclude)docs/CALIBRATION.md :(exclude)docs/OPTIMIZATION-FLOOR-checklist.md :(exclude)docs/NATIVE-ENGINE-FLOOR-checklist.md :(exclude)docs/QUALITY-EVAL.md :(exclude)docs/library-source-fusion.md :(exclude)docs/schemas/experiment-manifest.schema.json
+docs/ :(exclude)docs/EVIDENCE-DRIVEN-EVOLUTION.md :(exclude)docs/HUMANIZE-EXECUTOR.md :(exclude)docs/PHILOSOPHY.md :(exclude)docs/ARCHITECTURE.md :(exclude)docs/SUBSTRATE.md :(exclude)docs/NAMING.md :(exclude)docs/ARCHIVE.md :(exclude)docs/TARGET-LIFECYCLE.md :(exclude)docs/TARGET-DELIVERY.md :(exclude)docs/TASK-CONTRACT.md :(exclude)docs/ECOSYSTEM-INTAKE.md :(exclude)docs/EXPERIMENT.md :(exclude)docs/FORMALIZATION.md :(exclude)docs/METRIC-CONTRACT.md :(exclude)docs/BENCHMARK-METHODOLOGY.md :(exclude)docs/CALIBRATION.md :(exclude)docs/OPTIMIZATION-FLOOR-checklist.md :(exclude)docs/NATIVE-ENGINE-FLOOR-checklist.md :(exclude)docs/QUALITY-EVAL.md :(exclude)docs/library-source-fusion.md :(exclude)docs/schemas/experiment-manifest.schema.json
 
 # Portable dependencies and evidence capture; no vendor-install prerequisite.
 environments/ :(exclude)environments/requirements-substrate.txt
