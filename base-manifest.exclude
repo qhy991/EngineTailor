@@ -93,7 +93,7 @@ orchestrate/spawn_rtx5070_codex.sh
 orchestrate/ablate.sh
 
 # Method documents only; historical boards and platform roadmaps stay on main.
-docs/ :(exclude)docs/PHILOSOPHY.md :(exclude)docs/ARCHITECTURE.md :(exclude)docs/AGENT-OPTIMIZATION.md :(exclude)docs/SUBSTRATE.md :(exclude)docs/NAMING.md :(exclude)docs/ARCHIVE.md :(exclude)docs/TARGET-LIFECYCLE.md :(exclude)docs/TARGET-DELIVERY.md :(exclude)docs/TASK-CONTRACT.md :(exclude)docs/TASK-INTENTS.md :(exclude)docs/ECOSYSTEM-INTAKE.md :(exclude)docs/EXPERIMENT.md :(exclude)docs/FORMALIZATION.md :(exclude)docs/METRIC-CONTRACT.md :(exclude)docs/BENCHMARK-METHODOLOGY.md :(exclude)docs/CALIBRATION.md :(exclude)docs/OPTIMIZATION-FLOOR-checklist.md :(exclude)docs/NATIVE-ENGINE-FLOOR-checklist.md :(exclude)docs/QUALITY-EVAL.md :(exclude)docs/library-source-fusion.md :(exclude)docs/schemas/experiment-manifest.schema.json
+docs/ :(exclude)docs/HUMANIZE-EXECUTOR.md :(exclude)docs/PHILOSOPHY.md :(exclude)docs/ARCHITECTURE.md :(exclude)docs/AGENT-OPTIMIZATION.md :(exclude)docs/SUBSTRATE.md :(exclude)docs/NAMING.md :(exclude)docs/ARCHIVE.md :(exclude)docs/TARGET-LIFECYCLE.md :(exclude)docs/TARGET-DELIVERY.md :(exclude)docs/TASK-CONTRACT.md :(exclude)docs/TASK-INTENTS.md :(exclude)docs/ECOSYSTEM-INTAKE.md :(exclude)docs/EXPERIMENT.md :(exclude)docs/FORMALIZATION.md :(exclude)docs/METRIC-CONTRACT.md :(exclude)docs/BENCHMARK-METHODOLOGY.md :(exclude)docs/CALIBRATION.md :(exclude)docs/OPTIMIZATION-FLOOR-checklist.md :(exclude)docs/NATIVE-ENGINE-FLOOR-checklist.md :(exclude)docs/QUALITY-EVAL.md :(exclude)docs/library-source-fusion.md :(exclude)docs/schemas/experiment-manifest.schema.json
 
 # Portable dependencies and evidence capture; no vendor-install prerequisite.
 environments/ :(exclude)environments/requirements-substrate.txt
@@ -102,7 +102,7 @@ skills/ :(exclude)skills/enginetailor-profiling/ :(exclude)skills/enginetailor-a
 .github/workflows/
 
 # Test the projected subjects. Other target names may appear as contract data.
-tests/ :(exclude)tests/test_campaign*.py :(exclude)tests/test_acceptance_runner.py :(exclude)tests/test_task_contract.py :(exclude)tests/test_task_intents.py :(exclude)tests/test_gate_source_contract.py :(exclude)tests/test_dispatch_finalization.py :(exclude)tests/test_archive_receipt_retry.py :(exclude)tests/test_direction_coverage.py :(exclude)tests/test_optimization_intake.py :(exclude)tests/test_ecosystem_snapshot.py :(exclude)tests/test_external_evidence.py :(exclude)tests/test_archive_intake.py :(exclude)tests/test_archive_projection.py :(exclude)tests/test_capture_experiment_env.py :(exclude)tests/test_perf_metrics.py :(exclude)tests/test_smoke.py :(exclude)tests/test_checkpoint.py :(exclude)tests/fixtures/checkpoint_pre_refactor.py :(exclude)tests/test_decode_graph.py :(exclude)tests/test_minimal_substrate.py :(exclude)tests/test_naming.py :(exclude)tests/test_quantization*.py
+tests/ :(exclude)tests/test_hmz_executor.py :(exclude)tests/test_campaign*.py :(exclude)tests/test_acceptance_runner.py :(exclude)tests/test_task_contract.py :(exclude)tests/test_task_intents.py :(exclude)tests/test_gate_source_contract.py :(exclude)tests/test_dispatch_finalization.py :(exclude)tests/test_archive_receipt_retry.py :(exclude)tests/test_direction_coverage.py :(exclude)tests/test_optimization_intake.py :(exclude)tests/test_ecosystem_snapshot.py :(exclude)tests/test_external_evidence.py :(exclude)tests/test_archive_intake.py :(exclude)tests/test_archive_projection.py :(exclude)tests/test_capture_experiment_env.py :(exclude)tests/test_perf_metrics.py :(exclude)tests/test_smoke.py :(exclude)tests/test_checkpoint.py :(exclude)tests/fixtures/checkpoint_pre_refactor.py :(exclude)tests/test_decode_graph.py :(exclude)tests/test_minimal_substrate.py :(exclude)tests/test_naming.py :(exclude)tests/test_quantization*.py
 
 result.jsonl
 # This file also tests Qwen's legacy graph facade; shared graph tests remain on main.
@@ -111,3 +111,10 @@ tests/test_decode_graph.py
 # absent-family policy regression is retained in the shared substrate.
 tests/test_campaign_source_gain_policy.py
 tests/test_delivery_minicpm_performance.py
+
+# Optional target-specific Humanize adapters remain outside the generic substrate.
+orchestrate/hmz_clef_judge.py
+orchestrate/hmz_review.py
+orchestrate/hmz_image_judge.py
+orchestrate/hmz_image_review.py
+orchestrate/hmz_image_service.py
