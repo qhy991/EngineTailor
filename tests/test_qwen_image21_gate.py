@@ -268,6 +268,73 @@ class RuntimeHandoffTests(unittest.TestCase):
 
 
 class SourceClosureTests(unittest.TestCase):
+    def torch_namespace_fixture(self, root):
+        site = root / "site-packages"
+        package_path = site / "torch"
+        package_path.mkdir(parents=True)
+        (package_path / "__init__.py").write_text("")
+        package = types.ModuleType("torch")
+        package.__file__ = str(package_path / "__init__.py")
+        modules, entries = {"torch": package}, []
+        for attribute, class_name in (("ops", "_Ops"), ("classes", "_Classes")):
+            filename = f"_{attribute}.py"
+            path = package_path / filename
+            path.write_text(f"class {class_name}(types.ModuleType):\n"
+                            f"    __file__ = {filename!r}\n"
+                            f"    def __init__(self):\n"
+                            f"        super().__init__('torch.{attribute}')\n")
+            owner = types.ModuleType(f"torch._{attribute}")
+            owner.__file__, owner.types = str(path), types
+            exec(compile(path.read_text(), str(path), "exec"), vars(owner))
+            namespace = vars(owner)[class_name]()
+            setattr(owner, attribute, namespace)
+            setattr(package, attribute, namespace)
+            modules[owner.__name__], modules[f"torch.{attribute}"] = owner, namespace
+            entry = collector.importlib.metadata.PackagePath(f"torch/{filename}")
+            digest = collector.base64.urlsafe_b64encode(bytes.fromhex(collector.file_hash(path))).decode().rstrip("=")
+            entry.hash = collector.importlib.metadata.FileHash("sha256=" + digest)
+            entries.append(entry)
+        distribution = types.SimpleNamespace(files=entries, locate_file=lambda relative: site / relative)
+        tracker = collector.CandidateSourceTracker(gate.stock_source())
+        tracker.library_roots = (site.resolve(),)
+        return tracker, modules, distribution
+
+    def test_installed_torch_synthetic_namespaces_bind_their_real_sources(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            tracker, modules, distribution = self.torch_namespace_fixture(Path(temporary))
+            with patch.object(collector.importlib.metadata, "distribution", return_value=distribution), \
+                 patch.dict(sys.modules, modules, clear=True):
+                self.assertEqual(tracker.finish(), {"checkout_root": None, "files": []})
+
+    def test_fake_torch_namespace_and_modified_installed_source_are_rejected(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            tracker, modules, distribution = self.torch_namespace_fixture(Path(temporary))
+            fake = types.ModuleType("torch.ops")
+            fake.__file__ = "_ops.py"
+            with patch.object(collector.importlib.metadata, "distribution", return_value=distribution), \
+                 patch.dict(sys.modules, modules, clear=True):
+                with patch.dict(sys.modules, {"torch.ops": fake}), self.assertRaisesRegex(ValueError, "unrecognized synthetic"):
+                    tracker.capture_modules()
+                source = Path(modules["torch._ops"].__file__)
+                source.write_text(source.read_text() + "\n# modified after installation\n")
+                with self.assertRaisesRegex(ValueError, "differs from RECORD"):
+                    tracker.capture_modules()
+
+    def test_torch_namespace_owner_must_execute_the_installed_file(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            tracker, modules, distribution = self.torch_namespace_fixture(Path(temporary))
+            modules["torch._ops"].__file__ = str(Path(temporary) / "candidate-helper.py")
+            with patch.object(collector.importlib.metadata, "distribution", return_value=distribution), \
+                 patch.dict(sys.modules, modules, clear=True), self.assertRaisesRegex(ValueError, "installed torch source"):
+                tracker.torch_namespace_source("torch.ops", modules["torch.ops"])
+
+    def test_other_missing_sources_are_not_ignored(self):
+        tracker = collector.CandidateSourceTracker(gate.stock_source())
+        fake = types.ModuleType("candidate_helper")
+        fake.__file__ = "/nonexistent-image-gate-helper/_ops.py"
+        with patch.dict(sys.modules, {"candidate_helper": fake}, clear=True), self.assertRaises(FileNotFoundError):
+            tracker.capture_modules()
+
     def test_fresh_process_audit_rejects_an_unregistered_importlib_helper(self):
         script = r"""
 import importlib.util, pathlib, sys, tempfile

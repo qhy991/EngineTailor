@@ -10,6 +10,7 @@ this is deliberately not a tolerance policy for approximate kernels.
 from __future__ import annotations
 
 import argparse
+import base64
 from contextlib import ExitStack, contextmanager
 from datetime import datetime, timezone
 import hashlib
@@ -326,10 +327,46 @@ class CandidateSourceTracker:
             raise ValueError(f"candidate imported source outside its pinned entry: {path}")
 
     def capture_modules(self):
-        for module in tuple(sys.modules.values()):
+        for name, module in tuple(sys.modules.items()):
+            if name in {"torch.ops", "torch.classes"}:
+                self.record(self.torch_namespace_source(name, module))
+                continue
             filename = getattr(module, "__file__", None)
             if filename:
                 self.record(filename)
+
+    def torch_namespace_source(self, name, module):
+        # These two installed ModuleType subclasses intentionally expose a
+        # synthetic relative __file__. Do not exempt other missing sources.
+        owner_name, class_name, filename, attribute = {
+            "torch.ops": ("torch._ops", "_Ops", "_ops.py", "ops"),
+            "torch.classes": ("torch._classes", "_Classes", "_classes.py", "classes"),
+        }[name]
+        owner, package = sys.modules.get(owner_name), sys.modules.get("torch")
+        definition = vars(owner).get(class_name) if owner is not None else None
+        if (definition is None or type(module) is not definition
+                or definition.__module__ != owner_name or definition.__name__ != class_name
+                or vars(module).get("__name__") != name
+                or definition.__dict__.get("__file__") != filename
+                or vars(module).get("__file__", filename) != filename
+                or vars(owner).get(attribute) is not module
+                or package is None or vars(package).get(attribute) is not module):
+            raise ValueError(f"unrecognized synthetic source module: {name}")
+        distribution = importlib.metadata.distribution("torch")
+        relative = f"torch/{filename}"
+        entries = [entry for entry in distribution.files or () if str(entry) == relative]
+        path = Path(distribution.locate_file(relative)).resolve()
+        constructor = definition.__dict__.get("__init__")
+        code = getattr(constructor, "__code__", None)
+        if (len(entries) != 1 or entries[0].hash is None or entries[0].hash.mode != "sha256"
+                or not path.is_file() or not any(path.is_relative_to(root) for root in self.library_roots)
+                or Path(vars(owner).get("__file__", "")).resolve() != path
+                or code is None or Path(code.co_filename).resolve() != path):
+            raise ValueError(f"synthetic module lacks its installed torch source: {name}")
+        digest = base64.urlsafe_b64encode(bytes.fromhex(file_hash(path))).decode().rstrip("=")
+        if digest != entries[0].hash.value:
+            raise ValueError(f"installed torch source differs from RECORD: {name}")
+        return str(path)
 
     def audit(self, event, args):
         if not self.active:
