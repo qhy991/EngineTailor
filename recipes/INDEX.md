@@ -128,3 +128,9 @@ delivery. No source was integrated; graph-node reduction did not establish gain.
 - 2026-10-11 Qwen Image M4 exploratory transfer: [projection-weight-fusion](projection-weight-fusion.md) records two exact-RGB single-image observations with no speed lead. Stability and full qualification remain unknown; this does not change its CONDITIONAL verdict. [Bound round evidence](../campaigns/qwen-image21-m4-12h-20261011-s01/hmz-evaluations/exp01-screen/ROOT-RESULT.md).
 
 - 2026-10-11 Qwen Image modulation-before-broadcast: [exp02](../campaigns/qwen-image21-m4-12h-20261011-s01/hmz-evaluations/exp02-screen/ROOT-RESULT.md) exact-RGB single observations showed no lead; no causal attribution, so no new recipe or transferred WIN claim.
+
+- 2026-10-11 projection-weight-fusion follow-up: leading-axis batching likewise showed no single-observation lead, exact RGB on both sizes. [Exp03/replan](../campaigns/qwen-image21-m4-12h-20261011-s01/hmz-evaluations/exp03-screen/ROOT-RESULT.md); stability unknown, no impossibility claim.
+
+- 2026-10-11 decoded-weight image projection: [exp04](../campaigns/qwen-image21-m4-12h-20261011-s01/hmz-evaluations/exp04-screen/ROOT-RESULT.md) supplies a possible wide-only lead plus small-memory cost. One unpaired observation per size is not an accepted transfer or new WIN recipe.
+
+- 2026-10-11 shape-specific decoded residency: [exp05](../campaigns/qwen-image21-m4-12h-20261011-s01/hmz-evaluations/exp05-screen/ROOT-RESULT.md) removes small-image allocation and selects an experimental source for final. No new accepted recipe; stable speed gain remains unknown.

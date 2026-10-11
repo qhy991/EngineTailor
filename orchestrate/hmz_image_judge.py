@@ -83,7 +83,7 @@ def load_config(path: Path, expected: str):
         raise ValueError("configuration must belong to the fixed trusted campaign")
     config = json.loads(g.checked_file(ROOT, relative, expected).read_text())
     if (config.get("schema_version") != 1 or config.get("kind") != "hmz.qwen-image21.dual-v1"
-            or config.get("mutable_paths") != [g.ENTRY] or config.get("max_attempts") != 6
+            or config.get("mutable_paths") != [g.ENTRY]
             or config.get("reserved_final_attempts") != 1 or not COMMIT.fullmatch(config.get("seed_commit", ""))):
         raise ValueError("configuration differs from the fixed image scope or attempt budget")
     if config.get("measurement_policy") not in (None, SCOPED_POLICY):
@@ -118,7 +118,53 @@ def load_config(path: Path, expected: str):
             or not all(any(token in item for item in command) for token in ("{evidence}", "{worktree}", "{deadline}"))
             or str(ROOT / "orchestrate/hmz_image_review.py") not in command):
         raise ValueError("fixed independent image review command is required")
+    validate_budget_amendment(config)
     return {**config, "_path": str(path.absolute()), "_sha256": expected, "_python": str(interpreter)}
+
+
+def validate_budget_amendment(config):
+    """A pinned owner amendment can raise the cap without erasing prior requests."""
+    limit = config.get("max_attempts")
+    amendment = config.get("budget_amendment")
+    if amendment is None:
+        if type(limit) is not int or limit != 6:
+            raise ValueError("attempt budget increase requires a pinned owner amendment")
+        return set()
+    review = g.read_pin(ROOT, amendment)
+    if (not scoped(config) or review.get("kind") != "qwen-image21.attempt-budget-amendment"
+            or review.get("status") != "approved" or not review.get("user_instruction")
+            or not review.get("reviewer") or type(limit) is not int or not 6 < limit <= 64
+            or review.get("max_attempts") != limit or review.get("reserved_final_attempts") != 1):
+        raise ValueError("invalid owner attempt budget amendment")
+    previous = g.read_pin(ROOT, review["previous_config"])
+    preserved = ("repository", "seed_commit", "mutable_paths", "evidence_root", "clock",
+                 "protocol", "runtime_inventory", "measurement_policy", "reserved_final_attempts")
+    if (any(previous.get(key) != config.get(key) for key in preserved)
+            or previous.get("max_attempts") != review.get("previous_max_attempts")
+            or not previous["max_attempts"] < limit):
+        raise ValueError("budget amendment changed fixed campaign scope or reset the budget")
+    snapshot_pin = review["ledger_snapshot"]
+    snapshot = g.checked_file(ROOT, snapshot_pin["path"], snapshot_pin["sha256"]).read_bytes()
+    live = Path(config["evidence_root"]) / "requests.jsonl"
+    if not live.read_bytes().startswith(snapshot):
+        raise ValueError("request history differs from the amended ledger prefix")
+    events = [json.loads(line) for line in snapshot.splitlines()]
+    starts = [row for row in events if row["event"] == "reserved"]
+    terminal = {row["request_id"] for row in events if row["event"] == "terminal"}
+    finals = {row["request_id"] for row in starts if row["action"] == "final"}
+    if (len(starts) != review.get("attempts_used") or len(starts) > previous["max_attempts"]
+            or any(row["request_id"] not in terminal for row in starts)
+            or finals != set(review.get("reopened_final_request_ids", []))):
+        raise ValueError("budget amendment requires completed, fully retained request history")
+    return finals
+
+
+def budget_state(config, events):
+    reopened = validate_budget_amendment(config)
+    starts = [event for event in events if event["event"] == "reserved"]
+    final_started = any(event["action"] == "final" and event["request_id"] not in reopened
+                        for event in starts)
+    return len(starts), config["max_attempts"], final_started
 
 
 def deadline(action):
@@ -184,12 +230,11 @@ def reserve(config, action, candidate, round_id):
     request_id = uuid.uuid4().hex
     with ledger_lock(config) as ledger:
         events = read_events(ledger)
-        starts = [event for event in events if event["event"] == "reserved"]
-        final_started = any(event["action"] == "final" for event in starts)
-        if (len(starts) >= 6 or final_started or action != "final" and len(starts) >= 5):
+        used, limit, final_started = budget_state(config, events)
+        if (used >= limit or final_started or action != "final" and used >= limit - config["reserved_final_attempts"]):
             append_event(ledger, {"event": "refused", "action": action, "candidate": candidate,
                                  "round": round_id, "reason": "attempt budget/final reservation", "counted": False})
-            raise ValueError("six-attempt budget exhausted or final reservation reached")
+            raise ValueError("attempt budget exhausted or final reservation reached")
         append_event(ledger, {"event": "reserved", "request_id": request_id, "action": action,
             "candidate": candidate, "round": round_id, "config_sha256": config["_sha256"], "controller_pid": os.getpid()})
     return request_id
@@ -456,9 +501,11 @@ def preflight(config):
         events = read_events(ledger)
     starts = [row for row in events if row["event"] == "reserved"]
     terminal = {row["request_id"] for row in events if row["event"] == "terminal"}
-    return {"status": ("final_only" if now >= deadline("screen") else "ready") if readiness else "pending", "model_requests": 0,
+    used, limit, final_started = budget_state(config, events)
+    state = "closed" if final_started or used >= limit else ("final_only" if now >= deadline("screen") or used >= limit - config["reserved_final_attempts"] else "ready")
+    return {"status": state if readiness else "pending", "model_requests": 0,
             "reason": "READY approved for bounded screening" if readiness else "trusted originals/oracle READY missing",
-            "attempts_used": len(starts), "attempts_limit": 6, "final_reserved": 1,
+            "attempts_used": used, "attempts_limit": limit, "final_reserved": config["reserved_final_attempts"],
             "outstanding_requests": [row["request_id"] for row in starts if row["request_id"] not in terminal],
             "source_search_cutoff_utc": CLOCK["source_search_cutoff_utc"], "hard_end_utc": CLOCK["hard_end_utc"]}
 

@@ -114,3 +114,11 @@ recoverable GPU time; packing cost and split-consumer layout remain unisolated
 hypotheses. Revisit only with changed implementation or relevant cost evidence,
 not a same-candidate reroll. See the bound plan, receipts, images, diff and review
 in `campaigns/qwen-image21-m4-12h-20261011-s01/hmz-evaluations/exp01-screen/`.
+
+The 2026-10-11 follow-up `3d93b3ab` used native leading-axis batching with
+contiguous sibling output planes. Its single-image walls were 210.104 s and
+482.691 s, again with exact RGB and no observed lead. This weakens the strided
+split hypothesis but does not isolate packing, dispatch, compiler or drift.
+Keep the CONDITIONAL verdict and unknown stability. The third-STOP replan
+switches mechanisms instead of rerolling either layout. Evidence: the same
+campaign `hmz-evaluations/exp03-screen/ROOT-RESULT.md`.

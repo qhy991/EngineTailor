@@ -296,6 +296,82 @@ class ImageJudgeTests(unittest.TestCase):
         self.assertEqual(result["completed_model_images"], 25)
         self.assertFalse(result["source_integrated"])
 
+    def amend_budget(self, limit=64):
+        previous = self.root / j.CAMPAIGN / "previous-config.json"
+        previous.write_bytes(self.config_path.read_bytes())
+        with j.ledger_lock(self.config) as ledger:
+            snapshot = self.root / j.CAMPAIGN / "ledger-before.jsonl"
+            snapshot.write_bytes(ledger.read_bytes())
+            events = j.read_events(ledger)
+        starts = [row for row in events if row["event"] == "reserved"]
+        review = {"kind": "qwen-image21.attempt-budget-amendment", "status": "approved",
+                  "reviewer": "CPU reviewer", "user_instruction": "Increase screening quota",
+                  "previous_config": j.g.pin_file(self.root, previous), "previous_max_attempts": 6,
+                  "max_attempts": limit, "reserved_final_attempts": 1, "attempts_used": len(starts),
+                  "ledger_snapshot": j.g.pin_file(self.root, snapshot),
+                  "reopened_final_request_ids": [row["request_id"] for row in starts if row["action"] == "final"]}
+        approval = self.root / j.CAMPAIGN / "budget-approval.json"
+        j.g.write_json(approval, review)
+        self.raw.update(max_attempts=limit, measurement_policy=j.SCOPED_POLICY,
+                        budget_amendment=j.g.pin_file(self.root, approval))
+        return self.write_config()
+
+    def completed_six(self):
+        self.raw["measurement_policy"] = j.SCOPED_POLICY
+        self.config = self.write_config()
+        for number in range(6):
+            request = j.reserve(self.config, "final" if number == 5 else "screen", self.candidate, f"r{number}")
+            with j.ledger_lock(self.config) as ledger:
+                j.append_event(ledger, {"event": "terminal", "request_id": request, "status": "failed"})
+
+    def test_amendment_preserves_failed_counts_and_reopens_only_historical_final(self):
+        self.completed_six()
+        before = (Path(self.config["evidence_root"]) / "requests.jsonl").read_bytes()
+        amended = self.amend_budget()
+        j.reserve(amended, "screen", "3" * 40, "seventh")
+        self.assertEqual(j.budget_state(amended, self.events()), (7, 64, False))
+        self.assertTrue((Path(amended["evidence_root"]) / "requests.jsonl").read_bytes().startswith(before))
+        with self.assertRaisesRegex(ValueError, "final reservation"):
+            j.reserve(self.config, "screen", self.candidate, "old-contract-still-closed")
+        j.reserve(amended, "final", "3" * 40, "new-final")
+        with self.assertRaisesRegex(ValueError, "final reservation"):
+            j.reserve(amended, "screen", "4" * 40, "after-new-final")
+
+    def test_amended_cap_reserves_final_and_never_resets_original_clock(self):
+        self.completed_six()
+        amended = self.amend_budget(8)
+        j.reserve(amended, "screen", self.candidate, "seventh")
+        with self.assertRaisesRegex(ValueError, "final reservation"):
+            j.reserve(amended, "screen", self.candidate, "eighth-screen")
+        j.reserve(amended, "final", "3" * 40, "eighth-final")
+        self.assertEqual(j.budget_state(amended, self.events()), (8, 8, True))
+        with self.assertRaises(TimeoutError):
+            j.check_time("screen", j.epoch(j.CLOCK["source_search_cutoff_utc"]))
+
+    def test_budget_change_requires_approval_and_complete_unchanged_history(self):
+        self.raw["max_attempts"] = 64
+        with self.assertRaisesRegex(ValueError, "pinned owner amendment"):
+            self.write_config()
+        self.raw["max_attempts"] = 6
+        self.raw["measurement_policy"] = j.SCOPED_POLICY
+        self.config = self.write_config()
+        j.reserve(self.config, "screen", self.candidate, "in-flight")
+        with self.assertRaisesRegex(ValueError, "completed, fully retained"):
+            self.amend_budget()
+
+    def test_amendment_rejects_history_rewrite_or_clock_change(self):
+        self.completed_six()
+        amended = self.amend_budget()
+        ledger = Path(amended["evidence_root"]) / "requests.jsonl"
+        original = ledger.read_bytes()
+        ledger.write_bytes(original.replace(b'"failed"', b'"eligible"', 1))
+        with self.assertRaisesRegex(ValueError, "ledger prefix"):
+            j.reserve(amended, "screen", self.candidate, "rewritten-history")
+        ledger.write_bytes(original)
+        self.raw["clock"] = {"path": "other-clock.json", "sha256": "0" * 64}
+        with self.assertRaisesRegex(ValueError, "fixed campaign scope"):
+            j.validate_budget_amendment(self.raw)
+
 
 if __name__ == "__main__":
     unittest.main()
