@@ -36,6 +36,59 @@ COMMIT = re.compile(r"[0-9a-f]{40}\Z")
 SCOPED_POLICY = "affected-cases-v1"
 SCREEN_CASES = {f"{scene}-{size}": size for scene in ("composition-en", "poster-zh")
                 for size in ("512x512", "1024x576")}
+FLAME_KIND = "hmz.qwen-image21.flame-v1"
+LAUNCH_FIELDS = ("campaign", "repository", "seed_commit", "mutable_paths", "evidence_root",
+                "clock", "protocol", "runtime_inventory", "measurement_policy", "max_attempts",
+                "reserved_final_attempts", "task_branch", "ready_path", "completion_marker")
+
+
+def flame(config):
+    return config.get("schema_version") == 2 and config.get("kind") == FLAME_KIND
+
+
+def campaign_path(value, campaign):
+    """Require a canonical, nonsymlink control path beneath its campaign."""
+    if not isinstance(value, str):
+        raise ValueError("campaign path must be a string")
+    path = Path(value)
+    if (path.is_absolute() or ".." in path.parts or str(path) != value
+            or not path.is_relative_to(campaign) or path == Path(campaign)
+            or (ROOT / path).resolve() != ROOT / path):
+        raise ValueError("control path escaped the approved campaign")
+    return path
+
+
+def validate_launch_approval(config):
+    campaign = config.get("campaign", "")
+    if (not isinstance(campaign, str) or not re.fullmatch(r"campaigns/[a-zA-Z0-9][a-zA-Z0-9._-]*", campaign)
+            or campaign == CAMPAIGN):
+        raise ValueError("flame launch requires a distinct campaign")
+    if (config.get("measurement_policy") != SCOPED_POLICY or type(config.get("max_attempts")) is not int
+            or config["max_attempts"] != 64 or config.get("reserved_final_attempts") != 1
+            or type(config.get("reserved_final_attempts")) is not int
+            or config.get("budget_amendment") is not None or config.get("continuation_amendment") is not None
+            or not re.fullmatch(r"task/[a-zA-Z0-9][a-zA-Z0-9_-]*", config.get("task_branch", ""))):
+        raise ValueError("flame launch requires its scoped 64-attempt budget and isolated task branch")
+    approval_pin = config.get("launch_approval", {})
+    approval_path = campaign_path(approval_pin.get("path"), campaign)
+    marker = campaign_path(config.get("completion_marker"), campaign)
+    if approval_path.parent != Path(campaign) / "hmz" or marker.parent != Path(campaign) / "hmz":
+        raise ValueError("launch approval and completion marker must belong to campaign/hmz")
+    review = g.read_pin(ROOT, approval_pin)
+    if (review.get("schema_version") != 1 or review.get("kind") != "qwen-image21.flame-launch-approval"
+            or review.get("status") != "approved"
+            or not isinstance(review.get("reviewer"), str) or not review["reviewer"].strip()
+            or not isinstance(review.get("user_instruction"), str) or not review["user_instruction"].strip()
+            or any(key not in config or review.get(key) != config[key] for key in LAUNCH_FIELDS)):
+        raise ValueError("launch approval does not bind the exact campaign, clock, scope and budget")
+
+
+def campaign_clock(config=None):
+    return g.read_pin(ROOT, config["clock"]) if config and flame(config) else CLOCK
+
+
+def stop_requested(config):
+    return flame(config) and (Path(config["_path"]).parent / "STOP.json").exists()
 
 
 def scoped(config):
@@ -79,30 +132,42 @@ def epoch(value):
 def load_config(path: Path, expected: str):
     path = Path(path)
     relative = str(path.absolute().relative_to(ROOT))
-    if not relative.startswith(CAMPAIGN + "/"):
-        raise ValueError("configuration must belong to the fixed trusted campaign")
     config = json.loads(g.checked_file(ROOT, relative, expected).read_text())
-    if (config.get("schema_version") != 1 or config.get("kind") != "hmz.qwen-image21.dual-v1"
+    is_flame = flame(config)
+    campaign = config.get("campaign") if is_flame else CAMPAIGN
+    if is_flame:
+        validate_launch_approval(config)
+        if campaign_path(relative, campaign).parent != Path(campaign) / "hmz":
+            raise ValueError("flame configuration must belong to campaign/hmz")
+    elif not relative.startswith(CAMPAIGN + "/"):
+        raise ValueError("configuration must belong to the fixed trusted campaign")
+    if ((not is_flame and (config.get("schema_version") != 1 or config.get("kind") != "hmz.qwen-image21.dual-v1"))
             or config.get("mutable_paths") != [g.ENTRY]
             or config.get("reserved_final_attempts") != 1 or not COMMIT.fullmatch(config.get("seed_commit", ""))):
         raise ValueError("configuration differs from the fixed image scope or attempt budget")
     if config.get("measurement_policy") not in (None, SCOPED_POLICY):
         raise ValueError("unknown measurement policy")
     sources = config.get("trusted_sources", {})
-    if not REQUIRED_SOURCES <= sources.keys():
+    required = REQUIRED_SOURCES | ({"orchestrate/hmz_image_service.py"} if is_flame else set())
+    if not required <= sources.keys():
         raise ValueError("configuration lacks required trusted source pins")
     for source, digest in sources.items():
         g.checked_file(ROOT, source, digest)
     repository = Path(config["repository"])
     if not repository.is_absolute() or repository != repository.resolve() or not repository.is_dir():
         raise ValueError("candidate repository must have a canonical absolute path")
-    evidence = ROOT / CAMPAIGN / "hmz-evaluations"
+    evidence = ROOT / campaign / "hmz-evaluations"
     if config["evidence_root"] != str(evidence) or evidence.resolve() != evidence:
         raise ValueError("all requests must use the shared campaign evidence ledger")
-    if config["clock"]["path"] != CAMPAIGN + "/CLOCK.json":
+    if config["clock"]["path"] != campaign + "/CLOCK.json":
         raise ValueError("clock cannot be replaced by an optimization package clock")
     clock = g.read_pin(ROOT, config["clock"])
-    if any(clock.get(field) != value for field, value in CLOCK.items()):
+    if is_flame:
+        if (clock.get("budget_hours") != 12
+                or epoch(clock["hard_end_utc"]) - epoch(clock["start_utc"]) != 12 * 3600
+                or epoch(clock["source_search_cutoff_utc"]) - epoch(clock["start_utc"]) != 11.5 * 3600):
+            raise ValueError("flame clock requires twelve hours with thirty minutes reserved for final")
+    elif any(clock.get(field) != value for field, value in CLOCK.items()):
         raise ValueError("original twelve-hour clock changed")
     g.validate_protocol(g.read_pin(ROOT, config["protocol"]))
     inventory = g.read_pin(ROOT, config["runtime_inventory"])
@@ -110,16 +175,24 @@ def load_config(path: Path, expected: str):
     if not interpreter.is_absolute() or interpreter.parent.name != "bin":
         raise ValueError("fixed image environment interpreter is required")
     ready = Path(config["ready_path"])
-    if ready.is_absolute() or ".." in ready.parts or not str(ready).startswith(CAMPAIGN + "/"):
+    if ready.is_absolute() or ".." in ready.parts or not str(ready).startswith(campaign + "/"):
         raise ValueError("READY must be a fixed control-campaign path")
+    if is_flame:
+        campaign_path(config["ready_path"], campaign)
+        marker = config["completion_marker"]
+        protected = {relative, config["ready_path"], config["launch_approval"]["path"], campaign + "/hmz/STOP.json"}
+        protected.update(config[name]["path"] for name in ("clock", "protocol", "runtime_inventory"))
+        if marker in protected or (ROOT / marker).is_dir():
+            raise ValueError("completion marker overlaps a protected control path")
     command = config.get("review_command")
     if (not isinstance(command, list) or not command or any(not isinstance(item, str) for item in command)
             or not Path(command[0]).is_absolute()
             or not all(any(token in item for item in command) for token in ("{evidence}", "{worktree}", "{deadline}"))
             or str(ROOT / "orchestrate/hmz_image_review.py") not in command):
         raise ValueError("fixed independent image review command is required")
-    validate_budget_amendment(config)
-    validate_continuation(config)
+    if not is_flame:
+        validate_budget_amendment(config)
+        validate_continuation(config)
     return {**config, "_path": str(path.absolute()), "_sha256": expected, "_python": str(interpreter)}
 
 
@@ -196,26 +269,32 @@ def validate_continuation(config):
 
 
 def budget_state(config, events):
-    reopened = validate_budget_amendment(config)
-    continuation = validate_continuation(config)
+    reopened = set() if flame(config) else validate_budget_amendment(config)
+    continuation = None if flame(config) else validate_continuation(config)
     if continuation:
         reopened |= set(continuation["reopened_final_request_ids"])
     starts = [event for event in events if event["event"] == "reserved"]
+    if flame(config) and any(event.get("config_sha256") != config["_sha256"] for event in starts):
+        raise ValueError("flame ledger contains requests from another configuration")
     final_started = any(event["action"] == "final" and event["request_id"] not in reopened
                         for event in starts)
     return len(starts), config["max_attempts"], final_started
 
 
 def deadline(action, config=None):
-    continuation = validate_continuation(config) if config else None
+    continuation = validate_continuation(config) if config and not flame(config) else None
     if continuation and action != "final":
         return epoch(continuation["source_search_cutoff_utc"])
-    return epoch(CLOCK["hard_end_utc" if action == "final" else "source_search_cutoff_utc"])
+    return epoch(campaign_clock(config)["hard_end_utc" if action == "final" else "source_search_cutoff_utc"])
 
 
 def check_time(action, now=None, *, config=None):
     now = time.time() if now is None else now
-    if now < epoch(CLOCK["start_utc"]) or now >= deadline(action, config):
+    if config and stop_requested(config):
+        raise InterruptedError("campaign STOP requested")
+    if config and flame(config) and action == "final" and now < deadline("screen", config):
+        raise TimeoutError("final is reserved for the last thirty minutes of the approved campaign")
+    if now < epoch(campaign_clock(config)["start_utc"]) or now >= deadline(action, config):
         raise TimeoutError("fixed campaign window does not permit this action")
 
 
@@ -228,6 +307,8 @@ def compile_ready(config, action):
     if (ready.get("kind") != "qwen-image21.hmz-ready" or ready.get("status") != "approved"
             or not str(ready.get("reviewer", "")).strip() or ready.get("config_sha256") != config["_sha256"]):
         raise ValueError("READY has not been independently approved for this configuration")
+    if flame(config):
+        campaign_path(ready["binding"]["path"], config["campaign"])
     original = g.read_pin(ROOT, ready["binding"])
     for name in ("protocol", "runtime_inventory"):
         if original[name] != config[name]:
@@ -300,8 +381,10 @@ def claim_source(config, request_id, action, identity, readiness, candidate, cas
     with ledger_lock(config) as ledger:
         events = read_events(ledger)
         claims = [event for event in events if event["event"] == "source_claimed"]
+        def case_scope(items):
+            return {SCREEN_CASES[item] for item in items} if flame(config) else set(items)
         if any(event["action"] == action and event["source_identity"] == identity
-               and (not scoped(config) or set(event.get("cases") or SCREEN_CASES) & set(cases or []))
+               and (not scoped(config) or case_scope(event.get("cases") or SCREEN_CASES) & case_scope(cases or []))
                for event in claims):
             raise ValueError("same source cannot be blindly retried under another round")
         if any(event["authority"] != authority for event in claims):
@@ -312,6 +395,12 @@ def claim_source(config, request_id, action, identity, readiness, candidate, cas
         if action == "final" and not any(event.get("status") == final_status and event.get("candidate") == candidate
                                          for event in events if event["event"] == "terminal"):
             raise ValueError("final requires this exact independently eligible or scoped-screened commit")
+        if flame(config) and action == "final":
+            screened = {case for event in events if event["event"] == "terminal"
+                        and event.get("action") == "screen" and event.get("status") == "archive_only"
+                        and event.get("candidate") == candidate for case in event.get("cases", [])}
+            if not cases or not set(cases) <= screened:
+                raise ValueError("final requires successful screens of the same exact candidate and cases")
         append_event(ledger, {"event": "source_claimed", "request_id": request_id, "action": action,
             "source_identity": identity, "authority": authority, "calibration": calibration,
             "ready_sha256": readiness["ready_sha256"], "cases": cases})
@@ -323,7 +412,7 @@ def freeze(config, candidate, directory, binding, round_id):
                    env=clean_environment(), check=True, capture_output=True)
     contract = {"task_contract_version": 2, "source": f"tasks/{round_id}.md",
                 "acceptance": {"qwen_image21": binding}, "candidate_commit": candidate,
-                "native_adapter": "hmz.qwen-image21.dual-v1", "integration_policy": "archive_only"}
+                "native_adapter": config["kind"], "integration_policy": "archive_only"}
     g.write_json(checkout / ".task-contract.json", contract)
     (checkout / ".task-base").write_text(config["seed_commit"] + "\n")
     return checkout
@@ -531,25 +620,35 @@ def request_action(config, action, candidate, round_id, *, cases=None, rationale
             report(directory, result)
         with ledger_lock(config) as ledger:
             append_event(ledger, {"event": "terminal", **result})
+        if flame(config) and action == "final":
+            g.write_json(ROOT / config["completion_marker"], {
+                "kind": "qwen-image21.flame-completion", "campaign": config["campaign"],
+                "config_sha256": config["_sha256"], "request_id": request_id,
+                "status": result["status"], "candidate": candidate, "finished_utc": result["finished_utc"]})
     return result
 
 
 def preflight(config):
     now = time.time()
-    if now >= epoch(CLOCK["hard_end_utc"]):
+    if stop_requested(config):
+        return {"status": "closed", "reason": "campaign STOP requested", "model_requests": 0}
+    if now >= deadline("final", config):
         return {"status": "closed", "reason": "original hard deadline reached", "model_requests": 0}
-    readiness = compile_ready(config, "screen")
     with ledger_lock(config) as ledger:
         events = read_events(ledger)
     starts = [row for row in events if row["event"] == "reserved"]
     terminal = {row["request_id"] for row in events if row["event"] == "terminal"}
     used, limit, final_started = budget_state(config, events)
     state = "closed" if final_started or used >= limit else ("final_only" if now >= deadline("screen", config) or used >= limit - config["reserved_final_attempts"] else "ready")
+    if flame(config) and state == "closed":
+        return {"status": "closed", "reason": "attempt ledger closed", "model_requests": 0,
+                "attempts_used": used, "attempts_limit": limit}
+    readiness = compile_ready(config, "screen")
     return {"status": state if readiness else "pending", "model_requests": 0,
             "reason": "READY approved for bounded screening" if readiness else "trusted originals/oracle READY missing",
             "attempts_used": used, "attempts_limit": limit, "final_reserved": config["reserved_final_attempts"],
             "outstanding_requests": [row["request_id"] for row in starts if row["request_id"] not in terminal],
-            "source_search_cutoff_utc": datetime.fromtimestamp(deadline("screen", config), timezone.utc).isoformat(), "hard_end_utc": CLOCK["hard_end_utc"]}
+            "source_search_cutoff_utc": datetime.fromtimestamp(deadline("screen", config), timezone.utc).isoformat(), "hard_end_utc": campaign_clock(config)["hard_end_utc"]}
 
 
 def main(argv=None):

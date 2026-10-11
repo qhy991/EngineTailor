@@ -432,5 +432,190 @@ class ImageJudgeTests(unittest.TestCase):
             j.validate_continuation(config)
 
 
+class FlameJudgeTests(unittest.TestCase):
+    write_config = ImageJudgeTests.write_config
+    events = ImageJudgeTests.events
+
+    def setUp(self):
+        ImageJudgeTests.setUp(self)
+        self.campaign = "campaigns/new-flame-cpu-test"
+        campaign = self.root / self.campaign
+        (campaign / "hmz").mkdir(parents=True)
+        self.clock = {"start_utc": "2026-10-11T10:40:32Z", "source_search_cutoff_utc": "2026-10-11T22:10:32Z",
+                      "hard_end_utc": "2026-10-11T22:40:32Z", "budget_hours": 12}
+        j.g.write_json(campaign / "CLOCK.json", self.clock)
+        service = self.root / "orchestrate/hmz_image_service.py"
+        service.write_text("# trusted CPU service\n")
+        self.raw["trusted_sources"]["orchestrate/hmz_image_service.py"] = j.g.file_hash(service)
+        self.raw.update(schema_version=2, kind=j.FLAME_KIND, campaign=self.campaign,
+                        task_branch="task/new-flame", max_attempts=64, measurement_policy=j.SCOPED_POLICY,
+                        evidence_root=str(campaign / "hmz-evaluations"),
+                        clock=j.g.pin_file(self.root, campaign / "CLOCK.json"),
+                        ready_path=self.campaign + "/hmz/READY.json",
+                        completion_marker=self.campaign + "/hmz/COMPLETED.json")
+        self.config_path = campaign / "hmz/config.json"
+        self.approval_path = campaign / "hmz/LAUNCH.json"
+        self.approve()
+
+    def approve(self):
+        review = {"schema_version": 1, "kind": "qwen-image21.flame-launch-approval", "status": "approved",
+                  "reviewer": "CPU fixture", "user_instruction": "Start new fixed twelve-hour campaign",
+                  **{key: self.raw[key] for key in j.LAUNCH_FIELDS}}
+        j.g.write_json(self.approval_path, review)
+        self.raw["launch_approval"] = j.g.pin_file(self.root, self.approval_path)
+        self.config = self.write_config()
+        return self.config
+
+    def readiness(self):
+        binding = {name: {"path": f"campaigns/cpu/{name}.json", "sha256": "a" * 64}
+                   for name in j.g.PIN_NAMES}
+        binding.update(protocol=self.config["protocol"], runtime_inventory=self.config["runtime_inventory"], calibration=None)
+        pin_path = self.root / self.campaign / "hmz/BINDING.json"
+        j.g.write_json(pin_path, binding)
+        ready = {"kind": "qwen-image21.hmz-ready", "status": "approved", "reviewer": "CPU reviewer",
+                 "config_sha256": self.config["_sha256"], "binding": j.g.pin_file(self.root, pin_path)}
+        path = self.root / self.config["ready_path"]
+        j.g.write_json(path, ready)
+        return {"binding": binding, "ready": ready, "ready_raw": path.read_text(),
+                "ready_sha256": j.g.file_hash(path), "binding_pin": ready["binding"]}
+
+    def test_launch_approval_binds_every_scope_field(self):
+        original = copy.deepcopy(self.raw)
+        for key in j.LAUNCH_FIELDS:
+            with self.subTest(field=key):
+                self.raw = copy.deepcopy(original)
+                self.raw[key] = "changed" if isinstance(self.raw[key], str) else None
+                with self.assertRaises((ValueError, TypeError)):
+                    self.write_config()
+        self.raw = original
+        self.raw.pop("launch_approval")
+        with self.assertRaises(ValueError):
+            self.write_config()
+
+    def test_new_clock_never_uses_or_resets_old_clock(self):
+        self.assertEqual(j.deadline("screen", self.config), j.epoch(self.clock["source_search_cutoff_utc"]))
+        j.check_time("screen", j.epoch(self.clock["start_utc"]), config=self.config)
+        with self.assertRaises(TimeoutError):
+            j.check_time("screen", j.epoch(self.clock["source_search_cutoff_utc"]), config=self.config)
+        j.check_time("final", j.epoch(self.clock["source_search_cutoff_utc"]), config=self.config)
+        with self.assertRaises(TimeoutError):
+            j.check_time("final", j.epoch(self.clock["hard_end_utc"]), config=self.config)
+        with self.assertRaises(TimeoutError):
+            j.check_time("screen", j.epoch(self.clock["start_utc"]) - 1, config=self.config)
+        for key, value in [("hard_end_utc", "2026-10-11T23:40:32Z"),
+                           ("source_search_cutoff_utc", "2026-10-11T22:20:32Z"), ("budget_hours", 13)]:
+            with self.subTest(field=key):
+                path = self.root / self.campaign / "CLOCK.json"
+                j.g.write_json(path, {**self.clock, key: value})
+                self.raw["clock"] = j.g.pin_file(self.root, path)
+                with self.assertRaisesRegex(ValueError, "twelve hours"):
+                    self.approve()
+
+    def test_new_authorization_cannot_reopen_old_campaign_or_use_amendments(self):
+        original = copy.deepcopy(self.raw)
+        for changes in ({"campaign": j.CAMPAIGN}, {"measurement_policy": None},
+                        {"max_attempts": 65}, {"task_branch": "main"},
+                        {"budget_amendment": {}}, {"continuation_amendment": {}}):
+            with self.subTest(changes=changes):
+                self.raw = {**original, **changes}
+                with self.assertRaises(ValueError):
+                    self.approve()
+
+    def test_config_ready_evidence_and_completion_paths_are_campaign_scoped(self):
+        original = copy.deepcopy(self.raw)
+        for key, value in [("ready_path", j.CAMPAIGN + "/READY.json"),
+                           ("evidence_root", str(self.root / j.CAMPAIGN / "hmz-evaluations")),
+                           ("completion_marker", self.campaign + "/hmz/../COMPLETED.json"),
+                           ("completion_marker", self.campaign + "/hmz/config.json"),
+                           ("completion_marker", self.campaign + "/hmz/STOP.json")]:
+            with self.subTest(field=key, value=value):
+                self.raw = {**original, key: value}
+                with self.assertRaises(ValueError):
+                    self.approve()
+        self.raw = original
+        self.approve()
+        self.config_path = self.root / self.campaign / "outside-config.json"
+        with self.assertRaisesRegex(ValueError, "campaign/hmz"):
+            self.write_config()
+
+    def test_ready_rejects_binding_from_old_campaign(self):
+        ready = self.readiness()["ready"]
+        ready["binding"]["path"] = j.CAMPAIGN + "/BINDING.json"
+        j.g.write_json(self.root / self.config["ready_path"], ready)
+        with self.assertRaisesRegex(ValueError, "escaped"):
+            j.compile_ready(self.config, "screen")
+
+    def test_fresh_ledger_reserves_final_and_closes_without_old_prefix(self):
+        self.assertEqual(j.budget_state(self.config, []), (0, 64, False))
+        for number in range(63):
+            j.reserve(self.config, "screen", self.candidate, f"screen-{number}")
+        with self.assertRaisesRegex(ValueError, "final reservation"):
+            j.reserve(self.config, "screen", self.candidate, "overflow")
+        j.reserve(self.config, "final", self.candidate, "final")
+        self.assertEqual(j.budget_state(self.config, self.events()), (64, 64, True))
+        with self.assertRaisesRegex(ValueError, "final reservation"):
+            j.reserve(self.config, "final", self.candidate, "again")
+        with patch.object(j.time, "time", return_value=j.epoch(self.clock["start_utc"]) + 1):
+            self.assertEqual(j.preflight(self.config)["status"], "closed")
+
+    def test_screen_dedup_is_per_source_and_resolution(self):
+        ready = self.readiness()
+        j.claim_source(self.config, "one", "screen", "same", ready, self.candidate, ["composition-en-512x512"])
+        with self.assertRaisesRegex(ValueError, "blindly retried"):
+            j.claim_source(self.config, "reroll", "screen", "same", ready, self.candidate, ["poster-zh-512x512"])
+        j.claim_source(self.config, "wide", "screen", "same", ready, self.candidate, ["poster-zh-1024x576"])
+
+    def test_final_cannot_end_new_campaign_before_cutoff_or_consume_quota(self):
+        self.readiness()
+        with patch.object(j.time, "time", return_value=j.epoch(self.clock["start_utc"]) + 1), \
+             patch.object(j, "supervise") as launch:
+            with self.assertRaisesRegex(TimeoutError, "last thirty minutes"):
+                j.request_action(self.config, "final", self.candidate, "premature-final",
+                                 cases=["composition-en-512x512"], rationale="Affected path")
+        launch.assert_not_called()
+        self.assertEqual(self.events(), [])
+        self.assertFalse((self.root / self.config["completion_marker"]).exists())
+
+    def test_final_requires_exact_previously_screened_cases(self):
+        ready = self.readiness()
+        with j.ledger_lock(self.config) as ledger:
+            j.append_event(ledger, {"event": "terminal", "action": "screen", "status": "archive_only",
+                                   "candidate": self.candidate, "cases": ["composition-en-512x512"]})
+        with self.assertRaisesRegex(ValueError, "same exact candidate and cases"):
+            j.claim_source(self.config, "different-scene", "final", "same", ready, self.candidate,
+                           ["poster-zh-512x512"])
+        with self.assertRaisesRegex(ValueError, "same exact candidate and cases"):
+            j.claim_source(self.config, "unscreened-wide", "final", "same", ready, self.candidate,
+                           ["composition-en-512x512", "poster-zh-1024x576"])
+        j.claim_source(self.config, "final", "final", "same", ready, self.candidate,
+                       ["composition-en-512x512"])
+
+    def test_new_ledger_rejects_transplanted_old_history(self):
+        with self.assertRaisesRegex(ValueError, "another configuration"):
+            j.budget_state(self.config, [{"event": "reserved", "request_id": "old", "action": "screen",
+                                         "config_sha256": "old-configuration"}])
+
+    def test_final_terminal_writes_completion_marker_even_on_failure(self):
+        self.readiness()
+        with patch.object(j, "check_time"), patch.object(j, "compile_ready", side_effect=ValueError("CPU failure")):
+            result = j.request_action(self.config, "final", self.candidate, "final",
+                                      cases=["composition-en-512x512"], rationale="Affected small path")
+        marker = json.loads((self.root / self.config["completion_marker"]).read_text())
+        self.assertEqual(marker["request_id"], result["request_id"])
+        self.assertEqual(marker["status"], "failed")
+        self.assertTrue(j.budget_state(self.config, self.events())[2])
+
+    def test_stop_blocks_direct_requests_and_preflight(self):
+        (self.config_path.parent / "STOP.json").write_text("{}")
+        with self.assertRaises(InterruptedError):
+            j.check_time("final", config=self.config)
+        self.assertEqual(j.preflight(self.config)["status"], "closed")
+        self.assertEqual(self.events(), [])
+
+    def test_flame_never_enters_twenty_five_image_branch(self):
+        ImageJudgeTests.test_scoped_final_and_screen_generate_only_selected_images_without_qualification(self)
+        ImageJudgeTests.test_scoped_policy_rejects_batches_and_submit_before_reservation(self)
+
+
 if __name__ == "__main__":
     unittest.main()
