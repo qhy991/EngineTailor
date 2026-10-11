@@ -33,6 +33,30 @@ REQUIRED_SOURCES = {"orchestrate/hmz_image_judge.py", "orchestrate/hmz_image_rev
     "enginetailor/models/qwen_image21/gate_semantic.py"}
 ROUND = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}\Z")
 COMMIT = re.compile(r"[0-9a-f]{40}\Z")
+SCOPED_POLICY = "affected-cases-v1"
+SCREEN_CASES = {f"{scene}-{size}": size for scene in ("composition-en", "poster-zh")
+                for size in ("512x512", "1024x576")}
+
+
+def scoped(config):
+    return config.get("measurement_policy") == SCOPED_POLICY
+
+
+def selected_cases(config, action, cases=None, rationale=None):
+    """Prospective scope: one existing reference image per affected resolution."""
+    if not scoped(config):
+        if cases is not None or rationale is not None:
+            raise ValueError("case selection requires an owner-amended measurement policy")
+        return list(g.TIMING_CASES)
+    if action not in {"screen", "final"}:
+        raise ValueError("affected-cases policy permits only screen/final observations, not submit")
+    if (not isinstance(cases, list) or not 1 <= len(cases) <= 2
+            or any(not isinstance(case, str) or case not in SCREEN_CASES for case in cases)
+            or len({SCREEN_CASES[case] for case in cases}) != len(cases)):
+        raise ValueError("select one or two frozen cases, at most one image per resolution")
+    if not isinstance(rationale, str) or not rationale.strip() or len(rationale) > 2000:
+        raise ValueError("record the affected path and case-selection rationale before measurement")
+    return cases
 
 
 def clean_environment():
@@ -62,6 +86,8 @@ def load_config(path: Path, expected: str):
             or config.get("mutable_paths") != [g.ENTRY] or config.get("max_attempts") != 6
             or config.get("reserved_final_attempts") != 1 or not COMMIT.fullmatch(config.get("seed_commit", ""))):
         raise ValueError("configuration differs from the fixed image scope or attempt budget")
+    if config.get("measurement_policy") not in (None, SCOPED_POLICY):
+        raise ValueError("unknown measurement policy")
     sources = config.get("trusted_sources", {})
     if not REQUIRED_SOURCES <= sources.keys():
         raise ValueError("configuration lacks required trusted source pins")
@@ -128,7 +154,7 @@ def compile_ready(config, action):
         change_class="measurement" if action == "final" else "candidate",
         integration_policy="archive_only", source_change_paths=[] if action == "final" else [g.ENTRY],
         mode="qualify" if action == "final" else "gain",
-        task_intent="exploration" if action == "screen" else "evaluation")
+        task_intent="exploration" if action == "screen" or scoped(config) else "evaluation")
     return {"binding": binding, "ready": ready, "ready_raw": raw,
             "ready_sha256": hashlib.sha256(raw.encode()).hexdigest(),
             "binding_pin": ready["binding"]}
@@ -181,24 +207,27 @@ def validate_candidate(config, candidate):
     return g.canonical_hash({"seed_commit": config["seed_commit"], "engine_blob": tree[2]})
 
 
-def claim_source(config, request_id, action, identity, readiness, candidate):
+def claim_source(config, request_id, action, identity, readiness, candidate, cases=None):
     authority = {name: readiness["binding"].get(name) for name in g.PIN_NAMES if name != "calibration"}
     calibration = readiness["binding"].get("calibration")
     with ledger_lock(config) as ledger:
         events = read_events(ledger)
         claims = [event for event in events if event["event"] == "source_claimed"]
-        if any(event["action"] == action and event["source_identity"] == identity for event in claims):
+        if any(event["action"] == action and event["source_identity"] == identity
+               and (not scoped(config) or set(event.get("cases") or SCREEN_CASES) & set(cases or []))
+               for event in claims):
             raise ValueError("same source cannot be blindly retried under another round")
         if any(event["authority"] != authority for event in claims):
             raise ValueError("frozen original/oracle/runtime authority changed between requests")
         if any(event.get("calibration") is not None and event["calibration"] != calibration for event in claims):
             raise ValueError("approved calibration cannot be replaced or removed")
-        if action == "final" and not any(event.get("status") == "eligible" and event.get("candidate") == candidate
+        final_status = "archive_only" if scoped(config) else "eligible"
+        if action == "final" and not any(event.get("status") == final_status and event.get("candidate") == candidate
                                          for event in events if event["event"] == "terminal"):
-            raise ValueError("final requires this exact independently eligible commit")
+            raise ValueError("final requires this exact independently eligible or scoped-screened commit")
         append_event(ledger, {"event": "source_claimed", "request_id": request_id, "action": action,
             "source_identity": identity, "authority": authority, "calibration": calibration,
-            "ready_sha256": readiness["ready_sha256"]})
+            "ready_sha256": readiness["ready_sha256"], "cases": cases})
 
 
 def freeze(config, candidate, directory, binding, round_id):
@@ -235,17 +264,19 @@ def execute(config, request, directory):
     action, checkout, binding = request["action"], Path(request["checkout"]), request["binding"]
     check_time(action)
     check_frozen(config, request)
-    documents = g.validate_binding(binding, root=ROOT, require_calibration=action != "screen")
+    cases = selected_cases(config, action, request.get("cases"), request.get("rationale"))
+    exploration = action == "screen" or scoped(config)
+    documents = g.validate_binding(binding, root=ROOT, require_calibration=not exploration)
     python = config["_python"]
     if (Path(sys.prefix).resolve() != Path(python).parent.parent.resolve()
             or Path(sys.executable).resolve() != Path(python).resolve()):
         raise ValueError("image adapter execution requires the bound image venv")
-    if action == "screen":
+    if exploration:
         source, rows = g.candidate_source(checkout), []
         references = g.corpus_cases(ROOT, binding["reference"])
         with g.metal_lease() as fd:
             g.verify_runtime(documents)
-            for case_id in g.TIMING_CASES:
+            for case_id in cases:
                 check_time(action)
                 output = directory / "screen" / case_id
                 observed = g.run_image(binding, documents, root=ROOT, output=output,
@@ -253,7 +284,8 @@ def execute(config, request, directory):
                 g.validate_timed_image(references[case_id], output)
                 rows.append({"case_id": case_id, "wall_seconds": observed["wall_seconds"], "exact_rgb": True})
             g.verify_runtime(documents)
-        result = {"status": "archive_only", "screen": rows, "completed_model_images": 2,
+        result = {"status": "archive_only", "screen": rows, "completed_model_images": len(rows),
+                  "stable_speedup": "unknown", "full_numerical_qualification": "unknown",
                   "interpretation": "single observations; no gain, semantic or qualification claim"}
     else:
         module = ROOT / "enginetailor/models/qwen_image21"
@@ -368,8 +400,9 @@ def report(directory, result):
     (directory / "RESULT.md").write_text("\n\n".join(lines) + "\n")
 
 
-def request_action(config, action, candidate, round_id):
+def request_action(config, action, candidate, round_id, *, cases=None, rationale=None):
     check_time(action)
+    selected_cases(config, action, cases, rationale)
     ready_path = ROOT / config["ready_path"]
     if not ready_path.exists() and not ready_path.is_symlink():
         return {"status": "pending", "reason": "trusted READY has not been published", "model_requests": 0}
@@ -378,6 +411,8 @@ def request_action(config, action, candidate, round_id):
     result = {"status": "failed", "action": action, "candidate": candidate, "round": round_id,
               "request_id": request_id, "config_sha256": config["_sha256"], "completed_model_images": "unknown",
               "source_integrated": False, "deployment_qualified": False, "remote_published": False}
+    if scoped(config):
+        result.update(cases=cases, rationale=rationale, measurement_policy=SCOPED_POLICY)
     try:
         readiness = compile_ready(config, action)
         if readiness is None:
@@ -388,7 +423,7 @@ def request_action(config, action, candidate, round_id):
         destination.mkdir(exist_ok=False)
         directory = destination
         identity = validate_candidate(config, candidate)
-        claim_source(config, request_id, action, identity, readiness, candidate)
+        claim_source(config, request_id, action, identity, readiness, candidate, cases)
         checkout = freeze(config, candidate, directory, readiness["binding"], round_id)
         request = {**result, "source_identity": identity, "binding": readiness["binding"],
                    "ready_sha256": readiness["ready_sha256"], "ready_binding_pin": readiness["binding_pin"],
@@ -438,6 +473,8 @@ def main(argv=None):
     parser.add_argument("action", choices=("preflight", "status", "screen", "submit", "final"), nargs="?")
     parser.add_argument("--candidate")
     parser.add_argument("--round")
+    parser.add_argument("--cases", nargs="+")
+    parser.add_argument("--rationale")
     parser.add_argument("--execute-request", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--request-sha256", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
@@ -452,7 +489,8 @@ def main(argv=None):
     else:
         if not args.candidate or not args.round:
             parser.error("candidate and round are required for a counted request")
-        result = request_action(config, args.action, args.candidate, args.round)
+        result = request_action(config, args.action, args.candidate, args.round,
+                                cases=args.cases, rationale=args.rationale)
     print(json.dumps(result, sort_keys=True))
     return 1 if result["status"] == "failed" else 0
 

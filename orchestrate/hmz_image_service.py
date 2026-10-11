@@ -26,7 +26,7 @@ def write(path, value):
 
 
 def process_request(request, *, workspace, config, digest, control, deadline, cutoff):
-    if set(request) - {'id', 'action', 'candidate'} or not re.fullmatch(r'[a-z0-9][a-z0-9-]{0,63}', request.get('id', '')):
+    if set(request) - {'id', 'action', 'candidate', 'cases', 'rationale'} or not re.fullmatch(r'[a-z0-9][a-z0-9-]{0,63}', request.get('id', '')):
         raise ValueError('Invalid request identity or fields')
     action = request.get('action')
     if action not in {'checkpoint', 'screen', 'submit', 'final'}:
@@ -36,6 +36,8 @@ def process_request(request, *, workspace, config, digest, control, deadline, cu
     command = [sys.executable, '-I', str(ROOT/'orchestrate/hmz_image_judge.py'),
                '--config', str(config), '--config-sha256', digest]
     if action == 'checkpoint':
+        if 'cases' in request or 'rationale' in request:
+            raise ValueError('Checkpoint does not measure cases')
         checked = subprocess.run(command+['preflight'], capture_output=True, text=True, check=True)
         if not (ROOT/json.loads(config.read_text())['ready_path']).is_file():
             raise ValueError('Reference review and readiness are still pending')
@@ -61,6 +63,13 @@ def process_request(request, *, workspace, config, digest, control, deadline, cu
     if not re.fullmatch('[0-9a-f]{40}', candidate):
         raise ValueError('Exact committed candidate required')
     command += [action, '--candidate', candidate, '--round', request['id']]
+    if 'cases' in request or 'rationale' in request:
+        cases, rationale = request.get('cases'), request.get('rationale')
+        if (not isinstance(cases, list) or not cases or any(not isinstance(case, str) or
+                not re.fullmatch(r'(composition-en|poster-zh)-(512x512|1024x576)', case) for case in cases)
+                or not isinstance(rationale, str) or not rationale.strip()):
+            raise ValueError('Invalid measurement case selection or rationale')
+        command += ['--cases', *cases, '--rationale', rationale]
     with (control/(request['id']+'.log')).open('w') as log:
         proc = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
         write(control/'active.json', {'pid':proc.pid,'id':request['id'],'action':action,'deadline':deadline})

@@ -1,7 +1,8 @@
 import time
+import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import patch, Mock
 from orchestrate.hmz_image_service import process_request
 
 
@@ -32,6 +33,18 @@ class ImageServiceTests(unittest.TestCase):
     def test_arbitrary_revision_rejected(self):
         with self.assertRaisesRegex(ValueError,'Exact committed'):
             self.call({'id':'a','action':'screen','candidate':'HEAD; false'})
+
+    def test_selected_case_and_reason_reach_the_trusted_judge(self):
+        process = Mock(pid=12345)
+        process.wait.return_value = 0
+        process.poll.return_value = 0
+        with tempfile.TemporaryDirectory() as directory, patch('subprocess.Popen', return_value=process) as launch:
+            result = self.call({'id':'one-wide','action':'screen','candidate':'b'*40,
+                'cases':['composition-en-1024x576'],'rationale':'Wide attention path only'}, control=Path(directory))
+        argv = launch.call_args.args[0]
+        self.assertEqual(argv[argv.index('--cases'):],
+                         ['--cases','composition-en-1024x576','--rationale','Wide attention path only'])
+        self.assertEqual(result['status'], 'returned')
 
 
 if __name__ == '__main__':

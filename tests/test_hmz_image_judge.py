@@ -161,6 +161,68 @@ class ImageJudgeTests(unittest.TestCase):
         with self.assertRaises(TimeoutError):
             j.check_time("final", j.epoch(j.CLOCK["hard_end_utc"]))
 
+    def test_scoped_policy_rejects_batches_and_submit_before_reservation(self):
+        config = {**self.config, "measurement_policy": j.SCOPED_POLICY}
+        for action, cases, reason in (("submit", ["composition-en-512x512"], "shared"),
+                ("screen", None, "shared"), ("screen", ["unknown"], "shared"),
+                ("screen", ["composition-en-512x512", "poster-zh-512x512"], "shared"),
+                ("screen", ["composition-en-512x512"] * 3, "shared"),
+                ("screen", ["composition-en-512x512"], "")):
+            with self.subTest(action=action, cases=cases), patch.object(j, "check_time"), \
+                 patch.object(j, "supervise") as launch, self.assertRaises(ValueError):
+                j.request_action(config, action, self.candidate, "bad-scope", cases=cases, rationale=reason)
+            launch.assert_not_called()
+        self.assertEqual(self.events(), [])
+
+    def test_scoped_final_and_screen_generate_only_selected_images_without_qualification(self):
+        config = {**self.config, "measurement_policy": j.SCOPED_POLICY}
+        for action in ("screen", "final"):
+            for cases in (["composition-en-1024x576"],
+                          ["composition-en-512x512", "poster-zh-1024x576"]):
+                request = {"action": action, "checkout": str(self.root), "binding": {"reference": {}},
+                           "cases": cases, "rationale": "Changed shared denoiser; test both affected shapes"}
+                with self.subTest(action=action, cases=cases), patch.object(j, "check_time"), \
+                     patch.object(j, "check_frozen"), patch.object(j, "load_config"), \
+                     patch.object(j.g, "validate_binding", return_value={}) as binding, \
+                     patch.object(j.g, "metal_lease", return_value=nullcontext(17)), \
+                     patch.object(j.g, "candidate_source", return_value={}), \
+                     patch.object(j.g, "corpus_cases", return_value={case: {} for case in cases}), \
+                     patch.object(j.g, "verify_runtime"), patch.object(j.g, "validate_timed_image") as pixels, \
+                     patch.object(j.g, "run_image", return_value={"wall_seconds": 42}) as generate, \
+                     patch.object(j.sys, "prefix", str(Path(config["_python"]).parent.parent)), \
+                     patch.object(j.sys, "executable", config["_python"]), \
+                     patch.object(j, "command", side_effect=AssertionError("batch qualification launched")):
+                    result = j.execute(config, request, self.root)
+                self.assertEqual([call.kwargs["case_id"] for call in generate.call_args_list], cases)
+                self.assertEqual(pixels.call_count, len(cases))
+                self.assertFalse(binding.call_args.kwargs["require_calibration"])
+                self.assertEqual(result["completed_model_images"], len(cases))
+                self.assertEqual(result["status"], "archive_only")
+                self.assertEqual(result["stable_speedup"], "unknown")
+                self.assertFalse(result["source_integrated"])
+
+    def test_scoped_separate_shapes_allowed_but_same_shape_cannot_be_rerolled(self):
+        config = {**self.config, "measurement_policy": j.SCOPED_POLICY}
+        ready = self.readiness()
+        small, wide = ["composition-en-512x512"], ["composition-en-1024x576"]
+        j.claim_source(config, "small", "screen", "source", ready, self.candidate, small)
+        j.claim_source(config, "wide", "screen", "source", ready, self.candidate, wide)
+        with self.assertRaisesRegex(ValueError, "blindly retried"):
+            j.claim_source(config, "reroll", "screen", "source", ready, self.candidate, small)
+        with self.assertRaisesRegex(ValueError, "scoped-screened"):
+            j.claim_source(config, "final", "final", "source", ready, self.candidate, small)
+        with j.ledger_lock(config) as ledger:
+            j.append_event(ledger, {"event": "terminal", "candidate": self.candidate, "status": "archive_only"})
+        j.claim_source(config, "final", "final", "source", ready, self.candidate, small)
+
+    def test_scoped_final_compiles_as_exploration_with_original_oracle(self):
+        config = {**self.config, "measurement_policy": j.SCOPED_POLICY}
+        readiness = self.readiness()
+        with patch.object(j.g, "compile_binding", return_value=readiness["binding"]) as compile_binding:
+            j.compile_ready(config, "final")
+        self.assertEqual(compile_binding.call_args.kwargs["task_intent"], "exploration")
+        self.assertEqual(compile_binding.call_args.kwargs["integration_policy"], "archive_only")
+
     def test_freeze_uses_detached_commit_and_leaves_worker_checkout_untouched(self):
         original = Path(self.config["repository"]) / "worker.txt"
         original.write_text("unchanged")
