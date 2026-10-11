@@ -28,3 +28,13 @@ runs/<round>/recipes/ using the repository recipes/SCHEMA.md and cite the measur
 evidence and applicability conditions. Preserve useful failures too. The owner
 curates drafts into recipes/ and its index; a recipe never promotes runtime code.
 Do not delete round evidence before archival.
+
+## Cross-round inheritance
+
+Query the trusted submit service `best` action before selecting a parent. Preserve
+the previous best on rejection; only independent acceptance advances it. At the
+end of each turn use the controller round_progress command from the flow prompt
+to record candidate, evidence, parent best and next action. Repeated status audits
+are not experiments. Use a stable blocker identity for unchanged access failures.
+Keep recipe drafts evidence-bound and distinguish local observations from accepted
+model gains. See docs/EVIDENCE-DRIVEN-EVOLUTION.md in the controller repository.

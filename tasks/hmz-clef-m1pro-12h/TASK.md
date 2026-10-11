@@ -47,3 +47,13 @@ SHA and remaining shared request budget. Failed/empty exploration archives witho
 full qualification. Keep runtime improvement, acceptance and archival independent.
 Best candidate and exact immutable evidence are delivered at completion. Main
 promotion requires final qualification; report incomplete otherwise. No public push.
+
+## Cross-round inheritance
+
+Query the trusted submit service `best` action before selecting a parent. Preserve
+the previous best on rejection; only independent acceptance advances it. At the
+end of each turn use the controller round_progress command from the flow prompt
+to record candidate, evidence, parent best and next action. Repeated status audits
+are not experiments. Use a stable blocker identity for unchanged access failures.
+Keep recipe drafts evidence-bound and distinguish local observations from accepted
+model gains. See docs/EVIDENCE-DRIVEN-EVOLUTION.md in the controller repository.

@@ -62,6 +62,8 @@ def run_goal(*, workspace: Path, task: str, agent: str, deadline: float,
             turn_events.append(event.kind)
     run.watch(observe)
     stopped = False
+    progress_blocked = False
+    from orchestrate.round_progress import read_records, summarize
     stop_started = None
     observed_goal = False
     from orchestrate.codex_goal_state import goal_was_created
@@ -92,6 +94,13 @@ def run_goal(*, workspace: Path, task: str, agent: str, deadline: float,
             receipt.update(epic=str(run.epic) if run.epic else None,
                            status="stopping" if stopped else "running" if observed else "awaiting_activity")
             write_receipt(receipt_path, receipt)
+            progress = summarize(read_records(workspace))
+            receipt['progress'] = progress
+            if progress['status'] == 'blocked' and not stopped:
+                progress_blocked = True
+                stopped = True
+                stop_started = time.monotonic()
+                run.stop()
             if complete:
                 break
             if time.time() >= deadline and not stopped:
@@ -106,7 +115,7 @@ def run_goal(*, workspace: Path, task: str, agent: str, deadline: float,
                 raise RuntimeError("harness cleanup timed out")
         if flow == "goal" and not stopped and not observed_goal and run.raised is None:
             raise RuntimeError("flow ended without an observed tracked Goal")
-        receipt.update(status="stopped" if stopped else "failed" if run.raised else "returned",
+        receipt.update(status="blocked" if progress_blocked else "stopped" if stopped else "failed" if run.raised else "returned",
                        ended_at=time.time(), error=str(run.raised) if run.raised else None)
         write_receipt(receipt_path, receipt)
         return receipt

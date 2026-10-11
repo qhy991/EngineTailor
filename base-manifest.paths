@@ -18,6 +18,7 @@ docs/ARCHIVE.md
 docs/BENCHMARK-METHODOLOGY.md
 docs/CALIBRATION.md
 docs/ECOSYSTEM-INTAKE.md
+docs/EVIDENCE-DRIVEN-EVOLUTION.md
 docs/EXPERIMENT.md
 docs/FORMALIZATION.md
 docs/HUMANIZE-EXECUTOR.md
@@ -132,9 +133,11 @@ orchestrate/guard.py
 orchestrate/lock_run.py
 orchestrate/optimization_intake.py
 orchestrate/reproduce_campaign.py
+orchestrate/round_progress.py
 orchestrate/spawn.sh
 orchestrate/target_entry.py
 orchestrate/task_contract.py
+orchestrate/verified_best.py
 orchestrate/verify.sh
 orchestrate/verify_config.py
 orchestrate/watch.sh
@@ -295,5 +298,6 @@ tests/test_quantization_execution.py
 tests/test_quantization_hardware.py
 tests/test_quantization_quality.py
 tests/test_quantization_weights.py
+tests/test_round_progress.py
 tests/test_smoke.py
 tests/test_task_contract.py

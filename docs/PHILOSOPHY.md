@@ -253,3 +253,11 @@ safe and cheap:
 *Core principles locked in 2026-07-11; the target-compilation boundary was
 clarified in 2026-07-31; the target branch lifecycle was made explicit in
 2026-08-01. Home repo: `EngineTailor` (standalone).*
+
+## Recursive improvement requires evidence
+
+Each optimization round starts from the latest independently verified best, keeps
+the original correctness reference, and records the evidence that changes the next
+decision. Failed candidates remain research data, not the default runtime. Repeated
+status reports or unchanged blockers are not progress. See the
+[iteration contract](EVIDENCE-DRIVEN-EVOLUTION.md).
