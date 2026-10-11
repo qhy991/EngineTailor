@@ -134,3 +134,5 @@ delivery. No source was integrated; graph-node reduction did not establish gain.
 - 2026-10-11 decoded-weight image projection: [exp04](../campaigns/qwen-image21-m4-12h-20261011-s01/hmz-evaluations/exp04-screen/ROOT-RESULT.md) supplies a possible wide-only lead plus small-memory cost. One unpaired observation per size is not an accepted transfer or new WIN recipe.
 
 - 2026-10-11 shape-specific decoded residency: [exp05](../campaigns/qwen-image21-m4-12h-20261011-s01/hmz-evaluations/exp05-screen/ROOT-RESULT.md) removes small-image allocation and selects an experimental source for final. No new accepted recipe; stable speed gain remains unknown.
+
+- [metal-shader-registration-history](metal-shader-registration-history.md) | e2e.pipeline | missing-attribution | CONDITIONAL | Preserve pipeline registration history to resolve Metal shader samples; diagnostic evidence only.

@@ -119,6 +119,7 @@ def load_config(path: Path, expected: str):
             or str(ROOT / "orchestrate/hmz_image_review.py") not in command):
         raise ValueError("fixed independent image review command is required")
     validate_budget_amendment(config)
+    validate_continuation(config)
     return {**config, "_path": str(path.absolute()), "_sha256": expected, "_python": str(interpreter)}
 
 
@@ -159,21 +160,62 @@ def validate_budget_amendment(config):
     return finals
 
 
+def validate_continuation(config):
+    """Honor an explicit continuation without rewriting the original clock/history."""
+    pin = config.get("continuation_amendment")
+    if pin is None:
+        return None
+    review = g.read_pin(ROOT, pin)
+    previous = g.read_pin(ROOT, review["previous_config"])
+    preserved = ("repository", "seed_commit", "mutable_paths", "evidence_root", "clock",
+                 "protocol", "runtime_inventory", "measurement_policy", "reserved_final_attempts",
+                 "max_attempts", "budget_amendment", "review_command")
+    if (review.get("kind") != "qwen-image21.owner-continuation"
+            or review.get("status") != "approved" or not review.get("user_instruction")
+            or not review.get("reviewer") or not scoped(config)
+            or any(previous.get(key) != config.get(key) for key in preserved)
+            or review.get("start_utc") != CLOCK["start_utc"]
+            or review.get("hard_end_utc") != CLOCK["hard_end_utc"]):
+        raise ValueError("continuation changed fixed scope or original budget")
+    cutoff = epoch(review["source_search_cutoff_utc"])
+    if not epoch(CLOCK["source_search_cutoff_utc"]) <= cutoff <= epoch(CLOCK["hard_end_utc"]) - 1800:
+        raise ValueError("continuation must retain thirty minutes before original hard end")
+    snapshot_pin = review["ledger_snapshot"]
+    snapshot = g.checked_file(ROOT, snapshot_pin["path"], snapshot_pin["sha256"]).read_bytes()
+    if not (Path(config["evidence_root"]) / "requests.jsonl").read_bytes().startswith(snapshot):
+        raise ValueError("continuation ledger prefix changed")
+    events = [json.loads(line) for line in snapshot.splitlines()]
+    starts = [row for row in events if row["event"] == "reserved"]
+    terminals = {row["request_id"] for row in events if row["event"] == "terminal"}
+    finals = {row["request_id"] for row in starts if row["action"] == "final"}
+    if (len(starts) != review.get("attempts_used") or len(starts) >= config["max_attempts"]
+            or any(row["request_id"] not in terminals for row in starts)
+            or finals != set(review.get("reopened_final_request_ids", []))):
+        raise ValueError("continuation requires retained terminal history and unused budget")
+    return review
+
+
 def budget_state(config, events):
     reopened = validate_budget_amendment(config)
+    continuation = validate_continuation(config)
+    if continuation:
+        reopened |= set(continuation["reopened_final_request_ids"])
     starts = [event for event in events if event["event"] == "reserved"]
     final_started = any(event["action"] == "final" and event["request_id"] not in reopened
                         for event in starts)
     return len(starts), config["max_attempts"], final_started
 
 
-def deadline(action):
+def deadline(action, config=None):
+    continuation = validate_continuation(config) if config else None
+    if continuation and action != "final":
+        return epoch(continuation["source_search_cutoff_utc"])
     return epoch(CLOCK["hard_end_utc" if action == "final" else "source_search_cutoff_utc"])
 
 
-def check_time(action, now=None):
+def check_time(action, now=None, *, config=None):
     now = time.time() if now is None else now
-    if now < epoch(CLOCK["start_utc"]) or now >= deadline(action):
+    if now < epoch(CLOCK["start_utc"]) or now >= deadline(action, config):
         raise TimeoutError("fixed campaign window does not permit this action")
 
 
@@ -307,7 +349,7 @@ def command(config, argv, log, *, lock_fd=None):
 
 def execute(config, request, directory):
     action, checkout, binding = request["action"], Path(request["checkout"]), request["binding"]
-    check_time(action)
+    check_time(action, config=config)
     check_frozen(config, request)
     cases = selected_cases(config, action, request.get("cases"), request.get("rationale"))
     exploration = action == "screen" or scoped(config)
@@ -322,7 +364,7 @@ def execute(config, request, directory):
         with g.metal_lease() as fd:
             g.verify_runtime(documents)
             for case_id in cases:
-                check_time(action)
+                check_time(action, config=config)
                 output = directory / "screen" / case_id
                 observed = g.run_image(binding, documents, root=ROOT, output=output,
                     case_id=case_id, source=source, mode="timing", lock_fd=fd)
@@ -337,9 +379,9 @@ def execute(config, request, directory):
         with g.metal_lease() as fd:
             command(config, [python, "-I", str(module / "gate_semantic.py"), "--collect",
                             "--candidate-worktree", str(checkout)], directory / "collect.log", lock_fd=fd)
-        check_time(action)
+        check_time(action, config=config)
         evidence = semantic.review_directory(checkout)
-        substitutions = {"{evidence}": str(evidence), "{worktree}": str(checkout), "{deadline}": str(deadline(action))}
+        substitutions = {"{evidence}": str(evidence), "{worktree}": str(checkout), "{deadline}": str(deadline(action, config))}
         reviewer = list(config["review_command"])
         for token, value in substitutions.items():
             reviewer = [item.replace(token, value) for item in reviewer]
@@ -348,7 +390,7 @@ def execute(config, request, directory):
         semantic.check_review(checkout, root=ROOT)
         receipts = []
         for negative_control in (False, True):
-            check_time(action)
+            check_time(action, config=config)
             output = checkout / "runs/qwen-image21-gate"
             before = set(output.glob("*/gate-result.json"))
             argv = [python, "-I", str(module / "gate.py"), "--runtime-worktree", str(checkout), "--mode", binding["gate_mode"]]
@@ -377,7 +419,7 @@ def execute(config, request, directory):
                   "gate_receipts": receipts, "performance": performance, "completed_model_images": 25,
                   "review_sha256": g.file_hash(evidence / "review.json"),
                   "interpretation": "independent service measurements; worker claims are not acceptance evidence"}
-    check_time(action)
+    check_time(action, config=config)
     check_frozen(config, request)
     load_config(Path(config["_path"]), config["_sha256"])
     return {**result, "deployment_qualified": False, "source_integrated": False, "remote_published": False}
@@ -406,9 +448,9 @@ def supervise(config, request, directory):
         process = subprocess.Popen([config["_python"], "-I", str(Path(__file__).resolve()),
             "--execute-request", str(path), "--request-sha256", g.file_hash(path)], cwd=ROOT,
             env=clean_environment(), stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
-        g.write_json(directory / "process.json", {"pid": process.pid, "deadline_epoch": deadline(request["action"])})
+        g.write_json(directory / "process.json", {"pid": process.pid, "deadline_epoch": deadline(request["action"], config)})
         try:
-            code = process.wait(timeout=max(0.01, deadline(request["action"]) - time.time()))
+            code = process.wait(timeout=max(0.01, deadline(request["action"], config) - time.time()))
             if code:
                 raise RuntimeError(f"independent execution exited {code}; see execution.log")
         finally:
@@ -446,7 +488,7 @@ def report(directory, result):
 
 
 def request_action(config, action, candidate, round_id, *, cases=None, rationale=None):
-    check_time(action)
+    check_time(action, config=config)
     selected_cases(config, action, cases, rationale)
     ready_path = ROOT / config["ready_path"]
     if not ready_path.exists() and not ready_path.is_symlink():
@@ -502,12 +544,12 @@ def preflight(config):
     starts = [row for row in events if row["event"] == "reserved"]
     terminal = {row["request_id"] for row in events if row["event"] == "terminal"}
     used, limit, final_started = budget_state(config, events)
-    state = "closed" if final_started or used >= limit else ("final_only" if now >= deadline("screen") or used >= limit - config["reserved_final_attempts"] else "ready")
+    state = "closed" if final_started or used >= limit else ("final_only" if now >= deadline("screen", config) or used >= limit - config["reserved_final_attempts"] else "ready")
     return {"status": state if readiness else "pending", "model_requests": 0,
             "reason": "READY approved for bounded screening" if readiness else "trusted originals/oracle READY missing",
             "attempts_used": used, "attempts_limit": limit, "final_reserved": config["reserved_final_attempts"],
             "outstanding_requests": [row["request_id"] for row in starts if row["request_id"] not in terminal],
-            "source_search_cutoff_utc": CLOCK["source_search_cutoff_utc"], "hard_end_utc": CLOCK["hard_end_utc"]}
+            "source_search_cutoff_utc": datetime.fromtimestamp(deadline("screen", config), timezone.utc).isoformat(), "hard_end_utc": CLOCK["hard_end_utc"]}
 
 
 def main(argv=None):

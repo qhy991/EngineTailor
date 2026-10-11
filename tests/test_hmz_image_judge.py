@@ -373,5 +373,64 @@ class ImageJudgeTests(unittest.TestCase):
             j.validate_budget_amendment(self.raw)
 
 
+    def continue_after_final(self):
+        self.completed_six()
+        self.config = self.amend_budget()
+        request = j.reserve(self.config, "final", self.candidate, "later-final")
+        with j.ledger_lock(self.config) as ledger:
+            j.append_event(ledger, {"event": "terminal", "request_id": request, "status": "failed"})
+            snapshot = self.root / j.CAMPAIGN / "continuation-ledger.jsonl"
+            snapshot.write_bytes(ledger.read_bytes())
+        previous = self.root / j.CAMPAIGN / "continuation-previous.json"
+        previous.write_bytes(self.config_path.read_bytes())
+        events = self.events()
+        review = {"kind": "qwen-image21.owner-continuation", "status": "approved",
+            "reviewer": "CPU fixture", "user_instruction": "Continue within original remaining budget",
+            "previous_config": j.g.pin_file(self.root, previous),
+            "ledger_snapshot": j.g.pin_file(self.root, snapshot), "attempts_used": 7,
+            "start_utc": j.CLOCK["start_utc"], "hard_end_utc": j.CLOCK["hard_end_utc"],
+            "source_search_cutoff_utc": "2026-10-11T12:13:14Z",
+            "reopened_final_request_ids": [row["request_id"] for row in events
+                if row["event"] == "reserved" and row["action"] == "final"]}
+        approval = self.root / j.CAMPAIGN / "continuation.json"
+        j.g.write_json(approval, review)
+        self.raw["continuation_amendment"] = j.g.pin_file(self.root, approval)
+        return self.write_config(), approval
+
+    def test_continuation_reopens_only_completed_history_and_retains_hard_end(self):
+        config, _ = self.continue_after_final()
+        self.assertEqual(j.budget_state(config, self.events()), (7, 64, False))
+        now = j.epoch("2026-10-11T09:20:00Z")
+        j.check_time("screen", now, config=config)
+        with self.assertRaises(TimeoutError):
+            j.check_time("screen", now, config=self.config)
+        with self.assertRaises(TimeoutError):
+            j.check_time("screen", j.epoch("2026-10-11T12:13:14Z"), config=config)
+        with self.assertRaises(TimeoutError):
+            j.check_time("final", j.epoch(j.CLOCK["hard_end_utc"]), config=config)
+        j.reserve(config, "screen", "4" * 40, "new-direction")
+        j.reserve(config, "final", "4" * 40, "new-final")
+        with self.assertRaisesRegex(ValueError, "final reservation"):
+            j.reserve(config, "screen", "5" * 40, "after-final")
+
+    def test_continuation_rejects_scope_clock_reserve_and_history_changes(self):
+        config, approval = self.continue_after_final()
+        original = json.loads(approval.read_text())
+        for key, value in [("hard_end_utc", "2026-10-11T13:43:14Z"),
+                           ("source_search_cutoff_utc", "2026-10-11T12:30:00Z"),
+                           ("attempts_used", 0), ("reopened_final_request_ids", [])]:
+            with self.subTest(field=key), self.assertRaises(ValueError):
+                j.g.write_json(approval, {**original, key: value})
+                self.raw["continuation_amendment"] = j.g.pin_file(self.root, approval)
+                self.write_config()
+        j.g.write_json(approval, original)
+        self.raw["continuation_amendment"] = j.g.pin_file(self.root, approval)
+        config = self.write_config()
+        ledger = Path(config["evidence_root"]) / "requests.jsonl"
+        ledger.write_bytes(ledger.read_bytes().replace(b'"failed"', b'"eligible"', 1))
+        with self.assertRaisesRegex(ValueError, "prefix"):
+            j.validate_continuation(config)
+
+
 if __name__ == "__main__":
     unittest.main()

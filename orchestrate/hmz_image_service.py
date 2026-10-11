@@ -104,6 +104,9 @@ def main():
     clock = json.loads(clock_path.read_text())
     deadline, cutoff = (datetime.fromisoformat(clock[key].replace('Z','+00:00')).timestamp()
                         for key in ['hard_end_utc','source_search_cutoff_utc'])
+    from orchestrate import hmz_image_judge as judge
+    checked_config = judge.load_config(args.config, args.config_sha256)
+    cutoff = judge.deadline('screen', checked_config)
     control = args.config.parent/'service'
     control.mkdir(exist_ok=True)
     inbox = workspace/'requests'

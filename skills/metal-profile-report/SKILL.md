@@ -53,6 +53,10 @@ Use `metal-kernelwiki` for implementation knowledge after finding the bottleneck
    units, clock and row scope; then normalize and generate Markdown/JSON reports.
    Unsupported schemas, empty exports and partial rows are failures or unknowns,
    not zero GPU time. Retain every failed capture and the successful raw data.
+   If Shader Timeline is enabled but names are absent, check
+   [shader registration history](references/shader-timeline.md) before another
+   model capture. A rolling window can discard the pipeline metadata needed to
+   resolve sampled program counters.
 6. Read the report and complete the diagnosis. For each proposed MSL change cite
    the exact rows/counters, source operation, shape/dtype/layout, competing
    explanation, recoverable cost, added resource cost and a falsifying test.
