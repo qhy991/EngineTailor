@@ -17,6 +17,7 @@ from pathlib import PurePosixPath
 import re
 import shlex
 import sys
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -151,6 +152,8 @@ def _resolve_change_intent(
     """Validate the v2 mutation declaration without granting a guard bypass."""
 
     if version < 2:
+        if "task_intent" in front_matter:
+            raise TaskContractError("task_intent requires task_contract_version >= 2")
         return None, [], None
 
     change_class = front_matter.get("change_class", "").strip().lower()
@@ -170,6 +173,14 @@ def _resolve_change_intent(
             "integration_policy must be one of "
             f"{sorted(_INTEGRATION_POLICIES)}, got {integration_policy!r}"
         )
+
+    intent = front_matter.get("task_intent", "evaluation").strip().lower()
+    if intent not in {"exploration", "evaluation", "final_qualification"}:
+        raise TaskContractError("task_intent must be exploration, evaluation, or final_qualification")
+    if intent == "exploration" and integration_policy != "archive_only":
+        raise TaskContractError("exploration requires integration_policy=archive_only")
+    if intent == "final_qualification":
+        raise TaskContractError("final_qualification is not supported by this task protocol; use target delivery qualification")
 
     protected = [path for path in paths if is_whole_file_protected(path)]
     if change_class == "candidate":
@@ -470,6 +481,7 @@ def compile_task_contract(
     *,
     strict: bool = False,
     repo_root: str | Path | None = None,
+    gate_source_commit: str | None = None,
 ) -> dict[str, Any]:
     """Validate and compile *task_path* into a stable JSON-compatible mapping."""
     path = Path(task_path).expanduser().resolve()
@@ -906,8 +918,26 @@ def compile_task_contract(
             "direction_policy_version must be 0 or 1"
         )
     module_path = gate_root / (module.replace(".", "/") + ".py")
-    if version >= 1 and not module_path.is_file():
-        raise TaskContractError(f"gate module does not exist: {module_path}")
+    if version >= 1:
+        if gate_source_commit is None or gate_capability.trusted_entry:
+            # Trusted entries execute from the protected controller, not from
+            # an immutable target seed that may predate the reviewed gate.
+            if not module_path.is_file():
+                raise TaskContractError(f"gate module does not exist: {module_path}")
+        else:
+            if not re.fullmatch(r"[0-9a-f]{40}", gate_source_commit):
+                raise TaskContractError("gate source must be one exact full commit SHA")
+            kind = subprocess.run(["git", "cat-file", "-t", gate_source_commit], cwd=root, capture_output=True, text=True)
+            if kind.returncode or kind.stdout.strip() != "commit":
+                raise TaskContractError("gate source SHA does not name a commit")
+            relative = module.replace(".", "/") + ".py"
+            tree = subprocess.run(
+                ["git", "ls-tree", gate_source_commit, "--", relative],
+                cwd=root, capture_output=True, text=True,
+            )
+            fields = tree.stdout.strip().split()
+            if tree.returncode or len(fields) != 4 or fields[0] not in {"100644", "100755"} or fields[1] != "blob" or fields[3] != relative:
+                raise TaskContractError(f"gate module is not a regular file at pinned source {gate_source_commit}: {relative}")
 
     canonical_gate_argv = ["python", "-m", module]
     gate_environment: dict[str, str] = {}
@@ -1089,6 +1119,7 @@ def compile_task_contract(
             "change_class": change_class,
             "source_change_paths": source_change_paths,
             "integration_policy": integration_policy,
+            **({"task_intent": front_matter["task_intent"].strip().lower()} if "task_intent" in front_matter else {}),
             "floor_item": front_matter.get("floor_item", "").strip() or None,
             "recipe_ids": recipe_ids,
             "direction_id": front_matter.get("direction_id", "").strip() or None,
@@ -1126,6 +1157,7 @@ def verify_compiled_contract(
     compiled_path: str | Path,
     *,
     repo_root: str | Path | None = None,
+    gate_source_commit: str | None = None,
 ) -> dict[str, Any]:
     """Ensure a compiled brief still matches TASK.md byte-for-byte and semantically."""
     compiled = Path(compiled_path)
@@ -1138,7 +1170,7 @@ def verify_compiled_contract(
     if not isinstance(stored, dict):
         raise TaskContractError("compiled contract must be a JSON object")
 
-    current = compile_task_contract(task_path, repo_root=repo_root)
+    current = compile_task_contract(task_path, repo_root=repo_root, gate_source_commit=gate_source_commit)
     stored_comparable = dict(stored)
     current_comparable = dict(current)
     # The source task is copied from the orchestrator into the worktree, so its
@@ -1177,6 +1209,7 @@ def main(argv: list[str] | None = None) -> int:
         help="reject legacy tasks without task_contract_version: 1, 2, or 3",
     )
     parser.add_argument("--repo-root", type=Path)
+    parser.add_argument("--gate-source-commit", help="check registered gate existence in the exact task-base commit")
     parser.add_argument("--json-out", type=Path)
     parser.add_argument(
         "--check-compiled",
@@ -1195,12 +1228,14 @@ def main(argv: list[str] | None = None) -> int:
             args.task,
             strict=args.strict,
             repo_root=args.repo_root,
+            gate_source_commit=args.gate_source_commit,
         )
         if args.check_compiled:
             contract = verify_compiled_contract(
                 args.task,
                 args.check_compiled,
                 repo_root=args.repo_root,
+                gate_source_commit=args.gate_source_commit,
             )
     except TaskContractError as exc:
         print(f"task contract: FAIL — {exc}", file=sys.stderr)

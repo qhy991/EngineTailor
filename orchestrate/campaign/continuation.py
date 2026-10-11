@@ -250,13 +250,13 @@ def verify_original_window(st, *, repo):
 
 
 def bind_original_window(name, spec_path, *, repo, dry_run=False, now=None):
-    """Shorten the original existing-target clock; never reseed or extend it."""
+    """Shorten the original lifecycle-v1 clock; never reseed or extend it."""
     with state.campaign_lock(name):
         st = state.load(name)
-        if (st.lifecycle_policy_version != 1 or st.substrate_kind != "existing_target"
+        if (st.lifecycle_policy_version != 1 or st.substrate_kind not in {"projection", "existing_target"}
                 or st.continuations or st.original_window or st.promotion
                 or st.status not in {"running", "replan_required"}):
-            raise ContinuationError("original clock binding requires an unbound live existing-target campaign")
+            raise ContinuationError("original clock binding requires an unbound live projection or existing-target campaign")
         if st.running_tasks() or any(task.get("status") not in state.TERMINAL_STATES
                                     or task.get("merge", {}).get("archived") is not True for task in st.tasks.values()):
             raise ContinuationError("original clock binding requires all tasks terminal and archived")

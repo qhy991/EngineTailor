@@ -604,8 +604,42 @@ def original_window_spec(repo, st, *, start, end, cutoff):
 
 
 @pytest.fixture
-def original_window(prepared):
-    repo, st, _, _ = prepared
+def fresh_projection(tmp_path, monkeypatch):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    git(repo, "init", "-q", "-b", "main")
+    git(repo, "config", "user.email", "tests@example.invalid")
+    git(repo, "config", "user.name", "Tests")
+    (repo / ".gitignore").write_text("campaign_state.json\n.*lock\nevents/\nevents.jsonl\noriginal-window-binding/\n")
+    (repo / "shared.py").write_text("VALUE = 1\n")
+    (repo / "base-manifest.exclude").write_text("campaigns/\n")
+    (repo / "base-manifest.paths").write_text(
+        ".base-source.json\n.gitignore\nbase-manifest.exclude\nbase-manifest.paths\nshared.py\n")
+    source = commit(repo, "trusted projection source")
+    receipt = {"schema_version": 2, "source_commit": source,
+        "source_tree": git(repo, "rev-parse", source + "^{tree}"),
+        "exclude_manifest_blob": git(repo, "rev-parse", source + ":base-manifest.exclude"),
+        "path_manifest_blob": git(repo, "rev-parse", source + ":base-manifest.paths")}
+    git(repo, "switch", "-qc", "base")
+    (repo / ".base-source.json").write_bytes(c._json_bytes(receipt))
+    base = commit(repo, "receipt-bound projection")
+    git(repo, "switch", "-q", "main")
+    (repo / "campaigns/old").mkdir(parents=True)
+    st = state.CampaignState("old", status="running")
+    st.budget["max_wall_hours"] = 18
+    lifecycle.configure(st, repo=repo, target_id="M-H-W", substrate_ref="base",
+                        integration_worktree=tmp_path / "integration")
+    assert st.substrate_kind == "projection" and st.integration_head == base
+    assert not st.tasks and st.counters["dispatched"] == 0
+    monkeypatch.setattr(state, "REPO", repo)
+    monkeypatch.setattr(state, "CAMPAIGNS_DIR", repo / "campaigns")
+    state.save(st)
+    return repo, st
+
+
+@pytest.fixture(params=["prepared", "fresh_projection"], ids=["existing_target", "projection"])
+def original_window(request):
+    repo, st = request.getfixturevalue(request.param)[:2]
     now = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
     init = now - dt.timedelta(minutes=1)
     st.created_utc = init.strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -630,6 +664,8 @@ def test_original_window_dry_run_binding_preserves_history_and_all_refs(original
     expected["original_window"] = after.original_window
     assert after.to_dict() == expected and git(repo, "show-ref") == refs
     assert after.wall_window() == (c._parse(spec["start_utc"]), c._parse(spec["deadline_utc"]))
+    assert after.wall_window()[0] < c._parse(after.created_utc)
+    assert supervisor._campaign_deadline(after) == c._parse(spec["deadline_utc"]).timestamp()
     assert after.source_search_cutoff() == spec["source_search_cutoff_utc"]
     c.verify_original_window(after, repo=repo)
     late = c._parse(spec["source_search_cutoff_utc"]) - dt.timedelta(minutes=1)
@@ -647,7 +683,7 @@ def test_original_window_rejects_without_state_or_ref_changes(original_window, b
     if bad == "active":
         st.tasks["working"] = {"status":"running"}
     elif bad == "unarchived":
-        st.tasks["final-check"]["merge"]["archived"] = False
+        st.tasks.setdefault("final-check", {"status": "archived", "merge": {}})["merge"]["archived"] = False
     elif bad == "terminal":
         st.status = "stopped_incomplete"
     else:

@@ -619,6 +619,19 @@ def tick(name: str, do_verify: bool = True, do_merge: bool = True) -> list[dict]
         return _tick_locked(name, do_verify=do_verify, do_merge=do_merge)
 
 
+def early_screening_stop_reason(name, slug, task, summary):
+    """Evidence-only routing; never supplies a passing verification."""
+    if task.get("task_intent") != "exploration":
+        return None
+    contract = json.loads((Path(task["worktree"]) / ".task-contract.json").read_text())
+    policy = contract.get("policy", {})
+    if (policy.get("task_intent") != "exploration"
+            or policy.get("integration_policy") != "archive_only"
+            or task.get("integration_policy") != "archive_only"):
+        raise ValueError("exploration differs from its archive-only dispatch contract")
+    return "exploration evidence only; independent acceptance not requested"
+
+
 def _tick_locked(name: str, do_verify: bool = True, do_merge: bool = True) -> list[dict]:
     st = _state.load(name)
     emitted: list[dict] = []
@@ -872,6 +885,20 @@ def _tick_locked(name: str, do_verify: bool = True, do_merge: bool = True) -> li
         if not do_verify:
             continue
 
+        try:
+            exploration = early_screening_stop_reason(name, slug, task, summary)
+        except (ValueError, OSError, KeyError) as exc:
+            _fail_provenance(name, st, slug, task, str(exc), emitted)
+            continue
+        if exploration:
+            task["verify"] = {"status": "not_run", "green": False, "gate": "n/a",
+                              "reason": exploration, "candidate_commit": candidate_commit}
+            _state.save(st)
+            if do_merge:
+                merge.merge(name, slug, verify_green=False)
+                st = _state.load(name)
+            continue
+
         # --- 3/4) verify -------------------------------------------
         task["status"] = "verify"
         task["verification_deadline_unix"] = _campaign_deadline(st)
@@ -925,7 +952,7 @@ def _tick_locked(name: str, do_verify: bool = True, do_merge: bool = True) -> li
             out = merge.merge(name, slug, verify_green=green)
             # merge.merge emits its own event + updates state; re-read.
             st = _state.load(name)
-            if out.get("action") in {"merge", "archive"}:
+            if out.get("action") == "merge" or (out.get("action") == "archive" and out.get("archived")):
                 try:
                     direction_outcome.apply_archived(
                         st,

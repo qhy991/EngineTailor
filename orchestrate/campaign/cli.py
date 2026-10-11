@@ -1391,7 +1391,7 @@ def build_parser() -> argparse.ArgumentParser:
     pwr.set_defaults(func=cmd_recover_initial_workload)
 
     pbw = sub.add_parser("bind-original-window",
-        help="bind a committed earlier owner clock without extending or reseeding an existing-target campaign")
+        help="bind a committed earlier owner clock without extending or reseeding a projection or existing-target campaign")
     pbw.add_argument("--name", required=True)
     pbw.add_argument("--spec", required=True)
     pbw.add_argument("--dry-run", action="store_true")

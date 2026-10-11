@@ -400,7 +400,7 @@ class CampaignState:
             window = self.original_window
             owner_start, owner_end = parse(window["start_utc"]), parse(window["deadline_utc"])
             cutoff = parse(window["source_search_cutoff_utc"])
-            if (self.substrate_kind != "existing_target" or window.get("stage") != "original"
+            if (self.substrate_kind not in {"projection", "existing_target"} or window.get("stage") != "original"
                     or owner_start > start or owner_end > end or owner_end <= owner_start
                     or owner_end - owner_start > end - start or not owner_start < cutoff < owner_end
                     or (owner_end - cutoff).total_seconds() < 90 * 60):

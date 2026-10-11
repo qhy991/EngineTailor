@@ -1285,6 +1285,52 @@ class SupervisorTests(unittest.TestCase):
             finish.assert_called_once()
             do_merge.assert_not_called()
 
+    def test_exploration_win_archives_without_verification(self):
+        with tempfile.TemporaryDirectory() as td:
+            wt = Path(td)
+            (wt / "RESULT.md").write_text("TASK-DONE sample\n")
+            st = state.CampaignState("campaign")
+            st.budget["auto_merge"] = False
+            st.tasks["sample"] = {
+                "status": "running",
+                "gpu": None,
+                "session": "",
+                "worktree": str(wt),
+                "dispatched_utc": st.created_utc,
+                "verify_env": {
+                    "ENGINETAILOR_MODEL_DIR": "/models/pinned",
+                    "ENGINETAILOR_MODEL_REPO": "",
+                    "CUDA_VISIBLE_DEVICES": "2",
+                },
+            }
+            policy = {"task_intent": "exploration", "integration_policy": "archive_only"}
+            st.tasks["sample"].update(policy)
+            (wt / ".task-contract.json").write_text(json.dumps({"policy": policy}))
+            summary = _summary()
+            with (
+                mock.patch.object(supervisor._state, "load", return_value=st),
+                mock.patch.object(supervisor._state, "save"),
+                mock.patch.object(supervisor.collect, "collect", return_value=summary),
+                mock.patch.object(
+                    supervisor,
+                    "completion_commit_ready",
+                    return_value=(True, "ready", "a" * 40, False),
+                ),
+                mock.patch.object(supervisor, "run_verify", return_value=(True, "green")) as verify,
+                mock.patch.object(supervisor, "_finish_worker") as finish,
+                mock.patch.object(supervisor.events, "append"),
+                mock.patch.object(supervisor.notify, "notify_event"),
+                mock.patch.object(
+                    supervisor.memory_hook, "attach_verification_note"
+                ),
+                mock.patch.object(supervisor.merge, "merge") as do_merge,
+            ):
+                supervisor._tick_locked("campaign")
+
+            verify.assert_not_called()
+            do_merge.assert_called_once_with("campaign", "sample", verify_green=False)
+            self.assertEqual(st.tasks["sample"]["verify"]["status"], "not_run")
+
     def test_partial_result_does_not_start_verify(self):
         with tempfile.TemporaryDirectory() as td:
             wt = Path(td)
