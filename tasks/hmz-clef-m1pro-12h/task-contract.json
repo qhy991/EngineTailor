@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "status": "draft_not_runnable",
+  "executor": "native_hmz",
+  "task_id": "hmz-clef-m1pro-12h",
+  "agent": {
+    "model": "gpt-6-astra",
+    "reasoning_effort": "xhigh"
+  },
+  "seed_commit": "3d579b3a3894c4c25d45f67134dc4f83f564f9d7",
+  "target_id": "clef-flash9b-4bit-m1pro-text-b1-4k",
+  "model_revision": "b5adbe2c3a95200d4bf04a0727c8ec457157d5e1",
+  "model_path": "/Users/haiyan/Documents/Infinity/Agent4Kernel/models/clef-flash-4bit-b5adbe2",
+  "python": "/Users/haiyan/Documents/Infinity/Agent4Kernel/clef-flash-env/bin/python",
+  "budget": {
+    "wall_hours": 12,
+    "launch_utc": null,
+    "deadline_utc": null,
+    "final_reserve_hours": 1.5,
+    "model_requests_per_round": 20,
+    "shared_worker_and_judge": true
+  },
+  "workload": {
+    "batch": 1,
+    "text_only": true,
+    "max_encoded_tokens": 4096,
+    "truncate": false
+  },
+  "performance": {
+    "positive_fraction_strictly_greater_than": 0.8,
+    "minimum_geometric_reduction_strictly_greater_than": 0.04074596377288886,
+    "maximum_case_regression": 0.03,
+    "anchor_positive": true,
+    "maximum_active_growth_bytes": 2097152
+  },
+  "mutable_paths": [
+    "enginetailor/models/clef_flash/engine.py"
+  ],
+  "external_judge": {
+    "path": null,
+    "sha256": null,
+    "command": null
+  },
+  "commands": {
+    "preflight": null,
+    "submit": null,
+    "final_qualification": null
+  },
+  "launch_blockers": [
+    "Bind and test independent evaluator adapter and command arguments",
+    "Pin evaluator outside candidate workspace with immutable manifest",
+    "Bind actual launch/deadline timestamps only after configuration confirmation"
+  ]
+}

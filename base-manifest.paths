@@ -20,6 +20,7 @@ docs/CALIBRATION.md
 docs/ECOSYSTEM-INTAKE.md
 docs/EXPERIMENT.md
 docs/FORMALIZATION.md
+docs/HUMANIZE-EXECUTOR.md
 docs/METRIC-CONTRACT.md
 docs/NAMING.md
 docs/NATIVE-ENGINE-FLOOR-checklist.md
@@ -96,6 +97,9 @@ orchestrate/campaign/ecosystem.py
 orchestrate/campaign/events.py
 orchestrate/campaign/gpu.py
 orchestrate/campaign/handoff.py
+orchestrate/campaign/hmz_executor.py
+orchestrate/campaign/hmz_flow/__init__.py
+orchestrate/campaign/hmz_runtime.py
 orchestrate/campaign/iteration.py
 orchestrate/campaign/lifecycle.py
 orchestrate/campaign/loop.sh
@@ -279,6 +283,7 @@ tests/test_checkpoint.py
 tests/test_direction_coverage.py
 tests/test_ecosystem_snapshot.py
 tests/test_external_evidence.py
+tests/test_hmz_executor.py
 tests/test_minimal_substrate.py
 tests/test_naming.py
 tests/test_optimization_intake.py
