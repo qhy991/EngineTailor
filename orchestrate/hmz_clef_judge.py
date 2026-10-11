@@ -14,6 +14,10 @@ import signal
 import shlex
 import subprocess
 import sys
+import tempfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from orchestrate.verified_best import current_best
 
 
 def digest(path):
@@ -118,7 +122,7 @@ def bind_context(config, directory, checkout, candidate, config_sha):
     if digest(protocol.data_path(amendment)) != gate.PERFORMANCE_AMENDMENT_SHA256:
         raise ValueError("performance amendment changed")
     scope = dict(round_id=directory.name, contract_sha256=config_sha,
-                 baseline_commit=config["seed_commit"], candidate_commit=candidate,
+                 baseline_commit=config["baseline_commit"], candidate_commit=candidate,
                  amendment_path=amendment, amendment_sha256=gate.PERFORMANCE_AMENDMENT_SHA256,
                  original_manifest_sha256=protocol.BINDINGS[protocol.CAMPAIGN_PATH + "/original/manifest.json"],
                  environment_sha256=protocol.BINDINGS[protocol.CAMPAIGN_PATH + "/bootstrap/environment.json"],
@@ -213,8 +217,17 @@ def _evaluate(config, candidate, round_id, config_sha, final=False):
             raise ValueError("frozen source changed during evaluation")
         result = {"candidate_commit": candidate, "config_sha256": config_sha,
                   "round_id": round_id, "status": "PASS", "final_quality_qualified": final, "deployment_qualified": False,
+                  "baseline_commit": config["baseline_commit"],
+                  "acceptance_scope": "final" if final else "independent_incremental",
                   "evidence": str(directory)}
-        (directory / "receipt.json").write_text(json.dumps(result, indent=2) + "\n")
+        if not final:
+            evidence = directory / "requests.evidence"
+            files = [evidence / name for name in ("worker.json", "worker.sha256", "verifier.json", "verifier.sha256")]
+            result["verified_roles"] = ["worker", "verifier"]
+            result["verification_files"] = {str(path.relative_to(directory)): digest(path) for path in files}
+        temporary = directory / "receipt.tmp"
+        temporary.write_text(json.dumps(result, indent=2) + "\n")
+        temporary.replace(directory / "receipt.json")
         return result
     except BaseException as error:
         (directory / "receipt.json").write_text(json.dumps({
@@ -243,7 +256,12 @@ def evaluate(config, candidate, round_id, config_sha, final=False):
                 if datetime.now(timezone.utc) >= datetime.fromisoformat(config["deadline_utc"]):
                     raise TimeoutError("deadline reached waiting for Metal")
                 time.sleep(1)
-        bounded = dict(config)
+        incumbent = current_best(Path(config["evidence_root"]), config["seed_commit"], config_sha)
+        bounded = dict(config, baseline_commit=incumbent["best_commit"])
+        if final and candidate != incumbent["best_commit"]:
+            raise ValueError("final qualification must select the current verified best")
+        if not final and candidate == incumbent["best_commit"]:
+            raise ValueError("candidate is already the verified best; no repeated model draw")
         deadline = min(datetime.fromisoformat(config["deadline_utc"]),
                        datetime.now(timezone.utc) + timedelta(seconds=5400 if final else 3600))
         bounded["deadline_utc"] = deadline.isoformat()
@@ -261,18 +279,58 @@ def evaluate(config, candidate, round_id, config_sha, final=False):
             raise
 
 
+
+def submission_preflight(config, candidate):
+    """Exercise Git/index/object and evidence writes without running a model.
+
+    Temporary metadata uses a private alternate index and is removed on exit.
+    A linked worktree with unwritable shared metadata fails here, before timing.
+    """
+    validate_candidate(config, candidate)
+    repo = Path(config["repository"]).resolve()
+    common = Path(git(repo, "rev-parse", "--git-common-dir"))
+    if not common.is_absolute():
+        common = repo / common
+    git_dir = Path(git(repo, "rev-parse", "--absolute-git-dir"))
+    for directory in (common.resolve(), git_dir, common.resolve() / "objects",
+                      common.resolve() / "refs" / "heads"):
+        with tempfile.TemporaryFile(dir=directory) as probe:
+            probe.write(b"EngineTailor preflight")
+            probe.flush()
+    with tempfile.TemporaryDirectory(prefix="enginetailor-preflight-", dir=git_dir) as temporary:
+        env = dict(os.environ, GIT_INDEX_FILE=str(Path(temporary) / "index"))
+        subprocess.run(["git", "-C", str(repo), "read-tree", candidate],
+                       env=env, check=True, capture_output=True)
+    evidence = Path(config["evidence_root"])
+    evidence.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryFile(dir=evidence) as probe:
+        probe.write(b"evidence write probe")
+        probe.flush()
+    gate = repo / "enginetailor/models/clef_flash/explore_gate.py"
+    if not gate.is_file():
+        raise ValueError("trusted target checkout lacks exploration evaluator")
+    return {"status": "PASS", "candidate": candidate, "model_requests": 0,
+            "checked": ["candidate_scope", "git_metadata_writes", "isolated_index", "evidence_writes", "gate_entry"],
+            "not_checked": ["reviewer_authentication", "model_execution", "Metal_access"]}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--config-sha256", required=True)
-    parser.add_argument("action", choices=("preflight", "submit", "final_qualification"))
-    parser.add_argument("--candidate", required=True)
-    parser.add_argument("--round", required=True)
+    parser.add_argument("action", choices=("best", "preflight", "submit", "final_qualification"))
+    parser.add_argument("--candidate")
+    parser.add_argument("--round")
     args = parser.parse_args()
-    config = load_config(args.config, args.config_sha256, preflight=args.action == "preflight")
+    config = load_config(args.config, args.config_sha256, preflight=args.action in {"best", "preflight"})
+    if args.action == "best":
+        print(json.dumps(current_best(Path(config["evidence_root"]), config["seed_commit"], args.config_sha256)))
+        return
+    if not args.candidate or not args.round:
+        parser.error("candidate and round are required for evaluation")
     validate_candidate(config, args.candidate)
     if args.action == "preflight":
-        print(json.dumps({"status": "PASS", "candidate": args.candidate, "model_requests": 0}))
+        print(json.dumps(submission_preflight(config, args.candidate)))
     else:
         print(json.dumps(evaluate(config, args.candidate, args.round, args.config_sha256,
                                   final=args.action == "final_qualification")))

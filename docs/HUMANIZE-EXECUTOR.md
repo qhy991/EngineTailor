@@ -99,3 +99,9 @@ process and filesystem organization, not a Docker container or an adversarial
 security sandbox. The local worker can use Metal; a GPU-less Linux container from
 a CUDA workflow cannot provide the same Apple Metal execution path. Do not treat
 source hashes or file allowlists as an operating-system permission boundary.
+
+## Evidence-driven iteration
+
+Use [the recursive improvement contract](EVIDENCE-DRIVEN-EVOLUTION.md) for
+verified-best inheritance, structured handoffs, repeated-blocker detection and
+recipe curation. A live Ralph process is not evidence of useful progress.

@@ -14,6 +14,7 @@ import sys
 import time
 
 from .hmz_runtime import write_receipt
+from orchestrate.round_progress import read_records, summarize
 
 CONTROL = '.enginetailor-hmz'
 PIN = 'e70fdb1242ffc4ed6bf049644456e5b6712287c9'
@@ -46,6 +47,41 @@ print(json.dumps({'version':x.version,'source':json.loads(x.read_text('direct_ur
 '''
     result = subprocess.run([python, '-c', code], check=True, capture_output=True, text=True)
     return json.loads(result.stdout)
+
+
+def round_prompt() -> str:
+    helper = Path(__file__).resolve().parents[1] / 'round_progress.py'
+    return (
+        "Read AGENTS.md, TASK.md, runs/LATEST.md and the prior handoffs before one bounded experiment. "
+        "Run the trusted preflight from your own execution permissions before experiments. Query the trusted evaluator's best action and start from its verified best; never treat an unverified HEAD as best. "
+        "Keep the frozen correctness reference and original deadline. Reuse failed evidence; do not redraw spent trials. "
+        "After each turn record a handoff using python " + str(helper) +
+        " record --workspace . --round <unique-id> --outcome experiment|blocked|status "
+        "--candidate <source-file> --evidence <result-file> --parent-best <verified-commit> "
+        "--next-action <concrete-action> [--blocker <stable-condition>]. "
+        "An experiment needs new measured evidence; status-only audits are status, not experiments. "
+        "For repeated access or service failures use the same blocker identity even when probe timestamps change. "
+        "Save transferable mechanisms with supporting evidence under runs/<round>/recipes; distinguish hypotheses, "
+        "local measurements and independent acceptance. Do not modify the judge or invent a passing result.\n"
+    )
+
+
+def submission_preflight(workspace: Path) -> dict:
+    """Probe a configured external judge without starting the task clock."""
+    descriptor = workspace / 'trusted-judge.json'
+    if not descriptor.exists():
+        return {'status': 'not_configured'}
+    binding = json.loads(descriptor.read_text())
+    candidate = subprocess.check_output(['git', '-C', str(workspace), 'rev-parse', 'HEAD'], text=True).strip()
+    command = [binding['python'], binding['adapter'], '--config', binding['config'],
+               '--config-sha256', binding['sha256'], 'preflight', '--candidate', candidate,
+               '--round', 'launch-preflight']
+    result = subprocess.run(command, cwd=binding['controller'], check=True,
+                            capture_output=True, text=True, timeout=60)
+    receipt = json.loads(result.stdout)
+    if receipt.get('status') != 'PASS' or receipt.get('model_requests') != 0:
+        raise ValueError('submission preflight did not prove a zero-model PASS')
+    return receipt
 
 
 def prepare(workspace: Path, *, python: str, agent: str, hours: float, flow: str = "goal") -> dict:
@@ -81,7 +117,7 @@ def prepare(workspace: Path, *, python: str, agent: str, hours: float, flow: str
     manifest = {'schema': 1, 'executor': 'hmz', 'flow': flow, 'workspace': str(workspace),
                 'python': str(Path(python).absolute()), 'agent': agent, 'hours': hours,
                 'upstream_commit': PIN, 'environment': env, 'inputs': hashes,
-                'executor_sources': {str(p): digest(p) for p in [Path(__file__).resolve(), Path(__file__).with_name('hmz_runtime.py').resolve(), Path(__file__).with_name('hmz_flow').resolve() / '__init__.py']},
+                'executor_sources': {str(p): digest(p) for p in [Path(__file__).resolve(), Path(__file__).with_name('hmz_runtime.py').resolve(), Path(__file__).with_name('hmz_flow').resolve() / '__init__.py', Path(__file__).resolve().parents[1] / 'round_progress.py']},
                 'deadline': None, 'started_at': None}
     with locked(workspace) as directory:
         path = directory / 'manifest.json'
@@ -106,7 +142,8 @@ def status(workspace: Path) -> dict:
         proc = subprocess.run(['ps', '-p', str(pid), '-o', 'command='], capture_output=True, text=True)
         alive = proc.returncode == 0 and 'orchestrate.campaign.hmz_runtime' in proc.stdout and str(directory / 'execution.json') in proc.stdout
     receipt['process_alive'] = alive
-    receipt['healthy'] = alive and receipt['status'] == 'running' and receipt.get('turn_observed' if receipt.get('flow') == 'ralph_loop' else 'goal_observed', False) and time.time() < receipt['deadline']
+    receipt['progress'] = summarize(read_records(workspace))
+    receipt['healthy'] = receipt['progress']['status'] != 'blocked' and alive and receipt['status'] == 'running' and receipt.get('turn_observed' if receipt.get('flow') == 'ralph_loop' else 'goal_observed', False) and time.time() < receipt['deadline']
     if not alive and receipt['status'] in {'starting', 'running', 'stopping', 'awaiting_goal', 'awaiting_activity'}:
         receipt['status'] = 'interrupted'
     return receipt
@@ -127,7 +164,11 @@ def start(workspace: Path, *, resume: bool = False) -> dict:
                 raise ValueError(f'protected package input changed: {name}')
         if environment(manifest['python']) != manifest['environment']:
             raise ValueError('installed Humanize changed after preparation')
+        preflight = submission_preflight(workspace)
+        write_receipt(directory / 'submission-preflight.json', preflight)
         previous = status(workspace)
+        if previous.get('progress', {}).get('status') == 'blocked':
+            raise ValueError('progress is blocked; record a changed precondition with new evidence before resuming')
         if previous['process_alive']:
             raise ValueError('package already has a live executor')
         epic = None
@@ -147,7 +188,7 @@ def start(workspace: Path, *, resume: bool = False) -> dict:
             raise ValueError('absolute package deadline expired')
         prompt = directory / 'prompt.txt'
         if not prompt.exists():
-            prompt.write_text('Read AGENTS.md and TASK.md in this workspace. Execute this bounded task using its tests and trusted evaluation service. Preserve all budgets, original references and evidence. Complete the task before the absolute deadline.\n')
+            prompt.write_text(round_prompt())
         receipt = directory / 'execution.json'
         attempt = time.time_ns()
         if receipt.exists():
@@ -220,9 +261,9 @@ def switch_flow(workspace: Path, flow: str) -> dict:
         previous_flow = manifest.get('flow', 'goal')
         manifest['flow'] = flow
         manifest['flow_switch_pending'] = True
-        manifest['executor_sources'] = {str(p): digest(p) for p in [Path(__file__).resolve(), Path(__file__).with_name('hmz_runtime.py').resolve(), Path(__file__).with_name('hmz_flow').resolve() / '__init__.py']}
+        manifest['executor_sources'] = {str(p): digest(p) for p in [Path(__file__).resolve(), Path(__file__).with_name('hmz_runtime.py').resolve(), Path(__file__).with_name('hmz_flow').resolve() / '__init__.py', Path(__file__).resolve().parents[1] / 'round_progress.py']}
         prompt = directory / 'prompt.txt'
-        prompt.write_text('Read AGENTS.md and TASK.md. Then read the latest plans, results, request ledgers and recipes under runs/ before choosing one next experiment. Preserve the original absolute deadline and every request counter. Reuse prior evidence; do not repeat completed or rejected experiments without a recorded changed precondition. Use the trusted external evaluation service. Persist measured reusable mechanisms and failed directions with evidence under runs/recipes/. Each fresh session continues the same task.\n')
+        prompt.write_text(round_prompt())
         manifest['prompt_sha256'] = digest(prompt)
         for name in ['execution.json', 'launch.json']:
             (directory / name).unlink(missing_ok=True)

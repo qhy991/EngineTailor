@@ -97,3 +97,30 @@ def test_final_gate_requires_external_target_checkout(tmp_path):
     source.symlink_to(__file__)
     with pytest.raises(ValueError, match="trusted target checkout"):
         final_gate_command(tmp_path)
+
+
+def test_preflight_exercises_index_without_changing_head_or_real_index(repo, tmp_path):
+    from orchestrate.hmz_clef_judge import submission_preflight
+    source=repo/'enginetailor/models/clef_flash/explore_gate.py'
+    source.parent.mkdir(parents=True)
+    source.write_text('# trusted test target entry')
+    run(repo,'add','.')
+    run(repo,'commit','-qm','target fixture')
+    seed=run(repo,'rev-parse','HEAD')
+    before=(repo/'.git/index').read_bytes()
+    config=dict(repository=str(repo),seed_commit=seed,mutable_paths=['engine.py'],evidence_root=str(tmp_path/'receipts'))
+    result=submission_preflight(config,seed)
+    assert result['model_requests']==0
+    assert 'isolated_index' in result['checked']
+    assert (repo/'.git/index').read_bytes()==before
+    assert run(repo,'rev-parse','HEAD')==seed
+
+
+def test_preflight_denied_metadata_fails_before_model_or_pass(repo, tmp_path):
+    from unittest.mock import patch
+    from orchestrate.hmz_clef_judge import submission_preflight
+    config=dict(repository=str(repo),seed_commit=run(repo,'rev-parse','HEAD'),mutable_paths=['engine.py'],evidence_root=str(tmp_path/'receipts'))
+    with patch('orchestrate.hmz_clef_judge.tempfile.TemporaryFile',side_effect=PermissionError('shared git metadata denied')):
+        with pytest.raises(PermissionError,match='shared git'):
+            submission_preflight(config,config['seed_commit'])
+    assert not (tmp_path/'receipts').exists()

@@ -80,3 +80,22 @@ class PackageLifecycleTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+def test_preflight_failure_does_not_start_clock(tmp_path):
+    from unittest.mock import patch
+    (tmp_path/'tests').mkdir()
+    for path in ['AGENTS.md','TASK.md','tests/check.py']:
+        (tmp_path/path).write_text('fixture')
+    env={'source':{'vcs_info':{'commit_id':executor.PIN}},'sha256':'fixed'}
+    with patch.object(executor,'environment',return_value=env):
+        executor.prepare(tmp_path,python='/python',agent='codex/test:xhigh',hours=12)
+        with patch.object(executor,'submission_preflight',side_effect=PermissionError('git denied')), \
+             patch.object(executor.subprocess,'Popen') as spawn:
+            import pytest
+            with pytest.raises(PermissionError,match='git denied'):
+                executor.start(tmp_path)
+        spawn.assert_not_called()
+    manifest=json.loads((tmp_path/executor.CONTROL/'manifest.json').read_text())
+    assert manifest['deadline'] is None
+    assert manifest['started_at'] is None
