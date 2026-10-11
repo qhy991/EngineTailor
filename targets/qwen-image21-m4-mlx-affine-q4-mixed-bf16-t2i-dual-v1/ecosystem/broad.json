@@ -1,0 +1,197 @@
+{
+  "candidates": [
+    {
+      "evidence_urls": [
+        "https://github.com/mflux-community/mflux/tree/f0bf9cf0506a2ae15115af1c72e3dc0093e41597"
+      ],
+      "fit_status": "compatible",
+      "id": "mflux",
+      "license_spdx": "MIT",
+      "mechanisms": [
+        "whole-transformer MLX compilation",
+        "text-prefix KV reuse",
+        "low-RAM lifetime",
+        "norm-RoPE fusion"
+      ],
+      "name": "mflux",
+      "repository": "https://github.com/mflux-community/mflux",
+      "revision": "f0bf9cf0506a2ae15115af1c72e3dc0093e41597",
+      "risks": [
+        "Larger resolution feasibility pending; installed reference immutable; existing optimizations cannot count as a new gain."
+      ],
+      "role": "runtime",
+      "support_claims": [
+        "Selected reference produced three reviewed 512x512 images on this host."
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/ml-explore/mlx/tree/64ea011cb65f14d9ce2737e60db9a4ae91ed7441"
+      ],
+      "fit_status": "compatible",
+      "id": "mlx",
+      "license_spdx": "MIT",
+      "mechanisms": [
+        "Metal execution",
+        "lazy graph compilation",
+        "quantized matmul",
+        "native attention",
+        "Metal kernel DSL"
+      ],
+      "name": "mlx",
+      "repository": "https://github.com/ml-explore/mlx",
+      "revision": "64ea011cb65f14d9ce2737e60db9a4ae91ed7441",
+      "risks": [
+        "Compiler boundary changes may alter rounding or increase fresh-process cost."
+      ],
+      "role": "compiler",
+      "support_claims": [
+        "Installed MLX 0.32.3 executes the pinned mflux path."
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/huggingface/diffusers/tree/85c9fa4caee33d1c5b473395784471d2d7957c1b"
+      ],
+      "fit_status": "unverified",
+      "id": "diffusers",
+      "license_spdx": "Apache-2.0",
+      "mechanisms": [
+        "Qwen-Image-2.1 reference scheduling",
+        "pipeline structure"
+      ],
+      "name": "diffusers",
+      "repository": "https://github.com/huggingface/diffusers",
+      "revision": "85c9fa4caee33d1c5b473395784471d2d7957c1b",
+      "risks": [
+        "Different runtime and precision; 16GiB fit and numerical equivalence unproved."
+      ],
+      "role": "model_implementation",
+      "support_claims": [
+        "Pinned source copy documents a readable independent pipeline."
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/QwenLM/Qwen-Image-2.1/tree/1993c3a4821f977df0b6dd2661ff5b40239aa55a"
+      ],
+      "fit_status": "unverified",
+      "id": "qwen-image21-official",
+      "license_spdx": "UNKNOWN",
+      "mechanisms": [
+        "official model architecture",
+        "image evaluation guidance"
+      ],
+      "name": "qwen-image21-official",
+      "repository": "https://github.com/QwenLM/Qwen-Image-2.1",
+      "revision": "1993c3a4821f977df0b6dd2661ff5b40239aa55a",
+      "risks": [
+        "Repository license not independently resolved here; selected model license is retained separately."
+      ],
+      "role": "model_implementation",
+      "support_claims": [
+        "Official source identified during preparation."
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://huggingface.co/JoyFusionAI/Qwen-Image-2.1-MLX-4bit/tree/c78c0880dfa969d42a406e6abfadc2375bfa118d"
+      ],
+      "fit_status": "compatible",
+      "id": "joyfusion-q4",
+      "license_spdx": "LicenseRef-Qwen-Research-2026",
+      "mechanisms": [
+        "mixed-component quantized export"
+      ],
+      "name": "joyfusion-q4",
+      "repository": "https://huggingface.co/JoyFusionAI/Qwen-Image-2.1-MLX-4bit",
+      "revision": "c78c0880dfa969d42a406e6abfadc2375bfa118d",
+      "risks": [
+        "Pinned input dependency only; alternative export changes target precision."
+      ],
+      "role": "model_converter",
+      "support_claims": [
+        "Exact 20-file export verified by preparation download receipt."
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/Orbiter/mflux-server/tree/7e26074e4da5be36eb34d1c27ab50a9afa6cdabb"
+      ],
+      "fit_status": "plausible",
+      "id": "orbiter-context",
+      "license_spdx": "Apache-2.0",
+      "mechanisms": [
+        "context-cache ownership",
+        "layout-sensitive reuse"
+      ],
+      "name": "orbiter-context",
+      "repository": "https://github.com/Orbiter/mflux-server",
+      "revision": "7e26074e4da5be36eb34d1c27ab50a9afa6cdabb",
+      "risks": [
+        "Different hardware and precision; current reference already caches text KV; denoising-only performance is not this metric."
+      ],
+      "role": "memory_management",
+      "support_claims": [
+        "Pinned source discusses Qwen21 context reuse and image fidelity checks."
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/The-Focus-AI/qwen-image-2.1-mlx/tree/c9b83063bcfe79ecd6200e7b2ab89d15306b8703"
+      ],
+      "fit_status": "incompatible",
+      "id": "focus-runner",
+      "license_spdx": "UNKNOWN",
+      "mechanisms": [
+        "process-lifetime comparisons",
+        "MLX versus GGUF measurements"
+      ],
+      "name": "focus-runner",
+      "repository": "https://github.com/The-Focus-AI/qwen-image-2.1-mlx",
+      "revision": "c9b83063bcfe79ecd6200e7b2ab89d15306b8703",
+      "risks": [
+        "Unresolved license; different weights/device/settings; no implementation copying or timing transfer."
+      ],
+      "role": "benchmark",
+      "support_claims": [
+        "External runner reports M4 Max 64GiB comparisons."
+      ]
+    }
+  ],
+  "coverage": "partial",
+  "expires_at": "2026-10-12T00:43:14Z",
+  "generated_at": "2026-10-11T01:07:20Z",
+  "kind": "enginetailor.ecosystem-snapshot",
+  "queries": [
+    "Qwen Image 2.1 MLX Metal MFlux compile quantized attention low ram github",
+    "Qwen Image 2.1 inference benchmark diffusion official text image evaluation",
+    "Preparation primary-source review covers runtime, compiler, scheduling/cache, kernel library/DSL, quantization/model conversion and evaluation; communication excluded for one physical M4."
+  ],
+  "schema_version": 2,
+  "target": {
+    "accelerator": "Apple M4",
+    "accelerator_count": 1,
+    "architecture_features": [
+      "diffusion-transformer",
+      "text-conditioning",
+      "vae",
+      "text-kv-prefix-cache"
+    ],
+    "hardware_features": [
+      "unified-memory=16GiB",
+      "single-physical-Metal-device"
+    ],
+    "model": "JoyFusionAI/Qwen-Image-2.1-MLX-4bit",
+    "model_revision": "c78c0880dfa969d42a406e6abfadc2375bfa118d",
+    "precision": "transformer-affine-q4-text-encoder-bf16-vae-mixed-q4-bf16",
+    "runtime": "mflux",
+    "runtime_revision": "f0bf9cf0506a2ae15115af1c72e3dc0093e41597",
+    "software_stack": [
+      "mlx=0.32.3",
+      "macOS=27.0.1",
+      "mflux=f0bf9cf0506a2ae15115af1c72e3dc0093e41597"
+    ],
+    "workload": "fresh-process-t2i-b1-512x512-and-1024x576-40steps-linear-guidance1-lowram"
+  }
+}
