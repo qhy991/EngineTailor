@@ -51,6 +51,22 @@ or correct experimental results. Scripted SDK tests prove flow wiring
 and exact resume only; authenticated lifecycle and target runs remain separate
 validation evidence. The default EngineTailor execution path is unchanged.
 
+## Explicit flow migration
+
+For an existing package, stop and archive its old execution through the controlled
+switch command, then resume:
+
+```sh
+python -m orchestrate.campaign.hmz_executor switch-flow --workspace /path/to/package --flow ralph_loop
+python -m orchestrate.campaign.hmz_executor resume --workspace /path/to/package
+```
+
+Switching preserves the original start time, absolute deadline, frozen inputs and
+request ledgers. It archives prior control records and starts a new Ralph epic;
+it cannot resume the Goal epic as a different flow. Subsequent Ralph resumes use
+that exact Ralph epic. A flow migration neither adds optimization time nor resets
+model-call allowances. Do not manually edit fingerprints or ledgers to migrate.
+
 ## Recipe retention and publication
 
 Both flow choices retain execution state. Neither automatically curates or
