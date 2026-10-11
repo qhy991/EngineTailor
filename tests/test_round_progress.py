@@ -86,3 +86,14 @@ def test_sdk_host_stops_on_three_identical_blockers(tmp_path):
     assert run.stopped and run.closed
     assert result['status']=='blocked'
     assert result['progress']['consecutive_no_progress']==3
+
+
+def test_relative_inputs_resolve_against_selected_workspace(tmp_path):
+    from pathlib import Path
+    (tmp_path/'engine.py').write_text('candidate')
+    (tmp_path/'result.json').write_text('{"measured": true}')
+    value=record(tmp_path,round_id='relative',outcome='experiment',
+                 candidate=Path('engine.py'),evidence=Path('result.json'),
+                 parent_best='a'*40,next_action='Submit candidate')
+    assert value['status']=='recorded'
+    assert read_records(tmp_path)[0]['candidate']=='engine.py'

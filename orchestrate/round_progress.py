@@ -51,13 +51,13 @@ def record(workspace: Path, *, round_id: str, outcome: str, evidence: Path,
         raise ValueError('parent best must be a full commit')
     hashes = {}
     for name, file in [('candidate', candidate), ('evidence', evidence)]:
-        file = file.resolve()
+        file = (file if file.is_absolute() else workspace / file).resolve()
         if not file.is_relative_to(workspace) or not file.is_file():
             raise ValueError('handoff inputs must be files inside the workspace')
         hashes[name + '_sha256'] = hashlib.sha256(file.read_bytes()).hexdigest()
     value = dict(round_id=round_id, outcome=outcome, parent_best_commit=parent_best,
-                 candidate=str(candidate.resolve().relative_to(workspace)),
-                 evidence=str(evidence.resolve().relative_to(workspace)),
+                 candidate=str((candidate if candidate.is_absolute() else workspace / candidate).resolve().relative_to(workspace)),
+                 evidence=str((evidence if evidence.is_absolute() else workspace / evidence).resolve().relative_to(workspace)),
                  next_action=next_action, blocker=blocker.strip(), **hashes)
     root = workspace / 'runs' / 'handoffs'
     root.mkdir(parents=True, exist_ok=True)
