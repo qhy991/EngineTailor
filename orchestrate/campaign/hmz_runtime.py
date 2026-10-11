@@ -20,7 +20,7 @@ def write_receipt(path: Path, receipt: dict[str, Any]) -> None:
 
 
 def run_goal(*, workspace: Path, task: str, agent: str, deadline: float,
-             receipt_path: Path, resume_epic: str | None = None) -> dict[str, Any]:
+             receipt_path: Path, resume_epic: str | None = None, flow: str = "goal") -> dict[str, Any]:
     """Run one goal with an external absolute deadline and an exact resume epic.
 
     This host holds the package execution lock throughout this call.
@@ -31,7 +31,7 @@ def run_goal(*, workspace: Path, task: str, agent: str, deadline: float,
     owner = (receipt_path.parent / "execution.lock").open("a")
     fcntl.flock(owner, fcntl.LOCK_EX | fcntl.LOCK_NB)
     receipt = {
-        "schema": 1, "pid": os.getpid(), "workspace": str(workspace.resolve()),
+        "schema": 1, "flow": flow, "pid": os.getpid(), "workspace": str(workspace.resolve()),
         "deadline": deadline, "resume_epic": resume_epic, "epic": None,
         "status": "starting", "started_at": time.time(),
     }
@@ -43,8 +43,11 @@ def run_goal(*, workspace: Path, task: str, agent: str, deadline: float,
             raise ValueError("EngineTailor absolute deadline has expired")
         if resume_epic is not None and not Path(resume_epic).is_dir():
             raise ValueError("The exact previous Humanize epic is unavailable")
+        if flow not in {"goal", "ralph_loop"}:
+            raise ValueError("unsupported flow")
         run = Hmz(workspace).run(
-            FLOW, task, agents={"worker": agent},
+            FLOW if flow == "goal" else "ralph_loop", task,
+            agents={"worker" if flow == "goal" else "agent": agent},
             budget={"duration": timedelta(seconds=remaining), "graceful": False},
             resume=resume_epic or False,
         )
@@ -53,6 +56,11 @@ def run_goal(*, workspace: Path, task: str, agent: str, deadline: float,
         write_receipt(receipt_path, receipt)
         owner.close()
         raise
+    turn_events = []
+    def observe(agent, session, event):
+        if event.kind in {"text", "thinking", "tool", "tool_use", "result"}:
+            turn_events.append(event.kind)
+    run.watch(observe)
     stopped = False
     stop_started = None
     observed_goal = False
@@ -72,14 +80,17 @@ def run_goal(*, workspace: Path, task: str, agent: str, deadline: float,
         run.start()
         while True:
             complete = run.wait(0.2)
-            observed_goal = observed_goal or goal_was_created(
-                database=goal_database, objective=task.rstrip('\n'), created_after_ms=created_ms)
-            if not observed_goal and time.time() - receipt['started_at'] > 60:
+            observed_goal = observed_goal or (flow == "goal" and goal_was_created(
+                database=goal_database, objective=task.rstrip('\n'), created_after_ms=created_ms))
+            observed = observed_goal if flow == 'goal' else bool(turn_events)
+            if not observed and time.time() - receipt['started_at'] > 60:
                 run.stop()
-                raise RuntimeError('tracked Codex Goal was not observed within 60 seconds')
+                raise RuntimeError('flow activity was not observed within 60 seconds')
             receipt['goal_observed'] = observed_goal
+            receipt['turn_observed'] = bool(turn_events)
+            receipt['turn_event_count'] = len(turn_events)
             receipt.update(epic=str(run.epic) if run.epic else None,
-                           status="stopping" if stopped else "running" if observed_goal else "awaiting_goal")
+                           status="stopping" if stopped else "running" if observed else "awaiting_activity")
             write_receipt(receipt_path, receipt)
             if complete:
                 break
@@ -93,7 +104,7 @@ def run_goal(*, workspace: Path, task: str, agent: str, deadline: float,
                 if os.getpgrp() == os.getpid():
                     os.killpg(os.getpgrp(), signal.SIGKILL)
                 raise RuntimeError("harness cleanup timed out")
-        if not stopped and not observed_goal and run.raised is None:
+        if flow == "goal" and not stopped and not observed_goal and run.raised is None:
             raise RuntimeError("flow ended without an observed tracked Goal")
         receipt.update(status="stopped" if stopped else "failed" if run.raised else "returned",
                        ended_at=time.time(), error=str(run.raised) if run.raised else None)
@@ -119,10 +130,11 @@ def main() -> int:
     parser.add_argument('--deadline', type=float, required=True)
     parser.add_argument('--receipt', type=Path, required=True)
     parser.add_argument('--resume-epic')
+    parser.add_argument('--flow', choices=['goal', 'ralph_loop'], default='goal')
     args = parser.parse_args()
     result = run_goal(workspace=args.workspace, task=args.task.read_text(),
                       agent=args.agent, deadline=args.deadline,
-                      receipt_path=args.receipt, resume_epic=args.resume_epic)
+                      receipt_path=args.receipt, resume_epic=args.resume_epic, flow=args.flow)
     return 1 if result['status'] == 'failed' else 0
 
 

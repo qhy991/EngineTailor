@@ -48,12 +48,14 @@ print(json.dumps({'version':x.version,'source':json.loads(x.read_text('direct_ur
     return json.loads(result.stdout)
 
 
-def prepare(workspace: Path, *, python: str, agent: str, hours: float) -> dict:
+def prepare(workspace: Path, *, python: str, agent: str, hours: float, flow: str = "goal") -> dict:
     workspace = workspace.resolve()
     if not 0 < hours <= 168:
         raise ValueError('hours must be positive and at most 168')
     if not agent.startswith('codex/'):
         raise ValueError('this flow requires the tracked Codex Goal harness')
+    if flow not in {'goal', 'ralph_loop'}:
+        raise ValueError('unsupported flow')
     files = ['AGENTS.md', 'TASK.md']
     files += [str(p.relative_to(workspace)) for p in sorted((workspace / 'tests').rglob('*')) if p.is_file() and '__pycache__' not in p.parts and p.suffix != '.pyc']
     if len(files) == 2:
@@ -76,7 +78,7 @@ def prepare(workspace: Path, *, python: str, agent: str, hours: float) -> dict:
         dirty = subprocess.check_output(['git', '-C', str(local), 'status', '--porcelain'], text=True).strip()
         if revision != PIN or dirty:
             raise ValueError('local Humanize source must be clean at the pinned commit')
-    manifest = {'schema': 1, 'executor': 'hmz', 'workspace': str(workspace),
+    manifest = {'schema': 1, 'executor': 'hmz', 'flow': flow, 'workspace': str(workspace),
                 'python': str(Path(python).absolute()), 'agent': agent, 'hours': hours,
                 'upstream_commit': PIN, 'environment': env, 'inputs': hashes,
                 'executor_sources': {str(p): digest(p) for p in [Path(__file__).resolve(), Path(__file__).with_name('hmz_runtime.py').resolve(), Path(__file__).with_name('hmz_flow').resolve() / '__init__.py']},
@@ -104,8 +106,8 @@ def status(workspace: Path) -> dict:
         proc = subprocess.run(['ps', '-p', str(pid), '-o', 'command='], capture_output=True, text=True)
         alive = proc.returncode == 0 and 'orchestrate.campaign.hmz_runtime' in proc.stdout and str(directory / 'execution.json') in proc.stdout
     receipt['process_alive'] = alive
-    receipt['healthy'] = alive and receipt['status'] == 'running' and receipt.get('goal_observed', False) and time.time() < receipt['deadline']
-    if not alive and receipt['status'] in {'starting', 'running', 'stopping', 'awaiting_goal'}:
+    receipt['healthy'] = alive and receipt['status'] == 'running' and receipt.get('turn_observed' if receipt.get('flow') == 'ralph_loop' else 'goal_observed', False) and time.time() < receipt['deadline']
+    if not alive and receipt['status'] in {'starting', 'running', 'stopping', 'awaiting_goal', 'awaiting_activity'}:
         receipt['status'] = 'interrupted'
     return receipt
 
@@ -133,7 +135,7 @@ def start(workspace: Path, *, resume: bool = False) -> dict:
             if not resume:
                 raise ValueError('existing execution requires explicit resume')
             epic = previous.get('epic')
-            if not epic:
+            if not epic and not manifest.get('flow_switch_pending', False):
                 raise ValueError('no exact resumable epic; inspect the failed startup')
         elif resume:
             raise ValueError('package has never started')
@@ -152,13 +154,16 @@ def start(workspace: Path, *, resume: bool = False) -> dict:
             (directory / f'execution-{attempt}.json').write_bytes(receipt.read_bytes())
         argv = [manifest['python'], '-m', 'orchestrate.campaign.hmz_runtime',
                 '--workspace', str(workspace), '--task', str(prompt), '--agent', manifest['agent'],
-                '--deadline', str(manifest['deadline']), '--receipt', str(receipt)]
+                '--deadline', str(manifest['deadline']), '--receipt', str(receipt),
+                '--flow', manifest.get('flow', 'goal')]
         if epic:
             argv += ['--resume-epic', epic]
         with (directory / f'host-{attempt}.log').open('wb') as log:
             proc = subprocess.Popen(argv, cwd=Path(__file__).resolve().parents[2],
                                     stdin=subprocess.DEVNULL, stdout=log, stderr=log,
                                     start_new_session=True)
+        manifest.pop('flow_switch_pending', None)
+        write_receipt(manifest_path, manifest)
         # Save the handle before releasing ownership; the child replaces this atomically.
         write_receipt(directory / 'launch.json', {'pid': proc.pid, 'started_at': time.time()})
     for _ in range(100):
@@ -186,19 +191,64 @@ def stop(workspace: Path) -> dict:
         return current
 
 
+def switch_flow(workspace: Path, flow: str) -> dict:
+    """Owner-requested migration. Preserve absolute budget and all task data."""
+    workspace = workspace.resolve()
+    if flow not in {'goal', 'ralph_loop'}:
+        raise ValueError('unsupported flow')
+    stop(workspace)
+    with locked(workspace) as directory:
+        if status(workspace)['process_alive']:
+            raise ValueError('executor is still alive')
+        path = directory / 'manifest.json'
+        manifest = json.loads(path.read_text())
+        if manifest.get('flow', 'goal') == flow:
+            raise ValueError('flow is already selected')
+        if manifest['deadline'] is None or manifest['deadline'] <= time.time():
+            raise ValueError('migration requires an unexpired started task')
+        for name, expected in manifest['inputs'].items():
+            if digest(workspace / name) != expected:
+                raise ValueError(f'protected package input changed: {name}')
+        if environment(manifest['python']) != manifest['environment']:
+            raise ValueError('Humanize environment changed')
+        archive = directory / f'flow-switch-{time.time_ns()}'
+        archive.mkdir()
+        for name in ['manifest.json', 'execution.json', 'launch.json', 'prompt.txt']:
+            item = directory / name
+            if item.exists():
+                (archive / name).write_bytes(item.read_bytes())
+        previous_flow = manifest.get('flow', 'goal')
+        manifest['flow'] = flow
+        manifest['flow_switch_pending'] = True
+        manifest['executor_sources'] = {str(p): digest(p) for p in [Path(__file__).resolve(), Path(__file__).with_name('hmz_runtime.py').resolve(), Path(__file__).with_name('hmz_flow').resolve() / '__init__.py']}
+        prompt = directory / 'prompt.txt'
+        prompt.write_text('Read AGENTS.md and TASK.md. Then read the latest plans, results, request ledgers and recipes under runs/ before choosing one next experiment. Preserve the original absolute deadline and every request counter. Reuse prior evidence; do not repeat completed or rejected experiments without a recorded changed precondition. Use the trusted external evaluation service. Persist measured reusable mechanisms and failed directions with evidence under runs/recipes/. Each fresh session continues the same task.\n')
+        manifest['prompt_sha256'] = digest(prompt)
+        for name in ['execution.json', 'launch.json']:
+            (directory / name).unlink(missing_ok=True)
+        write_receipt(path, manifest)
+        write_receipt(archive / 'migration.json', {'from': previous_flow, 'to': flow,
+                      'started_at': manifest['started_at'], 'deadline': manifest['deadline'],
+                      'changed_at': time.time(), 'source': 'owner-requested switch-flow'})
+        return manifest
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=['prepare', 'start', 'resume', 'status', 'stop'])
+    parser.add_argument('action', choices=['prepare', 'start', 'resume', 'status', 'stop', 'switch-flow'])
     parser.add_argument('--workspace', type=Path, required=True)
     parser.add_argument('--python')
     parser.add_argument('--agent', default='codex/gpt-6-astra:xhigh')
+    parser.add_argument('--flow', choices=['goal', 'ralph_loop'], default='goal')
     parser.add_argument('--hours', type=float, default=12)
     args = parser.parse_args()
     try:
         if args.action == 'prepare':
             if not args.python:
                 raise ValueError('prepare requires --python')
-            result = prepare(args.workspace, python=args.python, agent=args.agent, hours=args.hours)
+            result = prepare(args.workspace, python=args.python, agent=args.agent, hours=args.hours, flow=args.flow)
+        elif args.action == 'switch-flow':
+            result = switch_flow(args.workspace, args.flow)
         elif args.action in {'start', 'resume'}:
             result = start(args.workspace, resume=args.action == 'resume')
         else:

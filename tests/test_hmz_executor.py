@@ -55,6 +55,23 @@ class PackageLifecycleTests(unittest.TestCase):
             executor.start(self.root, resume=True)
         self.assertEqual(json.loads((directory / 'manifest.json').read_text())['deadline'], manifest['deadline'])
 
+    def test_switch_flow_archives_goal_and_preserves_budget(self):
+        directory = self.root / executor.CONTROL
+        path = directory / 'manifest.json'
+        manifest = json.loads(path.read_text())
+        manifest.update(started_at=time.time()-20, deadline=time.time()+100)
+        path.write_text(json.dumps(manifest))
+        (directory / 'execution.json').write_text(json.dumps({'status': 'stopped', 'epic': '/old/goal'}))
+        result = executor.switch_flow(self.root, 'ralph_loop')
+        self.assertEqual(result['deadline'], manifest['deadline'])
+        self.assertEqual(result['started_at'], manifest['started_at'])
+        self.assertEqual(result['flow'], 'ralph_loop')
+        self.assertTrue(result['flow_switch_pending'])
+        self.assertFalse((directory / 'execution.json').exists())
+        archives = list(directory.glob('flow-switch-*'))
+        self.assertEqual(len(archives), 1)
+        self.assertEqual(json.loads((archives[0]/'execution.json').read_text())['epic'], '/old/goal')
+
     def test_live_executor_cannot_duplicate(self):
         with patch.object(executor, 'status', return_value={'process_alive': True}):
             with self.assertRaisesRegex(ValueError, 'live executor'):
