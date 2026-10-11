@@ -130,6 +130,26 @@ else
 fi
 [ -f "$TASK_SRC" ] || { echo "no task file: $TASK_SRC" >&2; exit 1; }
 
+# Campaigns pass both the human-readable lane and the exact immutable commit.
+# One-shot callers may keep using ENGINETAILOR_TASK_BASE; it is resolved once here.
+TASK_BASE_REF="${ENGINETAILOR_TASK_BASE_REF:-${ENGINETAILOR_TASK_BASE:-main}}"
+TASK_BASE_COMMIT="${ENGINETAILOR_TASK_BASE_COMMIT:-}"
+if [ -z "$TASK_BASE_COMMIT" ]; then
+  TASK_BASE_COMMIT="$(git -C "$REPO" rev-parse --verify "${TASK_BASE_REF}^{commit}" 2>/dev/null)" || {
+    echo "task base ref does not resolve to a commit: $TASK_BASE_REF" >&2
+    exit 1
+  }
+else
+  RESOLVED_TASK_BASE="$(git -C "$REPO" rev-parse --verify "${TASK_BASE_COMMIT}^{commit}" 2>/dev/null)" || {
+    echo "ENGINETAILOR_TASK_BASE_COMMIT does not resolve: $TASK_BASE_COMMIT" >&2
+    exit 1
+  }
+  [ "$RESOLVED_TASK_BASE" = "$TASK_BASE_COMMIT" ] || {
+    echo "ENGINETAILOR_TASK_BASE_COMMIT must be one canonical full commit id" >&2
+    exit 1
+  }
+fi
+
 # Compile the human task into the machine-readable brief the worker will read.
 # This happens before worktree/session mutation. Strict v1 tasks fail closed;
 # historical tasks remain usable but print migration warnings.
@@ -142,6 +162,7 @@ trap cleanup_task_contract EXIT
   cd "$REPO"
   python3 -m orchestrate.task_contract "$TASK_SRC" \
     --repo-root "$REPO" \
+    --gate-source-commit "$TASK_BASE_COMMIT" \
     --json-out "$TASK_CONTRACT_TMP"
 )
 
@@ -162,25 +183,6 @@ if [ "${ENGINETAILOR_REQUIRE_VENDOR_CLOSURE:-1}" != "0" ]; then
   echo "vendor closure: OK ($VENDOR_REPORT)"
 fi
 
-# Campaigns pass both the human-readable lane and the exact immutable commit.
-# One-shot callers may keep using ENGINETAILOR_TASK_BASE; it is resolved once here.
-TASK_BASE_REF="${ENGINETAILOR_TASK_BASE_REF:-${ENGINETAILOR_TASK_BASE:-main}}"
-TASK_BASE_COMMIT="${ENGINETAILOR_TASK_BASE_COMMIT:-}"
-if [ -z "$TASK_BASE_COMMIT" ]; then
-  TASK_BASE_COMMIT="$(git -C "$REPO" rev-parse --verify "${TASK_BASE_REF}^{commit}" 2>/dev/null)" || {
-    echo "task base ref does not resolve to a commit: $TASK_BASE_REF" >&2
-    exit 1
-  }
-else
-  RESOLVED_TASK_BASE="$(git -C "$REPO" rev-parse --verify "${TASK_BASE_COMMIT}^{commit}" 2>/dev/null)" || {
-    echo "ENGINETAILOR_TASK_BASE_COMMIT does not resolve: $TASK_BASE_COMMIT" >&2
-    exit 1
-  }
-  [ "$RESOLVED_TASK_BASE" = "$TASK_BASE_COMMIT" ] || {
-    echo "ENGINETAILOR_TASK_BASE_COMMIT must be one canonical full commit id" >&2
-    exit 1
-  }
-fi
 NEW_WORKTREE=0
 if [ ! -d "$WT" ]; then
   git -C "$REPO" worktree add "$WT" -b "task/$SLUG" "$TASK_BASE_COMMIT"
