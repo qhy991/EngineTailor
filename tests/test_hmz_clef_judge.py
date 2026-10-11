@@ -79,3 +79,21 @@ def test_final_is_once_across_candidates(repo, tmp_path):
     run(repo, "commit", "-qam", "candidate")
     with pytest.raises(FileExistsError):
         freeze(config, run(repo, "rev-parse", "HEAD"), "final2", final=True)
+
+
+def test_final_gate_requires_external_target_checkout(tmp_path):
+    from orchestrate.hmz_clef_judge import prepare_final_contract, final_gate_command
+    import shlex
+    import sys
+    with pytest.raises(ValueError, match="trusted target checkout lacks final evaluator"):
+        prepare_final_contract(tmp_path, "a" * 40, "final")
+    assert not (tmp_path / "TASK.md").exists()
+    source = tmp_path / "enginetailor/models/clef_flash/gate.py"
+    source.parent.mkdir(parents=True)
+    source.write_text("# supplied by trusted target checkout\n")
+    module, command = final_gate_command(tmp_path)
+    assert shlex.split(command) == [sys.executable, "-m", module]
+    source.unlink()
+    source.symlink_to(__file__)
+    with pytest.raises(ValueError, match="trusted target checkout"):
+        final_gate_command(tmp_path)

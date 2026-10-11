@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 import re
 import signal
+import shlex
 import subprocess
 import sys
 
@@ -141,7 +142,16 @@ def bind_context(config, directory, checkout, candidate, config_sha):
     return gate, protocol
 
 
+def final_gate_command(checkout):
+    module = "enginetailor.models.clef_flash.gate"
+    source = Path(checkout).joinpath(*module.split(".")).with_suffix(".py")
+    if not source.is_file() or not source.resolve().is_relative_to(Path(checkout).resolve()):
+        raise ValueError("trusted target checkout lacks final evaluator: " + str(source))
+    return module, shlex.join([sys.executable, "-m", module])
+
+
 def prepare_final_contract(checkout, candidate, round_id):
+    gate_module, gate_command = final_gate_command(checkout)
     fields = {
         "task_contract_version": 2, "change_class": "measurement",
         "source_change_paths": "", "integration_policy": "archive_only",
@@ -154,9 +164,9 @@ def prepare_final_contract(checkout, candidate, round_id):
         "model": "mlx-community/clef-flash-4bit", "hardware": "Apple M1 Pro",
         "accelerator_count": 1, "workload": "text batch=1 max_total_input=4096 truncate=False",
         "primary_metric": "request_ms", "metric_direction": "lower",
-        "benchmark_command": "python -m enginetailor.models.clef_flash.gate",
-        "benchmark_repeats": 5, "gate_module": "enginetailor.models.clef_flash.gate",
-        "gate_command": "python -m enginetailor.models.clef_flash.gate",
+        "benchmark_command": gate_command,
+        "benchmark_repeats": 5, "gate_module": gate_module,
+        "gate_command": gate_command,
         "precision": "mlx_affine_q4_g64", "noise_budget": "frozen A/A",
         "win_bar": "SLA: maxabs <= 0.001; meanabs <= 0.0001; top agreement >= 99%; final faithful probability gate",
         "headroom_citation": "final qualification, no optimization claim",
