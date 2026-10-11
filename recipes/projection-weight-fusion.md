@@ -13,7 +13,7 @@ date: 2026-07-11
 model-scope: dense-transformer (separate q/k/v and gate/up projections)
 preconditions: launch- or memory-bound small-M regime; keep an unfused reference and verify teacher-forced top-1; use strict/bit-exact only after the exact target shapes prove it
 failure-modes: GEMM N can select a different BF16 accumulation schedule despite algebraic identity; at large prefill M the big GEMMs saturate (~1.0x); popping originals breaks any unfused reference/consumer
-transfer: qwen3.5-2b/rtx5070 prefill already separate q/k/v (N/A); llama3.1-8b/B200 keeps fused candidate weights but executes separate reference projections; qwen3.8-27b/RTX4090 first-1K GDN a/b direct M8 passed at 4.2412x operator speedup and -9.13% paired TTFT with exact 5/5 runtime records; Qwen3-0.6B/Apple M4/BF16/B1 P512 O128 synchronized decode (2026-10-02) DID_NOT_HOLD — gate/up, decode QKV and compiled gate/up consumer median paired gains -1.162237%, -1.103601%, -0.371341%, positive blocks 1/5,1/5,0/5; numerical gate 220/222 throughout; runs/m4-projection-fusion/RESULT.md
+transfer: qwen3.5-2b/rtx5070 prefill already separate q/k/v (N/A); llama3.1-8b/B200 keeps fused candidate weights but executes separate reference projections; qwen3.8-27b/RTX4090 first-1K GDN a/b direct M8 passed at 4.2412x operator speedup and -9.13% paired TTFT with exact 5/5 runtime records; Qwen3-0.6B/Apple M4/BF16/B1 P512 O128 synchronized decode (2026-10-02) DID_NOT_HOLD — gate/up, decode QKV and compiled gate/up consumer median paired gains -1.162237%, -1.103601%, -0.371341%, positive blocks 1/5,1/5,0/5; numerical gate 220/222 throughout; runs/m4-projection-fusion/RESULT.md; Qwen-Image-2.1/Apple M4/affine-Q4 (2026-10-11) exploratory gate/proj packing showed no single-observation lead at either size, exact RGB on 2/2 images, stability unknown; campaigns/qwen-image21-m4-12h-20261011-s01/hmz-evaluations/exp01-screen/ROOT-RESULT.md
 ---
 
 Concatenate q/k/v into one QKV weight and gate/up into one gate_up weight:
@@ -96,3 +96,21 @@ changed measured complete-consumer evidence. Exact hashes and samples are in
 runs/m4-projection-fusion/RESULT.md and its evidence directory. The final
 restored runtime's sixteen identical answers do not semantically qualify the
 rejected prototypes.
+
+## Transfer: Qwen Image affine-Q4 on M4 (2026-10-11, exploratory)
+
+Candidate `a5b825db` packed sibling quantized MLP gate/proj weights, scales and
+biases without requantization, then split the combined projection. One fresh
+image process per affected size took 208.627 s (512x512) and 482.558 s (1024x576),
+compared descriptively with earlier stock medians of 202.176 s and 463.554 s.
+Both outputs retained exact RGB and root visual review found no regression.
+The trial stopped with no observed lead; no source was promoted.
+
+This is an exploratory transfer check, not a paired performance rejection or a
+new ANTI recipe. Cancelled A/A remains unapproved, and the small-image timing
+is within the historical stock range. Stability and full numerical qualification
+are unknown. The source-level projection-call reduction does not measure
+recoverable GPU time; packing cost and split-consumer layout remain unisolated
+hypotheses. Revisit only with changed implementation or relevant cost evidence,
+not a same-candidate reroll. See the bound plan, receipts, images, diff and review
+in `campaigns/qwen-image21-m4-12h-20261011-s01/hmz-evaluations/exp01-screen/`.

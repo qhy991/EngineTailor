@@ -124,3 +124,7 @@ transfer entries and runs/m4-projection-fusion/RESULT.md.
 2026-10-02 QK transfer update: qk-norm-rope-fusion-under-graph records three
 M4 BF16 worker latency misses plus independent rejection of canonical semantic
 delivery. No source was integrated; graph-node reduction did not establish gain.
+
+- 2026-10-11 Qwen Image M4 exploratory transfer: [projection-weight-fusion](projection-weight-fusion.md) records two exact-RGB single-image observations with no speed lead. Stability and full qualification remain unknown; this does not change its CONDITIONAL verdict. [Bound round evidence](../campaigns/qwen-image21-m4-12h-20261011-s01/hmz-evaluations/exp01-screen/ROOT-RESULT.md).
+
+- 2026-10-11 Qwen Image modulation-before-broadcast: [exp02](../campaigns/qwen-image21-m4-12h-20261011-s01/hmz-evaluations/exp02-screen/ROOT-RESULT.md) exact-RGB single observations showed no lead; no causal attribution, so no new recipe or transferred WIN claim.
