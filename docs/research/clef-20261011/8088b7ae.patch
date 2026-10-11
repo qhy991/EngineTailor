@@ -1,0 +1,76 @@
+From 8088b7ae6fe69db2b1508f740c27452be1299f9d Mon Sep 17 00:00:00 2001
+From: qhy991 <846726600@qq.com>
+Date: Sun, 11 Oct 2026 07:16:09 +0800
+Subject: [PATCH] Authorize Clef execution rebinding and eight-hour extension
+
+---
+ .../EXECUTION-BINDING-REPAIR.json             |  8 ++++++
+ .../OBJECTIVE.md                              |  7 ++++++
+ .../USER-EXTENSION-8H.json                    | 25 +++++++++++++++++++
+ 3 files changed, 40 insertions(+)
+ create mode 100644 campaigns/clef-flash9b-m1pro-mlx-10h-20261010/EXECUTION-BINDING-REPAIR.json
+ create mode 100644 campaigns/clef-flash9b-m1pro-mlx-10h-20261010/USER-EXTENSION-8H.json
+
+diff --git a/campaigns/clef-flash9b-m1pro-mlx-10h-20261010/EXECUTION-BINDING-REPAIR.json b/campaigns/clef-flash9b-m1pro-mlx-10h-20261010/EXECUTION-BINDING-REPAIR.json
+new file mode 100644
+index 00000000..92d9f7af
+--- /dev/null
++++ b/campaigns/clef-flash9b-m1pro-mlx-10h-20261010/EXECUTION-BINDING-REPAIR.json
+@@ -0,0 +1,8 @@
++{
++  "approved_by": "parent independent CPU review under explicit user repair authorization",
++  "integration_commit": "3d579b3a3894c4c25d45f67134dc4f83f564f9d7",
++  "deadline_utc": "2026-10-11T09:24:14Z",
++  "independent_tests": "19 passed; actual frozen validate_bindings PASS; remaining_seconds60 PASS",
++  "scope": "execution ledger and deadline only; immutable evidence and math preserved",
++  "model_calls": 0
++}
+diff --git a/campaigns/clef-flash9b-m1pro-mlx-10h-20261010/OBJECTIVE.md b/campaigns/clef-flash9b-m1pro-mlx-10h-20261010/OBJECTIVE.md
+index ba9b5ace..8ef78c99 100644
+--- a/campaigns/clef-flash9b-m1pro-mlx-10h-20261010/OBJECTIVE.md
++++ b/campaigns/clef-flash9b-m1pro-mlx-10h-20261010/OBJECTIVE.md
+@@ -1,3 +1,10 @@
++# User extension and repair authorization
++
++User authorizes protected execution-binding repair, retry and8additional hours.
++Total wall budget18hours from original creation; fixed deadline2026-10-11T09:24:14Z.
++Reserve final90minutes. Preserve all numerical rules, frozen evidence and20-call caps.
++The manager may resume after parent-reviewed binding repair; do not request routine reapproval.
++
+ # Clef Flash 9B: ten-hour optimization continuation
+ 
+ Owner authorizes a NEW ten-hour campaign after workflow repair. Old stopped
+diff --git a/campaigns/clef-flash9b-m1pro-mlx-10h-20261010/USER-EXTENSION-8H.json b/campaigns/clef-flash9b-m1pro-mlx-10h-20261010/USER-EXTENSION-8H.json
+new file mode 100644
+index 00000000..bae587b4
+--- /dev/null
++++ b/campaigns/clef-flash9b-m1pro-mlx-10h-20261010/USER-EXTENSION-8H.json
+@@ -0,0 +1,25 @@
++{
++  "reason": "User requests repair, retry and extension by8h",
++  "created_utc": "2026-10-10T15:24:14Z",
++  "old_deadline_utc": "2026-10-11T01:24:14Z",
++  "new_deadline_utc": "2026-10-11T09:24:14Z",
++  "before": {
++    "max_parallel_workers": 1,
++    "max_tasks": 12,
++    "max_wall_hours": 10.0,
++    "min_e2e_gain": 0.05,
++    "max_consecutive_stops": 3,
++    "auto_merge": true,
++    "worker_timeout_hours": 1.0
++  },
++  "after": {
++    "max_parallel_workers": 1,
++    "max_tasks": 12,
++    "max_wall_hours": 18.0,
++    "min_e2e_gain": 0.05,
++    "max_consecutive_stops": 3,
++    "auto_merge": true,
++    "worker_timeout_hours": 1.0
++  },
++  "recorded_utc": "2026-10-10T23:13:45Z"
++}
+-- 
+2.40.0
+
