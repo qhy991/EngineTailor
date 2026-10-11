@@ -88,6 +88,15 @@ class GateCapability:
 # not optimization acceptance authorities and must never become eligible just
 # because their filenames happen to start with ``gate_``.
 GATES = {
+    "enginetailor.models.qwen_image21.gate": GateCapability(
+        precisions=frozenset({"mlx_affine_q4_mixed_bf16"}),
+        allowed_flags=frozenset({"--mode"}),
+        value_flags=(("--mode", frozenset({"gain", "qualify", "calibrate"})),),
+        required_flags=frozenset({"--mode"}), max_shape_positionals=0,
+        trusted_entry=True, precision_policy="same_quant",
+        semantic_module="enginetailor.models.qwen_image21.gate_semantic",
+        default_timeout_seconds=10800,
+    ),
     "enginetailor.models.mlx.gate_agent_text": GateCapability(
         precisions=frozenset({"bf16"}),
         allowed_flags=frozenset({"--mode"}),

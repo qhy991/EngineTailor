@@ -21,6 +21,10 @@ import fnmatch
 # Exact paths + globs, matched against repository-relative POSIX paths.
 # The union of the Mac and GPU/serve protected-path sets.
 WHOLE_FILE_PATTERNS = (
+    "enginetailor/models/qwen_image21/__init__.py",
+    "enginetailor/models/qwen_image21/collector.py",
+    "tests/test_qwen_image21*.py",
+    "mflux/**",
     "enginetailor/harness.py",
     # Ordinary candidates cannot broaden the generated base or rewrite its checks.
     "enginetailor/substrate.py",

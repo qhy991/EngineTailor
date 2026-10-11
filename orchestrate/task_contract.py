@@ -43,7 +43,7 @@ _ECOSYSTEM_ID_RE = re.compile(r"[a-z0-9][a-z0-9._-]*\Z")
 _TARGET_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\Z")
 _HEX64_RE = re.compile(r"[0-9a-f]{64}\Z")
 _DIRECTIONS = {"lower", "higher"}
-_PRECISIONS = {"bf16", "fp8", "fp16", "q4_k_m"}
+_PRECISIONS = {"bf16", "fp8", "fp16", "q4_k_m", "mlx_affine_q4_mixed_bf16"}
 _EXPLICIT_ACCEPTANCE_RE = re.compile(
     r"(?:"
     r"\b(?:sla|anchor)\b|"
@@ -987,6 +987,26 @@ def compile_task_contract(
         "argv": gate_command_argv or canonical_gate_argv,
         "canonical_argv": canonical_gate_argv,
     }
+    if module == "enginetailor.models.qwen_image21.gate":
+        from enginetailor.models.qwen_image21.gate import compile_binding, ENTRY
+        if front_matter.get("target_id", "").strip() != "qwen-image21-m4-mlx-affine-q4-mixed-bf16-t2i-dual-v1":
+            raise TaskContractError("image gate requires its fixed dual-resolution target")
+        if primary_metric != "paired_fresh_process_image_latency_ratio_geomean" or direction != "lower" or repeats != 3:
+            raise TaskContractError("image gate requires complete-image paired latency, lower direction and three pairs per size")
+        argv = acceptance_contract["argv"]
+        modes = [arg.split("=", 1)[1] for arg in argv if arg.startswith("--mode=")]
+        modes += [argv[index + 1] for index, arg in enumerate(argv[:-1]) if arg == "--mode"]
+        if len(modes) != 1:
+            raise TaskContractError("image gate requires one explicit mode")
+        if change_class == "candidate" and source_change_paths != [ENTRY]:
+            raise TaskContractError("initial image candidate closure is the single reviewed engine.py entry")
+        try:
+            acceptance_contract["qwen_image21"] = compile_binding(
+                front_matter, repo_root=gate_root, change_class=change_class,
+                integration_policy=integration_policy, source_change_paths=source_change_paths,
+                mode=modes[0], task_intent=front_matter.get("task_intent", "evaluation").strip().lower())
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            raise TaskContractError(f"image gate admission refused: {exc}") from exc
     if module == "enginetailor.models.mlx.gate_agent_text":
         from enginetailor.models.mlx.agent_text_protocol import METRIC, PROTOCOL, TARGET_ID, canonical_hash, round_case_ids
         if front_matter.get("target_id", "").strip() != TARGET_ID:
