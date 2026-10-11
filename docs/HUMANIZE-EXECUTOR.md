@@ -46,3 +46,27 @@ The custom flow requires Codex's Goal capability. Health requires observation of
 a durable Goal record as well as a live host. Scripted SDK tests prove flow wiring
 and exact resume only; authenticated lifecycle and target runs remain separate
 validation evidence. The default EngineTailor execution path is unchanged.
+
+## Recipe retention and publication
+
+This is a custom resumable Goal flow, not the upstream Ralph loop. It retains
+execution state; it does not automatically curate or publish recipes.
+
+Every completed round must retain its candidate diff, source hash, evaluation
+receipts and RESULT.md under `runs/<round>/`. When a result explains a transferable
+mechanism, write a draft under `runs/<round>/recipes/` using `recipes/SCHEMA.md`.
+Include the evidence paths, target, workload, measured outcome and conditions
+under which the mechanism should transfer. Keep mechanistic failures as well as
+wins; do not manufacture a recipe for every attempt.
+
+The owner reviews drafts before moving them to `recipes/` and updating its index.
+Recipe publication never admits candidate runtime code or replaces target
+qualification. Preserve these files before cleaning a workspace. This retention
+policy belongs in each prepared package's instructions; updating this document
+does not mutate an already frozen, running package.
+
+The Clef adapter is optional and target-specific. It requires separately supplied
+trusted source and baseline paths, frozen inputs, and a persistent request ledger.
+Its inclusion does not publish or qualify a Clef engine. CPU tests use isolated
+fixtures; authenticated smoke proves the agent connection only, not Metal
+correctness, performance or final target qualification.

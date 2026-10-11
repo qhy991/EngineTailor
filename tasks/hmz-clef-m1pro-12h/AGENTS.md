@@ -21,3 +21,10 @@ rejects and exact source hashes. Do not silently resume historical spent prefixe
 Use Astra xhigh and owner metal-kernelwiki. Serialize Metal through the shared
 lock; timeout inside lock. No new model download or stock542collection. Preserve
 original model precision, input schema, complete joint head and all probabilities.
+
+Retain every round's RESULT.md, exact candidate diff, source hash and evaluation
+receipts under runs/<round>/. For transferable mechanisms, draft recipes under
+runs/<round>/recipes/ using the repository recipes/SCHEMA.md and cite the measured
+evidence and applicability conditions. Preserve useful failures too. The owner
+curates drafts into recipes/ and its index; a recipe never promotes runtime code.
+Do not delete round evidence before archival.
