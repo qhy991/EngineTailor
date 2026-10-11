@@ -342,6 +342,40 @@ with tempfile.TemporaryDirectory() as temporary:
 
 
 class ObserverBoundaryTests(unittest.TestCase):
+    def test_prompt_observation_waits_for_upstream_encoder_release(self):
+        import weakref
+
+        modules, Creator, Encoder, Images = self.fake_modules()
+        class EncoderWeights:
+            pass
+        class Transformer:
+            def __call__(self, **kwargs):
+                return np.ones((1, 2), dtype=np.float32)
+        class Scheduler:
+            sigmas = np.arange(41, dtype=np.float32)
+            def step(self, *, noise, timestep, latents):
+                return latents + noise
+        Encoder.encode_prompt = staticmethod(lambda *, text_encoder: (
+            np.ones((1, 2), dtype=np.float32), np.ones((1, 2), dtype=np.float32)))
+        model = types.SimpleNamespace(transformer=Transformer(), text_encoder=EncoderWeights())
+        encoder_ref = weakref.ref(model.text_encoder)
+        saved = []
+        def record(name, tensor):
+            if name.startswith("prompt-"):
+                self.assertIsNone(encoder_ref(), "observation retained the upstream encoder")
+            saved.append(name)
+        with tempfile.TemporaryDirectory() as temporary, patch.dict(sys.modules, modules):
+            observer = collector.Observer(Path(temporary), "observe", None)
+            with patch.object(observer, "save", side_effect=record), observer.install(model):
+                embeds, mask = Encoder.encode_prompt(text_encoder=model.text_encoder)
+                self.assertEqual(saved, [])
+                model.text_encoder = None  # Upstream MemorySaver before_loop.
+                model.transformer(t=0, config=types.SimpleNamespace(scheduler=Scheduler()),
+                    hidden_states=np.ones((1, 2), dtype=np.float32),
+                    encoder_hidden_states=embeds, encoder_hidden_states_mask=mask)
+                self.assertEqual(saved.count("prompt-embeds"), 1)
+                self.assertEqual(saved.count("prompt-mask"), 1)
+
     def fake_modules(self):
         modules = {}
         def module(name):

@@ -189,7 +189,6 @@ class Observer:
     def install(self, model):
         import mlx.core as mx
         from mflux.models.common.latent_creator.latent_creator import LatentCreator
-        from mflux.models.qwen21.model.qwen21_text_encoder.qwen21_prompt_encoder import Qwen21PromptEncoder
         from mflux.utils.image_util import ImageUtil
 
         transformer_id, transformer_type = id(model.transformer), type(model.transformer)
@@ -213,14 +212,6 @@ class Observer:
                 return result
             replace(LatentCreator, "create_for_txt2img_or_img2img", staticmethod(initial))
 
-            original_encoder = Qwen21PromptEncoder.encode_prompt
-            def encode(*args, **kwargs):
-                embeds, mask = original_encoder(*args, **kwargs)
-                self.save("prompt-embeds", embeds)
-                self.save("prompt-mask", mask)
-                return embeds, mask
-            replace(Qwen21PromptEncoder, "encode_prompt", staticmethod(encode))
-
             original_transformer = transformer_type.__call__
             def forward(transformer, *args, **kwargs):
                 nonlocal scheduler_installed, teacher_prompt
@@ -229,6 +220,12 @@ class Observer:
                 step = int(kwargs["t"])
                 if step != len(self.steps) or step >= 40:
                     raise ValueError("generation changed the fixed denoising schedule")
+                if step == 0:
+                    # Upstream releases the encoder before the first transformer
+                    # call. Evaluating inside encode_prompt keeps all its weights
+                    # alive and defeats the low-RAM lazy evaluation schedule.
+                    self.save("prompt-embeds", kwargs["encoder_hidden_states"])
+                    self.save("prompt-mask", kwargs["encoder_hidden_states_mask"])
                 if not scheduler_installed:
                     scheduler = kwargs["config"].scheduler
                     self.save("scheduler-sigmas", mx.array(scheduler.sigmas))
