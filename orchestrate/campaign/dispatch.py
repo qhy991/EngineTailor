@@ -118,6 +118,8 @@ def _capture_task_material(
     worktree: Path,
     source_path: Path,
     trusted_task_bytes: bytes,
+    *,
+    gate_source_commit: str,
 ) -> dict[str, str]:
     """Validate and snapshot the two gitignored inputs handed to a worker."""
     worker_task = worktree / "TASK.md"
@@ -134,6 +136,7 @@ def _capture_task_material(
             worker_task,
             worker_contract,
             repo_root=REPO,
+            gate_source_commit=gate_source_commit,
         )
         contract_bytes = worker_contract.read_bytes()
     except (TaskContractError, OSError) as exc:
@@ -230,11 +233,11 @@ def compose_task(name: str, slug: str, task_src: str | Path) -> Path:
     return out
 
 
-def validate_task_contract(st, task_path: Path) -> dict[str, Any]:
+def validate_task_contract(st, task_path: Path, *, gate_source_commit: str | None = None) -> dict[str, Any]:
     """Fail closed on the orchestrator prerequisites from AGENTS A4."""
     text = task_path.read_text(errors="replace")
     try:
-        compiled = compile_task_contract(task_path, repo_root=REPO)
+        compiled = compile_task_contract(task_path, repo_root=REPO, gate_source_commit=gate_source_commit)
     except TaskContractError as exc:
         raise RuntimeError(f"invalid task contract: {exc}") from exc
     policy = compiled.get("policy", {})
@@ -437,6 +440,7 @@ def validate_task_contract(st, task_path: Path) -> dict[str, Any]:
             ">=5% is optional"
         )
     fm["_change_class"] = str(policy.get("change_class", ""))
+    fm["_task_intent"] = policy.get("task_intent", "evaluation")
     fm["_integration_policy"] = str(policy.get("integration_policy", ""))
     fm["_source_change_paths"] = list(policy.get("source_change_paths", []))
     try:
@@ -465,13 +469,6 @@ def _prepare_dispatch_plan(
             candidate = REPO / "tasks" / f"{slug}.md"
         task_src = candidate
 
-    composed = compose_task(name, slug, task_src)
-    task_front_matter = validate_task_contract(st, composed)
-    iteration.require_dispatchable(
-        st, [task_front_matter["direction_id"]]
-    )
-    trusted_task_bytes = composed.read_bytes()
-
     try:
         dispatch_base_ref = lifecycle.dispatch_ref(st, repo=REPO)
     except lifecycle.LifecycleError as exc:
@@ -482,6 +479,13 @@ def _prepare_dispatch_plan(
         )
         if dispatch_base is None:
             raise RuntimeError(f"cannot pin dispatch base: {base_error}")
+
+    composed = compose_task(name, slug, task_src)
+    task_front_matter = validate_task_contract(st, composed, gate_source_commit=dispatch_base)
+    iteration.require_dispatchable(
+        st, [task_front_matter["direction_id"]]
+    )
+    trusted_task_bytes = composed.read_bytes()
 
     _require_vendor_closure(name, slug)
     accelerator_count = int(task_front_matter.get("_accelerator_count", 1))
@@ -633,6 +637,7 @@ def _prepare_dispatch_plan(
             ),
             "floor_item": task_front_matter["floor_item"],
             "change_class": task_front_matter.get("_change_class", ""),
+            "task_intent": task_front_matter.get("_task_intent", "evaluation"),
             "integration_policy": task_front_matter.get(
                 "_integration_policy", ""
             ),
@@ -674,6 +679,7 @@ def _finalize_spawned_task(st, plan: dict[str, Any]) -> dict:
         Path(plan["worktree"]),
         Path(plan["composed_task"]),
         plan["trusted_task_bytes"],
+        gate_source_commit=plan["base_commit"],
     )
     trusted_base, trust_error = commit_pin.validate_base(task)
     if trusted_base is None:
@@ -774,6 +780,7 @@ def _dispatch_locked(
         text=True,
     )
     st = _state.load(name)
+    task = st.tasks[slug]
     if proc.returncode != 0:
         _release_plan_lease(plan, owner=st.name)
         st.tasks[slug]["status"] = "failed"

@@ -158,6 +158,8 @@ def decide(
 def _respect_integration_policy(decision: dict[str, str], task: dict) -> dict[str, str]:
     """Apply the task's mutation authority after the result-based decision."""
 
+    if task.get("task_intent") == "exploration":
+        return {"action": "archive", "reason": "exploration is evidence only; submit a separate evaluation task"}
     policy = str(task.get("integration_policy", ""))
     if not policy or policy == "automated" or decision.get("action") != "merge":
         return decision
@@ -696,6 +698,13 @@ def merge(name: str, slug: str, verify_green: bool, dry_run: bool = False) -> di
     if not task:
         raise RuntimeError(f"unknown task '{slug}' in campaign '{name}'")
 
+    prior = task.get("merge") or {}
+    if (task.get("status") == "archived" and prior.get("archived") is True
+            and prior.get("action") in {"archive", "reject"}):
+        # A terminal receipt survives cleanup of its task worktree. Replaying
+        # that receipt must not reread a deleted checkout or count the result twice.
+        return {"slug": slug, **prior, "already_archived": True}
+
     from . import collect as _collect
 
     wt = Path(task["worktree"])
@@ -828,15 +837,10 @@ def merge(name: str, slug: str, verify_green: bool, dry_run: bool = False) -> di
             "log": log[-400:],
         }
         _finish_worker(st.name, task)
-        _bump_counters(
-            st,
-            summary["verdict"],
-            verified_win=False,
-            verified_enable=False,
-        )
+        _count_archived_outcome(st, task, summary["verdict"], archived=ok)
         _state.save(st)
         cleanup_result = _attempt_safe_cleanup(st, slug)
-        _event("archived", summary["verdict"], f"{dec['reason']} (archived={ok})")
+        _event("archived" if ok else "escalated", summary["verdict"], f"{dec['reason']} (archived={ok})")
         return {
             "slug": slug,
             "action": action,
@@ -1150,6 +1154,14 @@ def _attempt_safe_cleanup(st, slug: str) -> dict | None:
     st.tasks[slug]["cleanup"] = result
     _state.save(st)
     return result
+
+
+def _count_archived_outcome(st, task, verdict, *, archived):
+    """Only a durable archive consumes one terminal outcome."""
+    if not archived or task.get("outcome_counted"):
+        return
+    _bump_counters(st, verdict, verified_win=False, verified_enable=False)
+    task["outcome_counted"] = True
 
 
 def _bump_counters(
