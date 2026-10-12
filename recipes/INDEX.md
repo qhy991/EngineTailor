@@ -5,6 +5,9 @@ The audit covers archived M4 results and recipe custody; it is not a new perform
 
 | id | op | bottleneck | verdict | hook |
 |---|---|---|---|---|
+| [mlx-row-pruning-shape-fidelity](mlx-row-pruning-shape-fidelity.md) | gemm.projection | numerics-acceptance | CONDITIONAL | Algebraically unused row removal changes matrix shape; R22 full image failed exact RGB, actual divergence cause unknown. |
+| [metal-mpp-cooperative-operand-contract](metal-mpp-cooperative-operand-contract.md) | gemm.projection | API-and-lifetime-compatibility | CONDITIONAL | Verify installed operand APIs and collective scratch lifetime; repaired execution is not a speed win. |
+| [metal-shader-registration-history](metal-shader-registration-history.md) | e2e.pipeline | missing-attribution | CONDITIONAL | Retain registration history; sampled gaps and host eval spans do not establish GPU ceilings. |
 | [mps-sdpa-shape-cache-retention](mps-sdpa-shape-cache-retention.md) | attention.prefill | reference-memory-capacity | ANTI | Pinned MPS SDPA retains varying-shape graphs after allocator cleanup. One bounded process-lifetime diagnostic completed30,720input+256output with exact KV transport; collector admission, numerical32 and quality qualification remain incomplete. No speedup claim. |
 | [speculative-attention-arithmetic-changes-cycle-count](speculative-attention-arithmetic-changes-cycle-count.md) | attention.decode | numerics-acceptance | CONDITIONAL | Hidden-tap arithmetic can change draft acceptance and verification cycles despite green teacher-forced/state/semantic checks. Both full source draws fail the Chinese case guard; retain per-case counters and natural-output length, without isolated GPU or ceiling claims. |
 | [mlx-shapeless-draft-geometry-partition](mlx-shapeless-draft-geometry-partition.md) | e2e.pipeline | capture-incompatibility | CONDITIONAL | Separate fresh/nonempty prefix and context geometry, pass live positions/KV and publish state outside the pure proposal body.102 eager-identical calls do not establish gain; both full source draws STOP, default OFF. |
@@ -134,5 +137,3 @@ delivery. No source was integrated; graph-node reduction did not establish gain.
 - 2026-10-11 decoded-weight image projection: [exp04](../campaigns/qwen-image21-m4-12h-20261011-s01/hmz-evaluations/exp04-screen/ROOT-RESULT.md) supplies a possible wide-only lead plus small-memory cost. One unpaired observation per size is not an accepted transfer or new WIN recipe.
 
 - 2026-10-11 shape-specific decoded residency: [exp05](../campaigns/qwen-image21-m4-12h-20261011-s01/hmz-evaluations/exp05-screen/ROOT-RESULT.md) removes small-image allocation and selects an experimental source for final. No new accepted recipe; stable speed gain remains unknown.
-
-- [metal-shader-registration-history](metal-shader-registration-history.md) | e2e.pipeline | missing-attribution | CONDITIONAL | Preserve pipeline registration history to resolve Metal shader samples; diagnostic evidence only.

@@ -31,3 +31,18 @@ sample-work ranking from interval coverage and end-to-end latency. No statement
 about shader ALU or memory limits follows from a name or duration alone.
 
 This recipe improves attribution. It does not qualify an optimized engine.
+
+The Qwen Image M4 s02 audit also demonstrates why resolved samples do not
+establish an end-to-end ceiling. In a 340.276ms block interval, the union of
+recorded shader intervals was193.819461ms and uncovered time146.456623ms.
+Uncovered sampled time is not proven GPU idle. GEMM sample-work155.615792ms
+cannot be replaced by its larger enclosing span or treated as the full-image
+GEMM share. [Source-bound correction](../campaigns/qwen-image21-m4-flame-12h-20261011-s02/archive/native-fc05-fc06/ROOT-REVIEW.md).
+
+The s03 host-only diagnostic supplies a separate boundary: stream eval calls
+accounted for430.665161997s of430.989285582s observed stream host time; wrapped
+construction outside eval totaled0.324123585s. Eval combines scheduling, JIT,
+device work and waiting. This limits a justification aimed solely at those
+wrapped Python calls, not all graph, layout or lifetime optimization. The model
+completed but the outer diagnostic failed CPU postvalidation; preserve both
+statuses. [Independent diagnostic recovery](../campaigns/qwen-image21-m4-ralph-15h-20261012-s03/archive/r14-diagnostic/RESULT.md).
