@@ -172,3 +172,14 @@ publication resets status and must be requalified. Keep old receipts immutable.
   source paths or experiment archives are shipped in the target tree.
 - Receipt, qualification note and campaign status bind the same exact commit;
   final report distinguishes local creation from remote publication.
+
+Qualification records the exact target and source commits before starting its
+commands, then durably records each observed PID and exit. Receipt replacement
+is atomic; a cancelled or failed run retains its source-bound failure evidence
+and cannot register a qualification note. Timeout, interrupt and termination
+cleanup stop the active command's process group before its temporary checkout
+is removed. Cancellation forcibly ends the group before reaping the observed
+child; successful, already-reaped commands are never signalled. Repeated actions
+remain in the chronological `command_attempts` record; `commands` retains the
+latest observation for each action. These records do not replace the existing
+gate, control, benchmark and real-output semantic review requirements.

@@ -97,7 +97,7 @@ def main():
     parser.add_argument('--deadline', type=float, required=True)
     parser.add_argument('--python', type=Path, default=Path(sys.executable))
     args = parser.parse_args()
-    launch(args.evidence.resolve(), args.deadline, args.python.resolve())
+    launch(args.evidence.resolve(), args.deadline, args.python.expanduser().absolute())
 
 
 if __name__ == '__main__':
