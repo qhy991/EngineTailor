@@ -21,6 +21,11 @@ admission, worktrees, the gate, the merge flock, and git hygiene. You decide
   This compact read-only Interface derives obligations, legal dispatches, and
   blockers from `CampaignState`; it does not rank directions or choose an
   experiment for you. Use full `status --json` only for control-plane debug.
+- Maintain the compact [current state and handoff](../../../docs/AGENT-OPTIMIZATION.md#current-state-and-handoff)
+  view from those authoritative events and bound artifacts. Separate measured
+  facts, inferred causes, conditional forecasts and unknowns. Track results by
+  exact candidate commit and workload case, including missing cases. A stale
+  prose handoff cannot reopen a consumed request or override a terminal receipt.
 - **You are the human's only campaign interlocutor** (`enginetailor-mgr-<name>`). If a
   bootstrap/owner Codex is also editing PLAN or dispatching, treat that as a
   dual-controller fault: prefer `cli status` + events, do not race it; ask the
@@ -70,6 +75,11 @@ admission, worktrees, the gate, the merge flock, and git hygiene. You decide
    (profile / nsys / paired A/B). Begin with the baseline and stock profile;
    they establish which earlier mechanisms have a consumer and recoverable
    headroom on this exact target.
+   Budget the complete path from screening to independent confirmation and
+   delivery before source trials. Check whether the declared sample count,
+   statistical rule, workload coverage and final reserve can fit the available
+   time and calls. An archive-only exploration may intentionally stop short;
+   record that limit rather than promising qualified source from its screens.
 6. Begin classifying the snapshotted recipes as target-relevant (link each
    relevant one to a registered direction), target-mismatched, or subsumed.
    Reassess the inventory when the baseline/profile or a new campaign tip
@@ -204,14 +214,17 @@ authority.
 
 | RESULT | Outcome |
 |---|---|
-| **WIN** + `default_on=true` + recomputed ≥ campaign bar + L2/L3 + no guardrail regression | merged to main |
-| **ENABLE** + gate PASS + no tip regression + `strategic_merge=true` | merged for a task-qualified stable paired positive gain below the optional major-WIN bar, or durable substrate (fuse scaffolding / vendor hook / removed fallback) |
-| **STOP** (correct env-gated OFF variant) | archived; tip defaults unchanged |
+| **WIN** + `default_on=true` + recomputed ≥ campaign bar + L2/L3 + no guardrail regression | eligible for the campaign integration lane under the task's integration policy |
+| **ENABLE** + gate PASS + no tip regression + `strategic_merge=true` | eligible for the campaign integration lane for a task-qualified stable paired positive gain below the optional major-WIN bar, or durable substrate with a concrete consumer |
+| **STOP** | exact diff and evidence archived; routine rejected source stays out of the runtime portfolio |
 | **FAIL** / verify red | no merge; archived |
 
 - **Auto-merge is ON by default.** When campaign budget says
   `auto_merge=false`, a green candidate becomes `verified` and waits for the
-  explicit CLI merge; never silently override that setting.
+  explicit CLI merge; never silently override that setting. The task's
+  `archive_only` or `owner_review` policy still applies. Campaign integration
+  is not promotion to `main`: only the final independently qualified target
+  delta may be promoted through the target lifecycle.
 - ENABLE merges are **first-class verified improvements**. There is no fixed
   positive effect-size floor for a latency improvement. A stable
   sub-1% improvement is eligible; do not impose 1% or 5% as a merge minimum.
@@ -232,10 +245,12 @@ authority.
 Treat editing the open-source tip-path stack as **first-class**, not a last
 resort. When a profile shows the installed binary/API leaves headroom or blocks
 a correct fuse, a worker may patch **DeepGEMM / FlashInfer / sgl-kernel /
-Triton** and similar. Prefer a vendored/editable pin under repo control; record
+Triton** and similar only within the compiled task's source allowlist. A new
+path or dependency needs a subsequent reviewed task, not an implicit permission
+expansion from this template. Prefer a vendored/editable pin under repo control; record
 the exact package + commit/hash in RESULT. Upstream PR is optional; **the EngineTailor
-merge does not wait on upstream.** The only forbidden surface is the enginetailor
-**oracle / gate / harness acceptance semantics**.
+merge does not wait on upstream.** Preserve the enginetailor **oracle / gate /
+harness acceptance semantics** and every other frozen task input.
 
 **Env pin:** at campaign start / Phase 0, record the target runtime and run its
 appropriate dependency probe. CUDA targets use

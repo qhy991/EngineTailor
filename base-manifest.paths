@@ -1,5 +1,9 @@
 # Exact reviewed minimal substrate inventory.
+.agents/skills/enginetailor-engine-design/SKILL.md
+.agents/skills/enginetailor-hillclimb/SKILL.md
 .base-source.json
+.claude/skills/enginetailor-engine-design/SKILL.md
+.claude/skills/enginetailor-hillclimb/SKILL.md
 .gitignore
 AGENTS.md
 CITATION.cff
@@ -13,6 +17,7 @@ base-manifest.exclude
 base-manifest.paths
 campaigns/templates/OBJECTIVE.example.md
 conftest.py
+docs/AGENT-OPTIMIZATION.md
 docs/ARCHITECTURE.md
 docs/ARCHIVE.md
 docs/BENCHMARK-METHODOLOGY.md
@@ -252,6 +257,8 @@ scripts/make_base.sh
 scripts/optimize.sh
 scripts/probe_vendor_env.py
 skills/enginetailor-acceptance/SKILL.md
+skills/enginetailor-engine-design/SKILL.md
+skills/enginetailor-hillclimb/SKILL.md
 skills/enginetailor-profiling/SKILL.md
 skills/nsys-enginetailor/SKILL.md
 targets/quantization/README.md
