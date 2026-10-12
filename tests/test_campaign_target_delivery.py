@@ -1,10 +1,13 @@
 """Publication and execution contracts without a device or live agent."""
 import hashlib
+import os
 import json
 from pathlib import Path
 import shutil
 import subprocess
 import sys
+import signal
+import time
 from unittest import mock
 
 import pytest
@@ -160,6 +163,87 @@ def test_failed_control_cannot_register_qualification_even_with_pass_text(delive
     assert note.returncode != 0
     receipts=list((repo/"campaigns/demo/delivery-qualification").glob("*/receipt.json"))
     assert len(receipts)==1 and json.loads(receipts[0].read_text())["status"]=="failed"
+
+
+def test_interrupted_qualification_retains_source_bound_failure_and_no_note(delivery, monkeypatch):
+    repo, path, spec = delivery
+    result = pub.publish("demo", repo=repo, spec_path=path)
+    def interrupt(*args, **kwargs):
+        raise KeyboardInterrupt("fixture cancellation")
+    monkeypatch.setattr(qual, "_observe_command", interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        qual.qualify("demo", repo=repo, snapshot=repo / "weights", timeout=30)
+    receipts = list((repo / "campaigns/demo/delivery-qualification").glob("*/receipt.json"))
+    receipt = json.loads(receipts[0].read_text())
+    assert receipt["status"] == "failed" and receipt["failure"]["type"] == "KeyboardInterrupt"
+    assert receipt["target_commit"] == result["target_commit"]
+    assert receipt["source_commit"] == git(repo, "rev-parse", "main")
+    assert "receipt.json" not in receipt["artifacts"]
+    assert state.load("demo").promotion["publication_status"] != "hardware_qualified"
+    assert subprocess.run(["git", "-C", str(repo), "notes", "--ref=enginetailor-target-qualification", "show", result["target_commit"]], capture_output=True).returncode != 0
+    assert len(git(repo, "worktree", "list", "--porcelain").split("worktree ")) == 2
+
+
+def test_atomic_receipt_failure_preserves_previous_complete_record(tmp_path, monkeypatch):
+    path = tmp_path / "receipt.json"
+    qual._save_receipt(path, {"status": "failed", "target_commit": "original"})
+    before = path.read_bytes()
+    def fail(*args):
+        raise OSError("fixture disk error before replace")
+    monkeypatch.setattr(qual.os, "replace", fail)
+    with pytest.raises(OSError):
+        qual._save_receipt(path, {"status": "PASS"})
+    assert path.read_bytes() == before
+    assert list(tmp_path.iterdir()) == [path]
+
+
+@pytest.mark.parametrize("cancel", ["timeout", "SIGTERM", "SIGINT", "SIGHUP"])
+def test_observed_command_reaps_process_group_and_records_cancellation(tmp_path, cancel):
+    child = tmp_path / "child.py"
+    child.write_text('''import os, signal, subprocess, sys, time
+from pathlib import Path
+grandchild=subprocess.Popen([sys.executable,'-c','import signal,time; signal.signal(signal.SIGTERM, signal.SIG_IGN); time.sleep(60)'])
+Path(sys.argv[1]).write_text(str(os.getpid())+' '+str(grandchild.pid))
+time.sleep(60)
+''')
+    driver = tmp_path / "driver.py"
+    driver.write_text('''import sys
+from pathlib import Path
+from orchestrate.campaign.target_qualify import _observe_command
+p=Path(sys.argv[1]); receipt={'status':'failed','target_commit':'exact-fixture-source','commands':{}}
+_observe_command([sys.executable,str(p/'child.py'),str(p/'pids')],checkout=p,log_path=p/'gate.log',timeout=float(sys.argv[2]),receipt=receipt,action='gate',receipt_path=p/'receipt.json')
+''')
+    parent = subprocess.Popen([sys.executable, str(driver), str(tmp_path), "0.7" if cancel == "timeout" else "30"], cwd=Path(__file__).resolve().parents[1], env=dict(os.environ, PYTHONPATH=str(Path(__file__).resolve().parents[1])), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    try:
+        until = time.monotonic() + 10
+        while not (tmp_path / "pids").exists() and parent.poll() is None and time.monotonic() < until:
+            time.sleep(.02)
+        assert (tmp_path / "pids").is_file(), parent.communicate(timeout=5)
+        if cancel != "timeout":
+            os.kill(parent.pid, getattr(signal, cancel))
+        stdout, stderr = parent.communicate(timeout=20)
+        assert parent.returncode != 0, (stdout, stderr)
+        receipt = json.loads((tmp_path / "receipt.json").read_text())
+        row = receipt["commands"]["gate"]
+        child_pid, descendant = map(int, (tmp_path / "pids").read_text().split())
+        assert row["pid"] == child_pid and row["returncode"] is not None
+        assert row["status"] == ("failed" if cancel == "timeout" else "interrupted")
+        assert receipt["status"] == "failed" and receipt["target_commit"] == "exact-fixture-source"
+        for pid in (child_pid, descendant):
+            result = subprocess.run(["ps", "-p", str(pid), "-o", "stat="], capture_output=True, text=True)
+            assert not result.stdout.strip() or result.stdout.strip().startswith("Z"), (pid, result.stdout)
+    finally:
+        if parent.poll() is None:
+            parent.kill()
+            parent.wait()
+
+
+def test_signal_handlers_restored_after_observation(tmp_path):
+    previous = {sig: signal.getsignal(sig) for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)}
+    receipt = {"status": "failed", "commands": {}}
+    code = qual._observe_command([sys.executable, "-c", "print('ok')"], checkout=tmp_path, log_path=tmp_path / "gate.log", timeout=10, receipt=receipt, action="gate", receipt_path=tmp_path / "receipt.json")
+    assert code == 0 and receipt["commands"]["gate"]["status"] == "completed"
+    assert previous == {sig: signal.getsignal(sig) for sig in previous}
 
 
 @pytest.mark.parametrize("mutation", ["selection","lock","license","override","validator"])
