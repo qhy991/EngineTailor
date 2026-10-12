@@ -50,6 +50,10 @@ vendor/*
 /weights/
 /model-cache/
 /.cache/huggingface/
+/.venv-qwen-image21/
+/qwen-image21-weights/
+/results/fc25-*
+/results/paired-*
 
 # Local copies of Claude/Codex worker session traces (analysis only; may be large / sensitive)
 /runs/worker-traces/

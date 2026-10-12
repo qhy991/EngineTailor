@@ -43,6 +43,13 @@ GLM-5.2 is not shipped in this release. Its separate
 [glm52-min branch (archived)](../../docs/ARCHIVE.md)
 is a design reference, not another supported EngineTailor command.
 
+## Experimental image snapshot
+
+[Qwen Image 2.1 fc25 on Apple M4](../../runs/qwen-image21-fc25-snapshot/README.md)
+is a runnable evidence archive with 512×512 and 1024×576 reproduction commands.
+It preserves an explicit candidate selection and paired image observations.
+It is not a qualified model-family runtime or a default engine registration.
+
 ## Reading and changing a target
 
 1. Find the current source entry above and its exact task or scoreboard in the

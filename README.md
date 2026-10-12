@@ -25,6 +25,45 @@ For previous research branches, use the [offline migration catalog](migrations/r
 It covers 24 source candidates with reproducible conversion and static checks;
 hardware qualification remains required before deployment or optimization admission.
 
+## Qwen Image 2.1 on Apple M4: experimental snapshot
+
+The [fc25 archive](runs/qwen-image21-fc25-snapshot/README.md) preserves exact
+candidate source, pinned dependencies, frozen reference images and raw
+measurements for both image sizes. It is an explicit experimental selection;
+formal target qualification and stable-gain admission remain unverified.
+
+Measured on Apple M4 / 16 GiB with Python 3.14.3 and MLX 0.32.3, using the
+same English prompt, seed 42, 40 steps, linear scheduler, guidance 1 and
+the original mixed q4/BF16 precision with `low_ram=true`:
+
+| Size | Stock median | fc25 median | Paired time reduction |
+|---|---:|---:|---:|
+| 512×512 | 211.431 s | 208.325 s | 1.469% |
+| 1024×576 | 476.903 s | 446.672 s | 6.339% |
+
+Each value uses two draws per implementation in stock/fc25/fc25/stock order.
+Times include model loading, compilation, full generation, saving and process
+exit. All eight decoded images match the frozen stock references exactly.
+Two pairs only provide exploratory evidence, with exact sign-flip p=0.25.
+They do not establish qualified deployment or a hardware performance ceiling.
+
+After following the archive's [installation and weight-download instructions](runs/qwen-image21-fc25-snapshot/README.md#install-and-check),
+run either size from the repository root:
+
+```bash
+.venv-qwen-image21/bin/python runs/qwen-image21-fc25-snapshot/run.py bench \
+  --snapshot ./qwen-image21-weights --size 512x512 \
+  --implementation fc25 --output ./results/fc25-512-run1
+
+.venv-qwen-image21/bin/python runs/qwen-image21-fc25-snapshot/run.py bench \
+  --snapshot ./qwen-image21-weights --size 1024x576 \
+  --implementation fc25 --output ./results/fc25-wide-run1
+```
+
+Use `--implementation stock` with a new output path for the original upstream
+selection. The archive also provides a CPU preflight and a bounded paired
+comparison command. Weights are not included.
+
 ## Campaigns and tasks: where branches start
 
 A **campaign** optimizes one fixed model revision, hardware, precision and
