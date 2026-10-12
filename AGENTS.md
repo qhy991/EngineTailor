@@ -67,14 +67,17 @@ target delta is promoted to `main`.
   `harness.py`, and the `bench_*` / `profile` tools — is **sacred**. Never change
   its semantics. It is the judge, not your code.
 - **Numerical correctness comes from the trusted gate; semantic regression
-  also requires the agent's recorded comparison of real answers.** The numerical gate is
-  **teacher-forced top-1 agreement** against the reference (≥98%): both paths are
+  also requires the agent's recorded comparison of real outputs.** Qwen3's registered
+  language-generation gate uses **teacher-forced top-1 agreement** against the
+  reference (≥98%): both paths are
   driven by the *same* reference trajectory and compared per step, so a faithful
   fused kernel's rare 1-ULP argmax flip is one isolated step — not a cascade.
   (Free-running token-identity is the WRONG bar: it fails even the correct engine
   once any kernel's rounding differs by a last bit. Bit-exact `--strict` is only
   for algebraically-identical changes like concatenating weights into one GEMM.)
-  Verify before you trust any speedup. Faster-but-wrong is a failure.
+  Other targets use their registered numerical and real-output protocol; do not
+  transfer this text-model threshold to image or other workloads. Verify before
+  you trust any speedup. Faster-but-wrong is a failure.
 - **No unverified runtime source touches `main`.** The supervisor may archive
   immutable evidence for any terminal result; source promotion to `main` still
   requires independent verification and final qualification. Reuse beats
@@ -97,6 +100,32 @@ target delta is promoted to `main`.
 
 Apply [engine design](skills/enginetailor-engine-design/SKILL.md) and record the
 decision through [experiment planning](docs/AGENT-OPTIMIZATION.md).
+
+## Instructions and current state
+
+Keep reusable design reasoning in skills, fixed target/measurement/permission
+choices in `TASK.md` and its compiled contract, and role behavior here. A local
+`agent.md` or handoff points to these authorities and current evidence; it does
+not create another acceptance rule. Use the
+[instruction ownership and handoff conventions](docs/AGENT-OPTIMIZATION.md#instruction-ownership)
+when preparing new packages. Do not retrofit frozen historical tasks.
+
+At each handoff, reconcile the latest trusted status and terminal receipts with
+the exact request, candidate and workload before taking the next action. A stale
+`running` note, a worker's initial status field or an activity counter does not
+override a trusted terminal result. Keep reported claims separate from independent
+verification. No compact summary grants additional experiments, retries or time.
+
+Read applicable skills, recipes and decision-critical source in the role making
+the decision. Cite previously read unchanged content where the task permits reuse;
+reread relevant changes to contracts, APIs or evidence. Do not use another role's
+reading as your own, or require ritual full rereads of unchanged material. Missing
+access is an input-preparation issue, not permission to widen access or guess an API.
+
+Before approving a plan or interpretation, check that evidence supports its scope.
+Return unsupported thresholds, causal claims and direction-closure arguments for
+correction. Preserve the rejected interpretation as history and link the correction
+in the next decision record. Hash binding proves provenance, not causality.
 
 ## Real-question correctness protocol (every optimization experiment)
 

@@ -15,6 +15,22 @@ The agent edits candidate code; the trusted service owns correctness, performanc
 acceptance, counters, immutable baseline and publication. A returned Humanize run
 is never a gate PASS or a source promotion.
 
+When authoring a new package, use the
+[instruction ownership and handoff conventions](AGENT-OPTIMIZATION.md#instruction-ownership).
+Keep target-specific commands, allowed evidence stages, counters and confirmation
+reserve in `TASK.md`; keep `AGENTS.md` short and point it to the effective contract,
+applicable skills and trusted current status. An optional lowercase `agent.md`
+must be explicitly referenced; it is not an automatic instruction entry.
+Provide decision-critical pinned source/API inputs through the existing allowed
+access path before implementation. Do not encode current PIDs, progress or copies
+of old handoffs into frozen instructions.
+
+`hmz_executor` consumes caller-authored instructions; it does not regenerate them
+from `tasks/TEMPLATE.md`. Likewise, the native flame runtime appends its turn
+contract to the supplied task. Repository template improvements apply to future
+packages, not to the hashes, permissions or clocks of existing packages. These
+documentation conventions add no GPU action or automatic confirmation run.
+
 Use Python 3.12 and install the reviewed upstream revision in an isolated environment:
 
 ```sh

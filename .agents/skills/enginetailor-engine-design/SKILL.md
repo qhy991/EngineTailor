@@ -37,11 +37,27 @@ Do not exchange kernel time, callable wall time, module time and full request
 latency. Label each, including the inclusion of preparation, copies, waiting,
 state reset and output materialization. Record unavailable observations as unknown.
 
+For a change to preparation, caching or graph lifetime, make the affected state
+explicit: object, owner, creation, last use, release, reuse condition and size.
+Separate logical bytes from observed simultaneous residency. A historical RSS
+peak, allocator cache limit or source default does not establish current headroom.
+If a missing observation decides whether the design fits, first propose a bounded
+diagnostic under the task's existing authority. Do not infer that all reuse is
+impossible from one resource-aborted implementation.
+
 Use [enginetailor-profiling](../enginetailor-profiling/SKILL.md) to choose the
 evidence altitude; use only tools available for the pinned backend and worktree.
 Separate measured bottlenecks, inferred causes and proposed changes. If
 instrumentation changes synchronization or execution, bound its disturbance
 before treating the observed shares as production headroom.
+
+For claims that select or close a direction, use the compact decision evidence
+record in `docs/AGENT-OPTIMIZATION.md#decision-evidence` from the repository root.
+Label observations, inferences, conditional forecasts and unknowns. Sampled shader
+work is not end-to-end recoverable time; achieved throughput is not a hardware
+ceiling; historical unpaired differences do not define measurement resolution.
+Such evidence can motivate a hypothesis without establishing its cause or a new
+acceptance threshold.
 
 ## Specialize prefill and decode; qualify the complete workload
 
@@ -145,6 +161,21 @@ that can decide the next question:
 2. Paired measurements on affected workloads, with the registered state protocol.
 3. The complete registered gate, frozen real-answer comparison and guardrails.
 4. Independent supervisor verification before source integration.
+
+Before implementing against an unfamiliar backend API, inspect the actual pinned
+headers or implementation for the needed types, dimensions, layouts, address
+spaces, synchronization and reduction semantics. Import success and documentation
+examples do not prove this selection compiles or executes. Use an authorized
+compile/correctness canary when that is the cheapest deciding evidence. Count
+device compilation and canaries under the same owner, lock and budget as other
+device work. If the service lacks that capability, record the gap for the manager;
+this skill does not authorize a direct probe or an invented service action.
+
+State how each plausible result changes the next choice. When a combined change
+helps, consider a separating comparison if it affects what to retain or optimize
+next; record why it is worth its cost or why attribution remains unresolved.
+An API failure establishes an implementation fault at that boundary. It does not
+measure performance or falsify the broader mechanism.
 
 These are evidence stages, not alternate acceptance paths. Follow the task's
 exact contract and [enginetailor-acceptance](../enginetailor-acceptance/SKILL.md);

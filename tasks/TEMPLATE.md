@@ -10,7 +10,7 @@ workload: "{{WORKLOAD}}"
 primary_metric: "{{PRIMARY}}"
 metric_direction: "{{DIRECTION}}"           # lower | higher
 benchmark_command: "scripts/tip_board.sh --level L1 --cell {{CELL}} --dtype {{DTYPE}}"
-benchmark_repeats: 5
+benchmark_repeats: {{BENCHMARK_REPEATS}}     # this target's registered count
 guardrail_command: "scripts/tip_board.sh --level L2 --cell {{CELL}} --dtype {{DTYPE}} --gate"
 noise_budget: "{{NOISE}}"
 metric_level: L2
@@ -38,7 +38,7 @@ headroom_citation: {{HEADROOM}}
 budget_limit: {{BUDGET}}
 gate_module: {{GATE_MODULE}}          # e.g. enginetailor.gate, enginetailor.gate_qwen35
 gate_command: "{{GATE_COMMAND}}"      # exact acceptance command; include fp8 env/attr
-precision: {{PRECISION}}              # bf16 | fp8
+precision: {{PRECISION}}              # registered precision; see docs/TASK-CONTRACT.md
 fp8_baseline_attr: {{FP8_ATTR}}       # required for fp8 dual gate; blank for bf16
 ---
 
@@ -52,9 +52,9 @@ target hard.
 ## 1. Target (the task spec — fixed; do not change)
 - Model:     {{MODEL}}            e.g. Qwen/Qwen3-4B (bf16, weights cached locally)
 - Hardware:  {{HARDWARE}}         e.g. 1x NVIDIA B200
-- Workload:  {{WORKLOAD}}         e.g. batch=1 chat, prompt ~64-256 tok, gen ~256 tok;
-                                  prefill:decode ~= 1:8  ->  decode latency dominates.
-- Success metric:  {{METRIC}}     e.g. graph-path decode ms/token (single sequence).
+- Workload:  {{WORKLOAD}}         Pin all supported cases, shapes and generation settings.
+- Success metric:  {{METRIC}}     Name the timing start/end and included preparation,
+                                  synchronization and output materialization.
 - Goal:      {{GOAL}}             e.g. ship a correctness-clean stable paired gain vs
                                   the immutable dispatch baseline, with the exact
                                   noise/pairing/directional rule stated in `win_bar`;
@@ -62,10 +62,10 @@ target hard.
                                   (A4: the acceptance rule must be falsifiable — no
                                   open-ended "improve". `>=5%` is not an integration
                                   minimum.)
-- Headroom:  {{HEADROOM}}         REQUIRED (EXPERIMENT §5c A4): the measured recoverable
-                                  share this task attacks + its source, e.g. "gate_up
-                                  1.58x ideal (runs/profile/<slug>/, measured:b200 peaks)".
-                                  No calibrated citation -> do not dispatch.
+- Headroom:  {{HEADROOM}}         REQUIRED (EXPERIMENT §5c A4): evidence for the work
+                                  this task can remove at the measured boundary.
+                                  If the cause is unknown, propose a bounded diagnostic
+                                  through the manager; do not invent a recoverable share.
 - Budget:    {{BUDGET}}           REQUIRED (A4): e.g. one worker session, <=6h wall,
                                   <=5 candidates. Bar missed within budget -> record
                                   STOP in RESULT.md and finish; do NOT self-extend or
@@ -88,9 +88,9 @@ admitted trial candidates. Use `none` for a baseline/measurement task or when
 the recorded search was offline/no-match/all-rejected; never omit the search.
 
 - L1 = primary only; L2 = primary + guardrails + gate; L3 = full board (owner/phase-switch).
-- **Accuracy (fp8 default-ON):** keep global top-1 ≥98% AND run the tip-relative
-  diagnostic `ENGINETAILOR_PREFILL_GEMM=fp8 python -m enginetailor.tip_agree --vs-tip --unset ENGINETAILOR_PREFILL_GEMM`
-  (candidate stage-1 ≥ tip's). Neither replaces `python -m enginetailor.gate`.
+- Quality uses this target's registered numerical gate and frozen real-input
+  protocol. State precision-specific checks here when applicable; do not inherit
+  another target's top-1 threshold, text probe or repeat count.
 
 ## 1c. Phase and fusion hypothesis (fill for this experiment)
 
@@ -105,66 +105,115 @@ Explain which diagnostics test the mechanism and how the compiled contract
 checks the full workload and applicable phase guardrails. No fusion proposal
 is required when a different measured lever is selected.
 
+## 1d. Readiness and evidence stages (fill before dispatch)
+
+These are manager-reviewed execution instructions, not additional v2 front-matter
+fields or automatic compiler checks. They must agree with the compiled commands,
+budget, source permissions and registered protocol. Missing authorization for a
+stage means it is not permitted; this table does not grant a new GPU/profiler API.
+This template is for the compiled campaign path and still requires its registered
+gate/command fields for a screening task. If a service has no supported mapping,
+record that preparation gap; do not invent a gate command or calibrated noise
+value. A separately authorized native package uses its actual pinned service
+contract and may reuse these preparation tables without claiming compiler support.
+
+- Ready inputs: {{EXACT_BASE_AND_SOURCE_PATHS}}, {{INSTALLED_RUNTIME_AND_API_EVIDENCE}},
+  {{FROZEN_SUITE_AND_ORIGINALS}}, {{RELEVANT_RECIPE_IDS_AND_TRANSFER_CONDITIONS}}.
+  Identify unavailable evidence and the decision it blocks. A source declaration
+  establishes an API contract, not successful device execution or performance.
+- Intended outcome: {{SCREENING_OR_DIAGNOSIS_OR_CONFIRMATION_OR_QUALIFICATION}}.
+  A screening result is a candidate observation; source admission requires the
+  registered acceptance protocol and independent verification. A screening-only
+  task uses `integration_policy: archive_only`; align this choice with the front
+  matter before compilation.
+
+| Stage permitted by this task | Exact command or existing service request | Owner and lease/lock | Time, resource and attempt cap | Artifact and next decision |
+|---|---|---|---|---|
+| {{CPU_CHECK_OR_DEVICE_CANARY_OR_SCREEN_OR_CONFIRMATION_OR_QUALIFICATION}} | {{COMMAND_OR_REQUEST}} | {{OWNER_AND_LOCK}} | {{LIMITS_AND_TOTAL_BUDGET_CHARGE}} | {{OUTPUT_AND_DECISION}} |
+
+Add only the stages this task permits. Record the timing boundary, fresh/reused
+state, completion synchronization, compilation/check/observer overhead, case
+selection and failure policy for each. Specify what other work must pause during
+timing. A device canary uses the same authorized owner and resource accounting as
+other accelerator work; it cannot replace the full-workload gate.
+
+For confirmation, pin {{PAIRING_ORDER_AND_STATISTICAL_RULE}} and reserve
+{{SAMPLES_AND_WALL_TIME}} for independent confirmation and final qualification.
+Check before dispatch that the permitted samples can satisfy the stated rule
+(including the attainable significance level when relevant) within the remaining
+budget. If this is screening-only, cite the manager's separate confirmation plan
+or explicitly state that acceptance is outside this task. Do not add unbudgeted
+repeats or relax the rule after seeing results.
+
+Reproduction entry: {{EXISTING_COMMAND_OR_DOCUMENT_PATH}}. Bind every measured
+case to its exact candidate commit and source digest; a later commit or another
+shape needs its own evidence. Keep separate rows for unmeasured cases.
+
 ## 2. Ground rules (non-negotiable)
 - Work ONLY in this worktree. Never change the reference oracle (the reference
   path in model.py), harness.py, or the bench_*/profile tools — they are the judges.
-- REUSE BEFORE YOU BUILD. Prefer wiring in an existing implementation (torch sdpa,
-  FlashInfer, sgl-kernel, Triton, whole paths) over writing a kernel. Custom code
-  must be justified by a measured gap.
-- Every change passes the **teacher-forced top-1 agreement gate** (≥98%) before you
-  claim any win. `python -m enginetailor.bench_graph` — it drives both the reference
-  and your change on the SAME trajectory and compares per-step argmax, so a faithful
-  fused kernel's rare 1-ULP flip is one isolated step, not a cascade. (Free-running
-  token-identity is the WRONG bar — it fails even the correct engine over a long
-  decode. Use `--strict` only for algebraically-identical changes like weight fusion.)
-  Faster-but-wrong = a FAILED task. If verify says FAIL, debug it. Keep diffs surgical.
+- REUSE BEFORE YOU BUILD. Prefer a suitable implementation or complete execution
+  path available on the pinned backend. Custom code needs a measured gap.
+- Pass this target's registered numerical and real-output checks before claiming
+  acceptance. Operator checks and semantic review do not replace the registered
+  gate. Preserve its precision, thresholds and oracle. Faster-but-wrong is a
+  failed candidate; missing checks remain unverified. Keep diffs surgical.
 
 ## 3. Infrastructure you must use (the judges)
 - Structural floor:     python -m enginetailor.smoke    (CPU, seconds — run first and after every edit)
-- Find the bottleneck:  python -m enginetailor.profile
-  (then `python -m enginetailor.profile_ops`; nsys/ncu per `skills/enginetailor-profiling/SKILL.md`)
-- Prefer reuse:         FlashInfer / sgl-kernel / torch backends before custom CUDA
-- Vendor deepen OK:     patch DeepGEMM / FlashInfer / sgl JIT headers when APIs
-  leave headroom — **only** under `vendor/` (or a documented editable pin);
-  never mutate stock `site-packages`. Pin package version + path (+ vendor hash)
+- Find the bottleneck: use the pinned backend's authorized tools and existing
+  evidence per `skills/enginetailor-profiling/SKILL.md`; list any new collection
+  in section 1d. A tool named by a skill is not a granted execution permission.
+- Vendor edits: only when included in `source_change_paths`, under `vendor/`
+  or a documented editable pin. Never mutate stock `site-packages`.
+  Pin package version + path (+ vendor hash)
   in RESULT. See `docs/library-source-fusion.md` + floor G12.
-- Env is pinned:        do **not** `pip install` / upgrade tip packages in-session.
-  If imports fail, STOP and escalate. Phase 0 must have run
-  `python scripts/probe_vendor_env.py --require` (attach or cite the report).
-- HTTP serve tasks:     after the pinned accuracy checker, run
-  `python scripts/probe_serve_path.py --url <server-url>
-  --expect batched_graph_decode`. It sends an unfamiliar prompt and requires
-  real graph request/replay counters to rise while eager decode stays unused.
-- ACCEPTANCE GATE:      {{GATE_COMMAND}}   (must print GATE PASS —
-  one command, one model load: teacher-forced top-1 ≥98% + "Paris" probe +
-  batched/prefix regression + the metric as a median of 5 timing repeats)
-- Debugging a red stage: the standalone judges (bench_graph / run_qwen3 / tour)
-  isolate it; they are NOT a substitute for the gate.
-- FIRST record the `main` baseline for {{METRIC}} with the gate, before any change.
+- Env is pinned: do **not** install or upgrade packages in-session. Cite this
+  backend's environment readiness report. If required imports or capabilities
+  fail, preserve the failure and report the blocked stage without changing pins.
+- Serving tasks: verify the actual selected request path and completion boundary
+  using the registered service protocol; do not assume a particular graph counter.
+- ACCEPTANCE GATE: {{GATE_COMMAND}}, exactly as compiled in the front matter.
+  Its registered verdict, workload, repeats and evidence requirements govern.
+- Diagnostics can isolate a red stage; they are not substitutes for that gate.
+- Bind baseline evidence to the immutable dispatch base and identical workload
+  before source edits. Collect only the baseline draws authorized by this task;
+  reused historical data must retain its source, collection time and pairing status.
 
 ## 4. The loop (repeat per candidate)
-1. Reuse: wire in ONE candidate implementation.
-2. Measure: bench vs baseline.
-3. Verify: run the front matter `gate_command` → GATE PASS.
-4. Keep or discard — log the number either way (including rejects).
-5. Stop when the metric is hit, OR you've shown the path is at the roofline,
-   OR the Budget is exhausted (then record STOP — new levers go to BACKLOG.md
-   via your RESULT.md, not into an extended run).
+1. Record one hypothesis, its evidence and the decision each possible result changes.
+2. Reuse or implement one candidate within the permitted source paths. If factors
+   must change together, name them and limit causal attribution accordingly.
+3. Run the authorized evidence stages in order. Preserve compiler, correctness,
+   resource and timing failures separately; never record an aborted run as full latency.
+4. Record the exact-case result, including rejects and unknowns. Only a complete
+   registered gate and independent verification can admit source.
+5. Finish when this bounded task's declared evidence goal, falsifier or budget
+   endpoint is reached. A screening result does not end the parent campaign.
+   Report proposed next work to the manager; do not self-extend, add unchanged
+   reruns beyond the sampling plan, or close a direction from achieved throughput
+   or a flat sample.
 
 ## 5. Option space (reuse-first menu — edit for this target)
 {{CANDIDATES — list implementations to try, cheapest -> hardest. For each: first
 check the library is importable here; if not, note it and move on.}}
 
 ## 6. Report (write to RESULT.md)
-- Target metric + measured `main` baseline.
-- Each candidate: implementation, gate verdict (top-1 % / PASS-FAIL),
-  before->after numbers — INCLUDE the rejects.
+- Target metric, timing boundary and immutable dispatch baseline binding.
+- One row per exact candidate commit/source digest and workload case: attempted
+  evidence stage, numerical/semantic/resource verdicts, completed metric samples,
+  paired or unpaired comparison, acceptance state and raw artifact paths. Include
+  rejects, aborted runs and unmeasured cases; do not combine different tips into
+  one version's performance table.
 - Phase/fusion outcome: compare the predicted removable work with measured
   phase, handoff and full-workload results; explain added costs and unresolved
   attribution. Local improvement alone does not establish source admission.
-- Winner: what shipped, which files, final number + speedup.
-- Roofline note: near the hardware limit now, or is there more?
-- The gate's environment manifest block (python/torch/cuda/GPU), pasted.
+- Disposition: observed candidate, independently accepted source, or rejected/
+  incomplete; name the supporting authority. Do not call a screening point a win.
+- Remaining headroom: distinguish measured limits, inferred causes and unknown
+  scopes. Cite any proposed closure and its reopen evidence for manager review.
+- The gate's environment manifest for the actual runtime and accelerator.
+- Reproduction commands and pinned inputs for each reported workload case.
 - Cost: wall-clock (`.task-started` -> now, UTC), candidates tried, gate runs.
 - Recipes: ids consulted (held / didn't hold on this target); drafts written
   (or "none — no generalizable lesson").
@@ -177,16 +226,20 @@ check the library is importable here; if not, note it and move on.}}
   `direction_evidence`. For a novel manager-generated direction,
   `recipe_ids: none` is legal only when the registered direction carries a
   falsifiable hypothesis, falsifier, and headroom citation.
-- Measured numbers only. No estimates.
+- Measured results must come from the cited raw evidence. Keep the original
+  forecasts in a separately labelled prediction comparison; never present
+  estimates, sampled work shares or unpaired differences as verified gain.
 
 ## 7. Finish (completion protocol — the orchestrator polls for this)
-When this bounded direction task is done (metric hit, falsifier triggered,
-roofline shown, or task budget exhausted):
-1. Commit your changes on this branch.
-2. Write the full report from section 6 to `RESULT.md` in this directory.
+When this bounded task reaches its declared evidence goal, falsifier or budget:
+1. Write the full report from section 6 to `RESULT.md` in this directory.
+2. Commit candidate changes on this branch. A read-only measurement task leaves
+   HEAD at its immutable dispatch base and preserves evidence through its contract.
 3. Print, on its own line:  `TASK-DONE {{SLUG}}`
 
 ## 8. Environment
-- {{HARDWARE}}, CUDA on. torch/safetensors/tokenizers installed. Weights cached.
-- Anything loading the model = ~1-3 min/run. Run in FOREGROUND and WAIT.
+- {{HARDWARE}}, {{PINNED_BACKEND_RUNTIME}}, {{WEIGHT_SNAPSHOT_AND_CACHE_STATE}}.
+- Loading, compilation and collection costs come from this target's evidence;
+  include them in section 1d and the task budget. Use the declared runner and
+  completion signal; do not launch duplicate work because a process is quiet.
 - Run all commands from this repo root; the module is `enginetailor`.

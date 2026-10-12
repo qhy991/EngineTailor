@@ -23,6 +23,160 @@ target + production protocol + profile + recipe applicability
              revised hypothesis / bounded next experiment
 ```
 
+## Instruction ownership
+
+Use this division for new tasks and reviewed future template revisions. Frozen
+TASKs, compiled contracts, launch manifests and historical results remain intact.
+
+| Location | Owns | Does not own |
+|---|---|---|
+| `skills/enginetailor-engine-design/` | Execution/state analysis, evidence reasoning, alternative designs and deciding experiments | Device permissions, a universal kernel language, sample counts or acceptance thresholds |
+| `skills/enginetailor-hillclimb/` | Experiment selection, learning from outcomes and confirmation-budget feasibility | New authorization or a second scheduler |
+| `TASK.md` and compiled contract | Exact target, immutable baseline, commands, protocol, allowed stages, budgets, guardrails and intended outcome | Live PID/progress or changing best-candidate summaries |
+| Repository `AGENTS.md` and role templates | Authority, role responsibilities, reading/verification and handoff behavior | Repeated task parameters or performance facts |
+| Package `AGENTS.md`, optional `agent.md` | Entry pointers, applicable skills, role-specific actions and where to read current evidence | Another contract or a copy of the entire campaign history |
+| Trusted status/receipts plus manager review | Current execution facts, candidate coverage, interpretation and next decision | Permission to change the frozen contract |
+
+The task's implementation method stays open unless the user or a concrete target
+constraint restricts it. Record such restrictions in that task. Do not make an
+experimental MSL/CUDA/MLX preference a universal design requirement.
+
+The following records are review conventions using existing plan fields and
+`evidence_paths`. They are not additional JSON schema keys, automatic causal
+validators, new evaluator actions or substitutes for the compiled contract.
+The manager checks them before dispatch and interpretation. Put detailed records
+in a cited evidence file only when needed; keep routine local edits small.
+
+## Decision evidence
+
+For claims that change the experiment choice, acceptance interpretation or
+direction disposition, keep a compact table in the plan or its cited evidence:
+
+| Claim | Kind | Source and scope | Decision and missing evidence |
+|---|---|---|---|
+| The concrete statement being used | `observed`, `inferred`, `conditional` or `unknown` | Artifact, exact source/case/protocol, timing boundary and observed quantity; assumptions for an inference or forecast | What it permits deciding, what it cannot establish, and the next observation that would change the choice |
+
+`observed` means observed at the cited boundary, not independently accepted.
+Mark the producer of a claim separately from its verifier. Preserve unknowns
+instead of inventing a gain estimate or labeling them zero cost. Source inspection
+can establish a type or ownership rule; execution, residency, traffic and timing
+need evidence at their respective boundaries.
+
+For a lifetime change, record the affected object, owner, creation, last use,
+release, reuse condition, logical size and observed simultaneous residency.
+Differentiate unknown last-use timing from a source-level release rule. For a
+new API selection, bind the actual installed source/version and the relevant
+types, geometry, precision and synchronization rules before choosing a canary.
+
+Map plausible results to next actions in `falsifier`, `selection_reason` and
+`alternatives`, or in their evidence file. A combined tile/coverage change may be
+useful, but needs a separating measurement before attributing gain to either
+factor. A compile failure tests reachability at that boundary; a resource abort
+rejects that implementation under the guard; neither measures completed-workload
+latency. Unpaired results cannot establish a calibrated noise floor, and achieved
+throughput cannot by itself close a direction as hardware-limited.
+
+When a review rejects a claim, preserve the original and cite the correction in
+the next plan that uses it. Correcting a sentence is insufficient if the next
+experiment still relies on the rejected threshold or causal explanation.
+
+## Evidence stages and confirmation reserve
+
+At task preparation, identify the intended outcome: exploratory screening,
+mechanism diagnosis, acceptance confirmation or final qualification. Use the
+existing `purpose` and task integration policy, with an explicit scope description.
+A screening-only contract can be useful and finish without stable acceptance.
+State what remains unqualified and whether confirmation is authorized separately.
+This does not remove the compiled TASK's required gate/command fields. Use a
+supported adapter, or identify the dispatch gap. Caller-authored native packages
+use their own already-authorized pinned service contract; borrowing a table from
+this guide does not make that service a registered generic gate.
+
+Fill the stage table in `tasks/TEMPLATE.md` with the actual authorized interfaces.
+CPU/source checks, device compile/correctness canaries, screening, paired
+confirmation and final qualification answer different questions. An unavailable
+stage is `not available`; a deliberately omitted stage has a reason and resulting
+uncertainty. Do not invent a service action or bypass its owner/lock to fill a row.
+Device compilation and canaries consume the task's declared budget even if they
+do not produce a model output. Specify how the service accounts for them before
+dispatch; a skill cannot change an active service's counter semantics.
+
+Before implementation, check necessary source/API/recipe access and the existing
+toolchain through the permitted preparation path. Record unavailable capabilities
+and their effect on the plan. Do not install, widen permissions or launch device
+probes merely to satisfy a checklist.
+
+Reserve time and attempts for the declared confirmation and final protocol, not
+just a request named `final`. Check the planned sample count can meet the selected
+decision rule; where relevant, compute the exact test's attainable resolution.
+This does not guarantee statistical power. Pin order, completion/reset boundaries,
+warmup/cache policy, failure handling and optional stopping before collection.
+Retesting is legal only within that declared protocol or new authorization.
+
+Record the host-load observations available for this target, their sampling cost
+and the policy for contamination. RSS/swap guards alone do not establish an idle
+accelerator or stable clocks. Shared-owner exclusion does not exclude unrelated
+applications. Unknown temperature, frequency or competing load stays unknown;
+do not infer reboot causality from historical timing changes. Broad hashing,
+builds and review work should respect the task's measurement-isolation policy.
+
+## Current state and handoff
+
+Use existing compact campaign/service status and terminal events first. The
+manager's handoff is a concise index to authoritative artifacts, not another
+ledger. Include only current decision inputs:
+
+- Effective contract and dated amendment references, including hashes/version.
+- Exact request, candidate/source identity, case and protocol identity.
+- Trusted running/terminal state and artifact paths, with observation time;
+  partial output and absent receipts remain explicit.
+- Spent budget, remaining reserve and consumed one-time permissions, taken from
+  their existing authorities. A new request name does not renew permission.
+- Best observed and accepted candidates, missing coverage, unresolved claims and
+  one next decision with its authorized scope.
+- Decision-critical inputs the current role has read or still lacks. Cite own
+  prior reading of unchanged versions where allowed; another role's ACK is not
+  a substitute. Changed API/contract inputs require review of the relevant change.
+
+Track coverage with one row per exact candidate and workload case:
+
+| Candidate/source + protocol | Case/shape and selected path | Completion, quality, resources | Performance evidence and pairing | Admission and missing evidence |
+|---|---|---|---|---|
+| Exact identities | Exact input/settings identity, actual selection or unknown | Separate statuses and raw receipt references | Raw draws, named timing boundary, paired/unpaired; no number for an incomplete draw | Observed candidate vs independently accepted version; unmeasured cells stay unknown |
+
+Do not combine the best small-case result from one commit with a wide-case result
+from another as a single version's performance. Preserve the reproduction entry
+and commands from initial baseline preparation, then bind results to the version
+actually run. Source equivalence does not silently inherit qualification.
+
+At a new turn, reconcile the handoff against current trusted status before acting.
+If a narrative says `running` but a matching terminal receipt exists, use the
+terminal receipt. If evidence binding conflicts, resolve it before another request.
+Keep history in append-only events/reviews rather than copying it into each prompt.
+The existing backend supplies status/receipts; this convention adds no automatic
+handoff generator and does not imply every backend implements the same status API.
+
+For a caller-authored package, use a short entry such as the following in its
+`AGENTS.md`, substituting actual existing paths before freezing the package:
+
+```markdown
+Read TASK.md, its compiled contract if present, and the registered effective
+amendment references. Use the named trusted status/receipt interface for current
+execution facts; read the manager's current handoff for interpretation and the
+next decision. Reconcile conflicts before acting. Follow the TASK's allowed
+commands, ownership, isolation, counters and cutoffs.
+
+Read the applicable design/measurement skills and relevant recipes/source for
+this decision. Record the input versions and any access gap. End the bounded
+action with candidate-by-case results and a concise evidence-linked handoff.
+Do not treat this entry, a proposal, an ACK or a prior run as new authorization.
+```
+
+A lowercase `agent.md` is only useful when the runtime or `AGENTS.md` explicitly
+points to it. It is not assumed to be automatically discovered. Native package
+authors must apply these conventions during new preparation; editing a generic
+repository template does not update an already frozen Humanize workspace.
+
 ## Why a sidecar
 
 Direction contracts already bind hypothesis, falsifier, headroom and dependencies

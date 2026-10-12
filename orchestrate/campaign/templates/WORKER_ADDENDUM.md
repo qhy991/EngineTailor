@@ -1,10 +1,13 @@
 <!-- Appended to every campaign TASK.md by dispatch.py. Worker-facing. -->
 ## Campaign addendum — verdict contract, vendor rights, RESULT front-matter
 
-You are a worker in an auto-merged campaign. A deterministic supervisor will
-collect your `RESULT.md`, run independent `verify.sh` (guard + smoke + gate +
-negative control), and **auto-merge** your branch if policy says yes — **no
-human approves your merge.** Make your RESULT machine-collectable.
+You are a worker in a bounded campaign. A deterministic supervisor collects
+your `RESULT.md` and performs the task's independent verification. The compiled
+contract's `integration_policy` controls source admission: an `archive_only`
+task cannot promote source, and `owner_review` does not grant automatic merging.
+An eligible automated result enters the campaign integration lane; final
+qualification and promotion to `main` are separate. Make your RESULT
+machine-collectable.
 
 Read `.task-contract.json` before this prose. Its exact target, benchmark,
 metric direction/repeats, budget, and gate are the dispatch-time authority.
@@ -14,13 +17,25 @@ only pre-reviewed third-party candidates granted to this task. Admission means
 network-discovered dependency; report it for the manager's next focused
 snapshot/intake revision.
 
+### Current evidence and handoff
+
+At each turn, reconcile the task's pinned inputs and dated amendments with the
+latest trusted request/terminal receipts before acting on a prior handoff.
+Follow `docs/AGENT-OPTIMIZATION.md#current-state-and-handoff` from the repository root:
+keep measured facts, inferred causes, conditional forecasts and unknowns
+distinct. Report coverage by exact candidate commit and workload case; do not
+combine another commit's best size or shape result into this candidate's record.
+Record the next decision and missing evidence without authorizing a new request
+or overwriting historical outcomes. A handoff summary is a reading aid, not
+the authority for request completion, remaining budget or source qualification.
+
 ### Machine-enforced delivery boundary
 
 - Commit worker-owned source, tests, recipes, and reproducible vendored code.
 - Keep root `RESULT.md` and all `runs/**` evidence present but
   **untracked/ignored**. Never use `git add -f` on them. The orchestrator
   archives both after independent verification.
-- For a local allocator, use only the dispatch-owned `CUDA_VISIBLE_DEVICES`
+- For a local CUDA allocator, use only the dispatch-owned `CUDA_VISIBLE_DEVICES`
   recorded in `.gpu-lease`. Do not probe for a “better” GPU or override it.
 - On a broker-managed campaign, the worker shell is CPU-shielded at `-1`.
   Use `python -m orchestrate.campaign.broker --mode shared|exclusive
@@ -31,9 +46,11 @@ snapshot/intake revision.
   The broker wrapper forwards the pinned model path and the activated Python
   `PATH` explicitly. For task-local candidate flags, put `env KEY=VALUE`
   after the wrapper's `--`, inside the broker child command.
-- After the worker-owned commit and final RESULT marker, run
+- After preparing the contract's required source/evidence state and final RESULT
+  marker, run
   `python -m orchestrate.campaign.worker_handoff --slug <this-slug>`. Do not
-  print completion in the TUI until it reports `HANDOFF READY`.
+  print completion in the TUI until it reports `HANDOFF READY`. Candidate tasks
+  commit their source; read-only measurement tasks retain their dispatch HEAD.
 
 ### Verdict classes (put one in RESULT front-matter)
 
@@ -64,19 +81,23 @@ gate; the review is the agent's judgment, not an independent semantic oracle.
   value. For (a), preserve every paired sample and apply the TASK's prospective
   stability rule; the path may be default-ON with explicit rollback. For (b),
   prefer a default-OFF kill switch and name its concrete consumer.
-- **STOP** — hypothesis falsified or razor-blocked. Keep the variant with a
-  `VERDICT` docstring and env-gated OFF (no default path change). Say what
-  evidence would reopen it.
+- **STOP** — the bounded task did not meet its acceptance rule. Distinguish a
+  falsified mechanism from an inconclusive measurement or implementation block,
+  and say what evidence would reopen it. Preserve the exact diff and evidence
+  for archival. Routine rejects do not become permanent runtime variants.
 - **FAIL** — gate/smoke/guard red. Do not claim a merge.
 
 ### Vendor / dependency source edits are ALLOWED and encouraged
 
 If measurement shows the installed binary/API leaves headroom or blocks a
-correct fuse, you may **patch DeepGEMM / FlashInfer / sgl-kernel / Triton** and
-similar tip-path libraries. Prefer a vendored/editable pin under repo control
-(`vendor/`, conda editable, header-JIT patch) so the merge is reproducible.
+correct fuse, a task may allow patches to **DeepGEMM / FlashInfer / sgl-kernel /
+Triton** and similar tip-path libraries. This addendum does not expand the
+compiled `source_change_paths` allowlist. Report a needed out-of-scope edit for
+a subsequent bounded task. Within the allowed paths, prefer a vendored/editable
+pin under repo control so the merge is reproducible.
 **Record the exact package + commit/hash in RESULT.** Upstream PR is optional.
-The only forbidden surface is the enginetailor **oracle / gate / harness** semantics.
+The enginetailor **oracle / gate / harness** semantics remain protected, together
+with every other path and input frozen by the task.
 
 **Do not** `pip install` / upgrade tip packages in-session — the shared env is
 pinned in Phase 0 (`python scripts/probe_vendor_env.py --require`). Missing

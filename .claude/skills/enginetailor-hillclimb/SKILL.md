@@ -26,6 +26,12 @@ recoverable-time estimate. If causality is unknown, select a bounded diagnostic
 whose possible results change the next decision. Do not assign an invented
 percentage to diagnostic information value.
 
+State the result-dependent next action before spending the next trial: what
+would be retained, changed, investigated or parked after success, a flat result,
+a resource failure or an implementation failure? Apply only the branches relevant
+to this question. Repeatedly producing another timing number without resolving a
+decision is a reason to revise the experiment, not to sweep more parameters.
+
 Compare useful expected gain and information against worker, accelerator and
 independent verification cost. Explain the choice and rejected alternatives;
 there is no universal numeric ranking function. Prefer an experiment that
@@ -48,8 +54,10 @@ The plan is advice. The existing TASK contract and registered gate still govern
 dispatch and acceptance. If the base changes, do not claim the old prediction
 covered the new experiment. Preserve it and record a distinct prospective task.
 
-First prove the measurement apparatus can distinguish relevant behavior. Use
-the target's calibration and noise protocol, never a single favorable sample.
+Before using measurements for acceptance or effect-based direction closure,
+establish sensitivity under the target's calibration and noise protocol. An
+explicitly exploratory screen may precede calibration, but remains exploratory;
+neither a favorable sample nor a historical spread defines a noise threshold.
 Try one causal change per trial; if changes must be coupled, name the dependency.
 Use cheap canaries and affected-cell measurements as filters, then complete the
 registered end-to-end protocol and independent verification. A faster isolated
@@ -66,16 +74,24 @@ python -m enginetailor campaign record-experiment-review --name <campaign> --pat
 
 Read the cited full artifacts when compact evidence cannot explain the result.
 Keep `worker_metric_claim`, controller-recorded verification/merge, and
-`manager_interpretation` separate. Independent numeric results currently have no
-common schema and remain null in this interface; read the registered protocol's
-evidence before discussing its actual independent gain. A manager's recorded
-number never fills that authority field or changes source admission.
+`manager_interpretation` separate. Use independent numeric fields only from a
+supported adapter with complete evidence binding. Unsupported or incomplete
+adapters leave those fields null; read the registered protocol's artifacts for
+their actual scope. A manager's recorded number never fills that authority field
+or changes source admission.
 
 Classify the mechanism as supported, falsified, inconclusive or not tested.
 Compare any measured interpretation with the original forecast and explain the
 miss. Compare elapsed costs with estimates too; elapsed queue time is not device
 occupancy, and concurrent task times cannot be added as wall time. Record what
 to test next and why the evidence changes the choice.
+
+Keep a candidate-by-workload coverage table with exact source and protocol
+identity, selection, quality/resource status, raw performance evidence, pairing
+and admission state. Separate the best observed candidate from the accepted
+candidate. A shared implementation or unchanged shape branch does not transfer
+another commit's measurement or qualification. Unknown cells stay visible; collect
+only the cases and repeats authorized by the task.
 
 Update an existing recipe's applicability or transfer record when appropriate.
 Create a recipe only when the mechanism predicts another target or workload;
@@ -93,6 +109,12 @@ do not establish a compatible combined win; test the combined path separately.
 Before dispatch, account for source work, independent verification and final
 delivery reserve. Track calibration, diagnosis, source trials, qualification and
 recovery separately, while honoring the campaign's actual total task/wall caps.
+Check that the remaining confirmation design can satisfy its declared rule within
+that reserve. For an exact statistical test, check its attainable resolution as
+well as sample cost; feasibility is not a guarantee of power or success. A
+screening-only task may deliberately end with a candidate and unresolved stability.
+Declare that outcome up front, with confirmation deferred until authorized; do not
+describe a final single observation as qualification or silently extend the task.
 Changing these caps requires a prospective authorized contract; never reset
 counters or extend a stopped stage through this skill.
 
