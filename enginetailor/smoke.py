@@ -188,6 +188,7 @@ def _check_recipes():
     indexed_files = {
         _os.path.basename(target)
         for target in _re.findall(r"\]\(([^)#?]+\.md)(?:[?#][^)]*)?\)", index_text)
+        if _os.path.dirname(_os.path.normpath(target)) == ""
     }
     indexed_files -= {"INDEX.md", "SCHEMA.md"}
     recipe_files = {_os.path.basename(path) for path in recipe_paths}

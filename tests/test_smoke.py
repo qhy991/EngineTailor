@@ -5,6 +5,21 @@ from unittest import mock
 from enginetailor.smoke import _missing_optional_dependency
 
 
+def test_recipe_index_distinguishes_evidence_links_from_recipe_entries(tmp_path):
+    from enginetailor import smoke
+    recipes = tmp_path / "recipes"
+    recipes.mkdir()
+    index = recipes / "INDEX.md"
+    index.write_text("[Evidence](../runs/example/RESULT.md)\n")
+    with mock.patch.object(smoke, "__file__", str(tmp_path / "enginetailor" / "smoke.py")):
+        (tmp_path / "enginetailor").mkdir()
+        assert smoke._check_recipes() == []
+        index.write_text("[Missing recipe](missing.md)\n")
+        errors = smoke._check_recipes()
+        assert len(errors) == 1
+        assert str(errors[0][1]) == "stale: missing.md"
+
+
 def test_published_runtime_smoke_excludes_only_research_recipe_checks():
     from enginetailor import smoke
     import pytest
