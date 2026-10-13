@@ -32,3 +32,9 @@ hardware, weights or experiment-data dependency, and optional SDK imports are
 lazy. The pinned agent pair restricts executor configuration, not target state.
 Remove only this task's exclusion and preserve the concurrent inventory choice.
 The original review above remains historical; this section is the final choice.
+
+Concurrent commit cb9d9d9f subsequently removed the inventory inclusion before
+our reconciliation landed. Restore the originally reviewed exclusion so the
+two manifests agree at the actual current tip. Both classifications were
+reviewed as defensible; this final reconciliation uses exclusion and avoids
+reapplying the other task's reverted inclusion.
