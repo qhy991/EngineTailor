@@ -114,6 +114,7 @@ orchestrate/campaign/experiment_protocol.py
 orchestrate/campaign/gpu.py
 orchestrate/campaign/handoff.py
 orchestrate/campaign/hmz_executor.py
+orchestrate/campaign/hmz_flame_runtime.py
 orchestrate/campaign/hmz_flow/__init__.py
 orchestrate/campaign/hmz_runtime.py
 orchestrate/campaign/iteration.py
