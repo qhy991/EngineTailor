@@ -66,6 +66,26 @@ novelty heuristic; it cannot thereby advance the verified best. Independent
 acceptance remains separate. The host does not attempt to infer scientific
 progress from token counts, nonempty replies, elapsed time or file timestamps.
 
+When a worker has stopped while awaiting an owner decision, the owner can record
+the reviewed next plan without calling it an experiment:
+
+```sh
+python /path/to/controller/orchestrate/round_progress.py owner-decision \
+  --workspace /path/to/package --round owner-next-plan \
+  --after-round last-worker-handoff --reviewer codex-manager \
+  --evidence runs/owner-next/PLAN.md --next-action 'Execute the reviewed bounded plan'
+```
+
+This owner-only workflow appends a typed scheduling decision to the same journal.
+The reviewed handoff must still be its current tail and progress must be blocked.
+Old records and measured identities remain intact. An exact retry is idempotent;
+renaming the same plan cannot clear another stall. Three further status-only or
+same-blocker handoffs still stop the host. The owner must wait for the stopped
+host and use explicit resume of its exact epic. The original deadline, request
+ledger, source acceptance and qualification stay with their existing owners.
+The record attributes the review; it does not authenticate an adversarial caller
+or prove the review's judgment.
+
 ## Retain mechanisms, not every implementation
 
 Save candidate identity, raw measurements, the decision and a changed-precondition

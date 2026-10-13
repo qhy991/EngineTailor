@@ -168,7 +168,7 @@ def start(workspace: Path, *, resume: bool = False) -> dict:
         write_receipt(directory / 'submission-preflight.json', preflight)
         previous = status(workspace)
         if previous.get('progress', {}).get('status') == 'blocked':
-            raise ValueError('progress is blocked; record a changed precondition with new evidence before resuming')
+            raise ValueError('progress is blocked; record new measured evidence or a reviewed owner-decision before resuming')
         if previous['process_alive']:
             raise ValueError('package already has a live executor')
         epic = None
