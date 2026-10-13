@@ -113,7 +113,6 @@ tests/test_campaign_source_gain_policy.py
 tests/test_delivery_minicpm_performance.py
 
 # Optional target-specific Humanize adapters remain outside the generic substrate.
-orchestrate/campaign/hmz_flame_runtime.py
 orchestrate/hmz_clef_judge.py
 orchestrate/hmz_review.py
 orchestrate/hmz_image_judge.py

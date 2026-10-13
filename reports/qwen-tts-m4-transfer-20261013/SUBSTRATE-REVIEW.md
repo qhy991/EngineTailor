@@ -21,3 +21,14 @@ The independent reviewer approved this classification after reading the files,
 manifests, shared runtime/executor and dynamic-flow implementation. Historical
 target evidence remains excluded. This review does not approve flame runtime
 behavior, TTS numerical acceptance, or any optimization gain.
+
+## Concurrent-main reconciliation
+
+While projection was running, independent work committed a9cd164a to include
+the flame runtime, and e60c6de7 repaired the recipe index's misclassification
+of campaign evidence links. Both commits were reread. The same independent
+reviewer approved keeping the alternate inclusion: the runtime has no model,
+hardware, weights or experiment-data dependency, and optional SDK imports are
+lazy. The pinned agent pair restricts executor configuration, not target state.
+Remove only this task's exclusion and preserve the concurrent inventory choice.
+The original review above remains historical; this section is the final choice.
