@@ -80,7 +80,8 @@ def test_sdk_host_stops_on_three_identical_blockers(tmp_path):
             self.closed=True
     run=Run()
     sdk=SimpleNamespace(Hmz=lambda workspace: SimpleNamespace(run=lambda *a,**kw:run))
-    with patch.dict(sys.modules,{'hmz.sdk':sdk}):
+    with patch.dict(sys.modules,{'hmz.sdk':sdk}), \
+         patch('orchestrate.campaign.hmz_runtime.bounded_agent', return_value=object()):
         result=run_goal(workspace=tmp_path,task='test',agent='codex/test',
                         deadline=time.time()+30,receipt_path=tmp_path/'execution.json',flow='ralph_loop')
     assert run.stopped and run.closed

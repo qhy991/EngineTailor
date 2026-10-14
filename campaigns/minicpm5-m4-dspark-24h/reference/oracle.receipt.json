@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "corpus": "/Users/haiyan-mini/Agent4Kernel/EngineTailor/campaigns/minicpm5-m4-dspark-24h/reference/oracle.json",
+  "corpus_sha256": "8b46f1702cafb2f6bea4f66bad0be313ba40a6d9ce65165525d192c336617443",
+  "suite_sha256": "9d7c0174608a8f4263beedf2ed842e12149c8e9fe8840331d5b850aa2e2d6842",
+  "source_commit": "6247e326454e347f594ace9e0d3c2f1008d2ff4e",
+  "snapshot_manifest_sha256": "c3f8e36ff8c072b78f25e90cd501963c46f0effd667c7a0d8eb493b5c94ead4b"
+}

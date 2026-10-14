@@ -31,6 +31,8 @@ except ImportError:  # pragma: no cover
 
 # Event ``type`` vocabulary (see TASK §3 compact-event block).
 EVENT_TYPES = {
+    "window_bound",
+    "environment_bound",
     "dispatched",
     "task_done",
     "verify_pass",
@@ -49,6 +51,9 @@ EVENT_TYPES = {
     "optimization_intake_registered",
     "bootstrap_reviewed",
     "owner_reopen",
+    "owner_continuation",
+    "promotion_base_recovered",
+    "workload_binding_recovered",
     "escalated",
     "stopped",
 }

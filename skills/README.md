@@ -41,10 +41,11 @@ Edit the source, then run the sync — never edit a projection directly.
 
 | Skill | Use when |
 |---|---|
-| [`enginetailor-engine-design`](enginetailor-engine-design/SKILL.md) | Designing a target's execution path, ownership and fusion boundaries before a bounded experiment |
-| [`enginetailor-hillclimb`](enginetailor-hillclimb/SKILL.md) | Choosing the next experiment, comparing forecasts with evidence, and reserving confirmation time |
+| [`enginetailor-engine-design`](enginetailor-engine-design/SKILL.md) | Comparing complete execution paths, state ownership and production protocols |
+| [`enginetailor-hillclimb`](enginetailor-hillclimb/SKILL.md) | Choosing bounded experiments, recording forecasts and learning from attributed outcomes |
 | [`enginetailor-profiling`](enginetailor-profiling/SKILL.md) | Choosing profile → profile_ops → nsys → ncu for an enginetailor tip path |
 | [`nsys-enginetailor`](nsys-enginetailor/SKILL.md) | Capturing / reading Nsight Systems on B=1 or batched enginetailor |
+| [`metal-profile-report`](metal-profile-report/SKILL.md) | Bounded Metal trace collection, explicit-schema report parsing and evidence-backed MSL bottleneck diagnosis |
 | [`enginetailor-acceptance`](enginetailor-acceptance/SKILL.md) | Reading the gate: margin before building, change class, and whether a FAIL means a broken candidate or a miscalibrated bar |
 | [`enginetailor-launch-graph`](enginetailor-launch-graph/SKILL.md) | Launch-bound / host-sync / CUDA-graph capture: coverage over kernels, legal capture, the gap between replays, reachability before fusing |
 | `ncu-report-skill` *(vendored)* | Nsight Compute on B200 / sm_100: collection, metric names, diagnosis playbook |

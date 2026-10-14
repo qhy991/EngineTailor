@@ -67,6 +67,19 @@ print(json.load(open(sys.argv[1], encoding="utf-8")).get("status", ""))
 PY
 }
 
+campaign_window_open() {
+  "$SUPERVISOR_PYTHON" - "$REPO" "$STATE" <<'PY'
+import datetime
+import json
+import sys
+sys.path.insert(0, sys.argv[1])
+from orchestrate.campaign.state import CampaignState
+with open(sys.argv[2], encoding="utf-8") as handle:
+    st = CampaignState.from_dict(json.load(handle))
+print("yes" if datetime.datetime.now(datetime.timezone.utc) < st.wall_window()[1] else "no")
+PY
+}
+
 session_exists() {
   tmux has-session -t "$1" 2>/dev/null
 }
@@ -78,7 +91,7 @@ start_supervisor() {
   local supervisor_env
   local key
   local forwarded=()
-  for key in ENGINETAILOR_PYTHON ENGINETAILOR_REQUIRE_VENDOR_CLOSURE ENGINETAILOR_SEMANTIC_REVIEW_REQUIRED ENGINETAILOR_SEMANTIC_BASELINE ENGINETAILOR_SEMANTIC_CANDIDATE_VARIANT ENGINETAILOR_SEMANTIC_REFERENCE SDKROOT HF_HUB_OFFLINE TRANSFORMERS_OFFLINE; do
+  for key in ENGINETAILOR_PYTHON ENGINETAILOR_REQUIRE_VENDOR_CLOSURE ENGINETAILOR_SEMANTIC_REVIEW_REQUIRED ENGINETAILOR_SEMANTIC_BASELINE ENGINETAILOR_SEMANTIC_BASELINE_VARIANT ENGINETAILOR_SEMANTIC_CANDIDATE_VARIANT ENGINETAILOR_SEMANTIC_REFERENCE ENGINETAILOR_DSPARK_DRAFT_DIR SDKROOT HF_HUB_OFFLINE TRANSFORMERS_OFFLINE; do
     if [ "${!key+x}" = x ]; then
       forwarded+=(-e "$key=${!key}")
     fi
@@ -125,8 +138,37 @@ start_manager() {
   echo "[campaign-loop] started manager: $MANAGER_SESSION"
 }
 
+reconcile_manager() {
+  local action
+  # Explicitly waived Claude campaigns retain their existing session check;
+  # a Claude Stop hook has no row in the Codex Goal database.
+  if [ "${ENGINETAILOR_MANAGER:-codex}" != codex ]; then
+    start_manager
+    return
+  fi
+  action="$(cd "$REPO" && "$SUPERVISOR_PYTHON" -m orchestrate.campaign.manager_health check --name "$NAME")" || return 1
+  case "$action" in
+    start) start_manager || return 1 ;;
+    restart)
+      # Health permits replacement only for an empty shell/dead pane with no
+      # descendants and an active Goal. Recheck just before removing it.
+      action="$(cd "$REPO" && "$SUPERVISOR_PYTHON" -m orchestrate.campaign.manager_health check --name "$NAME")" || return 1
+      if [ "$action" = restart ]; then
+        tmux kill-session -t "$MANAGER_SESSION" || return 1
+        start_manager || return 1
+      fi
+      ;;
+    none) ;;
+    owner_required)
+      echo "[campaign-loop] owner action required: campaigns/$NAME/manager-health.json" >&2
+      return 1
+      ;;
+    *) echo "[campaign-loop] unknown manager health action: $action" >&2; return 1 ;;
+  esac
+}
+
 reconcile_once() {
-  local status
+  local status window_open
   status="$(campaign_status)"
   case "$status" in
     complete|complete_with_skips|stopped_incomplete|escalated|done)
@@ -135,7 +177,14 @@ reconcile_once() {
       ;;
     running|replan_required)
       start_supervisor || return 1
-      start_manager || return 1
+      # The supervisor still owns deadline shutdown and evidence preservation.
+      # Do not resurrect a manager while its terminal-state update is pending.
+      window_open="$(campaign_window_open)" || return 1
+      if [ "$window_open" = no ]; then
+        echo "[campaign-loop] hard deadline reached; supervisor cleanup only"
+        return 0
+      fi
+      reconcile_manager || return 1
       echo "[campaign-loop] healthy status=$status sup=$SUPERVISOR_SESSION mgr=$MANAGER_SESSION"
       ;;
     *)

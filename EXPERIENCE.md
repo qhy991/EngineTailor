@@ -1,5 +1,27 @@
 # EngineTailor experience ledger
 
+2026-10-08 — minicpm-astra-msl-query-qualification TESTED_STOP: exact query
+RMSNorm128/native-order RoPE MSL restored as ee7c2575 on df22, manual DSpark ON.
+Worker40 1100.502321→1102.245532ms, ratio1.001584014/upper95%1.004486708;
+independent40 ratio0.9982930633/upper1.0039655503. Both stable-gain rules fail;
+no pooling/redraw/source admission. Numerical430/433 (EN262/262,ZH168/171),
+worker corrupt0/433/22edges and complete32+1280 meanings pass; inherited factual
+errors retained. Primitive gain did not establish E2E gain or a causal ceiling.
+Archive5139070c; independent receipt6534bb3a and manager reviewb86391bc.
+No new isolated transferable mechanism; unchanged candidate cannot be retried.
+
+
+2026-10-07 — qwen-astra-baseline-profile: same-source worker40 A/A PASS229.011663→230.001730ms, independent40 FAIL231.089613→229.973732ms (ratio0.995171218, interval[0.991475344,0.998880868] excludes1). All3840 primary outputs bind reviewed semantic16; numerical220/222 both draws and80 server exits0. Calibration false positive retained; no gain/merge/redraw. Archive6a22d29b; campaign CALIBRATION-FAILURE-REPLAN.md. Complete-head compiler diagnostic6/10 positive remains inconclusive, not a source win.
+
+
+2026-10-05 minicpm-selected-projection-screen STOP/GREEN/archive: unchanged1603
+absolute1573.695252ms; all16 meanings pass. Prototype432/433/all1344 finalKV
+comparisons exact but only4/20 fixed arms, ratio/CI/nomination null.2.113GB
+duplicate packed weights and local B-function reference survive engine close;
+no timing cause or optimization gain established. Replan separate single-storage
+row-view lifetime/fresh-process diagnostic; never redraw/pool archived partials.
+See campaigns/minicpm5-m4-agent-18h/measurement-review/SCREEN-REVIEW.md.
+
 This ledger records new experiments against the canonical source. Previous
 experiment records are preserved under the [archive policy](docs/ARCHIVE.md).
 Consult [recipes](recipes/INDEX.md) before proposing a repeated mechanism.
@@ -162,3 +184,329 @@ Consult [recipes](recipes/INDEX.md) before proposing a repeated mechanism.
 - 2026-10-09T11:56:05Z campaign-merge **asr-m2-op-final-qualification** [STOP] gate=PASS equal_language_geomean_fixed_trajectory_request_latency_ms 1182.6107087483554->1182.6107087483554 — Stock exact-source quality PASS; complete original benchmark and six frozen-original reviews retained; STOP defaultOFF archive_only with unresolved search and p
 
 - 2026-10-09T12:29:46Z campaign-merge **asr-m2-op-mlp-bm8** [STOP] gate=PASS complete_post_attention_mlp_residual_latency_ms 1.1855937834647312->1.2026588756032632 — One BM8/TG256 source;18exact full/direct filters;12672exact full-consumer calls;AA PASS,AB fails;3612evaluated down outputs;fresh gate/control/semantic review P
+- 2026-10-04T16:35:57Z campaign-merge **minicpm-local-parity-compile** [ENABLE] gate=PASS equal_category_geomean_request_latency_ms 1730.5476888772143->1687.309261517551 — ENABLE worker candidate with 2.498540 percent stable primary latency gain; gate/control and all16 frozen-answer pairs pass; independent manager timing remains r
+
+- 2026-10-04T16:35:58Z manager-admission **minicpm-local-parity-compile** [ENABLE] — Separate fresh40-arm confirmation1741.740576->1680.871553ms (B/A0.965052761791, upper95%0.972366721948); worker set B/A0.975014599345, upper95%0.979815145236. Both complete prospective v2 sets pass; gate430/433, Chinese168/171, corrupt0/433 and all16 complete frozen-answer pairs unchanged. Accepted b2b69a71 runtime equals measured bac1d330; peak increases47,201,228bytes. Local norm/rotation/table composition only, without isolated-lever or block/full-step claims. [Admission and both immutable receipts](campaigns/minicpm5-m4-agent-18h/measurement-review/LOCAL-ADMISSION-REVIEW.md); exact-tip/public delivery qualification remains pending.
+
+- 2026-10-04T19:06:18Z campaign-merge **minicpm-decoder-block-compile** [ENABLE] gate=PASS equal_category_geomean_request_latency_ms 1655.756134688531->1621.655048664296 — Complete explicit-state decode-block compilation yields stable 2.059548 percent worker gain; independent manager timing remains required.
+
+- 2026-10-04T19:06:19Z manager-admission **minicpm-decoder-block-compile** [ENABLE] — Fresh independent40-arm1637.895668->1605.060261ms (B/A0.979952687112, upper95%0.986432569990, worst case0.991216369086); separate worker ratio0.979404523825/upper0.983880568033. Gate432/433, EN262/262/ZH170/171, corrupt0/433; all16 complete frozen pairs reviewed (14 identical/two equivalent). Integrated f83f2432 runtime equals measured a2f600c9, peak+48bytes in paired sets. Absolute free-running complete-answer wall1616.383994ms is a separate one-pass diagnostic, not a gain. Canonical archive and safe cleanup completed. [Admission](campaigns/minicpm5-m4-agent-18h/measurement-review/BLOCK-ADMISSION-REVIEW.md); full-step/prefill/state/final public qualification pending.
+
+- 2026-10-04T21:15:58Z campaign-merge **minicpm-full-step-compile** [ENABLE] gate=PASS equal_category_geomean_request_latency_ms 1608.678822378486->1576.42266475269 — Complete explicit-state full-step compilation yields stable 2.005133 percent worker gain; independent manager timing remains required.
+
+- 2026-10-04T21:26:16Z manager-admission **minicpm-full-step-compile** [ENABLE] — Fresh independent40-arm1589.264219->1556.543901ms (B/A0.979411656213, upper95%0.986437789812, worst case0.996873518918); separate worker ratio0.979948665217/upper0.981769510163. Retained all ten quartets, including one above1; fixed confidence rule passes. Gate432/433, EN262/262/ZH170/171, corrupt0/433 and all16 complete frozen-original pairs pass (14 identical/two equivalent). Integrated1603e11f equals all9 measured8dd4e62b runtime files; paired peak6318714980bytes equal;89-file manager archive/88 listed hashes validated, safe cleanup complete. Absolute complete-answer wall1570.176443ms is separate diagnostic. [Admission](campaigns/minicpm5-m4-agent-18h/measurement-review/FULL-ADMISSION-REVIEW.md); native prefill/attention/projection/residual/state and exact-tip/public qualification unresolved.
+
+- 2026-10-04T22:45:48Z campaign-merge **minicpm-prefill-compile** [FAIL] gate=FAIL equal_category_geomean_request_latency_ms 1583.777715394498->1586.043583009591 — Complete fresh-prefill compiler candidate is rejected by the per-language numerical gate; preserve source and evidence for archive only
+
+- 2026-10-04T22:54:37Z manager-review **minicpm-prefill-compile** [FAIL/archive only] — Exact8d23d636 from1603e11f independently reproduces429/433 overall but Chinese167/171 below98%; corrupt0/433 convicted. Full40-arm audit ratio1.001430672747/upper95%1.004883792316 also misses fixed timing admission. Manager reads all16 complete originals/candidate pairs:13 identical, three nonregressing changes; meaning parity cannot override numerical RED. State/shape reuse succeeded but numerical root is unisolated; park faulty implementation with parity-fix reopen trigger, not compiler/hardware impossibility. Accepted tip unchanged. [Rejection and provenance](campaigns/minicpm5-m4-agent-18h/measurement-review/PREFILL-REJECTION-REVIEW.md); no new recipe without an isolated transferable mechanism.
+
+- 2026-10-04T23:18:01Z campaign-merge **minicpm-native-consumer-profile** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1592.1066387163985->1592.1066387163985 — Unchanged dispatch source passes gate/control and complete semantic review; no source candidate, optimization gain or saturation claim.
+
+- 2026-10-04T23:28:07Z manager-review **minicpm-native-consumer-profile** [STOP/archive only] — Complete16-pair manager meaning review PASS,14 identical/two equivalent; independently432/433 EN262/ZH170/control0. CPU audits validate all9 unchanged1603e11f bytes, full outputs/fresh corpus receipts,80 primary raw records/1592.106639ms absolute and84 consumer scopes/252 samples. Prefill module probes reach all42 layers; selected compiled decode bypasses them. EagerM1 decomposition cannot supply compiled removable share despite matching two top1s. [Review and limitations](campaigns/minicpm5-m4-agent-18h/measurement-review/NATIVE-CONSUMER-REVIEW.md). Remaining projection/residual/attention coverage unresolved; distinct same-schedule gate/up headroom screen follows, not source admission or saturation.
+
+- 2026-10-04T23:57:33Z campaign-merge **minicpm-selected-projection-screen** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1573.6952517717464->1573.6952517717464 — Incomplete non-admitting headroom screen; preserve all partial data and unchanged1603e11f, no source adoption or gain claim.
+# 2026-10-05 MiniCPM5/M4 single-storage screen closeout
+
+minicpm-one-storage-projection-screen: unchanged1603e11f,read-only worker STOP,
+independent archive pending.17/20fresh-process arms/272measuredrows;source/433
+teachersteps/1344full-capacityhashes/single-storage filters pass. No CI/nomination,
+repeats5missing after lock queue,full-wall23.697secondslate. ROOT reads14identical/
+2equivalent complete original pairs. Four descriptivequartets favor unchangedA,
+but incomplete data cannot admit/reject a full timing protocol or prove hardware
+impossibility. No source/gain; evidence ONE-STORAGE-REVIEW.md/RAW-AUDIT.json under
+campaigns/minicpm5-m4-agent-18h/measurement-review. Original deadline unchanged.
+
+- 2026-10-05T01:14:18Z campaign-merge **minicpm-one-storage-projection-screen** [STOP] gate=PASS — Read-only STOP,17/20 screen arms, missing repeats5 benchmark and late full-wall completion; no source adoption or gain.
+
+- 2026-10-05T01:44:45Z campaign-merge **minicpm-final-profile** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1628.6711872459268->1628.6711872459268 — Read-only STOP with green gate/control and sixteen reviewed frozen-original pairs, one complete eighty-row absolute benchmark, full EOS wall and source-bound pr
+
+- 2026-10-05T02:06:24Z campaign-merge **minicpm-final-qualification** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1669.7617328045426->1669.7617328045426 — Successful read-only worker qualification at frozen1603e11f with green gate/control, sixteen complete reviewed pairs, eighty primary samples and full EOS wall; 
+
+- 2026-10-05T06:30:19Z campaign-merge **minicpm-continuation-seed-decode-attribution** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1620.38752010462->1620.38752010462 — Read-only migrated-seed qualification PASS with all16 reviewed answers,80 primary samples and complete EOS wall; no optimization or source change.
+
+- 2026-10-05T07:03:14Z campaign-merge **minicpm-mlx-core-version-screen** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1620.38752010462->1637.5439695660339 — Completed read-only core-only version screen with green worker quality,16 identical canonical full outputs,80 primary samples and full EOS/profile diagnostics; 
+
+- 2026-10-05T10:14:12Z campaign-merge **minicpm-prefill-last-position-head** [WIN] gate=PASS equal_category_geomean_request_latency_ms 1976.221445885919->1615.8932656963043 — Complete worker40-arm set passes the fixed stability and case rule with 18.233188 percent geometric latency gain; independent manager confirmation remains requi
+
+- 2026-10-05T10:56:35Z campaign-merge **minicpm-native-ordered-rmsnorm** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1621.9679806572626->1597.7998408251062 — Native norm reuse stopped at the task-authorized negative filter; accepted executable runtime retained with fresh final-commit gate/control, all sixteen answer 
+
+- 2026-10-05T11:38:46Z campaign-merge **minicpm-one-storage-qkv** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1587.5188493597507->1618.409757118119 — One-storage QKV stopped at the authorized negative filter; accepted arithmetic retained with exact-final-commit gate/control, sixteen complete semantic reviews 
+
+- 2026-10-05T12:33:33Z campaign-merge **minicpm-attention-live-key-view** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1576.685203976954->1585.0288430527098 — Task-authorized STOP at the fixed native attention view filter; accepted executable retained with final-commit numerical/control, sixteen complete answer review
+
+- 2026-10-05T13:41:41Z campaign-merge **minicpm-rounded-residual-norm** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1605.874408600562->1611.6991417342554 — Task-authorized resource-filter STOP; accepted executable retained with final-commit gate/control, all16 frozen-answer meaning reviews and complete nativeEOS co
+
+- 2026-10-05T14:46:44Z campaign-merge **minicpm-kv-and-prefix-diagnostics** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1622.3574659793665->1622.3574659793665 — Unchanged bee04dc4 passes full retained-source quality and80-row primary;40-step state observer and40-arm real-prefix shadow finish without source adoption or p
+
+- 2026-10-05T17:24:59Z campaign-merge **minicpm-packed-residual-ownership** [ENABLE] gate=PASS equal_category_geomean_request_latency_ms 1593.658160821232->1581.002280969396 — Single packed BF16 residual/norm buffer passes public release and exact quality; full worker40-arm ratio 0.992058598159, upper95 0.998876441538; recommend admis
+
+- 2026-10-05T18:20:07Z campaign-merge **minicpm-physical-decode-attribution** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1563.7333471804213->1563.7333471804213 — Read-only archive-only STOP; registered quality, all16 frozen-answer reviews,80-row primary and full nativeEOS wall pass; public query exposes timestamps only a
+
+- 2026-10-05T19:46:24Z campaign-merge **minicpm-lm-nested-stack-screen** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1538.900691741832->1538.900691741832 — Complete read-only nested software screen; all64 full answer pairs are identical, all320 primary/auxiliary rows and256 Latin rows retained, accepted source and 
+
+- 2026-10-05T19:58Z manager-review **minicpm-lm-nested-stack-screen** [STOP] ROOT64 complete meanings/raw320primary+256Latin/74env/40disjoint jobs PASS at df295dd7; descriptive B/A0.99848409,C/B0.99717805,D/C1.02055146 do not admit a dependency or establish stable gain. Old A retained; next source-bound prefill correctness diagnosis, with unchanged quality and both40-arm admission sets. Evidence: continuation-24h/NESTED-MANAGER-REVIEW.json,NESTED-ARCHIVE-RAW-AUDIT.json.
+
+- 2026-10-05T20:39:30Z campaign-merge **minicpm-prefill-parity-diagnosis** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1544.4481404234627->1544.4481404234627 — Complete read-only STOP; current source remains green, archived prefill red reproduced once, bounded full16 norm localization retained without source or environ
+
+| 2026-10-05 | minicpm-prefill-parity-diagnosis | MiniCPM5-2B/M4/BF16 agent-v1 | STOP read-only atdf:430/433/control0/16 identical complete meanings/80rows1544.448140ms/nativeEOS1540.817530ms; old8d23red429/433 ZH167 reproduced once. All16 instrumented earliestnorm drift,13 equal-input printed-inverse-count predictions; production causal root UNKNOWN. ROOT raw/full meanings audited after230GREEN/231archive. New runtime-normalizer source hypothesis, no adoption/gain. | runs/minicpm-prefill-parity-diagnosis/RESULT.md; campaigns/minicpm5-m4-agent-18h/continuation-24h/PREFILL-DIAGNOSIS-MANAGER-REVIEW.json |
+
+- 2026-10-05T21:53:15Z campaign-merge **minicpm-prefill-runtime-normalizer** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1532.5894802767118->1540.0734431590718 — STOP; quality 430/433 and 16 identical originals; all 1344 full KV arrays equal; ordinary A/B/B release 8 active/0 cached; complete worker40 ratio 1.00488321431
+
+- 2026-10-05T22:27:47Z campaign-merge **minicpm-cb-direct-interpreter-diagnostic** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1531.2092543467386->1531.2092543467386 — Archive-only resource STOP; unchanged-source quality/control/all16 answer reviews/80-row primary/full nativeEOS pass, but the sole direct-app observer probe cra
+
+- 2026-10-05T23:43:31Z campaign-merge **minicpm-prefill-block-runtime-factor** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1585.8848005154468->1577.3737602255492 — STOP; gate430/433 and16 identical originals; all1344 fullKV arrays equal; public A/B/B release8active/0cached; complete worker40 ratio0.994633254391,upper95%1.0
+
+| 2026-10-05 | minicpm-prefill-block-runtime-factor | MiniCPM5-2B/M4/BF16 agent-v1 | STOP archive-only at b2bfc754 from df: one shared fresh block/exact runtime factor retains430/433 EN262/ZH168,control0,all16 identical complete meanings,1344fullKV/672hidden equality,ordinaryA/B/B8active/0cache. Full worker40 1585.884801->1577.373760ms ratio0.994633254391 upper1.005395409723 fails stable gain; no manager redraw/source adoption. ROOT raw/source/environment/full meanings audited after244GREEN/245archive. Actual physical/compiler cause unresolved. | runs/minicpm-prefill-block-runtime-factor/RESULT.md; campaigns/minicpm5-m4-agent-18h/measurement-review/BLOCK-FACTOR-MANAGER-REVIEW.md |
+
+- 2026-10-06T00:32:16Z campaign-merge **minicpm-one-storage-current-consumer-screen** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1560.5684704019613->1560.5684704019613 — Complete non-admitting20-arm screen at unchanged accepted df; nomination=false; no source adoption or optimization gain.
+
+| 2026-10-06 | minicpm-one-storage-current-consumer-screen | MiniCPM5-2B/M4/BF16 agent-v1 | Complete20 non-admitting screen atdf: ratio0.998360745181 upper1.023348743892, worst case1.026403490392, nominationfalse. ROOT committed archive/source/process/41RECORD/166LM/80primary/433x42state/1344fullKV/reverseAST/ordinaryrelease replay and all16 complete meanings plus auxiliary32 outputs pass. No manager redraw, admission, final qualification or physical ceiling. | campaigns/minicpm5-m4-agent-18h/measurement-review/CURRENT-STORAGE-ROOT-REVIEW.md; independent GREEN255/archive256; main0ce44a6 |
+
+- 2026-10-06T01:08:08Z campaign-merge **minicpm-cb-forwarded-device-diagnostic** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1563.9839792284279->1563.9839792284279 — Archive-only resource STOP; unchanged-source gate/control, all16 frozen-answer reviews,80-row primary and complete nativeEOS pass; sole instrumented tiny route 
+
+- 2026-10-06T01:36:11Z campaign-merge **minicpm-cb-consumer-bound-diagnostic** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1555.8903553057116->1555.8903553057116 — Read-only STOP at unchanged df295dd7; full retained-source quality, 80 primary rows and native EOS pass; one tiny route passes and the complete auxiliary/four-a
+
+- 2026-10-06T01:59:24Z campaign-merge **minicpm-continuation-final-qualification** [STOP] gate=PASS — Successful read-only worker qualification at unchanged df295dd7; gate/control and sixteen complete original-answer reviews pass, all eighty primary samples and 
+
+- 2026-10-06T03:47:50Z manager-delivery **minicpm5-2b-m4-bf16-agent-v1** [QUALIFIED] — Actual parentless33-file target1dc682fc completes trusted public M4 qualification:430/433 EN262/ZH168/control0,16 full unchanged original answers,80raw absolute primary1577.837220ms/TTFT291.539278ms/decode54.531813ms,peak5837574252bytes. ROOT source/manifest/environment/receipt/raw-score/meaning audit PASS and main6ef0e82 archive. Integrationdf295dd7 promoted45a9bf9b with supported base recovery; no cumulative or new paired gain. Supported delivery direction closes its actual assessment; canonical stopped_incomplete31dispatch/1WIN/4ENABLE/25STOPorFAIL,30unique archives,7directions/3memory unresolved. [Final delivery and limits](campaigns/minicpm5-m4-agent-18h/continuation-24h/FINAL-DELIVERY-REPORT.md).
+
+- 2026-10-06T06:00:58Z campaign-merge **minicpm-dspark-preparation** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1668.5824294090064->1668.5824294090064 — Read-only no-draft preparation with green registered gate/control,16 unchanged reviewed answers,80 primary samples,full EOS/profile evidence and strict official
+
+- 2026-10-06T07:19:07Z campaign-merge **minicpm-dspark-native-bringup** [FAIL] gate=FAIL equal_category_geomean_request_latency_ms 1566.0461773357752->1189.796790751555 — FAIL archive-only; real BF16 DSpark state edges pass but Chinese numerical gate fails; full outputs and measured cost retained.
+
+- 2026-10-06T09:53:45Z campaign-merge **minicpm-dspark-block-parity** [ENABLE] gate=PASS equal_category_geomean_request_latency_ms 1593.008235225378->3603.987496480665 — Qualified default-OFF official BF16 DSpark manual support;430/433 overall and ZH168/171; both complete cost studies retained/reviewed; no speedup claim.
+
+-2026-10-06 MiniCPM5-2B/M4/BF16/B1 agent-v1: official BF16 DSpark7-proposal/8-row support ENABLE/default-OFF at95f6019 after exacteb0cb independent430/433 (EN262/ZH168), corrupt0,22 real state edges/full16 meanings and640 cost outputs; normal1593.008235->3603.987496ms and fixed3976.495635->13084.131726ms are slower support costs, no gain. Uniform M1 projections around multirow causal attention restore language gate; ordered norm controls equal and do not isolate a compiler-normalizer cause. Archive runs/minicpm-dspark-block-parity/main581723d, full raw independent receipt event122;12 original/external tensors retained, cleanup blocked. Residual profile and final/public qualification pending.
+
+- 2026-10-06T12:10:26Z campaign-merge **minicpm-dspark-residual-profile** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1670.6196041861726->3724.8183643158036 — Complete exact-source measurement SLA; default-OFF DSpark support remains correct but ON costs 2.229603x normal and 3.337593x fixed64 OFF; archive only.
+
+- 2026-10-06T15:22:10Z campaign-merge **minicpm-dspark-row-grid-batch** [STOP] gate=FAIL equal_category_geomean_request_latency_ms 3715.523645827978->3662.0665699275055 — One exact-source row-grid candidate preserves answers and state but fails stable source-gain admission; archive only, default OFF retained.
+# 2026-10-06 row-grid source performance trial — STOP
+
+MiniCPM5-2B/M4/BF16/fresh-B1 agent-v1, candidateab743d9873a34998a668984d8a73090a38685d49
+against admitted95f6019: independent TG256 packed residual/norm row groups
+preserved quality/state and reviewed answers, but stable source gain failed.
+Worker aggregate3715.523646->3662.066570ms is descriptive; worker fifth pair
+-0.962613% and fresh independent first pair -0.875141% reject admission. Both
+complete five-pair draws and all1280 full-output occurrences are retained.
+DefaultOFF and integration95f remain unchanged. No redraw, source adoption,
+new recipe, physical-ceiling or broad impossibility claim. Archive:
+[RESULT](runs/minicpm-dspark-row-grid-batch/RESULT.md), manager
+[full review](campaigns/minicpm5-m4-dspark-24h/measurement-review/ROW-GRID-TERMINAL-FULL-REVIEW-20261006.json)
+and [dated prose correction](campaigns/minicpm5-m4-dspark-24h/measurement-review/ROW-GRID-RESULT-CORRECTION-20261006.md).
+
+- 2026-10-06T17:11:49Z campaign-merge **minicpm-dspark-batched-m1-projections** [ENABLE] gate=PASS equal_category_geomean_request_latency_ms 3599.8240156484985->1142.561838730638 — The worker nominates a stable engineering ENABLE for the existing manual-ON
+2026-10-06T17:20:59Z — MiniCPM5-2B/M4/BF16 manualON padded-M1 projection batching **ENABLE**: b98f0229 integrated as a84f8e94 after worker3599.824016→1142.561839ms (68.303315percent median pair gain) and fresh independent3532.720564→1139.500639ms (67.845717percent), all ten actual fixed pairs positive/per-case source guards green. UntappedOFF/tappedT1/block430/433 EN262/ZH168, separate corrupt0,22 state edges and full1280 occurrence reviews pass. Compiled native diagnostics retain GEMV reduction/gridz8,2360→295 projection dispatches and all84 attention GEMMs; no traffic/roofline inference. DefaultOFF retained due separate ON/OFF protocol and documented per-case slowdowns. Archive98 compact files plus exact retained raw capture304 members; original worktree/ref remain, cleanup blocked. Main runtime/final/public qualification and broader search remain pending.
+
+- 2026-10-06T18:40:32Z campaign-merge **minicpm-dspark-official-draft-graph** [STOP] gate=FAIL equal_category_geomean_request_latency_ms 1102.463256783833->1106.0395200160424 — Official full-proposal MLX compilation was faithful but failed its complete registered source-gain anchor; archive STOP only, default OFF.
+
+- 2026-10-06T19:54:09Z campaign-merge **minicpm-dspark-tapped-prefill-graph** [STOP] gate=FAIL equal_category_geomean_request_latency_ms 1098.2663089936084->1092.1349972394944 — Archive-only STOP at1f47c2d3; one negative pair rejects source admission despite quality430/433 on all three paths.
+
+2026-10-06T19:55:15Z — MiniCPM5/M4 tapped whole-prefill1f47c2d3 **STOP**:
+worker1098.266309->1092.134997ms but pair3 -1.953298percent; independent
+1093.438134->1084.958274ms/all five positive misses per-case1.03 guard.
+Actual untappedOFF/tappedT1/block430/433 EN262/ZH168, worker corrupt0/all22
+state edges and full1280 meanings/diagnostic occurrences reviewed. Rejected
+runtime stays only in exact archived diff349c379a; admitted a84/defaultOFF
+unchanged. Live norm-factor diagnostics re-establish a compiler arithmetic
+precondition for this distinct fresh tapped body, not a source-gain admission,
+unique compiler cause, broad prefill impossibility or hardware ceiling.
+
+- 2026-10-06T21:09:07Z campaign-merge **minicpm-dspark-native-attention** [STOP] gate=FAIL equal_category_geomean_request_latency_ms 1097.6556303485029->1055.9944496359753 — One committed public native-SDPA geometry candidate; complete worker draw GATE FAIL due to Chinese code-review latency guard, with default OFF and all raw colle
+
+- 2026-10-06T22:22:05Z campaign-merge **minicpm-dspark-markov-subgraph** [STOP] gate=FAIL equal_category_geomean_request_latency_ms 1085.3078350799722->1093.1371313368993 — Markov-only mx.compile preserves seven proposals, native state and full meanings but fails the fixed five-pair source-gain rule; archive source, default OFF, no
+
+- 2026-10-06T22:40:44Z campaign-merge **minicpm-dspark-norm-padding-layout** [STOP] gate=n/a — Mandatory first10-minute feasibility STOP; all86 width8 outputs exact but4of12 positive diagnostic pairs and median paired gain negative0.140280percent; no targ
+
+- 2026-10-06T23:34:11Z campaign-merge **minicpm-dspark-final-qualification** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1519.350355729461->1519.350355729461 — Successful unchanged-source worker qualification with GATE/CONTROL PASS, fresh32 reviewed semantic answers, complete640 reviewed comparison outputs and clean so
+
+2026-10-07T03:21:04Z — MiniCPM5/M4 **tap-residual-reuse STOP**: first
+width1..8 full-consumer filter keeps1,376 arrays exact but width8 medians
+have opposite signs (+0.685001%/−0.297705%); physical work removal unproved.
+No source nominated; empty945987c8 tree equals a84. The complete subsequent
+worker and independent draws are explicitly A/A and fail stability/case guards;
+independent median−2.738570%,2/5 positive. All1,280 full occurrence meanings
+reviewed through exact complete prior payloads, plus fresh16 semantic answers;
+65 canonical archive files9,911,052bytes match. Three numerical paths430/433
+and22 edges pass, worker separate corrupt0/433; independent separate corrupt
+invocation was not reached after timing failure. No redraw or source merge.
+Qualifieda84/df20140e/defaultOFF retained. This is a narrow outcome, not a new
+transferable lowering recipe or proof that generic fusion/host/state cannot help.
+
+- 2026-10-07T03:18:56Z campaign-merge **minicpm-dspark-tap-residual-reuse** [STOP] gate=FAIL equal_category_geomean_request_latency_ms 1137.3169382642457->1122.430845900763 — Early source-nomination STOP; retained runtime is exactly the immutable a84 dispatch tree.
+
+- 2026-10-07T04:52:59Z campaign-merge **minicpm-perf-seed-preparation** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1611.437151309389->1112.1106215310022 — Read-only seed preparation complete; frozen OFF/MPS/ON evidence, supplementary quality/control, all320 normal-EOS reviews and selected OFF/ON attribution retain
+
+- 2026-10-07T05:11:41Z campaign-merge **qwen-realqa-baseline-profile-aa** [FAIL] gate=FAIL — Archive-only FAIL at unchanged df22b0b8; resource rejection precedes every primary arm, with complete semantic review and supplemental native/state evidence ret
+
+- 2026-10-07T06:24:53Z campaign-merge **minicpm-perf-own-quality-calibration** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1113.2049943913794->1133.7840508007423 — Archive-only STOP; GATE/control/semantic PASS; all40 arms and1280 occurrences retained and reviewed; A/A failed host swap, no completed aa.json, no source commi
+
+- 2026-10-07T07:03:06Z campaign-merge **qwen-realqa-sequential-resource-aa** [FAIL] gate=FAIL — Archive-only FAIL at immutable df22b0b8; numerical and full-answer checks pass individually, but faithful and corrupt resource lifetimes reject before all40 pri
+
+- 2026-10-07T10:03:39Z campaign-merge **qwen-realqa-telemetry-v2-profile-aa** [FAIL] gate=FAIL — Archive-only FAIL at immutable df22b0b8; numerical220/222, corrupt0/222 and full-answer reviews pass individually, but first bridge cleanup blocks full40 calibr
+
+- 2026-10-07T11:42:19Z campaign-merge **minicpm-perf-telemetry-v2-quality-profile-aa** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1141.7079872897527->1136.2233958270863 — Successful archive-only measurement STOP; zero source candidates or commits; default remains OFF; complete40 A/A calibration and own gate/control/meaning review
+
+- 2026-10-07T14:52:51Z campaign-merge **minicpm-perf-msl-query-norm-rope** [FAIL] gate=n/a — Timed-out MSL trial025aa56a preserved; primitive-only observations and32 semantic files do not admit source or claim model speedup; qualified integration remain
+
+- 2026-10-07T16:41:30Z campaign-merge **qwen-astra-baseline-profile** [STOP] gate=PASS equal_category_geomean_complete_answer_e2e_ms 229.01166266563197->230.0017303909085 — Complete passing worker calibration and focused profiles on immutable df22b0b8; archive only, zero source changes and zero admitted gain.
+
+- 2026-10-08T01:37:25Z campaign-merge **minicpm-astra-os2701-calibration** [STOP] gate=PASS — Archive-only STOP with quality/control PASS,32 canonical answers reviewed and544 actual outputs reviewed; full40 calibration is incomplete and admits no source,
+
+2026-10-08 — MiniCPM5/M4 BF16 agent-v1, minicpm-astra-os2701-calibration: STOP/archive9c7d4882, exactdf22 unchanged; independent quality/control PASS, but full40 A/A interrupted at17arms after outcome-blind malformed-contract invalidation78044a55. No complete calibration/performance number, source gain or floor transfer; manager incident addendum records controller root cause. Parked IMPLEMENTATION_BLOCKED, correctly compiled replacement registered; no new runtime recipe.
+
+- 2026-10-08T02:52:52Z campaign-merge **minicpm-astra-os2701-calibration-v2** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1093.9728678029796->1095.7325251846346 — Full40 A/A calibration PASS, numerical and corrupt control PASS, canonical32 and all1280 occurrence reviews complete, unchanged dispatch HEAD, archive-only STOP
+
+- 2026-10-08T07:08:41Z campaign-merge **minicpm-astra-msl-query-qualification** [STOP] gate=FAIL equal_category_geomean_request_latency_ms 1100.5023213937347->1102.2455324652296 — Measured STOP; full40 latency 1100.502321 to 1102.245532 ms fails gain admission, with quality/control/32 canonical and1280 actual output reviews complete; DSpa
+
+- 2026-10-08T10:04:26Z campaign-merge **minicpm-astra-final-source-qualification** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1501.3597657146709->1501.3597657146709 — Successful read-only final source qualification at unchanged df22 with full32 plus320 answer coverage; scientific common optimization coverage remains incomplet
+
+- 2026-10-08T11:43:03Z campaign-merge **minicpm-astra-tapped-consumer-dispatch-diagnostic** [STOP] gate=PASS complete_tapped_verification_consumer_latency_ms 8844.650659996396->9002.043297635013 — Completed read-only diagnostic with green quality/control/32 meaning reviews and all20 full-census arms; native observer bias prevents production attribution, s
+
+- 2026-10-08T12:19:21Z campaign-merge **minicpm-astra-drafter-ffn-graph** [STOP] gate=n/a — Complete 20-arm pre-edit screen missed its fixed confidence bound; runtime unchanged, one authorized empty bookkeeping commit, no source admission.
+
+- 2026-10-08T12:57:27Z campaign-merge **minicpm-astra-target-eval-roots** [STOP] gate=n/a — Incomplete pre-edit screen STOP at the fixed cutoff; all retained completed calls match full content/state, no source change or performance admission, one empty
+
+- 2026-10-08T15:07:20Z campaign-merge **minicpm-astra-target-eval-roots-prepared** [STOP] gate=n/a — Complete fresh screen preserved all state but did not nominate the root change; unchanged runtime retained with one empty bookkeeping commit.
+
+- 2026-10-09T01:42:12Z campaign-merge **qwen-extreme-os2701-calibration** [STOP] gate=PASS equal_category_geomean_complete_answer_e2e_ms 216.28933042270734->216.23757259534256 — Worker macOS27.0.1 calibration PASS with full quality/control/meaning/resource evidence and bounded profile; STOP/archive-only at unchanged df22, zero source co
+
+- 2026-10-09T01:44Z manager audit **qwen-extreme-os2701-calibration**: independent full40 PASS218.303799901→217.457003963ms, A/A ratio0.996121021 interval[0.988766723,1.003530018]; worker PASS216.289330423→216.237572595ms. Archive d8d67051, unchanged df22, quality220/222 EN112/113 ZH108/109, corrupt0/222; all output joins and current package/checkpoint/source hashes audited. No source gain or causal OS-fix claim. Calibration0.2 satisfied; external anchor0.4 next, coverage incomplete. Existing method discipline applied; no new generalizable recipe mechanism.
+
+- 2026-10-09T02:15:23Z campaign-merge **qwen-extreme-competitive-anchor** [STOP] gate=n/a — STOP/archive-only with resource-and-budget BLOCKED disposition; zero model draws, unchanged df22, preflight and final custody PASS; quality/performance acceptan
+
+- 2026-10-09T02:18Z manager audit **qwen-extreme-competitive-anchor**: archive cd9a3271, zero source changes or model draws. Verification FAIL is missing semantic receipt after guard/smoke PASS; numerical gate never ran. Rehashed63 archived files,280 runtime blobs,647 ET package files,7 checkpoint/7 original artifacts,16,101 SGLang package/5,319 source files and retained source archive. Current direction BLOCKED on actual lock availability and a complete new budget envelope; floor0.4 unresolved. No peer ordering or transferable runtime lesson, no recipe added.
+
+- 2026-10-09T03:04:20Z campaign-merge **qwen-extreme-competitive-available** [STOP] gate=PASS equal_category_geomean_complete_answer_e2e_ms 216.47584656801786->215.25754811883755 — STOP/archive-only with worker GATE and CONTROL PASS, full40 and1920 joins, eight clean peer services and256 reviewed outputs; two uncertain peer cases and resou
+
+- 2026-10-09T03:10:11.425323+00:00 manager audit **qwen-extreme-competitive-available**: independent PASS/archive0296869e, unchanged df22; full40 214.444502277→214.438345877ms,1920 joins,220/222 and control0/222.463 archive files verified. Fixed peer ET217.111461/SG198.336202ms remains descriptive with two uncertain answers, differing software/lengths and unavailable allocator peaks. No source gain or new transferable runtime recipe. Phase0 exit evidence recorded for supported advance, three-STOP replan identifies lightweight host observation as missing prerequisite; coverage incomplete.
+
+- 2026-10-09T03:50:16Z campaign-merge **qwen-extreme-host-boundary-diagnostic** [STOP] gate=PASS equal_category_geomean_complete_answer_e2e_ms 215.64924479672615->216.06661891432336 — Read-only STOP/archive-only; full40 GATE PASS, CONTROL PASS, all16 answer reviews and all160 observer joins pass at unchanged df22; source nomination inconclusi
+
+2026-10-09 — qwen-extreme-host-boundary-diagnostic TESTED_STOP, archive dcff03de:
+worker 40 215.649244797 -> 216.066618914 ms; independent 40 214.966543870 ->
+215.164685300 ms, interval [0.994726621, 1.007155425], quality 220/222 and control
+0/222. Unchanged df22, zero source commits; all 3,840 primary and 160 observer
+outputs match 16 fully reviewed answers. All four second observer suites were
+slower; pooled I/P 0.992847506 is not calibrated overhead. Serial API topology
+holds across 780 decode boundaries; useful physical overlap remains unproven.
+No new mechanism recipe or graph/host closure. Manager audits preserve complete
+archive/source/package bindings; next distinct trial is single-pass prefill.
+
+- 2026-10-09T04:22:55Z campaign-merge **qwen-extreme-single-pass-prefill** [STOP] gate=FAIL equal_category_geomean_complete_answer_e2e_ms 215.88628346399315->204.25732278299154 — Archive-only STOP; full40 aggregate 215.886283->204.257323ms cannot override the failed 1.03 case cap; no source admission.
+
+2026-10-09T04:30Z — Manager reconciled **qwen-extreme-single-pass-prefill**
+STOP/FAIL, archive 2a24f82b: full40 aggregate gain 5.386614% fails one immutable
+case guard (1.03155356). All 1,920 outputs join 15 identical answers and one
+equivalent +1-token answer. Independent verifier refuses before any draw;
+diagnostic quality/control do not admit source. Current df22 unchanged.
+CPU audit: campaigns/qwen3-m4-extreme-20261009-s01/preparation/SINGLE-PASS-PREFILL-TERMINAL-AUDIT.json.
+
+- 2026-10-09T05:29:35Z campaign-merge **qwen-extreme-lazy-prefill-boundary** [ENABLE] gate=PASS equal_category_geomean_complete_answer_e2e_ms 215.9798634357275->213.86148060204414 — Native-shape async prefill preserves answers and state; two full40 worker draws pass with 1.168040percent and 0.980824percent complete-answer gains; supervisor 
+
+2026-10-09T05:30Z — Manager audited **qwen-extreme-lazy-prefill-boundary** ENABLE: independent complete-answer214.813089438→213.283102580ms, ratio0.992877590178, upper95 0.998215703916; TTFT0.923498820086 and TPOT1.018101401562 pass fixed guards. All16 answers unchanged;5760 primary joins,279 archive files and42 raw state files verified. Integrated84ab19d7 exactly matches measured8d4fdb20; archive7e43c913. Native async-prefix ownership is admitted, while full-step/host-feedback coverage remains incomplete. Next: native KV allocation on the new base. Audit: campaigns/qwen3-m4-extreme-20261009-s01/preparation/LAZY-PREFILL-TERMINAL-AUDIT.json.
+
+- 2026-10-09T06:09:07Z campaign-merge **qwen-extreme-kv-allocation-quantum** [STOP] gate=n/a — STOP after both complete fixed native filters; runtime restored to84ab, regression tests committed, state and answer evidence retained; no HTTP admission claime
+
+- 2026-10-09 manager audit: KV allocation128/64 archive427873fa preserves448 complete native outputs and full populated state, but house1.062026736/house-en1.034597775 fail the fixed1.03 case guard despite aggregate0.990504632/0.996803285. No HTTP draw or runtime source admission; independent pre-model receipt rejection retained. Accepted84ab/native256 unchanged. Outcome-only curation; no general performance ANTI, no unchanged redraw. See campaigns/qwen3-m4-extreme-20261009-s01/preparation/KV-QUANTUM-TERMINAL-AUDIT.json.
+
+- 2026-10-09T06:42:10Z campaign-merge **qwen-extreme-prefill-compilation** [STOP] gate=n/a — STOP after the complete one-form native screen; accepted runtime restored, regression tests committed, complete state and answer evidence retained, no HTTP gain
+
+
+2026-10-09 manager audit: **qwen-extreme-prefill-compilation** STOP/archiveb813d935;
+native283.893171768→284.280670563ms, ratio1.001364946, with school-en1.055019034
+and voldemort-en1.045837619 failing1.03. All256 plain outputs and15,561 raw
+state difference arrays audited; no HTTP draw or runtime admission. Supervisor
+refuses missing worker receipt before independent collection. Accepted84ab
+unchanged; no new general mechanism recipe or unchanged retry. Evidence:
+campaigns/qwen3-m4-extreme-20261009-s01/preparation/PREFIX-BLOCK-TERMINAL-AUDIT.json.
+
+- 2026-10-09T07:15:06Z campaign-merge **qwen-extreme-constant-preparation** [STOP] gate=n/a — STOP after the complete one-form native screen; only accepted-runtime regression tests committed, trial and all measurements preserved, no HTTP gain claimed.
+
+2026-10-09 manager audit: **qwen-extreme-constant-preparation** STOP/archive3067d6ff; native409.113121182→415.784817956ms, ratio1.016307707 and four case-cap failures. All288 complete outputs and15,561 raw state arrays audited; no HTTP admission. Runtime restored to84ab, independent receipt rejected before model collection. Observer bias and CPU-test interference remain; no redraw or general mechanism conclusion. Audit: campaigns/qwen3-m4-extreme-20261009-s01/preparation/DECODE-PREPARATION-TERMINAL-AUDIT.json.
+
+- 2026-10-09T08:05:36Z campaign-merge **qwen-extreme-head-row-mapping** [STOP] gate=n/a — STOP at the prospective fixed consumer filter; exact rejected source and all samples preserved, accepted runtime unchanged, ownership regression tests committed
+
+2026-10-09 manager audit: **qwen-extreme-head-row-mapping** STOP/archive0011a94b.
+The single full-head mapping is bit-exact on32 real states, but candidate/compiler
+ratio1.005567067774 and nine case guards against each reference fail nomination;
+candidate/native ratio0.983701627581 cannot override those guards. All771 samples,
+96 complete BF16 arrays,64 full difference arrays and80 native answers checked.
+No production install or HTTP draw; accepted runtime84ab unchanged. Supported
+retention preserves the68,111,494-byte NPZ locally and externally; archive retry
+adds no observation. No isolated physical mechanism or new recipe lesson.
+Audit: campaigns/qwen3-m4-extreme-20261009-s01/preparation/HEAD-NOMINATION-TERMINAL-AUDIT.json.
+
+- 2026-10-09T09:10:24Z campaign-merge **qwen-extreme-final-source-qualification** [STOP] gate=PASS equal_category_geomean_complete_answer_e2e_ms 252.72561224661672->253.22309050876302 — Complete worker full40 qualification and corrupt control passed with all1920 reviewed joins; independent supervisor verification remains pending.
+
+2026-10-09 coordinator closeout: **qwen-extreme-final-source-qualification** independently ALL GREEN at09:10:19Z, archive790269fc; exact84ab runtime unchanged. Both full40 draws and3,840 output joins audited. Independent same-source252.794841→252.400100ms is descriptive only; gain/calibration/case flags remain false. Supported source promotion6639f523 and local target356799762765 are complete; public hardware verification remains pending. No new recipe or performance gain; search stopped_incomplete at12 attempts.
+
+2026-10-09T09:42Z coordinator: public target **356799762765** has check/gate/control PASS but full40 FAIL after30 completed arms; arm30 service cleanup exit-9. All103 sealed artifacts and1,488 complete observed output joins retained at campaigns/qwen3-m4-extreme-20261009-s01/preparation/PUBLIC-DELIVERY-FAILURE-AUDIT.json. CPU-only grace probe reproduces a compatible mechanism, not an actual MLX cause. No redraw, judge change or hardware-qualified claim. Source promotion6639f523 remains independently qualified; public delivery blocked. Catalogue107 validates; no new recipe.
+
+- 2026-10-09 — qwen3-m4-extreme-20261009-s01 final delivery: qualified runtime84ab19d7 promoted6639f523; old target356799 cleanup failure retained. Independently reviewed normal-retirement adapter97a57d0d (40+107+10 CPU checks, smoke) produced targetf09c886f, hardware-qualified after full40/1,920 joins and16 complete unchanged-answer reviews; gate220/222/control0/222. Public214.420196ms is descriptive, no new speed admission. Accepted source gain remains0.712241%;12-task stage stopped_incomplete with7 source directions/24 recipe associations open. Evidence: campaigns/qwen3-m4-extreme-20261009-s01/preparation/PUBLIC-REPAIRED-DELIVERY-AUDIT.json; report: reports/metal-optimization-20261009/QWEN-STAGE01.md.
+
+- 2026-10-09T16:40:46Z campaign-merge **qwen-engine-seed-calibration** [STOP] gate=PASS equal_category_geomean_complete_answer_e2e_ms 215.42698577944242->214.55470570460733 — Read-only worker calibration passed all40 arms and1920 answer joins with unchanged source; archive-only STOP and no speedup claim.
+
+2026-10-09T16:52Z manager: qwen-engine-seed-calibration archivef3deef35 is independently green on exactd770; independent213.098781->213.839229ms is same-source, not gain. Both40-arm draws and3840 original-output joins audited; quality220/222/control0/222. Calibration supported, selected-schedule attribution inconclusive because observer instantiated MlxSession instead of accepted LazyPrefillSession. Next: distinct causal selected-session diagnostic, no unchanged redraw or runtime admission. No new recipe. Evidence: campaigns/qwen3-m4-engine-8h-20261009-s02/preparation/CALIBRATION-TERMINAL-AUDIT.json.
+
+- 2026-10-09T17:41:57Z campaign-merge **qwen-engine-selected-schedule-diagnostic** [STOP] gate=PASS equal_category_geomean_complete_answer_e2e_ms 212.9365757231909->213.94921795451478 — Unchanged-source canonical full40 and control pass; both complete native studies reject nomination on TTFT, with execution also losing complete-request latency.
+
+2026-10-09 stage02 — qwen-engine-selected-schedule-diagnostic STOP/PASS,
+archive e39f9be2, unchanged d770. Native execution R1.038813918 and graph-only
+R0.991764783/U0.995548982 both fail TTFT (1.184524229/1.194176643). Both full
+state/output checks pass; independent unchanged-source HTTP213.587653->213.991476ms
+and all6400 total answer joins pass, no gain/source claim. Graph-only constructs
+successor before first yield; actual native prefill_top1 is a distinct boundary
+for one future prospective test. Physical cause remains unknown; no same-form redraw.
+Evidence: campaigns/qwen3-m4-engine-8h-20261009-s02/preparation/SELECTED-SCHEDULE-TERMINAL-AUDIT.json.
+
+- 2026-10-09T18:10:00Z campaign-merge **qwen-engine-decode-only-schedule** [STOP] gate=FAIL — STOP after complete native40; completion improves1.029151percent but TPOT regresses6.509512percent; production remains at dispatch base and gain admission is ab
+
+2026-10-09 stage02 — qwen-engine-decode-only-schedule STOP/gate FAIL,
+archive5e63c0fa, unchangedd770. NativeR0.989708490/U0.992749580/case1.001841846/
+TTFT0.995148304 but TPOT1.065095120 rejects. All1280 outputs and21774 arrays
+audited. Independent guard/smoke pass; historical rather than registered selected-
+stream semantic collector causes receipt rejection before numerical work.
+Handoff exact-base conflict repaired in trusted-main484ed59f without commit,
+contract or gate fabrication. Existing arrival ledger/source justifies one
+new yield-before-submit hypothesis, not recovery of the failed form.
+
+- 2026-10-09T18:40:02Z campaign-merge **qwen-engine-yield-before-submit** [STOP] gate=FAIL — STOP after native nomination and incomplete production validation; native completion improves1.857884percent with all guards passing, but source gain authority 
+
+2026-10-09 stage02 — qwen-engine-yield-before-submit STOP/gate FAIL: nativeR0.981421162/U0.985013751 and every guard pass; all1280 outputs/21774 arrays audited. Production observer accumulates released-object integer IDs and stops after228 arrays; no runtime fault or source gain established. Registered semantic binding passes; exact-base gain gate refuses. Preserve prepared source and incomplete production result. Evidence: stage02 preparation/YIELD-BEFORE-SUBMIT-TERMINAL-AUDIT.json. No new runtime recipe.
+
+- 2026-10-09T19:24:33Z campaign-merge **qwen-engine-yield-prepared-recovery** [STOP] gate=FAIL equal_category_geomean_complete_answer_e2e_ms 212.1807774038725->211.55524379551292 — STOP after complete production correctness and both full worker HTTP draws; confirmation fails stability, so the exact committed candidate is preserved without 
+
+2026-10-09 stage02 qwen-engine-yield-prepared-recovery — STOP/FAIL archived; exact60a candidate passes21774 full-array comparisons and3840 original joins. HTTP worker212.785704→209.483835ms passes, confirmation212.180777→211.555244ms failsU95=1.010439706; independent gate refuses redraw. No source admission; acceptedd770 retained. Physical cause unknown, no new recipe. Evidence: campaigns/qwen3-m4-engine-8h-20261009-s02/preparation/YIELD-RECOVERY-TERMINAL-AUDIT.json.
+
+- 2026-10-09T20:02:09Z campaign-merge **qwen-engine-final-source-qualification** [STOP] gate=PASS equal_category_geomean_complete_answer_e2e_ms 213.1665518127681->214.40834922930142 — Exact unchanged dispatch source passes full worker qualification, corrupt control, complete semantic joins, provenance and cleanup; independent supervisor verif
+
+2026-10-09 stage02 qwen-engine-final-source-qualification — STOP/PASS, independently green, unchanged d770, archive d37a0a44. Worker 213.166552→214.408349ms and independent 211.733328→212.105794ms are descriptive same-source results; 3,840 original joins/80 normal closures pass. No source gain or new public hardware qualification. Existing f09 delivery retained; broad search incomplete. Evidence: campaigns/qwen3-m4-engine-8h-20261009-s02/preparation/FINAL-SOURCE-QUALIFICATION-AUDIT.json.
+
+2026-10-09 stage02 qwen3-m4-engine-8h-20261009-s02 — stopped_incomplete at 21:16:33Z through the original source cutoff. Six archived STOPs, zero source admissions. Final unchanged d770 source independently qualified; historical f09 delivery retained. Twelve directions and 37 relevant recipe entries remain unresolved; no speedup or saturation claim. Final report: campaigns/qwen3-m4-engine-8h-20261009-s02/SEARCH-REPORT.md.
+
+2026-10-10 stage03 MPS reference infrastructure — fixed512 numerical32 preparation remains blocked by shape-dependent general-SDPA graph retention, not an engine regression. Bounded short/8K process-lifetime diagnostic preserves 50/50,36/36,36/36 original predictions with exact KV handoffs and failed corruption controls; no32K qualification or source gain. Cache-release failure mechanism curated as recipes/mps-sdpa-shape-cache-retention.md. Evidence: campaigns/qwen3-m4-text-agent-12h-20261010-s03/preparation/MPS-PROCESS-LIFETIME-REVIEW.md. Original212 frozen and untouched; fixed12h clock retained.
+
+2026-10-10 stage03 final — original12h window ended stopped_incomplete with zero dispatched optimization/qualification tasks and unchanged060c58b2 integration. Public212 originals complete (15pass/196fail/1uncertain). A separately reviewed process-lifetime diagnostic completed30720input+256cap at1039.766s, max sampled MPS driver10,219,487,232bytes, exact75statehandoffs; output was truncated JSON, not a quality/numerical PASS. Trusted collector admission and numerical32/A-A never completed; manager stayed blocked after the diagnostic. No performance gain or saturation claim. Raw metadata and recipe transfer retained; heartbeat paused. Evidence: campaigns/qwen3-m4-text-agent-12h-20261010-s03/FINAL-STATUS.md.
+
+- 2026-10-10T19:45:41Z campaign-merge **text-agent-s04-baseline-calibration-v2** [STOP] gate=n/a text_agent_perf8_geomean_complete_response_ms 10501.23727609288->10509.449863859683 — Complete 12-arm A/A calibration and 32 identical full-answer reviews; source unchanged, archive-only, independent acceptance pending.
+
+2026-10-10 stage04 text-agent-s04-baseline-calibration-v2 — archived STOP, independently PASS at unchanged060c58b2. Worker perf8 complete-response10501.237276→10509.449864ms; independent10236.903399→10245.800763ms. Both complete12-arm A/A draws satisfy the fixed calibration and guardrails; independent teacher-forced3622/3637 passes all required language/length groups, and all32 full-answer pairs are identical. Calibration only: no gain, final qualification or public hardware receipt. Worker76.8333min and independent76.0177min anchor the remaining-chain forecast; no recoverable GPU share or new recipe mechanism was established. Evidence: campaigns/qwen3-m4-text-agent-12h-20261010-s04/preparation/CALIBRATION-INDEPENDENT-REVIEW.json.
+
+- 2026-10-10T21:19:44Z campaign-merge **text-agent-s04-final-source-qualification** [FAIL] gate=FAIL text_agent_perf8_geomean_complete_response_ms 10301.7649235243->10279.155888087962 — All32 fresh answers, numerical32 and all12 performance arms completed; short TTFT rejected final source qualification, control admission failed, source unchange
+
+2026-10-10 stage04 final text-agent qualification — archived FAIL at unchanged060c58b2. Complete worker12-arm draw10301.764924->10279.155888ms failed short TTFT1.088279606>1.03; all required numerical groups passed3622/3637 and32 full-answer pairs remained identical, including baseline failures. Worker control and independent verifier refused the prior failed confirmation; independent performance numbers are unknown and no successful control is claimed. No redraw, source admission or public execution. Exact archive76e07674 retains346files/74,367,603evidence bytes. Prospective TASKf3cdbf67 became issued2102ceb4 solely through canonical WORKER_ADDENDUM composition; preserve the original plan and advisory mismatch. No new recipe/transfer/INDEX claim: the TTFT variation cause and optimization headroom remain unknown. Evidence: campaigns/qwen3-m4-text-agent-12h-20261010-s04/preparation/FINAL-INDEPENDENT-REVIEW.json.
+
+- 2026-10-11 — Qwen Image M4 exp01 scoped projection packing: candidate `a5b825db`, one image per affected size, 208.627 s / 482.558 s versus historical stock medians 202.176 s / 463.554 s. Exact RGB and root visual parity on both selected images; no observed speed lead, STOP/archive-only. Stable gain and full numerical qualification unknown, no source promotion. [Evidence](campaigns/qwen-image21-m4-12h-20261011-s01/hmz-evaluations/exp01-screen/ROOT-RESULT.md).
+
+- 2026-10-11 — Qwen Image M4 exp02 modulation-vector preparation: `aa5c8bac`, one image per size, 213.158 s / 481.591 s vs descriptive stock 202.176 s / 463.554 s. Exact RGB/source/resource/root visual review passed; STOP2/archive-only, no observed lead. Attribution/stability/full numerical qualification unknown. [Evidence](campaigns/qwen-image21-m4-12h-20261011-s01/hmz-evaluations/exp02-screen/ROOT-RESULT.md).
+
+- 2026-10-11 — Qwen Image M4 exp03 contiguous sibling batching `3d93b3ab`: 210.104 s / 482.691 s vs descriptive stock202.176 s /463.554 s. Exact RGB, resource checks and root visual parity; STOP3, no observed lead. Required replan switches mechanism for exp04; no source promotion or stable-gain claim. [Evidence](campaigns/qwen-image21-m4-12h-20261011-s01/hmz-evaluations/exp03-screen/ROOT-RESULT.md).
+
+- 2026-10-11 — Qwen Image M4 exp04 decoded output projection `9ac58db2`:209.345 s/457.354 s vs descriptive stock202.176 s/463.554 s. Mixed single observations:small-3.5459%,wide+1.3374% saving; exact RGB and root visual parity. Small swap growth1,975,590,584bytes retained below2GiB guard. Stable gain/full numerical qualification unknown; no source integration or accepted recipe. [Evidence](campaigns/qwen-image21-m4-12h-20261011-s01/hmz-evaluations/exp04-screen/ROOT-RESULT.md).
+
+- 2026-10-11 — Qwen Image exp05 `443e9dec`:wide-only decoded MLP output residency, small original arithmetic. Single images201.406 s/456.680 s vs stock202.176 s/463.554 s; point savings0.3810%/1.4823%, exact RGB/root visual parity, swap growth0. Small MLX peak5.81GB vs7.89GB prior. Selected for reserved final; no accepted/stable gain or numerical qualification. [Evidence](campaigns/qwen-image21-m4-12h-20261011-s01/hmz-evaluations/exp05-screen/ROOT-RESULT.md).
+
+- 2026-10-11 Qwen Image exp05-final443e9dec:206.517s/468.113s vs descriptive stock202.176s/463.554s; exact RGB/resource pass, earlier screen gains not reproduced, stability unknown. Owner increased total quota6→64 with all six records retained and original clock unchanged; continue experimental search, no integration. Evidence: campaigns/qwen-image21-m4-12h-20261011-s01/hmz-evaluations/exp05-final/ROOT-REVIEW.json.
+
+- 2026-10-11 Qwen Image exp06fb47585e: block-local transient decoded output + block compilation, one wide image456.291s vs descriptive463.554s, MLXpeak5.988GB vs7.889GB resident path. ExactRGB/resource and root visual pass; unpaired speed/stability and causal attributionunknown. Archive: campaigns/qwen-image21-m4-12h-20261011-s01/hmz-evaluations/exp06-screen/ROOT-REVIEW.json.

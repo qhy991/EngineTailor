@@ -190,7 +190,10 @@ args = sys.argv[1:]
 with open(os.environ['CALL_LOG'], 'a') as stream:
     stream.write(json.dumps(args) + '\\n')
 if args and args[0] == '-c':
-    print('enginetailor.smoke')
+    if 'semantic_module' in args[1]:
+        print(os.path.join(args[3], 'orchestrate', 'semantic_compare.py'))
+    else:
+        print('enginetailor.smoke')
 if args[:2] == ['-m', 'enginetailor.smoke'] and os.environ['FAILED_STAGE'] == 'smoke':
     sys.exit(3)
 if '--check-review' in args and os.environ['FAILED_STAGE'] == 'semantic':

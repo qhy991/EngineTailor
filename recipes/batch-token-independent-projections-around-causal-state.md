@@ -13,6 +13,7 @@ date:        2026-08-22
 model-scope: causal hybrid transformer with layer-local GDN/attention state
 preconditions: projection inputs for the tile are available, projection rows are token-independent, recurrent and KV state operations remain in token order, complete causal output/state drift passes the calibrated screen, batched preparation plus execution clears the end-to-end bar
 failure-modes: demanding bitwise intermediate equality can falsely reject a model-faithful Marlin path; batching a state transition changes semantics; output projection cannot start until causal outputs exist; layout preparation or materialization can exceed the small-M saving; tail headroom is valid only inside an enclosing schedule that pays preparation equally; widening a per-thread direct-dequant accumulator vector can cross a register/parallelism cliff even with STACK0/LOCAL0; conflating semantic equality with incumbent route counters rejects the very dispatch change under test
+transfer: MiniCPM5-2B official BF16 DSpark / Apple M4 (2026-10-06) FAILED_TO_HOLD for tested wide target projections: genuine8-row causal verification with wide projections429/433 ZH167/171 fails unchanged98percent language gate; uniform M1 projections around unchanged multirow attention restore430/433 ZH168/171. Default-OFF correct support costs2.262378x normal/3.290367x fixed versus OFF, not a speedup. Exact95f6019/runs/minicpm-dspark-block-parity; this bounds inspected composition, not every role/shape batching or free-running bit identity; MiniCPM5-2B official BF16 DSpark / Apple M4 (2026-10-06) HELD for consumed padded M1 shared-weight vector batching: worker/independent median source gains68.303315/67.845717percent, unchanged430/433 EN262 ZH168 and full1280-output review; runs/minicpm-dspark-batched-m1-projections. Scope and earlier failures retained; see mlx-padded-batch-retains-m1-projection-reduction.
 ---
 
 **Observed mechanism boundary.** After MLP preparation was hoisted by a
@@ -166,6 +167,16 @@ provenance records and 5/5 functionality, promoting only gate/up while keeping
 down on the accepted arithmetic.
 
 ## Procedure
+
+The M4 transfer was subsequently tested with a different consumed geometry,
+preserving the earlier wide-projection failure. Owned K+1 vector rows kept M1
+GEMV reductions in a genuine eight-row causal consumer; attention/state order
+stayed fixed. MiniCPM5-2B official BF16 DSpark independently HELD this narrower
+method with worker/independent five-pair gains68.303315/67.845717percent and
+all quality/state/1280 output reviews. Source a84f8e94 has the exact b98f0229
+runtime. See [mlx-padded-batch-retains-m1-projection-reduction](mlx-padded-batch-retains-m1-projection-reduction.md)
+and runs/minicpm-dspark-batched-m1-projections. The old429/433 ZH167/171 result
+is neither erased nor evidence that every row-batching geometry fails.
 
 1. Split each mixer into token-independent projections and token-ordered state
    operations; reject any projection whose input is not available for the tile.

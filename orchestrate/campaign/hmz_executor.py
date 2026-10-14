@@ -3,11 +3,13 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+from datetime import datetime, timedelta
 import fcntl
 import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import signal
 import subprocess
 import sys
@@ -84,7 +86,72 @@ def submission_preflight(workspace: Path) -> dict:
     return receipt
 
 
-def prepare(workspace: Path, *, python: str, agent: str, hours: float, flow: str = "goal") -> dict:
+def _clock_time(value: str) -> datetime:
+    if not isinstance(value, str):
+        raise ValueError('campaign clock timestamps must be UTC strings')
+    parsed = datetime.fromisoformat(value)
+    if parsed.tzinfo is None or parsed.utcoffset() != timedelta(0):
+        raise ValueError('campaign clock timestamps must have an explicit UTC timezone')
+    return parsed
+
+
+def campaign_clock_binding(path: Path, *, hours: float, expected_sha256: str | None = None) -> dict:
+    """Adopt an existing owner window without starting another wall budget."""
+    if not path.is_absolute() or path != path.resolve(strict=True) or not path.is_file():
+        raise ValueError('campaign clock must be a canonical absolute file path')
+    raw = path.read_bytes()
+    sha256 = hashlib.sha256(raw).hexdigest()
+    if expected_sha256 is not None and sha256 != expected_sha256:
+        raise ValueError('campaign clock bytes changed after preparation')
+    clock = json.loads(raw)
+    fields = {'schema_version', 'campaign', 'budget_hours', 'start_utc',
+              'source_search_cutoff_utc', 'hard_end_utc'}
+    if (not isinstance(clock, dict) or not fields <= clock.keys()
+            or clock.keys() - fields - {'authority'} or type(clock['schema_version']) is not int
+            or clock['schema_version'] != 1):
+        raise ValueError('unsupported campaign clock schema')
+    campaign = clock['campaign']
+    if (not isinstance(campaign, str) or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]{0,127}', campaign)
+            or '..' in campaign):
+        raise ValueError('invalid campaign clock identity')
+    if 'authority' in clock and (not isinstance(clock['authority'], str) or not clock['authority'].strip()):
+        raise ValueError('campaign clock authority must be nonempty text')
+    start, cutoff, end = (_clock_time(clock[key]) for key in
+                          ('start_utc', 'source_search_cutoff_utc', 'hard_end_utc'))
+    if (type(clock['budget_hours']) not in (int, float) or clock['budget_hours'] != hours
+            or (end - start).total_seconds() != hours * 3600):
+        raise ValueError('campaign clock duration must equal requested hours and budget_hours')
+    if not start < cutoff < end:
+        raise ValueError('campaign source cutoff must be inside its original window')
+    if not start.timestamp() <= time.time() < end.timestamp():
+        raise ValueError('campaign clock has not started or its deadline expired')
+    return {'path': str(path), 'sha256': sha256, 'campaign': campaign,
+            **{key: clock[key] for key in ('start_utc', 'source_search_cutoff_utc', 'hard_end_utc')}}
+
+
+def _verify_campaign_clock(manifest: dict) -> dict | None:
+    binding = manifest.get('campaign_clock')
+    if binding is None:
+        return None
+    if (not isinstance(binding, dict) or set(binding) !=
+            {'path', 'sha256', 'campaign', 'start_utc', 'source_search_cutoff_utc', 'hard_end_utc'}
+            or not isinstance(binding['path'], str)
+            or not re.fullmatch(r'[0-9a-f]{64}', str(binding['sha256']))):
+        raise ValueError('invalid campaign clock binding')
+    current = campaign_clock_binding(Path(binding['path']), hours=manifest['hours'],
+                                     expected_sha256=binding['sha256'])
+    if current != binding:
+        raise ValueError('campaign clock binding changed after preparation')
+    start, end = manifest['started_at'], manifest['deadline']
+    if (start is None) != (end is None) or (start is not None and
+            (start != _clock_time(binding['start_utc']).timestamp()
+             or end != _clock_time(binding['hard_end_utc']).timestamp())):
+        raise ValueError('package window differs from its bound campaign clock')
+    return binding
+
+
+def prepare(workspace: Path, *, python: str, agent: str, hours: float, flow: str = "goal",
+            campaign_clock: Path | None = None) -> dict:
     workspace = workspace.resolve()
     if not 0 < hours <= 168:
         raise ValueError('hours must be positive and at most 168')
@@ -92,6 +159,7 @@ def prepare(workspace: Path, *, python: str, agent: str, hours: float, flow: str
         raise ValueError('this flow requires the tracked Codex Goal harness')
     if flow not in {'goal', 'ralph_loop'}:
         raise ValueError('unsupported flow')
+    clock = campaign_clock_binding(campaign_clock, hours=hours) if campaign_clock is not None else None
     files = ['AGENTS.md', 'TASK.md']
     files += [str(p.relative_to(workspace)) for p in sorted((workspace / 'tests').rglob('*')) if p.is_file() and '__pycache__' not in p.parts and p.suffix != '.pyc']
     if len(files) == 2:
@@ -119,6 +187,8 @@ def prepare(workspace: Path, *, python: str, agent: str, hours: float, flow: str
                 'upstream_commit': PIN, 'environment': env, 'inputs': hashes,
                 'executor_sources': {str(p): digest(p) for p in [Path(__file__).resolve(), Path(__file__).with_name('hmz_runtime.py').resolve(), Path(__file__).with_name('hmz_flow').resolve() / '__init__.py', Path(__file__).resolve().parents[1] / 'round_progress.py']},
                 'deadline': None, 'started_at': None}
+    if clock is not None:
+        manifest['campaign_clock'] = clock
     with locked(workspace) as directory:
         path = directory / 'manifest.json'
         if path.exists():
@@ -156,6 +226,7 @@ def start(workspace: Path, *, resume: bool = False) -> dict:
         manifest = json.loads(manifest_path.read_text())
         if manifest['workspace'] != str(workspace):
             raise ValueError('package workspace changed')
+        clock = _verify_campaign_clock(manifest)
         for name, expected in manifest.get('executor_sources', {}).items():
             if digest(Path(name)) != expected:
                 raise ValueError('executor source changed after preparation')
@@ -181,8 +252,9 @@ def start(workspace: Path, *, resume: bool = False) -> dict:
         elif resume:
             raise ValueError('package has never started')
         else:
-            manifest['started_at'] = time.time()
-            manifest['deadline'] = manifest['started_at'] + manifest['hours'] * 3600
+            manifest['started_at'] = _clock_time(clock['start_utc']).timestamp() if clock else time.time()
+            manifest['deadline'] = (_clock_time(clock['hard_end_utc']).timestamp() if clock else
+                                    manifest['started_at'] + manifest['hours'] * 3600)
             write_receipt(manifest_path, manifest)
         if manifest['deadline'] <= time.time():
             raise ValueError('absolute package deadline expired')
@@ -243,6 +315,7 @@ def switch_flow(workspace: Path, flow: str) -> dict:
             raise ValueError('executor is still alive')
         path = directory / 'manifest.json'
         manifest = json.loads(path.read_text())
+        _verify_campaign_clock(manifest)
         if manifest.get('flow', 'goal') == flow:
             raise ValueError('flow is already selected')
         if manifest['deadline'] is None or manifest['deadline'] <= time.time():
@@ -282,12 +355,17 @@ def main() -> int:
     parser.add_argument('--agent', default='codex/gpt-6-astra:xhigh')
     parser.add_argument('--flow', choices=['goal', 'ralph_loop'], default='goal')
     parser.add_argument('--hours', type=float, default=12)
+    parser.add_argument('--campaign-clock', type=Path,
+                        help='prepare against a canonical absolute schema-1 campaign CLOCK.json; retain its original window')
     args = parser.parse_args()
     try:
+        if args.campaign_clock is not None and args.action != 'prepare':
+            raise ValueError('--campaign-clock is only accepted during prepare')
         if args.action == 'prepare':
             if not args.python:
                 raise ValueError('prepare requires --python')
-            result = prepare(args.workspace, python=args.python, agent=args.agent, hours=args.hours, flow=args.flow)
+            result = prepare(args.workspace, python=args.python, agent=args.agent, hours=args.hours, flow=args.flow,
+                             campaign_clock=args.campaign_clock)
         elif args.action == 'switch-flow':
             result = switch_flow(args.workspace, args.flow)
         elif args.action in {'start', 'resume'}:

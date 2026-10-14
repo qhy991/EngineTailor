@@ -51,6 +51,9 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="Run this exact qualified target; model, precision and implementation are pinned.")
     parser.add_argument("action", choices=("prepare", "check", "infer", "gate", "control", "bench", "status", "verify-source"))
     parser.add_argument("--snapshot", type=Path, help="complete local pinned weights; never downloaded")
+    parser.add_argument("--mode", help="one of this delivery's manifest-pinned public modes")
+    parser.add_argument("--auxiliary-snapshot", "--draft-snapshot", dest="auxiliary_snapshot", type=Path,
+                        help="complete local pinned auxiliary weights; never downloaded")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--prompt", help="one real question")
     group.add_argument("--questions", type=Path, help="real-question JSON suite; fixed generation settings")
@@ -59,6 +62,19 @@ def main(argv=None):
     root = Path(__file__).resolve().parent
     spec = json.loads((root / "target-spec.json").read_text())
     verify(root)
+    delivery = spec["delivery"]
+    if delivery["schema_version"] == 1:
+        if args.mode is not None or args.auxiliary_snapshot is not None:
+            parser.error("this delivery has one fixed implementation and no auxiliary checkpoint")
+        mode = None
+    else:
+        if delivery["schema_version"] != 2:
+            parser.error("unsupported delivery contract")
+        mode = args.mode or delivery["modes"]["default"]
+        if mode not in delivery["modes"]["supported"]:
+            parser.error("mode is outside this delivery's qualified support")
+        if args.action in {"prepare", "status", "verify-source"} and (args.mode or args.auxiliary_snapshot):
+            parser.error("mode and auxiliary weights are only valid for hardware actions")
     if args.action == "verify-source":
         print("SOURCE PASS")
         return 0
@@ -88,6 +104,16 @@ def main(argv=None):
         parser.error("write answer records outside the immutable target source")
     env = dict(os.environ, HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", PYTHONNOUSERSITE="1")
     env.pop("PYTHONPATH", None)
+    for key in ("ENGINETAILOR_TARGET_MODE", "ENGINETAILOR_DSPARK_DRAFT_DIR",
+                "ENGINETAILOR_TARGET_AUXILIARY_DIR",
+                "ENGINETAILOR_SEMANTIC_CANDIDATE_VARIANT", "ENGINETAILOR_SEMANTIC_BASELINE_VARIANT"):
+        env.pop(key, None)
+    if mode is not None:
+        env["ENGINETAILOR_TARGET_MODE"] = mode
+        if args.auxiliary_snapshot is not None:
+            env["ENGINETAILOR_TARGET_AUXILIARY_DIR"] = str(args.auxiliary_snapshot.expanduser().resolve())
+    else:
+        env.pop("ENGINETAILOR_TARGET_AUXILIARY_DIR", None)
     env["ENGINETAILOR_TARGET_SPEC"] = str(root / "target-spec.json")
     if args.snapshot:
         env["ENGINETAILOR_MODEL_DIR"] = str(args.snapshot.expanduser().resolve())

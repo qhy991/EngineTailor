@@ -2,8 +2,8 @@
 
 EngineTailor separates manager planning, bounded workers and deterministic
 acceptance. This layer makes predictions inspectable and connects them to outcomes.
-It is neither a scheduler nor an acceptance authority. A prospective experiment
-plan records a research decision; it is not a qualified runtime selection.
+It is neither a scheduler nor an acceptance authority. An `OptimizationPlan` is
+a research decision. An `ExecutionPlan` is a qualified runtime selection.
 
 ```text
 target + production protocol + profile + recipe applicability
@@ -41,9 +41,9 @@ The task's implementation method stays open unless the user or a concrete target
 constraint restricts it. Record such restrictions in that task. Do not make an
 experimental MSL/CUDA/MLX preference a universal design requirement.
 
-The following records are manager-authored Markdown conventions. They are not
-new compiled-contract fields, registered JSON schemas, automatic causal
-validators, evaluator actions or substitutes for the compiled contract.
+The following records are review conventions using existing plan fields and
+`evidence_paths`. They are not additional JSON schema keys, automatic causal
+validators, new evaluator actions or substitutes for the compiled contract.
 The manager checks them before dispatch and interpretation. Put detailed records
 in a cited evidence file only when needed; keep routine local edits small.
 
@@ -68,8 +68,8 @@ Differentiate unknown last-use timing from a source-level release rule. For a
 new API selection, bind the actual installed source/version and the relevant
 types, geometry, precision and synchronization rules before choosing a canary.
 
-Map plausible results to next actions alongside the hypothesis, falsifier and
-alternatives in the plan or its evidence file. A combined tile/coverage change may be
+Map plausible results to next actions in `falsifier`, `selection_reason` and
+`alternatives`, or in their evidence file. A combined tile/coverage change may be
 useful, but needs a separating measurement before attributing gain to either
 factor. A compile failure tests reachability at that boundary; a resource abort
 rejects that implementation under the guard; neither measures completed-workload
@@ -84,11 +84,11 @@ experiment still relies on the rejected threshold or causal explanation.
 
 At task preparation, identify the intended outcome: exploratory screening,
 mechanism diagnosis, acceptance confirmation or final qualification. Use the
-task integration policy and state the intended outcome explicitly in prose.
+existing `purpose` and task integration policy, with an explicit scope description.
 A screening-only contract can be useful and finish without stable acceptance.
 State what remains unqualified and whether confirmation is authorized separately.
 This does not remove the compiled TASK's required gate/command fields. Use a
-registered gate compatible with the intended task, or identify the dispatch gap. Caller-authored native packages
+supported adapter, or identify the dispatch gap. Caller-authored native packages
 use their own already-authorized pinned service contract; borrowing a table from
 this guide does not make that service a registered generic gate.
 
@@ -177,110 +177,207 @@ points to it. It is not assumed to be automatically discovered. Native package
 authors must apply these conventions during new preparation; editing a generic
 repository template does not update an already frozen Humanize workspace.
 
-## Preparing and reviewing records
+## Why a sidecar
 
-The available campaign interfaces remain the authority for execution. Inspect
-current state before making a decision:
+Direction contracts already bind hypothesis, falsifier, headroom and dependencies
+to a task. Adding mutable forecasts there could invalidate active task hashes.
+`orchestrate/campaign/experiment_planning.py` instead owns three commands:
 
-```bash
-python -m enginetailor campaign status --name <campaign> --manager-json
+- `record-experiment-plan`: a prediction before dispatch.
+- `record-experiment-review`: an attributed interpretation after task termination.
+- `experiment-feedback`: all task outcomes, forecasts, costs and interpretations.
+
+Records live in `campaigns/<name>/planning/{plans,reviews}/<task-slug>.json`.
+The CLI creates each record atomically and refuses replacement. Each record
+carries a content digest. This rule prevents CLI overwrite, not deliberate edits
+by a file owner. A digest is not a signature or an external history anchor.
+
+Evidence consists of repository-relative regular files. Records store paths and
+SHA256 digests, not copies of their bytes. Preserve the referenced files with
+durable campaign evidence. Full feedback checks their existence and content.
+It reports missing, changed, or symbolic-link evidence as invalid.
+
+The CLI uses the campaign lock. It does not save campaign state, change budgets,
+edit direction contracts, or run model commands. Keep decision artifacts on main,
+outside target deliveries. The shared substrate contains the method, not experiment records.
+
+A plan requires a running, unexpired campaign, an unused task slug, an active
+direction and the current integration commit. Recording advice does not make a
+task dispatchable. Existing floor, dependency, lease and task-budget checks apply.
+A moved base or direction is reported as stale. Preserve the old plan and use a
+new proposed task slug for a revised plan. Never backfill historical forecasts.
+
+## Plan schema
+
+Use actual values below. `base_commit` comes from `status --json`. Register the
+direction with the existing `set-direction` command first.
+
+```json
+{
+  "schema_version": 2,
+  "task_path": "campaigns/example/tasks/decode-state-layout-a.md",
+  "task_slug": "decode-state-layout-a",
+  "direction_id": "decode-state-ownership",
+  "base_commit": "EXACT_CURRENT_INTEGRATION_COMMIT",
+  "purpose": "optimization",
+  "hypothesis": "Retaining request-owned state removes the measured per-step copy.",
+  "measurement_boundary": "HTTP client request start through terminal SSE/[DONE]/response closure",
+  "state_protocol": "greedy/no_think; fresh KV; checkpoint EOS or160tokens; context2048; BF16/fusion",
+  "metric_name": "equal_category_geomean_complete_answer_e2e_ms",
+  "expected_gain_percent": [0.2, 1.1],
+  "cost_minutes": {"worker": 30, "verification": 25},
+  "falsifier": "The copy remains on the critical path, or fixed paired timing finds no stable gain.",
+  "selection_reason": "Evidence isolates this copy. Graph redesign needs another diagnostic.",
+  "alternatives": [{"option": "Whole-step compilation", "reason_not_selected": "State aliasing is not yet understood."}],
+  "evidence_paths": ["campaigns/example/preparation/state-profile.json"]
+}
 ```
 
-This command reports current obligations, legal dispatches, blockers and recent
-events. It does not collect forecasts or interpret mechanisms. Read the exact
-TASK, terminal evidence and verification receipt when their details affect the
-next choice. Use `status --json` for the full campaign state when necessary.
-For a separately authorized native service, use its pinned status interface.
+Purposes: `optimization`, `diagnostic`, `calibration`, `qualification`, `recovery`.
+These are accounting categories, not budget exemptions. A non-optimization plan
+may use `expected_gain_percent: null`. A forecast is signed percent improvement
+at the named boundary, not a merge threshold. Its interval may cross zero.
+The illustrative values above are not measured claims.
 
-Write plans and reviews as ordinary versioned Markdown evidence, for example
-`campaigns/<name>/planning/<task-slug>-PLAN.md` and
-`campaigns/<name>/planning/<task-slug>-REVIEW.md`. These filenames are a convention,
-not files generated, parsed or validated by a dedicated planning service. Keep
-new plans separate from frozen TASKs and direction contracts. Preserve the
-original record in Git and add dated corrections rather than silently rewriting
-a forecast after results arrive. Follow the task's evidence archival rules;
-workers do not bypass them by committing manager-owned records.
+Schema 2 adds `task_path`. The command validates and compiles that TASK without
+dispatching it. The record retains its content digest and compiled contract.
+Feedback compares this contract with the dispatch snapshots. Source paths can
+differ, but TASK bytes and executable fields must match.
 
-### Prospective plan
+The compiled TASK supplies the metric, direction, commands, environment, workload,
+and gate selection. It does not define structured timing boundaries or state
+protocols. The RealQA and text-agent adapters supply those fields from their
+registered protocols. For RealQA, use the exact strings shown above. For the
+text-agent gate, read `agent_text_protocol.PROTOCOL` and `METRIC`; its native
+response timing is different from RealQA HTTP timing.
+Other gates report `unsupported` for protocol checks. They can still bind the
+TASK and its metric. Schema 1 remains readable and reports `unbound_legacy`.
 
-Before dispatch, record only the details needed for this decision:
+Costs separate worker time and the interval after worker completion. The
+`verification` forecast includes queue time and verification overhead. Actual
+accelerator occupancy requires separate evidence. Reserve final qualification
+and recovery time. Existing caps remain enforced.
 
-| Item | Required content |
+```bash
+python -m enginetailor campaign record-experiment-plan --name <campaign> --path <plan.json>
+# Dispatch the separately compiled TASK using the existing lifecycle.
+python -m enginetailor campaign experiment-feedback --name <campaign>
+```
+
+## Phase and fusion decisions
+
+For new experiments, apply the phase-specialization and selective-fusion rules
+in [engine design](../skills/enginetailor-engine-design/SKILL.md). Use the existing
+plan fields; this adds no JSON schema keys or retrospective contract changes:
+
+| Existing field | Decision evidence to include when applicable |
 |---|---|
-| Identity and scope | Proposed task slug and TASK path; exact current integration base; registered direction; intended outcome |
-| Hypothesis | Consumer, work that may disappear, measured bottleneck and unresolved cause |
-| Measurement | Metric, timing boundary, workload cases, state/reset and completion protocol, pairing status |
-| Forecast | Expected absolute saving or gain range with assumptions, or explicitly unknown; no invented number for information value |
-| Alternatives and falsifier | Why this option was chosen and how each plausible result changes the next action |
-| Cost and authority | Worker, device and independent-verification cost; permitted stages and reserved confirmation/qualification budget |
-| Evidence | Exact source and input versions, artifact paths and relevant hashes; applicable recipe IDs and transfer conditions |
+| `hypothesis` | Affected phase and shape range; exact producer/consumer or scheduling boundary |
+| `measurement_boundary` | Phase diagnostics, handoff costs and the registered end-to-end metric; distinguish TTFT/TPOT from device-only time |
+| `state_protocol` | KV/layout ownership, readiness, casts and lifetimes preserved across phases or fused operations |
+| `expected_gain_percent` | Net gain forecast at the named boundary after added costs, supported by cited evidence; no inference from launch count alone |
+| `alternatives`, `selection_reason`, `falsifier` | Why specialization or the chosen fusion scope should beat the selected path; applicable library/graph/smaller-fusion options and evidence that would disprove it |
+| `evidence_paths` | Phase profiles, removable-work estimates, resource/synchronization costs and any unknown attribution |
 
-Separate exploratory, diagnostic, confirmation, qualification and recovery costs
-in the report. These labels do not create task types or exemptions from existing
-counters. A forecast is an estimate at its named boundary, not a merge threshold.
-An interval may cross zero. Unknown expected gain is not zero headroom.
-
-Register or update the direction through the existing lifecycle and prepare the
-compiled TASK under [the task contract](TASK-CONTRACT.md). The current
-`set-direction` interface accepts a hypothesis, falsifier, headroom citation,
-evaluated commit and evidence paths; consult its `--help` for the exact required
-arguments. Those inputs govern the direction, while the separate plan explains
-the choice. Do not change an active direction contract merely to update a forecast.
-
-A plan document grants no dispatch permission. Existing floor, intake, dependency,
-lease, integration-policy and budget checks still govern `campaign dispatch`.
-If the integration base, protocol or decision-critical inputs change before
-execution, preserve the old plan and write a revised prospective record that
-names the change. Do not claim an old prediction covered a different experiment.
-
-### Phase and fusion decisions
-
-Apply [engine design](../skills/enginetailor-engine-design/SKILL.md) for structural
-changes. Include the affected phase and shapes, producer/consumer boundary,
-state and layout ownership, removable work, added resource/synchronization costs,
-and alternatives. Distinguish phase diagnostics, handoff costs and full-workload
-timing. A smaller launch count alone does not establish recoverable latency.
-
-At review, compare phase and whole-workload results with the original forecast.
-Explain whether handoff or fusion costs consumed the expected saving. Keep
-measurement uncertainty, implementation faults and falsified mechanisms separate;
+The terminal review compares phase and whole-workload results with that forecast.
+Explain whether handoff or fusion costs consumed the expected saving. Distinguish
+measurement uncertainty, an invalid implementation and a falsified mechanism;
 none permits weakening a guardrail or redrawing until a favorable result appears.
 Capture transferable phase/shape/boundary conditions using
-[the recipe schema](../recipes/SCHEMA.md), not a recipe for every outcome.
+[the recipe schema](../recipes/SCHEMA.md), not a new recipe for every outcome.
 
-### Terminal review
+## Feedback and review
 
-Reconcile the trusted terminal event and artifacts before recording interpretation:
-
-| Record | What to preserve |
+| Field | Meaning |
 |---|---|
-| Prediction binding | Original plan path/version, dispatched TASK and exact base/candidate/protocol; identify any mismatch |
-| Worker claim | The worker's stated metric and verdict, explicitly attributed |
-| Independent verification | Actual verifier and receipt; raw measurements, settings and output/resource checks; missing results remain unknown |
-| Integration disposition | What the controller actually archived, verified or integrated; a favorable measured number does not override a failed gate |
-| Manager interpretation | Supported, falsified, inconclusive or not tested; evidence, uncertainty, next action and recipe disposition |
-| Cost | Worker and post-worker elapsed intervals, receipt duration and separately observed device occupancy when available |
+| `plan_binding` | Base commit and direction binding only, unchanged from schema 1 |
+| `evidence_binding` | Separate plan and review file checks: `intact`, `invalid`, `absent`, or `not_checked` |
+| `protocol_binding` | TASK and supported protocol checks, separate from `plan_binding` |
+| `worker_metric_claim` | Worker `task_done` metric, not an independent draw |
+| `verification.controller_recorded_green` | Existing controller verification outcome |
+| `verification.receipt_binding` | Historical receipt hash and task/base/candidate binding, not a new test |
+| `verification.metric_binding` | Supported adapter status, with a reason when numbers are unavailable |
+| `verification.independent_metric` | Controller-bound RealQA or text-agent values, or null without a supported complete draw |
+| `controller_recorded_merge` | Existing integration/archive disposition |
+| `manager_interpretation` | Cited mechanism conclusion, optional interpreted gain, next action and recipe disposition |
+| `forecast_comparison` | Comparison against that interpretation only, never performance certification |
+| `independent_forecast_comparison` | Bound schema 2 forecast compared with the independent source-gain draw |
+| `observed_cost` | Separate worker, post-worker, and receipt intervals with execution and measurement status |
+| `cost_comparison` | Worker overrun and conditional verification overrun, in elapsed minutes |
 
-Inspect evidence content as well as its binding. A digest proves which bytes were
-reviewed, not the truth of a causal claim. A completed receipt can contain a failed
-or aborted measurement. Record an incomplete workload without a completed-latency
-number. An early exit is not a cheap full experiment.
+Feedback schema 2 preserves manager interpretations when evidence becomes invalid.
+It suppresses comparisons that require that evidence. `plan_binding: current`
+does not imply valid evidence or a matched protocol. Compact status reports
+`not_checked` internally and reads no referenced evidence, TASK snapshots, or receipts.
 
-Compare predictions and outcomes only at matching source, workload and timing
-boundaries. Keep any manager-calculated comparison distinct from the verifier's
-record. The current compact status does not extract independent numeric draws or
-compare forecasts automatically. Use the registered gate's raw evidence and its
-actual acceptance rule; these conventions add no numeric adapter or new gate.
+A mismatched schema 2 TASK suppresses forecast and cost comparisons.
+An unsupported protocol can compare manager interpretations when the TASK matches.
+That comparison states its TASK-only scope. Schema 1 interpretations retain their
+explicit `unbound_legacy` status and cannot supply independent forecast comparisons.
 
-A compile or launch failure can establish a specific implementation fault without
-testing the performance hypothesis. Record a null/unknown gain for an untested
-mechanism and no candidate identity when no candidate exists. Use the same
-supported/falsified/inconclusive/not-tested distinction for the next decision.
+Numeric adapters select the registered `enginetailor.models.mlx.gate_realqa`
+or `enginetailor.models.mlx.gate_agent_text` authority and its explicit output
+schema. They check the receipt, dispatch snapshots, raw stream digests and
+historical tool bindings. They select one faithful record from the gate bytes
+recorded by the controller and check source pairing, mode, metric and protocol.
+RealQA aggregates ten quartet summaries with forty scores. Text-agent aggregates
+six pair summaries with twelve scores. These readers recompute aggregates, but
+do not repeat the gate's full row, answer, quality or acceptance checks.
 
-Preserve later corrections as dated review additions. Where the reviewed evidence
-supports a disposition, use existing `record-floor`, `set-direction` or replan
-interfaces under their normal contracts. Merely writing a review cannot mark a
-floor item complete, reopen a direction or resume a stopped campaign.
+The adapter can report a complete draw from a failed verification. A measured
+gain does not turn that outcome green. Qualification and calibration use the
+same candidate for both sources and have no source-gain percentage. Other gates
+remain unsupported, including MiniCPM protocols without an adapter here.
+Worker claims and manager numbers never supply independent values.
+
+Historical receipt binding does not require a retained worker worktree or
+unchanged current tools. Numeric extraction additionally requires preserved
+dispatch snapshots and raw streams. A missing stream invalidates numeric binding,
+not the intact historical receipt. Protocol changes invalidate incompatible
+numeric reads. No binding proves the truth of a causal interpretation.
+
+`worker_elapsed` ends when the worker stops or collection finishes.
+`post_worker_elapsed` ends at the controller verification timestamp.
+`verification_elapsed` uses receipt start and end times, including lock waits.
+These intervals are not accelerator occupancy. Missing timestamps remain null.
+
+`verification_execution` distinguishes explicit pre-verification exits from a
+finished process. Unknown execution remains unknown. `measurement_completion`
+separately reports `complete`, `not_reached`, or `unknown`. Receipt completion
+alone does not establish measurement completion. Verification cost comparison
+requires a complete supported draw. An early exit is not a cheap full experiment.
+
+Use the plan's returned `record_sha256` and the terminal task's exact candidate:
+
+```json
+{
+  "schema_version": 1,
+  "task_slug": "decode-state-layout-a",
+  "plan_sha256": "DIGEST_RETURNED_BY_RECORD_PLAN",
+  "candidate_commit": "EXACT_TERMINAL_CANDIDATE_COMMIT",
+  "conclusion": "inconclusive",
+  "reason": "Affected-cell timing improved, but the full request guard failed.",
+  "next_action": "Measure whether reset work moved outside the affected-cell timing boundary.",
+  "recipe_disposition": "Archive the outcome. No transferable mechanism was established.",
+  "observed_gain_percent": null,
+  "evidence_paths": ["runs/decode-state-layout-a/RESULT.md"]
+}
+```
+
+Conclusions: `supported`, `falsified`, `inconclusive`, `not_tested`. A launch failure
+does not falsify a performance hypothesis. Use null gain for untested mechanisms,
+and null candidate only when the terminal task has no candidate. The review is
+append-only through the CLI. Record later corrections in dated evidence amendments.
+Do not rewrite the original prediction or interpretation.
+
+```bash
+python -m enginetailor campaign record-experiment-review --name <campaign> --path <review.json>
+```
+
+`status --manager-json` adds a bounded advisory summary: counts, stale plans and
+terminal tasks awaiting interpretation. It does not rank candidates or change
+`required_actions`. Corrupt advice cannot block status or revive a terminal
+campaign. Old tasks without forecasts remain `unclassified_legacy`.
 
 ## Using the evidence
 
@@ -289,8 +386,8 @@ alternatives and state protocols. Use [hillclimb](../skills/enginetailor-hillcli
 for sustained iteration. Both use the existing skill distribution mechanism.
 
 Select useful expected gain or discriminating information relative to worker,
-accelerator and verification cost. Explain the choice and alternatives. Do not
-convert unknown headroom into an invented ranking score. Assess the optimizer
+accelerator and verification cost. Explain the choice and alternatives.
+Do not convert unknown headroom into an invented ranking score. Assess the optimizer
 separately from the engine: accepted outcomes, all failed/invalid attempts,
 prediction misses, elapsed costs and recipe transfers. Best-so-far alone hides
 failures. Do not compose unpaired speedups, mix workloads or sum concurrent times.

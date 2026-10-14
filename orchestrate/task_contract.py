@@ -43,7 +43,7 @@ _ECOSYSTEM_ID_RE = re.compile(r"[a-z0-9][a-z0-9._-]*\Z")
 _TARGET_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\Z")
 _HEX64_RE = re.compile(r"[0-9a-f]{64}\Z")
 _DIRECTIONS = {"lower", "higher"}
-_PRECISIONS = {"bf16", "fp8", "fp16", "q4_k_m"}
+_PRECISIONS = {"bf16", "fp8", "fp16", "q4_k_m", "mlx_affine_q4_mixed_bf16"}
 _EXPLICIT_ACCEPTANCE_RE = re.compile(
     r"(?:"
     r"\b(?:sla|anchor)\b|"
@@ -570,12 +570,35 @@ def compile_task_contract(
         version=version,
     )
 
+    worker_wall_minutes = None
+    if "worker_wall_minutes" in front_matter:
+        raw_minutes = front_matter["worker_wall_minutes"].strip()
+        if version < 2 or not re.fullmatch(r"[1-9][0-9]*", raw_minutes):
+            raise TaskContractError("worker_wall_minutes requires v2+ and a positive integer")
+        try:
+            worker_wall_minutes = int(raw_minutes)
+        except ValueError as exc:
+            raise TaskContractError("invalid worker_wall_minutes integer") from exc
+
     module, precision, fp8_attr, gate_capability = _resolve_gate(
         front_matter,
         text,
         strict_v1=version >= 1,
         warnings=warnings,
     )
+    if gate_capability.qualification_only and (change_class != "measurement"
+            or integration_policy != "archive_only" or source_change_paths):
+        raise TaskContractError("qualification-only gate requires measurement/archive_only and no source changes")
+    performance_calibration = None
+    if gate_capability.source_gain_protocol is not None:
+        calibration_path = front_matter.get("performance_calibration_path", "").strip()
+        calibration_sha = front_matter.get("performance_calibration_sha256", "").strip()
+        relative = Path(calibration_path)
+        if (not calibration_path or relative.is_absolute() or str(relative) != calibration_path
+                or ".." in relative.parts or not calibration_path.startswith("campaigns/")
+                or not re.fullmatch(r"[0-9a-f]{64}", calibration_sha)):
+            raise TaskContractError("source quartet gate requires exact relative performance_calibration_path and sha256")
+        performance_calibration = {"path": calibration_path, "sha256": calibration_sha}
 
     model = front_matter.get("model", "").strip() or _markdown_field(text, "Model")
     hardware = front_matter.get("hardware", "").strip() or _markdown_field(text, "Hardware")
@@ -871,9 +894,14 @@ def compile_task_contract(
             "quality_oracle": quality_oracle,
         }
 
+    # Registry-owned trusted entries compile against controller knowledge.
+    # An immutable runtime seed can predate a declared, reviewed recipe. Keep
+    # all other repository material bound to root, including the task's intake;
+    # never let a worker supply or repair the trusted recipe/index authority.
+    gate_root = Path(__file__).resolve().parents[1] if gate_capability.trusted_entry else root
     recipe_ids_value = front_matter.get("recipe_ids", "").strip()
     recipe_ids = (
-        validate_recipe_ids(recipe_ids_value, root)
+        validate_recipe_ids(recipe_ids_value, gate_root)
         if recipe_ids_value
         else []
     )
@@ -889,9 +917,11 @@ def compile_task_contract(
         raise TaskContractError(
             "direction_policy_version must be 0 or 1"
         )
-    module_path = root / (module.replace(".", "/") + ".py")
+    module_path = gate_root / (module.replace(".", "/") + ".py")
     if version >= 1:
-        if gate_source_commit is None:
+        if gate_source_commit is None or gate_capability.trusted_entry:
+            # Trusted entries execute from the protected controller, not from
+            # an immutable target seed that may predate the reviewed gate.
             if not module_path.is_file():
                 raise TaskContractError(f"gate module does not exist: {module_path}")
         else:
@@ -957,6 +987,124 @@ def compile_task_contract(
         "argv": gate_command_argv or canonical_gate_argv,
         "canonical_argv": canonical_gate_argv,
     }
+    if module == "enginetailor.models.qwen_image21.gate":
+        from enginetailor.models.qwen_image21.gate import compile_binding, ENTRY
+        if front_matter.get("target_id", "").strip() != "qwen-image21-m4-mlx-affine-q4-mixed-bf16-t2i-dual-v1":
+            raise TaskContractError("image gate requires its fixed dual-resolution target")
+        if primary_metric != "paired_fresh_process_image_latency_ratio_geomean" or direction != "lower" or repeats != 3:
+            raise TaskContractError("image gate requires complete-image paired latency, lower direction and three pairs per size")
+        argv = acceptance_contract["argv"]
+        modes = [arg.split("=", 1)[1] for arg in argv if arg.startswith("--mode=")]
+        modes += [argv[index + 1] for index, arg in enumerate(argv[:-1]) if arg == "--mode"]
+        if len(modes) != 1:
+            raise TaskContractError("image gate requires one explicit mode")
+        if change_class == "candidate" and source_change_paths != [ENTRY]:
+            raise TaskContractError("initial image candidate closure is the single reviewed engine.py entry")
+        try:
+            acceptance_contract["qwen_image21"] = compile_binding(
+                front_matter, repo_root=gate_root, change_class=change_class,
+                integration_policy=integration_policy, source_change_paths=source_change_paths,
+                mode=modes[0], task_intent=front_matter.get("task_intent", "evaluation").strip().lower())
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            raise TaskContractError(f"image gate admission refused: {exc}") from exc
+    if module == "enginetailor.models.mlx.gate_agent_text":
+        from enginetailor.models.mlx.agent_text_protocol import METRIC, PROTOCOL, TARGET_ID, canonical_hash, round_case_ids
+        if front_matter.get("target_id", "").strip() != TARGET_ID:
+            raise TaskContractError("text-agent gate requires its separately identified target")
+        if primary_metric != METRIC or direction != "lower" or repeats != 6:
+            raise TaskContractError("text-agent gate requires its fixed perf8 metric, lower direction and six pairs")
+        modes = [arg.split("=", 1)[1] for arg in acceptance_contract["argv"] if arg.startswith("--mode=")]
+        if len(modes) != 1 or (change_class == "candidate" and modes != ["gain"]):
+            raise TaskContractError("text-agent candidate source requires explicit gain mode")
+        if change_class != "candidate" and (change_class != "measurement"
+                or integration_policy != "archive_only" or source_change_paths
+                or modes[0] not in {"calibrate", "qualify"}):
+            raise TaskContractError("text-agent calibration/qualification requires read-only archive-only measurement")
+        pins = {"protocol_sha256": canonical_hash(PROTOCOL)}
+        def text_evidence_path(name):
+            local = root / name
+            if local.is_file():
+                return local
+            # Immutable existing-target task seeds need not carry experiment
+            # corpora. The trusted compiler can read its controller's evidence.
+            return Path(__file__).resolve().parents[1] / name
+        for label, field, suffix in (("manifest", "text_agent_manifest", ""),
+                ("reference", "text_agent_reference", "/receipt.json"),
+                ("numerical", "text_agent_numerical", "/receipt.json")):
+            raw_name = front_matter.get(field + "_path", "").strip()
+            parsed = _parse_contract_path(raw_name + suffix, field + "_path")
+            name = parsed[:-len(suffix)] if suffix else parsed
+            digest_field = field + ("_receipt_sha256" if suffix else "_sha256")
+            digest = front_matter.get(digest_field, "").strip()
+            bound = text_evidence_path(name + suffix)
+            allowed_roots = (root, Path(__file__).resolve().parents[1])
+            if (not name.startswith(("campaigns/", "targets/")) or not _HEX64_RE.fullmatch(digest)
+                    or not bound.is_file() or bound.is_symlink()
+                    or not any(bound.resolve().is_relative_to(parent) for parent in allowed_roots)
+                    or hashlib.sha256(bound.read_bytes()).hexdigest() != digest):
+                raise TaskContractError(f"{field} requires existing experiment-owned evidence and exact SHA256")
+            pins[label] = {"path": name, "sha256": digest}
+        review_name = front_matter.get("text_agent_oracle_review_path", "").strip()
+        review_sha = front_matter.get("text_agent_oracle_review_sha256", "").strip()
+        if review_name or review_sha:
+            review_name = _parse_contract_path(review_name, "text_agent_oracle_review_path")
+            review_path = text_evidence_path(review_name)
+            if (not review_name.startswith("campaigns/") or not _HEX64_RE.fullmatch(review_sha)
+                    or not review_path.is_file() or review_path.is_symlink()
+                    or not any(review_path.resolve().is_relative_to(parent) for parent in allowed_roots)
+                    or hashlib.sha256(review_path.read_bytes()).hexdigest() != review_sha):
+                raise TaskContractError("text-agent adapted oracle requires exact reviewed evidence")
+            pins["oracle_review"] = {"path": review_name, "sha256": review_sha}
+        try:
+            materialized = json.loads(text_evidence_path(pins["manifest"]["path"]).read_text())
+            full_ids = [row["id"] for row in materialized["rows"]]
+            selected_ids = round_case_ids(full_ids)
+            bindings = {}
+            for label, role, selection, ids in (
+                    ("reference", "behavioral_reference", "public", full_ids),
+                    ("numerical", "numerical_reference", "pytorch_mps", selected_ids)):
+                directory = pins[label]["path"]
+                manifest_path = text_evidence_path(directory + "/manifest.json")
+                receipt = json.loads(text_evidence_path(directory + "/receipt.json").read_text())
+                manifest_bytes = manifest_path.read_bytes()
+                binding = json.loads(manifest_bytes)["binding"]
+                if (receipt.get("status") != "completed"
+                        or receipt["artifacts"]["manifest.json"] != hashlib.sha256(manifest_bytes).hexdigest()
+                        or binding["role"] != role or binding["selection"] != selection
+                        or binding["case_ids"] != ids
+                        or binding["materialized"]["manifest.json"] != pins["manifest"]["sha256"]):
+                    raise ValueError("frozen reference role, complete receipt or fixed case scope differs")
+                bindings[label] = binding
+            pins["round_case_ids"] = selected_ids
+            oracle_strategy = bindings["numerical"]["oracle_prefill"]
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            raise TaskContractError("text-agent dispatch requires completed public212 originals and fixed numerical32 references") from exc
+        if oracle_strategy not in ({"strategy": "full_prompt", "chunk_size": None},
+                                   {"strategy": "fixed_chunks", "chunk_size": 512}):
+            raise TaskContractError("text-agent numerical oracle strategy is unsupported")
+        if oracle_strategy != {"strategy": "full_prompt", "chunk_size": None} and "oracle_review" not in pins:
+            raise TaskContractError("adapted text-agent numerical reference requires a pinned oracle review")
+        try:
+            from enginetailor.models.mlx.gate_agent_text import (
+                load_numerical_collection, validate_collector_binding, validate_oracle_approval)
+            validate_collector_binding(bindings["reference"], "behavioral_reference")
+            validate_collector_binding(bindings["numerical"], "numerical_reference")
+            numerical = {"manifest": {"binding": bindings["numerical"]}}
+            if "oracle_lifetime" in bindings["numerical"]:
+                numerical_path = text_evidence_path(pins["numerical"]["path"] + "/manifest.json").parent
+                numerical = load_numerical_collection(numerical_path)
+                if any(bindings["reference"][key] != bindings["numerical"][key]
+                       for key in ("source", "snapshot", "materialized")):
+                    raise ValueError("numerical originals differ from the frozen behavioral experiment")
+            if "oracle_review" in pins:
+                review_path = text_evidence_path(pins["oracle_review"]["path"])
+                evidence_root = root if review_path.is_relative_to(root) else Path(__file__).resolve().parents[1]
+                validate_oracle_approval(numerical, {"oracle_review": review_path}, control_root=evidence_root)
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            raise TaskContractError("text-agent dispatch requires the exact reviewed collector proof") from exc
+        acceptance_contract["text_agent"] = pins
+    if performance_calibration is not None:
+        acceptance_contract["performance_calibration"] = performance_calibration
     if gate_capability.precision_policy == "same_quant":
         acceptance_contract["precision_policy"] = "same_quant"
 
@@ -1011,6 +1159,8 @@ def compile_task_contract(
     }
     if quantization_contract is not None:
         contract["quantization"] = quantization_contract
+    if worker_wall_minutes is not None:
+        contract["policy"]["worker_wall_minutes"] = worker_wall_minutes
     if optimization_intake_contract is not None:
         contract["optimization_intake"] = optimization_intake_contract
     if lifecycle_contract is not None:

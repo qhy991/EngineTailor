@@ -1,0 +1,203 @@
+{
+  "candidates": [
+    {
+      "evidence_urls": [
+        "https://github.com/ml-explore/mlx",
+        "https://ml-explore.github.io/mlx/build/html/usage/compile.html"
+      ],
+      "fit_status": "plausible",
+      "id": "mlx",
+      "license_spdx": "MIT",
+      "mechanisms": [
+        "Metal graph evaluation",
+        "compiled functions and pointwise fusion",
+        "fast SDPA and RMSNorm"
+      ],
+      "name": "MLX Metal kernels and compilation",
+      "repository": "https://github.com/ml-explore/mlx",
+      "revision": "68cf2fddd8de5edd8ab3d926391772b2e2cedad8",
+      "risks": [
+        "Compilation can change rounding; cached mutable state needs explicit handling."
+      ],
+      "role": "compiler",
+      "support_claims": [
+        "Installed0.31.2 loads the MiniCPM5 BF16 checkpoint; compiler/kernel trial needs full gate."
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/ml-explore/mlx-lm",
+        "https://github.com/ml-explore/mlx-lm/blob/ed1fca4cef15a824c5f1702c80f70b4cffc8e4dd/mlx_lm/models/llama.py",
+        "https://huggingface.co/openbmb/MiniCPM5-2B"
+      ],
+      "fit_status": "compatible",
+      "id": "mlx-lm",
+      "license_spdx": "MIT",
+      "mechanisms": [
+        "Native Llama GQA execution",
+        "KV cache reuse",
+        "prompt cache and generation scheduling"
+      ],
+      "name": "MLX-LM Llama and cache",
+      "repository": "https://github.com/ml-explore/mlx-lm",
+      "revision": "ed1fca4cef15a824c5f1702c80f70b4cffc8e4dd",
+      "risks": [
+        "Do not substitute Qwen architecture or use an uncached comparison for a warm-prefix claim."
+      ],
+      "role": "model_implementation",
+      "support_claims": [
+        "Local0.31.3 Llama implementation matches MiniCPM config; official model identifies standardLlamaForCausalLM."
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://huggingface.co/openbmb/MiniCPM5-2B-DSpark/blob/114a20fdbf53220712c7fbdd7dccddbf1dedebb4/config.json",
+        "https://huggingface.co/openbmb/MiniCPM5-2B-DSpark/blob/114a20fdbf53220712c7fbdd7dccddbf1dedebb4/README.md"
+      ],
+      "fit_status": "compatible",
+      "id": "official-minicpm5-dspark",
+      "license_spdx": "Apache-2.0",
+      "mechanisms": [
+        "Five-layer BF16 block7 hidden-state-conditioned Markov drafter"
+      ],
+      "name": "Official MiniCPM5 DSpark",
+      "repository": "https://huggingface.co/openbmb/MiniCPM5-2B-DSpark",
+      "revision": "114a20fdbf53220712c7fbdd7dccddbf1dedebb4",
+      "risks": [
+        "Full weights digest verification and real boundary gate required"
+      ],
+      "role": "model_implementation",
+      "support_claims": [
+        "62 BF16 tensors and323776001 parameters verified from safetensors header"
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/ARahim3/mlx-dspark/blob/d6042f38f0aa7dd3e03a2a406111d725056d45a3/src/mlx_dspark/model.py",
+        "https://github.com/ARahim3/mlx-dspark/blob/d6042f38f0aa7dd3e03a2a406111d725056d45a3/src/mlx_dspark/generate.py",
+        "https://github.com/ARahim3/mlx-dspark/blob/d6042f38f0aa7dd3e03a2a406111d725056d45a3/pyproject.toml"
+      ],
+      "fit_status": "plausible",
+      "id": "mlx-dspark-native",
+      "license_spdx": "MIT",
+      "mechanisms": [
+        "Native block draft, target verify, accepted-prefix rollback"
+      ],
+      "name": "Native MLX DSpark",
+      "repository": "https://github.com/ARahim3/mlx-dspark",
+      "revision": "d6042f38f0aa7dd3e03a2a406111d725056d45a3",
+      "risks": [
+        "Package requires MLX0.32; default4bit/lookup/cap2 unsuitable; output tail and EOS cache risks"
+      ],
+      "role": "runtime_extension",
+      "support_claims": [
+        "Registry pairs MiniCPM5 target with official drafter; exact-name BF16 loading exists"
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/ggml-org/llama.cpp/blob/5e03bdd8700948b9c41c54dd1b00f28a2aebc03f/common/speculative.cpp",
+        "https://github.com/ggml-org/llama.cpp/blob/5e03bdd8700948b9c41c54dd1b00f28a2aebc03f/conversion/qwen.py"
+      ],
+      "fit_status": "plausible",
+      "id": "llama-cpp-dspark",
+      "license_spdx": "MIT",
+      "mechanisms": [
+        "DSpark anchor sampling and target layer-index conversion"
+      ],
+      "name": "Official llama.cpp DSpark reference",
+      "repository": "https://github.com/ggml-org/llama.cpp",
+      "revision": "5e03bdd8700948b9c41c54dd1b00f28a2aebc03f",
+      "risks": [
+        "External server or GGUF runtime cannot substitute native EngineTailor support"
+      ],
+      "role": "runtime",
+      "support_claims": [
+        "Source implements draft-dspark and post-layer to layer-input remapping"
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/deepseek-ai/DeepSpec/blob/005e03b81cec38b7da6399833d609ee89a2587f2/deepspec/modeling/dspark/common.py"
+      ],
+      "fit_status": "plausible",
+      "id": "deepspec-reference",
+      "license_spdx": "MIT",
+      "mechanisms": [
+        "DSpark context extraction and bidirectional block mask"
+      ],
+      "name": "Official DeepSpec algorithm reference",
+      "repository": "https://github.com/deepseek-ai/DeepSpec",
+      "revision": "005e03b81cec38b7da6399833d609ee89a2587f2",
+      "risks": [
+        "Algorithm reference only; not native M4 runtime"
+      ],
+      "role": "model_implementation",
+      "support_claims": [
+        "HF hidden_states[layer_id+1] confirms post-layer target taps"
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/sgl-project/sglang/blob/b524de2de6890b5d343f17d7c6f5b1cc6b5e35c4/LICENSE"
+      ],
+      "fit_status": "incompatible",
+      "id": "sglang-dspark",
+      "license_spdx": "Apache-2.0",
+      "mechanisms": [
+        "DSpark scheduler and serving"
+      ],
+      "name": "Official SGLang DSpark",
+      "repository": "https://github.com/sgl-project/sglang",
+      "revision": "b524de2de6890b5d343f17d7c6f5b1cc6b5e35c4",
+      "risks": [
+        "Historical CUDA/NPU backend preflight rejected MPS; new pin not claimed retested"
+      ],
+      "role": "runtime",
+      "support_claims": [
+        "Official drafter card documents SGLang DSPARK command"
+      ]
+    }
+  ],
+  "coverage": "partial",
+  "expires_at": "2026-10-13T05:30:00Z",
+  "generated_at": "2026-10-06T05:30:00Z",
+  "kind": "enginetailor.ecosystem-snapshot",
+  "queries": [
+    "site:github.com/ARahim3/mlx-dspark MiniCPM5-2B",
+    "site:huggingface.co/openbmb/MiniCPM5-2B-DSpark",
+    "MiniCPM5 DSpark llama.cpp official",
+    "site:github.com ml-explore mlx MiniCPM5 DSpark Metal compiler quantization benchmark",
+    "site:github.com/ggml-org/llama.cpp draft-dspark",
+    "site:github.com/sgl-project/sglang DSpark MPS",
+    "site:github.com/deepseek-ai/DeepSpec DSpark"
+  ],
+  "schema_version": 2,
+  "target": {
+    "accelerator": "Apple M4",
+    "accelerator_count": 1,
+    "architecture_features": [
+      "dense",
+      "gqa",
+      "rope",
+      "gated-mlp"
+    ],
+    "hardware_features": [
+      "unified-memory=16GiB",
+      "applegpu_g16g"
+    ],
+    "model": "openbmb/MiniCPM5-2B",
+    "model_revision": "f97400052a43d642bbc6e9975e2397e3ae6a6b52",
+    "precision": "bf16",
+    "runtime": "mlx",
+    "runtime_revision": "ed1fca4cef15a824c5f1702c80f70b4cffc8e4dd",
+    "software_stack": [
+      "mlx=0.31.2",
+      "mlx-lm=0.31.3",
+      "torch=2.12.1",
+      "transformers=5.4.0",
+      "macOS=27.0"
+    ],
+    "workload": "agent-v1-b1-ctx4096-o256"
+  }
+}

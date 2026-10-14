@@ -204,7 +204,7 @@ SESSION_ENV=(
   -e "ENGINETAILOR_CONDA_ENV=$CONDA_ENV"
   -e "CUDA_VISIBLE_DEVICES=$MANAGER_VISIBLE"
 )
-for key in CODEX_HOME ENGINETAILOR_PYTHON ENGINETAILOR_REQUIRE_VENDOR_CLOSURE ENGINETAILOR_SEMANTIC_REVIEW_REQUIRED ENGINETAILOR_SEMANTIC_BASELINE ENGINETAILOR_SEMANTIC_CANDIDATE_VARIANT ENGINETAILOR_SEMANTIC_REFERENCE ENGINETAILOR_SEMANTIC_RUNTIME ENGINETAILOR_SEMANTIC_SUITE SDKROOT HF_HUB_OFFLINE TRANSFORMERS_OFFLINE HTTP_PROXY HTTPS_PROXY ALL_PROXY http_proxy https_proxy all_proxy NO_PROXY no_proxy; do
+for key in CODEX_HOME ENGINETAILOR_PYTHON ENGINETAILOR_REQUIRE_VENDOR_CLOSURE ENGINETAILOR_SEMANTIC_REVIEW_REQUIRED ENGINETAILOR_SEMANTIC_BASELINE ENGINETAILOR_SEMANTIC_BASELINE_VARIANT ENGINETAILOR_SEMANTIC_CANDIDATE_VARIANT ENGINETAILOR_SEMANTIC_REFERENCE ENGINETAILOR_SEMANTIC_RUNTIME ENGINETAILOR_SEMANTIC_SUITE ENGINETAILOR_DSPARK_DRAFT_DIR SDKROOT HF_HUB_OFFLINE TRANSFORMERS_OFFLINE HTTP_PROXY HTTPS_PROXY ALL_PROXY http_proxy https_proxy all_proxy NO_PROXY no_proxy; do
   if [ "${!key+x}" = x ]; then
     SESSION_ENV+=(-e "$key=${!key}")
   fi
@@ -219,8 +219,22 @@ GOAL_TEXT="Manage campaign '$NAME' until CampaignState reaches a legitimate term
 
 DIRECTIVE="Read orchestrate/campaign/templates/MANAGER.md, $OBJ_PATH, $FLOOR_PATH, and campaigns/$NAME/OBJECTIVE.md. Then run python -m orchestrate.campaign.cli status --name $NAME --manager-json. If present, read $MEMORY_NOTE as advisory evidence. Continue the canonical manager loop now; worker defaults are $CAMPAIGN_WORKER/$WORKER_MODEL/$WORKER_EFFORT and fast=$CODEX_FAST."
 
+# A recovered manager must read the current owner epoch before historical
+# clocks/freeze decisions. This is read-only metadata from the supported API.
+CONTINUATION_SPEC="$(python3 - "$STATE" <<'PY'
+import json, sys
+st = json.load(open(sys.argv[1], encoding="utf-8"))
+epochs = st.get("continuations", [])
+print(epochs[-1]["spec_path"] if epochs else "")
+PY
+)"
+if [ -n "$CONTINUATION_SPEC" ]; then
+  DIRECTIVE="First read $CONTINUATION_SPEC and its committed authorization and budget, then $(dirname "$CONTINUATION_SPEC")/COMPARISON-BRIEF.md and PLAN.md. The active owner epoch supersedes historical clock/freeze prohibitions; preserve old history and originals. $DIRECTIVE"
+fi
+
 printf '%s\n' "$GOAL_TEXT" > "$GOAL_FILE"
 printf '%s\n' "$DIRECTIVE" > "$DIRECTIVE_FILE"
+printf '%s\n' "Read manager-health.json and manager-preparation/ if present. Reconcile existing tasks and finite preparation before dispatch. Completed preparation needs a result-bound review and acknowledge-preparation handoff; protected infrastructure changes still require owner authority. Preserve all clocks and task counts." >> "$DIRECTIVE_FILE"
 GOAL_TEXT="Manage campaign '$NAME' until campaign_state is terminal. Read and obey campaigns/$NAME/.manager-goal.txt and campaigns/$NAME/.manager-directive.txt (full brief on disk)."
 DIRECTIVE="Start now: open campaigns/$NAME/.manager-goal.txt and campaigns/$NAME/.manager-directive.txt, then execute them."
 # The durable goal verifier reads GOAL_FILE, so it must contain the exact
@@ -448,6 +462,17 @@ else
       tmux kill-session -t "$SESSION" 2>/dev/null || true
       exit 1
     fi
+  fi
+fi
+
+if [ "$MANAGER" = codex ]; then
+  # Bind the exact fresh durable row for ongoing health checks. A transient
+  # TUI banner proves launch, but cannot distinguish an active Goal from a
+  # blocked manager hours later.
+  if ! (cd "$REPO" && python3 -m orchestrate.campaign.manager_health bind-launch \
+      --name "$NAME" --created-after-ms "$GOAL_SENT_AT_MS"); then
+    echo "manager Goal launch binding failed; owner review required: $SESSION" >&2
+    exit 1
   fi
 fi
 

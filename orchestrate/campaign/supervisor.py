@@ -43,7 +43,7 @@ from . import (
     notify,
     worker_handoff,
 )
-from . import broker, state as _state
+from . import broker, task_budget, state as _state
 
 REPO = _state.REPO
 VERIFY = REPO / "orchestrate" / "verify.sh"
@@ -52,10 +52,11 @@ VERIFY = REPO / "orchestrate" / "verify.sh"
 _VERIFY_ENV_KEYS = frozenset(
     {
         "ENGINETAILOR_MODEL_DIR",
+        "ENGINETAILOR_DSPARK_DRAFT_DIR",
         "ENGINETAILOR_MODEL_REPO",
         "ENGINETAILOR_PYTHON",
         "ENGINETAILOR_CAMPAIGN_GPUS",
-        "ENGINETAILOR_SEMANTIC_REVIEW_REQUIRED", "ENGINETAILOR_SEMANTIC_BASELINE",
+        "ENGINETAILOR_SEMANTIC_REVIEW_REQUIRED", "ENGINETAILOR_SEMANTIC_BASELINE", "ENGINETAILOR_SEMANTIC_BASELINE_VARIANT",
         "ENGINETAILOR_SEMANTIC_CANDIDATE_VARIANT", "SDKROOT", "HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE",
         "ENGINETAILOR_SEMANTIC_REFERENCE", "ENGINETAILOR_SEMANTIC_RUNTIME", "ENGINETAILOR_SEMANTIC_SUITE",
         "ENGINETAILOR_WALLX_ROOT",
@@ -116,6 +117,12 @@ def trusted_verify_env(task: dict) -> tuple[dict[str, str] | None, str]:
         if key == "ENGINETAILOR_SGL_JIT_ROOT" and not value:
             continue
         resolved[key] = value
+    if task.get("semantic_environment_binding"):
+        try:
+            from .continuation import resolve_task_semantic_binding
+            resolved.update(resolve_task_semantic_binding(task, repo=REPO))
+        except (OSError, ValueError, KeyError, RuntimeError) as exc:
+            return None, f"semantic environment binding rejected: {exc}"
     verify_python = resolved.get("ENGINETAILOR_PYTHON")
     if verify_python is not None:
         python_path = Path(verify_python)
@@ -153,39 +160,47 @@ def worktree_clean(task: dict) -> tuple[bool, str]:
 
 
 def _campaign_deadline(st) -> float:
-    return _parse_ts(st.created_utc).timestamp() + float(st.budget.get("max_wall_hours", 48)) * 3600
+    return st.wall_window()[1].timestamp()
 
 
-def _run_before_deadline(argv, *, env, deadline):
+def _run_before_deadline(argv, *, env, deadline, stdout_path=None, stderr_path=None):
     """Bound the entire local verifier tree, including children holding locks."""
     remaining = deadline - time.time()
     if remaining <= 0:
         raise TimeoutError("campaign wall deadline reached before verification")
-    process = subprocess.Popen(argv, env=env, text=True, stdout=subprocess.PIPE,
-                               stderr=subprocess.PIPE, start_new_session=True)
-    try:
-        stdout, stderr = process.communicate(timeout=remaining)
-    except subprocess.TimeoutExpired:
-        # A plain subprocess.run(timeout=...) kills only the shell and leaves
-        # its model/gate child resident. The fresh session is our exact group.
-        with contextlib.suppress(ProcessLookupError):
-            os.killpg(process.pid, signal.SIGTERM)
+    with contextlib.ExitStack() as streams:
+        stdout_target = streams.enter_context(open(stdout_path, "w")) if stdout_path else subprocess.PIPE
+        stderr_target = streams.enter_context(open(stderr_path, "w")) if stderr_path else subprocess.PIPE
+        process = subprocess.Popen(argv, env=env, text=True, stdout=stdout_target,
+                                   stderr=stderr_target, start_new_session=True)
+        expired = False
         try:
-            stdout, stderr = process.communicate(timeout=2)
+            stdout, stderr = process.communicate(timeout=remaining)
         except subprocess.TimeoutExpired:
+            expired = True
+            # Terminate the entire model/lock process group at the deadline.
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(process.pid, signal.SIGTERM)
+            try:
+                stdout, stderr = process.communicate(timeout=2)
+            except subprocess.TimeoutExpired:
+                with contextlib.suppress(ProcessLookupError):
+                    os.killpg(process.pid, signal.SIGKILL)
+                stdout, stderr = process.communicate(timeout=2)
+            # Leader exit does not prove that a child ignoring TERM stopped.
             with contextlib.suppress(ProcessLookupError):
                 os.killpg(process.pid, signal.SIGKILL)
-            stdout, stderr = process.communicate(timeout=2)
-        # The leader may exit before a child that ignored TERM; kill the group
-        # again rather than treating leader exit as proof of child shutdown.
-        with contextlib.suppress(ProcessLookupError):
-            os.killpg(process.pid, signal.SIGKILL)
+    if stdout_path:
+        stdout = Path(stdout_path).read_text(errors="replace")
+    if stderr_path:
+        stderr = Path(stderr_path).read_text(errors="replace")
+    if expired:
         raise TimeoutError("campaign wall deadline terminated verification process group\n"
                            + (stdout + stderr)[-2000:])
     return subprocess.CompletedProcess(argv, process.returncode, stdout, stderr)
 
 
-def run_verify(slug: str, task: dict) -> tuple[bool, str]:
+def run_verify(slug: str, task: dict, *, evidence_root: Path | None = None) -> tuple[bool, str]:
     """Verify exactly the dispatch-pinned candidate in its pinned environment.
 
     On GPU boxes the candidate is verified under ``gpu.exclusive_locks`` so no
@@ -227,22 +242,43 @@ def run_verify(slug: str, task: dict) -> tuple[bool, str]:
     accelerator_lock = task.get("accelerator_lock")
     if accelerator_lock:
         env["ENGINETAILOR_ACCELERATOR_LOCK"] = accelerator_lock
+    capture = None
+    if evidence_root is not None:
+        from .verification_evidence import Capture
+        try:
+            capture = Capture(REPO, evidence_root, slug, task, candidate, pinned_env)
+        except (OSError, ValueError) as exc:
+            return False, f"verification evidence initialization failed: {exc}"
+
+    def finish_capture(green: bool, reason: str) -> bool:
+        if capture is None:
+            return green
+        try:
+            task["verify_evidence"] = capture.finish(green, reason)
+        except (OSError, ValueError) as exc:
+            task["verify_evidence"] = {"green": False, "error": f"capture finalization failed: {exc}"}
+            return False
+        return task["verify_evidence"]["green"]
     try:
         with gpu.exclusive_locks(leased_gpus):
             # Re-check inside the lock: the worker session was stopped before
             # this call, and no cooperating GPU process can now race the gate.
             material_ok, material_error = commit_pin.validate_task_material(task)
             if not material_ok:
+                finish_capture(False, f"task material changed at lock boundary: {material_error}")
                 return False, f"verify refused at lock boundary: {material_error}"
             before, commit_error = commit_pin.validate_candidate(task, slug)
             if before != candidate:
+                finish_capture(False, f"candidate moved at lock boundary: {commit_error}")
                 return False, f"verify refused at lock boundary: {commit_error}"
             clean, clean_error = worktree_clean(task)
             if not clean:
+                finish_capture(False, f"worktree changed at lock boundary: {clean_error}")
                 return False, f"verify refused at lock boundary: {clean_error}"
             if task.get("gpu_allocator") == "broker":
                 remaining = max(0, int(float(task.get("verification_deadline_unix", time.time() + 7200)) - time.time()))
                 if remaining < 2:
+                    finish_capture(False, "campaign wall deadline reached before broker verification")
                     return False, "campaign wall deadline reached before broker verification"
                 r = broker.run(
                     env, label=f"enginetailor-{slug}-independent-verify",
@@ -252,14 +288,19 @@ def run_verify(slug: str, task: dict) -> tuple[bool, str]:
                 )
             elif task.get("verification_deadline_unix") is not None:
                 r = _run_before_deadline(["bash", str(VERIFY), slug], env=env,
-                                         deadline=float(task["verification_deadline_unix"]))
+                                         deadline=float(task["verification_deadline_unix"]),
+                                         stdout_path=capture.stdout if capture else None,
+                                         stderr_path=capture.stderr if capture else None)
             else:
                 r = subprocess.run(
                     ["bash", str(VERIFY), slug], env=env,
                     capture_output=True, text=True,
                 )
+            if capture:
+                capture.persist(r)
             clean, clean_error = worktree_clean(task)
             if not clean:
+                finish_capture(False, f"worktree changed: {clean_error}")
                 return (
                     False,
                     f"verify invalidated because worktree changed during gate: "
@@ -267,6 +308,7 @@ def run_verify(slug: str, task: dict) -> tuple[bool, str]:
                 )
             material_ok, material_error = commit_pin.validate_task_material(task)
             if not material_ok:
+                finish_capture(False, f"task material changed: {material_error}")
                 return (
                     False,
                     f"verify invalidated because task inputs changed during gate: "
@@ -274,13 +316,15 @@ def run_verify(slug: str, task: dict) -> tuple[bool, str]:
                 )
             after, commit_error = commit_pin.validate_candidate(task, slug)
             if after is None or after != candidate:
+                finish_capture(False, f"candidate moved: {commit_error}")
                 return (
                     False,
                     f"verify refused result because candidate moved during "
                     f"verification: "
                     f"{commit_error or f'{candidate[:12]} -> {after[:12]}'}",
                 )
-    except (gpu.GPUExclusiveLockError, broker.BrokerConfigError, ValueError, TypeError, TimeoutError) as exc:
+    except (gpu.GPUExclusiveLockError, broker.BrokerConfigError, ValueError, TypeError, TimeoutError, OSError) as exc:
+        finish_capture(False, str(exc))
         return False, f"verify refused: {exc}"
 
     green = r.returncode == 0 and "ALL GREEN" in r.stdout
@@ -295,6 +339,9 @@ def run_verify(slug: str, task: dict) -> tuple[bool, str]:
             job_id, physical_gpus, terminal, exit_code = broker_receipt
             green = green and terminal == "completed" and exit_code == 0
             tail.insert(0, f"broker_job={job_id} physical_gpus={physical_gpus} state={terminal} exit={exit_code}")
+    green = finish_capture(green, "verification ALL GREEN" if green else "verification failed")
+    if capture:
+        tail.append("independent_receipt=" + task["verify_evidence"].get("path", task["verify_evidence"].get("error", "missing")))
     return green, "\n".join(tail)
 
 
@@ -309,7 +356,9 @@ def completion_commit_ready(
     signal races the subsequent ``git commit`` and makes the oracle guard see
     an uncommitted protected-path edit.  The dispatch base is already recorded
     in ``.task-base``; candidate tasks must be ahead of that base, while a
-    read-only measurement must remain exactly on it. No tracked/index change or
+    read-only measurement must remain exactly on it. A failed nomination may
+    finish at the exact base with explicit STOP/FAIL/default-OFF and no
+    acceptance claim, without manufacturing a source commit. No tracked/index change or
     undeclared source path may remain, and the candidate cannot commit
     orchestrator-owned RESULT/run evidence. Untracked RESULT/run artifacts are
     copied separately by archive.sh.
@@ -341,7 +390,13 @@ def completion_commit_ready(
             True,
         )
     try:
-        if int(ahead.stdout.strip()) < 1 and task.get("change_class") != "measurement":
+        if (
+            int(ahead.stdout.strip()) < 1
+            and task.get("change_class") != "measurement"
+            and not handoff.unchanged_candidate_stop(
+                wt, slug, base, candidate, str(task.get("change_class", ""))
+            )
+        ):
             return (
                 False,
                 "TASK-DONE present but worker HEAD has no commit after .task-base",
@@ -590,10 +645,33 @@ def _tick_locked(name: str, do_verify: bool = True, do_merge: bool = True) -> li
         _check_stop_rules(name, emitted)
         return emitted
 
-    worker_timeout_h = float(st.budget.get("worker_timeout_hours", 8))
-
     for slug in list(st.running_tasks()):
         task = st.tasks[slug]
+        worker_timeout_h = float(st.budget.get("worker_timeout_hours", 8))
+        bounded, budget_error = task_budget.verify(st, task)
+        if budget_error:
+            _fail_provenance(name, st, slug, task,
+                             f"worker budget integrity failed: {budget_error}", emitted)
+            continue
+        if bounded is not None:
+            worker_timeout_h = bounded["wall_minutes"] / 60
+            if (time.time() >= task_budget.parse_utc(bounded["deadline_utc"]).timestamp()
+                    and not task.get("worker_stopped_utc")):
+                stopped, stop_error = _stop_finished_worker_session(task)
+                if not stopped:
+                    _fail_provenance(name, st, slug, task,
+                        f"worker deadline expired; shutdown unconfirmed: {stop_error}",
+                        emitted, finish_worker=False)
+                    continue
+                task["status"] = "failed"
+                _finish_worker(st, task)
+                _state.save(st)
+                ev = events.make_event(type="worker_timeout", slug=slug, verdict="FAIL",
+                    summary=f"dispatch-pinned worker deadline {bounded['deadline_utc']} exceeded before supervisor-confirmed handoff")
+                events.append(name, ev)
+                notify.notify_event(name, ev)
+                emitted.append(ev)
+                continue
         wt = Path(task["worktree"])
         result = wt / "RESULT.md"
 
@@ -825,12 +903,13 @@ def _tick_locked(name: str, do_verify: bool = True, do_merge: bool = True) -> li
         task["status"] = "verify"
         task["verification_deadline_unix"] = _campaign_deadline(st)
         _state.save(st)
-        green, log = run_verify(slug, task)
+        green, log = run_verify(slug, task, evidence_root=_state.campaign_dir(name) / "independent-verification" / slug)
         task["verify"] = {
             "green": green,
             "log": log,
             "utc": _state.utcnow(),
             "candidate_commit": candidate_commit,
+            "evidence": task.get("verify_evidence"),
         }
         _state.save(st)
         vev = events.make_event(
@@ -853,9 +932,10 @@ def _tick_locked(name: str, do_verify: bool = True, do_merge: bool = True) -> li
 
         # --- 5) merge policy ---------------------------------------
         if do_merge:
-            policy = merge.decide(
+            policy = merge.decide_for_task(
                 summary,
                 green,
+                task,
                 min_e2e_gain=float(st.budget.get("min_e2e_gain", 0.05)),
             )
             if policy["action"] == "merge" and not bool(st.budget.get("auto_merge", True)):

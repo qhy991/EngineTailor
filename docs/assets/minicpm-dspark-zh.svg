@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1460" viewBox="0 0 1600 1460" role="img">
+<title>MiniCPM5 M4 DSpark experiment</title>
+<rect x="0" y="0" width="1600" height="1460" rx="0" fill="#f5f7fb"/>
+<text x="40" y="68" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="38" fill="#26364b">MiniCPM5 / Apple M4：真实的 DSpark 优化实验</text>
+<text x="40" y="109" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="24" fill="#26364b">2026 年 10 月 6—7 日 · BF16 · 16 道真实问题 · 每次新建缓存 · 上海时间</text>
+<rect x="40" y="135" width="495" height="106" rx="10" fill="#ffffff"/>
+<text x="58" y="180" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="29" fill="#26364b">12 项归档任务</text>
+<text x="58" y="216" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="20" fill="#26364b">7 个性能方向；1 项源码收益接纳</text>
+<rect x="550" y="135" width="495" height="106" rx="10" fill="#ffffff"/>
+<text x="568" y="180" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="29" fill="#26364b">67.85%</text>
+<text x="568" y="216" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="20" fill="#26364b">开启模式源码优化的独立收益中位数</text>
+<rect x="1060" y="135" width="495" height="106" rx="10" fill="#ffffff"/>
+<text x="1078" y="180" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="29" fill="#26364b">交付通过，搜索未完成</text>
+<text x="1078" y="216" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="20" fill="#26364b">18 个方法仍未解决；默认关闭</text>
+<text x="40" y="283" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="23" fill="#26364b">任务派发顺序与真实处置；各行比较范围不同，收益不能累加</text>
+<rect x="40" y="303" width="1520" height="42" rx="6" fill="#24344a"/>
+<text x="55" y="331" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="21" fill="#ffffff">派发时间</text>
+<text x="215" y="331" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="21" fill="#ffffff">方向</text>
+<text x="635" y="331" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="21" fill="#ffffff">证据与结果</text>
+<rect x="40" y="352" width="1520" height="60" rx="6" fill="#edf2fa"/>
+<text x="55" y="387" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="19" fill="#26364b">10-06 13:33</text>
+<text x="215" y="389" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="22" fill="#26364b">01  基线与官方草稿准备</text>
+<text x="635" y="379" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="21" fill="#26364b">冻结完整回答与独立参考；无源码收益</text>
+<text x="635" y="402" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="18" fill="#556478">未获得源码性能收益接纳</text>
+<rect x="40" y="418" width="1520" height="60" rx="6" fill="#fff0ec"/>
+<text x="55" y="453" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="19" fill="#26364b">10-06 14:22</text>
+<text x="215" y="455" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="22" fill="#26364b">02  首次原生实现</text>
+<text x="635" y="445" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="21" fill="#26364b">中文一致率 167/171，低于 98%</text>
+<text x="635" y="468" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="18" fill="#556478">未获得源码性能收益接纳</text>
+<rect x="40" y="484" width="1520" height="60" rx="6" fill="#e8f5ed"/>
+<text x="55" y="519" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="19" fill="#26364b">10-06 15:46</text>
+<text x="215" y="521" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="22" fill="#26364b">03  八行验证正确性修复</text>
+<text x="635" y="511" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="21" fill="#26364b">中文 168/171；功能接纳，默认关闭</text>
+<text x="635" y="534" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="18" fill="#556478">未获得源码性能收益接纳</text>
+<rect x="40" y="550" width="1520" height="60" rx="6" fill="#edf2fa"/>
+<text x="55" y="585" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="19" fill="#26364b">10-06 18:04</text>
+<text x="215" y="587" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="22" fill="#26364b">04  实际验证路径剖析</text>
+<text x="635" y="577" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="21" fill="#26364b">开启耗时为关闭的 2.23 倍；验证占墙钟 82.24%</text>
+<text x="635" y="600" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="18" fill="#556478">未获得源码性能收益接纳</text>
+<rect x="40" y="616" width="1520" height="60" rx="6" fill="#fff0ec"/>
+<text x="55" y="651" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="19" fill="#26364b">10-06 21:04</text>
+<text x="215" y="653" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="22" fill="#26364b">05  残差与归一化行批处理</text>
+<text x="635" y="643" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="21" fill="#26364b">一对慢 0.96%；独立复测也未过</text>
+<text x="635" y="666" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="18" fill="#556478">开启模式源码配对：3715.5 → 3662.1 毫秒</text>
+<rect x="40" y="682" width="1520" height="60" rx="6" fill="#dcf3e5"/>
+<text x="55" y="717" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="19" fill="#26364b">10-06 23:38</text>
+<text x="215" y="719" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="22" fill="#26364b">06  批量单行投影</text>
+<text x="635" y="709" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="21" fill="#26364b">五对均改善；独立收益中位数 67.85%</text>
+<text x="635" y="732" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="18" fill="#556478">开启模式源码配对：3599.8 → 1142.6 毫秒</text>
+<rect x="40" y="748" width="1520" height="60" rx="6" fill="#fff0ec"/>
+<text x="55" y="783" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="19" fill="#26364b">10-07 01:31</text>
+<text x="215" y="785" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="22" fill="#26364b">07  完整官方草稿图编译</text>
+<text x="635" y="775" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="21" fill="#26364b">两对变慢，未满足所有配对均改善</text>
+<text x="635" y="798" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="18" fill="#556478">开启模式源码配对：1102.5 → 1106.0 毫秒</text>
+<rect x="40" y="814" width="1520" height="60" rx="6" fill="#fff0ec"/>
+<text x="55" y="849" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="19" fill="#26364b">10-07 02:47</text>
+<text x="215" y="851" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="22" fill="#26364b">08  带隐藏状态的预填充编译</text>
+<text x="635" y="841" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="21" fill="#26364b">一对慢 1.95%，未满足稳定性规则</text>
+<text x="635" y="864" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="18" fill="#556478">开启模式源码配对：1098.3 → 1092.1 毫秒</text>
+<rect x="40" y="880" width="1520" height="60" rx="6" fill="#fff0ec"/>
+<text x="55" y="915" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="19" fill="#26364b">10-07 04:01</text>
+<text x="215" y="917" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="22" fill="#26364b">09  原生注意力执行形状</text>
+<text x="635" y="907" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="21" fill="#26364b">总体更快，但一道中文题慢 15.81%</text>
+<text x="635" y="930" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="18" fill="#556478">开启模式源码配对：1097.7 → 1056.0 毫秒</text>
+<rect x="40" y="946" width="1520" height="60" rx="6" fill="#fff0ec"/>
+<text x="55" y="981" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="19" fill="#26364b">10-07 05:19</text>
+<text x="215" y="983" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="22" fill="#26364b">10  草稿依赖链局部编译</text>
+<text x="635" y="973" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="21" fill="#26364b">三对变慢；一道题慢 7.16%</text>
+<text x="635" y="996" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="18" fill="#556478">开启模式源码配对：1085.3 → 1093.1 毫秒</text>
+<rect x="40" y="1012" width="1520" height="60" rx="6" fill="#fff6dd"/>
+<text x="55" y="1047" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="19" fill="#26364b">10-07 06:32</text>
+<text x="215" y="1049" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="22" fill="#26364b">11  归一化输出填充布局</text>
+<text x="635" y="1039" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="21" fill="#26364b">筛选中位数慢 0.14%；未写运行时源码</text>
+<text x="635" y="1062" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="18" fill="#556478">未获得源码性能收益接纳</text>
+<rect x="40" y="1078" width="1520" height="60" rx="6" fill="#edf2fa"/>
+<text x="55" y="1113" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="19" fill="#26364b">10-07 06:49</text>
+<text x="215" y="1115" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="22" fill="#26364b">12  精确版本最终资格验证</text>
+<text x="635" y="1105" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="21" fill="#26364b">32 个完整回答、640 个输出及独立验证通过</text>
+<text x="635" y="1128" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="18" fill="#556478">未获得源码性能收益接纳</text>
+<text x="40" y="1188" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="28" fill="#26364b">最终交付版本：另一次完整硬件测量</text>
+<rect x="40" y="1208" width="1520" height="130" rx="10" fill="#ffffff"/>
+<text x="60" y="1252" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="27" fill="#26364b">正常结束：关闭 1569.50 → 开启 1146.27 毫秒</text>
+<text x="60" y="1294" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="23" fill="#26364b">完整耗时降 26.97%；部分检索题变慢，默认开启协议未接纳</text>
+<text x="40" y="1391" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="21" fill="#26364b">类别等权几何平均含预填充；粉色为拒绝，黄色为筛选停止；功能与诊断不算性能收益。</text>
+<text x="40" y="1431" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="21" fill="#26364b">证据：12 项归档报告、两轮固定配对、精确提交硬件收据；无框架重测或极限性能声明。</text>
+</svg>

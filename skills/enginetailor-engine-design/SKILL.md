@@ -14,7 +14,7 @@ Make one target's execution path easier to understand and measurably better.
 The target is its exact model revision, hardware, precision and workload.
 Read `docs/PHILOSOPHY.md`, `docs/ARCHITECTURE.md` and the applicable `AGENTS.md`
 from the repository root. Use `docs/AGENT-OPTIMIZATION.md` for the campaign's
-planning and review conventions. This skill does not authorize a campaign,
+planning and feedback interfaces. This skill does not authorize a campaign,
 extend a budget or change an acceptance contract.
 
 ## Trace the actual target
@@ -152,8 +152,8 @@ checkout, map profiling to existing authorized APIs, preserve live tensor layout
 and predeclare native controls, confirmation and resume/accounting rules. These
 records are reviewed instructions, not new compiler fields or device permissions.
 
-Consult applicable recipes and their reopen conditions. In the manager's
-prospective plan, record the hypothesis before the worker starts: exact base,
+Consult applicable recipes and their reopen conditions. Through the manager's
+planning interface, record the hypothesis before the worker starts: exact base,
 direction, measured boundary, state protocol, expected gain range, evidence,
 falsifier, alternatives and implementation/verification cost. Numerical forecasts
 are estimates; cite their basis and preserve uncertainty.

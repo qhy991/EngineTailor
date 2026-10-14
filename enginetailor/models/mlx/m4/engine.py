@@ -6,12 +6,14 @@ The two selections are the accepted engine and its required public reference.
 """
 from __future__ import annotations
 
+import os
 import time
 from collections import Counter
 from typing import Any, Callable
 
 from ..contracts import DEFAULT_MODEL, DEFAULT_REVISION, Snapshot
 from .runtime import MlxSession
+from .prefill_schedule import LazyPrefillSession
 from . import kernels
 
 DEFAULT_MLX_VARIANT = "fusion"
@@ -53,6 +55,10 @@ class MlxRunner:
         self.mx = mx
         self.snapshot = snapshot
         self.variant = variant
+        self._lazy_prefill = (
+            variant == "fusion"
+            and os.environ.get("ENGINETAILOR_MLX_LAZY_PREFILL", "1") != "0"
+        )
         self._instance_class_restores: list[tuple[Any, type]] = []
         self._external_candidate_cleanup: Callable[[], Any] | None = None
         self._make_prompt_cache = make_prompt_cache
@@ -195,6 +201,8 @@ class MlxRunner:
             cleanup()
 
     def new_session(self) -> "MlxSession":
+        if getattr(self, "_lazy_prefill", False):
+            return LazyPrefillSession(self)
         return MlxSession(self)
 
     def memory_stats(self) -> dict[str, int | None]:

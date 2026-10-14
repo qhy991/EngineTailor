@@ -1,0 +1,128 @@
+{
+  "candidates": [
+    {
+      "evidence_urls": [
+        "https://huggingface.co/openbmb/MiniCPM5-2B-DSpark/blob/114a20fdbf53220712c7fbdd7dccddbf1dedebb4/config.json",
+        "https://huggingface.co/openbmb/MiniCPM5-2B-DSpark/blob/114a20fdbf53220712c7fbdd7dccddbf1dedebb4/README.md"
+      ],
+      "fit_status": "compatible",
+      "id": "official-minicpm5-dspark",
+      "license_spdx": "Apache-2.0",
+      "mechanisms": [
+        "Five-layer BF16 block7 hidden-state-conditioned Markov drafter"
+      ],
+      "name": "Official MiniCPM5 DSpark",
+      "repository": "https://huggingface.co/openbmb/MiniCPM5-2B-DSpark",
+      "revision": "114a20fdbf53220712c7fbdd7dccddbf1dedebb4",
+      "risks": [
+        "Full weights digest verification and real boundary gate required"
+      ],
+      "role": "model_implementation",
+      "support_claims": [
+        "62 BF16 tensors and323776001 parameters verified from safetensors header"
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/ARahim3/mlx-dspark/blob/d6042f38f0aa7dd3e03a2a406111d725056d45a3/src/mlx_dspark/model.py",
+        "https://github.com/ARahim3/mlx-dspark/blob/d6042f38f0aa7dd3e03a2a406111d725056d45a3/src/mlx_dspark/generate.py",
+        "https://github.com/ARahim3/mlx-dspark/blob/d6042f38f0aa7dd3e03a2a406111d725056d45a3/pyproject.toml"
+      ],
+      "fit_status": "plausible",
+      "id": "mlx-dspark-native",
+      "license_spdx": "MIT",
+      "mechanisms": [
+        "Native block draft, target verify, accepted-prefix rollback"
+      ],
+      "name": "Native MLX DSpark",
+      "repository": "https://github.com/ARahim3/mlx-dspark",
+      "revision": "d6042f38f0aa7dd3e03a2a406111d725056d45a3",
+      "risks": [
+        "Package requires MLX0.32; default4bit/lookup/cap2 unsuitable; output tail and EOS cache risks"
+      ],
+      "role": "runtime_extension",
+      "support_claims": [
+        "Registry pairs MiniCPM5 target with official drafter; exact-name BF16 loading exists"
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/ggml-org/llama.cpp/blob/5e03bdd8700948b9c41c54dd1b00f28a2aebc03f/common/speculative.cpp",
+        "https://github.com/ggml-org/llama.cpp/blob/5e03bdd8700948b9c41c54dd1b00f28a2aebc03f/conversion/qwen.py"
+      ],
+      "fit_status": "plausible",
+      "id": "llama-cpp-dspark",
+      "license_spdx": "MIT",
+      "mechanisms": [
+        "DSpark anchor sampling and target layer-index conversion"
+      ],
+      "name": "Official llama.cpp DSpark reference",
+      "repository": "https://github.com/ggml-org/llama.cpp",
+      "revision": "5e03bdd8700948b9c41c54dd1b00f28a2aebc03f",
+      "risks": [
+        "External server or GGUF runtime cannot substitute native EngineTailor support"
+      ],
+      "role": "runtime",
+      "support_claims": [
+        "Source implements draft-dspark and post-layer to layer-input remapping"
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/deepseek-ai/DeepSpec/blob/005e03b81cec38b7da6399833d609ee89a2587f2/deepspec/modeling/dspark/common.py"
+      ],
+      "fit_status": "plausible",
+      "id": "deepspec-reference",
+      "license_spdx": "MIT",
+      "mechanisms": [
+        "DSpark context extraction and bidirectional block mask"
+      ],
+      "name": "Official DeepSpec algorithm reference",
+      "repository": "https://github.com/deepseek-ai/DeepSpec",
+      "revision": "005e03b81cec38b7da6399833d609ee89a2587f2",
+      "risks": [
+        "Algorithm reference only; not native M4 runtime"
+      ],
+      "role": "model_implementation",
+      "support_claims": [
+        "HF hidden_states[layer_id+1] confirms post-layer target taps"
+      ]
+    }
+  ],
+  "coverage": "partial",
+  "expires_at": "2026-10-13T05:30:00Z",
+  "generated_at": "2026-10-06T05:30:00Z",
+  "kind": "enginetailor.ecosystem-snapshot",
+  "queries": [
+    "Pinned source inspection of exact official BF16 tensor mapping, five post-layer taps, block7, Markov head and accepted-prefix rollback",
+    "Protocol-focused source inspection before new stock profile: output-tail and EOS cache positions, lookup/parking defaults; historical qualified decode cost motivates investigation"
+  ],
+  "schema_version": 2,
+  "target": {
+    "accelerator": "Apple M4",
+    "accelerator_count": 1,
+    "architecture_features": [
+      "dense",
+      "gqa",
+      "rope",
+      "gated-mlp"
+    ],
+    "hardware_features": [
+      "unified-memory=16GiB",
+      "applegpu_g16g"
+    ],
+    "model": "openbmb/MiniCPM5-2B",
+    "model_revision": "f97400052a43d642bbc6e9975e2397e3ae6a6b52",
+    "precision": "bf16",
+    "runtime": "mlx",
+    "runtime_revision": "ed1fca4cef15a824c5f1702c80f70b4cffc8e4dd",
+    "software_stack": [
+      "mlx=0.31.2",
+      "mlx-lm=0.31.3",
+      "torch=2.12.1",
+      "transformers=5.4.0",
+      "macOS=27.0"
+    ],
+    "workload": "agent-v1-b1-ctx4096-o256"
+  }
+}

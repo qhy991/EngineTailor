@@ -254,6 +254,12 @@ class CampaignState:
     target_branch: str = ""
     cleanup_policy: str = "manual"
     promotion: dict[str, Any] = field(default_factory=dict)
+    # Append-only owner-authorized stages; the original clock/pins/counters stay
+    # in the before-state artifact. Only the supported continuation CLI adds one.
+    continuations: list[dict[str, Any]] = field(default_factory=list)
+    # A committed owner clock may only shorten the initial existing-target
+    # window. Keep init time and every historical task/counter unchanged.
+    original_window: dict[str, Any] = field(default_factory=dict)
     memory_inventory: dict[str, Any] = field(default_factory=dict)
     memory_snapshot_sha256: str = ""
     frontier_closure: dict[str, Any] = field(default_factory=dict)
@@ -296,6 +302,8 @@ class CampaignState:
             "target_branch": self.target_branch,
             "cleanup_policy": self.cleanup_policy,
             "promotion": self.promotion,
+            "continuations": self.continuations,
+            "original_window": self.original_window,
             "memory_inventory": self.memory_inventory,
             "memory_snapshot_sha256": self.memory_snapshot_sha256,
             "frontier_closure": self.frontier_closure,
@@ -338,6 +346,12 @@ class CampaignState:
         st.target_branch = d.get("target_branch", "")
         st.cleanup_policy = d.get("cleanup_policy", "manual")
         st.promotion = d.get("promotion", {})
+        st.continuations = d.get("continuations", [])
+        st.original_window = d.get("original_window", {})
+        if not isinstance(st.original_window, dict):
+            raise ValueError("original_window must be an object")
+        if not isinstance(st.continuations, list):
+            raise ValueError("continuations must be a list")
         if not isinstance(st.promotion, dict):
             raise ValueError("promotion campaign state must be an object")
         try:
@@ -366,9 +380,38 @@ class CampaignState:
             "consecutive_stops": 0,
             **d.get("counters", {}),
         }
+        if st.original_window:
+            st.wall_window()
         return st
 
     # ---- optimization-floor helpers -----------------------------------
+    def wall_window(self) -> tuple[_dt.datetime, _dt.datetime]:
+        """Active authorized window, without rewriting the original clock."""
+        parse = lambda value: _dt.datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=_dt.timezone.utc)
+        if self.continuations:
+            epoch = self.continuations[-1]
+            start, end = parse(epoch["start_utc"]), parse(epoch["deadline_utc"])
+            if end <= start:
+                raise ValueError("continuation deadline must follow its start")
+            return start, end
+        start = parse(self.created_utc)
+        end = start + _dt.timedelta(hours=float(self.budget.get("max_wall_hours", 48)))
+        if self.original_window:
+            window = self.original_window
+            owner_start, owner_end = parse(window["start_utc"]), parse(window["deadline_utc"])
+            cutoff = parse(window["source_search_cutoff_utc"])
+            if (self.substrate_kind not in {"projection", "existing_target"} or window.get("stage") != "original"
+                    or owner_start > start or owner_end > end or owner_end <= owner_start
+                    or owner_end - owner_start > end - start or not owner_start < cutoff < owner_end
+                    or (owner_end - cutoff).total_seconds() < 90 * 60):
+                raise ValueError("bound original window must only shorten the initial clock and preserve reserve")
+            return owner_start, owner_end
+        return start, end
+
+    def source_search_cutoff(self) -> str | None:
+        window = self.continuations[-1] if self.continuations else self.original_window
+        return window.get("source_search_cutoff_utc") if window else None
+
     def current_phase(self) -> str:
         if not self.phases:
             return ""

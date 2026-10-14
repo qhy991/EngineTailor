@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1460" viewBox="0 0 1600 1460" role="img">
+<title>MiniCPM5 M4 DSpark experiment</title>
+<rect x="0" y="0" width="1600" height="1460" rx="0" fill="#f5f7fb"/>
+<text x="40" y="68" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="38" fill="#26364b">MiniCPM5 / Apple M4: a real DSpark optimization</text>
+<text x="40" y="109" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="24" fill="#26364b">6–7 October 2026 · BF16 · 16 real questions · fresh KV · Shanghai time</text>
+<rect x="40" y="135" width="495" height="106" rx="10" fill="#ffffff"/>
+<text x="58" y="180" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="29" fill="#26364b">12 archived tasks</text>
+<text x="58" y="216" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="20" fill="#26364b">7 performance directions; 1 gain adopted</text>
+<rect x="550" y="135" width="495" height="106" rx="10" fill="#ffffff"/>
+<text x="568" y="180" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="29" fill="#26364b">67.85%</text>
+<text x="568" y="216" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="20" fill="#26364b">Independent median source gain, ON vs ON</text>
+<rect x="1060" y="135" width="495" height="106" rx="10" fill="#ffffff"/>
+<text x="1078" y="180" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="29" fill="#26364b">Delivered; search incomplete</text>
+<text x="1078" y="216" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="20" fill="#26364b">18 methods unresolved; default OFF</text>
+<text x="40" y="283" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="23" fill="#26364b">Dispatch order and actual decisions; row scopes differ and gains cannot be added</text>
+<rect x="40" y="303" width="1520" height="42" rx="6" fill="#24344a"/>
+<text x="55" y="331" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="21" fill="#ffffff">Start</text>
+<text x="215" y="331" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="21" fill="#ffffff">Direction</text>
+<text x="635" y="331" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="21" fill="#ffffff">Evidence and result</text>
+<rect x="40" y="352" width="1520" height="60" rx="6" fill="#edf2fa"/>
+<text x="55" y="387" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="19" fill="#26364b">10-06 13:33</text>
+<text x="215" y="389" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="22" fill="#26364b">01  Baseline and official draft</text>
+<text x="635" y="379" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="21" fill="#26364b">Frozen answers and independent oracle; no source gain</text>
+<text x="635" y="402" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="18" fill="#556478">No source performance-gain admission</text>
+<rect x="40" y="418" width="1520" height="60" rx="6" fill="#fff0ec"/>
+<text x="55" y="453" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="19" fill="#26364b">10-06 14:22</text>
+<text x="215" y="455" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="22" fill="#26364b">02  First native implementation</text>
+<text x="635" y="445" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="21" fill="#26364b">Chinese agreement 167/171; below 98%</text>
+<text x="635" y="468" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="18" fill="#556478">No source performance-gain admission</text>
+<rect x="40" y="484" width="1520" height="60" rx="6" fill="#e8f5ed"/>
+<text x="55" y="519" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="19" fill="#26364b">10-06 15:46</text>
+<text x="215" y="521" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="22" fill="#26364b">03  Eight-row correctness repair</text>
+<text x="635" y="511" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="21" fill="#26364b">Chinese 168/171; capability admitted, default OFF</text>
+<text x="635" y="534" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="18" fill="#556478">No source performance-gain admission</text>
+<rect x="40" y="550" width="1520" height="60" rx="6" fill="#edf2fa"/>
+<text x="55" y="585" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="19" fill="#26364b">10-06 18:04</text>
+<text x="215" y="587" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="22" fill="#26364b">04  Verification-path profile</text>
+<text x="635" y="577" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="21" fill="#26364b">ON costs 2.23x OFF; verification wall share 82.24%</text>
+<text x="635" y="600" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="18" fill="#556478">No source performance-gain admission</text>
+<rect x="40" y="616" width="1520" height="60" rx="6" fill="#fff0ec"/>
+<text x="55" y="651" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="19" fill="#26364b">10-06 21:04</text>
+<text x="215" y="653" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="22" fill="#26364b">05  Residual / norm row batching</text>
+<text x="635" y="643" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="21" fill="#26364b">One pair 0.96% slower; independent draw also fails</text>
+<text x="635" y="666" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="18" fill="#556478">Worker source ON vs ON: 3715.5 → 3662.1 ms</text>
+<rect x="40" y="682" width="1520" height="60" rx="6" fill="#dcf3e5"/>
+<text x="55" y="717" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="19" fill="#26364b">10-06 23:38</text>
+<text x="215" y="719" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="22" fill="#26364b">06  Batched M1 projections</text>
+<text x="635" y="709" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="21" fill="#26364b">All five pairs improve; independent median gain 67.85%</text>
+<text x="635" y="732" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="18" fill="#556478">Worker source ON vs ON: 3599.8 → 1142.6 ms</text>
+<rect x="40" y="748" width="1520" height="60" rx="6" fill="#fff0ec"/>
+<text x="55" y="783" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="19" fill="#26364b">10-07 01:31</text>
+<text x="215" y="785" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="22" fill="#26364b">07  Whole official draft graph</text>
+<text x="635" y="775" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="21" fill="#26364b">Two pairs slower; all-positive rule fails</text>
+<text x="635" y="798" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="18" fill="#556478">Worker source ON vs ON: 1102.5 → 1106.0 ms</text>
+<rect x="40" y="814" width="1520" height="60" rx="6" fill="#fff0ec"/>
+<text x="55" y="849" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="19" fill="#26364b">10-07 02:47</text>
+<text x="215" y="851" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="22" fill="#26364b">08  Tapped prefill compilation</text>
+<text x="635" y="841" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="21" fill="#26364b">One pair 1.95% slower; stability rule fails</text>
+<text x="635" y="864" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="18" fill="#556478">Worker source ON vs ON: 1098.3 → 1092.1 ms</text>
+<rect x="40" y="880" width="1520" height="60" rx="6" fill="#fff0ec"/>
+<text x="55" y="915" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="19" fill="#26364b">10-07 04:01</text>
+<text x="215" y="917" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="22" fill="#26364b">09  Native attention geometry</text>
+<text x="635" y="907" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="21" fill="#26364b">Aggregate faster; one Chinese case 15.81% slower</text>
+<text x="635" y="930" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="18" fill="#556478">Worker source ON vs ON: 1097.7 → 1056.0 ms</text>
+<rect x="40" y="946" width="1520" height="60" rx="6" fill="#fff0ec"/>
+<text x="55" y="981" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="19" fill="#26364b">10-07 05:19</text>
+<text x="215" y="983" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="22" fill="#26364b">10  Markov subgraph compilation</text>
+<text x="635" y="973" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="21" fill="#26364b">Three pairs slower; one case 7.16% slower</text>
+<text x="635" y="996" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="18" fill="#556478">Worker source ON vs ON: 1085.3 → 1093.1 ms</text>
+<rect x="40" y="1012" width="1520" height="60" rx="6" fill="#fff6dd"/>
+<text x="55" y="1047" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="19" fill="#26364b">10-07 06:32</text>
+<text x="215" y="1049" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="22" fill="#26364b">11  Norm output padding layout</text>
+<text x="635" y="1039" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="21" fill="#26364b">Screen median 0.14% slower; no runtime edit</text>
+<text x="635" y="1062" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="18" fill="#556478">No source performance-gain admission</text>
+<rect x="40" y="1078" width="1520" height="60" rx="6" fill="#edf2fa"/>
+<text x="55" y="1113" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="19" fill="#26364b">10-07 06:49</text>
+<text x="215" y="1115" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="22" fill="#26364b">12  Exact-tip final qualification</text>
+<text x="635" y="1105" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="21" fill="#26364b">32 full answers, 640 outputs and independent checks pass</text>
+<text x="635" y="1128" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="18" fill="#556478">No source performance-gain admission</text>
+<text x="40" y="1188" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="28" fill="#26364b">Delivered version: a separate complete hardware measurement</text>
+<rect x="40" y="1208" width="1520" height="130" rx="10" fill="#ffffff"/>
+<text x="60" y="1252" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="27" fill="#26364b">Normal EOS: OFF 1569.50 → ON 1146.27 ms</text>
+<text x="60" y="1294" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="23" fill="#26364b">26.97% lower aggregate cost; retrieval regressions; default-ON protocol not admitted</text>
+<text x="40" y="1391" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="21" fill="#26364b">Category-balanced geomean includes prefill. Red: reject. Amber: screen stop. Support is not a gain.</text>
+<text x="40" y="1431" font-family="Arial Unicode MS, Noto Sans CJK SC, sans-serif" font-size="21" fill="#26364b">Evidence: 12 archives, fixed paired draws and exact-commit hardware receipt; no framework or ceiling claim.</text>
+</svg>

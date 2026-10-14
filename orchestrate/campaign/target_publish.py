@@ -137,7 +137,12 @@ def _load_spec(
     _validate_delivery(spec)
     # Runtime bytes remain pinned to the promoted source. Delivery tooling has
     # its own reviewed main pin; adding a launcher never rewrites the oracle.
-    spec["delivery_source_commit"] = lifecycle.resolve_commit(repo, "main")
+    if state.promotion.get("status") == "existing_source_requalified":
+        from .existing_source import revalidate
+        proof = revalidate(state, repo=repo, spec_path=spec_path)
+        spec["delivery_source_commit"] = proof["reviewed_main_commit"]
+    else:
+        spec["delivery_source_commit"] = lifecycle.resolve_commit(repo, "main")
     target = state.target_identity
     spec.update(
         {
@@ -166,6 +171,11 @@ def _load_spec(
             "knowledge_plane_external": True,
         }
     )
+    if spec["delivery"].get("qualification_review", {}).get("schema") == "enginetailor.public_text_agent_review.v1":
+        from .target_text_qualify import require_audit
+        from .target_text_corpus import native_corpus
+        require_audit(repo, spec)
+        native_corpus(repo, spec)
     return spec, previous
 
 
@@ -173,8 +183,41 @@ def _validate_delivery(spec: dict[str, Any]) -> None:
     delivery = spec.get("delivery")
     required = {"schema_version", "python", "requirements", "tools", "commands", "resource",
                 "hardware", "checkpoint", "generation", "semantic_reference", "semantic_receipt_sha256", "validators", "example_prompt"}
-    if not isinstance(delivery, dict) or set(delivery) != required or delivery.get("schema_version") != 1:
-        raise PublishError("delivery must provide the exact documented schema-version-1 contract")
+    version = delivery.get("schema_version") if isinstance(delivery, dict) else None
+    if isinstance(delivery, dict) and "qualification_review" in delivery:
+        required.add("qualification_review")
+        review = delivery["qualification_review"]
+        if (type(version) is not int or version != 1 or not isinstance(review, dict)
+                or set(review) != {"schema", "selected_api", "suite_sha256", "inputs_sha256", "protocol_sha256"}
+                or review.get("schema") not in {"enginetailor.public_realqa_review.v1", "enginetailor.public_text_agent_review.v1"}
+                or not isinstance(review.get("selected_api"), str)
+                or review["selected_api"] not in {"Session.prefill_top1/decode_top1", "MlxRunner.stream_tokens"}
+                or any(not isinstance(review.get(key), str) or not re.fullmatch(r"[0-9a-f]{64}", review[key])
+                       for key in ("suite_sha256", "inputs_sha256", "protocol_sha256"))):
+            raise PublishError("qualification_review requires the exact single-mode public realQA review contract")
+        if review["schema"] == "enginetailor.public_text_agent_review.v1":
+            from orchestrate.target_agent_text import validate_spec
+            try:
+                validate_spec(spec)
+            except (KeyError, TypeError, ValueError) as exc:
+                raise PublishError("invalid fixed text-agent delivery contract") from exc
+    if version == 2:
+        required |= {"modes", "auxiliary_checkpoint"}
+    if not isinstance(delivery, dict) or set(delivery) != required or version not in {1, 2}:
+        raise PublishError("delivery must provide the exact documented version1 or version2 contract")
+    if version == 2:
+        modes = delivery["modes"]
+        if not isinstance(modes, dict) or set(modes) != {"default", "supported", "benchmark_scope"}:
+            raise PublishError("delivery modes require default, supported and benchmark_scope")
+        if modes["benchmark_scope"] != "joint":
+            raise PublishError("version2 requires joint comparison of every supported mode")
+        names = modes["supported"]
+        if (not isinstance(names, list) or len(names) < 2
+                or any(not isinstance(x, str) or not re.fullmatch(r"[a-z][a-z0-9-]*", x) for x in names)
+                or len(set(names)) != len(names) or modes["default"] not in names):
+            raise PublishError("delivery modes must be unique supported names including the default")
+        if not isinstance(delivery["auxiliary_checkpoint"], dict) or not delivery["auxiliary_checkpoint"]:
+            raise PublishError("delivery version2 requires a pinned auxiliary checkpoint")
     if not spec.get("selected_variant") or not spec.get("selection_argument"):
         raise PublishError("target must pin selected_variant and selection_argument")
     if not isinstance(delivery["python"], str) or not re.fullmatch(r"3\.\d+", delivery["python"]):
@@ -271,6 +314,9 @@ def _update_index(
 def _generated_docs(state: Any, spec: dict[str, Any]) -> dict[str, bytes]:
     target = state.target_identity
     qualification = spec["qualification"]
+    selection_note = spec.get("selection_note", "")
+    if not isinstance(selection_note, str):
+        raise PublishError("selection_note must be literal text")
     preparation = ""
     if "prepare" in spec["delivery"]["commands"]:
         preparation = """Run `.venv/bin/python run.py prepare` before device work. It builds the
@@ -285,6 +331,19 @@ required accelerator rather than claim performance from a fallback.
 unchanged helper and consumer ASTs checked against the runtime source.
 `target-spec.json` records the exact relocation; the manifest binds every blob.
 """
+    guide_note = "".join(
+        f"Before validation, follow [DELIVERY.md]({path}) for target setup and required external data.\n\n"
+        for path in spec["overlay_files"] if path.rsplit("/", 1)[-1] == "DELIVERY.md"
+    )
+    mode_note = ""
+    if spec["delivery"]["schema_version"] == 2:
+        modes = spec["delivery"]["modes"]
+        mode_note = (f"Public default mode: **{modes['default']}**. Supported modes: "
+                     + ", ".join(f"`{mode}`" for mode in modes["supported"])
+                     + ". Select with `--mode`; supply the pinned auxiliary weights with "
+                     "`--auxiliary-snapshot /path/to/weights` (`--draft-snapshot` is an alias). "
+                     "The target adapter rejects unsupported modes and checkpoint contents. "
+                     "Hardware qualification covers every advertised mode.\n\n")
     readme = f"""# {state.target_branch}
 
 Strict target-source tree for one inference target.
@@ -317,6 +376,9 @@ the entry supplies it automatically and accepts no variant override.
 
 ## Use
 
+{selection_note}
+
+{guide_note}\
 ```bash
 .venv/bin/python run.py check
 .venv/bin/python run.py infer --prompt {shlex.quote(spec['delivery']['example_prompt'])}
@@ -326,7 +388,7 @@ the entry supplies it automatically and accepts no variant override.
 .venv/bin/python run.py status
 ```
 
-{preparation}`--snapshot /path/to/weights` can replace the environment variable. Inference
+{preparation}{mode_note}`--snapshot /path/to/weights` can replace the environment variable. Inference
 also accepts `--questions suite.json --output /path/outside/source/answers.json`.
 Outputs are complete answers under the fixed generation policy; benchmark
 numbers describe the declared workload and do not qualify arbitrary prompts.
@@ -356,6 +418,26 @@ A changed runtime, launcher, dependency lock or target spec requires publication
 and qualification of a new target commit. Start new optimization campaigns from
 the reviewed substrate or trusted main lifecycle; do not develop on this branch.
 """
+    if spec["delivery"].get("qualification_review", {}).get("schema") == "enginetailor.public_text_agent_review.v1":
+        setup = """This fixed experiment consumes all212 materialized requests, preserving each
+request's output allowance. Export the manifest-bound input bundle and select a
+new external evidence directory. Gate, control and benchmark share this directory;
+control validates the trajectory produced by gate without another model run.
+
+```bash
+export ENGINETAILOR_TARGET_EVIDENCE_DIR=/absolute/path/to/new-text-evidence/benchmark
+mkdir -p "$ENGINETAILOR_TARGET_EVIDENCE_DIR"
+.venv/bin/python -c 'import json, os; from pathlib import Path; p = Path(os.environ["ENGINETAILOR_TARGET_EVIDENCE_DIR"]).parent / "questions.json"; p.write_text(json.dumps(json.loads(Path("target-spec.json").read_text())["text_agent_inputs"], ensure_ascii=False), encoding="utf-8")'
+```
+
+"""
+        readme = readme.replace("```bash\n.venv/bin/python run.py check\n",
+                                setup + "```bash\n.venv/bin/python run.py check\n", 1)
+        example = ".venv/bin/python run.py infer --prompt " + shlex.quote(spec["delivery"]["example_prompt"])
+        readme = readme.replace(example,
+            '.venv/bin/python run.py infer --questions "$ENGINETAILOR_TARGET_EVIDENCE_DIR/../questions.json" --output "$ENGINETAILOR_TARGET_EVIDENCE_DIR/../answers.json"', 1)
+        readme = readme.replace('Inference\nalso accepts `--questions suite.json --output /path/outside/source/answers.json`.',
+            'Inference requires the exact exported input bundle and an external output file; single-prompt inference is outside this fixed delivery interface.')
     target_md = f"""# Canonical strict target: {state.target_branch}
 
 - Model: {target['model']}
@@ -364,6 +446,8 @@ the reviewed substrate or trusted main lifecycle; do not develop on this branch.
 - Qualification: {qualification}
 - Source commit: `{spec['source_commit']}`
 - Previous projection: `{spec.get('previous_projection_commit') or 'none'}`
+
+{selection_note}
 
 This is an orphan-root strict target-source snapshot. Its reachable Git history
 excludes the global control, evidence, and knowledge planes. Exact provenance
@@ -625,9 +709,18 @@ def publish(
         if state.lifecycle_policy_version < 1:
             raise PublishError("legacy campaigns do not have a strict target lifecycle")
         promotion = state.promotion
-        if promotion.get("status") != "promoted":
+        if promotion.get("status") == "existing_source_requalified" or "reuse_proof" in promotion:
+            from .existing_source import revalidate
+            proof = revalidate(state, repo=repo, spec_path=spec_path)
+            import datetime
+            if datetime.datetime.now(datetime.timezone.utc) >= state.wall_window()[1]:
+                raise PublishError("unchanged-source publication cannot extend the owner hard deadline")
+            source = proof["source_commit"]
+            spec_path = proof["spec_path"]
+        elif promotion.get("status") != "promoted":
             raise PublishError("campaign source must be promoted before target publication")
-        source = str(promotion.get("main_commit", ""))
+        else:
+            source = str(promotion.get("main_commit", ""))
         if lifecycle.resolve_commit(repo, source) != source:
             raise PublishError("promotion main commit is unavailable")
         ancestor = _git(repo, "merge-base", "--is-ancestor", source, "main")

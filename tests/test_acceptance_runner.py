@@ -3,7 +3,10 @@ from __future__ import annotations
 import json
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
+
+import pytest
 
 from orchestrate import acceptance_runner
 from orchestrate.gate_registry import capability
@@ -222,3 +225,69 @@ class AcceptanceRunnerTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_registered_trusted_gate_uses_control_bytes_and_exact_runtime_checkout(tmp_path, monkeypatch):
+    from dataclasses import replace
+    from orchestrate import acceptance_runner as runner, gate_registry
+    # This is a shared path-resolution test: use the worked family retained in
+    # generated base. Concrete MiniCPM authority tests remain on main.
+    module = "enginetailor.models.llama.gate"
+    monkeypatch.setitem(gate_registry.GATES, module,
+                        replace(gate_registry.GATES[module], trusted_entry=True))
+    worker_shadow = tmp_path / "enginetailor/models/llama/gate.py"
+    worker_shadow.parent.mkdir(parents=True)
+    worker_shadow.write_text("raise AssertionError('worker judge must not execute')\n")
+    monkeypatch.setattr(runner, "resolve", lambda _: {
+        "argv": ["python", "-m", module, "--candidate-variant=candidate"],
+        "gate_module": module, "environment": {}})
+    argv, environment, _ = runner.command(tmp_path, python_executable="/trusted/python")
+    trusted = Path(runner.__file__).resolve().parents[1] / "enginetailor/models/llama/gate.py"
+    assert argv == ["/trusted/python", str(trusted), "--runtime-worktree", str(tmp_path.resolve()),
+                    "--candidate-variant=candidate"]
+    assert environment == {"PYTHONSAFEPATH": "1"}
+    control, _, _ = runner.command(tmp_path, negative_control=True,
+                                   python_executable="/trusted/python")
+    assert control == [*argv, "--negative-control"]
+
+
+def test_unregistered_trusted_entry_is_never_selected_by_task_environment(tmp_path, monkeypatch):
+    from orchestrate import acceptance_runner as runner
+    module = "enginetailor.models.minicpm.gate"
+    monkeypatch.setattr(runner, "resolve", lambda _: {
+        "argv": ["python", "-m", module, "--candidate-variant=candidate"],
+        "gate_module": module, "environment": {"ENGINETAILOR_TRUSTED_ENTRY": "/evil"},
+        "trusted_entry": True})
+    argv, _, _ = runner.command(tmp_path, python_executable="/trusted/python")
+    assert argv == ["/trusted/python", "-m", module, "--candidate-variant=candidate"]
+
+
+@pytest.mark.parametrize("entry", ["execute", "cli"])
+@pytest.mark.parametrize("override", [None, 17.5])
+def test_ordinary_gate_timeout_default_and_override(tmp_path, monkeypatch, entry, override):
+    module = "enginetailor.models.llama.gate"
+    monkeypatch.setattr(acceptance_runner, "resolve", lambda _: {
+        "argv": ["python", "-m", module], "gate_module": module,
+        "environment": {}, "mode": "compiled"})
+    observed = []
+
+    def capture(argv, *, cwd, environment, timeout_seconds):
+        observed.append(timeout_seconds)
+        return 0, "GATE PASS\n"
+
+    monkeypatch.setattr(acceptance_runner, "_run_captured", capture)
+    if entry == "execute":
+        rc = acceptance_runner.execute(tmp_path, environ={}, timeout_seconds=override)
+    else:
+        argv = [str(tmp_path)]
+        if override is not None:
+            argv += ["--timeout-seconds", str(override)]
+        rc = acceptance_runner.main(argv)
+    assert rc == 0
+    assert observed == [3600 if override is None else override]
+
+
+@pytest.mark.parametrize("invalid", [True, False, 0, -1, 1.5, "3600", None])
+def test_registry_rejects_invalid_default_timeout(invalid):
+    with pytest.raises(ValueError, match="positive integer"):
+        replace(capability("enginetailor.models.llama.gate"), default_timeout_seconds=invalid)

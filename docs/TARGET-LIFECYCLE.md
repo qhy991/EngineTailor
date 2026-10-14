@@ -4,6 +4,12 @@ This is the canonical source-control lifecycle for building one specialized
 engine without turning the repository into a cross-product of models,
 accelerators, workloads, and abandoned experiments.
 
+After an explicit owner reopening of an unchanged qualified tip, source
+finalization retains the earlier closeout and writes a timestamped receipt.
+It checks the earlier receipt against committed unchanged main bytes and binds
+its hash in the new receipt. The same clock, qualification, archive and
+quiescence checks apply; this creates no extra research epoch or source admission.
+
 ## Branch roles
 
 ```text
@@ -62,6 +68,13 @@ existing source, archive, guard and exact-tip requirement still applies.
   it; it cannot silently expand the substrate.
 - Every worker starts from an immutable campaign commit. A moving symbolic ref
   is recorded only as provenance.
+- For a registry-owned trusted gate entry, task compilation resolves declared
+  recipe files and their index from the controller checkout, alongside that
+  trusted gate. An immutable runtime seed may predate reviewed knowledge.
+  TASK bytes, compiled executable fields and the worker's pinned intake still
+  receive their original checks; no recipe or judge is copied into the seed.
+  Missing controller recipes/index entries fail closed, and worker replacements
+  cannot supply them. Other gates retain their worker-local recipe authority.
 - WIN/ENABLE source accumulates only on the campaign lane during exploration.
   STOP/FAIL source is not merged; its measurements and lesson are still
   archived on `main`.
@@ -101,6 +114,76 @@ ignored evidence separately before removing a worktree. Do not replace retired
 branches with another public `archive/*` branch namespace.
 
 ## Start a target campaign
+
+An explicitly owner-authorized additional stage may use `campaign continue`
+with a committed schema-1 continuation spec. This preserves the original state,
+clock, counters, tasks and integration ref and appends an independently checked
+epoch. Its `qualified_continuation` seed consists of reviewed main plus exact
+inventoried runtime blobs from an independently green archived read-only tip
+qualification. It is distinct from a main-qualified `existing_target` seed.
+Old qualification cannot qualify the new commit; ordinary final qualification,
+main-drift, protected/control-delta, promotion and delivery checks still apply.
+See the [reviewed initial recovery](../campaigns/minicpm5-m4-agent-18h/continuation-24h/RECOVERY-REVIEW.md).
+
+An existing-target campaign whose owner clock precedes initialization can bind
+that earlier original window with `campaign bind-original-window --name <name>
+--spec <committed-spec> --dry-run`, then repeat without `--dry-run`. The exact
+schema-1 spec pins the campaign, initialization time, wall-hour limit, committed
+objective path/hash, start, deadline and source-search cutoff. This operation
+requires a live unpromoted campaign with every task terminal and archived. It
+cannot extend the initialization-derived deadline or duration, start later,
+reseed source, reset counters, or reopen a terminal campaign. It preserves the
+exact pre-bind state bytes/hash and records the committed authority separately.
+Candidate budgets end at the cutoff; measurement and delivery budgets end at
+the hard deadline, with at least90minutes reserved. Reload a quiescent supervisor
+after binding so subsequent dispatches use the committed clock.
+
+The 2026-10-08 Astra first-dispatch folded-workload incident has one explicit
+recovery command; ordinary `bind_task_target` continues to reject every drift:
+
+```bash
+python -m enginetailor campaign recover-initial-workload \
+  --name minicpm5-m4-astra-12h-20261008 \
+  --evidence-path campaigns/minicpm5-m4-astra-12h-20261008/preparation/WORKLOAD-BINDING-RECOVERY-REVIEW.json \
+  --sha256 <committed-review-sha256> --dry-run
+```
+
+After separate author/reviewer approval, repeat without `--dry-run`. The exact
+schema-1 review contains `kind: astra_initial_workload_recovery`, `campaign`,
+`target_identity_before` (id/model/hardware/truncated workload), `seed_commit`,
+`first_task`, `first_task_sha256`, `first_contract_sha256`, `corrected_task_path`,
+`corrected_task_sha256`, `corrected_workload`,
+`disposition: identity_repair_only_no_retrospective_acceptance`, `verdict: PASS`,
+and nonempty `reviewer`/`reason`. No other keys are accepted. These identities and
+hashes are pinned in the controller, along with the outcome-blind invalidation,
+manager addendum, independent prospective-task review, frozen experiment originals,
+objective and original owner window. This is not a general target migration.
+
+The campaign must still be in correctness baseline with only the first task,
+terminal and archived STOP/FAIL with no win, default-ON or strategic admission,
+empty source/WIP patches and exact unchanged df22 integration. Retained dispatch
+snapshots must equal their committed archive, whose original folded TASK proves
+the intended full workload despite the compiled truncation. The corrected v2
+task must remain committed at its reviewed digest and compile to that full tuple.
+The source cutoff cannot be extended. This command changes only
+`target_identity.workload`, retains canonical before/after state snapshots and
+their hashes under `workload-binding-recovery/`, and appends a compact event.
+It never modifies old TASKs/contracts/results or admits incomplete calibration;
+fresh calibration and all ordinary qualification requirements remain necessary.
+An existing receipt directory blocks replay, including after an interrupted
+write; retain that evidence for controller diagnosis rather than deleting it.
+
+DSpark support dispatch requires explicit candidate-baseline/DSpark-ON semantic
+selectors, frozen reference/baseline and an existing official draft directory
+in the caller environment before worktree or lease reservation. A supervisor
+restart cannot change an already captured task environment. For an unfinished
+task with a caller-binding mistake, `campaign bind-task-semantic-environment`
+accepts only a committed exact-task/contract/base/target/gate/prior-environment
+spec. The separately recorded overlay can set only candidate baseline,
+DSpark ON and the explicit draft directory. It preserves the original
+environment, TASK, compiled contract, source, lease, deadline and counters.
+Missing/stale authority or changed original pins fails verification closed.
+No numerical, semantic or resource requirement can be relaxed by this repair.
 
 First refresh and test the generated minimal substrate when `main` has changed:
 
@@ -168,6 +251,14 @@ worktree, not into `main`. The exact destination commit is recorded. Archive
 and `EXPERIENCE.md` provenance are still committed on `main` for every terminal
 outcome.
 
+A candidate whose nomination screen fails before source edits may hand off at
+its exact dispatch base. Its final report must explicitly declare `STOP`,
+`gate: FAIL`, and `default_on`, `win_bar_met`, and `strategic_merge` all false,
+with matching task identity. Do not manufacture a no-op commit. Dispatch
+binding, source cleanliness, independent verification and archive checks still
+run; this exception grants no gate PASS or source admission. Other candidate
+handoffs still require a commit after their dispatch base.
+
 Cleanup is normally attempted automatically after archive/integration. It can
 be retried explicitly:
 
@@ -180,7 +271,162 @@ The command refuses deletion unless `runs/<slug>/META.md` exists, the worktree
 and `task/<slug>` ref still equal the pinned candidate commit, and all residue
 is either a known handoff artifact or a discardable cache.
 
+### Retained raw diagnostics and independent verification recovery
+
+The compact Git archive keeps its existing per-file and aggregate limits.
+A controller may commit a retention spec at
+`campaigns/<name>/archive-retention/<slug>.json`, then pass its absolute path
+as `ENGINETAILOR_ARCHIVE_RETENTION_SPEC` to the supported campaign `merge` command.
+The spec pins the worktree, dispatch base, candidate commit, TASK/contract hashes,
+compact metadata hashes and each raw artifact's exact relative source path,
+external root/path, byte size, SHA-256, producer, reproduction and reason.
+Schema1 remains restricted to diagnostic NPZ tensors. Schema2 requires a `kind`
+for every artifact: `diagnostic_npz` or `metal_capture_blob`. The latter requires
+a direct16-uppercase-hex filename inside an explicitly bound diagnostic
+`*.gputrace` bundle under this task's evidence subtree. Capture sidecars, buffers,
+inputs, producer scripts, full output reviews and reproduction metadata remain
+in the bounded compact archive. An opaque native capture is retained evidence;
+it does not establish decoded production shader time or traffic.
+Schema3 adds the explicit `metal_capture_buffer` kind for a direct
+`MTLBuffer-<decimal>-<decimal>` resource-snapshot member of a `*.gputrace` bundle.
+This is a separate opt-in authority for large live-resource snapshots; schema2
+does not acquire buffer support. Each snapshot still needs its own exact
+source/external path, size, digest, producer and reproduction binding. Capture
+sidecars, input arrays, source scripts, gates, timings and answer reviews remain
+selected under the unchanged compact per-file and aggregate limits. Raw buffers
+and library blobs remain locally and externally, with the original bundle paths
+recorded for reconstruction. Their presence proves retention, not successful
+capture or production lowering, and a failed diagnostic remains labelled failed.
+Schema4 adds `metal_dispatch_observer_library` for a direct diagnostic
+`*_observer.dylib` under the exact evidence subtree. It also requires explicit
+`source_code_path`/`source_code_sha256` for retained same-stem Objective-C `.m`
+metadata, alongside build/reproduction provenance. This only retains an exact
+external binary copy; it does not add a library to Git, execute it, admit it as a
+runtime dependency or relax any gate. Older schemas do not gain this support.
+Schema5 adds three narrow kinds directly under `runs/<slug>/`:
+`diagnostic_arm_json` for `arm-NN.json` (exactly two digits),
+`diagnostic_capture_json` for `capture.json` or `capture-partial.json`, and
+`metal_dispatch_stream` for an observer-enabled arm's same-stem `arm-NN.log`.
+Each requires `source_code_path`/`source_code_sha256` for the retained Python
+producer and `summary_path`/`summary_sha256` for a retained
+`<original-filename>.summary.json` in the same directory. Both must also appear
+in `metadata_files`. Raw JSON must bind the exact candidate commit and producer
+hash, and arm identity must match its filename. The summary has exactly
+`schema_version: 1`, `source_path`, `source_sha256`, and `payload`: the raw JSON
+with only tensor array-descriptor maps removed from arm `warmup`/`samples` rows
+or capture `records[].input`/`output`. Projection recomputes and compares this
+payload, preserving every timing, answer, result and provenance field.
+Dispatch streams additionally require `arm_json_path`/`arm_json_sha256` for the
+same-stem raw arm and `observer_source_path`/`observer_source_sha256` for retained
+native `.m` producer metadata matching that arm's observer binding. Their summary
+payload contains those arm path/hash fields, exact `record_counts` by native
+`OBS_BYTES`/`OBS_GROUPS`/`OBS_THREADS` category, and all install/phase/call `markers`
+in order. Any unrecognized log line fails closed. Only an observer-enabled arm
+with native records qualifies; small observer-off marker logs remain in Git.
+The producer and summary hashes are checked again after copying. Gates, answer
+reviews, compact summaries and producer source remain subject to unchanged
+limits. Schemas1–4 do not gain diagnostic JSON or text-stream support.
+Both copies must be regular files with canonical paths; external bytes must
+remain outside every Git worktree. Only those explicit typed raw bindings are
+omitted from the Git copy. Other gates, reviews, timings and metadata retain
+normal intake and limits. Missing, changed, duplicate, escaping or symlinked
+bindings fail before projection. `EXTERNAL-RETENTION.json` records the verified
+selection; cleanup remains blocked and local originals, task ref and worktree
+remain intact. Compact archival never authorizes their removal.
+
+The supervisor now preserves complete independent stdout/stderr and before/after
+source, registered-family judge/tool and frozen-input hashes in controller-owned
+`campaigns/<name>/independent-verification/<slug>/` receipts, including refusals,
+failures and deadline-terminated partial output. A read-only task derives its
+model family from the registered gate. New receipts are rechecked at merge;
+retention recovery requires a valid independent raw-output receipt.
+
+If an escalated task's earlier verifier discarded its full output, retain the
+old record and obtain a fresh bounded receipt through:
+
+```bash
+python -m enginetailor campaign reverify --name <name> --slug <slug> \
+  --wall-minutes 30 --reason "recover independent raw gate/control evidence"
+```
+
+This command requires a running quiescent campaign and controller-confirmed
+worker shutdown. It acquires a fresh lease and uses the same trusted invocation,
+exact candidate and effective dispatch environment. Its deadline is bounded by
+the campaign hard end and at most120minutes. It preserves the immutable dispatch,
+worker budget, counters and earlier verification record; it neither respawns a
+worker nor changes source. Commit the receipt and full logs as evidence before
+retrying integration. Worker gate output cannot replace this receipt.
+
 ## Final qualification and promotion
+
+An explicit owner reopening within the original window can retain an earlier
+qualified delivery while trying new source. A later promotion still requires a
+fresh, independently green archived read-only qualification of the new exact
+tip. The ordinary main-overlap guard recognizes only this campaign's recorded
+prior hardware-qualified promotion: its source trees/modes must still match
+main, its immutable target ref and Git qualification note must match, and its
+green public receipt plus every raw artifact must remain committed unchanged
+and locally retained as regular files. Foreign source drift still refuses
+promotion. The new delta starts at the prior qualified integration commit;
+the original substrate, budgets and clocks remain pinned. Promotion retains the
+previous qualified delivery record in `previous_promotions` and marks the new
+publication pending until its own public hardware qualification succeeds.
+
+An owner-authorized continuation or bound original existing-target window may
+pin an earlier source-search cutoff and a separate hard deadline with
+at least90minutes reserved for delivery. After that
+committed cutoff, a fresh exact-tip read-only qualification is independently
+green and archived, and every task is archived with no active worker, use:
+
+```bash
+python -m enginetailor campaign finalize-source-search \
+  --name <campaign> --qualification-task <fresh-final-slug> \
+  --evidence-path <committed-manager-closeout> --dry-run
+```
+
+Review the plan, then repeat without `--dry-run`. The command verifies the
+original committed window authority, refuses before the source cutoff or
+at/after the hard deadline, and requires committed unchanged tooling/evidence.
+It records `stopped_incomplete` while preserving the source, clock, counters and
+all search dispositions. It neither closes the scientific frontier nor qualifies
+public delivery. Continue promotion, schema3 publication and exact public-entry
+hardware qualification within the original hard deadline. A diagnostic STOP
+cannot substitute for the explicit successful final source qualification.
+
+A bound original existing-target window with explicit owner authority to reserve
+**at least** the final two hours can use a separately reviewed committed
+`--reserve-spec <path>` to exhaust its research allocation earlier. This optional
+path preserves the original start, source cutoff and hard deadline. Without it,
+the command still refuses before the owner cutoff. It requires the same fresh
+exact-tip independently green archived final qualification, all tasks archived,
+no active worker, and durable receipt plus both raw streams committed unchanged
+on main. Retained source is rechecked in the clean exact integration worktree so
+safe cleanup of the measurement worker cannot erase this verification boundary.
+
+The strict schema1 spec has purpose `final_delivery_reserve`, campaign/target,
+named reviewer, exact integration commit and qualification task,
+`window_authority` containing the original spec path/hash/review commit, the
+literal normalized minimum-reserve authorization excerpt,
+`earliest_finalize_utc`, `remaining_operations_minutes`, and
+`scheduling_evidence` path/hash. Every input is a canonical regular file committed
+unchanged on main. Required positive finite allocation keys are
+`promotion_projection`, `public_inference_semantic_review`,
+`public_mode_checks_gate_control`, `joint_public_benchmark`,
+`benchmark_review_receipt`, and `recovery`. Their sum must exceed the original
+cutoff-to-end minimum and fit before the unchanged hard end when invoked.
+The scheduling JSON pins `runtime_commit`, `runtime_sha256` matching every
+verified source binding, positive recorded request/preparation minutes covered
+by the benchmark allocation, and a nonempty `artifact_sha256` map of retained
+committed cost evidence. These reviewed numbers remain estimates for scheduling,
+not future elapsed guarantees or quality/performance acceptance authority.
+
+The reserve receipt/event distinguishes its trigger from reaching the original
+owner cutoff, changes only campaign status to `stopped_incomplete`, and retains
+counters, tasks, source and all unresolved search dispositions. It cannot declare
+saturation, change worker budgets or waive any required public output/review.
+Use dry-run first, review exact bindings, then repeat without dry-run once the
+reviewed earliest time and remaining budget fit. This is not a live clock update
+or an immediate stop request.
 
 End the campaign with a read-only task built from the current campaign tip:
 
@@ -205,6 +451,31 @@ python -m enginetailor campaign promote-target \
   --name qwen3-b200-pp8k \
   --qualification-task <final-measurement-slug>
 ```
+
+If the qualified source was committed but the ordinary `base` refresh fails,
+promotion records `promoted_base_refresh_failed`. Preserve the failure and
+inspect the actual promoted paths. Classify target/evidence exclusions or review
+the generic substrate inventory on `main`, commit that review, and run
+`bash scripts/make_base.sh --check`. Then preview and finish the supported recovery:
+
+```bash
+python -m enginetailor campaign recover-promotion-base \
+  --name qwen3-b200-pp8k --evidence-path <committed-inventory-review> --dry-run
+python -m enginetailor campaign recover-promotion-base \
+  --name qwen3-b200-pp8k --evidence-path <committed-inventory-review>
+```
+
+Recovery requires the exact independently green archived qualification, a
+terminal quiescent campaign, every task archived, the original single-commit
+promotion still reachable on `main`, and unchanged qualified source (including
+adjacent target helpers). Committed review/tool bytes and a clean index are
+required. It runs the normal projection builder and checks the resulting
+receipt against the reviewed current `main`; it preserves the failed promotion
+in a new receipt and updates only base/publication readiness. It never reapplies
+source, rebinds the campaign seed, changes its clock/search outcome, or grants
+public hardware qualification. Publication and actual public qualification
+remain mandatory. `--no-refresh-base` is an owner recovery option, not a routine
+way to bypass an unreviewed inventory failure.
 
 Promotion checks that the qualification task started at the exact current
 integration tip. Qualified path authority comes only from

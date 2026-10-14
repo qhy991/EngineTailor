@@ -137,7 +137,13 @@ def validate(worktree: Path, slug: str) -> tuple[bool, str]:
     if ahead.returncode != 0:
         return False, f"cannot compare HEAD with .task-base: {ahead.stderr.strip()[:160]}"
     try:
-        if int(ahead.stdout.strip()) < 1 and change_class != "measurement":
+        if (
+            int(ahead.stdout.strip()) < 1
+            and change_class != "measurement"
+            and not handoff.unchanged_candidate_stop(
+                worktree, slug, base, candidate, change_class
+            )
+        ):
             return False, "worker branch has no commit after .task-base"
     except ValueError:
         return False, f"invalid rev-list count: {ahead.stdout.strip()!r}"

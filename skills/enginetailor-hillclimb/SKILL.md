@@ -40,12 +40,16 @@ ownership, schedule or whole-path structure, use `enginetailor-engine-design`.
 
 ## Freeze the prediction before dispatch
 
-Write a prospective Markdown plan using the conventions in
-`docs/AGENT-OPTIMIZATION.md`. Keep its version with the campaign evidence; the
-current campaign CLI does not generate or validate this record. Identify the
-proposed task slug, exact integration base and direction. Include the measurement
-boundary, state protocol, falsifier, evidence, estimated gain or explicit unknown,
-and separate worker/verification costs. Absence of an estimate is not zero headroom.
+Write the plan document described in `docs/AGENT-OPTIMIZATION.md`, then:
+
+```bash
+python -m enginetailor campaign record-experiment-plan --name <campaign> --path <plan.json>
+```
+
+The record binds the proposed task slug, exact integration base and direction
+snapshot. Include the measurement boundary, state protocol, falsifier, evidence,
+gain interval and separate worker/verification cost estimates. A diagnostic may
+have `expected_gain_percent: null`; absence of an estimate is not zero headroom.
 The plan is advice. The existing TASK contract and registered gate still govern
 dispatch and acceptance. If the base changes, do not claim the old prediction
 covered the new experiment. Preserve it and record a distinct prospective task.
@@ -61,20 +65,20 @@ kernel, a correct candidate and an accepted engine are separate outcomes.
 
 ## Read outcomes and revise the model
 
-After the terminal event, read the current trusted state:
+After the terminal event:
 
 ```bash
-python -m enginetailor campaign status --name <campaign> --manager-json
+python -m enginetailor campaign experiment-feedback --name <campaign>
+python -m enginetailor campaign record-experiment-review --name <campaign> --path <review.json>
 ```
 
 Read the cited full artifacts when compact evidence cannot explain the result.
-Write a dated Markdown review that cites the original plan and exact terminal
-artifacts. Keep the worker's metric claim, controller-recorded verification and
-integration, and manager interpretation separate. Numeric comparisons must cite
-the registered protocol's raw draws, settings and receipts; unavailable independent
-measurements remain unknown. Compact status does not extract these numbers or
-compare forecasts automatically. A manager's calculation does not become an
-independent verification result or change source admission.
+Keep `worker_metric_claim`, controller-recorded verification/merge, and
+`manager_interpretation` separate. Use independent numeric fields only from a
+supported adapter with complete evidence binding. Unsupported or incomplete
+adapters leave those fields null; read the registered protocol's artifacts for
+their actual scope. A manager's recorded number never fills that authority field
+or changes source admission.
 
 Classify the mechanism as supported, falsified, inconclusive or not tested.
 Compare any measured interpretation with the original forecast and explain the

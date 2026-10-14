@@ -101,4 +101,13 @@ therefore: t/s, same-engine Δppl, Tier-2 scores.
    calibrated.
 3. Slices EN + CODE + ZH; drop ZH if you want the absolute minimum.
 4. Tier-2 sizes 100/100(/50) — chosen for minutes-scale runtime, explicitly
-   not for fine-grained ranking.
+not for fine-grained ranking.
+
+## 7. Text-agent workload proposal (2026-10-10)
+
+The [text-agent evaluation design](AGENT-TEXT-EVALUATION.md) audits the current
+real-question suites and adds a separate development case library for documents,
+retrieval, writing, memory and tool decisions across short/long contexts. It keeps
+absolute task quality, engine fidelity and performance as separate reports.
+This is a proposal with CPU preparation tools, not a replacement for this historical
+plan, the registered gate, or any experiment's frozen original answers.

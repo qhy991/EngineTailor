@@ -1448,6 +1448,85 @@ class WorkerHandoffTests(unittest.TestCase):
         (root / ".task-base").write_text(base + "\n")
         return base, root
 
+    def _unchanged_stop(self, wt: Path, base: str) -> dict:
+        material = _task_material(wt)
+        policy = {"change_class": "candidate", "source_change_paths": ["code.py"]}
+        contract = json.dumps({"task_contract_version": 2, "policy": policy})
+        (wt / ".task-contract.json").write_text(contract)
+        Path(material["contract_snapshot"]).write_text(contract)
+        material["contract_sha256"] = hashlib.sha256(contract.encode()).hexdigest()
+        (wt / "RESULT.md").write_text(
+            "---\nslug: sample\nverdict: STOP\ngate: FAIL\ndefault_on: false\n"
+            "win_bar_met: false\nstrategic_merge: false\n---\nTASK-DONE sample\n"
+        )
+        return {"worktree": str(wt), "base_commit": base,
+                "task_material": material, **policy}
+
+    def _both_ready(self, wt: Path, task: dict) -> list[bool]:
+        return [worker_handoff.validate(wt, "sample")[0],
+                supervisor.completion_commit_ready(task, "sample")[0]]
+
+    def test_failed_nomination_hands_off_at_exact_base_and_cannot_merge(self):
+        with tempfile.TemporaryDirectory() as td:
+            base, wt = self._repo(Path(td))
+            task = self._unchanged_stop(wt, base)
+            self.assertEqual(self._both_ready(wt, task), [True, True])
+            ready, _, candidate, trust_failure = supervisor.completion_commit_ready(task, "sample")
+            self.assertTrue(ready)
+            self.assertEqual(candidate, base)
+            self.assertFalse(trust_failure)
+            summary = collect.collect(wt / "RESULT.md")
+            for verified in (False, True):
+                self.assertEqual(merge.decide(summary, verified)["action"], "archive")
+
+    def test_unchanged_candidate_rejects_success_or_missing_disposition(self):
+        with tempfile.TemporaryDirectory() as td:
+            base, wt = self._repo(Path(td))
+            task = self._unchanged_stop(wt, base)
+            report = wt / "RESULT.md"
+            original = report.read_text()
+            changes = [
+                ("verdict: STOP", "verdict: WIN"),
+                ("verdict: STOP", "verdict: ENABLE"),
+                ("verdict: STOP", "verdict: FAIL"),
+                ("gate: FAIL", "gate: PASS"),
+                ("gate: FAIL", "gate: n/a"),
+                ("default_on: false", "default_on: true"),
+                ("win_bar_met: false", "win_bar_met: true"),
+                ("strategic_merge: false", "strategic_merge: true"),
+                ("win_bar_met: false\n", ""),
+                ("strategic_merge: false\n", ""),
+                ("slug: sample", "slug: another"),
+                ("TASK-DONE sample", "TASK-DONE another"),
+                ("verdict: STOP\n", ""),
+                ("gate: FAIL\n", ""),
+            ]
+            for old, new in changes:
+                with self.subTest(change=(old, new)):
+                    report.write_text(original.replace(old, new))
+                    self.assertEqual(self._both_ready(wt, task), [False, False])
+
+    def test_unchanged_stop_still_rejects_dirty_source_and_contract_drift(self):
+        with tempfile.TemporaryDirectory() as td:
+            base, wt = self._repo(Path(td))
+            task = self._unchanged_stop(wt, base)
+            source = wt / "code.py"
+            source.write_text("value = 2\n")
+            self.assertEqual(self._both_ready(wt, task), [False, False])
+            subprocess.run(["git", "-C", str(wt), "add", "code.py"], check=True)
+            self.assertEqual(self._both_ready(wt, task), [False, False])
+            subprocess.run(["git", "-C", str(wt), "reset", "--quiet", "HEAD", "--", "code.py"], check=True)
+            subprocess.run(["git", "-C", str(wt), "restore", "code.py"], check=True)
+            extra = wt / "probe.py"
+            extra.write_text("pass\n")
+            self.assertEqual(self._both_ready(wt, task), [False, False])
+            extra.unlink()
+            self.assertEqual(self._both_ready(wt, task), [True, True])
+            (wt / "TASK.md").write_text("changed contract\n")
+            ready, _, _, trust_failure = supervisor.completion_commit_ready(task, "sample")
+            self.assertFalse(ready)
+            self.assertTrue(trust_failure)
+
     def test_recipe_outcomes_must_match_compiled_task_contract(self):
         with tempfile.TemporaryDirectory() as td:
             wt = Path(td)

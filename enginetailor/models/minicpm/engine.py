@@ -1,0 +1,175 @@
+"""MiniCPM5-2B selected MLX execution, session state and generation boundary.
+
+Bring-up reuses upstream Llama with explicit Transformers BF16 cast boundaries.
+Optimization workers own the candidate selection; the original remains public.
+"""
+from __future__ import annotations
+
+import gc
+from pathlib import Path
+
+
+def _reference_order_norm(self, x):
+    """Transformers Llama: cast normalized values before the weight multiply."""
+    import mlx.core as mx
+    f = x.astype(mx.float32)
+    variance = mx.mean(mx.square(f), axis=-1, keepdims=True)
+    normalized = f * mx.rsqrt(variance + self.eps)
+    return self.weight * normalized.astype(x.dtype)
+
+
+def _reference_order_rope(self, x, offset=0):
+    """Transformers NeoX rotation with separately rounded BF16 products/add."""
+    import mlx.core as mx
+    dims = int(self.dims)
+    positions = mx.arange(offset, offset + x.shape[-2], dtype=mx.float32)
+    inv_freq = 1.0 / (float(self.base) **
+                      (mx.arange(0, dims, 2, dtype=mx.float32) / dims))
+    frequencies = positions[:, None] * inv_freq[None, :]
+    angles = mx.concatenate((frequencies, frequencies), axis=-1)
+    cos = mx.cos(angles).astype(x.dtype)[None, None, :, :]
+    sin = mx.sin(angles).astype(x.dtype)[None, None, :, :]
+    rotated = mx.concatenate((-x[..., dims // 2:], x[..., :dims // 2]), axis=-1)
+    return x * cos + rotated * sin
+
+
+def _private_call(instance, function):
+    # Instance-owned subclasses avoid changing upstream behavior in other engines.
+    instance.__class__ = type("MiniCPM" + type(instance).__name__,
+                              (type(instance),), {"__call__": function})
+
+
+def _install_reference_boundaries(model):
+    _private_call(model.model.norm, _reference_order_norm)
+    for layer in model.layers:
+        _private_call(layer.input_layernorm, _reference_order_norm)
+        _private_call(layer.post_attention_layernorm, _reference_order_norm)
+        _private_call(layer.self_attn.rope, _reference_order_rope)
+
+
+class Session:
+    def __init__(self, engine):
+        from mlx_lm.models.cache import make_prompt_cache
+        self.engine = engine
+        self.cache = make_prompt_cache(engine.model)
+        self.offset = 0
+        self.last_hidden_taps = None
+        self.last_logits = None
+
+    def prefill_top1(self, prompt_ids):
+        if self.offset or not prompt_ids:
+            raise ValueError("prefill requires a fresh session and a nonempty prompt")
+        return self._step(prompt_ids)
+
+    def decode_top1(self, token):
+        if not self.offset:
+            raise ValueError("decode requires prefill")
+        return self._step([int(token)])
+
+    def _step(self, tokens):
+        mx = self.engine.mx
+        if self.engine.capture_hidden_taps:
+            # Prefill/decode are distinct public operations. Calling the class
+            # implementation avoids reporting their internal compute as a new
+            # public block-verification call to runtime observers.
+            rows = Session.verify_top1(self, tokens)
+            return rows[-1]
+        logits = self.engine.model(mx.array([tokens], dtype=mx.int32), cache=self.cache)
+        top = mx.argmax(logits[:, -1, :], axis=-1)
+        mx.eval(top, [item.state for item in self.cache])
+        self.offset += len(tokens)
+        return int(top.item())
+
+    def verify_top1(self, tokens):
+        """Consume every causal row; retain actual logits, taps and native KV."""
+        if not self.engine.capture_hidden_taps or not tokens:
+            raise ValueError("verification requires a tapped target and nonempty rows")
+        if self.offset + len(tokens) > 4096:
+            raise ValueError("target verification exceeds4096")
+        mx = self.engine.mx
+        inputs = mx.array([tokens], dtype=mx.int32)
+        if self.offset == 0:
+            from mlx_lm.models.base import create_attention_mask
+            model = self.engine.model
+            h = model.model.embed_tokens(inputs)
+            mask = create_attention_mask(h, self.cache[0])
+            taps = []
+            for index, (layer, cache) in enumerate(zip(model.layers, self.cache)):
+                h = layer(h, mask, cache=cache)
+                if index in (1, 10, 20, 30, 39):
+                    taps.append(h)
+            self.last_hidden_taps = mx.concatenate(taps, axis=-1)
+            # Preserve the qualified fresh-prefill final-row output head.
+            self.last_logits = model.lm_head(model.model.norm(h)[:, -1:, :])
+            self.engine.local_seams.prefill_head_hits += 1
+        else:
+            self.last_logits, self.last_hidden_taps = self.engine.local_seams.verify(inputs, self.cache)
+        top = mx.argmax(self.last_logits, axis=-1)
+        mx.eval(top, self.last_hidden_taps, self.last_logits, [c.state for c in self.cache])
+        self.offset += len(tokens)
+        return [int(t) for t in top.reshape(-1).tolist()]
+
+    def trim_to(self, offset):
+        if not 0 <= offset <= self.offset:
+            raise ValueError("invalid target rollback")
+        for cache in self.cache:
+            cache.trim(self.offset - offset)
+        self.offset = offset
+
+
+class Engine:
+    """VERDICT: candidate selects explicit-state decode with packed residual/norm.
+
+    One BF16 native output keeps both rounded residual and normalized consumers.
+    The original public selection and fresh last-row prefill head remain; source
+    admission needs the registered exact-commit quality and both timing sets.
+
+    Public explicitly selects the unchanged original, including after cleanup.
+    Fresh B1 prefill retains every decoder position and all42 native KV pairs.
+    Final quality and paired timing disposition is bound to this commit in RESULT.
+    """
+
+    def __init__(self, snapshot_path: str | Path, variant: str = "candidate", *, capture_hidden_taps=False):
+        if variant not in {"public", "candidate"}:
+            raise ValueError("expected public or candidate selection")
+        import mlx.core as mx
+        from mlx_lm.utils import load_model
+        from mlx.utils import tree_flatten
+        self.mx = mx
+        self.variant = variant
+        self.capture_hidden_taps = bool(capture_hidden_taps)
+        if self.capture_hidden_taps and variant != "candidate":
+            raise ValueError("tapped verification requires the qualified candidate selection")
+        self.model, config = load_model(Path(snapshot_path), lazy=False)
+        if (config.get("model_type"), config.get("hidden_size"),
+                config.get("num_hidden_layers"), config.get("vocab_size")) != (
+                    "llama", 2048, 42, 130560):
+            raise ValueError("expected MiniCPM5-2B geometry")
+        self.weight_dtypes = {str(v.dtype).split(".")[-1]
+                              for _, v in tree_flatten(self.model.parameters())}
+        if self.weight_dtypes != {"bfloat16"}:
+            raise ValueError(f"BF16 weights required: {self.weight_dtypes}")
+        _install_reference_boundaries(self.model)
+        mx.eval(self.model.parameters())
+        mx.synchronize()
+        self.local_seams = None
+        if variant == "candidate":
+            from .candidate import LocalSeams
+            self.local_seams = LocalSeams(self)
+        # VERDICT: public retains the original cast ordering as rollback;
+        # candidate keeps full-step decode and bounds the fresh prefill head.
+
+    def new_session(self):
+        return Session(self)
+
+    def synchronize(self):
+        self.mx.synchronize()
+
+    def close(self):
+        if self.local_seams is not None:
+            self.local_seams.close()
+            self.local_seams = None
+        self.model = None
+        gc.collect()
+        self.mx.synchronize()
+        self.mx.clear_cache()

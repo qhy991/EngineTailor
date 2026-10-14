@@ -123,7 +123,8 @@ def _validate(worktree: Path, config: dict[str, Any]) -> dict[str, Any]:
                 f"precision={precision} must leave fp8_baseline_attr blank"
             )
 
-    module_path = worktree / (module.replace(".", "/") + ".py")
+    gate_root = Path(__file__).resolve().parents[1] if registered.trusted_entry else worktree
+    module_path = gate_root / (module.replace(".", "/") + ".py")
     if not module_path.is_file():
         raise ValueError(f"gate module does not exist in worktree: {module_path}")
     smoke_module = registered.smoke_module

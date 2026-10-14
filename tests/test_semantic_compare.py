@@ -10,6 +10,12 @@ import pytest
 from orchestrate import semantic_compare as sc
 
 
+@pytest.fixture(autouse=True)
+def isolated_reference_environment(monkeypatch):
+    # CPU fixtures own their original-output corpus, even in a live manager.
+    monkeypatch.delenv("ENGINETAILOR_SEMANTIC_REFERENCE", raising=False)
+
+
 def test_cuda_adapter_requires_experiment_owned_suite(tmp_path, monkeypatch):
     for key in ("RUNTIME", "SUITE", "MODEL", "REVISION"):
         monkeypatch.setattr(sc, key, getattr(sc, key))
@@ -383,3 +389,55 @@ def test_collection_failure_cannot_be_validated(tmp_path, monkeypatch):
     assert json.loads((args.output / "receipt.json").read_text())["status"] == "failed"
     with pytest.raises(ValueError, match="completed"):
         sc.check_review(args)
+
+
+@pytest.mark.parametrize("environment_variant,explicit_variant,expected", [
+    (None, None, "public"), ("candidate", None, "candidate"),
+    ("candidate", "public", "public"),
+])
+def test_baseline_selection_is_explicit_without_changing_legacy_default(
+        tmp_path, monkeypatch, environment_variant, explicit_variant, expected):
+    if environment_variant is None:
+        monkeypatch.delenv("ENGINETAILOR_SEMANTIC_BASELINE_VARIANT", raising=False)
+    else:
+        monkeypatch.setenv("ENGINETAILOR_SEMANTIC_BASELINE_VARIANT", environment_variant)
+    captured = []
+    monkeypatch.setattr(sc, "configure_target", lambda *args: None)
+    monkeypatch.setattr(sc, "collect", lambda args: captured.append(args.baseline_variant) or 0)
+    argv = ["--output", str(tmp_path / "outputs")]
+    if explicit_variant is not None:
+        argv += ["--baseline-variant", explicit_variant]
+    assert sc.main(argv) == 0
+    assert captured == [expected]
+
+
+@pytest.mark.parametrize("variant", [None, "candidate"])
+def test_verifier_passes_dispatch_baseline_selection_to_review(tmp_path, variant):
+    import os
+    import shutil
+    import subprocess
+    import sys
+    repo = tmp_path / "repo"
+    (repo / "orchestrate").mkdir(parents=True)
+    shutil.copy(Path(__file__).resolve().parents[1] / "orchestrate/verify.sh",
+                repo / "orchestrate/verify.sh")
+    (tmp_path / "enginetailor-fixture").mkdir()
+    calls = tmp_path / "calls.jsonl"
+    executable = tmp_path / "fake-python"
+    executable.write_text("#!" + sys.executable + "\n" +
+        "import json, os, sys\n" +
+        "with open(os.environ['BASELINE_TEST_CALLS'], 'a') as stream: stream.write(json.dumps({'argv':sys.argv[1:], 'safe_path':os.environ.get('PYTHONSAFEPATH')}) + '\\n')\n" +
+        "if '-c' in sys.argv: print(os.path.join(sys.argv[-1], 'orchestrate', 'semantic_compare.py') if 'semantic_module' in sys.argv[2] else 'enginetailor.smoke')\n")
+    executable.chmod(0o755)
+    env = {k:v for k,v in os.environ.items() if not k.startswith("ENGINETAILOR_")}
+    env.update(ENGINETAILOR_PYTHON=str(executable), ENGINETAILOR_SEMANTIC_REVIEW_REQUIRED="1",
+               ENGINETAILOR_SEMANTIC_BASELINE="a" * 40, BASELINE_TEST_CALLS=str(calls))
+    if variant is not None:
+        env['ENGINETAILOR_SEMANTIC_BASELINE_VARIANT'] = variant
+    subprocess.run(["bash", str(repo / "orchestrate/verify.sh"), "fixture"],
+                   env=env, check=True, capture_output=True, text=True)
+    recorded = [json.loads(line) for line in calls.read_text().splitlines()]
+    review_call = next(row for row in recorded if '--check-review' in row['argv'])
+    assert review_call['safe_path'] == '1'
+    review = review_call['argv']
+    assert review[review.index('--baseline-variant') + 1] == (variant or 'public')

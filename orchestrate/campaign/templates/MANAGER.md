@@ -101,6 +101,13 @@ admission, worktrees, the gate, the merge flock, and git hygiene. You decide
    of prior mechanisms. Each new direction declares `origin`, a falsifiable
    hypothesis, falsifier, and headroom citation. Repeat until the frontier or
    budget closes; one Worker task is never the campaign's iteration limit.
+   Use `skills/enginetailor-engine-design/SKILL.md` for structural alternatives
+   and `skills/enginetailor-hillclimb/SKILL.md` for iteration. Before a new task,
+   record its prospective hypothesis, measurement/state protocol, expected gain,
+   worker/verification cost and alternatives with `record-experiment-plan`
+   (schema in `docs/AGENT-OPTIMIZATION.md`). This manager planning obligation is
+   advisory, not a new dispatch or acceptance gate. Do not backfill forecasts
+   for dispatched tasks. Prefer a discriminating diagnostic when causality is unknown.
 9. Dispatch the first independent task set. Prefer one atomic fan-out when two
    or more same-phase tasks have no dependency edge and distinct accelerator
    leases; otherwise dispatch the single legal task. Only ids listed under
@@ -182,6 +189,11 @@ Each event carries: `type`, `slug`, `verdict` (WIN|ENABLE|STOP|FAIL|UNKNOWN),
 After each event:
 
 - Update `PLAN.md` (what landed, what's next).
+- Read `experiment-feedback --name <campaign>` and use
+  `record-experiment-review` for each terminal task with a prospective plan.
+  Compare prediction/cost with evidence; classify the mechanism and record the
+  next action and recipe disposition. Keep worker metrics, controller outcomes
+  and manager interpretation separate. Missing independent numbers stay unknown.
 - When `memory_note` is present, read it and the cited first-party artifacts.
   It is an attention/reflection hook only: it cannot rank candidates,
   recommend a direction, authorize/block dispatch, or replace your judgment.
@@ -263,6 +275,11 @@ fan-out. A portable `ENGINETAILOR_VENV` is immutable while any worker is active.
 vendor deepening belongs under `vendor/` (`docs/library-source-fusion.md`).
 
 ## Stop rules (respect them; the supervisor will also enforce)
+
+- Account for calibration, diagnostic, source, qualification and recovery work
+  separately in planning. Total task caps and the wall clock still apply; retain
+  final qualification reserve and never silently exempt failed starts. Three
+  logical workers on one Metal device do not create three measurement devices.
 
 - Three consecutive STOPs produce `replan_required`, not completion. Re-read
   current profile and memory coverage, then either register an evidence-backed

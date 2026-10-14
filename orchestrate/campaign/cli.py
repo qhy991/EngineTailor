@@ -32,22 +32,27 @@ import math
 import os
 import shutil
 import sys
+import time
+import copy
 from pathlib import Path
 
 from . import cleanup as _cleanup
 from . import collect as _collect
+from . import continuation as _continuation
 from . import coverage as _coverage
 from . import dispatch as _dispatch
 from . import ecosystem as _ecosystem
 from . import direction_inventory as _direction_inventory
 from . import direction_outcome as _direction_outcome
 from . import events as _events
+from . import experiment_planning as _experiment_planning
 from . import gpu as _gpu
 from . import iteration as _iteration
 from . import lifecycle as _lifecycle
 from . import merge as _merge
 from . import notify as _notify
 from . import promotion as _promotion
+from . import search_finalize as _search_finalize
 from . import state as _state
 from . import supervisor as _supervisor
 from . import target_publish as _target_publish
@@ -55,7 +60,80 @@ from . import target_publish as _target_publish
 REPO = _state.REPO
 
 
+def cmd_record_experiment(args) -> int:
+    """Write advisory evidence without mutating a campaign's control state."""
+    try:
+        document = json.loads(Path(args.path).read_text())
+        with _state.campaign_lock(args.name):
+            st = _state.load(args.name)
+            writer = (_experiment_planning.record_review if args.review
+                      else _experiment_planning.record_plan)
+            record = writer(st, document, repo=REPO)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        print(f"experiment record error: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps(record, indent=2, sort_keys=True))
+    return 0
+
+
+def cmd_experiment_feedback(args) -> int:
+    try:
+        st = _state.load(args.name)
+        report = _experiment_planning.feedback(
+            st, repo=REPO, events=_events.read_all(args.name))
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        print(f"experiment feedback error: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps(report, indent=2, sort_keys=True))
+    return 0
+
+
 # ------------------------------------------------------------------- init
+def cmd_continue(args) -> int:
+    """Apply a committed owner-authorized epoch and qualified source re-seed."""
+    try:
+        record = _continuation.continue_campaign(args.name, args.spec, repo=REPO, dry_run=args.dry_run)
+    except (OSError, ValueError, RuntimeError) as exc:
+        print(f"continue error: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps(record, indent=2, sort_keys=True))
+    return 0
+
+
+def cmd_finalize_source_search(args) -> int:
+    try:
+        result = _search_finalize.finalize(args.name, args.qualification_task,
+            args.evidence_path, repo=REPO, dry_run=args.dry_run,
+            reserve_spec=getattr(args, "reserve_spec", None))
+    except (OSError, ValueError, RuntimeError) as exc:
+        print(f"finalize-source-search error: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps(result, indent=2, sort_keys=True))
+    return 0
+
+
+def cmd_bind_original_window(args) -> int:
+    try:
+        record = _continuation.bind_original_window(args.name, args.spec,
+            repo=REPO, dry_run=args.dry_run)
+    except (OSError, ValueError, RuntimeError) as exc:
+        print(f"bind-original-window error: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps(record, indent=2, sort_keys=True))
+    return 0
+
+
+def cmd_bind_task_semantic_environment(args) -> int:
+    try:
+        record = _continuation.bind_task_semantic_environment(args.name, args.slug, args.spec,
+            repo=REPO, dry_run=args.dry_run)
+    except (OSError, ValueError, KeyError, RuntimeError) as exc:
+        print(f"bind-task-semantic-environment error: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps(record, indent=2, sort_keys=True))
+    return 0
+
+
 def cmd_init(args) -> int:
     name = args.name
     if _state.exists(name) and not args.force:
@@ -379,6 +457,84 @@ def cmd_notify(args) -> int:
 
 
 # ------------------------------------------------------------------- merge
+def cmd_reverify(args) -> int:
+    """Fresh bounded independent verification without rewriting the dispatch."""
+    if not 1 <= args.wall_minutes <= 120 or not args.reason.strip():
+        print("reverify requires wall-minutes within 1..120 and a reason", file=sys.stderr)
+        return 1
+    leases = ()
+    try:
+        with _state.campaign_lock(args.name):
+            st = _state.load(args.name)
+            task = st.tasks.get(args.slug)
+            if st.status != "running":
+                raise ValueError("reverify requires an active running campaign")
+            if not isinstance(task, dict) or task.get("status") != "failed":
+                raise ValueError("reverify requires a retained failed/escalated task")
+            if st.running_tasks():
+                raise ValueError("reverify requires no active campaign task")
+            if not task.get("worker_stopped_utc"):
+                raise ValueError("reverify requires controller-confirmed worker shutdown")
+            material_ok, error = _supervisor.commit_pin.validate_task_material(task)
+            if not material_ok:
+                raise ValueError(error)
+            candidate, error = _supervisor.commit_pin.validate_candidate(task, args.slug)
+            if candidate is None:
+                raise ValueError(error)
+            clean, error = _supervisor.worktree_clean(task)
+            if not clean:
+                raise ValueError(error)
+            pinned_env, error = _supervisor.trusted_verify_env(task)
+            if pinned_env is None:
+                raise ValueError(error)
+            deadline = min(st.wall_window()[1].timestamp(), time.time() + args.wall_minutes * 60)
+            if deadline <= time.time():
+                raise ValueError("campaign hard deadline has elapsed")
+            count = int(task.get("accelerator_count", 1))
+            allowlist = pinned_env.get("ENGINETAILOR_CAMPAIGN_GPUS")
+            devices = tuple(int(x) for x in allowlist.split(",")) if allowlist else None
+            leases = _gpu.lease_many(st, count=count, gpus=devices)
+            recovery_task = copy.deepcopy(task)
+            recovery_task.update(gpu=leases[0], gpus=list(leases), verification_deadline_unix=deadline)
+            recovery = {"status": "running", "started_utc": _state.utcnow(),
+                        "candidate_commit": candidate, "deadline_unix": deadline,
+                        "leased_gpus": list(leases), "reason": args.reason}
+            task.setdefault("verification_recovery_history", []).append(recovery)
+            _state.save(st)
+            try:
+                green, log = _supervisor.run_verify(args.slug, recovery_task,
+                    evidence_root=_state.campaign_dir(args.name) / "independent-verification" / args.slug)
+            except (OSError, RuntimeError, ValueError) as exc:
+                green, log = False, f"verification infrastructure failed: {exc}"
+            old = task.get("verify")
+            if old is not None:
+                task.setdefault("verify_history", []).append(copy.deepcopy(old))
+            task["verify"] = {"green": green, "log": log, "utc": _state.utcnow(),
+                              "candidate_commit": candidate,
+                              "evidence": recovery_task.get("verify_evidence")}
+            recovery.update(status="complete", ended_utc=_state.utcnow(), green=green,
+                            evidence=recovery_task.get("verify_evidence"))
+            _state.save(st)
+            evidence = recovery_task.get("verify_evidence")
+            evidence_path = evidence.get("path") if isinstance(evidence, dict) else None
+            prefix = f"campaigns/{args.name}/independent-verification/"
+            artifacts = [evidence_path] if isinstance(evidence_path, str) and evidence_path.startswith(prefix) else []
+            event = _events.make_event(type="verify_pass" if green else "verify_fail", slug=args.slug,
+                verdict=task.get("result", {}).get("verdict", "UNKNOWN"),
+                gate="PASS" if green else "FAIL",
+                summary="bounded independent reverify: " + ("ALL GREEN" if green else log[-160:]),
+                artifacts=artifacts)
+            _events.append(args.name, event)
+    except (OSError, ValueError, RuntimeError) as exc:
+        print(f"reverify error: {exc}", file=sys.stderr)
+        return 1
+    finally:
+        if leases:
+            _gpu.release_many(leases, owner=args.name)
+    print(json.dumps(task["verify"], indent=2))
+    return 0 if green else 2
+
+
 def cmd_merge(args) -> int:
     try:
         with _state.campaign_lock(args.name):
@@ -443,6 +599,19 @@ def cmd_promote_target(args) -> int:
     return 0
 
 
+def cmd_bind_existing_source(args) -> int:
+    try:
+        from .existing_source import bind
+        out = bind(args.name, args.qualification_task, repo=REPO, spec_path=args.spec,
+                   reviewed_main_commit=args.reviewed_main_commit, evidence_path=args.evidence_path,
+                   dry_run=args.dry_run)
+    except (RuntimeError, OSError, ValueError, KeyError, ImportError) as exc:
+        print(f"existing-source binding error: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps(out, indent=2))
+    return 0
+
+
 def cmd_publish_target(args) -> int:
     try:
         out = _target_publish.publish(
@@ -458,12 +627,36 @@ def cmd_publish_target(args) -> int:
     return 0
 
 
+def cmd_recover_promotion_base(args) -> int:
+    try:
+        paths = _validated_evidence_paths(args.evidence_path)
+        out = _promotion.recover_base(args.name, paths, repo=REPO, dry_run=args.dry_run)
+    except (_promotion.PromotionError, _lifecycle.LifecycleError, OSError, ValueError) as exc:
+        print(f"promotion base recovery error: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps(out, indent=2))
+    return 0
+
+
+def cmd_recover_initial_workload(args) -> int:
+    try:
+        out = _continuation.recover_initial_workload(args.name, args.evidence_path, args.sha256,
+                                                   repo=REPO, dry_run=args.dry_run)
+    except (OSError, ValueError, KeyError, RuntimeError) as exc:
+        print(f"initial workload recovery error: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps(out, indent=2))
+    return 0
+
+
 def cmd_qualify_target(args) -> int:
     from .target_qualify import qualify
     import subprocess
     try:
         qualify(args.name, repo=REPO, snapshot=Path(args.snapshot).expanduser().resolve(),
-                timeout=args.timeout, review_path=args.semantic_review)
+                timeout=args.timeout, review_path=args.semantic_review, deadline=args.deadline,
+                auxiliary_snapshot=args.auxiliary_snapshot,
+                benchmark_review_path=args.benchmark_review, resume_receipt=args.resume_receipt)
     except (_target_publish.PublishError, OSError, ValueError, subprocess.SubprocessError) as exc:
         print(f"target qualification error: {exc}", file=sys.stderr)
         return 1
@@ -476,14 +669,16 @@ def cmd_deliver_target(args) -> int:
     import subprocess
     try:
         st = _state.load(args.name)
-        if st.promotion.get("status") == "promoted":
+        if st.promotion.get("status") in {"promoted", "existing_source_requalified"}:
             if st.promotion.get("qualification_task") != args.qualification_task:
                 raise _promotion.PromotionError("existing promotion binds a different qualification task")
         else:
             _promotion.promote(args.name, args.qualification_task, repo=REPO)
         _target_publish.publish(args.name, repo=REPO, spec_path=args.spec)
         qualify(args.name, repo=REPO, snapshot=Path(args.snapshot).expanduser().resolve(),
-                timeout=args.timeout, review_path=args.semantic_review)
+                timeout=args.timeout, review_path=args.semantic_review, deadline=args.deadline,
+                auxiliary_snapshot=args.auxiliary_snapshot,
+                benchmark_review_path=args.benchmark_review, resume_receipt=args.resume_receipt)
     except (_promotion.PromotionError, _target_publish.PublishError, OSError,
             ValueError, subprocess.SubprocessError) as exc:
         print(f"target delivery error: {exc}", file=sys.stderr)
@@ -869,14 +1064,9 @@ def cmd_owner_reopen(args) -> int:
             )
             return 1
 
-        created = _dt.datetime.strptime(
-            st.created_utc, "%Y-%m-%dT%H:%M:%SZ"
-        ).replace(tzinfo=_dt.timezone.utc)
-        elapsed_hours = (
-            _dt.datetime.now(_dt.timezone.utc) - created
-        ).total_seconds() / 3600.0
-        max_hours = float(st.budget.get("max_wall_hours", 48))
-        if elapsed_hours > max_hours:
+        created, deadline = st.wall_window()
+        max_hours = (deadline - created).total_seconds() / 3600.0
+        if _dt.datetime.now(_dt.timezone.utc) >= deadline:
             print(
                 f"cannot reopen: max_wall_hours={max_hours:g} is already exhausted",
                 file=sys.stderr,
@@ -1041,6 +1231,16 @@ def build_parser() -> argparse.ArgumentParser:
     ps.add_argument("--events", type=int, default=5)
     ps.set_defaults(func=cmd_status)
 
+    for command, review in (("record-experiment-plan", False),
+                            ("record-experiment-review", True)):
+        parser = sub.add_parser(command, help="record immutable advisory experiment evidence")
+        parser.add_argument("--name", required=True)
+        parser.add_argument("--path", required=True, help="JSON document; see docs/AGENT-OPTIMIZATION.md")
+        parser.set_defaults(func=cmd_record_experiment, review=review)
+    pef = sub.add_parser("experiment-feedback", help="read attributed experiment outcomes; never launches work")
+    pef.add_argument("--name", required=True)
+    pef.set_defaults(func=cmd_experiment_feedback)
+
     pre = sub.add_parser(
         "rebuild-events",
         help="repair derived events.jsonl from canonical events/<id>.json",
@@ -1129,6 +1329,13 @@ def build_parser() -> argparse.ArgumentParser:
     poe.add_argument("--evidence-path", required=True)
     poe.set_defaults(func=cmd_owner_escalate)
 
+    prv = sub.add_parser("reverify", help="bounded independent verification of a retained escalated task")
+    prv.add_argument("--name", required=True)
+    prv.add_argument("--slug", required=True)
+    prv.add_argument("--wall-minutes", type=int, required=True)
+    prv.add_argument("--reason", required=True)
+    prv.set_defaults(func=cmd_reverify)
+
     pm = sub.add_parser("merge", help="apply auto-merge policy for one task")
     pm.add_argument("--name", required=True)
     pm.add_argument("--slug", required=True)
@@ -1158,6 +1365,55 @@ def build_parser() -> argparse.ArgumentParser:
     )
     ppt.set_defaults(func=cmd_promote_target)
 
+    pbs = sub.add_parser("bind-existing-source",
+        help="bind fresh final qualification of an unchanged existing target without applying source")
+    pbs.add_argument("--name", required=True)
+    pbs.add_argument("--qualification-task", required=True)
+    pbs.add_argument("--spec", required=True)
+    pbs.add_argument("--reviewed-main-commit", required=True)
+    pbs.add_argument("--evidence-path", required=True)
+    pbs.add_argument("--dry-run", action="store_true")
+    pbs.set_defaults(func=cmd_bind_existing_source)
+
+    pbr = sub.add_parser("recover-promotion-base",
+        help="finish an already-promoted target's failed base refresh after committed inventory review")
+    pbr.add_argument("--name", required=True)
+    pbr.add_argument("--evidence-path", action="append", required=True)
+    pbr.add_argument("--dry-run", action="store_true")
+    pbr.set_defaults(func=cmd_recover_promotion_base)
+
+    pwr = sub.add_parser("recover-initial-workload",
+        help="repair only the reviewed Astra first-dispatch folded workload incident after terminal archive")
+    pwr.add_argument("--name", required=True)
+    pwr.add_argument("--evidence-path", required=True)
+    pwr.add_argument("--sha256", required=True)
+    pwr.add_argument("--dry-run", action="store_true")
+    pwr.set_defaults(func=cmd_recover_initial_workload)
+
+    pbw = sub.add_parser("bind-original-window",
+        help="bind a committed earlier owner clock without extending or reseeding a projection or existing-target campaign")
+    pbw.add_argument("--name", required=True)
+    pbw.add_argument("--spec", required=True)
+    pbw.add_argument("--dry-run", action="store_true")
+    pbw.set_defaults(func=cmd_bind_original_window)
+
+    pbe = sub.add_parser("bind-task-semantic-environment",
+        help="bind a committed DSpark ON semantic selector/draft-location correction; preserve original dispatch/TASK/budget")
+    pbe.add_argument("--name", required=True)
+    pbe.add_argument("--slug", required=True)
+    pbe.add_argument("--spec", required=True)
+    pbe.add_argument("--dry-run", action="store_true")
+    pbe.set_defaults(func=cmd_bind_task_semantic_environment)
+
+    pfs = sub.add_parser("finalize-source-search",
+        help="stop at a committed owner source cutoff after exact-tip qualification")
+    pfs.add_argument("--name", required=True)
+    pfs.add_argument("--qualification-task", required=True)
+    pfs.add_argument("--evidence-path", action="append", required=True)
+    pfs.add_argument("--reserve-spec", help="committed additive earlier delivery reserve; original owner clocks remain unchanged")
+    pfs.add_argument("--dry-run", action="store_true")
+    pfs.set_defaults(func=cmd_finalize_source_search)
+
     ppb = sub.add_parser(
         "publish-target",
         help="build and atomically update the strict orphan target source branch",
@@ -1177,8 +1433,12 @@ def build_parser() -> argparse.ArgumentParser:
     pqt = sub.add_parser("qualify-target", help="test the exact published target and register its hardware qualification note")
     pqt.add_argument("--name", required=True)
     pqt.add_argument("--snapshot", required=True)
+    pqt.add_argument("--auxiliary-snapshot", "--draft-snapshot", dest="auxiliary_snapshot")
+    pqt.add_argument("--benchmark-review", help="full output review bound to joint benchmark records")
+    pqt.add_argument("--resume-receipt", help="exact-target staged receipt awaiting semantic or benchmark review")
     pqt.add_argument("--timeout", type=int, default=1800, help="per-command wall timeout in seconds")
-    pqt.add_argument("--semantic-review", help="agent review bound to changed inference answer pairs")
+    pqt.add_argument("--deadline", help="absolute timestamp with timezone; bounds all commands and cleanup")
+    pqt.add_argument("--semantic-review", help="agent full-answer review; version2 requires every advertised mode")
     pqt.set_defaults(func=cmd_qualify_target)
 
     pdt = sub.add_parser("deliver-target", help="promote qualified source, publish, then qualify the public target")
@@ -1187,7 +1447,11 @@ def build_parser() -> argparse.ArgumentParser:
     pdt.add_argument("--spec", required=True)
     pdt.add_argument("--snapshot", required=True)
     pdt.add_argument("--timeout", type=int, default=1800)
+    pdt.add_argument("--deadline", help="absolute timestamp with timezone; bounds all commands and cleanup")
     pdt.add_argument("--semantic-review")
+    pdt.add_argument("--auxiliary-snapshot", "--draft-snapshot", dest="auxiliary_snapshot")
+    pdt.add_argument("--benchmark-review")
+    pdt.add_argument("--resume-receipt")
     pdt.set_defaults(func=cmd_deliver_target)
 
     prf = sub.add_parser(
@@ -1361,6 +1625,12 @@ def build_parser() -> argparse.ArgumentParser:
     por.add_argument("--stops", type=int)
     por.add_argument("--consecutive-stops", type=int, required=True)
     por.set_defaults(func=cmd_owner_reopen)
+
+    pc = sub.add_parser("continue", help="append a committed owner-authorized stage and qualified continuation seed")
+    pc.add_argument("--name", required=True)
+    pc.add_argument("--spec", required=True)
+    pc.add_argument("--dry-run", action="store_true")
+    pc.set_defaults(func=cmd_continue)
 
     return p
 

@@ -1,0 +1,161 @@
+{
+  "sha": "ed1fca4cef15a824c5f1702c80f70b4cffc8e4dd",
+  "node_id": "C_kwDOOG6IBtoAKGVkMWZjYTRjZWYxNWE4MjRjNWYxNzAyYzgwZjcwYjRjZmZjOGU0ZGQ",
+  "commit": {
+    "author": {
+      "name": "Angelos Katharopoulos",
+      "email": "a_katharopoulos@apple.com",
+      "date": "2026-04-22T07:34:09Z"
+    },
+    "committer": {
+      "name": "GitHub",
+      "email": "noreply@github.com",
+      "date": "2026-04-22T07:34:09Z"
+    },
+    "message": "Thread local generation stream (#1090)",
+    "tree": {
+      "sha": "36175a41c9d313a4c0942c12aac794681ab4781b",
+      "url": "https://api.github.com/repos/ml-explore/mlx-lm/git/trees/36175a41c9d313a4c0942c12aac794681ab4781b"
+    },
+    "url": "https://api.github.com/repos/ml-explore/mlx-lm/git/commits/ed1fca4cef15a824c5f1702c80f70b4cffc8e4dd",
+    "comment_count": 0,
+    "verification": {
+      "verified": true,
+      "reason": "valid",
+      "signature": "-----BEGIN PGP SIGNATURE-----\n\nwsFcBAABCAAQBQJp6HnxCRC1aQ7uu5UhlAAA5RUQAGx50ufiuTrhe+sIAYH0IQTP\nGH6KsSglTo8C77Xo+QbvDPXw+hg1A3NhRzgOwd7OXGWrjlepRJRZMX2ofnnHB41e\ngXLRu6yQkMduu+hNvpHnbGvwzs4LAWuZPL6CN5/rSM12ya3t2BTzP/QorXPkzDgW\n0dioRP0YUPKJ3nvsALfCR/IsbjKsc8/F5Z7T2KeQivhXcslKOjgkX9IE32DY0QuZ\nMNlOUhYft7KP+vbP1ruBZgqqcb48hdAQGfEMe+gHglbLKHtk1rpbVXyEsL6lNMya\npQuocN2ZNSMrroc/ZjB6TgF9bvJOX/B4ceFirFyS81RXBGorDImwqDErt5lO+azC\nQCzpM/QblvGegUJ1cGe1y9tn0bhrSTseCP3IWARnMx2UHA3HA1kYdG9l+7mBgfo8\ng4n9x5oL+vSxc5RKiSleCg7QO8C+yZR4q/64JXOUtXezG/3BJiInG+phCtqDkItz\nBMcD8IoBt4l9TAh8gTQflhzmGNigr+3nnm5X/UQpTS0+1jJx83ZaYgU5aMP9e56c\nFWg1FjPQYfh/4B1bG/TaV6AormQ8MNy7Awpkbfu65CY5vKhpNjLgDKMlnIU663Hv\n+TAspGy0m8gA9ESLx1oOQjH2e6bSboszokiHDHDo36iggpYLKtgBnf2BhWQkixy/\ncZCKfrvgcYAGhyzkwXiE\n=m9l2\n-----END PGP SIGNATURE-----\n",
+      "payload": "tree 36175a41c9d313a4c0942c12aac794681ab4781b\nparent 4f5cbd2a4f8bcd2c6e702e60b1090c644e45b952\nauthor Angelos Katharopoulos <a_katharopoulos@apple.com> 1776843249 -0700\ncommitter GitHub <noreply@github.com> 1776843249 -0700\n\nThread local generation stream (#1090)",
+      "verified_at": "2026-04-22T07:34:09Z"
+    }
+  },
+  "url": "https://api.github.com/repos/ml-explore/mlx-lm/commits/ed1fca4cef15a824c5f1702c80f70b4cffc8e4dd",
+  "html_url": "https://github.com/ml-explore/mlx-lm/commit/ed1fca4cef15a824c5f1702c80f70b4cffc8e4dd",
+  "comments_url": "https://api.github.com/repos/ml-explore/mlx-lm/commits/ed1fca4cef15a824c5f1702c80f70b4cffc8e4dd/comments",
+  "author": {
+    "login": "angeloskath",
+    "id": 1242043,
+    "node_id": "MDQ6VXNlcjEyNDIwNDM=",
+    "avatar_url": "https://avatars.githubusercontent.com/u/1242043?v=4",
+    "gravatar_id": "",
+    "url": "https://api.github.com/users/angeloskath",
+    "html_url": "https://github.com/angeloskath",
+    "followers_url": "https://api.github.com/users/angeloskath/followers",
+    "following_url": "https://api.github.com/users/angeloskath/following{/other_user}",
+    "gists_url": "https://api.github.com/users/angeloskath/gists{/gist_id}",
+    "starred_url": "https://api.github.com/users/angeloskath/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/angeloskath/subscriptions",
+    "organizations_url": "https://api.github.com/users/angeloskath/orgs",
+    "repos_url": "https://api.github.com/users/angeloskath/repos",
+    "events_url": "https://api.github.com/users/angeloskath/events{/privacy}",
+    "received_events_url": "https://api.github.com/users/angeloskath/received_events",
+    "type": "User",
+    "user_view_type": "public",
+    "site_admin": false
+  },
+  "committer": {
+    "login": "web-flow",
+    "id": 19864447,
+    "node_id": "MDQ6VXNlcjE5ODY0NDQ3",
+    "avatar_url": "https://avatars.githubusercontent.com/u/19864447?v=4",
+    "gravatar_id": "",
+    "url": "https://api.github.com/users/web-flow",
+    "html_url": "https://github.com/web-flow",
+    "followers_url": "https://api.github.com/users/web-flow/followers",
+    "following_url": "https://api.github.com/users/web-flow/following{/other_user}",
+    "gists_url": "https://api.github.com/users/web-flow/gists{/gist_id}",
+    "starred_url": "https://api.github.com/users/web-flow/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/web-flow/subscriptions",
+    "organizations_url": "https://api.github.com/users/web-flow/orgs",
+    "repos_url": "https://api.github.com/users/web-flow/repos",
+    "events_url": "https://api.github.com/users/web-flow/events{/privacy}",
+    "received_events_url": "https://api.github.com/users/web-flow/received_events",
+    "type": "User",
+    "user_view_type": "public",
+    "site_admin": false
+  },
+  "parents": [
+    {
+      "sha": "4f5cbd2a4f8bcd2c6e702e60b1090c644e45b952",
+      "url": "https://api.github.com/repos/ml-explore/mlx-lm/commits/4f5cbd2a4f8bcd2c6e702e60b1090c644e45b952",
+      "html_url": "https://github.com/ml-explore/mlx-lm/commit/4f5cbd2a4f8bcd2c6e702e60b1090c644e45b952"
+    }
+  ],
+  "stats": {
+    "total": 215,
+    "additions": 117,
+    "deletions": 98
+  },
+  "files": [
+    {
+      "sha": "3573b2640d251b067f938528a54da7783915c72c",
+      "filename": "mlx_lm/generate.py",
+      "status": "modified",
+      "additions": 12,
+      "deletions": 4,
+      "changes": 16,
+      "blob_url": "https://github.com/ml-explore/mlx-lm/blob/ed1fca4cef15a824c5f1702c80f70b4cffc8e4dd/mlx_lm%2Fgenerate.py",
+      "raw_url": "https://github.com/ml-explore/mlx-lm/raw/ed1fca4cef15a824c5f1702c80f70b4cffc8e4dd/mlx_lm%2Fgenerate.py",
+      "contents_url": "https://api.github.com/repos/ml-explore/mlx-lm/contents/mlx_lm%2Fgenerate.py?ref=ed1fca4cef15a824c5f1702c80f70b4cffc8e4dd",
+      "patch": "@@ -223,7 +223,7 @@ def setup_arg_parser():\n \n \n # A stream on the default device just for generation\n-generation_stream = mx.new_stream(mx.default_device())\n+generation_stream = mx.new_thread_local_stream(mx.default_device())\n \n \n @contextlib.contextmanager\n@@ -1497,6 +1497,7 @@ class BatchGenerator:\n     def __init__(\n         self,\n         model: nn.Module,\n+        *,\n         max_tokens: int = 128,\n         stop_tokens: Optional[Sequence[Sequence[int]]] = None,\n         sampler: Optional[Callable[[mx.array], mx.array]] = None,\n@@ -1507,6 +1508,7 @@ def __init__(\n         prefill_batch_size: int = 8,\n         prefill_step_size: int = 2048,\n         max_kv_size: Optional[int] = None,\n+        stream=None,\n     ):\n         self.model = model\n         self.max_tokens = max_tokens\n@@ -1518,6 +1520,8 @@ def __init__(\n         self.completion_batch_size = max(completion_batch_size, prefill_batch_size)\n         self.max_kv_size = max_kv_size\n \n+        self._stream = stream or generation_stream\n+\n         self._default_state_machine = SequenceStateMachine(\n             {\"normal\": [(seq, None) for seq in stop_tokens]} if stop_tokens else {},\n             initial=\"normal\",\n@@ -1544,9 +1548,13 @@ def __init__(\n         else:\n             self._old_wired_limit = None\n \n+    @property\n+    def stream(self):\n+        return self._stream\n+\n     def close(self):\n         if self._old_wired_limit is not None:\n-            mx.synchronize(generation_stream)\n+            mx.synchronize(self._stream)\n             mx.set_wired_limit(self._old_wired_limit)\n             self._old_wired_limit = None\n \n@@ -1843,7 +1851,7 @@ def next(self):\n         Returns:\n             Tuple of prompt processing responses and generation responses.\n         \"\"\"\n-        with mx.stream(generation_stream):\n+        with mx.stream(self._stream):\n             return self._next()\n \n     def next_generated(self):\n@@ -1853,7 +1861,7 @@ def next_generated(self):\n         Returns:\n             List of GenerationBatch.Response objects\n         \"\"\"\n-        with mx.stream(generation_stream):\n+        with mx.stream(self._stream):\n             while True:\n                 prompt_responses, generation_responses = self._next()\n                 if not generation_responses and prompt_responses:"
+    },
+    {
+      "sha": "ce8d95817489823bf4d35c60877ead527720d411",
+      "filename": "mlx_lm/server.py",
+      "status": "modified",
+      "additions": 95,
+      "deletions": 92,
+      "changes": 187,
+      "blob_url": "https://github.com/ml-explore/mlx-lm/blob/ed1fca4cef15a824c5f1702c80f70b4cffc8e4dd/mlx_lm%2Fserver.py",
+      "raw_url": "https://github.com/ml-explore/mlx-lm/raw/ed1fca4cef15a824c5f1702c80f70b4cffc8e4dd/mlx_lm%2Fserver.py",
+      "contents_url": "https://api.github.com/repos/ml-explore/mlx-lm/contents/mlx_lm%2Fserver.py?ref=ed1fca4cef15a824c5f1702c80f70b4cffc8e4dd",
+      "patch": "@@ -36,7 +36,6 @@\n from .generate import (\n     BatchGenerator,\n     SequenceStateMachine,\n-    generation_stream,\n     stream_generate,\n )\n from .models.cache import (\n@@ -279,8 +278,7 @@ def __next__(self):\n         self._loops += 1\n         self._time_spent += time.time() - self._start\n         if self._loops % self._sync_frequency == 0:\n-            with mx.stream(generation_stream):\n-                loop_time = mx.distributed.all_sum(self._time_spent).item()\n+            loop_time = mx.distributed.all_sum(self._time_spent).item()\n             avg_loop_time = loop_time / (\n                 mx.distributed.init().size() * self._sync_frequency\n             )\n@@ -308,94 +306,92 @@ def __init__(self, cli_args: argparse.Namespace):\n         )\n         self.is_distributed = group.size() > 1\n \n-        # Preload the default model if it is provided\n-        self.default_model_map = {}\n-        if self.cli_args.model is not None:\n-            self.default_model_map[self.cli_args.model] = \"default_model\"\n-            self.load(self.cli_args.model, draft_model_path=\"default_model\")\n+        # Maps model and adapter paths the actual paths to be used. Used to\n+        # map 'default_model' to the provided model by cli argument but could\n+        # be used for more in the future.\n+        self._model_map = {}\n+        self._adapter_map = {}\n+        self._draft_model_map = {}\n+        self._model_map[\"default_model\"] = self.cli_args.model\n+        self._adapter_map[\"default_model\"] = self.cli_args.adapter_path\n+        self._draft_model_map[\"default_model\"] = self.cli_args.draft_model\n+\n+        # Build the tokenizer config for later use in load\n+        self._tokenizer_config = {\n+            \"trust_remote_code\": True if cli_args.trust_remote_code else None\n+        }\n+        if cli_args.chat_template:\n+            self._tokenizer_config[\"chat_template\"] = cli_args.chat_template\n \n-    # Added in adapter_path to load dynamically\n-    def load(self, model_path, adapter_path=None, draft_model_path=None):\n-        model_path = self.default_model_map.get(model_path, model_path)\n-        if self.model_key == (model_path, adapter_path, draft_model_path):\n-            return self.model, self.tokenizer\n+    def _load(self, model_path, adapter_path=None, draft_model_path=None):\n+        if self.is_distributed and (\n+            adapter_path is not None or draft_model_path is not None\n+        ):\n+            raise ValueError(\n+                \"Loading with adapters or draft models not supported in distributed mode\"\n+            )\n \n         # Remove the old model if it exists.\n+        self.model_key = None\n         self.model = None\n         self.tokenizer = None\n-        self.model_key = None\n         self.draft_model = None\n \n-        # Building tokenizer_config\n-        tokenizer_config = {\n-            \"trust_remote_code\": True if self.cli_args.trust_remote_code else None\n-        }\n-        if self.cli_args.chat_template:\n-            tokenizer_config[\"chat_template\"] = self.cli_args.chat_template\n-\n-        if model_path == \"default_model\":\n-            if self.cli_args.model is None:\n-                raise ValueError(\n-                    \"A model path has to be given as a CLI \"\n-                    \"argument or in the HTTP request\"\n-                )\n-            adapter_path = adapter_path or self.cli_args.adapter_path\n-            # TODO: Generalize distributed load\n-            if self.is_distributed:\n-                model, tokenizer = sharded_load(\n-                    self.cli_args.model, self.pipeline_group, self.tensor_group\n-                )\n-            else:\n-                model, tokenizer = load(\n-                    self.cli_args.model,\n-                    adapter_path=adapter_path,\n-                    tokenizer_config=tokenizer_config,\n-                )\n+        # Load the model and tokenizer\n+        if self.is_distributed:\n+            model, tokenizer = sharded_load(\n+                model_path,\n+                pipeline_group=self.pipeline_group,\n+                tensor_group=self.tensor_group,\n+                tokenizer_config=self._tokenizer_config,\n+            )\n         else:\n-            # TODO: Generalize distributed load\n-            if self.is_distributed:\n-                model, tokenizer = sharded_load(\n-                    model_path, self.pipeline_group, self.tensor_group\n-                )\n-            else:\n-                model, tokenizer = load(\n-                    model_path,\n-                    adapter_path=adapter_path,\n-                    tokenizer_config=tokenizer_config,\n-                )\n+            model, tokenizer = load(\n+                model_path,\n+                adapter_path=adapter_path,\n+                tokenizer_config=self._tokenizer_config,\n+            )\n \n+        # Use the default chat template if needed\n         if self.cli_args.use_default_chat_template:\n             if tokenizer.chat_template is None:\n                 tokenizer.chat_template = tokenizer.default_chat_template\n \n-        self.model_key = (model_path, adapter_path, draft_model_path)\n-        self.model = model\n-        self.tokenizer = tokenizer\n-\n-        def validate_draft_tokenizer(draft_tokenizer):\n-            # Check if tokenizers are compatible\n+        # Load the draft model for speculative decoding\n+        draft_model = None\n+        if draft_model_path is not None:\n+            draft_model, draft_tokenizer = load(draft_model_path)\n             if draft_tokenizer.vocab_size != tokenizer.vocab_size:\n                 logging.warning(\n                     \"Draft model tokenizer does not match model tokenizer. \"\n                     \"Speculative decoding may not work as expected.\"\n                 )\n \n-        # Load draft model if specified\n-        if (\n-            draft_model_path == \"default_model\"\n-            and self.cli_args.draft_model is not None\n-        ):\n-            self.draft_model, draft_tokenizer = load(self.cli_args.draft_model)\n-            validate_draft_tokenizer(draft_tokenizer)\n+        # Compute batchability\n+        is_batchable = draft_model is None\n+        is_batchable = is_batchable and all(\n+            hasattr(c, \"merge\") for c in make_prompt_cache(model)\n+        )\n+\n+        # Update the member variables\n+        self.model_key = (model_path, adapter_path, draft_model_path)\n+        self.model = model\n+        self.tokenizer = tokenizer\n+        self.draft_model = draft_model\n+        self.is_batchable = is_batchable\n \n-        elif draft_model_path is not None and draft_model_path != \"default_model\":\n-            self.draft_model, draft_tokenizer = load(draft_model_path)\n-            validate_draft_tokenizer(draft_tokenizer)\n+    def load_default(self):\n+        if self._model_map[\"default_model\"] is not None:\n+            self.load(\"default_model\", None, \"default_model\")\n \n-        if self.draft_model is None:\n-            self.is_batchable = all(\n-                hasattr(c, \"merge\") for c in make_prompt_cache(self.model)\n-            )\n+    def load(self, model_path, adapter_path=None, draft_model_path=None):\n+        model_path = self._model_map.get(model_path, model_path)\n+        adapter_path = self._adapter_map.get(model_path, adapter_path)\n+        draft_model_path = self._draft_model_map.get(draft_model_path, draft_model_path)\n+\n+        model_key = (model_path, adapter_path, draft_model_path)\n+        if self.model_key != model_key:\n+            self._load(*model_key)\n \n         return self.model, self.tokenizer\n \n@@ -489,22 +485,21 @@ def _share_object(self, obj):\n         if not self._is_distributed:\n             return obj\n \n-        with mx.stream(generation_stream):\n-            if self._rank == 0:\n-                if obj is None:\n-                    mx.eval(mx.distributed.all_sum(0))\n-                    return None\n-                data = mx.array(pickle.dumps(obj))\n-                mx.eval(mx.distributed.all_sum(data.size))\n-                mx.eval(mx.distributed.all_sum(data))\n-                return obj\n-            else:\n-                size = mx.distributed.all_sum(0).item()\n-                if size == 0:\n-                    return None\n-                data = mx.zeros(size, dtype=mx.uint8)\n-                data = mx.distributed.all_sum(data)\n-                return pickle.loads(data)\n+        if self._rank == 0:\n+            if obj is None:\n+                mx.eval(mx.distributed.all_sum(0))\n+                return None\n+            data = mx.array(pickle.dumps(obj))\n+            mx.eval(mx.distributed.all_sum(data.size))\n+            mx.eval(mx.distributed.all_sum(data))\n+            return obj\n+        else:\n+            size = mx.distributed.all_sum(0).item()\n+            if size == 0:\n+                return None\n+            data = mx.zeros(size, dtype=mx.uint8)\n+            data = mx.distributed.all_sum(data)\n+            return pickle.loads(data)\n \n     def _share_request(self, request):\n         if not self._is_distributed:\n@@ -691,6 +686,14 @@ def _is_batchable(self, args):\n         return self.model_provider.is_batchable and args.seed is None\n \n     def _generate(self):\n+        # Local thread stream that we 'll pass to the BatchGenerator to make\n+        # sure that all generation runs in the same stream as the\n+        # synchronization messages.\n+        generation_stream = mx.default_stream(mx.default_device())\n+\n+        # Load the default model if it is given\n+        self.model_provider.load_default()\n+\n         current_model = None\n         current_sampling = None\n         current_tokenizer = None\n@@ -820,6 +823,7 @@ def get_next_request(timeout=None):\n                         completion_batch_size=self.cli_args.decode_concurrency,\n                         prefill_batch_size=self.cli_args.prompt_concurrency,\n                         prefill_step_size=self.cli_args.prefill_step_size,\n+                        stream=generation_stream,\n                     )\n                     unprocessed_requests.append((rqueue, request, args))\n                     continue\n@@ -909,12 +913,11 @@ def get_next_request(timeout=None):\n \n                 uids_to_remove = self._share_object(uids_to_remove)\n                 if uids_to_remove:\n-                    with mx.stream(generation_stream):\n-                        batch_generator.remove(uids_to_remove)\n-                        for uid in uids_to_remove:\n-                            # It may have already been removed during\n-                            # generation\n-                            batch_results.pop(uid, None)\n+                    batch_generator.remove(uids_to_remove)\n+                    for uid in uids_to_remove:\n+                        # It may have already been removed during\n+                        # generation\n+                        batch_results.pop(uid, None)\n \n     def _serve_single(self, request):\n         rqueue, request, args = request"
+    },
+    {
+      "sha": "ef3d266b97e4995d065f6c6e41f7cf928c49a805",
+      "filename": "mlx_lm/utils.py",
+      "status": "modified",
+      "additions": 3,
+      "deletions": 1,
+      "changes": 4,
+      "blob_url": "https://github.com/ml-explore/mlx-lm/blob/ed1fca4cef15a824c5f1702c80f70b4cffc8e4dd/mlx_lm%2Futils.py",
+      "raw_url": "https://github.com/ml-explore/mlx-lm/raw/ed1fca4cef15a824c5f1702c80f70b4cffc8e4dd/mlx_lm%2Futils.py",
+      "contents_url": "https://api.github.com/repos/ml-explore/mlx-lm/contents/mlx_lm%2Futils.py?ref=ed1fca4cef15a824c5f1702c80f70b4cffc8e4dd",
+      "patch": "@@ -507,6 +507,8 @@ def sharded_load(\n     pipeline_group: Optional[mx.distributed.Group] = None,\n     tensor_group: Optional[mx.distributed.Group] = None,\n     return_config: bool = False,\n+    *,\n+    tokenizer_config: Optional[Dict[str, Any]] = None,\n ):\n     # Get model path with everything but weight safetensors\n     model_path = _download(\n@@ -571,7 +573,7 @@ def sharded_load(\n     # Load and shard the model, and load the weights\n     tokenizer = load_tokenizer(\n         model_path,\n-        {\"trust_remote_code\": True},\n+        tokenizer_config or {\"trust_remote_code\": True},\n         eos_token_ids=config.get(\"eos_token_id\", None),\n     )\n     model, _ = load_model(model_path, lazy=True, strict=False)"
+    },
+    {
+      "sha": "dd769a706d7d7ea388a540aacb3599afd858f938",
+      "filename": "setup.py",
+      "status": "modified",
+      "additions": 1,
+      "deletions": 1,
+      "changes": 2,
+      "blob_url": "https://github.com/ml-explore/mlx-lm/blob/ed1fca4cef15a824c5f1702c80f70b4cffc8e4dd/setup.py",
+      "raw_url": "https://github.com/ml-explore/mlx-lm/raw/ed1fca4cef15a824c5f1702c80f70b4cffc8e4dd/setup.py",
+      "contents_url": "https://api.github.com/repos/ml-explore/mlx-lm/contents/setup.py?ref=ed1fca4cef15a824c5f1702c80f70b4cffc8e4dd",
+      "patch": "@@ -10,7 +10,7 @@\n \n from _version import __version__\n \n-MIN_MLX_VERSION = \"0.30.4\"\n+MIN_MLX_VERSION = \"0.31.2\"\n \n setup(\n     name=\"mlx-lm\","
+    },
+    {
+      "sha": "f7e789a005890e133a534a1b5812c28644972a3c",
+      "filename": "tests/test_gguf.py",
+      "status": "modified",
+      "additions": 3,
+      "deletions": 0,
+      "changes": 3,
+      "blob_url": "https://github.com/ml-explore/mlx-lm/blob/ed1fca4cef15a824c5f1702c80f70b4cffc8e4dd/tests%2Ftest_gguf.py",
+      "raw_url": "https://github.com/ml-explore/mlx-lm/raw/ed1fca4cef15a824c5f1702c80f70b4cffc8e4dd/tests%2Ftest_gguf.py",
+      "contents_url": "https://api.github.com/repos/ml-explore/mlx-lm/contents/tests%2Ftest_gguf.py?ref=ed1fca4cef15a824c5f1702c80f70b4cffc8e4dd",
+      "patch": "@@ -35,6 +35,9 @@ def test_convert_to_gguf(\n         mock_tokenizer.get_vocab.return_value = {\"<pad>\": 0, \"hello\": 1, \"world\": 2}\n         mock_tokenizer.all_special_tokens = [\"<pad>\"]\n         mock_tokenizer.all_special_ids = [0]\n+        mock_tokenizer.bos_token_id = None\n+        mock_tokenizer.eos_token_id = None\n+        mock_tokenizer.unk_token_id = None\n         mock_from_pretrained.return_value = mock_tokenizer\n \n         model_path = Path(self.test_dir)"
+    },
+    {
+      "sha": "9a8a2ad14caee7b46ee76c9768927926d39b5725",
+      "filename": "tests/test_server.py",
+      "status": "modified",
+      "additions": 3,
+      "deletions": 0,
+      "changes": 3,
+      "blob_url": "https://github.com/ml-explore/mlx-lm/blob/ed1fca4cef15a824c5f1702c80f70b4cffc8e4dd/tests%2Ftest_server.py",
+      "raw_url": "https://github.com/ml-explore/mlx-lm/raw/ed1fca4cef15a824c5f1702c80f70b4cffc8e4dd/tests%2Ftest_server.py",
+      "contents_url": "https://api.github.com/repos/ml-explore/mlx-lm/contents/tests%2Ftest_server.py?ref=ed1fca4cef15a824c5f1702c80f70b4cffc8e4dd",
+      "patch": "@@ -68,6 +68,9 @@ def load(self, model, adapter=None, draft_model=None):\n         assert model in [\"default_model\", \"chat_model\"]\n         return self.model, self.tokenizer\n \n+    def load_default(self):\n+        return self.load(\"default_model\", None, \"default_model\")\n+\n \n class MockCache:\n     def __init__(self, value, is_trimmable: bool = True):"
+    }
+  ]
+}

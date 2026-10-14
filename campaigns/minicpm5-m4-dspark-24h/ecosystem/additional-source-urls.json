@@ -1,0 +1,9 @@
+{
+  "official-draft/README.md": "https://huggingface.co/openbmb/MiniCPM5-2B-DSpark/resolve/114a20fdbf53220712c7fbdd7dccddbf1dedebb4/README.md",
+  "official-draft/config.json": "https://huggingface.co/openbmb/MiniCPM5-2B-DSpark/resolve/114a20fdbf53220712c7fbdd7dccddbf1dedebb4/config.json",
+  "official-draft/model-api.json": "https://huggingface.co/api/models/openbmb/MiniCPM5-2B-DSpark/revision/114a20fdbf53220712c7fbdd7dccddbf1dedebb4?blobs=true",
+  "llama-cpp/common/speculative.cpp": "https://raw.githubusercontent.com/ggml-org/llama.cpp/5e03bdd8700948b9c41c54dd1b00f28a2aebc03f/common/speculative.cpp",
+  "llama-cpp/LICENSE": "https://raw.githubusercontent.com/ggml-org/llama.cpp/5e03bdd8700948b9c41c54dd1b00f28a2aebc03f/LICENSE",
+  "minicpm/docs/deployment/llama_cpp.md": "https://raw.githubusercontent.com/OpenBMB/MiniCPM/316cfb1cea39f39cfa16b4f5703b77495c2340be/docs/deployment/llama_cpp.md",
+  "minicpm/LICENSE": "https://raw.githubusercontent.com/OpenBMB/MiniCPM/316cfb1cea39f39cfa16b4f5703b77495c2340be/LICENSE"
+}

@@ -25,10 +25,39 @@ class GateCapability:
     precision_policy: str = "standard"
     max_shape_positionals: int = 1
     smoke_module: str = "enginetailor.smoke"
+    # Owner-reviewed gates may be newer than an immutable existing-target seed.
+    # Execute their registered module bytes from the trusted control checkout;
+    # the candidate worktree remains the runtime source under test.
+    trusted_entry: bool = False
+    semantic_module: str | None = None
+    # A separately reviewed faithful gate may prove an incremental gain for
+    # an already supported manual path, without selecting it over the default.
+    incremental_source_gain: bool = False
+    source_gain_protocol: str | None = None
+    required_flags: frozenset[str] = frozenset()
+    qualification_only: bool = False
+    default_timeout_seconds: int = 3600
 
     def __post_init__(self) -> None:
+        if type(self.default_timeout_seconds) is not int or self.default_timeout_seconds <= 0:
+            raise ValueError("gate timeout must be a positive integer number of seconds")
+        if type(self.qualification_only) is not bool or (self.qualification_only and (
+                not self.trusted_entry or self.incremental_source_gain or self.source_gain_protocol is not None)):
+            raise ValueError("qualification-only authority cannot admit source gains")
+        if self.source_gain_protocol is not None and (self.source_gain_protocol != "minicpm-performance-source-quartets-v2"
+                or not self.trusted_entry or self.semantic_module is None or self.incremental_source_gain):
+            raise ValueError("source gain protocol needs a separate registered trusted/semantic authority")
+        if not self.required_flags <= self.allowed_flags:
+            raise ValueError("required gate flags must be allowed")
+        if type(self.incremental_source_gain) is not bool or (self.incremental_source_gain
+                and (not self.trusted_entry or self.semantic_module is None)):
+            raise ValueError("incremental source gain needs a trusted entry and semantic authority")
         if self.precision_policy not in {"standard", "same_quant"}:
             raise ValueError("unsupported gate precision_policy")
+        if self.semantic_module is not None and not re.fullmatch(
+                r"enginetailor\.models\.[A-Za-z_][A-Za-z0-9_]*\.gate_[A-Za-z_][A-Za-z0-9_]*",
+                self.semantic_module):
+            raise ValueError("semantic_module must be an explicitly registered model gate adapter")
         if self.max_shape_positionals not in {0, 1}:
             raise ValueError("gate max_shape_positionals must be 0 or 1")
         value_names = [name for name, _ in self.value_flags]
@@ -66,6 +95,78 @@ GATES = {
         control=ControlInvocation(argv_suffix=("--control",)),
         max_shape_positionals=0,
         smoke_module="enginetailor.models.qwen3_asr.smoke",
+    ),
+    "enginetailor.models.qwen_image21.gate": GateCapability(
+        precisions=frozenset({"mlx_affine_q4_mixed_bf16"}),
+        allowed_flags=frozenset({"--mode"}),
+        value_flags=(("--mode", frozenset({"gain", "qualify", "calibrate"})),),
+        required_flags=frozenset({"--mode"}), max_shape_positionals=0,
+        trusted_entry=True, precision_policy="same_quant",
+        semantic_module="enginetailor.models.qwen_image21.gate_semantic",
+        default_timeout_seconds=10800,
+    ),
+    "enginetailor.models.mlx.gate_agent_text": GateCapability(
+        precisions=frozenset({"bf16"}),
+        allowed_flags=frozenset({"--mode"}),
+        value_flags=(("--mode", frozenset({"gain", "qualify", "calibrate"})),),
+        required_flags=frozenset({"--mode"}), max_shape_positionals=0,
+        trusted_entry=True,
+        semantic_module="enginetailor.models.mlx.gate_semantic_agent_text",
+        default_timeout_seconds=7200,
+    ),
+    # Separately identified Qwen3 M4 real-answer workload. Trusted controller
+    # bytes measure immutable candidate runtime; gain and qualification are
+    # distinct prospective modes, never worker-controlled thresholds.
+    "enginetailor.models.mlx.gate_realqa": GateCapability(
+        precisions=frozenset({"bf16"}),
+        allowed_flags=frozenset({"--mode"}),
+        value_flags=(("--mode", frozenset({"gain", "qualify", "calibrate"})),),
+        max_shape_positionals=0,
+        trusted_entry=True,
+        semantic_module="enginetailor.models.mlx.gate_semantic_realqa",
+    ),
+    "enginetailor.models.minicpm.gate_performance_gain": GateCapability(
+        precisions=frozenset({"bf16"}), allowed_flags=frozenset({"--selection"}),
+        value_flags=(("--selection", frozenset({"off", "on"})),),
+        required_flags=frozenset({"--selection"}), max_shape_positionals=0,
+        smoke_module="enginetailor.models.minicpm.smoke", trusted_entry=True,
+        semantic_module="enginetailor.models.minicpm.gate_semantic_performance",
+        source_gain_protocol="minicpm-performance-source-quartets-v2",
+    ),
+    "enginetailor.models.minicpm.gate_performance_final": GateCapability(
+        precisions=frozenset({"bf16"}), allowed_flags=frozenset(), max_shape_positionals=0,
+        smoke_module="enginetailor.models.minicpm.smoke", trusted_entry=True,
+        semantic_module="enginetailor.models.minicpm.gate_semantic_performance",
+        qualification_only=True,
+    ),
+    "enginetailor.models.minicpm.gate_dspark_gain": GateCapability(
+        precisions=frozenset({"bf16"}),
+        allowed_flags=frozenset(),
+        max_shape_positionals=0,
+        smoke_module="enginetailor.models.minicpm.smoke",
+        trusted_entry=True,
+        semantic_module="enginetailor.models.minicpm.gate_semantic_dspark",
+        incremental_source_gain=True,
+    ),
+    # Final/public qualification also covers actual untapped no-draft Engine
+    # on this experiment's frozen corpus. Historical tapped T1/block stays intact.
+    "enginetailor.models.minicpm.gate_dspark_final": GateCapability(
+        precisions=frozenset({"bf16"}),
+        allowed_flags=frozenset(),
+        max_shape_positionals=0,
+        smoke_module="enginetailor.models.minicpm.smoke",
+        trusted_entry=True,
+        semantic_module="enginetailor.models.minicpm.gate_semantic_dspark",
+    ),
+    # Separate experiment, unchanged >=98% scorer, own frozen independent
+    # oracle, actual official BF16 proposal/verification and state edges.
+    "enginetailor.models.minicpm.gate_dspark": GateCapability(
+        precisions=frozenset({"bf16"}),
+        allowed_flags=frozenset(),
+        max_shape_positionals=0,
+        smoke_module="enginetailor.models.minicpm.smoke",
+        trusted_entry=True,
+        semantic_module="enginetailor.models.minicpm.gate_semantic_dspark",
     ),
     # MiniCPM5-2B on Apple M4: experiment-owned bilingual agent inputs,
     # independent HF/MPS reference trajectories, and corrupt-output control.
@@ -267,6 +368,8 @@ def validate_invocation(
             continue
         positionals.append(argument)
 
+    if not registered.required_flags <= seen_flags:
+        raise ValueError("gate_command lacks required explicit selection flag")
     if len(positionals) > registered.max_shape_positionals:
         if registered.max_shape_positionals == 0:
             raise ValueError(f"{module} does not register positional gate arguments")

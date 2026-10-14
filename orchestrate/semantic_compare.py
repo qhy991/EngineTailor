@@ -772,7 +772,7 @@ def main(argv=None):
     parser.add_argument("--baseline", help="exact original source SHA; defaults to semantic env pin, then .task-base")
     parser.add_argument("--snapshot", type=Path, help="existing pinned local checkpoint; never downloaded")
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--baseline-variant", default="public")
+    parser.add_argument("--baseline-variant", default=os.environ.get("ENGINETAILOR_SEMANTIC_BASELINE_VARIANT", "public"))
     parser.add_argument("--candidate-variant", default=os.environ.get("ENGINETAILOR_SEMANTIC_CANDIDATE_VARIANT", "public"))
     parser.add_argument("--timeout", type=int, default=600, help="bounded seconds per isolated source worker")
     parser.add_argument("--check-review", action="store_true", help="CPU-only provenance and review-coverage validation")

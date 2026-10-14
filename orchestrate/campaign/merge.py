@@ -177,6 +177,24 @@ def _respect_integration_policy(decision: dict[str, str], task: dict) -> dict[st
     return adjusted
 
 
+def decide_for_task(summary, verify_green, task, min_e2e_gain=0.05):
+    """Select registered gain interpretation; retain historical policy otherwise."""
+    # A read-only final judge is never a source-admission loophole, even for
+    # forged legacy/material metadata or a strategic ENABLE summary.
+    import json
+    from orchestrate.gate_registry import capability
+    try:
+        contract = json.loads(Path(task["task_material"]["contract_snapshot"]).read_bytes())
+        if capability(contract["acceptance"]["gate_module"]).qualification_only:
+            return {"action": "archive", "reason": "qualification-only final authority never admits source"}
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    from . import source_gain_policy
+    if source_gain_policy.selected(task):
+        return source_gain_policy.decide(summary, verify_green, REPO, task, min_e2e_gain)
+    return decide(summary, verify_green, min_e2e_gain)
+
+
 # ------------------------------------------------------------- mechanics
 @contextlib.contextmanager
 def _merge_lock():
@@ -710,9 +728,10 @@ def merge(name: str, slug: str, verify_green: bool, dry_run: bool = False) -> di
     wt = Path(task["worktree"])
     summary = _collect.collect(wt / "RESULT.md")
     dec = _respect_integration_policy(
-        decide(
+        decide_for_task(
             summary,
             verify_green,
+            task,
             min_e2e_gain=float(st.budget.get("min_e2e_gain", 0.05)),
         ),
         task,
@@ -774,6 +793,15 @@ def merge(name: str, slug: str, verify_green: bool, dry_run: bool = False) -> di
             )
         else:
             reason = ""
+            evidence = verification.get("evidence")
+            if "evidence" in verification or os.environ.get("ENGINETAILOR_ARCHIVE_RETENTION_SPEC"):
+                try:
+                    if not isinstance(evidence, dict):
+                        raise ValueError("missing independent raw-output receipt")
+                    from .verification_evidence import validate_record
+                    validate_record(REPO, evidence, task, candidate_commit)
+                except (OSError, ValueError, KeyError, TypeError) as exc:
+                    reason = f"merge refused: independent verification evidence invalid: {exc}"
         if reason:
             if dry_run:
                 return {
@@ -1098,6 +1126,8 @@ def merge(name: str, slug: str, verify_green: bool, dry_run: bool = False) -> di
         "destination": destination_label,
         "integration_commit": integrated_head,
     }
+    if "source_gain_evidence" in dec:
+        task["merge"]["source_gain_evidence"] = dec["source_gain_evidence"]
     if st.lifecycle_policy_version >= 1:
         st.integration_head = integrated_head
     _bump_counters(

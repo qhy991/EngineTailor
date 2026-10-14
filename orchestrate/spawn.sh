@@ -270,6 +270,15 @@ elif [ -n "$GPU_VISIBLE" ]; then
 fi
 GOAL_TEXT="Complete TASK.md for slug ${SLUG} on this box. ${GOAL_ENV_PROMPT}. Follow TASK.md model, hardware, workload, gate, and metric targets exactly. You choose optimization levers, but follow the five-step decision protocol in the directive (memory -> evidence -> hypothesis -> try -> judge). Accept only the TASK's configured GATE PASS; never stall after a green gate — write RESULT.md, commit, print TASK-DONE ${SLUG}. Commit worker-owned code only; keep RESULT.md and runs/** uncommitted, pass worker_handoff, then print TASK-DONE ${SLUG}."
 
+if [ -n "${ENGINETAILOR_TASK_DEADLINE_UTC:-}" ]; then
+  WORKER_CLOCK=" Dispatch-pinned worker deadline: ${ENGINETAILOR_TASK_DEADLINE_UTC}. This includes setup, lock waits, complete collection and supervisor-observed handoff; reserve report time and at least one supervisor poll. Never extend this clock or shorten the registered acceptance set."
+  DIRECTIVE+="$WORKER_CLOCK"
+  # Long slash commands can become a paste chip and reach Codex as ordinary
+  # prompt text. Keep this new-clock Goal compact; TASK and DIRECTIVE retain
+  # the complete target, environment, evidence and timing requirements.
+  GOAL_TEXT="Complete TASK.md for slug ${SLUG}, verified by its exact registered quality/performance evidence and worker_handoff. Preserve its source, oracle, frozen answers, environment and complete acceptance sets. Commit worker-owned code only; leave RESULT.md and runs/** uncommitted. Finish TASK-DONE ${SLUG} before dispatch-pinned deadline ${ENGINETAILOR_TASK_DEADLINE_UTC}; reserve handoff time. Never extend the deadline."
+fi
+
 printf '%s\n' "$DIRECTIVE" > "$WT/.worker-prompt.txt"
 printf '%s\n' "$GOAL_TEXT" > "$WT/.worker-goal.txt"
 
@@ -283,13 +292,16 @@ SESSION_ENV=(
   -e "HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-}"
   -e "TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-}"
   -e "ENGINETAILOR_PYTHON=${ENGINETAILOR_PYTHON:-$(command -v python3)}"
+  -e "ENGINETAILOR_TASK_DEADLINE_UTC=${ENGINETAILOR_TASK_DEADLINE_UTC:-}"
   -e "ENGINETAILOR_ACCELERATOR_LOCK=${ENGINETAILOR_ACCELERATOR_LOCK:-}"
   -e "ENGINETAILOR_SEMANTIC_REVIEW_REQUIRED=${ENGINETAILOR_SEMANTIC_REVIEW_REQUIRED:-0}"
   -e "ENGINETAILOR_SEMANTIC_BASELINE=${ENGINETAILOR_SEMANTIC_BASELINE:-}"
+  -e "ENGINETAILOR_SEMANTIC_BASELINE_VARIANT=${ENGINETAILOR_SEMANTIC_BASELINE_VARIANT:-public}"
   -e "ENGINETAILOR_SEMANTIC_REFERENCE=${ENGINETAILOR_SEMANTIC_REFERENCE:-}"
   -e "ENGINETAILOR_SEMANTIC_CANDIDATE_VARIANT=${ENGINETAILOR_SEMANTIC_CANDIDATE_VARIANT:-public}"
   -e "ENGINETAILOR_SEMANTIC_RUNTIME=${ENGINETAILOR_SEMANTIC_RUNTIME:-mlx}"
   -e "ENGINETAILOR_SEMANTIC_SUITE=${ENGINETAILOR_SEMANTIC_SUITE:-}"
+  -e "ENGINETAILOR_DSPARK_DRAFT_DIR=${ENGINETAILOR_DSPARK_DRAFT_DIR:-}"
 )
 if [ -n "$GPU_LOCKS" ]; then
   IFS=':' read -r -a GPU_LOCK_ARRAY <<< "$GPU_LOCKS"

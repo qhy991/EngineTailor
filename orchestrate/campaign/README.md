@@ -1,5 +1,9 @@
 # orchestrate/campaign/ — Codex Goal-managed campaign orchestrator (outer loop)
 
+Managers use [prospective experiment plans and attributed feedback](../../docs/AGENT-OPTIMIZATION.md)
+to compare predictions, costs and mechanisms. This advisory Interface leaves
+the existing direction, dispatch, verification and terminal authorities intact.
+
 EngineTailor is per-task self-driving: `spawn.sh` → worker Codex Goal mode in a
 worktree → `RESULT.md` → independent verification. This package adds the
 **missing outer loop**: a long-lived **manager Codex `/goal`** that plans a
@@ -133,6 +137,55 @@ loop is a durable shell monitor, not an assumption that a `/loop` slash command
 exists. It restarts a missing manager from campaign artifacts and makes the
 manager's `/goal` completion condition the campaign terminal state.
 
+For Codex, launch binds the exact fresh Goal row and thread in
+`manager-launch.json`. Every loop pass checks that row and writes
+`manager-health.json`; `manager-health-events.jsonl` preserves status transitions.
+A tmux session alone no longer counts as healthy. A missing manager or an empty
+shell with an active Goal can be recreated. A surviving process outside its
+session, an ambiguous Goal, an inactive Goal, or ten minutes without Goal activity
+and without a registered worker/preparation job requires owner review. The loop
+does not send `/goal resume`, change task counts, or extend the campaign clock.
+Existing campaigns without an exact launch binding require an intentional owner
+recovery before this check can certify their manager.
+Explicitly waived Claude campaigns retain their existing session/Stop-hook
+checks; this durable Goal inspection applies to Codex only.
+
+Use the finite preparation wrapper for owner diagnostics or original-corpus
+collection that happens before a registered worker exists:
+
+```bash
+python -m orchestrate.campaign.manager_health run-preparation \
+  --name <campaign> --job-id <unique-job> --owner <owner> \
+  --deadline-utc <UTC-time-inside-campaign-window> -- <command> <arguments>
+```
+
+The wrapper records its PID/start identity, command, child identity and log in
+`manager-preparation/<unique-job>/`. It stops its own process group at the fixed
+deadline and writes `result.json` with exit code and timeout status. Commands must
+keep their services in that group. Existing accelerator leases and acceptance
+rules still apply; this wrapper is not a worker dispatch or a source-acceptance
+path. A job id cannot be reused. A live finite job explains quiet Goal activity;
+a dead process, deadline, or completed result requires a recorded handoff.
+
+On completion the loop sends an active manager one notification to review the
+result and take the next legal action. For a blocked/paused/limited Goal it writes
+`action: owner_required` instead. The owner monitor must consume that state and
+review the concrete blocker, including any protected-tool or approval boundary.
+Preparation success alone does not authorize resuming a blocked Goal. After
+review, record the exact result-to-next-action handoff:
+
+```bash
+python -m orchestrate.campaign.manager_health acknowledge-preparation \
+  --name <campaign> --job-id <unique-job> --evidence <review-file>
+```
+
+The handoff binds hashes of the result and review. A failed job also needs a
+reviewed disposition; acknowledging it never turns it into a pass. The owner
+explicitly resumes the same Goal after its blocker is resolved, or confirms the
+old manager has stopped before using `manager_start.sh --replace`. The manager
+reconciles existing workers and preparation before dispatch. The supervisor
+continues deadline cleanup while owner review is pending.
+
 `loop_start.sh` owns the supervisor in normal operation. Invoke
 `cli supervisor --once` only for bounded debugging or test passes; a
 stand-alone supervisor deliberately does not plan or dispatch.
@@ -170,6 +223,7 @@ auditable.
 | `loop.sh` | durable manager/supervisor reconciliation while campaign is non-terminal |
 | `loop_start.sh` | start `loop.sh` in `enginetailor-loop-<name>` with the launch env pinned |
 | `manager_start.sh` | launch the manager (Codex default / Claude) in tmux |
+| `manager_health.py` | exact Codex Goal health, finite preparation receipts and result-bound handoff; never dispatches |
 | `templates/MANAGER.md` | manager system prompt (isolation + merge + vendor rules) |
 | `templates/WORKER_ADDENDUM.md` | appended to every TASK: verdict contract, vendor rights, RESULT front-matter |
 | `templates/AUDITOR.md` | optional independent auditor prompt |
@@ -313,6 +367,17 @@ gates. Without that command lock, use `max_parallel_workers: 1`.
   `resume-replan --reason ... --evidence-path ...`.
 - `worker_timeout_hours` (default 8) — a worker with no `RESULT.md` past this →
   `worker_timeout` event, task failed.
+- New v2/v3 TASKs may explicitly declare `worker_wall_minutes: 180` (positive
+  integer) to replace that task's default timeout. Dispatch pins an absolute
+  clock, checks the complete duration fits the active campaign end and a
+  continuation's source cutoff for candidate tasks, and passes the deadline to
+  the worker Goal/directive/environment. The supervisor checks its immutable
+  compiled binding and must observe/stop the completed worker before expiry.
+  Include lock queues, setup, collection, report and at least one supervisor
+  poll; independent verification has the separately bounded campaign window.
+  Missing optional field preserves old contract bytes and timeout behavior.
+  This never edits an old/active contract, campaign clock, historical counter,
+  acceptance sample count or quality gate.
 - `auto_merge` — ON by default. When false, a green merge-eligible task stops
   in terminal `verified` state for an explicit `cli merge`.
 

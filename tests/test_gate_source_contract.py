@@ -4,7 +4,11 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from dataclasses import replace
+from unittest import mock
 
+from orchestrate import task_contract
+from orchestrate.gate_registry import GATES
 from orchestrate.task_contract import TaskContractError, compile_task_contract, verify_compiled_contract
 
 TASK = '''---
@@ -69,6 +73,17 @@ class GateSourceTests(unittest.TestCase):
         self.gate.write_text("# uncommitted local gate\n")
         with self.assertRaisesRegex(TaskContractError, "pinned source"):
             self.compile(self.absent)
+
+    def test_trusted_gate_uses_controller_not_older_runtime_seed(self):
+        module = "enginetailor.models.llama.gate"
+        capability = replace(GATES[module], trusted_entry=True)
+        self.gate.write_text("# reviewed controller fixture\n")
+        with mock.patch.dict(GATES, {module: capability}), mock.patch.object(
+                task_contract, "__file__", str(self.root / "orchestrate/task_contract.py")):
+            self.assertEqual(self.compile(self.absent)["acceptance"]["gate_module"], module)
+            self.gate.unlink()
+            with self.assertRaisesRegex(TaskContractError, "gate module does not exist"):
+                self.compile(self.present)
 
     def test_pin_must_be_an_exact_commit_not_ref_or_tree(self):
         for value in ("HEAD", self.present[:12], self.tree, "f" * 40):

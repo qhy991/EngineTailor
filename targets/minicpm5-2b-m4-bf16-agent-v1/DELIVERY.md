@@ -1,9 +1,11 @@
 # MiniCPM5 M4 public interface and validation data
 
-This interface is intended for the independently qualified original BF16
+This interface selects the accepted MiniCPM candidate in BF16 for
 openbmb/MiniCPM5-2B revision f97400052a43d642bbc6e9975e2397e3ae6a6b52 on Apple M4,
-16 GiB unified memory, macOS arm64. Consult `python run.py status` for this exact
-commit's hardware qualification; these instructions alone do not certify it.
+16 GiB unified memory, macOS arm64. The accepted implementation has independent
+exact-tip source qualification; the generated public entry needs its own
+exact-commit M4 qualification. Consult `python run.py status` for that receipt;
+these instructions alone do not certify public hardware qualification.
 
 Prepare the pinned Python3.14 environment from the included dependency lock and
 supply a complete local snapshot whose directory binds the revision. No weights
@@ -51,3 +53,8 @@ to retain status when cloning. Read the repository LICENSE/NOTICE and the pinned
 upstream MLX/MLX-LM/Transformers dependency licenses; model weight licensing remains
 the checkpoint provider's license. No external-engine parity, changed-precision
 quality, speculative decoding or B>1 serving support is implied.
+
+THIRD-PARTY-NOTICES.md identifies the fixed OpenBMB checkpoint's Apache-2.0
+declaration and the retained exact MLX, MLX-LM, Transformers, PyTorch and
+Safetensors wheel license/notice files. The source projection also includes the
+repository's full Apache-2.0 text so NOTICE references remain usable offline.

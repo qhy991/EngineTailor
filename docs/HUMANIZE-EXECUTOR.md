@@ -44,9 +44,20 @@ python -m orchestrate.campaign.hmz_executor start --workspace /path/to/package
 ```
 
 Preparation hashes instructions and tests and fingerprints the installed Humanize
-source. It does not start the budget. The first start fixes an absolute deadline.
+source. Without a campaign clock, preparation does not start the budget and the
+first start fixes an absolute deadline.
 The host runs detached and saves logs, execution receipts and its exact Humanize
 epic under `.enginetailor-hmz/`. An execution lock prevents concurrent hosts.
+
+Both flows use an explicit Codex `workspace-write` sandbox, approval policy
+`never`, and service tier `default` (fast mode off). The pinned SDK otherwise
+settles writable flow roles to `bypass`. The local `bounded_agent()` driver binds
+the narrower settings when each session's Codex agent is constructed, preserving
+the SDK's filesystem fence. An approval hook declines unexpected command,
+file-change and permission-expansion requests. Unsupported backends fail;
+automatic account/model fallback is disabled because it would discard that
+hook. No installed SDK or user configuration is changed. If the host cannot
+enforce the fence, the run fails instead of relaxing permissions.
 
 ```sh
 python -m orchestrate.campaign.hmz_executor status --workspace /path/to/package
@@ -66,6 +77,91 @@ does not require a Codex Goal record. Neither health check proves useful progres
 or correct experimental results. Scripted SDK tests prove flow wiring
 and exact resume only; authenticated lifecycle and target runs remain separate
 validation evidence. The default EngineTailor execution path is unchanged.
+
+## Independent image review
+
+Run an image reviewer as a separate bounded `chat` run. The native `hmz exec -a`
+syntax only selects a harness, model and effort at this pin; it does not carry
+these permission settings. Use the trusted adapter rather than a bare `hmz exec`:
+
+```sh
+/path/to/hmz-env/bin/python -m orchestrate.hmz_image_review \
+  --evidence /absolute/path/to/candidate-evidence \
+  --worktree /absolute/path/to/candidate-worktree \
+  --deadline 1791722594 --python /path/to/hmz-env/bin/python
+```
+
+The deadline is the existing campaign's Unix hard end, not a new review budget.
+The adapter prepares the review workspace and prompt, then uses this SDK entry:
+
+```python
+from datetime import timedelta
+import time
+from hmz.sdk import Hmz
+from orchestrate.campaign.hmz_runtime import bounded_agent
+
+remaining = deadline - time.time()
+if remaining <= 0:
+    raise ValueError("campaign deadline expired")
+run = Hmz(review_workspace).run(
+    "chat", review_prompt,
+    agents={"assistant": bounded_agent("codex/gpt-6-astra:xhigh")},
+    budget={"duration": timedelta(seconds=remaining), "graceful": False},
+)
+```
+
+The host starts and supervises this run under the same absolute deadline.
+The reviewer must inspect the complete original/candidate image pairs and
+produce candidate-bound image review evidence. A text probability judge or a
+returned chat run cannot replace that review or the registered image gate.
+
+## Adopt an existing campaign clock
+
+For an owner-authorized migration from a legacy campaign, prepare a new isolated
+package with the existing clock. Stop the old reconciliation loop and manager,
+and account for every existing worker and preparation job before starting the
+new executor. The package execution lock does not exclude a legacy dispatcher.
+Clock adoption does not stop any process or change campaign state.
+
+```sh
+python -m orchestrate.campaign.hmz_executor prepare \
+  --workspace /path/to/package --python /path/to/hmz-env/bin/python \
+  --agent codex/gpt-6-astra:xhigh --hours 12 --flow ralph_loop \
+  --campaign-clock /absolute/path/to/campaign/CLOCK.json
+python -m orchestrate.campaign.hmz_executor start --workspace /path/to/package
+```
+
+The clock must be a regular file at its canonical absolute path, without a
+symlink. Its schema is:
+
+```json
+{
+  "schema_version": 1,
+  "campaign": "existing-campaign",
+  "budget_hours": 12,
+  "start_utc": "2026-10-11T00:43:14Z",
+  "source_search_cutoff_utc": "2026-10-11T09:13:14Z",
+  "hard_end_utc": "2026-10-11T12:43:14Z"
+}
+```
+
+An optional `authority` field contains nonempty explanatory text. Timestamps
+must include an explicit UTC timezone. The start must have passed, the hard end
+must remain in the future, and the source cutoff must fall strictly between
+them. Both `budget_hours` and the complete original duration must equal
+`--hours`; elapsed preparation time is not added back.
+
+Preparation binds the clock's canonical path, exact bytes, campaign identity and
+timestamps. The first start uses the original start and hard end. Every start,
+resume and flow switch validates the clock again and rejects changed bytes or
+an expired window. Resume and switching retain those timestamps and the source
+cutoff. Do not edit a manifest to adopt or extend a clock.
+
+The task instructions and trusted evaluator must enforce the source cutoff,
+remaining request allowances and target-specific GPU lock. Adoption does not
+create an image evaluator, reset spent requests, or make a returned agent run
+an accepted optimization. Keep the previous Goal and campaign evidence as
+history; do not mark an unfinished campaign complete merely to change executors.
 
 ## Explicit flow migration
 

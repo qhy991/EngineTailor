@@ -13,6 +13,48 @@ from typing import Any
 FLOW = Path(__file__).with_name("hmz_flow")
 
 
+def bounded_agent(spec: str) -> Any:
+    """Build a Codex driver for the pinned SDK without starting a session.
+
+    The SDK settles a writable flow role to ``bypass`` before constructing its
+    agent. Bind the narrower settings at that construction boundary, including
+    for every fresh Ralph session, and decline unexpected approval requests.
+    """
+    from dataclasses import replace
+    from hmz.coganchor import backends
+    from hmz.coganchor.agents import CodexAgent, CodexAgentConfig, Moment, Verdict
+    from hmz.runtime.flowing.harnesses import HarnessDriver
+    from hmz.runtime.flowing.specs import parse_agents
+
+    parsed, = parse_agents([f"agent={spec}"])
+    if parsed.cli != "codex":
+        raise ValueError("the bounded Humanize executor requires a Codex agent")
+
+    class BoundedCodexAgent(CodexAgent):
+        @property
+        def backend(self):
+            return "codex"
+
+        def __init__(self, config, *, name=None):
+            if not isinstance(config, CodexAgentConfig):
+                raise TypeError("bounded Codex requires CodexAgentConfig")
+            config = replace(config, permission="workspace-write", approvals="never",
+                             service_tier="default")
+            super().__init__(config, name=name)
+            self.hooks.on(Moment.PERMISSION_REQUEST, lambda occasion: Verdict(
+                refused=True, because="EngineTailor does not grant approval requests"))
+
+        def stands_in(self):
+            # SDK account/model fallbacks construct a plain agent and lose this
+            # refusal hook. Fail the turn instead of inheriting that behavior.
+            return None
+
+    config = CodexAgentConfig(model=parsed.model, effort=parsed.effort,
+                             provider=parsed.provider, permission="workspace-write",
+                             approvals="never", service_tier="default")
+    return HarnessDriver(parsed, BoundedCodexAgent, config, backends.named("codex"))
+
+
 def write_receipt(path: Path, receipt: dict[str, Any]) -> None:
     temporary = path.with_suffix(".tmp")
     temporary.write_text(json.dumps(receipt, indent=2) + "\n")
@@ -47,7 +89,7 @@ def run_goal(*, workspace: Path, task: str, agent: str, deadline: float,
             raise ValueError("unsupported flow")
         run = Hmz(workspace).run(
             FLOW if flow == "goal" else "ralph_loop", task,
-            agents={"worker" if flow == "goal" else "agent": agent},
+            agents={"worker" if flow == "goal" else "agent": bounded_agent(agent)},
             budget={"duration": timedelta(seconds=remaining), "graceful": False},
             resume=resume_epic or False,
         )

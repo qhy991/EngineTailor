@@ -1,0 +1,361 @@
+{
+  "schema_version": 1,
+  "campaign": "minicpm5-m4-dspark-24h",
+  "timezone": "Asia/Shanghai",
+  "source_search_status": "stopped_incomplete",
+  "target_commit": "df20140e26ea1ef0951747fa192a3891afa24845",
+  "publication_status": "hardware_qualified",
+  "terminal_tasks": 12,
+  "performance_directions": 7,
+  "source_candidates_with_complete_draw": 6,
+  "adopted_source_gains": 1,
+  "independent_gain_pct": 67.84571700844975,
+  "unresolved_methods": 18,
+  "public_costs": {
+    "fixed64": {
+      "off": {
+        "case_medians_ms": {
+          "code-en-fix": 3724.2977919522673,
+          "code-en-test": 3776.503707980737,
+          "code-zh-fix": 3678.6195000167936,
+          "code-zh-review": 3635.3354579769075,
+          "history-en-correction": 3791.4621669915505,
+          "history-en-plan": 3850.8636669721454,
+          "history-zh-correction": 3767.4495829851367,
+          "history-zh-plan": 3759.8802500288,
+          "retrieve-en-exception": 6546.008959005121,
+          "retrieve-en-summary": 3751.681834051851,
+          "retrieve-zh-exception": 6349.319291999564,
+          "retrieve-zh-table": 3857.3018750175834,
+          "tool-en-read": 4028.5745000001043,
+          "tool-en-route": 3718.1556670111604,
+          "tool-zh-json": 3695.047874993179,
+          "tool-zh-search": 4017.434083041735
+        },
+        "equal_category_geomean_request_latency_ms": 4048.211551778839,
+        "samples": 80
+      },
+      "on": {
+        "case_medians_ms": {
+          "code-en-fix": 3228.2403329736553,
+          "code-en-test": 2531.659083033446,
+          "code-zh-fix": 3978.452124982141,
+          "code-zh-review": 2518.837707990315,
+          "history-en-correction": 6184.198334056418,
+          "history-en-plan": 3850.0356669537723,
+          "history-zh-correction": 5533.593540953007,
+          "history-zh-plan": 2903.578249970451,
+          "retrieve-en-exception": 6027.031832956709,
+          "retrieve-en-summary": 3029.9941670382395,
+          "retrieve-zh-exception": 6334.528207953554,
+          "retrieve-zh-table": 2044.4980000029318,
+          "tool-en-read": 3333.8595420354977,
+          "tool-en-route": 2094.5726659847423,
+          "tool-zh-json": 4594.937540998217,
+          "tool-zh-search": 3131.300041975919
+        },
+        "equal_category_geomean_request_latency_ms": 3585.0211867946487,
+        "samples": 80
+      }
+    },
+    "modes": [
+      "dspark-off",
+      "dspark-on"
+    ],
+    "normal_eos": {
+      "off": {
+        "case_medians_ms": {
+          "code-en-fix": 2486.1717079766095,
+          "code-en-test": 2544.4496670388617,
+          "code-zh-fix": 1456.8100000033155,
+          "code-zh-review": 1178.8534999941476,
+          "history-en-correction": 458.7024999782443,
+          "history-en-plan": 2254.9619160126895,
+          "history-zh-correction": 464.1180830076337,
+          "history-zh-plan": 2083.579958998598,
+          "retrieve-en-exception": 4889.970541989896,
+          "retrieve-en-summary": 2359.4718750100583,
+          "retrieve-zh-exception": 4587.869415991008,
+          "retrieve-zh-table": 500.6088750087656,
+          "tool-en-read": 1547.7860840037465,
+          "tool-en-route": 1508.8925000163727,
+          "tool-zh-json": 1131.7938750144094,
+          "tool-zh-search": 1781.3014590064995
+        },
+        "equal_category_geomean_request_latency_ms": 1569.5045706474355,
+        "samples": 80
+      },
+      "on": {
+        "case_medians_ms": {
+          "code-en-fix": 1534.0261250385083,
+          "code-en-test": 965.3392079635523,
+          "code-zh-fix": 753.458333958406,
+          "code-zh-review": 1039.3202499835752,
+          "history-en-correction": 468.00208295462653,
+          "history-en-plan": 1770.2590419794433,
+          "history-zh-correction": 468.6835420434363,
+          "history-zh-plan": 1267.0935000060126,
+          "retrieve-en-exception": 3704.093375010416,
+          "retrieve-en-summary": 1715.3890409972519,
+          "retrieve-zh-exception": 5365.117125038523,
+          "retrieve-zh-table": 694.0015000291169,
+          "tool-en-read": 1227.69429103937,
+          "tool-en-route": 562.1447079465725,
+          "tool-zh-json": 560.2698330185376,
+          "tool-zh-search": 1701.976083975751
+        },
+        "equal_category_geomean_request_latency_ms": 1146.2661587307837,
+        "samples": 80
+      }
+    },
+    "review_artifact": {
+      "path": "review-records.json",
+      "sha256": "babf66bea274eb7ff080233cef21fa164fe585b70287a1d42df60060ae53e301"
+    },
+    "scope": "both full16x5 OFF/ON comparisons, all arm warmups retained; no speed admission",
+    "status": "PASS"
+  },
+  "rows": [
+    {
+      "slug": "minicpm-dspark-preparation",
+      "label_zh": "基线与官方草稿准备",
+      "label_en": "Baseline and official draft",
+      "kind": "measure",
+      "start_shanghai": "10-06 13:33",
+      "verdict": "STOP",
+      "gate": "PASS",
+      "note_zh": "冻结完整回答与独立参考；无源码收益",
+      "note_en": "Frozen answers and independent oracle; no source gain",
+      "source_gain": null
+    },
+    {
+      "slug": "minicpm-dspark-native-bringup",
+      "label_zh": "首次原生实现",
+      "label_en": "First native implementation",
+      "kind": "reject",
+      "start_shanghai": "10-06 14:22",
+      "verdict": "FAIL",
+      "gate": "FAIL",
+      "note_zh": "中文一致率 167/171，低于 98%",
+      "note_en": "Chinese agreement 167/171; below 98%",
+      "source_gain": null
+    },
+    {
+      "slug": "minicpm-dspark-block-parity",
+      "label_zh": "八行验证正确性修复",
+      "label_en": "Eight-row correctness repair",
+      "kind": "support",
+      "start_shanghai": "10-06 15:46",
+      "verdict": "ENABLE",
+      "gate": "PASS",
+      "note_zh": "中文 168/171；功能接纳，默认关闭",
+      "note_en": "Chinese 168/171; capability admitted, default OFF",
+      "source_gain": null
+    },
+    {
+      "slug": "minicpm-dspark-residual-profile",
+      "label_zh": "实际验证路径剖析",
+      "label_en": "Verification-path profile",
+      "kind": "measure",
+      "start_shanghai": "10-06 18:04",
+      "verdict": "STOP",
+      "gate": "PASS",
+      "note_zh": "开启耗时为关闭的 2.23 倍；验证占墙钟 82.24%",
+      "note_en": "ON costs 2.23x OFF; verification wall share 82.24%",
+      "source_gain": null
+    },
+    {
+      "slug": "minicpm-dspark-row-grid-batch",
+      "label_zh": "残差与归一化行批处理",
+      "label_en": "Residual / norm row batching",
+      "kind": "reject",
+      "start_shanghai": "10-06 21:04",
+      "verdict": "STOP",
+      "gate": "FAIL",
+      "note_zh": "一对慢 0.96%；独立复测也未过",
+      "note_en": "One pair 0.96% slower; independent draw also fails",
+      "source_gain": {
+        "scope": "worker exact-source ON vs ON; not cumulative",
+        "before_ms": 3715.523645827978,
+        "after_ms": 3662.0665699275055,
+        "median_pair_gain_pct": 0.5210204437461088,
+        "all_pairs_positive": false,
+        "case_guard_passed": true
+      }
+    },
+    {
+      "slug": "minicpm-dspark-batched-m1-projections",
+      "label_zh": "批量单行投影",
+      "label_en": "Batched M1 projections",
+      "kind": "gain",
+      "start_shanghai": "10-06 23:38",
+      "verdict": "ENABLE",
+      "gate": "PASS",
+      "note_zh": "五对均改善；独立收益中位数 67.85%",
+      "note_en": "All five pairs improve; independent median gain 67.85%",
+      "source_gain": {
+        "scope": "worker exact-source ON vs ON; not cumulative",
+        "before_ms": 3599.8240156484985,
+        "after_ms": 1142.561838730638,
+        "median_pair_gain_pct": 68.30331537381774,
+        "all_pairs_positive": true,
+        "case_guard_passed": true
+      }
+    },
+    {
+      "slug": "minicpm-dspark-official-draft-graph",
+      "label_zh": "完整官方草稿图编译",
+      "label_en": "Whole official draft graph",
+      "kind": "reject",
+      "start_shanghai": "10-07 01:31",
+      "verdict": "STOP",
+      "gate": "FAIL",
+      "note_zh": "两对变慢，未满足所有配对均改善",
+      "note_en": "Two pairs slower; all-positive rule fails",
+      "source_gain": {
+        "scope": "worker exact-source ON vs ON; not cumulative",
+        "before_ms": 1102.463256783833,
+        "after_ms": 1106.0395200160424,
+        "median_pair_gain_pct": 0.11884722757228858,
+        "all_pairs_positive": false,
+        "case_guard_passed": true
+      }
+    },
+    {
+      "slug": "minicpm-dspark-tapped-prefill-graph",
+      "label_zh": "带隐藏状态的预填充编译",
+      "label_en": "Tapped prefill compilation",
+      "kind": "reject",
+      "start_shanghai": "10-07 02:47",
+      "verdict": "STOP",
+      "gate": "FAIL",
+      "note_zh": "一对慢 1.95%，未满足稳定性规则",
+      "note_en": "One pair 1.95% slower; stability rule fails",
+      "source_gain": {
+        "scope": "worker exact-source ON vs ON; not cumulative",
+        "before_ms": 1098.2663089936084,
+        "after_ms": 1092.1349972394944,
+        "median_pair_gain_pct": 0.14941989569901953,
+        "all_pairs_positive": false,
+        "case_guard_passed": true
+      }
+    },
+    {
+      "slug": "minicpm-dspark-native-attention",
+      "label_zh": "原生注意力执行形状",
+      "label_en": "Native attention geometry",
+      "kind": "reject",
+      "start_shanghai": "10-07 04:01",
+      "verdict": "STOP",
+      "gate": "FAIL",
+      "note_zh": "总体更快，但一道中文题慢 15.81%",
+      "note_en": "Aggregate faster; one Chinese case 15.81% slower",
+      "source_gain": {
+        "scope": "worker exact-source ON vs ON; not cumulative",
+        "before_ms": 1097.6556303485029,
+        "after_ms": 1055.9944496359753,
+        "median_pair_gain_pct": 3.5028495398664887,
+        "all_pairs_positive": true,
+        "case_guard_passed": false
+      }
+    },
+    {
+      "slug": "minicpm-dspark-markov-subgraph",
+      "label_zh": "草稿依赖链局部编译",
+      "label_en": "Markov subgraph compilation",
+      "kind": "reject",
+      "start_shanghai": "10-07 05:19",
+      "verdict": "STOP",
+      "gate": "FAIL",
+      "note_zh": "三对变慢；一道题慢 7.16%",
+      "note_en": "Three pairs slower; one case 7.16% slower",
+      "source_gain": {
+        "scope": "worker exact-source ON vs ON; not cumulative",
+        "before_ms": 1085.3078350799722,
+        "after_ms": 1093.1371313368993,
+        "median_pair_gain_pct": -0.7589908057713604,
+        "all_pairs_positive": false,
+        "case_guard_passed": false
+      }
+    },
+    {
+      "slug": "minicpm-dspark-norm-padding-layout",
+      "label_zh": "归一化输出填充布局",
+      "label_en": "Norm output padding layout",
+      "kind": "filter",
+      "start_shanghai": "10-07 06:32",
+      "verdict": "STOP",
+      "gate": "n/a",
+      "note_zh": "筛选中位数慢 0.14%；未写运行时源码",
+      "note_en": "Screen median 0.14% slower; no runtime edit",
+      "source_gain": null
+    },
+    {
+      "slug": "minicpm-dspark-final-qualification",
+      "label_zh": "精确版本最终资格验证",
+      "label_en": "Exact-tip final qualification",
+      "kind": "measure",
+      "start_shanghai": "10-07 06:49",
+      "verdict": "STOP",
+      "gate": "PASS",
+      "note_zh": "32 个完整回答、640 个输出及独立验证通过",
+      "note_en": "32 full answers, 640 outputs and independent checks pass",
+      "source_gain": null
+    }
+  ],
+  "evidence_sha256": {
+    "campaigns/minicpm5-m4-dspark-24h/FINAL-CAMPAIGN-STATE.json": "d9dbde2017d471e9602b19b92b9079a5502f60c4d470c8a183974e628b4cb6cf",
+    "campaigns/minicpm5-m4-dspark-24h/FINAL-STATE-SNAPSHOT.json": "2d0dee7e758937488a2145d2a8e1036335eeb012005c82322b95713136b49b98",
+    "campaigns/minicpm5-m4-dspark-24h/delivery-qualification/df20140e26ea-1791330081352327000/reviewed-receipt-1791332455065490000.json": "2e2f4fea379cf8f05b7f93fe7a9da04fc5fb241cf36785b4fa6cef85e737d0bd",
+    "campaigns/minicpm5-m4-dspark-24h/measurement-review/BATCHED-M1-INDEPENDENT-RECEIPT-REVIEW-20261006.json": "624d72b4dd1d668221ecbe80f2dfdedfc1cda8ec67cd0e0c3babd67740bd3191",
+    "runs/minicpm-dspark-preparation/RESULT.md": "62e8f58df759ee3274fe9d577bb801abd6e8e70640f881b955b704efb807f7a7",
+    "runs/minicpm-dspark-preparation/META.md": "5cca38e394c282b3976a6472eafdde89dc5452c8af75563ca2ad4d3870238b19",
+    "runs/minicpm-dspark-preparation/.task-contract.json": "dc769aac5dacadffb6067218587be207efce77d6820d8452ac5226297f75d82c",
+    "runs/minicpm-dspark-native-bringup/RESULT.md": "b2c146e52794941bab0d33cecbab43dc3310eca197847adbede8e3954dd9440d",
+    "runs/minicpm-dspark-native-bringup/META.md": "1d07d4679e64da1365a792203e6b262a64941a7c8e4db2dada43fc474e2710dc",
+    "runs/minicpm-dspark-native-bringup/.task-contract.json": "de811109b16b11ce84273507e59091e158571b89fd286665af50f46a7a3621c8",
+    "runs/minicpm-dspark-block-parity/RESULT.md": "c4791c883f38ba4f5f6c5ff3109a903c51015b9fc2fef52d649a2c182ff19168",
+    "runs/minicpm-dspark-block-parity/META.md": "409d9ace5c7b7d9448834e0ab0a0f93003b85794585d08d906bc2456bc1e61e6",
+    "runs/minicpm-dspark-block-parity/.task-contract.json": "f33c37380291aefb4feaa89703785e9da69804a81f64769ca393f703142ebb3d",
+    "runs/minicpm-dspark-residual-profile/RESULT.md": "7e38534fffb87c0623a4f1b45f181cef10ba57707612194a5f62b60b5b07960f",
+    "runs/minicpm-dspark-residual-profile/META.md": "3ae2d9a74c667d553602568bbb1f2d6d419037b9c02b7faaec521b8911d32bf4",
+    "runs/minicpm-dspark-residual-profile/.task-contract.json": "62c656fb615cc062a064480141a61573c2465b33fc3d49c97bef542ef8a7537f",
+    "runs/minicpm-dspark-row-grid-batch/RESULT.md": "7b0d893a6c0ca07be77d2f22805085b54f09ab96b7c4ed5c1e59574f6e5a3fed",
+    "runs/minicpm-dspark-row-grid-batch/META.md": "ca6e3f38571606e4a6e084b569f5ab1ae34310ed7f1f861c087cd9824f13454a",
+    "runs/minicpm-dspark-row-grid-batch/.task-contract.json": "0d60955bb48b45cff2b9e901e2db6eb965186c3aa93ae26fdd3060585aff2ec3",
+    "runs/minicpm-dspark-row-grid-batch/evidence/source-pair.json": "9357670b2a150dec935a9dd65f70969e966706d2e91ab6e1f8f3cc936215893c",
+    "runs/minicpm-dspark-batched-m1-projections/RESULT.md": "47336d17b77ee23e4909b28770d4d9ff346d981e0cabf071f41ff9ee8b7c6e52",
+    "runs/minicpm-dspark-batched-m1-projections/META.md": "1c2cfe91f36c1096c9c7bad77fa5c9163f23455b9fbcdd9fe04e816ca988a7e4",
+    "runs/minicpm-dspark-batched-m1-projections/.task-contract.json": "f90d80da212cd61faf664eae500843d83aa3f37f9e9e2e9908f6b27b3baa9f75",
+    "runs/minicpm-dspark-batched-m1-projections/evidence/source-pair.json": "64e0095b44a460dcf6dfa19834deb5c876c342913f54a9d48e67ee0d40d76e3f",
+    "runs/minicpm-dspark-official-draft-graph/RESULT.md": "32790d7bb9b76b5dfd2ca3c08ee109e45decac26dbe62e0183b10b7f386b1f25",
+    "runs/minicpm-dspark-official-draft-graph/META.md": "a1100483f8bf10bf95d935d45e69caaa6d8a00c96de614f66e8cdeae641cd752",
+    "runs/minicpm-dspark-official-draft-graph/.task-contract.json": "124101a6f1978746075cd7b21305299234cc0cbbe16277f70102101f9bac4473",
+    "runs/minicpm-dspark-official-draft-graph/evidence/source-pair.json": "f1edf034bec2d72ce42aedf9615becfeed06e3dbea7801f9ae98300f44f4c352",
+    "runs/minicpm-dspark-tapped-prefill-graph/RESULT.md": "b5dd4e3646bffe4d6ae54980cf3e2cfbb4351b5b106612b1278ac9c0ce37592c",
+    "runs/minicpm-dspark-tapped-prefill-graph/META.md": "b0b9fe8d3195d9de78df257e92853bea4c4fe2d5ce339717f8756635c1964a84",
+    "runs/minicpm-dspark-tapped-prefill-graph/.task-contract.json": "776c8484d00f4a449e4febde307cb8292797506871336fb97f59fe04f1319618",
+    "runs/minicpm-dspark-tapped-prefill-graph/evidence/source-pair.json": "0b14c9efe8986f895c340e0be702bebcdf352b2abf79c260831d49bf0b3d1a92",
+    "runs/minicpm-dspark-native-attention/RESULT.md": "1d991f744af8cb52ba00467bf90961b6fc0ee9671afeaceb0a5d6a612566ab8f",
+    "runs/minicpm-dspark-native-attention/META.md": "45f396b2dcce48db90cb7ec1244c6eddd260c6a2bce683b47aad012043a7523c",
+    "runs/minicpm-dspark-native-attention/.task-contract.json": "630b70ee5f879ecf48d1b266ef67fbb841715367a8ba334b9dc3239901b0d4b1",
+    "runs/minicpm-dspark-native-attention/evidence/source-pair.json": "4d5c43802f0fa4f1280efe4b6d5c38afbc3e18a1e86be4300d71b4c84dc46a1d",
+    "runs/minicpm-dspark-markov-subgraph/RESULT.md": "36ae9b515003f6e7e80ca851d504c19a050ccf7a71d383ed070755fea6020c3c",
+    "runs/minicpm-dspark-markov-subgraph/META.md": "b8186fa3bb2fe19a61f07b027a563c127b6362430e198a30995656b2e827c827",
+    "runs/minicpm-dspark-markov-subgraph/.task-contract.json": "3df5c40cc1a22ed540977a5c0005116ca926208a5714d5acedafe0f544ad636c",
+    "runs/minicpm-dspark-markov-subgraph/evidence/source-pair.json": "fc5dc5abd7035cf88e57b47d5bd625597a4d218aad83efe734755532a21b7471",
+    "runs/minicpm-dspark-norm-padding-layout/RESULT.md": "3b92f6ba462fedd6e0fca37b92cfdbf0f8be56d3e4eb1a1da463d1c26d201496",
+    "runs/minicpm-dspark-norm-padding-layout/META.md": "f60392a010973dec05cf68cfed62159bd023187704ba307d3fa085086fec87a1",
+    "runs/minicpm-dspark-norm-padding-layout/.task-contract.json": "5970483fea0cf116f85f5e8827cd5de3f4cdcd840362a0c20a0252ebab277f98",
+    "runs/minicpm-dspark-final-qualification/RESULT.md": "2d94703b9bbcddf86d9e83de45a94a132123ea1eea96d0690965f8a87b1fbbf2",
+    "runs/minicpm-dspark-final-qualification/META.md": "98637152b2c03a5eb899d45e8723f38a30552e37fe815a87b657eec5b3d9d3ec",
+    "runs/minicpm-dspark-final-qualification/.task-contract.json": "24320a3d47bb0582bd39d074e0d34e9f75c38e96c44ce2362efd719811986b40"
+  },
+  "limits": [
+    "Not a SGLang or llama.cpp rerun or comparison.",
+    "Unmeasured tasks have null gain, not zero gain.",
+    "Pair median gain differs from the ratio of aggregate metrics.",
+    "Rejected-source draws cannot be added to accepted gains.",
+    "Public OFF/ON costs do not admit default ON."
+  ]
+}
