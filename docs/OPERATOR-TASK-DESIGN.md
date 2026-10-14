@@ -6,6 +6,10 @@ This guide adapts the KDA task-design method to EngineTailor's existing
 campaign, compiled task and independent verification authorities.
 
 Use [tasks/TEMPLATE.md](../tasks/TEMPLATE.md), especially sections 1d and 1e.
+Agents get the operational form of sections 1, 3, 6 and 8 from the
+[`enginetailor-measurement-design` skill](../skills/enginetailor-measurement-design/SKILL.md),
+including runnable host, statistics and admission-power checks; this document is
+the rationale and review record.
 This is a preparation and review standard, **not a new task schema, service API
 or automatic enforcement implementation**. No command called `profile`,
 `canary` or `confirm` becomes available merely because it appears below.
@@ -320,9 +324,10 @@ trace collection in [`metal-profile-report`](../skills/metal-profile-report/SKIL
   SiLU versus FP32 SiLU, differ by a few ULP. Both fit a budget anchored to
   accepted implementations; neither passes a bit-exact gate.
 
-A reference implementation of sections 1, 3, 6 and 8 (owner, evaluator, rank
-statistics, breakdown, trace template and report) is under `control/` on branch
-`clef-layer/prefill-harness-20261014`. Reuse its structure; re-derive cells,
+The skill's `scripts/` hold the reusable pieces (rank statistics, admission
+power, host facts). Full reference harnesses (owner, evaluator, breakdown, trace
+template and report) are under `control/` on branch
+`clef-layer/prefill-harness-20261014`. Reuse their structure; re-derive cells,
 weights and oracle for each target.
 
 ## 9. Review before dispatch

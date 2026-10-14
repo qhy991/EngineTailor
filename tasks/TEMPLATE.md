@@ -151,8 +151,9 @@ shape needs its own evidence. Keep separate rows for unmeasured cases.
 
 ## 1e. Operator/layer evidence contract (when optimizing a bounded region)
 
-Follow `docs/OPERATOR-TASK-DESIGN.md` from the repository root. These are
-reviewed preparation records, not new compiled fields or service actions.
+Load the `enginetailor-measurement-design` skill and follow
+`docs/OPERATOR-TASK-DESIGN.md` from the repository root. These are reviewed
+preparation records, not new compiled fields or service actions.
 Keep this section brief for other task types and state why it is not applicable.
 
 | Required record | Fill with this target's evidence and existing authority |

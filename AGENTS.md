@@ -112,7 +112,10 @@ choices in `TASK.md` and its compiled contract, and role behavior here. A local
 not create another acceptance rule. Use the
 [instruction ownership and handoff conventions](docs/AGENT-OPTIMIZATION.md#instruction-ownership)
 when preparing new packages. Do not retrofit frozen historical tasks.
-For a new operator or layer task, apply
+For a new operator or layer task, load the `enginetailor-measurement-design`
+skill before writing its TASK, judge or evaluator, run its `host_check.py` on the
+target host and its `admission_power.py` on the A/A calibration, and pin the skill
+in every worker package's skill set. Then apply
 [the task design standard](docs/OPERATOR-TASK-DESIGN.md) and fill template section
 1e: production-derived cells, a higher-precision oracle with a budget anchored to
 accepted implementations, worker-visible skills, authorized profiling, live ABI,
