@@ -80,20 +80,25 @@ covered in `docs/MLX-METAL.md`; trace collection in `metal-profile-report`.
 
 ## Host differences seen so far
 
-Run `scripts/host_check.py` on every new host and keep its JSON with the task.
+Run `scripts/host_check.py` (CPU only) and
+`metal-profile-report/scripts/shader_timeline_probe.sh` (about 30 s of GPU, takes
+the Metal lock) on every new host and keep both JSON files with the task.
 
 | Host | GPU | Shader Timeline (macOS 27.0.1, Xcode 27.0) | Measurement notes |
 |---|---|---|---|
-| MacBook Pro M1 Pro 16 GiB | 14-core G13X | Unavailable: enabled but zero rows, samples and counter info | Breakdown is the attribution path; desktop apps keep swap high |
-| Mac mini M4 16 GiB | 10-core G16 | Works: thousands of named target rows | Several campaigns share one GPU; queue through locks |
-| MacBook Air M2 | 8/10-core G14, fanless | Unknown: probe once with a bound template before relying on it | Thermal throttling under sustained load; read thermal pressure per block |
+| MacBook Pro M1 Pro 16 GiB (MacBookPro18,3) | 14-core G13X | Unavailable: 0 shader rows, samples and counter info; "Selected counter profile is not supported on target device" | Use the stage breakdown; desktop apps keep swap high |
+| MacBook Air M2 16 GiB (Mac14,2) | 10-core G14G, fanless | Unavailable: same result and warning as M1 Pro | Thermal pressure was 2 (heavy) before any GPU work while Spotlight and ecosystemd were busy; no MLX installed by default |
+| Mac mini M4 16 GiB | 10-core G16 | Works: 540–1377 named rows for the 4 s probe, thousands in model captures | Several campaigns share one GPU; queue through locks |
 
-Treat unknown cells as unknown; probe once, record, and do not recapture
-repeatedly hoping for a different result.
+On hosts without Shader Timeline, attribution comes from the synchronized stage
+breakdown; command-buffer and GPU-interval tables still record timelines.
 
 ## Remote hosts
 
 - Non-login SSH shells on macOS omit `/opt/homebrew/bin`; launch agents and
   services with an explicit PATH or `codex app-server` exits 127.
-- Tailscale can reach a host while its firewall drops SSH on the tailnet
-  interface; the LAN address may still work. Record which address a run uses.
+- Tailscale can reach a host (ping works) while TCP to the tailnet address
+  times out; the LAN address may still work. Seen on an MBA running a
+  Shadowrocket tunnel. Record which address a run uses.
+- `xcrun swiftc` from Command Line Tools can be older than its SDK; set
+  `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` for Metal probes.

@@ -43,6 +43,15 @@ def memory():
             'swapins': count('Swapins'), 'swapouts': count('Swapouts'), 'pressure': run(['/usr/bin/memory_pressure', '-Q'])}
 
 
+def machine_name():
+    """Marketing name ('MacBook Air'); hw.model is 'Mac14,2' on newer machines and says nothing."""
+    out = run(['/usr/sbin/system_profiler', 'SPHardwareDataType', '-json'], timeout=30)
+    try:
+        return json.loads(out)['SPHardwareDataType'][0].get('machine_name') if out else None
+    except (ValueError, KeyError, IndexError):
+        return None
+
+
 def thermal():
     out = run(['/usr/bin/notifyutil', '-g', 'com.apple.system.thermalpressurelevel']) or ''
     level = re.search(r'(\d+)\s*$', out)
@@ -74,10 +83,10 @@ def main(argv=None):
     p.add_argument('--python', help='model environment interpreter; reports its MLX version')
     p.add_argument('--output')
     a = p.parse_args(argv)
-    model = sysctl('hw.model') or ''
+    model, name = sysctl('hw.model') or '', machine_name() or ''
     report = {
-        'epoch': time.time(), 'hostname': platform.node(), 'hw_model': model,
-        'chip': sysctl('machdep.cpu.brand_string'), 'fanless': model.startswith('MacBookAir'),
+        'epoch': time.time(), 'hostname': platform.node(), 'hw_model': model, 'machine_name': name,
+        'chip': sysctl('machdep.cpu.brand_string'), 'fanless': 'MacBook Air' in name or model.startswith('MacBookAir'),
         'macos': platform.mac_ver()[0], 'boot': sysctl('kern.boottime'), 'load_average': os.getloadavg(),
         'gpu': gpu(), 'memory': memory(), 'thermal': thermal(), 'locks': locks(), 'heavy_processes': heavy_processes(),
         'xcode': run(['/usr/bin/xcrun', 'xctrace', 'version'], timeout=30),
@@ -86,6 +95,8 @@ def main(argv=None):
     notes = []
     if report['fanless']:
         notes.append('fanless: expect thermal throttling under sustained GPU load; keep blocks short and read thermal pressure per block')
+    if (report['thermal']['thermal_pressure_level'] or 0) > 0:
+        notes.append('thermal pressure is already above nominal before any GPU work: wait or remove background load before calibrating')
     if (report['memory']['swap_used_mib'] or 0) > 0.5 * report['memory']['physical_bytes'] / 2**20:
         notes.append('swap above half of RAM: close large apps or expect many invalidated blocks')
     if len(report['gpu']['registry_ids']) != 1:
