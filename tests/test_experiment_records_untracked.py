@@ -15,7 +15,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-RECORD_ROOTS = ("campaigns", "runs", "reports")
+RECORD_ROOTS = ("campaigns", "runs", "reports", "docs/research", "docs/storage-cleanup")
 
 
 def _git(*args: str) -> subprocess.CompletedProcess:
@@ -43,14 +43,15 @@ class ExperimentRecordsUntracked(unittest.TestCase):
             "runs/s/RESULT.md", "runs/s/META.md", "runs/INDEX.md",
             "campaigns/c/OBJECTIVE.md", "campaigns/c/RESULT.md",
             "campaigns/c/archive-retention/s.json", "campaigns/templates/OBJECTIVE.example.md",
-            "reports/r/REPORT.md",
+            "reports/r/REPORT.md", "docs/research/r/SUMMARY.md",
         ]
         dropped = [
             "runs/s/TASK.md", "runs/s/diff.patch", "runs/s/evidence/gate.json",
             "runs/s/sub/RESULT.md", "campaigns/c/events.jsonl",
             "campaigns/c/campaign_state.json", "campaigns/c/calibration/receipt.json",
             "campaigns/c/hmz-evaluations/e/a.json", "reports/r/timing.json",
-            "reports/r/raw/notes.md",
+            "reports/r/raw/notes.md", "docs/research/r/MANIFEST.json", "docs/research/r/a.patch",
+            "docs/research/r/campaigns/c/result.json", "docs/storage-cleanup/worktrees.json",
         ]
         for path in kept:
             with self.subTest(path=path):

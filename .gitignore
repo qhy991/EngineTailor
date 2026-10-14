@@ -28,6 +28,10 @@ __pycache__/
 /reports/*/**
 !/reports/*/**/
 !/reports/*/*.md
+/docs/research/*/**
+!/docs/research/*/**/
+!/docs/research/*/*.md
+/docs/storage-cleanup/
 
 # Pinned inputs: frozen records that tracked code, tests or target manifests
 # read by path (oracles, semantic references, reviewed templates). Add one only

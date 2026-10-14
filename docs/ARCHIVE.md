@@ -34,6 +34,8 @@ record. Records stay on the host that produced them and never go to GitHub or
 | `campaigns/<name>/` | `OBJECTIVE.md`, `RESULT.md`, `archive-retention/*.json`, pinned inputs | state, events, plans, manager files, evaluations, receipts, logs |
 | `campaigns/templates/` | all | — |
 | `reports/<name>/` | top-level `*.md` | data, traces, nested files |
+| `docs/research/<name>/` | top-level `*.md` | patches, manifests, receipts, nested files |
+| `docs/storage-cleanup/` | — | everything |
 | task branches | source, tests, `TASK.md`, `RESULT.md`, reusable notes | `evidence/`, round notes, receipts, logs, copied skills |
 
 A frozen input that a target's gates, launchers or target spec read (reference
