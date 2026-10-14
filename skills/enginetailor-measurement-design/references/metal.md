@@ -87,7 +87,7 @@ the Metal lock) on every new host and keep both JSON files with the task.
 | Host | GPU | Shader Timeline (macOS 27.0.1, Xcode 27.0) | Measurement notes |
 |---|---|---|---|
 | MacBook Pro M1 Pro 16 GiB (MacBookPro18,3) | 14-core G13X | Unavailable: 0 shader rows, samples and counter info; "Selected counter profile is not supported on target device" | Use the stage breakdown; desktop apps keep swap high |
-| MacBook Air M2 16 GiB (Mac14,2) | 10-core G14G, fanless | Unavailable: same result and warning as M1 Pro | Thermal pressure was 2 (heavy) before any GPU work while Spotlight and ecosystemd were busy; no MLX installed by default |
+| MacBook Air M2 16 GiB (Mac14,2) | 10-core G14G, fanless | Unavailable: same result and warning as M1 Pro | Thermal pressure was 2 (heavy) before any GPU work while Spotlight and ecosystemd were busy; existing envs are MLX 0.31.2 (other hosts 0.32.3), so record versions before comparing hosts |
 | Mac mini M4 16 GiB | 10-core G16 | Works: 540–1377 named rows for the 4 s probe, thousands in model captures | Several campaigns share one GPU; queue through locks |
 
 On hosts without Shader Timeline, attribution comes from the synchronized stage
