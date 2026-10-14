@@ -149,6 +149,28 @@ Reproduction entry: {{EXISTING_COMMAND_OR_DOCUMENT_PATH}}. Bind every measured
 case to its exact candidate commit and source digest; a later commit or another
 shape needs its own evidence. Keep separate rows for unmeasured cases.
 
+## 1e. Operator/layer evidence contract (when optimizing a bounded region)
+
+Follow `docs/OPERATOR-TASK-DESIGN.md` from the repository root. These are
+reviewed preparation records, not new compiled fields or service actions.
+Keep this section brief for other task types and state why it is not applicable.
+
+| Required record | Fill with this target's evidence and existing authority |
+|---|---|
+| Boundary and ABI | {{CALL_SITE_AND_PHASE}}; {{LIVE_LAYOUT_STATE_AND_LIFETIME_EVIDENCE}}; {{SUPPORTED_CASES_AND_PREPARATION_COST}} |
+| Skills and tools | {{WORKER_VISIBLE_SKILL_PATHS_AND_HASHES}}; {{CPU_SMOKE_RECEIPT}}; {{READ_SKILLS_AND_RECIPES}}; {{MISSING_CAPABILITIES}} |
+| Profiling | {{EXISTING_AUTHORIZED_COLLECT_AND_REPLAY_COMMANDS}}; {{CASE_SOURCE_BINDING}}; {{RAW_EXPORT_AND_SCHEMA}}; {{CAPS_AND_CLEANUP}} |
+| Apparatus and inference | {{NATIVE_NATIVE_CALIBRATION}}; {{PRE_POST_DRIFT_RULE}}; {{PAIRING_AND_DIRECTIONAL_RULE}}; {{INDEPENDENT_CONFIRMATION_RESERVE}} |
+| Iteration and recovery | {{TRIAL_IDS_AND_PARENT_BINDINGS}}; {{FAILED_ATTEMPT_ACCOUNTING}}; {{INCUMBENT_ROLLBACK_AND_RESUME_RECORD}} |
+| Promotion boundary | {{REGISTERED_FULL_TARGET_GATE_AND_REAL_OUTPUT_REVIEW}}; {{INDEPENDENT_VERIFICATION}} |
+
+Put exact permitted stage commands and budgets in section 1d; reference them
+here instead of defining a second set. Keep throughput/latency boundaries and
+instrumented/unprofiled runs separate. Layout-normalized saved inputs are not
+proof of a production ABI. Apparatus noise tolerance is not a minimum speedup;
+use the declared stable-positive rule without a universal effect-size floor.
+Operator evidence only nominates a candidate for complete-target verification.
+
 ## 2. Ground rules (non-negotiable)
 - Work ONLY in this worktree. Never change the reference oracle (the reference
   path in model.py), harness.py, or the bench_*/profile tools — they are the judges.

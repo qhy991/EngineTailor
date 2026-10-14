@@ -1,9 +1,17 @@
 # Exact reviewed minimal substrate inventory.
+.agents/skills/enginetailor-acceptance/SKILL.md
 .agents/skills/enginetailor-engine-design/SKILL.md
 .agents/skills/enginetailor-hillclimb/SKILL.md
+.agents/skills/enginetailor-launch-graph/SKILL.md
+.agents/skills/enginetailor-profiling/SKILL.md
+.agents/skills/nsys-enginetailor/SKILL.md
 .base-source.json
+.claude/skills/enginetailor-acceptance/SKILL.md
 .claude/skills/enginetailor-engine-design/SKILL.md
 .claude/skills/enginetailor-hillclimb/SKILL.md
+.claude/skills/enginetailor-launch-graph/SKILL.md
+.claude/skills/enginetailor-profiling/SKILL.md
+.claude/skills/nsys-enginetailor/SKILL.md
 .gitignore
 AGENTS.md
 CITATION.cff
@@ -30,6 +38,7 @@ docs/HUMANIZE-EXECUTOR.md
 docs/METRIC-CONTRACT.md
 docs/NAMING.md
 docs/NATIVE-ENGINE-FLOOR-checklist.md
+docs/OPERATOR-TASK-DESIGN.md
 docs/OPTIMIZATION-FLOOR-checklist.md
 docs/PHILOSOPHY.md
 docs/QUALITY-EVAL.md
@@ -256,9 +265,11 @@ scripts/capture_experiment_env.py
 scripts/make_base.sh
 scripts/optimize.sh
 scripts/probe_vendor_env.py
+scripts/sync-skills.sh
 skills/enginetailor-acceptance/SKILL.md
 skills/enginetailor-engine-design/SKILL.md
 skills/enginetailor-hillclimb/SKILL.md
+skills/enginetailor-launch-graph/SKILL.md
 skills/enginetailor-profiling/SKILL.md
 skills/nsys-enginetailor/SKILL.md
 targets/quantization/README.md

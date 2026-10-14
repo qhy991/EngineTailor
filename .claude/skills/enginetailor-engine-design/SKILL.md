@@ -146,6 +146,12 @@ state ownership and execution schedule readable together.
 
 ## Turn the design into a bounded experiment
 
+For operator/layer work, use `docs/OPERATOR-TASK-DESIGN.md` and section 1e of
+`tasks/TEMPLATE.md` from the repository root. Verify skills in the actual worker
+checkout, map profiling to existing authorized APIs, preserve live tensor layouts,
+and predeclare native controls, confirmation and resume/accounting rules. These
+records are reviewed instructions, not new compiler fields or device permissions.
+
 Consult applicable recipes and their reopen conditions. In the manager's
 prospective plan, record the hypothesis before the worker starts: exact base,
 direction, measured boundary, state protocol, expected gain range, evidence,

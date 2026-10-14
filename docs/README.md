@@ -11,6 +11,7 @@
 ## Contracts and verification
 
 - [Target lifecycle](TARGET-LIFECYCLE.md) and [task contract](TASK-CONTRACT.md).
+- [Operator/layer task design](OPERATOR-TASK-DESIGN.md): profiling, skills, live ABI, noise calibration and bounded iteration.
 - [Ecosystem intake](ECOSYSTEM-INTAKE.md), [optimization floor](OPTIMIZATION-FLOOR-checklist.md), [native engine floor](NATIVE-ENGINE-FLOOR-checklist.md).
 - [Experiment protocol](EXPERIMENT.md), [metrics](METRIC-CONTRACT.md), [benchmark methodology](BENCHMARK-METHODOLOGY.md), [quality evaluation](QUALITY-EVAL.md).
 - [Engine export](ENGINE-EXPORT.md), [plugin SDK](PLUGIN-SDK.md), [capsule catalog](CAPSULE-CATALOG.md).

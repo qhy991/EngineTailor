@@ -112,6 +112,10 @@ choices in `TASK.md` and its compiled contract, and role behavior here. A local
 not create another acceptance rule. Use the
 [instruction ownership and handoff conventions](docs/AGENT-OPTIMIZATION.md#instruction-ownership)
 when preparing new packages. Do not retrofit frozen historical tasks.
+For a new operator or layer task, apply
+[the task design standard](docs/OPERATOR-TASK-DESIGN.md) and fill template section
+1e: worker-visible skills, authorized profiling, live ABI, calibrated comparison
+and source-bound iteration. These preparation records do not replace the gate.
 
 At each handoff, reconcile the latest trusted status and terminal receipts with
 the exact request, candidate and workload before taking the next action. A stale

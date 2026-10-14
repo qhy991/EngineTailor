@@ -26,7 +26,10 @@ gate module, precision, FP8 baseline attribute, environment, or argv.
 
 ## Version 2
 
-Start new tasks from `tasks/TEMPLATE.md`. These fields are required:
+Start new tasks from `tasks/TEMPLATE.md`. For operator/layer work, also use the
+[preparation standard](OPERATOR-TASK-DESIGN.md) and template section 1e. Those
+review records do not add compiler fields, service actions or acceptance authority.
+These fields are required:
 
 | Field | Meaning |
 |---|---|

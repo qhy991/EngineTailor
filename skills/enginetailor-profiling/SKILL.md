@@ -35,6 +35,14 @@ measured share you attacked.
 
 ## 2. Availability — `base` strips most of these
 
+For operator/layer task preparation, follow `docs/OPERATOR-TASK-DESIGN.md`
+from the repository root. On Metal, use a pinned available Metal collector/skill
+through the existing trusted executor; the Nsight ladder below names CUDA tools.
+Capture and replay share the measurement lease. Preserve lazy execution boundaries
+and report tool startup, valid capture, parsed export and attribution separately.
+An installed host skill or nonempty trace does not establish worker access or a
+usable profile; missing service capabilities require preparation, not bypass.
+
 The projection (`base-manifest.exclude`) strips family-bound tooling, because
 those modules eager-import Qwen3 and would break `python -m enginetailor.smoke` on
 base. This skill ships **in** base, so read this table before assuming a
