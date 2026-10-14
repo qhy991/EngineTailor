@@ -1,0 +1,1678 @@
+{
+  "sha": "d6042f38f0aa7dd3e03a2a406111d725056d45a3",
+  "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/trees/d6042f38f0aa7dd3e03a2a406111d725056d45a3",
+  "tree": [
+    {
+      "path": ".github",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "ff7066e360966a71a5e972c83231ec407e6f0086",
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/trees/ff7066e360966a71a5e972c83231ec407e6f0086"
+    },
+    {
+      "path": ".github/workflows",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "9b294f5d4ad47d0154e9dcd652eec9ab0cf91fd4",
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/trees/9b294f5d4ad47d0154e9dcd652eec9ab0cf91fd4"
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "1e03e4154f1d5e247a5ba00ec671fb7700b5754d",
+      "size": 1658,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/1e03e4154f1d5e247a5ba00ec671fb7700b5754d"
+    },
+    {
+      "path": ".github/workflows/docs.yml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "87b8c42584807eec531cf4db0f41f6cf7d480b13",
+      "size": 1660,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/87b8c42584807eec531cf4db0f41f6cf7d480b13"
+    },
+    {
+      "path": ".gitignore",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ef26aa795235e12a573dfa37b9aaa42f9eb3df2b",
+      "size": 484,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/ef26aa795235e12a573dfa37b9aaa42f9eb3df2b"
+    },
+    {
+      "path": "CHANGELOG.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "867cdea03a94babb527f282f5ac6d0d06d08b4b3",
+      "size": 150695,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/867cdea03a94babb527f282f5ac6d0d06d08b4b3"
+    },
+    {
+      "path": "CONTRIBUTING.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ead188624e9140fd595561dd8a27c74372819918",
+      "size": 2805,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/ead188624e9140fd595561dd8a27c74372819918"
+    },
+    {
+      "path": "Casks",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "17bad4ae92a61e4c5d66a44374f0fbb6afbcdb10",
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/trees/17bad4ae92a61e4c5d66a44374f0fbb6afbcdb10"
+    },
+    {
+      "path": "Casks/mlx-dspark.rb",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "4059c8081619d2bbe1be1d1a93c31ef6ed364c96",
+      "size": 3320,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/4059c8081619d2bbe1be1d1a93c31ef6ed364c96"
+    },
+    {
+      "path": "LICENSE",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "08d1b4fa2a7c4584494c87da735e52d4070a5cbd",
+      "size": 1064,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/08d1b4fa2a7c4584494c87da735e52d4070a5cbd"
+    },
+    {
+      "path": "NOTICE",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "1bfea2d053858fdcadd9f90b6cedc77dbe775cfa",
+      "size": 3591,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/1bfea2d053858fdcadd9f90b6cedc77dbe775cfa"
+    },
+    {
+      "path": "README.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d2a7231ebc61c504bbf45bd92f8d614bba2b9add",
+      "size": 108150,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/d2a7231ebc61c504bbf45bd92f8d614bba2b9add"
+    },
+    {
+      "path": "SECURITY.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "18e9947b4701140615f85bf3918b82c4210bc9ff",
+      "size": 1933,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/18e9947b4701140615f85bf3918b82c4210bc9ff"
+    },
+    {
+      "path": "apps",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "e56f2b63cdd77949ed83006f44a0f57f85393f3b",
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/trees/e56f2b63cdd77949ed83006f44a0f57f85393f3b"
+    },
+    {
+      "path": "apps/MacApp",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "c194871e90824a324913f4e7a0537d0b9d1ec53f",
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/trees/c194871e90824a324913f4e7a0537d0b9d1ec53f"
+    },
+    {
+      "path": "apps/MacApp/Package.swift",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3f2a91f242f220c59264c032a6cc160dbf00d03f",
+      "size": 3445,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/3f2a91f242f220c59264c032a6cc160dbf00d03f"
+    },
+    {
+      "path": "apps/MacApp/README.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "07b1797de51e92ee731f9da2ad68481ac069bbe4",
+      "size": 4440,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/07b1797de51e92ee731f9da2ad68481ac069bbe4"
+    },
+    {
+      "path": "apps/MacApp/Resources",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "5fe6b4fa93a55c9407ab254b4d65a666de822620",
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/trees/5fe6b4fa93a55c9407ab254b4d65a666de822620"
+    },
+    {
+      "path": "apps/MacApp/Resources/AppIcon-master.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2ee1e1da8270d6772cc9c3c3db5c8f21965d2894",
+      "size": 466656,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/2ee1e1da8270d6772cc9c3c3db5c8f21965d2894"
+    },
+    {
+      "path": "apps/MacApp/Resources/AppIcon.icns",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ff4d177414a9327ad86f035c574b44b16485f4bf",
+      "size": 370602,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/ff4d177414a9327ad86f035c574b44b16485f4bf"
+    },
+    {
+      "path": "apps/MacApp/Resources/makeicon.swift",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "534ca71c304b5bcbb2d4e238e721114c99d47ed2",
+      "size": 2659,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/534ca71c304b5bcbb2d4e238e721114c99d47ed2"
+    },
+    {
+      "path": "apps/MacApp/Sources",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "be166e947885e5cc404b5f6ab4e2ac8c7027ca80",
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/trees/be166e947885e5cc404b5f6ab4e2ac8c7027ca80"
+    },
+    {
+      "path": "apps/MacApp/Sources/AppCore",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "5a52a5d9a4604327661c542edf79bca7c61ed42c",
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/trees/5a52a5d9a4604327661c542edf79bca7c61ed42c"
+    },
+    {
+      "path": "apps/MacApp/Sources/AppCore/APIClient.swift",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "13797e4ff31e7c7a84fb957f27713c10fdee9c11",
+      "size": 25723,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/13797e4ff31e7c7a84fb957f27713c10fdee9c11"
+    },
+    {
+      "path": "apps/MacApp/Sources/AppCore/AppIdentity.swift",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ab1d483d4f20e01b88879515d8f24034dbbc6363",
+      "size": 2240,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/ab1d483d4f20e01b88879515d8f24034dbbc6363"
+    },
+    {
+      "path": "apps/MacApp/Sources/AppCore/AppUpdate.swift",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "deb4167c5d3b93e532890e52f7ed07f7e946e44e",
+      "size": 3454,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/deb4167c5d3b93e532890e52f7ed07f7e946e44e"
+    },
+    {
+      "path": "apps/MacApp/Sources/AppCore/ChatStore.swift",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f679cf72a9b744d885988b37160b96dd8a38a4d8",
+      "size": 3632,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/f679cf72a9b744d885988b37160b96dd8a38a4d8"
+    },
+    {
+      "path": "apps/MacApp/Sources/AppCore/Diagnostics.swift",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8c9865204fedc698ca305171aac901f2c2535371",
+      "size": 6936,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/8c9865204fedc698ca305171aac901f2c2535371"
+    },
+    {
+      "path": "apps/MacApp/Sources/AppCore/DoctorProbe.swift",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "9c6de525a9faad772edc8b57c8ac333ced02ff8b",
+      "size": 2519,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/9c6de525a9faad772edc8b57c8ac333ced02ff8b"
+    },
+    {
+      "path": "apps/MacApp/Sources/AppCore/Integrations.swift",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "4e4adc96ecf2da660f56748e30223483bef5a4c7",
+      "size": 2828,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/4e4adc96ecf2da660f56748e30223483bef5a4c7"
+    },
+    {
+      "path": "apps/MacApp/Sources/AppCore/LogStore.swift",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "56da07ef1fd084169f4a594151b01dea74e8ad56",
+      "size": 2931,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/56da07ef1fd084169f4a594151b01dea74e8ad56"
+    },
+    {
+      "path": "apps/MacApp/Sources/AppCore/Machine.swift",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2c5ba6de0e93ae8ee47c5a8491016c63ee04dcbb",
+      "size": 9715,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/2c5ba6de0e93ae8ee47c5a8491016c63ee04dcbb"
+    },
+    {
+      "path": "apps/MacApp/Sources/AppCore/Paths.swift",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "736f0523cb82cd4d9a7dbfa223fdad0df1892c94",
+      "size": 2841,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/736f0523cb82cd4d9a7dbfa223fdad0df1892c94"
+    },
+    {
+      "path": "apps/MacApp/Sources/AppCore/Race.swift",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "af4b2887f4bd87c596eebf3ab1bbe131aa985db8",
+      "size": 11747,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/af4b2887f4bd87c596eebf3ab1bbe131aa985db8"
+    },
+    {
+      "path": "apps/MacApp/Sources/AppCore/RuntimeBootstrapper.swift",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b5d4865ccd40a8e5b4114b06057d8296baaff9fd",
+      "size": 18740,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/b5d4865ccd40a8e5b4114b06057d8296baaff9fd"
+    },
+    {
+      "path": "apps/MacApp/Sources/AppCore/ServerSupervisor.swift",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3bd4a8429db36599125a72a2330a8793784bb7a2",
+      "size": 15479,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/3bd4a8429db36599125a72a2330a8793784bb7a2"
+    },
+    {
+      "path": "apps/MacApp/Sources/AppCore/Shell.swift",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "bf33f1816e14b66dd1df5746de16ec043dc5bcdd",
+      "size": 8177,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/bf33f1816e14b66dd1df5746de16ec043dc5bcdd"
+    },
+    {
+      "path": "apps/MacApp/Sources/AppCore/Telemetry.swift",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "fe528e944071cb441f37b40fbff7236b8e0af9a4",
+      "size": 8378,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/fe528e944071cb441f37b40fbff7236b8e0af9a4"
+    },
+    {
+      "path": "apps/MacApp/Sources/AppHost",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "fa32fbe82fb73abb447ffb8a6b50ee322cc681d6",
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/trees/fa32fbe82fb73abb447ffb8a6b50ee322cc681d6"
+    },
+    {
+      "path": "apps/MacApp/Sources/AppHost/AcceptRibbon.swift",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "4b029df692acd2284d115ba64810247fab7ab93b",
+      "size": 2079,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/4b029df692acd2284d115ba64810247fab7ab93b"
+    },
+    {
+      "path": "apps/MacApp/Sources/AppHost/AgentsScreen.swift",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ac0080806248365bfe809fc7cd57beda402c0649",
+      "size": 14518,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/ac0080806248365bfe809fc7cd57beda402c0649"
+    },
+    {
+      "path": "apps/MacApp/Sources/AppHost/AppModel.swift",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "52b1c293c930ca6156e48d00c62d3c843a09f2db",
+      "size": 59078,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/52b1c293c930ca6156e48d00c62d3c843a09f2db"
+    },
+    {
+      "path": "apps/MacApp/Sources/AppHost/ChatScreen.swift",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "7792093574b132a614ae110206b91bd9241fe8ca",
+      "size": 24766,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/7792093574b132a614ae110206b91bd9241fe8ca"
+    },
+    {
+      "path": "apps/MacApp/Sources/AppHost/LabScreen.swift",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8de39809f7c0c39305f61b95fc46a129e087d393",
+      "size": 19143,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/8de39809f7c0c39305f61b95fc46a129e087d393"
+    },
+    {
+      "path": "apps/MacApp/Sources/AppHost/MachineTab.swift",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8b8149d316f69817a0872c31178a7e6f206d9c7c",
+      "size": 10859,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/8b8149d316f69817a0872c31178a7e6f206d9c7c"
+    },
+    {
+      "path": "apps/MacApp/Sources/AppHost/MarkdownText.swift",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "93a6ecbedb8da16be71cdfce3f27f5f7e6d1661a",
+      "size": 13723,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/93a6ecbedb8da16be71cdfce3f27f5f7e6d1661a"
+    },
+    {
+      "path": "apps/MacApp/Sources/AppHost/MathText.swift",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6b31261a09f72fee89157ae4362065168f05d434",
+      "size": 10781,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/6b31261a09f72fee89157ae4362065168f05d434"
+    },
+    {
+      "path": "apps/MacApp/Sources/AppHost/MenuBarExtra.swift",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "059789786b46f3b97f5d9b20a193cf9574f6c8b9",
+      "size": 6650,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/059789786b46f3b97f5d9b20a193cf9574f6c8b9"
+    },
+    {
+      "path": "apps/MacApp/Sources/AppHost/MlxDsparkApp.swift",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "328504f7ee8ba8008e54e978cf6ca90af399dabd",
+      "size": 4844,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/328504f7ee8ba8008e54e978cf6ca90af399dabd"
+    },
+    {
+      "path": "apps/MacApp/Sources/AppHost/ModelsScreen.swift",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "812ad70ffe471b7d467215288b852b1df6132fba",
+      "size": 18394,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/812ad70ffe471b7d467215288b852b1df6132fba"
+    },
+    {
+      "path": "apps/MacApp/Sources/AppHost/OnboardingView.swift",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "36376620fb556b93606ba534d34b011e08685a48",
+      "size": 7674,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/36376620fb556b93606ba534d34b011e08685a48"
+    },
+    {
+      "path": "apps/MacApp/Sources/AppHost/RaceModel.swift",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "7c64790ebb8df3fea4179fb515f822e824fa89d7",
+      "size": 7487,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/7c64790ebb8df3fea4179fb515f822e824fa89d7"
+    },
+    {
+      "path": "apps/MacApp/Sources/AppHost/RaceTab.swift",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0f1f98baa0acf4c7e4f222745456c799adc9bd87",
+      "size": 16498,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/0f1f98baa0acf4c7e4f222745456c799adc9bd87"
+    },
+    {
+      "path": "apps/MacApp/Sources/AppHost/RootView.swift",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "5e6f48376578d3aee127b2a6dd7fca966d762382",
+      "size": 21152,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/5e6f48376578d3aee127b2a6dd7fca966d762382"
+    },
+    {
+      "path": "apps/MacApp/Sources/AppHost/SettingsScreen.swift",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "9fcbc76e9878fad153b2321dd70b648d59c1bde5",
+      "size": 32959,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/9fcbc76e9878fad153b2321dd70b648d59c1bde5"
+    },
+    {
+      "path": "apps/MacApp/Sources/AppHost/SyntaxHighlight.swift",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "503fdac3c3e0bbe8c24ef3b3978e652d61fe5f78",
+      "size": 4688,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/503fdac3c3e0bbe8c24ef3b3978e652d61fe5f78"
+    },
+    {
+      "path": "apps/MacApp/Sources/AppHost/Theme.swift",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c48c50a7c0750259a9fcbb8d49f5ef66eda3cb87",
+      "size": 2903,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/c48c50a7c0750259a9fcbb8d49f5ef66eda3cb87"
+    },
+    {
+      "path": "apps/MacApp/Sources/AppHost/ThinkingView.swift",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "32b8aa1ec017573d869b55610efe9ade049c28e6",
+      "size": 4878,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/32b8aa1ec017573d869b55610efe9ade049c28e6"
+    },
+    {
+      "path": "apps/MacApp/Tests",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "80b17259fc18cd7f018c7cb6c9463388f223e86c",
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/trees/80b17259fc18cd7f018c7cb6c9463388f223e86c"
+    },
+    {
+      "path": "apps/MacApp/Tests/AppCoreTests",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "4616ef993f0f23e06beb9bb9158a4e84931a6810",
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/trees/4616ef993f0f23e06beb9bb9158a4e84931a6810"
+    },
+    {
+      "path": "apps/MacApp/Tests/AppCoreTests/AppCoreTests.swift",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "dcd1c20f47bca9b69adaf4a992d8b281dfbe7065",
+      "size": 9308,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/dcd1c20f47bca9b69adaf4a992d8b281dfbe7065"
+    },
+    {
+      "path": "apps/MacApp/packaging",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "966ac5658fe2743e3e0b6a7cdd1d60ef8ae5f9ae",
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/trees/966ac5658fe2743e3e0b6a7cdd1d60ef8ae5f9ae"
+    },
+    {
+      "path": "apps/MacApp/packaging/README.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "9947924fcd8f2a0186efa6855aeb3b7aa40f7712",
+      "size": 4720,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/9947924fcd8f2a0186efa6855aeb3b7aa40f7712"
+    },
+    {
+      "path": "apps/MacApp/packaging/make_app.sh",
+      "mode": "100755",
+      "type": "blob",
+      "sha": "01fe20c5ff9d93abcb1fd70db52c6ce6a23bca5c",
+      "size": 4477,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/01fe20c5ff9d93abcb1fd70db52c6ce6a23bca5c"
+    },
+    {
+      "path": "apps/MacApp/packaging/make_dmg.sh",
+      "mode": "100755",
+      "type": "blob",
+      "sha": "c37674d69a09b7d7782fcd22a1f81efac587025f",
+      "size": 2746,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/c37674d69a09b7d7782fcd22a1f81efac587025f"
+    },
+    {
+      "path": "benchmark.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "9f1ad2a43158b8af8ef0ef368dc9a5878b6be81c",
+      "size": 2057,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/9f1ad2a43158b8af8ef0ef368dc9a5878b6be81c"
+    },
+    {
+      "path": "docs",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "114e0a4074d06aac3ba2bed5a06d616a5b736cb3",
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/trees/114e0a4074d06aac3ba2bed5a06d616a5b736cb3"
+    },
+    {
+      "path": "docs/README.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a9fecd66bf91c9d81d5b79f3248b6734ca4238ce",
+      "size": 3534,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/a9fecd66bf91c9d81d5b79f3248b6734ca4238ce"
+    },
+    {
+      "path": "docs/content",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "b55b6f11260b73a25dd18ba6b88d150603736566",
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/trees/b55b6f11260b73a25dd18ba6b88d150603736566"
+    },
+    {
+      "path": "docs/content/concepts",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "733cc757481514e5ac9cf1807a60e8cf5664643d",
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/trees/733cc757481514e5ac9cf1807a60e8cf5664643d"
+    },
+    {
+      "path": "docs/content/concepts/batching.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "51b22c5e75dc76353c8946e36d1f8d63accb9025",
+      "size": 3561,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/51b22c5e75dc76353c8946e36d1f8d63accb9025"
+    },
+    {
+      "path": "docs/content/concepts/draft-caps.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "89b64e08de8aca70d30153427dece6ac03451430",
+      "size": 7042,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/89b64e08de8aca70d30153427dece6ac03451430"
+    },
+    {
+      "path": "docs/content/concepts/long-context.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2242ec374367a2fa7bd8ace85193d30adda4a974",
+      "size": 5061,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/2242ec374367a2fa7bd8ace85193d30adda4a974"
+    },
+    {
+      "path": "docs/content/concepts/prefill.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "07649d5d055b463c58a2f18e24e3dfc2b378de6d",
+      "size": 4468,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/07649d5d055b463c58a2f18e24e3dfc2b378de6d"
+    },
+    {
+      "path": "docs/content/concepts/prefix-caching.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "aaee770a7b4351c5fba1ad4e051b62f8ade06ee5",
+      "size": 4191,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/aaee770a7b4351c5fba1ad4e051b62f8ade06ee5"
+    },
+    {
+      "path": "docs/content/concepts/speculative-decoding.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f1897401ecf637a5462d814c6e0d6a77dfd5141d",
+      "size": 8304,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/f1897401ecf637a5462d814c6e0d6a77dfd5141d"
+    },
+    {
+      "path": "docs/content/models",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "0d26a48b42e847dfbfddfe67ae668159e2bfd543",
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/trees/0d26a48b42e847dfbfddfe67ae668159e2bfd543"
+    },
+    {
+      "path": "docs/content/models/bring-your-own.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f266e90cc5ce8306728e2a54879a28b1cc383e45",
+      "size": 5375,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/f266e90cc5ce8306728e2a54879a28b1cc383e45"
+    },
+    {
+      "path": "docs/content/models/index.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "24d4b081bc33329e748db2e8e3cd67d5a8aad9c8",
+      "size": 4243,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/24d4b081bc33329e748db2e8e3cd67d5a8aad9c8"
+    },
+    {
+      "path": "docs/content/models/results.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "1ce8b2ceedf3ad8141b3bb5a193e950b510a7436",
+      "size": 9585,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/1ce8b2ceedf3ad8141b3bb5a193e950b510a7436"
+    },
+    {
+      "path": "docs/content/reference",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "1f321330ec69ef6d8812249710b2e5b3c70c7ae4",
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/trees/1f321330ec69ef6d8812249710b2e5b3c70c7ae4"
+    },
+    {
+      "path": "docs/content/reference/changelog.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "38e853ba30eea7da259f7ca83c76e657c2e5884e",
+      "size": 182,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/38e853ba30eea7da259f7ca83c76e657c2e5884e"
+    },
+    {
+      "path": "docs/content/reference/cli.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a3c84c4a6516975380738a44596d8b707899ff8f",
+      "size": 2961,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/a3c84c4a6516975380738a44596d8b707899ff8f"
+    },
+    {
+      "path": "docs/content/reference/environment.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d9f1f392e8b16fb93f567222a38b91fcb0406d2c",
+      "size": 2538,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/d9f1f392e8b16fb93f567222a38b91fcb0406d2c"
+    },
+    {
+      "path": "docs/content/reference/http-api.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "46263598a06dc7a1fc80c69f9266075d0a1292f0",
+      "size": 8000,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/46263598a06dc7a1fc80c69f9266075d0a1292f0"
+    },
+    {
+      "path": "docs/content/reference/troubleshooting.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "7de6b5b0705a7c94ce48c0167422c7d3344112fd",
+      "size": 6293,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/7de6b5b0705a7c94ce48c0167422c7d3344112fd"
+    },
+    {
+      "path": "docs/content/start",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "537e77fe4bfa66eb19f9263aa66d1dc708451ba4",
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/trees/537e77fe4bfa66eb19f9263aa66d1dc708451ba4"
+    },
+    {
+      "path": "docs/content/start/choose-a-model.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0ef72c4c384ff6512f444a6dff306a1df85fd5c5",
+      "size": 4703,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/0ef72c4c384ff6512f444a6dff306a1df85fd5c5"
+    },
+    {
+      "path": "docs/content/start/install.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "fe3d3ef7472070d1f548124d6a3ceeb800e80e2c",
+      "size": 3096,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/fe3d3ef7472070d1f548124d6a3ceeb800e80e2c"
+    },
+    {
+      "path": "docs/content/start/mac-app.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "179aba529d66be31f14cbeafff60d132332bbe87",
+      "size": 3964,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/179aba529d66be31f14cbeafff60d132332bbe87"
+    },
+    {
+      "path": "docs/content/start/quickstart.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "7b5376c5c00bfda9ca5f482d1e71d1880efe571e",
+      "size": 4134,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/7b5376c5c00bfda9ca5f482d1e71d1880efe571e"
+    },
+    {
+      "path": "docs/content/use",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "af4b7da7a9a579f1d0ac4def0d62c784880f50fc",
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/trees/af4b7da7a9a579f1d0ac4def0d62c784880f50fc"
+    },
+    {
+      "path": "docs/content/use/agents-and-apps.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "52b26da9191b2ca62f60c6c41c8d9b3a9e0944b9",
+      "size": 5204,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/52b26da9191b2ca62f60c6c41c8d9b3a9e0944b9"
+    },
+    {
+      "path": "docs/content/use/claude-code.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "4c30e970abe4a7b9c2f4c4f9f1ec6645b2271918",
+      "size": 5921,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/4c30e970abe4a7b9c2f4c4f9f1ec6645b2271918"
+    },
+    {
+      "path": "docs/content/use/codex.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2aabd0a52ef05bc20ea15b5282c60f34045b920b",
+      "size": 2004,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/2aabd0a52ef05bc20ea15b5282c60f34045b920b"
+    },
+    {
+      "path": "docs/content/use/command-line.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "600d6d6977b160ddfc23b9b523051376cb4fd808",
+      "size": 4144,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/600d6d6977b160ddfc23b9b523051376cb4fd808"
+    },
+    {
+      "path": "docs/content/use/python.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "1b0ea0834a3e9b11d5222ae51d6bde23875d842f",
+      "size": 3810,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/1b0ea0834a3e9b11d5222ae51d6bde23875d842f"
+    },
+    {
+      "path": "docs/content/use/server.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "58285abcab81eb2cb451ef4aad51a840e3dcf49f",
+      "size": 7853,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/58285abcab81eb2cb451ef4aad51a840e3dcf49f"
+    },
+    {
+      "path": "docs/data",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "532c842936d09662c3cd0b4cde90498bf60fdd79",
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/trees/532c842936d09662c3cd0b4cde90498bf60fdd79"
+    },
+    {
+      "path": "docs/data/cli.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "9a1df1e32b3af4a39855a9c1db1c68dbe29bd799",
+      "size": 26978,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/9a1df1e32b3af4a39855a9c1db1c68dbe29bd799"
+    },
+    {
+      "path": "docs/data/models.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6909a7ccd7b8079467461500b88882ddc158fc5b",
+      "size": 39999,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/6909a7ccd7b8079467461500b88882ddc158fc5b"
+    },
+    {
+      "path": "docs/demo.gif",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "4a0a4dc75e57667d5e4670638960931100ada505",
+      "size": 1315786,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/4a0a4dc75e57667d5e4670638960931100ada505"
+    },
+    {
+      "path": "docs/site.toml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a4e547dfa4ea61de4dfa4671ffca811bb6d2d737",
+      "size": 1456,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/a4e547dfa4ea61de4dfa4671ffca811bb6d2d737"
+    },
+    {
+      "path": "docs/social",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "126c8c65a08c6c5ce010ebd95491d78999928ec6",
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/trees/126c8c65a08c6c5ce010ebd95491d78999928ec6"
+    },
+    {
+      "path": "docs/social/card.html",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "aaa611ae1f7bede1cda8c874aa21f6e70091fcb9",
+      "size": 6436,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/aaa611ae1f7bede1cda8c874aa21f6e70091fcb9"
+    },
+    {
+      "path": "docs/social/github-social-preview.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "aef313dd7fb9b3db940cadf264f4e46bad73aa10",
+      "size": 115657,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/aef313dd7fb9b3db940cadf264f4e46bad73aa10"
+    },
+    {
+      "path": "docs/theme",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "ecac3add050e8be0bde9b60bb4180937384cd5bf",
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/trees/ecac3add050e8be0bde9b60bb4180937384cd5bf"
+    },
+    {
+      "path": "docs/theme/static",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "d526f811bbe73a92d88d58d6c609559a283f860b",
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/trees/d526f811bbe73a92d88d58d6c609559a283f860b"
+    },
+    {
+      "path": "docs/theme/static/css",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "020ba9d37b345a42eefbac284d3389a9c7b43b98",
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/trees/020ba9d37b345a42eefbac284d3389a9c7b43b98"
+    },
+    {
+      "path": "docs/theme/static/css/site.css",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f09a77e5ab2e8741beff9278d12b6da49c7212c9",
+      "size": 49027,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/f09a77e5ab2e8741beff9278d12b6da49c7212c9"
+    },
+    {
+      "path": "docs/theme/static/fonts",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "9f1689687bd891cb29c99ca507b764b7c1e4d736",
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/trees/9f1689687bd891cb29c99ca507b764b7c1e4d736"
+    },
+    {
+      "path": "docs/theme/static/fonts/LICENSES.md",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3d97976de486ae86228f8b44f118334b755255bc",
+      "size": 436,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/3d97976de486ae86228f8b44f118334b755255bc"
+    },
+    {
+      "path": "docs/theme/static/fonts/MONASPACE-LICENSE.txt",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "1b82de9bbdd10b7b054b99a06a697ee466dcbd94",
+      "size": 4479,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/1b82de9bbdd10b7b054b99a06a697ee466dcbd94"
+    },
+    {
+      "path": "docs/theme/static/fonts/dm-sans-italic.woff2",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "78f29d7aca2069833ba65e002888325baf0fcf8d",
+      "size": 76176,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/78f29d7aca2069833ba65e002888325baf0fcf8d"
+    },
+    {
+      "path": "docs/theme/static/fonts/dm-sans.woff2",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "9313206b1ff91d44a7f48bd0e631aacb563a84ca",
+      "size": 62556,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/9313206b1ff91d44a7f48bd0e631aacb563a84ca"
+    },
+    {
+      "path": "docs/theme/static/fonts/monaspace-neon-400.woff2",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "1b925ec97f888fe50127cf6264c1decd50704087",
+      "size": 44476,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/1b925ec97f888fe50127cf6264c1decd50704087"
+    },
+    {
+      "path": "docs/theme/static/fonts/monaspace-neon-600.woff2",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "4f7f57261e18c7eea4df90910657c2463765116a",
+      "size": 44632,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/4f7f57261e18c7eea4df90910657c2463765116a"
+    },
+    {
+      "path": "docs/theme/static/img",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "495974d1a781bbeb0c8dc61e401ebc4c0da8bfb8",
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/trees/495974d1a781bbeb0c8dc61e401ebc4c0da8bfb8"
+    },
+    {
+      "path": "docs/theme/static/img/favicon.svg",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e033ee9423b729d13574fa2ac0b031c1ab2e66d3",
+      "size": 562,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/e033ee9423b729d13574fa2ac0b031c1ab2e66d3"
+    },
+    {
+      "path": "docs/theme/static/img/social-card.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f46494b3a7a788132f2cd0c2dd35122435d61e60",
+      "size": 118869,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/f46494b3a7a788132f2cd0c2dd35122435d61e60"
+    },
+    {
+      "path": "docs/theme/static/js",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "06e15d3c29f9213f07b2c304d3e469937dbaf532",
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/trees/06e15d3c29f9213f07b2c304d3e469937dbaf532"
+    },
+    {
+      "path": "docs/theme/static/js/site.js",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "11387c4d82a4303c20f79397f95bc45d063d797f",
+      "size": 13850,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/11387c4d82a4303c20f79397f95bc45d063d797f"
+    },
+    {
+      "path": "docs/theme/static/js/widgets.js",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0ff96236a9acb300011c25076a68223c20ef762c",
+      "size": 29353,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/0ff96236a9acb300011c25076a68223c20ef762c"
+    },
+    {
+      "path": "docs/theme/static/media",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "b65e15e2525c18f5bb21a5fdf3314361b9a961b7",
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/trees/b65e15e2525c18f5bb21a5fdf3314361b9a961b7"
+    },
+    {
+      "path": "docs/theme/static/media/race-dark.jpg",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2ed8ac61a97cac9b06560d6c0be43612c07b4305",
+      "size": 82120,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/2ed8ac61a97cac9b06560d6c0be43612c07b4305"
+    },
+    {
+      "path": "docs/theme/static/media/race-dark.mp4",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "4208848a3c8699c93a4c37cf3202a5fbcba81f22",
+      "size": 596432,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/4208848a3c8699c93a4c37cf3202a5fbcba81f22"
+    },
+    {
+      "path": "docs/theme/static/media/race-light.jpg",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ffd15ec61e6e01c7412f876c5ef2246f096f0d63",
+      "size": 91092,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/ffd15ec61e6e01c7412f876c5ef2246f096f0d63"
+    },
+    {
+      "path": "docs/theme/static/media/race-light.mp4",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "5c842bdb41e3b1e65077f9b6a6496c6d728f6f79",
+      "size": 544150,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/5c842bdb41e3b1e65077f9b6a6496c6d728f6f79"
+    },
+    {
+      "path": "docs/theme/templates",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "f34cb40f3bdc3c0550d6275cf6c5d12752fc2b94",
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/trees/f34cb40f3bdc3c0550d6275cf6c5d12752fc2b94"
+    },
+    {
+      "path": "docs/theme/templates/404.html",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3b819f907966cb6200d40564dd7fbc70680d41be",
+      "size": 556,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/3b819f907966cb6200d40564dd7fbc70680d41be"
+    },
+    {
+      "path": "docs/theme/templates/base.html",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b9084ed7e02d252607998faae4d59cd014f0a691",
+      "size": 7000,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/b9084ed7e02d252607998faae4d59cd014f0a691"
+    },
+    {
+      "path": "docs/theme/templates/home.html",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e9032f603ac0d88509078d67ab48165cba50c79f",
+      "size": 12290,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/e9032f603ac0d88509078d67ab48165cba50c79f"
+    },
+    {
+      "path": "docs/theme/templates/macros.html",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2a032cf9121c40e9f786aa884ecc53dbaad5401c",
+      "size": 3461,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/2a032cf9121c40e9f786aa884ecc53dbaad5401c"
+    },
+    {
+      "path": "docs/theme/templates/model.html",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a9d3281017e24d4f242d9b4c7b29ec1b10aedf52",
+      "size": 6827,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/a9d3281017e24d4f242d9b4c7b29ec1b10aedf52"
+    },
+    {
+      "path": "docs/theme/templates/page.html",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "1d3a4dae630ae039a39548d829fab75ff26edc77",
+      "size": 2755,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/1d3a4dae630ae039a39548d829fab75ff26edc77"
+    },
+    {
+      "path": "mlx-dspark-benchmark.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "1fc2c15d1de262dd8a2bfdfeea71b20c60a58925",
+      "size": 287261,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/1fc2c15d1de262dd8a2bfdfeea71b20c60a58925"
+    },
+    {
+      "path": "mlx-dspark.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ff1e39aaac4a0a50833980176383725489b43910",
+      "size": 142631,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/ff1e39aaac4a0a50833980176383725489b43910"
+    },
+    {
+      "path": "pyproject.toml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "cef5c5849ef67a052a8f49fe07c47fc22bf28bb8",
+      "size": 5343,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/cef5c5849ef67a052a8f49fe07c47fc22bf28bb8"
+    },
+    {
+      "path": "scripts",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "92cb01b4be9af69f1209e09116eedc44a5a6a250",
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/trees/92cb01b4be9af69f1209e09116eedc44a5a6a250"
+    },
+    {
+      "path": "scripts/build_docs.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "96adc66b8aa43098856e6e9e2bcca5c6e5f7d45a",
+      "size": 23317,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/96adc66b8aa43098856e6e9e2bcca5c6e5f7d45a"
+    },
+    {
+      "path": "scripts/prefill.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "6cad6e60a34ebdf5c20d521196bb765e8f822d46",
+      "size": 5331,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/6cad6e60a34ebdf5c20d521196bb765e8f822d46"
+    },
+    {
+      "path": "scripts/smoke_install.sh",
+      "mode": "100755",
+      "type": "blob",
+      "sha": "921b4ba5576528a5ea1e484d40be8401222325aa",
+      "size": 2472,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/921b4ba5576528a5ea1e484d40be8401222325aa"
+    },
+    {
+      "path": "src",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "d7686579c03c1134964e3ad95fb8e7b85f770015",
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/trees/d7686579c03c1134964e3ad95fb8e7b85f770015"
+    },
+    {
+      "path": "src/mlx_dspark",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "16fdabceb04e1e630aedb94c33d9e6c7e4c4ab3f",
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/trees/16fdabceb04e1e630aedb94c33d9e6c7e4c4ab3f"
+    },
+    {
+      "path": "src/mlx_dspark/__init__.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "4c7e43a04d3bfe21921d9716836da4fb4634b344",
+      "size": 3868,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/4c7e43a04d3bfe21921d9716836da4fb4634b344"
+    },
+    {
+      "path": "src/mlx_dspark/__main__.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c5a1aa7461069309989f62252a9d4784677a7154",
+      "size": 754,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/c5a1aa7461069309989f62252a9d4784677a7154"
+    },
+    {
+      "path": "src/mlx_dspark/anthropic_api.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e22d1c457f93f0b99808e26ab1e5d0cc338779f7",
+      "size": 40393,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/e22d1c457f93f0b99808e26ab1e5d0cc338779f7"
+    },
+    {
+      "path": "src/mlx_dspark/batch_engine.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "eb64eefe4d8fe4c8d2cab9cd9198d3d257f59e60",
+      "size": 36537,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/eb64eefe4d8fe4c8d2cab9cd9198d3d257f59e60"
+    },
+    {
+      "path": "src/mlx_dspark/calibrate.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d2421908b42798c7cca49972ea0f01fcc8a087bd",
+      "size": 76896,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/d2421908b42798c7cca49972ea0f01fcc8a087bd"
+    },
+    {
+      "path": "src/mlx_dspark/cli.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "715b5463a33b43a81b26476417b8f0aac52279c9",
+      "size": 61902,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/715b5463a33b43a81b26476417b8f0aac52279c9"
+    },
+    {
+      "path": "src/mlx_dspark/config.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "421180ca9da9441ade24ce6ba29842b5816e646d",
+      "size": 31665,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/421180ca9da9441ade24ce6ba29842b5816e646d"
+    },
+    {
+      "path": "src/mlx_dspark/dflash_model.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f424a115428bcd9fdad8b5cad9f4ae077db5cd46",
+      "size": 27704,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/f424a115428bcd9fdad8b5cad9f4ae077db5cd46"
+    },
+    {
+      "path": "src/mlx_dspark/diagnostics.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "90a017afcebd431483f66d8b00ad055a1e9a4ba4",
+      "size": 19565,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/90a017afcebd431483f66d8b00ad055a1e9a4ba4"
+    },
+    {
+      "path": "src/mlx_dspark/download.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c2257f48fb5891840d24de4884adbe1c7eceaade",
+      "size": 7932,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/c2257f48fb5891840d24de4884adbe1c7eceaade"
+    },
+    {
+      "path": "src/mlx_dspark/generate.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "405ccbb5935184a76e593ebc420dae365b049580",
+      "size": 77921,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/405ccbb5935184a76e593ebc420dae365b049580"
+    },
+    {
+      "path": "src/mlx_dspark/gguf_convert.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "9232d69a93a8356a8dd67e66860cee02db8bb1f1",
+      "size": 11304,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/9232d69a93a8356a8dd67e66860cee02db8bb1f1"
+    },
+    {
+      "path": "src/mlx_dspark/integrations.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "bf3cd01fe5340f940918f387a2432f81df97e839",
+      "size": 8777,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/bf3cd01fe5340f940918f387a2432f81df97e839"
+    },
+    {
+      "path": "src/mlx_dspark/load.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ed29318bf01faad5973705668e224e147629c359",
+      "size": 59266,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/ed29318bf01faad5973705668e224e147629c359"
+    },
+    {
+      "path": "src/mlx_dspark/lookup.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "fc01bf116b96680ebd0b2fcd6ecedc996fd71c07",
+      "size": 12549,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/fc01bf116b96680ebd0b2fcd6ecedc996fd71c07"
+    },
+    {
+      "path": "src/mlx_dspark/memory_guard.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b14d1c851f0636bd87619ade160cc6d7ce66e64c",
+      "size": 12291,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/b14d1c851f0636bd87619ade160cc6d7ce66e64c"
+    },
+    {
+      "path": "src/mlx_dspark/model.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "512dfca6a15f8eace02fcb92167eae90c11a2e17",
+      "size": 32070,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/512dfca6a15f8eace02fcb92167eae90c11a2e17"
+    },
+    {
+      "path": "src/mlx_dspark/multirow_attn.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "61ce0a89062a9b9789fa56c3d410fcdd2498904a",
+      "size": 21588,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/61ce0a89062a9b9789fa56c3d410fcdd2498904a"
+    },
+    {
+      "path": "src/mlx_dspark/nanbeige_lm.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "9a884d4828f3f6c5411f4737cbf4354a801fcbd9",
+      "size": 9149,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/9a884d4828f3f6c5411f4737cbf4354a801fcbd9"
+    },
+    {
+      "path": "src/mlx_dspark/nvfp4_convert.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "9fceb04bb49a0b53f38dbe15237fd81b2509f17a",
+      "size": 6417,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/9fceb04bb49a0b53f38dbe15237fd81b2509f17a"
+    },
+    {
+      "path": "src/mlx_dspark/prefix_cache.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ac1529993a8b78aa6b776ea63e2fb5a5df75dff8",
+      "size": 31700,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/ac1529993a8b78aa6b776ea63e2fb5a5df75dff8"
+    },
+    {
+      "path": "src/mlx_dspark/responses_api.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "bf3a49e4871e8a8f816a169089c23af1a3f110ce",
+      "size": 14705,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/bf3a49e4871e8a8f816a169089c23af1a3f110ce"
+    },
+    {
+      "path": "src/mlx_dspark/roofline.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "43b2c3ee953d85505adfd538d1f04e13a46a19de",
+      "size": 20650,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/43b2c3ee953d85505adfd538d1f04e13a46a19de"
+    },
+    {
+      "path": "src/mlx_dspark/sampling.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b852b88a3c72bf8077e49b66c013cffe9734e7b5",
+      "size": 4585,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/b852b88a3c72bf8077e49b66c013cffe9734e7b5"
+    },
+    {
+      "path": "src/mlx_dspark/sdpa_split.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "60b4e873fe7fa4018a4d6e380777befbe87f66d5",
+      "size": 6088,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/60b4e873fe7fa4018a4d6e380777befbe87f66d5"
+    },
+    {
+      "path": "src/mlx_dspark/server.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "70e90ec0f00b9d6f4ec1658e48b148f7b4e0c780",
+      "size": 188888,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/70e90ec0f00b9d6f4ec1658e48b148f7b4e0c780"
+    },
+    {
+      "path": "src/mlx_dspark/skinny_qmm.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e91463ef88414bfff9a4c0e546747002ae7cacb8",
+      "size": 12975,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/e91463ef88414bfff9a4c0e546747002ae7cacb8"
+    },
+    {
+      "path": "src/mlx_dspark/small_m_qmm.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "7889de373fc0681fb2ee30c55ad9d9005f197011",
+      "size": 10334,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/7889de373fc0681fb2ee30c55ad9d9005f197011"
+    },
+    {
+      "path": "src/mlx_dspark/target.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "fcd89e2e0a25b6bd807dad8c7190c5f963c7977f",
+      "size": 41861,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/fcd89e2e0a25b6bd807dad8c7190c5f963c7977f"
+    },
+    {
+      "path": "src/mlx_dspark/telemetry.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d01292bd8c1f0ec77250ab7f78f4ebbc1c8f3012",
+      "size": 9570,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/d01292bd8c1f0ec77250ab7f78f4ebbc1c8f3012"
+    },
+    {
+      "path": "src/mlx_dspark/tools.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "019bf71de6e41eacb902e2ae44e44d90ea3ef889",
+      "size": 18033,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/019bf71de6e41eacb902e2ae44e44d90ea3ef889"
+    },
+    {
+      "path": "src/mlx_dspark/wide_gemm.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "58cb67b4e6e212ea3e34d897c78a43d1e53f82da",
+      "size": 22507,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/58cb67b4e6e212ea3e34d897c78a43d1e53f82da"
+    },
+    {
+      "path": "tests",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "9d983ad9f6f6c9e7a09a6e2b914d7d0c64bff8b4",
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/trees/9d983ad9f6f6c9e7a09a6e2b914d7d0c64bff8b4"
+    },
+    {
+      "path": "tests/conftest.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b1274fae0e6936a3c2eecccdd49f1b36576ccf75",
+      "size": 300,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/b1274fae0e6936a3c2eecccdd49f1b36576ccf75"
+    },
+    {
+      "path": "tests/test_anthropic.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "729a792fb38ba6a83ac024b9036730e1a44b9457",
+      "size": 52177,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/729a792fb38ba6a83ac024b9036730e1a44b9457"
+    },
+    {
+      "path": "tests/test_batch_engine.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "65b2a2fb3c3298216dd62dbd8ec73c704f39f1a2",
+      "size": 12811,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/65b2a2fb3c3298216dd62dbd8ec73c704f39f1a2"
+    },
+    {
+      "path": "tests/test_bonsai.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "61602722fa388ea98a179365174224bc478b09a6",
+      "size": 23794,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/61602722fa388ea98a179365174224bc478b09a6"
+    },
+    {
+      "path": "tests/test_cache_compat.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "52e19ffa0ce59fcdf5c1ba1736da3eea63c6e8cd",
+      "size": 3968,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/52e19ffa0ce59fcdf5c1ba1736da3eea63c6e8cd"
+    },
+    {
+      "path": "tests/test_calibrate.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "33cc3c4f36ca3a36fd816afbca8396a34cf14eba",
+      "size": 25379,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/33cc3c4f36ca3a36fd816afbca8396a34cf14eba"
+    },
+    {
+      "path": "tests/test_decode_tps.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "e257e854a5105229809b13f38b15e842db87a410",
+      "size": 1996,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/e257e854a5105229809b13f38b15e842db87a410"
+    },
+    {
+      "path": "tests/test_dflash2.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8b5b3d92e83fd2c2424ff65f0c0a5d47b347d671",
+      "size": 16034,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/8b5b3d92e83fd2c2424ff65f0c0a5d47b347d671"
+    },
+    {
+      "path": "tests/test_dflash_prefix.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "17f051e89e9d2e289f3e1e578e88ec7f15af7f52",
+      "size": 14297,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/17f051e89e9d2e289f3e1e578e88ec7f15af7f52"
+    },
+    {
+      "path": "tests/test_diagnostics.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "9c37756f8fdc86cfc7fb00b2315b79a62fa2ac58",
+      "size": 14823,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/9c37756f8fdc86cfc7fb00b2315b79a62fa2ac58"
+    },
+    {
+      "path": "tests/test_docs_data.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "21bbe642527d071f1b5323d8fe51c27ba39c144f",
+      "size": 2470,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/21bbe642527d071f1b5323d8fe51c27ba39c144f"
+    },
+    {
+      "path": "tests/test_download.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "10501ac3056ba60d0b7e280d660d74bfb7f8739a",
+      "size": 5377,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/10501ac3056ba60d0b7e280d660d74bfb7f8739a"
+    },
+    {
+      "path": "tests/test_engine_holder.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "64c57e758df444fb7c58a43152da1426f54284ba",
+      "size": 13336,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/64c57e758df444fb7c58a43152da1426f54284ba"
+    },
+    {
+      "path": "tests/test_formats.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "91c2d2eea950be446e209c37c294ac13d07cb34f",
+      "size": 49009,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/91c2d2eea950be446e209c37c294ac13d07cb34f"
+    },
+    {
+      "path": "tests/test_generate_helpers.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "7bb113fea3e5ccb8b8a914cccc16350d6d30d4d1",
+      "size": 14210,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/7bb113fea3e5ccb8b8a914cccc16350d6d30d4d1"
+    },
+    {
+      "path": "tests/test_import_compat.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a558deb6db020b8bc4bc75f7a481f8f943fc4967",
+      "size": 5598,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/a558deb6db020b8bc4bc75f7a481f8f943fc4967"
+    },
+    {
+      "path": "tests/test_integrations.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "062523e8aab2d6640d14f08a89ae211f32b36e2f",
+      "size": 6246,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/062523e8aab2d6640d14f08a89ae211f32b36e2f"
+    },
+    {
+      "path": "tests/test_lookup.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "7f6f84e70dd73861383eb987d2c160f6c4186472",
+      "size": 5350,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/7f6f84e70dd73861383eb987d2c160f6c4186472"
+    },
+    {
+      "path": "tests/test_memory_guard.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "1bbe38c5b1d08faa61b28e31c86e2c4f8c224480",
+      "size": 8099,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/1bbe38c5b1d08faa61b28e31c86e2c4f8c224480"
+    },
+    {
+      "path": "tests/test_model.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "909b48c792c793630e27d6d380730b8fc55a24b7",
+      "size": 12016,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/909b48c792c793630e27d6d380730b8fc55a24b7"
+    },
+    {
+      "path": "tests/test_multirow_attn.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "130c4232bff1999e1c9280a8efdb9f3c556202b7",
+      "size": 12541,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/130c4232bff1999e1c9280a8efdb9f3c556202b7"
+    },
+    {
+      "path": "tests/test_nanbeige.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c75dbcbddfcf66c71e92ce83ede30c2a5d6b3199",
+      "size": 6802,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/c75dbcbddfcf66c71e92ce83ede30c2a5d6b3199"
+    },
+    {
+      "path": "tests/test_penalties.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "7a27783d1134111aacbd17b354e5dd5285747815",
+      "size": 2492,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/7a27783d1134111aacbd17b354e5dd5285747815"
+    },
+    {
+      "path": "tests/test_prefix_cache.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "326c5b0a2941b0a2f1200445393f999ac4ef7310",
+      "size": 24808,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/326c5b0a2941b0a2f1200445393f999ac4ef7310"
+    },
+    {
+      "path": "tests/test_race.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "db323ad52380a910401a4e2611a35c852a0abec2",
+      "size": 3701,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/db323ad52380a910401a4e2611a35c852a0abec2"
+    },
+    {
+      "path": "tests/test_remote_code.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ac678a8278502318271b704f214e0534cce11bd0",
+      "size": 1966,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/ac678a8278502318271b704f214e0534cce11bd0"
+    },
+    {
+      "path": "tests/test_resolve.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a4e6f1cead4d78d4af6a5ba02425ca4c71fd0ccd",
+      "size": 11442,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/a4e6f1cead4d78d4af6a5ba02425ca4c71fd0ccd"
+    },
+    {
+      "path": "tests/test_responses.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "283da06b8c0f3421a15739d65989a34fdd4ad05f",
+      "size": 20193,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/283da06b8c0f3421a15739d65989a34fdd4ad05f"
+    },
+    {
+      "path": "tests/test_roofline.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d73deeb784e14f63fe0df5e147c61aefd8ba4df6",
+      "size": 9207,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/d73deeb784e14f63fe0df5e147c61aefd8ba4df6"
+    },
+    {
+      "path": "tests/test_sampling.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "db3a27384199bd8743c7c53690c4c48705fa2fde",
+      "size": 3503,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/db3a27384199bd8743c7c53690c4c48705fa2fde"
+    },
+    {
+      "path": "tests/test_sdpa_split.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ada87c6183bbcab2452c635d077bee99f35fd396",
+      "size": 3446,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/ada87c6183bbcab2452c635d077bee99f35fd396"
+    },
+    {
+      "path": "tests/test_server.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "924ab77d225f80b02796b6d6cdb3ec25745c1a41",
+      "size": 65307,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/924ab77d225f80b02796b6d6cdb3ec25745c1a41"
+    },
+    {
+      "path": "tests/test_small_m_qmm.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "26fdc1ec38e099bcfcb9dd1d0914ece8dfd476a8",
+      "size": 9928,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/26fdc1ec38e099bcfcb9dd1d0914ece8dfd476a8"
+    },
+    {
+      "path": "tests/test_telemetry.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ba3af45a0103b59b42d68d4bad5bfccc2b90c3b7",
+      "size": 8707,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/ba3af45a0103b59b42d68d4bad5bfccc2b90c3b7"
+    },
+    {
+      "path": "tests/test_tools.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c753c92a3e34c07f43e027309c5b9c7360313c4a",
+      "size": 7891,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/c753c92a3e34c07f43e027309c5b9c7360313c4a"
+    },
+    {
+      "path": "tests/test_wide_gemm.py",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "3a436764f53d6bafc8a59e18ffd0e14c4ff23a31",
+      "size": 12823,
+      "url": "https://api.github.com/repos/ARahim3/mlx-dspark/git/blobs/3a436764f53d6bafc8a59e18ffd0e14c4ff23a31"
+    }
+  ],
+  "truncated": false
+}

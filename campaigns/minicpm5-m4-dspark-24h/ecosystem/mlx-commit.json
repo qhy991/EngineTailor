@@ -1,0 +1,113 @@
+{
+  "sha": "68cf2fddd8de5edd8ab3d926391772b2e2cedad8",
+  "node_id": "C_kwDOKzRn19oAKDY4Y2YyZmRkZDhkZTVlZGQ4YWIzZDkyNjM5MTc3MmIyZTJjZWRhZDg",
+  "commit": {
+    "author": {
+      "name": "Cameron Churchwell",
+      "email": "53796107+CameronChurchwell@users.noreply.github.com",
+      "date": "2026-04-22T00:35:20Z"
+    },
+    "committer": {
+      "name": "GitHub",
+      "email": "noreply@github.com",
+      "date": "2026-04-22T00:35:20Z"
+    },
+    "message": "Fix mx.prod vjp for complex types (#3433)",
+    "tree": {
+      "sha": "daeca1f087e8437eb1a00ed96876728a47e5923a",
+      "url": "https://api.github.com/repos/ml-explore/mlx/git/trees/daeca1f087e8437eb1a00ed96876728a47e5923a"
+    },
+    "url": "https://api.github.com/repos/ml-explore/mlx/git/commits/68cf2fddd8de5edd8ab3d926391772b2e2cedad8",
+    "comment_count": 0,
+    "verification": {
+      "verified": true,
+      "reason": "valid",
+      "signature": "-----BEGIN PGP SIGNATURE-----\n\nwsFcBAABCAAQBQJp6BfICRC1aQ7uu5UhlAAAF4EQAD0Abuo/jCVIZ3Nzg/DIcKL1\n0Ztg+DQPtgZW3EAWa64GwAjYo2+cCqx6i8icoNOPk/HmbmoNDjgb1b1n3Ye6z0O/\nA9v5U5Ek0zTjMxRKkbLbMYZHGN9l8+COq8idg4UOUpLbTW7/ObfWXge111W8e8a5\nz2BJRexl4bvJ/TzEAW1KLSrK9kTznMu1JEvh2r1GEu40+xbFI9tHccCgQf/KSHp5\nByJ8y4+TNiNAG2lJmVOOgkACgfokyKUpvdT9W6JYcPdFIlJfpBiMnfxoHomA8WJr\n34+j+lPN7Rt1+2vNyeaPTGFKGM81fG6FXqrLEf2bMUFBGPS69KuloB3hVmXmET5T\nhYTdih92NJduLe2W6bwRcpp3MA30VW1vpMWGGt6Lm0303otyiQmIvupZWcsX4vlJ\nZhiptboHyUcTKrmDgf9U0JzjUWWz5zKsiA8pu/1fQVtw1R7L8mIV+D+tICQkb/ST\nregUmEAm1RZxJ42Oq3HuyX2j2bJ7qUX0ySvTIkyqc56vlTqSZgAgbZq+zt+Zt880\nSsV7Ktgx9wQUESgP+SlrD0jMHKJigjb+N85vpdF54I9xfRvT3mOs1Vt2G3FHTdzK\nYeuOTve/2+oDyHg9O+rTm3Zo97gHMoZ5+8XggzNAvmXmqBrO60rOdFD3qEbYt7eZ\nkXljGyPrJ2y75gSu6OjI\n=2fHm\n-----END PGP SIGNATURE-----\n",
+      "payload": "tree daeca1f087e8437eb1a00ed96876728a47e5923a\nparent c594e6ec3809dba0aa46a1e5619ce235a5069d8f\nauthor Cameron Churchwell <53796107+CameronChurchwell@users.noreply.github.com> 1776818120 -0500\ncommitter GitHub <noreply@github.com> 1776818120 -0700\n\nFix mx.prod vjp for complex types (#3433)",
+      "verified_at": "2026-04-22T00:35:21Z"
+    }
+  },
+  "url": "https://api.github.com/repos/ml-explore/mlx/commits/68cf2fddd8de5edd8ab3d926391772b2e2cedad8",
+  "html_url": "https://github.com/ml-explore/mlx/commit/68cf2fddd8de5edd8ab3d926391772b2e2cedad8",
+  "comments_url": "https://api.github.com/repos/ml-explore/mlx/commits/68cf2fddd8de5edd8ab3d926391772b2e2cedad8/comments",
+  "author": {
+    "login": "CameronChurchwell",
+    "id": 53796107,
+    "node_id": "MDQ6VXNlcjUzNzk2MTA3",
+    "avatar_url": "https://avatars.githubusercontent.com/u/53796107?v=4",
+    "gravatar_id": "",
+    "url": "https://api.github.com/users/CameronChurchwell",
+    "html_url": "https://github.com/CameronChurchwell",
+    "followers_url": "https://api.github.com/users/CameronChurchwell/followers",
+    "following_url": "https://api.github.com/users/CameronChurchwell/following{/other_user}",
+    "gists_url": "https://api.github.com/users/CameronChurchwell/gists{/gist_id}",
+    "starred_url": "https://api.github.com/users/CameronChurchwell/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/CameronChurchwell/subscriptions",
+    "organizations_url": "https://api.github.com/users/CameronChurchwell/orgs",
+    "repos_url": "https://api.github.com/users/CameronChurchwell/repos",
+    "events_url": "https://api.github.com/users/CameronChurchwell/events{/privacy}",
+    "received_events_url": "https://api.github.com/users/CameronChurchwell/received_events",
+    "type": "User",
+    "user_view_type": "public",
+    "site_admin": false
+  },
+  "committer": {
+    "login": "web-flow",
+    "id": 19864447,
+    "node_id": "MDQ6VXNlcjE5ODY0NDQ3",
+    "avatar_url": "https://avatars.githubusercontent.com/u/19864447?v=4",
+    "gravatar_id": "",
+    "url": "https://api.github.com/users/web-flow",
+    "html_url": "https://github.com/web-flow",
+    "followers_url": "https://api.github.com/users/web-flow/followers",
+    "following_url": "https://api.github.com/users/web-flow/following{/other_user}",
+    "gists_url": "https://api.github.com/users/web-flow/gists{/gist_id}",
+    "starred_url": "https://api.github.com/users/web-flow/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/web-flow/subscriptions",
+    "organizations_url": "https://api.github.com/users/web-flow/orgs",
+    "repos_url": "https://api.github.com/users/web-flow/repos",
+    "events_url": "https://api.github.com/users/web-flow/events{/privacy}",
+    "received_events_url": "https://api.github.com/users/web-flow/received_events",
+    "type": "User",
+    "user_view_type": "public",
+    "site_admin": false
+  },
+  "parents": [
+    {
+      "sha": "c594e6ec3809dba0aa46a1e5619ce235a5069d8f",
+      "url": "https://api.github.com/repos/ml-explore/mlx/commits/c594e6ec3809dba0aa46a1e5619ce235a5069d8f",
+      "html_url": "https://github.com/ml-explore/mlx/commit/c594e6ec3809dba0aa46a1e5619ce235a5069d8f"
+    }
+  ],
+  "stats": {
+    "total": 23,
+    "additions": 22,
+    "deletions": 1
+  },
+  "files": [
+    {
+      "sha": "f3acec574bc6161187c79743b690410a65bab17d",
+      "filename": "mlx/primitives.cpp",
+      "status": "modified",
+      "additions": 1,
+      "deletions": 1,
+      "changes": 2,
+      "blob_url": "https://github.com/ml-explore/mlx/blob/68cf2fddd8de5edd8ab3d926391772b2e2cedad8/mlx%2Fprimitives.cpp",
+      "raw_url": "https://github.com/ml-explore/mlx/raw/68cf2fddd8de5edd8ab3d926391772b2e2cedad8/mlx%2Fprimitives.cpp",
+      "contents_url": "https://api.github.com/repos/ml-explore/mlx/contents/mlx%2Fprimitives.cpp?ref=68cf2fddd8de5edd8ab3d926391772b2e2cedad8",
+      "patch": "@@ -3951,7 +3951,7 @@ std::vector<array> Reduce::vjp(\n           auto p1 = cumprod(x, axis, /*reverse=*/false, /*inclusive=*/false, s);\n           auto p2 = cumprod(x, axis, /*reverse=*/true, /*inclusive=*/false, s);\n           auto exclusive_prod = multiply(p1, p2, s);\n-          return multiply(exclusive_prod, cotan, s);\n+          return multiply(conjugate(exclusive_prod, s), cotan, s);\n         };\n \n     // To compute a numerically stable gradient for prod we need an exclusive"
+    },
+    {
+      "sha": "31ceda1a6281c0db447b3a6c2486246c45c771fd",
+      "filename": "python/tests/test_autograd.py",
+      "status": "modified",
+      "additions": 21,
+      "deletions": 0,
+      "changes": 21,
+      "blob_url": "https://github.com/ml-explore/mlx/blob/68cf2fddd8de5edd8ab3d926391772b2e2cedad8/python%2Ftests%2Ftest_autograd.py",
+      "raw_url": "https://github.com/ml-explore/mlx/raw/68cf2fddd8de5edd8ab3d926391772b2e2cedad8/python%2Ftests%2Ftest_autograd.py",
+      "contents_url": "https://api.github.com/repos/ml-explore/mlx/contents/python%2Ftests%2Ftest_autograd.py?ref=68cf2fddd8de5edd8ab3d926391772b2e2cedad8",
+      "patch": "@@ -966,6 +966,27 @@ def test_reduce_jvp(self):\n         out, jout = mx.jvp(mx.max, primals=(a,), tangents=(b,))\n         self.assertEqual(jout[0].item(), 0)\n \n+    def test_complex_prod_vjp(self):\n+        def prod(x):\n+            return x.prod(axis=0)\n+\n+        primal = mx.random.normal((2, 20), dtype=mx.complex64)\n+        cotangent = mx.random.normal((20,), dtype=mx.complex64)\n+\n+        _, vjps = mx.vjp(prod, [primal], [cotangent])\n+\n+        expected = mx.stack(\n+            [mx.conj(primal[1]) * cotangent, mx.conj(primal[0]) * cotangent]\n+        )\n+\n+        # Check against hand-computed vjps\n+        self.assertTrue(mx.array_equal(vjps[0], expected))\n+\n+        # Ensure that prod agrees with multiply for complex values\n+        _, vjps_multiply = mx.vjp(mx.multiply, [primal[0], primal[1]], [cotangent])\n+\n+        self.assertTrue(mx.array_equal(mx.stack(vjps_multiply), vjps[0]))\n+\n \n if __name__ == \"__main__\":\n     mlx_tests.MLXTestRunner()"
+    }
+  ]
+}

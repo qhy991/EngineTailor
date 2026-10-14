@@ -1,0 +1,773 @@
+{
+  "schema_version": 1,
+  "scope": "Closed initial 18h plus authorized 24h continuation; excludes new DSpark campaign",
+  "terminal_task_count": 30,
+  "accepted_count": 5,
+  "non_admitting_trial_count": 12,
+  "diagnostic_count": 13,
+  "rows": [
+    {
+      "slug": "minicpm-local-parity-compile",
+      "group": "accepted",
+      "label_zh": "有序归一化与旋转位置编码局部编译",
+      "label_en": "Local ordered normalization / rotary compilation",
+      "worker_gain_pct": 2.4985400655278545,
+      "manager_gain_pct": 3.4947238208547615,
+      "stage": "initial",
+      "result_path": "runs/minicpm-local-parity-compile/RESULT.md",
+      "result_sha256": "c9f58cbccfb30ee59121583752cc72f27379e25cd09d1c044c752def1a25c2d0"
+    },
+    {
+      "slug": "minicpm-decoder-block-compile",
+      "group": "accepted",
+      "label_zh": "显式状态解码块编译",
+      "label_en": "Explicit-state decoder-block compilation",
+      "worker_gain_pct": 2.059547617539137,
+      "manager_gain_pct": 2.004731288845596,
+      "stage": "initial",
+      "result_path": "runs/minicpm-decoder-block-compile/RESULT.md",
+      "result_sha256": "50a155bc8c1d815d05ea88897ff62de7063d0329931aba6d7946cbb2631b8ca4"
+    },
+    {
+      "slug": "minicpm-full-step-compile",
+      "group": "accepted",
+      "label_zh": "完整单步解码编译",
+      "label_en": "Complete decode-step compilation",
+      "worker_gain_pct": 2.005133478297727,
+      "manager_gain_pct": 2.058834378747032,
+      "stage": "initial",
+      "result_path": "runs/minicpm-full-step-compile/RESULT.md",
+      "result_sha256": "c2f8b5886bb0bdd63f7d29c13f319c7b4d50adab8302c2dde8256ee555343e52"
+    },
+    {
+      "slug": "minicpm-prefill-last-position-head",
+      "group": "accepted",
+      "label_zh": "预填充仅投影最后位置",
+      "label_en": "Last-position vocabulary projection in prefill",
+      "worker_gain_pct": 18.233188438458757,
+      "manager_gain_pct": 19.474603055988805,
+      "stage": "continuation",
+      "result_path": "runs/minicpm-prefill-last-position-head/RESULT.md",
+      "result_sha256": "14111fb2fdf5d1761df572de934eb3b4d7232b2015378e487b4e97caec847da9"
+    },
+    {
+      "slug": "minicpm-packed-residual-ownership",
+      "group": "accepted",
+      "label_zh": "单一缓冲区残差与归一化",
+      "label_en": "Packed residual / normalization buffer",
+      "worker_gain_pct": 0.7941401840726781,
+      "manager_gain_pct": 1.1976441076888111,
+      "stage": "continuation",
+      "result_path": "runs/minicpm-packed-residual-ownership/RESULT.md",
+      "result_sha256": "3291a3c016be6f2116aaf09dda40aedb5441865b3d86c4514e4022bdaf0b7cba"
+    },
+    {
+      "slug": "minicpm-prefill-compile",
+      "group": "not_admitted",
+      "label_zh": "完整预填充编译",
+      "label_en": "Whole-prefill compilation",
+      "evidence_zh": "中文数值一致率 167/171 = 97.66%",
+      "evidence_en": "Chinese agreement 167/171 = 97.66%",
+      "outcome_zh": "低于 98% 门槛，拒绝",
+      "outcome_en": "Below the 98% quality floor",
+      "reason": "quality",
+      "gain_pct": null,
+      "stage": "initial",
+      "result_path": "runs/minicpm-prefill-compile/RESULT.md",
+      "result_sha256": "512f793e960e7f5ce89412ef1f1630a66e47566e8dc5cb13c4b27dac960f28ff"
+    },
+    {
+      "slug": "minicpm-selected-projection-screen",
+      "group": "not_admitted",
+      "label_zh": "选定投影的合并筛选",
+      "label_en": "Selected-projection consolidation",
+      "evidence_zh": "仅一个完整四臂组；测量集合不完整",
+      "evidence_en": "Only one complete quartet; set incomplete",
+      "outcome_zh": "未获得有效筛选结论",
+      "outcome_en": "Incomplete screen",
+      "reason": "incomplete",
+      "gain_pct": null,
+      "stage": "initial",
+      "result_path": "runs/minicpm-selected-projection-screen/RESULT.md",
+      "result_sha256": "5697a79a9ad3cd9c26efc5a599454152102888fb0bf7ddc4fb333d925dc7b46f"
+    },
+    {
+      "slug": "minicpm-one-storage-projection-screen",
+      "group": "not_admitted",
+      "label_zh": "单一存储投影筛选",
+      "label_en": "Single-storage projection screen",
+      "evidence_zh": "只完成 17/20 个规定测量臂",
+      "evidence_en": "Only 17/20 prescribed arms completed",
+      "outcome_zh": "没有完整比值或区间",
+      "outcome_en": "No complete ratio or interval",
+      "reason": "incomplete",
+      "gain_pct": null,
+      "stage": "initial",
+      "result_path": "runs/minicpm-one-storage-projection-screen/RESULT.md",
+      "result_sha256": "d66da0f3274c9156fe95e08ac3c43468d9a97e76970ea2daecdda5200e9bdc23"
+    },
+    {
+      "slug": "minicpm-mlx-core-version-screen",
+      "group": "not_admitted",
+      "label_zh": "仅升级核心计算库",
+      "label_en": "Core-library version upgrade",
+      "evidence_zh": "1620.39 → 1637.54 毫秒；非配对诊断",
+      "evidence_en": "1620.39 → 1637.54 ms; descriptive diagnostic",
+      "outcome_zh": "未接纳依赖变更",
+      "outcome_en": "No dependency admission",
+      "reason": "screen",
+      "gain_pct": null,
+      "stage": "continuation",
+      "result_path": "runs/minicpm-mlx-core-version-screen/RESULT.md",
+      "result_sha256": "a9e4b388fbe6320f9e3d83f616f5537c1c41c59ed774db2743e69d8a5323a833"
+    },
+    {
+      "slug": "minicpm-native-ordered-rmsnorm",
+      "group": "not_admitted",
+      "label_zh": "复用原生有序归一化",
+      "label_en": "Native ordered RMS normalization",
+      "evidence_zh": "短/长输入比值 1.0200 / 1.0075",
+      "evidence_en": "Short/long ratios 1.0200 / 1.0075",
+      "outcome_zh": "消费者计时筛选未通过",
+      "outcome_en": "Consumer timing filter failed",
+      "reason": "filter",
+      "gain_pct": null,
+      "stage": "continuation",
+      "result_path": "runs/minicpm-native-ordered-rmsnorm/RESULT.md",
+      "result_sha256": "737956b5d0044876a399fe8efd43fc0f542db10dca2df74fb49a361cc8917d74"
+    },
+    {
+      "slug": "minicpm-one-storage-qkv",
+      "group": "not_admitted",
+      "label_zh": "单一存储查询/键/值投影",
+      "label_en": "Single-storage query/key/value projections",
+      "evidence_zh": "短/长输入比值 0.9995 / 1.0031",
+      "evidence_en": "Short/long ratios 0.9995 / 1.0031",
+      "outcome_zh": "双输入收益规则未通过",
+      "outcome_en": "Both-input gain rule failed",
+      "reason": "filter",
+      "gain_pct": null,
+      "stage": "continuation",
+      "result_path": "runs/minicpm-one-storage-qkv/RESULT.md",
+      "result_sha256": "f45ee306a2c57ab9e9704c423134b31d16720a9a8d4432b7dfb247db0fd932fe"
+    },
+    {
+      "slug": "minicpm-attention-live-key-view",
+      "group": "not_admitted",
+      "label_zh": "注意力有效键视图",
+      "label_en": "Attention live-key views",
+      "evidence_zh": "短/长输入比值 1.0406 / 0.9928",
+      "evidence_en": "Short/long ratios 1.0406 / 0.9928",
+      "outcome_zh": "双输入收益规则未通过",
+      "outcome_en": "Both-input gain rule failed",
+      "reason": "filter",
+      "gain_pct": null,
+      "stage": "continuation",
+      "result_path": "runs/minicpm-attention-live-key-view/RESULT.md",
+      "result_sha256": "fd43aadcf2b8321a632fbb26d050c4e56c4d86e0dfc78c31870ffc4cb23ac28d"
+    },
+    {
+      "slug": "minicpm-rounded-residual-norm",
+      "group": "not_admitted",
+      "label_zh": "双输出残差与归一化原型",
+      "label_en": "Dual-output residual / normalization prototype",
+      "evidence_zh": "关闭后仍有约 4.50 GB 活跃分配",
+      "evidence_en": "About 4.50 GB active allocation after close",
+      "outcome_zh": "资源释放筛选未通过",
+      "outcome_en": "Resource-release filter failed",
+      "reason": "resource",
+      "gain_pct": null,
+      "stage": "continuation",
+      "result_path": "runs/minicpm-rounded-residual-norm/RESULT.md",
+      "result_sha256": "99da2b23c7d2b140ee3625b8ab2e5a84a39888abf33db70d29bbe829d6e37d02"
+    },
+    {
+      "slug": "minicpm-lm-nested-stack-screen",
+      "group": "not_admitted",
+      "label_zh": "核心库/依赖/模型库分因素升级",
+      "label_en": "Separate core / dependencies / model-library upgrades",
+      "evidence_zh": "相邻版本比值 0.9985 / 0.9972 / 1.0206",
+      "evidence_en": "Adjacent-role ratios 0.9985 / 0.9972 / 1.0206",
+      "outcome_zh": "诊断集，不是接纳测量",
+      "outcome_en": "Diagnostic set, not admission",
+      "reason": "screen",
+      "gain_pct": null,
+      "stage": "continuation",
+      "result_path": "runs/minicpm-lm-nested-stack-screen/RESULT.md",
+      "result_sha256": "29714b312e85d1ab3f7094cf80c236af89377755f12a69c24cfbb724619e0f52"
+    },
+    {
+      "slug": "minicpm-prefill-runtime-normalizer",
+      "group": "not_admitted",
+      "label_zh": "预填充运行时归一化因子",
+      "label_en": "Prefill runtime normalization factor",
+      "evidence_zh": "40 臂比值 1.0049；95% 上界 1.0093",
+      "evidence_en": "40-arm ratio 1.0049; 95% upper bound 1.0093",
+      "outcome_zh": "约慢 0.49%，未接纳",
+      "outcome_en": "About 0.49% slower; rejected",
+      "reason": "stability",
+      "gain_pct": null,
+      "stage": "continuation",
+      "result_path": "runs/minicpm-prefill-runtime-normalizer/RESULT.md",
+      "result_sha256": "609e0ecce6ab04532fec74805806c574af466e46c905d83d06238060e5978761"
+    },
+    {
+      "slug": "minicpm-prefill-block-runtime-factor",
+      "group": "not_admitted",
+      "label_zh": "预填充块编译与运行时因子",
+      "label_en": "Prefill block compilation with runtime factor",
+      "evidence_zh": "40 臂比值 0.9946；95% 上界 1.0054",
+      "evidence_en": "40-arm ratio 0.9946; 95% upper bound 1.0054",
+      "outcome_zh": "约快 0.54%，稳定性未过",
+      "outcome_en": "About 0.54% faster; stability failed",
+      "reason": "stability",
+      "gain_pct": null,
+      "stage": "continuation",
+      "result_path": "runs/minicpm-prefill-block-runtime-factor/RESULT.md",
+      "result_sha256": "fc237cd8fa50fce215ecbcc80283cc6969f3084d7072f44910b7ed410319d99d"
+    },
+    {
+      "slug": "minicpm-one-storage-current-consumer-screen",
+      "group": "not_admitted",
+      "label_zh": "当前消费者单一存储筛选",
+      "label_en": "Current-consumer single-storage screen",
+      "evidence_zh": "20 臂比值 0.9984；95% 上界 1.0233",
+      "evidence_en": "20-arm ratio 0.9984; 95% upper bound 1.0233",
+      "outcome_zh": "约快 0.16%，未获提名",
+      "outcome_en": "About 0.16% faster; not nominated",
+      "reason": "stability",
+      "gain_pct": null,
+      "stage": "continuation",
+      "result_path": "runs/minicpm-one-storage-current-consumer-screen/RESULT.md",
+      "result_sha256": "fe02c478c04f1bbb09f424a93bdc5a1acbe0f945d79c2856ef7b22b8066d78fd"
+    },
+    {
+      "slug": "minicpm-aa-calibration",
+      "group": "diagnostic",
+      "label_zh": "原同源计时校准",
+      "label_en": "Initial same-source timing calibration",
+      "evidence_zh": "计时区间校准失败，保留原数据",
+      "evidence_en": "Timing calibration failed; raw data retained",
+      "gain_pct": null,
+      "stage": "initial",
+      "result_path": "runs/minicpm-aa-calibration/RESULT.md",
+      "result_sha256": "99c170ec1ad1721f88582d422ef93385ee7c34785392a23a1a520d14d08c2b8a"
+    },
+    {
+      "slug": "minicpm-aa-balanced-v2",
+      "group": "diagnostic",
+      "label_zh": "平衡四臂同源计时校准",
+      "label_en": "Balanced-quartet same-source calibration",
+      "evidence_zh": "修订后校准通过；不是优化收益",
+      "evidence_en": "Amended calibration passed; not a source gain",
+      "gain_pct": null,
+      "stage": "initial",
+      "result_path": "runs/minicpm-aa-balanced-v2/RESULT.md",
+      "result_sha256": "80cdc4ef218a082a49a398fa9c0be507015d9b73cf3752e9fe87416b282389c6"
+    },
+    {
+      "slug": "minicpm-native-consumer-profile",
+      "group": "diagnostic",
+      "label_zh": "原生消费者剖析",
+      "label_en": "Native-consumer profiling",
+      "evidence_zh": "记录真实路径与墙钟；不证明物理带宽",
+      "evidence_en": "Execution and wall-time evidence; no physical bandwidth proof",
+      "gain_pct": null,
+      "stage": "initial",
+      "result_path": "runs/minicpm-native-consumer-profile/RESULT.md",
+      "result_sha256": "584c8da7ae729674759341e8f412ab4745386ff0a43dc1f4a3b80c27d260db5c"
+    },
+    {
+      "slug": "minicpm-final-profile",
+      "group": "diagnostic",
+      "label_zh": "原阶段最终剖析",
+      "label_en": "Initial-stage final profiling",
+      "evidence_zh": "完整绝对测量；无源码候选",
+      "evidence_en": "Complete absolute measurement; no source candidate",
+      "gain_pct": null,
+      "stage": "initial",
+      "result_path": "runs/minicpm-final-profile/RESULT.md",
+      "result_sha256": "70d94dffc4a531b9294115a5d3a08c81c6a4b75745c05ee3882719e82a38995f"
+    },
+    {
+      "slug": "minicpm-final-qualification",
+      "group": "diagnostic",
+      "label_zh": "原阶段源码资格测试",
+      "label_en": "Initial-stage source qualification",
+      "evidence_zh": "精确版本数值、负控与完整答案通过",
+      "evidence_en": "Exact-source numerical, control and full-answer checks passed",
+      "gain_pct": null,
+      "stage": "initial",
+      "result_path": "runs/minicpm-final-qualification/RESULT.md",
+      "result_sha256": "548d7e51ee5df5b4c8671a92188b836b1ecc23500100908e4057df19ed5db254"
+    },
+    {
+      "slug": "minicpm-continuation-seed-decode-attribution",
+      "group": "diagnostic",
+      "label_zh": "续期种子解码与来源核验",
+      "label_en": "Continuation-seed decode / provenance checks",
+      "evidence_zh": "核验迁移种子；不是新优化",
+      "evidence_en": "Migrated seed qualified; not a new optimization",
+      "gain_pct": null,
+      "stage": "continuation",
+      "result_path": "runs/minicpm-continuation-seed-decode-attribution/RESULT.md",
+      "result_sha256": "39f636695593d22e28adc5ffc35a452e7c50b5991bf277750fe31b58d6bbca2a"
+    },
+    {
+      "slug": "minicpm-kv-and-prefix-diagnostics",
+      "group": "diagnostic",
+      "label_zh": "键值状态与前缀复用诊断",
+      "label_en": "Key/value state and prefix-reuse diagnostics",
+      "evidence_zh": "两题暖前缀比值 0.8757 / 0.9040；不用于冷请求收益",
+      "evidence_en": "Two warm-prefix ratios 0.8757 / 0.9040; not cold-request gains",
+      "gain_pct": null,
+      "stage": "continuation",
+      "result_path": "runs/minicpm-kv-and-prefix-diagnostics/RESULT.md",
+      "result_sha256": "a66273a3f5d2c5a6e5d20a3e578ef65656b01d6496014019eb58f66165662886"
+    },
+    {
+      "slug": "minicpm-physical-decode-attribution",
+      "group": "diagnostic",
+      "label_zh": "解码物理成本归因",
+      "label_en": "Physical decode-cost attribution",
+      "evidence_zh": "时间戳可读，归因测量路线失败",
+      "evidence_en": "Timestamps available; attribution route failed",
+      "gain_pct": null,
+      "stage": "continuation",
+      "result_path": "runs/minicpm-physical-decode-attribution/RESULT.md",
+      "result_sha256": "d6ce16033b2d3c7c5c55523a151eaab05158dd4fe058695f7991c2dfe34475e4"
+    },
+    {
+      "slug": "minicpm-prefill-parity-diagnosis",
+      "group": "diagnostic",
+      "label_zh": "预填充数值失败定位",
+      "label_en": "Prefill numerical-failure localization",
+      "evidence_zh": "复现旧数值失败并定位；没有新接纳源码",
+      "evidence_en": "Old quality failure reproduced / localized; no source admission",
+      "gain_pct": null,
+      "stage": "continuation",
+      "result_path": "runs/minicpm-prefill-parity-diagnosis/RESULT.md",
+      "result_sha256": "67ab6c8bb370480abe1ac88edb06bfd6fec4bba869cdba40023de2fefee8ad2d"
+    },
+    {
+      "slug": "minicpm-cb-direct-interpreter-diagnostic",
+      "group": "diagnostic",
+      "label_zh": "直接解释器观测",
+      "label_en": "Direct-interpreter observation",
+      "evidence_zh": "观测探针崩溃，物理归因未完成",
+      "evidence_en": "Observer probe crashed; physical attribution incomplete",
+      "gain_pct": null,
+      "stage": "continuation",
+      "result_path": "runs/minicpm-cb-direct-interpreter-diagnostic/RESULT.md",
+      "result_sha256": "e4fce9c28ed0d430d83f497e661be6f0d54e2710f0f9cd70114608344362d637"
+    },
+    {
+      "slug": "minicpm-cb-forwarded-device-diagnostic",
+      "group": "diagnostic",
+      "label_zh": "转发设备观测",
+      "label_en": "Forwarded-device observation",
+      "evidence_zh": "实际负载开始前探针失败",
+      "evidence_en": "Probe failed before the actual device workload",
+      "gain_pct": null,
+      "stage": "continuation",
+      "result_path": "runs/minicpm-cb-forwarded-device-diagnostic/RESULT.md",
+      "result_sha256": "f2067c5a7de9f3d075b9ce8e19f351fceb66fe18dd322cc46b37243f55bdf0aa"
+    },
+    {
+      "slug": "minicpm-cb-consumer-bound-diagnostic",
+      "group": "diagnostic",
+      "label_zh": "绑定消费者观测",
+      "label_en": "Consumer-bound observation",
+      "evidence_zh": "微型路线通过，完整归因资格未通过",
+      "evidence_en": "Tiny route passed; complete attribution qualification failed",
+      "gain_pct": null,
+      "stage": "continuation",
+      "result_path": "runs/minicpm-cb-consumer-bound-diagnostic/RESULT.md",
+      "result_sha256": "224466af16a17375b8fdbdbce9834a8240e99d1cba8acbda01aac6f3d29c37d7"
+    },
+    {
+      "slug": "minicpm-continuation-final-qualification",
+      "group": "diagnostic",
+      "label_zh": "续期最终源码资格测试",
+      "label_en": "Continuation final source qualification",
+      "evidence_zh": "80 条绝对样本和完整质量通过；非收益测量",
+      "evidence_en": "80 absolute samples and full quality passed; not a gain draw",
+      "gain_pct": null,
+      "stage": "continuation",
+      "result_path": "runs/minicpm-continuation-final-qualification/RESULT.md",
+      "result_sha256": "1a71fa52a4b1b82bb326dbe307453fbac8a7a9e77bb4002f7554566eb583d0e5"
+    }
+  ],
+  "source_audit": {
+    "path": "campaigns/minicpm5-m4-agent-18h/continuation-24h/CURRENT-ACCEPTED-ADMISSION-CHAIN-CPU-AUDIT.json",
+    "sha256": "c68a36349d4a76969788097c9ed5cd12318c852981b337988c62483538932d0c"
+  },
+  "evidence": [
+    {
+      "path": "runs/minicpm-local-parity-compile/RESULT.md",
+      "sha256": "c9f58cbccfb30ee59121583752cc72f27379e25cd09d1c044c752def1a25c2d0"
+    },
+    {
+      "path": "runs/minicpm-local-parity-compile/META.md",
+      "sha256": "06f02271ea8a0364c030a1d0d59c16f6b6ef326bd8eb29254aa807ab303a6c4f"
+    },
+    {
+      "path": "runs/minicpm-local-parity-compile/.task-contract.json",
+      "sha256": "927e299707d7d92e9ef2d55cb6ac30be04a1d957f802eec16d9aae96fd40237d"
+    },
+    {
+      "path": "runs/minicpm-decoder-block-compile/RESULT.md",
+      "sha256": "50a155bc8c1d815d05ea88897ff62de7063d0329931aba6d7946cbb2631b8ca4"
+    },
+    {
+      "path": "runs/minicpm-decoder-block-compile/META.md",
+      "sha256": "3a81db5c0fa15223ca78c13968b702ccac529ce094ba15b2482e47f89944247a"
+    },
+    {
+      "path": "runs/minicpm-decoder-block-compile/.task-contract.json",
+      "sha256": "0ae0f02b3848e717a1c611da8f6516077ae97149ad011174667c7f403f8ebda5"
+    },
+    {
+      "path": "runs/minicpm-full-step-compile/RESULT.md",
+      "sha256": "c2f8b5886bb0bdd63f7d29c13f319c7b4d50adab8302c2dde8256ee555343e52"
+    },
+    {
+      "path": "runs/minicpm-full-step-compile/META.md",
+      "sha256": "8ba496f67241a40e69ed941a2ec9ce785aff010dc561c4016ee093bb33c7c292"
+    },
+    {
+      "path": "runs/minicpm-full-step-compile/.task-contract.json",
+      "sha256": "46d6f688413c90c7576578b8ac299b4caa33732b9dcce7fd5dbfd9b42178a6b9"
+    },
+    {
+      "path": "runs/minicpm-prefill-last-position-head/RESULT.md",
+      "sha256": "14111fb2fdf5d1761df572de934eb3b4d7232b2015378e487b4e97caec847da9"
+    },
+    {
+      "path": "runs/minicpm-prefill-last-position-head/META.md",
+      "sha256": "22a077be7a97880d4d6d74bb5a0ad00bcad052e797c8a8465d51ecb216191a7d"
+    },
+    {
+      "path": "runs/minicpm-prefill-last-position-head/.task-contract.json",
+      "sha256": "dd0604acdedbc744fbd05a9e90cbcb8ec71467074755ac2f40747ba179222829"
+    },
+    {
+      "path": "runs/minicpm-packed-residual-ownership/RESULT.md",
+      "sha256": "3291a3c016be6f2116aaf09dda40aedb5441865b3d86c4514e4022bdaf0b7cba"
+    },
+    {
+      "path": "runs/minicpm-packed-residual-ownership/META.md",
+      "sha256": "a391d7b849725fd1a2122637ee9db01d760f190ccc49003fe003842d3c349036"
+    },
+    {
+      "path": "runs/minicpm-packed-residual-ownership/.task-contract.json",
+      "sha256": "4a558fe8fed10b716abf518632646de0720844fc1885d42993d8291366ca06c4"
+    },
+    {
+      "path": "runs/minicpm-prefill-compile/RESULT.md",
+      "sha256": "512f793e960e7f5ce89412ef1f1630a66e47566e8dc5cb13c4b27dac960f28ff"
+    },
+    {
+      "path": "runs/minicpm-prefill-compile/META.md",
+      "sha256": "f9b20fc3c9da6d22e210a785bae6891cc38cbed3dc3d60c72fef04d6ebbcc50d"
+    },
+    {
+      "path": "runs/minicpm-prefill-compile/.task-contract.json",
+      "sha256": "de57af4370e78a18521ccb372d97876491917f06dd2d4ab19d8a61abf7b871a8"
+    },
+    {
+      "path": "runs/minicpm-selected-projection-screen/RESULT.md",
+      "sha256": "5697a79a9ad3cd9c26efc5a599454152102888fb0bf7ddc4fb333d925dc7b46f"
+    },
+    {
+      "path": "runs/minicpm-selected-projection-screen/META.md",
+      "sha256": "2dc687ae5660e52097c62f2df32178b73b8f9d98cdd2f6778ae1b058ce3498bf"
+    },
+    {
+      "path": "runs/minicpm-selected-projection-screen/.task-contract.json",
+      "sha256": "e21ccaa57a42849f26cf8f9545f6c720f075cf8bd4e9ed07dc050560fdfebf11"
+    },
+    {
+      "path": "runs/minicpm-one-storage-projection-screen/RESULT.md",
+      "sha256": "d66da0f3274c9156fe95e08ac3c43468d9a97e76970ea2daecdda5200e9bdc23"
+    },
+    {
+      "path": "runs/minicpm-one-storage-projection-screen/META.md",
+      "sha256": "d87a5bb389b318f3443ea73a9054b87476d62923733181be39b0825ea43b15a2"
+    },
+    {
+      "path": "runs/minicpm-one-storage-projection-screen/.task-contract.json",
+      "sha256": "e129ecb8babe2eec92ccec5122dada58e4008ef51d00a6337fa13a0ce83b7644"
+    },
+    {
+      "path": "runs/minicpm-mlx-core-version-screen/RESULT.md",
+      "sha256": "a9e4b388fbe6320f9e3d83f616f5537c1c41c59ed774db2743e69d8a5323a833"
+    },
+    {
+      "path": "runs/minicpm-mlx-core-version-screen/META.md",
+      "sha256": "366267a51a69a386a8ba0f0a9aa7f4e7e8be9c631aa953ad62092b9cb645eac5"
+    },
+    {
+      "path": "runs/minicpm-mlx-core-version-screen/.task-contract.json",
+      "sha256": "0bc3f906d62ccdcb3770afa28684a85f6eb826fd6752e318cff40aee2c389cd0"
+    },
+    {
+      "path": "runs/minicpm-native-ordered-rmsnorm/RESULT.md",
+      "sha256": "737956b5d0044876a399fe8efd43fc0f542db10dca2df74fb49a361cc8917d74"
+    },
+    {
+      "path": "runs/minicpm-native-ordered-rmsnorm/META.md",
+      "sha256": "d859a9788d433cad47057a3c0f9b0e22c747936ecf0453774279ad87632aea51"
+    },
+    {
+      "path": "runs/minicpm-native-ordered-rmsnorm/.task-contract.json",
+      "sha256": "e87a2c693ce25793926957575e9a7e49cf9ad347600c95f77fdaebfc0e2ac958"
+    },
+    {
+      "path": "runs/minicpm-one-storage-qkv/RESULT.md",
+      "sha256": "f45ee306a2c57ab9e9704c423134b31d16720a9a8d4432b7dfb247db0fd932fe"
+    },
+    {
+      "path": "runs/minicpm-one-storage-qkv/META.md",
+      "sha256": "e1a6d742eed118383b6d9b43e23a07c58939c4bafd5c039f44f9d0a13fcc488a"
+    },
+    {
+      "path": "runs/minicpm-one-storage-qkv/.task-contract.json",
+      "sha256": "a34c80400b7b18f3580949676ec82681dd7c0a2d0eaa3bf866f6fe3507b44b93"
+    },
+    {
+      "path": "runs/minicpm-attention-live-key-view/RESULT.md",
+      "sha256": "fd43aadcf2b8321a632fbb26d050c4e56c4d86e0dfc78c31870ffc4cb23ac28d"
+    },
+    {
+      "path": "runs/minicpm-attention-live-key-view/META.md",
+      "sha256": "295bdbe9a1b7cab67bcab9a85b8ec5b23545a71b8d60e6628599e54974bc1a15"
+    },
+    {
+      "path": "runs/minicpm-attention-live-key-view/.task-contract.json",
+      "sha256": "b76af3a82097ba01c7aeca1ea658e7a0f331f8fa3ff2e5f6dc2c0eb57530af68"
+    },
+    {
+      "path": "runs/minicpm-rounded-residual-norm/RESULT.md",
+      "sha256": "99da2b23c7d2b140ee3625b8ab2e5a84a39888abf33db70d29bbe829d6e37d02"
+    },
+    {
+      "path": "runs/minicpm-rounded-residual-norm/META.md",
+      "sha256": "425bac0d75856ac71bdd744bd355de158aa05d937bb5e4c3c9584c16c37177fc"
+    },
+    {
+      "path": "runs/minicpm-rounded-residual-norm/.task-contract.json",
+      "sha256": "eecebaa2476e833022b17faf4f9c379551a6e3ca05f6f5640eccad4af4abb180"
+    },
+    {
+      "path": "runs/minicpm-lm-nested-stack-screen/RESULT.md",
+      "sha256": "29714b312e85d1ab3f7094cf80c236af89377755f12a69c24cfbb724619e0f52"
+    },
+    {
+      "path": "runs/minicpm-lm-nested-stack-screen/META.md",
+      "sha256": "cbbea1385aa92233b05e385ddc13c0292a35245a89b8d3c09b0aa64df17482e9"
+    },
+    {
+      "path": "runs/minicpm-lm-nested-stack-screen/.task-contract.json",
+      "sha256": "d2a41eb83968d5e7f3f47788ca7f03e8c41f1a53ee3771d0a1943aa9b1041e72"
+    },
+    {
+      "path": "runs/minicpm-prefill-runtime-normalizer/RESULT.md",
+      "sha256": "609e0ecce6ab04532fec74805806c574af466e46c905d83d06238060e5978761"
+    },
+    {
+      "path": "runs/minicpm-prefill-runtime-normalizer/META.md",
+      "sha256": "11f81cfcee7a5be88c82a50fef4651332589005d0e11a651bff3e228e0dc91a9"
+    },
+    {
+      "path": "runs/minicpm-prefill-runtime-normalizer/.task-contract.json",
+      "sha256": "ea9cf6f655a4a601dd4eaec3564d92e405937e7f5ef8cfcb2c5e4106eeed52f9"
+    },
+    {
+      "path": "runs/minicpm-prefill-block-runtime-factor/RESULT.md",
+      "sha256": "fc237cd8fa50fce215ecbcc80283cc6969f3084d7072f44910b7ed410319d99d"
+    },
+    {
+      "path": "runs/minicpm-prefill-block-runtime-factor/META.md",
+      "sha256": "4f2d7f74bc8e8f0dc0aba726be38be1f266aed33929d45c989e19eb8f98d65cd"
+    },
+    {
+      "path": "runs/minicpm-prefill-block-runtime-factor/.task-contract.json",
+      "sha256": "d356e48f5ec8ade786e36394ca1d9c93e66fd9350297bfc61f2d2f2d16a824c4"
+    },
+    {
+      "path": "runs/minicpm-one-storage-current-consumer-screen/RESULT.md",
+      "sha256": "fe02c478c04f1bbb09f424a93bdc5a1acbe0f945d79c2856ef7b22b8066d78fd"
+    },
+    {
+      "path": "runs/minicpm-one-storage-current-consumer-screen/META.md",
+      "sha256": "987b6471fde91df9174196abb94f0701c3234e9efb2ed0e13e721499ff37ab45"
+    },
+    {
+      "path": "runs/minicpm-one-storage-current-consumer-screen/.task-contract.json",
+      "sha256": "a23dfc0f44122e1ef8980c4b7a2a71b72c73e7abfae990ecb72c533e555bea27"
+    },
+    {
+      "path": "runs/minicpm-aa-calibration/RESULT.md",
+      "sha256": "99c170ec1ad1721f88582d422ef93385ee7c34785392a23a1a520d14d08c2b8a"
+    },
+    {
+      "path": "runs/minicpm-aa-calibration/META.md",
+      "sha256": "6736e14e5ce123644264c28ef96ce86e4bc2aee1327382c15897d70bed14756e"
+    },
+    {
+      "path": "runs/minicpm-aa-calibration/.task-contract.json",
+      "sha256": "b801129c3dd4be90b356a36d571b756d2dd234b4777d89d2a9a16584d6047460"
+    },
+    {
+      "path": "runs/minicpm-aa-balanced-v2/RESULT.md",
+      "sha256": "80cdc4ef218a082a49a398fa9c0be507015d9b73cf3752e9fe87416b282389c6"
+    },
+    {
+      "path": "runs/minicpm-aa-balanced-v2/META.md",
+      "sha256": "91ef8afbc6938ea324f46961c761279b76c430233ca99e34d0ee0a288f89b86f"
+    },
+    {
+      "path": "runs/minicpm-aa-balanced-v2/.task-contract.json",
+      "sha256": "b65c72c0ce0034cd6077025dc776d1914dfe13806ffb2344ef97a4d91f6e3e63"
+    },
+    {
+      "path": "runs/minicpm-native-consumer-profile/RESULT.md",
+      "sha256": "584c8da7ae729674759341e8f412ab4745386ff0a43dc1f4a3b80c27d260db5c"
+    },
+    {
+      "path": "runs/minicpm-native-consumer-profile/META.md",
+      "sha256": "af60af677c2ffda6373f61c514c9b901a9abc8cb550f83cb2fbc65f2e104aebd"
+    },
+    {
+      "path": "runs/minicpm-native-consumer-profile/.task-contract.json",
+      "sha256": "2d4504b8dfca604f62cd0bbbfe37f0fcf5acec558378dc813a3a6c4f1610e5d1"
+    },
+    {
+      "path": "runs/minicpm-final-profile/RESULT.md",
+      "sha256": "70d94dffc4a531b9294115a5d3a08c81c6a4b75745c05ee3882719e82a38995f"
+    },
+    {
+      "path": "runs/minicpm-final-profile/META.md",
+      "sha256": "f38989d409293a2494507f1d45f1d5f31b72ed315f70fbc9325999d9e2bfaac2"
+    },
+    {
+      "path": "runs/minicpm-final-profile/.task-contract.json",
+      "sha256": "2d5f66978903ee93d4abaa26e15cd2d47c566128fb1d8ace31265b38485d9830"
+    },
+    {
+      "path": "runs/minicpm-final-qualification/RESULT.md",
+      "sha256": "548d7e51ee5df5b4c8671a92188b836b1ecc23500100908e4057df19ed5db254"
+    },
+    {
+      "path": "runs/minicpm-final-qualification/META.md",
+      "sha256": "548758afae8986d0d5b0bc7475c3848ae684bf6db56e0131add41014e3b01acb"
+    },
+    {
+      "path": "runs/minicpm-final-qualification/.task-contract.json",
+      "sha256": "4ea10c13eff571ba90cda0a75594928fb2de6ab601d82ba663d25739fd627e34"
+    },
+    {
+      "path": "runs/minicpm-continuation-seed-decode-attribution/RESULT.md",
+      "sha256": "39f636695593d22e28adc5ffc35a452e7c50b5991bf277750fe31b58d6bbca2a"
+    },
+    {
+      "path": "runs/minicpm-continuation-seed-decode-attribution/META.md",
+      "sha256": "d9a4ae3495eb45e544be0c0bf003dc3836c78a248f26be3efe5a560057b9c1bf"
+    },
+    {
+      "path": "runs/minicpm-continuation-seed-decode-attribution/.task-contract.json",
+      "sha256": "f5d50cfc4166fe3975c978dafe5a555ec2be04c935ff09183f6ecacd605c58b4"
+    },
+    {
+      "path": "runs/minicpm-kv-and-prefix-diagnostics/RESULT.md",
+      "sha256": "a66273a3f5d2c5a6e5d20a3e578ef65656b01d6496014019eb58f66165662886"
+    },
+    {
+      "path": "runs/minicpm-kv-and-prefix-diagnostics/META.md",
+      "sha256": "84b3ccff8db559e1a6c51bd1875be441845cef318d1ad67efae534579969b712"
+    },
+    {
+      "path": "runs/minicpm-kv-and-prefix-diagnostics/.task-contract.json",
+      "sha256": "1fcbefb3677b0c407496d66da65dcf9fc2b6adc053f816008029cd6a3bbc8cb2"
+    },
+    {
+      "path": "runs/minicpm-physical-decode-attribution/RESULT.md",
+      "sha256": "d6ce16033b2d3c7c5c55523a151eaab05158dd4fe058695f7991c2dfe34475e4"
+    },
+    {
+      "path": "runs/minicpm-physical-decode-attribution/META.md",
+      "sha256": "1b8be6dda274763636879c6420ed47ca852bafc01d773c2b1c218fe0f2e11cce"
+    },
+    {
+      "path": "runs/minicpm-physical-decode-attribution/.task-contract.json",
+      "sha256": "a23430b4be64cead44e2fdda3e4dbf15f8eaf5fb2a28aa716df72c357d24c1c1"
+    },
+    {
+      "path": "runs/minicpm-prefill-parity-diagnosis/RESULT.md",
+      "sha256": "67ab6c8bb370480abe1ac88edb06bfd6fec4bba869cdba40023de2fefee8ad2d"
+    },
+    {
+      "path": "runs/minicpm-prefill-parity-diagnosis/META.md",
+      "sha256": "c6f0856f8969fee92033d4bf401fb6d425012032309bc77fb603e9008137924c"
+    },
+    {
+      "path": "runs/minicpm-prefill-parity-diagnosis/.task-contract.json",
+      "sha256": "579681e0a6f722365df51c690fa3ea22312348bf5e6317251ab0c3042c50a766"
+    },
+    {
+      "path": "runs/minicpm-cb-direct-interpreter-diagnostic/RESULT.md",
+      "sha256": "e4fce9c28ed0d430d83f497e661be6f0d54e2710f0f9cd70114608344362d637"
+    },
+    {
+      "path": "runs/minicpm-cb-direct-interpreter-diagnostic/META.md",
+      "sha256": "2883d5a448ab2469fdf11f0c6894f9ee23143b888a4ed7eed560e3a164bc777e"
+    },
+    {
+      "path": "runs/minicpm-cb-direct-interpreter-diagnostic/.task-contract.json",
+      "sha256": "8e48cf19bf9a0826404ede7f5ed9d33d99ff16ba91184f2f423f398286523567"
+    },
+    {
+      "path": "runs/minicpm-cb-forwarded-device-diagnostic/RESULT.md",
+      "sha256": "f2067c5a7de9f3d075b9ce8e19f351fceb66fe18dd322cc46b37243f55bdf0aa"
+    },
+    {
+      "path": "runs/minicpm-cb-forwarded-device-diagnostic/META.md",
+      "sha256": "fff4e1c62fe489d5b3586c4b115514d954d36da73f0cfe84653923dd5d7d096d"
+    },
+    {
+      "path": "runs/minicpm-cb-forwarded-device-diagnostic/.task-contract.json",
+      "sha256": "eb3659cb13c75555953cad5858f19d449342fcbe2af8813edf6731c4baf49c65"
+    },
+    {
+      "path": "runs/minicpm-cb-consumer-bound-diagnostic/RESULT.md",
+      "sha256": "224466af16a17375b8fdbdbce9834a8240e99d1cba8acbda01aac6f3d29c37d7"
+    },
+    {
+      "path": "runs/minicpm-cb-consumer-bound-diagnostic/META.md",
+      "sha256": "dc5499fb84b3eea2a26f84790e20be6f1a58238dad8bd8eb42a21e460c6a5f35"
+    },
+    {
+      "path": "runs/minicpm-cb-consumer-bound-diagnostic/.task-contract.json",
+      "sha256": "6aca419238d5cc507160b0d7d875606be78e49263eda390f43a21489bdaea227"
+    },
+    {
+      "path": "runs/minicpm-continuation-final-qualification/RESULT.md",
+      "sha256": "1a71fa52a4b1b82bb326dbe307453fbac8a7a9e77bb4002f7554566eb583d0e5"
+    },
+    {
+      "path": "runs/minicpm-continuation-final-qualification/META.md",
+      "sha256": "5a062badc0c07a0c906586c6e650a570bb1c0309e2257a20b321ec001576570e"
+    },
+    {
+      "path": "runs/minicpm-continuation-final-qualification/.task-contract.json",
+      "sha256": "f09bdde26db39324baeec8d0cc04c2a8f8f0f9fa4d12bd38bf14c46e90c4b91c"
+    }
+  ],
+  "notes": [
+    "Accepted bars use independent exact-source paired audits, not cumulative gains.",
+    "Other timings are filters, diagnostics or failed stability sets with separate scopes.",
+    "Unmeasured / incomplete / unchanged-source work has null optimization gain.",
+    "W8 and history proposal were prepared but unexecuted; not official DSpark support."
+  ]
+}

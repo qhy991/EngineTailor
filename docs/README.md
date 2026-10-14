@@ -2,6 +2,7 @@
 
 ## Start and adapt
 
+- [Prepare workloads and tests](reproduction/PREPARE-WORKLOAD.md) ([Chinese](reproduction/PREPARE-WORKLOAD.zh-CN.md)): configuration, real inputs, timing protocol and supported adaptation.
 - [Minimal complete substrate](SUBSTRATE.md): Mac/CPU setup and a complete synthetic Llama run.
 - [User guide](USER-GUIDE.md): environments, model execution and campaign startup.
 - [Model source map](../enginetailor/models/README.md): actual execution paths and support limits.
@@ -18,6 +19,9 @@
 
 ## Research memory
 
+- [Framework comparisons](FRAMEWORK-COMPARISON.md) ([Chinese](FRAMEWORK-COMPARISON.zh-CN.md)): current M4 measurements and historical NVIDIA peer tables, with source, precision, quality and timing boundaries.
+- [MiniCPM5 DSpark / Apple M4 case](experiments/MINICPM5-M4-DSPARK.md) ([Chinese](experiments/MINICPM5-M4-DSPARK.zh-CN.md)): twelve-task process, accepted and rejected directions, exact-source gains, qualified delivery and remaining work.
+- [MiniCPM5 / Apple M4 experiment](experiments/MINICPM5-M4.md) ([Chinese](experiments/MINICPM5-M4.zh-CN.md)): explored directions, measured outcomes, architecture and reproduction evidence.
 - [Recipes](../recipes/INDEX.md): reusable mechanisms and their limits.
 - [Archive policy](ARCHIVE.md): location and provenance of the previous research snapshot.
 - [New experiment evidence](../runs/README.md): how future task results are retained.
