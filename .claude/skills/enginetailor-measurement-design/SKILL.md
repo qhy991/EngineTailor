@@ -76,7 +76,13 @@ nominates candidates.
   on per-block log(baseline/candidate) of weighted workload time, p ≤ 0.05,
   positive Hodges-Lehmann gain; per-cell guard rejects a cell significantly slower
   (p ≤ 0.05 / cells) by more than a stated margin.
+- Check the calibration rule the same way: `admission_power.py` also reports how
+  often a healthy A/A run is called usable. A ±3% point band on a few blocks, or an
+  arm-mean statistic with outliers, fails healthy apparatus most of the time.
 - Block count by cost: if a block takes seconds, use 20–60 blocks.
+- Run both arms in one process when the change is code-only (share weights, toggle
+  the code path per call). Fresh processes per arm add between-process variance that
+  can exceed the effect by an order of magnitude.
 - Invalidate a block only by an arm-blind condition observed during it (swap-outs,
   thermal pressure). Keep it raw, replace it up to a cap; too few valid blocks is
   `environment_unusable`, rerunnable, not a verdict.

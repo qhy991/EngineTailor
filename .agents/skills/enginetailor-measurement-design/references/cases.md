@@ -19,8 +19,9 @@ retained receipts; branch names refer to `qhy991/EngineTailor`.
   370/756/878/1016 tokens weighted by request count plus a 3514-token guard, real
   token embeddings, FP32 CPU oracle, weighted Wilcoxon. The stock Q4 MLP passed
   quality bitwise-equal yet measured 13.5% slower, a known-answer check of both
-  gates. On its A/A data, 40 blocks give 82% power at a true 2% gain, 33% at 1%,
-  0.6% false admission; "every pair faster" gives 0% at every effect.
+  gates. Resampling its A/A blocks with label swaps, 40 blocks give 88% admission at
+  a true 2% gain, 59% at 1%, 4% false admission and a 95% calibration-usable rate;
+  "every pair faster" gives 0% at every effect.
 
 ## Qwen3-TTS Code Predictor MLP, M4, 10 h
 
@@ -56,3 +57,24 @@ retained receipts; branch names refer to `qhy991/EngineTailor`.
 - Statistics were adequate here (A/A SD 0.2–0.8%, power about 85% at 0.75%), but
   author/backend lifecycle failures of a two-author relay consumed most of the
   window: one candidate in 12 hours.
+
+## Qwen3-ASR-1.7B TextMLP, MacBook Air M2, 10 h (2026-10-13)
+
+- The quality gate was sound (98% teacher-forced top-1 per language, corrupt-output
+  control, semantic review of complete transcriptions), but the local screen also
+  required zero BF16 bit mismatches, so both kernels kept native accumulation order.
+- Local A/A screen: 5 ABBA/BAAB quartets of 16 single-layer calls (1.2-1.8 ms each,
+  one eval per layer call while production evaluates once per decode step over 28
+  layers), statistic = quartet contrast of arm means, pass only if the point estimate
+  is within +-3%. Relabelling the retained native/native legs over all 32 balanced
+  orders shows a healthy apparatus passes 56% (r08) and 0% (r17, ten calls above 3x
+  the median, up to 55.7 ms). Both STOPs were therefore uninformative.
+- Complete-request admission (run on 2026-10-12 for two earlier candidates): every
+  arm leg a fresh process with one request per case; between-process log-SD per case
+  0.15-0.40 and leg geomeans drifting 1.7-3.6 s on the fanless host; A/A also needed
+  each of six cases within +-3%. Both A/A series failed two of six case bands; A/B with
+  five quartets (df 4) resolves only effects of roughly 5-7%.
+- Xcode Shader Timeline was required before source decisions but is unavailable on M2;
+  six of eighteen rounds went to trace export and attribution that could not succeed.
+- Result: two candidates in 10 hours, both stopped at A/A, no A/B measured.
+
