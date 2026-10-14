@@ -19,9 +19,8 @@ frontier is incomplete.
 The figure includes every terminal task once. Support, profiles and read-only
 qualification are not counted as performance gains. Values on different rows
 come from different comparisons and cannot be added. The
-[figure data](../assets/minicpm-dspark-data.json) binds its sources by SHA256;
-the [renderer](../../scripts/render_minicpm_dspark_case.py) reproduces both languages
-from durable archives without running a model.
+[figure data](../assets/minicpm-dspark-data.json) lists the archived sources of
+every value.
 
 ## What was fixed before the experiment
 

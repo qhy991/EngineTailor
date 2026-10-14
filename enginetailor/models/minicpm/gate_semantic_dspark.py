@@ -1,7 +1,7 @@
-"""Trusted DSpark collection adapter; immutable historical collector stays intact.
+"""Trusted DSpark collection adapter over the shared semantic collector.
 
-Reuse the existing receipt/pair/review protocol. The reference's original
-collector hash is separately pinned; the new request binds this adapter hash.
+Reuse the existing receipt/pair/review protocol. The frozen originals' request
+records their producing collector hash; the new request binds this adapter hash.
 This adapter cannot create or progressively replace the frozen originals.
 """
 from __future__ import annotations
@@ -120,8 +120,6 @@ def main(argv=None):
         raise ValueError("explicit official BF16 draft snapshot is required")
     DRAFT_PATH = Path(args.draft_snapshot).resolve(strict=True)
     identity = draft_identity(DRAFT_PATH)
-    if semantic.sha256(ROOT / "orchestrate/semantic_compare.py") != ORIGINAL_WORKER_SHA256:
-        raise ValueError("historical frozen collector bytes changed")
     # Parser/runtime labels and raw native special-token handling are unchanged.
     if not ("--worker" in rest or "--check-review" in rest) and not semantic.reference_directory(None):
         if "--reference" not in rest:

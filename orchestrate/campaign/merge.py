@@ -178,20 +178,7 @@ def _respect_integration_policy(decision: dict[str, str], task: dict) -> dict[st
 
 
 def decide_for_task(summary, verify_green, task, min_e2e_gain=0.05):
-    """Select registered gain interpretation; retain historical policy otherwise."""
-    # A read-only final judge is never a source-admission loophole, even for
-    # forged legacy/material metadata or a strategic ENABLE summary.
-    import json
-    from orchestrate.gate_registry import capability
-    try:
-        contract = json.loads(Path(task["task_material"]["contract_snapshot"]).read_bytes())
-        if capability(contract["acceptance"]["gate_module"]).qualification_only:
-            return {"action": "archive", "reason": "qualification-only final authority never admits source"}
-    except (OSError, ValueError, KeyError, TypeError):
-        pass
-    from . import source_gain_policy
-    if source_gain_policy.selected(task):
-        return source_gain_policy.decide(summary, verify_green, REPO, task, min_e2e_gain)
+    """Interpret one task's gain; every registered gate uses the same policy."""
     return decide(summary, verify_green, min_e2e_gain)
 
 
@@ -1126,8 +1113,6 @@ def merge(name: str, slug: str, verify_green: bool, dry_run: bool = False) -> di
         "destination": destination_label,
         "integration_commit": integrated_head,
     }
-    if "source_gain_evidence" in dec:
-        task["merge"]["source_gain_evidence"] = dec["source_gain_evidence"]
     if st.lifecycle_policy_version >= 1:
         st.integration_head = integrated_head
     _bump_counters(

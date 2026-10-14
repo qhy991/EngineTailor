@@ -256,7 +256,7 @@ passing stability is not an admitted gain. Missing measurements are not zero.
 Warm-prefix ratios cannot stand in for cold-request improvements.
 
 [Figure data and source hashes](../assets/minicpm-search-data.json) bind every row
-to its archived result; [rendering script](../../scripts/render_minicpm_search.py) regenerates both languages.
+to its archived result.
 SVG labels are embedded as paths for portable display; PNG previews are retained.
 
 | Admitted mechanism | Independent request-latency reduction | Stage | Experiment |

@@ -19,7 +19,6 @@ from orchestrate.campaign import merge
 summary={'present':True,'task_done':True,'verdict':'STOP','gate':'PASS'}
 for task in ({},{'task_material':{'contract_snapshot':sys.argv[1]}}):
     assert merge.decide_for_task(summary,True,task)==merge.decide(summary,True)
-assert 'orchestrate.campaign.source_gain_review' not in sys.modules
 print('ABSENT FAMILY LEGACY POLICY PASS')
 """
     result = subprocess.run([sys.executable, "-c", script, str(contract)],

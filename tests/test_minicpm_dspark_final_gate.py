@@ -243,21 +243,20 @@ def test_process_deadline_retains_streamed_bytes_without_python_finally():
             process.communicate(timeout=5)
 
 
-@pytest.mark.parametrize("module", ["enginetailor.models.minicpm.gate_dspark_final",
-                                    "enginetailor.models.minicpm.gate_dspark_gain"])
+@pytest.mark.parametrize("module", ["enginetailor.models.minicpm.gate_dspark_final"])
 def test_final_trusted_entry_resolves_without_copying_judge_into_old_seed(tmp_path, module):
     from orchestrate import acceptance_runner
     from orchestrate.task_contract import compile_task_contract
     source = Path(__file__).resolve().parents[1]
-    draft = (source / "campaigns/minicpm5-m4-dspark-24h/tasks/minicpm-dspark-final-qualification.DRAFT.md").read_text()
+    fixture = source / "tests/fixtures/minicpm_dspark_final"
+    draft = (fixture / "TASK.md").read_text()
     draft = draft.replace("enginetailor.models.minicpm.gate_dspark", module)
-    intake_relative = Path("campaigns/minicpm5-m4-dspark-24h/ecosystem")
-    intake = tmp_path / intake_relative
+    intake = tmp_path / "campaigns/minicpm5-m4-dspark-24h/ecosystem"
     intake.mkdir(parents=True)
     # Real dispatch carries these immutable bindings; resolver revalidation
     # must succeed in the worker rather than borrow the control checkout.
     for name in ("intake.json", "broad.json", "focused.json", "review.md"):
-        (intake / name).write_bytes((source / intake_relative / name).read_bytes())
+        (intake / name).write_bytes((fixture / "ecosystem" / name).read_bytes())
     (tmp_path / "recipes").mkdir()
     (tmp_path / "recipes/INDEX.md").write_bytes((source / "recipes/INDEX.md").read_bytes())
     (tmp_path / "TASK.md").write_text(draft)
@@ -275,14 +274,12 @@ def test_final_trusted_entry_resolves_without_copying_judge_into_old_seed(tmp_pa
     assert controlled == [*argv, "--negative-control"]
 
 
-@pytest.mark.parametrize("module", ["enginetailor.models.minicpm.gate_dspark_final",
-                                    "enginetailor.models.minicpm.gate_dspark_gain"])
+@pytest.mark.parametrize("module", ["enginetailor.models.minicpm.gate_dspark_final"])
 def test_final_authority_is_protected_registered_and_environment_preflighted(tmp_path, module):
     from orchestrate.change_policy import is_whole_file_protected
     from orchestrate.gate_registry import capability, validate_invocation
     from orchestrate.campaign.dispatch import validate_semantic_dispatch_environment
     assert is_whole_file_protected("/".join(module.split(".")) + ".py")
-    assert is_whole_file_protected("enginetailor/models/minicpm/bench_dspark_pair.py")
     assert capability(module).trusted_entry
     validate_invocation(module, ["python", "-m", module], precision="bf16", fp8_baseline_attr="")
     with pytest.raises(ValueError):

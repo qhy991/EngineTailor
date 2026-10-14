@@ -16,7 +16,6 @@ import hashlib
 import os
 import re
 import subprocess
-import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
@@ -444,7 +443,6 @@ def validate_task_contract(st, task_path: Path, *, gate_source_commit: str | Non
     fm["_task_intent"] = policy.get("task_intent", "evaluation")
     fm["_integration_policy"] = str(policy.get("integration_policy", ""))
     fm["_source_change_paths"] = list(policy.get("source_change_paths", []))
-    fm["_performance_calibration"] = compiled["acceptance"].get("performance_calibration")
     if "worker_wall_minutes" in policy:
         fm["_worker_wall_minutes"] = policy["worker_wall_minutes"]
     try:
@@ -457,40 +455,7 @@ def validate_task_contract(st, task_path: Path, *, gate_source_commit: str | Non
 def validate_semantic_dispatch_environment(front_matter, environ=None):
     """Reject an unusable DSpark support verifier before reserving work or a lease."""
     module = front_matter.get("gate_module")
-    if module in {"enginetailor.models.minicpm.gate_performance_gain", "enginetailor.models.minicpm.gate_performance_final"}:
-        if module.endswith("gate_performance_final") and (
-                front_matter.get("_change_class", front_matter.get("change_class")) != "measurement"
-                or front_matter.get("_integration_policy", front_matter.get("integration_policy")) != "archive_only"
-                or front_matter.get("_source_change_paths", front_matter.get("source_change_paths", ""))):
-            raise RuntimeError("qualification-only final dispatch requires measurement/archive_only with no source changes")
-        env = os.environ if environ is None else environ
-        import shlex
-        argv = shlex.split(front_matter.get("gate_command", ""))
-        values = [arg.split("=", 1)[1] for arg in argv if arg.startswith("--selection=")]
-        variant = "dspark-" + values[0] if len(values) == 1 and values[0] in {"off", "on"} else None
-        if module.endswith("gate_performance_final"):
-            variant = env.get("ENGINETAILOR_SEMANTIC_CANDIDATE_VARIANT")
-        if variant not in {"dspark-off", "dspark-on"}:
-            raise RuntimeError("performance dispatch requires compiled explicit OFF/ON selection")
-        required = {"ENGINETAILOR_SEMANTIC_REVIEW_REQUIRED": "1",
-                    "ENGINETAILOR_SEMANTIC_BASELINE_VARIANT": "candidate",
-                    "ENGINETAILOR_SEMANTIC_CANDIDATE_VARIANT": variant}
-        for key, value in required.items():
-            if env.get(key) != value:
-                raise RuntimeError(f"performance dispatch requires explicit {key}={value}")
-        from enginetailor.models.minicpm import performance_contract as pins
-        pins.require_frozen()
-        if (env.get("ENGINETAILOR_SEMANTIC_BASELINE") != pins.ORIGINAL_SOURCE_COMMIT
-                or Path(env.get("ENGINETAILOR_SEMANTIC_REFERENCE", "")).resolve() != pins.ORIGINAL_PATH.resolve()):
-            raise RuntimeError("performance dispatch requires its own frozen seed originals")
-        draft = Path(env.get("ENGINETAILOR_DSPARK_DRAFT_DIR", ""))
-        if not draft.is_absolute() or not draft.is_dir():
-            raise RuntimeError("performance dispatch requires existing absolute official draft")
-        return
-    if module not in {
-            "enginetailor.models.minicpm.gate_dspark",
-            "enginetailor.models.minicpm.gate_dspark_gain",
-            "enginetailor.models.minicpm.gate_dspark_final"}:
+    if module not in {"enginetailor.models.minicpm.gate_dspark", "enginetailor.models.minicpm.gate_dspark_final"}:
         return
     env = os.environ if environ is None else environ
     expected = {"ENGINETAILOR_SEMANTIC_REVIEW_REQUIRED": "1",
@@ -552,17 +517,6 @@ def _prepare_dispatch_plan(
         )
     except ValueError as exc:
         raise RuntimeError(f"worker budget preflight failed: {exc}") from exc
-
-    performance_calibration = None
-    if task_front_matter.get("gate_module") == "enginetailor.models.minicpm.gate_performance_gain":
-        from . import performance_calibration as calibration
-        import shlex
-        selection = calibration.selection(shlex.split(task_front_matter["gate_command"]))
-        performance_calibration = calibration.validate(REPO,
-            task_front_matter.get("_performance_calibration"), dispatch_base, selection)
-        # This controller timestamp is captured before allocator/worktree
-        # reservation and later checked alongside immutable TASK material.
-        performance_calibration["reservation_not_before_unix_ns"] = time.time_ns()
 
     _require_vendor_closure(name, slug)
     accelerator_count = int(task_front_matter.get("_accelerator_count", 1))
@@ -698,7 +652,6 @@ def _prepare_dispatch_plan(
         "base_commit": dispatch_base,
         "verify_env": verify_env,
         "task_record": {
-            **({"performance_calibration": performance_calibration} if performance_calibration is not None else {}),
             **({"worker_budget": worker_budget} if worker_budget is not None else {}),
             "worker": worker,
             "model": model,

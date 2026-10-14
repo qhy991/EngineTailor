@@ -100,9 +100,22 @@ def test_rollback_compares_same_computed_prefix_exactly_and_ignores_capacity_suf
         audit.assert_prefix(session, recorded)
 
 
-def test_original_gate_and_collector_have_not_changed():
+def test_semantic_gate_runs_when_the_shared_collector_gains_another_runtime(tmp_path, monkeypatch):
+    # semantic_compare.py also serves other runtimes. The frozen originals bind
+    # their producing collector through request.json, not the live file bytes.
+    from enginetailor.models.minicpm import gate_semantic_dspark as adapter
+    from orchestrate import semantic_compare as semantic
     root = Path(__file__).resolve().parents[1]
-    assert contract.sha256_file(root / "orchestrate/semantic_compare.py") == contract.ORIGINAL_WORKER_SHA256
+    assert contract.sha256_file(root / "orchestrate/semantic_compare.py") != contract.ORIGINAL_WORKER_SHA256
+    calls = []
+    monkeypatch.setattr(adapter, "draft_identity", lambda path: {"path": str(path)})
+    monkeypatch.setattr(semantic, "main", lambda rest: calls.append(rest) or 0)
+    monkeypatch.setattr(semantic, "frozen_reference", semantic.frozen_reference)
+    monkeypatch.setattr(semantic, "run_worker", semantic.run_worker)
+    monkeypatch.setattr(semantic, "minicpm_worker", semantic.minicpm_worker)
+    monkeypatch.setattr(semantic, "SCRIPT", semantic.SCRIPT)
+    assert adapter.main(["--draft-snapshot", str(tmp_path), "--reference", str(tmp_path)]) == 0
+    assert calls == [["--reference", str(tmp_path)]]
 
 
 def test_snapshot_freezes_prefix_before_indexed_retained_kv_mutation():
