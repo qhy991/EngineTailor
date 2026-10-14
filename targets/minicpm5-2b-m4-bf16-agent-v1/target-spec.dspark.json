@@ -187,7 +187,7 @@
       "max_context": 4096,
       "stop": "checkpoint EOS or token budget"
     },
-    "semantic_reference": "campaigns/minicpm5-m4-dspark-24h/original-output",
+    "semantic_reference": "targets/minicpm5-2b-m4-bf16-agent-v1/dspark/original-output",
     "semantic_receipt_sha256": "07fe7e70c430842f5d5de1bf694bc48cc1607f0945712bd6b8187c2d04e49894",
     "validators": {
       "check": "CHECK_JSON ",

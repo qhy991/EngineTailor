@@ -202,11 +202,11 @@ def validate(st, qualification_slug, evidence_paths, *, repo, now=None, reserve_
             or report["default_on"] is not False
             or report["task_done_slug"] != qualification_slug):
         raise SearchFinalizeError("committed qualification report does not bind compact result, final marker and exact tip")
+    # base == head in the committed META proves the archive carries no source
+    # delta; the diff itself stays in the local run archive (docs/ARCHIVE.md).
     meta = continuation._committed(repo, "main", archive + "/META.md")
     if f"- base:        {head}" not in meta.decode() or f"- head:        {head}" not in meta.decode():
         raise SearchFinalizeError("committed qualification archive does not bind exact source")
-    if continuation._committed(repo, "main", archive + "/diff.patch").strip():
-        raise SearchFinalizeError("read-only qualification archive has a source delta")
     reserve = (_delivery_reserve(st, qualification_slug, reserve_spec, head, task,
         repo=repo, now=now, cutoff=cutoff, end=end) if reserve_spec is not None else None)
     if not evidence_paths:

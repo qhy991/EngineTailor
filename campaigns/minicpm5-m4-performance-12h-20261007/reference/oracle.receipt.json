@@ -1,8 +1,0 @@
-{
-  "schema_version": 1,
-  "corpus": "/Users/haiyan-mini/Agent4Kernel/EngineTailor/campaigns/minicpm5-m4-performance-12h-20261007/reference/oracle.json",
-  "corpus_sha256": "0af8bbe9316a9b72df0d69a1ddc830bc355c8dca8947b03a857efa598d29090c",
-  "suite_sha256": "9d7c0174608a8f4263beedf2ed842e12149c8e9fe8840331d5b850aa2e2d6842",
-  "source_commit": "df22b0b8cf10bd820643a0b5325a33b53b99b32b",
-  "snapshot_manifest_sha256": "c3f8e36ff8c072b78f25e90cd501963c46f0effd667c7a0d8eb493b5c94ead4b"
-}

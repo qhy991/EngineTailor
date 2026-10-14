@@ -98,24 +98,6 @@ python -m orchestrate.campaign.cli qualify-target \
   --name <campaign> --snapshot /absolute/path/to/pinned/weights
 ```
 
-For the reviewed unchanged MiniCPM seed, `bind-existing-source` accepts only the
-October 7 performance campaign, October 8 Astra campaign and its owner-authorized
-renewal. Each requires its
-own final qualification slug (`minicpm-perf-final-source-qualification`,
-`minicpm-astra-final-source-qualification`, or renewal's
-`minicpm-astra-renewal-final-source-qualification`), dispatch snapshots, independent
-receipt and `delivery-review/` evidence. The Astra lane must retain its committed
-`OWNER-WINDOW.json` proof: owner start `2026-10-08T00:51:03Z`, source cutoff
-`10:51:03Z`, hard end `12:51:03Z`, and unchanged initialization time `00:51:09Z`.
-Renewal requires its own exact committed window: initialization
-`2026-10-08T10:27:33Z`, owner start `2026-10-08T10:20:16Z`, source cutoff
-`2026-10-08T22:01:03Z`, and hard end `2026-10-09T00:51:03Z`. Prior campaign
-qualification cannot supply renewal's final archive, independent receipt or
-review. Each campaign's raw gate and public spec still bind the original October 7 experiment's
-frozen corpus. This controller binding requires the exact unchanged seed and
-fresh final source qualification; it neither applies source nor replaces public
-exact-commit hardware qualification. Ordinary source promotion is unchanged.
-
 The main checkout must contain reviewed committed tooling before publication.
 Do not relabel an older schema's projection as a schema-3 qualified delivery;
 republish and rerun the checks. For a text target on another accelerator,

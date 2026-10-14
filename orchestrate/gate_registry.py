@@ -30,28 +30,14 @@ class GateCapability:
     # the candidate worktree remains the runtime source under test.
     trusted_entry: bool = False
     semantic_module: str | None = None
-    # A separately reviewed faithful gate may prove an incremental gain for
-    # an already supported manual path, without selecting it over the default.
-    incremental_source_gain: bool = False
-    source_gain_protocol: str | None = None
     required_flags: frozenset[str] = frozenset()
-    qualification_only: bool = False
     default_timeout_seconds: int = 3600
 
     def __post_init__(self) -> None:
         if type(self.default_timeout_seconds) is not int or self.default_timeout_seconds <= 0:
             raise ValueError("gate timeout must be a positive integer number of seconds")
-        if type(self.qualification_only) is not bool or (self.qualification_only and (
-                not self.trusted_entry or self.incremental_source_gain or self.source_gain_protocol is not None)):
-            raise ValueError("qualification-only authority cannot admit source gains")
-        if self.source_gain_protocol is not None and (self.source_gain_protocol != "minicpm-performance-source-quartets-v2"
-                or not self.trusted_entry or self.semantic_module is None or self.incremental_source_gain):
-            raise ValueError("source gain protocol needs a separate registered trusted/semantic authority")
         if not self.required_flags <= self.allowed_flags:
             raise ValueError("required gate flags must be allowed")
-        if type(self.incremental_source_gain) is not bool or (self.incremental_source_gain
-                and (not self.trusted_entry or self.semantic_module is None)):
-            raise ValueError("incremental source gain needs a trusted entry and semantic authority")
         if self.precision_policy not in {"standard", "same_quant"}:
             raise ValueError("unsupported gate precision_policy")
         if self.semantic_module is not None and not re.fullmatch(
@@ -124,29 +110,6 @@ GATES = {
         max_shape_positionals=0,
         trusted_entry=True,
         semantic_module="enginetailor.models.mlx.gate_semantic_realqa",
-    ),
-    "enginetailor.models.minicpm.gate_performance_gain": GateCapability(
-        precisions=frozenset({"bf16"}), allowed_flags=frozenset({"--selection"}),
-        value_flags=(("--selection", frozenset({"off", "on"})),),
-        required_flags=frozenset({"--selection"}), max_shape_positionals=0,
-        smoke_module="enginetailor.models.minicpm.smoke", trusted_entry=True,
-        semantic_module="enginetailor.models.minicpm.gate_semantic_performance",
-        source_gain_protocol="minicpm-performance-source-quartets-v2",
-    ),
-    "enginetailor.models.minicpm.gate_performance_final": GateCapability(
-        precisions=frozenset({"bf16"}), allowed_flags=frozenset(), max_shape_positionals=0,
-        smoke_module="enginetailor.models.minicpm.smoke", trusted_entry=True,
-        semantic_module="enginetailor.models.minicpm.gate_semantic_performance",
-        qualification_only=True,
-    ),
-    "enginetailor.models.minicpm.gate_dspark_gain": GateCapability(
-        precisions=frozenset({"bf16"}),
-        allowed_flags=frozenset(),
-        max_shape_positionals=0,
-        smoke_module="enginetailor.models.minicpm.smoke",
-        trusted_entry=True,
-        semantic_module="enginetailor.models.minicpm.gate_semantic_dspark",
-        incremental_source_gain=True,
     ),
     # Final/public qualification also covers actual untapped no-draft Engine
     # on this experiment's frozen corpus. Historical tapped T1/block stays intact.

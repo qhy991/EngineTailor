@@ -19,6 +19,8 @@ __pycache__/
 !/campaigns/*/RESULT.md
 !/campaigns/*/archive-retention/*.json
 !/campaigns/templates/**
+# Evaluator checkouts are Git worktrees of the candidate commit.
+/campaigns/**/checkout/
 /runs/*/**
 !/runs/*/**/
 !/runs/*/RESULT.md
@@ -35,20 +37,6 @@ __pycache__/
 !/campaigns/clef-flash9b-m1pro-mlx-12h-20261010/bootstrap/stock-profile.json
 !/campaigns/m4-standalone-confirmation/original-output/**
 !/campaigns/m4-standalone-delivery/target-spec.json
-!/campaigns/minicpm5-m4-agent-18h/ecosystem/intake.json
-!/campaigns/minicpm5-m4-agent-18h/measure_complete_answers.py
-!/campaigns/minicpm5-m4-agent-18h/measurement-review/TIMING-AMENDMENT-20261004.md
-!/campaigns/minicpm5-m4-agent-18h/reference/**
-!/campaigns/minicpm5-m4-astra-12h-20261008/OWNER-WINDOW.json
-!/campaigns/minicpm5-m4-astra-renewal-20261008/OWNER-WINDOW.json
-!/campaigns/minicpm5-m4-dspark-24h/ecosystem/**
-!/campaigns/minicpm5-m4-dspark-24h/original-output/**
-!/campaigns/minicpm5-m4-dspark-24h/reference/**
-!/campaigns/minicpm5-m4-dspark-24h/tasks/minicpm-dspark-final-qualification.DRAFT.md
-!/campaigns/minicpm5-m4-performance-12h-20261007/delivery-review/target-spec.performance.DRAFT.json
-!/campaigns/minicpm5-m4-performance-12h-20261007/original-output/**
-!/campaigns/minicpm5-m4-performance-12h-20261007/reference/**
-!/campaigns/qwen3-asr-m2-12h-20261007/reference/**
 !/campaigns/qwen3-m4-realqa-12h-20261007/original-output/suite.json
 !/campaigns/qwen3-m4-text-agent-12h-20261010-s03/preparation/BEHAVIORAL212-COMPLETE-AUDIT.json
 !/campaigns/qwen3-m4-text-agent-12h-20261010-s03/preparation/materialized/manifest.json

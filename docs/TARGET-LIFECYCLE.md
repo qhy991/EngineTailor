@@ -138,52 +138,11 @@ Candidate budgets end at the cutoff; measurement and delivery budgets end at
 the hard deadline, with at least90minutes reserved. Reload a quiescent supervisor
 after binding so subsequent dispatches use the committed clock.
 
-The 2026-10-08 Astra first-dispatch folded-workload incident has one explicit
-recovery command; ordinary `bind_task_target` continues to reject every drift:
-
-```bash
-python -m enginetailor campaign recover-initial-workload \
-  --name minicpm5-m4-astra-12h-20261008 \
-  --evidence-path campaigns/minicpm5-m4-astra-12h-20261008/preparation/WORKLOAD-BINDING-RECOVERY-REVIEW.json \
-  --sha256 <committed-review-sha256> --dry-run
-```
-
-After separate author/reviewer approval, repeat without `--dry-run`. The exact
-schema-1 review contains `kind: astra_initial_workload_recovery`, `campaign`,
-`target_identity_before` (id/model/hardware/truncated workload), `seed_commit`,
-`first_task`, `first_task_sha256`, `first_contract_sha256`, `corrected_task_path`,
-`corrected_task_sha256`, `corrected_workload`,
-`disposition: identity_repair_only_no_retrospective_acceptance`, `verdict: PASS`,
-and nonempty `reviewer`/`reason`. No other keys are accepted. These identities and
-hashes are pinned in the controller, along with the outcome-blind invalidation,
-manager addendum, independent prospective-task review, frozen experiment originals,
-objective and original owner window. This is not a general target migration.
-
-The campaign must still be in correctness baseline with only the first task,
-terminal and archived STOP/FAIL with no win, default-ON or strategic admission,
-empty source/WIP patches and exact unchanged df22 integration. Retained dispatch
-snapshots must equal their committed archive, whose original folded TASK proves
-the intended full workload despite the compiled truncation. The corrected v2
-task must remain committed at its reviewed digest and compile to that full tuple.
-The source cutoff cannot be extended. This command changes only
-`target_identity.workload`, retains canonical before/after state snapshots and
-their hashes under `workload-binding-recovery/`, and appends a compact event.
-It never modifies old TASKs/contracts/results or admits incomplete calibration;
-fresh calibration and all ordinary qualification requirements remain necessary.
-An existing receipt directory blocks replay, including after an interrupted
-write; retain that evidence for controller diagnosis rather than deleting it.
-
 DSpark support dispatch requires explicit candidate-baseline/DSpark-ON semantic
 selectors, frozen reference/baseline and an existing official draft directory
 in the caller environment before worktree or lease reservation. A supervisor
-restart cannot change an already captured task environment. For an unfinished
-task with a caller-binding mistake, `campaign bind-task-semantic-environment`
-accepts only a committed exact-task/contract/base/target/gate/prior-environment
-spec. The separately recorded overlay can set only candidate baseline,
-DSpark ON and the explicit draft directory. It preserves the original
-environment, TASK, compiled contract, source, lease, deadline and counters.
-Missing/stale authority or changed original pins fails verification closed.
-No numerical, semantic or resource requirement can be relaxed by this repair.
+restart cannot change an already captured task environment; redispatch a task
+whose captured environment is wrong.
 
 First refresh and test the generated minimal substrate when `main` has changed:
 

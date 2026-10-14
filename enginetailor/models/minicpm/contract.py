@@ -9,7 +9,7 @@ MODEL = "openbmb/MiniCPM5-2B"
 REVISION = "f97400052a43d642bbc6e9975e2397e3ae6a6b52"
 ROOT = Path(__file__).resolve().parents[3]
 SUITE_PATH = ROOT / "targets/minicpm5-2b-m4-bf16-agent-v1/agent-suite.json"
-REFERENCE_PATH = ROOT / "campaigns/minicpm5-m4-agent-18h/reference/oracle.json"
+REFERENCE_PATH = ROOT / "targets/minicpm5-2b-m4-bf16-agent-v1/reference/oracle.json"
 # Set exactly once after independent capture, before optimization dispatch.
 REFERENCE_SHA256 = "622b5c1e496bcde47ee562366ba53db63777663690c6abb3b9933a0320e7cdd8"
 CATEGORIES = ("tool_use", "coding", "retrieval", "conversation")

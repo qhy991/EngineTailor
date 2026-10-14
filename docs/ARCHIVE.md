@@ -36,10 +36,12 @@ record. Records stay on the host that produced them and never go to GitHub or
 | `reports/<name>/` | top-level `*.md` | data, traces, nested files |
 | task branches | source, tests, `TASK.md`, `RESULT.md`, reusable notes | `evidence/`, round notes, receipts, logs, copied skills |
 
-A pinned input is a frozen file that tracked code, tests or target manifests
-read by path: reference oracles, semantic reference outputs, reviewed templates.
-Each one is listed by name in `.gitignore` together with the reason; measured
-outputs such as calibration receipts and generated corpora are not pinned.
+A frozen input that a target's gates, launchers or target spec read (reference
+oracles, semantic reference outputs, optimization intakes) belongs in
+`targets/<target-id>/`, not in a campaign directory. A few older campaigns
+still own such files; each is listed by name in `.gitignore` as a pinned input
+until it moves to its target. Measured outputs such as calibration receipts
+and generated corpora are never pinned.
 
 On `main`, `.gitignore` encodes the table and
 `tests/test_experiment_records_untracked.py` fails when a record is tracked;
@@ -70,10 +72,10 @@ maps each previous commit to its rewritten commit. A commit that changed only
 records was dropped and maps to the rewritten commit with the identical
 retained tree.
 
-Commit pins that are also bound into hash-pinned records were left unchanged
-(`ORIGINAL_SOURCE_COMMIT`, `_WORKLOAD_SEED`, the text-agent corpus `SEED`), so
-the MiniCPM and text-agent campaign flows that use them as Git objects fail
-closed until they are re-pinned. `existing_source.TEMPLATE_COMMIT` was moved to
-its mapped commit. The previous repository, all branches included, is
+The MiniCPM requalification, performance-gain and continuation-repair flows
+that pinned old commits were removed afterwards; MiniCPM and Qwen3-ASR frozen
+inputs moved to their targets with unchanged bytes. The text-agent corpus
+`SEED` still names a previous commit, so that flow fails closed until it is
+re-pinned. The previous repository, all branches included, is
 preserved as a Git bundle under snapshot ID `20261014-0ed9f5e` in the owner's
 research archive.

@@ -8,8 +8,8 @@ import struct
 
 from .contract import ROOT, sha256_file
 
-CAMPAIGN = "minicpm5-m4-dspark-24h"
-REFERENCE_PATH = ROOT / "campaigns" / CAMPAIGN / "reference/oracle.json"
+TARGET_DIR = ROOT / "targets/minicpm5-2b-m4-bf16-agent-v1/dspark"
+REFERENCE_PATH = TARGET_DIR / "reference/oracle.json"
 REFERENCE_SHA256 = "8b46f1702cafb2f6bea4f66bad0be313ba40a6d9ce65165525d192c336617443"
 ORIGINAL_SHA256 = "36609a05864fa86fcb2a7d94aabfef4c41b239ea8fa282b42c3e59f1d07cf412"
 ORIGINAL_WORKER_SHA256 = "1a59c6a3b930472f2772a9624fb5ac30f0063cc882483bb8ab9ce0c611f76497"
