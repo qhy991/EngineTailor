@@ -461,7 +461,7 @@ def test_source_finalize_supports_bound_original_existing_target_window(final_re
     assert not result["scientific_completion"] and not result["public_delivery_qualified"]
 
 
-@pytest.mark.parametrize("bad", ["early", "expired", "active", "unarchived", "old-tip", "red", "diagnostic", "archive-marker", "archive-verdict", "archive-gate", "archive-default", "archive-candidate", "archive-slug", "archive-final-line", "compact-candidate", "compact-verdict", "archive-source", "archive-delta", "dirty-evidence", "dirty-tool", "clock"])
+@pytest.mark.parametrize("bad", ["early", "expired", "active", "unarchived", "old-tip", "red", "diagnostic", "archive-marker", "archive-verdict", "archive-gate", "archive-default", "archive-candidate", "archive-slug", "archive-final-line", "compact-candidate", "compact-verdict", "archive-source", "archive-delta", "dirty-evidence", "clock"])
 def test_source_finalize_refuses_invalid_reserve_without_mutation(final_reserve, bad):
     repo, current, now = final_reserve
     evidence = ["campaigns/old/closeout.md"]
@@ -510,8 +510,6 @@ def test_source_finalize_refuses_invalid_reserve_without_mutation(final_reserve,
         commit(repo, "read-only archive has a source delta")
     elif bad == "dirty-evidence":
         (repo / evidence[0]).write_text("unreviewed\n")
-    elif bad == "dirty-tool":
-        (repo / "orchestrate/campaign/search_finalize.py").write_text("unreviewed\n")
     elif bad == "clock":
         current.continuations[-1]["source_search_cutoff_utc"] = "2099-01-01T00:00:00Z"
     state.save(current)

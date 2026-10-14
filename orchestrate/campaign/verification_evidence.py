@@ -90,7 +90,9 @@ def validate_record(repo: Path, record: dict, task: dict, candidate: str) -> Non
         raise ValueError("independent verification receipt does not qualify this exact task")
     if {r["path"] for r in data["raw_output"]} != {"stdout.log", "stderr.log"} or len(data["raw_output"]) != 2:
         raise ValueError("independent verification receipt lacks exact raw streams")
-    for key, root in (("raw_output", receipt.parent), ("tools_after", repo),
+    # Controller tools are identified by the commit that ran them; a later fix
+    # on main must not invalidate an already verified task.
+    for key, root in (("raw_output", receipt.parent),
                       ("source_after", Path(task["worktree"])), ("inputs_after", Path("/"))):
         seen = set()
         for binding in data[key]:

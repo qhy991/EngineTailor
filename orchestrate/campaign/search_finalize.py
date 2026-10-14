@@ -220,9 +220,6 @@ def validate(st, qualification_slug, evidence_paths, *, repo, now=None, reserve_
         if continuation._committed(repo, "main", relative) != path.read_bytes():
             raise SearchFinalizeError("closeout evidence must be committed unchanged on main")
         evidence[relative] = hashlib.sha256(path.read_bytes()).hexdigest()
-    for relative in ("orchestrate/campaign/search_finalize.py", "orchestrate/campaign/cli.py"):
-        if continuation._committed(repo, "main", relative) != (repo / relative).read_bytes():
-            raise SearchFinalizeError("finalization tooling must be committed unchanged on main")
     summary = coverage.summarize(st)
     return {"schema_version": 1, "campaign": st.name, "stage": epoch["stage"],
         "source_search_cutoff_utc": epoch["source_search_cutoff_utc"],

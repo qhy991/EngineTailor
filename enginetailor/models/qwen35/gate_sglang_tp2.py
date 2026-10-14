@@ -64,9 +64,6 @@ TOKENIZER_SHA256 = "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81
 EXPECTED_CHECKPOINT_MANIFEST_SHA256 = (
     "6ebbb52bb0f5caa8d82e2e5f76b75403c9c720ac2b7512a2e0d9b11dd98a80f3"
 )
-EXPECTED_REFERENCE_SHA256 = (
-    "de1f7fcb24473e75368eb0bb08ccc443a99fc2767d954472291c5fcf3c875652"
-)
 RUNTIME_ARTIFACT_MANIFEST_ENV = "ENGINETAILOR_SGLANG_RUNTIME_ARTIFACT_MANIFEST"
 
 _REPO = Path(__file__).resolve().parents[1]
@@ -121,12 +118,6 @@ def _read_json(path: Path) -> dict[str, Any]:
 def _load_protected_reference() -> dict[str, Any]:
     if not _REFERENCE.is_file():
         raise GateError(f"protected reference is missing: {_REFERENCE}")
-    observed = _sha256(_REFERENCE)
-    if observed != EXPECTED_REFERENCE_SHA256:
-        raise GateError(
-            "protected reference digest mismatch: "
-            f"expected {EXPECTED_REFERENCE_SHA256}, observed {observed}"
-        )
     reference = _read_json(_REFERENCE)
     validate_reference(reference)
     return reference

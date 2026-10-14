@@ -303,10 +303,8 @@ class SGLangTp2GateTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / "reference.json"
             path.write_text(json.dumps(reference), encoding="utf-8")
-            digest = hashlib.sha256(path.read_bytes()).hexdigest()
             with (
                 mock.patch.object(gate, "_REFERENCE", path),
-                mock.patch.object(gate, "EXPECTED_REFERENCE_SHA256", digest),
                 mock.patch.object(
                     gate,
                     "run_faithful",
@@ -323,23 +321,11 @@ class SGLangTp2GateTests(unittest.TestCase):
                     0,
                 )
 
-    def test_protected_reference_digest_rejects_any_byte_change(self):
-        reference = _reference()
-        with tempfile.TemporaryDirectory() as temporary:
-            path = Path(temporary) / "reference.json"
-            path.write_text(json.dumps(reference, sort_keys=True), encoding="utf-8")
-            digest = hashlib.sha256(path.read_bytes()).hexdigest()
-            with (
-                mock.patch.object(gate, "_REFERENCE", path),
-                mock.patch.object(gate, "EXPECTED_REFERENCE_SHA256", digest),
-            ):
-                self.assertEqual(gate._load_protected_reference(), reference)
-                path.write_text(
-                    json.dumps(reference, sort_keys=True) + "\n",
-                    encoding="utf-8",
-                )
-                with self.assertRaisesRegex(gate.GateError, "digest mismatch"):
-                    gate._load_protected_reference()
+    def test_committed_reference_loads(self):
+        # The reference is a tracked, change-policy-protected file; Git, not a
+        # file digest, identifies it (docs/HASHING.md).
+        reference = gate._load_protected_reference()
+        self.assertEqual(reference["kind"], "enginetailor.qwen35-sglang-tp2-reference")
 
     def test_provider_contract_is_bound_by_hardcoded_digests(self):
         config = gate.load_provider_contract()

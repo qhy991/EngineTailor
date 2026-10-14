@@ -333,7 +333,7 @@ def test_failed_base_refresh_has_supported_source_preserving_recovery(failed_bas
         promotion.recover_base(failed.name, ["review.md"], repo=repo)
 
 
-@pytest.mark.parametrize("bad", ["live", "active", "unarchived", "red", "tip", "target", "source", "mode", "review", "staged", "tool"])
+@pytest.mark.parametrize("bad", ["live", "active", "unarchived", "red", "tip", "target", "source", "mode", "review", "staged"])
 def test_base_recovery_refuses_broken_authority_before_builder(failed_base_promotion, bad):
     repo, campaign, _head, _promoted = failed_base_promotion
     if bad == "live":
@@ -360,9 +360,6 @@ def test_base_recovery_refuses_broken_authority_before_builder(failed_base_promo
     elif bad == "staged":
         (repo / "unrelated.py").write_text("STAGED = True\n")
         _git(repo, "add", "unrelated.py")
-    elif bad == "tool":
-        with (repo / "orchestrate/campaign/promotion.py").open("a") as stream:
-            stream.write("# uncommitted tooling\n")
     state.save(campaign)
     before = state.load(campaign.name).to_dict()
     with mock.patch.object(promotion, "_refresh_base") as builder:

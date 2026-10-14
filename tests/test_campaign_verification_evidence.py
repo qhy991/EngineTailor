@@ -61,6 +61,18 @@ class VerificationEvidenceTests(unittest.TestCase):
         self.assertEqual([r["path"] for r in data["source_before"]], ["enginetailor/models/minicpm/candidate.py"])
         self.assertEqual(data["source_before"], data["source_after"])
 
+    def test_tool_fix_on_main_after_verification_keeps_the_receipt_valid(self):
+        # The receipt binds the tools that ran; a later fix on main is a new commit,
+        # not tampering with this verification (docs/HASHING.md).
+        capture = self.capture()
+        capture.persist(subprocess.CompletedProcess([], 0, "MEASUREMENT_JSON {}\nALL GREEN\n", "stderr\n"))
+        record = capture.finish(True, "CPU fixture green")
+        self.tools.write_text(self.tools.read_text() + "# later fix on main\n")
+        validate_record(self.repo, record, self.task, "b" * 40)
+        self.source.write_text(self.source.read_text() + "# candidate drift\n")
+        with self.assertRaisesRegex(ValueError, "bound file changed"):
+            validate_record(self.repo, record, self.task, "b" * 40)
+
     def test_tool_and_runtime_mutations_cannot_be_green(self):
         for path in (self.tools, self.source):
             with self.subTest(path=path.name):

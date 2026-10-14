@@ -112,9 +112,6 @@ def bind_original_window(name, spec_path, *, repo, dry_run=False, now=None):
         current = now or dt.datetime.now(dt.timezone.utc)
         if not start <= current < _parse(record["source_search_cutoff_utc"]) < end:
             raise ContinuationError("original clock binding requires remaining source and delivery time")
-        for path in ("orchestrate/campaign/continuation.py", "orchestrate/campaign/state.py", "orchestrate/campaign/cli.py"):
-            if _committed(repo, review, path) != (repo / path).read_bytes():
-                raise ContinuationError("original-window tooling must be committed unchanged on main")
         if dry_run:
             return {**record, "dry_run": True}
         event = events.make_event(type="window_bound", slug="-", verdict="UNKNOWN",

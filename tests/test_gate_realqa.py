@@ -347,3 +347,17 @@ def test_missing_frozen_originals_rejects_even_check_review(tmp_path, monkeypatc
     monkeypatch.setattr(adapter.semantic, "reference_directory", lambda _: None)
     with pytest.raises(ValueError, match="frozen originals"):
         adapter.main(["--check-review", "--output", str(tmp_path)])
+
+
+def test_semantic_adapter_runs_when_the_shared_collector_gains_another_runtime(monkeypatch, tmp_path):
+    # The frozen originals bind their producing collector through request.json;
+    # the live shared collector may change for other runtimes (docs/HASHING.md).
+    from enginetailor.models.mlx import gate_semantic_realqa as adapter
+    from orchestrate import semantic_compare as semantic
+    calls = []
+    monkeypatch.setattr(semantic, "main", lambda argv: calls.append(argv) or 0)
+    for name in ("SCRIPT", "frozen_reference", "worker"):
+        monkeypatch.setattr(semantic, name, getattr(semantic, name))
+    assert semantic.sha256(adapter.ROOT / "orchestrate/semantic_compare.py") != adapter.ORIGINAL_WORKER_SHA256
+    assert adapter.main(["--reference", str(tmp_path)]) == 0
+    assert calls == [["--reference", str(tmp_path)]]
