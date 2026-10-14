@@ -13,6 +13,12 @@ from orchestrate.campaign.target_publish import PublishError
 
 ROOT = Path(__file__).resolve().parents[1]
 
+# These boundaries are checked against historical campaign records, which stay
+# outside Git since 2026-10-14 (docs/ARCHIVE.md).
+needs_campaign_records = pytest.mark.skipif(
+    not (ROOT / "campaigns/qwen3-m4-text-agent-12h-20261010-s04/campaign_state.json").exists(),
+    reason="historical campaign records are local-only (docs/ARCHIVE.md)")
+
 
 def git(repo, *args):
     return subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True, text=True).stdout.strip()
@@ -29,6 +35,7 @@ def authority(monkeypatch):
     return state, calls
 
 
+@needs_campaign_records
 def test_exact_owner_scope_still_calls_canonical_window_and_root_review(authority):
     state, calls = authority
     reuse.owner_window(ROOT, state)
@@ -39,6 +46,7 @@ def test_exact_owner_scope_still_calls_canonical_window_and_root_review(authorit
 
 @pytest.mark.parametrize("field", ["name", "created_utc", "target", "continuation", "start_utc", "source_search_cutoff_utc",
                                    "deadline_utc", "authorization_sha256", "spec_sha256", "spec_path"])
+@needs_campaign_records
 def test_owner_exception_rejects_other_stage_or_clock_before_any_other_work(authority, field):
     state, calls = authority
     if field in {"name", "created_utc"}:

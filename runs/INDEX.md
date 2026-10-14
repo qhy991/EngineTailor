@@ -175,11 +175,3 @@ Tracked runs: **169** (169 with `RESULT.md`, 165 with `META.md`). See [README.md
 | [`text-agent-s04-baseline-calibration-v2`](text-agent-s04-baseline-calibration-v2/RESULT.md) | text-agent-s04-baseline-calibration-v2 | STOP | Complete 12-arm A/A calibration and 32 identical full-answer reviews; source unchanged, archive-only, independent acceptance pending. |
 | [`text-agent-s04-final-source-qualification`](text-agent-s04-final-source-qualification/RESULT.md) | text-agent-s04-final-source-qualification | FAIL | All32 fresh answers, numerical32 and all12 performance arms completed; short TTFT rejected final source qualification, control admission failed, source unchanged, archive-only. |
 | [`unify-naming`](unify-naming/RESULT.md) | EngineTailor namespace migration | STRUCTURAL PASS** (infrastructure maintenance). |  |
-
-## Legacy collections
-
-These tracked top-level directories predate the one-run/one-summary layout. They remain discoverable here without rewriting historical evidence.
-
-- [`clef-workspace-recovery-20261012/`](clef-workspace-recovery-20261012/) — 92 tracked files
-- [`mac-qwen3-frozen-original/`](mac-qwen3-frozen-original/) — 8 tracked files
-- [`qwen-image21-fc25-snapshot/`](qwen-image21-fc25-snapshot/) — 90 tracked files

@@ -51,14 +51,15 @@ The durable branch contract is:
 
 | Ref | Ownership rule |
 |---|---|
-| `main` | Canonical trusted infrastructure, every task's evidence/provenance, curated reusable knowledge, and final qualified target implementations |
+| `main` | Canonical trusted infrastructure, every task's conclusion (`runs/<slug>/RESULT.md`), curated reusable knowledge, and final qualified target implementations |
 | `base` | Generated minimal substrate with an exact reviewed path inventory; nobody develops here and it is never merged into `main` |
 | `campaign/<name>` | One fixed `(model, hardware, workload)` integration lane; only independently verified eligible source enters |
 | `task/<slug>` | One bounded experiment; delete only after exact archive/candidate/ref checks |
 | `target/<target-id>` | Parentless, manifest-bound deployment closure; never an experiment base |
 
-Every terminal task is preserved on `main` as evidence. Its source is not
-necessarily preserved as live code: routine rejects stay in the archived diff,
+Every terminal task's conclusion is preserved on `main`; its evidence and exact
+diff stay in the local run archive ([what Git keeps](docs/ARCHIVE.md#what-git-keeps)).
+Its source is not necessarily preserved as live code: routine rejects stay in the archived diff,
 while reusable mechanisms go to `recipes/`. Only the campaign's final qualified
 target delta is promoted to `main`.
 
@@ -82,7 +83,7 @@ target delta is promoted to `main`.
   transfer this text-model threshold to image or other workloads. Verify before
   you trust any speedup. Faster-but-wrong is a failure.
 - **No unverified runtime source touches `main`.** The supervisor may archive
-  immutable evidence for any terminal result; source promotion to `main` still
+  the conclusion of any terminal result; source promotion to `main` still
   requires independent verification and final qualification. Reuse beats
   reinvention until a measurement proves otherwise.
 
@@ -494,9 +495,12 @@ python -m enginetailor campaign start <campaign>
    code- or hardware-level mechanism showing the direction cannot help this
    workload; a flat metric or zero acceptance is not such a mechanism.
 8. **Archive, then clean up.** The supervisor copies TASK.md, RESULT.md, the
-   branch diff, and bounded evidence into `runs/<slug>/` on `main`, regenerates
-   the index, and commits the provenance record. `runs/` is the experiment's
-   raw dataset, so archiving is a *precondition* of cleanup. Let the supervisor
+   branch diff, and bounded evidence into `runs/<slug>/` in the main checkout,
+   regenerates the index, and commits RESULT.md, META.md and the index; the rest
+   is gitignored and stays on that disk. The local `runs/` is the experiment's
+   raw dataset, so archiving is a *precondition* of cleanup. Never commit a
+   record that a rerun regenerates (campaign state, events, receipts, logs,
+   traces, profiles); see [what Git keeps](docs/ARCHIVE.md#what-git-keeps). Let the supervisor
    attempt safe cleanup or retry with `cli cleanup-task`; do not force-remove a
    worktree whose candidate ref, archive, or remaining paths cannot be proved.
 

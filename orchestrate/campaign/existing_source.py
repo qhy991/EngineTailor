@@ -24,7 +24,7 @@ class ExistingSourceError(ValueError):
 STATUS = "existing_source_requalified"
 PURPOSE = "final_own_corpus_source"
 GATE = "enginetailor.models.minicpm.gate_performance_final"
-TEMPLATE_COMMIT = "c768a1698da8c908e52e95744a5db4f435dd1c72"
+TEMPLATE_COMMIT = "6f4201d3ed64dbf54e37cb4dfd2e36fac63a9a87"
 SLUG = "minicpm-perf-final-source-qualification"
 ROOT = "/Users/haiyan-mini/Agent4Kernel/EngineTailor"
 BENCHMARK = ["python", "-P", ROOT + "/enginetailor/models/minicpm/bench_dspark.py",
