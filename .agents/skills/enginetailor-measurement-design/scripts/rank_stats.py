@@ -98,8 +98,10 @@ def timing_verdict(blocks, weights, calibration=False):
               'p_faster': p, 'p_slower': p_reverse, 'cells': cells}
     cell_alpha = ALPHA / len(cells)   # Bonferroni over cells
     if calibration:
-        result['usable'] = (min(p, p_reverse) > ALPHA / 2 and
-                            all(min(x['p_faster'], x['p_slower']) > cell_alpha for x in cells.values()))
+        # Family of directional tests (workload and every cell, both ways); Bonferroni keeps
+        # the chance of calling a healthy apparatus unusable at or below ALPHA.
+        tests = [p, p_reverse] + [x[k] for x in cells.values() for k in ('p_faster', 'p_slower')]
+        result['usable'] = min(tests) > ALPHA / len(tests)
     else:
         result['no_cell_regression'] = not any(x['p_slower'] <= cell_alpha and x['median_gain'] < -MAX_CELL_SLOWDOWN
                                                for x in cells.values())
