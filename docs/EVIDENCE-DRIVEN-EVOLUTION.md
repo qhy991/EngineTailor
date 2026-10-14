@@ -81,7 +81,10 @@ The reviewed handoff must still be its current tail and progress must be blocked
 Old records and measured identities remain intact. An exact retry is idempotent;
 renaming the same plan cannot clear another stall. Three further status-only or
 same-blocker handoffs still stop the host. The owner must wait for the stopped
-host and use explicit resume of its exact epic. The original deadline, request
+host and use explicit resume of its exact epic. Only packages prepared with a
+controller that includes this command can use it: `start` refuses a package
+whose controller sources changed after preparation, so re-baseline an older
+package with `hmz_executor switch-flow` first. The original deadline, request
 ledger, source acceptance and qualification stay with their existing owners.
 The record attributes the review; it does not authenticate an adversarial caller
 or prove the review's judgment.
