@@ -1,0 +1,20 @@
+# EngineTailor branch consolidation 2026-10-14: one branch per (model, hardware).
+# <previous branch> -> <current branch> (how)
+# Previous tips are ancestors of the current branch unless marked "on main".
+# A bundle of every pre-consolidation branch is kept outside GitHub
+# (snapshot 20261014-branch-consolidation).
+codex/clef-msl-reviewed-20261011 -> campaign/clef-flash9b-m1pro (base; tree unchanged)
+codex/clef-runtime-checkpoint-20261011 -> campaign/clef-flash9b-m1pro (ancestor)
+campaign/recovered-clef-acceptance-v3-20261012 -> campaign/clef-flash9b-m1pro (ancestry only)
+campaign/recovered-clef-delivery-prep-20261012 -> campaign/clef-flash9b-m1pro (ancestry only)
+campaign/recovered-clef-zero-stop-repair-20261012 -> campaign/clef-flash9b-m1pro (ancestry only)
+clef-layer/prefill-harness-20261014 -> task/clef-prefill-harness-20261014 (base; tree unchanged)
+clef-layer/hybrid-validation-20261014 -> task/clef-prefill-harness-20261014 (ancestry only)
+clef-layer/12h-20261013 -> task/clef-prefill-harness-20261014 (ancestry only)
+campaign/qwen3-tts-m1pro-mlx-msl-checkpoint-20261009 -> campaign/qwen3-tts-m1pro (renamed)
+codex/qwen-tts-predictor-mlp-m4-experiment-20261014 -> campaign/qwen3-tts-m4 (main merged in)
+codex/asr-apxinf-msl-baseline -> campaign/qwen3-asr-m2 (oracle moved to target)
+campaign/minicpm5-m4-agent-18h -> campaign/minicpm5-m4 (oracle and intake moved to target)
+codex/m2-quiescent-public -> campaign/qwen3-06b-m2 (renamed; PR #2 closed)
+campaign/qwen-image21-fc25-snapshot -> main (on main as 6677032f)
+codex/metal-text-agent-s04-archive-20261011 -> main (on main; PR #29 closed)

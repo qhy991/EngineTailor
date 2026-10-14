@@ -46,8 +46,8 @@ is a design reference, not another supported EngineTailor command.
 
 ## Experimental image snapshot
 
-[Qwen Image 2.1 fc25 on Apple M4](../../runs/qwen-image21-fc25-snapshot/README.md)
-is a runnable evidence archive with 512×512 and 1024×576 reproduction commands.
+[Qwen Image 2.1 fc25 on Apple M4](../../targets/qwen-image21-m4-mlx-affine-q4-mixed-bf16-t2i-dual-v1/fc25/README.md)
+is a runnable snapshot with 512×512 and 1024×576 reproduction commands.
 It preserves an explicit candidate selection and paired image observations.
 It is not a qualified model-family runtime or a default engine registration.
 

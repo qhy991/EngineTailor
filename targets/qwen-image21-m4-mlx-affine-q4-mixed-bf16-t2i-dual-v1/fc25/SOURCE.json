@@ -1,0 +1,27 @@
+{
+  "status": "experimental archive; not qualified deployment",
+  "origin_candidate_commit": "5b4eefa4f2fe637602ad7fb6eee006fe1a633e7e",
+  "candidate_entry": "candidate/engine.py",
+  "candidate_sha256": "9b910e1da34c0bbe967824fa595a6a1e01d3b343c20ba48b70071034303b7d94",
+  "collector_sha256": "7dc232a609c51f839e4df1bcfc2e00f1f9bd9c523a2929c272930f3a5aa13918",
+  "issue": 38,
+  "references": [
+    {
+      "case": "composition-en-512x512",
+      "relative": "reference/512x512.png",
+      "sha256": "e2385a7aa16be719d2bef258771ae0a931f4f3bd9f8483ef27c4c65784fa7bfa",
+      "source_selection": "stock upstream",
+      "runtime_revision": "f0bf9cf0506a2ae15115af1c72e3dc0093e41597"
+    },
+    {
+      "case": "composition-en-1024x576",
+      "relative": "reference/1024x576.png",
+      "sha256": "6f516fcd28383d776730a9631ae8611a8e07db75044c6804bf9d40f4b4f9e17c",
+      "source_selection": "stock upstream",
+      "runtime_revision": "f0bf9cf0506a2ae15115af1c72e3dc0093e41597"
+    }
+  ],
+  "source_integrated_as_default": false,
+  "formal_qualification": "unknown",
+  "full_internal_numerics": "unknown"
+}
