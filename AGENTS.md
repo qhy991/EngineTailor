@@ -1,5 +1,14 @@
 # AGENTS.md — operating rules for agents in this repo
 
+## GitHub Project tracking
+
+For newly authorized qhy991-managed work, follow the canonical
+[agent tracking policy](https://github.com/users/qhy991/projects/1) in the
+Project README. Read it before task work and perform its checkpoint updates
+through the authenticated GitHub CLI/API. This binding adds tracking metadata
+only; the repository's existing issue, lifecycle, resource, privacy and
+acceptance rules retain their authority.
+
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before starting work. Open or reuse an
 issue with explicit Blocks and Blocked by sections, then link the corresponding PR.
 
