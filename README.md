@@ -174,4 +174,10 @@ NVIDIA hosts use the required [`gpu-run` leases](AGENTS.md#shared-gpu-leases).
 - [Architecture](docs/ARCHITECTURE.md) and [philosophy](docs/PHILOSOPHY.md): how the system is organized.
 - [Documentation map](docs/README.md), [optimization recipes](recipes/INDEX.md) and [experiment archives](runs/README.md).
 
+## Acknowledgments
+
+Thanks to [Humanize (hmz)](https://github.com/humanfia/humanize) and its
+contributors for the agent flow framework used by EngineTailor's optional
+Humanize executor, including Ralph loop execution.
+
 [MIT](LICENSE) © 2026 Haiyan Qin. Derived code retains upstream licenses; see [NOTICE](NOTICE).
