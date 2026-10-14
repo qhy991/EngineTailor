@@ -327,7 +327,7 @@ trace collection in [`metal-profile-report`](../skills/metal-profile-report/SKIL
 The skill's `scripts/` hold the reusable pieces (rank statistics, admission
 power, host facts). Full reference harnesses (owner, evaluator, breakdown, trace
 template and report) are under `control/` on branch
-`clef-layer/prefill-harness-20261014`. Reuse their structure; re-derive cells,
+`task/clef-prefill-harness-20261014`. Reuse their structure; re-derive cells,
 weights and oracle for each target.
 
 ## 9. Review before dispatch

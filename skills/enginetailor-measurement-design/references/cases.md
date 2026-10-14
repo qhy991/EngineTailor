@@ -3,7 +3,7 @@
 All three ran on 16 GiB Apple silicon with MLX 0.32.3. Numbers come from the
 retained receipts; branch names refer to `qhy991/EngineTailor`.
 
-## Clef Flash9B block0, M1 Pro, 12 h (`clef-layer/12h-20261013`)
+## Clef Flash9B block0, M1 Pro, 12 h (`task/clef-prefill-harness-20261014` history)
 
 - Gate: max_abs ≤ 1e-3 and mean_abs ≤ 1e-4 against a frozen BF16 output of the
   per-call dense MLP path. For |y| ≥ 0.25 one BF16 ULP exceeds 1e-3, so the gate
@@ -15,7 +15,7 @@ retained receipts; branch names refer to `qhy991/EngineTailor`.
   ~0.1 ms that scheduling changes save.
 - Result: six candidates in 12 hours, none admitted; profiling never produced
   shader rows on that host.
-- Replacement (`clef-layer/prefill-harness-20261014`): quartile cells
+- Replacement (`task/clef-prefill-harness-20261014`): quartile cells
   370/756/878/1016 tokens weighted by request count plus a 3514-token guard, real
   token embeddings, FP32 CPU oracle, weighted Wilcoxon. The stock Q4 MLP passed
   quality bitwise-equal yet measured 13.5% slower, a known-answer check of both

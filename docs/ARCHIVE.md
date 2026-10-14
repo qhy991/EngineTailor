@@ -79,3 +79,7 @@ inputs moved to their targets with unchanged bytes. The text-agent corpus
 re-pinned. The previous repository, all branches included, is
 preserved as a Git bundle under snapshot ID `20261014-0ed9f5e` in the owner's
 research archive.
+
+Model-task branches were then consolidated to one per (model, hardware);
+[`history/20261014-branch-map.txt`](history/20261014-branch-map.txt) maps
+each previous branch name to its current branch.
