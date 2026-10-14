@@ -10,8 +10,8 @@ from the public tree. Source commit:
 Experiment runs, campaign state, task contracts, target intake records and
 historical measurement boards retain their original bytes there. Previous
 plans, receipts and native assets are not qualifications of the renamed source.
-Git history is retained for provenance; this cleanup changes the current
-checkout, not previously published commits.
+That cleanup changed the checkout, not previously published commits; the
+[2026-10-14 rewrite](#history-rewrite-2026-10-14) removed records from history.
 
 New experiments follow the [target lifecycle](TARGET-LIFECYCLE.md): archive
 every terminal task under `runs/`, retain campaign decisions and intake hashes,
@@ -19,3 +19,61 @@ and promote target source only after independent final qualification.
 The archive separation does not waive these requirements. Recipe references
 to previous runs resolve in the separately preserved snapshot, while their
 current source examples use the canonical namespace.
+
+## What Git keeps
+
+Git keeps what a rerun cannot give back: source, tests, authored task inputs
+and written conclusions. A file that rerunning the task regenerates is a
+record. Records stay on the host that produced them and never go to GitHub or
+`main`, on any branch.
+
+| Path | Tracked | Stays local |
+|---|---|---|
+| `runs/<slug>/` | `RESULT.md`, `META.md` | TASK copy, contract, diff, commit list, `evidence/`, logs |
+| `runs/` | `README.md`, `INDEX.md` | — |
+| `campaigns/<name>/` | `OBJECTIVE.md`, `RESULT.md`, `archive-retention/*.json`, pinned inputs | state, events, plans, manager files, evaluations, receipts, logs |
+| `campaigns/templates/` | all | — |
+| `reports/<name>/` | top-level `*.md` | data, traces, nested files |
+| task branches | source, tests, `TASK.md`, `RESULT.md`, reusable notes | `evidence/`, round notes, receipts, logs, copied skills |
+
+A pinned input is a frozen file that tracked code, tests or target manifests
+read by path: reference oracles, semantic reference outputs, reviewed templates.
+Each one is listed by name in `.gitignore` together with the reason; measured
+outputs such as calibration receipts and generated corpora are not pinned.
+
+On `main`, `.gitignore` encodes the table and
+`tests/test_experiment_records_untracked.py` fails when a record is tracked;
+a task repository carries the last row in its own `.gitignore`.
+`orchestrate/archive.sh` still copies the whole run into `runs/<slug>/`;
+`git add runs/<slug>` then stages only the conclusion. A conclusion cites its
+evidence by path and SHA-256; those links resolve in the local run archive or
+the snapshot bundle, not on GitHub. Raw objects that must outlive the archiving host
+go to external storage with a URI, SHA-256 and byte-size manifest
+([retention specs](TARGET-LIFECYCLE.md)).
+
+Some campaign commands check controller authority against bytes committed on
+`main`: calibration receipts, gain-review ledgers, continuation specs,
+bootstrap receipts and prior qualification evidence. For campaigns archived
+before 2026-10-14 those bytes now exist only in the snapshot below, so these
+commands fail closed on them, and their boundary tests skip where the records
+are absent. The commands have not yet been adapted to keep that authority
+outside Git.
+
+## History rewrite 2026-10-14
+
+Every branch was rewritten with `git filter-repo` to drop the records above
+from all history (2.85 GB of tracked files; the packed repository went from
+415 MB to 15 MB). Commit IDs changed. SHAs cited in `RESULT.md`, `META.md`,
+`EXPERIENCE.md`, recipes, comments and target manifests refer to the previous
+history; [`history/20261014-commit-map.txt`](history/20261014-commit-map.txt)
+maps each previous commit to its rewritten commit. A commit that changed only
+records was dropped and maps to the rewritten commit with the identical
+retained tree.
+
+Commit pins that are also bound into hash-pinned records were left unchanged
+(`ORIGINAL_SOURCE_COMMIT`, `_WORKLOAD_SEED`, the text-agent corpus `SEED`), so
+the MiniCPM and text-agent campaign flows that use them as Git objects fail
+closed until they are re-pinned. `existing_source.TEMPLATE_COMMIT` was moved to
+its mapped commit. The previous repository, all branches included, is
+preserved as a Git bundle under snapshot ID `20261014-0ed9f5e` in the owner's
+research archive.

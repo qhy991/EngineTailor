@@ -9,16 +9,49 @@ __pycache__/
 /RESULT.md
 /evidence/
 /.task-contract.json
-/campaigns/*/.state.lock
-/campaigns/*/.events.lock
 
-# Live campaign/process state. Durable campaign decisions are the JSON state,
-# event records, TASK snapshots, and memory hooks; process logs and pids are not
-# a second source of truth. Already tracked historical logs remain tracked.
+# Experiment records stay on the local disk (docs/ARCHIVE.md). Git keeps the
+# authored inputs and the written conclusions; a run regenerates the rest.
 /.launch*.log
-/campaigns/*/supervisor.log
-/campaigns/*/*.pid
-/runs/**/*.pid
+/campaigns/*/**
+!/campaigns/*/**/
+!/campaigns/*/OBJECTIVE.md
+!/campaigns/*/RESULT.md
+!/campaigns/*/archive-retention/*.json
+!/campaigns/templates/**
+/runs/*/**
+!/runs/*/**/
+!/runs/*/RESULT.md
+!/runs/*/META.md
+/reports/*/**
+!/reports/*/**/
+!/reports/*/*.md
+
+# Pinned inputs: frozen records that tracked code, tests or target manifests
+# read by path (oracles, semantic references, reviewed templates). Add one only
+# with the tracked reader that needs it.
+!/campaigns/clef-flash9b-m1pro-mlx-12h-20261010/amendments/REQUEST-CAP-v2.md
+!/campaigns/clef-flash9b-m1pro-mlx-12h-20261010/bootstrap/GDN-SCHEDULING-REVIEW.md
+!/campaigns/clef-flash9b-m1pro-mlx-12h-20261010/bootstrap/stock-profile.json
+!/campaigns/m4-standalone-confirmation/original-output/**
+!/campaigns/m4-standalone-delivery/target-spec.json
+!/campaigns/minicpm5-m4-agent-18h/ecosystem/intake.json
+!/campaigns/minicpm5-m4-agent-18h/measure_complete_answers.py
+!/campaigns/minicpm5-m4-agent-18h/measurement-review/TIMING-AMENDMENT-20261004.md
+!/campaigns/minicpm5-m4-agent-18h/reference/**
+!/campaigns/minicpm5-m4-astra-12h-20261008/OWNER-WINDOW.json
+!/campaigns/minicpm5-m4-astra-renewal-20261008/OWNER-WINDOW.json
+!/campaigns/minicpm5-m4-dspark-24h/ecosystem/**
+!/campaigns/minicpm5-m4-dspark-24h/original-output/**
+!/campaigns/minicpm5-m4-dspark-24h/reference/**
+!/campaigns/minicpm5-m4-dspark-24h/tasks/minicpm-dspark-final-qualification.DRAFT.md
+!/campaigns/minicpm5-m4-performance-12h-20261007/delivery-review/target-spec.performance.DRAFT.json
+!/campaigns/minicpm5-m4-performance-12h-20261007/original-output/**
+!/campaigns/minicpm5-m4-performance-12h-20261007/reference/**
+!/campaigns/qwen3-asr-m2-12h-20261007/reference/**
+!/campaigns/qwen3-m4-realqa-12h-20261007/original-output/suite.json
+!/campaigns/qwen3-m4-text-agent-12h-20261010-s03/preparation/BEHAVIORAL212-COMPLETE-AUDIT.json
+!/campaigns/qwen3-m4-text-agent-12h-20261010-s03/preparation/materialized/manifest.json
 
 # LaTeX build outputs (regenerable from paper/dai2026/main.tex)
 /paper/dai2026/*.aux
@@ -55,61 +88,5 @@ vendor/*
 /results/fc25-*
 /results/paired-*
 
-# Local copies of Claude/Codex worker session traces (analysis only; may be large / sensitive)
-/runs/worker-traces/
-
 # Large tensor dumps for external review (local / tarball only)
-/runs/review-b1-qk-fuse-isolation/tensors/
 /runs/review-b1-qk-fuse-isolation.tar.gz
-runs/oasis500m-b200-bringup/evidence/ref40.mp4.frames.pt
-
-# Raw local diagnostic payloads: hashes retained in reports/local-publication-20261014.
-/campaigns/**/*.trace/
-/campaigns/**/*.gputrace/
-/reports/**/*.trace/
-/reports/**/*.gputrace/
-/campaigns/**/*.npy
-/campaigns/**/*.npz
-/reports/**/*.npy
-/reports/**/*.npz
-/campaigns/**/*.lock
-/reports/**/*.lock
-
-# Evaluator checkouts are preserved as exact source archives, not dangling gitlinks.
-/campaigns/qwen-image21-m4-12h-20261011-s01/hmz-evaluations/exp01-screen/checkout/
-/campaigns/qwen-image21-m4-12h-20261011-s01/hmz-evaluations/exp02-screen/checkout/
-/campaigns/qwen-image21-m4-12h-20261011-s01/hmz-evaluations/exp03-screen/checkout/
-/campaigns/qwen-image21-m4-12h-20261011-s01/hmz-evaluations/exp04-screen/checkout/
-/campaigns/qwen-image21-m4-12h-20261011-s01/hmz-evaluations/exp05-final/checkout/
-/campaigns/qwen-image21-m4-12h-20261011-s01/hmz-evaluations/exp05-screen/checkout/
-/campaigns/qwen-image21-m4-12h-20261011-s01/hmz-evaluations/exp06-screen/checkout/
-/campaigns/qwen-image21-m4-12h-20261011-s01/hmz-evaluations/exp07-screen/checkout/
-/campaigns/qwen-image21-m4-12h-20261011-s01/hmz-evaluations/exp08-screen/checkout/
-/campaigns/qwen-image21-m4-12h-20261011-s01/hmz-evaluations/exp09-final/checkout/
-/campaigns/qwen-image21-m4-12h-20261011-s01/hmz-evaluations/exp09-screen/checkout/
-/campaigns/qwen-image21-m4-12h-20261011-s01/hmz-evaluations/exp10-screen/checkout/
-/campaigns/qwen-image21-m4-flame-12h-20261011-s02/hmz-evaluations/fc01-screen/checkout/
-/campaigns/qwen-image21-m4-flame-12h-20261011-s02/hmz-evaluations/fc02-screen/checkout/
-/campaigns/qwen-image21-m4-flame-12h-20261011-s02/hmz-evaluations/fc04-screen/checkout/
-/campaigns/qwen-image21-m4-flame-12h-20261011-s02/hmz-evaluations/fc07-screen/checkout/
-/campaigns/qwen-image21-m4-flame-12h-20261011-s02/hmz-evaluations/fc09-screen/checkout/
-/campaigns/qwen-image21-m4-flame-12h-20261011-s02/hmz-evaluations/fc12-screen/checkout/
-/campaigns/qwen-image21-m4-flame-12h-20261011-s02/hmz-evaluations/fc14-screen/checkout/
-/campaigns/qwen-image21-m4-flame-12h-20261011-s02/hmz-evaluations/fc15-screen/checkout/
-/campaigns/qwen-image21-m4-flame-12h-20261011-s02/hmz-evaluations/fc16-control/checkout/
-/campaigns/qwen-image21-m4-flame-12h-20261011-s02/hmz-evaluations/fc16-screen/checkout/
-/campaigns/qwen-image21-m4-flame-12h-20261011-s02/hmz-evaluations/fc20-screen/checkout/
-/campaigns/qwen-image21-m4-flame-12h-20261011-s02/hmz-evaluations/fc20-small-control/checkout/
-/campaigns/qwen-image21-m4-flame-12h-20261011-s02/hmz-evaluations/fc21-screen/checkout/
-/campaigns/qwen-image21-m4-flame-12h-20261011-s02/hmz-evaluations/fc22-screen/checkout/
-/campaigns/qwen-image21-m4-flame-12h-20261011-s02/hmz-evaluations/fc25-screen/checkout/
-/campaigns/qwen-image21-m4-flame-12h-20261011-s02/hmz-evaluations/fc27-screen/checkout/
-/campaigns/qwen-image21-m4-flame-12h-20261011-s02/hmz-evaluations/fc29-screen/checkout/
-/campaigns/qwen-image21-m4-ralph-15h-20261012-s03/hmz-evaluations/r01-screen/checkout/
-/campaigns/qwen-image21-m4-ralph-15h-20261012-s03/hmz-evaluations/r02-screen/checkout/
-/campaigns/qwen-image21-m4-ralph-15h-20261012-s03/hmz-evaluations/r03-screen/checkout/
-/campaigns/qwen-image21-m4-ralph-15h-20261012-s03/hmz-evaluations/r10-screen/checkout/
-/campaigns/qwen-image21-m4-ralph-15h-20261012-s03/hmz-evaluations/r12-screen/checkout/
-/campaigns/qwen-image21-m4-ralph-15h-20261012-s03/hmz-evaluations/r13-screen/checkout/
-/campaigns/qwen-image21-m4-ralph-15h-20261012-s03/hmz-evaluations/r22-screen/checkout/
-/campaigns/qwen-image21-m4-ralph-15h-20261012-s03/hmz-evaluations/r27-screen/checkout/

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Archive a WORKER's artifacts into runs/<slug>/ on main — BEFORE cleanup.
+# Archive a WORKER's artifacts into runs/<slug>/ in the main checkout — BEFORE cleanup.
 #
 #   orchestrate/archive.sh <slug>
 #
@@ -7,6 +7,8 @@
 # it. That is the experiment's raw data (the paper's dataset: what was tried,
 # what the verdict was, at what cost) — so archiving is a precondition of
 # cleanup, not an optional extra. Archives whatever exists; records what didn't.
+# Only RESULT.md and META.md are committed; the rest of runs/<slug>/ is
+# gitignored and stays on this disk (docs/ARCHIVE.md).
 set -euo pipefail
 
 SLUG="${1:?usage: archive.sh <slug>}"
@@ -62,9 +64,9 @@ else
   fi
 fi
 
-# Fail before creating a partial archive. Normal Git history is the compact
-# evidence plane, not an object store: raw traces/tensors above these limits
-# belong outside Git with a URI + SHA-256 + byte-size manifest in their place.
+# Fail before creating a partial archive. Raw traces/tensors above these
+# limits belong in external storage with a URI + SHA-256 + byte-size manifest
+# in their place.
 for value_name in EVIDENCE_MAX_BYTES EVIDENCE_MAX_FILE_BYTES; do
   value="${!value_name}"
   [[ "$value" =~ ^[0-9]+$ ]] || {
@@ -165,16 +167,17 @@ if [ -d "$DEST/evidence" ]; then
   fi
 fi
 
-# Tripwire: an archived file that git would IGNORE will be silently dropped at
-# commit time — exactly how runs/*/RESULT.md was lost on 2026-07-12. Fail loud.
+# Tripwire: a committed archive file that git would IGNORE will be silently
+# dropped at commit time — exactly how runs/*/RESULT.md was lost on 2026-07-12.
+# Everything else in the archive is meant to be ignored. Fail loud.
 case "$DEST" in
   "$REPO"/*)
-    while IFS= read -r -d '' f; do
-      if git -C "$REPO" check-ignore -q "$f"; then
-        echo "FATAL: $f is gitignored — fix .gitignore (anchor the pattern) or 'git add -f' it." >&2
+    for f in "$DEST/RESULT.md" "$DEST/META.md"; do
+      if git -C "$REPO" check-ignore -q --no-index "$f"; then
+        echo "FATAL: $f is gitignored — fix .gitignore (anchor the pattern)." >&2
         exit 1
       fi
-    done < <(find "$DEST" -type f -print0)
+    done
     ;;
 esac
 
@@ -205,6 +208,8 @@ git -C "$WT" diff HEAD > "$DEST/uncommitted.patch" || true
   echo "RESULT.md (worker report), evidence/ (raw task evidence, when present), commits.txt,"
   echo "diffstat.txt, diff.patch (branch vs dispatch base), uncommitted.txt and"
   echo "uncommitted.patch (WIP state), and evidence/ (raw worker measurements)."
+  echo "Only RESULT.md and this file are committed; the rest stays on the archiving"
+  echo "host (docs/ARCHIVE.md)."
 } > "$DEST/META.md"
 
 echo "archived -> runs/$SLUG/"

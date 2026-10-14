@@ -17,6 +17,14 @@ from orchestrate.campaign import existing_source as reuse, source_gain_review as
 from orchestrate.campaign import target_publish, target_qualify, promotion
 
 REPO = Path(__file__).resolve().parents[1]
+
+# These boundaries are checked against historical campaign records, which stay
+# outside Git since 2026-10-14 (docs/ARCHIVE.md).
+needs_campaign_records = pytest.mark.skipif(
+    subprocess.run(["git", "-C", str(REPO), "ls-files", "--error-unmatch",
+                    "campaigns/minicpm5-m4-performance-12h-20261007/delivery-review/REVIEW.json"],
+                   capture_output=True).returncode != 0,
+    reason="historical campaign records are local-only (docs/ARCHIVE.md)")
 DRAFT = "campaigns/" + pins.CAMPAIGN + "/delivery-review/target-spec.performance.unchanged-source.DRAFT.json"
 
 
@@ -68,6 +76,7 @@ def test_actual_closed117_seed_files_and_four_tools_retain_exact_modes_and_blobs
 
 
 @pytest.mark.parametrize("mutation", ["add", "remove", "tools", "override", "relocation", "origin"])
+@needs_campaign_records
 def test_closed_scope_rejects_caller_expansion_omission_and_overlay_origins(mutation):
     spec = json.loads((REPO / DRAFT).read_bytes())
     if mutation == "add": spec["overlay_files"].append("arbitrary.py")
@@ -311,6 +320,7 @@ def test_qualifier_forged_reuse_refused_before_device_command(repository, monkey
         device.assert_not_called()
 
 
+@needs_campaign_records
 def test_literal_selection_note_reaches_both_generated_docs():
     spec = json.loads((REPO / DRAFT).read_bytes())
     spec.update(qualification="pending", source_commit="a" * 40, delivery_source_commit="b" * 40)
@@ -463,6 +473,7 @@ def binding_fixture(repository,monkeypatch,campaign=pins.CAMPAIGN):
     return st,spec,review,args
 
 
+@needs_campaign_records
 def test_honest_reuse_proof_and_post_bind_revalidation(repository,monkeypatch,campaign):
     st,spec,review,args=binding_fixture(repository,monkeypatch,campaign)
     slug = reuse.CAMPAIGNS[campaign]["slug"]
@@ -481,6 +492,7 @@ def test_honest_reuse_proof_and_post_bind_revalidation(repository,monkeypatch,ca
 
 
 @pytest.mark.parametrize("mutation",["running","oldcampaign","active","unarchived","wrongreview","wrongreceipt","wrongsource","staleproof","fakepromotion"])
+@needs_campaign_records
 def test_admission_and_repeat_boundaries_refuse_forged_stale_or_live_state(repository,monkeypatch,mutation,campaign):
     st,spec,review,args=binding_fixture(repository,monkeypatch,campaign)
     slug = reuse.CAMPAIGNS[campaign]["slug"]
@@ -559,6 +571,7 @@ def test_other_reviewed_campaign_cannot_supply_independent_receipt(repository, m
 
 
 @pytest.mark.parametrize("field", ["spec_path", "evidence_path"])
+@needs_campaign_records
 def test_other_reviewed_campaign_cannot_supply_delivery_review(repository, monkeypatch, campaign, field):
     st, spec, review, args = binding_fixture(repository, monkeypatch, campaign)
     args[field] = args[field].replace(campaign, other_campaign(campaign))
@@ -567,6 +580,7 @@ def test_other_reviewed_campaign_cannot_supply_delivery_review(repository, monke
 
 
 @pytest.mark.parametrize("field", ["created_utc", "start_utc", "source_search_cutoff_utc", "deadline_utc"])
+@needs_campaign_records
 def test_reviewed_campaign_clocks_cannot_change(repository, monkeypatch, campaign, field):
     st, spec, review, args = binding_fixture(repository, monkeypatch, campaign)
     if field == "created_utc": st.created_utc = "2026-10-09T00:00:00Z"
@@ -582,6 +596,7 @@ def test_reviewed_campaign_clocks_cannot_change(repository, monkeypatch, campaig
 @pytest.mark.parametrize("campaign", ["minicpm5-m4-astra-12h-20261008", "minicpm5-m4-astra-renewal-20261008"])
 @pytest.mark.parametrize("mutation", ["missing", "uncommitted", "symlink", "spec_path", "spec_sha256",
     "review_commit", "authorization_path", "authorization_sha256", "stage", "budget", "continuation"])
+@needs_campaign_records
 def test_astra_window_requires_original_committed_authority(repository, monkeypatch, mutation, campaign):
     st, spec, review, args = binding_fixture(repository, monkeypatch, campaign)
     policy = reuse.CAMPAIGNS[campaign]
@@ -604,6 +619,7 @@ def test_astra_window_requires_original_committed_authority(repository, monkeypa
         reuse.validate(st, policy["slug"], **args)
 
 
+@needs_campaign_records
 def test_astra_final_qualification_keeps_frozen_experiment_identity(repository, monkeypatch):
     campaign = "minicpm5-m4-astra-12h-20261008"
     st, spec, review, args = binding_fixture(repository, monkeypatch, campaign)
@@ -616,6 +632,7 @@ def test_astra_final_qualification_keeps_frozen_experiment_identity(repository, 
     assert proof["owner_window"]["start_utc"] == "2026-10-08T00:51:03Z"
 
 
+@needs_campaign_records
 def test_renewal_final_qualification_keeps_own_window_and_original_experiment(repository, monkeypatch):
     campaign = "minicpm5-m4-astra-renewal-20261008"
     st, spec, review, args = binding_fixture(repository, monkeypatch, campaign)
@@ -639,6 +656,7 @@ def test_renewal_final_qualification_keeps_own_window_and_original_experiment(re
 
 
 @pytest.mark.parametrize("boundary", ["archive", "receipt", "review"])
+@needs_campaign_records
 def test_renewal_refuses_prior_astra_qualification_at_every_boundary(repository, monkeypatch, boundary):
     campaign = "minicpm5-m4-astra-renewal-20261008"
     prior = "minicpm5-m4-astra-12h-20261008"
