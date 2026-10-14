@@ -86,6 +86,9 @@ target delta is promoted to `main`.
   the conclusion of any terminal result; source promotion to `main` still
   requires independent verification and final qualification. Reuse beats
   reinvention until a measurement proves otherwise.
+- **Hash only what Git cannot identify.** Pin external inputs and oracle
+  content; never pin repository source, local-equals-main bytes or commit SHAs
+  in code ([hashing policy](docs/HASHING.md)).
 
 ---
 

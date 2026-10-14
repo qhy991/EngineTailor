@@ -25,4 +25,5 @@
 - [MiniCPM5 / Apple M4 experiment](experiments/MINICPM5-M4.md) ([Chinese](experiments/MINICPM5-M4.zh-CN.md)): explored directions, measured outcomes, architecture and reproduction evidence.
 - [Recipes](../recipes/INDEX.md): reusable mechanisms and their limits.
 - [Archive policy](ARCHIVE.md): location and provenance of the previous research snapshot.
+- [Hashing policy](HASHING.md): what to pin with SHA-256 and what Git already identifies.
 - [New experiment evidence](../runs/README.md): how future task results are retained.

@@ -504,10 +504,6 @@ def validate_base_recovery(state: Any, evidence_paths: list[str], *, repo: Path)
         if blob.returncode or blob.stdout != path.read_bytes():
             raise PromotionError("base review must be committed unchanged on main")
         evidence[relative] = hashlib.sha256(blob.stdout).hexdigest()
-    for relative in ("orchestrate/campaign/promotion.py", "orchestrate/campaign/cli.py", "orchestrate/campaign/events.py", "scripts/make_base.sh"):
-        blob = _git(repo, "show", f"{main}:{relative}", text=False)
-        if blob.returncode or blob.stdout != (repo / relative).read_bytes():
-            raise PromotionError("base recovery tooling must be committed unchanged")
     return {"campaign": state.name, "main_source_commit": main,
             "promoted_main_commit": promoted, "integration_commit": head,
             "qualification_task": prior["qualification_task"], "checked_source_paths": sorted(checked),
