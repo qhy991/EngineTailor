@@ -62,3 +62,29 @@ maderix/ANE `inmem_peak.m` (`_ANEInMemoryModel compileWithQoS`) builds but every
 On this laptop `pip install coremltools` failed with an SSL EOF while curl and uv succeeded. A script
 named `concurrent.py` in the working directory shadows the standard library and makes `import
 coremltools` fail.
+
+## 2026-10-16 (evening), M1 Pro, same stack: one real Clef MLP layer split GPU/ANE
+
+Source: `Agent4Kernel/ane-explore-20261016/mlp_split_proto.py`, `paired_split.py`; real q3 request
+(878 tokens), layer-0 MLP input captured through the harness stack; GPU share = C14's own MLP kernels
+on the first c intermediate columns, ANE share = one Core ML program for the remaining columns
+(gate conv, up conv, SiLU, multiply, down convs), sum on the GPU.
+
+**L11 - SiLU / sigmoid fused after an ANE conv loses ~7.5%; the tanh form does not.** `measured`
+silu(conv(x)) and conv(x)*sigmoid(conv(x)) in one program: relative RMSE 7.55e-2 against float64.
+The same SiLU on an exact input: 4.4e-4; conv alone: 2.2e-3. 0.5*v*(1 + tanh(v/2)), which is exactly
+SiLU: 2.4e-3. Use the tanh form after a conv; check any other fused activation the same way.
+
+**L12 - Real MLP activations are tiny (RMS 0.013), so down underflows unless scaled.** `measured`
+Down on the exact activation: 4.7e-2 at scale 1, 5.6e-4 at x64, 3.5e-4 at x256 (fed scaled input).
+Inside the fused program: multiply the activation by 2^8 before K-split down convs (each <= 4096
+wide; use `split_sizes` when K is not a multiple of 4096) and by 2^-8 after. Whole ANE share then
+3.2e-3 combined with the GPU share (C14 alone 2.58e-3): close to, and not yet within, a 1.05x
+budget. A scale chosen from per-layer statistics, or fewer columns on the ANE, may close the gap.
+
+**L13 - One layer split near 50/50 is ~1.8-1.9x C14's MLP (paired).** `measured`
+ABBA blocks, 20 per fraction: ANE fraction 0.50 -> 1.76x median (1.59-1.98), 0.54 -> 1.93x (1.62-2.12).
+Single-shot shares at 0.54: GPU 47.9 ms, ANE 32.3 ms, handoff in 4.0 ms; split 52.6 ms. The GPU share
+is still the longer one: the balance point is above 0.55. C14's MLP alone in this isolated setting
+ran 78-106 ms between runs (unpaired timing is not usable). FP16 weights for a 0.55 share: 166 MB per
+layer, 5.3 GB for 32 layers. Compile 2.4-7 s per program.
