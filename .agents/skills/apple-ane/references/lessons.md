@@ -136,3 +136,31 @@ GPU = native MLX qmm on Q4 slices, ANE = one fused program, GPU-side handoff. Pa
 fraction 0.125/0.25/0.375/0.5/0.625/0.75: T 1024 1.12/1.30/1.55/1.92/2.50/2.52; T 2304
 1.13/1.31/1.56/1.93/2.55/2.86 (223 -> 78 ms). Balance point ~0.7 at T 2304. FP16 weights: 37.7 MB per
 0.125. Build 0.5-3.7 s per program. Error flat at 2.3-2.4e-3 across fractions.
+
+## 2026-10-17 (early morning): both GPU+ANE campaigns, first complete-model results
+
+Sources: `clef-stack-ane-20261016/evidence/transfers/` (laptop); mini judge
+`qwen-image21-q4-ane-m4-judge-20261017/transfers/` and `ane-explore-m4-20261016/results/program-switch-64x50MB*.json`.
+
+**L20 - A static activation scale that is safe on the unit's layers can overflow FP16 in deep layers.** `measured`
+Clef stk001/stk002 (x256 before down, chosen on layers 0-3): layer-31 MLP error 60-84x the engine module on every
+request, new confident flip; the 4-layer unit passed. Bound the scale per layer (or per call from max|x|) and
+check every layer, not the unit.
+
+**L21 - Unit gains of a few percent do not predict the complete model; check all layers.** `measured`
+Clef: stk004 (int8 columns, +20% unit) 2629 ms on 32 layers vs C14 3286 (1.25x); stk005/stk006 (+0.6/+0.8% unit
+each) 2789/2800 ms. Qwen-Image M4: A001 1.21x C011 on the block -> complete image 153.3 vs 184.0 s (1.20x, holds);
+A003 +12.8% on the block -> 151.9 s (-0.9%), with 0.68 GB swap growth that A001 did not have.
+
+**L22 - M4: FP16 programs cycle free up to 64 x 50 MB; int8 programs pay ~9% at 64.** `measured` (M4)
+4096->6144 FP16 at T 1152: 11.9 ms per call for 1 program, 11.8 ms cycling 64 distinct (3.2 GB). 4096->12288 int8
+per-channel at T 1152: 15.5 ms for 1, 15.3 at 32, 16.9 at 64 (3.2 GB of int8).
+
+**L23 - ANE error moves near-threshold decisions; flips follow the arithmetic.** `measured` (Clef)
+FP16/int8 ANE MLP shares moved borderline teacher probabilities by 1.0-2.2% where C14 moved them 0.2-0.6%; which
+decision flips (needs_review, urgency) changed with each int8 variant, not with scheduling changes. Check the
+decision watch on the complete model for every frontier.
+
+**L24 - Owner tooling: hold model objects weakly when patching a pipeline that frees them.** `measured` (M4)
+Patching mflux's step functions while keeping `tr = model.transformer` in a frame stopped --low-ram from freeing
+the transformer before VAE decode: 11.68 GB MLX peak and 4.1 GB swap, wrongly blamed on the frontier.
