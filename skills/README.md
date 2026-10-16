@@ -45,6 +45,7 @@ Edit the source, then run the sync — never edit a projection directly.
 | [`enginetailor-hillclimb`](enginetailor-hillclimb/SKILL.md) | Choosing bounded experiments, recording forecasts and learning from attributed outcomes |
 | [`enginetailor-profiling`](enginetailor-profiling/SKILL.md) | Choosing profile → profile_ops → nsys → ncu for an enginetailor tip path |
 | [`nsys-enginetailor`](nsys-enginetailor/SKILL.md) | Capturing / reading Nsight Systems on B=1 or batched enginetailor |
+| [`apple-ane`](apple-ane/SKILL.md) | Running and measuring GEMMs on the Apple Neural Engine through Core ML, GPU+ANE splits, and the accumulated ANE lessons ledger |
 | [`metal-profile-report`](metal-profile-report/SKILL.md) | Bounded Metal trace collection, explicit-schema report parsing and evidence-backed MSL bottleneck diagnosis |
 | [`enginetailor-acceptance`](enginetailor-acceptance/SKILL.md) | Reading the gate: margin before building, change class, and whether a FAIL means a broken candidate or a miscalibrated bar |
 | [`enginetailor-launch-graph`](enginetailor-launch-graph/SKILL.md) | Launch-bound / host-sync / CUDA-graph capture: coverage over kernels, legal capture, the gap between replays, reachability before fusing |
