@@ -88,3 +88,14 @@ Single-shot shares at 0.54: GPU 47.9 ms, ANE 32.3 ms, handoff in 4.0 ms; split 5
 is still the longer one: the balance point is above 0.55. C14's MLP alone in this isolated setting
 ran 78-106 ms between runs (unpaired timing is not usable). FP16 weights for a 0.55 share: 166 MB per
 layer, 5.3 GB for 32 layers. Compile 2.4-7 s per program.
+
+**L14 - The ANE keeps only ~2.4 GB of program weights resident; past that every switch reloads.** `measured`
+M1 Pro, macOS 27.0.1, 22:40 (laptop under memory pressure: 7 GB swap). Cycling predict over K loaded
+programs at T = 512 (`ane-explore-20261016/program_switch*.py`): 151 MB FP16 weights each -> K <= 16
+(2.4 GB) 16.5-16.7 ms per call, K = 20 (3.0 GB) 48.5 ms, K = 24-32 50-56 ms. 32 programs of 8 MB or
+32 MB: no change (3.3 / 5.7 ms). So the limit is on total weights, not program count.
+Consequence: a one-layer or four-layer test cannot show it. A 0.5 MLP split (151 MB per layer) was
+1.22x faster than C14 on layers 0-3 but 17% slower on all 32 layers (4355 vs 3719 ms weighted, CV up
+to 25%). Budget ANE weights for the whole model (here ~70 MB per layer for 32 layers), count every
+distinct program (each tile shape holds its own weight copy), and time the complete model.
+Overturned by: the same test on a quiet machine giving a different threshold (re-measure after reboot).
