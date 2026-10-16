@@ -8,7 +8,7 @@ Status as in the lessons ledger. External numbers are `unverified` here until re
 |---|---|---|---|---|
 | M1 Pro | 11 TOPS, 16 cores (Apple) | 4.6 TF/s peak; 3.92 TF/s MLX FP16 GEMM 4096^3 | 55 GB/s | 200 GB/s |
 | M2 | 15.8 TOPS (Apple) | 3.6 TF/s peak | 60 GB/s | 100 GB/s |
-| M4 | 38 TOPS (Apple, INT8) | ~4.3 TF/s peak; 3.29 TF/s MLX BF16 GEMM | 64 GB/s | 120 GB/s |
+| M4 | 38 TOPS (Apple, INT8); 6-7.8 TF/s FP16 conv measured (L17) | ~4.3 TF/s peak; 3.29 TF/s MLX BF16 GEMM; 3.4-3.65 Q4 dequant+matmul (L17) | 64 GB/s | 120 GB/s |
 
 - M4 ANE measured by maderix/ANE (private API, conv benchmark): 18.6 TOPS FP16, 35 TOPS INT8 W8A8. `unverified`
 - The ANE reads memory much more slowly than the system can deliver (anemll-bench), so it suits

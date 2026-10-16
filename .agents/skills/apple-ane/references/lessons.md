@@ -99,3 +99,40 @@ Consequence: a one-layer or four-layer test cannot show it. A 0.5 MLP split (151
 to 25%). Budget ANE weights for the whole model (here ~70 MB per layer for 32 layers), count every
 distinct program (each tile shape holds its own weight copy), and time the complete model.
 Overturned by: the same test on a quiet machine giving a different threshold (re-measure after reboot).
+
+## 2026-10-16 (night), after reboots: Clef 32-layer gate (M1 Pro) and Qwen-Image Phase 0 (M4 mini)
+
+Sources: `clef-stack-ane-20261016/verify/evidence/gate/` (laptop, 65 W adapter, rebooted);
+`ane-explore-m4-20261016/results/` on the mini (Mac16,10, 16 GB, macOS 27.0.1, rebooted, alone).
+
+**L15 - A 0.23 MLP split with a CPU-side handoff lost 37% on all 32 Clef layers.** `measured`
+Owner smoke split (70 MB FP16 per layer, 512-token tiles, NumPy transpose in/out): weighted complete
+request 4945 ms vs C14 3609 ms in the same session (q1 CV 14%). The 4-layer unit's process RSS grew
+1.18 GB (277 MB of compiled ANE weights); 32 layers peaked at 3.93 GB RSS vs C14's 1.05 GB, i.e.
+~60 MB per layer plus ~0.9 GB fixed. Being under the resident limit is not enough: per-layer fixed
+costs (handoff, Python calls, synchronization) times 32 decide.
+
+**L16 - The handoff transpose belongs on the GPU.** `measured` (M4)
+MLX BF16 [1,T,4096] -> FP16 [1,4096,1,T]: NumPy on the CPU 4.96 ms (T 1024) / 16.99 ms (T 2304);
+`mx.contiguous(mx.transpose(x[0]).astype(mx.float16))` + eval + NumPy view 0.78 / 1.60 ms. Back
+(ANE output -> MLX BF16 via a GPU transpose) 0.59 / 1.05 ms. A trivial predict costs 0.034 ms.
+
+**L17 - M4 ANE: ~2x the GPU on Qwen-Image GEMMs, no resident limit up to 4 GB.** `measured` (M4)
+FP16 conv on real captured inputs (Core ML time / wall): 4096->12288 6.6/5.1 TF/s (T 1024),
+7.8/5.7 (T 2304); 4096->4096 6.1-7.2/4.7-5.5; 12288->4096 (K split 4096) 5.9-7.2/5.4-6.4. MLX GPU on
+the same shapes 3.4-3.65 TF/s. Cycling 1..40 distinct 100.7 MB programs at T 1024: 20.9 ms per call
+throughout (21.8 ms at 4.0 GB). The M1 Pro's ~2.4 GB limit (L14) is not an M4 property up to 4 GB.
+GPU+ANE at once (gate shape, T 2304): 2.28x the GPU alone; the GPU kept 98.5%, the ANE 87%.
+
+**L18 - Qwen-Image's MLP input is tiny (RMS 0.029): scale the input too.** `measured` (M4)
+gate_layer on the raw input: 1.91e-3 vs the GPU's 1.75e-3 budget (over). Input x 2^8 before the
+gate/proj convs and / 2^8 after, plus the L12 activation x 2^8 before out: whole ANE share at 2.3-2.4e-3
+(the GPU MLP 1.76e-3). out alone at x256: 3.5e-4 (GPU 1.7e-3). Choose each scale as the largest
+power of two <= 2^8 that keeps every FP16 value <= 16384 on the case's own maxima; inputs at 4x the
+real scale (robustness cases) need the same headroom.
+
+**L19 - One real Qwen-Image block0 MLP split: up to 2.9x the GPU MLP (paired).** `measured` (M4)
+GPU = native MLX qmm on Q4 slices, ANE = one fused program, GPU-side handoff. Paired speedup at ANE
+fraction 0.125/0.25/0.375/0.5/0.625/0.75: T 1024 1.12/1.30/1.55/1.92/2.50/2.52; T 2304
+1.13/1.31/1.56/1.93/2.55/2.86 (223 -> 78 ms). Balance point ~0.7 at T 2304. FP16 weights: 37.7 MB per
+0.125. Build 0.5-3.7 s per program. Error flat at 2.3-2.4e-3 across fractions.
