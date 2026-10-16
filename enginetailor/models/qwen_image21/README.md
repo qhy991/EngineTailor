@@ -4,6 +4,13 @@ These are trusted preparation and acceptance tools. There is no qualified
 EngineTailor runtime in this directory yet. `engine.py` belongs to a bounded
 campaign candidate, not to the oracle.
 
+The candidate `engine.py` installs the v8 block frontier C011 on all 32
+transformer blocks (`create_model`, the collector's entry). Its evidence is
+research only: block-level admissions, and one complete 512×512 image at
+187.6 s against native 201.1-205.4 s. It holds a packed gate/proj copy per
+block (1.81 GB), which raises the 512×512 denoise peak from 4.67 GB to
+6.93 GB. `gate.py` has not qualified it.
+
 The initial target pins JoyFusionAI/Qwen-Image-2.1-MLX-4bit at
 `c78c0880dfa969d42a406e6abfadc2375bfa118d`, mflux at
 `f0bf9cf0506a2ae15115af1c72e3dc0093e41597`, one M4 and mixed affine-q4/BF16
