@@ -1,4 +1,4 @@
-"""Bounded native Humanize flame_chase for the pinned Astra/Opus pair."""
+"""Bounded native Humanize flame_chase for the pinned DeepSeek/Opus pair, both through Claude Code."""
 from __future__ import annotations
 
 from dataclasses import replace
@@ -16,15 +16,24 @@ import threading
 import time
 from typing import Any
 
-from orchestrate.campaign.hmz_runtime import bounded_agent, write_receipt
+from orchestrate.campaign.hmz_runtime import write_receipt
 
 # The Claude chaser on macOS uses the machine's own Claude account: at this Humanize pin a named
 # Claude provider swaps credential files through `hmz internal cred`, which exists only on Linux,
 # so on macOS every Claude turn ended before the CLI started. Linux keeps the named provider.
 CLAUDE_CHASER = ("claude/claude-opus-5-5:xhigh" if sys.platform == "darwin"
                  else "claude@soruxgpt-opus55-image/claude-opus-5-5:xhigh")
+# DeepSeek V4.1 Flash through Claude Code on Infini-AI's Anthropic-compatible endpoint (user 2026-10-17: the Codex
+# quota is spent). Its turns get a Claude Code config directory of their own: the `env` block of a user-level
+# ~/.claude/settings.json outranks the process environment, and the gateway it named answered a request for this
+# model with claude-opus-5-5.
+DEEPSEEK_MODEL = "deepseek-v4.1-flash"
+DEEPSEEK_CHASER = f"claude/{DEEPSEEK_MODEL}:xhigh"
+DEEPSEEK_ENDPOINT = "https://cloud.infini-ai.com/maas"
+DEEPSEEK_KEY_FILE = Path.home() / ".config/enginetailor/infini-ds.env"   # INFINI_DS_API_KEY=..., mode 0600
+DEEPSEEK_CONFIG_DIR = Path.home() / ".config/enginetailor/claude-ds"
 AGENTS = {
-    "first_chaser": "codex/gpt-6-astra:xhigh",
+    "first_chaser": DEEPSEEK_CHASER,
     "second_chaser": CLAUDE_CHASER,
 }
 # A gateway 524 arrives after its 120 s read timeout and the CLI then retries, so a healthy turn
@@ -34,9 +43,22 @@ CLEANUP_SECONDS = 8
 EMPTY_TURNS = 3
 
 
+def _deepseek_environment() -> dict[str, str]:
+    """The DeepSeek chaser's endpoint, key and Claude Code config, read at each turn so a rotated key applies."""
+    lines = DEEPSEEK_KEY_FILE.read_text().splitlines()
+    key = next((line.split("=", 1)[1].strip() for line in lines if line.startswith("INFINI_DS_API_KEY=")), "")
+    if not key:
+        raise ValueError(f"no INFINI_DS_API_KEY in {DEEPSEEK_KEY_FILE}")
+    DEEPSEEK_CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+    return {"CLAUDE_CONFIG_DIR": str(DEEPSEEK_CONFIG_DIR), "ANTHROPIC_BASE_URL": DEEPSEEK_ENDPOINT,
+            "ANTHROPIC_AUTH_TOKEN": key,
+            **{name: DEEPSEEK_MODEL for name in ("ANTHROPIC_DEFAULT_OPUS_MODEL", "ANTHROPIC_DEFAULT_SONNET_MODEL",
+                                                 "ANTHROPIC_DEFAULT_HAIKU_MODEL", "ANTHROPIC_SMALL_FAST_MODEL")}}
+
+
 def bounded_claude_agent(spec: str = AGENTS["second_chaser"]) -> Any:
     """Construct the exact Claude driver without opening accounts or sessions."""
-    if spec != AGENTS["second_chaser"]:
+    if spec not in (AGENTS["first_chaser"], AGENTS["second_chaser"]):
         raise ValueError("flame_chase requires the pinned Claude provider/model/effort")
     from hmz.coganchor import backends
     from hmz.coganchor.agents import ClaudeCodeAgent, ClaudeCodeAgentConfig, Moment, Verdict
@@ -60,6 +82,16 @@ def bounded_claude_agent(spec: str = AGENTS["second_chaser"]) -> Any:
 
         def stands_in(self):
             return None
+
+        def environment(self):
+            env = dict(super().environment())
+            if spec == DEEPSEEK_CHASER:
+                env.update(_deepseek_environment())
+            return env
+
+        def hushed(self):
+            # An ANTHROPIC_API_KEY left in the flow's environment would outrank the DeepSeek token.
+            return super().hushed() | (frozenset({"ANTHROPIC_API_KEY"}) if spec == DEEPSEEK_CHASER else frozenset())
 
         def reconfigure(self, config):
             super().reconfigure(replace(config, permission="workspace-write", service_tier="default"))
@@ -161,7 +193,7 @@ def _validate_resume(path: str, workspace: Path, task: str) -> None:
     if previous is None:
         raise ValueError("the exact previous Humanize epic is unavailable")
     expected = {
-        ("first_chaser", "codex", "gpt-6-astra", "xhigh", ""),
+        ("first_chaser", "claude", DEEPSEEK_MODEL, "xhigh", ""),
         ("second_chaser", "claude", "claude-opus-5-5", "xhigh", _provider(AGENTS["second_chaser"])),
     }
     actual = {(a.agent, a.backend, a.model, a.effort, a.provider) for a in previous.agents}
@@ -262,7 +294,7 @@ def run_flame(*, workspace: Path, task: str, deadline: float, receipt_path: Path
                 descendants = _Descendants()
                 run = Hmz(workspace).run(
                     "flame_chase", prompt,
-                    agents={"first_chaser": bounded_agent(AGENTS["first_chaser"]),
+                    agents={"first_chaser": bounded_claude_agent(AGENTS["first_chaser"]),
                             "second_chaser": bounded_claude_agent()},
                     budget={"duration": timedelta(seconds=deadline - time.time()), "graceful": False},
                     resume=resume_epic or False,

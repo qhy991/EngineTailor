@@ -76,8 +76,8 @@ class RuntimeTests(unittest.TestCase):
         self.descendants.close.return_value = []
         for change in (
             patch.dict(sys.modules, {"hmz.sdk": sdk, "hmz.runtime.epic": epic}),
-            patch.object(runtime, "bounded_agent", return_value="astra-driver"),
-            patch.object(runtime, "bounded_claude_agent", return_value="opus-driver"),
+            patch.object(runtime, "bounded_claude_agent", side_effect=lambda spec=runtime.AGENTS["second_chaser"]:
+                         "deepseek-driver" if spec == runtime.DEEPSEEK_CHASER else "opus-driver"),
             patch.object(runtime, "_Descendants", return_value=self.descendants),
         ):
             change.start()
@@ -107,7 +107,7 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(args[0], "flame_chase")
         self.assertIn("exactly one bounded action", args[1])
         self.assertIn("Only the trusted service or root may create", args[1])
-        self.assertEqual(kwargs["agents"], {"first_chaser": "astra-driver", "second_chaser": "opus-driver"})
+        self.assertEqual(kwargs["agents"], {"first_chaser": "deepseek-driver", "second_chaser": "opus-driver"})
         self.assertFalse(kwargs["resume"])
         self.assertFalse(kwargs["budget"]["graceful"])
         self.assertLessEqual(kwargs["budget"]["duration"], timedelta(seconds=600))
@@ -209,7 +209,7 @@ class RuntimeTests(unittest.TestCase):
     def test_resume_rejects_other_flow_task_workspace_or_agents(self):
         directory = self.root / "prior"
         directory.mkdir()
-        agents = [SimpleNamespace(agent="first_chaser", backend="codex", model="gpt-6-astra",
+        agents = [SimpleNamespace(agent="first_chaser", backend="claude", model="deepseek-v4.1-flash",
                                   effort="xhigh", provider=""),
                   SimpleNamespace(agent="second_chaser", backend="claude", model="claude-opus-5-5",
                                   effort="xhigh", provider=runtime._provider(runtime.CLAUDE_CHASER))]
@@ -260,13 +260,12 @@ class DescendantTests(unittest.TestCase):
 class BoundedDriversTests(unittest.TestCase):
     def test_native_flow_resolves_without_starting_agents(self):
         from hmz.sdk import Hmz
-        from hmz.coganchor.agents import ClaudeCodeSession, CodexAgent
+        from hmz.coganchor.agents import ClaudeCodeSession
         with tempfile.TemporaryDirectory() as directory, \
-                patch.object(CodexAgent, "_start", side_effect=AssertionError("must not launch")), \
                 patch.object(ClaudeCodeSession, "_start", side_effect=AssertionError("must not launch")):
             run = Hmz(Path(directory)).run(
                 "flame_chase", "CPU resolution only",
-                agents={"first_chaser": runtime.bounded_agent(runtime.AGENTS["first_chaser"]),
+                agents={"first_chaser": runtime.bounded_claude_agent(runtime.AGENTS["first_chaser"]),
                         "second_chaser": runtime.bounded_claude_agent()},
                 budget={"duration": timedelta(seconds=60), "graceful": False},
             )
@@ -316,10 +315,35 @@ class BoundedDriversTests(unittest.TestCase):
         self.assertEqual(runtime._provider(linux), "soruxgpt-opus55-image")
         self.assertEqual(runtime._provider(mac), "")
 
+    def test_deepseek_chaser_runs_on_its_own_endpoint_key_and_config(self):
+        with tempfile.TemporaryDirectory() as directory:
+            key_file, config_dir = Path(directory) / "infini-ds.env", Path(directory) / "claude-ds"
+            key_file.write_text("INFINI_DS_API_KEY=sk-test\n")
+            with patch.object(runtime, "DEEPSEEK_KEY_FILE", key_file), patch.object(runtime, "DEEPSEEK_CONFIG_DIR", config_dir):
+                driver = runtime.bounded_claude_agent(runtime.DEEPSEEK_CHASER)
+                agent = driver._kind(driver._config)
+                env = agent.environment()
+                self.assertEqual(agent.config.model, "deepseek-v4.1-flash")
+                self.assertEqual(agent.config.effort, "xhigh")
+                self.assertEqual(env["ANTHROPIC_BASE_URL"], "https://cloud.infini-ai.com/maas")
+                self.assertEqual(env["ANTHROPIC_AUTH_TOKEN"], "sk-test")
+                self.assertEqual(env["CLAUDE_CONFIG_DIR"], str(config_dir))
+                self.assertTrue(config_dir.is_dir())
+                self.assertEqual(env["ANTHROPIC_SMALL_FAST_MODEL"], "deepseek-v4.1-flash")
+                self.assertIn("ANTHROPIC_API_KEY", agent.hushed())
+                opus = runtime.bounded_claude_agent()
+                opus_env = opus._kind(opus._config).environment()
+                self.assertNotIn("ANTHROPIC_BASE_URL", opus_env)
+                self.assertNotIn("CLAUDE_CONFIG_DIR", opus_env)
+                key_file.write_text("OTHER=1\n")
+                with self.assertRaisesRegex(ValueError, "INFINI_DS_API_KEY"):
+                    agent.environment()
+
     def test_other_claude_specs_are_rejected(self):
         other = ("claude@soruxgpt-opus55-image/claude-opus-5-5:xhigh" if runtime.CLAUDE_CHASER.startswith("claude/")
                  else "claude/claude-opus-5-5:xhigh")
-        for spec in (other, runtime.CLAUDE_CHASER.replace(":xhigh", ":high")):
+        for spec in (other, runtime.CLAUDE_CHASER.replace(":xhigh", ":high"),
+                     runtime.DEEPSEEK_CHASER.replace(":xhigh", ":high"), "codex/gpt-6-astra:xhigh"):
             with self.subTest(spec=spec), self.assertRaisesRegex(ValueError, "pinned Claude"):
                 runtime.bounded_claude_agent(spec)
 
