@@ -51,5 +51,6 @@ Edit the source, then run the sync — never edit a projection directly.
 | `ncu-report-skill` *(vendored)* | Nsight Compute on B200 / sm_100: collection, metric names, diagnosis playbook |
 | `cuda-ptx-sass-optimization` *(vendored)* | PTX/SASS audit, register pressure, instruction mix, variant portfolios |
 | `h800-cuda-operator-optimization` *(vendored)* | sm_90 Hopper: WGMMA/TMA, compute-bound playbook, operator recipes |
+| `apple-ane` *(vendored from qhy991/graft)* | Running and measuring GEMMs on the Apple Neural Engine through Core ML, GPU+ANE splits, and the accumulated ANE lessons ledger |
 
 Add new skills under `skills/`, run sync, keep SKILL.md frontmatter `name` + `description`.
