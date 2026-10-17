@@ -164,3 +164,11 @@ decision watch on the complete model for every frontier.
 **L24 - Owner tooling: hold model objects weakly when patching a pipeline that frees them.** `measured` (M4)
 Patching mflux's step functions while keeping `tr = model.transformer` in a frame stopped --low-ram from freeing
 the transformer before VAE decode: 11.68 GB MLX peak and 4.1 GB swap, wrongly blamed on the frontier.
+
+**L25 - An int8 ANE MLP share qualified on text holds on image tokens; the vision tower then dominates.** `measured`
+M1 Pro, 2026-10-17 (`clef-image-test-20261017/RESULT.md`). Clef A04 (5632 of 12288 MLP columns per layer as
+per-channel int8 on the ANE) on 16 image requests (72-1072 image tokens, mRoPE position ids (3,1,T)): 0 flips,
+max probability drift 0.84% (C14, all GPU: 1.65%), 31/31 image-dependent answers equal to stock. The language model
+kept ~2x over stock; the unoptimized BF16 vision tower (27 layers, ~1.6-2 s per 1024x768 image) grew from 17% to 30%
+of the request. Put the vision encoder in the ANE/GPU budget too: on the M1 Pro it competes with the MLP share for
+the ~2.4 GB resident limit (L14).
