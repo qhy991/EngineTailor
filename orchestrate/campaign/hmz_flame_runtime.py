@@ -11,17 +11,25 @@ import os
 from pathlib import Path
 import re
 import signal
+import sys
 import threading
 import time
 from typing import Any
 
 from orchestrate.campaign.hmz_runtime import bounded_agent, write_receipt
 
+# The Claude chaser on macOS uses the machine's own Claude account: at this Humanize pin a named
+# Claude provider swaps credential files through `hmz internal cred`, which exists only on Linux,
+# so on macOS every Claude turn ended before the CLI started. Linux keeps the named provider.
+CLAUDE_CHASER = ("claude/claude-opus-5-5:xhigh" if sys.platform == "darwin"
+                 else "claude@soruxgpt-opus55-image/claude-opus-5-5:xhigh")
 AGENTS = {
     "first_chaser": "codex/gpt-6-astra:xhigh",
-    "second_chaser": "claude@soruxgpt-opus55-image/claude-opus-5-5:xhigh",
+    "second_chaser": CLAUDE_CHASER,
 }
-ACTIVITY_SECONDS = 60
+# A gateway 524 arrives after its 120 s read timeout and the CLI then retries, so a healthy turn
+# can show its first event minutes late; the per-turn wall bound still applies.
+ACTIVITY_SECONDS = 600
 CLEANUP_SECONDS = 8
 EMPTY_TURNS = 3
 
@@ -140,6 +148,12 @@ def _task(task: str, stop_file: Path, turn_timeout: float) -> str:
     )
 
 
+def _provider(spec: str) -> str:
+    """The provider of a Humanize agent spec, `backend[@provider]/model:effort` ('' without one)."""
+    backend = spec.split("/", 1)[0]
+    return backend.split("@", 1)[1] if "@" in backend else ""
+
+
 def _validate_resume(path: str, workspace: Path, task: str) -> None:
     from hmz.runtime.epic import read
     epic = Path(path)
@@ -148,7 +162,7 @@ def _validate_resume(path: str, workspace: Path, task: str) -> None:
         raise ValueError("the exact previous Humanize epic is unavailable")
     expected = {
         ("first_chaser", "codex", "gpt-6-astra", "xhigh", ""),
-        ("second_chaser", "claude", "claude-opus-5-5", "xhigh", "soruxgpt-opus55-image"),
+        ("second_chaser", "claude", "claude-opus-5-5", "xhigh", _provider(AGENTS["second_chaser"])),
     }
     actual = {(a.agent, a.backend, a.model, a.effort, a.provider) for a in previous.agents}
     if (previous.flow != "flame_chase" or Path(previous.workspace).resolve() != workspace
@@ -158,7 +172,7 @@ def _validate_resume(path: str, workspace: Path, task: str) -> None:
 
 def run_flame(*, workspace: Path, task: str, deadline: float, receipt_path: Path,
               resume_epic: str | None = None, stop_file: Path | None = None,
-              manifest_path: Path | None = None, turn_timeout: float = 1800) -> dict[str, Any]:
+              manifest_path: Path | None = None, turn_timeout: float = 7200) -> dict[str, Any]:
     """Run in a dedicated process; retain the lock until agent descendants are gone.
 
     The caller owns the absolute deadline and closure marker. A receipt records
@@ -273,7 +287,7 @@ def run_flame(*, workspace: Path, task: str, deadline: float, receipt_path: Path
                             raise failure
                         age = now - active.get("started", started)
                         if not active.get("events") and age > ACTIVITY_SECONDS:
-                            raise RuntimeError("flow activity was not observed within 60 seconds")
+                            raise RuntimeError(f"flow activity was not observed within {ACTIVITY_SECONDS} seconds")
                         if active and not active["ended"] and age >= turn_timeout:
                             raise RuntimeError("native flame_chase turn exceeded its wall-time bound")
                         receipt["status"] = "running" if any(
@@ -336,7 +350,7 @@ def main() -> int:
     parser.add_argument("--resume-epic")
     parser.add_argument("--stop-file", type=Path)
     parser.add_argument("--manifest", type=Path)
-    parser.add_argument("--turn-timeout", type=float, default=1800)
+    parser.add_argument("--turn-timeout", type=float, default=7200)
     args = parser.parse_args()
     run_flame(workspace=args.workspace, task=args.task.read_text(), deadline=args.deadline,
               receipt_path=args.receipt, resume_epic=args.resume_epic, stop_file=args.stop_file,

@@ -159,7 +159,7 @@ class RuntimeTests(unittest.TestCase):
         self.assertTrue(self.run.closed)
 
     def test_silent_launch_cannot_remain_live(self):
-        with patch.object(runtime.time, "monotonic", side_effect=[0, 61, 61, 61]), \
+        with patch.object(runtime.time, "monotonic", side_effect=[0] + [runtime.ACTIVITY_SECONDS + 1] * 3), \
                 self.assertRaisesRegex(RuntimeError, "activity was not observed"):
             self.call()
         self.assertTrue(self.run.closed)
@@ -212,7 +212,7 @@ class RuntimeTests(unittest.TestCase):
         agents = [SimpleNamespace(agent="first_chaser", backend="codex", model="gpt-6-astra",
                                   effort="xhigh", provider=""),
                   SimpleNamespace(agent="second_chaser", backend="claude", model="claude-opus-5-5",
-                                  effort="xhigh", provider="soruxgpt-opus55-image")]
+                                  effort="xhigh", provider=runtime._provider(runtime.CLAUDE_CHASER))]
         expected = dict(flow="flame_chase", workspace=str(self.root), task="prompt",
                         agents=agents, resumable=True)
         self.read_epic.return_value = SimpleNamespace(**expected)
@@ -288,7 +288,7 @@ class BoundedDriversTests(unittest.TestCase):
             self.assertEqual(agent.backend, "claude")
             self.assertEqual(agent.config.permission, "workspace-write")
             self.assertEqual(agent.config.effort, "xhigh")
-            self.assertEqual(agent.config.provider, "soruxgpt-opus55-image")
+            self.assertEqual(agent.config.provider, runtime._provider(runtime.CLAUDE_CHASER))
             self.assertEqual(ClaudeCodeSession(agent, "/tmp")._mode(), "acceptEdits")
             agent.reconfigure(replace(agent.config, permission="bypass"))
             self.assertEqual(agent.config.permission, "workspace-write")
@@ -305,8 +305,21 @@ class BoundedDriversTests(unittest.TestCase):
             session._answer({"request": {"tool_name": "Bash", "input": {"command": "outside workspace"}}})
         self.assertEqual(replies[0]["behavior"], "deny")
 
+    def test_claude_chaser_follows_the_platform(self):
+        with patch.object(runtime.sys, "platform", "darwin"):
+            mac = importlib.reload(runtime).CLAUDE_CHASER
+        with patch.object(runtime.sys, "platform", "linux"):
+            linux = importlib.reload(runtime).CLAUDE_CHASER
+        importlib.reload(runtime)
+        self.assertEqual(mac, "claude/claude-opus-5-5:xhigh")
+        self.assertEqual(linux, "claude@soruxgpt-opus55-image/claude-opus-5-5:xhigh")
+        self.assertEqual(runtime._provider(linux), "soruxgpt-opus55-image")
+        self.assertEqual(runtime._provider(mac), "")
+
     def test_other_claude_specs_are_rejected(self):
-        for spec in ("claude/claude-opus-5-5:xhigh", "claude@soruxgpt-opus55-image/claude-opus-5-5:high"):
+        other = ("claude@soruxgpt-opus55-image/claude-opus-5-5:xhigh" if runtime.CLAUDE_CHASER.startswith("claude/")
+                 else "claude/claude-opus-5-5:xhigh")
+        for spec in (other, runtime.CLAUDE_CHASER.replace(":xhigh", ":high")):
             with self.subTest(spec=spec), self.assertRaisesRegex(ValueError, "pinned Claude"):
                 runtime.bounded_claude_agent(spec)
 
