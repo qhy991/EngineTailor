@@ -9,7 +9,9 @@ Usage: bash scripts/optimize.sh --config targets/<target>/experiment.json [optio
   --status           Report the saved campaign; no environment provisioning
   --snapshot PATH    Local pinned inference weights (standard HF cache otherwise)
   --name NAME        Independent experiment / ablation
-  --model MODEL      Codex agent model, not the inference model
+  --agent BACKEND    Manager backend: codex or claude
+  --agent-profile PATH  Private schema-1 agent role profile
+  --model MODEL      Manager agent model, not the inference model
   --effort EFFORT    Agent reasoning effort (default xhigh)
   --max-hours N --max-tasks N --codex-bin PATH
   --worker-timeout-hours N  Hard Supervisor worker wall limit

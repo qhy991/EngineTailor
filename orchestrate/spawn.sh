@@ -35,6 +35,10 @@ set -euo pipefail
 # A campaign environment is a closed dependency input. Never let ~/.local
 # packages silently override the selected conda/venv ABI.
 export PYTHONNOUSERSITE=1
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PROFILE_SETTINGS="$(python3 "$REPO/orchestrate/campaign/agent_profile.py" env --role worker)"
+eval "$PROFILE_SETTINGS"
+printf -v AGENT_PREFIX '%q ' "${ENGINETAILOR_PYTHON:-python3}" "$REPO/orchestrate/campaign/agent_profile.py" exec --role worker --
 
 SLUG="${1:?usage: spawn.sh <slug> [task-file]}"
 [[ "$SLUG" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ && "$SLUG" != *..* ]] || {
@@ -79,7 +83,7 @@ if [[ "$WORKER" == "codex" ]]; then
   SERVICE_TIER="${ENGINETAILOR_SERVICE_TIER:-${ENGINETAILOR_WORKER_SERVICE_TIER:-}}"
 else
   MODEL="${ENGINETAILOR_MODEL:-claude-opus-4-8[1m]}"
-  EFFORT="${ENGINETAILOR_REASONING_EFFORT:-${ENGINETAILOR_EFFORT:-xhigh}}"
+  EFFORT="${ENGINETAILOR_REASONING_EFFORT-${ENGINETAILOR_EFFORT:-xhigh}}"
   SERVICE_TIER=""
 fi
 CODEX_FAST="${ENGINETAILOR_CODEX_FAST:-0}"
@@ -102,7 +106,6 @@ case "$REQUIRE_CODEX_GOAL" in
   *) echo "ENGINETAILOR_REQUIRE_CODEX_GOAL must be 0/1, false/true, no/yes, or off/on (got: $REQUIRE_CODEX_GOAL)" >&2; exit 1 ;;
 esac
 
-REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WT="$(cd "$REPO/.." && pwd)/enginetailor-$SLUG"
 SESSION="enginetailor-$SLUG"
 
@@ -286,6 +289,8 @@ tmux kill-session -t "$SESSION" 2>/dev/null || true
 # A resident tmux server can carry an older shell environment. Pass target
 # controls as separate arguments so paths and values never become shell code.
 SESSION_ENV=(
+  -e "ENGINETAILOR_AGENT_PROFILE=${ENGINETAILOR_AGENT_PROFILE:-}"
+  -e "CLAUDE_CONFIG_DIR=${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
   -e "ENGINETAILOR_CODEX_BIN=$CODEX_BIN"
   -e "CODEX_HOME=${CODEX_HOME:-$HOME/.codex}"
   -e "SDKROOT=${SDKROOT:-}"
@@ -340,7 +345,7 @@ if [[ "$WORKER" == "codex" ]]; then
   # --yolo alone (do NOT also pass --dangerously-bypass-approvals-and-sandbox)
   CODEX_COMMAND_ARGS=("$CODEX_BIN" --yolo -m "$MODEL" -c "model_reasoning_effort=\"$EFFORT\"")
   printf -v CODEX_COMMAND '%q ' "${CODEX_COMMAND_ARGS[@]}"
-  tmux send-keys -t "$SESSION" "${CODEX_COMMAND}${CODEX_FAST_CONFIG}" Enter
+  tmux send-keys -t "$SESSION" "${AGENT_PREFIX}${CODEX_COMMAND}${CODEX_FAST_CONFIG}" Enter
 
   ready=false
   for _ in $(seq 1 90); do
@@ -348,7 +353,6 @@ if [[ "$WORKER" == "codex" ]]; then
     pane="$(tmux capture-pane -t "$SESSION" -p)"
     if printf '%s' "$pane" | grep -qiE 'cannot be used multiple times|error: the argument'; then
       echo "Codex CLI error:" >&2
-      printf '%s\n' "$pane" | tail -25 >&2
       exit 1
     fi
     if printf '%s' "$pane" | grep -qi 'Hooks need review' &&
@@ -388,7 +392,6 @@ if [[ "$WORKER" == "codex" ]]; then
       pane="$(tmux capture-pane -t "$SESSION" -p)"
       if ! printf '%s' "$pane" | grep -Fqi "$MODEL $EFFORT"; then
         echo "worker Codex TUI did not retain requested model/effort: $MODEL $EFFORT" >&2
-        printf '%s\n' "$pane" | tail -25 >&2
         exit 1
       fi
       ;;
@@ -454,7 +457,7 @@ else
     ''|none|off|-) CLAUDE_CMD="claude --model '$MODEL' --dangerously-skip-permissions" ;;
     *) CLAUDE_CMD="claude --model '$MODEL' --effort '$EFFORT' --dangerously-skip-permissions" ;;
   esac
-  tmux send-keys -t "$SESSION" "$CLAUDE_CMD" Enter
+  tmux send-keys -t "$SESSION" "${AGENT_PREFIX}${CLAUDE_CMD}" Enter
   ready=false
   for _ in $(seq 1 120); do
     sleep 2

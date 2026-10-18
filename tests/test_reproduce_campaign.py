@@ -224,6 +224,43 @@ class ReproductionBoundaryTests(unittest.TestCase):
                 with self.assertRaisesRegex(repro.ReproductionError, "loop exited"):
                     repro._wait_for_manager(target, created_after_ms=100)
 
+    def test_claude_profile_launch_does_not_locate_codex_or_record_credentials(self):
+        with tempfile.TemporaryDirectory() as temporary, mock.patch.object(repro, "REPO", Path(temporary).resolve()):
+            root = Path(temporary).resolve()
+            target = repro.load_target(_target_file(root))
+            private = root / "agent.env"
+            private.write_text("ANTHROPIC_AUTH_TOKEN=sk-test\n")
+            private.chmod(0o600)
+            profile = root / "agents.json"
+            profile.write_text(json.dumps({"schema_version": 1, "agents": {
+                "planner": {"backend": "claude", "model": "model-a[1m]", "effort": "xhigh", "env_file": str(private)},
+                "builder": {"backend": "codex", "model": "model-b", "effort": "high"}},
+                "roles": {"manager": "planner", "worker": "builder", "first_chaser": "planner", "second_chaser": "builder"}}))
+            def command(args, **kwargs):
+                return subprocess.CompletedProcess(args, 0, "b" * 40, "")
+            with mock.patch.dict("os.environ", {"ENGINETAILOR_AGENT_PROFILE": str(profile)}), \
+                 mock.patch.object(repro, "preflight", return_value=Path("/pinned/bin/python")), \
+                 mock.patch.object(repro, "_codex_binary", side_effect=AssertionError("Claude manager must not locate Codex")), \
+                 mock.patch.object(repro.shutil, "which", return_value="/bin/claude"), \
+                 mock.patch.object(repro, "resolve_model", return_value=root), \
+                 mock.patch.object(repro, "_run", side_effect=command) as run, \
+                 mock.patch.object(repro, "_write_receipt"), \
+                 mock.patch.object(repro, "_load_state", return_value={"substrate_commit": "b" * 40}), \
+                 mock.patch.object(repro, "_session_exists", return_value=False), \
+                 mock.patch.object(repro, "_wait_for_manager") as wait, \
+                 mock.patch.object(repro, "_report"):
+                self.assertEqual(repro.run_campaign(target, offline=True, detach=True, interval=1), 0)
+            directory = root / "campaigns" / target.name
+            launch = json.loads((directory / "launch.json").read_text())
+            self.assertEqual(launch["agent"], "claude")
+            self.assertEqual(launch["agents"]["worker"]["backend"], "codex")
+            for filename in ("launch.json", "agent-runtime.jsonl"):
+                self.assertNotIn("sk-test", (directory / filename).read_text())
+                self.assertNotIn("agent.env", (directory / filename).read_text())
+            self.assertEqual(wait.call_args.kwargs["agent"], "claude")
+            environment = run.call_args.kwargs["env"]
+            self.assertEqual(environment["ENGINETAILOR_CAMPAIGN_WORKER_MODEL"], "model-b")
+
 
 if __name__ == "__main__":
     unittest.main()

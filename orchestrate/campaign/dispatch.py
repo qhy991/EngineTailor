@@ -30,6 +30,7 @@ from orchestrate.task_contract import (
 from . import broker, commit_pin, ecosystem, events, gpu, iteration, lifecycle, task_budget
 from . import state as _state
 from .collect import parse_front_matter
+from .agent_profile import load_profile
 
 REPO = _state.REPO
 SPAWN = REPO / "orchestrate" / "spawn.sh"
@@ -176,7 +177,7 @@ def _capture_task_material(
 
 
 def resolve_worker_model_effort(
-    worker: str,
+    worker: str | None,
     *,
     model: str | None = None,
     effort: str | None = None,
@@ -184,11 +185,19 @@ def resolve_worker_model_effort(
 ) -> tuple[str, str, str]:
     """Resolve ``(worker, model, effort)`` for spawn.sh.
 
-    Priority (model/effort):
+    A profile fixes the role; conflicting explicit overrides are rejected.
+    Without a profile, priority (model/effort) is:
       explicit arg > ENGINETAILOR_CAMPAIGN_WORKER_{MODEL,EFFORT} > ENGINETAILOR_MODEL /
       ENGINETAILOR_REASONING_EFFORT|ENGINETAILOR_EFFORT > worker-family default.
     """
     env = environ if environ is not None else os.environ
+    profile = load_profile(environ=env)
+    if profile:
+        agent = profile.agent("worker")
+        if any(value is not None and value != expected for value, expected in (
+                (worker, agent.backend), (model, agent.model), (effort, agent.effort))):
+            raise ValueError("worker overrides differ from the selected profile role")
+        return agent.backend, agent.model, agent.effort
     w = (worker or env.get("ENGINETAILOR_CAMPAIGN_WORKER") or env.get("ENGINETAILOR_WORKER") or _DEFAULT_WORKER).strip()
     if w not in ("codex", "claude"):
         raise ValueError(f"worker must be 'codex' or 'claude' (got: {w})")
@@ -748,7 +757,7 @@ def dispatch(
     slug: str,
     task_src: str | Path | None = None,
     gpu_prefer: int | None = None,
-    worker: str = _DEFAULT_WORKER,
+    worker: str | None = None,
     model: str | None = None,
     effort: str | None = None,
     dry_run: bool = False,
@@ -765,7 +774,7 @@ def _dispatch_locked(
     slug: str,
     task_src: str | Path | None,
     gpu_prefer: int | None,
-    worker: str,
+    worker: str | None,
     model: str | None,
     effort: str | None,
     dry_run: bool,
@@ -899,7 +908,7 @@ def dispatch_many(
     name: str,
     requests: list[dict[str, Any]],
     *,
-    worker: str = _DEFAULT_WORKER,
+    worker: str | None = None,
     model: str | None = None,
     effort: str | None = None,
     dry_run: bool = False,
@@ -957,7 +966,7 @@ def _prepare_dispatches(
     name: str,
     requests: list[dict[str, Any]],
     *,
-    worker: str,
+    worker: str | None,
     model: str | None,
     effort: str | None,
     dry_run: bool,

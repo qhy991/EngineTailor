@@ -11,7 +11,7 @@
 #
 # Manager backends (env):
 #   ENGINETAILOR_MANAGER=codex    (default) — interactive Codex TUI; /goal + directive
-#   ENGINETAILOR_MANAGER=claude             — interactive Claude TUI; /goal + directive
+#   ENGINETAILOR_MANAGER=claude             — interactive Claude TUI; session-bound transcript
 #
 # Manager model knobs:
 #   ENGINETAILOR_MANAGER_MODEL=...          codex default: gpt-5.6-sol
@@ -60,6 +60,9 @@ SESSION="enginetailor-mgr-$SESSION_NAME"
 CDIR="$REPO/campaigns/$NAME"
 STATE="$CDIR/campaign_state.json"
 MANAGER_TMPL="$REPO/orchestrate/campaign/templates/MANAGER.md"
+PROFILE_SETTINGS="$(python3 "$REPO/orchestrate/campaign/agent_profile.py" env --role manager)"
+eval "$PROFILE_SETTINGS"
+printf -v AGENT_PREFIX '%q ' "${ENGINETAILOR_PYTHON:-python3}" "$REPO/orchestrate/campaign/agent_profile.py" exec --role manager --
 
 MANAGER="${ENGINETAILOR_MANAGER:-codex}"
 CODEX_BIN="${ENGINETAILOR_CODEX_BIN:-codex}"
@@ -67,11 +70,8 @@ case "$MANAGER" in
   codex|claude) ;;
   *) echo "ENGINETAILOR_MANAGER must be 'codex' or 'claude' (got: $MANAGER)" >&2; exit 1 ;;
 esac
-# A campaign invariant is that the manager runs under a TRACKED GOAL that
-# survives its own turn -- not that it runs on a particular vendor. Codex
-# provides that with /goal + a durable goal store; Claude Code provides it
-# with /goal + a session-scoped Stop hook. ENGINETAILOR_REQUIRE_CODEX_GOAL is kept as
-# a back-compat alias for the era when only Codex had it.
+# Codex retains its tracked Goal requirement. Claude manager health uses an
+# exact session transcript. Keep the existing tracked-goal setting for workers.
 REQUIRE_TRACKED_GOAL="${ENGINETAILOR_REQUIRE_TRACKED_GOAL:-${ENGINETAILOR_REQUIRE_CODEX_GOAL:-0}}"
 REQUIRE_CODEX_GOAL="$REQUIRE_TRACKED_GOAL"
 case "$REQUIRE_CODEX_GOAL" in
@@ -209,6 +209,9 @@ for key in CODEX_HOME ENGINETAILOR_PYTHON ENGINETAILOR_REQUIRE_VENDOR_CLOSURE EN
     SESSION_ENV+=(-e "$key=${!key}")
   fi
 done
+SESSION_ENV+=(-e "ENGINETAILOR_AGENT_PROFILE=${ENGINETAILOR_AGENT_PROFILE:-}"
+             -e "CODEX_HOME=${CODEX_HOME:-$HOME/.codex}"
+             -e "CLAUDE_CONFIG_DIR=${CLAUDE_CONFIG_DIR:-$HOME/.claude}")
 
 # Full manager brief lives on disk. Codex TUI collapses long tmux paste into
 # "[Pasted Content 1024 chars]" chips; Enter during buffering truncates the
@@ -274,14 +277,13 @@ if [ "$MANAGER" = codex ]; then
   # --yolo alone (do NOT also pass --dangerously-bypass-approvals-and-sandbox)
   CODEX_COMMAND_ARGS=("$CODEX_BIN" --yolo -m "$MANAGER_MODEL" -c "model_reasoning_effort=\"$MANAGER_EFFORT\"")
   printf -v CODEX_COMMAND '%q ' "${CODEX_COMMAND_ARGS[@]}"
-  tmux send-keys -t "$SESSION" "${CODEX_COMMAND}${CODEX_FAST_CONFIG}" Enter
+  tmux send-keys -t "$SESSION" "${AGENT_PREFIX}${CODEX_COMMAND}${CODEX_FAST_CONFIG}" Enter
   ready=false
   for _ in $(seq 1 90); do
     sleep 2
     pane="$(tmux capture-pane -t "$SESSION" -p)"
     if printf '%s' "$pane" | grep -qiE 'cannot be used multiple times|error: the argument'; then
       echo "Codex CLI error:" >&2
-      printf '%s\n' "$pane" | tail -25 >&2
       exit 1
     fi
     if printf '%s' "$pane" | grep -qi 'Hooks need review' &&
@@ -346,19 +348,19 @@ if [ "$MANAGER" = codex ]; then
       pane="$(tmux capture-pane -t "$SESSION" -p)"
       if ! printf '%s' "$pane" | grep -Fqi "$MANAGER_MODEL $MANAGER_EFFORT"; then
         echo "manager Codex TUI did not retain requested model/effort: $MANAGER_MODEL $MANAGER_EFFORT" >&2
-        printf '%s\n' "$pane" | tail -25 >&2
         exit 1
       fi
       ;;
   esac
 else
-  # Match local working launch: model + skip-permissions. Effort is optional
-  # (ENGINETAILOR_MANAGER_EFFORT empty → omit --effort). Claude Code has no /goal.
-  CLAUDE_CMD="claude --model '$MANAGER_MODEL' --dangerously-skip-permissions"
+  # Effort is optional. Bind the session UUID before sending any directive.
+  CLAUDE_SESSION_ID="$(python3 -c 'import uuid; print(uuid.uuid4())')"
+  CLAUDE_STARTED_AT_MS="$(python3 -c 'import time; print(time.time_ns() // 1_000_000)')"
+  CLAUDE_CMD="claude --session-id '$CLAUDE_SESSION_ID' --model '$MANAGER_MODEL' --dangerously-skip-permissions"
   if [ -n "${MANAGER_EFFORT}" ]; then
-    CLAUDE_CMD="claude --model '$MANAGER_MODEL' --effort '$MANAGER_EFFORT' --dangerously-skip-permissions"
+    CLAUDE_CMD="claude --session-id '$CLAUDE_SESSION_ID' --model '$MANAGER_MODEL' --effort '$MANAGER_EFFORT' --dangerously-skip-permissions"
   fi
-  tmux send-keys -t "$SESSION" "$CLAUDE_CMD" Enter
+  tmux send-keys -t "$SESSION" "${AGENT_PREFIX}${CLAUDE_CMD}" Enter
   ready=false
   for _ in $(seq 1 60); do
     sleep 2
@@ -369,7 +371,7 @@ else
     if printf '%s' "$pane" | grep -q "Yes, I accept"; then
       tmux send-keys -t "$SESSION" '2'; sleep 0.3; tmux send-keys -t "$SESSION" Enter; continue
     fi
-    if printf '%s' "$pane" | grep -qiE "bypass permissions on|claude-opus|/login"; then
+    if printf '%s' "$pane" | grep -qiE "bypass permissions on|API Usage Billing|Claude (Code|Pro)|/login"; then
       # /login prompt still counts as TUI up — human may finish auth in-pane.
       ready=true; break
     fi
@@ -430,39 +432,24 @@ if [ "$MANAGER" = codex ]; then
     fi
   fi
 else
-  # Claude Code has /goal too: it arms a session-scoped Stop hook that blocks
-  # the agent from stopping until the condition holds, which is the same
-  # invariant Codex's durable goal store gives us. Deliver it the same way.
-  tmux send-keys -t "$SESSION" -l "/goal ${GOAL_TEXT}"
-  sleep 3
-  tmux send-keys -t "$SESSION" Enter
-  sleep 3
-  tmux send-keys -t "$SESSION" Enter
-  sleep 2
-  tmux send-keys -t "$SESSION" -l "$DIRECTIVE"
+  # Completion instructions are on disk; durable health binds this exact
+  # session's transcript rather than interpreting a transient TUI banner.
+  tmux send-keys -t "$SESSION" -l "${GOAL_TEXT} ${DIRECTIVE}"
   sleep 0.5
   tmux send-keys -t "$SESSION" Enter
   sleep 1
   tmux send-keys -t "$SESSION" Enter
-  if [ "$REQUIRE_TRACKED_GOAL" = "1" ]; then
-    goal_ready=false
-    for _ in $(seq 1 60); do
-      sleep 1
-      pane="$(tmux capture-pane -t "$SESSION" -p)"
-      # Claude renders acceptance as "Goal set: <text>" and keeps a
-      # persistent "/goal active" indicator in the status line; the former
-      # scrolls away once work starts, so accept either.
-      if printf '%s' "$pane" | grep -qiE 'Goal (set|achieved|cleared)|/goal active'; then
-        goal_ready=true
-        break
-      fi
-    done
-    if ! $goal_ready; then
-      echo "Claude /goal was not observed; refusing to run an untracked manager: $SESSION" >&2
-      tmux kill-session -t "$SESSION" 2>/dev/null || true
-      exit 1
+  bound=false
+  for _ in $(seq 1 90); do
+    if (cd "$REPO" && python3 -m orchestrate.campaign.manager_health bind-launch \
+        --name "$NAME" --backend claude --session-id "$CLAUDE_SESSION_ID" \
+        --created-after-ms "$CLAUDE_STARTED_AT_MS" --model "$MANAGER_MODEL" --effort "$MANAGER_EFFORT" 2>/dev/null); then
+      bound=true
+      break
     fi
-  fi
+    sleep 2
+  done
+  $bound || { echo "Claude manager transcript binding failed; owner review required: $SESSION" >&2; exit 1; }
 fi
 
 if [ "$MANAGER" = codex ]; then
@@ -470,7 +457,7 @@ if [ "$MANAGER" = codex ]; then
   # TUI banner proves launch, but cannot distinguish an active Goal from a
   # blocked manager hours later.
   if ! (cd "$REPO" && python3 -m orchestrate.campaign.manager_health bind-launch \
-      --name "$NAME" --created-after-ms "$GOAL_SENT_AT_MS"); then
+      --name "$NAME" --created-after-ms "$GOAL_SENT_AT_MS" --model "$MANAGER_MODEL" --effort "$MANAGER_EFFORT"); then
     echo "manager Goal launch binding failed; owner review required: $SESSION" >&2
     exit 1
   fi
@@ -482,7 +469,7 @@ echo "  campaign: $NAME  ($STATE)"
 echo "  manager : $MANAGER / $MANAGER_MODEL (effort=$MANAGER_EFFORT)"
 echo "  workers : $CAMPAIGN_WORKER / $WORKER_MODEL / $WORKER_EFFORT"
 echo "  fast    : $CODEX_FAST"
-[ "$REQUIRE_TRACKED_GOAL" = "1" ] && echo "  goal    : verified /goal mode ($MANAGER)"
+echo "  health  : durable launch binding ($MANAGER)"
 echo "  python  : $ENV_LABEL"
 echo "  tmp     : $TASK_TMPDIR"
 echo "  pip     : $TASK_PIP_CACHE"

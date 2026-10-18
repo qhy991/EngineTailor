@@ -61,6 +61,23 @@ def test_shell_injection_and_unbounded_budget_are_rejected_before_launch():
         run.assert_not_called()
 
 
+def test_claude_model_identifier_and_backend_reach_campaign():
+    with mock.patch.object(repro, "run_campaign", return_value=0) as run:
+        assert repro.main(["run", str(CONFIG), "--agent", "claude", "--model", "model-a[1m]"]) == 0
+    assert run.call_args.kwargs["agent"] == "claude"
+    assert run.call_args.kwargs["model"] == "model-a[1m]"
+
+
+def test_profile_argument_is_scoped_to_launch_instead_of_global_environment(tmp_path, monkeypatch):
+    import os
+    monkeypatch.delenv("ENGINETAILOR_AGENT_PROFILE", raising=False)
+    profile = tmp_path / "agents.json"
+    with mock.patch.object(repro, "run_campaign", return_value=0) as run:
+        assert repro.main(["run", str(CONFIG), "--agent-profile", str(profile)]) == 0
+    assert run.call_args.kwargs["agent_profile"] == profile.resolve()
+    assert "ENGINETAILOR_AGENT_PROFILE" not in os.environ
+
+
 def test_review_environment_is_pinned_for_supervisor_not_stale_ambient():
     from orchestrate.campaign import supervisor
     keys = {"ENGINETAILOR_SEMANTIC_REVIEW_REQUIRED", "ENGINETAILOR_SEMANTIC_BASELINE",

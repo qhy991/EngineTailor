@@ -116,6 +116,7 @@ orchestrate/archive_intake.py
 orchestrate/archive_projection.py
 orchestrate/campaign/README.md
 orchestrate/campaign/__init__.py
+orchestrate/campaign/agent_profile.py
 orchestrate/campaign/broker.py
 orchestrate/campaign/cleanup.py
 orchestrate/campaign/cli.py
@@ -324,10 +325,12 @@ tasks/TEMPLATE.md
 tasks/TEMPLATE.quantization.md
 tests/fixtures/checkpoint_pre_refactor.py
 tests/test_acceptance_runner.py
+tests/test_agent_profile.py
 tests/test_archive_intake.py
 tests/test_archive_projection.py
 tests/test_archive_receipt_retry.py
 tests/test_campaign_broker_mode.py
+tests/test_campaign_claude_health.py
 tests/test_campaign_continuation.py
 tests/test_campaign_control_plane.py
 tests/test_campaign_deadline.py

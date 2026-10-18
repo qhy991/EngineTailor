@@ -235,7 +235,7 @@ def cmd_init(args) -> int:
     else:
         print("  ecosystem : optional legacy mode")
     print(f"next: orchestrate/campaign/loop_start.sh {name}")
-    print("      # starts the supervisor and a Codex /goal manager together")
+    print("      # starts the supervisor and the selected manager with durable health checks")
     return 0
 
 
@@ -1233,18 +1233,18 @@ def build_parser() -> argparse.ArgumentParser:
     pd.add_argument("--gpu", type=int, default=None, help="preferred GPU index")
     pd.add_argument(
         "--worker",
-        default=os.environ.get("ENGINETAILOR_CAMPAIGN_WORKER", "codex"),
+        default=None,
         choices=["claude", "codex"],
         help="worker backend (default: $ENGINETAILOR_CAMPAIGN_WORKER or codex)",
     )
     pd.add_argument(
         "--model",
-        default=os.environ.get("ENGINETAILOR_CAMPAIGN_WORKER_MODEL") or None,
+        default=None,
         help="worker model (default: $ENGINETAILOR_CAMPAIGN_WORKER_MODEL, else family default)",
     )
     pd.add_argument(
         "--effort",
-        default=os.environ.get("ENGINETAILOR_CAMPAIGN_WORKER_EFFORT") or None,
+        default=None,
         help="reasoning effort (default: $ENGINETAILOR_CAMPAIGN_WORKER_EFFORT; codex=ultra, claude=xhigh)",
     )
     pd.add_argument("--dry-run", action="store_true")
@@ -1266,18 +1266,18 @@ def build_parser() -> argparse.ArgumentParser:
     )
     pdm.add_argument(
         "--worker",
-        default=os.environ.get("ENGINETAILOR_CAMPAIGN_WORKER", "codex"),
+        default=None,
         choices=["claude", "codex"],
         help="worker backend shared by this batch",
     )
     pdm.add_argument(
         "--model",
-        default=os.environ.get("ENGINETAILOR_CAMPAIGN_WORKER_MODEL") or None,
+        default=None,
         help="worker model shared by this batch",
     )
     pdm.add_argument(
         "--effort",
-        default=os.environ.get("ENGINETAILOR_CAMPAIGN_WORKER_EFFORT") or None,
+        default=None,
         help="reasoning effort shared by this batch",
     )
     pdm.add_argument("--dry-run", action="store_true")
