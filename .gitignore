@@ -32,6 +32,14 @@ __pycache__/
 !/docs/research/*/**/
 !/docs/research/*/*.md
 /docs/storage-cleanup/
+# Under experiments/ the authored trial code and conclusions are tracked; service
+# records copied from a judge or worker stay on the host that produced them.
+/experiments/**/ledger.jsonl
+/experiments/**/clock.json
+/experiments/**/submissions/
+/experiments/**/launch-evidence/
+/experiments/**/.agents/
+/experiments/**/*.log
 
 # Pinned inputs: frozen records that tracked code, tests or target manifests
 # read by path (oracles, semantic references, reviewed templates). Add one only
