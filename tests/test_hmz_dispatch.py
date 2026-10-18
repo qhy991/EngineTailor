@@ -1,0 +1,118 @@
+"""Governed Humanize dispatch uses the existing lease and spawn path."""
+import datetime as dt
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+import pytest
+
+from orchestrate.campaign import dispatch, state
+
+
+@pytest.mark.parametrize('executor,minutes', [('hmz_ralph_loop', None), ('hmz_flame_chase', 10)])
+def test_dispatch_plan_pins_executor_deadline_and_existing_lease(tmp_path, monkeypatch, executor, minutes):
+    task = tmp_path / 'TASK.md'
+    task.write_text('fixed task\n')
+    campaign = state.CampaignState('sample')
+    campaign.set_direction('sample-direction', status='todo', reason='test dispatch')
+    now = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
+    cutoff = now + dt.timedelta(minutes=20)
+    monkeypatch.setattr(campaign, 'wall_window', lambda: (now, now + dt.timedelta(hours=2)))
+    monkeypatch.setattr(campaign, 'source_search_cutoff', lambda: cutoff.strftime('%Y-%m-%dT%H:%M:%SZ'))
+    front = {'direction_id': 'sample-direction', 'floor_item': '0.2',
+             '_worker_executor': executor, '_change_class': 'candidate'}
+    if minutes:
+        front['_worker_wall_minutes'] = minutes
+    monkeypatch.setattr(dispatch, 'REPO', tmp_path)
+    monkeypatch.setattr(dispatch.lifecycle, 'dispatch_ref', lambda *args, **kwargs: 'campaign/sample')
+    monkeypatch.setattr(dispatch, 'compose_task', lambda *args: task)
+    monkeypatch.setattr(dispatch, 'validate_task_contract', lambda *args, **kwargs: front)
+    monkeypatch.setattr(dispatch, '_require_vendor_closure', lambda *args: None)
+    monkeypatch.setattr(dispatch.gpu, 'broker_managed', lambda: False)
+    leased = []
+    monkeypatch.setattr(dispatch.gpu, 'lease', lambda *args, **kwargs: leased.append(3) or 3)
+    monkeypatch.setenv('ENGINETAILOR_PYTHON', sys.executable)
+    monkeypatch.setenv('ENGINETAILOR_ACCELERATOR_LOCK', str(tmp_path / 'device.lock'))
+    plan = dispatch._prepare_dispatch_plan('sample', campaign, 'worker', task_src=task,
+        gpu_prefer=None, worker='claude', model='model-a', effort='xhigh', dispatch_base='a' * 40)
+    assert plan['cmd'] == ['bash', str(dispatch.SPAWN), 'worker', str(task), executor]
+    assert leased == [3] and plan['gpus'] == [3]
+    deadline = dispatch.task_budget.parse_utc(plan['env']['ENGINETAILOR_TASK_DEADLINE_UTC'])
+    assert deadline <= cutoff
+    if minutes:
+        assert plan['task_record']['worker_budget']['deadline_utc'] == plan['env']['ENGINETAILOR_TASK_DEADLINE_UTC']
+    else:
+        assert deadline == cutoff
+    assert plan['task_record']['worker_executor'] == executor
+    assert plan['verify_env']['CUDA_VISIBLE_DEVICES'] == '3'
+    assert plan['env']['ENGINETAILOR_GPU_LOCKS'] == dispatch.gpu.LOCK_TMPL.format(i=3)
+
+
+@pytest.mark.parametrize('executor', ['hmz_ralph_loop', 'hmz_flame_chase'])
+def test_spawn_launches_bounded_host_inside_existing_locked_session(tmp_path, executor):
+    source = Path(__file__).resolve().parents[1]
+    repo = tmp_path / 'controller'
+    (repo / 'orchestrate/campaign').mkdir(parents=True)
+    for name in ('orchestrate/spawn.sh', 'orchestrate/campaign/agent_profile.py'):
+        shutil.copyfile(source / name, repo / name)
+    for name in ('AGENTS.md', 'candidate.py', 'tests/check.py'):
+        path = repo / name
+        path.parent.mkdir(exist_ok=True)
+        path.write_text('fixture\n')
+    def git(*args):
+        return subprocess.check_output(['git', '-C', str(repo), *args], text=True).strip()
+    git('init', '-q', '-b', 'main')
+    git('config', 'user.email', 'unit@example.invalid')
+    git('config', 'user.name', 'Unit test')
+    git('add', '.')
+    git('commit', '-qm', 'fixture')
+    task = tmp_path / 'TASK.md'
+    task.write_text('task fixture\n')
+    binary = tmp_path / 'bin'
+    binary.mkdir()
+    python = binary / 'python3'
+    python.write_text(f'#!{sys.executable}\n' + '''import json,os,sys
+if sys.argv[1:3] == ['-m', 'orchestrate.task_contract']:
+    path = sys.argv[sys.argv.index('--json-out') + 1]
+    with open(path, 'w') as out:
+        json.dump({'policy': {'worker_executor': os.environ['TEST_EXECUTOR']}}, out)
+else:
+    os.execv(sys.executable, [sys.executable, *sys.argv[1:]])
+''')
+    tmux = binary / 'tmux'
+    tmux.write_text(f'#!{sys.executable}\n' + '''import json,os,sys
+from pathlib import Path
+if sys.argv[1] == 'new-session':
+    Path(os.environ['TEST_TMUX_ARGS']).write_text(json.dumps(sys.argv[1:]))
+    workspace = Path(sys.argv[sys.argv.index('-c') + 1])
+    receipt = workspace / 'runs/sample/humanize/worker-host.json'
+    receipt.parent.mkdir(parents=True)
+    receipt.write_text('{}')
+''')
+    for path in (python, tmux):
+        path.chmod(0o755)
+    args_file = tmp_path / 'tmux-args.json'
+    env = {key: value for key, value in os.environ.items() if not key.startswith('ENGINETAILOR_')}
+    env.update(PATH=str(binary) + os.pathsep + os.environ['PATH'], TEST_EXECUTOR=executor,
+        TEST_TMUX_ARGS=str(args_file), ENGINETAILOR_REQUIRE_VENDOR_CLOSURE='0',
+        ENGINETAILOR_SHELL_SETUP='true', ENGINETAILOR_TASK_DEADLINE_UTC='2026-10-18T12:00:00Z',
+        ENGINETAILOR_GPU_LOCKS=str(tmp_path / 'device.lock'), ENGINETAILOR_PYTHON=sys.executable,
+        ENGINETAILOR_HMZ_PYTHON='/prepared/sdk python', ENGINETAILOR_WORKER='claude')
+    result = subprocess.run(['bash', str(repo / 'orchestrate/spawn.sh'), 'sample', str(task), executor],
+                            env=env, text=True, capture_output=True)
+    assert result.returncode == 0, result.stderr
+    args = json.loads(args_file.read_text())
+    assert args[args.index('-s') + 1] == 'enginetailor-sample'
+    assert str(repo / 'orchestrate/lock_run.py') in args
+    assert args[args.index('--lock') + 1] == str(tmp_path / 'device.lock')
+    command = args[-1]
+    assert 'hmz_worker.py' in command and '--deadline 2026-10-18T12:00:00Z' in command
+    assert '/prepared/sdk\\ python' in command
+    assert '--agent claude/claude-opus-4-8\\[1m\\]:xhigh' in command
+    workspace = tmp_path / 'enginetailor-sample'
+    assert (workspace / '.task-base').read_text().strip() == git('rev-parse', 'HEAD')
+    assert json.loads((workspace / '.task-contract.json').read_text())['policy']['worker_executor'] == executor
+    assert (workspace / '.worker-prompt.txt').is_file()

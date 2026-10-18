@@ -580,6 +580,12 @@ def compile_task_contract(
         except ValueError as exc:
             raise TaskContractError("invalid worker_wall_minutes integer") from exc
 
+    worker_executor = None
+    if "worker_executor" in front_matter:
+        worker_executor = front_matter["worker_executor"].strip()
+        if version < 2 or worker_executor not in {"spawn", "hmz_ralph_loop", "hmz_flame_chase"}:
+            raise TaskContractError("worker_executor requires v2+ and spawn, hmz_ralph_loop, or hmz_flame_chase")
+
     module, precision, fp8_attr, gate_capability = _resolve_gate(
         front_matter,
         text,
@@ -1146,6 +1152,8 @@ def compile_task_contract(
         contract["quantization"] = quantization_contract
     if worker_wall_minutes is not None:
         contract["policy"]["worker_wall_minutes"] = worker_wall_minutes
+    if worker_executor is not None:
+        contract["policy"]["worker_executor"] = worker_executor
     if optimization_intake_contract is not None:
         contract["optimization_intake"] = optimization_intake_contract
     if lifecycle_contract is not None:

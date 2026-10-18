@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Launch Claude Code with Infini/proxy ANTHROPIC_* stripped from
+# Launch Claude Code with configured ANTHROPIC_* overrides stripped from
 # ~/.claude/settings.json for this process only (restored on exit).
 # Same pattern as interactive Max/OAuth login for fable-5.
 #

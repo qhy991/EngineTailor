@@ -57,6 +57,9 @@ class Agent:
     env_file: Path | None = field(default=None, repr=False)
     config_dir: Path | None = None
 
+    def spec(self) -> str:
+        return f"{self.backend}/{self.model}" + (f":{self.effort}" if self.effort else "")
+
     def metadata(self) -> dict:
         return {"backend": self.backend, "model": self.model, "effort": self.effort,
                 "config_dir": str(self.config_dir) if self.config_dir else None,

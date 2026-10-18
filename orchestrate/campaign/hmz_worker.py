@@ -1,0 +1,188 @@
+"""Own one dispatched Humanize host and finalize its bounded worker handoff."""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    __package__ = "orchestrate.campaign"
+
+from . import hmz_executor as executor
+from . import worker_handoff
+from .collect import parse_front_matter
+from .hmz_flame_runtime import _Descendants
+from .hmz_runtime import write_receipt
+
+
+EXECUTORS = {"hmz_ralph_loop": "ralph_loop", "hmz_flame_chase": "flame_chase"}
+
+
+def git(workspace: Path, *args: str) -> str:
+    return subprocess.check_output(['git', '-C', str(workspace), *args], text=True).strip()
+
+
+def evidence_directory(workspace: Path, slug: str) -> Path:
+    if not slug or any(char not in 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-' for char in slug) or '..' in slug:
+        raise ValueError('invalid worker slug')
+    return workspace / 'runs' / slug / 'humanize'
+
+
+def write_result(path: Path, text: str) -> None:
+    with tempfile.NamedTemporaryFile(mode='w', dir=path.parent, prefix='.result-', delete=False) as handle:
+        handle.write(text)
+        temporary = handle.name
+    os.replace(temporary, path)
+
+
+def finalize(workspace: Path, slug: str, directory: Path, receipt: dict) -> dict:
+    """Keep valid agent conclusions; never invent measurements or recipe findings."""
+    directory.mkdir(parents=True, exist_ok=True)
+    contract = json.loads((workspace / '.task-contract.json').read_text())
+    result = workspace / 'RESULT.md'
+    marker = f'TASK-DONE {slug}'
+    try:
+        draft = result.read_text() if result.is_file() and not result.is_symlink() else ''
+    except (OSError, UnicodeError):
+        draft = ''
+    front = parse_front_matter(draft)
+    use_draft = (not receipt.get('cleanup_error') and front.get('slug') == slug
+                 and front.get('verdict', '').upper() in {'WIN', 'ENABLE', 'STOP', 'FAIL'})
+    if use_draft:
+        write_result(result, draft.rstrip() + ('' if draft.rstrip().endswith(marker) else '\n\n' + marker) + '\n')
+        use_draft = worker_handoff.validate(workspace, slug)[0]
+    if not use_draft:
+        if draft:
+            (directory / 'agent-result-draft.md').write_text(draft)
+        policy = contract.get('policy', {})
+        direction = policy.get('direction_id') or ''
+        reason = receipt.get('stop_reason')
+        if reason not in {'deadline', 'campaign_closed', 'role_unhealthy:first_chaser', 'role_unhealthy:second_chaser'}:
+            reason = 'inconclusive'
+        write_result(result,
+            f'---\nslug: {slug}\nverdict: STOP\ngate: n/a\nexecution_inconclusive: true\n'
+            f'execution_cleanup_complete: {"false" if receipt.get("cleanup_error") else "true"}\n'
+            'default_on: false\nwin_bar_met: false\nstrategic_merge: false\nregressions: none\n'
+            f'direction_id: {direction}\ndirection_outcome: PARKED\n'
+            'direction_reason_code: IMPLEMENTATION_BLOCKED\n'
+            f'direction_reason: Humanize execution ended without a valid worker conclusion, status {reason}\n'
+            'direction_evidence: RESULT.md\n'
+            'direction_reopen_trigger: a new bounded task after the execution blocker is resolved\n'
+            'summary: Humanize execution inconclusive\n---\n\n'
+            'The host ended without a valid source-bound worker report. No correctness, '
+            'performance, or recipe outcome is claimed. Existing worker commits are retained. '
+            'Unassessed recipes remain unassessed. Only an unchanged, clean task can use '
+            'the archive-only inconclusive handoff.\n\n'
+            f'{marker}\n')
+    ready, reason = worker_handoff.validate(workspace, slug)
+    if receipt.get('cleanup_error'):
+        ready, reason = False, 'executor cleanup incomplete'
+    report = {'schema_version': 1, 'slug': slug, 'candidate_commit': git(workspace, 'rev-parse', 'HEAD'),
+              'used_worker_draft': use_draft, 'handoff_passed': ready,
+              'handoff_reason': reason,
+              'execution_status': receipt.get('status') if receipt.get('status') in {'starting', 'running', 'returned', 'stopped', 'failed', 'blocked', 'interrupted'} else 'inconclusive'}
+    write_receipt(directory / 'finalization.json', report)
+    return report
+
+
+def run_worker(workspace: Path, slug: str, deadline_utc: str, agent: str, python: str) -> int:
+    workspace = workspace.resolve()
+    directory = evidence_directory(workspace, slug)
+    directory.mkdir(parents=True, exist_ok=True)
+    with (directory / 'worker-host.lock').open('a') as owner:
+        fcntl.flock(owner, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        deadline = dt.datetime.strptime(deadline_utc, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=dt.timezone.utc).timestamp()
+        receipt = {'schema_version': 1, 'pid': os.getpid(), 'slug': slug,
+                   'deadline_utc': deadline_utc, 'status': 'starting'}
+        write_receipt(directory / 'worker-host.json', receipt)
+        descendants = None
+        handlers = {}
+        def interrupted(signum, _frame):
+            raise InterruptedError(f'signal:{signum}')
+        try:
+            contract = json.loads((workspace / '.task-contract.json').read_text())
+            selected = contract.get('policy', {}).get('worker_executor', 'spawn')
+            if selected not in EXECUTORS:
+                raise ValueError('task does not declare a Humanize executor')
+            if hashlib.sha256((workspace / 'TASK.md').read_bytes()).hexdigest() != contract.get('source_sha256'):
+                raise ValueError('task bytes differ from compiled contract')
+            if git(workspace, 'branch', '--show-current') != f'task/{slug}':
+                raise ValueError('Humanize worker must stay on its dispatched task branch')
+            if git(workspace, 'rev-parse', 'HEAD') != (workspace / '.task-base').read_text().strip():
+                raise ValueError('Humanize worker must start at its dispatch base')
+            if git(workspace, 'status', '--porcelain', '--untracked-files=no'):
+                raise ValueError('Humanize worker must start with clean tracked inputs')
+            if deadline <= time.time():
+                raise ValueError('worker deadline expired before preparation')
+            descendants = _Descendants()
+            handlers = {sig: signal.signal(sig, interrupted) for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
+            executor.prepare(workspace, python=python, agent=agent, flow=EXECUTORS[selected],
+                             hours=(deadline - time.time()) / 3600,
+                             dispatch_deadline=deadline, control_directory=directory)
+            executor.start(workspace, control_directory=directory)
+            while True:
+                descendants.capture()
+                current = executor.status(workspace, control_directory=directory)
+                receipt.update(status=current['status'], flow=EXECUTORS[selected])
+                write_receipt(directory / 'worker-host.json', receipt)
+                if not current['process_alive']:
+                    break
+                report = workspace / 'RESULT.md'
+                finished = report.is_file() and report.read_text().rstrip().endswith(f'TASK-DONE {slug}')
+                if finished or time.time() >= deadline:
+                    break
+                time.sleep(.2)
+        except BaseException as exc:
+            receipt.update(status='failed', error=type(exc).__name__)
+        finally:
+            try:
+                if descendants is not None:
+                    descendants.capture()
+                if (directory / 'manifest.json').exists():
+                    current = executor.stop(workspace, control_directory=directory)
+                    receipt['execution'] = current
+                    receipt['stop_reason'] = current.get('stop_reason')
+            except BaseException as exc:
+                receipt.update(status='failed', cleanup_error=type(exc).__name__)
+            finally:
+                try:
+                    if descendants is not None and descendants.close():
+                        raise RuntimeError('Humanize descendants remain alive')
+                except BaseException as exc:
+                    receipt.update(status='failed', cleanup_error=type(exc).__name__)
+                for sig, handler in handlers.items():
+                    signal.signal(sig, handler)
+                receipt['ended_at'] = time.time()
+                write_receipt(directory / 'worker-host.json', receipt)
+        report = finalize(workspace, slug, directory, receipt)
+        if report['handoff_passed']:
+            print(f'TASK-DONE {slug}')
+            return 0
+        print('Humanize handoff blocked; inspect its finalization receipt')
+        return 1
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--workspace', type=Path, required=True)
+    parser.add_argument('--slug', required=True)
+    parser.add_argument('--deadline', required=True)
+    parser.add_argument('--agent', required=True)
+    parser.add_argument('--python', required=True)
+    args = parser.parse_args()
+    return run_worker(args.workspace, args.slug, args.deadline, args.agent, args.python)
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

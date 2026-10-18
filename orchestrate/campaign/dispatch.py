@@ -13,6 +13,7 @@ when the box is busy.
 from __future__ import annotations
 
 import hashlib
+import datetime as dt
 import os
 import re
 import subprocess
@@ -452,6 +453,7 @@ def validate_task_contract(st, task_path: Path, *, gate_source_commit: str | Non
     fm["_task_intent"] = policy.get("task_intent", "evaluation")
     fm["_integration_policy"] = str(policy.get("integration_policy", ""))
     fm["_source_change_paths"] = list(policy.get("source_change_paths", []))
+    fm["_worker_executor"] = policy.get("worker_executor", "spawn")
     if "worker_wall_minutes" in policy:
         fm["_worker_wall_minutes"] = policy["worker_wall_minutes"]
     try:
@@ -527,6 +529,20 @@ def _prepare_dispatch_plan(
     except ValueError as exc:
         raise RuntimeError(f"worker budget preflight failed: {exc}") from exc
 
+    worker_executor = task_front_matter.get("_worker_executor", "spawn")
+    executor_deadline = None
+    if worker_executor != "spawn":
+        if worker_budget is not None:
+            executor_deadline = worker_budget['deadline_utc']
+        else:
+            now = dt.datetime.now(dt.timezone.utc)
+            ceiling = min(st.wall_window()[1], now + dt.timedelta(hours=float(st.budget.get('worker_timeout_hours', 8))))
+            if task_front_matter.get('_change_class') == 'candidate' and st.source_search_cutoff():
+                ceiling = min(ceiling, task_budget.parse_utc(st.source_search_cutoff()))
+            if ceiling <= now:
+                raise RuntimeError('Humanize worker has no remaining dispatch budget')
+            executor_deadline = ceiling.strftime('%Y-%m-%dT%H:%M:%SZ')
+
     _require_vendor_closure(name, slug)
     accelerator_count = int(task_front_matter.get("_accelerator_count", 1))
     broker_mode = gpu.broker_managed()
@@ -551,6 +567,8 @@ def _prepare_dispatch_plan(
     env.pop("ENGINETAILOR_TASK_DEADLINE_UTC", None)
     if worker_budget is not None:
         env["ENGINETAILOR_TASK_DEADLINE_UTC"] = worker_budget["deadline_utc"]
+    if executor_deadline is not None:
+        env['ENGINETAILOR_TASK_DEADLINE_UTC'] = executor_deadline
     env["CUDA_VISIBLE_DEVICES"] = "-1" if broker_mode else visible_devices
     # This is the physical lease authority, while CUDA_VISIBLE_DEVICES also
     # remaps those devices inside the worker process.  Gates that enforce a
@@ -661,6 +679,8 @@ def _prepare_dispatch_plan(
         "base_commit": dispatch_base,
         "verify_env": verify_env,
         "task_record": {
+            'worker_executor': worker_executor,
+            **({'worker_executor_deadline_utc': executor_deadline} if executor_deadline else {}),
             **({"worker_budget": worker_budget} if worker_budget is not None else {}),
             "worker": worker,
             "model": model,
@@ -703,7 +723,7 @@ def _prepare_dispatch_plan(
             "gpu_allocator": "broker" if broker_mode else "local",
             "verify_env": verify_env,
         },
-        "cmd": ["bash", str(SPAWN), slug, str(composed)],
+        "cmd": ["bash", str(SPAWN), slug, str(composed)] + ([worker_executor] if worker_executor != 'spawn' else []),
         "env": env,
     }
 

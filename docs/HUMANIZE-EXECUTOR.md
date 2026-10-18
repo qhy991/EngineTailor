@@ -1,12 +1,13 @@
 # Native Humanize task packages
 
-Issue: #32
+Issue: #99
 
 The optional executor runs one pinned Humanize flow in a prepared workspace.
 Select `--flow ralph_loop` for the upstream built-in Ralph loop; `--flow goal`
-retains the earlier custom Codex Goal flow.
-It does not start the legacy manager, loop or worker launcher. Existing campaigns
-continue using their existing execution path. Do not run both on one target at once.
+retains the earlier custom Codex Goal flow. `--flow flame_chase` alternates the
+profile's `first_chaser` and `second_chaser` roles.
+The executor supports standalone packages and explicit governed dispatch.
+Do not start a standalone executor beside a governed worker on the same target.
 
 A package contains `AGENTS.md`, `TASK.md`, `tests/`, candidate source and references
 to trusted EngineTailor evaluation services. Task instructions define the model,
@@ -49,11 +50,11 @@ first start fixes an absolute deadline.
 The host runs detached and saves logs, execution receipts and its exact Humanize
 epic under `.enginetailor-hmz/`. An execution lock prevents concurrent hosts.
 
-Both flows use an explicit Codex `workspace-write` sandbox, approval policy
-`never`, and service tier `default` (fast mode off). The pinned SDK otherwise
-settles writable flow roles to `bypass`. The local `bounded_agent()` driver binds
-the narrower settings when each session's Codex agent is constructed, preserving
-the SDK's filesystem fence. An approval hook declines unexpected command,
+The shared driver supports Codex and Claude with explicit `workspace-write`
+permissions and service tier `default`. Codex also uses approval policy `never`.
+The pinned SDK otherwise settles writable flow roles to `bypass`. The local
+`bounded_agent()` driver binds these settings at each session's construction,
+preserving the SDK's filesystem fence. An approval hook declines unexpected command,
 file-change and permission-expansion requests. Unsupported backends fail;
 automatic account/model fallback is disabled because it would discard that
 hook. No installed SDK or user configuration is changed. If the host cannot
@@ -76,7 +77,40 @@ Goal record. Ralph health requires a live host and observed agent activity; it
 does not require a Codex Goal record. Neither health check proves useful progress
 or correct experimental results. Scripted SDK tests prove flow wiring
 and exact resume only; authenticated lifecycle and target runs remain separate
-validation evidence. The default EngineTailor execution path is unchanged.
+validation evidence. A task with no executor field retains native spawn.
+
+## Governed workers
+
+A new v2 or v3 TASK can select `worker_executor: hmz_ralph_loop` or
+`worker_executor: hmz_flame_chase`. The field is optional and defaults to `spawn`;
+v3 still requires its complete quantization contract. Declare `worker_wall_minutes`
+to pin the task's wall budget. Without it, the host uses the existing worker
+timeout, capped by the campaign end and candidate source cutoff.
+
+Dispatch uses the same `spawn.sh` worktree preparation, physical lease, locks and
+`enginetailor-<slug>` tmux session. Set `ENGINETAILOR_HMZ_PYTHON` to the already
+prepared Python 3.12 SDK interpreter when it differs from `ENGINETAILOR_PYTHON`,
+which remains the target verification interpreter. No package is installed at
+dispatch. The host receives the shared worker directive and reads the compiled
+contract before TASK.md. Recipes, direction coverage and independent verification
+follow the existing campaign path.
+
+The private `ENGINETAILOR_AGENT_PROFILE` selects the worker for Ralph and both
+chasers for flame. Role environments are isolated. Receipts contain agent
+backend, model, effort and safe metadata; they never contain credential values
+or environment-file paths. Resume pins backend, model and effort. Two consecutive
+sessions with zero tool calls from either flame role stop that execution with
+`role_unhealthy:<role>`, even when the other role uses tools.
+
+The controller owns the host until its descendants have stopped. Evidence lives
+under `runs/<slug>/humanize/`. At exit, the finalizer preserves a valid worker
+draft and its commits, or writes a truthful inconclusive STOP with gate `n/a`.
+It runs `worker_handoff` and emits `TASK-DONE` only after a valid handoff.
+An inconclusive STOP can finish only with unchanged, clean source and completed
+cleanup. It leaves recipes unassessed and parks the direction for a new bounded
+task. Changed source without a valid conclusion remains blocked. This approved
+archive-only exception cannot promote source or close the scientific frontier.
+The supervisor still runs the registered gate independently.
 
 ## Independent image review
 

@@ -1,8 +1,8 @@
-"""Bounded native Humanize flame_chase for the pinned DeepSeek/Opus pair, both through Claude Code."""
+"""Bounded native Humanize flame_chase with profile-selected agent roles."""
 from __future__ import annotations
 
-from dataclasses import replace
 from datetime import timedelta
+import contextlib
 import fcntl
 import hashlib
 import json
@@ -11,95 +11,25 @@ import os
 from pathlib import Path
 import re
 import signal
-import sys
 import threading
 import time
 from typing import Any
 
-from orchestrate.campaign.hmz_runtime import write_receipt
+from orchestrate.campaign.hmz_runtime import bounded_agent, write_receipt
+from orchestrate.campaign.agent_profile import load_profile
 
-# The Claude chaser on macOS uses the machine's own Claude account: at this Humanize pin a named
-# Claude provider swaps credential files through `hmz internal cred`, which exists only on Linux,
-# so on macOS every Claude turn ended before the CLI started. Linux keeps the named provider.
-CLAUDE_CHASER = ("claude/claude-opus-5-5:xhigh" if sys.platform == "darwin"
-                 else "claude@soruxgpt-opus55-image/claude-opus-5-5:xhigh")
-# DeepSeek V4.1 Flash through Claude Code on Infini-AI's Anthropic-compatible endpoint (user 2026-10-17: the Codex
-# quota is spent). Its turns get a Claude Code config directory of their own: the `env` block of a user-level
-# ~/.claude/settings.json outranks the process environment, and the gateway it named answered a request for this
-# model with claude-opus-5-5.
-DEEPSEEK_MODEL = "deepseek-v4.1-flash"
-DEEPSEEK_CHASER = f"claude/{DEEPSEEK_MODEL}:xhigh"
-DEEPSEEK_ENDPOINT = "https://cloud.infini-ai.com/maas"
-DEEPSEEK_KEY_FILE = Path.home() / ".config/enginetailor/infini-ds.env"   # INFINI_DS_API_KEY=..., mode 0600
-DEEPSEEK_CONFIG_DIR = Path.home() / ".config/enginetailor/claude-ds"
 AGENTS = {
-    "first_chaser": DEEPSEEK_CHASER,
-    "second_chaser": CLAUDE_CHASER,
+    "first_chaser": "claude/deepseek-v4.1-flash:xhigh",
+    "second_chaser": "claude/claude-opus-5-5:xhigh",
 }
-# A gateway 524 arrives after its 120 s read timeout and the CLI then retries, so a healthy turn
-# can show its first event minutes late; the per-turn wall bound still applies.
 ACTIVITY_SECONDS = 600
 CLEANUP_SECONDS = 8
-EMPTY_TURNS = 3
+EMPTY_SESSIONS = 2
 
 
-def _deepseek_environment() -> dict[str, str]:
-    """The DeepSeek chaser's endpoint, key and Claude Code config, read at each turn so a rotated key applies."""
-    lines = DEEPSEEK_KEY_FILE.read_text().splitlines()
-    key = next((line.split("=", 1)[1].strip() for line in lines if line.startswith("INFINI_DS_API_KEY=")), "")
-    if not key:
-        raise ValueError(f"no INFINI_DS_API_KEY in {DEEPSEEK_KEY_FILE}")
-    DEEPSEEK_CONFIG_DIR.mkdir(parents=True, exist_ok=True)
-    return {"CLAUDE_CONFIG_DIR": str(DEEPSEEK_CONFIG_DIR), "ANTHROPIC_BASE_URL": DEEPSEEK_ENDPOINT,
-            "ANTHROPIC_AUTH_TOKEN": key,
-            **{name: DEEPSEEK_MODEL for name in ("ANTHROPIC_DEFAULT_OPUS_MODEL", "ANTHROPIC_DEFAULT_SONNET_MODEL",
-                                                 "ANTHROPIC_DEFAULT_HAIKU_MODEL", "ANTHROPIC_SMALL_FAST_MODEL")}}
-
-
-def bounded_claude_agent(spec: str = AGENTS["second_chaser"]) -> Any:
-    """Construct the exact Claude driver without opening accounts or sessions."""
-    if spec not in (AGENTS["first_chaser"], AGENTS["second_chaser"]):
-        raise ValueError("flame_chase requires the pinned Claude provider/model/effort")
-    from hmz.coganchor import backends
-    from hmz.coganchor.agents import ClaudeCodeAgent, ClaudeCodeAgentConfig, Moment, Verdict
-    from hmz.runtime.flowing.harnesses import HarnessDriver
-    from hmz.runtime.flowing.specs import parse_agents
-
-    parsed, = parse_agents([f"agent={spec}"])
-
-    class BoundedClaudeCodeAgent(ClaudeCodeAgent):
-        @property
-        def backend(self):
-            return "claude"
-
-        def __init__(self, config, *, name=None):
-            if not isinstance(config, ClaudeCodeAgentConfig):
-                raise TypeError("bounded Claude requires ClaudeCodeAgentConfig")
-            config = replace(config, permission="workspace-write", service_tier="default")
-            super().__init__(config, name=name)
-            self.hooks.on(Moment.PERMISSION_REQUEST, lambda occasion: Verdict(
-                refused=True, because="EngineTailor does not grant approval requests"))
-
-        def stands_in(self):
-            return None
-
-        def environment(self):
-            env = dict(super().environment())
-            if spec == DEEPSEEK_CHASER:
-                env.update(_deepseek_environment())
-            return env
-
-        def hushed(self):
-            # An ANTHROPIC_API_KEY left in the flow's environment would outrank the DeepSeek token.
-            return super().hushed() | (frozenset({"ANTHROPIC_API_KEY"}) if spec == DEEPSEEK_CHASER else frozenset())
-
-        def reconfigure(self, config):
-            super().reconfigure(replace(config, permission="workspace-write", service_tier="default"))
-
-    config = ClaudeCodeAgentConfig(model=parsed.model, effort=parsed.effort,
-                                   provider=parsed.provider, permission="workspace-write",
-                                   service_tier="default")
-    return HarnessDriver(parsed, BoundedClaudeCodeAgent, config, backends.named("claude"))
+def selected_agents() -> dict[str, str]:
+    profile = load_profile()
+    return ({role: profile.agent(role).spec() for role in AGENTS} if profile else dict(AGENTS))
 
 
 class _Manifest:
@@ -180,25 +110,21 @@ def _task(task: str, stop_file: Path, turn_timeout: float) -> str:
     )
 
 
-def _provider(spec: str) -> str:
-    """The provider of a Humanize agent spec, `backend[@provider]/model:effort` ('' without one)."""
-    backend = spec.split("/", 1)[0]
-    return backend.split("@", 1)[1] if "@" in backend else ""
-
-
-def _validate_resume(path: str, workspace: Path, task: str) -> None:
+def _validate_resume(path: str, workspace: Path, task: str, agents: dict[str, str] | None = None) -> None:
     from hmz.runtime.epic import read
     epic = Path(path)
     previous = read(epic) if epic.is_dir() else None
     if previous is None:
         raise ValueError("the exact previous Humanize epic is unavailable")
-    expected = {
-        ("first_chaser", "claude", DEEPSEEK_MODEL, "xhigh", ""),
-        ("second_chaser", "claude", "claude-opus-5-5", "xhigh", _provider(AGENTS["second_chaser"])),
-    }
-    actual = {(a.agent, a.backend, a.model, a.effort, a.provider) for a in previous.agents}
+    expected = set()
+    for role, spec in (agents or selected_agents()).items():
+        backend, _, model_effort = spec.partition("/")
+        model, separator, effort = model_effort.partition(":")
+        expected.add((role, backend, model, effort if separator else ""))
+    actual = {(a.agent, a.backend, a.model, a.effort) for a in previous.agents}
     if (previous.flow != "flame_chase" or Path(previous.workspace).resolve() != workspace
-            or previous.task != task or actual != expected or not previous.resumable):
+            or previous.task != task or actual != expected or not previous.resumable
+            or any(getattr(agent, "provider", "") for agent in previous.agents)):
         raise ValueError("resume epic does not match the pinned flame_chase task and agents")
 
 
@@ -214,6 +140,7 @@ def run_flame(*, workspace: Path, task: str, deadline: float, receipt_path: Path
     receipt_path = receipt_path.resolve()
     stop_file = (stop_file or receipt_path.parent / "campaign.closed").resolve()
     receipt_path.parent.mkdir(parents=True, exist_ok=True)
+    agents = selected_agents()
     receipt: dict[str, Any] = {
         "schema": 1, "flow": "flame_chase", "pid": os.getpid(),
         "workspace": str(workspace), "deadline": deadline, "resume_epic": resume_epic,
@@ -221,7 +148,7 @@ def run_flame(*, workspace: Path, task: str, deadline: float, receipt_path: Path
         "stop_file": str(stop_file), "turn_timeout": turn_timeout,
         "roles": {role: {"spec": spec, "session_count": 0, "event_count": 0,
                           "tool_count": 0, "result_count": 0, "failed_count": 0,
-                          "observed": False} for role, spec in AGENTS.items()},
+                          "observed": False, "consecutive_empty_sessions": 0} for role, spec in agents.items()},
     }
     with (receipt_path.parent / "execution.lock").open("a") as owner:
         fcntl.flock(owner, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -232,7 +159,6 @@ def run_flame(*, workspace: Path, task: str, deadline: float, receipt_path: Path
         active: dict[str, Any] = {}
         stop_reason = None
         failure = None
-        empty_turns = 0
 
         def request_stop(reason: str) -> None:
             nonlocal stop_reason
@@ -244,7 +170,7 @@ def run_flame(*, workspace: Path, task: str, deadline: float, receipt_path: Path
         def opened(role, agent, session, where):
             nonlocal failure
             with observer_lock:
-                if role not in AGENTS:
+                if role not in agents:
                     failure = RuntimeError(f"unexpected flame_chase role: {role}")
                     return
                 active.clear()
@@ -256,7 +182,7 @@ def run_flame(*, workspace: Path, task: str, deadline: float, receipt_path: Path
                 request_stop("campaign_closed")
 
         def observe(agent, session, event):
-            nonlocal empty_turns, failure
+            nonlocal failure
             with observer_lock:
                 if active.get("session") is not session:
                     return
@@ -268,12 +194,13 @@ def run_flame(*, workspace: Path, task: str, deadline: float, receipt_path: Path
                 if event.kind == "tool":
                     role["tool_count"] += 1
                     active["tools"] += 1
-                if event.kind in {"result", "failed"}:
+                if event.kind in {"result", "failed"} and not active["ended"]:
                     role[event.kind + "_count"] += 1
                     active["ended"] = True
-                    empty_turns = empty_turns + 1 if not active["tools"] else 0
-                    if empty_turns >= EMPTY_TURNS:
-                        failure = RuntimeError("three consecutive turns ended without tool activity")
+                    role["consecutive_empty_sessions"] = role["consecutive_empty_sessions"] + 1 if not active["tools"] else 0
+                    if role["consecutive_empty_sessions"] >= EMPTY_SESSIONS:
+                        receipt["stop_reason"] = "role_unhealthy:" + active["role"]
+                        failure = RuntimeError(receipt["stop_reason"])
 
         try:
             if not workspace.is_dir() or not task.strip():
@@ -290,12 +217,11 @@ def run_flame(*, workspace: Path, task: str, deadline: float, receipt_path: Path
                 from hmz.sdk import Hmz
                 prompt = _task(task, stop_file, turn_timeout)
                 if resume_epic is not None:
-                    _validate_resume(resume_epic, workspace, prompt)
+                    _validate_resume(resume_epic, workspace, prompt, agents)
                 descendants = _Descendants()
                 run = Hmz(workspace).run(
                     "flame_chase", prompt,
-                    agents={"first_chaser": bounded_claude_agent(AGENTS["first_chaser"]),
-                            "second_chaser": bounded_claude_agent()},
+                    agents={role: bounded_agent(spec, role=role) for role, spec in agents.items()},
                     budget={"duration": timedelta(seconds=deadline - time.time()), "graceful": False},
                     resume=resume_epic or False,
                 )
@@ -314,7 +240,6 @@ def run_flame(*, workspace: Path, task: str, deadline: float, receipt_path: Path
                         checked = now
                     with observer_lock:
                         receipt["epic"] = str(run.epic) if run.epic else None
-                        receipt["consecutive_empty_turns"] = empty_turns
                         if failure is not None:
                             raise failure
                         age = now - active.get("started", started)
@@ -339,7 +264,7 @@ def run_flame(*, workspace: Path, task: str, deadline: float, receipt_path: Path
                 receipt.update(status="stopped", stop_reason=stop_reason)
         except BaseException as exc:
             failure = exc
-            receipt.update(status="failed", error=str(exc) or type(exc).__name__)
+            receipt.update(status="failed", error=type(exc).__name__)
         finally:
             try:
                 if run is not None:
@@ -361,7 +286,7 @@ def run_flame(*, workspace: Path, task: str, deadline: float, receipt_path: Path
                         receipt["epic_status"] = epic.how if epic else None
             except BaseException as exc:
                 failure = failure or exc
-                receipt.update(status="failed", cleanup_error=str(exc))
+                receipt.update(status="failed", cleanup_error=type(exc).__name__)
             finally:
                 for sig, handler in handlers.items():
                     signal.signal(sig, handler)
@@ -384,9 +309,14 @@ def main() -> int:
     parser.add_argument("--manifest", type=Path)
     parser.add_argument("--turn-timeout", type=float, default=7200)
     args = parser.parse_args()
-    run_flame(workspace=args.workspace, task=args.task.read_text(), deadline=args.deadline,
-              receipt_path=args.receipt, resume_epic=args.resume_epic, stop_file=args.stop_file,
-              manifest_path=args.manifest, turn_timeout=args.turn_timeout)
+    try:
+        with open(os.devnull, 'w') as quiet, contextlib.redirect_stdout(quiet), contextlib.redirect_stderr(quiet):
+            run_flame(workspace=args.workspace, task=args.task.read_text(), deadline=args.deadline,
+                      receipt_path=args.receipt, resume_epic=args.resume_epic, stop_file=args.stop_file,
+                      manifest_path=args.manifest, turn_timeout=args.turn_timeout)
+    except Exception:
+        print('Humanize host failed; inspect its execution receipt')
+        return 1
     return 0
 
 

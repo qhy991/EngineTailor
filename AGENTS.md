@@ -276,7 +276,11 @@ and must never be treated as one.
 - Select campaign manager and worker backends through the user-supplied agent
   profile, or the existing ENGINETAILOR_MANAGER and ENGINETAILOR_CAMPAIGN_WORKER
   settings when no profile is supplied. Supported backends are Codex and Claude.
-  Codex managers and workers retain their tracked Goal-mode requirement. Claude
+  Codex managers and Codex workers launched through `spawn.sh` retain their
+  tracked Goal-mode requirement. A task that explicitly selects a Humanize worker
+  executor instead uses its bounded host deadline, activity receipts and
+  deterministic handoff. Executor selection does not waive independent
+  supervision, trusted verification or acceptance. Claude
   managers use a launch-bound session UUID and durable transcript health checks.
   Each manager owns campaign completion until a legitimate terminal state;
   dispatching one worker is not completion.

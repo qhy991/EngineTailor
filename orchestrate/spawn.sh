@@ -46,6 +46,7 @@ SLUG="${1:?usage: spawn.sh <slug> [task-file]}"
   exit 1
 }
 TASKFILE="${2:-tasks/TEMPLATE.md}"
+REQUESTED_EXECUTOR="${3:-}"
 WORKER="${ENGINETAILOR_WORKER:-codex}"
 CODEX_BIN="${ENGINETAILOR_CODEX_BIN:-codex}"
 case "$WORKER" in
@@ -168,6 +169,19 @@ trap cleanup_task_contract EXIT
     --gate-source-commit "$TASK_BASE_COMMIT" \
     --json-out "$TASK_CONTRACT_TMP"
 )
+EXECUTOR="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("policy", {}).get("worker_executor", "spawn"))' "$TASK_CONTRACT_TMP")"
+case "$EXECUTOR" in
+  spawn|hmz_ralph_loop|hmz_flame_chase) ;;
+  *) echo 'unsupported compiled worker executor' >&2; exit 1 ;;
+esac
+if [ -n "$REQUESTED_EXECUTOR" ] && [ "$REQUESTED_EXECUTOR" != "$EXECUTOR" ]; then
+  echo 'requested executor differs from the compiled task' >&2
+  exit 1
+fi
+if [ "$EXECUTOR" != spawn ] && [ -z "${ENGINETAILOR_TASK_DEADLINE_UTC:-}" ]; then
+  echo 'Humanize dispatch requires an absolute task deadline' >&2
+  exit 1
+fi
 
 # Fail closed on an incomplete vendor stack before a worktree and a TUI exist.
 # Campaign dispatch does this in dispatch.py before the GPU lease; the one-shot
@@ -308,6 +322,24 @@ SESSION_ENV=(
   -e "ENGINETAILOR_SEMANTIC_SUITE=${ENGINETAILOR_SEMANTIC_SUITE:-}"
   -e "ENGINETAILOR_DSPARK_DRAFT_DIR=${ENGINETAILOR_DSPARK_DRAFT_DIR:-}"
 )
+SESSION_COMMAND=()
+if [ "$EXECUTOR" != spawn ]; then
+  HMZ_PYTHON="${ENGINETAILOR_HMZ_PYTHON:-${ENGINETAILOR_PYTHON:-python3}}"
+  HMZ_AGENT="$WORKER/$MODEL"
+  [ -n "$EFFORT" ] && HMZ_AGENT+=":$EFFORT"
+  HMZ_ARGS=("$HMZ_PYTHON" "$REPO/orchestrate/campaign/hmz_worker.py" --workspace "$WT" --slug "$SLUG"
+            --deadline "$ENGINETAILOR_TASK_DEADLINE_UTC" --agent "$HMZ_AGENT" --python "$HMZ_PYTHON")
+  printf -v HMZ_COMMAND '%q ' "${HMZ_ARGS[@]}"
+  SESSION_ENV+=(-e "ENGINETAILOR_SHELL_SETUP=$SHELL_SETUP"
+               -e "ENGINETAILOR_MODEL_DIR=$MODEL_DIR" -e "ENGINETAILOR_MODEL_REPO=$MODEL_REPO"
+               -e "CUDA_VISIBLE_DEVICES=$GPU_VISIBLE" -e "ENGINETAILOR_CAMPAIGN_GPUS=$CAMPAIGN_GPUS"
+               -e "ENGINETAILOR_GPU_ALLOCATOR=$GPU_ALLOCATOR"
+               -e "ENGINETAILOR_GPU_RUN=${ENGINETAILOR_GPU_RUN:-}"
+               -e "ENGINETAILOR_BROKER_SOCKET=${ENGINETAILOR_BROKER_SOCKET:-}"
+               -e "ENGINETAILOR_BROKER_OWNER=${ENGINETAILOR_BROKER_OWNER:-}"
+               -e "TMPDIR=$TASK_TMPDIR" -e "PIP_CACHE_DIR=$TASK_PIP_CACHE")
+  SESSION_COMMAND=(bash -lc "eval \"\$ENGINETAILOR_SHELL_SETUP\" && exec $HMZ_COMMAND")
+fi
 if [ -n "$GPU_LOCKS" ]; then
   IFS=':' read -r -a GPU_LOCK_ARRAY <<< "$GPU_LOCKS"
   GPU_LOCK_COMMAND=("${ENGINETAILOR_PYTHON:-python3}" "$REPO/orchestrate/lock_run.py")
@@ -315,12 +347,25 @@ if [ -n "$GPU_LOCKS" ]; then
     [ -n "${GPU_LOCK_ARRAY[$lock_index]}" ] || continue
     GPU_LOCK_COMMAND+=(--lock "${GPU_LOCK_ARRAY[$lock_index]}")
   done
-  GPU_LOCK_COMMAND+=(-- bash -l)
+  if [ "$EXECUTOR" = spawn ]; then SESSION_COMMAND=(bash -l); fi
+  GPU_LOCK_COMMAND+=(-- "${SESSION_COMMAND[@]}")
   tmux new-session -d -s "$SESSION" -x 220 -y 50 -c "$WT" \
     "${SESSION_ENV[@]}" \
     "${GPU_LOCK_COMMAND[@]}"
 else
-  tmux new-session -d -s "$SESSION" -x 220 -y 50 -c "$WT" "${SESSION_ENV[@]}"
+  tmux new-session -d -s "$SESSION" -x 220 -y 50 -c "$WT" "${SESSION_ENV[@]}" ${SESSION_COMMAND[@]+"${SESSION_COMMAND[@]}"}
+fi
+
+if [ "$EXECUTOR" != spawn ]; then
+  for _ in $(seq 1 50); do
+    if [ -f "$WT/runs/$SLUG/humanize/worker-host.json" ]; then
+      echo "started bounded Humanize worker: $SESSION ($EXECUTOR)"
+      exit 0
+    fi
+    sleep .2
+  done
+  echo 'Humanize host did not produce its startup receipt' >&2
+  exit 1
 fi
 
 # Shell env before TUI

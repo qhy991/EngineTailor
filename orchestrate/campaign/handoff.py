@@ -123,6 +123,32 @@ def compiled_change_intent(worktree: Path) -> tuple[str, list[str], str]:
     return change_class, paths, ""
 
 
+def inconclusive_humanize_stop(worktree: Path, result_text: str) -> bool:
+    """An unchanged, clean Humanize STOP can archive unknown execution results."""
+    front = collect.parse_front_matter(result_text)
+    if (front.get('verdict', '').upper() != 'STOP' or front.get('gate', '').lower() != 'n/a'
+            or front.get('execution_inconclusive', '').lower() != 'true'
+            or front.get('execution_cleanup_complete', '').lower() != 'true'
+            or any(front.get(key, '').lower() != 'false' for key in ('default_on', 'win_bar_met', 'strategic_merge'))):
+        return False
+    slug = front.get('slug', '')
+    lines = [line.strip() for line in result_text.splitlines() if line.strip()]
+    if not slug or not lines or lines[-1] != f'TASK-DONE {slug}':
+        return False
+    try:
+        policy = json.loads((worktree / '.task-contract.json').read_text())['policy']
+        if (policy.get('worker_executor') not in {'hmz_ralph_loop', 'hmz_flame_chase'}
+                or policy.get('change_class') not in {'candidate', 'measurement'}):
+            return False
+        base = (worktree / '.task-base').read_text().strip()
+        head = subprocess.run(['git', '-C', str(worktree), 'rev-parse', 'HEAD'], capture_output=True, text=True)
+        if head.returncode or not base or head.stdout.strip() != base:
+            return False
+        return worktree_inputs_clean(worktree)[0]
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
 def unchanged_candidate_stop(
     worktree: Path,
     slug: str,
@@ -146,7 +172,8 @@ def unchanged_candidate_stop(
         result.get("slug") == slug
         and result.get("task_done_slug") == slug
         and front.get("verdict", "").strip().upper() == "STOP"
-        and front.get("gate", "").strip().upper() == "FAIL"
+        and (front.get("gate", "").strip().upper() == "FAIL"
+             or inconclusive_humanize_stop(worktree, (worktree / 'RESULT.md').read_text()))
         and all(
             result.get(key) is False
             for key in ("default_on", "win_bar_met", "strategic_merge")

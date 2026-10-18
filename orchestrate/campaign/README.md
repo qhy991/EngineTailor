@@ -32,7 +32,7 @@ Manager Codex or Claude  (tmux: enginetailor-mgr-<name>, owns planning)
   └─ reads compact events + advisory memory notes + cited evidence
         │
         ▼
-orchestrate/spawn.sh  →  worker Codex/Claude (enginetailor-<slug>, isolated worktree)
+orchestrate/spawn.sh  →  native or Humanize worker (enginetailor-<slug>, isolated worktree)
         │
         ▼
 Supervisor daemon  (deterministic; no LLM)
@@ -50,6 +50,15 @@ fixed target identity, immutable substrate/dispatch commits, GPU admission,
 worktrees, timeouts, the gate, destination ownership, cleanup, and git hygiene.
 The complete branch contract is
 [docs/TARGET-LIFECYCLE.md](../../docs/TARGET-LIFECYCLE.md).
+
+New v2/v3 TASKs may select `worker_executor: hmz_ralph_loop` or
+`worker_executor: hmz_flame_chase`; omission retains native spawn. Declared
+Humanize workers use the dispatch-pinned deadline, observed activity and
+deterministic finalizer instead of a Goal row. Worktree preparation, physical
+leases, session locks and independent registered verification stay the same.
+See [Humanize execution](../../docs/HUMANIZE-EXECUTOR.md#governed-workers) for
+profile roles, the SDK interpreter and the approved archive-only inconclusive
+handoff.
 
 ## Human SOP — how to start (anti dual-controller)
 
