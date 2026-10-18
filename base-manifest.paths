@@ -188,6 +188,7 @@ recipes/INDEX.md
 recipes/SCHEMA.md
 recipes/a-stage-weight-int8-w8a16-reload-regime-sm87.md
 recipes/adarms-modulation-table-precompute.md
+recipes/affine-q4-dense-preparation-preserves-loader-cast.md
 recipes/aot-header-jit-ops-tvm-ffi-free-load.md
 recipes/attention-decode-kernel-swap.md
 recipes/attention-tile-quantization-not-bandwidth.md
@@ -250,6 +251,7 @@ recipes/mlx-shapeless-draft-geometry-partition.md
 recipes/mma-fragment-writeback-mapping-is-a-port-contract.md
 recipes/moe-masked-grouped-gemm-block-m-by-expected-m.md
 recipes/mps-sdpa-shape-cache-retention.md
+recipes/native-control-family-alarm-is-not-hardware-diagnosis.md
 recipes/native-elementwise-256bit-vectorization.md
 recipes/native-fragment-reachability-gates-fuse.md
 recipes/norm-quant-fold-blockscale-fp8.md
@@ -270,6 +272,7 @@ recipes/projection-weight-fusion.md
 recipes/qk-norm-rope-fusion-under-graph.md
 recipes/qknorm-per-head-standalone-c-abi.md
 recipes/register-budget-requires-occupancy-limiter-match.md
+recipes/resident-dense-layer-gain-needs-model-lifetime-bound.md
 recipes/residual-add-norm-fusion.md
 recipes/rmsnorm-fused-kernel-substitution.md
 recipes/rope-kvstore-standalone-c-abi.md
