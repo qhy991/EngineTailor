@@ -90,6 +90,18 @@ A future gate must be designed and reviewed before any candidate is admitted.
 Do not relax a threshold silently; if stock fails a budget, report the numbers
 and propose options.
 
+- Proposed gate (2026-10-18, not yet reviewed or registered):
+  `enginetailor/models/qwen3_tts/qualify_mlx.py`. FP32 oracle (the same mlx-audio
+  code with FP32 activations; F32 codec), teacher-forced Talker and Predictor
+  decisions on frozen stock codes, a margin rule (a decision at stock margin m
+  may change only where m/2 <= 1.05 x stock's p99 drift from the oracle in that
+  case and stage, or toward the oracle), drift budget 1.05x stock, the eight
+  utterances end to end (natural EOS, codes; codes that differ from stock need
+  the audio review). On the M1 Pro (ledger row 14) stock passes and 944fd18d
+  passes the numerics but changes the sampled codes from frame 1-2, so it needs
+  the audio review. Stock is at 94.0 % Predictor top-1 against the FP32 oracle:
+  the old absolute 98 % floor is not part of this gate (user decision pending).
+
 ## 1c. Phase evidence (measured, unqualified)
 
 - M4 stock, synchronized phase diagnostic of the eight-case suite (2026-10-13,
@@ -100,9 +112,12 @@ and propose options.
   [M4 transfer result](../campaigns/qwen3-tts-m4-transfer-2h-20261013/RESULT.md).
 - M4 Predictor MLP is about a quarter of a frame; its +11.8% operator gain
   became +1.66% end to end.
-- M1 Pro: no comparable phase profile has been recorded. The whole-hot-frame
-  compile signal (+5.8%, +7.5% medians, unqualified) predates a codec FP32
-  promotion found later, so it does not carry to the corrected source.
+- M1 Pro (2026-10-18, contended host, synchronized phases, ledger row 14):
+  Talker 18.01 s (35.4 %), Predictor 26.63 s (52.3 %), codec 4.23 s (8.3 %),
+  conditioning 1.34 s, sampling 0.55 s of 50.87 s wall for 53.60 s audio
+  (RTF 0.949; warm unprofiled 0.921); 670 frames; MLX peak 6.08 GB. The
+  whole-hot-frame compile signal (+5.8%, +7.5% medians, unqualified) predates a
+  codec FP32 promotion found later, so it does not carry to the corrected source.
 
 ## 1d. Readiness
 
