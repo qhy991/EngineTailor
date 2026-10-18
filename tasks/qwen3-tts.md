@@ -51,6 +51,11 @@ a direction.
   settings for the subtalker), `max_new_tokens` 512, EOS token 2150, natural
   EOS required. Out of scope: voice cloning, VoiceDesign, streaming, serving,
   quantization, shorter audio, changed seeds or caps.
+- Calibration seeds are not the workload. The proposed gate's distribution
+  check (R4, section 1b) runs the same eight utterances at extra seeds (case
+  seed + 1000 j: j = 1-16 for stock and each candidate, 17-32 for stock's A/A
+  twin) to measure output distributions. Those runs are never timed; the
+  timing workload stays at seeds 42-49.
 - Success metric (not yet registered): complete text-to-host-waveform latency
   of the eight-case suite, warmup excluded, waveform decode and host transfer
   included; also report per-frame time and real-time factor.
@@ -101,6 +106,21 @@ and propose options.
   passes the numerics but changes the sampled codes from frame 1-2, so it needs
   the audio review. Stock is at 94.0 % Predictor top-1 against the FP32 oracle:
   the old absolute 98 % floor is not part of this gate (user decision pending).
+- Proposed distribution check R4 (2026-10-18, user decisions: end to end is
+  judged by distribution; the Predictor is judged end to end with no absolute
+  top-1 floor; no quantization; the 1.05x drift budget stays; add an ASR
+  intelligibility check with Qwen3-ASR). A new criterion beside R1-R3, which
+  keep their semantics. Seed-paired code equality says nothing after a numeric
+  change (sampling diverges at frame 1-2), so a non-exact candidate is judged by
+  its outputs over 16 calibration seeds against stock's 16: (a) every run
+  valid as in R3; (b) per utterance, the mean frame count within stock's
+  [min, max]; (c) per codebook, the mean Jensen-Shannon divergence of one
+  seed's code histogram from stock's pool of the other seeds at most stock's
+  own p95; (d) per utterance, the mean Qwen3-ASR-1.7B error rate (CER for
+  Chinese, WER for English) at most stock's p95 plus one reference unit. The
+  texts spell numbers out, so both arms go through the same ASR, never against
+  zero. Thresholds and their derivation are in the `qualify_mlx.py` docstring
+  and comments.
 
 ## 1c. Phase evidence (measured, unqualified)
 
