@@ -5,6 +5,8 @@ table with commits, dead ends and result links is
 [docs/research/qwen3-tts/LEDGER.md](docs/research/qwen3-tts/LEDGER.md).
 No registered TTS gate exists, so none of them is a qualified engine change.
 
+2026-10-22 — qwen3-tts M1 Pro Graft T2 point in the engine ADMITTED_RESEARCH: whole-frame compile + 944fd18d + fused stock-rounding Predictor q/k norm-RoPE (`--predictor-kernels promoted`). Proposed gate R1-R4 pass, codes differ from stock; bench_mlx 5/5 pairs positive, median +13.56 % (contended). Ledger row 15, branch task/qwen3-tts-m1pro-graft-promoted.
+
 2026-10-15 — qwen3-tts M4 e2e final frontier ADMITTED_RESEARCH: Predictor MLP
 944fd18d at five sites, 12/12 swap-clean A/T/B blocks, A/A −0.04%, suite
 +1.66% (one-sided p 0.013), all 8 utterances byte-exact. fed144e32 / 6357a79d9.

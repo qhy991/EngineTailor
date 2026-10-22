@@ -53,8 +53,15 @@ def run(args):
     if args.implementation == "parity":
         from .kernels import apply_reference_seams
         metadata["reference_seams"] = apply_reference_seams(model, msl_predictor=args.msl_swiglu)
-    elif args.msl_swiglu:
-        raise ValueError("MSL SwiGLU is defined against the parity MLX selection")
+    elif args.msl_swiglu or args.predictor_kernels != "none":
+        raise ValueError("MSL SwiGLU and the Predictor kernels are defined against the parity MLX selection")
+    if args.predictor_kernels in {"k944", "promoted"}:
+        from .kernels import install_944
+        metadata["predictor_mlp"] = install_944(model)
+    if args.predictor_kernels == "promoted":
+        from .kernels import install_predictor_qk_norm_rope
+        metadata["predictor_qk_norm_rope"] = install_predictor_qk_norm_rope(model)
+    metadata["predictor_kernels"] = args.predictor_kernels
     metadata["msl_swiglu_scope"] = "predictor MLPs" if args.msl_swiglu else "disabled"
     mx.synchronize()
     metadata["startup_seconds"] = time.perf_counter() - started
@@ -136,6 +143,7 @@ def build_parser():
     parser.add_argument("--compile-predictor", action="store_true")
     parser.add_argument("--compile-talker", choices=["none", "block", "talker", "frame"], default="none")
     parser.add_argument("--msl-swiglu", action="store_true")
+    parser.add_argument("--predictor-kernels", choices=["none", "k944", "promoted"], default="none")
     parser.add_argument("--suite", default=str(Path(__file__).parents[1] / "testdata/utterances.json"))
     parser.add_argument("--case", default="zh_short")
     parser.add_argument("--output", required=True)

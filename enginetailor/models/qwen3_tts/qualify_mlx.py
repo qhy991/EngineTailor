@@ -7,7 +7,9 @@ Arms (one model per process; run under both Metal locks):
           (embeddings are the only BF16 outputs and are cast); the codec decoder is reloaded from its F32 checkpoint
   k944    stock with the M4 Predictor MLP frontier 944fd18d at the five Predictor MLPs
           (experiments/qwen3_tts_m4_e2e/kernel_944fd18d.py, SHA-256 checked)
-  stock and k944 also take the engine's compile options (mlx/README.md): --compile-predictor, --compile-talker
+  promoted  k944 plus the fused stock-rounding q/k norm-RoPE at the five Predictor attentions (mlx/kernels.py);
+          with --compile-talker frame it is Graft's M1 Pro T2 point p0-frame-944fd18d+pq=stock_rounding (2026-10-21)
+  stock, k944 and promoted also take the engine's compile options (mlx/README.md): --compile-predictor, --compile-talker
 
 Modes:
   e2e      the eight fixed Vivian utterances end to end (seeds 42-49): codes, first tokens, float32 waveform, EOS reason;
@@ -64,9 +66,9 @@ import sys
 import time
 from pathlib import Path
 
+from .mlx.kernels import install_944
+
 ROOT = Path(__file__).resolve().parents[3]
-KERNEL = ROOT / "experiments/qwen3_tts_m4_e2e/kernel_944fd18d.py"
-KERNEL_SHA256 = "944fd18dd4d1723763aead7927cfde505c1c0ae8e513e49e74657613d2364892"
 TARGET = ROOT / "targets/qwen3-tts-12hz-1b7-customvoice-m1pro-metal-b1"
 BUDGET = 1.05
 SWAPOUT_FLAG_PAGES = 500_000
@@ -99,12 +101,14 @@ def load_arm(arm, snapshot, manifest, upstream):
     import mlx.core as mx
     import mlx.nn as nn
     from .mlx.weights import load, strict_load
-    from .mlx.kernels import apply_reference_seams
+    from .mlx.kernels import apply_reference_seams, install_predictor_qk_norm_rope
     model, meta = load(snapshot, manifest, upstream)
-    if arm in ("stock", "k944"):
+    if arm in ("stock", "k944", "promoted"):
         meta["reference_seams"] = apply_reference_seams(model)
-    if arm == "k944":
+    if arm in ("k944", "promoted"):
         meta["candidate"] = install_944(model)
+    if arm == "promoted":
+        meta["predictor_qk_norm_rope"] = install_predictor_qk_norm_rope(model)
     if arm == "fp32":
         embedding_call = nn.Embedding.__call__
         nn.Embedding.__call__ = lambda self, x: embedding_call(self, x).astype(mx.float32)
@@ -115,48 +119,6 @@ def load_arm(arm, snapshot, manifest, upstream):
         meta["oracle"] = {"talker_predictor": "BF16 checkpoint weights promoted to FP32 in every op (FP32 activations; embeddings cast)",
                           "codec": "decoder reloaded from its F32 checkpoint", "seams": "none (BF16 rounding boundaries do not apply)"}
     return model, meta
-
-
-def install_944(model):
-    import importlib.util
-    from collections import Counter
-    from types import SimpleNamespace
-    import mlx.core as mx
-    import mlx.nn as nn
-    if sha256(KERNEL) != KERNEL_SHA256:
-        raise RuntimeError("kernel_944fd18d.py differs from 944fd18d")
-    spec = importlib.util.spec_from_file_location("final_predictor_mlp", KERNEL)
-    kernel = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(kernel)
-    modules = dict(model.named_modules())
-    names = [n for n in modules if n.startswith("talker.code_predictor.") and n.endswith(".mlp")]
-    if len(names) != 5:
-        raise RuntimeError(f"Expected five Predictor MLPs, found {names}")
-
-    class FinalMLP(nn.Module):           # final_trial.py FinalMLP: M=1 prepared row4 kernel, M=2 run(), else reference
-        def __init__(self, reference):
-            super().__init__()
-            self.reference = reference
-            weights = (reference.gate_proj.weight, reference.up_proj.weight, reference.down_proj.weight)
-            probe = mx.zeros((1, 1, 1024), dtype=mx.bfloat16)
-            m1, prepared, keywords = kernel.prepare_benchmark(probe, *weights)
-            if keywords or prepared[0] is not probe:
-                raise ValueError("Unexpected prepared-call ABI")
-            self._state = SimpleNamespace(m1=m1, m1_args=prepared[1:], weights=weights, calls=Counter())
-
-        def __call__(self, x):
-            s = self._state
-            if x.dtype == mx.bfloat16 and x.shape == (1, 1, 1024):
-                s.calls["M1"] += 1
-                return s.m1(x, *s.m1_args)
-            if x.dtype == mx.bfloat16 and x.shape == (1, 2, 1024):
-                s.calls["M2"] += 1
-                return kernel.run(x, *s.weights)
-            s.calls[f"fallback{tuple(x.shape)}"] += 1
-            return self.reference(x)
-    from mlx.utils import tree_unflatten
-    model.update_modules(tree_unflatten([(n, FinalMLP(modules[n])) for n in names]))
-    return {"kernel": str(KERNEL.relative_to(ROOT)), "sha256": KERNEL_SHA256, "sites": names}
 
 
 def check_options(arm, compile_predictor, compile_talker):
@@ -323,7 +285,7 @@ def collect(args):
         (d / "result.json").write_text(json.dumps(row, indent=1, ensure_ascii=False))
         rows.append(row)
         print(json.dumps({k: row[k] for k in ("case", "seed", "finish_reason", "frames", "wall_s", "swapouts")}), flush=True)
-    if args.arm == "k944":
+    if args.arm in ("k944", "promoted"):
         meta["candidate"]["calls"] = {n: dict(m._state.calls) for n, m in dict(model.named_modules()).items() if hasattr(m, "_state")}
     if gpu is not None:
         gpu.stop()
@@ -333,7 +295,7 @@ def collect(args):
            "swapouts": after["swapouts"] - before["swapouts"], "originals": args.originals, "cases": rows,
            "chip": subprocess.run(["/usr/sbin/sysctl", "-n", "machdep.cpu.brand_string"], capture_output=True, text=True).stdout.strip(),
            "source_sha256": {p.name: sha256(p) for p in sorted(Path(__file__).parent.glob("*.py"))},
-           "provenance": {k: meta[k] for k in ("upstream_revision", "execution_precision", "reference_seams", "candidate", "oracle", "gpu_idle_before_run") if k in meta}}
+           "provenance": {k: meta[k] for k in ("upstream_revision", "execution_precision", "reference_seams", "candidate", "predictor_qk_norm_rope", "oracle", "gpu_idle_before_run") if k in meta}}
     run["swapout_flagged"] = run["swapouts"] > SWAPOUT_FLAG_PAGES
     run["contended"] = max(before["load"][0], after["load"][0]) > 4.0
     (out / "run.json").write_text(json.dumps(run, indent=1, ensure_ascii=False, default=str))
@@ -609,7 +571,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("collect")
-    c.add_argument("--arm", choices=["stock", "fp32", "k944"], required=True)
+    c.add_argument("--arm", choices=["stock", "fp32", "k944", "promoted"], required=True)
     c.add_argument("--mode", choices=["e2e", "teacher"], required=True)
     c.add_argument("--originals")
     c.add_argument("--out", required=True)

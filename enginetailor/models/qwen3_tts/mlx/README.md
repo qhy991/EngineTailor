@@ -64,6 +64,12 @@ original MLX arithmetic selection. Experimental flags are:
 | `--compile-talker talker` | All28 Talker layers, final norm and head in one hot-step graph |
 | `--compile-talker frame` | Talker, first-code sampling, all15 predictor steps, next-input construction and KV updates |
 | `--msl-swiglu` | Explicit MSL SiLU/BF16-round/multiply in predictor MLPs only; disabled by default |
+| `--predictor-kernels k944` | The M4 Predictor MLP frontier 944fd18d at the five Predictor MLPs (M = 1, 2) |
+| `--predictor-kernels promoted` | k944 plus one fused q/k RMSNorm + RoPE launch per Predictor attention at T 1, rounding where the stock ops round (`qk_norm_rope_stock.metal`, from Graft 2026-10-21) |
+
+`--compile-talker frame --predictor-kernels promoted` is the M1 Pro point Graft's
+T2 promoted on 2026-10-21 (`p0-frame-944fd18d+pq=stock_rounding`, 0.878x stock,
+contended host). It is not a registered TTS admission; see `tasks/qwen3-tts.md`.
 
 Stateful graph modes use native prefill and native cache growth. Full-capacity
 attention uses a validity mask, so it requires numerical verification in

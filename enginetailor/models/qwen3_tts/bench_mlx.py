@@ -20,16 +20,18 @@ def main():
     from .mlx.runtime import build_parser
     from .mlx.weights import load, digest
     from .mlx.generate import generate
-    from .mlx.kernels import apply_reference_seams, build_compiled_predictor, CompiledFrame
+    from mlx.utils import tree_unflatten
+    from .mlx.kernels import apply_reference_seams, build_compiled_predictor, CompiledFrame, install_944, install_predictor_qk_norm_rope
 
     parser = build_parser()
     parser.set_defaults(case="all")
     parser.add_argument("--pairs", type=int, default=5, choices=range(1, 6))
-    parser.add_argument("--candidate", choices=["predictor", "frame"], default="predictor")
+    parser.add_argument("--candidate", choices=["predictor", "frame", "promoted"], default="predictor")
     args = parser.parse_args()
     if args.teacher or args.profile or args.capture_logits or args.text:
         parser.error("Paired full-request timing uses fixed suite free generation without diagnostic observers")
-    if args.implementation != "parity" or args.compile_predictor or args.compile_talker != "none" or args.msl_swiglu:
+    if (args.implementation != "parity" or args.compile_predictor or args.compile_talker != "none" or args.msl_swiglu
+            or args.predictor_kernels != "none"):
         parser.error("This benchmark selects its explicit --candidate; runtime selection flags do not apply")
     if not mx.metal.is_available():
         raise RuntimeError("Metal is required")
@@ -44,7 +46,16 @@ def main():
     model, provenance = load(args.snapshot, args.checkpoint_manifest, args.mlx_source_manifest)
     seams = apply_reference_seams(model)
     compiled = build_compiled_predictor(model, suite["generation"]) if args.candidate == "predictor" else None
-    frame = CompiledFrame(model, suite["generation"]) if args.candidate == "frame" else None
+    frame = CompiledFrame(model, suite["generation"]) if args.candidate in ("frame", "promoted") else None
+    swaps, kernels = {}, []
+    if args.candidate == "promoted":
+        # One model, two module sets: the baseline runs the parity modules, the candidate the Predictor kernels,
+        # swapped in before each arm. The compiled frame traces on its first candidate call, after the swap.
+        parity = dict(model.named_modules())
+        kernels = [install_944(model), install_predictor_qk_norm_rope(model)]
+        sites = [n for k in kernels for n in k["sites"]]
+        promoted = dict(model.named_modules())
+        swaps = {"baseline": [(n, parity[n]) for n in sites], "candidate": [(n, promoted[n]) for n in sites]}
     mx.synchronize()
     startup = time.perf_counter() - started
     source_root = Path(__file__).parent
@@ -54,6 +65,7 @@ def main():
         protocol=f"One selected-suite warmup per arm; {args.pairs} alternating AB/BA pairs over {len(cases)} cases; same source/weights/settings, fresh per-request caches and seed. No optional stopping.",
         actual_pairs=args.pairs, baseline="parity MLX", candidate=args.candidate,
         compile_scope="predictor only" if args.candidate == "predictor" else "whole hot codec-frame; native prefill/growth, host EOS decision",
+        predictor_kernels=kernels,
         device=mx.device_info())
     provenance.update(python_executable=sys.executable, python_version=sys.version, argv=sys.argv,
         environment={d.metadata["Name"]: d.version for d in importlib.metadata.distributions()},
@@ -61,6 +73,8 @@ def main():
     (out / "provenance.json").write_text(json.dumps(provenance, indent=2))
 
     def arm(label, directory):
+        if swaps:
+            model.update_modules(tree_unflatten(swaps[label]))
         rows = []
         for case in cases:
             folder = directory / case["id"]

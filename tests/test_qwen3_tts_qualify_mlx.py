@@ -182,6 +182,7 @@ def test_null_false_failure_and_power_of_the_rule():
 
 def test_compile_options_follow_the_engine():
     q.check_options("k944", True, "block")
-    for arm, cp, ct in (("stock", True, "frame"), ("fp32", False, "talker"), ("fp32", True, "none"), ("stock", False, "graph")):
+    q.check_options("promoted", False, "frame")
+    for arm, cp, ct in (("stock", True, "frame"), ("promoted", True, "frame"), ("fp32", False, "talker"), ("fp32", True, "none"), ("stock", False, "graph")):
         with pytest.raises(ValueError):
             q.check_options(arm, cp, ct)
