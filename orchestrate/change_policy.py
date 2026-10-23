@@ -58,6 +58,11 @@ WHOLE_FILE_PATTERNS = (
     "enginetailor/models/qwen3_asr/__init__.py",
     "targets/qwen3-asr-17b-m2-bf16-offline-v1/**",
     "tests/test_qwen3_asr*.py",
+    # d3-lite: the measurement entry and the vendored stock GDN kernel feed the oracle and stock anchors.
+    "enginetailor/models/d3lite/collect.py",
+    "enginetailor/models/d3lite/vendor/**",
+    "enginetailor/models/d3lite/__init__.py",
+    "tests/test_d3lite*.py",
     "enginetailor/models/minicpm/contract.py",
     "enginetailor/models/minicpm/reference.py",
     "enginetailor/models/minicpm/__init__.py",

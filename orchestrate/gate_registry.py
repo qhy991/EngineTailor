@@ -82,6 +82,16 @@ GATES = {
         max_shape_positionals=0,
         smoke_module="enginetailor.models.qwen3_asr.smoke",
     ),
+    # d3-lite decision model on the Apple GPU (M1 Pro lane): 48 fixed real prompts, the FP32 MLX oracle and stock
+    # as the anchor (R1 decisions, R2 2x-stock drift, R3 repeat bytes); the control reverses the candidate's
+    # probabilities and must be rejected by the unchanged rule.
+    "enginetailor.models.d3lite.gate_final": GateCapability(
+        precisions=frozenset({"bf16"}),
+        allowed_flags=frozenset(),
+        control=ControlInvocation(argv_suffix=("--control",)),
+        max_shape_positionals=0,
+        smoke_module="enginetailor.models.d3lite.smoke",
+    ),
     "enginetailor.models.qwen_image21.gate": GateCapability(
         precisions=frozenset({"mlx_affine_q4_mixed_bf16"}),
         allowed_flags=frozenset({"--mode"}),
