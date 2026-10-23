@@ -1,5 +1,7 @@
 # EngineTailor experience ledger
 
+2026-10-23 — d3-lite M1 Pro MLX ADMITTED_RESEARCH (contended, load <= 4.6): Graft d3-mlx executor and its promoted point ported as enginetailor/models/d3lite (f16 + compile=model + ApxInf GDN eight-lane, conv, RoPE + Graft gdn_fused_prep). Probabilities byte-equal to Graft receipts on 48/48 gate cases for oracle, stock and promoted; gate passed (numerics differ; within budget), worst |dp| 2.51e-2 vs stock 2.32e-2. bench: 12/12 valid blocks, A/A -0.04 % (usable), candidate +25.8 % HL (p 2.4e-4), suite 3529 -> 2808 ms. No registered task gate; the workload is local prompts, not the Jev suite.
+
 2026-10-08 — minicpm-astra-msl-query-qualification TESTED_STOP: exact query
 RMSNorm128/native-order RoPE MSL restored as ee7c2575 on df22, manual DSpark ON.
 Worker40 1100.502321→1102.245532ms, ratio1.001584014/upper95%1.004486708;

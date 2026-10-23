@@ -59,6 +59,27 @@ Full license text: licenses/Apache-2.0.txt
       taken from the same openpi / LeRobot reference implementation.
 
 --------------------------------------------------------------------------
+ApxInf — Apache License 2.0
+https://github.com/infinigence/ApxInf (pin f140b1179821dcd5b6b84eff84e1fe50313c0e46)
+Full license text: licenses/Apache-2.0.txt
+
+  enginetailor/models/d3lite/native/gated_delta_four_values.metal
+  enginetailor/models/d3lite/native/gated_delta_eight_lanes.metal
+  enginetailor/models/d3lite/native/causal_depthwise_conv.metal
+  enginetailor/models/d3lite/native/rope_half_split.metal
+      Copied unchanged from ApxInf `crates/apxinf-mlx/native`. The GDN and
+      RoPE kernels themselves adapt MLX-VLM 0.7.4 (MIT, Prince Canuma), as
+      their headers state.
+
+--------------------------------------------------------------------------
+mlx-lm — MIT License
+https://github.com/ml-explore/mlx-lm
+
+  enginetailor/models/d3lite/vendor/mlx_lm_gated_delta.py
+      mlx-lm 0.31.3 `mlx_lm/models/gated_delta.py`, body byte-identical;
+      the header records the source, version, hash and license text.
+
+--------------------------------------------------------------------------
 The `native/` operators are original work. Each carries a `provenance.txt`
 recording the exact nvcc invocation that produced its artifact, and a
 "Provenance:" block stating that no third-party kernel source was copied --
