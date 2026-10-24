@@ -518,3 +518,5 @@ new yield-before-submit hypothesis, not recovery of the failed form.
 - 2026-10-24T09:36:30Z campaign-merge **m1pro-residual-gap-16k** [STOP] gate=PASS suite_tpot_ms 53.119->57.177 — Archive-only attribution of the fusion-vs-stock-MLX TPOT residual on the M1 Pro. Same-process paired A/B (10 alternating repeats/tier, 128 greedy tokens, fresh 
 
 - 2026-10-24T10:32:57Z campaign-merge **m1pro-requalify-seams** [STOP] gate=PASS suite_tpot_ms 64.3715->57.2034 — The pinned fusion fast path re-qualifies its 11.1 % TPOT win and 218/218 gate on the current base, but a reproducible, statistically significant 1K TTFT regress
+
+- 2026-10-24T11:37:04Z campaign-merge **m1pro-seams-only** [STOP] gate=PASS suite_tpot_ms 64.3282->59.1223 — The seams-only split keeps the TPOT win (suite 64.3282 -> 59.1223 ms, +8.81 % HL, p=0.000977, gate 218/218, semantics clean) but does not clear the TTFT guard a
