@@ -512,3 +512,5 @@ new yield-before-submit hypothesis, not recovery of the failed form.
 - 2026-10-11 Qwen Image exp05-final443e9dec:206.517s/468.113s vs descriptive stock202.176s/463.554s; exact RGB/resource pass, earlier screen gains not reproduced, stability unknown. Owner increased total quota6→64 with all six records retained and original clock unchanged; continue experimental search, no integration. Evidence: campaigns/qwen-image21-m4-12h-20261011-s01/hmz-evaluations/exp05-final/ROOT-REVIEW.json.
 
 - 2026-10-11 Qwen Image exp06fb47585e: block-local transient decoded output + block compilation, one wide image456.291s vs descriptive463.554s, MLXpeak5.988GB vs7.889GB resident path. ExactRGB/resource and root visual pass; unpaired speed/stability and causal attributionunknown. Archive: campaigns/qwen-image21-m4-12h-20261011-s01/hmz-evaluations/exp06-screen/ROOT-REVIEW.json.
+
+- 2026-10-24T07:53:52Z campaign-merge **qwen3-m1pro-ctx** [STOP] gate=PASS suite_tpot_ms 64.237->57.228 — The fused-seam fast path is a large, statistically solid win over the dispatch base with the gate green, but it still trails stock mlx_lm at all three tiers, so
