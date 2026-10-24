@@ -1,5 +1,39 @@
 # Qwen3-0.6B BF16 on the Apple M1 Pro: TTFT and TPOT over 1K/4K/16K context, 24 h
 
+## Owner amendment 2026-10-24 16:00 CST: the MLX floor is a target, not a veto
+
+The owner, after task `qwen3-m1pro-ctx` (direction `m1pro-parity-seams-fastpath`)
+measured suite TPOT 64.237 -> 57.228 ms (-10.9 %, p = 0.00098) with GATE PASS
+218/218 and was archived as STOP only because of the per-tier MLX floor:
+"我觉得这个快了，就应该采纳，然后继续优化吧，请你给我继续优化"
+("this is faster, it should be adopted; then keep optimizing").
+
+This amendment supersedes the MLX-floor wording below; everything else stands.
+
+- Admission (WIN/ENABLE): the candidate beats the dispatch base under the
+  unchanged paired rule, passes the unchanged gate and semantic review, and has
+  no significant per-tier TTFT regression. Read it from the bench's
+  `bench-context.json` verdict: `valid_blocks >= 10`, `tpot.admitted`,
+  `ttft.no_cell_regression`, `tpot_twin.usable` and `ttft_twin.usable`, and
+  `tokens_ok`. A `BENCH REJECT` whose only reason is
+  `candidate TPOT slower than MLX at ...` is admitted under this amendment.
+  The bench code is unchanged.
+- The MLX ratios stay mandatory: every RESULT reports `tpot_mlx_ratio` and
+  `ttft_mlx_ratio` per tier for the candidate (and the base). Closing the gap
+  to stock MLX (ratio <= 1.00 at every tier) remains the campaign's goal; it no
+  longer blocks admission.
+- The archived candidate `08e12ce4` (task `qwen3-m1pro-ctx`, candidate_fusion.py
+  sha256 6a2afd11...) is to be admitted through the normal flow: a
+  re-qualification task that lands exactly that source on the dispatch base,
+  re-times it with the registered bench, reruns gate and semantic review, and
+  reports WIN; then the supervisor's independent verification and merge make
+  it the new tip. The campaign clock and counters are not reset.
+- After it lands, continue the remaining directions from the new tip, at the
+  operator level: m1pro-pipelined-decode, m1pro-decoder-block-validate,
+  m1pro-op-level-16k (the measured residual is ~0.7-1.0 ms/token of per-layer
+  Python/seam dispatch vs `mlx_lm.generate_step`, ~1.9 ms/token at 16K) and
+  m1pro-prefill-chunk.
+
 ## Owner objective and decisions
 
 Run a governed source-optimization campaign in tmux for 24 hours on the
