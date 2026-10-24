@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "model": "Qwen/Qwen3-0.6B",
+  "revision": "c1899de289a04d12100db370d81485cdf75e47ca",
+  "hardware": {"device_name": "Apple M1 Pro", "memory_bytes": 17179869184},
+  "workloads": [
+    {"name": "ctx-1k", "prompt_tokens": 1024, "steps": 128, "max_context": 1152},
+    {"name": "ctx-4k", "prompt_tokens": 4096, "steps": 128, "max_context": 4224},
+    {"name": "ctx-16k", "prompt_tokens": 16384, "steps": 128, "max_context": 16512}
+  ],
+  "variants": ["public", "fusion"],
+  "benchmark": "enginetailor.models.mlx.bench_context",
+  "timeout_seconds": 5400
+}
