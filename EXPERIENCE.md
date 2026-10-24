@@ -516,3 +516,5 @@ new yield-before-submit hypothesis, not recovery of the failed form.
 - 2026-10-24T07:53:52Z campaign-merge **qwen3-m1pro-ctx** [STOP] gate=PASS suite_tpot_ms 64.237->57.228 — The fused-seam fast path is a large, statistically solid win over the dispatch base with the gate green, but it still trails stock mlx_lm at all three tiers, so
 
 - 2026-10-24T09:36:30Z campaign-merge **m1pro-residual-gap-16k** [STOP] gate=PASS suite_tpot_ms 53.119->57.177 — Archive-only attribution of the fusion-vs-stock-MLX TPOT residual on the M1 Pro. Same-process paired A/B (10 alternating repeats/tier, 128 greedy tokens, fresh 
+
+- 2026-10-24T10:32:57Z campaign-merge **m1pro-requalify-seams** [STOP] gate=PASS suite_tpot_ms 64.3715->57.2034 — The pinned fusion fast path re-qualifies its 11.1 % TPOT win and 218/218 gate on the current base, but a reproducible, statistically significant 1K TTFT regress
