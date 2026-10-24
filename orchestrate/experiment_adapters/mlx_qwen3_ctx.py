@@ -23,7 +23,7 @@ def validate(target):
 
 
 def semantic_runtime(target):
-    return "mlx"
+    return "mlx-m1pro"
 
 
 def resolve_model(target, python, offline, run):

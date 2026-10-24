@@ -38,12 +38,14 @@ POLICY = (
 GENERATION = {"sampling": "greedy", "thinking": False, "max_new_tokens": 160,
               "max_context": 2048, "stop": "checkpoint EOS or token budget"}
 RUNTIME = "mlx"
+# The public MLX runner on a host other than the M4: the same worker, judged against this config's hardware.
+LOCAL_CONFIGS = {"mlx-m1pro": "targets/qwen3-06b-m1pro-bf16-ctx/semantic-host.json"}
 
 
 def configure_target(runtime: str, suite: Path | None):
     """Select one supported execution adapter and an experiment-owned corpus."""
     global RUNTIME, SUITE, MODEL, REVISION, GENERATION
-    if runtime not in {"mlx", "mlx-m4", "qwen3-cuda", "minicpm-mlx", "qwen3-asr-mlx"}:
+    if runtime not in {"mlx", "mlx-m4", "mlx-m1pro", "qwen3-cuda", "minicpm-mlx", "qwen3-asr-mlx"}:
         raise ValueError("unsupported semantic runtime")
     if runtime in {"qwen3-cuda", "minicpm-mlx", "qwen3-asr-mlx"} and suite is None:
         raise ValueError("semantic review requires an experiment-specific suite")
@@ -196,8 +198,13 @@ def local_snapshot(requested: Path | None) -> Path:
             raise ValueError("semantic collection requires an existing local checkpoint")
         return Path(raw).resolve()
     trusted_imports()
-    from orchestrate.local_experiment import DEFAULT_CONFIG, load_config, resolve_model
-    return resolve_model(load_config(DEFAULT_CONFIG), requested)
+    from orchestrate.local_experiment import load_config, resolve_model
+    return resolve_model(load_config(local_config()), requested)
+
+
+def local_config() -> Path:
+    from orchestrate.local_experiment import DEFAULT_CONFIG
+    return Path(__file__).resolve().parents[1] / LOCAL_CONFIGS[RUNTIME] if RUNTIME in LOCAL_CONFIGS else DEFAULT_CONFIG
 
 
 def evidence_tokenizer(snapshot: Path):
@@ -556,7 +563,7 @@ def collect(args) -> int:
             environment = {"runtime": RUNTIME, "python": sys.version.split()[0]}
             lease = minicpm_metal_lock()
         else:
-            from orchestrate.local_experiment import DEFAULT_CONFIG, load_config, metal_lock, preflight
+            from orchestrate.local_experiment import load_config, metal_lock, preflight
             environment = None
             lease = metal_lock()
         with lease:
@@ -572,7 +579,7 @@ def collect(args) -> int:
                     raise ValueError("MiniCPM experiment requires Apple M4 with 16 GiB")
                 environment["hardware"] = hardware
             if environment is None:
-                environment = preflight(load_config(DEFAULT_CONFIG))
+                environment = preflight(load_config(local_config()))
             suite = read_suite()
             (output / "suite.json").write_bytes(SUITE.read_bytes())
             snapshot = snapshot_identity(local_snapshot(args.snapshot))
@@ -764,7 +771,7 @@ def check_review(args) -> int:
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--runtime", choices=("mlx", "mlx-m4", "qwen3-cuda", "minicpm-mlx", "qwen3-asr-mlx"),
+    parser.add_argument("--runtime", choices=("mlx", "mlx-m4", "mlx-m1pro", "qwen3-cuda", "minicpm-mlx", "qwen3-asr-mlx"),
                         default=os.environ.get("ENGINETAILOR_SEMANTIC_RUNTIME", "mlx"))
     parser.add_argument("--suite", type=Path,
                         default=os.environ.get("ENGINETAILOR_SEMANTIC_SUITE"))
