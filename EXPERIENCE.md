@@ -514,3 +514,5 @@ new yield-before-submit hypothesis, not recovery of the failed form.
 - 2026-10-11 Qwen Image exp06fb47585e: block-local transient decoded output + block compilation, one wide image456.291s vs descriptive463.554s, MLXpeak5.988GB vs7.889GB resident path. ExactRGB/resource and root visual pass; unpaired speed/stability and causal attributionunknown. Archive: campaigns/qwen-image21-m4-12h-20261011-s01/hmz-evaluations/exp06-screen/ROOT-REVIEW.json.
 
 - 2026-10-24T07:53:52Z campaign-merge **qwen3-m1pro-ctx** [STOP] gate=PASS suite_tpot_ms 64.237->57.228 — The fused-seam fast path is a large, statistically solid win over the dispatch base with the gate green, but it still trails stock mlx_lm at all three tiers, so
+
+- 2026-10-24T09:36:30Z campaign-merge **m1pro-residual-gap-16k** [STOP] gate=PASS suite_tpot_ms 53.119->57.177 — Archive-only attribution of the fusion-vs-stock-MLX TPOT residual on the M1 Pro. Same-process paired A/B (10 alternating repeats/tier, 128 greedy tokens, fresh 
