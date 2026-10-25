@@ -23,7 +23,9 @@ module defines one, else with the trusted session loop (`prefill_top1`, then `de
 arm's tokens must equal that arm's trusted session loop, and every later visit must reproduce its warmup tokens.
 
 Schedule and verdict. A block visits the arms in a shuffled order and then its reverse (ABBA/BAAB for every pair);
-a visit runs each tier once. A block with swap-outs, swap growth or thermal pressure is void; blocks continue until
+a visit first runs one untimed request at the smallest tier, then runs each tier once, timed. The untimed request
+absorbs the macOS memory-compressor decompression an arm pays after idling through another arm's 16K visit
+(owner amendment 2026-10-25, task m1pro-ttft-slowmode); its tokens must also match the warmup. A block with swap-outs, swap growth or thermal pressure is void; blocks continue until
 `--blocks` are valid or `--max-blocks` have run. `rank_stats.timing_verdict` judges the candidate against the
 baseline on TPOT (primary: every tier weighted 1, i.e. the sum of the tier TPOTs) and on TTFT (guard: no tier
 significantly slower by more than 1 %). The MLX floor is the median over valid blocks of the per-block
@@ -413,6 +415,17 @@ def summary_rows(blocks, arms, tiers):
     return rows
 
 
+def timed_visit(arm, tiers, keys, expected):
+    """One visit: an untimed request at the smallest tier, then each tier once, timed. Returns (visit, tokens stable)."""
+    stable = arm.request('run', min(tiers))['tokens_sha256'] == expected[min(tiers)]
+    visit = {'ttft': {}, 'tpot': {}}
+    for tier, key in zip(tiers, keys):
+        reply = arm.request('run', tier)
+        visit['ttft'][key], visit['tpot'][key] = reply['ttft_ms'], reply['tpot_ms']
+        stable &= reply['tokens_sha256'] == expected[tier]
+    return visit, stable
+
+
 def export_baseline(ref, into):
     sha = subprocess.run(['git', '-C', str(ROOT), 'rev-parse', '--verify', f'{ref}^{{commit}}'], capture_output=True,
                          text=True, check=True).stdout.strip()
@@ -444,7 +457,7 @@ def run(args):
     scratch = Path(tempfile.mkdtemp(prefix='bench-context-'))
     arms = {}
     start = host_snapshot()
-    report = {'schema': 'enginetailor.mlx_bench_context.v1', 'suite_sha256': SUITE_SHA256, 'tiers': list(tiers),
+    report = {'schema': 'enginetailor.mlx_bench_context.v2', 'visit_warmup': 'untimed smallest tier', 'suite_sha256': SUITE_SHA256, 'tiers': list(tiers),
               'output_tokens': OUTPUT_TOKENS, 'host_start': start, 'blocks': [], 'stopped': None}
     try:
         base_sha = export_baseline(ref, scratch)
@@ -486,11 +499,9 @@ def run(args):
                 break
             calls = []
             for name in order:
-                visit = {'ttft': {}, 'tpot': {}}
-                for tier, key in zip(tiers, keys):
-                    reply = arms[name].request('run', tier)
-                    visit['ttft'][key], visit['tpot'][key] = reply['ttft_ms'], reply['tpot_ms']
-                    tokens_ok &= reply['tokens_sha256'] == warm[('baseline' if name == 'twin' else name, tier)]
+                expected = {tier: warm[('baseline' if name == 'twin' else name, tier)] for tier in tiers}
+                visit, stable = timed_visit(arms[name], tiers, keys, expected)
+                tokens_ok &= stable
                 calls.append(visit)
             after = host_snapshot()
             block = {'order': order, 'calls': calls, 'host_before': before, 'host_after': after,

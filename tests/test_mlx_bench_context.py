@@ -136,3 +136,25 @@ def test_resource_stop_on_swap_growth_and_disk():
     assert bc.resource_stop(start, {'swap_used': 4000.0, 'disk_free': 100 << 30}) is None
     assert 'swap grew' in bc.resource_stop(start, {'swap_used': 5200.0, 'disk_free': 100 << 30})
     assert 'free disk' in bc.resource_stop(start, {'swap_used': 1000.0, 'disk_free': 7 << 30})
+
+
+class FakeArm:
+    def __init__(self, sha='ok'):
+        self.calls, self.sha = [], sha
+
+    def request(self, op, tier):
+        self.calls.append((op, tier))
+        slow = 210.0 if len(self.calls) == 1 else 0.0
+        return {'ttft_ms': 500.0 + slow + tier / 100, 'tpot_ms': 10.0, 'tokens_sha256': self.sha}
+
+
+def test_a_visit_starts_with_an_untimed_smallest_tier_request():
+    arm = FakeArm()
+    visit, stable = bc.timed_visit(arm, (1024, 4096, 16384), TIERS, {1024: 'ok', 4096: 'ok', 16384: 'ok'})
+    assert arm.calls == [('run', 1024), ('run', 1024), ('run', 4096), ('run', 16384)]
+    assert visit['ttft']['1024'] == pytest.approx(510.24) and stable
+
+
+def test_an_unstable_untimed_request_marks_the_visit_unstable():
+    _, stable = bc.timed_visit(FakeArm('changed'), (1024, 4096, 16384), TIERS, {1024: 'ok', 4096: 'ok', 16384: 'ok'})
+    assert not stable

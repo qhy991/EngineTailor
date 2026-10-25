@@ -1,5 +1,34 @@
 # Qwen3-0.6B BF16 on the Apple M1 Pro: TTFT and TPOT over 1K/4K/16K context, 24 h
 
+## Owner amendment 2026-10-25 13:40 CST: bench warm-up visit, and a 20 h second window
+
+The owner, after task `m1pro-ttft-slowmode` attributed the 1K TTFT slow mode
+(+210 ms in 3-tier schedules, also on base and twin) to macOS memory-compressor
+decompression paid by an arm after idling through another arm's 16K visit:
+"同意，选4吧，然后延长现在的campaign，再执行20h" and "同意" to the
+bench-protocol fix. The first campaign `qwen3-m1pro-ctx-20261024` is closed
+(frontier in `EXPERIENCE.md`, commit af0e424e); the tooling cannot extend a
+campaign in `replan_required`, so the second window is a new campaign,
+`qwen3-m1pro-ctx-20261025`, 20 h, launched from this main.
+
+- Bench protocol change (owner-authored, this commit): every timed visit now
+  starts with one untimed request at the smallest tier, whose tokens must also
+  match the warmup. Admission rule, tiers, blocks, contamination rule, gate and
+  semantic review are unchanged. Report schema is
+  `enginetailor.mlx_bench_context.v2`; v1 numbers are not pooled with v2.
+- First task of the new window: re-qualify the verified-but-unmerged seam win
+  under the v2 bench, exactly the source of `a94d02ff`
+  (task `m1pro-seams-blocksoff`, branch `task/m1pro-seams-blocksoff`; TPOT
+  64.24 -> 59.60 ms, +7.8 %, gate 218/218). If it is admitted, it lands through
+  the normal verification and merge; if the 1K TTFT guard still rejects, report
+  it, do not re-run until it passes. `08e12ce4` (+12.6 % TPOT) may be tried next
+  the same way.
+- Then continue the unresolved directions from the new tip, at the operator
+  level: m1pro-pipelined-decode, m1pro-op-level-16k, m1pro-prefill-chunk,
+  m1pro-decoder-block-validate.
+- Everything else in this objective stands, including the 2026-10-24
+  amendment (the MLX floor reports, it does not veto).
+
 ## Owner amendment 2026-10-24 16:00 CST: the MLX floor is a target, not a veto
 
 The owner, after task `qwen3-m1pro-ctx` (direction `m1pro-parity-seams-fastpath`)
