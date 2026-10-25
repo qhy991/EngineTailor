@@ -532,3 +532,5 @@ new yield-before-submit hypothesis, not recovery of the failed form.
 - 2026-10-25T10:30:50Z campaign-merge **m4ctx-baseline-r2** [FAIL] gate=PASS — Resource guard FAIL with unchanged source and prior gate/control PASS. Benchmark calibration and diagnostic coverage are incomplete. No performance win or sourc
 
 - 2026-10-25T11:48:39Z campaign-merge **m4ctx-pipelined-generate** [FAIL] gate=PASS suite_tpot_ms 70.746840947->67.509132783 — One scheduling candidate completed its screen, registered benchmark, numerical gate, negative control and semantic review. Semantic rejection blocks acceptance.
+
+- 2026-10-25T15:16:03Z campaign-merge **m4ctx-parity-seams-r2** [STOP] gate=PASS suite_tpot_ms 73.68894652359799->69.21708038384898 — STOP because TPOT twin calibration failed; gate 220/222, corrupted control 0/222, and all 16 frozen answers identical.
