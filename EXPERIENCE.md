@@ -530,3 +530,5 @@ new yield-before-submit hypothesis, not recovery of the failed form.
 - 2026-10-25T08:27:21Z campaign-merge **m4ctx-baseline-profile** [STOP] gate=n/a — Humanize execution inconclusive
 
 - 2026-10-25T10:30:50Z campaign-merge **m4ctx-baseline-r2** [FAIL] gate=PASS — Resource guard FAIL with unchanged source and prior gate/control PASS. Benchmark calibration and diagnostic coverage are incomplete. No performance win or sourc
+
+- 2026-10-25T11:48:39Z campaign-merge **m4ctx-pipelined-generate** [FAIL] gate=PASS suite_tpot_ms 70.746840947->67.509132783 — One scheduling candidate completed its screen, registered benchmark, numerical gate, negative control and semantic review. Semantic rejection blocks acceptance.
