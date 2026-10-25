@@ -1,14 +1,4 @@
-"""Focused tests for the ``fusion`` external MLX candidate lane.
-
-Three tiers: a weight-free structural test of the install/cleanup contract that
-always runs, an MLX-guarded contract test of the ``mx.fast`` norm/RoPE seams
-(they are deliberately *not* bit-equal to the oracle seams -- the registered
-gate is the accept authority), and the seams-only split contract: this variant
-must NOT export ``generate_tokens``, so the bench times the trusted session loop
-instead of the lookahead generator, and must leave the compiled decoder-block
-install OFF by default (it is the measured 1K TTFT carrier; the env override is
-a debugging switch only).
-"""
+"""Fusion install, exact seam arithmetic, and token retirement contracts."""
 
 from __future__ import annotations
 
@@ -63,7 +53,7 @@ def test_candidate_variant_matches_registry():
 
 
 def test_install_patches_exact_instance_set_and_returns_cleanup(monkeypatch):
-    monkeypatch.delenv("ENGINETAILOR_FUSION_BLOCKS", raising=False)
+    monkeypatch.delenv("ENGINETAILOR_FUSION_PARITY_KERNELS", raising=False)
     n_layers = 2
     model = _fake_model(n_layers)
     runner = _RecordingRunner(model)
@@ -82,28 +72,23 @@ def test_install_patches_exact_instance_set_and_returns_cleanup(monkeypatch):
 
     assert {id(c[0]) for c in rope_calls} == {id(r) for r in ropes}
     assert {id(c[0]) for c in norm_calls} == {id(n) for n in norms}
-    assert all(c[1] is fusion._fast_rope for c in rope_calls)
-    assert all(c[1] is fusion._fast_rmsnorm for c in norm_calls)
-    # The compiled decoder-block install is OFF by default: it is the measured
-    # 1K TTFT carrier on the M1 Pro, so no layer gets a private block call.
+    from enginetailor.models.mlx.fusion_kernels import parity_rope, parity_rmsnorm
+    assert all(c[1] is parity_rope for c in rope_calls)
+    assert all(c[1] is parity_rmsnorm for c in norm_calls)
     blocks = [c for c in runner.calls if c[2] == "fusion_decoder_block"]
     assert blocks == []
 
 
-def test_install_compiles_decoder_blocks_only_when_opted_in(monkeypatch):
-    """The env override survives for debugging; the default does not use it."""
+def test_compiled_parity_rollback_installs_same_instance_set(monkeypatch):
+    from enginetailor.models.mlx.runner import _compiled_table_rope, _compiled_weight_rmsnorm
 
-    n_layers = 2
-    monkeypatch.setenv("ENGINETAILOR_FUSION_BLOCKS", "1")
-    runner = _RecordingRunner(_fake_model(n_layers))
+    monkeypatch.setenv("ENGINETAILOR_FUSION_PARITY_KERNELS", "0")
+    runner = _RecordingRunner(_fake_model(2))
     fusion.install(runner)
-    blocks = [c for c in runner.calls if c[2] == "fusion_decoder_block"]
-    assert len(blocks) == n_layers
-
-    monkeypatch.setenv("ENGINETAILOR_FUSION_BLOCKS", "0")
-    runner = _RecordingRunner(_fake_model(n_layers))
-    fusion.install(runner)
-    assert [c for c in runner.calls if c[2] == "fusion_decoder_block"] == []
+    assert len(runner.calls) == 11
+    assert {call for _, call, _ in runner.calls} == {
+        _compiled_table_rope, _compiled_weight_rmsnorm,
+    }
 
 
 def test_cleanup_drops_only_the_memo_caches():
@@ -136,58 +121,155 @@ def test_install_rejects_a_model_without_layers():
         fusion.install(runner)
 
 
-def test_fast_seams_delegate_to_the_fused_primitives():
-    """The seams call exactly the fused primitives with the instance constants."""
-
+@pytest.mark.parametrize("width", [128, 1024])
+@pytest.mark.parametrize("rows", [1, 2, 16, 511, 512, 1023, 2047, 2048, 4095, 4096])
+def test_norm_matches_oracle_bits_for_single_and_multiple_rows(width, rows):
     mx = pytest.importorskip("mlx.core")
-
-    dims = 128
-    rope = SimpleNamespace(dims=dims, base=1_000_000.0, scale=1.0)
-    x = ((mx.arange(2 * 5 * dims, dtype=mx.float32) % 17) / 17.0 - 0.5)
-    x = x.reshape(1, 2, 5, dims).astype(mx.bfloat16)
-    got = fusion._fast_rope(rope, x, 7)
-    want = mx.fast.rope(x, dims, traditional=False, base=1_000_000.0, scale=1.0, offset=7)
-    mx.eval(got, want)
-    assert mx.array_equal(
-        mx.view(got, mx.uint16), mx.view(want, mx.uint16)
-    ), "the seam must be the fused RoPE kernel, not an approximation of it"
-
-    weight = ((mx.arange(dims, dtype=mx.float32) % 5) / 5.0 + 0.5).astype(mx.bfloat16)
-    norm = SimpleNamespace(weight=weight, eps=1e-6)
-    y = x[:, :, :1, :]
-    got = fusion._fast_rmsnorm(norm, y)
-    want = mx.fast.rms_norm(y, weight, 1e-6)
-    mx.eval(got, want)
-    assert mx.array_equal(mx.view(got, mx.uint16), mx.view(want, mx.uint16))
-
-
-def test_fast_seams_are_not_the_oracle_seams():
-    """Documents the deliberate cast change: the fused primitives differ from
-    the oracle seams by at most one BF16 ulp, never silently equal."""
-
-    mx = pytest.importorskip("mlx.core")
+    from enginetailor.models.mlx.fusion_kernels import parity_rmsnorm
     from enginetailor.models.mlx.runner import _oracle_ordered_rmsnorm
 
-    dims = 128
-    weight = ((mx.arange(dims, dtype=mx.float32) % 5) / 5.0 + 0.5).astype(mx.bfloat16)
-    oracle = SimpleNamespace(weight=weight, eps=1e-6)
-    x = ((mx.arange(dims, dtype=mx.float32) % 13) / 13.0 - 0.5)
-    x = x.reshape(1, 1, dims).astype(mx.bfloat16)
-
-    want = _oracle_ordered_rmsnorm(oracle, x)
-    got = fusion._fast_rmsnorm(oracle, x)
-    mx.eval(want, got)
-    diff = mx.abs(got.astype(mx.float32) - want.astype(mx.float32))
-    assert float(mx.max(diff).item()) <= 2 ** -7, "cast change must stay within one BF16 ulp at 1.0"
+    mx.random.seed(42)
+    x = mx.random.normal((1, rows, width)).astype(mx.bfloat16)
+    weight = (mx.random.normal((width,)) * 0.2 + 1).astype(mx.bfloat16)
+    norm = SimpleNamespace(weight=weight, eps=1e-6)
+    actual = parity_rmsnorm(norm, x)
+    expected = _oracle_ordered_rmsnorm(norm, x)
+    assert mx.array_equal(mx.view(actual, mx.uint16), mx.view(expected, mx.uint16)).item()
 
 
-def test_the_seams_only_variant_exports_no_generate_tokens():
-    """The lookahead generator is the measured 1K TTFT cost and must be gone.
+@pytest.mark.parametrize("length,offset", [(1, 1024), (1, 4096), (1, 16384), (511, 512), (512, 0), (1023, 0), (2048, 0), (2047, 2048), (4095, 0), (4096, 8192)])
+def test_rope_preserves_bits_and_transposed_layout(length, offset):
+    mx = pytest.importorskip("mlx.core")
+    from enginetailor.models.mlx.fusion_kernels import parity_rope
+    from enginetailor.models.mlx.runner import _oracle_ordered_rope
 
-    ``bench_context`` selects its engine generator with
-    ``getattr(module, 'generate_tokens', None)``; absent, it times the trusted
-    session loop.  Re-adding the attribute silently reinstates the TTFT cost.
-    """
+    mx.random.seed(19)
+    x = mx.random.normal((1, length, 8, 128)).astype(mx.bfloat16).transpose(0, 2, 1, 3)
+    rope = SimpleNamespace(dims=128, base=1_000_000.0, scale=1.0)
+    actual = parity_rope(rope, x, offset)
+    expected = _oracle_ordered_rope(rope, x, offset)
+    assert mx.array_equal(mx.view(actual, mx.uint16), mx.view(expected, mx.uint16)).item()
 
-    assert getattr(fusion, "generate_tokens", None) is None
-    assert not hasattr(fusion, "generate_tokens")
+
+def test_unsupported_geometry_uses_parity_fallback():
+    mx = pytest.importorskip("mlx.core")
+    from enginetailor.models.mlx.fusion_kernels import parity_rmsnorm, parity_rope
+    from enginetailor.models.mlx.runner import _oracle_ordered_rmsnorm, _oracle_ordered_rope
+
+    x = (mx.arange(96, dtype=mx.float32) / 97).reshape(1, 1, 1, 96).astype(mx.bfloat16)
+    norm = SimpleNamespace(weight=mx.ones((96,), dtype=mx.bfloat16), eps=1e-6)
+    assert mx.array_equal(parity_rmsnorm(norm, x), _oracle_ordered_rmsnorm(norm, x)).item()
+    rope = SimpleNamespace(dims=64, base=1_000_000.0, scale=1.0)
+    assert mx.array_equal(parity_rope(rope, x, 7), _oracle_ordered_rope(rope, x, 7)).item()
+
+
+@pytest.mark.parametrize("limit", [-1, 0, 1, 2, 5])
+def test_generator_submission_and_retirement_order(limit, monkeypatch):
+    events = []
+
+    class Token:
+        def __init__(self, value):
+            self.value = value
+
+        def reshape(self, *shape):
+            assert shape == (1, 1)
+            return self
+
+        def __getitem__(self, key):
+            return self
+
+        def item(self):
+            events.append(("read", self.value))
+            return self.value
+
+    session = SimpleNamespace(cache=object(), tokens_seen=3)
+
+    def prefill(ids):
+        assert ids == [4, 2, 9]
+        events.append(("prefill", 0))
+        return Token(0)
+
+    def model(token, *, cache):
+        assert cache is session.cache
+        events.append(("decode", token.value + 1))
+        return Token(token.value + 1)
+
+    monkeypatch.setattr(fusion, "_prefill_logits", lambda selected, ids: prefill(ids))
+    runner = SimpleNamespace(
+        mx=SimpleNamespace(
+            argmax=lambda logits, axis: logits,
+            async_eval=lambda token: events.append(("submit", token.value)),
+        ),
+        model=model,
+        new_session=lambda: session,
+    )
+    stream = fusion.generate_tokens(runner, [4, 2, 9], limit)
+    if limit > 0:
+        assert next(stream) == 0
+        assert events == [("prefill", 0), ("submit", 0), ("read", 0)]
+        assert list(stream) == list(range(1, limit))
+    else:
+        assert list(stream) == []
+        assert events == []
+    assert [value for event, value in events if event == "decode"] == list(range(1, limit))
+    assert [value for event, value in events if event == "read"] == list(range(max(limit, 0)))
+    for token in range(1, limit - 1):
+        assert events.index(("submit", token + 1)) < events.index(("read", token))
+    assert session.tokens_seen == 3 + max(limit - 1, 0)
+
+
+@pytest.mark.parametrize("length", [1, 1024, 4096, 4097, 4098, 16384])
+def test_prefill_preserves_prefix_order_and_only_materializes_cache(length):
+    calls = []
+    events = []
+    cache = object()
+
+    def call(ids):
+        calls.append(list(ids))
+        return ("logits", ids[-1])
+
+    session = SimpleNamespace(
+        _call=call,
+        _cache_state=lambda: cache,
+        mx=SimpleNamespace(
+            eval=lambda state: events.append(("eval", state)),
+            clear_cache=lambda: events.append(("clear", None)),
+        ),
+    )
+    assert fusion._prefill_logits(session, range(length)) == ("logits", length - 1)
+    assert [token for chunk in calls for token in chunk] == list(range(length))
+    assert calls[-1] == [length - 1]
+    assert all(1 <= len(chunk) <= 4096 for chunk in calls[:-1])
+    assert events == [("eval", cache), ("clear", None)] * (len(calls) - 1)
+
+
+def test_generator_matches_tiny_qwen3_session_with_fresh_cache():
+    mx = pytest.importorskip("mlx.core")
+    from mlx_lm.models.cache import make_prompt_cache
+    from mlx_lm.models.qwen3 import Model, ModelArgs
+    from enginetailor.models.mlx.runtime import MlxSession
+
+    mx.random.seed(7)
+    model = Model(ModelArgs(
+        model_type="qwen3", hidden_size=32, num_hidden_layers=1,
+        intermediate_size=64, num_attention_heads=2, num_key_value_heads=1,
+        head_dim=16, rms_norm_eps=1e-6, vocab_size=32,
+        max_position_embeddings=1024, rope_theta=1_000_000.0,
+        tie_word_embeddings=True,
+    ))
+    model.set_dtype(mx.bfloat16)
+    mx.eval(model.parameters())
+    runner = SimpleNamespace(mx=mx, model=model, _make_prompt_cache=make_prompt_cache)
+    runner.new_session = lambda: MlxSession(runner)
+
+    for prompt in ([1], [4, 2, 9], [i % 32 for i in range(515)]):
+        session = runner.new_session()
+        token = session.prefill_top1(prompt)
+        expected = [token]
+        for _ in range(7):
+            token = session.decode_top1(token)
+            expected.append(token)
+        for _ in range(2):
+            assert list(fusion.generate_tokens(runner, prompt, 8)) == expected
+        assert list(fusion.generate_tokens(runner, prompt, 1)) == expected[:1]
+    mx.synchronize()
