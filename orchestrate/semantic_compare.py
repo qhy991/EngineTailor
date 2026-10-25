@@ -39,13 +39,14 @@ GENERATION = {"sampling": "greedy", "thinking": False, "max_new_tokens": 160,
               "max_context": 2048, "stop": "checkpoint EOS or token budget"}
 RUNTIME = "mlx"
 # The public MLX runner on a host other than the M4: the same worker, judged against this config's hardware.
-LOCAL_CONFIGS = {"mlx-m1pro": "targets/qwen3-06b-m1pro-bf16-ctx/semantic-host.json"}
+LOCAL_CONFIGS = {"mlx-m1pro": "targets/qwen3-06b-m1pro-bf16-ctx/semantic-host.json",
+                 "mlx-m4ctx": "targets/qwen3-06b-m4-bf16-ctx/semantic-host.json"}
 
 
 def configure_target(runtime: str, suite: Path | None):
     """Select one supported execution adapter and an experiment-owned corpus."""
     global RUNTIME, SUITE, MODEL, REVISION, GENERATION
-    if runtime not in {"mlx", "mlx-m4", "mlx-m1pro", "qwen3-cuda", "minicpm-mlx", "qwen3-asr-mlx"}:
+    if runtime not in {"mlx", "mlx-m4", "mlx-m1pro", "mlx-m4ctx", "qwen3-cuda", "minicpm-mlx", "qwen3-asr-mlx"}:
         raise ValueError("unsupported semantic runtime")
     if runtime in {"qwen3-cuda", "minicpm-mlx", "qwen3-asr-mlx"} and suite is None:
         raise ValueError("semantic review requires an experiment-specific suite")
@@ -771,7 +772,7 @@ def check_review(args) -> int:
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--runtime", choices=("mlx", "mlx-m4", "mlx-m1pro", "qwen3-cuda", "minicpm-mlx", "qwen3-asr-mlx"),
+    parser.add_argument("--runtime", choices=("mlx", "mlx-m4", "mlx-m1pro", "mlx-m4ctx", "qwen3-cuda", "minicpm-mlx", "qwen3-asr-mlx"),
                         default=os.environ.get("ENGINETAILOR_SEMANTIC_RUNTIME", "mlx"))
     parser.add_argument("--suite", type=Path,
                         default=os.environ.get("ENGINETAILOR_SEMANTIC_SUITE"))

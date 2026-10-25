@@ -146,6 +146,7 @@ WHOLE_FILE_PATTERNS = (
     "skills/enginetailor-measurement-design/scripts/rank_stats.py",
     "tests/test_mlx_bench_context.py",
     "targets/qwen3-06b-m1pro-bf16-ctx/**",
+    "targets/qwen3-06b-m4-bf16-ctx/**",
     "tests/test_gate*.py",
     "tests/test_perf_metrics.py",
 )
