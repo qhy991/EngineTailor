@@ -546,3 +546,5 @@ new yield-before-submit hypothesis, not recovery of the failed form.
 - 2026-10-25T18:57:18Z campaign-merge **m4ctx-surround-r3** [ENABLE] gate=PASS suite_tpot_ms 67.94956463779708->66.64931626772616 — Worker ENABLE with a stable 1.946210 percent paired gain, admitted by the prospectively authorized MLX-floor-only exception, with gate/control PASS and sixteen 
 
 - 2026-10-25T19:18:15Z campaign-merge **m4ctx-addnorm-r2** [STOP] gate=PASS suite_tpot_ms 66.77988204728894->66.70328674407233 — One bit-exact residual-fusion candidate failed the prospective 16K screen; numerical and semantic checks pass, but no benchmark or source admission is justified
+
+- 2026-10-25T20:49:14Z campaign-merge **m4ctx-final-tip** [STOP] gate=PASS suite_tpot_ms 66.60215664958841->66.5270910472813 — STOP measurement complete at unchanged verified integration tip; no source admission or speedup claim.
