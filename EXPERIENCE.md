@@ -536,3 +536,5 @@ new yield-before-submit hypothesis, not recovery of the failed form.
 - 2026-10-25T15:16:03Z campaign-merge **m4ctx-parity-seams-r2** [STOP] gate=PASS suite_tpot_ms 73.68894652359799->69.21708038384898 — STOP because TPOT twin calibration failed; gate 220/222, corrupted control 0/222, and all 16 frozen answers identical.
 
 - 2026-10-25T15:53:02Z campaign-merge **m4ctx-fused-decode-r1** [STOP] gate=PASS suite_tpot_ms 69.7099834291093->66.05961778740041 — One bit-exact residual-fusion candidate failed the mandatory screening rule; no registered benchmark or source admission.
+
+- 2026-10-25T17:09:41Z campaign-merge **m4ctx-prefill-r1** [WIN] gate=PASS suite_tpot_ms 69.27034137800898->65.72441798026396 — Worker WIN under the compiled floor amendment; suite TPOT 69.270341 to 65.724418 ms, 10 valid blocks, gate 220/222, control 0/222 and 16 identical answers; inde
