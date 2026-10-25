@@ -540,3 +540,5 @@ new yield-before-submit hypothesis, not recovery of the failed form.
 - 2026-10-25T17:09:41Z campaign-merge **m4ctx-prefill-r1** [WIN] gate=PASS suite_tpot_ms 69.27034137800898->65.72441798026396 — Worker WIN under the compiled floor amendment; suite TPOT 69.270341 to 65.724418 ms, 10 valid blocks, gate 220/222, control 0/222 and 16 identical answers; inde
 
 - 2026-10-25T17:39:13Z campaign-merge **m4ctx-surround-r1** [STOP] gate=PASS suite_tpot_ms 65.44242027162608->65.06885777954145 — One exact Q/K fusion candidate failed the pre-registered screen; no formal benchmark or source admission, with numerical gate, control and frozen-output review 
+
+- 2026-10-25T17:55:59Z campaign-merge **m4ctx-surround-r2** [STOP] gate=n/a — Archive-only implementation-blocked STOP at unchanged verified base; no composed candidate, registered performance result, gate, or semantic acceptance.
