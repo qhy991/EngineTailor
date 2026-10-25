@@ -10,12 +10,17 @@ import enginetailor.models.mlx.candidate_fusion as fusion
 from enginetailor.models.mlx.runner import EXTERNAL_MLX_CANDIDATE_MODULES
 
 
+class _FakeAttention(SimpleNamespace):
+    def __call__(self, x, mask=None, cache=None):
+        return (x, mask, cache)
+
+
 def _fake_model(n_layers: int = 2):
     """A structural stand-in with the mlx-lm Qwen3 component graph."""
 
     layers = []
     for i in range(n_layers):
-        attn = SimpleNamespace(
+        attn = _FakeAttention(
             n_heads=16,
             n_kv_heads=8,
             scale=128 ** -0.5,
@@ -54,6 +59,7 @@ def test_candidate_variant_matches_registry():
 
 def test_install_patches_exact_instance_set_and_returns_cleanup(monkeypatch):
     monkeypatch.delenv("ENGINETAILOR_FUSION_PARITY_KERNELS", raising=False)
+    monkeypatch.delenv("ENGINETAILOR_FUSION_QK", raising=False)
     n_layers = 2
     model = _fake_model(n_layers)
     runner = _RecordingRunner(model)
@@ -77,6 +83,51 @@ def test_install_patches_exact_instance_set_and_returns_cleanup(monkeypatch):
     assert all(c[1] is parity_rmsnorm for c in norm_calls)
     blocks = [c for c in runner.calls if c[2] == "fusion_decoder_block"]
     assert blocks == []
+    assert [c[0] for c in runner.calls if c[2] == "fusion_qk"] == [
+        layer.self_attn for layer in model.layers
+    ]
+
+
+def test_qk_rollback_keeps_base_seams(monkeypatch):
+    monkeypatch.setenv("ENGINETAILOR_FUSION_QK", "0")
+    runner = _RecordingRunner(_fake_model(2))
+    fusion.install(runner)
+    assert len(runner.calls) == 11
+    assert all(label != "fusion_qk" for _, _, label in runner.calls)
+
+
+@pytest.mark.parametrize("length,offset", [(1, 1023), (1, 4096), (1, 16384),
+                                          (511, 512), (1023, 0), (4095, 0), (4096, 8192)])
+def test_joint_qk_matches_separate_parity_bits(length, offset):
+    mx = pytest.importorskip("mlx.core")
+    from enginetailor.models.mlx.fusion_kernels import (
+        parity_qk_norm_rope, parity_rmsnorm, parity_rope,
+    )
+    mx.random.seed(11)
+    attn = _fake_model(1).layers[0].self_attn
+    attn.q_norm.weight = mx.random.normal((128,)).astype(mx.bfloat16)
+    attn.k_norm.weight = mx.random.normal((128,)).astype(mx.bfloat16)
+    q = mx.random.normal((1, length, 16, 128)).astype(mx.bfloat16)
+    k = mx.random.normal((1, length, 8, 128)).astype(mx.bfloat16)
+    actual = parity_qk_norm_rope(attn, q, k, offset)
+    expected = [parity_rope(attn.rope, parity_rmsnorm(norm, x).transpose(0, 2, 1, 3), offset)
+                for norm, x in ((attn.q_norm, q), (attn.k_norm, k))]
+    for a, b in zip(actual, expected):
+        assert mx.array_equal(mx.view(a, mx.uint16), mx.view(b, mx.uint16)).item()
+
+
+@pytest.mark.parametrize("shape,dtype,cache", [((2, 1, 1024), "bfloat16", True),
+                                              ((1, 1, 1024), "float32", True),
+                                              ((1, 1, 1024), "bfloat16", False)])
+def test_attention_falls_back_on_ineligible_state(shape, dtype, cache):
+    mx = pytest.importorskip("mlx.core")
+    attention = _fake_model(1).layers[0].self_attn
+    call = fusion._attention_dispatch(_FakeAttention.__call__)
+    x = mx.zeros(shape, dtype=getattr(mx, dtype))
+    state = object() if cache else None
+    mask = object()
+    actual = call(attention, x, mask, state)
+    assert actual[0] is x and actual[1] is mask and actual[2] is state
 
 
 def test_compiled_parity_rollback_installs_same_instance_set(monkeypatch):
@@ -182,7 +233,8 @@ def test_generator_submission_and_retirement_order(limit, monkeypatch):
             events.append(("read", self.value))
             return self.value
 
-    session = SimpleNamespace(cache=object(), tokens_seen=3)
+    caches = [SimpleNamespace(step=256, keys=None, values=None, offset=0) for _ in range(2)]
+    session = SimpleNamespace(cache=caches, tokens_seen=3)
 
     def prefill(ids):
         assert ids == [4, 2, 9]
@@ -194,11 +246,14 @@ def test_generator_submission_and_retirement_order(limit, monkeypatch):
         events.append(("decode", token.value + 1))
         return Token(token.value + 1)
 
+    model.args = SimpleNamespace(num_key_value_heads=8, head_dim=128)
     monkeypatch.setattr(fusion, "_prefill_logits", lambda selected, ids: prefill(ids))
     runner = SimpleNamespace(
         mx=SimpleNamespace(
             argmax=lambda logits, axis: logits,
             async_eval=lambda token: events.append(("submit", token.value)),
+            bfloat16="bf16",
+            zeros=lambda shape, dtype: SimpleNamespace(shape=shape, dtype=dtype),
         ),
         model=model,
         new_session=lambda: session,
@@ -216,6 +271,48 @@ def test_generator_submission_and_retirement_order(limit, monkeypatch):
     for token in range(1, limit - 1):
         assert events.index(("submit", token + 1)) < events.index(("read", token))
     assert session.tokens_seen == 3 + max(limit - 1, 0)
+    for cache in caches:
+        assert cache.offset == 0
+        if limit > 0:
+            assert cache.keys.shape == cache.values.shape == (1, 8, 256, 128)
+            assert cache.keys.dtype == cache.values.dtype == "bf16"
+            assert cache.keys is not cache.values
+        else:
+            assert cache.keys is cache.values is None
+
+
+@pytest.mark.parametrize("prompt_len,limit,capacity", [(1024, 128, 1280), (4096, 128, 4352), (16384, 128, 16640), (128, 128, 256)])
+def test_generator_presizes_only_fresh_request_cache(prompt_len, limit, capacity, monkeypatch):
+    sessions = []
+
+    def new_session():
+        cache = SimpleNamespace(step=256, keys=None, values=None, offset=0)
+        session = SimpleNamespace(cache=[cache])
+        sessions.append(session)
+        return session
+
+    class Token:
+        def item(self):
+            return 7
+
+    def prefill(session, ids):
+        cache = session.cache[0]
+        assert len(ids) == prompt_len
+        assert cache.offset == 0
+        assert cache.keys.shape == cache.values.shape == (1, 8, capacity, 128)
+        return Token()
+
+    monkeypatch.setattr(fusion, "_prefill_logits", prefill)
+    runner = SimpleNamespace(new_session=new_session,
+        model=SimpleNamespace(args=SimpleNamespace(num_key_value_heads=8, head_dim=128)), mx=SimpleNamespace(
+        bfloat16="bf16", zeros=lambda shape, dtype: SimpleNamespace(shape=shape, dtype=dtype),
+        argmax=lambda logits, axis: logits, async_eval=lambda token: None,
+    ))
+    for _ in range(2):
+        stream = fusion.generate_tokens(runner, [0] * prompt_len, limit)
+        assert next(stream) == 7
+        stream.close()
+    assert sessions[0].cache[0].keys is not sessions[1].cache[0].keys
 
 
 @pytest.mark.parametrize("length", [1, 1024, 4096, 4097, 4098, 16384])

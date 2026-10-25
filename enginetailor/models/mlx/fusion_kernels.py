@@ -126,3 +126,91 @@ def parity_rope(self, x, offset=0):
         template=[("T", x.dtype)], grid=(x.size // 2, 1, 1),
         threadgroup=(256, 1, 1), output_shapes=[x.shape], output_dtypes=[x.dtype],
     )[0]
+
+
+@lru_cache(maxsize=None)
+def _qk_norm_rope_kernel(eps):
+    import mlx.core as mx
+
+    return mx.fast.metal_kernel(
+        name="parity_qk_norm_rope_128",
+        input_names=["q", "k", "qw", "kw", "cos", "sin", "offset"],
+        output_names=["qo", "ko"],
+        header="#pragma clang fp contract(off)\n#pragma clang fp reassociate(off)\n",
+        source=f"""
+            uint lane = thread_index_in_simdgroup;
+            uint head = threadgroup_position_in_grid.x;
+            uint token = threadgroup_position_in_grid.y;
+            uint length = q_shape[1];
+            bool query = head < 16u;
+            uint local_head = query ? head : head - 16u;
+            uint input_row = token * (query ? 16u : 8u) + local_head;
+            uint output_row = local_head * length + token;
+            threadgroup T normalized[128];
+            float values[4];
+            float total = 0.0f;
+            for (uint j = 0; j < 4u; ++j) {{
+                uint column = lane * 4u + j;
+                float value = float(query ? q[input_row * 128u + column]
+                                          : k[input_row * 128u + column]);
+                values[j] = value;
+                float square = value * value;
+                total = square + total;
+            }}
+            total = simd_sum(total);
+            total = simd_sum(lane == 0u ? total : 0.0f);
+            float mean = total * 0.0078125f;
+            float inverse = metal::precise::rsqrt(mean + {eps:.12g}f);
+            for (uint j = 0; j < 4u; ++j) {{
+                uint column = lane * 4u + j;
+                float scaled = values[j] * inverse;
+                float weighted = scaled * float(query ? qw[column] : kw[column]);
+                normalized[column] = T(weighted);
+            }}
+            threadgroup_barrier(mem_flags::mem_threadgroup);
+            for (uint j = 0; j < 2u; ++j) {{
+                uint column = lane * 2u + j;
+                uint table = (uint(offset[0]) + token) * 128u + column;
+                T a = normalized[column];
+                T b = normalized[column + 64u];
+                T ac = T(float(a) * float(cos[table]));
+                T bs = T(float(T(-b)) * float(sin[table]));
+                T bc = T(float(b) * float(cos[table + 64u]));
+                T as = T(float(a) * float(sin[table + 64u]));
+                T low = T(float(ac) + float(bs));
+                T high = T(float(bc) + float(as));
+                if (query) {{
+                    qo[output_row * 128u + column] = low;
+                    qo[output_row * 128u + column + 64u] = high;
+                }} else {{
+                    ko[output_row * 128u + column] = low;
+                    ko[output_row * 128u + column + 64u] = high;
+                }}
+            }}
+        """,
+    )
+
+
+def parity_qk_norm_rope(attention, queries, keys, offset):
+    """VERDICT: TG32 Q16/K8 BF16 fusion pending exactness and paired E2E screen.
+
+    Inputs are B1 token-major projected heads; outputs are attention-major.
+    The caller restricts geometry and equal norm epsilons before this call.
+    """
+    import mlx.core as mx
+    from .runner import _cached_table_rope
+
+    length = queries.shape[1]
+    rope = attention.rope
+    tables = getattr(rope, "_enginetailor_rope_tables", None)
+    if tables is None or tables[0] != queries.dtype or tables[1] < offset + length:
+        _cached_table_rope(rope, queries.transpose(0, 2, 1, 3), offset)
+        tables = rope._enginetailor_rope_tables
+    return tuple(_qk_norm_rope_kernel(float(attention.q_norm.eps))(
+        inputs=[queries, keys, attention.q_norm.weight, attention.k_norm.weight,
+                tables[2], tables[3], mx.array([offset], mx.int32)],
+        template=[("T", queries.dtype)], grid=(24 * 32, length, 1),
+        threadgroup=(32, 1, 1),
+        output_shapes=[(1, 16, length, 128), (1, 8, length, 128)],
+        output_dtypes=[queries.dtype, keys.dtype],
+    ))
