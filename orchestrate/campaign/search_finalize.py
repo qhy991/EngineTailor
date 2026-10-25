@@ -180,7 +180,7 @@ def validate(st, qualification_slug, evidence_paths, *, repo, now=None, reserve_
     if any(not task.get("merge", {}).get("archived") for task in st.tasks.values()):
         raise SearchFinalizeError("every task must be durably archived before source finalization")
     head = promotion._integration_head(st, repo)
-    task = promotion._qualification_task(st, qualification_slug, head)
+    task = promotion._qualification_task(st, qualification_slug, head, repo=repo)
     archive = continuation._path(f"runs/{qualification_slug}")
     archived_result = continuation._committed(repo, "main", archive + "/RESULT.md")
     report_path = repo / archive / "RESULT.md"

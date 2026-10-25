@@ -7,6 +7,8 @@ model: "{{MODEL}}"
 hardware: "{{HARDWARE}}"
 accelerator_count: 1                    # physical accelerators leased atomically
 workload: "{{WORKLOAD}}"
+workload_coverage_policy_version: 1
+workload_coverage: '{{WORKLOAD_COVERAGE_SINGLE_LINE_JSON}}' # docs/WORKLOAD-COVERAGE.md
 primary_metric: "{{PRIMARY}}"
 metric_direction: "{{DIRECTION}}"           # lower | higher
 benchmark_command: "scripts/tip_board.sh --level L1 --cell {{CELL}} --dtype {{DTYPE}}"
@@ -91,6 +93,30 @@ the recorded search was offline/no-match/all-rejected; never omit the search.
 - Quality uses this target's registered numerical gate and frozen real-input
   protocol. State precision-specific checks here when applicable; do not inherit
   another target's top-1 threshold, text probe or repeat count.
+
+## 1b.1. Workload coverage (required for new work)
+
+Fill `workload_coverage` using [the coverage contract](../docs/WORKLOAD-COVERAGE.md).
+Declare the input/output lengths, batch, concurrency and cache regimes. Review
+1024, 2048, 4096, 8192, 16384 and 32768 tokenized inputs for text targets and add
+production-specific cases. Explain each exclusion with evidence. For non-text
+targets, use the actual shape axes and explain why the token grid does not apply.
+
+- Scope and production evidence: {{SUPPORTED_RANGE_AND_PRODUCTION_DISTRIBUTION}}.
+- Frozen real-input suites and original outputs: {{SUITES_ORIGINALS_AND_PROTOCOLS}}.
+- Aggregate and per-case decision rules: {{WEIGHTS_PAIRING_CALIBRATION_AND_LIMITS}}.
+- Timing/resource protocols or reasons for non-applicability: {{METRIC_PROTOCOLS}}.
+- Evaluator readiness: {{REVIEWED_MATRIX_EVALUATOR_AND_EVIDENCE_BINDING}}.
+- Screening subset, if any: {{EVALUATION_CASE_IDS_OR_ALL}}. A subset requires
+  `archive_only`. Final qualification covers all supported cases on one exact tip.
+
+Validate before dispatch with
+`python -m orchestrate.task_contract tasks/<slug>.md --strict --require-workload-coverage`.
+The compiler validates the declaration. It does not collect matrix evidence or
+replace the registered gate, semantic review, or independent verification.
+A missing matrix-capable evaluator is a preparation gap. Do not hide that gap
+by selecting the fastest case or presenting a synthetic long input as semantic
+correctness evidence.
 
 ## 1c. Phase and fusion hypothesis (fill for this experiment)
 
@@ -226,6 +252,13 @@ check the library is importable here; if not, note it and move on.}}
 
 ## 6. Report (write to RESULT.md)
 - Target metric, timing boundary and immutable dispatch baseline binding.
+- Coverage table for every declared supported case, including unmeasured cases.
+  Record absolute baseline/candidate prefill, TTFT, TPOT, full-request latency and
+  peak memory, or the declared non-applicability reason. Include sample counts,
+  uncertainty, aggregate weights, per-case regression and numerical/semantic/
+  resource verdicts. Bind the complete table to one exact candidate and raw
+  artifacts. Missing, uncertain or failing required cases block the applicable
+  admission or qualification claim. See `docs/WORKLOAD-COVERAGE.md`.
 - One row per exact candidate commit/source digest and workload case: attempted
   evidence stage, numerical/semantic/resource verdicts, completed metric samples,
   paired or unpaired comparison, acceptance state and raw artifact paths. Include

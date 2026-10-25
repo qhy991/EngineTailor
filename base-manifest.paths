@@ -62,6 +62,7 @@ docs/TARGET-DELIVERY.md
 docs/TARGET-LIFECYCLE.md
 docs/TASK-CONTRACT.md
 docs/TASK-INTENTS.md
+docs/WORKLOAD-COVERAGE.md
 docs/library-source-fusion.md
 docs/schemas/experiment-manifest.schema.json
 enginetailor/__init__.py
@@ -180,6 +181,7 @@ orchestrate/verified_best.py
 orchestrate/verify.sh
 orchestrate/verify_config.py
 orchestrate/watch.sh
+orchestrate/workload_coverage.py
 pytest.ini
 recipes/INDEX.md
 recipes/SCHEMA.md
@@ -373,3 +375,4 @@ tests/test_round_progress.py
 tests/test_smoke.py
 tests/test_task_contract.py
 tests/test_task_intents.py
+tests/test_workload_coverage.py

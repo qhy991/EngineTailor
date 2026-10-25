@@ -26,6 +26,11 @@ when execution order, state ownership, or kernel selection actually differs.
 Two target contracts can point to the same implementation if both are
 qualified; different numbers in a contract do not justify copying the code.
 
+The [workload coverage contract](WORKLOAD-COVERAGE.md) binds that declared range
+to scored cases, regression guards and exclusions. Allocating a larger context
+buffer does not qualify the input lengths it can hold. A measured conditional
+selection rule may choose different paths by shape, with a qualified rollback.
+
 Three entities must stay distinct:
 
 | Entity | Responsibility | Canonical location |

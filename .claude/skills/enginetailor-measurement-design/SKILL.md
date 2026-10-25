@@ -1,7 +1,7 @@
 ---
 name: enginetailor-measurement-design
 description: >-
-  Design or review how an operator, layer or kernel optimization task measures
+  Design or review how a target, operator, layer or kernel optimization task measures
   candidates: which shapes/cells to time, in which execution mode, what
   correctness oracle and error budget to use, and whether the admission rule can
   actually admit a real gain. Use before writing a TASK.md, judge, evaluator or
@@ -15,7 +15,13 @@ description: >-
 
 A campaign can only find what its judge can see. Each pattern below burned a
 10–12 hour run (`references/cases.md`). Check all four parts before spending a
-candidate. Full-target admission is still decided by the registered gate
+candidate. For new tasks, read `docs/WORKLOAD-COVERAGE.md` from the repository root. Declare
+policy-1 coverage before choosing cells and compile with
+`--strict --require-workload-coverage`. Text targets review 1024, 2048, 4096,
+8192, 16384 and 32768 tokenized inputs within the declared support envelope.
+Non-text targets use their real axes. Preserve historical task contracts.
+
+Full-target admission is still decided by the registered gate
 (`enginetailor-acceptance`); this skill governs the operator/layer evidence that
 nominates candidates.
 
@@ -36,7 +42,19 @@ nominates candidates.
 - The primary metric is `sum(weight × cell latency)`. Report every cell's absolute
   latency and CV next to it.
 - A shape production never runs is not a scored cell. Keep the longest supported
-  case as a weight-0 guard.
+  case as a weight-0 guard. Review exclusions against the model, hardware and
+  intended workload, and cite evidence. Allocated cache capacity does not prove
+  that the corresponding input length was tested.
+- Pin input/output lengths, batch, concurrency and cache state per case. Measure
+  prefill, TTFT, TPOT, full-request wall time and peak memory, or state why a
+  metric does not apply. Keep the registered numerical gate and frozen real-input
+  semantic comparisons at relevant lengths. Repeated padding alone cannot
+  establish long-context semantics.
+- Screening can use an `archive_only` subset. Source admission retains its
+  declared guards, and final qualification covers every supported case on the
+  exact candidate. Record missing cases explicitly. If the evaluator cannot
+  measure the declared matrix, resolve that preparation gap before claiming
+  performance across the range.
 - Reproduce production state (zero state, cache present or absent) and side inputs
   (for example the real text length behind a cached K/V, not a round number).
 - Time in the production execution mode: same synchronization granularity (one
@@ -107,7 +125,13 @@ nominates candidates.
 
 ## Before dispatch
 
-- [ ] Cells, weights, state, side inputs, sync unit and compile scope trace to production evidence.
+- [ ] Policy-1 matrix, exclusions and metric protocols are declared. Cells,
+      weights, state, side inputs, sync unit and compile scope trace to production evidence.
+- [ ] Aggregate gain and per-case regression limits are calibrated in advance.
+      Every case need not accelerate, and no universal positive-gain floor applies.
+- [ ] The evaluator can collect exact-candidate matrix evidence. Final reporting
+      includes absolute before/after values, samples, uncertainty and all quality
+      and resource verdicts, with unmeasured cases blocking applicable claims.
 - [ ] Oracle frozen; baseline error vs oracle measured; budget anchored to incumbent
       and stock; known-answer and realistic negative controls behave as expected.
 - [ ] Admission probability at the target effect and A/A false-admission rate recorded.

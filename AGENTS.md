@@ -108,6 +108,13 @@ target delta is promoted to `main`.
   KV semantics. Include the phase handoff in measurements; qualify the complete
   workload and its TTFT/TPOT guardrails where applicable. Other targets use their
   actual stages.
+- **Evaluate the declared workload range.** A gain at one context length does
+  not establish a gain across the target. New tasks declare production-weighted
+  cases, per-case regression guards, and supported or excluded context lengths
+  through [workload coverage](docs/WORKLOAD-COVERAGE.md). Text targets review
+  1k, 2k, 4k, 8k, 16k and 32k tokenized inputs within their model, hardware and
+  workload limits. Other targets use their real workload axes. Final qualification
+  covers every declared supported case on the exact candidate.
 - **Fuse only where the execution graph has recoverable cost.** Use megakernel
   ideas for data reuse and device-side scheduling, with explicit estimates of
   removed work and added resource/synchronization costs. Kernel count or larger
@@ -134,6 +141,14 @@ in every worker package's skill set. Then apply
 accepted implementations, worker-visible skills, authorized profiling, live ABI,
 calibrated comparison with demonstrated admission power and source-bound
 iteration. These preparation records do not replace the gate.
+
+For all newly authored optimization tasks, use workload-coverage policy 1 and
+validate with `--strict --require-workload-coverage`. New campaigns require that
+policy at dispatch. Historical campaigns and frozen task contracts retain their
+original policy and evidence scope. Structural validation does not prove that
+the matrix ran or grant source admission. A target without a reviewed evaluator
+for its declared matrix needs preparation before claiming broad performance.
+See [the coverage contract](docs/WORKLOAD-COVERAGE.md).
 
 At each handoff, reconcile the latest trusted status and terminal receipts with
 the exact request, candidate and workload before taking the next action. A stale
@@ -223,7 +238,9 @@ modules out of deployment closures once their helper dependency is removed.
 
 Run `qualify-target --name <campaign> --snapshot <weights>` on the exact target
 hardware through that public entry. Compare all outputs against the frozen
-experiment originals using the real-question protocol above. Only the tool's
+experiment originals using the real-question protocol above. For new work,
+qualify every supported case in the [declared coverage matrix](docs/WORKLOAD-COVERAGE.md),
+including phase, resource and per-case regression guards. Only the tool's
 green exact-commit receipt permits `hardware_qualified`; the receipt and raw
 evidence stay on main and qualification notes attach to the immutable target
 commit. Retain licenses, dependency pins, model/hardware/workload scope and
@@ -335,7 +352,10 @@ Then read `TASK.md` for the evidence and option menu. Do exactly that.
    (The standalone judges — `bench_graph`, `run_qwen3`, `tour` — remain for
    debugging a red stage; acceptance is the gate.) A green op-level filter with
    a red (or unrun) gate is **not a win**. Record the gate's before→after
-   numbers in `RESULT.md` — an accepted optimization without its e2e
+   numbers and every required coverage case in `RESULT.md` per
+   [workload coverage](docs/WORKLOAD-COVERAGE.md#report-the-complete-matrix). Include
+   explicit unmeasured cases. Missing, uncertain or failing required evidence
+   blocks the corresponding claim. An accepted optimization without its e2e
    performance written to markdown does not count.
    For a new FP8 implementation, also run the precision-matched dual gate:
    `ENGINETAILOR_PREFILL_GEMM=fp8 python -m enginetailor.models.qwen3.gate 128
@@ -442,7 +462,7 @@ python -m enginetailor campaign start <campaign>
    and a **headroom citation** (the recoverable share from a calibrated
    `profile_ops`/`roofline` report). Keep
    every workload-defining argument in the v2 front matter, then run
-   `python -m orchestrate.task_contract tasks/<file>.md --strict`; prose-only
+   `python -m orchestrate.task_contract tasks/<file>.md --strict --require-workload-coverage`; prose-only
    benchmark parameters are not a dispatch contract. Campaign TASKs also pin
    the campaign's exact optimization-intake path/hash and selected admitted
    candidate ids (`none` is explicit), `lifecycle_policy_version: 1`, the

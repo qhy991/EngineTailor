@@ -4,6 +4,13 @@
 weaken correctness. Complements `docs/OPTIMIZATION-FLOOR-checklist.md` and
 `docs/TIP-SCOREBOARD-qwen3-4b-b200.md`.
 
+For newly authored work, also apply [workload coverage](WORKLOAD-COVERAGE.md).
+The 4k/8k board below is the historical Qwen3/B200 grid, not a universal or
+complete support matrix. New tasks review the standard context grid, declare
+exclusions, and use production-weighted cases with calibrated regression guards.
+Existing frozen tasks retain this contract and their original thresholds. A
+board run does not qualify unmeasured lengths or replace the registered gate.
+
 ---
 
 ## 1. Performance: L0–L3 (mandatory ladder)

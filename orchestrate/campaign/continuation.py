@@ -175,7 +175,7 @@ def validate_plan(st, spec: dict, *, repo: Path, review_commit: str,
     # Same exact authority as final promotion: read-only, current tip, gate,
     # independent green verification and durable archive. Status is not faked.
     from .promotion import _qualification_task
-    task = _qualification_task(st, spec["qualification_task"], source)
+    task = _qualification_task(st, spec["qualification_task"], source, repo=repo)
     for name in ("META.md", "TASK.md", ".task-contract.json", "RESULT.md", "diff.patch"):
         _committed(repo, review_commit, f"runs/{spec['qualification_task']}/{name}")
     meta = _committed(repo, review_commit, f"runs/{spec['qualification_task']}/META.md").decode()

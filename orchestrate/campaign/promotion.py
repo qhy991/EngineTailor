@@ -49,7 +49,7 @@ def _integration_head(state: Any, repo: Path) -> str:
     return lifecycle.resolve_commit(repo, f"refs/heads/{state.integration_branch}")
 
 
-def _qualification_task(state: Any, slug: str, integration_head: str) -> dict:
+def _qualification_task(state: Any, slug: str, integration_head: str, *, repo: Path) -> dict:
     task = state.tasks.get(slug)
     if not isinstance(task, dict):
         raise PromotionError(f"unknown qualification task {slug!r}")
@@ -57,6 +57,19 @@ def _qualification_task(state: Any, slug: str, integration_head: str) -> dict:
         raise PromotionError("final qualification must be a read-only measurement task")
     if task.get("integration_policy") != "archive_only":
         raise PromotionError("final qualification must use integration_policy=archive_only")
+    if getattr(state, "workload_coverage_policy_version", 0) >= 1:
+        from .experiment_protocol import dispatched_contract
+
+        try:
+            contract = dispatched_contract(repo, task)
+            coverage = contract["workload_coverage"]
+            required = [case["id"] for case in coverage["cases"]]
+            if (contract["policy"].get("workload_coverage_policy_version") != 1
+                    or not required or coverage["qualification_case_ids"] != required
+                    or sorted(coverage["evaluation_case_ids"]) != sorted(required)):
+                raise ValueError("a screening subset is not final qualification")
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            raise PromotionError(f"final qualification requires full pinned workload coverage: {exc}") from exc
     if task.get("base_commit") != integration_head:
         raise PromotionError(
             "qualification task did not start from the current integration tip: "
@@ -117,7 +130,7 @@ def _qualified_previous_promotion(state: Any, repo: Path, head: str, overlaps: l
     if (_git(repo, "merge-base", "--is-ancestor", promoted, main).returncode
             or _git(repo, "merge-base", "--is-ancestor", qualified, head).returncode):
         raise PromotionError("prior qualified promotion ancestry no longer holds")
-    _qualification_task(state, prior.get("qualification_task", ""), qualified)
+    _qualification_task(state, prior.get("qualification_task", ""), qualified, repo=repo)
     delta = _git(repo, "diff", "--name-only", "--no-renames", state.substrate_commit, qualified, "--")
     applied = _git(repo, "diff-tree", "--no-commit-id", "--name-only", "--no-renames", "-r", promoted)
     parents = _git(repo, "rev-list", "--parents", "-n", "1", promoted)
@@ -190,7 +203,7 @@ def validate(state: Any, qualification_slug: str, *, repo: Path) -> dict[str, An
     if missing:
         raise PromotionError("campaign target identity is incomplete: " + ", ".join(missing))
     head = _integration_head(state, repo)
-    _qualification_task(state, qualification_slug, head)
+    _qualification_task(state, qualification_slug, head, repo=repo)
     ancestry = _git(
         repo,
         "merge-base",
@@ -456,7 +469,7 @@ def validate_base_recovery(state: Any, evidence_paths: list[str], *, repo: Path)
         raise PromotionError("integration moved after the recorded promotion")
     if prior.get("target_branch") != state.target_branch:
         raise PromotionError("target identity moved after the recorded promotion")
-    _qualification_task(state, prior.get("qualification_task", ""), head)
+    _qualification_task(state, prior.get("qualification_task", ""), head, repo=repo)
     promoted = lifecycle.resolve_commit(repo, str(prior.get("main_commit", "")))
     main = lifecycle.resolve_commit(repo, "refs/heads/main")
     if _git(repo, "merge-base", "--is-ancestor", promoted, main).returncode:

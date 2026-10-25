@@ -240,6 +240,7 @@ class CampaignState:
     # Version 0 keeps historical campaigns readable. Version 1 requires one
     # validated, generic optimization-intake binding before dispatch.
     ecosystem_policy_version: int = 0
+    workload_coverage_policy_version: int = 0
     optimization_intake: dict[str, Any] = field(default_factory=dict)
     # Version 0 is the historical main-based lane. Version 1 binds the campaign
     # to one immutable minimal substrate and one target integration branch.
@@ -290,6 +291,8 @@ class CampaignState:
             "direction_policy_version": self.direction_policy_version,
             "direction_manifest_revision": self.direction_manifest_revision,
             "ecosystem_policy_version": self.ecosystem_policy_version,
+            **({"workload_coverage_policy_version": self.workload_coverage_policy_version}
+               if self.workload_coverage_policy_version else {}),
             "optimization_intake": self.optimization_intake,
             "lifecycle_policy_version": self.lifecycle_policy_version,
             "target_identity": self.target_identity,
@@ -330,6 +333,10 @@ class CampaignState:
             d.get("direction_manifest_revision", 0)
         )
         st.ecosystem_policy_version = int(d.get("ecosystem_policy_version", 0))
+        coverage_policy = d.get("workload_coverage_policy_version", 0)
+        if type(coverage_policy) is not int or coverage_policy not in {0, 1}:
+            raise ValueError("workload_coverage_policy_version must be 0 or 1")
+        st.workload_coverage_policy_version = coverage_policy
         if st.ecosystem_policy_version not in {0, 1}:
             raise ValueError("ecosystem_policy_version must be 0 or 1")
         st.optimization_intake = d.get("optimization_intake", {})

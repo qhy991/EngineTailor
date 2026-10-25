@@ -5,6 +5,14 @@ and qualification tools. It does not hand-assemble a target branch or declare
 its own unchecked output deployable. This contract applies after the existing
 campaign lifecycle has independently qualified and promoted the final engine.
 
+New work also follows [workload coverage](WORKLOAD-COVERAGE.md). Final
+qualification covers every declared supported case on the exact delivered
+candidate, with frozen real-input comparisons and phase/resource/regression
+guards. A coverage declaration alone cannot produce a qualification receipt.
+A target missing a reviewed matrix-capable evaluator needs adaptation before
+claiming performance across that range. Historical receipts keep their original
+evidence scope.
+
 ## Required outcome
 
 Each target is an orphan Git root for one fixed model revision, hardware,

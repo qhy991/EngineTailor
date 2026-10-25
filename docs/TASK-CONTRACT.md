@@ -11,10 +11,10 @@ that differs from the workload named in prose.
 ## Validate before dispatch
 
 ```bash
-python -m orchestrate.task_contract tasks/<slug>.md --strict
+python -m orchestrate.task_contract tasks/<slug>.md --strict --require-workload-coverage
 ```
 
-New tasks are validated in strict mode before dispatch. `orchestrate/spawn.sh`
+New tasks are validated in strict mode with workload coverage before dispatch. `orchestrate/spawn.sh`
 also compiles the contract before creating a worktree or tmux session, while
 retaining an explicit compatibility path for historical prose tasks. It writes
 the compiled contract to `.task-contract.json` in the worker worktree. The
@@ -113,6 +113,31 @@ eligible. A zero exit is insufficient: the faithful run must emit exactly one
 Ambient `ENGINETAILOR_*` candidate knobs are removed unless the dispatch or contract
 pins them, and each gate process has a bounded timeout.
 
+## Workload-coverage policy 1
+
+Newly authored optimization tasks declare `workload_coverage_policy_version: 1`
+and `workload_coverage` as a quoted, single-line JSON object. The canonical
+[schema and measurement rules](WORKLOAD-COVERAGE.md) define production-weighted
+cases, per-case guards, support/exclusion evidence and metric protocols. This
+policy requires task-contract version 2 or 3 so integration restrictions are
+enforced. It also works with version-3 precision contracts. New campaigns
+initialize policy 1 and require a matching coverage contract at dispatch.
+Historical campaigns retain policy 0.
+
+`--require-workload-coverage` rejects a new task that omits the policy. When the
+policy is present, the compiler rejects partial declarations, unknown schema
+fields, missing review-grid lengths, invalid weights, or an input/output total
+that exceeds the declared context capacity. It derives the full
+`qualification_case_ids` independently of an optional screening subset.
+A subset requires `archive_only`; it cannot qualify the complete target.
+
+Compilation validates preparation structure. It does not run the matrix or
+verify performance, numerical correctness, semantic parity or source admission.
+The registered gate and independent verification retain their authority. A new
+target without a reviewed evaluator for the declared matrix needs preparation
+before claiming broad performance. Frozen historical TASK files and compiled
+contracts are not upgraded or reinterpreted by this policy.
+
 ## Compatibility
 
 Historical prose-only tasks are compiled in `legacy` mode. Dispatch remains
@@ -122,7 +147,7 @@ not be inferred, such as metric direction or the exact benchmark command.
 Use strict mode when authoring or reviewing new work:
 
 ```bash
-python -m orchestrate.task_contract tasks/<slug>.md --strict --print-json
+python -m orchestrate.task_contract tasks/<slug>.md --strict --require-workload-coverage --print-json
 ```
 
 Unfilled `{{placeholders}}`, ambiguous gate modules, malformed explicit

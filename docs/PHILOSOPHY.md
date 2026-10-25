@@ -94,6 +94,16 @@ three:
 - **workload SLA** — prefill/decode ratio, batch size, sequence lengths, and the
   goal (latency vs. throughput)
 
+A workload can cover a range of input lengths and request regimes. Its claimed
+benefit is measured over that declared range, with production weights and
+per-case regression guards. A short-context gain cannot establish long-context
+performance. New text workloads review 1k, 2k, 4k, 8k, 16k and 32k tokenized
+inputs, with evidence for exclusions. Non-text workloads use their actual axes,
+such as resolution, frame count or duration. The
+[workload coverage contract](WORKLOAD-COVERAGE.md) separates screening from source
+admission and complete final qualification. It permits a narrow target with an
+explicit scope and does not require every case to accelerate.
+
 The task becomes a deployable engine through one explicit compilation path:
 
 ```text

@@ -140,6 +140,7 @@ def cmd_init(args) -> int:
 
     st = _state.CampaignState(name=name)
     st.direction_policy_version = 1
+    st.workload_coverage_policy_version = 1
     st.ecosystem_policy_version = 1 if args.ecosystem_policy == "required" else 0
     st.objective_path = str(obj)
     # Store the floor path repo-relative when possible (state carries the path,

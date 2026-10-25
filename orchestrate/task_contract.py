@@ -25,6 +25,7 @@ from orchestrate.change_policy import is_whole_file_protected
 from orchestrate.campaign.collect import _strip_inline_comment, parse_front_matter
 from orchestrate.gate_registry import GateCapability, capability, validate_invocation
 from orchestrate.optimization_intake import OptimizationIntakeError, load_intake
+from orchestrate.workload_coverage import WorkloadCoverageError, compile_workload_coverage
 from enginetailor.quantization import load_quality_contract, load_quant_artifact
 
 CONTRACT_VERSION = 3
@@ -482,6 +483,7 @@ def compile_task_contract(
     strict: bool = False,
     repo_root: str | Path | None = None,
     gate_source_commit: str | None = None,
+    require_workload_coverage: bool = False,
 ) -> dict[str, Any]:
     """Validate and compile *task_path* into a stable JSON-compatible mapping."""
     path = Path(task_path).expanduser().resolve()
@@ -491,6 +493,10 @@ def compile_task_contract(
     raw = path.read_bytes()
     text = raw.decode(errors="replace")
     front_matter = parse_front_matter(text)
+    try:
+        workload_coverage = compile_workload_coverage(front_matter, required=require_workload_coverage)
+    except WorkloadCoverageError as exc:
+        raise TaskContractError(str(exc)) from exc
     warnings: list[str] = []
 
     raw_version = front_matter.get("task_contract_version", "").strip()
@@ -538,6 +544,9 @@ def compile_task_contract(
                 "contract. They remain prose for the worker; the owner, not the "
                 "machinery, is the integration authority for this task"
             )
+
+    if workload_coverage is not None and version < 2:
+        raise TaskContractError("workload coverage requires task_contract_version >= 2")
 
     placeholders = sorted(set(_PLACEHOLDER_RE.findall(text)))
     if placeholders:
@@ -1154,6 +1163,9 @@ def compile_task_contract(
         contract["policy"]["direction_policy_version"] = direction_policy_version
     if "ecosystem_policy_version" in front_matter:
         contract["policy"]["ecosystem_policy_version"] = ecosystem_policy_version
+    if workload_coverage is not None:
+        contract["policy"]["workload_coverage_policy_version"] = 1
+        contract["workload_coverage"] = workload_coverage
     return contract
 
 
@@ -1214,6 +1226,8 @@ def main(argv: list[str] | None = None) -> int:
         help="reject legacy tasks without task_contract_version: 1, 2, or 3",
     )
     parser.add_argument("--repo-root", type=Path)
+    parser.add_argument("--require-workload-coverage", action="store_true",
+                        help="require policy-1 declared workload coverage for a new task")
     parser.add_argument("--gate-source-commit", help="check registered gate existence in the exact task-base commit")
     parser.add_argument("--json-out", type=Path)
     parser.add_argument(
@@ -1234,6 +1248,7 @@ def main(argv: list[str] | None = None) -> int:
             strict=args.strict,
             repo_root=args.repo_root,
             gate_source_commit=args.gate_source_commit,
+            require_workload_coverage=args.require_workload_coverage,
         )
         if args.check_compiled:
             contract = verify_compiled_contract(

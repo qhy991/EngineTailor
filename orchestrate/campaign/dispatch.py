@@ -237,7 +237,10 @@ def validate_task_contract(st, task_path: Path, *, gate_source_commit: str | Non
     """Fail closed on the orchestrator prerequisites from AGENTS A4."""
     text = task_path.read_text(errors="replace")
     try:
-        compiled = compile_task_contract(task_path, repo_root=REPO, gate_source_commit=gate_source_commit)
+        compiled = compile_task_contract(
+            task_path, repo_root=REPO, gate_source_commit=gate_source_commit,
+            require_workload_coverage=st.workload_coverage_policy_version >= 1,
+        )
     except TaskContractError as exc:
         raise RuntimeError(f"invalid task contract: {exc}") from exc
     policy = compiled.get("policy", {})

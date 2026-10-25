@@ -101,7 +101,7 @@ def closure(repo, spec, reviewed):
 def final_archive(repo, st, slug):
     if slug != SLUG:
         raise ExistingSourceError("text reuse requires its separately identified FINAL task")
-    task = promotion._qualification_task(st, slug, SEED)
+    task = promotion._qualification_task(st, slug, SEED, repo=repo)
     if task.get("source_change_paths") != []:
         raise ExistingSourceError("final text qualification cannot authorize source edits")
     archive = repo / "runs" / slug
