@@ -117,6 +117,7 @@ orchestrate/archive_intake.py
 orchestrate/archive_projection.py
 orchestrate/campaign/README.md
 orchestrate/campaign/__init__.py
+orchestrate/campaign/agent_profile.py
 orchestrate/campaign/broker.py
 orchestrate/campaign/cleanup.py
 orchestrate/campaign/cli.py
@@ -135,8 +136,10 @@ orchestrate/campaign/experiment_protocol.py
 orchestrate/campaign/gpu.py
 orchestrate/campaign/handoff.py
 orchestrate/campaign/hmz_executor.py
+orchestrate/campaign/hmz_flame_runtime.py
 orchestrate/campaign/hmz_flow/__init__.py
 orchestrate/campaign/hmz_runtime.py
+orchestrate/campaign/hmz_worker.py
 orchestrate/campaign/iteration.py
 orchestrate/campaign/lifecycle.py
 orchestrate/campaign/loop.sh
@@ -329,10 +332,12 @@ tasks/TEMPLATE.md
 tasks/TEMPLATE.quantization.md
 tests/fixtures/checkpoint_pre_refactor.py
 tests/test_acceptance_runner.py
+tests/test_agent_profile.py
 tests/test_archive_intake.py
 tests/test_archive_projection.py
 tests/test_archive_receipt_retry.py
 tests/test_campaign_broker_mode.py
+tests/test_campaign_claude_health.py
 tests/test_campaign_continuation.py
 tests/test_campaign_control_plane.py
 tests/test_campaign_deadline.py
@@ -362,7 +367,11 @@ tests/test_dispatch_finalization.py
 tests/test_ecosystem_snapshot.py
 tests/test_external_evidence.py
 tests/test_gate_source_contract.py
+tests/test_hmz_agents.py
+tests/test_hmz_dispatch.py
 tests/test_hmz_executor.py
+tests/test_hmz_flame_runtime.py
+tests/test_hmz_worker.py
 tests/test_minimal_substrate.py
 tests/test_naming.py
 tests/test_optimization_intake.py

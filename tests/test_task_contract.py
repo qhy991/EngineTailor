@@ -63,6 +63,38 @@ quality_oracle: base-model""",
 )
 
 
+def test_worker_executor_is_optional_and_does_not_rewrite_old_contracts(tmp_path):
+    gate = tmp_path / "enginetailor/models/qwen3/gate.py"
+    gate.parent.mkdir(parents=True)
+    gate.write_text("# CPU contract fixture\n")
+    task = tmp_path / "TASK.md"
+    task.write_text(V2_TASK)
+    original = compile_task_contract(task, repo_root=tmp_path)
+    assert "worker_executor" not in original["policy"]
+    for executor in ("spawn", "hmz_ralph_loop", "hmz_flame_chase"):
+        task.write_text(V2_TASK.replace("task_contract_version: 2", "task_contract_version: 2\nworker_executor: " + executor))
+        compiled = compile_task_contract(task, repo_root=tmp_path)
+        assert compiled["policy"]["worker_executor"] == executor
+        # Source binding changes with the new task; acceptance and scope do not.
+        assert compiled["acceptance"] == original["acceptance"]
+        assert compiled["policy"]["source_change_paths"] == original["policy"]["source_change_paths"]
+    task.write_text(V2_TASK)
+    assert compile_task_contract(task, repo_root=tmp_path) == original
+
+
+def test_worker_executor_cannot_bypass_v3_quantization_or_legacy_contracts(tmp_path):
+    import pytest
+    task = tmp_path / "TASK.md"
+    for body in (V1_TASK, V2_TASK.replace("task_contract_version: 2", "task_contract_version: 3")):
+        task.write_text(body.replace("model:", "worker_executor: hmz_ralph_loop\nmodel:"))
+        with pytest.raises(TaskContractError):
+            compile_task_contract(task, repo_root=tmp_path)
+    for executor in ("", "other", "hmz_flame_chase;bad"):
+        task.write_text(V2_TASK.replace("model:", "worker_executor: " + executor + "\nmodel:"))
+        with pytest.raises(TaskContractError, match="worker_executor"):
+            compile_task_contract(task, repo_root=tmp_path)
+
+
 def test_trusted_registered_gate_resolves_without_a_worker_judge(tmp_path, monkeypatch):
     from dataclasses import replace
     from orchestrate import gate_registry

@@ -4,7 +4,7 @@
 #   orchestrate/campaign/loop.sh <campaign-name> [--once] [--interval SEC]
 #
 # This is intentionally a shell loop, not an undocumented Codex `/loop`
-# command. It starts a deterministic supervisor and a Codex `/goal` manager
+# command. It starts a deterministic supervisor and the selected manager
 # together, then recreates either missing session while the campaign remains
 # non-terminal. The manager still decides the next experiment; this script
 # never plans or dispatches a worker itself.
@@ -38,6 +38,8 @@ done
 }
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+PROFILE_SETTINGS="$(python3 "$REPO/orchestrate/campaign/agent_profile.py" env --role manager)"
+eval "$PROFILE_SETTINGS"
 STATE="$REPO/campaigns/$NAME/campaign_state.json"
 [ -f "$STATE" ] || { echo "no campaign state: $STATE" >&2; exit 1; }
 SESSION_SUFFIX="${NAME//./_}"
@@ -115,18 +117,17 @@ start_manager() {
   if session_exists "$MANAGER_SESSION"; then
     return
   fi
-  # A tracked goal is a campaign invariant here -- one that survives the
-  # agent's own turn, so a long-lived manager cannot quietly become a
-  # fire-and-forget prompt. manager_start exports the same requirement to every
-  # worker it dispatches. This is deliberately NOT a vendor requirement: Codex
-  # provides it via its durable goal store, Claude Code via /goal + a
-  # session-scoped Stop hook, and ENGINETAILOR_MANAGER selects between them.
+  # Each backend binds durable launch evidence. Codex additionally requires
+  # its tracked Goal; Claude activity comes from its exact session transcript.
   # Scripts are intentionally runnable via `bash` even when a checkout does
   # not preserve executable bits.  Do not turn a missing mode bit into a
   # false-positive healthy loop with no manager.
-  # Export the historical Codex-specific name as an exact compatibility alias;
-  # manager_start normalizes both names to the same tracked-goal invariant.
-  if ! ENGINETAILOR_REQUIRE_CODEX_GOAL=1 ENGINETAILOR_REQUIRE_TRACKED_GOAL=1 \
+  if [ "${ENGINETAILOR_MANAGER:-codex}" = codex ]; then
+    export ENGINETAILOR_REQUIRE_CODEX_GOAL=1
+  else
+    export ENGINETAILOR_REQUIRE_CODEX_GOAL=0
+  fi
+  if ! ENGINETAILOR_REQUIRE_TRACKED_GOAL=1 \
       bash "$REPO/orchestrate/campaign/manager_start.sh" "$NAME"; then
     echo "[campaign-loop] failed to start manager: $MANAGER_SESSION" >&2
     return 1
@@ -140,12 +141,6 @@ start_manager() {
 
 reconcile_manager() {
   local action
-  # Explicitly waived Claude campaigns retain their existing session check;
-  # a Claude Stop hook has no row in the Codex Goal database.
-  if [ "${ENGINETAILOR_MANAGER:-codex}" != codex ]; then
-    start_manager
-    return
-  fi
   action="$(cd "$REPO" && "$SUPERVISOR_PYTHON" -m orchestrate.campaign.manager_health check --name "$NAME")" || return 1
   case "$action" in
     start) start_manager || return 1 ;;

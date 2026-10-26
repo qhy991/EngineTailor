@@ -290,16 +290,22 @@ and must never be treated as one.
   by launching `cli supervisor` alone. The loop keeps the supervisor alive,
   starts the manager when it is missing, and stops only at a campaign terminal
   state. It is the repository's durable equivalent of a manager `/loop`.
-- Campaign managers and workers use **Codex Goal mode**: launchers issue
-  `/goal`, and a campaign launched through the loop requires observable goal
-  state before it is considered live. `/goal` is the persistent completion
-  contract; the manager goal is complete only when the campaign has reached a
-  legitimate terminal state, not after it dispatches one worker.
-- Do not assume a `/loop` slash command exists in every Codex surface. The
-  documented `/goal` plus `orchestrate/campaign/loop.sh` is the enforced
-  mechanism. A Claude worker/manager is allowed only when the campaign
-  OBJECTIVE explicitly waives the Goal-mode requirement; it is not an
-  equivalent default.
+- Select campaign manager and worker backends through the user-supplied agent
+  profile, or the existing ENGINETAILOR_MANAGER and ENGINETAILOR_CAMPAIGN_WORKER
+  settings when no profile is supplied. Supported backends are Codex and Claude.
+  Codex managers and Codex workers launched through `spawn.sh` retain their
+  tracked Goal-mode requirement. A task that explicitly selects a Humanize worker
+  executor instead uses its bounded host deadline, activity receipts and
+  deterministic handoff. Executor selection does not waive independent
+  supervision, trusted verification or acceptance. Claude
+  managers use a launch-bound session UUID and durable transcript health checks.
+  Each manager owns campaign completion until a legitimate terminal state;
+  dispatching one worker is not completion.
+- Do not assume a `/loop` slash command exists in every agent surface.
+  `orchestrate/campaign/loop.sh` is the enforced campaign reconciliation mechanism.
+  It uses `manager_health` for both backends. A tmux session or a readiness banner
+  alone does not establish manager health. Backend selection does not waive any
+  task contract, campaign budget, independent verification, or acceptance requirement.
 - After every independently verified terminal worker event, the manager must
   read compact campaign events, update the plan, and either dispatch the next
   legal direction, evidence-close the frontier, or write an evidence-backed

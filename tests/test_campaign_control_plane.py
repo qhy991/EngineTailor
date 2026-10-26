@@ -1667,7 +1667,7 @@ class WorkerModelEffortResolveTests(unittest.TestCase):
         args = cli.build_parser().parse_args(
             ["dispatch", "--name", "x", "--slug", "y", "--dry-run"]
         )
-        self.assertEqual(args.worker, "codex")
+        self.assertEqual(dispatch.resolve_worker_model_effort(args.worker, environ={})[0], "codex")
 
     def test_cli_dispatch_many_collects_repeated_slugs(self):
         from orchestrate.campaign import cli
@@ -1685,7 +1685,7 @@ class WorkerModelEffortResolveTests(unittest.TestCase):
             ]
         )
         self.assertEqual(args.slug, ["first", "second"])
-        self.assertEqual(args.worker, "codex")
+        self.assertEqual(dispatch.resolve_worker_model_effort(args.worker, environ={})[0], "codex")
 
 
 class WorkerTimeoutInitTests(unittest.TestCase):

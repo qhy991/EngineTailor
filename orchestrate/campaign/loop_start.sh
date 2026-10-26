@@ -14,6 +14,8 @@ NAME="${1:?usage: loop_start.sh <campaign-name>}"
   exit 1
 }
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+PROFILE_SETTINGS="$(python3 "$REPO/orchestrate/campaign/agent_profile.py" env --role manager)"
+eval "$PROFILE_SETTINGS"
 [ -f "$REPO/campaigns/$NAME/campaign_state.json" ] || {
   echo "no campaign state: $REPO/campaigns/$NAME/campaign_state.json" >&2
   exit 1
@@ -29,6 +31,8 @@ fi
 # server's stale global environment.
 FORWARD=(
   ENGINETAILOR_MANAGER ENGINETAILOR_MANAGER_MODEL ENGINETAILOR_MANAGER_EFFORT ENGINETAILOR_MANAGER_SERVICE_TIER
+  ENGINETAILOR_AGENT_PROFILE CLAUDE_CONFIG_DIR
+  ENGINETAILOR_HMZ_PYTHON
   ENGINETAILOR_CAMPAIGN_WORKER ENGINETAILOR_CAMPAIGN_WORKER_MODEL ENGINETAILOR_CAMPAIGN_WORKER_EFFORT
   ENGINETAILOR_CODEX_BIN ENGINETAILOR_CODEX_FAST ENGINETAILOR_MODEL_DIR ENGINETAILOR_MODEL_REPO ENGINETAILOR_CONDA_ENV ENGINETAILOR_VENV ENGINETAILOR_SHELL_SETUP
   ENGINETAILOR_TMPDIR ENGINETAILOR_PIP_CACHE_DIR ENGINETAILOR_ACCELERATOR_LOCK
@@ -56,6 +60,6 @@ done
 CMD+=" bash $(printf '%q' "$REPO/orchestrate/campaign/loop.sh") $(printf '%q' "$NAME")"
 tmux new-session -d -s "$SESSION" -x 220 -y 50 -c "$REPO" "$CMD"
 echo "started campaign loop: $SESSION"
-echo "  manager    : enginetailor-mgr-${NAME//./_} (tracked /goal required)"
+echo "  manager    : enginetailor-mgr-${NAME//./_} (durable health required)"
 echo "  supervisor : enginetailor-sup-${NAME//./_}"
 echo "  attach     : tmux attach -t $SESSION"

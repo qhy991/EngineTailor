@@ -1,7 +1,7 @@
 """EngineTailor campaign orchestrator — the long-lived outer loop.
 
-A Codex manager in persistent ``/goal`` mode plans a campaign and dispatches
-Codex workers via ``orchestrate/spawn.sh``.  The deterministic supervisor
+A selected Codex or Claude manager plans a campaign and dispatches bounded
+workers via ``orchestrate/spawn.sh``. The deterministic supervisor
 (no LLM) collects compact events, runs independent verification, and
 auto-merges eligible branches.  ``loop.sh`` keeps both control-plane sessions
 present until a terminal campaign state.  Scripts enforce GPU locks,

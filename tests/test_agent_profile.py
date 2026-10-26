@@ -1,0 +1,104 @@
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+import pytest
+
+from orchestrate.campaign import agent_profile as profiles
+
+
+def profile_file(tmp_path):
+    private = tmp_path / "agent.env"
+    private.write_text("ANTHROPIC_AUTH_TOKEN=sk-test\nANTHROPIC_BASE_URL=dummy-endpoint\n")
+    private.chmod(0o600)
+    path = tmp_path / "profile.json"
+    path.write_text(json.dumps({"schema_version": 1, "agents": {
+        "planner": {"backend": "claude", "model": "model-a[1m]", "effort": "xhigh",
+                    "env_file": str(private), "config_dir": str(tmp_path / "planner")},
+        "builder": {"backend": "codex", "model": "model-b", "effort": "high"}},
+        "roles": {"manager": "planner", "worker": "builder",
+                  "first_chaser": "planner", "second_chaser": "builder"}}))
+    return path
+
+
+def test_metadata_and_shell_settings_never_expose_private_values(tmp_path):
+    profile = profiles.load_profile(profile_file(tmp_path))
+    for role in profiles.ROLES:
+        public = json.dumps(profile.agent(role).metadata()) + profiles.shell_settings(profile, role)
+        assert "sk-test" not in public
+        assert "dummy-endpoint" not in public
+        assert "agent.env" not in public
+    assert profile.agent("manager").metadata()["env_keys"] == ["ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL"]
+
+
+@pytest.mark.parametrize("mode", [0o400, 0o640, 0o644])
+def test_private_environment_requires_0600(tmp_path, mode):
+    path = profile_file(tmp_path)
+    (tmp_path / "agent.env").chmod(mode)
+    with pytest.raises(ValueError, match="0600"):
+        profiles.load_profile(path)
+
+
+@pytest.mark.parametrize("text", ["UNLISTED=sk-test", "sk-test", "OPENAI_API_KEY=sk-test\nOPENAI_API_KEY=again"])
+def test_invalid_environment_is_rejected_without_quoting_content(tmp_path, text):
+    path = profile_file(tmp_path)
+    (tmp_path / "agent.env").write_text(text)
+    with pytest.raises(ValueError) as error:
+        profiles.load_profile(path)
+    assert "sk-test" not in str(error.value)
+
+
+def test_worker_does_not_inherit_manager_credentials_or_config(tmp_path):
+    profile = profiles.load_profile(profile_file(tmp_path))
+    inherited = {"PATH": "/bin", "ANTHROPIC_AUTH_TOKEN": "sk-test", "CODEX_HOME": "/manager", "CLAUDE_CONFIG_DIR": "/manager"}
+    assert profile.agent("worker").environment(inherited) == {"PATH": "/bin"}
+    manager = profile.agent("manager").environment(inherited)
+    assert manager["ANTHROPIC_AUTH_TOKEN"] == "sk-test"
+    assert manager["CLAUDE_CONFIG_DIR"] == str(tmp_path / "planner")
+    assert "CODEX_HOME" not in manager
+
+
+@pytest.mark.parametrize("change", ["schema", "role", "backend", "model", "path"])
+def test_profile_rejects_invalid_schema_and_role_inputs(tmp_path, change):
+    path = profile_file(tmp_path)
+    value = json.loads(path.read_text())
+    if change == "schema":
+        value["schema_version"] = True
+    elif change == "role":
+        value["roles"]["manager"] = "absent"
+    else:
+        key, invalid = {"backend": ("backend", "other"), "model": ("model", "bad;command"), "path": ("config_dir", "relative")}[change]
+        value["agents"]["planner"][key] = invalid
+    path.write_text(json.dumps(value))
+    with pytest.raises(ValueError):
+        profiles.load_profile(path)
+
+
+def test_exec_supplies_private_environment_only_to_selected_child(tmp_path):
+    path = profile_file(tmp_path)
+    command = [sys.executable, "-m", "orchestrate.campaign.agent_profile", "exec", "--role", "manager", "--",
+               sys.executable, "-c", "import os; assert os.environ['ANTHROPIC_AUTH_TOKEN']=='sk-test'; print('child-ok')"]
+    result = subprocess.run(command, env={**os.environ, "ENGINETAILOR_AGENT_PROFILE": str(path)}, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == "child-ok\n"
+    assert "sk-test" not in result.stderr
+
+
+def test_no_profile_preserves_existing_environment():
+    assert profiles.load_profile(environ={}) is None
+
+
+def test_dispatch_resolves_profile_before_pinning_worker_metadata(tmp_path):
+    from orchestrate.campaign.dispatch import resolve_worker_model_effort
+    path = profile_file(tmp_path)
+    value = json.loads(path.read_text())
+    value["roles"]["worker"] = "planner"
+    path.write_text(json.dumps(value))
+    env = {"ENGINETAILOR_AGENT_PROFILE": str(path), "ENGINETAILOR_CAMPAIGN_WORKER": "codex"}
+    assert resolve_worker_model_effort(None, environ=env) == ("claude", "model-a[1m]", "xhigh")
+    for overrides in ({"worker": "codex"}, {"model": "another-model"}, {"effort": "low"}):
+        with pytest.raises(ValueError, match="overrides differ"):
+            resolve_worker_model_effort(overrides.get("worker"), model=overrides.get("model"),
+                                      effort=overrides.get("effort"), environ=env)

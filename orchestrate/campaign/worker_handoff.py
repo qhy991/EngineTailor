@@ -41,6 +41,8 @@ def validate_recipe_outcomes(
 
     raw = collect.parse_front_matter(result_text).get("recipe_outcomes", "")
     if not raw:
+        if handoff.inconclusive_humanize_stop(worktree, result_text):
+            return True, 'recipes remain unassessed in an unchanged archive-only STOP'
         return False, (
             "RESULT front matter must declare recipe_outcomes for: "
             + ", ".join(recipe_ids)
@@ -178,6 +180,9 @@ def validate(worktree: Path, slug: str) -> tuple[bool, str]:
     marker = f"TASK-DONE {slug}"
     if not nonempty or nonempty[-1] != marker:
         return False, f"RESULT.md must end with exact final line: {marker}"
+    if (collect.parse_front_matter(result_text).get('execution_inconclusive', '').lower() == 'true'
+            and not handoff.inconclusive_humanize_stop(worktree, result_text)):
+        return False, 'inconclusive Humanize handoff requires unchanged, clean source and completed cleanup'
     recipes_ok, recipes_reason = validate_recipe_outcomes(worktree, result_text)
     if not recipes_ok:
         return False, recipes_reason
