@@ -142,6 +142,11 @@ WHOLE_FILE_PATTERNS = (
     "enginetailor/testdata/**",
     "tests/fixtures/**",
     "targets/qwen3-06b-m4-bf16/optimization-qa.json",
+    # Qwen3 M1 Pro context tiers: the benchmark judge (rank_stats), its tests and the target contract.
+    "skills/enginetailor-measurement-design/scripts/rank_stats.py",
+    "tests/test_mlx_bench_context.py",
+    "targets/qwen3-06b-m1pro-bf16-ctx/**",
+    "targets/qwen3-06b-m4-bf16-ctx/**",
     "tests/test_gate*.py",
     "tests/test_perf_metrics.py",
 )
