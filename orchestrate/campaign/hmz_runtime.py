@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import timedelta
+import contextlib
 import json
 import fcntl
 import os
@@ -10,37 +11,52 @@ import signal
 import time
 from typing import Any
 
+from .agent_profile import ENV_KEYS, load_profile
+
 FLOW = Path(__file__).with_name("hmz_flow")
 
 
-def bounded_agent(spec: str) -> Any:
-    """Build a Codex driver for the pinned SDK without starting a session.
+def bounded_agent(spec: str, *, role: str | None = None) -> Any:
+    """Build a bounded driver for the pinned SDK without starting a session.
 
     The SDK settles a writable flow role to ``bypass`` before constructing its
     agent. Bind the narrower settings at that construction boundary, including
     for every fresh Ralph session, and decline unexpected approval requests.
     """
+    backend = spec.partition("/")[0]
+    if backend not in {"codex", "claude"}:
+        raise ValueError("Humanize agents must use backend/model:effort")
     from dataclasses import replace
     from hmz.coganchor import backends
-    from hmz.coganchor.agents import CodexAgent, CodexAgentConfig, Moment, Verdict
+    from hmz.coganchor.agents import (ClaudeCodeAgent, ClaudeCodeAgentConfig,
+                                    CodexAgent, CodexAgentConfig, Moment, Verdict)
     from hmz.runtime.flowing.harnesses import HarnessDriver
     from hmz.runtime.flowing.specs import parse_agents
 
     parsed, = parse_agents([f"agent={spec}"])
-    if parsed.cli != "codex":
-        raise ValueError("the bounded Humanize executor requires a Codex agent")
+    profile = load_profile() if role is not None else None
+    settings = profile.agent(role) if profile else None
+    if settings and (parsed.cli, parsed.model, parsed.effort) != (settings.backend, settings.model, settings.effort):
+        raise ValueError("Humanize agent differs from the selected profile role")
+    base, config_type = ((CodexAgent, CodexAgentConfig) if backend == "codex"
+                         else (ClaudeCodeAgent, ClaudeCodeAgentConfig))
 
-    class BoundedCodexAgent(CodexAgent):
+    def configure(config):
+        values = {"permission": "workspace-write", "service_tier": "default"}
+        if backend == "codex":
+            values["approvals"] = "never"
+        return replace(config, **values)
+
+    class BoundedAgent(base):
         @property
         def backend(self):
-            return "codex"
+            return backend
 
         def __init__(self, config, *, name=None):
-            if not isinstance(config, CodexAgentConfig):
-                raise TypeError("bounded Codex requires CodexAgentConfig")
-            config = replace(config, permission="workspace-write", approvals="never",
-                             service_tier="default")
-            super().__init__(config, name=name)
+            if not isinstance(config, config_type):
+                raise TypeError("bounded agent requires the selected backend config")
+            self._role_environment = settings.environment({}) if settings else None
+            super().__init__(configure(config), name=name)
             self.hooks.on(Moment.PERMISSION_REQUEST, lambda occasion: Verdict(
                 refused=True, because="EngineTailor does not grant approval requests"))
 
@@ -49,10 +65,17 @@ def bounded_agent(spec: str) -> Any:
             # refusal hook. Fail the turn instead of inheriting that behavior.
             return None
 
-    config = CodexAgentConfig(model=parsed.model, effort=parsed.effort,
-                             provider=parsed.provider, permission="workspace-write",
-                             approvals="never", service_tier="default")
-    return HarnessDriver(parsed, BoundedCodexAgent, config, backends.named("codex"))
+        def environment(self):
+            return dict(super().environment()) | (self._role_environment or {})
+
+        def hushed(self):
+            return super().hushed() | (ENV_KEYS | {"CODEX_HOME", "CLAUDE_CONFIG_DIR"} if settings else frozenset())
+
+        def reconfigure(self, config):
+            super().reconfigure(configure(config))
+
+    config = configure(config_type(model=parsed.model, effort=parsed.effort))
+    return HarnessDriver(parsed, BoundedAgent, config, backends.named(backend))
 
 
 def write_receipt(path: Path, receipt: dict[str, Any]) -> None:
@@ -89,12 +112,12 @@ def run_goal(*, workspace: Path, task: str, agent: str, deadline: float,
             raise ValueError("unsupported flow")
         run = Hmz(workspace).run(
             FLOW if flow == "goal" else "ralph_loop", task,
-            agents={"worker" if flow == "goal" else "agent": bounded_agent(agent)},
+            agents={"worker" if flow == "goal" else "agent": bounded_agent(agent, role="worker")},
             budget={"duration": timedelta(seconds=remaining), "graceful": False},
             resume=resume_epic or False,
         )
     except Exception as exc:
-        receipt.update(status="failed", ended_at=time.time(), error=str(exc))
+        receipt.update(status="failed", ended_at=time.time(), error=type(exc).__name__)
         write_receipt(receipt_path, receipt)
         owner.close()
         raise
@@ -109,7 +132,9 @@ def run_goal(*, workspace: Path, task: str, agent: str, deadline: float,
     stop_started = None
     observed_goal = False
     from orchestrate.codex_goal_state import goal_was_created
-    goal_database = Path(os.environ.get("CODEX_HOME", Path.home() / ".codex")) / "goals_1.sqlite"
+    profile = load_profile()
+    goal_home = (profile.agent('worker').config_dir or Path.home() / '.codex') if profile else os.environ.get('CODEX_HOME', Path.home() / '.codex')
+    goal_database = Path(goal_home) / 'goals_1.sqlite'
     created_ms = int(receipt["started_at"] * 1000)
 
     def stop(signum: int, frame: Any) -> None:
@@ -158,11 +183,11 @@ def run_goal(*, workspace: Path, task: str, agent: str, deadline: float,
         if flow == "goal" and not stopped and not observed_goal and run.raised is None:
             raise RuntimeError("flow ended without an observed tracked Goal")
         receipt.update(status="blocked" if progress_blocked else "stopped" if stopped else "failed" if run.raised else "returned",
-                       ended_at=time.time(), error=str(run.raised) if run.raised else None)
+                       ended_at=time.time(), error=type(run.raised).__name__ if run.raised else None)
         write_receipt(receipt_path, receipt)
         return receipt
     except Exception as exc:
-        receipt.update(status="failed", ended_at=time.time(), error=str(exc))
+        receipt.update(status="failed", ended_at=time.time(), error=type(exc).__name__)
         write_receipt(receipt_path, receipt)
         raise
     finally:
@@ -183,9 +208,16 @@ def main() -> int:
     parser.add_argument('--resume-epic')
     parser.add_argument('--flow', choices=['goal', 'ralph_loop'], default='goal')
     args = parser.parse_args()
-    result = run_goal(workspace=args.workspace, task=args.task.read_text(),
-                      agent=args.agent, deadline=args.deadline,
-                      receipt_path=args.receipt, resume_epic=args.resume_epic, flow=args.flow)
+    # SDK console text can contain remote error bodies. Receipts contain only
+    # execution metadata; never copy those bodies into the host log.
+    try:
+        with open(os.devnull, 'w') as quiet, contextlib.redirect_stdout(quiet), contextlib.redirect_stderr(quiet):
+            result = run_goal(workspace=args.workspace, task=args.task.read_text(),
+                              agent=args.agent, deadline=args.deadline,
+                              receipt_path=args.receipt, resume_epic=args.resume_epic, flow=args.flow)
+    except Exception:
+        print('Humanize host failed; inspect its execution receipt')
+        return 1
     return 1 if result['status'] == 'failed' else 0
 
 

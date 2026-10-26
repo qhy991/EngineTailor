@@ -1,12 +1,12 @@
-# orchestrate/campaign/ — Codex Goal-managed campaign orchestrator (outer loop)
+# orchestrate/campaign/ — governed campaign orchestrator
 
 Managers use [prospective experiment plans and attributed feedback](../../docs/AGENT-OPTIMIZATION.md)
 to compare predictions, costs and mechanisms. This advisory Interface leaves
 the existing direction, dispatch, verification and terminal authorities intact.
 
-EngineTailor is per-task self-driving: `spawn.sh` → worker Codex Goal mode in a
+EngineTailor is per-task self-driving: `spawn.sh` → a bounded worker in a
 worktree → `RESULT.md` → independent verification. This package adds the
-**missing outer loop**: a long-lived **manager Codex `/goal`** that plans a
+**outer loop**: a long-lived **manager** that plans a
 campaign and dispatches workers, and a deterministic **supervisor** (no LLM)
 that collects compact events, runs independent verification, integrates
 eligible source into one target campaign lane, and archives every outcome on
@@ -22,17 +22,17 @@ base@immutable → campaign/<name> (one fixed model/hardware/workload)
         ▼
 Campaign loop daemon (`enginetailor-loop-<name>`)
   ├─ keeps manager + supervisor sessions present while campaign is non-terminal
-  └─ requires observed Codex `/goal` state for manager and worker launch
+  └─ checks the manager's durable backend-specific launch binding
         │
         ▼
-Manager Codex `/goal`  (tmux: enginetailor-mgr-<name>, long-lived, owns planning)
+Manager Codex or Claude  (tmux: enginetailor-mgr-<name>, owns planning)
   ├─ writes campaigns/<name>/PLAN.md and tasks/<slug>.md
   ├─ reads one compact deterministic `status --manager-json` projection
   ├─ dispatch-many --slug a --slug b ... (atomic parallel fan-out)
   └─ reads compact events + advisory memory notes + cited evidence
         │
         ▼
-orchestrate/spawn.sh  →  worker Codex/Claude (enginetailor-<slug>, isolated worktree)
+orchestrate/spawn.sh  →  native or Humanize worker (enginetailor-<slug>, isolated worktree)
         │
         ▼
 Supervisor daemon  (deterministic; no LLM)
@@ -50,6 +50,15 @@ fixed target identity, immutable substrate/dispatch commits, GPU admission,
 worktrees, timeouts, the gate, destination ownership, cleanup, and git hygiene.
 The complete branch contract is
 [docs/TARGET-LIFECYCLE.md](../../docs/TARGET-LIFECYCLE.md).
+
+New v2/v3 TASKs may select `worker_executor: hmz_ralph_loop` or
+`worker_executor: hmz_flame_chase`; omission retains native spawn. Declared
+Humanize workers use the dispatch-pinned deadline, observed activity and
+deterministic finalizer instead of a Goal row. Worktree preparation, physical
+leases, session locks and independent registered verification stay the same.
+See [Humanize execution](../../docs/HUMANIZE-EXECUTOR.md#governed-workers) for
+profile roles, the SDK interpreter and the approved archive-only inconclusive
+handoff.
 
 ## Human SOP — how to start (anti dual-controller)
 
@@ -95,7 +104,7 @@ python -m enginetailor campaign init \
 #   --path targets/<target>/ecosystem/intake.json --sha256 <digest>
 
 # 2) start the one durable control-plane loop: manager + supervisor together.
-# Campaign loop requires Codex /goal for manager and all workers.
+# Codex managers retain /goal; Claude managers use durable transcript health.
 export ENGINETAILOR_MANAGER=codex
 export ENGINETAILOR_MANAGER_MODEL=gpt-5.6-sol
 export ENGINETAILOR_MANAGER_EFFORT=ultra
@@ -147,8 +156,51 @@ and without a registered worker/preparation job requires owner review. The loop
 does not send `/goal resume`, change task counts, or extend the campaign clock.
 Existing campaigns without an exact launch binding require an intentional owner
 recovery before this check can certify their manager.
-Explicitly waived Claude campaigns retain their existing session/Stop-hook
-checks; this durable Goal inspection applies to Codex only.
+For Claude, launch assigns a fresh session UUID and binds the transcript under
+the selected configuration directory. Every loop pass reads activity metadata
+from that exact transcript. Ten minutes without activity follows the same
+worker/preparation decision rules as Codex. Three consecutive assistant records
+whose model is `<synthetic>` require owner review with `agent_api_failing`.
+Transcript text is not copied into health receipts. Missing or unreadable
+transcripts cannot certify health. The loop does not resume a blocked agent or
+extend its campaign clock.
+
+### Select agents with a private profile
+
+Set `ENGINETAILOR_AGENT_PROFILE` or pass `--agent-profile` to `scripts/optimize.sh`.
+The external JSON file uses schema 1:
+
+```json
+{
+  "schema_version": 1,
+  "agents": {
+    "planner": {"backend": "claude", "model": "model-a[1m]", "effort": "xhigh",
+                "env_file": "/absolute/private/agent.env",
+                "config_dir": "/absolute/private/agent-config"},
+    "builder": {"backend": "codex", "model": "model-b", "effort": "high"}
+  },
+  "roles": {"manager": "planner", "worker": "builder",
+            "first_chaser": "planner", "second_chaser": "builder"}
+}
+```
+
+`env_file` and `config_dir` are optional. The environment file must be a regular
+file with mode `0600` and literal `KEY=VALUE` lines. Shell expansion is not run.
+Allowed keys are `ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_API_KEY`,
+`ANTHROPIC_DEFAULT_OPUS_MODEL`, `ANTHROPIC_DEFAULT_SONNET_MODEL`,
+`ANTHROPIC_DEFAULT_HAIKU_MODEL`, `ANTHROPIC_SMALL_FAST_MODEL`, `OPENAI_BASE_URL`,
+and `OPENAI_API_KEY`. The configuration directory selects `CLAUDE_CONFIG_DIR`
+or `CODEX_HOME`. Use an isolated directory when user-level CLI settings would
+override the selected environment.
+
+The shared loader's `env` command emits only non-secret shell settings. Its
+`exec` command reads the selected role's private settings directly into the
+child environment. A profiled worker does not inherit its manager's credentials
+or configuration directory. Launch metadata records backend, model, effort,
+configuration directory, and environment-key names. It omits environment values
+and the environment-file path. Without a profile, the existing backend environment
+settings and user CLI configuration remain available. `--agent codex|claude`
+selects the manager; explicit overrides that contradict a profile are rejected.
 
 Use the finite preparation wrapper for owner diagnostics or original-corpus
 collection that happens before a registered worker exists:
@@ -223,7 +275,8 @@ auditable.
 | `loop.sh` | durable manager/supervisor reconciliation while campaign is non-terminal |
 | `loop_start.sh` | start `loop.sh` in `enginetailor-loop-<name>` with the launch env pinned |
 | `manager_start.sh` | launch the manager (Codex default / Claude) in tmux |
-| `manager_health.py` | exact Codex Goal health, finite preparation receipts and result-bound handoff; never dispatches |
+| `manager_health.py` | exact Codex Goal or Claude transcript health, finite preparation receipts and result-bound handoff; never dispatches |
+| `agent_profile.py` | shared private role configuration, non-secret launch metadata, and process-environment injection |
 | `templates/MANAGER.md` | manager system prompt (isolation + merge + vendor rules) |
 | `templates/WORKER_ADDENDUM.md` | appended to every TASK: verdict contract, vendor rights, RESULT front-matter |
 | `templates/AUDITOR.md` | optional independent auditor prompt |

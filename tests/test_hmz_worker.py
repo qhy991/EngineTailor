@@ -1,0 +1,172 @@
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+import datetime as dt
+
+import pytest
+
+from orchestrate.campaign import hmz_worker as worker
+from orchestrate.campaign import handoff, worker_handoff
+from orchestrate.campaign.collect import parse_front_matter
+
+
+def repository(tmp_path, *, change_class='candidate', recipes=()):
+    subprocess.run(['git', 'init', '-q', '-b', 'task/sample', str(tmp_path)], check=True)
+    def git(*args):
+        return subprocess.check_output(['git', '-C', str(tmp_path), *args], text=True).strip()
+    git('config', 'user.name', 'Unit test')
+    git('config', 'user.email', 'unit@example.invalid')
+    (tmp_path / '.gitignore').write_text('/TASK.md\n/RESULT.md\n/.task-contract.json\n/runs/\n')
+    (tmp_path / 'candidate.py').write_text('value = 0\n')
+    git('add', '.gitignore', 'candidate.py')
+    git('commit', '-qm', 'initial fixture')
+    (tmp_path / '.task-base').write_text(git('rev-parse', 'HEAD'))
+    (tmp_path / 'TASK.md').write_text('fixed task\n')
+    (tmp_path / '.task-contract.json').write_text(json.dumps({
+        'task_contract_version': 2,
+        'source_sha256': hashlib.sha256((tmp_path / 'TASK.md').read_bytes()).hexdigest(),
+        'policy': {'change_class': change_class, 'source_change_paths': [] if change_class == 'measurement' else ['candidate.py'],
+                   'worker_executor': 'hmz_ralph_loop', 'recipe_ids': list(recipes)}}))
+    return git, worker.evidence_directory(tmp_path, 'sample')
+
+
+def test_fallback_keeps_gate_and_recipe_findings_unassessed(tmp_path):
+    git, directory = repository(tmp_path, change_class='measurement', recipes=['sample-recipe'])
+    before = git('rev-parse', 'HEAD')
+    report = worker.finalize(tmp_path, 'sample', directory, {'status': 'failed', 'error': 'sk-test'})
+    text = (tmp_path / 'RESULT.md').read_text()
+    front = parse_front_matter(text)
+    assert front['verdict'] == 'STOP' and front['gate'] == 'n/a'
+    assert front['execution_inconclusive'] == 'true'
+    assert 'recipe_outcomes' not in front
+    assert 'sk-test' not in text
+    assert text.rstrip().endswith('TASK-DONE sample')
+    assert report['handoff_passed']
+    assert 'unassessed' in report['handoff_reason']
+    assert git('rev-parse', 'HEAD') == before
+
+
+def test_valid_worker_draft_and_commits_are_kept(tmp_path):
+    git, directory = repository(tmp_path)
+    (tmp_path / 'candidate.py').write_text('value = 1\n')
+    git('add', 'candidate.py')
+    git('commit', '-qm', 'worker change')
+    candidate = git('rev-parse', 'HEAD')
+    (tmp_path / 'RESULT.md').write_text('---\nslug: sample\nverdict: STOP\ngate: n/a\n'
+                                      'default_on: false\nwin_bar_met: false\nstrategic_merge: false\n---\n'
+                                      'Agent conclusion and measured evidence stay here.\n')
+    report = worker.finalize(tmp_path, 'sample', directory, {'status': 'returned'})
+    assert report['used_worker_draft'] and report['handoff_passed']
+    assert 'Agent conclusion' in (tmp_path / 'RESULT.md').read_text()
+    assert git('rev-parse', 'HEAD') == candidate
+
+
+def test_result_symlink_cannot_read_or_overwrite_an_external_file(tmp_path):
+    git, directory = repository(tmp_path)
+    private = tmp_path / 'private.txt'
+    private.write_text('sk-test')
+    (tmp_path / 'RESULT.md').symlink_to(private)
+    worker.finalize(tmp_path, 'sample', directory, {'status': 'failed'})
+    assert private.read_text() == 'sk-test'
+    assert not (tmp_path / 'RESULT.md').is_symlink()
+    assert 'sk-test' not in (tmp_path / 'RESULT.md').read_text()
+
+
+def test_incomplete_cleanup_cannot_publish_a_valid_draft(tmp_path):
+    git, directory = repository(tmp_path, change_class='measurement')
+    (tmp_path / 'RESULT.md').write_text('---\nslug: sample\nverdict: WIN\ngate: PASS\n---\nTASK-DONE sample\n')
+    report = worker.finalize(tmp_path, 'sample', directory, {'status': 'failed', 'cleanup_error': 'RuntimeError'})
+    assert not report['used_worker_draft'] and not report['handoff_passed']
+    assert parse_front_matter((tmp_path / 'RESULT.md').read_text())['verdict'] == 'STOP'
+
+
+@pytest.mark.parametrize('changed', ['executor', 'dirty', 'commit', 'cleanup', 'verdict', 'gate', 'default_on'])
+def test_inconclusive_exception_cannot_admit_other_results(tmp_path, changed):
+    git, directory = repository(tmp_path, recipes=['sample-recipe'])
+    report = worker.finalize(tmp_path, 'sample', directory, {'status': 'failed'})
+    assert report['handoff_passed']
+    result = tmp_path / 'RESULT.md'
+    if changed == 'executor':
+        contract = json.loads((tmp_path / '.task-contract.json').read_text())
+        contract['policy']['worker_executor'] = 'spawn'
+        (tmp_path / '.task-contract.json').write_text(json.dumps(contract))
+    elif changed in {'dirty', 'commit'}:
+        (tmp_path / 'candidate.py').write_text('value = 1\n')
+        if changed == 'commit':
+            git('add', 'candidate.py')
+            git('commit', '-qm', 'worker candidate')
+    else:
+        old, new = {'cleanup': ('execution_cleanup_complete: true', 'execution_cleanup_complete: false'),
+                    'verdict': ('verdict: STOP', 'verdict: WIN'),
+                    'gate': ('gate: n/a', 'gate: PASS'),
+                    'default_on': ('default_on: false', 'default_on: true')}[changed]
+        result.write_text(result.read_text().replace(old, new))
+    assert not handoff.inconclusive_humanize_stop(tmp_path, result.read_text())
+    assert not worker_handoff.validate(tmp_path, 'sample')[0]
+
+
+def test_changed_candidate_without_a_valid_conclusion_stays_blocked(tmp_path):
+    git, directory = repository(tmp_path)
+    (tmp_path / 'candidate.py').write_text('value = 1\n')
+    git('add', 'candidate.py')
+    git('commit', '-qm', 'unfinished candidate')
+    report = worker.finalize(tmp_path, 'sample', directory, {'status': 'failed'})
+    assert not report['handoff_passed']
+    assert git('show', 'HEAD:candidate.py') == 'value = 1'
+
+
+def test_host_always_cleans_descendants_after_stop_failure(tmp_path, monkeypatch):
+    git, directory = repository(tmp_path)
+    (tmp_path / 'tests').mkdir()
+    calls = []
+    class Descendants:
+        def capture(self):
+            calls.append('capture')
+        def close(self):
+            calls.append('close')
+            return []
+    def prepare(*args, **kwargs):
+        assert kwargs['control_directory'] == directory
+        assert kwargs['flow'] == 'ralph_loop'
+        (directory / 'manifest.json').write_text('{}')
+    monkeypatch.setattr(worker, '_Descendants', Descendants)
+    monkeypatch.setattr(worker.executor, 'prepare', prepare)
+    monkeypatch.setattr(worker.executor, 'start', lambda *args, **kwargs: None)
+    monkeypatch.setattr(worker.executor, 'status', lambda *args, **kwargs: {'process_alive': False, 'status': 'returned'})
+    def stop(*args, **kwargs):
+        raise RuntimeError('sk-test')
+    monkeypatch.setattr(worker.executor, 'stop', stop)
+    deadline = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=5)).strftime('%Y-%m-%dT%H:%M:%SZ')
+    assert worker.run_worker(tmp_path, 'sample', deadline, 'claude/model:xhigh', '/python') == 1
+    assert calls[-1] == 'close'
+    receipt = json.loads((directory / 'worker-host.json').read_text())
+    assert receipt['cleanup_error'] == 'RuntimeError'
+    assert 'sk-test' not in json.dumps(receipt)
+
+
+
+MEASURED_STOP = ('---\nslug: sample\nverdict: STOP\ngate: n/a\ndefault_on: false\nwin_bar_met: false\n'
+                 'strategic_merge: false\nrecipe_outcomes: sample-recipe=DID_NOT_HOLD\n'
+                 'direction_outcome: TESTED_STOP\n---\nThe hypothesis was measured and did not hold.\n')
+
+
+def test_measured_stop_on_an_unchanged_source_keeps_the_worker_conclusion(tmp_path):
+    git, directory = repository(tmp_path, recipes=['sample-recipe'])
+    base = git('rev-parse', 'HEAD')
+    (tmp_path / 'RESULT.md').write_text(MEASURED_STOP)
+    report = worker.finalize(tmp_path, 'sample', directory, {'status': 'stopped', 'stop_reason': 'signal:15'})
+    assert report['used_worker_draft'] and report['handoff_passed'], report
+    text = (tmp_path / 'RESULT.md').read_text()
+    assert 'measured and did not hold' in text and 'execution_inconclusive' not in text
+    assert git('rev-parse', 'HEAD') == base
+
+
+@pytest.mark.parametrize('change', ['gate', 'outcome', 'default_on'])
+def test_measured_stop_exception_stays_narrow(tmp_path, change):
+    git, directory = repository(tmp_path, recipes=['sample-recipe'])
+    old, new = {'gate': ('gate: n/a', 'gate: PASS'), 'outcome': ('TESTED_STOP', 'PARKED'),
+                'default_on': ('default_on: false', 'default_on: true')}[change]
+    (tmp_path / 'RESULT.md').write_text(MEASURED_STOP.replace(old, new) + 'TASK-DONE sample\n')
+    base = git('rev-parse', 'HEAD')
+    assert not handoff.unchanged_candidate_stop(tmp_path, 'sample', base, base, 'candidate')

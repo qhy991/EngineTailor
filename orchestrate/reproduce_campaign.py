@@ -18,6 +18,8 @@ import time
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from orchestrate.campaign.agent_profile import EFFORTS, MODEL_RE, load_profile
+
 
 REPO = Path(__file__).resolve().parents[1]
 TERMINAL = {"complete", "complete_with_skips", "stopped_incomplete", "escalated", "done"}
@@ -416,21 +418,34 @@ def _codex_binary() -> Path:
     return path
 
 
-def _wait_for_manager(target: Target, *, created_after_ms: int) -> None:
-    """Require a tracked active goal with model usage, not only a created TUI."""
+def _wait_for_manager(target: Target, *, created_after_ms: int, agent: str = "codex",
+                      environ: dict[str, str] | None = None) -> None:
+    """Require backend-specific model activity and a live control plane."""
     from orchestrate.codex_goal_state import goal_was_created
 
     loop = f"enginetailor-loop-{target.name.replace('.', '_')}"
     manager = f"enginetailor-mgr-{target.name.replace('.', '_')}"
     supervisor = f"enginetailor-sup-{target.name.replace('.', '_')}"
     goal_file = _state_path(target).parent / ".manager-goal.txt"
-    codex_home = Path(os.environ.get("CODEX_HOME", Path.home() / ".codex"))
+    env = os.environ if environ is None else environ
+    codex_home = Path(env.get("CODEX_HOME", Path.home() / ".codex"))
     database = codex_home / "goals_1.sqlite"
     deadline = time.monotonic() + 180
     while time.monotonic() < deadline:
         if not _session_exists(loop):
             raise ReproductionError(f"campaign loop exited before manager goal was observed: {loop}")
         if all(_session_exists(name) for name in (manager, supervisor)) and goal_file.is_file():
+            if agent == "claude":
+                from orchestrate.campaign.manager_health import inspect
+                if (_state_path(target).parent / "manager-launch.json").is_file():
+                    report = inspect(_state_path(target).parent, database, backend=agent)
+                    if report["action"] == "none" and report["reason"] == "manager_active":
+                        print(f"active Claude manager transcript observed: {manager}")
+                        return
+                    if report["action"] == "owner_required":
+                        raise ReproductionError(f"manager health requires owner review: {report['reason']}")
+                time.sleep(2)
+                continue
             pane = subprocess.run(["tmux", "capture-pane", "-pt", manager], text=True,
                                   capture_output=True).stdout
             if "invalid_request_error" in pane or "Goal stalled" in pane:
@@ -447,9 +462,25 @@ def _wait_for_manager(target: Target, *, created_after_ms: int) -> None:
 
 
 def run_campaign(target: Target, *, offline: bool, detach: bool, interval: int,
-                 model: str = "gpt-6.1-sol", effort: str = "xhigh",
+                 model: str | None = None, effort: str | None = None, agent: str | None = None,
+                 agent_profile: Path | None = None,
                  intake: Path | None = None, semantic_review: bool = False,
                  continue_from: str | None = None) -> int:
+    profile = load_profile(agent_profile)
+    manager = profile.agent("manager") if profile else None
+    if manager and any(value is not None and value != expected for value, expected in (
+            (agent, manager.backend), (model, manager.model), (effort, manager.effort))):
+        raise ReproductionError("agent overrides differ from the selected profile role")
+    agent = manager.backend if manager else agent or os.environ.get("ENGINETAILOR_MANAGER", "codex")
+    if agent not in {"codex", "claude"}:
+        raise ReproductionError("manager backend must be codex or claude")
+    defaults = {"codex": "gpt-6.1-sol", "claude": "claude-opus-4-8[1m]"}
+    model = manager.model if manager else model or os.environ.get("ENGINETAILOR_MANAGER_MODEL") or defaults[agent]
+    effort = manager.effort if manager else effort or os.environ.get("ENGINETAILOR_MANAGER_EFFORT", "xhigh")
+    if not MODEL_RE.fullmatch(model):
+        raise ReproductionError("invalid agent model identifier")
+    if effort not in EFFORTS[agent]:
+        raise ReproductionError("unsupported effort for the selected backend")
     continued_source = continuation_source(target, continue_from) if continue_from else None
     if target.experiment:
         semantic_review = True
@@ -474,16 +505,27 @@ def run_campaign(target: Target, *, offline: bool, detach: bool, interval: int,
             _report(target, state)
             return 0 if state["status"] in {"complete", "complete_with_skips", "done"} else 1
     python = preflight(target, require_main=True)
-    codex_binary = _codex_binary()
-    codex_version = _run([str(codex_binary), "--version"], capture=True).stdout.strip()
+    if agent == "codex":
+        agent_binary = _codex_binary()
+    else:
+        selected = shutil.which("claude")
+        if not selected:
+            raise ReproductionError("Claude CLI not found")
+        agent_binary = Path(selected)
+    agent_version = _run([str(agent_binary), "--version"], capture=True).stdout.strip()
     model_path = resolve_model(target, python, offline=offline)
     if target.lock:
         Path(target.lock).parent.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ)
+    if agent_profile is not None:
+        env["ENGINETAILOR_AGENT_PROFILE"] = str(agent_profile)
+    worker = profile.agent("worker") if profile else None
+    worker_backend = worker.backend if worker else env.get("ENGINETAILOR_CAMPAIGN_WORKER", agent)
+    if worker_backend not in defaults:
+        raise ReproductionError("worker backend must be codex or claude")
     env.update({
-        "ENGINETAILOR_MANAGER": "codex",
-        "ENGINETAILOR_CODEX_BIN": str(codex_binary),
-        "ENGINETAILOR_CAMPAIGN_WORKER": "codex",
+        "ENGINETAILOR_MANAGER": agent,
+        "ENGINETAILOR_CAMPAIGN_WORKER": worker_backend,
         "ENGINETAILOR_MODEL_DIR": str(model_path),
         "ENGINETAILOR_CAMPAIGN_GPUS": str(target.gpu_index),
         "ENGINETAILOR_ACCELERATOR_LOCK": target.lock,
@@ -491,8 +533,8 @@ def run_campaign(target: Target, *, offline: bool, detach: bool, interval: int,
         "ENGINETAILOR_PYTHON": str(python),
         "ENGINETAILOR_MANAGER_MODEL": model,
         "ENGINETAILOR_MANAGER_EFFORT": effort,
-        "ENGINETAILOR_CAMPAIGN_WORKER_MODEL": model,
-        "ENGINETAILOR_CAMPAIGN_WORKER_EFFORT": effort,
+        "ENGINETAILOR_CAMPAIGN_WORKER_MODEL": worker.model if worker else env.get("ENGINETAILOR_CAMPAIGN_WORKER_MODEL", model if worker_backend == agent else defaults[worker_backend]),
+        "ENGINETAILOR_CAMPAIGN_WORKER_EFFORT": worker.effort if worker else env.get("ENGINETAILOR_CAMPAIGN_WORKER_EFFORT", effort),
         "ENGINETAILOR_CAMPAIGN_SUPERVISOR_PYTHON": str(python),
         "ENGINETAILOR_REQUIRE_VENDOR_CLOSURE": "0",  # explicit Metal target
         "ENGINETAILOR_CODEX_FAST": "0",
@@ -501,6 +543,13 @@ def run_campaign(target: Target, *, offline: bool, detach: bool, interval: int,
         "HF_HUB_OFFLINE": "1" if offline else "0",
         "TRANSFORMERS_OFFLINE": "1" if offline else "0",
     })
+    if agent == "codex":
+        env["ENGINETAILOR_CODEX_BIN"] = str(agent_binary)
+    if manager:
+        env.pop("CODEX_HOME", None)
+        env.pop("CLAUDE_CONFIG_DIR", None)
+        if manager.config_dir:
+            env["CODEX_HOME" if agent == "codex" else "CLAUDE_CONFIG_DIR"] = str(manager.config_dir)
     if target.experiment:
         from orchestrate.experiment_target import environment
         env.update(environment(target))
@@ -530,10 +579,12 @@ def run_campaign(target: Target, *, offline: bool, detach: bool, interval: int,
         _write_receipt(target)
     state = _load_state(target)
     env["ENGINETAILOR_SEMANTIC_BASELINE"] = _bootstrap_source(target, state)
-    launch = {"agent": "codex", "model": model, "effort": effort, "semantic_review": semantic_review,
+    launch = {"agent": agent, "model": model, "effort": effort, "semantic_review": semantic_review,
               "semantic_baseline": env["ENGINETAILOR_SEMANTIC_BASELINE"],
               "candidate_variant": env["ENGINETAILOR_SEMANTIC_CANDIDATE_VARIANT"], "offline": offline,
               "snapshot": str(model_path), "budget": target.budget}
+    if profile:
+        launch["agents"] = {role: profile.agent(role).metadata() for role in ("manager", "worker")}
     if target.bootstrap_receipt is not None:
         launch["bootstrap_receipt_sha256"] = hashlib.sha256(target.bootstrap_receipt.read_bytes()).hexdigest()
     launch_path = _state_path(target).parent / "launch.json"
@@ -543,8 +594,9 @@ def run_campaign(target: Target, *, offline: bool, detach: bool, interval: int,
         launch_path.parent.mkdir(parents=True, exist_ok=True)
         launch_path.write_text(json.dumps(launch, indent=2) + "\n")
     with (launch_path.parent / "agent-runtime.jsonl").open("a") as runtime_log:
-        runtime_log.write(json.dumps({"started_at_unix": time.time(), "codex_binary": str(codex_binary),
-                                      "codex_version": codex_version, "model": model, "effort": effort}) + "\n")
+        runtime_log.write(json.dumps({"started_at_unix": time.time(), "backend": agent,
+                                      "agent_binary": str(agent_binary), "agent_version": agent_version,
+                                      "model": model, "effort": effort}) + "\n")
     if semantic_review:
         reference = _state_path(target).parent / "original-output"
         if not reference.exists():
@@ -588,7 +640,7 @@ def run_campaign(target: Target, *, offline: bool, detach: bool, interval: int,
     prior_loop = _session_exists(loop)
     started_after_ms = 0 if prior_loop else time.time_ns() // 1_000_000 - 2000
     _run(["bash", "orchestrate/campaign/loop_start.sh", target.name], env=env)
-    _wait_for_manager(target, created_after_ms=started_after_ms)
+    _wait_for_manager(target, created_after_ms=started_after_ms, agent=agent, environ=env)
     print(f"campaign started: {target.name}; manager and supervisor are live")
     if detach:
         _report(target, _load_state(target))
@@ -614,10 +666,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--offline", action="store_true", help="use only a cached model snapshot")
     parser.add_argument("--detach", action="store_true", help="return after launching the campaign")
     parser.add_argument("--poll-seconds", type=int, default=30)
-    parser.add_argument("--agent", choices=("codex",), default="codex", help="campaign manager and worker agent")
+    parser.add_argument("--agent", choices=("codex", "claude"), help="campaign manager backend")
+    parser.add_argument("--agent-profile", type=Path, help="private schema-1 role profile outside the repository")
     parser.add_argument("--codex-bin", type=Path, help="exact Codex executable; defaults to desktop-bundled CLI when installed")
-    parser.add_argument("--model", default="gpt-6.1-sol", help="Codex model for manager and every worker")
-    parser.add_argument("--effort", choices=("low", "medium", "high", "xhigh", "max", "ultra"), default="xhigh")
+    parser.add_argument("--model", help="agent model for the manager")
+    parser.add_argument("--effort", choices=("low", "medium", "high", "xhigh", "max", "ultra"))
     parser.add_argument("--name", help="distinct campaign name; use for independent ablations")
     parser.add_argument("--max-tasks", type=int)
     parser.add_argument("--max-hours", type=float)
@@ -633,8 +686,8 @@ def main(argv: list[str] | None = None) -> int:
         target = load_target(args.config)
         if args.bootstrap_receipt:
             target = replace(target, bootstrap_receipt=args.bootstrap_receipt.expanduser().resolve())
-        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", args.model):
-            raise ReproductionError("invalid Codex model identifier")
+        if args.model is not None and not MODEL_RE.fullmatch(args.model):
+            raise ReproductionError("invalid agent model identifier")
         if args.name:
             if not NAME_RE.fullmatch(args.name) or ".." in args.name:
                 raise ReproductionError("invalid campaign name")
@@ -675,6 +728,10 @@ def main(argv: list[str] | None = None) -> int:
                            intake=args.intake, semantic_review=args.semantic_review)
         if args.continue_from:
             launch_args["continue_from"] = args.continue_from
+        if args.agent is not None:
+            launch_args["agent"] = args.agent
+        if args.agent_profile is not None:
+            launch_args["agent_profile"] = args.agent_profile.expanduser().resolve()
         return run_campaign(target, **launch_args)
     except (ReproductionError, ValueError, ImportError, KeyboardInterrupt) as exc:
         print(f"reproduction: {exc or 'interrupted; campaign remains running'}", file=sys.stderr)

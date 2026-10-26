@@ -9,8 +9,105 @@ import unittest
 from unittest.mock import patch
 from types import SimpleNamespace
 
+import pytest
+
 from orchestrate.campaign import hmz_executor as executor
 from orchestrate.campaign import hmz_runtime as runtime
+
+
+@pytest.fixture
+def dispatched_package(tmp_path, monkeypatch):
+    for name in ('AGENTS.md', 'TASK.md', 'tests/check.py', 'tests/frozen.py', '.worker-prompt.txt'):
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text('fixed worker instructions\n')
+    (tmp_path / '.task-contract.json').write_text(json.dumps({'policy': {'source_change_paths': ['tests/check.py']}}))
+    monkeypatch.delenv('ENGINETAILOR_AGENT_PROFILE', raising=False)
+    env = {'source': {'vcs_info': {'commit_id': executor.PIN}}, 'sha256': 'fixed'}
+    monkeypatch.setattr(executor, 'environment', lambda python: env)
+    monkeypatch.setattr(executor.time, 'time', lambda: 1000)
+    return tmp_path / 'runs/sample/humanize'
+
+
+@pytest.mark.parametrize('flow', ['ralph_loop', 'flame_chase'])
+def test_dispatched_host_preserves_absolute_deadline_and_directive(tmp_path, monkeypatch, dispatched_package, flow):
+    directory = dispatched_package
+    manifest = executor.prepare(tmp_path, python='/tmp/python', agent='claude/model:xhigh', flow=flow,
+                                hours=1, dispatch_deadline=2000, control_directory=directory)
+    assert '.worker-prompt.txt' in manifest['inputs']
+    assert 'tests/check.py' not in manifest['inputs']
+    assert 'tests/frozen.py' in manifest['inputs']
+    assert 'sk-test' not in json.dumps(manifest)
+    (tmp_path / 'tests/check.py').write_text('authorized candidate edit\n')
+    monkeypatch.setattr(executor, 'status', lambda *args, **kwargs: {'process_alive': False, 'status': 'returned', 'epic': '/exact/epic'})
+    commands = []
+    def spawn(argv, **kwargs):
+        commands.append(argv)
+        return SimpleNamespace(pid=12345, poll=lambda: 0)
+    monkeypatch.setattr(executor.subprocess, 'Popen', spawn)
+    executor.start(tmp_path, control_directory=directory)
+    monkeypatch.setattr(executor.time, 'time', lambda: 1500)
+    executor.start(tmp_path, resume=True, control_directory=directory)
+    for command in commands:
+        assert float(command[command.index('--deadline') + 1]) == 2000
+        assert command[command.index('--receipt') + 1] == str(directory / 'execution.json')
+        if flow == 'flame_chase':
+            assert command[2] == 'orchestrate.campaign.hmz_flame_runtime'
+            assert '--agent' not in command and '--manifest' in command
+        else:
+            assert command[command.index('--agent') + 1] == 'claude/model:xhigh'
+            assert command[command.index('--flow') + 1] == flow
+    assert commands[1][-2:] == ['--resume-epic', '/exact/epic']
+    assert (directory / 'prompt.txt').read_text().startswith('fixed worker instructions\n')
+    assert not (tmp_path / executor.CONTROL).exists()
+    (tmp_path / 'tests/frozen.py').write_text('unauthorized edit\n')
+    with pytest.raises(ValueError, match='protected package input changed'):
+        executor.start(tmp_path, resume=True, control_directory=directory)
+    assert len(commands) == 2
+
+
+def test_dispatch_deadline_cannot_start_a_fresh_window(tmp_path, monkeypatch, dispatched_package):
+    for deadline in (999, float('inf'), 5000):
+        with pytest.raises(ValueError, match='deadline'):
+            executor.prepare(tmp_path, python='/python', agent='claude/model:xhigh', flow='ralph_loop',
+                             hours=1, dispatch_deadline=deadline, control_directory=dispatched_package)
+    executor.prepare(tmp_path, python='/python', agent='claude/model:xhigh', flow='ralph_loop',
+                     hours=1, dispatch_deadline=2000, control_directory=dispatched_package)
+    monkeypatch.setattr(executor.time, 'time', lambda: 2001)
+    with pytest.raises(ValueError, match='deadline expired'):
+        executor.start(tmp_path, control_directory=dispatched_package)
+
+
+def test_flame_process_identity_requires_its_exact_receipt(tmp_path, monkeypatch, dispatched_package):
+    directory = dispatched_package
+    directory.mkdir(parents=True)
+    receipt = {'flow': 'flame_chase', 'pid': 12345, 'status': 'running', 'deadline': 2000,
+               'roles': {'first_chaser': {'observed': True}}}
+    (directory / 'execution.json').write_text(json.dumps(receipt))
+    for path, expected in ((directory / 'execution.json', True), (tmp_path / 'another.json', False)):
+        monkeypatch.setattr(executor.subprocess, 'run', lambda *args, **kwargs: SimpleNamespace(
+            returncode=0, stdout=f'python -m orchestrate.campaign.hmz_flame_runtime --receipt {path}'))
+        current = executor.status(tmp_path, control_directory=directory)
+        assert current['process_alive'] is expected
+        assert current['healthy'] is expected
+
+
+def test_profile_roles_are_pinned_before_launch_or_resume(tmp_path, monkeypatch, dispatched_package):
+    profile = tmp_path / 'agents.json'
+    raw = {'schema_version': 1,
+           'agents': {'one': {'backend': 'claude', 'model': 'first-model', 'effort': 'xhigh'},
+                      'two': {'backend': 'codex', 'model': 'second-model', 'effort': 'high'}},
+           'roles': {'manager': 'one', 'worker': 'one', 'first_chaser': 'one', 'second_chaser': 'two'}}
+    profile.write_text(json.dumps(raw))
+    monkeypatch.setenv('ENGINETAILOR_AGENT_PROFILE', str(profile))
+    manifest = executor.prepare(tmp_path, python='/python', agent='claude/first-model:xhigh', flow='flame_chase',
+                               hours=1, dispatch_deadline=2000, control_directory=dispatched_package)
+    assert set(manifest['agents']) == {'first_chaser', 'second_chaser'}
+    raw['agents']['two']['model'] = 'changed-model'
+    profile.write_text(json.dumps(raw))
+    with patch.object(executor.subprocess, 'Popen') as spawn, pytest.raises(ValueError, match='identities changed'):
+        executor.start(tmp_path, control_directory=dispatched_package)
+    spawn.assert_not_called()
 
 
 class PackageLifecycleTests(unittest.TestCase):
@@ -337,9 +434,22 @@ class BoundedAgentTests(unittest.TestCase):
             {'decision': 'decline'}, {'decision': 'decline'}, {'permissions': {}}])
 
     def test_other_backends_are_not_silently_given_different_permissions(self):
-        with self.assertRaisesRegex(ValueError, 'requires a Codex agent'):
-            runtime.bounded_agent('claude/claude-opus-5:high')
+        with self.assertRaisesRegex(ValueError, 'backend/model'):
+            runtime.bounded_agent('other/model:high')
 
 
 if __name__ == '__main__':
     unittest.main()
+
+
+
+def test_host_environment_puts_the_selected_codex_first_on_path(tmp_path):
+    from orchestrate.campaign.hmz_executor import host_environment
+    bundle = tmp_path / 'App.app/Contents/MacOS'
+    bundle.mkdir(parents=True)
+    (bundle / 'codex').write_text('#!/bin/sh\n')
+    env = host_environment({'PATH': '/usr/bin:/bin', 'ENGINETAILOR_CODEX_BIN': str(bundle / 'codex')})
+    assert env['PATH'].split(':')[0] == str(bundle.resolve())
+    assert env['PATH'].endswith('/usr/bin:/bin')
+    assert host_environment({'PATH': '/usr/bin'})['PATH'] == '/usr/bin'
+    assert host_environment({'PATH': '/usr/bin', 'ENGINETAILOR_CODEX_BIN': str(tmp_path / 'missing')})['PATH'] == '/usr/bin'

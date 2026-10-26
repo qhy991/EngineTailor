@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 import fcntl
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -16,6 +17,7 @@ import sys
 import time
 
 from .hmz_runtime import write_receipt
+from .agent_profile import load_profile
 from orchestrate.round_progress import read_records, summarize
 
 CONTROL = '.enginetailor-hmz'
@@ -26,9 +28,27 @@ def digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def executor_sources(flow: str) -> dict[str, str]:
+    files = [Path(__file__).resolve(), Path(__file__).with_name('hmz_runtime.py').resolve(),
+             Path(__file__).with_name('hmz_flow').resolve() / '__init__.py',
+             Path(__file__).resolve().parents[1] / 'round_progress.py']
+    if flow == 'flame_chase':
+        files.append(Path(__file__).with_name('hmz_flame_runtime.py').resolve())
+    return {str(path): digest(path) for path in files}
+
+
+def package_directory(workspace: Path, directory: Path | None = None) -> Path:
+    if directory is None:
+        return workspace / CONTROL
+    directory = directory.resolve()
+    if not directory.is_relative_to(workspace.resolve() / 'runs'):
+        raise ValueError('dispatched Humanize evidence must live under runs/')
+    return directory
+
+
 @contextlib.contextmanager
-def locked(workspace: Path):
-    directory = workspace / CONTROL
+def locked(workspace: Path, directory: Path | None = None):
+    directory = package_directory(workspace, directory)
     directory.mkdir(parents=True, exist_ok=True)
     with (directory / 'control.lock').open('a') as stream:
         fcntl.flock(stream, fcntl.LOCK_EX)
@@ -51,10 +71,27 @@ print(json.dumps({'version':x.version,'source':json.loads(x.read_text('direct_ur
     return json.loads(result.stdout)
 
 
+def host_environment(environ=None) -> dict:
+    """The host's environment with ENGINETAILOR_CODEX_BIN's directory first on PATH.
+
+    Humanize resolves the Codex CLI by the name `codex` on PATH and a few fixed
+    directories, not through ENGINETAILOR_CODEX_BIN, so a CLI shipped inside an
+    application bundle is otherwise invisible to it.
+    """
+    env = dict(os.environ if environ is None else environ)
+    binary = env.get('ENGINETAILOR_CODEX_BIN', '')
+    if binary and Path(binary).name == 'codex' and Path(binary).is_file():
+        directory = str(Path(binary).absolute().parent)
+        parts = [part for part in env.get('PATH', '').split(os.pathsep) if part and part != directory]
+        env['PATH'] = os.pathsep.join([directory, *parts])
+    return env
+
+
 def round_prompt() -> str:
     helper = Path(__file__).resolve().parents[1] / 'round_progress.py'
     return (
-        "Read AGENTS.md, TASK.md, runs/LATEST.md and the prior handoffs before one bounded experiment. "
+        "Read AGENTS.md and the compiled .task-contract.json when present, then TASK.md, runs/LATEST.md and prior handoffs before one bounded experiment. "
+        "Never print or save credential values or environment-file contents. "
         "Run the trusted preflight from your own execution permissions before experiments. Query the trusted evaluator's best action and start from its verified best; never treat an unverified HEAD as best. "
         "Keep the frozen correctness reference and original deadline. Reuse failed evidence; do not redraw spent trials. "
         "After each turn record a handoff using python " + str(helper) +
@@ -151,19 +188,33 @@ def _verify_campaign_clock(manifest: dict) -> dict | None:
 
 
 def prepare(workspace: Path, *, python: str, agent: str, hours: float, flow: str = "goal",
-            campaign_clock: Path | None = None) -> dict:
+            campaign_clock: Path | None = None, control_directory: Path | None = None,
+            dispatch_deadline: float | None = None) -> dict:
     workspace = workspace.resolve()
     if not 0 < hours <= 168:
         raise ValueError('hours must be positive and at most 168')
-    if not agent.startswith('codex/'):
-        raise ValueError('this flow requires the tracked Codex Goal harness')
-    if flow not in {'goal', 'ralph_loop'}:
+    if agent.partition('/')[0] not in {'codex', 'claude'}:
+        raise ValueError('agent must use codex/model:effort or claude/model:effort')
+    if flow not in {'goal', 'ralph_loop', 'flame_chase'}:
         raise ValueError('unsupported flow')
+    if flow == 'goal' and not agent.startswith('codex/'):
+        raise ValueError('the legacy Goal flow requires the Codex Goal harness')
+    if dispatch_deadline is not None:
+        if campaign_clock is not None or not math.isfinite(dispatch_deadline) or dispatch_deadline <= time.time():
+            raise ValueError('dispatch requires one future absolute deadline')
+        if dispatch_deadline > time.time() + hours * 3600:
+            raise ValueError('dispatch deadline exceeds the requested budget')
     clock = campaign_clock_binding(campaign_clock, hours=hours) if campaign_clock is not None else None
     files = ['AGENTS.md', 'TASK.md']
-    files += [str(p.relative_to(workspace)) for p in sorted((workspace / 'tests').rglob('*')) if p.is_file() and '__pycache__' not in p.parts and p.suffix != '.pyc']
-    if len(files) == 2:
+    tests = [str(p.relative_to(workspace)) for p in sorted((workspace / 'tests').rglob('*')) if p.is_file() and '__pycache__' not in p.parts and p.suffix != '.pyc']
+    if not tests:
         raise ValueError('task package requires tests/')
+    writable = set()
+    if control_directory is not None:
+        contract = json.loads((workspace / '.task-contract.json').read_text())
+        writable = set(contract.get('policy', {}).get('source_change_paths', []))
+        files.append('.worker-prompt.txt')
+    files += [name for name in tests if name not in writable]
     for name in ['.task-contract.json', 'task-contract.json', 'trusted-judge.json', 'evidence-refs.json']:
         if (workspace / name).is_file():
             files.append(name)
@@ -185,11 +236,19 @@ def prepare(workspace: Path, *, python: str, agent: str, hours: float, flow: str
     manifest = {'schema': 1, 'executor': 'hmz', 'flow': flow, 'workspace': str(workspace),
                 'python': str(Path(python).absolute()), 'agent': agent, 'hours': hours,
                 'upstream_commit': PIN, 'environment': env, 'inputs': hashes,
-                'executor_sources': {str(p): digest(p) for p in [Path(__file__).resolve(), Path(__file__).with_name('hmz_runtime.py').resolve(), Path(__file__).with_name('hmz_flow').resolve() / '__init__.py', Path(__file__).resolve().parents[1] / 'round_progress.py']},
+                'executor_sources': executor_sources(flow),
                 'deadline': None, 'started_at': None}
     if clock is not None:
         manifest['campaign_clock'] = clock
-    with locked(workspace) as directory:
+    if dispatch_deadline is not None:
+        manifest['dispatch_deadline'] = dispatch_deadline
+    profile = load_profile()
+    if profile:
+        roles = ('first_chaser', 'second_chaser') if flow == 'flame_chase' else ('worker',)
+        manifest['agents'] = {role: profile.agent(role).metadata() for role in roles}
+        if flow != 'flame_chase' and agent != profile.agent('worker').spec():
+            raise ValueError('agent differs from the selected profile worker')
+    with locked(workspace, control_directory) as directory:
         path = directory / 'manifest.json'
         if path.exists():
             raise ValueError('package already prepared; do not overwrite its budget or identity')
@@ -197,8 +256,8 @@ def prepare(workspace: Path, *, python: str, agent: str, hours: float, flow: str
     return manifest
 
 
-def status(workspace: Path) -> dict:
-    directory = workspace / CONTROL
+def status(workspace: Path, *, control_directory: Path | None = None) -> dict:
+    directory = package_directory(workspace, control_directory)
     path = directory / 'execution.json'
     receipt = json.loads(path.read_text()) if path.exists() else {'status': 'prepared'}
     launch_path = directory / 'launch.json'
@@ -210,18 +269,20 @@ def status(workspace: Path) -> dict:
     alive = False
     if pid:
         proc = subprocess.run(['ps', '-p', str(pid), '-o', 'command='], capture_output=True, text=True)
-        alive = proc.returncode == 0 and 'orchestrate.campaign.hmz_runtime' in proc.stdout and str(directory / 'execution.json') in proc.stdout
+        alive = proc.returncode == 0 and any(name in proc.stdout for name in ('orchestrate.campaign.hmz_runtime', 'orchestrate.campaign.hmz_flame_runtime')) and str(directory / 'execution.json') in proc.stdout
     receipt['process_alive'] = alive
     receipt['progress'] = summarize(read_records(workspace))
-    receipt['healthy'] = receipt['progress']['status'] != 'blocked' and alive and receipt['status'] == 'running' and receipt.get('turn_observed' if receipt.get('flow') == 'ralph_loop' else 'goal_observed', False) and time.time() < receipt['deadline']
+    observed = (any(role.get('observed') for role in receipt.get('roles', {}).values()) if receipt.get('flow') == 'flame_chase'
+                else receipt.get('turn_observed' if receipt.get('flow') == 'ralph_loop' else 'goal_observed', False))
+    receipt['healthy'] = receipt['progress']['status'] != 'blocked' and alive and receipt['status'] == 'running' and observed and time.time() < receipt['deadline']
     if not alive and receipt['status'] in {'starting', 'running', 'stopping', 'awaiting_goal', 'awaiting_activity'}:
         receipt['status'] = 'interrupted'
     return receipt
 
 
-def start(workspace: Path, *, resume: bool = False) -> dict:
+def start(workspace: Path, *, resume: bool = False, control_directory: Path | None = None) -> dict:
     workspace = workspace.resolve()
-    with locked(workspace) as directory:
+    with locked(workspace, control_directory) as directory:
         manifest_path = directory / 'manifest.json'
         manifest = json.loads(manifest_path.read_text())
         if manifest['workspace'] != str(workspace):
@@ -235,9 +296,15 @@ def start(workspace: Path, *, resume: bool = False) -> dict:
                 raise ValueError(f'protected package input changed: {name}')
         if environment(manifest['python']) != manifest['environment']:
             raise ValueError('installed Humanize changed after preparation')
+        if manifest.get('agents'):
+            profile = load_profile()
+            current = ({role: profile.agent(role).metadata() for role in manifest['agents']} if profile else {})
+            identity = lambda agents: {role: tuple(value[key] for key in ('backend', 'model', 'effort')) for role, value in agents.items()}
+            if identity(current) != identity(manifest['agents']):
+                raise ValueError('profile agent identities changed after preparation')
         preflight = submission_preflight(workspace)
         write_receipt(directory / 'submission-preflight.json', preflight)
-        previous = status(workspace)
+        previous = status(workspace, control_directory=control_directory)
         if previous.get('progress', {}).get('status') == 'blocked':
             raise ValueError('progress is blocked; record new measured evidence or a reviewed owner-decision before resuming')
         if previous['process_alive']:
@@ -253,50 +320,59 @@ def start(workspace: Path, *, resume: bool = False) -> dict:
             raise ValueError('package has never started')
         else:
             manifest['started_at'] = _clock_time(clock['start_utc']).timestamp() if clock else time.time()
-            manifest['deadline'] = (_clock_time(clock['hard_end_utc']).timestamp() if clock else
+            manifest['deadline'] = (manifest['dispatch_deadline'] if 'dispatch_deadline' in manifest else
+                                    _clock_time(clock['hard_end_utc']).timestamp() if clock else
                                     manifest['started_at'] + manifest['hours'] * 3600)
             write_receipt(manifest_path, manifest)
         if manifest['deadline'] <= time.time():
             raise ValueError('absolute package deadline expired')
         prompt = directory / 'prompt.txt'
-        if not prompt.exists():
+        if control_directory is not None:
+            prompt.write_text((workspace / '.worker-prompt.txt').read_text() + '\n' + round_prompt())
+        elif not prompt.exists():
             prompt.write_text(round_prompt())
         receipt = directory / 'execution.json'
         attempt = time.time_ns()
         if receipt.exists():
             (directory / f'execution-{attempt}.json').write_bytes(receipt.read_bytes())
-        argv = [manifest['python'], '-m', 'orchestrate.campaign.hmz_runtime',
-                '--workspace', str(workspace), '--task', str(prompt), '--agent', manifest['agent'],
-                '--deadline', str(manifest['deadline']), '--receipt', str(receipt),
-                '--flow', manifest.get('flow', 'goal')]
+        flame = manifest.get('flow') == 'flame_chase'
+        argv = [manifest['python'], '-m', 'orchestrate.campaign.hmz_flame_runtime' if flame else 'orchestrate.campaign.hmz_runtime',
+                '--workspace', str(workspace), '--task', str(prompt),
+                '--deadline', str(manifest['deadline']), '--receipt', str(receipt)]
+        if flame:
+            protected = directory / 'protected-inputs.json'
+            write_receipt(protected, {str(workspace / name): value for name, value in manifest['inputs'].items()})
+            argv += ['--manifest', str(protected)]
+        else:
+            argv += ['--agent', manifest['agent'], '--flow', manifest.get('flow', 'goal')]
         if epic:
             argv += ['--resume-epic', epic]
         with (directory / f'host-{attempt}.log').open('wb') as log:
             proc = subprocess.Popen(argv, cwd=Path(__file__).resolve().parents[2],
                                     stdin=subprocess.DEVNULL, stdout=log, stderr=log,
-                                    start_new_session=True)
+                                    start_new_session=True, env=host_environment())
         manifest.pop('flow_switch_pending', None)
         write_receipt(manifest_path, manifest)
         # Save the handle before releasing ownership; the child replaces this atomically.
         write_receipt(directory / 'launch.json', {'pid': proc.pid, 'started_at': time.time()})
     for _ in range(100):
         if proc.poll() is not None:
-            return status(workspace)
+            return status(workspace, control_directory=control_directory)
         if receipt.exists():
             current = json.loads(receipt.read_text())
             if current.get('pid') == proc.pid:
-                return status(workspace)
+                return status(workspace, control_directory=control_directory)
         time.sleep(.1)
     raise RuntimeError('SDK host did not produce a receipt within 10 seconds')
 
 
-def stop(workspace: Path) -> dict:
-    with locked(workspace):
-        current = status(workspace)
+def stop(workspace: Path, *, control_directory: Path | None = None) -> dict:
+    with locked(workspace, control_directory):
+        current = status(workspace, control_directory=control_directory)
         if current['process_alive']:
             os.kill(current['pid'], signal.SIGTERM)
             for _ in range(100):
-                current = status(workspace)
+                current = status(workspace, control_directory=control_directory)
                 if not current['process_alive']:
                     return current
                 time.sleep(.1)
@@ -307,7 +383,7 @@ def stop(workspace: Path) -> dict:
 def switch_flow(workspace: Path, flow: str) -> dict:
     """Owner-requested migration. Preserve absolute budget and all task data."""
     workspace = workspace.resolve()
-    if flow not in {'goal', 'ralph_loop'}:
+    if flow not in {'goal', 'ralph_loop', 'flame_chase'}:
         raise ValueError('unsupported flow')
     stop(workspace)
     with locked(workspace) as directory:
@@ -315,6 +391,8 @@ def switch_flow(workspace: Path, flow: str) -> dict:
             raise ValueError('executor is still alive')
         path = directory / 'manifest.json'
         manifest = json.loads(path.read_text())
+        if 'dispatch_deadline' in manifest:
+            raise ValueError('a dispatched task cannot change its declared executor')
         _verify_campaign_clock(manifest)
         if manifest.get('flow', 'goal') == flow:
             raise ValueError('flow is already selected')
@@ -334,7 +412,11 @@ def switch_flow(workspace: Path, flow: str) -> dict:
         previous_flow = manifest.get('flow', 'goal')
         manifest['flow'] = flow
         manifest['flow_switch_pending'] = True
-        manifest['executor_sources'] = {str(p): digest(p) for p in [Path(__file__).resolve(), Path(__file__).with_name('hmz_runtime.py').resolve(), Path(__file__).with_name('hmz_flow').resolve() / '__init__.py', Path(__file__).resolve().parents[1] / 'round_progress.py']}
+        manifest['executor_sources'] = executor_sources(flow)
+        profile = load_profile()
+        if profile:
+            roles = ('first_chaser', 'second_chaser') if flow == 'flame_chase' else ('worker',)
+            manifest['agents'] = {role: profile.agent(role).metadata() for role in roles}
         prompt = directory / 'prompt.txt'
         prompt.write_text(round_prompt())
         manifest['prompt_sha256'] = digest(prompt)
@@ -352,8 +434,8 @@ def main() -> int:
     parser.add_argument('action', choices=['prepare', 'start', 'resume', 'status', 'stop', 'switch-flow'])
     parser.add_argument('--workspace', type=Path, required=True)
     parser.add_argument('--python')
-    parser.add_argument('--agent', default='codex/gpt-6-astra:xhigh')
-    parser.add_argument('--flow', choices=['goal', 'ralph_loop'], default='goal')
+    parser.add_argument('--agent')
+    parser.add_argument('--flow', choices=['goal', 'ralph_loop', 'flame_chase'], default='goal')
     parser.add_argument('--hours', type=float, default=12)
     parser.add_argument('--campaign-clock', type=Path,
                         help='prepare against a canonical absolute schema-1 campaign CLOCK.json; retain its original window')
@@ -364,7 +446,9 @@ def main() -> int:
         if args.action == 'prepare':
             if not args.python:
                 raise ValueError('prepare requires --python')
-            result = prepare(args.workspace, python=args.python, agent=args.agent, hours=args.hours, flow=args.flow,
+            profile = load_profile()
+            agent = args.agent or (profile.agent('worker').spec() if profile else 'codex/gpt-6-astra:xhigh')
+            result = prepare(args.workspace, python=args.python, agent=agent, hours=args.hours, flow=args.flow,
                              campaign_clock=args.campaign_clock)
         elif args.action == 'switch-flow':
             result = switch_flow(args.workspace, args.flow)

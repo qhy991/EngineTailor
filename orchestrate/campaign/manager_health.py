@@ -9,14 +9,17 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import signal
 import sqlite3
 import subprocess
 import sys
 import tempfile
 import time
+import uuid
 
 from .state import CampaignState, TERMINAL_STATES, campaign_dir, validate_name
+from .agent_profile import ENV_KEYS, load_profile
 
 TERMINAL = {"complete", "complete_with_skips", "stopped_incomplete", "escalated", "done"}
 
@@ -64,6 +67,52 @@ def exact_goal(database: Path, objective: str, created_after_ms: int,
     if len(rows) != 1:
         raise ValueError("manager Goal binding is absent or ambiguous")
     return dict(rows[0])
+
+
+def claude_transcript(config_dir: Path, cwd: Path, session_id: str) -> Path:
+    if str(uuid.UUID(session_id)) != session_id:
+        raise ValueError("invalid Claude session UUID")
+    project = re.sub(r"[^A-Za-z0-9]", "-", str(cwd.resolve()))
+    return config_dir / "projects" / project / (session_id + ".jsonl")
+
+
+def claude_activity(binding: dict) -> dict:
+    """Read activity metadata only; never copy transcript content into receipts."""
+    path = claude_transcript(Path(binding["config_dir"]), Path(binding["cwd"]), binding["session_id"])
+    assistants = []
+    updated = 0
+    with path.open(encoding="utf-8") as handle:
+        for line in handle:
+            try:
+                record = json.loads(line)
+            except ValueError:
+                # An append can be observed before its final newline is written.
+                if not line.endswith("\n"):
+                    break
+                raise ValueError("invalid Claude transcript record") from None
+            if not isinstance(record, dict) or record.get("sessionId", binding["session_id"]) != binding["session_id"]:
+                raise ValueError("Claude transcript session mismatch")
+            timestamp = record.get("timestamp")
+            if not isinstance(timestamp, str):
+                continue
+            try:
+                stamp = dt.datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+                if stamp.tzinfo is None:
+                    raise ValueError("missing timezone")
+                milliseconds = int(stamp.timestamp() * 1000)
+            except ValueError:
+                raise ValueError("invalid Claude transcript timestamp") from None
+            if milliseconds < binding["created_after_ms"]:
+                continue
+            updated = max(updated, milliseconds)
+            if record.get("type") == "assistant":
+                message = record.get("message", {})
+                assistants.append(isinstance(message, dict) and message.get("model") == "<synthetic>")
+    if not assistants:
+        raise ValueError("Claude assistant activity has not been observed")
+    return {"status": "active", "session_id": binding["session_id"],
+            "updated_at_ms": updated, "assistant_records": len(assistants),
+            "api_failing": len(assistants) >= 3 and all(assistants[-3:])}
 
 
 def manager_process(session: str) -> dict:
@@ -126,6 +175,8 @@ def decision(*, status: str, window_open: bool, process: dict, goal: dict | None
     if any(job["phase"] in {"awaiting_owner_handoff", "deadline_exceeded", "exited_without_receipt"}
            for job in jobs):
         return "owner_required", "preparation_needs_handoff"
+    if goal is not None and goal.get("api_failing"):
+        return "owner_required", "agent_api_failing"
     if goal is not None and goal["status"] != "active":
         if goal["status"] == "blocked" and any(job["phase"] == "running" for job in jobs):
             return "none", "blocked_goal_waiting_for_bounded_preparation"
@@ -153,7 +204,8 @@ def digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def inspect(directory: Path, database: Path, now: dt.datetime | None = None) -> dict:
+def inspect(directory: Path, database: Path, now: dt.datetime | None = None,
+            *, backend: str | None = None) -> dict:
     now = now or dt.datetime.now(dt.timezone.utc)
     raw_state = read_json(directory / "campaign_state.json")
     state = CampaignState.from_dict(raw_state)
@@ -164,14 +216,22 @@ def inspect(directory: Path, database: Path, now: dt.datetime | None = None) -> 
     if binding_path.exists():
         binding = read_json(binding_path)
         try:
-            goal = exact_goal(database, binding["objective"], binding["created_after_ms"],
-                              binding["thread_id"])
+            bound_backend = binding.get("backend", "codex")
+            if backend is not None and backend != bound_backend:
+                raise ValueError("manager launch backend differs from selected backend")
+            if bound_backend == "claude":
+                goal = claude_activity(binding)
+            elif bound_backend == "codex":
+                goal = exact_goal(database, binding["objective"], binding["created_after_ms"],
+                                  binding["thread_id"])
+            else:
+                raise ValueError("unsupported bound manager backend")
             if goal is None:
                 raise ValueError("bound Goal store is missing")
             process["bound_process_alive"] = any(
                 item.get("identity") and process_identity(item["pid"]) == item["identity"]
                 for item in binding.get("processes", []))
-        except (sqlite3.Error, ValueError) as exc:
+        except (OSError, sqlite3.Error, ValueError) as exc:
             error = str(exc)
     jobs = preparation_state(directory, now)
     active_tasks = [slug for slug, task in state.tasks.items()
@@ -181,14 +241,17 @@ def inspect(directory: Path, database: Path, now: dt.datetime | None = None) -> 
                               process=process, goal=goal, jobs=jobs, active_tasks=active_tasks,
                               idle_seconds=idle)
     if error and reason != "terminal_or_deadline":
-        action, reason = "owner_required", "goal_store_unreadable"
+        action = "owner_required"
+        reason = "transcript_unreadable" if binding.get("backend") == "claude" else "goal_store_unreadable"
+        if backend is not None and backend != binding.get("backend", "codex"):
+            reason = "manager_backend_mismatch"
     return {"schema_version": 1, "observed_utc": now.isoformat(), "campaign": state.name,
             "action": action, "reason": reason, "goal": goal, "process": process,
             "preparation": jobs, "active_tasks": active_tasks, "error": error,
             "deadline_utc": state.wall_window()[1].isoformat(),
-            "owner_action": ("Review the cited Goal/preparation evidence. Preserve the campaign clock and task "
+            "owner_action": ("Review the cited manager/preparation evidence. Preserve the campaign clock and task "
                              "counts. Resolve approvals or protected-tool changes with owner authority; "
-                             "then explicitly resume the same Goal, or confirm the old manager is gone "
+                             "resume a blocked Codex Goal explicitly, or confirm the old manager is gone "
                              "before manager_start.sh --replace. Reconcile existing tasks before dispatch.")
                             if action == "owner_required" else None}
 
@@ -272,6 +335,11 @@ def main() -> int:
     parser.add_argument("--name", required=True)
     parser.add_argument("--database", type=Path)
     parser.add_argument("--created-after-ms", type=int)
+    parser.add_argument("--backend", choices=("codex", "claude"), default=os.environ.get("ENGINETAILOR_MANAGER", "codex"))
+    parser.add_argument("--session-id")
+    parser.add_argument("--config-dir", type=Path)
+    parser.add_argument("--model")
+    parser.add_argument("--effort")
     parser.add_argument("--job-id")
     parser.add_argument("--owner")
     parser.add_argument("--deadline-utc")
@@ -287,17 +355,35 @@ def main() -> int:
             objective = (directory / ".manager-goal.txt").read_text().rstrip("\n")
             if args.created_after_ms is None:
                 raise ValueError("--created-after-ms is required")
-            goal = exact_goal(database, objective, args.created_after_ms)
-            if goal is None:
-                raise ValueError("durable manager Goal was not observed")
+            binding = {"schema_version": 1, "backend": args.backend,
+                       "objective": objective, "created_after_ms": args.created_after_ms}
+            config_key = "CODEX_HOME" if args.backend == "codex" else "CLAUDE_CONFIG_DIR"
+            default_dir = Path.home() / (".codex" if args.backend == "codex" else ".claude")
+            config_dir = (args.config_dir or Path(os.environ.get(config_key) or default_dir)).expanduser().resolve()
+            profile = load_profile()
+            binding["agent"] = (profile.agent("manager").metadata() if profile else {
+                "backend": args.backend, "model": args.model, "effort": args.effort,
+                "config_dir": str(config_dir),
+                "env_keys": sorted(ENV_KEYS.intersection(os.environ))})
+            if binding["agent"]["backend"] != args.backend:
+                raise ValueError("manager profile differs from launch backend")
+            if args.backend == "claude":
+                if not args.session_id:
+                    raise ValueError("Claude launch requires --session-id")
+                binding.update(session_id=args.session_id,
+                               config_dir=str(config_dir),
+                               cwd=str(directory.parents[1].resolve()))
+                claude_activity(binding)
+            else:
+                goal = exact_goal(database, objective, args.created_after_ms)
+                if goal is None:
+                    raise ValueError("durable manager Goal was not observed")
+                binding["thread_id"] = goal["thread_id"]
             process = manager_process("enginetailor-mgr-" + args.name.replace(".", "_"))
             if not process["session_present"] or not process.get("process_identity"):
                 raise ValueError("manager process exited before launch binding")
-            write_json(directory / "manager-launch.json", {
-                "schema_version": 1, "objective": objective, "thread_id": goal["thread_id"],
-                "created_after_ms": args.created_after_ms,
-                "processes": [{"pid": process["pane_pid"], "identity": process["process_identity"]}]
-                             + process.get("descendants", [])})
+            binding["processes"] = [{"pid": process["pane_pid"], "identity": process["process_identity"]}] + process.get("descendants", [])
+            write_json(directory / "manager-launch.json", binding)
         elif args.command_name == "run-preparation":
             if not all((args.job_id, args.owner, args.deadline_utc)):
                 raise ValueError("--job-id, --owner and --deadline-utc are required")
@@ -310,7 +396,7 @@ def main() -> int:
                        "evidence_path": str(args.evidence.resolve()), "evidence_sha256": digest(args.evidence),
                        "recorded_utc": dt.datetime.now(dt.timezone.utc).isoformat()})
         else:
-            report = inspect(directory, database)
+            report = inspect(directory, database, backend=args.backend)
             changed = record_health(directory, report)
             if (changed and report["reason"] == "preparation_needs_handoff"
                     and report["goal"] and report["goal"]["status"] == "active"

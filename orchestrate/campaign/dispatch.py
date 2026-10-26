@@ -13,6 +13,7 @@ when the box is busy.
 from __future__ import annotations
 
 import hashlib
+import datetime as dt
 import os
 import re
 import subprocess
@@ -30,6 +31,7 @@ from orchestrate.task_contract import (
 from . import broker, commit_pin, ecosystem, events, gpu, iteration, lifecycle, task_budget
 from . import state as _state
 from .collect import parse_front_matter
+from .agent_profile import load_profile
 
 REPO = _state.REPO
 SPAWN = REPO / "orchestrate" / "spawn.sh"
@@ -176,7 +178,7 @@ def _capture_task_material(
 
 
 def resolve_worker_model_effort(
-    worker: str,
+    worker: str | None,
     *,
     model: str | None = None,
     effort: str | None = None,
@@ -184,11 +186,19 @@ def resolve_worker_model_effort(
 ) -> tuple[str, str, str]:
     """Resolve ``(worker, model, effort)`` for spawn.sh.
 
-    Priority (model/effort):
+    A profile fixes the role; conflicting explicit overrides are rejected.
+    Without a profile, priority (model/effort) is:
       explicit arg > ENGINETAILOR_CAMPAIGN_WORKER_{MODEL,EFFORT} > ENGINETAILOR_MODEL /
       ENGINETAILOR_REASONING_EFFORT|ENGINETAILOR_EFFORT > worker-family default.
     """
     env = environ if environ is not None else os.environ
+    profile = load_profile(environ=env)
+    if profile:
+        agent = profile.agent("worker")
+        if any(value is not None and value != expected for value, expected in (
+                (worker, agent.backend), (model, agent.model), (effort, agent.effort))):
+            raise ValueError("worker overrides differ from the selected profile role")
+        return agent.backend, agent.model, agent.effort
     w = (worker or env.get("ENGINETAILOR_CAMPAIGN_WORKER") or env.get("ENGINETAILOR_WORKER") or _DEFAULT_WORKER).strip()
     if w not in ("codex", "claude"):
         raise ValueError(f"worker must be 'codex' or 'claude' (got: {w})")
@@ -446,6 +456,7 @@ def validate_task_contract(st, task_path: Path, *, gate_source_commit: str | Non
     fm["_task_intent"] = policy.get("task_intent", "evaluation")
     fm["_integration_policy"] = str(policy.get("integration_policy", ""))
     fm["_source_change_paths"] = list(policy.get("source_change_paths", []))
+    fm["_worker_executor"] = policy.get("worker_executor", "spawn")
     if "worker_wall_minutes" in policy:
         fm["_worker_wall_minutes"] = policy["worker_wall_minutes"]
     try:
@@ -521,6 +532,20 @@ def _prepare_dispatch_plan(
     except ValueError as exc:
         raise RuntimeError(f"worker budget preflight failed: {exc}") from exc
 
+    worker_executor = task_front_matter.get("_worker_executor", "spawn")
+    executor_deadline = None
+    if worker_executor != "spawn":
+        if worker_budget is not None:
+            executor_deadline = worker_budget['deadline_utc']
+        else:
+            now = dt.datetime.now(dt.timezone.utc)
+            ceiling = min(st.wall_window()[1], now + dt.timedelta(hours=float(st.budget.get('worker_timeout_hours', 8))))
+            if task_front_matter.get('_change_class') == 'candidate' and st.source_search_cutoff():
+                ceiling = min(ceiling, task_budget.parse_utc(st.source_search_cutoff()))
+            if ceiling <= now:
+                raise RuntimeError('Humanize worker has no remaining dispatch budget')
+            executor_deadline = ceiling.strftime('%Y-%m-%dT%H:%M:%SZ')
+
     _require_vendor_closure(name, slug)
     accelerator_count = int(task_front_matter.get("_accelerator_count", 1))
     broker_mode = gpu.broker_managed()
@@ -545,6 +570,8 @@ def _prepare_dispatch_plan(
     env.pop("ENGINETAILOR_TASK_DEADLINE_UTC", None)
     if worker_budget is not None:
         env["ENGINETAILOR_TASK_DEADLINE_UTC"] = worker_budget["deadline_utc"]
+    if executor_deadline is not None:
+        env['ENGINETAILOR_TASK_DEADLINE_UTC'] = executor_deadline
     env["CUDA_VISIBLE_DEVICES"] = "-1" if broker_mode else visible_devices
     # This is the physical lease authority, while CUDA_VISIBLE_DEVICES also
     # remaps those devices inside the worker process.  Gates that enforce a
@@ -655,6 +682,8 @@ def _prepare_dispatch_plan(
         "base_commit": dispatch_base,
         "verify_env": verify_env,
         "task_record": {
+            'worker_executor': worker_executor,
+            **({'worker_executor_deadline_utc': executor_deadline} if executor_deadline else {}),
             **({"worker_budget": worker_budget} if worker_budget is not None else {}),
             "worker": worker,
             "model": model,
@@ -697,7 +726,7 @@ def _prepare_dispatch_plan(
             "gpu_allocator": "broker" if broker_mode else "local",
             "verify_env": verify_env,
         },
-        "cmd": ["bash", str(SPAWN), slug, str(composed)],
+        "cmd": ["bash", str(SPAWN), slug, str(composed)] + ([worker_executor] if worker_executor != 'spawn' else []),
         "env": env,
     }
 
@@ -751,7 +780,7 @@ def dispatch(
     slug: str,
     task_src: str | Path | None = None,
     gpu_prefer: int | None = None,
-    worker: str = _DEFAULT_WORKER,
+    worker: str | None = None,
     model: str | None = None,
     effort: str | None = None,
     dry_run: bool = False,
@@ -768,7 +797,7 @@ def _dispatch_locked(
     slug: str,
     task_src: str | Path | None,
     gpu_prefer: int | None,
-    worker: str,
+    worker: str | None,
     model: str | None,
     effort: str | None,
     dry_run: bool,
@@ -902,7 +931,7 @@ def dispatch_many(
     name: str,
     requests: list[dict[str, Any]],
     *,
-    worker: str = _DEFAULT_WORKER,
+    worker: str | None = None,
     model: str | None = None,
     effort: str | None = None,
     dry_run: bool = False,
@@ -960,7 +989,7 @@ def _prepare_dispatches(
     name: str,
     requests: list[dict[str, Any]],
     *,
-    worker: str,
+    worker: str | None,
     model: str | None,
     effort: str | None,
     dry_run: bool,

@@ -35,6 +35,10 @@ set -euo pipefail
 # A campaign environment is a closed dependency input. Never let ~/.local
 # packages silently override the selected conda/venv ABI.
 export PYTHONNOUSERSITE=1
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PROFILE_SETTINGS="$(python3 "$REPO/orchestrate/campaign/agent_profile.py" env --role worker)"
+eval "$PROFILE_SETTINGS"
+printf -v AGENT_PREFIX '%q ' "${ENGINETAILOR_PYTHON:-python3}" "$REPO/orchestrate/campaign/agent_profile.py" exec --role worker --
 
 SLUG="${1:?usage: spawn.sh <slug> [task-file]}"
 [[ "$SLUG" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ && "$SLUG" != *..* ]] || {
@@ -42,6 +46,7 @@ SLUG="${1:?usage: spawn.sh <slug> [task-file]}"
   exit 1
 }
 TASKFILE="${2:-tasks/TEMPLATE.md}"
+REQUESTED_EXECUTOR="${3:-}"
 WORKER="${ENGINETAILOR_WORKER:-codex}"
 CODEX_BIN="${ENGINETAILOR_CODEX_BIN:-codex}"
 case "$WORKER" in
@@ -79,7 +84,7 @@ if [[ "$WORKER" == "codex" ]]; then
   SERVICE_TIER="${ENGINETAILOR_SERVICE_TIER:-${ENGINETAILOR_WORKER_SERVICE_TIER:-}}"
 else
   MODEL="${ENGINETAILOR_MODEL:-claude-opus-4-8[1m]}"
-  EFFORT="${ENGINETAILOR_REASONING_EFFORT:-${ENGINETAILOR_EFFORT:-xhigh}}"
+  EFFORT="${ENGINETAILOR_REASONING_EFFORT-${ENGINETAILOR_EFFORT:-xhigh}}"
   SERVICE_TIER=""
 fi
 CODEX_FAST="${ENGINETAILOR_CODEX_FAST:-0}"
@@ -102,7 +107,6 @@ case "$REQUIRE_CODEX_GOAL" in
   *) echo "ENGINETAILOR_REQUIRE_CODEX_GOAL must be 0/1, false/true, no/yes, or off/on (got: $REQUIRE_CODEX_GOAL)" >&2; exit 1 ;;
 esac
 
-REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WT="$(cd "$REPO/.." && pwd)/enginetailor-$SLUG"
 SESSION="enginetailor-$SLUG"
 
@@ -165,6 +169,19 @@ trap cleanup_task_contract EXIT
     --gate-source-commit "$TASK_BASE_COMMIT" \
     --json-out "$TASK_CONTRACT_TMP"
 )
+EXECUTOR="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("policy", {}).get("worker_executor", "spawn"))' "$TASK_CONTRACT_TMP")"
+case "$EXECUTOR" in
+  spawn|hmz_ralph_loop|hmz_flame_chase) ;;
+  *) echo 'unsupported compiled worker executor' >&2; exit 1 ;;
+esac
+if [ -n "$REQUESTED_EXECUTOR" ] && [ "$REQUESTED_EXECUTOR" != "$EXECUTOR" ]; then
+  echo 'requested executor differs from the compiled task' >&2
+  exit 1
+fi
+if [ "$EXECUTOR" != spawn ] && [ -z "${ENGINETAILOR_TASK_DEADLINE_UTC:-}" ]; then
+  echo 'Humanize dispatch requires an absolute task deadline' >&2
+  exit 1
+fi
 
 # Fail closed on an incomplete vendor stack before a worktree and a TUI exist.
 # Campaign dispatch does this in dispatch.py before the GPU lease; the one-shot
@@ -286,6 +303,8 @@ tmux kill-session -t "$SESSION" 2>/dev/null || true
 # A resident tmux server can carry an older shell environment. Pass target
 # controls as separate arguments so paths and values never become shell code.
 SESSION_ENV=(
+  -e "ENGINETAILOR_AGENT_PROFILE=${ENGINETAILOR_AGENT_PROFILE:-}"
+  -e "CLAUDE_CONFIG_DIR=${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
   -e "ENGINETAILOR_CODEX_BIN=$CODEX_BIN"
   -e "CODEX_HOME=${CODEX_HOME:-$HOME/.codex}"
   -e "SDKROOT=${SDKROOT:-}"
@@ -303,6 +322,24 @@ SESSION_ENV=(
   -e "ENGINETAILOR_SEMANTIC_SUITE=${ENGINETAILOR_SEMANTIC_SUITE:-}"
   -e "ENGINETAILOR_DSPARK_DRAFT_DIR=${ENGINETAILOR_DSPARK_DRAFT_DIR:-}"
 )
+SESSION_COMMAND=()
+if [ "$EXECUTOR" != spawn ]; then
+  HMZ_PYTHON="${ENGINETAILOR_HMZ_PYTHON:-${ENGINETAILOR_PYTHON:-python3}}"
+  HMZ_AGENT="$WORKER/$MODEL"
+  [ -n "$EFFORT" ] && HMZ_AGENT+=":$EFFORT"
+  HMZ_ARGS=("$HMZ_PYTHON" "$REPO/orchestrate/campaign/hmz_worker.py" --workspace "$WT" --slug "$SLUG"
+            --deadline "$ENGINETAILOR_TASK_DEADLINE_UTC" --agent "$HMZ_AGENT" --python "$HMZ_PYTHON")
+  printf -v HMZ_COMMAND '%q ' "${HMZ_ARGS[@]}"
+  SESSION_ENV+=(-e "ENGINETAILOR_SHELL_SETUP=$SHELL_SETUP"
+               -e "ENGINETAILOR_MODEL_DIR=$MODEL_DIR" -e "ENGINETAILOR_MODEL_REPO=$MODEL_REPO"
+               -e "CUDA_VISIBLE_DEVICES=$GPU_VISIBLE" -e "ENGINETAILOR_CAMPAIGN_GPUS=$CAMPAIGN_GPUS"
+               -e "ENGINETAILOR_GPU_ALLOCATOR=$GPU_ALLOCATOR"
+               -e "ENGINETAILOR_GPU_RUN=${ENGINETAILOR_GPU_RUN:-}"
+               -e "ENGINETAILOR_BROKER_SOCKET=${ENGINETAILOR_BROKER_SOCKET:-}"
+               -e "ENGINETAILOR_BROKER_OWNER=${ENGINETAILOR_BROKER_OWNER:-}"
+               -e "TMPDIR=$TASK_TMPDIR" -e "PIP_CACHE_DIR=$TASK_PIP_CACHE")
+  SESSION_COMMAND=(bash -lc "eval \"\$ENGINETAILOR_SHELL_SETUP\" && exec $HMZ_COMMAND")
+fi
 if [ -n "$GPU_LOCKS" ]; then
   IFS=':' read -r -a GPU_LOCK_ARRAY <<< "$GPU_LOCKS"
   GPU_LOCK_COMMAND=("${ENGINETAILOR_PYTHON:-python3}" "$REPO/orchestrate/lock_run.py")
@@ -310,12 +347,26 @@ if [ -n "$GPU_LOCKS" ]; then
     [ -n "${GPU_LOCK_ARRAY[$lock_index]}" ] || continue
     GPU_LOCK_COMMAND+=(--lock "${GPU_LOCK_ARRAY[$lock_index]}")
   done
-  GPU_LOCK_COMMAND+=(-- bash -l)
+  if [ "$EXECUTOR" = spawn ]; then SESSION_COMMAND=(bash -l); fi
+  GPU_LOCK_COMMAND+=(-- "${SESSION_COMMAND[@]}")
   tmux new-session -d -s "$SESSION" -x 220 -y 50 -c "$WT" \
     "${SESSION_ENV[@]}" \
     "${GPU_LOCK_COMMAND[@]}"
 else
-  tmux new-session -d -s "$SESSION" -x 220 -y 50 -c "$WT" "${SESSION_ENV[@]}"
+  tmux new-session -d -s "$SESSION" -x 220 -y 50 -c "$WT" "${SESSION_ENV[@]}" ${SESSION_COMMAND[@]+"${SESSION_COMMAND[@]}"}
+fi
+
+if [ "$EXECUTOR" != spawn ]; then
+  for _ in $(seq 1 50); do
+    if [ -f "$WT/runs/$SLUG/humanize/worker-host.json" ]; then
+      echo "started bounded Humanize worker: $SESSION ($EXECUTOR)"
+      exit 0
+    fi
+    sleep .2
+  done
+  tmux kill-session -t "$SESSION" 2>/dev/null || true
+  echo 'Humanize host did not produce its startup receipt' >&2
+  exit 1
 fi
 
 # Shell env before TUI
@@ -340,7 +391,7 @@ if [[ "$WORKER" == "codex" ]]; then
   # --yolo alone (do NOT also pass --dangerously-bypass-approvals-and-sandbox)
   CODEX_COMMAND_ARGS=("$CODEX_BIN" --yolo -m "$MODEL" -c "model_reasoning_effort=\"$EFFORT\"")
   printf -v CODEX_COMMAND '%q ' "${CODEX_COMMAND_ARGS[@]}"
-  tmux send-keys -t "$SESSION" "${CODEX_COMMAND}${CODEX_FAST_CONFIG}" Enter
+  tmux send-keys -t "$SESSION" "${AGENT_PREFIX}${CODEX_COMMAND}${CODEX_FAST_CONFIG}" Enter
 
   ready=false
   for _ in $(seq 1 90); do
@@ -348,7 +399,6 @@ if [[ "$WORKER" == "codex" ]]; then
     pane="$(tmux capture-pane -t "$SESSION" -p)"
     if printf '%s' "$pane" | grep -qiE 'cannot be used multiple times|error: the argument'; then
       echo "Codex CLI error:" >&2
-      printf '%s\n' "$pane" | tail -25 >&2
       exit 1
     fi
     if printf '%s' "$pane" | grep -qi 'Hooks need review' &&
@@ -388,7 +438,6 @@ if [[ "$WORKER" == "codex" ]]; then
       pane="$(tmux capture-pane -t "$SESSION" -p)"
       if ! printf '%s' "$pane" | grep -Fqi "$MODEL $EFFORT"; then
         echo "worker Codex TUI did not retain requested model/effort: $MODEL $EFFORT" >&2
-        printf '%s\n' "$pane" | tail -25 >&2
         exit 1
       fi
       ;;
@@ -454,7 +503,7 @@ else
     ''|none|off|-) CLAUDE_CMD="claude --model '$MODEL' --dangerously-skip-permissions" ;;
     *) CLAUDE_CMD="claude --model '$MODEL' --effort '$EFFORT' --dangerously-skip-permissions" ;;
   esac
-  tmux send-keys -t "$SESSION" "$CLAUDE_CMD" Enter
+  tmux send-keys -t "$SESSION" "${AGENT_PREFIX}${CLAUDE_CMD}" Enter
   ready=false
   for _ in $(seq 1 120); do
     sleep 2

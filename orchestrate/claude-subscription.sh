@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Launch Claude Code on the official subscription (Max/OAuth) by temporarily
-# stripping Infini/proxy ANTHROPIC_* from ~/.claude/settings.json.
+# stripping configured ANTHROPIC_* overrides from ~/.claude/settings.json.
 # Restores settings on exit. Do NOT `exec` — the EXIT trap must run.
 #
 #   ENGINETAILOR_MODEL='claude-opus-4-8[1m]' ENGINETAILOR_EFFORT=xhigh orchestrate/claude-subscription.sh
