@@ -31,3 +31,31 @@ full-history semantics and the 262144-token endpoint. No original-output corpus,
 reviewed model gate, canonical intake or measured long-context run exists yet.
 The persistent manager prepares those before any source optimization dispatch.
 A running manager is control-plane liveness, not successful 256K inference.
+
+## Owner decisions 2026-10-26 (escalation of `qwen38-m4-local-bf16-256k-s01`)
+
+The owner addressed the escalation in `OWNER-ESCALATION.md` as follows.
+
+- **Weights from ModelScope, same bytes.** The owner approved ModelScope
+  (`Qwen/Qwen3.8-27B`, `master`) as the transfer source. The pinned identity is
+  unchanged: revision `1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0` and the HF
+  manifest `b9e6e39c332690b08d07988616520cd5aec3686fe68290869ce6ba86802c5dbd`.
+  ModelScope lists all 32 assets. Its SHA-256 and size match the HF LFS identity
+  for all 18 safetensors shards. Every fetched asset is accepted only if it
+  matches the HF identity: LFS sha256 and size for shards, HF git blob sha1 for
+  the other files. A mismatch stops the transfer. Measured throughput is about
+  8-9 MB/s, so the full snapshot takes about 2 h instead of 63-94 h. The receipt
+  is `.download-state/receipt-modelscope-01.json` in the snapshot directory. This
+  keeps one BF16 representation; nothing is converted or re-quantized.
+- **Lock order.** Fixed in shared infrastructure by an opt-in ordered
+  all-or-release mode of `orchestrate/lock_run.py` (see `START.md`). The default
+  sorted mode is unchanged.
+- **Workload coverage.** Fixed by an opt-in `aggregation: per_case_only` form of
+  policy 1 (`docs/WORKLOAD-COVERAGE.md`): every declared case is a zero-weight
+  guard, reported on its own, with no weighted aggregate.
+- **Still open, by owner choice.** The Qwen3.8 reference, gate, corrupt-output
+  control, semantic adapter and corpus serialization protocol are acceptance
+  authorities. The owner asked for a feasibility measurement first (does a short
+  context run on the 16 GB M4, seconds per token, whether SSD read bandwidth
+  bounds it) and a draft proposal for these authorities to review, not a direct
+  registration. No optimization campaign starts until they are reviewed.
