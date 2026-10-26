@@ -40,13 +40,25 @@ export ENGINETAILOR_PYTHON="$ENGINETAILOR_VENV/bin/python"
 export ENGINETAILOR_CAMPAIGN_SUPERVISOR_PYTHON="$ENGINETAILOR_PYTHON"
 export ENGINETAILOR_CODEX_BIN=/Users/haiyan-mini/.local/bin/codex
 export ENGINETAILOR_CAMPAIGN_GPUS=0
-export ENGINETAILOR_ACCELERATOR_LOCK=/Users/haiyan-mini/.cache/enginetailor/metal-measure.lock
 python -m enginetailor campaign start qwen38-m4-local-bf16-256k-s01
 ```
 
 The controller environment is already installed; this does not qualify its
 libraries for the model. The manager must prepare and pin the actual model
-environment before loading. The child launch must preserve both host Metal locks.
+environment before loading. Do not export `ENGINETAILOR_ACCELERATOR_LOCK`: a single outer
+lock would hold one of the two host Metal locks while waiting for the other. Every
+model-bearing entry must take both locks itself, in this order, through the ordered
+all-or-release mode added for this target:
+
+```sh
+python -m orchestrate.lock_run --acquire-order=argument --acquire-timeout=1800 \
+  --lock /tmp/enginetailor-metal.lock \
+  --lock ~/.cache/enginetailor/metal-measure.lock -- COMMAND...
+```
+
+A contender that cannot get the second lock releases the first and retries, so it
+cannot deadlock with a legacy process that took them in the opposite order; it exits
+75 without starting the command once the timeout passes.
 
 5. Read `campaign status --name qwen38-m4-local-bf16-256k-s01 --manager-json`, manager-launch.json,
    manager-health.json and the exact bound manager Goal. A tmux session alone is

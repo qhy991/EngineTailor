@@ -96,6 +96,7 @@ The `workload_coverage` object has these fields. Unknown fields fail validation.
 | `excluded_lengths` | Text only. Objects with `input_tokens`, `reason` and `evidence` for excluded review-grid lengths |
 | `non_text_reason`, `axes` | Non-text only. The reason the token grid does not apply, and a nonempty mapping of axis names to descriptions |
 | `evaluation_case_ids` | Optional subset for this task. Defaults to all cases |
+| `aggregation` | Optional. `{"kind": "per_case_only", "reason": "...", "evidence": "..."}` when no production distribution is known. Every case is then a zero-weight `guard`, each case is reported on its own, and no weighted aggregate may be emitted. Without this field the weighted rules above apply unchanged |
 
 Every case has `id`, `role`, `weight`, `input_suite`, `correctness_protocol`,
 `regression_rule`, `batch`, `concurrency` and `cache_state`. The role is `primary`

@@ -259,3 +259,52 @@ def test_promotion_checks_full_scope_from_pinned_dispatch_snapshot(tmp_path, sub
         snapshot.write_text(snapshot.read_text() + "\n")
         with pytest.raises(promotion.PromotionError, match="hash mismatch"):
             promotion._qualification_task(campaign, "final", head, repo=tmp_path)
+
+
+
+def per_case_only(**aggregation):
+    matrix = coverage()
+    for case in matrix["cases"]:
+        case["role"], case["weight"] = "guard", 0
+    matrix["aggregation"] = {"kind": "per_case_only", "reason": "no production distribution is known",
+                             "evidence": "targets/sample/OBJECTIVE.md", **aggregation}
+    return matrix
+
+
+def test_per_case_only_compiles_all_guard_cases_without_an_aggregate():
+    result = compile_workload_coverage(front_matter(per_case_only()), required=True)
+    assert result["aggregation"]["kind"] == "per_case_only"
+    assert {case["role"] for case in result["cases"]} == {"guard"}
+    assert result["qualification_case_ids"] == [case["id"] for case in result["cases"]]
+
+
+def test_weighted_matrix_normalizes_without_an_aggregation_field():
+    assert "aggregation" not in compile_workload_coverage(front_matter(coverage()), required=True)
+
+
+@pytest.mark.parametrize("mutation", ["primary", "weight", "kind", "extra", "no_reason", "no_evidence"])
+def test_per_case_only_fails_closed(mutation):
+    matrix = per_case_only()
+    if mutation == "primary":
+        matrix["cases"][0]["role"], matrix["cases"][0]["weight"] = "primary", 1
+    elif mutation == "weight":
+        matrix["cases"][0]["weight"] = 0.5
+    elif mutation == "kind":
+        matrix["aggregation"]["kind"] = "weighted"
+    elif mutation == "extra":
+        matrix["aggregation"]["note"] = "x"
+    elif mutation == "no_reason":
+        matrix["aggregation"]["reason"] = " "
+    else:
+        del matrix["aggregation"]["evidence"]
+    with pytest.raises(WorkloadCoverageError):
+        compile_workload_coverage(front_matter(matrix), required=True)
+
+
+def test_per_case_only_subset_stays_screening_only():
+    matrix = per_case_only()
+    matrix["evaluation_case_ids"] = [matrix["cases"][0]["id"]]
+    with pytest.raises(WorkloadCoverageError, match="archive_only"):
+        compile_workload_coverage(front_matter(matrix), required=True)
+    assert compile_workload_coverage(front_matter(matrix, integration_policy="archive_only"),
+                                     required=True)["evaluation_case_ids"] == [matrix["cases"][0]["id"]]

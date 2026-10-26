@@ -226,3 +226,88 @@ if '--check-review' in args and os.environ['FAILED_STAGE'] == 'semantic':
         assert args[args.index("--candidate-variant") + 1] == "fusion"
         assert args[args.index("--snapshot") + 1] == env["ENGINETAILOR_MODEL_DIR"]
     assert len(gates) == (2 if failed_stage is None else 0)
+
+
+
+ORDERED_HOLD = """
+import os, sys, time
+from pathlib import Path
+Path(sys.argv[1]).write_text(str(os.getpid()))
+while not Path(sys.argv[2]).exists():
+    time.sleep(0.01)
+"""
+
+
+def run_ordered(locks, *args, timeout="5"):
+    argv = [sys.executable, str(RUNNER), "--acquire-order=argument", f"--acquire-timeout={timeout}"]
+    for lock in locks:
+        argv += ["--lock", str(lock)]
+    return subprocess.Popen(argv + ["--", sys.executable, "-c", ORDERED_HOLD, *map(str, args)],
+                            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+
+
+def test_canonical_paths_keep_argument_order_and_drop_duplicates(tmp_path):
+    from orchestrate.lock_run import canonical_paths
+    a, b = tmp_path / "z.lock", tmp_path / "a.lock"
+    assert canonical_paths([str(a), str(b), str(a)], ordered=True) == [str(a.resolve()), str(b.resolve())]
+    assert canonical_paths([str(a), str(b)], ordered=False) == [str(b.resolve()), str(a.resolve())]
+
+
+def test_ordered_mode_requires_a_timeout(tmp_path):
+    result = subprocess.run([sys.executable, str(RUNNER), "--acquire-order=argument", "--lock", str(tmp_path / "x"),
+                             "--", sys.executable, "-c", "pass"], capture_output=True, text=True)
+    assert result.returncode == 2 and "must be given together" in result.stderr
+
+
+def test_ordered_mode_holds_both_locks_for_the_child(tmp_path):
+    first, second = tmp_path / "tmp.lock", tmp_path / "cache.lock"
+    ready, release = tmp_path / "ready", tmp_path / "release"
+    process = run_ordered([first, second], ready, release)
+    wait_file(ready, process)
+    assert_locked(first)
+    assert_locked(second)
+    release.write_text("go")
+    assert process.wait(timeout=10) == 0
+    assert_unlocked(first)
+    assert_unlocked(second)
+
+
+def test_ordered_mode_times_out_before_starting_the_command(tmp_path):
+    first, second = tmp_path / "tmp.lock", tmp_path / "cache.lock"
+    holder_ready, holder_release = tmp_path / "holder-ready", tmp_path / "holder-release"
+    holder = start_locked(second, ORDERED_HOLD, holder_ready, holder_release)
+    wait_file(holder_ready, holder)
+    marker = tmp_path / "child-ran"
+    result = subprocess.run([sys.executable, str(RUNNER), "--acquire-order=argument", "--acquire-timeout=0.5",
+                             "--lock", str(first), "--lock", str(second), "--",
+                             sys.executable, "-c", f"open({str(marker)!r}, 'w')"], capture_output=True, text=True)
+    assert result.returncode == 75 and "within 0.5 s" in result.stderr
+    assert not marker.exists()
+    assert_unlocked(first)
+    holder_release.write_text("go")
+    assert holder.wait(timeout=10) == 0
+
+
+def test_ordered_contender_releases_so_an_inverse_legacy_holder_finishes(tmp_path):
+    tmp_lock, cache_lock = tmp_path / "tmp.lock", tmp_path / "cache.lock"
+    legacy_has_cache, legacy_release = tmp_path / "legacy-cache", tmp_path / "legacy-release"
+    legacy = start_locked(cache_lock, """
+import sys, time
+from pathlib import Path
+Path(sys.argv[1]).write_text("1")
+while not Path(sys.argv[2]).exists():
+    time.sleep(0.01)
+""", legacy_has_cache, legacy_release)
+    wait_file(legacy_has_cache, legacy)
+    contender_ready, contender_release = tmp_path / "contender-ready", tmp_path / "contender-release"
+    contender = run_ordered([tmp_lock, cache_lock], contender_ready, contender_release, timeout="20")
+    time.sleep(0.5)
+    assert not contender_ready.exists()
+    assert_unlocked(tmp_lock)
+    legacy_release.write_text("go")
+    assert legacy.wait(timeout=10) == 0
+    wait_file(contender_ready, contender)
+    assert_locked(tmp_lock)
+    assert_locked(cache_lock)
+    contender_release.write_text("go")
+    assert contender.wait(timeout=10) == 0
