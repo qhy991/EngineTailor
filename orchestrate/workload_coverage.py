@@ -77,7 +77,12 @@ def compile_workload_coverage(
         raise WorkloadCoverageError("workload_coverage.kind must be text or non_text")
     text_target = raw["kind"] == "text"
     kind_fields = {"supported_input_lengths", "excluded_lengths"} if text_target else {"non_text_reason", "axes"}
-    _object(raw, "workload_coverage", common | kind_fields, {"evaluation_case_ids"})
+    _object(raw, "workload_coverage", common | kind_fields, {"evaluation_case_ids", "aggregation"})
+    per_case_only = "aggregation" in raw
+    if per_case_only:
+        aggregation = _object(raw["aggregation"], "aggregation", {"kind", "reason", "evidence"})
+        if aggregation["kind"] != "per_case_only":
+            raise WorkloadCoverageError("aggregation.kind must be per_case_only")
     result = {key: raw[key] for key in ("kind", "scope", "production_source")}
     for key in ("scope", "production_source"):
         result[key] = _text(raw[key], key)
@@ -109,6 +114,8 @@ def compile_workload_coverage(
             raise WorkloadCoverageError("case.weight must be finite and nonnegative")
         if (role == "primary" and weight <= 0) or (role == "guard" and weight != 0):
             raise WorkloadCoverageError("primary weights must be positive and guard weights must be zero")
+        if per_case_only and role != "guard":
+            raise WorkloadCoverageError("per_case_only aggregation requires every case to be a zero-weight guard")
         normalized["weight"] = weight
         for key in ("batch", "concurrency"):
             normalized[key] = _integer(case[key], f"case.{key}")
@@ -128,9 +135,15 @@ def compile_workload_coverage(
         cases.append(normalized)
     ids = [case["id"] for case in cases]
     _unique(ids, "case ids")
-    primary_weight = math.fsum(case["weight"] for case in cases if case["role"] == "primary")
-    if not math.isclose(primary_weight, 1, rel_tol=0, abs_tol=1e-9):
-        raise WorkloadCoverageError("primary case weights must sum to 1")
+    if per_case_only:
+        # No production distribution is known: every case is reported on its own and no aggregate is formed.
+        result["aggregation"] = {"kind": "per_case_only",
+                                 "reason": _text(raw["aggregation"]["reason"], "aggregation.reason"),
+                                 "evidence": _text(raw["aggregation"]["evidence"], "aggregation.evidence")}
+    else:
+        primary_weight = math.fsum(case["weight"] for case in cases if case["role"] == "primary")
+        if not math.isclose(primary_weight, 1, rel_tol=0, abs_tol=1e-9):
+            raise WorkloadCoverageError("primary case weights must sum to 1")
     result["cases"] = cases
     if text_target:
         supported = [_integer(value, "supported_input_lengths") for value in _list(raw["supported_input_lengths"], "supported_input_lengths")]
