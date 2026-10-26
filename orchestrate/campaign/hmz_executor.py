@@ -81,7 +81,7 @@ def host_environment(environ=None) -> dict:
     env = dict(os.environ if environ is None else environ)
     binary = env.get('ENGINETAILOR_CODEX_BIN', '')
     if binary and Path(binary).name == 'codex' and Path(binary).is_file():
-        directory = str(Path(binary).resolve().parent)
+        directory = str(Path(binary).absolute().parent)
         parts = [part for part in env.get('PATH', '').split(os.pathsep) if part and part != directory]
         env['PATH'] = os.pathsep.join([directory, *parts])
     return env

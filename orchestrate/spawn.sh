@@ -364,6 +364,7 @@ if [ "$EXECUTOR" != spawn ]; then
     fi
     sleep .2
   done
+  tmux kill-session -t "$SESSION" 2>/dev/null || true
   echo 'Humanize host did not produce its startup receipt' >&2
   exit 1
 fi
