@@ -158,3 +158,14 @@ def test_a_visit_starts_with_an_untimed_smallest_tier_request():
 def test_an_unstable_untimed_request_marks_the_visit_unstable():
     _, stable = bc.timed_visit(FakeArm('changed'), (1024, 4096, 16384), TIERS, {1024: 'ok', 4096: 'ok', 16384: 'ok'})
     assert not stable
+
+
+def test_ancestors_walk_the_real_process_tree_without_ps(monkeypatch):
+    import os
+    import subprocess
+    def refuse(argv, *args, **kwargs):
+        raise PermissionError(argv[0])
+    monkeypatch.setattr(subprocess, 'run', refuse)
+    ancestors = bc._ancestors()
+    assert os.getpid() in ancestors and os.getppid() in ancestors
+    assert 1 not in ancestors

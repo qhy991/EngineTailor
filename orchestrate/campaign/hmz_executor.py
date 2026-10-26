@@ -71,6 +71,22 @@ print(json.dumps({'version':x.version,'source':json.loads(x.read_text('direct_ur
     return json.loads(result.stdout)
 
 
+def host_environment(environ=None) -> dict:
+    """The host's environment with ENGINETAILOR_CODEX_BIN's directory first on PATH.
+
+    Humanize resolves the Codex CLI by the name `codex` on PATH and a few fixed
+    directories, not through ENGINETAILOR_CODEX_BIN, so a CLI shipped inside an
+    application bundle is otherwise invisible to it.
+    """
+    env = dict(os.environ if environ is None else environ)
+    binary = env.get('ENGINETAILOR_CODEX_BIN', '')
+    if binary and Path(binary).name == 'codex' and Path(binary).is_file():
+        directory = str(Path(binary).resolve().parent)
+        parts = [part for part in env.get('PATH', '').split(os.pathsep) if part and part != directory]
+        env['PATH'] = os.pathsep.join([directory, *parts])
+    return env
+
+
 def round_prompt() -> str:
     helper = Path(__file__).resolve().parents[1] / 'round_progress.py'
     return (
@@ -334,7 +350,7 @@ def start(workspace: Path, *, resume: bool = False, control_directory: Path | No
         with (directory / f'host-{attempt}.log').open('wb') as log:
             proc = subprocess.Popen(argv, cwd=Path(__file__).resolve().parents[2],
                                     stdin=subprocess.DEVNULL, stdout=log, stderr=log,
-                                    start_new_session=True)
+                                    start_new_session=True, env=host_environment())
         manifest.pop('flow_switch_pending', None)
         write_receipt(manifest_path, manifest)
         # Save the handle before releasing ownership; the child replaces this atomically.

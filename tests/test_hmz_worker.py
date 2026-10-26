@@ -143,3 +143,30 @@ def test_host_always_cleans_descendants_after_stop_failure(tmp_path, monkeypatch
     receipt = json.loads((directory / 'worker-host.json').read_text())
     assert receipt['cleanup_error'] == 'RuntimeError'
     assert 'sk-test' not in json.dumps(receipt)
+
+
+
+MEASURED_STOP = ('---\nslug: sample\nverdict: STOP\ngate: n/a\ndefault_on: false\nwin_bar_met: false\n'
+                 'strategic_merge: false\nrecipe_outcomes: sample-recipe=DID_NOT_HOLD\n'
+                 'direction_outcome: TESTED_STOP\n---\nThe hypothesis was measured and did not hold.\n')
+
+
+def test_measured_stop_on_an_unchanged_source_keeps_the_worker_conclusion(tmp_path):
+    git, directory = repository(tmp_path, recipes=['sample-recipe'])
+    base = git('rev-parse', 'HEAD')
+    (tmp_path / 'RESULT.md').write_text(MEASURED_STOP)
+    report = worker.finalize(tmp_path, 'sample', directory, {'status': 'stopped', 'stop_reason': 'signal:15'})
+    assert report['used_worker_draft'] and report['handoff_passed'], report
+    text = (tmp_path / 'RESULT.md').read_text()
+    assert 'measured and did not hold' in text and 'execution_inconclusive' not in text
+    assert git('rev-parse', 'HEAD') == base
+
+
+@pytest.mark.parametrize('change', ['gate', 'outcome', 'default_on'])
+def test_measured_stop_exception_stays_narrow(tmp_path, change):
+    git, directory = repository(tmp_path, recipes=['sample-recipe'])
+    old, new = {'gate': ('gate: n/a', 'gate: PASS'), 'outcome': ('TESTED_STOP', 'PARKED'),
+                'default_on': ('default_on: false', 'default_on: true')}[change]
+    (tmp_path / 'RESULT.md').write_text(MEASURED_STOP.replace(old, new) + 'TASK-DONE sample\n')
+    base = git('rev-parse', 'HEAD')
+    assert not handoff.unchanged_candidate_stop(tmp_path, 'sample', base, base, 'candidate')

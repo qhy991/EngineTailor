@@ -440,3 +440,16 @@ class BoundedAgentTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+
+def test_host_environment_puts_the_selected_codex_first_on_path(tmp_path):
+    from orchestrate.campaign.hmz_executor import host_environment
+    bundle = tmp_path / 'App.app/Contents/MacOS'
+    bundle.mkdir(parents=True)
+    (bundle / 'codex').write_text('#!/bin/sh\n')
+    env = host_environment({'PATH': '/usr/bin:/bin', 'ENGINETAILOR_CODEX_BIN': str(bundle / 'codex')})
+    assert env['PATH'].split(':')[0] == str(bundle.resolve())
+    assert env['PATH'].endswith('/usr/bin:/bin')
+    assert host_environment({'PATH': '/usr/bin'})['PATH'] == '/usr/bin'
+    assert host_environment({'PATH': '/usr/bin', 'ENGINETAILOR_CODEX_BIN': str(tmp_path / 'missing')})['PATH'] == '/usr/bin'

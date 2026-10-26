@@ -268,11 +268,27 @@ def resource_stop(start, now):
     return None
 
 
+def _parent(pid):
+    """Parent pid without exec'ing setuid /bin/ps, which every macOS Seatbelt sandbox refuses; 1 if unknown."""
+    if pid == os.getpid():
+        return os.getppid()
+    stat = Path(f'/proc/{pid}/stat')
+    if stat.exists():
+        return int(stat.read_text().rsplit(')', 1)[1].split()[1])
+    if sys.platform == 'darwin':
+        import ctypes
+        info = ctypes.create_string_buffer(136)  # struct proc_bsdinfo; pbi_ppid is the fifth uint32
+        size = ctypes.CDLL('/usr/lib/libproc.dylib').proc_pidinfo(pid, 3, 0, info, len(info))  # PROC_PIDTBSDINFO
+        if size >= 20:
+            return int.from_bytes(info.raw[16:20], sys.byteorder)
+    return 1
+
+
 def _ancestors():
     pids, pid = set(), os.getpid()
-    while pid > 1:
+    while pid > 1 and pid not in pids:
         pids.add(pid)
-        pid = int(_out(['/bin/ps', '-o', 'ppid=', '-p', str(pid)]).strip() or 1)
+        pid = _parent(pid)
     return pids
 
 

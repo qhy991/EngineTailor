@@ -168,11 +168,13 @@ def unchanged_candidate_stop(
     except OSError:
         return False
     front = result.get("front_matter", {})
+    gate = front.get("gate", "").strip().upper()
+    measured = gate == "N/A" and front.get("direction_outcome", "").strip().upper() == "TESTED_STOP"
     return (
         result.get("slug") == slug
         and result.get("task_done_slug") == slug
         and front.get("verdict", "").strip().upper() == "STOP"
-        and (front.get("gate", "").strip().upper() == "FAIL"
+        and (gate == "FAIL" or measured
              or inconclusive_humanize_stop(worktree, (worktree / 'RESULT.md').read_text()))
         and all(
             result.get(key) is False
