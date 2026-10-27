@@ -21,6 +21,23 @@ import fnmatch
 # Exact paths + globs, matched against repository-relative POSIX paths.
 # The union of the Mac and GPU/serve protected-path sets.
 WHOLE_FILE_PATTERNS = (
+    # Clef-Flash: the oracle, comparator, protocol, chip-to-rule selection and request suite.
+    'enginetailor/models/clef_flash/__init__.py',
+    'enginetailor/models/clef_flash/chip.py',
+    'enginetailor/models/clef_flash/reference.py',
+    'enginetailor/models/clef_flash/contract.py',
+    'enginetailor/models/clef_flash/review.py',
+    'enginetailor/models/clef_flash/prediction.py',
+    'enginetailor/models/clef_flash/quality.py',
+    'enginetailor/models/clef_flash/explore_gate.py',
+    'enginetailor/models/clef_flash/reassess_gate.py',
+    'enginetailor/models/clef_flash/request_budget.py',
+    'enginetailor/models/clef_flash/protocol_contract.py',
+    'enginetailor/models/clef_flash/snapshot_contract.py',
+    'enginetailor/models/clef_flash/LICENSE',
+    'targets/clef-flash9b-4bit-m1pro-text-b1-4k/**',
+    'tests/test_clef*.py',
+    'mlx_vlm/**',
     "enginetailor/models/qwen_image21/__init__.py",
     "enginetailor/models/qwen_image21/collector.py",
     "tests/test_qwen_image21*.py",

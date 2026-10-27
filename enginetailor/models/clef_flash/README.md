@@ -1,0 +1,101 @@
+# Clef-Flash local prediction
+
+This entry runs the pinned `mlx-community/clef-flash-4bit` revision
+`b5adbe2c3a95200d4bf04a0727c8ec457157d5e1` on two qualified chips: the Apple M1 Pro
+(16 GB, frontier A04) and the Apple M4 (Mac mini, 16 GB, frontier m4a012).
+It supports serial text-only requests with at most 4096 total encoded tokens.
+The backbone keeps its original affine 4-bit group-64 weights. The joint head
+and vision tower retain their supplied weights. Image and video requests are
+outside this experiment. Inputs over the limit fail without truncation.
+
+Use MLX 0.32.3, MLX-LM 0.32.0 and MLX-VLM 0.7.4 in the campaign's isolated
+environment, plus `coremltools==9.0` for the Neural Engine share (see below). Keep one external
+checkpoint copy; the loader verifies its files and never downloads missing weights.
+
+Supply a JSON file containing `state` and `questions`, or an `{id, record}`
+evaluation row. The command returns complete raw logits, probabilities,
+encoded input IDs and the upstream SystemOne serialization.
+
+```bash
+python -m enginetailor.models.clef_flash.run --stock --request request.json
+python -m enginetailor.models.clef_flash.smoke
+```
+
+Model runs must be wrapped by `orchestrate.lock_run` using
+`/tmp/enginetailor-metal.lock` and an external campaign deadline timeout.
+The manager's `bootstrap/run-bounded.py` supplies that timeout after lock
+acquisition. Do not nest the same lock.
+
+## Chip selection
+
+`chip.py` maps the host chip to its frontier, experiment protocol and quality rule:
+
+| Chip (`mlx.core.device_info()["device_name"]`) | Frontier | Protocol and rule key | Campaign |
+| --- | --- | --- | --- |
+| `Apple M1 Pro` | A04 (`a04.py`) | `m1pro` | `campaigns/clef-flash9b-m1pro-mlx-12h-20261010/` |
+| `Apple M4` | m4a012 (`m4a012.py`) | `m4` | `campaigns/clef-flash9b-m4-ane-20261018/` |
+
+`engine.load` installs the frontier for the chip that MLX reports and raises on any other chip,
+naming both qualified chips. `protocol_contract` (campaign, stock commit, data root, bindings,
+snapshot default) and `qualify` (accepted flips, loss limits, flip-ratio guard) select the same key
+from the CPU brand string without importing MLX; on any other host they use `m1pro`.
+`ENGINETAILOR_CLEF_FRONTIER=a04|m4a012` selects the frontier, protocol and rule together, for tests
+and explicit use. `ENGINETAILOR_CLEF_DATA_ROOT` overrides either protocol's data root. Both
+protocols use the M1 Pro target's request suite (`targets/clef-flash9b-4bit-m1pro-text-b1-4k/`).
+The M4 experiment (dependency lock, environment, snapshot inventory and the stock originals frozen
+on the M4) lives in its data root, not in this repository.
+
+## Frontiers
+
+Both frontiers replace all 32 layers. A GDN call with a mask, a cache, a batch above one or a
+length outside 2..4096 runs the stock mixer.
+
+A04 (M1 Pro) is C14 (the previous frontier: every Gated DeltaNet mixer, the q/k/v/o projections of
+the eight full-attention layers and the GPU share of each MLP on the C14 Metal kernels) with 5632
+of each MLP's 12288 intermediate columns on the Apple Neural Engine as one Core ML program per
+layer (per-channel int8 weights, 512-token tiles); the two shares are summed on the GPU. The GPU
+kernels decode the stored Q4 weights within each call and keep no decoded copy. The ANE weights
+(~2.2 GB) live in Core ML. Install guard: 64 MiB of MLX persistent growth.
+
+m4a012 (M4) ranks each MLP's 12288 neurons by the error their int8 Neural Engine encoding would
+add: the 5632 lowest run on the Apple Neural Engine as per-channel int8, the next 1248 on the
+Neural Engine as FP16 (one Core ML program per layer, 128-token tiles, one batch prediction per
+layer), and the other 5408 on the GPU with the C14 MLP kernels; fused kernels write both shares'
+inputs and add the Neural Engine share to the GPU share. The Gated DeltaNet mixers keep the C14
+kernels; the GDN and attention projections run as Metal 4 MPP matmul2d GEMMs. The Neural Engine
+weights (~3.2 GB) live in Core ML. Install guard: the decoded FP16 GPU share (3.23 GB) plus 64 MiB.
+m4a012 is measured on the M4 only; the M1 Pro keeps about 2.4 GB of Neural Engine weights
+resident, so this design does not fit it.
+
+The Neural Engine share needs `coremltools==9.0` in the same environment (it is not in the M1 Pro
+campaign's dependency lock). `ane.py` builds the 32 programs at the first `engine.load` (about
+80 s on the M1 Pro) and keeps them in `~/.cache/enginetailor/clef-ane`
+(`ENGINETAILOR_CLEF_ANE_CACHE`); later loads reuse them. Core ML memory is outside MLX's memory
+accounting.
+
+## Quality rule
+
+Owner and user decisions, 2026-10-15/16/17, against the frozen stock outputs of the chip's
+campaign and the gate's probes: no decision with a stock top-two margin of at least 2% may change
+its top label, except the changes listed in `qualify.ACCEPTED_FLIPS` with their reasons; near-ties
+below 2% may change and are all recorded, and no suite may lose more than one correct decision. By
+default the qualification runs the at-risk requests (every request with a decision at stock margin
+below 8%, 164 of 542) and fails with `full_542_required` when decisions at margins 4-8% move by 90%
+of half their margin; `--full` runs all 542. Probability drift is reported:
+
+```bash
+python -m orchestrate.lock_run --lock /tmp/enginetailor-metal.lock -- \
+  python -m enginetailor.models.clef_flash.qualify
+```
+
+On the M4 (`qualify.RULES["m4"]`, user decisions 2026-10-18) the rule also accepts
+`incidents-04-en` / `severity`, allows typed-test to lose up to 5 correct decisions
+(`SUITE_CORRECT_LOSS_LIMITS`), and reports the flip-ratio guard without enforcing it
+(`FLIP_RATIO_GUARD_WAIVER`). None of these apply on the M1 Pro (`qualify.RULES["m1pro"]`).
+
+`reference.py` is a byte-identical copy of the upstream loader under the
+accompanying Apache license. `loader.py` selects its original VLM path.
+`engine.py` is the bounded candidate construction entry and initially uses
+the same stock loader. The stock CLI imports only the protected loader.
+CPU smoke and initial prediction do not qualify an optimization. Probability
+gates, independent review and paired measurements are separate obligations.

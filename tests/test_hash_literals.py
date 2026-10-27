@@ -12,6 +12,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DIGEST = re.compile(r"(?<![0-9A-Za-z])([0-9a-f]{64}|[0-9a-f]{40})(?![0-9A-Za-z])")
 CEILING = {
+    # Clef-Flash (both chips): frozen-evidence bindings and upstream source pins.
+    "enginetailor/models/clef_flash/README.md": 1,
+    "enginetailor/models/clef_flash/a04.py": 2,
+    "enginetailor/models/clef_flash/contract.py": 2,
+    "enginetailor/models/clef_flash/explore_gate.py": 2,
+    "enginetailor/models/clef_flash/gate.py": 1,
+    "enginetailor/models/clef_flash/m4a012.py": 2,
+    "enginetailor/models/clef_flash/protocol_contract.py": 104,
+    "enginetailor/models/clef_flash/snapshot_contract.py": 18,
+    "orchestrate/target_clef.py": 1,
     "enginetailor/models/flux/loader_vae.py": 2,
     "enginetailor/models/kimi/README.md": 2,
     "enginetailor/models/kimi/gate_k3_situ.py": 3,
