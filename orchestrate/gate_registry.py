@@ -74,6 +74,26 @@ class GateCapability:
 # not optimization acceptance authorities and must never become eligible just
 # because their filenames happen to start with ``gate_``.
 GATES = {
+    # Clef-Flash 9B affine Q4 on Apple M1 Pro (frontier A04) and Apple M4 (m4a012): the full 542-request
+    # final gate (90 min) and the request-capped exploration and reassessment screens (30 min).
+    "enginetailor.models.clef_flash.reassess_gate": GateCapability(
+        precisions=frozenset({"mlx_affine_q4_g64"}), allowed_flags=frozenset(), precision_policy="same_quant",
+        max_shape_positionals=0, smoke_module="enginetailor.models.clef_flash.smoke", default_timeout_seconds=1800,
+    ),
+    "enginetailor.models.clef_flash.explore_gate": GateCapability(
+        precisions=frozenset({"mlx_affine_q4_g64"}),
+        allowed_flags=frozenset(), precision_policy="same_quant",
+        max_shape_positionals=0, smoke_module="enginetailor.models.clef_flash.smoke",
+        default_timeout_seconds=1800,
+    ),
+    "enginetailor.models.clef_flash.gate": GateCapability(
+        precisions=frozenset({"mlx_affine_q4_g64"}),
+        allowed_flags=frozenset(),
+        precision_policy="same_quant",
+        max_shape_positionals=0,
+        smoke_module="enginetailor.models.clef_flash.smoke",
+        default_timeout_seconds=5400,
+    ),
     "enginetailor.models.qwen3_asr.gate": GateCapability(
         precisions=frozenset({"bf16"}),
         allowed_flags=frozenset({"--variant"}),
