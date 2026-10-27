@@ -1,0 +1,43 @@
+{
+  "model": "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice",
+  "revision": "0c0e3051f131929182e2c023b9537f8b1c68adfe",
+  "original": "/Users/haiyan-mini/Agent4Kernel/qwen-tts-m4-transfer-20261013/snapshot/model.safetensors",
+  "selected_headers": {
+    "gate": {
+      "dtype": "BF16",
+      "shape": [
+        3072,
+        1024
+      ],
+      "data_offsets": [
+        0,
+        6291456
+      ]
+    },
+    "up": {
+      "dtype": "BF16",
+      "shape": [
+        3072,
+        1024
+      ],
+      "data_offsets": [
+        6291456,
+        12582912
+      ]
+    },
+    "down": {
+      "dtype": "BF16",
+      "shape": [
+        1024,
+        3072
+      ],
+      "data_offsets": [
+        12582912,
+        18874368
+      ]
+    }
+  },
+  "sha256": "89c903bcf9f2deb7b1bee1bd067e382d31a7a0d8785e98ede36f5358779dc76e",
+  "original_sha256": "38b1d5971bdbd982b561cccec982669a53b0537c3cf5e9bd4778ed07bb2f5137",
+  "manifest_sha256": "a0bcb68d2a2acf6844e955f16af515de81507143d35d44bfc05733d4b0606e56"
+}

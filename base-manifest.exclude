@@ -9,6 +9,8 @@
 runs/
 # Source-bound experiment reports are evidence, never the shared substrate.
 reports/
+# Model-specific trial code and conclusions under experiments/ are evidence too.
+experiments/
 # Dual-resolution image evidence and its target-specific trusted tests stay on main.
 tests/test_qwen_image21*.py
 # This narrow own-corpus reuse authority is target preparation, not substrate.

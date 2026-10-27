@@ -2,6 +2,48 @@
 
 2026-10-23 — d3-lite M1 Pro MLX ADMITTED_RESEARCH (contended, load <= 4.6): Graft d3-mlx executor and its promoted point ported as enginetailor/models/d3lite (f16 + compile=model + ApxInf GDN eight-lane, conv, RoPE + Graft gdn_fused_prep). Probabilities byte-equal to Graft receipts on 48/48 gate cases for oracle, stock and promoted; gate passed (numerics differ; within budget), worst |dp| 2.51e-2 vs stock 2.32e-2. bench: 12/12 valid blocks, A/A -0.04 % (usable), candidate +25.8 % HL (p 2.4e-4), suite 3529 -> 2808 ms. No registered task gate; the workload is local prompts, not the Jev suite.
 
+Qwen3-TTS-12Hz-1.7B-CustomVoice entries below cover both lanes; the full
+table with commits, dead ends and result links is
+[docs/research/qwen3-tts/LEDGER.md](docs/research/qwen3-tts/LEDGER.md).
+No registered TTS gate exists, so none of them is a qualified engine change.
+
+2026-10-22 — qwen3-tts M1 Pro Graft T2 point in the engine ADMITTED_RESEARCH: whole-frame compile + 944fd18d + fused stock-rounding Predictor q/k norm-RoPE (`--predictor-kernels promoted`). Proposed gate R1-R4 pass, codes differ from stock; bench_mlx 5/5 pairs positive, median +13.56 % (contended). Ledger row 15, branch task/qwen3-tts-m1pro-graft-promoted.
+
+2026-10-15 — qwen3-tts M4 e2e final frontier ADMITTED_RESEARCH: Predictor MLP
+944fd18d at five sites, 12/12 swap-clean A/T/B blocks, A/A −0.04%, suite
++1.66% (one-sided p 0.013), all 8 utterances byte-exact. fed144e32 / 6357a79d9.
+
+2026-10-14 — qwen3-tts M4 e2e trial 1 and post-reboot A/A NO_CONCLUSION:
+82e36cb6 exact audio, but every block grew swap (up to 1,986k swap-outs);
+zero valid A/A or A/B blocks. d54fdc5eb, 6e295bd46.
+
+2026-10-14 — qwen3-tts M4 Predictor MLP v2 10 h CONFIRMED_OPERATOR: FP64
+oracle, Wilcoxon protocol; fused SwiGLU, M=1 row4 gate/up and down packs and a
+compiled prepared graph, cumulative +11.8% per frame (944fd18d). 16 rejects
+incl. unrolls, row8, M=2 packs, simd_sum. Operator only.
+
+2026-10-14 — qwen3-tts M4 Predictor MLP v1 10 h OWNER_STOPPED: whole-MLP
+compile, transpose views, dual-projection MSL all failed the all-positive
+rule; protocol had too little power and a BF16 bit-exact gate.
+
+2026-10-14 — qwen3-tts M4 Predictor MLP 4 h CONFIRMED_OPERATOR: compiled
+FP32-SiLU seam 82e36cb6, ×1.068 M=1 / ×1.088 M=2 confirmation, exact BF16.
+
+2026-10-13 — qwen3-tts M4 transfer 2 h NO_CANDIDATE: stock RTF 1.048; phases
+Predictor 49%, Talker 43%, codec 6%, conditioning 1%. Blocked on gate authority.
+
+2026-10-09 — qwen3-tts M1 Pro MLX/MSL 12 h ESCALATED: MPS reference repaired
+and 8 originals frozen; native BF16 linear provider (11 and 51 consumers)
+and RMS composition reverted; predictor 10,053/10,590 < 98% per case. 282adc1dc.
+
+2026-10-08 — qwen3-tts M1 Pro MLX/MSL 10→24 h STOPPED_INCOMPLETE: three
+rounding repairs kept; codec compile, FP32 projections, MSL QKV, predictor
+cache, constant reuse all failed or inconclusive. 6bf838840.
+
+2026-10-07 — qwen3-tts M1 Pro Metal 18 h ESCALATED: complete MLX path; whole
+hot-frame compile +5.8%/+7.5% medians 5/5 (unqualified, later found to carry a
+codec FP32 promotion); predictor-only compile 4/5; MSL SwiGLU slower. 83ad38f2d.
+
 2026-10-08 — minicpm-astra-msl-query-qualification TESTED_STOP: exact query
 RMSNorm128/native-order RoPE MSL restored as ee7c2575 on df22, manual DSpark ON.
 Worker40 1100.502321→1102.245532ms, ratio1.001584014/upper95%1.004486708;

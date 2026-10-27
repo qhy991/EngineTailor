@@ -1,0 +1,21 @@
+{
+  "schema": "enginetailor.qwen3_tts.v1",
+  "generation": {
+    "non_streaming_mode": true, "max_new_tokens": 512,
+    "do_sample": true, "top_k": 50, "top_p": 1.0,
+    "temperature": 0.9, "repetition_penalty": 1.05,
+    "subtalker_dosample": true, "subtalker_top_k": 50,
+    "subtalker_top_p": 1.0, "subtalker_temperature": 0.9,
+    "eos_token_id": 2150
+  },
+  "cases": [
+    {"id":"zh_short", "category":"interaction", "text":"你好，请帮我把窗户关上，谢谢。", "language":"Chinese", "speaker":"Vivian", "instruct":"", "seed":42},
+    {"id":"zh_narration", "category":"narration", "text":"傍晚，雨停了。小林沿着河边慢慢走，听见远处传来一阵清脆的鸟鸣。", "language":"Chinese", "speaker":"Vivian", "instruct":"", "seed":43},
+    {"id":"zh_numbers", "category":"punctuation_numbers", "text":"请注意：会议在下午三点十五分开始，地点是二楼二〇六室。不要迟到！", "language":"Chinese", "speaker":"Vivian", "instruct":"", "seed":44},
+    {"id":"zh_tone", "category":"tone", "text":"太好了，我们终于完成了这项任务！今晚一起庆祝吧。", "language":"Chinese", "speaker":"Vivian", "instruct":"用轻松愉快的语气说。", "seed":45},
+    {"id":"en_short", "category":"interaction", "text":"Hello, could you close the window for me? Thank you.", "language":"English", "speaker":"Vivian", "instruct":"", "seed":46},
+    {"id":"en_narration", "category":"narration", "text":"The rain stopped just before sunset. Maya walked slowly beside the river and heard birds calling from the trees across the water.", "language":"English", "speaker":"Vivian", "instruct":"", "seed":47},
+    {"id":"en_numbers", "category":"punctuation_numbers", "text":"Please note: the meeting starts at three fifteen in the afternoon, in room two hundred and six. Bring two printed copies!", "language":"English", "speaker":"Vivian", "instruct":"", "seed":48},
+    {"id":"en_tone", "category":"tone", "text":"You did a wonderful job today. Take a deep breath, and enjoy a quiet evening.", "language":"English", "speaker":"Vivian", "instruct":"Speak gently and reassuringly.", "seed":49}
+  ]
+}

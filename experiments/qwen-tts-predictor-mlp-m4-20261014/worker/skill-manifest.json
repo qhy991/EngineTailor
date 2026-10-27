@@ -1,0 +1,37 @@
+[
+  {
+    "path": ".agents/skills/engine-optimization-recipes/SKILL.md",
+    "source": "/Users/haiyan-mini/.codex/skills/engine-optimization-recipes/SKILL.md",
+    "sha256": "e39b01aabcbccfbeabac9aac556dcc76534a5c3fcc3c940f0cc19918bb251234"
+  },
+  {
+    "path": ".agents/skills/enginetailor-acceptance/SKILL.md",
+    "source": "/Users/haiyan-mini/Agent4Kernel/EngineTailor/.agents/skills/enginetailor-acceptance/SKILL.md",
+    "sha256": "f39168dbd058aab9c4455d7c2ef3f0d7041c80e85eda159b4732e9a47d66b21d"
+  },
+  {
+    "path": ".agents/skills/enginetailor-engine-design/SKILL.md",
+    "source": "/Users/haiyan-mini/Agent4Kernel/EngineTailor/.agents/skills/enginetailor-engine-design/SKILL.md",
+    "sha256": "5bcbaf7a91c78323257d2642efe739fa75e41b5242a1dc8fb3879a116f8b8a22"
+  },
+  {
+    "path": ".agents/skills/enginetailor-hillclimb/SKILL.md",
+    "source": "/Users/haiyan-mini/Agent4Kernel/EngineTailor/.agents/skills/enginetailor-hillclimb/SKILL.md",
+    "sha256": "c977ab2646f13a9f2776c5ca697260a35e84f103e4efba507921a1dc4763cce2"
+  },
+  {
+    "path": ".agents/skills/enginetailor-profiling/SKILL.md",
+    "source": "/Users/haiyan-mini/Agent4Kernel/EngineTailor/.agents/skills/enginetailor-profiling/SKILL.md",
+    "sha256": "56dcd9cc47bc9ef373811efa5e0cc239c79688f4a572f44e34383ffb0a86e0a9"
+  },
+  {
+    "path": ".agents/skills/metal-kernelwiki/SKILL.md",
+    "source": "/Users/haiyan-mini/.codex/skills/metal-kernelwiki/SKILL.md",
+    "sha256": "600243fb681590b40de8bed8e38f3de25e86057de34c72082d5015df6d6a5022"
+  },
+  {
+    "path": ".agents/skills/metal-profile-report/SKILL.md",
+    "source": "/Users/haiyan-mini/Agent4Kernel/EngineTailor/.agents/skills/metal-profile-report/SKILL.md",
+    "sha256": "28ef1b56101f00bb783329f45a5f17d2b7b078a56e418bcee80cfaa7ff2bb23a"
+  }
+]
