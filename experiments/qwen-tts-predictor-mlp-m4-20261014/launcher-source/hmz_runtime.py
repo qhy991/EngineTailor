@@ -1,0 +1,184 @@
+"""Pinned Humanize SDK runner; optional import keeps the default executor unchanged."""
+from __future__ import annotations
+
+from datetime import timedelta
+import json
+import fcntl
+import os
+from pathlib import Path
+import signal
+import time
+from typing import Any
+
+FLOW = Path(__file__).with_name("hmz_flow")
+
+
+def bounded_agent(spec: str) -> Any:
+    """Build a Codex driver for the pinned SDK without starting a session.
+
+    The SDK settles a writable flow role to ``bypass`` before constructing its
+    agent. Bind the narrower settings at that construction boundary, including
+    for every fresh Ralph session, and decline unexpected approval requests.
+    """
+    from dataclasses import replace
+    from hmz.coganchor import backends
+    from hmz.coganchor.agents import CodexAgent, CodexAgentConfig, Moment, Verdict
+    from hmz.runtime.flowing.harnesses import HarnessDriver
+    from hmz.runtime.flowing.specs import parse_agents
+
+    parsed, = parse_agents([f"agent={spec}"])
+    if parsed.cli != "codex":
+        raise ValueError("the bounded Humanize executor requires a Codex agent")
+
+    class BoundedCodexAgent(CodexAgent):
+        @property
+        def backend(self):
+            return "codex"
+
+        def __init__(self, config, *, name=None):
+            if not isinstance(config, CodexAgentConfig):
+                raise TypeError("bounded Codex requires CodexAgentConfig")
+            config = replace(config, permission="workspace-write", approvals="never",
+                             service_tier="default")
+            super().__init__(config, name=name)
+            self.hooks.on(Moment.PERMISSION_REQUEST, lambda occasion: Verdict(
+                refused=True, because="EngineTailor does not grant approval requests"))
+
+        def stands_in(self):
+            # SDK account/model fallbacks construct a plain agent and lose this
+            # refusal hook. Fail the turn instead of inheriting that behavior.
+            return None
+
+    config = CodexAgentConfig(model=parsed.model, effort=parsed.effort,
+                             provider=parsed.provider, permission="workspace-write",
+                             approvals="never", service_tier="default")
+    return HarnessDriver(parsed, BoundedCodexAgent, config, backends.named("codex"))
+
+
+def write_receipt(path: Path, receipt: dict[str, Any]) -> None:
+    temporary = path.with_suffix(".tmp")
+    temporary.write_text(json.dumps(receipt, indent=2) + "\n")
+    os.replace(temporary, path)
+
+
+def run_goal(*, workspace: Path, task: str, agent: str, deadline: float,
+             receipt_path: Path, resume_epic: str | None = None, flow: str = "goal") -> dict[str, Any]:
+    """Run one goal with an external absolute deadline and an exact resume epic.
+
+    This host holds the package execution lock throughout this call.
+    A receipt records execution only; it never claims a candidate passed a gate.
+    Signal handlers are process-local: call this in a dedicated child process.
+    """
+    receipt_path.parent.mkdir(parents=True, exist_ok=True)
+    owner = (receipt_path.parent / "execution.lock").open("a")
+    fcntl.flock(owner, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    receipt = {
+        "schema": 1, "flow": flow, "pid": os.getpid(), "workspace": str(workspace.resolve()),
+        "deadline": deadline, "resume_epic": resume_epic, "epic": None,
+        "status": "starting", "started_at": time.time(),
+    }
+    write_receipt(receipt_path, receipt)
+    try:
+        from hmz.sdk import Hmz
+        remaining = deadline - time.time()
+        if remaining <= 0:
+            raise ValueError("EngineTailor absolute deadline has expired")
+        if resume_epic is not None and not Path(resume_epic).is_dir():
+            raise ValueError("The exact previous Humanize epic is unavailable")
+        if flow not in {"goal", "ralph_loop"}:
+            raise ValueError("unsupported flow")
+        run = Hmz(workspace).run(
+            FLOW if flow == "goal" else "ralph_loop", task,
+            agents={"worker" if flow == "goal" else "agent": bounded_agent(agent)},
+            budget={"duration": timedelta(seconds=remaining), "graceful": False},
+            resume=resume_epic or False,
+        )
+    except Exception as exc:
+        receipt.update(status="failed", ended_at=time.time(), error=str(exc))
+        write_receipt(receipt_path, receipt)
+        owner.close()
+        raise
+    turn_events = []
+    def observe(agent, session, event):
+        if event.kind in {"text", "thinking", "tool", "tool_use", "result"}:
+            turn_events.append(event.kind)
+    run.watch(observe)
+    stopped = False
+    stop_started = None
+    observed_goal = False
+    from orchestrate.codex_goal_state import goal_was_created
+    goal_database = Path(os.environ.get("CODEX_HOME", Path.home() / ".codex")) / "goals_1.sqlite"
+    created_ms = int(receipt["started_at"] * 1000)
+
+    def stop(signum: int, frame: Any) -> None:
+        nonlocal stopped, stop_started
+        stopped = True
+        stop_started = time.monotonic()
+        run.stop()
+
+    old_handlers = {sig: signal.signal(sig, stop) for sig in (signal.SIGTERM, signal.SIGINT)}
+    write_receipt(receipt_path, receipt)
+    try:
+        run.start()
+        while True:
+            complete = run.wait(0.2)
+            observed_goal = observed_goal or (flow == "goal" and goal_was_created(
+                database=goal_database, objective=task.rstrip('\n'), created_after_ms=created_ms))
+            observed = observed_goal if flow == 'goal' else bool(turn_events)
+            if not observed and time.time() - receipt['started_at'] > 60:
+                run.stop()
+                raise RuntimeError('flow activity was not observed within 60 seconds')
+            receipt['goal_observed'] = observed_goal
+            receipt['turn_observed'] = bool(turn_events)
+            receipt['turn_event_count'] = len(turn_events)
+            receipt.update(epic=str(run.epic) if run.epic else None,
+                           status="stopping" if stopped else "running" if observed else "awaiting_activity")
+            write_receipt(receipt_path, receipt)
+            if complete:
+                break
+            if time.time() >= deadline and not stopped:
+                stopped = True
+                stop_started = time.monotonic()
+                run.stop()
+            if stop_started is not None and time.monotonic() - stop_started > 8:
+                receipt.update(status="failed", error="harness did not stop within 8 seconds", ended_at=time.time())
+                write_receipt(receipt_path, receipt)
+                if os.getpgrp() == os.getpid():
+                    os.killpg(os.getpgrp(), signal.SIGKILL)
+                raise RuntimeError("harness cleanup timed out")
+        if flow == "goal" and not stopped and not observed_goal and run.raised is None:
+            raise RuntimeError("flow ended without an observed tracked Goal")
+        receipt.update(status="stopped" if stopped else "failed" if run.raised else "returned",
+                       ended_at=time.time(), error=str(run.raised) if run.raised else None)
+        write_receipt(receipt_path, receipt)
+        return receipt
+    except Exception as exc:
+        receipt.update(status="failed", ended_at=time.time(), error=str(exc))
+        write_receipt(receipt_path, receipt)
+        raise
+    finally:
+        run.close()
+        for sig, handler in old_handlers.items():
+            signal.signal(sig, handler)
+        owner.close()
+
+
+def main() -> int:
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--workspace', type=Path, required=True)
+    parser.add_argument('--task', type=Path, required=True)
+    parser.add_argument('--agent', required=True)
+    parser.add_argument('--deadline', type=float, required=True)
+    parser.add_argument('--receipt', type=Path, required=True)
+    parser.add_argument('--resume-epic')
+    parser.add_argument('--flow', choices=['goal', 'ralph_loop'], default='goal')
+    args = parser.parse_args()
+    result = run_goal(workspace=args.workspace, task=args.task.read_text(),
+                      agent=args.agent, deadline=args.deadline,
+                      receipt_path=args.receipt, resume_epic=args.resume_epic, flow=args.flow)
+    return 1 if result['status'] == 'failed' else 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

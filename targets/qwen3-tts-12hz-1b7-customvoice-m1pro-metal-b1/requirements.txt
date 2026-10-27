@@ -1,0 +1,6 @@
+# MLX package versions observed in the executed research environment.
+mlx==0.32.3
+mlx-metal==0.32.3
+numpy==2.5.3
+transformers==5.19.0
+mlx-audio @ git+https://github.com/Blaizzy/mlx-audio.git@70f4add32911bab6f869b824864ad9f1e24dcb97

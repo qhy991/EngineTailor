@@ -1,0 +1,59 @@
+{
+  "schema": "predictor-mlp-operator-v1",
+  "model_revision": "0c0e3051f131929182e2c023b9537f8b1c68adfe",
+  "hardware": "Apple M4",
+  "mlx": "0.32.3",
+  "precision": "bfloat16",
+  "scope": "layer0 operator, steady-state only",
+  "candidate": "solution/kernel.py",
+  "abi": {
+    "entry": "run(x,w_gate,w_up,w_down)",
+    "x": [
+      [
+        1,
+        1,
+        1024
+      ],
+      [
+        1,
+        2,
+        1024
+      ]
+    ],
+    "gate_up": [
+      3072,
+      1024
+    ],
+    "down": [
+      1024,
+      3072
+    ],
+    "layout": "row-major contiguous",
+    "mutation": "none"
+  },
+  "gate": {
+    "exact_bf16": true,
+    "cases": 12,
+    "dynamic_inplace_inputs": true,
+    "output_lifetime": true
+  },
+  "metric": {
+    "direction": "minimize",
+    "name": "synchronized microseconds/call",
+    "abba_blocks": 7,
+    "calls_per_leg": 40,
+    "warmup": 10,
+    "stability": "all paired gains positive for both M values on 2 identical-source submissions"
+  },
+  "budget": {
+    "hours": 4,
+    "source_cutoff_hours": 3,
+    "requests": 12,
+    "confirmation_reserved": 2,
+    "request_seconds": 900
+  },
+  "kda_reference": "e99a6ce1f0ea69101bb03904b00d39ade988e708",
+  "runner": "hmz2 ralph_loop",
+  "skill_manifest_sha256": "f0a03b104a7537365897c7dd62e75f7626c56e63073531f0da84cd70911c411b",
+  "client_sha256": "3e9748e89ab63a971572dfcf06295c01b8c568108a84e131e8cafbb4145efc24"
+}

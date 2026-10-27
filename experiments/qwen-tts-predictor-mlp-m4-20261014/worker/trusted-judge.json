@@ -1,0 +1,22 @@
+{
+  "resource_manifest": {
+    "evaluate.py": "e7e59de70ff567dca3d104392094dad0850b6c60f27bc4347cecd435fda8cfa4",
+    "service.py": "f48a33b6495a50678244d95ba30cbd73afb79cceeb28129b3085fe59f2dc1da3",
+    "weights.safetensors": "89c903bcf9f2deb7b1bee1bd067e382d31a7a0d8785e98ede36f5358779dc76e",
+    "weights-provenance.json": "0a90ca29f6d7d5e6bbc5dfe2739a14db755b90afa5182e72af222e85b7e3045f",
+    "baseline.py": "0b8c78ab60dce8a25d0f0e47199498e570aa9c5982213e416768d2dd28c56b03",
+    "clock.json": "7f86e421d7cfa2e46ee644f84893055ef6a5f1bca40a5cfb815ec4b46498c11e"
+  },
+  "endpoint": {
+    "url": "http://127.0.0.1:63031"
+  },
+  "clock": {
+    "schema_version": 1,
+    "campaign": "qwen-tts-predictor-mlp-m4-ralph-v2-20261014",
+    "budget_hours": 4,
+    "start_utc": "2026-10-14T00:37:08+00:00",
+    "source_search_cutoff_utc": "2026-10-14T03:37:08+00:00",
+    "hard_end_utc": "2026-10-14T04:37:08+00:00",
+    "authority": "owner independent operator task"
+  }
+}
