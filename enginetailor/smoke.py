@@ -44,10 +44,12 @@ import enginetailor
 # adapter does not require another smoke exception.
 _OPTIONAL_DEPENDENCY_ROOTS = frozenset(
     {
+        "coremltools",
         "cudnn",
         "diffusers",
         "flashinfer",
         "mlx",
+        "mlx_vlm",
         "numpy",
         "sentencepiece",
         "transformers",

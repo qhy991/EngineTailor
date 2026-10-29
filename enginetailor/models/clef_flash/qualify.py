@@ -16,6 +16,8 @@ losses on the subset as on all 542, and kept every decision outside the subset a
 while the subset's [4%, 8%) band reached 0.60-0.84. If that band reaches FLIP_RATIO_GUARD, the
 perturbation has reached the subset's edge: the subset verdict fails and `--full` must be run.
 `--full` runs all 542 requests.
+`--images` checks the pinned image corpus with its own frozen stock outputs;
+its probes still come from the text corpus. Image at-risk runs enforce the guard.
 
 M4 (chip key "m4"; user 2026-10-18, against the stock originals frozen on the M4): the m4a012 frontier is
 accepted with one more named flip, at most SUITE_CORRECT_LOSS_LIMITS correct decisions fewer in typed-test,
@@ -28,6 +30,7 @@ under orchestrate.lock_run like every model run.
 
     python -m enginetailor.models.clef_flash.qualify            # at-risk subset (default)
     python -m enginetailor.models.clef_flash.qualify --full     # all 542 requests
+    python -m enginetailor.models.clef_flash.qualify --images   # the image corpus (at-risk; with --full all rows)
     python -m enginetailor.models.clef_flash.qualify --rejudge runs/clef-qualify/RUN   # same outputs, this rule
 """
 from __future__ import annotations
@@ -176,19 +179,24 @@ def judge(run_dir, cases, labels, original, commit, suffix="", scope="full", cor
               "overlimit_refused": bool(probes["overlimit_refused"]),
               "repeated_request_memory_plateau": max(memory) - min(memory) <= 2 * 1024**2}
     flip_ratio = band_flip_ratio(report)
-    if scope == "at-risk" and not FLIP_RATIO_GUARD_WAIVER:
+    if scope.endswith("at-risk") and not (scope == "at-risk" and FLIP_RATIO_GUARD_WAIVER):
         checks["at_risk_flip_ratio_below_guard"] = flip_ratio < FLIP_RATIO_GUARD
     quality_path = run_dir / "quality.json"
     if scope == "full":
         quality = read_json(quality_path.read_text()) if quality_path.exists() else quality_reports(cases, original, candidate, run_dir)
         tasks = {suite: {name: values["overall"]["accuracy_or_gold_maximizer_agreement"] for name, values in arms.items()}
                  for suite, arms in quality.items()}
+    elif scope.startswith("images-"):   # the text target's scorer has no image suites; per-suite correct counts are in the report
+        tasks = "image corpus: accuracy against the expected letters is suite_correct (stock and candidate)"
     else:   # the target's task scorer needs every request of a suite; per-suite correct counts above are exact on the subset
         tasks = "not computed on the at-risk subset (the target scorer requires full suites; run --full)"
     receipt = {"schema": "enginetailor.clef_margin_qualification.v2", "candidate_commit": commit, "run": run_dir.name,
                "scope": scope, "rule": report["rule"], "passed": all(checks.values()), "checks": checks, "requests": report["requests"],
                "accepted_flips": report["accepted_flips"], "band_flip_ratio": flip_ratio,
+               "suite_correct": report["suite_correct"],
                "full_542_required": scope == "at-risk" and flip_ratio >= FLIP_RATIO_GUARD,
+               "full_corpus_required": scope.endswith("at-risk") and flip_ratio >= FLIP_RATIO_GUARD
+                                       and not (scope == "at-risk" and FLIP_RATIO_GUARD_WAIVER),
                **({"flip_ratio_guard_waiver": FLIP_RATIO_GUARD_WAIVER if scope == "at-risk" else None,
                    "suite_correct_loss_limits": dict(SUITE_CORRECT_LOSS_LIMITS, authority=SUITE_CORRECT_LOSS_AUTHORITY)}
                   if CHIP == "m4" else {}),
@@ -207,45 +215,55 @@ def judge(run_dir, cases, labels, original, commit, suffix="", scope="full", cor
     return receipt["passed"]
 
 
-def qualify(full=False):
+def qualify(full=False, images=False):
     from .bench import run_child
 
     validate_environment()
-    corpus = load_experiment()
+    text = load_experiment()
+    if images:
+        from .vision_corpus import load_vision_experiment
+        corpus = load_vision_experiment()
+    else:
+        corpus = text
     cases, labels, original = corpus
-    scope = "full" if full else "at-risk"
+    scope = ("images-" if images else "") + ("full" if full else "at-risk")
     if not full:
         cases, labels, original = at_risk(*corpus)
     commit = source_commit(ROOT)
-    run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S") + "-" + uuid.uuid4().hex[:8]
+    run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S") + "-" + uuid.uuid4().hex[:8] + ("-images" if images else "")
     run_dir = EVIDENCE / run_id
     run_dir.mkdir(parents=True, exist_ok=False)
     inputs = run_dir / "inputs.jsonl"
     inputs.write_text("".join(json.dumps({"id": c["id"], "record": c["record"]}, ensure_ascii=False) + "\n" for c in cases))
     probe_inputs = run_dir / "probe-inputs.jsonl"
     probe_inputs.write_text("".join(json.dumps({"id": c["id"], "record": c["record"]}, ensure_ascii=False) + "\n"
-                                    for c in (corpus[0][0], corpus[0][8])))
+                                    for c in (text[0][0], text[0][8])))
     run_child([sys.executable, "-m", "enginetailor.models.clef_flash.qualify", "--collector", str(inputs), "--output", str(run_dir),
                "--probes", str(probe_inputs)],
               cwd=ROOT, log=run_dir / "collector.log", timeout_seconds=COLLECTION_TIMEOUT_S)
     validate_bindings()
     if source_commit(ROOT) != commit:
         raise ValueError("source changed during collection")
-    return judge(run_dir, cases, labels, original, commit, scope=scope, corpus=corpus)
+    return judge(run_dir, cases, labels, original, commit, scope=scope, corpus=text)
 
 
 def rejudge(run_dir):
     """Apply this rule to an earlier run's unchanged outputs (no model run)."""
-    corpus = load_experiment()
-    cases, labels, original = corpus
+    text = load_experiment()
     previous = read_json((run_dir / "qualification.json").read_text())
     scope = previous.get("scope", "full")
-    if scope == "at-risk":
+    if scope.startswith("images-"):
+        from .vision_corpus import load_vision_experiment
+        corpus = load_vision_experiment()
+    else:
+        corpus = text
+    cases, labels, original = corpus
+    if scope.endswith("at-risk"):
         cases, labels, original = at_risk(*corpus)
     for name in [n for n in ("outputs.jsonl", "runtime.json", "probes.json", "quality.json") if n in previous["files"]]:
         if sha256(run_dir / name) != previous["files"][name]:
             raise ValueError("earlier qualification evidence changed: " + name)
-    return judge(run_dir, cases, labels, original, previous["candidate_commit"], suffix="-margin", scope=scope, corpus=corpus)
+    return judge(run_dir, cases, labels, original, previous["candidate_commit"], suffix="-margin", scope=scope, corpus=text)
 
 
 def main():
@@ -255,6 +273,7 @@ def main():
     parser.add_argument("--rejudge", type=Path)
     parser.add_argument("--full", action="store_true", help="all 542 requests instead of the at-risk subset")
     parser.add_argument("--probes", type=Path, help="collector: the probe requests (the full corpus's cases 0 and 8)")
+    parser.add_argument("--images", action="store_true", help="judge the image corpus (vision_corpus.py)")
     args = parser.parse_args()
     if args.collector:
         from .gate import collect
@@ -262,7 +281,7 @@ def main():
         return
     if args.rejudge:
         raise SystemExit(0 if rejudge(args.rejudge.resolve()) else 1)
-    raise SystemExit(0 if qualify(full=args.full) else 1)
+    raise SystemExit(0 if qualify(full=args.full, images=args.images) else 1)
 
 
 if __name__ == "__main__":

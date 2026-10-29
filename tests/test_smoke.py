@@ -50,6 +50,9 @@ def test_smoke_skips_only_declared_missing_dependency_roots() -> None:
     # Pin the absent-root observation; the host may have Triton installed.
     with mock.patch("enginetailor.smoke.importlib.util.find_spec", return_value=None):
         assert _missing_optional_dependency(_triton_language_missing()) == "triton"
+        for name in ("mlx_vlm", "coremltools"):
+            error = ModuleNotFoundError(f"No module named '{name}'", name=name)
+            assert _missing_optional_dependency(error) == name
 
         internal = ModuleNotFoundError("No module named 'enginetailor.misspelled'")
         internal.name = "enginetailor.misspelled"
@@ -64,6 +67,9 @@ def test_smoke_does_not_hide_broken_installed_optional_dependency() -> None:
     assert _missing_optional_dependency(ImportError("missing exported symbol")) is None
     with mock.patch("enginetailor.smoke.importlib.util.find_spec", return_value=object()):
         assert _missing_optional_dependency(_triton_language_missing()) is None
+        for name in ("mlx_vlm", "coremltools"):
+            error = ModuleNotFoundError(f"No module named '{name}'", name=name)
+            assert _missing_optional_dependency(error) is None
 
 
 def test_smoke_does_not_hide_unresolvable_optional_dependency_spec() -> None:

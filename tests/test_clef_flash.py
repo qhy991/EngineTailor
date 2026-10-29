@@ -2,6 +2,7 @@
 from copy import deepcopy
 from contextlib import ExitStack, redirect_stdout
 import io
+import importlib.util
 import hashlib
 import json
 import math
@@ -349,7 +350,128 @@ class ClefChipSelectionTests(unittest.TestCase):
         return modules, created, io.StringIO()
 
 
+
+class ClefImageRequestTests(unittest.TestCase):
+    @staticmethod
+    def stub_processor(grid=(1, 4, 4)):
+        import numpy as np
+        tokenizer = lambda text, add_special_tokens=False: types.SimpleNamespace(input_ids=[ord(ch) % 997 for ch in text])
+        def image_processor(images, **kwargs):
+            return {"pixel_values": np.zeros((len(images) * grid[0] * grid[1] * grid[2], 4), np.float32),
+                    "image_grid_thw": np.array([grid] * len(images))}
+        image_processor.merge_size = 2
+        return types.SimpleNamespace(tokenizer=tokenizer, image_processor=image_processor)
+
+    def record(self, **extra):
+        return {"state": {}, "questions": {"answer": {"type": "choice", "instructions": "Which?", "criteria": {"A": "one", "B": "two"}}}, **extra}
+
+    def test_image_records_validate_and_text_records_are_unchanged(self):
+        from enginetailor.models.clef_flash.contract import validate_record
+        validate_record(self.record())
+        validate_record(self.record(images=["/tmp/receipt.png"]))
+        validate_record(self.record(images=["data:image/png;base64,iVBORw0KGgo="]))
+        for bad in ([], ["relative.png"], ["data:text/plain;base64,aGk="], [1], ["/a.png"] * 5):
+            with self.assertRaises(ValueError):
+                validate_record(self.record(images=bad))
+        with self.assertRaises(ValueError):
+            validate_record(self.record(videos=[[0]]))
+
+    @unittest.skipUnless(importlib.util.find_spec("mlx"), "MLX is unavailable on this host")
+    def test_image_tokens_count_against_the_input_limit(self):
+        from PIL import Image
+        from enginetailor.models.clef_flash import reference
+        processor = self.stub_processor()
+        record = self.record(images=[Image.new("RGB", (64, 64))])
+        enc = reference.encode_record(processor.tokenizer, record, processor=processor, max_length=4096, truncate=False)
+        text = reference.encode_record(processor.tokenizer, self.record(), max_length=4096, truncate=False)
+        self.assertGreater(len(enc.input_ids), len(text.input_ids) + 4)   # a 4x4 grid merges to 4 image tokens
+        big = self.stub_processor(grid=(1, 140, 140))   # 4900 image tokens
+        with self.assertRaises(reference.ContextTooLong):
+            reference.encode_record(big.tokenizer, record, processor=big, max_length=4096, truncate=False)
+
+    @unittest.skipUnless(importlib.util.find_spec("mlx"), "MLX is unavailable on this host")
+    def test_prediction_opens_images_and_keeps_pixels_out_of_the_output(self):
+        import base64, io
+        import mlx.core as mx
+        from PIL import Image
+        from enginetailor.models.clef_flash import prediction, reference
+        buffer = io.BytesIO()
+        Image.new("RGB", (32, 32)).save(buffer, format="PNG")
+        url = "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode()
+        seen = {}
+
+        class Model:
+            def logits(self, record, **kwargs):
+                seen["images"] = record.get("images")
+                media = {"pixel_values": mx.zeros((4, 4)), "image_grid_thw": mx.array([[1, 2, 2]])} if record.get("images") else None
+                question = reference.EncodedQuestion("answer", 1, (1, 2), ((2, 3), (3, 4)), ("A", "B"))
+                return reference.EncodedRecord((1, 2, 3, 4, 5), (question,), media), [mx.array([1.0, 0.0])]
+
+        text = prediction.predict(Model(), self.record())
+        self.assertNotIn("media", text)
+        self.assertIsNone(text["encoded"]["media"])
+        image = prediction.predict(Model(), self.record(images=[url]))
+        self.assertEqual(type(seen["images"][0]).__module__.split(".")[0], "PIL")
+        self.assertIsNone(image["encoded"]["media"])
+        self.assertEqual(image["media"], {"images": 1, "image_grid_thw": [[1, 2, 2]], "image_tokens": 1})
+        json.dumps(image, allow_nan=False)
+
+    def test_vision_corpus_refuses_changed_bytes(self):
+        from enginetailor.models.clef_flash import vision_corpus
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "img").mkdir()
+            (root / "img" / "a.png").write_bytes(b"image")
+            row = {"id": "set:1", "benchmark": "B", "state": {}, "questions": self.record()["questions"], "images": ["img/a.png"],
+                   "expected": {"answer": "A"}, "_evaluation": {"payload_sha256": "p"}}
+            (root / "requests.jsonl").write_text(json.dumps(row) + "\n")
+            pins = {"rows": [{"id": "set:1", "image_sha256": [hashlib.sha256(b"image").hexdigest()], "payload_sha256": "p", "expected": "A"}],
+                    "requests_sha256": hashlib.sha256((root / "requests.jsonl").read_bytes()).hexdigest(), "stock_outputs_sha256": None}
+            with patch.object(vision_corpus, "manifest", return_value=pins):
+                cases, labels = vision_corpus.requests(root)
+                self.assertEqual(cases[0]["record"]["images"], [str((root / "img" / "a.png").resolve())])
+                self.assertEqual(labels["set:1"]["gold"], {"answer": "A"})
+                with self.assertRaises(ValueError):   # not frozen yet
+                    vision_corpus.load_vision_experiment(root)
+                (root / "img" / "a.png").write_bytes(b"changed")
+                with self.assertRaises(ValueError):
+                    vision_corpus.requests(root)
+
+    def test_frozen_original_is_selected_by_chip_not_directory(self):
+        from enginetailor.models.clef_flash import vision_corpus
+        pins = {"stock_outputs_sha256": {"m1pro": "a" * 64, "m4": "b" * 64}}
+        for chip, expected in (("m1pro", "a" * 64), ("m4", "b" * 64)):
+            with patch.object(vision_corpus, "CHIP", chip):
+                self.assertEqual(vision_corpus.stock_output_pin(pins), expected)
+                self.assertIsNone(vision_corpus.stock_output_pin({"stock_outputs_sha256": {}}))
+                self.assertIsNone(vision_corpus.stock_output_pin({"stock_outputs_sha256": "a" * 64}))
+
+    def test_image_guard_is_enforced_even_when_m4_text_guard_is_waived(self):
+        cases, labels, stock = fixture(9)
+        probe_ids = [0, 8, 8, 0] + [8] * 8
+        for frontier, scope, expected in (("a04", "at-risk", False),
+                                         ("m4a012", "at-risk", True),
+                                         ("m4a012", "images-at-risk", False)):
+            judge = load_for_chip(frontier)["qualify"]
+            with self.subTest(frontier=frontier, scope=scope), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                (root / "runtime.json").write_text(json.dumps({"source_commit": "a" * 40}))
+                (root / "outputs.jsonl").write_text("".join(json.dumps(row) + "\n" for row in stock))
+                (root / "probes.json").write_text(json.dumps({"overlimit_refused": True,
+                    "rows": [dict(stock[i], active=100) for i in probe_ids]}))
+                with patch.object(judge, "band_flip_ratio", return_value=1.0), redirect_stdout(io.StringIO()):
+                    self.assertEqual(judge.judge(root, cases, labels, stock, "a" * 40,
+                                                 scope=scope, corpus=(cases, labels, stock)), expected)
+                receipt = json.loads((root / "qualification.json").read_text())
+                self.assertEqual(receipt["full_corpus_required"], not expected)
+
+    def test_image_judge_and_corpus_cannot_be_changed_by_candidates(self):
+        from orchestrate.change_policy import is_whole_file_protected
+        for name in ("qualify.py", "vision_corpus.py", "vision_manifest.json"):
+            self.assertTrue(is_whole_file_protected("enginetailor/models/clef_flash/" + name))
+
 class ClefEngineGDNDispatchTests(unittest.TestCase):
+    @unittest.skipUnless(importlib.util.find_spec("mlx"), "MLX is unavailable on this host")
     def test_eval_prefill_uses_the_fast_mixer_and_other_calls_use_stock(self):
         import mlx.core as mx
         import mlx.nn as nn
@@ -369,12 +491,17 @@ class ClefEngineGDNDispatchTests(unittest.TestCase):
         stock.eval()
         gdn = prefill_or_stock_gdn_type()(Mixer("fast"), stock)   # a new wrapper starts in training mode
         x = mx.zeros((1, 8, 4), dtype=mx.bfloat16)
-        gdn(x)
-        gdn(x, cache=object())
-        gdn(x[:, :1])
-        stock.train()
-        gdn(x)
+        with patch.object(mx, "default_device", return_value=mx.gpu):
+            gdn(x)
+            gdn(x, cache=object())
+            gdn(x[:, :1])
+            stock.train()
+            gdn(x)
         self.assertEqual(calls, ["fast", "stock", "stock", "stock"])
+        stock.eval()
+        with patch.object(mx, "default_device", return_value=mx.cpu):
+            gdn(x)
+        self.assertEqual(calls[-1], "stock")
 
 
 class ClefComparatorTests(unittest.TestCase):
@@ -640,7 +767,15 @@ class ClefGateLifecycleTests(unittest.TestCase):
                             ("BINDINGS", self.bindings)):
             self.patches.enter_context(patch.object(gate, name, value))
         self.patches.enter_context(patch("orchestrate.task_contract.verify_compiled_contract", return_value={
-            "policy": {"change_class": "candidate", "integration_policy": "automated"}}))
+            "policy": {"change_class": "candidate", "integration_policy": "automated"},
+            "request_protocol": {"validation_scope": "final_best", "validation_protocol_version": 2,
+                                 "best_candidate_commit": self.commit}}))
+        self.patches.enter_context(patch.object(gate, "remaining_seconds", side_effect=lambda cap: cap))
+        self.patches.enter_context(patch.dict("os.environ", {"ENGINETAILOR_REQUEST_ROLE": "verifier",
+                                                           "ENGINETAILOR_REQUEST_BUDGET": ""}))
+        engine_source = self.root / "enginetailor/models/clef_flash/engine.py"
+        engine_source.parent.mkdir(parents=True)
+        engine_source.write_text("# isolated candidate fixture\n")
         self.patches.enter_context(patch.object(gate, "source_commit", return_value=self.commit))
         self.patches.enter_context(patch.object(gate, "data_path", side_effect=lambda name: external / name))
         self.patches.enter_context(patch.object(gate, "load_experiment", side_effect=lambda: (
@@ -901,6 +1036,7 @@ class ClefMeasurementCadenceTests(unittest.TestCase):
                 Path(argv[argv.index("--output") + 1]).write_text(json.dumps({"source_commit": commit, "samples": samples}))
 
             with patch.object(protocol_contract, "validate_environment"), \
+                    patch.object(protocol_contract, "remaining_seconds", side_effect=lambda cap: cap), \
                     patch.object(protocol_contract, "source_commit", return_value=commit), \
                     patch.object(protocol_contract, "load_experiment", return_value=(cases, labels, rows)), \
                     patch.object(protocol_contract, "data_path", return_value=selection), \

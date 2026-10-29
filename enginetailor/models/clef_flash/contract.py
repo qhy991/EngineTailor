@@ -11,6 +11,7 @@ MODEL = "mlx-community/clef-flash-4bit"
 REVISION = "b5adbe2c3a95200d4bf04a0727c8ec457157d5e1"
 PRECISION = "mlx_affine_q4_g64"
 MAX_INPUT = 4096
+MAX_IMAGES = 4   # Decision Index Vision rows carry one to four images
 REFERENCE_SHA256 = "852223c944819a32fad5cf798d9d1dff30419820eaf5ad1f10cb9698afec97d5"
 DEFAULT_SNAPSHOT = os.environ.get("ENGINETAILOR_MODEL_DIR")
 
@@ -44,13 +45,34 @@ def read_json(text):
                       parse_constant=lambda value: (_ for _ in ()).throw(ValueError(f"invalid JSON constant: {value}")))
 
 
+def validate_images(images):
+    """`images`: 1..MAX_IMAGES entries, each an absolute local file path, a `data:image/...;base64,` URL,
+    or (in-process callers) a PIL image. Relative paths are refused: they would depend on the working
+    directory. Pixels are not resized here; image tokens count against MAX_INPUT and an over-limit
+    request is refused, never truncated."""
+    if not isinstance(images, list) or not 1 <= len(images) <= MAX_IMAGES:
+        raise ValueError(f"images must be a list of 1 to {MAX_IMAGES} images")
+    for image in images:
+        if type(image).__module__.split(".")[0] == "PIL":
+            continue
+        if not isinstance(image, str) or not image:
+            raise ValueError("an image must be an absolute file path, a data:image URL or a PIL image")
+        if image.startswith("data:"):
+            if not image.startswith("data:image/") or ";base64," not in image:
+                raise ValueError("image data URLs must be data:image/<type>;base64,<data>")
+        elif not os.path.isabs(image):
+            raise ValueError("image file paths must be absolute")
+
+
 def validate_record(record):
-    if not isinstance(record, dict) or set(record) - {"state", "questions", "model"}:
-        raise ValueError("text requests accept only state, questions and optional model")
+    if not isinstance(record, dict) or set(record) - {"state", "questions", "model", "images"}:
+        raise ValueError("requests accept only state, questions, optional model and optional images")
     if "state" not in record or not isinstance(record.get("questions"), dict) or not record["questions"]:
         raise ValueError("state and at least one question are required")
     if "model" in record and not isinstance(record["model"], str):
         raise ValueError("model must be a string")
+    if "images" in record:
+        validate_images(record["images"])
     for qid, question in record["questions"].items():
         if not isinstance(qid, str) or not qid or not isinstance(question, dict):
             raise ValueError("question IDs must be nonempty strings and questions must be objects")

@@ -1,4 +1,4 @@
-"""Run complete, text-only Clef decisions from a local request JSON file."""
+"""Run complete Clef decisions (text, or text with images) from a local request JSON file."""
 from __future__ import annotations
 
 import argparse

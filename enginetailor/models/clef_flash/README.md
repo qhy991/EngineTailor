@@ -3,16 +3,20 @@
 This entry runs the pinned `mlx-community/clef-flash-4bit` revision
 `b5adbe2c3a95200d4bf04a0727c8ec457157d5e1` on two qualified chips: the Apple M1 Pro
 (16 GB, frontier A04) and the Apple M4 (Mac mini, 16 GB, frontier m4a012).
-It supports serial text-only requests with at most 4096 total encoded tokens.
+It accepts serial text requests and requests with one to four images, with at most
+4096 total encoded tokens. Image entries are absolute file paths or
+`data:image/...;base64,` URLs. Image tokens count against the limit; videos are refused.
+The existing chip qualification covers text. Image support and its corpus do not
+extend that qualification without a separate source-bound image receipt.
 The backbone keeps its original affine 4-bit group-64 weights. The joint head
-and vision tower retain their supplied weights. Image and video requests are
-outside this experiment. Inputs over the limit fail without truncation.
+and vision tower retain their supplied weights. Inputs over the limit fail
+without truncation.
 
 Use MLX 0.32.3, MLX-LM 0.32.0 and MLX-VLM 0.7.4 in the campaign's isolated
 environment, plus `coremltools==9.0` for the Neural Engine share (see below). Keep one external
 checkpoint copy; the loader verifies its files and never downloads missing weights.
 
-Supply a JSON file containing `state` and `questions`, or an `{id, record}`
+Supply a JSON file containing `state`, `questions` and optional `images`, or an `{id, record}`
 evaluation row. The command returns complete raw logits, probabilities,
 encoded input IDs and the upstream SystemOne serialization.
 
@@ -91,7 +95,15 @@ python -m orchestrate.lock_run --lock /tmp/enginetailor-metal.lock -- \
 On the M4 (`qualify.RULES["m4"]`, user decisions 2026-10-18) the rule also accepts
 `incidents-04-en` / `severity`, allows typed-test to lose up to 5 correct decisions
 (`SUITE_CORRECT_LOSS_LIMITS`), and reports the flip-ratio guard without enforcing it
-(`FLIP_RATIO_GUARD_WAIVER`). None of these apply on the M1 Pro (`qualify.RULES["m1pro"]`).
+(`FLIP_RATIO_GUARD_WAIVER`) for the text at-risk scope only. Image at-risk runs
+enforce the guard on both chips. None of these text waivers apply on the M1 Pro
+(`qualify.RULES["m1pro"]`).
+
+`qualify --images --full` checks the pinned 48-row Decision Index Vision 0.3
+subset. Its original images, requests and outputs remain outside Git.
+`vision_corpus check` checks those bytes without loading a model. Each chip uses
+its own frozen stock-output pin; an override of `ENGINETAILOR_CLEF_VISION_ROOT`
+does not change the selected chip or permit another chip's originals.
 
 `reference.py` is a byte-identical copy of the upstream loader under the
 accompanying Apache license. `loader.py` selects its original VLM path.
