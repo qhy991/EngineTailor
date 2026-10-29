@@ -112,6 +112,13 @@ GATES = {
         max_shape_positionals=0,
         smoke_module="enginetailor.models.d3lite.smoke",
     ),
+    "enginetailor.models.jev.gate_final": GateCapability(
+        precisions=frozenset({"bf16"}),
+        allowed_flags=frozenset(),
+        control=ControlInvocation(argv_suffix=("--control",)),
+        max_shape_positionals=0,
+        smoke_module="enginetailor.models.jev.smoke",
+    ),
     "enginetailor.models.qwen_image21.gate": GateCapability(
         precisions=frozenset({"mlx_affine_q4_mixed_bf16"}),
         allowed_flags=frozenset({"--mode"}),

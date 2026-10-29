@@ -1,6 +1,8 @@
 """CPU checks for Jev input provenance and the offline numerical diagnostic."""
 from copy import deepcopy
+import contextlib
 import hashlib
+import io
 import json
 import math
 from pathlib import Path
@@ -12,7 +14,7 @@ import types
 import unittest
 from unittest.mock import Mock, patch
 
-from enginetailor.models.jev import contract, gate
+from enginetailor.models.jev import bench, contract, gate, gate_final
 
 
 def receipt(arm, probability=.8):
@@ -89,10 +91,27 @@ class JevGateTests(unittest.TestCase):
         self.assertTrue(gate.compare(self.oracle, self.stock, self.candidate)["passed"])
 
     def test_realistic_doubled_stock_error_fails(self):
-        self.candidate = receipt("candidate", .78)
-        result = gate.compare(self.oracle, self.stock, self.candidate)
+        # Exactly 2x stock's error sits on the worst-error bound; the KL budget still rejects it.
+        result = gate.compare(self.oracle, self.stock, receipt("candidate", .78))
         self.assertFalse(result["passed"])
-        self.assertTrue(any("probability error" in failure for failure in result["failures"]))
+        self.assertTrue(any("mean KL" in failure for failure in result["failures"]))
+
+    def test_error_past_both_bounds_fails(self):
+        result = gate.compare(self.oracle, self.stock, receipt("candidate", .775))
+        self.assertFalse(result["passed"])
+        self.assertTrue(any("worst probability error" in failure for failure in result["failures"]))
+        self.assertTrue(any("mean KL" in failure for failure in result["failures"]))
+
+    def test_small_numerics_change_within_the_aggregate_budget_passes(self):
+        # 0.79 -> 0.795 keeps the decision, stays within 2x worst error and 1.5x mean KL of stock.
+        result = gate.compare(self.oracle, self.stock, receipt("candidate", .795))
+        self.assertTrue(result["passed"], result["failures"])
+
+    def test_error_growth_past_the_kl_budget_fails(self):
+        # 0.79 -> 0.7865 is under 2x worst error but over 1.5x stock mean KL.
+        result = gate.compare(self.oracle, self.stock, receipt("candidate", .7865))
+        self.assertFalse(result["passed"])
+        self.assertEqual([f for f in result["failures"] if "mean KL" in f], ["mean KL exceeds 1.5 x stock"])
 
     def test_swapped_class_order_fails(self):
         result = gate.compare(self.oracle, self.stock, receipt("candidate", .21))
@@ -143,6 +162,103 @@ class JevPreflightTests(unittest.TestCase):
                 engine.predict(request)
         self.assertEqual(prepare.call_count, 1)
         engine.model.assert_not_called()
+
+
+class JevAdmissionApparatusTests(unittest.TestCase):
+    def test_benchmark_sets_process_cache_limit_before_loading_model(self):
+        mx = types.SimpleNamespace(set_cache_limit=Mock())
+        def load(model):
+            mx.set_cache_limit.assert_called_once_with(1 << 30)
+        with patch.dict(sys.modules, {"mlx": types.SimpleNamespace(core=mx), "mlx.core": mx}), \
+             patch.object(contract, "workload", return_value=([], {})), \
+             patch("enginetailor.models.jev.engine.Engine", side_effect=load) as engine, \
+             contextlib.redirect_stdout(io.StringIO()):
+            bench.visit("snapshot", "workload.json", 1)
+        engine.assert_called_once_with("snapshot")
+
+    def test_failed_visit_retains_complete_process_output(self):
+        def fail(argv, **kwargs):
+            kwargs["stdout"].write("partial measured output\n")
+            kwargs["stderr"].write("full failure evidence\n" * 100)
+            raise subprocess.TimeoutExpired(argv, 1)
+        with tempfile.TemporaryDirectory() as tmp:
+            evidence = Path(tmp) / "failed"
+            with patch.object(bench.subprocess, "run", side_effect=fail), self.assertRaises(subprocess.TimeoutExpired):
+                bench.run_visit(Path(tmp), "snapshot", "workload.json", 3, evidence)
+            self.assertEqual(evidence.with_suffix(".stdout.log").read_text(), "partial measured output\n")
+            self.assertEqual(evidence.with_suffix(".stderr.log").read_text(), "full failure evidence\n" * 100)
+
+    def test_benchmark_requires_usable_twin_and_preserves_raw_blocks(self):
+        for twin, expected in ((1.1, False), (1.0, True)):
+            with self.subTest(twin=twin), tempfile.TemporaryDirectory() as tmp:
+                output = Path(tmp) / "bench"
+                host = {"swapouts": 0, "swap_used": 0, "thermal": 0, "load": [0, 0, 0]}
+                values = iter([1.0, .8, twin, twin, .8, 1.0] * 12)
+                def visit(*args):
+                    return {"times": {"row": next(values)}, "outputs": {"row": ["stable"]}}
+                argv = ["bench", "--model", "snapshot", "--workload", "workload.json",
+                        "--out", str(output), "--twin", "--blocks", "12", "--max-blocks", "12"]
+                with patch.object(sys, "argv", argv), \
+                     patch.object(bench, "git", side_effect=lambda *a, **k: "" if a[0] == "status" else "a" * 40), \
+                     patch.object(bench, "baseline_tree", return_value=contextlib.nullcontext(Path(tmp))), \
+                     patch.object(bench, "host_snapshot", return_value=host), \
+                     patch.object(bench, "run_visit", side_effect=visit), \
+                     patch.object(bench.random.SystemRandom, "shuffle"), contextlib.redirect_stdout(io.StringIO()) as text:
+                    result = bench.main()
+                report = json.loads((output / "bench.json").read_text())
+                self.assertTrue(report["verdicts"]["candidate"]["admitted"])
+                self.assertEqual(report["verdicts"]["twin"]["usable"], expected)
+                self.assertEqual(report["admitted"], expected)
+                self.assertEqual(result, 0 if expected else 1)
+                self.assertIn("BENCH ADMIT" if expected else "BENCH REJECT", text.getvalue())
+                self.assertEqual(len((output / "blocks.jsonl").read_text().splitlines()), 12)
+
+    def test_control_success_requires_numerical_rejection_and_repeatability(self):
+        for p, second, expected in ((.5, .50001, False), (.79, .79, True), (.79, .78, False)):
+            with self.subTest(first=p, second=second), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                (root / "oracle-gate.json").write_text(json.dumps(receipt("oracle", .5 if p == .5 else .8)))
+                (root / "stock-gate-1.json").write_text(json.dumps(receipt("stock", p)))
+                argv = ["gate", "--model", "snapshot", "--workload", "workload.json",
+                        "--anchors", str(root), "--out", str(root / "out"), "--control"]
+                with patch.object(sys, "argv", argv), \
+                     patch.object(gate_final, "collect", side_effect=[receipt("candidate", p), receipt("candidate", second)]), \
+                     contextlib.redirect_stdout(io.StringIO()) as text:
+                    result = gate_final.main()
+                self.assertEqual(result, 0 if expected else 1)
+                self.assertIn("CONTROL PASS" if expected else "CONTROL FAIL", text.getvalue())
+                judged = json.loads((root / "out/gate.json").read_text())
+                if p == .5:
+                    self.assertTrue(judged["numerical_passed"])
+                    self.assertFalse(judged["repeatable"])
+
+    def test_control_reverses_classes_and_is_rejected(self):
+        oracle, stock, candidate = receipt("oracle"), receipt("stock", .79), receipt("candidate", .79)
+        control = gate_final.reversed_classes(candidate)
+        self.assertEqual(control["cases"][0]["probabilities"], candidate["cases"][0]["probabilities"][::-1])
+        self.assertFalse(gate.compare(oracle, stock, control)["passed"])
+
+    def test_repeatability_requires_identical_logits_and_probabilities(self):
+        first = receipt("candidate", .79)
+        self.assertTrue(gate_final.repeatable(first, deepcopy(first)))
+        self.assertFalse(gate_final.repeatable(first, receipt("candidate", .78)))
+
+    def test_pair_maps_palindromic_visits_to_abba(self):
+        block = {"order": ["candidate", "baseline", "twin", "twin", "baseline", "candidate"],
+                 "calls": [{"x": 1}, {"x": 2}, {"x": 3}, {"x": 4}, {"x": 5}, {"x": 6}]}
+        self.assertEqual(bench.pair(block, "baseline", "candidate"),
+                         {"order": "BAAB", "calls": [{"x": 1}, {"x": 2}, {"x": 5}, {"x": 6}]})
+        self.assertEqual(bench.pair(block, "baseline", "twin")["order"], "ABBA")
+
+    def test_gate_is_registered_with_its_control_and_smoke(self):
+        from orchestrate.change_policy import is_whole_file_protected
+        from orchestrate.gate_registry import GATES
+        capability = GATES["enginetailor.models.jev.gate_final"]
+        self.assertEqual(capability.control.argv_suffix, ("--control",))
+        self.assertEqual(capability.smoke_module, "enginetailor.models.jev.smoke")
+        for path in ("gate.py", "gate_final.py", "bench.py", "run.py", "smoke.py"):
+            self.assertTrue(is_whole_file_protected(f"enginetailor/models/jev/{path}"), path)
+        self.assertFalse(is_whole_file_protected("enginetailor/models/jev/engine.py"))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,88 @@
+{
+  "decisions": [
+    {
+      "candidate_id": "mlx",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "940fb0aef57521cc9cca42c26d51fd1a46dc3607cf14a05639742374f5033f4a"
+        }
+      ],
+      "reason": "Installed implementation is the qualified original path; bounded BF16 graph/kernel trials only.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "mlx-vlm",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "940fb0aef57521cc9cca42c26d51fd1a46dc3607cf14a05639742374f5033f4a"
+        }
+      ],
+      "reason": "Installed implementation is the qualified original path; bounded BF16 graph/kernel trials only.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "enginetailor-qwen35-kernels",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "940fb0aef57521cc9cca42c26d51fd1a46dc3607cf14a05639742374f5033f4a"
+        }
+      ],
+      "reason": "Same Qwen3.5 GDN, conv, RoPE and attention operators measured on this chip; re-gate at Jev's hidden 2048, causal, BF16 shapes.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "coreml-ane",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "940fb0aef57521cc9cca42c26d51fd1a46dc3607cf14a05639742374f5033f4a"
+        }
+      ],
+      "reason": "Variable image sizes, ANE resident limit and FP16 calibration come first.",
+      "status": "deferred"
+    }
+  ],
+  "kind": "enginetailor.optimization-intake",
+  "reviewed_at": "2026-10-29T02:00:00Z",
+  "schema_version": 1,
+  "snapshots": [
+    {
+      "path": "broad.json",
+      "sha256": "2596641008940a98f66efeb612786bf5c349377d113b22aef46dbb09f957f0ee",
+      "stage": "broad"
+    }
+  ],
+  "target": {
+    "accelerator": "Apple M1 Pro",
+    "accelerator_count": 1,
+    "architecture_features": [
+      "multimodal",
+      "vision-tower",
+      "gated-deltanet",
+      "hybrid-attention",
+      "gqa",
+      "mrope",
+      "sequence-classification"
+    ],
+    "hardware_features": [
+      "unified-memory=16GiB",
+      "applegpu_g13s"
+    ],
+    "model": "openbmb/MiniCPM-OCR-Jev",
+    "model_revision": "56960237f0569eed11983fccfdc411c97d5db906",
+    "precision": "bf16",
+    "runtime": "mlx",
+    "runtime_revision": "36969c094354086e15d2a327a9c50feb20b9cf11",
+    "software_stack": [
+      "mlx=0.32.4",
+      "mlx-vlm=0.7.11",
+      "torch=2.15.0",
+      "transformers=5.22.0.dev0+1b754e9a",
+      "macOS=27.0"
+    ],
+    "workload": "jevocrbench-a26c4b32-b1-cap3072-gate72-timing8"
+  }
+}

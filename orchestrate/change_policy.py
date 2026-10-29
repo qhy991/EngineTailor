@@ -25,6 +25,12 @@ WHOLE_FILE_PATTERNS = (
     'enginetailor/models/jev/contract.py',
     'enginetailor/models/jev/reference.py',
     'tests/test_jev.py',
+    # Jev measurement: the registered gate, its control, the paired bench and the collector feed admission.
+    'enginetailor/models/jev/gate.py',
+    'enginetailor/models/jev/gate_final.py',
+    'enginetailor/models/jev/bench.py',
+    'enginetailor/models/jev/run.py',
+    'enginetailor/models/jev/smoke.py',
     # Clef-Flash: the oracle, comparator, protocol, chip-to-rule selection and request suite.
     'enginetailor/models/clef_flash/__init__.py',
     'enginetailor/models/clef_flash/chip.py',

@@ -1,0 +1,145 @@
+{
+  "candidates": [
+    {
+      "evidence_urls": [
+        "https://github.com/ml-explore/mlx",
+        "https://ml-explore.github.io/mlx/build/html/usage/compile.html"
+      ],
+      "fit_status": "plausible",
+      "id": "mlx",
+      "license_spdx": "MIT",
+      "mechanisms": [
+        "Metal graph evaluation",
+        "compiled functions and pointwise fusion",
+        "fast SDPA and RMSNorm",
+        "custom Metal kernels"
+      ],
+      "name": "MLX Metal kernels and compilation",
+      "repository": "https://github.com/ml-explore/mlx",
+      "revision": "36969c094354086e15d2a327a9c50feb20b9cf11",
+      "risks": [
+        "Compilation and kernel changes can change rounding; the FP32-anchored gate decides."
+      ],
+      "role": "compiler",
+      "support_claims": [
+        "Installed 0.32.4 runs the Jev BF16 checkpoint through mlx-vlm on the M1 Pro."
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/Blaizzy/mlx-vlm",
+        "https://github.com/Blaizzy/mlx-vlm/tree/v0.7.11/mlx_vlm/models/minicpm_ocr_jev"
+      ],
+      "fit_status": "compatible",
+      "id": "mlx-vlm",
+      "license_spdx": "MIT",
+      "mechanisms": [
+        "Qwen3.5 vision tower",
+        "Qwen3.5 hybrid text backbone (GDN + full attention)",
+        "Jev two-class head and scoring prompt"
+      ],
+      "name": "MLX-VLM Jev and Qwen3.5 implementation",
+      "repository": "https://github.com/Blaizzy/mlx-vlm",
+      "revision": "527c513a0768245644a70266a22126d880767b18",
+      "risks": [
+        "Upstream package is the original path; candidate changes must keep its prompt, positions and head."
+      ],
+      "role": "model_implementation",
+      "support_claims": [
+        "Adapter logits equal upstream scoring.score on all 72 gate rows (runs/jev-main-bringup-20261029)."
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/qhy991/EngineTailor/tree/main/enginetailor/models/d3lite",
+        "https://github.com/qhy991/EngineTailor/tree/main/enginetailor/models/clef_flash"
+      ],
+      "fit_status": "plausible",
+      "id": "enginetailor-qwen35-kernels",
+      "license_spdx": "Apache-2.0",
+      "mechanisms": [
+        "ApxInf GDN eight-lane recurrence",
+        "causal depthwise conv",
+        "half-split RoPE",
+        "F16 projection copies",
+        "whole-forward compile",
+        "C14 Metal GDN mixer",
+        "full-attention q/k/v/o projection kernels",
+        "image path with mRoPE"
+      ],
+      "name": "EngineTailor d3-lite and Clef Qwen3.5 Metal kernels",
+      "repository": "https://github.com/qhy991/EngineTailor",
+      "revision": "872f6315e433d550cf4b0a5203be75036939ab85",
+      "risks": [
+        "d3-lite kernels were sized for hidden 1024 and noncausal attention; Clef kernels read Q4 weights. Jev is hidden 2048, causal and BF16."
+      ],
+      "role": "kernel_library",
+      "support_claims": [
+        "d3-lite on the M1 Pro: +25.8% HL, p 2.4e-4, gate passed within budget (EXPERIENCE 2026-10-23).",
+        "Clef C14/A04 language part 1.8-2.0x vs stock on image requests (clef-image-test RESULT, contended)."
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://developer.apple.com/documentation/coreml"
+      ],
+      "fit_status": "plausible",
+      "id": "coreml-ane",
+      "license_spdx": "LicenseRef-Apple",
+      "mechanisms": [
+        "fixed-shape vision tower on the Neural Engine"
+      ],
+      "name": "Core ML / Apple Neural Engine",
+      "repository": "https://github.com/apple/coremltools",
+      "revision": "428d4b2658dfc44194f27f4f36870751be402ff7",
+      "risks": [
+        "Variable image sizes per request; FP16 numerics; M1 Pro resident ANE limit near 2.4 GB."
+      ],
+      "role": "runtime",
+      "support_claims": [
+        "Clef image test recommended the vision tower as an ANE candidate; not measured for Jev."
+      ]
+    }
+  ],
+  "coverage": "partial",
+  "expires_at": "2026-11-12T00:00:00Z",
+  "generated_at": "2026-10-29T02:00:00Z",
+  "kind": "enginetailor.ecosystem-snapshot",
+  "queries": [
+    "Official MiniCPM-OCR-Jev model card and deployment guides: scoring prompt, two-class head, render contract",
+    "Installed mlx-vlm 0.7.11 minicpm_ocr_jev and qwen3_5 source: vision tower, GDN, positions, scoring",
+    "EngineTailor d3-lite and Clef Qwen3.5 Metal kernels already measured on the M1 Pro",
+    "Core ML / ANE for a fixed-shape vision encoder on the M1 Pro"
+  ],
+  "schema_version": 2,
+  "target": {
+    "accelerator": "Apple M1 Pro",
+    "accelerator_count": 1,
+    "architecture_features": [
+      "multimodal",
+      "vision-tower",
+      "gated-deltanet",
+      "hybrid-attention",
+      "gqa",
+      "mrope",
+      "sequence-classification"
+    ],
+    "hardware_features": [
+      "unified-memory=16GiB",
+      "applegpu_g13s"
+    ],
+    "model": "openbmb/MiniCPM-OCR-Jev",
+    "model_revision": "56960237f0569eed11983fccfdc411c97d5db906",
+    "precision": "bf16",
+    "runtime": "mlx",
+    "runtime_revision": "36969c094354086e15d2a327a9c50feb20b9cf11",
+    "software_stack": [
+      "mlx=0.32.4",
+      "mlx-vlm=0.7.11",
+      "torch=2.15.0",
+      "transformers=5.22.0.dev0+1b754e9a",
+      "macOS=27.0"
+    ],
+    "workload": "jevocrbench-a26c4b32-b1-cap3072-gate72-timing8"
+  }
+}

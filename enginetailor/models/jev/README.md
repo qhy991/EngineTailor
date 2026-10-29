@@ -73,12 +73,27 @@ python -m enginetailor.models.jev.run bench --split timing \
   --repeats 5 --output /absolute/bench.json
 ```
 
-The numerical check compares candidate probabilities with FP32 using each
-case's stock error and the stock aggregate KL, both with a fixed 1.05 multiplier.
-It preserves decisions where stock agrees with FP32 and rejects mixed inputs,
-token IDs, checkpoint bytes and workloads. It is an offline diagnostic, not a
-registered optimization admission gate. Calibrate it on actual originals,
-baseline error and negative controls before using it for a future task.
+`gate.py` compares candidate probabilities with the frozen FP32 oracle, anchored to the stock
+BF16 receipt: mean KL at most 1.5 x stock, worst per-case probability error at most 2 x stock, and
+no change to a decision where stock agrees with FP32. It rejects mixed inputs, token IDs,
+checkpoint bytes and workloads. The rule and its known-answer controls are recorded in
+`targets/minicpm-ocr-jev-m1pro-bf16-v1/CALIBRATION.md`. `gate_final.py` is the registered
+acceptance gate: it collects the candidate twice from the checkout under test, requires two
+byte-identical runs, and with `--control` swaps every case's class order and must reject it.
+
+```bash
+python -m enginetailor.models.jev.gate_final --model /absolute/local/snapshot \
+  --workload /absolute/corpus/workload.json --anchors /absolute/anchors [--control]
+```
+
+`bench.py` times the candidate against a detached baseline worktree, one fresh process per
+visit, in ABBA/BAAB blocks judged by `rank_stats.timing_verdict`. Admission also requires
+`--twin` with a usable A/A result, stable outputs and the full valid-block count.
+The 1 GiB MLX cache limit applies only inside each benchmark visit process; the
+default Engine runtime is unchanged.
+BENCH REJECT returns a nonzero status. Completed raw blocks are retained incrementally
+in `blocks.jsonl`; use a distinct output directory for every run. Campaign preparation
+remains in the target TASK-DRAFT and does not authorize dispatch.
 
 The full-request benchmark includes image opening, input hashing, preprocessing,
 the token-limit check, forward, probability materialization and device
@@ -90,7 +105,7 @@ comparison with that original callable. Each row reports every warmed sample;
 the command does not claim a speedup or perform source admission.
 
 CPU contract tests do not qualify this model, another chip or an optimization.
-No full-target, performance or exported-target qualification is claimed here.
+No performance or exported-target qualification is claimed here.
 
 The prompt and aspect-ratio preparation adapt MLX-VLM 0.7.11, copyright
 2025 Prince Canuma, under the accompanying `LICENSE.mlx-vlm` MIT notice.

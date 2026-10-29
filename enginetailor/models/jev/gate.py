@@ -1,4 +1,11 @@
-"""Offline numerical diagnostic anchored to stock error against FP32; not a registered task gate."""
+"""Jev numerical rule anchored to stock error against the frozen FP32 oracle (used by `gate_final`).
+
+Calibrated 2026-10-29 on the 72 M1 Pro gate rows (`targets/minicpm-ocr-jev-m1pro-bf16-v1/CALIBRATION.md`):
+a per-case 1.05 x stock bound rejected an independent BF16 implementation with zero decision changes, so
+the budget is aggregate. A candidate passes when its mean KL(FP32 || p) is at most KL_RATIO x stock's, its
+worst per-case probability error is at most WORST_RATIO x stock's, and no decision where stock agrees with
+FP32 changes.
+"""
 import argparse
 import json
 import math
@@ -7,7 +14,8 @@ import re
 
 from .contract import DATASET, DATASET_REVISION, MAX_TOKENS, MODEL, MODEL_FILES, REVISION, validate_result
 
-ERROR_RATIO = 1.05
+KL_RATIO = 1.5
+WORST_RATIO = 2.0
 
 
 def kl(left, right):
@@ -58,21 +66,24 @@ def compare(oracle, stock, candidate):
         baseline_error = max(abs(a - b) for a, b in zip(p, s))
         candidate_error = max(abs(a - b) for a, b in zip(p, c))
         errors.append({"id": original["id"], "stock": baseline_error, "candidate": candidate_error})
-        if candidate_error > ERROR_RATIO * baseline_error:
-            failures.append(f"{original['id']}: probability error exceeds {ERROR_RATIO} x stock")
         decision = lambda values: int(values[1] > values[0])
         if decision(s) == decision(p) and decision(c) != decision(p):
             failures.append(f"{original['id']}: stock-supported FP32 decision changed")
         stock_kls.append(kl(p, s))
         candidate_kls.append(kl(p, c))
+    worst_stock = max(e["stock"] for e in errors)
+    worst_candidate = max(e["candidate"] for e in errors)
+    if worst_candidate > WORST_RATIO * worst_stock:
+        failures.append(f"worst probability error {worst_candidate:.3g} exceeds {WORST_RATIO} x stock {worst_stock:.3g}")
     mean_stock = sum(stock_kls) / len(ids)
     mean_candidate = sum(candidate_kls) / len(ids)
     if not math.isfinite(mean_stock):
         failures.append("stock KL budget is not finite; numerical calibration is unresolved")
-    elif not math.isfinite(mean_candidate) or mean_candidate > ERROR_RATIO * mean_stock:
-        failures.append(f"mean KL exceeds {ERROR_RATIO} x stock")
-    return {"schema": "enginetailor.jev.numerical_check.v1", "passed": not failures,
-            "diagnostic_only": True, "error_ratio": ERROR_RATIO, "cases": len(ids), "errors": errors,
+    elif not math.isfinite(mean_candidate) or mean_candidate > KL_RATIO * mean_stock:
+        failures.append(f"mean KL exceeds {KL_RATIO} x stock")
+    return {"schema": "enginetailor.jev.numerical_check.v2", "passed": not failures,
+            "kl_ratio": KL_RATIO, "worst_ratio": WORST_RATIO, "cases": len(ids), "errors": errors,
+            "worst_stock_error": worst_stock, "worst_candidate_error": worst_candidate,
             "mean_stock_kl": mean_stock if math.isfinite(mean_stock) else None,
             "mean_candidate_kl": mean_candidate if math.isfinite(mean_candidate) else None,
             "failures": failures}
@@ -87,7 +98,7 @@ def main():
     with args.output.open("x") as stream:
         json.dump(result, stream, indent=2, allow_nan=False)
         stream.write("\n")
-    print("JEV NUMERICAL CHECK", "PASS" if result["passed"] else "FAIL", "(diagnostic only)")
+    print("JEV NUMERICAL CHECK", "PASS" if result["passed"] else "FAIL")
     raise SystemExit(0 if result["passed"] else 1)
 
 

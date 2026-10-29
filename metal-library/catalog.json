@@ -4725,6 +4725,10 @@
     {
       "path": "enginetailor/models/mlx/m4/support.py",
       "reason": "Prompt and measurement helpers; the M4 engine does not consume this module."
+    },
+    {
+      "path": "enginetailor/models/jev/bench.py",
+      "reason": "Paired timing and process-local cache setup; measurement infrastructure, not operator source."
     }
   ],
   "source_omissions": [
