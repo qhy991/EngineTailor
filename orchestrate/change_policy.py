@@ -21,6 +21,10 @@ import fnmatch
 # Exact paths + globs, matched against repository-relative POSIX paths.
 # The union of the Mac and GPU/serve protected-path sets.
 WHOLE_FILE_PATTERNS = (
+    'enginetailor/models/jev/__init__.py',
+    'enginetailor/models/jev/contract.py',
+    'enginetailor/models/jev/reference.py',
+    'tests/test_jev.py',
     # Clef-Flash: the oracle, comparator, protocol, chip-to-rule selection and request suite.
     'enginetailor/models/clef_flash/__init__.py',
     'enginetailor/models/clef_flash/chip.py',

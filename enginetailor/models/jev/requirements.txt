@@ -1,0 +1,6 @@
+mlx==0.32.4
+mlx-vlm==0.7.11
+torch==2.15.0
+torchvision==0.29.2
+pillow==13.0.0
+transformers @ https://codeload.github.com/huggingface/transformers/zip/1b754e9a4636191852a1618fc588ad5c863ab4d5#sha256=6d4a7c7cad7fd15c62e45396bc0ef499c353cf0da8ee6080bc7582e11a701466
