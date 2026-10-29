@@ -1,0 +1,40 @@
+
+const uint lane = thread_index_in_simdgroup;
+const uint sg = simdgroup_index_in_threadgroup;
+const uint tid = sg * 32 + lane;
+threadgroup bfloat16_t shared_input[6144];
+for (uint index = tid; index < 6144; index += 128) {
+    shared_input[index] = input_swiglu(g[index], u[index]);
+}
+threadgroup_barrier(mem_flags::mem_threadgroup);
+
+const uint row = threadgroup_position_in_grid.x * 16 + sg * 4;
+float acc[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+for (int block = 0; block < 48; ++block) {
+    const int k = block * 128 + int(lane) * 4;
+    float v[4];
+    #pragma unroll
+    for (int j = 0; j < 4; ++j) {
+        v[j] = float(shared_input[k + j]);
+    }
+    #pragma unroll
+    for (int r = 0; r < 4; ++r) {
+        #pragma unroll
+        for (int j = 0; j < 4; ++j) {
+            acc[r] += w[(row + r) * 6144 + k + j] * v[j];
+        }
+    }
+}
+#pragma unroll
+for (int r = 0; r < 4; ++r) {
+    #pragma unroll
+    for (ushort shift = 16; shift >= 1; shift >>= 1) {
+        acc[r] += simd_shuffle_down(acc[r], shift);
+    }
+}
+if (lane == 0) {
+    #pragma unroll
+    for (int r = 0; r < 4; ++r) {
+        out[row + r] = bfloat16_t(acc[r]);
+    }
+}

@@ -39,7 +39,7 @@ The names describe different objects:
 | Ref | Durable purpose | May contain |
 |---|---|---|
 | `main` | Canonical source, trusted infrastructure, run provenance, and curated reusable knowledge | General infrastructure and the final qualified implementation of each target |
-| `base` | Generated minimal starting substrate | Exactly the reviewed `base-manifest.paths` inventory after applying `base-manifest.exclude` |
+| `base`, `base-metal` | Generated starting profiles | Shared reviewed inventory; Metal adds its direct inventory and catalogue-bound source views through the same generator |
 | `campaign/<name>` | Mutable integration lane for one fixed target tuple | Candidate source accepted by independent verification during that campaign |
 | `task/<slug>` | Disposable branch for one bounded experiment | That experiment's source and runtime handoff artifacts |
 | `target/<target-id>` | Deployable-source projection for one target | Manifest-bound runtime closure and target overlays; no global experiment history |
@@ -47,6 +47,13 @@ The names describe different objects:
 `target/<target-id>` is an orphan-root publication branch, not an experiment
 branch and not the base of future tasks. Reuse one stable target id for later
 campaigns that improve the same `(model, hardware, workload)` tuple.
+
+The portable default remains `base`. `scripts/make_base.sh --profile metal`
+generates `base-metal` with the same Llama example and an additive operator/tool
+closure. Both are projections of reviewed main, never development branches.
+Select the latter with the existing `--substrate-ref base-metal` input; no new
+campaign kind is introduced. See [the substrate guide](SUBSTRATE.md) for the
+inventory, checks and profile boundaries.
 
 ## Why this stays bounded
 

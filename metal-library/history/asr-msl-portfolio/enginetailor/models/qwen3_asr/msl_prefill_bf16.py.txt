@@ -1,0 +1,109 @@
+# SPDX-License-Identifier: MIT
+"""Candidate prefill gate/up GEMM with BF16 staging and FP32 fragments."""
+
+SOURCE = r"""
+const uint tid = thread_position_in_threadgroup.x;
+const uint sg = tid / 32;
+const uint lane = tid % 32;
+// MLX v0.31.2 Steel BaseMMAFrag<float, 8, 8>::get_coord.
+const uint fm = ((lane / 4) & 4) + ((lane / 2) % 4);
+const uint fn = ((lane / 4) & 2) * 2 + (lane % 2) * 2;
+const uint projection = sg / 2;
+const uint sm = (sg % 2) * 16;
+const uint row0 = threadgroup_position_in_grid.y * 32;
+const uint col0 = threadgroup_position_in_grid.x * 32;
+const uint rows = x_shape[1];
+threadgroup T as[32 * 32];
+threadgroup T bs[2 * 32 * 32];
+simdgroup_matrix<float, 8, 8> acc[2][4];
+#pragma clang loop unroll(full)
+for (uint m = 0; m < 2; ++m) {
+    #pragma clang loop unroll(full)
+    for (uint n = 0; n < 4; ++n) {
+        acc[m][n] = make_filled_simdgroup_matrix<float, 8, 8>(0.0f);
+    }
+}
+for (uint k0 = 0; k0 < 2048; k0 += 32) {
+    for (uint i = tid; i < 32 * 32; i += 128) {
+        const uint row = row0 + i / 32;
+        const uint k = k0 + i % 32;
+        as[i] = row < rows ? x[row*x_strides[1] + k*x_strides[2]] : T(0);
+        const uint n = col0 + i / 32;
+        bs[i] = gate[n*gate_strides[0] + k*gate_strides[1]];
+        bs[1024+i] = up[n*up_strides[0] + k*up_strides[1]];
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    #pragma clang loop unroll(full)
+    for (uint kk = 0; kk < 32; kk += 8) {
+        simdgroup_matrix<float, 8, 8> a[2], b[4];
+        #pragma clang loop unroll(full)
+        for (uint m = 0; m < 2; ++m) {
+            a[m].thread_elements()[0] = float(as[(sm+m*8+fm)*32 + kk+fn]);
+            a[m].thread_elements()[1] = float(as[(sm+m*8+fm)*32 + kk+fn+1]);
+        }
+        #pragma clang loop unroll(full)
+        for (uint n = 0; n < 4; ++n) {
+            b[n].thread_elements()[0] = float(bs[projection*1024 + (n*8+fn)*32 + kk+fm]);
+            b[n].thread_elements()[1] = float(bs[projection*1024 + (n*8+fn+1)*32 + kk+fm]);
+        }
+        #pragma clang loop unroll(full)
+        for (uint m = 0; m < 2; ++m) {
+            #pragma clang loop unroll(full)
+            for (uint n = 0; n < 4; ++n) {
+                simdgroup_matrix<float, 8, 8> next;
+                simdgroup_multiply_accumulate(next, a[m], b[n], acc[m][n]);
+                acc[m][n] = next;
+            }
+        }
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+}
+#pragma clang loop unroll(full)
+for (uint m = 0; m < 2; ++m) {
+    #pragma clang loop unroll(full)
+    for (uint n = 0; n < 4; ++n) {
+        const uint dest = projection*1024 + (sm+m*8+fm)*32 + n*8+fn;
+        bs[dest] = T(acc[m][n].thread_elements()[0]);
+        bs[dest+1] = T(acc[m][n].thread_elements()[1]);
+    }
+}
+threadgroup_barrier(mem_flags::mem_threadgroup);
+for (uint i = tid; i < 32 * 32; i += 128) {
+    const uint row = row0 + i / 32;
+    if (row < rows) {
+        const T g = T(bs[i]);
+        const T u = T(bs[1024+i]);
+        auto z = 1 / (1 + metal::exp(metal::abs(g)));
+        const T sigmoid = T((g < 0) ? z : 1 - z);
+        const T silu = T(g * sigmoid);
+        out[row*6144 + col0 + i%32] = T(silu * u);
+    }
+}
+"""
+
+
+def make_prefill_gateup():
+    import mlx.core as mx
+    import mlx.nn as nn
+
+    kernel = mx.fast.metal_kernel(
+        name="asr_prefill_bf16_bm32_bn32_bk32",
+        input_names=["x", "gate", "up"], output_names=["out"],
+        source=SOURCE, ensure_row_contiguous=False,
+    )
+
+    def prefill_gateup(x, gate, up, *, verbose=False):
+        if (x.ndim != 3 or x.shape[0] != 1 or x.shape[1] <= 1
+                or x.shape[2] != 2048 or x.dtype != mx.bfloat16
+                or gate.shape != (6144, 2048) or up.shape != (6144, 2048)
+                or gate.dtype != mx.bfloat16 or up.dtype != mx.bfloat16):
+            return nn.silu(x @ gate.T) * (x @ up.T)
+        return kernel(
+            inputs=[x, gate, up], template=[("T", mx.bfloat16)],
+            grid=(192 * 128, (x.shape[1] + 31) // 32, 1),
+            threadgroup=(128, 1, 1),
+            output_shapes=[(1, x.shape[1], 6144)],
+            output_dtypes=[mx.bfloat16], verbose=verbose,
+        )[0]
+
+    return prefill_gateup

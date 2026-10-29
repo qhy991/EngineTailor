@@ -36,6 +36,7 @@ LICENSE
 NOTICE
 README.md
 base-manifest.exclude
+base-manifest.metal
 base-manifest.paths
 campaigns/templates/OBJECTIVE.example.md
 conftest.py
@@ -174,6 +175,7 @@ orchestrate/external_evidence.py
 orchestrate/gate_registry.py
 orchestrate/guard.py
 orchestrate/lock_run.py
+orchestrate/metal_library.py
 orchestrate/optimization_intake.py
 orchestrate/reproduce_campaign.py
 orchestrate/round_progress.py
@@ -372,6 +374,8 @@ tests/test_hmz_dispatch.py
 tests/test_hmz_executor.py
 tests/test_hmz_flame_runtime.py
 tests/test_hmz_worker.py
+tests/test_metal_library.py
+tests/test_metal_substrate.py
 tests/test_minimal_substrate.py
 tests/test_naming.py
 tests/test_optimization_intake.py

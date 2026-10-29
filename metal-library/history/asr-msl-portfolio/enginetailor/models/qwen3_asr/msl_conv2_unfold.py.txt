@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: MIT
+"""Candidate BF16 conv2d2 patch materialization over original weight owners."""
+
+SOURCE = r"""
+const uint i = thread_position_in_grid.x;
+const uint row = i / 4320;
+const uint k = i % 4320;
+const uint batch = row / 800;
+const int h = int((row % 800) / 25) * 2 + int((k % 9) / 3) - 1;
+const int w = int(row % 25) * 2 + int(k % 3) - 1;
+const uint c = k / 9;
+if (h >= 0 && h < 64 && w >= 0 && w < 50) {
+    patches[i] = x[batch*x_strides[0] + h*x_strides[1] + w*x_strides[2] + c*x_strides[3]];
+} else {
+    patches[i] = bfloat16_t(0);
+}
+"""
+
+
+def make_unfold_kernel():
+    import mlx.core as mx
+
+    kernel = mx.fast.metal_kernel(
+        name="asr_conv2_unfold_oihw", input_names=["x"],
+        output_names=["patches"], source=SOURCE, ensure_row_contiguous=False,
+    )
+
+    def unfold(x):
+        rows = x.shape[0] * 800
+        return kernel(
+            inputs=[x], grid=(rows * 4320, 1, 1), threadgroup=(256, 1, 1),
+            output_shapes=[(rows, 4320)], output_dtypes=[mx.bfloat16],
+        )[0]
+
+    return unfold
+
+
+def make_conv2_unfold(conv):
+    import mlx.core as mx
+
+    unfold = make_unfold_kernel()
+
+    def conv2_unfold(x):
+        if (x.ndim != 4 or x.shape[1:] != (64, 50, 480)
+                or x.dtype != mx.bfloat16 or conv.weight.dtype != mx.bfloat16
+                or conv.weight.shape != (480, 3, 3, 480)):
+            return conv(x)
+        patches = unfold(x)
+        weight = conv.weight.transpose(0, 3, 1, 2).reshape(480, 4320)
+        return (patches @ weight.T).reshape(x.shape[0], 32, 25, 480) + conv.bias
+
+    return conv2_unfold

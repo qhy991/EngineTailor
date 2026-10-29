@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: MIT
+# GEMV accumulation adapted from MLX, Copyright © 2023-2024 Apple Inc.
+"""K2048 BF16 attention projection with the rounded residual epilogue."""
+
+SOURCE = r"""
+const int lane = thread_index_in_simdgroup;
+const int sg = simdgroup_index_in_threadgroup;
+const int row = threadgroup_position_in_grid.x * 16 + sg * 4;
+float result[4] = {0.0f};
+for (int block = 0; block < 16; ++block) {
+    const int col = block * 128 + lane * 4;
+    float v[4];
+    #pragma clang loop unroll(full)
+    for (int j = 0; j < 4; ++j) v[j] = float(x[col+j]);
+    #pragma clang loop unroll(full)
+    for (int r = 0; r < 4; ++r) {
+        T w[4];
+        #pragma clang loop unroll(full)
+        for (int j = 0; j < 4; ++j)
+            w[j] = weight[(row+r)*2048+col+j];
+        #pragma clang loop unroll(full)
+        for (int j = 0; j < 4; ++j) result[r] += w[j] * v[j];
+    }
+}
+#pragma clang loop unroll(full)
+for (int r = 0; r < 4; ++r) {
+    #pragma clang loop unroll(full)
+    for (ushort delta = 16; delta >= 1; delta >>= 1)
+        result[r] += simd_shuffle_down(result[r], delta);
+    if (lane == 0) {
+        const T projected = T(result[r]);
+        out[row+r] = T(float(residual[row+r]) + float(projected));
+    }
+}
+"""
+
+
+def make_oproj_residual():
+    import mlx.core as mx
+
+    kernel = mx.fast.metal_kernel(
+        name="asr_oproj_residual", input_names=["x", "weight", "residual"],
+        output_names=["out"], source=SOURCE, ensure_row_contiguous=True,
+    )
+
+    def project(x, weight, residual):
+        return kernel(
+            inputs=[x, weight, residual], template=[("T", mx.bfloat16)],
+            grid=(16384, 1, 1), threadgroup=(128, 1, 1),
+            output_shapes=[(1, 1, 2048)], output_dtypes=[mx.bfloat16],
+        )[0]
+
+    return project

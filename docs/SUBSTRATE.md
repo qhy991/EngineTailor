@@ -8,6 +8,39 @@ protected verification, bounded experiments, and reusable experience. The
 multi-model implementation repository remains on `main`. Previous research
 records are preserved separately under the [archive policy](ARCHIVE.md).
 
+There are two generated profiles. Both retain that same complete Llama example
+and the same portable CPU dependencies:
+
+| Profile | Generated branch | Additional checkout contents |
+|---|---|---|
+| `generic` (default) | `base` | Shared method, protected verification and the unified recipe library |
+| `metal` | `base-metal` | Direct-call operators, a function-organized catalogue, source-bound text views, Metal tools and reuse guidance |
+
+`base-manifest.paths` owns the common exact inventory. `base-manifest.metal`
+lists only the additions; `scripts/make_base.sh --profile metal` restores those
+reviewed source blobs at their original paths after applying the common exclusion
+policy. The catalogue also selects source-text views outside the importable model
+namespace. It does not rewrite a kernel or select an optimization. These
+text views omit only catalogue-declared corpus definitions; all remaining bytes
+are preserved. Direct runtime files and historical snapshots cannot use omissions.
+The schema-2 receipt binds the profile, additive inventory and catalogue. Existing schema-2
+receipts without a profile retain their generic meaning. Existing campaign pins
+are not changed by generating either profile.
+
+The direct-call subset includes GDN recurrence, zero-history causal convolution,
+partial half-split RoPE and fused GDN operand preparation. Their preserved
+`enginetailor.models.d3lite.kernels` path identifies the source owner; it does
+not install the d3-lite engine. The broader library includes model-bound
+projection, normalization, attention, MLP, block/step/frame compilation and
+state/scheduling implementations. Model and backend are catalogue filters, not
+parallel source copies. Historical code is explicit; missing code stays marked
+as evidence-only. The profile also exposes the existing
+`metal-profile-report` skill. The guide `docs/METAL-REUSE.md`, present in that profile,
+documents the callable contracts, applicable recipes and deliberately deferred
+model-coupled implementations. No MLX, Core ML or model dependency is required
+for either profile's CPU rehearsal. A real target supplies its own pinned backend
+environment and qualification.
+
 The shared `scripts/optimize.sh --config <experiment.json>` entry and launch
 contracts are included in `base`. Concrete model/hardware launch adapters,
 target presets and original-answer corpora stay on `main`. A new target first
@@ -104,21 +137,32 @@ the latter deliberately includes the reusable recipe library and control tests.
 The multi-target guard/acceptance registries are trusted tools; their absent
 family entries do not cause those runtimes to be installed or imported.
 
+Tests follow the same boundary. Generic feedback integrity checks stay in the
+core; integration checks that read the concrete MLX measurement protocol stay
+with the complete model checkout on main. Their assertions are preserved rather
+than importing that model's fixed workload into the substrate.
+
 ## Review and generate the base safely
 
 From a committed infrastructure branch, review the actual projection without
-moving `base` or `main`:
+moving `base` or `main`. Activate the prepared environment first: existing
+shell helpers in the test suite also call `python` through `PATH`.
 
 ```bash
+source /absolute/venv/bin/activate
 ENGINETAILOR_PYTHON=/absolute/venv/bin/python \
   bash scripts/make_base.sh --check --tests --source-ref HEAD
+ENGINETAILOR_PYTHON=/absolute/venv/bin/python \
+  bash scripts/make_base.sh --profile metal --check --tests --source-ref HEAD
 ```
 
 After the infrastructure change is reviewed and landed on `main`:
 
 ```bash
 ENGINETAILOR_PYTHON=/absolute/venv/bin/python bash scripts/make_base.sh
-git worktree add ../enginetailor-base base
+ENGINETAILOR_PYTHON=/absolute/venv/bin/python bash scripts/make_base.sh --profile metal
+git worktree add --detach ../enginetailor-base base
+git worktree add --detach ../enginetailor-base-metal base-metal
 ```
 
 Generation checks the exact reviewed path inventory and runs smoke plus the
@@ -128,6 +172,19 @@ receipt; existing campaigns keep their old immutable substrate commits.
 The receipt also binds the two presentation copies: this guide becomes base's
 `README.md`, and the portable dependencies become base's `requirements.txt`.
 No runtime, reference or judge source is generated or rewritten.
+
+`--check` validates the committed source in a disposable checkout and leaves both
+base refs unchanged. The Metal check additionally imports the operator module
+without MLX, reads all five native assets through their existing source pins,
+checks source symbols, historical Git identities, coverage and generated navigation,
+and runs the profiling helper's synthetic CPU tests. These checks establish packaging
+and tool behavior only. They never compile or execute a Metal shader, load model
+weights, capture a GPU trace or launch an optimization campaign.
+
+After a reviewed profile has been generated, an existing campaign entry can use
+`--substrate-ref base-metal`; portable experiment configs use `source.kind: base`
+and `source.ref: base-metal`. Both resolve to an immutable commit through the
+existing lifecycle. There is no new campaign kind or runtime selector.
 
 ## From substrate to one real target
 

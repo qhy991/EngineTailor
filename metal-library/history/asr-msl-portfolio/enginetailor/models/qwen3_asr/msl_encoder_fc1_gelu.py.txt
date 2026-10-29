@@ -1,0 +1,112 @@
+# SPDX-License-Identifier: MIT
+"""Candidate audio fc1 with native-derived Steel geometry and rounded erf-GELU."""
+
+HEADER = '// Copyright © 2024 Apple Inc. Native MLX v0.31.2 BlockLoader and MMA mapping.\n// Copyright © 2023 Apple Inc.\n\n\n\n// Original license copied below:\n//  Copyright (c) 2015-2023 Norbert Juffa\n//  All rights reserved.\n//\n//  Redistribution and use in source and binary forms, with or without\n//  modification, are permitted provided that the following conditions\n//  are met:\n//\n//  1. Redistributions of source code must retain the above copyright\n//     notice, this list of conditions and the following disclaimer.\n//\n//  2. Redistributions in binary form must reproduce the above copyright\n//     notice, this list of conditions and the following disclaimer in the\n//     documentation and/or other materials provided with the distribution.\n//\n//  THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS\n//  "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT\n//  LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR\n//  A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT\n//  HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,\n//  SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT\n//  LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,\n//  DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY\n//  THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT\n//  (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\n//  OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.\n\n/* Compute exponential base e minus 1. Maximum ulp error = 0.997458\n\n   i = rint(a/log(2)), f = a-i*log(2). Then expm1(a) = 2**i * (expm1(f)+1) - 1.\n   Compute r = expm1(f). Then expm1(a)= 2 * (0.5 * 2**i * r + 0.5 * 2**i - 0.5).\n   With t = 0.5*2**i, expm1(a) = 2*(r * t + t-0.5). However, for best accuracy,\n   when i == 1, expm1(a)= 2*(r + 0.5), and when i == 0, expm1(a) = r.\n\n   NOTE: Scale factor b is only applied if i < 0 or i > 1 (should be power of 2)\n*/\nfloat asr_expm1_scaled(float a, float b) {\n  float f, j, r, s, t, u, v, x, y;\n  int i;\n\n  // exp(a) = 2**i * exp(f); i = rintf (a / log(2))\n  j = fma(1.442695f, a, 12582912.f); // 0x1.715476p0, 0x1.8p23\n  j = j - 12582912.0f; // 0x1.8p23\n  i = (int)j;\n  f = fma(j, -6.93145752e-1f, a);\n\n  // approximate r = exp(f)-1 on interval [-log(2)/2, +log(2)/2]\n  s = f * f;\n  if (a == 0.0f)\n    s = a; // ensure -0 is passed through\n  // err = 0.997458  ulp1 = 11081805\n  r = 1.97350979e-4f; // 0x1.9de000p-13\n  r = fma(r, f, 1.39309070e-3f); // 0x1.6d30bcp-10\n  r = fma(r, f, 8.33343994e-3f); // 0x1.1111f6p-7\n  r = fma(r, f, 4.16668020e-2f); // 0x1.55559ep-5\n  r = fma(r, f, 1.66666716e-1f); // 0x1.55555cp-3\n  r = fma(r, f, 4.99999970e-1f); // 0x1.fffffep-2\n  u = (j == 1) ? (f + 0.5f) : f;\n  v = fma(r, s, u);\n  s = 0.5f * b;\n  t = ldexp(s, i);\n  y = t - s;\n  x = (t - y) - s; // double-float canonicalization of difference\n  r = fma(v, t, x) + y;\n  r = r + r;\n  if (j == 0)\n    r = v;\n  if (j == 1)\n    r = v + v;\n  return r;\n}\n\n/* Compute exponential base e minus 1. max ulp err = 0.99746 */\nfloat asr_expm1(float a) {\n  float r;\n\n  r = asr_expm1_scaled(a, 1.0f);\n  /* handle severe overflow and underflow */\n  if (abs(a - 1.0f) > 88.0f) {\n    r = pow(2, a);\n    r = fma(r, r, -1.0f);\n  }\n  return r;\n}\n\n// Copyright © 2023 Apple Inc.\n\n\n/*\n * Approximation to the error function.\n * Based on code from:\n * https://stackoverflow.com/questions/35148198/efficient-faithfully-rounded-implementation-of-error-function-erff#answer-35148199\n */\nfloat asr_erf(float a) {\n  float r, s, t, u;\n  t = metal::abs(a);\n  s = a * a;\n  if (t > 0.927734375f) {\n    // maximum error 0.99527 ulp\n    r = metal::fma(\n        -1.72853470e-5f, t, 3.83197126e-4f); // -0x1.220000p-16,0x1.91cfb2p-12\n    u = metal::fma(\n        -3.88396438e-3f, t, 2.42546219e-2f); // -0x1.fd1438p-9, 0x1.8d6342p-6\n    r = metal::fma(r, s, u);\n    r = metal::fma(r, t, -1.06777877e-1f); // -0x1.b55cb8p-4\n    r = metal::fma(r, t, -6.34846687e-1f); // -0x1.450aa0p-1\n    r = metal::fma(r, t, -1.28717512e-1f); // -0x1.079d0cp-3\n    r = metal::fma(r, t, -t);\n    r = -asr_expm1(r);\n    r = metal::copysign(r, a);\n  } else {\n    // maximum error 0.98929 ulp\n    r = -5.96761703e-4f; // -0x1.38e000p-11\n    r = metal::fma(r, s, 4.99119423e-3f); //  0x1.471a58p-8\n    r = metal::fma(r, s, -2.67681349e-2f); // -0x1.b691b2p-6\n    r = metal::fma(r, s, 1.12819925e-1f); //  0x1.ce1c44p-4\n    r = metal::fma(r, s, -3.76125336e-1f); // -0x1.812700p-2\n    r = metal::fma(r, s, 1.28379166e-1f); //  0x1.06eba8p-3\n    r = metal::fma(r, a, a);\n  }\n  return r;\n}\n\nnamespace asr_fc1 {\ntemplate <\n    typename T,\n    short BROWS,\n    short BCOLS,\n    short dst_ld,\n    short reduction_dim,\n    short tgp_size,\n    short alignment = 1,\n    short n_reads = (BCOLS * BROWS) / (tgp_size),\n    short TCOLS = BCOLS / n_reads,\n    short TROWS = tgp_size / TCOLS>\nstruct BlockLoader {\n  static constexpr constant short n_rows = (BROWS + TROWS - 1) / TROWS;\n  static constexpr constant short vec_size = n_reads;\n\n  // Leading dimension for src\n  const int src_ld;\n  const int tile_stride;\n\n  // Thread location indices\n  const short thread_idx;\n  const short bi;\n  const short bj;\n\n  // threadgroup and device memory\n  threadgroup T* dst;\n  const device T* src;\n\n  struct alignas(alignment * sizeof(T)) ReadVector {\n    uchar v[sizeof(T) * vec_size];\n  };\n\n  /* Constructor */\n  inline BlockLoader(\n      const device T* src_,\n      const int src_ld_,\n      threadgroup T* dst_,\n      ushort simd_group_id [[simdgroup_index_in_threadgroup]],\n      ushort simd_lane_id [[thread_index_in_simdgroup]])\n      : src_ld(src_ld_),\n        tile_stride(reduction_dim ? BCOLS : BROWS * src_ld),\n        thread_idx(simd_group_id * 32 + simd_lane_id),\n        bi(thread_idx / TCOLS),\n        bj(vec_size * (thread_idx % TCOLS)),\n        dst(dst_ + bi * dst_ld + bj),\n        src(src_ + bi * src_ld + bj) {}\n\n  /* Apply operation to threadgroup without bound checking */\n  template <typename UnaryOp>\n  inline void apply_inplace_op(thread const UnaryOp& op) const {\n    #pragma clang loop unroll(full)\n    for (short i = 0; i < BROWS; i += TROWS) {\n      #pragma clang loop unroll(full)\n      for (short j = 0; j < vec_size; j++) {\n        dst[i * dst_ld + j] = op.apply(dst[i * dst_ld + j]);\n      }\n    }\n  }\n\n  /* Load from device memory into threadgroup memory - without bound checking */\n  inline void load_unsafe() const {\n    #pragma clang loop unroll(full)\n    for (short i = 0; i < BROWS; i += TROWS) {\n      *((threadgroup ReadVector*)(&dst[i * dst_ld])) =\n          *((const device ReadVector*)(&src[i * src_ld]));\n    }\n  }\n\n  /* Load from device memory into threadgroup memory - with bound checking */\n  inline void load_safe(short2 src_tile_dim) const {\n    src_tile_dim = src_tile_dim - short2(bj, bi);\n\n    // Skip loading if thread has no valid reads\n    if (src_tile_dim.x <= 0 || src_tile_dim.y <= 0) {\n      #pragma clang loop unroll(full)\n      for (short i = 0; i < BROWS; i += TROWS) {\n        #pragma clang loop unroll(full)\n        for (short j = 0; j < vec_size; j++) {\n          dst[i * dst_ld + j] = T(0);\n        }\n      }\n      return;\n    }\n\n    // Use fast thread memory for bound checks\n    bool tmp_idx[vec_size];\n    T tmp_val[vec_size];\n\n    #pragma clang loop unroll(full)\n    for (short i = 0; i < BROWS; i += TROWS) {\n      // Make sure tmp_idx only contains valid indices\n      #pragma clang loop unroll(full)\n      for (short j = 0; j < vec_size; j++) {\n        tmp_idx[j] = (i < src_tile_dim.y) && (j < src_tile_dim.x);\n      }\n\n      // Read valid indices into tmp_val\n      #pragma clang loop unroll(full)\n      for (short j = 0; j < vec_size; j++) {\n        tmp_val[j] = src[(tmp_idx[j] ? i * src_ld + j : 0)];\n      }\n\n      // Zero out unneeded values\n      #pragma clang loop unroll(full)\n      for (short j = 0; j < vec_size; j++) {\n        tmp_val[j] = tmp_idx[j] ? tmp_val[j] : T(0);\n      }\n\n      // Copy values to threadgroup memory\n      #pragma clang loop unroll(full)\n      for (short j = 0; j < vec_size; j++) {\n        dst[i * dst_ld + j] = tmp_val[j];\n      }\n    }\n  }\n\n  /* Iteration helper */\n  inline void next() {\n    src += tile_stride;\n  }\n};\n\n\n}\n'
+
+SOURCE = r"""
+using namespace asr_fc1;
+const uint sg = simdgroup_index_in_threadgroup;
+const uint lane = thread_index_in_simdgroup;
+const uint row0 = threadgroup_position_in_grid.y * 64;
+const uint col0 = threadgroup_position_in_grid.x * 32;
+const uint rows = x_shape[1];
+const short valid_rows = min(uint(64), rows - row0);
+const uint fm = ((lane / 4) & 4) + ((lane / 2) % 4);
+const uint fn = ((lane / 4) & 2) * 2 + (lane % 2) * 2;
+const uint sm = (sg / 2) * 8;
+const uint sn = (sg % 2) * 8;
+threadgroup T as[64 * 40];
+threadgroup T bs[32 * 40];
+threadgroup_barrier(mem_flags::mem_none);
+BlockLoader<T,64,32,40,1,128> la(x + row0*1024,1024,as,sg,lane);
+BlockLoader<T,32,32,40,1,128> lb(w + col0*1024,1024,bs,sg,lane);
+simdgroup_matrix<float,8,8> acc[4][2];
+#pragma clang loop unroll(full)
+for (short m=0; m<4; ++m) {
+    #pragma clang loop unroll(full)
+    for (short n=0; n<2; ++n)
+        acc[m][n] = make_filled_simdgroup_matrix<float,8,8>(0.0f);
+}
+for (int step=0; step<32; ++step) {
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (valid_rows == 64) la.load_unsafe();
+    else la.load_safe(short2(32,valid_rows));
+    lb.load_unsafe();
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    #pragma clang loop unroll(full)
+    for (short kk=0; kk<32; kk+=8) {
+        simdgroup_barrier(mem_flags::mem_none);
+        simdgroup_matrix<float,8,8> a[4], b[2];
+        #pragma clang loop unroll(full)
+        for (short m=0; m<4; ++m) {
+            a[m].thread_elements()[0] = float(as[(sm+m*16+fm)*40+kk+fn]);
+            a[m].thread_elements()[1] = float(as[(sm+m*16+fm)*40+kk+fn+1]);
+        }
+        simdgroup_barrier(mem_flags::mem_none);
+        #pragma clang loop unroll(full)
+        for (short n=0; n<2; ++n) {
+            b[n].thread_elements()[0] = float(bs[(sn+n*16+fn)*40+kk+fm]);
+            b[n].thread_elements()[1] = float(bs[(sn+n*16+fn+1)*40+kk+fm]);
+        }
+        simdgroup_barrier(mem_flags::mem_none);
+        #pragma clang loop unroll(full)
+        for (short m=0; m<4; ++m) {
+            #pragma clang loop unroll(full)
+            for (short n=0; n<2; ++n) {
+                const short ns = (m%2) ? 1-n : n;
+                simdgroup_matrix<float,8,8> next;
+                simdgroup_multiply_accumulate(next,a[m],b[ns],acc[m][ns]);
+                acc[m][ns] = next;
+            }
+        }
+    }
+    la.next(); lb.next();
+}
+threadgroup_barrier(mem_flags::mem_none);
+#pragma clang loop unroll(full)
+for (short m=0; m<4; ++m) {
+    const uint row = row0 + sm + m*16 + fm;
+    if (row < rows) {
+        #pragma clang loop unroll(full)
+        for (short n=0; n<2; ++n) {
+            const uint col = col0 + sn + n*16 + fn;
+            #pragma clang loop unroll(full)
+            for (short j=0; j<2; ++j) {
+                const T v = T(acc[m][n].thread_elements()[j] + float(bias[col+j]));
+                const T scaled = T(v / T(1.4142135623730951f));
+                const T e = T(asr_erf(float(scaled)));
+                const T p = T(T(1.0f) + e);
+                const T product = T(v * p);
+                out[row*4096+col+j] = T(product / T(2.0f));
+            }
+        }
+    }
+}
+"""
+
+
+def make_encoder_fc1_gelu():
+    import mlx.core as mx
+    import mlx.nn as nn
+
+    kernel = mx.fast.metal_kernel(
+        name="asr_encoder_fc1_gelu_bm64_bn32_bk32",
+        input_names=["x", "w", "bias"], output_names=["out"],
+        source=SOURCE, header=HEADER,
+        ensure_row_contiguous=True,
+    )
+
+    def fc1_gelu(x, weight, bias, *, verbose=False):
+        if (x.ndim != 3 or x.shape[0] != 1 or not 10 <= x.shape[1] <= 104
+                or x.shape[2] != 1024 or x.dtype != mx.bfloat16
+                or weight.shape != (4096, 1024) or weight.dtype != mx.bfloat16
+                or bias.shape != (4096,) or bias.dtype != mx.bfloat16):
+            return nn.gelu(mx.addmm(bias, x, weight.T))
+        return kernel(
+            inputs=[x, weight, bias], template=[("T", mx.bfloat16)],
+            grid=(128*128, (x.shape[1]+63)//64, 1), threadgroup=(128, 1, 1),
+            output_shapes=[(1, x.shape[1], 4096)], output_dtypes=[mx.bfloat16],
+            verbose=verbose,
+        )[0]
+
+    return fc1_gelu

@@ -131,13 +131,13 @@ class VerificationEvidenceTests(unittest.TestCase):
         self.assertTrue(any(self.root.rglob("stdout.log")))
 
     def test_streaming_failure_and_timeout_retain_partial_stdout_stderr(self):
-        for script, deadline, expected in (
-            ('print("MEASUREMENT_JSON fixture",flush=True);print("full stderr",file=__import__("sys").stderr,flush=True);raise SystemExit(7)', time.time() + 5, 7),
-            ('print("partial stdout",flush=True);print("partial stderr",file=__import__("sys").stderr,flush=True);__import__("time").sleep(10)', time.time() + .2, None),
+        for script, seconds, expected in (
+            ('print("MEASUREMENT_JSON fixture",flush=True);print("full stderr",file=__import__("sys").stderr,flush=True);raise SystemExit(7)', 5, 7),
+            ('print("partial stdout",flush=True);print("partial stderr",file=__import__("sys").stderr,flush=True);__import__("time").sleep(10)', .2, None),
         ):
             capture = self.capture()
             try:
-                result = supervisor._run_before_deadline([sys.executable, "-c", script], env=dict(os.environ), deadline=deadline,
+                result = supervisor._run_before_deadline([sys.executable, "-c", script], env=dict(os.environ), deadline=time.time() + seconds,
                     stdout_path=capture.stdout, stderr_path=capture.stderr)
                 self.assertEqual(result.returncode, expected)
                 capture.persist(result)

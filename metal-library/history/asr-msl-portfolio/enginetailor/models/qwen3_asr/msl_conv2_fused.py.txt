@@ -1,0 +1,112 @@
+# SPDX-License-Identifier: MIT
+"""Candidate conv2d2 gather fused with FP32 SIMD-group matrix accumulation."""
+
+SOURCE = r"""
+const uint tid = thread_position_in_threadgroup.x;
+const uint sg = tid / 32;
+const uint row0 = threadgroup_position_in_grid.y * 64;
+const uint col0 = threadgroup_position_in_grid.x * 32;
+const uint sm = (sg / 2) * 32;
+const uint sn = (sg % 2) * 16;
+const uint rows = x_shape[0] * 800;
+threadgroup float as[64 * 32];
+threadgroup float bs[32 * 32];
+simdgroup_matrix<float, 8, 8> acc[4][2];
+#pragma clang loop unroll(full)
+for (uint m = 0; m < 4; ++m) {
+    #pragma clang loop unroll(full)
+    for (uint n = 0; n < 2; ++n) {
+        acc[m][n] = make_filled_simdgroup_matrix<float, 8, 8>(0.0f);
+    }
+}
+for (uint k0 = 0; k0 < 4320; k0 += 32) {
+    for (uint i = tid; i < 64 * 32; i += 128) {
+        const uint row = row0 + i / 32;
+        const uint k = k0 + i % 32;
+        const uint batch = row / 800;
+        const int h = int((row % 800) / 25) * 2 + int((k % 9) / 3) - 1;
+        const int w = int(row % 25) * 2 + int(k % 3) - 1;
+        const uint c = k / 9;
+        as[i] = (row < rows && h >= 0 && h < 64 && w >= 0 && w < 50)
+            ? float(x[batch*x_strides[0] + h*x_strides[1] + w*x_strides[2] + c*x_strides[3]])
+            : 0.0f;
+    }
+    for (uint i = tid; i < 32 * 32; i += 128) {
+        const uint n = i / 32;
+        const uint k = i % 32;
+        bs[k * 32 + n] = float(weight[(col0+n)*weight_strides[0] + (k0+k)*weight_strides[1]]);
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    #pragma clang loop unroll(full)
+    for (uint kk = 0; kk < 32; kk += 8) {
+        simdgroup_matrix<float, 8, 8> a[4], b[2];
+        #pragma clang loop unroll(full)
+        for (uint m = 0; m < 4; ++m) {
+            simdgroup_load(a[m], as + (sm + m*8)*32 + kk, 32, ulong2(0), false);
+        }
+        #pragma clang loop unroll(full)
+        for (uint n = 0; n < 2; ++n) {
+            simdgroup_load(b[n], bs + kk*32 + sn + n*8, 32, ulong2(0), false);
+        }
+        #pragma clang loop unroll(full)
+        for (uint m = 0; m < 4; ++m) {
+            #pragma clang loop unroll(full)
+            for (uint n = 0; n < 2; ++n) {
+                simdgroup_matrix<float, 8, 8> next;
+                simdgroup_multiply_accumulate(next, a[m], b[n], acc[m][n]);
+                acc[m][n] = next;
+            }
+        }
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+}
+#pragma clang loop unroll(full)
+for (uint m = 0; m < 4; ++m) {
+    #pragma clang loop unroll(full)
+    for (uint n = 0; n < 2; ++n) {
+        simdgroup_store(acc[m][n], as + (sm+m*8)*32 + sn+n*8, 32, ulong2(0), false);
+    }
+}
+threadgroup_barrier(mem_flags::mem_threadgroup);
+for (uint i = tid; i < 64 * 32; i += 128) {
+    const uint row = row0 + i / 32;
+    if (row < rows) out[row*480 + col0 + i%32] = bfloat16_t(as[i]);
+}
+"""
+
+
+def make_fused_kernel():
+    import mlx.core as mx
+
+    kernel = mx.fast.metal_kernel(
+        name="asr_conv2_fused_oihw_bm64_bn32_bk32",
+        input_names=["x", "weight"], output_names=["out"],
+        source=SOURCE, ensure_row_contiguous=False,
+    )
+
+    def fused(x, weight, *, verbose=False):
+        rows = x.shape[0] * 800
+        return kernel(
+            inputs=[x, weight], grid=(15 * 128, (rows + 63) // 64, 1),
+            threadgroup=(128, 1, 1),
+            output_shapes=[(x.shape[0], 32, 25, 480)],
+            output_dtypes=[mx.bfloat16], verbose=verbose,
+        )[0]
+
+    return fused
+
+
+def make_conv2_fused(conv):
+    import mlx.core as mx
+
+    fused = make_fused_kernel()
+
+    def conv2_fused(x):
+        if (x.ndim != 4 or x.shape[1:] != (64, 50, 480)
+                or x.dtype != mx.bfloat16 or conv.weight.dtype != mx.bfloat16
+                or conv.weight.shape != (480, 3, 3, 480)):
+            return conv(x)
+        weight = conv.weight.transpose(0, 3, 1, 2).reshape(480, 4320)
+        return fused(x, weight) + conv.bias
+
+    return conv2_fused

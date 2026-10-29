@@ -1,0 +1,96 @@
+# SPDX-License-Identifier: MIT
+# RMSNorm and GEMV mapping adapted from MLX, Copyright © 2023-2024 Apple Inc.
+"""BF16 decode RMSNorm and gate/up fusion with original parameter owners.
+
+Reduction and rounding follow MLX 0.31.2 at
+68cf2fddd8de5edd8ab3d926391772b2e2cedad8.
+"""
+
+SOURCE = r"""
+const int lane = thread_index_in_simdgroup;
+const int sg = simdgroup_index_in_threadgroup;
+const int tid = thread_position_in_threadgroup.x;
+threadgroup float sums[32];
+threadgroup float inverse[1];
+threadgroup T normalized[2048];
+threadgroup T projected[64];
+float acc = 0.0f;
+for (int j = 0; j < 4; ++j) {
+    const float v = float(x[(tid*4+j)*x_strides[2]]);
+    acc += v * v;
+}
+acc = simd_sum(acc);
+if (sg == 0) sums[lane] = 0.0f;
+threadgroup_barrier(mem_flags::mem_threadgroup);
+if (lane == 0) sums[sg] = acc;
+threadgroup_barrier(mem_flags::mem_threadgroup);
+if (sg == 0) {
+    acc = simd_sum(sums[lane]);
+    if (lane == 0) inverse[0] = metal::precise::rsqrt(acc / 2048 + 1e-6f);
+}
+threadgroup_barrier(mem_flags::mem_threadgroup);
+for (int j = 0; j < 4; ++j) {
+    const int col = tid*4+j;
+    normalized[col] = norm[col*norm_strides[0]] * T(x[col*x_strides[2]] * inverse[0]);
+}
+threadgroup_barrier(mem_flags::mem_threadgroup);
+
+const int local_row = (sg % 8) * 4;
+const int row = threadgroup_position_in_grid.x * 32 + local_row;
+const device T* weight = sg < 8 ? gate : up;
+const int row_stride = sg < 8 ? gate_strides[0] : up_strides[0];
+const int col_stride = sg < 8 ? gate_strides[1] : up_strides[1];
+float result[4] = {0.0f};
+for (int block = 0; block < 16; ++block) {
+    const int col = block * 128 + lane * 4;
+    float v[4];
+    #pragma clang loop unroll(full)
+    for (int j = 0; j < 4; ++j) v[j] = float(normalized[col+j]);
+    #pragma clang loop unroll(full)
+    for (int r = 0; r < 4; ++r) {
+        T w[4];
+        #pragma clang loop unroll(full)
+        for (int j = 0; j < 4; ++j)
+            w[j] = weight[(row+r)*row_stride + (col+j)*col_stride];
+        #pragma clang loop unroll(full)
+        for (int j = 0; j < 4; ++j) result[r] += w[j] * v[j];
+    }
+}
+#pragma clang loop unroll(full)
+for (int r = 0; r < 4; ++r) {
+    #pragma clang loop unroll(full)
+    for (ushort delta = 16; delta >= 1; delta >>= 1)
+        result[r] += simd_shuffle_down(result[r], delta);
+    if (lane == 0) projected[sg*4+r] = T(result[r]);
+}
+threadgroup_barrier(mem_flags::mem_threadgroup);
+if (sg < 8 && lane == 0) {
+    #pragma clang loop unroll(full)
+    for (int r = 0; r < 4; ++r) {
+        const T g = projected[local_row+r];
+        const T u = projected[32+local_row+r];
+        auto z = 1 / (1 + metal::exp(metal::abs(g)));
+        const T sigmoid = T((g < 0) ? z : 1 - z);
+        const T silu = T(g * sigmoid);
+        out[row+r] = T(silu * u);
+    }
+}
+"""
+
+
+def make_norm_gateup():
+    import mlx.core as mx
+
+    kernel = mx.fast.metal_kernel(
+        name="asr_norm_gateup", input_names=["x", "norm", "gate", "up"],
+        output_names=["out"], source=SOURCE, ensure_row_contiguous=False,
+    )
+
+    def norm_gateup(x, norm, gate, up):
+        return kernel(
+            inputs=[x, norm, gate, up], template=[("T", mx.bfloat16)],
+            grid=(98304, 1, 1), threadgroup=(512, 1, 1),
+            output_shapes=[(1, 1, 6144)], output_dtypes=[mx.bfloat16],
+        )[0]
+
+    return norm_gateup

@@ -1,11 +1,14 @@
 """Campaign wall budgets terminate work rather than abandoning running agents."""
+import contextlib
 import datetime as dt
 import fcntl
 import os
+import signal
 from pathlib import Path
 import subprocess
 import sys
 import time
+from unittest import mock
 
 import pytest
 
@@ -102,14 +105,30 @@ def test_verification_process_group_timeout_releases_child_lock(tmp_path):
         f"subprocess.Popen([sys.executable,'-c',{child!r},sys.argv[1],sys.argv[2]]); "
         "time.sleep(60)"
     )
-    began = time.monotonic()
-    with pytest.raises(TimeoutError, match="terminated verification process group"):
-        supervisor._run_before_deadline([sys.executable, "-c", parent, str(lock), str(ready)],
-            env=dict(os.environ), deadline=time.time() + 0.5)
-    assert ready.exists()
-    assert time.monotonic() - began < 5
-    with lock.open("a") as stream:
-        fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    argv = [sys.executable, "-c", parent, str(lock), str(ready)]
+    process = subprocess.Popen(argv, env=dict(os.environ), text=True,
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
+    try:
+        setup_limit = time.monotonic() + 5
+        while not ready.exists() and process.poll() is None and time.monotonic() < setup_limit:
+            time.sleep(0.01)
+        assert ready.exists(), "the fixture child never acquired its lock"
+        began = time.monotonic()
+        with mock.patch.object(supervisor.subprocess, "Popen", return_value=process) as spawn:
+            with pytest.raises(TimeoutError, match="terminated verification process group"):
+                supervisor._run_before_deadline(argv, env=dict(os.environ), deadline=time.time() + 0.5)
+        spawn.assert_called_once()
+        assert spawn.call_args.args[0] == argv
+        assert spawn.call_args.kwargs["start_new_session"] is True
+        assert time.monotonic() - began < 5
+        with lock.open("a") as stream:
+            fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    finally:
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(process.pid, signal.SIGKILL)
+        process.wait(timeout=5)
+        process.stdout.close()
+        process.stderr.close()
 
 
 def test_expired_verifier_never_spawns(monkeypatch):

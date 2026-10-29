@@ -4,6 +4,7 @@
 # ``base-manifest.paths`` locks the exact reviewed post-projection inventory.
 #
 #   bash scripts/make_base.sh                         # publish from main
+#   bash scripts/make_base.sh --profile metal         # publish base-metal
 #   bash scripts/make_base.sh --check --source-ref HEAD # isolated review
 #
 # The work happens in a throwaway worktree, so your checkout is never touched
@@ -24,20 +25,28 @@ cd "$(git rev-parse --show-toplevel)"
 SOURCE_REF=main
 CHECK=0
 TESTS=0
+PROFILE=generic
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --check) CHECK=1; shift ;;
     --tests) TESTS=1; shift ;;
     --source-ref) SOURCE_REF="${2:?--source-ref requires a ref}"; shift 2 ;;
-    *) echo "usage: make_base.sh [--check] [--tests] [--source-ref <ref>]" >&2; exit 2 ;;
+    --profile) PROFILE="${2:?--profile requires generic or metal}"; shift 2 ;;
+    *) echo "usage: make_base.sh [--profile generic|metal] [--check] [--tests] [--source-ref <ref>]" >&2; exit 2 ;;
   esac
 done
+case "$PROFILE" in
+  generic) BASE_BRANCH=base ;;
+  metal) BASE_BRANCH=base-metal ;;
+  *) echo "make_base: unknown profile '$PROFILE'; choose generic or metal" >&2; exit 2 ;;
+esac
 if [ "$CHECK" -eq 0 ] && [ "$SOURCE_REF" != main ]; then
   echo "make_base: publication reads reviewed main only; use --check for another ref" >&2
   exit 2
 fi
 EXCLUDE_MANIFEST=base-manifest.exclude
 PATH_MANIFEST=base-manifest.paths
+METAL_MANIFEST=base-manifest.metal
 git cat-file -e "$SOURCE_REF:$EXCLUDE_MANIFEST" 2>/dev/null || {
   echo "make_base: source lacks $EXCLUDE_MANIFEST" >&2
   exit 1
@@ -52,14 +61,24 @@ MAIN_SHA=$(git rev-parse --short "$MAIN_COMMIT")
 MAIN_TREE=$(git rev-parse "$MAIN_COMMIT^{tree}")
 EXCLUDE_MANIFEST_SHA=$(git rev-parse "$MAIN_COMMIT:$EXCLUDE_MANIFEST")
 PATH_MANIFEST_SHA=$(git rev-parse "$MAIN_COMMIT:$PATH_MANIFEST")
+METAL_FIELDS=
+if [ "$PROFILE" = metal ]; then
+  METAL_MANIFEST_SHA=$(git rev-parse "$MAIN_COMMIT:$METAL_MANIFEST")
+  METAL_CATALOG_SHA=$(git rev-parse "$MAIN_COMMIT:metal-library/catalog.json")
+  METAL_FIELDS="  \"metal_manifest_blob\": \"$METAL_MANIFEST_SHA\",
+  \"metal_catalog_blob\": \"$METAL_CATALOG_SHA\","
+fi
 
 WT=$(mktemp -d -t enginetailor-base-XXXXXX)
 trap 'git worktree remove --force "$WT" >/dev/null 2>&1 || true' EXIT
+NEW_BASE=0
 if [ "$CHECK" -eq 1 ]; then
   git worktree add -q --detach "$WT" "$MAIN_COMMIT"
+elif git show-ref -q --verify "refs/heads/$BASE_BRANCH"; then
+  git worktree add -q "$WT" "$BASE_BRANCH"
 else
-  git show-ref -q --verify refs/heads/base || git branch -q base main
-  git worktree add -q "$WT" base
+  NEW_BASE=1
+  git worktree add -q --detach "$WT" "$MAIN_COMMIT"
 fi
 
 (
@@ -76,6 +95,15 @@ fi
     # shellcheck disable=SC2086 -- globs and pathspec magic are intentional
     git rm -rqf --ignore-unmatch -- $pat
   done < <(sed 's/[[:space:]]*$//' "$EXCLUDE_MANIFEST")
+  if [ "$PROFILE" = metal ]; then
+    # Add only reviewed files at their original paths, without rewriting source.
+    while IFS= read -r path; do
+      [[ -z $path || $path == \#* ]] && continue
+      git checkout -q "$MAIN_COMMIT" -- "$path"
+    done < <(git show "$MAIN_COMMIT:$METAL_MANIFEST" | sed 's/[[:space:]]*$//')
+    "${ENGINETAILOR_PYTHON:-python}" -m orchestrate.metal_library project \
+      --source-ref "$MAIN_COMMIT" --output-root "$WT"
+  fi
   # Two reviewed presentation overlays. Runtime, oracle and judge bytes are
   # never generated. The receipt binds each source blob and destination path.
   GENERATED='{}'
@@ -89,10 +117,12 @@ fi
   printf '%s\n' \
     '{' \
     '  "schema_version": 2,' \
+    "  \"profile\": \"$PROFILE\"," \
     "  \"source_commit\": \"$MAIN_COMMIT\"," \
     "  \"source_tree\": \"$MAIN_TREE\"," \
     "  \"exclude_manifest_blob\": \"$EXCLUDE_MANIFEST_SHA\"," \
     "  \"path_manifest_blob\": \"$PATH_MANIFEST_SHA\"," \
+    "$METAL_FIELDS" \
     "  \"generated_files\": $GENERATED" \
     '}' > .base-source.json
   git add -A
@@ -108,6 +138,18 @@ fi
   if ! LC_ALL=C sort -c "$EXPECTED_PATHS" 2>/dev/null; then
     echo "make_base: base-manifest.paths must be bytewise sorted" >&2
     exit 1
+  fi
+  if [ "$PROFILE" = metal ]; then
+    sed -e 's/[[:space:]]*$//' -e '/^[[:space:]]*#/d' -e '/^[[:space:]]*$/d' \
+      "$METAL_MANIFEST" > "$ACTUAL_PATHS"
+    if ! LC_ALL=C sort -c "$ACTUAL_PATHS" 2>/dev/null; then
+      echo "make_base: $METAL_MANIFEST must be bytewise sorted" >&2
+      exit 1
+    fi
+    cat "$ACTUAL_PATHS" >> "$EXPECTED_PATHS"
+    "${ENGINETAILOR_PYTHON:-python}" -m orchestrate.metal_library paths \
+      --source-ref "$MAIN_COMMIT" >> "$EXPECTED_PATHS"
+    LC_ALL=C sort "$EXPECTED_PATHS" -o "$EXPECTED_PATHS"
   fi
   DUPLICATES=$(LC_ALL=C uniq -d "$EXPECTED_PATHS")
   if [ -n "$DUPLICATES" ]; then
@@ -126,20 +168,29 @@ fi
   if [ -f enginetailor/smoke.py ]; then
     "${ENGINETAILOR_PYTHON:-python}" -m enginetailor.smoke
     "${ENGINETAILOR_PYTHON:-python}" -m enginetailor.substrate
+    if [ "$PROFILE" = metal ]; then
+      "${ENGINETAILOR_PYTHON:-python}" -c 'from enginetailor.models.d3lite import kernels; [kernels.read_source(name) for name in kernels.KERNELS]; print("METAL LIBRARY CHECK PASS; CPU import and source assets only")'
+      "${ENGINETAILOR_PYTHON:-python}" -m orchestrate.metal_library check
+      "${ENGINETAILOR_PYTHON:-python}" -m orchestrate.metal_library render --check
+      "${ENGINETAILOR_PYTHON:-python}" skills/metal-profile-report/scripts/test_metal_profile.py
+    fi
     if [ "$TESTS" -eq 1 ]; then
       "${ENGINETAILOR_PYTHON:-python}" -m pytest -q tests
     fi
   fi
   if [ "$CHECK" -eq 1 ]; then
-    echo "make_base: CHECK PASS from $SOURCE_REF@$MAIN_SHA; base was not changed"
+    echo "make_base: CHECK PASS profile=$PROFILE from $SOURCE_REF@$MAIN_SHA; base refs were not changed"
     exit 0
   fi
   if git diff --cached --quiet HEAD; then
-    echo "make_base: base already matches main@${MAIN_SHA}"
+    echo "make_base: $BASE_BRANCH already matches main@${MAIN_SHA}"
     exit 0
   fi
-  git commit -qm "base: sync to main@${MAIN_SHA}"
-  echo "make_base: base -> $(git rev-parse --short HEAD) (from main@${MAIN_SHA})"
+  git commit -qm "$BASE_BRANCH: sync to main@${MAIN_SHA}"
+  if [ "$NEW_BASE" -eq 1 ]; then
+    git branch -q "$BASE_BRANCH" HEAD
+  fi
+  echo "make_base: $BASE_BRANCH -> $(git rev-parse --short HEAD) (from main@${MAIN_SHA})"
 )
 
 if [ "$CHECK" -eq 1 ]; then
@@ -149,7 +200,7 @@ fi
 cat <<EOF
 
 next:
-  git worktree add ../enginetailor-check base && (cd ../enginetailor-check && python -m enginetailor.smoke)
+  git worktree add ../enginetailor-check $BASE_BRANCH && (cd ../enginetailor-check && python -m enginetailor.smoke)
   python -m orchestrate.campaign.cli init --name <name> --target-id <target-id> \
-    --objective <objective.md>
+    --objective <objective.md> --substrate-ref $BASE_BRANCH
 EOF

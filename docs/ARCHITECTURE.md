@@ -220,6 +220,10 @@ The [existing lifecycle](TARGET-LIFECYCLE.md) remains authoritative:
 - `main` owns trusted infrastructure, qualified source and durable evidence.
 - `base` is a generated, inventory-locked starting substrate; never develop on
   it or merge its deletions back.
+- `base-metal` is an optional additive profile of that same substrate, with
+  direct-call operators, a catalogue and non-importable source references for
+  model-bound optimizations, plus Metal tools. Its policy is in
+  [the substrate guide](SUBSTRATE.md); it is not a second runtime framework.
 - `campaign/<name>` integrates verified source for one fixed target.
 - `task/<slug>` contains one bounded experiment and is archived before cleanup.
 - `target/<target-id>` publishes the qualified, manifest-bound orphan closure.

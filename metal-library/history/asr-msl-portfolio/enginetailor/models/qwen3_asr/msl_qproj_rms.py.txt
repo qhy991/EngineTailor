@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: MIT
+# Accumulation and normalization adapted from MLX, Copyright Apple Inc. 2023-2024.
+"""Candidate-only BF16 query projection/RMSNorm with two sequential row batches per SIMD."""
+
+SOURCE = r"""
+const int lane = thread_index_in_simdgroup;
+const int sg = simdgroup_index_in_threadgroup;
+const int head = threadgroup_position_in_grid.x;
+threadgroup bfloat16_t projected[128];
+#pragma clang loop unroll(disable)
+for (int batch = 0; batch < 2; ++batch) {
+    const int row = head * 128 + batch * 64 + sg * 4;
+    float result[4] = {0.0f};
+    for (int block = 0; block < 16; ++block) {
+        const int col = block * 128 + lane * 4;
+        float v[4];
+        #pragma clang loop unroll(full)
+        for (int j = 0; j < 4; ++j) v[j] = float(x[col+j]);
+        #pragma clang loop unroll(full)
+        for (int r = 0; r < 4; ++r) {
+            bfloat16_t w[4];
+            #pragma clang loop unroll(full)
+            for (int j = 0; j < 4; ++j)
+                w[j] = weight[(row+r)*2048+col+j];
+            #pragma clang loop unroll(full)
+            for (int j = 0; j < 4; ++j) result[r] += w[j] * v[j];
+        }
+    }
+    #pragma clang loop unroll(full)
+    for (int r = 0; r < 4; ++r) {
+        #pragma clang loop unroll(full)
+        for (ushort delta = 16; delta >= 1; delta >>= 1)
+            result[r] += simd_shuffle_down(result[r], delta);
+        if (lane == 0) projected[batch*64+sg*4+r] = bfloat16_t(result[r]);
+    }
+}
+threadgroup_barrier(mem_flags::mem_threadgroup);
+if (sg == 0) {
+    float acc = 0.0f;
+    for (int j = 0; j < 4; ++j) {
+        const float value = float(projected[lane*4+j]);
+        acc += value * value;
+    }
+    acc = simd_sum(acc);
+    const float inverse = metal::precise::rsqrt(acc / 128.0f + 1.0e-6f);
+    for (int j = 0; j < 4; ++j) {
+        const int d = lane*4+j;
+        const bfloat16_t normalized = bfloat16_t(float(projected[d]) * inverse);
+        out[head*128+d] = norm[d] * normalized;
+    }
+}
+"""
+
+
+def make_qproj_rms():
+    import mlx.core as mx
+
+    kernel = mx.fast.metal_kernel(
+        name="asr_qproj_rms_bf16_tg512", input_names=["x", "weight", "norm"],
+        output_names=["out"], source=SOURCE, ensure_row_contiguous=True,
+    )
+
+    def project(x, weight, norm):
+        return kernel(
+            inputs=[x, weight, norm],
+            grid=(8192, 1, 1), threadgroup=(512, 1, 1),
+            output_shapes=[(1, 1, 16, 128)], output_dtypes=[mx.bfloat16],
+        )[0]
+
+    return project

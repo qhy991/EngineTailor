@@ -38,6 +38,7 @@ campaigns/ :(exclude)campaigns/templates/OBJECTIVE.example.md
 tasks/ :(exclude)tasks/TEMPLATE.md :(exclude)tasks/TEMPLATE.bringup.md :(exclude)tasks/TEMPLATE.quantization.md
 targets/ :(exclude)targets/quantization/
 webui/
+metal-library/
 
 # CURRENT family layout: new families are excluded by default.
 # Llama now uses the shared checkpoint reader without a Qwen facade.
@@ -70,6 +71,7 @@ orchestrate/branch_migration.py
 # Launch orchestration is shared; concrete model/hardware adapters are not.
 orchestrate/experiment_adapters/ :(exclude)orchestrate/experiment_adapters/__init__.py
 orchestrate/target_mlx.py
+orchestrate/target_clef.py
 orchestrate/target_m4.py
 # Concrete M4 real-question public delivery adapter; not shared substrate.
 orchestrate/target_m4_realqa.py
@@ -97,7 +99,7 @@ skills/ :(exclude)skills/enginetailor-engine-design/ :(exclude)skills/enginetail
 .github/
 
 # Test the projected subjects. Other target names may appear as contract data.
-tests/ :(exclude)tests/test_round_progress.py :(exclude)tests/test_agent_profile.py :(exclude)tests/test_hmz_agents.py :(exclude)tests/test_hmz_dispatch.py :(exclude)tests/test_hmz_executor.py :(exclude)tests/test_hmz_flame_runtime.py :(exclude)tests/test_hmz_worker.py :(exclude)tests/test_campaign*.py :(exclude)tests/test_acceptance_runner.py :(exclude)tests/test_task_contract.py :(exclude)tests/test_workload_coverage.py :(exclude)tests/test_direction_coverage.py :(exclude)tests/test_optimization_intake.py :(exclude)tests/test_ecosystem_snapshot.py :(exclude)tests/test_external_evidence.py :(exclude)tests/test_archive_intake.py :(exclude)tests/test_capture_experiment_env.py :(exclude)tests/test_perf_metrics.py :(exclude)tests/test_smoke.py :(exclude)tests/test_checkpoint.py :(exclude)tests/fixtures/checkpoint_pre_refactor.py :(exclude)tests/test_decode_graph.py :(exclude)tests/test_minimal_substrate.py :(exclude)tests/test_naming.py :(exclude)tests/test_quantization*.py :(exclude)tests/test_task_intents.py :(exclude)tests/test_gate_source_contract.py :(exclude)tests/test_dispatch_finalization.py :(exclude)tests/test_archive_receipt_retry.py :(exclude)tests/test_archive_projection.py
+tests/ :(exclude)tests/test_round_progress.py :(exclude)tests/test_agent_profile.py :(exclude)tests/test_hmz_agents.py :(exclude)tests/test_hmz_dispatch.py :(exclude)tests/test_hmz_executor.py :(exclude)tests/test_hmz_flame_runtime.py :(exclude)tests/test_hmz_worker.py :(exclude)tests/test_campaign*.py :(exclude)tests/test_acceptance_runner.py :(exclude)tests/test_task_contract.py :(exclude)tests/test_workload_coverage.py :(exclude)tests/test_direction_coverage.py :(exclude)tests/test_optimization_intake.py :(exclude)tests/test_ecosystem_snapshot.py :(exclude)tests/test_external_evidence.py :(exclude)tests/test_archive_intake.py :(exclude)tests/test_capture_experiment_env.py :(exclude)tests/test_perf_metrics.py :(exclude)tests/test_smoke.py :(exclude)tests/test_checkpoint.py :(exclude)tests/fixtures/checkpoint_pre_refactor.py :(exclude)tests/test_decode_graph.py :(exclude)tests/test_minimal_substrate.py :(exclude)tests/test_metal_substrate.py :(exclude)tests/test_metal_library.py :(exclude)tests/test_naming.py :(exclude)tests/test_quantization*.py :(exclude)tests/test_task_intents.py :(exclude)tests/test_gate_source_contract.py :(exclude)tests/test_dispatch_finalization.py :(exclude)tests/test_archive_receipt_retry.py :(exclude)tests/test_archive_projection.py
 
 result.jsonl
 # This file also tests Qwen's legacy graph facade; shared graph tests remain on main.
