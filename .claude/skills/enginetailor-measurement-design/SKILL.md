@@ -101,8 +101,8 @@ nominates candidates.
 - Run both arms in one process when the change is code-only (share weights, toggle
   the code path per call). Fresh processes per arm add between-process variance that
   can exceed the effect by an order of magnitude.
-- Invalidate a block only by an arm-blind condition observed during it (swap-outs,
-  thermal pressure). Keep it raw, replace it up to a cap; too few valid blocks is
+- Invalidate a block only by an arm-blind condition observed during it (paging past
+  the `rank_stats` bounds, thermal pressure). Keep it raw, replace it up to a cap; too few valid blocks is
   `environment_unusable`, rerunnable, not a verdict.
 - Baseline = current frontier (last admitted source), not a fixed old anchor. A
   new frontier needs one identical-source confirmation against the same frontier.
