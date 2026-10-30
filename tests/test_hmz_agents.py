@@ -21,6 +21,7 @@ def sdk(monkeypatch):
         service_tier: str = 'default'
         provider: str = ''
         asks: object = None
+        fence: object = None
     @dataclass(frozen=True)
     class CodexConfig(Config):
         approvals: str = ''

@@ -224,7 +224,7 @@ def run_flame(*, workspace: Path, task: str, deadline: float, receipt_path: Path
                 descendants = _Descendants()
                 run = Hmz(workspace).run(
                     "flame_chase", prompt,
-                    agents={role: bounded_agent(spec, role=role) for role, spec in agents.items()},
+                    agents={role: bounded_agent(spec, role=role, workspace=workspace) for role, spec in agents.items()},
                     budget={"duration": timedelta(seconds=deadline - time.time()), "graceful": False},
                     resume=resume_epic or False,
                 )
