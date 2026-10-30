@@ -435,14 +435,37 @@ def _rollback_squash(*, cwd=None) -> None:
     _git("reset", "--merge", "HEAD", cwd=cwd)
 
 
-def _resolve_squash_auto_conflicts(*, cwd=None) -> tuple[bool, str]:
+def _candidate_ancestor_state(branch: str, path: str, *, cwd=None) -> bool:
+    """True when HEAD holds ``path`` exactly as a commit on ``branch`` left it.
+
+    A sibling squash-merged separately can put the destination on a state the
+    candidate's own history already passed through; the candidate's bytes then
+    are the verified result, and the textual conflict is only squash ancestry.
+    """
+    ours = _git("rev-parse", "--verify", "-q", f"HEAD:{path}", cwd=cwd)
+    base = _git("merge-base", "HEAD", branch, cwd=cwd)
+    if ours.returncode != 0 or base.returncode != 0:
+        return False
+    commits = _git("rev-list", f"{base.stdout.strip()}..{branch}", "--", path, cwd=cwd)
+    if commits.returncode != 0:
+        return False
+    for commit in commits.stdout.split():
+        blob = _git("rev-parse", "--verify", "-q", f"{commit}:{path}", cwd=cwd)
+        if blob.returncode == 0 and blob.stdout.strip() == ours.stdout.strip():
+            return True
+    return False
+
+
+def _resolve_squash_auto_conflicts(branch: str, *, cwd=None) -> tuple[bool, str]:
     """Keep ours / drop archive-only on squash conflicts merge.py owns.
 
     ``git merge --squash`` conflicts on EXPERIENCE.md whenever the source
     destination's inherited ledger advanced (or a false-archive residue
     landed) while the worker also
     touched it. Workers must not rewrite the pin to "fix" that; merge.py
-    appends the canonical line after archive.
+    appends the canonical line after archive. A source path conflicts only
+    when the destination already holds one of the candidate's own earlier
+    states of it; the candidate's bytes win there.
     """
     unmerged = _git(
         "diff", "--name-only", "--diff-filter=U", "--no-renames", cwd=cwd
@@ -452,10 +475,22 @@ def _resolve_squash_auto_conflicts(*, cwd=None) -> tuple[bool, str]:
     conflicted = {line for line in unmerged.stdout.splitlines() if line}
     if not conflicted:
         return False, "squash failed without unmerged paths"
-    if not all(_is_squash_auto_path(path) for path in conflicted):
-        return False, "non-auto path conflict: " + ", ".join(sorted(conflicted)[:8])
+    source = {path for path in conflicted if not _is_squash_auto_path(path)}
+    diverged = sorted(
+        path for path in source if not _candidate_ancestor_state(branch, path, cwd=cwd)
+    )
+    if diverged:
+        return False, "non-auto path conflict: " + ", ".join(diverged[:8])
 
     for path in sorted(conflicted):
+        if path in source:
+            taken = _git("checkout", "--theirs", "--", path, cwd=cwd)
+            if taken.returncode != 0:
+                return False, f"cannot take candidate {path}: {taken.stderr.strip()[:160]}"
+            staged = _git("add", "--", path, cwd=cwd)
+            if staged.returncode != 0:
+                return False, f"cannot stage candidate {path}: {staged.stderr.strip()[:160]}"
+            continue
         if path in SQUASH_OURS_PATHS:
             kept = _git("checkout", "--ours", "--", path, cwd=cwd)
             if kept.returncode != 0:
@@ -506,7 +541,7 @@ def _squash_worker_source(
 
     squash = _git("merge", "--squash", branch, cwd=cwd)
     if squash.returncode != 0:
-        ok, detail = _resolve_squash_auto_conflicts(cwd=cwd)
+        ok, detail = _resolve_squash_auto_conflicts(branch, cwd=cwd)
         if not ok:
             _rollback_squash(cwd=cwd)
             conflict = (squash.stdout + squash.stderr).strip()[:240]
