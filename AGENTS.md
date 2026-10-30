@@ -164,36 +164,46 @@ only listed by name in a session does not get read. Open the `SKILL.md` that
 fits the decision before you make it, and cite in your task, plan or RESULT
 which skills, recipes and wiki pages you used.
 
-| When | Read |
-|---|---|
-| Writing a TASK, judge, evaluator or admission rule | `skills/enginetailor-measurement-design/SKILL.md`; on Apple silicon also its `references/metal.md` |
-| Before coding a speedup or citing headroom | `skills/enginetailor-profiling/SKILL.md` |
-| Profiling Metal/MLX/MSL (System Trace, GPU capture, counters) | `skills/metal-profile-report/SKILL.md` |
-| Neural Engine or Core ML work | `.claude/skills/apple-ane/SKILL.md` |
-| CUDA timeline or launch-bound work | `skills/nsys-enginetailor/SKILL.md`, `skills/enginetailor-launch-graph/SKILL.md` |
-| Changing execution order, state, graph scope or layout | `skills/enginetailor-engine-design/SKILL.md` |
-| A candidate changes numerics, or a gate fails | `skills/enginetailor-acceptance/SKILL.md` |
-| Choosing the next experiment or replanning a plateau | `skills/enginetailor-hillclimb/SKILL.md` |
+The backend is a property of the task, not of the host. Take it from the
+contract's `execution_platform`, else from the `hardware` the task declares.
+Use the shared rows below plus only the rows for that backend; a Mac can
+dispatch a CUDA task, and a CUDA task must not be told to read Metal material.
 
-Two retrieval libraries sit outside this repository. Query them before you
-choose a lever, and treat what they return as hypotheses to re-verify on this
-target, never as acceptance. They are CPU-only and need no network.
+| Backend | When | Read |
+|---|---|---|
+| any | Writing a TASK, judge, evaluator or admission rule | `skills/enginetailor-measurement-design/SKILL.md` |
+| any | Before coding a speedup or citing headroom | `skills/enginetailor-profiling/SKILL.md` |
+| any | Changing execution order, state, graph scope or layout | `skills/enginetailor-engine-design/SKILL.md` |
+| any | A candidate changes numerics, or a gate fails | `skills/enginetailor-acceptance/SKILL.md` |
+| any | Choosing the next experiment or replanning a plateau | `skills/enginetailor-hillclimb/SKILL.md` |
+| Metal | Measurement on Apple silicon | `skills/enginetailor-measurement-design/references/metal.md` |
+| Metal | Profiling Metal/MLX/MSL (System Trace, GPU capture, counters) | `skills/metal-profile-report/SKILL.md` |
+| Metal | Neural Engine or Core ML work | `.claude/skills/apple-ane/SKILL.md` |
+| CUDA | Timeline, graph capture or launch-bound work | `skills/nsys-enginetailor/SKILL.md`, `skills/enginetailor-launch-graph/SKILL.md` |
+| CUDA | One kernel's counters | the `ncu-report-skill` skill where installed |
 
-- **Metal KernelWiki** (Apple Silicon, MLX, MSL, llama.cpp Metal). Run
-  `"$ENGINETAILOR_METAL_KERNELWIKI/mwiki" query "<symptom>" --limit 5`, then
-  `mwiki get <page-id>`. The checkout is `qhy991/metal-kernelwiki`. Launch
-  scripts on the Mac hosts export `ENGINETAILOR_METAL_KERNELWIKI`, and
-  `orchestrate/spawn.sh` names it in the worker prompt when it is set.
-- **engine-optimization-recipes** (EngineTailor and OMOE recipes merged, with
-  Chinese and English symptom search). Use the installed
-  `engine-optimization-recipes` skill, or `python3 eor query "<symptom>"` in a
-  `qhy991/engine-optimization-recipes` checkout. The canonical copy of this
-  repository's recipes is still `recipes/`.
+Retrieval libraries sit outside this repository. Query the one for the task's
+backend, and the shared recipe library, before you choose a lever. Treat what
+they return as hypotheses to re-verify on this target, never as acceptance.
+They are CPU-only and need no network.
 
-When you write a task, name the skills and wiki queries the worker must use in
+| Backend | Library | Query |
+|---|---|---|
+| any | `qhy991/engine-optimization-recipes` (EngineTailor and OMOE recipes, Chinese and English symptom search) | the installed `engine-optimization-recipes` skill, or `python3 eor query "<symptom>"`; this repository's `recipes/` stays canonical |
+| Metal | `qhy991/metal-kernelwiki` (Apple Silicon, MLX, MSL, llama.cpp Metal) | `"$ENGINETAILOR_METAL_KERNELWIKI/mwiki" query "<symptom>" --limit 5`, then `mwiki get <page-id>` |
+| ROCm / CDNA | `qhy991/ROCm-KernelWiki-Q` | `python3 scripts/query.py "<symptom>"`, then `scripts/get_page.py <id>` |
+| Hygon DCU gfx938 | `qhy991/bw1100-kernelwiki` | `./bwiki query "<symptom>" --limit 5`, then `./bwiki get <id>` |
+| MetaX C550/C500 | `qhy991/metax-kernelwiki` | `python3 scripts/wiki.py search <term>`, then `show <id>` |
+
+Only the Metal path is wired into dispatch today. `orchestrate/spawn.sh` names
+the Metal KernelWiki in a Metal worker's prompt when the launch environment
+sets `ENGINETAILOR_METAL_KERNELWIKI`, as the Mac launch scripts do. For another
+backend, put the library path and query in the task itself.
+
+When you write a task, name the skills and library queries for its backend in
 its "Skills and tools" record (`tasks/TEMPLATE.md` section 1e) and its decision
-protocol. If a skill or a wiki checkout is missing on the host, record it as a
-missing capability. Do not let the worker proceed as if it had read it.
+protocol. If a skill or a library checkout is missing on the host, record it as
+a missing capability. Do not let the worker proceed as if it had read it.
 
 Read applicable skills, recipes and decision-critical source in the role making
 the decision. Cite previously read unchanged content where the task permits reuse;
@@ -370,8 +380,8 @@ Then read `TASK.md` for the evidence and option menu. Do exactly that.
    candidate, an ANTI recipe is one you skip unless its stated preconditions
    have flipped, a CONDITIONAL recipe tells you what to check first. Cite the
    consulted recipe ids in RESULT.md and say whether each held on your target.
-   On a Metal target also query the Metal KernelWiki for your symptom, and open
-   the skills listed under
+   Then query the knowledge library for your task's backend, and open the
+   skills listed for that backend under
    [knowledge sources](#knowledge-sources-every-optimization-agent-uses) that
    fit the task. Cite the pages and skills you used in RESULT.md.
    Then reuse: wire in an existing implementation (torch `sdpa`, FlashInfer,
@@ -491,9 +501,10 @@ python -m enginetailor campaign start <campaign>
    the ledger is a backlog entry, never a dispatch justification.
 2. **Write the task.** Copy `tasks/TEMPLATE.md`, fill the `(model, hardware,
    workload SLA)` and the reuse-first option menu. Name the skills and
-   KernelWiki or recipe-library queries the worker must use (see
-   [knowledge sources](#knowledge-sources-every-optimization-agent-uses)), and
-   set `ENGINETAILOR_METAL_KERNELWIKI` in a Metal campaign's launch environment. Pin the metric hard, leave the
+   library queries for the task's backend that the worker must use (see
+   [knowledge sources](#knowledge-sources-every-optimization-agent-uses)). For
+   a Metal campaign, set `ENGINETAILOR_METAL_KERNELWIKI` in its launch
+   environment. Pin the metric hard, leave the
    method open. Bind the experiment's real-input suite, frozen original corpus,
    generation protocol and per-round semantic review requirements in its
    campaign/TASK evidence before dispatch. Per A4 the spec must pre-register an explicit **acceptance
