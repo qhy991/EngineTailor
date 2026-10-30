@@ -1,0 +1,65 @@
+workload start 00:47:14 swap=1296.38M
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+wrote /Users/haiyan-mini/Agent4Kernel/et-q35d/targets/qwen35-4b-dlite-m4-bf16-v1/workload.json sha256 3f44660ad926b4a834bcd94dba3903e45c0380dee75171b7d5efd66a69bd0331
+originals start 00:47:15 swap=1296.38M
+{"id": "tool-zh-search", "tokens": 39, "finish_reason": "eos", "seconds": 4.98, "peak_gb": 8.87}
+{"id": "tool-en-read", "tokens": 30, "finish_reason": "eos", "seconds": 3.71, "peak_gb": 8.86}
+{"id": "tool-zh-json", "tokens": 21, "finish_reason": "eos", "seconds": 2.25, "peak_gb": 8.59}
+{"id": "tool-en-route", "tokens": 23, "finish_reason": "eos", "seconds": 2.41, "peak_gb": 8.59}
+{"id": "code-zh-fix", "tokens": 18, "finish_reason": "eos", "seconds": 1.93, "peak_gb": 8.58}
+{"id": "code-en-fix", "tokens": 54, "finish_reason": "eos", "seconds": 5.16, "peak_gb": 8.59}
+{"id": "code-zh-review", "tokens": 256, "finish_reason": "length", "seconds": 23.24, "peak_gb": 8.58}
+{"id": "code-en-test", "tokens": 79, "finish_reason": "eos", "seconds": 7.43, "peak_gb": 8.59}
+{"id": "retrieve-en-exception", "tokens": 53, "finish_reason": "eos", "seconds": 9.52, "peak_gb": 9.05}
+{"id": "retrieve-zh-exception", "tokens": 35, "finish_reason": "eos", "seconds": 7.98, "peak_gb": 9.05}
+{"id": "retrieve-en-summary", "tokens": 75, "finish_reason": "eos", "seconds": 7.26, "peak_gb": 8.62}
+{"id": "retrieve-zh-table", "tokens": 22, "finish_reason": "eos", "seconds": 2.32, "peak_gb": 8.59}
+{"id": "history-zh-plan", "tokens": 50, "finish_reason": "eos", "seconds": 4.97, "peak_gb": 8.67}
+{"id": "history-zh-correction", "tokens": 9, "finish_reason": "eos", "seconds": 1.3, "peak_gb": 8.67}
+{"id": "history-en-plan", "tokens": 44, "finish_reason": "eos", "seconds": 4.43, "peak_gb": 8.65}
+{"id": "history-en-correction", "tokens": 9, "finish_reason": "eos", "seconds": 1.3, "peak_gb": 8.65}
+{"id": "qwen35_4b-agent-16384", "tokens": 256, "finish_reason": "length", "seconds": 66.18, "peak_gb": 9.74}
+{"id": "qwen35_4b-agent-32768", "tokens": 124, "finish_reason": "eos", "seconds": 112.68, "peak_gb": 10.58}
+{"id": "qwen35_4b-agent-4096", "tokens": 124, "finish_reason": "eos", "seconds": 20.48, "peak_gb": 9.13}
+{"id": "qwen35_4b-agent-8192", "tokens": 126, "finish_reason": "eos", "seconds": 31.04, "peak_gb": 9.33}
+{"id": "qwen35_4b-documents-1024", "tokens": 256, "finish_reason": "length", "seconds": 25.13, "peak_gb": 9.0}
+{"id": "qwen35_4b-documents-16384", "tokens": 256, "finish_reason": "length", "seconds": 66.89, "peak_gb": 9.74}
+{"id": "qwen35_4b-documents-2048", "tokens": 256, "finish_reason": "length", "seconds": 27.65, "peak_gb": 9.05}
+{"id": "qwen35_4b-documents-32768", "tokens": 256, "finish_reason": "length", "seconds": 130.05, "peak_gb": 10.58}
+{"id": "qwen35_4b-documents-4096", "tokens": 256, "finish_reason": "length", "seconds": 32.54, "peak_gb": 9.13}
+{"id": "qwen35_4b-documents-8192", "tokens": 256, "finish_reason": "length", "seconds": 43.41, "peak_gb": 9.33}
+wrote /Users/haiyan-mini/Agent4Kernel/et-q35d/targets/qwen35-4b-dlite-m4-bf16-v1/reference/originals.json sha256 1bc152b072ff5811a79e7b29c48c47d371d3569a79fc9bd0be2e459204cd4bb2
+oracle start 00:58:09 swap=2148.25M
+{"id": "tool-zh-search", "language": "zh", "trajectory_agreement": 1.0, "seconds": 2.6, "peak_gb": 9.88}
+{"id": "tool-en-read", "language": "en", "trajectory_agreement": 1.0, "seconds": 2.1, "peak_gb": 9.87}
+{"id": "tool-zh-json", "language": "zh", "trajectory_agreement": 1.0, "seconds": 1.1, "peak_gb": 9.61}
+{"id": "tool-en-route", "language": "en", "trajectory_agreement": 1.0, "seconds": 1.1, "peak_gb": 9.61}
+{"id": "code-zh-fix", "language": "zh", "trajectory_agreement": 1.0, "seconds": 1.1, "peak_gb": 9.6}
+{"id": "code-en-fix", "language": "en", "trajectory_agreement": 1.0, "seconds": 1.1, "peak_gb": 9.69}
+{"id": "code-zh-review", "language": "zh", "trajectory_agreement": 0.98046875, "seconds": 1.8, "peak_gb": 10.04}
+{"id": "code-en-test", "language": "en", "trajectory_agreement": 1.0, "seconds": 1.3, "peak_gb": 9.72}
+{"id": "retrieve-en-exception", "language": "en", "trajectory_agreement": 1.0, "seconds": 8.1, "peak_gb": 10.17}
+{"id": "retrieve-zh-exception", "language": "zh", "trajectory_agreement": 0.9714285714285714, "seconds": 8.2, "peak_gb": 10.17}
+{"id": "retrieve-en-summary", "language": "en", "trajectory_agreement": 1.0, "seconds": 1.4, "peak_gb": 9.72}
+{"id": "retrieve-zh-table", "language": "zh", "trajectory_agreement": 1.0, "seconds": 1.1, "peak_gb": 9.62}
+{"id": "history-zh-plan", "language": "zh", "trajectory_agreement": 1.0, "seconds": 1.3, "peak_gb": 9.71}
+{"id": "history-zh-correction", "language": "zh", "trajectory_agreement": 1.0, "seconds": 1.2, "peak_gb": 9.71}
+{"id": "history-en-plan", "language": "en", "trajectory_agreement": 0.9772727272727273, "seconds": 1.3, "peak_gb": 9.69}
+{"id": "history-en-correction", "language": "en", "trajectory_agreement": 1.0, "seconds": 1.2, "peak_gb": 9.69}
+{"id": "qwen35_4b-agent-16384", "language": "en", "trajectory_agreement": 0.99609375, "seconds": 71.0, "peak_gb": 11.49}
+{"id": "qwen35_4b-agent-32768", "language": "en", "trajectory_agreement": 1.0, "seconds": 243.3, "peak_gb": 13.01}
+{"id": "qwen35_4b-agent-4096", "language": "en", "trajectory_agreement": 1.0, "seconds": 15.2, "peak_gb": 10.28}
+{"id": "qwen35_4b-agent-8192", "language": "en", "trajectory_agreement": 1.0, "seconds": 31.3, "peak_gb": 10.63}
+{"id": "qwen35_4b-documents-1024", "language": "en", "trajectory_agreement": 0.984375, "seconds": 5.0, "peak_gb": 10.12}
+{"id": "qwen35_4b-documents-16384", "language": "en", "trajectory_agreement": 0.98828125, "seconds": 74.3, "peak_gb": 11.49}
+{"id": "qwen35_4b-documents-2048", "language": "en", "trajectory_agreement": 0.98828125, "seconds": 8.7, "peak_gb": 10.22}
+{"id": "qwen35_4b-documents-32768", "language": "en", "trajectory_agreement": 0.9921875, "seconds": 236.0, "peak_gb": 13.01}
+{"id": "qwen35_4b-documents-4096", "language": "en", "trajectory_agreement": 0.9921875, "seconds": 15.7, "peak_gb": 10.28}
+{"id": "qwen35_4b-documents-8192", "language": "en", "trajectory_agreement": 0.9921875, "seconds": 31.5, "peak_gb": 10.63}
+wrote /Users/haiyan-mini/Agent4Kernel/et-q35d/targets/qwen35-4b-dlite-m4-bf16-v1/reference/oracle.json sha256 0322d573b5adf2c57b40e19dfe6d3ffb0b72cd4721d57fb7d8282e80ff56ff8a
+calibrate start 01:11:02 swap=1985.88M
+stock_single_row True 0.99195 {'zh': 0.98667, 'en': 0.99289} confident 1.0
+engine_8_row_verify True 0.99128 {'zh': 0.98889, 'en': 0.99171} confident 1.0
+corrupted_control False 0.0 {'zh': 0.0, 'en': 0.0} confident 0.0
+wrote /Users/haiyan-mini/Agent4Kernel/et-q35d/targets/qwen35-4b-dlite-m4-bf16-v1/reference/calibration.json sha256 b64dc3962090851ad44ef9e78c2778601009035bec3ae7124e8642cadd05a846
+FREEZE_DONE 01:29:16

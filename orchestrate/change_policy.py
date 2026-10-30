@@ -31,6 +31,17 @@ WHOLE_FILE_PATTERNS = (
     'enginetailor/models/jev/bench.py',
     'enginetailor/models/jev/run.py',
     'enginetailor/models/jev/smoke.py',
+    # Qwen3.5-4B + DLite: identities, frozen workload/oracle builder, rule, registered gate and paired bench.
+    'enginetailor/models/qwen35_dlite/__init__.py',
+    'enginetailor/models/qwen35_dlite/contract.py',
+    'enginetailor/models/qwen35_dlite/reference.py',
+    'enginetailor/models/qwen35_dlite/gate.py',
+    'enginetailor/models/qwen35_dlite/gate_final.py',
+    'enginetailor/models/qwen35_dlite/bench.py',
+    'enginetailor/models/qwen35_dlite/smoke.py',
+    'tests/test_qwen35_dlite.py',
+    'targets/qwen35-4b-dlite-m4-bf16-v1/workload.json',
+    'targets/qwen35-4b-dlite-m4-bf16-v1/reference/**',
     # Clef-Flash: the oracle, comparator, protocol, chip-to-rule selection and request suite.
     'enginetailor/models/clef_flash/__init__.py',
     'enginetailor/models/clef_flash/chip.py',
