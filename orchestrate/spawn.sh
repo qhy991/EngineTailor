@@ -260,20 +260,35 @@ ENV_HINT="${TARGET_ENV_COMMAND}; export TMPDIR=$(printf %q "$TASK_TMPDIR"); ${SH
 
 # Lightweight decision protocol: agent chooses levers; must not skip evidence.
 # Not a KerSor/KDA hard router — method stays open inside TASK.md constraints.
-# A skill that is only listed by name went unread, so Metal workers are pointed at
-# the Apple profiling and measurement skills, and at the Metal KernelWiki when the
-# host provides a checkout.
-PLATFORM="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("execution_platform") or "")' "$TASK_CONTRACT_TMP")"
-if [ -z "$PLATFORM" ] && [ "$(uname -s)" = Darwin ]; then PLATFORM=metal; fi
-if [ "$PLATFORM" = metal ]; then
-  EVIDENCE_STEP='read skills/enginetailor-profiling/SKILL.md, skills/metal-profile-report/SKILL.md and skills/enginetailor-measurement-design/SKILL.md with its references/metal.md (and .claude/skills/apple-ane/SKILL.md for Neural Engine work); measure as those skills direct'
-  KERNELWIKI="${ENGINETAILOR_METAL_KERNELWIKI:-}"
-  if [ -n "$KERNELWIKI" ] && [ -x "$KERNELWIKI/mwiki" ]; then
-    EVIDENCE_STEP+="; query the Metal KernelWiki for the symptom first ($(printf %q "$KERNELWIKI/mwiki") query '<symptom>' --limit 5, CPU-only) and cite the pages you used"
-  fi
-else
-  EVIDENCE_STEP='read skills/enginetailor-profiling/SKILL.md (and nsys-enginetailor / ncu-report-skill when needed); measure with enginetailor.models.qwen3.profile / enginetailor.models.qwen3.profile_ops / nsys / ncu as that skill directs'
-fi
+# A skill that is only listed by name went unread, so the worker is pointed at
+# the skills and KernelWiki of the task's own backend. The backend comes from the
+# task (execution_platform, else its declared hardware), never from the host:
+# a Mac controller can dispatch a CUDA task.
+PLATFORM="$(python3 - "$TASK_CONTRACT_TMP" <<'PY'
+import json, re, sys
+contract = json.load(open(sys.argv[1]))
+platform = (contract.get("execution_platform") or "").strip().lower()
+hardware = ((contract.get("target") or {}).get("hardware") or "").lower()
+if not platform and hardware:
+    if re.search(r"apple|\bm[1-9]\b|applegpu|metal", hardware):
+        platform = "metal"
+    elif re.search(r"nvidia|cuda|\bsm_?\d+|\b[abhl]\d{2,3}\b|rtx|jetson|orin", hardware):
+        platform = "cuda"
+print(platform)
+PY
+)"
+case "$PLATFORM" in
+  metal)
+    EVIDENCE_STEP='read skills/enginetailor-profiling/SKILL.md, skills/metal-profile-report/SKILL.md and skills/enginetailor-measurement-design/SKILL.md with its references/metal.md (and .claude/skills/apple-ane/SKILL.md for Neural Engine work); measure as those skills direct'
+    KERNELWIKI="${ENGINETAILOR_METAL_KERNELWIKI:-}"
+    if [ -n "$KERNELWIKI" ] && [ -x "$KERNELWIKI/mwiki" ]; then
+      EVIDENCE_STEP+="; query the Metal KernelWiki for the symptom first ($(printf %q "$KERNELWIKI/mwiki") query '<symptom>' --limit 5, CPU-only) and cite the pages you used"
+    fi ;;
+  cuda)
+    EVIDENCE_STEP='read skills/enginetailor-profiling/SKILL.md (and nsys-enginetailor / ncu-report-skill when needed); measure with enginetailor.models.qwen3.profile / enginetailor.models.qwen3.profile_ops / nsys / ncu as that skill directs' ;;
+  *)
+    EVIDENCE_STEP='read skills/enginetailor-profiling/SKILL.md and the backend rows of "Knowledge sources every optimization agent uses" in AGENTS.md that match TASK.md hardware; measure as those skills direct' ;;
+esac
 DECISION_PROTOCOL="Decision protocol (YOU choose the levers; do not skip steps): (1) MEMORY — skim recipes/INDEX.md + EXPERIENCE.md for this op-class; treat ANTI/REJECTED as default-skip unless preconditions flipped. (2) EVIDENCE — before coding a speedup, ${EVIDENCE_STEP}; name the top kernels or wall share in RESULT."
 DECISION_PROTOCOL+=' (3) HYPOTHESIS — pick 1-2 levers yourself (reuse backend, fusion, bitwidth, layout, graph, epilogue, vendor deepen, …) and write the falsifiable claim. (4) TRY — smoke after every edit; gate is the only accept authority; keep variants with VERDICT. (5) JUDGE — you decide MERGED-PARTIAL vs STOP vs next candidate; if STOP, say what evidence would reopen it. Do not stall after GATE PASS — commit worker-owned source/tests/recipes, finish the uncommitted RESULT.md, run the handoff check, then print TASK-DONE.'
 

@@ -31,17 +31,14 @@ the authority for request completion, remaining budget or source qualification.
 
 ### Skills and knowledge libraries
 
-Before choosing a lever, open the repository skills that fit this task; each is
-listed with its trigger in `AGENTS.md` under "Knowledge sources every
-optimization agent uses". A skill name in your session listing is not a reading.
-On a Metal target read `skills/metal-profile-report/SKILL.md` and
-`skills/enginetailor-measurement-design/references/metal.md`, and read
-`.claude/skills/apple-ane/SKILL.md` for Neural Engine work. When
-`ENGINETAILOR_METAL_KERNELWIKI` is set, query
-`"$ENGINETAILOR_METAL_KERNELWIKI/mwiki" query "<symptom>" --limit 5` first.
-Wiki pages and recipes are hypotheses for this target, never acceptance. List
-the skills, recipe ids and wiki page ids you used in RESULT.md. Report a
-missing skill or checkout as a missing capability.
+Before choosing a lever, open the repository skills that fit this task, and
+query the knowledge library for this task's backend. `AGENTS.md` lists both
+under "Knowledge sources every optimization agent uses". Use only the rows for
+the backend this task targets, which its contract's `execution_platform` or
+the `hardware` in `TASK.md` names. A skill name in your session listing is not
+a reading. Wiki pages and recipes are hypotheses for this target, never
+acceptance. List the skills, recipe ids and wiki page ids you used in
+RESULT.md. Report a missing skill or library checkout as a missing capability.
 
 ### Machine-enforced delivery boundary
 
