@@ -260,7 +260,22 @@ ENV_HINT="${TARGET_ENV_COMMAND}; export TMPDIR=$(printf %q "$TASK_TMPDIR"); ${SH
 
 # Lightweight decision protocol: agent chooses levers; must not skip evidence.
 # Not a KerSor/KDA hard router — method stays open inside TASK.md constraints.
-DECISION_PROTOCOL='Decision protocol (YOU choose the levers; do not skip steps): (1) MEMORY — skim recipes/INDEX.md + EXPERIENCE.md for this op-class; treat ANTI/REJECTED as default-skip unless preconditions flipped. (2) EVIDENCE — before coding a speedup, read skills/enginetailor-profiling/SKILL.md (and nsys-enginetailor / ncu-report-skill when needed); measure with enginetailor.models.qwen3.profile / enginetailor.models.qwen3.profile_ops / nsys / ncu as that skill directs; name the top kernels or wall share in RESULT. (3) HYPOTHESIS — pick 1-2 levers yourself (reuse backend, fusion, bitwidth, layout, graph, epilogue, vendor deepen, …) and write the falsifiable claim. (4) TRY — smoke after every edit; gate is the only accept authority; keep variants with VERDICT. (5) JUDGE — you decide MERGED-PARTIAL vs STOP vs next candidate; if STOP, say what evidence would reopen it. Do not stall after GATE PASS — commit worker-owned source/tests/recipes, finish the uncommitted RESULT.md, run the handoff check, then print TASK-DONE.'
+# A skill that is only listed by name went unread, so Metal workers are pointed at
+# the Apple profiling and measurement skills, and at the Metal KernelWiki when the
+# host provides a checkout.
+PLATFORM="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("execution_platform") or "")' "$TASK_CONTRACT_TMP")"
+if [ -z "$PLATFORM" ] && [ "$(uname -s)" = Darwin ]; then PLATFORM=metal; fi
+if [ "$PLATFORM" = metal ]; then
+  EVIDENCE_STEP='read skills/enginetailor-profiling/SKILL.md, skills/metal-profile-report/SKILL.md and skills/enginetailor-measurement-design/SKILL.md with its references/metal.md (and .claude/skills/apple-ane/SKILL.md for Neural Engine work); measure as those skills direct'
+  KERNELWIKI="${ENGINETAILOR_METAL_KERNELWIKI:-}"
+  if [ -n "$KERNELWIKI" ] && [ -x "$KERNELWIKI/mwiki" ]; then
+    EVIDENCE_STEP+="; query the Metal KernelWiki for the symptom first ($(printf %q "$KERNELWIKI/mwiki") query '<symptom>' --limit 5, CPU-only) and cite the pages you used"
+  fi
+else
+  EVIDENCE_STEP='read skills/enginetailor-profiling/SKILL.md (and nsys-enginetailor / ncu-report-skill when needed); measure with enginetailor.models.qwen3.profile / enginetailor.models.qwen3.profile_ops / nsys / ncu as that skill directs'
+fi
+DECISION_PROTOCOL="Decision protocol (YOU choose the levers; do not skip steps): (1) MEMORY — skim recipes/INDEX.md + EXPERIENCE.md for this op-class; treat ANTI/REJECTED as default-skip unless preconditions flipped. (2) EVIDENCE — before coding a speedup, ${EVIDENCE_STEP}; name the top kernels or wall share in RESULT."
+DECISION_PROTOCOL+=' (3) HYPOTHESIS — pick 1-2 levers yourself (reuse backend, fusion, bitwidth, layout, graph, epilogue, vendor deepen, …) and write the falsifiable claim. (4) TRY — smoke after every edit; gate is the only accept authority; keep variants with VERDICT. (5) JUDGE — you decide MERGED-PARTIAL vs STOP vs next candidate; if STOP, say what evidence would reopen it. Do not stall after GATE PASS — commit worker-owned source/tests/recipes, finish the uncommitted RESULT.md, run the handoff check, then print TASK-DONE.'
 
 if [ -n "$VENV" ]; then
   VENDOR_POLICY='Portable-venv policy: honor TASK.md as the environment source of truth. Do not run the CUDA vendor probe unless TASK.md explicitly targets CUDA. The shared venv is immutable inside workers: do not pip install, uninstall, or upgrade anything, including small runtime dependencies, and never mutate stock site-packages. If an import is missing, STOP and escalate so the manager can repair and re-freeze the environment before any parallel fan-out. Prefer public backend APIs before custom code.'
@@ -324,6 +339,7 @@ SESSION_ENV=(
   -e "ENGINETAILOR_JEV_WORKLOAD=${ENGINETAILOR_JEV_WORKLOAD:-}"
   -e "ENGINETAILOR_JEV_ANCHORS=${ENGINETAILOR_JEV_ANCHORS:-}"
   -e "ENGINETAILOR_CLAUDE_WORKER_PERMISSION=${ENGINETAILOR_CLAUDE_WORKER_PERMISSION:-}"
+  -e "ENGINETAILOR_METAL_KERNELWIKI=${ENGINETAILOR_METAL_KERNELWIKI:-}"
 )
 SESSION_COMMAND=()
 if [ "$EXECUTOR" != spawn ]; then
