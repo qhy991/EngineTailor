@@ -29,6 +29,20 @@ Record the next decision and missing evidence without authorizing a new request
 or overwriting historical outcomes. A handoff summary is a reading aid, not
 the authority for request completion, remaining budget or source qualification.
 
+### Skills and knowledge libraries
+
+Before choosing a lever, open the repository skills that fit this task; each is
+listed with its trigger in `AGENTS.md` under "Knowledge sources every
+optimization agent uses". A skill name in your session listing is not a reading.
+On a Metal target read `skills/metal-profile-report/SKILL.md` and
+`skills/enginetailor-measurement-design/references/metal.md`, and read
+`.claude/skills/apple-ane/SKILL.md` for Neural Engine work. When
+`ENGINETAILOR_METAL_KERNELWIKI` is set, query
+`"$ENGINETAILOR_METAL_KERNELWIKI/mwiki" query "<symptom>" --limit 5` first.
+Wiki pages and recipes are hypotheses for this target, never acceptance. List
+the skills, recipe ids and wiki page ids you used in RESULT.md. Report a
+missing skill or checkout as a missing capability.
+
 ### Machine-enforced delivery boundary
 
 - Commit worker-owned source, tests, recipes, and reproducible vendored code.

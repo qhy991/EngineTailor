@@ -156,6 +156,45 @@ the exact request, candidate and workload before taking the next action. A stale
 override a trusted terminal result. Keep reported claims separate from independent
 verification. No compact summary grants additional experiments, retries or time.
 
+## Knowledge sources every optimization agent uses
+
+Repository skills are in `skills/` (mirrored in `.claude/skills/` and
+`.agents/skills/`), and `apple-ane` is in `.claude/skills/`. A skill that is
+only listed by name in a session does not get read. Open the `SKILL.md` that
+fits the decision before you make it, and cite in your task, plan or RESULT
+which skills, recipes and wiki pages you used.
+
+| When | Read |
+|---|---|
+| Writing a TASK, judge, evaluator or admission rule | `skills/enginetailor-measurement-design/SKILL.md`; on Apple silicon also its `references/metal.md` |
+| Before coding a speedup or citing headroom | `skills/enginetailor-profiling/SKILL.md` |
+| Profiling Metal/MLX/MSL (System Trace, GPU capture, counters) | `skills/metal-profile-report/SKILL.md` |
+| Neural Engine or Core ML work | `.claude/skills/apple-ane/SKILL.md` |
+| CUDA timeline or launch-bound work | `skills/nsys-enginetailor/SKILL.md`, `skills/enginetailor-launch-graph/SKILL.md` |
+| Changing execution order, state, graph scope or layout | `skills/enginetailor-engine-design/SKILL.md` |
+| A candidate changes numerics, or a gate fails | `skills/enginetailor-acceptance/SKILL.md` |
+| Choosing the next experiment or replanning a plateau | `skills/enginetailor-hillclimb/SKILL.md` |
+
+Two retrieval libraries sit outside this repository. Query them before you
+choose a lever, and treat what they return as hypotheses to re-verify on this
+target, never as acceptance. They are CPU-only and need no network.
+
+- **Metal KernelWiki** (Apple Silicon, MLX, MSL, llama.cpp Metal). Run
+  `"$ENGINETAILOR_METAL_KERNELWIKI/mwiki" query "<symptom>" --limit 5`, then
+  `mwiki get <page-id>`. The checkout is `qhy991/metal-kernelwiki`. Launch
+  scripts on the Mac hosts export `ENGINETAILOR_METAL_KERNELWIKI`, and
+  `orchestrate/spawn.sh` names it in the worker prompt when it is set.
+- **engine-optimization-recipes** (EngineTailor and OMOE recipes merged, with
+  Chinese and English symptom search). Use the installed
+  `engine-optimization-recipes` skill, or `python3 eor query "<symptom>"` in a
+  `qhy991/engine-optimization-recipes` checkout. The canonical copy of this
+  repository's recipes is still `recipes/`.
+
+When you write a task, name the skills and wiki queries the worker must use in
+its "Skills and tools" record (`tasks/TEMPLATE.md` section 1e) and its decision
+protocol. If a skill or a wiki checkout is missing on the host, record it as a
+missing capability. Do not let the worker proceed as if it had read it.
+
 Read applicable skills, recipes and decision-critical source in the role making
 the decision. Cite previously read unchanged content where the task permits reuse;
 reread relevant changes to contracts, APIs or evidence. Do not use another role's
@@ -331,6 +370,10 @@ Then read `TASK.md` for the evidence and option menu. Do exactly that.
    candidate, an ANTI recipe is one you skip unless its stated preconditions
    have flipped, a CONDITIONAL recipe tells you what to check first. Cite the
    consulted recipe ids in RESULT.md and say whether each held on your target.
+   On a Metal target also query the Metal KernelWiki for your symptom, and open
+   the skills listed under
+   [knowledge sources](#knowledge-sources-every-optimization-agent-uses) that
+   fit the task. Cite the pages and skills you used in RESULT.md.
    Then reuse: wire in an existing implementation (torch `sdpa`, FlashInfer,
    sgl-kernel, Triton, whole paths) before writing anything custom.
 2. **Smoke first, then measure.** Run `python -m enginetailor.smoke` (CPU-only,
@@ -447,7 +490,10 @@ python -m enginetailor campaign start <campaign>
    for an **OPEN cell** against an **ELIGIBLE** backlog item; a `NEXT:` line in
    the ledger is a backlog entry, never a dispatch justification.
 2. **Write the task.** Copy `tasks/TEMPLATE.md`, fill the `(model, hardware,
-   workload SLA)` and the reuse-first option menu. Pin the metric hard, leave the
+   workload SLA)` and the reuse-first option menu. Name the skills and
+   KernelWiki or recipe-library queries the worker must use (see
+   [knowledge sources](#knowledge-sources-every-optimization-agent-uses)), and
+   set `ENGINETAILOR_METAL_KERNELWIKI` in a Metal campaign's launch environment. Pin the metric hard, leave the
    method open. Bind the experiment's real-input suite, frozen original corpus,
    generation protocol and per-round semantic review requirements in its
    campaign/TASK evidence before dispatch. Per A4 the spec must pre-register an explicit **acceptance
