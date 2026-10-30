@@ -76,7 +76,7 @@ class RuntimeTests(unittest.TestCase):
         self.descendants.close.return_value = []
         for change in (
             patch.dict(sys.modules, {"hmz.sdk": sdk, "hmz.runtime.epic": epic}),
-            patch.object(runtime, "bounded_agent", side_effect=lambda spec, *, role: role + "-driver"),
+            patch.object(runtime, "bounded_agent", side_effect=lambda spec, *, role, workspace=None: role + "-driver"),
             patch.object(runtime, "_Descendants", return_value=self.descendants),
         ):
             change.start()

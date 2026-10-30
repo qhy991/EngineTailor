@@ -1,6 +1,7 @@
 from dataclasses import dataclass, replace
 import json
 import os
+from pathlib import Path
 import sys
 from types import ModuleType, SimpleNamespace
 
@@ -20,6 +21,7 @@ def sdk(monkeypatch):
         service_tier: str = 'default'
         provider: str = ''
         asks: object = None
+        fence: object = None
     @dataclass(frozen=True)
     class CodexConfig(Config):
         approvals: str = ''
@@ -158,3 +160,62 @@ def test_legacy_goal_health_uses_the_selected_worker_config(sdk, tmp_path, monke
                                deadline=time.time() + 60, receipt_path=tmp_path / 'execution.json')
     assert receipt['status'] == 'returned'
     assert observed == [home / 'goals_1.sqlite']
+
+
+def _fenced_writes(fence, *argv):
+    import subprocess
+    return subprocess.run([sys.executable, '-Pm', 'hmz', 'internal', 'fence', f'--policy={fence.dumps()}', '--', *argv],
+                          capture_output=True, text=True)
+
+
+def test_fenced_task_worker_commits_on_its_branch_and_opens_the_shared_lock(tmp_path, monkeypatch):
+    import subprocess
+    fence_module = pytest.importorskip('hmz.coganchor.fence')
+    harnessing = pytest.importorskip('hmz.runtime.flowing.harnessing')
+    from hmz.flows.agents import Permission
+    if not fence_module.enforceable(net=True):
+        pytest.skip('this host cannot hold a Humanize fence')
+    root = Path.home() / f'.cache/enginetailor-fence-test-{os.getpid()}'
+    root.mkdir(parents=True)
+    try:
+        main, linked = root / 'EngineTailor', root / 'enginetailor-task'
+        git = lambda *args, cwd=main: subprocess.run(['git', '-C', str(cwd), '-c', 'user.name=t', '-c', 'user.email=t@t', *args],
+                                                     check=True, capture_output=True)
+        subprocess.run(['git', 'init', '-q', '-b', 'main', str(main)], check=True)
+        git('commit', '-q', '--allow-empty', '-m', 'base')
+        git('worktree', 'add', '-q', '-b', 'task/probe', str(linked))
+        lock = root / 'device.lock'
+        lock.touch()
+        monkeypatch.setenv('ENGINETAILOR_ACCELERATOR_LOCK', str(lock))
+        drawn = harnessing.fenced(Permission(), workdir=str(linked), home=str(Path.home()), profile=None, environ=os.environ)
+        fence = runtime.worker_fence(drawn, workspace=linked)
+        (linked / 'f.txt').write_text('x\n')
+        git('add', 'f.txt', cwd=linked)
+        committed = _fenced_writes(fence, 'git', '-C', str(linked), '-c', 'user.name=t', '-c', 'user.email=t@t',
+                                   'commit', '-q', '-m', 'candidate')
+        assert committed.returncode == 0, committed.stderr
+        opened = _fenced_writes(fence, sys.executable, '-c',
+                                f'import fcntl, os; fd = os.open({str(lock)!r}, os.O_RDWR | os.O_CREAT); fcntl.flock(fd, fcntl.LOCK_EX)')
+        assert opened.returncode == 0, opened.stderr
+        for refused in (main / '.git/config', main / '.git/refs/heads/main', main / '.git/hooks/pre-commit', root / 'beside.lock'):
+            wrote = _fenced_writes(fence, sys.executable, '-c', f'open({str(refused)!r}, "a").close()')
+            assert wrote.returncode != 0, refused
+    finally:
+        subprocess.run(['rm', '-rf', str(root)])
+
+
+def test_worker_fence_grants_nothing_outside_a_linked_worktree(tmp_path, monkeypatch):
+    import subprocess
+    @dataclass(frozen=True)
+    class Fence:
+        write: tuple = ()
+        def granting(self, *, write):
+            return replace(self, write=tuple(dict.fromkeys((*self.write, *write))))
+    monkeypatch.delenv('ENGINETAILOR_ACCELERATOR_LOCK', raising=False)
+    subprocess.run(['git', 'init', '-q', str(tmp_path / 'main')], check=True)
+    assert runtime.worker_fence(Fence(), workspace=tmp_path / 'main').write == ()
+    assert runtime.worker_fence(None, workspace=tmp_path / 'main') is None
+    for invalid in (tmp_path, tmp_path / 'missing'):
+        monkeypatch.setenv('ENGINETAILOR_ACCELERATOR_LOCK', str(invalid))
+        with pytest.raises(ValueError, match='regular file'):
+            runtime.worker_fence(Fence(), workspace=tmp_path / 'main')
