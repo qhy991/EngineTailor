@@ -1,0 +1,15 @@
+# run: minicpm-prefill-small-m-gemm
+- branch:      task/minicpm-prefill-small-m-gemm
+- base:        206ec958faf76750c183b90ba3dfad38ae36ba69
+- head:        206ec958faf76750c183b90ba3dfad38ae36ba69
+- archived-at: 2026-10-21T06:46:21Z
+- worktree:    /Users/haiyan-mini/Agent4Kernel/et-flowtest-20261018/enginetailor-minicpm-prefill-small-m-gemm
+- evidence:    1039990 bytes copied from worktree runs/minicpm-prefill-small-m-gemm/
+- transient:   1 runtime-cache/process-id files omitted from the archive copy
+
+Files: TASK.md (human contract), .task-contract.json (compiled agent brief),
+RESULT.md (worker report), evidence/ (raw task evidence, when present), commits.txt,
+diffstat.txt, diff.patch (branch vs dispatch base), uncommitted.txt and
+uncommitted.patch (WIP state), and evidence/ (raw worker measurements).
+Only RESULT.md and this file are committed; the rest stays on the archiving
+host (docs/ARCHIVE.md).

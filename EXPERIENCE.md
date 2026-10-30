@@ -590,3 +590,181 @@ new yield-before-submit hypothesis, not recovery of the failed form.
 - 2026-10-25T19:18:15Z campaign-merge **m4ctx-addnorm-r2** [STOP] gate=PASS suite_tpot_ms 66.77988204728894->66.70328674407233 — One bit-exact residual-fusion candidate failed the prospective 16K screen; numerical and semantic checks pass, but no benchmark or source admission is justified
 
 - 2026-10-25T20:49:14Z campaign-merge **m4ctx-final-tip** [STOP] gate=PASS suite_tpot_ms 66.60215664958841->66.5270910472813 — STOP measurement complete at unchanged verified integration tip; no source admission or speedup claim.
+
+## Imported 2026-10-30 from campaign clones not yet on main
+
+These lines were written on the M4 mini and M1 Pro campaign clones (MiniCPM5 M4 decode and ANE, Qwen3 M4 context round 2, Qwen3 M1 Pro decode bandwidth, MiniCPM5 M1 Pro context) and never reached GitHub main. They are copied verbatim, sorted by date; their run archives are under `runs/`.
+
+- 2026-10-18T15:10:52Z campaign-merge **minicpm-flow-v3-calibration** [STOP] gate=n/a — Read-only calibration blocked before model execution by EPERM opening the mandatory Metal lock; source unchanged and CPU smokes PASS.
+
+- 2026-10-21T00:27:00Z campaign-merge **minicpm-flow21-v3-calibration-r1** [STOP] gate=n/a — Humanize execution inconclusive
+
+- 2026-10-21T01:15:38Z campaign-merge **minicpm-flow21-v3-calibration-r2** [STOP] gate=n/a — Blocked before any model timing by a missing frozen FP32 oracle tensor; CPU locks, smoke and semantic review all passed, and the one calibration draw remains un
+
+- 2026-10-21T03:42:56Z campaign-merge **minicpm-flow21-v3-calibration-r3** [STOP] gate=n/a — Read-only calibration stopped before any timing arm; numerics and all 16 semantic pairs pass, CONTROL PASS is captured, and the registered gate exits GATE ERROR
+
+- 2026-10-21T03:54:00Z campaign-merge **minicpm-prefill-rows-norm-composition** [STOP] gate=n/a — Implementation composed and CPU-verified, then PARKED because the dispatch fence denied commit/object/ref/worktree writes required by TASK section 1a; no gate, 
+
+- 2026-10-21T06:12:16Z campaign-merge **minicpm-prefill-final-layer-rows** [ENABLE] gate=PASS equal_category_geomean_request_latency_ms 1475.0->1466.81 — Layer41 Q/attention/o_proj/post-norm/MLP/residual for prompt rows 0..N-2 are consumed by nothing; pruning them preserved every K/V bit and admitted a stable +0.
+
+- 2026-10-21T06:27:35Z campaign-merge **minicpm-prefill-gemm-efficiency** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1497.8542788594204->1497.8542788594204 — Read-only diagnostic; unchanged dispatch HEAD passes qualify gate and control, all 16 answer pairs are byte-identical, and measured prefill-GEMM headroom is a 2
+
+- 2026-10-21T06:35Z manager-note **minicpm-prefill-final-layer-rows** [NOT ADMITTED — timing inconclusive] — Correction to the campaign-merge line above, which copies the worker's front matter. Independent verification (campaigns/minicpm5-m4-flowtest-20261021/independent-verification/minicpm-prefill-final-layer-rows/20261021T053552.754826Z-0a557904) was RED: gate v2 numerics PASS (0.953× budget), semantic accepted, but paired v3 hit futility at quartet 8 (HL −0.138%, p_faster 0.727), so there was no merge. The worker's own draw was +0.703% (p 0.00098, 10/10). The mechanism is K/V bit-exact; its predicted ≈ +0.6% has ≈ 0.2 power at n=10 on this host. Do not redraw unchanged; reopen only under a higher-power protocol.
+
+- 2026-10-21T06:35Z manager-note **minicpm-prefill-rows-norm-composition-r1** [FAIL] gate=FAIL — The stock mx.fast.rms_norm/rope on multirow prefill (decode unchanged) fails gate v2 numerics on 3/16 cases (1.023–1.049× budget) and drops one retrieve-en-summary bullet. Last-layer row pruning alone passes. Evidence: campaigns/minicpm5-m4-flowtest-20261021/preparation/evidence-composition-r1/.
+
+- 2026-10-21T06:46:21Z campaign-merge **minicpm-prefill-small-m-gemm** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1497.8542788594204->1497.8542788594204 — Read-only prototype; unchanged HEAD 206ec958 passes smoke, the registered qualify gate and the negative control, all 16 answer pairs are byte-identical, and a h
+
+- 2026-10-22T01:33:49Z campaign-merge **minicpm-ane21-calibration** [STOP] gate=PASS — Read-only calibration PASSED on the new ANE interpreter; A/A is usable at 10/10 valid quartets, numerics and 16/16 semantic pairs pass, CONTROL PASS, and the AN
+
+- 2026-10-22T02:56:10Z campaign-merge **minicpm-ane-prefill-gemm-probe** [STOP] gate=PASS equal_category_geomean_request_latency_ms 1506.17->1506.17 — MiniCPM5 prefill MLPs run fully on the M4 ANE in FP16 and are 0.49-0.62x the GPU MLP wall per call at T>=512, but the all-layer fused in-engine screen fails one
+
+- 2026-10-22T03:27:35Z campaign-merge **minicpm-ane-prefill-mlp** [STOP] gate=n/a equal_category_geomean_request_latency_ms 1517.62->2130.49 — Stage A-C pass (L*=39, gate v2 GATE PASS), but the stage-D arm screen stops the task - both B arms swap-contaminated and long-prompt TTFT 2.25-3.78x the A mean.
+
+- 2026-10-22T05:16:17Z campaign-merge **minicpm-ane-prefill-bounded** [STOP] gate=n/a equal_category_geomean_request_latency_ms 1506.28->1539.78 — K*=21 ANE prefill MLP passed gate_v2 numerics (max rms/budget 0.9524) but the pre-registered ABBA screen failed D1 (one B arm swap-contaminated), D2 and D3; sto
+
+- 2026-10-22T06:22:43Z campaign-merge **minicpm-ane-prefill-k12** [STOP] gate=n/a equal_category_geomean_request_latency_ms 1516.24->1511.69 — K=12 ANE prefill MLP passed gate_v2 numerics (max rms/budget 0.9524) and a swap-clean ABBA screen, but D2 failed on retrieve-en-exception (68-113 ms saved vs th
+
+- 2026-10-22T06:47:00Z campaign-merge **minicpm-ane-decode-penalty** [STOP] gate=PASS — A registered read-only phase diagnostic on the unchanged HEAD did not reproduce the MLX decode slowdown after an ANE-bound prefill (ANE p_S2 0.984/0.996, p_S2b 
+
+- 2026-10-26T01:02:09Z campaign-merge **r2-prefill-proj-concat** [STOP] gate=PASS suite_ttft_ms 26591.6641441072->26716.37372634723 — One exact-at-declared-context-shapes prefill concat candidate failed its fixed TTFT screen; numerical gate, negative control and semantic review pass, but no so
+
+- 2026-10-26T01:38:18Z campaign-merge **r2-prefill-attn-exact** [STOP] gate=n/a — Humanize execution inconclusive
+
+- 2026-10-26T02:44:57Z campaign-merge **m1pro-starting-source-measure** [STOP] gate=PASS suite_tpot_ms 52.667->52.705 — Read-only A/A measurement of the M1 Pro starting source; complete 10-valid-block bench (3 of 13 blocks void, contended), gate and control green, 1K/16K profiles
+
+- 2026-10-26T03:00:18Z campaign-merge **r2-prefill-schedule** [STOP] gate=PASS suite_ttft_ms 26332.4374316572->26351.373842802583 — One bit-exact lazy-tail schedule failed formal TTFT admission; numerical gate, negative control and all sixteen frozen-answer comparisons passed.
+
+- 2026-10-26T04:14:03Z campaign-merge **m1pro-hostsync-cleanup** [STOP] gate=PASS suite_tpot_ms 52.667->52.7247 — Preflight restored exact token equality (128/128 at 1K/4K/16K, deterministic) and the ported window-2 seam hoist is bit-identical (452 norm + 112 RoPE tensor pa
+
+- 2026-10-26T04:25:01Z campaign-merge **r2-prefill-cpu-gpu-split** [ENABLE] gate=PASS suite_ttft_ms 26342.716511597155->25856.190259219846 — Worker ENABLE for the exact M4 BF16 context workload; independent supervisor verification remains required before source integration.
+
+- 2026-10-26T05:15:08Z campaign-merge **r2-prefill-cpu-split-tune** [STOP] gate=n/a suite_ttft_ms 25671.330694480275->25618.27912400622 — Exact numerical parity passed but the sole prescribed screen rejected shared casts; no registered benchmark or quality acceptance claimed.
+
+- 2026-10-26T05:34:15Z campaign-merge **r2-prefill-tail-merge** [STOP] gate=n/a — One committed prefill-tail candidate passed smoke, 82 focused tests and the source guard, then stopped on a frozen-reference collector provenance mismatch befor
+
+- 2026-10-26T06:13:34Z campaign-merge **m1pro-starting-source-r8a6df469** [WIN] gate=PASS suite_tpot_ms 53.911->53.847 — Read-only A/A requalification of the unchanged M1 Pro dispatch source 8a6df469 on the amended bench; 10 valid blocks, tokens_ok true, twin usable, GATE PASS 216
+
+- 2026-10-26T06:20:51Z campaign-merge **r2-prefill-tail-merge-r2** [STOP] gate=n/a — One reused tail-merge candidate passed smoke, 82 focused tests, source guard, local numerics and frozen-answer review, then failed the prescribed paired screen;
+
+- 2026-10-26T07:47:16Z campaign-merge **r2-prefill-tail-merge-small** [STOP] gate=PASS suite_ttft_ms 25707.28287697978->25770.806449280783 — One scoped candidate passed identity checks, smoke, 90 tests, frozen-answer review, screen, numerical gate and corrupt control, but failed registered performanc
+
+- 2026-10-26T07:59:23Z campaign-merge **r2-final-tip** [STOP] gate=n/a — Archive-only STOP with zero benchmark samples because the prescribed launcher could not import enginetailor; final-tip measurement remains incomplete.
+
+- 2026-10-26T09:35:01Z campaign-merge **r2-final-tip-r2** [FAIL] gate=PASS suite_ttft_ms 25803.10745380314->25990.69446881555 — Final-tip measurements collected; benchmark guard failed and calibration is incomplete; gate and control pass; sixteen semantic pairs identical
+
+- 2026-10-27T05:25:23Z campaign-merge **m1pro-decode-bw-profile** [STOP] gate=n/a — Humanize execution inconclusive
+
+- 2026-10-27T08:17:18Z campaign-merge **m1pro-decode-bw-profile-r2** [STOP] gate=PASS suite_tpot_ms 53.847->52.541 — Read-only A/A baseline of the unchanged M1 Pro dispatch base fd488251 — 10 valid blocks, tokens_ok, both twins usable, no TTFT cell regression, GATE PASS 216/21
+
+- 2026-10-27T08:48:04Z campaign-merge **m1pro-decode-bw-capture** [STOP] gate=PASS suite_tpot_ms 52.541->52.541 — Read-only capture attempt on the unchanged M1 Pro base fd488251 — semantic rerun is clean (16/16 identical, receipt accepted) but no Metal System Trace capture 
+
+- 2026-10-27T09:32:01Z campaign-merge **m1pro-custom-metal-gemv** [STOP] gate=n/a suite_tpot_ms 52.541->52.541 — Custom Metal GEMV for the B=1/L=1 decode matvec shapes is falsified at the S2 microbenchmark stage — the MLX incumbent already runs at 89-157 GB/s (96% of the 1
+
+- 2026-10-27T09:52:45Z campaign-merge **m1pro-decode-sdpa-16k** [STOP] gate=n/a — Humanize execution inconclusive
+
+- 2026-10-27T10:59:47Z campaign-merge **m1pro-hostsync-carry** [STOP] gate=PASS suite_tpot_ms 45.8779->45.9267 — Re-landed the r3 seam host-prologue hoist alone on the token-equal tip (bit-identical, 73 unit tests, GATE PASS 216/218, CONTROL PASS, semantic 16/16 identical,
+
+- 2026-10-27T12:16:06Z campaign-merge **minicpm-ctx-calibration** [STOP] gate=n/a — Humanize execution inconclusive
+
+- 2026-10-27T12:29:49Z campaign-merge **minicpm-ctx-calibration** [STOP] gate=n/a — Humanize execution inconclusive
+
+- 2026-10-27T14:52:49Z campaign-merge **minicpm-ctx-calibration** [STOP] gate=n/a — Humanize execution inconclusive
+
+- 2026-10-27T16:08:15Z campaign-merge **m1pro-int8-weights-r1** [ENABLE] gate=PASS suite_tpot_ms 52.491469->45.56216 — M-scoped int8_g64 weight-only lane on the fusion variant cuts suite decode TPOT 13.20% (paired HL gain 15.25%, p=9.8e-4) with TTFT unchanged and the precision g
+
+- 2026-10-27T16:21:15Z campaign-merge **m1pro-int8-weights-r1** [ENABLE] gate=PASS suite_tpot_ms 52.491469->45.56216 — M-scoped int8_g64 weight-only lane on the fusion variant cuts suite decode TPOT 13.20% (paired HL gain 15.25%, p=9.8e-4) with TTFT unchanged and the precision g
+
+- 2026-10-27T16:22:25Z campaign-merge **m1pro-kv-fp8-or-int8** [STOP] gate=n/a — Humanize execution inconclusive
+
+- 2026-10-27T16:26:52Z campaign-merge **m1pro-kv-fp8-or-int8** [STOP] gate=n/a — Humanize execution inconclusive
+
+- 2026-10-27T18:01:24Z campaign-merge **m1pro-kv-fp8-or-int8** [STOP] gate=PASS suite_tpot_ms 45.594->41.985 — 8-bit KV cuts the payload 44% but MLX's quantized-attention decomposition is dequant-bound, so decode only wins when BF16 is bandwidth-starved and 16K prefill d
+
+- 2026-10-27T18:14:33Z campaign-merge **m1pro-exact-speculation** [STOP] gate=n/a — Measured the direction's own acceptance gate on the dispatch base and it falsifies the lever for this composition: prompt-lookup/n-gram drafting on document con
+
+- 2026-10-27T18:21:37Z campaign-merge **minicpm-ctx-calibration-r2** [STOP] gate=PASS equal_cell_ttft_ms_sum 44344.6->44344.6 — Six-cell calibration recovered without redrawing any timing; all r0/r1 digests match, r0 twin A/A is HL -0.0768% SD 0.3196% sign-p 0.7539 on 10 blocks and the r
+
+- 2026-10-27T19:12:02Z campaign-merge **minicpm-ane-ctx-mlp-probe** [STOP] gate=PASS ane_prefill_ms_per_layer_at_workload_T 176.499->82.992 — All 116 FP16/per-channel-int8 fused MLP programs placed every non-const op on the ANE and passed GATE PASS at the unchanged HEAD; FP16 is 0.47x the GPU MLP per 
+
+- 2026-10-27T19:25:27Z campaign-merge **m1pro-int8-attention-projections** [ENABLE] gate=PASS suite_tpot_ms 45.567174->42.131592 — Attention-projection int8_g64 on top of the merged MLP+table lane cuts suite decode TPOT 7.54% (HL +8.12%, p=9.8e-4) at neutral TTFT with the precision gate gre
+
+- 2026-10-27T20:04:37Z campaign-merge **minicpm-ane-ctx-per-neuron-split** [STOP] gate=PASS split_prefill_ms_per_layer_at_workload_T 173.4->126.2 — Diagnostic complete: FP16-only tier is 0.73x per-layer wall with all-ANE placement and a clean 0-swap census, but composed 42-layer numerics are 2.10x the large
+
+- 2026-10-27T20:05:29Z campaign-merge **m1pro-decode-dispatch-count** [STOP] gate=n/a — Humanize execution inconclusive
+
+- 2026-10-27T20:29:06Z campaign-merge **m1pro-prefill-cpu-gpu-split** [STOP] gate=n/a suite_ttft_ms 1568.8->1780.9 — One length-adaptive CPU/GPU prefill projection-column split candidate falsified its pre-priced S1 at 4K on this host; the lane is committed opt-in-only with its
+
+- 2026-10-27T20:53:30Z campaign-merge **minicpm-ctx-decode-penalty-attribution** [STOP] gate=PASS — Diagnosed (no source change) the post-ANE-prefill decode penalty as host memory pressure from the Core ML/ANE footprint that survives close, not ANE runtime res
+
+- 2026-10-27T23:20Z manager-note **minicpm-ctx-candidate-admission** [FAIL — falsified, not admitted] gate=ane PASS — Length-thresholded ANE FP16 prefill candidate (whole-layer fused MLP, K=12 per the attribution clean regime; short prompts stay GPU, decode never ANE) passed gate_ane (agreement 1.0, controls reject) and measured 8.2% equal-cell TTFT gain over 9 clean blocks (44450.9->40818.1 ms sum), but the six-case free-running complete-answer review caught it changing a minicpm5-agent-4096 answer (software 85.10->84.10, total_cents 30260 inconsistent with category totals 30445) while the ANE-off control reproduced the frozen original exactly. The two-oracle numeric gate did not surface this; the semantic review stage did. Direction disposed tested_fail/CORRECTNESS_FAIL; task itself failed at worker_timeout on a handoff scope violation (tests path outside source_change_paths — see campaigns/minicpm5-m4-ane-ctx-20261027b/FLOW-INCIDENTS.md entry 4; preserved draft in campaigns/minicpm5-m4-ane-ctx-20261027b/evidence/minicpm-ctx-candidate-admission/). Do not re-attempt an ANE long-context prefill candidate unless the free-running agent-4096 answers reproduce the frozen originals exactly.
+
+- 2026-10-28T02:03:53Z campaign-merge **m1p-minicpm-calibration** [STOP] gate=PASS equal_cell_ttft_ms_sum 50791.65->50791.16 — Gate/known-answer/negative-control all PASS on this host and 8/8 valid A/A blocks show a +-0.32% block-level noise band, but the single registered bench run was
+
+- 2026-10-28T05:47:40Z campaign-merge **minicpm-gpu-longkv-decode** [STOP] gate=n/a equal_cell_ttft_ms_sum 44418.108->44291.259 — BF16-exact capacity extension measured +0.21% (8/9 positive blocks) on six-cell TTFT, no bench verdict because only 9 of 10 admission blocks completed before th
+
+- 2026-10-28T07:53:38Z campaign-merge **minicpm-int8-decode-r1** [ENABLE] gate=PASS equal_cell_tpot_ms_sum 331.662->323.144 — The int8_g64 decode lane earned its admission verdict (-2.57% equal-cell TPOT sum, p=0.00098) and is integrated default-ON with the bit-exact BF16 rollback.
+
+- 2026-10-28T08:35:51Z campaign-merge **m1p-minicpm-int8-decode** [FAIL] gate=FAIL decode_tpot_ms_documents_1024 37.75->23.79 — The M-scoped int8_g64 decode lane transfers mechanically (1.0 confident top-1, -37% 1K TPOT in first light, 2.39 GB packed) but fails MiniCPM5's frozen relative
+
+- 2026-10-28T08:48Z campaign-merge **minicpm-int8-decode-r1** [ENABLE] gate=PASS equal_cell_tpot_ms_sum 331.662->323.144 — Owner-integrated as aee4ba04 after a collect.py regressions-field near-miss archived the green ENABLE (FLOW-INCIDENTS 5); M-scoped int8_g64 on 36 ranked gate projections, decode-only, default-ON, ENGINETAILOR_MINICPM_INT8=0 bit-exact rollback.
+
+- 2026-10-28T09:36:46Z campaign-merge **m1p-minicpm-ane-prefill** [STOP] gate=PASS equal_cell_ttft_ms_sum 23132.9->25696.8 — Stage 1 passed on the M1 Pro ANE (2.05-2.18x per-layer MLP speedup, every compute op placed on the ANE), but the K=12 whole-layer port lost end-to-end (TTFT +10
+
+- 2026-10-28T11:22:06Z campaign-merge **m1p-minicpm-compose** [STOP] gate=PASS equal_cell_ttft_ms_sum 50888.37->50231.58 — Gate PASS (1.000 confident agreement, control PASS) and semantic review 16/16 identical at the composed tip, and the tip measured faster than the dispatch base 
+
+- 2026-10-28T12:32:15Z campaign-merge **minicpm-int8-tip-qualification** [STOP] gate=PASS — Read-only independent qualification of unchanged tip aee4ba04 — GATE PASS, CONTROL PASS, int8 default ON with a verified BF16 rollback, structural bench smoke a
+
+- 2026-10-28T13:51:55Z campaign-merge **minicpm-decode-compiled-capacity** [STOP] gate=PASS — STOP after the required long-cell equality failed on three of four cells and both agent answers regressed; final numerical gate/control and 16-case agent receip
+
+- 2026-10-28T15:46:55Z campaign-merge **minicpm-decode-pipelined-session** [ENABLE] gate=PASS equal_cell_tpot_ms_sum 335.306811835076->315.693702747657 — Request-owned device-feedback decode at5bc57e7a reduces equal-cell TPOT medians sum335.306812->315.693703ms (-5.849302percent); BENCH ADMIT, final gate/control,
+
+- 2026-10-28T17:47:12Z campaign-merge **minicpm-decode-attention-longkv** [STOP] gate=PASS equal_cell_tpot_ms_sum 310.7264273344836->310.37784957095033 — STOP at cc8dd128 after one complete unchanged draw; TPOT median-sum310.726427->310.377850ms but paired HL0.081727percent/p0.2158203125 fails admission, both cel
+
+- 2026-10-28T18:32:26Z campaign-merge **minicpm-decode-int8-widen** [STOP] gate=PASS — STOP at a3f4ea3d; the greedy expansion halts at its first RMS breach and the retained K0/Q0 prefix fails8K answer semantics despite GATE PASS and CONTROL PASS; 
+
+- 2026-10-28T20:56:23Z campaign-merge **minicpm-decode-numeric-scope-preserving-capacity** [STOP] gate=PASS equal_cell_tpot_ms_sum 310.75773310231585->313.79678296855667 — STOP at6264780b after one complete10-valid-block/3-MLX-block draw; TPOT medians sum310.757733->313.796783ms and both8K guards regress despite final gate/control
+
+- 2026-10-28T22:48:39Z campaign-merge **minicpm-decode-compose** [STOP] gate=PASS equal_cell_tpot_ms_sum 322.3331614171052->312.0848812317791 — Unchanged c354c14a completes worker source qualification; fresh TPOT median-sum322.333161->312.084881ms (-3.179406percent), paired HL3.248195percent/p0.00097656
+
+2026-10-28 — MiniCPM5-2B / Apple M4 / six-cell longctx B1 O128 — minicpm-decode-compiled-capacity STOP, exact43b0e9af: capacity4096->8448 removes offset-bound fallback but long-cell equality1/4 and both agent financial answers regress. Registered TPOT bench unrun; no speed admission. Short gate/control and16-agent receipt independently green, archive-only; accepted661ca2b5 unchanged. Numerical dispatch envelope changes are source-established; first-divergence cause unisolated. Evidence runs/minicpm-decode-compiled-capacity/RESULT.md; lesson added to compile-fusion-of-parity-mandated-seams.
+
+2026-10-28 — MiniCPM5-2B / Apple M4 / six-cell longctx B1 O128 — minicpm-decode-pipelined-session ENABLE, worker5bc57e7a -> campaignc354c14a: registered10valid/3MLX blocks, TPOT medians sum335.306812->315.693703ms (-5.849302%), pairedHL6.135023% p0.0009765625, TTFT guard PASS;768parent tokens exact, six meanings+16agent receipt PASS. Supervisor independently green/archived/integrated; no second independent timing draw. One physical request cache keeps logical offsets/pending capacity separate; fork rejection archived, donation cause unisolated. Evidence runs/minicpm-decode-pipelined-session/RESULT.md; existing retirement-overlap recipe extended.
+
+2026-10-28 — MiniCPM5-2B / M4 / six-cell longctx B1 O128 — minicpm-decode-attention-longkv STOP, exact cc8dd128: separate single-token RoPE bound9216 preserves full-step/int8 bound4096 and all768 parent tokens, but one full10valid/3MLX draw has TPOT sum310.726427→310.377850ms (0.112182%), HL0.081727%, p0.2158203125, BENCH REJECT. Both guards and all quality reviews pass; supervisor green and archive-only, accepted c354c14a unchanged. Barrier sections inflate step~4x and do not establish recoverable cost; capture export timed out, no GPU attribution. Existing compile/table lessons extended; no identical redraw or scientific saturation. Evidence runs/minicpm-decode-attention-longkv/RESULT.md.
+
+2026-10-28 — MiniCPM5-2B / M4 / six-cell longctx B1 O128 — minicpm-decode-int8-widen STOP, exact a3f4ea3d: K0/Q0 retained at the first K12 RMS breach; short gate RMS improves (1K0.020896,2K0.019607), but 8K financial meaning regresses and doc4K parity is uncertain. Gate/control/768-row BF16 rollback/16-agent receipt pass; streamed long BF16 diagnostics retained, no benchmark or speed claim. Supervisor green/archived, accepted c354 unchanged. Local projection rank is not long semantic quality; Q/K causality unisolated. Evidence runs/minicpm-decode-int8-widen/RESULT.md; existing W8 recipe extended without a gain floor.
+
+2026-10-28 — MiniCPM5-2B / M4 / six-cell B1 O128 — minicpm-decode-numeric-scope-preserving-capacity STOP, exact6264780b: independent8448 execution envelope preserves4096 offset AND capacity precision selection;768parent tokens, state/off-rollbacks and all quality pass. One complete10valid/3MLX draw loses0.977948% TPOT sum310.757733->313.796783ms, HL-0.899284%, both8K guards fail. Supervisor green/archived; acceptedc354 unchanged. Physical cause unisolated; existing compile-seam recipe extended. Evidence runs/minicpm-decode-numeric-scope-preserving-capacity/RESULT.md. Owner acknowledges three measuredSTOPs and requires compose qualification next, no rejected redraw.
+
+2026-10-28 — MiniCPM5-2B/M4/six-cell B1 freshKV O128 — minicpm-decode-compose read-only qualification STOP/archive_only on unchangedc354c14a, independently green/archived. Fresh10valid+3MLX/zero-contaminated draw BENCH ADMIT: TPOTsum322.333161->312.084881ms (-3.179406%), pairedHL3.248195%,p0.0009765625, both guards and full6+16 meanings PASS. Original pipeline5.85% and fresh3.18% remain separate sessions; current long paired stock gap3.76..5.19% is not a recoverable ceiling. Historic A/A TTFT-only, no TPOT calibration/twin. Owner22:20Z ends this window after compose, no further direction/redraw; broad physical/common coverage remains incomplete. Evidence runs/minicpm-decode-compose/RESULT.md and campaign REPORT.md.
+
+- 2026-10-29T01:08:03Z campaign-merge **minicpm-decode-longoffset-int8-scoped** [ENABLE] gate=PASS equal_cell_tpot_ms_sum 311.3237393389302->298.5282938037797 — Worker ENABLE at a3e10381; TPOT median-sum311.323739 to298.528294ms, pairedHL4.221972percent p0.0009765625,10valid main plus3valid MLX blocks with zero contamin
+
+- 2026-10-29T01:48:34Z campaign-merge **minicpm-decode-longoffset-attribution** [STOP] gate=n/a — Archive-only STOP on unchanged705aa2a6; clean production growth and observer cost measured, GQA geometry fails nomination, no registered draw or speedup; fresh 
+
+- 2026-10-29T04:02:33Z campaign-merge **minicpm-decode-compose-2** [STOP] gate=PASS equal_cell_tpot_ms_sum 309.3021965233195->297.13595127498945 — Unchanged705aa2a6 completes worker source qualification; fresh TPOT median sum309.302197->297.135951ms, paired HL4.112715percent/p0.0009765625;10main+3stock val
+
+- 2026-10-29T04:51:00Z campaign-merge **minicpm-metal-collector-readiness** [STOP] gate=PASS — Archive-only STOP; matched helper inputs compile, Instruments record aborts, unchanged705aa incumbent gate/control and fresh16-case semantic review pass.
+
+- 2026-10-29T05:18:32Z campaign-merge **minicpm-metal-direct-clock-canary** [STOP] gate=PASS — Synthetic public clock readiness succeeds at eight of eight records with incumbent gate control and fresh sixteen-case semantic review green; STOP and archive o
+
+- 2026-10-29T06:04:38Z campaign-merge **minicpm-metal-completion-observer** [STOP] gate=PASS validated_production_observer_cases 0.0->0.0 — Read-only STOP at unchanged705aa; readiness0/6 due180gate+84control encoded-zero callbacks despite valid production traces all24answers/state and six disturbanc
+
+- 2026-10-29T07:01:19Z campaign-merge **minicpm-metal-typed-pipeline-attribution** [STOP] gate=PASS — Mandatory read-only STOP with typed observer SLA6/6; gate/control/fresh16 review pass, source unchanged705aa, and physical bottleneck/removable cost remain unkn
+
+2026-10-29T07:41:12Z — MiniCPM decode window2 deliberately terminal stopped_incomplete under owner07:20 conditional-close authority. No source-ready direction with isolated headroom/prepared implementation and a complete remaining protocol; originalhardend10:52:17/counts/gates preserved, sourcecutoff07:40. Qualified705aa retained (4.110013% original admission and3.933449% fresh confirmation, separate draws); all7tasks verified/archived/cleaned.3PARKED/11unresolved methods remain, no saturation/publicdelivery claim. Evidence campaign RESULT.md and committed REPLAN/CLOSEOUT-REVIEW; canonicalcloseoutreceipt1749bca1....
+
+2026-10-29 — MiniCPM5-2B/M4/six-cellB1freshKV O128 — minicpm-decode-longoffset-int8-scoped ENABLE, workera3e10381 -> campaign705aa2a6, independently green/archived. Fixedshort36/long33 gate set omits0/1/11 atlong offsets; one10valid+3MLX/zero-contaminated drawTPOTsum311.323739->298.528294ms(-4.110013%),HL4.221972%,p0.0009765625,bothguards; all6+16meanings andBF16rollback PASS. Conditional reversion effects do not add; layer20 repairs finances but loses a document constraint and is rejected before bench. ExistingW8 lesson extended. Pure compiler/traffic cause and physical attribution remain unknown; no second timing draw or scientific saturation. Evidence runs/minicpm-decode-longoffset-int8-scoped/RESULT.md and campaign preparation/int8-manager-audit.json,int8-manager-semantic-review.json.
+
+2026-10-29 — MiniCPM5-2B/M4 — minicpm-decode-longoffset-attribution STOP on unchanged705aa, independent incumbent quality/source green and archive complete. No nominated source or registered gain draw. Clean local consumer growth8.400729ms vsstock4.773896ms is not a KV-only ceiling; retained-oldKV ABBA adds0.995386/7.678709ms near1K/8K and one extra allocation. GQA query-row screen changes8/24 sampled8K tokens and offers no local saving; destructive1024-key timing is inadmissible. Invalid dual-residency v1/v2 retained, corrected v3 separate processes used. Completed bounded nomination is tested_stop; broader donation-safe production attribution stays PARKED on explicit follow-up. No scientific saturation or physical traffic claim. Evidence archivedRESULT and campaign ATTRIBUTION-FRONTIER-RECONCILIATION.md; existing retirement-overlap recipe extended.
+
+2026-10-29 — MiniCPM5-2B/M4 — minicpm-decode-compose-2 successful read-only source qualification on exact705aa, independently green and durably archived after external raw-reference storage recovery. Fresh10valid+3stock/zero-contaminated drawTPOTsum309.302197->297.135951ms(-3.933449%),HL4.112715%,p0.0009765625,bothguards;2shortFP32,4longBF16/512positions511top1matches and all6+16meanings pass. All60 original compact files byte-equal; oversized reference arrays retained outsideGit with originals/copies/hash/producer manifests, no source/gate/cap/clock change. No new source/default or public target delivery. Broader donation-safe attribution stays PARKED and campaign remains running under original hard wall; no scientific saturation. Evidence archivedRESULT/META and campaign preparation/compose-manager-audit.json,compose-retention-recovery-audit.json.
+
+2026-10-29 — MiniCPM/M4 collector-readiness STOP, unchanged705aa, independentincumbentQAgreen/archived. Matched installedXcodeSDK/privatecaches fix actualworkercompile,templatebind passes, but InstrumentsrecordSIGABRT-6 beforecapture;0rows is unavailable sentinel, not zeroGPUwork or hardwareimpossibility. No modelbenchmark/source/default/permissionchange. FormalCPUprep reviewed/acknowledged; threeSTOPreplan preserves scienceincomplete and selects a distinct documented publiccommandbuffer clockcanary only after CPUAPIcompileproof. Existingregistration-history preconditionsnotreached, no newrecipe. Evidence runs/minicpm-metal-collector-readiness/RESULT.md and campaign REPLAN-AFTER-THREE-STOPS.md.
+
+2026-10-29 — MiniCPM/M4 public-clock readiness STOP/archive-only on unchanged705aa, independently green and archived. One fixed synthetic run yields8/8 completed finite positive public command-buffer records with strict host containment; manager recomputation and fresh16-agent output comparison pass. This establishes synthetic API access despite the separate Instruments preflight failure, not production GPU-busy, kernel cost, bandwidth or a source gain. Keep the local draft as an archived observation; separately review an MLX observer before any new device request. Evidence runs/minicpm-metal-direct-clock-canary/RESULT.md and campaign preparation/direct-clock-manager-audit.json.
+
+2026-10-29 — MiniCPM/M4 actual-object completion-observer STOP0/6, unchanged705aa, independently green/archived after native-library external retention recovery. Full tiny/observedgate/control/four six-cellABBA set completes; all24 production/24warmup answers and42-layer scalar metadata equal accepted source, six disturbance ratios<=1.03(max1.02765), release8active/0cache. Full validity fails on264 event-only zero-span gate/control rows; mechanical callback counts balance and production traces have zero invalid rows. Preserve the frozen STOP; signal/wait aggregation leaves cause unknown, no shader/GPUbusy/traffic/headroom claim.97other files unchanged after archive recovery; no protected tools changed. Evidence runs/minicpm-metal-completion-observer/RESULT.md and campaign preparation/completion-observer-manager-audit.json,completion-event-semantics-review.md.
+
+2026-10-29 — MiniCPM/M4 typed-pipeline diagnostic STOP/archive-only with6/6readiness on unchanged705aa, independently green/archived. All callbacks/types/64function names/24measured+24warmup answers/42layerstates/fresh16 and six disturbance screens(max1.00459) pass;339new event-only zero rows remain typed synchronization records. Whole-buffer groups mix SDPA/GEMV/QMV/norm/copy and isolate no removable source term. Owner07:20 authorizes deliberate incomplete closure if no ready source fits; reviewed replan chooses that branch, preserves qualified4.110013% admission/fresh3.933449% confirmation and3parked/11unresolved methods. No gate/clock extension, source redraw, saturation or delivery claim. Evidence campaign REPLAN-20261029T0720Z.md,CLOSEOUT-REVIEW.md and runs/minicpm-metal-typed-pipeline-attribution/RESULT.md.

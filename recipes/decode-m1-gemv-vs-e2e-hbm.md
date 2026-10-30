@@ -13,6 +13,7 @@ date: 2026-07-19
 model-scope: hybrid decoder, bf16 body weights already near HBM floor under graph
 preconditions: B=1 decode already CUDA-graphed; corrected profile shows body gemvx/fp8 ≳80% GPU-busy; many body GEMVs per token
 failure-modes: treating isolated CUDA-graph M=1 role benches as e2e evidence; optimizing compute path without reducing weight bytes/token
+transfer: Qwen3-0.6B / Apple M1 Pro / MLX 2026-10-27 HELD at the microbenchmark stage: a 4-rows-per-threadgroup BF16 GEMV with fp32 accumulation and 16-byte loads reached only 0.89-1.01x the MLX incumbent on every decode matvec shape (MLX already 89-157 GB/s, 96 % of 163.2 GB/s on lm_head, 130-136 GB/s on MLP roles against a 136.1 GB/s GEMV ceiling); fused QKV bought +0.4 % e2e, runs/m1pro-custom-metal-gemv; see decode-attention-at-floor-plus-math for the matching attention floor
 ---
 
 Isolated M=1 GEMV speedups do **not** compose into end-to-end decode wins

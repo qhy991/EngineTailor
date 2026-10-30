@@ -1,0 +1,22 @@
+---
+id: mlx-lazy-node-construction-is-not-submission
+op: e2e.pipeline
+technique: scheduling
+bottleneck: queue-submission
+hardware: Apple M1 Pro
+regime: Clef per-call BF16 MLP decode plus native GDN, B1, T1/128/512/2048
+verdict: CONDITIONAL
+effect: r05/r06 preserve frozen output/state fidelity; neither passes all four timing cells; r06 has positive evidence in two cells only
+evidence: docs/research/layer-optimization-20261013/evidence/clef/r05.json and r06.json
+source: archived r05/r06 commits in docs/research/layer-optimization-20261013/CATALOG.json
+date: 2026-10-13
+preconditions: independent work exists, every required decode remains inside run, stream lifetime and dependency boundaries explicit
+failure-modes: inferring overlap from Python source order, hidden persistent dense weights, extra synchronization costs, memory contention, selecting post-hoc winning shapes
+---
+# Constructing a lazy node does not prove that it was submitted early
+
+Separate stream selection, graph construction, async evaluation and final synchronization. The r05 reference creates decode nodes before GDN. The r06 reference adds explicit batched asynchronous evaluation. This is a different submission boundary, not proof of physical overlap or recoverable critical-path cost.
+
+All three affine Q4/group64 matrices still decode to BF16 per call. Dense-array lifetime, extra queue/fence work and contention are costs to measure. The ordinary full-call evaluator completes output and both states.
+
+The preserved trials reject an all-shape improvement. r06's partial positive results do not authorize a shape-selected implementation or explain the limiter. Reopen only with a material change and a new prospective task; retain full raw calls and the native rollback.

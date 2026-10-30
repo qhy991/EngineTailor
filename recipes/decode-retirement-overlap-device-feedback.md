@@ -12,6 +12,7 @@ source:      runs/llama31-b200-serve-cbatch-retire-overlap
 date:        2026-07-24
 model-scope: dense-transformer, gqa
 preconditions: CUDA-graph decode already produces next-token argmax ON DEVICE (in-graph); a live nsys trace shows a >=1 ms/step host-serialized inter-graph GPU-idle gap (GPU idle between graph replays, negligible memcpy in the gap); the decode loop shares a process/GIL with the request I/O threads (SSE/detok) so the per-step host work is stretched by contention
+transfer: MiniCPM5-2B / Apple M4 / MLX0.31.2 / six-cell longctx B1 O128 (2026-10-28), worker5bc57e7a and integrationc354c14a: registered10block TPOT medians sum335.306812->315.693703ms (-5.849302%), HL6.135023% p0.0009765625, TTFT guard;768parent tokens exact, six long meanings and16agent receipt PASS; independent supervisor green, archived and integrated. No separate independent performance draw or measured GPU-idle/GIL share. | MiniCPM5/M4/MLX0.31.2 unchanged705aa 2026-10-29 diagnostic retained-oldKV ABBA: +0.995386ms near1K/+7.678709ms near8K, one extra liveKV allocation, all16tokens/visit exact; supports observer lifetime cost only, no source gain/physical traffic or retrospective fork attribution.
 ---
 
 # Overlap the continuous-batch decode host work with the next graph via on-device token feedback
@@ -67,3 +68,62 @@ device" mechanism, extended to continuous-batch retirement/admission.
 - Admission prefill still host-syncs (argmax->int) and drains the pipeline; it is
   rare (~1 per 14 steps) so the steady overlap dominates, but it caps the gain.
 - Keep the synchronous loop as an env-gated rollback; OFF must be byte-identical.
+
+## MLX logical KV retirement with one physical cache
+
+The M4 transfer above reuses device feedback on the actual Session path. Fresh
+prefill remains synchronous; the first decode primes one pending device token,
+and each later decode submits the next argmax before retiring the current scalar.
+There is one unused final step, drained according to the unchanged benchmark
+contract. Public/tapped paths remain synchronous and `ENGINETAILOR_MINICPM_PIPELINE=0` is the candidate rollback.
+
+Preserve logical consumption separately from queued work. The selected design
+keeps one request-owned physical KV cache, restores every public offset before
+return, promotes the pending row only when caller feedback matches its input,
+and discards it for another continuation or trim. Restore speculative allocation
+capacity too: in this engine capacity changes the compiled/eager numerical
+selection around 4096. Tests exercise growth, changed input, trim/resume, boundary
+selection and abandonment; full real outputs and the target gate still govern.
+
+An initial cache-fork design retained old array handles and was token-exact but
+locally slower on both 8K cells. Those rejected bytes stay in the archive. That
+old handles prevented MLX donation is a source-informed hypothesis, not measured
+physical traffic or an isolated causal attribution. Do not generalize that
+cache copying always loses, or transfer the B200 GIL explanation to this
+standalone M4 loop. Re-establish actual state ownership and complete-consumer
+benefit for another engine.
+
+Evidence: runs/minicpm-decode-pipelined-session/RESULT.md and its bound raw
+bench, final source, state tests and full answer pairs. Supervisor verification
+is green on its registered quality scope; timing figures above are the worker's
+complete paired draw, not a second independent measurement session.
+
+## Retained KV can create the context cost an observer reports
+
+On unchanged MiniCPM705aa, one-eval complete-forward ABBA controls hold old
+full-capacity K/V handles across eval in one arm. All four16-token streams at
+each offset match. Median visit times grow45.761750->46.757136ms near1K and
+52.573031->60.251740ms near8K. Extra active bytes55,117,588/363,025,408 nearly
+match one logical fullKV allocation55,050,240/363,331,584. Host resource snapshots
+show no new swap-outs or thermal contamination for this corrected control.
+
+This intervention supports an ownership-induced timing/residency cost for the
+observer, with donation interference as the explanation; internal decisions and
+physical traffic were not traced. It does not prove the old cache-fork cause or
+that every barrier artifact has this cause. The normal production Session does
+not retain those old handles. The larger8K observer penalty therefore cannot be
+advertised as removable normal-workload headroom.
+
+The same task's per-role barriers inflate complete steps2.3–2.9x and retain state
+handles. A GQA query-row geometry is locally unpromising and changes8/24 sampled
+8K tokens; it is rejected before source nomination. Destructive first1024-key
+attention timing is inadmissible. The registered benchmark is unrun; no speedup
+or hardware ceiling is claimed. Failed dual-residency diagnostic preparations
+are kept invalid, while corrected candidate/stock runs use separate processes.
+
+Transfer the diagnostic design: preserve state ownership as well as operation
+order, use a complete-consumer control and observed active bytes, and distinguish
+observer effects from the selected pipeline. Evidence and full preserved failures:
+`runs/minicpm-decode-longoffset-attribution/RESULT.md`, its `evidence/kv-observer-control.json`
+and corrected v3 records. Broader donation-safe production attribution remains
+parked pending new evidence; no rejected runtime variant is retained.

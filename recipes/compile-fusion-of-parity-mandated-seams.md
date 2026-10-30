@@ -10,7 +10,7 @@ effect:      1748 -> 1071 non-view graph primitives per decode token (-677, -38.
 evidence:    GATE PASS with the anchor UNMOVED — teacher-forced 126/128 = 98.438%, sequential B=4 63/64 = 98.438%, split-prefill 2/2, Paris — negative control convicted 0/128 and 0/64; independent supervisor verify ALL GREEN; merged e718f0f, record 5488c48
 source:      runs/mlx-compile-parity-seams, runs/mlx-compile-seams-default, runs/mlx-compile-seams-extend
 date:        2026-07-25
-transfer:    Qwen3-0.6B / Apple M4 / BF16 / synchronized B1 P512 O128 (2026-10-02), runs/m4-compile-parity-seams: 5/5 positive alternating paired blocks, median paired gain 5.211628%; median arm medians 17.588073 -> 16.772755 ms/token (headline median-gain block 17.588073 -> 16.671448); real-question gate 220/222 unchanged, control 0/222 convicted, 16/16 frozen answers identical, supervisor ALL GREEN and campaign integration f9bc609; +99.18 MiB measured peak; no asynchronous product-path claim | same target, runs/m4-attention-consumer-compile: wider pure prefix/input-norm-prefix/mask-free-tail composition DID_NOT_HOLD the predeclared1% median anchor (-0.610710,+0.880049,+0.622836%;1/5,5/5,5/5 positive); restored final source independently green with16 identical pairs, prototype source not admitted; dynamic boolean-mask shapeless capture unsupported | same target (2026-10-03), runs/m4-decoder-block-compile: complete explicit-state decoder block HELD, 5/5 positive alternating pairs median2.095172%; arm medians19.169270->18.722515ms/token;220/222 and16 identical answers, independent ALL GREEN/integration16955ccf;276 boundary cases and6216 real layer states exact; native capacity buckets with array offsets, peak+48bytes; full decode-step scope remains separate | same target (2026-10-03), runs/m4-full-decode-step-compile: explicit-weight and immutable-weight whole-step boundaries DID_NOT_HOLD the immutable old1% anchor: median-0.519142344% (2/5positive), +0.913431309% (5/5positive), all20 arms220/222. Restored accepted block independently green/16 identical answers; prototypes not semantically admitted. OWNER-STABLE-GAIN.md explicitly reopens threshold-only variant for new separate positive confirmations; old STOP remains unchanged | same target accepted16955ccf, dated owner-amended separate confirmations (continuation/bootstrap): full-step median1.329903263693005% but4/5positive fails stability; old prefix/tail alternatives -2.173936135134101%/-2.2009650602989965%,0/5positive each. All30 numeric arms220/222; short cloned/retained full-state screens are not E2E recovery. Block stays selected; no failed redraw | MiniCPM5-2B / Apple M4 / BF16 / agent-v1 B1 ctx4096 o256 (2026-10-04), runs/minicpm-local-parity-compile; combined ordered local compilation plus instance-owned position tables HELD, worker2.498540% and fresh manager3.494724% request gains in separate40-arm v2 sets, upper95%0.979815/0.972367;430/433 EN262/262 ZH168/171, corrupt0/433, all16 complete frozen answers identical; independent quality green, integration b2b69a71, peak+47201228bytes; no separate seam/table gain attribution, no larger-graph or public-delivery qualification claim
+transfer:    Qwen3-0.6B / Apple M4 / BF16 / synchronized B1 P512 O128 (2026-10-02), runs/m4-compile-parity-seams: 5/5 positive alternating paired blocks, median paired gain 5.211628%; median arm medians 17.588073 -> 16.772755 ms/token (headline median-gain block 17.588073 -> 16.671448); real-question gate 220/222 unchanged, control 0/222 convicted, 16/16 frozen answers identical, supervisor ALL GREEN and campaign integration f9bc609; +99.18 MiB measured peak; no asynchronous product-path claim | same target, runs/m4-attention-consumer-compile: wider pure prefix/input-norm-prefix/mask-free-tail composition DID_NOT_HOLD the predeclared1% median anchor (-0.610710,+0.880049,+0.622836%;1/5,5/5,5/5 positive); restored final source independently green with16 identical pairs, prototype source not admitted; dynamic boolean-mask shapeless capture unsupported | same target (2026-10-03), runs/m4-decoder-block-compile: complete explicit-state decoder block HELD, 5/5 positive alternating pairs median2.095172%; arm medians19.169270->18.722515ms/token;220/222 and16 identical answers, independent ALL GREEN/integration16955ccf;276 boundary cases and6216 real layer states exact; native capacity buckets with array offsets, peak+48bytes; full decode-step scope remains separate | same target (2026-10-03), runs/m4-full-decode-step-compile: explicit-weight and immutable-weight whole-step boundaries DID_NOT_HOLD the immutable old1% anchor: median-0.519142344% (2/5positive), +0.913431309% (5/5positive), all20 arms220/222. Restored accepted block independently green/16 identical answers; prototypes not semantically admitted. OWNER-STABLE-GAIN.md explicitly reopens threshold-only variant for new separate positive confirmations; old STOP remains unchanged | same target accepted16955ccf, dated owner-amended separate confirmations (continuation/bootstrap): full-step median1.329903263693005% but4/5positive fails stability; old prefix/tail alternatives -2.173936135134101%/-2.2009650602989965%,0/5positive each. All30 numeric arms220/222; short cloned/retained full-state screens are not E2E recovery. Block stays selected; no failed redraw | MiniCPM5-2B / Apple M4 / BF16 / agent-v1 B1 ctx4096 o256 (2026-10-04), runs/minicpm-local-parity-compile; combined ordered local compilation plus instance-owned position tables HELD, worker2.498540% and fresh manager3.494724% request gains in separate40-arm v2 sets, upper95%0.979815/0.972367;430/433 EN262/262 ZH168/171, corrupt0/433, all16 complete frozen answers identical; independent quality green, integration b2b69a71, peak+47201228bytes; no separate seam/table gain attribution, no larger-graph or public-delivery qualification claim | Qwen3-0.6B / Apple M1 Pro / 1K-16K ctx tiers 2026-10-24 DID_NOT_HOLD as the admitted lever: replacing the two parity seams with mx.fast norm/RoPE plus an async_eval lookahead cut suite TPOT 64.237->57.228 ms (-10.9 %, p 0.00098, gate 218/218), op probe 44.28 ms faster per 1K prefill, yet the candidate stayed 6.9-9.7 % slower than stock mlx_lm and every 1K TTFT guard fired (see macos-compressor-first-touch-voids-cross-process-ttft), runs/qwen3-m1pro-ctx, m1pro-seams-only, m1pro-seams-blocksoff
 model-scope: dense-transformer, gqa
 preconditions: a cross-backend parity seam replaced a fused vendor kernel with an explicit elementwise chain; the decode step is dispatch-bound (measure per-kernel dispatch cost and the elementwise share FIRST); the framework has a graph compiler that preserves the op order it is given; the seam runs on fixed shapes at decode
 failure-modes: reverting to the native fused kernel instead of compiling the explicit chain (re-breaks the parity the seam exists to protect); reordering a cast to enable a fusion; assuming every surviving elementwise op is fusable, OR treating a measured barrier as impassable (one CSE barrier here was later defeated); compiling across a shape that changes per step, which thrashes recompilation; claiming e2e proportional to the launch-count cut
@@ -143,3 +143,71 @@ old prospectively fixed1% anchor. This identifies a threshold-only rejection,
 not compiler impossibility. The dated owner amendment admits smaller stable
 gains only through new exact-source confirmations plus all quality guards.
 No old result is relabeled and no failed confirmation may be redrawn.
+
+## A capacity bound can also bound numerical selection
+
+MiniCPM5-2B/M4 long-context transfer (2026-10-28),
+`runs/minicpm-decode-compiled-capacity/RESULT.md`, exact rejected43b0e9af:
+raising the existing compiled capacity4096->8448 removed all offset-bound
+fallbacks, but retained one native growth fallback per cell. Only one of four
+long-cell greedy streams matched the accepted tip; both agent outputs changed
+financial amounts and damaged continuation. The complete long-context review
+failed, so no registered admission benchmark ran and no source was integrated.
+Independent supervisor guard/smoke, the two short FP32 gate cells and the
+separate16-case agent receipt passed; those checks do not cover away the
+long-context rejection.
+
+Source inspection shows why a constant-only edit is not necessarily numerical
+identity: the newly reachable compiled body uses the incumbent int8 gate copies,
+packed residual and compiled attention boundaries, while the old long-offset
+fallback selects native BF16 projections. The experiment did not isolate which
+operator caused the first changed argmax. Do not attribute the failure to int8
+alone, treat unpaired diagnostic latency as an accepted gain, or conclude that
+broader graph compilation cannot help.
+
+Before extending a graph envelope, compare all numerical selections across its
+boundary, including existing quantized and fused paths. Exercise the newly
+reachable real workload and the task's fixed quality protocol. A distinct
+numerical-scope-preserving design requires fresh bounded evidence; an unchanged
+failed draw is not a retry candidate. This warning does not apply when both
+sides demonstrably retain the same numerical implementation.
+
+## Local envelope separation still needs a workload gain
+
+MiniCPM5-2B/M4 after admitted host-retirement overlap,
+`runs/minicpm-decode-attention-longkv/RESULT.md`, exact rejected cc8dd128:
+a separate 9216-position single-token RoPE bound keeps the whole-step/block/
+quantized bound at 4096. All 18 direct checks and all 768 parent tokens match;
+the earlier numerical-envelope coupling can be avoided for this local consumer.
+That correctness result does not imply an end-to-end gain. The complete fixed
+10-block draw gives TPOT medians sum 310.726427→310.377850 ms (0.112182%),
+paired HL 0.081727%, p=0.2158203125: no admission and no integration.
+
+Per-operation barriers expanded a roughly 53–57 ms production step to
+219–250 ms. A 3.73–5.05 ms local section reduction at that altered boundary
+is not recoverable workload time. The one capture export timed out, leaving
+GPU clocks, counters and physical critical-path attribution unknown. Neither
+host hiding nor a hardware ceiling was isolated. Preserve the failed draw and
+reopen only for new source/consumer evidence, without a fixed effect-size floor
+or an unchanged redraw. Broader long-step graph coverage remains incomplete.
+
+## Execution reach and precision policy need separate controls
+
+MiniCPM5-2B/M4 follow-up,
+`runs/minicpm-decode-numeric-scope-preserving-capacity/RESULT.md`, rejected
+6264780b, separates an 8448-position full-step execution envelope from the
+original 4096 numerical envelope. Old eligibility checks both logical offset
+and allocated KV capacity: trimming the logical offset below 4096 while
+retaining capacity 4352 must still use BF16. Newly covered graph calls pass
+explicit None projection leaves; no quantized selection is widened. Off-path
+controls retain the old graph bounds. All 768 parent tokens and all state,
+semantic and registered numerical checks pass, with 762 compiled/768 physical
+forward calls; six native growth calls remain.
+
+Correct scope separation still does not predict useful performance. One full
+10-valid-block draw loses 0.977948% in TPOT median sum (310.757733->313.796783ms),
+paired HL -0.899284%, with both 8K regression guards failing. The graph's masks,
+packed arithmetic and native-capacity/compile costs were not individually
+isolated. Treat this as a rejection of these source bytes on this consumer,
+not a physical roofline or general compiler limitation. Before another design,
+attribute an uninstrumented consumer term; do not repeat this failed draw.
