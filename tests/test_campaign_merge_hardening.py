@@ -613,7 +613,8 @@ class PostMergeSmokeTests(unittest.TestCase):
     def test_merged_tree_runs_the_target_smoke_registered_for_its_gate(self):
         with tempfile.TemporaryDirectory() as tmp:
             worktree = self._worktree(Path(tmp), "enginetailor.models.qwen35_dlite.gate_final")
-            with mock.patch.object(merge, "_resolve_gate_config",
+            with mock.patch.dict(os.environ, {"ENGINETAILOR_PYTHON": "/target/python"}), \
+                 mock.patch.object(merge, "_resolve_gate_config",
                                    return_value={"gate_module": "enginetailor.models.qwen35_dlite.gate_final",
                                                  "smoke_module": "enginetailor.models.lane.smoke"}), \
                  mock.patch.object(merge.subprocess, "run",
@@ -622,6 +623,7 @@ class PostMergeSmokeTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0)
             argv = run.call_args.args[0]
             self.assertEqual(argv[1:], ["-m", "enginetailor.models.lane.smoke"])
+            self.assertEqual(argv[0], "/target/python")
             self.assertEqual(run.call_args.kwargs["cwd"], str(Path(tmp) / "destination"))
 
     def test_a_target_without_a_registered_smoke_keeps_the_generic_smoke(self):
