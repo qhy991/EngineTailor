@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -336,6 +337,8 @@ def test_full_merge_routes_verified_source_to_campaign_lane(tmp_path: Path) -> N
             mock.patch.object(state, "REPO", repo),
             mock.patch.object(merge, "REPO", repo),
                 mock.patch.object(merge.sys, "executable", shutil.which("true")),
+                mock.patch.dict(os.environ, {"ENGINETAILOR_PYTHON": ""}),
+                mock.patch.object(merge, "_resolve_gate_config", return_value={}),
             mock.patch("orchestrate.campaign.collect.collect", return_value=summary),
             mock.patch.object(
                 merge.commit_pin,

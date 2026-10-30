@@ -6,7 +6,8 @@ per the §3b policy table.  ``merge()`` runs the mechanics only after
 
     snapshot archive against task base -> global flock -> artifact preflight
       -> sanitized source-only squash from task/<slug> to its campaign lane
-      -> post-merge enginetailor.smoke -> on smoke fail: git revert + escalate
+      -> post-merge target smoke (registered smoke_module, target interpreter)
+         -> on smoke fail: git revert + escalate
       -> on success: archive + main EXPERIENCE/run-index provenance commit,
          kill session
 
@@ -696,6 +697,32 @@ def _revert_exact_commit(destination: Path, expected: str) -> str:
     ).strip()[:160]
 
 
+def _resolve_gate_config(worktree: Path) -> dict[str, Any]:
+    from orchestrate.verify_config import resolve
+
+    return resolve(worktree)
+
+
+def _post_merge_smoke(task_worktree: Path, destination: Path) -> subprocess.CompletedProcess:
+    """Run the merged target's registered smoke on the exact destination tree.
+
+    Uses the module and interpreter independent verification used (verify.sh):
+    the generic ``enginetailor.smoke`` imports torch-backed modules, and the
+    supervisor's own interpreter has no target runtime, so on a Metal host the old
+    check failed on every tree and reverted every verified merge.
+    """
+    try:
+        module = _resolve_gate_config(task_worktree).get("smoke_module", "enginetailor.smoke")
+    except (OSError, ValueError) as exc:
+        return subprocess.CompletedProcess([], 1, "", f"cannot resolve the task smoke: {exc}")
+    return subprocess.run(
+        [os.environ.get("ENGINETAILOR_PYTHON") or sys.executable, "-m", module],
+        cwd=str(destination),
+        capture_output=True,
+        text=True,
+    )
+
+
 def merge(name: str, slug: str, verify_green: bool, dry_run: bool = False) -> dict:
     """Apply the §3b policy for one task. Returns an outcome dict; emits events."""
     st = _state.load(name)
@@ -1063,13 +1090,7 @@ def merge(name: str, slug: str, verify_green: bool, dry_run: bool = False) -> di
                 )
             integrated_head = integrated_head_result.stdout.strip()
 
-            # Post-merge smoke on the exact destination tree.
-            smoke = subprocess.run(
-                [sys.executable, "-m", "enginetailor.smoke"],
-                cwd=str(destination.worktree),
-                capture_output=True,
-                text=True,
-            )
+            smoke = _post_merge_smoke(wt, destination.worktree)
             if smoke.returncode != 0:
                 revert_detail = _revert_exact_commit(
                     destination.worktree, integrated_head
