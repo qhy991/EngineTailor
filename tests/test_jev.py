@@ -261,5 +261,50 @@ class JevAdmissionApparatusTests(unittest.TestCase):
         self.assertFalse(is_whole_file_protected("enginetailor/models/jev/engine.py"))
 
 
+class JevVerifierEnvironmentTests(unittest.TestCase):
+    """The gate inside verify.sh: its host paths arrive and its lock does not wait on the verifier."""
+
+    def test_gate_inputs_reach_independent_verification(self):
+        from orchestrate import acceptance_runner
+        from orchestrate.campaign.supervisor import _VERIFY_ENV_KEYS
+        for key in ("ENGINETAILOR_JEV_WORKLOAD", "ENGINETAILOR_JEV_ANCHORS"):
+            self.assertIn(key, _VERIFY_ENV_KEYS)
+            child = acceptance_runner._clean_environment({key: "/host/path", "ENGINETAILOR_OTHER": "x"}, {})
+            self.assertEqual(child.get(key), "/host/path")
+            self.assertNotIn("ENGINETAILOR_OTHER", child)
+        root = Path(__file__).resolve().parents[1]
+        for script in ("orchestrate/spawn.sh", "orchestrate/campaign/loop_start.sh",
+                       "orchestrate/campaign/loop.sh", "orchestrate/campaign/manager_start.sh"):
+            text = (root / script).read_text()
+            for key in ("ENGINETAILOR_JEV_WORKLOAD", "ENGINETAILOR_JEV_ANCHORS"):
+                self.assertIn(key, text, script)
+
+    def test_collect_keeps_a_lock_its_ancestor_holds(self):
+        import fcntl
+        with tempfile.TemporaryDirectory() as tmp:
+            held, free = Path(tmp) / "held.lock", Path(tmp) / "free.lock"
+            for path in (held, free):
+                path.touch()
+            with patch.object(gate_final, "LOCKS", (str(held), str(free))):
+                with open(held) as handle:
+                    fcntl.flock(handle, fcntl.LOCK_EX)
+                    self.assertEqual(gate_final.locks_to_take(), [str(free)])
+                self.assertEqual(gate_final.locks_to_take(), [str(held), str(free)])
+
+    def test_collect_runs_unwrapped_when_every_lock_is_held(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "c.json"
+            out.write_text(json.dumps(receipt("candidate")))
+            with patch.object(gate_final, "locks_to_take", return_value=[]), \
+                    patch.object(gate_final.subprocess, "run") as run:
+                gate_final.collect("model", "workload.json", out)
+            self.assertEqual(run.call_args.args[0][1:3], ["-m", "enginetailor.models.jev.run"])
+            with patch.object(gate_final, "locks_to_take", return_value=["/a.lock"]), \
+                    patch.object(gate_final.subprocess, "run") as run:
+                gate_final.collect("model", "workload.json", out)
+            argv = run.call_args.args[0]
+            self.assertEqual(argv[1:6], ["-m", "orchestrate.lock_run", "--lock", "/a.lock", "--"])
+
+
 if __name__ == "__main__":
     unittest.main()
