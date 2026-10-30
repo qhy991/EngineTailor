@@ -597,3 +597,48 @@ class ArchiveEvidenceLimitTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PostMergeSmokeTests(unittest.TestCase):
+    """The post-merge check runs the merged target's registered smoke, as verification did."""
+
+    def _worktree(self, root: Path, gate: str | None) -> Path:
+        worktree = root / "task"
+        (worktree / "enginetailor/models/lane").mkdir(parents=True)
+        (worktree / "enginetailor/models/lane/smoke.py").write_text("print('lane smoke')\n")
+        if gate:
+            (worktree / "TASK.md").write_text(f"---\ngate_module: {gate}\n---\n")
+        return worktree
+
+    def test_merged_tree_runs_the_target_smoke_registered_for_its_gate(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            worktree = self._worktree(Path(tmp), "enginetailor.models.qwen35_dlite.gate_final")
+            with mock.patch.object(merge, "_resolve_gate_config",
+                                   return_value={"gate_module": "enginetailor.models.qwen35_dlite.gate_final",
+                                                 "smoke_module": "enginetailor.models.lane.smoke"}), \
+                 mock.patch.object(merge.subprocess, "run",
+                                   return_value=subprocess.CompletedProcess([], 0, "", "")) as run:
+                result = merge._post_merge_smoke(worktree, Path(tmp) / "destination")
+            self.assertEqual(result.returncode, 0)
+            argv = run.call_args.args[0]
+            self.assertEqual(argv[1:], ["-m", "enginetailor.models.lane.smoke"])
+            self.assertEqual(run.call_args.kwargs["cwd"], str(Path(tmp) / "destination"))
+
+    def test_a_target_without_a_registered_smoke_keeps_the_generic_smoke(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            worktree = self._worktree(Path(tmp), None)
+            with mock.patch.object(merge, "_resolve_gate_config", return_value={"gate_module": "enginetailor.models.qwen3.gate"}), \
+                 mock.patch.object(merge.subprocess, "run",
+                                   return_value=subprocess.CompletedProcess([], 0, "", "")) as run:
+                merge._post_merge_smoke(worktree, Path(tmp))
+            self.assertEqual(run.call_args.args[0][1:], ["-m", "enginetailor.smoke"])
+
+    def test_an_unresolvable_gate_config_fails_the_merge_check_instead_of_guessing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            worktree = self._worktree(Path(tmp), None)
+            with mock.patch.object(merge, "_resolve_gate_config", side_effect=ValueError("unregistered acceptance gate")), \
+                 mock.patch.object(merge.subprocess, "run") as run:
+                result = merge._post_merge_smoke(worktree, Path(tmp))
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("unregistered acceptance gate", result.stderr)
+            run.assert_not_called()
