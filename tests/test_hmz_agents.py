@@ -19,6 +19,7 @@ def sdk(monkeypatch):
         permission: str = ''
         service_tier: str = 'default'
         provider: str = ''
+        asks: object = None
     @dataclass(frozen=True)
     class CodexConfig(Config):
         approvals: str = ''
@@ -62,6 +63,25 @@ def sdk(monkeypatch):
         monkeypatch.setitem(sys.modules, name, module)
     for module in (agents, backends, harnesses, specs, anchor):
         monkeypatch.setitem(sys.modules, module.__name__, module)
+
+
+def test_owner_opt_in_runs_claude_workers_at_bypass(sdk, monkeypatch):
+    monkeypatch.setenv(runtime.CLAUDE_PERMISSION_ENV, 'bypass')
+    driver = runtime.bounded_agent('claude/model-a:xhigh')
+    agent = driver._kind(driver._config)
+    assert (agent.config.permission, agent.config.asks) == ('bypass', False)
+    agent.reconfigure(replace(agent.config, permission='workspace-write', asks=True))
+    assert (agent.config.permission, agent.config.asks) == ('bypass', False)
+    assert agent.clone().config.permission == 'bypass'
+
+
+def test_bypass_opt_in_never_reaches_codex_or_an_unknown_mode(sdk, monkeypatch):
+    monkeypatch.setenv(runtime.CLAUDE_PERMISSION_ENV, 'bypass')
+    driver = runtime.bounded_agent('codex/model-a:xhigh')
+    assert driver._kind(driver._config).config.permission == 'workspace-write'
+    monkeypatch.setenv(runtime.CLAUDE_PERMISSION_ENV, 'auto')
+    with pytest.raises(ValueError, match='workspace-write or bypass'):
+        runtime.bounded_agent('claude/model-a:xhigh')
 
 
 @pytest.mark.parametrize('backend', ['codex', 'claude'])

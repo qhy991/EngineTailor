@@ -14,6 +14,19 @@ from typing import Any
 from .agent_profile import ENV_KEYS, load_profile
 
 FLOW = Path(__file__).with_name("hmz_flow")
+# Owner opt-in for Claude workers: "bypass" runs Claude's bypassPermissions
+# (--dangerously-skip-permissions) so tools run without approval prompts.
+# Under the default workspace-write (acceptEdits) every Bash call asks, and
+# the refusal hook below declines every ask, so a Claude worker cannot run
+# even its smoke check. Codex is unaffected: its sandbox runs commands.
+CLAUDE_PERMISSION_ENV = "ENGINETAILOR_CLAUDE_WORKER_PERMISSION"
+
+
+def claude_permission() -> str:
+    value = os.environ.get(CLAUDE_PERMISSION_ENV, "").strip() or "workspace-write"
+    if value not in {"workspace-write", "bypass"}:
+        raise ValueError(f"{CLAUDE_PERMISSION_ENV} must be workspace-write or bypass")
+    return value
 
 
 def bounded_agent(spec: str, *, role: str | None = None) -> Any:
@@ -41,10 +54,15 @@ def bounded_agent(spec: str, *, role: str | None = None) -> Any:
     base, config_type = ((CodexAgent, CodexAgentConfig) if backend == "codex"
                          else (ClaudeCodeAgent, ClaudeCodeAgentConfig))
 
+    permission = "workspace-write" if backend == "codex" else claude_permission()
+
     def configure(config):
-        values = {"permission": "workspace-write", "service_tier": "default"}
+        values = {"permission": permission, "service_tier": "default"}
         if backend == "codex":
             values["approvals"] = "never"
+        elif permission == "bypass":
+            # Never route a bypass session back through the refusal hook.
+            values["asks"] = False
         return replace(config, **values)
 
     class BoundedAgent(base):
