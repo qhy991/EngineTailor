@@ -10,6 +10,7 @@ effect:      synchronized decode 15.880 -> 12.553 ms/token scoped, and 11.324 ms
 evidence:    GATE PASS throughout and IMPROVING as roles were added -- transformer-only 127/128, +M-scoping 126/128, +tied lm_head 127/128 with sequential B4 64/64; split-prefill 2/2, Paris, negative control convicted 0/128 + 0/64 at every step
 source:      runs/mlx-w8-transformer-decode, runs/mlx-w8-confirm, runs/mlx-w8-scope-by-m, runs/mlx-w8-scoped-land, runs/mlx-w8-lm-head
 date:        2026-07-25
+transfer:    MiniCPM5-2B/Apple M4/MLX0.31.2/six-cellB1longctxO128 2026-10-29 HELD; workera3e10381/integration705aa2a6 fixedshort36/long33, TPOT311.323739->298.528294ms (-4.110013%), HL4.221972% p0.0009765625,10valid+3MLX,guard/control/full6+16meanings PASS; independent quality green, no second timing draw or isolated traffic/compiler cause. | Qwen3-0.6B / Apple M1 Pro / MLX 0.31.2 / 1K-16K B1 2026-10-27 HELD: int8_g64 MLP gate/up/down + tied table, M-scoped, suite TPOT 52.491469->45.562160 ms (-13.20 %, HL 15.25 %, p 9.8e-4), TTFT unchanged, runs/m1pro-int8-weights-r1; adding q/k/v/o 45.567174->42.131592 ms (-7.54 %, HL 8.12 %), gate 193/193 confident, runs/m1pro-int8-attention-projections | MiniCPM5-2B / Apple M1 Pro 2026-10-28 FAILED-TO-HOLD: every int8_g64 role subset breaks gate_v2's frozen rel-RMSE budget (smallest role, output head, 0.02173/0.02203 vs 0.02156/0.02116; full lane 0.02879/0.02899) although confident top-1 is 1.0, runs/m1p-minicpm-int8-decode; the same lane passed on M4 MiniCPM5 only with ranked role selection
 model-scope: dense-transformer, gqa, tied-embeddings
 preconditions: decode is bandwidth-bound at M=1 (measure achieved GB/s against a calibrated roofline first); the framework has a fused quantized matmul (mx.quantized_matmul); weight bytes are a majority share of the per-token budget; a teacher-forced top-1 gate exists to price the quality change
 failure-modes: quantizing globally instead of scoping by M (costs +30.51% TTFT at M=512); assuming lm_head must stay high-precision (it did not -- measure it); reading a cross-session B/A ratio as a regression when arm A itself improved; expecting W4 to deliver its byte ratio (dequant-limited); promoting the quantized lane straight to the framework default and breaking the A/B harness's arm-A invariant
@@ -102,3 +103,63 @@ per-token byte budget by role; (2) microbenchmark realisation per bit-width at
 the real decode shapes; (3) scope by M before measuring e2e, not after; (4) price
 every role against the gate, including the output head; (5) rule out the
 remainder with numbers.
+
+## Price long-context meaning separately from a local error rank
+
+MiniCPM5-2B/M4 transfer, exact rejected a3f4ea3d,
+`runs/minicpm-decode-int8-widen/RESULT.md`: rank 253 remaining projections on
+30 real M1 rows across the six frozen trajectories. K0 then Q0 pass the short
+FP32 gate and even improve its RMS; adding K12 is the first RMS-budget breach.
+The retained K0/Q0 prefix adds 5,013,504 bytes of resident int8 data and shadows
+9,437,184 BF16 bytes. Its inferred 4,423,680-byte read reduction is tensor
+accounting, not physical traffic or an admitted speedup.
+
+The new Q/K selection applies to native long-offset calls too. Complete 8K
+answers change financial values and append an unfinished correction; a 4K
+document claim is uncertain. The two-cell gate/control and separate 16-agent
+review pass, but the full long-context review fails. No performance benchmark
+was spent, source was archived, and the already-admitted gate36 path remains.
+Q-versus-K causality was not isolated.
+
+Local projection error and a lower cumulative short-gate RMS do not price
+long-context behavior. Preserve full real-answer review, streamed diagnostics
+and the declared numerical scope before timing. Original model errors are not
+factual gold: judge changed values against the question as well as the frozen
+answer; these new values are not a consistent correction. Reopen only with a
+distinct fixed selection and fresh complete quality evidence, not an unchanged
+failed prefix or a global claim that every W8 expansion is impossible.
+
+The earlier 5% screening language in this historical recipe records its old
+contract. It is not a current integration minimum. Any strictly positive gain
+meeting the prospectively fixed stability and all quality/resource rules is
+eligible; this MiniCPM trial stops on semantics, not its small byte opportunity.
+
+## Conditional prefix attribution preserves a useful long scope
+
+MiniCPM5/M4, `runs/minicpm-decode-longoffset-int8-scoped/RESULT.md`, accepted
+workera3e10381/integration705aa2a6: the old long fallback was BF16 even with
+short gate36 int8 enabled. Extending the T1 envelope to8448 with a fixed long33
+set (omit0,1,11) retains short precision and BF16 prefill, and the one full
+registered10-block draw lowers equal-cell TPOT4.110013% with both guards.
+Supervisor independently verifies source/quality/control and archives it;
+manager reads all6+16 complete pairs. One postEOS final fragment changes, while
+all agent finances remain. INT8=0 restores the old4096 execution/table envelope
+as well as weights;768logit rows and84populated finalKV arrays/cell are exact.
+
+Single-layer repair scores are conditional, not additive. Reverting1 or6 alone
+repairs one targeted4K decision, yet combining0/1 still fails; reverting2 helps
+only after0/1 are already BF16. A target-margin repair can create an earlier
+split, so replay the entire preceding reference prefix. Even the highest shared
+conditional margin (revert20 on top of0/1) drops a4K document snapshot constraint.
+That committed nomination is rejected before timing. The next shared repair11
+passes every complete case. Preserve both rejected selections and their output
+pairs; the two short FP32 cells cannot replace long meaning review.
+
+This supports conditional, full-prefix, all-case selection of static layer
+policies. It does not establish long FP32 quality, pure quant-versus-compile
+causality, physical traffic or a hardware ceiling. No question/token-conditioned
+selection is used. The source observes127compiled forwards and1native growth
+fallback/request. The new paired stock-floor ratios around1 at8K are descriptive
+three-block observations, not a statistical parity claim. Any stable positive
+gain meeting the unchanged registered protocol is eligible without a fixed
+positive effect-size floor.

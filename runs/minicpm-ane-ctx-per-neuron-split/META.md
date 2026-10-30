@@ -1,0 +1,15 @@
+# run: minicpm-ane-ctx-per-neuron-split
+- branch:      task/minicpm-ane-ctx-per-neuron-split
+- base:        4c01ced66a942333167c51b7711ebc7468d3baf4
+- head:        4c01ced66a942333167c51b7711ebc7468d3baf4
+- archived-at: 2026-10-27T20:04:37Z
+- worktree:    /Users/haiyan-mini/Agent4Kernel/et-minicpm5-ane-ctx/enginetailor-minicpm-ane-ctx-per-neuron-split
+- evidence:    1130977 bytes copied from worktree runs/minicpm-ane-ctx-per-neuron-split/
+- transient:   1 runtime-cache/process-id files omitted from the archive copy
+
+Files: TASK.md (human contract), .task-contract.json (compiled agent brief),
+RESULT.md (worker report), evidence/ (raw task evidence, when present), commits.txt,
+diffstat.txt, diff.patch (branch vs dispatch base), uncommitted.txt and
+uncommitted.patch (WIP state), and evidence/ (raw worker measurements).
+Only RESULT.md and this file are committed; the rest stays on the archiving
+host (docs/ARCHIVE.md).

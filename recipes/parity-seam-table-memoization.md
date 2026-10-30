@@ -72,3 +72,19 @@ above threshold.
 - Scope the claim to the path that actually installs the seam. On this target
   the stock `generate_step` product benchmark installs no variant at all, so
   this win is measured and stated on the synchronized runner path only.
+
+## Transfer after retirement overlap
+
+On MiniCPM5-2B/M4's six-cell long-context pipeline, exact cc8dd128 separates
+the local single-token RoPE table bound from the 4096-position full-step and
+int8 selection bound. Position-only reuse is exact on 18 direct boundary checks
+and 768 parent tokens. Its one complete 10-block workload draw does not admit:
+TPOT medians sum 310.726427→310.377850 ms, HL gain 0.081727%, p=0.2158203125;
+quality and cell guards pass, rejected source stays archived.
+
+Synchronized section timing moves but perturbs the full step about fourfold.
+Do not infer exposed host savings or GPU critical-path savings from those
+sections, and do not transfer the earlier pre-overlap percentage to this
+selected pipeline. Actual host hiding is a hypothesis, not an isolated cause
+of this rejection. New consumers require their own complete paired result.
+Evidence: runs/minicpm-decode-attention-longkv/RESULT.md and its raw archive.

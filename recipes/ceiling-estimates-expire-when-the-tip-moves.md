@@ -14,7 +14,7 @@ model-scope: any campaign that dispositions search directions against a profile 
 preconditions: a campaign closes or skips directions using a headroom estimate derived from a profile; merged wins subsequently move the primary metric by a large factor
 failure-modes: the ceiling is expressed as an absolute ms/frame figure and silently compared against a WIN bar that is a PERCENTAGE of a tip that has since shrunk 7x; or the estimate rests on a kernel-to-source-site mapping that the profile does not actually establish
 supersedes:
-transfer: composes with fixed-contract-vla-megagraph-ladder (measure the boundary, do not assume it) and with attn-backend-gputime-under-graph (measure the incumbent under the production execution mode). This recipe is the accounting-level version of the same rule: an estimate is a hypothesis with a shelf life, not a disposition. Re-verified on flux1-vae-b200 at the accepted 24.293184 ms compiled tip: fresh attribution replaced the stale eager-era ranking and mapped all 23.461406 ms of production GPU activity. Re-verified repeatedly on APXInf Qwen3.8/RTX4090: after direct M8 a/b batching moved TTFT to 1.850118 s, a fresh trace measured the former 0.163989 s a/b family at 0.026747 s and moved the 5% floor to 0.092506 s before admitting residual-norm batching; after graph capture moved TTFT to 1.587710 s, node tracing measured first-1K gaps at only 0.030105 s and moved the floor to 0.079385 s, closing launch work and admitting exact-M8 attention batching from 0.223016 s of GPU time. Apple M4/MiniCPM5-2B 2026-10-05 HELD as source-bound accounting discipline after local/block/full-step admissions; fresh1603e11f profile bound all9 runtime blobs and real shapes/counters,while changed section barriers and missing physical traffic prevented stock/eager estimates from closing residual/attention/projection headroom. A bandwidth-memory item attached to the terminal profile was relinked to unresolved projection rather than treating a label as measured closure. Evidence runs/minicpm-final-profile and campaigns/minicpm5-m4-agent-18h/measurement-review/FINAL-PROFILE-REVIEW.md; no fixed positive effect floor or numeric roofline transferred.
+transfer: composes with fixed-contract-vla-megagraph-ladder (measure the boundary, do not assume it) and with attn-backend-gputime-under-graph (measure the incumbent under the production execution mode). This recipe is the accounting-level version of the same rule: an estimate is a hypothesis with a shelf life, not a disposition. Re-verified on flux1-vae-b200 at the accepted 24.293184 ms compiled tip: fresh attribution replaced the stale eager-era ranking and mapped all 23.461406 ms of production GPU activity. Re-verified repeatedly on APXInf Qwen3.8/RTX4090: after direct M8 a/b batching moved TTFT to 1.850118 s, a fresh trace measured the former 0.163989 s a/b family at 0.026747 s and moved the 5% floor to 0.092506 s before admitting residual-norm batching; after graph capture moved TTFT to 1.587710 s, node tracing measured first-1K gaps at only 0.030105 s and moved the floor to 0.079385 s, closing launch work and admitting exact-M8 attention batching from 0.223016 s of GPU time. Apple M4/MiniCPM5-2B 2026-10-05 HELD as source-bound accounting discipline after local/block/full-step admissions; fresh1603e11f profile bound all9 runtime blobs and real shapes/counters,while changed section barriers and missing physical traffic prevented stock/eager estimates from closing residual/attention/projection headroom. A bandwidth-memory item attached to the terminal profile was relinked to unresolved projection rather than treating a label as measured closure. Evidence runs/minicpm-final-profile and campaigns/minicpm5-m4-agent-18h/measurement-review/FINAL-PROFILE-REVIEW.md; no fixed positive effect floor or numeric roofline transferred. | MiniCPM5/M4 2026-10-29 exact705aa source qualification HELD as accounting discipline: source-admission4.110013% and fresh3.933449% TPOT draws remain separate, both10main+3stock;2shortFP32/current4longBF16+6/16meanings verified; old stock gap is stale and donation-safe physical attribution remains parked, not saturation.
 ---
 
 A campaign that lands big wins invalidates its own planning documents. This is
@@ -105,3 +105,21 @@ tracing showed first-1K gaps had fallen from 0.183949 to 0.030105 s, so another
 host-launch task was no longer credible. The current 0.079385 s bar instead
 exposed 0.223016 s of attention GPU time and a source-level exact-M8 batching
 mechanism. The profile changed both the number and the kind of legal next task.
+
+## Separate exact-tip confirmation from frontier closure
+
+MiniCPM705aa's accepted long33 composition measures4.110013% TPOT reduction in
+its source trial and3.933449% in a fresh read-only qualification (pairedHL4.112715%,
+p0.0009765625,10validmain+3validstock,all guards). Both source pairs have the same
+runtime selection; they remain separate sessions rather than an added/averaged
+claim. The earlier long4–5% stock gap no longer describes the selected tip.
+Three stock-floor blocks near1 at8K do not prove statistical parity or a ceiling.
+
+Fresh source qualification preserves complete6+16 answers, two short FP32 gate
+cells and four long BF16 diagnostic cells/512positions (511top1matches). It does
+not establish a long FP32 floor, physical clocks/traffic or scientific saturation.
+The completed bounded attribution trial is separated from an explicit parked
+follow-up; unresolved physical/shape recipes remain linked to that follow-up,
+not silently closed by a terminal parent request. Preserve this distinction when
+reading aggregate coverage counters. Evidence: `runs/minicpm-decode-compose-2/RESULT.md`
+and campaign `ATTRIBUTION-FRONTIER-RECONCILIATION.md`, `preparation/compose-manager-audit.json`.
