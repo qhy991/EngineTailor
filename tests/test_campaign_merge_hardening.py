@@ -191,6 +191,55 @@ class MergeArtifactPreflightTests(unittest.TestCase):
         self.assertFalse(ready)
         self.assertIn("moved from pinned candidate_commit", reason)
 
+    def test_destination_holding_a_candidate_ancestor_state_takes_the_candidate(self):
+        self.fx.git("switch", "-q", "main")
+        (self.fx.repo / "code.py").write_text("value = 1\n#end\n")
+        self.fx.git("commit", "-qam", "base layout")
+        self.fx.base = self.fx.git("rev-parse", "HEAD").stdout.strip()
+        self.fx.git("switch", "-q", "task/sample")
+        self.fx.git("reset", "-q", "--hard", self.fx.base)
+        (self.fx.repo / ".task-base").write_text(self.fx.base + "\n")
+        (self.fx.repo / "code.py").write_text("value = 1\nrollback = 1\n#end\n")
+        self.fx.git("commit", "-qam", "re-applied sibling")
+        (self.fx.repo / "code.py").write_text("value = 1\nrollback = 1\nhead = 1\n#end\n")
+        self.fx.git("commit", "-qam", "candidate")
+        self.fx.git("switch", "-q", "main")
+        (self.fx.repo / "code.py").write_text("value = 1\nrollback = 1\n#end\n")
+        self.fx.git("commit", "-qam", "sibling squash-merged separately")
+
+        integrated, reason = merge._squash_worker_source(
+            "task/sample", "campaign: integrate verified source"
+        )
+
+        self.assertTrue(integrated, reason)
+        self.assertEqual(
+            (self.fx.repo / "code.py").read_text(),
+            "value = 1\nrollback = 1\nhead = 1\n#end\n",
+        )
+
+    def test_diverged_destination_conflict_still_escalates(self):
+        self.fx.git("switch", "-q", "main")
+        (self.fx.repo / "code.py").write_text("value = 1\n#end\n")
+        self.fx.git("commit", "-qam", "base layout")
+        self.fx.base = self.fx.git("rev-parse", "HEAD").stdout.strip()
+        self.fx.git("switch", "-q", "task/sample")
+        self.fx.git("reset", "-q", "--hard", self.fx.base)
+        (self.fx.repo / "code.py").write_text("value = 1\nhead = 1\n#end\n")
+        self.fx.git("commit", "-qam", "candidate")
+        self.fx.git("switch", "-q", "main")
+        (self.fx.repo / "code.py").write_text("value = 1\nother = 1\n#end\n")
+        self.fx.git("commit", "-qam", "unrelated sibling")
+        destination = self.fx.git("rev-parse", "HEAD").stdout.strip()
+
+        integrated, reason = merge._squash_worker_source(
+            "task/sample", "campaign: integrate verified source"
+        )
+
+        self.assertFalse(integrated)
+        self.assertIn("source squash conflict", reason)
+        self.assertEqual(self.fx.git("rev-parse", "HEAD").stdout.strip(), destination)
+        self.assertEqual((self.fx.repo / "code.py").read_text(), "value = 1\nother = 1\n#end\n")
+
     def test_experience_edits_are_kept_ours_even_on_squash_conflict(self):
         """merge.py owns EXPERIENCE append — worker ledger edits must not land."""
         self.fx.git("switch", "-q", "main")
