@@ -43,7 +43,7 @@ def _clean_environment(
         # The supervisor clears ambient values before restoring its trusted
         # verify_env; preserve them across the second sanitization boundary.
         for key in ("ENGINETAILOR_MODEL_DIR", "ENGINETAILOR_MODEL_REPO", "ENGINETAILOR_CAMPAIGN_GPUS",
-                    "ENGINETAILOR_DSPARK_DRAFT_DIR")
+                    "ENGINETAILOR_DSPARK_DRAFT_DIR", "ENGINETAILOR_JEV_WORKLOAD", "ENGINETAILOR_JEV_ANCHORS")
         if key in child
     }
     for key in list(child):

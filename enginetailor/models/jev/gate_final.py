@@ -5,7 +5,8 @@
 The FP32 CPU oracle and the stock BF16 receipt are frozen anchors (`--anchors` holds `oracle-gate.json`
 and `stock-gate-1.json`, collected with `run collect` from a reviewed commit); this gate never recollects
 them. The candidate is collected twice from this checkout, each in its own process under both Metal locks,
-and must be byte-identical across the two runs. `gate.compare` requires mean KL at most 1.5 x stock,
+and must be byte-identical across the two runs. A lock an ancestor already holds (verify.sh takes the
+accelerator lock around the gate) is kept rather than requested again, which would wait forever. `gate.compare` requires mean KL at most 1.5 x stock,
 worst per-case probability error at most 2 x stock, and no stock-supported FP32 decision change.
 `--control` judges a corrupted copy of the candidate (each case's two probabilities
 and logits reversed) with the same rule and passes only if the rule rejects it. Prints
@@ -26,12 +27,45 @@ LOCKS = ("/tmp/enginetailor-metal.lock", str(Path.home() / ".cache/enginetailor/
 COLLECT_TIMEOUT_S = 1800
 
 
+def _parent(pid):
+    """Parent pid via libproc (no setuid /bin/ps, which macOS sandboxes refuse); 1 if unknown."""
+    if pid == os.getpid():
+        return os.getppid()
+    if sys.platform == "darwin":
+        import ctypes
+        info = ctypes.create_string_buffer(136)  # struct proc_bsdinfo; pbi_ppid is the fifth uint32
+        if ctypes.CDLL("/usr/lib/libproc.dylib").proc_pidinfo(pid, 3, 0, info, len(info)) >= 20:
+            return int.from_bytes(info.raw[16:20], sys.byteorder)
+    stat = Path(f"/proc/{pid}/stat")
+    return int(stat.read_text().rsplit(")", 1)[1].split()[1]) if stat.exists() else 1
+
+
+def ancestors():
+    pids, pid = set(), os.getpid()
+    while pid > 1 and pid not in pids:
+        pids.add(pid)
+        pid = _parent(pid)
+    return pids
+
+
+def held_by_ancestor(path, mine):
+    """True when one of this process's ancestors (e.g. verify.sh's lock_run) already holds the lock."""
+    out = subprocess.run(["/usr/sbin/lsof", "-t", path], capture_output=True, text=True).stdout
+    return bool({int(p) for p in out.split()} & mine)
+
+
+def locks_to_take():
+    """The Metal locks this gate must take itself; a lock an ancestor holds is kept, not re-requested."""
+    mine = ancestors()
+    return [lock for lock in LOCKS if not (Path(lock).exists() and held_by_ancestor(lock, mine))]
+
+
 def collect(model, workload, output):
-    argv = [sys.executable, "-m", "orchestrate.lock_run"]
-    for lock in LOCKS:
-        argv += ["--lock", lock]
-    argv += ["--", sys.executable, "-m", "enginetailor.models.jev.run", "collect", "--arm", "candidate",
-             "--split", "gate", "--model", str(model), "--workload", str(workload), "--output", str(output)]
+    argv = [sys.executable, "-m", "enginetailor.models.jev.run", "collect", "--arm", "candidate",
+            "--split", "gate", "--model", str(model), "--workload", str(workload), "--output", str(output)]
+    locks = locks_to_take()
+    if locks:
+        argv = [sys.executable, "-m", "orchestrate.lock_run", *(a for lock in locks for a in ("--lock", lock)), "--", *argv]
     subprocess.run(argv, cwd=ROOT, check=True, timeout=COLLECT_TIMEOUT_S,
                    env={**os.environ, "PYTHONPATH": str(ROOT)})
     return json.loads(Path(output).read_text())
