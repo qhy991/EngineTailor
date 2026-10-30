@@ -119,6 +119,14 @@ GATES = {
         max_shape_positionals=0,
         smoke_module="enginetailor.models.jev.smoke",
     ),
+    # Qwen3.5-4B + DLite on the M4: teacher-forced FP32-oracle agreement through the 8-row verify
+    # path plus speculative self-consistency; complete-answer semantics are reviewed separately.
+    "enginetailor.models.qwen35_dlite.gate_final": GateCapability(
+        precisions=frozenset({"bf16"}),
+        allowed_flags=frozenset(),
+        max_shape_positionals=0,
+        smoke_module="enginetailor.models.qwen35_dlite.smoke",
+    ),
     "enginetailor.models.qwen_image21.gate": GateCapability(
         precisions=frozenset({"mlx_affine_q4_mixed_bf16"}),
         allowed_flags=frozenset({"--mode"}),
