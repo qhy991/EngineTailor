@@ -118,8 +118,12 @@ if sys.argv[1] == 'new-session':
     assert (workspace / '.worker-prompt.txt').is_file()
 
 
-@pytest.mark.parametrize('platform', ['metal', 'cuda'])
-def test_spawn_points_metal_workers_at_apple_skills_and_kernelwiki(tmp_path, platform):
+@pytest.mark.parametrize('platform,hardware,expected', [
+    ('metal', None, 'metal'), ('cuda', None, 'cuda'),
+    (None, '1x Apple M4 GPU (applegpu_g16g), 16 GB unified memory', 'metal'),
+    (None, '1x NVIDIA B200 sm_100', 'cuda'),
+    (None, None, None)])
+def test_spawn_points_workers_at_their_backend_skills_and_kernelwiki(tmp_path, platform, hardware, expected):
     source = Path(__file__).resolve().parents[1]
     repo = tmp_path / 'controller'
     (repo / 'orchestrate/campaign').mkdir(parents=True)
@@ -146,8 +150,11 @@ def test_spawn_points_metal_workers_at_apple_skills_and_kernelwiki(tmp_path, pla
 if sys.argv[1:3] == ['-m', 'orchestrate.task_contract']:
     path = sys.argv[sys.argv.index('--json-out') + 1]
     with open(path, 'w') as out:
-        json.dump({'execution_platform': os.environ['TEST_PLATFORM'],
-                   'policy': {'worker_executor': 'hmz_ralph_loop'}}, out)
+        contract = {'policy': {'worker_executor': 'hmz_ralph_loop'},
+                    'target': {'hardware': os.environ.get('TEST_HARDWARE') or None}}
+        if os.environ.get('TEST_PLATFORM'):
+            contract['execution_platform'] = os.environ['TEST_PLATFORM']
+        json.dump(contract, out)
 else:
     os.execv(sys.executable, [sys.executable, *sys.argv[1:]])
 ''')
@@ -163,7 +170,7 @@ if sys.argv[1] == 'new-session':
     for path in (python, tmux):
         path.chmod(0o755)
     env = {key: value for key, value in os.environ.items() if not key.startswith('ENGINETAILOR_')}
-    env.update(PATH=str(binary) + os.pathsep + os.environ['PATH'], TEST_PLATFORM=platform,
+    env.update(PATH=str(binary) + os.pathsep + os.environ['PATH'], TEST_PLATFORM=platform or '', TEST_HARDWARE=hardware or '',
         ENGINETAILOR_REQUIRE_VENDOR_CLOSURE='0', ENGINETAILOR_SHELL_SETUP='true',
         ENGINETAILOR_TASK_DEADLINE_UTC='2026-10-18T12:00:00Z', ENGINETAILOR_PYTHON=sys.executable,
         ENGINETAILOR_WORKER='claude', ENGINETAILOR_METAL_KERNELWIKI=str(wiki))
@@ -175,9 +182,21 @@ if sys.argv[1] == 'new-session':
     assert '(3) HYPOTHESIS' in prompt and 'TASK-DONE' in prompt
     metal = ('skills/metal-profile-report/SKILL.md', 'skills/enginetailor-measurement-design/SKILL.md',
              "metal\\ kernelwiki/mwiki query '<symptom>'")
-    if platform == 'metal':
+    cuda = ('nsys-enginetailor', 'ncu-report-skill')
+    if expected == 'metal':
         assert all(text in prompt for text in metal)
-        assert 'nsys-enginetailor' not in prompt
-    else:
+        assert not any(text in prompt for text in cuda)
+    elif expected == 'cuda':
         assert not any(text in prompt for text in metal)
-        assert 'nsys-enginetailor' in prompt
+        assert all(text in prompt for text in cuda)
+    else:
+        assert not any(text in prompt for text in metal + cuda)
+        assert 'AGENTS.md' in prompt
+
+
+def test_every_task_addendum_names_skills_without_assuming_a_backend():
+    addendum = (Path(__file__).resolve().parents[1] / 'orchestrate/campaign/templates/WORKER_ADDENDUM.md').read_text()
+    section = addendum.split('### Skills and knowledge libraries', 1)[1].split('\n### ', 1)[0]
+    for backend_only in ('metal-profile-report', 'apple-ane', 'mwiki', 'METAL_KERNELWIKI', 'nsys', 'ncu'):
+        assert backend_only not in section, backend_only
+    assert 'AGENTS.md' in section and 'RESULT.md' in section
