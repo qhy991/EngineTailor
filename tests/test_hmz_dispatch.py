@@ -116,3 +116,68 @@ if sys.argv[1] == 'new-session':
     assert (workspace / '.task-base').read_text().strip() == git('rev-parse', 'HEAD')
     assert json.loads((workspace / '.task-contract.json').read_text())['policy']['worker_executor'] == executor
     assert (workspace / '.worker-prompt.txt').is_file()
+
+
+@pytest.mark.parametrize('platform', ['metal', 'cuda'])
+def test_spawn_points_metal_workers_at_apple_skills_and_kernelwiki(tmp_path, platform):
+    source = Path(__file__).resolve().parents[1]
+    repo = tmp_path / 'controller'
+    (repo / 'orchestrate/campaign').mkdir(parents=True)
+    for name in ('orchestrate/spawn.sh', 'orchestrate/campaign/agent_profile.py'):
+        shutil.copyfile(source / name, repo / name)
+    (repo / 'AGENTS.md').write_text('fixture\n')
+    def git(*args):
+        return subprocess.check_output(['git', '-C', str(repo), *args], text=True).strip()
+    git('init', '-q', '-b', 'main')
+    git('config', 'user.email', 'unit@example.invalid')
+    git('config', 'user.name', 'Unit test')
+    git('add', '.')
+    git('commit', '-qm', 'fixture')
+    task = tmp_path / 'TASK.md'
+    task.write_text('task fixture\n')
+    wiki = tmp_path / 'metal kernelwiki'
+    wiki.mkdir()
+    (wiki / 'mwiki').write_text('#!/bin/sh\n')
+    (wiki / 'mwiki').chmod(0o755)
+    binary = tmp_path / 'bin'
+    binary.mkdir()
+    python = binary / 'python3'
+    python.write_text(f'#!{sys.executable}\n' + '''import json,os,sys
+if sys.argv[1:3] == ['-m', 'orchestrate.task_contract']:
+    path = sys.argv[sys.argv.index('--json-out') + 1]
+    with open(path, 'w') as out:
+        json.dump({'execution_platform': os.environ['TEST_PLATFORM'],
+                   'policy': {'worker_executor': 'hmz_ralph_loop'}}, out)
+else:
+    os.execv(sys.executable, [sys.executable, *sys.argv[1:]])
+''')
+    tmux = binary / 'tmux'
+    tmux.write_text(f'#!{sys.executable}\n' + '''import os,sys
+from pathlib import Path
+if sys.argv[1] == 'new-session':
+    workspace = Path(sys.argv[sys.argv.index('-c') + 1])
+    receipt = workspace / 'runs/sample/humanize/worker-host.json'
+    receipt.parent.mkdir(parents=True)
+    receipt.write_text('{}')
+''')
+    for path in (python, tmux):
+        path.chmod(0o755)
+    env = {key: value for key, value in os.environ.items() if not key.startswith('ENGINETAILOR_')}
+    env.update(PATH=str(binary) + os.pathsep + os.environ['PATH'], TEST_PLATFORM=platform,
+        ENGINETAILOR_REQUIRE_VENDOR_CLOSURE='0', ENGINETAILOR_SHELL_SETUP='true',
+        ENGINETAILOR_TASK_DEADLINE_UTC='2026-10-18T12:00:00Z', ENGINETAILOR_PYTHON=sys.executable,
+        ENGINETAILOR_WORKER='claude', ENGINETAILOR_METAL_KERNELWIKI=str(wiki))
+    result = subprocess.run(['bash', str(repo / 'orchestrate/spawn.sh'), 'sample', str(task), 'hmz_ralph_loop'],
+                            env=env, text=True, capture_output=True)
+    assert result.returncode == 0, result.stderr
+    prompt = (tmp_path / 'enginetailor-sample/.worker-prompt.txt').read_text()
+    assert 'skills/enginetailor-profiling/SKILL.md' in prompt
+    assert '(3) HYPOTHESIS' in prompt and 'TASK-DONE' in prompt
+    metal = ('skills/metal-profile-report/SKILL.md', 'skills/enginetailor-measurement-design/SKILL.md',
+             "metal\\ kernelwiki/mwiki query '<symptom>'")
+    if platform == 'metal':
+        assert all(text in prompt for text in metal)
+        assert 'nsys-enginetailor' not in prompt
+    else:
+        assert not any(text in prompt for text in metal)
+        assert 'nsys-enginetailor' in prompt
