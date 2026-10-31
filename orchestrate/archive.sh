@@ -148,6 +148,13 @@ if [ -z "$retention_spec" ] && [ -d "$WORKER_EVIDENCE" ]; then
   cp -a "$WORKER_EVIDENCE/." "$DEST/evidence/"
 fi
 
+# The hmz loop's round handoffs (orchestrate/round_progress.py) live at the
+# worker's runs/handoffs/, outside runs/<slug>/. They are the round-by-round
+# record, so they are archived too; cleanup accepts only byte-identical copies.
+if [ -d "$WT/runs/handoffs" ]; then
+  cp -a "$WT/runs/handoffs" "$DEST/handoffs"
+fi
+
 # Process ids and Python bytecode describe a dead worker/runtime process, are
 # machine-local, and can make a copied archive fail the gitignore tripwire
 # below. Omit them from the archive copy while leaving the worker's original
@@ -207,7 +214,8 @@ git -C "$WT" diff HEAD > "$DEST/uncommitted.patch" || true
   echo "Files: TASK.md (human contract), .task-contract.json (compiled agent brief),"
   echo "RESULT.md (worker report), evidence/ (raw task evidence, when present), commits.txt,"
   echo "diffstat.txt, diff.patch (branch vs dispatch base), uncommitted.txt and"
-  echo "uncommitted.patch (WIP state), and evidence/ (raw worker measurements)."
+  echo "uncommitted.patch (WIP state), evidence/ (raw worker measurements), and"
+  echo "handoffs/ (round handoffs, when present)."
   echo "Only RESULT.md and this file are committed; the rest stays on the archiving"
   echo "host (docs/ARCHIVE.md)."
 } > "$DEST/META.md"
