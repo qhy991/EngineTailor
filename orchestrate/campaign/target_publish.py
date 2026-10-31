@@ -25,6 +25,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from . import lifecycle
+from . import merge as _merge
 from . import state as _state
 
 
@@ -655,7 +656,7 @@ def _build_commit(
     return commit.stdout.strip(), manifest_entries
 
 
-def _structural_validate(repo: Path, commit: str) -> None:
+def _structural_validate(repo: Path, commit: str, smoke_module: str) -> None:
     with tempfile.TemporaryDirectory(prefix="enginetailor-target-validate-") as td:
         checkout = Path(td) / "tree"
         added = _git(repo, "worktree", "add", "--detach", str(checkout), commit)
@@ -678,14 +679,10 @@ def _structural_validate(repo: Path, commit: str) -> None:
                 result = subprocess.run([sys.executable, "run.py", action], cwd=checkout, capture_output=True, text=True)
                 if result.returncode:
                     raise PublishError(f"target entry {action} failed: {(result.stderr or result.stdout)[-400:]}")
-            if (checkout / "enginetailor" / "smoke.py").is_file():
-                smoke = subprocess.run(
-                    [sys.executable, "-m", "enginetailor.smoke", "--runtime-only"],
-                    cwd=str(checkout),
-                    capture_output=True,
-                    text=True,
-                    check=False,
-                )
+            module_path = checkout.joinpath(*smoke_module.split(".")).with_suffix(".py")
+            if module_path.is_file():
+                args = ("--runtime-only",) if smoke_module == "enginetailor.smoke" else ()
+                smoke = _merge.run_smoke(smoke_module, checkout, *args)
                 if smoke.returncode != 0:
                     raise PublishError(
                         "strict target smoke failed: "
@@ -733,7 +730,12 @@ def publish(
             spec_path=spec_path,
         )
         commit, manifest_entries = _build_commit(state, spec, previous, repo=repo)
-        _structural_validate(repo, commit)
+        qualification = state.tasks.get(str(promotion.get("qualification_task", "")), {})
+        try:
+            smoke_module = _merge.registered_smoke(repo, qualification)
+        except ValueError as exc:
+            raise PublishError(f"cannot resolve the target smoke: {exc}") from exc
+        _structural_validate(repo, commit, smoke_module)
         if dry_run:
             return {
                 "branch": state.target_branch,
