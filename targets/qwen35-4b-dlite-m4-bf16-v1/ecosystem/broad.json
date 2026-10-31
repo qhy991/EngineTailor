@@ -79,7 +79,7 @@
     },
     {
       "evidence_urls": [
-        "https://github.com/qhy991/EngineTailor/blob/main/metal-library/README.md"
+        "https://github.com/qhy991/EngineTailor/blob/main/recipes/INDEX.md"
       ],
       "fit_status": "plausible",
       "id": "enginetailor-metal-library",
@@ -131,7 +131,7 @@
   "queries": [
     "DLite paper, model card and reference code: draft architecture, verification, GDN state handling",
     "Installed mlx-lm 0.32.0 qwen3_5 and cache sources: GDN, conv, KV trim",
-    "EngineTailor metal-library speculation, GDN and projection entries",
+    "EngineTailor recipes/ speculation, GDN and projection entries",
     "oMLX single-request speed on this M4"
   ],
   "schema_version": 2,

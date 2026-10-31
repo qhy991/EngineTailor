@@ -12,6 +12,7 @@ source: archived r05/r06 commits in docs/research/layer-optimization-20261013/CA
 date: 2026-10-13
 preconditions: independent work exists, every required decode remains inside run, stream lifetime and dependency boundaries explicit
 failure-modes: inferring overlap from Python source order, hidden persistent dense weights, extra synchronization costs, memory contention, selecting post-hoc winning shapes
+code: enginetailor/models/mlx/runtime.py:MlxSession,MlxSession.append_logits,MlxSession.materialize_logits,MlxSession.top1; enginetailor/models/mlx/m4/runtime.py:MlxSession,MlxSession.append_logits,MlxSession.top1
 ---
 # Constructing a lazy node does not prove that it was submitted early
 
@@ -20,3 +21,5 @@ Separate stream selection, graph construction, async evaluation and final synchr
 All three affine Q4/group64 matrices still decode to BF16 per call. Dense-array lifetime, extra queue/fence work and contention are costs to measure. The ordinary full-call evaluator completes output and both states.
 
 The preserved trials reject an all-shape improvement. r06's partial positive results do not authorize a shape-selected implementation or explain the limiter. Reopen only with a material change and a new prospective task; retain full raw calls and the native rollback.
+
+**catalog: mlx-session-lazy-graph-state-ownership.** One fresh cache per request; chunk-prefill then final-token geometry, with prediction and cache state explicitly evaluated before synchronization or scalar retirement. The session wrapper is scheduling/timing-boundary reference only and carries no separate optimization result of its own.

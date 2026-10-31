@@ -14,6 +14,7 @@ transfer: qwen3-4b/b200/fair-distinct-decode-v2 (2026-07-16) — the SAME fusion
 model-scope: qwen3/gqa with q/k head RMSNorm before NeoX RoPE
 preconditions: SGL fused_qk_norm_rope available, QKV packed as q/k/v, graph path already using fused norm and fused q+k RoPE
 failure-modes: graph replay hides much of the launch gap; replacement kernel can increase GPU-busy time even while launch count falls
+code: enginetailor/models/qwen_image21/engine.py:_qk_projections; enginetailor/models/mlx/candidate_metal_qk_norm_rope.py:_kernel_source,_metal_kernel,metal_qk_norm_rope,_routing_state,_candidate_attention,_attention_dispatch,install; enginetailor/models/mlx/variants.py:_variant_metal_qk_norm_rope; enginetailor/models/mlx/fusion_kernels.py:_qk_norm_rope_kernel,parity_qk_norm_rope; enginetailor/models/mlx/candidate_fusion.py:_attention_dispatch,install; enginetailor/models/qwen3_tts/mlx/kernels.py:build_qk_norm_rope_stock,install_predictor_qk_norm_rope; enginetailor/models/qwen3_tts/mlx/qk_norm_rope_stock.metal
 ---
 
 Fuse Q/K head RMSNorm and RoPE only after checking the graph-path launch gap.

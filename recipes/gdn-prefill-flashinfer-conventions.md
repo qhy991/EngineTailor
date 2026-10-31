@@ -12,6 +12,7 @@ source:      task/qwen35-2b-rtx5070-prefill-gdn-flashinfer
 date:        2026-07-17
 preconditions: FlashInfer 0.6.14, nvidia-cutlass-dsl==4.5.3 on driver 595/CUDA 13.2, head_dim=128, fresh prefill cache.len==0
 failure-modes: raw torch g gives NaNs; FlashInfer in-kernel QK norm drifts; final state must transpose [N,H,V,K] -> [B,H,K,V]; explicit SM100 TP2 GDN backends changed frozen service outputs, and FlashInfer decode's BF16 SSM requirement itself changed B8 under Triton
+code: enginetailor/models/d3lite/engine.py:Arm._gdn,Arm._gdn_recurrence
 ---
 
 ## Mechanism

@@ -14,6 +14,7 @@ transfer:    Qwen3-0.6B / Apple M4 / BF16 (2026-10-02), runs/m4-compile-parity-s
 model-scope: dense-transformer, gqa
 preconditions: a cross-backend parity seam replaced a fused vendor kernel with explicit ops, the decode step is host-dispatch bound (measure the schedule/build share first), and the recomputed quantity depends only on position and weights
 failure-modes: memoizing a quantity that depends on activations; growing the table per step instead of per bucket, which trades recompute for reallocation; claiming the win on a product path that never installs the seam
+code: enginetailor/models/mlx/runner.py:_cached_weight_rmsnorm; enginetailor/models/mlx/m4/kernels.py:_cached_weight_rmsnorm; enginetailor/models/mlx/variants.py:_variant_cached_norm_weight; enginetailor/models/mlx/runner.py:_cached_table_rope; enginetailor/models/mlx/m4/kernels.py:_cached_table_rope; enginetailor/models/mlx/variants.py:_variant_cached_rope_tables,_variant_cached_norm_rope
 ---
 
 ## Mechanism

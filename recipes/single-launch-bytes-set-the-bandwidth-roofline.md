@@ -103,3 +103,5 @@ concatenate, and tile selection cannot substitute for it.
    the GEMMs were 4x FASTER than the memory system.
 4. When the gap is real, ask whether the lever changes **bytes per launch** or
    only which CTA owns which output element. Only the first moves this curve.
+
+**catalog: asr-head-tm2.** Apple M2 tied-head GEMV family (qwen3_asr, runs/asr-m2-op-head-tm8; EXPERIENCE 2026-10-09): the portfolio's TM2 (two rows per SIMD), interleaved-ownership, two-block-prefetch and top-1 variants all remap which lanes own output rows while reading the same tied-table bytes. The measured successor in that family moved the complete head consumer 30.543 -> 27.153 ms with all 8,448 outputs exact, but failed A/A in 5 state bands and one A/B guard, so no local or request gain was admitted. Ownership remapping changes neither bytes per launch nor the HBM invoice - rule 4 above applies before spending more variants on it.

@@ -32,3 +32,5 @@ causal source change or separately authorized internal evidence; do not reroll
 the same source or relax the bar because the images look similar.
 
 [Independent source, resource and image review](../campaigns/qwen-image21-m4-ralph-15h-20261012-s03/archive/r22-screen/RESULT.md).
+
+**catalog: image-fc25-modulation-before-broadcast.** fc25 retains the two-row conditioning geometry instead of pruning it: for 1024 or 2304 image tokens it projects `timestep` plus a zero row through `time_text_embed`/`modulation`, then broadcasts only modulation row 0 (and the output-scale row 0) across the image tokens. Keep the upstream batch geometry and precision; do not remove the algebraically unused zero row, because changing the matrix shape can change backend reduction/lowering behavior. This is the positive counterpart to the R22 row-pruned candidate, which completed but failed the frozen decoded-RGB gate after replacing the two-row input with the sampled row alone.

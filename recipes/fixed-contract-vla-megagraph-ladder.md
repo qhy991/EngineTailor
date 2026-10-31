@@ -14,6 +14,7 @@ model-scope: fixed-shape VLA / diffusion / flow-matching pipelines with expensiv
 preconditions: exact model and shape contract; stable tensor addresses; no hot-path host scalar reads; capture-safe indexing; immutable graph ownership; paired opposite-order A/B; output oracle plus a negative control
 failure-modes: local graph timing can hide a cross-process kernel race; micro-oracle exactness can fail at the first real layer; a prepared-input bridge can move rather than remove synchronization; fewer graph launches can regress when one graph has tens of thousands of nodes; cross-epoch medians are not additive
 transfer: use the ladder as a decision procedure, not as a fixed implementation — repair capture prerequisites, capture the repeated suffix, flatten only when the boundary is measured, capture fixed upstream towers, certify the smallest host/device boundary, and stop coarsening when paired wall time no longer improves; Apple M4/MiniCPM5-2B BF16 2026-10-04 ADAPTED decoder-block boundary (worker2.059548% and independent manager2.004731%; separate counterbalanced40-arm sets; no CUDA replay or kernel-count claim)
+code: enginetailor/models/minicpm/candidate.py:LocalSeams.block_call
 ---
 
 A fixed-shape VLA pipeline should be optimized as a sequence of measured
@@ -86,3 +87,5 @@ one compiler boundary does not prove that fusion or fewer physical GPU launches.
 [Archived result](../runs/minicpm-decoder-block-compile/RESULT.md) and
 [manager admission](../campaigns/minicpm5-m4-agent-18h/measurement-review/BLOCK-ADMISSION-REVIEW.md)
 bind source, ownership probes, all answers and both raw timing receipts.
+
+**catalog: minicpm-explicit-state-decoder-block.** Decoder-block rung of the compile ladder: pass index, cos/sin tables, weights and KV state explicitly into one compiled block, keeping native KV allocation/growth and offset publication outside the boundary. The MiniCPM block result is source-bound: an accepted block does not establish full-step compile or every cache shape, and the local source keeps the fallback and records trial counters.

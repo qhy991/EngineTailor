@@ -70,7 +70,6 @@ WHOLE_FILE_PATTERNS = (
     # Ordinary candidates cannot broaden the generated base or rewrite its checks.
     "enginetailor/substrate.py",
     "base-manifest.*",
-    "metal-library/**",
     "scripts/make_base.sh",
     "docs/SUBSTRATE.md",
     "environments/requirements-substrate.txt",

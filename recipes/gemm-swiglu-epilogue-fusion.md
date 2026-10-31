@@ -13,6 +13,7 @@ date:        2026-07-20
 model-scope: dense-transformer
 preconditions: DeepGEMM installed & JIT-compiles from editable headers (NVCC/NVRTC); GEMM shape large enough that heuristics pick a fusible BLOCK_N (>=256 here, M>=~2048); output activation is a gated pointwise (SwiGLU/GeGLU); bf16 GEMM (fp8 board already fuses silu+quant elsewhere)
 failure-modes: DeepGEMM tile heuristic picks unfusible BLOCK_N at small M (=224 @M=1024) -> JIT static-assert fails BY DESIGN; DeepGEMM dense bf16 caps ~0.96x cuBLAS so the win = silu-removed minus GEMM-deficit; a process-wide bf16_gemm_nt call at the SAME sentinel N would silently get SwiGLU (sentinel is shape-keyed)
+code: enginetailor/models/clef_flash/a04.py:_c14_create_mlp,_A13_GATE_SOURCE,_A13_STEEL_HEADER; enginetailor/models/clef_flash/m4a012.py:_c14_create_mlp,_A13_GATE_SOURCE,_A13_STEEL_HEADER; experiments/qwen3_tts_m4_e2e/kernel_944fd18d.py:_fused_projection_swiglu,run; enginetailor/models/qwen3_tts/mlx/kernels.py:install_944
 ---
 
 ## Mechanism
@@ -106,3 +107,9 @@ Two independent gates:
 - Untested: GeGLU / other gated activations (same mechanism, swap the epilogue
   math); other libraries whose dense GEMM isn't header-JIT'd (would need a
   rebuild — see the `epilogue_type` plumbing route).
+
+**catalog: asr-prefill-silu.** Apple M2 qwen3_asr prefill, candidate-only (metal-library/history/asr-msl-portfolio msl_prefill_silu): the authored MSL SiLU/product kernel keeps the native BF16 intermediate rounding - the gate/up pair is rounded to BF16 before the product, matching pinned MLX 0.31.2 - which is the Metal instance of step 3 above. No individual acceptance exists; the prefill family's compile and source-pair runs closed STOP/archive-only (EXPERIENCE 2026-10-08). The transferable part is the rounding contract, not a speed claim.
+
+**catalog: clef-steel-gate-swiglu-epilogue.** In the Clef-Flash Steel BlockMMA gate projection the SwiGLU is fused into the GEMM epilogue: an explicit half-rounded sigmoid/SiLU then multiply by the up operand (A13SwiGLU), with 64x32x32 BlockMMA tiling and padded inputs, storing only the activated half. It is a constituent of the retained C14/A04/M4 bundles, not a separately measured whole-model win; preserve the embedded Apple MIT notices and the BF16/FP16 boundary order when adapting.
+
+**catalog: tts-predictor-fused-projection-swiglu-m2.** The M=2 branch fuses gate/up and SwiGLU into one kernel and then runs the original down matmul, fixed at BF16 hidden 1024 / intermediate 3072 and qualified only for M in {1,2}. It is one component of the k944 bundle, so the whole-bundle E2E gain must not be attributed to this M2 component.

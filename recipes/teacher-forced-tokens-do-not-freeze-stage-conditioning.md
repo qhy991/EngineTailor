@@ -13,6 +13,7 @@ date: 2026-10-09
 model-scope: a downstream model stage consumes floating state from an upstream stage as well as forced tokens
 preconditions: upstream numerical behavior can differ, complete conditioning and state can be recorded, exact execution-context continuity can be checked
 failure-modes: treating token equality as full-input equality; substituting original-conditioned eager evidence for native-conditioned compiled execution; attributing observer-induced changes; treating one-frame improvement as a model repair
+code: enginetailor/models/jev/engine.py
 ---
 
 ## Mechanism

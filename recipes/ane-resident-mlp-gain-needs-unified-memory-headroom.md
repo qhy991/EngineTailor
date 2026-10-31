@@ -14,6 +14,7 @@ model-scope: any model whose ANE programs stay resident beside a GPU engine on a
 preconditions: the resident ANE program set plus the GPU working set stays below the point where vm_stat swap-outs rise during the measured pass; a free-running complete-answer review covers the long cases
 failure-modes: multiplying an isolated per-layer ANE speedup across layers; sizing K by speed alone; trusting a two-oracle numerical gate to catch long-answer drift (it passed while an agent answer changed 85.10 -> 84.10); per-channel int8 ANE weights (2.9-6.9x the GPU error with no memory or speed gain)
 transfer: extends resident-dense-layer-gain-needs-model-lifetime-bound from prepared GPU weights to resident Core ML programs; see apple-ane skill for ANE placement and overlap measurement
+code: enginetailor/models/clef_flash/a04.py:_Q4View,_MLPView,_int8_per_channel,_ane_mlp_program,_to_channels_first_tiles,_from_channels_first_gpu,create_mlp
 ---
 
 # A faster ANE MLP does not pay if its resident programs push the host into swap
@@ -54,3 +55,5 @@ semantic review in the protocol for any precision-changing offload.
 Reopen on a host with at least 1.5 GB of spare wired headroom above the working
 set, or with a design that keeps ANE weights out of long-lived residency and
 still beats the GPU MLP.
+
+**catalog: clef-a04-gpu-ane-int8-column-split.** The Clef A04 frontier is the column-split form of this mechanism: 5632 of each MLP's 12288 intermediate columns run on the ANE as per-channel int8 weights in 512-token 1x1 CoreML convolutions with a K-split down projection, while the GPU keeps the remaining columns and decodes the stored Q4 weights inside each call with no decoded copy retained. Normalize the SwiGLU factors before the product and restore scales in FP32 on the GPU. The resident ANE weights (~2.2 GB) live in CoreML outside MLX accounting; guard the install with 64 MiB of MLX persistent growth and treat the bundle as M1-Pro-specific.

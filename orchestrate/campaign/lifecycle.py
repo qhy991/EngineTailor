@@ -155,11 +155,6 @@ def verify_substrate(repo: Path, commit: str) -> dict[str, str | int]:
             actual = _git(repo, "rev-parse", f"{ref}:{path}")
             if not _COMMIT_RE.fullmatch(str(blob)) or actual.returncode or actual.stdout.strip() != blob:
                 raise LifecycleError("Metal substrate receipt does not bind its additive inventory")
-        blob = receipt.get("metal_catalog_blob", "")
-        for ref in (commit, source_commit):
-            actual = _git(repo, "rev-parse", f"{ref}:metal-library/catalog.json")
-            if not _COMMIT_RE.fullmatch(str(blob)) or actual.returncode or actual.stdout.strip() != blob:
-                raise LifecycleError("Metal substrate receipt does not bind its source catalogue")
     inventories = ("base-manifest.paths", "base-manifest.metal") if profile == "metal" else ("base-manifest.paths",)
     expected_paths = []
     additions = []
@@ -174,30 +169,9 @@ def verify_substrate(repo: Path, commit: str) -> dict[str, str | int]:
         expected_paths.extend(paths)
         if path == "base-manifest.metal":
             additions = paths
-    source_mapping = {path: path for path in additions}
-    if profile == "metal":
-        from orchestrate.metal_library import load_catalog, projection, read_git_files, source_content
-        try:
-            catalog = load_catalog(repo, source_commit)
-            if any(row["path"] in expected_paths for row in catalog.get("source_omissions", [])):
-                raise ValueError("source omissions cannot change direct/runtime paths")
-            mapping = projection(catalog, expected_paths)
-        except (KeyError, ValueError, OSError, subprocess.CalledProcessError) as exc:
-            raise LifecycleError(f"invalid Metal source catalogue: {exc}") from exc
-        expected_paths = sorted(set(expected_paths) | set(mapping))
-        source_mapping.update(mapping)
     actual_paths = _git(repo, "ls-tree", "-r", "--name-only", commit)
     if actual_paths.returncode or set(actual_paths.stdout.splitlines()) != set(expected_paths):
         raise LifecycleError("substrate tree differs from its reviewed inventories")
-    if profile == "metal":
-        try:
-            originals = read_git_files(repo, source_commit, source_mapping.values())
-            projected = read_git_files(repo, commit, source_mapping)
-            for destination, path in source_mapping.items():
-                if source_content(catalog, path, originals[path][1]) != projected[destination][1]:
-                    raise LifecycleError(f"Metal addition differs from source: {destination}")
-        except (ValueError, OSError, subprocess.CalledProcessError) as exc:
-            raise LifecycleError(f"Metal source projection is incomplete: {exc}") from exc
     # Old schema-v2 receipts had no presentation overlays. New receipts bind
     # only the two reviewed guide/dependency copies, never generated runtime.
     generated = receipt.get("generated_files", {})

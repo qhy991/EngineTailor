@@ -175,7 +175,6 @@ orchestrate/external_evidence.py
 orchestrate/gate_registry.py
 orchestrate/guard.py
 orchestrate/lock_run.py
-orchestrate/metal_library.py
 orchestrate/optimization_intake.py
 orchestrate/reproduce_campaign.py
 orchestrate/round_progress.py
@@ -189,10 +188,12 @@ orchestrate/watch.sh
 orchestrate/workload_coverage.py
 pytest.ini
 recipes/INDEX.md
+recipes/PRINCIPLES.md
 recipes/SCHEMA.md
 recipes/a-stage-weight-int8-w8a16-reload-regime-sm87.md
 recipes/adarms-modulation-table-precompute.md
 recipes/affine-q4-dense-preparation-preserves-loader-cast.md
+recipes/ane-program-cache-content-addressed-and-sealed.md
 recipes/ane-resident-mlp-gain-needs-unified-memory-headroom.md
 recipes/aot-header-jit-ops-tvm-ffi-free-load.md
 recipes/attention-decode-kernel-swap.md
@@ -207,11 +208,16 @@ recipes/blockscaled-fp8-scope-by-M.md
 recipes/captured-body-hoist-armed-slot-value-keyed.md
 recipes/causal-axis-context-kv-cache-denoise.md
 recipes/ceiling-estimates-expire-when-the-tip-moves.md
+recipes/clef-steel-projection-split-and-width-two-mapping.md
 recipes/closure-inventory-reachability-probe.md
 recipes/compile-fusion-of-parity-mandated-seams.md
 recipes/cpu-gpu-prefill-column-split-needs-join-below-saving.md
 recipes/cross-backend-norm-rope-cast-parity.md
 recipes/cublaslt-jit-algos-unreachable-by-explicit-enumeration.md
+recipes/d3-fp16-projection-copy-lifetime.md
+recipes/d3-gdn-fused-operand-preparation.md
+recipes/d3-partial-half-split-rope.md
+recipes/d3-zero-history-causal-convolution.md
 recipes/decode-attention-at-floor-plus-math.md
 recipes/decode-attention-context-bucket-graph.md
 recipes/decode-beat-sglang-same-day-board.md
@@ -220,6 +226,7 @@ recipes/decode-gemm-flashinfer-tail.md
 recipes/decode-m1-gemv-vs-e2e-hbm.md
 recipes/decode-retirement-overlap-device-feedback.md
 recipes/epilogue-transcendental-lowering.md
+recipes/error-ranked-neuron-split-across-ane-and-gpu.md
 recipes/exact-page-mass-oracle-closes-q4-sparsity.md
 recipes/feedback-rollout-gate-length-must-match-production.md
 recipes/fixed-contract-vla-megagraph-ladder.md
@@ -230,6 +237,8 @@ recipes/flux-vae-mid-attention-sm100.md
 recipes/fp8-b1-stage1-razor-rejects-faithful-fusion.md
 recipes/full-context-fp8-kv-per-row-scale.md
 recipes/fused-expert-glue-kernel-count-floor-sm87.md
+recipes/fused-gpu-ane-handoff-and-merge.md
+recipes/gdn-prefill-consumer-region-beyond-recurrence.md
 recipes/gdn-prefill-flashinfer-conventions.md
 recipes/geglu-frontend-fusion-sm87-compute-floor.md
 recipes/gemm-swiglu-epilogue-fusion.md
@@ -247,14 +256,19 @@ recipes/iterative-denoise-graph-replay.md
 recipes/kv-write-fusion-combined-buffer.md
 recipes/kvstore-scatter-standalone-c-abi.md
 recipes/l-stage-w8a8-int8tc-smoothquant-sm87.md
+recipes/m1-row4-packed-projection-with-fused-swiglu.md
 recipes/macos-compressor-first-touch-voids-cross-process-ttft.md
 recipes/masked-varlen-grid-bound-by-real-token-upper-bound.md
 recipes/metal-mpp-cooperative-operand-contract.md
 recipes/metal-profiler-enablement-needs-recorded-device-evidence.md
 recipes/metal-shader-registration-history.md
+recipes/minicpm-official-dspark-draft-network.md
 recipes/minicpm-packed-residual-ownership.md
 recipes/minicpm-prefill-last-position-head.md
 recipes/minicpm-prefill-runtime-normalizer.md
+recipes/minicpm-tapped-causal-block-and-prefix-rollback.md
+recipes/mlx-cache-limit-bounds-reuse-not-residency.md
+recipes/mlx-defer-prefix-wait-to-first-token.md
 recipes/mlx-explicit-state-compile-boundaries.md
 recipes/mlx-foreign-provider-ordering-and-array-lifetime.md
 recipes/mlx-lazy-node-construction-is-not-submission.md
@@ -262,6 +276,7 @@ recipes/mlx-padded-batch-retains-m1-projection-reduction.md
 recipes/mlx-quantized-kv-cache-is-dequant-bound.md
 recipes/mlx-row-pruning-shape-fidelity.md
 recipes/mlx-shapeless-draft-geometry-partition.md
+recipes/mlx-token-lookahead-presized-kv.md
 recipes/mma-fragment-writeback-mapping-is-a-port-contract.md
 recipes/moe-masked-grouped-gemm-block-m-by-expected-m.md
 recipes/mps-sdpa-shape-cache-retention.md
@@ -269,6 +284,7 @@ recipes/native-control-family-alarm-is-not-hardware-diagnosis.md
 recipes/native-elementwise-256bit-vectorization.md
 recipes/native-fragment-reachability-gates-fuse.md
 recipes/norm-quant-fold-blockscale-fp8.md
+recipes/packed-lookahead-eight-lane-gdn-port-contract.md
 recipes/parity-seam-table-memoization.md
 recipes/per-call-orchestration-cache-fixed-contract.md
 recipes/prefill-bucket-graph-capture.md
@@ -286,6 +302,8 @@ recipes/projection-weight-fusion.md
 recipes/prompt-lookup-speculation-acceptance-floor.md
 recipes/qk-norm-rope-fusion-under-graph.md
 recipes/qknorm-per-head-standalone-c-abi.md
+recipes/qwen3-m4-lazy-prefix-prefill.md
+recipes/qwen3-token-lookahead-kv-presizing.md
 recipes/register-budget-requires-occupancy-limiter-match.md
 recipes/resident-dense-layer-gain-needs-model-lifetime-bound.md
 recipes/residual-add-norm-fusion.md
@@ -296,6 +314,7 @@ recipes/sdpa-layout-dispatch.md
 recipes/sdpa-relerr-acceptance-bar-vla.md
 recipes/selective-lm-head-fp8-decode.md
 recipes/semantic-review-catches-what-numeric-gate-passes.md
+recipes/shape-scoped-fast-path-ships-stock-fallback.md
 recipes/shared-kv-across-causal-query-tile.md
 recipes/single-launch-bytes-set-the-bandwidth-roofline.md
 recipes/single-mean-page-correction-underestimates-softmax-mass.md
@@ -309,6 +328,7 @@ recipes/teacher-forced-tokens-do-not-freeze-stage-conditioning.md
 recipes/tied-embedding-output-only-gptq-misses-input-consumer.md
 recipes/torch-compile-fusion-reopens-graph-replay-stop.md
 recipes/triton-flash-headdim256-sm87-shared-mem-floor.md
+recipes/tts-predictor-row4-packed-m1.md
 recipes/uncorrected-page-selection-q4-mass-cost-conflict.md
 recipes/vendor-gemm-reshape-problem-not-substitute-kernel.md
 recipes/walloss-b200-layout-glue-tiny-grid.md
@@ -387,8 +407,6 @@ tests/test_hmz_dispatch.py
 tests/test_hmz_executor.py
 tests/test_hmz_flame_runtime.py
 tests/test_hmz_worker.py
-tests/test_metal_library.py
-tests/test_metal_substrate.py
 tests/test_minimal_substrate.py
 tests/test_naming.py
 tests/test_optimization_intake.py

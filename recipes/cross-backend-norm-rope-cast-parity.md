@@ -14,6 +14,7 @@ transfer: Qwen3-0.6B / Apple M4 / BF16 (2026-10-02), runs/m4-compile-parity-seam
 model-scope: dense-transformer with RMSNorm and NeoX RoPE
 preconditions: cross-backend BF16 comparison, formula-equivalent fused primitives, first divergence before attention/cache
 failure-modes: changing only RMSNorm can move a different razor-thin logit tie; changing only RoPE may not repair the judged stage; re-run a held-out length matrix before composing
+code: enginetailor/models/minicpm/engine.py:_reference_order_norm,_reference_order_rope,_install_reference_boundaries; enginetailor/models/mlx/runner.py:_oracle_ordered_rmsnorm,_oracle_ordered_rope; enginetailor/models/mlx/m4/kernels.py:_oracle_ordered_rmsnorm,_oracle_ordered_rope; enginetailor/models/mlx/variants.py:_variant_oracle_rmsnorm,_variant_public,_variant_oracle_rope,_variant_oracle_norm_rope; enginetailor/models/mlx/fusion_kernels.py:_norm_kernel,parity_rmsnorm,_rope_kernel,parity_rope; enginetailor/models/qwen3_tts/mlx/kernels.py:apply_reference_seams,reference_silu,reference_swiglu
 ---
 
 Two backends can implement the same written RMSNorm or RoPE formula while
@@ -52,3 +53,17 @@ and state checks passed, but both complete forty-arm studies failed the stable
 gain rule. The [independent receipt](../campaigns/minicpm5-m4-astra-12h-20261008/independent-verification/minicpm-astra-msl-query-qualification/20261008T063020.932442Z-486253bb/receipt.json)
 retains that failed performance result. This extends correctness evidence; it
 does not convert the primitive timing improvement into an admitted source win.
+
+**catalog: asr-qk-qk-norm-rope.** Qwen3-ASR / Apple M2 (runs/asr-m2-10h-msl-qk-norm-rope, runs/asr-m2-24h-qk-source-pair; EXPERIENCE 2026-10-08): an authored TG32 MSL QK RMSNorm+RoPE reproduced the native full-KV capacity 256/512 arithmetic order and executed in the full decode step with exact local state and unchanged quality. Quality, control and semantics passed, exploratory timing was mixed, and both the capability run and the forty-arm stock-versus-candidate pair closed STOP/archive-only with no gain admitted. Matching cast and order is what made the replacement exact; it did not make it faster, and the CUDA launch-bound qk-norm-rope-fusion recipe did not apply.
+
+**catalog: qwen3-single-pass-msl-rmsnorm.** The single-pass MSL parity RMSNorm covers BF16 width 128/1024 with shape-dependent thread geometry, preserves the public runner arithmetic, and falls back to the runner's compiled norm. The file labels itself experimental: admission needs raw-bit seam checks over the complete registered workload, and dependency on the runner does not exclude reference reuse.
+
+**catalog: qwen3-single-pass-msl-rope.** The single-pass MSL RoPE is B1 NeoX BF16/128 over prepared runner position tables with a captured fallback for unsupported geometry. It is retained experimental source, not proof of an independently admitted new end-to-end selection.
+
+**catalog: tts-reference-biased-projection.** The small_to_mtp_projection reference seam keeps the original BF16 stored weight and bias, forms FP32 operands inside the call (addmm + bias) and casts once for every shape. It asserts no weight-cast hoisting and no performance benefit.
+
+**catalog: tts-reference-first-codec-convolution.** First codec convolution: BF16 B1 NLC input width 512, weight [1024,3,512], bias [1024], stride 1 / padding 0 / dilation 1 / groups 1; the original outer causal padding owns history, and the seam computes FP32 conv+bias then casts to BF16. A source-bound reference seam, not a generalized convolution or accepted speedup.
+
+**catalog: tts-reference-residual-vq-addition.** Residual VQ uses zeros_like(first) + first followed by sequential additions, preserving the codebook-lookup dtype and BF16 intermediate rounding; it requires the original rvq_first/rvq_rest .vq object layout and is not a free-standing quantizer implementation.
+
+**catalog: tts-reference-silu-swiglu-cast.** Reference SiLU/SwiGLU computes FP32 sigmoid/SiLU, casts to the original activation dtype, and only then multiplies in BF16, replacing the mlx-audio Talker/CodePredictor/Decoder classes. It is a captured-parity correctness repair, not an independently qualified whole-TTS speedup.
