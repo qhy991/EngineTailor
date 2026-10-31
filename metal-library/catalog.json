@@ -4729,6 +4729,18 @@
     {
       "path": "enginetailor/models/jev/bench.py",
       "reason": "Paired timing and process-local cache setup; measurement infrastructure, not operator source."
+    },
+    {
+      "path": "enginetailor/models/qwen35_dlite/bench.py",
+      "reason": "Paired speculative-decoding timing; measurement infrastructure, not operator source."
+    },
+    {
+      "path": "enginetailor/models/qwen35_dlite/engine.py",
+      "reason": "Target-specific Qwen3.5-4B + DLite draft engine; a concrete model lane stays on main."
+    },
+    {
+      "path": "enginetailor/models/qwen35_dlite/reference.py",
+      "reason": "Target-specific reference implementation for the qwen35_dlite gate; a concrete model lane stays on main."
     }
   ],
   "source_omissions": [
