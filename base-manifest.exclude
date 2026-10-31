@@ -7,6 +7,7 @@
 .agents/ :(exclude).agents/skills/enginetailor-acceptance/ :(exclude).agents/skills/enginetailor-engine-design/ :(exclude).agents/skills/enginetailor-hillclimb/ :(exclude).agents/skills/enginetailor-launch-graph/ :(exclude).agents/skills/enginetailor-profiling/ :(exclude).agents/skills/nsys-enginetailor/ :(exclude).agents/skills/enginetailor-measurement-design/
 .claude/ :(exclude).claude/skills/enginetailor-acceptance/ :(exclude).claude/skills/enginetailor-engine-design/ :(exclude).claude/skills/enginetailor-hillclimb/ :(exclude).claude/skills/enginetailor-launch-graph/ :(exclude).claude/skills/enginetailor-profiling/ :(exclude).claude/skills/nsys-enginetailor/ :(exclude).claude/skills/enginetailor-measurement-design/
 runs/
+.audit/
 # Source-bound experiment reports are evidence, never the shared substrate.
 reports/
 # Model-specific trial code and conclusions under experiments/ are evidence too.
