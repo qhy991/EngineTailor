@@ -37,7 +37,7 @@ stock (acceptance below about 2.5: Chinese conversation and retrieval, documents
 2. **dlite-gdn-state-rollback**: keep the GDN/conv intermediate state of every verified row so partial
    acceptance needs no re-run.
 3. **dlite-batched-verify-projections**: batch the 8-row verification projections, reusing the MiniCPM5
-   DSpark padded-batch lane (`metal-library`, `mlx-padded-batch-retains-m1-projection-reduction`).
+   DSpark padded-batch lane (`mlx-padded-batch-retains-m1-projection-reduction` recipe).
 4. **dlite-sequential-head**: cut the 7 serial 248320-row output projections (fused or quantized draft head;
    the target still decides every token).
 5. **dlite-adaptive-off**: when the measured acceptance stays low, fall back to plain decode, so no case is

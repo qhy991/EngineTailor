@@ -75,3 +75,5 @@ by default instead of gating it behind a shape-specific opt-in.
 - This lesson is about lowering, not about the GEMM. The remaining body gap vs
   cuBLAS at this shape is a separate, structural issue — see the
   `## Why the body gap stayed open` section of the run RESULT.
+
+**catalog: asr-encoder-gelu-lookup.** Apple M2 qwen3_asr encoder, candidate-only (metal-library/history/asr-msl-portfolio msl_encoder_gelu_lookup): an exact BF16-domain GELU lookup table, with the native fc1 left unchanged, is the exact side of the kill-switch rule above - the table reproduces the pinned MLX 0.31.2 BF16 GELU output instead of approximating the transcendental. It was never individually accepted (the catalogue records source presence only; the encoder family's capability and source-pair runs closed STOP/archive-only, EXPERIENCE 2026-10-08). Treat a lookup as a parity-safe lowering candidate when a bit-exact comparison blocks an approximate instruction, and require its own measured admission.

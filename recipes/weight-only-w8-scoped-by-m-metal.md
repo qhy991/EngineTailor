@@ -14,6 +14,7 @@ transfer:    MiniCPM5-2B/Apple M4/MLX0.31.2/six-cellB1longctxO128 2026-10-29 HEL
 model-scope: dense-transformer, gqa, tied-embeddings
 preconditions: decode is bandwidth-bound at M=1 (measure achieved GB/s against a calibrated roofline first); the framework has a fused quantized matmul (mx.quantized_matmul); weight bytes are a majority share of the per-token budget; a teacher-forced top-1 gate exists to price the quality change
 failure-modes: quantizing globally instead of scoping by M (costs +30.51% TTFT at M=512); assuming lm_head must stay high-precision (it did not -- measure it); reading a cross-session B/A ratio as a regression when arm A itself improved; expecting W4 to deliver its byte ratio (dequant-limited); promoting the quantized lane straight to the framework default and breaking the A/B harness's arm-A invariant
+code: enginetailor/models/llamacpp/metal_contract.py:Runtime,runtime_from_env,verify_runtime; enginetailor/models/mlx/candidate_w8_scoped.py:_tokens_in_forward,_packed_from,_attach_packed,_attach_fused_gate_up,_make_scoped_linear_call,_make_scoped_gate_up_mlp,_assert_scoped_dispatch,install; enginetailor/models/mlx/runner.py:_install_scoped_w8_projections; enginetailor/models/mlx/candidate_w8_lmhead.py:table_group_size,_tied_embedding,_assert_table_quantization_faithful,_quantize_tied_table,install; enginetailor/models/mlx/runner.py:_install_w8_lmhead_table; enginetailor/models/mlx/candidate_w8_transformer.py:quant_group_size,_quantize_linear,_quantize_fused_gate_up,_make_w8_linear_call,_make_w8_gate_up_mlp,_assert_quantized_matmul_consistent,install
 ---
 
 ## Mechanism
@@ -163,3 +164,11 @@ fallback/request. The new paired stock-floor ratios around1 at8K are descriptive
 three-block observations, not a statistical parity claim. Any stable positive
 gain meeting the unchanged registered protocol is eligible without a fixed
 positive effect-size floor.
+
+**catalog: llamacpp-external-q4-and-swiglu-profiles.** The pinned clean llama.cpp candidate dafeb464e over base 030ebb558 runs Qwen3.5-2B Q4_K_M with GGML_METAL_QWEN35_Q4_K_DISABLE and GGML_METAL_SWIGLU_F32_4_DISABLE profile toggles, selected by enginetailor.models.llamacpp.metal_contract. This repository bundles only the adapter and selectors, not the external MSL implementations: do not call these local bundled kernels or infer other quantization/device support, and do not read a profile toggle sweep as a local engine result.
+
+**catalog: qwen3-m-scoped-w8-projections.** Dispatch W8 only at M==1 real tokens per forward and BF16 above it, scoping both the Linear calls and the fused gate/up MLP; M is real tokens per forward, not a prefill/decode label. Holding both BF16 and packed weights is an extra memory residency cost.
+
+**catalog: qwen3-w8-tied-embedding-lmhead.** A tied table serves both the discrete token gather and lm_head.as_linear; prove both consumers hit the same packed parameters before pricing the change, and treat quantizing the table as a model-wide precision change rather than an isolated output-head optimization. An output-only quantization objective prices only the dense consumer (see tied-embedding-output-only-gptq-misses-input-consumer).
+
+**catalog: qwen3-w8-transformer-projections.** Unscoped affine W8 over q/k/v/o plus fused gate/up and down is source-reported to pay a prefill penalty despite decode benefits; install the prior accepted seams/fusion first so the A/B does not compare different starting portfolios.

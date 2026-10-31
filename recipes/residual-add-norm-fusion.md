@@ -30,3 +30,5 @@ busy split; the wall ledger for gap exposure).
 **Numerics bonus:** the fused kernel's fp32-internal reduction *removed* the
 baseline's single 1-ULP argmax flip — top-1 went to 100%. Fusion can improve
 agreement, not just speed.
+
+**catalog: asr-fullstep-residual-rms.** Apple M2 capability-only port (runs/asr-m2-astra-msl-residual-rms; EXPERIENCE 2026-10-07): an authored MSL primitive computed the residual add and the following RMSNorm in one kernel, keeping both outputs, and executed in the real six-clip ASR forward with every fixed quality check passing. The task contract forbade performance admission, so there is no comparative timing and neither a WIN nor an ANTI follows; the worker recorded residual-add-norm-fusion as NOT_APPLICABLE because this recipe's launch-bound/CUDA premise does not hold on Metal. Read this as 'the fusion is portable and exact on Metal', not as 'it pays there'.

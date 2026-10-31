@@ -14,6 +14,7 @@ preconditions: actual session consumes only final logits row, full decoder/KV st
 model-scope: dense-transformer, gqa
 failure-modes: lazy backend may already prune unused head rows; slicing earlier decoder positions corrupts KV history; changing GEMM row count can change BF16 rounding; isolated barrier head timing overstates removable consumer cost; free-running length changes cannot prove speedup
 transfer: Qwen3-0.6B/M4 BF16 realQA on2026-10-09 did not satisfy the head-work precondition because prefix logits were already lazy-dead. Distinct full-prompt schedule candidate0c27 reduced aggregate worker latency215.886283->204.257323ms but failed case ratio1.03155356>1.03; archive2a24f82b, no admission or confirmation draw. See campaign SINGLE-PASS-PREFILL-TERMINAL-AUDIT.json.
+code: enginetailor/models/minicpm/candidate.py:LocalSeams.step_call; enginetailor/models/minicpm/engine.py:Session.verify_top1
 ---
 
 Keep the full prompt decoder and cache publication, then restrict the output

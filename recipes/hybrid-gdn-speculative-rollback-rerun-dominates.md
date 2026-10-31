@@ -14,6 +14,7 @@ model-scope: speculative decoding over a target with recurrent (GDN, Mamba-like,
 preconditions: partial acceptance is the common case; the verify forward computes per-row recurrent state and discards all but the last row
 failure-modes: treating the sectioned shares as admitted savings (the eval boundaries perturb the round); assuming KV growth matters at 2K-8K (round wall grew only 3.5 % from 2K to 8K); attributing the whole 8-row verify to projections (it includes GDN recurrence and attention)
 transfer: the counterfactual that removing the re-run moves the round 205.9 -> 132.0 ms (-35.9 %) and 213.0 -> 143.6 ms (-32.6 %) is local arithmetic, not a measured change; candidate directions dlite-gdn-state-rollback (keep per-row GDN/conv state, ~50 MB for 8 rows), dlite-batched-verify-projections (see mlx-padded-batch-retains-m1-projection-reduction) and a quantized or fused 248320-row sequential head
+code: enginetailor/models/qwen35_dlite/engine.py
 ---
 
 # On a hybrid GDN target, speculative rollback is a second partial forward

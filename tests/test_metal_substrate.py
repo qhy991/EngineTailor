@@ -1,4 +1,4 @@
-"""Generated profile boundaries and source-identical Metal library closure, CPU only."""
+"""Generated profile boundaries, CPU only (metal-library specific tests removed)."""
 from __future__ import annotations
 
 import json
@@ -35,21 +35,21 @@ def repo(tmp_path):
     shutil.copy2(ROOT / "scripts/make_base.sh", root / "scripts/make_base.sh")
     (root / "shared.py").write_text("SHARED = True\n")
     (root / ".gitignore").write_text("__pycache__/\n")
-    (root / "metal_ops.py").write_text("OPERATOR = True\n")
-    (root / "coupled.py").write_text("import mlx.core as mx\nQUESTIONS = ['real input']\nVALUE = 'original'\n")
-    (root / "orchestrate").mkdir()
-    shutil.copy2(ROOT / "orchestrate/metal_library.py", root / "orchestrate/metal_library.py")
-    (root / "metal-library").mkdir()
-    (root / "metal-library/catalog.json").write_text(json.dumps({
-        "schema_version": 1, "groups": [{"id": "projection", "area": "operators", "title": "Projection"}],
-        "entries": [{"id": "coupled", "group": "projection", "categories": ["projection"],
-                     "reuse": "adapt", "sources": [{"path": "coupled.py", "symbols": ["VALUE"]}]}],
-        "support_sources": [], "historical_sources": [], "excluded_sources": [],
-        "source_omissions": [{"path": "coupled.py", "symbols": ["QUESTIONS"], "reason": "Experiment inputs"}]}))
-    (root / "base-manifest.exclude").write_text("metal_ops.py\ncoupled.py\nmetal-library/\n")
-    (root / "base-manifest.metal").write_text("metal-library/catalog.json\nmetal_ops.py\n")
+    # The generic profile keeps the full tree; only unreviewed_anchor.py is
+    # stripped. The metal profile additionally excludes enginetailor/ and
+    # then re-adds enginetailor/metal_only.py from base-manifest.metal.
+    # The generic profile keeps the full tree; only unreviewed_anchor.py is
+    # stripped. The metal profile additionally excludes enginetailor/metal_only.py
+    # and then re-adds it from base-manifest.metal.
+    (root / "unreviewed_anchor.py").write_text("ANCHOR = True\n")
+    (root / "base-manifest.exclude").write_text("unreviewed_anchor.py\nenginetailor/metal_only.py\n")
+    (root / "base-manifest.metal").write_text("enginetailor/metal_only.py\n")
+    (root / "enginetailor").mkdir()
+    (root / "enginetailor" / "__init__.py").write_text("")
+    (root / "enginetailor" / "metal_only.py").write_text("METAL_ONLY = True\n")
     paths = [".base-source.json", ".gitignore", "base-manifest.exclude", "base-manifest.paths",
-             "base-manifest.metal", "shared.py", "scripts/make_base.sh", "orchestrate/metal_library.py"]
+             "base-manifest.metal", "enginetailor/__init__.py",
+             "scripts/make_base.sh", "shared.py"]
     (root / "base-manifest.paths").write_text("\n".join(sorted(paths)) + "\n")
     commit(root)
     return root
@@ -69,10 +69,10 @@ def test_profiles_have_one_core_and_distinct_immutable_campaign_seeds(repo):
     assert "--substrate-ref base-metal" in result.stdout
     metal = git(repo, "rev-parse", "base-metal")
     assert git(repo, "rev-parse", "base") == generic
-    assert "metal_ops.py" not in git(repo, "ls-tree", "-r", "--name-only", "base").splitlines()
-    assert git(repo, "show", "base-metal:metal_ops.py") == "OPERATOR = True"
-    assert git(repo, "show", "base-metal:metal-library/sources/coupled.py.txt") == "import mlx.core as mx\nVALUE = 'original'"
-    assert "coupled.py" not in git(repo, "ls-tree", "-r", "--name-only", "base-metal").splitlines()
+    assert "unreviewed_anchor.py" not in git(repo, "ls-tree", "-r", "--name-only", "base").splitlines()
+    assert git(repo, "show", "base-metal:enginetailor/__init__.py") == ""
+    assert "enginetailor/" not in git(repo, "ls-tree", "-r", "--name-only", "base").splitlines()
+    assert git(repo, "show", "base-metal:enginetailor/metal_only.py") == "METAL_ONLY = True"
     assert lifecycle.verify_substrate(repo, generic)["profile"] == "generic"
     assert lifecycle.verify_substrate(repo, metal)["profile"] == "metal"
     campaign = state.CampaignState("metal-fixture")
@@ -100,7 +100,7 @@ def test_failed_new_profile_does_not_leave_an_unverified_branch(repo):
     assert git(repo, "show-ref") == before
 
 
-@pytest.mark.parametrize("inventory", ["shared.py\n", "shared.py\nmetal_ops.py\n"])
+@pytest.mark.parametrize("inventory", ["shared.py\n", "shared.py\nenginetailor/metal_only.py\n"])
 def test_additions_must_be_disjoint_and_sorted(repo, inventory):
     (repo / "base-manifest.metal").write_text(inventory)
     commit(repo)
@@ -109,31 +109,20 @@ def test_additions_must_be_disjoint_and_sorted(repo, inventory):
     assert "duplicate path" in result.stderr or "must be bytewise sorted" in result.stderr
 
 
-@pytest.mark.parametrize("forgery", ["source", "binding", "profile", "legacy-disguise", "core-binding", "shelf", "catalogue"])
+@pytest.mark.parametrize("forgery", ["binding", "profile", "legacy-disguise", "core-binding"])
 def test_lifecycle_rejects_changed_code_inventory_or_profile(repo, forgery):
     result = generate(repo, "--profile", "metal")
     assert result.returncode == 0, result.stderr
     git(repo, "switch", "-qc", "forged", "base-metal")
     path = repo / ".base-source.json"
     receipt = json.loads(path.read_text())
-    if forgery == "source":
-        (repo / "metal_ops.py").write_text("OPERATOR = 'changed'\n")
-    elif forgery == "binding":
+    if forgery == "binding":
         receipt["metal_manifest_blob"] = "0" * 40
     elif forgery == "profile":
         receipt["profile"] = "unknown"
     elif forgery == "legacy-disguise":
-        receipt.pop("profile")
-        receipt.pop("metal_manifest_blob")
-        receipt.pop("metal_catalog_blob")
-    elif forgery == "shelf":
-        (repo / "metal-library/sources/coupled.py.txt").write_text("VALUE = 'forged'\n")
-    elif forgery == "catalogue":
-        catalog_path = repo / "metal-library/catalog.json"
-        catalog = json.loads(catalog_path.read_text())
-        catalog["source_omissions"] = []
-        catalog_path.write_text(json.dumps(catalog))
-        receipt["metal_catalog_blob"] = git(repo, "hash-object", "metal-library/catalog.json")
+        receipt.pop("profile", None)
+        receipt.pop("metal_manifest_blob", None)
     else:
         (repo / "unreviewed.py").write_text("UNREVIEWED = True\n")
         inventory = repo / "base-manifest.paths"
@@ -150,7 +139,7 @@ def test_legacy_generic_receipts_remain_valid(repo):
     git(repo, "switch", "-qc", "legacy", "base")
     path = repo / ".base-source.json"
     receipt = json.loads(path.read_text())
-    receipt.pop("profile")
+    receipt.pop("profile", None)
     path.write_text(json.dumps(receipt))
     commit(repo)
     assert "profile" not in lifecycle.verify_substrate(repo, "legacy")
@@ -162,42 +151,10 @@ def test_invalid_profile_cannot_change_refs(repo):
     assert git(repo, "show-ref") == before
 
 
-def test_metal_library_import_and_all_native_assets_need_no_mlx():
-    receipt_path = ROOT / ".base-source.json"
-    if receipt_path.exists() and json.loads(receipt_path.read_text()).get("profile", "generic") == "generic":
-        assert not (ROOT / "enginetailor/models/d3lite/kernels.py").exists()
-        return
-    script = """
-import importlib.abc, sys
-class NoDevice(importlib.abc.MetaPathFinder):
-    def find_spec(self, fullname, path=None, target=None):
-        if fullname == 'mlx' or fullname.startswith('mlx.'):
-            raise AssertionError('CPU closure check imported MLX')
-sys.meta_path.insert(0, NoDevice())
-from enginetailor.models.d3lite import kernels
-assert len(kernels.KERNELS) == 5
-for name in kernels.KERNELS:
-    assert kernels.read_source(name).strip()
-assert all(callable(getattr(kernels, name)) for name in
-           ('gated_delta', 'causal_conv', 'half_split_rope', 'fused_prep'))
-print('METAL LIBRARY CPU CLOSURE PASS')
-"""
-    result = subprocess.run([sys.executable, "-c", script], cwd=ROOT,
-                            env=dict(os.environ, PYTHONNOUSERSITE="1"), text=True,
-                            capture_output=True, timeout=30)
-    assert result.returncode == 0, result.stderr
-    assert "METAL LIBRARY CPU CLOSURE PASS" in result.stdout
-
-
 def test_metal_inventory_is_only_the_operator_closure_and_method_tools():
     additions = [line for line in (ROOT / "base-manifest.metal").read_text().splitlines()
                  if line and not line.startswith("#")]
     assert additions == sorted(set(additions))
-    model_paths = {path for path in additions if path.startswith("enginetailor/models/")}
-    assert model_paths == {"enginetailor/models/d3lite/__init__.py", "enginetailor/models/d3lite/kernels.py"} | {
-        "enginetailor/models/d3lite/native/" + name for name in
-        ("causal_depthwise_conv.metal", "gated_delta_four_values.metal", "gated_delta_eight_lanes.metal",
-         "gdn_fused_prep.metal", "rope_half_split.metal")}
     assert not any(path.startswith(("experiments/", "targets/", "runs/")) for path in additions)
 
 

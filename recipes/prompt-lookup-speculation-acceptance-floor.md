@@ -14,6 +14,7 @@ model-scope: small dense decoders on document or retrieval continuation without 
 preconditions: measure draft acceptance on the frozen workload before writing any speculative source; check that the verify forward keeps the incumbent's weight precision
 failure-modes: implementing speculation before pricing acceptance; ignoring that an M-scoped quantized lane falls back to BF16 for M > 1 verify rows, so verify costs more bytes than one decode step
 transfer: contrast DLite / DSpark trained drafters (Qwen3.5-4B-DLite, MiniCPM DSpark) where acceptance is a property of the draft model; mx.quantized_matmul at M=8 is bit-identical to M=1 per row for the Qwen3 MLP projections and the tied gather, and the lm_head differs by 1 BF16 ulp (probe_int8_m.json), which is the reopen path
+code: enginetailor/models/minicpm/dspark.py:DSparkEngine,DSparkEngine.generate,DSparkEngine.close
 ---
 
 # Price draft acceptance before writing exact speculation
@@ -46,3 +47,5 @@ raises the acceptance needed to break even.
 3. Reopen with a verify design that keeps the int8 weight read at M > 1.
    `mx.quantized_matmul` at M=8 is bit-identical per row to M=1 for the MLP and
    tied gather here, and the lm_head differs by one BF16 ulp.
+
+**catalog: minicpm-official-dspark-accept-verify-schedule.** Official DSpark is a schedulable speculative lane, not a speedup: seven genuine proposal slots feed a causal target block, then contiguous acceptance, replacement/bonus and bounded emission with exact consumed-prefix rollback, plus five separate draft caches and the target's pending taps. Keep OFF/ON manual and source-bound, and require acceptance and cycle counts, output lengths and complete latency guards on any new workload; algorithm presence alone is not a performance result. On MiniCPM the default-OFF support cost normal requests 1593.0->3604.0 ms and fixed requests 3976.5->13084.1 ms, with no gain.

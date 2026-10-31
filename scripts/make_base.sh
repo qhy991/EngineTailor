@@ -64,9 +64,7 @@ PATH_MANIFEST_SHA=$(git rev-parse "$MAIN_COMMIT:$PATH_MANIFEST")
 METAL_FIELDS=
 if [ "$PROFILE" = metal ]; then
   METAL_MANIFEST_SHA=$(git rev-parse "$MAIN_COMMIT:$METAL_MANIFEST")
-  METAL_CATALOG_SHA=$(git rev-parse "$MAIN_COMMIT:metal-library/catalog.json")
-  METAL_FIELDS="  \"metal_manifest_blob\": \"$METAL_MANIFEST_SHA\",
-  \"metal_catalog_blob\": \"$METAL_CATALOG_SHA\","
+  METAL_FIELDS="  \"metal_manifest_blob\": \"$METAL_MANIFEST_SHA\","
 fi
 
 WT=$(mktemp -d -t enginetailor-base-XXXXXX)
@@ -101,8 +99,6 @@ fi
       [[ -z $path || $path == \#* ]] && continue
       git checkout -q "$MAIN_COMMIT" -- "$path"
     done < <(git show "$MAIN_COMMIT:$METAL_MANIFEST" | sed 's/[[:space:]]*$//')
-    "${ENGINETAILOR_PYTHON:-python}" -m orchestrate.metal_library project \
-      --source-ref "$MAIN_COMMIT" --output-root "$WT"
   fi
   # Two reviewed presentation overlays. Runtime, oracle and judge bytes are
   # never generated. The receipt binds each source blob and destination path.
@@ -147,8 +143,6 @@ fi
       exit 1
     fi
     cat "$ACTUAL_PATHS" >> "$EXPECTED_PATHS"
-    "${ENGINETAILOR_PYTHON:-python}" -m orchestrate.metal_library paths \
-      --source-ref "$MAIN_COMMIT" >> "$EXPECTED_PATHS"
     LC_ALL=C sort "$EXPECTED_PATHS" -o "$EXPECTED_PATHS"
   fi
   DUPLICATES=$(LC_ALL=C uniq -d "$EXPECTED_PATHS")
@@ -170,8 +164,7 @@ fi
     "${ENGINETAILOR_PYTHON:-python}" -m enginetailor.substrate
     if [ "$PROFILE" = metal ]; then
       "${ENGINETAILOR_PYTHON:-python}" -c 'from enginetailor.models.d3lite import kernels; [kernels.read_source(name) for name in kernels.KERNELS]; print("METAL LIBRARY CHECK PASS; CPU import and source assets only")'
-      "${ENGINETAILOR_PYTHON:-python}" -m orchestrate.metal_library check
-      "${ENGINETAILOR_PYTHON:-python}" -m orchestrate.metal_library render --check
+      "${ENGINETAILOR_PYTHON:-python}" -m orchestrate.recipe_gate --ref "$MAIN_COMMIT"
       "${ENGINETAILOR_PYTHON:-python}" skills/metal-profile-report/scripts/test_metal_profile.py
     fi
     if [ "$TESTS" -eq 1 ]; then

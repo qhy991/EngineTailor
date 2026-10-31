@@ -32,13 +32,13 @@ partial half-split RoPE and fused GDN operand preparation. Their preserved
 `enginetailor.models.d3lite.kernels` path identifies the source owner; it does
 not install the d3-lite engine. The broader library includes model-bound
 projection, normalization, attention, MLP, block/step/frame compilation and
-state/scheduling implementations. Model and backend are catalogue filters, not
+state/scheduling implementations. Model and backend are recipe filters, not
 parallel source copies. Historical code is explicit; missing code stays marked
 as evidence-only. The profile also exposes the existing
-`metal-profile-report` skill. The guide `docs/METAL-REUSE.md`, present in that profile,
-documents the callable contracts, applicable recipes and deliberately deferred
-model-coupled implementations. No MLX, Core ML or model dependency is required
-for either profile's CPU rehearsal. A real target supplies its own pinned backend
+`metal-profile-report` skill. The recipe index and `code:` pointers in
+`recipes/` document the callable contracts, applicable conditions and
+deliberately deferred model-coupled implementations. No MLX, Core ML or model
+dependency is required for either profile's CPU rehearsal. A real target supplies its own pinned backend
 environment and qualification.
 
 The shared `scripts/optimize.sh --config <experiment.json>` entry and launch
