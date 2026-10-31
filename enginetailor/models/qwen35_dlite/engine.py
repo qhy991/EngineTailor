@@ -9,16 +9,36 @@ the kept rows are re-run (KV is trimmed), as in the upstream release.
 
 Port of github.com/SJTU-DAI-Sys/DLite@e0aa3d55 (MIT). On the frozen probe rounds the MLX
 draft matched the upstream PyTorch CPU proposals on 27 of 28 tokens.
+
+VERDICT (candidate dlite-gdn-state-rollback): partial acceptance no longer re-runs the kept
+rows. The verify forward taps the GDN operands it already computes (per-instance conv1d input
+plus the gated_delta_update wrapper), and after acceptance the engine rebuilds row `acc`'s
+recurrent state with a T=kept recurrence over the stock kernels — the per-step arithmetic is
+the stock T=8 pass, sliced, so every kept state is bitwise the stock re-run's — while the full
+attention layers just trim their KV by B-kept. The re-run forward (and its ~38% round share)
+is gone; every state selection reads state the verify pass already computed.
+
+VERDICT (candidate dlite-head-quant): the draft output head runs weight-only 4-bit group-32
+affine quantized matmul instead of the BF16 GEMV (ENGINETAILOR_DLITE_HEAD_QUANT, default
+"w4g32"; "" selects the stock BF16 path). The 7 serial [248320, 320] head GEMVs were the
+whole sequential-head cost (~1.11 GB BF16 reads per round, bandwidth-bound); quantized they
+read ~178 MB per round. Accepted tokens are target-gated regardless of proposal precision,
+so the head only moves proposal quality: the probe measured top-1 proposal agreement 1.0000
+vs BF16 on 5 real cases x 25 rounds (all of w8g64/w4g64/w8g32/w4g32), and the registered
+gate_final judged the composed engine.
 """
 from __future__ import annotations
 
 import json
+import os
 import time
 from pathlib import Path
 
 import mlx.core as mx
 from mlx_lm import load
+from mlx_lm.models import qwen3_5
 from mlx_lm.models.base import create_attention_mask, create_ssm_mask
+from mlx_lm.models.gated_delta import compute_g, gated_delta_kernel
 
 CACHE_LIMIT = 1 << 30
 PREFILL_STEP = 512
@@ -45,6 +65,26 @@ class Draft:
         self.embed = embed
         self.depth = self.w["layer_depth_embedding.weight"][mx.array(self.ids)]
         self.weight_dtypes = {str(v.dtype).split(".")[-1] for v in self.w.values()}
+        # Weight-only quantized draft output head (candidate dlite-head-quant): the 7 serial
+        # [248320, 320] head GEMVs are the whole sequential-head cost (~1.11 GB BF16 reads per
+        # round, bandwidth-bound at 89-94 GB/s effective). Quantizing only this projection to
+        # 4-bit group-32 affine cuts its weight reads to ~178 MB (bytes ratio 0.160) while the
+        # probe measured the quantized GEMV at 0.79 ms vs 1.78 ms bf16 (2.25x) and top-1
+        # proposal agreement 1.0000 on 5 real cases x 25 rounds. The draft head only proposes;
+        # the target verifies every token, so accepted tokens stay target-gated.
+        self._qhead = None
+        qmode = os.environ.get("ENGINETAILOR_DLITE_HEAD_QUANT", "w4g32")
+        if qmode:
+            bits = int(qmode[1])
+            group = int(qmode.split("g")[1])
+            if self.w["sequential_head.output_proj.weight"].shape[-1] % group:
+                raise ValueError(f"head group {group} does not divide the head input width")
+            qw, s, b = mx.quantize(self.w["sequential_head.output_proj.weight"],
+                                   group_size=group, bits=bits)
+            self._qhead = (qw, s, b, group, bits)
+            mx.eval(qw, s, b)
+            # drop the BF16 original so only one copy of the 159 MB weight stays resident
+            del self.w["sequential_head.output_proj.weight"]
 
     def lin(self, x, name, bias=False):
         y = x @ self.w[name + ".weight"].T
@@ -83,7 +123,13 @@ class Draft:
             gate = mx.sigmoid(gate)
             state = gate * state + (1.0 - gate) * mx.tanh(cand)
             lat = self.lin(mx.concatenate([state, x[t]]), "sequential_head.state_hidden_mlp", bias=True)
-            prev = mx.argmax(lat @ w["sequential_head.output_proj.weight"].T).astype(mx.int32)
+            if self._qhead is not None:
+                qw, s, b, group, bits = self._qhead
+                logits = mx.quantized_matmul(lat, qw, scales=s, biases=b, transpose=True,
+                                             group_size=group, bits=bits)
+            else:
+                logits = lat @ w["sequential_head.output_proj.weight"].T
+            prev = mx.argmax(logits).astype(mx.int32)
             out.append(prev)
         return mx.stack(out)
 
@@ -137,6 +183,78 @@ def _restore(cache, snap, kv_trim):
             c.trim(kv_trim)
 
 
+class _GdnTaps:
+    """Passive operand taps on the model's GDN layers, kept for the engine's lifetime.
+
+    The stock GatedDeltaNet keeps only the final row's recurrent state, so partial
+    acceptance used to force a kept-rows re-run through all 32 layers. Instead the verify
+    forward's own operands are recorded: `conv_taps[i]` gets layer i's `conv_input` (the
+    [conv_state, qkv] concatenate) and `rec_taps[i]` gets (q, k, v, a, b) as passed to the
+    recurrence after normalize_qk — exactly what the stock kernels consume. A_log/dt_bias
+    are layer weights read at rebuild time. `gated_delta_update` is looked up as a module
+    global by GatedDeltaNet.__call__, so one symbol swap covers every layer; the calling
+    layer is identified by the conv tap that fires earlier in the same layer call.
+    """
+
+    def __init__(self, layers):
+        self.gdns = [l.linear_attn if l.is_linear else None for l in layers]
+        self.conv_taps = [None] * len(self.gdns)
+        self.rec_taps = [None] * len(self.gdns)
+        self._current = None
+        for i, gdn in enumerate(self.gdns):
+            if gdn is not None:
+                gdn.conv1d = self._wrap_conv(i, gdn.conv1d)
+        self._stock_update = qwen3_5.gated_delta_update
+        qwen3_5.gated_delta_update = self._update
+
+    def close(self):
+        for gdn in self.gdns:
+            if gdn is not None:
+                gdn.conv1d = gdn.conv1d.__wrapped__
+        qwen3_5.gated_delta_update = self._stock_update
+
+    def _wrap_conv(self, i, stock):
+        def conv1d(x):
+            self._current = i
+            self.conv_taps[i] = x
+            return stock(x)
+
+        conv1d.__wrapped__ = stock
+        return conv1d
+
+    def _update(self, q, k, v, a, b, A_log, dt_bias, state=None, mask=None, **kw):
+        if self._current is not None:
+            self.rec_taps[self._current] = (q, k, v, a, b)
+        return self._stock_update(q, k, v, a, b, A_log, dt_bias, state, mask, **kw)
+
+
+def _rollback(cache, snap, taps, kept, block):
+    """Rebuild the caches for the kept prefix without re-running the target layers.
+
+    Full-attention layers hold every row's KV, so the accepted rows' context is already
+    there: trim the `block - kept` rows the verify pass appended but did not accept. GDN
+    layers keep only the last row's state; rebuild the accepted row's conv and recurrent
+    state from the verify pass's own operands (the taps). The conv state is the stock
+    next-state slice of the tapped conv_input — `conv_input[:, kept:kept+3, :]`, exactly
+    the slice the stock T=kept re-run's concatenate ended on. The recurrent state is the
+    pre-verify snapshot advanced over rows 0..kept-1 by one T=kept call of the same Metal
+    kernel the verify pass used: the kernel is token-sequential, its per-row operands are
+    the tapped ones, and beta/g are elementwise, so the arithmetic per row is the stock
+    pass's step at that row.
+    """
+    n_keep = 3                                  # conv_kernel_size - 1
+    trimmed = block - kept
+    for c, s, gdn, conv, rec in zip(cache, snap, taps.gdns, taps.conv_taps, taps.rec_taps):
+        if s is None:
+            c.trim(trimmed)
+            continue
+        q, k, v, a, b = rec
+        beta = mx.sigmoid(b[:, :kept])
+        g = compute_g(gdn.A_log, a[:, :kept], gdn.dt_bias)
+        _, state = gated_delta_kernel(q[:, :kept], k[:, :kept], v[:, :kept], g, beta, s[1])
+        c.cache = [mx.contiguous(conv[:, kept:kept + n_keep, :]), state]
+
+
 class Session:
     """Teacher-forcing access to the production prefill and 8-row verification paths."""
 
@@ -167,6 +285,7 @@ class Engine:
         self.draft = Draft(draft_dir, self.target.inner.embed_tokens)
         self.weight_dtypes = {str(v.dtype).split(".")[-1] for _, v in _leaves(model.parameters())}
         self.block = self.draft.block
+        self.taps = _GdnTaps(self.target.layers)
 
     def new_session(self):
         return Session(self)
@@ -204,8 +323,7 @@ class Engine:
             kept = acc + 1
             if kept < B:
                 r0 = time.perf_counter()
-                _restore(cache, snap, kv_trim=B)
-                self.target.forward(verify[:kept], cache, capture=False, last_only=True)
+                _rollback(cache, snap, self.taps, kept, B)
                 mx.eval([x for c in cache for x in c.state if isinstance(x, mx.array)])
                 stats["reruns"] += 1
                 stats["rerun_ms"] += 1e3 * (time.perf_counter() - r0)
