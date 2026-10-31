@@ -1146,8 +1146,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     pi.add_argument(
         "--substrate-ref",
-        default="base",
-        help="minimal substrate ref pinned once at campaign initialization",
+        default="base-metal",
+        help=(
+            "minimal substrate ref pinned once at campaign initialization; "
+            "default base-metal (metal profile); pass 'base' for the generic profile"
+        ),
     )
     pi.add_argument(
         "--existing-target-ref",

@@ -39,11 +39,11 @@ ADDENDUM = REPO / "orchestrate" / "campaign" / "templates" / "WORKER_ADDENDUM.md
 
 _DEFAULT_WORKER = "codex"
 _DEFAULT_MODEL = {
-    "codex": "gpt-5.6-sol",
-    "claude": "claude-opus-4-8[1m]",
+    "codex": "gpt-6.1-sol",
+    "claude": "claude-opus-5-5[1m]",
 }
 _DEFAULT_EFFORT = {
-    "codex": "ultra",
+    "codex": "xhigh",
     "claude": "xhigh",
 }
 _DEFAULT_TASK_TMPDIR = os.environ.get("TMPDIR", "/tmp")
@@ -681,6 +681,7 @@ def _prepare_dispatch_plan(
         "trusted_task_bytes": trusted_task_bytes,
         "task_sha256": hashlib.sha256(trusted_task_bytes).hexdigest(),
         "base_commit": dispatch_base,
+        "dispatch_ref": dispatch_base_ref,
         "verify_env": verify_env,
         "task_record": {
             'worker_executor': worker_executor,
@@ -906,7 +907,8 @@ def _dispatch_locked(
             slug=slug,
             summary=(
                 f"worker={worker}/{resolved_model}/{resolved_effort} "
-                f"on GPUs {plan['gpus']} (session {session})"
+                f"on GPUs {plan['gpus']} (session {session}) "
+                f"base={plan['dispatch_ref']}"
             ),
             artifacts=[plan["composed_task"]],
         ),

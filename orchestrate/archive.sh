@@ -39,7 +39,7 @@ if [ -n "$PINNED_BASE" ] || [ -n "$PINNED_HEAD" ]; then
     echo "FATAL: pinned archive requires .task-base" >&2
     exit 1
   }
-  WORKER_BASE="$(cat "$WT/.task-base")"
+  WORKER_BASE="$(head -n 1 "$WT/.task-base")"
   [ "$WORKER_BASE" = "$PINNED_BASE" ] || {
     echo "FATAL: .task-base moved from pinned dispatch base" >&2
     exit 1
@@ -57,8 +57,8 @@ if [ -n "$PINNED_BASE" ] || [ -n "$PINNED_HEAD" ]; then
 else
   # Backward-compatible only for direct, non-campaign archive.sh use. Campaign
   # merge.py always supplies both trusted pins and refuses legacy state.
-  if [ -s "$WT/.task-base" ] && git -C "$WT" cat-file -e "$(cat "$WT/.task-base")^{commit}" 2>/dev/null; then
-    BASE_SHA="$(cat "$WT/.task-base")"
+  if [ -s "$WT/.task-base" ] && git -C "$WT" cat-file -e "$(head -n 1 "$WT/.task-base")^{commit}" 2>/dev/null; then
+    BASE_SHA="$(head -n 1 "$WT/.task-base")"
   else
     BASE_SHA="$(git -C "$WT" merge-base main HEAD)"
   fi

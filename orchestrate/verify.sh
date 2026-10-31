@@ -72,7 +72,7 @@ echo "smoke: PASS ($SMOKE_MODULE)"
 
 if [ "${ENGINETAILOR_SEMANTIC_REVIEW_REQUIRED:-0}" = "1" ]; then
   echo "--- semantic output comparison review ---"
-  SEMANTIC_BASELINE="${ENGINETAILOR_SEMANTIC_BASELINE:-$(cat "$WT/.task-base")}"
+  SEMANTIC_BASELINE="${ENGINETAILOR_SEMANTIC_BASELINE:-$(head -n 1 "$WT/.task-base")}"
   SEMANTIC_SCRIPT="$("$PYTHON_BIN" -c 'from pathlib import Path; import sys; from orchestrate.verify_config import resolve; from orchestrate.gate_registry import capability; module = capability(resolve(Path(sys.argv[1]))["gate_module"]).semantic_module; root = Path(sys.argv[2]); print(root.joinpath(*module.split(".")).with_suffix(".py") if module else root / "orchestrate/semantic_compare.py")' "$WT" "$REPO")"
   SEMANTIC_COMMAND=(
     env PYTHONSAFEPATH=1 "$PYTHON_BIN" "$SEMANTIC_SCRIPT" --check-review

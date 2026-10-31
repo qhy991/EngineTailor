@@ -118,7 +118,7 @@ class MultiGpuDispatchTests(unittest.TestCase):
                     task_src=task,
                     gpu_prefer=2,
                     worker="codex",
-                    model="gpt-5.6-sol",
+                    model="gpt-6.1-sol",
                     effort="high",
                     dispatch_base="a" * 40,
                 )

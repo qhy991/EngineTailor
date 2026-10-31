@@ -120,7 +120,7 @@ admission, worktrees, the gate, the merge flock, and git hygiene. You decide
 ```bash
 python -m enginetailor campaign dispatch --name <name> --slug <slug>
 # optional: --worker codex|claude --model <id> --effort <level>
-# defaults: $ENGINETAILOR_CAMPAIGN_WORKER* (manager shell exports these) → codex / gpt-5.6-sol / ultra
+# defaults: $ENGINETAILOR_CAMPAIGN_WORKER* (manager shell exports these) → codex / gpt-6.1-sol / xhigh
 # task source defaults to campaigns/<name>/tasks/<slug>.md (write it first)
 
 # Atomic parallel fan-out: preflight/reserve all tasks, then spawn concurrently.

@@ -474,7 +474,7 @@ def run_campaign(target: Target, *, offline: bool, detach: bool, interval: int,
     agent = manager.backend if manager else agent or os.environ.get("ENGINETAILOR_MANAGER", "codex")
     if agent not in {"codex", "claude"}:
         raise ReproductionError("manager backend must be codex or claude")
-    defaults = {"codex": "gpt-6.1-sol", "claude": "claude-opus-4-8[1m]"}
+    defaults = {"codex": "gpt-6.1-sol", "claude": "claude-opus-5-5[1m]"}
     model = manager.model if manager else model or os.environ.get("ENGINETAILOR_MANAGER_MODEL") or defaults[agent]
     effort = manager.effort if manager else effort or os.environ.get("ENGINETAILOR_MANAGER_EFFORT", "xhigh")
     if not MODEL_RE.fullmatch(model):

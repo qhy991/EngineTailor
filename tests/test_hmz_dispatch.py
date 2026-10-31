@@ -111,9 +111,9 @@ if sys.argv[1] == 'new-session':
     command = args[-1]
     assert 'hmz_worker.py' in command and '--deadline 2026-10-18T12:00:00Z' in command
     assert '/prepared/sdk\\ python' in command
-    assert '--agent claude/claude-opus-4-8\\[1m\\]:xhigh' in command
+    assert '--agent claude/claude-opus-5-5\\[1m\\]:xhigh' in command
     workspace = tmp_path / 'enginetailor-sample'
-    assert (workspace / '.task-base').read_text().strip() == git('rev-parse', 'HEAD')
+    assert (workspace / '.task-base').read_text().splitlines()[0] == git('rev-parse', 'HEAD')
     assert json.loads((workspace / '.task-contract.json').read_text())['policy']['worker_executor'] == executor
     assert (workspace / '.worker-prompt.txt').is_file()
 

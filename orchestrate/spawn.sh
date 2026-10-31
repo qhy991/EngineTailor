@@ -13,10 +13,10 @@
 #   ENGINETAILOR_WORKER=claude             — interactive TUI; normal directive (no /goal)
 #
 # Model knobs:
-#   ENGINETAILOR_MODEL=...               codex default: gpt-5.6-sol
-#                               claude default: claude-opus-4-8[1m]
+#   ENGINETAILOR_MODEL=...               codex default: gpt-6.1-sol
+#                               claude default: claude-opus-5-5[1m]
 #   ENGINETAILOR_REASONING_EFFORT=...    Codex + Claude (--effort)
-#                               codex default: ultra ; claude default: xhigh
+#                               codex default: xhigh ; claude default: xhigh
 #   ENGINETAILOR_EFFORT=...              alias for ENGINETAILOR_REASONING_EFFORT
 #   ENGINETAILOR_CODEX_FAST=1            start Codex with the Fast service tier and
 #                               issue `/fast on` before the worker goal
@@ -79,11 +79,11 @@ if [ "$GPU_ALLOCATOR" = broker ]; then
   BROKER_EXPORT=" ENGINETAILOR_GPU_ALLOCATOR=$(printf %q "$GPU_ALLOCATOR") ENGINETAILOR_GPU_RUN=$(printf %q "${ENGINETAILOR_GPU_RUN:-}") ENGINETAILOR_BROKER_SOCKET=$(printf %q "${ENGINETAILOR_BROKER_SOCKET:-}") ENGINETAILOR_BROKER_OWNER=$(printf %q "${ENGINETAILOR_BROKER_OWNER:-}")"
 fi
 if [[ "$WORKER" == "codex" ]]; then
-  MODEL="${ENGINETAILOR_MODEL:-gpt-5.6-sol}"
-  EFFORT="${ENGINETAILOR_REASONING_EFFORT:-${ENGINETAILOR_EFFORT:-ultra}}"
+  MODEL="${ENGINETAILOR_MODEL:-gpt-6.1-sol}"
+  EFFORT="${ENGINETAILOR_REASONING_EFFORT:-${ENGINETAILOR_EFFORT:-xhigh}}"
   SERVICE_TIER="${ENGINETAILOR_SERVICE_TIER:-${ENGINETAILOR_WORKER_SERVICE_TIER:-}}"
 else
-  MODEL="${ENGINETAILOR_MODEL:-claude-opus-4-8[1m]}"
+  MODEL="${ENGINETAILOR_MODEL:-claude-opus-5-5[1m]}"
   EFFORT="${ENGINETAILOR_REASONING_EFFORT-${ENGINETAILOR_EFFORT:-xhigh}}"
   SERVICE_TIER=""
 fi
@@ -204,13 +204,14 @@ NEW_WORKTREE=0
 if [ ! -d "$WT" ]; then
   git -C "$REPO" worktree add "$WT" -b "task/$SLUG" "$TASK_BASE_COMMIT"
   NEW_WORKTREE=1
+  echo "base: $TASK_BASE_REF @ ${TASK_BASE_COMMIT:0:12}"
 else
   ACTUAL_BRANCH="$(git -C "$WT" rev-parse --abbrev-ref HEAD)"
   [ "$ACTUAL_BRANCH" = "task/$SLUG" ] || {
     echo "existing worktree $WT is on $ACTUAL_BRANCH, expected task/$SLUG" >&2
     exit 1
   }
-  if [ -s "$WT/.task-base" ] && [ "$(cat "$WT/.task-base")" != "$TASK_BASE_COMMIT" ]; then
+  if [ -s "$WT/.task-base" ] && [ "$(head -n 1 "$WT/.task-base")" != "$TASK_BASE_COMMIT" ]; then
     echo "existing $WT was dispatched from a different immutable base" >&2
     exit 1
   fi
@@ -231,7 +232,7 @@ if [ -f "$WT/TASK.md" ] && ! cmp -s "$TASK_SRC" "$WT/TASK.md"; then
 fi
 cp "$TASK_SRC" "$WT/TASK.md"
 cp "$TASK_CONTRACT_TMP" "$WT/.task-contract.json"
-printf '%s\n' "$TASK_BASE_COMMIT" > "$WT/.task-base"
+printf '%s\n%s\n' "$TASK_BASE_COMMIT" "$TASK_BASE_REF" > "$WT/.task-base"
 
 # arm-A ledger wipe — MUST run after EXPERIENCE.md rsync above. ablate.sh used
 # to blank first; spawn then restored the full ledger (false-negative arm A).

@@ -1633,33 +1633,33 @@ recipe_outcomes: prefill-bucket-graph-capture=HELD
 
 
 class WorkerModelEffortResolveTests(unittest.TestCase):
-    def test_defaults_are_codex_sol_ultra(self):
+    def test_defaults_are_codex_sol_xhigh(self):
         w, m, e = dispatch.resolve_worker_model_effort("codex", environ={})
-        self.assertEqual((w, m, e), ("codex", "gpt-5.6-sol", "ultra"))
+        self.assertEqual((w, m, e), ("codex", "gpt-6.1-sol", "xhigh"))
 
     def test_claude_defaults(self):
         w, m, e = dispatch.resolve_worker_model_effort("claude", environ={})
-        self.assertEqual((w, m, e), ("claude", "claude-opus-4-8[1m]", "xhigh"))
+        self.assertEqual((w, m, e), ("claude", "claude-opus-5-5[1m]", "xhigh"))
 
     def test_campaign_knobs_beat_ambient_enginetailor_model(self):
         env = {
             "ENGINETAILOR_MODEL": "gpt-stale",
             "ENGINETAILOR_REASONING_EFFORT": "low",
-            "ENGINETAILOR_CAMPAIGN_WORKER_MODEL": "gpt-5.6-sol",
-            "ENGINETAILOR_CAMPAIGN_WORKER_EFFORT": "ultra",
+            "ENGINETAILOR_CAMPAIGN_WORKER_MODEL": "gpt-6.1-sol",
+            "ENGINETAILOR_CAMPAIGN_WORKER_EFFORT": "xhigh",
         }
         w, m, e = dispatch.resolve_worker_model_effort("codex", environ=env)
-        self.assertEqual((w, m, e), ("codex", "gpt-5.6-sol", "ultra"))
+        self.assertEqual((w, m, e), ("codex", "gpt-6.1-sol", "xhigh"))
 
     def test_explicit_args_win(self):
         env = {
-            "ENGINETAILOR_CAMPAIGN_WORKER_MODEL": "gpt-5.6-sol",
-            "ENGINETAILOR_CAMPAIGN_WORKER_EFFORT": "ultra",
+            "ENGINETAILOR_CAMPAIGN_WORKER_MODEL": "gpt-6.1-sol",
+            "ENGINETAILOR_CAMPAIGN_WORKER_EFFORT": "xhigh",
         }
         w, m, e = dispatch.resolve_worker_model_effort(
-            "claude", model="claude-opus-4-8[1m]", effort="xhigh", environ=env
+            "claude", model="claude-opus-5-5[1m]", effort="xhigh", environ=env
         )
-        self.assertEqual((w, m, e), ("claude", "claude-opus-4-8[1m]", "xhigh"))
+        self.assertEqual((w, m, e), ("claude", "claude-opus-5-5[1m]", "xhigh"))
 
     def test_cli_dispatch_parser_defaults_codex(self):
         from orchestrate.campaign import cli

@@ -186,6 +186,21 @@ After a reviewed profile has been generated, an existing campaign entry can use
 and `source.ref: base-metal`. Both resolve to an immutable commit through the
 existing lifecycle. There is no new campaign kind or runtime selector.
 
+### Campaign substrate default
+
+New campaigns default to the Metal profile: `campaign init` pins `base-metal`
+unless `--substrate-ref` says otherwise. Pass `--substrate-ref base` to opt back
+to the generic profile. Existing campaign pins are immutable and are never
+rewritten by this default.
+
+`origin/base-metal` is a one-way generated projection; after this change lands
+on `main`, the owner republishes it from updated main:
+
+```bash
+bash scripts/make_base.sh --profile metal
+git push origin base-metal
+```
+
 ## From substrate to one real target
 
 1. Fix model revision, actual hardware, precision, workload, metric and budget.

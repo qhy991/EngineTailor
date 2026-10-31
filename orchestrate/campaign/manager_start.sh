@@ -14,9 +14,9 @@
 #   ENGINETAILOR_MANAGER=claude             — interactive Claude TUI; session-bound transcript
 #
 # Manager model knobs:
-#   ENGINETAILOR_MANAGER_MODEL=...          codex default: gpt-5.6-sol
-#                                  claude default: claude-opus-4-8[1m]
-#   ENGINETAILOR_MANAGER_EFFORT=...         codex default: ultra
+#   ENGINETAILOR_MANAGER_MODEL=...          codex default: gpt-6.1-sol
+#                                  claude default: claude-opus-5-5[1m]
+#   ENGINETAILOR_MANAGER_EFFORT=...         codex default: xhigh
 #                                  claude default: xhigh
 #   ENGINETAILOR_MANAGER_SERVICE_TIER=...   Codex service tier override, e.g. standard
 #   ENGINETAILOR_CODEX_BIN=...              exact executable path; default: codex
@@ -81,11 +81,11 @@ case "$REQUIRE_CODEX_GOAL" in
 esac
 
 if [ "$MANAGER" = codex ]; then
-  MANAGER_MODEL="${ENGINETAILOR_MANAGER_MODEL:-gpt-5.6-sol}"
-  MANAGER_EFFORT="${ENGINETAILOR_MANAGER_EFFORT:-ultra}"
+  MANAGER_MODEL="${ENGINETAILOR_MANAGER_MODEL:-gpt-6.1-sol}"
+  MANAGER_EFFORT="${ENGINETAILOR_MANAGER_EFFORT:-xhigh}"
   MANAGER_SERVICE_TIER="${ENGINETAILOR_MANAGER_SERVICE_TIER:-}"
 else
-  MANAGER_MODEL="${ENGINETAILOR_MANAGER_MODEL:-claude-opus-4-8[1m]}"
+  MANAGER_MODEL="${ENGINETAILOR_MANAGER_MODEL:-claude-opus-5-5[1m]}"
   # Empty / none / off → omit --effort (matches local working: model + skip-permissions only).
   _raw_effort="${ENGINETAILOR_MANAGER_EFFORT-xhigh}"
   case "${_raw_effort}" in
@@ -103,11 +103,11 @@ case "$CAMPAIGN_WORKER" in
   *) echo "ENGINETAILOR_CAMPAIGN_WORKER must be 'codex' or 'claude' (got: $CAMPAIGN_WORKER)" >&2; exit 1 ;;
 esac
 if [ "$CAMPAIGN_WORKER" = codex ]; then
-  WORKER_MODEL="${ENGINETAILOR_CAMPAIGN_WORKER_MODEL:-gpt-5.6-sol}"
-  WORKER_EFFORT="${ENGINETAILOR_CAMPAIGN_WORKER_EFFORT:-ultra}"
+  WORKER_MODEL="${ENGINETAILOR_CAMPAIGN_WORKER_MODEL:-gpt-6.1-sol}"
+  WORKER_EFFORT="${ENGINETAILOR_CAMPAIGN_WORKER_EFFORT:-xhigh}"
   WORKER_SERVICE_TIER="${ENGINETAILOR_CAMPAIGN_WORKER_SERVICE_TIER:-$MANAGER_SERVICE_TIER}"
 else
-  WORKER_MODEL="${ENGINETAILOR_CAMPAIGN_WORKER_MODEL:-claude-opus-4-8[1m]}"
+  WORKER_MODEL="${ENGINETAILOR_CAMPAIGN_WORKER_MODEL:-claude-opus-5-5[1m]}"
   WORKER_EFFORT="${ENGINETAILOR_CAMPAIGN_WORKER_EFFORT:-xhigh}"
   WORKER_SERVICE_TIER=""
 fi

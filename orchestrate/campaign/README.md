@@ -106,12 +106,12 @@ python -m enginetailor campaign init \
 # 2) start the one durable control-plane loop: manager + supervisor together.
 # Codex managers retain /goal; Claude managers use durable transcript health.
 export ENGINETAILOR_MANAGER=codex
-export ENGINETAILOR_MANAGER_MODEL=gpt-5.6-sol
-export ENGINETAILOR_MANAGER_EFFORT=ultra
+export ENGINETAILOR_MANAGER_MODEL=gpt-6.1-sol
+export ENGINETAILOR_MANAGER_EFFORT=xhigh
 # Workers follow ENGINETAILOR_CAMPAIGN_WORKER* (default: same backend as manager)
 export ENGINETAILOR_CAMPAIGN_WORKER=codex
-export ENGINETAILOR_CAMPAIGN_WORKER_MODEL=gpt-5.6-sol
-export ENGINETAILOR_CAMPAIGN_WORKER_EFFORT=ultra
+export ENGINETAILOR_CAMPAIGN_WORKER_MODEL=gpt-6.1-sol
+export ENGINETAILOR_CAMPAIGN_WORKER_EFFORT=xhigh
 export ENGINETAILOR_CODEX_FAST=0                 # non-fast unless explicitly changed
 export ENGINETAILOR_MODEL_DIR=...                  # model weights if not default
 python -m enginetailor campaign start <name>
@@ -123,7 +123,7 @@ tmux attach -t enginetailor-mgr-<name>
 
 # Manual dispatch (inherits $ENGINETAILOR_CAMPAIGN_WORKER* from manager shell, or flags):
 # python -m enginetailor campaign dispatch --name <name> --slug <slug> \
-#   --worker codex --model gpt-5.6-sol --effort ultra
+#   --worker codex --model gpt-6.1-sol --effort xhigh
 
 # Parallel fan-out for independent, same-phase tasks:
 # python -m enginetailor campaign dispatch-many --name <name> \

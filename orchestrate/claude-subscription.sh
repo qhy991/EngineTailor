@@ -3,11 +3,11 @@
 # stripping configured ANTHROPIC_* overrides from ~/.claude/settings.json.
 # Restores settings on exit. Do NOT `exec` — the EXIT trap must run.
 #
-#   ENGINETAILOR_MODEL='claude-opus-4-8[1m]' ENGINETAILOR_EFFORT=xhigh orchestrate/claude-subscription.sh
+#   ENGINETAILOR_MODEL='claude-opus-5-5[1m]' ENGINETAILOR_EFFORT=xhigh orchestrate/claude-subscription.sh
 #   ENGINETAILOR_MODEL='claude-fable-5[1m]' orchestrate/claude-subscription.sh
 set -euo pipefail
 
-MODEL="${ENGINETAILOR_MODEL:-claude-opus-4-8[1m]}"
+MODEL="${ENGINETAILOR_MODEL:-claude-opus-5-5[1m]}"
 EFFORT="${ENGINETAILOR_EFFORT:-}"          # e.g. xhigh; empty = omit --effort
 PERM_MODE="${ENGINETAILOR_PERM_MODE:-auto}"  # auto | default | ...
 SETTINGS="${HOME}/.claude/settings.json"
