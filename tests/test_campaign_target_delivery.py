@@ -1018,3 +1018,16 @@ def test_reference_extraction_cannot_change_oracle_or_acceptance(relocated_refer
     with pytest.raises(pub.PublishError):
         pub.publish("demo", repo=repo, spec_path=path)
     assert not git(repo, "branch", "--list", "target/demo")
+
+
+def test_publication_validates_with_the_smoke_registered_for_the_qualified_gate(delivery):
+    repo, path, _spec = delivery
+    st = state.load("demo")
+    st.tasks["final-check"] = {"task_material": {"task_snapshot": "TASK.md"}}
+    st.promotion["qualification_task"] = "final-check"
+    state.save(st)
+    contract = {"acceptance": {"gate_module": "enginetailor.models.jev.gate_final"}}
+    with mock.patch("orchestrate.campaign.experiment_protocol.dispatched_contract", return_value=contract), \
+         mock.patch.object(pub, "_structural_validate") as validate:
+        pub.publish("demo", repo=repo, spec_path=path, dry_run=True)
+    assert validate.call_args.args[2] == "enginetailor.models.jev.smoke"

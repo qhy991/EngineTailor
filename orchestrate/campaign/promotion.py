@@ -406,14 +406,12 @@ def promote(
             if plan.get("qualified_previous_promotion"):
                 prior = dict(state.promotion)
                 history = [*prior.pop("previous_promotions", []), prior]
+            try:
+                smoke_module = _merge.registered_smoke(repo, state.tasks[qualification_slug])
+            except ValueError as exc:
+                raise PromotionError(f"cannot resolve the target smoke: {exc}") from exc
             main_commit = _apply_delta(repo, plan, name)
-            smoke = subprocess.run(
-                [sys.executable, "-m", "enginetailor.smoke"],
-                cwd=str(repo),
-                capture_output=True,
-                text=True,
-                check=False,
-            )
+            smoke = _merge.run_smoke(smoke_module, repo)
             if smoke.returncode != 0:
                 rollback = _merge._revert_exact_commit(repo, main_commit)
                 raise PromotionError(f"post-promotion smoke failed; {rollback}")

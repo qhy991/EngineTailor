@@ -54,6 +54,24 @@ def _runtime_path(
     )
 
 
+def _archived_handoff(path: str, worktree: Path, archive: Path) -> bool:
+    """A round handoff whose byte-identical copy is in the run archive."""
+
+    normalized = path.rstrip("/")
+    if not normalized.startswith("runs/handoffs/"):
+        return False
+    relative = normalized.removeprefix("runs/")
+    source = worktree / normalized
+    copy = archive / relative
+    return (
+        source.is_file()
+        and not source.is_symlink()
+        and copy.is_file()
+        and not copy.is_symlink()
+        and source.read_bytes() == copy.read_bytes()
+    )
+
+
 def _discardable_cache(path: str) -> bool:
     """Caches that contain no task evidence or source and are safe to drop."""
 
@@ -200,6 +218,7 @@ def cleanup_task(state: Any, slug: str, *, repo: Path) -> dict[str, Any]:
         if status not in {"??", "!!"}
         or not (
             _runtime_path(path, slug, ecosystem_material_paths)
+            or _archived_handoff(path, worktree, archive)
             or (status == "!!" and _discardable_cache(path))
         )
     ]

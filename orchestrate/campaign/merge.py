@@ -750,11 +750,35 @@ def _post_merge_smoke(task_worktree: Path, destination: Path) -> subprocess.Comp
         module = _resolve_gate_config(task_worktree).get("smoke_module", "enginetailor.smoke")
     except (OSError, ValueError) as exc:
         return subprocess.CompletedProcess([], 1, "", f"cannot resolve the task smoke: {exc}")
+    return run_smoke(module, destination)
+
+
+def registered_smoke(repo: Path, task: dict) -> str:
+    """Smoke module registered for the gate ``task`` was dispatched under.
+
+    Tasks dispatched before task material was snapshotted keep the generic smoke.
+    """
+    if not task.get("task_material"):
+        return "enginetailor.smoke"
+    from orchestrate.gate_registry import capability
+
+    from .experiment_protocol import dispatched_contract
+
+    try:
+        module = dispatched_contract(repo, task)["acceptance"]["gate_module"]
+    except (OSError, KeyError, TypeError) as exc:
+        raise ValueError(f"cannot read the dispatched gate: {exc}") from exc
+    return capability(module).smoke_module
+
+
+def run_smoke(module: str, cwd: Path, *args: str) -> subprocess.CompletedProcess:
+    """Run a smoke module under the target interpreter, as verify.sh does."""
     return subprocess.run(
-        [os.environ.get("ENGINETAILOR_PYTHON") or sys.executable, "-m", module],
-        cwd=str(destination),
+        [os.environ.get("ENGINETAILOR_PYTHON") or sys.executable, "-m", module, *args],
+        cwd=str(cwd),
         capture_output=True,
         text=True,
+        check=False,
     )
 
 

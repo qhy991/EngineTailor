@@ -537,3 +537,39 @@ def test_new_promotion_base_failure_retains_prior_qualified_delivery(qualified_r
     assert after.promotion["previous_promotions"] == [prior]
     assert after.promotion["status"] == "promoted_base_refresh_failed"
     assert _git(repo, "rev-parse", campaign.target_branch) == prior["target_commit"]
+
+
+def test_promotion_smoke_is_the_one_registered_for_the_qualified_gate(existing_target):
+    repo, campaign, _head = existing_target
+    campaign.tasks["final-check"]["task_material"] = {"task_snapshot": "TASK.md"}
+    contract = {"acceptance": {"gate_module": "enginetailor.models.qwen35_dlite.gate_final"}}
+    smokes = []
+    real_run = subprocess.run
+
+    def run_fixture(argv, **kwargs):
+        if len(argv) >= 3 and argv[1] == "-m" and "smoke" in argv[2]:
+            smokes.append(argv[1:])
+            return subprocess.CompletedProcess(argv, 0, "fixture smoke\n", "")
+        return real_run(argv, **kwargs)
+
+    with mock.patch.object(state, "REPO", repo), mock.patch.object(state, "CAMPAIGNS_DIR", repo / "campaigns"), \
+         mock.patch.object(merge, "REPO", repo), mock.patch.object(promotion, "_refresh_base", return_value="fixture-base"), \
+         mock.patch("orchestrate.campaign.experiment_protocol.dispatched_contract", return_value=contract), \
+         mock.patch.object(promotion.subprocess, "run", side_effect=run_fixture):
+        state.save(campaign)
+        promotion.promote(campaign.name, "final-check", repo=repo)
+    assert smokes == [["-m", "enginetailor.models.qwen35_dlite.smoke"]]
+
+
+def test_unresolvable_qualified_gate_stops_promotion_before_main_moves(existing_target):
+    repo, campaign, _head = existing_target
+    campaign.tasks["final-check"]["task_material"] = {"task_snapshot": "TASK.md"}
+    before = _git(repo, "rev-parse", "main")
+    with mock.patch.object(state, "REPO", repo), mock.patch.object(state, "CAMPAIGNS_DIR", repo / "campaigns"), \
+         mock.patch.object(merge, "REPO", repo), \
+         mock.patch("orchestrate.campaign.experiment_protocol.dispatched_contract",
+                    return_value={"acceptance": {"gate_module": "enginetailor.models.unknown.gate"}}):
+        state.save(campaign)
+        with pytest.raises(promotion.PromotionError, match="cannot resolve the target smoke"):
+            promotion.promote(campaign.name, "final-check", repo=repo)
+    assert _git(repo, "rev-parse", "main") == before

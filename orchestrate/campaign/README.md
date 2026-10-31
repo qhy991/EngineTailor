@@ -318,8 +318,11 @@ Integration mechanics:
 - Lifecycle v1 source is sanitized and squash-committed to the campaign's
   persistent clean integration worktree. Legacy-v0 campaigns retain the old
   `main` destination. A conflict aborts and escalates; it is never forced.
-- After integration, `python -m enginetailor.smoke` runs on the exact destination. On
-  failure the exact new commit is reverted and the task escalates.
+- After integration, the smoke registered for the task's gate (`smoke_module`,
+  default `enginetailor.smoke`) runs on the exact destination under
+  `ENGINETAILOR_PYTHON`. On failure the exact new commit is reverted and the task
+  escalates. Promotion and target publication run the smoke registered for the
+  final qualification task's gate the same way.
 - The staged archive and `EXPERIENCE.md` are committed separately on `main` as
   provenance. Terminal cleanup deletes a task worktree/ref only after archive,
   candidate, branch, and residue checks all pass.
