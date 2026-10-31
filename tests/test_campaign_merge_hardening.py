@@ -513,7 +513,7 @@ class ArchiveCopyTests(unittest.TestCase):
 
 
 class ArchiveEvidenceLimitTests(unittest.TestCase):
-    def test_oversized_file_fails_before_partial_archive(self):
+    def test_archive_rejects_oversized_or_external_evidence_and_keeps_round_handoffs(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             repo = root / "repo"
@@ -619,6 +619,30 @@ class ArchiveEvidenceLimitTests(unittest.TestCase):
             self.assertIn("external-only evidence", rejected.stderr)
             self.assertIn("URI/content key", rejected.stderr)
             self.assertFalse((repo / "runs" / "cache").exists())
+
+            loop_worktree = root / "enginetailor-loop"
+            subprocess.run(
+                ["git", "-C", str(repo), "worktree", "add", "-qb", "task/loop", str(loop_worktree)],
+                check=True,
+            )
+            handoffs = loop_worktree / "runs" / "handoffs"
+            handoffs.mkdir(parents=True)
+            (handoffs / "000001.json").write_text('{"round_id": "loop-r1"}\n')
+
+            archived = subprocess.run(
+                ["bash", str(orchestrate / "archive.sh"), "loop"],
+                cwd=repo,
+                env=_archive_script_environment(root),
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+
+            self.assertEqual(archived.returncode, 0, archived.stderr)
+            self.assertEqual(
+                (repo / "runs" / "loop" / "handoffs" / "000001.json").read_text(),
+                '{"round_id": "loop-r1"}\n',
+            )
 
     def test_archive_script_preserves_test_interpreter_and_environment(self):
         with tempfile.TemporaryDirectory() as td:

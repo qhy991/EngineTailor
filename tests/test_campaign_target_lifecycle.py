@@ -711,3 +711,36 @@ def test_strict_target_publication_is_orphan_and_manifest_bounded(tmp_path: Path
     assert "qualification notes" in projected["qualification"]
     assert "run.py" in files
     assert projected["delivery_source_commit"] == source
+
+
+def test_safe_cleanup_accepts_round_handoffs_archived_byte_for_byte(tmp_path: Path) -> None:
+    repo, st, task_wt, _candidate = _cleanup_fixture(tmp_path)
+    handoffs = task_wt / "runs" / "handoffs"
+    handoffs.mkdir(parents=True)
+    (handoffs / ".lock").write_text("")
+    (handoffs / "000001.json").write_text('{"round_id": "sample-r1"}\n')
+    shutil.copytree(handoffs, repo / "runs" / "sample" / "handoffs")
+
+    result = cleanup.cleanup_task(st, "sample", repo=repo)
+
+    assert result["status"] == "cleaned"
+    assert not task_wt.exists()
+
+
+def test_safe_cleanup_blocks_a_round_handoff_missing_from_the_archive(tmp_path: Path) -> None:
+    repo, st, task_wt, _candidate = _cleanup_fixture(tmp_path)
+    handoffs = task_wt / "runs" / "handoffs"
+    handoffs.mkdir(parents=True)
+    (handoffs / "000001.json").write_text('{"round_id": "sample-r1"}\n')
+    archived = repo / "runs" / "sample" / "handoffs"
+    archived.mkdir()
+    (archived / "000001.json").write_text('{"round_id": "edited"}\n')
+    (handoffs / "000002.json").write_text('{"round_id": "sample-r2"}\n')
+
+    result = cleanup.cleanup_task(st, "sample", repo=repo)
+
+    assert result["status"] == "blocked"
+    assert "runs/handoffs/000001.json" in result["reason"]
+    assert "runs/handoffs/000002.json" in result["reason"]
+    assert task_wt.exists()
+    _git(repo, "worktree", "remove", "--force", str(task_wt))
