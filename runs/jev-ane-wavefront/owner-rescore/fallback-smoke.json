@@ -1,0 +1,18 @@
+{
+ "interpreter": "/Users/haiyan/Documents/Infinity/Agent4Kernel/minicpm-ocr-env/bin/python",
+ "coremltools": "absent (expected)",
+ "ane_wavefront_installed": false,
+ "row_673_ms": 3590.5,
+ "row_673_p": [
+  0.10568166524171829,
+  0.8943184018135071
+ ],
+ "row_655_ms": 4111.5,
+ "row_655_p": [
+  0.11621911823749542,
+  0.8837808966636658
+ ],
+ "row_673_max_dp_vs_stage2_stock": 0.0,
+ "row_655_max_dp_vs_stage2_stock": 0.0,
+ "fallback_smoke": "PASS"
+}
