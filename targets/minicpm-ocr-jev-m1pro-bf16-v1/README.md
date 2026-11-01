@@ -48,4 +48,11 @@ task has been dispatched or qualified by this preparation.
 ## Scope
 
 Out of scope: other chips (an M4 run is its own lane with its own anchors), batching,
-serving, rendering, quantization and the ANE (deferred in `ecosystem/review.md`).
+serving and rendering.
+
+Owner amendments: precision loss is acceptable when semantics hold (2026-10-27), and the Neural
+Engine is the primary lever (2026-10-31). Weight-only int8 and Core ML / ANE placement are
+admitted for trial in `ecosystem/intake-20261031.json` (`ecosystem/review-20261031.md`), which
+supersedes the 2026-10-29 deferral in `ecosystem/review.md`. The registered `gate_final` above
+is the semantic judge for every precision-changing candidate; the target name keeps BF16 as the
+reference precision of its anchors.

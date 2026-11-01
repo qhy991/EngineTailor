@@ -1,10 +1,12 @@
 """CPU checks for Jev input provenance and the offline numerical diagnostic."""
+import builtins
 from copy import deepcopy
 import contextlib
 import hashlib
 import io
 import json
 import math
+import os
 from pathlib import Path
 import struct
 import subprocess
@@ -304,6 +306,35 @@ class JevVerifierEnvironmentTests(unittest.TestCase):
                 gate_final.collect("model", "workload.json", out)
             argv = run.call_args.args[0]
             self.assertEqual(argv[1:6], ["-m", "orchestrate.lock_run", "--lock", "/a.lock", "--"])
+
+
+class JevAneWavefrontGateTests(unittest.TestCase):
+    def test_env_off_installs_nothing(self):
+        from enginetailor.models.jev import ane
+        with patch.dict(os.environ, {"JEV_ANE_WAVEFRONT": "0"}):
+            self.assertFalse(ane.enabled())
+            self.assertIsNone(ane.try_install("/nowhere", None))
+
+    def test_env_default_is_on(self):
+        from enginetailor.models.jev import ane
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertTrue(ane.enabled())
+
+    def test_import_guard_falls_back_without_coremltools(self):
+        from enginetailor.models.jev import ane
+        real_import = builtins.__import__
+
+        def no_coremltools(name, *args, **kwargs):
+            if name == "coremltools":
+                raise ImportError("No module named 'coremltools'")
+            return real_import(name, *args, **kwargs)
+
+        with patch.dict(os.environ, {"JEV_ANE_WAVEFRONT": "1"}), \
+                patch.object(builtins, "__import__", side_effect=no_coremltools):
+            ane._warned.clear()
+            self.assertIsNone(ane.try_install("/nowhere", None))
+        self.assertIn("coremltools", ane._warned)
+        ane._warned.clear()
 
 
 if __name__ == "__main__":
