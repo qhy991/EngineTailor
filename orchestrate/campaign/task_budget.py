@@ -2,7 +2,9 @@
 
 Absent an explicit worker_wall_minutes field, historical timeout behavior and
 serialized contracts are unchanged. An override never extends the active epoch
-or consumes a continuation's reserved source-qualification window.
+or consumes a continuation's reserved source-qualification window. A later owner
+wall extension does not invalidate a running clock; a shrink below its pinned
+ceiling does.
 """
 from __future__ import annotations
 
@@ -58,7 +60,11 @@ def verify(st, task: dict) -> tuple[dict | None, str]:
             raise ValueError("worker deadline differs from pinned duration")
         expected = plan(st, minutes, change_class=task.get("change_class", ""),
                         source_sha256=budget["task_sha256"], now=start)
-        if expected != budget:
+        # An owner wall extension raises the recomputed ceiling. The pinned one
+        # stays valid while it still lies inside the active window/cutoff.
+        pinned = dict(budget, ceiling_utc=expected["ceiling_utc"])
+        if (pinned != expected or end > parse_utc(budget["ceiling_utc"])
+                or parse_utc(budget["ceiling_utc"]) > parse_utc(expected["ceiling_utc"])):
             raise ValueError("worker budget differs from the active window/cutoff")
         if start > parse_utc(task["dispatched_utc"]):
             raise ValueError("worker clock starts after canonical dispatch")

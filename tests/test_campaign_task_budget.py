@@ -158,3 +158,14 @@ def test_expired_new_clock_never_releases_an_unconfirmed_worker(tmp_path, monkey
     monkeypatch.setattr(supervisor.notify, "notify_event", lambda *a: None)
     supervisor._tick_locked(st.name)
     assert st.status == "escalated" and task["gpus"] == [0]
+
+
+@pytest.mark.parametrize("hours,ok", [(12, True), (14, True), (11, False), (2, False)])
+def test_owner_wall_change_keeps_running_clock_only_if_its_ceiling_still_holds(tmp_path, hours, ok):
+    st = state.CampaignState("wall-change", created_utc="2030-01-01T00:00:00Z")
+    st.budget["max_wall_hours"] = 12
+    task = running_task(st, tmp_path)
+    st.budget["max_wall_hours"] = hours
+    budget, error = task_budget.verify(st, task)
+    assert (budget, error) == ((task["worker_budget"], "") if ok else (None, error))
+    assert ok or error
