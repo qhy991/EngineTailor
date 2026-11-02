@@ -35,9 +35,16 @@ the GPU, and writes one JSON receipt. `scripts/gpu_ane_overlap.py` measures GPU 
 5. **Speed:** report Core ML internal time (`last_predict_duration_in_nano_seconds`) and Python wall
    time separately; the gap is call overhead an integration must pay or remove.
 6. **Concurrency:** run `gpu_ane_overlap.py` on the GPU frontier's real kernel, not a toy. A split is
-   only worth building if combined throughput clearly beats the GPU alone.
+   only worth building if combined throughput clearly beats the GPU alone. Submit the GPU graph with
+   `mx.async_eval`, never `mx.eval`, before a blocking `predict`, and time the trailing `mx.eval` to
+   show the wait is near zero; an arm that synchronizes first measures a serial sum by construction
+   (lessons L49, L50). Price the schedule's own cost with a same-order host-only arm, or its overhead
+   is charged to the ANE.
 7. **Integration risks** before an engine change: per-layer synchronization, MLX <-> Core ML copies,
-   compile time and caching per shape, memory, and the model-level quality gate.
+   compile time and caching per shape, memory, and the model-level quality gate. A per-layer ANE
+   schedule needs one compiled program per layer: multiply the compiled size by the layer count and
+   check it against the host's process cap alongside the framework's measured peak before pricing the
+   schedule (lessons L50).
 8. **Record the lesson** (below). A negative or surprising result is a lesson too.
 
 ## Rules

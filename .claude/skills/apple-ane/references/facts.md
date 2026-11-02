@@ -30,6 +30,11 @@ Status as in the lessons ledger. External numbers are `unverified` here until re
   int8/uint8/int4/uint4, per_channel or per_block) and `palettize_weights` (`OpPalettizerConfig`:
   kmeans LUT, per_grouped_channel). Placement on the ANE depends on the format (lessons L5).
 - Each distinct input shape is a separate compiled program; compile once per shape and cache.
+- `MLModel.predict` blocks the calling thread until the ANE finishes; submit GPU work first with
+  `mx.async_eval`, never `mx.eval`, which waits for it (lessons L40, L43, L49).
+  It accepts a NumPy view of an evaluated MLX array without a copy (L41).
+- `ct.convert` and `MLModel(path)` leave `tmp*.mlpackage` / `*.mlmodelc` in `getconf DARWIN_USER_TEMP_DIR`;
+  killed processes never remove them (L48).
 
 ## Private API
 

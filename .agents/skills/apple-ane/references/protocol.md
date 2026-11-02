@@ -9,6 +9,8 @@
 - Hold the host's shared Metal lock(s) for every run (EngineTailor: `/tmp/enginetailor-metal.lock`
   then `~/.cache/enginetailor/metal-measure.lock`), including ANE-only runs: the ANE shares memory
   bandwidth and power with the GPU.
+- Warm the ANE right before each timed call: after ~60 ms idle a predict costs 4-10x (lessons L44).
+- Record swap-outs and swap growth per timed block; a resident ANE set can push a 16 GB host to page (L43).
 
 ## One probe (`scripts/ane_probe.py`)
 
