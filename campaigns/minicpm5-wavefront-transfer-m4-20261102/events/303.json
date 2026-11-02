@@ -1,0 +1,13 @@
+{
+  "id": 303,
+  "ts": "2026-11-02T10:44:09Z",
+  "type": "owner_reopen",
+  "slug": "minicpm5-wf-prefill-transfer",
+  "verdict": "UNKNOWN",
+  "gate": "n/a",
+  "summary": "Late canonical record of the owner reopen that took effect 2026-11-02T08:30Z (manifest revision 306). It was first written only into the events.jsonl projection, which close-frontier correctly rebuilt from the canonical event store. Reopen ground: graft lesson L49 root-caused both probe-1 closure mechanisms as probe artifacts - the overlap arm serialized GPU and ANE with mx.eval before the blocking predict, and the K=2 KV drift was MLX 0.32.3 split-K GEMM dispatch for k/v_proj rather than inherent chunking rounding. probe-2 then re-priced the schedule and the direction closed tested_stop at manifest revision 309 on the resident-footprint falsifier.",
+  "artifacts": [
+    "runs/minicpm5-wf-probe-2/RESULT.md",
+    "runs/minicpm5-wf-probe-2/evidence/wavefront.json"
+  ]
+}

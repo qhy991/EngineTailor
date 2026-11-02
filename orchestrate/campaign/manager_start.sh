@@ -366,6 +366,11 @@ else
   for _ in $(seq 1 60); do
     sleep 2
     pane="$(tmux capture-pane -t "$SESSION" -p)"
+    if printf '%s' "$pane" | grep -qF "No, exit" &&
+       printf '%s' "$pane" | grep -qF "Yes, I trust this folder"; then
+      # This Claude dialog defaults to the first option, No, exit.
+      tmux send-keys -t "$SESSION" Down Enter; continue
+    fi
     if printf '%s' "$pane" | grep -qi "trust this folder"; then
       tmux send-keys -t "$SESSION" Enter; continue
     fi

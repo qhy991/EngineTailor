@@ -1,0 +1,14 @@
+{
+  "id": 302,
+  "ts": "2026-11-02T10:41:35Z",
+  "type": "campaign_complete",
+  "slug": "-",
+  "verdict": "UNKNOWN",
+  "gate": "n/a",
+  "summary": "frontier closed at manifest f3a02863dede; status=complete_with_skips",
+  "artifacts": [
+    "runs/minicpm5-wf-probe-2/RESULT.md",
+    "runs/minicpm5-wf-probe-2/evidence/wavefront.json",
+    "runs/minicpm5-wf-probe-1/evidence/evidence/ane-fit-numerics.json"
+  ]
+}

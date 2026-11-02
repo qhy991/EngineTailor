@@ -232,7 +232,7 @@ if [ -f "$WT/TASK.md" ] && ! cmp -s "$TASK_SRC" "$WT/TASK.md"; then
 fi
 cp "$TASK_SRC" "$WT/TASK.md"
 cp "$TASK_CONTRACT_TMP" "$WT/.task-contract.json"
-printf '%s\n%s\n' "$TASK_BASE_COMMIT" "$TASK_BASE_REF" > "$WT/.task-base"
+printf '%s\n' "$TASK_BASE_COMMIT" > "$WT/.task-base"
 
 # arm-A ledger wipe — MUST run after EXPERIENCE.md rsync above. ablate.sh used
 # to blank first; spawn then restored the full ledger (false-negative arm A).
@@ -543,6 +543,11 @@ else
   for _ in $(seq 1 120); do
     sleep 2
     pane="$(tmux capture-pane -t "$SESSION" -p)"
+    if printf '%s' "$pane" | grep -qF "No, exit" &&
+       printf '%s' "$pane" | grep -qF "Yes, I trust this folder"; then
+      # This Claude dialog defaults to the first option, No, exit.
+      tmux send-keys -t "$SESSION" Down Enter; continue
+    fi
     if printf '%s' "$pane" | grep -qi "trust this folder"; then
       tmux send-keys -t "$SESSION" Enter; continue
     fi
