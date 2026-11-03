@@ -6,6 +6,7 @@ Optimization workers own the candidate selection; the original remains public.
 from __future__ import annotations
 
 import gc
+import os
 from pathlib import Path
 
 
@@ -55,6 +56,10 @@ class Session:
         self.offset = 0
         self.last_hidden_taps = None
         self.last_logits = None
+        # One queued row is outside every cache's public logical offset.
+        self._pending = None
+        self._pending_input = None
+        self._pending_capacity = None
 
     def prefill_top1(self, prompt_ids):
         if self.offset or not prompt_ids:
@@ -64,7 +69,57 @@ class Session:
     def decode_top1(self, token):
         if not self.offset:
             raise ValueError("decode requires prefill")
+        if self.engine.pipeline_decode:
+            return self._decode_pipelined(int(token))
         return self._step([int(token)])
+
+    def _decode_pipelined(self, token):
+        """VERDICT: overlap one device-feedback step with host retirement.
+
+        The registered six-cell TPOT bench and exact-source quality receipts
+        decide admission (RESULT.md). Public/tapped sessions and the env-OFF
+        candidate retain synchronous retirement as the required rollback.
+        """
+        mx = self.engine.mx
+        if self._pending is not None and token == self._pending_input:
+            top = self._pending
+            # The pending row has now been consumed by the caller.
+            for cache in self.cache:
+                cache.offset += 1
+        else:
+            # Teacher forcing or another continuation invalidates lookahead.
+            # It never consumed a row in the logical cache.
+            self._discard_pending()
+            logits = self.engine.model(mx.array([[token]], dtype=mx.int32), cache=self.cache)
+            top = mx.argmax(logits[:, -1, :], axis=-1)
+            mx.async_eval(top, [c.state for c in self.cache])
+        self._pending = None
+
+        # Only the next unused row changes. Do not retain old array handles:
+        # that would prevent MLX from donating the live KV buffers in place.
+        self._pending_capacity = [(c.keys.shape[2], c.values.shape[2]) for c in self.cache]
+        logits = self.engine.model(top.astype(mx.int32).reshape(1, 1), cache=self.cache)
+        next_top = mx.argmax(logits[:, -1, :], axis=-1)
+        # Reuse mlx_lm.generate_step's ordering: submit t+1 before reading t.
+        mx.async_eval(next_top, [c.state for c in self.cache])
+        value = int(top.item())
+        self.offset += 1
+        for cache in self.cache:
+            cache.offset = self.offset
+        self._pending = next_top
+        self._pending_input = value
+        return value
+
+    def _discard_pending(self):
+        if self._pending is not None:
+            # Undo speculative native growth too: capacity participates in
+            # the accepted compiled/eager selection at the 4096 boundary.
+            for cache, (keys, values) in zip(self.cache, self._pending_capacity):
+                cache.keys = cache.keys[..., :keys, :]
+                cache.values = cache.values[..., :values, :]
+        self._pending = None
+        self._pending_input = None
+        self._pending_capacity = None
 
     def _step(self, tokens):
         mx = self.engine.mx
@@ -112,6 +167,7 @@ class Session:
     def trim_to(self, offset):
         if not 0 <= offset <= self.offset:
             raise ValueError("invalid target rollback")
+        self._discard_pending()
         for cache in self.cache:
             cache.trim(self.offset - offset)
         self.offset = offset
@@ -138,6 +194,8 @@ class Engine:
         self.mx = mx
         self.variant = variant
         self.capture_hidden_taps = bool(capture_hidden_taps)
+        self.pipeline_decode = (variant == "candidate" and not self.capture_hidden_taps
+                                and os.environ.get("ENGINETAILOR_MINICPM_PIPELINE", "1") != "0")
         if self.capture_hidden_taps and variant != "candidate":
             raise ValueError("tapped verification requires the qualified candidate selection")
         self.model, config = load_model(Path(snapshot_path), lazy=False)

@@ -21,12 +21,95 @@ then supplies only the final hidden row to the unchanged untied output head.
 The native consumer filter preserved all84 cache arrays and first top1 across
 all16 real prompts (three comparisons each). Its timings are exploratory;
 exact-commit quality and complete paired admission are recorded in RESULT.md.
+
+VERDICT: M-scoped weight-only int8_g64 decode lane, de-scoped to 36 of 42
+gate projections (recipe weight-only-w8-scoped-by-m-metal). Only when a
+forward carries one row (decode) does the gate projection read an affine int8
+group-64 copy; the BF16 weights remain the prefill (M>1) path, so TTFT is not
+traded, and the BF16 originals stay resident because prefill consumes them.
+The frozen 1.05x anchor RMS budget, not the97% top-1 rule, set the width: the
+full MLP+head lane, the MLP alone and every single full role (up/down/head,
+and gate at40 or42 layers) each breach documents-1024; 36 ranked gate layers
+score0.021167 against the0.021558 budget with100% confident agreement, and
+38 layers pass at0.021409. VERDICT: admitted default-ON (r1, 2026-10-28).
+The r0 bench was killed before it wrote a verdict, so r1 redrew the registered
+six-cell bench at 987e76bf: 10/10 uncontaminated blocks, TPOT HL gain +2.63%,
+one-sided exact Wilcoxon p=0.00098, TTFT no-cell-regression, BENCH ADMIT; the
+same tip's gate_ane printed GATE PASS + CONTROL PASS, and the complete-answer
+reviews passed. The lane therefore becomes the default decode path, and
+ENGINETAILOR_MINICPM_INT8=0 (or off/false/no) restores the BF16 path bit-exactly
+as the explicit rollback.
+
+VERDICT: long-offset int8_g64 is a separately scoped decode selection.
+Full-prefix layer reversions on the two frozen agent trajectories nominate
+33 gate layers: layers0,1,11 stay BF16 at long offsets. The joint selection
+preserves both long document token streams and the4K agent token stream;
+the8K financial answer is unchanged, with one final post-EOS fragment change.
+Independently restorative single-layer effects did not add, and the earlier
+layer20 composition lost a document constraint despite repairing finances.
+Those are nomination results, not performance admission. The registered
+six-cell paired bench, unchanged gate/control and complete6+16 answer reviews
+on this exact source decide admission (RESULT.md). Multi-row prefill keeps
+the original4096 RoPE envelope; the short-offset gate36 set is unchanged.
+INT8=0 restores both the original BF16 selection and4096 execution envelope.
 """
 from __future__ import annotations
 
+import os
 import time
 
 from .engine import _reference_order_norm, _reference_order_rope
+
+INT8_FLAG = "ENGINETAILOR_MINICPM_INT8"
+GROUP_SIZE = 64
+BITS = 8
+_DISABLED = {"0", "false", "False", "off", "OFF", "no", "NO"}
+# Gate projections ordered by measured relative int8 group-64 reconstruction
+# error (safetensors, torch CPU; spread 0.00532-0.00563). The spread is nearly
+# uniform, so this is a deterministic tie-break; the width is the measured
+# admission frontier, not a weight-error optimum.
+GATE_BY_ERROR = (36, 34, 0, 3, 33, 35, 37, 1, 38, 4, 2, 32, 39, 7, 10, 31, 8,
+                 5, 9, 41, 6, 11, 40, 30, 18, 29, 19, 17, 12, 20, 21, 16, 15,
+                 14, 28, 27, 24, 22, 23, 25, 13, 26)
+INT8_GATE_LAYERS = frozenset(GATE_BY_ERROR[:36])
+# Conditional full-prefix attribution, not reconstruction-error rank: with
+# layers0/1 already BF16, reverting11 restores the4K decision with a positive
+# 8K margin. It also retains the long document answers that the higher-margin
+# layer20 composition lost. This set is fixed by layer
+# and position, never by input contents or by generated token values.
+INT8_LONG_GATE_LAYERS = INT8_GATE_LAYERS - {0, 1, 11}
+
+
+def int8_enabled(environ=None):
+    """VERDICT: default ON after the r1 admission bench; 0/off is the rollback.
+
+    The registered six-cell bench at 987e76bf returned BENCH ADMIT (TPOT HL
+    gain +2.63%, p=0.00098, TTFT no-cell-regression) with GATE PASS + CONTROL
+    PASS at the same tip, so the lane is the default decode path. Setting
+    ENGINETAILOR_MINICPM_INT8 to 0/false/off/no restores the BF16 path
+    bit-exactly. Read once per engine instance.
+    """
+    value = (os.environ if environ is None else environ).get(INT8_FLAG, "1")
+    return str(value).strip() not in _DISABLED
+
+
+def quantize_weight(mx, weight):
+    """One affine int8 group-64 copy of a BF16 projection weight."""
+    quantized = mx.quantize(weight, group_size=GROUP_SIZE, bits=BITS)
+    return tuple(quantized)
+
+
+def m_scoped_projection(mx, x, weight, quant, fallback, *, group_size=GROUP_SIZE, bits=BITS):
+    """VERDICT: quantized GEMV only at one row per forward; BF16 path otherwise.
+
+    `fallback(x, weight)` is the accepted BF16 projection for every other row
+    count, including the fresh-prefill and tapped multi-row paths. The dispatch
+    reads the concrete traced shape, never a token-dependent value.
+    """
+    if quant is not None and x.ndim >= 2 and x.shape[1] == 1:
+        return mx.quantized_matmul(x, quant[0], scales=quant[1], biases=quant[2],
+                                   transpose=True, group_size=group_size, bits=bits)
+    return fallback(x, weight)
 
 
 def _make_packed_residual_norm(mx, eps):
@@ -90,6 +173,8 @@ class LocalSeams:
     """
 
     capacity = 4096
+    short_capacity = 4096
+    long_capacity = 8448  # 8192 +128 output positions, rounded to native KV step256
     granularity = 1024
 
     def __init__(self, engine):
@@ -113,8 +198,16 @@ class LocalSeams:
         self.step_first_use_ms = None
         self.step = None
         self.residual_norm = None
+        self.int8 = int8_enabled()
+        # The OFF path retains the accepted BF16 compiler/table envelope too.
+        self.capacity = self.long_capacity if self.int8 else self.short_capacity
+        self.quantized = {}
+        self.qweights = None
+        self.int8_preparation_ms = 0.0
         start = time.perf_counter()
         model = engine.model
+        if self.int8:
+            self._build_int8(model)
         for layer in model.layers:
             rope = layer.self_attn.rope
             self.table(rope, self.mx.bfloat16, self.capacity)
@@ -131,6 +224,35 @@ class LocalSeams:
             raise
         self.mx.synchronize()
         self.preparation_ms = 1000 * (time.perf_counter() - start)
+
+    def _build_int8(self, model):
+        """Materialize the frozen int8 gate-projection copies once.
+
+        VERDICT: only the 36 ranked gate matrices admitted by the gate budget;
+        up/down and the LM head are measured rejects and stay BF16.
+        """
+        mx = self.mx
+        start = time.perf_counter()
+        for index, layer in enumerate(model.layers):
+            gate = (quantize_weight(mx, layer.mlp.gate_proj.weight)
+                    if index in INT8_GATE_LAYERS else None)
+            self.quantized[index] = (gate, None, None)
+        mx.eval(*[array for layer in self.quantized.values()
+                  for quant in layer if quant is not None for array in quant])
+        self.int8_preparation_ms = 1000 * (time.perf_counter() - start)
+
+    @property
+    def int8_resident_bytes(self):
+        """Int8 payload (weights + scales + biases) added on top of the BF16 weights."""
+        return sum(array.nbytes for layer in self.quantized.values()
+                   for quant in layer if quant is not None for array in quant)
+
+    @property
+    def int8_source_bytes(self):
+        """The BF16 bytes those copies shadow (the decode traffic they replace)."""
+        return sum(layer[0][0].nbytes * 2 for layer in self.quantized.values()
+                   if layer[0] is not None)
+
 
     def bind(self, instance, call):
         original = type(instance)
@@ -196,7 +318,10 @@ class LocalSeams:
 
         def call(instance, x, offset=0):
             end = offset + x.shape[-2]
-            if (type(offset) is not int or offset < 0 or end > self.capacity or
+            # Extend T1 decode only; long multi-row prefill retains its native
+            # reference-order fallback, including the8192-token frozen cells.
+            limit = self.capacity if x.shape[-2] == 1 else self.short_capacity
+            if (type(offset) is not int or offset < 0 or end > limit or
                     x.dtype != mx.bfloat16 or x.ndim != 4 or x.shape[-1] != dims):
                 return _reference_order_rope(instance, x, offset)
             _, cos, sin = self.table(instance, x.dtype, end)
@@ -325,6 +450,13 @@ class LocalSeams:
         embed = model.model.embed_tokens.weight
         final_weight, final_eps = model.model.norm.weight, float(model.model.norm.eps)
         head = model.lm_head.weight
+        # Constant int8 copies (None when the kill switch is off) travel as explicit
+        # inputs, one triple per layer; the BF16 weights remain the M>1 path.
+        qweights = tuple(self.quantized.get(index) for index in range(len(layers)))
+        self.qweights = qweights
+        long_qweights = tuple(qw if index in INT8_LONG_GATE_LAYERS else None
+                              for index, qw in enumerate(qweights))
+        bf16_qweights = (None,) * len(layers)
         rope = layers[0].self_attn.rope
         if any((float(layer.self_attn.rope.base), int(layer.self_attn.rope.dims))
                != (float(rope.base), int(rope.dims)) for layer in layers):
@@ -363,7 +495,11 @@ class LocalSeams:
                      for i in range(x.shape[1])]
             return tuple(mx.concatenate([p[j] for p in pairs], axis=1) for j in (0, 1))
 
-        def body(tokens, states, index, cos, sin):
+        def project(x, weight, quant):
+            """VERDICT: decode rows take the int8 GEMV; prefill rows keep BF16."""
+            return m_scoped_projection(mx, x, weight, quant, project_rows)
+
+        def body(tokens, states, index, cos, sin, qweights):
             self.step_traces += 1
             self.step_buckets.add(states[0][0].shape[2])
 
@@ -383,8 +519,10 @@ class LocalSeams:
             updated = []
             taps = []
             # This loop is traced once per native capacity, not called per token.
-            for layer_index, ((keys, values), w, config) in enumerate(zip(states, weights, configurations)):
+            for layer_index, ((keys, values), w, config, qw) in enumerate(
+                    zip(states, weights, configurations, qweights)):
                 ni, np, wq, wk, wv, wo, wg, wu, wd = w
+                qg, qu, qd = qw if qw is not None else (None, None, None)
                 heads, kv_heads, dims, input_eps, post_eps, scale = config
                 if delta is None:
                     n = norm(x, ni, input_eps)
@@ -407,7 +545,7 @@ class LocalSeams:
                 attention_delta = project_rows(y.transpose(0, 2, 1, 3).reshape(1, rows, heads * dims), wo)
                 h, n = packed_rows(x, attention_delta, np)
                 x = h
-                delta = project_rows(swiglu(project_rows(n, wg), project_rows(n, wu)), wd)
+                delta = project(swiglu(project(n, wg, qg), project(n, wu, qu)), wd, qd)
                 updated.append((keys, values))
                 if capture_taps and layer_index in (1, 10, 20, 30, 39):
                     # First output of the same packed kernel is the actual rounded residual.
@@ -462,11 +600,19 @@ class LocalSeams:
                 return fallback(instance, inputs, cache, input_embeddings)
             first = self.step_first_use_ms is None
             start = time.perf_counter() if first else None
+            # Preserve BOTH bounds of the admitted short precision policy.
+            # A larger allocated KV buffer below offset4096 used native BF16
+            # before this trial. Only offsets>=4096 select the new fixed set.
+            selected_qweights = qweights
+            if not (offset < self.short_capacity and capacity <= self.short_capacity):
+                selected_qweights = (long_qweights if offset >= self.short_capacity
+                                     else bf16_qweights)
             logits, states = self.step(
                 inputs, tuple((c.keys, c.values) for c in cache),
                 mx.array([offset], mx.int32),
                 cos_table[:, :, offset:offset + 1, :],
-                sin_table[:, :, offset:offset + 1, :])
+                sin_table[:, :, offset:offset + 1, :],
+                selected_qweights)
             # Successful pure construction precedes publication for ALL layers.
             for c, (keys, values) in zip(cache, states):
                 c.keys, c.values, c.offset = keys, values, offset + 1
@@ -502,7 +648,8 @@ class LocalSeams:
         _, cos, sin = next(iter(self.tables.values()))
         logits, states, taps = self.step(
             inputs, tuple((c.keys, c.values) for c in cache), mx.array([offset], mx.int32),
-            cos[:, :, offset:offset + rows, :], sin[:, :, offset:offset + rows, :])
+            cos[:, :, offset:offset + rows, :], sin[:, :, offset:offset + rows, :],
+            self.qweights)
         for c, (keys, values) in zip(cache, states):
             c.keys, c.values, c.offset = keys, values, offset + rows
         self.step_hits += 1
@@ -518,3 +665,5 @@ class LocalSeams:
         self.blocks.clear()
         self.step = None
         self.residual_norm = None
+        self.quantized.clear()
+        self.qweights = None
