@@ -7,8 +7,11 @@
 
 Arms. `baseline` is the `--baseline-ref` source (default: the checkout's `.task-base`, the dispatch base) exported
 with `git archive`; `candidate` is this checkout; `mlx` is stock `mlx_lm.load` + `mlx_lm.generate.generate_step`
-on the same weights; `--twin` adds a second visit label of the baseline process as an A/A control. Every arm is
-a resident subprocess that imports only its own source tree, so the two engine versions never share a module.
+on the same weights; `--twin` adds a second visit label of the baseline process as an A/A control. Each arm is a
+subprocess that imports only its own source tree, so the two engine versions never share a module. At most one arm
+is alive at a time: each loads the whole model, and holding all of them costs the sum of their peaks even though
+only one is ever timed. Reloading costs 1.5-3.0 s and happens before a visit's untimed request, never inside the
+timed region.
 
 Workload. `testdata/context-tiers.json` holds one real-text prompt per tier, token ids exactly 1024, 4096 and
 16384 long, cut from EngineTailor documents at a pinned commit (paths, blob ids and SHA-256 recorded). Every request
@@ -42,6 +45,10 @@ Otherwise it prints `BENCH REJECT` with the reasons. Correctness is the register
 Resources. Both Metal locks are held for the whole run (taken here unless an ancestor already holds them). An arm
 stops the run when its peak RSS or MLX active+cache memory exceeds 12 GiB; the run stops when swap grows by more than
 4 GiB or free disk falls under 8 GiB. Only `bench-context.json` is written; the exported baseline tree is deleted.
+One arm at a time bounds the host cost at the largest single arm rather than their sum. Measured on a 16 GiB M4 at
+the 16384 tier (task wavefront-lastrow-m4): baseline 7.84 + candidate 3.43 + mlx 3.27 = 14.5 GB co-resident against
+roughly 12 GB usable, which paged every block and voided it even though the candidate was the lightest arm. The
+per-arm footprint rule below cannot see that, because it compares arms rather than summing them.
 
 Footprint. Each arm's warmup request records its peak memory per tier, and the verdict charges the candidate for
 inflating it. This reason is judged outside the valid-block quorum because `rank_stats.contaminated` is arm-blind:
@@ -372,6 +379,43 @@ class Arm:
             self.proc.kill()
 
 
+class Residency:
+    """Holds at most one arm process alive at a time, reloading on demand.
+
+    Every arm loads the whole model, so holding all of them costs the sum of
+    their peaks even though only one is ever timed. Measured on a 16 GiB M4 at
+    the 16384 tier: baseline 7.84 + candidate 3.43 + mlx 3.27 = 14.5 GB against
+    roughly 12 GB usable, which pages every block and voids it as contaminated.
+    Timing one arm at a time bounds the cost at the largest single arm.
+
+    A reload costs 1.5-3.0 s, so `use` must be called before the timed region,
+    never inside it. `twin` is deliberately not a separate process: it reuses
+    baseline's, which is what makes it an A/A control over identical code.
+    """
+
+    def __init__(self, specs, *, factory):
+        self.specs, self.factory = specs, factory
+        self.name, self.arm = None, None
+
+    def use(self, name):
+        """The named arm, resident and ready, with every other arm released first."""
+        wanted = 'baseline' if name == 'twin' else name
+        if self.name != wanted:
+            self.close()
+            self.arm = self.factory(wanted, *self.specs[wanted])
+            self.name = wanted
+        return self.arm
+
+    def prime(self):
+        """Load each arm once, in turn, and return its ready reply. Never holds two."""
+        return {name: self.use(name).ready for name in self.specs}
+
+    def close(self):
+        if self.arm is not None:
+            self.arm.close()
+        self.name, self.arm = None, None
+
+
 def parse_reply(line):
     """An arm's JSON reply, or None for any other line the arm's libraries printed."""
     return json.loads(line[len(REPLY):]) if line.startswith(REPLY) else None
@@ -516,37 +560,40 @@ def run(args):
     locks = hold_locks()
     stats = rank_stats()
     scratch = Path(tempfile.mkdtemp(prefix='bench-context-'))
-    arms = {}
+    resident = Residency({'baseline': ('engine', scratch, args.baseline_variant),
+                          'candidate': ('engine', ROOT, args.candidate_variant),
+                          'mlx': ('mlx', ROOT, None)},
+                         factory=lambda name, kind, source, variant: Arm(
+                             name, kind, source, variant, sys.executable, model, SUITE_SHA256))
     start = host_snapshot()
     report = {'schema': 'enginetailor.mlx_bench_context.v2', 'visit_warmup': 'untimed smallest tier', 'suite_sha256': SUITE_SHA256, 'tiers': list(tiers),
               'output_tokens': OUTPUT_TOKENS, 'host_start': start, 'blocks': [], 'stopped': None,
               'footprint': None, 'footprint_limit': FOOTPRINT_LIMIT}
     try:
         base_sha = export_baseline(ref, scratch)
-        python = sys.executable
-        specs = [('baseline', 'engine', scratch, args.baseline_variant),
-                 ('candidate', 'engine', ROOT, args.candidate_variant), ('mlx', 'mlx', ROOT, None)]
-        for name, kind, source, variant in specs:
-            arms[name] = Arm(name, kind, source, variant, python, model, SUITE_SHA256)
-            print(json.dumps({'arm': name, 'ready': arms[name].ready}), flush=True)
+        ready = resident.prime()
+        for name, reply in ready.items():
+            print(json.dumps({'arm': name, 'ready': reply}), flush=True)
         report['arms'] = {
-            'baseline': {'source_commit': base_sha, 'variant': args.baseline_variant, **arms['baseline'].ready},
+            'baseline': {'source_commit': base_sha, 'variant': args.baseline_variant, **ready['baseline']},
             'candidate': {'source_commit': head, 'dirty': dirty, 'variant': args.candidate_variant,
-                          **arms['candidate'].ready},
-            'mlx': arms['mlx'].ready}
-        if args.twin:
-            arms['twin'] = arms['baseline']
+                          **ready['candidate']},
+            'mlx': ready['mlx']}
+        # The names a block visits, in a fixed order. The processes behind them are
+        # the Residency's business; only one is alive at a time.
+        names = list(resident.specs) + (['twin'] if args.twin else [])
         warm, tokens_ok = {}, True
         # The warmup already runs every arm at every tier; its per-request memory is the
         # cheapest honest measure of each arm's own footprint, taken before any timing.
         footprint = {name: {} for name in ('baseline', 'candidate', 'mlx')}
         for name in ('baseline', 'candidate', 'mlx'):
+            arm = resident.use(name)
             for tier in tiers:
-                visit = arms[name].request('run', tier)
+                visit = arm.request('run', tier)
                 warm[(name, tier)] = visit['tokens_sha256']
                 footprint[name][str(tier)] = visit['memory']
                 if name != 'mlx':
-                    trusted = arms[name].request('reference', tier)['tokens_sha256']
+                    trusted = arm.request('reference', tier)['tokens_sha256']
                     tokens_ok &= trusted == visit['tokens_sha256'] and visit['tokens'] == OUTPUT_TOKENS
                 print(json.dumps({'warmup': name, 'tier': tier, 'ttft_ms': round(visit['ttft_ms'], 2),
                                   'tpot_ms': round(visit['tpot_ms'], 3),
@@ -558,7 +605,7 @@ def run(args):
         rng = random.SystemRandom()
         while (sum(not b['contaminated'] for b in report['blocks']) < args.blocks
                and len(report['blocks']) < args.max_blocks):
-            first = list(arms)
+            first = list(names)
             rng.shuffle(first)
             order = first + first[::-1]
             before = host_snapshot()
@@ -569,7 +616,8 @@ def run(args):
             calls = []
             for name in order:
                 expected = {tier: warm[('baseline' if name == 'twin' else name, tier)] for tier in tiers}
-                visit, stable = timed_visit(arms[name], tiers, keys, expected)
+                # Outside the timed region: timed_visit opens with its own untimed request.
+                visit, stable = timed_visit(resident.use(name), tiers, keys, expected)
                 tokens_ok &= stable
                 calls.append(visit)
             after = host_snapshot()
@@ -580,9 +628,7 @@ def run(args):
                               'tpot_sum_ms': {n: round(sum(c['tpot'].values()), 3) for n, c in zip(order, calls)}}),
                   flush=True)
     finally:
-        for name, handle in arms.items():
-            if name != 'twin':
-                handle.close()
+        resident.close()
         shutil.rmtree(scratch, ignore_errors=True)
         for fd in locks:
             os.close(fd)
@@ -594,7 +640,7 @@ def run(args):
         verdict['admitted'] = False
     report['verdict'] = verdict
     report['tokens_ok'] = tokens_ok
-    report['medians'] = summary_rows(report['blocks'], list(arms), keys)
+    report['medians'] = summary_rows(report['blocks'], names, keys)
     loads = [s['load'][0] for b in report['blocks'] for s in (b['host_before'], b['host_after'])]
     report['contended'] = bool(loads) and max(loads) > 4.0
     (out / 'bench-context.json').write_text(json.dumps(report, indent=1, default=str) + '\n')

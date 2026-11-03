@@ -13,7 +13,7 @@ primary_metric: "valid blocks per run at the 16384 tier"
 metric_direction: "higher"
 benchmark_command: "/usr/bin/python3 -m pytest tests/test_mlx_bench_context.py -q"
 benchmark_repeats: 1
-guardrail_command: "/usr/bin/python3 -m pytest tests/test_mlx_bench_context.py tests/test_rank_stats.py -q"
+guardrail_command: "/usr/bin/python3 -m pytest tests/test_mlx_bench_context.py skills/enginetailor-measurement-design/scripts/test_rank_stats.py -q"
 noise_budget: "none — the benchmark is a deterministic test suite; the live check reports valid blocks out of attempted, an integer count"
 metric_level: L2
 win_bar: "A stable paired A/A anchor on the rerun: the twin verdict reports usable over >= 10 valid blocks within max_blocks=14, where the pre-change run gave 0 of 14. Plus peak resident arm total during a timed visit at or under 8.5 GB at the 16384 tier (14.54 GB today), and all 20 existing tests in tests/test_mlx_bench_context.py passing unchanged. Any one of the four failing is a STOP recorded in RESULT.md, never a relaxed threshold."
