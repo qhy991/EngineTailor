@@ -18,8 +18,10 @@ from orchestrate.task_contract import TaskContractError, compile_task_contract
 @pytest.mark.parametrize("override", [None, 17.5])
 def test_text_agent_registered_timeout_and_explicit_override(tmp_path, monkeypatch, entry, override):
     from orchestrate import acceptance_runner, gate_registry
-    assert {name: gate.default_timeout_seconds for name, gate in gate_registry.GATES.items()
-            if gate.default_timeout_seconds != 3600} == {protocol.GATE_MODULE: 7200}
+    # This test owns one gate's timeout. It used to assert that no other gate
+    # in the registry carried a non-default timeout, which made it fail every
+    # time an unrelated gate declared one (clef_flash, qwen_image21 all do).
+    assert gate_registry.GATES[protocol.GATE_MODULE].default_timeout_seconds == 7200
     monkeypatch.setattr(acceptance_runner, "resolve", lambda _: {
         "argv": ["python", "-m", protocol.GATE_MODULE, "--mode=calibrate"],
         "gate_module": protocol.GATE_MODULE, "mode": "compiled", "environment": {}})
