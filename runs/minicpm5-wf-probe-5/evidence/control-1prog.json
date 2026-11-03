@@ -1,0 +1,263 @@
+{
+ "utc": "2026-11-03T14:36:30.957960Z",
+ "split": 1024,
+ "floor": 1025,
+ "rounds": 6,
+ "pad": 1024,
+ "swapout_pages": 4096,
+ "swap_growth_gb": 1.0,
+ "wired_ceil_gib": 13.0,
+ "ane_program": "i8-L20-T1024 (ONE int8 program reused for all 42 layers)",
+ "control_for": "probe-2 methodology at int8; isolates precision from program rotation. NOT a runnable engine -- layer L runs layer 20's weights, so KV and logits differ by construction, exactly as probe-2's did.",
+ "host_before": {
+  "utc": "2026-11-03T14:36:30.964945Z",
+  "vm_stat": {
+   "free": 541673,
+   "active": 158410,
+   "inactive": 166891,
+   "speculative": 3407,
+   "wired_down": 116347,
+   "occupied_by_compressor": 28397,
+   "stored_in_compressor": 85279,
+   "swapouts": 1824848,
+   "swapins": 1522143,
+   "pageouts": 7985,
+   "page_size": 16384
+  },
+  "swap_used_mb": 791.0,
+  "free_disk_gb": 30.53,
+  "load1": 2.0068359375,
+  "thermal": null,
+  "process": {
+   "phys_footprint_bytes": 123224856,
+   "resident_bytes": 149995520,
+   "resident_peak_bytes": 149995520,
+   "compressed_bytes": 0
+  }
+ },
+ "pages_boot": {
+  "free_gib": 8.265396118164062,
+  "inactive_gib": 2.5465545654296875,
+  "speculative_gib": 0.0519866943359375,
+  "wired_gib": 1.7753753662109375,
+  "active_gib": 2.416961669921875,
+  "compressor_gib": 0.4333038330078125,
+  "stored_compressed_gib": 1.3012542724609375,
+  "swapouts": 1824848,
+  "reclaimable_gib": 8.3173828125
+ },
+ "pages_after_engine": {
+  "free_gib": 0.47344970703125,
+  "inactive_gib": 5.26153564453125,
+  "speculative_gib": 0.0005950927734375,
+  "wired_gib": 3.7831573486328125,
+  "active_gib": 5.4364776611328125,
+  "compressor_gib": 0.53436279296875,
+  "stored_compressed_gib": 1.584747314453125,
+  "swapouts": 1824848,
+  "reclaimable_gib": 0.4740447998046875
+ },
+ "residency": {
+  "programs_loaded": 1,
+  "aborted": null,
+  "pages_after_programs": {
+   "free_gib": 0.475982666015625,
+   "inactive_gib": 5.33935546875,
+   "speculative_gib": 0.0009002685546875,
+   "wired_gib": 3.7890625,
+   "active_gib": 5.349945068359375,
+   "compressor_gib": 0.534332275390625,
+   "stored_compressed_gib": 1.58453369140625,
+   "swapouts": 1824848,
+   "reclaimable_gib": 0.4768829345703125
+  },
+  "wired_delta_total_mb": 6.0,
+  "rows": [
+   {
+    "layer": 20,
+    "load_s": 0.041,
+    "predict_ms": 30.98,
+    "wired_delta_mb": 101.2,
+    "reclaimable_gib": 0.477,
+    "wired_gib": 3.789,
+    "swapouts": 1824848
+   }
+  ],
+  "wired_mb_per_program_median_increment": 101.2,
+  "wired_mb_increment_iqr": [
+   101.2,
+   101.2
+  ]
+ },
+ "results": {
+  "retrieve-en-exception": {
+   "full": {
+    "median_ms": 2628.7405000002764,
+    "min_ms": 2603.8221669996346,
+    "max_ms": 2654.4144580002467,
+    "all_ms": [
+     2622.688333000042,
+     2616.908582999713,
+     2654.4144580002467,
+     2603.8221669996346,
+     2645.2134999999544,
+     2634.792667000511
+    ]
+   },
+   "gpu_k2": {
+    "median_ms": 2681.6786459999093,
+    "min_ms": 2671.735584000089,
+    "max_ms": 2724.9296249992767,
+    "all_ms": [
+     2675.324749999163,
+     2724.9296249992767,
+     2671.735584000089,
+     2676.666999999725,
+     2691.9491250000647,
+     2686.690292000094
+    ]
+   },
+   "wavefront": {
+    "median_ms": 1681.4522295003371,
+    "min_ms": 1623.3959580004012,
+    "max_ms": 1855.2027499999895,
+    "all_ms": [
+     1651.9013340002857,
+     1855.2027499999895,
+     1643.775459000608,
+     1711.0031250003885,
+     1837.388082999496,
+     1623.3959580004012
+    ]
+   },
+   "T": 2029,
+   "wavefront_vs_full_pct": 36.03582287790825,
+   "wavefront_vs_gpu_k2_pct": 37.29851889567555,
+   "gpu_k2_vs_full_pct": 2.01382167618398,
+   "wavefront_predict_ms_median": 923.014124999554,
+   "wavefront_attn_wait_after_predict_ms_median": 5.470292994687043,
+   "checks": {
+    "gpu_k2": {
+     "kv_layers_differing": 0,
+     "first_kv_layer_differing": null,
+     "logits_bitexact": true,
+     "logits_max_abs": 0.0,
+     "logits_finite": true,
+     "top1_match": true
+    },
+    "wavefront": {
+     "kv_layers_differing": 41,
+     "first_kv_layer_differing": 1,
+     "logits_bitexact": false,
+     "logits_max_abs": 27.375,
+     "logits_finite": true,
+     "top1_match": false
+    }
+   }
+  },
+  "retrieve-zh-exception": {
+   "full": {
+    "median_ms": 2738.525666499754,
+    "min_ms": 2665.5959169993366,
+    "max_ms": 2777.742708000005,
+    "all_ms": [
+     2665.5959169993366,
+     2705.311707999499,
+     2701.112791000014,
+     2777.742708000005,
+     2773.0870409995987,
+     2771.7396250000093
+    ]
+   },
+   "gpu_k2": {
+    "median_ms": 2848.5169374998804,
+    "min_ms": 2758.593416999247,
+    "max_ms": 2869.7855829996115,
+    "all_ms": [
+     2785.5513749991587,
+     2758.593416999247,
+     2848.704082999575,
+     2869.7855829996115,
+     2848.329792000186,
+     2859.5487089996823
+    ]
+   },
+   "wavefront": {
+    "median_ms": 1639.5074795000255,
+    "min_ms": 1542.746666000312,
+    "max_ms": 1796.0946250004781,
+    "all_ms": [
+     1796.0946250004781,
+     1671.4611669995065,
+     1767.9094590002933,
+     1607.5537920005445,
+     1542.746666000312,
+     1560.5655830004252
+    ]
+   },
+   "T": 2032,
+   "wavefront_vs_full_pct": 40.13174681705425,
+   "wavefront_vs_gpu_k2_pct": 42.44347091932662,
+   "gpu_k2_vs_full_pct": 4.016441121792069,
+   "wavefront_predict_ms_median": 873.9785395059698,
+   "wavefront_attn_wait_after_predict_ms_median": 7.222499496037926,
+   "checks": {
+    "gpu_k2": {
+     "kv_layers_differing": 0,
+     "first_kv_layer_differing": null,
+     "logits_bitexact": true,
+     "logits_max_abs": 0.0,
+     "logits_finite": true,
+     "top1_match": true
+    },
+    "wavefront": {
+     "kv_layers_differing": 41,
+     "first_kv_layer_differing": 1,
+     "logits_bitexact": false,
+     "logits_max_abs": 25.5,
+     "logits_finite": true,
+     "top1_match": false
+    }
+   }
+  }
+ },
+ "pages_after_wavefront": {
+  "free_gib": 1.24774169921875,
+  "inactive_gib": 5.2779541015625,
+  "speculative_gib": 0.0432891845703125,
+  "wired_gib": 4.1046142578125,
+  "active_gib": 4.3041839599609375,
+  "compressor_gib": 0.5117950439453125,
+  "stored_compressed_gib": 1.53436279296875,
+  "swapouts": 1824848,
+  "reclaimable_gib": 1.2910308837890625
+ },
+ "host_after": {
+  "utc": "2026-11-03T14:38:17.496641Z",
+  "vm_stat": {
+   "free": 81766,
+   "active": 282084,
+   "inactive": 345894,
+   "speculative": 2840,
+   "wired_down": 269000,
+   "occupied_by_compressor": 33541,
+   "stored_in_compressor": 100556,
+   "swapouts": 1824848,
+   "swapins": 1522407,
+   "pageouts": 8269,
+   "page_size": 16384
+  },
+  "swap_used_mb": 783.0,
+  "free_disk_gb": 30.52,
+  "load1": 2.63037109375,
+  "thermal": null,
+  "process": {
+   "phys_footprint_bytes": 5764486448,
+   "resident_bytes": 4736090112,
+   "resident_peak_bytes": 5110792192,
+   "compressed_bytes": 866861056
+  }
+ },
+ "device_stop_reason": null,
+ "verdict": "MEASURED_CONTROL_SINGLE_PROGRAM"
+}

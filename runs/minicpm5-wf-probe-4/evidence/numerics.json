@@ -1,0 +1,59 @@
+{
+ "layer": 20,
+ "rows": 2029,
+ "oracle_s": 0.4,
+ "gpu_bf16_rel_rmse": 0.004274343966023166,
+ "arms": {
+  "fp16": {
+   "rel_rmse_vs_fp64": 0.0007223249315415332,
+   "worst_row_rel": 0.001149,
+   "compiled_bytes": 75517159,
+   "ratio_to_gpu_bf16": 0.169
+  },
+  "int8_per_channel": {
+   "rel_rmse_vs_fp64": 0.01733516555075079,
+   "worst_row_rel": 0.025173,
+   "compiled_bytes": 37802092,
+   "ratio_to_gpu_bf16": 4.0556
+  },
+  "int8_per_tensor": {
+   "rel_rmse_vs_fp64": 0.1549527553045282,
+   "worst_row_rel": 0.187099,
+   "compiled_bytes": 37768790,
+   "ratio_to_gpu_bf16": 36.2518
+  }
+ },
+ "budget_rel_rmse": 0.004488061164324325,
+ "verdict": {
+  "int8_per_channel": "FAIL",
+  "control_fp16_must_pass": "PASS",
+  "control_per_tensor_must_be_worse": "OK",
+  "per_tensor_also_passes": false
+ },
+ "host_end": {
+  "utc": "2026-11-03T13:46:28.568756Z",
+  "vm_stat": {
+   "free": 391033,
+   "active": 242541,
+   "inactive": 210264,
+   "speculative": 32383,
+   "wired_down": 119227,
+   "occupied_by_compressor": 19677,
+   "stored_in_compressor": 57501,
+   "swapouts": 1821360,
+   "swapins": 1512419,
+   "pageouts": 6340,
+   "page_size": 16384
+  },
+  "swap_used_mb": 880.56,
+  "free_disk_gb": 33.12,
+  "load1": 2.9462890625,
+  "thermal": null,
+  "process": {
+   "phys_footprint_bytes": 1803143352,
+   "resident_bytes": 1793507328,
+   "resident_peak_bytes": 1850015744,
+   "compressed_bytes": 0
+  }
+ }
+}

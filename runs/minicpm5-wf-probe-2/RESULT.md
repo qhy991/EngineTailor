@@ -131,7 +131,20 @@ layers. That is sound for timing: every layer's MLP has the identical
 2048-6144-2048 shape at tile 1024, so the per-predict cost transfers. It is not a
 runnable engine, and the wavefront arm's KV and logits differ from `full`
 accordingly (41 of 42 KV layers, logits max abs 29.3 / 28.2, top-1 changed) --
-expected and not a defect of the schedule.
+~~expected and not a defect of the schedule.~~
+
+**That attribution is wrong; see probe-5 §4.** probe-5 ran the same schedule with
+**42 distinct per-layer programs**, each layer on its own weights, and measured
+the same divergence magnitude: 41 of 42 KV layers differing, first at layer 1,
+logits max abs 24.10 / 56.03. The stand-in weights were not the cause. The
+divergence belongs to the ANE MLP path itself, consistent with probe-4 §2
+measuring ANE MLP rel-RMSE over the oracle budget. The `gpu_k2` arm's
+bit-exactness is unaffected and reproduced exactly in probe-5.
+
+Also superseded for timing: probe-5 measured that reusing one program
+understates the ANE lane by **6.82%** against rotating 42 distinct programs at
+the same precision. The 12.45 / 12.75 ms per predict below is a
+single-hot-program figure, and a real engine pays more.
 
 A real wavefront needs 42 programs. From probe-1's fit receipt one program is
 **75,517,159 bytes compiled** (75.5 MB), so:
@@ -148,7 +161,19 @@ program size as a proxy for resident cost, which is a bound rather than a
 measurement -- what a real 42-program engine actually holds resident has not been
 measured, and that measurement is the first step of any reopen.
 
-**Superseded by probe-3** (`runs/minicpm5-wf-probe-3/RESULT.md`), which built
+**Superseded by probe-3 and then probe-5.** probe-5
+(`runs/minicpm5-wf-probe-5/RESULT.md`) is the one that settles it: 42 per-layer
+int8 programs and the MLX engine hold in **one process with zero swapouts** on
+the 16 GiB M4, and the wavefront runs end to end at 1767.9 ms against 2620.2 ms
+production prefill (-32.53%). The residency falsifier this section rests on is
+cleared. It holds by compressing 2.130 GiB, which is not free: the same probe
+measured the rotation cost at +6.82% on the ANE lane and found that only the
+42-program configuration drives the compressor, where a one-program control
+moves it by zero. The STOP now rests solely on the registered gate, which
+`int8_all` fails 427/433, an owner decision documented in
+`runs/minicpm5-wf-probe-4/INT8-DECISION.md`.
+
+probe-3 (`runs/minicpm5-wf-probe-3/RESULT.md`) built
 all 42 real-weight programs and measured them. Both terms of the arithmetic
 above are wrong. The task footprint is 373 MB, not 2.95 GiB, so the 12 GiB
 process cap is not what binds. The weights become system **wired** memory --

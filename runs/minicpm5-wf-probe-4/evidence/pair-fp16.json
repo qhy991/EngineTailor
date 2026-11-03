@@ -1,0 +1,94 @@
+{
+ "mode": "fp16",
+ "programs": 6,
+ "compiled_bytes_each": 75517159,
+ "weight_mb_logical": 72.0,
+ "wired_total_mb": 688.7,
+ "wired_mb_per_program_slope": 110.3,
+ "overhead_vs_weights": 1.532,
+ "projected_42_gib": 4.524,
+ "predict_ms": [
+  62.42,
+  56.85,
+  63.27,
+  55.01,
+  59.22,
+  60.57
+ ],
+ "rows": [
+  {
+   "layer": 0,
+   "wired_mb": 1975.6,
+   "free_mb": 1295.3,
+   "cum_wired_mb": 137.2,
+   "predict_ms": 62.42,
+   "task_mb": 266.2
+  },
+  {
+   "layer": 1,
+   "wired_mb": 2095.7,
+   "free_mb": 1103.6,
+   "cum_wired_mb": 257.3,
+   "predict_ms": 56.85,
+   "task_mb": 274.3
+  },
+  {
+   "layer": 2,
+   "wired_mb": 2196.6,
+   "free_mb": 912.2,
+   "cum_wired_mb": 358.1,
+   "predict_ms": 63.27,
+   "task_mb": 282.5
+  },
+  {
+   "layer": 3,
+   "wired_mb": 2312.9,
+   "free_mb": 721.1,
+   "cum_wired_mb": 474.4,
+   "predict_ms": 55.01,
+   "task_mb": 290.6
+  },
+  {
+   "layer": 4,
+   "wired_mb": 2431.2,
+   "free_mb": 529.6,
+   "cum_wired_mb": 592.7,
+   "predict_ms": 59.22,
+   "task_mb": 298.8
+  },
+  {
+   "layer": 5,
+   "wired_mb": 2527.2,
+   "free_mb": 338.6,
+   "cum_wired_mb": 688.7,
+   "predict_ms": 60.57,
+   "task_mb": 306.9
+  }
+ ],
+ "host_end": {
+  "utc": "2026-11-03T13:41:46.856952Z",
+  "vm_stat": {
+   "free": 21669,
+   "active": 314547,
+   "inactive": 432135,
+   "speculative": 66234,
+   "wired_down": 161736,
+   "occupied_by_compressor": 18804,
+   "stored_in_compressor": 54942,
+   "swapouts": 1821360,
+   "swapins": 1510556,
+   "pageouts": 6340,
+   "page_size": 16384
+  },
+  "swap_used_mb": 920.56,
+  "free_disk_gb": 33.9,
+  "load1": 2.20263671875,
+  "thermal": null,
+  "process": {
+   "phys_footprint_bytes": 321799272,
+   "resident_bytes": 379699200,
+   "resident_peak_bytes": 446775296,
+   "compressed_bytes": 0
+  }
+ }
+}

@@ -1,0 +1,77 @@
+{
+ "layer": 20,
+ "rows": 2029,
+ "gpu_bf16_rel_rmse": 0.004274343966023166,
+ "arms": {
+  "none": {
+   "rel_rmse_vs_fp64": 0.0007223249315415332,
+   "worst_row_rel": 0.001149,
+   "compiled_bytes": 75517393,
+   "weight_mb_logical": 72.0,
+   "projected_wired_mb_per_program": 116.3,
+   "projected_42_gib": 4.769,
+   "projected_fits_headroom": false
+  },
+  "down_only": {
+   "rel_rmse_vs_fp64": 0.0091092914376118,
+   "worst_row_rel": 0.01182,
+   "compiled_bytes": 62943086,
+   "weight_mb_logical": 60.0,
+   "projected_wired_mb_per_program": 104.3,
+   "projected_42_gib": 4.28,
+   "projected_fits_headroom": false
+  },
+  "gateup_only": {
+   "rel_rmse_vs_fp64": 0.014759871517740431,
+   "worst_row_rel": 0.023533,
+   "compiled_bytes": 50376558,
+   "weight_mb_logical": 48.0,
+   "projected_wired_mb_per_program": 92.4,
+   "projected_42_gib": 3.79,
+   "projected_fits_headroom": true
+  },
+  "all": {
+   "rel_rmse_vs_fp64": 0.01733516555075079,
+   "worst_row_rel": 0.025173,
+   "compiled_bytes": 37802326,
+   "weight_mb_logical": 36.0,
+   "projected_wired_mb_per_program": 80.5,
+   "projected_42_gib": 3.301,
+   "projected_fits_headroom": true
+  }
+ },
+ "budget_rel_rmse": 0.004488061164324325,
+ "verdict": {
+  "none": "PASS",
+  "down_only": "FAIL",
+  "gateup_only": "FAIL",
+  "all": "FAIL"
+ },
+ "admissible": [],
+ "host_end": {
+  "utc": "2026-11-03T13:50:52.535415Z",
+  "vm_stat": {
+   "free": 354886,
+   "active": 261652,
+   "inactive": 225760,
+   "speculative": 33142,
+   "wired_down": 119950,
+   "occupied_by_compressor": 19735,
+   "stored_in_compressor": 57649,
+   "swapouts": 1821360,
+   "swapins": 1512690,
+   "pageouts": 6340,
+   "page_size": 16384
+  },
+  "swap_used_mb": 880.56,
+  "free_disk_gb": 32.82,
+  "load1": 1.779296875,
+  "thermal": null,
+  "process": {
+   "phys_footprint_bytes": 1696761920,
+   "resident_bytes": 1678802944,
+   "resident_peak_bytes": 1729118208,
+   "compressed_bytes": 0
+  }
+ }
+}

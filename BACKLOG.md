@@ -736,13 +736,119 @@ programs themselves, and the per-layer target is **117 MB wired per program**,
 not 75.5 MB compiled. Four candidate levers, none measured: int8 or palettized
 MLP weights (needs its own numerics pass — the FP16 program is rel-RMSE 7.3e-4
 vs the FP64 oracle against the GPU BF16 path's 4.3e-3, so there is headroom to
-spend), k-resident swap-in schedule (load cost is now known to be cheap: 42
-loads totalled 7.1 MB of footprint and 18.0 s, so a schedule paying load per
-wavefront step is arithmetically possible), one dynamic-weight program, or fewer
-wavefront layers chosen by measured per-layer benefit. The per-layer predict
+spend), **k-resident swap-in schedule — EXCLUDED by probe-3's own load timing**
+(the footprint of a load is cheap, 7.1 MB across 42, but the *wall time* is not:
+`load_s` totals 18.0 s, which is 10.3x the entire 1749.7 ms wavefront prefill.
+A k=21 schedule pays 21 loads = 9.0 s per prefill to save 0.9 s, so prefill goes
+to +303.9% against production instead of -34.3%. Every smaller k is worse. An
+earlier revision of this entry called the schedule "arithmetically possible" by
+reading the footprint delta and not the clock; that was wrong and probe-3's own
+rows refute it), one dynamic-weight program, or fewer wavefront layers chosen by
+measured per-layer benefit. The per-layer predict
 cost is now known to be uniform (median 10.65 ms, no layer-index trend), so the
 last lever cannot pick layers by cost and must pick them by dependency position.
 Evidence runs/minicpm5-wf-probe-3/.
+
+2026-11-03T23:10Z — **minicpm5-wf-int8-mlp-residency — MEASURED END TO END,
+BLOCKED ON AN OWNER GATE DECISION** (probe-5; supersedes the 22:40Z entry
+below, whose projected gain was wrong). The residency falsifier that closed
+probe-2 and probe-3 is **cleared**: 42 per-layer int8 programs and the MLX
+engine hold in one process on the 16 GiB M4 with **zero swapouts**, and the
+wavefront runs.
+
+| requirement | status | evidence |
+|---|---|---|
+| ANE/GPU overlap on M4 | YES | probe-2, reconfirmed in probe-5 (5.47 ms residual attention wait over 83 predicts) |
+| 42 int8 programs hold resident | **YES, zero swapouts**, by compressing 2.130 GiB | probe-5 §1 |
+| end-to-end prefill gain | **1767.9 vs 2620.2 ms, −32.53%** | probe-5 §3, `retrieve-en-exception` |
+| registered gate | **FAIL 427/433**, two Chinese tokens | probe-4 §4 |
+
+**The −40.15% projection in the entry below is retracted.** A one-program int8
+control decomposes the 175 ms miss, both terms measured:
+
+```
+precision, int8 vs fp16 at one program   -10.67%   (probe-2's 1033.3 -> 923.0 ms)
+rotation, 42 programs vs one at int8     + 6.82%   (923.0 -> 986.0 ms)
+net vs probe-2's fp16 single-program lane + 1.04%
+```
+
+Two independent errors in the projection. The single-layer A/B advantage
+(15.2%, disjoint distributions) shrinks to 10.67% in context, and **rotation
+was never priced at all** — probe-4 carried a single-layer predict into a
+schedule that had itself been measured with a single hot program, so 42
+distinct programs appear in neither term. Rotation costs more than precision
+buys, so a real int8 engine's ANE lane is marginally *slower* than probe-2's
+fp16 stand-in.
+
+Next engineering question, if the gate opens: the +6.82%. Only the 42-program
+run drives `stored_in_compressor` (+2.130 GiB where a one-program control moves
+it by zero), so decompression inside the predict is the mechanism candidate.
+Correlation plus a plausible mechanism, not causation. The direct test is to
+lower the MLX cache limit so 42 programs have uncompressed room and re-run; if
+the mechanism holds, −32.53% moves toward the control's −36.04%.
+
+Two things probe-5 retracted, both mine. The **free-page abort floor** in its
+own first attempt, breached by the engine alone before any program loaded —
+free pages are not headroom on macOS, the same two-ledger error as the 4.12 GiB
+criterion below. And **probe-2's attribution** of the wavefront KV divergence
+to stand-in weights: with each layer on its own weights the divergence is the
+same magnitude (logits max abs 24.10 vs 29.3), so it belongs to the ANE MLP
+path, which is exactly the transfer risk probe-4's "Not claimed" flagged.
+
+Decision material unchanged: `runs/minicpm5-wf-probe-4/INT8-DECISION.md`. Not
+my call, no recommendation attached. `int8_down` passes the gate and does not
+fit; `int8_all` fits and fails the gate. Nothing merges until that is decided.
+
+2026-11-03T22:40Z — **minicpm5-wf-int8-mlp-residency — OPEN, BLOCKED ON AN
+OWNER GATE DECISION** (probe-4 measured it; supersedes the ELIGIBLE entry below,
+whose fit arithmetic was wrong and is retracted). Four requirements, three
+measured favourable and one standing:
+
+| requirement | status | evidence |
+|---|---|---|
+| ANE/GPU overlap exists on M4 | YES | probe-2: 83 ANE predicts per cell, 2.85 / 1.96 ms total residual attention wait |
+| 42 int8 programs fit | 80.5 MB wired per program, **3.301 GiB** for 42 | probe-4 §1, median of increments, cross-checks probe-3 within 0.7% |
+| int8 predict not slower than fp16 | **15% FASTER**, 8.174 vs 9.637 ms median, n=60 each, distributions disjoint (fp16 min 9.24 > int8 max 8.65) | probe-4 §5 |
+| registered gate | **FAIL 427/433**, two Chinese tokens | probe-4 §4 |
+
+Carrying the measured int8 predict into probe-2's measured schedule:
+en 1749.7 -> **1592.8 ms** (-40.15% vs 2661.2 production), zh 1811.0 ->
+**1650.4 ms** (-37.78% vs 2652.5). Arithmetic on two measured quantities, not an
+end-to-end run; the end-to-end run is the open task.
+
+The blocker is not precision in the op-level sense. Free-running greedy
+generation read against each case's rubric finds **zero factual errors** in
+`int8_all`'s 16 cases and **two cases where int8 is more correct than the frozen
+oracle** (`code-zh-review` produces the counterexample the rubric asks for and
+the oracle does not; `retrieve-zh-table` preserves owners the oracle drops).
+Meanwhile the arm that *passes* the gate (`int8_down`, 431/433) carries the only
+real rubric violation, a dropped follow-up, which teacher-forced top-1 cannot
+see because every step is fed the frozen correct token. On this corpus the two
+judgements are inverted. `int8_down` is also the arm that does **not** fit
+(4.280 GiB), so the fitting arm and the gate-passing arm are different arms.
+
+Decision material: `runs/minicpm5-wf-probe-4/INT8-DECISION.md`. Not my call, and
+no recommendation is attached. Until it is made, int8 produces residency and
+timing evidence only; nothing merges.
+
+Also retracted here: the **4.12 GiB headroom** figure below. It subtracted a
+1.75 GiB system page count from a 10.13 GiB MLX allocator peak, two different
+ledgers never measured together, which is the exact error probe-3's receipt
+refuses to commit. Same-ledger observation that does exist: probe-2 saw wired go
+2.15 -> 4.55 GiB with **one** program resident and free fall to 1.09 GiB. The
+retraction does not change the `down_only` exclusion, which fails the op-level
+filter independently.
+
+2026-11-03T14:05Z — ~~**minicpm5-wf-int8-mlp-residency — ELIGIBLE**~~
+**RETRACTED, see the entry above.** The projection was 58.5 MB wired per program
+and 2.40 GiB for 42, against a 4.12 GiB headroom. Measured: 80.5 MB and
+3.301 GiB, and the headroom figure mixed ledgers. The open question it named —
+whether the 1.626x wired overhead scales with weight size or is a fixed
+per-program cost — **is answered and it is mostly fixed**:
+`wired_per_program ~= 0.994 x weight_MB + 44.7 MB` fitted across both precisions,
+so 42 programs wire 1.83 GiB even at zero weight bytes. That bounds every
+weight-compression lever on this direction, int8 included. Evidence
+runs/minicpm5-wf-probe-4/RESULT.md §1.
 
 2026-11-03T13:30Z — **bench-context-baseline-is-dispatch-base-not-rollback —
 BACKLOG** (owner downgrade of task #112's second half; the first half, candidate

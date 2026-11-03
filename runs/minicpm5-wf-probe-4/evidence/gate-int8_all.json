@@ -1,0 +1,103 @@
+{
+ "arm": "int8_all",
+ "projections": [
+  "gate_proj",
+  "up_proj",
+  "down_proj"
+ ],
+ "quantize_s": 2.15,
+ "projections_rewritten": 126,
+ "weight_rel_rmse_min": 0.008729918841795423,
+ "weight_rel_rmse_max": 0.01518135304691974,
+ "passed": false,
+ "agreement": 0.9861431870669746,
+ "matched": 427,
+ "total": 433,
+ "languages": {
+  "zh": 0.9707602339181286,
+  "en": 0.9961832061068703
+ },
+ "negative_control_rejected": true,
+ "per_case": [
+  {
+   "id": "tool-zh-search",
+   "agreement": 1.0,
+   "mismatches": 0
+  },
+  {
+   "id": "tool-en-read",
+   "agreement": 1.0,
+   "mismatches": 0
+  },
+  {
+   "id": "tool-zh-json",
+   "agreement": 1.0,
+   "mismatches": 0
+  },
+  {
+   "id": "tool-en-route",
+   "agreement": 1.0,
+   "mismatches": 0
+  },
+  {
+   "id": "code-zh-fix",
+   "agreement": 1.0,
+   "mismatches": 0
+  },
+  {
+   "id": "code-en-fix",
+   "agreement": 1.0,
+   "mismatches": 0
+  },
+  {
+   "id": "code-zh-review",
+   "agreement": 0.95,
+   "mismatches": 1
+  },
+  {
+   "id": "code-en-test",
+   "agreement": 1.0,
+   "mismatches": 0
+  },
+  {
+   "id": "retrieve-en-exception",
+   "agreement": 1.0,
+   "mismatches": 0
+  },
+  {
+   "id": "retrieve-zh-exception",
+   "agreement": 0.9696969696969697,
+   "mismatches": 1
+  },
+  {
+   "id": "retrieve-en-summary",
+   "agreement": 1.0,
+   "mismatches": 0
+  },
+  {
+   "id": "retrieve-zh-table",
+   "agreement": 0.8571428571428571,
+   "mismatches": 1
+  },
+  {
+   "id": "history-zh-plan",
+   "agreement": 0.9444444444444444,
+   "mismatches": 2
+  },
+  {
+   "id": "history-zh-correction",
+   "agreement": 1.0,
+   "mismatches": 0
+  },
+  {
+   "id": "history-en-plan",
+   "agreement": 0.9736842105263158,
+   "mismatches": 1
+  },
+  {
+   "id": "history-en-correction",
+   "agreement": 1.0,
+   "mismatches": 0
+  }
+ ]
+}
