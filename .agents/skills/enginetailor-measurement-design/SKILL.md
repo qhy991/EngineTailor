@@ -32,6 +32,8 @@ nominates candidates.
 | Medians favour the candidate but "not stable" | Minimum-type rule (every pair/cell/run must win) without power | 3 |
 | One shape always fails while others pass | Cell the workload never runs, or a noisy cell with equal weight and a veto | 1, 3 |
 | Local win vanishes end to end | Timed unit or execution mode differs from production (eager vs compiled, per-op sync) | 1 |
+| Probe says the lever wins, the installed lever loses | Probe baseline is not the rollback path, so the arms differ in more than the lever | 1 |
+| Every block voided, verdict reads `environment_unusable` | The candidate's own peak memory pages the host; an arm-blind invalidation rule cannot attribute it | 1, 3 |
 
 ## 1. Derive cells and the timed unit from production
 
@@ -62,6 +64,15 @@ nominates candidates.
   (if production compiles the whole step, wrap both arms in an equivalent compile).
 - Inputs: real activations captured at the production call site for every cell.
   Synthetic inputs are for robustness checks only.
+- A screening probe's baseline arm must be the rollback path itself, and the two
+  arms must differ only in the lever. Name in the receipt which function each arm
+  calls and how the installed rollback reaches it. A baseline that is merely
+  *similar* hides whatever else the installed lever changes, and that difference
+  surfaces as a regression only after integration.
+- Measure peak device memory per case in the same probe as latency, both arms.
+  Report it beside the time. A candidate that inflates peak memory pages the host,
+  and an arm-blind block-invalidation rule reads its paging as `environment_unusable`
+  rather than as the candidate's own regression — so the defect never reaches a verdict.
 
 ## 2. Judge correctness with a higher-precision oracle
 
@@ -135,6 +146,8 @@ nominates candidates.
 - [ ] Oracle frozen; baseline error vs oracle measured; budget anchored to incumbent
       and stock; known-answer and realistic negative controls behave as expected.
 - [ ] Admission probability at the target effect and A/A false-admission rate recorded.
+- [ ] Each screening probe names the function its baseline arm calls, and that
+      function is the installed rollback path. Both arms report peak device memory.
 - [ ] One owner, bounded lock wait, pinned harness, reboot recalibration, host
       facts from `scripts/host_check.py` saved with the task.
 - [ ] Every worker workspace pins this skill (and the backend reference) in its skill set.

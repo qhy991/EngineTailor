@@ -120,6 +120,16 @@ target delta is promoted to `main`.
   removed work and added resource/synchronization costs. Kernel count or larger
   compilation scope is not proof of gain; retain only independently verified
   beneficial selections.
+- **A screening probe's baseline is the rollback path, not a convenient
+  stand-in.** The two arms must differ only in the lever under test. Where the
+  probe's baseline and the installed rollback path are not the same code, the
+  probe's number does not price the candidate, and the difference is a cost the
+  candidate pays only after integration. State in the probe's receipt which
+  function each arm calls and how the installed rollback reaches it.
+- **Peak memory is a reported per-case result, not only a stop threshold.** A
+  candidate that inflates it pays in paging, and a swap-based block invalidation
+  rule cannot tell that apart from external pressure. Report the candidate's and
+  baseline's peak device memory beside latency for every case.
 
 Apply [engine design](skills/enginetailor-engine-design/SKILL.md) and record the
 decision through [experiment planning](docs/AGENT-OPTIMIZATION.md).

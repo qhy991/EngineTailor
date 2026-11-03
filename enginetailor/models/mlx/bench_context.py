@@ -35,12 +35,20 @@ candidate/MLX TPOT ratio, per tier. The run prints `BENCH ADMIT` only when all o
   - TTFT verdict has no tier regression;
   - every tier's candidate/MLX TPOT median ratio <= 1.00;
   - the A/A twin is usable when `--twin` is given;
-  - every engine arm's tokens matched its trusted session loop and stayed identical across visits.
+  - every engine arm's tokens matched its trusted session loop and stayed identical across visits;
+  - no tier's candidate peak device memory exceeds the baseline's by more than `FOOTPRINT_LIMIT` (and 256 MiB).
 Otherwise it prints `BENCH REJECT` with the reasons. Correctness is the registered gate, not this tool.
 
 Resources. Both Metal locks are held for the whole run (taken here unless an ancestor already holds them). An arm
 stops the run when its peak RSS or MLX active+cache memory exceeds 12 GiB; the run stops when swap grows by more than
 4 GiB or free disk falls under 8 GiB. Only `bench-context.json` is written; the exported baseline tree is deleted.
+
+Footprint. Each arm's warmup request records its peak memory per tier, and the verdict charges the candidate for
+inflating it. This reason is judged outside the valid-block quorum because `rank_stats.contaminated` is arm-blind:
+a candidate whose own peak memory pages the host voids every block it runs in, so without this rule the run reports
+`environment_unusable` and the resource regression never reaches the verdict. Measured on the M4 Qwen3-0.6B
+wavefront (task wavefront-ship-gate-m4): 3.59 GiB baseline against 7.84 GiB candidate at the 16384 tier, 1.3-2.6 GB
+of swap-out per request, all 14 blocks voided, zero reasons naming the candidate.
 """
 from __future__ import annotations
 
@@ -70,6 +78,10 @@ TIERS = (1024, 4096, 16384)
 OUTPUT_TOKENS = 128
 VARIANTS = ('public', 'fusion')
 MEMORY_LIMIT = 12 << 30
+# A candidate may exceed the baseline's peak device memory by this factor before the run rejects it.
+# Below the factor, a per-tier 256 MiB floor keeps small absolute differences from tripping the rule.
+FOOTPRINT_LIMIT = 1.25
+FOOTPRINT_FLOOR_BYTES = 256 << 20
 SWAP_GROWTH_LIMIT_MB = 4096
 DISK_FLOOR = 8 << 30
 OP_TIMEOUT_S = 1800
@@ -387,7 +399,30 @@ def mlx_ratios(blocks, arm, metric, tiers):
     return out
 
 
-def judge(blocks, tiers, *, required_blocks, twin, stats, tokens_ok):
+def footprint_verdict(footprint, tiers):
+    """Per-tier candidate/baseline peak device memory, and the tiers that exceed the limit.
+
+    `contaminated` is arm-blind on purpose: it cannot tell a host under external
+    pressure from a candidate whose own peak memory forces the host to page. Left
+    to that rule alone a candidate that inflates peak memory voids every block and
+    the run reports `environment_unusable`, so the resource regression never
+    reaches the verdict. This measures it per arm instead.
+    """
+    rows = {}
+    for tier in tiers:
+        base = footprint.get('baseline', {}).get(tier)
+        cand = footprint.get('candidate', {}).get(tier)
+        if not base or not cand:
+            continue
+        base_peak, cand_peak = int(base['peak_mlx_bytes']), int(cand['peak_mlx_bytes'])
+        allowed = max(base_peak * FOOTPRINT_LIMIT, base_peak + FOOTPRINT_FLOOR_BYTES)
+        rows[tier] = {'baseline_peak_bytes': base_peak, 'candidate_peak_bytes': cand_peak,
+                      'ratio': cand_peak / base_peak if base_peak else None,
+                      'allowed_bytes': int(allowed), 'over': cand_peak > allowed}
+    return rows
+
+
+def judge(blocks, tiers, *, required_blocks, twin, stats, tokens_ok, footprint=None):
     """Verdicts and the admission decision over the valid blocks (see the module docstring)."""
     valid = [b for b in blocks if not b['contaminated']]
     weights = {tier: 1 for tier in tiers}
@@ -415,6 +450,16 @@ def judge(blocks, tiers, *, required_blocks, twin, stats, tokens_ok):
             reasons.append('A/A twin unusable')
     if not tokens_ok:
         reasons.append('engine tokens unstable or differ from the trusted session loop')
+    if footprint:
+        # Judged outside the valid-block quorum: a candidate whose peak memory pages the
+        # host voids its own blocks, so this reason must survive having none of them.
+        result['footprint'] = footprint_verdict(footprint, tiers)
+        over = [t for t, row in result['footprint'].items() if row['over']]
+        for tier in over:
+            row = result['footprint'][tier]
+            reasons.append(f"candidate peak memory {row['candidate_peak_bytes'] / (1 << 30):.2f} GiB at "
+                           f"{tier} is {row['ratio']:.2f}x the baseline's "
+                           f"{row['baseline_peak_bytes'] / (1 << 30):.2f} GiB")
     result['admitted'] = not reasons
     return result
 
@@ -474,7 +519,8 @@ def run(args):
     arms = {}
     start = host_snapshot()
     report = {'schema': 'enginetailor.mlx_bench_context.v2', 'visit_warmup': 'untimed smallest tier', 'suite_sha256': SUITE_SHA256, 'tiers': list(tiers),
-              'output_tokens': OUTPUT_TOKENS, 'host_start': start, 'blocks': [], 'stopped': None}
+              'output_tokens': OUTPUT_TOKENS, 'host_start': start, 'blocks': [], 'stopped': None,
+              'footprint': None, 'footprint_limit': FOOTPRINT_LIMIT}
     try:
         base_sha = export_baseline(ref, scratch)
         python = sys.executable
@@ -491,15 +537,22 @@ def run(args):
         if args.twin:
             arms['twin'] = arms['baseline']
         warm, tokens_ok = {}, True
+        # The warmup already runs every arm at every tier; its per-request memory is the
+        # cheapest honest measure of each arm's own footprint, taken before any timing.
+        footprint = {name: {} for name in ('baseline', 'candidate', 'mlx')}
         for name in ('baseline', 'candidate', 'mlx'):
             for tier in tiers:
                 visit = arms[name].request('run', tier)
                 warm[(name, tier)] = visit['tokens_sha256']
+                footprint[name][str(tier)] = visit['memory']
                 if name != 'mlx':
                     trusted = arms[name].request('reference', tier)['tokens_sha256']
                     tokens_ok &= trusted == visit['tokens_sha256'] and visit['tokens'] == OUTPUT_TOKENS
                 print(json.dumps({'warmup': name, 'tier': tier, 'ttft_ms': round(visit['ttft_ms'], 2),
-                                  'tpot_ms': round(visit['tpot_ms'], 3)}), flush=True)
+                                  'tpot_ms': round(visit['tpot_ms'], 3),
+                                  'peak_mlx_gb': round(visit['memory']['peak_mlx_bytes'] / (1 << 30), 3)}),
+                      flush=True)
+        report['footprint'] = footprint
         report['warmup_tokens'] = {f'{n}/{t}': s for (n, t), s in warm.items()}
         report['tokens_agree_baseline_mlx'] = {t: warm[('baseline', t)] == warm[('mlx', t)] for t in tiers}
         rng = random.SystemRandom()
@@ -535,7 +588,7 @@ def run(args):
             os.close(fd)
     report['host_end'] = host_snapshot()
     verdict = judge(report['blocks'], keys, required_blocks=args.blocks, twin=args.twin, stats=stats,
-                    tokens_ok=tokens_ok)
+                    tokens_ok=tokens_ok, footprint=report.get('footprint'))
     if report['stopped']:
         verdict['reasons'].append('resource stop: ' + report['stopped'])
         verdict['admitted'] = False
@@ -549,6 +602,8 @@ def run(args):
                       'ttft_mlx_ratio': verdict.get('ttft_mlx_ratio'),
                       'tpot_gain': verdict.get('tpot', {}).get('workload_gain'),
                       'tpot_p': verdict.get('tpot', {}).get('p_faster'), 'valid_blocks': verdict['valid_blocks'],
+                      'peak_mlx_ratio': {t: round(r['ratio'], 3) for t, r in verdict.get('footprint', {}).items()
+                                         if r['ratio'] is not None},
                       'contended': report['contended']}), flush=True)
     print('BENCH ADMIT' if verdict['admitted'] else 'BENCH REJECT reasons=' + '; '.join(verdict['reasons']),
           flush=True)

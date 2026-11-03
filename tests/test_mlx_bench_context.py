@@ -85,8 +85,9 @@ def noisy_blocks(n, base, cand, mlx, seed=1):
     return out
 
 
-def run_judge(bs, *, tokens_ok=True, required=10):
-    return bc.judge(bs, TIERS, required_blocks=required, twin=True, stats=bc.rank_stats(), tokens_ok=tokens_ok)
+def run_judge(bs, *, tokens_ok=True, required=10, footprint=None):
+    return bc.judge(bs, TIERS, required_blocks=required, twin=True, stats=bc.rank_stats(),
+                    tokens_ok=tokens_ok, footprint=footprint)
 
 
 def test_admits_a_clear_tpot_gain_that_beats_mlx():
@@ -129,6 +130,46 @@ def test_contaminated_blocks_do_not_count():
 def test_unstable_tokens_reject():
     verdict = run_judge(noisy_blocks(10, base=12.0, cand=9.5, mlx=10.0), tokens_ok=False)
     assert not verdict['admitted']
+
+
+def footprint(baseline_gb, candidate_gb, tier='16384'):
+    gb = 1 << 30
+    return {'baseline': {tier: {'peak_mlx_bytes': int(baseline_gb * gb), 'peak_rss_bytes': 1 << 30}},
+            'candidate': {tier: {'peak_mlx_bytes': int(candidate_gb * gb), 'peak_rss_bytes': 1 << 30}}}
+
+
+def test_a_candidate_within_the_footprint_margin_is_not_charged():
+    verdict = run_judge(noisy_blocks(10, base=12.0, cand=9.5, mlx=10.0),
+                        footprint=footprint(3.6, 3.9))
+    assert verdict['admitted'], verdict['reasons']
+
+
+def test_a_candidate_that_inflates_peak_memory_is_rejected_not_voided():
+    """The wavefront's defect: 3.59 GB -> 7.84 GB at 16384 paged every block.
+
+    contaminated() is arm-blind, so the paging voided all 14 blocks and the run
+    reported environment_unusable. A resource regression the candidate causes
+    must be its own rejection reason, visible without a valid-block quorum.
+    """
+    verdict = run_judge(noisy_blocks(10, base=12.0, cand=9.5, mlx=10.0),
+                        footprint=footprint(3.594, 7.840))
+    assert not verdict['admitted']
+    assert any('peak memory' in r for r in verdict['reasons']), verdict['reasons']
+    assert verdict['footprint']['16384']['ratio'] > 2.0
+
+
+def test_footprint_rejection_survives_having_no_valid_blocks():
+    bs = noisy_blocks(10, base=12.0, cand=9.5, mlx=10.0)
+    for b in bs:
+        b['contaminated'] = True
+    verdict = run_judge(bs, footprint=footprint(3.594, 7.840))
+    assert verdict['valid_blocks'] == 0
+    assert any('peak memory' in r for r in verdict['reasons']), verdict['reasons']
+
+
+def test_footprint_is_optional_so_historical_receipts_still_judge():
+    verdict = run_judge(noisy_blocks(10, base=12.0, cand=9.5, mlx=10.0), footprint=None)
+    assert verdict['admitted'] and 'footprint' not in verdict
 
 
 def test_resource_stop_on_swap_growth_and_disk():
