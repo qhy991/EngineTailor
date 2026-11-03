@@ -1,5 +1,74 @@
 # EngineTailor measured backlog
 
+## 2026-11-03 — GPU/ANE wavefront: which models this strategy can reach
+
+Written after seven probes on two models, so the next candidate is screened
+arithmetically instead of by another seven-probe campaign. Both anchors are
+measurements, not estimates.
+
+| anchor | layers | hidden/inter | precision | wired, measured | outcome |
+|---|---|---|---|---|---|
+| **Jev text, M1 Pro** | 24 | 2048/6144 | fp16 | pages ~1 GB/block on 16 GB | **MERGED, +12.43%** |
+| **MiniCPM5-2B, M4** | 42 | 2048/6144 | fp16 | **4.9 GB wired** (probe-3) | blocked → int8 → int8 program broken (probe-7) |
+
+The two have **identical MLP shape**. The only structural difference is how
+many programs must stay resident, which is why layer count — not model size,
+not parameter count — is the screen. probe-3/probe-4 fitted
+
+```
+wired_per_program ≈ 0.994 × weight_MB + 44.7 MB
+```
+
+across both precisions, and it reproduces probe-3's independently measured
+4.9 GB for MiniCPM5 at 4.91 GiB. The +44.7 MB floor is the load-bearing term:
+**42 programs wire 1.83 GiB even at zero weight bytes**, so compression has a
+hard floor and "just quantize it" is not a general escape.
+
+Four gates a candidate must pass, in this order, each one a thing that actually
+killed or nearly killed one of the two anchors:
+
+1. **Residency.** fp16 wired must leave the engine's own peak room on the host.
+   Jev's 24 programs were already marginal at ~1 GB of paging per block on 16 GB.
+2. **Overlap.** The ANE lane only pays if GPU attention runs concurrently —
+   needs `mx.async_eval`, never a blocking `predict` (probe-1's false NO-GO).
+   probe-6 then measured the ceiling: once overlapped, ANE-side savings land in
+   a lane that was already idle, so the whole program-rotation cost is worth
+   **~1.2 points end to end**, not the 6.8% it looks like in isolation.
+3. **Bit-exactness of the split.** K-chunked prefill is exact only with k/v
+   inputs padded past MLX's split-K GEMM dispatch threshold (probe-2). Without
+   the pin, layer-0 KV drifts one BF16 ULP and amplifies monotonically.
+4. **Semantics of the real ANE program, free-running to text.** The gate that
+   cannot be skipped. probe-7: an MLX quantize-dequantize simulation said zero
+   factual errors; the real int8 ANE program returned non-language on both long
+   cells. **A simulated numerics result is not evidence about an ANE program.**
+
+Screened with the fitted formula (fp16 / int8 wired for all layers):
+
+| model | L | hid/inter | fp16 | int8 | verdict |
+|---|---|---|---|---|---|
+| Qwen3-0.6B | 28 | 1024/3072 | **1.74 GiB** | 1.48 | **best fp16 candidate** — fits without quantizing, so gate 4 never arises |
+| Qwen3.5-0.8B (d3-lite) | 28 | 1024/3072 | **1.74 GiB** | 1.48 | same, but its workload is 255-code FP32 readout, not long prefill |
+| Qwen3-ASR-1.7B | 28 | 2048/6144 | 3.27 GiB | 2.25 | marginal fp16 on 16 GB; needs gate 1 measured first |
+| Clef-Flash9B | 48 | 4096/12288 | 16.17 GiB | 9.13 | **out** — exceeds physical RAM at both precisions |
+
+**The recommendation is Qwen3-0.6B, and the reason is structural rather than
+hopeful: at 1.74 GiB fp16 it never needs quantization, so the failure that
+killed MiniCPM5 cannot occur.** Both Qwen3 ctx cells are already OPEN
+(`qwen3-06b-m4-bf16-realqa-v1`, `m4-bf16-p512-o128`) with registered targets,
+gates and benches, so gates 1-3 are measurable without new apparatus.
+
+Two conditions on that recommendation, both unmeasured and stated as such.
+Qwen3-0.6B's MLP is 1/4 the FLOPs of the two anchors, so the ANE lane may not
+be long enough to hide GPU attention behind — gate 2 could fail for the
+opposite reason to probe-1. And its registered workloads are p512/ctx2048,
+below the T>1024 band where a length-gated lever engages at all; the ctx cells
+reach 32768 and that is where to look. Neither is a reason not to probe; both
+are reasons to measure the overlap window before building 28 programs.
+
+**Not claimed:** that the formula extrapolates past 2048/6144, the widest shape
+measured. Clef-Flash9B's 16.17 GiB is far enough past the host to decide
+without that precision, but a borderline candidate needs its own measurement.
+
 ## 2026-10-09 local Metal restart — current campaign
 
 2026-10-09T08:12Z — **qwen-extreme-final-source-qualification — ELIGIBLE**.
