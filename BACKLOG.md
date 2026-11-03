@@ -749,11 +749,56 @@ cost is now known to be uniform (median 10.65 ms, no layer-index trend), so the
 last lever cannot pick layers by cost and must pick them by dependency position.
 Evidence runs/minicpm5-wf-probe-3/.
 
+2026-11-03T15:30Z — **minicpm5-wf-int8-mlp — CLOSED ON THE CANDIDATE, NOT THE
+GATE** (probe-7; supersedes both entries below on the question of what blocks
+this direction). Every entry below says the direction is blocked on an owner
+gate decision. That is **retracted**. The owner made the decision — amend per
+option D — and chose to measure the real path's semantics first. The real
+42-program int8 ANE wavefront, free-running to text, produces **non-language
+output on both long cells**:
+
+```
+retrieve-en-exception (T=2029)
+  baseline   {"exception_id": "R19A", "owner": "Mira",
+              "retention": "30 days",
+              "unblock_condition": "checksum validation passes"}
+  wavefront  30)040p"asspress(vP"", ( only          (14 tokens)
+
+retrieve-zh-exception (T=2032)
+  baseline   唯一的阻塞项由 owner Mira 负责,在恢复快照并通过校验和验证后可继续。
+  wavefront  ractable minimum.find玺否<FFFD> Heller unlруг-EC...  (88 tokens)
+```
+
+Required facts preserved: **0 of 2**, against a grading rule fixed before the
+numbers. `gpu_k2` — the same K=2 split with the MLP on the GPU — is
+**token-identical to baseline on all 16 cases**, so the fault is the int8 ANE
+MLP program and nothing else. Reproduced token-identically; greedy decode.
+
+**The optimism in the entries below is withdrawn.** probe-4 §4's "zero factual
+errors in 16 cases, two answers more correct than the frozen oracle" was MLX
+quantize-dequantize with the forward path on the **GPU**. It does not describe
+what the ANE computes, and it was the basis for calling this direction merely
+gate-blocked. The −32.53% prefill gain prices a configuration whose output is
+unusable; it was not mismeasured, it is unshippable.
+
+The gate amendment landed anyway, on probe-4's evidence, and would reject this
+candidate on its first case — the layer working correctly. Also measured: the
+lever is length-gated as claimed, verified per token (only 2 of 16 cases exceed
+T=1024; all 14 short cases bit-identical across all three arms), so the real
+int8 path can only ever change two of the 16 answers.
+
+**Reopen requires a program whose free-running output is readable.** Diagnose
+whether the 2^8 input scale plus int8 per-channel weights overflow or underflow
+the ANE accumulation on this 2048-6144-2048 shape, or whether the `conv_gate`
+fusion path misbehaves under quantization. Neither is diagnosed. Semantics get
+re-measured before any timing. Evidence runs/minicpm5-wf-probe-7/.
+
 2026-11-03T23:10Z — **minicpm5-wf-int8-mlp-residency — MEASURED END TO END,
 BLOCKED ON AN OWNER GATE DECISION** (probe-5; supersedes the 22:40Z entry
-below, whose projected gain was wrong). The residency falsifier that closed
-probe-2 and probe-3 is **cleared**: 42 per-layer int8 programs and the MLX
-engine hold in one process on the 16 GiB M4 with **zero swapouts**, and the
+below, whose projected gain was wrong; **its "blocked on the gate" framing is
+in turn superseded by the 15:30Z entry above**). The residency falsifier that
+closed probe-2 and probe-3 is **cleared**: 42 per-layer int8 programs and the
+MLX engine hold in one process on the 16 GiB M4 with **zero swapouts**, and the
 wavefront runs.
 
 | requirement | status | evidence |
