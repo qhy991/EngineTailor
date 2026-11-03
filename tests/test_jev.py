@@ -320,6 +320,31 @@ class JevAneWavefrontGateTests(unittest.TestCase):
         with patch.dict(os.environ, {}, clear=True):
             self.assertTrue(ane.enabled())
 
+    def test_k_override_selects_proven_pad_and_eligibility_is_k2_keyed(self):
+        from enginetailor.models.jev import ane
+        ane._warned.clear()
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(ane._k_and_pad(), (2, 1408))
+        with patch.dict(os.environ, {"JEV_ANE_WAVEFRONT_K": "3"}, clear=True):
+            self.assertEqual(ane._k_and_pad(), (3, 936))
+        with patch.dict(os.environ, {"JEV_ANE_WAVEFRONT_K": "4"}, clear=True):
+            self.assertEqual(ane._k_and_pad(), (4, 704))
+        # an unknown or malformed override falls back to the admitted pair,
+        # warns once, and never changes eligibility
+        for bad in ("5", "1", "two", ""):
+            with patch.dict(os.environ, {"JEV_ANE_WAVEFRONT_K": bad}, clear=True):
+                self.assertEqual(ane._k_and_pad(), (2, 1408))
+        self.assertEqual(ane.WAVEFRONT_T_MAX, 2816)
+
+    def test_k_override_bad_value_warns_once(self):
+        from enginetailor.models.jev import ane
+        ane._warned.clear()
+        with patch.dict(os.environ, {"JEV_ANE_WAVEFRONT_K": "7"}, clear=True):
+            ane._k_and_pad()
+            ane._k_and_pad()
+        self.assertIn(("JEV_ANE_WAVEFRONT_K", "7"), ane._warned)
+        ane._warned.clear()
+
     def test_import_guard_falls_back_without_coremltools(self):
         from enginetailor.models.jev import ane
         real_import = builtins.__import__

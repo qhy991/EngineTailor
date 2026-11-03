@@ -42,15 +42,50 @@ FORMAT = "jev-ane-mlp-v2"
 LAYERS = 24
 HIDDEN = 2048
 PAD = 1408            # the fixed program shape: covers every K=2 chunk
-K = 2                 # chunk count
+K = 2                 # chunk count (measured-optimal over {3, 4} on this host;
+                      # task jev-k-sweep: larger K buys no sum-predict reduction
+                      # — the ANE lane's cost is padded-column-count-invariant —
+                      # while join waits and per-unit host chain scale with K)
 STOCK_T_MAX = 1600    # rows with T at or below this stay on the stock path
 WAVEFRONT_T_MAX = 2 * PAD  # 2816: the largest T whose K=2 chunks fit PAD
+# The eligibility rule stays keyed to the admitted K=2 shape (2*PAD) even when
+# K is overridden, so the served row set never changes with the chunk count.
+K_OVERRIDE_ENV = "JEV_ANE_WAVEFRONT_K"
+
+# (K, PAD) pairs proven on this host: PAD is the smallest multiple-of-16
+# program shape covering the longest chunk of the longest eligible row
+# (T=2786). Program size is PAD-invariant (fp16 weights dominate; 73733 KB
+# measured at 1408/936/704), so each family holds the same 1.69 GiB.
+_K_PAD = {2: 1408, 3: 936, 4: 704}
 
 _warned = set()
 
 
 def enabled():
     return os.environ.get(ENV_VAR, "1") != "0"
+
+
+def _k_and_pad():
+    """The runtime (K, PAD): the default admitted pair, or the override.
+
+    An override K must have a proven PAD family; anything else is ignored with
+    a one-time warning (falling back to the admitted K=2), never an error — a
+    bad env var must not silently change which rows are eligible.
+    """
+    raw = os.environ.get(K_OVERRIDE_ENV)
+    if raw is None or raw == "":
+        return K, PAD
+    try:
+        k = int(raw)
+    except ValueError:
+        k = 0
+    if k not in _K_PAD:
+        if (K_OVERRIDE_ENV, raw) not in _warned:
+            _warned.add((K_OVERRIDE_ENV, raw))
+            print(f"JEV_ANE_WAVEFRONT: ignoring invalid {K_OVERRIDE_ENV}={raw!r} "
+                  f"(not one of {sorted(_K_PAD)}); using K={K}", flush=True)
+        return K, PAD
+    return k, _K_PAD[k]
 
 
 def _cache_dir():
@@ -90,12 +125,12 @@ class Wavefront:
             h.update(np.ascontiguousarray(a).tobytes())
         return h.hexdigest()[:24]
 
-    def _package_path(self, ct, w, layer):
+    def _package_path(self, ct, w, layer, pad):
         d = hashlib.sha256(("%s|%s|%d|%d|%s" % (
-            FORMAT, ct.__version__, layer, PAD, self._weight_digest(w, layer))).encode()).hexdigest()[:32]
-        return _cache_dir() / ("%d.mlpackage" % PAD) / ("%s.mlpackage" % d)
+            FORMAT, ct.__version__, layer, pad, self._weight_digest(w, layer))).encode()).hexdigest()[:32]
+        return _cache_dir() / ("%d.mlpackage" % pad) / ("%s.mlpackage" % d)
 
-    def _compile_program(self, ct, w, layer, path):
+    def _compile_program(self, ct, w, layer, path, pad):
         from coremltools.converters.mil import Builder as mb
         from coremltools.converters.mil.mil import types
         np = self.np
@@ -106,7 +141,7 @@ class Wavefront:
                 w["model.language_model.layers.%d.mlp.%s_proj.weight" % (layer, name)]
                 .astype(mx.float32)).astype(np.float16)
         shapes = {n: pack[n].shape for n in ("gate", "up", "down")}
-        xspec = mb.TensorSpec(shape=(1, HIDDEN, 1, PAD), dtype=types.fp16)
+        xspec = mb.TensorSpec(shape=(1, HIDDEN, 1, pad), dtype=types.fp16)
 
         @mb.program(input_specs=[xspec], opset_version=ct.target.iOS18)
         def prog(x):
@@ -136,7 +171,7 @@ class Wavefront:
         return model
 
     def _ensure_programs(self):
-        """Load the 24 per-layer PAD-shape programs (lazy, one-time ~22 s)."""
+        """Load the 24 per-layer programs for the runtime (K, PAD) family."""
         if self.progs is not None:
             return
         import time
@@ -144,6 +179,8 @@ class Wavefront:
         from coremltools.models import MLModel
         import mlx.core as mx
         self.mx = mx
+        k, pad = _k_and_pad()
+        self.k, self.pad = k, pad
         with self.lock:
             if self.progs is not None:
                 return
@@ -151,11 +188,11 @@ class Wavefront:
             w = mx.load(self.model_dir + "/model.safetensors")
             progs = {}
             for layer in range(LAYERS):
-                path = self._package_path(ct, w, layer)
+                path = self._package_path(ct, w, layer, pad)
                 if path.exists():
                     progs[layer] = MLModel(str(path), compute_units=ct.ComputeUnit.CPU_AND_NE)
                 else:
-                    self._compile_program(ct, w, layer, path)
+                    self._compile_program(ct, w, layer, path, pad)
                     progs[layer] = MLModel(str(path), compute_units=ct.ComputeUnit.CPU_AND_NE)
             del w
             self.progs = progs
@@ -206,10 +243,11 @@ def _wavefront_forward(wf, model, inputs, inputs_embeds, mask, position_ids):
               for l in model.layers]
 
     wf._ensure_programs()  # lazy one-time load (~22 s) outside any timed sample
-    bounds = [round(i * T / K) for i in range(K + 1)]
-    lens = [bounds[k + 1] - bounds[k] for k in range(K)]
-    assert max(lens) <= PAD, (lens, PAD)
-    hks = [h[:, bounds[k]:bounds[k + 1], :] for k in range(K)]
+    k_count, pad = wf.k, wf.pad
+    bounds = [round(i * T / k_count) for i in range(k_count + 1)]
+    lens = [bounds[k] - bounds[k - 1] for k in range(1, k_count + 1)]
+    assert max(lens) <= pad, (lens, pad)
+    hks = [h[:, bounds[k]:bounds[k + 1], :] for k in range(k_count)]
 
     def build_mixer(L, k, hk):
         layer = model.layers[L]
@@ -227,11 +265,11 @@ def _wavefront_forward(wf, model, inputs, inputs_embeds, mask, position_ids):
 
     def build_feed(mlp_in, tlen):
         # [1, T, H] -> [1, H, 1, PAD] conv layout, zero-padded, on the GPU
-        feed = mx.zeros((1, HIDDEN, 1, PAD), dtype=mx.float16)
+        feed = mx.zeros((1, HIDDEN, 1, pad), dtype=mx.float16)
         feed[0, :, 0, :tlen] = mx.transpose(mlp_in[0], (1, 0))
         return feed
 
-    units = [(L, k) for L in range(len(model.layers)) for k in range(K)]
+    units = [(L, k) for L in range(len(model.layers)) for k in range(k_count)]
     prev_r = None  # pre-submitted mixer graph of the next unit
     for idx, (L, k) in enumerate(units):
         tlen = lens[k]
