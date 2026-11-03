@@ -1,5 +1,32 @@
 # int8 on the registered gate — the owner decision this needs
 
+> **Decided 2026-11-03: option D, and the candidate it was about is dead.**
+>
+> The owner chose **D** — layer the gate, with top-1 teacher-forced agreement
+> as a stability check and a separately registered semantic layer as the
+> correctness check, both holding a veto — and chose to **measure the real
+> ANE int8 path's semantics first**. That ordering was decisive.
+>
+> The amendment is implemented (`enginetailor/models/minicpm/gate.py`,
+> `gate_semantic_agent.py`, registered via `orchestrate/gate_registry.py`).
+> Its floors are anchored on the measured baseline rather than an absolute
+> 98%, which, as the §3 analysis below predicted, **admits `int8_all`** — at
+> exactly its Chinese floor, 166/171. So the gate was never what stood
+> between this candidate and a merge.
+>
+> What stands there is the candidate. `runs/minicpm5-wf-probe-7/` measured
+> the real 42-program int8 ANE wavefront free-running to text: **both long
+> cells return non-language**, required facts preserved **0 of 2**, while
+> `gpu_k2` is token-identical to baseline on all 16 cases. That also
+> **refutes the "0 factual errors in 16 cases" entry in the table below** —
+> it was MLX quantize-dequantize with the forward path on the GPU, and it
+> does not describe what the ANE computes.
+>
+> The §4 analysis that motivated D is unaffected and still correct: on this
+> corpus teacher-forced top-1 is anti-correlated with semantic correctness,
+> and baseline's own Chinese margin was exactly zero. Those were the reasons
+> to amend, and they did not depend on this candidate being good.
+
 Owner has chosen int8. Everything in this note exists because one thing stands
 between that choice and a merge, and it is not something I can clear.
 

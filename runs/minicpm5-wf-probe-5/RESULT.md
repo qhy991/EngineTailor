@@ -21,7 +21,7 @@ direction_outcome: TESTED_STOP
 direction_reason_code: MEASURED_STOP
 direction_reason: First end-to-end int8 ANE wavefront on the M4. All 42 per-layer int8 programs load alongside the MLX engine in one process with zero swapouts, and the wavefront runs, so the residency falsifier that closed probe-2 and probe-3 is cleared. The gain is real and smaller than the arithmetic said: 1767.9 ms against 2620.2 ms production prefill, -32.53% on the one usable cell, where carrying probe-4's single-layer int8 predict into probe-2's schedule had projected 1592.8 ms (-40.15%). The projection failed on two counts, both now measured with a one-program int8 control that holds probe-2's methodology fixed. The precision does help the ANE lane, -10.67% per predict against probe-2's fp16. Rotating 42 programs instead of reusing one costs +6.82%, slightly more than precision buys, so a real int8 engine is marginally slower than probe-2's fp16 single-program stand-in rather than 6 points faster. The 42-program run is also the only one of the two that drives stored_in_compressor up by 2.130 GiB where the one-program control moves it by zero, which is the mechanism candidate for the rotation cost and is correlation with a plausible mechanism, not established causation. Separately, probe-2 attributed the wavefront arm's KV and logits divergence to using layer 20's weights for all 42 layers; with each layer running its own weights the divergence is the same magnitude (logits max abs 24.10 vs probe-2's 29.3), so that attribution was wrong and the divergence belongs to the ANE MLP path. STOP stands on the registered gate, which int8_all fails 427/433, and that decision is the owner's.
 direction_evidence: RESULT.md,runs/minicpm5-wf-probe-5/evidence/staged-42prog.json,runs/minicpm5-wf-probe-5/evidence/control-1prog.json,runs/minicpm5-wf-probe-5/evidence/staged-floor-misdesign.json,runs/minicpm5-wf-probe-4/RESULT.md,runs/minicpm5-wf-probe-4/INT8-DECISION.md
-direction_reopen_trigger: An owner decision on the MiniCPM5 gate (runs/minicpm5-wf-probe-4/INT8-DECISION.md). If the gate stands as written, int8_all cannot be admitted and this direction has no admissible candidate, because int8_down is the only gate-passing arm and it does not fit. If the gate is amended, the remaining engineering question is the +6.82% rotation cost: whether lowering the MLX cache limit to leave uncompressed room for 42 programs recovers it, which would take the one usable cell from -32.53% toward the control's -36.04%.
+direction_reopen_trigger: SUPERSEDED 2026-11-03 by runs/minicpm5-wf-probe-7/ — see the two amendments in Result 4. This trigger named an owner gate decision; the owner made it (option D, two layers with independent vetoes, implemented), and the amended gate's stability layer admits int8_all at exactly its Chinese floor of 166/171, so the gate was never the blocker. probe-7 measured the real path's free-running output as non-language on both long cells (required facts preserved 0 of 2) while gpu_k2 stays token-identical to baseline on all 16 cases. The blocker is the int8 ANE MLP program. Reopening requires a program whose free-running output is readable, with semantics re-measured before any timing; the +6.82% rotation cost is separately bounded at ~1.2 points end to end by probe-6 and is not worth a dedicated task. ORIGINAL: An owner decision on the MiniCPM5 gate (runs/minicpm5-wf-probe-4/INT8-DECISION.md). If the gate stands as written, int8_all cannot be admitted and this direction has no admissible candidate, because int8_down is the only gate-passing arm and it does not fit. If the gate is amended, the remaining engineering question is the +6.82% rotation cost: whether lowering the MLX cache limit to leave uncompressed room for 42 programs recovers it, which would take the one usable cell from -32.53% toward the control's -36.04%.
 summary: First end-to-end int8 ANE wavefront. 42 per-layer int8 programs plus the MLX engine hold in one process with zero swapouts, clearing the residency falsifier, and prefill is 1767.9 ms vs 2620.2 ms production (-32.53%). A one-program int8 control decomposes the gap against probe-4's -40.15% projection: precision gains -10.67% on the ANE lane, 42-program rotation costs +6.82%, and only the 42-program run compresses 2.130 GiB. Retracts two earlier claims of mine - a free-page abort floor that was breached before the measurement began, and probe-2's attribution of the wavefront KV divergence to stand-in weights.
 ---
 
@@ -226,6 +226,38 @@ to the ANE MLP path, consistent with probe-4 §2 measuring int8 ANE MLP
 rel-RMSE at 2.03× and 3.86× over the oracle budget, and it lands precisely on
 what probe-4's "Not claimed" section flagged: the MLX-simulated semantic
 result does not transfer to the ANE for free.
+
+### Amendment 2026-11-03 — the consequence of this divergence is now measured
+
+This section said the divergence belongs to the ANE MLP path and left its
+*consequence* open; probe-6 then reconfirmed it reproduces bit-identically.
+probe-7 measured what it does to answers, free-running to text, and the
+answer is worse than "does not transfer for free": **both long cells return
+non-language.** The English cell produces 14 tokens of fragments where
+baseline produces the correct JSON, the Chinese cell 88 tokens of mixed-script
+garbage; required facts preserved 0 of 2. `gpu_k2` is token-identical to
+baseline on all 16 cases in free-running text, so the attribution in the table
+above extends from KV and logits all the way to the answer.
+
+So probe-4 §4's MLX-simulated "zero factual errors" does not describe this
+path at all, and the gap is not a tolerance question.
+
+### Amendment 2026-11-03 — this receipt's STOP reason is superseded
+
+The section below, and this receipt's `direction_reopen_trigger`, both name an
+owner gate decision as the thing blocking this direction. That is no longer
+accurate on either side.
+
+The owner made the decision — amend per option D, two layers with independent
+vetoes — and it is implemented. The amended gate's stability layer in fact
+*admits* `int8_all` at exactly its Chinese floor, 166/171, so the gate was
+never going to be what stopped this candidate. The semantic layer rejects it
+on its first case, which is the layer working correctly.
+
+The STOP therefore stands and its reason has moved from the measure to the
+candidate: the int8 ANE MLP program does not produce language. Reopening needs
+a program whose free-running output is readable, with semantics re-measured
+before any timing. See `runs/minicpm5-wf-probe-7/`.
 
 ## Why this is still a STOP
 
