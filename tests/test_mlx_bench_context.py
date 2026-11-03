@@ -201,6 +201,55 @@ def test_an_unstable_untimed_request_marks_the_visit_unstable():
     assert not stable
 
 
+class SpyArm:
+    """An Arm stand-in that records its own liveness in a shared list."""
+
+    def __init__(self, live, name):
+        self.live, self.name = live, name
+        live.append(name)
+        self.ready = {'ready': True, 'memory': {'peak_mlx_bytes': 1}}
+
+    def close(self):
+        self.live.remove(self.name)
+
+
+def residency(live, **kw):
+    specs = {'baseline': ('engine', 'scratch', 'fusion'), 'candidate': ('engine', 'root', 'fusion'),
+             'mlx': ('mlx', 'root', None)}
+    return bc.Residency(specs, factory=lambda name, *a: SpyArm(live, name), **kw)
+
+
+def test_only_the_arm_being_used_is_resident():
+    """Three arms at 7.84/3.43/3.27 GB co-resident exceed a 16 GiB host; one at a time fits."""
+    live = []
+    r = residency(live)
+    r.use('baseline')
+    assert live == ['baseline']
+    r.use('candidate')
+    assert live == ['candidate']
+    r.use('mlx')
+    assert live == ['mlx']
+    r.close()
+    assert live == []
+
+
+def test_twin_reuses_the_resident_baseline_process_without_reloading():
+    """twin is an A/A control precisely because it is the same process as baseline."""
+    live, loads = [], []
+    r = bc.Residency({'baseline': ('engine', 'scratch', 'fusion')},
+                     factory=lambda name, *a: (loads.append(name), SpyArm(live, name))[1])
+    first = r.use('baseline')
+    assert r.use('twin') is first and loads == ['baseline']
+
+
+def test_priming_reports_every_arm_without_holding_them_together():
+    live = []
+    r = residency(live)
+    ready = r.prime()
+    assert set(ready) == {'baseline', 'candidate', 'mlx'} and len(live) <= 1
+    r.close()
+
+
 def test_ancestors_walk_the_real_process_tree_without_ps(monkeypatch):
     import os
     import subprocess
