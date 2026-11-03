@@ -148,6 +148,16 @@ program size as a proxy for resident cost, which is a bound rather than a
 measurement -- what a real 42-program engine actually holds resident has not been
 measured, and that measurement is the first step of any reopen.
 
+**Superseded by probe-3** (`runs/minicpm5-wf-probe-3/RESULT.md`), which built
+all 42 real-weight programs and measured them. Both terms of the arithmetic
+above are wrong. The task footprint is 373 MB, not 2.95 GiB, so the 12 GiB
+process cap is not what binds. The weights become system **wired** memory --
++4916.8 MB, free pages 1771.9 -> 78.6 MB on the 16 GiB machine -- which is 66%
+worse than the proxy and binds against physical RAM rather than a per-process
+limit. Read the reopen trigger accordingly: a design that fits the process cap
+is not sufficient, because wired memory cannot be split across processes,
+swapped, or compressed.
+
 ## What is now settled and what is not
 
 Settled, with receipts:
@@ -161,10 +171,20 @@ Settled, with receipts:
 
 Not settled:
 
-- Resident footprint of 42 programs. Not measured; bounded at 2.95 GiB by
-  compiled size.
-- Whether real per-layer weights change the predict cost. Not measured; the
-  shape is identical so the expectation is no, which is a guess until run.
+- ~~Resident footprint of 42 programs. Not measured; bounded at 2.95 GiB by
+  compiled size.~~ **Measured in probe-3 (`runs/minicpm5-wf-probe-3`), and the
+  bound pointed the wrong way on both axes.** Task `phys_footprint` is 373 MB,
+  one eighth of the bound, so the 12 GiB per-process cap is not the binding
+  constraint. The weights land in system **wired** memory instead: +4916.8 MB,
+  taking a 16 GiB machine's free pages from 1771.9 to 78.6 MB. Wired memory is
+  neither swappable nor reclaimable, so no process split escapes it. The STOP
+  stands; its reason changes, and the per-layer target for any reopen is 117 MB
+  wired per program, not 72 MB compiled.
+- ~~Whether real per-layer weights change the predict cost. Not measured; the
+  shape is identical so the expectation is no, which is a guess until run.~~
+  **Measured in probe-3: no.** Steady-state predict across all 42 real-weight
+  layers is 9.54-14.23 ms, median 10.65 ms, with no trend in layer index; the
+  spread is run-to-run noise on a ~10 ms call.
 - Gate, control and free-running answers on a wavefront candidate. Not run; this
   lane is archive-only and no candidate exists to gate.
 - Decode-side and non-long-cell effects. Not measured; the other 14 cases are

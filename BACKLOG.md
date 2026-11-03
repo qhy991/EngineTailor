@@ -718,3 +718,56 @@ preparation/DECODE-ONLY-TERMINAL-AUDIT.json. No unchanged redraw or guard change
 2026-10-09T20:05Z stage02 — qwen-engine-final-source-qualification TESTED_STOP/PASS, both exact-head authorities archived. No further source task: final accepted d770 unchanged; finalization at original 21:16:22Z remains pending. 12 directions and 37 relevant recipe entries unresolved, not saturation; no unchanged failed pair may be redrawn. Evidence: campaigns/qwen3-m4-engine-8h-20261009-s02/REPLAN-FINAL-SOURCE-CLOSEOUT.md.
 
 2026-10-09T21:16:33Z stage02 — Fixed-window campaign is terminal stopped_incomplete; no further dispatch is authorized within it. The 12 unresolved directions and 37 relevant recipe entries remain recorded with prior evidence and reopen conditions. This resource closeout does not make them tested or scientifically closed. Any future task needs an authorized campaign/window and fresh prospective binding; no unchanged failed pair redraw. Evidence: campaigns/qwen3-m4-engine-8h-20261009-s02/SEARCH-REPORT.md.
+
+## 2026-11-03 owner — M4 wavefront reopen, re-costed on measurement
+
+2026-11-03T13:30Z — **minicpm5-wf-prefill-transfer — PARKED, reopen trigger
+re-costed** (was: a footprint design fitting the 12 GiB process cap). probe-3
+measured what probe-2 bounded, and the bound was wrong in both directions. Task
+`phys_footprint` for 42 resident ANE MLP programs is **373.44 MB**, 0.123 of the
+2.954 GiB compiled bound, so the per-process cap never was the binding
+constraint. The weights land in system **wired** memory instead: +4916.8 MB,
+free pages 1771.9 -> 78.6 MB on the 16.00 GiB machine, with ANE daemon RSS
+unchanged (-3.4 MB) and swapouts flat. Wired memory cannot be swapped,
+compressed, or split across processes, so the prize (measured prefill -34.25% /
+-31.72%, ANE lane worth ~36% / ~33% like-for-like) is blocked by physical RAM
+rather than by a cap a process split could dodge. Any reopen must shrink the
+programs themselves, and the per-layer target is **117 MB wired per program**,
+not 75.5 MB compiled. Four candidate levers, none measured: int8 or palettized
+MLP weights (needs its own numerics pass — the FP16 program is rel-RMSE 7.3e-4
+vs the FP64 oracle against the GPU BF16 path's 4.3e-3, so there is headroom to
+spend), k-resident swap-in schedule (load cost is now known to be cheap: 42
+loads totalled 7.1 MB of footprint and 18.0 s, so a schedule paying load per
+wavefront step is arithmetically possible), one dynamic-weight program, or fewer
+wavefront layers chosen by measured per-layer benefit. The per-layer predict
+cost is now known to be uniform (median 10.65 ms, no layer-index trend), so the
+last lever cannot pick layers by cost and must pick them by dependency position.
+Evidence runs/minicpm5-wf-probe-3/.
+
+2026-11-03T13:30Z — **bench-context-baseline-is-dispatch-base-not-rollback —
+BACKLOG** (owner downgrade of task #112's second half; the first half, candidate
+footprint rejecting rather than voiding, shipped as #114). `bench_context` builds
+its baseline arm from the task's `.task-base`, which is the dispatch base, not
+the path a rollback would restore. On the lastrow probe that arm measured
+**7.837 GB** against the candidate's 3.403 GB and stock MLX's 3.274 GB, and it
+is the sole source of block contamination: within one block the two light arms
+agreed within 0.2 ms (candidate 66.719 / 66.553, mlx 67.487 / 66.883) while the
+heavy arm swung 6.7 ms and twin-minus-baseline, the same process running the same
+code, read -9.575 then -0.645 ms. Not fixed now, for two measured reasons.
+First, `5e51e7b30` is **not** a clean rollback: measured at 7.837 GB, identical
+to `.task-base`, because the wavefront band path (WAVEFRONT_T_MAX 16384,
+STOCK_T_MAX 6144, PAD 8192, K 2) is already in it, so no commit swap removes the
+weight. Second, `Arm.__init__` (bench_context.py:339) builds every arm's child
+env from the shared parent, so `ENGINETAILOR_WAVEFRONT=0` cannot be applied to
+one arm. The right shape is a separate optional `--rollback-ref` defaulting to
+`.task-base`, which keeps the immutability two readers depend on
+(bench_dspark_pair.py:46,48,53) and leaves the other five
+(clef_flash/gate.py:170, clef_flash/explore_gate.py:69, qwen_image21/gate.py:222,
+mlx/bench_realqa.py:111, gate_agent_text.py:53, bench_context.py:556) untouched.
+Only two targets are affected (qwen3-06b-m4-bf16-ctx, qwen3-06b-m1pro-bf16-ctx).
+ELIGIBLE when a real candidate needs a paired verdict at 16384; until then the
+cheaper apparatus is a two-arm paired bench reusing `rank_stats.py`, since the
+heavy arm has no role in a candidate-vs-stock comparison. Evidence:
+runs/lastrow-verdict/ on owner/bench-arm-residency-m4 (five contaminated blocks
+across two baseline refs, preserved as stdout-taskbase-baseline.log and
+stdout-rollback-baseline.log).
