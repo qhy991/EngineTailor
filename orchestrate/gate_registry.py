@@ -178,12 +178,18 @@ GATES = {
     ),
     # MiniCPM5-2B on Apple M4: experiment-owned bilingual agent inputs,
     # independent HF/MPS reference trajectories, and corrupt-output control.
+    # Owner amendment 2026-11-03: the registered module is the stability layer
+    # and correctness is its own registered layer. Both hold a veto. Teacher
+    # forcing is why one module could not do both -- it feeds the reference
+    # token at every step, so semantic drift has no trajectory to grow along
+    # (runs/minicpm5-wf-probe-4/INT8-DECISION.md, runs/minicpm5-wf-probe-7/).
     "enginetailor.models.minicpm.gate": GateCapability(
         precisions=frozenset({"bf16"}),
         allowed_flags=frozenset({"--candidate-variant"}),
         value_flags=(("--candidate-variant", frozenset({"public", "candidate"})),),
         max_shape_positionals=0,
         smoke_module="enginetailor.models.minicpm.smoke",
+        semantic_module="enginetailor.models.minicpm.gate_semantic_agent",
     ),
     "enginetailor.models.qwen3.gate": GateCapability(
         precisions=frozenset({"bf16", "fp8"}),
