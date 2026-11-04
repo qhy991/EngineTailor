@@ -1132,3 +1132,37 @@ deployed config. The K-sweep's K=2, PAD=1408 choice is confirmed optimal not
 just among fixed-shape families but against per-chunk right-sizing too.
 Receipt: `runs/jev-int8-ane-probe/step31_per_chunk.json`; script
 `per_chunk_rightsize.py`.
+
+## Step 32 — memory-pressure residency: no per-predict int8 advantage for a resident program (DONE; null)
+
+int8 is ~half the bytes of fp16 per program (37.8 vs 75.5 MB); the residency
+win could be overlap-independent (the lane-overlap argument does not erode it).
+`residency_pressure.py` tests whether a RESIDENT layer-0 program's predict
+latency diverges int8-vs-fp16 as system memory pressure rises: interleaved
+predicts while a background thread raises touched anonymous memory to 0 / 4 /
+8 GiB (R=13 rounds each, both locks). Receipt `step32_residency.json`.
+
+| pressure | int8 median | fp16 median | gap |
+|---|---|---|---|
+| 0 GiB | 13.46 ms | 18.55 ms | 1.38x |
+| 4 GiB | 13.18 ms | 18.42 ms | 1.40x |
+| 8 GiB | 13.95 ms | 18.84 ms | 1.35x |
+
+Degradation 0→8 GiB: int8 +0.49 ms, fp16 +0.29 ms.
+
+**Verdict — NULL for a single resident program: the smaller int8 footprint buys
+no per-predict residency advantage at these pressures.** Both precisions degrade
+by ≤0.5 ms from 0→8 GiB of added pressure (and the fp16 degradation is if
+anything slightly smaller), so the int8:fp16 gap holds steady (~1.35–1.40x)
+regardless of pressure. (The absolute medians here are elevated ~1.4 ms above
+the clean ~12.0/17.4 ms because the hog-allocation thread itself contends for
+the SoC during the measurement — an artifact of the pressure mechanism, not the
+resident program.) **Interpretation:** the int8 residency advantage is real but
+operates at LOAD/eviction boundaries — bringing the 24-program set into memory
+(Step 15: 9.57 vs 14.51 s cold load) and freeing ~0.86 GB of resident footprint
+for the model + GPU mixer — NOT in the steady-state per-predict cost of an
+already-resident program. So the residency win belongs with disk and cold-start
+as an overlap-independent SYSTEM-LEVEL benefit, and does not add a per-request
+latency term. This closes the residency dimension: measured, no hidden
+per-predict lever. Receipt: `runs/jev-int8-ane-probe/step32_residency.json`;
+script `residency_pressure.py`.
