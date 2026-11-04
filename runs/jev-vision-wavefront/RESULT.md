@@ -86,3 +86,27 @@ this branch behind `JEV_VISION_ANE` (default off) as the reproducible
 falsifier; do NOT merge to main. Debug probes: /tmp/dbg_{block0,attn,ane,
 pipe,cmp2,local,eager_caps,fused2}.py (throwaway); captures
 /tmp/eager_caps.npz.
+
+## Reopen-trigger closure (fp32 program) — measurably dead
+
+The STOP above left one reopen path: "a numerically stronger program (fp32
+compute)". Priced with `fp32_program_probe.py` (one fp32 block-0 MLP at
+pad=4832, MLComputePlan placement + predict, both locks; receipt
+/tmp/fp32_program.json):
+
+- **Placement: ALL 5 compute ops on `MLCPUComputeDevice`** (layer_norm, two
+  linear, gelu, identity) — ZERO on the Neural Engine. fp32 mlprogram compute
+  does not place on the ANE on this stack; only the 9 consts are device-free.
+- **Speed: 58.93 ms median** (58.2-70.5) vs fp16 ANE **13.77 ms** and the
+  GPU's **24.53 ms** at the same shape. fp32 is 4.3x slower than fp16-ANE and
+  2.4x slower than the GPU it would replace.
+- (Input scaling was dismissed without a measurement: layer_norm is
+  scale-invariant, so scaling the program input cannot change its output.)
+
+So neither reopen lever survives: the ANE only runs fp16 (which compounds and
+flips decisions), and fp32 — the only precision that would bound the error —
+falls off the ANE to the CPU at 2.4x-worse-than-GPU latency. **The vision ANE
+direction is closed on both numerics and throughput; there is no program
+recipe on this Core ML stack that is simultaneously ANE-placed and precise
+enough.** The earlier "reopen needs <1e-4 free-running" trigger is now moot:
+no mechanism on this stack reaches it.
