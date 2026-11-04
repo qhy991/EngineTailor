@@ -92,12 +92,17 @@ once from my own mid-run commit, once because `--out` was inside the worktree
 (the run's own output is untracked, so the end-of-collect re-check sees
 "source changed"). `--out` outside the tree is the working recipe.
 
-## Step 4 — control: PENDING
+## Step 4 — control: **CONTROL PASS** ✅
 
-`gate_final --control` on the same commit — passes only if the corrupted
-(class-swapped) candidate is rejected. Expected: CONTROL PASS (i.e. the
-control arm is judged FAIL). Launched with `--out /tmp/jev-int8-integration-gate-control`.
+`gate_final --control` (candidate commit `b88a401ea`, 72 cases): the class-swapped
+corrupted arm was **rejected**, as required — `numerical_passed: false`, `passed: false`,
+on every criterion at once: worst probability error 1.0 (budget 2.0 × stock), mean KL 3.0
+(budget 1.5 × stock), and 72/72 stock-supported FP32 decision changes. Both control
+collects were byte-identical (`repeatable: true`). The gate therefore discriminates at the
+int8 arm's drift level — the GATE PASS in step 3 is meaningful, not a judge artifact.
+Receipts: `runs/jev-int8-integration/gate-control/{gate,candidate-1,candidate-2}.json`.
 
-Attempts 1-3 aborted on the run.py clean-tree check because my own RESULT.md
-append raced the run start (in-tree edits are forbidden while a measurement runs,
-not just commits). Relaunched on a restored clean tree; verdict pending.
+Process note: attempts 1-4 aborted on run.py's source-identity checks, all self-inflicted:
+an in-tree `--out` dir, an in-tree RESULT.md append racing the start check, and a RESULT.md
+commit racing the end-of-collect re-check. Rule, now complete: from launch to verdict,
+zero git/filesystem activity in the worktree.
