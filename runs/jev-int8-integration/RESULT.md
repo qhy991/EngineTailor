@@ -165,3 +165,49 @@ JEV_ANE_MLP_INT8=0/1 toggle, 7 valid blocks, n=14 visits/arm.)
   asymmetry; receipts to `/tmp/jev-int8-envab-bench/`.
 - ABBA receipts: `/tmp/jev-int8-envab/{envab.json,blocks.jsonl,visits/}`
   (copied to `runs/jev-int8-integration/envab/` after the run).
+
+## Step 5c — same-worktree registered bench: the protocol effect VANISHES
+
+`bench --baseline-ref HEAD --twin --blocks 6 --max-blocks 10` (both arms then
+run THIS checkout's code; the only difference is the program family, fp16 for
+baseline/twin via the default env, int8 for candidate): **BENCH REJECT —
+candidate workload_gain −0.08% (p_faster 0.656, i.e. not faster), twin +0.06%
+(usable), 6/7 valid, all_stable true.** Long-row medians: 655 +0.05%,
+1177 +0.07%, 1481 +0.09%, 1196 −0.38%.
+
+Consequence for Step 5: the +21.14% required MAIN's fp16 programs in MAIN's
+detached worktree (655 = 4200 ms there vs 3408 ms for the identical HEAD fp16
+family here — per-row table in Step 5b). It does not reproduce when the
+baseline runs HEAD code, even in a detached worktree of this same repo. The
+registered-protocol effect is therefore a property of MAIN's program set in
+MAIN's tree, not of int8-vs-fp16 compute. Confirmed mechanism: per-visit fresh
+processes + 1.73 GB fp16 program-set residency/page-cache.
+
+## Step 5d — the dispute: ABBA (+1.30%) vs same-worktree bench (−0.08%)
+
+Within-block per-row log-ratios (candidate-minus-baseline; valid blocks only):
+
+| row | ABBA median (n=6) | ABBA sd | SW-bench median (n=6) | SW sd | twin-vs-baseline sd |
+|---|---:|---:|---:|---:|---:|
+| 655 | −0.0202 | 0.011 | −0.0005 | 0.014 | 0.006 |
+| 1177 | −0.0221 | 0.012 | −0.0007 | 0.012 | 0.014 |
+| 1481 | −0.0114 | 0.008 | −0.0009 | 0.017 | 0.014 |
+| 1196 | −0.0194 | 0.006 | +0.0038 | 0.013 | 0.006 |
+
+The ABBA effect is consistent (all 6 blocks negative on every long row) and
+2–5× its own same-arm noise; the SW-bench sees nothing, with per-block spread
+comparable to its twin control. The pooled per-arm medians are lossy (ABBA
+fp16 drifts ~4% over its first 5 visits then stabilizes at ~3390-3415; SW
+fp16 is stable ~1% throughout) — the within-block pairing is the honest read.
+The two powered-enough readings disagree, and n=6 Wilcoxon can only say
+"all signs agree" (p=0.0156 floor); it cannot size a ~1% effect. Adjudicator
+staged: `envab/envab_plus.py` = Lead's probe with the order-aware stability
+fix, `--blocks 12 --max-blocks 16` (n=12 reaches p≤0.05 with margin).
+NOT yet run — the device is Lead's (merge-gate check) at staging time.
+
+Interpretation for the merge decision: gate + control PASS (semantics solid);
+the speed prize is between 0% and +1.3% suite, NOT the −11.7% the unit probe
+projected — the predict lane is ~85% hidden behind the GPU mixer lane in the
+real schedule (if ABBA's +1.3% is real: −0.23 s exposed of ~1.5 s lane saving
+across the 4 long rows). The disk saving (1.73 GB → 0.86 GB) and the fresh-
+process residency win (the Step-5 21%) are real for cold-start serving.
