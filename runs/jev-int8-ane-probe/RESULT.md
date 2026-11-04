@@ -992,3 +992,36 @@ reduction saves ~2.84 ms, not 2.23), and the per-call floor argument against
 K>2 is unchanged. It also means the int8-vs-fp16 gap and all PAD=1408 timings
 should use ~12.0 ms (noisy to ±0.1) as the int8 figure. Receipt:
 `runs/jev-int8-ane-probe/step27_calibration.json`; script `calibration_audit.py`.
+
+## Step 28 — the K=2-beats-K=4 verdict holds for FP16 too, and more strongly (DONE; closes the rollback path)
+
+Steps 25–27 priced K from INT8 costs, but fp16 is the rollback path
+(`JEV_ANE_MLP_INT8=0`) and Step 16 showed the two precisions have different
+compute shares while sharing the dispatch floor — so the floor is a LARGER
+fraction of the fp16 predict, which could shift the K verdict. `k_fp16.py`
+measures the fp16 MLP at the decisive row-1177 shapes (N=64 floor, 572 = K=4,
+1144 = K=2, 1408 = PAD), both locks, 1 warmup + 13 predicts, median. Receipt
+`step28_k_fp16.json`.
+
+| quantity | int8 (Steps 25/27) | fp16 (Step 28) | fp16/int8 |
+|---|---|---|---|
+| per-call floor (N=64) | 0.890 ms | 1.381 ms | **1.55x** |
+| cost(572) | 4.721 ms | 7.360 ms | 1.56x |
+| cost(1144) | 9.196 ms | 13.936 ms | 1.52x |
+| cost(1408) | 11.98 ms | 17.553 ms | 1.47x |
+| slope 1144→1408 | 10.77 µs/col | 13.70 µs/col | 1.27x |
+| K=2 lane (2×cost1144) | 18.39 ms | 27.87 ms | — |
+| K=4 lane (4×cost572) | 18.88 ms | 29.44 ms | — |
+| **K=4 penalty vs K=2** | +0.49 ms/layer | **+1.57 ms/layer** | 3.2x worse |
+
+**Verdict — K=2 is optimal for BOTH precisions; the tile-shape direction is
+closed for int8 and fp16 alike.** fp16 also loses going to K=4, and by MORE
+than int8 (1.57 vs 0.49 ms/layer) — because the fp16 per-call floor is 1.55x
+the int8 floor (1.381 vs 0.890 ms), so splitting into more chunks penalizes
+fp16 harder. This is consistent with the whole probe's picture: the int8
+program's advantage over fp16 is compute-side (1.47–1.56x faster at every
+shape, matching the headline 1.46x) while BOTH share the fixed-floor structure
+that makes K=2 optimal. There is no precision for which K>2 or right-sizing
+pays on the real timing mix. **The K-sweep's K=2, PAD=1408 choice is confirmed
+optimal for both the int8 and fp16 programs.** Receipt:
+`runs/jev-int8-ane-probe/step28_k_fp16.json`; script `k_fp16.py`.
