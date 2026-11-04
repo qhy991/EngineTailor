@@ -413,3 +413,28 @@ smaller K chunks, or trimming PAD) does NOT reduce per-predict latency — the
 only levers on the predict cost are the number of predicts and the per-program
 fixed overhead, not the columns fed. Receipt:
 `runs/jev-int8-ane-probe/step12_column_sweep.json`; script `column_sweep.py`.
+
+## Step 13 — rule out the zero-shortcut confound (DONE; overhead finding is real)
+
+Step 12 swept columns by ZERO-PADDING (truncating a real feed), so the trailing
+columns were zeros — leaving a confound: if the ANE short-circuits zero work,
+the flat cost could be an artifact of feeding zeros rather than a true fixed
+overhead. `column_sweep_dense.py` repeats the sweep with **dense feeds**: for
+each N, all 1408 columns filled with real data (the N real columns tiled across
+the full width), so every column carries nonzero activations at every N. Both
+locks; receipt `step13_dense_sweep.json`.
+
+| program | N=64 | N=256 | N=512 | N=1024 | N=1393 |
+|---|---|---|---|---|---|
+| int8 (ms) | 11.88 | 11.92 | 11.99 | 11.98 | 11.92 |
+| fp16 (ms) | 17.33 | 17.29 | 17.35 | 17.30 | 17.28 |
+
+**Verdict: the fixed-overhead finding is NOT a zero-padding artifact.** With
+every column nonzero, the predict cost is still flat (int8 ~11.9 ms, fp16 ~17.3
+ms, slope ≈ 0) — identical to the zero-padded sweep. The ANE does not
+short-circuit zero work on this program; the ~12/17.3 ms is genuine fixed
+per-predict overhead regardless of how many columns are active or whether the
+inactive region is zeros or real data. Step 12's conclusion (column count does
+not move per-predict latency) stands with the confound explicitly excluded.
+Receipt: `runs/jev-int8-ane-probe/step13_dense_sweep.json`; script
+`column_sweep_dense.py`.
