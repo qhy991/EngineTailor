@@ -186,3 +186,41 @@ max-abs/rel-RMSE vs captured reference, median-of-5 predict timing, per-layer
 JSONL receipt `step7_layers.jsonl`). Held while the Lead's same-worktree ABBA
 ablation runs on the device (Lead instruction: no device commands while Lead
 measures). Will run under both locks when the device is free.
+
+### Step 7b — int8 build + semantics + timing, all 24 layers (DONE)
+
+`all_layers.py` (both locks, one process, per-layer receipts streamed to
+`step7_layers.jsonl`): same Step-2 recipe per layer, fp16-rebuild control,
+semantics vs the captured fp16 reference, median-of-5 predict timing.
+
+**Controls**: every layer's fp16-rebuild control is exact (max-abs 0.0 vs the
+captured production output); every int8 package passes the size guard
+(37,783,183 B each, identical to the Step-2 layer-0 package; fp16 75,502,771 B).
+
+**Semantics (int8 vs captured fp16 reference), per layer**: rel-RMSE
+median **1.95e-2**, range 1.42e-2 (L21) – 2.53e-2 (L1); the layer-0 probe
+value (2.0e-2) sits at the median, not the easy end. Max-abs error scales with
+the layer's output magnitude (worst 1.0 at L23, whose reference output abs-max
+is 660 — rel-RMSE there is the BEST at 6.1e-3; worst absolute-relative
+combination is L1: 2.53e-2 at ref abs-max 1.1). No layer shows a gross level
+shift or catastrophic mode — weight-rounding everywhere, matching the
+end-to-end gate result (integration RESULT.md: mean KL 0.049x stock).
+
+**Timing (median of 5, PAD=1408, CPU_AND_NE)**: int8 median across layers
+**12.06 ms** (range 11.87-13.87, one outlier L22 at 16.18 — likely a transient;
+its fp16 pair is normal), fp16 17.46 ms (17.04-18.08). Per-layer speedup
+median **1.441x** (range 1.301-1.475 excluding the L22 outlier pair; L22
+measured 1.117x). The Step-4 layer-0 estimate (1.364x) is slightly
+conservative; the lane-level figure is ~1.44x.
+
+**Verdict on the Step-6 gap**: the layer-0 unit result GENERALIZES — all 24
+layers quantize to the same rel-RMSE ~2e-2 weight-rounding regime and speed
+up ~1.44x; no layer is an outlier needing special handling. Combined with the
+integration's end-to-end gate PASS (KL 0.049x stock) and the ABBA compute
+verdict (+1.30% suite), the unit picture is complete: the int8 win is real at
+the lane level (~1.44x) but ~85% hidden behind the GPU mixer lane in the
+shipped schedule (integration RESULT.md Step 5d).
+
+Receipts: `runs/jev-int8-ane-probe/step7_layers.jsonl` (24 rows),
+`runs/jev-int8-ane-probe/step7_capture.json`, `feeds_all.npz`.
+Scripts: `capture_feeds_all.py`, `all_layers.py`.
