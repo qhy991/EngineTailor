@@ -1,7 +1,7 @@
 ---
 slug: jev-host-chain
-verdict: FALSIFIER-DONE — copies free (unified memory); the join's strided GPU transpose (402 ms/row) is the exposed chain cost; lever = transpose on ANE inside the program
-gate: n/a yet (falsifier stage, probe-side only)
+verdict: STOP (measured falsifier) — copies free (unified memory); ANE-side transpose free but join_eval unmoved; deferred join relocates cost into feed_eval with zero net gain. Host chain is forced per-unit GPU work, not a lever.
+gate: n/a (no gain to admit; v3 change semantically exact max|dp|=0.0 but not merged)
 metric: n/a yet
 ---
 
