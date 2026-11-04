@@ -167,18 +167,24 @@ class VisionWavefront:
         pad = _pad_for(N)
         self._ensure_programs(pad)
 
-        attn_fns = getattr(self, "_attn_fns", None)
-        if attn_fns is None:
-            # One compiled attention sublayer per block (cu is a closure
-            # constant; rpe arrives as an argument). Compiled so the GPU
-            # side keeps as much of the fused body's graph benefit as a
-            # per-block boundary allows.
-            attn_fns = [
+        # One compiled attention sublayer per (block, grid): both cu_seqlens
+        # and rpe are closure constants — cu because the stock attention
+        # calls .tolist() on it (forbidden on traced inputs), rpe because a
+        # traced rpe that is grid-shaped would need one compile-cache entry
+        # per grid anyway, and a closure is the same discipline as the fused
+        # body's make_compiled. Keyed by N (N determines cu's values and
+        # rpe's shape for the grids this corpus serves).
+        attn_cache = getattr(self, "_attn_fns", None)
+        if attn_cache is None:
+            attn_cache = {}
+            self._attn_fns = attn_cache
+        if N not in attn_cache:
+            attn_cache[N] = [
                 mx.compile(lambda x, blk=blk: blk.attn(
                     blk.norm1(x), cu_seqlens=cu, rotary_pos_emb=rpe))
                 for blk in tower.blocks
             ]
-            self._attn_fns = attn_fns
+        attn_fns = attn_cache[N]
 
         def build_feed(x2, blk_idx):
             # x2: (N, H) fp16 = x + attn(norm1(x)); the ANE program contains
