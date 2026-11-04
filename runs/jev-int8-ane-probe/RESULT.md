@@ -387,3 +387,29 @@ wider sweep. This refines the unit model: a single ANE MLP predict costs ~12 ms
 (int8) / ~17.3 ms (fp16) essentially regardless of the 1144–1393 column count,
 and int8's advantage is the same factor throughout. Receipt:
 `runs/jev-int8-ane-probe/step11_timing1177.json`; script `timing_r1177.py`.
+
+## Step 12 — decompose the predict cost: ~100% fixed overhead (DONE)
+
+Step 11 inferred fixed-overhead dominance from two column points; this step
+measures it directly. `column_sweep.py` zero-pads the captured row-655 layer-0
+feed to N active columns for N ∈ {64, 256, 512, 768, 1024, 1144, 1280, 1393},
+times int8+fp16 at each (interleaved, 9 samples, both locks), and fits
+time = intercept + slope·N. Receipt `step12_column_sweep.json`.
+
+| program | fit intercept (fixed, ms) | fit slope (µs/col) | int8 @64 vs @1393 |
+|---|---|---|---|
+| int8 | 12.05 | **−0.039** (≈0) | 12.10 vs 11.92 |
+| fp16 | 17.33 | **+0.094** (≈0) | 17.44 vs 17.48 |
+
+**Verdict: the per-predict cost is ~100% fixed overhead; the per-column marginal
+cost is statistically zero across a 64→1393 sweep.** Even at only 64 active
+columns the predict costs the same ~12 ms (int8) / ~17.3 ms (fp16) as at 1393.
+This DIRECTLY contradicts the lane-probe's ~13 µs/col column-linear model as a
+description of a single predict — that slope was measured across a much wider
+per-request sweep where the fixed per-predict overhead (program invocation,
+ANE launch, host↔ANE transfer setup) amortizes differently. **Consequence for
+any future wavefront tuning:** reducing the column count per predict (e.g.
+smaller K chunks, or trimming PAD) does NOT reduce per-predict latency — the
+only levers on the predict cost are the number of predicts and the per-program
+fixed overhead, not the columns fed. Receipt:
+`runs/jev-int8-ane-probe/step12_column_sweep.json`; script `column_sweep.py`.
