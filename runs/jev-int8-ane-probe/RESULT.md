@@ -493,3 +493,30 @@ the residency finding (integration) and the 0.86 GB vs 1.73 GB disk, this is a
 third overlap-independent int8 advantage — cold-start latency — now measured
 end-to-end across all 24 programs. Receipt:
 `runs/jev-int8-ane-probe/step15_cold_all24.json`; script `cold_start_all24.py`.
+
+## Step 16 — runtime proof the int8 program uses the ANE (DONE)
+
+Step 2's "places on the ANE" was an MLComputePlan hint, explicitly recorded as
+"not a runtime proof"; the timing was consistent with ANE but did not prove it.
+The decisive test is a compute-units control: run the SAME program under
+CPU_AND_NE vs CPU_ONLY (which forbids the Neural Engine). If the ANE does the
+work, CPU_ONLY must be much slower; if CPU_ONLY ≈ CPU_AND_NE, the speedup was a
+CPU effect. `runtime_placement.py` times layer-0 int8+fp16 under both settings
+(interleaved, 9 samples, both locks). Receipt `step16_runtime_placement.json`.
+
+| program | CPU_AND_NE | CPU_ONLY | ANE speedup |
+|---|---|---|---|
+| int8 | 14.28 ms | **62.59 ms** | **4.4x** |
+| fp16 | 17.55 ms | **63.28 ms** | **3.6x** |
+
+**Verdict: runtime proof that both programs execute on the ANE.** CPU_ONLY is
+~62–63 ms for BOTH precisions (the pure-CPU floor) vs 14–17 ms under CPU_AND_NE
+— a 4.4x (int8) / 3.6x (fp16) gap that can only come from the Neural Engine
+doing the compute. The Step-2 placement hint is now confirmed at runtime. Two
+further findings: (1) at CPU_ONLY the int8 and fp16 times CONVERGE (~62.6 vs
+~63.3 ms), so the int8 compute advantage is specifically an **ANE** effect —
+on the CPU the two precisions cost the same; (2) the ANE accelerates int8 MORE
+than fp16 (4.4x vs 3.6x over the CPU floor), which is the mechanism behind the
+1.44x int8-over-fp16 speedup — int8 rides the ANE's integer pipeline more
+effectively. Receipt: `runs/jev-int8-ane-probe/step16_runtime_placement.json`;
+script `runtime_placement.py`.
