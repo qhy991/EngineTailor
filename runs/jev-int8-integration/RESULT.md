@@ -122,3 +122,46 @@ Run 1 (`--blocks 3 --max-blocks 16`, all 3 blocks valid, stable, uncontaminated)
 - Rerun launched with `--blocks 12 --max-blocks 16` (the shipped configuration).
 - Receipts: run 1 kept at `/tmp/jev-int8-integration-bench-3blk/`
   (`bench.json`, `blocks.jsonl`, `visits/`).
+
+## Step 5b — confound found by Lead; same-worktree ABBA (the decisive rerun)
+
+Lead stopped the 12-block rerun: the registered protocol's arms live in
+different worktrees (baseline/twin = main detached worktree with the 1.73 GB
+fp16 program set; candidate = this worktree with 0.86 GB int8), and per-visit
+fresh processes amplify the residency/page-cache asymmetry. The per-row times
+confirm it is the FP16 ARMS that are inflated, not the candidate:
+
+| row | bench baseline | bench twin | ABBA fp16 (same worktree) | ABBA int8 | bench candidate |
+|---|---:|---:|---:|---:|---:|
+| 655 | 4200 | 4201 | **3408** | 3368 | 3294 |
+| 1177 | 4229 | 4225 | **3630** | 3545 | 3461 |
+| 1481 | 6201 | 6201 | **5355** | 5304 | 5188 |
+| 1196 | 4366 | 4368 | **3631** | 3554 | 3500 |
+
+(bench = run-1 3-block values; ABBA = Lead's `/tmp/ablate-int8.py` same-worktree
+JEV_ANE_MLP_INT8=0/1 toggle, 7 valid blocks, n=14 visits/arm.)
+
+- **ABBA verdict: suite workload_gain +1.30% (int8 vs fp16), p_faster 0.0156,
+  no_cell_regression true.** All gain is on the long (wavefront) rows:
+  655 +2.04%, 1177 +2.24%, 1481 +1.15%, 1196 +1.96%; short rows −0.2 to −2.2%
+  (int8 not engaged there; noise).
+- Toggle-effect checks: same-arm outputs bit-stable within every block;
+  cross-arm 655 max|dp| = 2.30e-3 — the known int8 drift — so the env switch
+  provably engaged. (The probe's `outputs_differ`/`all_stable` summary flags
+  mis-set: all 56 visits produced output but the check read visit-index order,
+  not block order — probe bookkeeping bug, not a measurement defect.)
+- Baseline sanity: ABBA fp16 655 = 3408 ms matches Lead's earlier main
+  measurement (3414 ms); the registered bench's 4200 ms fp16 arms are the
+  confounded number. The +21.14% in Step 5 was confound, not compute.
+- Two-layer reading (per Lead): (a) registered-protocol effect (fresh process
+  per visit, incl. residency) ≈ +21% — real for that usage pattern but NOT
+  ANE compute; (b) compute effect ≈ +1.3% suite / +2% long-row — much smaller
+  than the unit probe's 1.364× lane speedup predicts (−11.7%), meaning the
+  fp16 lane is partly overlapped/hidden in the real schedule and the int8
+  predict win is largely absorbed before it reaches the wall clock. The
+  remaining suite gain is consistent with ~40 ms/row of exposed lane time.
+- Follow-up: same-worktree registered bench (baseline-ref HEAD, both arms in
+  this worktree) launched to quantify the protocol effect minus the worktree
+  asymmetry; receipts to `/tmp/jev-int8-envab-bench/`.
+- ABBA receipts: `/tmp/jev-int8-envab/{envab.json,blocks.jsonl,visits/}`
+  (copied to `runs/jev-int8-integration/envab/` after the run).
