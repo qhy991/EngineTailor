@@ -929,3 +929,32 @@ that the K-sweep rested on a falsified premise is resolved — the premise was
 wrong but the conclusion stands, for a measured reason (the fixed per-call
 floor). Receipt: `runs/jev-int8-ane-probe/step25_kpricing.json`; script
 `k_sweep_pricing.py`.
+
+## Step 26 — the K=2-beats-K=4 verdict is layer-robust (DONE; closes the L0 extrapolation)
+
+Step 25 priced K from layer-0 costs and extrapolated per-request by ×24; the
+verdict rests on the per-call floor, measured at L0 only. `k_late_layer.py`
+re-measures the decisive row-1177 shapes (K=2 → N=1144, K=4 → N=572) plus the
+N=64 floor on LAYER 23 — the worst case for the layer-independence assumption —
+same recipe, both locks, 1 warmup + 13 predicts, median. Receipt
+`step26_k_late_layer.json`.
+
+| quantity | L0 (Step 25) | L23 (Step 26) |
+|---|---|---|
+| per-call floor (N=64) | 0.890 ms | 0.909 ms |
+| cost(1144) | 9.196 ms | 9.267 ms |
+| cost(572) | 4.721 ms | (4.755 ms) |
+| K=2 lane (2×cost1144) | 18.39 ms | 18.53 ms |
+| K=4 lane (4×cost572) | 18.88 ms | 19.02 ms |
+| **K=2 wins by** | 0.49 ms/layer | **0.486 ms/layer** |
+
+**Verdict — the K=2-beats-K=4 result is layer-robust.** Layer 23 reproduces the
+layer-0 numbers almost exactly (floor 0.909 vs 0.890 ms; K=2 advantage 0.486 vs
+0.49 ms/layer), so the ×24 extrapolation in Step 25 is sound and the per-call
+floor is layer-independent. Combined with Step 7/9's cross-layer timing
+stability (int8 speedups 1.434–1.467 over L0–L23), this closes the last
+extrapolation in the K/right-sizing direction: **the K-sweep's K=2 choice is
+confirmed optimal across layers for the current per-shape cost structure, and
+no tile-shape change (right-sizing the K=2 tile, or K>2) recovers meaningful
+predict time on the real timing mix.** Receipt:
+`runs/jev-int8-ane-probe/step26_k_late_layer.json`; script `k_late_layer.py`.
