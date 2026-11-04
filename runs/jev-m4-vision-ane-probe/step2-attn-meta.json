@@ -1,0 +1,70 @@
+{
+  "seg": 2916,
+  "pad": 5832,
+  "compile_s": 0.47,
+  "package": "/Users/haiyan-mini/.cache/enginetailor-jev-vision-ane/attn-5832/15d5e7c288a15feb30b30b64217868a5.mlpackage",
+  "placement": {
+    "null": 18,
+    "MLNeuralEngineComputeDevice": 14
+  },
+  "ops_by_device": {
+    "null": [
+      "const",
+      "const",
+      "const",
+      "const",
+      "const",
+      "const",
+      "const",
+      "const",
+      "const",
+      "const",
+      "const",
+      "const",
+      "const",
+      "const",
+      "const",
+      "const",
+      "const",
+      "identity"
+    ],
+    "MLNeuralEngineComputeDevice": [
+      "ios18.layer_norm",
+      "ios18.linear",
+      "ios18.reshape",
+      "ios18.transpose",
+      "split",
+      "ios18.squeeze",
+      "ios18.squeeze",
+      "ios18.squeeze",
+      "ios18.scaled_dot_product_attention",
+      "ios18.transpose",
+      "ios18.reshape",
+      "ios18.linear",
+      "identity",
+      "identity"
+    ]
+  },
+  "gpu_attn_median_ms": 30.875,
+  "gpu_attn_samples_ms": [
+    30.82,
+    31.11,
+    30.87,
+    30.58,
+    30.89
+  ],
+  "predict_samples_ms": [
+    453.67,
+    443.87,
+    450.77,
+    441.71,
+    434.9
+  ],
+  "predict_median_ms": 443.875,
+  "seg1_max_abs": 39.45703125,
+  "seg1_rel_rmse": 1.1085519790649414,
+  "seg2_max_abs": 39.0703125,
+  "seg2_rel_rmse": 1.0846484899520874,
+  "q_max_abs": 12.01171875,
+  "q_rel_rmse": 0.7714433670043945
+}

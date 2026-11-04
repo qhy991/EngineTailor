@@ -1,0 +1,90 @@
+{
+  "seq_len": 4820,
+  "hidden": 1024,
+  "mlp_hidden": 4096,
+  "sanity_block_recompute_max_abs": 0.0062007904052734375,
+  "gpu_mlp_samples_ms": [
+    24.76,
+    24.22,
+    24.52,
+    24.2,
+    24.49
+  ],
+  "gpu_mlp_median_ms": 24.486,
+  "ane": {
+    "4820": {
+      "compile_s": 0.0,
+      "placement": {
+        "None": 9,
+        "MLNeuralEngineComputeDevice": 5
+      },
+      "ops_by_device": {
+        "None": [
+          "const",
+          "const",
+          "const",
+          "const",
+          "const",
+          "const",
+          "const",
+          "const",
+          "const"
+        ],
+        "MLNeuralEngineComputeDevice": [
+          "ios18.layer_norm",
+          "ios18.linear",
+          "ios18.gelu",
+          "ios18.linear",
+          "identity"
+        ]
+      },
+      "predict_samples_ms": [
+        15.324,
+        15.628,
+        13.315,
+        13.766,
+        13.08
+      ],
+      "predict_median_ms": 13.766,
+      "max_abs": 0.0498046875,
+      "rel_rmse": 0.0032655708491802216
+    },
+    "4864": {
+      "compile_s": 0.36,
+      "placement": {
+        "None": 9,
+        "MLNeuralEngineComputeDevice": 5
+      },
+      "ops_by_device": {
+        "None": [
+          "const",
+          "const",
+          "const",
+          "const",
+          "const",
+          "const",
+          "const",
+          "const",
+          "const"
+        ],
+        "MLNeuralEngineComputeDevice": [
+          "ios18.layer_norm",
+          "ios18.linear",
+          "ios18.gelu",
+          "ios18.linear",
+          "identity"
+        ]
+      },
+      "predict_samples_ms": [
+        13.84,
+        13.83,
+        12.925,
+        12.953,
+        12.984
+      ],
+      "predict_median_ms": 12.984,
+      "max_abs": 0.0498046875,
+      "rel_rmse": 0.003255705116316676
+    }
+  }
+}

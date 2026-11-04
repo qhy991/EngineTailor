@@ -1,0 +1,29 @@
+{
+  "row": "655",
+  "tokens": 2786,
+  "grid_thw": [
+    1,
+    54,
+    54,
+    1,
+    34,
+    56
+  ],
+  "seq_len": 4820,
+  "cu_seqlens_len": 3,
+  "max_seg": 2916,
+  "block": 0,
+  "hidden": 1024,
+  "dtype": "float32",
+  "gpu_block_eager_samples_ms": [
+    79.12116599618457,
+    78.6067080043722,
+    77.03258300898597,
+    76.45691599464044,
+    77.4772910081083
+  ],
+  "gpu_block_eager_median_ms": 77.4772910081083,
+  "compiled_body_24blk_median_ms": 1729.041499987943,
+  "compiled_body_per_block_ms": 72.04339583283097,
+  "capture_s": 0.10333737499604467
+}
