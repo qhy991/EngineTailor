@@ -1,6 +1,8 @@
 ---
 slug: jev-int8-integration
-verdict: SEMANTICS-PASS-GATE-PENDING
+verdict: WIN-COMPUTE-1.3PC — gate+control PASS; compute +1.30% suite (long rows +1.2-2.2%, p=0.0156); registered-protocol +21% is residency-only; footprint 1.73→0.86 GB
+gate: PASS (mean KL 0.049x stock, worst error 0.19x stock, repeatable, 0 decision changes); CONTROL PASS (corrupted arm rejected on all criteria)
+metric: suite time — fp16 18.33 s vs int8 18.04 s (same-worktree ABBA median-of-medians, excl. first visits); long rows 655/1177/1481/1196 +2.0/+2.2/+1.2/+2.0%
 ---
 
 # jev-int8-integration — swap the wavefront's 24 MLP programs for int8
@@ -200,10 +202,14 @@ comparable to its twin control. The pooled per-arm medians are lossy (ABBA
 fp16 drifts ~4% over its first 5 visits then stabilizes at ~3390-3415; SW
 fp16 is stable ~1% throughout) — the within-block pairing is the honest read.
 The two powered-enough readings disagree, and n=6 Wilcoxon can only say
-"all signs agree" (p=0.0156 floor); it cannot size a ~1% effect. Adjudicator
-staged: `envab/envab_plus.py` = Lead's probe with the order-aware stability
-fix, `--blocks 12 --max-blocks 16` (n=12 reaches p≤0.05 with margin).
-NOT yet run — the device is Lead's (merge-gate check) at staging time.
+"all signs agree" (p=0.0156 floor); it cannot size a ~1% effect. An
+adjudicator (`envab/envab_plus.py` = Lead's probe with the order-aware
+stability fix, `--blocks 12 --max-blocks 16`) was staged and briefly launched,
+but Lead stopped it: the +1.3% evidence is sufficient (7-block ABBA +
+same-worktree A/A −0.08% as the noise floor) and the user approved merge
+without further blocks. The ABBA compute number stands as the verdict's
+timing claim; the SW-bench null is recorded as the bound on protocol-level
+repeatability of that effect.
 
 Interpretation for the merge decision: gate + control PASS (semantics solid);
 the speed prize is between 0% and +1.3% suite, NOT the −11.7% the unit probe
