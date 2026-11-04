@@ -1060,3 +1060,36 @@ PAD=1408. The int8@1408 = 11.944 ms here again confirms ~12.0 ms as the clean
 figure (Step 27). Receipt:
 `runs/jev-int8-ane-probe/step29_fp16_int8_interleaved.json`; script
 `fp16_int8_interleaved.py`.
+
+## Step 30 — the deployed-shape fixed floor is 2.32 ms (IO) and is itself column-scaling; compute shares corroborate the mechanism (DONE)
+
+Step 29's "floor" was the N=64 small-program floor; the operationally relevant
+floor for the DEPLOYED fixed PAD=1408 shape (and any right-sized design) is the
+PURE PASSTHROUGH cost at the same shape — what a chunk pays even with ~0 real
+columns. `fixed_vs_variable.py` measures passthrough AND MLP (int8, fp16) at
+N ∈ {64, 1408} in one locked process, interleaved, R=13. Receipt
+`step30_fixed_vs_variable.json`.
+
+| N | passthrough (IO floor) | mlp_int8 | mlp_fp16 | int8 compute | fp16 compute |
+|---|---|---|---|---|---|
+| 64 | 0.264 | 0.829 | 1.378 | 0.565 (fixed 32%) | 1.114 (fixed 19%) |
+| 1408 | **2.320** | 11.803 | 17.279 | 9.483 (fixed 20%) | 14.959 (fixed 13%) |
+
+**Verdict — two refinements to the decomposition.** (1) **The true per-call
+IO/invocation floor at the deployed 1408 shape is 2.32 ms** (not the 2.88 ms
+dense-conv of Step 17, and much larger than the 0.26 ms it costs at N=64). So
+even a hypothetical zero-column chunk at PAD=1408 costs ~2.32 ms; the remaining
+9.48 ms (int8) / 14.96 ms (fp16) is the conv+SiLU compute. (2) **The IO floor
+is itself column-scaling** (0.264 → 2.320 ms from N=64 to N=1408) — moving the
+[1,2048,1,N] fp16 feed in and the result out costs bandwidth proportional to N,
+so it is not a pure constant. This means the Steps 25–26 K-analysis, which
+treated the floor as a fixed ~0.89 ms (the N=64 MLP), UNDERSTATES the floor at
+large shapes — but that only makes K>2 look WORSE (more chunks × a floor that
+grows with the very shape you're trying to shrink), so the K=2 conclusion is
+robust to this refinement. (3) **The compute shares corroborate the central
+mechanism cleanly:** at 1408, int8 compute (9.48 ms) is 1.58x smaller than fp16
+(14.96 ms) — matching the ~1.6x ANE-integer-pipeline advantage — while the IO
+floor (2.32 ms) is precision-independent, which is exactly why the headline
+speedup (17.28/11.80 = 1.46x) sits below the 1.58x compute ratio. Receipt:
+`runs/jev-int8-ane-probe/step30_fixed_vs_variable.json`; script
+`fixed_vs_variable.py`.
