@@ -782,3 +782,47 @@ simple "grows monotonically" Step 20 suggested. This corrects Steps 20–21's
 mechanism; the candidate lever remains but its EV must be measured per-row
 under realistic load, not extrapolated from idle slopes. Receipt:
 `runs/jev-int8-ane-probe/step22_cache_knee.json`; script `cache_knee.py`.
+
+## Step 23 — bucket-tuning under load is NOISE; no optimal-bucket structure (DONE; methodological null)
+
+Step 22 found a non-monotonic under-load peak (N512 2.51x); a bucketed scheme
+would want to pick tile sizes at the under-load cost minima. `bucket_map.py`
+maps N ∈ {128,192,256,320,384,448,512,640,768,896,1024,1280,1408} under idle vs
+a saturating DRAM bandwidth load. The FIRST run (all-idle then all-bw, medians
+only, no samples) gave absurd values — N384 ratio 0.81 (FASTER under load),
+N192 1.00 — clear thermal-drift artifacts, and reported "local minima" at
+[128,256,384,1024]. The REDO (interleaved idle/bw per round, 9 rounds, samples
+stored, median + IQR, both locks) shows those minima were NOISE. Receipt
+`step23_bucket_map.json` (the redo).
+
+| N | idle median (IQR) | bw median (IQR) | ratio |
+|---|---|---|---|
+| 128 | 3.38 (2.43) | 3.43 (1.35) | 1.02 |
+| 256 | 4.63 (2.57) | 5.41 (2.92) | 1.17 |
+| 384 | 6.67 (3.59) | 7.57 (2.49) | 1.14 |
+| 512 | 10.45 (4.21) | 9.07 (3.33) | 0.87 |
+| 768 | 12.57 (1.64) | 14.00 (3.17) | 1.11 |
+| 1024 | 15.45 (3.57) | 17.73 (1.02) | 1.15 |
+| 1408 | 17.31 (4.20) | 22.81 (4.59) | 1.32 |
+
+**Verdict — there is NO measurable optimal-bucket structure; do not tune bucket
+sizes to the under-load curve.** (1) The interleaved redo has IQR of 1–6 ms per
+point — the same order as the differences between neighbouring N — so ratios
+scatter around 1.0 (0.86–1.32, several <1) and the noise-filtered
+candidate-bucket set is EMPTY. (2) The idle medians here are INFLATED vs the
+clean Step-19 run (N128: 3.38 vs 0.98 ms) because the co-resident bandwidth
+thread and interleaved switching perturb even the "idle" pass — under-load
+timing of small tiles on this shared SoC is not stable enough to resolve
+bucket-level differences. (3) Therefore the N512 peak in Step 22 should also be
+read as within-noise at the single-point level, not a reliable feature to
+design around. **What survives for the lever (unchanged, from the clean Step-19
+IDLE curve): the int8 MLP scales 8.43 µs/col + 0.33 ms floor, so right-sizing
+to the row's column count recovers the padding waste — that is a robust,
+large, monotone idle effect.** The under-load AMPLIFICATION (Steps 20–22) is
+real in direction (big tiles hurt more under DRAM contention) but its exact
+magnitude per tile-size is NOT stably measurable at this granularity, so it
+must not be used to pick bucket sizes. A bucketed/right-sized cell should choose
+buckets by the clean IDLE curve (monotone, well-fit) and the row column-count
+distribution, and measure the under-load benefit end-to-end at the gate/bench,
+not by microbenchmark. Receipt:
+`runs/jev-int8-ane-probe/step23_bucket_map.json`; script `bucket_map.py`.
