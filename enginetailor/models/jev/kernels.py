@@ -29,6 +29,21 @@ per-op dtype promotion — the exact failure mode that made the prior
 COMPUTE_DTYPE=mx.float16 the tower stays uniformly FP16 and its GEMMs take
 the measured ~14-20 % FP16 gain.
 
+VERDICT (jev-preblock-gemm-m4, runs/jev-preblock-gemm-m4/): with
+JEV_VISION_PREBLOCK_GEMM != "0" (default on) the eager pre-block's
+patch_embed conv3d — kernel == stride, each input pixel row read exactly
+once — is replaced by the equivalent GEMM h = hidden_states @ W.T + b,
+where W = w.transpose(0, 4, 1, 2, 3).reshape(O, C*D*H*W) is precomputed
+once per tower instance from the MLX Conv3d weight (O, D, H, W, C). The
+flat input is in (C, D, H, W) memory order while the conv weight flattens
+as (D, H, W, C); the (0, 4, 1, 2, 3) transpose is exactly the permutation
+reconciling the two — an earlier attempt that skipped it failed the gate
+catastrophically, so do not "simplify" it. Numerics: pure K-reassociation;
+per-element max |delta| ~1.3e-5 at |h| ~8.6 on the 4820-patch grid (row
+655), tower output max-abs delta ~0.09 there and ~0.01 on the 624-patch
+grid (row 673) — see runs/jev-preblock-gemm-m4/probe-numerics.json.
+Rollback: JEV_VISION_PREBLOCK_GEMM=0 restores the verbatim conv3d call.
+
 Installed by engine.Engine after weight eval when JEV_VISION_COMPILE != "0"
 (default on); the stock eager path is fully restored by JEV_VISION_COMPILE=0.
 """
@@ -37,10 +52,15 @@ import os
 import mlx.core as mx
 
 ENV_VAR = "JEV_VISION_COMPILE"
+PREBLOCK_GEMM_ENV = "JEV_VISION_PREBLOCK_GEMM"
 
 
 def enabled():
     return os.environ.get(ENV_VAR, "1") != "0"
+
+
+def preblock_gemm_enabled():
+    return os.environ.get(PREBLOCK_GEMM_ENV, "1") != "0"
 
 
 class CompiledVisionTower:
@@ -62,10 +82,29 @@ class CompiledVisionTower:
         self.compute_dtype = compute_dtype
         self._compiled = {}
         self._orig_call = tower.__class__.__call__
+        self._preblock_gemm = None
+
+    def preblock_weight(self):
+        """The patch_embed conv3d as a GEMM weight, precomputed once per tower.
+
+        The flat input is in (C, D, H, W) memory order while the MLX Conv3d
+        weight (O, D, H, W, C) flattens as (D, H, W, C); the (0, 4, 1, 2, 3)
+        transpose reconciles the two orders. Kernel == stride, so the conv
+        equals hidden_states @ W.T + b up to K-reassociation rounding.
+        """
+        if self._preblock_gemm is None:
+            w = self.tower.patch_embed.proj.weight
+            W = w.transpose(0, 4, 1, 2, 3).reshape(w.shape[0], -1)
+            b = self.tower.patch_embed.proj.bias
+            mx.eval(W, b)
+            self._preblock_gemm = (W, b)
+        return self._preblock_gemm
 
     def install(self):
         tower, compiled = self.tower, self._compiled
         compute_dtype = self.compute_dtype
+        use_gemm = preblock_gemm_enabled()
+        outer = self
 
         def make_compiled(cu):
             # cu must be a closure constant, never a traced argument: the stock
@@ -80,6 +119,12 @@ class CompiledVisionTower:
             return mx.compile(body)
 
         def __call__(self, hidden_states, grid_thw, **kwargs):
+            if use_gemm:
+                W, b = outer.preblock_weight()
+                h = hidden_states @ W.T + b
+            else:
+                # stock pre-block, verbatim from VisionModel.__call__
+                h = tower.patch_embed(hidden_states)
             key = tuple(int(v) for v in grid_thw.reshape(-1).tolist())
             if key not in compiled:
                 cu_list = []
@@ -100,8 +145,6 @@ class CompiledVisionTower:
                 compiled[key] = (make_compiled(mx.array(cus, dtype=mx.int32)),
                                  pos, rpe)
             fn, pos, rpe = compiled[key]
-            # stock pre-block, verbatim from VisionModel.__call__
-            h = tower.patch_embed(hidden_states)
             h = h + pos
             seq_len = h.shape[0]
             h = h.reshape(seq_len, -1)
@@ -114,3 +157,4 @@ class CompiledVisionTower:
     def restore(self):
         self.tower.__class__.__call__ = self._orig_call
         self._compiled.clear()
+        self._preblock_gemm = None
