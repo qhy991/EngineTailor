@@ -106,3 +106,19 @@ Process note: attempts 1-4 aborted on run.py's source-identity checks, all self-
 an in-tree `--out` dir, an in-tree RESULT.md append racing the start check, and a RESULT.md
 commit racing the end-of-collect re-check. Rule, now complete: from launch to verdict,
 zero git/filesystem activity in the worktree.
+
+## Step 5 — twin bench: RUN 1 (3 blocks) REJECTED ON POWER, rerun with 12
+
+Run 1 (`--blocks 3 --max-blocks 16`, all 3 blocks valid, stable, uncontaminated):
+
+- Block wall times (s): candidate 17.68 / 17.70 / 17.67; baseline 21.37 / 21.38 / 21.31;
+  twin 21.37 / 21.38 / 21.30.
+- **workload_gain +21.14%** (candidate), twin A/A gain +0.007% (apparatus clean,
+  `usable: true`, `all_stable: true`).
+- Verdict: BENCH REJECT — not on effect but on power: with n=3 block pairs the Wilcoxon
+  signed-rank minimum achievable p is 0.125 > ALPHA 0.05, so `admitted` is unreachable at
+  3 blocks even with a perfectly consistent 21% effect. The MISSION floor of 3 blocks is a
+  minimum, not a sufficiency; the shipped fp16-wavefront bench used 12.
+- Rerun launched with `--blocks 12 --max-blocks 16` (the shipped configuration).
+- Receipts: run 1 kept at `/tmp/jev-int8-integration-bench-3blk/`
+  (`bench.json`, `blocks.jsonl`, `visits/`).
