@@ -71,7 +71,11 @@ against `~/.claude/cache/enginetailor-jev-ane-mlp/1408.mlpackage/`:
 
 ## Step 3 — gate (IN PROGRESS)
 
-Launch: `gate_final --model $MODEL --workload $WL --anchors $ANCHORS --out
-runs/jev-int8-integration/gate` under both locks with `JEV_ANE_MLP_INT8=1`,
-after the source commit de3ca6ed5 (`run.py`'s clean-tree check requires it).
-Result pending.
+First launch failed before collecting anything: I committed the RESULT.md
+update *while* the gate was mid-collection; `run.py`'s end-of-collection
+clean-tree re-check correctly raised "source changed during collection" and the
+gate aborted (no judge ran, no receipts consumed). The tree has been clean at
+`e89466397` since. Relaunched after `rm -rf runs/jev-int8-integration/gate`
+(the aborted run had created the directory): `gate_final --model $MODEL
+--workload $WL --anchors $ANCHORS --out runs/jev-int8-integration/gate` under
+both locks with `JEV_ANE_MLP_INT8=1`. Result pending.
