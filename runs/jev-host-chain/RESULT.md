@@ -89,11 +89,51 @@ achievable by output-layout changes. The v3 code is semantically exact
 (max|dp| 0.0) but delivers no measured wall-clock gain, so it is NOT a win;
 kept on this branch as a documented dead end rather than merged.
 
-Remaining honest levers for the join_eval (all GPU-side, QUEUE §4 warns GPU
-GEMM is closed, but these are scheduling not kernels): (a) batch the per-unit
-join into fewer, larger GPU realizations (e.g. defer the residual add and
-realize two units' joins together); (b) keep the MLP output on the GPU and
-avoid the host round-trip entirely for the k=1 unit of each layer (feed it
-directly to the next chunk's feed-build). Both need a fresh probe before any
-claim. Recorded here as the only untried directions; not pursued in this task
-without a measured basis that they beat the mixer-overlap schedule.
+## Step 4 — deferred/batched join realization (DONE; also does not pay)
+
+`join_batch_probe.py` (both locks) A/B on the committed v3 engine, row 655:
+
+| mode | t_text (s) | max|dp| | join_eval (ms) | feed_eval (ms) |
+|---|---:|---:|---:|---:|
+| baseline (per-unit realize, n=48) | 3.340 | 0.0 | 432.5 | 238.4 |
+| deferred (realize at end, n=1) | 3.324 | 0.0 | **2.4** | **638.7** |
+
+Receipts: `join_baseline.json`, `join_deferred.json`.
+
+The deferred variant's join_eval collapses (432 → 2.4 ms; the per-realization
+fixed overhead × 48 was the whole of the measured join_eval), but the GPU work
+**moves into feed_eval** (238 → 639 ms): the next unit's `mx.eval(feed)` must
+realize the lazy residual `hks[k] = hm + ymx` anyway, because the ANE needs a
+materialized feed. End-to-end the two are identical (3.340 vs 3.324 s; the
+small delta is noise / marginal fusion). **The join_eval is intrinsic per-unit
+GPU realization of ~5.7 MB that the dependency chain forces once per unit,
+independent of where it is scheduled** — not removable overhead.
+
+## Verdict: **STOP (measured falsifier)**
+
+The host chain is not a wall-clock lever on this schedule:
+
+1. The per-unit copies are free (unified memory; copy_down ≤ 1 ms, copy_up
+   ≤ 0.3 ms per row — falsifier step 1). The QUEUE.md premise (recover the
+   copies) is falsified as written.
+2. The ANE-side output transpose is free and exact but does not reduce the
+   join (step 3): join_eval unchanged (~400–580 ms across runs).
+3. Deferring the join realization relocates it into feed_eval with zero
+   end-to-end change (step 4). The ~430 ms is forced per-unit GPU work.
+4. The GPU mixer lane already overlaps the ANE predict lane (only unit 0's
+   mixer ever blocks; QUEUE #1's ABBA showed the int8 lane win is ~85%
+   hidden). What remains exposed on the long-row critical path after
+   predict+mixer overlap is exactly this forced per-unit realization, and it
+   is compute, not chain overhead.
+
+The v3 source change (`f93e24f48`) is semantically exact (max|dp| = 0.0) but
+delivers no measured gain; per AGENTS.md it is NOT merged — this branch
+records the falsifier and the two priced dead ends. Suite timing is therefore
+not claimed; no gate/bench run (nothing to admit).
+
+What this task did NOT do: touch short rows (wavefront never engages there);
+try GPU-kernel changes (QUEUE §4 closed GPU GEMM/kernel work); try avoiding
+the host round-trip entirely for same-layer chunk pairs (would need the
+next chunk's feed built from a GPU-resident y — a different decomposition,
+left as the one structurally-different idea, unpriced).
+
