@@ -1359,3 +1359,31 @@ device, or fold the repack into the program) — a cell/merge decision, the
 user's call, not this branch's. Recorded as the priced ceiling. Receipt:
 `runs/jev-int8-ane-probe/step38_host_roundtrip.json`; script
 `host_roundtrip_bound.py`.
+
+## Step 39 — feed-buffer allocation cost: 0.036 ms/predict, validates the reused-buffer methodology (DONE)
+
+Every prior timing allocates the feed ONCE and reuses it; the real request
+loop builds a fresh feed per layer/chunk. If Core ML's host→device staging
+depended on the buffer address (no allocator reuse), per-call allocation would
+add an unpriced cost — and the probe's reused-buffer numbers would overstate
+the speedup. `buffer_alloc_cost.py`: one int8 layer-0 PAD=1408 program, warm,
+R=13 interleaved rounds of (a) predict on the REUSED feed vs (b) predict on a
+FRESH `feed.copy()` allocated immediately before each call. Both locks.
+Receipt `step39_buffer_alloc.json`.
+
+| pattern | median (ms) |
+|---|---|
+| reused feed | 12.096 |
+| fresh feed per call | 12.132 |
+| **alloc delta** | **0.036 ms/predict** |
+
+**Verdict — allocation cost is real but tiny: 0.036 ms/predict × 48 = 1.7
+ms/request (~0.6% of the int8 lane).** Two consequences. (1) It closes the
+last unpriced per-predict host term — distinct from Step 38's feed-REPACK
+(0.516 ms, building the new feed's contents); this is the allocation/staging
+of an already-filled buffer, and it is ~14x cheaper. (2) It VALIDATES the
+probe's methodology: real fresh-buffer requests are only ~0.3% slower per
+predict than the reused-buffer measurements, so no prior ratio or verdict is
+affected by the reused-feed simplification. Receipt:
+`runs/jev-int8-ane-probe/step39_buffer_alloc.json`; script
+`buffer_alloc_cost.py`.
