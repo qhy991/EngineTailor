@@ -563,3 +563,47 @@ per-program dispatch floor × 24 programs is ~69 ms of overlap-exposed fixed
 cost that int8 cannot shrink. Receipt:
 `runs/jev-int8-ane-probe/step17_overhead_decomp.json`; script
 `overhead_decomp.py`.
+
+## Step 18 — true zero-compute floor; Step 12's "fixed overhead" is a fixed-SHAPE artifact (DONE; corrects Steps 12 & 17)
+
+Step 17's identity-conv control used `weight = ones((2048,2048,1,1))` — a DENSE
+conv (2048·2048·1408·2 = 11.8 GFLOP), not "~zero math" as I claimed — so its
+2.88 ms was not the true floor. Step 18 (`overhead_floor.py`) measures the
+genuine zero-compute floor (a pure `identity(x)` passthrough, no conv) and,
+critically, builds the MLP with the input spec DECLARED AT N columns (N=64 and
+N=1408), not padded to 1408. All CPU_AND_NE, both locks, 1 warmup + 11 timed
+predicts, median. Receipt `step18_floor.json`. Config: hidden=2048,
+intermediate=6144 → MLP = (2048·6144·2 + 6144·2048)·N·2 FLOP.
+
+| program | N=64 | N=1408 |
+|---|---|---|
+| passthrough (zero-compute floor) | 0.239 ms | 2.343 ms |
+| identity conv (dense, 11.8 GFLOP@1408) | 0.376 ms | 2.901 ms |
+| mlp_int8 | **0.921 ms** | 12.055 ms |
+| mlp_fp16 | 1.439 ms | 17.332 ms |
+
+Derived (ANE): MLP throughput = 4.83 GFLOP@N64 → **5.25 TFLOP/s** (int8), and
+106.3 GFLOP@N1408 → **8.82 TFLOP/s** (int8) / 6.13 TFLOP/s (fp16). The pure
+call/IO floor at the full 1408-column shape is **2.34 ms** — NOT the 2.88 ms
+Step 17 reported (that included 11.8 GFLOP of real conv compute); Step 17's
+"compute share" is therefore understated by ~0.5 ms. The conv-op itself is
+cheap (identity−passthrough = 0.14 ms @64, 0.56 ms @1408).
+
+**Verdict — the important correction: the MLP predict DOES scale with columns
+when the graph is compiled at a small shape** (0.92 ms @N64 → 12.06 ms @N1408,
+~13x). Step 12's flat "100% fixed overhead" (slope ≈0 across 64→1393) is NOT a
+hardware constant: it is an artifact of compiling the graph at the FIXED padded
+1408-column input spec and zero-padding — the ANE compiler fixes the tile to
+1408 columns, so every predict evaluates all 1408 regardless of how many are
+nonzero. Step 13's dense-fill control (also flat) confirms the ANE does not
+short-circuit zero columns. So the correct statement is: **for the wavefront's
+actual fixed-shape (PAD=1408) deployment, per-predict cost is column-insensitive
+and ~fixed at ~12 ms int8 / ~17.3 ms fp16** — but this is a consequence of the
+fixed-shape compile, and a small-shape compile would cost far less at low
+column counts. Implication for the wavefront: the fixed 1408-column padded tile
+is what forces ~12 ms/predict even on short-column rows; a per-row right-sized
+tile (compile at the row's actual column count, or a small set of bucket sizes)
+would recover most of the gap (N=64 → 0.92 ms vs 12 ms). This reframes Steps 12
+& 13: the "fixed overhead" they measured is real FOR THE DEPLOYED SHAPE, but it
+is chosen by the padding, not imposed by the hardware. Receipt:
+`runs/jev-int8-ane-probe/step18_floor.json`; script `overhead_floor.py`.
