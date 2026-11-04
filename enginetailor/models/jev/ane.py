@@ -51,6 +51,18 @@ WAVEFRONT_T_MAX = 2 * PAD  # 2816: the largest T whose K=2 chunks fit PAD
 # The eligibility rule stays keyed to the admitted K=2 shape (2*PAD) even when
 # K is overridden, so the served row set never changes with the chunk count.
 K_OVERRIDE_ENV = "JEV_ANE_WAVEFRONT_K"
+# int8 MLP programs (task jev-int8-integration): per-output-channel int8
+# weights via coremltools linear_quantize_weights (no host prescale -- the
+# probe-7 2^8 recipe is NOT used). Unit probe: runs/jev-int8-ane-probe/RESULT.md
+# (1.364x faster at PAD=1408, rel-RMSE 2.0e-2). Default off until the
+# semantics-first order (free-running long cells, gate_final + --control)
+# passes; JEV_ANE_MLP_INT8=1 opts in.
+INT8_ENV = "JEV_ANE_MLP_INT8"
+INT8_FORMAT = "jev-ane-mlp-int8-v1"
+# The probe-6/7 size guard: an int8 program's payload is int8 weights
+# (~37.8 MB for the 2048/6144/2048 MLP); an fp16 program is ~75.5 MB.
+INT8_EXPECTED_BYTES = 37_802_092
+INT8_SIZE_GUARD = 0.02
 
 # (K, PAD) pairs proven on this host: PAD is the smallest multiple-of-16
 # program shape covering the longest chunk of the longest eligible row
@@ -63,6 +75,10 @@ _warned = set()
 
 def enabled():
     return os.environ.get(ENV_VAR, "1") != "0"
+
+
+def int8_enabled():
+    return os.environ.get(INT8_ENV, "0") == "1"
 
 
 def _k_and_pad():
@@ -126,9 +142,13 @@ class Wavefront:
         return h.hexdigest()[:24]
 
     def _package_path(self, ct, w, layer, pad):
+        fmt = INT8_FORMAT if int8_enabled() else FORMAT
         d = hashlib.sha256(("%s|%s|%d|%d|%s" % (
-            FORMAT, ct.__version__, layer, pad, self._weight_digest(w, layer))).encode()).hexdigest()[:32]
+            fmt, ct.__version__, layer, pad, self._weight_digest(w, layer))).encode()).hexdigest()[:32]
         return _cache_dir() / ("%d.mlpackage" % pad) / ("%s.mlpackage" % d)
+
+    def _dir_bytes(self, p):
+        return sum(f.stat().st_size for f in Path(p).rglob("*") if f.is_file())
 
     def _compile_program(self, ct, w, layer, path, pad):
         from coremltools.converters.mil import Builder as mb
@@ -164,9 +184,28 @@ class Wavefront:
         model = ct.convert(prog, convert_to="mlprogram", compute_precision=ct.precision.FLOAT16,
                            compute_units=ct.ComputeUnit.CPU_AND_NE,
                            minimum_deployment_target=ct.target.iOS18)
+        if int8_enabled():
+            # task jev-int8-integration: per-output-channel int8 weights, no
+            # host prescale (the probe-7 2^8 recipe is falsified; see
+            # runs/jev-int8-ane-probe/RESULT.md). Weight scales are computed
+            # per-channel by coremltools from the weights; the fp16 activation
+            # enters the weight dequant at full precision.
+            from coremltools.optimize.coreml import (OpLinearQuantizerConfig,
+                                                     OptimizationConfig,
+                                                     linear_quantize_weights)
+            cfg = OptimizationConfig(global_config=OpLinearQuantizerConfig(
+                mode="linear_symmetric", dtype="int8", granularity="per_channel"))
+            model = linear_quantize_weights(model, config=cfg, joint_compression=False)
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_name(".%s.tmp-%d.mlpackage" % (path.stem, os.getpid()))
         model.save(str(tmp))
+        if int8_enabled():
+            nbytes = self._dir_bytes(tmp)
+            if abs(nbytes - INT8_EXPECTED_BYTES) / INT8_EXPECTED_BYTES > INT8_SIZE_GUARD:
+                raise RuntimeError(
+                    "int8 size guard failed: %d bytes vs expected %d (an fp16 "
+                    "program must not be cached as an int8 result)"
+                    % (nbytes, INT8_EXPECTED_BYTES))
         os.rename(str(tmp), str(path))
         return model
 
