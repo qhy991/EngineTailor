@@ -111,33 +111,42 @@ recipe on this Core ML stack that is simultaneously ANE-placed and precise
 enough.** The earlier "reopen needs <1e-4 free-running" trigger is now moot:
 no mechanism on this stack reaches it.
 
-## Vision-ANE int8 cell — measured, decisively dead
+## Vision-ANE int8 cell — measured dead (fp16-comparable), with a correction
 
 The last un-measured cell: int8 on the vision tower (the text int8 MLP is
-admitted QUEUE #1). `int8_vision_probe.py` built ONE int8 block-0 vision MLP
-with the admitted recipe (per-channel linear_symmetric, no host prescale) and
-measured at N=4820 / pad=4832 (both locks; receipt /tmp/int8_vision.json;
-block refs from /tmp/eager_caps.npz):
+admitted QUEUE #1). Recipe = admitted per-channel linear_symmetric, no host
+prescale, at N=4820 / pad=4832 (both locks). Placement/speed/disk/local:
 
-- **Placement: 5/5 compute ops on MLNeuralEngineComputeDevice** (int8 DOES
-  place, unlike fp32). Speed **10.33 ms** (fp16-ANE 13.77, GPU 24.53); disk
-  **8.42 MB** vs fp16 16.80 MB (half). So int8 is attractive on every axis
-  EXCEPT the one that matters.
-- **Local error (block 0): rel-RMSE 8.24e-3, max|d| 0.106** — ~2.5x the fp16
-  local error (3.26e-3), as expected from weight rounding on a 1024->4096
-  ->1024 MLP.
-- **Free-running (feed each block the prior int8 output): rel-RMSE 8.3e-3 @
-  blk0 -> 26.5 @ blk5 -> 1.21 @ blk23.** At block 5 the int8 output is 26x
-  the reference (max|d| 114.7) — a full collapse, vs fp16's survivable-to-
-  blk5 9.2e-3. int8 is ~450x worse than fp16 free-running by block 5.
+- **Placement: 5/5 compute ops on MLNeuralEngineComputeDevice** (int8 places,
+  unlike fp32). Speed **10.33 ms** (fp16-ANE 13.77, GPU 24.53); disk **8.42
+  MB** vs fp16 16.80 MB (half). Local rel-RMSE **8.24e-3** (fp16 3.26e-3).
 
-**Mechanism (the real lesson):** this is not a precision knob. The int8
-weight rounding perturbs each MLP output; through the residual that perturbed
-hidden feeds the NEXT block's LayerNorm, reshaping the activation
-distribution and tripping the outlier-channel explosion catastrophically by
-block 5. fp16's smaller perturbation reaches the same cliff more slowly
-(flips at blk23). Both die; int8 dies faster. The tower's late-block dynamic
-range (abs-max 6327) is a cliff, and ANY sub-fp32 ANE precision walks off it.
-Combined with the fp32 result (off-ANE, 58.9 ms), the vision tower has NO
-viable ANE offload: int8 catastrophic, fp16 flips decisions, fp32 off-device
-and slower than GPU. **Cell closed; do not reopen on this Core ML stack.**
+**CORRECTION (fair comparison, `reproduce_compounding.py`, per-block correct
+weights, receipt /tmp/reproduce_compounding.json):** an earlier int8 probe
+(`int8_vision_probe.py`) reported a free-running collapse to rel-RMSE 26.5 @
+blk5. That was an ARTIFACT — it built ONE block-0 program and used it for ALL
+24 blocks (wrong-weight substitution), and a same-probe fp16 arm reproduces
+the identical 26.5, proving the collapse was the weight mismatch, not the
+precision. The FAIR per-block-correct-weight comparison:
+
+| block | fp16 rel-RMSE | int8 rel-RMSE |
+|-------|---------------|----------------|
+| 0     | 3.23e-3       | 8.24e-3        |
+| 5     | 9.17e-3       | 2.08e-2        |
+| 23    | 5.79e-2       | 8.62e-2        |
+
+int8 is only ~1.5-2.3x worse than fp16 free-running — the SAME regime, both
+compounding toward the decision-flipping 5.8-8.6e-2 by blk23. **int8 is NOT
+catastrophic; it is fp16-comparable, and both are semantically dead** (fp16's
+flip is independently confirmed by the real-path gate runs: max|dp| 0.609 /
+0.807). The "dynamic-range cliff trips catastrophically at blk5 for int8"
+claim is retracted; the correct statement is the tower's late-block dynamic
+range (abs-max 6327) makes ANY sub-fp32 ANE precision compound to a decision
+flip over 24 blocks, int8 marginally faster than fp16.
+
+Combined with fp32 (off-ANE, 58.9 ms), the vision tower has no viable ANE
+offload: int8 and fp16 both flip decisions, fp32 off-device and slower than
+GPU. **Cell closed; do not reopen on this Core ML stack.** (Lesson: a
+free-running arm that substitutes one block's program for all blocks measures
+weight mismatch, not precision — the text int8 probe avoided this by building
+all 24 per-layer programs.)
