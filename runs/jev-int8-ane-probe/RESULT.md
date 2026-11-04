@@ -878,3 +878,54 @@ row (1177) and is best captured by MORE, SMALLER chunks (K>2), not by
 right-sizing the K=2 tile. Receipt: `runs/jev-int8-ane-probe/step24_tlen1177.jsonl`;
 capture script `/tmp/et-s24-capture.sh` (runtime monkeypatch, no source change);
 per-row table computed from workload `tokens` (validated = T) + Step-19 curve.
+
+## Step 25 — MEASURED K∈{2,3,4} pricing REFUTES Step 24's K>2 lever; the K-sweep's K=2 was right (DONE; corrects Step 24)
+
+Step 24 projected K=4 would recover ~660 ms/request on row 1177 from the
+Step-19 linear fit (right-size 572 → ~5.15 ms). That projection is WRONG, and
+measuring the actual per-shape costs shows why. `k_sweep_pricing.py` builds the
+int8 MLP at the exact max-chunk-len each (row, K) produces (ane.py uses ONE PAD
+family per K, so all chunks pay the max-chunk-len tile), times each (both
+locks, 1 warmup + 13 predicts, median, layer 0), and prices the per-layer
+predict-lane = Σ_chunks cost(max_chunk_len). Receipt `step25_kpricing.json`.
+
+Measured per-shape costs (ms): N=64→0.89, 572→4.72, 669→5.64, 763→6.14,
+892→7.10, 1144→9.20, 1338→10.72, 1393→10.98, 1408→11.98. Per-call floor
+(N=64) = **0.89 ms** (not the 0.33 ms Step-19 fit intercept — at small N the
+fixed floor dominates).
+
+| row | K | chunk lens | lane ms/layer | recovered vs K=2 | /request (24L) |
+|---|---|---|---|---|---|
+| 1177 | 2 | [1144,1144] | 18.39 | 0 | 0 |
+| 1177 | 3 | [763,762,763] | 18.43 | **−0.04** | −1.0 |
+| 1177 | 4 | [572,572,572,572] | 18.88 | **−0.49** | **−11.8** |
+| 1481 | 2 | [1338,1338] | 21.45 | 0 | 0 |
+| 1481 | 3 | [892,892,892] | 21.31 | +0.14 | +3.3 |
+| 1481 | 4 | [669,669,669,669] | 22.57 | **−1.12** | −27.0 |
+| 655 | 2 | [1393,1393] | 21.95 | 0 | 0 |
+| 655 | 3 | [929,928,929] | 23.15 | −1.19 | −28.6 |
+| 655 | 4 | [696,697,697,696] | 22.96 | −1.00 | −24.0 |
+| 1196 | 2 | [1366,1367] | 21.65 | 0 | 0 |
+| 1196 | 3 | [911,911,911] | 22.53 | −0.88 | −21.1 |
+| 1196 | 4 | [683,683,684,683] | 22.50 | −0.85 | −20.4 |
+
+**Verdict — K>2 does NOT save predict time on the real rows; it LOSES (or ties)
+even before the join/host overhead the K-sweep measured.** The mechanism: the
+int8 predict cost is only WEAKLY sublinear in N because of the ~0.89 ms fixed
+per-call floor, so splitting a row into K chunks pays that floor K times. For
+row 1177, 2×cost(1144)=18.39 ms vs 4×cost(572)=18.88 ms — K=4 is SLOWER by
+0.49 ms/layer (−11.8 ms/request), and adding the K-sweep's per-chunk join/host
+overhead makes it worse still. Only row 1481/K=3 shows a tiny +3.3 ms/request
+predict-lane gain, far below what the extra join would cost. **So Step 24's
+"the real lever is K>2, ~660 ms/request" is REFUTED by measurement — it came
+from extrapolating the Step-19 linear fit (0.33 ms intercept) into the small-N
+regime where the true fixed floor is 0.89 ms.** The `jev-k-sweep` task's K=2
+choice is VINDICATED for the current per-shape cost structure: the predict-lane
+is already near-flat in K, and K=2 minimizes the number of floor-paying
+invocations. This also closes the right-sizing direction: neither right-sizing
+the K=2 tile (Step 24: small) nor increasing K (Step 25: negative) recovers
+meaningful predict time on the real timing mix. The probe's earlier concern
+that the K-sweep rested on a falsified premise is resolved — the premise was
+wrong but the conclusion stands, for a measured reason (the fixed per-call
+floor). Receipt: `runs/jev-int8-ane-probe/step25_kpricing.json`; script
+`k_sweep_pricing.py`.
