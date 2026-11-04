@@ -97,3 +97,7 @@ once from my own mid-run commit, once because `--out` was inside the worktree
 `gate_final --control` on the same commit — passes only if the corrupted
 (class-swapped) candidate is rejected. Expected: CONTROL PASS (i.e. the
 control arm is judged FAIL). Launched with `--out /tmp/jev-int8-integration-gate-control`.
+
+Attempts 1-3 aborted on the run.py clean-tree check because my own RESULT.md
+append raced the run start (in-tree edits are forbidden while a measurement runs,
+not just commits). Relaunched on a restored clean tree; verdict pending.
