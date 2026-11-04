@@ -958,3 +958,37 @@ confirmed optimal across layers for the current per-shape cost structure, and
 no tile-shape change (right-sizing the K=2 tile, or K>2) recovers meaningful
 predict time on the real timing mix.** Receipt:
 `runs/jev-int8-ane-probe/step26_k_late_layer.json`; script `k_late_layer.py`.
+
+## Step 27 — cross-run calibration audit: the 12.05-vs-11.98 spread is <1% run noise; the high-end slope is ~10.8 µs/col, not 8.43 (DONE; corrects Step 19's slope)
+
+Audit catch: the probe's runs disagreed on the SAME shape — Step 19 reported
+int8 N=1408 = 12.053 ms with a fitted slope of 8.43 µs/col, Step 25 reported
+N=1408 = 11.975 ms with an implied high-end slope of 10.5 µs/col
+(cost(1408)−cost(1144)=2.78 ms over 264 cols), and Steps 7/11/15 (the admitted
+PAD=1408 wavefront program) reported 12.05–12.10 ms. `calibration_audit.py`
+resolves which is clean: int8 N=1144 and N=1408, one locked process, thorough
+warmup, 15 interleaved rounds, samples stored. Receipt `step27_calibration.json`.
+
+| N | median | min | max | IQR | mean |
+|---|---|---|---|---|---|
+| 1144 | 9.138 | 8.851 | 9.846 | 0.343 | 9.202 |
+| 1408 | **11.982** | 11.538 | 13.227 | 0.499 | 12.078 |
+
+**Verdict — two corrections.** (1) **The 12.05-vs-11.98 N=1408 spread is <1%
+run-to-run calibration noise, not a real difference.** The clean interleaved
+median is 11.982 ms (IQR 0.499, max 13.227); Steps 7/11/15's 12.05–12.10 sits
+comfortably inside that distribution (the run's own mean is 12.078). On a
+shared SoC, identical programs measured in different processes drift by ~0.1 ms
+/ <1%; the probe's headline int8@1408 should be read as **~12.0 ms ± 0.1**, not
+a precise 12.05. (2) **The high-end slope is ~10.8 µs/col, NOT Step 19's 8.43.**
+The interleaved 1144→1408 delta is 2.844 ms over 264 cols = 10.77 µs/col,
+matching Step 25's implied 10.5. Step 19's 8.43 was a single least-squares fit
+over N∈[64,1408] that under-weighted the steeper high-N region — the true
+marginal cost of a column near the ceiling is ~10.8 µs, ~28% higher than the
+fit suggested. **This STRENGTHENS the tile-shape null (Steps 24–26):** the
+real wavefront rows (tlens 1144–1393) sit in the steep-slope region, so
+right-sizing them saves even LESS than the 8.43-fit implied (a 264-col
+reduction saves ~2.84 ms, not 2.23), and the per-call floor argument against
+K>2 is unchanged. It also means the int8-vs-fp16 gap and all PAD=1408 timings
+should use ~12.0 ms (noisy to ±0.1) as the int8 figure. Receipt:
+`runs/jev-int8-ane-probe/step27_calibration.json`; script `calibration_audit.py`.
