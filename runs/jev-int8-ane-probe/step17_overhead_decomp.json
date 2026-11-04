@@ -1,0 +1,118 @@
+{
+  "identity@CPU_AND_NE": {
+    "samples_ms": [
+      3.959,
+      3.114,
+      2.884,
+      2.796,
+      2.878,
+      2.825,
+      2.883,
+      3.017,
+      3.089
+    ],
+    "median_ms": 2.884,
+    "load_s": 0.079
+  },
+  "identity@CPU_ONLY": {
+    "samples_ms": [
+      5.526,
+      5.113,
+      5.219,
+      5.033,
+      5.043,
+      5.113,
+      5.095,
+      5.127,
+      5.138
+    ],
+    "median_ms": 5.113,
+    "load_s": 0.036
+  },
+  "mlp_fp16@CPU_AND_NE": {
+    "samples_ms": [
+      18.843,
+      17.262,
+      17.784,
+      17.77,
+      17.68,
+      17.503,
+      17.296,
+      17.418,
+      17.451
+    ],
+    "median_ms": 17.503,
+    "load_s": 0.423
+  },
+  "mlp_fp16@CPU_ONLY": {
+    "samples_ms": [
+      61.737,
+      62.291,
+      62.484,
+      63.732,
+      63.64,
+      64.629,
+      63.632,
+      70.184,
+      72.26
+    ],
+    "median_ms": 63.64,
+    "load_s": 0.142
+  },
+  "mlp_int8@CPU_AND_NE": {
+    "samples_ms": [
+      12.219,
+      11.964,
+      12.009,
+      11.95,
+      11.929,
+      12.221,
+      12.023,
+      11.972,
+      11.933
+    ],
+    "median_ms": 11.972,
+    "load_s": 0.267
+  },
+  "mlp_int8@CPU_ONLY": {
+    "samples_ms": [
+      63.983,
+      63.078,
+      64.554,
+      63.349,
+      73.678,
+      73.074,
+      61.827,
+      61.768,
+      60.337
+    ],
+    "median_ms": 63.349,
+    "load_s": 0.129
+  },
+  "_decomp": {
+    "mlp_int8@CPU_AND_NE": {
+      "total_ms": 11.972,
+      "dispatch_floor_ms": 2.884,
+      "compute_share_ms": 9.088,
+      "compute_frac": 0.759
+    },
+    "mlp_fp16@CPU_AND_NE": {
+      "total_ms": 17.503,
+      "dispatch_floor_ms": 2.884,
+      "compute_share_ms": 14.619,
+      "compute_frac": 0.835
+    },
+    "mlp_int8@CPU_ONLY": {
+      "total_ms": 63.349,
+      "dispatch_floor_ms": 5.113,
+      "compute_share_ms": 58.236,
+      "compute_frac": 0.919
+    },
+    "mlp_fp16@CPU_ONLY": {
+      "total_ms": 63.64,
+      "dispatch_floor_ms": 5.113,
+      "compute_share_ms": 58.527,
+      "compute_frac": 0.92
+    }
+  }
+}

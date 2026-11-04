@@ -1,0 +1,17 @@
+{
+ "precision": "fp16",
+ "layer": 0,
+ "row": "1177",
+ "cost_by_N": {
+  "64": 1.381,
+  "572": 7.36,
+  "1144": 13.936,
+  "1408": 17.553
+ },
+ "per_call_floor_ms": 1.381,
+ "slope_1144_to_1408_us_per_col": 13.701,
+ "k2_lane_ms_per_layer": 27.872,
+ "k4_lane_ms_per_layer": 29.44,
+ "k4_minus_k2_ms": 1.568,
+ "k2_wins_or_ties": true
+}

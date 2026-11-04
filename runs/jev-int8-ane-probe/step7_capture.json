@@ -1,0 +1,142 @@
+{
+  "row": 655,
+  "T": 2786,
+  "t_warm_engine_predict_s": 17.6,
+  "t_text_body_s": 3.3,
+  "layers": 24,
+  "feed_shape": [
+    1,
+    2048,
+    1,
+    1408
+  ],
+  "feed_dtype": "float32",
+  "out_dtype": "float32",
+  "feed_meta": {
+    "0": {
+      "nonzero_cols": 1393,
+      "abs_max": 6.9609375,
+      "abs_mean_nonzero": 0.5050656795501709
+    },
+    "1": {
+      "nonzero_cols": 1393,
+      "abs_max": 20.34375,
+      "abs_mean_nonzero": 0.48709985613822937
+    },
+    "2": {
+      "nonzero_cols": 1393,
+      "abs_max": 24.34375,
+      "abs_mean_nonzero": 0.5114880800247192
+    },
+    "3": {
+      "nonzero_cols": 1393,
+      "abs_max": 25.234375,
+      "abs_mean_nonzero": 0.5319852828979492
+    },
+    "4": {
+      "nonzero_cols": 1393,
+      "abs_max": 27.015625,
+      "abs_mean_nonzero": 0.5380876064300537
+    },
+    "5": {
+      "nonzero_cols": 1393,
+      "abs_max": 28.515625,
+      "abs_mean_nonzero": 0.5337450504302979
+    },
+    "6": {
+      "nonzero_cols": 1393,
+      "abs_max": 31.625,
+      "abs_mean_nonzero": 0.5279576778411865
+    },
+    "7": {
+      "nonzero_cols": 1393,
+      "abs_max": 26.734375,
+      "abs_mean_nonzero": 0.5244563221931458
+    },
+    "8": {
+      "nonzero_cols": 1393,
+      "abs_max": 26.703125,
+      "abs_mean_nonzero": 0.5083398818969727
+    },
+    "9": {
+      "nonzero_cols": 1393,
+      "abs_max": 25.859375,
+      "abs_mean_nonzero": 0.5025577545166016
+    },
+    "10": {
+      "nonzero_cols": 1393,
+      "abs_max": 29.53125,
+      "abs_mean_nonzero": 0.5214371681213379
+    },
+    "11": {
+      "nonzero_cols": 1393,
+      "abs_max": 26.640625,
+      "abs_mean_nonzero": 0.5819134712219238
+    },
+    "12": {
+      "nonzero_cols": 1393,
+      "abs_max": 25.65625,
+      "abs_mean_nonzero": 0.5905909538269043
+    },
+    "13": {
+      "nonzero_cols": 1393,
+      "abs_max": 27.59375,
+      "abs_mean_nonzero": 0.5952216982841492
+    },
+    "14": {
+      "nonzero_cols": 1393,
+      "abs_max": 30.09375,
+      "abs_mean_nonzero": 0.6649167537689209
+    },
+    "15": {
+      "nonzero_cols": 1393,
+      "abs_max": 25.859375,
+      "abs_mean_nonzero": 0.7794047594070435
+    },
+    "16": {
+      "nonzero_cols": 1393,
+      "abs_max": 25.78125,
+      "abs_mean_nonzero": 0.7829402089118958
+    },
+    "17": {
+      "nonzero_cols": 1393,
+      "abs_max": 25.109375,
+      "abs_mean_nonzero": 0.7949253916740417
+    },
+    "18": {
+      "nonzero_cols": 1393,
+      "abs_max": 32.0,
+      "abs_mean_nonzero": 0.8217163681983948
+    },
+    "19": {
+      "nonzero_cols": 1393,
+      "abs_max": 35.0,
+      "abs_mean_nonzero": 0.8538181185722351
+    },
+    "20": {
+      "nonzero_cols": 1393,
+      "abs_max": 31.546875,
+      "abs_mean_nonzero": 0.8461425304412842
+    },
+    "21": {
+      "nonzero_cols": 1393,
+      "abs_max": 32.25,
+      "abs_mean_nonzero": 0.88149493932724
+    },
+    "22": {
+      "nonzero_cols": 1393,
+      "abs_max": 31.828125,
+      "abs_mean_nonzero": 0.961497962474823
+    },
+    "23": {
+      "nonzero_cols": 1393,
+      "abs_max": 24.265625,
+      "abs_mean_nonzero": 0.985094428062439
+    }
+  },
+  "correctness": {
+    "max_dp": 0.0,
+    "argmax_same": true
+  },
+  "feeds_file": "runs/jev-int8-ane-probe/feeds_all.npz"
+}

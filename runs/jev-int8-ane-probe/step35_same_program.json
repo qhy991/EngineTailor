@@ -1,0 +1,44 @@
+{
+ "rounds": 11,
+ "single_reps": 7,
+ "int8": {
+  "single_median_ms": 12.159,
+  "double_median_ms": 24.463,
+  "triple_median_ms": 36.694,
+  "ratio_double_over_2x": 1.0059,
+  "ratio_triple_over_3x": 1.0059,
+  "double_samples_ms": [
+   23.49,
+   24.92,
+   24.74,
+   24.49,
+   24.29,
+   24.39,
+   23.73,
+   27.45,
+   24.55,
+   24.46,
+   24.41
+  ]
+ },
+ "fp16": {
+  "single_median_ms": 17.543,
+  "double_median_ms": 34.969,
+  "triple_median_ms": 52.46,
+  "ratio_double_over_2x": 0.9967,
+  "ratio_triple_over_3x": 0.9968,
+  "double_samples_ms": [
+   34.97,
+   34.62,
+   36.27,
+   35.23,
+   34.78,
+   34.72,
+   35.36,
+   35.41,
+   35.23,
+   34.36,
+   34.42
+  ]
+ }
+}

@@ -1,0 +1,19 @@
+{
+ "layers": 24,
+ "results": {
+  "int8": {
+   "total_model_load_s": 9.57,
+   "sum_first_predict_ms": 342.4,
+   "median_first_predict_ms": 13.98,
+   "sum_steady_ms": 284.8,
+   "median_steady_ms": 11.86
+  },
+  "fp16": {
+   "total_model_load_s": 14.51,
+   "sum_first_predict_ms": 522.7,
+   "median_first_predict_ms": 20.93,
+   "sum_steady_ms": 419.0,
+   "median_steady_ms": 17.36
+  }
+ }
+}

@@ -1,0 +1,14 @@
+{
+ "layer": 23,
+ "row": "1177",
+ "cost_by_N": {
+  "64": 0.909,
+  "572": 4.755,
+  "1144": 9.267
+ },
+ "per_call_floor_ms": 0.909,
+ "k2_lane_ms_per_layer": 18.534,
+ "k4_lane_ms_per_layer": 19.02,
+ "k4_minus_k2_ms": 0.486,
+ "k2_wins_or_ties": true
+}
