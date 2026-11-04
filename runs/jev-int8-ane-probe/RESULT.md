@@ -155,3 +155,34 @@ Verdict: **WIN at unit level; integration justified with semantics-first orderin
 
 
 
+
+## Step 7 — all-24-layer unit sweep (probe-side extension; IN PROGRESS)
+
+Step 6 recorded "only layer 0 was probed" as the one open unit-level gap. This
+step closes it: same recipe (ane.py fp16 MIL body + per-channel int8
+`linear_quantize_weights`, no prescale), every layer L=0..23, on real captured
+feeds. Scripts: `capture_feeds_all.py`, `all_layers.py`.
+
+### Step 7a — feed capture for all layers (DONE)
+
+Re-ran row 655 with `wf.progs[L].predict` wrapped for L=0..23
+(`capture_feeds_all.py`, both locks):
+
+- Capture pass vs `Engine.predict`: **max |dp| = 0.0, argmax same** (the
+  wrapped 24-layer pass is bit-identical to the reference, as in Step 1).
+- t_warm 17.6 s, t_text_body 3.3 s (consistent with Step 1's 16.1 / 3.3 s).
+- Feed nonzero columns = 1393/1408 on every layer (exact ceil(2786/2)).
+- Feed abs_max per layer: 6.96 (L0) rising to **35.0 (L19)**, then ~24–32 in
+  the late layers; mean|x| rises 0.50 → 0.99. The dynamic range grows ~5×
+  from L0 to L19 — the layer-0 probe sat at the EASY end of the range, which
+  is exactly why the per-layer sweep matters for the int8 error bound.
+- Receipt: `runs/jev-int8-ane-probe/step7_capture.json`;
+  feeds: `runs/jev-int8-ane-probe/feeds_all.npz` (24 feeds + 24 fp16 outs).
+
+### Step 7b — int8 build + semantics + timing per layer (QUEUED)
+
+`all_layers.py` written (builds int8+fp16 per layer, fp16-rebuild control,
+max-abs/rel-RMSE vs captured reference, median-of-5 predict timing, per-layer
+JSONL receipt `step7_layers.jsonl`). Held while the Lead's same-worktree ABBA
+ablation runs on the device (Lead instruction: no device commands while Lead
+measures). Will run under both locks when the device is free.
