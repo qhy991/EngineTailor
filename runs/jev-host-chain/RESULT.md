@@ -43,3 +43,57 @@ once; with int8 the predict lane is already 85% hidden per QUEUE #1's ABBA).
 `[:tlen]` slice with no GPU transpose. Expected: −~400 ms GPU transpose per
 long row + ~50 ms submit. Risk: the transpose may not place on the ANE or may
 add predict time; a unit A/B (step 2) prices it before any engine change.
+
+## Step 2 — ANE-side transpose unit A/B (DONE)
+
+`transpose_probe.py` (both locks): layer-0 fp16 MLP program, channel-major (A)
+vs token-major (B, `mb.transpose(x=y, perm=[0,2,3,1])` appended). Receipt
+`transpose.json`:
+
+- B output `[1, 1, 1408, 2048]`; A `[1, 2048, 1, 1408]`. Equality: undoing B's
+  transpose reproduces A exactly (**max-abs 0.0**).
+- Placement: B = 11/11 compute ops on `MLNeuralEngineComputeDevice` (the
+  transpose included), no GPU/CPU preference — same as A (10/10).
+- Predict: A 17.44 ms, B 17.32 ms (**overhead −0.12 ms — free**); disk
+  75,503,045 vs 75,502,771 B (+274 B).
+
+## Step 3 — v3 integration + the join_eval finding (DONE; lever DOES NOT PAY)
+
+Source change committed at `f93e24f48` (FORMAT→`jev-ane-mlp-v3`,
+INT8_FORMAT→`jev-ane-mlp-int8-v2`; program emits token-major; host join becomes
+`mx.array(arr[0, 0, :tlen])[None]`, a contiguous slice). Old v2/int8-v1 caches
+moved aside. Semantics verified two ways:
+
+- **False alarm, root-caused**: the first v3 free-running probe reported
+  max|dp| = 0.208 — because `falsifier_probe.py` still had the V2 join line
+  (`arr[0,:,0,:tlen].T`) which misreads the token-major output. The ENGINE was
+  never wrong: `localize_break.py` (same v3 engine, per-unit capture) gives
+  **max|dp| = 0.0 vs the warmed reference and all 24 units' k=0 outputs exactly
+  the v2 reference (0.0)**. With the probe's join fixed to token-major:
+  max|dp| = 0.0 (receipt `v3_check3.json`).
+
+- **The timing result (the real finding)**: with the correct token-major join,
+  `join_submit` collapsed 48.6→53.4 ms (no change in substance) and
+  **`join_eval` is 533.1 ms — NOT reduced** (v2 was 401.9–579.1 ms across runs;
+  same range). The transpose on the ANE is free (predict 25.5 ms/unit ≈ v2's
+  26–29 ms), the layout is exact, but the contiguous slice's GPU
+  materialization costs the same as the strided one. **join_eval is intrinsic
+  MLX deferred-graph materialization (unary elementwise + residual-add graph),
+  not transpose/copy overhead** — moving the transpose to the ANE did not
+  remove any GPU work, it only relocated where the (free) transpose happens.
+
+**Verdict on the lever**: the ANE-side transpose does NOT pay. The ~400–580 ms
+join_eval is the GPU-side realization of the per-unit output graph, which the
+v3 change leaves untouched. The falsifier's promise (−~400 ms) is not
+achievable by output-layout changes. The v3 code is semantically exact
+(max|dp| 0.0) but delivers no measured wall-clock gain, so it is NOT a win;
+kept on this branch as a documented dead end rather than merged.
+
+Remaining honest levers for the join_eval (all GPU-side, QUEUE §4 warns GPU
+GEMM is closed, but these are scheduling not kernels): (a) batch the per-unit
+join into fewer, larger GPU realizations (e.g. defer the residual add and
+realize two units' joins together); (b) keep the MLP output on the GPU and
+avoid the host round-trip entirely for the k=1 unit of each layer (feed it
+directly to the next chunk's feed-build). Both need a fresh probe before any
+claim. Recorded here as the only untried directions; not pursued in this task
+without a measured basis that they beat the mixer-overlap schedule.
