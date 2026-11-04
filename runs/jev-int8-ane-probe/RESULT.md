@@ -306,3 +306,29 @@ medians (int8 12.09, fp16 17.50, speedup 1.441x) already excluded the L22
 outlier pair; this step removes the caveat — no layer is a real outlier, and
 the 1.44x lane-level figure stands clean. Receipt:
 `runs/jev-int8-ane-probe/step8_retime.json`; script `retime_outlier.py`.
+
+## Step 9 — re-time the other noisy layers (DONE; all stable, dispersion was noise)
+
+Step 8 settled L22, but an audit of `step7_layers.jsonl` showed three more
+layers with >1 ms int8 within-sample spread (5 samples): **L1, L17, L21** (L17
+the worst at 3.55 ms). Step 7b had folded all per-layer medians into the
+across-layer figure without scrutinizing this. `retime_noisy.py` re-times all
+four noisy layers (L1/L17/L21/L22) with the same round-robin interleaving (9
+samples/program, each round touching all 8 programs). Both locks; receipt
+`step9_retime.json`.
+
+| layer | int8 median 9 (ms) | int8 spread 7b → 9 (ms) | speedup 7b → 9 |
+|---|---|---|---|
+| L1 | 11.96 | >1 → **0.67** | → **1.467** |
+| L17 | 12.05 | 3.55 → **0.81** | → **1.453** |
+| L21 | 12.17 | >1 → **0.85** | → **1.442** |
+| L22 | 12.11 | (16.18 median) → **0.88** | 1.117 → **1.434** |
+
+**Verdict: all four layers are stable; the step7b dispersion was transient
+noise, not per-layer structure.** Interleaved, every within-layer int8 spread
+collapses to < 1 ms (from up to 3.55 ms), and the four speedups sit in a
+narrow **1.434–1.467** band around the step7b median 1.441x. The int8 medians
+(11.96–12.17) match the clean-layer cluster (~12 ms). The 1.44x lane-level
+figure is now confirmed across every layer that showed timing noise in step7b;
+no layer required re-characterization. Receipt:
+`runs/jev-int8-ane-probe/step9_retime.json`; script `retime_noisy.py`.
