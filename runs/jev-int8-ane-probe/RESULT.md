@@ -700,3 +700,39 @@ wavefront. Recorded as a measured candidate lever (user's call to open a cell);
 I do not open cells. Receipt:
 `runs/jev-int8-ane-probe/step20_rightsize_overlap.json`; script
 `rightsize_overlap.py`.
+
+## Step 21 — the big-tile degradation is DRAM-BANDWIDTH contention, not compute (DONE; mechanism)
+
+Step 20 showed the fixed-1408 tile degrades +62% under one GPU load while the
+right-sized tile holds. To pin the mechanism before trusting "amplified by
+overlap", `interference_mechanism.py` runs the int8 predict at N ∈ {318, 1408}
+under FOUR distinct GPU-load variants (background MLX daemon, both locks, 1
+warmup + 15 predicts, median): matmul (4096² fp16, compute+weight-stream),
+bandwidth (repeated read+scale of a 1 GiB fp32 buffer, pure DRAM), smallgemm
+(512² fp32, SM occupancy, little bandwidth), copy (256 MiB buffer copy).
+Receipt `step21_interference.json`.
+
+| GPU load | N318 (x idle) | N1408 (x idle) |
+|---|---|---|
+| idle | 2.78 ms (1.00) | 12.03 ms (1.00) |
+| matmul (4096² fp16) | 1.01 | 1.03 |
+| **bandwidth (1 GiB stream)** | 1.22 | **1.73** |
+| smallgemm (512² fp32) | 1.00 | 0.99 |
+| copy (256 MiB) | 1.17 | 1.12 |
+
+**Verdict — the interference is DRAM-BANDWIDTH contention, not SM/compute
+contention.** The pure-bandwidth load reproduces the big-tile degradation
+(N1408 1.73x) almost exactly, while the compute-bound loads (matmul, smallgemm)
+leave the big tile essentially untouched (1.03x, 0.99x). Mechanism: the big
+1408-column tile's ANE predict is dominated by streaming weights+activations
+through the SoC's SHARED memory fabric, so it competes directly with any
+DRAM-heavy GPU work (the mixer lane streams activations/state); the 318-column
+right-sized tile moves ~4.4x less data and fits the cache hierarchy, so even
+under a 1 GiB/saturating bandwidth load it degrades only 1.22x. This both
+confirms Step 20's "recovery is amplified under real overlap" and explains it:
+in the shipped wavefront the GPU mixer lane is DRAM-active during the ANE
+predict, and the big tile pays for that contention while a right-sized tile
+would not. Strengthens the right-sizing lever: its benefit is largest precisely
+in the bandwidth-contended regime the real schedule lives in. Receipt:
+`runs/jev-int8-ane-probe/step21_interference.json`; script
+`interference_mechanism.py`.
