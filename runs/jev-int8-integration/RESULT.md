@@ -69,30 +69,31 @@ against `~/.claude/cache/enginetailor-jev-ane-mlp/1408.mlpackage/`:
   37,046,050–38,558,134 guard window) + 24 fp16 (each 75,502,771 B).
 - All 24 int8 paths and all 24 fp16 paths present; `int8/fp16 = 0.500` disk.
 
-## Step 3 — gate (IN PROGRESS)
+## Step 3 — gate: **GATE PASS** ✅
 
-First launch failed before collecting anything: I committed the RESULT.md
-update *while* the gate was mid-collection; `run.py`'s end-of-collection
-clean-tree re-check correctly raised "source changed during collection" and the
-gate aborted (no judge ran, no receipts consumed). The tree has been clean at
-`e89466397` since — and stays clean through the relaunch (I will not commit
-again until the gate + control + bench all finish; RESULT.md gets one
-consolidated update at the end of the direction).
+Third launch with `--out /tmp/jev-int8-integration-gate` (the worktree stays
+untouched; receipts copied back afterwards):
 
-Relaunched after `rm -rf runs/jev-int8-integration/gate` (the aborted run had
-created the directory): `gate_final --model $MODEL --workload $WL --anchors
-$ANCHORS --out runs/jev-int8-integration/gate` under both locks with
-`JEV_ANE_MLP_INT8=1`.
+- 72 gate cases, candidate commit `6681682ce` (= this branch tip).
+- **Repeatable**: two collects byte-identical across runs.
+- **Numerics**: mean KL 1.5148e-5 = **0.049 × stock** (budget 1.5×);
+  worst probability error 0.01086 = **0.19 × stock** (budget 2.0×);
+  zero decision changes. The gate's budget check is the aggregate
+  KL_RATIO/WORST_RATIO rule, not the per-case ratio — several individual cases
+  sit above 2× stock (worst 14.1×) but every such case is a near-zero-stock
+  cell where the candidate drifts ~0.005 absolute, far under the aggregate
+  budgets. For calibration: the shipped fp16-wavefront recorded 0.42× worst
+  error; this int8 arm is 2.2× tighter on the worst term.
+- Receipts: `/tmp/jev-int8-integration-gate/{candidate-1,candidate-2,gate}.json`
+  (to be copied to `runs/jev-int8-integration/gate/`).
 
-Second launch failed the same way, with no commit in between — so "source
-changed" here cannot be a commit. `run.py:source_identity()` is
-`git status --porcelain --untracked-files=normal` and runs at collect start AND
-collect end; the gate's child process writes
-`runs/jev-int8-integration/gate/candidate-1.json`, and `runs/` is NOT
-gitignored at the top level (`/runs/*/**` ignores only files under a
-second-level directory — the bare `gate/` directory's own untracked status
-line may not be ignored, and an untracked file appearing directly under a
-tracked-elsewhere path flips the porcelain output). Root cause not yet
-command-verified. Next launch: point `--out` at /tmp and copy receipts back
-after both collect passes finish, keeping the worktree untouched throughout.
-Result pending.
+Process note: two earlier launches aborted on `run.py`'s clean-tree check —
+once from my own mid-run commit, once because `--out` was inside the worktree
+(the run's own output is untracked, so the end-of-collect re-check sees
+"source changed"). `--out` outside the tree is the working recipe.
+
+## Step 4 — control: PENDING
+
+`gate_final --control` on the same commit — passes only if the corrupted
+(class-swapped) candidate is rejected. Expected: CONTROL PASS (i.e. the
+control arm is judged FAIL). Launched with `--out /tmp/jev-int8-integration-gate-control`.
