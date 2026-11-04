@@ -81,7 +81,6 @@ class CompiledVisionTower:
         self.tower = tower
         self.compute_dtype = compute_dtype
         self._compiled = {}
-        self._cu_by_key = {}
         self._orig_call = tower.__class__.__call__
         self._preblock_gemm = None
 
@@ -106,13 +105,6 @@ class CompiledVisionTower:
         compute_dtype = self.compute_dtype
         use_gemm = preblock_gemm_enabled()
         outer = self
-        # Opt-in GPU/ANE per-block wavefront (task jev-vision-wavefront):
-        # fp16 mode only (the ANE program recipe is fp16); default off.
-        wave = None
-        if compute_dtype is mx.float16:
-            from . import vision_ane
-            if vision_ane.enabled():
-                wave = vision_ane.VisionWavefront(tower)
 
         def make_compiled(cu):
             # cu must be a closure constant, never a traced argument: the stock
@@ -150,21 +142,13 @@ class CompiledVisionTower:
                 if compute_dtype is not None:
                     pos = pos.astype(compute_dtype)
                     rpe = rpe.astype(compute_dtype)
-                cu_arr = mx.array(cus, dtype=mx.int32)
-                compiled[key] = (make_compiled(cu_arr), pos, rpe)
-                if wave is not None:
-                    outer._cu_by_key[key] = cu_arr
+                compiled[key] = (make_compiled(mx.array(cus, dtype=mx.int32)),
+                                 pos, rpe)
             fn, pos, rpe = compiled[key]
             h = h + pos
             seq_len = h.shape[0]
             h = h.reshape(seq_len, -1)
             rpe = rpe.reshape(seq_len, -1)
-            if wave is not None:
-                # Per-block GPU(attn)/ANE(MLP) pipeline replaces the fused
-                # body; the merger still runs on the GPU (eager — the stock
-                # merger is a couple of GEMMs).
-                out = wave.run_blocks(h, outer._cu_by_key[key], rpe)
-                return tower.merger(out), []
             return fn(h, rpe), []
 
         tower.__class__.__call__ = __call__
