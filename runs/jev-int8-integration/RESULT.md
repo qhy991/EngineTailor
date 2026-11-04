@@ -82,4 +82,17 @@ consolidated update at the end of the direction).
 Relaunched after `rm -rf runs/jev-int8-integration/gate` (the aborted run had
 created the directory): `gate_final --model $MODEL --workload $WL --anchors
 $ANCHORS --out runs/jev-int8-integration/gate` under both locks with
-`JEV_ANE_MLP_INT8=1`. Result pending.
+`JEV_ANE_MLP_INT8=1`.
+
+Second launch failed the same way, with no commit in between — so "source
+changed" here cannot be a commit. `run.py:source_identity()` is
+`git status --porcelain --untracked-files=normal` and runs at collect start AND
+collect end; the gate's child process writes
+`runs/jev-int8-integration/gate/candidate-1.json`, and `runs/` is NOT
+gitignored at the top level (`/runs/*/**` ignores only files under a
+second-level directory — the bare `gate/` directory's own untracked status
+line may not be ignored, and an untracked file appearing directly under a
+tracked-elsewhere path flips the porcelain output). Root cause not yet
+command-verified. Next launch: point `--out` at /tmp and copy receipts back
+after both collect passes finish, keeping the worktree untouched throughout.
+Result pending.
