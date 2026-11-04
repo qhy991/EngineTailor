@@ -75,7 +75,11 @@ First launch failed before collecting anything: I committed the RESULT.md
 update *while* the gate was mid-collection; `run.py`'s end-of-collection
 clean-tree re-check correctly raised "source changed during collection" and the
 gate aborted (no judge ran, no receipts consumed). The tree has been clean at
-`e89466397` since. Relaunched after `rm -rf runs/jev-int8-integration/gate`
-(the aborted run had created the directory): `gate_final --model $MODEL
---workload $WL --anchors $ANCHORS --out runs/jev-int8-integration/gate` under
-both locks with `JEV_ANE_MLP_INT8=1`. Result pending.
+`e89466397` since — and stays clean through the relaunch (I will not commit
+again until the gate + control + bench all finish; RESULT.md gets one
+consolidated update at the end of the direction).
+
+Relaunched after `rm -rf runs/jev-int8-integration/gate` (the aborted run had
+created the directory): `gate_final --model $MODEL --workload $WL --anchors
+$ANCHORS --out runs/jev-int8-integration/gate` under both locks with
+`JEV_ANE_MLP_INT8=1`. Result pending.
