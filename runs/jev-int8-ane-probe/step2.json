@@ -1,0 +1,116 @@
+{
+  "layer": 0,
+  "pad": 1408,
+  "build_recipe": "ane.py fp16 body + linear_quantize_weights(global per-channel int8, linear_symmetric), no host prescale",
+  "feed_absmax_captured": 27.015625,
+  "input_activation_scale_documentation": "none needed -- coremltools computes per-channel weight scales from the weights; program consumes raw fp16 feeds (no 2^8 host prescale)",
+  "t_build_fp16_s": 0.5,
+  "t_quantize_s": 0.7,
+  "int8_mlpackage": "runs/jev-int8-ane-probe/int8-L0-P1408.mlpackage",
+  "int8_bytes": 37783183,
+  "int8_size_guard_expected_bytes": 37802092,
+  "fp16_mlpackage_tmp": "/tmp/jev-int8-probe-fp16-L0.mlpackage",
+  "fp16_bytes": 75502771,
+  "compute_plan": {
+    "int8": {
+      "compiled_path": "/var/folders/nz/_d30_pdj29d06hr6fmkv3_sw0000gn/T/int8-L0-P1408.mlmodelc",
+      "ops": {
+        "ios18.constexpr_blockwise_shift_scale": {
+          "preferred": "none",
+          "supported": []
+        },
+        "const": {
+          "preferred": "none",
+          "supported": []
+        },
+        "ios18.conv": {
+          "preferred": "MLNeuralEngineComputeDevice",
+          "supported": [
+            "MLCPUComputeDevice",
+            "MLNeuralEngineComputeDevice"
+          ]
+        },
+        "ios18.mul": {
+          "preferred": "MLNeuralEngineComputeDevice",
+          "supported": [
+            "MLCPUComputeDevice",
+            "MLNeuralEngineComputeDevice"
+          ]
+        },
+        "ios18.tanh": {
+          "preferred": "MLNeuralEngineComputeDevice",
+          "supported": [
+            "MLCPUComputeDevice",
+            "MLNeuralEngineComputeDevice"
+          ]
+        },
+        "ios18.add": {
+          "preferred": "MLNeuralEngineComputeDevice",
+          "supported": [
+            "MLCPUComputeDevice",
+            "MLNeuralEngineComputeDevice"
+          ]
+        },
+        "identity": {
+          "preferred": "MLNeuralEngineComputeDevice",
+          "supported": [
+            "MLCPUComputeDevice",
+            "MLNeuralEngineComputeDevice"
+          ]
+        }
+      },
+      "preferred_all_ane": true,
+      "preferred_any_gpu": false,
+      "preferred_any_cpu": false,
+      "supported_any_gpu": false
+    },
+    "fp16": {
+      "compiled_path": "/var/folders/nz/_d30_pdj29d06hr6fmkv3_sw0000gn/T/jev-int8-probe-fp16-L0.mlmodelc",
+      "ops": {
+        "const": {
+          "preferred": "none",
+          "supported": []
+        },
+        "ios18.conv": {
+          "preferred": "MLNeuralEngineComputeDevice",
+          "supported": [
+            "MLCPUComputeDevice",
+            "MLNeuralEngineComputeDevice"
+          ]
+        },
+        "ios18.mul": {
+          "preferred": "MLNeuralEngineComputeDevice",
+          "supported": [
+            "MLCPUComputeDevice",
+            "MLNeuralEngineComputeDevice"
+          ]
+        },
+        "ios18.tanh": {
+          "preferred": "MLNeuralEngineComputeDevice",
+          "supported": [
+            "MLCPUComputeDevice",
+            "MLNeuralEngineComputeDevice"
+          ]
+        },
+        "ios18.add": {
+          "preferred": "MLNeuralEngineComputeDevice",
+          "supported": [
+            "MLCPUComputeDevice",
+            "MLNeuralEngineComputeDevice"
+          ]
+        },
+        "identity": {
+          "preferred": "MLNeuralEngineComputeDevice",
+          "supported": [
+            "MLCPUComputeDevice",
+            "MLNeuralEngineComputeDevice"
+          ]
+        }
+      },
+      "preferred_all_ane": true,
+      "preferred_any_gpu": false,
+      "preferred_any_cpu": false,
+      "supported_any_gpu": false
+    }
+  }
+}

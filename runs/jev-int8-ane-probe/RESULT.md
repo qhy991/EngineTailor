@@ -224,3 +224,29 @@ shipped schedule (integration RESULT.md Step 5d).
 Receipts: `runs/jev-int8-ane-probe/step7_layers.jsonl` (24 rows),
 `runs/jev-int8-ane-probe/step7_capture.json`, `feeds_all.npz`.
 Scripts: `capture_feeds_all.py`, `all_layers.py`.
+
+## Postscript — the recommended integration ran and confirmed this probe
+
+The integration task this probe justified was dispatched and completed
+(branch `task/jev-int8-default-on`, evidence in `runs/jev-int8-default-on/`).
+Its measured end-to-end results, against this probe's unit-level predictions:
+
+- **Semantics (this probe's stated open risk, "24 layers of compounded error")**
+  — resolved safe: gate_final **GATE PASS**, 72 cases, mean KL 1.5148e-5 =
+  **0.049x stock**, worst prob error 0.19x stock; **CONTROL PASS** (72 flips,
+  mean KL 2.998). The ~2e-2 per-layer rel-RMSE this probe measured stays far
+  inside the 1.5x gate budget when compounded, exactly the headroom Step 5
+  estimated (~31x in KL terms).
+- **Speed (this probe's unit 1.36–1.44x)** — registered bench (task branch vs
+  `--baseline-ref c70e7a572`, twin, 12 valid blocks): **candidate +1.94%**
+  suite (p_faster 0.000244), twin A/A −0.135% usable; clean same-worktree ABBA
+  **+1.30%**. The unit-level 1.44x lane win lands as ~+1.3–1.9% end-to-end —
+  Step 5's caveat that "the int8 win is ~85% hidden behind the GPU mixer lane
+  in the shipped schedule" is borne out.
+- **Default**: int8 MLP is now default-on (`JEV_ANE_MLP_INT8=0` rolls back to
+  the fp16 programs bit-exactly).
+
+The probe's verdict (**WIN-UNIT-INTEGRATION-JUSTIFIED**) is confirmed at every
+level it predicted: unit, lane, gate, and suite. No probe number above is
+revised; this postscript only records that the downstream measurements landed
+where the probe said they would.
