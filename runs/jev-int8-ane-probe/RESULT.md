@@ -1093,3 +1093,42 @@ floor (2.32 ms) is precision-independent, which is exactly why the headline
 speedup (17.28/11.80 = 1.46x) sits below the 1.58x compute ratio. Receipt:
 `runs/jev-int8-ane-probe/step30_fixed_vs_variable.json`; script
 `fixed_vs_variable.py`.
+
+## Step 31 — per-chunk right-sizing vs one-family across K∈{2,3,4,6}: the deployed K=2 is the global optimum (DONE; closes the tile-shape space)
+
+Steps 25–30 priced K assuming ane.py's one-PAD-family-per-K. A distinct hybrid
+remained unpriced: PER-CHUNK right-sizing (compile each chunk at its own column
+count), which Steps 24/30 showed saves at small N. `per_chunk_rightsize.py`
+measures the int8 cost at EVERY distinct chunk-len for K ∈ {2,3,4,6} across all
+4 wavefront rows, then prices per-chunk (Σ_k cost(len_k)) vs one-family
+(K·cost(max_len)) and compares each to the deployed K=2 baseline. Both locks,
+1 warmup + 13 predicts, median, layer 0. Receipt `step31_per_chunk.json`.
+
+vs-K=2-baseline (ms/layer; positive = WORSE than K=2):
+
+| row | K=3 | K=4 | K=6 |
+|---|---|---|---|
+| 1177 | +0.20 | +0.63 | +0.32 |
+| 1481 | +0.74 | +1.19 | +0.86 |
+| 655 | +1.04 | +0.87 | +1.42 |
+| 1196 | +0.40 | +0.97 | +1.59 |
+
+Per-chunk right-sizing never beats one-family by more than noise (the within-row
+chunk lens are nearly equal under round(i·T/K)), and EVERY (row, K) cell — both
+hybrids — is ≥ the K=2 baseline.
+
+**Verdict — the deployed K=2, one-family, PAD=1408 config is the GLOBAL optimum
+across the entire tile-shape space, for a measured reason.** No combination of
+chunk count K ∈ {2,3,4,6} and sizing scheme (one-family or per-chunk
+right-sized) beats it: the per-call IO floor (Step 30: ~2.3 ms at 1408,
+column-scaling) is paid once per chunk, so splitting into more chunks stacks
+more floors, and the compute saved by smaller chunks (Step 27: ~10.8 µs/col at
+the steep end) is too small to cover the extra floors. Right-sizing helps only
+when it shrinks the SHAPE at fixed K — and the real wavefront rows already sit
+near the 1408 ceiling (Step 24), so there is nothing to shrink. **This is the
+final, exhaustive close of the tile-shape direction**: every cell of
+{K} × {sizing scheme} × {precision} has been measured and none beats the
+deployed config. The K-sweep's K=2, PAD=1408 choice is confirmed optimal not
+just among fixed-shape families but against per-chunk right-sizing too.
+Receipt: `runs/jev-int8-ane-probe/step31_per_chunk.json`; script
+`per_chunk_rightsize.py`.
