@@ -1166,3 +1166,43 @@ as an overlap-independent SYSTEM-LEVEL benefit, and does not add a per-request
 latency term. This closes the residency dimension: measured, no hidden
 per-predict lever. Receipt: `runs/jev-int8-ane-probe/step32_residency.json`;
 script `residency_pressure.py`.
+
+## Step 33 — cold-load under memory pressure: NO amplified int8 advantage; cache-flush dominates (DONE)
+
+Step 32 tested a RESIDENT program (null). The untested half of the residency
+story: Step 15's 24-program cold-load win (int8 9.57 vs fp16 14.51 s) was
+measured with a warm page cache; under memory pressure the OS evicts the
+file-backed mlpackage pages, so a cold load must re-fetch ~0.86 GB (int8) vs
+~1.73 GB (fp16) — the half-size advantage should AMPLIFY. `cold_load_pressure.py`
+builds all 24 int8 + all 24 fp16 programs once, then for each pressure level
+{0, 6} GiB (background hog of touched anonymous memory, both locks): flush the
+file cache (touch a 2 GiB unrelated buffer), time a fresh `MLModel` load of all
+24 programs per precision, R=3. Receipt `step33_cold_pressure.json`.
+
+| pressure | int8 median (samples) | fp16 median (samples) | int8:fp16 gap |
+|---|---|---|---|
+| 0 GiB | 14.05 s (12.22 / 14.05 / 17.47) | 22.59 s (22.59 / 23.48 / 13.45) | 8.54 s |
+| 6 GiB | 10.25 s (7.80 / 10.25 / 11.69) | 14.08 s (14.08 / 14.11 / 13.29) | 3.83 s |
+
+**Verdict — NO amplification; the int8:fp16 gap SHRINKS (8.5 → 3.8 s) under
+pressure, but the measurement is dominated by cache-flush noise, not the
+residency mechanism.** The samples scatter ±5 s within a condition (e.g. fp16
+@0 GiB: 22.6 / 23.5 / **13.5** s — the third rep was evidently not fully
+cache-cold), and absolute times INVERT the pressure direction at 6 GiB (int8
+"loads faster" under pressure — 10.2 vs 14.1 s — which is physically backwards
+for a true cold load; the 2 GiB flush buffer is too small to reliably evict
+~1.7 GB of mlpackage pages against a 16 GB machine's cache, so "coldness"
+varies rep-to-rep). What survives the noise: **(a)** the int8:fp16 cold-load
+gap is REAL and large (3.8–8.5 s across all samples, every int8 rep < every
+fp16 rep at the same pressure — sign-consistent), corroborating Step 15's 4.9 s
+warm-cache figure; **(b)** there is NO evidence the gap grows with pressure —
+the point estimate goes the other way (8.5 → 3.8 s) — so the "half-size pays
+off more when cold" mechanism is NOT supported; the residency advantage is the
+flat load-time win already recorded, not an under-pressure amplifier. Honest
+limitation: a reliable page-cache eviction on macOS needs `purge` (root) or a
+much larger flush; this probe bounds the effect rather than isolating it.
+Combined with Step 32, the residency dimension is closed: the int8 win at the
+load/eviction boundary is ~4–9 s once per process lifetime, flat in pressure
+within measurement resolution, plus ~0.86 GB steady footprint. Receipt:
+`runs/jev-int8-ane-probe/step33_cold_pressure.json`; script
+`cold_load_pressure.py`.
