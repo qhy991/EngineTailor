@@ -49,10 +49,13 @@ wavefront path). The semantics probe covered rows 655 and 673.
 - Wall (informal, not a bench): int8 arm 5.1 s vs fp16 arm 5.5 s for the
   2-row pass.
 
-Known receipt bug: `free_running.py` reports `int8_cache_sizes_min_max:
-[75502771, 75502771]` — its ascending byte-sort + last-24 slice selects the
-fp16 packages when both families coexist. Cosmetic; the cache was verified
-directly instead (Step 2b).
+Known receipt bug (fixed in-place, receipt superseded): the first version of
+`free_running.py` reported `int8_cache_sizes_min_max: [75502771, 75502771]`
+— its ascending byte-sort + last-24 slice selected the fp16 packages when both
+families coexist. Cosmetic; the cache was verified directly instead (Step 2b).
+The script now matches each cached package against both content-addressed
+families; re-running it to refresh the receipt is pending (it is gitignored and
+is not required by the gate).
 
 Receipts: `runs/jev-int8-integration/semantics.json`,
 `runs/jev-int8-integration/free_running.json` (full probs).
@@ -66,9 +69,9 @@ against `~/.claude/cache/enginetailor-jev-ane-mlp/1408.mlpackage/`:
   37,046,050–38,558,134 guard window) + 24 fp16 (each 75,502,771 B).
 - All 24 int8 paths and all 24 fp16 paths present; `int8/fp16 = 0.500` disk.
 
-## Next (semantics-first order, per QUEUE.md)
+## Step 3 — gate (IN PROGRESS)
 
-3. Commit the source change (clean tree before the gate).
-4. `gate_final` with `JEV_ANE_MLP_INT8=1` → must print GATE PASS; then
-   `--control` → must be rejected.
-5. Paired twin bench (`--twin`, ≥3 blocks) only if 4 passes.
+Launch: `gate_final --model $MODEL --workload $WL --anchors $ANCHORS --out
+runs/jev-int8-integration/gate` under both locks with `JEV_ANE_MLP_INT8=1`,
+after the source commit de3ca6ed5 (`run.py`'s clean-tree check requires it).
+Result pending.
