@@ -253,3 +253,30 @@ The probe's verdict (**WIN-UNIT-INTEGRATION-JUSTIFIED**) is confirmed at every
 level it predicted: unit, lane, gate, and suite. No probe number above is
 revised; this postscript only records that the downstream measurements landed
 where the probe said they would.
+
+### Calibration note — the −11.7% projection missed by ~10x
+
+Step 5's headline EV ("≈ −11.7 % of the 3.24 s request") did NOT land. The
+integration measured the end-to-end suite effect at **0 to +1.3%** (clean ABBA
++1.30%; same-worktree registered bench −0.08%, i.e. indistinguishable from its
+own A/A noise floor; the +1.94% registered number carries residual residency
+asymmetry). The reason: this probe timed the int8 *predict* in isolation
+(1.36–1.44x on the ANE lane) and scaled that saving to the whole request, but
+in the shipped wavefront schedule the MLP predict is **~85% hidden behind the
+GPU mixer lane** — the predict win is absorbed before it reaches the wall
+clock. −11.7% assumed the lane saving was fully exposed; ~0.23 s of the ~1.5 s
+lane saving across the 4 long rows is what actually surfaces.
+
+**Lesson (recorded so the next unit-probe does not repeat it):** a unit-level
+speedup on an *overlapped* lane does not scale linearly to the request. Before
+quoting a suite EV, measure how much of the lane is exposed in the real
+schedule (the lane-probe's ~40 ms/row exposed figure, not the 1.37–1.43 s
+total lane time, was the right denominator). The real, durable wins of this
+direction are the ones that do NOT depend on overlap: **disk 1.73 GB → 0.86 GB**
+and the cold-start residency win — both overlap-independent.
+
+One probe-side tooling bug the integration surfaced (not a measurement
+defect): the envab probe's `outputs_differ`/`all_stable` summary flags read
+visit-index order instead of block order; the corrected `envab_plus.py` lives
+in `runs/jev-int8-integration/envab/`. No probe number here depended on those
+flags, so nothing above changes.
