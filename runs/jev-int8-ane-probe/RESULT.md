@@ -332,3 +332,32 @@ narrow **1.434–1.467** band around the step7b median 1.441x. The int8 medians
 figure is now confirmed across every layer that showed timing noise in step7b;
 no layer required re-characterization. Receipt:
 `runs/jev-int8-ane-probe/step9_retime.json`; script `retime_noisy.py`.
+
+## Step 10 — cross-row semantics generalization (DONE; error bound generalizes)
+
+Steps 3/7b measured the int8-vs-fp16 semantics on ONE row (655): per-layer
+rel-RMSE ~2e-2. Each feed is a large sample (1393 cols × 2048 dims ≈ 2.85M
+scalar terms), so the within-row RMSE is well-constrained — but whether the
+bound **generalizes across inputs** (a different row → a different activation
+distribution) was never measured. This step tests it on row **1177** (T=2288,
+the most distinct long wavefront row; row 673 is only 318 tokens, a short
+stock-path row, so it cannot engage the wavefront). `capture_feeds_all.py
+--row 1177` (both locks; capture bit-identical to reference, max|dp| 0.0,
+argmax same, 1144 = ceil(2288/2) nonzero cols), then `semantics_r1177.py`
+re-runs int8-vs-fp16 across all 24 layers. Receipts `step10_capture1177.json`,
+`step10_semantics1177.jsonl`; feeds `feeds_all_r1177.npz`.
+
+| | row 655 | row 1177 |
+|---|---|---|
+| int8 rel-RMSE median | 1.948e-2 | **1.917e-2** |
+| int8 rel-RMSE range | 6.05e-3 – 2.531e-2 | **6.27e-3 – 2.536e-2** |
+| fp16 control (all 24) | exact (0.0) | exact (0.0) |
+
+Per-layer values track closely (e.g. L1 2.53e-2→2.47e-2, L23 6.05e-3→6.27e-3);
+each layer's error is a stable property of that layer's quantized weights, not
+of the input row. **Verdict: the ~2e-2 rel-RMSE bound generalizes across rows.**
+The int8 error is weight-rounding on the (fixed) per-layer weights, so it
+reproduces on an independent activation distribution rather than being overfit
+to row 655. This closes the last single-sample assumption in the semantics
+claim: the bound is now shown on two independent long rows spanning the
+wavefront band (T=2288 and T=2786).
