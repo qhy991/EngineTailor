@@ -736,3 +736,49 @@ would not. Strengthens the right-sizing lever: its benefit is largest precisely
 in the bandwidth-contended regime the real schedule lives in. Receipt:
 `runs/jev-int8-ane-probe/step21_interference.json`; script
 `interference_mechanism.py`.
+
+## Step 22 — the cache knee; Step 21's "small tile fits cache" claim is WRONG (DONE; corrects Step 21)
+
+Step 21 asserted the 318-tile is immune because it "fits cache" — inferred from
+TWO points (N318, N1408), not measured. `cache_knee.py` measures the full
+right-size curve (N ∈ {64,128,256,384,512,768,1024,1408}, int8, dense feed,
+1 warmup + 11 predicts, median, both locks) under idle vs a saturating DRAM
+bandwidth load, to find where the cache/bandwidth knee actually is. Receipt
+`step22_cache_knee.json`.
+
+| N | idle ms | bandwidth ms | ratio |
+|---|---|---|---|
+| 64 | 0.81 | 1.39 | 1.72 |
+| 128 | 0.98 | 1.60 | 1.64 |
+| 256 | 2.43 | 2.93 | **1.20** |
+| 384 | 3.47 | 4.83 | 1.39 |
+| 512 | 4.76 | 11.94 | **2.51** |
+| 768 | 6.72 | 13.64 | 2.03 |
+| 1024 | 9.20 | 16.62 | 1.81 |
+| 1408 | 12.18 | 20.34 | 1.67 |
+
+Idle fits: LOW window (N≤512) slope 9.1 µs/col, HIGH (N≥512) 8.4 µs/col —
+**essentially one line, no cache knee in the idle curve**. Under bandwidth load
+the LOW-window slope jumps to 21.7 µs/col and the HIGH window to 9.6 µs/col
+with a +6.7 ms intercept — a knee near N=512.
+
+**Verdict — Step 21's "fits cache" mechanism is REFUTED; the truth is more
+nuanced and the lever survives but for a different reason.** (1) There is NO
+clean small-tile cache immunity: even N=64 degrades 1.72x under bandwidth load,
+so the per-call floor itself is bandwidth-sensitive (weight streaming +
+invocation hit DRAM regardless of tile size). (2) The idle curve is a single
+line (8.4–9.1 µs/col, no knee), so the ANE does NOT have a tile-size cache
+threshold in the deployed range — Step 21's two-point "small tile is cache-
+resident" was an artifact of comparing only 318 and 1408. (3) The degradation
+is NON-MONOTONIC (min 1.20x at N256, max 2.51x at N512, back to 1.67x at N1408)
+— the worst bandwidth sensitivity is in the MIDDLE of the range, not at the
+largest tile. **What survives:** the right-sizing lever still holds (idle cost
+scales 8.4 µs/col, so short rows still cost far less right-sized), but the
+"amplified under overlap" story must be tempered — under heavy DRAM contention
+ALL tiles slow down (the floor rises), and the N=512 region is hit hardest
+(2.51x), so a bucketed scheme should AVOID landing rows near N≈512 under load.
+The recovery is real but its under-load magnitude is shape-dependent, not the
+simple "grows monotonically" Step 20 suggested. This corrects Steps 20–21's
+mechanism; the candidate lever remains but its EV must be measured per-row
+under realistic load, not extrapolated from idle slopes. Receipt:
+`runs/jev-int8-ane-probe/step22_cache_knee.json`; script `cache_knee.py`.
