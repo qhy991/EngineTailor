@@ -361,3 +361,29 @@ reproduces on an independent activation distribution rather than being overfit
 to row 655. This closes the last single-sample assumption in the semantics
 claim: the bound is now shown on two independent long rows spanning the
 wavefront band (T=2288 and T=2786).
+
+## Step 11 — speedup holds at the small end of the column band (DONE)
+
+Steps 4/7b/9 measured the int8/fp16 timing only at 1393 nonzero columns (row
+655). The wavefront band spans T=1600–2816, so the real per-row column count
+varies; whether the 1.44x speedup holds at the small end was unmeasured.
+`timing_r1177.py` re-times int8+fp16 on row-1177 feeds (**1144 cols**, layers
+0/12/23) with round-robin interleaving (9 samples/program, both locks). Receipt
+`step11_timing1177.json`.
+
+| layer | int8 ms | fp16 ms | speedup | int8 µs/col | fp16 µs/col |
+|---|---|---|---|---|---|
+| L0 | 12.03 | 17.36 | 1.443 | 10.52 | 15.17 |
+| L12 | 11.98 | 17.31 | 1.445 | 10.47 | 15.13 |
+| L23 | 12.05 | 17.28 | 1.435 | 10.53 | 15.11 |
+
+**Verdict: the 1.44x speedup holds across the column band (1.435–1.445 at 1144
+cols, matching ~1.44x at 1393).** Notably the ABSOLUTE predict time is nearly
+column-insensitive across 1144→1393 (int8 ~12.0 ms, fp16 ~17.3 ms at both) —
+the per-predict cost is dominated by a fixed overhead (program invocation +
+launch), not the column loop, so the lane-probe's ~13 µs/col column-linear
+estimate does NOT extrapolate down to the per-unit predict; it described a
+wider sweep. This refines the unit model: a single ANE MLP predict costs ~12 ms
+(int8) / ~17.3 ms (fp16) essentially regardless of the 1144–1393 column count,
+and int8's advantage is the same factor throughout. Receipt:
+`runs/jev-int8-ane-probe/step11_timing1177.json`; script `timing_r1177.py`.
