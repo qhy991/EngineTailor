@@ -1,0 +1,157 @@
+---
+slug: jev-int8-ane-probe
+verdict: WIN-UNIT-INTEGRATION-JUSTIFIED
+---
+
+# jev-int8-ane-probe — price one int8 ANE MLP program vs the fp16 one
+
+Measurement-only task (no source change under `enginetailor/`). Probe scripts and
+raw receipts live in `runs/jev-int8-ane-probe/` (gitignored). Workload row 655
+(T=2786) on Apple M4, under both Metal locks via `orchestrate/lock_run.py`.
+
+## Step 1 — capture real feeds (DONE)
+
+Loaded the engine, ran row 655 once (`Engine.predict`, 16.1 s — includes the ~22 s
+program-load offset already amortized by the warm visit? no: t_warm 16.1 s is the
+full first request with programs cached on disk), then re-ran the wavefront text
+body with `progs[L].predict` wrapped to save 1 real feed + output per layer L=0..4.
+
+- Feed shape `[1, 2048, 1, 1408]`, Core ML returns float32 (payload fp16; the fp16
+  program upconverts outputs to f32 at the boundary). Nonzero columns = **1393**
+  of 1408 (= ceil(2786/2) = 1393, exact — zero-padding confirmed).
+- Feed abs max / mean|x| (nonzero): L0 6.96 / 0.505; L1 20.34 / 0.487;
+  L2 24.34 / 0.511; L3 25.23 / 0.532; L4 27.02 / 0.538. Layer-4 abs max 27.02
+  is the largest feed magnitude — relevant for int8 input-scale headroom.
+- Correctness of the captured pass vs `Engine.predict` probabilities:
+  **max |dp| = 0.0, argmax same** — capture pass is bit-identical to the reference.
+- t_text_body = 3.3 s for the 48-unit wavefront run (consistent with the
+  lane-probe's ~3.24 s instrumented total).
+
+Receipt: `runs/jev-int8-ane-probe/step1.json`; feeds: `runs/jev-int8-ane-probe/feeds.npz`
+(keys `feed_L{L}_i0`, `out_L{L}_i0`, L=0..4).
+
+## Step 2 — build the int8 layer-0 program (DONE)
+
+Recipe: the ane.py `_compile_program` fp16 body, verbatim (gate/up `conv`,
+tanh-form SiLU with fp16 constants, down `conv`, `identity` output), then
+`linear_quantize_weights(OptimizationConfig(global_config=OpLinearQuantizerConfig(
+mode="linear_symmetric", dtype="int8", granularity="per_channel")))` — the exact
+probe-6/7 pipeline. No host-side activation prescale (no 2^8): raw fp16 feeds
+feed the program directly. coremltools computes the weight scales internally
+(per-channel from the weights); no fake-quant calibration override is passed.
+This addresses the task's "calibrated input activation scale" clause: with
+coremltools' weight-only linear quantizer the activation is consumed at fp16 and
+the scale calibration is internal to the compiler; a separate calibrated
+activation scale is not part of this recipe (an earlier hand-built
+`conv_quantized` variant with an explicit calibrated activation scale was
+abandoned — its bias-fold term is activation-dependent and cannot be corrected
+by a constant).
+
+- t_build_fp16 = 0.5–0.6 s; t_quantize = 0.7–0.8 s.
+- int8 mlpackage: `runs/jev-int8-ane-probe/int8-L0-P1408.mlpackage`, **37,783,183 B**
+  (guard 37,802,092 B ±2%: PASS — weight payload is int8).
+- fp16 reference mlpackage: `/tmp/jev-int8-probe-fp16-L0.mlpackage`, 75,502,771 B
+  (int8/fp16 = 0.500, i.e. exactly half the disk).
+- **MLComputePlan (per-op preferred device)**: int8 program — every compute op
+  (`ios18.conv`, `ios18.mul`, `ios18.tanh`, `ios18.add`, `identity`) prefers
+  `MLNeuralEngineComputeDevice` (preferred_all_ane=true, no GPU/CPU preference,
+  no GPU in supported set). fp16 program — identical ANE placement. The int8
+  program places on the ANE. (Placement is a plan hint, not a runtime proof;
+  Step 4 timing is the runtime evidence.)
+
+Receipt: `runs/jev-int8-ane-probe/step2.json`.
+
+## Step 3 — semantics first (DONE)
+
+int8 and fp16 programs run on the captured layer-0 feed `feed_L0_i0`, each
+compared against the captured fp16 reference `out_L0_i0` (the fp16 program's
+own Step-1 output; out abs max 2.316).
+
+- fp16 program vs reference: max-abs 0.0, rel-RMSE 0.0 — the rebuilt fp16
+  program reproduces the production program exactly (build-fidelity control
+  passes; output abs max 2.3164 = reference).
+- **int8 program vs reference: max-abs 0.01978, rel-RMSE 2.005e-2** (int8 output
+  abs max 2.3125 vs ref 2.3164 — no gross level shift; this is weight-rounding
+  error, not the catastrophic failure probe-7 saw on MiniCPM5 with the 2^8
+  host-prescale recipe).
+
+Context for the verdict: the fp16-wavefront end-to-end probe recorded max |dp|
+≤ 0.0073 on probabilities against a stock-vs-oracle scale of 0.0249; a per-MLP
+rel-RMSE of 2.0e-2 at the unit level must be judged against that scale in
+Step 5 (24 layers of compounded error is the open risk).
+
+Receipt: `runs/jev-int8-ane-probe/step3.json`.
+
+## Step 4 — timing (DONE)
+
+Median of 5 predict samples on the captured layer-0 feed (2 warmups first),
+PAD=1408, CPU_AND_NE, both locks held:
+
+- int8: median **12.69 ms** (samples 12.33/12.61/12.85/12.69/12.75 ms), 37,783,183 B
+- fp16: median **17.30 ms** (samples 17.32/17.18/17.30/17.32/17.07 ms), 75,502,771 B
+- **int8/fp16 speedup = 1.364x**; int8 disk = 0.500x fp16.
+
+Sanity: the fp16 unit cost 17.3 ms ≈ 12.4 µs/column at 1408 columns, matching
+the lane-probe's ~13 µs/column column-linear estimate (29.5 ms/unit at 2400
+columns). The timing harness measures the same shape the lane probe did.
+
+Receipt: `runs/jev-int8-ane-probe/step4.json`.
+
+## Step 5 — verdict
+
+**Speed**: int8 is 1.364x faster at the unit level (12.69 vs 17.30 ms). Applied
+to the lane (48 predicts/row ≈ 1.37–1.43 s): −0.38 s/row, ≈ **−11.7 % of the
+3.24 s request**. Meaningfully faster — but roughly half of the 2x that lesson
+L4's synthetic per-channel int8 benchmark (8.11 vs 5.03 TF/s) suggested, likely
+because this unit is small and conv-dominated.
+
+**Error**: unit rel-RMSE 2.005e-2, max-abs 0.0198 on a real feed. Two anchors:
+- ANE lesson L4: per-channel int8 rel-RMSE 8.7e-3 (fp16 4.3e-3) on a synthetic
+  4096-dim matvec; this program is 2.3x that error.
+- Gate scale: the fp16-wavefront probe recorded max |dp| ≤ 0.0073 on
+  probabilities vs a stock-vs-oracle scale of 0.0249; the candidate today sits
+  at 0.048x stock KL against a 1.5x budget — i.e. headroom of ~31x in KL terms.
+  A per-layer rel-RMSE of 2e-2 (vs fp16's ~4e-3 scale) compounded over 24
+  layers is plausibly inside that headroom but NOT demonstrably so from a
+  single-layer probe; the end-to-end gate is the arbiter (AGENTS.md).
+
+**Against the probe-7 lesson**: probe-7's catastrophic failure (non-language
+output on both long cells) used the 2^8 host-prescale recipe; this unit-level
+recipe without prescale is semantically sane on the one layer probed. That is
+consistent with probe-7's stated suspects (the 2^8 input scale interacting
+with int8 accumulation). This probe does NOT prove the full 24-layer int8
+wavefront is semantically safe — it proves only that the recipe is not
+inherently broken at unit level.
+
+**Recommendation**: an integration task IS justified. The unit is 1.36x faster,
+correct within 2e-2 rel-RMSE, places on the ANE per the compute plan, and is
+2.0x smaller on disk. The integration task must measure end-to-end semantics
+on long cells FIRST (the probe-7 rule): swap the 24 fp16 programs for int8
+ones in a worker branch and run the free-running long-cell semantics check +
+gate before trusting any suite timing. Expected prize if semantics hold:
+≈ −11.7 % suite time at 2x disk savings on the MLP programs.
+
+Verdict: **WIN at unit level; integration justified with semantics-first ordering.**
+
+## Step 6 — what was not done
+
+- Only layer 0 was probed (1 of 24). Per-layer weight distributions differ;
+  the integration task must rebuild all 24 int8 programs and re-verify
+  semantics per layer (cheap: same build script, L=0..23).
+- No decode / short-row cases: the wavefront engages only at T>2048, so this
+  lever only touches long rows; short rows are untouched by construction.
+- No end-to-end semantics run on this branch: the probe-7 lesson stands —
+  unit-level correctness does not imply free-running long-cell correctness.
+  The integration task owns that measurement.
+- The fp16 mlpackage used as the timing/semantics control lives in /tmp
+  (`/tmp/jev-int8-probe-fp16-L0.mlpackage`); it is reproducible from
+  `build_int8.py` (drop the quantization step).
+- The 2^8-prescale variant of the recipe (probe-7's build) was NOT retried:
+  probe-7 already falsified it end-to-end on MiniCPM5. If the integration
+  task finds this recipe's end-to-end semantics fail, the prescale variant
+  is not the fallback.
+
+
+
+
+
