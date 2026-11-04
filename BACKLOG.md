@@ -46,14 +46,21 @@ Screened with the fitted formula (fp16 / int8 wired for all layers):
 
 | model | L | hid/inter | fp16 | int8 | verdict |
 |---|---|---|---|---|---|
-| Qwen3-0.6B | 28 | 1024/3072 | **1.74 GiB** | 1.48 | **best fp16 candidate** — fits without quantizing, so gate 4 never arises |
+| Qwen3-0.6B | 28 | 1024/3072 | **1.74 GiB** | 1.48 | **best fp16 candidate** — fits at fp16, so the *quantization* branch of gate 4 never arises; gate 4 itself still does |
 | Qwen3.5-0.8B (d3-lite) | 28 | 1024/3072 | **1.74 GiB** | 1.48 | same, but its workload is 255-code FP32 readout, not long prefill |
 | Qwen3-ASR-1.7B | 28 | 2048/6144 | 3.27 GiB | 2.25 | marginal fp16 on 16 GB; needs gate 1 measured first |
 | Clef-Flash9B | 48 | 4096/12288 | 16.17 GiB | 9.13 | **out** — exceeds physical RAM at both precisions |
 
 **The recommendation is Qwen3-0.6B, and the reason is structural rather than
-hopeful: at 1.74 GiB fp16 it never needs quantization, so the failure that
-killed MiniCPM5 cannot occur.** Both Qwen3 ctx cells are already OPEN
+hopeful: at 1.74 GiB fp16 it never needs quantization, so the *specific* failure
+that killed MiniCPM5 — a quantized ANE program whose free-running output is
+non-language — cannot occur.** That is narrower than "gate 4 never arises".
+Gate 4 is semantics of the real ANE program free-running to text, and it applies
+to an fp16 program too: probe-2 measured a one-BF16-ULP layer-0 KV drift that
+amplifies monotonically unless the split-K pin holds, which is a gate-4 failure
+mode with no quantization anywhere in it. What Qwen3-0.6B's footprint buys is
+exemption from one branch of gate 4, not from the gate. **Gate 4 is still
+mandatory and still cannot be simulated.** Both Qwen3 ctx cells are already OPEN
 (`qwen3-06b-m4-bf16-realqa-v1`, `m4-bf16-p512-o128`) with registered targets,
 gates and benches, so gates 1-3 are measurable without new apparatus.
 
@@ -789,6 +796,79 @@ preparation/DECODE-ONLY-TERMINAL-AUDIT.json. No unchanged redraw or guard change
 2026-10-09T21:16:33Z stage02 — Fixed-window campaign is terminal stopped_incomplete; no further dispatch is authorized within it. The 12 unresolved directions and 37 relevant recipe entries remain recorded with prior evidence and reopen conditions. This resource closeout does not make them tested or scientifically closed. Any future task needs an authorized campaign/window and fresh prospective binding; no unchanged failed pair redraw. Evidence: campaigns/qwen3-m4-engine-8h-20261009-s02/SEARCH-REPORT.md.
 
 ## 2026-11-03 owner — M4 wavefront reopen, re-costed on measurement
+
+2026-11-04 — **minicpm5-wf-int8-mlp — STOP. The direction is closed, not
+parked.** The 15:30Z entry below closed it *on the candidate* and left a reopen
+trigger ("a program whose free-running output is readable"). That trigger stays
+open in principle and is now known to have **no reachable path on this model**,
+because each of the three escapes from int8 per-channel is blocked by a separate
+measurement and together they close the ring. This entry records the ring; it
+does not retract anything below.
+
+```
+         fp16 does not fit                      probe-3, measured: +4916.8 MB wired
+                 |
+                 v
+        must quantize to fit
+                 |
+      +----------+-----------+
+      |          |           |
+      v          v           v
+  affine Q4   per-block    int8 per-channel
+  group-64    int8/int4    (the only survivor)
+      |          |           |
+  not          falls off   3.5x the budget;
+  expressible  the ANE     the real program
+  in Core ML   (0.7 TF/s)  returns non-language
+```
+
+1. **Community affine Q4/group-64 weights do not open it** — screened, not
+   assumed. **Provenance: this is a 2026-11-04 desk screen** against the lessons
+   ledger and the published model cards; it has **no probe of its own**, and
+   nothing below was measured by downloading these files. Stated that way so a
+   later reader does not mistake it for a run. Published MLX quantizations of
+   this checkpoint exist
+   (`abenzerps/MiniCPM5-2B-MLX-8bit`, affine 8-bit group-64, 2.5 GB; and
+   `MiniCPM5-2B-MLX-4bit`, affine 4-bit group-64, 1.4 GB; both from base
+   `openbmb/MiniCPM5-2B` at revision `3497c460`). Three independent reasons they
+   are not a fix, recorded so the screen is not re-run. (a) **Core ML has no
+   weight format that expresses affine group-64** (lessons ledger L4, `measured`;
+   ANEMLL reports the same limitation), so consuming one on the ANE means
+   dequantize to fp16 and re-quantize into a Core ML format — which is exactly
+   the step that produced the broken program in probe-7. They change the starting
+   point, not the ending one. (b) They are **GPU weights for MLX, not Core ML
+   programs**, so they address footprint on the GPU lane rather than wired ANE
+   program residency, which is what probe-3 measured as binding. (c) They are a
+   **different base revision** (`3497c460`) than the frozen target
+   (`f97400052a43d642bbc6e9975e2397e3ae6a6b52`, pinned at
+   `enginetailor/models/minicpm/contract.py:9`),
+   so adopting one invalidates the frozen oracle, the 16-case reference
+   trajectories and both gate layers. **That is a new target, not a fix.**
+2. **Per-block formats fall off the ANE and are less accurate, not more**
+   (L5, `measured`): `constexpr_blockwise_shift_scale` with per-block int8 or
+   uint4 is not placed on the ANE and drops to 0.7 TF/s at T=512. Falling off the
+   ANE removes the premise of the wavefront. And the trade is not a trade —
+   against a GPU-derived budget of 2.5e-3 rel-RMSE at T=512: FP16 4.3e-4 (0.17x,
+   on ANE), int8 per-channel 8.7e-3 (3.5x, on ANE), int8 per-block-64 1.06e-2
+   (4.2x, **off**), int8 per-block-32 1.03e-2 (4.1x, **off**), LUT6 2.3e-2 (9.2x,
+   on ANE), uint4 per-block-32 6.0e-2 (24x, **off**), LUT4 9.0e-2 (36x, on ANE).
+   **Only FP16 meets the budget.** Compressed formats are *faster* than FP16
+   (int8 per-channel 8.11, LUT6 8.58, LUT4 8.99 against FP16's 5.03 TF/s), so
+   speed was never the obstacle. Measured on the M1 Pro at Clef's 4096/12288 MLP
+   shape, not on MiniCPM5's 2048/6144 — stated as such.
+3. **int8 per-channel is the only survivor and it is broken** — probe-7, below.
+
+**Reopening therefore requires new evidence of a kind no measurement here
+supplies**, not another candidate: either a Core ML weight format that did not
+exist when L4/L5 were measured, or a diagnosis showing probe-7's non-language
+output is a fixable fusion/scale bug rather than the accuracy the table predicts
+(3.5x budget). Neither is in hand. **Until one is, do not spend a candidate
+here.** The 44.7 MB/program intercept means even a perfect compression schedule
+wires 1.83 GiB for 42 programs, so this is a model-level stop on MiniCPM5-2B,
+not a statement about the wavefront strategy — the strategy merged at +12.43% on
+Jev's 24 layers. Write-up `wasabi/experiments/ane-failed-cases/int8-quantization-closed.md`;
+evidence `runs/minicpm5-wf-probe-{3,4,5,6,7}/RESULT.md` and the private `graft`
+Apple ANE lessons ledger (L4, L5).
 
 2026-11-03T13:30Z — **minicpm5-wf-prefill-transfer — PARKED, reopen trigger
 re-costed** (was: a footprint design fitting the 12 GiB process cap). probe-3
