@@ -110,3 +110,34 @@ direction is closed on both numerics and throughput; there is no program
 recipe on this Core ML stack that is simultaneously ANE-placed and precise
 enough.** The earlier "reopen needs <1e-4 free-running" trigger is now moot:
 no mechanism on this stack reaches it.
+
+## Vision-ANE int8 cell — measured, decisively dead
+
+The last un-measured cell: int8 on the vision tower (the text int8 MLP is
+admitted QUEUE #1). `int8_vision_probe.py` built ONE int8 block-0 vision MLP
+with the admitted recipe (per-channel linear_symmetric, no host prescale) and
+measured at N=4820 / pad=4832 (both locks; receipt /tmp/int8_vision.json;
+block refs from /tmp/eager_caps.npz):
+
+- **Placement: 5/5 compute ops on MLNeuralEngineComputeDevice** (int8 DOES
+  place, unlike fp32). Speed **10.33 ms** (fp16-ANE 13.77, GPU 24.53); disk
+  **8.42 MB** vs fp16 16.80 MB (half). So int8 is attractive on every axis
+  EXCEPT the one that matters.
+- **Local error (block 0): rel-RMSE 8.24e-3, max|d| 0.106** — ~2.5x the fp16
+  local error (3.26e-3), as expected from weight rounding on a 1024->4096
+  ->1024 MLP.
+- **Free-running (feed each block the prior int8 output): rel-RMSE 8.3e-3 @
+  blk0 -> 26.5 @ blk5 -> 1.21 @ blk23.** At block 5 the int8 output is 26x
+  the reference (max|d| 114.7) — a full collapse, vs fp16's survivable-to-
+  blk5 9.2e-3. int8 is ~450x worse than fp16 free-running by block 5.
+
+**Mechanism (the real lesson):** this is not a precision knob. The int8
+weight rounding perturbs each MLP output; through the residual that perturbed
+hidden feeds the NEXT block's LayerNorm, reshaping the activation
+distribution and tripping the outlier-channel explosion catastrophically by
+block 5. fp16's smaller perturbation reaches the same cliff more slowly
+(flips at blk23). Both die; int8 dies faster. The tower's late-block dynamic
+range (abs-max 6327) is a cliff, and ANY sub-fp32 ANE precision walks off it.
+Combined with the fp32 result (off-ANE, 58.9 ms), the vision tower has NO
+viable ANE offload: int8 catastrophic, fp16 flips decisions, fp32 off-device
+and slower than GPU. **Cell closed; do not reopen on this Core ML stack.**
