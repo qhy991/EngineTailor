@@ -464,3 +464,32 @@ predict of each program is where int8's smaller footprint pays twice — once in
 model-load (0.24 vs 0.35 s) and again in first-predict warmup (3.6 vs 10.4 ms
 penalty). Receipt: `runs/jev-int8-ane-probe/step14_cold_start.json`; script
 `cold_start.py`.
+
+## Step 15 — aggregate cold-start cost across all 24 programs (DONE)
+
+Step 14 measured one program's cold transient; the wavefront touches 24 per
+request, so the operationally relevant number for cold-start serving is the
+aggregate. `cold_start_all24.py` builds all 24 int8 and all 24 fp16 programs,
+and per precision measures total model-load time, the sum and median of each
+program's first (cold) predict, and the steady-state medians after warmup. Both
+locks; receipt `step15_cold_all24.json`.
+
+| metric (24 programs) | int8 | fp16 | int8 advantage |
+|---|---|---|---|
+| total model-load | **9.57 s** | 14.51 s | **1.52x / −4.94 s** |
+| Σ first (cold) predict | 342.4 ms | 522.7 ms | 1.53x |
+| median first predict | 13.98 ms | 20.93 ms | 1.50x |
+| Σ steady predict | 284.8 ms | 419.0 ms | 1.47x |
+| median steady predict | 11.86 ms | 17.36 ms | 1.46x |
+
+**Verdict: the per-program cold advantage from Step 14 compounds across the
+full program set.** Bringing up all 24 int8 programs costs **9.57 s of
+model-load vs 14.51 s for fp16 (−4.94 s, 1.52x)**, and the total cold
+first-predict cost is 342 vs 523 ms. The steady-state per-predict factor
+(1.46x) matches the headline 1.44x, but the COLD-START win is larger (~1.5x on
+both load and first-predict) and additive: a fresh process serving the
+wavefront pays ~5 s less to become ready on the int8 program set. Together with
+the residency finding (integration) and the 0.86 GB vs 1.73 GB disk, this is a
+third overlap-independent int8 advantage — cold-start latency — now measured
+end-to-end across all 24 programs. Receipt:
+`runs/jev-int8-ane-probe/step15_cold_all24.json`; script `cold_start_all24.py`.
