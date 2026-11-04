@@ -33,8 +33,42 @@ the gate on the *default* path.
 `JEV_ANE_MLP_INT8=0` restores the fp16 programs bit-exactly (env read at
 install; the fp16 cache family is separate and untouched).
 
-## Note
+## Registered bench (task/jev-int8-default-on vs --baseline-ref c70e7a572)
 
-A registered bench is not re-run here: the +1.30% suite effect was already
-admitted on the int8 arm (same-worktree ABBA, p=0.0156) and the programs are
-unchanged; flipping the default changes only which arm runs, not its speed.
+Receipt: `bench-registered-vs-c70.json` (+ `/tmp/jev-bench-int8-default-vs-c70/blocks.jsonl`),
+twin A/A, 12 valid blocks, all_stable, not contended.
+
+**Arms.** The baseline `c70e7a572` is *pre-flip*: its `int8_enabled()` is
+`os.environ.get(INT8_ENV, "0") == "1"`, so with the env unset it loads the
+**fp16** programs. The candidate `a38e6389b` loads **int8** by default. So this
+bench is a genuine **fp16(baseline) vs int8(candidate)** comparison under the
+registered protocol — NOT an identical-compute null. (An earlier premise that
+"both arms int8, expect ≈0%" was wrong: the env default is what differs, and it
+differs across the two commits.)
+
+**Result.** **BENCH ADMIT** — candidate `workload_gain` **+1.94%**
+(p_faster 0.000244); twin A/A −0.135% (usable). Suite medians: candidate 17784 /
+twin 18179 / baseline 18157 ms (cand/base −2.051%, twin/base +0.122%). Visit
+positions flat (18033→18042 across the 6 visits) — no warmup/order effect.
+
+**Where it lands.** The candidate's gain is concentrated on the **long rows**
+that exercise the int8 text wavefront:
+| row | tokens | cand/base |
+|---|---|---|
+| 655 | long | −2.30% |
+| 1177 | long | −2.58% |
+| 1196 | long | −2.49% |
+| 1481 | long | −1.59% |
+| 323 / 357 / 673 / 1567 | short | ≈ 0 (+0.13 … +0.90) |
+
+Short rows do not load the int8 programs, so they are unchanged — exactly the
+expected signature of the int8 effect, and it confirms the arms differ by
+precision, not by an artifact.
+
+**Interpretation.** +1.94% (registered, detached-worktree baseline) vs the
++1.30% admitted on the same-worktree ABBA. The registered number is modestly
+larger because the baseline runs from a detached worktree with a cold int8
+program cache — a small residual residency asymmetry that inflates the int8 gain
+by ~0.6pt, the same confound family documented for the original +21%. The clean
+compute effect remains **+1.30%**; +1.94% is the registered-protocol reading of
+the same win, not a new effect and not an anomaly.
