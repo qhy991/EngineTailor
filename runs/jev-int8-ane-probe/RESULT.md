@@ -1237,3 +1237,29 @@ and the absolute int8 saving over fp16 is **134 ms per full 24-layer pass**
 aggregation premise: per-layer → per-request arithmetic is measured, not
 assumed. Receipt: `runs/jev-int8-ane-probe/step34_composition.json`; script
 `layer_composition.py`.
+
+## Step 35 — same-program back-to-back composition: K-pricing additivity holds to <0.6% (DONE)
+
+Step 34 measured composition across 24 DISTINCT programs (~2% interference).
+The K pricing (Steps 25/28/31) makes the complementary assumption: K=2 = TWO
+back-to-back predicts on the SAME program = 2× single. That could differ in
+either direction (weights already resident after call 1 → faster; pipeline
+drain/refill → slower). `same_program_composition.py`: one layer-0 PAD=1408
+program per precision, warm, R=11 rounds interleaving (a) median-of-7 single
+predicts, (b) one bracket around 2 back-to-back, (c) one bracket around 3.
+Both locks. Receipt `step35_same_program.json`.
+
+| precision | single | 2-call / (2×single) | 3-call / (3×single) |
+|---|---|---|---|
+| int8 | 12.159 ms | **1.0059** | **1.0059** |
+| fp16 | 17.543 ms | **0.9967** | **0.9968** |
+
+**Verdict — ADDITIVITY CONFIRMED: same-program back-to-back predicts compose
+to within +0.6% (int8) / −0.3% (fp16) of exact multiples — no residency
+discount, no drain penalty.** So Steps 25/28/31's K=2 pricing (2 × single)
+carries <1% composition error, far inside the measured K margins (K=4 loses
+by ≥0.5 ms/layer = ~4%); no K verdict changes. Combined with Step 34 this
+closes the composition dimension from both sides: same-program chains are
+exactly additive, cross-program chains add ~2% uniform interference. Receipt:
+`runs/jev-int8-ane-probe/step35_same_program.json`; script
+`same_program_composition.py`.
