@@ -38,7 +38,12 @@ from pathlib import Path
 ENV_VAR = "JEV_ANE_WAVEFRONT"
 CACHE_ENV = "ENGINETAILOR_JEV_ANE_CACHE"
 DEFAULT_CACHE = "~/.claude/cache/enginetailor-jev-ane-mlp"
-FORMAT = "jev-ane-mlp-v2"
+# v3 (task jev-host-chain): programs emit the MLP output token-major
+# ([1, 1, PAD, 2048]) via an ANE-side transpose appended to the MIL body, so the
+# host join is a contiguous [:tlen] slice instead of a strided GPU transpose
+# (~400 ms/long-row of join_eval measured in runs/jev-host-chain/RESULT.md).
+# Old v2 caches emit channel-major and must never be loaded by this code.
+FORMAT = "jev-ane-mlp-v3"
 LAYERS = 24
 HIDDEN = 2048
 PAD = 1408            # the fixed program shape: covers every K=2 chunk
@@ -58,7 +63,7 @@ K_OVERRIDE_ENV = "JEV_ANE_WAVEFRONT_K"
 # semantics-first order (free-running long cells, gate_final + --control)
 # passes; JEV_ANE_MLP_INT8=1 opts in.
 INT8_ENV = "JEV_ANE_MLP_INT8"
-INT8_FORMAT = "jev-ane-mlp-int8-v1"
+INT8_FORMAT = "jev-ane-mlp-int8-v2"   # int8 variant of the v3 token-major layout
 # The probe-6/7 size guard: an int8 program's payload is int8 weights
 # (~37.8 MB for the 2048/6144/2048 MLP); an fp16 program is ~75.5 MB.
 INT8_EXPECTED_BYTES = 37_802_092
@@ -179,6 +184,10 @@ class Wavefront:
             h = mb.mul(x=silu, y=outs["up"])
             nd, kd = shapes["down"]
             y = mb.conv(x=h, weight=pack["down"].reshape(nd, kd, 1, 1))
+            # v3: emit token-major [1, 1, PAD, H] so the host join is a
+            # contiguous slice (the transpose places on the ANE and costs
+            # ~0: runs/jev-host-chain/transpose.json, -0.12 ms vs channel-major)
+            y = mb.transpose(x=y, perm=[0, 2, 3, 1])
             return mb.identity(x=y, name="y")
 
         model = ct.convert(prog, convert_to="mlprogram", compute_precision=ct.precision.FLOAT16,
@@ -329,8 +338,8 @@ def _wavefront_forward(wf, model, inputs, inputs_embeds, mask, position_ids):
         if prev_r is not None:
             mx.async_eval(prev_r)            # GPU busy during predict
         y = wf.progs[L].predict({"x": host})["y"]
-        arr = wf.np.asarray(y)              # [1, 2048, 1, PAD]
-        ymx = mx.array(arr[0, :, 0, :tlen].T)[None]   # [1, tlen, 2048]
+        arr = wf.np.asarray(y)              # [1, 1, PAD, 2048] token-major (v3)
+        ymx = mx.array(arr[0, 0, :tlen])[None]        # [1, tlen, 2048] contiguous slice
         hks[k] = hm + ymx
     # trap 3: the classifier pools hidden[..., input_T-1], so the model
     # must return the full-T concatenated output, not the last chunk.
