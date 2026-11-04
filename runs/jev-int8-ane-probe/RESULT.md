@@ -607,3 +607,62 @@ would recover most of the gap (N=64 → 0.92 ms vs 12 ms). This reframes Steps 1
 & 13: the "fixed overhead" they measured is real FOR THE DEPLOYED SHAPE, but it
 is chosen by the padding, not imposed by the hardware. Receipt:
 `runs/jev-int8-ane-probe/step18_floor.json`; script `overhead_floor.py`.
+
+## Step 19 — right-sized-tile recovery curve (DONE; quantifies the Step-18 lever)
+
+Step 18 established the MLP cost scales with columns when compiled at N. Step 19
+(`rightsize_curve.py`) measures the full recovery curve: int8 MLP compiled at
+input spec N, dense feed, for N ∈ {64,128,256,384,512,768,1024,1408} (both
+locks, 1 warmup + 11 predicts, median, layer 0). Receipt `step19_rightsize.json`.
+
+| N cols | int8 median | recoverable vs fixed-1408 (12.05 ms) |
+|---|---|---|
+| 64 | 0.913 ms | **11.14 ms** |
+| 128 | 1.269 ms | 10.78 ms |
+| 256 | 2.451 ms | 9.60 ms |
+| 384 | 3.462 ms | 8.59 ms |
+| 512 | 4.892 ms | 7.16 ms |
+| 768 | 6.780 ms | 5.27 ms |
+| 1024 | 9.125 ms | 2.93 ms |
+| 1408 | 12.053 ms | 0.00 ms |
+
+Least-squares fit: **median = 0.329 ms + 8.43 µs/col** (R² ≈ 1). So the true
+per-column MLP compute cost is **8.43 µs/col** and the per-call floor is only
+**0.33 ms** — essentially all of the 12.05 ms at N=1408 is column work. This
+confirms the Step-18 reframing with a number: the deployed fixed PAD=1408 tile
+makes a 318-column row (e.g. row 673) pay 12.05 ms when a right-sized tile
+would pay ~3.0 ms (318·8.43 µs + 0.33 ≈ 3.0 ms) — **~9 ms/predict wasted on
+padding**, ~9 ms × 24 layers ≈ **~215 ms/request on the shortest wavefront
+row** if every layer is padded to 1408.
+
+**Verdict / candidate lever (measurement only — opening a cell is the user's
+call):** the ANE MLP is fundamentally column-scalable (8.43 µs/col, 0.33 ms
+floor); the fixed 1408-column padding is what imposes the ~12 ms constant on
+every predict regardless of active columns. A right-sized or bucketed tile
+(compile at the row's column count, or a small set of bucket sizes and pick the
+smallest ≥ active columns) would recover most of the gap — up to ~11 ms/predict
+on short rows. This is the largest single overhead the probe has found and it
+is orthogonal to int8 (it would help fp16 equally). It is recorded here as a
+measured candidate lever; whether to open a cell for it is the user's decision.
+Note: this does NOT change the int8 verdict — at any fixed shape the int8/fp16
+ratio holds (Step 7/11); right-sizing changes the shape, int8 changes the
+per-shape cost. Receipt: `runs/jev-int8-ane-probe/step19_rightsize.json`;
+script `rightsize_curve.py`.
+
+**This finding bears on a settled premise.** `enginetailor/models/jev/ane.py`
+lines 44–58 (task `jev-k-sweep`) justify K=2, PAD=1408 partly on "the ANE lane's
+cost is padded-column-count-invariant" — i.e. larger K (smaller PAD) buys no
+predict-time reduction because the lane cost is invariant to padded columns.
+Step 19 shows that invariance holds only for a graph ALREADY compiled at a
+fixed PAD (Step 12/13): the hardware's actual per-column cost is 8.43 µs/col,
+so a graph compiled at a SMALLER PAD genuinely costs less (PAD=704 → ~6.3 ms vs
+PAD=1408 → 12.05 ms, ≈ 5.7 ms/predict/layer cheaper). The K-sweep's conclusion
+(larger K buys nothing) is correct ONLY because all `_K_PAD` families are
+compiled at a fixed shape and the comparison held per-shape cost constant while
+scaling join/host overhead with K — it did not test recompiling at the smaller
+tile to exploit the lower per-shape cost. Whether a smaller-PAD compile (K=3/4
+at PAD=936/704, or per-row right-sizing) nets a win after the extra join/host
+cost the K-sweep measured is an OPEN question this probe does not answer — but
+the "padded-column-count-invariant" justification for dismissing it is
+contradicted by measurement. Flagging for the user's cell decision; I do not
+open cells.
