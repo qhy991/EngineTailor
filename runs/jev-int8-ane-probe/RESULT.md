@@ -207,11 +207,14 @@ shift or catastrophic mode — weight-rounding everywhere, matching the
 end-to-end gate result (integration RESULT.md: mean KL 0.049x stock).
 
 **Timing (median of 5, PAD=1408, CPU_AND_NE)**: int8 median across layers
-**12.06 ms** (range 11.87-13.87, one outlier L22 at 16.18 — likely a transient;
-its fp16 pair is normal), fp16 17.46 ms (17.04-18.08). Per-layer speedup
+**12.09 ms** (range 11.87-13.87, one outlier L22 at 16.18 — likely a transient;
+its fp16 pair is normal), fp16 17.50 ms (17.04-18.08). Per-layer speedup
 median **1.441x** (range 1.301-1.475 excluding the L22 outlier pair; L22
 measured 1.117x). The Step-4 layer-0 estimate (1.364x) is slightly
-conservative; the lane-level figure is ~1.44x.
+conservative; the lane-level figure is ~1.44x. (Receipt-audit correction: an
+earlier draft read 12.06 / 17.46 here; the recomputed medians over
+`step7_layers.jsonl` are 12.09 / 17.50. Speedup and rel-RMSE figures were
+already exact.)
 
 **Verdict on the Step-6 gap**: the layer-0 unit result GENERALIZES — all 24
 layers quantize to the same rel-RMSE ~2e-2 weight-rounding regime and speed
