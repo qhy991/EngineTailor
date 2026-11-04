@@ -156,7 +156,7 @@ Verdict: **WIN at unit level; integration justified with semantics-first orderin
 
 
 
-## Step 7 — all-24-layer unit sweep (probe-side extension; IN PROGRESS)
+## Step 7 — all-24-layer unit sweep (probe-side extension; DONE)
 
 Step 6 recorded "only layer 0 was probed" as the one open unit-level gap. This
 step closes it: same recipe (ane.py fp16 MIL body + per-channel int8
