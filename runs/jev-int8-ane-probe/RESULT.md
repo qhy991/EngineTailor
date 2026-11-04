@@ -520,3 +520,46 @@ than fp16 (4.4x vs 3.6x over the CPU floor), which is the mechanism behind the
 1.44x int8-over-fp16 speedup — int8 rides the ANE's integer pipeline more
 effectively. Receipt: `runs/jev-int8-ane-probe/step16_runtime_placement.json`;
 script `runtime_placement.py`.
+
+## Step 17 — decompose the ~12 ms fixed predict overhead (DONE)
+
+Steps 12/13 showed per-predict cost is ~100% fixed (intercept ~12.05 ms int8,
+~17.33 ms fp16, slope ~0 across the column sweep) but did not say WHAT the
+12 ms is. `overhead_decomp.py` decomposes it by timing, at the SAME feed shape
+[1,2048,1,1408]: (a) an identity-conv program (single conv, weight=1 fp16 —
+same 2048x2048x1x1 weight footprint as one real conv but ~zero math, so its
+cost ~= the per-predict dispatch floor) vs (b) the full 3-conv MLP, each under
+CPU_AND_NE and CPU_ONLY (both locks, 1 warmup + 9 timed predicts, medians).
+Receipt `step17_overhead_decomp.json`; identity and MLP bodies built at the
+exact feed shape so shape is not a confound.
+
+| program | unit | median | dispatch floor (identity) | compute share |
+|---|---|---|---|---|
+| identity | CPU_AND_NE | **2.88 ms** | — | — |
+| identity | CPU_ONLY | 5.11 ms | — | — |
+| mlp_int8 | CPU_AND_NE | 11.97 ms | 2.88 ms | **9.09 ms (76%)** |
+| mlp_fp16 | CPU_AND_NE | 17.50 ms | 2.88 ms | **14.62 ms (84%)** |
+| mlp_int8 | CPU_ONLY | 63.35 ms | 5.11 ms | 58.24 ms (92%) |
+| mlp_fp16 | CPU_ONLY | 63.64 ms | 5.11 ms | 58.53 ms (92%) |
+
+**Verdict: the fixed cost is overwhelmingly COMPUTE-PIPELINE, not dispatch.**
+On the ANE the bare dispatch floor is only 2.88 ms (identity conv at the same
+shape); the MLP pays a further 9.09 ms (int8) / 14.62 ms (fp16) of pure
+compute-pipeline time on top — 76%/84% of the total. So the Step-12 "fixed
+overhead" is not a per-invocation submission penalty; it is the cost of running
+the 3-conv MLP at the padded 1408-column shape, which is why it is
+column-insensitive (the hardware always evaluates the full padded tile).
+
+Two further findings. (1) **The int8-vs-fp16 compute gap is ANE-local:** on the
+ANE the int8 compute share (9.09 ms) is 1.61x smaller than fp16 (14.62 ms),
+whereas on the pure-CPU floor the two compute shares CONVERGE (58.24 vs
+58.53 ms) — consistent with Step 16's conclusion that int8's advantage is an
+ANE integer-pipeline effect. (2) **The int8 headline 1.46x comes from the
+compute share, not dispatch:** dispatch is identical (2.88 ms) for both
+precisions; removing it, int8's compute is 14.62/9.09 = 1.61x faster, and the
+shared 2.88 ms floor dilutes that to the observed 17.50/11.97 = 1.46x. This
+also explains why the per-request EV is small (Step 7b): the 2.88 ms
+per-program dispatch floor × 24 programs is ~69 ms of overlap-exposed fixed
+cost that int8 cannot shrink. Receipt:
+`runs/jev-int8-ane-probe/step17_overhead_decomp.json`; script
+`overhead_decomp.py`.
