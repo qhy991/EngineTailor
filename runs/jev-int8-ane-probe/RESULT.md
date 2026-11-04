@@ -280,3 +280,29 @@ defect): the envab probe's `outputs_differ`/`all_stable` summary flags read
 visit-index order instead of block order; the corrected `envab_plus.py` lives
 in `runs/jev-int8-integration/envab/`. No probe number here depended on those
 flags, so nothing above changes.
+
+## Step 8 — settle the L22 timing outlier (DONE; transient confirmed)
+
+Step 7b recorded L22 int8 median **16.18 ms** (all 5 samples 14.6–17.5,
+elevated) against L21/L23 ≈ 12 ms, with the L22 fp16 pair normal (18.08), and
+labelled it "likely a transient" — an assumption, not a measurement. This step
+measures it. `retime_outlier.py` rebuilt the int8+fp16 programs for L21/L22/L23
+(same Step-2/7 recipe) and re-timed with **round-robin interleaving** (9
+samples per program, each round touching all 6 programs) so any slow phase
+hits all three layers equally. Both locks; receipt `step8_retime.json`.
+
+| layer | int8 median 7b → 8 (ms) | fp16 median 8 (ms) | speedup 7b → 8 |
+|---|---|---|---|
+| L21 | 12.04 → **11.84** | 17.49 | 1.419 → **1.477** |
+| L22 | 16.18 → **12.02** | 17.33 | 1.117 → **1.442** |
+| L23 | 11.88 → **11.89** | 17.41 | 1.465 → **1.464** |
+
+**Verdict: the L22 elevation was a transient, now confirmed by measurement.**
+Interleaved, L22 int8 drops to 12.02 ms — indistinguishable from L21 (11.84)
+and L23 (11.89) — and its speedup corrects from the anomalous 1.117x to a
+typical **1.442x**. L21/L23 are unchanged across the two runs (within noise),
+so the interleaving itself did not distort the baseline. The step7b across-layer
+medians (int8 12.09, fp16 17.50, speedup 1.441x) already excluded the L22
+outlier pair; this step removes the caveat — no layer is a real outlier, and
+the 1.44x lane-level figure stands clean. Receipt:
+`runs/jev-int8-ane-probe/step8_retime.json`; script `retime_outlier.py`.
