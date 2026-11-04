@@ -1324,3 +1324,38 @@ and so the Step 21/22 mechanism conclusion holds for the deployed engine
 regardless of precision. This closes the last single-precision mechanism
 claim. Receipt: `runs/jev-int8-ane-probe/step37_fp16_bw.json`; script
 `fp16_bw_contention.py`.
+
+## Step 38 — price the host round-trip: ~24 ms/request upper bound, feed-repack dominates (DONE; real but an enginetailor change)
+
+Lead's remaining direction 1: "keep the MLP output GPU-resident, next chunk's
+feed skips the host round-trip." Falsifier-first — measure the SIZE of the
+cost before any (forbidden, enginetailor-side) change. `host_roundtrip_bound.py`:
+one int8 layer-0 PAD=1408 program, R=13 interleaved rounds of (a) predict +
+`np.asarray(output)`, (b) predict + drop output, (c) predict + materialize +
+repack next chunk's feed (slice first PAD/2 columns, zero-pad into a fresh
+contiguous fp16 [1,2048,1,1408]). Both locks. Receipt
+`step38_host_roundtrip.json`.
+
+| variant | median (ms) | delta vs (b) |
+|---|---|---|
+| (a) predict + copy out | 12.195 | output copy **−0.014** |
+| (b) predict, drop output | 12.209 | — |
+| (c) copy + repack feed | 12.711 | feed repack **+0.516** |
+
+- **Output device→host copy ≈ 0** (−0.014 ms) — already hidden by the ANE's
+  async pipeline; NOT a recoverable cost.
+- **Feed repack = 0.516 ms/predict** (host-side copy of ~11.5 MB) — the real
+  term.
+- Host round-trip upper bound = **0.50 ms/predict × 48 calls (24 layers ×
+  K=2) ≈ 24 ms/request**.
+
+**Verdict — the idea does NOT die on size: ~24 ms/request is ~8% of the int8
+predict lane (296 ms) and the largest single remaining overhead after int8.**
+But it is NOT recoverable within this measurement-only branch: (i) the output
+copy is already free, so the entire bound is the feed-repack, a host numpy
+artifact of `ane.py`'s per-chunk `build_feed`; (ii) eliminating it needs an
+enginetailor-side change (keep the chunk feed device-resident and slice on
+device, or fold the repack into the program) — a cell/merge decision, the
+user's call, not this branch's. Recorded as the priced ceiling. Receipt:
+`runs/jev-int8-ane-probe/step38_host_roundtrip.json`; script
+`host_roundtrip_bound.py`.
