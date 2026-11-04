@@ -1292,3 +1292,35 @@ per-layer semantics, the int8 recipe is validated per-layer on BOTH axes.
 This was the last extrapolated claim in the probe. Receipt:
 `runs/jev-int8-ane-probe/step36_all_layers.json`; script
 `all_layer_timing.py`.
+
+## Step 37 — fp16 cross-check of the bandwidth-contention mechanism: precision-independent (DONE)
+
+Steps 21/22 established the under-load degradation mechanism (DRAM-bandwidth
+contention, not compute) for INT8 only. fp16 streams ~2x the weight bytes per
+predict, so if anything it should be MORE bandwidth-sensitive; if its
+degradation profile differed qualitatively, the mechanism would not
+generalize. `fp16_bw_contention.py`: one layer-0 program per precision at N ∈
+{64 (floor-dominated), 512 (Step 22's degradation peak), 1408 (deployed)},
+R=9 rounds interleaving idle vs a saturating pure-bandwidth MLX load (256 MB
+contiguous add). Both locks. Receipt `step37_fp16_bw.json`.
+
+| precision | N | idle (ms) | bw (ms) | bw/idle |
+|---|---|---|---|---|
+| int8 | 64 | 1.195 | 1.105 | 0.925 |
+| fp16 | 64 | 1.700 | 1.753 | 1.031 |
+| int8 | 512 | 5.635 | 5.247 | 0.931 |
+| fp16 | 512 | 7.321 | 7.621 | 1.041 |
+| int8 | 1408 | 12.242 | 14.160 | **1.157** |
+| fp16 | 1408 | 17.696 | 20.465 | **1.157** |
+
+**Verdict — PRECISION-INDEPENDENT at the deployed shape: int8 and fp16 degrade
+by the SAME factor (1.157x) under bandwidth load at N=1408.** The small-shape
+ratios scatter 0.93–1.04 (both precisions, both directions — the sub-8 ms
+region is noise-dominated under this load, consistent with Step 23's finding
+that under-load per-tile costs are not stably measurable at fine granularity).
+The deployed-shape degradation being identical across precisions confirms the
+contention is a shared-fabric (DRAM) effect, not weight-byte-volume-specific —
+and so the Step 21/22 mechanism conclusion holds for the deployed engine
+regardless of precision. This closes the last single-precision mechanism
+claim. Receipt: `runs/jev-int8-ane-probe/step37_fp16_bw.json`; script
+`fp16_bw_contention.py`.
