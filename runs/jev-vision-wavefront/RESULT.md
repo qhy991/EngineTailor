@@ -25,7 +25,64 @@ env-gated; `JEV_VISION_ANE` unset/0 = bit-exact incumbent.
 
 ## Step 3 — free-running semantics + timing (probe `free_running_probe.py`)
 
-Rows 655 (4820 patches) and 673, one process, arm OFF (fused) then arm ON
-(pipeline), 3 timed repeats per arm after warmup. Both Metal locks.
+Rows 655 (4820 patches) and 673, one process per arm (`JEV_VISION_ANE=0` fused
+/ `=1` pipeline), 3 timed repeats after warmup. Both Metal locks. Receipts:
+`jev-vision-wavefront-off.json`, `jev-vision-wavefront-on.json`.
 
-(pending)
+**SEMANTICS FAIL — STOP.**
+
+| row | max\|dp\| | off probs | on probs | off ms | on ms |
+|-----|-----------|-----------|----------|--------|-------|
+| 655 | **0.609** | [0.116, 0.884] | [0.725, 0.275] | 3297.2 | 3275.2 |
+| 673 | **0.807** | [0.105, 0.895] | [0.912, 0.088] | 411.6 | 450.2 |
+
+Both rows FLIP the two-class decision. The gate would reject this outright
+(stock-vs-oracle scale 0.0249; we are 25–32x past it). Timing is meaningless
+against broken semantics, but note the ON arm is NOT faster anyway
+(3275 vs 3297 on 655; 450 vs 412 on 673) — the overlap does not even cover
+the per-block handoffs + lost fusion at n=3 noise.
+
+### Localization (probes in /tmp, receipts here)
+
+The failure is NOT wiring. Isolated, in order:
+- Compiled per-block attention == eager attention **exactly** (max|d| 0.0 on
+  block 0; `dbg_block0`). rpe fp16-vs-bf16 closure: 0.0012 (`dbg_attn`).
+- ANE MLP program vs GPU MLP is LOCALLY fine at every block with reference
+  inputs (`dbg_local`): block0 rel-RMSE 3.26e-3, block5 6.60e-3,
+  block23 4.48e-4 (max|d| 8.0 at |out| 6336).
+- But FREE-RUNNING, the pipeline diverges from the eager-stock reference
+  (`dbg_cmp2`, refs from `dbg_eager_caps`): block0 max|d| 0.0505
+  (rel-RMSE 3.2e-3) → block5 0.398 (9.2e-3) → block23 **3310.9** (5.8e-2).
+  ~1.25x multiplicative growth per block across the residual chain.
+
+### Mechanism
+
+This tower's late blocks carry extreme activation magnitudes (blk23 abs-max
+6327; 0.3% of elements > 100, concentrated in a few outlier channels — ch 201
+= 6327, ch 62 = 1799). The ANE MLP's fp16 rounding (rel ~3e-3 locally) is
+re-injected through the residual every block and amplified by the same
+outlier channels it feeds; 24 blocks of x1.25 compounding turns 3e-3 into a
+decision flip. This is the SAME failure family as the int8 text probe's
+falsified 2^8-prescale recipe: fp16 ANE precision on a high-dynamic-range
+stack. It is not fixable by layout/join/feed hygiene (all verified exact);
+it needs a numerically stronger program (e.g. per-block activation scaling
+with exact un-scale, or fp32-accumulate program variants) — a different
+recipe, not a debug cycle.
+
+### Verdict
+
+**STOP (semantics falsifier).** The per-block fp16 ANE MLP offload is
+semantically dead on the vision tower even though (a) the handoff is cheap
+(0.533 ms/block), (b) the unit is 1.89x faster, and (c) every wiring seam is
+provably exact. Any revival must start from a numerics recipe that bounds
+the per-block rel error below ~1e-4 free-running, and must re-run this same
+free-running rows 655+673 check before any timing claim. The text-stack int8
+integration (QUEUE #1) is unaffected: its gate+control passed because the
+text stack's activation range is tame (PAD=1408 chunks, |h| ~ O(10)) — the
+vision tower's 6e3 outliers are a different regime.
+
+Artifacts: `vision_ane.py` + the `kernels.py` env-gated wire-in remain on
+this branch behind `JEV_VISION_ANE` (default off) as the reproducible
+falsifier; do NOT merge to main. Debug probes: /tmp/dbg_{block0,attn,ane,
+pipe,cmp2,local,eager_caps,fused2}.py (throwaway); captures
+/tmp/eager_caps.npz.
