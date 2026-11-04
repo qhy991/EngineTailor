@@ -438,3 +438,29 @@ inactive region is zeros or real data. Step 12's conclusion (column count does
 not move per-predict latency) stands with the confound explicitly excluded.
 Receipt: `runs/jev-int8-ane-probe/step13_dense_sweep.json`; script
 `column_sweep_dense.py`.
+
+## Step 14 — cold-start transient of a single predict (DONE)
+
+Steps 4/7b/9 timed with 2 warmups + median, hiding any cold-start cost. If the
+first predicts after load carry a one-time cost, the steady-state ~12 ms could
+be lower than reported and the wavefront's cold behaviour uncharacterized.
+`cold_start.py` loads the layer-0 int8+fp16 programs FRESH (no warmup) and
+times the first 20 consecutive predicts. Both locks; receipt
+`step14_cold_start.json`.
+
+| program | model-load | 1st predict | 2nd | steady (last 10) | cold penalty |
+|---|---|---|---|---|---|
+| int8 | 0.24 s | 15.24 | 12.32 | **11.66** | +3.6 ms (1.31x) |
+| fp16 | 0.35 s | 27.79 | 19.40 | **17.39** | **+10.4 ms (1.60x)** |
+
+**Verdict: steady state is reached by predict #3, so the median-of-5 with 2
+warmups was representative** — no hidden cold bias in the headline numbers. But
+there is a real finding: **fp16's cold penalty (+10.4 ms) is ~3x int8's (+3.6
+ms)** — int8's half-size weights warm faster. int8's speedup is therefore
+LARGER on a cold predict (27.79/15.24 = **1.82x**) than at steady state
+(17.39/11.66 = **1.49x**). This strengthens the cold-start-serving win already
+noted (the integration's residency finding): on a fresh process, the first
+predict of each program is where int8's smaller footprint pays twice — once in
+model-load (0.24 vs 0.35 s) and again in first-predict warmup (3.6 vs 10.4 ms
+penalty). Receipt: `runs/jev-int8-ane-probe/step14_cold_start.json`; script
+`cold_start.py`.
