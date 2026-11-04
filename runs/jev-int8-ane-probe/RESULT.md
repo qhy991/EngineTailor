@@ -1206,3 +1206,34 @@ load/eviction boundary is ~4–9 s once per process lifetime, flat in pressure
 within measurement resolution, plus ~0.86 GB steady footprint. Receipt:
 `runs/jev-int8-ane-probe/step33_cold_pressure.json`; script
 `cold_load_pressure.py`.
+
+## Step 34 — 24-layer sequential composition: per-layer times ADD linearly to within ~2% (DONE)
+
+Every request-level figure in this probe (Steps 19/24/25: ms/req = 24 ×
+per-layer predict) rests on the unmeasured premise that sequential predicts
+across the 24 distinct programs cost the SUM of their isolated costs — no
+cross-program pipelining (total < sum) or interference (total > sum).
+`layer_composition.py` builds all 24 int8 + all 24 fp16 MLP programs at the
+deployed PAD=1408 shape with layer-real weights, warms all 48, then R=9
+rounds per precision: (a) each layer timed in isolation (median of 5), summed;
+(b) the full 24-layer sequence timed under one wall-clock bracket. Both locks.
+Receipt `step34_composition.json`.
+
+| precision | sum of isolated medians | 24-layer sequence median | ratio seq/sum |
+|---|---|---|---|
+| int8 | 291.33 ms | 295.99 ms (286.2–304.7) | **1.016** |
+| fp16 | 421.53 ms | 430.36 ms (420.1–432.5) | **1.021** |
+
+**Verdict — LINEAR AGGREGATION VALIDATED: back-to-back predicts cost 1.6–2.1%
+MORE than the sum of isolated predicts (small interference, zero pipelining
+benefit), so every ×24 estimate in this probe is a slight UNDER-estimate of the
+true request cost by ~2% — far inside the probe's noise budget and applied
+uniformly to both precisions, so no ratio or verdict changes.** The sequence
+totals also give the first direct end-to-end MLP-lane numbers at the deployed
+shape: **24-layer predict lane = 296 ms int8 vs 430 ms fp16 (ratio 1.454)** —
+the headline 1.45x per-predict speedup reproduces exactly at sequence level,
+and the absolute int8 saving over fp16 is **134 ms per full 24-layer pass**
+(request-level, all layers, both locks, warm). This closes the last
+aggregation premise: per-layer → per-request arithmetic is measured, not
+assumed. Receipt: `runs/jev-int8-ane-probe/step34_composition.json`; script
+`layer_composition.py`.
