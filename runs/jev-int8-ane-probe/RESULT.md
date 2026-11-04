@@ -666,3 +666,37 @@ cost the K-sweep measured is an OPEN question this probe does not answer — but
 the "padded-column-count-invariant" justification for dismissing it is
 contradicted by measurement. Flagging for the user's cell decision; I do not
 open cells.
+
+## Step 20 — the right-sized recovery is NOT hidden by GPU overlap; it GROWS (DONE; the honest overlap test)
+
+Step 19 projected ~9 ms/layer recoverable on short rows, but this probe's own
+calibration lesson is that the ANE lane is ~85% hidden behind the GPU mixer —
+so a naive sum overstates the per-request EV. `rightsize_overlap.py` measures
+the recovery (fixed-1408 median − right-sized-N median) with and without a
+concurrent GPU-saturating MLX matmul load (mimicking the shipped overlapped
+schedule), for N ∈ {318, 704, 1408}, layer-0 int8, both locks, 1 warmup + 15
+predicts, median. Receipt `step20_rightsize_overlap.json`.
+
+| N cols | idle median | under GPU load | idle recovery vs 1408 | GPU-load recovery vs 1408 |
+|---|---|---|---|---|
+| 318 | 2.79 ms | 2.98 ms | **8.80 ms** | **15.74 ms** |
+| 704 | 6.27 ms | 6.85 ms | 5.32 ms | 11.87 ms |
+| 1408 (fixed) | 11.59 ms | 18.72 ms | 0 | 0 |
+
+**Verdict — the recovery is overlap-ROBUST, and is the opposite of the int8
+lesson.** The int8 predict win was ~85% hidden behind the GPU lane (its EV
+collapsed from −11.7% to ~+1%); the right-sizing recovery is NOT hidden — under
+GPU load it GROWS (8.80→15.74 ms at N=318, 5.32→11.87 ms at N=704). The
+mechanism: the large fixed-1408 tile DEGRADES sharply under GPU contention
+(11.59→18.72 ms, +62%) while the small right-sized tile barely moves
+(2.79→2.98 ms at N=318, +7%). The large tile's long ANE occupancy competes with
+the GPU lane for shared memory bandwidth / SoC resources; the small tile's
+short occupancy does not. So right-sizing recovers MORE in the real overlapped
+schedule than the idle probe suggests, not less — the per-request EV is at
+LEAST the idle sum, plausibly ~2x on short rows. **This makes right-sized /
+bucketed tiles the strongest lever this probe has surfaced**: unlike int8, its
+benefit is amplified, not absorbed, by the overlap that dominates the shipped
+wavefront. Recorded as a measured candidate lever (user's call to open a cell);
+I do not open cells. Receipt:
+`runs/jev-int8-ane-probe/step20_rightsize_overlap.json`; script
+`rightsize_overlap.py`.
