@@ -59,9 +59,10 @@ K_OVERRIDE_ENV = "JEV_ANE_WAVEFRONT_K"
 # int8 MLP programs (task jev-int8-integration): per-output-channel int8
 # weights via coremltools linear_quantize_weights (no host prescale -- the
 # probe-7 2^8 recipe is NOT used). Unit probe: runs/jev-int8-ane-probe/RESULT.md
-# (1.364x faster at PAD=1408, rel-RMSE 2.0e-2). Default off until the
-# semantics-first order (free-running long cells, gate_final + --control)
-# passes; JEV_ANE_MLP_INT8=1 opts in.
+# (1.364x faster at PAD=1408, rel-RMSE 2.0e-2). Default ON since the
+# semantics-first order passed (task jev-int8-default-on): gate_final PASS
+# (mean KL 0.049x stock) + CONTROL PASS on the int8 arm, Lead re-verified;
+# JEV_ANE_MLP_INT8=0 rolls back to the fp16 programs bit-exactly.
 INT8_ENV = "JEV_ANE_MLP_INT8"
 INT8_FORMAT = "jev-ane-mlp-int8-v2"   # int8 variant of the v3 token-major layout
 # The probe-6/7 size guard: an int8 program's payload is int8 weights
@@ -83,7 +84,7 @@ def enabled():
 
 
 def int8_enabled():
-    return os.environ.get(INT8_ENV, "0") == "1"
+    return os.environ.get(INT8_ENV, "1") != "0"
 
 
 def _k_and_pad():
