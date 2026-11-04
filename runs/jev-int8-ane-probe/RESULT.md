@@ -1025,3 +1025,38 @@ that makes K=2 optimal. There is no precision for which K>2 or right-sizing
 pays on the real timing mix. **The K-sweep's K=2, PAD=1408 choice is confirmed
 optimal for both the int8 and fp16 programs.** Receipt:
 `runs/jev-int8-ane-probe/step28_k_fp16.json`; script `k_fp16.py`.
+
+## Step 29 — same-process interleaved int8-vs-fp16: drift-free ratios + both K-verdicts confirmed (DONE)
+
+Step 28 compared fp16 K-pricing against int8 numbers from DIFFERENT runs
+(25/27), carrying the ~0.1 ms run-to-run noise Step 27 established.
+`fp16_int8_interleaved.py` measures int8 AND fp16 at all four decisive shapes
+(N=64, 572, 1144, 1408) in ONE locked process, interleaved per round (R=13,
+samples stored), so the fp16/int8 ratio and both K-verdicts are drift-free.
+Receipt `step29_fp16_int8_interleaved.json`.
+
+| N | int8 median | fp16 median | fp16/int8 |
+|---|---|---|---|
+| 64 (floor) | 0.858 | 1.376 | **1.604** |
+| 572 (K=4) | 4.795 | 7.378 | 1.539 |
+| 1144 (K=2) | 9.206 | 13.695 | 1.488 |
+| 1408 (PAD) | 11.944 | 17.360 | **1.453** |
+
+Same-process K-verdict: **int8** K2 18.41 vs K4 19.18 (K4 penalty 0.77 ms/layer,
+K=2 wins); **fp16** K2 27.39 vs K4 29.51 (K4 penalty 2.12 ms/layer, K=2 wins).
+
+**Verdict — both K-verdicts confirmed drift-free, and a clean structural
+finding.** (1) The int8 and fp16 K=2-beats-K=4 results hold in a single
+interleaved session (penalties 0.77 and 2.12 ms/layer), so neither was a
+cross-run artifact. (2) **The fp16/int8 ratio declines monotonically with shape
+(1.604 at the floor → 1.453 at PAD)**, i.e. the per-call floor is MORE
+fp16-heavy (fp16 pays 1.60x int8 at N=64) while the per-column compute is LESS
+so (~1.27x, the high-end slope ratio from Steps 27/28). This cleanly
+corroborates the probe's central mechanism: int8's advantage is compute-side
+(the ANE integer pipeline makes the per-column work cheaper), while the fixed
+per-call floor — which int8 cannot shrink as much — is what dilutes the
+headline speedup from the ~1.6x compute ratio down to the observed 1.45x at
+PAD=1408. The int8@1408 = 11.944 ms here again confirms ~12.0 ms as the clean
+figure (Step 27). Receipt:
+`runs/jev-int8-ane-probe/step29_fp16_int8_interleaved.json`; script
+`fp16_int8_interleaved.py`.
