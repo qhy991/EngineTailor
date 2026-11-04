@@ -630,10 +630,13 @@ Least-squares fit: **median = 0.329 ms + 8.43 µs/col** (R² ≈ 1). So the true
 per-column MLP compute cost is **8.43 µs/col** and the per-call floor is only
 **0.33 ms** — essentially all of the 12.05 ms at N=1408 is column work. This
 confirms the Step-18 reframing with a number: the deployed fixed PAD=1408 tile
-makes a 318-column row (e.g. row 673) pay 12.05 ms when a right-sized tile
-would pay ~3.0 ms (318·8.43 µs + 0.33 ≈ 3.0 ms) — **~9 ms/predict wasted on
-padding**, ~9 ms × 24 layers ≈ **~215 ms/request on the shortest wavefront
-row** if every layer is padded to 1408.
+makes a hypothetical 318-column row pay 12.05 ms when a right-sized tile
+would pay ~3.0 ms (318·8.43 µs + 0.33 ≈ 3.0 ms) — ~9 ms/predict wasted on
+padding for SUCH a row. **[CORRECTED by Step 24: no timing row is a short
+wavefront row — row 673 (T=318) takes the STOCK path and never runs the ANE;
+the actual wavefront rows have tlens 1144–1393, so this ~215 ms/request figure
+describes a row that does not occur in the timing mix. See Step 24 for the real
+per-row recoverable numbers.]**
 
 **Verdict / candidate lever (measurement only — opening a cell is the user's
 call):** the ANE MLP is fundamentally column-scalable (8.43 µs/col, 0.33 ms
@@ -826,3 +829,52 @@ buckets by the clean IDLE curve (monotone, well-fit) and the row column-count
 distribution, and measure the under-load benefit end-to-end at the gate/bench,
 not by microbenchmark. Receipt:
 `runs/jev-int8-ane-probe/step23_bucket_map.json`; script `bucket_map.py`.
+
+## Step 24 — the actual row column-count distribution; the right-sizing lever is SMALL, the real lever is K>2 (DONE; corrects Step 19's "~215 ms" framing)
+
+Steps 19–23 priced right-sizing in the abstract. The recoverable waste depends
+on the ACTUAL column counts of the rows the wavefront serves, which this step
+measures. Method: the workload's per-row `tokens` IS the prefill length T
+(validated by capturing the live tlen on row 1177 via a runtime
+`MLModel.predict` monkeypatch — sitecustomize, NO enginetailor change, both
+locks: T=2288 → measured tlen=1144 = T/2 exactly, receipt
+`step24_tlen1177.jsonl`). With K=2 the per-chunk lens are `round(i·T/2)`
+differences. The per-row right-size cost uses the clean Step-19 idle curve
+(ms = 0.329 + 8.43 µs/col·N); fixed-1408 cost 12.053 ms.
+
+**The decisive fact: 4 of the 8 timing rows (673, 1567, 357, 323) have T ≤
+STOCK_T_MAX=1600, so they take the STOCK path and NEVER run the ANE wavefront**
+(ane.py:225). Only 4 rows are true wavefront rows. My Step-19 framing of "row
+673 = a 318-column wavefront row wasting ~215 ms/request" was WRONG — row 673
+(T=318) is a stock-path row with zero ANE predicts. Corrected table:
+
+| item | T | path | K=2 tlen | right-size ms/pred | recoverable/pred | recoverable/request (48 pred) |
+|---|---|---|---|---|---|---|
+| 673, 1567, 357, 323 | 266–531 | **STOCK (no ANE)** | — | — | 0 | 0 |
+| 1177 | 2288 | wavefront | 1144/1144 | 9.97 | **2.08 ms** | 99.8 ms |
+| 1481 | 2676 | wavefront | 1338/1338 | 11.61 | 0.44 ms | 21.3 ms |
+| 655 | 2786 | wavefront | 1393/1393 | 12.07 | ~0 | ~0 |
+| 1196 | 2733 | wavefront | 1366/1367 | 11.84 | 0.21 ms | 9.8 ms |
+
+**Verdict — right-sizing the K=2 PAD=1408 tile is a SMALL lever on the real
+workload, not the large one Steps 19–22 implied.** The wavefront rows that
+actually run have tlens 1144–1393, i.e. already near the 1408 ceiling, so
+right-sizing recovers at most 2.08 ms/predict (row 1177) and ~0 on rows
+655/1196/1481. Summed over the 4 wavefront rows the recoverable total is ~130
+ms (mean ~32 ms/wavefront request; ~16 ms/request averaged over all 8 timing
+rows) — an order of magnitude below the "~215 ms/request" Step 19 projected
+from a hypothetical short wavefront row that does not exist in the timing mix.
+**The LARGER lever the data actually points to is K>2**: with K=4, row 1177's
+chunks drop to ~572 columns → right-size ~5.15 ms vs 12.05 ms = ~6.9 ms/predict
+recovered, ×96 predicts (4 chunks × 24) ≈ ~660 ms/request — but this trades
+against the per-call floor (0.33 ms × 2x more predicts, cheap) and the join /
+host-chain overhead the `jev-k-sweep` task measured scaling with K. Whether
+K=4 (or per-row bucketed K) nets a win after that join overhead is exactly the
+question `jev-k-sweep` settled under the "column-count-invariant" premise that
+Step 19 falsified — so it deserves a fresh look with the correct per-shape
+cost model, but that requires opening a cell (the user's call). This step's
+contribution: the recoverable waste is concentrated in the LONGEST wavefront
+row (1177) and is best captured by MORE, SMALLER chunks (K>2), not by
+right-sizing the K=2 tile. Receipt: `runs/jev-int8-ane-probe/step24_tlen1177.jsonl`;
+capture script `/tmp/et-s24-capture.sh` (runtime monkeypatch, no source change);
+per-row table computed from workload `tokens` (validated = T) + Step-19 curve.
