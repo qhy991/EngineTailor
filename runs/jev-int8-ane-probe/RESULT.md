@@ -1263,3 +1263,32 @@ closes the composition dimension from both sides: same-program chains are
 exactly additive, cross-program chains add ~2% uniform interference. Receipt:
 `runs/jev-int8-ane-probe/step35_same_program.json`; script
 `same_program_composition.py`.
+
+## Step 36 — per-layer timing audit across ALL 24 layers: the 1.45x generalizes, no outlier layer (DONE)
+
+The probe's weakest remaining link: Step 7 swept all 24 layers for SEMANTICS
+only; per-layer TIMING existed for a handful (L0, L22, Step 9's re-times), so
+"int8 is ~1.45x faster on every layer" was an extrapolation for ~20 layers.
+`all_layer_timing.py` builds all 24 int8 + all 24 fp16 PAD=1408 programs with
+layer-real weights, warms all 48, then R=9 rounds timing each layer per
+precision (median of 5), interleaved int8/fp16 per round to cancel drift.
+Both locks. Receipt `step36_all_layers.json`.
+
+| layer range | int8 median (ms) | fp16 median (ms) | fp16/int8 ratio |
+|---|---|---|---|
+| all 24 (per-layer) | 12.07–12.37 | 17.40–17.79 | **1.4219–1.4577** |
+
+- ratio min **1.4219** (L17), max **1.4577** (L05), median **1.4411**,
+  ratio-of-sums **1.4405** (int8 Σ=293.4 ms vs fp16 Σ=422.7 ms).
+- Cross-check vs Step 34 (sequence 296.0 / 430.4, ratio 1.454): consistent
+  within ~2% (Step 34's cross-program interference + this run's slight
+  thermal offset).
+
+**Verdict — GENERALIZATION CONFIRMED: every one of the 24 layers sits in a
+2.5%-wide band around 1.44x; no layer violates the int8 speedup, and the
+per-layer ratio is layer-independent to within noise.** The earlier few-layer
+timing extrapolation is now measured for all 24; combined with Step 7's
+per-layer semantics, the int8 recipe is validated per-layer on BOTH axes.
+This was the last extrapolated claim in the probe. Receipt:
+`runs/jev-int8-ane-probe/step36_all_layers.json`; script
+`all_layer_timing.py`.
