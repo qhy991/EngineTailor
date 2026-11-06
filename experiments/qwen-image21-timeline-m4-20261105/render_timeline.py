@@ -11,9 +11,14 @@ Three lane families on one clock (the trace clock):
 * **GPU command-buffer bars** — depth-0 ``metal-gpu-intervals`` rows grouped by
   command buffer.
 
-The same recorder produces the before and after PNGs; the script refuses to
-draw when the request window or anchor is missing so a mismatched pair cannot
-look comparable.
+The same recorder produces the before and after PNGs; by default the script
+refuses to draw when the request window or anchor is missing so a mismatched
+pair cannot look comparable. ``--capture-secs`` is the single documented
+exception: for a recording whose window ends before the request End signpost
+it draws a fixed process-relative slice from the anchor and labels the PNG
+"[PARTIAL CAPTURE]", so a partial after can be compared against the same
+slice of the before without pretending the request completed inside the
+recording.
 """
 
 from __future__ import annotations
@@ -85,6 +90,14 @@ def main() -> int:
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--title", default="Qwen-Image 512x512 dual-axis timeline")
     parser.add_argument("--width", type=int, default=1800)
+    parser.add_argument("--capture-secs", type=float, default=None,
+                        help="draw only this many seconds from the anchor signpost "
+                             "instead of the full request. For partial captures "
+                             "whose request End signpost lies outside the "
+                             "recording window (e.g. a TIME_LIMIT-truncated "
+                             "xctrace run): the request signpost is then "
+                             "optional and the origin falls back to "
+                             "receipt.trace_origin_perf_ns. Default: full request.")
     args = parser.parse_args()
 
     sp = json.loads(args.sp.read_text())
@@ -95,14 +108,14 @@ def main() -> int:
 
     request = next((row for row in sp.get("intervals", []) if row["name"] == "request"), None)
     anchor = sp.get("anchor")
-    if request is None or not anchor or anchor.get("offset_perf_to_trace_ns") is None:
-        raise SystemExit("request/anchor signpost missing; refusing to draw a "
+    if not anchor or anchor.get("offset_perf_to_trace_ns") is None:
+        raise SystemExit("anchor signpost missing; refusing to draw a "
                          "timeline without a shared clock")
     offset = anchor["offset_perf_to_trace_ns"]
     request_chrome = next((ev for ev in trace
                             if ev.get("ph") == "X"
                             and str(ev.get("name", "")).startswith("request_")), None)
-    if request_chrome is not None:
+    if request is not None and request_chrome is not None:
         origin = int(request["start_ns"] - offset - request_chrome["ts"] * 1000)
         origin_source = "request signpost <-> chrome request event"
     elif receipt.get("trace_origin_perf_ns"):
@@ -114,7 +127,18 @@ def main() -> int:
     def chrome_to_trace(ts_us: float) -> int:
         return int(origin + ts_us * 1000 + offset)
 
-    win_start, win_end = request["start_ns"], request["end_ns"]
+    if args.capture_secs is not None:
+        if args.capture_secs <= 0:
+            raise SystemExit("--capture-secs must be positive")
+        win_start = anchor["trace_begin_ns"]
+        win_end = win_start + int(args.capture_secs * 1e9)
+        partial_capture = True
+    else:
+        if request is None:
+            raise SystemExit("request signpost missing; pass --capture-secs "
+                             "for a partial-capture render")
+        win_start, win_end = request["start_ns"], request["end_ns"]
+        partial_capture = False
     win_ms = (win_end - win_start) / 1e6
 
     host_events = []
@@ -162,7 +186,10 @@ def main() -> int:
 
     draw.text((24, 22), args.title, fill="#0f172a", font=title_font)
     subtitle = (f"case={receipt.get('case')}  window={win_ms:.1f} ms  "
-                f"request pid={request.get('pid')}  clock={origin_source}")
+                f"request pid={request.get('pid') if request else 'n/a'}  "
+                f"clock={origin_source}"
+                + ("  [PARTIAL CAPTURE: axis = anchor + %.0fs]"
+                   % args.capture_secs if partial_capture else ""))
     draw.text((24, 56), subtitle, fill="#475569", font=label_font)
 
     # ---- vertical grid -------------------------------------------------------
@@ -275,7 +302,11 @@ def main() -> int:
     strip_h = 26
     strip_gap = 6
     occ_y0 = hist_y0 + hist_h + 8
-    target_pid_text = str(request.get("pid"))
+    if request is not None:
+        target_pid_text = str(request.get("pid"))
+    else:
+        pids = [row.get("pid") for row in depth0 if row.get("pid")]
+        target_pid_text = str(max(set(pids), key=pids.count)) if pids else "n/a"
     system_rows = merge([(row["start"], row["end"]) for row in depth0])
     target_rows = merge([(row["start"], row["end"]) for row in depth0
                          if row.get("pid") == target_pid_text])

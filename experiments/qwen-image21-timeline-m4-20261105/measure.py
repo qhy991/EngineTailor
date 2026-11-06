@@ -115,6 +115,23 @@ ATTACH_WAIT = 0.0
 SIGNPOST_RECEIPT: dict = {}
 SAMPLES: list[dict] = []
 SAMPLES_LOCK = threading.Lock()
+# Per-stage CPU attribution: separates "the thread burned user cycles scheduling
+# the graph" from "the thread blocked in the kernel / took page faults", which is
+# what decides whether mx.compile can close the text-cache bubble.
+RUSAGE_KEYS = ("ru_utime", "ru_stime", "ru_minflt", "ru_majflt",
+               "ru_nswap", "ru_nvcsw", "ru_nivcsw")
+STAGE_RUSAGE: dict[str, dict] = {}
+CANDIDATE_STATS: dict = {}
+
+
+def rusage_now() -> dict[str, float]:
+    r = resource.getrusage(resource.RUSAGE_SELF)
+    return {key: getattr(r, key) for key in RUSAGE_KEYS}
+
+
+def rusage_delta(before: dict[str, float], after: dict[str, float] | None = None) -> dict[str, float]:
+    after = after or rusage_now()
+    return {key: after[key] - before[key] for key in RUSAGE_KEYS}
 
 
 def current_rss_bytes() -> int:
@@ -282,8 +299,12 @@ def install_patches(mx) -> None:
     original_text_cache = Qwen21Transformer._build_text_cache
 
     def timed_text_cache(self, *args, **kwargs):
+        ru0 = rusage_now()
         with stage("text_cache", "host", stats=True, sp_kind="text_cache"):
-            return original_text_cache(self, *args, **kwargs)
+            result = original_text_cache(self, *args, **kwargs)
+        # One call per generation; attributes the whole text-cache cost.
+        STAGE_RUSAGE["text_cache"] = rusage_delta(ru0)
+        return result
 
     Qwen21Transformer._build_text_cache = timed_text_cache
 
@@ -382,6 +403,7 @@ def install_patches(mx) -> None:
 
     def timed_eval(*args, **kwargs):
         eval_started = time.perf_counter()
+        ru0 = rusage_now()
         with stage("eval", "gpu", stats=True, sp_kind="eval"):
             result = original_eval(*args, **kwargs)
         elapsed = time.perf_counter() - eval_started
@@ -389,7 +411,8 @@ def install_patches(mx) -> None:
         with SAMPLES_LOCK:
             SAMPLES.append({"step": LAST_STEP, "kind": "eval", "peak": peak,
                              "rss": current_rss_bytes(), "dur_ms": elapsed * 1000.0,
-                             "ts": time.perf_counter()})
+                             "ts": time.perf_counter(),
+                             "rusage": rusage_delta(ru0)})
         return result
 
     mx.eval = timed_eval
@@ -441,6 +464,10 @@ def main() -> int:
     parser.add_argument("--hold-seconds", type=float, default=0.0,
                         help="stay alive after the receipt so an attached xctrace "
                              "can reach its --time-limit cleanly")
+    parser.add_argument("--candidate", default="none",
+                        choices=["none", "compile-whole"],
+                        help="optimization candidate installed before the recorder "
+                             "patches, so before/after use the identical instrument")
     args = parser.parse_args()
 
     if args.attach_wait > 0:
@@ -520,11 +547,31 @@ def main() -> int:
         finally:
             sys.argv = previous_argv
 
-        install_patches(mx)
-
+        # Model first: the candidate patches the live transformer instance.
         with stage("model_load", "host", stats=True):
             model = QwenImage21(model_path=str(snapshot))
         load_s = STATS["model_load"]
+
+        if args.candidate not in (None, "", "none"):
+            # Candidate installs before install_patches(), so
+            # install_patches() captures the candidate as original_text_cache
+            # and the text_cache signpost/Chrome recorder times the candidate
+            # with the identical instrument used for the baseline.
+            import candidate_text_cache
+
+            CANDIDATE_STATS.update(
+                candidate_text_cache.install(args.candidate, model=model))
+            patched = int(CANDIDATE_STATS.get("patched_transformers", 0))
+            if patched < 1:
+                raise RuntimeError(
+                    "candidate installed but reached no transformer instance "
+                    f"(mode={args.candidate!r}, receipt={CANDIDATE_STATS!r}); "
+                    "refusing to record a no-op candidate as a measurement")
+        else:
+            CANDIDATE_STATS.update({"mode": "none", "installed": False,
+                                    "patched_transformers": 0})
+
+        install_patches(mx)
         install_model_wraps(model, mx)
 
         CallbackManager.register_callbacks(cli, model, Qwen21LatentCreator)
@@ -565,6 +612,20 @@ def main() -> int:
                     if sample.get("kind") == "eval":
                         row["eval_ms"] = round(row.get("eval_ms", 0.0)
                                                 + sample.get("dur_ms", 0.0), 4)
+
+        # Candidate-exercise gate: a receipt claiming an optimization was
+        # measured must prove the candidate's own code ran.  inference_projections
+        # __exit__ pops the active _STATE entry, so accounting is read from the
+        # durable _HISTORY / _TEXT_CACHE_CALLS counters.
+        if CANDIDATE_STATS.get("installed") and "candidate_text_cache" in sys.modules:
+            exercised = sys.modules["candidate_text_cache"].stats()
+            calls = int(exercised.get("text_cache_calls", 0))
+            compiled = int(exercised.get("compiled_transformers", 0))
+            if calls < 1 or compiled < 1:
+                raise RuntimeError(
+                    "candidate installed but patched_build() never executed "
+                    f"(text_cache_calls={calls}, compiled_transformers={compiled}); "
+                    "refusing to record a no-op candidate as a measurement")
 
         receipt.update(
             status="complete",
@@ -608,6 +669,16 @@ def main() -> int:
                                for key in ("ru_utime", "ru_stime", "ru_minflt", "ru_majflt",
                                            "ru_nswap", "ru_inblock", "ru_oublock",
                                            "ru_nvcsw", "ru_nivcsw")},
+            # -- #178 candidate instrumentation ---------------------------------
+            candidate=dict(CANDIDATE_STATS),
+            candidate_stats=(sys.modules["candidate_text_cache"].stats()
+                             if CANDIDATE_STATS.get("installed")
+                             and "candidate_text_cache" in sys.modules else {}),
+            stage_rusage={name: {k: round(v, 6) for k, v in delta.items()}
+                          for name, delta in STAGE_RUSAGE.items()},
+            eval_rusage=[{"step": s["step"], "dur_ms": round(s["dur_ms"], 4),
+                           "rusage": {k: round(v, 6) for k, v in s["rusage"].items()}}
+                          for s in SAMPLES if s.get("kind") == "eval"],
         )
     except BaseException as exc:
         receipt.update(status="failed", error=f"{type(exc).__name__}: {exc}")

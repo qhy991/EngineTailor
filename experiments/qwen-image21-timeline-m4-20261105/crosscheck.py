@@ -146,6 +146,16 @@ def main() -> int:
                         help="prior isolated operator breakdown (diagnostic)")
     parser.add_argument("--run-log", type=Path, default=None,
                         help="outer run log containing xctrace/target exit codes")
+    parser.add_argument("--window-trace-ns", nargs=2, type=int,
+                        metavar=("START", "END"), default=None,
+                        help="override the request window with explicit "
+                             "trace-clock bounds (ns). For partial captures "
+                             "whose request End signpost lies outside the "
+                             "recording window: the request signpost is then "
+                             "optional and the Chrome generate window is "
+                             "clipped to these bounds; the output records "
+                             "window_source=override and partial_window=true. "
+                             "Default: derive the window from the request signpost.")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
 
@@ -191,9 +201,18 @@ def main() -> int:
     # ---- GPU envelope and request window ------------------------------------
     depth0_rows = [row for row in gpu_rows if row["depth"] == "0"]
     envelope = merge([(row["start"], row["end"]) for row in depth0_rows])
-    if request_sp is None:
-        raise SystemExit("request signpost missing")
-    req_start, req_end = request_sp["start_ns"], request_sp["end_ns"]
+    if args.window_trace_ns is not None:
+        req_start, req_end = args.window_trace_ns
+        if req_end <= req_start:
+            raise SystemExit("--window-trace-ns END must exceed START")
+        window_source = "override (--window-trace-ns)"
+        partial_window = True
+    else:
+        if request_sp is None:
+            raise SystemExit("request signpost missing")
+        req_start, req_end = request_sp["start_ns"], request_sp["end_ns"]
+        window_source = "request signpost"
+        partial_window = False
     req_window_ms = (req_end - req_start) / 1e6
     req_busy_ns = clipped_busy(envelope, req_start, req_end)
     req_idle_ns = (req_end - req_start) - req_busy_ns
@@ -246,6 +265,8 @@ def main() -> int:
                             None)
     generate_chrome_ms = (generate_chrome["dur"] / 1000.0) if generate_chrome else None
     cross_validation = {
+        "window_source": window_source,
+        "partial_window": partial_window,
         "request_window_trace_ms": round(req_window_ms, 3),
         "request_window_chrome_ms": (round(generate_chrome_ms, 3)
                                       if generate_chrome_ms else None),
@@ -274,6 +295,12 @@ def main() -> int:
     if generate_chrome is not None:
         gen_start = chrome_us_to_trace(generate_chrome["ts"])
         gen_end = chrome_us_to_trace(generate_chrome["ts"] + generate_chrome["dur"])
+        if gen_start is not None and gen_end is not None:
+            # A partial-capture window can end before the full generate stage;
+            # clip so the GPU occupancy is measured only where the recording
+            # actually has data (the override window is the authority).
+            gen_start = max(gen_start, req_start)
+            gen_end = min(gen_end, req_end)
         if gen_start is not None and gen_end is not None and gen_end > gen_start:
             gen_busy = clipped_busy(envelope, gen_start, gen_end)
             gen_clipped = [(max(s, gen_start), min(e, gen_end)) for s, e in envelope
@@ -712,6 +739,20 @@ def main() -> int:
         "target_pid_in_signposts": sorted({row["pid"] for row in intervals}),
         "gpu_process_resolution": gpu_stats.get("process_unresolved_rows"),
     }
+    if partial_window:
+        # --window-trace-ns deliberately cuts the request short, so the two
+        # coverage checks above fire by construction. Name them explicitly so a
+        # reader can tell "this is not a complete-request trace" from an
+        # apparatus defect: every recorder check (exits, receipt, RGB,
+        # subsystem, GPU rows) still runs and is listed in failures if it
+        # fails.
+        integrity["partial_window"] = True
+        integrity["coverage_note"] = (
+            "Window was overridden with --window-trace-ns, so this is a partial "
+            "capture. The failures 'signpost request window < 95% of generate' "
+            "and (when the request End signpost lies past the recording window) "
+            "'request signpost absent' are expected coverage limitations, not "
+            "apparatus defects. All apparatus checks still ran.")
 
     result = {
         "case": receipt.get("case"),

@@ -39,6 +39,27 @@ Raw objects are cited from RESULT §16 by local path + SHA-256
   --attach-wait --hold-seconds --sample-ms`.
 - `run_hardware.sh` — lock-held capture: `measure.py` + `xctrace record
   --template "Metal System Trace" --instrument "Points of Interest" --attach`.
+  Optional 5th arg `[candidate]` (`none`|`compile-whole`) and env `TIME_LIMIT`
+  (default `240s`; shorten only when the comparison is scoped to a phase that
+  lies entirely inside the window, and say so in the RESULT).
+- `candidate_text_cache.py` — #178 candidate (`--candidate compile-whole`):
+  monkey-patches `Qwen21Transformer._build_text_cache` to `mx.compile` the whole
+  32-block text forward and hoist `mx.eval` into the wrapper (`mx.compile`
+  forbids `mx.eval` inside the body). Durable `_HISTORY`/`_TEXT_CACHE_CALLS`
+  accounting survives `inference_projections` clear; `stats()` is what the
+  receipt's `candidate_stats` prints.
+- `probe_faults.py` — seconds-long, lock-held fault-source probe
+  (model_construct → single weight eval → single block → full 32-block text
+  graph). Diagnostics only; never a perf number.
+- `contention_snapshot.sh` — standalone twin/contention/memory-snapshot JSON
+  taken **between** runs (`PYTHON=<py> bash contention_snapshot.sh <out.json>`).
+- `scripts/export_trace_xml.sh` — TOC + table export of the `os-signpost`
+  **event** table for `PointsOfInterest` on the attached pid (the
+  Begin/End rows `parse_signposts.py` pairs; the `OSSignpostIntervals`
+  interval-form table is only a warned fallback) and of `metal-gpu-intervals`.
+  Table indices are per-trace, so every table is resolved from its TOC
+  attributes — never hard-code an index. Needs the Metal locks: a Metal
+  System Trace export can launch a GPU replayer.
 - `run_shader.sh` — same, but with a **task-local shader-enabled template**
   (`skills/metal-profile-report/scripts/bind_shader_timeline_template.py`,
   `shaderprofiler=true`; the installed template ships it off and is never
@@ -97,9 +118,32 @@ PYTHON=$PY bash $D/scripts/analyze_all.sh $D/runs/structure-512-trace \
 - `metal-gpu-intervals` has 18 positional columns; primary occupancy is the
   **depth-0 merged union** (never add depth-1 children).
 - Trace-ON runs are analysis-only; perf numbers come from trace-OFF.
-- Orphan `instruments*.ktrace` (~2.8 GB) and `xrgpu_aps_*` (~2 GB each)
-  staging files leak in the per-user temp dir: delete **after** `xctrace`
-  exits (it reads the ktrace while saving).
+- Orphan `instruments*.ktrace` and `xrgpu_aps_*` staging files leak in the
+  per-user temp dir: delete **after** `xctrace` exits (it reads the ktrace while
+  saving; the `xrgpu_aps_*` files are removed by xctrace, the ktrace is not).
+  Size varies widely with system GPU load: **12.6 GB ktrace + 10 × 1.7 GB
+  `xrgpu_aps_*`** in the #178 run vs ~2.8 GB / ~2 GB each in the #175 run —
+  budget from a fresh `du`, not from a remembered number.
+- `xctrace export --toc` (and table exports) materialize a query store under
+  `…/C/com.apple.dt.InstrumentsCLI/path_manager/xrtmp__<pid>.*` — **≈48 GB** for
+  a full 240 s Metal System Trace in the #178 run, growing while the export
+  runs. On a 16 GB box whose volume has ~80 GB free this is the binding cost:
+  a full before/after pair plus two exports will not fit. Mitigations used by
+  #178: reuse a baseline's already-exported XML/crosscheck/PNG as the before,
+  and/or shorten the candidate capture to the phase window (`TIME_LIMIT`).
+  If you do run an export, check free space while it runs and `rm -rf` the
+  `xrtmp__<pid>.*` dirs once the process exits (killed exports leave them).
 - Shader profiling: "template Enabled" with an empty table is not evidence
   (`metal-profiler-enablement-needs-recorded-device-evidence`); require named
   kernel rows.
+- Partial captures (`TIME_LIMIT` < request length): `analyze_all.sh` steps 6–7
+  assume a **complete request** and fail at `request signpost missing`. For a
+  recording whose window ends before the request End signpost, run the last two
+  steps with the opt-in overrides — `crosscheck.py --window-trace-ns START END`
+  (also clips the Chrome generate window) and `render_timeline.py
+  --capture-secs N` (axis = anchor + N s, request signpost optional) — on
+  **both** arms so the before/after pair shares one time scale. The artifacts
+  then record `window_source=override`, `partial_window=true`, and
+  `integrity.coverage_note`; `integrity.verdict` stays FAIL because the gate is
+  correctly reporting that this is not a complete-request trace. #178 used a
+  58 s window (after's depth-0 GPU rows end at anchor+58.47 s).
