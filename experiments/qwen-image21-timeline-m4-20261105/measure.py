@@ -54,6 +54,14 @@ PROMPTS = {
         "一张简洁的咖啡店海报，米白色背景。画面中央是一杯拿铁，旁边放着两颗咖啡豆。"
         "海报顶部清晰写着四个汉字“今日咖啡”，底部写着“COFFEE”。柔和自然光，干净的平面设计。",
     ),
+    # Real long-prompt workload (Lead's #198 budget note: user runs a 3.6k
+    # character Chinese infographic prompt — the text encoder is a real
+    # bottleneck candidate). Loaded from file so the prompt itself is frozen
+    # evidence, not a source-string that edits silently change the workload.
+    "long-zh": (
+        44,
+        (HERE / "prompts" / "long-zh-infographic.txt").read_text(encoding="utf-8").strip(),
+    ),
 }
 
 
@@ -533,7 +541,7 @@ def main() -> int:
                         help="stay alive after the receipt so an attached xctrace "
                              "can reach its --time-limit cleanly")
     parser.add_argument("--candidate", default="none",
-                        choices=["none", "compile-whole"],
+                        choices=["none", "compile-whole", "vae-untiled"],
                         help="optimization candidate installed before the recorder "
                              "patches, so before/after use the identical instrument")
     parser.add_argument("--step-cache-ratio", type=float, default=None,
@@ -591,7 +599,8 @@ def main() -> int:
                     if args.step_cache_ratio is not None else "")),
         "settings": {"steps": args.steps, "guidance": 1.0, "scheduler": "linear",
                      "low_ram": True, "seed": seed, "width": args.width,
-                     "height": args.height,
+                     "height": args.height, "prompt_id": args.prompt_id,
+                     "prompt_chars": len(prompt),
                      "step_cache_ratio": args.step_cache_ratio,
                      "step_cache_control": bool(args.step_cache_control)},
         "snapshot": str(snapshot),
@@ -610,6 +619,7 @@ def main() -> int:
                           steps=args.steps, seed=seed) if TRACE else None
     sid_req = sp.begin("request")
     generate_started = None
+    qmm_receipt = None
     try:
         with stage("imports", "host", stats=True):
             import mlx.core as mx
@@ -620,6 +630,17 @@ def main() -> int:
             from mflux.models.qwen21.variants.txt2img.qwen_image_21 import QwenImage21
 
         import_s = STATS["imports"]
+
+        # qmm BM64 is the promoted runtime default (#191): install it after the
+        # import stage (so header inline/build is not charged to imports) and
+        # before model load, as enginetailor.backends.mlx_affine_qmm's contract
+        # requires.  QWENIMG_QMM_BM64=0 selects the rollback arm; both arms run
+        # this same measure.py, so the only difference is the BM64 retile.
+        _ROOT = Path(__file__).resolve().parents[2]
+        if str(_ROOT) not in sys.path:
+            sys.path.insert(0, str(_ROOT))
+        from enginetailor.backends import mlx_affine_qmm as _qmm_backend
+        qmm_receipt = _qmm_backend.install_from_env()
 
         cli_args = [
             "--model", str(snapshot), "--base-model", "qwen-image-2.1",
@@ -649,16 +670,24 @@ def main() -> int:
             # install_patches() captures the candidate as original_text_cache
             # and the text_cache signpost/Chrome recorder times the candidate
             # with the identical instrument used for the baseline.
-            import candidate_text_cache
-
-            CANDIDATE_STATS.update(
-                candidate_text_cache.install(args.candidate, model=model))
-            patched = int(CANDIDATE_STATS.get("patched_transformers", 0))
-            if patched < 1:
-                raise RuntimeError(
-                    "candidate installed but reached no transformer instance "
-                    f"(mode={args.candidate!r}, receipt={CANDIDATE_STATS!r}); "
-                    "refusing to record a no-op candidate as a measurement")
+            if args.candidate == "vae-untiled":
+                # MemorySaver.__init__ only runs later, at
+                # CallbackManager.register_callbacks(); the wrapped/no-tiling
+                # proof is checked there (after generate) so a no-op cannot
+                # reach the receipt.
+                import candidate_vae_decode
+                CANDIDATE_STATS.update(
+                    candidate_vae_decode.install(args.candidate, model=model))
+            else:
+                import candidate_text_cache
+                CANDIDATE_STATS.update(
+                    candidate_text_cache.install(args.candidate, model=model))
+                patched = int(CANDIDATE_STATS.get("patched_transformers", 0))
+                if patched < 1:
+                    raise RuntimeError(
+                        "candidate installed but reached no transformer instance "
+                        f"(mode={args.candidate!r}, receipt={CANDIDATE_STATS!r}); "
+                        "refusing to record a no-op candidate as a measurement")
         else:
             CANDIDATE_STATS.update({"mode": "none", "installed": False,
                                     "patched_transformers": 0})
@@ -722,6 +751,14 @@ def main() -> int:
                     "candidate installed but patched_build() never executed "
                     f"(text_cache_calls={calls}, compiled_transformers={compiled}); "
                     "refusing to record a no-op candidate as a measurement")
+        if CANDIDATE_STATS.get("installed") and "candidate_vae_decode" in sys.modules:
+            exercised = sys.modules["candidate_vae_decode"].stats()
+            final = exercised.get("candidate_tiling_config") or {}
+            if exercised.get("wrapped") is not True or final.get("tiles_per_dim") is not None:
+                raise RuntimeError(
+                    "vae-untiled candidate installed but MemorySaver did not apply "
+                    f"the no-tiling config (receipt={exercised}); refusing to record "
+                    "a no-op candidate as a measurement")
 
         # Step-cache hygiene: a receipt claiming reuse ran must prove its skip
         # set was actually exercised.  The control is the deliberate exception
@@ -787,11 +824,21 @@ def main() -> int:
                                for key in ("ru_utime", "ru_stime", "ru_minflt", "ru_majflt",
                                            "ru_nswap", "ru_inblock", "ru_oublock",
                                            "ru_nvcsw", "ru_nivcsw")},
+            # -- #190 qmm BM64 runtime default (receipt: tiles/installed/calls)
+            qmm_bm64=dict(qmm_receipt) if qmm_receipt is not None else None,
             # -- #178 candidate instrumentation ---------------------------------
-            candidate=dict(CANDIDATE_STATS),
-            candidate_stats=(sys.modules["candidate_text_cache"].stats()
-                             if CANDIDATE_STATS.get("installed")
-                             and "candidate_text_cache" in sys.modules else {}),
+            # stats() may carry live callables (e.g. candidate_vae_decode's
+            # stats_fn); strip them so the receipt stays JSON-serializable.
+            candidate={k: v for k, v in CANDIDATE_STATS.items()
+                       if not callable(v)},
+            candidate_stats={k: v for k, v in (
+                                 sys.modules["candidate_text_cache"].stats()
+                                 if CANDIDATE_STATS.get("installed")
+                                 and "candidate_text_cache" in sys.modules
+                                 else (sys.modules["candidate_vae_decode"].stats()
+                                       if CANDIDATE_STATS.get("installed")
+                                       and "candidate_vae_decode" in sys.modules else {})).items()
+                             if not callable(v)},
             # -- #195 step-cache instrumentation --------------------------------
             step_cache=dict(STEP_CACHE_STATS),
             step_cache_control=bool(args.step_cache_control),
@@ -802,7 +849,9 @@ def main() -> int:
                           for s in SAMPLES if s.get("kind") == "eval"],
         )
     except BaseException as exc:
-        receipt.update(status="failed", error=f"{type(exc).__name__}: {exc}")
+        receipt.update(status="failed", error=f"{type(exc).__name__}: {exc}",
+                       qmm_bm64=(dict(qmm_receipt)
+                                 if qmm_receipt is not None else None))
         raise
     finally:
         if sid_req is not None:
@@ -817,6 +866,13 @@ def main() -> int:
             TRACE.flush()
         receipt.setdefault("rss_series", [{"ts": round(r["ts"] - STARTED, 4),
                                             "rss": r["rss"]} for r in sampler.rows])
+        # The install-time snapshot has tiled_calls=0; refresh from the backend
+        # so the receipt proves the BM64 retile actually served the denoise GEMMs.
+        if qmm_receipt is not None:
+            try:
+                receipt["qmm_bm64"] = _qmm_backend.stats()
+            except Exception:  # diagnostic only; never mask the measurement
+                pass
         receipt["finished_utc"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         (args.output / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
         print(json.dumps({k: v for k, v in receipt.items() if k != "rss_series"}, indent=2),

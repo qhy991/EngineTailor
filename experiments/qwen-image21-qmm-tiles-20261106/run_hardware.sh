@@ -37,6 +37,13 @@ HOLD_SECONDS=${HOLD_SECONDS:-10}
 WIDTH=${WIDTH:-512}
 HEIGHT=${HEIGHT:-512}
 PROMPT_ID=${PROMPT_ID:-composition-en}
+# Step-cache ratio for the structure capture. Must match the perf baseline's
+# combined configuration (e.g. STEP_CACHE_RATIO=0.25) or the structure arm
+# measures a different pipeline than the trace-OFF baseline it is compared to.
+STEP_CACHE_ARGS=()
+if [ -n "${STEP_CACHE_RATIO:-}" ]; then
+  STEP_CACHE_ARGS=(--step-cache-ratio "$STEP_CACHE_RATIO")
+fi
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 T=$(getconf DARWIN_USER_TEMP_DIR)
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -69,6 +76,7 @@ QWENIMG_SIGNPOST=1 QWENIMG_SIGNPOST_DYLIB="$D/libqwenimg_signpost.dylib" \
       --trace "$OUT/trace.json" --attach-wait 5.0 --hold-seconds "$HOLD_SECONDS" \
       --steps "$STEPS" --candidate "$CANDIDATE" \
       --width "$WIDTH" --height "$HEIGHT" --prompt-id "$PROMPT_ID" \
+      "${STEP_CACHE_ARGS[@]}" \
       > "$OUT/run.log" 2>&1 &
 PID=$!
 echo "target pid=$PID (5 s attach wait before imports)"
