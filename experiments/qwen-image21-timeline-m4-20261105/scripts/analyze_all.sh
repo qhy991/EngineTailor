@@ -12,6 +12,12 @@ BREAKDOWN=${2:-}
 SHADER_XML=${3:-}
 D=$(cd "$(dirname "$0")/.." && pwd)
 PY=${PYTHON:-python3}
+# Short structure captures do not reproduce the frozen 40-step image; callers
+# set EXPECTED_RGB to the baseline arm's hash so the A/A gate still applies.
+# (Ported from the round-5 analysis fix.)
+EXPECTED_RGB=${EXPECTED_RGB:-}
+RGB_ARGS=()
+[ -n "$EXPECTED_RGB" ] && RGB_ARGS=(--expected-rgb "$EXPECTED_RGB")
 # The outer launcher log carries `xctrace exit=N` / `target exit=N`; the
 # in-run xctrace.log only has the Instruments record log.
 RUN_LOG="$O/xctrace.log"
@@ -54,7 +60,9 @@ echo "== 6/7 cross-validation =="
 $PY "$D/crosscheck.py" --sw "$O/sw.json" --sp "$O/signposts.json" \
     --gpu "$O/gpu.json" --receipt "$O/receipt.json" --trace "$O/trace.json" \
     ${SHADER_ARGS[@]+"${SHADER_ARGS[@]}"} \
-    ${BREAKDOWN_ARGS[@]+"${BREAKDOWN_ARGS[@]}"} --run-log "$RUN_LOG" --out "$O/crosscheck.json"
+    ${BREAKDOWN_ARGS[@]+"${BREAKDOWN_ARGS[@]}"} \
+    ${RGB_ARGS[@]+"${RGB_ARGS[@]}"} \
+    --run-log "$RUN_LOG" --out "$O/crosscheck.json"
 
 echo "== 7/7 timeline PNG =="
 $PY "$D/render_timeline.py" --sp "$O/signposts.json" --gpu "$O/gpu.json" \

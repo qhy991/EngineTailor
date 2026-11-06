@@ -114,10 +114,17 @@ def main() -> int:
             pid = int(pid_text)
         except ValueError:
             pid = -1
-        pid_seen.add(pid)
         subsystem = record.get("subsystem", "")
+        # The Points of Interest export is system-wide: WindowServer and other
+        # daemons emit their own os_signposts.  Keep only this experiment's
+        # subsystem so `by_name`, pid sets and the integrity gate describe the
+        # target, while retaining the skipped-row count as audit evidence.
+        # (Ported from the round-5 analysis fix; the count alone is preserved
+        # as `subsystem_rows_skipped` for the audit trail.)
         if subsystem and subsystem != SUBSYSTEM_ATTR:
             subsystem_bad += 1
+            continue
+        pid_seen.add(pid)
         events.append({
             "time_ns": when,
             "kind": kind,
@@ -186,6 +193,7 @@ def main() -> int:
         "pids": sorted(pid_seen),
         "subsystem": SUBSYSTEM,
         "subsystem_mismatches": subsystem_bad,
+        "subsystem_rows_skipped": subsystem_bad,
         "events": len(events),
         "intervals": len(intervals),
         "unmatched_ends": unmatched_ends,
