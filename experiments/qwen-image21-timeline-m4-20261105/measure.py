@@ -122,6 +122,9 @@ RUSAGE_KEYS = ("ru_utime", "ru_stime", "ru_minflt", "ru_majflt",
                "ru_nswap", "ru_nvcsw", "ru_nivcsw")
 STAGE_RUSAGE: dict[str, dict] = {}
 CANDIDATE_STATS: dict = {}
+# StepCache observation: deterministic skip set, per-step reuse hits, and the
+# one-time signal-evaluation cost.  Filled by install_step_cache_instrumentation().
+STEP_CACHE_STATS: dict = {}
 
 
 def rusage_now() -> dict[str, float]:
@@ -427,6 +430,71 @@ def install_model_wraps(model, mx) -> None:
     register_block_indices(model)
 
 
+def install_step_cache_instrumentation() -> None:
+    """Observe mflux's ``StepCache`` without changing its numerics.
+
+    Records the deterministic skip set, the per-step reuse hits and the cost of
+    the one-time signal evaluation.  A skipped step is also surfaced as its own
+    ``denoise_step`` span and ``LAST_STEP`` is advanced to it: without that the
+    instrument would lump a skipped step's scheduler ``mx.eval`` into the
+    previous computed step, and the timeline could not show the removed work.
+    The wrappers add only Python-level bookkeeping (two ``perf_counter`` reads
+    per denoise step), identical on every arm.
+    """
+    from mflux.models.common.step_cache.step_cache import StepCache
+
+    original_for_run = StepCache.for_run
+    original_reuse = StepCache.reuse
+    original_store = StepCache.store
+
+    def observed_for_run(config, ratio, signal_fn=None):
+        started = time.perf_counter()
+        cache = original_for_run(config, ratio, signal_fn)
+        STEP_CACHE_STATS.update({
+            "instrumented": True,
+            "ratio": ratio,
+            "setup_seconds": round(time.perf_counter() - started, 6),
+            "signal_fn": (getattr(signal_fn, "__name__", type(signal_fn).__name__)
+                          if signal_fn is not None else None),
+            "init_time_step": int(config.init_time_step),
+            "num_inference_steps": int(config.num_inference_steps),
+            "total_steps": (int(config.num_inference_steps)
+                            - int(config.init_time_step)),
+            "min_steps": int(StepCache.MIN_STEPS),
+            "protected_fraction": float(StepCache.PROTECTED_FRACTION),
+            "skip_steps": sorted(int(t) for t in cache.skip_steps),
+            "skip_count": len(cache.skip_steps),
+            "active": bool(cache.active),
+        })
+        return cache
+
+    def observed_reuse(self, t):
+        global LAST_STEP
+        cached = original_reuse(self, t)
+        STEP_CACHE_STATS["reuse_calls"] = STEP_CACHE_STATS.get("reuse_calls", 0) + 1
+        if cached is None:
+            return None
+        step = int(t)
+        LAST_STEP = step
+        STEP_CACHE_STATS["reuse_hits"] = STEP_CACHE_STATS.get("reuse_hits", 0) + 1
+        reused = STEP_CACHE_STATS.setdefault("reused_steps", [])
+        if step not in reused:
+            reused.append(step)
+        # Near-zero transformer window, then the normal scheduler + eval: the
+        # exact shape of the work the candidate deletes.
+        with stage(f"denoise_step_{step:02d}", "step", stats=True,
+                   sp_kind="step", sp_value=step, t=step, reused=True):
+            return cached
+
+    def observed_store(self, output):
+        STEP_CACHE_STATS["store_calls"] = STEP_CACHE_STATS.get("store_calls", 0) + 1
+        return original_store(self, output)
+
+    StepCache.for_run = staticmethod(observed_for_run)
+    StepCache.reuse = observed_reuse
+    StepCache.store = observed_store
+
+
 class RssSampler(threading.Thread):
     """Samples current RSS at a fixed interval; stopped by the owner."""
 
@@ -468,7 +536,21 @@ def main() -> int:
                         choices=["none", "compile-whole"],
                         help="optimization candidate installed before the recorder "
                              "patches, so before/after use the identical instrument")
+    parser.add_argument("--step-cache-ratio", type=float, default=None,
+                        help="mflux TeaCache-style step reuse ratio within (0, 1); "
+                             "None (default) is the off/baseline rollback path")
+    parser.add_argument("--step-cache-control", action="store_true",
+                        help="placebo arm: ratio=0.01 leaves the skip set empty but "
+                             "still runs the signal-eval + reuse code path, so the "
+                             "measurement apparatus can be shown unbiased (F4)")
     args = parser.parse_args()
+
+    if args.step_cache_ratio is not None and not 0 < args.step_cache_ratio < 1:
+        parser.error(f"--step-cache-ratio must be within (0, 1), got {args.step_cache_ratio}")
+    if args.step_cache_control:
+        if args.step_cache_ratio is not None:
+            parser.error("--step-cache-control cannot be combined with --step-cache-ratio")
+        args.step_cache_ratio = 0.01
 
     if args.attach_wait > 0:
         time.sleep(args.attach_wait)
@@ -503,9 +585,15 @@ def main() -> int:
     receipt: dict = {
         "schema_version": 2,
         "kind": "qwen-image21.timeline-diagnostic",
-        "case": f"{args.prompt_id}-{args.width}x{args.height}",
+        "case": (f"{args.prompt_id}-{args.width}x{args.height}"
+                 + (f"-sc{args.step_cache_ratio:g}"
+                    + ("-ctl" if args.step_cache_control else "")
+                    if args.step_cache_ratio is not None else "")),
         "settings": {"steps": args.steps, "guidance": 1.0, "scheduler": "linear",
-                     "low_ram": True, "seed": seed, "width": args.width, "height": args.height},
+                     "low_ram": True, "seed": seed, "width": args.width,
+                     "height": args.height,
+                     "step_cache_ratio": args.step_cache_ratio,
+                     "step_cache_control": bool(args.step_cache_control)},
         "snapshot": str(snapshot),
         "trace_path": TRACE_PATH,
         "attach_wait_seconds": ATTACH_WAIT,
@@ -540,6 +628,10 @@ def main() -> int:
             "--prompt", prompt, "--low-ram", "--metadata",
             "--output", str(args.output / "image.png"),
         ]
+        if args.step_cache_ratio is not None:
+            # Same namespace the real CLI hands to CallbackManager, so any
+            # callback that reads the ratio sees what the arm actually ran.
+            cli_args += ["--step-cache-ratio", f"{args.step_cache_ratio:g}"]
         previous_argv = sys.argv
         try:
             sys.argv = ["mflux-generate-qwen-2.1", *cli_args]
@@ -571,6 +663,9 @@ def main() -> int:
             CANDIDATE_STATS.update({"mode": "none", "installed": False,
                                     "patched_transformers": 0})
 
+        # Installed on every arm (baseline included) so the wrapper overhead is
+        # symmetric and the inactive cache is itself evidence for the control.
+        install_step_cache_instrumentation()
         install_patches(mx)
         install_model_wraps(model, mx)
 
@@ -582,7 +677,8 @@ def main() -> int:
             image = QwenImage21.generate_image(
                 model, seed=seed, prompt=prompt, num_inference_steps=args.steps,
                 guidance=1.0, scheduler="linear", negative_prompt=None,
-                step_cache_ratio=None, width=args.width, height=args.height,
+                step_cache_ratio=args.step_cache_ratio,
+                width=args.width, height=args.height,
             )
         mx.synchronize()
         generate_s = time.perf_counter() - generate_started
@@ -626,6 +722,28 @@ def main() -> int:
                     "candidate installed but patched_build() never executed "
                     f"(text_cache_calls={calls}, compiled_transformers={compiled}); "
                     "refusing to record a no-op candidate as a measurement")
+
+        # Step-cache hygiene: a receipt claiming reuse ran must prove its skip
+        # set was actually exercised.  The control is the deliberate exception
+        # -- an empty skip set is the whole point of that arm.
+        if args.step_cache_ratio is not None:
+            selected = int(STEP_CACHE_STATS.get("skip_count", 0))
+            hits = int(STEP_CACHE_STATS.get("reuse_hits", 0))
+            if args.step_cache_control:
+                if selected != 0 or hits != 0:
+                    raise RuntimeError(
+                        "step-cache control must select and hit no steps, got "
+                        f"skip_count={selected} reuse_hits={hits}")
+            else:
+                if selected < 1 or hits < 1:
+                    raise RuntimeError(
+                        "step-cache candidate selected or hit no steps "
+                        f"(skip_count={selected} reuse_hits={hits}); refusing "
+                        "to record a no-op candidate as a measurement")
+                if hits != selected:
+                    raise RuntimeError(
+                        f"step-cache skip mismatch: skip_steps={selected} "
+                        f"reuse_hits={hits}")
 
         receipt.update(
             status="complete",
@@ -674,6 +792,9 @@ def main() -> int:
             candidate_stats=(sys.modules["candidate_text_cache"].stats()
                              if CANDIDATE_STATS.get("installed")
                              and "candidate_text_cache" in sys.modules else {}),
+            # -- #195 step-cache instrumentation --------------------------------
+            step_cache=dict(STEP_CACHE_STATS),
+            step_cache_control=bool(args.step_cache_control),
             stage_rusage={name: {k: round(v, 6) for k, v in delta.items()}
                           for name, delta in STAGE_RUSAGE.items()},
             eval_rusage=[{"step": s["step"], "dur_ms": round(s["dur_ms"], 4),

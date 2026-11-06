@@ -28,6 +28,10 @@ import statistics
 from collections import Counter, defaultdict
 from pathlib import Path
 
+# Frozen 40-step composition-en 512x512 stock reference: the default expected
+# RGB, i.e. the strict instrument A/A for a full-length stock capture.
+FROZEN_RGB = "dc5154007255f58eb7670fb7ec42068c5c2dcfbe10f61e3d3cdccd23c3d28487"
+
 PHASE_ORDER = ["prompt_encode", "projection_pack", "text_cache", "eval",
                "step", "block", "attention", "mlp", "vae", "to_image",
                "final_norm", "proj_head"]
@@ -146,6 +150,12 @@ def main() -> int:
                         help="prior isolated operator breakdown (diagnostic)")
     parser.add_argument("--run-log", type=Path, default=None,
                         help="outer run log containing xctrace/target exit codes")
+    parser.add_argument("--expected-rgb", default=FROZEN_RGB,
+                        help="RGB hash the instrument must reproduce (A/A gate). "
+                             "Defaults to the frozen 40-step stock reference; a "
+                             "short structure capture or a numerically-changing "
+                             "candidate passes its own expected hash here so the "
+                             "integrity gate still tests instrument transparency.")
     parser.add_argument("--window-trace-ns", nargs=2, type=int,
                         metavar=("START", "END"), default=None,
                         help="override the request window with explicit "
@@ -713,8 +723,9 @@ def main() -> int:
     if req_window_ms < generate_s * 1000.0 * 0.95:
         failures.append(f"signpost request window {req_window_ms:.1f} ms < 95% of "
                          f"generate {generate_s*1000:.1f} ms")
-    if receipt.get("rgb_sha256") != "dc5154007255f58eb7670fb7ec42068c5c2dcfbe10f61e3d3cdccd23c3d28487":
-        failures.append("rgb does not match frozen reference (instrumentation A/A)")
+    if receipt.get("rgb_sha256") != args.expected_rgb:
+        failures.append(f"rgb does not match expected reference {args.expected_rgb} "
+                        "(instrumentation A/A)")
     if sp.get("subsystem_mismatches", 0):
         failures.append(f"{sp['subsystem_mismatches']} signpost rows from another subsystem")
     if gpu_stats.get("rows_parsed", 0) == 0:
@@ -730,8 +741,9 @@ def main() -> int:
         "xctrace_exit": xctrace_exit,
         "target_exit": target_exit,
         "receipt_status": receipt.get("status"),
-        "rgb_matches_frozen": receipt.get("rgb_sha256")
-        == "dc5154007255f58eb7670fb7ec42068c5c2dcfbe10f61e3d3cdccd23c3d28487",
+        "rgb_matches_expected": receipt.get("rgb_sha256") == args.expected_rgb,
+        "expected_rgb": args.expected_rgb,
+        "rgb_matches_frozen": receipt.get("rgb_sha256") == FROZEN_RGB,
         "window_vs_generate_pct": round(req_window_ms / (generate_s * 1000.0) * 100.0, 3)
         if generate_s else None,
         "signpost_rows": sp.get("rows"),
