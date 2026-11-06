@@ -1,9 +1,15 @@
-# Qwen-Image 2.1 M4 — qmm tile micro-tune (issue #188, round 6)
+# Qwen-Image 2.1 M4 — qmm tile micro-tune (issues #188/#190, rounds 6–7)
 
-Apparatus for the round-6 candidate: retile MLX's affine int4/bf16 quantized
-matmul (`affine_qmm_t`) by changing **only** its compile-time tile
-`BM/BK/BN`.  No math change, no group-size change, no pinned
-site-packages edit, no MLX wheel rebuild.
+Apparatus for the qmm retile candidate: change MLX's affine int4/bf16
+quantized matmul (`affine_qmm_t`) by changing **only** its compile-time tile
+`BM/BK/BN`.  No math change, no group-size change, no pinned site-packages
+edit, no MLX wheel rebuild.
+
+Round 6 (`#189`) measured the candidate archive-only from the recorder-local
+harness.  Round 7 (`#190`) promotes the implementation to the maintained
+runtime backend [`enginetailor/backends/mlx_affine_qmm.py`](../../enginetailor/backends/mlx_affine_qmm.py):
+`measure.py` installs it by default and `QWENIMG_QMM_BM64=0` selects the stock
+rollback path.
 
 * Target: `qwen-image21-m4-mlx-affine-q4-mixed-bf16-t2i-dual-v1`
 * Workload: 512×512 (M=1024 latent tokens) and 1024×576 (M=2304), 40 steps,
@@ -24,11 +30,23 @@ site-packages edit, no MLX wheel rebuild.
 | [`lock_measure.py`](lock_measure.py) | Sorted `fcntl.flock` + `os.execv` so the traced pid holds the locks |
 | [`contention_snapshot.sh`](contention_snapshot.sh) | Twin/lock/loadavg/memory snapshot taken *between* runs (DISPATCH-TEMPLATE §5) |
 
-The candidate itself lives next to the recorder it patches (same pattern as
-rounds 1–5):
-[`experiments/qwen-image21-timeline-m4-20261105/qmm_tile_kernel.py`](../qwen-image21-timeline-m4-20261105/qmm_tile_kernel.py).
-`measure.py` gained a `--candidate` flag; the baseline arm is
-`--candidate none`, which is the unpatched rollback path.
+The promoted implementation is
+[`enginetailor/backends/mlx_affine_qmm.py`](../../enginetailor/backends/mlx_affine_qmm.py).
+The recorder-local
+[`qmm_tile_kernel.py`](../qwen-image21-timeline-m4-20261105/qmm_tile_kernel.py)
+is now a compatibility shim, so round-6 reproduction commands keep resolving
+without a second kernel implementation.
+
+`measure.py` imports the backend during its `imports` stage and calls
+`install_from_env()` before model load.  The `--candidate` flag remains for the
+separate text-cache `compile-whole` arm; it does **not** control qmm.  The qmm
+rollback arm is selected with `QWENIMG_QMM_BM64=0`.
+
+`crosscheck.py` now accepts `--expected-rgb` (already passed by
+`analyze_all.sh`) so an 8-step structure capture can use its own baseline
+arm's hash instead of the frozen 40-step reference.  Foreign Points-of-Interest
+rows are recorded as `signpost_subsystem_rows_skipped` audit evidence, not a
+gate failure.
 
 ## Mechanism
 
@@ -43,9 +61,11 @@ threadgroups that reload the same weight tile while activation traffic and
 the per-output FP32 accumulation order stay identical.  The header is
 recursively inlined in-process (read-only) and passed as `header=` to
 `mx.fast.metal_kernel`, whose `metal::utils()` preamble matches MLX's own
-`quantized.metal` include order.  Header inline (~2 ms) and the Metal JIT
-compile (~6 ms) are lazy and run on the candidate's first tiled call, so
-they are a real, per-process candidate cost in the paired receipts.
+`quantized.metal` include order.  The maintained backend installs the
+drop-in wrapper by default; `QWENIMG_QMM_BM64=0` leaves
+`mx.quantized_matmul` untouched.  Header inline (~3 ms) and the Metal JIT
+compile (~3–6 ms) are lazy and run on the first retiled call, so they are a
+real, per-process cost in the paired receipts.
 
 ## Reproduction
 
@@ -67,15 +87,18 @@ cd $W && python3 -m orchestrate.lock_run \
   --lock /tmp/enginetailor-metal.lock --lock ~/.cache/enginetailor/metal-measure.lock -- \
   $PY $A/probe_tiles.py --out $A/runs/probe.json
 
-# 2. trace-OFF perf arm (run the four AB/BA arms one at a time, in RESULT.md order)
-bash $A/run_perf.sh $PY $D $SNAP $A/runs/perf-baseline-40-a none 40
-bash $A/run_perf.sh $PY $D $SNAP $A/runs/perf-candidate-40-a qmm-bm64-bk32-bn32 40
-bash $A/run_perf.sh $PY $D $SNAP $A/runs/perf-candidate-40-b qmm-bm64-bk32-bn32 40
-bash $A/run_perf.sh $PY $D $SNAP $A/runs/perf-baseline-40-b none 40
+# 2. trace-OFF perf arms (run one at a time, in RESULT.md AB/BA order).
+#    Rollback = QWENIMG_QMM_BM64=0; candidate = the default-on runtime.
+QWENIMG_QMM_BM64=0 bash $A/run_perf.sh $PY $D $SNAP $A/runs/perf-baseline-40-a none 40
+                    bash $A/run_perf.sh $PY $D $SNAP $A/runs/perf-candidate-40-a none 40
+                    bash $A/run_perf.sh $PY $D $SNAP $A/runs/perf-candidate-40-b none 40
+QWENIMG_QMM_BM64=0 bash $A/run_perf.sh $PY $D $SNAP $A/runs/perf-baseline-40-b none 40
 
-# 2b. workload cell 2: 1024x576 (same harness, WIDTH/HEIGHT env; one AB pair)
-WIDTH=1024 HEIGHT=576 bash $A/run_perf.sh $PY $D $SNAP $A/runs/perf-baseline-1024 none 40
-WIDTH=1024 HEIGHT=576 bash $A/run_perf.sh $PY $D $SNAP $A/runs/perf-candidate-1024 qmm-bm64-bk32-bn32 40
+# 2b. workload cell 2: 1024x576 (same harness, WIDTH/HEIGHT env; two AB/BA pairs)
+WIDTH=1024 HEIGHT=576 QWENIMG_QMM_BM64=0 bash $A/run_perf.sh $PY $D $SNAP $A/runs/perf-baseline-1024-a none 40
+WIDTH=1024 HEIGHT=576                     bash $A/run_perf.sh $PY $D $SNAP $A/runs/perf-candidate-1024-a none 40
+WIDTH=1024 HEIGHT=576                     bash $A/run_perf.sh $PY $D $SNAP $A/runs/perf-candidate-1024-b none 40
+WIDTH=1024 HEIGHT=576 QWENIMG_QMM_BM64=0 bash $A/run_perf.sh $PY $D $SNAP $A/runs/perf-baseline-1024-b none 40
 
 # 3. same-recorder trace-ON structure pair (self-locking; do not wrap in lock_run).
 #    8 steps: a 40-step Metal System Trace bundle is ~3.2 GB, its xctrace save
@@ -85,8 +108,8 @@ WIDTH=1024 HEIGHT=576 bash $A/run_perf.sh $PY $D $SNAP $A/runs/perf-candidate-10
 #    RGB gate is the baseline structure arm's own hash.  run_hardware.sh also
 #    tees its launcher log to <run-dir>.outer.log so crosscheck.py can extract
 #    the xctrace/target exit codes for its integrity gate.
-bash $A/run_hardware.sh $PY $D $SNAP $A/runs/structure-baseline-8 none 8
-bash $A/run_hardware.sh $PY $D $SNAP $A/runs/structure-candidate-8 qmm-bm64-bk32-bn32 8
+QWENIMG_QMM_BM64=0 bash $A/run_hardware.sh $PY $D $SNAP $A/runs/structure-baseline-8 none 8
+                    bash $A/run_hardware.sh $PY $D $SNAP $A/runs/structure-candidate-8 none 8
 
 # 4. analysis chain (EXPECTED_RGB = baseline structure arm's rgb_sha256)
 BREAK=$HOME/Agent4Kernel/qwen-image21-q4-ane-m4-flame-20261017/reference/breakdown.json

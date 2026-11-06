@@ -9,7 +9,10 @@
 #
 # Usage: run_hardware.sh <python> <timeline-experiment-dir> <snapshot> \
 #                          <output-dir> [candidate] [steps]
-#   candidate: "none" (baseline) or "qmm-bm<BM>-bk<BK>-bn<BN>"
+#   candidate: "none" or "compile-whole" (text-cache compile arm).
+#   Affine-qmm BM64 is the promoted runtime default; select the rollback with
+#   QWENIMG_QMM_BM64=0 in the environment (unset/1 = enabled).
+#   env PROMPT_ID: prompt/seed cell (default composition-en; poster-zh = seed 43)
 #   steps: denoise steps for the structure capture (default 8; trace-ON is
 #     analysis-only, performance numbers come from 40-step trace-OFF runs).
 #     A 40-step Metal System Trace bundle is ~3.2 GB on this host and its
@@ -33,6 +36,7 @@ HOLD_SECONDS=${HOLD_SECONDS:-10}
 # Workload cell (env override; measure.py defaults are 512x512).
 WIDTH=${WIDTH:-512}
 HEIGHT=${HEIGHT:-512}
+PROMPT_ID=${PROMPT_ID:-composition-en}
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 T=$(getconf DARWIN_USER_TEMP_DIR)
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -64,7 +68,7 @@ QWENIMG_SIGNPOST=1 QWENIMG_SIGNPOST_DYLIB="$D/libqwenimg_signpost.dylib" \
     "$PY" "$D/measure.py" --snapshot "$SNAP" --output "$OUT" \
       --trace "$OUT/trace.json" --attach-wait 5.0 --hold-seconds "$HOLD_SECONDS" \
       --steps "$STEPS" --candidate "$CANDIDATE" \
-      --width "$WIDTH" --height "$HEIGHT" \
+      --width "$WIDTH" --height "$HEIGHT" --prompt-id "$PROMPT_ID" \
       > "$OUT/run.log" 2>&1 &
 PID=$!
 echo "target pid=$PID (5 s attach wait before imports)"

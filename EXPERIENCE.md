@@ -1,5 +1,7 @@
 # EngineTailor experience ledger
 
+2026-11-06 — qwen-image21 M4 affine-q4 qmm BM64 runtime integration ENABLE (#190, round 7): promote #189's tile winner `(BM,BK,BN)=(64,32,32)` from the experiment shim into `enginetailor.backends.mlx_affine_qmm`, default-on with `QWENIMG_QMM_BM64=0` rollback; probe time-weighted -6.013% (12/12 legal tiles x 6 real shapes + batched bit-exact, control +0.413% noise); trace-OFF paired AB/BA 512x512 generate geomean -5.43% / process -5.37% (both pairs positive), 1024x576 process geomean -4.97% (pairs -4.21% / -5.74%), poster-zh seed-43 coverage pair -7.28% process; RGB bit-exact every arm, device peak and swap flat, per-process JIT 6.6/7.3 ms, F1-F5 not fired. Run `runs/qwen-image21-round7-qmm-runtime-20261106`, branch `agent/qmm-runtime-integration-1ce413463614`, recipe `qmm-bm64-doubles-weight-tile-reuse` transfer HELD.
+
 2026-10-23 — d3-lite M1 Pro MLX ADMITTED_RESEARCH (contended, load <= 4.6): Graft d3-mlx executor and its promoted point ported as enginetailor/models/d3lite (f16 + compile=model + ApxInf GDN eight-lane, conv, RoPE + Graft gdn_fused_prep). Probabilities byte-equal to Graft receipts on 48/48 gate cases for oracle, stock and promoted; gate passed (numerics differ; within budget), worst |dp| 2.51e-2 vs stock 2.32e-2. bench: 12/12 valid blocks, A/A -0.04 % (usable), candidate +25.8 % HL (p 2.4e-4), suite 3529 -> 2808 ms. No registered task gate; the workload is local prompts, not the Jev suite.
 
 Qwen3-TTS-12Hz-1.7B-CustomVoice entries below cover both lanes; the full

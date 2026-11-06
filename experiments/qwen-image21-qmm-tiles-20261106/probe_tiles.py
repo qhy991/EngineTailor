@@ -44,12 +44,14 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-TIMELINE_DIR = HERE.parent / "qwen-image21-timeline-m4-20261105"
-sys.path.insert(0, str(TIMELINE_DIR))
+REPO_ROOT = HERE.parents[1]
+sys.path.insert(0, str(REPO_ROOT))
 
 import mlx.core as mx  # noqa: E402
 
-import qmm_tile_kernel as qmm  # noqa: E402
+# Probe and e2e must drive the same implementation; the round-7 runtime
+# backend lives in the repository package, not beside the recorder.
+from enginetailor.backends import mlx_affine_qmm as qmm  # noqa: E402
 
 SHAPES = (
     # label, M, K, N  (M = image latent tokens at 512x512 / 1024x576)
