@@ -42,6 +42,14 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import timeline_signpost as sp  # noqa: E402
 
+# Real long-prompt workload (Lead's #198 budget note: user runs a 3.6k
+# character Chinese infographic prompt — the text encoder is a real
+# bottleneck candidate). Loaded from file so the prompt itself is frozen
+# evidence, not a source-string that edits silently change the workload.
+_LONG_ZH_PROMPT = (HERE / "prompts" / "long-zh-infographic.txt").read_text(
+    encoding="utf-8"
+).strip()
+
 PROMPTS = {
     "composition-en": (
         42,
@@ -54,14 +62,11 @@ PROMPTS = {
         "一张简洁的咖啡店海报，米白色背景。画面中央是一杯拿铁，旁边放着两颗咖啡豆。"
         "海报顶部清晰写着四个汉字“今日咖啡”，底部写着“COFFEE”。柔和自然光，干净的平面设计。",
     ),
-    # Real long-prompt workload (Lead's #198 budget note: user runs a 3.6k
-    # character Chinese infographic prompt — the text encoder is a real
-    # bottleneck candidate). Loaded from file so the prompt itself is frozen
-    # evidence, not a source-string that edits silently change the workload.
-    "long-zh": (
-        44,
-        (HERE / "prompts" / "long-zh-infographic.txt").read_text(encoding="utf-8").strip(),
-    ),
+    "long-zh": (44, _LONG_ZH_PROMPT),
+    # Mid-length arm for #200 round 12's mechanism probe: the first 1200
+    # characters of the frozen long-zh prompt (~909 raw tokens) give a third
+    # point on the text-token axis (47 / 909 / 3178 raw tokens).
+    "medium-zh": (44, _LONG_ZH_PROMPT[:1200]),
 }
 
 
@@ -133,6 +138,11 @@ CANDIDATE_STATS: dict = {}
 # StepCache observation: deterministic skip set, per-step reuse hits, and the
 # one-time signal-evaluation cost.  Filled by install_step_cache_instrumentation().
 STEP_CACHE_STATS: dict = {}
+# #200 round 12 mechanism probe: the actual text-token count the transformer
+# sees (after the tokenizer's 2048 cap and the system-prefix drop), captured
+# from the live tensors rather than re-tokenizing a copy of the prompt.
+TOKEN_COUNTS: list[dict] = []
+TEXT_LENS: list[int] = []
 
 
 def rusage_now() -> dict[str, float]:
@@ -274,7 +284,28 @@ def install_patches(mx) -> None:
 
     def timed_encode(*args, **kwargs):
         with stage("prompt_encode", "host", stats=True, sp_kind="prompt_encode"):
-            return original_encode(*args, **kwargs)
+            result = original_encode(*args, **kwargs)
+        # Capture the real encoder output length (template + system prefix +
+        # prompt, before the system-prefix drop) so the mechanism probe can
+        # plot token count against per-step time from the same run.
+        try:
+            embeds, mask = result
+            prompt_arg = (args[0] if args and isinstance(args[0], str)
+                          else kwargs.get("prompt"))
+            TOKEN_COUNTS.append({
+                "prompt_chars": len(prompt_arg) if isinstance(prompt_arg, str) else None,
+                "encoder_tokens": int(embeds.shape[1]),
+                "valid_tokens": int(mask.sum()) if mask is not None else None,
+            })
+            if "candidate_token_cap" in sys.modules:
+                sys.modules["candidate_token_cap"].observe(
+                    len(prompt_arg) if isinstance(prompt_arg, str) else 0,
+                    int(embeds.shape[1]),
+                    int(mask.sum()) if mask is not None else 0,
+                )
+        except Exception:
+            pass
+        return result
 
     Qwen21PromptEncoder.encode_prompt = staticmethod(timed_encode)
 
@@ -301,6 +332,17 @@ def install_patches(mx) -> None:
         global LAST_STEP
         step = int(t) if isinstance(t, (int, float)) else -1
         LAST_STEP = step
+        # text_len = encoder_hidden_states.shape[1] is what the image-attention
+        # SDPA actually attends over (cached text K/V + image tokens); record it
+        # once per run for the #200 round-12 token-axis probe.
+        try:
+            enc = args[1] if len(args) >= 2 else kwargs.get("encoder_hidden_states")
+            if enc is not None:
+                text_len = int(enc.shape[1])
+                if not TEXT_LENS or TEXT_LENS[-1] != text_len:
+                    TEXT_LENS.append(text_len)
+        except Exception:
+            pass
         with stage(f"denoise_step_{step:02d}", "step", stats=True,
                    sp_kind="step", sp_value=step, t=step):
             return original_transformer_call(self, t, config, *args, **kwargs)
@@ -541,9 +583,13 @@ def main() -> int:
                         help="stay alive after the receipt so an attached xctrace "
                              "can reach its --time-limit cleanly")
     parser.add_argument("--candidate", default="none",
-                        choices=["none", "compile-whole", "vae-untiled"],
+                        choices=["none", "compile-whole", "vae-untiled",
+                                 "longprompt-diag", "token-cap"],
                         help="optimization candidate installed before the recorder "
                              "patches, so before/after use the identical instrument")
+    parser.add_argument("--token-cap", type=int, default=512,
+                        help="max_length for the --candidate token-cap arm "
+                             "(default 512; the stock cap is 2048)")
     parser.add_argument("--step-cache-ratio", type=float, default=None,
                         help="mflux TeaCache-style step reuse ratio within (0, 1); "
                              "None (default) is the off/baseline rollback path")
@@ -596,7 +642,8 @@ def main() -> int:
         "case": (f"{args.prompt_id}-{args.width}x{args.height}"
                  + (f"-sc{args.step_cache_ratio:g}"
                     + ("-ctl" if args.step_cache_control else "")
-                    if args.step_cache_ratio is not None else "")),
+                    if args.step_cache_ratio is not None else "")
+                 + (f"-cap{args.token_cap}" if args.candidate == "token-cap" else "")),
         "settings": {"steps": args.steps, "guidance": 1.0, "scheduler": "linear",
                      "low_ram": True, "seed": seed, "width": args.width,
                      "height": args.height, "prompt_id": args.prompt_id,
@@ -678,6 +725,23 @@ def main() -> int:
                 import candidate_vae_decode
                 CANDIDATE_STATS.update(
                     candidate_vae_decode.install(args.candidate, model=model))
+            elif args.candidate == "longprompt-diag":
+                # #200 round-12 diagnostic: bypass mx.compile and force an
+                # mx.eval after the attention and MLP phases inside each image
+                # block, so GPU time per phase can be attributed.  Installed
+                # before install_patches() for identical instrumentation.
+                import candidate_longprompt_diag
+                CANDIDATE_STATS.update(
+                    candidate_longprompt_diag.install(args.candidate, model=model))
+            elif args.candidate == "token-cap":
+                # #200 round-12 bounded lever: lower the LanguageTokenizer's
+                # max_length so the text stream (and every image-attention key
+                # sequence) is shorter.  Changes prompt semantics -> reviewed-
+                # tolerance-v1 + A007 four-case review required.
+                import candidate_token_cap
+                CANDIDATE_STATS.update(
+                    candidate_token_cap.install(args.candidate, model=model,
+                                                max_length=args.token_cap))
             else:
                 import candidate_text_cache
                 CANDIDATE_STATS.update(
@@ -759,6 +823,20 @@ def main() -> int:
                     "vae-untiled candidate installed but MemorySaver did not apply "
                     f"the no-tiling config (receipt={exercised}); refusing to record "
                     "a no-op candidate as a measurement")
+        if CANDIDATE_STATS.get("installed") and "candidate_longprompt_diag" in sys.modules:
+            exercised = sys.modules["candidate_longprompt_diag"].stats()
+            calls = int(exercised.get("image_forward_calls", 0))
+            if calls < 1:
+                raise RuntimeError(
+                    "longprompt-diag candidate installed but image_forward never "
+                    f"executed (calls={calls}); refusing to record a no-op candidate")
+        if CANDIDATE_STATS.get("installed") and "candidate_token_cap" in sys.modules:
+            exercised = sys.modules["candidate_token_cap"].stats()
+            if exercised.get("installed") is not True or int(exercised.get("calls", 0)) < 1:
+                raise RuntimeError(
+                    "token-cap candidate installed but the patched tokenizer was "
+                    f"never used (receipt={exercised}); refusing to record a no-op "
+                    "candidate as a measurement")
 
         # Step-cache hygiene: a receipt claiming reuse ran must prove its skip
         # set was actually exercised.  The control is the deliberate exception
@@ -794,6 +872,12 @@ def main() -> int:
                                          if k.startswith("denoise_step_")), 4),
             eval_seconds=round(STATS.get("eval", 0.0), 4),
             prompt_encode_seconds=round(STATS.get("prompt_encode", 0.0), 4),
+            # #200 round-12 token-axis probe: real encoder length and the
+            # text_len the image-attention SDPA attends over (after the 2048
+            # tokenizer cap and the 14-token system-prefix drop).
+            text_tokens=TOKEN_COUNTS[0] if TOKEN_COUNTS else None,
+            text_len=TEXT_LENS[0] if TEXT_LENS else None,
+            text_len_series=TEXT_LENS,
             vae_seconds=round(STATS.get("vae_decode", 0.0), 4),
             to_image_seconds=round(STATS.get("to_image", 0.0), 4),
             save_seconds=round(STATS.get("save", 0.0), 4),
@@ -837,7 +921,14 @@ def main() -> int:
                                  and "candidate_text_cache" in sys.modules
                                  else (sys.modules["candidate_vae_decode"].stats()
                                        if CANDIDATE_STATS.get("installed")
-                                       and "candidate_vae_decode" in sys.modules else {})).items()
+                                       and "candidate_vae_decode" in sys.modules
+                                       else (sys.modules["candidate_longprompt_diag"].stats()
+                                             if CANDIDATE_STATS.get("installed")
+                                             and "candidate_longprompt_diag" in sys.modules
+                                             else (sys.modules["candidate_token_cap"].stats()
+                                                   if CANDIDATE_STATS.get("installed")
+                                                   and "candidate_token_cap" in sys.modules
+                                                   else {})))).items()
                              if not callable(v)},
             # -- #195 step-cache instrumentation --------------------------------
             step_cache=dict(STEP_CACHE_STATS),
