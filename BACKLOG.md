@@ -1,5 +1,45 @@
 # EngineTailor measured backlog
 
+## 2026-11-08 qwen-image21 M4 优化线收尾登记（round 20 提议，owner 确认前不算翻状态）
+
+Wrap-up: runs/qwen-image21-final-summary-20261108/SUMMARY.md（#225）。
+Attribution baseline: round-18 frozen baseline_pin；全部 δ 相对 L1。
+
+- **qwen-image21-attention-kernel-route — TESTED_STOP**。stock SDPA 有效
+  3.144/3.248 TFLOP/s = 实测可达 BF16 GEMM 峰 87.1%/90.0%；完美同数学内核上界
+  0.47%/0.74% e2e（softmax 免费假设）< 配对重复性 1.6–2.7 pp 达 3–5×。
+  Reopen：GPU counters 发现非 softmax/matmul 缺口、MLX 升级（steel/NAX g17+）、
+  shape/精度变更、协议分辨率 <0.4%（round-8 §15）。Evidence:
+  runs/qwen-image21-round8-sdpa-m4-20261106。
+- **qwen-image21-vae-decode — TESTED_STOP**。占比 1.77%（1024²）/1.3%（1328²）；
+  untiled 命中 memory（peak 5.99→16.44 GB + swap +227 MB）与 bit-exact 双
+  falsifier。Reopen：更大档 VAE >5% 且不增 peak 的实现（round-11 §10）。
+  Evidence: runs/qwen-image21-round11-highres-path-baseline-20261106。
+- **qwen-image21-step-cache-r-gt-0.25 — TESTED_STOP（质量）**。r=0.5 上界
+  −47~−48% 但 A007 五维 0/4；从不作默认。Reopen：owner 新质量口径或新档位
+  预注册矩阵（round-10 §10）。Evidence:
+  runs/qwen-image21-round10-step-cache-teacache-20261106。
+- **qwen-image21-text-encoder-quantization — PARKED（未试，判不值得）**。
+  bf16+causal SDPA 微基准上界 ~0.16 s/请求（15.7→11.2 ms/layer ×36）≪ ±1%
+  配对噪声带，且改数值需 reviewed-tolerance 质量门。Reopen：协议分辨率
+  提升或 owner 点单并先裁定质量口径。Evidence:
+  runs/qwen-image21-round14-apxinf-longprompt-attn-20261107 §1。
+- **qwen-image21-text-cache-q4-mpp — PARKED（可选低优先，owner 点单才开）**。
+  微基准 ~1.09× ≈ ~0.8 s 一次性；bit-exact 类但需 padded-M 复核；同源
+  padded-M 问题已由 round-16 ragged-M 解决大半。Evidence:
+  runs/qwen-image21-round14-apxinf-longprompt-attn-20261107、
+  round15 §5.4、round16。
+- **qwen-image21-1328-prefetch-e2e-abba — PARKED（可选低优先）**。1328²
+  prefetch e2e 目前只有热排序伪影单序值 [未配对]；encode 收益为证、1328²
+  换页已修复（r19 默认路径 swapouts +0）。一次安静机窗 ABBA（~1.5 h/对）
+  可闭合。Evidence: runs/qwen-image21-round19-prefetch-small-window-20261108 §3。
+- **qwen-image21-tiers-gt-1328 — BLOCKED（无需求）**。prefetch 档级门控
+  >6889 image tokens 仍关；1664² 等未测。Reopen：出现实际需求，先解冻门控
+  再测。Evidence: runs/qwen-image21-round19-prefetch-small-window-20261108。
+- **qwen-image21-hires-longprompt-direction — NOT-WORTH（方向收敛，round-15
+  预注册判定）**。方向内候选全部终局处置，1328² 首测无新触发条件。
+  Evidence: runs/qwen-image21-round15-hires-3tier-validate-20261107 §5。
+
 ## 2026-10-09 local Metal restart — current campaign
 
 2026-10-09T08:12Z — **qwen-extreme-final-source-qualification — ELIGIBLE**.

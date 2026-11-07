@@ -25,6 +25,9 @@ __pycache__/
 !/runs/*/**/
 !/runs/*/RESULT.md
 !/runs/*/META.md
+# #225 round 20: owner-requested wrap-up deliverable path (curated conclusion, not
+# a regenerated record); one-off exception to the RESULT/META-only rule above.
+!/runs/qwen-image21-final-summary-20261108/SUMMARY.md
 /reports/*/**
 !/reports/*/**/
 !/reports/*/*.md
