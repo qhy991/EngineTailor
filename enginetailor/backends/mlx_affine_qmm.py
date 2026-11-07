@@ -8,11 +8,36 @@ each dequantized weight tile is reused across twice as many M rows.  The math
 and FP32 K-accumulation order are unchanged; only the compile-time tile and
 dispatch grid change.
 
+Round 16 (#214) adds **ragged-M**: since round 15 measured 1328x1328
+(M = 27,556 = 430*64 + 36 image tokens) with ``tiled 0/461`` -- the BM64
+kernel never fired there -- eligible calls with ``M % BM != 0`` now use the
+BM64 kernel too.  MLX's ``qmm_t_impl`` masks the M tail natively
+(``num_els = min(BM, M - y_row)``, ``BlockLoader::load_safe`` +
+``store_result_safe`` for the boundary threadgroup, grid is already
+``ceil(M/BM)`` M-threadgroups), so no tail kernel or BM32 remainder variant is
+needed: one launch, same template, bit-identical outputs (per-output FP32
+accumulation order depends only on the unchanged BK chunking).  Setting
+``QWENIMG_QMM_RAGGED=0`` restores the round-6..15 divisible-only eligibility
+(the exact rollback arm for paired A/B measurement).
+
+Round 16 follow-up (#214 comment 6704449095) adds a defensive **min-tail
+eligibility**: ragged-M only engages when the M remainder is large enough,
+``M % BM >= QWENIMG_QMM_RAGGED_MIN_TAIL`` (default 32).  The e2e evidence
+showed every measured tier is unaffected by this rule (512^2 / 1024x576
+have remainder 0; 1328^2 has remainder 36 >= 32), so it is a guard for
+unmeasured odd shapes, per the Lead's request.  Calls with a smaller
+nonzero remainder fall back to the stock op with reason
+``M_tail_below_min``.
+
 Integration contract
 --------------------
 * The backend is **enabled by default** when ``measure.py`` imports it.
 * ``QWENIMG_QMM_BM64=0`` (also ``false``/``off``/``no``) restores the stock
   ``mx.quantized_matmul`` rollback path.
+* ``QWENIMG_QMM_RAGGED=0`` keeps BM64 but restricts it to ``M % BM == 0``
+  calls (round-15 behaviour; default is ragged allowed).
+* ``QWENIMG_QMM_RAGGED_MIN_TAIL=<int>`` (default 32) sets the minimum
+  nonzero ``M % BM`` remainder for which ragged-M engages.
 * Ineligible calls (text-cache, modulation heads, unsupported dtypes/shapes)
   fall through to the saved original op, counted in ``fallback_reasons``.
 * MLX is imported lazily so ``python -m enginetailor.smoke`` can import this
@@ -32,6 +57,9 @@ from pathlib import Path
 from typing import Any, Mapping
 
 ENV_VAR = "QWENIMG_QMM_BM64"
+RAGGED_ENV_VAR = "QWENIMG_QMM_RAGGED"
+MIN_TAIL_ENV_VAR = "QWENIMG_QMM_RAGGED_MIN_TAIL"
+DEFAULT_MIN_TAIL = 32
 DEFAULT_TILES: tuple[int, int, int] = (64, 32, 32)  # BM, BK, BN
 STOCK_TILES: tuple[int, int, int] = (32, 32, 32)
 
@@ -67,12 +95,15 @@ SOURCE = r"""
 _ORIGINAL: Any = None
 _MODE: str | None = None
 _TILES: tuple[int, int, int] | None = None
+_RAGGED = True
+_MIN_TAIL = DEFAULT_MIN_TAIL
 _INSTALLED = False
 _HEADER: str | None = None
 _HEADER_INLINE_MS = 0.0
 _KERNELS: dict[tuple[int, int, int, str], object] = {}
 _COUNTS: dict[str, int] = {}
 _FALLBACK: dict[str, int] = {}
+_RAGGED_ROWS: list[int] = []
 _FIRST_CALL_BUILD_MS: float | None = None
 _COMPILED_SOURCES = 0
 
@@ -84,10 +115,9 @@ def _mlx():
     return mx
 
 
-def enabled_from_env(environ: Mapping[str, str] | None = None) -> bool:
-    """Default-on switch; ``QWENIMG_QMM_BM64=0`` selects the rollback path."""
+def _flag_from_env(var: str, environ: Mapping[str, str] | None = None) -> bool:
     env = os.environ if environ is None else environ
-    raw = env.get(ENV_VAR)
+    raw = env.get(var)
     if raw is None:
         return True
     value = raw.strip().lower()
@@ -96,7 +126,33 @@ def enabled_from_env(environ: Mapping[str, str] | None = None) -> bool:
     if value in {"0", "false", "off", "no"}:
         return False
     raise ValueError(
-        f"{ENV_VAR} must be one of 0/1/false/true/off/on/no/yes, got {raw!r}")
+        f"{var} must be one of 0/1/false/true/off/on/no/yes, got {raw!r}")
+
+
+def enabled_from_env(environ: Mapping[str, str] | None = None) -> bool:
+    """Default-on switch; ``QWENIMG_QMM_BM64=0`` selects the rollback path."""
+    return _flag_from_env(ENV_VAR, environ)
+
+
+def ragged_from_env(environ: Mapping[str, str] | None = None) -> bool:
+    """Default-on ragged-M switch; ``QWENIMG_QMM_RAGGED=0`` restricts BM64 to
+    ``M % BM == 0`` calls (the round-6..15 behaviour)."""
+    return _flag_from_env(RAGGED_ENV_VAR, environ)
+
+
+def min_tail_from_env(environ: Mapping[str, str] | None = None) -> int:
+    """``QWENIMG_QMM_RAGGED_MIN_TAIL`` (default 32): minimum nonzero
+    ``M % BM`` remainder for which ragged-M engages.  Must be in
+    ``[0, BM)``; validated against the installed tiles in :func:`install`."""
+    env = os.environ if environ is None else environ
+    raw = env.get(MIN_TAIL_ENV_VAR)
+    if raw is None or raw.strip() == "":
+        return DEFAULT_MIN_TAIL
+    try:
+        return int(raw)
+    except ValueError:
+        raise ValueError(
+            f"{MIN_TAIL_ENV_VAR} must be an integer, got {raw!r}") from None
 
 
 def parse_mode(mode: str) -> tuple[int, int, int]:
@@ -187,7 +243,8 @@ def _get_kernel(bm: int, bk: int, bn: int, dtype):
 
 
 def _eligible(x, w, scales, biases, transpose, group_size, bits, mode,
-              tiles: tuple[int, int, int]) -> str | None:
+              tiles: tuple[int, int, int],
+              allow_ragged: bool, min_tail: int) -> str | None:
     """Return None when the call may be retiled, else a fallback reason.
 
     mflux feeds mflux ``nn.QuantizedLinear`` a (batch, tokens, hidden) tensor,
@@ -198,6 +255,21 @@ def _eligible(x, w, scales, biases, transpose, group_size, bits, mode,
     :func:`retiled_matmul`, which is the Python-side equivalent of MLX's
     ``ensure_row_contiguous_matrix`` (last-two-dims contiguous) plus its
     row-contiguity requirement for ``non_batched``.
+
+    ``allow_ragged`` (round 16, issue #214): when True, ``M % BM != 0`` no
+    longer disqualifies a call.  MLX's ``qmm_t_impl`` masks the M tail
+    natively (``num_els = min(BM, M - y_row)``; ``load_safe`` /
+    ``store_result_safe`` on the boundary threadgroup), so the BM64 template
+    is launched with ``ceil(M/BM)`` M-threadgroups exactly like the stock
+    BM=32 kernel handles any M.  Per-output FP32 accumulation order depends
+    only on the unchanged BK chunking, so outputs stay bit-identical to
+    stock.  When False, the round-6..15 divisible-only rule applies.
+
+    ``min_tail`` (round 16 follow-up, #214 comment 6704449095): with ragged
+    allowed, a nonzero remainder smaller than ``min_tail`` rows still falls
+    back to stock (reason ``M_tail_below_min``) so unmeasured odd shapes with
+    tiny tails keep the stock BM=32 occupancy profile.  Measured tiers are
+    unaffected (512^2 / 1024x576: remainder 0; 1328^2: remainder 36 >= 32).
     """
     mx = _mlx()
     if mode != "affine":
@@ -226,7 +298,10 @@ def _eligible(x, w, scales, biases, transpose, group_size, bits, mode,
     if m < 512 or k < 1024 or n < 1024:
         return "shape_below_image_projection_floor"
     if m % bm:
-        return "M_not_divisible_by_BM"
+        if not allow_ragged:
+            return "M_not_divisible_by_BM"
+        if m % bm < min_tail:
+            return "M_tail_below_min"
     if k % bk:
         return "K_not_divisible_by_BK"
     if n % bn:
@@ -276,8 +351,9 @@ def _quantized_matmul(x, w, scales=None, biases=None, transpose=True,
     """Drop-in ``mx.quantized_matmul``; retiles eligible calls, else stock."""
     global _FIRST_CALL_BUILD_MS
     tiles = _TILES
-    reason = _eligible(x, w, scales, biases, transpose, group_size, bits, mode,
-                       tiles) if tiles is not None else "not_installed"
+    reason = (_eligible(x, w, scales, biases, transpose, group_size, bits, mode,
+                        tiles, _RAGGED, _MIN_TAIL)
+              if tiles is not None else "not_installed")
     if reason is not None:
         _FALLBACK[reason] = _FALLBACK.get(reason, 0) + 1
         if _ORIGINAL is None:
@@ -285,6 +361,9 @@ def _quantized_matmul(x, w, scales=None, biases=None, transpose=True,
         return _ORIGINAL(x, w, scales, biases=biases, transpose=transpose,
                          group_size=group_size, bits=bits, mode=mode, stream=stream)
 
+    if x.size // x.shape[-1] % tiles[0]:
+        _COUNTS["ragged_calls"] = _COUNTS.get("ragged_calls", 0) + 1
+        _RAGGED_ROWS.append(int(x.size // x.shape[-1]))
     started = time.perf_counter()
     out = retiled_matmul(x, w, scales, biases, tiles, stream=stream)
     build_ms = (time.perf_counter() - started) * 1e3
@@ -295,30 +374,43 @@ def _quantized_matmul(x, w, scales=None, biases=None, transpose=True,
 
 
 def install(tiles: tuple[int, int, int] | str = DEFAULT_TILES,
-            trace=None) -> dict:
+            trace=None, *, ragged: bool = True,
+            min_tail: int | None = None) -> dict:
     """Patch ``mlx.core.quantized_matmul`` before model load.
 
     ``tiles`` may be a ``(BM, BK, BN)`` tuple or a ``qmm-bm..-bk..-bn..`` mode
-    string (the latter preserves the round-6 harness ABI).  Re-installing the
-    same selection is idempotent; switching selections in one process raises.
+    string (the latter preserves the round-6 harness ABI).  ``ragged=False``
+    restores the round-6..15 divisible-only M eligibility (round-16 rollback
+    arm).  ``min_tail`` (default: read ``QWENIMG_QMM_RAGGED_MIN_TAIL``) is the
+    minimum nonzero ``M % BM`` remainder for which ragged-M engages; it must
+    be in ``[0, BM)``.  Re-installing the same selection is idempotent;
+    switching selections in one process raises.
     """
-    global _ORIGINAL, _MODE, _TILES, _INSTALLED
+    global _ORIGINAL, _MODE, _TILES, _RAGGED, _MIN_TAIL, _INSTALLED
+    if min_tail is None:
+        min_tail = min_tail_from_env()
     if isinstance(tiles, str):
         tile_tuple = parse_mode(tiles)
         mode = tiles
     else:
         tile_tuple = tuple(int(v) for v in tiles)
         mode = mode_for_tiles(tile_tuple)  # validates
+    if not 0 <= int(min_tail) < tile_tuple[0]:
+        raise ValueError(
+            f"min_tail must be in [0, BM={tile_tuple[0]}), got {min_tail!r}")
     mx = _mlx()
     if _INSTALLED:
-        if _TILES == tile_tuple:
+        if _TILES == tile_tuple and _RAGGED == ragged and _MIN_TAIL == int(min_tail):
             return stats()
         raise RuntimeError(
-            f"qmm tile backend already installed as {_MODE}, cannot switch to {mode} "
-            "in one process")
+            f"qmm tile backend already installed as {_MODE} ragged={_RAGGED} "
+            f"min_tail={_MIN_TAIL}, cannot switch to {mode} ragged={ragged} "
+            f"min_tail={min_tail} in one process")
     _ORIGINAL = mx.quantized_matmul
     _MODE = mode
     _TILES = tile_tuple
+    _RAGGED = ragged
+    _MIN_TAIL = int(min_tail)
     mx.quantized_matmul = _quantized_matmul
     _INSTALLED = True
     _COUNTS["install_calls"] = _COUNTS.get("install_calls", 0) + 1
@@ -327,13 +419,15 @@ def install(tiles: tuple[int, int, int] | str = DEFAULT_TILES,
 
 def uninstall() -> dict:
     """Restore the original op (rollback path; fresh processes usually skip this)."""
-    global _INSTALLED, _MODE, _TILES
+    global _INSTALLED, _MODE, _TILES, _RAGGED, _MIN_TAIL
     if _INSTALLED and _ORIGINAL is not None:
         mx = _mlx()
         mx.quantized_matmul = _ORIGINAL
     _INSTALLED = False
     _MODE = None
     _TILES = None
+    _RAGGED = True
+    _MIN_TAIL = DEFAULT_MIN_TAIL
     return stats()
 
 
@@ -342,19 +436,30 @@ def install_from_env(environ: Mapping[str, str] | None = None) -> dict:
     env = os.environ if environ is None else environ
     raw = env.get(ENV_VAR)
     enabled = enabled_from_env(env)
+    min_tail = min_tail_from_env(env)
     if not enabled:
         if _INSTALLED:
             uninstall()
-        receipt = {"env_var": ENV_VAR, "env_value": raw, "enabled": False}
+        receipt = {"env_var": ENV_VAR, "env_value": raw, "enabled": False,
+                   "min_tail": min_tail}
         receipt.update(stats())
         return receipt
+    ragged = ragged_from_env(env)
     if not _INSTALLED:
-        install(DEFAULT_TILES)
-    elif _TILES != DEFAULT_TILES:
+        install(DEFAULT_TILES, ragged=ragged, min_tail=min_tail)
+    elif (_TILES != DEFAULT_TILES or _RAGGED != ragged
+          or _MIN_TAIL != min_tail):
         raise RuntimeError(
-            f"qmm backend already installed as {_MODE}, cannot switch to the "
-            f"default {mode_for_tiles(DEFAULT_TILES)} in one process")
-    receipt = {"env_var": ENV_VAR, "env_value": raw, "enabled": True}
+            f"qmm backend already installed as {_MODE} ragged={_RAGGED} "
+            f"min_tail={_MIN_TAIL}, cannot switch to the default "
+            f"{mode_for_tiles(DEFAULT_TILES)} ragged={ragged} "
+            f"min_tail={min_tail} in one process")
+    receipt = {"env_var": ENV_VAR, "env_value": raw, "enabled": True,
+               "ragged_env_var": RAGGED_ENV_VAR,
+               "ragged_env_value": env.get(RAGGED_ENV_VAR), "ragged": ragged,
+               "min_tail_env_var": MIN_TAIL_ENV_VAR,
+               "min_tail_env_value": env.get(MIN_TAIL_ENV_VAR),
+               "min_tail": _MIN_TAIL}
     receipt.update(stats())
     return receipt
 
@@ -364,12 +469,16 @@ def stats() -> dict:
     return {
         "mode": _MODE,
         "tiles": list(_TILES) if _TILES else None,
+        "ragged": _RAGGED,
+        "min_tail": _MIN_TAIL,
         "installed": _INSTALLED,
         "header_inline_ms": round(_HEADER_INLINE_MS, 3),
         "header_chars": len(_HEADER) if _HEADER is not None else 0,
         "compiled_sources": _COMPILED_SOURCES,
         "kernel_objects": len(_KERNELS),
         "tiled_calls": _COUNTS.get("tiled_calls", 0),
+        "ragged_calls": _COUNTS.get("ragged_calls", 0),
+        "ragged_m_values": sorted(set(_RAGGED_ROWS)),
         "fallback_calls": sum(_FALLBACK.values()),
         "fallback_reasons": dict(sorted(_FALLBACK.items())),
         "first_call_build_ms": (None if _FIRST_CALL_BUILD_MS is None
