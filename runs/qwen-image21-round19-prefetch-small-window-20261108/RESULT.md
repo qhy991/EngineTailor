@@ -73,7 +73,7 @@ base `a206ed56` 与 round-18 pin `6c6407ed` 之间图像路径零提交 → roun
 
 - 标准两档 encode −0.22~−0.32 s，与 round-17/18 同型（短 prompt 近盘 bound，收益本小利稳）；A 臂均默认路径 admit（门日志在案），PPM 全等、peak 字节级全等、页账干净。
 - **1328² 换页修复（本轮第一目标）成立**：A 臂在**默认路径**（档门 6889 + 内存门双重 admit：`avail=5171MiB swap_used=2507MiB`）全程 swapouts **+0**、pageouts **+43**（比 B 臂 +217 更低，与小窗驻留一致）、swapusage 起止 2507→2499 MB；对照 round-17 同档 A 臂 +12.26M（受染窗口）与 owner 现场换页判定。B 臂（legacy）本窗亦干净（+0/+217，与 round-17 B +1,480 同型）。
-- 1328²-A 的 Generated +24.59 s 为**热排序伪影**：tier 对按 B→A 顺序连跑，A 起步时机器已被 B 臂 21 分钟 DiT 加热（A 首个计算步即 40.2 s vs B 39.1–39.7 s/步，29 个计算步累计 ≈ +25 s）；round-17 canary 已记录同型 ±4 s 级伪影（ABBA 配对后消除）。encode（杠杆目标、进程首段）不受其影响：−0.18 s 为正。e2e 无偏锚为 512² ABBA（−1.49%）。
+- 1328²-A 的 Generated +24.59 s：归因为热排序伪影（tier 对 B→A 单序连跑，A 起步时机器已被 B 臂 21 min DiT 加热——A 首个计算步即 40.2 s vs B 39.1–39.7 s/步，29 个计算步累计 ≈ +25 s）。**该归因是单序推断、未经配对证实**（round-17 canary 的同型记录只证明 512² 存在过该伪影）；按 owner 评审限制，1328² e2e 收益不宣称，若该档成为目标用途需补 ABBA（§4.5）。encode（杠杆目标、进程首段）不受其影响：−0.18 s 为正。e2e 无偏锚为 512² ABBA（−1.49%）。
 
 ### gatecheck
 
@@ -94,11 +94,24 @@ base `a206ed56` 与 round-18 pin `6c6407ed` 之间图像路径零提交 → roun
 
 **ENABLE（KEEP，条件已解除）**：三个目标全部达成——
 
-1. **1328² 换页修复**：默认路径 A 臂 swapouts +0 / pageouts +43、位级命中锚；档级门控 2304→6889 随 PR 放开，1328² 默认受益。
+1. **1328² 换页修复**：默认路径 A 臂 swapouts +0 / pageouts +43、位级命中锚；档级门控 2304→6889 随 PR 放开，1328² 默认安全开启（该档宣称换页修复 + encode −0.18 s；e2e 收益不宣称——见 §4.5 限制记录）。
 2. **long-zh 主收益保留**：ABBA encode −3.21 s（−22.7%）/ e2e −1.49%，bit-exact 四臂全等——达到并略超 round-17 水平（−3.10 s/−21.9%），低于 issue 期望带（encode −4~5 s）但 e2e −1.49% ≈ −2% 口径同量级；上界分析（§3）说明 embed+固定开销为不可重叠余项。
 3. **标准档稳定受益**：512²/1024×576 encode −0.32/−0.22 s（与 round-17 同型正值）、三档 PPM 全等、peak 不胀、页账全净；内存门降级路径实测正确（不预热仍回收 + 日志），window 可配。
 
 回滚：`APXINF_QWEN_IMAGE_TEXT_PREFETCH=0`（精确 legacy：无 worker 无回收）；`APXINF_QWEN_IMAGE_PREFETCH_PURGE=0` 单独关回收（=round-17 行为）；内存门在压力态自动降级。
+
+## 4.5 Claims（已配对证实 vs 未配对推断；owner 评审限制记录 2026-11-08）
+
+**已配对证实（paired/anchor-backed，可宣称）**：
+
+- long@512²：**ABBA** encode 14.149→10.938 s（−3.21 s，−22.7%）、Generated −2.61 s（−1.49%）；四臂 PPM 全等命中冻结锚。
+- 512²/1024×576：encode −0.32 s / −0.22 s（B→A 配对，encode 为进程首段、热态影响最小）；PPM 命中冻结锚；peak 字节级全等。
+- 1328²：**换页修复**——默认路径 A 臂 swapouts +0、pageouts +43（B +0/+217）、swapusage 起止不升；**encode −0.18 s**；PPM 互等命中跨轮锚。1328² 档门控可随 PR 放开（6889）。
+- 内存门降级正确（gatecheck：不预热、仍回收、日志在位、PPM 不变）；window=2 位级不变；16/16 臂 A/A 位级。
+
+**未配对推断（unpaired inference，不宣称）**：
+
+- **1328² 的 e2e（Generated）收益不宣称**。该档为 B→A 单序（非 ABBA）：A 臂 Generated +24.59 s（1247.96→1272.55），其"热排序伪影"归因（A 臂紧随 B 臂 21 min DiT 后起跑，首个计算步即 40.2 s vs B 39.1–39.7 s/步）是**基于单序推断**，未经配对证实——round-17 canary 的同型记录只说明该伪影在 512² 存在过，不构成 1328² 的配对证据。owner 评审限制（2026-11-08，不阻塞合并）：1328² 若将来成为目标用途，需补 ABBA 配对确认其 e2e 符号；在此之前该档只宣称换页修复 + encode −0.18 s。
 
 ## 5. 验证清单
 
