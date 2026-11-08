@@ -1,0 +1,75 @@
+{
+  "schema": "enginetailor.op-atlas.cell/1",
+  "family": "rope",
+  "op": "rope",
+  "shape": {
+    "M": 1,
+    "heads": 16,
+    "head_dim": 128,
+    "T": null
+  },
+  "precision": "fp16",
+  "engine": "ane",
+  "program_bytes": 2248,
+  "placement": {
+    "on_ane_ops": 0,
+    "off_ane_ops": [
+      "ios18.add:MLCPUComputeDevice",
+      "ios18.concat:MLCPUComputeDevice",
+      "ios18.mul:MLCPUComputeDevice",
+      "ios18.sub:MLCPUComputeDevice",
+      "split:MLCPUComputeDevice"
+    ],
+    "cpu_fallback": true,
+    "evidence": "MLComputePlan(8 compute ops)+rusage cpu/wall=1.10"
+  },
+  "timing_ms": {
+    "median": 0.09554100688546896,
+    "p25": 0.08654149132780731,
+    "p75": 0.09718749788589776,
+    "coreml_ms": 0.077166,
+    "wall_ms": 0.09554100688546896
+  },
+  "numerics": {
+    "oracle": "fp64",
+    "rel_rmse": 0.00020606397363112343,
+    "max_abs": 0.0009646415710449219
+  },
+  "memory": {
+    "wired_delta_mib": -0.375,
+    "swap_used_delta_mib": 0.0,
+    "extrapolated_xN_gib": 0.0
+  },
+  "handoff": {
+    "measured": false,
+    "ms": 0.0,
+    "bytes": 0
+  },
+  "versions": {
+    "mlx": "0.31.2",
+    "coremltools": "9.0",
+    "macos": "27.0.1",
+    "python": "3.13.3"
+  },
+  "host": {
+    "chip": "Apple M4",
+    "memory_gib": 16
+  },
+  "notes": "half-rotary, freqs precomputed; elementwise-only program (L27 tiny-program placement risk)",
+  "status": "ok",
+  "cell_id": "rope__rope__m5__M1__ane__fp16",
+  "bucket": "M1",
+  "set": "m5",
+  "input": {
+    "kind": "seeded_gaussian",
+    "rms": 1.0,
+    "seed": 1474696505,
+    "declaration": "q/k post-projection scale not captured; unit scale declared; cos/sin precomputed inputs (deployed pattern)"
+  },
+  "created_at": "2026-11-07T14:30:04+0800",
+  "source_weights": {
+    "model": "MiniCPM5-2B",
+    "rope_theta": 5000000.0,
+    "weights": "none (freqs precomputed)"
+  }
+}

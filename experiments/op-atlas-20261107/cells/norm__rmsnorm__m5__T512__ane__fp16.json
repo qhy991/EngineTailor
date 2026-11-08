@@ -1,0 +1,69 @@
+{
+  "schema": "enginetailor.op-atlas.cell/1",
+  "family": "norm",
+  "op": "rmsnorm",
+  "shape": {
+    "M": null,
+    "hidden": 2048,
+    "T": 512
+  },
+  "precision": "fp16",
+  "engine": "ane",
+  "program_bytes": 6398,
+  "placement": {
+    "on_ane_ops": 6,
+    "off_ane_ops": [],
+    "cpu_fallback": false,
+    "evidence": "MLComputePlan(6 compute ops)+rusage cpu/wall=0.91"
+  },
+  "timing_ms": {
+    "median": 0.9672919986769557,
+    "p25": 0.9223130182363093,
+    "p75": 0.9891250228974968,
+    "coreml_ms": 0.562833,
+    "wall_ms": 0.9672919986769557
+  },
+  "numerics": {
+    "oracle": "fp64",
+    "rel_rmse": 0.0005516237181893825,
+    "max_abs": 0.006377528192982318
+  },
+  "memory": {
+    "wired_delta_mib": 27.6875,
+    "swap_used_delta_mib": 0.0,
+    "extrapolated_xN_gib": 2.271240234375
+  },
+  "handoff": {
+    "measured": false,
+    "ms": 0.0,
+    "bytes": 0
+  },
+  "versions": {
+    "mlx": "0.31.2",
+    "coremltools": "9.0",
+    "macos": "27.0.1",
+    "python": "3.13.3"
+  },
+  "host": {
+    "chip": "Apple M4",
+    "memory_gib": 16
+  },
+  "notes": "x2 per layer (attn+mlp norms); tiny programs may place on CPU (L27) - that is flagged, not hidden",
+  "status": "ok",
+  "cell_id": "norm__rmsnorm__m5__T512__ane__fp16",
+  "bucket": "T512",
+  "set": "m5",
+  "input": {
+    "kind": "seeded_gaussian",
+    "rms": 1.0,
+    "seed": 925526162,
+    "declaration": "residual-stream input; unit scale declared (no capture on host)"
+  },
+  "created_at": "2026-11-07T14:30:03+0800",
+  "source_weights": {
+    "model": "MiniCPM5-2B",
+    "file": "/Users/haiyan-mini/Agent4Kernel/models/MiniCPM5-2B/snapshots/f97400052a43d642bbc6e9975e2397e3ae6a6b52/model-00000-of-00001.safetensors",
+    "tensor": "model.layers.20.input_layernorm.weight",
+    "eps": 1e-06
+  }
+}

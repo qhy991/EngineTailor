@@ -1,0 +1,73 @@
+{
+  "schema": "enginetailor.op-atlas.cell/1",
+  "family": "mlp_gate_up_down",
+  "op": "gate_proj",
+  "shape": {
+    "M": 1,
+    "hidden": 2560,
+    "inter": 9216,
+    "T": null,
+    "K": 2560,
+    "N": 9216
+  },
+  "precision": "fp16",
+  "engine": "gpu",
+  "program_bytes": 0,
+  "placement": {
+    "on_ane_ops": 0,
+    "off_ane_ops": [],
+    "cpu_fallback": false,
+    "evidence": "n/a (gpu)"
+  },
+  "timing_ms": {
+    "median": 0.7055410533212125,
+    "p25": 0.6433124945033342,
+    "p75": 1.0537714988458902,
+    "coreml_ms": 0.0,
+    "wall_ms": 0.7055410533212125
+  },
+  "numerics": {
+    "oracle": "fp64",
+    "rel_rmse": 0.0003009263888232631,
+    "max_abs": 0.00021017215081120533
+  },
+  "memory": {
+    "wired_delta_mib": 0.0,
+    "swap_used_delta_mib": 0.0,
+    "extrapolated_xN_gib": 0.0
+  },
+  "handoff": {
+    "measured": false,
+    "ms": 0.0,
+    "bytes": 0
+  },
+  "versions": {
+    "mlx": "0.31.2",
+    "coremltools": "9.0",
+    "macos": "27.0.1",
+    "python": "3.13.3"
+  },
+  "host": {
+    "chip": "Apple M4",
+    "memory_gib": 16
+  },
+  "notes": "MLX matmul, per-call eval; weights dense (dequantized BF16 source)",
+  "status": "ok",
+  "cell_id": "mlp_gate_up_down__gate_proj__q35__M1__gpu__fp16",
+  "bucket": "M1",
+  "set": "q35",
+  "input": {
+    "kind": "seeded_gaussian",
+    "rms": 0.1767,
+    "seed": 775550943,
+    "declaration": "no captured activation available on this host; scale from the feeding RMSNorm weight (see README)"
+  },
+  "created_at": "2026-11-07T14:29:15+0800",
+  "source_weights": {
+    "model": "Qwen3.5-4B",
+    "file": "/Users/haiyan-mini/Agent4Kernel/models/Qwen3.5-4B-851bf6e/model.safetensors-00001-of-00002.safetensors",
+    "tensor_prefix": "model.language_model.layers.20.mlp.",
+    "layer": 20,
+    "dtype": "BF16 safetensors (used dense, dequantized to fp32)"
+  }
+}

@@ -1,0 +1,73 @@
+{
+  "schema": "enginetailor.op-atlas.cell/1",
+  "family": "mlp_gate_up_down",
+  "op": "down_proj",
+  "shape": {
+    "M": null,
+    "hidden": 2048,
+    "inter": 6144,
+    "T": 1408,
+    "K": 6144,
+    "N": 2048
+  },
+  "precision": "int8pc",
+  "engine": "ane",
+  "program_bytes": 12595285,
+  "placement": {
+    "on_ane_ops": 5,
+    "off_ane_ops": [],
+    "cpu_fallback": false,
+    "evidence": "MLComputePlan(5 compute ops)+rusage cpu/wall=0.61"
+  },
+  "timing_ms": {
+    "median": 5.879957985598594,
+    "p25": 5.8316459762863815,
+    "p75": 5.899604002479464,
+    "coreml_ms": 4.883666,
+    "wall_ms": 5.879957985598594
+  },
+  "numerics": {
+    "oracle": "fp64",
+    "rel_rmse": 0.010679878494191847,
+    "max_abs": 0.1286406889806313
+  },
+  "memory": {
+    "wired_delta_mib": 28.1875,
+    "swap_used_delta_mib": 0.0,
+    "extrapolated_xN_gib": 1.1561279296875
+  },
+  "handoff": {
+    "measured": false,
+    "ms": 0.0,
+    "bytes": 0
+  },
+  "versions": {
+    "mlx": "0.31.2",
+    "coremltools": "9.0",
+    "macos": "27.0.1",
+    "python": "3.13.3"
+  },
+  "host": {
+    "chip": "Apple M4",
+    "memory_gib": 16
+  },
+  "notes": "conv layout, K split <=4096 (L2); package=12595305 bytes; xN assumes one program of this op+shape per layer x42 (G2 arithmetic, not a residency measurement, L14/L50) | 本地误差 ≠ free-running 语义（probe-4 vs probe-7；runs/minicpm5-wf-probe-7）→ 需 G5，不构成可用",
+  "status": "ok",
+  "cell_id": "mlp_gate_up_down__down_proj__m5__T1408__ane__int8pc",
+  "bucket": "T1408",
+  "set": "m5",
+  "input": {
+    "kind": "seeded_gaussian",
+    "rms": 0.2,
+    "seed": 2009599060,
+    "declaration": "no captured activation available on this host; scale from the feeding RMSNorm weight (see README)"
+  },
+  "created_at": "2026-11-07T14:28:45+0800",
+  "source_weights": {
+    "model": "MiniCPM5-2B",
+    "file": "/Users/haiyan-mini/Agent4Kernel/models/MiniCPM5-2B/snapshots/f97400052a43d642bbc6e9975e2397e3ae6a6b52/model-00000-of-00001.safetensors",
+    "tensor_prefix": "model.layers.20.mlp.",
+    "layer": 20,
+    "dtype": "BF16 safetensors (used dense, dequantized to fp32)"
+  }
+}

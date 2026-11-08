@@ -1,0 +1,73 @@
+{
+  "schema": "enginetailor.op-atlas.cell/1",
+  "family": "mlp_gate_up_down",
+  "op": "up_proj",
+  "shape": {
+    "M": 1,
+    "hidden": 2560,
+    "inter": 9216,
+    "T": null,
+    "K": 2560,
+    "N": 9216
+  },
+  "precision": "fp16",
+  "engine": "ane",
+  "program_bytes": 47188023,
+  "placement": {
+    "on_ane_ops": 2,
+    "off_ane_ops": [],
+    "cpu_fallback": false,
+    "evidence": "MLComputePlan(2 compute ops)+rusage cpu/wall=0.32"
+  },
+  "timing_ms": {
+    "median": 0.8811249863356352,
+    "p25": 0.8671459800098091,
+    "p75": 0.8910624892450869,
+    "coreml_ms": 0.850583,
+    "wall_ms": 0.8811249863356352
+  },
+  "numerics": {
+    "oracle": "fp64",
+    "rel_rmse": 0.003172132476474282,
+    "max_abs": 0.0010125334266830183
+  },
+  "memory": {
+    "wired_delta_mib": -216.09375,
+    "swap_used_delta_mib": 0.0,
+    "extrapolated_xN_gib": 0.0
+  },
+  "handoff": {
+    "measured": false,
+    "ms": 0.0,
+    "bytes": 0
+  },
+  "versions": {
+    "mlx": "0.31.2",
+    "coremltools": "9.0",
+    "macos": "27.0.1",
+    "python": "3.13.3"
+  },
+  "host": {
+    "chip": "Apple M4",
+    "memory_gib": 16
+  },
+  "notes": "conv layout, K split <=4096 (L2); package=47188224 bytes; xN assumes one program of this op+shape per layer x32 (G2 arithmetic, not a residency measurement, L14/L50)",
+  "status": "ok",
+  "cell_id": "mlp_gate_up_down__up_proj__q35__M1__ane__fp16",
+  "bucket": "M1",
+  "set": "q35",
+  "input": {
+    "kind": "seeded_gaussian",
+    "rms": 0.1767,
+    "seed": 1490800,
+    "declaration": "no captured activation available on this host; scale from the feeding RMSNorm weight (see README)"
+  },
+  "created_at": "2026-11-07T14:28:56+0800",
+  "source_weights": {
+    "model": "Qwen3.5-4B",
+    "file": "/Users/haiyan-mini/Agent4Kernel/models/Qwen3.5-4B-851bf6e/model.safetensors-00001-of-00002.safetensors",
+    "tensor_prefix": "model.language_model.layers.20.mlp.",
+    "layer": 20,
+    "dtype": "BF16 safetensors (used dense, dequantized to fp32)"
+  }
+}

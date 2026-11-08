@@ -1,0 +1,74 @@
+{
+  "schema": "enginetailor.op-atlas.cell/1",
+  "family": "norm",
+  "op": "rmsnorm",
+  "shape": {
+    "M": 1,
+    "hidden": 2048,
+    "T": null
+  },
+  "precision": "fp16",
+  "engine": "ane",
+  "program_bytes": 6382,
+  "placement": {
+    "on_ane_ops": 0,
+    "off_ane_ops": [
+      "ios16.reduce_mean:MLCPUComputeDevice",
+      "ios18.add:MLCPUComputeDevice",
+      "ios18.mul:MLCPUComputeDevice",
+      "ios18.rsqrt:MLCPUComputeDevice"
+    ],
+    "cpu_fallback": true,
+    "evidence": "MLComputePlan(6 compute ops)+rusage cpu/wall=1.20"
+  },
+  "timing_ms": {
+    "median": 0.050540955271571875,
+    "p25": 0.04958349745720625,
+    "p75": 0.05108298500999808,
+    "coreml_ms": 0.035583,
+    "wall_ms": 0.050540955271571875
+  },
+  "numerics": {
+    "oracle": "fp64",
+    "rel_rmse": 0.0004014414713466521,
+    "max_abs": 0.002346826975111238
+  },
+  "memory": {
+    "wired_delta_mib": -2.078125,
+    "swap_used_delta_mib": 0.0,
+    "extrapolated_xN_gib": 0.0
+  },
+  "handoff": {
+    "measured": false,
+    "ms": 0.0,
+    "bytes": 0
+  },
+  "versions": {
+    "mlx": "0.31.2",
+    "coremltools": "9.0",
+    "macos": "27.0.1",
+    "python": "3.13.3"
+  },
+  "host": {
+    "chip": "Apple M4",
+    "memory_gib": 16
+  },
+  "notes": "x2 per layer (attn+mlp norms); tiny programs may place on CPU (L27) - that is flagged, not hidden",
+  "status": "ok",
+  "cell_id": "norm__rmsnorm__m5__M1__ane__fp16",
+  "bucket": "M1",
+  "set": "m5",
+  "input": {
+    "kind": "seeded_gaussian",
+    "rms": 1.0,
+    "seed": 1223464972,
+    "declaration": "residual-stream input; unit scale declared (no capture on host)"
+  },
+  "created_at": "2026-11-07T14:30:02+0800",
+  "source_weights": {
+    "model": "MiniCPM5-2B",
+    "file": "/Users/haiyan-mini/Agent4Kernel/models/MiniCPM5-2B/snapshots/f97400052a43d642bbc6e9975e2397e3ae6a6b52/model-00000-of-00001.safetensors",
+    "tensor": "model.layers.20.input_layernorm.weight",
+    "eps": 1e-06
+  }
+}

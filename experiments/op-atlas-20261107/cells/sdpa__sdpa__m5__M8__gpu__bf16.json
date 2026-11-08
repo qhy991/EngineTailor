@@ -1,0 +1,72 @@
+{
+  "schema": "enginetailor.op-atlas.cell/1",
+  "family": "sdpa",
+  "op": "sdpa",
+  "shape": {
+    "M": 8,
+    "T": null,
+    "heads": 16,
+    "kv_heads": 2,
+    "head_dim": 128,
+    "q_len": 8,
+    "kv_len": 1408,
+    "causal": true
+  },
+  "precision": "bf16",
+  "engine": "gpu",
+  "program_bytes": 0,
+  "placement": {
+    "on_ane_ops": 0,
+    "off_ane_ops": [],
+    "cpu_fallback": false,
+    "evidence": "n/a (gpu)"
+  },
+  "timing_ms": {
+    "median": 0.49399997806176543,
+    "p25": 0.49016650882549584,
+    "p75": 0.5208755028434098,
+    "coreml_ms": 0.0,
+    "wall_ms": 0.49399997806176543
+  },
+  "numerics": {
+    "oracle": "fp64",
+    "rel_rmse": 0.005399544560303198,
+    "max_abs": 0.0012252479791641235
+  },
+  "memory": {
+    "wired_delta_mib": 0.0,
+    "swap_used_delta_mib": 0.0,
+    "extrapolated_xN_gib": 0.0
+  },
+  "handoff": {
+    "measured": false,
+    "ms": 0.0,
+    "bytes": 0
+  },
+  "versions": {
+    "mlx": "0.31.2",
+    "coremltools": "9.0",
+    "macos": "27.0.1",
+    "python": "3.13.3"
+  },
+  "host": {
+    "chip": "Apple M4",
+    "memory_gib": 16
+  },
+  "notes": "mlx.fast.scaled_dot_product_attention mask='causal' native GQA (kv heads not repeated); oracle repeats kv to 16 heads; M8 uses right-aligned causal (offset=kv_len-q_len)",
+  "status": "ok",
+  "cell_id": "sdpa__sdpa__m5__M8__gpu__bf16",
+  "bucket": "M8",
+  "set": "m5",
+  "input": {
+    "kind": "seeded_gaussian",
+    "rms": 1.0,
+    "seed": 1843970493,
+    "declaration": "unit-scale q/k/v declared; ANE arm intentionally absent (issue #211: ANE attention ~14x slower, GPU-only comparison)"
+  },
+  "created_at": "2026-11-07T14:30:09+0800",
+  "source_weights": {
+    "weights": "none (activations only)",
+    "geometry": "MiniCPM5 GQA 16q/2kv x 128"
+  }
+}

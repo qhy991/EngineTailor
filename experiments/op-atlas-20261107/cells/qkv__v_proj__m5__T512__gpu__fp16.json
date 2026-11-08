@@ -1,0 +1,74 @@
+{
+  "schema": "enginetailor.op-atlas.cell/1",
+  "family": "qkv",
+  "op": "v_proj",
+  "shape": {
+    "M": null,
+    "hidden": 2048,
+    "inter": null,
+    "T": 512,
+    "K": 2048,
+    "N": 256
+  },
+  "precision": "fp16",
+  "engine": "gpu",
+  "program_bytes": 0,
+  "placement": {
+    "on_ane_ops": 0,
+    "off_ane_ops": [],
+    "cpu_fallback": false,
+    "evidence": "n/a (gpu)"
+  },
+  "timing_ms": {
+    "median": 0.4695000243373215,
+    "p25": 0.3723749832715839,
+    "p75": 0.5651874816976488,
+    "coreml_ms": 0.0,
+    "wall_ms": 0.4695000243373215
+  },
+  "numerics": {
+    "oracle": "fp64",
+    "rel_rmse": 0.00029243463124730855,
+    "max_abs": 0.0012061619525693956
+  },
+  "memory": {
+    "wired_delta_mib": 0.0,
+    "swap_used_delta_mib": 0.0,
+    "extrapolated_xN_gib": 0.0
+  },
+  "handoff": {
+    "measured": false,
+    "ms": 0.0,
+    "bytes": 0
+  },
+  "versions": {
+    "mlx": "0.31.2",
+    "coremltools": "9.0",
+    "macos": "27.0.1",
+    "python": "3.13.3"
+  },
+  "host": {
+    "chip": "Apple M4",
+    "memory_gib": 16
+  },
+  "notes": "MLX matmul, per-call eval; weights dense (dequantized BF16 source)",
+  "status": "ok",
+  "cell_id": "qkv__v_proj__m5__T512__gpu__fp16",
+  "bucket": "T512",
+  "set": "m5",
+  "input": {
+    "kind": "seeded_gaussian",
+    "rms": 0.8937,
+    "seed": 1592537449,
+    "declaration": "no captured activation available on this host; scale from the feeding RMSNorm weight (see README)"
+  },
+  "created_at": "2026-11-07T14:29:52+0800",
+  "source_weights": {
+    "model": "MiniCPM5-2B",
+    "file": "/Users/haiyan-mini/Agent4Kernel/models/MiniCPM5-2B/snapshots/f97400052a43d642bbc6e9975e2397e3ae6a6b52/model-00000-of-00001.safetensors",
+    "tensor_prefix": "model.layers.20.self_attn.",
+    "layer": 20,
+    "dtype": "BF16 safetensors (used dense, dequantized to fp32)",
+    "geometry": "16 q heads x 128, 2 kv heads x 128 (GQA)"
+  }
+}

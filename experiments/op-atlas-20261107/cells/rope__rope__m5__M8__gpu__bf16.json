@@ -1,0 +1,69 @@
+{
+  "schema": "enginetailor.op-atlas.cell/1",
+  "family": "rope",
+  "op": "rope",
+  "shape": {
+    "M": 8,
+    "heads": 16,
+    "head_dim": 128,
+    "T": null
+  },
+  "precision": "bf16",
+  "engine": "gpu",
+  "program_bytes": 0,
+  "placement": {
+    "on_ane_ops": 0,
+    "off_ane_ops": [],
+    "cpu_fallback": false,
+    "evidence": "n/a (gpu)"
+  },
+  "timing_ms": {
+    "median": 0.17358403420075774,
+    "p25": 0.160541501827538,
+    "p75": 0.1761665043886751,
+    "coreml_ms": 0.0,
+    "wall_ms": 0.17358403420075774
+  },
+  "numerics": {
+    "oracle": "fp64",
+    "rel_rmse": 0.0027168622904217383,
+    "max_abs": 0.023639319792977176
+  },
+  "memory": {
+    "wired_delta_mib": 0.0,
+    "swap_used_delta_mib": 0.0,
+    "extrapolated_xN_gib": 0.0
+  },
+  "handoff": {
+    "measured": false,
+    "ms": 0.0,
+    "bytes": 0
+  },
+  "versions": {
+    "mlx": "0.31.2",
+    "coremltools": "9.0",
+    "macos": "27.0.1",
+    "python": "3.13.3"
+  },
+  "host": {
+    "chip": "Apple M4",
+    "memory_gib": 16
+  },
+  "notes": "MLX elementwise rope",
+  "status": "ok",
+  "cell_id": "rope__rope__m5__M8__gpu__bf16",
+  "bucket": "M8",
+  "set": "m5",
+  "input": {
+    "kind": "seeded_gaussian",
+    "rms": 1.0,
+    "seed": 775597469,
+    "declaration": "q/k post-projection scale not captured; unit scale declared; cos/sin precomputed inputs (deployed pattern)"
+  },
+  "created_at": "2026-11-07T14:30:05+0800",
+  "source_weights": {
+    "model": "MiniCPM5-2B",
+    "rope_theta": 5000000.0,
+    "weights": "none (freqs precomputed)"
+  }
+}

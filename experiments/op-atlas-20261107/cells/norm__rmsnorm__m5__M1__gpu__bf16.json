@@ -1,0 +1,69 @@
+{
+  "schema": "enginetailor.op-atlas.cell/1",
+  "family": "norm",
+  "op": "rmsnorm",
+  "shape": {
+    "M": 1,
+    "hidden": 2048,
+    "T": null
+  },
+  "precision": "bf16",
+  "engine": "gpu",
+  "program_bytes": 0,
+  "placement": {
+    "on_ane_ops": 0,
+    "off_ane_ops": [],
+    "cpu_fallback": false,
+    "evidence": "n/a (gpu)"
+  },
+  "timing_ms": {
+    "median": 0.15962502220645547,
+    "p25": 0.15804151189513505,
+    "p75": 0.16085451352410018,
+    "coreml_ms": 0.0,
+    "wall_ms": 0.15962502220645547
+  },
+  "numerics": {
+    "oracle": "fp64",
+    "rel_rmse": 0.0028435368061848166,
+    "max_abs": 0.01585326497114714
+  },
+  "memory": {
+    "wired_delta_mib": 0.0,
+    "swap_used_delta_mib": 0.0,
+    "extrapolated_xN_gib": 0.0
+  },
+  "handoff": {
+    "measured": false,
+    "ms": 0.0,
+    "bytes": 0
+  },
+  "versions": {
+    "mlx": "0.31.2",
+    "coremltools": "9.0",
+    "macos": "27.0.1",
+    "python": "3.13.3"
+  },
+  "host": {
+    "chip": "Apple M4",
+    "memory_gib": 16
+  },
+  "notes": "MLX elementwise+reduce; eps carried in the arm dtype",
+  "status": "ok",
+  "cell_id": "norm__rmsnorm__m5__M1__gpu__bf16",
+  "bucket": "M1",
+  "set": "m5",
+  "input": {
+    "kind": "seeded_gaussian",
+    "rms": 1.0,
+    "seed": 1223464972,
+    "declaration": "residual-stream input; unit scale declared (no capture on host)"
+  },
+  "created_at": "2026-11-07T14:30:03+0800",
+  "source_weights": {
+    "model": "MiniCPM5-2B",
+    "file": "/Users/haiyan-mini/Agent4Kernel/models/MiniCPM5-2B/snapshots/f97400052a43d642bbc6e9975e2397e3ae6a6b52/model-00000-of-00001.safetensors",
+    "tensor": "model.layers.20.input_layernorm.weight",
+    "eps": 1e-06
+  }
+}
