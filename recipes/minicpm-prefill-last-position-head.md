@@ -13,7 +13,7 @@ date: 2026-10-05
 preconditions: actual session consumes only final logits row, full decoder/KV still required, unchanged head dtype and full vocabulary, complete fresh-session consumer synchronization, full quality and paired E2E verification
 model-scope: dense-transformer, gqa
 failure-modes: lazy backend may already prune unused head rows; slicing earlier decoder positions corrupts KV history; changing GEMM row count can change BF16 rounding; isolated barrier head timing overstates removable consumer cost; free-running length changes cannot prove speedup
-transfer: Qwen3-0.6B/M4 BF16 realQA on2026-10-09 did not satisfy the head-work precondition because prefix logits were already lazy-dead. Distinct full-prompt schedule candidate0c27 reduced aggregate worker latency215.886283->204.257323ms but failed case ratio1.03155356>1.03; archive2a24f82b, no admission or confirmation draw. See campaign SINGLE-PASS-PREFILL-TERMINAL-AUDIT.json.
+transfer: Qwen3-0.6B/M4 BF16 realQA on2026-10-09 did not satisfy the head-work precondition because prefix logits were already lazy-dead. Distinct full-prompt schedule candidate0c27 reduced aggregate worker latency215.886283->204.257323ms but failed case ratio1.03155356>1.03; archive2a24f82b, no admission or confirmation draw. See campaign SINGLE-PASS-PREFILL-TERMINAL-AUDIT.json. Qwen3-0.6B/M4 16K prefill 2026-11-05 RE-VERIFIED with a price: the two-arm skip probe prize is -7.54 ms (noise; the identical-work chunk alone differs 15.6 ms) while forcing mx.eval(chunk_logits) costs +1906.80 ms (+14.21 %) — the production schedule never submits the head, so this lever has no headroom there.
 code: enginetailor/models/minicpm/candidate.py:LocalSeams.step_call; enginetailor/models/minicpm/engine.py:Session.verify_top1
 ---
 

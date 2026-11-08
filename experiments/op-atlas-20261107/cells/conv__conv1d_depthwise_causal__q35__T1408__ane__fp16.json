@@ -1,0 +1,70 @@
+{
+  "schema": "enginetailor.op-atlas.cell/1",
+  "family": "conv",
+  "op": "conv1d_depthwise_causal",
+  "shape": {
+    "M": null,
+    "T": 1408,
+    "channels": 8192,
+    "kernel": 4,
+    "causal": true
+  },
+  "precision": "fp16",
+  "engine": "ane",
+  "program_bytes": 117297,
+  "placement": {
+    "on_ane_ops": 2,
+    "off_ane_ops": [],
+    "cpu_fallback": false,
+    "evidence": "MLComputePlan(2 compute ops)+rusage cpu/wall=0.89"
+  },
+  "timing_ms": {
+    "median": 9.085999976377934,
+    "p25": 8.902479021344334,
+    "p75": 9.13235399639234,
+    "coreml_ms": 4.585666,
+    "wall_ms": 9.085999976377934
+  },
+  "numerics": {
+    "oracle": "fp64",
+    "rel_rmse": 0.00030040029058928916,
+    "max_abs": 0.0015908992063486949
+  },
+  "memory": {
+    "wired_delta_mib": 90.96875,
+    "swap_used_delta_mib": 0.0,
+    "extrapolated_xN_gib": 2.132080078125
+  },
+  "handoff": {
+    "measured": false,
+    "ms": 0.0,
+    "bytes": 0
+  },
+  "versions": {
+    "mlx": "0.31.2",
+    "coremltools": "9.0",
+    "macos": "27.0.1",
+    "python": "3.13.3"
+  },
+  "host": {
+    "chip": "Apple M4",
+    "memory_gib": 16
+  },
+  "notes": "depthwise groups=8192, causal left-pad via concat zeros; xN x24 linear-attn layers",
+  "status": "ok",
+  "cell_id": "conv__conv1d_depthwise_causal__q35__T1408__ane__fp16",
+  "bucket": "T1408",
+  "set": "q35",
+  "input": {
+    "kind": "seeded_gaussian",
+    "rms": 1.0,
+    "seed": 1778368197,
+    "declaration": "DeltaNet short-conv input scale not captured; unit scale declared"
+  },
+  "created_at": "2026-11-07T14:30:10+0800",
+  "source_weights": {
+    "model": "Qwen3.5-4B",
+    "file": "/Users/haiyan-mini/Agent4Kernel/models/Qwen3.5-4B-851bf6e/model.safetensors-00002-of-00002.safetensors",
+    "tensor": "model.language_model.layers.20.linear_attn.conv1d.weight"
+  }
+}

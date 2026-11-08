@@ -11,7 +11,26 @@
     "low_ram": true,
     "batch_size": 1,
     "precision": "mlx_affine_q4_mixed_bf16",
-    "process_policy": "fresh-process"
+    "process_policy": "fresh-process",
+    "baseline_pin": {
+      "established": "2026-11-07 (round 18, issue #220)",
+      "note": "Fair baseline L1 = upstream optional features all on at these exact pins; cross-round stock->ours comparisons from earlier rounds are void, gains are restated relative to L1.",
+      "mflux": {
+        "distribution": "pip mflux==0.22.0",
+        "reference_revision": "f0bf9cf0506a2ae15115af1c72e3dc0093e41597"
+      },
+      "mlx": "0.32.3",
+      "python": "/tmp/qwenane313 (CPython 3.13)",
+      "apxinf_metal": {
+        "repository": "qhy991/apxinf-metal",
+        "commit": "6c6407ed99b8fee227a6f0901ffe56da1d60fef4",
+        "build": "cargo build --release --features mlx --bin apxinf (MLX_ROOT=/tmp/qwenane313/lib/python3.13/site-packages/mlx)"
+      },
+      "arms": {
+        "L0": "all upstream optional features off: QWENIMG_QMM_BM64=0 + step-cache off (mflux line); --model-variant reference + no step-cache + APXINF_QWEN_IMAGE_TEXT_PREFETCH=0 (ApxInf line)",
+        "L1": "upstream defaults on: BM64(+ragged) default + step-cache 0.25 (mflux line); --model-variant auto + step-cache 0.25 + prefetch default gate (ApxInf line)"
+      }
+    }
   },
   "cases": [
     {

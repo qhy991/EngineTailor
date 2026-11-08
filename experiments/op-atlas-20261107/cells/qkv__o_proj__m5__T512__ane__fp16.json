@@ -1,0 +1,74 @@
+{
+  "schema": "enginetailor.op-atlas.cell/1",
+  "family": "qkv",
+  "op": "o_proj",
+  "shape": {
+    "M": null,
+    "hidden": 2048,
+    "inter": null,
+    "T": 512,
+    "K": 2048,
+    "N": 2048
+  },
+  "precision": "fp16",
+  "engine": "ane",
+  "program_bytes": 8390719,
+  "placement": {
+    "on_ane_ops": 2,
+    "off_ane_ops": [],
+    "cpu_fallback": false,
+    "evidence": "MLComputePlan(2 compute ops)+rusage cpu/wall=0.74"
+  },
+  "timing_ms": {
+    "median": 1.1834999895654619,
+    "p25": 1.1720414913725108,
+    "p75": 1.197999983560294,
+    "coreml_ms": 0.809333,
+    "wall_ms": 1.1834999895654619
+  },
+  "numerics": {
+    "oracle": "fp64",
+    "rel_rmse": 0.0003797546187204088,
+    "max_abs": 0.0027880741645063267
+  },
+  "memory": {
+    "wired_delta_mib": 85.28125,
+    "swap_used_delta_mib": 0.0,
+    "extrapolated_xN_gib": 3.49786376953125
+  },
+  "handoff": {
+    "measured": false,
+    "ms": 0.0,
+    "bytes": 0
+  },
+  "versions": {
+    "mlx": "0.31.2",
+    "coremltools": "9.0",
+    "macos": "27.0.1",
+    "python": "3.13.3"
+  },
+  "host": {
+    "chip": "Apple M4",
+    "memory_gib": 16
+  },
+  "notes": "conv layout, K split <=4096 (L2); package=8390917 bytes; xN assumes one program of this op+shape per layer x42 (G2 arithmetic, not a residency measurement, L14/L50)",
+  "status": "ok",
+  "cell_id": "qkv__o_proj__m5__T512__ane__fp16",
+  "bucket": "T512",
+  "set": "m5",
+  "input": {
+    "kind": "seeded_gaussian",
+    "rms": 0.8937,
+    "seed": 369685061,
+    "declaration": "no captured activation available on this host; scale from the feeding RMSNorm weight (see README)"
+  },
+  "created_at": "2026-11-07T14:29:54+0800",
+  "source_weights": {
+    "model": "MiniCPM5-2B",
+    "file": "/Users/haiyan-mini/Agent4Kernel/models/MiniCPM5-2B/snapshots/f97400052a43d642bbc6e9975e2397e3ae6a6b52/model-00000-of-00001.safetensors",
+    "tensor_prefix": "model.layers.20.self_attn.",
+    "layer": 20,
+    "dtype": "BF16 safetensors (used dense, dequantized to fp32)",
+    "geometry": "16 q heads x 128, 2 kv heads x 128 (GQA)"
+  }
+}

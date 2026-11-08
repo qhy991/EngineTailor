@@ -1,0 +1,50 @@
+# 派单模板（DISPATCH-TEMPLATE）
+
+每次派单直接套用本模板。适用于 **EngineTailor（mini/M4，@Open-Cake）** 与 **apxinf-metal（haiyan-mac/M1 Pro，@enginetailor）**。
+配套阅读：`qhy991/timeline-method` skill 的 `REFERENCE.md` §14（气泡分析法与交付规则）、`docs/PHILOSOPHY.md`、`AGENTS.md`。
+
+## 0. 派单要素（缺一不派）
+
+- 目标 `(model, hardware, workload SLA)`、仓库与执行机、issue/PR 链接；
+- **一条可证伪假设 + 一条 falsifier**（哪种测量会关掉它）；
+- 验收规则（见 §5）、预算（时间/尝试次数）；
+- 冲突声明：其他在跑任务不得与本任务并行抢设备（单 GPU / 单 Metal 锁）。
+
+## 1. 测量纪律
+
+- 一次一个测量、前台执行；持有 Metal 锁（`/tmp/enginetailor-metal.lock`、`~/.cache/enginetailor/metal-measure.lock`）。
+- **trace-ON 的请求不计入性能数字**；性能/统计一律 trace-OFF，同一 workload 固定 shape、steps、guidance、seed、fresh process。
+- 每个结果报 **peak memory 与 swap 增量**；原始命令、回执路径、源 commit 写进 PR/报告。
+- 大 trace / `.trace` bundle / receipts **不进 git**；`.trace` 与 ktrace 泄漏用完即删（见 skill §2.2 pitfalls 6–8）。
+
+## 2. 禁用 Core AI
+
+硬件轴用 **Metal System Trace**；**不要开 Core AI instrument**（本机曾因它让 `xctrace --launch` 挂死在 dyld）。需要 ANE 粒度时用软件轴 `os_signpost`（见 skill §11）。
+
+## 3. timeline 交付要求（每个优化候选必须附）
+
+同一 signpost recorder 产出的 **before/after 时间线**，包含：
+
+- **window ms**、**阶段耗时和**（`ane_predict` / `ane_wait` / `layer` host / `preprocess+encode+vision+head` / GPU busy）；
+- **GPU busy %**、**两引擎 overlap %**、**真气泡 bubble %**（按 10 ms 桶分 `both` / `gpu-only` / `engine-only` / `none` 四类）；
+- **一张 PNG**（host 算子条 + ANE 区间 + GPU command buffer 条）；
+- **一句话机制**：这个优化删掉/移动了哪段工作，气泡因此怎么变。
+
+> 读不出 timeline 的收益声明 = 没有机制的声明，**不接收**。
+
+## 4. 口径
+
+- 缓存类优化不是“加速”，而是**从窗口里删掉工作**：必须同时报延迟差 **和** 窗口构成变化。
+- 重叠率是硬指标（当前 ctx 请求 overlap ≈ 89 %）：**“加深引擎份额”类候选默认低优先级**，除非 bubble 或 gpu-only 段给出明确机会。
+
+## 5. KEEP 门槛
+
+- 必须全部满足：`gate` + `control`（改数值时）、配对 AB/BA、twin/contention 门控、每用例无回退；**点估计不算稳定**。
+- 只有“机制能在 timeline 上读出来 + 过门禁 + 稳定配对为正”才 KEEP；否则 **STOP** 并落回执。
+- 测量-only 或 STOP：写 `RESULT.md` + 结论（EXPERIENCE / ticket 评论），**源码不合并**。
+
+## 6. PR 流程
+
+- 分支 `agent/<slug>` 或 `task/<slug>`；**不 push `main` / `campaign` / `target`**。
+- PR 描述必须含：假设、falsifier、**before/after timeline**、gate/control 回执、逐用例表、未测项。
+- 评审用仓库的 `orchestrate/verify.sh`（适用时）；合并决定权在 Lead/owner。

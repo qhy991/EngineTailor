@@ -1,0 +1,73 @@
+{
+  "schema": "enginetailor.op-atlas.cell/1",
+  "family": "mlp_gate_up_down",
+  "op": "down_proj",
+  "shape": {
+    "M": 1,
+    "hidden": 2048,
+    "inter": 6144,
+    "T": null,
+    "K": 6144,
+    "N": 2048
+  },
+  "precision": "fp16",
+  "engine": "ane",
+  "program_bytes": 25169571,
+  "placement": {
+    "on_ane_ops": 5,
+    "off_ane_ops": [],
+    "cpu_fallback": false,
+    "evidence": "MLComputePlan(5 compute ops)+rusage cpu/wall=0.43"
+  },
+  "timing_ms": {
+    "median": 0.5658750305883586,
+    "p25": 0.5606254562735558,
+    "p75": 0.5709374963771552,
+    "coreml_ms": 0.551875,
+    "wall_ms": 0.5658750305883586
+  },
+  "numerics": {
+    "oracle": "fp64",
+    "rel_rmse": 0.0013009919201794513,
+    "max_abs": 0.001430802348139304
+  },
+  "memory": {
+    "wired_delta_mib": 26.640625,
+    "swap_used_delta_mib": 0.0,
+    "extrapolated_xN_gib": 1.092681884765625
+  },
+  "handoff": {
+    "measured": false,
+    "ms": 0.0,
+    "bytes": 0
+  },
+  "versions": {
+    "mlx": "0.31.2",
+    "coremltools": "9.0",
+    "macos": "27.0.1",
+    "python": "3.13.3"
+  },
+  "host": {
+    "chip": "Apple M4",
+    "memory_gib": 16
+  },
+  "notes": "conv layout, K split <=4096 (L2); package=25169752 bytes; xN assumes one program of this op+shape per layer x42 (G2 arithmetic, not a residency measurement, L14/L50)",
+  "status": "ok",
+  "cell_id": "mlp_gate_up_down__down_proj__m5__M1__ane__fp16",
+  "bucket": "M1",
+  "set": "m5",
+  "input": {
+    "kind": "seeded_gaussian",
+    "rms": 0.2,
+    "seed": 1134797442,
+    "declaration": "no captured activation available on this host; scale from the feeding RMSNorm weight (see README)"
+  },
+  "created_at": "2026-11-07T14:28:27+0800",
+  "source_weights": {
+    "model": "MiniCPM5-2B",
+    "file": "/Users/haiyan-mini/Agent4Kernel/models/MiniCPM5-2B/snapshots/f97400052a43d642bbc6e9975e2397e3ae6a6b52/model-00000-of-00001.safetensors",
+    "tensor_prefix": "model.layers.20.mlp.",
+    "layer": 20,
+    "dtype": "BF16 safetensors (used dense, dequantized to fp32)"
+  }
+}

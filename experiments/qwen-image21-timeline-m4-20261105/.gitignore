@@ -1,0 +1,10 @@
+# Local measurement output and build artifacts; never tracked.
+runs/
+__pycache__/
+*.dylib
+*.trace
+*.ktrace
+*.xml
+*.npy
+*.png
+*.log

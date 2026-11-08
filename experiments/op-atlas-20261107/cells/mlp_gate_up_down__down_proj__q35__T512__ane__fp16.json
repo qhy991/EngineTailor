@@ -1,0 +1,73 @@
+{
+  "schema": "enginetailor.op-atlas.cell/1",
+  "family": "mlp_gate_up_down",
+  "op": "down_proj",
+  "shape": {
+    "M": null,
+    "hidden": 2560,
+    "inter": 9216,
+    "T": 512,
+    "K": 9216,
+    "N": 2560
+  },
+  "precision": "fp16",
+  "engine": "ane",
+  "program_bytes": 47190975,
+  "placement": {
+    "on_ane_ops": 7,
+    "off_ane_ops": [],
+    "cpu_fallback": false,
+    "evidence": "MLComputePlan(7 compute ops)+rusage cpu/wall=0.47"
+  },
+  "timing_ms": {
+    "median": 5.144416994880885,
+    "p25": 5.031146021792665,
+    "p75": 5.26908299070783,
+    "coreml_ms": 4.578833,
+    "wall_ms": 5.144416994880885
+  },
+  "numerics": {
+    "oracle": "fp64",
+    "rel_rmse": 0.0029128773079034127,
+    "max_abs": 0.002590699160139348
+  },
+  "memory": {
+    "wired_delta_mib": 1227.15625,
+    "swap_used_delta_mib": 0.0,
+    "extrapolated_xN_gib": 38.3486328125
+  },
+  "handoff": {
+    "measured": false,
+    "ms": 0.0,
+    "bytes": 0
+  },
+  "versions": {
+    "mlx": "0.31.2",
+    "coremltools": "9.0",
+    "macos": "27.0.1",
+    "python": "3.13.3"
+  },
+  "host": {
+    "chip": "Apple M4",
+    "memory_gib": 16
+  },
+  "notes": "conv layout, K split <=4096 (L2); package=47191107 bytes; xN assumes one program of this op+shape per layer x32 (G2 arithmetic, not a residency measurement, L14/L50)",
+  "status": "ok",
+  "cell_id": "mlp_gate_up_down__down_proj__q35__T512__ane__fp16",
+  "bucket": "T512",
+  "set": "q35",
+  "input": {
+    "kind": "seeded_gaussian",
+    "rms": 0.2,
+    "seed": 481088426,
+    "declaration": "no captured activation available on this host; scale from the feeding RMSNorm weight (see README)"
+  },
+  "created_at": "2026-11-07T14:29:07+0800",
+  "source_weights": {
+    "model": "Qwen3.5-4B",
+    "file": "/Users/haiyan-mini/Agent4Kernel/models/Qwen3.5-4B-851bf6e/model.safetensors-00001-of-00002.safetensors",
+    "tensor_prefix": "model.language_model.layers.20.mlp.",
+    "layer": 20,
+    "dtype": "BF16 safetensors (used dense, dequantized to fp32)"
+  }
+}

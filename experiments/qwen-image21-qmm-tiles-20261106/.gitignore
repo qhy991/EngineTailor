@@ -1,0 +1,16 @@
+# Local measurement output and build artifacts; never tracked.
+# Everything under runs/ (receipts, traces, XML exports, PNGs, probe dumps,
+# contention snapshots) stays in the local run archive; only authored code,
+# README and scripts are committed. The conclusion lives at the repo root in
+# runs/<slug>/RESULT.md + META.md, per docs/ARCHIVE.md.
+runs/
+__pycache__/
+*.dylib
+*.trace
+*.ktrace
+*.xml
+*.npy
+*.png
+*.log
+*.json
+*.svg

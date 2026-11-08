@@ -12,6 +12,7 @@ and op-level variants. Toggle via constructor args or env:
     ENGINETAILOR_MLP_BACKEND=torch|sgl-swiglu|flashinfer-swiglu|native-swiglu
     ENGINETAILOR_PREFILL_GEMM=bf16|fp8|auto      (B=1 prefill projection GEMMs)
     ENGINETAILOR_PREFILL_FP8_MIN_T=<int>         (auto: min prompt tokens to use fp8)
+    QWENIMG_QMM_BM64=0                            (Qwen-Image affine-qmm BM64 rollback)
 """
 
 from __future__ import annotations
