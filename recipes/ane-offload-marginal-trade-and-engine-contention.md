@@ -13,7 +13,7 @@ date: 2026-11-09
 model-scope: Apple-silicon compositions that already run one Core ML program per layer and are considering a second one in the same dependency chain
 preconditions: per-arm swapouts and step spread recorded; the share's legs read as GPU-blocking vs Engine groups, never a single leg; a rollback arm proves the switch at 0 is byte-identical; the probe that priced the program used the real op list, not a simplified stand-in
 failure-modes: carrying a standalone probe rate into a composition without a contention factor; attributing one blocking leg's fall to the offload when a second blocking leg absorbed it (cost 2x here); reading wall-clock Engine idle as capacity a blocking host loop can fill; sizing residency at the sweep's first point instead of its ceiling; quoting e2e wall time when text_cache and VAE legs outside the split absorbed the memory pressure
-transfer: strengthens ane-gpu-unit-pricing-shape-regime-flips (unit prices are not composition prices) and ane-resident-mlp-gain-needs-unified-memory-headroom (residency ceiling); the host-serial-critical-path gate is the same fact as makespan = max(GPU, Engine) in request-level scheduling
+transfer: strengthens ane-gpu-unit-pricing-shape-regime-flips (unit prices are not composition prices) and ane-resident-mlp-gain-needs-unified-memory-headroom (residency ceiling); the host-serial-critical-path gate is the same fact as makespan = max(GPU, Engine) in request-level scheduling. Confirmed 2026-11-09 (round 25b, runs/qwen-image21-round25b-attn-single-proj-20261109): the to_v contracted-axis split priced at -1..+1% by this rule measured -0.3% denoise, and the same blocking-leg absorption recurred (11.7 of the 21.4 s that left `wait` reappeared in `attn_wait`); new lesson there — the parity risk of an offload depends on where the partial re-enters: a v-path split's FP16 rounding feeds SDPA with no norm/residual dilution and trajectory-amplified to PSNR 36.76 dB (FAIL), while the same arithmetic on to_out passed at 51.09 dB through the residual add
 code: apxinf-metal crates/apxinf-coreml/examples/sdpa_probe.rs, crates/apxinf-model/examples/qimage_gpu_roles.rs
 ---
 
@@ -88,6 +88,7 @@ blocking host loop cannot reach them. Same fact, two measurements.
 | MLP by whole tokens | 3.55 TMAC/s | +4.0%, STOP |
 | `to_out` columns of 8 heads | no overlap available | +8.6%, STOP |
 | whole attention heads | 1.04 under contention | +11.1%, STOP |
+| `to_v` contracted-axis 2048/4096 cols | trade nets zero (-0.3% denoise) | parity FAIL (PSNR 36.76 dB, v error enters SDPA undiluted), STOP |
 
 The one that ships is a constant-weight matmul over many rows and is the only
 Core ML program in its block. Every refusal either added a second program to
