@@ -1,5 +1,20 @@
 # EngineTailor measured backlog
 
+## 2026-11-10 qwen-image21 round-30 B+ 长驻形态复价登记（round 31，#261）
+
+- **qwen-image21-text-kv-cache（B+）长驻 demo 形态 — TESTED_KEEP 复证**。
+  round-31（#261）在 round-30（#259）KEEP 基础上把收益量化到端到端 demo
+  路径（单进程一次 load + 5 请求脚本化序列；round-30 RESULT 列出的「未覆
+  盖：长驻服务形态」缺口）：long 每命中 −5.24%/−7.57%（ABBA 四读数
+  −4.85%~−7.72%），会话序列（3 命中）−2.28%；parity 20/20 跨臂逐字节 +
+  2/2 跨形态锚；peak 6.24≡6.24 GiB；KV 读盘 0.36–0.44 s（页缓存余热）。
+  驱动 = apxinf example `qwen_image_loop`（引擎零改动），
+  `agent/qwen-image-demo-loop-2b0d281d180d` @ 0609c644（叠于 #75）。如实
+  入账：comp 命中收益随编译热度口径变（暖窗 +0.87% 噪声内）；长驻序列峰
+  值由首绘决定；首绘付 store 0.86–1.46 s。Evidence:
+  runs/qwen-image21-round31-demo-loop-20261110、
+  experiments/qwen-image21-round31-demo-loop-20261110。
+
 ## 2026-11-08 qwen-image21 M4 优化线收尾登记（round 20 提议，owner 确认前不算翻状态）
 
 Wrap-up: runs/qwen-image21-final-summary-20261108/SUMMARY.md（#225）。

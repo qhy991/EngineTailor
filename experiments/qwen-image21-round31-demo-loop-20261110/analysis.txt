@@ -1,0 +1,58 @@
+== per-request generated_s (engine window) ==
+request               A1        B1        B2        A2
+r1-long-s44       131.60    131.23    131.80    130.68
+r2-long-s45       107.74    114.19    115.99    110.38
+r3-long-s46       104.22    112.56    115.74    106.80
+r4-comp-s42        99.38     98.09     99.34    101.32
+r5-comp-s43        94.95     93.67     94.28     94.63
+
+== phase breakdown (s) ==
+-- A1 (kv=1) load=24.32s seq=537.91s
+   r1-long-s44    gen=131.60 text_encode=15.66 kv_load_s=0.00 kv_store_s=1.46 text_cache=10.96 step_prepare=3.92 denoise_loop=98.86 vae=1.83 drift=1.024
+   r2-long-s45    gen=107.74 text_encode=0.37 kv_load_s=0.36 kv_store_s=0.00 text_cache=0.00 step_prepare=4.20 denoise_loop=99.08 vae=1.81 drift=0.997
+   r3-long-s46    gen=104.22 text_encode=0.45 kv_load_s=0.44 kv_store_s=0.00 text_cache=0.00 step_prepare=3.72 denoise_loop=96.34 vae=1.77 drift=1.004
+   r4-comp-s42    gen=99.38 text_encode=5.97 kv_load_s=0.00 kv_store_s=0.05 text_cache=0.38 step_prepare=3.20 denoise_loop=86.45 vae=1.81 drift=1.028
+   r5-comp-s43    gen=94.95 text_encode=0.01 kv_load_s=0.01 kv_store_s=0.00 text_cache=0.00 step_prepare=3.04 denoise_loop=88.06 vae=1.77 drift=1.000
+
+-- B1 (kv=0) load=25.59s seq=549.75s
+   r1-long-s44    gen=131.23 text_encode=15.73 kv_load_s=0.00 kv_store_s=0.00 text_cache=9.82 step_prepare=3.42 denoise_loop=98.12 vae=3.97 drift=1.007
+   r2-long-s45    gen=114.19 text_encode=0.01 kv_load_s=0.00 kv_store_s=0.00 text_cache=9.95 step_prepare=3.56 denoise_loop=96.93 vae=1.88 drift=0.987
+   r3-long-s46    gen=112.56 text_encode=0.03 kv_load_s=0.00 kv_store_s=0.00 text_cache=9.94 step_prepare=3.40 denoise_loop=95.62 vae=1.81 drift=1.004
+   r4-comp-s42    gen=98.09 text_encode=5.94 kv_load_s=0.00 kv_store_s=0.00 text_cache=0.33 step_prepare=3.20 denoise_loop=85.27 vae=1.79 drift=1.029
+   r5-comp-s43    gen=93.67 text_encode=0.00 kv_load_s=0.00 kv_store_s=0.00 text_cache=0.41 step_prepare=2.90 denoise_loop=86.92 vae=1.82 drift=1.013
+
+-- B2 (kv=0) load=26.73s seq=557.16s
+   r1-long-s44    gen=131.80 text_encode=15.72 kv_load_s=0.00 kv_store_s=0.00 text_cache=9.82 step_prepare=4.03 denoise_loop=99.53 vae=2.27 drift=1.000
+   r2-long-s45    gen=115.99 text_encode=0.02 kv_load_s=0.00 kv_store_s=0.00 text_cache=10.16 step_prepare=3.58 denoise_loop=98.61 vae=1.80 drift=1.008
+   r3-long-s46    gen=115.74 text_encode=0.02 kv_load_s=0.00 kv_store_s=0.00 text_cache=9.94 step_prepare=3.55 denoise_loop=98.52 vae=1.78 drift=1.001
+   r4-comp-s42    gen=99.34 text_encode=6.01 kv_load_s=0.00 kv_store_s=0.00 text_cache=0.35 step_prepare=3.17 denoise_loop=86.32 vae=1.82 drift=1.016
+   r5-comp-s43    gen=94.28 text_encode=0.00 kv_load_s=0.00 kv_store_s=0.00 text_cache=0.43 step_prepare=2.92 denoise_loop=87.45 vae=1.84 drift=1.010
+
+-- A2 (kv=1) load=66.44s seq=543.80s
+   r1-long-s44    gen=130.68 text_encode=15.18 kv_load_s=0.00 kv_store_s=0.86 text_cache=10.51 step_prepare=3.99 denoise_loop=98.76 vae=1.95 drift=1.024
+   r2-long-s45    gen=110.38 text_encode=0.41 kv_load_s=0.40 kv_store_s=0.00 text_cache=0.00 step_prepare=4.36 denoise_loop=101.16 vae=1.88 drift=1.057
+   r3-long-s46    gen=106.80 text_encode=0.40 kv_load_s=0.39 kv_store_s=0.00 text_cache=0.00 step_prepare=4.18 denoise_loop=97.91 vae=1.81 drift=0.992
+   r4-comp-s42    gen=101.32 text_encode=6.63 kv_load_s=0.00 kv_store_s=0.05 text_cache=0.43 step_prepare=3.47 denoise_loop=87.27 vae=1.85 drift=1.013
+   r5-comp-s43    gen=94.63 text_encode=0.02 kv_load_s=0.01 kv_store_s=0.00 text_cache=0.00 step_prepare=3.02 denoise_loop=87.50 vae=1.81 drift=1.009
+
+== paired savings (KV on vs off, resident form) ==
+   r1-long-s44    [miss] A=131.14 B=131.51 -> -0.37s (-0.28%)
+   r2-long-s45    [HIT ] A=109.06 B=115.09 -> -6.03s (-5.24%)
+   r3-long-s46    [HIT ] A=105.51 B=114.15 -> -8.64s (-7.57%)
+   r4-comp-s42    [miss] A=100.35 B=98.72 -> +1.63s (+1.65%)
+   r5-comp-s43    [HIT ] A=94.79 B=93.98 -> +0.81s (+0.87%)
+   sequence       A=540.86 B=553.45 -> +12.60s (+2.28%)
+
+== peaks / vm deltas / churn ==
+   A1: peak=6.24 GiB swapouts_d=165604 pageouts_d=1224 swapins_d=139915 churn=True
+   B1: peak=6.24 GiB swapouts_d=99404 pageouts_d=306 swapins_d=85950 churn=True
+   B2: peak=6.24 GiB swapouts_d=132127 pageouts_d=1453 swapins_d=176291 churn=True
+   A2: peak=6.24 GiB swapouts_d=208600 pageouts_d=57367 swapins_d=207508 churn=True
+
+== PPM parity (md5) ==
+   r1-long-s44    IDENTICAL e3dd4e2b0118 anchor=MATCH (round-30 fresh-form long seed44)
+   r2-long-s45    IDENTICAL 4defcdb9bfea
+   r3-long-s46    IDENTICAL 6280d16bbbae
+   r4-comp-s42    IDENTICAL a57d67bfeabc anchor=MATCH (round-30 fresh-form comp seed42)
+   r5-comp-s43    IDENTICAL 2a523cceb638
+
