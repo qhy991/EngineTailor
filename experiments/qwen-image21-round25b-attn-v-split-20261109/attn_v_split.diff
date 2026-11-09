@@ -1,0 +1,723 @@
+diff --git a/crates/apxinf-model/src/metal_qwen_image/ane.rs b/crates/apxinf-model/src/metal_qwen_image/ane.rs
+index 1ea75efa..cf11ef2e 100644
+--- a/crates/apxinf-model/src/metal_qwen_image/ane.rs
++++ b/crates/apxinf-model/src/metal_qwen_image/ane.rs
+@@ -76,12 +76,67 @@ pub fn ANE_ROWS() -> usize {
+ pub fn GPU_ROWS() -> usize {
+     MLP - configured_ane_rows()
+ }
++
++/// `to_v`'s contraction columns the Neural Engine computes, from column
++/// `DIM - n` on. 0 is off, which is the default and the rollback (#242).
++///
++/// Splitting the *contracted* axis is the only summable share of `to_v`: the
++/// two partial products add into `v` before the head reshape, the same shape
++/// of split as the MLP's `out`. Splitting `to_v`'s output columns instead
++/// would need concatenation, not addition, which is why those columns are
++/// not offloaded this way.
++fn configured_v_cols() -> usize {
++    static V_COLS: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
++    *V_COLS.get_or_init(|| {
++        std::env::var("APXINF_QWEN_IMAGE_ANE_V_COLS")
++            .ok()
++            .and_then(|v| v.parse::<usize>().ok())
++            .filter(|&n| valid_v_split(n))
++            .unwrap_or(0)
++    })
++}
++
++/// Whether `n` contraction columns is a `to_v` split this builder can
++/// express. The affine Q4 groups along the contracted axis are 64 columns
++/// wide, so the slice boundary must land on a group edge, and the GPU keeps
++/// the leading columns for its own partial product.
++pub fn valid_v_split(n: usize) -> bool {
++    0 < n && n < DIM && n % 64 == 0
++}
++
++/// Why the configured `to_v` share cannot be built, if it cannot. 0 is off,
++/// which is a valid setting, not a refusal.
++pub fn v_split_refusal() -> Option<String> {
++    let raw = std::env::var("APXINF_QWEN_IMAGE_ANE_V_COLS").ok()?;
++    match raw.parse::<usize>() {
++        Ok(0) => None,
++        Ok(n) if valid_v_split(n) => None,
++        Ok(n) => Some(format!(
++            "APXINF_QWEN_IMAGE_ANE_V_COLS={n} is not a to_v split this builder can express \
++             (needs 0 = off, or 0 < n < {DIM} with n divisible by 64)"
++        )),
++        Err(_) => Some(format!("APXINF_QWEN_IMAGE_ANE_V_COLS={raw:?} is not a number")),
++    }
++}
++
++#[allow(non_snake_case)]
++pub fn V_COLS() -> usize {
++    configured_v_cols()
++}
++
++/// `to_v` contraction columns the GPU keeps, the leading ones.
++#[allow(non_snake_case)]
++pub fn GPU_V_IN_COLS() -> usize {
++    DIM - configured_v_cols()
++}
+ /// `out` columns of the share stored as INT8; the remaining ones stay FP16.
+ const OUT_INT8: usize = 2560;
+ /// Token tile: 512² (1024 tokens) and 1024×576 (2304) pad to one or two tiles.
+ pub const TILE: usize = 1152;
+ /// Bumped whenever the program, its quantizer or the writer changes.
+ const RECIPE: &str = "qwen-image21/a007-mlp-columns/v1";
++/// The attention `to_v` share's recipe, keyed independently of the MLP's.
++const V_RECIPE: &str = "qwen-image21/attn-v-contracted/v1";
+ 
+ /// Whether this process takes the Neural Engine share. On by default.
+ ///
+@@ -341,6 +396,52 @@ fn manifest(identity: &[String], block: usize, hardware: &str) -> String {
+     )
+ }
+ 
++/// One block's `to_v` share as a Core ML program: the Neural Engine's
++/// trailing contraction columns, one FP16 1x1 convolution, no quantization
++/// and no scaling.
++///
++/// The input is the slice of `attn_input` belonging to columns
++/// `[DIM - n, DIM)`, channels first, so the conv contracts over exactly those
++/// columns and emits all `DIM` output channels. The GPU computes the
++/// complementary leading columns and the two partial products are added,
++/// which is what makes this a *sum* rather than a concatenation (#242).
++///
++/// There is no `r`/`s` pair here. The MLP program carries one because its
++/// INT8 convolutions need the input inside a fixed range; these weights and
++/// this input are both FP16 already, so the program reproduces the GPU's
++/// arithmetic without a scaling round trip.
++fn v_program(to_v: &Q4) -> Result<Package> {
++    let cols = V_COLS();
++    let w = dense(to_v, (0, DIM), (DIM - cols, DIM))?;
++    let mut b = ProgramBuilder::new();
++    let x = b.input("x", &[1, cols, 1, TILE])?;
++    let y = b.conv_fp16(&x, &w, &[DIM, cols, 1, 1])?;
++    let y = b.identity(&y, Some("y"))?;
++    b.finish(&[&y])
++}
++
++/// The `to_v` share program's cache key.
++///
++/// Separate from [`manifest`] rather than a field added to it: the MLP
++/// program is byte-identical whatever the attention share is, so folding the
++/// column count into its key would invalidate every MLP program already on
++/// disk and charge a 50-minute recompile to a change that did not touch
++/// them. The column count is in *this* key because it does change these
++/// weights, and A47's lesson is that a tier which hits the cache was not the
++/// tier that was asked for.
++fn v_manifest(identity: &[String], block: usize, hardware: &str) -> String {
++    let weights: Vec<String> = identity.iter().map(|s| format!("\"{s}\"")).collect();
++    let (cols, gpu) = (V_COLS(), GPU_V_IN_COLS());
++    format!(
++        "{{\"recipe\":\"{V_RECIPE}\",\"block\":{block},\"weights\":[{}],\
++         \"v_cols\":[{gpu},{DIM}],\"tile\":{TILE},\
++         \"inputs\":\"x fp16[1,{cols},1,{TILE}]\",\
++         \"program\":\"mlprogram spec9 CoreML8 fp16\",\"units\":\"cpu_and_ne\",\
++         \"hardware\":\"{hardware}\"}}\n",
++        weights.join(","),
++    )
++}
++
+ pub fn cache_dir() -> PathBuf {
+     std::env::var_os("APXINF_QWEN_IMAGE_ANE_CACHE")
+         .map(PathBuf::from)
+@@ -352,6 +453,8 @@ pub fn cache_dir() -> PathBuf {
+ /// One loaded program per transformer block.
+ pub struct Programs {
+     models: Vec<Model>,
++    /// Block `i`'s `to_v` share program, present when `V_COLS() > 0`.
++    v_share: Vec<Model>,
+ }
+ 
+ impl Programs {
+@@ -375,6 +478,7 @@ impl Programs {
+             };
+             program(gate, up, &block.out)
+         };
++        let v_package = |i: usize| -> Result<Package> { v_program(&transformer.blocks[i].to_v) };
+ 
+         let (mut hits, mut built) = (0usize, 0.0f64);
+         let mut entries = Vec::with_capacity(BLOCKS);
+@@ -389,32 +493,68 @@ impl Programs {
+             }
+             entries.push((path, hit, manifest));
+         }
+-        let resolved = start.elapsed().as_secs_f64();
+-
+-        let mut rebuilt = 0usize;
+-        let mut models = Vec::with_capacity(entries.len());
+-        for (i, (path, hit, manifest)) in entries.into_iter().enumerate() {
+-            models.push(match Model::load(&path, UNITS) {
+-                Err(_) if hit => {
+-                    cache.evict(&path)?;
+-                    hits -= 1;
+-                    rebuilt += 1;
+-                    let miss = Instant::now();
+-                    let (path, _) = cache.compiled_for(&manifest, || package(i))?;
++        let mut v_entries = Vec::new();
++        if V_COLS() > 0 {
++            for i in 0..transformer.blocks.len() {
++                let manifest = v_manifest(&identity, i, &hardware);
++                let miss = Instant::now();
++                let (path, hit) = cache.compiled_for(&manifest, || v_package(i))?;
++                if hit {
++                    hits += 1;
++                } else {
+                     built += miss.elapsed().as_secs_f64();
+-                    Model::load(&path, UNITS)?
+                 }
+-                loaded => loaded?,
+-            });
++                v_entries.push((path, hit, manifest));
++            }
+         }
++        let resolved = start.elapsed().as_secs_f64();
++
++        let mut rebuilt = 0usize;
++        // A stored program Core ML will not load is discarded and compiled
++        // again, for either kind.
++        let mut load_all = |entries: Vec<(PathBuf, bool, String)>,
++                            build: &dyn Fn(usize) -> Result<Package>,
++                            hits: &mut usize,
++                            built: &mut f64,
++                            rebuilt: &mut usize|
++         -> Result<Vec<Model>> {
++            let mut models = Vec::with_capacity(entries.len());
++            for (i, (path, hit, manifest)) in entries.into_iter().enumerate() {
++                models.push(match Model::load(&path, UNITS) {
++                    Err(_) if hit => {
++                        cache.evict(&path)?;
++                        *hits -= 1;
++                        *rebuilt += 1;
++                        let miss = Instant::now();
++                        let (path, _) = cache.compiled_for(&manifest, || build(i))?;
++                        *built += miss.elapsed().as_secs_f64();
++                        Model::load(&path, UNITS)?
++                    }
++                    loaded => loaded?,
++                });
++            }
++            Ok(models)
++        };
++        let models = load_all(entries, &package, &mut hits, &mut built, &mut rebuilt)?;
++        let v_share = load_all(
++            v_entries,
++            &v_package,
++            &mut hits,
++            &mut built,
++            &mut rebuilt,
++        )?;
+         let loaded = start.elapsed().as_secs_f64();
+ 
+-        let programs = Self { models };
++        let programs = Self { models, v_share };
+         let zeros = vec![f16::ZERO; DIM * TILE];
++        let v_zeros = vec![f16::ZERO; V_COLS() * TILE];
+         let spent = (Instant::now(), cpu_seconds());
+         for i in 0..programs.models.len() {
+             programs.predict(i, &zeros, f16::ONE, f16::ONE)?;
+         }
++        for i in 0..programs.v_share.len() {
++            programs.predict_v(i, &v_zeros)?;
++        }
+         let (wall, cpu) = (spent.0.elapsed().as_secs_f64(), cpu_seconds() - spent.1);
+         if cpu >= 0.5 * wall {
+             eprintln!(
+@@ -426,10 +566,12 @@ impl Programs {
+             let total = start.elapsed().as_secs_f64();
+             let source = if built > 0.0 { "compile" } else { "cache" };
+             eprintln!(
+-                "qimage-timing: ane-install={total:.3} source={source} programs={} hits={hits} \
++                "qimage-timing: ane-install={total:.3} source={source} programs={} \
++                 v_programs={} hits={hits} \
+                  rebuilt={rebuilt} build+compile={built:.3}s resolve={resolved:.3}s \
+                  load={:.3}s warm={:.3}s warm_cpu={cpu:.3}s cache={}",
+                 programs.models.len(),
++                programs.v_share.len(),
+                 loaded - resolved,
+                 total - loaded,
+                 cache_dir().display()
+@@ -450,6 +592,18 @@ impl Programs {
+             )?
+             .remove(0))
+     }
++
++    /// One tile of the attention input's trailing columns through block
++    /// `block`'s `to_v` share: `x` FP16 `[V_COLS(), TILE]` (channels first,
++    /// the Neural Engine's contraction columns only), returning the partial
++    /// product FP16 `[DIM, TILE]` for the GPU to add to its own.
++    pub fn predict_v(&self, block: usize, x: &[f16]) -> Result<Vec<f16>> {
++        let in_shape = [1, V_COLS(), 1, TILE];
++        let out_shape = [1, DIM, 1, TILE];
++        Ok(self.v_share[block]
++            .predict(&[("x", x, &in_shape)], &[("y", &out_shape)])?
++            .remove(0))
++    }
+ }
+ 
+ /// Both reinterpretations below read the bytes in the host's order, so say so
+@@ -530,8 +684,10 @@ impl Scales {
+ }
+ 
+ /// The GPU share of a block after the text prefix: gate/up rows
+-/// `[0, GPU_ROWS())` interleaved for the fused SwiGLU, and `out` columns
+-/// `[0, GPU_ROWS())`. The full weights are dropped with the block's originals.
++/// `[0, GPU_ROWS())` interleaved for the fused SwiGLU, `out` columns
++/// `[0, GPU_ROWS())`, and, when the `to_v` share is on, `to_v`'s leading
++/// contraction columns `[0, GPU_V_IN_COLS())`. The full weights are dropped
++/// with the block's originals.
+ pub fn gpu_share(block: &mut Block) -> Result<()> {
+     let GateUp::Separate { gate, up } = &block.gate_up else {
+         return Ok(());
+@@ -550,6 +706,25 @@ pub fn gpu_share(block: &mut Block) -> Result<()> {
+         scales: o.scales.slice_axis(1, 0, GPU_ROWS() / 64)?.contiguous()?,
+         biases: o.biases.slice_axis(1, 0, GPU_ROWS() / 64)?.contiguous()?,
+     };
++    // `to_v` contracts over the input columns; the GPU keeps the leading
++    // ones and the Neural Engine's program carries the trailing ones. Off by
++    // default, in which case this is the whole weight and the slicing is a
++    // no-op.
++    let t = &block.to_v;
++    let to_v = Q4 {
++        weight: t
++            .weight
++            .slice_axis(1, 0, GPU_V_IN_COLS() / 8)?
++            .contiguous()?,
++        scales: t
++            .scales
++            .slice_axis(1, 0, GPU_V_IN_COLS() / 64)?
++            .contiguous()?,
++        biases: t
++            .biases
++            .slice_axis(1, 0, GPU_V_IN_COLS() / 64)?
++            .contiguous()?,
++    };
+     out.weight.stream().eval(&[
+         packed.weight.clone(),
+         packed.scales.clone(),
+@@ -557,9 +732,13 @@ pub fn gpu_share(block: &mut Block) -> Result<()> {
+         out.weight.clone(),
+         out.scales.clone(),
+         out.biases.clone(),
++        to_v.weight.clone(),
++        to_v.scales.clone(),
++        to_v.biases.clone(),
+     ])?;
+     block.gate_up = GateUp::AneSplit(packed);
+     block.out = out;
++    block.to_v = to_v;
+     Ok(())
+ }
+ 
+@@ -603,6 +782,24 @@ mod tests {
+         assert!(a.contains(RECIPE));
+     }
+ 
++    #[test]
++    fn the_v_shares_partition_to_vs_contraction() {
++        for cols in [64, 1024, 2048, 4032] {
++            assert!(valid_v_split(cols), "{cols} columns should be buildable");
++            let gpu = DIM - cols;
++            assert_eq!(gpu + cols, DIM, "{cols}: the shares must cover to_v");
++            assert!(gpu % 64 == 0 && cols % 64 == 0);
++        }
++        for bad in [0, 63, 4096, 4224] {
++            assert!(!valid_v_split(bad), "{bad} should be refused");
++        }
++        // The cache key carries the share, and the two manifest families stay
++        // independent (a v share must not invalidate the MLP programs).
++        let a = v_manifest(&["0.safetensors=sha256:aa".into()], 0, "Mac16,10");
++        assert!(a.contains(V_RECIPE));
++        assert!(a.contains("\"v_cols\":"));
++    }
++
+     /// `vm_stat` on this M4 while another measurement lane held ~11 GB wired.
+     const VM_STAT_LOADED: &str = "Mach Virtual Memory Statistics: (page size of 16384 bytes)
+ Pages free:                                     5833.
+diff --git a/crates/apxinf-model/src/metal_qwen_image/dit.rs b/crates/apxinf-model/src/metal_qwen_image/dit.rs
+index ad4c6fcc..960e947e 100644
+--- a/crates/apxinf-model/src/metal_qwen_image/dit.rs
++++ b/crates/apxinf-model/src/metal_qwen_image/dit.rs
+@@ -210,16 +210,60 @@ pub struct AneShare {
+ /// attributed without a second run: `wait` is the GPU share plus whatever of
+ /// the feed transform has not retired, `convert` is the host f16 round trip,
+ /// and `predict` is Core ML.
++/// One block call's phase timings, for the dual-axis timeline (#242): the
++/// Neural Engine's busy spans (`attn_predict`, `predict`) sit against the
++/// GPU-blocking spans (`attn_wait`, `wait`) and the host round trips
++/// (`convert`), so overlap and bubble read off the two lanes directly.
++#[cfg(feature = "coreml")]
++#[derive(Default, Clone, Copy)]
++pub struct BlockTrace {
++    pub step: usize,
++    pub block: usize,
++    pub wall_ms: f64,
++    pub attn_wait_ms: f64,
++    pub attn_predict_ms: f64,
++    pub wait_ms: f64,
++    pub convert_ms: f64,
++    pub predict_ms: f64,
++}
++
++#[cfg(feature = "coreml")]
++impl BlockTrace {
++    pub fn to_json(&self) -> String {
++        format!(
++            "{{\"step\":{},\"block\":{},\"wall_ms\":{:.3},\"attn_wait_ms\":{:.3},\
++             \"attn_predict_ms\":{:.3},\"wait_ms\":{:.3},\"convert_ms\":{:.3},\
++             \"predict_ms\":{:.3}}}",
++            self.step,
++            self.block,
++            self.wall_ms,
++            self.attn_wait_ms,
++            self.attn_predict_ms,
++            self.wait_ms,
++            self.convert_ms,
++            self.predict_ms,
++        )
++    }
++}
++
+ #[derive(Default)]
+ pub struct AneSpent {
+     pub wait: std::cell::Cell<f64>,
+     pub convert: std::cell::Cell<f64>,
+     pub predict: std::cell::Cell<f64>,
++    /// The `to_v` share's own two phases (#242), zero when it is off. They sit
++    /// inside the span `wait` measures for the MLP call that follows, so they
++    /// are reported separately rather than folded into it.
++    pub attn_wait: std::cell::Cell<f64>,
++    pub attn_predict: std::cell::Cell<f64>,
+     pub calls: std::cell::Cell<u64>,
+     /// Tiles `tile_of` had to copy because the buffer was not f16-aligned.
+     /// Zero is the claim that the zero-copy path ran, rather than an
+     /// inference drawn from `convert` being small.
+     pub copies: std::cell::Cell<u64>,
++    /// Per-block phase timings, appended when the trace env is set.
++    #[cfg(feature = "coreml")]
++    pub trace: std::cell::RefCell<Vec<BlockTrace>>,
+ }
+ 
+ impl AneSpent {
+@@ -512,9 +556,38 @@ impl Dit {
+         use half::f16;
+         let stream = self.ops.stream();
+         let tokens = h.shape()[1];
++        let tiles = tokens.div_ceil(TILE);
++        // Per-call phase timings for the dual-axis timeline, dumped when
++        // `APXINF_QWEN_IMAGE_ANE_TRACE` names a file.
++        let wall = Instant::now();
++        let mut traced = BlockTrace {
++            step: (ane.spent.calls.get() as usize) / super::weights::BLOCKS,
++            block: index,
++            ..Default::default()
++        };
+         let dense = |w: &Q4| w.weight.dequantize(&w.scales, &w.biases, 64, 4);
+         let x = h.contiguous()?;
+         let attn_input = f.norm.call(&x, mod1)?;
++        // The Neural Engine's `to_v` contraction columns. Splitting the
++        // contracted axis means the two partial products *add*, the same
++        // shape of split as the MLP's `out`. The feed is queued before the
++        // GPU's q/k work so it retires first on this in-order stream, which
++        // is what lets the ANE's predict overlap the GPU instead of waiting
++        // at the end of attention for it (#242, the Phase A failure mode).
++        let vfeed = match (&ane.offload, super::ane::V_COLS()) {
++            (Offload::Ane(_), cols) if cols > 0 => {
++                let feed = attn_input
++                    .slice_axis(2, DIM - cols, DIM)?
++                    .pad(&[0, 0, 0], &[0, tiles * TILE - tokens, 0])?
++                    .reshape(&[tiles, TILE, cols])?
++                    .transpose(&[0, 2, 1])?
++                    .cast(MlxDType::F16)?
++                    .contiguous()?;
++                stream.async_eval(&[feed.clone()])?;
++                Some(feed)
++            }
++            _ => None,
++        };
+         let q = f.qk.call(
+             &attn_input,
+             &dense(&b.to_q)?,
+@@ -533,7 +606,41 @@ impl Dit {
+             key_text,
+             true,
+         )?;
+-        let v = f.value.call(&attn_input, &dense(&b.to_v)?, value_text)?;
++        let v = match (&ane.offload, vfeed) {
++            (Offload::Ane(programs), Some(feed)) => {
++                let cols = super::ane::V_COLS();
++                // The GPU's own partial product over the leading columns; the
++                // packed `b.to_v` was narrowed to them in `gpu_share`.
++                let v_gpu = b
++                    .to_v
++                    .apply(&attn_input.slice_axis(2, 0, DIM - cols)?.contiguous()?)?;
++                stream.async_eval(&[v_gpu.clone()])?;
++                let waited = Instant::now();
++                let fed = feed.to_bytes_ready()?;
++                traced.attn_wait_ms = waited.elapsed().as_secs_f64() * 1e3;
++                ane.spent.add(&ane.spent.attn_wait, waited);
++                let mut y = Vec::with_capacity(2 * tiles * DIM * TILE);
++                for tile in fed.chunks_exact(2 * cols * TILE) {
++                    let predicted = Instant::now();
++                    let out = programs.predict_v(index, &super::ane::tile_of(tile))?;
++                    let ms = predicted.elapsed().as_secs_f64() * 1e3;
++                    ane.spent.add(&ane.spent.attn_predict, predicted);
++                    traced.attn_predict_ms += ms;
++                    y.extend_from_slice(super::ane::as_bytes(&out));
++                }
++                let share = Array::from_bytes(stream, &[tiles, DIM, TILE], MlxDType::F16, &y)?
++                    .transpose(&[0, 2, 1])?
++                    .reshape(&[1, tiles * TILE, DIM])?
++                    .slice_axis(1, 0, tokens)?
++                    .cast(MlxDType::BF16)?;
++                let v = v_gpu.add(&share)?;
++                // The head reshape and the text prefix concat the fused
++                // `MppGemmHeadsWithPrefix` epilogue performs, decomposed.
++                let v = v.reshape(&[1, tokens, HEADS, HEAD_DIM])?.transpose(&[0, 2, 1, 3])?;
++                Array::concat(&[value_text, &v], 2)?
++            }
++            _ => f.value.call(&attn_input, &dense(&b.to_v)?, value_text)?,
++        };
+         let scale = (HEAD_DIM as f64).powf(-0.5) as f32;
+         let o = q
+             .sdpa(&k, &v, scale, false, None)?
+@@ -548,7 +655,6 @@ impl Dit {
+         )?;
+         let (x, mlp_input) = f.residual_norm.call(&x, &attention, mod1, mod2)?;
+         let (up, params, inverse) = ane.scales.call(&mlp_input)?;
+-        let tiles = tokens.div_ceil(TILE);
+         let feed = mlp_input
+             .mul(&up.cast(MlxDType::BF16)?)?
+             .pad(&[0, 0, 0], &[0, tiles * TILE - tokens, 0])?
+@@ -571,34 +677,46 @@ impl Dit {
+         let offload = match &ane.offload {
+             Offload::Ane(programs) => {
+                 let fed = feed.to_bytes_ready()?;
++                traced.wait_ms = waited.elapsed().as_secs_f64() * 1e3;
+                 ane.spent.add(&ane.spent.wait, waited);
+                 let mut y = Vec::with_capacity(fed.len());
+                 for tile in fed.chunks_exact(2 * DIM * TILE) {
+                     let converted = Instant::now();
+                     let tile = super::ane::tile_of(tile);
++                    let ms = converted.elapsed().as_secs_f64() * 1e3;
+                     ane.spent.add(&ane.spent.convert, converted);
++                    traced.convert_ms += ms;
+                     if matches!(tile, std::borrow::Cow::Owned(_)) {
+                         ane.spent.copies.set(ane.spent.copies.get() + 1);
+                     }
+                     let predicted = Instant::now();
+                     let out = programs.predict(index, &tile, r, s)?;
++                    let ms = predicted.elapsed().as_secs_f64() * 1e3;
+                     ane.spent.add(&ane.spent.predict, predicted);
++                    traced.predict_ms += ms;
+                     let converted = Instant::now();
+                     y.extend_from_slice(super::ane::as_bytes(&out));
++                    let ms = converted.elapsed().as_secs_f64() * 1e3;
+                     ane.spent.add(&ane.spent.convert, converted);
++                    traced.convert_ms += ms;
+                 }
+                 Array::from_bytes(stream, &[tiles, DIM, TILE], MlxDType::F16, &y)?
+             }
+             Offload::Sim(sim) => {
++                traced.wait_ms = waited.elapsed().as_secs_f64() * 1e3;
+                 ane.spent.add(&ane.spent.wait, waited);
+                 let predicted = Instant::now();
+                 let y = sim.call(index, &feed, r, s)?;
+                 stream.eval(&[y.clone()])?;
++                let ms = predicted.elapsed().as_secs_f64() * 1e3;
+                 ane.spent.add(&ane.spent.predict, predicted);
++                traced.predict_ms = ms;
+                 y
+             }
+         };
+         ane.spent.calls.set(ane.spent.calls.get() + 1);
++        traced.wall_ms = wall.elapsed().as_secs_f64() * 1e3;
++        ane.spent.trace.borrow_mut().push(traced);
+         let offload = offload
+             .transpose(&[0, 2, 1])?
+             .reshape(&[1, tiles * TILE, DIM])?
+diff --git a/crates/apxinf-model/src/metal_qwen_image/mod.rs b/crates/apxinf-model/src/metal_qwen_image/mod.rs
+index e8a9be64..053b2af9 100644
+--- a/crates/apxinf-model/src/metal_qwen_image/mod.rs
++++ b/crates/apxinf-model/src/metal_qwen_image/mod.rs
+@@ -195,10 +195,21 @@ fn ane_share(
+         eprintln!("Qwen-Image: ANE MLP split disabled: {why}; GPU-only");
+         return Ok(None);
+     }
++    if let Some(why) = ane::v_split_refusal() {
++        eprintln!("Qwen-Image: ANE MLP split disabled: {why}; GPU-only");
++        return Ok(None);
++    }
+     if let Some(why) = ane_sim::refusal() {
+         eprintln!("Qwen-Image: ANE MLP split disabled: {why}; GPU-only");
+         return Ok(None);
+     }
++    if ane::V_COLS() > 0 && ane_sim::requested().is_some() {
++        eprintln!(
++            "Qwen-Image: ANE to_v share needs the real Core ML programs (the GPU simulation \
++             narrows the blocks differently); GPU-only"
++        );
++        return Ok(None);
++    }
+     match ane::memory_gate() {
+         Ok(facts) => eprintln!("Qwen-Image: ANE MLP split admitted by the memory gate: {facts}"),
+         Err(facts) => {
+@@ -206,6 +217,14 @@ fn ane_share(
+             return Ok(None);
+         }
+     }
++    if ane::V_COLS() > 0 {
++        eprintln!(
++            "Qwen-Image: ANE attention to_v share (#242): {} of {} contraction columns, \
++             a second program and a second predict per block, and not the shipped default",
++            ane::V_COLS(),
++            DIM,
++        );
++    }
+     let offload = match ane_sim::requested() {
+         Some(precision) => {
+             eprintln!(
+@@ -616,15 +635,26 @@ impl ImageRuntime for QwenImage {
+             if let Some(s) = step.ane_spent() {
+                 eprintln!(
+                     "qimage-timing: ane_block wait={:.3}s convert={:.3}s predict={:.3}s \
++                     attn_wait={:.3}s attn_predict={:.3}s \
+                      calls={} copies={} per_call={:.2}ms",
+                     s.wait.get(),
+                     s.convert.get(),
+                     s.predict.get(),
++                    s.attn_wait.get(),
++                    s.attn_predict.get(),
+                     s.calls.get(),
+                     s.copies.get(),
+                     1e3 * (s.wait.get() + s.convert.get() + s.predict.get())
+                         / s.calls.get().max(1) as f64
+                 );
++                if let Ok(path) = std::env::var("APXINF_QWEN_IMAGE_ANE_TRACE") {
++                    let records: Vec<String> =
++                        s.trace.borrow().iter().map(|t| t.to_json()).collect();
++                    let _ = std::fs::write(
++                        &path,
++                        format!("[{}]\n", records.join(",")),
++                    );
++                }
+             }
+         }
+         // Release the DiT and its cached buffers before decoding, as mflux
+diff --git a/doc/qwen-image-ane-offload/attn-v-split-design.md b/doc/qwen-image-ane-offload/attn-v-split-design.md
+new file mode 100644
+index 00000000..352038ef
+--- /dev/null
++++ b/doc/qwen-image-ane-offload/attn-v-split-design.md
+@@ -0,0 +1,109 @@
++# `to_v` contracted-axis split to the Neural Engine — design (#242, owner-approved continuation)
++
++Owner protocol (issue #242, 2026-11-09): a split design first, with the ANE
++side's shapes confirmed compilable; then a **single projection** A/B under the
++full measurement discipline (fresh process, same window, reversed reruns,
++parity gate, swap-clean, before/after dual-axis timeline). This document is
++step 1; the A/B receipts land in the EngineTailor run archive.
++
++## Which projections are candidates, and which split each can express
++
++`to_q`/`to_k`/`to_v`/`to_out` are four separate 4096×4096 affine-Q4
++projections (`weights.rs`). Offloading a *share* of one means the ANE's
++partial product and the GPU's must **add** on the GPU — the only shape the
++shipped MLP split has. On that constraint the design space collapses:
++
++| projection | output-column split | contracted-axis split | status |
++|---|---|---|---|
++| `to_out` | concat, not a sum | sums, but its input only exists after SDPA | Phase A measured it (heads on the contraction axis): **+8.6%, STOP** |
++| `to_q`, `to_k` | concat, not a sum | sums, but the partial must return **before** norm/RoPE | never measured (option B, skipped) |
++| `to_v` | concat, not a sum | sums, and `v` has **no norm and no RoPE** — the partial can be added right after the GEMM | never measured — **first subject** |
++
++`to_v` is the first subject because it is the cheapest decomposition that is
++still faithful to the owner's "single projection" instruction: no norm/RoPE
++re-implementation, no weight-layout risk, and the ANE predict is queued
++while the GPU still has `to_q`/`to_k` to run — the one structural difference
++from Phase A, whose ANE call had nothing to hide under and paid +8.6% for it.
++
++## Boundary with softmax/KV
++
++The ANE program ends **before** softmax: it computes only the partial
++product `attn_input[:, DIM-n:] × W_v[:, DIM-n:]ᵀ → v_partial [T, 4096]`. The
++GPU keeps the leading columns, adds the two partials, then performs the head
++reshape, the text-prefix concat, SDPA, and everything downstream unchanged.
++The sync point sits between the `to_v` GEMM and SDPA — inside attention, as
++option B always does; whether the ANE's serial host time hides under the
++GPU's `to_q`/`to_k` queue is the question the A/B answers.
++
++## ANE side: shapes, weights, compile feasibility
++
++Per block, one extra Core ML program when `APXINF_QWEN_IMAGE_ANE_V_COLS=n`
++is set (default 0 = off = rollback):
++
++```
++input  x  fp16 [1, n, 1, 1152]      (trailing contraction cols, channels first)
++weight   fp16 [4096, n, 1, 1]        (dequantized trailing cols of to_v)
++output y  fp16 [1, 4096, 1, 1152]
++```
++
++- One FP16 1×1 convolution; no INT8, no `r`/`s` scaling pair (weights and
++  input are FP16 already, so the program reproduces the GPU's arithmetic
++  without a scaling round trip).
++- At the A/B share (n = 2048, 50%) the program carries 2048×4096×2 B =
++  16.8 MB per block, 537 MB across 32 blocks. The measured residency wall on
++  this 16 GB host sits between 7.12 and 7.88 GB of resident programs; the
++  shipped INT8 MLP base is 2.94 GB, so the A/B peak (~3.5 GB) is far under it.
++- **Compile feasibility is already proven for this exact shape class**: the
++  Phase A `to_out` share at 8 heads compiled and ran 32 of these programs
++  (K=1024→4096 FP16 conv over TILE=1152; `source=compile` in the receipts).
++  The A/B's own install re-confirms it (`v_programs=32`).
++- Cache manifest is its own key (`qwen-image21/attn-v-contracted/v1`) with
++  the column count in it (A47: a tier that hits the cache was not the tier
++  that was asked for). The MLP programs' key is untouched — a v-share change
++  must not invalidate 2.94 GB of cached MLP programs.
++
++## GPU side
++
++`gpu_share` narrows `b.to_v` to the leading `DIM - n` contraction columns
++(group-64 aligned slices of the packed weight, scales, and biases); the
++candidate arm computes its partial with `Q4::apply` on the sliced weight and
++adds the ANE's FP16 partial back in BF16. The control arm (n unset) keeps
++byte-identical wiring: `gpu_share`'s slice is then the whole weight and the
++block takes the existing fused `MppGemmHeadsWithPrefix` path.
++
++## What the arithmetic predicts (measured terms only, from the round-25 recipe)
++
++The recipe's rule — `GPU wall recovered > work moved / (Engine rate ×
++contention factor)` — with this round's measured terms:
++
++- work moved per call at n=2048: 2048×4096×1152 = 9.66 GMAC;
++- Engine rate under contention: 0.55 × the standalone ~1.9 TMAC/s for this
++  shape class → ~1.0 TMAC/s → ~9.4 ms of ANE predict, plus ~4.5 ms of
++  measured per-call host/copy overhead → ~14 ms of serial host time;
++- GPU work queued behind the feed (to_q + to_k + the GPU's v partial):
++  ~18–20 ms — so the ANE call *can* hide, unlike Phase A;
++- GPU wall recovered: ~4.8 ms of `to_v` arithmetic at the GPU's ~2 TMAC/s,
++  lossy at ~⅔ → ~3 ms.
++
++Net prediction: somewhere between −1% and +1% e2e — under the KEEP bar
++(≥2% with CI95 above 0) on either sign, so the A/B is a falsification probe
++either way, and the mechanism the timeline shows (hidden vs exposed ANE
++serial time) is the reusable result.
++
++## Parity gate on this target
++
++The owner's protocol names the Clef-line gate (`42/42`, `max|Δp| ≤ 0.035`) —
++a teacher-forced probability-delta harness that does not exist on this image
++target; its equivalent here, per the round's established reviewed-tolerance
++protocol, is: share-off output **byte-identical** to the unmodified binary,
++and share-on vs share-off same-seed renders passing PSNR ≥ 40 dB, mean |Δ|
++≤ 0.5/255, zero pixels Δ ≥ 32 — all comfortably inside FP16-rounding
++territory (Phase A measured PSNR 51.09 dB / mean |Δ| ≈ 0.2 / hottest 3.17 for
++the same arithmetic shape). The mapping is flagged to the owner in the run
++report so the gate can be re-specified if a different bar was meant.
++
++## Red lines honored
++
++Serial measurement on the 16 GB host; no new measurement when swap used
++exceeds 8 GB (checked per arm); every arm records `vm_stat` swapouts and a
++non-zero delta discards the arm.
