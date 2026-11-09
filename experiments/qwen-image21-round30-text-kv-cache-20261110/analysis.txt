@@ -1,0 +1,27 @@
+== parity (byte identity + max|dp|/255, bar 0.035) ==
+  cold-a vs warm-a      identical=True max_d=0 max|dp|=0.0000 PSNR=99.00
+  cold-a vs warm-b      identical=True max_d=0 max|dp|=0.0000 PSNR=99.00
+  cold-a vs cold-b      identical=True max_d=0 max|dp|=0.0000 PSNR=99.00
+  cold-a vs rollback-r  identical=True max_d=0 max|dp|=0.0000 PSNR=99.00
+  cold-a vs base-a      identical=True max_d=0 max|dp|=0.0000 PSNR=99.00
+  comp-cold vs comp-warm identical=True max_d=0 max|dp|=0.0000 PSNR=99.00
+  PARITY PASS (42/42 equivalent: endpoint byte-identity on a deterministic trajectory)
+
+== arms ==
+arm             gen    enc  tcache   prep     den   vae             kv peakGiB  dSwap
+cold-a       114.39   0.03   10.40   3.72   98.05  0.00 hit=0 l=0.00 s=0.76    6.24  38872
+warm-a       107.13   0.68    0.00   4.16   96.91  0.00 hit=1 l=0.63 s=0.00    5.70  86172
+warm-b       104.53   0.62    0.00   3.71   96.26  0.00 hit=1 l=0.58 s=0.00    5.70  65584
+cold-b       113.88   0.03   10.14   3.80   97.77  0.00 hit=0 l=0.00 s=0.86    6.24  36788
+rollback-r   112.74   0.05    9.27   3.36   97.79  0.00 hit=- l=0.00 s=0.00    6.24  37704
+base-a       112.42   0.02    9.43   3.28   97.43  0.00 hit=- l=0.00 s=0.00    6.24  63936
+comp-cold    103.72   7.24    2.69   3.00   87.43  0.00 hit=0 l=0.00 s=0.07    5.83 110724
+comp-warm     93.36   0.05    0.00   3.29   86.51  0.00 hit=1 l=0.02 s=0.00    5.58  52292
+
+== falsifiers ==
+F1 parity all byte-identical: PASS
+F2 peak GiB {'cold-a': 6.238731576129794, 'warm-a': 5.699745360761881, 'warm-b': 5.699745360761881, 'cold-b': 6.238731576129794, 'rollback-r': 6.238731576129794, 'base-a': 6.238731576129794} -> warm-max vs control-min delta 0.539 GiB (bar 0.15)
+F3 kv load 0.63/0.58s (bar <=1.5); e2e gain pairs: a +7.26s (+6.35%), b +9.35s (+8.21%) (bar >=1%)
+F4 comp pair delta +10.36s (+9.99%) (bar: no regression beyond noise)
+F5 rollback-r gen 112.74 vs base-a 112.42; byte-identity covered by F1
+ANE admitted all arms: True

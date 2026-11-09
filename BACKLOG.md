@@ -14,6 +14,20 @@
   值由首绘决定；首绘付 store 0.86–1.46 s。Evidence:
   runs/qwen-image21-round31-demo-loop-20261110、
   experiments/qwen-image21-round31-demo-loop-20261110。
+## 2026-11-10 qwen-image21 B+ 实测登记（round 30，owner 准入裁定前不算翻状态）
+
+- **qwen-image21-text-kv-cache（B+）— TESTED_KEEP（实测 KEEP，待 owner 准入
+  裁定）**。round-23（#239）登记后从未测量的方向，round-30（#259）实测：
+  ABBA pair a −6.35% / pair b −8.21% e2e 每命中 @512² long（control 簇
+  spread 1.7%）；parity 6/6 位级（max|Δp|=0）；peak 6.24→5.70 GiB；KV load
+  0.58–0.63 s；回滚臂 ≡ 未改二进制 ≡ cold 簇；round-2 pair b 复现 −7.52%。
+  实现 apxinf `agent/text-kv-cache-902acd870cf5` @ eef5e4ad（默认开、
+  `APXINF_QWEN_IMAGE_TEXT_KV_CACHE=0` 回滚）。如实入账：首绘付 ~1.6 s
+  store；命中场景 = 重掷/复跑/截断尾编辑（同 round-22 B）；F_NOCACHE 探针
+  reject 回退。口径申报：「swap 干净」字面条文在本机 churn 下不可达，留
+  owner 裁定是否需平静机窗复测。Evidence:
+  runs/qwen-image21-round30-text-kv-cache-20261110、
+  experiments/qwen-image21-round30-text-kv-cache-20261110。
 
 ## 2026-11-08 qwen-image21 M4 优化线收尾登记（round 20 提议，owner 确认前不算翻状态）
 

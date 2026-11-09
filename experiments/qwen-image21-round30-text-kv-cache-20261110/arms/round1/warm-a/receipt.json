@@ -1,0 +1,108 @@
+{
+ "arm": "warm-a",
+ "binary": "/Users/haiyan-mini/src/apxinf-metal/text-kv-cache-902acd870cf5/target/release/apxinf",
+ "kv_switch": "1",
+ "kv_dir": "KA",
+ "prompt": "long",
+ "seed": 44,
+ "rc": 0,
+ "wall_s": 168.81857705116272,
+ "swap_used_mb_before": 1374.56,
+ "vm_deltas": {
+  "Swapouts": 86172,
+  "Swapins": 83661,
+  "Pageouts": 353
+ },
+ "parsed": {
+  "text_encode": [
+   0.684
+  ],
+  "text_cache": [
+   0.0
+  ],
+  "step_prepare": [
+   4.16
+  ],
+  "denoise_loop": [
+   96.909
+  ],
+  "vae": [],
+  "generated": [
+   107.13
+  ],
+  "steps_ms": [
+   3.5,
+   3232.8,
+   3199.7,
+   3199.6,
+   3176.8,
+   3176.4,
+   3187.4,
+   3416.7,
+   0.3,
+   0.3,
+   3277.1,
+   3179.5,
+   3202.8,
+   3248.2,
+   3296.7,
+   0.5,
+   0.4,
+   0.4,
+   0.4,
+   3335.0,
+   0.7,
+   0.5,
+   0.4,
+   3403.2,
+   3400.3,
+   3410.9,
+   3367.3,
+   0.4,
+   3395.3,
+   3402.5,
+   3397.2,
+   3405.1,
+   3403.0,
+   3560.8,
+   3413.1,
+   3369.8,
+   3412.6,
+   3414.9,
+   3569.5,
+   3442.3
+  ],
+  "kv_hits": [
+   "1"
+  ],
+  "kv_load_s": [
+   0.628
+  ],
+  "kv_store_s": [],
+  "encode_hits": [],
+  "memory": {
+   "active": 1013235376,
+   "cache": 792985640,
+   "peak": 6120054980
+  },
+  "ane_block": {
+   "wait": 71.316,
+   "convert": 0.565,
+   "predict": 26.519,
+   "calls": 960,
+   "copies": 0
+  },
+  "ane_admitted": true,
+  "ane_disabled": false,
+  "text_cache_calls": [
+   "0"
+  ],
+  "steps_skip": 10,
+  "steps_compute": 30,
+  "step_first_half_ms": 3252.2785714285715,
+  "step_second_half_ms": 3424.3066666666664,
+  "step_drift_ratio": 1.0528946372396788
+ },
+ "churn_flagged": true,
+ "status": "complete"
+}
