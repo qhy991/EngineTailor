@@ -1,0 +1,296 @@
+diff --git a/crates/apxinf-model/src/metal_qwen_image/ane.rs b/crates/apxinf-model/src/metal_qwen_image/ane.rs
+index 1ea75efa..c00f9d72 100644
+--- a/crates/apxinf-model/src/metal_qwen_image/ane.rs
++++ b/crates/apxinf-model/src/metal_qwen_image/ane.rs
+@@ -27,15 +27,28 @@ use std::time::Instant;
+ /// overrides it. 6656 of 12288 is 54.2%.
+ pub const DEFAULT_ANE_ROWS: usize = 6656;
+ 
+-/// Whether `rows` is a split the program builder can actually express: the
+-/// GPU's share has to divide the fused SwiGLU's groups, and the ANE's INT8
+-/// and FP16 halves both have to be non-empty and within the FP16 conv's
+-/// channel limit.
++/// Whether `rows` is a split the program builder can actually express.
++///
++/// The GPU's share has to divide the fused SwiGLU's groups either way, and
++/// has to stay non-empty because [`gpu_share`] slices its weights by it. The
++/// rest is the recipe's, which is why this takes it rather than reading the
++/// environment: the INT8 recipe carries `out`'s FP16 half as one unsplit
++/// conv, so that half has to be non-empty and within [`FP16_K`], while the
++/// all-FP16 recipe sums `out` from [`k_chunks`] and so has no width to
++/// overrun.
++pub fn valid_split_for(rows: usize, fp16_only: bool) -> bool {
++    let gpu_share_is_whole_groups = rows < MLP && (MLP - rows) % 64 == 0;
++    gpu_share_is_whole_groups
++        && if fp16_only {
++            rows > 0
++        } else {
++            OUT_INT8 < rows && rows - OUT_INT8 <= FP16_K
++        }
++}
++
++/// [`valid_split_for`] under the recipe this process is configured for.
+ pub fn valid_split(rows: usize) -> bool {
+-    rows <= MLP
+-        && (MLP - rows) % 64 == 0
+-        && OUT_INT8 < rows
+-        && rows - OUT_INT8 <= 4096
++    valid_split_for(rows, fp16_only())
+ }
+ 
+ /// The configured ANE share. `APXINF_QWEN_IMAGE_ANE_ROWS` moves the split for
+@@ -61,7 +74,14 @@ pub fn split_refusal() -> Option<String> {
+     match raw.parse::<usize>() {
+         Ok(rows) if valid_split(rows) => None,
+         Ok(rows) => Some(format!(
+-            "APXINF_QWEN_IMAGE_ANE_ROWS={rows} is not a split this builder can express              (needs {OUT_INT8} < rows <= {MLP}, rows - {OUT_INT8} <= 4096,              and ({MLP} - rows) divisible by 64)"
++            "APXINF_QWEN_IMAGE_ANE_ROWS={rows} is not a split this builder can express \
++             under the {} recipe (needs {}, and ({MLP} - rows) divisible by 64)",
++            if fp16_only() { "all-FP16" } else { "INT8" },
++            if fp16_only() {
++                format!("0 < rows < {MLP}")
++            } else {
++                format!("{OUT_INT8} < rows < {MLP} and rows - {OUT_INT8} <= {FP16_K}")
++            }
+         )),
+         Err(_) => Some(format!("APXINF_QWEN_IMAGE_ANE_ROWS={raw:?} is not a number")),
+     }
+@@ -115,6 +135,44 @@ fn refusal_for(value: Option<&str>) -> Option<String> {
+     })
+ }
+ 
++/// Widest contraction one FP16 conv should carry. Convs over a longer K fall
++/// off a cliff on this hardware rather than failing: apple-ane lesson L2
++/// measured 1.49 TF/s over K=12288 against 4.00 TF/s for the same work as
++/// 4096-wide convs summed, and L17 repeats it for `12288->4096` on the M4.
++/// Output channels carry no such limit (L17 measures `4096->12288` FP16 at
++/// 6.6-7.8 TF/s, L22 `4096->6144`), so only `out` is split here.
++const FP16_K: usize = 4096;
++
++/// Whether to build the all-FP16 recipe instead of the shipped INT8 one.
++///
++/// Measurement scaffolding for #236: it answers whether the 6.7 dB H2 left
++/// inside the Core ML program is our INT8 quantization or the Neural Engine's
++/// own arithmetic. It is not a production path, it is not the default, and it
++/// roughly doubles the resident program bytes.
++pub fn fp16_only() -> bool {
++    std::env::var("APXINF_QWEN_IMAGE_ANE_FP16_ONLY").is_ok_and(|v| v == "1")
++}
++
++/// Why `APXINF_QWEN_IMAGE_ANE_FP16_ONLY` could not be read as an answer, if
++/// it could not. An arm that silently fell back to INT8 would be reported
++/// under the other recipe's name, so this refuses rather than defaults.
++pub fn fp16_only_refusal() -> Option<String> {
++    let raw = std::env::var("APXINF_QWEN_IMAGE_ANE_FP16_ONLY").ok()?;
++    (!matches!(raw.as_str(), "0" | "1")).then(|| {
++        format!("APXINF_QWEN_IMAGE_ANE_FP16_ONLY={raw:?} is neither 1 nor 0")
++    })
++}
++
++/// K-split sizes for a contraction over `k` channels, none wider than
++/// [`FP16_K`]. 6656 becomes `[4096, 2560]`.
++fn k_chunks(k: usize) -> Vec<usize> {
++    let mut sizes: Vec<usize> = std::iter::repeat(FP16_K).take(k / FP16_K).collect();
++    if k % FP16_K != 0 {
++        sizes.push(k % FP16_K);
++    }
++    sizes
++}
++
+ fn env_mb(name: &str, default: u64) -> u64 {
+     std::env::var(name)
+         .ok()
+@@ -254,8 +312,68 @@ fn columns(w: &[f16], cols: usize, start: usize, end: usize) -> Vec<f16> {
+         .collect()
+ }
+ 
+-/// One block's Core ML program from its stored (separate) gate/up and `out`.
++/// One block's Core ML program, in whichever recipe is configured.
+ fn program(gate: &Q4, up: &Q4, out: &Q4) -> Result<Package> {
++    if fp16_only() {
++        program_fp16(gate, up, out)
++    } else {
++        program_int8(gate, up, out)
++    }
++}
++
++/// The all-FP16 recipe: the same graph with no quantization anywhere.
++///
++/// `gate` and `up` contract over `DIM` = 4096 and so stay one conv each
++/// however many rows they produce. `out` contracts over the share itself,
++/// 6656 rows at the default, so it is summed from K-chunks no wider than
++/// [`FP16_K`]; splitting on the contracted axis means the parts add, where
++/// splitting an output axis would mean concatenating them.
++///
++/// The weights handed in are already FP16, so these convs reproduce them
++/// exactly and this program has no weight-representation error at all. What
++/// it costs is bytes: 52 MiB per projection against 26 MiB for INT8.
++fn program_fp16(gate: &Q4, up: &Q4, out: &Q4) -> Result<Package> {
++    let wg = dense(gate, (GPU_ROWS(), MLP), (0, DIM))?;
++    let wu = dense(up, (GPU_ROWS(), MLP), (0, DIM))?;
++    let wo = dense(out, (0, DIM), (GPU_ROWS(), MLP))?;
++
++    let mut b = ProgramBuilder::new();
++    let x = b.input("x", &[1, DIM, 1, TILE])?;
++    let r = b.input("r", &[1, 1, 1, 1])?;
++    let s = b.input("s", &[1, 1, 1, 1])?;
++    let g = b.conv_fp16(&x, &wg, &[ANE_ROWS(), DIM, 1, 1])?;
++    let g = b.mul(&g, Operand::Var(&r), None)?;
++    let u = b.conv_fp16(&x, &wu, &[ANE_ROWS(), DIM, 1, 1])?;
++    let u = b.mul(&u, Operand::Var(&r), None)?;
++    let half = b.mul(&g, Operand::Scalar(f16::from_f32(0.5)), None)?;
++    let t = b.tanh(&half)?;
++    let t1 = b.add(&t, Operand::Scalar(f16::ONE), None)?;
++    let silu = b.mul(&half, Operand::Var(&t1), None)?;
++    let m = b.mul(&silu, Operand::Var(&u), None)?;
++    let m = b.mul(&m, Operand::Var(&s), None)?;
++
++    let sizes = k_chunks(ANE_ROWS());
++    let parts = b.split(&m, &sizes, 1)?;
++    let mut start = 0;
++    let mut y: Option<_> = None;
++    for (part, width) in parts.iter().zip(&sizes) {
++        let w = columns(&wo, ANE_ROWS(), start, start + width);
++        let last = start + width == ANE_ROWS();
++        let name = (last && y.is_some()).then_some("y");
++        let c = b.conv_fp16(part, &w, &[DIM, *width, 1, 1])?;
++        y = Some(match y {
++            None => c,
++            Some(acc) => b.add(&acc, Operand::Var(&c), name)?,
++        });
++        start += width;
++    }
++    let y = y.expect("k_chunks is never empty");
++    b.finish(&[&y])
++}
++
++/// The shipped recipe: gate, up and `out`'s first `OUT_INT8` columns as INT8,
++/// the rest of `out` as FP16.
++fn program_int8(gate: &Q4, up: &Q4, out: &Q4) -> Result<Package> {
+     let (qg, sg) = int8_rows(&dense(gate, (GPU_ROWS(), MLP), (0, DIM))?, DIM);
+     let (qu, su) = int8_rows(&dense(up, (GPU_ROWS(), MLP), (0, DIM))?, DIM);
+     let wo = dense(out, (0, DIM), (GPU_ROWS(), MLP))?;
+@@ -331,9 +449,13 @@ fn manifest(identity: &[String], block: usize, hardware: &str) -> String {
+     // a cache hit across ratios would serve one experiment's weights to
+     // another's run.
+     let gpu_rows = GPU_ROWS();
++    // The all-FP16 arm genuinely has no INT8 columns, so reporting its real
++    // count both separates the two recipes in the cache and leaves the
++    // shipped recipe's key byte-identical to what is already on disk.
++    let out_int8 = if fp16_only() { 0 } else { OUT_INT8 };
+     format!(
+         "{{\"recipe\":\"{RECIPE}\",\"block\":{block},\"weights\":[{}],\
+-         \"ane_rows\":[{gpu_rows},{MLP}],\"out_int8\":{OUT_INT8},\"tile\":{TILE},\
++         \"ane_rows\":[{gpu_rows},{MLP}],\"out_int8\":{out_int8},\"tile\":{TILE},\
+          \"inputs\":\"x fp16[1,{DIM},1,{TILE}] r,s fp16[1,1,1,1]\",\
+          \"program\":\"mlprogram spec9 CoreML8 fp16\",\"units\":\"cpu_and_ne\",\
+          \"hardware\":\"{hardware}\"}}\n",
+@@ -689,6 +811,26 @@ Pages purgeable:                                 174.
+         assert!(spent < 60.0, "cpu_seconds reported an implausible {spent}s");
+     }
+ 
++    /// `out` contracts over the Neural Engine's share, which is wider than
++    /// one FP16 conv should carry, so the all-FP16 recipe sums it from
++    /// chunks. Getting a chunk size wrong would not fail: it would build a
++    /// slower program, or one whose parts no longer cover the share, and the
++    /// render would come back subtly wrong instead of refusing.
++    #[test]
++    fn the_fp16_recipe_splits_out_into_chunks_that_cover_the_share() {
++        for k in [1usize, 64, 4095, 4096, 4097, 6144, 6656, 8192, 12288] {
++            let sizes = k_chunks(k);
++            assert_eq!(sizes.iter().sum::<usize>(), k, "chunks must cover K={k}");
++            assert!(!sizes.is_empty(), "K={k} produced no conv");
++            assert!(
++                sizes.iter().all(|&w| w > 0 && w <= FP16_K),
++                "K={k} produced a chunk outside (0, {FP16_K}]: {sizes:?}"
++            );
++        }
++        assert_eq!(k_chunks(ANE_ROWS()), vec![4096, 2560], "the default split");
++        assert_eq!(k_chunks(4096), vec![4096], "an exact fit is one conv, not two");
++    }
++
+     /// The default is on, which puts the degradation the README records on
+     /// the path a caller gets without asking for it. Two things have to hold
+     /// for that to be a decision rather than an accident: the rollback keeps
+@@ -794,6 +936,48 @@ Pages purgeable:                                 174.
+         assert!(valid_split(DEFAULT_ANE_ROWS), "the shipped default must be buildable");
+     }
+ 
++    /// The share sweep (#236) asks for tiers above 6656, which only the
++    /// all-FP16 recipe can build. The two recipes disagree because
++    /// `program_int8` carries `out`'s FP16 half as one conv over
++    /// `rows - OUT_INT8` channels, while `program_fp16` sums `out` from
++    /// `k_chunks`. Reading the cap as the builder's rather than the INT8
++    /// recipe's is what refused those tiers by name before this test.
++    #[test]
++    fn the_all_fp16_recipe_can_express_shares_the_int8_one_cannot() {
++        for rows in [7680usize, 8704, 9728, 10752] {
++            assert!(
++                valid_split_for(rows, true),
++                "the sweep's {rows}-row tier is buildable as all-FP16"
++            );
++            assert!(
++                !valid_split_for(rows, false),
++                "{rows} would overrun the INT8 recipe's single FP16 out conv"
++            );
++            assert_eq!(
++                k_chunks(rows).iter().sum::<usize>(),
++                rows,
++                "the chunks the FP16 recipe would build have to cover {rows}"
++            );
++        }
++        for rows in [6144usize, 6656] {
++            assert!(valid_split_for(rows, true), "{rows} is buildable either way");
++            assert!(valid_split_for(rows, false), "{rows} is buildable either way");
++        }
++    }
++
++    /// `gpu_share` slices gate/up rows and `out` columns by `GPU_ROWS()`, so
++    /// a share that leaves the GPU nothing is not a split, it is a different
++    /// program. No recipe may express it.
++    #[test]
++    fn no_recipe_hands_the_whole_mlp_to_the_neural_engine() {
++        for fp16_only in [true, false] {
++            assert!(!valid_split_for(MLP, fp16_only), "leaves the GPU no rows");
++            assert!(!valid_split_for(0, fp16_only), "leaves the engine no rows");
++            assert!(!valid_split_for(MLP + 64, fp16_only), "more rows than the MLP has");
++        }
++        assert!(valid_split_for(MLP - 64, true), "one SwiGLU group is still a GPU share");
++    }
++
+     #[test]
+     fn a_split_is_valid_only_when_the_builder_can_express_it() {
+         // The tiers the ratio sweep asks for (#236).
+diff --git a/crates/apxinf-model/src/metal_qwen_image/mod.rs b/crates/apxinf-model/src/metal_qwen_image/mod.rs
+index e8a9be64..b3c509bf 100644
+--- a/crates/apxinf-model/src/metal_qwen_image/mod.rs
++++ b/crates/apxinf-model/src/metal_qwen_image/mod.rs
+@@ -199,6 +199,10 @@ fn ane_share(
+         eprintln!("Qwen-Image: ANE MLP split disabled: {why}; GPU-only");
+         return Ok(None);
+     }
++    if let Some(why) = ane::fp16_only_refusal() {
++        eprintln!("Qwen-Image: ANE MLP split disabled: {why}; GPU-only");
++        return Ok(None);
++    }
+     match ane::memory_gate() {
+         Ok(facts) => eprintln!("Qwen-Image: ANE MLP split admitted by the memory gate: {facts}"),
+         Err(facts) => {
+@@ -214,7 +218,16 @@ fn ane_share(
+             );
+             dit::Offload::Sim(ane_sim::Sim::share(transformer, precision)?)
+         }
+-        None => dit::Offload::Ane(ane::Programs::install(transformer, dir, timing_enabled())?),
++        None => {
++            if ane::fp16_only() {
++                eprintln!(
++                    "Qwen-Image: ANE MLP split in the ALL-FP16 recipe (#236): no INT8 \
++                     anywhere in the program, about twice the resident bytes, and not \
++                     the shipped default"
++                );
++            }
++            dit::Offload::Ane(ane::Programs::install(transformer, dir, timing_enabled())?)
++        }
+     };
+     Ok(Some(Rc::new(dit::AneShare {
+         offload,
