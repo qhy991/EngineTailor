@@ -59,20 +59,31 @@ def parse_layer_set(text):
     return {int(t) for t in text.split(",") if t.strip() != ""}
 
 
+class _TimingOnlyDone(Exception):
+    """Internal control flow: the timing-only path ends the phase sequence."""
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--name", required=True)
     ap.add_argument("--fp16", default="", help="comma layers using fp16 ANE programs")
+    ap.add_argument("--rs", default="",
+                    help="comma layers using re-scaled fp16 programs (f16rs-)")
     ap.add_argument("--gpu", default="", help="comma layers keeping the MLP on GPU")
     ap.add_argument("--check-int8-repro", action="store_true")
     ap.add_argument("--rounds", type=int, default=6)
     ap.add_argument("--skip-timing", action="store_true")
     ap.add_argument("--skip-free", action="store_true")
+    ap.add_argument("--timing-only", action="store_true",
+                    help="skip V2/tf/free/determinism; timing rounds with per-round pages")
+    ap.add_argument("--no-full", action="store_true",
+                    help="skip the production comparator arm in the timing rounds")
     args = ap.parse_args()
     fp16_layers = parse_layer_set(args.fp16)
+    rs_layers = parse_layer_set(args.rs)
     gpu_layers = parse_layer_set(args.gpu)
-    if fp16_layers & gpu_layers:
-        raise SystemExit("a layer cannot be both fp16-ANE and GPU")
+    if (fp16_layers & gpu_layers) or (fp16_layers & rs_layers) or (rs_layers & gpu_layers):
+        raise SystemExit("a layer cannot be in two placement classes")
     for li in list(fp16_layers | gpu_layers):
         assert 0 <= li < pc.NLAYERS
 
@@ -119,21 +130,28 @@ def main():
     for li in range(pc.NLAYERS):
         if li in gpu_layers:
             continue
-        need[li] = "fp16" if li in fp16_layers else "int8"
+        need[li] = "rs" if li in rs_layers else ("fp16" if li in fp16_layers else "int8")
     progs = {}
     abort = None
     for li, precision in sorted(need.items()):
-        compiled = pc.cache_root() / (PROGRAM_NAME[precision].format(li=li, pad=pc.PAD)
-                                      + ".mlmodelc")
+        if precision == "rs":
+            cname = f"f16rs-L{li:02d}-T{pc.PAD}.mlmodelc"
+        else:
+            cname = PROGRAM_NAME[precision].format(li=li, pad=pc.PAD) + ".mlmodelc"
+        compiled = pc.cache_root() / cname
         if not compiled.exists():
             raise SystemExit(f"{precision} layer {li}: {compiled} missing")
         b = pc.dir_bytes(compiled)
-        if abs(b - EXPECT_BYTES[precision]) > TOL * EXPECT_BYTES[precision]:
-            raise SystemExit(f"{precision} layer {li}: {b} bytes, expected "
-                             f"~{EXPECT_BYTES[precision]}")
+        expect = EXPECT_BYTES["fp16"] if precision in ("fp16", "rs") else EXPECT_BYTES["int8"]
+        if abs(b - expect) > TOL * expect:
+            raise SystemExit(f"{precision} layer {li}: {b} bytes, expected ~{expect}")
         progs[li] = CompiledMLModel(str(compiled),
                                     compute_units=ct.ComputeUnit.CPU_AND_NE)
         progs[li].predict({"x": np.zeros((1, pc.HIDDEN, 1, pc.PAD), dtype=np.float16)})
+        # Paced load: the fit sweep showed a tight loop swaps ~28k pages under
+        # a pressured machine while a 0.2 s pace lets the compressor absorb the
+        # programs with swapouts flat.
+        time.sleep(0.2)
         now = pages()
         if now["swapouts"] != rep["pages_boot"]["swapouts"]:
             abort = f"swapouts moved during program load at layer {li}"
@@ -253,9 +271,61 @@ def main():
 
     validity = {}
     results = {}
+    phase_pages = {}
+
+    def mark(phase):
+        mx.clear_cache()
+        phase_pages[phase] = pages()
+        print("PAGES " + json.dumps({"phase": phase, **phase_pages[phase]}), flush=True)
+
     try:
+        if args.timing_only:
+            # The clean-latency design: wavefront rounds first with per-round
+            # page ledgers, then the production comparator. The all_f16 run
+            # showed the compute phase swaps ~3 GiB when the big single-eval
+            # full-prefill transients join 42 resident programs; per-round
+            # ledgers show exactly which arm the kernel pages for.
+            timing = {}
+            for cid in long_ids:
+                ids = cases[cid]["prompt_token_ids"]
+                rounds = []
+                for r in range(args.rounds):
+                    session = new_session()
+                    t0 = time.perf_counter()
+                    wavefront_prefill(ids, session.cache)
+                    wf_ms = round((time.perf_counter() - t0) * 1000, 1)
+                    del session
+                    rec = {"wavefront": wf_ms, "pages": pages()}
+                    rounds.append(rec)
+                    print("WFROUND " + json.dumps({"name": args.name, "id": cid,
+                                                   "round": r, **rec}), flush=True)
+                if not args.no_full:
+                    for r in range(args.rounds):
+                        session = new_session()
+                        t0 = time.perf_counter()
+                        full_prefill(ids, session.cache)
+                        fu_ms = round((time.perf_counter() - t0) * 1000, 1)
+                        del session
+                        rounds[r]["full"] = fu_ms
+                        rounds[r]["pages_full"] = pages()
+                        print("FUROUND " + json.dumps({"name": args.name, "id": cid,
+                                                       "round": r, "full": fu_ms,
+                                                       "pages": rounds[r]["pages_full"]}),
+                              flush=True)
+                wf = sorted(r["wavefront"] for r in rounds)
+                med = lambda v: v[len(v) // 2] if len(v) % 2 else (v[len(v)//2 - 1] + v[len(v)//2]) / 2
+                timing[cid] = {"rounds": rounds, "wavefront_median": med(wf)}
+                if not args.no_full:
+                    fu = sorted(r["full"] for r in rounds)
+                    timing[cid]["full_median"] = med(fu)
+                    timing[cid]["wavefront_vs_full_pct"] = round((med(wf) / med(fu) - 1) * 100, 2)
+            rep["timing"] = timing
+            print("TIMING " + json.dumps({k: {kk: vv for kk, vv in v.items() if kk != "rounds"}
+                                          for k, v in timing.items()}), flush=True)
+            raise _TimingOnlyDone()
         # ---- V2: the all-GPU map is bit-exact against the production prefill ----
         gpu_layers_save, progs_save = gpu_layers, progs
+
         gpu_layers = set(range(pc.NLAYERS))
         for cid in long_ids:
             ids = cases[cid]["prompt_token_ids"]
@@ -264,9 +334,10 @@ def main():
             s2 = new_session()
             lg_wf = wavefront_prefill(ids, s2.cache)
             def layer_differs(li):
-                k1, k2 = np.asarray(s1.cache[li].keys), np.asarray(s2.cache[li].keys)
-                v1, v2 = np.asarray(s1.cache[li].values), np.asarray(s2.cache[li].values)
-                return not (np.array_equal(k1, k2) and np.array_equal(v1, v2))
+                eq = lambda a, b: bool(mx.all(a == b).item())
+                k_same = eq(s1.cache[li].keys, s2.cache[li].keys)
+                v_same = eq(s1.cache[li].values, s2.cache[li].values)
+                return not (k_same and v_same)
             kv_diff = sum(1 for li in range(pc.NLAYERS) if layer_differs(li))
             validity.setdefault("gpu_map_bit_exact", {})[cid] = {
                 "kv_layers_differing": kv_diff,
@@ -275,6 +346,7 @@ def main():
             del s1, s2
         gpu_layers, progs = gpu_layers_save, progs_save
         print("V2 " + json.dumps(validity["gpu_map_bit_exact"]), flush=True)
+        mark("after_v2")
 
         # ---- per-cell scoring ----
         for cid in long_ids:
@@ -316,6 +388,7 @@ def main():
                       flush=True)
             results[cid] = row
 
+        mark("after_tf_free")
         # ---- determinism: teacher forcing through this map twice must agree ----
         cid = long_ids[0]
         tf_first = teacher_forced(cases[cid]["prompt_token_ids"], cases[cid]["token_ids"])
@@ -324,6 +397,7 @@ def main():
                               "reproduced": tf_first["tokens"] == tf_second["tokens"],
                               "matched": tf_second["matched"], "total": tf_second["total"]}
         print("DETERMINISM " + json.dumps(rep["determinism"]), flush=True)
+        mark("after_determinism")
 
         # ---- V1: all-int8 must reproduce probe-7's long-cell texts ----
         if args.check_int8_repro:
@@ -368,10 +442,13 @@ def main():
                 timing[cid] = {"rounds": rounds,
                                "wavefront_median": med(wf), "full_median": med(fu),
                                "wavefront_vs_full_pct": round((med(wf) / med(fu) - 1) * 100, 2),
-                               "full_sentinel_drift_pct": round((last3 / first3 - 1) * 100, 2)}
+                               "full_sentinel_drift_pct": round((last3 / first3 - 1) * 100, 2),
+                               "pages_after_cell": pages()}
             rep["timing"] = timing
             print("TIMING " + json.dumps({k: {kk: vv for kk, vv in v.items() if kk != "rounds"}
                                           for k, v in timing.items()}), flush=True)
+    except _TimingOnlyDone:
+        pass
     finally:
         for p, cls in zip(projections, originals):
             p.__class__ = cls
@@ -381,6 +458,7 @@ def main():
 
     rep["validity"] = validity
     rep["cells"] = results
+    rep["phase_pages"] = phase_pages
     rep["pages_after"] = pages()
     rep["host_after"] = pc.host_state()
     rep["device_stop_reason"] = pc.device_stop_reason(host0, rep["host_after"])
