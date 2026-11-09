@@ -1,0 +1,173 @@
+{
+ "utc": "2026-11-09T16:11:21.227895Z",
+ "k_schedule": [
+  10,
+  20,
+  25,
+  30,
+  33,
+  36,
+  39,
+  42
+ ],
+ "passes": 2,
+ "void_pages": 1024,
+ "mlx_cache_mb": 1024,
+ "ane_program": "f16-L{00..41}-T1024",
+ "host_before": {
+  "utc": "2026-11-09T16:11:21.235623Z",
+  "vm_stat": {
+   "free": 421013,
+   "active": 227151,
+   "inactive": 206111,
+   "speculative": 19762,
+   "wired_down": 116388,
+   "occupied_by_compressor": 24700,
+   "stored_in_compressor": 54048,
+   "swapouts": 23812676,
+   "swapins": 16226494,
+   "pageouts": 228842,
+   "page_size": 16384
+  },
+  "swap_used_mb": 1289.94,
+  "free_disk_gb": 13.02,
+  "load1": 3.08740234375,
+  "thermal": null,
+  "process": {
+   "phys_footprint_bytes": 122766080,
+   "resident_bytes": 149520384,
+   "resident_peak_bytes": 149520384,
+   "compressed_bytes": 0
+  }
+ },
+ "pages_boot": {
+  "wired_gib": 1.776,
+  "free_gib": 6.423,
+  "inactive_gib": 3.146,
+  "active_gib": 3.466,
+  "stored_compressed_gib": 0.825,
+  "reclaimable_gib": 6.725,
+  "swapouts": 23812676
+ },
+ "pages_engine": {
+  "wired_gib": 3.763,
+  "free_gib": 0.449,
+  "inactive_gib": 4.16,
+  "active_gib": 6.116,
+  "stored_compressed_gib": 1.607,
+  "reclaimable_gib": 0.472,
+  "swapouts": 23812676
+ },
+ "pages_mapped": {
+  "wired_gib": 3.595,
+  "free_gib": 0.233,
+  "inactive_gib": 2.939,
+  "active_gib": 2.972,
+  "stored_compressed_gib": 6.548,
+  "reclaimable_gib": 0.247,
+  "swapouts": 23812676
+ },
+ "rotations": [
+  {
+   "k": 10,
+   "swapout_delta": 0,
+   "pass_delta": 0,
+   "s": 0.23,
+   "pages": {
+    "wired_gib": 4.73,
+    "free_gib": 0.077,
+    "inactive_gib": 2.441,
+    "active_gib": 2.468,
+    "stored_compressed_gib": 6.634,
+    "reclaimable_gib": 0.089,
+    "swapouts": 23812676
+   }
+  },
+  {
+   "k": 20,
+   "swapout_delta": 0,
+   "pass_delta": 0,
+   "s": 0.42,
+   "pages": {
+    "wired_gib": 5.582,
+    "free_gib": 0.079,
+    "inactive_gib": 1.922,
+    "active_gib": 1.972,
+    "stored_compressed_gib": 6.903,
+    "reclaimable_gib": 0.107,
+    "swapouts": 23812676
+   }
+  },
+  {
+   "k": 25,
+   "swapout_delta": 7304,
+   "pass_delta": 624,
+   "s": 0.58,
+   "pages": {
+    "wired_gib": 5.799,
+    "free_gib": 0.07,
+    "inactive_gib": 1.845,
+    "active_gib": 1.925,
+    "stored_compressed_gib": 6.606,
+    "reclaimable_gib": 0.13,
+    "swapouts": 23819980
+   }
+  },
+  {
+   "k": 30,
+   "swapout_delta": 17900,
+   "pass_delta": 1424,
+   "s": 0.64,
+   "pages": {
+    "wired_gib": 6.064,
+    "free_gib": 0.079,
+    "inactive_gib": 1.805,
+    "active_gib": 1.849,
+    "stored_compressed_gib": 6.231,
+    "reclaimable_gib": 0.139,
+    "swapouts": 23830576
+   }
+  }
+ ],
+ "kmax_clean": 25,
+ "ceiling": {
+  "first_dirty_k": 30,
+  "pass_delta": 1424
+ },
+ "pages_released": {
+  "wired_gib": 2.142,
+  "free_gib": 1.524,
+  "inactive_gib": 1.863,
+  "active_gib": 4.759,
+  "stored_compressed_gib": 5.704,
+  "reclaimable_gib": 1.584,
+  "swapouts": 23830576
+ },
+ "host_after": {
+  "utc": "2026-11-09T16:11:47.398409Z",
+  "vm_stat": {
+   "free": 99984,
+   "active": 307085,
+   "inactive": 127187,
+   "speculative": 3943,
+   "wired_down": 139960,
+   "occupied_by_compressor": 336966,
+   "stored_in_compressor": 373831,
+   "swapouts": 23830576,
+   "swapins": 16236920,
+   "pageouts": 229495,
+   "page_size": 16384
+  },
+  "swap_used_mb": 1409.56,
+  "free_disk_gb": 12.86,
+  "load1": 2.8984375,
+  "thermal": null,
+  "process": {
+   "phys_footprint_bytes": 5514482488,
+   "resident_bytes": 237682688,
+   "resident_peak_bytes": 3067625472,
+   "compressed_bytes": 5065293824
+  }
+ },
+ "device_stop_reason": null
+}
