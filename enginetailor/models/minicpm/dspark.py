@@ -33,6 +33,7 @@ from pathlib import Path
 import time
 from types import SimpleNamespace
 
+from .dspark_contract import BLOCK_SIZE, SUPPORTED_PROPOSALS
 from .engine import Engine
 
 
@@ -186,12 +187,20 @@ class Drafter:
         self.forward_calls += 1
         return self.target.model.lm_head(net.norm(h))
 
-    def propose(self, context_hidden, pending, cache):
+    def propose(self, context_hidden, pending, cache, proposals_wanted=BLOCK_SIZE):
+        """Bias the first `proposals_wanted` of the block's seven logit rows.
+
+        The drafter's forward stays at its trained seven rows whatever the
+        caller asks for; only the Markov head's dependent loop shortens, and
+        each of its iterations reads a full [vocab, 256] projection.
+        """
         mx, net = self.mx, self.network
+        if proposals_wanted not in SUPPORTED_PROPOSALS:
+            raise ValueError("unsupported proposal count")
         logits = self.forward_block(context_hidden, mx.array([[pending] + [75982] * 6], mx.int32), cache)
         previous = mx.array([pending], mx.int32)
         proposals = []
-        for i in range(7):
+        for i in range(proposals_wanted):
             bias = net.markov_head.markov_w2(net.markov_head.markov_w1(previous))[0]
             previous = mx.argmax(logits[0, i] + bias, keepdims=True)
             proposals.append(previous)
@@ -205,16 +214,25 @@ class Drafter:
 class DSparkEngine:
     """VERDICT: explicit default-OFF official DSpark support candidate.
 
-    Genuine seven-slot proposals -> causal target rows -> contiguous acceptance
-    -> replacement/bonus -> bounded emission and exact consumed-prefix trim.
+    Genuine proposals -> causal target rows -> contiguous acceptance ->
+    replacement/bonus -> bounded emission and exact consumed-prefix trim.
     No lookup, confidence parking, quantization or silent no-draft fallback.
     Support admission requires registered gate/control and complete cost/review.
+
+    `proposals` selects how many of the drafter's seven trained block rows are
+    offered per round, so the target verifies `proposals + 1` rows. It defaults
+    to the full seven, which is the only count any admission covers; the
+    narrower counts are selectable for measurement and carry no admission.
     """
-    def __init__(self, snapshot, draft_snapshot, variant="candidate", block_size=7, lookup=False):
-        if variant != "candidate" or block_size != 7 or lookup is not False:
+    def __init__(self, snapshot, draft_snapshot, variant="candidate", block_size=BLOCK_SIZE,
+                 lookup=False, proposals=None):
+        if variant != "candidate" or block_size != BLOCK_SIZE or lookup is not False:
             raise ValueError("only selected BF16/block7/lookup-OFF is supported")
+        proposals = block_size if proposals is None else proposals
+        if proposals not in SUPPORTED_PROPOSALS:
+            raise ValueError("unsupported proposal count")
         started = time.perf_counter()
-        self.block_size, self.lookup = block_size, lookup
+        self.block_size, self.lookup, self.proposals = block_size, lookup, proposals
         self.target_engine = Engine(snapshot, variant=variant, capture_hidden_taps=True)
         try:
             self.draft = Drafter(self.target_engine, draft_snapshot)
@@ -231,9 +249,9 @@ class DSparkEngine:
                 or type(max_new_tokens) is not int or not 1 <= max_new_tokens <= 256
                 or len(prompt_ids) + max_new_tokens > 4096):
             raise ValueError("unsupported B1 context/output span")
-        if proposal_override is not None and (len(proposal_override) != 7 or
+        if proposal_override is not None and (len(proposal_override) != self.proposals or
                 any(type(t) is not int or not 0 <= t < 130560 for t in proposal_override)):
-            raise ValueError("judge fixture must have seven target-vocabulary tokens")
+            raise ValueError("judge fixture must match the selected proposal count")
         mx = self.target_engine.mx
         started = phase = time.perf_counter()
         target = self.target_engine.new_session()
@@ -251,15 +269,16 @@ class DSparkEngine:
                  "preparation_ms": self.preparation_ms}
         while len(tokens) < max_new_tokens and tokens[-1] not in eos:
             phase = time.perf_counter()
-            proposals = self.draft.propose(state.pending_context, tokens[-1], state.draft_cache)
+            proposals = self.draft.propose(state.pending_context, tokens[-1], state.draft_cache,
+                                           self.proposals)
             stats["timing_ms"]["draft"] += (time.perf_counter() - phase) * 1000
             if proposal_override is not None and stats["proposal_calls"] == 0:
                 proposals = list(proposal_override)
             stats["proposal_calls"] += 1
-            stats["proposed_tokens"] += 7
+            stats["proposed_tokens"] += self.proposals
             phase = time.perf_counter()
             before = target.offset
-            width = min(8, 4096 - before)
+            width = min(self.proposals + 1, 4096 - before)
             predictions = target.verify_top1([tokens[-1], *proposals][:width])
             stats["timing_ms"]["verify"] += (time.perf_counter() - phase) * 1000
             stats["verify_calls"] += 1

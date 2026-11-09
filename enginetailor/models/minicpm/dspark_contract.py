@@ -21,6 +21,11 @@ DRAFT_SIZE = 647558522
 BLOCK_SIZE = 7
 VERIFY_WIDTH = BLOCK_SIZE + 1
 TAPS = [1, 10, 20, 30, 39]
+# BLOCK_SIZE is the official drafter's trained geometry and is checked against
+# its config.json, so forward_block always feeds seven rows. How many of those
+# rows the Markov head turns into proposals is separate and selectable; the
+# round then verifies that many plus the pending token.
+SUPPORTED_PROPOSALS = (1, 3, 7)
 
 
 def expected_tensor_shapes():

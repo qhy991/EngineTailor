@@ -15,7 +15,7 @@ sys.path.insert(0, str(CONTROL_ROOT))
 from enginetailor.models.minicpm.contract import (
     SUITE_PATH, canonical_hash, fixed_inputs, load_tokenizer, read_suite, sha256_file, snapshot_identity)
 from enginetailor.models.minicpm.dspark_contract import (
-    ORIGINAL_SHA256, REFERENCE_SHA256, draft_identity)
+    BLOCK_SIZE, ORIGINAL_SHA256, REFERENCE_SHA256, SUPPORTED_PROPOSALS, draft_identity)
 from enginetailor.models.minicpm.gate_dspark import clean_commit, runtime_modules
 
 
@@ -55,9 +55,12 @@ def off_generate(engine, prompt, budget, eos):
                       "timing_ms": {"prefill": ttft, "draft": 0, "verify": elapsed - ttft, "emit": 0}}}
 
 
-def run(snapshot, draft_snapshot, output, *, runtime_worktree=CONTROL_ROOT, repeats=5, fixed64=False):
+def run(snapshot, draft_snapshot, output, *, runtime_worktree=CONTROL_ROOT, repeats=5,
+        fixed64=False, proposals=BLOCK_SIZE):
     if repeats != 5:
         raise ValueError("comparison requires all five repetitions")
+    if proposals not in SUPPORTED_PROPOSALS:
+        raise ValueError("unsupported proposal count")
     source = clean_commit(Path(runtime_worktree))
     identity = draft_identity(draft_snapshot)
     snapshot_record = snapshot_identity(snapshot)
@@ -75,6 +78,7 @@ def run(snapshot, draft_snapshot, output, *, runtime_worktree=CONTROL_ROOT, repe
                "original_sha256": ORIGINAL_SHA256, "suite_sha256": sha256_file(SUITE_PATH),
                "inputs_sha256": canonical_hash(inputs), "snapshot": snapshot_record, "draft": identity,
                "protocol": "fixed64 diagnostic" if fixed64 else "normal EOS max256",
+               "proposals": proposals, "verify_width": proposals + 1,
                "repeats": repeats, "warmup": "whole16 suite before each measured arm",
                "speed_admission": False, "rows": rows, "arms": arms}
     try:
@@ -83,7 +87,8 @@ def run(snapshot, draft_snapshot, output, *, runtime_worktree=CONTROL_ROOT, repe
             for mode in modes:
                 prepared = time.perf_counter()
                 runner = (engine_module.Engine(snapshot, variant="candidate") if mode == "off" else
-                          dspark.DSparkEngine(snapshot, draft_snapshot, variant="candidate", block_size=7, lookup=False))
+                          dspark.DSparkEngine(snapshot, draft_snapshot, variant="candidate",
+                                              block_size=BLOCK_SIZE, lookup=False, proposals=proposals))
                 preparation_ms = (time.perf_counter() - prepared) * 1000
                 mx = runner.mx if mode == "off" else runner.target_engine.mx
                 preparation_peak = mx.get_peak_memory()
@@ -145,8 +150,13 @@ def run(snapshot, draft_snapshot, output, *, runtime_worktree=CONTROL_ROOT, repe
             selected = [r for r in rows if r["mode"] == mode]
             if len(selected) != 80 or any(sum(r["id"] == c["id"] for r in selected) != 5 for c in inputs["cases"]):
                 raise ValueError("full sixteen-by-five comparison coverage is required")
-        if not sum(r["stats"].get("proposal_calls", 0) for r in rows if r["mode"] == "on"):
+        on_rows = [r for r in rows if r["mode"] == "on"]
+        if not sum(r["stats"].get("proposal_calls", 0) for r in on_rows):
             raise ValueError("ON comparison did not execute the official drafter")
+        # Offered tokens per round are the arm's fingerprint: they prove the
+        # selected count reached the loop rather than the built-in default.
+        if any(r["stats"]["proposed_tokens"] != proposals * r["stats"]["proposal_calls"] for r in on_rows):
+            raise ValueError("ON comparison did not run the selected proposal count")
         receipt.update(status="completed", summary={mode: summarize([r for r in rows if r["mode"] == mode])
                                                       for mode in ("off", "on")})
     finally:
@@ -163,12 +173,14 @@ def main():
     parser.add_argument("--runtime-worktree", type=Path, default=CONTROL_ROOT)
     parser.add_argument("--repeats", type=int, default=5)
     parser.add_argument("--fixed64", action="store_true")
+    parser.add_argument("--proposals", type=int, default=BLOCK_SIZE, choices=SUPPORTED_PROPOSALS,
+                        help="proposals offered per round; the target verifies this many plus one")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     if not args.snapshot or not args.draft_snapshot:
         parser.error("target and official draft snapshots are required")
     run(args.snapshot, args.draft_snapshot, args.output, runtime_worktree=args.runtime_worktree,
-        repeats=args.repeats, fixed64=args.fixed64)
+        repeats=args.repeats, fixed64=args.fixed64, proposals=args.proposals)
 
 
 if __name__ == "__main__":

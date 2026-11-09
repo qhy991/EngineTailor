@@ -430,8 +430,12 @@ def run(snapshot, draft_snapshot, *, runtime_worktree=CONTROL_ROOT, corrupt=Fals
                 list(loaded[k].shape) != shape or str(loaded[k].dtype).split(".")[-1] != "bfloat16"
                 for k, shape in shapes.items()):
             raise ValueError("actual loaded official drafter tensor dtype/geometry mismatch")
-        if engine.block_size != BLOCK_SIZE or engine.lookup is not False:
-            raise ValueError("unsupported drafter block/lookup selection")
+        if (engine.block_size != BLOCK_SIZE or engine.lookup is not False
+                or engine.proposals != BLOCK_SIZE):
+            # The audit below asserts seven proposals per round and an
+            # eight-row verification, so this gate scopes its admission to the
+            # full count; a narrower count carries no admission from here.
+            raise ValueError("unsupported drafter block/proposal/lookup selection")
         off_predictions, timings = collect_teacher_forced(engine.target_engine, corpus["cases"], corrupt=corrupt)
         block_predictions, block_rows = collect_block_teacher_forced(engine.target_engine, corpus["cases"], corrupt=corrupt)
         off, block = score(corpus["cases"], off_predictions), score(corpus["cases"], block_predictions)
