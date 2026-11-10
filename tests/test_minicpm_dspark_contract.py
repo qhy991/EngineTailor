@@ -236,3 +236,52 @@ def test_draft_gate_is_registered_without_worker_executable_or_fixture_overrides
     for option in ("--runtime-worktree=/evil", "--draft-snapshot=/quantized", "--reference=/fake"):
         with pytest.raises(ValueError, match="does not register gate flag"):
             validate_invocation(module, ["python", "-m", module, option], precision="bf16", fp8_baseline_attr="")
+
+
+class _FakeQuantized:
+    def __init__(self, source, group_size, bits):
+        self.source, self.group_size, self.bits = source, group_size, bits
+
+
+class _FakeNN:
+    class QuantizedLinear:
+        @staticmethod
+        def from_linear(linear, group_size, bits):
+            return _FakeQuantized(linear, group_size, bits)
+
+
+def _markov_network():
+    original = object()
+    return SimpleNamespace(markov_head=SimpleNamespace(markov_w2=original)), original
+
+
+def test_default_precision_quantizes_only_the_markov_projection_at_the_pinned_shape():
+    from enginetailor.models.minicpm.dspark import apply_markov_w2_precision
+    network, original = _markov_network()
+    applied = apply_markov_w2_precision(network, _FakeNN, contract.DEFAULT_MARKOV_W2_PRECISION)
+    swapped = network.markov_head.markov_w2
+    assert applied == "q8"
+    assert isinstance(swapped, _FakeQuantized)
+    assert swapped.source is original
+    assert (swapped.group_size, swapped.bits) == (contract.MARKOV_W2_GROUP_SIZE, 8)
+
+
+def test_rollback_precision_leaves_the_loaded_module_untouched():
+    from enginetailor.models.minicpm.dspark import apply_markov_w2_precision
+    network, original = _markov_network()
+    assert apply_markov_w2_precision(network, _FakeNN, "bf16") == "bf16"
+    assert network.markov_head.markov_w2 is original
+
+
+@pytest.mark.parametrize("precision", ["q4", "int8", "fp16", "", None])
+def test_unsupported_precision_is_rejected_rather_than_silently_ignored(precision):
+    from enginetailor.models.minicpm.dspark import apply_markov_w2_precision
+    network, original = _markov_network()
+    with pytest.raises(ValueError, match="unsupported markov_w2 precision"):
+        apply_markov_w2_precision(network, _FakeNN, precision)
+    assert network.markov_head.markov_w2 is original
+
+
+def test_default_precision_is_supported_and_rollback_remains_available():
+    assert contract.DEFAULT_MARKOV_W2_PRECISION in contract.SUPPORTED_MARKOV_W2_PRECISIONS
+    assert "bf16" in contract.SUPPORTED_MARKOV_W2_PRECISIONS

@@ -36,6 +36,25 @@ SUPPORTED_PROPOSALS = (1, 3, 7)
 # noise of each other (33.01 vs 33.13 ms/token median, IQR 0.65 vs 0.89). See
 # runs/minicpm5-244-dspark-width-20261109/ for the width isolation.
 DEFAULT_PROPOSALS = 3
+# How the Markov head's [130560, 256] output projection is carried at runtime.
+# This is a kernel choice applied to the loaded network, not a checkpoint
+# choice: the official BF16 weights are still the only ones admitted, still
+# verified byte for byte, and `draft_identity` still rejects any checkpoint
+# carrying quantization metadata.
+SUPPORTED_MARKOV_W2_PRECISIONS = ("bf16", "q8")
+MARKOV_W2_GROUP_SIZE = 64
+# Eight-bit, because it is free in behaviour and not merely cheap. `propose`
+# reads this whole projection once per proposal in a serial loop, which is more
+# weight traffic per round than the drafter's own five transformer layers, and
+# 8-bit affine quantization of it flipped zero argmaxes: the drafter's proposals
+# were bit-identical to BF16 on all 160 measured (case, repeat) pairs, with
+# identical accepted/proposed/rounds counts. The 4-bit arm is the faster kernel
+# and the worse drafter, giving its extra 0.76 ms/round back as a 1.38%
+# acceptance drop. Correctness never rested on this: `DSparkEngine.generate`
+# publishes only tokens the target verified, so the projection's precision can
+# cost acceptance rate and nothing else. See
+# runs/minicpm5-274-markov-quant-20261110/ for the measurement.
+DEFAULT_MARKOV_W2_PRECISION = "q8"
 
 
 def verify_width(proposals):

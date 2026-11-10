@@ -33,7 +33,9 @@ from pathlib import Path
 import time
 from types import SimpleNamespace
 
-from .dspark_contract import BLOCK_SIZE, DEFAULT_PROPOSALS, SUPPORTED_PROPOSALS
+from .dspark_contract import (BLOCK_SIZE, DEFAULT_MARKOV_W2_PRECISION, DEFAULT_PROPOSALS,
+                              MARKOV_W2_GROUP_SIZE, SUPPORTED_MARKOV_W2_PRECISIONS,
+                              SUPPORTED_PROPOSALS)
 from .engine import Engine
 
 
@@ -143,16 +145,45 @@ def _network(mx, nn):
     return Network()
 
 
+def apply_markov_w2_precision(network, nn, precision):
+    """Carry the Markov output projection at `precision`; return what was applied.
+
+    Called after the strict BF16 load, never before: the pins and
+    `loaded_tensors` describe the checkpoint, and quantizing earlier would make
+    them describe the kernel instead and report a quantized drafter as a
+    quantized download. "bf16" leaves the loaded module untouched.
+    """
+    if precision not in SUPPORTED_MARKOV_W2_PRECISIONS:
+        raise ValueError("unsupported markov_w2 precision")
+    if precision == "q8":
+        head = network.markov_head
+        head.markov_w2 = nn.QuantizedLinear.from_linear(
+            head.markov_w2, group_size=MARKOV_W2_GROUP_SIZE, bits=8)
+    return precision
+
+
 class Drafter:
     """VERDICT: official BF16 seven-slot support trial, never default selected.
 
     Uses shared target embedding/head and all62 official tensors. Strict pins
-    reject substituted config, quantization, remote code and alternate heads.
-    Registered real-model gate and complete comparisons govern admission.
+    reject substituted config, a quantized checkpoint, remote code and alternate
+    heads. Those pins are about the file and still hold in full: the weights
+    admitted here are the official BF16 ones, hash-checked, and `draft_identity`
+    rejects any config carrying quantization metadata.
+
+    What the pins do not govern is how a loaded tensor is then carried at
+    runtime. The Markov head's output projection is carried per
+    `markov_w2_precision`, defaulting to DEFAULT_MARKOV_W2_PRECISION; pass
+    "bf16" to roll back. Registered real-model gate and complete comparisons
+    govern admission.
     """
-    def __init__(self, target, snapshot):
+    def __init__(self, target, snapshot, markov_w2_precision=None):
         import mlx.nn as nn
         mx = target.mx
+        markov_w2_precision = (DEFAULT_MARKOV_W2_PRECISION if markov_w2_precision is None
+                               else markov_w2_precision)
+        if markov_w2_precision not in SUPPORTED_MARKOV_W2_PRECISIONS:
+            raise ValueError("unsupported markov_w2 precision")
         path = Path(snapshot).expanduser().resolve(strict=True)
         if _sha256(path / "config.json") != "bfbcab77ce2b466928deeb23109e7ff7738639c499d45f2c15941743b475d14b":
             raise ValueError("expected exact official DSpark config")
@@ -169,6 +200,8 @@ class Drafter:
         self.weight_dtypes = {str(v.dtype).split(".")[-1] for v in self.loaded_tensors.values()}
         self.network = _network(mx, nn)
         self.network.load_weights(list(self.loaded_tensors.items()), strict=True)
+        self.markov_w2_precision = apply_markov_w2_precision(
+            self.network, nn, markov_w2_precision)
         self.target = target
         self.mx = mx
         self.forward_calls = 0
@@ -216,8 +249,13 @@ class DSparkEngine:
 
     Genuine proposals -> causal target rows -> contiguous acceptance ->
     replacement/bonus -> bounded emission and exact consumed-prefix trim.
-    No lookup, confidence parking, quantization or silent no-draft fallback.
+    No lookup, confidence parking or silent no-draft fallback.
     Support admission requires registered gate/control and complete cost/review.
+
+    The drafter's Markov output projection is carried at `markov_w2_precision`
+    (default DEFAULT_MARKOV_W2_PRECISION, "bf16" to roll back). It is a drafting
+    hint only: every published token is one the target verified, so this choice
+    can move acceptance rate and speed, never which tokens come out.
 
     `proposals` selects how many of the drafter's seven trained block rows are
     offered per round, so the target verifies `proposals + 1` rows. It defaults
@@ -226,7 +264,7 @@ class DSparkEngine:
     admission of their own.
     """
     def __init__(self, snapshot, draft_snapshot, variant="candidate", block_size=BLOCK_SIZE,
-                 lookup=False, proposals=None):
+                 lookup=False, proposals=None, markov_w2_precision=None):
         if variant != "candidate" or block_size != BLOCK_SIZE or lookup is not False:
             raise ValueError("only selected BF16/block7/lookup-OFF is supported")
         proposals = DEFAULT_PROPOSALS if proposals is None else proposals
@@ -236,12 +274,14 @@ class DSparkEngine:
         self.block_size, self.lookup, self.proposals = block_size, lookup, proposals
         self.target_engine = Engine(snapshot, variant=variant, capture_hidden_taps=True)
         try:
-            self.draft = Drafter(self.target_engine, draft_snapshot)
+            self.draft = Drafter(self.target_engine, draft_snapshot,
+                                 markov_w2_precision=markov_w2_precision)
             self.target_engine.synchronize()
         except BaseException:
             self.target_engine.close()
             raise
         self.preparation_ms = (time.perf_counter() - started) * 1000
+        self.markov_w2_precision = self.draft.markov_w2_precision
         self.last_session = None
 
     def generate(self, prompt_ids, max_new_tokens, eos_token_ids, proposal_override=None):

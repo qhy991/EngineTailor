@@ -20,8 +20,8 @@ CONTROL_ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(CONTROL_ROOT))
 from enginetailor.models.minicpm.contract import SUITE_PATH, sha256_file, validate_corpus
 from enginetailor.models.minicpm.dspark_contract import (
-    BLOCK_SIZE, SUPPORTED_PROPOSALS, REFERENCE_PATH, REFERENCE_SHA256, draft_identity,
-    expected_tensor_shapes, verify_width)
+    BLOCK_SIZE, SUPPORTED_MARKOV_W2_PRECISIONS, SUPPORTED_PROPOSALS, REFERENCE_PATH,
+    REFERENCE_SHA256, draft_identity, expected_tensor_shapes, verify_width)
 from enginetailor.models.minicpm.gate import collect_teacher_forced, score
 
 
@@ -465,14 +465,18 @@ def run(snapshot, draft_snapshot, *, runtime_worktree=CONTROL_ROOT, corrupt=Fals
                 for k, shape in shapes.items()):
             raise ValueError("actual loaded official drafter tensor dtype/geometry mismatch")
         if (engine.block_size != BLOCK_SIZE or engine.lookup is not False
-                or engine.proposals not in SUPPORTED_PROPOSALS):
+                or engine.proposals not in SUPPORTED_PROPOSALS
+                or engine.markov_w2_precision not in SUPPORTED_MARKOV_W2_PRECISIONS):
             # The drafter geometry stays pinned at seven rows, which is what it
             # was trained for and what its config.json declares. The proposal
             # count is separate: the audit below derives its verification width,
             # fixture slots and acceptance patterns from the selected count, so
             # this gate certifies whichever supported count the engine reports
-            # rather than only the full seven.
-            raise ValueError("unsupported drafter block/proposal/lookup selection")
+            # rather than only the full seven. The Markov projection's runtime
+            # precision is read the same way, and for the same reason: the
+            # BF16 pins above check the checkpoint and cannot see it, so
+            # without this the receipt would not say which kernel ran.
+            raise ValueError("unsupported drafter block/proposal/lookup/precision selection")
         width = verify_width(engine.proposals)
         off_predictions, timings = collect_teacher_forced(engine.target_engine, corpus["cases"], corrupt=corrupt)
         block_predictions, block_rows = collect_block_teacher_forced(engine.target_engine, corpus["cases"],
@@ -503,6 +507,8 @@ def run(snapshot, draft_snapshot, *, runtime_worktree=CONTROL_ROOT, corrupt=Fals
     result = {"schema_version": 1, "source_commit": source,
               "trusted_gate_sha256": sha256_file(__file__), "reference_sha256": REFERENCE_SHA256,
               "suite_sha256": corpus["suite_sha256"], "draft": identity,
+              "proposals": engine.proposals,
+              "markov_w2_precision": engine.markov_w2_precision,
               "off_teacher_forced": off, "block_teacher_forced": block,
               "block_rows": block_rows, "negative_control_rejected": not negative["passed"],
               "generation": actual, "edges": edges, "peak_memory_bytes": peak,
