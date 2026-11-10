@@ -1,5 +1,23 @@
 # EngineTailor measured backlog
 
+## 2026-11-10 qwen-image21 round-30 B+ returning-user 形态复价登记（round 32，#265）
+
+- **qwen-image21-text-kv-cache（B+）returning-user 形态 — TESTED_KEEP 复证
+  + peak 收益首次会话级显现**。round-32（#265）测 round-31 未覆盖清单第
+  1 条（会话首请求即命中）：缓存目录跨进程持久，老用户会话 4 请求全命
+  中 @512²。**会话峰值 6.24→5.70 GiB（−0.54 GiB，四臂逐请求峰值各自
+  全等，A 臂 running max 由首请求命中钉在 5.70 ≡ round-30 per-request
+  锚）**；long 命中 −6.52%/−7.21% e2e（逐对 −7.25/−7.36、−7.83/−8.85
+  s）；序列 −16.05 s（−3.87%）；parity 16/16 跨臂逐字节 + 4/4 锚；
+  KV 读盘 0.36–0.66 s。状态确认：#75/#260/#263 已合入；**#76 合错
+  base（驱动不在 main）**，本轮二进制 = main 27335c4c + 驱动
+  cherry-pick 027665dc 重建，驱动落 main PR 随收档开出。如实入账：
+  store 由上一会话付（long 1.222 s）；comp 命中收益随编译热度口径；
+  真·冷读（页缓存全逐出）本机未复现。未覆盖：1328²/1024²、LRU 多条目
+  e2e、真·冷读。Evidence:
+  runs/qwen-image21-round32-first-hit-20261110、
+  experiments/qwen-image21-round32-first-hit-20261110。
+
 ## 2026-11-10 qwen-image21 round-30 B+ 长驻形态复价登记（round 31，#261）
 
 - **qwen-image21-text-kv-cache（B+）长驻 demo 形态 — TESTED_KEEP 复证**。
