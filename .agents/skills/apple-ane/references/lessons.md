@@ -467,3 +467,38 @@ footprint rather than by overlap or exactness.** `measured`
   hardware property, audit every synchronization call in the arm.
   Receipts: `runs/minicpm5-wf-probe-2/evidence/wavefront.json` in EngineTailor (archive-only lane, no candidate,
   gate not run; run under both Metal locks on the mini, queued behind a foreign job).
+
+## 2026-11-10: DSpark drafter decode shapes on the M4 (macOS 27.0.1, coremltools 9.0)
+
+Source: EngineTailor `runs/minicpm5-275-ane-drafter-probes-20261110/` (16 probe receipts
++ 30-round residency round-sim; MiniCPM5-2B / MiniCPM5-2B-DSpark real weights, M4, 16 GB,
+double Metal lock).
+
+**L51 - The weight-volume rate curve is a large-T artifact: at decode shapes (M<=8) the ANE streams program weights once at ~DRAM speed.** `measured`
+- Round-25's curve (35/82/151 MB -> 6.13/5.36/3.85 TMAC/s at T=1152, rate flat in tokens)
+  was measured at prefill token counts; its mechanism is per-token-block weight
+  re-streaming. At M=1..8 each program has a single token block: weights stream ONCE.
+- Measured at M=1..8 (FP16 conv, K=256..10240, programs 27..535 MB): 41-60 GB/s
+  effective weight streaming (markov GEMV 53.6, attn projections 42-46, MLP 56-60,
+  lm_head [130560,2048]x7 rows 59.8, fc 51.0). Same wall as the GPU's own draft
+  (1,516.6 MB / 26.60 ms = 57.0 GB/s effective).
+- Consequence: do not extrapolate prefill ANE rate curves to decode/drafter shapes
+  in either direction; measure at the deployment M. #251's ANE-drafter STOP estimate
+  (7-21 GB/s) was wrong in magnitude, right in sign (measured round 30.13 ms vs GPU 26.60).
+- Overturned by: a measured decode-shape program whose effective weight streaming
+  falls far below 40 GB/s without token-chunking.
+
+**L52 - `reduce_argmax` over a 130k-vocab tensor lands on the CPU, and it drags the unrolled program into per-step CPU round trips.** `measured`
+- A 7-step unrolled speculative-markov program (7 convs on the ANE + 7 argmaxes) placed
+  convs/slices/adds on the ANE but all 7 `reduce_argmax` (+reshapes, output concat) on
+  CPU: 21.8 ms vs 8.8 ms for 7 separate GEMV predicts with host argmax. Same with the
+  w1 embedding gather inside the program (gather-by-computed-index -> CPU, 18.4 ms).
+- Serial token chains with vocab-size argmax cannot be one all-ANE program on this
+  stack; keep the GEMVs on the ANE and the argmax on host/GPU.
+
+**L53 - Per-channel int8 pays only at large M: it halves lm_head time (T=7: 8.95->4.71 ms core) but loses at M=1 GEMV (markov: 1.25->1.66 ms).** `measured`
+- The dequant cost is per call, amortized over M rows; at M=1 it is pure overhead.
+- int8 also moved the FP64-oracle RMSE from 7.0e-3 to 1.1e-2 on lm_head - for a
+  speculative drafter whose error currency is acceptance rate, that erosion has to be
+  priced against the ~4 ms saving (it was not worth it: round 30.13 -> ~28.4 ms wall,
+  still above the 26.6 ms bar).
