@@ -28,10 +28,16 @@ from enginetailor.models.minicpm import wavefront as wf  # noqa: E402
 
 OUT = Path(os.environ.get("WF_OUT", "/tmp/wf-acceptance"))
 ROUNDS = int(os.environ.get("WF_ROUNDS", "12"))
-# The round-32 diagnosis (issue #252): a K=32 draw voids not when the machine
-# is busy — locks, load and CPU share all read clean in the voided draw — but
-# when residue from earlier model loads leaves the compressor full. The
-# predictive signal is stored_compressed. Refuse to draw above it.
+# Round-33 correction (issue #252): this gate does NOT predict whether a
+# draw stays clean. Across five engine-native draws (round 32 run1 through
+# round 33 run4) the one clean draw started with MORE compressor residue
+# than three of the four voids, and the worst void started with the most
+# free memory (8.08 GiB). What is invariant is that activation leaves
+# free+speculative at 0.086-0.106 GiB on this 16 GiB host — the recorded
+# free_after_activation, not any boot-time signal. The gate is kept as
+# harmless hygiene and for the receipt field; do not describe it as what
+# makes a draw clean. Reliable clean K=32 draws on this host need a
+# smaller resident set or a bigger machine.
 MAX_STORED_COMPRESSED_GIB = float(os.environ.get("WF_MAX_STORED_COMPRESSED_GIB", "4.0"))
 PS = 16384
 
