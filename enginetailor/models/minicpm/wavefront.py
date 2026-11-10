@@ -1,31 +1,44 @@
 """K-budget fp16 ANE wavefront prefill for MiniCPM5-2B on Apple silicon.
 
-Supported delivery of issue #252 (owner decision 2026-11-10): for prompts of
-FLOOR (1025) tokens or more, prefill runs probe-2's K=2 wavefront schedule —
-two chunks walk all 42 layers, GPU attention of one chunk retires underneath
-the ANE MLP predict of the other — with the MLP of K layers executed by
-per-layer fp16 Core ML programs on the Neural Engine and the rest on the GPU.
-K is configurable (ENGINETAILOR_MINICPM_WAVEFRONT_K, default 32) and the whole
-path rolls back to the production prefill with ENGINETAILOR_MINICPM_WAVEFRONT=0
-or on any activation failure.
+Supported delivery of issue #252 (owner decision 2026-11-10) with the round-35
+s_down refit (issue #285), shipped at the round-36 default K=34 (issue #290):
+for prompts of FLOOR (1025) tokens or more, prefill runs probe-2's K=2
+wavefront schedule — two chunks walk all 42 layers, GPU attention of one
+chunk retires underneath the ANE MLP predict of the other — with the MLP of
+K layers executed by per-layer fp16 Core ML programs on the Neural Engine and
+the rest on the GPU. K is configurable (ENGINETAILOR_MINICPM_WAVEFRONT_K,
+default 34) and the whole path rolls back to the production prefill with
+ENGINETAILOR_MINICPM_WAVEFRONT=0 or on any activation failure.
+
+The down-side scale is fitted per layer at compile time (round 35, probe-8's
+fix): from the calibration capture, act_true = max|SiLU(gate(z))*up(z)| in
+FP32 and s_down = clamp(floor(log2(16384 / act_true)), 0, 8). The five
+historically saturating layers (1, 7, 8, 40, 41 — broken at the fixed 2**8
+scale because their SiLU(g)*u intermediate exceeds the ANE's effective range)
+fit to 6/1/6/4/4 and rejoin the eligible pool; a few clean layers whose
+intermediate approaches the ceiling (e.g. L09, L22) fit one step down. Probe-8
+declines to call the five-layer set closed, so this is one rule over all 42
+layers, not an allowlist.
 
 Hard rules carried from the measurements (runs/minicpm5-wf-probe-8,
-runs/minicpm5-wf-fp16-cachefit, and the owner's issue #252 rounds 29-31):
+runs/minicpm5-wf-fp16-cachefit, the owner's issue #252 rounds 29-31, and
+issue #285 round 35):
 
 - **fp16 only.** The int8 per-channel programs mis-execute on the Neural
   Engine at 19 of 42 layers while computing correctly on the CPU; that path
   is withdrawn and must not be enabled.
-- **The over-budget set never gets an ANE slot.** Layers 1, 7, 8, 40, 41
-  saturate the fixed 2**8 feed scale (SiLU(g)*u exceeds the ANE's effective
-  range); they always run on the GPU regardless of K.
-- **A byte-size guard cannot tell a good program from a bad one.** Before any
-  program is used, every ANE layer passes a census: real captured
+- **The census decides, never a byte count.** A byte-size guard cannot tell
+  a good program from a bad one (23 same-size int8 programs computed wrong).
+  Before any program is used, every ANE layer passes a census: real captured
   activations, the runtime's own compute units, isfinite first, then
   correlation with the GPU MLP >= 0.99. Any failure disables the wavefront
   and the session falls back to the production prefill.
+- **Program names carry the fitted scale.** s_down = 8 keeps the historical
+  name (f16-L07-T1024); any other fit is suffixed (f16-L07-s1-T1024), so a
+  changed fit can never be served from a stale cache artifact.
 - **Residency is a measurement, not an assumption.** Programs load paced,
-  one at a time, after the engine; if the machine writes swap during the
-  load the wavefront aborts and the engine falls back.
+  one at a time (0.2 s/program), after the engine; if the machine writes
+  swap during the load the wavefront aborts and the engine falls back.
 
 Import-safe on CPU-only hosts: mlx, coremltools and numpy are imported
 inside functions, never at module level.
@@ -44,8 +57,12 @@ KSPLIT = 3072
 PAD = 1024                 # static program tile
 SPLIT = 1024               # K=2 chunk boundary
 FLOOR = 1025               # engage at T >= 1025 (also keeps k/v off MLX split-K)
-S_IN, S_DOWN = 8, 8        # fixed feed/down scales (probe-1's fit; over-budget set excluded)
+S_IN, S_DOWN = 8, 8        # fallback feed/down scales (probe-1's fit)
+# The saturation set of the fixed-2**8 era. Round 35's per-layer refit repairs
+# them (fits 6/1/6/4/4); they now form the ORDERING TAIL of clean_layers() so
+# every K <= 37 selects exactly the membership every prior receipt describes.
 OVER_BUDGET = (1, 7, 8, 40, 41)
+ACT_CEIL = 16384.0         # 2**14: fitted intermediate ceiling, exact in fp16
 EXPECT_FP16_BYTES = 75_517_159
 BYTE_TOL = 0.02
 CENSUS_MIN_CORR = 0.99
@@ -53,15 +70,26 @@ LOAD_PACE_S = 0.2
 LOAD_ABORT_SWAPOUT_PAGES = 1024          # 16 MiB: the owner void rule
 ENV_ENABLE = "ENGINETAILOR_MINICPM_WAVEFRONT"
 ENV_K = "ENGINETAILOR_MINICPM_WAVEFRONT_K"
-DEFAULT_K = 32
+# Round 36 (issue #290): K=34 is the owner-ruled practical ceiling on this
+# 16 GiB host. #285/#287/#289 showed K=37's numerics are repairable but the
+# real engine-native path cannot hold 37 resident programs (the shipped
+# swapout guard aborted a fresh-process activation at +200,260 pages), while
+# K=34 is the largest budget measured to fit with guard growth 0 across 30
+# samples (runs/minicpm5-wf-aney-kbudget-20261110). The two added layers over
+# K=32 (35, 36) come from the clean prefix; the repaired tail stays out of
+# the set at every K <= 37.
+DEFAULT_K = 34
 
 
 # --------------------------------------------------------------------------
 # configuration
 
 def clean_layers():
-    """Layers eligible for an ANE slot: everything except the saturation set."""
-    return [li for li in range(NLAYERS) if li not in OVER_BUDGET]
+    """Layers eligible for an ANE slot: the 37 always-clean layers in layer
+    order, then the five repaired saturation layers. For K <= 37 the repaired
+    tail is never selected, so the K=32/K=37 receipts stay valid; K > 37
+    brings the repaired layers in, in the order they were measured."""
+    return [li for li in range(NLAYERS) if li not in OVER_BUDGET] + list(OVER_BUDGET)
 
 
 def ane_layers_for_k(k):
@@ -73,7 +101,7 @@ def ane_layers_for_k(k):
 
 
 def wavefront_config(environ=None):
-    """(enabled, k) from the environment. Enabled by default at K=32."""
+    """(enabled, k) from the environment. Enabled by default at K=34."""
     env = os.environ if environ is None else environ
     enabled = env.get(ENV_ENABLE, "1") != "0"
     try:
@@ -131,9 +159,35 @@ def layer_weights_fp16(snapshot, layer):
 
 
 # --------------------------------------------------------------------------
-# program build (fp16, fixed scales, K-split down conv)
+# program build (fp16, per-layer fitted down scale, K-split down conv)
 
-def build_program(w16):
+def fit_scales(calib, snapshot):
+    """Per-layer down-side scale fitted from a calibration capture.
+
+    act_true = max|SiLU(gate_proj(z)) * up_proj(z)| in FP32 over the capture;
+    s_down = clamp(floor(log2(ACT_CEIL / act_true)), 0, 8) -- probe-8's rule,
+    applied to every layer (not an allowlist): the saturation set moves with
+    the workload. `calib` is the {str(layer): [n, HIDDEN] float32} mapping
+    Wavefront._calibration returns; weights are the exact stored BF16 values.
+    """
+    import numpy as np
+
+    read = _bf16_reader(snapshot)
+    scales = {}
+    for key, z in calib.items():
+        li = int(key)
+        wg = _bf16_to_fp32(read(f"model.layers.{li}.mlp.gate_proj.weight"))
+        wu = _bf16_to_fp32(read(f"model.layers.{li}.mlp.up_proj.weight"))
+        g = (z @ wg.T).astype(np.float32)
+        u = (z @ wu.T).astype(np.float32)
+        sig = 1.0 / (1.0 + np.exp(-g))
+        act_true = float(np.abs(g * sig * u).max())
+        s = min(8, max(0, int(np.floor(np.log2(ACT_CEIL / max(act_true, 1e-30))))))
+        scales[li] = s
+    return scales
+
+
+def build_program(w16, s_down=S_DOWN):
     """Fused FP16 MIL program: gate/up 1x1 convs, SiLU, 2x3072 K-split down."""
     import numpy as np
     import coremltools as ct
@@ -147,8 +201,8 @@ def build_program(w16):
     wd1 = np.ascontiguousarray(wd[:, :KSPLIT].reshape(HIDDEN, KSPLIT, 1, 1))
     wd2 = np.ascontiguousarray(wd[:, KSPLIT:].reshape(HIDDEN, INTER - KSPLIT, 1, 1))
     inv_in = f16(2.0 ** -S_IN)
-    up_to_down = f16(2.0 ** (S_DOWN - S_IN))
-    inv_down = f16(2.0 ** -S_DOWN)
+    up_to_down = f16(2.0 ** (int(s_down) - S_IN))
+    inv_down = f16(2.0 ** -int(s_down))
 
     def down(act_s):
         a1, a2 = mb.split(x=act_s, split_sizes=[KSPLIT, INTER - KSPLIT], axis=1)
@@ -180,22 +234,35 @@ def _dir_bytes(path):
     return total
 
 
-def program_path(root, layer):
-    return Path(root) / f"f16-L{layer:02d}-T{PAD}.mlmodelc"
+def program_path(root, layer, s_down=S_DOWN):
+    # The scale is part of the name for any non-default fit, so a changed fit
+    # can never be served from a stale cache artifact (round 35).
+    tag = f"f16-L{layer:02d}-T{PAD}" if int(s_down) == S_DOWN else \
+        f"f16-L{layer:02d}-s{int(s_down)}-T{PAD}"
+    return Path(root) / f"{tag}.mlmodelc"
 
 
-def ensure_programs(snapshot, layers, root, log=print):
-    """Compile any missing per-layer fp16 programs; byte-guard every one."""
+def ensure_programs(snapshot, layers, root, scales=None, log=print):
+    """Compile any missing per-layer fp16 programs; byte-guard every one.
+
+    `scales` maps layer -> fitted s_down (fit_scales); layers absent from it
+    (or a None scales) take the S_DOWN fallback. The byte guard spans both
+    measured artifact sizes: 75,517,159 B at s_down=8 and 75,517,174 B for the
+    re-fitted builds (probe-8 / round-35 compiles). It catches precision
+    mixups only -- the census vouches for numerics.
+    """
     root = Path(root)
     root.mkdir(parents=True, exist_ok=True)
+    scales = scales or {}
     paths = {}
     for li in layers:
-        compiled = program_path(root, li)
+        s_down = int(scales.get(li, S_DOWN))
+        compiled = program_path(root, li, s_down)
         if not compiled.exists():
             import shutil
             import coremltools.models.utils as ctu
-            log(f"wavefront: compiling fp16 program for layer {li}")
-            built = build_program(layer_weights_fp16(snapshot, li))
+            log(f"wavefront: compiling fp16 program for layer {li} (s_down={s_down})")
+            built = build_program(layer_weights_fp16(snapshot, li), s_down)
             pkg = compiled.with_suffix(".mlpackage")
             tmp = pkg.with_name("tmp-" + pkg.name)
             if tmp.exists():
@@ -220,6 +287,24 @@ def ensure_programs(snapshot, layers, root, log=print):
                 "refusing a program that is not the fp16 build")
         paths[li] = compiled
     return paths
+
+
+def _fitted_scales(snapshot, root, calib, log):
+    """The per-layer fit, cached next to the capture (scales.json).
+
+    Recomputing the fit is ~3 min of numpy matmuls over the capture; caching
+    keeps activation cheap and pins the exact vector a cache was built with
+    in its own directory.
+    """
+    root = Path(root)
+    tag = root / "scales.json"
+    if tag.exists():
+        return {int(k): int(v) for k, v in json.loads(tag.read_text())["scales"].items()}
+    scales = fit_scales(calib, snapshot)
+    tag.write_text(json.dumps({"fitted_by": "fit_scales", "scales": scales}, indent=1) + "\n")
+    moved = {li: s for li, s in scales.items() if s != S_DOWN}
+    log(f"wavefront: fitted s_down per layer; off the 2**8 fallback: {moved}")
+    return scales
 
 
 # --------------------------------------------------------------------------
@@ -259,8 +344,10 @@ class Wavefront:
         if not layers:
             return None
         root = cache_root(engine.snapshot_path)
+        calib = cls._calibration(engine, root, log)
         try:
-            paths = ensure_programs(engine.snapshot_path, layers, root, log=log)
+            scales = _fitted_scales(engine.snapshot_path, root, calib, log)
+            paths = ensure_programs(engine.snapshot_path, layers, root, scales, log=log)
         except Exception as exc:
             log(f"wavefront: program provisioning failed, falling back: {exc}")
             return None
@@ -280,7 +367,6 @@ class Wavefront:
             del programs
             return None
 
-        calib = cls._calibration(engine, root, log)
         rows = cls._census(engine, programs, calib)
         del calib
         engine.mx.clear_cache()
@@ -500,13 +586,31 @@ def main(argv=None):
     layers = ane_layers_for_k(args.k)
     root = cache_root(args.snapshot)
     if args.command == "status":
-        have = [li for li in layers if program_path(root, li).exists()]
+        present = {}
+        for li in layers:
+            hits = [p for p in root.glob(f"f16-L{li:02d}*.mlmodelc")]
+            present[li] = sorted(p.name for p in hits)
+        missing = [li for li in layers if not present[li]]
         print(json.dumps({"k": args.k, "ane_layers": layers, "cache_root": str(root),
-                          "programs_present": len(have), "programs_missing":
-                          [li for li in layers if li not in have]}))
+                          "programs_present": len(layers) - len(missing),
+                          "programs_missing": missing, "by_layer": present}))
         return 0
-    paths = ensure_programs(args.snapshot, layers, root)
+    # build: the fit comes from the cached calibration capture; refusing to
+    # guess beats silently building the s_down=8 fallback for a layer whose
+    # fit moved (a wrong-scale program is byte-close and census-uncatchable
+    # until it runs). A fresh machine provisions at first activation instead,
+    # which captures the calibration as part of the same activation.
+    import numpy as np
+    capture = Path(root) / "calibration-activations.npz"
+    if not capture.exists():
+        parser.error(f"no calibration capture at {capture}; run one activation "
+                     "(a first long prefill) so the fit has real activations, "
+                     "or provision at activation time")
+    calib = dict(np.load(capture))
+    scales = _fitted_scales(args.snapshot, root, calib, print)
+    paths = ensure_programs(args.snapshot, layers, root, scales)
     print(json.dumps({"k": args.k, "built_or_present": len(paths),
+                      "scales": {str(k): v for k, v in sorted(scales.items())},
                       "cache_root": str(root)}))
     return 0
 

@@ -220,8 +220,9 @@ class Engine:
             self.local_seams = LocalSeams(self)
         # VERDICT: public retains the original cast ordering as rollback;
         # candidate keeps full-step decode and bounds the fresh prefill head.
-        # fp16 ANE wavefront prefill (issue #252): K configurable, default 32,
-        # fp16 only, census-gated, production prefill as rollback.
+        # fp16 ANE wavefront prefill (issue #252): K configurable, default 34
+        # (round 36, issue #290), fp16 only, census-gated, production prefill
+        # as rollback.
         from . import wavefront as _wavefront
         self._wavefront_module = _wavefront
         self._wavefront_enabled, self._wavefront_k = _wavefront.wavefront_config()
