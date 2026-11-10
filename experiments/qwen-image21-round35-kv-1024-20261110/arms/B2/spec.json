@@ -1,0 +1,22 @@
+{
+ "requests": [
+  {
+   "name": "r1-long-s44",
+   "prompt_file": "/Users/haiyan-mini/src/EngineTailor/pick-bounded-direction-e2e6990b49da/experiments/qwen-image21-timeline-m4-20261105/prompts/long-zh-infographic.txt",
+   "width": 1024,
+   "height": 1024,
+   "seed": 44,
+   "steps": 40,
+   "step_cache_ratio": 0.25
+  },
+  {
+   "name": "r2-comp-s42",
+   "prompt": "A studio product photograph of exactly three ceramic cups on a wooden table: a red cup on the left, a blue cup in the center, and a green cup on the right. Plain cream background, soft window light, no writing.",
+   "width": 1024,
+   "height": 1024,
+   "seed": 42,
+   "steps": 40,
+   "step_cache_ratio": 0.25
+  }
+ ]
+}

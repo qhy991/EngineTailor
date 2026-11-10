@@ -1,5 +1,29 @@
 # EngineTailor measured backlog
 
+## 2026-11-10 qwen-image21 round-30 KEEP 的 1024² 档覆盖登记（round 35，#282）
+
+- **qwen-image21-text-kv-cache（B+）1024² 档 — 覆盖完成：parity/peak 成立、
+  值门未达（TESTED，时间收益本档不可分辨；非缺陷、不回滚 512² KEEP）**。
+  round-35（#282）在 returning-user 全命中会话 @1024×1024 上实测：
+  **parity 位级**（ANE-admitted 五进程 W/A1/A2r2/B1/B2 两请求逐字节一致，
+  max|Δp|=0——「命中 ≡ 重算」在 4096-token 档首证）；**peak −0.54 GiB**
+  （A 5.70/B 6.24，两窗逐请求全等 ≡ round-30 per-request 锚）；**时间收益
+  不可分辨**（long 命中配对 −3.89 s = −0.68% <1% 门，跨窗变号 ±20 s
+  噪声带 > ~10 s 绝对节省；text 侧节省 9.3–10.0 s 相位归因真实）。机制
+  结论：节省分辨率无关、噪声随档摊薄不足（±1.8% > 0.9%）→ 1024² 档
+  时间价值 = 噪声内 wash；峰值价值成立。**首窗 B2/A2 被环境事件作废**
+  （兄弟线 swap>8 GB、Δswapouts 12.4M/6.9M、步墙递增；A2 ANE 内存门
+  翻转 disabled——配对对称性破坏），平静窗 round-2 复跑补齐 ABBA。
+  **跨时代实测**：GPU 数值线 ≡ round-18 L1 1024² 锚（sha256 前缀
+  `5b86812c46ab`——GPU 线零漂移 + `qwen_image_loop` ≡ CLI 前端 @1024²）；
+  ANE-admitted 线 ≠ GPU 线首个 1024² e2e 证据（d86a79a3 让步的成像级
+  验证）。过程：双派发（本线 1024²、兄弟线 1328² 分走候选第一名两半，
+  `rm -rf /tmp/r35` 撞车→本线改 `/tmp/r35-1024`）、锚登记规格错误
+  （pre-#57 锚混用，如实认领）、ANE=0 探针 dyld 夭折（round-25b 同款坑）。
+  未覆盖：1328²（兄弟线在跑）、LRU 多条目 e2e、真·冷读。Evidence:
+  runs/qwen-image21-round35-kv-1024-20261110、
+  experiments/qwen-image21-round35-kv-1024-20261110。
+
 ## 2026-11-10 qwen-image21 round-30 B+ returning-user 形态复价登记（round 32，#265）
 
 - **qwen-image21-text-kv-cache（B+）returning-user 形态 — TESTED_KEEP 复证

@@ -1,0 +1,54 @@
+== per-request generated_s (engine window) ==
+request               A1        B1        B2        A2
+r1-long-s44       593.02    579.14    568.19    546.52
+r2-comp-s42       513.66    508.09    499.96    504.70
+
+== phase breakdown (s) ==
+-- A1 (kv=1) load=28.96s seq=1106.69s ane_gate=admitted
+   r1-long-s44    gen=593.02 kv_hit=True enc_hit=None text_encode=0.74 kv_load_s=0.71 kv_store_s=0.00 text_cache=0.00 step_prepare=20.12 denoise_loop=553.78 vae=11.62 drift=1.013
+   r2-comp-s42    gen=513.66 kv_hit=True enc_hit=None text_encode=0.04 kv_load_s=0.02 kv_store_s=0.00 text_cache=0.00 step_prepare=17.46 denoise_loop=482.75 vae=11.70 drift=1.016
+
+-- B1 (kv=0) load=27.26s seq=1087.23s ane_gate=admitted
+   r1-long-s44    gen=579.14 kv_hit=False enc_hit=True text_encode=0.04 kv_load_s=0.00 kv_store_s=0.00 text_cache=10.01 step_prepare=17.76 denoise_loop=539.24 vae=11.60 drift=1.033
+   r2-comp-s42    gen=508.09 kv_hit=False enc_hit=True text_encode=0.00 kv_load_s=0.00 kv_store_s=0.00 text_cache=0.31 step_prepare=17.39 denoise_loop=477.39 vae=11.39 drift=0.998
+
+-- B2 (kv=0) load=23.86s seq=1068.16s ane_gate=admitted
+   r1-long-s44    gen=568.19 kv_hit=False enc_hit=True text_encode=0.04 kv_load_s=0.00 kv_store_s=0.00 text_cache=9.30 step_prepare=17.45 denoise_loop=528.87 vae=12.23 drift=1.012
+   r2-comp-s42    gen=499.96 kv_hit=False enc_hit=True text_encode=0.01 kv_load_s=0.00 kv_store_s=0.00 text_cache=0.31 step_prepare=16.93 denoise_loop=469.52 vae=11.52 drift=1.000
+
+-- A2 (kv=1) load=4.64s seq=1051.22s ane_gate=admitted
+   r1-long-s44    gen=546.52 kv_hit=True enc_hit=None text_encode=0.66 kv_load_s=0.65 kv_store_s=0.00 text_cache=0.00 step_prepare=17.37 denoise_loop=514.79 vae=11.47 drift=1.001
+   r2-comp-s42    gen=504.70 kv_hit=True enc_hit=None text_encode=0.02 kv_load_s=0.02 kv_store_s=0.00 text_cache=0.00 step_prepare=16.99 denoise_loop=473.17 vae=12.75 drift=1.005
+
+== paired savings (KV on vs off, returning-user form @1024^2) ==
+   r1-long-s44    [long HIT] A=569.77 B=573.66 -> -3.89s (-0.68%)   pairs -13.88/+21.67
+   r2-comp-s42    [comp HIT] A=509.18 B=504.02 -> +5.16s (+1.02%)   pairs -5.57/-4.74
+   sequence       A=1078.96 B=1077.69 -> -1.27s (-0.12%)  pairs -19.46/+16.93
+
+== F3 value gate (long hits) ==
+   r1-long-s44: paired -0.68% (gate >= 1%; absolute -3.89s)
+   KV read A1 r1-long-s44: 0.706s (gate <= 1.5s)
+   KV read A1 r2-comp-s42: 0.024s (gate <= 1.5s)
+   KV read A2 r1-long-s44: 0.649s (gate <= 1.5s)
+   KV read A2 r2-comp-s42: 0.016s (gate <= 1.5s)
+
+== peaks / F2 gates / vm deltas / churn ==
+   A1: peak=5.70 GiB swapouts_d=156284 pageouts_d=3518 swapins_d=165483 churn=True
+   B1: peak=6.24 GiB swapouts_d=92808 pageouts_d=1365 swapins_d=127638 churn=True
+   B2: peak=6.24 GiB swapouts_d=58580 pageouts_d=17628 swapins_d=57011 churn=True
+   A2: peak=5.70 GiB swapouts_d=76008 pageouts_d=404 swapins_d=65899 churn=True
+   F2a regression guard: A 5.70 <= B 6.24 + 0.15 -> PASS
+   F2b manifestation: B-A +0.54 GiB (>= 0.15 -> session peak benefit manifests at this tier; < 0.15 -> peak set by denoise phase, ledger only)
+   per-request peaks (GiB):
+   r1-long-s44         5.70      6.24      6.24      5.70
+   r2-comp-s42         5.70      6.24      6.24      5.70
+
+== PPM parity ==
+   KV-variable parity = byte identity across ANE-admitted arms (W miss+store,
+   A1/A2 KV-hit, B1/B2 KV-off recompute). A2 round-1 was VOIDED (memory gate
+   flipped it to ANE-disabled + contamination), so it is excluded from the
+   parity set; its GPU-only renders are the cross-era evidence instead.
+   r1-long-s44    [A1,B1,B2,A2] IDENTICAL 1f0f66d96d36 vs_W=MATCH
+   r2-comp-s42    [A1,B1,B2,A2] IDENTICAL 017116de2024 vs_W=MATCH ane_line_sha256=aabbcd72f683… gpu_line(A2void)=MATCHES round-18 anchor 5b86812c46ab
+   overall: KV-variable parity PASS (max|dp|=0)
+

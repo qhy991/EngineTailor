@@ -1,0 +1,108 @@
+qimage-loop: loading from /Users/haiyan-mini/Agent4Kernel/EngineTailor/model-cache/hub/models--JoyFusionAI--Qwen-Image-2.1-MLX-4bit/snapshots/c78c0880dfa969d42a406e6abfadc2375bfa118d ...
+Metal 0: Apple M4 (applegpu_g16g)
+Qwen-Image: ANE MLP split admitted by the memory gate: available=5840MB (min 4096) swap_used=1148MB (reported, not gated)
+qimage-timing: ane-install=33.218 source=cache programs=32 hits=32 rebuilt=0 build+compile=0.000s resolve=0.010s load=32.047s warm=1.162s warm_cpu=0.216s cache=/Users/haiyan-mini/.cache/apxinf/ane
+Qwen-Image: BM64 qmm enabled (probe bit-identical to stock)
+qimage-loop: loaded in 36.406s requests=2
+qimage-timing: text_kv_cache disabled (APXINF_QWEN_IMAGE_TEXT_KV_CACHE=0)
+qimage-timing: text_encode_cache hit=1 key=c52bf11c254f5c2a bytes=16662528 load=0.022s
+qimage-timing: text_encode 0.043s raw_tokens=2048 kv_hit=false
+qimage-timing: text_cache 9.352s text_len=2034 calls=1
+qimage-timing: step_prepare 17.580s (compile + first forward)
+qimage-timing: step 0 3.2ms compute
+qimage-timing: step 1 17587.1ms compute
+qimage-timing: step 2 18117.5ms compute
+qimage-timing: step 3 18120.9ms compute
+qimage-timing: step 4 18199.2ms compute
+qimage-timing: step 5 18180.9ms compute
+qimage-timing: step 6 19277.9ms compute
+qimage-timing: step 7 36461.6ms compute
+qimage-timing: step 8 0.4ms skip
+qimage-timing: step 9 0.5ms skip
+qimage-timing: step 10 0.7ms skip
+qimage-timing: step 11 42074.5ms compute
+qimage-timing: step 12 0.4ms skip
+qimage-timing: step 13 0.2ms skip
+qimage-timing: step 14 46655.9ms compute
+qimage-timing: step 15 57195.0ms compute
+qimage-timing: step 16 3.0ms skip
+qimage-timing: step 17 0.8ms skip
+qimage-timing: step 18 53247.6ms compute
+qimage-timing: step 19 52677.4ms compute
+qimage-timing: step 20 74127.5ms compute
+qimage-timing: step 21 54582.5ms compute
+qimage-timing: step 22 17149.6ms compute
+qimage-timing: step 23 17691.6ms compute
+qimage-timing: step 24 17823.0ms compute
+qimage-timing: step 25 0.5ms skip
+qimage-timing: step 26 17912.6ms compute
+qimage-timing: step 27 0.7ms skip
+qimage-timing: step 28 0.6ms skip
+qimage-timing: step 29 21541.4ms compute
+qimage-timing: step 30 33769.8ms compute
+qimage-timing: step 31 33739.0ms compute
+qimage-timing: step 32 40103.8ms compute
+qimage-timing: step 33 40272.2ms compute
+qimage-timing: step 34 33315.5ms compute
+qimage-timing: step 35 45877.9ms compute
+qimage-timing: step 36 49777.2ms compute
+qimage-timing: step 37 41978.4ms compute
+qimage-timing: step 38 39487.4ms compute
+qimage-timing: step 39 38860.0ms compute
+qimage-timing: denoise_loop 1015.979s text_cache_calls=1
+qimage-timing: ane_block wait=718.884s convert=2.212s predict=210.452s calls=960 copies=0 per_call=970.36ms
+qimage-timing: vae_decode 26.580s
+qimage-timing: memory active=1015594672 cache=867944520 peak=6698787022 bytes
+qimage-loop: r1-long-s44 generated in 1070.087s
+/tmp/r35-1024/B2/r1-long-s44.ppm
+qimage-timing: text_encode_cache hit=1 key=763a3dd7a43ac377 bytes=450560 load=0.005s
+qimage-timing: text_encode 0.065s raw_tokens=69 kv_hit=false
+qimage-timing: text_cache 0.567s text_len=55 calls=2
+qimage-timing: step_prepare 26.101s (compile + first forward)
+qimage-timing: step 0 2.3ms compute
+qimage-timing: step 1 18347.8ms compute
+qimage-timing: step 2 18712.4ms compute
+qimage-timing: step 3 18245.9ms compute
+qimage-timing: step 4 18713.6ms compute
+qimage-timing: step 5 18757.7ms compute
+qimage-timing: step 6 18738.3ms compute
+qimage-timing: step 7 19413.6ms compute
+qimage-timing: step 8 0.5ms skip
+qimage-timing: step 9 0.4ms skip
+qimage-timing: step 10 0.7ms skip
+qimage-timing: step 11 18642.1ms compute
+qimage-timing: step 12 0.4ms skip
+qimage-timing: step 13 0.4ms skip
+qimage-timing: step 14 18596.3ms compute
+qimage-timing: step 15 18568.3ms compute
+qimage-timing: step 16 0.2ms skip
+qimage-timing: step 17 0.2ms skip
+qimage-timing: step 18 18626.4ms compute
+qimage-timing: step 19 18540.3ms compute
+qimage-timing: step 20 19141.3ms compute
+qimage-timing: step 21 18357.3ms compute
+qimage-timing: step 22 18132.9ms compute
+qimage-timing: step 23 18205.3ms compute
+qimage-timing: step 24 18383.9ms compute
+qimage-timing: step 25 0.5ms skip
+qimage-timing: step 26 19076.4ms compute
+qimage-timing: step 27 1.4ms skip
+qimage-timing: step 28 0.3ms skip
+qimage-timing: step 29 22927.3ms compute
+qimage-timing: step 30 22811.7ms compute
+qimage-timing: step 31 22675.9ms compute
+qimage-timing: step 32 21857.2ms compute
+qimage-timing: step 33 18755.2ms compute
+qimage-timing: step 34 19415.9ms compute
+qimage-timing: step 35 18152.9ms compute
+qimage-timing: step 36 18296.4ms compute
+qimage-timing: step 37 19826.3ms compute
+qimage-timing: step 38 18024.3ms compute
+qimage-timing: step 39 19205.5ms compute
+qimage-timing: denoise_loop 557.321s text_cache_calls=2
+qimage-timing: ane_block wait=1120.707s convert=4.163s predict=368.800s calls=1920 copies=0 per_call=777.95ms
+qimage-timing: vae_decode 20.348s
+qimage-timing: memory active=1015594672 cache=867944520 peak=6698787022 bytes
+qimage-loop: r2-comp-s42 generated in 606.849s
+/tmp/r35-1024/B2/r2-comp-s42.ppm
+qimage-loop: sequence of 2 requests in 1676.963s
