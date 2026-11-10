@@ -64,6 +64,9 @@ class Session:
     def prefill_top1(self, prompt_ids):
         if self.offset or not prompt_ids:
             raise ValueError("prefill requires a fresh session and a nonempty prompt")
+        wf = self.engine.wavefront_for(len(prompt_ids))
+        if wf is not None:
+            return wf.prefill(self, prompt_ids)
         return self._step(prompt_ids)
 
     def decode_top1(self, token):
@@ -198,6 +201,7 @@ class Engine:
                                 and os.environ.get("ENGINETAILOR_MINICPM_PIPELINE", "1") != "0")
         if self.capture_hidden_taps and variant != "candidate":
             raise ValueError("tapped verification requires the qualified candidate selection")
+        self.snapshot_path = Path(snapshot_path)
         self.model, config = load_model(Path(snapshot_path), lazy=False)
         if (config.get("model_type"), config.get("hidden_size"),
                 config.get("num_hidden_layers"), config.get("vocab_size")) != (
@@ -216,6 +220,37 @@ class Engine:
             self.local_seams = LocalSeams(self)
         # VERDICT: public retains the original cast ordering as rollback;
         # candidate keeps full-step decode and bounds the fresh prefill head.
+        # fp16 ANE wavefront prefill (issue #252): K configurable, default 32,
+        # fp16 only, census-gated, production prefill as rollback.
+        from . import wavefront as _wavefront
+        self._wavefront_module = _wavefront
+        self._wavefront_enabled, self._wavefront_k = _wavefront.wavefront_config()
+        self.wavefront = None
+        self._wavefront_disabled_reason = None
+
+    def wavefront_for(self, n_tokens):
+        """The active wavefront for a prefill of n_tokens, or None.
+
+        Rolls back to the production prefill when disabled, below the split
+        floor, or when activation failed once (program provisioning, the
+        paced-load swapout guard, or the per-layer census)."""
+        if (not self._wavefront_enabled or self.capture_hidden_taps
+                or n_tokens < self._wavefront_module.FLOOR):
+            return None
+        if self._wavefront_disabled_reason is not None:
+            return None
+        if self.wavefront is None:
+            try:
+                self.wavefront = self._wavefront_module.Wavefront.activate(
+                    self, self._wavefront_k)
+            except Exception as exc:  # fallback is the production prefill
+                self._wavefront_disabled_reason = f"{type(exc).__name__}: {exc}"
+                if self.wavefront is not None:
+                    self.wavefront.close()
+                    self.wavefront = None
+            if self.wavefront is None and self._wavefront_disabled_reason is None:
+                self._wavefront_disabled_reason = "activation declined (see log)"
+        return self.wavefront
 
     def new_session(self):
         return Session(self)
@@ -224,6 +259,9 @@ class Engine:
         self.mx.synchronize()
 
     def close(self):
+        if self.wavefront is not None:
+            self.wavefront.close()
+            self.wavefront = None
         if self.local_seams is not None:
             self.local_seams.close()
             self.local_seams = None
