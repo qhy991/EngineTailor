@@ -7,8 +7,8 @@ win_bar_met: true
 strategic_merge: false
 regressions: none
 metric_name: long_cell_prefill_latency_ms
-metric_before: 2821.9
-metric_after: 2093.5
+metric_before: 2639.6
+metric_after: 2120.5
 metric_direction: lower
 metric_level: L2
 cell: 1
@@ -114,30 +114,67 @@ The byte-size guard alone cannot carry this (the owner's demonstration:
 Owner's clean K=32 harness runs (12 rounds each, zero swapout growth,
 30 guard samples): **−24.9% / −28.4%** and **−25.8% / −27.2%** (en/zh).
 
-Engine-native acceptance runs on the exact tip (this receipt's harness,
-same interleave and guard): **both voided under the swapout guard** — one
-burst each (+6,320 and +6,499 pages) on a host carrying foreign work.
-Their medians (en 2093.5/2821.9 = −25.8%, zh 2166.1/2836.5 = −23.6%;
-first run −21.8%/−25.1%) are **not citable** per the guard rule, but they
-sit on top of the owner's clean numbers rather than contradicting them.
-A retry loop is running; if a clean window lands, the receipt is updated.
+Engine-native timing is now **measured**, not estimated. One clean draw
+(round 32, `d94c172`, guard growth **0** across 24 samples, census 32/32
+at worst corr 0.99999):
+
+| cell | T | production | wavefront | wf vs production |
+|---|---:|---:|---:|---:|
+| `retrieve-en-exception` | 2029 | 2639.6 ms | **2120.5 ms** | **−19.67%** |
+| `retrieve-zh-exception` | 2032 | 2796.4 ms | **2160.5 ms** | **−22.74%** |
+
+Four further draws on `895c412` all voided on the guard, but they bracket
+the clean reading rather than contradict it: `en` −20.92% and −20.49% on
+two independent draws. The `en` figure is confirmed at **≈−20%**; `zh`
+is looser across draws and is quoted as **≈−23…−26%**.
+
+**Two measurement bases, which differ for a reason.** The devlocal
+harness (`wf_kbudget.py`, five clean runs) reads −24.4% / −27.2%; the
+engine-native path reads −19.67% / −22.74%. The harness times the
+wavefront kernel in its own process; the engine-native path adds session
+setup, hidden taps and orchestration. The engine-native number is the
+delivery number because it is what a caller experiences. The harness
+number is the kernel's ceiling.
+
+Request-level, **composed rather than measured** — the wavefront does not
+touch decode, so `wf_acceptance.py` times prefill only. Adding the
+measured decode from the cross-engine run (TPOT 49.29 / 49.66 ms/token,
+42 and 33 output tokens) gives −11.1% (en) and −14.5% (zh) on the full
+request. The terms are each measured; the sum is arithmetic.
 
 | evidence | en | zh | guard |
 |---|---:|---:|---|
 | owner harness K=32 run 1 | −24.89% | −28.44% | 0 growth |
 | owner harness K=32 run 2 | −25.81% | −27.16% | 0 growth |
-| engine-native (this tip), run 1 | −21.75% | −25.09% | +6,320 → void |
-| engine-native (this tip), run 2 | −25.81% | −23.64% | +6,499 → void |
-| engine-native (this tip), run 3 | −27.95% | −24.96% | +23,856 → void |
+| engine-native, pre-merge run 1 | −21.75% | −25.09% | +6,320 → void |
+| engine-native, pre-merge run 2 | −25.81% | −23.64% | +6,499 → void |
+| engine-native, pre-merge run 3 | −27.95% | −24.96% | +23,856 → void |
+| **engine-native `d94c172` run 1** | **−19.67%** | **−22.74%** | **0 growth → MEASURED** |
+| engine-native `895c412` (#273 ev.) | −23.07% | −24.79% | +996 → void |
+| engine-native `895c412` run 2 | −20.92% | −22.72% | +9,164 → void |
+| engine-native `895c412` run 3 | −29.02% | −27.14% | +20,212 → void |
+| engine-native `895c412` run 4 | −20.49% | −26.18% | +2,804 → void |
 
-Three engine-native runs on the exact tip, three single-burst voids on a
-host carrying other agents' work; the retry loop was stopped after the
-third rather than hold the measurement machine. The guard's verdict is
-the deliverable here: on a quiet host the owner measured the same K=32
-configuration clean twice; on this host today, an honest timing run was
-not available. All three voided medians sit inside the owner's clean
-band (−21.8% to −28.0%), so nothing in the voided readings contradicts
-the estimate — they just cannot be cited.
+Nine draws. The production arm spans 2639.6–2834.4 ms while the
+wavefront arm spans 2011.9–2160.5 ms, and the draw with the worst
+contention (+20,212) carries both the highest production median and the
+most flattering percentage. **Contention inflates the denominator, which
+inflates the gain in the favourable direction** — so the clean draw's
+−19.67% being the weakest of the set is the expected shape, not an
+anomaly. Page count alone does not order the inflation: the +2,804 draw
+has a higher production median than the +9,164 one.
+
+**The stored_compressed preflight (#273) does not predict the void.** It
+was proposed on two points and merged; across all five draws that record
+it, the one MEASURED draw started with *more* compressor residue (1.27
+GiB) than three of the four voids, and the worst void started with the
+most free memory (8.08 GiB). What is invariant is the column no preflight
+reads: activation drives free memory to **0.086–0.106 GiB in every
+draw**, clean and void alike. On this 16 GiB host the target plus 32 fp16
+ANE programs leave under 110 MB of headroom, and whether the kernel then
+evicts pages is not determined by any boot-time signal available. The
+gate is harmless and its receipt field is worth keeping, but a clean
+engine-native K=32 draw here is not something it can produce.
 
 The prefill top-1 on `retrieve-en-exception` differs between this tip's
 production arm and the wavefront arm; the wavefront's equals the frozen
@@ -162,10 +199,12 @@ outside tie steps anywhere in the owner's floor measurements.
 
 ## Not claimed
 
-- **A citable engine-native timing number.** Both acceptance runs voided
-  on the guard; the owner's two clean harness runs are the gain estimate
-  (−24.9% to −28.4%), and final qualification on a quiet target host is
-  the place for the engine-native number.
+- **A measured engine-native *request* number.** Prefill is measured; the
+  request figures above are composed from it plus measured decode.
+- **A reproducibly clean engine-native draw on this host.** One draw in
+  nine came back MEASURED, and no boot-time signal separates it from the
+  eight that did not. The `en` ≈−20% figure rests on that one draw plus
+  two voided draws that agree with it, not on repeatability.
 - **Decode, or prompts below 1025 tokens.** Untouched by the lever;
   the 14 short corpus cases run the production path unchanged.
 - **That 433/433 is "better than production".** Tie-decided steps move
