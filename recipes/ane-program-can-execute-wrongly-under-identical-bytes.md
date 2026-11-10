@@ -1,5 +1,5 @@
 ---
-id: ane-byte-guard-misses-neural-engine-misexecution
+id: ane-program-can-execute-wrongly-under-identical-bytes
 op: e2e.pipeline
 technique: artifact-validation
 bottleneck: numerics-acceptance
@@ -7,9 +7,9 @@ hardware: Apple M4 16 GiB, Core ML compiled programs (.mlmodelc) on CPU_AND_NE
 regime: prefill, MLP offload, T>1024 split prefill; applies to any ANE-resident program
 verdict: ANTI
 effect: 42/42 rebuilt int8 MLP programs matched the recorded 37,802,092-byte guard exactly; 23 of them produced output uncorrelated with the reference MLP on CPU_AND_NE (rel-RMSE 58-486, corr 0.009-0.47) while the same files computed correctly on CPU_ONLY (rel-RMSE 0.015-0.031, corr >=0.9995). A per-layer correlation census on real activations, run on the compute unit the deployment uses, separates them; byte count cannot.
-evidence: full 42-layer x fp16/int8 x CPU_ONLY/CPU_AND_NE census table and the layer-6 recompile contrast are posted at https://github.com/qhy991/EngineTailor/issues/252#issuecomment-6749338953; no gate run (the programs are not admissible, which is the finding)
-source: https://github.com/qhy991/EngineTailor/issues/252 round 30
-date: 2026-11-09
+evidence: full 42-layer x fp16/int8 x CPU_ONLY/CPU_AND_NE census and the layer-6 recompile contrast in runs/minicpm5-wf-aney-kbudget-20261110/RESULT.md sections 5-6; no gate run (the programs are not admissible, which is the finding)
+source: https://github.com/qhy991/EngineTailor/issues/252 rounds 30-31, runs/minicpm5-wf-aney-kbudget-20261110
+date: 2026-11-10
 preconditions: compiled Core ML program reused from a cache or rebuilt from a recorded recipe; any guard that validates the artifact by size, hash of the recipe, or quantization config rather than by its output
 failure-modes: quantization-quality numbers reported from a program that never executed correctly; a precision tier declared "over budget" when the prerequisite failed
 ---
