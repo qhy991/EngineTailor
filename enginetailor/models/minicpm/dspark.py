@@ -33,7 +33,7 @@ from pathlib import Path
 import time
 from types import SimpleNamespace
 
-from .dspark_contract import BLOCK_SIZE, SUPPORTED_PROPOSALS
+from .dspark_contract import BLOCK_SIZE, DEFAULT_PROPOSALS, SUPPORTED_PROPOSALS
 from .engine import Engine
 
 
@@ -187,7 +187,7 @@ class Drafter:
         self.forward_calls += 1
         return self.target.model.lm_head(net.norm(h))
 
-    def propose(self, context_hidden, pending, cache, proposals_wanted=BLOCK_SIZE):
+    def propose(self, context_hidden, pending, cache, proposals_wanted=DEFAULT_PROPOSALS):
         """Bias the first `proposals_wanted` of the block's seven logit rows.
 
         The drafter's forward stays at its trained seven rows whatever the
@@ -221,14 +221,15 @@ class DSparkEngine:
 
     `proposals` selects how many of the drafter's seven trained block rows are
     offered per round, so the target verifies `proposals + 1` rows. It defaults
-    to the full seven, which is the only count any admission covers; the
-    narrower counts are selectable for measurement and carry no admission.
+    to DEFAULT_PROPOSALS, which is the count the registered gate certifies;
+    the other supported counts remain selectable for measurement and carry no
+    admission of their own.
     """
     def __init__(self, snapshot, draft_snapshot, variant="candidate", block_size=BLOCK_SIZE,
                  lookup=False, proposals=None):
         if variant != "candidate" or block_size != BLOCK_SIZE or lookup is not False:
             raise ValueError("only selected BF16/block7/lookup-OFF is supported")
-        proposals = block_size if proposals is None else proposals
+        proposals = DEFAULT_PROPOSALS if proposals is None else proposals
         if proposals not in SUPPORTED_PROPOSALS:
             raise ValueError("unsupported proposal count")
         started = time.perf_counter()

@@ -7,10 +7,19 @@ generation. Context is limited to 4096 tokens and output to 256 tokens or checkp
 EOS. Generated tool calls are returned as text.
 
 `dspark-off` is the default and uses the accepted no-draft implementation.
-`dspark-on` selects the official BF16 trained DSpark drafter with seven proposals
-per target verification. Lookup proposals are disabled. Manual ON is a qualified
-capability only when the exact target commit has a green hardware receipt;
-source gains do not change the default or establish a default-ON admission.
+`dspark-on` selects the official BF16 trained DSpark drafter. It offers three
+proposals per round by default, so the target verifies four rows. The drafter's
+trained block is unchanged at seven rows; how many of them become proposals is a
+separate selection, and 1, 3 and 7 stay available through `--proposals` for
+measurement. Three is the default because of the width it implies: a round
+verifies the proposals plus the pending token, and three keeps that at four
+rows, a width measured bit-identical to one-row greedy decoding. Seven verifies
+eight rows, the one width measured to diverge, on four of the sixteen suite
+cases. The two counts run within noise of each other. Lookup proposals are
+disabled.
+Manual ON is a qualified capability only when the exact target commit has a
+green hardware receipt; source gains do not change the default or establish a
+default-ON admission.
 
 Use Python 3.14 in an isolated environment with the shipped exact dependency lock.
 The pinned MLX runtime and macOS Metal toolchain compile selected runtime code;

@@ -20,7 +20,8 @@ CONTROL_ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(CONTROL_ROOT))
 from enginetailor.models.minicpm.contract import SUITE_PATH, sha256_file, validate_corpus
 from enginetailor.models.minicpm.dspark_contract import (
-    BLOCK_SIZE, VERIFY_WIDTH, REFERENCE_PATH, REFERENCE_SHA256, draft_identity, expected_tensor_shapes)
+    BLOCK_SIZE, SUPPORTED_PROPOSALS, REFERENCE_PATH, REFERENCE_SHA256, draft_identity,
+    expected_tensor_shapes, verify_width)
 from enginetailor.models.minicpm.gate import collect_teacher_forced, score
 
 
@@ -66,14 +67,14 @@ def check_answer(tokens, eos, budget):
     return "eos" if tokens[-1] in eos else "length"
 
 
-def collect_block_teacher_forced(target, cases, *, corrupt=False):
+def collect_block_teacher_forced(target, cases, *, corrupt=False, width):
     predictions, observations = {}, []
     for case in cases:
         session = target.new_session()
         actual = [session.prefill_top1(case["prompt_token_ids"])]
         tokens = case["token_ids"][:-1]
-        for start in range(0, len(tokens), VERIFY_WIDTH):
-            originals = tokens[start:start + VERIFY_WIDTH]
+        for start in range(0, len(tokens), width):
+            originals = tokens[start:start + width]
             rows = session.verify_top1(originals)
             if not isinstance(rows, list) or len(rows) != len(originals):
                 raise ValueError("verification must retain each target logit row")
@@ -99,6 +100,10 @@ class RuntimeAudit:
         self.mx = engine.target_engine.mx
         self.records = []
         self.proposals = []
+        # The count the engine actually selected, which the drafter must match
+        # per round. Distinct from self.proposals, which accumulates the
+        # observed proposal lists.
+        self.proposal_count = engine.proposals
         self.draft_records = []
         self.sessions = []
         self.hidden_segments = []
@@ -233,9 +238,9 @@ class RuntimeAudit:
             # Retain source-bound observations, release the temporary snapshots.
             recorded.pop("states")
             recorded.pop("cache")
-            if (not isinstance(proposals, list) or len(proposals) != BLOCK_SIZE
+            if (not isinstance(proposals, list) or len(proposals) != self.proposal_count
                     or any(type(t) is not int or not 0 <= t < 130560 for t in proposals)):
-                raise ValueError("official seven-slot drafter must propose seven tokens")
+                raise ValueError("drafter must propose exactly the selected number of tokens")
             self.proposals.append(list(proposals))
             return proposals
 
@@ -312,15 +317,18 @@ def audited_generate(engine, prompt, *, budget, eos, proposal_override=None):
     return result, observation
 
 
-def block_fixture(target, prompt):
-    """Judge-owned causal fixed point in the SAME eight-row verification shape.
+def block_fixture(target, prompt, count):
+    """Judge-owned causal fixed point in the SAME verification shape as the run.
+
+    `count` is the engine's selected proposal count, so the fixture is built at
+    the width the round actually verifies rather than at the drafter geometry.
 
     Each iteration fixes another causal position. No single-token/multirow
     bit-identity requirement is introduced; the independent numerical scorer
     still permits its prospectively fixed rare rounding differences.
     """
-    proposals = [0] * BLOCK_SIZE
-    for _ in range(VERIFY_WIDTH + 1):
+    proposals = [0] * count
+    for _ in range(verify_width(count) + 1):
         session = target.new_session()
         anchor = session.prefill_top1(prompt)
         predictions = session.verify_top1([anchor, *proposals])
@@ -330,27 +338,46 @@ def block_fixture(target, prompt):
     raise ValueError("causal block-shaped fixture did not reach a stable prefix")
 
 
+def edge_positions(count):
+    """Fixture slots that must be distinct, derived from the selected count.
+
+    Slot 0 is the anchor and slots 1..count are the proposals, so this asks for
+    the anchor, the first proposal, the two around the middle and the last. At
+    seven this is the historical (0, 1, 3, 4, 7); narrower counts collapse the
+    duplicates away rather than demanding slots the round does not have.
+    """
+    return sorted({0, 1, count // 2, count // 2 + 1, count})
+
+
+def acceptance_patterns(count):
+    """None, partial and all-accept, as positions within the selected count."""
+    return sorted({0, count // 2, count})
+
+
 def check_edges(engine, cases):
     # Prospective deterministic fixture selection: first suite question with
     # enough output and distinct first occurrences for anchor, first/middle/
     # final proposal, partial replacement and the independently derived bonus.
     # These are protocol edges; this does not filter any acceptance input.
+    count = engine.proposals
+    width = verify_width(count)
+    required = edge_positions(count)
     for case in cases:
-        if len(case["token_ids"]) < 9:
+        if len(case["token_ids"]) < width + 1:
             continue
         prompt = case["prompt_token_ids"]
-        expected, fixture_predictions = block_fixture(engine.target_engine, prompt)
-        if (all(expected.index(expected[i]) == i for i in (0, 1, 3, 4, 7))
+        expected, fixture_predictions = block_fixture(engine.target_engine, prompt, count)
+        if (all(expected.index(expected[i]) == i for i in required)
                 and fixture_predictions[-1] not in expected):
             break
     else:
         raise ValueError("suite has no distinct model-derived EOS fixture for all required positions")
     rows = []
-    for accepted in (0, 3, 7):
-        proposals = expected[1:8].copy()
-        if accepted < 7:
+    for accepted in acceptance_patterns(count):
+        proposals = expected[1:count + 1].copy()
+        if accepted < count:
             proposals[accepted] = (proposals[accepted] + 1) % 130560
-        result, observation = audited_generate(engine, prompt, budget=9, eos=[],
+        result, observation = audited_generate(engine, prompt, budget=width + 1, eos=[],
                                                proposal_override=proposals)
         first = observation["verification"][0]
         if first["input_tokens"] != [expected[0], *proposals]:
@@ -365,40 +392,47 @@ def check_edges(engine, cases):
         eos = first["predictions"][derived]
         if eos in published[:-1]:
             raise ValueError("replacement/bonus EOS fixture collapsed to an earlier position")
-        stopped, eos_observation = audited_generate(engine, prompt, budget=9, eos=[eos],
+        stopped, eos_observation = audited_generate(engine, prompt, budget=width + 1, eos=[eos],
                                                     proposal_override=proposals)
         if stopped["token_ids"] != published:
             raise ValueError("independently derived replacement/bonus EOS publication mismatch")
-        label = "bonus-eos-all-accept" if accepted == BLOCK_SIZE else f"replacement-eos-accepted-{accepted}"
+        label = "bonus-eos-all-accept" if accepted == count else f"replacement-eos-accepted-{accepted}"
         rows.append({"test": label, **eos_observation})
-    for budget in range(1, 10):
+    for budget in range(1, width + 2):
         _, observation = audited_generate(engine, prompt, budget=budget, eos=[])
         if len(observation["tokens"]) != budget:
             raise ValueError("output tail did not exactly honor the requested budget")
         rows.append({"test": f"budget-{budget}", **observation})
     # Judge-selected stopping IDs simulate EOS at actual model-derived slots;
-    # the target computation remains real and the trained drafter remains7.
-    for index in (0, 1, 3, 7):
+    # the target computation remains real and the trained drafter still
+    # computes its seven rows whatever count is offered.
+    for index in [i for i in edge_positions(count) if i != count // 2 + 1]:
         eos = expected[index]
         first_occurrence = expected.index(eos)
         if first_occurrence != index:
             raise ValueError("EOS fixture silently collapsed its required position")
-        result, observation = audited_generate(engine, prompt, budget=9, eos=[eos],
-                                               proposal_override=expected[1:8])
+        result, observation = audited_generate(engine, prompt, budget=width + 1, eos=[eos],
+                                               proposal_override=expected[1:count + 1])
         if result["token_ids"] != expected[:first_occurrence + 1]:
             raise ValueError("EOS block boundary differs from independently derived prefix")
         rows.append({"test": f"model-derived-eos-slot-{index}", **observation})
     # Reversed and repeated fresh requests must reproduce each own diagnostic
     # output. This checks request isolation, not BF16-vs-oracle token identity.
     prompts = [cases[0]["prompt_token_ids"], prompt]
-    first = [audited_generate(engine, p, budget=8, eos=[])[0]["token_ids"] for p in prompts]
-    reverse = [audited_generate(engine, p, budget=8, eos=[])[0]["token_ids"] for p in reversed(prompts)]
-    repeat = audited_generate(engine, prompts[0], budget=8, eos=[])[0]["token_ids"]
+    first = [audited_generate(engine, p, budget=width, eos=[])[0]["token_ids"] for p in prompts]
+    reverse = [audited_generate(engine, p, budget=width, eos=[])[0]["token_ids"] for p in reversed(prompts)]
+    repeat = audited_generate(engine, prompts[0], budget=width, eos=[])[0]["token_ids"]
     if first != list(reversed(reverse)) or repeat != first[0]:
         raise ValueError("request state leaked between fresh DSpark sessions")
     rows.append({"test": "fresh-reversed-repeated", "outputs": first})
-    boundary = (prompt * ((4087 + len(prompt) - 1) // len(prompt)))[:4087]
-    _, observation = audited_generate(engine, boundary, budget=9, eos=[])
+    # Fill the context so the last emitted token lands exactly on 4095, which is
+    # what makes the final round hit the 4096 cap and exercise the truncating
+    # `min(proposals + 1, 4096 - before)`. The prompt length follows the budget,
+    # which follows the selected width; at seven proposals this is the
+    # historical 4087.
+    span = 4096 - (width + 1)
+    boundary = (prompt * ((span + len(prompt) - 1) // len(prompt)))[:span]
+    _, observation = audited_generate(engine, boundary, budget=width + 1, eos=[])
     if not observation["verification"] or observation["target_offset"] != 4095:
         raise ValueError("valid context boundary did not exercise anchor/verification/tail")
     rows.append({"test": "valid-4096-span", **observation})
@@ -431,13 +465,18 @@ def run(snapshot, draft_snapshot, *, runtime_worktree=CONTROL_ROOT, corrupt=Fals
                 for k, shape in shapes.items()):
             raise ValueError("actual loaded official drafter tensor dtype/geometry mismatch")
         if (engine.block_size != BLOCK_SIZE or engine.lookup is not False
-                or engine.proposals != BLOCK_SIZE):
-            # The audit below asserts seven proposals per round and an
-            # eight-row verification, so this gate scopes its admission to the
-            # full count; a narrower count carries no admission from here.
+                or engine.proposals not in SUPPORTED_PROPOSALS):
+            # The drafter geometry stays pinned at seven rows, which is what it
+            # was trained for and what its config.json declares. The proposal
+            # count is separate: the audit below derives its verification width,
+            # fixture slots and acceptance patterns from the selected count, so
+            # this gate certifies whichever supported count the engine reports
+            # rather than only the full seven.
             raise ValueError("unsupported drafter block/proposal/lookup selection")
+        width = verify_width(engine.proposals)
         off_predictions, timings = collect_teacher_forced(engine.target_engine, corpus["cases"], corrupt=corrupt)
-        block_predictions, block_rows = collect_block_teacher_forced(engine.target_engine, corpus["cases"], corrupt=corrupt)
+        block_predictions, block_rows = collect_block_teacher_forced(engine.target_engine, corpus["cases"],
+                                                                     corrupt=corrupt, width=width)
         off, block = score(corpus["cases"], off_predictions), score(corpus["cases"], block_predictions)
         negative = score(corpus["cases"], {c["id"]: [(t + 1) % 130560 for t in c["token_ids"]]
                                                 for c in corpus["cases"]})

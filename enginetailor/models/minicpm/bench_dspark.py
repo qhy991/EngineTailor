@@ -15,7 +15,7 @@ sys.path.insert(0, str(CONTROL_ROOT))
 from enginetailor.models.minicpm.contract import (
     SUITE_PATH, canonical_hash, fixed_inputs, load_tokenizer, read_suite, sha256_file, snapshot_identity)
 from enginetailor.models.minicpm.dspark_contract import (
-    BLOCK_SIZE, ORIGINAL_SHA256, REFERENCE_SHA256, SUPPORTED_PROPOSALS, draft_identity)
+    BLOCK_SIZE, DEFAULT_PROPOSALS, ORIGINAL_SHA256, REFERENCE_SHA256, SUPPORTED_PROPOSALS, draft_identity)
 from enginetailor.models.minicpm.gate_dspark import clean_commit, runtime_modules
 
 
@@ -56,7 +56,7 @@ def off_generate(engine, prompt, budget, eos):
 
 
 def run(snapshot, draft_snapshot, output, *, runtime_worktree=CONTROL_ROOT, repeats=5,
-        fixed64=False, proposals=BLOCK_SIZE):
+        fixed64=False, proposals=DEFAULT_PROPOSALS):
     if repeats != 5:
         raise ValueError("comparison requires all five repetitions")
     if proposals not in SUPPORTED_PROPOSALS:
@@ -173,7 +173,7 @@ def main():
     parser.add_argument("--runtime-worktree", type=Path, default=CONTROL_ROOT)
     parser.add_argument("--repeats", type=int, default=5)
     parser.add_argument("--fixed64", action="store_true")
-    parser.add_argument("--proposals", type=int, default=BLOCK_SIZE, choices=SUPPORTED_PROPOSALS,
+    parser.add_argument("--proposals", type=int, default=DEFAULT_PROPOSALS, choices=SUPPORTED_PROPOSALS,
                         help="proposals offered per round; the target verifies this many plus one")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()

@@ -162,7 +162,9 @@ def test_pending_hidden_buffer_is_bound_to_materialized_actual_target_taps():
         audit.assert_hidden(pending[:, :1, :], 6, 8)
 
 
-def test_fixture_uses_actual_eight_row_verify_shape_without_single_token_decode():
+@pytest.mark.parametrize("count", contract.SUPPORTED_PROPOSALS)
+def test_fixture_uses_the_selected_verify_shape_without_single_token_decode(count):
+    width = contract.verify_width(count)
     shapes = []
 
     class Session:
@@ -172,16 +174,18 @@ def test_fixture_uses_actual_eight_row_verify_shape_without_single_token_decode(
         def verify_top1(self, tokens):
             shapes.append(len(tokens))
             # Deliberately differs from a hypothetical scalar decoder.
-            return [tokens[i] + 1 for i in range(8)]
+            return [tokens[i] + 1 for i in range(width)]
 
         def decode_top1(self, token):
             raise AssertionError("single-token arithmetic must not define this fixture")
 
     target = SimpleNamespace(new_session=Session)
-    tokens, predictions = block_fixture(target, [100, 101])
-    assert tokens == [10, 11, 12, 13, 14, 15, 16, 17]
-    assert predictions == [11, 12, 13, 14, 15, 16, 17, 18]
-    assert shapes == [8] * 8
+    tokens, predictions = block_fixture(target, [100, 101], count)
+    assert tokens == list(range(10, 10 + width))
+    assert predictions == list(range(11, 11 + width))
+    # One verification per causal position, each at the selected width and
+    # never at the drafter's seven rows unless seven is what was selected.
+    assert shapes == [width] * width
 
 
 def test_frozen_adapter_pins_historical_collector_separately_from_new_worker(tmp_path, monkeypatch):

@@ -19,13 +19,35 @@ DRAFT_SHA256 = "ae9ff4a8c944e2f88f266cc9452f6b8908a6d2bfce57cd4cf12cfb5cb979bc97
 DRAFT_CONFIG_SHA256 = "bfbcab77ce2b466928deeb23109e7ff7738639c499d45f2c15941743b475d14b"
 DRAFT_SIZE = 647558522
 BLOCK_SIZE = 7
-VERIFY_WIDTH = BLOCK_SIZE + 1
 TAPS = [1, 10, 20, 30, 39]
 # BLOCK_SIZE is the official drafter's trained geometry and is checked against
 # its config.json, so forward_block always feeds seven rows. How many of those
 # rows the Markov head turns into proposals is separate and selectable; the
 # round then verifies that many plus the pending token.
 SUPPORTED_PROPOSALS = (1, 3, 7)
+# The count offered per round when a caller does not select one. Three, because
+# of the width it implies rather than the proposals themselves: a round verifies
+# proposals + 1 target rows, and row width alone decides whether the target
+# agrees with one-row greedy decoding. Widths 2 and 4 are bit-identical to it;
+# width 8 is not, and reproduces four diverging suite cases on its own even with
+# proposals removed from the loop entirely, which places the cause in the M=8
+# path rather than in drafting. Three therefore stays on a width measured exact,
+# where seven sits on the one width measured not to be, and the two run within
+# noise of each other (33.01 vs 33.13 ms/token median, IQR 0.65 vs 0.89). See
+# runs/minicpm5-244-dspark-width-20261109/ for the width isolation.
+DEFAULT_PROPOSALS = 3
+
+
+def verify_width(proposals):
+    """Target rows one round verifies: the proposals plus the pending token.
+
+    Derived from the selected count rather than fixed to the drafter geometry,
+    because the drafter always computes seven rows while only `proposals` of
+    them are offered.
+    """
+    if proposals not in SUPPORTED_PROPOSALS:
+        raise ValueError("unsupported proposal count")
+    return proposals + 1
 
 
 def expected_tensor_shapes():
