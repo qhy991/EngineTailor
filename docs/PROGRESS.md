@@ -99,3 +99,28 @@ norm/full head; native growth, prefill and required readback remain outside.
 [independent admission](../campaigns/minicpm5-m4-agent-18h/measurement-review/FULL-ADMISSION-REVIEW.md).
 Final exact-tip and public-target qualification remain pending; these separate
 session estimates are not a cumulative speedup.
+
+### 2026-11-10 社区对标：mlx-lm 同机同精度横评（issue #267）
+
+**跨引擎对比，非同会话百分比**——以下是与社区标准实现的绝对值横评，不能与
+上方"对自家基线"的配对增益复合。同一 M4/16GiB、同一 BF16 快照`f9740005`、同一
+16 例套件与 chat template（prompt 逐 token 相同）、同一生成设置（greedy/ctx4096/
+o256/EOS）：A = shipped 引擎（candidate 默认，pipeline on / DSpark off，repo
+25bdeb9 未修改）；B = mlx-lm 0.32.0 `generate_step` 标准 KV cache（mlx 0.32.3 同
+版本环境）。双 Metal 锁整窗口、每臂 fresh process、warmup1+measured5、例取
+median、swap 0 MB。B1 单请求对比；批量吞吐不在范围。
+
+| 指标（16 例几何均值） | A（shipped） | B（mlx-lm） | B/A |
+|---|---:|---:|---:|
+| TTFT ms | 289.31 | 399.90 | 1.3823 |
+| TPOT ms/token | 49.02 | 49.70 | 1.0139 |
+| 完整请求延迟 ms | 1432.36 | 1568.56 | 1.0951 |
+
+峰值设备内存 A 6321098860 vs B 5651267660 bytes（A 高0.62GiB）。TTFT 优势全部
+在短 prompt（≤200 token B 臂固定多花约90ms；2k prefill 持平2693.0 vs 2683.1ms）。
+Token 一致：A/B 12/16 逐 token 相同；对冻结原始答案各 14/16（不同子集）；
+分叉机制为 BF16 greedy near-tie argmax 翻转级联，非模板/采样差异；4 个分叉对
+已逐条语义审阅（3 例等价改写、1 例 B 臂反例输入改变）。mlx-lm 无我们缺失的
+实质性技巧（其 decode 不用 mx.compile；async_eval 流水线两臂相同）。
+[Archived result](../runs/minicpm5-mlxlm-comparison-20261110/RESULT.md)（含逐例表、
+复跑脚本与原始数据 sha256）。
