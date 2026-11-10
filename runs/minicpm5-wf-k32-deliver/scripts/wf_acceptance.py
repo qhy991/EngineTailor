@@ -28,6 +28,11 @@ from enginetailor.models.minicpm import wavefront as wf  # noqa: E402
 
 OUT = Path(os.environ.get("WF_OUT", "/tmp/wf-acceptance"))
 ROUNDS = int(os.environ.get("WF_ROUNDS", "12"))
+# The round-32 diagnosis (issue #252): a K=32 draw voids not when the machine
+# is busy — locks, load and CPU share all read clean in the voided draw — but
+# when residue from earlier model loads leaves the compressor full. The
+# predictive signal is stored_compressed. Refuse to draw above it.
+MAX_STORED_COMPRESSED_GIB = float(os.environ.get("WF_MAX_STORED_COMPRESSED_GIB", "4.0"))
 PS = 16384
 
 
@@ -60,6 +65,19 @@ def main():
            "ane_layers": wf.ane_layers_for_k(wf.wavefront_config()[1]),
            "source_commit": os.popen("git rev-parse HEAD").read().strip()}
     rep["pages_boot"] = pages()
+    rep["preflight"] = {"max_stored_compressed_gib": MAX_STORED_COMPRESSED_GIB,
+                        "stored_compressed_gib_boot":
+                        rep["pages_boot"]["stored_compressed_gib"],
+                        "passed": rep["pages_boot"]["stored_compressed_gib"]
+                        < MAX_STORED_COMPRESSED_GIB}
+    if not rep["preflight"]["passed"]:
+        rep["verdict"] = "PREFLIGHT_ABORT"
+        (OUT / "acceptance.json").write_text(json.dumps(rep, indent=1, default=str) + "\n")
+        print("PREFLIGHT_ABORT stored_compressed "
+              f"{rep['pages_boot']['stored_compressed_gib']:.2f} GiB >= "
+              f"{MAX_STORED_COMPRESSED_GIB} GiB — clear compressor residue and retry",
+              flush=True)
+        return 3
     mx.set_cache_limit(256 * 1024 ** 2)
 
     corpus = validate_corpus(REFERENCE_PATH, SUITE_PATH, Path(snap))
