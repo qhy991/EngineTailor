@@ -9,14 +9,22 @@ from .loader import load_stock
 # A04: measured install growth 128 bytes (2026-10-17): the GPU share's Q4 slices are lazy and the ANE share's
 # int8 weights (~2.2 GB over 32 layers) live in Core ML, outside MLX. The down-projection column slices
 # materialize on the first request; the gate's repeated-request memory plateau probe covers growth after that.
-# m4a012: decodes its GPU share's up and down weights once at install (FP16, 5408 x 4096 each per layer) and
-# keeps the gathered Q4 rows of up (5408 rows of 512 words plus BF16 scales and biases): at most ~101 MB per
-# layer, 3.23 GB over 32 layers, plus 64 MiB. The ANE share's weights (~3.2 GB) live in Core ML, outside MLX.
-# The gate's Q4 rows materialize on the first request; the gate's repeated-request memory plateau probe covers
-# growth after that.
+# m4a012: decodes its GPU share's up and down weights once at install (FP16, GPU_NEURONS x 4096 each per
+# layer) and keeps the gathered Q4 rows of up (GPU_NEURONS rows of 512 words plus BF16 scales and biases).
+# The ANE share's weights live in Core ML, outside MLX. The gate's Q4 rows materialize on the first
+# request; the gate's repeated-request memory plateau probe covers growth after that.
+# The bound is derived from the frontier's own split rather than written as a literal keyed to one
+# share: the split moved once already (#300's CLEF_ANE_INT8 override, GPU 5408 -> 2688 or 12288),
+# and a literal keyed to the old share would silently stop bounding anything, since a smaller GPU
+# share only ever grows less.
+def _m4a012_slack(frontier):
+    gpu_neurons = 12288 - frontier._ANE_INT8 - frontier._ANE_FP16
+    return 32 * (2 * gpu_neurons * 4096 * 2 + gpu_neurons * (512 * 4 + 2 * 64 * 2)) + (64 << 20)
+
+
 PERSISTENT_SLACK = {
-    "a04": 64 << 20,
-    "m4a012": 32 * (2 * 5408 * 4096 * 2 + 5408 * (512 * 4 + 2 * 64 * 2)) + (64 << 20),
+    "a04": lambda frontier: 64 << 20,
+    "m4a012": _m4a012_slack,
 }
 LABELS = {"a04": "A04", "m4a012": "m4a012"}
 
@@ -62,7 +70,7 @@ def load(snapshot):
     name = chip.frontier()   # before the Core ML import: an unqualified chip gets the chip error
     from . import ane
     frontier = importlib.import_module(f"{__package__}.{name}")
-    label, slack = LABELS[name], PERSISTENT_SLACK[name]
+    label, slack = LABELS[name], PERSISTENT_SLACK[name](frontier)
 
     previous_cache_limit = mx.set_cache_limit(1 << 30)
     print(f"CLEF CACHE LIMIT old={previous_cache_limit} new={1 << 30}", flush=True)

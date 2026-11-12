@@ -67,3 +67,61 @@ and hardware-qualified delivery are separate from this owner ledger decision.
 2026-10-09T21:16:33Z — Qwen3-0.6B / M4 realqa stage02 (qwen3-m4-engine-8h-20261009-s02) reached stopped_incomplete through its original source cutoff. Six tasks archived, no source gain admitted, exact unchanged d770 source independently qualified, prior hardware-qualified f09 target retained. Twelve directions and 37 relevant recipe entries remain unresolved. The realqa cell remains OPEN; this is resource closeout, not an owner closure proposal or saturation. See campaigns/qwen3-m4-engine-8h-20261009-s02/SEARCH-REPORT.md.
 
 2026-11-08 owner decision pending: propose **frontier-converged closeout** for the Qwen-Image 2.1 / M4 line (`qwen-image21-m4-mlx-affine-q4-mixed-bf16-t2i-dual-v1`, mflux + ApxInf dual engines). This target was never registered as a cell above; this note is the closure proposal, not a status flip. Basis: round-15 NOT-WORTH direction-convergence verdict (pre-registered criteria, runs/qwen-image21-round15-hires-3tier-validate-20261107 §5), round-18 frozen baseline_pin attribution (upstream step-cache is ~4/5 of the L0→L1 gain; our engine changes −2.6%~−7.0% relative to L1), and the round-20 wrap-up (runs/qwen-image21-final-summary-20261108/SUMMARY.md): final vs-L1 mflux −36.8%/−38.9%/−36.3% and ApxInf −46.3%/−45.0%/−43.5% (512²/1024×576/1024², generate), every in-direction candidate terminally disposed (KEEP items default-on with rollback switches; STOP ledger with evidence), and remaining levers all priced below protocol distinguishability or gated on owner quality/demand rulings. This proposes measured frontier closure only; it claims no absolute roofline, no external-engine parity, and no saturation beyond the declared workload. Cell (if registered) remains OPEN until the owner confirms.
+
+2026-11-12 — **Clef-Flash m4a012 W1 (78.125% ANE share) on
+`clef-flash9b-4bit-m4-text-b1-4k-v1`: the length direction is closed on this
+host; cell status unchanged (OPEN), and this is not a closure proposal.** What
+closed is a *direction* inside the OPEN cell — end-to-end token-length probing
+of the ANE/GPU MLP split — not the cell and not the candidate. Issue #309 broke
+the T-versus-domain confound the registered 8-case timing suite cannot separate
+(every registered case above 511 tokens is `inventory`), by building a
+length x domain grid of nested ladders from real in-repo requests and running
+one full ABBA per stratum. Result: the gain is a **T effect**, measured at five
+tile-aligned points — tiles 4/7/8/11/15 → **+3.31% / +3.17% / +4.80% /
++7.43% (3/5 blocks partial) / +13.06%**, each against its own A/A floor
+(0.77 / 0.37 / 1.28 / 0.40 / 0.48%), 12 (band, domain) cells all positive, and
+no case anywhere crossing the target's 3% per-case guard. Two readings are
+**refuted by measurement, one of them mine**: the "step at T~1024" story
+(the tiles=8 point's window is exactly 897-1024 and its cases measured
+970-1018 — it sits astride 1024, yet crossing it moves only +1.63 pp of the
++9.89 pp between tiles 7 and 15), and the smooth cost-model family
+`c0+c1*T` / `c0+c1*tiles` / both, fitted per arm to 48 per-case medians
+(in-sample error up to 8.8x the band's own floor). The curve is **flat, then
+steep, and still accelerating** (-0.045 / +1.630 / +0.874 / **+1.410** pp/tile);
+nothing saturates in range. **Mechanism is NOT established** — `_TILE` = 128
+(`m4a012.py:2567`, `:2817`) is the only length quantization in the engine
+(full-path grep finds no T-keyed threshold or branch), but amortizing a fixed
+per-prediction cost predicts a *decelerating* ~1/tiles curve while the
+measurement accelerates. More end-to-end points cannot settle that, which is
+why this direction stops here and issue #316 takes it up as an in-arm
+ANE/GPU/overlap decomposition instead.
+
+**#316 has since measured it, and the mechanism is now established** (not a
+back-out). At T~480 the additive decomposition gives MLP **52.1%** of the
+production wall — not the ~12% the ceiling back-out predicted, a **4.3x** miss
+— of which the **blocking ANE leg is 67%** and the GPU leg (262.3 ms) was
+already hidden inside `async_eval`. The 78.125% lever shortens the hidden leg
+and lengthens the blocking one, which the candidate arm confirms line by line:
+ANE leg 534.7 -> 612.5 ms (67% -> **84%** of MLP), GPU leg 262.3 -> 116.2 ms,
+marginal cost **ANE 0.0286 ms/col < GPU 0.0537 ms/col**, net serialized work
+**-68.3 ms** — but the overlap collapses by **38.6 ms** at the same time and the
+production wall does not move. **So "the length direction is closed on this
+host" stands, on a measured mechanism rather than on arithmetic: the lever adds
+work at the synchronization point, which is why short context saturates.** The
+cell status is still unchanged (OPEN) and this is still not a closure proposal.
+Evidence: `runs/clef-decompose-20261112/RESULT.md`.
+**No acceptance is claimed and no criterion was relaxed**: `protocol_contract`
+`DATA_ROOT(m4)` is absent so `qualify` / `gate.faithful` / `controls` /
+`bench.paired` are NOT RUN, and the 542-request / 2386-question semantic review
+has never been run on this candidate — that second gap is **not** blocked by the
+data root (the corpora are in-repo and hash-bound by `BINDINGS`) and is
+outstanding work, not an external blocker. The shipped default stays
+5632/1248 int8; 78.125% remains opt-in behind `CLEF_ANE_INT8=8352`, reviewable
+as such in PR #301, with the **default flip pending the owner's gate decision
+and the semantic review**. Evidence
+`runs/clef-length-domain-abba-20261112/RESULT.md` (three bands),
+`runs/clef-tile-probe-20261112/RESULT.md` (probe suite, pre-registered forecast,
+both probe rounds), `runs/clef-length-domain-suite-20261111/RESULT.md` (grid
+build), receipts under `devlocal/clef-length-domain-suite/results/` in the five
+per-stratum directories (band-0511, band-0512, band-1024, probe-tile08,
+probe-tile11), and the EXPERIENCE entries of 2026-11-11 and 2026-11-12.

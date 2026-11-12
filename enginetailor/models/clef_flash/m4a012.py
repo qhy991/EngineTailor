@@ -2523,11 +2523,47 @@ def create_gdn_core(gdn):
 
 
 
+import os
+
 import numpy as np
 from . import ane   # engine copy: the owner helper lives in this package (harness: control/ane.py)
 
-_ANE_INT8 = 5632   # stk014's int8 share: 69.2 MB per layer
-_ANE_FP16 = 1248   # the next-ranked neurons as FP16: 30.7 MB, 99.92 MB per layer within ane.LAYER_WEIGHT_BUDGET
+
+def _env_neuron_count(name, default):
+    raw = os.environ.get(name)
+    if raw is None:
+        return default
+    try:
+        value = int(raw)
+    except ValueError:
+        raise ValueError(f"{name} must be an integer neuron count, got {raw!r}")
+    if not 0 <= value <= 12288:
+        raise ValueError(f"{name} must be within 0..12288, got {value}")
+    return value
+
+
+# The shipped split keeps 5632 int8 + 1248 FP16 = 6880 of the 12288 intermediate neurons on
+# the Neural Engine (69.2 + 30.7 = 99.92 MB of ANE weights per layer) and the remaining 5408
+# on the GPU. Issue #300's extension to 8352 int8 (9600 total, 78.125%, down conv chunked
+# 3 x 2784) is implemented and selectable through the environment, and stays opt-in until the
+# registered gate admits it:
+#   CLEF_ANE_INT8=8352            the 78.125% share (rollback to 68.5%: =7168)
+#   CLEF_ANE=off                  the GPU-only rollback: no ANE share at all
+# The default remains the shipped 5632/1248 split because #300's acceptance gate could not
+# run (its frozen campaign data root is absent); landing the extension as the default before
+# the gate passes is exactly what the issue forbids.
+_ANE_INT8 = _env_neuron_count("CLEF_ANE_INT8", 5632)
+_ANE_FP16 = _env_neuron_count("CLEF_ANE_FP16", 1248)
+if os.environ.get("CLEF_ANE", "").strip().lower() in ("off", "0", "gpu-only", "gpu_only"):
+    if os.environ.get("CLEF_ANE_INT8") or os.environ.get("CLEF_ANE_FP16"):
+        raise ValueError("CLEF_ANE=off conflicts with an explicit CLEF_ANE_INT8/CLEF_ANE_FP16")
+    _ANE_INT8 = _ANE_FP16 = 0
+if (_ANE_INT8 == 0) != (_ANE_FP16 == 0):
+    raise ValueError("the ANE share is all-or-nothing: int8 and FP16 counts must both be zero "
+                     "(GPU-only) or both nonzero")
+if _ANE_INT8 + _ANE_FP16 > 12288:
+    raise ValueError(f"the ANE share exceeds the 12288 intermediate neurons: "
+                     f"{_ANE_INT8} + {_ANE_FP16}")
 _TILE = 128
 _FACTOR_SCALE = 16.0
 _DOWN_ABS_SUM_LIMIT = 8192.0
@@ -2604,6 +2640,35 @@ def _int8_weight(q, scale):
         data=q.reshape(*q.shape, 1, 1), scale=scale.reshape(-1, 1, 1, 1))
 
 
+# The down projection's equal-width conv chunking is load-bearing for speed, not for
+# correctness: a chunk exactly 4096 wide runs 2.1-2.4x slower on the Neural Engine at every
+# layer and sequence length (#299, remapping what #298 read as a package-size cliff), while
+# computing the right answer, so no census or byte guard can catch it. Refuse that width here
+# so the next change of `_ANE_INT8` fails loudly instead of shipping the trap.
+_DOWN_CHUNK_COLLAPSE_WIDTH = 4096
+
+
+def _down_chunks(n):
+    """(start, width) of each equal-width down-projection conv chunk for `n` int8 neurons.
+
+    The chunk count keeps every conv input under the collapse width; equal widths mean `n`
+    alone decides whether the split is safe: 5632 -> 2 x 2816, 7168 -> 2 x 3584 and
+    8352 -> 3 x 2784 are fine, 8192 -> 2 x 4096 collapses.
+    """
+    if n <= 0:
+        raise ValueError("the GPU-only split builds no ANE down projection")
+    parts = -(-n // _DOWN_CHUNK_COLLAPSE_WIDTH)
+    width = n // parts
+    if width == _DOWN_CHUNK_COLLAPSE_WIDTH:
+        raise ValueError(
+            f"ANE int8 share {n} splits the down projection into {parts} chunks of "
+            f"{width}, the width that runs 2.1-2.4x slow on the Neural Engine (#299); "
+            "pick a count whose equal split avoids it, as 8352 -> 3 x 2784 does")
+    if width * parts != n:
+        raise ValueError(f"ANE int8 share {n} does not split evenly into {parts} chunks")
+    return [(i * width, width) for i in range(parts)]
+
+
 def _ane_mlp_program(mlp, neurons, fp16_neurons):
     qg, sg = _int8_per_channel(_dense(mlp.gate_proj)[neurons])
     qu, su = _int8_per_channel(_dense(mlp.up_proj)[neurons])
@@ -2612,10 +2677,10 @@ def _ane_mlp_program(mlp, neurons, fp16_neurons):
     fd = _dense(mlp.down_proj)[:, fp16_neurons]
     wd = _dense(mlp.down_proj)[:, neurons]
     n, nf = qg.shape[0], fg.shape[0]
-    parts = -(-n // 4096)
-    sizes = [n // parts] * parts
-    starts = [i * sizes[0] for i in range(parts)]
-    down = [_int8_per_channel(wd[:, start:start + width]) for start, width in zip(starts, sizes)]
+    chunks = _down_chunks(n)
+    parts = len(chunks)
+    sizes = [width for _, width in chunks]
+    down = [_int8_per_channel(wd[:, start:start + width]) for start, width in chunks]
     # Bound the dot products of the int8 and FP16 weights the ANE actually uses.
     row_sums = sum(sd[:, 0].astype(np.float64) * np.abs(qd.astype(np.float64)).sum(axis=1) for qd, sd in down)
     row_sums = row_sums + np.abs(fd.astype(np.float64)).sum(axis=1)
@@ -2719,6 +2784,21 @@ _MERGE_OUTPUT_SOURCE = r"""
 
 
 def create_mlp(mlp):
+    if _ANE_INT8 + _ANE_FP16 == 0:
+        # GPU-only rollback (CLEF_ANE=off): the whole 12288-neuron MLP stays on the GPU, no
+        # ANE program is built, and the handoff/merge pair disappears with it. The input cast
+        # and zero padding are exactly what the handoff kernel did for the GPU share.
+        gpu_only = _c14_create_mlp(_MLPView(mlp, mx.arange(12288, dtype=mx.int32)))
+
+        def run_gpu_only(h):
+            tokens = h.shape[1]
+            padded = (tokens + 63) // 64 * 64
+            x = h.astype(mx.float16)
+            if padded != tokens:
+                x = mx.pad(x, [(0, 0), (0, padded - tokens), (0, 0)])
+            return gpu_only(x, tokens)
+
+        return run_gpu_only
     gpu_neurons, int8_neurons, fp16_neurons = _split_neurons(mlp, _ANE_INT8, _ANE_FP16)
     gpu = _c14_create_mlp(_MLPView(mlp, mx.array(gpu_neurons.astype(np.int32))))
     model = _ane_mlp_program(mlp, int8_neurons, fp16_neurons)

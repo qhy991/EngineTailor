@@ -297,9 +297,19 @@ class ClefChipSelectionTests(unittest.TestCase):
             if hasattr(lane, name):
                 self.patches.enter_context(patch.object(lane, name, None))
                 delattr(lane, name)
-        self.assertEqual(engine.PERSISTENT_SLACK["a04"], 64 << 20)
-        self.assertEqual(engine.PERSISTENT_SLACK["m4a012"],
+        shipped = types.SimpleNamespace(_ANE_INT8=5632, _ANE_FP16=1248)
+        self.assertEqual(engine.PERSISTENT_SLACK["a04"](shipped), 64 << 20)
+        self.assertEqual(engine.PERSISTENT_SLACK["m4a012"](shipped),
                          32 * (2 * 5408 * 4096 * 2 + 5408 * (512 * 4 + 2 * 64 * 2)) + (64 << 20))
+        # The bound tracks the frontier's own split rather than a literal: the 78.125% share
+        # shrinks it and the GPU-only rollback grows it, so moving the split cannot leave the
+        # guard bounding nothing.
+        extended = types.SimpleNamespace(_ANE_INT8=8352, _ANE_FP16=1248)
+        gpu_only = types.SimpleNamespace(_ANE_INT8=0, _ANE_FP16=0)
+        self.assertLess(engine.PERSISTENT_SLACK["m4a012"](extended),
+                        engine.PERSISTENT_SLACK["m4a012"](shipped))
+        self.assertGreater(engine.PERSISTENT_SLACK["m4a012"](gpu_only),
+                           engine.PERSISTENT_SLACK["m4a012"](shipped))
         for device, frontier, label in (("Apple M1 Pro", "a04", "CLEF A04 STACK SELECTED"),
                                         ("Apple M4", "m4a012", "CLEF M4A012 STACK SELECTED")):
             modules, created, output = self.fake_runtime(device, grown=0)
@@ -309,7 +319,8 @@ class ClefChipSelectionTests(unittest.TestCase):
             self.assertEqual(created, [frontier])
             self.assertIn(label, output.getvalue())
         # Each frontier's own install check: m4a012's slack would let A04 keep 3 GB.
-        modules, created, output = self.fake_runtime("Apple M1 Pro", grown=engine.PERSISTENT_SLACK["a04"] + 1)
+        modules, created, output = self.fake_runtime(
+            "Apple M1 Pro", grown=engine.PERSISTENT_SLACK["a04"](shipped) + 1)
         with patch.dict(sys.modules, modules), patch.object(engine, "load_stock", self.fake_stock), \
                 redirect_stdout(output), self.assertRaisesRegex(ValueError, "Clef A04 install"):
             engine.load("snapshot")
@@ -346,8 +357,100 @@ class ClefChipSelectionTests(unittest.TestCase):
         for name in ("a04", "m4a012"):
             frontier = types.ModuleType(package + "." + name)
             frontier.create = lambda stack, name=name: created.append(name)
+            # m4a012's persistent-memory bound is derived from its own split, so the fake
+            # frontier has to carry one for the guard to be computable at all.
+            frontier._ANE_INT8, frontier._ANE_FP16 = 5632, 1248
             modules[frontier.__name__] = frontier
         return modules, created, io.StringIO()
+
+
+class ClefDownChunkWidthTests(unittest.TestCase):
+    """The down projection's conv chunk width is a speed trap, not a correctness one.
+
+    A 4096-wide chunk runs 2.1-2.4x slower on the Neural Engine at every layer and every
+    sequence length (#299), while computing the right answer, so no census and no byte
+    guard can catch it. These tests stand in for the check that cannot be made at runtime.
+    """
+
+    @staticmethod
+    def chunks(n):
+        from enginetailor.models.clef_flash.m4a012 import _down_chunks
+        return _down_chunks(n)
+
+    def test_the_extension_share_splits_three_ways_and_covers_every_neuron(self):
+        self.assertEqual(self.chunks(8352), [(0, 2784), (2784, 2784), (5568, 2784)])
+
+    def test_the_collapsing_width_is_refused_rather_than_shipped_silently(self):
+        # 8192 is the value #298 picked for being a multiple of the 4096 split, which is
+        # exactly what makes it pathological. It must not be reachable without an error.
+        with self.assertRaisesRegex(ValueError, "2.1-2.4x slow"):
+            self.chunks(8192)
+        for n in (4096, 12288):
+            with self.assertRaisesRegex(ValueError, "2.1-2.4x slow"):
+                self.chunks(n)
+
+    def test_neighbouring_widths_are_allowed(self):
+        for n, expected in ((5632, 2816), (7168, 3584), (8448, 2816)):
+            self.assertEqual({width for _, width in self.chunks(n)}, {expected})
+
+    def test_an_uneven_share_is_refused_rather_than_dropping_neurons(self):
+        with self.assertRaisesRegex(ValueError, "does not split evenly"):
+            self.chunks(8353)
+
+    def test_every_chunk_is_contiguous_and_the_set_covers_the_share(self):
+        for n in (5632, 7168, 8352, 8448):
+            chunks = self.chunks(n)
+            self.assertEqual(sum(width for _, width in chunks), n)
+            self.assertEqual([start for start, _ in chunks],
+                             [sum(w for _, w in chunks[:i]) for i in range(len(chunks))])
+
+    def test_the_gpu_only_share_builds_no_down_chunks(self):
+        with self.assertRaisesRegex(ValueError, "GPU-only"):
+            self.chunks(0)
+
+    def test_the_shipped_default_split_is_unchanged_and_safe(self):
+        from enginetailor.models.clef_flash import m4a012
+        # #300's extension is opt-in until the registered gate admits it; the shipped
+        # default is still stk014's 5632/1248 split, itself a safe chunking.
+        self.assertEqual((m4a012._ANE_INT8, m4a012._ANE_FP16), (5632, 1248))
+        self.assertEqual((m4a012._ANE_INT8 + m4a012._ANE_FP16) / 12288, 6880 / 12288)
+        self.assertEqual({w for _, w in self.chunks(m4a012._ANE_INT8)}, {2816})
+
+
+class ClefAneShareEnvTests(unittest.TestCase):
+    def test_share_env_vars_parse_and_validate(self):
+        import importlib
+        import os
+        from enginetailor.models.clef_flash import m4a012
+
+        def reloaded(env):
+            saved = {k: os.environ.get(k) for k in ("CLEF_ANE_INT8", "CLEF_ANE_FP16", "CLEF_ANE")}
+            os.environ.update(env)
+            for key in saved:
+                if env.get(key) is None:
+                    os.environ.pop(key, None)
+            try:
+                module = importlib.reload(m4a012)
+                return module._ANE_INT8, module._ANE_FP16
+            finally:
+                for key, value in saved.items():
+                    if value is None:
+                        os.environ.pop(key, None)
+                    else:
+                        os.environ[key] = value
+                importlib.reload(m4a012)
+
+        self.assertEqual(reloaded({"CLEF_ANE_INT8": "8352"}), (8352, 1248))
+        self.assertEqual(sum(reloaded({"CLEF_ANE_INT8": "7168"})), 8416)
+        self.assertEqual(reloaded({"CLEF_ANE": "off"}), (0, 0))
+        with self.assertRaisesRegex(ValueError, "conflicts"):
+            reloaded({"CLEF_ANE": "off", "CLEF_ANE_INT8": "8352"})
+        with self.assertRaisesRegex(ValueError, "all-or-nothing"):
+            reloaded({"CLEF_ANE_INT8": "0"})
+        with self.assertRaisesRegex(ValueError, "integer neuron count"):
+            reloaded({"CLEF_ANE_INT8": "seventy-eight"})
+        with self.assertRaisesRegex(ValueError, "exceeds the 12288"):
+            reloaded({"CLEF_ANE_INT8": "12288"})
 
 
 

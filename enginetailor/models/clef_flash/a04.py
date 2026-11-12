@@ -2455,7 +2455,7 @@ def create_gdn_core(gdn):
 import numpy as np
 from . import ane   # engine copy: the owner helper lives in this package (harness: control/ane.py)
 
-_ANE_FRACTION = 5632 / 12288   # 69.2 MB of int8 weights per layer, within ane.LAYER_WEIGHT_BUDGET
+_ANE_FRACTION = 5632 / 12288   # 69.2 MB of int8 weights per layer
 _TILE = 512
 _FACTOR_SCALE = 16.0
 _DOWN_ABS_SUM_LIMIT = 8192.0
