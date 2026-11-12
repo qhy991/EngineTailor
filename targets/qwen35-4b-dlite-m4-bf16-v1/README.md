@@ -58,6 +58,13 @@ Calibration and known answers: [CALIBRATION.md](CALIBRATION.md).
 process per visit, ABBA/BAAB blocks, `rank_stats.timing_verdict` with the timing weights, optional A/A twin.
 A visit times one speculative generation of each of the 10 timing cases after a short warmup.
 
+`enginetailor.models.qwen35_dlite.baseline`: the baseline-only companion for campaign windows. It measures
+a detached worktree at `--baseline-ref` (the installed rollback path) with `--cases
+timing|all|guards|group:<name>|<ids>` and `--rounds` valid ABBA/BAAB blocks; the default `--arms
+baseline,twin` is a same-tree A/A calibration and never claims a candidate speedup. Candidate admission
+remains `gate_final`, `bench.py` and the complete-answer semantic review. Campaign gate/regression
+scaffolding: `experiments/dlite-prefill-ane-20261113/`.
+
 ## Scope
 
 Out of scope: other chips, batching and concurrency, prefix or KV reuse across requests, sampling, thinking

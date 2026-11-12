@@ -1,0 +1,496 @@
+{
+ "schema": "enginetailor.dlite_prefill.regression.v1",
+ "issue": 328,
+ "target": "qwen35-4b-dlite-m4-bf16-v1",
+ "host": "Apple M4 (10 cores), 16 GiB unified memory",
+ "status": "pre-registered first-phase criteria for the dlite-prefill-ane campaign; P0a/P0b/P1/S0 were closed STOP+PARK in #327. This file and the CPU-only batch that landed with it run no measurement and do not reopen the direction.",
+ "workload": {
+  "path": "targets/qwen35-4b-dlite-m4-bf16-v1/workload.json",
+  "sha256": "3f44660ad926b4a834bcd94dba3903e45c0380dee75171b7d5efd66a69bd0331",
+  "cases": 26,
+  "timing_cases": 10,
+  "guard_cases": 16,
+  "generation": {
+   "enable_thinking": false,
+   "max_new_tokens": 256,
+   "sampling": "greedy",
+   "stop": "EOS 248044/248046 or token budget"
+  },
+  "weights_rule": "Owner 2026-10-29: agent-type ~60 %, retrieval/documents/conversation ~40 %"
+ },
+ "cases": [
+  {
+   "id": "tool-zh-search",
+   "group": "short",
+   "language": "zh",
+   "prompt_tokens": 407,
+   "timing": true,
+   "weight": 0.075,
+   "role": "timing",
+   "regression_rule": "weighted cell; a per-case regression >3% blocks admission"
+  },
+  {
+   "id": "tool-en-read",
+   "group": "short",
+   "language": "en",
+   "prompt_tokens": 401,
+   "timing": false,
+   "weight": 0.0,
+   "role": "guard",
+   "regression_rule": "zero-weight guard; a per-case regression >3% blocks admission"
+  },
+  {
+   "id": "tool-zh-json",
+   "group": "short",
+   "language": "zh",
+   "prompt_tokens": 89,
+   "timing": false,
+   "weight": 0.0,
+   "role": "guard",
+   "regression_rule": "zero-weight guard; a per-case regression >3% blocks admission"
+  },
+  {
+   "id": "tool-en-route",
+   "group": "short",
+   "language": "en",
+   "prompt_tokens": 85,
+   "timing": true,
+   "weight": 0.075,
+   "role": "timing",
+   "regression_rule": "weighted cell; a per-case regression >3% blocks admission"
+  },
+  {
+   "id": "code-zh-fix",
+   "group": "short",
+   "language": "zh",
+   "prompt_tokens": 78,
+   "timing": true,
+   "weight": 0.075,
+   "role": "timing",
+   "regression_rule": "weighted cell; a per-case regression >3% blocks admission"
+  },
+  {
+   "id": "code-en-fix",
+   "group": "short",
+   "language": "en",
+   "prompt_tokens": 85,
+   "timing": false,
+   "weight": 0.0,
+   "role": "guard",
+   "regression_rule": "zero-weight guard; a per-case regression >3% blocks admission"
+  },
+  {
+   "id": "code-zh-review",
+   "group": "short",
+   "language": "zh",
+   "prompt_tokens": 78,
+   "timing": false,
+   "weight": 0.0,
+   "role": "guard",
+   "regression_rule": "zero-weight guard; a per-case regression >3% blocks admission"
+  },
+  {
+   "id": "code-en-test",
+   "group": "short",
+   "language": "en",
+   "prompt_tokens": 89,
+   "timing": true,
+   "weight": 0.075,
+   "role": "timing",
+   "regression_rule": "weighted cell; a per-case regression >3% blocks admission"
+  },
+  {
+   "id": "retrieve-en-exception",
+   "group": "short",
+   "language": "en",
+   "prompt_tokens": 2110,
+   "timing": false,
+   "weight": 0.0,
+   "role": "guard",
+   "regression_rule": "zero-weight guard; a per-case regression >3% blocks admission"
+  },
+  {
+   "id": "retrieve-zh-exception",
+   "group": "short",
+   "language": "zh",
+   "prompt_tokens": 2115,
+   "timing": false,
+   "weight": 0.0,
+   "role": "guard",
+   "regression_rule": "zero-weight guard; a per-case regression >3% blocks admission"
+  },
+  {
+   "id": "retrieve-en-summary",
+   "group": "short",
+   "language": "en",
+   "prompt_tokens": 133,
+   "timing": true,
+   "weight": 0.1,
+   "role": "timing",
+   "regression_rule": "weighted cell; a per-case regression >3% blocks admission"
+  },
+  {
+   "id": "retrieve-zh-table",
+   "group": "short",
+   "language": "zh",
+   "prompt_tokens": 103,
+   "timing": false,
+   "weight": 0.0,
+   "role": "guard",
+   "regression_rule": "zero-weight guard; a per-case regression >3% blocks admission"
+  },
+  {
+   "id": "history-zh-plan",
+   "group": "short",
+   "language": "zh",
+   "prompt_tokens": 172,
+   "timing": true,
+   "weight": 0.1,
+   "role": "timing",
+   "regression_rule": "weighted cell; a per-case regression >3% blocks admission"
+  },
+  {
+   "id": "history-zh-correction",
+   "group": "short",
+   "language": "zh",
+   "prompt_tokens": 174,
+   "timing": false,
+   "weight": 0.0,
+   "role": "guard",
+   "regression_rule": "zero-weight guard; a per-case regression >3% blocks admission"
+  },
+  {
+   "id": "history-en-plan",
+   "group": "short",
+   "language": "en",
+   "prompt_tokens": 158,
+   "timing": false,
+   "weight": 0.0,
+   "role": "guard",
+   "regression_rule": "zero-weight guard; a per-case regression >3% blocks admission"
+  },
+  {
+   "id": "history-en-correction",
+   "group": "short",
+   "language": "en",
+   "prompt_tokens": 158,
+   "timing": false,
+   "weight": 0.0,
+   "role": "guard",
+   "regression_rule": "zero-weight guard; a per-case regression >3% blocks admission"
+  },
+  {
+   "id": "qwen35_4b-agent-16384",
+   "group": "long",
+   "language": "en",
+   "prompt_tokens": 16384,
+   "timing": false,
+   "weight": 0.0,
+   "role": "guard",
+   "regression_rule": "zero-weight guard; a per-case regression >3% blocks admission"
+  },
+  {
+   "id": "qwen35_4b-agent-32768",
+   "group": "long",
+   "language": "en",
+   "prompt_tokens": 32768,
+   "timing": false,
+   "weight": 0.0,
+   "role": "guard",
+   "regression_rule": "zero-weight guard; a per-case regression >3% blocks admission"
+  },
+  {
+   "id": "qwen35_4b-agent-4096",
+   "group": "long",
+   "language": "en",
+   "prompt_tokens": 4096,
+   "timing": true,
+   "weight": 0.15,
+   "role": "timing",
+   "regression_rule": "weighted cell; a per-case regression >3% blocks admission"
+  },
+  {
+   "id": "qwen35_4b-agent-8192",
+   "group": "long",
+   "language": "en",
+   "prompt_tokens": 8192,
+   "timing": true,
+   "weight": 0.15,
+   "role": "timing",
+   "regression_rule": "weighted cell; a per-case regression >3% blocks admission"
+  },
+  {
+   "id": "qwen35_4b-documents-1024",
+   "group": "long",
+   "language": "en",
+   "prompt_tokens": 1024,
+   "timing": false,
+   "weight": 0.0,
+   "role": "guard",
+   "regression_rule": "zero-weight guard; a per-case regression >3% blocks admission"
+  },
+  {
+   "id": "qwen35_4b-documents-16384",
+   "group": "long",
+   "language": "en",
+   "prompt_tokens": 16384,
+   "timing": false,
+   "weight": 0.0,
+   "role": "guard",
+   "regression_rule": "zero-weight guard; a per-case regression >3% blocks admission"
+  },
+  {
+   "id": "qwen35_4b-documents-2048",
+   "group": "long",
+   "language": "en",
+   "prompt_tokens": 2048,
+   "timing": true,
+   "weight": 0.1,
+   "role": "timing",
+   "regression_rule": "weighted cell; a per-case regression >3% blocks admission"
+  },
+  {
+   "id": "qwen35_4b-documents-32768",
+   "group": "long",
+   "language": "en",
+   "prompt_tokens": 32768,
+   "timing": false,
+   "weight": 0.0,
+   "role": "guard",
+   "regression_rule": "zero-weight guard; a per-case regression >3% blocks admission"
+  },
+  {
+   "id": "qwen35_4b-documents-4096",
+   "group": "long",
+   "language": "en",
+   "prompt_tokens": 4096,
+   "timing": false,
+   "weight": 0.0,
+   "role": "guard",
+   "regression_rule": "zero-weight guard; a per-case regression >3% blocks admission"
+  },
+  {
+   "id": "qwen35_4b-documents-8192",
+   "group": "long",
+   "language": "en",
+   "prompt_tokens": 8192,
+   "timing": true,
+   "weight": 0.1,
+   "role": "timing",
+   "regression_rule": "weighted cell; a per-case regression >3% blocks admission"
+  }
+ ],
+ "phases": {
+  "P0a": {
+   "goal": "read-only prefill decomposition on the frozen timing workload; replace the modelled 28.3% with measured TTFT",
+   "keep": [
+    "weighted prefill share over the 10 timing cells >=25% (the short group alone is 20.2% and cannot carry the line)",
+    "8K non-MLP GPU window >=1.0 s (>=2.0 s gives the 50% share a chance)",
+    "agent-8192 prefill difference from the 18.83 s GPU-only model <=15%",
+    "RSS and swap stay inside the caps below"
+   ],
+   "stop": [
+    "<20% weighted prefill or <0.8 s non-MLP window -> STOP with receipt",
+    "20-25% or 0.8-1.0 s -> default STOP with receipt; a 12.5% probe only if the owner asks",
+    "model mismatch (criterion 3) -> explain the protocol before any further stage"
+   ],
+   "caps": {
+    "rss_gb": 10,
+    "swap_start_gb": 3,
+    "swap_growth_gb_per_visit": 0.5,
+    "disk_gb": 15,
+    "visit_timeout_s": 900,
+    "window_hours": 6
+   }
+  },
+  "P0b": {
+   "goal": "conditional 16K/32K TTFT and attention share for P2b/P3 pricing",
+   "keep": [
+    "32K TTFT measured with RSS <=10 GB and swap growth <=0.5 GB/visit",
+    "otherwise mark 32K hardware-gated; do not stop P2a for this"
+   ],
+   "stop": [
+    "RSS >10 GB or swap >4 GB -> 32 GB gate, recorded as hardware-gated"
+   ],
+   "caps": {
+    "rss_gb": 10,
+    "swap_start_gb": 3,
+    "swap_growth_gb_per_visit": 0.5,
+    "disk_gb": 15,
+    "visit_timeout_s": 1500,
+    "window_hours": 3
+   }
+  },
+  "P1": {
+   "goal": "read-only ANE fit for the 25% FP16 and 50% int8 MLP-column programs",
+   "keep": [
+    "all_on_neural_engine placement",
+    "rate >=4.5 TMAC/s",
+    "isfinite and corr >=0.99 on real activations",
+    "25% program + model device peak <=15 GiB and RSS <=10 GB",
+    "predicted prefill gain >=10%",
+    "async trailing eval <=10% of ANE time; same-order GPU-only schedule tax <=2%"
+   ],
+   "stop": [
+    "a CPU/GPU fallback appears",
+    "rate <4.0 TMAC/s",
+    "corr <0.99",
+    "residency over the cap",
+    "predicted prefill <10%"
+   ],
+   "caps": {
+    "rss_gb": 10,
+    "device_peak_gib": 15,
+    "swap_start_gb": 3,
+    "swap_growth_gb_per_point": 0.5,
+    "disk_gb": 15,
+    "point_timeout_s": 600,
+    "window_hours": 8
+   }
+  }
+ },
+ "admission": {
+  "candidate_source_admission": [
+   "gate_final GATE PASS and CONTROL PASS on the exact candidate commit",
+   "complete original/candidate answer review over all 26 cases",
+   "bench.py with --twin A/A calibration and at least 5 valid blocks, same sign, p<=0.05",
+   "no per-case regression >3% (26 cases)",
+   "RSS/swap/disk caps inside the phase table and peak memory reported per case",
+   "the baseline arm is the installed rollback path, not an old anchor"
+  ],
+  "label_rule": "a stable positive gain is ENABLE; >=5% weighted is only a WIN label, not the integration floor",
+  "block_rule": "blocks continue to --rounds valid blocks or --max-rounds; a block with swap/thermal contamination or changed answers is void"
+ },
+ "abort": {
+  "hard": [
+   {
+    "code": "rss_over_cap",
+    "rule": "child RSS exceeds the phase cap once",
+    "action": "kill the process group; mark the window VOID; write the receipt"
+   },
+   {
+    "code": "swap_used",
+    "rule": "swap used >4 GB on the 16 GiB leg (>2 GB on the 32 GB leg)",
+    "action": "killpg; VOID"
+   },
+   {
+    "code": "swap_growth",
+    "rule": "one block grows swap used by >1 GB",
+    "action": "killpg; VOID"
+   },
+   {
+    "code": "disk",
+    "rule": "free disk <8 GiB",
+    "action": "killpg; VOID; clean the named Core ML temp directories first"
+   },
+   {
+    "code": "thermal",
+    "rule": "thermal pressure >=2",
+    "action": "killpg; wait for nominal"
+   },
+   {
+    "code": "competing_lane",
+    "rule": "another measurement lane starts or steals a lock",
+    "action": "do not start or stop immediately; record"
+   },
+   {
+    "code": "visit_timeout_twice",
+    "rule": "two consecutive visits hit the hard timeout",
+    "action": "hard stop; no automatic restart"
+   },
+   {
+    "code": "lock_wait",
+    "rule": "outer lock wait >10 min",
+    "action": "exit without starting; record"
+   },
+   {
+    "code": "stall",
+    "rule": "child CPU delta 0 for 3 heartbeats (90 s) when the phase is not load/compile",
+    "action": "sample the stack, killpg, VOID"
+   }
+  ],
+  "soft": [
+   {
+    "code": "visit_timeout_once",
+    "rule": "one visit times out",
+    "action": "one retry only; a second timeout is a hard stop"
+   },
+   {
+    "code": "gate_fail",
+    "rule": "GATE FAIL or CONTROL FAIL",
+    "action": "end the phase; keep the receipt; do not tune thresholds"
+   },
+   {
+    "code": "semantic_fail",
+    "rule": "any complete-answer review is missing, uncertain or regressed",
+    "action": "no admission; end the phase"
+   },
+   {
+    "code": "case_regression",
+    "rule": "any of the 26 cases regresses >3%",
+    "action": "no admission; end the phase"
+   },
+   {
+    "code": "predicted_gain_below_stop",
+    "rule": "P1 predicted prefill <10% or P0a below its STOP line",
+    "action": "end the phase; keep the receipt"
+   },
+   {
+    "code": "compile_time",
+    "rule": "Core ML compile >5 min per program or residency over the ledger",
+    "action": "stop the fit stage"
+   }
+  ]
+ },
+ "heartbeat": {
+  "interval_s": 30,
+  "fields": [
+   "ts",
+   "stage",
+   "block",
+   "visit",
+   "phase",
+   "parent_pid",
+   "child_pid",
+   "child_cputime_s",
+   "child_cpu_delta_s",
+   "rss_mb",
+   "swap_used_mb",
+   "swapouts",
+   "disk_free_gb",
+   "elapsed_s"
+  ],
+  "stall_heartbeats": 3,
+  "stall_seconds": 90,
+  "watch": "the child's CPU delta, not the supervisor's 0% CPU",
+  "timeout_sequence": [
+   "sample <child_pid> 3 -file <stack>",
+   "kill -TERM -<pgid>",
+   "wait 10 s",
+   "kill -KILL -<pgid>",
+   "save stdout and stderr"
+  ],
+  "lock_rule": "one outer orchestrate/lock_run.py holds both Metal locks for the whole window; never nest lock_run and never acquire per visit"
+ },
+ "void": {
+  "block_swapouts_mb_max": 1024,
+  "block_swap_growth_mb_max": 256,
+  "thermal": ">0 at either end of the block",
+  "answers": "any timing case answer differs between visits of one arm -> unstable block",
+  "note": "rank_stats.contaminated is the arm-blind block rule; the looser runaway guard stops the job"
+ },
+ "rollback": {
+  "baseline": "the installed rollback path resolved to a commit; record both the ref and the commit",
+  "on_failure": "revert to that commit; do not merge or partially apply; do not retune thresholds after seeing the numbers",
+  "on_incomplete": "keep the receipt, release the locks, and start a new window; never reuse blocks across windows"
+ },
+ "receipts": [
+  "gate_receipt.json",
+  "baseline.json",
+  "plan.json",
+  "pins.json",
+  "visits/*.stdout.log",
+  "visits/*.stderr.log",
+  "visits/*.heartbeat.jsonl"
+ ]
+}
