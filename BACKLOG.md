@@ -1,6 +1,6 @@
 # EngineTailor measured backlog
 
-## 2026-11-13 qwen35-4b-dlite PREFILL_STEP 实测登记（S0，#TBD）
+## 2026-11-13 qwen35-4b-dlite PREFILL_STEP 实测登记（S0，#327）
 
 - **dlite-prefill-step — TESTED_STOP（① 预注册判据 FAIL）；按 A4 item 4 同时
   自动 PARK（实测天花板为负）**。杠杆 =
@@ -42,6 +42,13 @@
   Evidence: `runs/dlite-prefill-step-20261113/`（META `e81d7410` +
   RESULT `2fef7c08`）；上游 `runs/dlite-prefill-p0-20261112/`、
   `runs/dlite-ane-share-p1-20261113/`（两者本轮一字未动）。
+  **预注册顺序的证据只存活在分支上**：#327 是 squash merge，三份 META 以
+  `device_runs: 0` 先于测量落盘的时间顺序，在 main 的历史里已被压平成一个提交。
+  未压平的 12 个提交在 `origin/task/dlite-prefill-p0-20261112`（`73ef9b7e`）——
+  **删掉该分支 = 丢掉「判据先于测量」的可核验凭证**；RESULT 里的自述不能替代它。
+  同样不在仓内的是原始 receipt（`devlocal/out/`，58 个目录 / 80 KB，含 1296 个 P1
+  计时窗与全部 30 个 VOID 窗的逐窗 swapout/峰值），按 `.gitignore:24` 的既定策略
+  排除；本轮不改该策略，仅在此记明缺口。
   过程如实记账：第一版探针分解错误（MLX 惰性，`synchronize()` 置于
   `forward()` 后无事可等，整块算力落入被标成 sync 的桶），按 P0 §B.11 同一
   纪律**重跑**，v1 数据一个未用、错 receipt 原样留盘（RESULT §A）。
