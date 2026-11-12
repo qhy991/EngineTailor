@@ -115,102 +115,17 @@ Other cells own other authorities and other benches — `enginetailor.models.qwe
 registered gate in `orchestrate/gate_registry.py`; do not reach for the Qwen3
 lane by habit.
 
-## 4b. Per-operator decomposition on a lazy, intentionally-overlapped engine
+## 4b. Per-operator decomposition on a lazy, overlapped engine
 
-Use this when the engine **deliberately overlaps** two units (GPU + ANE, or two
-streams) and evaluates lazily, so a syscall-level profiler cannot tell you how the
-wall clock divides. It answers "which op owns what share of the request" with
-**in-process hook timing**, without nsys/ncu.
+Full method lives in the Metal skill: **[`metal-profile-report`](../metal-profile-report/SKILL.md)**
+(section "Decompose an overlapped MLX engine in-process"). Load that skill when the
+engine deliberately overlaps two compute units (GPU + ANE, or two streams) and
+evaluates lazily, so a timeline trace cannot divide the wall clock.
 
-### The obstacle: one schedule cannot be both production-real and additive
-
-If the engine overlaps on purpose — e.g. it queues the handoff, `async_eval`s the
-GPU leg, then **blocks on the other engine while the GPU is still flying** — then
-forcing a sync at every site *destroys exactly the overlap that makes the engine
-fast*. A "per-site sum" taken that way is a different engine's number.
-
-So run **four modes in one process**, in a symmetric order such as
-`P W A S S A W P` (the A/S pair repeated cancels drift), and report a median per
-mode:
-
-| Mode | Hooks | Per-site eval | What it is for |
-|---|---|---|---|
-| **P** production | none | none | the **true wall clock** — the denominator for every share |
-| **W** hook control | yes | no | **prices the hooks themselves** |
-| **A** only the accelerator | wrap only the accel call | no | low-disturbance view (its call already blocks) |
-| **S** serialized | yes | yes | **additive** decomposition |
-
-Hooks attach to the **runtime module objects** (`_Slot.__call__`, `_GDN.__call__`,
-`accel.Async`), are torn down between modes, and the target's source stays
-untouched.
-
-### Two preconditions, or the table is fiction
-
-1. **Price the hooks.** `W − P` must be small against the effect you will claim.
-   Measured example: `+0.08%` — acceptable. If it is not, say so and stop.
-2. **Declare nesting explicitly.** Inner sites (`gdn.in_proj_qkv`, `out_proj`,
-   `mlp.ane_predict`) live *inside* their parent (`gdn.total`, `mlp.total`).
-   Summing both double-counts. Name the **disjoint top-level set** in the report,
-   e.g. `{mlp.total, gdn.total, attn.{q,k,v,o}_proj}`.
-
-Also verify the checkout is git-clean before the run, so the numbers bind to a
-commit rather than a working tree.
-
-### The table to produce
-
-| bucket | ms | % of **P** wall | calls | per call |
-|---|---:|---:|---:|---:|
-| `mlp.total` | 797.0 | 52.1% | 32 | 24.91 |
-| └ `mlp.ane_predict` (blocking leg) | 534.7 | 34.9% | 32 | 16.71 |
-| └ GPU share + handoff + merge (async leg) | 262.3 | 17.1% | 32 | 8.20 |
-| `gdn.total` | 676.0 | 44.2% | 24 | 28.17 |
-| `attn.{q,k,v,o}_proj` | 198.2 | 13.0% | 8 | — |
-| unattributed | 48.5 | 2.8% of **S** | — | — |
-| **overlap (`S − P`)** | **−188.8** | **−12.3%** | — | — |
-
-### Four rules for reading it
-
-- **Overlap gets its own row, never split into buckets.** `S − P` **is** the worth
-  of the overlap already in production (−12.3% here). Smearing it into ops is how
-  a decomposition becomes a fiction.
-- **Unattributed must be published**, not normalized away. A 2.8% "embed / norm /
-  residual / SDPA / lm_head" remainder is honest; a table forced to sum to 100%
-  is not.
-- **A site that forces evaluation absorbs its upstream.** When `mx.eval` sits at a
-  recursion point, the site owning that eval carries the invisible work of
-  everything feeding it — label it (`out_proj` *includes* the 8-channel recursion)
-  instead of calling it a clean projection.
-- **Fixed vs marginal per call needs two shapes.** `ms_per_call = a + b·tiles`
-  is only solvable with two different tile counts; one point gives an
-  interpolation, not a linear law. Say which you have.
-
-### What it is worth: it can refute your own back-out
-
-A back-out estimate (`component share ≈ measured gain ÷ lever's theoretical
-maximum`, see recipe `measure-component-ceiling-before-optimizing`) said the MLP
-was ~12% of the wall. The decomposition measured **52.1% — off by 4.3×** — and
-showed the mechanism in one glance:
-
-```
-mlp.total 797 ms
-  ├ accelerator leg (blocking, sync point) 534.7 ms 67%  ← the lever ADDS work here
-  └ GPU leg (async_eval)                   262.3 ms 33%  ← the lever REMOVES work here
-```
-
-The lever shortened the leg that was **already hidden** and lengthened the
-blocking one, so it could never convert its nominal potential. **Decompose before
-publishing any component share**; use the back-out for choosing direction only.
-
-### Checklist
-
-1. Is the engine lazy and/or overlapping? If no, ordinary op attribution suffices.
-2. Hooks on runtime module objects; source untouched; checkout git-clean.
-3. Four modes, symmetric order, median per mode.
-4. `W − P` small enough to trust the hooks — quote it.
-5. Disjoint top-level set named; nesting declared.
-6. Overlap as its own row; unattributed published.
-7. Every per-call figure states the shape(s) and tile counts it came from.
-8. Report which rows are *measured* and which are *inferred*.
+In short: run four modes in one process (**P** production / **W** hook control /
+**A** only-accelerator / **S** serialized) in a symmetric order, price the hook
+overhead, declare the disjoint top-level bucket set, keep the overlap as its own
+row, and publish the unattributed remainder instead of normalizing it away.
 
 ## 5. What to write in RESULT (EVIDENCE)
 
