@@ -46,9 +46,18 @@
   `device_runs: 0` 先于测量落盘的时间顺序，在 main 的历史里已被压平成一个提交。
   未压平的 12 个提交在 `origin/task/dlite-prefill-p0-20261112`（`73ef9b7e`）——
   **删掉该分支 = 丢掉「判据先于测量」的可核验凭证**；RESULT 里的自述不能替代它。
-  同样不在仓内的是原始 receipt（`devlocal/out/`，58 个目录 / 80 KB，含 1296 个 P1
-  计时窗与全部 30 个 VOID 窗的逐窗 swapout/峰值），按 `.gitignore:24` 的既定策略
-  排除；本轮不改该策略，仅在此记明缺口。
+  **原始 receipt 已搬到仓外持久位置**（2026-11-13）：
+  `~/Agent4Kernel/EngineTailor-research-archive/dlite-prefill-receipts-20261113/`
+  （同级有 `.tar.gz` 与 `.sha256`，sha256 `2ac36d23d667…`）。内含 P0/P1/S0 全部
+  **96 个文件 / 75 MB** —— 83 份 JSON receipt（≈880 KB，含 1296 个 P1 计时窗与全部
+  30 个 VOID 窗的逐窗 swapout/峰值）+ 10 个 `acts.npz`（≈74 MB，P1 在层 0/15/31
+  抓的真实激活，是复现 P1 计时的输入）+ 产生它们的探针源码。
+  搬运方式：copy → 96 个文件逐字节 sha256 比对 → 通过后才删源；
+  `MANIFEST.md` 写明了目录构成、三条读数前提（v1 探针的分解缺陷、`dropped[]` 不得
+  并回 `rows[]`、`peak_gb` 不是内存压力的充分指标）与对应的仓内 RESULT。
+  按 `.gitignore:24` 的既定策略它们仍不进仓，**本轮不改该策略**。
+  **更正**：本条目初版把规模写成「58 个目录 / 80 KB」，两个数都错了 —— 80 KB 只量了
+  S0 的目录却配上了涵盖 P0/P1/S0 的目录计数。实测 81 个目录 / 96 个文件 / 75 MB。
   过程如实记账：第一版探针分解错误（MLX 惰性，`synchronize()` 置于
   `forward()` 后无事可等，整块算力落入被标成 sync 的桶），按 P0 §B.11 同一
   纪律**重跑**，v1 数据一个未用、错 receipt 原样留盘（RESULT §A）。
