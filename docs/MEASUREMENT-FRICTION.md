@@ -1,203 +1,357 @@
-# Measurement-path friction audit (round 56, #357)
+# 测量路径摩擦审计（第 56 轮，2026-11-13）
 
-The owner's original request had two halves. The first — *put the baseline data
-in the repo* — is done (`docs/PROGRESS.md`). This is the second:
+本轮零设备、零模型加载、零 Metal 锁、零 oracle/判据改动、零已有 run 证据改动。
+对象是 2026-11-11..13 #309 / #343 / qwen35-dlite 各 lane 的测量脚本与本机当前状态；
+交付是「护栏与前置检查」，**没有重写任何既有 driver**（issue #357 交付要求 4）。
+实现：`enginetailor/tools/measure_guard.py`；测试：`tests/test_measure_guard.py`。
 
-> "如果 enginetailor 对于这种 baseline 的测量还不够友好，我希望能优化一下"
+## 0. 一句话结论
 
-Seven friction points, each one paid for in real wall-clock on 2026-11-13. The
-rule for this document: **every row says what it cost, and every fix answers
-"which of today's wastes does not happen again".** A row with no measured cost
-is a suspicion, not a friction point, and is marked as such.
+最痛的四条已经能在外层一条命令里拦住：**短 SHA 臂校验、`--out` 重跑崩溃、
+磁盘/CoreML 缓存前置、判据落盘**。它们被做成一个可选的
+`python -m enginetailor.tools.measure_guard launch ...` 包装层：driver 收到的是
+已解析的 40 位 commit、一个确定不存在的输出目录、一份随 run 保存的判据。
+既有 driver 一字未改，所以直接敲旧命令仍然是旧行为；要吃到修复，用 §4 的写法。
+另外三条（driver 重构、预注册分支、VOID 回执被删）按 issue 的范围只记录、不修。
 
-Zero device, zero criteria changes, zero edits to existing drivers or receipts.
+## 1. 清单
 
-## Summary
-
-| # | friction | cost today | status |
+| # | 摩擦 | 今天实际后果 | 本轮状态 |
 |---|---|---|---|
-| F1 | short `--baseline` SHA compared against a full one | **~40 min** (one full ABBA) | **FIXED** — `resolve_commit` |
-| F2 | `--out` must not exist | rerun crashes *after* host checks pass | **FIXED** — `prepare_out` |
-| F3 | each lane re-implements Arm/lock/guard | root cause of F1 | **FIXED** — shared module + CLI |
-| F4 | worktrees only ever accumulate | 94 worktrees / 10 GiB, `git worktree add` hung 1 h 20 m | **ALREADY SOLVED** — `scripts/prune-merged-worktrees.sh` |
-| F5 | pre-registration rounds merge differently | evidence branch deleted (round 54) | **ALREADY SOLVED** — `EXPERIENCE.md` rule, round 55 |
-| F6 | no disk / cache precondition outside one lane | several VOIDs, one 30-min loss | **FIXED** — `host_preflight` |
-| F7 | no built-in check that a round's criteria are declared | carried by hand | **NOT FIXED** — see below |
+| F1 | `--baseline` 传短 SHA，A 臂跑完才报 `timed arm source differs` | 浪费一次完整 ABBA ~40 min | **已修**（护栏） |
+| F2 | `--out` 必须不存在（`exist_ok=False`） | rerun 直接崩 | **已修**（护栏） |
+| F3 | 多个 driver 各自实现 Arm/lock/guard，手搓脚本踩短 SHA | 正交性差，同一 bug 反复出现 | 部分（共享前置/护栏；driver 未重构） |
+| F4 | worktree 只增不删，`git worktree add` 会卡 | 94 worktree / 10 GiB，一次卡 1h20m | 部分（已有清理脚本 + 新预检） |
+| F5 | 预注册轮与普通轮合并方式不同（是否删分支） | 证据分支被误删，时间顺序消失 | 文档已修（#352），本轮不重复 |
+| F6 | 磁盘/CoreML 缓存没有前置检查 | 多次 VOID，一次白跑 30 min | **已修**（护栏） |
+| F7 | 测量脚本没有「这条 run 的判据是什么」的内建校验 | 靠人记，可能整轮不可用 | **已修**（护栏） |
+| F8 | VOID 臂的回执被 driver 删掉（审计时发现） | 目录看起来像没跑到某 block，事后要重推 | 未修（审计项） |
+| F9 | `--dry-run` 不校验臂源（审计时发现） | dry-run 全绿，正式跑才炸 | **已修**（护栏） |
+| F10 | 在 task worktree 里 `gh pr merge --delete-branch` 会失败/退出码骗人（第 55 轮记录） | 以为删了没删、以为合了其实中断 | 文档记录；本轮不碰 |
 
-Fixes live in `orchestrate/measure_preflight.py`; evidence in
-`tests/test_measure_preflight.py` (18 tests, stdlib `unittest`, so the smoke
-workflow's "Control-plane unit tests" step picks them up with no new dependency).
+影响分钟数：F1 40、F4 80、F6 30 来自 issue #357 / 既有 run 记录；F2 是「一次重跑
+准备」，秒级失败但会打断长跑；F3/F5/F7/F8 未计量，它们不直接占用墙钟，而是让
+上面的浪费可以重复发生。F9 是 F1 的假阴性入口：dry-run 通过不等于臂源正确。
 
-## F1 — a short `--baseline` SHA
+## 2. 逐条
 
-**Symptom.** The run dies with `timed arm source or request inventory differs`
-after the first timed arm completes.
+### F1 短 SHA：比较的是「子进程记录的 40 位」和「父进程手里的原字符串」
 
-**Reproduce.** Pass any abbreviated commit as the baseline to a driver that
-stores the CLI string and later compares it against the arm's own
-`git rev-parse HEAD`, which always answers in 40 hex characters. The comparison
-can never succeed, and it sits *after* the measurement.
+- **现象**：`abba_driver_grid.py --baseline 03f17029` 在 A 臂跑完后抛
+  `ValueError: timed arm source differs: <40 位> != 03f17029`。
+- **复现**：`devlocal/clef-length-domain-suite/scripts/abba_driver_grid.py:209-212`
+  在 A 臂把 `expected` 设为 `args.baseline`，而 `arm_child.py` 记录的是完整
+  `git rev-parse`；`devlocal/clef-w1-extend-8352/scripts/abba_driver.py:156` 同形。
+  短 SHA 只有在「父进程先解析成 40 位」时才安全。
+- **为什么 `--dry-run` 没发现**：`abba_driver_grid.py:170` 的 `--dry-run` 分支
+  在 `:209` 之前就 return；本机实测传短 SHA 的 dry-run 退出 0，一行 TIMED 都不少。
+  这是假阴性，不是验证。
+- **影响**：一次完整 ABBA ~40 min（#357）；错误发生在第一臂计时之后，钱已经花掉。
+- **修法**：`measure_guard.check_arms()` 用
+  `git rev-parse --verify --quiet '<ref>^{commit}'` 解析为 40 位；`launch` 把
+  `{baseline}`/`{candidate}` 替换成完整 commit 再交 driver；无法解析则在启动前
+  退出 3。`check-arms` 可单独先跑（<1 s）。
+- **状态**：已修（护栏）。**没有改 driver**。
+- **证据**：`tests/test_measure_guard.py::test_short_sha_fails_through_the_driver_but_passes_through_the_guard`
+  用 driver 的同一比较复刻：直接传 8 位退出 4 / 走 guard 退出 0；
+  §5 的 `check-arms` 与 `launch --dry-run` 实录。
 
-**Cost.** ~40 minutes — one complete ABBA.
+### F2 `--out` 只能新建：把「不覆盖证据」和「不能重跑」混成了一条规则
 
-**Where it is and is not.** This is the part of the audit that corrected the
-brief's own attribution:
+- **现象**：`abba_driver.py:100` / `abba_driver_grid.py:140` 都是
+  `out.mkdir(parents=True, exist_ok=False)`；同一目录重跑立刻 `FileExistsError`。
+  `--dry-run` 也在同一行之前，所以目录已存在时连 dry-run 都崩。
+- **影响**：rerun 直接崩；40 min 的 ABBA 想重跑一次，先要人工换目录/清目录。
+- **修法**：`prepare_out()` 先分类，再决定动作：
+  - `absent` → 交给 driver 创建，guard 自己不建；
+  - `empty` / `partial` → 整目录改名为 `<out>.attempt-<UTC>`（存在则加 `-1/-2`），
+    sidecar `<out>.guard` 一起移动；
+  - `complete`（`report.json` 是合法 JSON object，或 guard 记录 `completed` 且
+    exit 0）→ 默认拒绝，只有显式 `--replace-complete` 才改名；
+  - 任何路径都**只改名、不删除**，symlink / 根目录 / 含 cwd 或 repo 的路径直接拒绝。
+- **状态**：已修（护栏）。
+- **证据**：`check-out --quarantine` 实录（§5）；单元测试覆盖
+  partial、complete 拒绝、`--replace-complete` 和危险路径。
 
-| site | behaviour | verdict |
-|---|---|---|
-| `enginetailor/models/clef_flash/bench.py:112` (`baseline_tree`) | rejects non-40-hex **before** any arm starts | already safe, fails fast |
-| `enginetailor/models/qwen35_dlite/baseline.py:74` (`resolve_commit`) | expands through `rev-parse --verify` | already safe |
-| a hand-rolled probe script | neither expands nor validates | **the actual F1** |
+### F3 多个 driver 各自实现一遍 Arm/lock/guard
 
-So F1 is not a missing check in a driver — it is a check that exists in two
-drivers and is reachable from neither a third one nor a script. That makes F1
-and F3 one defect with one fix.
+- **现象**：`abba_driver.py`、`abba_driver_grid.py`、`ab68_driver.py` 各有一份
+  arm 校验/锁/guard；手搓脚本没有继承，就踩 F1。
+- **修法**：本轮先把**跨 lane 相同**的四件事抽成共享护栏（臂源、out 目录、host
+  预检、判据）。arm 的执行协议、锁顺序、swapout 守卫仍归各 driver。
+- **状态**：部分。按 issue 要求 4，driver 内部重构留给「有明确需求」的轮次；
+  本轮的共享层不改变任何一条既有测量协议。
+- **没有做**：没有从 driver 里删掉重复实现，也没有把 driver 改成 import guard。
 
-**Fix.** `resolve_commit(ref, repo=...)` expands *and* validates in one call, so
-there is a single obvious thing to reach for. `same_commit(a, b)` compares two
-refs regardless of which was abbreviated. Both fail closed on an unknown ref, an
-empty value, and a tree-ish that resolves but is not a commit.
+### F4 worktree 只增不删
 
-**Which waste does not happen again.** Today's 40 minutes: `same_commit("1cecf4bc", full)`
-is now `True`, and a wrong ref costs one second instead of one ABBA.
+- **现象**：每个实验建一个 worktree；`gh pr merge --delete-branch` 删远端分支但
+  不删本地 worktree。issue 记录到 94 个 / 10 GiB，`git worktree add` 卡 1h20m。
+- **已存在**：`scripts/prune-merged-worktrees.sh`（#338/#339）默认 dry-run，
+  `--older-than=N` 处理 squash-merge 后分支不是 main 祖先的情况，拒绝 dirty
+  worktree，因此不会吃掉未归档的 `devlocal/`。
+- **本轮新增**：`measure_guard preflight` 用
+  `git worktree list --porcelain` 数个数；>20 打 warning 并指向清理脚本；
+  `--max-worktrees N` 时可以变成退出 3 的硬门。`launch` 在跑 driver 之前就报。
+- **状态**：部分（已有清理脚本；新预检；guard 不自动删除任何 worktree）。
+- **证据**：本机 preflight 实录 `28 worktrees` + warning（§5）。
 
-## F2 — `--out` must not exist
+### F5 预注册轮的合并方式
 
-**Symptom.** `FileExistsError` on rerun; the run has to be renamed by hand.
+- **现象**：预注册轮的时间顺序证据活在「META 提交在前、RESULT 提交在后」的两个
+  commit 上；squash merge 会把它压成一个，`--delete-branch` 再删掉分支，顺序就不可
+  核验了（#327 → #352，main `63f3f9e2`）。
+- **修法**：已由 #352 写成规则：含预注册提交的 `task/*` 分支合并后保留；纯 docs/
+  更正分支才删。本轮 guard 的 quarantine 只改名、不删 refs；`--replace-complete`
+  是显式动作。这与 F5 的「不删证据」同向。
+- **状态**：文档已修（#352）；本轮不重复，也不再引入任何删除逻辑。
 
-**Reproduce.** Any driver using `mkdir(exist_ok=False)` (20+ call sites).
+### F6 磁盘/CoreML 缓存前置
 
-**Cost.** No single large loss, but it converts every retry into a manual step,
-and it fires *after* the host checks have passed — so the expensive preconditions
-are re-paid on the renamed run.
+- **现象**：老 driver 没有 host 门；#343 的 `ab68_driver.py` 才带 `--preflight`
+  （磁盘、swap、锁、load、thermal、ANE cache）。issue 记录多次 VOID、一次 30 min
+  白跑；缓存本身会涨到数 GiB。
+- **复现**：本机 preflight 实录（§5）：磁盘 **12.25 GiB** < 默认 15 GiB；
+  `~/.cache/enginetailor/clef-ane` **64 个 `.mlpackage` / 6.52 GiB**。
+  这正是「先开跑、再发现不够」的形状。
+- **修法**：`preflight` 只读检查 disk / swap / load / thermal / Metal lock holders /
+  cache 路径（存在性、GiB、package 数）/ worktree 数；默认阈值与
+  `qwen35_dlite.window` 对齐（disk 15 GiB、swap 3000 MiB、load 4.0、thermal >0）；
+  lane 可显式收紧（例如 #343 的 20 GiB：`--min-disk-gib 20
+  --cache ~/.cache/enginetailor/clef-ane --min-cache-packages 32`）。
+  `launch` 在 `prepare_out` **之前**跑它，门不过就不碰输出目录。
+- **状态**：已修（护栏；只读、不取锁、不加载模型）。
+- **证据**：preflight CLI 退出 3 的实录；单元测试逐项 gate。
 
-**Fix.** `prepare_out(path, resume=False)` keeps the property that matters —
-**a receipt is never half-overwritten** — while separating it from "refuse to
-start at all":
+### F7 判据没有内建校验
 
-- an existing **empty** directory is accepted (a crash that got as far as `mkdir`
-  must not burn the name);
-- `resume=True` accepts a populated directory deliberately, deleting nothing;
-- the refusal names the next action instead of only the exception.
+- **现象**：测量脚本只收 `--baseline/--out/--suite`，没有「这条 run 的判据是
+  什么」的入口；判据写在 META/对话里，靠人记。
+- **修法**：`launch` 要求 `--criteria FILE`：
+  - JSON：必须是非空 object，且 `metric`、`decision_rule` 非空；
+  - Markdown/文本：必须有非空的 `判据` / `criteria` / `acceptance` / `decision`
+    标题小节（兼容 `## 3. 判据（阈值与测法同时落盘）` 这类现有写法）。
+  文件连同 SHA-256 复制到 `<out>.guard/criteria.*`；`--skip-criteria` 是显式逃生口，
+  会在 receipt 里记 `"skipped": true`。
+- **状态**：已修（护栏）。注意：它只查**存在与形状**，不检查判据与本次参数是否
+  语义一致；那仍然需要人/下一轮 review。
+- **证据**：`CriteriaTests`；`launch` 缺判据退出 3 的测试。
 
-A refusal is asserted to leave existing files byte-identical.
+### F8（审计发现）VOID 臂的回执被删
 
-**Which waste does not happen again.** The rename-and-rerun step, and re-paying
-preflight because of it.
+- **现象**：`abba_driver.py:82-83` 在 VOID 重试时 `output.unlink(); log.unlink()`；
+  `abba_driver_grid.py:108-109` 同形。三次 VOID 后目录看起来像「写到 block-3-B
+  就没了」，实际缺的是 block 3 的 A 臂；#309/#334 都为此做过事后重建。
+- **修法**：本轮不修（要改 driver 的 VOID 协议，超出「护栏与前置检查」）。
+  #343 的 `ab68_driver.py` 已经把 VOID 移到 `voids/`，下次开 lane 时照抄这个行为。
+- **状态**：未修（审计项）。guard 只能在整体重跑时保住整个目录，救不回 driver
+  已经删掉的文件。
 
-## F3 — every lane re-implements the same guards
+### F9（审计发现）`--dry-run` 不校验臂源
 
-**Symptom.** 11 separate hand-rolled 40-hex checks across `enginetailor/` and
-`orchestrate/`; ~10 more sites that expand via `rev-parse --verify`. A new probe
-inherits none of them.
+- **现象**：见 F1；dry-run 在 baseline 被使用之前 return，所以短 SHA 的 dry-run
+  退出 0。**dry-run 全绿不等于臂源正确**。
+- **修法**：`check-arms` 是独立的、<1 s 的检查；`launch --dry-run` 把解析后的
+  baseline/candidate 和实际命令一起打印，再让 driver 自己去 dry-run。
+- **状态**：已修（护栏）。
+- **证据**：本机实测：旧 driver 传短 SHA 的 dry-run 退出 0（假阴性）；
+  `launch --dry-run` 打印 40 位 commit 且不创建任何东西。
 
-**Cost.** F1's 40 minutes, via the hand-rolled script.
+### F10（流程记录）在 task worktree 里合并/删分支
 
-**Fix.** The guards are now importable *and* callable from a shell script:
+- **现象**：第 55 轮实测 `gh pr merge --delete-branch` 在 worktree 里合并后切不回
+  本地 main（被主 checkout 占着），报错中断，`--delete-branch` 走不到；重试报
+  `! already merged` 但整条命令仍算失败；把 `git push` 接进管道还会把失败变成
+  退出码 0（EXPERIENCE.md 第 55 轮条）。
+- **修法**：流程规则：先确认内容在 `origin/main`，再单独 `git push origin --delete`
+  并用 `git ls-remote` 复核；预注册分支按 #352 保留。不是代码问题，本轮不碰。
+- **状态**：文档记录（#352 / 第 55 轮）。
+
+## 3. 为什么是包装层，而不是改 driver
+
+issue 明确写「不要重写已有的 driver——先做护栏与前置检查，把重构留给有明确需求时」。
+因此本轮的边界是：
+
+- **做**：解析臂源、准备输出目录、host/cache 门、判据文件、sidecar 收据；
+  这些都在 driver 启动之前发生，不需要 driver 配合。
+- **不做**：不动 arm 子进程、锁顺序、swapout 守卫、A/A 标定、report schema；
+  不把 driver 改成 import 新模块；不删除任何 worktree 或证据。
+- **代价**：直接敲旧命令仍是旧行为。要吃到修复，用 `launch`（§4）；旧命令的
+  历史调用方式不被破坏，这是「不重写 driver」的直接代价，不是遗漏。
+
+## 4. 用法
+
+### 4.1 先看，不跑
 
 ```bash
-python3 -m orchestrate.measure_preflight --commit <ref>    # prints 40-hex, exit 2 if unresolvable
-python3 -m orchestrate.measure_preflight --out DIR [--resume]
-python3 -m orchestrate.measure_preflight --host [--disk-gb N] [--json]
+# 短 SHA 会在 1 秒内变成 40 位；解析不了就退出 3
+python3 -m enginetailor.tools.measure_guard check-arms \
+  --repo . --baseline 03f17029 --candidate HEAD
+
+# 只读 host 门；不会创建目录、不会取 Metal 锁、不会加载模型
+python3 -m enginetailor.tools.measure_guard preflight --repo . --disk-path . \
+  --cache ~/.cache/enginetailor/clef-ane --min-cache-packages 32
+
+# 输出目录会不会被拒、会被改名到哪里
+python3 -m enginetailor.tools.measure_guard check-out --out devlocal/.../results/band-0511
 ```
 
-**Deliberately not done:** the existing drivers were not rewritten to call this,
-per the round's discipline (*先做护栏与前置检查，不要重写已有 driver*). The two
-safe drivers stay as they are; the module exists so the *next* script does not
-become a third implementation.
+### 4.2 把 driver 放进 guard 里跑
 
-## F4 — worktrees only accumulate
-
-**Already solved; reused, not rewritten.** `scripts/prune-merged-worktrees.sh`
-handles this and documents the subtlety that makes the naive version useless:
-PRs are squash-merged, so a merged branch's commits are never ancestors of main
-and the `--is-ancestor` test never fires — hence `--older-than=N`, which still
-refuses dirty worktrees so unarchived `devlocal/` evidence is never destroyed.
-
-**Residual gap (not fixed, stated honestly):** nothing *runs* it. It is a manual
-dry-run-by-default script. Wiring it into a scheduled step was out of scope for
-a zero-device paper round and would be a behaviour change, not a guardrail.
-
-## F5 — pre-registration rounds merge differently
-
-**Already solved, this session.** The rule is in `EXPERIENCE.md` (round 55):
-branches carrying pre-registration commits are retained; docs-only branches are
-deleted. The evidence form of pre-registration is *two timestamped commits in
-order on one ref*, which a squash merge flattens.
-
-**Residual gap:** the rule is prose, not a mechanism. A hook could refuse
-`--delete-branch` on a branch containing a `device_runs: 0` META commit. Not
-built here — it touches the merge path, which this round deliberately did not.
-
-Related, and worth recording because it wasted time twice today:
-`gh pr merge --delete-branch` in a worktree **merges but does not delete**, and
-its exit code is unreliable — it tries to check out `main`, which the primary
-checkout holds, and aborts before the delete. Verify the merge and the deletion
-separately.
-
-## F6 — no host preconditions outside one lane
-
-**Symptom.** Windows voided by swap growth; one 30-minute run lost to a full disk.
-
-**What already existed.** `enginetailor/models/qwen35_dlite/window.py:146`
-(`preflight`) checks disk, swap, thermal and load — but it lives inside one
-model package and knows nothing about regenerable caches.
-
-**The finding that changed the fix.** The first version of this check looked at
-the two system Core ML cache paths. On the audit host they hold **0.00 GiB**,
-while the host was 2.8 GiB short of the 15 GiB floor. The space was in
-lane-named entries:
-
-```
-r9_bw                           6.28 GiB
-apxinf-latency-worker-clean     1.21 GiB
-apxinf_model-fb8a2a06bb041e2a   1.16 GiB
+```bash
+S=devlocal/clef-length-domain-suite
+python3 -m enginetailor.tools.measure_guard launch \
+  --repo . --out "$S/results/band-0511" \
+  --baseline 03f17029 --candidate HEAD \
+  --criteria "$S/.../criteria.md" \
+  --cache ~/.cache/enginetailor/clef-ane --min-cache-packages 32 \
+  -- \
+  python3 "$S/scripts/abba_driver_grid.py" \
+    --repo . --baseline '{baseline}' --out '{out}' \
+    --suite "$S/grid-suite.json" --requests "$S/grid-suite.requests.jsonl" \
+    --only-stratum 0-511
 ```
 
-A hardcoded name list would have reported "caches fine" — **worse than no check
-at all**, because it answers the question wrongly instead of not answering it.
-So the check *discovers* instead: one level deep under `~/Library/Caches`,
-sorted by size (~4.4 s for 109 entries, which is the right trade before a run
-measured in tens of minutes).
+- `{baseline}`、`{candidate}`、`{out}` 由 guard 替换；`{baseline}` 与 `{out}`
+  必须出现在命令里（否则退出 3，避免「以为被 guard 管了其实没有」）。
+- `--dry-run` 放在 guard 自己的参数里：只打印解析后的命令、out 计划、host 结论；
+  不创建 sidecar，不移动任何东西。host 门不过时 dry-run 仍返回 0（它只是计划），
+  正式 `launch` 才退出 3。
+- 真正的驱动生成本身如果也有 `--dry-run`，把它放在 `--` 之后，两者互不干扰。
+- 完成一次后 receipt 在 `<out>.guard/guard.json`；它记录解析后的臂、实际 argv、
+  判据 SHA-256、preflight 结果、driver 退出码。它是收据，不是验收判据。
 
-**Live output on the audit host:**
+### 4.3 判据文件
 
+已有 META 里若有 `## 判据` / `## 预注册判据` / `## Acceptance` 小节，可直接传
+`--criteria runs/.../META.md`。没有的话，写一个最小 JSON：
+
+```json
+{
+  "metric": "median paired per-block gain; per-case regression",
+  "decision_rule": "5/5 ABBA blocks positive, median gain > local A/A floor, no case regresses > 3%"
+}
 ```
-FAIL free disk 12.2 GiB < 15.0 GiB required
-WARN reclaimable now: r9_bw 6.28 GiB, apxinf-latency-worker-clean 1.21 GiB, ...
-WARN caches under ~/Library/Caches hold 11.0 GiB (> 4.0 GiB). They regenerate,
-     but run `lsof` before deleting one: another lane may be mid-run against it
-     (round 54 deleted a live lane's cache without checking).
+
+## 5. 验证证据（本轮实际执行）
+
+全部零设备；没有加载模型、没有取 Metal 锁、没有修改任何 `runs/` 证据。
+
+### 5.1 单元/集成测试
+
+```text
+$ python3 -m unittest tests.test_measure_guard -v
+...
+Ran 31 tests in 2.1s
+
+OK
 ```
 
-A full cache **warns**, it does not block — it is a cleanup hint, and the
-`lsof` sentence encodes round 54's actual mistake, where clearing another lane's
-cache required a written correction to their receipts.
+覆盖：短 SHA 解析、同臂拒绝、`--out` 分类/改名/complete 拒绝、危险路径拒绝、
+JSON/Markdown 判据、swap/worktree 解析、cache 计数、逐项 host gate、
+guard 启动前拒绝、partial 重跑、complete 替换、dry-run 不落盘、`{out}` 缺失。
 
-**Which waste does not happen again.** The 30-minute loss: the condition is now
-detectable in seconds, *and* the output says where the space is, so acting on it
-does not require a second investigation.
+### 5.2 真实 lane 的臂解析（<1 s，零设备）
 
-## F7 — no built-in "what are this round's criteria" check
+```text
+$ python3 -m enginetailor.tools.measure_guard check-arms \
+    --repo /Users/haiyan-mini/src/EngineTailor/clef-w1-extend-bf858e3dc6c7 \
+    --baseline 03f17029 --candidate HEAD
+{
+  "baseline": {"commit": "03f17029c88a64dc1f85364d776617732002a817",
+               "input": "03f17029", "resolved_from_short": true, ...},
+  "candidate": {"commit": "1cecf4bcf6290735fb01f2b53f3c2fc332ff6283", ...},
+  "ok": true
+  // candidate 是当时的 HEAD；本轮提交后它会变成新 commit，解析逻辑不变。
+}
+EXIT=0
+```
 
-**NOT FIXED, and the reason is a judgment call the owner should see.**
+### 5.3 本机 host 门（只读；当前会被拦）
 
-A mechanical check would have to read a META file and assert the criteria are
-declared before timing starts. That is cheap. What it cannot do is assert the
-criteria are *the ones the round will be judged on* — and the failure mode that
-actually hurt was never a missing criteria block; it was criteria that existed
-and were read against the wrong quantity (round 55's `②` total-vs-contiguous) or
-numbered against the wrong issue (round 54's `#53`).
+```text
+$ python3 -m enginetailor.tools.measure_guard preflight --repo . --disk-path . \
+    --cache ~/.cache/enginetailor/clef-ane --min-cache-packages 32
+EXIT=3
+failures: free disk 12.25 GiB < 15.00 GiB
+warnings: 28 worktrees on disk; `git worktree add` can hang when this grows.
+swap: 825.38 MiB   load1: 2.84   thermal: 0
+cache: 64 .mlpackage, 6.52 GiB
+```
 
-A check that validates the presence of a criteria block would have passed on
-both. Shipping it would add a green light that means less than it appears to,
-which is the same defect as F6's hardcoded cache list. Left open deliberately,
-with the shape of a real fix recorded: validate that each criterion names **the
-quantity, its threshold, and the file that will report it**, so a judgment
-reading the wrong quantity fails mechanically.
+这不是「本机不能测」的结论，而是**这道门在工作**：同样 12 GiB 的盘，旧路径会
+先起跑再在 30 min 后发现。需要开窗时显式放宽（`--min-disk-gib`）或先清理；
+`--skip-preflight` 只能在明确记录的情况下用。
 
-## What this round did not touch
+### 5.4 `--out` 重跑
 
-Criteria, oracles, registered suites, existing drivers, existing receipts, and
-the merge path. No device time. The two drivers that already guard their
-baseline correctly were left exactly as they are.
+```text
+$ ... check-out --out /tmp/guard-out-demo/band-0511
+{"out": {"kind": "partial", "report_present": false, ...}, "ok": true}
+$ ... check-out --out /tmp/guard-out-demo/band-0511 --quarantine
+{"action": "quarantined",
+ "quarantined": [
+   {"from": ".../band-0511", "to": ".../band-0511.attempt-20261113T153551Z"},
+   {"from": ".../band-0511.guard", "to": ".../band-0511.guard.attempt-20261113T153551Z"}]}
+```
+
+旧目录里的 `block-0-A.json` 和 sidecar 里的 `guard.json` 都还在原文件里。
+
+### 5.5 真 driver 的 dry-run 穿过 guard
+
+```text
+$ python3 -m ... launch --repo <lane> --out /tmp/guard-launch-run-... \
+    --baseline 03f17029 --candidate HEAD --criteria /tmp/criteria.json \
+    --skip-preflight -- \
+    python3 <lane>/devlocal/.../abba_driver_grid.py \
+      --repo <lane> --baseline '{baseline}' --out '{out}' \
+      --suite ... --requests ... --only-stratum 0-511 --dry-run
+suite grid-suite.json sha256=33e9b0bf2465f95b cases=16 stratum=0-511
+  TIMED ...
+{"state": "completed", "exit_code": 0, "out": "/tmp/guard-launch-run-...",
+ "report_present": false, "ok": true}
+```
+
+driver 的 `--dry-run` 自己会删掉 out（它的既有行为），guard 的 sidecar 保留：
+`guard.json` 里 `arms.baseline.commit` 是 40 位，实际 argv 里也是 40 位。
+直接给同一个 driver 传 7 位字符串时，它会在 A 臂之后报 `timed arm source differs`；
+guard 的单元测试用同一比较复刻了这条，并证明替换后通过。
+
+### 5.6 smoke
+
+```text
+$ TORCH_COMPILE_DISABLE=1 /Users/haiyan-mini/Agent4Kernel/enginetailor-mac-venv/bin/python -m enginetailor.smoke
+... SMOKE PASS
+```
+
+> 本机的默认 `python3`（3.14）没有 torch，直接 `python3 -m enginetailor.smoke`
+> 会因缺 torch 报 import FAIL；上面的 venv 是仓库既有的 CPU 环境。macOS 27 SDK
+> 下 torchinductor 的 C++ link 失败是既有问题，所以加 `TORCH_COMPILE_DISABLE=1`
+> （与本分支无关）。guard 本身只用标准库，两种解释器都能跑（测试即用默认
+> `python3`）。
+
+## 6. 限制与没做的事
+
+- **opt-in**：不经过 `launch` 的旧命令保留旧行为；这是 issue 要求 4 的直接结果。
+- **judge 无关**：guard 只做启动前检查，不判结果、不改 oracle、不改判据。
+- **判据只查形状**：能防止「没有判据就开跑」，不能防止判据写错或与参数不一致。
+- **host 门是快照**：它不取 Metal 锁；预检通过之后别的 lane 仍可能启动。
+  真正的互斥仍由 `orchestrate/lock_run.py` 和 driver 的锁负责。
+- **不自动清理**：worktree 只报数/告警/可 gate，不删；清理仍用
+  `scripts/prune-merged-worktrees.sh`（默认 dry-run）。
+- **complete 判定是启发式**：`report.json` 合法或 guard 记录 exit 0；不同 driver
+  的 report 名不同，必要时用 `--replace-complete` 人工接管。
+- **sidecar 在 out 旁边**：`<out>.guard/`，不写进 driver 的输出目录，避免改它的
+  证据布局；`check-out` 会把 sidecar 和 out 一起改名。
+- **没有设备测量**：本轮不产生任何性能/正确性数字，也不声称任何验收。
+
+## 7. 今天哪一次浪费不会再发生
+
+| 今天发生的事 | 下次的拦截点 |
+|---|---|
+| 短 SHA 让一次完整 ABBA 白跑 ~40 min | `launch` 在启动前解析成 40 位；`check-arms` 1 s 内先验 |
+| rerun 因 `--out` 已存在直接崩 | `prepare_out` 把 partial/empty 改名，driver 从空目录开始 |
+| 94 worktree / `git worktree add` 卡 1h20m | preflight >20 告警、`--max-worktrees` 可硬拒，并指向清理脚本 |
+| 磁盘 12 GiB 仍起跑，30 min 后白跑 | preflight 在 `prepare_out` 之前以退出 3 拦住；CoreML cache 同时检查 |
+| 靠人记「这条 run 的判据」 | `--criteria` 必填；判据复制并哈希进 `<out>.guard/` |
+| dry-run 全绿，正式跑才发现臂源错 | `launch --dry-run` 打印解析后的臂；`check-arms` 独立可跑 |
