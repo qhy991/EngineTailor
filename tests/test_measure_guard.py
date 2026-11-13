@@ -97,6 +97,28 @@ class TempDirTest(unittest.TestCase):
         return path
 
 
+    def clean_patches(self):
+        return [
+            mock.patch.object(guard, "disk_free_gib", return_value=100.0),
+            mock.patch.object(guard, "swap_used_mib", return_value=100.0),
+            mock.patch.object(guard, "load1", return_value=1.0),
+            mock.patch.object(guard, "thermal_pressure", return_value=0),
+            mock.patch.object(guard, "lock_holders", return_value=[
+                {"path": "/tmp/lock", "exists": True, "holder_pids": []}
+            ]),
+            mock.patch.object(guard, "cache_state", return_value={
+                "path": "/cache", "exists": True, "bytes": 2 ** 30, "gib": 1.0,
+                "files": 10, "mlpackage": 32, "mlmodelc": 0, "packages": 32,
+            }),
+            mock.patch.object(guard, "worktree_report", return_value={
+                "count": 5, "paths": [], "error": None
+            }),
+            mock.patch.object(guard, "orphan_processes", return_value={
+                "error": None, "min_hours": 6.0, "scanned": 300, "suspects": []
+            }),
+        ]
+
+
 class ArmTests(TempDirTest):
     def test_short_sha_resolves_to_the_full_commit(self):
         repo, full, head = self.make_repo()
@@ -274,24 +296,6 @@ class HostTests(TempDirTest):
         self.assertEqual(row["mlmodelc"], 1)
         self.assertEqual(row["bytes"], 3072)
 
-    def clean_patches(self):
-        return [
-            mock.patch.object(guard, "disk_free_gib", return_value=100.0),
-            mock.patch.object(guard, "swap_used_mib", return_value=100.0),
-            mock.patch.object(guard, "load1", return_value=1.0),
-            mock.patch.object(guard, "thermal_pressure", return_value=0),
-            mock.patch.object(guard, "lock_holders", return_value=[
-                {"path": "/tmp/lock", "exists": True, "holder_pids": []}
-            ]),
-            mock.patch.object(guard, "cache_state", return_value={
-                "path": "/cache", "exists": True, "bytes": 2 ** 30, "gib": 1.0,
-                "files": 10, "mlpackage": 32, "mlmodelc": 0, "packages": 32,
-            }),
-            mock.patch.object(guard, "worktree_report", return_value={
-                "count": 5, "paths": [], "error": None
-            }),
-        ]
-
     def test_clean_host_passes(self):
         patches = self.clean_patches()
         for patch in patches:
@@ -367,6 +371,172 @@ class HostTests(TempDirTest):
             )
         self.assertEqual(code, 3)
         self.assertFalse(json.loads(printed)["ok"])
+
+
+# One `ps -Ao pid,ppid,etime,command` table, built from real rows seen on the two
+# hosts in round 57.  The daemons are the negative control: on the audit mini,
+# 479 of 579 processes were older than six hours and only 5 were experiment
+# leftovers, so a check that keys on age alone reports 474 false positives.
+PS_TABLE = """  PID  PPID     ELAPSED COMMAND
+    1     0 05-04:26:58 /sbin/launchd
+  511     1 05-04:13:30 /usr/libexec/logd
+  513     1 05-04:13:30 /usr/libexec/smd
+  577     1 05-04:13:30 /usr/sbin/bluetoothd
+  550     1 05-04:13:30 /usr/libexec/thermalmonitord
+58988     1 02-10:54:46 zsh -c cd ~/src/apxinf-metal/clef-lut6-residency/devlocal/anesched-class-registry; until grep -q "^real" all.log 2>/dev/null; do sleep 15; done
+92283     1 02-17:03:27 /bin/zsh -c eval 'until [ -s results/abba/logs/aa-0.log ]; do sleep 20; done; echo started'
+  215   213 02-16:41:11 tail -F /Users/x/clef-w1-extend/devlocal/clef-w1-extend-8352/results/abba-r40/logs/aa-0.log
+14316     1 03-12:28:10 tail -n +1 -f /Users/x/splitk-m4/placement.log
+ 7001     1    05:59:00 zsh -c until [ -s out.log ]; do sleep 5; done
+ 7002     1       14:22 python3 devlocal/scripts/abba_driver_grid.py --baseline deadbeef
+ 7003     1 01-02:03:04 /usr/bin/python3 -m http.server
+"""
+
+
+class OrphanProcessTests(TempDirTest):
+    """F11 -- a leftover experiment process holds no lock and looks like a shell."""
+
+    def test_etime_parsing_covers_every_ps_width(self):
+        """All three widths are live at once; the mini sampled 239/124/36 of them."""
+        self.assertEqual(guard.parse_etime("14:22"), 862.0)
+        self.assertEqual(guard.parse_etime("05:59:00"), 21540.0)
+        self.assertEqual(guard.parse_etime("02-10:54:46"), 212086.0)
+        self.assertEqual(guard.parse_etime(" 03-12:28:10 "), 304090.0)
+        for bad in (None, "", "   ", "ELAPSED", "1-2", "x:y"):
+            with self.subTest(value=bad):
+                self.assertIsNone(guard.parse_etime(bad))
+
+    def test_table_parser_drops_the_header_and_unreadable_rows(self):
+        rows = guard.parse_process_table(PS_TABLE)
+        self.assertTrue(all(isinstance(row["pid"], int) for row in rows))
+        self.assertNotIn("COMMAND", [row["command"] for row in rows])
+        self.assertEqual(guard.parse_process_table(None), [])
+        self.assertEqual(guard.parse_process_table("PID PPID ELAPSED COMMAND\n"), [])
+
+    def test_both_real_wait_loops_are_caught(self):
+        """The whole point: `until grep` and `until [ -s ]` are the same defect.
+
+        Round 57's two orphans were an `until grep -q ... ; do sleep 15` loop on
+        the M1 Pro and an `until [ -s ... ]; do sleep 20` loop on the mini.
+        Matching the literal string "until grep" would have caught the first and
+        missed the second -- the F6 mistake of a check that answers wrongly.
+        """
+        found = {row["pid"]: row for row in guard.orphan_processes(table=PS_TABLE)["suspects"]}
+        self.assertIn(58988, found, "the M1 Pro `until grep` loop")
+        self.assertIn(92283, found, "the mini `until [ -s ]` loop")
+        self.assertIn("wait-loop", found[58988]["shapes"])
+        self.assertIn("wait-loop", found[92283]["shapes"])
+
+    def test_log_followers_and_drivers_are_caught(self):
+        found = {row["pid"] for row in guard.orphan_processes(table=PS_TABLE)["suspects"]}
+        self.assertIn(215, found, "tail -F on an arm log")
+        self.assertIn(14316, found, "tail -f on a placement log")
+
+    def test_long_lived_system_daemons_are_not_flagged(self):
+        """The negative control: age alone would report 474 false positives."""
+        found = {row["pid"] for row in guard.orphan_processes(table=PS_TABLE)["suspects"]}
+        for daemon in (1, 511, 513, 577, 550, 7003):
+            with self.subTest(pid=daemon):
+                self.assertNotIn(daemon, found)
+
+    def test_the_age_floor_is_respected(self):
+        """7001 matches the shape but is under six hours; 7002 is minutes old."""
+        found = {row["pid"] for row in guard.orphan_processes(table=PS_TABLE)["suspects"]}
+        self.assertNotIn(7001, found)
+        self.assertNotIn(7002, found)
+        relaxed = {row["pid"] for row
+                   in guard.orphan_processes(table=PS_TABLE, min_hours=0.0)["suspects"]}
+        self.assertIn(7001, relaxed)
+        self.assertIn(7002, relaxed)
+
+    def test_the_scan_never_reports_itself_or_an_ancestor(self):
+        table = PS_TABLE + " 9100  9101    07:00:00 zsh -c until true; do sleep 9; done\n" \
+                           " 9101     1    08:00:00 zsh -c devlocal/run.sh\n"
+        found = {row["pid"] for row
+                 in guard.orphan_processes(table=table, self_pid=9100)["suspects"]}
+        self.assertNotIn(9100, found, "the scanning process itself")
+        self.assertNotIn(9101, found, "its parent")
+
+    def test_the_matched_fragment_survives_a_boilerplate_prefix(self):
+        """Audit-host regression: head truncation showed only the shell preamble.
+
+        A wrapped shell puts ~200 characters of sourced snapshot and `setopt` in
+        front of the loop, so `command[:157]` was all preamble and a human could
+        not tell which of their own loops it was.
+        """
+        preamble = "/bin/zsh -c source /Users/x/.claude/shell-snapshots/snap.sh 2>/dev/null || true && " \
+                   "setopt NO_EXTENDED_GLOB 2>/dev/null || true && " \
+                   "{ \\builtin unalias -- 'which'; } >/dev/null 2>&1 || true && eval "
+        loop = "'until [ -s devlocal/results/abba/logs/aa-0.log ]; do sleep 20; done'"
+        table = ("  PID  PPID     ELAPSED COMMAND\n"
+                 f"  888     1 02-17:03:27 {preamble}{loop}\n")
+        row = guard.orphan_processes(table=table)["suspects"][0]
+        self.assertNotIn("until", row["command"], "head truncation drops the loop")
+        self.assertIn("until [ -s", row["matched"])
+        self.assertIn("sleep 20", row["matched"])
+
+    def test_a_long_command_is_truncated(self):
+        table = ("  PID  PPID     ELAPSED COMMAND\n"
+                 f"  777     1 02-00:00:00 zsh -c cd devlocal; {'x' * 400}\n")
+        row = guard.orphan_processes(table=table)["suspects"][0]
+        self.assertEqual(len(row["command"]), 160)
+        self.assertTrue(row["command"].endswith("..."))
+
+    def test_suspects_are_ordered_oldest_first(self):
+        hours = [row["elapsed_hours"] for row
+                 in guard.orphan_processes(table=PS_TABLE)["suspects"]]
+        self.assertEqual(hours, sorted(hours, reverse=True))
+
+    def test_an_unreadable_process_table_warns_instead_of_crashing(self):
+        with mock.patch.object(guard, "_command", return_value=None):
+            result = guard.orphan_processes()
+        self.assertEqual(result["suspects"], [])
+        self.assertIn("unavailable", result["error"])
+
+    def test_orphans_warn_but_never_fail_the_gate(self):
+        """A stale loop is a thing to kill, not grounds to refuse the run."""
+        real_scan = guard.orphan_processes  # before clean_patches() replaces it
+        patches = self.clean_patches()
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+        with mock.patch.object(guard, "orphan_processes", side_effect=real_scan):
+            result = guard.preflight(repo=self.tmp, disk_path=self.tmp, caches=["/cache"],
+                                     process_table=PS_TABLE)
+        self.assertTrue(result["ok"], result["failures"])
+        self.assertEqual(result["failures"], [])
+        joined = " ".join(result["warnings"])
+        self.assertIn("pid 58988", joined)
+        self.assertIn("02-10:54:46", joined)
+        self.assertIn("until grep", joined, "the warning carries the matched fragment")
+        self.assertIn("kill", joined.lower())
+        self.assertIn("ps -Ao pid,etime,command", joined)
+        self.assertEqual(len(result["facts"]["orphan_processes"]["suspects"]), 4)
+
+    def test_the_scan_can_be_switched_off(self):
+        patches = self.clean_patches()
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+        result = guard.preflight(repo=self.tmp, disk_path=self.tmp, caches=["/cache"],
+                                 scan_processes=False)
+        self.assertEqual(result["facts"]["orphan_processes"]["suspects"], [])
+        self.assertEqual(result["facts"]["orphan_processes"]["error"], "not scanned")
+
+    def test_cli_exposes_the_threshold_and_the_opt_out(self):
+        patches = self.clean_patches()
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+        code, printed = capture(
+            guard.main,
+            ["preflight", "--repo", str(self.tmp), "--disk-path", str(self.tmp),
+             "--no-process-scan"],
+        )
+        self.assertEqual(code, 0, printed)
+        payload = json.loads(printed)
+        self.assertEqual(payload["facts"]["orphan_processes"]["error"], "not scanned")
+        self.assertEqual(payload["thresholds"]["orphan_min_hours"], 6.0)
 
 
 class LaunchTests(TempDirTest):

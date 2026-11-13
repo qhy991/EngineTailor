@@ -88,11 +88,35 @@ DEFAULT_MIN_DISK_GIB = 15.0
 DEFAULT_MAX_SWAP_MIB = 3000.0
 DEFAULT_MAX_LOAD = 4.0
 DEFAULT_THERMAL_MAX = 0
+DEFAULT_ORPHAN_MIN_HOURS = 6.0
 
 DEFAULT_LOCK_PATHS = (
     Path("/tmp/enginetailor-metal.lock"),
     Path.home() / ".cache/enginetailor/metal-measure.lock",
     Path("/tmp/enginetor-metal.lock"),
+)
+
+_ETIME = re.compile(r"^(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+)$")
+
+# Command-line shapes of a leftover *experiment* process.  Matched on shape, not
+# on a literal command: round 57's two real orphans were
+#   `until grep -q "^real" all.log ...; do sleep 15; done`   (M1 Pro)
+#   `until [ -s devlocal/.../aa-0.log ]; do sleep 20; done`  (Mac mini)
+# A list of literal commands would have caught the first and missed the second,
+# which is the F6 mistake (a check that answers wrongly is worse than no check).
+_ORPHAN_SHAPES: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("experiment-tree", re.compile(r"devlocal|results/abba|/runs/")),
+    ("wait-loop", re.compile(r"\b(?:until|while)\b[^\n]{0,400}?\bsleep\b")),
+    ("log-follow", re.compile(r"\btail\b[^|;]{0,200}?\s-[A-Za-z]*[fF]\b")),
+    ("experiment-driver", re.compile(r"\b(?:abba_\w+|ab68_\w+|arm_child|bench_\w+|\w+_driver)\b")),
+)
+_ORPHAN_ADVICE = (
+    "An orphaned experiment process does not hold the Metal lock and looks like an "
+    "ordinary shell in `ps`, so it shows up as \"the environment is dirty\" or \"the "
+    "driver/CoreML is broken\" rather than as a lock conflict. Kill it and re-measure "
+    "before you restart the host: round 57 went from 1/7 to 6/6 successful Clef runs "
+    "after `kill` on one 58-hour wait loop. Inspect with "
+    "`ps -Ao pid,etime,command | sort -k2 -r | head`."
 )
 
 _FULL_SHA = re.compile(r"^[0-9a-f]{40}$")
@@ -407,6 +431,7 @@ class HostThresholds:
     min_cache_gib: float = 0.0
     min_cache_packages: int = 0
     max_worktrees: int | None = None
+    orphan_min_hours: float = DEFAULT_ORPHAN_MIN_HOURS
 
 
 def disk_free_gib(path: str | Path = ".") -> float | None:
@@ -534,6 +559,117 @@ def worktree_report(repo: str | Path = ".") -> dict[str, Any]:
     return {"count": len(paths), "paths": paths, "error": None}
 
 
+def _clip(text: str, limit: int) -> str:
+    return text if len(text) <= limit else text[: limit - 3] + "..."
+
+
+def _window(command: str, start: int, before: int = 24, span: int = 140) -> str:
+    """The slice of a command around the match, so a human recognises their own loop.
+
+    A wrapped shell puts a long boilerplate prefix (sourced snapshot, `setopt`,
+    `unalias`) ahead of the interesting part, so a head-truncated command line can
+    be 160 characters of preamble with the `until ... sleep` loop cut off.  The
+    warning is only useful if the matched fragment is in it.
+    """
+    head = max(0, start - before)
+    fragment = command[head:head + span]
+    return ("..." if head else "") + fragment + ("..." if head + span < len(command) else "")
+
+
+def parse_etime(text: str | None) -> float | None:
+    """Seconds from one ``ps`` ELAPSED field: ``[[DD-]HH:]MM:SS``.
+
+    All three widths occur on a live host at once (a 2026-11-13 sample of this
+    Mac mini: 239 rows ``DD-HH:MM:SS``, 124 ``HH:MM:SS``, 36 ``MM:SS``), so a
+    parser that only understands the long form silently scores a two-day process
+    as unparseable and the check reports nothing.
+    """
+    match = _ETIME.match((text or "").strip())
+    if not match:
+        return None
+    days, hours, minutes, seconds = (int(part) if part else 0 for part in match.groups())
+    return days * 86400.0 + hours * 3600.0 + minutes * 60.0 + seconds
+
+
+def parse_process_table(text: str | None) -> list[dict[str, Any]]:
+    """Parse ``ps -Ao pid,ppid,etime,command`` into rows; unreadable lines are dropped."""
+    rows: list[dict[str, Any]] = []
+    for line in (text or "").splitlines()[1:]:
+        parts = line.strip().split(None, 3)
+        if len(parts) < 4:
+            continue
+        pid, ppid, etime, command = parts
+        elapsed = parse_etime(etime)
+        if elapsed is None or not pid.isdigit() or not ppid.isdigit():
+            continue
+        rows.append({"pid": int(pid), "ppid": int(ppid), "etime": etime,
+                     "elapsed_seconds": elapsed, "command": command})
+    return rows
+
+
+def _ancestor_pids(rows: Sequence[Mapping[str, Any]], pid: int) -> set[int]:
+    """``pid`` and every parent above it, so the scan never reports itself."""
+    parents = {int(row["pid"]): int(row["ppid"]) for row in rows}
+    chain = {pid}
+    current = pid
+    for _ in range(64):
+        parent = parents.get(current)
+        if parent is None or parent in chain or parent <= 0:
+            break
+        chain.add(parent)
+        current = parent
+    return chain
+
+
+def orphan_processes(
+    *,
+    min_hours: float = DEFAULT_ORPHAN_MIN_HOURS,
+    table: str | None = None,
+    self_pid: int | None = None,
+) -> dict[str, Any]:
+    """Long-lived processes that look like a leftover experiment.  Read-only.
+
+    Advisory by design: the result feeds ``warnings``, never ``failures``.  A
+    stale wait loop is a thing to kill and re-measure, not grounds to refuse a
+    run, and a false positive must never block a lane.
+    """
+    text = table if table is not None else _command(
+        ["/bin/ps", "-Ao", "pid,ppid,etime,command"], timeout=20.0)
+    if text is None:
+        text = _command(["ps", "-Ao", "pid,ppid,etime,command"], timeout=20.0)
+    if text is None:
+        return {"error": "process table is unavailable", "min_hours": min_hours,
+                "scanned": 0, "suspects": []}
+
+    rows = parse_process_table(text)
+    skip = _ancestor_pids(rows, self_pid if self_pid is not None else os.getpid())
+    floor = max(0.0, min_hours) * 3600.0
+    suspects: list[dict[str, Any]] = []
+    for row in rows:
+        if row["pid"] in skip or row["elapsed_seconds"] < floor:
+            continue
+        command = row["command"]
+        shapes, hits = [], []
+        for name, pattern in _ORPHAN_SHAPES:
+            found = pattern.search(command)
+            if found:
+                shapes.append(name)
+                hits.append(found.start())
+        if not shapes:
+            continue
+        suspects.append({
+            "pid": row["pid"],
+            "ppid": row["ppid"],
+            "etime": row["etime"],
+            "elapsed_hours": round(row["elapsed_seconds"] / 3600.0, 2),
+            "shapes": shapes,
+            "command": _clip(command, 160),
+            "matched": _window(command, min(hits)),
+        })
+    suspects.sort(key=lambda row: row["elapsed_hours"], reverse=True)
+    return {"error": None, "min_hours": min_hours, "scanned": len(rows), "suspects": suspects}
+
+
 def preflight(
     *,
     repo: str | Path = ".",
@@ -542,6 +678,8 @@ def preflight(
     caches: Iterable[str | Path] = (),
     lock_paths: Iterable[str | Path] = DEFAULT_LOCK_PATHS,
     load: float | None = None,
+    scan_processes: bool = True,
+    process_table: str | None = None,
 ) -> dict[str, Any]:
     """Read-only host gate.  Never loads a model and never takes a device lock."""
     limits = thresholds or HostThresholds()
@@ -616,6 +754,21 @@ def preflight(
             "grows. Review scripts/prune-merged-worktrees.sh (dry-run by default)."
         )
 
+    orphans: dict[str, Any] = {"error": "not scanned", "min_hours": limits.orphan_min_hours,
+                               "scanned": 0, "suspects": []}
+    if scan_processes:
+        orphans = orphan_processes(min_hours=limits.orphan_min_hours, table=process_table)
+        if orphans["error"]:
+            warnings.append(orphans["error"])
+        elif orphans["suspects"]:
+            for row in orphans["suspects"]:
+                warnings.append(
+                    f"pid {row['pid']} has been alive {row['etime']} "
+                    f"({row['elapsed_hours']:.1f} h, shape: {', '.join(row['shapes'])}): "
+                    f"{row['matched']}"
+                )
+            warnings.append(_ORPHAN_ADVICE)
+
     return {
         "ok": not failures,
         "schema": SCHEMA,
@@ -632,6 +785,7 @@ def preflight(
             "metal_locks": locks,
             "caches": cache_rows,
             "worktrees": worktrees,
+            "orphan_processes": orphans,
         },
         "thresholds": asdict(limits),
     }
@@ -761,6 +915,7 @@ def _preflight_from_args(args: argparse.Namespace) -> dict[str, Any] | None:
         min_cache_gib=args.min_cache_gib,
         min_cache_packages=args.min_cache_packages,
         max_worktrees=args.max_worktrees,
+        orphan_min_hours=args.orphan_min_hours,
     )
     return preflight(
         repo=args.repo,
@@ -768,6 +923,7 @@ def _preflight_from_args(args: argparse.Namespace) -> dict[str, Any] | None:
         thresholds=thresholds,
         caches=args.cache or (),
         lock_paths=args.metal_lock or DEFAULT_LOCK_PATHS,
+        scan_processes=not args.no_process_scan,
     )
 
 
@@ -979,6 +1135,17 @@ def _add_preflight_arguments(parser: argparse.ArgumentParser) -> None:
         type=int,
         default=None,
         help="refuse when more worktrees exist (default: report a warning only)",
+    )
+    parser.add_argument(
+        "--orphan-min-hours",
+        type=float,
+        default=DEFAULT_ORPHAN_MIN_HOURS,
+        help="warn about experiment-shaped processes alive longer than this (default: 6)",
+    )
+    parser.add_argument(
+        "--no-process-scan",
+        action="store_true",
+        help="skip the leftover-process scan",
     )
     parser.add_argument(
         "--metal-lock",

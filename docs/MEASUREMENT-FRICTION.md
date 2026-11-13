@@ -1,4 +1,4 @@
-# 测量路径摩擦审计（第 56 轮，2026-11-13）
+# 测量路径摩擦审计（第 56 轮，2026-11-13；F11 于第 57 轮补入，2026-11-14）
 
 本轮零设备、零模型加载、零 Metal 锁、零 oracle/判据改动、零已有 run 证据改动。
 对象是 2026-11-11..13 #309 / #343 / qwen35-dlite 各 lane 的测量脚本与本机当前状态；
@@ -28,10 +28,14 @@
 | F8 | VOID 臂的回执被 driver 删掉（审计时发现） | 目录看起来像没跑到某 block，事后要重推 | 未修（审计项） |
 | F9 | `--dry-run` 不校验臂源（审计时发现） | dry-run 全绿，正式跑才炸 | **已修**（护栏） |
 | F10 | 在 task worktree 里 `gh pr merge --delete-branch` 会失败/退出码骗人（第 55 轮记录） | 以为删了没删、以为合了其实中断 | 文档记录；本轮不碰 |
+| F11 | 上一轮实验留下的**孤儿进程**不持锁、形似普通 shell，preflight 七项全不触发（第 57 轮发现） | Clef 路径成功率 1/7，被误判成「CoreML 状态坏了」 | **已修**（护栏，warning） |
 
 影响分钟数：F1 40、F4 80、F6 30 来自 issue #357 / 既有 run 记录；F2 是「一次重跑
 准备」，秒级失败但会打断长跑；F3/F5/F7/F8 未计量，它们不直接占用墙钟，而是让
 上面的浪费可以重复发生。F9 是 F1 的假阴性入口：dry-run 通过不等于臂源正确。
+
+F11 的代价**没有墙钟锚，所以不写分钟数**：已知的是成功率 1/7 → 6/6，以及「以为要重启
+主机」这段被误导的排查时间——后者无人计时，按「没有锚的量写未知」的规矩不折算。
 
 ## 2. 逐条
 
@@ -167,6 +171,61 @@
   并用 `git ls-remote` 复核；预注册分支按 #352 保留。不是代码问题，本轮不碰。
 - **状态**：文档记录（#352 / 第 55 轮）。
 
+### F11（第 57 轮发现）上一轮实验留下的孤儿进程
+
+- **现象**：`Clef runtime placement is unknown` / `Failed to construct compute plan`，
+  成功率骤降到 **1/7**。看起来像驱动或 CoreML 状态坏了。
+- **误判**：以为是 CoreML 状态坏了、需要重启主机。按这条思路排查会一直查错地方——
+  **重启确实会「修好」它，但代价是把真因一起抹掉，下一轮照犯**。
+- **真因**：2026-11-11 留下的一个实验等待循环，在 M1 Pro 上**已存活 58 小时**：
+
+  ```
+  58988  ELAPSED 02-10:54:46
+  zsh -c cd ~/src/apxinf-metal/clef-lut6-residency/devlocal/anesched-class-registry;
+          until grep -q "^real" all.log 2>/dev/null; do sleep 15; done
+  ```
+
+  `kill 58988` 之后：**6/6 成功**（之前 1/7），median 1840–1854 ms，min 1831–1849 ms。
+
+- **为什么现有 preflight 抓不到**：它**不持 Metal 锁**（`lsof` 查不到），`ps` 里就是个
+  普通 `zsh`。preflight 查的七项（disk / swap / load / thermal / Metal lock holders /
+  cache / worktree）**一项都不触发**。这是本清单里第一条「检查全绿但环境确实脏」的摩擦。
+- **复现**：审计 mini 上同一形状、两个活体样本，都是早前会话留下的：
+
+  ```
+  92283  02-17:03:27  zsh -c ... until [ -s devlocal/.../aa-0.log ]; do sleep 20; done
+    215  02-16:41:11  tail -F .../devlocal/clef-w1-extend-8352/results/abba-r40/logs/aa-0.log
+  ```
+
+- **人工排查的第一步是看 `etime`，不是看驱动**：
+
+  ```
+  ps -Ao pid,etime,command | sort -k2 -r | head
+  ```
+
+  成功率莫名骤降时先跑这一条。`lsof` 在这个故障上会说「没人持锁」，`ps` 的存活
+  时长才是那个把它和「驱动真的坏了」区分开的量。
+- **修法**：`preflight` 增加 `orphan_processes` —— 扫 `ps -Ao pid,ppid,etime,command`，
+  对**存活超过 `--orphan-min-hours`（默认 6 小时）且命令行呈实验形状**的进程报
+  **warning**（PID、存活时长、命中的形状、以及**命中片段**），并附一句
+  「先 kill 再重测，别急着重启主机」。`--no-process-scan` 可关。
+- **为什么是 warning 不是 failure**：一个陈旧的等待循环是「先清掉再测」的提示，
+  不是拒跑的理由；误报绝不能挡住一条 lane。
+- **为什么按形状匹配而不按字面**：issue 清单里写的是 `until grep`，但 mini 上那个是
+  `until [ -s ... ]`，**不含 `grep`**。按字面匹配会命中 M1 Pro 那个、漏掉 mini 这个——
+  这正是 F6「硬编码名单比没有检查更糟，因为它把问题答错而不是不答」的同一个坑。
+  因此匹配四种**形状**：实验目录（`devlocal` / `results/abba` / `/runs/`）、等待循环
+  （`until`/`while` + `sleep`）、日志跟随（`tail -f|-F`）、实验 driver
+  （`abba_*` / `ab68_*` / `arm_child` / `bench_*` / `*_driver`）。
+- **为什么不能只看存活时长**：审计 mini 上 **579 个进程里 479 个存活超过 6 小时**，
+  其中 474 个是系统 daemon。只按年龄报警＝474 条误报，等于没有检查。
+- **状态**：已修（护栏；只读，只跑 `ps`，不取锁、不加载模型、不 kill 任何东西）。
+- **证据**：`tests/test_measure_guard.py::OrphanProcessTests` 14 个测试，含
+  `test_both_real_wait_loops_are_caught`（两台机器的两种循环都命中）、
+  `test_long_lived_system_daemons_are_not_flagged`（负对照）、
+  `test_orphans_warn_but_never_fail_the_gate`（`ok` 不因它变 false）；
+  以及 §5.7 的真机实录。
+
 ## 3. 为什么是包装层，而不是改 driver
 
 issue 明确写「不要重写已有的 driver——先做护栏与前置检查，把重构留给有明确需求时」。
@@ -188,7 +247,8 @@ issue 明确写「不要重写已有的 driver——先做护栏与前置检查�
 python3 -m enginetailor.tools.measure_guard check-arms \
   --repo . --baseline 03f17029 --candidate HEAD
 
-# 只读 host 门；不会创建目录、不会取 Metal 锁、不会加载模型
+# 只读 host 门；不会创建目录、不会取 Metal 锁、不会加载模型、不会 kill 任何进程
+# （含孤儿进程扫描：--orphan-min-hours N 调阈值，--no-process-scan 关掉）
 python3 -m enginetailor.tools.measure_guard preflight --repo . --disk-path . \
   --cache ~/.cache/enginetailor/clef-ane --min-cache-packages 32
 
@@ -330,6 +390,49 @@ $ TORCH_COMPILE_DISABLE=1 /Users/haiyan-mini/Agent4Kernel/enginetailor-mac-venv/
 > （与本分支无关）。guard 本身只用标准库，两种解释器都能跑（测试即用默认
 > `python3`）。
 
+### 5.7 孤儿进程扫描（第 57 轮，真机实录）
+
+审计 mini 上，`preflight` **当场抓到 5 个**早前会话留下的进程，无一持 Metal 锁：
+
+```text
+$ python3 -m enginetailor.tools.measure_guard preflight --repo .
+...
+"orphan_processes": { "scanned": 581, "min_hours": 6.0, "suspects": [ ... ] }
+
+WARN pid  14316 has been alive 03-12:28:10 (84.5 h, shape: log-follow):
+         tail -n +1 -f /Users/.../splitk-m4/placement.log
+WARN pid  92283 has been alive 02-17:08:18 (65.2 h, shape: experiment-tree, wait-loop):
+         ...|| true && eval 'until [ -s devlocal/clef-w1-extend-8352/results/abba/logs/aa-0.log ];
+            do sleep 20; done; echo "ABBA arm aa-0 started...
+WARN pid    213 has been alive 02-16:46:02 (64.8 h, shape: experiment-tree, log-follow)
+WARN pid    215 has been alive 02-16:46:02 (64.8 h, shape: experiment-tree, log-follow):
+         tail -F .../devlocal/clef-w1-extend-8352/results/abba-r40/logs/aa-0.log
+WARN pid  94151 has been alive 02-07:32:58 (55.5 h, shape: log-follow):
+         tail -n 0 -F /Users/.../qi-m4/window.log
+WARN An orphaned experiment process does not hold the Metal lock and looks like an
+     ordinary shell in `ps` ... Kill it and re-measure before you restart the host ...
+
+"ok": true          # warning，不是 failure
+```
+
+负对照（同一次扫描）：
+
+| 量 | 值 |
+|---|---|
+| 进程总数 | 579–581 |
+| 存活 > 6 h | **479** |
+| 其中被报为可疑 | **5** |
+| 未误报的系统 daemon | **474** |
+
+存活最久的五个（`launchd`、`logd`、`smd`、`UserEventAgent`、`CoreServices`，均 5 天以上）
+**全部未被报**。
+
+> **一处当场改掉的实现**：第一版把命令行按头部截断到 160 字符。真机上 pid 92283 / 213
+> 的前 160 字符全是 `zsh -c source ...snapshot... && setopt ... && unalias ...` 的样板前缀，
+> **命中的那段 `until ... sleep` 正好被截掉** —— 人看到这条 warning 认不出是自己的循环，
+> 护栏就白做了。因此改为额外给出**命中片段**（匹配位置前后的窗口），warning 行用它而不是
+> 头部。`test_the_matched_fragment_survives_a_boilerplate_prefix` 锁住这个行为。
+
 ## 6. 限制与没做的事
 
 - **opt-in**：不经过 `launch` 的旧命令保留旧行为；这是 issue 要求 4 的直接结果。
@@ -339,10 +442,21 @@ $ TORCH_COMPILE_DISABLE=1 /Users/haiyan-mini/Agent4Kernel/enginetailor-mac-venv/
   真正的互斥仍由 `orchestrate/lock_run.py` 和 driver 的锁负责。
 - **不自动清理**：worktree 只报数/告警/可 gate，不删；清理仍用
   `scripts/prune-merged-worktrees.sh`（默认 dry-run）。
-- **complete 判定是启发式**：`report.json` 合法或 guard 记录 exit 0；不同 driver
-  的 report 名不同，必要时用 `--replace-complete` 人工接管。
+- **complete 判定在本仓库当前一次都不会触发**（第 57 轮实测，比上面那条更强）：
+  判据是「`report.json` 合法」或「guard sidecar 记 exit 0」，而
+  `find runs -name report.json | wc -l` = **0**，真实收据是 `RESULT.md`（356 份）
+  + `META.md`（328 份）。把一个真实 run 目录照搬给 `launch`，它判成 `partial` 并
+  **改名让路**（`runs/x` → `runs/x.attempt-<UTC>`）。证据没删，但**路径变了** ——
+  `EXPERIENCE.md`、RESULT 索引、PR 里引用的 `runs/<name>/RESULT.md` 会全部失效。
+  本轮**刻意没改**：把 `RESULT.md` 算作 complete 会让此前可以起跑的目录开始被拒，
+  那是行为变更不是护栏，留给 owner 决定（见 §8）。现在的自保办法是 `--out` 一律
+  给新目录，这本来就是纪律。
 - **sidecar 在 out 旁边**：`<out>.guard/`，不写进 driver 的输出目录，避免改它的
   证据布局；`check-out` 会把 sidecar 和 out 一起改名。
+- **孤儿扫描只认形状，不认意图**：它不能区分「忘了杀的等待循环」和「故意挂着的
+  长任务」，所以永远是 warning。形状清单仍可能漏——它基于两台机器上实际抓到的四种
+  （实验目录 / 等待循环 / 日志跟随 / 实验 driver）。漏报的修法是**加形状**，
+  不是降年龄阈值：审计机上 479 个进程存活超 6 小时，只按年龄＝474 条误报。
 - **没有设备测量**：本轮不产生任何性能/正确性数字，也不声称任何验收。
 
 ## 7. 今天哪一次浪费不会再发生
@@ -355,3 +469,25 @@ $ TORCH_COMPILE_DISABLE=1 /Users/haiyan-mini/Agent4Kernel/enginetailor-mac-venv/
 | 磁盘 12 GiB 仍起跑，30 min 后白跑 | preflight 在 `prepare_out` 之前以退出 3 拦住；CoreML cache 同时检查 |
 | 靠人记「这条 run 的判据」 | `--criteria` 必填；判据复制并哈希进 `<out>.guard/` |
 | dry-run 全绿，正式跑才发现臂源错 | `launch --dry-run` 打印解析后的臂；`check-arms` 独立可跑 |
+| 孤儿等待循环把 Clef 成功率压到 1/7，被当成「CoreML 坏了、要重启」 | preflight 列出存活 > 6 h 的实验形状进程（PID / 时长 / 命中片段），并写明「先 kill 再重测」 |
+
+## 8. 留给 owner 的两条（第 57 轮发现，本轮未改）
+
+两条都**不是**本轮能单方面定的：改哪个都会改变已有调用方的行为。
+
+1. **`complete` 判据与真实收据不符**（§6）。修法很小（`classify_out` 认
+   `RESULT.md`），但它会让此前能起跑的目录开始被拒。要不要改、改成认哪些文件名，
+   是 owner 的判断。
+2. **缓存方向反了**。`preflight --cache` 是**显式参数**，不传就是 `"caches": []`；
+   且 `min_cache_gib` / `min_cache_packages` 两个阈值都是**下限**（查缓存够不够热）。
+   `#357` 第 6 条摩擦点说的是反方向——**缓存撑爆磁盘**。本机实测：默认 preflight 报
+   「free disk 12.00 GiB < 15.00 GiB」却一个字没提旁边躺着的 11.39 GiB；显式传
+   `--cache ~/Library/Caches` 才看得到。
+
+   加「缓存上限」这个方向的检查需要先定一件事：**哪些目录算可回收**。#358 那份用
+   一层发现式扫 `~/Library/Caches`（审计时 109 个条目 4.4 s），并记下一条教训——
+   硬编码系统 Core ML 路径时它们是 0.00 GiB，而空间全在 lane 命名的条目里
+   （`r9_bw` 6.28 GiB、`apxinf-latency-worker-clean` 1.21、`apxinf_model-*` 1.16），
+   **硬编码名单会报「缓存没问题」，比没有检查更糟**。但「可回收」判断谁来做、
+   删之前怎么确认没有别的 lane 正在用（第 54 轮就删过一个在跑的 lane 的缓存），
+   不是护栏能替 owner 决定的。
