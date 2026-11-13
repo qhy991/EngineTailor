@@ -1,6 +1,7 @@
 ---
 slug: dlite-decode-tree-pricing-20261113
-round: 第 53 轮 — dlite decode 树/多候选投机的每轮成本定价
+round: 第 54 轮 — dlite decode 树/多候选投机的每轮成本定价
+issue: "#340 的 reopen 条款（「一个**新算法**提案，且它自己把每轮 verify 的**增量成本**也定价了」）—— 本轮是该条款的兑现"
 kind: zero-device archive analysis — 不加载模型、不持 Metal 锁、不跑 A/B、未改一行 `enginetailor/`
 device_runs: 0
 gate: NOT_RUN（无候选，archive-only；本轮不声称任何验收）
@@ -8,8 +9,18 @@ verdict: STOP — 在预注册的三条读法下，4^7 = 16384 个树形全部�
 metric_name: 盈亏平衡接受数 R*（token/轮）与盈亏平衡 top-k 覆盖率
 headline: verify 逐行边际成本 m = 1.6391 ms/行（95% CI [1.5134, 1.7686]）；树的盈亏平衡覆盖率在 [0,1]^7 内不存在
 cell: qwen35-dlite-m4
-related: "#334（decode-P0）、#340（接受数轴 PARK，本轮 reopen 条款来源）、#53 META（预注册，commit 307edd9c）"
+related: "#334（decode-P0）、#340（接受数轴 PARK，本轮 reopen 条款来源）；本轮 META 预注册 commit 307edd9c"
 ---
+
+> **编号更正（2026-11-13，PR #350 合并后）**：首版把**轮次序号当成了 issue 号**，
+> 写成 `runs(#53)` 与「`#53` META」。**issue #53 是「Collect Qwen3-ASR MSL prototypes
+> for apxinf migration」，与本轮无关。** 本轮没有自己的 issue，其问题来源是
+> **`#340` 的 reopen 条款**，已更正到上面的 `issue:` 字段。
+> 轮次号同时更正为**第 54 轮**：首版写的「第 53 轮」与 `#345`（把成果记进
+> `docs/PROGRESS.md` 那轮）撞号，按仓库「一轮一 issue」的惯例本轮应为第 54 轮。
+> **`META.md` 不改** —— 它是预注册件，`307edd9c` 先于任何分析落盘这件事本身就是证据，
+> 改它等于动预注册；因此 META 里仍写「第 53 轮」，差异以本条说明为准。
+> main 的历史（commit `6b99792e`，标题仍为 `runs(#53)`）**不改写**，按仓库规矩保留原样。
 
 # RESULT — dlite decode 树/多候选投机定价
 

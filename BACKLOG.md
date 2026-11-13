@@ -96,10 +96,14 @@
   `~/Agent4Kernel/EngineTailor-research-archive/dlite-decode-receipts-20261113/`
   （#334 仓外唯一副本，tar sha256 `f1761e109b9a…`）；派生收据 `devlocal/accept/ceiling.json`
   （出仓归档）。
-- **dlite-decode 树/多候选投机（第 53 轮，#53 META `307edd9c`）— PARK（成本侧定价完成，
+- **dlite-decode 树/多候选投机（第 54 轮，归属 `#340` 的 reopen 条款；META `307edd9c`）— PARK（成本侧定价完成，
   盈亏平衡覆盖率在 `[0,1]^7` 内不存在；零设备）**。这是 `#340` reopen 条款里
   「**新算法**提案且自带每轮 verify 增量成本定价」那一支的**兑现**：定价做完了，结论是 STOP。
-  第 53 轮**零设备**：META（`device_runs: 0`）先落盘再分析，**未改一行 `enginetailor/`**、
+  **本轮无自己的 issue**；首版误把轮次序号当 issue 号写成 `#53`（该 issue 实为
+  「Collect Qwen3-ASR MSL prototypes for apxinf migration」，与本轮无关），
+  且「第 53 轮」与 `#345` 撞号，已更正为**第 54 轮 / 归属 `#340`**（PR #351；
+  main 历史 `6b99792e` 保留原样不改写，`META.md` 作为预注册件亦不改）。
+  第 54 轮**零设备**：META（`device_runs: 0`）先落盘再分析，**未改一行 `enginetailor/`**、
   不跑 A/B、不占设备、未碰注册 suite / 判据 / oracle。
   **成本侧（本轮新测得，`#340` 当时记为 unknown）**：verify 的逐行边际成本
   **m = 1.6391 ms/行，95% CI [1.5134, 1.7686]**，CI 不跨零、10/10 例同号。
