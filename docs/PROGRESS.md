@@ -18,6 +18,17 @@ runtime, so it has no `progress.jsonl` row for them and none is fabricated. No
 same-host SGLang/vLLM anchor is asserted for these Metal lanes; the mlx-lm
 comparison below is the only absolute cross-engine anchor on this board.
 
+**Do not run the board generator against this file in its current state.**
+`scripts/progress_record.py render` is a full overwrite (`out.write_text(md)`)
+that emits a different document — headed `# PROGRESS — enginetailor vs
+production anchors`, shaped for CUDA/Qwen3-4B, and carrying the line "do not
+hand-edit the tables". Running it now would delete every Metal section below,
+and with `docs/progress.jsonl` still absent it would write only `_No runs
+recorded yet._`. Rows reach that ledger through `progress_record.py append`
+(one JSON object on stdin) or the full `bench_progress.sh`; the ledger is never
+hand-written. Merging the two lanes onto one board requires changing `render`
+to preserve hand-maintained sections, which has not been done.
+
 ## Apple M4 BF16 synchronized decode
 
 This is a separately qualified Metal workload, not a CPU substrate or a CUDA
@@ -154,6 +165,26 @@ count is three and that speed figure was not re-drawn: the three-proposal
 result is the gate/semantic admission (bit-identical 16/16), not a new speed
 number. Request-level DSpark and prefill-only wavefront are not additive.
 
+**Two measurement bases for the wavefront, which differ for a reason and must
+not be swapped.** The devlocal harness (`wf_kbudget.py`, five clean runs) reads
+−24.4% / −27.2%: it times the wavefront kernel in its own process, so that is
+the **kernel ceiling**. The engine-native path adds session setup, hidden taps
+and orchestration and reads −19.67% / −22.74%: that is what a caller
+experiences, so it is the **delivery number** and the only one this board
+quotes. A request-level wavefront figure is *composed* (measured prefill plus
+measured decode), never drawn, and is therefore not tabled here.
+
+**Why the DSpark OFF arm is the harder baseline, not the easier one.**
+`DSparkEngine` builds its target with `capture_hidden_taps=True`
+(`dspark.py:275`), and that flag forces `pipeline_decode = False`
+(`engine.py:200`; the width RESULT's `:218` / `:197` are stale for the
+current tip). The ON arm therefore gives up a shipped L1 win that the OFF
+arm keeps — which is also where the +2.61% prefill regression comes from. The
+−16.30% is measured against that handicap, not in its favour. A control with
+`ENGINETAILOR_MINICPM_INT8=0` on both arms reads −21.19% request / −31.47%
+decode against a slower OFF baseline (50.89 ms/token), and is a different
+comparison, not a better version of the same one.
+
 
 ## Clef-Flash9B Apple M4 4-bit text, single forward
 
@@ -183,6 +214,37 @@ RESULT](../runs/clef-length-domain-suite-20261111/RESULT.md)); the opt-in
 implementation and its evidence are in [the #305
 RESULT](../runs/clef-w1-extend-8352-20261111/RESULT.md); PR #301 (merged
 2026-11-12) added the opt-in switch.
+
+
+**What is left on this host, as an upper bound.** The closeout round (zero
+device runs; it only integrates already-archived evidence) reports all three
+main levers STOP or saturated: MLP share saturated on the short bands
+(+3.31%, plateau demonstrated), GDN stopped with its projections already at
+90.8% of the same host's GEMM peak, and attention closed on paper at an ideal
+ceiling of 1.79–2.04% of wall clock. GDN's four remaining legs, **all
+idealised**, total ≈137 ms = **9.2% of wall clock**. That is a ceiling, not an
+attainable gain, and it is not a claim about any candidate.
+[Closeout RESULT](../runs/clef-m4a012-closeout-20261112/RESULT.md)
+
+## qwen35-4b-dlite Apple M4 BF16 — shipped wins
+
+The negatives below are the open directions; these three are the engine that
+closed them. Same cell `qwen35-dlite-m4`, same
+`gate_module: enginetailor.models.qwen35_dlite.gate_final`, same frozen 26-case
+suite, `metric_name: weighted_request_ms`, five valid ABBA/BAAB blocks with
+20 within-block positional pairs each.
+
+| Date / source | Baseline commit → candidate | Weighted request ms | Gain | Quality / evidence |
+|---|---|---:|---:|---|
+| per-row GDN/conv state rollback | `3d57cb30` → `3e26038e` | 15067.2 → **12133.6** | **−19.47%** | `verdict: WIN`, **`default_on: true`**. 20/20 positional pairs positive, `p_faster` 0.03125, `workload_gain` 0.245, BENCH ADMIT; GATE PASS (teacher-forced 0.99128, zh 0.98889, self-consistency 2917/2917); peak 10.91 GB; 26-case semantic review 18 identical / 8 paraphrase-equivalent / 0 regressions. [RESULT](../runs/dlite-rollback-apply/RESULT.md) |
+| draft sequential head w4g32 | `24addb7a` → composed tip | 11999.1 → **11849.7** | paired median **+1.288%** | `verdict: ENABLE`, **`default_on: true`**, `win_bar_met: false` — the gain is **below the 5% major-WIN bar**, which is why it is ENABLE and not WIN. BENCH ADMIT at p=0.03125, no per-case regression past the 1% Bonferroni guard, GATE PASS with unchanged teacher-forced counts; probe top-1 agreement vs bf16 was 1.0000. [RESULT](../runs/dlite-head-quant/RESULT.md) |
+| both composed | `a7a1b2f2` → `1ae648b8` | 14944.4 → **11884.5** | **−20.48%** | `verdict: ENABLE`, `default_on: false` — this row re-measures the two above against the **pre-campaign** base, so it is a second cut of the same work, **not a third gain**. 20/20 pairs positive, `workload_gain` 0.261, GATE PASS + CONTROL PASS, self-consistency 2917/2917, semantic 18 identical / 8 equivalent / 0 regressions, bench peak 10.8 GB. [RESULT](../runs/dlite-compose/RESULT.md) |
+
+**The three rows stand against three different baseline commits and must not
+be multiplied or added.** The head-quant row's before/after are the two arms'
+medians while its gain column is the paired per-case statistic, so the two do
+not divide to each other exactly; the pre-registered admission was decided on
+the paired figure.
 
 ## qwen35-4b-dlite Apple M4 BF16 — five negative results
 
