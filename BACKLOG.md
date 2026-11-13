@@ -123,8 +123,19 @@
   148 个有效窗 swapout 全 0，峰 9.80–10.80 GB。**K=7 的等价性是证明的不是假设的**
   （`devlocal/identity.py`：4 例上探针 K=7 与出厂 `engine.generate()` 逐 token 相同、
   轮数相同、`first_divergence: null`）。每次运行均持双 Metal 锁。
-  **原始 receipt**：`devlocal/out/`（1.4 MB，按 `.gitignore:101` 不进仓）；
-  本轮**尚未**搬到仓外持久位置 —— worktree 在归档前不要删。
+  **原始 receipt 已搬到仓外持久位置**（2026-11-13）：
+  `~/Agent4Kernel/EngineTailor-research-archive/dlite-decode-receipts-20261113/`
+  （同级有 `.tar.gz` 与 `.sha256`，sha256 `f1761e109b9a…`）。**80 个文件 / 1.5 MB**
+  —— 74 份 JSON receipt（50 个扫描窗口文件，含 148 个有效计时窗与 2 个 VOID 窗的
+  逐轮 draft/verify/select 分段、`a_hist`、swapout、峰值）+ 5 份日志 + 产生
+  RESULT 里每一个数的探针与分析脚本。按 `.gitignore:101` 它们仍不进仓，
+  **本轮不改该策略**。搬运方式：copy → 80 个文件逐字节 sha256 比对 → 通过后才算完
+  （源仍在 worktree，未删）。`MANIFEST.md` 写明目录构成与**六条读数前提**：
+  `dropped[]` 不得并回 `rows[]`；`rep` 字段恒为 0（rep 只在目录名里，用 `noise2.py`
+  不用 `noise.py`）；`diverge.py` 的 margin 只对 documents-2048 构成证据；
+  `body-quant/` 样本不合规、判定用 `body-quant-long/` 且该臂的时间数不可用；
+  META §3.1 的 `min(a_r,K)` 捷径只对第 0 轮精确；**K 是数值上不同的引擎，
+  复用这批数据不得主张「K 可以自由改」**。
   **外部影响已入档**：为本轮清磁盘时删掉了另一条 lane 正在使用的
   `~/Library/Caches/apxinf-latency-worker-lut6`（PID 22631，ane-weave / E10-m4-lut6），
   可再生的 Core ML bundle cache，但**事先没跑 `lsof`**。已在对方 receipts 目录写
