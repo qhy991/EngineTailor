@@ -209,6 +209,8 @@ F11 的代价**没有墙钟锚，所以不写分钟数**：已知的是成功率
   对**存活超过 `--orphan-min-hours`（默认 6 小时）且命令行呈实验形状**的进程报
   **warning**（PID、存活时长、命中的形状、以及**命中片段**），并附一句
   「先 kill 再重测，别急着重启主机」。`--no-process-scan` 可关。
+  判据是**命令行文本**，所以循环写在脚本文件里、且脚本路径不带实验标记时看不见；
+  边界与为什么不补见 §6。
 - **为什么是 warning 不是 failure**：一个陈旧的等待循环是「先清掉再测」的提示，
   不是拒跑的理由；误报绝不能挡住一条 lane。
 - **为什么按形状匹配而不按字面**：issue 清单里写的是 `until grep`，但 mini 上那个是
@@ -220,7 +222,7 @@ F11 的代价**没有墙钟锚，所以不写分钟数**：已知的是成功率
 - **为什么不能只看存活时长**：审计 mini 上 **579 个进程里 479 个存活超过 6 小时**，
   其中 474 个是系统 daemon。只按年龄报警＝474 条误报，等于没有检查。
 - **状态**：已修（护栏；只读，只跑 `ps`，不取锁、不加载模型、不 kill 任何东西）。
-- **证据**：`tests/test_measure_guard.py::OrphanProcessTests` 14 个测试，含
+- **证据**：`tests/test_measure_guard.py::OrphanProcessTests` 15 个测试，含
   `test_both_real_wait_loops_are_caught`（两台机器的两种循环都命中）、
   `test_long_lived_system_daemons_are_not_flagged`（负对照）、
   `test_orphans_warn_but_never_fail_the_gate`（`ok` 不因它变 false）；
@@ -427,6 +429,29 @@ WARN An orphaned experiment process does not hold the Metal lock and looks like 
 存活最久的五个（`launchd`、`logd`、`smd`、`UserEventAgent`、`CoreServices`，均 5 天以上）
 **全部未被报**。
 
+**清零后复测（同一台机器，owner 逐个 kill 之后）**：
+
+```text
+$ python3 -m enginetailor.tools.measure_guard preflight --repo .
+"orphan_processes": { "error": null, "min_hours": 6.0, "scanned": 583, "suspects": [] }
+"ok": true,  "failures": []
+```
+
+5 条 → **0 条**。但「0 条」不能直接信——它和「扫描静默失效」长得一模一样，所以补了
+两道反向检查：
+
+1. **降阈值**：`min_hours` 调到 1.0 和 0.0 仍是 0；独立 `grep` 扫 `ps` 也零命中。
+   即这台机器上确实没有形状匹配的进程。
+2. **活体阳性对照**：临时起一个同形状进程，确认扫描器抓得到，然后 kill 掉。
+
+   ```text
+   $ /bin/zsh -c 'until [ -s /tmp/never-appears-devlocal.log ]; do sleep 2; done' &
+   pid 49186  00:02  experiment-tree,wait-loop
+   → min_hours=0 → suspects 1     ✅ 扫描仍然有效
+   ```
+
+   **这道对照是上面那条盲区被发现的原因**：第一版对照写成了脚本文件，没被抓到。
+
 > **一处当场改掉的实现**：第一版把命令行按头部截断到 160 字符。真机上 pid 92283 / 213
 > 的前 160 字符全是 `zsh -c source ...snapshot... && setopt ... && unalias ...` 的样板前缀，
 > **命中的那段 `until ... sleep` 正好被截掉** —— 人看到这条 warning 认不出是自己的循环，
@@ -457,6 +482,30 @@ WARN An orphaned experiment process does not hold the Metal lock and looks like 
   长任务」，所以永远是 warning。形状清单仍可能漏——它基于两台机器上实际抓到的四种
   （实验目录 / 等待循环 / 日志跟随 / 实验 driver）。漏报的修法是**加形状**，
   不是降年龄阈值：审计机上 479 个进程存活超 6 小时，只按年龄＝474 条误报。
+- **它只读得到命令行，所以有一处已知盲区**（第 57 轮用活体阳性对照量出来的边界，
+  不是推测）。等待循环写在**脚本文件**里时，`ps` 只显示解释器和脚本路径，循环体
+  看不见：
+
+  ```
+  $ ps -o pid=,command= -p 48741
+  48741 /bin/sh /tmp/orphan-probe.sh      ← 循环体在文件里，命令行上没有
+  48749 sleep 2                            ← 子进程只有裸 sleep，不含 until
+  ```
+
+  但盲区**比这窄**：脚本**路径**只要带实验标记就仍然命中（走 `experiment-tree`
+  形状，不是 `wait-loop`）——
+
+  | 形态 | 命中 |
+  |---|---|
+  | `zsh -c 'until [ -s ... ]; do sleep 20; done'`（第 57 轮三个真实孤儿的形态） | ✅ `wait-loop` |
+  | `/bin/sh devlocal/scripts/wait.sh`（循环在文件里，路径带标记） | ✅ `experiment-tree` |
+  | `/bin/sh /tmp/orphan-probe.sh`（循环在文件里，路径无标记） | ❌ **看不见** |
+
+  只有第三行是盲区。`tests/test_measure_guard.py` 把三行都钉成测试，包括那条
+  **已知看不见**的——这样它是一条被记录的边界，而不是一个以后会被误以为已修的洞。
+  不补：要看见它得读进程的打开文件或 cwd（`lsof`/`/proc`），每个进程一次系统调用，
+  且会把正常的长跑服务脚本一起报出来；在「永远是 warning」的定位下，这个噪声面
+  换不回相应的信息量。
 - **没有设备测量**：本轮不产生任何性能/正确性数字，也不声称任何验收。
 
 ## 7. 今天哪一次浪费不会再发生

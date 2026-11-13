@@ -482,6 +482,32 @@ class OrphanProcessTests(TempDirTest):
         self.assertEqual(len(row["command"]), 160)
         self.assertTrue(row["command"].endswith("..."))
 
+    def test_a_loop_inside_a_script_is_seen_only_through_its_path(self):
+        """The measured boundary of "only the command line is readable".
+
+        `ps` shows the interpreter and the script path, never the loop inside the
+        file, so a wait loop in a script is caught through `experiment-tree` (its
+        path) and not through `wait-loop` (its body).  All three rows below were
+        checked against live processes on 2026-11-14.
+        """
+        table = (
+            "  PID  PPID     ELAPSED COMMAND\n"
+            # inline loop: the shape of all three real round-57 orphans
+            "  801     1 02-00:00:00 /bin/zsh -c until [ -s /tmp/x.log ]; do sleep 2; done\n"
+            # loop inside a script whose path carries an experiment marker
+            "  802     1 02-00:00:00 /bin/sh /tmp/probe/devlocal/scripts/wait.sh\n"
+            # loop inside a script at an unmarked path -- the known blind spot
+            "  803     1 02-00:00:00 /bin/sh /tmp/orphan-probe.sh\n"
+            # the script's child is a bare sleep, which carries no loop keyword
+            "  804   803 02-00:00:00 sleep 2\n"
+        )
+        found = {row["pid"]: row["shapes"]
+                 for row in guard.orphan_processes(table=table)["suspects"]}
+        self.assertIn("wait-loop", found.get(801, []), "inline loop")
+        self.assertEqual(found.get(802), ["experiment-tree"], "seen via its path only")
+        self.assertNotIn(803, found, "KNOWN LIMIT: an unmarked script hides its loop")
+        self.assertNotIn(804, found, "a bare `sleep` child is not a wait loop")
+
     def test_suspects_are_ordered_oldest_first(self):
         hours = [row["elapsed_hours"] for row
                  in guard.orphan_processes(table=PS_TABLE)["suspects"]]
