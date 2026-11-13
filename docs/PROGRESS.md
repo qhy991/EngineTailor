@@ -9,9 +9,14 @@ On the qualified target host, measure using the pinned task and environment:
 bash scripts/bench_progress.sh --enginetailor-only --note <task-slug>
 ```
 
-Use the required exclusive GPU lease on managed hosts. New records go to
-`docs/progress.jsonl`; the board generator renders them here. A Mac/CPU substrate
-check is structural validation and cannot populate a CUDA performance board.
+Use the required exclusive GPU lease on managed hosts. New CUDA/Qwen3 records
+go to `docs/progress.jsonl`; the board generator renders them here. A Mac/CPU
+substrate check is structural validation and cannot populate a CUDA performance
+board. The separately qualified Apple M4 Metal lanes below are recorded directly
+in this markdown file: the `bench_progress.sh` ladder selects a different
+runtime, so it has no `progress.jsonl` row for them and none is fabricated. No
+same-host SGLang/vLLM anchor is asserted for these Metal lanes; the mlx-lm
+comparison below is the only absolute cross-engine anchor on this board.
 
 ## Apple M4 BF16 synchronized decode
 
@@ -124,3 +129,78 @@ Token 一致：A/B 12/16 逐 token 相同；对冻结原始答案各 14/16（不
 实质性技巧（其 decode 不用 mx.compile；async_eval 流水线两臂相同）。
 [Archived result](../runs/minicpm5-mlxlm-comparison-20261110/RESULT.md)（含逐例表、
 复跑脚本与原始数据 sha256）。
+
+### 2026-11-10 shipped levers: ANE prefill wavefront, DSpark, Markov q8
+
+Three separate levers on the same target and suite. The wavefront row is
+prefill-only on the two long cases; the DSpark and Markov rows are request
+level. They are separate measurements and no percentage composition is claimed.
+
+| Date / source | Baseline → candidate | Gain / ceiling | Quality / evidence |
+|---|---:|---:|---|
+| 2026-11-10 ANE fp16 diagonal wavefront, clean draw `d94c172` (K=32; shipped default K=34, #291) | prefill ms `retrieve-en-exception` 2639.6 → 2120.5; `retrieve-zh-exception` 2796.4 → 2160.5 | en **−19.67%**, zh **−22.74%** | One swapout-clean engine-native draw of nine; gate PASS 433/433 on the exact tip, control 0/433, rollback 431/433; census 32/32 at corr ≥0.99999. Only the two long cases (T≈2030) run this path; the 14 short cases stay on the production path. [RESULT](../runs/minicpm5-wf-k32-deliver/RESULT.md) |
+| 2026-11-10 DSpark, seven proposals, suite request ms | 139,100 → 116,431 | **−16.30%** | 5 repeats × 16 cases per arm, acceptance 2.063 token/round, swapouts flat. Read-only nomination: no gate or control was drawn, not an admission. [RESULT](../runs/minicpm5-244-dspark-width-20261109/RESULT.md) |
+| 2026-11-10 DSpark, three proposals (shipped default count) | seven → three proposals; teacher-forced 429 → 430/433, semantic 12/16 → 16/16 byte-identical | no new speed number | GATE PASS, CONTROL PASS, SEMANTIC PASS; the engine default stays **OFF** (manual ON). The width study measured three no slower than seven within noise (33.01 vs 33.13 ms/token). zh gate margin is exactly zero. [RESULT](../runs/minicpm5-244-dspark-default3-20261110/RESULT.md) |
+| 2026-11-10 `markov_w2` q8, three proposals | BF16 → q8 Markov projection, request paired per-case median | **−0.79%** request (14/16 cases faster); **−3.73%** draft ms/round | GATE PASS (off 429/433, block 430/433), semantic 16/16 identical, 160/160 (case, repeat) pairs bit-identical, 0-page guard growth. [RESULT](../runs/minicpm5-290-markov-q8-20261110/RESULT.md) |
+
+The wavefront figure is a prefill-only reading from the single clean draw;
+`en` is confirmed at ≈−20% by two voided draws and `zh` is ≈−23…−26% across
+draws. The shipped default is K=34 (#291 adds layers 35/36 to the K=32 set);
+no separate K=34 prefill timing was drawn, so this table quotes the measured
+K=32 number and does not attribute it to K=34.
+
+The −16.30% request gain belongs to seven proposals. Since #284 the default
+count is three and that speed figure was not re-drawn: the three-proposal
+result is the gate/semantic admission (bit-identical 16/16), not a new speed
+number. Request-level DSpark and prefill-only wavefront are not additive.
+
+
+## Clef-Flash9B Apple M4 4-bit text, single forward
+
+The 78.125% ANE share is an **opt-in** candidate, not the shipped default.
+The default stays 5632 int8 + 1248 FP16 (6880/12288 = 56.0% total ANE; int8
+5632/12288 = 45.8%). The candidate is 8352 int8 + 1248 FP16 (9600/12288 =
+78.125%; int8 68.0%), selected with `CLEF_ANE_INT8=8352`. The registered gate
+cannot run on this host (`protocol_contract.DATA_ROOT` for `m4` is absent and
+its deadline has passed), so this is not a gate admission and the default is
+unchanged.
+
+| Date / source | Baseline → candidate | Gain / ceiling | Quality / evidence |
+|---|---:|---:|---|
+| 2026-11-11 78.125% share, band 0–511 | A/B request ms 1577 → 1525 (16 grid cases) | **+3.31%** | 5/5 ABBA blocks positive; A/A floor 0.77%; 4/4 domains positive; worst case +1.28% (inside the 3% per-case guard). [RESULT](../runs/clef-length-domain-abba-20261112/RESULT.md) |
+| 2026-11-11 78.125% share, band 512–1023 | A/B request ms 2516 → 2429 (16 grid cases) | **+3.17%** | 5/5 blocks positive; A/A floor 0.37%; worst case −0.58% (faster). [RESULT](../runs/clef-length-domain-abba-20261112/RESULT.md) |
+| 2026-11-11 78.125% share, band 1024–2047 | A/B request ms 5321 → 4619 (16 grid cases) | **+13.06%** | 5/5 blocks positive; A/A floor 0.48%; worst case −7.31% (faster); 12/12 band×domain cells positive. [RESULT](../runs/clef-length-domain-abba-20261112/RESULT.md) |
+| 2026-11-11 band 2048–4096 | not measured | — | Host limit: both attempts died in A/A calibration on swapout, no report. Not a measurement conclusion. [RESULT](../runs/clef-length-domain-abba-20261112/RESULT.md) |
+
+48 measured cases in total (16 per band), each band with its own A/A floor and
+five fresh-child ABBA blocks. The A/B request ms in the table are the
+mechanism table's values; the gain column is the paired per-case analysis, so
+the two need not divide exactly. The one cell without a clear direction is
+`routing/0–511` at +0.62%, below its 1.25% domain floor: "no measurable
+difference", not a regression. The corpus is the authored 64-case grid plus
+8 bridge cases, not the registered 8-case timing suite ([suite
+RESULT](../runs/clef-length-domain-suite-20261111/RESULT.md)); the opt-in
+implementation and its evidence are in [the #305
+RESULT](../runs/clef-w1-extend-8352-20261111/RESULT.md); PR #301 (merged
+2026-11-12) added the opt-in switch.
+
+## qwen35-4b-dlite Apple M4 BF16 — five negative results
+
+Five pre-registered directions were closed without a source change. Each
+failed its pre-registered threshold before an e2e gain could be claimed; the
+two decode ceilings that were measured bracket the 5% A4 line (3.3–5.2% and
+0.00%). They are recorded because a measured ceiling is a result. Each
+disposition is recorded against its pre-registered threshold; `BACKLOG.md`
+carries the reopen triggers for the PARKed axes.
+
+| Date / source | What was tested | Measured result | Disposition / evidence |
+|---|---:|---:|---|
+| 2026-11-12 prefill P0 | non-MLP GPU window as the ANE overlap partner (#324/#325) | max continuous hideable window **0.000 s** (threshold ≥0.76 s), a structural zero | FAIL → pre-registered STOP for this mechanism, not for ANE share itself; the real partner is GPU-reserved MLP. [RESULT](../runs/dlite-prefill-p0-20261112/RESULT.md) |
+| 2026-11-13 prefill P1 | GPU-reserved MLP as the overlap partner, f=.25/.50 | longest continuous reserved segment **16.04 / 10.70 ms** vs ≥60 ms; split cost +1.05% / +0.59% at T=512 | ②′a FAIL → STOP per (case, f); 3.7–5.6× short, not marginal. [RESULT](../runs/dlite-ane-share-p1-20261113/RESULT.md) |
+| 2026-11-13 S0 `PREFILL_STEP` | steps 512/1024/2048/4096 plus a no-sync arm | weighted ΔS **+0.000%** (threshold +8.35%); shipped 512 is best on all four cases; no-sync ceiling −0.276% | TESTED_STOP → PARK; removing the sync points is structurally negative. [RESULT](../runs/dlite-prefill-step-20261113/RESULT.md) |
+| 2026-11-13 decode round-cost axis | K, draft-body quant, head cost | recoverable above the byte floor **8.8–13.7% of round wall = 3.3–5.2% e2e**, straddling the 5% A4 line | Round-cost axis PARK; the acceptance axis is a different metric. [RESULT](../runs/dlite-decode-p0-20261113/RESULT.md) |
+| 2026-11-13 decode acceptance axis | same drafter, K=7, prefix rule, no new algorithm | ceiling **3.4638 token/round = current value → 0.00% e2e** | PARK; reopen at ≥3.9896 weighted accepted/round or a new algorithm with its verify cost priced. [RESULT](../runs/dlite-decode-accept-20261113/RESULT.md) |
+
+All five are archive-only probes: no runtime source changed and no default
+changed. The decode round-cost and acceptance rows are two different axes;
+the byte floor bounds ms/round, not ms/accepted-token.
