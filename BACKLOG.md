@@ -1,5 +1,91 @@
 # EngineTailor measured backlog
 
+## 2026-11-14 local 测量路径摩擦清单结账（第 56–57 轮，#357 / #361）
+
+本条不是优化杠杆，是**测量路径本身**的账：11 条摩擦（F1–F11）各自的状态，加上第 57
+轮新开的两处缺口。实现 `enginetailor/tools/measure_guard.py`（1239 行）、测试
+`tests/test_measure_guard.py`（766 行 / 46 个用例），清单与逐条证据在
+`docs/MEASUREMENT-FRICTION.md`。全程零设备、零 oracle/判据改动、零既有 run 证据改动，
+**没有重写任何 driver**（#357 交付要求 4）——所以既有命令一字不改仍是旧行为，
+要吃到修复得走 guard 的写法。
+
+- **F1 / F2 / F6 / F7 / F9 — FIXED（护栏层，#358/#359 → #360 收敛）**。
+  可计量的浪费按 #357 与既有 run 记录是 **F1 40 min + F6 30 min**（F2 是秒级失败但
+  打断长跑，F7/F9 未计量）。拦截点各自可核验：F1 `check-arms` 把 `--baseline` 解析成
+  40 位 commit，**在 A 臂开跑之前**退出；F2 `prepare_out` 把 partial/empty 整目录改名
+  为 `<out>.attempt-<UTC>`、**只改名不删除**；F6 磁盘/缓存前置在 `prepare_out` 之前
+  以退出 3 拦住；F7 `--criteria` 必填并哈希进 `<out>.guard/`；F9 `launch --dry-run`
+  打印解析后的臂源（它是 F1 的假阴性入口——driver 的 `--dry-run` 在比较之前就 return，
+  本机实测传短 SHA 的 dry-run 退出 0 且一行 TIMED 都不少）。
+  **验证时测到一条更好的事实**：短 SHA 不是被拒绝而是被**展开**（`resolved_from_short:
+  true`），这比报错更可用。
+- **F3（driver 各自实现 Arm/lock/guard）/ F8（VOID 臂回执被 driver 删掉）— PARKED，
+  范围外而非没做好**。两条都只能改 driver，而 #357 明确要求不重写 driver。
+  F8 是审计项：目录看起来像没跑到某 block，事后要重推。**解除条件**是 owner 批准一次
+  driver 重构轮；在那之前任何轮不得把 F8 当「已有护栏覆盖」。
+- **F4（worktree 只增不删）— ELIGIBLE，且本机此刻正在告警**。清理脚本
+  `scripts/prune-merged-worktrees.sh`（dry-run 默认）已有，本轮新增的是预检。
+  2026-11-14 本机实测：**28 个 worktree**，preflight 报
+  `28 worktrees on disk; git worktree add can hang when this grows`。
+  历史代价 94 worktree / 10 GiB、一次卡 **1h20m**（#357）。
+  这条是**唯一一条「已经能看见、但要人动手」**的：护栏只报，不替 owner 删。
+- **F5（预注册轮与普通轮合并方式不同）— 文档已修（#352），本轮不重复**。
+- **F10（worktree 里 `gh pr merge --delete-branch` 退出码骗人）— 文档记录，本轮不碰**；
+  第 57 轮又撞到**第三种形态**（命令报失败而操作其实成功），见 `EXPERIENCE.md` 2026-11-14。
+- **F11（上一轮实验留下的孤儿进程）— 第 57 轮新发现并 FIXED（warning，#362/#363）**。
+  这是一类此前没有名字的摩擦：**七项检查（disk / swap / load / thermal / lock holders /
+  cache / worktree）全绿、`lsof` 查不到持锁，但环境确实脏**；唯一的判别量是**进程存活
+  时长**。owner 在 M1 Pro 上把「Clef 路径成功率 1/7」归因到一个存活 **58 小时**的实验
+  等待循环，`kill` 后 **6/6**（median 1840–1854 ms）。代价**没有墙钟锚，所以不写分钟数**。
+  修法：`preflight` 扫 `ps -Ao pid,ppid,etime,command`，对存活超过
+  `--orphan-min-hours`（默认 6）**且命令行呈实验形状**的进程报 warning（PID / 时长 /
+  命中形状 / **命中片段**），附「先 kill 再重测，别急着重启主机」。
+  **按形状不按字面**：issue 写的是 `until grep`，mini 上那个是 `until [ -s … ]`、
+  不含 `grep`（实测字面命中 1 个、形状命中 4 个）——F6「硬编码名单比没有检查更糟」的
+  同一个坑。**只按年龄＝没有检查**：审计机 579 个进程里 479 个存活超 6 小时、
+  其中 474 个是系统 daemon。**已知盲区**（活体阳性对照量出来的，不是推测）：循环写在
+  脚本文件里且**脚本路径不带实验标记**时看不见；路径带标记的仍命中（走
+  `experiment-tree` 不走 `wait-loop`）。三种形态都钉成了测试，含那条
+  `KNOWN LIMIT: an unmarked script hides its loop` 的否定断言——**这样盲区是一条被记录
+  的边界，而不是一个以后会被误以为已修的洞**。
+- **新开缺口 ①：`complete` 判据与真实收据不符 — BLOCKED（owner 裁定）**。
+  `classify_out` 的 `complete` 要求 `report.json` 是合法 JSON object（或 guard sidecar
+  记 `completed` + exit 0），而本仓 2026-11-14 实测
+  `find runs -name report.json | wc -l` = **0**，真实收据是 **356 份 `RESULT.md` +
+  328 份 `META.md`**。所以那条「拒绝覆盖已完成 run」的保护路径**在当前仓库一次都不会
+  触发**：每个真实 run 目录都走 `partial` → 改名让路（`runs/x` → `runs/x.attempt-<UTC>`）。
+  证据没删，但**路径变了**，`EXPERIENCE.md` 与 PR 里引用的 `runs/<name>/RESULT.md`
+  会失效。修法很小（让 `classify_out` 认 `RESULT.md`），但**会让此前能起跑的目录开始被拒**
+  ——改不改、认哪些文件名，是 owner 的判断，护栏不能替他定。
+- **新开缺口 ②：缓存阈值方向反了 — BLOCKED（owner 裁定）**。
+  `--cache` 是**显式参数**（不传就是 `"caches": []`，这是默认关不是检测 bug），且
+  `min_cache_gib` / `min_cache_packages` 两个阈值都是**下限**（查缓存够不够热）；
+  而 #357 第 6 条摩擦说的是反方向——**缓存撑爆磁盘**，即仓库里根本**没有**「缓存过大」
+  这项检查。第 56 轮本机实录：默认 preflight 报 `free disk 12.00 GiB < 15.00 GiB`
+  却一个字没提旁边躺着的 **11.39 GiB**（30706 个文件），显式传
+  `--cache ~/Library/Caches` 才看得到。要加「上限」方向得先定**哪些目录算可回收**，
+  而第 54 轮删过一个在跑的 lane 的缓存——这个判断不是护栏能做的。
+  **注意不要误读本机当前状态**：2026-11-14 磁盘已回到 **15.85 GiB**、preflight
+  `ok: true`，那是空间被释放了，**不是这条缺口被修了**。
+
+**核实（2026-11-14，本机现跑，不是从会话里抄）**：
+
+```
+find runs -name report.json | wc -l            → 0
+find runs -maxdepth 2 -name RESULT.md | wc -l  → 356
+find runs -maxdepth 2 -name META.md | wc -l    → 328
+python3 -m unittest tests.test_measure_guard   → Ran 46 — OK
+preflight: ok=true, failures=[], disk_free_gib=15.85, worktrees=28,
+           orphan_processes={"scanned": 636, "suspects": []}
+```
+
+落盘 PR：#360 `50f4c872`（收敛 #358/#359 重复实现、消除 `docs/` 大小写撞车）、
+#362 `a41232b5`（孤儿护栏 + F11 + 真机证据）、#363 `25c9a452`（已知盲区）、
+#364 `9765e3c0`（`EXPERIENCE.md` 一行）。
+**CI 的红灯与本条无关**——注解是 `The job was not started because recent account
+payments have failed or your spending limit needs to be increased`，**job 根本没启动**
+（所以 `--log-failed` 查不到日志），`main` 上每个提交同样，需账单侧处理。
+
 ## 2026-11-13 qwen35-4b-dlite DECODE 实测登记（decode-P0，#334）
 
 - **dlite-decode-proposal-count（K ∈ {3,5,7}）— TESTED_STOP（① 预注册判据 FAIL）；

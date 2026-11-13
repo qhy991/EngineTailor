@@ -125,3 +125,35 @@ both probe rounds), `runs/clef-length-domain-suite-20261111/RESULT.md` (grid
 build), receipts under `devlocal/clef-length-domain-suite/results/` in the five
 per-stratum directories (band-0511, band-0512, band-1024, probe-tile08,
 probe-tile11), and the EXPERIENCE entries of 2026-11-11 and 2026-11-12.
+
+2026-11-14 — **测量路径摩擦清单结账（#357 / #361，第 56–57 轮）：不改任何 cell
+状态，也不是关格提案。** 本条动的是**测量路径本身**，不是任何格子里的方向：11 条
+摩擦 F1–F11 的状态、第 57 轮新开的两处缺口，明细在 `BACKLOG.md` 2026-11-14 条与
+`docs/MEASUREMENT-FRICTION.md`，实现是 `enginetailor/tools/measure_guard.py`
+（护栏层，**没有重写任何 driver**，#357 交付要求 4）。F1/F2/F6/F7/F9 已修（可计量的
+部分是 F1 的 40 min + F6 的 30 min），F3/F8 因为只能改 driver 而 PARK，F4 本机此刻
+正在告警（28 个 worktree），两处新缺口（`complete` 判据认 `report.json` 而全仓 0 个；
+缓存阈值全是下限、仓库里根本没有「缓存过大」这项检查）**都需要 owner 裁定**，
+因为改哪个都会改变已有调用方的行为。
+
+**与 `clef-flash9b-4bit-m4-text-b1-4k-v1` 有一处必须说清的时间重叠，但不推翻任何
+已记录的数。** 第 57 轮新加的 F11 是一类此前没有名字的摩擦——七项前置检查全绿、
+`lsof` 查不到持锁，**但环境确实脏**，唯一的判别量是进程存活时长。owner 在 M1 Pro 上
+把「Clef 路径成功率 1/7」归因到一个存活 58 h 的实验等待循环，`kill` 后 6/6。
+审计时在**本机**独立复现了同形状的五个活体样本，而**本机 `hw.model` = `Mac16,10`，
+正是这个格子的目标硬件**，其中最老的一个在 2026-11-14 已存活 **85.4 h**（起始约
+2026-11-10），**与 `runs/clef-length-domain-abba-20261112` / `runs/clef-decompose-20261112`
+的窗口重叠**。把这条重叠写下来，是因为「量的时候主机是干净的」此前从来不是一个被
+检验过的前提，而是一个没人看的假设。
+
+**但这不构成对上述 run 的质疑，理由是设计本身**：ABBA 在同一窗口内交错两臂，并各自
+带 A/A 底噪，所以主机脏在这个设计里表现为**底噪变宽**，而不是 A–B 对比被悄悄偏置；
+已记录的五个底噪是 0.77 / 0.37 / 1.28 / 0.40 / 0.48%。孤儿进程伤的是**成功率**
+（owner 实测 1/7 → 6/6），不是已经完成并报出底噪的那几次。所以：**本轮不动这些 run
+的任何证据，也不声称它们需要重测**；若 owner 要把回溯问题彻底关掉，那是逐 run 对自己
+A/A 底噪的一次单独核查，不是护栏能替他下的判断。护栏的作用是向前的——下一轮在花掉一次
+测量之前就能把「环境脏」和「驱动坏了」分开，而不是在重启主机的同时把真因一起抹掉。
+
+证据：`docs/MEASUREMENT-FRICTION.md`（§2 F11、§5.7 真机实录、§6 已知盲区、§8 留给
+owner 的两条）、`tests/test_measure_guard.py`（46 用例）、PR #360 `50f4c872` /
+#362 `a41232b5` / #363 `25c9a452` / #364 `9765e3c0`、`EXPERIENCE.md` 2026-11-14 条。
