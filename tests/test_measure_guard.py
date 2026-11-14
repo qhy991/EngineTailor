@@ -110,6 +110,7 @@ class TempDirTest(unittest.TestCase):
                 "path": "/cache", "exists": True, "bytes": 2 ** 30, "gib": 1.0,
                 "files": 10, "mlpackage": 32, "mlmodelc": 0, "packages": 32,
             }),
+            mock.patch.object(guard, "default_cache_paths", return_value=[]),
             mock.patch.object(guard, "worktree_report", return_value={
                 "count": 5, "paths": [], "error": None
             }),
@@ -173,6 +174,22 @@ class OutputDirTests(TempDirTest):
         (complete / "report.json").write_text("{}")
         self.assertEqual(guard.classify_out(complete)["kind"], "complete")
 
+        result_md = self.tmp / "result-md"
+        result_md.mkdir()
+        (result_md / "RESULT.md").write_text("# conclusion\n")
+        reported = guard.classify_out(result_md)
+        self.assertEqual(reported["kind"], "complete")
+        self.assertTrue(reported["result_md_present"])
+        self.assertFalse(reported["report_present"])
+
+        preregistered = self.tmp / "meta-only"
+        preregistered.mkdir()
+        (preregistered / "META.md").write_text("# pre-registration\n")
+        meta = guard.classify_out(preregistered)
+        self.assertEqual(meta["kind"], "partial", "META.md alone is not a finished run")
+        self.assertTrue(meta["meta_md_present"])
+        self.assertFalse(meta["result_md_present"])
+
         blocked = self.tmp / "file"
         blocked.write_text("not a directory")
         self.assertEqual(guard.classify_out(blocked)["kind"], "blocked")
@@ -212,6 +229,30 @@ class OutputDirTests(TempDirTest):
         plan = guard.prepare_out(out, replace_complete=True)
         self.assertEqual(plan["action"], "quarantined")
         self.assertFalse(out.exists())
+
+    def test_a_result_md_run_is_refused_but_meta_only_is_quarantined(self):
+        """The real receipt is RESULT.md; META.md alone is only pre-registration."""
+        finished = self.tmp / "finished"
+        finished.mkdir()
+        (finished / "RESULT.md").write_text("# conclusion\n")
+        with self.assertRaises(guard.GuardError) as caught:
+            guard.prepare_out(finished)
+        self.assertIn("--replace-complete", str(caught.exception))
+        self.assertTrue((finished / "RESULT.md").is_file())
+        replaced = guard.prepare_out(finished, replace_complete=True)
+        self.assertEqual(replaced["action"], "quarantined")
+        moved = list(self.tmp.glob("finished.attempt-*"))
+        self.assertEqual(len(moved), 1)
+        self.assertEqual((moved[0] / "RESULT.md").read_text(), "# conclusion\n")
+
+        preregistered = self.tmp / "preregistered"
+        preregistered.mkdir()
+        (preregistered / "META.md").write_text("# pre-registration\n")
+        plan = guard.prepare_out(preregistered, moment=datetime(2026, 11, 14, tzinfo=timezone.utc))
+        self.assertEqual(plan["action"], "quarantined")
+        moved = list(self.tmp.glob("preregistered.attempt-*"))
+        self.assertEqual(len(moved), 1)
+        self.assertEqual((moved[0] / "META.md").read_text(), "# pre-registration\n")
 
     def test_absent_out_is_used_without_creating_it(self):
         out = self.tmp / "fresh"
@@ -296,6 +337,41 @@ class HostTests(TempDirTest):
         self.assertEqual(row["mlmodelc"], 1)
         self.assertEqual(row["bytes"], 3072)
 
+    def test_default_cache_paths_expands_the_lane_families(self):
+        """Lane-named families, not a hard-coded list of system paths."""
+        home = self.tmp / "home"
+        caches = home / "Library/Caches"
+        (caches / "apxinf-lane").mkdir(parents=True)
+        (caches / "apxinf_model-lane").mkdir()
+        (caches / "r9_bw").mkdir()
+        (caches / "com.apple.e5rt.e5bundlecache").mkdir()
+        (home / "Library/Developer/CoreML").mkdir(parents=True)
+        (home / ".cache/enginetailor").mkdir(parents=True)
+        with mock.patch.dict(os.environ, {"HOME": str(home)}):
+            found = {path.relative_to(home).as_posix()
+                     for path in guard.default_cache_paths()}
+        self.assertEqual(found, {
+            "Library/Caches/apxinf-lane",
+            "Library/Caches/apxinf_model-lane",
+            "Library/Caches/r9_bw",
+            "Library/Caches/com.apple.e5rt.e5bundlecache",
+            "Library/Developer/CoreML",
+            ".cache/enginetailor",
+        })
+
+    def test_a_glob_that_matches_a_parent_keeps_the_lane_child_rows(self):
+        """A broader family must not count the parent and its children twice."""
+        home = self.tmp / "home"
+        parent = home / "Library/Caches/apxinf"
+        (parent / "child").mkdir(parents=True)
+        with mock.patch.dict(os.environ, {"HOME": str(home)}), \
+             mock.patch.object(guard, "DEFAULT_CACHE_GLOBS",
+                               ("~/Library/Caches/**",)):
+            found = {path.relative_to(home).as_posix()
+                     for path in guard.default_cache_paths()}
+        self.assertIn("Library/Caches/apxinf/child", found)
+        self.assertNotIn("Library/Caches/apxinf", found)
+
     def test_clean_host_passes(self):
         patches = self.clean_patches()
         for patch in patches:
@@ -349,7 +425,127 @@ class HostTests(TempDirTest):
         }):
             result = guard.preflight(repo=self.tmp, disk_path=self.tmp, caches=["/cache"])
         self.assertTrue(result["ok"])
-        self.assertIn("prune-merged-worktrees", " ".join(result["warnings"]))
+        joined = " ".join(result["warnings"])
+        self.assertIn("scripts/prune-merged-worktrees.sh --older-than=2", joined)
+        self.assertIn("safe to remove", joined)
+        self.assertIn("dirty", joined)
+        self.assertIn("must be kept", joined)
+
+    def test_default_cache_roots_are_scanned_and_the_total_warns(self):
+        """The round-56 miss: 11.39 GiB sat beside a disk failure and was not reported."""
+        patches = self.clean_patches()
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+        rows = {
+            "/cache/a": {"path": "/cache/a", "exists": True, "bytes": 5 * 2 ** 30,
+                         "gib": 5.0, "files": 100, "mlpackage": 0, "mlmodelc": 0,
+                         "packages": 0},
+            "/cache/b": {"path": "/cache/b", "exists": True, "bytes": 5 * 2 ** 30,
+                         "gib": 5.0, "files": 200, "mlpackage": 0, "mlmodelc": 0,
+                         "packages": 0},
+            "/cache/absent": {"path": "/cache/absent", "exists": False, "bytes": 0,
+                              "gib": 0.0, "files": 0, "mlpackage": 0, "mlmodelc": 0,
+                              "packages": 0},
+        }
+        with mock.patch.object(guard, "default_cache_paths",
+                               return_value=[Path("/cache/a"), Path("/cache/b"),
+                                             Path("/cache/absent")]), \
+             mock.patch.object(guard, "cache_state",
+                               side_effect=lambda path: dict(rows[str(path)])):
+            result = guard.preflight(repo=self.tmp, disk_path=self.tmp)
+        self.assertTrue(result["ok"], result["failures"])
+        self.assertEqual(result["facts"]["cache_default_scan"], True)
+        self.assertEqual([row["source"] for row in result["facts"]["caches"]],
+                         ["default", "default", "default"])
+        self.assertEqual(result["facts"]["cache_total_gib"], 10.0)
+        self.assertEqual(result["facts"]["cache_total_files"], 300)
+        joined = " ".join(result["warnings"])
+        self.assertIn("known cache roots total 10.00 GiB", joined)
+        self.assertIn("先看缓存再看 worktree", joined)
+        self.assertFalse(any("missing" in failure for failure in result["failures"]),
+                         "an absent optional default root is not a failure")
+
+    def test_one_oversize_root_warns_with_its_size_and_files(self):
+        patches = self.clean_patches()
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+        row = {"path": "/cache/big", "exists": True, "bytes": 9 * 2 ** 30,
+               "gib": 9.0, "files": 30706, "mlpackage": 0, "mlmodelc": 0,
+               "packages": 0}
+        with mock.patch.object(guard, "default_cache_paths",
+                               return_value=[Path("/cache/big")]), \
+             mock.patch.object(guard, "cache_state", return_value=dict(row)):
+            result = guard.preflight(repo=self.tmp, disk_path=self.tmp)
+        joined = " ".join(result["warnings"])
+        self.assertIn("cache /cache/big is 9.00 GiB (30706 files)", joined)
+        self.assertIn("max_cache_gib 8.00 GiB", joined)
+        self.assertIn("先看缓存再看 worktree", joined)
+
+    def test_max_cache_gib_zero_disables_the_upper_warning(self):
+        patches = self.clean_patches()
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+        row = {"path": "/cache/huge", "exists": True, "bytes": 99 * 2 ** 30,
+               "gib": 99.0, "files": 1, "mlpackage": 0, "mlmodelc": 0,
+               "packages": 0}
+        with mock.patch.object(guard, "default_cache_paths",
+                               return_value=[Path("/cache/huge")]), \
+             mock.patch.object(guard, "cache_state", return_value=dict(row)):
+            result = guard.preflight(
+                repo=self.tmp, disk_path=self.tmp,
+                thresholds=guard.HostThresholds(max_cache_gib=0.0),
+            )
+        self.assertFalse(any("max_cache_gib" in warning for warning in result["warnings"]))
+
+    def test_explicit_cache_is_not_scanned_twice(self):
+        patches = self.clean_patches()
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+        with mock.patch.object(guard, "default_cache_paths",
+                               return_value=[Path("/cache")]):
+            result = guard.preflight(
+                repo=self.tmp, disk_path=self.tmp, caches=["/cache"],
+                thresholds=guard.HostThresholds(max_cache_gib=0.5),
+            )
+        self.assertEqual(len(result["facts"]["caches"]), 1)
+        self.assertEqual(result["facts"]["caches"][0]["source"], "explicit")
+        self.assertEqual(result["facts"]["cache_total_gib"], 1.0)
+        joined = " ".join(result["warnings"])
+        self.assertIn("cache /cache is 1.00 GiB", joined)
+
+    def test_cli_exposes_the_upper_bound_and_the_default_scan_switch(self):
+        patches = self.clean_patches()
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+        with mock.patch.object(guard, "default_cache_paths",
+                               return_value=[Path("/cache/default")]):
+            code, printed = capture(
+                guard.main,
+                ["preflight", "--repo", str(self.tmp), "--disk-path", str(self.tmp),
+                 "--no-default-cache-scan", "--no-process-scan"],
+            )
+            self.assertEqual(code, 0, printed)
+            payload = json.loads(printed)
+            self.assertEqual(payload["thresholds"]["max_cache_gib"], 8.0)
+            self.assertFalse(payload["facts"]["cache_default_scan"])
+            self.assertEqual(payload["facts"]["caches"], [])
+
+            code, printed = capture(
+                guard.main,
+                ["preflight", "--repo", str(self.tmp), "--disk-path", str(self.tmp),
+                 "--max-cache-gib", "2", "--no-process-scan"],
+            )
+            self.assertEqual(code, 0, printed)
+            payload = json.loads(printed)
+            self.assertEqual(payload["thresholds"]["max_cache_gib"], 2.0)
+            self.assertTrue(payload["facts"]["cache_default_scan"])
+            self.assertEqual([row["source"] for row in payload["facts"]["caches"]],
+                             ["default"])
 
     def test_preflight_cli_exit_codes(self):
         patches = self.clean_patches()

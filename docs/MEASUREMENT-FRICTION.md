@@ -1,4 +1,4 @@
-# 测量路径摩擦审计（第 56 轮，2026-11-13；F11 于第 57 轮补入，2026-11-14）
+# 测量路径摩擦审计（第 56 轮，2026-11-13；F11 于第 57 轮补入，2026-11-14；三条 owner 裁定修复于第 58 轮落地，2026-11-14）
 
 本轮零设备、零模型加载、零 Metal 锁、零 oracle/判据改动、零已有 run 证据改动。
 对象是 2026-11-11..13 #309 / #343 / qwen35-dlite 各 lane 的测量脚本与本机当前状态；
@@ -19,11 +19,11 @@
 | # | 摩擦 | 今天实际后果 | 本轮状态 |
 |---|---|---|---|
 | F1 | `--baseline` 传短 SHA，A 臂跑完才报 `timed arm source differs` | 浪费一次完整 ABBA ~40 min | **已修**（护栏） |
-| F2 | `--out` 必须不存在（`exist_ok=False`） | rerun 直接崩 | **已修**（护栏） |
+| F2 | `--out` 必须不存在（`exist_ok=False`） | rerun 直接崩 | **已修**（护栏；第 58 轮让 `complete` 认 `RESULT.md`） |
 | F3 | 多个 driver 各自实现 Arm/lock/guard，手搓脚本踩短 SHA | 正交性差，同一 bug 反复出现 | 部分（共享前置/护栏；driver 未重构） |
-| F4 | worktree 只增不删，`git worktree add` 会卡 | 94 worktree / 10 GiB，一次卡 1h20m | 部分（已有清理脚本 + 新预检） |
+| F4 | worktree 只增不删，`git worktree add` 会卡 | 94 worktree / 10 GiB，一次卡 1h20m | **已落地**（第 58 轮：预检直接给下一条命令；脚本默认仍 dry-run） |
 | F5 | 预注册轮与普通轮合并方式不同（是否删分支） | 证据分支被误删，时间顺序消失 | 文档已修（#352），本轮不重复 |
-| F6 | 磁盘/CoreML 缓存没有前置检查 | 多次 VOID，一次白跑 30 min | **已修**（护栏） |
+| F6 | 磁盘/CoreML 缓存没有前置检查 | 多次 VOID，一次白跑 30 min | **已修**（第 58 轮补默认缓存根扫描 + 上限告警） |
 | F7 | 测量脚本没有「这条 run 的判据是什么」的内建校验 | 靠人记，可能整轮不可用 | **已修**（护栏） |
 | F8 | VOID 臂的回执被 driver 删掉（审计时发现） | 目录看起来像没跑到某 block，事后要重推 | 未修（审计项） |
 | F9 | `--dry-run` 不校验臂源（审计时发现） | dry-run 全绿，正式跑才炸 | **已修**（护栏） |
@@ -71,9 +71,10 @@ F11 的代价**没有墙钟锚，所以不写分钟数**：已知的是成功率
   - `empty` / `partial` → 整目录改名为 `<out>.attempt-<UTC>`（存在则加 `-1/-2`），
     sidecar `<out>.guard` 一起移动；
   - `complete`（`report.json` 是合法 JSON object，或 guard 记录 `completed` 且
-    exit 0）→ 默认拒绝，只有显式 `--replace-complete` 才改名；
+    exit 0；第 58 轮起也认 `RESULT.md`，见 §9.1）→ 默认拒绝，只有显式
+    `--replace-complete` 才改名；
   - 任何路径都**只改名、不删除**，symlink / 根目录 / 含 cwd 或 repo 的路径直接拒绝。
-- **状态**：已修（护栏）。
+- **状态**：已修（护栏；第 58 轮按 owner 裁定补上真实收据，见 §9.1）。
 - **证据**：`check-out --quarantine` 实录（§5）；单元测试覆盖
   partial、complete 拒绝、`--replace-complete` 和危险路径。
 
@@ -473,9 +474,9 @@ $ python3 -m enginetailor.tools.measure_guard preflight --repo .
   + `META.md`（328 份）。把一个真实 run 目录照搬给 `launch`，它判成 `partial` 并
   **改名让路**（`runs/x` → `runs/x.attempt-<UTC>`）。证据没删，但**路径变了** ——
   `EXPERIENCE.md`、RESULT 索引、PR 里引用的 `runs/<name>/RESULT.md` 会全部失效。
-  本轮**刻意没改**：把 `RESULT.md` 算作 complete 会让此前可以起跑的目录开始被拒，
-  那是行为变更不是护栏，留给 owner 决定（见 §8）。现在的自保办法是 `--out` 一律
-  给新目录，这本来就是纪律。
+  第 57 轮**刻意没改**：把 `RESULT.md` 算作 complete 会让此前可以起跑的目录开始被拒，
+  那是行为变更不是护栏，留给 owner 决定（见 §8）。第 58 轮 owner 裁定解封并已修，
+  影响面与迁移路径见 §9.1。
 - **sidecar 在 out 旁边**：`<out>.guard/`，不写进 driver 的输出目录，避免改它的
   证据布局；`check-out` 会把 sidecar 和 out 一起改名。
 - **孤儿扫描只认形状，不认意图**：它不能区分「忘了杀的等待循环」和「故意挂着的
@@ -520,9 +521,11 @@ $ python3 -m enginetailor.tools.measure_guard preflight --repo .
 | dry-run 全绿，正式跑才发现臂源错 | `launch --dry-run` 打印解析后的臂；`check-arms` 独立可跑 |
 | 孤儿等待循环把 Clef 成功率压到 1/7，被当成「CoreML 坏了、要重启」 | preflight 列出存活 > 6 h 的实验形状进程（PID / 时长 / 命中片段），并写明「先 kill 再重测」 |
 
-## 8. 留给 owner 的两条（第 57 轮发现，本轮未改）
+## 8. 留给 owner 的两条（第 57 轮发现；第 58 轮 owner 裁定解封并已修）
 
-两条都**不是**本轮能单方面定的：改哪个都会改变已有调用方的行为。
+两条当时都**不是**第 57 轮能单方面定的：改哪个都会改变已有调用方的行为。
+第 58 轮 owner 裁定两条都修，落地、影响面与迁移路径见 §9。下面保留第 57 轮的
+原始判断作为历史。
 
 1. **`complete` 判据与真实收据不符**（§6）。修法很小（`classify_out` 认
    `RESULT.md`），但它会让此前能起跑的目录开始被拒。要不要改、改成认哪些文件名，
@@ -540,3 +543,119 @@ $ python3 -m enginetailor.tools.measure_guard preflight --repo .
    **硬编码名单会报「缓存没问题」，比没有检查更糟**。但「可回收」判断谁来做、
    删之前怎么确认没有别的 lane 正在用（第 54 轮就删过一个在跑的 lane 的缓存），
    不是护栏能替 owner 决定的。
+
+## 9. 第 58 轮：owner 裁定后三条落地（2026-11-14，#366）
+
+本轮零设备、零 driver/oracle/判据改动、零已完成 run 证据改动；实现仍在
+`enginetailor/tools/measure_guard.py`，测试 `tests/test_measure_guard.py`
+46 → **54**。下面是三条各自的修法、影响面和真机 dry-run 证据。
+
+### 9.1 `complete` 改认 `RESULT.md`（影响面：356 个 run 目录）
+
+- **修法**：`classify_out` 的 `complete` = `report.json` 是合法 JSON object
+  **或** guard sidecar 记 `completed` + exit 0 **或** 目录里存在 `RESULT.md`。
+  `META.md` 单独存在**不算** complete（那是预注册阶段），仍判 `partial` 并改名让路。
+- **逃生口保留**：`prepare_out(..., replace_complete=True)` /
+  `launch --replace-complete` 仍把 complete 目录整目录改名为
+  `<out>.attempt-<UTC>`，只改名、不删除。
+- **影响面（本仓 2026-11-14 实测）**：`runs/` 下 **356 个目录**，
+  **356 个都有 `RESULT.md`，`META.md`-only 为 0** → 这 **356 个目录**在未传
+  `--replace-complete` 时，从「可起跑（被误判 partial 后改名）」变成「被拒」。
+  完整清单（>10 个，按 owner 要求先说清）可由下面命令逐行复现：
+
+  ```bash
+  find runs -maxdepth 2 -name RESULT.md | sed 's#/RESULT.md$##' | sort
+  ```
+
+  **为什么没有加迁移期开关**：旧行为正是这条缺口——同一个 `--out` 重跑会把
+  `runs/<name>/` 改名，`EXPERIENCE.md` / PR 里引用的路径随即失效；被拒是期望行为，
+  而迁移路径就是 owner 指定的 `--replace-complete`（显式、只改名、不删证据）。
+  加一个「恢复旧误判」的开关会把这条缺口重新打开，不提供。
+- **证据**：`OutputDirTests::test_classification`
+  （`RESULT.md` → complete、`META.md`-only → partial）、
+  `test_a_result_md_run_is_refused_but_meta_only_is_quarantined`
+  （拒跑、`--replace-complete` 改名、`META.md`-only 改名）；
+  真机 `check-out` 对一个真实 run 报 `kind: complete`（§9.4）。
+
+### 9.2 缓存上限 + 默认扫描已知缓存根
+
+- **方向补齐**：`--cache` 的下限检查（缓存够不够热）保持不变；新增上限
+  `max_cache_gib`（**warning 级**，默认 **8.0 GiB**）。命中条件是**任一扫描根**
+  达到阈值，**或**全部扫描根合计达到阈值。只按单项会漏：本轮实测 22 个已知根
+  合计 15.26 GiB，而最大单项 `r9_bw` 只有 6.28 GiB；旧默认 preflight 更是一个
+  缓存根都不扫。
+- **默认扫描**：不传 `--cache` 时也扫已知缓存根（glob 家族，不是写死的精确路径）：
+
+  ```text
+  ~/Library/Caches/apxinf*
+  ~/Library/Caches/r9_*
+  ~/Library/Caches/com.apple.e5rt*
+  ~/Library/Developer/CoreML
+  ~/.cache/enginetailor
+  ```
+
+  用家族 glob 是因为第 56 轮审计测到：写死的系统 Core ML 路径是 0.00 GiB，空间全在
+  lane 命名的兄弟目录里（`r9_bw` 6.28、`apxinf-latency-worker-clean` 1.21、
+  `apxinf_model-*` 1.16）。新增 lane 缓存不需要改名单。
+- **缺失语义**：显式 `--cache` 不存在仍是 failure（原行为）；默认根不存在只是
+  `exists: false`，不失败。显式路径与默认根重复时只扫一次。每项都报
+  **GiB + 文件数 + source（explicit/default）**。
+- **提示语**：命中时附
+  「缓存过大是磁盘告警的常见真因，先看缓存再看 worktree」。
+- **关闭方式**：`--max-cache-gib 0` 关上限；`--no-default-cache-scan` 只扫显式路径。
+- **真机实测（2026-11-14，只读，约 0.4 s）**：默认扫到 22 个候选根（21 个存在），
+  **合计 15.26 GiB / 1682 文件**，其中 `r9_bw` 6.28 GiB、`~/.cache/enginetailor`
+  6.52 GiB、`apxinf-latency-worker-clean` 1.21 GiB、`apxinf_model-fb8…` 1.16 GiB；
+  默认阈值 8 GiB 下报「known cache roots total 15.26 GiB」并给出上面的提示
+  （§9.4）。这正是旧默认 preflight 一个字都不提的那部分。
+- **证据**：`HostTests` 新增 7 个用例——默认根被扫且合计超限告警、单项超限报
+  GiB+文件数、缺失默认根不失败、`max_cache_gib=0` 关闭、显式路径不重复计、
+  glob 家族展开、glob 同时命中父/子目录时保留子目录行；另有 CLI 用例证明
+  `max_cache_gib` 与 `--no-default-cache-scan` 都真正生效。
+
+### 9.3 F4：worktree 告警直接给下一条命令
+
+- **修法**：`preflight` 的 worktree warning 现在直接给出
+  ``bash scripts/prune-merged-worktrees.sh --older-than=2``（默认 dry-run；
+  看完再加 `--apply`），并写明规则：**干净的已合并 worktree 可删；脏的
+  （有未归档 dev evidence）必须保留**。脚本默认行为未改。
+- **为什么只给命令不自动删**：第 54 轮删过一个在跑的 lane 的缓存；worktree 里
+  可能有尚未归档的 `devlocal/` 证据。护栏只能给出安全的下一步，删除权仍在 owner。
+  本机 2026-11-14 实测 28→29 个 worktree，脚本 dry-run 一个也不删（§9.4），
+  这与「27/28 是脏的、保留是对的」一致。
+- **证据**：`test_cache_package_floor_and_worktree_gate` 断言警告里直接含
+  `scripts/prune-merged-worktrees.sh --older-than=2`、`safe to remove`、
+  `dirty`、`must be kept`；真机 dry-run 见 §9.4。
+
+### 9.4 本轮真机证据（零设备）
+
+```text
+$ python3 -m unittest tests.test_measure_guard
+Ran 54 tests in 2.4s
+OK
+
+$ python3 -m enginetailor.tools.measure_guard check-out --out runs/ane-weave-next-target-plan-20261110
+"kind": "complete", "result_md_present": true, "report_present": false
+
+$ ... launch --out runs/ane-weave-next-target-plan-20261110 ... --dry-run -- ...
+EXIT=3  stage=out  kind=complete  result_md_present=true   # 拒绝覆盖
+$ ... launch --out runs/ane-weave-next-target-plan-20261110 ... --dry-run --replace-complete -- ...
+EXIT=0  ok=true                                          # 逃生口仍可用（dry-run 不移动任何东西）
+
+$ python3 -m enginetailor.tools.measure_guard preflight --repo . --disk-path . --no-process-scan
+# 下面只摘录 cache/worktree 行；disk / load 门随主机状态可能同时报 failure，
+# 那是既有门，不是 cache 上限（上限本身只是 warning）。
+WARN known cache roots total 15.26 GiB (1682 files, 21 existing dir(s)) >= max_cache_gib 8.00 GiB
+WARN A cache that has grown too large is the common real cause of a disk warning:
+     ... 缓存过大是磁盘告警的常见真因，先看缓存再看 worktree。
+WARN 29 worktrees on disk; ... Next: `bash scripts/prune-merged-worktrees.sh --older-than=2`
+     (dry-run; review, then add --apply). A clean merged worktree is safe to remove;
+     a dirty one holds unarchived dev evidence and must be kept.
+
+$ bash scripts/prune-merged-worktrees.sh --older-than=2
+...
+candidates=0 skipped=25
+(dry run; re-run with --apply to remove)
+```
+
+影响面清单（356 行）在 PR body 中折叠列出；计数命令在 §9.1。

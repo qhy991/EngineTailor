@@ -20,9 +20,12 @@ not judge results, rewrite a driver, acquire a device lock or load a model.  It:
    them into the command, so the arm comparison sees the same source string;
 2. never reuses an output directory silently: a partial/empty one is renamed to
    ``<out>.attempt-<UTC>`` (evidence is preserved, never deleted), a completed
-   one is refused unless ``--replace-complete`` is explicit;
+   one is refused unless ``--replace-complete`` is explicit.  A run's real
+   receipt in this repository is ``RESULT.md``; ``report.json`` is only the
+   A/B-driver convention, and ``META.md`` alone is the pre-registration stage;
 3. runs a read-only host preflight (disk, swap, load, thermal, Metal locks,
-   CoreML/ANE cache state, worktree count) before touching the output path;
+   CoreML/ANE cache state both under- and over-sized, worktree count) before
+   touching the output path;
 4. requires a criteria file and stores it, with its SHA-256, in a sidecar
    ``<out>.guard/`` next to the driver's own output directory.
 
@@ -40,6 +43,10 @@ Usage
 
     python -m enginetailor.tools.measure_guard preflight --repo . \
         --cache ~/.cache/enginetailor/clef-ane --min-cache-packages 32
+
+    # Known CoreML/ANE cache roots are scanned by default; --max-cache-gib
+    # warns when one root (or their total) gets large.
+    python -m enginetailor.tools.measure_guard preflight --repo . --max-cache-gib 8
 
     # 2. launch a driver through the guard (the placeholders are substituted)
     python -m enginetailor.tools.measure_guard launch --repo . \
@@ -89,6 +96,31 @@ DEFAULT_MAX_SWAP_MIB = 3000.0
 DEFAULT_MAX_LOAD = 4.0
 DEFAULT_THERMAL_MAX = 0
 DEFAULT_ORPHAN_MIN_HOURS = 6.0
+
+# A too-large CoreML/ANE cache is the common real cause of a disk warning: the
+# round-56 audit saw 11.39 GiB / 30706 files beside a 12.00 GiB free-disk gate
+# that never mentioned it.  Lane caches of 8–15 GiB are common on this host, so
+# the upper bound starts where a cache stops being "warm" and starts explaining
+# the disk alarm.
+DEFAULT_MAX_CACHE_GIB = 8.0
+
+# Glob families, not exact system paths.  Round 56 measured 0.00 GiB in the
+# hard-coded Core ML locations while the space sat in lane-named siblings
+# (r9_bw 6.28 GiB, apxinf_model-* 1.16 GiB, apxinf-latency-worker-clean 1.21
+# GiB): a hard-coded list reports "cache is fine" and is worse than no check.
+DEFAULT_CACHE_GLOBS = (
+    "~/Library/Caches/apxinf*",
+    "~/Library/Caches/r9_*",
+    "~/Library/Caches/com.apple.e5rt*",
+    "~/Library/Developer/CoreML",
+    "~/.cache/enginetailor",
+)
+
+_CACHE_ADVICE = (
+    "A cache that has grown too large is the common real cause of a disk warning: "
+    "read the cache rows before the worktree rows. "
+    "缓存过大是磁盘告警的常见真因，先看缓存再看 worktree。"
+)
 
 DEFAULT_LOCK_PATHS = (
     Path("/tmp/enginetailor-metal.lock"),
@@ -291,6 +323,13 @@ def _read_guard(sidecar: Path) -> dict[str, Any] | None:
 def classify_out(out: str | Path) -> dict[str, Any]:
     """Classify an output directory without changing it.
 
+    ``complete`` means the run already wrote its conclusion: a valid
+    ``report.json``, a ``RESULT.md``, or a guard sidecar recording a clean exit.
+    ``RESULT.md`` is this repository's real receipt (356 of them versus 0
+    ``report.json`` on 2026-11-14), so a finished ``runs/<slug>/`` is refused
+    instead of silently renamed.  ``META.md`` alone is the pre-registration
+    stage, not a finished run: that directory stays ``partial``.
+
     ``absent``/``empty``/``partial``/``sidecar_only`` are rerunnable (the guard
     quarantines them), ``complete`` is refused unless ``--replace-complete`` is
     explicit, and ``blocked`` is never touched.
@@ -306,6 +345,8 @@ def classify_out(out: str | Path) -> dict[str, Any]:
         "entries": 0,
         "report_present": False,
         "report_valid": False,
+        "result_md_present": False,
+        "meta_md_present": False,
         "guard_state": None,
         "errors": [],
         "warnings": [],
@@ -346,10 +387,14 @@ def classify_out(out: str | Path) -> dict[str, Any]:
                 info["warnings"].append("report.json is not a JSON object")
         except (OSError, ValueError):
             info["warnings"].append("report.json exists but is not valid JSON")
+    info["result_md_present"] = (out_path / "RESULT.md").is_file()
+    info["meta_md_present"] = (out_path / "META.md").is_file()
 
     if info["report_valid"]:
         info["kind"] = "complete"
     elif info["guard_state"] == "completed" and guard is not None and guard.get("exit_code") == 0:
+        info["kind"] = "complete"
+    elif info["result_md_present"]:
         info["kind"] = "complete"
     elif not entries:
         info["kind"] = "empty"
@@ -430,6 +475,7 @@ class HostThresholds:
     thermal_max: int = DEFAULT_THERMAL_MAX
     min_cache_gib: float = 0.0
     min_cache_packages: int = 0
+    max_cache_gib: float = DEFAULT_MAX_CACHE_GIB
     max_worktrees: int | None = None
     orphan_min_hours: float = DEFAULT_ORPHAN_MIN_HOURS
 
@@ -543,6 +589,31 @@ def cache_state(path: str | Path) -> dict[str, Any]:
                 "mlpackage": mlpackage, "mlmodelc": mlmodelc,
                 "packages": mlpackage + mlmodelc})
     return row
+
+
+def default_cache_paths() -> list[Path]:
+    """Known CoreML/ANE cache roots, expanding the lane-named glob families.
+
+    Exact system paths are not enough: round 56 measured 0.00 GiB in the
+    hard-coded Core ML locations while 8+ GiB sat in ``r9_*``/``apxinf_*``
+    siblings that the lanes created.  The families are globbed so a new lane
+    cache is discovered without editing this list.
+    """
+    found: dict[Path, None] = {}
+    for pattern in DEFAULT_CACHE_GLOBS:
+        raw = Path(pattern).expanduser()
+        text = str(raw)
+        if any(ch in text for ch in "*?["):
+            for match in sorted(raw.parent.glob(raw.name)):
+                found.setdefault(match, None)
+        else:
+            found.setdefault(raw, None)
+    paths = list(found)
+    # A glob family can match both a parent cache and its lane children (for
+    # example an ``apxinf`` parent holding ``apxinf-*``).  Keep the children so
+    # the rows stay per lane and the total is not counted twice.
+    return [path for path in paths
+            if not any(other != path and other.is_relative_to(path) for other in paths)]
 
 
 def parse_worktree_list(text: str | None) -> list[str]:
@@ -676,6 +747,7 @@ def preflight(
     disk_path: str | Path = ".",
     thresholds: HostThresholds | None = None,
     caches: Iterable[str | Path] = (),
+    scan_default_caches: bool = True,
     lock_paths: Iterable[str | Path] = DEFAULT_LOCK_PATHS,
     load: float | None = None,
     scan_processes: bool = True,
@@ -721,24 +793,58 @@ def preflight(
         elif row["exists"] and row["holder_pids"] is None:
             warnings.append(f"cannot determine holders of {row['path']}")
 
+    explicit_caches = [Path(cache).expanduser() for cache in caches]
+    cache_paths: list[Path] = list(explicit_caches)
+    if scan_default_caches:
+        for path in default_cache_paths():
+            if any(path == seen or path.is_relative_to(seen) for seen in explicit_caches):
+                continue
+            if path not in cache_paths:
+                cache_paths.append(path)
+
     cache_rows: list[dict[str, Any]] = []
-    for cache in caches:
-        row = cache_state(cache)
+    cache_oversize = False
+    for index, cache in enumerate(cache_paths):
+        row = dict(cache_state(cache))
+        row["source"] = "explicit" if index < len(explicit_caches) else "default"
         cache_rows.append(row)
+        if row["source"] == "explicit":
+            if not row["exists"]:
+                failures.append(f"cache path is missing: {row['path']}")
+                continue
+            if limits.min_cache_gib > 0 and row["gib"] < limits.min_cache_gib:
+                failures.append(
+                    f"cache {row['path']} is {row['gib']:.2f} GiB < {limits.min_cache_gib:.2f} GiB"
+                )
+            if limits.min_cache_packages > 0 and row["packages"] < limits.min_cache_packages:
+                failures.append(
+                    f"cache {row['path']} has {row['packages']} package(s) < "
+                    f"{limits.min_cache_packages} required"
+                )
+            if row["packages"] == 0:
+                warnings.append(f"cache {row['path']} contains no .mlpackage/.mlmodelc bundles")
         if not row["exists"]:
-            failures.append(f"cache path is missing: {row['path']}")
             continue
-        if limits.min_cache_gib > 0 and row["gib"] < limits.min_cache_gib:
-            failures.append(
-                f"cache {row['path']} is {row['gib']:.2f} GiB < {limits.min_cache_gib:.2f} GiB"
+        if limits.max_cache_gib > 0 and row["gib"] >= limits.max_cache_gib:
+            warnings.append(
+                f"cache {row['path']} is {row['gib']:.2f} GiB ({row['files']} files) "
+                f">= max_cache_gib {limits.max_cache_gib:.2f} GiB"
             )
-        if limits.min_cache_packages > 0 and row["packages"] < limits.min_cache_packages:
-            failures.append(
-                f"cache {row['path']} has {row['packages']} package(s) < "
-                f"{limits.min_cache_packages} required"
-            )
-        if row["packages"] == 0:
-            warnings.append(f"cache {row['path']} contains no .mlpackage/.mlmodelc bundles")
+            cache_oversize = True
+
+    cache_total_gib = sum(row["gib"] for row in cache_rows)
+    cache_total_files = sum(row["files"] for row in cache_rows)
+    cache_existing_dirs = sum(1 for row in cache_rows if row["exists"])
+    if (limits.max_cache_gib > 0 and cache_total_gib >= limits.max_cache_gib
+            and not cache_oversize):
+        warnings.append(
+            f"known cache roots total {cache_total_gib:.2f} GiB "
+            f"({cache_total_files} files, {cache_existing_dirs} existing dir(s)) "
+            f">= max_cache_gib {limits.max_cache_gib:.2f} GiB"
+        )
+        cache_oversize = True
+    if cache_oversize:
+        warnings.append(_CACHE_ADVICE)
 
     worktrees = worktree_report(repo)
     if worktrees["count"] is None:
@@ -746,12 +852,15 @@ def preflight(
     elif limits.max_worktrees is not None and worktrees["count"] > limits.max_worktrees:
         failures.append(
             f"{worktrees['count']} worktrees > {limits.max_worktrees}; prune with "
-            "scripts/prune-merged-worktrees.sh --older-than=N --apply"
+            "`bash scripts/prune-merged-worktrees.sh --older-than=2` (dry-run first, "
+            "then --apply)"
         )
     elif worktrees["count"] > WORKTREE_WARN:
         warnings.append(
             f"{worktrees['count']} worktrees on disk; `git worktree add` can hang when this "
-            "grows. Review scripts/prune-merged-worktrees.sh (dry-run by default)."
+            "grows. Next: `bash scripts/prune-merged-worktrees.sh --older-than=2` "
+            "(dry-run; review, then add --apply). A clean merged worktree is safe to "
+            "remove; a dirty one holds unarchived dev evidence and must be kept."
         )
 
     orphans: dict[str, Any] = {"error": "not scanned", "min_hours": limits.orphan_min_hours,
@@ -784,6 +893,9 @@ def preflight(
             "thermal_pressure": thermal,
             "metal_locks": locks,
             "caches": cache_rows,
+            "cache_total_gib": cache_total_gib,
+            "cache_total_files": cache_total_files,
+            "cache_default_scan": scan_default_caches,
             "worktrees": worktrees,
             "orphan_processes": orphans,
         },
@@ -914,6 +1026,7 @@ def _preflight_from_args(args: argparse.Namespace) -> dict[str, Any] | None:
         thermal_max=args.thermal_max,
         min_cache_gib=args.min_cache_gib,
         min_cache_packages=args.min_cache_packages,
+        max_cache_gib=args.max_cache_gib,
         max_worktrees=args.max_worktrees,
         orphan_min_hours=args.orphan_min_hours,
     )
@@ -922,6 +1035,7 @@ def _preflight_from_args(args: argparse.Namespace) -> dict[str, Any] | None:
         disk_path=args.disk_path,
         thresholds=thresholds,
         caches=args.cache or (),
+        scan_default_caches=not args.no_default_cache_scan,
         lock_paths=args.metal_lock or DEFAULT_LOCK_PATHS,
         scan_processes=not args.no_process_scan,
     )
@@ -1126,10 +1240,24 @@ def _add_preflight_arguments(parser: argparse.ArgumentParser) -> None:
         action="append",
         default=[],
         metavar="PATH",
-        help="CoreML/ANE cache directory to require (repeatable)",
+        help="CoreML/ANE cache directory to require and size (repeatable; lower-bound checks)",
     )
     parser.add_argument("--min-cache-gib", type=float, default=0.0)
     parser.add_argument("--min-cache-packages", type=int, default=0)
+    parser.add_argument(
+        "--max-cache-gib",
+        type=float,
+        default=DEFAULT_MAX_CACHE_GIB,
+        help=(
+            "warn when one default/explicit cache root, or the total of all scanned "
+            "roots, reaches this many GiB (0 disables; default: %(default)s)"
+        ),
+    )
+    parser.add_argument(
+        "--no-default-cache-scan",
+        action="store_true",
+        help="inspect only --cache paths; skip the known CoreML/ANE cache roots",
+    )
     parser.add_argument(
         "--max-worktrees",
         type=int,

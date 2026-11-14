@@ -1,5 +1,31 @@
 # EngineTailor measured backlog
 
+## 2026-11-14 第 58 轮：三条 owner 裁定落地（#366）
+
+三条均为纯工具/文档、零设备，实现 `enginetailor/tools/measure_guard.py`，测试
+`tests/test_measure_guard.py` 46 → 54。逐条证据在 `docs/MEASUREMENT-FRICTION.md` §9。
+
+- **缺口 ① `complete` 判据 — FIXED（owner 解封）**。`classify_out` 认
+  `RESULT.md` = complete（`META.md` 单独存在仍为 `partial`），
+  `--replace-complete` 逃生口保留。**影响面：`runs/` 356 个目录全部有
+  `RESULT.md`（META-only 0），即 356 个从「可起跑」变为「被拒」**；这不是回归——
+  旧行为正是把真实 run 改名、让 EXPERIENCE/PR 引用失效的那条缺口，迁移路径就是
+  显式的 `--replace-complete`（只改名、不删证据）。
+  计数命令：`find runs -maxdepth 2 -name RESULT.md | sed 's#/RESULT.md$##' | sort`。
+- **缺口 ② 缓存方向 — FIXED（owner 解封）**。新增上限 `max_cache_gib`（warning，
+  默认 8.0 GiB；任一扫描根或全部扫描根合计达到即告警）；默认扫描
+  `~/Library/Caches/apxinf*`、`~/Library/Caches/r9_*`、
+  `~/Library/Caches/com.apple.e5rt*`、`~/Library/Developer/CoreML`、
+  `~/.cache/enginetailor`；提示语写明「缓存过大是磁盘告警的常见真因，先看缓存再看
+  worktree」。真机默认 preflight **0.41 s** 报到 **22 个根 / 15.26 GiB / 1682
+  文件**，其中 `r9_bw` 6.28 GiB、`~/.cache/enginetailor` 6.52 GiB；显式
+  `--cache` 的下限检查与缺失即失败保持原样。
+- **F4 worktree — 已落地为可执行流程**。preflight 警告直接给出下一条命令
+  `bash scripts/prune-merged-worktrees.sh --older-than=2`；文档写明干净的已合并
+  worktree 可删、脏的（有未归档 dev evidence）必须保留；脚本默认行为不变
+  （仍 dry-run，不自动删）。真机 dry-run：`candidates=0 skipped=25`（本机
+  29 worktree）。
+
 ## 2026-11-14 local 测量路径摩擦清单结账（第 56–57 轮，#357 / #361）
 
 本条不是优化杠杆，是**测量路径本身**的账：11 条摩擦（F1–F11）各自的状态，加上第 57
