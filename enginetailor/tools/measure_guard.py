@@ -964,15 +964,30 @@ def preflight(
     # membership is now decided by `known_root` rather than by how the row was
     # produced: a `--cache` path that is a known root counts (deduped to one
     # row), and one that is not is reported without ever entering this total.
+    #
+    # Round 62 (D2): a switch that turned the scan off is not a measurement of
+    # zero.  `--no-default-cache-scan` used to report this total as 0.00, which
+    # reads exactly like "the default roots were scanned and really hold
+    # nothing", so an auditor could conclude "the caches are clean" when nothing
+    # had been measured.  The total is `None` (JSON null) whenever the default
+    # scan did not run; `cache_default_scan: false` stays as the side-evidence,
+    # and an explicit `--cache` row still carries its own size in
+    # `facts.caches`.  The criterion below must skip a null total explicitly:
+    # `None >= x` raises, and coercing it to 0 would forge an "under the limit"
+    # verdict -- "not measured" and "did not exceed" have to stay distinct.
     named_rows = [row for row in cache_rows if row["known_root"]]
     sweep_rows = [row for row in cache_rows if row["source"] == "sweep" and row["exists"]]
-    named_total_gib = sum(row["gib"] for row in named_rows)
-    named_total_files = sum(row["files"] for row in named_rows)
+    if scan_default_caches:
+        named_total_gib: float | None = sum(row["gib"] for row in named_rows)
+        named_total_files: int | None = sum(row["files"] for row in named_rows)
+    else:
+        named_total_gib = None
+        named_total_files = None
     named_existing_dirs = sum(1 for row in named_rows if row["exists"])
     sweep_extra_gib = sum(row["gib"] for row in sweep_rows)
     sweep_extra_files = sum(row["files"] for row in sweep_rows)
-    if (limits.max_cache_gib > 0 and named_total_gib >= limits.max_cache_gib
-            and not cache_oversize):
+    if (named_total_gib is not None and limits.max_cache_gib > 0
+            and named_total_gib >= limits.max_cache_gib and not cache_oversize):
         warnings.append(
             f"known cache roots total {named_total_gib:.2f} GiB "
             f"({named_total_files} files, {named_existing_dirs} existing dir(s)) "

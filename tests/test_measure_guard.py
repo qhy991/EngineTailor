@@ -536,6 +536,8 @@ class HostTests(TempDirTest):
             self.assertEqual(payload["thresholds"]["max_cache_gib"], 8.0)
             self.assertFalse(payload["facts"]["cache_default_scan"])
             self.assertEqual(payload["facts"]["caches"], [])
+            self.assertIsNone(payload["facts"]["named_total_gib"],
+                              "not scanned is null, not 0.0")
 
             code, printed = capture(
                 guard.main,
@@ -548,6 +550,8 @@ class HostTests(TempDirTest):
             self.assertTrue(payload["facts"]["cache_default_scan"])
             self.assertEqual([row["source"] for row in payload["facts"]["caches"]],
                              ["default"])
+            self.assertEqual(payload["facts"]["named_total_gib"], 1.0,
+                             "the default scan did measure this root")
 
     def test_preflight_cli_exit_codes(self):
         patches = self.clean_patches()
@@ -901,6 +905,85 @@ class ExplicitCacheTests(TempDirTest):
                 self.assertEqual(result["facts"]["named_total_gib"], 10.0, label)
                 self.assertEqual(self.criterion_line(result),
                                  self.criterion_line(runs["bare"]), label)
+
+
+class NoScanIsNotZeroTests(TempDirTest):
+    """D2: a scan that did not run is null, not a measured zero.
+
+    Round 60 listed this as a medium-severity drift: with
+    `--no-default-cache-scan` the guard printed `named_total_gib: 0.00`, the
+    same reading as a host whose known roots were scanned and are actually
+    empty.  The side-evidence existed (`cache_default_scan: false`), but the
+    number itself answered "the caches are clean" when nothing had been
+    measured -- the F6 failure, an answer that is wrong rather than absent.
+
+    `0.0` is still a legitimate value: it is what a *completed* scan of an
+    empty root returns, and one test below pins that so the fix does not turn
+    a measurement into a null.  The criterion must skip the null explicitly;
+    comparing it would raise, and treating it as 0 would forge "under the
+    limit".
+    """
+
+    def run_preflight(self, rows, **kwargs):
+        def state(path):
+            return dict(rows[str(path)], path=str(path))
+
+        patches = [patch for patch in self.clean_patches()
+                   if patch.attribute not in ("cache_state", "default_cache_paths")]
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+        with mock.patch.object(guard, "cache_state", side_effect=state), \
+             mock.patch.object(guard, "default_cache_paths",
+                               return_value=[Path(path) for path in rows]):
+            return guard.preflight(repo=self.tmp, disk_path=self.tmp, **kwargs)
+
+    @staticmethod
+    def row(gib, files=10):
+        return {"exists": True, "bytes": int(gib * 2 ** 30), "gib": gib,
+                "files": files, "mlpackage": 0, "mlmodelc": 0, "packages": 0}
+
+    def test_no_default_scan_reports_null_for_the_named_total(self):
+        result = self.run_preflight({"/cache/a": self.row(5.0)},
+                                    scan_default_caches=False)
+        facts = result["facts"]
+        self.assertIsNone(facts["named_total_gib"],
+                          "not scanned is null, not 0.0")
+        self.assertIsNone(facts["named_total_files"],
+                          "the file count is the same aggregate")
+        self.assertFalse(facts["cache_default_scan"], "the side-evidence stays")
+        self.assertEqual(facts["caches"], [])
+        self.assertTrue(result["ok"], result["failures"])
+
+    def test_a_completed_scan_that_measured_zero_still_reports_zero(self):
+        result = self.run_preflight({"/cache/empty": self.row(0.0, 0)})
+        facts = result["facts"]
+        self.assertTrue(facts["cache_default_scan"])
+        self.assertIsNotNone(facts["named_total_gib"])
+        self.assertEqual(facts["named_total_gib"], 0.0,
+                         "zero measured is a result, not a missing measurement")
+        self.assertEqual(facts["named_total_files"], 0)
+        self.assertFalse([w for w in result["warnings"]
+                          if w.startswith("known cache roots total")])
+
+    def test_the_criterion_skips_a_null_total_instead_of_comparing_it(self):
+        limits = guard.HostThresholds(max_cache_gib=0.5)
+        result = self.run_preflight({}, scan_default_caches=False, thresholds=limits)
+        self.assertTrue(result["ok"], result["failures"])
+        self.assertIsNone(result["facts"]["named_total_gib"])
+        self.assertFalse([w for w in result["warnings"]
+                          if w.startswith("known cache roots total")],
+                         "skipped is not the same line as under the limit")
+
+    def test_an_explicit_row_keeps_its_measurement_when_the_total_is_null(self):
+        result = self.run_preflight({"/big": self.row(9.0)}, caches=["/big"],
+                                    scan_default_caches=False)
+        self.assertIsNone(result["facts"]["named_total_gib"])
+        rows = result["facts"]["caches"]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["gib"], 9.0,
+                         "the row was measured; only the total is unknown")
+        self.assertFalse(rows[0]["known_root"])
 
 
 class ThresholdCompletenessTests(TempDirTest):

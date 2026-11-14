@@ -774,7 +774,7 @@ owner 要求列出「文档说 A、实际做 B」的其他地方。以下**都�
 | # | 位置 | 文档/字段说 | 实际 | 严重度 |
 |---|---|---|---|---|
 | D1 | `facts.thresholds` | 这是本次判据的全部阈值（10 项） | **漏了 `WORKTREE_WARN = 20`** —— 模块里写死、不可配、**本机真的触发了**（30 > 20）。读 JSON 的人以为阈值看全了 | **高** — **第 61 轮已修，见 §9.2f**（含全常量审计表 + AST 回归守卫） |
-| D2 | `--no-default-cache-scan` 下的 `named_total_gib` | — | 报 **`0.00`**，和「量了确实是 0」长得一样；要靠旁边 `cache_default_scan: false` 才分辨。**对照组 `--no-process-scan` 是对的写法**：`scanned: 0` + `error: "not scanned"` | 中 |
+| D2 | `--no-default-cache-scan` 下的 `named_total_gib` | — | 报 **`0.00`**，和「量了确实是 0」长得一样；要靠旁边 `cache_default_scan: false` 才分辨。**对照组 `--no-process-scan` 是对的写法**：`scanned: 0` + `error: "not scanned"` | 中 — **第 62 轮已修，见 §9.2g**（null + 判据显式跳过 + 全 `facts` 字段审计表） |
 | D3 | `--cache` 与 `--cache-sweep` 的交互 | sweep 报「名单外的缓存」 | 加 `--cache ~/.cache` 后 **2 个 sweep 行全部消失**（被显式祖先吸收）。本轮**刻意未动**：sweep 是信息行不是判据，但形状相同 | 中 |
 | D4 | `--min-cache-gib` / `--min-cache-packages` | — | **两个参数根本没有 help 文本**；且它们**只作用于 `--cache` 行、不作用于已知根**，这一点哪里都没写 | 低 |
 
@@ -816,6 +816,66 @@ D2/D3/D4 都是「某些组合下某个输出可误读」，**D1 是「清单本
   有一条测试专门钉这个（500 个 worktree 仍 `ok: true`），拒绝仍然只走 `--max-worktrees`。
 - **真机验证**：`facts.thresholds` 现在 **11 项**，27 个 worktree 触发告警；
   `--worktree-warn 50` 后 `thresholds.worktree_warn` 变 50、告警消失、判据其余部分一字不动。
+
+### 9.2g D2：不测的量必须是 `null`，不是 0（第 62 轮，#378）
+
+D2 是 §9.2e 表里的第二条，也是同一天第三次撞上同一类错误（D1 清单不完整、孤儿扫描的
+`suspects: []`、D2 的 `0.00`）。它的危害不是数字难看，而是**审计者会据此得出错误结论**：
+「合计 0 → 缓存很干净」，而实际是**压根没量**。这和 D1 同病：**它回答了，而且答错了**（F6）。
+
+- **修法（只改「没量」怎么表示，不改判据语义）**：
+  - `--no-default-cache-scan` 时 `facts.named_total_gib` 输出 **`null`**；`named_total_files`
+    是同一个合计的文件数，一起变 `null`（留下 `gib: null, files: 0` 只会把同一个谎再说一遍）；
+  - `cache_default_scan: false` 保留为旁证；
+  - 判据处显式 `named_total_gib is not None` **跳过**：`None >= x` 会抛异常，而按 0 比较会把
+    「没量」伪装成「没超标」——「跳过」与「没超标」必须能分开；
+  - 显式 `--cache` 行**仍然实测**（自己的 GiB/文件数留在 `facts.caches` 里），只有
+    「已知根合计」这个聚合在扫描关闭时是未知的。
+- **`0.0` 不能一起改 null**：完成扫描、确实为空，返回 `0.0` 就是**测量结果**。测试把两边都钉住
+  （见下），只把「扫描没跑」变成 null。
+- **真机四跑**（同一台机器，`--no-process-scan`；修前/修后各两跑）：
+
+  | 跑法 | `cache_default_scan` | `named_total_gib` 修前 → 修后 | `named_total_files` 修前 → 修后 |
+  |---|---|---|---|
+  | 默认扫描 | `true` | `6.612379…` → `6.612379…` | `1146` → `1146` |
+  | `--no-default-cache-scan` | `false` | **`0` → `null`** | **`0` → `null`** |
+  | `--cache ~/.cache/huggingface` + `--no-default-cache-scan` | `false` | **`0` → `null`**（该行仍报 `1.891952…`） | **`0` → `null`** |
+
+  判据（`--max-cache-gib 6.6`，本机合计 6.61）：默认扫描**有**判据行
+  `known cache roots total 6.61 GiB (1146 files, 18 existing dir(s)) >= max_cache_gib 6.60 GiB`；
+  同阈值 + `--no-default-cache-scan` **没有**判据行、`ok: true`、`named_total_gib: null` ——
+  「跳过」在 JSON 里是一个 null，而不是一个像「没超标」的 0。
+- **影响面（谁依赖 `named_total_gib == 0`）**：仓库内 `grep` 只有本工具自己的 `max_cache_gib`
+  判据和它自己的测试读这个字段，没有驱动/脚本消费 preflight JSON；默认扫描路径的数值
+  **一字未变**（上表第一行）。外部读者若把 null 当 0 用，会在 `None >= x` 处**响亮地坏掉**，
+  而不是安静地得到「没超标」——这正是要的。
+- **同类审计：`facts` 的每个字段在「没量」时是什么**（源码/运行时读出，15 个键）：
+
+  | 字段 | 未测量时的值 | 能不能区分「没量」与「量了是 0/空」 | 判定 |
+  |---|---|---|---|
+  | `named_total_gib` | 修前 `0` → 修后 `null` | 修后能 | **本轮修（D2）** |
+  | `named_total_files` | 修前 `0` → 修后 `null` | 修后能 | **本轮修（同一合计）** |
+  | `sweep_extra_gib` / `sweep_extra_files` | `0` / `0` | **不能**：`facts` 里没有 `cache_sweep` 布尔，「`--cache-sweep` 没开」和「扫了、一个都没找到」同形 | **同形态，本轮不修**（信息行、无判据；按 §9.2e 的流程等 owner 排） |
+  | `disk_free_gib` | `null` | 能（同时进 failures） | 已正确 |
+  | `swap_used_mib` | `null` | 能（同时进 warnings） | 已正确 |
+  | `load1` | `null` | 能 | 已正确 |
+  | `thermal_pressure` | `null` | 能 | 已正确 |
+  | `caches` | `[]`（关扫描且无 `--cache`） | 能：`cache_default_scan: false`；行本身是「扫了哪些」 | 已正确（§9.2e 已认可） |
+  | `caches[].gib`（根不存在） | `0.0` | 能：同行 `exists: false` | 已正确 |
+  | `metal_locks` | `[]` | 能：空 = 没有锁路径存在；lsof 答不了时行内 `holder_pids: null` | 已正确 |
+  | `worktrees.count` | `null` + `error` | 能 | 已正确 |
+  | `worktrees.paths` | `[]` | 能（`count: null` / `error` 同时出现） | 已正确 |
+  | `orphan_processes.scanned` / `suspects` | `0` / `[]` + `error: "not scanned"` | 能（§9.2e 点名的正确对照组） | 已正确 |
+  | `repo` / `disk_path` | —（字符串，不是测量） | — | 不适用 |
+  | `cache_default_scan` | —（旁证本身） | — | 保留 |
+
+  **15 个键里两条是同一个 D2 合计（本轮修），一条 `sweep_extra_*` 是同形态但无判据
+  （本轮只审不修），其余 11 个早就用了 null / 显式 error / 伴随字段**——这是疏漏，不是设计习惯。
+- **证据**：`NoScanIsNotZeroTests` 4 条 + CLI 断言加强；5 个用例对修前代码实跑 **4 红 1 绿**
+  （绿的是「完成扫描确实为空 → 0.0」，它本来就该绿，是防过度修正的钉子）。
+  `tests/test_measure_guard.py` **82 条全绿**（+4）。本机 Python 环境缺 `torch`，
+  全套 `discover` 的导入型 error 属环境缺失，未作为本轮证据。
+- 零设备、零 driver/oracle、零已有 run 证据改动。
 
 ### 9.3 F4：worktree 告警直接给下一条命令
 
