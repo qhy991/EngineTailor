@@ -458,8 +458,8 @@ class HostTests(TempDirTest):
         self.assertEqual(result["facts"]["cache_default_scan"], True)
         self.assertEqual([row["source"] for row in result["facts"]["caches"]],
                          ["default", "default", "default"])
-        self.assertEqual(result["facts"]["cache_total_gib"], 10.0)
-        self.assertEqual(result["facts"]["cache_total_files"], 300)
+        self.assertEqual(result["facts"]["named_total_gib"], 10.0)
+        self.assertEqual(result["facts"]["named_total_files"], 300)
         joined = " ".join(result["warnings"])
         self.assertIn("known cache roots total 10.00 GiB", joined)
         self.assertIn("先看缓存再看 worktree", joined)
@@ -513,7 +513,7 @@ class HostTests(TempDirTest):
             )
         self.assertEqual(len(result["facts"]["caches"]), 1)
         self.assertEqual(result["facts"]["caches"][0]["source"], "explicit")
-        self.assertEqual(result["facts"]["cache_total_gib"], 1.0)
+        self.assertEqual(result["facts"]["named_total_gib"], 1.0)
         joined = " ".join(result["warnings"])
         self.assertIn("cache /cache is 1.00 GiB", joined)
 
@@ -693,6 +693,98 @@ class CacheSweepTests(TempDirTest):
         self.assertFalse(result["ok"])
         failure = next(f for f in result["failures"] if "free disk" in f)
         self.assertIn("--cache-sweep", failure)
+
+
+class CacheTotalTests(TempDirTest):
+    """The switch may add information; it may not move the criterion.
+
+    Round 59 measured `--cache-sweep` doing both: the line named "known cache
+    roots total" counted the swept rows as well (18.16 GiB against 15.26 GiB on
+    this host), and a swept root over the limit suppressed that line entirely
+    through the shared oversize flag.  A name that reports a different number
+    than it says is the F6 failure again -- it answers, and answers wrongly.
+    """
+
+    def run_preflight(self, named, swept, **kwargs):
+        """`named` and `swept` map a path to its GiB; `swept` is what the sweep found."""
+        sizes = dict(named)
+        sizes.update(swept)
+
+        def state(path):
+            gib = sizes[str(path)]
+            return {"path": str(path), "exists": True, "bytes": int(gib * 2 ** 30),
+                    "gib": gib, "files": 10, "mlpackage": 0, "mlmodelc": 0,
+                    "packages": 0}
+
+        patches = [patch for patch in self.clean_patches()
+                   if patch.attribute not in ("cache_state", "default_cache_paths")]
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+        with mock.patch.object(guard, "cache_state", side_effect=state), \
+             mock.patch.object(guard, "default_cache_paths",
+                               return_value=[Path(path) for path in named]), \
+             mock.patch.object(guard, "cache_sweep_paths",
+                               return_value=[Path(path) for path in swept]):
+            return guard.preflight(repo=self.tmp, disk_path=self.tmp, **kwargs)
+
+    NAMED = {"/cache/a": 5.0, "/cache/b": 5.0}
+    SWEPT = {"/cache/outside": 4.0}
+
+    def test_the_known_roots_total_counts_only_the_known_roots(self):
+        result = self.run_preflight(self.NAMED, self.SWEPT, cache_sweep=True)
+        self.assertEqual(result["facts"]["named_total_gib"], 10.0,
+                         "4 GiB nobody named is not part of the named total")
+        self.assertEqual(result["facts"]["named_total_files"], 20)
+        joined = " ".join(result["warnings"])
+        self.assertIn("known cache roots total 10.00 GiB (20 files, 2 existing dir(s))",
+                      joined)
+        self.assertNotIn("14.00 GiB", joined)
+
+    def test_what_the_sweep_found_is_totalled_on_its_own_line(self):
+        result = self.run_preflight(self.NAMED, self.SWEPT, cache_sweep=True)
+        self.assertEqual(result["facts"]["sweep_extra_gib"], 4.0)
+        self.assertEqual(result["facts"]["sweep_extra_files"], 10)
+        line = next(w for w in result["warnings"] if "outside the known globs" in w)
+        self.assertIn("4.00 GiB (10 files, 1 dir(s))", line)
+        self.assertIn("not counted in the known cache roots total", line)
+
+    def test_the_switch_does_not_change_the_known_roots_verdict(self):
+        """The differential the previous round missed: same host, same answer."""
+        off = self.run_preflight(self.NAMED, self.SWEPT)
+        on = self.run_preflight(self.NAMED, self.SWEPT, cache_sweep=True)
+        for fact in ("named_total_gib", "named_total_files"):
+            self.assertEqual(off["facts"][fact], on["facts"][fact], fact)
+        known = lambda result: [w for w in result["warnings"]
+                                if w.startswith("known cache roots total")]
+        self.assertEqual(known(off), known(on),
+                         "the sweep may add lines, never rewrite this one")
+        self.assertEqual(off["facts"]["sweep_extra_gib"], 0.0)
+        self.assertFalse(any("outside the known globs" in w for w in off["warnings"]),
+                         "no sweep, no sweep line")
+
+    def test_an_oversize_swept_root_does_not_suppress_the_known_roots_total(self):
+        """The second-order half of the same bug.
+
+        The known-roots total is skipped when a single named root already screams.
+        Before round 59 a *swept* root set that same flag, so turning the switch on
+        silenced the total for the rows the switch does not even cover.
+        """
+        result = self.run_preflight(self.NAMED, {"/cache/huge": 20.0}, cache_sweep=True)
+        joined = " ".join(result["warnings"])
+        self.assertIn("known cache roots total 10.00 GiB", joined)
+        self.assertIn("cache /cache/huge is 20.00 GiB", joined)
+        self.assertTrue(result["ok"], result["failures"])
+
+    def test_an_oversize_swept_root_still_earns_the_read_caches_first_advice(self):
+        """Suppressing the criterion must not suppress the lead."""
+        result = self.run_preflight({"/cache/a": 0.5}, {"/cache/huge": 20.0},
+                                    cache_sweep=True)
+        self.assertFalse(
+            [w for w in result["warnings"] if w.startswith("known cache roots total")],
+            "0.5 GiB of named roots is under the limit",
+        )
+        self.assertIn("先看缓存再看 worktree", " ".join(result["warnings"]))
 
 
 class OrphanProcessTests(TempDirTest):

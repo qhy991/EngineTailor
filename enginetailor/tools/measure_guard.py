@@ -875,6 +875,7 @@ def preflight(
 
     cache_rows: list[dict[str, Any]] = []
     cache_oversize = False
+    sweep_oversize = False
     for index, cache in enumerate(cache_paths):
         row = dict(cache_state(cache))
         if index < len(explicit_caches):
@@ -904,7 +905,13 @@ def preflight(
                 f"cache {row['path']} is {row['gib']:.2f} GiB ({row['files']} files) "
                 f">= max_cache_gib {limits.max_cache_gib:.2f} GiB"
             )
-            cache_oversize = True
+            # A swept row is by definition outside the known list, so it must not
+            # set the flag the known-roots total is judged by -- otherwise turning
+            # the switch on would suppress that total's own warning.
+            if row["source"] == "sweep":
+                sweep_oversize = True
+            else:
+                cache_oversize = True
 
     for row in cache_rows:
         if row["source"] == "sweep" and row["exists"]:
@@ -913,18 +920,38 @@ def preflight(
                 "and is not named by the known cache globs"
             )
 
-    cache_total_gib = sum(row["gib"] for row in cache_rows)
-    cache_total_files = sum(row["files"] for row in cache_rows)
-    cache_existing_dirs = sum(1 for row in cache_rows if row["exists"])
-    if (limits.max_cache_gib > 0 and cache_total_gib >= limits.max_cache_gib
+    # "known cache roots total" has to be the total of the known roots.  Round 59
+    # measured it counting the swept rows too (18.16 GiB against 15.26 GiB on this
+    # host), which made the name false and, worse, made --cache-sweep move the
+    # criterion rather than only add information: the same host could pass
+    # max_cache_gib by default and fail it with the diagnostic switch on.  A
+    # criterion that moves with how you measured it is not a criterion.  A swept
+    # root over the limit also suppressed this warning through the shared oversize
+    # flag, silencing the total for rows the switch does not even cover.  So:
+    # named rows decide, swept rows get their own line and are never folded in.
+    named_rows = [row for row in cache_rows if row["source"] != "sweep"]
+    sweep_rows = [row for row in cache_rows if row["source"] == "sweep" and row["exists"]]
+    named_total_gib = sum(row["gib"] for row in named_rows)
+    named_total_files = sum(row["files"] for row in named_rows)
+    named_existing_dirs = sum(1 for row in named_rows if row["exists"])
+    sweep_extra_gib = sum(row["gib"] for row in sweep_rows)
+    sweep_extra_files = sum(row["files"] for row in sweep_rows)
+    if (limits.max_cache_gib > 0 and named_total_gib >= limits.max_cache_gib
             and not cache_oversize):
         warnings.append(
-            f"known cache roots total {cache_total_gib:.2f} GiB "
-            f"({cache_total_files} files, {cache_existing_dirs} existing dir(s)) "
+            f"known cache roots total {named_total_gib:.2f} GiB "
+            f"({named_total_files} files, {named_existing_dirs} existing dir(s)) "
             f">= max_cache_gib {limits.max_cache_gib:.2f} GiB"
         )
         cache_oversize = True
-    if cache_oversize:
+    if sweep_rows:
+        warnings.append(
+            f"caches outside the known globs total {sweep_extra_gib:.2f} GiB "
+            f"({sweep_extra_files} files, {len(sweep_rows)} dir(s)); "
+            "information only -- not counted in the known cache roots total "
+            "and not judged against max_cache_gib"
+        )
+    if cache_oversize or sweep_oversize:
         warnings.append(_CACHE_ADVICE)
 
     worktrees = worktree_report(repo)
@@ -974,8 +1001,14 @@ def preflight(
             "thermal_pressure": thermal,
             "metal_locks": locks,
             "caches": cache_rows,
-            "cache_total_gib": cache_total_gib,
-            "cache_total_files": cache_total_files,
+            # Named one way each: `named_*` is what max_cache_gib judges,
+            # `sweep_extra_*` is information.  The old `cache_total_*` keys are
+            # gone rather than kept as aliases -- a stale reader should break
+            # loudly, not quietly read a number that changed meaning.
+            "named_total_gib": named_total_gib,
+            "named_total_files": named_total_files,
+            "sweep_extra_gib": sweep_extra_gib,
+            "sweep_extra_files": sweep_extra_files,
             "cache_default_scan": scan_default_caches,
             "worktrees": worktrees,
             "orphan_processes": orphans,
