@@ -775,7 +775,7 @@ owner 要求列出「文档说 A、实际做 B」的其他地方。以下**都�
 |---|---|---|---|---|
 | D1 | `facts.thresholds` | 这是本次判据的全部阈值（10 项） | **漏了 `WORKTREE_WARN = 20`** —— 模块里写死、不可配、**本机真的触发了**（30 > 20）。读 JSON 的人以为阈值看全了 | **高** — **第 61 轮已修，见 §9.2f**（含全常量审计表 + AST 回归守卫） |
 | D2 | `--no-default-cache-scan` 下的 `named_total_gib` | — | 报 **`0.00`**，和「量了确实是 0」长得一样；要靠旁边 `cache_default_scan: false` 才分辨。**对照组 `--no-process-scan` 是对的写法**：`scanned: 0` + `error: "not scanned"` | 中 — **第 62 轮已修，见 §9.2g**（null + 判据显式跳过 + 全 `facts` 字段审计表） |
-| D3 | `--cache` 与 `--cache-sweep` 的交互 | sweep 报「名单外的缓存」 | 加 `--cache ~/.cache` 后 **2 个 sweep 行全部消失**（被显式祖先吸收）。本轮**刻意未动**：sweep 是信息行不是判据，但形状相同 | 中 |
+| D3 | `--cache` 与 `--cache-sweep` 的交互 | sweep 报「名单外的缓存」 | 加 `--cache ~/.cache` 后 **2 个 sweep 行全部消失**（被显式祖先吸收）。本轮**刻意未动**：sweep 是信息行不是判据，但形状相同 | 中 — **仍未修**；第 63 轮只修了 `sweep_extra_*` 的 null 表示，**没有动「`--cache` 改变 sweep 报什么」这件事** |
 | D4 | `--min-cache-gib` / `--min-cache-packages` | — | **两个参数根本没有 help 文本**；且它们**只作用于 `--cache` 行、不作用于已知根**，这一点哪里都没写 | 低 |
 
 ### 9.2f D1：`facts.thresholds` 要是判据的全部，不是判据的大部分（第 61 轮，#376）
@@ -876,6 +876,57 @@ D2 是 §9.2e 表里的第二条，也是同一天第三次撞上同一类错误
   `tests/test_measure_guard.py` **82 条全绿**（+4）。本机 Python 环境缺 `torch`，
   全套 `discover` 的导入型 error 属环境缺失，未作为本轮证据。
 - 零设备、零 driver/oracle、零已有 run 证据改动。
+
+### 9.2h 把这个 class 修完，而不是修三个例子（第 63 轮，#381）
+
+`sweep_extra_gib` / `sweep_extra_files` 是第 59/60/62 轮同一个洞的**第三扇门**：
+`--cache-sweep` 默认关，而这两个字段在关着时报 `0` ——
+**「没做发现式扫描」与「扫了、名单外什么都没有」同形**。
+它比 D2 修前还糟一点：`named_total_*` 旁边至少有 `cache_default_scan` 可以解码那个 0，
+而 `facts` 里**根本没有任何字段说得出 sweep 跑没跑**（本轮实测确认 `cache_sweep` 键不存在）。
+
+- **修法沿用 D2 的规则，没有发明新的**：`cache_sweep` 为假 → 两个键 `null`；
+  sweep 跑了但名单外为空 → **保持 `0.0`**（那是测量结果）。
+  并把 `cache_sweep` 布尔加进 `facts`，**让每个扫描在它喂的合计旁边自己声明**，
+  读者不必从一个数去反推它是不是测量值。
+- **owner 要求「审到表里清零」，所以审计不是列字段而是跑开关**。
+  `preflight` 恰好有三个布尔开关；对每个开关，在**一个「扫了就一定有东西」的夹具**上跑两遍，
+  列出 `facts` 里每一个发生变化的标量叶子 —— 变了就说明这个开关喂它，
+  那么开关关着时它必须是 `null`，或者所在块带显式 `error`（`orphan_processes` 一直是这么写的）。
+
+  | 开关 | `facts` 叶子 | 关掉时 | 打开时 | 判定 |
+  |---|---|---|---|---|
+  | `scan_default_caches` | `named_total_gib` / `_files` | `null` | 数 | 第 62 轮已修 |
+  | `cache_sweep` | `sweep_extra_gib` / `_files` | **`0` → `null`** | 数 | **本轮修** |
+  | `scan_processes` | `orphan_processes.scanned` | `0` | 数 | 同块 `error: "not scanned"`，已正确 |
+  | 三者 | `caches[]` / `suspects[]` | 行数变化 | 行数变化 | 明细不是聚合，不适用 |
+
+  **修后表里剩 0 条。** 这是 owner 那句「每修一扇就检查还有没有同形的，直到表里清零」的字面执行结果。
+- **两次夹具事故都出在审计脚本自己身上，值得记**：
+  - 第一遍把 `disk_free_gib` 报成了一个洞 —— 那是**真机磁盘在两次进程读数之间自己动了**。
+    **一个读活体主机的审计，会把主机自己的变动当成发现**；守卫必须把常测探针钉死，否则它是一条会飘的测试。
+  - 第一遍 `scan_processes` 一条差异都没报，因为我给的 ps 夹具只有三列而
+    `orphan_processes` 解析的是 `pid,ppid,etime,command`。
+    **一个什么都没找到的扫描，和一个根本不动的字段，长得一模一样** ——
+    这正是第 57 轮写下的那条，这次是我自己的审计脚本踩的。
+  - 第三次是**本仓自己的守卫抓到我的**：修好的 ps 夹具里写了一个 lane 模块的调用名，
+    而 `ModuleLayout.test_every_documented_command_resolves` 要求
+    **文档里出现的模块调用必须解析得到** —— **一个测试夹具也算文档**，
+    于是全套从 13 红变成 14 红。更有意思的是：我写注释解释这个错误时**又把模块名写了一遍，
+    于是它再次变红**，只好改成不写名字地描述。
+    **这正是本轮在造的那种守卫在别人身上起作用的样子**，而它抓的是我。
+- **本轮真正的交付是 `ScanDeclarationTests`，一条守住整个 class 的机器守卫**。
+  它**从 `preflight` 自己的签名里枚举布尔开关**（`inspect.signature`），
+  所以明年新加的扫描不需要任何人记得回来加一行就会被审到；
+  断言的就是上面那条不变量。**它在本轮之前写不出来** ——
+  `sweep_extra_*` 会让它红，而一条落地即红的守卫不是守卫（这是第 62 轮 PR 里就写下的原话）。
+- **顺带改掉我自己第 59 轮写下的一条测试**：`CacheTotalTests` 里有
+  `assertEqual(off["facts"]["sweep_extra_gib"], 0.0)` —— 它**钉住的正是本轮要修的那个 0**。
+  **一条断言了错误行为的测试，就是这个 bug 活过整套测试的原因**；
+  四轮里它一直是绿的。现在改成 `assertIsNone` 并在旁边写明为什么。
+- **影响面**：`grep` 全仓，`sweep_extra_*` **没有任何生产代码读**（只有本工具与其测试）；
+  判据一字未动 —— 真机两跑 `named_total_gib` 都是 `6.6123794335871935`，
+  `--cache-sweep` 下 `sweep_extra_gib` 仍报 `7.32`（508 文件），只有「没开 sweep」从 `0` 变成 `null`。
 
 ### 9.3 F4：worktree 告警直接给下一条命令
 

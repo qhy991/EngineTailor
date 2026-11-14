@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import ast
 import contextlib
+import inspect
 import io
 import json
 import os
@@ -765,7 +766,11 @@ class CacheTotalTests(TempDirTest):
                                 if w.startswith("known cache roots total")]
         self.assertEqual(known(off), known(on),
                          "the sweep may add lines, never rewrite this one")
-        self.assertEqual(off["facts"]["sweep_extra_gib"], 0.0)
+        # Round 59 wrote `assertEqual(..., 0.0)` here, which pinned the very bug
+        # round 63 fixed: with no sweep this total is not zero, it is unmeasured.
+        # A test asserting the wrong behaviour is how a bug survives a suite.
+        self.assertIsNone(off["facts"]["sweep_extra_gib"],
+                          "no sweep means unmeasured, not 'nothing out there'")
         self.assertFalse(any("outside the known globs" in w for w in off["warnings"]),
                          "no sweep, no sweep line")
 
@@ -1099,6 +1104,182 @@ class ThresholdCompletenessTests(TempDirTest):
         }):
             result = guard.preflight(repo=self.tmp, disk_path=self.tmp)
         self.assertTrue(result["ok"], "worktree_warn warns; --max-worktrees refuses")
+
+
+class SweepNotRunTests(TempDirTest):
+    """Round 63: the third door into the hole round 62 closed for D2.
+
+    `--cache-sweep` is off by default, and `sweep_extra_gib` / `_files` used to
+    report 0 when it was off -- the same reading as a sweep that ran and found
+    nothing outside the globs.  It was worse than D2 was: `named_total_*` at
+    least had `cache_default_scan` beside it, while `facts` carried no field at
+    all saying whether the sweep had run, so a reader had nothing to decode the
+    0 with.  The rule is D2's, unchanged: unmeasured is null, and a scan that
+    ran and found nothing still reports 0.0.
+    """
+
+    NAMED = {"/cache/a": 5.0}
+    OUTSIDE = {"/cache/outside": 4.0}
+
+    def run_preflight(self, named, swept, **kwargs):
+        sizes = dict(named)
+        sizes.update(swept)
+
+        def state(path):
+            gib = sizes[str(path)]
+            return {"path": str(path), "exists": True, "bytes": int(gib * 2 ** 30),
+                    "gib": gib, "files": 10, "mlpackage": 0, "mlmodelc": 0,
+                    "packages": 0}
+
+        patches = [patch for patch in self.clean_patches()
+                   if patch.attribute not in ("cache_state", "default_cache_paths")]
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+        with mock.patch.object(guard, "cache_state", side_effect=state), \
+             mock.patch.object(guard, "default_cache_paths",
+                               return_value=[Path(path) for path in named]), \
+             mock.patch.object(guard, "cache_sweep_paths",
+                               return_value=[Path(path) for path in swept]):
+            return guard.preflight(repo=self.tmp, disk_path=self.tmp, **kwargs)
+
+    def test_the_sweep_total_is_null_when_the_sweep_did_not_run(self):
+        facts = self.run_preflight(self.NAMED, self.OUTSIDE)["facts"]
+        self.assertIsNone(facts["sweep_extra_gib"],
+                          "nobody swept; 0 would claim nothing is out there")
+        self.assertIsNone(facts["sweep_extra_files"])
+
+    def test_a_sweep_that_found_nothing_still_reports_zero(self):
+        """The over-correction guard: null means unmeasured, not 'nothing found'."""
+        facts = self.run_preflight(self.NAMED, {}, cache_sweep=True)["facts"]
+        self.assertIsNotNone(facts["sweep_extra_gib"], "the sweep did run")
+        self.assertEqual(facts["sweep_extra_gib"], 0.0)
+        self.assertEqual(facts["sweep_extra_files"], 0)
+
+    def test_a_sweep_that_found_something_reports_the_number(self):
+        facts = self.run_preflight(self.NAMED, self.OUTSIDE, cache_sweep=True)["facts"]
+        self.assertEqual(facts["sweep_extra_gib"], 4.0)
+        self.assertEqual(facts["sweep_extra_files"], 10)
+
+    def test_facts_declares_whether_the_sweep_ran(self):
+        """D2 had `cache_default_scan` to decode its 0 with; this had nothing."""
+        off = self.run_preflight(self.NAMED, self.OUTSIDE)["facts"]
+        on = self.run_preflight(self.NAMED, self.OUTSIDE, cache_sweep=True)["facts"]
+        self.assertFalse(off["cache_sweep"])
+        self.assertTrue(on["cache_sweep"])
+
+    def test_the_criterion_never_sees_the_sweep_total(self):
+        """Rounds 59/60 took the sweep out of the verdict; null must not put it back."""
+        limits = guard.HostThresholds(max_cache_gib=4.5)
+        runs = {
+            "off": self.run_preflight(self.NAMED, self.OUTSIDE, thresholds=limits),
+            "on": self.run_preflight(self.NAMED, self.OUTSIDE, thresholds=limits,
+                                     cache_sweep=True),
+        }
+        for label, result in runs.items():
+            self.assertTrue(result["ok"], label)
+            self.assertEqual([w for w in result["warnings"]
+                              if w.startswith("known cache roots total")], [], label)
+
+
+class ScanDeclarationTests(TempDirTest):
+    """The machine guard for this whole class, not a list of the three doors.
+
+    Rounds 59, 60, 62 and 63 all fixed the same shape: a scan that did not run
+    reporting a number that reads like a measurement.  Round 61 showed what
+    closes a class rather than an instance -- a test that derives the answer from
+    the module instead of restating it.  This one enumerates `preflight`'s
+    boolean switches from its own signature, so a scan added next year is
+    audited without anyone remembering to add it here, and asserts the invariant
+    that all four rounds were really about:
+
+        a `facts` value that changes when a switch is flipped is fed by that
+        switch, so with the switch off it must be null -- or sit in a block
+        carrying an explicit `error` sentinel, which is how `orphan_processes`
+        has always said "not scanned".
+
+    It could not be written before this round: `sweep_extra_*` would have failed
+    it, and a guard that is red on landing is not a guard.
+    """
+
+    # A wait loop, the shape PS_TABLE above already uses.  The first draft of
+    # this fixture invoked a lane module by name and tripped this repo's own
+    # ModuleLayout guard, which requires every documented module invocation to
+    # resolve -- a test fixture reads as documentation.  Naming the module here,
+    # even to explain the mistake, trips it again, so it is described instead.
+    PROC_TABLE = ("  PID  PPID     ELAPSED COMMAND\n"
+                  " 4242     1 10-00:00:00 /bin/zsh -c until [ -s results/aa-0.log ];"
+                  " do sleep 20; done\n")
+
+    def switches(self):
+        """Every boolean knob preflight takes, read off its own signature."""
+        return sorted(
+            name for name, parameter in
+            inspect.signature(guard.preflight).parameters.items()
+            if isinstance(parameter.default, bool)
+        )
+
+    def run_preflight(self, **kwargs):
+        named, outside = Path("/cache/named"), Path("/cache/outside")
+        sizes = {str(named): 5.0, str(outside): 4.0}
+
+        def state(path):
+            gib = sizes.get(str(path), 1.0)
+            return {"path": str(path), "exists": True, "bytes": int(gib * 2 ** 30),
+                    "gib": gib, "files": 10, "mlpackage": 0, "mlmodelc": 0,
+                    "packages": 0}
+
+        patches = [patch for patch in self.clean_patches()
+                   if patch.attribute not in ("cache_state", "default_cache_paths")]
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+        with mock.patch.object(guard, "cache_state", side_effect=state), \
+             mock.patch.object(guard, "default_cache_paths", return_value=[named]), \
+             mock.patch.object(guard, "cache_sweep_paths", return_value=[outside]):
+            return guard.preflight(repo=self.tmp, disk_path=self.tmp,
+                                   process_table=self.PROC_TABLE, **kwargs)
+
+    @staticmethod
+    def scalars(node, prefix=""):
+        """Numeric leaves only.  A bool declares a switch; a list is detail."""
+        out = {}
+        if isinstance(node, dict):
+            for key, value in node.items():
+                out.update(ScanDeclarationTests.scalars(
+                    value, f"{prefix}.{key}" if prefix else key))
+        elif isinstance(node, (bool, str, list)) or node is None:
+            if node is None:
+                out[prefix] = None
+        else:
+            out[prefix] = node
+        return out
+
+    def test_every_switch_is_discovered_from_the_signature(self):
+        """If this list ever shrinks, the audit below silently stopped auditing."""
+        self.assertEqual(self.switches(),
+                         ["cache_sweep", "scan_default_caches", "scan_processes"])
+
+    def test_no_switch_reports_a_number_for_a_scan_that_did_not_run(self):
+        for switch in self.switches():
+            off_facts = self.run_preflight(**{switch: False})["facts"]
+            on_facts = self.run_preflight(**{switch: True})["facts"]
+            off, on = self.scalars(off_facts), self.scalars(on_facts)
+            for path in sorted(set(off) | set(on)):
+                before, after = off.get(path), on.get(path)
+                if before == after or before is None:
+                    continue
+                block = path.split(".")[0] if "." in path else None
+                sentinel = off_facts.get(block, {}).get("error") if block else None
+                remedy = (f"put an explicit error in facts.{block} the way "
+                          "orphan_processes does" if block else
+                          "have facts.%s report null when the scan is off" % path)
+                self.assertIsNotNone(
+                    sentinel,
+                    f"facts.{path} is {before!r} with {switch}=False and {after!r} "
+                    f"with it on, so the switch feeds it -- but a reader cannot "
+                    f"tell that number from a measurement. Fix: {remedy}.",
+                )
 
 
 class OrphanProcessTests(TempDirTest):

@@ -984,8 +984,20 @@ def preflight(
         named_total_gib = None
         named_total_files = None
     named_existing_dirs = sum(1 for row in named_rows if row["exists"])
-    sweep_extra_gib = sum(row["gib"] for row in sweep_rows)
-    sweep_extra_files = sum(row["files"] for row in sweep_rows)
+    # Round 63: the third door into the hole round 62 closed for the known-roots
+    # total.  `--cache-sweep` is off by default, and these two reported 0 when it
+    # was off -- the same reading as a sweep that ran and found nothing outside
+    # the globs.  It was worse than D2 was: `named_total_*` at least had
+    # `cache_default_scan` beside it, while `facts` carried no field at all that
+    # said whether the sweep had run, so there was nothing to decode the 0 with.
+    # Same rule as D2, not a new one: unmeasured is None, and a sweep that ran
+    # and found nothing still reports 0.0, because that is a measurement.
+    if cache_sweep:
+        sweep_extra_gib: float | None = sum(row["gib"] for row in sweep_rows)
+        sweep_extra_files: int | None = sum(row["files"] for row in sweep_rows)
+    else:
+        sweep_extra_gib = None
+        sweep_extra_files = None
     if (named_total_gib is not None and limits.max_cache_gib > 0
             and named_total_gib >= limits.max_cache_gib and not cache_oversize):
         warnings.append(
@@ -994,7 +1006,11 @@ def preflight(
             f">= max_cache_gib {limits.max_cache_gib:.2f} GiB"
         )
         cache_oversize = True
+    # `sweep_rows` is non-empty only when the sweep ran, so the totals are not
+    # None here; the assert states that rather than leaving the reader to prove
+    # it, because a format of None raises at the worst possible moment.
     if sweep_rows:
+        assert sweep_extra_gib is not None and sweep_extra_files is not None
         warnings.append(
             f"caches outside the known globs total {sweep_extra_gib:.2f} GiB "
             f"({sweep_extra_files} files, {len(sweep_rows)} dir(s)); "
@@ -1055,11 +1071,19 @@ def preflight(
             # `sweep_extra_*` is information.  The old `cache_total_*` keys are
             # gone rather than kept as aliases -- a stale reader should break
             # loudly, not quietly read a number that changed meaning.
+            #
+            # Both pairs are null when their scan did not run and a number
+            # (possibly 0.0) when it did: `named_total_*` keys off
+            # `cache_default_scan`, `sweep_extra_*` off `cache_sweep`.  Readers
+            # branch on null rather than coerce it; see the criterion above.
             "named_total_gib": named_total_gib,
             "named_total_files": named_total_files,
             "sweep_extra_gib": sweep_extra_gib,
             "sweep_extra_files": sweep_extra_files,
             "cache_default_scan": scan_default_caches,
+            # Each scan declares itself next to the totals it feeds, so a reader
+            # never has to infer from a number whether it is a measurement.
+            "cache_sweep": cache_sweep,
             "worktrees": worktrees,
             "orphan_processes": orphans,
         },
@@ -1432,7 +1456,9 @@ def _add_preflight_arguments(parser: argparse.ArgumentParser) -> None:
         "--cache-sweep",
         action="store_true",
         help="also look one level under the cache roots for directories the globs "
-             "do not name (slower: 1.8-5.1 s against 0.4 s here); use when disk space is the complaint",
+             "do not name (slower: 1.8-5.1 s against 0.4 s here); use when disk space is the complaint. "
+             "Without it sweep_extra_gib/_files report null -- the sweep did not run, "
+             "which is not the same fact as sweeping and finding nothing",
     )
     parser.add_argument(
         "--cache-sweep-min-gib",
