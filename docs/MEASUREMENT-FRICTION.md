@@ -21,7 +21,7 @@
 | F1 | `--baseline` 传短 SHA，A 臂跑完才报 `timed arm source differs` | 浪费一次完整 ABBA ~40 min | **已修**（护栏） |
 | F2 | `--out` 必须不存在（`exist_ok=False`） | rerun 直接崩 | **已修**（护栏；第 58 轮让 `complete` 认 `RESULT.md`） |
 | F3 | 多个 driver 各自实现 Arm/lock/guard，手搓脚本踩短 SHA | 正交性差，同一 bug 反复出现 | 部分（共享前置/护栏；driver 未重构） |
-| F4 | worktree 只增不删，`git worktree add` 会卡 | 94 worktree / 10 GiB，一次卡 1h20m | **已落地**（第 58 轮：预检直接给下一条命令；脚本默认仍 dry-run） |
+| F4 | worktree 只增不删，`git worktree add` 会卡 | 94 worktree / 10 GiB，一次卡 1h20m | **已落地**（第 58 轮：预检直接给下一条命令 §9.3；脚本自身三缺陷已修 §9.3b；默认仍 dry-run） |
 | F5 | 预注册轮与普通轮合并方式不同（是否删分支） | 证据分支被误删，时间顺序消失 | 文档已修（#352），本轮不重复 |
 | F6 | 磁盘/CoreML 缓存没有前置检查 | 多次 VOID，一次白跑 30 min | **已修**（第 58 轮补默认缓存根扫描 + 上限告警） |
 | F7 | 测量脚本没有「这条 run 的判据是什么」的内建校验 | 靠人记，可能整轮不可用 | **已修**（护栏） |
@@ -613,6 +613,43 @@ $ python3 -m enginetailor.tools.measure_guard preflight --repo .
   glob 家族展开、glob 同时命中父/子目录时保留子目录行；另有 CLI 用例证明
   `max_cache_gib` 与 `--no-default-cache-scan` 都真正生效。
 
+### 9.2b `--cache-sweep`：名单之外的那一类（第 58 轮合并两份实现时补入）
+
+§9.2 的 glob 家族是**快的默认路径**（0.4 s），它回答的是「我知道的那些缓存有多大」。
+但家族只找得到**有人想到要写进去**的名字，而第 58 轮这次磁盘告警的起因恰恰相反——
+owner 先去清了 worktree，清完才发现真凶是个没人想到的缓存。
+
+- **修法**：`--cache-sweep`（**默认关**）在已知根的父目录下**发现一层**，只留
+  **名单没命中**且 **≥ `--cache-sweep-min-gib`（默认 0.5 GiB）**的目录，
+  标成 `source: "sweep"`，**即使没超 `max_cache_gib` 也单独报一句**
+  `is N GiB (M files) and is not named by the known cache globs`——
+  因为它的价值在「名单外」，不在「超标」。
+- **为什么是开关而不是默认**：发现式要走遍所有兄弟目录，实测 **5.1 s vs 0.4 s**。
+  **磁盘门的 failure 文案里直接写了这个开关**（「磁盘告警时加 `--cache-sweep`
+  找名单外的缓存」）——一个没人知道的开关等于没有开关，所以它必须出现在人真正会
+  读到的那一行上，而不是只在 `--help` 里。
+- **真机实测（2026-11-14，本机）**，这是它存在的理由：
+
+  | 目录 | 大小 | §9.2 的 glob 家族 |
+  |---|---|---|
+  | `~/.cache/e9-5c7cb28e`（`mflux` / `qwen-mlx` 模型） | **10.79 GiB / 27301 文件** | ❌ 看不见 |
+  | `~/Library/Caches/huggingface` | 1.89 GiB | ❌ |
+  | `~/.cache/apxinf` | 1.01 GiB | ❌（家族只名了 `~/Library/Caches/apxinf*`） |
+  | `~/Library/Caches/python` | 0.79 GiB | ❌ |
+  | `~/Library/Caches/Homebrew` | 0.78 GiB | ❌ |
+
+  **名单外的单个目录 10.79 GiB，比名单内最大的一项（6.52 GiB）还大，也比 22 项
+  合计（15.26 GiB）的三分之二多。** 这不是 glob 写得不好——`e9-5c7cb28e` 这个名字
+  里没有任何东西说明它是缓存，**任何名单都只能在有人先告诉它之后才找得到**。
+  两者因此是互补的，不是替代：家族快、天天跑；sweep 慢、磁盘告警时跑。
+- **当场演示**：本轮验证时磁盘恰好掉到 **14.35 GiB**（< 15.00 门槛），默认
+  preflight 报 failure 并在同一行给出 `--cache-sweep`；照做跑一次，上表就是输出。
+- **证据**：`CacheSweepTests` 6 个用例，夹具用的就是真机上那个 `vproj_compile_probe`
+  形状——glob 只命中 `apxinf-lane`、sweep 命中名单外的那个（**这条是这个开关的
+  存在理由，必须有测试，否则就是「写了但没验证」**）；另含默认关（扫描函数一旦被
+  调用就断言失败）、报 GiB+文件数、只 warning 不 failure、阈值挡住 1 MiB 的小目录
+  （扫出一堆兄弟目录是噪声不是检查）、以及**磁盘 failure 文案里确实提到这个开关**。
+
 ### 9.3 F4：worktree 告警直接给下一条命令
 
 - **修法**：`preflight` 的 worktree warning 现在直接给出
@@ -626,6 +663,59 @@ $ python3 -m enginetailor.tools.measure_guard preflight --repo .
 - **证据**：`test_cache_package_floor_and_worktree_gate` 断言警告里直接含
   `scripts/prune-merged-worktrees.sh --older-than=2`、`safe to remove`、
   `dirty`、`must be kept`；真机 dry-run 见 §9.4。
+
+### 9.3b 清理脚本自己的三个缺陷（§9.3 让人去跑它，所以它得是对的）
+
+§9.3 把 `scripts/prune-merged-worktrees.sh` 写进了告警，于是第 57 轮第一次真机跑它
+的 dry-run——输出和 `git worktree list` **对不上账**：报 `candidates=0 skipped=24`
+而注册数是 28，并且它打印的第一行是**主 checkout**，被当成普通候选。
+
+- **`PRIMARY` 在 worktree 里算错**。脚本用 `git rev-parse --show-toplevel` 当主
+  checkout，而在 worktree 里这返回的是**当前 worktree**。注释里承诺的安全条件
+  (a)「不是主 checkout」因此**从未判到**：真正的主 checkout 作为普通候选进了循环，
+  而它的常态是 clean 且 HEAD = `main`（必然是集成分支的祖先），所以会被打印成
+  `WOULD REMOVE`。**实际删不掉**——一次性 repo 实测，`git worktree remove --force`
+  对主 working tree 直接 `fatal: '…' is a main working tree`。
+  **所以坏的是答案，不是删除**，而这是两者里更糟的那个（F6 同一条教训）。
+  修法：`PRIMARY` 取 `git worktree list --porcelain` 的第一条。
+  **同时必须补第二条守卫**：原来那行**顺带**挡住了「当前 worktree」，改对之后当前
+  worktree 就成了合格候选——那等于删掉自己脚下的目录。现在两条都显式打印。
+- **失效注册静默消失**。目录已不存在的注册被 `[ -d "$path" ] || continue` 跳过，
+  **连 `skipped` 都不计**，所以总数对不上。它们正是 `git worktree prune` 管的东西。
+  现在单列 `STALE` 并给出那条命令，汇总行改成
+  `candidates=N skipped=N stale=N registrations=N`，三者之和等于注册数。
+- **不传 `--older-than` 时理由串打印 `not older than ?d`**，看着像缺值。已条件化。
+
+**真机复核（2026-11-14，本机 29 个注册）**：修前 `0 + 24 ≠ 28`，修后
+`candidates=1 skipped=25 stale=3 registrations=29`，**1+25+3 = 29 对上了**。
+
+**哪些会被提议、哪些一律保留**（同一次实测的分布）：
+
+| 类别 | 数 | 处理 |
+|---|---|---|
+| 已合并 + 干净 | 0 | **唯一会被提议的一类** |
+| 仅未合并（干净） | 9 | 保留；`--older-than=N` 才会提议 |
+| 未合并且脏 | 11 | 保留 |
+| 已合并但脏 | 4 | 保留 |
+| 结构性跳过（主 checkout / 当前 worktree） | 2 | 永不提议 |
+| 目录已不存在 | 3 | `STALE`，交给 `git worktree prune` |
+
+**脏的一律保留**（未归档的 `devlocal/` 证据），这是脚本第一天就写对的事。但注意
+**主导原因不是「脏」而是「分支未合并」**：脏的 15 个，而 26 个存在的 worktree 里
+24 个未合并——因为 **PR 都是 squash-merge，合并过的分支的 commit 永远不是 `main`
+的祖先**，条件 (c) 对它们从不触发。这正是 `--older-than` 这个逃生口存在的理由，
+也是 §9.3 的告警里给的命令带 `--older-than=2` 的原因。
+
+**一条顺带量到的危险**：修后那唯一的候选 `receipt-complete-fix-…`，是**另一个
+agent 正在用**的 worktree——脚本跑的那一刻它刚建好、还没落笔，所以 clean 且 HEAD
+已在 `main` 上，完全符合「可删」；几分钟后它就脏了。
+**「clean + merged」不等于「做完了」**，刚建好的 agent worktree 和用完该扔的长得
+一模一样。这是 `--apply` 永远不该自动化的理由。
+
+**证据**：`tests/test_prune_worktrees.py` 10 个用例（主 checkout / 当前 worktree /
+`STALE` / 计数对账 / 阳性对照「干净且已合并的仍然会被提议」/ 脏的被拒 / `?d` /
+dry-run 一个都不删）。用 unittest 而非 pytest：**本机没有 pytest，跑不了的测试不算
+证据**。
 
 ### 9.4 本轮真机证据（零设备）
 

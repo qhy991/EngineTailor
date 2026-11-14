@@ -589,6 +589,112 @@ PS_TABLE = """  PID  PPID     ELAPSED COMMAND
 """
 
 
+class CacheSweepTests(TempDirTest):
+    """`--cache-sweep`: the question a glob family cannot answer.
+
+    Round 58 chased a disk alarm to worktrees first.  The glob families added in
+    #367 name the lane caches somebody already knew about; the sweep is for the
+    ones nobody thought to add, which on this host were `vproj_compile_probe`
+    and `sdpa_probe` at about 1 GiB each -- names that say nothing about caching.
+    """
+
+    def make_cache(self, root, name, mib):
+        path = root / name
+        (path / "model.mlmodelc").mkdir(parents=True)
+        (path / "model.mlmodelc" / "weights.bin").write_bytes(b"x" * (mib * 2 ** 20))
+        return path
+
+    def fake_home(self):
+        """`~/Library/Caches` with one named lane cache and two unnamed ones."""
+        caches = self.tmp / "Library" / "Caches"
+        caches.mkdir(parents=True)
+        named = self.make_cache(caches, "apxinf-lane", 8)
+        probe = self.make_cache(caches, "vproj_compile_probe", 12)
+        small = self.make_cache(caches, "tiny_probe", 1)
+        globs = (str(caches / "apxinf*"),)
+        return caches, named, probe, small, globs
+
+    def preflight(self, **kwargs):
+        patches = [patch for patch in self.clean_patches()
+                   if patch.attribute not in ("cache_state",)]
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+        kwargs.setdefault("repo", self.tmp)
+        kwargs.setdefault("disk_path", self.tmp)
+        return guard.preflight(**kwargs)
+
+    def test_the_sweep_finds_a_cache_the_globs_do_not_name(self):
+        """The requirement this switch exists for, pinned on the real fixture.
+
+        `vproj_compile_probe` is the directory that actually hid on this host:
+        no glob family matches it, and no amount of editing the families finds
+        the *next* one.
+        """
+        _, named, probe, _, globs = self.fake_home()
+        with mock.patch.object(guard, "DEFAULT_CACHE_GLOBS", globs):
+            listed = guard.default_cache_paths()
+            swept = guard.cache_sweep_paths(min_gib=0.005)
+        self.assertEqual(listed, [named], "the globs name only what they were told")
+        self.assertIn(probe, swept, "the sweep names what nobody told them")
+        self.assertNotIn(named, swept, "a directory already listed is not reported twice")
+
+    def test_the_sweep_is_off_by_default(self):
+        """It costs ~3 s against ~0.4 s, so it must not fire unasked."""
+        _, _, _, _, globs = self.fake_home()
+        with mock.patch.object(guard, "DEFAULT_CACHE_GLOBS", globs):
+            with mock.patch.object(guard, "cache_sweep_paths",
+                                   side_effect=AssertionError("must not sweep")):
+                result = self.preflight()
+        self.assertTrue(all(row["source"] != "sweep" for row in result["facts"]["caches"]))
+
+    def test_a_swept_cache_is_reported_with_its_size_and_file_count(self):
+        _, _, probe, _, globs = self.fake_home()
+        with mock.patch.object(guard, "DEFAULT_CACHE_GLOBS", globs):
+            result = self.preflight(
+                cache_sweep=True,
+                thresholds=guard.HostThresholds(cache_sweep_min_gib=0.005),
+            )
+        rows = {row["path"]: row for row in result["facts"]["caches"]}
+        self.assertEqual(rows[str(probe)]["source"], "sweep")
+        self.assertEqual(rows[str(probe)]["files"], 1)
+        warning = next(w for w in result["warnings"] if str(probe) in w)
+        self.assertIn("not named by the known cache globs", warning)
+
+    def test_a_swept_cache_warns_and_never_fails(self):
+        """Same contract as every other cache row: a lead, not a refusal."""
+        _, _, _, _, globs = self.fake_home()
+        with mock.patch.object(guard, "DEFAULT_CACHE_GLOBS", globs):
+            result = self.preflight(
+                cache_sweep=True,
+                thresholds=guard.HostThresholds(cache_sweep_min_gib=0.005),
+            )
+        self.assertTrue(result["ok"], result["failures"])
+        self.assertEqual(result["failures"], [])
+
+    def test_the_floor_keeps_small_directories_out(self):
+        """A sweep that reports every sibling is noise, not a check."""
+        _, _, probe, small, globs = self.fake_home()
+        with mock.patch.object(guard, "DEFAULT_CACHE_GLOBS", globs):
+            swept = guard.cache_sweep_paths(min_gib=0.008)
+        self.assertIn(probe, swept)
+        self.assertNotIn(small, swept, "1 MiB is below the floor")
+
+    def test_the_disk_gate_tells_you_the_switch_exists(self):
+        """A switch nobody knows about is the same as no switch."""
+        patches = [patch for patch in self.clean_patches()
+                   if patch.attribute != "disk_free_gib"]
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+        with mock.patch.object(guard, "disk_free_gib", return_value=1.0):
+            with mock.patch.object(guard, "DEFAULT_CACHE_GLOBS", ()):
+                result = guard.preflight(repo=self.tmp, disk_path=self.tmp)
+        self.assertFalse(result["ok"])
+        failure = next(f for f in result["failures"] if "free disk" in f)
+        self.assertIn("--cache-sweep", failure)
+
+
 class OrphanProcessTests(TempDirTest):
     """F11 -- a leftover experiment process holds no lock and looks like a shell."""
 

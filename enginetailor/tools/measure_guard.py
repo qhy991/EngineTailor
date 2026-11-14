@@ -122,6 +122,23 @@ _CACHE_ADVICE = (
     "缓存过大是磁盘告警的常见真因，先看缓存再看 worktree。"
 )
 
+# A glob family still only finds what someone thought to name.  Round 58 measured
+# the gap on this host: the families catch r9_bw, apxinf-latency-worker-clean and
+# apxinf_model-*, and miss vproj_compile_probe and sdpa_probe at ~1 GiB each,
+# because nothing about those names says "cache".  Discovery costs 2.86 s against
+# 0.21 s for the families (3.02 s against 0.34 s for the whole preflight), so it
+# is opt-in -- and the disk gate says so, because a disk alarm is exactly when it
+# is worth the wait.  Measured here on 2026-11-14: the sweep names
+# ~/.cache/e9-5c7cb28e at 10.79 GiB, larger than any single named root (6.52 GiB)
+# -- a list finds it only after somebody has already been told it exists.
+DEFAULT_CACHE_SWEEP_MIN_GIB = 0.5
+
+_CACHE_SWEEP_HINT = (
+    "Pass --cache-sweep to also look one level under the cache roots for "
+    "directories the glob families do not name (slower: 5.1 s against 0.4 s here). "
+    "磁盘告警时加 --cache-sweep 找名单外的缓存。"
+)
+
 DEFAULT_LOCK_PATHS = (
     Path("/tmp/enginetailor-metal.lock"),
     Path.home() / ".cache/enginetailor/metal-measure.lock",
@@ -476,6 +493,7 @@ class HostThresholds:
     min_cache_gib: float = 0.0
     min_cache_packages: int = 0
     max_cache_gib: float = DEFAULT_MAX_CACHE_GIB
+    cache_sweep_min_gib: float = DEFAULT_CACHE_SWEEP_MIN_GIB
     max_worktrees: int | None = None
     orphan_min_hours: float = DEFAULT_ORPHAN_MIN_HOURS
 
@@ -616,6 +634,42 @@ def default_cache_paths() -> list[Path]:
             if not any(other != path and other.is_relative_to(path) for other in paths)]
 
 
+def cache_sweep_paths(min_gib: float = DEFAULT_CACHE_SWEEP_MIN_GIB) -> list[Path]:
+    """Sizeable cache directories the glob families do not name.
+
+    One level under each family's parent, keeping only directories at or above
+    ``min_gib`` that ``default_cache_paths`` has not already claimed.  This is
+    the question a list cannot answer -- round 58's disk alarm was chased to
+    worktrees first, and the lane caches a list would have to be edited to
+    include (``vproj_compile_probe``, ``sdpa_probe``) sit at about 1 GiB each
+    under names that say nothing about caching.
+
+    Opt-in: it walks every sibling, which measured 2.86 s against 0.21 s here.
+    """
+    known = set(default_cache_paths())
+    parents: dict[Path, None] = {}
+    for pattern in DEFAULT_CACHE_GLOBS:
+        raw = Path(pattern).expanduser()
+        parents.setdefault(raw.parent if any(ch in str(raw) for ch in "*?[") else raw.parent, None)
+
+    found: list[Path] = []
+    for parent in parents:
+        if not parent.is_dir():
+            continue
+        try:
+            children = sorted(parent.iterdir())
+        except OSError:
+            continue
+        for child in children:
+            if not child.is_dir() or child in known or child in found:
+                continue
+            if any(child.is_relative_to(path) for path in known):
+                continue
+            if cache_state(child)["gib"] >= min_gib:
+                found.append(child)
+    return found
+
+
 def parse_worktree_list(text: str | None) -> list[str]:
     return [line[len("worktree "):].strip() for line in (text or "").splitlines()
             if line.startswith("worktree ")]
@@ -748,6 +802,7 @@ def preflight(
     thresholds: HostThresholds | None = None,
     caches: Iterable[str | Path] = (),
     scan_default_caches: bool = True,
+    cache_sweep: bool = False,
     lock_paths: Iterable[str | Path] = DEFAULT_LOCK_PATHS,
     load: float | None = None,
     scan_processes: bool = True,
@@ -763,7 +818,10 @@ def preflight(
     if disk is None:
         failures.append(f"cannot read free disk for {disk_root}")
     elif disk < limits.min_disk_gib:
-        failures.append(f"free disk {disk:.2f} GiB < {limits.min_disk_gib:.2f} GiB at {disk_root}")
+        failures.append(
+            f"free disk {disk:.2f} GiB < {limits.min_disk_gib:.2f} GiB at {disk_root}. "
+            + _CACHE_SWEEP_HINT
+        )
 
     swap = swap_used_mib()
     if swap is None:
@@ -801,12 +859,23 @@ def preflight(
                 continue
             if path not in cache_paths:
                 cache_paths.append(path)
+    swept: set[Path] = set()
+    if cache_sweep:
+        for path in cache_sweep_paths(limits.cache_sweep_min_gib):
+            if any(path == seen or path.is_relative_to(seen) for seen in explicit_caches):
+                continue
+            if path not in cache_paths:
+                cache_paths.append(path)
+                swept.add(path)
 
     cache_rows: list[dict[str, Any]] = []
     cache_oversize = False
     for index, cache in enumerate(cache_paths):
         row = dict(cache_state(cache))
-        row["source"] = "explicit" if index < len(explicit_caches) else "default"
+        if index < len(explicit_caches):
+            row["source"] = "explicit"
+        else:
+            row["source"] = "sweep" if Path(cache) in swept else "default"
         cache_rows.append(row)
         if row["source"] == "explicit":
             if not row["exists"]:
@@ -831,6 +900,13 @@ def preflight(
                 f">= max_cache_gib {limits.max_cache_gib:.2f} GiB"
             )
             cache_oversize = True
+
+    for row in cache_rows:
+        if row["source"] == "sweep" and row["exists"]:
+            warnings.append(
+                f"cache {row['path']} is {row['gib']:.2f} GiB ({row['files']} files) "
+                "and is not named by the known cache globs"
+            )
 
     cache_total_gib = sum(row["gib"] for row in cache_rows)
     cache_total_files = sum(row["files"] for row in cache_rows)
@@ -1027,6 +1103,7 @@ def _preflight_from_args(args: argparse.Namespace) -> dict[str, Any] | None:
         min_cache_gib=args.min_cache_gib,
         min_cache_packages=args.min_cache_packages,
         max_cache_gib=args.max_cache_gib,
+        cache_sweep_min_gib=args.cache_sweep_min_gib,
         max_worktrees=args.max_worktrees,
         orphan_min_hours=args.orphan_min_hours,
     )
@@ -1036,6 +1113,7 @@ def _preflight_from_args(args: argparse.Namespace) -> dict[str, Any] | None:
         thresholds=thresholds,
         caches=args.cache or (),
         scan_default_caches=not args.no_default_cache_scan,
+        cache_sweep=args.cache_sweep,
         lock_paths=args.metal_lock or DEFAULT_LOCK_PATHS,
         scan_processes=not args.no_process_scan,
     )
@@ -1257,6 +1335,18 @@ def _add_preflight_arguments(parser: argparse.ArgumentParser) -> None:
         "--no-default-cache-scan",
         action="store_true",
         help="inspect only --cache paths; skip the known CoreML/ANE cache roots",
+    )
+    parser.add_argument(
+        "--cache-sweep",
+        action="store_true",
+        help="also look one level under the cache roots for directories the globs "
+             "do not name (slower: 5.1 s against 0.4 s here); use when disk space is the complaint",
+    )
+    parser.add_argument(
+        "--cache-sweep-min-gib",
+        type=float,
+        default=DEFAULT_CACHE_SWEEP_MIN_GIB,
+        help="smallest swept directory worth reporting (default: %(default)s)",
     )
     parser.add_argument(
         "--max-worktrees",
