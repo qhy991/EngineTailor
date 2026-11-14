@@ -787,6 +787,120 @@ class CacheTotalTests(TempDirTest):
         self.assertIn("先看缓存再看 worktree", " ".join(result["warnings"]))
 
 
+class ExplicitCacheTests(TempDirTest):
+    """`--cache` adds a row; it may not move the criterion or remove a known root.
+
+    Round 60 took evidence before touching anything, and the four combinations
+    split in two.  What `--cache` *selects* was already right -- it appends to
+    the known roots and `--no-default-cache-scan` is the only way to turn that
+    scan off -- so those are pinned here rather than changed.  What `--cache`
+    *decided* was not: on this host `--cache ~/.cache/huggingface` moved the
+    known-roots total from 15.26 to 17.15 GiB, and `--cache ~/Library/Caches`
+    (a path this tool's own docs recommend) dropped 20 lane roots from the rows
+    altogether and silenced the total line with them.
+    """
+
+    KNOWN = {"/known/a": 5.0, "/known/b": 5.0}
+
+    def run_preflight(self, sizes, **kwargs):
+        def state(path):
+            gib = sizes[str(path)]
+            return {"path": str(path), "exists": True, "bytes": int(gib * 2 ** 30),
+                    "gib": gib, "files": 10, "mlpackage": 0, "mlmodelc": 0,
+                    "packages": 0}
+
+        patches = [patch for patch in self.clean_patches()
+                   if patch.attribute not in ("cache_state", "default_cache_paths")]
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+        with mock.patch.object(guard, "cache_state", side_effect=state), \
+             mock.patch.object(guard, "default_cache_paths",
+                               return_value=[Path(path) for path in self.KNOWN]):
+            return guard.preflight(repo=self.tmp, disk_path=self.tmp, **kwargs)
+
+    def criterion_line(self, result):
+        return [w for w in result["warnings"] if w.startswith("known cache roots total")]
+
+    # ---- what --cache selects: already correct, pinned so it stays that way ----
+
+    def test_cache_appends_to_the_known_roots_it_does_not_replace_them(self):
+        """Measured first, then asserted: the rows are known roots *plus* X."""
+        sizes = dict(self.KNOWN, **{"/outside": 4.0})
+        result = self.run_preflight(sizes, caches=["/outside"])
+        rows = {row["path"]: row for row in result["facts"]["caches"]}
+        self.assertEqual(set(rows), {"/known/a", "/known/b", "/outside"})
+        self.assertEqual(rows["/outside"]["source"], "explicit")
+        self.assertEqual([rows[path]["source"] for path in ("/known/a", "/known/b")],
+                         ["default", "default"])
+
+    def test_no_default_cache_scan_is_the_only_way_to_turn_the_scan_off(self):
+        sizes = dict(self.KNOWN, **{"/outside": 4.0})
+        only_x = self.run_preflight(sizes, caches=["/outside"],
+                                    scan_default_caches=False)
+        self.assertEqual([row["path"] for row in only_x["facts"]["caches"]], ["/outside"])
+        nothing = self.run_preflight(sizes, scan_default_caches=False)
+        self.assertEqual(nothing["facts"]["caches"], [])
+
+    # ---- what --cache decides: the drift this round fixes ----
+
+    def test_an_explicit_path_outside_the_known_roots_is_not_in_the_total(self):
+        sizes = dict(self.KNOWN, **{"/outside": 4.0})
+        result = self.run_preflight(sizes, caches=["/outside"])
+        rows = {row["path"]: row for row in result["facts"]["caches"]}
+        self.assertFalse(rows["/outside"]["known_root"])
+        self.assertEqual(result["facts"]["named_total_gib"], 10.0,
+                         "4 GiB the caller named is reported, not counted")
+        self.assertIn("known cache roots total 10.00 GiB", " ".join(result["warnings"]))
+
+    def test_an_explicit_path_that_is_a_known_root_still_counts_once(self):
+        """The undercount this fix had to avoid: excluding every explicit row
+        would have dropped a known root from its own total just because somebody
+        named it on the command line."""
+        result = self.run_preflight(self.KNOWN, caches=["/known/a"])
+        rows = {row["path"]: row for row in result["facts"]["caches"]}
+        self.assertEqual(len(rows), 2, "named twice, scanned once")
+        self.assertEqual(rows["/known/a"]["source"], "explicit")
+        self.assertTrue(rows["/known/a"]["known_root"])
+        self.assertEqual(result["facts"]["named_total_gib"], 10.0)
+
+    def test_an_explicit_ancestor_does_not_swallow_the_known_roots(self):
+        """`--cache ~/Library/Caches` used to remove the 20 roots underneath it."""
+        sizes = dict(self.KNOWN, **{"/known": 9.0})
+        result = self.run_preflight(sizes, caches=["/known"])
+        rows = {row["path"]: row for row in result["facts"]["caches"]}
+        self.assertEqual(set(rows), {"/known", "/known/a", "/known/b"})
+        self.assertFalse(rows["/known"]["known_root"],
+                         "the ancestor is not itself a root the globs name")
+        self.assertEqual(result["facts"]["named_total_gib"], 10.0,
+                         "the ancestor's 9 GiB overlaps its children; it is not added")
+
+    def test_an_oversize_explicit_path_does_not_silence_the_known_roots_total(self):
+        sizes = dict(self.KNOWN, **{"/known": 9.0})
+        result = self.run_preflight(sizes, caches=["/known"],
+                                    thresholds=guard.HostThresholds(max_cache_gib=8.0))
+        self.assertTrue(self.criterion_line(result), "the criterion still speaks")
+        own = next(w for w in result["warnings"] if w.startswith("cache /known is"))
+        self.assertIn("not a known cache root", own,
+                      "say why this 9 GiB is not in the total, next to the 9 GiB")
+
+    def test_the_verdict_does_not_depend_on_what_cache_was_passed(self):
+        """The differential, which is the whole point of the round."""
+        sizes = dict(self.KNOWN, **{"/outside": 4.0, "/known": 9.0})
+        limits = guard.HostThresholds(max_cache_gib=8.0)
+        runs = {
+            "bare": self.run_preflight(sizes, thresholds=limits),
+            "outside": self.run_preflight(sizes, caches=["/outside"], thresholds=limits),
+            "known root": self.run_preflight(sizes, caches=["/known/a"], thresholds=limits),
+            "ancestor": self.run_preflight(sizes, caches=["/known"], thresholds=limits),
+        }
+        for label, result in runs.items():
+            with self.subTest(label=label):
+                self.assertEqual(result["facts"]["named_total_gib"], 10.0, label)
+                self.assertEqual(self.criterion_line(result),
+                                 self.criterion_line(runs["bare"]), label)
+
+
 class OrphanProcessTests(TempDirTest):
     """F11 -- a leftover experiment process holds no lock and looks like a shell."""
 

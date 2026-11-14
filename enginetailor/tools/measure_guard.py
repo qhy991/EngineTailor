@@ -45,7 +45,14 @@ Usage
         --cache ~/.cache/enginetailor/clef-ane --min-cache-packages 32
 
     # Known CoreML/ANE cache roots are scanned by default; --max-cache-gib
-    # warns when one root (or their total) gets large.
+    # warns when one root (or their total) gets large.  The two cache switches
+    # compose like this, and `max_cache_gib` always judges the known roots alone:
+    #
+    #   (no switch)                        known roots
+    #   --cache X                          known roots + X
+    #   --no-default-cache-scan            nothing
+    #   --cache X --no-default-cache-scan  X only
+    #
     python -m enginetailor.tools.measure_guard preflight --repo . --max-cache-gib 8
 
     # 2. launch a driver through the guard (the placeholders are substituted)
@@ -858,10 +865,18 @@ def preflight(
 
     explicit_caches = [Path(cache).expanduser() for cache in caches]
     cache_paths: list[Path] = list(explicit_caches)
+    # The known roots are a property of the host, not of this invocation, so
+    # `--cache` must not be able to remove one.  Round 60 measured the old
+    # suppression: `--cache ~/Library/Caches` (a path this tool's own docs
+    # recommend) dropped 20 lane roots from the rows entirely, taking their
+    # per-root warnings and the whole known-roots total with them.  Dedup is
+    # therefore on the exact path only -- an explicit ancestor is an extra row,
+    # not a replacement.  It costs one extra walk of a directory the caller
+    # asked for by name.
+    known_roots: set[Path] = set()
     if scan_default_caches:
         for path in default_cache_paths():
-            if any(path == seen or path.is_relative_to(seen) for seen in explicit_caches):
-                continue
+            known_roots.add(path)
             if path not in cache_paths:
                 cache_paths.append(path)
     swept: set[Path] = set()
@@ -875,13 +890,18 @@ def preflight(
 
     cache_rows: list[dict[str, Any]] = []
     cache_oversize = False
-    sweep_oversize = False
+    extra_oversize = False
     for index, cache in enumerate(cache_paths):
         row = dict(cache_state(cache))
         if index < len(explicit_caches):
             row["source"] = "explicit"
         else:
             row["source"] = "sweep" if Path(cache) in swept else "default"
+        # `source` is where the row came from; `known_root` is whether it counts
+        # toward the criterion.  They are not the same question: `--cache` may
+        # name a known root (counts, deduped to one row) or anything else at all
+        # (reported, never folded into the known-roots total).
+        row["known_root"] = cache in known_roots
         cache_rows.append(row)
         if row["source"] == "explicit":
             if not row["exists"]:
@@ -901,17 +921,22 @@ def preflight(
         if not row["exists"]:
             continue
         if limits.max_cache_gib > 0 and row["gib"] >= limits.max_cache_gib:
+            note = ""
+            if row["source"] == "explicit" and not row["known_root"]:
+                note = (" -- not a known cache root, so it is reported on its own "
+                        "and not counted in the known cache roots total")
             warnings.append(
                 f"cache {row['path']} is {row['gib']:.2f} GiB ({row['files']} files) "
-                f">= max_cache_gib {limits.max_cache_gib:.2f} GiB"
+                f">= max_cache_gib {limits.max_cache_gib:.2f} GiB{note}"
             )
-            # A swept row is by definition outside the known list, so it must not
-            # set the flag the known-roots total is judged by -- otherwise turning
-            # the switch on would suppress that total's own warning.
-            if row["source"] == "sweep":
-                sweep_oversize = True
-            else:
+            # Only a known root may set the flag the known-roots total is judged
+            # by.  Round 59 fixed this for swept rows; round 60 measured the same
+            # hole through `--cache`: an oversize explicit path silenced the
+            # criterion line for rows it does not even cover.
+            if row["known_root"]:
                 cache_oversize = True
+            else:
+                extra_oversize = True
 
     for row in cache_rows:
         if row["source"] == "sweep" and row["exists"]:
@@ -927,9 +952,13 @@ def preflight(
     # max_cache_gib by default and fail it with the diagnostic switch on.  A
     # criterion that moves with how you measured it is not a criterion.  A swept
     # root over the limit also suppressed this warning through the shared oversize
-    # flag, silencing the total for rows the switch does not even cover.  So:
-    # named rows decide, swept rows get their own line and are never folded in.
-    named_rows = [row for row in cache_rows if row["source"] != "sweep"]
+    # flag, silencing the total for rows the switch does not even cover.
+    #
+    # Round 60 found `--cache` doing the same thing through a different door, so
+    # membership is now decided by `known_root` rather than by how the row was
+    # produced: a `--cache` path that is a known root counts (deduped to one
+    # row), and one that is not is reported without ever entering this total.
+    named_rows = [row for row in cache_rows if row["known_root"]]
     sweep_rows = [row for row in cache_rows if row["source"] == "sweep" and row["exists"]]
     named_total_gib = sum(row["gib"] for row in named_rows)
     named_total_files = sum(row["files"] for row in named_rows)
@@ -951,7 +980,7 @@ def preflight(
             "information only -- not counted in the known cache roots total "
             "and not judged against max_cache_gib"
         )
-    if cache_oversize or sweep_oversize:
+    if cache_oversize or extra_oversize:
         warnings.append(_CACHE_ADVICE)
 
     worktrees = worktree_report(repo)
@@ -1356,7 +1385,10 @@ def _add_preflight_arguments(parser: argparse.ArgumentParser) -> None:
         action="append",
         default=[],
         metavar="PATH",
-        help="CoreML/ANE cache directory to require and size (repeatable; lower-bound checks)",
+        help="extra CoreML/ANE cache directory to require and size (repeatable; "
+             "lower-bound checks). Added to the known roots, never instead of them, "
+             "and counted in the known-roots total only if it IS a known root; "
+             "--no-default-cache-scan is the only way to turn that scan off",
     )
     parser.add_argument("--min-cache-gib", type=float, default=0.0)
     parser.add_argument("--min-cache-packages", type=int, default=0)
