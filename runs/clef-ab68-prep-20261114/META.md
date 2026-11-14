@@ -2,13 +2,13 @@
 run: clef-ab68-prep-20261114
 issue: 348
 round: 66
-device_runs: 0
-lock_held: never
-verdict: PENDING — 判据先落盘，未测量
+device_runs: 1  # 预注册时为 0；第 66 轮实测后更新，判据未改
+lock_held: dual（第 66 轮实测时由 orchestrate.lock_run 取三个锁路径）
+verdict: 见 RESULT.md —— 测不干净（host limit），不写 KEEP/STOP
 date: 2026-11-14
 ---
 
-# #348 上机前准备：68.5% A/B 的判据与前置（`device_runs: 0`）
+# #348 上机前准备：68.5% A/B 的判据与前置（`device_runs: 1  # 预注册时为 0；第 66 轮实测后更新，判据未改`）
 
 > **本文件在任何设备运行之前落盘。** 它固定「这次要判什么、阈值多少」，
 > 所以结果出来之后谁都不能改判据。本轮没有加载模型、没有取 Metal 锁、
