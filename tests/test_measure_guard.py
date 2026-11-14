@@ -1182,6 +1182,111 @@ class SweepNotRunTests(TempDirTest):
                               if w.startswith("known cache roots total")], [], label)
 
 
+class AbsorbedSweepTests(TempDirTest):
+    """D3, round 64: naming a path with --cache must not delete a sweep row.
+
+    The fourth door into the class rounds 59/60/62/63 closed.  A swept path under
+    an explicit one was dropped outright, so `--cache ~/.cache` -- a path this
+    tool's own docs recommend -- took 2 of 3 sweep rows off the report on this
+    host and moved the sweep's own total from 7.32 to 1.48 GiB, while `--cache`
+    to an unrelated path changed nothing.  The bytes stayed visible inside the
+    12.74 GiB ancestor row; the attribution did not.
+
+    The rule is the one rounds 59/60 settled, applied to the sweep's own output:
+    what a row IS decides what it belongs to, not how it got here.  An absorbed
+    row therefore stays and carries `absorbed_by`, so the double coverage is
+    stated rather than resolved by deletion.
+    """
+
+    NAMED = "/cache/named"
+    ANCESTOR = "/cache/outside"
+    INSIDE = "/cache/outside/inside"
+    ELSEWHERE = "/cache/elsewhere"
+    SIZES = {NAMED: 5.0, ANCESTOR: 9.0, INSIDE: 4.0, ELSEWHERE: 2.0}
+
+    def run_preflight(self, **kwargs):
+        def state(path):
+            gib = self.SIZES.get(str(path), 1.0)
+            return {"path": str(path), "exists": True, "bytes": int(gib * 2 ** 30),
+                    "gib": gib, "files": 10, "mlpackage": 0, "mlmodelc": 0,
+                    "packages": 0}
+
+        patches = [patch for patch in self.clean_patches()
+                   if patch.attribute not in ("cache_state", "default_cache_paths")]
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+        kwargs.setdefault("cache_sweep", True)
+        with mock.patch.object(guard, "cache_state", side_effect=state), \
+             mock.patch.object(guard, "default_cache_paths",
+                               return_value=[Path(self.NAMED)]), \
+             mock.patch.object(guard, "cache_sweep_paths",
+                               return_value=[Path(self.INSIDE), Path(self.ELSEWHERE)]):
+            return guard.preflight(repo=self.tmp, disk_path=self.tmp, **kwargs)
+
+    @staticmethod
+    def swept_paths(result):
+        return sorted(row["path"] for row in result["facts"]["caches"] if row["swept"])
+
+    def test_an_explicit_ancestor_does_not_delete_a_sweep_row(self):
+        bare = self.run_preflight()
+        with_ancestor = self.run_preflight(caches=[self.ANCESTOR])
+        self.assertEqual(self.swept_paths(bare), [self.ELSEWHERE, self.INSIDE])
+        self.assertEqual(self.swept_paths(with_ancestor), self.swept_paths(bare),
+                         "naming an ancestor may add a row, never remove one")
+
+    def test_an_absorbed_row_says_what_absorbed_it(self):
+        """'Report it once' is fine; vanishing is not.  So it is labelled."""
+        rows = {row["path"]: row for row in
+                self.run_preflight(caches=[self.ANCESTOR])["facts"]["caches"]}
+        self.assertEqual(rows[self.INSIDE]["absorbed_by"], self.ANCESTOR)
+        self.assertIsNone(rows[self.ELSEWHERE]["absorbed_by"],
+                          "nothing named it, so nothing absorbed it")
+        line = next(w for w in self.run_preflight(caches=[self.ANCESTOR])["warnings"]
+                    if self.INSIDE in w)
+        self.assertIn("do not add the two together", line,
+                      "a reader must not sum the ancestor and the row inside it")
+
+    def test_the_sweep_total_does_not_depend_on_what_cache_was_passed(self):
+        """The differential: same host, same moment, same sweep answer."""
+        totals = {
+            "bare": self.run_preflight(),
+            "ancestor": self.run_preflight(caches=[self.ANCESTOR]),
+            "exact": self.run_preflight(caches=[self.INSIDE]),
+            "unrelated": self.run_preflight(caches=[self.ELSEWHERE + "-other"]),
+        }
+        for label, result in totals.items():
+            self.assertEqual(result["facts"]["sweep_extra_gib"], 6.0, label)
+
+    def test_an_exact_explicit_path_is_one_row_that_is_both(self):
+        """The same bug at finer granularity: exact-path dedup also dropped it."""
+        rows = [row for row in self.run_preflight(caches=[self.INSIDE])["facts"]["caches"]
+                if row["path"] == self.INSIDE]
+        self.assertEqual(len(rows), 1, "one path, one row")
+        self.assertEqual(rows[0]["source"], "explicit")
+        self.assertTrue(rows[0]["swept"], "the sweep found it too; both facts stay")
+
+    def test_an_unrelated_cache_leaves_the_sweep_rows_alone(self):
+        """Green before the fix too: it pins what was already right.
+
+        Deliberately checks row paths rather than the new `swept` flag.  The
+        first draft read `swept` and so raised KeyError against the pre-fix
+        code -- an error, not a pass, which would have made it useless as the
+        control it is here to be: isolating the bug to ancestry rather than to
+        passing --cache at all.
+        """
+        rows = self.run_preflight(caches=[self.ELSEWHERE + "-other"])["facts"]["caches"]
+        paths = {row["path"] for row in rows}
+        self.assertIn(self.INSIDE, paths)
+        self.assertIn(self.ELSEWHERE, paths)
+
+    def test_the_criterion_still_ignores_everything_the_sweep_found(self):
+        """Rounds 59/60 took the sweep out of the verdict; D3 must not put it back."""
+        for label, kwargs in (("bare", {}), ("ancestor", {"caches": [self.ANCESTOR]})):
+            facts = self.run_preflight(**kwargs)["facts"]
+            self.assertEqual(facts["named_total_gib"], 5.0, label)
+
+
 class ScanDeclarationTests(TempDirTest):
     """The machine guard for this whole class, not a list of the three doors.
 
@@ -1259,6 +1364,31 @@ class ScanDeclarationTests(TempDirTest):
         """If this list ever shrinks, the audit below silently stopped auditing."""
         self.assertEqual(self.switches(),
                          ["cache_sweep", "scan_default_caches", "scan_processes"])
+
+    def test_no_input_removes_a_row_another_scan_reported(self):
+        """D3's class-level form, asked for in #383.
+
+        Round 63's guard watched totals: a scan that did not run must not report
+        a number.  It said nothing about rows, so `--cache` deleting sweep rows
+        went through it untouched.  The invariant is the same one in row form --
+        a row is reported because of what it is, so naming a path on the command
+        line may add rows and never remove one.
+        """
+        baseline = {row["path"] for row in
+                    self.run_preflight(cache_sweep=True)["facts"]["caches"]}
+        for label, caches in (("ancestor", ["/cache"]),
+                              ("exact", ["/cache/outside"]),
+                              ("unrelated", ["/cache/nothing-to-do-with-it"])):
+            rows = {row["path"] for row in
+                    self.run_preflight(cache_sweep=True,
+                                       caches=caches)["facts"]["caches"]}
+            self.assertEqual(
+                baseline - rows, set(),
+                f"--cache {caches[0]} removed rows another scan had reported "
+                f"({label}): {sorted(baseline - rows)}. A row belongs to the "
+                "report because of what it is, not because of what was asked for "
+                "on the command line; label an overlap, never delete it.",
+            )
 
     def test_no_switch_reports_a_number_for_a_scan_that_did_not_run(self):
         for switch in self.switches():

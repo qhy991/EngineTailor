@@ -885,14 +885,32 @@ def preflight(
             known_roots.add(path)
             if path not in cache_paths:
                 cache_paths.append(path)
+    # D3, round 64: `--cache` used to delete sweep rows.  Any swept path under an
+    # explicit one was dropped with `continue`, so `--cache ~/.cache` -- a path
+    # this tool's own docs recommend -- took 2 of 3 sweep rows off the report
+    # (5.84 GiB of attribution) and moved the sweep's own total from 7.32 to
+    # 1.48 GiB on this host, while a `--cache` to an unrelated path changed
+    # nothing.  The bytes were still reported inside the 12.74 GiB ancestor row;
+    # what vanished was any statement of what they are called.
+    #
+    # Same rule rounds 59/60 settled for the criterion, applied to the sweep's
+    # own output: what a row IS decides what it belongs to, not how it got here.
+    # "Found by the sweep, outside the known globs" is a property of the host, so
+    # it survives whatever `--cache` happens to name.  An absorbed row therefore
+    # stays, and says `absorbed_by` so a reader never adds it to the ancestor's
+    # size by accident -- a row that is covered twice is reported twice and
+    # labelled, never dropped once.
     swept: set[Path] = set()
+    absorbed_by: dict[Path, Path] = {}
     if cache_sweep:
         for path in cache_sweep_paths(limits.cache_sweep_min_gib):
-            if any(path == seen or path.is_relative_to(seen) for seen in explicit_caches):
-                continue
+            for seen in explicit_caches:
+                if path != seen and path.is_relative_to(seen):
+                    absorbed_by[path] = seen
+                    break
+            swept.add(path)
             if path not in cache_paths:
                 cache_paths.append(path)
-                swept.add(path)
 
     cache_rows: list[dict[str, Any]] = []
     cache_oversize = False
@@ -908,6 +926,12 @@ def preflight(
         # name a known root (counts, deduped to one row) or anything else at all
         # (reported, never folded into the known-roots total).
         row["known_root"] = cache in known_roots
+        # `source` is where the row entered; `swept` is whether the sweep found
+        # it.  They used to be the same answer, which is why naming a path on the
+        # command line could erase the sweep's view of it.  A row can now be both
+        # (`--cache` naming exactly what the sweep found): one row, both facts.
+        row["swept"] = cache in swept
+        row["absorbed_by"] = str(absorbed_by[cache]) if cache in absorbed_by else None
         cache_rows.append(row)
         if row["source"] == "explicit":
             if not row["exists"]:
@@ -945,10 +969,15 @@ def preflight(
                 extra_oversize = True
 
     for row in cache_rows:
-        if row["source"] == "sweep" and row["exists"]:
+        if row["swept"] and row["exists"]:
+            note = ""
+            if row["absorbed_by"]:
+                note = (f"; it also sits inside {row['absorbed_by']}, which you named "
+                        "with --cache, so these bytes appear in that row too -- "
+                        "do not add the two together")
             warnings.append(
                 f"cache {row['path']} is {row['gib']:.2f} GiB ({row['files']} files) "
-                "and is not named by the known cache globs"
+                f"and is not named by the known cache globs{note}"
             )
 
     # "known cache roots total" has to be the total of the known roots.  Round 59
@@ -976,7 +1005,7 @@ def preflight(
     # `None >= x` raises, and coercing it to 0 would forge an "under the limit"
     # verdict -- "not measured" and "did not exceed" have to stay distinct.
     named_rows = [row for row in cache_rows if row["known_root"]]
-    sweep_rows = [row for row in cache_rows if row["source"] == "sweep" and row["exists"]]
+    sweep_rows = [row for row in cache_rows if row["swept"] and row["exists"]]
     if scan_default_caches:
         named_total_gib: float | None = sum(row["gib"] for row in named_rows)
         named_total_files: int | None = sum(row["files"] for row in named_rows)
@@ -1433,11 +1462,33 @@ def _add_preflight_arguments(parser: argparse.ArgumentParser) -> None:
         metavar="PATH",
         help="extra CoreML/ANE cache directory to require and size (repeatable; "
              "lower-bound checks). Added to the known roots, never instead of them, "
-             "and counted in the known-roots total only if it IS a known root; "
+             "and counted in the known-roots total only if it IS a known root. "
+             "It never removes a sweep row: a swept path inside one you name is "
+             "still reported, carrying absorbed_by. "
              "--no-default-cache-scan is the only way to turn that scan off",
     )
-    parser.add_argument("--min-cache-gib", type=float, default=0.0)
-    parser.add_argument("--min-cache-packages", type=int, default=0)
+    # D4: these two were the only cache flags with no help at all, and their
+    # scope was written down nowhere.  Measured, not assumed: `--min-cache-gib
+    # 999` with no `--cache` passes (18 known roots, no failure), and the same
+    # bound with `--cache ~/.cache` fails.  They are lower bounds on the paths
+    # you name, never on the known roots -- `--max-cache-gib` is the one that
+    # judges those.  Behaviour unchanged this round; only the text is new.
+    parser.add_argument(
+        "--min-cache-gib",
+        type=float,
+        default=0.0,
+        help="refuse when a --cache path holds less than this many GiB (0 disables; "
+             "default: %(default)s). Applies only to paths named with --cache, never "
+             "to the known cache roots -- the roots are judged by --max-cache-gib",
+    )
+    parser.add_argument(
+        "--min-cache-packages",
+        type=int,
+        default=0,
+        help="refuse when a --cache path holds fewer than this many .mlpackage/"
+             ".mlmodelc bundles (0 disables; default: %(default)s). Applies only to "
+             "paths named with --cache, never to the known cache roots",
+    )
     parser.add_argument(
         "--max-cache-gib",
         type=float,
