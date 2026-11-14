@@ -7,6 +7,7 @@ the resolved full SHA and must make an interrupted ``--out`` rerunnable.
 """
 from __future__ import annotations
 
+import ast
 import contextlib
 import io
 import json
@@ -16,6 +17,7 @@ import sys
 import tempfile
 import textwrap
 import unittest
+from dataclasses import fields
 from datetime import datetime, timezone
 from pathlib import Path
 from unittest import mock
@@ -899,6 +901,121 @@ class ExplicitCacheTests(TempDirTest):
                 self.assertEqual(result["facts"]["named_total_gib"], 10.0, label)
                 self.assertEqual(self.criterion_line(result),
                                  self.criterion_line(runs["bare"]), label)
+
+
+class ThresholdCompletenessTests(TempDirTest):
+    """`facts.thresholds` has to be the whole criterion, not most of it.
+
+    Round 60 measured D1: the block declared ten thresholds while
+    `WORKTREE_WARN = 20` sat in the module, unconfigurable and firing on this
+    host (30 worktrees > 20).  A reader auditing the JSON saw ten numbers and
+    had no way to know a eleventh had judged them.  That is worse than an
+    undeclared threshold would be in a tool that declares nothing: the block
+    answers the question "what judged this run", and it answered it wrongly.
+
+    The first test is the regression guard the round was asked for -- it reads
+    the source rather than a list, so the next constant that starts gating a
+    verdict fails here instead of going unnoticed.
+    """
+
+    SOURCE = Path(guard.__file__)
+
+    def module_constants_used_in_comparisons(self):
+        """Module-level constants that some `if`/`elif` compares against."""
+        tree = ast.parse(self.SOURCE.read_text(encoding="utf-8"))
+        constants = {
+            node.targets[0].id
+            for node in tree.body
+            if isinstance(node, ast.Assign) and len(node.targets) == 1
+            and isinstance(node.targets[0], ast.Name) and node.targets[0].id.isupper()
+        }
+        used = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Compare):
+                for sub in ast.walk(node):
+                    if isinstance(sub, ast.Name) and sub.id in constants:
+                        used.add(sub.id)
+        return used
+
+    def threshold_defaults(self):
+        """Constants that reach the caller as a HostThresholds default."""
+        tree = ast.parse(self.SOURCE.read_text(encoding="utf-8"))
+        names = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ClassDef) and node.name == "HostThresholds":
+                for stmt in node.body:
+                    if isinstance(stmt, ast.AnnAssign) and isinstance(stmt.value, ast.Name):
+                        names.add(stmt.value.id)
+        return names
+
+    def test_every_constant_that_judges_a_run_is_declared(self):
+        undeclared = self.module_constants_used_in_comparisons() - self.threshold_defaults()
+        self.assertEqual(
+            undeclared, set(),
+            "these constants decide a warning or a failure but never reach "
+            "facts.thresholds, so a reader auditing the JSON cannot see them: "
+            f"{sorted(undeclared)}",
+        )
+
+    def test_the_declared_block_matches_the_dataclass(self):
+        patches = self.clean_patches()
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+        result = guard.preflight(repo=self.tmp, disk_path=self.tmp)
+        self.assertEqual(set(result["thresholds"]),
+                         {field.name for field in fields(guard.HostThresholds)})
+
+    def test_the_worktree_warning_threshold_is_in_the_block_and_is_the_one_used(self):
+        """D1 itself: declared, and declared with the value that actually judged."""
+        patches = [patch for patch in self.clean_patches()
+                   if patch.attribute != "worktree_report"]
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+        with mock.patch.object(guard, "worktree_report", return_value={
+            "count": 21, "paths": [], "error": None
+        }):
+            result = guard.preflight(repo=self.tmp, disk_path=self.tmp)
+        self.assertEqual(result["thresholds"]["worktree_warn"], 20)
+        self.assertIn("21 worktrees on disk", " ".join(result["warnings"]))
+
+    def test_the_warning_threshold_can_be_overridden(self):
+        """"Configurable" is part of the claim: a number you cannot change is
+        not a threshold the caller can reason about."""
+        patches = [patch for patch in self.clean_patches()
+                   if patch.attribute != "worktree_report"]
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+        with mock.patch.object(guard, "worktree_report", return_value={
+            "count": 21, "paths": [], "error": None
+        }):
+            quiet = guard.preflight(repo=self.tmp, disk_path=self.tmp,
+                                    thresholds=guard.HostThresholds(worktree_warn=50))
+        self.assertEqual(quiet["thresholds"]["worktree_warn"], 50)
+        self.assertFalse([w for w in quiet["warnings"] if "worktrees on disk" in w])
+        self.assertTrue(quiet["ok"], quiet["failures"])
+
+    def test_the_cli_exposes_the_override(self):
+        parser = guard.build_parser()
+        args = parser.parse_args(["preflight", "--worktree-warn", "42"])
+        self.assertEqual(args.worktree_warn, 42)
+        default = parser.parse_args(["preflight"])
+        self.assertEqual(default.worktree_warn, guard.DEFAULT_WORKTREE_WARN)
+
+    def test_a_warning_threshold_never_refuses(self):
+        """Guard against over-correction: declaring it must not promote it."""
+        patches = [patch for patch in self.clean_patches()
+                   if patch.attribute != "worktree_report"]
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+        with mock.patch.object(guard, "worktree_report", return_value={
+            "count": 500, "paths": [], "error": None
+        }):
+            result = guard.preflight(repo=self.tmp, disk_path=self.tmp)
+        self.assertTrue(result["ok"], "worktree_warn warns; --max-worktrees refuses")
 
 
 class OrphanProcessTests(TempDirTest):

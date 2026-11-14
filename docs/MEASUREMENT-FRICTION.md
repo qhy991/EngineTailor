@@ -773,10 +773,49 @@ owner 要求列出「文档说 A、实际做 B」的其他地方。以下**都�
 
 | # | 位置 | 文档/字段说 | 实际 | 严重度 |
 |---|---|---|---|---|
-| D1 | `facts.thresholds` | 这是本次判据的全部阈值（10 项） | **漏了 `WORKTREE_WARN = 20`** —— 模块里写死、不可配、**本机真的触发了**（30 > 20）。读 JSON 的人以为阈值看全了 | **高**：名叫 thresholds 的块不含全部 thresholds |
+| D1 | `facts.thresholds` | 这是本次判据的全部阈值（10 项） | **漏了 `WORKTREE_WARN = 20`** —— 模块里写死、不可配、**本机真的触发了**（30 > 20）。读 JSON 的人以为阈值看全了 | **高** — **第 61 轮已修，见 §9.2f**（含全常量审计表 + AST 回归守卫） |
 | D2 | `--no-default-cache-scan` 下的 `named_total_gib` | — | 报 **`0.00`**，和「量了确实是 0」长得一样；要靠旁边 `cache_default_scan: false` 才分辨。**对照组 `--no-process-scan` 是对的写法**：`scanned: 0` + `error: "not scanned"` | 中 |
 | D3 | `--cache` 与 `--cache-sweep` 的交互 | sweep 报「名单外的缓存」 | 加 `--cache ~/.cache` 后 **2 个 sweep 行全部消失**（被显式祖先吸收）。本轮**刻意未动**：sweep 是信息行不是判据，但形状相同 | 中 |
 | D4 | `--min-cache-gib` / `--min-cache-packages` | — | **两个参数根本没有 help 文本**；且它们**只作用于 `--cache` 行、不作用于已知根**，这一点哪里都没写 | 低 |
+
+### 9.2f D1：`facts.thresholds` 要是判据的全部，不是判据的大部分（第 61 轮，#376）
+
+第 60 轮 §9.2e 列的四条候选里 D1 排第一，理由不是它后果最大，而是**它损坏的是审计本身**：
+D2/D3/D4 都是「某些组合下某个输出可误读」，**D1 是「清单本身不完整」** —— 读 JSON 的人
+看见十个阈值，会据此相信自己看全了判据，而 `WORKTREE_WARN = 20` 正在判他、
+且写死不可配、**本机真的触发了**（30 > 20）。这比「一个什么都不声明的工具」更糟：
+它回答了「什么在判这次运行」，而且**答错了** —— 又是 F6 那一条。
+
+- **修法**：`WORKTREE_WARN` → `DEFAULT_WORKTREE_WARN`（与其余默认值同名式），
+  进 `HostThresholds.worktree_warn`，判定改用 `limits.worktree_warn`，
+  并给 CLI `--worktree-warn`。**「可配」是这条声明的一部分** ——
+  一个改不了的数字，调用方没法据它推理，声明了也只是好看。
+  旧名 `WORKTREE_WARN` 保留为别名（它在第 61 轮前是模块级公开名）。
+- **全常量审计（AST 读源码，不是读文档）**：
+
+  | 常量 | 值 | 被 `if` 比较 | 是某阈值的默认值 | 判定 |
+  |---|---|---|---|---|
+  | `WORKTREE_WARN` | 20 | **是** | **否** | **← 唯一的漏网，本轮修** |
+  | `DEFAULT_MIN_DISK_GIB` | 15.0 | 否 | 是 | 已覆盖 |
+  | `DEFAULT_MAX_SWAP_MIB` | 3000.0 | 否 | 是 | 已覆盖 |
+  | `DEFAULT_MAX_LOAD` | 4.0 | 否 | 是 | 已覆盖 |
+  | `DEFAULT_THERMAL_MAX` | 0 | 否 | 是 | 已覆盖 |
+  | `DEFAULT_ORPHAN_MIN_HOURS` | 6.0 | 否 | 是 | 已覆盖 |
+  | `DEFAULT_MAX_CACHE_GIB` | 8.0 | 否 | 是 | 已覆盖 |
+  | `DEFAULT_CACHE_SWEEP_MIN_GIB` | 0.5 | 否 | 是 | 已覆盖 |
+  | `SCHEMA` / `SIDECAR_SUFFIX` / `DEFAULT_CACHE_GLOBS` / `DEFAULT_LOCK_PATHS` / 各 `_*_ADVICE` / `_*_HINT` / `_ETIME` / `_FULL_SHA` / `_PLACEHOLDER` / `_CRITERIA_HEADING` | — | 否 | 否 | 不是判据阈值（标识、名单、文案、正则） |
+
+  **八个数值常量里七个早就对了，错的只有一个** —— 所以这是一处疏漏，不是一种设计习惯。
+- **回归守卫（本轮真正的交付）**：`test_every_constant_that_judges_a_run_is_declared`
+  **用 AST 读 `measure_guard.py` 自己**，取「模块级大写常量 ∩ 出现在 `Compare` 里的名字」，
+  断言它们全都是某个 `HostThresholds` 字段的默认值。**它不是一张会过期的名单**：
+  以后任何新常量一旦开始参与判定而没进 `thresholds`，这条测试直接挂，
+  失败信息里直接点名（实测对修前代码：`['WORKTREE_WARN']`）。
+  这正是 §9.2e 把 D1 排第一的原因 —— 修一条漏网容易，**让「以后不会再漏」可被机器检查才是本轮的目的**。
+- **不过度修正**：`worktree_warn` 是**警告阈值**，声明它不等于把它升级成拒绝。
+  有一条测试专门钉这个（500 个 worktree 仍 `ok: true`），拒绝仍然只走 `--max-worktrees`。
+- **真机验证**：`facts.thresholds` 现在 **11 项**，27 个 worktree 触发告警；
+  `--worktree-warn 50` 后 `thresholds.worktree_warn` 变 50、告警消失、判据其余部分一字不动。
 
 ### 9.3 F4：worktree 告警直接给下一条命令
 

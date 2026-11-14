@@ -96,7 +96,12 @@ from typing import Any, Iterable, Mapping, Sequence
 
 SCHEMA = "enginetailor.measure_guard.v1"
 SIDECAR_SUFFIX = ".guard"
-WORKTREE_WARN = 20
+# Kept under the old name as well: it was module-level and public before round
+# 61, and `DEFAULT_WORKTREE_WARN` is what every other threshold default is
+# called.  The value belongs in HostThresholds so that `facts.thresholds` is
+# the whole criterion and not most of it.
+DEFAULT_WORKTREE_WARN = 20
+WORKTREE_WARN = DEFAULT_WORKTREE_WARN
 
 DEFAULT_MIN_DISK_GIB = 15.0
 DEFAULT_MAX_SWAP_MIB = 3000.0
@@ -505,6 +510,7 @@ class HostThresholds:
     max_cache_gib: float = DEFAULT_MAX_CACHE_GIB
     cache_sweep_min_gib: float = DEFAULT_CACHE_SWEEP_MIN_GIB
     max_worktrees: int | None = None
+    worktree_warn: int = DEFAULT_WORKTREE_WARN
     orphan_min_hours: float = DEFAULT_ORPHAN_MIN_HOURS
 
 
@@ -992,7 +998,7 @@ def preflight(
             "`bash scripts/prune-merged-worktrees.sh --older-than=2` (dry-run first, "
             "then --apply)"
         )
-    elif worktrees["count"] > WORKTREE_WARN:
+    elif worktrees["count"] > limits.worktree_warn:
         warnings.append(
             f"{worktrees['count']} worktrees on disk; `git worktree add` can hang when this "
             "grows. Next: `bash scripts/prune-merged-worktrees.sh --older-than=2` "
@@ -1172,6 +1178,7 @@ def _preflight_from_args(args: argparse.Namespace) -> dict[str, Any] | None:
         max_cache_gib=args.max_cache_gib,
         cache_sweep_min_gib=args.cache_sweep_min_gib,
         max_worktrees=args.max_worktrees,
+        worktree_warn=args.worktree_warn,
         orphan_min_hours=args.orphan_min_hours,
     )
     return preflight(
@@ -1423,6 +1430,13 @@ def _add_preflight_arguments(parser: argparse.ArgumentParser) -> None:
         type=int,
         default=None,
         help="refuse when more worktrees exist (default: report a warning only)",
+    )
+    parser.add_argument(
+        "--worktree-warn",
+        type=int,
+        default=DEFAULT_WORKTREE_WARN,
+        help=f"warn above this many worktrees (default: {DEFAULT_WORKTREE_WARN}); "
+             "a warning never refuses -- use --max-worktrees for that",
     )
     parser.add_argument(
         "--orphan-min-hours",
