@@ -624,19 +624,32 @@ owner 先去清了 worktree，清完才发现真凶是个没人想到的缓存�
   标成 `source: "sweep"`，**即使没超 `max_cache_gib` 也单独报一句**
   `is N GiB (M files) and is not named by the known cache globs`——
   因为它的价值在「名单外」，不在「超标」。
-- **为什么是开关而不是默认**：发现式要走遍所有兄弟目录，实测 **5.1 s vs 0.4 s**。
+- **为什么是开关而不是默认**：发现式要走遍所有兄弟目录，实测 **1.8–5.1 s vs 0.4 s**
+  （默认那档稳定在 0.36–0.41 s；sweep 这档随文件系统缓存冷热与根下文件数变动，
+  同日最快 1.8 s、最慢 5.1 s，都是三连跑取最小）。
   **磁盘门的 failure 文案里直接写了这个开关**（「磁盘告警时加 `--cache-sweep`
   找名单外的缓存」）——一个没人知道的开关等于没有开关，所以它必须出现在人真正会
   读到的那一行上，而不是只在 `--help` 里。
 - **真机实测（2026-11-14，本机）**，这是它存在的理由：
 
+  复现命令（只读）：`python -m enginetailor.tools.measure_guard preflight --cache-sweep`，
+  看 `facts.caches` 里 `source: "sweep"` 的行。当次输出：
+
   | 目录 | 大小 | §9.2 的 glob 家族 |
   |---|---|---|
   | `~/.cache/e9-5c7cb28e`（`mflux` / `qwen-mlx` 模型） | **10.79 GiB / 27301 文件** | ❌ 看不见 |
-  | `~/Library/Caches/huggingface` | 1.89 GiB | ❌ |
-  | `~/.cache/apxinf` | 1.01 GiB | ❌（家族只名了 `~/Library/Caches/apxinf*`） |
-  | `~/Library/Caches/python` | 0.79 GiB | ❌ |
-  | `~/Library/Caches/Homebrew` | 0.78 GiB | ❌ |
+  | `~/.cache/huggingface` | 1.89 GiB / 96 文件 | ❌ |
+  | `~/.cache/apxinf` | 1.01 GiB / 6 文件 | ❌（家族只名了 `~/Library/Caches/apxinf*`，换个父目录就瞎） |
+
+  （合计 13.69 GiB，名单内 22 根合计 15.26 GiB。）
+
+  > **更正（同日，写完两小时后重跑）**：这张表的第一版把 `huggingface` 的路径写成了
+  > `~/Library/Caches/`（真实位置是 `~/.cache/`），还列了 `~/Library/Caches/python`
+  > 0.79 GiB 与 `~/Library/Caches/Homebrew` 0.78 GiB 两行——**两个根下都不存在这两个目录，
+  > 复现不出来**，已删除。同一轮里当夹具用的 `vproj_compile_probe` / `sdpa_probe`
+  > 当时各约 1 GiB，现在是 0.00 GiB（已被清掉）。
+  > **一张缓存表是一个时间戳，不是一个事实**——写进文档的那一刻它就开始过期，
+  > 所以这里给的是复现命令，表只是当次输出。这与 F6 是同一条：答错比不答更糟。
 
   **名单外的单个目录 10.79 GiB，比名单内最大的一项（6.52 GiB）还大，也比 22 项
   合计（15.26 GiB）的三分之二多。** 这不是 glob 写得不好——`e9-5c7cb28e` 这个名字
@@ -644,6 +657,8 @@ owner 先去清了 worktree，清完才发现真凶是个没人想到的缓存�
   两者因此是互补的，不是替代：家族快、天天跑；sweep 慢、磁盘告警时跑。
 - **当场演示**：本轮验证时磁盘恰好掉到 **14.35 GiB**（< 15.00 门槛），默认
   preflight 报 failure 并在同一行给出 `--cache-sweep`；照做跑一次，上表就是输出。
+  （补记该表时磁盘已回到门槛之上，默认 preflight `ok: true`，但 sweep 的三行一字未变——
+  **空间回来了不等于缓存这条已经解决**。）
 - **证据**：`CacheSweepTests` 6 个用例，夹具用的就是真机上那个 `vproj_compile_probe`
   形状——glob 只命中 `apxinf-lane`、sweep 命中名单外的那个（**这条是这个开关的
   存在理由，必须有测试，否则就是「写了但没验证」**）；另含默认关（扫描函数一旦被

@@ -124,18 +124,21 @@ _CACHE_ADVICE = (
 
 # A glob family still only finds what someone thought to name.  Round 58 measured
 # the gap on this host: the families catch r9_bw, apxinf-latency-worker-clean and
-# apxinf_model-*, and miss vproj_compile_probe and sdpa_probe at ~1 GiB each,
-# because nothing about those names says "cache".  Discovery costs 2.86 s against
-# 0.21 s for the families (3.02 s against 0.34 s for the whole preflight), so it
-# is opt-in -- and the disk gate says so, because a disk alarm is exactly when it
-# is worth the wait.  Measured here on 2026-11-14: the sweep names
-# ~/.cache/e9-5c7cb28e at 10.79 GiB, larger than any single named root (6.52 GiB)
-# -- a list finds it only after somebody has already been told it exists.
+# apxinf_model-*, and miss ~/.cache/e9-5c7cb28e at 10.79 GiB (27301 files) --
+# larger than any single named root (6.52 GiB) and seven tenths of all 22 of them
+# (15.26 GiB) -- because nothing about that name says "cache".  A list finds it
+# only after somebody has already been told it exists, so the sweep is opt-in and
+# the disk gate names it, because a disk alarm is exactly when it is worth the
+# wait.  The cost is 1.8-5.1 s for the whole preflight against a steady 0.36-0.41
+# s by default (same day, three runs each, minimum taken): the sweep's half tracks
+# file count and page-cache warmth, so treat any single figure here as a date, not
+# a constant -- vproj_compile_probe and sdpa_probe were ~1 GiB when this was first
+# written and are 0.00 GiB now.
 DEFAULT_CACHE_SWEEP_MIN_GIB = 0.5
 
 _CACHE_SWEEP_HINT = (
     "Pass --cache-sweep to also look one level under the cache roots for "
-    "directories the glob families do not name (slower: 5.1 s against 0.4 s here). "
+    "directories the glob families do not name (slower: 1.8-5.1 s against 0.4 s here). "
     "磁盘告警时加 --cache-sweep 找名单外的缓存。"
 )
 
@@ -640,11 +643,13 @@ def cache_sweep_paths(min_gib: float = DEFAULT_CACHE_SWEEP_MIN_GIB) -> list[Path
     One level under each family's parent, keeping only directories at or above
     ``min_gib`` that ``default_cache_paths`` has not already claimed.  This is
     the question a list cannot answer -- round 58's disk alarm was chased to
-    worktrees first, and the lane caches a list would have to be edited to
-    include (``vproj_compile_probe``, ``sdpa_probe``) sit at about 1 GiB each
-    under names that say nothing about caching.
+    worktrees first, and the largest cache on the host (``~/.cache/e9-5c7cb28e``,
+    10.79 GiB of mflux / qwen-mlx weights) is bigger than any named root under a
+    name that says nothing about caching.
 
-    Opt-in: it walks every sibling, which measured 2.86 s against 0.21 s here.
+    Opt-in: it walks every sibling.  Measured here the same day, three runs each,
+    minimum taken: 1.8-5.1 s for the whole preflight against 0.36-0.41 s without
+    it.  The spread is page-cache warmth and file count, not noise in the check.
     """
     known = set(default_cache_paths())
     parents: dict[Path, None] = {}
@@ -1340,7 +1345,7 @@ def _add_preflight_arguments(parser: argparse.ArgumentParser) -> None:
         "--cache-sweep",
         action="store_true",
         help="also look one level under the cache roots for directories the globs "
-             "do not name (slower: 5.1 s against 0.4 s here); use when disk space is the complaint",
+             "do not name (slower: 1.8-5.1 s against 0.4 s here); use when disk space is the complaint",
     )
     parser.add_argument(
         "--cache-sweep-min-gib",
