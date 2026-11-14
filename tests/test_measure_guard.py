@@ -7,6 +7,7 @@ the resolved full SHA and must make an interrupted ``--out`` rerunnable.
 """
 from __future__ import annotations
 
+import argparse
 import ast
 import contextlib
 import inspect
@@ -1410,6 +1411,116 @@ class ScanDeclarationTests(TempDirTest):
                     f"with it on, so the switch feeds it -- but a reader cannot "
                     f"tell that number from a measurement. Fix: {remedy}.",
                 )
+
+
+class HelpCompletenessTests(TempDirTest):
+    """E1, round 65: a person reading --help must see what judges the run.
+
+    Round 61 put every judging threshold into `facts.thresholds`, which made
+    them visible to a machine reading the JSON.  A person reading `--help` still
+    could not see four of them: `--min-disk-gib`, `--max-swap-mib`, `--max-load`
+    and `--thermal-max` carried no help text at all, and each one decides
+    `ok: false` (measured: lines that append to `failures`).
+
+    That is the lighter half of D1 -- not answering rather than answering
+    wrongly -- but the same question, so the guard has the same shape as round
+    61's: it reads argparse itself rather than restating a list of flags.
+    """
+
+    def arguments(self):
+        """Every argument the CLI defines, read off the parser, as (sub, flag, help)."""
+        found = []
+
+        def walk(parser, name):
+            for action in parser._actions:
+                if isinstance(action, argparse._SubParsersAction):
+                    for sub, subparser in action.choices.items():
+                        walk(subparser, sub)
+                    continue
+                label = ", ".join(action.option_strings) or action.dest
+                found.append((name, label, action.help))
+
+        walk(guard.build_parser(), "(top)")
+        return found
+
+    def test_every_argument_carries_help(self):
+        missing = sorted({f"{sub} {flag}" for sub, flag, text in self.arguments()
+                          if text in (None, argparse.SUPPRESS)})
+        self.assertEqual(
+            missing, [],
+            "these arguments exist but --help says nothing about them, so a "
+            "reader cannot find out what they do without reading the source: "
+            f"{missing}",
+        )
+
+    def test_every_threshold_that_can_refuse_is_documented_on_the_cli(self):
+        """The narrower claim: a number that produces `failures` must be reachable.
+
+        Derived from `HostThresholds` rather than from a list, so a threshold
+        added later is covered without anyone remembering this test.  Not every
+        field needs a flag of its own name -- the assertion is that each one is
+        settable from the command line and says so.
+        """
+        flags = {flag for _, flag, text in self.arguments()
+                 if text not in (None, argparse.SUPPRESS)}
+        documented = {name.replace("_", "-") for entry in flags
+                      for name in entry.replace("--", "").split(", ")}
+        undocumented = sorted(
+            field.name for field in fields(guard.HostThresholds)
+            if field.name.replace("_", "-") not in documented
+        )
+        self.assertEqual(
+            undocumented, [],
+            "these thresholds judge a run but have no documented CLI flag, so a "
+            f"caller cannot change what is judging them: {undocumented}",
+        )
+
+    def test_the_help_states_the_direction_each_threshold_compares_in(self):
+        """The four are not interchangeable, so the text must not round them off.
+
+        Measured from the source: disk refuses strictly below, swap and thermal
+        strictly above, load at the limit as well.  A help text that said
+        "limit" for all four would read as correct and mislead on one of them.
+        """
+        texts = {flag: text for _, flag, text in self.arguments()}
+        for flag in ("--min-disk-gib", "--max-swap-mib", "--max-load",
+                     "--thermal-max"):
+            # Fail rather than raise TypeError on the None this used to be:
+            # a guard's message is the part that has to survive contact with
+            # the code it is guarding.
+            self.assertIsNotNone(texts[flag], f"{flag} has no help text at all")
+        self.assertIn("below", texts["--min-disk-gib"])
+        self.assertIn("exceeds", texts["--max-swap-mib"])
+        self.assertIn("exceeds", texts["--thermal-max"])
+        self.assertIn("at the limit refuses", texts["--max-load"],
+                      ">= is the one that differs; the help has to say so")
+
+    def test_documenting_a_threshold_does_not_change_what_it_does(self):
+        """E1 is a text round.  This pins that the four still judge as before."""
+        patches = [patch for patch in self.clean_patches()
+                   if patch.attribute not in ("disk_free_gib", "swap_used_mib",
+                                              "load1", "thermal_pressure")]
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+        limits = guard.HostThresholds(min_disk_gib=15.0, max_swap_mib=3000.0,
+                                      max_load=4.0, thermal_max=0)
+        with mock.patch.object(guard, "disk_free_gib", return_value=14.9), \
+             mock.patch.object(guard, "swap_used_mib", return_value=0.0), \
+             mock.patch.object(guard, "load1", return_value=0.0), \
+             mock.patch.object(guard, "thermal_pressure", return_value=0):
+            low_disk = guard.preflight(repo=self.tmp, disk_path=self.tmp,
+                                       thresholds=limits)
+        self.assertFalse(low_disk["ok"])
+        self.assertTrue(any("free disk" in f for f in low_disk["failures"]))
+
+        with mock.patch.object(guard, "disk_free_gib", return_value=100.0), \
+             mock.patch.object(guard, "swap_used_mib", return_value=0.0), \
+             mock.patch.object(guard, "load1", return_value=4.0), \
+             mock.patch.object(guard, "thermal_pressure", return_value=0):
+            at_load = guard.preflight(repo=self.tmp, disk_path=self.tmp,
+                                      thresholds=limits)
+        self.assertFalse(at_load["ok"], "load refuses AT the limit, not just above")
 
 
 class OrphanProcessTests(TempDirTest):

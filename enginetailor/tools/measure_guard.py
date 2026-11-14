@@ -1451,10 +1451,47 @@ def run_launch(args: argparse.Namespace) -> int:
 
 def _add_preflight_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--disk-path", default=".", help="path whose filesystem is gated (default: .)")
-    parser.add_argument("--min-disk-gib", type=float, default=DEFAULT_MIN_DISK_GIB)
-    parser.add_argument("--max-swap-mib", type=float, default=DEFAULT_MAX_SWAP_MIB)
-    parser.add_argument("--max-load", type=float, default=DEFAULT_MAX_LOAD)
-    parser.add_argument("--thermal-max", type=int, default=DEFAULT_THERMAL_MAX)
+    # E1, round 65.  These four decide whether preflight returns ok: false, and
+    # until now --help said nothing at all about them.  Round 61 put the same
+    # numbers into facts.thresholds, so a machine reading the JSON could see
+    # them; a person reading --help still could not.  That is the lighter half
+    # of D1 -- not answering, rather than answering wrongly -- but it is the
+    # same question: what is judging this run?
+    #
+    # Each line states the comparison in the direction the code uses, because
+    # the four are not the same: disk fails strictly below, swap and thermal
+    # fail strictly above, and load fails at the limit as well (>=).  A help
+    # text that rounded all four to "limit" would be the wrong kind of right.
+    parser.add_argument(
+        "--min-disk-gib",
+        type=float,
+        default=DEFAULT_MIN_DISK_GIB,
+        help="refuse when free disk on --disk-path is below this many GiB "
+             "(default: %(default)s). Reported as facts.disk_free_gib",
+    )
+    parser.add_argument(
+        "--max-swap-mib",
+        type=float,
+        default=DEFAULT_MAX_SWAP_MIB,
+        help="refuse when swap in use exceeds this many MiB (default: "
+             "%(default)s). Swap means the box is already paging, so a "
+             "measurement taken now is not the machine you meant to measure",
+    )
+    parser.add_argument(
+        "--max-load",
+        type=float,
+        default=DEFAULT_MAX_LOAD,
+        help="refuse when the 1-minute load average reaches this value "
+             "(default: %(default)s; at the limit refuses, not just above it)",
+    )
+    parser.add_argument(
+        "--thermal-max",
+        type=int,
+        default=DEFAULT_THERMAL_MAX,
+        help="refuse when macOS thermal pressure exceeds this level "
+             "(0 nominal, 1 fair, 2 serious, 3 critical; default: %(default)s). "
+             "A throttled chip measures a different machine than a cool one",
+    )
     parser.add_argument(
         "--cache",
         action="append",
@@ -1558,28 +1595,35 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
 
     arms = sub.add_parser("check-arms", help="resolve --baseline/--candidate to full commit SHAs")
-    arms.add_argument("--repo", default=".")
-    arms.add_argument("--baseline", required=True)
+    arms.add_argument("--repo", default=".", help="git repository the run is measured against (default: %(default)s)")
+    arms.add_argument("--baseline", required=True,
+                      help="the baseline arm, as a ref or a short or full SHA; resolved to the full SHA a driver will record")
     arms.add_argument("--candidate", default=None, help="default: HEAD")
     arms.add_argument("--allow-same-arm", action="store_true", help="allow an A/A calibration")
     arms.set_defaults(handler=_cmd_check_arms)
 
     out = sub.add_parser("check-out", help="classify (and optionally quarantine) an output directory")
-    out.add_argument("--out", required=True)
-    out.add_argument("--repo", default=".")
+    out.add_argument("--out", required=True,
+                     help="output directory to classify as empty, rerunnable or complete")
+    out.add_argument("--repo", default=".", help="git repository the run is measured against (default: %(default)s)")
     out.add_argument("--quarantine", action="store_true", help="rename a rerunnable dir aside")
     out.add_argument("--replace-complete", action="store_true", help="also quarantine a completed run")
     out.set_defaults(handler=_cmd_check_out)
 
     host = sub.add_parser("preflight", help="read-only host/cache/worktree gate")
-    host.add_argument("--repo", default=".")
+    host.add_argument("--repo", default=".",
+                      help="git repository to inspect; its worktrees are counted "
+                           "against --max-worktrees and --worktree-warn "
+                           "(default: %(default)s)")
     _add_preflight_arguments(host)
     host.set_defaults(handler=_cmd_preflight)
 
     launch = sub.add_parser("launch", help="gate, prepare, then exec the unchanged driver")
-    launch.add_argument("--repo", default=".")
-    launch.add_argument("--out", required=True)
-    launch.add_argument("--baseline", required=True)
+    launch.add_argument("--repo", default=".", help="git repository the run is measured against (default: %(default)s)")
+    launch.add_argument("--out", required=True,
+                        help="output directory for this run; every run needs a new one")
+    launch.add_argument("--baseline", required=True,
+                        help="the baseline arm; the full SHA is passed to the driver, not the string you typed")
     launch.add_argument("--candidate", default=None, help="default: HEAD")
     launch.add_argument("--allow-same-arm", action="store_true", help="allow an A/A calibration")
     launch.add_argument("--criteria", default=None, help="file carrying this run's decision rule")
