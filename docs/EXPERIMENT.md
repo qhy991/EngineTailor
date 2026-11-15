@@ -98,7 +98,10 @@ compliance checked post-hoc from RESULT.md and the transcript — this is the
 honest mechanism for behaviors that live in the worker's process, and it is
 disclosed as such. Ablation branches are measurement runs: they are archived
 and harvested for §4 metrics but NEVER merge-eligible (verify.sh's guard
-rejects arm C by construction — that is expected, not an error).
+rejects arm C by construction — that is expected, not an error). For the same
+reason an arm is never **redispatched** under its own slug: a second pass over
+the same worktree cannot be told from the first in the harvest, so `ablate.sh`
+refuses an existing arm worktree and asks for a new slug instead.
 
 ## 5b. Cross-cell transfer experiment (H2)
 

@@ -236,6 +236,32 @@ else
     } >&2
     exit 1
   fi
+  # The other half of the same invariant. The check above compares HEAD, which
+  # is blind to content: a worker that died mid-edit leaves HEAD exactly at
+  # .task-base and the tracked tree modified, and that walked straight through.
+  # An uncommitted edit is the COMMONER wreck of the two -- a timed-out worker
+  # rarely gets as far as committing. hmz_worker.py:124 already refuses this
+  # ('clean tracked inputs'), so this adds no new criterion; it moves the
+  # existing one to dispatch, where the worker slot is not yet burned and where
+  # the spawn executor (which never reaches hmz_worker) is finally covered too.
+  #
+  # Untracked files are deliberately NOT counted: a reused worktree legitimately
+  # carries in-progress evidence (RESULT.md and friends are untracked), and the
+  # comment below promises to leave it alone.
+  REUSED_DIRTY="$(git -C "$WT" status --porcelain --untracked-files=no)"
+  if [ -n "$REUSED_DIRTY" ] && [ "${ENGINETAILOR_SPAWN_REUSE_DIRTY_TREE:-0}" != 1 ]; then
+    {
+      echo "existing worktree $WT is at its dispatch base but its tracked tree is modified"
+      echo "  base   $TASK_BASE_COMMIT ($TASK_BASE_REF)"
+      printf '%s\n' "$REUSED_DIRTY" | sed 's/^/  /'
+      echo "HEAD alone cannot see this: the run would measure these edits while"
+      echo ".task-base claims it measured $TASK_BASE_COMMIT."
+      echo "The edits are left untouched for forensics. Dispatch under a new slug,"
+      echo "or reuse this tree deliberately with ENGINETAILOR_SPAWN_REUSE_DIRTY_TREE=1"
+      echo "(the run is then NOT measuring its dispatch base)."
+    } >&2
+    exit 1
+  fi
 fi
 
 # A task worktree is a reproducible snapshot of its committed dispatch base.

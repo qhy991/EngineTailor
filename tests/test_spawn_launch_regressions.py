@@ -88,7 +88,12 @@ class WorktreeReuseGuardTests(unittest.TestCase):
         """A dispatched worktree whose failed worker left a commit behind."""
         repo = Path(directory) / "repo"
         self.git("init", "--quiet", str(repo))
-        self.git("-C", str(repo), "commit", "--quiet", "--allow-empty", "-m", "base")
+        # A tracked file at the base, so "the tree was edited without being
+        # committed" is expressible -- the commoner wreck of the two.
+        repo.mkdir(parents=True, exist_ok=True)
+        (repo / "engine.py").write_text("VERSION = 1\n")
+        self.git("-C", str(repo), "add", "engine.py")
+        self.git("-C", str(repo), "commit", "--quiet", "-m", "base")
         base = self.git("-C", str(repo), "rev-parse", "HEAD")
         worktree = Path(directory) / f"enginetailor-{self.SLUG}"
         self.git("-C", str(repo), "worktree", "add", "--quiet", str(worktree),
@@ -161,6 +166,65 @@ class WorktreeReuseGuardTests(unittest.TestCase):
             worker,
         )
         self.assertIn('[ "$REUSED_HEAD" != "$TASK_BASE_COMMIT" ]', self.reuse_block())
+
+    def dirty(self, worktree, text="VERSION = 999  # the dead worker's last edit\n"):
+        (worktree / "engine.py").write_text(text)
+        return text
+
+    def test_dirty_tracked_tree_at_the_right_head_is_refused(self):
+        """HEAD is blind to content: the base can be exact and the tree wrong.
+
+        This is the half #408 left open, and the commoner wreck -- a timed-out
+        worker rarely gets as far as committing.
+        """
+        with tempfile.TemporaryDirectory(prefix="reuse dirty ") as directory:
+            repo, worktree, base = self.fixture(directory)
+            self.dirty(worktree)
+            # the precondition that makes this interesting: HEAD is exactly right
+            self.assertEqual(base, self.git("-C", str(worktree), "rev-parse", "HEAD"))
+            result = self.dispatch(repo, worktree, base)
+            self.assertEqual(1, result.returncode, result.stdout)
+            self.assertIn("engine.py", result.stderr)
+            self.assertIn(base, result.stderr)
+            # the edit is evidence; refusing must not revert it
+            self.assertIn("999", (worktree / "engine.py").read_text())
+
+    def test_untracked_evidence_does_not_block_a_reuse(self):
+        """The other direction: in-progress evidence must not be mistaken for
+        a dirty base. RESULT.md and friends are untracked, and the comment
+        under this guard promises to leave a reused worktree's evidence alone.
+        """
+        with tempfile.TemporaryDirectory(prefix="reuse evidence ") as directory:
+            repo, worktree, base = self.fixture(directory)
+            (worktree / "RESULT.md").write_text("# in progress\n")
+            (worktree / ".task-started").write_text("2026-11-16T00:00:00Z\n")
+            result = self.dispatch(repo, worktree, base)
+            self.assertEqual(0, result.returncode, result.stderr)
+
+    def test_explicit_opt_out_reuses_the_dirty_tree(self):
+        with tempfile.TemporaryDirectory(prefix="reuse dirty optout ") as directory:
+            repo, worktree, base = self.fixture(directory)
+            self.dirty(worktree)
+            result = self.dispatch(repo, worktree, base,
+                                   ENGINETAILOR_SPAWN_REUSE_DIRTY_TREE="1")
+            self.assertEqual(0, result.returncode, result.stderr)
+
+    def test_clean_tree_guard_mirrors_the_worker_hosts_second_check(self):
+        """hmz_worker.py declares TWO preparation invariants, not one.
+
+        #408 moved only the HEAD one to dispatch. This pins that the second is
+        the same comparison -- same porcelain, same untracked-files setting --
+        so the dispatch guard cannot drift into a looser criterion.
+        """
+        worker = (ROOT / "orchestrate" / "campaign" / "hmz_worker.py").read_text()
+        self.assertIn(
+            "if git(workspace, 'status', '--porcelain', '--untracked-files=no'):",
+            worker,
+        )
+        self.assertIn(
+            'git -C "$WT" status --porcelain --untracked-files=no',
+            self.reuse_block(),
+        )
 
 
 class AblationArmBaseTests(unittest.TestCase):
@@ -271,6 +335,48 @@ class AblationArmBaseTests(unittest.TestCase):
                 capture_output=True, text=True,
             )
             self.assertEqual(0, result.returncode, result.stderr)
+
+    def test_same_slug_redispatch_of_an_arm_is_refused(self):
+        """An ablation arm is a measurement run: archive + harvest, never merge.
+
+        There is no "continuing" one -- a second pass over the same worktree
+        cannot be told from the first in the harvest. Reuse used to be silent
+        (ablate.sh simply skipped creation).
+        """
+        with tempfile.TemporaryDirectory(prefix="ablate redispatch ") as directory:
+            repo, _main, _head = self.fixture(directory)
+            self.assertEqual(0, self.ablate(repo).returncode)
+            second = self.ablate(repo)
+            self.assertEqual(1, second.returncode, second.stdout)
+            self.assertIn("never redispatched", second.stderr)
+            self.assertIn("NEW slug", second.stderr)
+
+    def test_the_refusal_leaves_the_existing_arm_untouched(self):
+        """The first arm's state is evidence; refusing must not disturb it."""
+        with tempfile.TemporaryDirectory(prefix="ablate forensics ") as directory:
+            repo, _main, _head = self.fixture(directory)
+            self.assertEqual(0, self.ablate(repo).returncode)
+            worktree = Path(directory) / f"enginetailor-{self.SLUG}"
+            (worktree / "RESULT.md").write_text("# half-finished arm\n")
+            before = (worktree / "ABLATION.md").read_text()
+            self.assertEqual(1, self.ablate(repo).returncode)
+            self.assertEqual(before, (worktree / "ABLATION.md").read_text())
+            self.assertEqual("# half-finished arm\n", (worktree / "RESULT.md").read_text())
+
+    def test_the_refusal_is_what_keeps_the_dirty_guard_un_holed(self):
+        """Why (b) and not an EXPERIENCE.md exemption.
+
+        spawn.sh blanks EXPERIENCE.md for arm A and EXPERIENCE.md is TRACKED,
+        so a redispatched arm-A worktree would be dirty by dispatch's own
+        doing. Exempting it from the dirty guard would blind that guard in
+        exactly the dimension arm A measures. Refusing the redispatch instead
+        keeps the guard whole -- so the exemption must never appear.
+        """
+        reuse = WorktreeReuseGuardTests().reuse_block()
+        self.assertNotIn("EXPERIENCE", reuse)
+        spawn = (ROOT / SCRIPTS[0]).read_text()
+        self.assertIn("arm-A ledger wipe", spawn)
+        self.assertIn("never redispatched", (ROOT / "orchestrate" / "ablate.sh").read_text())
 
 
 class EdgeCellDispatchBaseTests(unittest.TestCase):

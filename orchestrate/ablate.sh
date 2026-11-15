@@ -31,7 +31,8 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WT="$(cd "$REPO/.." && pwd)/enginetailor-$SLUG"
 [ -f "$REPO/$TASKFILE" ] || { echo "no task file: $REPO/$TASKFILE" >&2; exit 1; }
 
-# 1. worktree first (idempotent, same layout spawn.sh expects).
+# 1. worktree first (same layout spawn.sh expects; NOT idempotent -- an existing
+#    arm worktree is refused below rather than reused).
 # The commit-ish is not optional: without it the arm branches from whatever the
 # orchestrator checkout happens to have checked out, so the arm measured against
 # a tree that was never its dispatch base and the comparison with the full-
@@ -46,10 +47,32 @@ if [ -z "${ENGINETAILOR_TASK_BASE_COMMIT:-}" ]; then
   }
 fi
 export ENGINETAILOR_TASK_BASE_COMMIT
-if [ ! -d "$WT" ]; then
-  git -C "$REPO" worktree add "$WT" -b "task/$SLUG" "$ENGINETAILOR_TASK_BASE_COMMIT"
-  echo "arm base: $TASK_BASE_REF @ ${ENGINETAILOR_TASK_BASE_COMMIT:0:12}"
+# An ablation arm is never redispatched under the same slug. It is a measurement
+# run -- archive and harvest, never merge -- so there is no such thing as
+# "continuing" one: the arm either produced its comparison or it did not, and a
+# second pass over the same worktree cannot be told apart from the first in the
+# harvest. Reuse used to be silent (this branch simply skipped creation), which
+# made the arm inherit whatever the dead worker left behind.
+#
+# This refusal is also what keeps spawn.sh's dirty-tree guard un-holed. spawn.sh
+# blanks EXPERIENCE.md here for arm A, and EXPERIENCE.md is TRACKED -- so a
+# redispatched arm-A worktree is dirty by dispatch's OWN doing. The alternative
+# was to exempt EXPERIENCE.md from that guard, which would blind it in exactly
+# the dimension arm A measures. Refusing the redispatch costs nothing real and
+# keeps the guard whole.
+if [ -d "$WT" ]; then
+  {
+    echo "ablation arm worktree already exists: $WT"
+    echo "  branch task/$SLUG @ $(git -C "$WT" rev-parse --short HEAD 2>/dev/null || echo '?')"
+    [ -f "$WT/ABLATION.md" ] && sed 's/^/  /' "$WT/ABLATION.md"
+    echo "An ablation arm is a measurement run and is never redispatched under the"
+    echo "same slug. Dispatch this arm under a NEW slug; archive the existing one"
+    echo "(orchestrate/archive.sh) if it is finished, and it is left untouched here."
+  } >&2
+  exit 1
 fi
+git -C "$REPO" worktree add "$WT" -b "task/$SLUG" "$ENGINETAILOR_TASK_BASE_COMMIT"
+echo "arm base: $TASK_BASE_REF @ ${ENGINETAILOR_TASK_BASE_COMMIT:0:12}"
 
 # 2. arm-specific TASK addendum. Staged INSIDE the repo because spawn.sh
 #    resolves task files relative to the repo root; removed after handoff.
