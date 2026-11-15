@@ -215,6 +215,27 @@ else
     echo "existing $WT was dispatched from a different immutable base" >&2
     exit 1
   fi
+  # A same-slug redispatch used to reuse a worktree the failed worker had already
+  # committed on, so the next run measured against a HEAD that was never its base
+  # (issue #153: jev-m1pro-20261102g reused 6b33127 over base 9f5fa7b). The check
+  # above only catches a *different* base; same base + moved HEAD walked straight
+  # through. hmz_worker.py already requires HEAD == .task-base, so this adds no
+  # new criterion — it moves the existing one to dispatch, where the worker slot
+  # is not yet burned, and where the spawn executor (which never reaches
+  # hmz_worker) is still covered.
+  REUSED_HEAD="$(git -C "$WT" rev-parse HEAD)"
+  if [ "$REUSED_HEAD" != "$TASK_BASE_COMMIT" ] && [ "${ENGINETAILOR_SPAWN_REUSE_MOVED_HEAD:-0}" != 1 ]; then
+    {
+      echo "existing worktree $WT is not at its dispatch base"
+      echo "  HEAD   $REUSED_HEAD"
+      echo "  base   $TASK_BASE_COMMIT ($TASK_BASE_REF)"
+      echo "  ahead  $(git -C "$WT" rev-list --count "$TASK_BASE_COMMIT..$REUSED_HEAD" 2>/dev/null || echo '?') commit(s) / behind $(git -C "$WT" rev-list --count "$REUSED_HEAD..$TASK_BASE_COMMIT" 2>/dev/null || echo '?')"
+      echo "branch task/$SLUG and its commits are left untouched for forensics."
+      echo "Dispatch under a new slug, or reuse this HEAD deliberately with"
+      echo "ENGINETAILOR_SPAWN_REUSE_MOVED_HEAD=1 (the run is then NOT on its dispatch base)."
+    } >&2
+    exit 1
+  fi
 fi
 
 # A task worktree is a reproducible snapshot of its committed dispatch base.
