@@ -1,6 +1,7 @@
 """Exercise launch shell fragments against their actual consumers."""
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -270,6 +271,170 @@ class AblationArmBaseTests(unittest.TestCase):
                 capture_output=True, text=True,
             )
             self.assertEqual(0, result.returncode, result.stderr)
+
+
+class EdgeCellDispatchBaseTests(unittest.TestCase):
+    """#153 (third entrance): the RTX 5070 cell dispatches without spawn.sh.
+
+    It reaches none of spawn.sh's guards, so it carried all of #153 plus one
+    defect of its own: it rsynced the orchestrator's live working tree over the
+    worktree -- the thing spawn.sh forbids by name. Every path it copied is
+    tracked, so ``worktree add`` already delivers them at the base commit and
+    the overlay only ever added uncommitted state.
+
+    The base block is cut out of the real script and run, the same way
+    WorktreeReuseGuardTests exercises spawn.sh, because the rest of the script
+    needs tmux, conda and a Codex TUI that do not exist here.
+    """
+
+    GIT = AblationArmBaseTests.GIT
+    SLUG = "rtx5070-base-fixture"
+    SCRIPT = "orchestrate/spawn_rtx5070_codex.sh"
+
+    # Anchors present both before and after the fix, so a reverted script still
+    # yields a runnable block and fails these tests on behaviour rather than on
+    # a missing marker (a red proof that only proves the marker is gone is not
+    # a red proof).
+    OPENS = '[ -f "$REPO/$TASKFILE" ]'
+    STAMP = 'date -u +%Y-%m-%dT%H:%M:%SZ > "$WT/.task-started"'
+
+    def base_block(self):
+        lines = (ROOT / self.SCRIPT).read_text().splitlines()
+        start = next(i for i, line in enumerate(lines)
+                     if line.startswith(self.OPENS)) + 1
+        end = next(i for i in range(start, len(lines))
+                   if lines[i].startswith(self.STAMP))
+        return "\n".join(lines[start:end + 1])
+
+    def git(self, *arguments):
+        return subprocess.check_output(["git", *self.GIT, *arguments], text=True).strip()
+
+    def fixture(self, directory):
+        repo = Path(directory) / "repo"
+        (repo / "enginetailor").mkdir(parents=True)
+        (repo / "tasks").mkdir()
+        self.git("init", "--quiet", str(repo))
+        (repo / "enginetailor" / "engine.py").write_text("VERSION = 1\n")
+        (repo / "tasks" / "fixture.md").write_text("# fixture task\n")
+        # The real repo ignores these; the old rsync excluded them by name.
+        (repo / ".gitignore").write_text("__pycache__/\n*.pyc\n")
+        self.git("-C", str(repo), "add", "-A")
+        self.git("-C", str(repo), "commit", "--quiet", "-m", "main")
+        main = self.git("-C", str(repo), "rev-parse", "HEAD")
+        self.git("-C", str(repo), "checkout", "--quiet", "-b", "elsewhere")
+        (repo / "enginetailor" / "drift.py").write_text("committed after base\n")
+        self.git("-C", str(repo), "add", "-A")
+        self.git("-C", str(repo), "commit", "--quiet", "-m", "drift")
+        return repo, main, self.git("-C", str(repo), "rev-parse", "HEAD")
+
+    def dispatch(self, repo, worktree, **environment):
+        return subprocess.run(
+            ["/bin/bash", "-c", self.base_block()],
+            env={**os.environ, "REPO": str(repo), "WT": str(worktree),
+                 "SLUG": self.SLUG, "TASKFILE": "tasks/fixture.md",
+                 **environment},
+            capture_output=True, text=True,
+        )
+
+    def test_worktree_starts_at_the_base_not_the_orchestrator_head(self):
+        with tempfile.TemporaryDirectory(prefix="edge base ") as directory:
+            repo, main, head = self.fixture(directory)
+            worktree = Path(directory) / f"enginetailor-{self.SLUG}"
+            result = self.dispatch(repo, worktree)
+            self.assertEqual(0, result.returncode, result.stderr)
+            self.assertEqual(main, self.git("-C", str(worktree), "rev-parse", "HEAD"),
+                             f"must start at the dispatch base, not {head}")
+            self.assertFalse((worktree / "enginetailor" / "drift.py").exists())
+
+    def test_base_is_recorded_for_downstream_readers(self):
+        """Without .task-base nothing downstream can state what was measured."""
+        with tempfile.TemporaryDirectory(prefix="edge pin ") as directory:
+            repo, main, _head = self.fixture(directory)
+            worktree = Path(directory) / f"enginetailor-{self.SLUG}"
+            self.assertEqual(0, self.dispatch(repo, worktree).returncode)
+            pin = worktree / ".task-base"
+            self.assertTrue(pin.exists(), "dispatch recorded no .task-base")
+            self.assertEqual(main + "\n", pin.read_text())
+            task = {"worktree": str(worktree), "base_commit": main}
+            self.assertEqual(commit_pin.validate_base(task), (main, ""))
+
+    def test_uncommitted_orchestrator_edits_are_refused_not_copied(self):
+        """The old rsync carried these in silently; now it stops the dispatch."""
+        with tempfile.TemporaryDirectory(prefix="edge dirty ") as directory:
+            repo, _main, _head = self.fixture(directory)
+            (repo / "enginetailor" / "engine.py").write_text("VERSION = 2  # uncommitted\n")
+            worktree = Path(directory) / f"enginetailor-{self.SLUG}"
+            result = self.dispatch(repo, worktree)
+            self.assertEqual(1, result.returncode, result.stdout)
+            self.assertIn("uncommitted changes", result.stderr)
+            self.assertIn("enginetailor/engine.py", result.stderr)
+            self.assertFalse(worktree.exists(), "must refuse before building anything")
+
+    def test_untracked_orchestrator_files_are_refused_too(self):
+        """The old rsync copied untracked files as well; dropping them quietly
+        would be the same defect wearing the other hat."""
+        with tempfile.TemporaryDirectory(prefix="edge untracked ") as directory:
+            repo, _main, _head = self.fixture(directory)
+            (repo / "scripts").mkdir(exist_ok=True)
+            (repo / "scripts" / "helper.sh").write_text("# never committed\n")
+            worktree = Path(directory) / f"enginetailor-{self.SLUG}"
+            result = self.dispatch(repo, worktree)
+            self.assertEqual(1, result.returncode, result.stdout)
+            self.assertIn("scripts/helper.sh", result.stderr)
+            self.assertFalse(worktree.exists(), "must refuse before building anything")
+
+    def test_ignored_files_do_not_block_a_clean_dispatch(self):
+        """The rsync excluded __pycache__/*.pyc; ignoring them must not become
+        a reason to refuse an otherwise clean orchestrator."""
+        with tempfile.TemporaryDirectory(prefix="edge ignored ") as directory:
+            repo, main, _head = self.fixture(directory)
+            cache = repo / "enginetailor" / "__pycache__"
+            cache.mkdir(parents=True, exist_ok=True)
+            (cache / "engine.cpython-311.pyc").write_bytes(b"\x00")
+            worktree = Path(directory) / f"enginetailor-{self.SLUG}"
+            result = self.dispatch(repo, worktree)
+            self.assertEqual(0, result.returncode, result.stderr)
+            pin = worktree / ".task-base"
+            self.assertTrue(pin.exists(), "dispatch recorded no .task-base")
+            self.assertEqual(main + "\n", pin.read_text())
+            self.assertFalse((worktree / "enginetailor" / "__pycache__").exists())
+
+    def test_the_live_tree_is_never_copied_over_the_worktree(self):
+        """spawn.sh: 'Never rsync the orchestrator's live working tree over it.'
+
+        Matches an invocation, not the word, so the comment explaining why the
+        copy is gone does not itself trip the check.
+        """
+        invocations = [
+            line for line in (ROOT / self.SCRIPT).read_text().splitlines()
+            if re.match(r"\s*(rsync|cp)\s+-[a-zA-Z]*[ar]", line)
+        ]
+        self.assertEqual([], invocations)
+
+    def test_same_slug_redispatch_off_base_is_refused(self):
+        """It never reaches spawn.sh's guard, so it carries its own."""
+        with tempfile.TemporaryDirectory(prefix="edge reuse ") as directory:
+            repo, main, _head = self.fixture(directory)
+            worktree = Path(directory) / f"enginetailor-{self.SLUG}"
+            self.assertEqual(0, self.dispatch(repo, worktree).returncode)
+            (worktree / "candidate.py").write_text("wip from the failed worker\n")
+            self.git("-C", str(worktree), "add", "candidate.py")
+            self.git("-C", str(worktree), "commit", "--quiet", "-m", "wip")
+            ahead = self.git("-C", str(worktree), "rev-parse", "HEAD")
+            result = self.dispatch(repo, worktree)
+            self.assertEqual(1, result.returncode, result.stdout)
+            self.assertIn(ahead, result.stderr)
+            self.assertIn(main, result.stderr)
+            self.assertEqual(ahead, self.git("-C", str(worktree), "rev-parse", "HEAD"))
+
+    def test_all_three_entrances_resolve_the_base_identically(self):
+        """One slug, one base -- the three dispatchers must not drift apart."""
+        resolver = ('TASK_BASE_REF="${ENGINETAILOR_TASK_BASE_REF:-'
+                    '${ENGINETAILOR_TASK_BASE:-main}}"')
+        for script in ("orchestrate/spawn.sh", "orchestrate/ablate.sh", self.SCRIPT):
+            with self.subTest(script=script):
+                self.assertIn(resolver, (ROOT / script).read_text())
+
 
 
 class ClaudeTrustDialogTests(unittest.TestCase):
