@@ -1,6 +1,7 @@
 """Exercise launch shell fragments against their actual consumers."""
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -159,6 +160,116 @@ class WorktreeReuseGuardTests(unittest.TestCase):
             worker,
         )
         self.assertIn('[ "$REUSED_HEAD" != "$TASK_BASE_COMMIT" ]', self.reuse_block())
+
+
+class AblationArmBaseTests(unittest.TestCase):
+    """#153 (ablate.sh half): an arm must branch from its dispatch base.
+
+    ablate.sh used to create the worktree with no commit-ish, so the arm
+    branched from whatever the orchestrator checkout had checked out. The arm
+    then measured a tree that was never its base and its comparison with the
+    full-substrate arm is void -- the same defect as the spawn.sh reuse path,
+    through a different entrance. The real script is run end to end here
+    (``--prep-only``, no worker, no device).
+    """
+
+    GIT = ("-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid",
+           "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null",
+           "-c", "init.defaultBranch=main")
+    SLUG = "ablation-base-fixture"
+
+    def git(self, *arguments):
+        return subprocess.check_output(["git", *self.GIT, *arguments], text=True).strip()
+
+    def fixture(self, directory):
+        """An orchestrator checkout whose HEAD has drifted off main.
+
+        Returns (repo, main_commit, head_commit) with head != main, which is
+        what a campaign box looks like whenever it is parked on a task branch.
+        """
+        repo = Path(directory) / "repo"
+        (repo / "orchestrate").mkdir(parents=True)
+        (repo / "tasks").mkdir()
+        self.git("init", "--quiet", str(repo))
+        shutil.copy(ROOT / "orchestrate" / "ablate.sh", repo / "orchestrate" / "ablate.sh")
+        (repo / "tasks" / "fixture.md").write_text("# fixture task\n")
+        self.git("-C", str(repo), "add", "-A")
+        self.git("-C", str(repo), "commit", "--quiet", "-m", "main")
+        main = self.git("-C", str(repo), "rev-parse", "HEAD")
+        # drift: the orchestrator sits on a branch ahead of main
+        self.git("-C", str(repo), "checkout", "--quiet", "-b", "elsewhere")
+        (repo / "drift.txt").write_text("committed after the dispatch base\n")
+        self.git("-C", str(repo), "add", "drift.txt")
+        self.git("-C", str(repo), "commit", "--quiet", "-m", "drift")
+        head = self.git("-C", str(repo), "rev-parse", "HEAD")
+        self.assertNotEqual(main, head)
+        return repo, main, head
+
+    def ablate(self, repo, **environment):
+        return subprocess.run(
+            ["/bin/bash", str(repo / "orchestrate" / "ablate.sh"),
+             "A", self.SLUG, "tasks/fixture.md", "--prep-only"],
+            env={**os.environ, **environment}, capture_output=True, text=True,
+        )
+
+    def test_arm_branches_from_main_not_the_orchestrator_head(self):
+        with tempfile.TemporaryDirectory(prefix="ablate base ") as directory:
+            repo, main, head = self.fixture(directory)
+            result = self.ablate(repo)
+            self.assertEqual(0, result.returncode, result.stderr)
+            worktree = Path(directory) / f"enginetailor-{self.SLUG}"
+            self.assertEqual(main, self.git("-C", str(worktree), "rev-parse", "HEAD"),
+                             f"arm must start at the dispatch base, not {head}")
+            # the drift commit must not be in the arm's tree at all
+            self.assertFalse((worktree / "drift.txt").exists())
+
+    def test_arm_honours_an_explicit_base_ref(self):
+        with tempfile.TemporaryDirectory(prefix="ablate ref ") as directory:
+            repo, main, head = self.fixture(directory)
+            result = self.ablate(repo, ENGINETAILOR_TASK_BASE_REF="elsewhere")
+            self.assertEqual(0, result.returncode, result.stderr)
+            worktree = Path(directory) / f"enginetailor-{self.SLUG}"
+            self.assertEqual(head, self.git("-C", str(worktree), "rev-parse", "HEAD"))
+
+    def test_unresolvable_base_fails_before_touching_the_worktree(self):
+        with tempfile.TemporaryDirectory(prefix="ablate bad ") as directory:
+            repo, _main, _head = self.fixture(directory)
+            result = self.ablate(repo, ENGINETAILOR_TASK_BASE_REF="no/such/ref")
+            self.assertEqual(1, result.returncode)
+            self.assertIn("does not resolve to a commit", result.stderr)
+            self.assertFalse((Path(directory) / f"enginetailor-{self.SLUG}").exists())
+
+    def test_resolved_base_is_pinned_for_the_handoff(self):
+        """Resolving twice is the bug: main can move in between.
+
+        ablate.sh must export the commit it actually used so spawn.sh pins the
+        same one instead of re-resolving the ref.
+        """
+        source = (ROOT / "orchestrate" / "ablate.sh").read_text()
+        self.assertIn("export ENGINETAILOR_TASK_BASE_COMMIT", source)
+        add = next(line for line in source.splitlines() if "worktree add" in line)
+        self.assertIn('"$ENGINETAILOR_TASK_BASE_COMMIT"', add)
+
+    def test_spawn_would_accept_the_worktree_this_builds(self):
+        """End to end: the arm ablate.sh prepares must pass spawn.sh's guard.
+
+        Pins the two halves of #153 together -- if either side changes how the
+        base is derived, the arm stops being dispatchable and this fails.
+        """
+        with tempfile.TemporaryDirectory(prefix="ablate spawn ") as directory:
+            repo, main, _head = self.fixture(directory)
+            self.assertEqual(0, self.ablate(repo).returncode)
+            worktree = Path(directory) / f"enginetailor-{self.SLUG}"
+            guard = WorktreeReuseGuardTests()
+            block = guard.reuse_block()
+            result = subprocess.run(
+                ["/bin/bash", "-c", block],
+                env={**os.environ, "WT": str(worktree), "REPO": str(repo),
+                     "SLUG": self.SLUG, "TASK_BASE_COMMIT": main,
+                     "TASK_BASE_REF": "main"},
+                capture_output=True, text=True,
+            )
+            self.assertEqual(0, result.returncode, result.stderr)
 
 
 class ClaudeTrustDialogTests(unittest.TestCase):

@@ -31,9 +31,24 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WT="$(cd "$REPO/.." && pwd)/enginetailor-$SLUG"
 [ -f "$REPO/$TASKFILE" ] || { echo "no task file: $REPO/$TASKFILE" >&2; exit 1; }
 
-# 1. worktree first (idempotent, same layout spawn.sh expects)
+# 1. worktree first (idempotent, same layout spawn.sh expects).
+# The commit-ish is not optional: without it the arm branches from whatever the
+# orchestrator checkout happens to have checked out, so the arm measured against
+# a tree that was never its dispatch base and the comparison with the full-
+# substrate arm is void (the ablate.sh half of issue #153).
+# Resolve exactly as spawn.sh does, then PIN the resolved commit for it, so main
+# moving between here and the handoff cannot reintroduce the same split.
+TASK_BASE_REF="${ENGINETAILOR_TASK_BASE_REF:-${ENGINETAILOR_TASK_BASE:-main}}"
+if [ -z "${ENGINETAILOR_TASK_BASE_COMMIT:-}" ]; then
+  ENGINETAILOR_TASK_BASE_COMMIT="$(git -C "$REPO" rev-parse --verify "${TASK_BASE_REF}^{commit}" 2>/dev/null)" || {
+    echo "task base ref does not resolve to a commit: $TASK_BASE_REF" >&2
+    exit 1
+  }
+fi
+export ENGINETAILOR_TASK_BASE_COMMIT
 if [ ! -d "$WT" ]; then
-  git -C "$REPO" worktree add "$WT" -b "task/$SLUG"
+  git -C "$REPO" worktree add "$WT" -b "task/$SLUG" "$ENGINETAILOR_TASK_BASE_COMMIT"
+  echo "arm base: $TASK_BASE_REF @ ${ENGINETAILOR_TASK_BASE_COMMIT:0:12}"
 fi
 
 # 2. arm-specific TASK addendum. Staged INSIDE the repo because spawn.sh
