@@ -10,6 +10,7 @@ effect:      independent complete-answer 214.813499 -> 213.283103 ms (ratio 0.99
 evidence:    all 16 answers unchanged, integrated 84ab19d7; narrow native filter (1 < len <= 513 at chunk 512) and incomplete full-step/host-feedback coverage keep it CONDITIONAL
 source:      runs/qwen3-m4-lazy-prefix-prefill
 date:        2026-10-31
+preconditions: a fresh native single-chunk prefill with 1 < len <= 513 at chunk 512 (every other chunk size stays on the native session); the submitted prefix KV roots stay owned until the inherited top1 boundary, which evaluates logits and all cache roots and retires the scalar, or an explicit exception/early-close drain; kernel-time overlap is never equated with a complete-answer gain
 code:        enginetailor/models/mlx/m4/prefill_schedule.py:LazyPrefillSession,LazyPrefillSession.prefill_logits,LazyPrefillSession.top1,LazyPrefillSession.materialize_logits,LazyPrefillSession.close
 ---
 

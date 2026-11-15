@@ -1,0 +1,49 @@
+TRANSFERABLE KNOWLEDGE AUDIT
+Recipe Review
+/Users/haiyan-mini/src/EngineTailor/next-bounded-step-7af9754c6d3e
+£ß verdict
+169/169
+a-stage-weight-int8-w8a16-reload-regime-sm87
+CONDITIONAL
+gemm.projection
+weight-only int8 W8A16 (dequant fused in the GEMM: int8 weight 1 byte→bf16 in-
+register, fp32 accum, per-channel scale epilogue) on the HBM-reload-bound pi05 A-...
+adarms-modulation-table-precompute
+WIN
+rmsnorm
+AdaLN/AdaRMS denoise heads recompute 'dense(cond) ' in every norm every step; when
+the step schedule is DETERMINISTIC the modulation is loop-invariant → project the...
+affine-q4-dense-preparation-preserves-loader-cast
+CONDITIONAL
+gemm.projection
+[impl] Prepare dense BF16 weights with the loader's FP32 affine decode then BF16 cast;
+resident dense weights are not Q4 execution.
+ane-gpu-unit-pricing-shape-regime-flips
+CONDITIONAL
+gemm.projection
+M4 paired op-atlas slice (issue #211, MLX 0.31.2/coremltools 9.0): ANE fp16 wins every
+projection GEMM incl. M1/M8 (1.2-3.1x) but loses norm/rope 3-4x at T>=512 once...
+ane-mlp-silu-intermediate-saturates-at-fixed-scale
+WIN
+gemm.projection
+ANE fused-MLP SiLU(g)xu at fixed 2^8 scale saturates above ~2^15 on outlier rows
+(5/42 layers, 0.07-0.94 rel-RMSE, sink tokens); per-layer power-of-two s_down fit from...
+ane-offload-marginal-trade-and-engine-contention
+ANTI
+attention.whole-head
+M4 Qwen-Image round 25 (issue #242): an ANE offload is priced by GPU wall time
+recovered vs work moved / (Engine rate x contention factor) - a second Core ML...
+ane-offload-needs-independent-gpu-work
+CONDITIONAL
+gemm.projection
+modified
+the decision chain behind DLite's six parked levers and three model outcomes - an
+offload pays only where the GPU keeps work that is both DEPENDENCY-INDEPENDENT...
+169 recipes
+48 WIN
+35 ANTI
+86 CONDITIONAL
+4 changed
+0 findings
+#ß bottleneck
+· recipe

@@ -1,0 +1,19 @@
+recipes=170 changed=0 errors=14 warnings=3
+ERROR: Duplicate index id: speculative-acceptance-beats-the-bandwidth-wall
+ERROR: PRINCIPLES: Missing opening frontmatter marker
+ERROR: PRINCIPLES: Missing required key: id
+ERROR: PRINCIPLES: Missing required key: op
+ERROR: PRINCIPLES: Missing required key: technique
+ERROR: PRINCIPLES: Missing required key: bottleneck
+ERROR: PRINCIPLES: Missing required key: hardware
+ERROR: PRINCIPLES: Missing required key: regime
+ERROR: PRINCIPLES: Missing required key: verdict
+ERROR: PRINCIPLES: Missing required key: effect
+ERROR: PRINCIPLES: Missing required key: evidence
+ERROR: PRINCIPLES: Missing required key: source
+ERROR: PRINCIPLES: Missing required key: date
+ERROR: PRINCIPLES: Recipe is not listed in INDEX.md
+WARNING: m4-blocking-ane-predict-yields-no-gpu-concurrency: Index verdict='ANTI' differs from frontmatter 'CONDITIONAL'
+WARNING: mlx-defer-prefix-wait-to-first-token: CONDITIONAL recipe has no preconditions
+WARNING: mlx-token-lookahead-presized-kv: CONDITIONAL recipe has no preconditions
+exit=1

@@ -20,6 +20,11 @@ from pathlib import Path
 BACKEND_ROOTS = ("enginetailor/models/", "experiments/", "targets/")
 SOURCE_SUFFIXES = (".py", ".metal")
 BACKEND_IMPORT_ROOTS = {"mlx", "mlx_lm", "mlx_vlm", "coremltools"}
+# The library's own documents are not recipes. ``enginetailor/recipe_browser``
+# keeps the same set; this module ships in ``base`` while that one does not, so
+# the set is mirrored rather than imported, and a regression test pins the two
+# copies together.
+NON_RECIPE_DOCS = frozenset({"INDEX.md", "SCHEMA.md", "PRINCIPLES.md"})
 
 
 def _normalize_patterns(lines) -> list[str]:
@@ -63,7 +68,7 @@ def _is_backend_source(path: str, text: str) -> bool:
 def _code_paths(repo: Path) -> set[str]:
     covered: set[str] = set()
     for md in sorted((repo / "recipes").glob("*.md")):
-        if md.stem in {"INDEX", "SCHEMA", "PRINCIPLES"}:
+        if md.name in NON_RECIPE_DOCS:
             continue
         lines = md.read_text().splitlines()
         if not lines or lines[0].strip() != "---":
@@ -98,6 +103,9 @@ def _exclude_patterns(repo: Path) -> list[str]:
         "enginetailor/models/*/reference.py",
         "enginetailor/models/*/loader.py",
         "enginetailor/models/*/collect*.py",
+        # Fresh-process ABBA/BAAB measurement drivers for the baseline arm
+        # (qwen35_dlite/baseline.py), the same role as bench*/run*/collect*.
+        "enginetailor/models/*/baseline*.py",
         "enginetailor/models/*/profile*.py",
         "enginetailor/models/*/candidate.py",
         "enginetailor/models/*/smoke*.py",

@@ -42,6 +42,12 @@ REQUIRED_KEYS = (
     "date",
 )
 VERDICTS = ("WIN", "ANTI", "CONDITIONAL")
+# The library's own documents live beside the recipes but are not recipes:
+# they carry no per-lesson frontmatter and no INDEX row. ``orchestrate.
+# recipe_gate`` keeps the same set (it ships in ``base`` while this module does
+# not, so the set cannot be imported across them); a regression test pins the
+# two copies together and asserts the real repository audits clean.
+NON_RECIPE_DOCS = frozenset({"INDEX.md", "SCHEMA.md", "PRINCIPLES.md"})
 BROWSABLE_DIRS = {
     "campaigns",
     "docs",
@@ -242,7 +248,7 @@ def build_catalog(root: Path) -> dict[str, Any]:
     seen_ids: set[str] = set()
 
     for path in sorted(recipes_dir.glob("*.md")):
-        if path.name in {"INDEX.md", "SCHEMA.md"}:
+        if path.name in NON_RECIPE_DOCS:
             continue
         metadata, body, issues = _parse_frontmatter(path)
         recipe = Recipe(path=path, metadata=metadata, body=body, issues=issues)

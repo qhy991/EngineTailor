@@ -1,0 +1,2 @@
+RECIPE GATE PASS; 43 code paths, 108 exclude patterns, 0 unclassified
+exit=0

@@ -1,0 +1,14 @@
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/private/tmp/prequx/orchestrate/recipe_gate.py", line 193, in <module>
+    main()
+    ~~~~^^
+  File "/private/tmp/prequx/orchestrate/recipe_gate.py", line 187, in main
+    result = check(Path.cwd())
+  File "/private/tmp/prequx/orchestrate/recipe_gate.py", line 160, in check
+    raise ValueError(
+    ...<2 lines>...
+    )
+ValueError: Apple source needs a recipe code: pointer or an explicit base-manifest.exclude entry: ['enginetailor/models/jev/ane.py', 'enginetailor/models/jev/kernels.py', 'enginetailor/models/qwen35_dlite/baseline.py']
+exit=1
