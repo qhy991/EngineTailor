@@ -1,5 +1,9 @@
 """Read-only host/evaluation attribution for the stock MiniCPM path.
 
+Deliberately not named ``profile.py``: a script started by path puts its own
+package directory on ``sys.path[0]``, so a sibling ``profile`` module shadows
+the standard-library module that ``cProfile`` imports (issue #283).
+
 Section synchronization changes execution, so these are diagnostic ceilings,
 never end-to-end speedup claims. Run under orchestrate.lock_run.
 """

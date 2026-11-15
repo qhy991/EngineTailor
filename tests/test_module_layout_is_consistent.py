@@ -10,8 +10,10 @@ cheap (no torch, no GPU, no network) so they can run as a pre-push gate.
 from __future__ import annotations
 
 import importlib
+import os
 import re
 import subprocess
+import sys
 import unittest
 from pathlib import Path
 
@@ -142,6 +144,42 @@ class ModuleLayout(unittest.TestCase):
         ):
             with self.subTest(module=module):
                 self.assertTrue(hasattr(importlib.import_module(module), symbol))
+
+    def test_minicpm_lane_has_no_stdlib_shadowing_module(self):
+        """#283: a script started by path puts its own package directory first.
+
+        ``cProfile`` imports the standard-library ``profile`` module, so a
+        sibling ``profile.py`` shadows it; transformers' lazy loader then
+        rewrites the resulting AttributeError into a misleading AutoTokenizer
+        import error. ``python -m`` hid this because its ``sys.path[0]`` is the
+        cwd, but the semantic-review workers launch script paths.
+        """
+        lane = ROOT / "enginetailor" / "models" / "minicpm"
+        shadowing = sorted(
+            path.name
+            for path in lane.glob("*.py")
+            if path.stem in sys.stdlib_module_names
+        )
+        self.assertEqual(
+            [], shadowing, f"{lane} shadows standard-library modules: {shadowing}"
+        )
+
+    def test_minicpm_script_directory_can_import_cprofile(self):
+        """Exercise the real import chain a script started by path sees (#283)."""
+        environment = {
+            key: value
+            for key, value in os.environ.items()
+            if key not in {"PYTHONPATH", "PYTHONSAFEPATH"}
+        }
+        lane = ROOT / "enginetailor" / "models" / "minicpm"
+        result = subprocess.run(
+            [sys.executable, "-c", "import cProfile"],
+            cwd=lane,
+            env=environment,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(0, result.returncode, result.stderr)
 
 
 if __name__ == "__main__":
