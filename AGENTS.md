@@ -12,6 +12,23 @@ acceptance rules retain their authority.
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before starting work. Open or reuse an
 issue with explicit Blocks and Blocked by sections, then link the corresponding PR.
 
+### The old repository name must stay empty
+
+This repository lives at `qhy991/EngineTailor-internal`. The previous name,
+`qhy991/EngineTailor`, must stay unclaimed: GitHub's permanent redirect for the
+rename depends on no new repository taking that name, and if one does, every
+remote, script, CI job and document link that still says `EngineTailor` breaks
+silently — they resolve to the other repository rather than failing.
+
+- Create any paper/snapshot/archive repository under a different name
+  (`EngineTailor-paper`), never the old one.
+- Check before any operation that assumes the old name:
+  `gh api repos/qhy991/EngineTailor` must return `Not Found`; `gh api
+  repos/qhy991/EngineTailor-internal --jq .full_name` must print that path.
+- When the two names resolve differently, stop and fix the remote rather than
+  pushing. `git remote get-url origin` is the first thing to look at.
+- Record of the 2026-11-15 occurrence: issue #404.
+
 Read [docs/PHILOSOPHY.md](docs/PHILOSOPHY.md) first, then the target organization in
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). This file is how to *act* on it.
 
