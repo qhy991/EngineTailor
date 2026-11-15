@@ -122,7 +122,7 @@ def _exclude_patterns(repo: Path) -> list[str]:
         "enginetailor/models/d3lite/collect.py",
         "enginetailor/models/d3lite/bench.py",
         "enginetailor/models/jev/bench.py",
-        "enginetailor/models/minicpm/profile.py",
+        "enginetailor/models/minicpm/host_profile.py",
         "enginetailor/models/minicpm/bench_performance_pair.py",
         "enginetailor/models/minicpm/reference.py",
         "experiments/",
