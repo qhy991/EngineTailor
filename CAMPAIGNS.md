@@ -12,6 +12,45 @@ state is preserved under the [archive policy](docs/ARCHIVE.md).
 | clef-flash9b-4bit-m4-text-b1-4k-v1 | CLEF-Flash9B b5adbe2 affine-Q4/BF16 head | Apple M4 Mac16,10 / 16 GiB | serial SystemOne typed decisions B1 <=4096, full logits/probabilities | OPEN | Owner selected a new bounded M4 experiment; `campaigns/clef-flash9b-m4-transfer-20261013-s01/OBJECTIVE.md` and registered intake `e5fbb5429674`. Trusted reference/gate bootstrap and fresh M4 headroom remain pending; M1 timing is not target evidence. Hard deadline 2026-10-13T16:34:32Z, one source candidate, unresolved common coverage means incomplete rather than saturation. |
 | qwen3-asr-m2-offline-v1 | Qwen3-ASR-1.7B d69410f | Apple M2 / 16 GiB | offline-asr-b1-zh3-en3-o256 BF16 | OPEN | campaigns/qwen3-asr-m2-12h-20261007/OBJECTIVE.md; bootstrap/receipt.json; runs/asr-m2-aa-calibration/RESULT.md; owner-authorized twelve-hour target campaign, calibration/search unresolved |
 
+2026-11-15 — **Clef `78.125%` ANE share: keep it `opt-in`; the registered gate
+stays unrun. Owner delegated this call to the Lead.**
+
+The optimisation itself is delivered and its evidence is intact: three ABBA bands
+on `clef-flash9b-4bit-m4-text-b1-4k-v1`, 48 cases, each band with its own A/A
+floor — `0–511 +3.31%`, `512–1023 +3.17%`, `1024–2047 +13.06%`, all PASS. What
+is missing is not evidence of the gain; it is the registered gate.
+
+The two obvious ways to close that gap were both rejected on their merits:
+
+- **Rebuild `protocol_contract.DATA_ROOT` (m4).** Not executable as stated: the
+  census in #389 found the four bootstrap scripts that would rebuild it
+  (`freeze-stock.py`, `pin-environment.py`, `pin-snapshot-inventory.py`,
+  `lock-requirements.py`) are themselves inside the missing data root with no
+  in-repo copy. The rebuild tool is in the pile it would rebuild.
+- **Amend acceptance to the in-repo frozen suite plus probability drift.** This
+  would make the gate pass by making it weaker. The repository's own rule is
+  explicit: do not relabel uncertainty as a pass to obtain a speedup. The gain
+  is already usable as `opt-in`; it does not need a weakened bar to be real.
+
+So: **`8352` stays `opt-in`, `5632` stays the default.** The 78.125% path is
+available to anyone who sets it and its measurements are recorded in
+`docs/PROGRESS.md` beside the other two lanes.
+
+The census is the durable artefact here, not this decision: `gate_blockers`
+reports 5/5 sub-gates blocked across **17** deduplicated requirements, of which
+`#300`'s `DATA_ROOT` covers 6 — **7 have nothing to do with the data root and
+would survive a perfect restore.** Anyone proposing a rebuild should run that
+tool first rather than assume one missing directory is the whole story.
+
+**What would change this decision** — any one of these:
+1. The four bootstrap scripts reappear (from a backup, or rewritten) — then the
+   rebuild path becomes executable and the gate can actually run.
+2. A 32 GiB host makes the `2048–4096` band measurable, extending the gain curve
+   to the range where the effect is largest.
+3. The owner defines a different qualifying protocol and accepts it explicitly.
+   That is an owner decision, not an agent one, and it must be recorded as a new
+   rule rather than a reinterpretation of the old one.
+
 2026-11-04 — **GPU/ANE wavefront on `minicpm5-m4-agent-v1`: direction STOP, cell
 status unchanged.** This closes a *direction* inside an OPEN cell; it is not a
 cell-status proposal and does not touch the cell's own OPEN evidence above. The
