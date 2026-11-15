@@ -31,6 +31,28 @@ python scripts/dispatch_preflight.py --round <N>     # 退出码 0 = 可以开
 
 预检只读：**不建单、不关单、不评论**。开不开单是判断，不是脚本的事。
 
+## 0.6 通道死活怎么查（#425）
+
+```bash
+orchestrate/dispatch_health.sh            # 0 活 / 1 坏 / 2 不知道 / 3 环境问题
+orchestrate/dispatch_health.sh --json     # {last_ack_at, age_min, alive, status, reason, ...}
+```
+
+读的是**本地编排决策表**，不是 GitHub 评论。理由：本地决策领先 ack 评论 1–2 秒，
+不依赖网络，而且**说得出原因** —— GitHub 那头只有「没人说话」一种长相，
+它和「根本没派过单」分不开。2026-11-15 的 9 次失败全部是 `unavailable/timeout`：
+trigger 进来了、评估超时、fanout 为空、没有 ticket。**问题在执行器，不在 issue 上。**
+
+三条读法：
+
+- **`alive: null` 不是坏消息，是「不知道」。** 派单还在途、或者上次成功已经很久
+  而此后没人派过单 —— 两种都不能叫活。没有锚的量写「未知」。
+- **「进程活着」不等于「通道活着」。** 那晚 dsh 宿主进程全程在跑。只看 `ps` 会得出相反结论。
+- **`status: broken` 时不要开新单。** 先把执行器修活，再在**已有**那条上评论重派。
+
+探针同样只读：以 `mode=ro` 打开**正在被编排进程使用的**库，不写、不建单、不评论。
+详见 `runs/dispatch-health-20261116/RESULT.md`。
+
 ## 1. 测量纪律
 
 - 一次一个测量、前台执行；持有 Metal 锁（`/tmp/enginetailor-metal.lock`、`~/.cache/enginetailor/metal-measure.lock`）。
