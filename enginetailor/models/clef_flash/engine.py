@@ -2,6 +2,11 @@
 
 `load` installs the frontier qualified for this chip (`chip.frontier`): A04 (`a04.py`) on the Apple M1 Pro,
 m4a012 (`m4a012.py`) on the Apple M4. Any other chip raises.
+
+Image requests additionally reach the vision tower, which has its own frontier per chip
+(`VISION_FRONTIERS`): vis009 (`vis009.py`) next to m4a012 on the Apple M4. The M1 Pro has no
+qualified vision frontier and keeps the stock tower -- a frontier is installed where it was
+measured, never where it merely imports.
 """
 from .loader import load_stock
 
@@ -27,6 +32,13 @@ PERSISTENT_SLACK = {
     "m4a012": _m4a012_slack,
 }
 LABELS = {"a04": "A04", "m4a012": "m4a012"}
+
+# The vision-tower frontier that ships beside each decoder frontier, keyed by the decoder's name.
+# vis009 is qualified on the Apple M4 only (owner evidence 2026-10-18, M4 mini 16 GB): unit quality
+# 16/16 cases bitwise equal to stock against the FP32 oracle, and the transfer gate beside m4a012
+# kept text invariance identical with 0 tower calls. A04 has no entry because no such run exists on
+# the M1 Pro -- an absent measurement is an absent frontier, not a default-on one.
+VISION_FRONTIERS = {"m4a012": "vis009"}
 
 
 class _Layers:
@@ -93,4 +105,19 @@ def load(snapshot):
     print(f"CLEF {label.upper()} STACK SELECTED", len(layers), "LAYERS", len(stock_gdn), "GDN; MLX persistent growth", grown,
           "ANE programs", ane.COUNTS["programs"], "compiled", ane.COUNTS["compiles"], "cached", ane.COUNTS["cache_hits"],
           "ANE weight bytes", ane.COUNTS["weight_bytes"], flush=True)
+    # The vision tower is a separate frontier on a separate schedule: it wraps the stock tower's
+    # blocks in place, with no weight copy and no Neural Engine program, and only requests carrying
+    # images reach it (Model.get_input_embeddings with pixel values). A chip without a qualified
+    # vision run keeps the stock tower untouched.
+    vision_name = VISION_FRONTIERS.get(name)
+    if vision_name:
+        vision = importlib.import_module(f"{__package__}.{vision_name}")
+        tower = model.backbone.vision_tower
+        tower_parameters = {id(v) for _, v in tree_flatten(tower.parameters())}
+        model.backbone.vision_tower = vision.create(tower)
+        # The same check the decoder install gets: the frontier may rebind the forward, never the
+        # weights. An id-set change here means a copy, and a copied tower is a different model.
+        if {id(v) for _, v in tree_flatten(tower.parameters())} != tower_parameters:
+            raise ValueError(f"Clef {vision_name} install changed the vision tower's parameters")
+        print(f"CLEF {vision_name.upper()} VISION TOWER SELECTED", len(tower.blocks), "BLOCKS", flush=True)
     return model, identity

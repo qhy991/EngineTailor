@@ -310,13 +310,14 @@ class ClefChipSelectionTests(unittest.TestCase):
                         engine.PERSISTENT_SLACK["m4a012"](shipped))
         self.assertGreater(engine.PERSISTENT_SLACK["m4a012"](gpu_only),
                            engine.PERSISTENT_SLACK["m4a012"](shipped))
-        for device, frontier, label in (("Apple M1 Pro", "a04", "CLEF A04 STACK SELECTED"),
-                                        ("Apple M4", "m4a012", "CLEF M4A012 STACK SELECTED")):
+        # The M4 also installs its vision frontier; the M1 Pro has none and keeps the stock tower.
+        for device, installed, label in (("Apple M1 Pro", ["a04"], "CLEF A04 STACK SELECTED"),
+                                         ("Apple M4", ["m4a012", "vis009"], "CLEF M4A012 STACK SELECTED")):
             modules, created, output = self.fake_runtime(device, grown=0)
             with patch.dict(sys.modules, modules), patch.object(engine, "load_stock", self.fake_stock), \
                     redirect_stdout(output):
                 engine.load("snapshot")
-            self.assertEqual(created, [frontier])
+            self.assertEqual(created, installed)
             self.assertIn(label, output.getvalue())
         # Each frontier's own install check: m4a012's slack would let A04 keep 3 GB.
         modules, created, output = self.fake_runtime(
@@ -330,11 +331,67 @@ class ClefChipSelectionTests(unittest.TestCase):
             engine.load("snapshot")
         self.assertEqual(created, [])
 
+    def test_the_vision_frontier_is_installed_only_where_it_was_measured(self):
+        """vis009's owner evidence is the M4 (2026-10-18). The M1 Pro has no such run.
+
+        An absent measurement is an absent frontier. Shipping it on the M1 Pro because the module
+        imports cleanly would claim a qualification nobody ran.
+        """
+        from enginetailor.models.clef_flash import engine
+        self.assertEqual(engine.VISION_FRONTIERS, {"m4a012": "vis009"})
+        self.assertNotIn("a04", engine.VISION_FRONTIERS)
+
+    def test_the_m1_pro_keeps_the_stock_tower_untouched(self):
+        import enginetailor.models.clef_flash as lane
+        from enginetailor.models.clef_flash import engine
+        self.unload(lane)
+        modules, created, output = self.fake_runtime("Apple M1 Pro", grown=0)
+        model, _ = self.fake_stock("snapshot")
+        tower = model.backbone.vision_tower
+        with patch.dict(sys.modules, modules), patch.object(engine, "load_stock", lambda s: (model, {})), \
+                redirect_stdout(output):
+            engine.load("snapshot")
+        self.assertEqual(created, ["a04"])
+        self.assertIs(model.backbone.vision_tower, tower)       # still the stock tower object
+        self.assertNotIn("VISION TOWER SELECTED", output.getvalue())
+
+    def test_a_vision_install_that_copies_the_towers_weights_is_refused(self):
+        """The decoder install's rule, applied to the tower: rebind the forward, never the weights.
+
+        A copied tower is a different model, and it would pass every downstream check by being
+        self-consistent -- the same reason the decoder guard exists.
+        """
+        import enginetailor.models.clef_flash as lane
+        from enginetailor.models.clef_flash import engine
+        self.unload(lane)
+        modules, created, output = self.fake_runtime("Apple M4", grown=0)
+        model, _ = self.fake_stock("snapshot")
+        weights = model.backbone.vision_tower.parameters()
+        def copying_create(tower):
+            created.append("vis009")
+            weights["w"] = object()     # a copy: same keys, new identities
+            return types.SimpleNamespace(tower=tower)
+        modules["enginetailor.models.clef_flash.vis009"].create = copying_create
+        with patch.dict(sys.modules, modules), patch.object(engine, "load_stock", lambda s: (model, {})), \
+                redirect_stdout(output), self.assertRaisesRegex(ValueError, "vis009 install changed"):
+            engine.load("snapshot")
+
+    def unload(self, lane):
+        """`from . import x` reads the package attribute first, so drop any real submodule."""
+        for name in ("ane", "a04", "m4a012", "vis009"):
+            if hasattr(lane, name):
+                self.patches.enter_context(patch.object(lane, name, None))
+                delattr(lane, name)
+
     @staticmethod
     def fake_stock(snapshot):
         layers = [types.SimpleNamespace(is_linear=i % 4 != 3, linear_attn=object()) for i in range(32)]
+        # The tower carries stable parameters so the install's id-set check compares something real:
+        # a fresh object per call would differ from itself, and an empty tree would never differ.
+        weights = {"w": object()}
+        tower = types.SimpleNamespace(blocks=[object()] * 27, parameters=lambda: weights)
         model = types.SimpleNamespace(_text_model=types.SimpleNamespace(layers=layers),
-                                      backbone=types.SimpleNamespace(parameters=lambda: {}))
+                                      backbone=types.SimpleNamespace(parameters=lambda: {}, vision_tower=tower))
         return model, {"model": "CPU fixture"}
 
     def fake_runtime(self, device, grown):
@@ -345,7 +402,9 @@ class ClefChipSelectionTests(unittest.TestCase):
         mx.synchronize = lambda: None
         mx.get_active_memory = lambda: next(memory)
         utils = types.ModuleType("mlx.utils")
-        utils.tree_flatten = lambda tree: []
+        # Flatten a dict for real: the vision install's parameter-identity check reads this, and a
+        # stub that always returns [] would make that check pass no matter what the frontier did.
+        utils.tree_flatten = lambda tree: list(tree.items()) if isinstance(tree, dict) else []
         nn = types.ModuleType("mlx.nn")
         nn.Module = type("Module", (), {"__init__": lambda self: None})
         created = []
@@ -361,7 +420,47 @@ class ClefChipSelectionTests(unittest.TestCase):
             # frontier has to carry one for the guard to be computable at all.
             frontier._ANE_INT8, frontier._ANE_FP16 = 5632, 1248
             modules[frontier.__name__] = frontier
+        vision = types.ModuleType(package + ".vis009")
+        vision.create = lambda tower: created.append("vis009") or types.SimpleNamespace(tower=tower)
+        modules[vision.__name__] = vision
         return modules, created, io.StringIO()
+
+
+class ClefVisionTowerTests(unittest.TestCase):
+    """vis009's whole bet is bit-exactness: it drops the pad from head dim 80 back to the native 72.
+
+    `vision-set-level-1.25x-v1` admits only a candidate bit-exact to stock or strictly more accurate,
+    so "close enough" is a rejection, not a pass. This test is the only thing that proves it in-repo.
+    It needs Metal, and a skip is not evidence -- see runs/clef-vis009-main-20261116/RESULT.md for the
+    M4 run this change was accepted on.
+    """
+
+    def test_vis009_matches_the_stock_tower_bit_for_bit_and_keeps_its_weights(self):
+        import mlx.core as mx
+        if not mx.metal.is_available():
+            self.skipTest("vis009's rope and SDPA kernels need Metal")
+        from mlx.utils import tree_flatten
+        from mlx_vlm.models.qwen3_5.config import VisionConfig
+        from mlx_vlm.models.qwen3_5.vision import VisionModel
+        from enginetailor.models.clef_flash import vis009
+        # The model's head dim (72) and layout, scaled down: two blocks, two images in one call (cu_seqlens).
+        config = VisionConfig(depth=2, hidden_size=144, intermediate_size=64, out_hidden_size=32, num_heads=2,
+                              patch_size=16, spatial_patch_size=16, temporal_patch_size=2, spatial_merge_size=2,
+                              num_position_embeddings=64)
+        mx.random.seed(0)
+        tower = VisionModel(config)
+        tower.set_dtype(mx.bfloat16)
+        grid = mx.array([[1, 4, 4], [1, 4, 6]])
+        pixels = (mx.random.normal((40, 3 * 2 * 16 * 16)) * 0.5).astype(mx.bfloat16)
+        stock = tower(pixels, grid)[0]
+        mx.eval(stock)
+        weights = {id(v) for _, v in tree_flatten(tower.parameters())}
+        module = vis009.create(tower)
+        out, extra = module(pixels, grid)
+        self.assertTrue(mx.array_equal(out, stock).item())
+        self.assertEqual((out.dtype, extra), (mx.bfloat16, []))
+        self.assertIs(module.patch_embed, tower.patch_embed)   # Model.get_input_embeddings reads its dtype
+        self.assertEqual({id(v) for _, v in tree_flatten(tower.parameters())}, weights)
 
 
 class ClefDownChunkWidthTests(unittest.TestCase):
