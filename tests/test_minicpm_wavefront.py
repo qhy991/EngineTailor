@@ -64,5 +64,60 @@ class ConfigTest(unittest.TestCase):
             wavefront.wavefront_config({wavefront.ENV_K: "abc"})
 
 
+class CensusBlindSpotTest(unittest.TestCase):
+    """Issue #288: the corr criterion is necessary but not sufficient.
+
+    Device measurements from runs/minicpm5-285-sdown-refit-20261110/RESULT.md
+    sections 2-3. L01 at the fixed s_down=8 scale read corr 0.999408 (passes the
+    shipped criterion) with rel-RMSE 0.073513, while the clean-layer controls
+    (L00/L02/L09/L22) sat at 0.003229-0.004172. The fitted-scale program later
+    measured 0.999999 / 0.001950, so this is a criterion fixture, not a claim
+    that L01 is currently unsafe.
+    """
+
+    L01_AT_S8 = (0.999408, 0.073513)     # (corr, rel-RMSE) that corr admits
+    CLEAN_BAND = (0.003229, 0.004172)    # clean-layer controls, same census
+
+    def test_corr_alone_admits_the_l01_saturation_fixture(self):
+        corr, rel = self.L01_AT_S8
+        self.assertTrue(wavefront.census_ok(True, corr))
+        self.assertGreater(rel, wavefront.CENSUS_REL_RMSE_REPORT)
+
+    def test_report_band_separates_the_clean_band_from_the_fixture(self):
+        low, high = self.CLEAN_BAND
+        self.assertLess(low, high)
+        # Headroom on both sides: well above the clean band, well below L01.
+        self.assertGreater(wavefront.CENSUS_REL_RMSE_REPORT, 2 * high)
+        self.assertLess(wavefront.CENSUS_REL_RMSE_REPORT, self.L01_AT_S8[1] / 2)
+        for rel in self.CLEAN_BAND:
+            self.assertLessEqual(rel, wavefront.CENSUS_REL_RMSE_REPORT)
+
+    def test_non_finite_is_never_ok_even_with_perfect_corr(self):
+        self.assertFalse(wavefront.census_ok(False, 1.0))
+
+    def test_report_flags_only_corr_passing_band_breaches(self):
+        rows = [
+            {"layer": 1, "ok": True, "rel_rmse": self.L01_AT_S8[1]},
+            {"layer": 0, "ok": True, "rel_rmse": self.CLEAN_BAND[0]},
+            {"layer": 7, "ok": False, "rel_rmse": 0.935818},   # corr already failed
+        ]
+        self.assertEqual([1], wavefront.census_band_breaches(rows))
+
+    def test_over_budget_is_the_guard_the_census_is_not(self):
+        """L01's exclusion at supported K comes from the static table.
+
+        The census never sees L01 at K <= 37, so the table -- not the
+        criterion -- is what keeps it out. The s_down=8 fixture above is a real
+        program the shipped criterion admits; the table is what kept it off the
+        Neural Engine then, so the table is load-bearing, not a cached census
+        conclusion.
+        """
+        self.assertIn(1, wavefront.OVER_BUDGET)
+        self.assertNotIn(1, wavefront.ane_layers_for_k(wavefront.DEFAULT_K))
+        self.assertIn(1, wavefront.ane_layers_for_k(wavefront.DEFAULT_K + 4))
+        self.assertEqual(wavefront.clean_layers()[-len(wavefront.OVER_BUDGET):],
+                         list(wavefront.OVER_BUDGET))
+
+
 if __name__ == "__main__":
     unittest.main()
