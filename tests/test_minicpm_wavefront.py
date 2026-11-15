@@ -1,6 +1,7 @@
 """Weight-free checks of the MiniCPM5 fp16 ANE wavefront configuration."""
 from __future__ import annotations
 
+from pathlib import Path
 import unittest
 
 from enginetailor.models.minicpm import wavefront
@@ -65,52 +66,85 @@ class ConfigTest(unittest.TestCase):
 
 
 class CensusBlindSpotTest(unittest.TestCase):
-    """Issue #288: the corr criterion is necessary but not sufficient.
+    """Issue #288: correlation alone is necessary but not sufficient.
 
-    Device measurements from runs/minicpm5-285-sdown-refit-20261110/RESULT.md
-    sections 2-3. L01 at the fixed s_down=8 scale read corr 0.999408 (passes the
-    shipped criterion) with rel-RMSE 0.073513, while the clean-layer controls
-    (L00/L02/L09/L22) sat at 0.003229-0.004172. The fitted-scale program later
-    measured 0.999999 / 0.001950, so this is a criterion fixture, not a claim
-    that L01 is currently unsafe.
+    Device measurements, all tracked in this repository:
+
+    - L01 at the fixed s_down=8 scale read corr 0.999408 (passes a corr-only
+      criterion) with rel-RMSE 0.073513, 18x the clean-layer band
+      (runs/minicpm5-285-sdown-refit-20261110/RESULT.md sections 2-3).
+    - The 42-layer census bounds every in-budget fp16 ANE layer at rel-RMSE
+      0.0049 and the refitted tail at 0.001005-0.004789
+      (runs/minicpm5-wf-aney-kbudget-20261110/RESULT.md sections 4-6).
+    - The recorded K=32 activation census (this suite loads it below) is 32/32
+      with worst rel-RMSE 0.004482
+      (runs/minicpm5-wf-k32-deliver/evidence/acceptance-run2.json).
+
+    The shipped criterion now requires corr >= 0.99 AND rel-RMSE <= 0.02. On
+    every recorded census that is a no-op; it rejects only the corr-passing,
+    out-of-band fixture above.
     """
 
     L01_AT_S8 = (0.999408, 0.073513)     # (corr, rel-RMSE) that corr admits
     CLEAN_BAND = (0.003229, 0.004172)    # clean-layer controls, same census
+    WORST_IN_BUDGET = 0.0049             # L09, 42-layer table
+    FITTED_TAIL = (0.001005, 0.001950, 0.003146, 0.003993, 0.004789)
+    K32_RECEIPT = (Path(__file__).resolve().parents[1]
+                   / "runs/minicpm5-wf-k32-deliver/evidence/acceptance-run2.json")
 
-    def test_corr_alone_admits_the_l01_saturation_fixture(self):
+    def test_corr_alone_admitted_the_l01_saturation_fixture(self):
         corr, rel = self.L01_AT_S8
-        self.assertTrue(wavefront.census_ok(True, corr))
-        self.assertGreater(rel, wavefront.CENSUS_REL_RMSE_REPORT)
+        # The historical criterion's verdict, kept as the fixture's definition.
+        self.assertTrue(corr >= wavefront.CENSUS_MIN_CORR)
+        self.assertGreater(rel, wavefront.CENSUS_REL_RMSE_MAX)
+        # The shipped criterion rejects it now.
+        self.assertFalse(wavefront.census_ok(True, corr, rel))
 
-    def test_report_band_separates_the_clean_band_from_the_fixture(self):
-        low, high = self.CLEAN_BAND
-        self.assertLess(low, high)
-        # Headroom on both sides: well above the clean band, well below L01.
-        self.assertGreater(wavefront.CENSUS_REL_RMSE_REPORT, 2 * high)
-        self.assertLess(wavefront.CENSUS_REL_RMSE_REPORT, self.L01_AT_S8[1] / 2)
-        for rel in self.CLEAN_BAND:
-            self.assertLessEqual(rel, wavefront.CENSUS_REL_RMSE_REPORT)
+    def test_recorded_k32_activation_census_passes_unchanged(self):
+        import json
+        receipt = json.loads(self.K32_RECEIPT.read_text())
+        rows = receipt["activation"]["census"]
+        self.assertEqual(len(rows), 32)
+        self.assertTrue(all(row["ok"] for row in rows))
+        self.assertEqual(max(row["rel_rmse"] for row in rows), 0.004482)
+        self.assertEqual(wavefront.census_band_rejects(rows), [])
+        for row in rows:
+            self.assertTrue(wavefront.census_ok(row["finite"], row["corr"],
+                                                row["rel_rmse"]))
+
+    def test_fitted_tail_and_clean_extremes_pass(self):
+        for rel in (self.CLEAN_BAND + (self.WORST_IN_BUDGET,) + self.FITTED_TAIL):
+            self.assertTrue(wavefront.census_ok(True, 0.99999, rel), rel)
+
+    def test_bound_has_margin_on_both_sides(self):
+        self.assertGreater(wavefront.CENSUS_REL_RMSE_MAX, 4 * self.WORST_IN_BUDGET)
+        self.assertLess(wavefront.CENSUS_REL_RMSE_MAX, self.L01_AT_S8[1] / 3)
 
     def test_non_finite_is_never_ok_even_with_perfect_corr(self):
-        self.assertFalse(wavefront.census_ok(False, 1.0))
+        self.assertFalse(wavefront.census_ok(False, 1.0, 0.0))
+        self.assertFalse(wavefront.census_ok(False, 1.0, 1.0))
 
-    def test_report_flags_only_corr_passing_band_breaches(self):
+    def test_band_rejection_names_only_the_corr_passing_breach(self):
         rows = [
-            {"layer": 1, "ok": True, "rel_rmse": self.L01_AT_S8[1]},
-            {"layer": 0, "ok": True, "rel_rmse": self.CLEAN_BAND[0]},
-            {"layer": 7, "ok": False, "rel_rmse": 0.935818},   # corr already failed
+            {"layer": 1, "finite": True, "corr": self.L01_AT_S8[0],
+             "rel_rmse": self.L01_AT_S8[1], "ok": False},
+            {"layer": 0, "finite": True, "corr": 0.99999,
+             "rel_rmse": self.CLEAN_BAND[0], "ok": True},
+            {"layer": 7, "finite": True, "corr": 0.643522,
+             "rel_rmse": 0.935818, "ok": False},     # corr already failed
+            {"layer": 8, "finite": False, "corr": 0.0,
+             "rel_rmse": float("inf"), "ok": False},  # finiteness already failed
         ]
-        self.assertEqual([1], wavefront.census_band_breaches(rows))
+        self.assertEqual([row["layer"] for row in wavefront.census_band_rejects(rows)],
+                         [1])
 
-    def test_over_budget_is_the_guard_the_census_is_not(self):
-        """L01's exclusion at supported K comes from the static table.
+    def test_over_budget_is_selection_tail_not_the_only_guard(self):
+        """The table still controls membership, but it is no longer alone.
 
-        The census never sees L01 at K <= 37, so the table -- not the
-        criterion -- is what keeps it out. The s_down=8 fixture above is a real
-        program the shipped criterion admits; the table is what kept it off the
-        Neural Engine then, so the table is load-bearing, not a cached census
-        conclusion.
+        L01 never enters a supported K's census (K <= 37), so the table is what
+        decides membership there. Since the residual criterion rejects the
+        s_down=8 L01 fixture on its own, the table is no longer the only thing
+        that would keep a wrongly scaled L01 off the Neural Engine.
         """
         self.assertIn(1, wavefront.OVER_BUDGET)
         self.assertNotIn(1, wavefront.ane_layers_for_k(wavefront.DEFAULT_K))

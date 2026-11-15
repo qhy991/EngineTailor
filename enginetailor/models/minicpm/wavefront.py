@@ -30,16 +30,19 @@ issue #285 round 35):
 - **The census decides, never a byte count.** A byte-size guard cannot tell
   a good program from a bad one (23 same-size int8 programs computed wrong).
   Before any program is used, every ANE layer passes a census: real captured
-  activations, the runtime's own compute units, isfinite first, then
-  correlation with the GPU MLP >= 0.99. Any failure disables the wavefront
-  and the session falls back to the production prefill. **Correlation is
-  necessary, not sufficient** (issue #288): at the old fixed s_down=8 scale
-  the census read corr 0.999408 on L01 while its rel-RMSE was 0.073513, 18x
-  the clean-layer band, because Pearson cannot see saturation damage confined
-  to outlier rows. Each row's rel-RMSE is therefore reported against
-  CENSUS_REL_RMSE_REPORT at activation, but it does not gate: promoting it to
-  a second pass/fail criterion is a gate change and needs its own gate +
-  control + semantic review first.
+  activations, the runtime's own compute units, isfinite first, then two hard
+  criteria — correlation with the GPU MLP >= 0.99 **and** rel-RMSE <= 0.02.
+  Any failure disables the wavefront and the session falls back to the
+  production prefill. **Correlation is necessary, not sufficient** (issue
+  #288): at the old fixed s_down=8 scale L01 read corr 0.999408 while its
+  rel-RMSE was 0.073513, 18x the clean-layer band (0.0026-0.0049), because
+  Pearson cannot see saturation damage confined to outlier rows. The residual
+  bound sits 4.1x above the worst measured in-budget layer (0.0049) and 3.7x
+  below that fixture; on every recorded census — the K=32 activation receipt,
+  the 42-layer table and the five fitted tail layers — it rejects no layer, so
+  it is fail-closed hardening rather than a behaviour change at any measured
+  K. Gate, control and semantic review:
+  runs/minicpm-census-residual-gate-20261115/RESULT.md.
 - **Program names carry the fitted scale.** s_down = 8 keeps the historical
   name (f16-L07-T1024); any other fit is suffixed (f16-L07-s1-T1024), so a
   changed fit can never be served from a stale cache artifact.
@@ -69,24 +72,28 @@ S_IN, S_DOWN = 8, 8        # fallback feed/down scales (probe-1's fit)
 # them (fits 6/1/6/4/4); they now form the ORDERING TAIL of clean_layers() so
 # every K <= 37 selects exactly the membership every prior receipt describes.
 #
-# LOAD-BEARING, not a cached census result (issue #288). At the old fixed
-# s_down=8 scale the census admitted L01 with corr 0.999408 while its rel-RMSE
-# was 0.073513 -- 18x the top of the clean-layer band (0.003229-0.004172),
-# because corr is blind to saturation damage confined to outlier rows. Dropping
-# this table to "trust the census" would put L01 through a criterion that
-# demonstrably misses it. The residual criterion that would close that gap is
-# a gate change awaiting its own gate + control + semantic review.
+# LOAD-BEARING for SELECTION (issue #288). At the old fixed s_down=8 scale the
+# census used to admit L01 with corr 0.999408 while its rel-RMSE was 0.073513,
+# 18x the top of the clean-layer band (0.003229-0.004172), because corr is blind
+# to saturation damage confined to outlier rows. The residual criterion below
+# now rejects that program on its own, so this table is no longer the only
+# guard between L01 and the Neural Engine; it still carries its other two jobs:
+# it is the ordering tail of clean_layers(), so every K <= 37 selects exactly
+# the membership every prior receipt describes, and the repaired layers stay
+# out of the default set.
 OVER_BUDGET = (1, 7, 8, 40, 41)
 ACT_CEIL = 16384.0         # 2**14: fitted intermediate ceiling, exact in fp16
 EXPECT_FP16_BYTES = 75_517_159
 BYTE_TOL = 0.02
 CENSUS_MIN_CORR = 0.99
-# Reported at activation, never gating (issue #288). The corr criterion passes
-# L01 at s_down=8 despite rel-RMSE 0.073513 (18x the clean-layer band top
-# 0.004172); a bound here sits ~4.8x above that band and ~3.7x below the
-# fixture, so it would separate them. Promoting it to pass/fail is a gate
-# change and needs its own gate + control + semantic review.
-CENSUS_REL_RMSE_REPORT = 0.02
+# The second hard criterion (issue #288). The corr criterion passes L01 at
+# s_down=8 despite rel-RMSE 0.073513; this bound sits 4.1x above the worst
+# measured in-budget layer (0.0049) and 3.7x below that fixture. Every recorded
+# census passes it without a flip (K=32 activation, 42-layer table, fitted
+# tail), so it only fires on a corr-passing program that is demonstrably out of
+# band — the failure mode it exists for. Gate, control and semantic review:
+# runs/minicpm-census-residual-gate-20261115/RESULT.md.
+CENSUS_REL_RMSE_MAX = 0.02
 LOAD_PACE_S = 0.2
 LOAD_ABORT_SWAPOUT_PAGES = 1024          # 16 MiB: the owner void rule
 ENV_ENABLE = "ENGINETAILOR_MINICPM_WAVEFRONT"
@@ -144,28 +151,31 @@ def cache_root(snapshot):
 # --------------------------------------------------------------------------
 # census verdict (issue #288)
 
-def census_ok(finite, corr):
-    """The shipped census criterion: finiteness first, then corr >= 0.99.
+def census_ok(finite, corr, rel_rmse):
+    """The shipped census criterion: finite, corr >= 0.99, rel-RMSE <= 0.02.
 
-    Deliberately corr-only. Issue #288's L01 s_down=8 fixture (corr 0.999408,
-    rel-RMSE 0.073513) is admitted by this function, which is why OVER_BUDGET
-    above is load-bearing and why the residual read-out below is reported but
-    does not gate. Tests pin that fixture; changing this function to require
-    the residual criterion is a gate change that needs its own review.
+    Two hard criteria, not one (issue #288). Correlation alone admits the L01
+    s_down=8 program (corr 0.999408, rel-RMSE 0.073513 — 18x the clean-layer
+    band), because Pearson is blind to damage on a few outlier rows. The
+    residual bound rejects exactly that program while passing every layer in
+    every recorded census (max in-budget rel-RMSE 0.0049, fitted tail 0.004789),
+    so it only fires on a corr-passing, demonstrably out-of-band program. A
+    non-finite row is rejected on the first term even with perfect corr.
     """
-    return bool(finite and corr >= CENSUS_MIN_CORR)
+    return bool(finite and corr >= CENSUS_MIN_CORR
+                and rel_rmse <= CENSUS_REL_RMSE_MAX)
 
 
-def census_band_breaches(rows, limit=None):
-    """Layers whose rel-RMSE exceeds the reported band while the census passed.
+def census_band_rejects(rows, limit=None):
+    """Rows a corr-only census would admit but the residual bound rejects.
 
-    Report-only (issue #288): a saturation-shaped failure now prints a second
-    signal instead of passing silently on corr alone. Empty on every supported
-    K, where only clean-prefix layers are censused.
+    Used for the activation log and pinned by tests. Empty on every recorded
+    census; the L01 s_down=8 fixture is the row it exists to name.
     """
-    limit = CENSUS_REL_RMSE_REPORT if limit is None else limit
-    return [row["layer"] for row in rows
-            if row.get("ok") and row.get("rel_rmse", 0.0) > limit]
+    limit = CENSUS_REL_RMSE_MAX if limit is None else limit
+    return [row for row in rows
+            if row.get("finite") and row.get("corr", 0.0) >= CENSUS_MIN_CORR
+            and row.get("rel_rmse", 0.0) > limit]
 
 
 # --------------------------------------------------------------------------
@@ -422,17 +432,18 @@ class Wavefront:
         if bad:
             log("wavefront: census failed on layers "
                 + ",".join(str(r["layer"]) for r in bad) + "; falling back")
+            band = census_band_rejects(rows)
+            if band:
+                log("wavefront: residual criterion rejected "
+                    + ",".join(f"L{r['layer']:02d}(rel-RMSE {r['rel_rmse']:.6f})"
+                               for r in band)
+                    + f" > {CENSUS_REL_RMSE_MAX} (issue #288); falling back")
             del programs
             return None
         log(f"wavefront: active with K={k} ({len(programs)} ANE fp16 layers, "
-            f"census corr >= {CENSUS_MIN_CORR}, worst rel-RMSE "
+            f"census corr >= {CENSUS_MIN_CORR}, rel-RMSE <= "
+            f"{CENSUS_REL_RMSE_MAX}, worst rel-RMSE "
             f"{max(r['rel_rmse'] for r in rows):.6f})")
-        breaches = census_band_breaches(rows)
-        if breaches:
-            log("wavefront: census corr passed but rel-RMSE > "
-                f"{CENSUS_REL_RMSE_REPORT} on layers "
-                + ",".join(str(li) for li in breaches)
-                + "; reported, not gating (issue #288)")
         return cls(engine, k, programs, layers, rows)
 
     @staticmethod
@@ -476,7 +487,8 @@ class Wavefront:
         """Per-layer: ANE program vs GPU MLP on real activations.
 
         isfinite first (a NaN correlation would silently compare False), then
-        Pearson correlation with the GPU reference must reach CENSUS_MIN_CORR.
+        Pearson correlation with the GPU reference must reach CENSUS_MIN_CORR
+        **and** the rel-RMSE must stay within CENSUS_REL_RMSE_MAX (issue #288).
         """
         import numpy as np
         mx = engine.mx
@@ -508,7 +520,7 @@ class Wavefront:
                 corr, rel = 0.0, float("inf")
             rows.append({"layer": li, "finite": finite, "corr": round(corr, 6),
                          "rel_rmse": round(rel, 6),
-                         "ok": census_ok(finite, corr)})
+                         "ok": census_ok(finite, corr, rel)})
         return rows
 
     # -- the K=2 wavefront prefill -----------------------------------------
