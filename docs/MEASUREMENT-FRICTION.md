@@ -92,14 +92,25 @@ F11 的代价**没有墙钟锚，所以不写分钟数**：已知的是成功率
 
 - **现象**：每个实验建一个 worktree；`gh pr merge --delete-branch` 删远端分支但
   不删本地 worktree。issue 记录到 94 个 / 10 GiB，`git worktree add` 卡 1h20m。
-- **已存在**：`scripts/prune-merged-worktrees.sh`（#338/#339）默认 dry-run，
-  `--older-than=N` 处理 squash-merge 后分支不是 main 祖先的情况，拒绝 dirty
-  worktree，因此不会吃掉未归档的 `devlocal/`。
+- **已存在**：`scripts/prune-merged-worktrees.sh`（#338/#339）默认 dry-run。
 - **本轮新增**：`measure_guard preflight` 用
   `git worktree list --porcelain` 数个数；>20 打 warning 并指向清理脚本；
   `--max-worktrees N` 时可以变成退出 3 的硬门。`launch` 在跑 driver 之前就报。
 - **状态**：部分（已有清理脚本；新预检；guard 不自动删除任何 worktree）。
 - **证据**：本机 preflight 实录 `28 worktrees` + warning（§5）。
+- **第 95/96 轮更正（#457 → #459）**：上面这条曾写「`--older-than=N` 处理
+  squash-merge 后分支不是 main 祖先的情况，拒绝 dirty worktree，因此不会吃掉未归档
+  的 `devlocal/`」。**两半都不成立**，已按实测删除：
+  - `--older-than=N` 不是 squash 的解法，是绕过判据的旁路——它按**目录 mtime** 判，
+    一次 checkout 就刷新，所以第 95 轮的 29 个跑 `--older-than=1` 一个都没命中；
+    真正的 squash 盲区留在判据里没修（第 95 轮审计：18 条「未合并」里 13 条是已合并
+    PR，脚本因此跑了几周一个都没删，主机涨到 30 个）。
+  - 「拒绝 dirty 所以保得住 `devlocal/`」是反的：`git status --porcelain` **看不见**
+    被 `.gitignore` 忽略的路径，`devlocal/` 正是其一。审计时一个 worktree 的全部
+    164 KiB 结果就在 `devlocal/` 里，对脚本完全不可见。
+  第 96 轮（#459）把判据改成「分支有自己的提交 **且** 这些提交已落到 BASE」，并让
+  dirty 检查看 `runs/ experiments/ devlocal/` 下被忽略的证据；`--older-than` 降为
+  附加限制，不再是独立的删除理由。
 
 ### F5 预注册轮的合并方式
 
