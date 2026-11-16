@@ -1,0 +1,155 @@
+{
+  "schema_version": 1,
+  "kind": "qwen-image21.ane-gpu-timeline-summary",
+  "host": {
+    "executor": "MacBook Air M2 (Mac14,2), DSH ticket session",
+    "measurement": "Mac mini M4 (Mac16,10), 16 GB, macOS 27.0.1, Xcode 27.0",
+    "metal_lock": "/Users/haiyan-mini/.cache/enginetailor/metal-measure.lock",
+    "shared_host": true
+  },
+  "model": {
+    "name": "JoyFusionAI/Qwen-Image-2.1-MLX-4bit",
+    "revision": "c78c0880dfa969d42a406e6abfadc2375bfa118d",
+    "runtime": "mflux f0bf9cf0506a2ae15115af1c72e3dc0093e41597 (0.22.0)",
+    "mlx": "0.32.3",
+    "case": "composition-en-512x512, seed 42, 40 linear steps, guidance 1.0, low_ram"
+  },
+  "stock": {
+    "run_1": {
+      "process_seconds": 205.5768,
+      "generate_seconds": 202.799,
+      "mlx_peak_bytes": 5809546698,
+      "max_rss_bytes": 4290494464,
+      "swap_mb_before": 376.56,
+      "swap_mb_after": 376.56,
+      "rgb_sha256": "dc5154007255f58eb7670fb7ec42068c5c2dcfbe10f61e3d3cdccd23c3d28487",
+      "frozen_reference_equal": true
+    },
+    "run_2_traced": {
+      "process_seconds": 204.5183,
+      "generate_seconds": 201.7894,
+      "mlx_peak_bytes": 5809546698,
+      "max_rss_bytes": 4454334464,
+      "swap_mb_before": 376.56,
+      "swap_mb_after": 1189.31,
+      "rgb_sha256": "dc5154007255f58eb7670fb7ec42068c5c2dcfbe10f61e3d3cdccd23c3d28487"
+    }
+  },
+  "timeline": {
+    "software": {
+      "events": 91,
+      "steps": 40,
+      "step_host_sum_seconds": 6.313,
+      "step_host_median_ms": 0.88,
+      "eval_spans": 41,
+      "eval_sum_seconds": 199.2915,
+      "eval_median_seconds": 4.807,
+      "eval_max_seconds": 6.185,
+      "stage_host_seconds": {
+        "model-load": 1.6897,
+        "latent-create": 0.014,
+        "prompt-encode": 0.0075,
+        "vae-decode": 0.0044,
+        "to-image": 1.8457,
+        "save": 0.0604,
+        "generate-image": 201.7893
+      }
+    },
+    "hardware": {
+      "window_seconds": 10.783,
+      "gpu_busy_seconds": 10.717,
+      "gpu_idle_seconds": 0.066,
+      "gpu_idle_fraction": 0.0061,
+      "gaps_over_1ms": 7,
+      "gap_sum_ms": 37.204,
+      "max_gap_ms": 10.645,
+      "active_rows": 22049,
+      "merged_intervals": 2556
+    },
+    "shaders": {
+      "target_pid": 10867,
+      "rows": 657,
+      "sample_seconds": 1.829,
+      "top": [
+        ["affine_qmm_t_bfloat16_t_gs_64_b_4_alN_true_batch_0", 1.568, 0.857, 317],
+        ["steel_attention_bfloat16_bq32_bk16_bd128_bv128_wm4_wn1_...", 0.182, 0.1, 37],
+        ["CV2ISigmoidADV2IMultiplyACEV2OMultiplyDB_VV_V2V2_...", 0.019, 0.011, 33],
+        ["vvn_Multiplybfloat16", 0.015, 0.008, 63],
+        ["DV2IMultiplyBCEV2OAddAD_VVV_V2V2V2_...", 0.014, 0.008, 56],
+        ["layer_normbfloat16", 0.011, 0.006, 68],
+        ["custom_kernel_fused_qk_norm_rope__bfloat16_t_...", 0.009, 0.005, 34],
+        ["gg3_copybfloat16bfloat16", 0.006, 0.003, 34]
+      ]
+    }
+  },
+  "ane": {
+    "frontier": {
+      "name": "A007",
+      "sha256": "f9042313095c82eb84059857a1944bee7e61eebe61792a1fb92d096d0dfe0300",
+      "ane_mlp_columns": 6656,
+      "mlp_columns": 12288,
+      "ane_column_fraction": 0.5417,
+      "ane_value_heads": 16,
+      "tile": 1152
+    },
+    "cold": {
+      "install_seconds": 92.1207,
+      "compiles": 32,
+      "weight_bytes": 3155247104,
+      "process_seconds": 104.28,
+      "status": "failed at denoise step 0: ValueError: [async_eval] Not allowed inside a graph transformation."
+    },
+    "warm_package_cache": {
+      "install_seconds": 40.6795,
+      "cache_hits": 32,
+      "generate_seconds": 140.5272,
+      "denoise_seconds": 136.5566,
+      "process_seconds": 183.8942,
+      "mlx_peak_bytes": 6045636412,
+      "max_rss_bytes": 2333949952,
+      "swap_mb_before": 1077.31,
+      "swap_mb_after": 2008.81,
+      "rgb_sha256": "146f331d437281536fbbb498e5ffb70680691c3d05a49cc81372e4b51c1175b1"
+    },
+    "trace": {
+      "steps": 40,
+      "step_sum_seconds": 136.5566,
+      "step_median_seconds": 3.091,
+      "ane_spans": 1280,
+      "ane_sum_seconds": 52.788,
+      "ane_median_ms": 39.02,
+      "ane_max_ms": 914.647,
+      "gpu_eval_spans": 1321,
+      "gpu_eval_sum_seconds": 79.007,
+      "gpu_eval_median_ms": 53.875,
+      "host_visible_overlap_seconds": 0.0
+    }
+  },
+  "comparison": {
+    "generate_reduction_fraction": -0.3071,
+    "generate_speedup": 1.443,
+    "process_reduction_fraction": -0.1055,
+    "process_speedup": 1.118,
+    "mlx_peak_growth_fraction": 0.0406,
+    "psnr_db_vs_stock": 49.59551137722588,
+    "pixels_equal": false,
+    "changed_fraction": 0.43284,
+    "max_abs": 35.0,
+    "mean_abs": 0.3006,
+    "cold_first_process_estimate_seconds": 235.1
+  },
+  "admission": {
+    "target_policy": "exact-no-drift-v1",
+    "admitted": false,
+    "reason": "changed pixels; a separately reviewed image tolerance/semantic protocol is required",
+    "gate_run": false
+  },
+  "limitations": [
+    "DSH executor is an M2 laptop; M4 measurements ran on the shared Mac mini over SSH.",
+    "Host was not idle: backup rsync and other agent lanes were active.",
+    "Two stock samples and one warm ANE sample; no AB/BA pair or p-value.",
+    "Cold first-process estimate is arithmetic (92.12 + 140.53 + 2.45), not a successful measured process.",
+    "The .mlpackage warm cache still recompiles on load; a .mlmodelc cache is untested.",
+    "Host-visible ANE/GPU overlap is zero; hardware overlap is not established without an ANE-arm trace."
+  ]
+}
