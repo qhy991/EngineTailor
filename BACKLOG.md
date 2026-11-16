@@ -1,5 +1,43 @@
 # EngineTailor measured backlog
 
+## 2026-11-17 第 95 轮：`gated_delta` 单价地板 —— 已 vendored 的 chunked 路径慢 4.7×，CLOSE（#461）
+
+2026-11-17 — **MiniCPM-OCR-Jev / Apple M4 / GDN `gated_delta` 算子定价。
+结论：可复用替代没有地板；现行 packed kernel 的紧凑循环价 2.567 ms/unit
+（64.4 lane），A2 的 in-lane 3.91 ms/unit（98.2 lane）保留为上界。**
+
+**为什么做**：第 92 轮把 `gated_delta` 列为“98.2 lane、自定义 chunked kernel、
+没有已测地板”的未定价大项；第 94 轮关 C3 时仍把它空着。本轮用 `mlx_vlm 0.7.11`
+**已 vendored** 的 `gated_delta_chunked`（非 Metal 后端的平行 scan）做 reuse-first
+对照，无模型、无 ANE、无 gate。
+
+**实测**（`runs/round95-gated-delta-price-20261117/`，两遍正反序交错，`device_runs: 2`）：
+
+| arm | ms/unit | 相对 kernel |
+|---|---:|---:|
+| kernel（packed） | **2.567** | 1.00× |
+| chunked C32（最快） | 12.061 | **4.70×** |
+| chunked C16 / C64 / C128 | 15.60 / 15.72 / 35.73 | 6.1× / 6.1× / 13.9× |
+
+数值等价：chunked 对 kernel 的 `y` rel-RMSE 1.2e-5–1.9e-5、`state` 1e-7–1e-6
+（max|Δy| = 3.05e-5，fp16 ULP 级）；**慢是性能问题，不是数值问题**。
+
+**R0**：紧凑 kernel 2.567 落在 A2 的 3.91±20% 带外（ENV-DRIFT）。诊断排除了
+wrapper（完整 `gated_delta_update` 2.428，与裸 kernel 同价）与 mask
+（masked generic kernel 4.641，1.8×，但 A2 的路径 `ssm_mask is None`）；
+最可能是 A2 逐 stage `mx.eval` 串行归因 pass 的时钟/功耗条件，**未归因**。
+账本继续用 3.91 作 in-lane 上界，不替换。
+
+**含义**：`gated_delta` 的“98.2 lane 未定价”结清 —— **可复用替代是负的**；
+紧凑循环下算子只要 64.4 lane。两者之差 33.7 lane（~1.9% e2e 投影）是口径差，
+不是候选。自定义 kernel 若要继续，门槛是**先证明 <2.567 ms/unit**；本轮未实现、
+未验证，不写候选。C3 不重开（已在 #455 按预登记关闭）。
+
+**边界**：synthetic 张量（q/k 按 production `_normalize_qk` 归一化）；只测 row 655
+的 T=1393 形状；未测 compiled chunked / 手写 chunked kernel；无 gate、无 e2e。
+首跑因 raw normal q/k 使递推溢出 NaN 且 JSON 不健壮而失败（未产生数字），
+修复为归一化 + 非有限值置 `null`，判据未改。
+
 ## 2026-11-17 第 93 轮：#114 27B BF16 on M4/16GB 判死（#449，PR #451 已合）
 
 2026-11-17 — **qwen38-27b-m4-16gb-local-bf16-256k — EXCLUDED on this host, by
