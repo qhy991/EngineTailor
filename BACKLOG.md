@@ -1,5 +1,72 @@
 # EngineTailor measured backlog
 
+## 2026-11-17 第 93 轮：#114 27B BF16 on M4/16GB 判死（#449，PR #451 已合）
+
+2026-11-17 — **qwen38-27b-m4-16gb-local-bf16-256k — EXCLUDED on this host, by
+physical memory** (owner 已据此关闭 #114)。零设备判定：无 GPU、无 Metal lock、
+未加载模型、未下载权重；唯一实测是一次只读的 internal SSD 顺序读带宽。
+
+**判据**（预登记在测量之前，commit `5ef323f4`）：落盘流式下每 token 必须跨盘
+**43.12 GB**（4k 档，已把 11.84 GiB 全给权重的最宽容读法），所以
+`B >= 43.12 GB/s` 则写「可行」，否则写「不可行」。
+**实测 `B = 2.00 GB/s`**（`F_NOCACHE` 三趟 1.999 / 2.011 / 2.000，
+page-cache 对照 11–17 GB/s 证明打到了盘）→ **FAIL，差 21.6 倍**。分母未事后更换。
+
+**硬数**：权重 51.75 GiB（18 分片 `55563006776` B，pinned revision
+`1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0`）对本机 GPU 实际可用
+**11.84 GiB**（Metal `max_recommended_working_set_size = 12713115648` 实测，
+**不是** `hw.memsize` 的 16 GiB —— 按 16 GiB 算缺口乐观了 4.16 GiB）。
+**缺 39.91 GiB**；#114 写死的 262144 终点另加 16 GiB 全注意力 KV，需 67.75 GiB，
+**缺 55.91 GiB**。落盘流式下界 **21.6 s/token**（4k）～ **36.4 s/token**（256K），
+距 1 tok/s 慢 **21.6–36.4×**，距 10 tok/s 慢 216–364×。这是**下界不是估计**：
+只假设数据必须从它所在的地方到达计算单元，完美流水线也超不过。
+瓶颈在 generation 不在 prefill —— 262144 的 prefill 分块 32768 只需 8 趟权重
+pass、343 GB、2.9 分钟，而 generation 每 token 都要重读全部权重**和** 16 GiB KV，
+128 token 要 1.3 小时。swap 不是另一条路：同一块盘、16 KiB 随机页，比 2.0 GB/s
+顺序读更慢，且要 36+ GiB 交换量（越过本仓 swap > 8 GB 红线 4.5 倍）。
+
+**判决对两个未知量稳健**：48 个非 full-attention 层的循环状态维度未记录（UNKNOWN），
+但与上下文无关且**只会让缺口更大**；配置是否含 expert router 未记录（UNKNOWN），
+若为 MoE，1 tok/s 的盈亏平衡点是**激活比例 ≤ 4.67%**（约 1.30 B 激活参数），
+即 1/20 稀疏也只是刚够到 1 tok/s，还需假设逐 token 路由从不打乱那 22.9% 的常驻份额。
+
+**量化 — EXCLUDED by #114's own scope**（"BF16 checkpoint weights are mandatory;
+quantization is excluded"），即便放开也救不了本机：27.78 B 参数在
+**Q4（4.5 bpw）下是 14.55 GiB > 11.84 GiB，装不下**；只有 Q2_K（3.0 bpw，
+9.70 GiB）能在 ≤32k 下装进去，而 **262144 终点与权重比特数无关** —— KV 那
+16 GiB 量化压不掉。该 revision 无任何已转换版本，且量化本身要约 62 GiB 磁盘，
+本机只剩 15 GiB。**量化是换成另一道题，不是对 #114 的回答。**
+
+**什么条件下会变成可行**（reopen trigger，全部按 Metal 可用比例
+11.84/16.00 = 74.0% 折算）：
+
+| 条件 | 可用 | 够不够 |
+|---|---:|---|
+| 本机 16 GB，任何软件手段 | 11.84 GiB | **永远不够**，缺 39.91 GiB |
+| 32 GB | 约 23.7 GiB | 不够 |
+| 48 GB | 约 35.5 GiB | 不够 |
+| **64 GB（M4 Pro mini 顶配）** | 约 **47.4 GiB** | **连 51.75 GiB 权重都装不下** |
+| 64 GB + `iogpu.wired_limit_mb` 调至约 56 GiB | 约 56 GiB | 4k/32k BF16 可以；262144（需 67.75 GiB）**不行** |
+| **96 GB** | 约 **71.0 GiB** | **≥ 67.75 → 262144 BF16 可行** |
+
+**M4 代 Mac mini 最高 64 GB，默认配置连权重都装不下 —— 换一台 Mac mini
+解决不了，要换产品线（96 GB 以上的 Mac Studio / MacBook Pro）。**
+其余使之可行的路都在改题：换更小的模型（约 ≤ 5 B BF16，或 ≤ 20 B 的 Q4）、
+放弃 BF16、或放弃 262144 终点（但短上下文 BF16 在本机**同样不可行**，缺 40.16 GiB）。
+
+**附带作废的前提**：`targets/qwen38-27b-m4-16gb-local-bf16-256k/PREPARATION.md`
+记录 2026-10-26 内部卷可用 **94.93 GiB**，2026-11-17 实测**只剩 15 GiB**
+（460 GiB 已用 415 GiB，97%）。51.75 GiB 的 checkpoint 现在无法落地，
+`START.md` 的「51.75 GiB checkpoint + 16 GiB KV + 6 GiB workspace + 20 GiB 底线」
+≈ 94 GiB 预算**已不成立**。此项与判决独立 —— 磁盘够了上面的数也不变。
+另：Metal `max_buffer_length = 8.88 GiB`，262144 的 16 GiB KV 不能是单个 buffer，
+必须切分（不改变判决，但两个 target 的账本里没有这一条）。
+
+两个 `qwen38-*` target 目录与其 `START.md` / `PREPARATION.md` **未改动**，
+保留为准备记录。Evidence `runs/qwen38-27b-16gb-paper-verdict-20261116/`
+（`META.md` 为预登记，`RESULT.md` 含完整账本与四个脚本全文）；PR #451；
+判定评论见 #114。
+
 ## 2026-11-14 第 58 轮：三条 owner 裁定落地（#366）
 
 三条均为纯工具/文档、零设备，实现 `enginetailor/tools/measure_guard.py`，测试
