@@ -2,6 +2,8 @@
 task_contract_version: 2
 # Optional worker_executor: spawn | hmz_ralph_loop | hmz_flame_chase (v2/v3).
 # Absence selects spawn and preserves historical compiled contracts.
+# Optional measurement_plan: targets/<target>/measurement-plan.json (v2/v3).
+# Queue-mode targets require this prospective named-job and request budget.
 change_class: candidate                     # candidate | measurement | protected_infrastructure
 source_change_paths: "enginetailor/ops/{{OP}}.py,tests/test_{{OP}}.py"
 integration_policy: automated               # automated | archive_only | owner_review

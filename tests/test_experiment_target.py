@@ -98,6 +98,45 @@ def test_cuda_config_does_not_import_mlx(target_file):
         assert target.workload["prompt_tokens"] == 128
 
 
+def test_parallel_lock_admission_requires_explicit_queue_access(target_file, monkeypatch):
+    data = json.loads(target_file.read_text())
+    data['experiment']['adapter'] = 'mlx_qwen3'
+    data['model'] = {'repo_id': 'Qwen/Qwen3-0.6B', 'revision': 'c1899de289a04d12100db370d81485cdf75e47ca'}
+    data['workload'] = {'batch': 1, 'prompt_tokens': 512, 'steps': 128, 'max_context': 2048}
+    data['accelerator'] = {'kind': 'metal', 'index': 0, 'lock': str(target_file.parent / 'device.lock')}
+    data['experiment']['semantic']['candidate_variant'] = 'fusion'
+    data['experiment']['resources']['mode'] = 'lock'
+    data['budget']['max_parallel_workers'] = 2
+    target_file.write_text(json.dumps(data))
+    with pytest.raises(repro.ReproductionError, match='one worker'):
+        repro.load_target(target_file)
+    data['experiment']['resources']['device_access'] = 'queue'
+    target_file.write_text(json.dumps(data))
+    target = repro.load_target(target_file)
+    assert target.budget['max_parallel_workers'] == 2
+    assert config.environment(target)['ENGINETAILOR_DEVICE_ACCESS'] == 'queue'
+    from orchestrate.campaign.state import CampaignState
+    campaign = CampaignState(target.name)
+    campaign.target_identity = {'id': target.target_id}
+    for key, value in config.environment(target).items():
+        monkeypatch.setenv(key, value)
+    assert config.queued_target(campaign, repository=target_file.parent).target_id == target.target_id
+    campaign.target_identity['id'] = 'another-target'
+    with pytest.raises(ValueError, match='reviewed target'):
+        config.queued_target(campaign, repository=target_file.parent)
+    state_path = repro._state_path(target)
+    state_path.parent.mkdir(parents=True)
+    state_path.write_text(json.dumps({'tasks': {'author': {'status': 'running'}}}))
+    run = mock.Mock()
+    with pytest.raises(repro.ReproductionError, match='beside queue authors'):
+        config.device_run(target, ['/python', 'fake-device-probe'], run=run)
+    run.assert_not_called()
+    state_path.write_text(json.dumps({'tasks': {}}))
+    config.device_run(target, ['/python', 'fake-device-probe'], run=run)
+    assert '--lock' in run.call_args.args[0]
+    assert target.lock in run.call_args.args[0]
+
+
 @pytest.mark.parametrize("field,value", [
     ("adapter", "../../bad"), ("adapter", "unregistered_runtime"),
     ("resources", {"mode": "unmanaged", "queue_timeout": 10, "run_timeout": 10}),

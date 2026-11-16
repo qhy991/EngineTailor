@@ -2,8 +2,6 @@
 from __future__ import annotations
 
 import argparse
-import fcntl
-import time
 from datetime import datetime, timezone, timedelta
 import hashlib
 import json
@@ -18,6 +16,7 @@ import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from orchestrate.verified_best import current_best
+from orchestrate.lock_run import acquired_locks
 
 
 def digest(path):
@@ -247,15 +246,8 @@ def _evaluate(config, candidate, round_id, config_sha, final=False):
 
 
 def evaluate(config, candidate, round_id, config_sha, final=False):
-    with open("/tmp/enginetailor-metal.lock", "a") as lock:
-        while True:
-            try:
-                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                break
-            except BlockingIOError:
-                if datetime.now(timezone.utc) >= datetime.fromisoformat(config["deadline_utc"]):
-                    raise TimeoutError("deadline reached waiting for Metal")
-                time.sleep(1)
+    with acquired_locks(["/tmp/enginetailor-metal.lock"],
+                        deadline=datetime.fromisoformat(config["deadline_utc"]).timestamp()):
         incumbent = current_best(Path(config["evidence_root"]), config["seed_commit"], config_sha)
         bounded = dict(config, baseline_commit=incumbent["best_commit"])
         if final and candidate != incumbent["best_commit"]:

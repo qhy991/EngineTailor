@@ -187,6 +187,7 @@ def manager_view(
     repo_root: Path,
     gpus_free: int,
     recent_events: list[dict[str, Any]] | None = None,
+    queue_mediated: bool = False,
 ) -> dict[str, Any]:
     """Build the compact, non-mutating Interface for one manager iteration."""
     from . import experiment_planning
@@ -229,7 +230,7 @@ def manager_view(
         )
     if not ready_directions:
         dispatch_blockers.append("no dependency-ready active direction")
-    if gpus_free < 1:
+    if gpus_free < 1 and not queue_mediated:
         dispatch_blockers.append("no free accelerator lease")
 
     terminal = st.status in coverage.TERMINAL_CAMPAIGN_STATUSES
@@ -254,7 +255,7 @@ def manager_view(
         elif ready_directions and stop_condition is not None:
             actions.append("await_supervisor_state_transition")
         elif ready_directions and (
-            gpus_free < 1
+            gpus_free < 1 and not queue_mediated
             or any(
                 blocker.startswith("worker slots exhausted")
                 for blocker in campaign_blockers
@@ -307,8 +308,9 @@ def manager_view(
                 "worker_slots": worker_slots,
                 "task_slots": task_slots,
                 "gpus_free_approx": int(gpus_free),
+                **({'device_access': 'queue'} if queue_mediated else {}),
                 "max_single_gpu_dispatches_now": min(
-                    worker_slots, task_slots, max(0, int(gpus_free))
+                    worker_slots, task_slots, worker_slots if queue_mediated else max(0, int(gpus_free))
                 ),
             },
         },

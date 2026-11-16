@@ -47,6 +47,11 @@ SLUG="${1:?usage: spawn.sh <slug> [task-file]}"
 }
 TASKFILE="${2:-tasks/TEMPLATE.md}"
 REQUESTED_EXECUTOR="${3:-}"
+DEVICE_ACCESS="${ENGINETAILOR_DEVICE_ACCESS:-direct}"
+if [ "$DEVICE_ACCESS" = queue ] && { [ -z "${ENGINETAILOR_MEASUREMENT_BINDING:-}" ] || [ -z "${ENGINETAILOR_MEASUREMENT_BINDING_SHA256:-}" ]; }; then
+  echo 'queue author requires its controller-owned measurement binding' >&2
+  exit 1
+fi
 WORKER="${ENGINETAILOR_WORKER:-codex}"
 CODEX_BIN="${ENGINETAILOR_CODEX_BIN:-codex}"
 case "$WORKER" in
@@ -69,6 +74,10 @@ GPU_VISIBLE="${CUDA_VISIBLE_DEVICES:-}"
 GPU_ALLOCATOR="${ENGINETAILOR_GPU_ALLOCATOR:-local}"
 GPU_LOCK="${ENGINETAILOR_GPU_LOCK:-}"
 GPU_LOCKS="${ENGINETAILOR_GPU_LOCKS:-$GPU_LOCK}"
+if [ "$DEVICE_ACCESS" = queue ] && { [ -n "$GPU_LOCKS" ] || [ "$GPU_VISIBLE" != -1 ]; }; then
+  echo 'queue authors require a CPU shield and no session device locks' >&2
+  exit 1
+fi
 CAMPAIGN_GPUS="${ENGINETAILOR_CAMPAIGN_GPUS:-}"
 GPU_BUSY_MEM_MIB="${ENGINETAILOR_GPU_BUSY_MEM_MIB:-}"
 GPU_BUSY_UTIL_PCT="${ENGINETAILOR_GPU_BUSY_UTIL_PCT:-}"
@@ -181,6 +190,10 @@ fi
 if [ "$EXECUTOR" != spawn ] && [ -z "${ENGINETAILOR_TASK_DEADLINE_UTC:-}" ]; then
   echo 'Humanize dispatch requires an absolute task deadline' >&2
   exit 1
+fi
+if [ "$DEVICE_ACCESS" = queue ]; then
+  python3 "$REPO/orchestrate/measurement_queue.py" validate-author \
+    --contract "$TASK_CONTRACT_TMP" --workspace "$WT" --slug "$SLUG" --base "$TASK_BASE_COMMIT"
 fi
 
 # Fail closed on an incomplete vendor stack before a worktree and a TUI exist.
@@ -346,7 +359,9 @@ else
   VENDOR_POLICY='Vendor/env policy: tip packages (FlashInfer, DeepGEMM, sgl-kernel, Triton, FA4) live in the shared pinned conda env — do NOT pip install or upgrade them in-session. If imports fail, STOP and escalate. Prefer API reuse; deepen only under vendor/ (or a documented editable pin), never stock site-packages. Cite docs/library-source-fusion.md + scripts/probe_vendor_env.py. If TASK is Phase-0 / bring-up, run: python scripts/probe_vendor_env.py --require --out runs/'"${SLUG}"'/vendor-env.md'
 fi
 
-if [ "$GPU_ALLOCATOR" = broker ]; then
+if [ "$DEVICE_ACCESS" = queue ]; then
+  DELIVERY_POLICY="Queue author boundary: author, compile and run CPU checks only. Every model load, correctness check, timing run, end-to-end collection and profile MUST use a named job from the compiled measurement_plan: python '$REPO/orchestrate/measurement_queue.py' request --id <unique-id> --job <declared-job> --candidate <exact-commit>. Never load a model or run a device command directly. Jobs with source_policy=task preserve canonical evidence paths: commit first, wait for the receipt, and do not edit your worktree while that request is pending. Other authors remain independent. Frozen jobs measure the exact committed snapshot. Queue waiting consumes the dispatch deadline. Keep RESULT.md and runs/** uncommitted, pass worker_handoff and finish TASK-DONE ${SLUG}."
+elif [ "$GPU_ALLOCATOR" = broker ]; then
   DELIVERY_POLICY="Delivery boundary: commit worker-owned source/tests/recipes only; keep RESULT.md and runs/** untracked. This shell is CPU-shielded with CUDA_VISIBLE_DEVICES=-1. Every CUDA/model/gate/benchmark/profiler command MUST run through 'python -m orchestrate.campaign.broker --mode shared|exclusive --label ${SLUG}-<phase> -- <command>' (exclusive for timing/profile). The broker alone assigns physical GPU visibility. Preserve the gpuq job id and terminal state in RESULT.md. Never unset the CPU shield or run CUDA directly. Complete worker_handoff, then print TASK-DONE ${SLUG}."
 else
   DELIVERY_POLICY="Delivery boundary (machine-enforced): the task branch owns source/tests/recipes only. RESULT.md and every runs/** measurement are orchestrator-owned runtime artifacts: leave them present but UNTRACKED/IGNORED; never git add -f, commit, move, or delete them. Commit all worker-owned changes first. The physical GPU lease is CUDA_VISIBLE_DEVICES='${GPU_VISIBLE}' recorded in .gpu-lease; never inspect/select another GPU or override CUDA_VISIBLE_DEVICES. Finish RESULT.md with exact final non-empty line 'TASK-DONE ${SLUG}', then run 'python -m orchestrate.campaign.worker_handoff --slug ${SLUG}'. Fix every HANDOFF BLOCKED error before printing TASK-DONE in the TUI."
@@ -358,7 +373,9 @@ GOAL_ENV_PROMPT="Use ${ENV_LABEL}"
 if [ -n "$MODEL_DIR" ]; then
   GOAL_ENV_PROMPT="${GOAL_ENV_PROMPT}, ENGINETAILOR_MODEL_DIR=${MODEL_DIR}"
 fi
-if [ "$GPU_ALLOCATOR" = broker ]; then
+if [ "$DEVICE_ACCESS" = queue ]; then
+  GOAL_ENV_PROMPT="${GOAL_ENV_PROMPT}, CPU authoring and queue-only model/device jobs"
+elif [ "$GPU_ALLOCATOR" = broker ]; then
   GOAL_ENV_PROMPT="${GOAL_ENV_PROMPT}, CPU shield CUDA_VISIBLE_DEVICES=-1, and broker-owned GPU jobs"
 elif [ -n "$GPU_VISIBLE" ]; then
   GOAL_ENV_PROMPT="${GOAL_ENV_PROMPT}, and only the dispatch-leased CUDA_VISIBLE_DEVICES=${GPU_VISIBLE}"
@@ -381,6 +398,9 @@ tmux kill-session -t "$SESSION" 2>/dev/null || true
 # A resident tmux server can carry an older shell environment. Pass target
 # controls as separate arguments so paths and values never become shell code.
 SESSION_ENV=(
+  -e "ENGINETAILOR_DEVICE_ACCESS=$DEVICE_ACCESS"
+  -e "ENGINETAILOR_MEASUREMENT_BINDING=${ENGINETAILOR_MEASUREMENT_BINDING:-}"
+  -e "ENGINETAILOR_MEASUREMENT_BINDING_SHA256=${ENGINETAILOR_MEASUREMENT_BINDING_SHA256:-}"
   -e "ENGINETAILOR_AGENT_PROFILE=${ENGINETAILOR_AGENT_PROFILE:-}"
   -e "CLAUDE_CONFIG_DIR=${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
   -e "ENGINETAILOR_CODEX_BIN=$CODEX_BIN"

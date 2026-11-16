@@ -1,6 +1,8 @@
 """CPU boundary checks. These do not qualify MLX, the observer or any image."""
 
 import json
+import fcntl
+import pytest
 import os
 from pathlib import Path
 import subprocess
@@ -510,3 +512,19 @@ class ObserverBoundaryTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_existing_image_gate_adopts_queue_descriptor_without_gate_changes(tmp_path, monkeypatch):
+    from orchestrate.lock_run import acquired_locks
+    monkeypatch.setattr(Path, 'home', lambda: tmp_path)
+    lock = tmp_path / '.cache/enginetailor/metal-measure.lock'
+    lock.parent.mkdir(parents=True)
+    with acquired_locks([str(lock)]):
+        with gate.metal_lease() as descriptor:
+            assert os.get_inheritable(descriptor)
+            with lock.open("a") as outside, pytest.raises(BlockingIOError):
+                fcntl.flock(outside, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        with lock.open("a") as outside, pytest.raises(BlockingIOError):
+            fcntl.flock(outside, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    with lock.open("a") as outside:
+        fcntl.flock(outside, fcntl.LOCK_EX | fcntl.LOCK_NB)

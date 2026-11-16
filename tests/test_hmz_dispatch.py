@@ -1,5 +1,6 @@
 """Governed Humanize dispatch uses the existing lease and spawn path."""
 import datetime as dt
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -10,6 +11,8 @@ import sys
 import pytest
 
 from orchestrate.campaign import dispatch, state
+from orchestrate.campaign import iteration
+from types import SimpleNamespace
 
 
 @pytest.mark.parametrize('executor,minutes', [('hmz_ralph_loop', None), ('hmz_flame_chase', 10)])
@@ -51,12 +54,56 @@ def test_dispatch_plan_pins_executor_deadline_and_existing_lease(tmp_path, monke
     assert plan['env']['ENGINETAILOR_GPU_LOCKS'] == dispatch.gpu.LOCK_TMPL.format(i=3)
 
 
-@pytest.mark.parametrize('executor', ['hmz_ralph_loop', 'hmz_flame_chase'])
-def test_spawn_launches_bounded_host_inside_existing_locked_session(tmp_path, executor):
+@pytest.mark.parametrize('executor', ['spawn', 'hmz_ralph_loop', 'hmz_flame_chase'])
+def test_queue_authors_share_no_lifetime_physical_lease(tmp_path, monkeypatch, executor):
+    task = tmp_path / 'TASK.md'
+    task.write_text('fixed task\n')
+    campaign = state.CampaignState('sample')
+    campaign.set_direction('sample-direction', status='todo', reason='test dispatch')
+    from orchestrate import experiment_target
+    target = SimpleNamespace(gpu_index=0, lock=str(tmp_path / 'actual-device.lock'))
+    monkeypatch.setattr(experiment_target, 'queued_target', lambda *args, **kwargs: target)
+    monkeypatch.setattr(dispatch, 'REPO', tmp_path)
+    monkeypatch.setattr(dispatch.lifecycle, 'dispatch_ref', lambda *args, **kwargs: 'campaign/sample')
+    monkeypatch.setattr(dispatch, 'compose_task', lambda *args: task)
+    monkeypatch.setattr(dispatch, 'validate_task_contract', lambda *args, **kwargs: {
+        'direction_id': 'sample-direction', 'floor_item': '0.2', '_worker_executor': executor,
+        '_measurement_queue': {'fixed': True}, '_change_class': 'candidate'})
+    monkeypatch.setattr(dispatch, 'compile_task_contract', lambda *args, **kwargs: {'fixed': True})
+    monkeypatch.setattr(dispatch, '_require_vendor_closure', lambda *args: None)
+    monkeypatch.setattr(dispatch.gpu, 'broker_managed', lambda: False)
+    monkeypatch.setattr(dispatch.gpu, 'lease', lambda *args, **kwargs: pytest.fail('CPU author acquired a physical lease'))
+    monkeypatch.setenv('ENGINETAILOR_PYTHON', sys.executable)
+    plans = [dispatch._prepare_dispatch_plan('sample', campaign, slug, task_src=task,
+        gpu_prefer=None, worker='codex', model='model-a', effort='xhigh', dispatch_base='a' * 40)
+        for slug in ('author-one', 'author-two')]
+    for plan in plans:
+        assert plan['gpu'] is None and plan['gpus'] == []
+        assert plan['env']['CUDA_VISIBLE_DEVICES'] == '-1'
+        assert plan['env']['ENGINETAILOR_GPU_LOCKS'] == ''
+        assert plan['verify_env']['CUDA_VISIBLE_DEVICES'] == '0'
+        assert plan['queue_registration']['locks'] == [target.lock, dispatch.gpu.LOCK_TMPL.format(i=0)]
+
+
+def test_manager_admits_queue_authors_while_device_is_busy(tmp_path):
+    campaign = state.CampaignState('sample')
+    campaign.set_direction('ready', status='todo', reason='independent CPU authoring')
+    queued = iteration.manager_view(campaign, repo_root=tmp_path, gpus_free=0, queue_mediated=True)
+    assert queued['dispatch']['allowed']
+    assert queued['dispatch']['capacity']['gpus_free_approx'] == 0
+    assert queued['dispatch']['capacity']['max_single_gpu_dispatches_now'] == 2
+    direct = iteration.manager_view(campaign, repo_root=tmp_path, gpus_free=0)
+    assert not direct['dispatch']['allowed']
+    assert 'no free accelerator lease' in direct['dispatch']['blockers']
+
+
+@pytest.mark.parametrize('executor', ['spawn', 'hmz_ralph_loop', 'hmz_flame_chase'])
+@pytest.mark.parametrize('queued', [False, True])
+def test_spawn_launches_declared_executor_with_expected_lock_ownership(tmp_path, executor, queued):
     source = Path(__file__).resolve().parents[1]
     repo = tmp_path / 'controller'
     (repo / 'orchestrate/campaign').mkdir(parents=True)
-    for name in ('orchestrate/spawn.sh', 'orchestrate/campaign/agent_profile.py'):
+    for name in ('orchestrate/spawn.sh', 'orchestrate/campaign/agent_profile.py', 'orchestrate/measurement_queue.py'):
         shutil.copyfile(source / name, repo / name)
     for name in ('AGENTS.md', 'candidate.py', 'tests/check.py'):
         path = repo / name
@@ -78,7 +125,10 @@ def test_spawn_launches_bounded_host_inside_existing_locked_session(tmp_path, ex
 if sys.argv[1:3] == ['-m', 'orchestrate.task_contract']:
     path = sys.argv[sys.argv.index('--json-out') + 1]
     with open(path, 'w') as out:
-        json.dump({'policy': {'worker_executor': os.environ['TEST_EXECUTOR']}}, out)
+        policy = {'worker_executor': os.environ['TEST_EXECUTOR']}
+        if os.environ['TEST_QUEUE'] == '1':
+            policy['measurement_queue'] = {'fixture': True}
+        json.dump({'policy': policy}, out)
 else:
     os.execv(sys.executable, [sys.executable, *sys.argv[1:]])
 ''')
@@ -91,27 +141,58 @@ if sys.argv[1] == 'new-session':
     receipt = workspace / 'runs/sample/humanize/worker-host.json'
     receipt.parent.mkdir(parents=True)
     receipt.write_text('{}')
+elif sys.argv[1] == 'capture-pane':
+    # spawn.sh only calls the Codex TUI ready once the pane shows "<model> <effort>"
+    # for the defaults it would actually launch, so this pane has to track
+    # orchestrate/spawn.sh. Both moved while this work sat on a stale base.
+    print('SHELL_READY\\ngpt-6.1-sol xhigh')
 ''')
-    for path in (python, tmux):
+    sleeper = binary / 'sleep'
+    sleeper.write_text('#!/bin/sh\nexit 0\n')
+    for path in (python, tmux, sleeper):
         path.chmod(0o755)
     args_file = tmp_path / 'tmux-args.json'
     env = {key: value for key, value in os.environ.items() if not key.startswith('ENGINETAILOR_')}
-    env.update(PATH=str(binary) + os.pathsep + os.environ['PATH'], TEST_EXECUTOR=executor,
+    env.update(PATH=str(binary) + os.pathsep + os.environ['PATH'], TEST_EXECUTOR=executor, TEST_QUEUE='1' if queued else '0',
         TEST_TMUX_ARGS=str(args_file), ENGINETAILOR_REQUIRE_VENDOR_CLOSURE='0',
         ENGINETAILOR_SHELL_SETUP='true', ENGINETAILOR_TASK_DEADLINE_UTC='2026-10-18T12:00:00Z',
         ENGINETAILOR_GPU_LOCKS=str(tmp_path / 'device.lock'), ENGINETAILOR_PYTHON=sys.executable,
-        ENGINETAILOR_HMZ_PYTHON='/prepared/sdk python', ENGINETAILOR_WORKER='claude')
+        ENGINETAILOR_HMZ_PYTHON='/prepared/sdk python', ENGINETAILOR_WORKER='codex' if executor == 'spawn' else 'claude')
+    if queued:
+        authority = tmp_path / 'authority'
+        authority.mkdir()
+        contract = {'policy': {'worker_executor': executor, 'measurement_queue': {'fixture': True}}}
+        raw_contract = json.dumps(contract).encode()
+        (authority / 'TASK.md').write_bytes(task.read_bytes())
+        (authority / 'task-contract.json').write_bytes(raw_contract)
+        binding = {'contract': contract, 'slug': 'sample', 'base_commit': git('rev-parse', 'HEAD'),
+            'worktree': str(tmp_path / 'enginetailor-sample'),
+            'task_sha256': hashlib.sha256(task.read_bytes()).hexdigest(),
+            'contract_sha256': hashlib.sha256(raw_contract).hexdigest()}
+        path = authority / 'binding.json'
+        path.write_text(json.dumps(binding))
+        env.update(ENGINETAILOR_DEVICE_ACCESS='queue', ENGINETAILOR_MEASUREMENT_BINDING=str(path),
+                   ENGINETAILOR_MEASUREMENT_BINDING_SHA256=hashlib.sha256(path.read_bytes()).hexdigest(),
+                   CUDA_VISIBLE_DEVICES='-1', ENGINETAILOR_GPU_LOCKS='')
     result = subprocess.run(['bash', str(repo / 'orchestrate/spawn.sh'), 'sample', str(task), executor],
                             env=env, text=True, capture_output=True)
     assert result.returncode == 0, result.stderr
     args = json.loads(args_file.read_text())
     assert args[args.index('-s') + 1] == 'enginetailor-sample'
-    assert str(repo / 'orchestrate/lock_run.py') in args
-    assert args[args.index('--lock') + 1] == str(tmp_path / 'device.lock')
-    command = args[-1]
-    assert 'hmz_worker.py' in command and '--deadline 2026-10-18T12:00:00Z' in command
-    assert '/prepared/sdk\\ python' in command
-    assert '--agent claude/claude-opus-5-5\\[1m\\]:xhigh' in command
+    if queued:
+        assert str(repo / 'orchestrate/lock_run.py') not in args
+        assert '--lock' not in args
+    else:
+        assert str(repo / 'orchestrate/lock_run.py') in args
+        assert args[args.index('--lock') + 1] == str(tmp_path / 'device.lock')
+    if executor != 'spawn':
+        command = args[-1]
+        assert 'hmz_worker.py' in command and '--deadline 2026-10-18T12:00:00Z' in command
+        assert '/prepared/sdk\\ python' in command
+        # main's live default, not this branch's stale claude-opus-4-8: the model
+        # name is set in orchestrate/spawn.sh and dispatch.py, and moved while
+        # this work sat on a stale base.
+        assert '--agent claude/claude-opus-5-5\\[1m\\]:xhigh' in command
     workspace = tmp_path / 'enginetailor-sample'
     assert (workspace / '.task-base').read_text().splitlines()[0] == git('rev-parse', 'HEAD')
     assert json.loads((workspace / '.task-contract.json').read_text())['policy']['worker_executor'] == executor

@@ -131,6 +131,14 @@ def trusted_verify_env(task: dict) -> tuple[dict[str, str] | None, str]:
                 "dispatch-pinned ENGINETAILOR_PYTHON is not an executable absolute file",
             )
     leased_gpus = gpu.task_gpus(task)
+    if task.get('measurement_queue'):
+        from orchestrate import measurement_queue
+        try:
+            binding = measurement_queue.read_binding(task['measurement_queue'])
+            if resolved != binding['environment']:
+                return None, 'queue verifier environment differs from the controller binding'
+        except (OSError, ValueError, KeyError) as exc:
+            return None, 'cannot validate queue verifier binding: ' + type(exc).__name__
     broker_mode = task.get("gpu_allocator") == "broker"
     expected_visible = "-1" if broker_mode else ",".join(str(index) for index in leased_gpus)
     if leased_gpus and resolved["CUDA_VISIBLE_DEVICES"] != expected_visible:
@@ -221,7 +229,7 @@ def run_verify(slug: str, task: dict, *, evidence_root: Path | None = None) -> t
     if not clean:
         return False, f"verify refused: {clean_error}"
     leased_gpus = gpu.task_gpus(task)
-    if not leased_gpus:
+    if not leased_gpus and not task.get('measurement_queue'):
         return False, "verify refused: task has no retained GPU lease"
 
     env = dict(os.environ)
@@ -255,7 +263,7 @@ def run_verify(slug: str, task: dict, *, evidence_root: Path | None = None) -> t
             return False
         return task["verify_evidence"]["green"]
     try:
-        with gpu.exclusive_locks(leased_gpus):
+        with contextlib.nullcontext() if task.get('measurement_queue') else gpu.exclusive_locks(leased_gpus):
             # Re-check inside the lock: the worker session was stopped before
             # this call, and no cooperating GPU process can now race the gate.
             material_ok, material_error = commit_pin.validate_task_material(task)
@@ -270,7 +278,10 @@ def run_verify(slug: str, task: dict, *, evidence_root: Path | None = None) -> t
             if not clean:
                 finish_capture(False, f"worktree changed at lock boundary: {clean_error}")
                 return False, f"verify refused at lock boundary: {clean_error}"
-            if task.get("gpu_allocator") == "broker":
+            if task.get('measurement_queue'):
+                from orchestrate import measurement_queue
+                r = measurement_queue.run_verification(task['measurement_queue'], task, candidate)
+            elif task.get("gpu_allocator") == "broker":
                 remaining = max(0, int(float(task.get("verification_deadline_unix", time.time() + 7200)) - time.time()))
                 if remaining < 2:
                     finish_capture(False, "campaign wall deadline reached before broker verification")
@@ -527,6 +538,12 @@ def result_identity_ready(
 
 
 def _finish_worker(st, task: dict) -> None:
+    if task.get('measurement_queue'):
+        from orchestrate import measurement_queue
+        try:
+            measurement_queue.seal(task['measurement_queue'], terminal=True)
+        except (OSError, ValueError, KeyError) as exc:
+            task['queue_close_error'] = type(exc).__name__
     session = task.get("session")
     if session:
         with contextlib.suppress(Exception):
@@ -648,6 +665,16 @@ def _tick_locked(name: str, do_verify: bool = True, do_merge: bool = True) -> li
             _fail_provenance(name, st, slug, task,
                              f"worker budget integrity failed: {budget_error}", emitted)
             continue
+        if task.get('measurement_queue') and bounded is None:
+            from orchestrate import measurement_queue
+            try:
+                binding = measurement_queue.read_binding(task['measurement_queue'])
+                started = task_budget.parse_utc(task['dispatched_utc']).timestamp()
+                deadline_utc = _dt.datetime.fromtimestamp(binding['deadline'], _dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+                bounded = {'deadline_utc': deadline_utc, 'wall_minutes': max(0, binding['deadline'] - started) / 60}
+            except (OSError, ValueError, KeyError) as exc:
+                _fail_provenance(name, st, slug, task, 'queue worker clock integrity failed: ' + type(exc).__name__, emitted)
+                continue
         if bounded is not None:
             worker_timeout_h = bounded["wall_minutes"] / 60
             if (time.time() >= task_budget.parse_utc(bounded["deadline_utc"]).timestamp()

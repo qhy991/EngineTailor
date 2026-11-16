@@ -688,6 +688,16 @@ def compile_task_contract(
             path.parent,
         )
 
+    measurement_plan = None
+    if 'measurement_plan' in front_matter:
+        if version < 2:
+            raise TaskContractError('measurement_plan requires a v2/v3 task')
+        from orchestrate.measurement_plan import compile_plan
+        try:
+            measurement_plan = compile_plan(Path(front_matter['measurement_plan'].strip()), root=root)
+        except (OSError, ValueError, TypeError) as exc:
+            raise TaskContractError(f'invalid measurement_plan: {exc}') from exc
+
     declared_ecosystem_fields = [
         key for key in _ECOSYSTEM_BINDING_FIELDS if key in front_matter
     ]
@@ -1163,6 +1173,8 @@ def compile_task_contract(
         contract["policy"]["worker_wall_minutes"] = worker_wall_minutes
     if worker_executor is not None:
         contract["policy"]["worker_executor"] = worker_executor
+    if measurement_plan is not None:
+        contract['policy']['measurement_queue'] = measurement_plan
     if optimization_intake_contract is not None:
         contract["optimization_intake"] = optimization_intake_contract
     if lifecycle_contract is not None:

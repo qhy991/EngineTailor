@@ -397,13 +397,16 @@ contract, budget slot, or GPU lease is unavailable, no worker in the batch is
 launched. Once spawning begins, one launch can fail without cancelling its
 siblings; every outcome is recorded separately.
 
-On a one-device Mac, parallel agent work does not create parallel Metal
-hardware. Export one shared lock before starting the manager, for example
-`ENGINETAILOR_ACCELERATOR_LOCK=/tmp/enginetailor-m1pro-metal.lock`, and prefix each TASK's exact
-benchmark/gate commands with `flock /tmp/enginetailor-m1pro-metal.lock ...`. Workers can
-then implement concurrently while measurements serialize. The supervisor
-persists the lock with each task and automatically uses it for independent
-gates. Without that command lock, use `max_parallel_workers: 1`.
+On a one-device lock-mode host, a reviewed target may declare
+`experiment.resources.device_access: queue`. Native and Humanize authors then
+use worker/task capacity without a physical lease or session device lock. Each
+TASK must declare a compiled `measurement_plan`; every worker model/device job
+uses its named, prospectively budgeted queue entry. The supervisor obtains its
+own exclusive verification through that queue. Initial controller preparation
+retains its existing exclusive lock by owner decision. Targets without the
+declaration retain one-worker admission. See
+[measurement queue](../../docs/MEASUREMENT-QUEUE.md) for source policies, receipts,
+fixed request allowances and the existing worker trust boundary.
 
 ## Budget, replanning, and scientific completion
 

@@ -72,11 +72,16 @@ def load(data, *, root, target_type, error):
     fields(exp["source"], "kind ref", "source")
     if exp["source"]["kind"] not in {"base", "existing"} or not isinstance(exp["source"]["ref"], str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9/._-]*", exp["source"]["ref"]):
         raise error("source requires kind base/existing and a Git ref")
-    fields(exp["resources"], "mode queue_timeout run_timeout", "resources")
     res = exp["resources"]
+    if (not isinstance(res, dict) or set(res) not in ({'mode', 'queue_timeout', 'run_timeout'},
+            {'mode', 'queue_timeout', 'run_timeout', 'device_access'})):
+        raise error('resources requires mode/timeouts and optional device_access')
+    queued = 'device_access' in res
+    if queued and (res['device_access'] != 'queue' or res['mode'] != 'lock'):
+        raise error('queue-mediated device access requires explicit lock mode')
     if res["mode"] not in {"lock", "broker"} or any(type(res[k]) is not int or res[k] < 1 for k in ("queue_timeout", "run_timeout")):
         raise error("resources requires lock/broker mode and positive timeouts")
-    if res["mode"] == "lock" and (not acc["lock"] or budget["max_parallel_workers"] != 1):
+    if res["mode"] == "lock" and (not acc["lock"] or not queued and budget["max_parallel_workers"] != 1):
         raise error("lock admission requires an explicit lock and one worker")
     if res["mode"] == "broker" and (acc["lock"] or acc["index"] != 0):
         raise error("broker owns physical devices: use logical index 0 and an empty lock")
@@ -103,6 +108,7 @@ def environment(target):
     from orchestrate import reproduce_campaign as repro
     exp = target.experiment
     result = {"ENGINETAILOR_GPU_ALLOCATOR": "broker" if exp["resources"]["mode"] == "broker" else "local",
+              "ENGINETAILOR_DEVICE_ACCESS": exp['resources'].get('device_access', 'direct'),
               "ENGINETAILOR_ACCELERATOR_LOCK": target.lock,
               "ENGINETAILOR_REQUIRE_VENDOR_CLOSURE": "1" if exp["require_vendor_closure"] else "0",
               "ENGINETAILOR_SEMANTIC_RUNTIME": adapter(target).semantic_runtime(target),
@@ -111,6 +117,11 @@ def environment(target):
     if result["ENGINETAILOR_GPU_ALLOCATOR"] == "broker":
         from orchestrate.campaign.broker import configuration
         configuration(os.environ)  # Fail before initialization when host admission is missing.
+    if result['ENGINETAILOR_DEVICE_ACCESS'] == 'queue':
+        if target.config_path is None:
+            raise repro.ReproductionError('queue target requires its reviewed config path')
+        result.update(ENGINETAILOR_MEASUREMENT_CONFIG=str(target.config_path),
+                      ENGINETAILOR_MEASUREMENT_CONFIG_SHA256=target.config_sha256)
     return result
 
 
@@ -120,6 +131,13 @@ def device_run(target, argv, *, run, env=None, capture=False, locks_internally=F
     env = dict(os.environ if env is None else env)
     env.update(environment(target))
     resources = target.experiment["resources"]
+    if resources.get('device_access') == 'queue':
+        from orchestrate.campaign.state import TERMINAL_STATES
+        state_path = repro._state_path(target)
+        if state_path.exists():
+            state = json.loads(state_path.read_text())
+            if any(task.get('status') not in TERMINAL_STATES for task in state.get('tasks', {}).values()):
+                raise repro.ReproductionError('initial preparation cannot run beside queue authors; resume the existing campaign loop')
     if resources["mode"] == "broker":
         from orchestrate.campaign.broker import command, receipt
         argv = command(env, label=f"{target.name}-prepare", mode="exclusive",
@@ -171,3 +189,21 @@ def resolve_hf(target, python, offline, run):
     if not any(path.glob("*.safetensors")):
         raise repro.ReproductionError("snapshot has no safetensors weights")
     return path
+
+
+def queued_target(st, *, repository: Path):
+    """Only an explicit reviewed target declaration enables author admission."""
+    if os.environ.get('ENGINETAILOR_DEVICE_ACCESS', 'direct') != 'queue':
+        return None
+    from orchestrate import reproduce_campaign as repro
+    path = Path(os.environ.get('ENGINETAILOR_MEASUREMENT_CONFIG', ''))
+    if not path.is_absolute() or not path.resolve().is_relative_to(repository.resolve()):
+        raise ValueError('queue admission requires a reviewed repository target config')
+    target = repro.load_target(path)
+    if (not target.experiment or target.config_sha256 != os.environ.get('ENGINETAILOR_MEASUREMENT_CONFIG_SHA256')
+            or target.target_id != st.target_identity.get('id')
+            or target.experiment['resources'].get('device_access') != 'queue'
+            or target.experiment['resources']['mode'] != 'lock'
+            or target.budget['max_parallel_workers'] < int(st.budget.get('max_parallel_workers', 1))):
+        raise ValueError('queue admission differs from the reviewed target configuration')
+    return target

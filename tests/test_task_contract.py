@@ -95,6 +95,29 @@ def test_worker_executor_cannot_bypass_v3_quantization_or_legacy_contracts(tmp_p
             compile_task_contract(task, repo_root=tmp_path)
 
 
+def test_measurement_plan_is_prospective_and_optional(tmp_path):
+    import pytest
+    gate = tmp_path / 'enginetailor/models/qwen3/gate.py'
+    gate.parent.mkdir(parents=True)
+    gate.write_text('# fixed fixture\n')
+    task = tmp_path / 'TASK.md'
+    task.write_text(V2_TASK)
+    original = compile_task_contract(task, repo_root=tmp_path)
+    assert 'measurement_queue' not in original['policy']
+    plan = {'schema_version': 1, 'worker': {'request_limit': 1, 'model_request_limit': 2},
+            'verification': {'request_limit': 1, 'model_request_limit': 2, 'model_requests': 2, 'timeout_seconds': 60},
+            'jobs': {'timing': {'kind': 'timing', 'argv': ['python', '-m', 'example'],
+                                'request_limit': 1, 'model_requests': 2, 'timeout_seconds': 60}}}
+    (tmp_path / 'plan.json').write_text(json.dumps(plan))
+    task.write_text(V2_TASK.replace('model:', 'measurement_plan: plan.json\nmodel:'))
+    compiled = compile_task_contract(task, repo_root=tmp_path)
+    assert compiled['policy']['measurement_queue']['worker'] == plan['worker']
+    assert compiled['acceptance'] == original['acceptance']
+    task.write_text(V1_TASK.replace('model:', 'measurement_plan: plan.json\nmodel:'))
+    with pytest.raises(TaskContractError, match='measurement_plan requires'):
+        compile_task_contract(task, repo_root=tmp_path)
+
+
 def test_trusted_registered_gate_resolves_without_a_worker_judge(tmp_path, monkeypatch):
     from dataclasses import replace
     from orchestrate import gate_registry

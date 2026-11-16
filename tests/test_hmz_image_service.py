@@ -43,7 +43,9 @@ class ImageServiceTests(unittest.TestCase):
         process = Mock(pid=12345)
         process.wait.return_value = 0
         process.poll.return_value = 0
-        with tempfile.TemporaryDirectory() as directory, patch('subprocess.Popen', return_value=process) as launch:
+        with tempfile.TemporaryDirectory() as directory, patch('subprocess.Popen', return_value=process) as launch, \
+             patch('orchestrate.measurement_job._group_alive', return_value=False), \
+             patch('orchestrate.measurement_job.os.killpg', side_effect=ProcessLookupError):
             result = self.call({'id':'one-wide','action':'screen','candidate':'b'*40,
                 'cases':['composition-en-1024x576'],'rationale':'Wide attention path only'}, control=Path(directory))
         argv = launch.call_args.args[0]
@@ -56,6 +58,9 @@ class FlameServiceTests(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
+        groups = patch('orchestrate.measurement_job._group_alive', return_value=False)
+        groups.start()
+        self.addCleanup(groups.stop)
         self.root = Path(temporary.name).resolve()
         for module in (j, s):
             patched = patch.object(module, 'ROOT', self.root)
@@ -138,7 +143,7 @@ class FlameServiceTests(unittest.TestCase):
         process = Mock(pid=65432)
         process.poll.return_value = None
         def waited(**kwargs):
-            if kwargs['timeout'] == 10:
+            if kwargs['timeout'] == 1:
                 return 0
             (self.config_path.parent/'STOP.json').write_text('{}')
             raise subprocess.TimeoutExpired('CPU fixture', 1)

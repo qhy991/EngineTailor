@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import argparse
-import fcntl
 import hashlib
 import json
 import os
@@ -15,13 +14,11 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from orchestrate.lock_run import inherited_lock_fds
+from orchestrate.measurement_queue import Inbox, serve, write
+from orchestrate.measurement_job import run_command
+
 ENTRY = 'enginetailor/models/qwen_image21/engine.py'
-
-
-def write(path, value):
-    temporary = path.with_suffix('.tmp')
-    temporary.write_text(json.dumps(value, indent=2)+'\n')
-    os.replace(temporary, path)
 
 
 def stop_reason(config, deadline):
@@ -103,38 +100,13 @@ def process_request(request, *, workspace, config, digest, control, deadline, cu
                 or not isinstance(rationale, str) or not rationale.strip()):
             raise ValueError('Invalid measurement case selection or rationale')
         command += ['--cases', *cases, '--rationale', rationale]
-    with (control/(request['id']+'.log')).open('w') as log:
-        proc = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
-        try:
-            write(control/'active.json', {'pid':proc.pid,'id':request['id'],'action':action,'deadline':deadline})
-            while True:
-                if judge.stop_requested(checked_config):
-                    raise InterruptedError('Campaign STOP requested during execution')
-                remaining = (deadline if action == 'final' else cutoff) - time.time()
-                if remaining <= 0:
-                    raise TimeoutError('Campaign action deadline reached')
-                try:
-                    code = proc.wait(timeout=min(1, remaining))
-                    break
-                except subprocess.TimeoutExpired:
-                    continue
-        finally:
-            try:
-                if proc.poll() is None:
-                    try:
-                        os.killpg(proc.pid, signal.SIGTERM)
-                    except ProcessLookupError:
-                        pass
-                    try:
-                        proc.wait(timeout=10)
-                    except subprocess.TimeoutExpired:
-                        try:
-                            os.killpg(proc.pid, signal.SIGKILL)
-                        except ProcessLookupError:
-                            pass
-                        proc.wait(timeout=5)
-            finally:
-                write(control/'active.json', {'pid':None,'id':request['id'],'finished':time.time()})
+    def check_stop():
+        if judge.stop_requested(checked_config):
+            raise InterruptedError('Campaign STOP requested during execution')
+    code = run_command(command, directory=control, identity=request['id'],
+        deadline=deadline if action == 'final' else cutoff,
+        descriptors=inherited_lock_fds(), before_wait=check_stop,
+        log_path=control/(request['id']+'.log'))
     return {'status':'returned' if code == 0 else 'failed', 'exit_code':code,
             'log':str(control/(request['id']+'.log'))}
 
@@ -154,47 +126,12 @@ def main():
     control.mkdir(exist_ok=True)
     inbox = workspace/'requests'
     inbox.mkdir(exist_ok=True)
-    with (control/'owner.lock').open('a') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX|fcntl.LOCK_NB)
-        write(control/'status.json', {'status':'running','pid':os.getpid(),'deadline':deadline})
-        reason = None
-        try:
-            while not (reason := stop_reason(checked_config, deadline)):
-                for path in sorted(inbox.glob('*.json')):
-                    if reason := stop_reason(checked_config, deadline):
-                        break
-                    receipt = control/(path.stem+'.json')
-                    if receipt.exists():
-                        continue
-                    outcome = {'request_path':str(path), 'started_at':time.time(), 'status':'reserved'}
-                    write(receipt, outcome)
-                    try:
-                        if path.is_symlink() or path.stat().st_size > 4096:
-                            raise ValueError('Invalid request file')
-                        request_raw = path.read_bytes()
-                        outcome['request_sha256'] = hashlib.sha256(request_raw).hexdigest()
-                        request = json.loads(request_raw)
-                        if request.get('id') != path.stem:
-                            raise ValueError('Request id must match filename')
-                        outcome.update(process_request(request, workspace=workspace, config=args.config,
-                            digest=args.config_sha256, control=control, deadline=deadline, cutoff=cutoff,
-                            checked_config=checked_config))
-                    except Exception as exc:
-                        outcome.update(status='failed',error=f'{type(exc).__name__}: {exc}')
-                        if isinstance(exc, InterruptedError):
-                            reason = 'interrupted'
-                    finally:
-                        outcome['finished_at'] = time.time()
-                        write(receipt, outcome)
-                    if reason:
-                        break
-                if reason:
-                    break
-                time.sleep(2)
-        except InterruptedError:
-            reason = 'interrupted'
-        finally:
-            write(control/'status.json', {'status':reason or 'stopped','pid':os.getpid(),'deadline':deadline})
+    serve(control=control, inboxes=lambda: [Inbox(inbox, control)],
+          process=lambda _inbox, request, _digest: process_request(request, workspace=workspace,
+              config=args.config, digest=args.config_sha256, control=control,
+              deadline=deadline, cutoff=cutoff, checked_config=checked_config),
+          closed=lambda: stop_reason(checked_config, deadline), deadline=deadline)
+
 
 
 if __name__ == '__main__':

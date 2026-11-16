@@ -23,6 +23,7 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:] = [str(ROOT), *(entry for entry in sys.path if entry != str(ROOT))]
+from orchestrate.lock_run import inherited_lock_fds
 from enginetailor.models.qwen_image21 import gate as g, gate_semantic as semantic
 
 CAMPAIGN = "campaigns/qwen-image21-m4-12h-20261011-s01"
@@ -536,7 +537,8 @@ def supervise(config, request, directory):
     with (directory / "execution.log").open("x") as log:
         process = subprocess.Popen([config["_python"], "-I", str(Path(__file__).resolve()),
             "--execute-request", str(path), "--request-sha256", g.file_hash(path)], cwd=ROOT,
-            env=clean_environment(), stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+            env=clean_environment(), stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
+            pass_fds=inherited_lock_fds())
         g.write_json(directory / "process.json", {"pid": process.pid, "deadline_epoch": deadline(request["action"], config)})
         try:
             code = process.wait(timeout=max(0.01, deadline(request["action"], config) - time.time()))

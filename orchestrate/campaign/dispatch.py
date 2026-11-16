@@ -457,6 +457,8 @@ def validate_task_contract(st, task_path: Path, *, gate_source_commit: str | Non
     fm["_integration_policy"] = str(policy.get("integration_policy", ""))
     fm["_source_change_paths"] = list(policy.get("source_change_paths", []))
     fm["_worker_executor"] = policy.get("worker_executor", "spawn")
+    if 'measurement_queue' in policy:
+        fm['_measurement_queue'] = policy['measurement_queue']
     if "worker_wall_minutes" in policy:
         fm["_worker_wall_minutes"] = policy["worker_wall_minutes"]
     try:
@@ -532,9 +534,15 @@ def _prepare_dispatch_plan(
     except ValueError as exc:
         raise RuntimeError(f"worker budget preflight failed: {exc}") from exc
 
+    from orchestrate.experiment_target import queued_target
+    queue_target = queued_target(st, repository=REPO)
+    if queue_target is not None and not task_front_matter.get('_measurement_queue'):
+        raise RuntimeError('queue target requires a prospective compiled measurement_plan')
+    if queue_target is None and task_front_matter.get('_measurement_queue'):
+        raise RuntimeError('measurement_plan requires explicit queue-mediated target access')
     worker_executor = task_front_matter.get("_worker_executor", "spawn")
     executor_deadline = None
-    if worker_executor != "spawn":
+    if worker_executor != "spawn" or queue_target is not None:
         if worker_budget is not None:
             executor_deadline = worker_budget['deadline_utc']
         else:
@@ -553,7 +561,11 @@ def _prepare_dispatch_plan(
         if accelerator_count != 1:
             raise RuntimeError("broker campaign currently supports one accelerator per task")
         broker.configuration(os.environ)
-    if accelerator_count == 1:
+    if queue_target is not None:
+        if broker_mode or accelerator_count != 1 or gpu_prefer not in (None, queue_target.gpu_index):
+            raise RuntimeError('queue target requires its declared single lock-mode accelerator')
+        leased_gpus = ()
+    elif accelerator_count == 1:
         leased_gpus = (gpu.lease(st, prefer=gpu_prefer),)
     else:
         leased_gpus = gpu.lease_many(
@@ -561,24 +573,26 @@ def _prepare_dispatch_plan(
             count=accelerator_count,
             prefer=gpu_prefer,
         )
-    leased = leased_gpus[0]
-    visible_devices = ",".join(str(index) for index in leased_gpus)
+    leased = leased_gpus[0] if leased_gpus else None
+    visible_devices = str(queue_target.gpu_index) if queue_target is not None else ",".join(str(index) for index in leased_gpus)
     session = f"enginetailor-{slug}"
     wt = worktree_path(slug)
 
     env = dict(os.environ)
+    if queue_target is not None:
+        env['ENGINETAILOR_ACCELERATOR_LOCK'] = queue_target.lock
     env.pop("ENGINETAILOR_TASK_DEADLINE_UTC", None)
     if worker_budget is not None:
         env["ENGINETAILOR_TASK_DEADLINE_UTC"] = worker_budget["deadline_utc"]
     if executor_deadline is not None:
         env['ENGINETAILOR_TASK_DEADLINE_UTC'] = executor_deadline
-    env["CUDA_VISIBLE_DEVICES"] = "-1" if broker_mode else visible_devices
+    env["CUDA_VISIBLE_DEVICES"] = "-1" if broker_mode or queue_target is not None else visible_devices
     # This is the physical lease authority, while CUDA_VISIBLE_DEVICES also
     # remaps those devices inside the worker process.  Gates that enforce a
     # particular physical board must see both values from the same SSOT.
     env["ENGINETAILOR_CAMPAIGN_GPUS"] = visible_devices
-    env["ENGINETAILOR_GPU_LOCK"] = "" if broker_mode else gpu.LOCK_TMPL.format(i=leased)
-    env["ENGINETAILOR_GPU_LOCKS"] = "" if broker_mode else ":".join(
+    env["ENGINETAILOR_GPU_LOCK"] = "" if broker_mode or queue_target is not None else gpu.LOCK_TMPL.format(i=leased)
+    env["ENGINETAILOR_GPU_LOCKS"] = "" if broker_mode or queue_target is not None else ":".join(
         gpu.LOCK_TMPL.format(i=index) for index in leased_gpus
     )
     # Always pin: ambient manager knobs must not override campaign worker
@@ -666,8 +680,19 @@ def _prepare_dispatch_plan(
             "ENGINETAILOR_GPU_ALLOCATOR", "ENGINETAILOR_GPU_RUN", "ENGINETAILOR_BROKER_SOCKET", "ENGINETAILOR_BROKER_OWNER"
         )})
 
+    queue_registration = None
+    if queue_target is not None:
+        compiled = compile_task_contract(composed, repo_root=REPO, gate_source_commit=dispatch_base)
+        queue_registration = dict(directory=_state.campaign_dir(name) / 'measurement-queue' / slug,
+            campaign=name, slug=slug, repository=REPO, worktree=wt, base_commit=dispatch_base,
+            task_bytes=trusted_task_bytes, contract=compiled,
+            locks=[queue_target.lock, gpu.LOCK_TMPL.format(i=queue_target.gpu_index)],
+            deadline=task_budget.parse_utc(executor_deadline).timestamp(),
+            verification_deadline=st.wall_window()[1].timestamp(), environment=verify_env)
+
     return {
         "name": name,
+        'queue_registration': queue_registration,
         "slug": slug,
         "gpu": leased,
         "gpus": list(leased_gpus),
@@ -768,7 +793,24 @@ def _finalize_spawned_task(st, plan: dict[str, Any]) -> dict:
     return task
 
 
+def _activate_queue(plan: dict[str, Any]) -> None:
+    registration = plan.get('queue_registration')
+    if registration is None:
+        return
+    from orchestrate import measurement_queue
+    reference = measurement_queue.register(**registration)
+    plan['task_record']['measurement_queue'] = reference
+    plan['task_record']['device_access'] = 'queue'
+    plan['env'].update(ENGINETAILOR_DEVICE_ACCESS='queue',
+        ENGINETAILOR_MEASUREMENT_BINDING=reference['binding'],
+        ENGINETAILOR_MEASUREMENT_BINDING_SHA256=reference['sha256'])
+
+
 def _release_plan_lease(plan: dict[str, Any], *, owner: str) -> None:
+    reference = plan.get('task_record', {}).get('measurement_queue')
+    if reference:
+        from orchestrate import measurement_queue
+        measurement_queue.seal(reference, terminal=True)
     gpu.release_many(tuple(int(index) for index in plan["gpus"]), owner=owner)
 
 
@@ -830,6 +872,7 @@ def _dispatch_locked(
         _release_plan_lease(plan, owner=st.name)
         return _dry_run_result(plan)
 
+    _activate_queue(plan)
     task = st.new_task(
         slug,
         gpu=leased,
@@ -1059,6 +1102,7 @@ def _prepare_dispatches(
                     gpu.release_many(leased_set, owner=st.name)
             else:
                 for plan in prepared:
+                    _activate_queue(plan)
                     task = st.new_task(
                         plan["slug"],
                         gpu=plan["gpu"],

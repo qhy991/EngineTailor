@@ -112,6 +112,12 @@ task. Changed source without a valid conclusion remains blocked. This approved
 archive-only exception cannot promote source or close the scientific frontier.
 The supervisor still runs the registered gate independently.
 
+For a target that explicitly selects queue-mediated device access, the Humanize
+author holds no session device lock. Its model/device commands use the same
+[measurement queue](MEASUREMENT-QUEUE.md) as native workers. This changes device
+ownership, while executor deadlines, role health and deterministic handoff stay
+the same.
+
 ## Independent image review
 
 Run an image reviewer as a separate bounded `chat` run. The native `hmz exec -a`

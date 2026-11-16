@@ -276,11 +276,14 @@ def cmd_status(args) -> int:
     st = _state.load(args.name)
     recent_events = _events.latest(args.name, args.events)
     gpus_free = _gpu.free_count(st)
+    from orchestrate.experiment_target import queued_target
+    queue_mediated = queued_target(st, repository=REPO) is not None
     manager = _iteration.manager_view(
         st,
         repo_root=REPO,
         gpus_free=gpus_free,
         recent_events=recent_events,
+        queue_mediated=queue_mediated,
     )
     if getattr(args, "manager_json", False):
         print(json.dumps(manager, indent=2))
@@ -483,9 +486,11 @@ def cmd_reverify(args) -> int:
             count = int(task.get("accelerator_count", 1))
             allowlist = pinned_env.get("ENGINETAILOR_CAMPAIGN_GPUS")
             devices = tuple(int(x) for x in allowlist.split(",")) if allowlist else None
-            leases = _gpu.lease_many(st, count=count, gpus=devices)
+            leases = () if task.get('measurement_queue') else _gpu.lease_many(st, count=count, gpus=devices)
             recovery_task = copy.deepcopy(task)
-            recovery_task.update(gpu=leases[0], gpus=list(leases), verification_deadline_unix=deadline)
+            recovery_task.update(gpu=leases[0] if leases else None, gpus=list(leases), verification_deadline_unix=deadline)
+            if task.get('measurement_queue'):
+                recovery_task['verification_request_id'] = 'recovery-' + str(time.time_ns())
             recovery = {"status": "running", "started_utc": _state.utcnow(),
                         "candidate_commit": candidate, "deadline_unix": deadline,
                         "leased_gpus": list(leases), "reason": args.reason}

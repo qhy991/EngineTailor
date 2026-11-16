@@ -50,6 +50,7 @@ class Target:
     experiment: dict | None = None
     checkpoint_manifest: str = ""
     bootstrap_receipt: Path | None = None
+    config_path: Path | None = None
 
 
 def _inside_repo(raw: str) -> Path:
@@ -67,7 +68,8 @@ def load_target(path: Path) -> Target:
         raise ReproductionError(f"cannot read target config {path}: {exc}") from exc
     if isinstance(data, dict) and data.get("schema_version") == 2:
         from orchestrate.experiment_target import load
-        return load(data, root=REPO, target_type=Target, error=ReproductionError)
+        from dataclasses import replace
+        return replace(load(data, root=REPO, target_type=Target, error=ReproductionError), config_path=path.resolve())
     if not isinstance(data, dict) or set(data) != {
         "schema_version", "name", "target_id", "objective", "environment_lock",
         "model", "hardware", "workload", "accelerator", "budget"
@@ -600,6 +602,9 @@ def run_campaign(target: Target, *, offline: bool, detach: bool, interval: int,
     if semantic_review:
         reference = _state_path(target).parent / "original-output"
         if not reference.exists():
+            if (target.experiment and target.experiment['resources'].get('device_access') == 'queue'
+                    and state.get('counters', {}).get('dispatched', 0)):
+                raise ReproductionError('frozen originals are missing after dispatch; do not redraw them on resume')
             prepare_env = dict(env)
             prepare_env.pop("ENGINETAILOR_SEMANTIC_REFERENCE", None)
             command = [str(python), "-m", "orchestrate.semantic_compare", "--prepare-reference",
