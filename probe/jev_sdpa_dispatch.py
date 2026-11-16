@@ -34,10 +34,13 @@ a GPU-MLP twin of the wavefront (no ANE programs).  The real arm also reports
 the numerical delta between the two paths.
 
 This file was written and statically checked in round 93 but NOT executed:
-measurement waits until swap used is below 3 GiB, and the round ran at 5.9 GiB
-(device_runs: 0).  The decision rule in ``decide()`` is pre-registered here and
-in runs/round93-sdpa-dispatch-20261117/META.md; it was fixed before any device
-number was collected.
+measurement waited for swap used below 3 GiB, and that round ran at 5.9 GiB
+(device_runs: 0).  Round 94 (issue #455) restated the hard red line as "stop
+above 8 GiB" and explicitly allowed a light, model-free measurement, so the
+zeros arm ran under ``--swap-limit-mib`` (the flag defaults to the round-93
+3 GiB gate; ``--real`` still requires it).  The decision rule in ``decide()``
+is pre-registered here and in runs/round93-sdpa-dispatch-20261117/META.md; it
+was fixed before any device number was collected and is unchanged.
 
 Usage
 -----
@@ -51,6 +54,14 @@ Usage
       /Users/haiyan-mini/Agent4Kernel/jev-m4-env/bin/python \
         probe/jev_sdpa_dispatch.py --run --real \
         --out runs/round93-sdpa-dispatch-20261117/receipt.json --execute
+
+    # light zeros-only run (no model, no ANE) under the round-94 8 GiB red line:
+    python3 orchestrate/lock_run.py \
+        --lock /tmp/enginetailor-metal.lock \
+        --lock ~/.cache/enginetailor/metal-measure.lock -- \
+      /Users/haiyan-mini/Agent4Kernel/jev-m4-env/bin/python \
+        probe/jev_sdpa_dispatch.py --run --execute --swap-limit-mib 8192 \
+        --out runs/<run>/receipt.json
 
 ``--execute`` is required in addition to ``--run`` so an accidental invocation
 cannot start a Metal measurement.
@@ -104,7 +115,8 @@ SDPA_REQUIRED_LANE_MS = round(C3_THRESHOLD_LANE_MS - OTHER_ITEMS_LANE_MS, 1)  # 
 SDPA_SCREEN_LANE_MS = 60.0          # round 92 R2 candidate screen
 A2_SDPA_MEDIAN_MS = 13.38
 ATLAS_ANCHOR_MS = 2.7439590194262564  # MLX 0.31.2, 16x128, T=1408 causal fp16
-SWAP_LIMIT_MIB = 3072.0
+SWAP_LIMIT_MIB = 3072.0          # owner gate from round 93 (issue #453)
+SWAP_RED_LINE_MIB = 8192.0       # owner red line restated in round 94 (issue #455): stop above this
 WARM, ITERS = 5, 21
 
 
@@ -125,6 +137,22 @@ def parse_swap_used_mib(text: str) -> float:
         raise ValueError(f"cannot parse swap usage: {text!r}")
     value, unit = float(match.group(1)), match.group(2)
     return value * (1024.0 if unit == "G" else 1.0)
+
+
+def swap_allows(swap_used_mib: float, swap_limit_mib: float = SWAP_LIMIT_MIB) -> bool:
+    """Owner swap gate.
+
+    Round 93 set a 3 GiB measurement gate for the full probe; round 94 restated
+    the hard red line as "stop above 8 GiB" and explicitly allowed light,
+    model-free measurement.  A caller may therefore *lower* the per-run limit
+    (never raise it above the red line), and the red line itself is absolute.
+    """
+    if swap_limit_mib > SWAP_RED_LINE_MIB:
+        raise ValueError(
+            f"swap limit {swap_limit_mib:.0f} MiB exceeds the owner red line "
+            f"{SWAP_RED_LINE_MIB:.0f} MiB"
+        )
+    return swap_used_mib <= swap_limit_mib
 
 
 def wavefront_sdpa_totals(c0_ms: float, c1_ms: float, layers: int = FA_LAYERS) -> dict:
@@ -221,7 +249,7 @@ def _function_args(path: Path, function: str) -> set[str] | None:
     return None
 
 
-def check_static() -> dict:
+def check_static(swap_limit_mib: float = SWAP_LIMIT_MIB) -> dict:
     checks, errors, warnings = {}, [], []
 
     def check(name, condition, detail=None, fatal=True):
@@ -265,8 +293,8 @@ def check_static() -> dict:
     status = sh(["git", "status", "--porcelain", "--untracked-files=normal"]).strip()
     check("clean_checkout", not status, "uncommitted changes; commit the probe before a measurement", fatal=False)
     swap = parse_swap_used_mib(sh(["/usr/sbin/sysctl", "-n", "vm.swapusage"]))
-    check("swap_gate", swap <= SWAP_LIMIT_MIB,
-          f"swap used {swap:.0f} MiB > owner gate {SWAP_LIMIT_MIB:.0f} MiB (do not run this round)", fatal=False)
+    check("swap_gate", swap_allows(swap, swap_limit_mib),
+          f"swap used {swap:.0f} MiB > owner gate {swap_limit_mib:.0f} MiB (do not run this round)", fatal=False)
     thermal = host_snapshot()["thermal"]
     check("thermal_gate", thermal == 0, f"thermal pressure {thermal} != 0", fatal=False)
 
@@ -277,6 +305,8 @@ def check_static() -> dict:
         "warnings": warnings,
         "ok": not errors,
         "swap_used_mib": swap,
+        "swap_limit_mib": swap_limit_mib,
+        "swap_red_line_mib": SWAP_RED_LINE_MIB,
         "mlx_version": mlx_version,
         "mlx_vlm_version": vlm_version,
         "expected_run_command": (
@@ -508,10 +538,11 @@ def run(args) -> int:
             "both Metal locks must be held by an ancestor (orchestrate.lock_run); missing: "
             + ", ".join(missing)
         )
+    limit = getattr(args, "swap_limit_mib", SWAP_LIMIT_MIB)
     before = host_snapshot()
-    if before["swap_used_mib"] > SWAP_LIMIT_MIB:
+    if not swap_allows(before["swap_used_mib"], limit):
         raise SystemExit(
-            f"owner swap gate not met: {before['swap_used_mib']:.0f} MiB > {SWAP_LIMIT_MIB:.0f} MiB"
+            f"owner swap gate not met: {before['swap_used_mib']:.0f} MiB > {limit:.0f} MiB"
         )
     if before["thermal"] != 0:
         raise SystemExit(f"thermal pressure {before['thermal']} != 0; do not measure")
@@ -531,7 +562,14 @@ def run(args) -> int:
             "machine": platform.machine(),
             "mlx": installed_version(SITE, "mlx"),
             "mlx_vlm": installed_version(SITE, "mlx_vlm"),
-            "swap_limit_mib": SWAP_LIMIT_MIB,
+            "swap_limit_mib": limit,
+            "swap_red_line_mib": SWAP_RED_LINE_MIB,
+            "swap_gate_source": (
+                "owner round 94 (issue #455): light model-free arm allowed below the 8 GiB red line"
+                if limit > SWAP_LIMIT_MIB else
+                "owner round 93 (issue #453): full probe requires swap used <= 3072 MiB"
+            ),
+            "real_arm": bool(getattr(args, "real", False)),
             "lane_scale": LANE_SCALE,
             "other_items_lane_ms": OTHER_ITEMS_LANE_MS,
             "c3_threshold_lane_ms": C3_THRESHOLD_LANE_MS,
@@ -665,10 +703,26 @@ def main(argv=None) -> int:
                         help="also capture real q/k/v and time every FA unit (requires model load)")
     parser.add_argument("--out", type=Path, help="receipt path (required with --run)")
     parser.add_argument("--allow-dirty", action="store_true", help="skip the clean-checkout check")
+    parser.add_argument(
+        "--swap-limit-mib", type=float, default=SWAP_LIMIT_MIB,
+        help=("per-run swap gate in MiB (default: the round-93 owner gate, 3072). "
+              "Round 94 allows a light model-free run up to the 8192 MiB red line; "
+              "--real still requires the 3072 MiB gate."),
+    )
     args = parser.parse_args(argv)
+    if args.swap_limit_mib > SWAP_RED_LINE_MIB:
+        raise SystemExit(
+            f"--swap-limit-mib {args.swap_limit_mib:.0f} exceeds the owner red line "
+            f"{SWAP_RED_LINE_MIB:.0f} MiB"
+        )
+    if args.real and args.swap_limit_mib > SWAP_LIMIT_MIB:
+        raise SystemExit(
+            f"--real loads the 4.1 GB model and requires the {SWAP_LIMIT_MIB:.0f} MiB gate; "
+            f"got --swap-limit-mib {args.swap_limit_mib:.0f}"
+        )
 
     if not args.run:
-        report = check_static()
+        report = check_static(args.swap_limit_mib)
         if args.allow_dirty:
             report["checks"].pop("clean_checkout", None)
             report["warnings"] = [w for w in report["warnings"] if not w.startswith("clean_checkout")]

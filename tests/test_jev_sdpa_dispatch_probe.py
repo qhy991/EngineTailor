@@ -76,6 +76,17 @@ class ProbeMath(unittest.TestCase):
             100.0 * self.p.LANE_SCALE + self.p.OTHER_ITEMS_LANE_MS,
         )
 
+    def test_swap_gate_never_exceeds_the_owner_red_line(self):
+        # Round 93 gate is the default; round 94 allows a light run up to 8 GiB
+        # but the red line itself can never be raised by a caller.
+        self.assertEqual(self.p.SWAP_LIMIT_MIB, 3072.0)
+        self.assertEqual(self.p.SWAP_RED_LINE_MIB, 8192.0)
+        self.assertFalse(self.p.swap_allows(6388.0))
+        self.assertTrue(self.p.swap_allows(6388.0, 8192.0))
+        self.assertFalse(self.p.swap_allows(8300.0, 8192.0))
+        with self.assertRaises(ValueError):
+            self.p.swap_allows(0.0, 9000.0)
+
     def test_thresholds_are_the_round_92_ledger(self):
         self.assertEqual(self.p.C3_THRESHOLD_LANE_MS, 114.7)
         self.assertEqual(self.p.OTHER_ITEMS_LANE_MS, 49.1)
