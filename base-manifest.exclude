@@ -12,6 +12,14 @@ runs/
 reports/
 # Model-specific trial code and conclusions under experiments/ are evidence too.
 experiments/
+# Round 17 Qwen-Image 2.1 text-encoder prefetch probe + design record. The same
+# bytes live under the excluded experiments/qwen-image21-text-prefetch-20261107/;
+# probe/ holds a top-level pointer to target-specific evidence, not substrate.
+probe/round17-design-quantification.md
+probe/round17_disk_probe.py
+# Frozen #178/#180 optimization-selection board for one M4 campaign. A root-level
+# status document would ship every new target a decision that is not shared.
+STATUS.md
 # Dual-resolution image evidence and its target-specific trusted tests stay on main.
 tests/test_qwen_image21*.py
 # This narrow own-corpus reuse authority is target preparation, not substrate.
