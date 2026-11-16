@@ -17,6 +17,91 @@ REPO = Path(__file__).resolve().parents[1]
 RUNNER = REPO / "orchestrate" / "lock_run.py"
 
 
+def test_nested_acquisition_adopts_real_descriptors_without_unlocking_parent(tmp_path):
+    from orchestrate.lock_run import acquired_locks, inherited_lock_fds
+    lock = tmp_path / 'device.lock'
+    with acquired_locks([str(lock)]) as outer:
+        with acquired_locks([str(lock)], deadline=time.time() + 1) as inner:
+            assert outer != inner
+            assert set(inherited_lock_fds([str(lock)])) == set(outer + inner)
+            assert_locked(lock)
+        assert_locked(lock)
+    assert_unlocked(lock)
+
+
+def test_environment_lock_names_do_not_grant_ownership(tmp_path, monkeypatch):
+    from orchestrate.lock_run import inherited_lock_fds
+    lock = tmp_path / 'device.lock'
+    lock.touch()
+    monkeypatch.setenv('ENGINETAILOR_MEASUREMENT_LOCKS', json.dumps([str(lock)]))
+    assert inherited_lock_fds() == ()
+
+
+def test_deadline_releases_partial_lock_set(tmp_path):
+    from orchestrate.lock_run import acquired_locks
+    first, second = tmp_path / 'a.lock', tmp_path / 'b.lock'
+    with second.open('a') as held:
+        fcntl.flock(held, fcntl.LOCK_EX)
+        with pytest.raises(TimeoutError, match='deadline'):
+            with acquired_locks([str(first), str(second)], deadline=time.time() + .1):
+                pytest.fail('contended device admitted')
+        assert_unlocked(first)
+
+
+def test_an_expired_deadline_admits_nothing_even_when_the_lock_is_free(tmp_path):
+    # A queue charge that has run out must not start work it can no longer pay
+    # for, however idle the accelerator happens to look at this instant.
+    from orchestrate.lock_run import LockTimeout, acquired_locks
+    lock = tmp_path / 'device.lock'
+    with pytest.raises(LockTimeout, match='deadline'):
+        with acquired_locks([str(lock)], deadline=time.time() - 1):
+            pytest.fail('expired charge admitted')
+    assert_unlocked(lock)
+
+
+def test_an_adopted_descriptor_satisfies_all_or_release_acquisition(tmp_path):
+    # Adoption used to exist only on the sorted path and all-or-release only on
+    # the ordered one. A nested job under an ordered bound would otherwise spin
+    # against its own ancestor until the bound expired.
+    from orchestrate.lock_run import acquired_locks
+    first, second = tmp_path / 'tmp.lock', tmp_path / 'cache.lock'
+    with acquired_locks([str(first), str(second)]):
+        with acquired_locks([str(first), str(second)], ordered=True, timeout=.5) as inner:
+            assert len(inner) == 2
+            assert_locked(first)
+            assert_locked(second)
+
+
+def test_ordered_acquisition_requires_a_bound(tmp_path):
+    from orchestrate.lock_run import acquired_locks
+    with pytest.raises(ValueError, match='requires a deadline or a timeout'):
+        with acquired_locks([str(tmp_path / 'x.lock')], ordered=True):
+            pytest.fail('unbounded all-or-release admitted')
+
+
+def test_a_deadline_and_a_timeout_are_alternatives(tmp_path):
+    from orchestrate.lock_run import acquired_locks
+    with pytest.raises(ValueError, match='not both'):
+        with acquired_locks([str(tmp_path / 'x.lock')], deadline=time.time() + 1, timeout=1):
+            pytest.fail('two conflicting bounds admitted')
+    result = subprocess.run([sys.executable, str(RUNNER), "--lock", str(tmp_path / 'x.lock'),
+                             "--acquire-order=argument", "--acquire-timeout", "1",
+                             "--deadline", str(time.time() + 1),
+                             "--", sys.executable, "-c", "pass"], capture_output=True, text=True)
+    assert result.returncode == 2 and "alternatives" in result.stderr
+
+
+def test_a_missed_deadline_reports_status_75_rather_than_a_traceback(tmp_path):
+    marker = tmp_path / 'child-ran'
+    result = subprocess.run([sys.executable, str(RUNNER), "--lock", str(tmp_path / 'device.lock'),
+                             "--deadline", str(time.time() - 1), "--",
+                             sys.executable, "-c", f"open({str(marker)!r}, 'w')"],
+                            capture_output=True, text=True)
+    assert result.returncode == 75
+    assert "deadline" in result.stderr and "Traceback" not in result.stderr
+    assert not marker.exists()
+
+
 def start_locked(lock: Path, program: str, *args: str) -> subprocess.Popen:
     return subprocess.Popen(
         [sys.executable, str(RUNNER), "--lock", str(lock), "--",
