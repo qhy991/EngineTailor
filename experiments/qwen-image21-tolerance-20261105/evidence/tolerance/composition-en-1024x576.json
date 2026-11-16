@@ -1,0 +1,92 @@
+{
+  "candidate_receipt_sha256": "adebcb5175df585a0d5c5831c2a8bb583ecb1bc9782cb3c0d6bca9fc6049785d",
+  "candidate_run": {
+    "arm": "ane",
+    "case": "composition-en-1024x576",
+    "frontier": "f9042313095c82eb84059857a1944bee7e61eebe61792a1fb92d096d0dfe0300",
+    "label": "ane-composition-1024x576-tol1",
+    "receipt": "/Users/haiyan-mini/src/EngineTailor/tolerance-quality-m4-eb745c1f4567/experiments/qwen-image21-tolerance-20261105/runs/ane-composition-1024x576-tol1/receipt.json",
+    "rgb_sha256": "e270eb74fc0667df4efbedebeda0ff9c4bfef440b1eb438711dc8d914e4af82d"
+  },
+  "case_id": "composition-en-1024x576",
+  "frozen_reference_check": {
+    "frozen_reference": "/Users/haiyan-mini/src/EngineTailor/tolerance-quality-m4-eb745c1f4567/targets/qwen-image21-m4-mlx-affine-q4-mixed-bf16-t2i-dual-v1/fc25/reference/1024x576.png",
+    "frozen_sha256": "6f516fcd28383d776730a9631ae8611a8e07db75044c6804bf9d40f4b4f9e17c",
+    "rgb_equal": true,
+    "stock_image_sha256": "7f9ca5445d6f50892ac0296c46a4ff2d6367d49944484a61f26aed0409ad0e1f",
+    "stock_run": "/Users/haiyan-mini/src/EngineTailor/tolerance-quality-m4-eb745c1f4567/experiments/qwen-image21-tolerance-20261105/runs/stock-1024x576-tol1/image.png"
+  },
+  "image_pixels_equal": false,
+  "kind": "qwen-image21.image-tolerance-comparison",
+  "metrics": {
+    "abs_diff_ge_32_fraction": 1.6954210069444444e-06,
+    "changed_fraction": 0.4022844102647569,
+    "max_abs": 33.0,
+    "mean_abs": 0.2635520652488426,
+    "pixels_equal": false,
+    "psnr_db": 50.70685570898948,
+    "ssim": 0.9981858744453809
+  },
+  "passed": true,
+  "policy": "reviewed-tolerance-v1",
+  "protocol_sha256": "61b6d44c451177ac9db3aa28b8b5b8346341bc3be1de046a4fb70f74396dec46",
+  "reference_receipt_sha256": "64f8605f4120f726528ba0331c510156c78e4b05573c7534df467c3630063704",
+  "reference_run": {
+    "arm": "stock",
+    "case": "composition-en-1024x576",
+    "label": "stock-1024x576-tol1",
+    "receipt": "/Users/haiyan-mini/src/EngineTailor/tolerance-quality-m4-eb745c1f4567/experiments/qwen-image21-tolerance-20261105/runs/stock-1024x576-tol1/receipt.json",
+    "rgb_sha256": "eeefde9f9e6e881566142f2f90eafc783d267f1bf25c1386da902caec4fa8b79"
+  },
+  "schema_version": 1,
+  "strategy_review": {
+    "applies_to": [
+      "owner-approved approximate numerical candidates such as A007",
+      "research admission until a separate runtime qualification is completed"
+    ],
+    "basis": [
+      "operator acceptance of approximate numerical results in #167 and #169",
+      "negative-control separation recorded in experiments/qwen-image21-tolerance-20261105/evidence/CALIBRATION.json"
+    ],
+    "does_not_replace": "exact-no-drift-v1 gate",
+    "review_scope": "owner-directed acceptance of approximate numerical results and the exact/tolerance boundary in #167 and #169",
+    "reviewed_at": "2026-11-05",
+    "reviewer": "qhy991",
+    "rule": "every per-case PSNR, SSIM, changed-pixel-fraction, and large-difference-fraction threshold must pass",
+    "status": "reviewed",
+    "threshold_authority": "per-case thresholds proposed by the worker and separated by calibration; not asserted as independently re-measured by the owner"
+  },
+  "thresholds": {
+    "max_abs_diff_ge_32_fraction": 0.01,
+    "max_changed_fraction": 0.6,
+    "min_psnr_db": 45.0,
+    "min_ssim": 0.99,
+    "rationale": "Same photographic guard as the 512 case; the wide case must not trade resolution for looser fidelity."
+  },
+  "tool_sha256": "e0112bef315e07954ce09e78b11c167f30ba4127d402adb63fe47a188a9f392b",
+  "verdict": {
+    "checks": {
+      "abs_diff_ge_32_fraction": {
+        "max": 0.01,
+        "passed": true,
+        "value": 1.6954210069444444e-06
+      },
+      "changed_fraction": {
+        "max": 0.6,
+        "passed": true,
+        "value": 0.4022844102647569
+      },
+      "psnr_db": {
+        "min": 45.0,
+        "passed": true,
+        "value": 50.70685570898948
+      },
+      "ssim": {
+        "min": 0.99,
+        "passed": true,
+        "value": 0.9981858744453809
+      }
+    },
+    "passed": true
+  }
+}

@@ -1,0 +1,92 @@
+{
+  "candidate_receipt_sha256": "85ec2f4867b5cb8d8a2a9a762e0ba06cf6df031efb28e1e0f4f2c802a2419d49",
+  "candidate_run": {
+    "arm": "ane",
+    "case": "composition-en-512x512",
+    "frontier": "f9042313095c82eb84059857a1944bee7e61eebe61792a1fb92d096d0dfe0300",
+    "label": "ane-composition-512-tol1",
+    "receipt": "/Users/haiyan-mini/src/EngineTailor/tolerance-quality-m4-eb745c1f4567/experiments/qwen-image21-tolerance-20261105/runs/ane-composition-512-tol1/receipt.json",
+    "rgb_sha256": "146f331d437281536fbbb498e5ffb70680691c3d05a49cc81372e4b51c1175b1"
+  },
+  "case_id": "composition-en-512x512",
+  "frozen_reference_check": {
+    "frozen_reference": "/Users/haiyan-mini/src/EngineTailor/tolerance-quality-m4-eb745c1f4567/targets/qwen-image21-m4-mlx-affine-q4-mixed-bf16-t2i-dual-v1/fc25/reference/512x512.png",
+    "frozen_sha256": "e2385a7aa16be719d2bef258771ae0a931f4f3bd9f8483ef27c4c65784fa7bfa",
+    "rgb_equal": true,
+    "stock_image_sha256": "683a26bd4cab55841a9102b5b881dc6b6b21c0310c7081b4c830f24cff9c6d81",
+    "stock_run": "/Users/haiyan-mini/src/EngineTailor/tolerance-quality-m4-eb745c1f4567/experiments/qwen-image21-tolerance-20261105/runs/stock-512-1/image.png"
+  },
+  "image_pixels_equal": false,
+  "kind": "qwen-image21.image-tolerance-comparison",
+  "metrics": {
+    "abs_diff_ge_32_fraction": 1.1444091796875e-05,
+    "changed_fraction": 0.43283843994140625,
+    "max_abs": 35.0,
+    "mean_abs": 0.30062103271484375,
+    "pixels_equal": false,
+    "psnr_db": 49.59551137722588,
+    "ssim": 0.99827010004794
+  },
+  "passed": true,
+  "policy": "reviewed-tolerance-v1",
+  "protocol_sha256": "61b6d44c451177ac9db3aa28b8b5b8346341bc3be1de046a4fb70f74396dec46",
+  "reference_receipt_sha256": "b2cd8c217002ab25cf5b219e5006cbb7c9489ef9f67c38207eb029c5c7913208",
+  "reference_run": {
+    "arm": "stock",
+    "case": "composition-en-512x512",
+    "label": "stock-512-1",
+    "receipt": "/Users/haiyan-mini/src/EngineTailor/tolerance-quality-m4-eb745c1f4567/experiments/qwen-image21-tolerance-20261105/runs/stock-512-1/receipt.json",
+    "rgb_sha256": "dc5154007255f58eb7670fb7ec42068c5c2dcfbe10f61e3d3cdccd23c3d28487"
+  },
+  "schema_version": 1,
+  "strategy_review": {
+    "applies_to": [
+      "owner-approved approximate numerical candidates such as A007",
+      "research admission until a separate runtime qualification is completed"
+    ],
+    "basis": [
+      "operator acceptance of approximate numerical results in #167 and #169",
+      "negative-control separation recorded in experiments/qwen-image21-tolerance-20261105/evidence/CALIBRATION.json"
+    ],
+    "does_not_replace": "exact-no-drift-v1 gate",
+    "review_scope": "owner-directed acceptance of approximate numerical results and the exact/tolerance boundary in #167 and #169",
+    "reviewed_at": "2026-11-05",
+    "reviewer": "qhy991",
+    "rule": "every per-case PSNR, SSIM, changed-pixel-fraction, and large-difference-fraction threshold must pass",
+    "status": "reviewed",
+    "threshold_authority": "per-case thresholds proposed by the worker and separated by calibration; not asserted as independently re-measured by the owner"
+  },
+  "thresholds": {
+    "max_abs_diff_ge_32_fraction": 0.01,
+    "max_changed_fraction": 0.6,
+    "min_psnr_db": 45.0,
+    "min_ssim": 0.99,
+    "rationale": "Smooth photographic content: A007's measured drift is dominated by ±1 intensity levels, while one-pixel shift and blur-1 controls fail PSNR/SSIM."
+  },
+  "tool_sha256": "e0112bef315e07954ce09e78b11c167f30ba4127d402adb63fe47a188a9f392b",
+  "verdict": {
+    "checks": {
+      "abs_diff_ge_32_fraction": {
+        "max": 0.01,
+        "passed": true,
+        "value": 1.1444091796875e-05
+      },
+      "changed_fraction": {
+        "max": 0.6,
+        "passed": true,
+        "value": 0.43283843994140625
+      },
+      "psnr_db": {
+        "min": 45.0,
+        "passed": true,
+        "value": 49.59551137722588
+      },
+      "ssim": {
+        "min": 0.99,
+        "passed": true,
+        "value": 0.99827010004794
+      }
+    },
+    "passed": true
+  }
+}

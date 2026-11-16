@@ -93,5 +93,76 @@
     "swap_growth_limit_bytes": 2147483648,
     "minimum_free_disk_bytes": 8000000000,
     "continuous_reserved_peak": "unknown"
+  },
+  "quality": {
+    "strategies": {
+      "exact-no-drift-v1": {
+        "status": "authoritative",
+        "applies_to": [
+          "reference-oracle and registered gate comparisons",
+          "algebraically identical candidates",
+          "frozen-reference reproduction"
+        ],
+        "rule": "decoded RGB and registered trajectory tensors must be identical; no pixel or tensor drift is admitted"
+      },
+      "reviewed-tolerance-v1": {
+        "status": "reviewed",
+        "reviewer": "qhy991",
+        "reviewed_at": "2026-11-05",
+        "review_scope": "owner-directed acceptance of approximate numerical results and the exact/tolerance boundary in #167 and #169",
+        "threshold_authority": "per-case thresholds proposed by the worker and separated by calibration; not asserted as independently re-measured by the owner",
+        "applies_to": [
+          "owner-approved approximate numerical candidates such as A007",
+          "research admission until a separate runtime qualification is completed"
+        ],
+        "rule": "every per-case PSNR, SSIM, changed-pixel-fraction, and large-difference-fraction threshold must pass",
+        "basis": [
+          "operator acceptance of approximate numerical results in #167 and #169",
+          "negative-control separation recorded in experiments/qwen-image21-tolerance-20261105/evidence/CALIBRATION.json"
+        ],
+        "does_not_replace": "exact-no-drift-v1 gate"
+      }
+    },
+    "candidate_frontier": {
+      "note": "The candidate arm of the reviewed comparison was the A007 ANE frontier. This is a record of what was measured, not a gate condition: nothing in tolerance.py reads this field.",
+      "not_a_gate": "Two earlier versions of a frontier gate were removed. The first pinned a source digest, which docs/HASHING.md forbids and which could only ever match on the host that produced the file. The second required an 'id' key in the candidate receipt that no producer ever wrote, so it rejected every real run including the ones this experiment is built on. Neither was a usable criterion.",
+      "where_provenance_lives": "The candidate receipt records frontier.path and frontier.sha256 about its own run, which an auditor can check against the archived frontier. The commit and PR that produced the frontier are in the run archive and the PR body.",
+      "what_this_gate_judges": "Numeric tolerance between two images, and nothing else. Which frontier produced the candidate is read by a human from the receipt and the archive."
+    },
+    "calibration": {
+      "path": "experiments/qwen-image21-tolerance-20261105/evidence/CALIBRATION.json",
+      "must_fail_controls": ["shift1px", "blur1", "channel_swap"],
+      "known_answer": "stock reference and identical candidate must pass"
+    },
+    "thresholds": {
+      "composition-en-512x512": {
+        "min_psnr_db": 45.0,
+        "min_ssim": 0.99,
+        "max_changed_fraction": 0.6,
+        "max_abs_diff_ge_32_fraction": 0.01,
+        "rationale": "Smooth photographic content: A007's measured drift is dominated by ±1 intensity levels, while one-pixel shift and blur-1 controls fail PSNR/SSIM."
+      },
+      "composition-en-1024x576": {
+        "min_psnr_db": 45.0,
+        "min_ssim": 0.99,
+        "max_changed_fraction": 0.6,
+        "max_abs_diff_ge_32_fraction": 0.01,
+        "rationale": "Same photographic guard as the 512 case; the wide case must not trade resolution for looser fidelity."
+      },
+      "poster-zh-512x512": {
+        "min_psnr_db": 30.0,
+        "min_ssim": 0.99,
+        "max_changed_fraction": 0.7,
+        "max_abs_diff_ge_32_fraction": 0.01,
+        "rationale": "Text-heavy content is sensitive to subpixel glyph placement, so PSNR is paired with a strict SSIM floor; one-pixel shift and blur-1 controls fail SSIM."
+      },
+      "poster-zh-1024x576": {
+        "min_psnr_db": 30.0,
+        "min_ssim": 0.99,
+        "max_changed_fraction": 0.7,
+        "max_abs_diff_ge_32_fraction": 0.01,
+        "rationale": "Same text-sensitive guard as the 512 poster; sparse large glyph-edge differences are bounded separately by the large-difference fraction."
+      }
+    }
   }
 }

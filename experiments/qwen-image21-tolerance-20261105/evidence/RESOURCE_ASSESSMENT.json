@@ -1,0 +1,97 @@
+{
+  "checks": {
+    "disk_free_above_target_floor_at_audit": true,
+    "per_run_disk_samples_available": false,
+    "quality_all_passed": true,
+    "rss_within_target_guard": true,
+    "swap_within_target_guard": true
+  },
+  "four_case_runs": {
+    "composition-en-1024x576": {
+      "ane_max_rss_bytes": 2625945600,
+      "ane_mlx_peak_bytes": 6149671794,
+      "ane_swap_delta_mb": 231.32000000000016,
+      "mlx_peak_growth_percent": 2.6989151532360327,
+      "stock_max_rss_bytes": 2577448960,
+      "stock_mlx_peak_bytes": 5988059158,
+      "stock_swap_delta_mb": -21215.5
+    },
+    "composition-en-512x512": {
+      "ane_max_rss_bytes": 1800290304,
+      "ane_mlx_peak_bytes": 6107359600,
+      "ane_swap_delta_mb": -1571.13,
+      "mlx_peak_growth_percent": 5.126267460807663,
+      "stock_max_rss_bytes": 4290494464,
+      "stock_mlx_peak_bytes": 5809546698,
+      "stock_swap_delta_mb": 0.0
+    },
+    "poster-zh-1024x576": {
+      "ane_max_rss_bytes": 2893479936,
+      "ane_mlx_peak_bytes": 6149737370,
+      "ane_swap_delta_mb": 169.42999999999984,
+      "mlx_peak_growth_percent": 2.699166590731445,
+      "stock_max_rss_bytes": 4889477120,
+      "stock_mlx_peak_bytes": 5988108350,
+      "stock_swap_delta_mb": -288.0
+    },
+    "poster-zh-512x512": {
+      "ane_max_rss_bytes": 2462498816,
+      "ane_mlx_peak_bytes": 6111917832,
+      "ane_swap_delta_mb": 595.0,
+      "mlx_peak_growth_percent": 5.204431101798776,
+      "stock_max_rss_bytes": 4702846976,
+      "stock_mlx_peak_bytes": 5809563122,
+      "stock_swap_delta_mb": -72.0
+    }
+  },
+  "guards": {
+    "minimum_free_disk_bytes": 8000000000,
+    "rss_limit_bytes": 13958643712,
+    "swap_growth_limit_bytes": 2147483648
+  },
+  "host_context": {
+    "chip": "Apple M4",
+    "free_disk_bytes_at_audit": 25295249408,
+    "hostname": "haiyan-Mac-mini.local",
+    "load_average": [
+      3.54296875,
+      3.20703125,
+      2.81787109375
+    ],
+    "macos": "27.0.1",
+    "physical_bytes": 17179869184,
+    "swap_used_mib": 882.62,
+    "thermal_pressure_level": 0
+  },
+  "kind": "qwen-image21.image-tolerance-resource-assessment",
+  "maxima": {
+    "max_positive_swap_delta_mb": 595.0,
+    "max_rss_bytes": 4889477120,
+    "mlx_peak_growth_percent": 5.204431101798776
+  },
+  "policy": "reviewed-tolerance-v1",
+  "pr165_original": {
+    "ane_max_rss_bytes": 2333949952,
+    "ane_mlx_peak_bytes": 6045636412,
+    "generate_seconds": 140.5272,
+    "install_seconds": 40.6795,
+    "mlx_peak_growth_percent": 4.063823328613168,
+    "stock_max_rss_bytes": 4290494464,
+    "stock_mlx_peak_bytes": 5809546698,
+    "swap_delta_mb": 931.5
+  },
+  "protocol_sha256": "61b6d44c451177ac9db3aa28b8b5b8346341bc3be1de046a4fb70f74396dec46",
+  "quality_summary_sha256": "aecfe17be041a1b9ca235887bc936c70fdb8cffb0d22c55a2850e16282cc7c36",
+  "recommendations": [
+    "Keep the 2 GiB swap-growth guard and the 13 GiB RSS guard active for every fresh process.",
+    "Repeat stock/ANE AB/BA on an otherwise idle M4 and attribute swap before any default-runtime promotion.",
+    "Treat the +4.06% to +5.2% MLX peak growth as a measured cost, not a free speedup."
+  ],
+  "schema_version": 1,
+  "verdict": {
+    "acceptable_for_default_runtime": false,
+    "acceptable_for_research_admission": true,
+    "blocking_reason_for_default_runtime": "swap attribution and empty-host AB/BA are not closed; the exact gate and separate runtime qualification still apply",
+    "oom_risk_on_16gb": "moderate: peaks fit, but the host is shared and cold ANE installation adds transient memory"
+  }
+}

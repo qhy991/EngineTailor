@@ -1,0 +1,103 @@
+{
+  "composition_images_have_no_detected_text": true,
+  "engine": "Apple Vision VNRecognizeTextRequest (zh-Hans,en-US,accurate)",
+  "kind": "qwen-image21.image-ocr-evidence",
+  "poster_text_parity": {
+    "poster-zh-1024x576": true,
+    "poster-zh-512x512": true
+  },
+  "rows": {
+    "experiments/qwen-image21-tolerance-20261105/evidence/tolerance/ane-composition-en-1024x576.png": [],
+    "experiments/qwen-image21-tolerance-20261105/evidence/tolerance/ane-composition-en-512x512.png": [],
+    "experiments/qwen-image21-tolerance-20261105/evidence/tolerance/ane-poster-zh-1024x576.png": [
+      {
+        "box": [
+          0.3884,
+          0.8238,
+          0.2057,
+          0.0885
+        ],
+        "confidence": 1.0,
+        "text": "今日咖啡"
+      },
+      {
+        "box": [
+          0.3866,
+          0.0506,
+          0.2132,
+          0.0725
+        ],
+        "confidence": 0.5,
+        "text": "COFFEE"
+      }
+    ],
+    "experiments/qwen-image21-tolerance-20261105/evidence/tolerance/ane-poster-zh-512x512.png": [
+      {
+        "box": [
+          0.2925,
+          0.7209,
+          0.4266,
+          0.1089
+        ],
+        "confidence": 0.5,
+        "text": "今日咖啡"
+      },
+      {
+        "box": [
+          0.4062,
+          0.1403,
+          0.1876,
+          0.0436
+        ],
+        "confidence": 1.0,
+        "text": "COFFEE"
+      }
+    ],
+    "experiments/qwen-image21-tolerance-20261105/evidence/tolerance/stock-composition-en-1024x576.png": [],
+    "experiments/qwen-image21-tolerance-20261105/evidence/tolerance/stock-composition-en-512x512.png": [],
+    "experiments/qwen-image21-tolerance-20261105/evidence/tolerance/stock-poster-zh-1024x576.png": [
+      {
+        "box": [
+          0.3904,
+          0.8216,
+          0.2035,
+          0.0895
+        ],
+        "confidence": 1.0,
+        "text": "今日咖啡"
+      },
+      {
+        "box": [
+          0.3865,
+          0.0504,
+          0.2132,
+          0.0729
+        ],
+        "confidence": 1.0,
+        "text": "COFFEE"
+      }
+    ],
+    "experiments/qwen-image21-tolerance-20261105/evidence/tolerance/stock-poster-zh-512x512.png": [
+      {
+        "box": [
+          0.2926,
+          0.7212,
+          0.4265,
+          0.1084
+        ],
+        "confidence": 0.5,
+        "text": "今日咖啡"
+      },
+      {
+        "box": [
+          0.4062,
+          0.1403,
+          0.1876,
+          0.0436
+        ],
+        "confidence": 1.0,
+        "text": "COFFEE"
+      }
+    ]
+  }
+}

@@ -1,0 +1,86 @@
+{
+  "candidate_receipt_sha256": "a05fe1403ca8a84618cb8a41ae62822b4391b8928995d11cb6aeafb64246bbc4",
+  "candidate_run": {
+    "arm": "ane",
+    "case": "poster-zh-1024x576",
+    "frontier": "f9042313095c82eb84059857a1944bee7e61eebe61792a1fb92d096d0dfe0300",
+    "label": "ane-poster-1024x576-tol1",
+    "receipt": "/Users/haiyan-mini/src/EngineTailor/tolerance-quality-m4-eb745c1f4567/experiments/qwen-image21-tolerance-20261105/runs/ane-poster-1024x576-tol1/receipt.json",
+    "rgb_sha256": "8f4ad553aec1d01a2efae37122666a35a12dee4911de578e52e9dd6e83a01bc7"
+  },
+  "case_id": "poster-zh-1024x576",
+  "frozen_reference_check": null,
+  "image_pixels_equal": false,
+  "kind": "qwen-image21.image-tolerance-comparison",
+  "metrics": {
+    "abs_diff_ge_32_fraction": 0.003655327690972222,
+    "changed_fraction": 0.3533155653211806,
+    "max_abs": 228.0,
+    "mean_abs": 0.5745013201678241,
+    "pixels_equal": false,
+    "psnr_db": 33.24581648319738,
+    "ssim": 0.9945839833192976
+  },
+  "passed": true,
+  "policy": "reviewed-tolerance-v1",
+  "protocol_sha256": "61b6d44c451177ac9db3aa28b8b5b8346341bc3be1de046a4fb70f74396dec46",
+  "reference_receipt_sha256": "3906e90b6d43b522ec6bd8cf946e6b950009b7622523a5e9b7943bb7e4c9c3be",
+  "reference_run": {
+    "arm": "stock",
+    "case": "poster-zh-1024x576",
+    "label": "stock-poster-1024x576-tol1",
+    "receipt": "/Users/haiyan-mini/src/EngineTailor/tolerance-quality-m4-eb745c1f4567/experiments/qwen-image21-tolerance-20261105/runs/stock-poster-1024x576-tol1/receipt.json",
+    "rgb_sha256": "7e81a6fd3aed05f2838cd104591702063b2a547d24e8ef7968641df3665179be"
+  },
+  "schema_version": 1,
+  "strategy_review": {
+    "applies_to": [
+      "owner-approved approximate numerical candidates such as A007",
+      "research admission until a separate runtime qualification is completed"
+    ],
+    "basis": [
+      "operator acceptance of approximate numerical results in #167 and #169",
+      "negative-control separation recorded in experiments/qwen-image21-tolerance-20261105/evidence/CALIBRATION.json"
+    ],
+    "does_not_replace": "exact-no-drift-v1 gate",
+    "review_scope": "owner-directed acceptance of approximate numerical results and the exact/tolerance boundary in #167 and #169",
+    "reviewed_at": "2026-11-05",
+    "reviewer": "qhy991",
+    "rule": "every per-case PSNR, SSIM, changed-pixel-fraction, and large-difference-fraction threshold must pass",
+    "status": "reviewed",
+    "threshold_authority": "per-case thresholds proposed by the worker and separated by calibration; not asserted as independently re-measured by the owner"
+  },
+  "thresholds": {
+    "max_abs_diff_ge_32_fraction": 0.01,
+    "max_changed_fraction": 0.7,
+    "min_psnr_db": 30.0,
+    "min_ssim": 0.99,
+    "rationale": "Same text-sensitive guard as the 512 poster; sparse large glyph-edge differences are bounded separately by the large-difference fraction."
+  },
+  "tool_sha256": "e0112bef315e07954ce09e78b11c167f30ba4127d402adb63fe47a188a9f392b",
+  "verdict": {
+    "checks": {
+      "abs_diff_ge_32_fraction": {
+        "max": 0.01,
+        "passed": true,
+        "value": 0.003655327690972222
+      },
+      "changed_fraction": {
+        "max": 0.7,
+        "passed": true,
+        "value": 0.3533155653211806
+      },
+      "psnr_db": {
+        "min": 30.0,
+        "passed": true,
+        "value": 33.24581648319738
+      },
+      "ssim": {
+        "min": 0.99,
+        "passed": true,
+        "value": 0.9945839833192976
+      }
+    },
+    "passed": true
+  }
+}

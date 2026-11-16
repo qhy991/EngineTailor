@@ -1,0 +1,930 @@
+{
+  "all_known_answers_pass": true,
+  "all_must_fail_rejected": true,
+  "calibrator_sha256": "01fa2b8c2c1992015174b36bb9eda862bb337a2c3ec20057f72f648bdf4ee787",
+  "cases": [
+    {
+      "all_must_fail_rejected": true,
+      "case_id": "composition-en-512x512",
+      "controls": {
+        "blur0.5": {
+          "checks": {
+            "abs_diff_ge_32_fraction": {
+              "max": 0.01,
+              "passed": true,
+              "value": 1.1444091796875e-05
+            },
+            "changed_fraction": {
+              "max": 0.6,
+              "passed": true,
+              "value": 0.10791015625
+            },
+            "psnr_db": {
+              "min": 45.0,
+              "passed": false,
+              "value": 44.697047170232025
+            },
+            "ssim": {
+              "min": 0.99,
+              "passed": true,
+              "value": 0.9979413588824363
+            }
+          },
+          "metrics": {
+            "abs_diff_ge_32_fraction": 1.1444091796875e-05,
+            "changed_fraction": 0.10791015625,
+            "max_abs": 36.0,
+            "mean_abs": 0.33892186482747394,
+            "pixels_equal": false,
+            "psnr_db": 44.697047170232025,
+            "ssim": 0.9979413588824363
+          },
+          "passed": false,
+          "role": "context"
+        },
+        "blur1": {
+          "checks": {
+            "abs_diff_ge_32_fraction": {
+              "max": 0.01,
+              "passed": true,
+              "value": 0.0059967041015625
+            },
+            "changed_fraction": {
+              "max": 0.6,
+              "passed": true,
+              "value": 0.39513397216796875
+            },
+            "psnr_db": {
+              "min": 45.0,
+              "passed": false,
+              "value": 35.22307686171089
+            },
+            "ssim": {
+              "min": 0.99,
+              "passed": false,
+              "value": 0.9754203313468263
+            }
+          },
+          "metrics": {
+            "abs_diff_ge_32_fraction": 0.0059967041015625,
+            "changed_fraction": 0.39513397216796875,
+            "max_abs": 99.0,
+            "mean_abs": 1.406964619954427,
+            "pixels_equal": false,
+            "psnr_db": 35.22307686171089,
+            "ssim": 0.9754203313468263
+          },
+          "passed": false,
+          "role": "must_fail"
+        },
+        "channel_swap": {
+          "checks": {
+            "abs_diff_ge_32_fraction": {
+              "max": 0.01,
+              "passed": false,
+              "value": 0.7123146057128906
+            },
+            "changed_fraction": {
+              "max": 0.6,
+              "passed": false,
+              "value": 0.9999542236328125
+            },
+            "psnr_db": {
+              "min": 45.0,
+              "passed": false,
+              "value": 13.981488343164163
+            },
+            "ssim": {
+              "min": 0.99,
+              "passed": false,
+              "value": 0.8468474104318546
+            }
+          },
+          "metrics": {
+            "abs_diff_ge_32_fraction": 0.7123146057128906,
+            "changed_fraction": 0.9999542236328125,
+            "max_abs": 224.0,
+            "mean_abs": 37.65770975748698,
+            "pixels_equal": false,
+            "psnr_db": 13.981488343164163,
+            "ssim": 0.8468474104318546
+          },
+          "passed": false,
+          "role": "must_fail"
+        },
+        "exact": {
+          "checks": {
+            "abs_diff_ge_32_fraction": {
+              "max": 0.01,
+              "passed": true,
+              "value": 0.0
+            },
+            "changed_fraction": {
+              "max": 0.6,
+              "passed": true,
+              "value": 0.0
+            },
+            "psnr_db": {
+              "min": 45.0,
+              "passed": true,
+              "value": null
+            },
+            "ssim": {
+              "min": 0.99,
+              "passed": true,
+              "value": 1.0
+            }
+          },
+          "metrics": {
+            "abs_diff_ge_32_fraction": 0.0,
+            "changed_fraction": 0.0,
+            "max_abs": 0.0,
+            "mean_abs": 0.0,
+            "pixels_equal": true,
+            "psnr_db": null,
+            "ssim": 1.0
+          },
+          "passed": true,
+          "role": "known_answer"
+        },
+        "jpeg90": {
+          "checks": {
+            "abs_diff_ge_32_fraction": {
+              "max": 0.01,
+              "passed": true,
+              "value": 0.000209808349609375
+            },
+            "changed_fraction": {
+              "max": 0.6,
+              "passed": false,
+              "value": 0.9309501647949219
+            },
+            "psnr_db": {
+              "min": 45.0,
+              "passed": false,
+              "value": 41.864019124786076
+            },
+            "ssim": {
+              "min": 0.99,
+              "passed": false,
+              "value": 0.9835185092311881
+            }
+          },
+          "metrics": {
+            "abs_diff_ge_32_fraction": 0.000209808349609375,
+            "changed_fraction": 0.9309501647949219,
+            "max_abs": 51.0,
+            "mean_abs": 1.1571502685546875,
+            "pixels_equal": false,
+            "psnr_db": 41.864019124786076,
+            "ssim": 0.9835185092311881
+          },
+          "passed": false,
+          "role": "context"
+        },
+        "shift1px": {
+          "checks": {
+            "abs_diff_ge_32_fraction": {
+              "max": 0.01,
+              "passed": false,
+              "value": 0.022579193115234375
+            },
+            "changed_fraction": {
+              "max": 0.6,
+              "passed": false,
+              "value": 0.7968177795410156
+            },
+            "psnr_db": {
+              "min": 45.0,
+              "passed": false,
+              "value": 26.137098566025657
+            },
+            "ssim": {
+              "min": 0.99,
+              "passed": false,
+              "value": 0.9340833921918422
+            }
+          },
+          "metrics": {
+            "abs_diff_ge_32_fraction": 0.022579193115234375,
+            "changed_fraction": 0.7968177795410156,
+            "max_abs": 252.0,
+            "mean_abs": 2.7636032104492188,
+            "pixels_equal": false,
+            "psnr_db": 26.137098566025657,
+            "ssim": 0.9340833921918422
+          },
+          "passed": false,
+          "role": "must_fail"
+        }
+      },
+      "known_answer_passed": true,
+      "stock_image_sha256": "683a26bd4cab55841a9102b5b881dc6b6b21c0310c7081b4c830f24cff9c6d81",
+      "stock_rgb_sha256": "dc5154007255f58eb7670fb7ec42068c5c2dcfbe10f61e3d3cdccd23c3d28487",
+      "stock_run": "/Users/haiyan-mini/src/EngineTailor/tolerance-quality-m4-eb745c1f4567/experiments/qwen-image21-tolerance-20261105/runs/stock-512-1",
+      "thresholds": {
+        "max_abs_diff_ge_32_fraction": 0.01,
+        "max_changed_fraction": 0.6,
+        "min_psnr_db": 45.0,
+        "min_ssim": 0.99,
+        "rationale": "Smooth photographic content: A007's measured drift is dominated by ±1 intensity levels, while one-pixel shift and blur-1 controls fail PSNR/SSIM."
+      }
+    },
+    {
+      "all_must_fail_rejected": true,
+      "case_id": "poster-zh-512x512",
+      "controls": {
+        "blur0.5": {
+          "checks": {
+            "abs_diff_ge_32_fraction": {
+              "max": 0.01,
+              "passed": true,
+              "value": 3.0517578125e-05
+            },
+            "changed_fraction": {
+              "max": 0.7,
+              "passed": true,
+              "value": 0.05912017822265625
+            },
+            "psnr_db": {
+              "min": 30.0,
+              "passed": true,
+              "value": 43.07604410740617
+            },
+            "ssim": {
+              "min": 0.99,
+              "passed": true,
+              "value": 0.9985855808148143
+            }
+          },
+          "metrics": {
+            "abs_diff_ge_32_fraction": 3.0517578125e-05,
+            "changed_fraction": 0.05912017822265625,
+            "max_abs": 37.0,
+            "mean_abs": 0.30601247151692706,
+            "pixels_equal": false,
+            "psnr_db": 43.07604410740617,
+            "ssim": 0.9985855808148143
+          },
+          "passed": true,
+          "role": "context"
+        },
+        "blur1": {
+          "checks": {
+            "abs_diff_ge_32_fraction": {
+              "max": 0.01,
+              "passed": false,
+              "value": 0.01055908203125
+            },
+            "changed_fraction": {
+              "max": 0.7,
+              "passed": true,
+              "value": 0.16901779174804688
+            },
+            "psnr_db": {
+              "min": 30.0,
+              "passed": true,
+              "value": 33.69368475073557
+            },
+            "ssim": {
+              "min": 0.99,
+              "passed": false,
+              "value": 0.9851143012554296
+            }
+          },
+          "metrics": {
+            "abs_diff_ge_32_fraction": 0.01055908203125,
+            "changed_fraction": 0.16901779174804688,
+            "max_abs": 100.0,
+            "mean_abs": 1.0971794128417969,
+            "pixels_equal": false,
+            "psnr_db": 33.69368475073557,
+            "ssim": 0.9851143012554296
+          },
+          "passed": false,
+          "role": "must_fail"
+        },
+        "channel_swap": {
+          "checks": {
+            "abs_diff_ge_32_fraction": {
+              "max": 0.01,
+              "passed": false,
+              "value": 0.038608551025390625
+            },
+            "changed_fraction": {
+              "max": 0.7,
+              "passed": false,
+              "value": 0.9958076477050781
+            },
+            "psnr_db": {
+              "min": 30.0,
+              "passed": false,
+              "value": 24.504063213932028
+            },
+            "ssim": {
+              "min": 0.99,
+              "passed": false,
+              "value": 0.977450573217974
+            }
+          },
+          "metrics": {
+            "abs_diff_ge_32_fraction": 0.038608551025390625,
+            "changed_fraction": 0.9958076477050781,
+            "max_abs": 171.0,
+            "mean_abs": 5.535850524902344,
+            "pixels_equal": false,
+            "psnr_db": 24.504063213932028,
+            "ssim": 0.977450573217974
+          },
+          "passed": false,
+          "role": "must_fail"
+        },
+        "exact": {
+          "checks": {
+            "abs_diff_ge_32_fraction": {
+              "max": 0.01,
+              "passed": true,
+              "value": 0.0
+            },
+            "changed_fraction": {
+              "max": 0.7,
+              "passed": true,
+              "value": 0.0
+            },
+            "psnr_db": {
+              "min": 30.0,
+              "passed": true,
+              "value": null
+            },
+            "ssim": {
+              "min": 0.99,
+              "passed": true,
+              "value": 1.0
+            }
+          },
+          "metrics": {
+            "abs_diff_ge_32_fraction": 0.0,
+            "changed_fraction": 0.0,
+            "max_abs": 0.0,
+            "mean_abs": 0.0,
+            "pixels_equal": true,
+            "psnr_db": null,
+            "ssim": 1.0
+          },
+          "passed": true,
+          "role": "known_answer"
+        },
+        "jpeg90": {
+          "checks": {
+            "abs_diff_ge_32_fraction": {
+              "max": 0.01,
+              "passed": true,
+              "value": 0.0
+            },
+            "changed_fraction": {
+              "max": 0.7,
+              "passed": false,
+              "value": 0.8611602783203125
+            },
+            "psnr_db": {
+              "min": 30.0,
+              "passed": true,
+              "value": 44.97724106718526
+            },
+            "ssim": {
+              "min": 0.99,
+              "passed": true,
+              "value": 0.9904211760792153
+            }
+          },
+          "metrics": {
+            "abs_diff_ge_32_fraction": 0.0,
+            "changed_fraction": 0.8611602783203125,
+            "max_abs": 23.0,
+            "mean_abs": 0.7863718668619791,
+            "pixels_equal": false,
+            "psnr_db": 44.97724106718526,
+            "ssim": 0.9904211760792153
+          },
+          "passed": false,
+          "role": "context"
+        },
+        "shift1px": {
+          "checks": {
+            "abs_diff_ge_32_fraction": {
+              "max": 0.01,
+              "passed": false,
+              "value": 0.0140533447265625
+            },
+            "changed_fraction": {
+              "max": 0.7,
+              "passed": true,
+              "value": 0.6209297180175781
+            },
+            "psnr_db": {
+              "min": 30.0,
+              "passed": false,
+              "value": 24.848098775359297
+            },
+            "ssim": {
+              "min": 0.99,
+              "passed": false,
+              "value": 0.9614348843778896
+            }
+          },
+          "metrics": {
+            "abs_diff_ge_32_fraction": 0.0140533447265625,
+            "changed_fraction": 0.6209297180175781,
+            "max_abs": 255.0,
+            "mean_abs": 2.131575266520182,
+            "pixels_equal": false,
+            "psnr_db": 24.848098775359297,
+            "ssim": 0.9614348843778896
+          },
+          "passed": false,
+          "role": "must_fail"
+        }
+      },
+      "known_answer_passed": true,
+      "stock_image_sha256": "b2a7c9eb4f79261f8cabe26b812e587fe922b6c985836a68b7a5fd53db44429e",
+      "stock_rgb_sha256": "53c1e40e52b51f5dff8315bf15b503378dce17e895bf3a11b688f61dc14f3431",
+      "stock_run": "/Users/haiyan-mini/src/EngineTailor/tolerance-quality-m4-eb745c1f4567/experiments/qwen-image21-tolerance-20261105/runs/stock-poster-512-tol1",
+      "thresholds": {
+        "max_abs_diff_ge_32_fraction": 0.01,
+        "max_changed_fraction": 0.7,
+        "min_psnr_db": 30.0,
+        "min_ssim": 0.99,
+        "rationale": "Text-heavy content is sensitive to subpixel glyph placement, so PSNR is paired with a strict SSIM floor; one-pixel shift and blur-1 controls fail SSIM."
+      }
+    },
+    {
+      "all_must_fail_rejected": true,
+      "case_id": "composition-en-1024x576",
+      "controls": {
+        "blur0.5": {
+          "checks": {
+            "abs_diff_ge_32_fraction": {
+              "max": 0.01,
+              "passed": true,
+              "value": 1.6954210069444444e-06
+            },
+            "changed_fraction": {
+              "max": 0.6,
+              "passed": true,
+              "value": 0.12430826822916667
+            },
+            "psnr_db": {
+              "min": 45.0,
+              "passed": true,
+              "value": 46.95444120257881
+            },
+            "ssim": {
+              "min": 0.99,
+              "passed": true,
+              "value": 0.9970988915656278
+            }
+          },
+          "metrics": {
+            "abs_diff_ge_32_fraction": 1.6954210069444444e-06,
+            "changed_fraction": 0.12430826822916667,
+            "max_abs": 33.0,
+            "mean_abs": 0.28075889304832174,
+            "pixels_equal": false,
+            "psnr_db": 46.95444120257881,
+            "ssim": 0.9970988915656278
+          },
+          "passed": true,
+          "role": "context"
+        },
+        "blur1": {
+          "checks": {
+            "abs_diff_ge_32_fraction": {
+              "max": 0.01,
+              "passed": true,
+              "value": 0.002499050564236111
+            },
+            "changed_fraction": {
+              "max": 0.6,
+              "passed": true,
+              "value": 0.4329884847005208
+            },
+            "psnr_db": {
+              "min": 45.0,
+              "passed": false,
+              "value": 37.56877118168529
+            },
+            "ssim": {
+              "min": 0.99,
+              "passed": false,
+              "value": 0.9671188410401595
+            }
+          },
+          "metrics": {
+            "abs_diff_ge_32_fraction": 0.002499050564236111,
+            "changed_fraction": 0.4329884847005208,
+            "max_abs": 90.0,
+            "mean_abs": 1.2475930673104745,
+            "pixels_equal": false,
+            "psnr_db": 37.56877118168529,
+            "ssim": 0.9671188410401595
+          },
+          "passed": false,
+          "role": "must_fail"
+        },
+        "channel_swap": {
+          "checks": {
+            "abs_diff_ge_32_fraction": {
+              "max": 0.01,
+              "passed": false,
+              "value": 0.4768846299913194
+            },
+            "changed_fraction": {
+              "max": 0.6,
+              "passed": false,
+              "value": 0.9999966091579862
+            },
+            "psnr_db": {
+              "min": 45.0,
+              "passed": false,
+              "value": 14.209761159464072
+            },
+            "ssim": {
+              "min": 0.99,
+              "passed": false,
+              "value": 0.8568829625695287
+            }
+          },
+          "metrics": {
+            "abs_diff_ge_32_fraction": 0.4768846299913194,
+            "changed_fraction": 0.9999966091579862,
+            "max_abs": 226.0,
+            "mean_abs": 36.25011076750579,
+            "pixels_equal": false,
+            "psnr_db": 14.209761159464072,
+            "ssim": 0.8568829625695287
+          },
+          "passed": false,
+          "role": "must_fail"
+        },
+        "exact": {
+          "checks": {
+            "abs_diff_ge_32_fraction": {
+              "max": 0.01,
+              "passed": true,
+              "value": 0.0
+            },
+            "changed_fraction": {
+              "max": 0.6,
+              "passed": true,
+              "value": 0.0
+            },
+            "psnr_db": {
+              "min": 45.0,
+              "passed": true,
+              "value": null
+            },
+            "ssim": {
+              "min": 0.99,
+              "passed": true,
+              "value": 1.0
+            }
+          },
+          "metrics": {
+            "abs_diff_ge_32_fraction": 0.0,
+            "changed_fraction": 0.0,
+            "max_abs": 0.0,
+            "mean_abs": 0.0,
+            "pixels_equal": true,
+            "psnr_db": null,
+            "ssim": 1.0
+          },
+          "passed": true,
+          "role": "known_answer"
+        },
+        "jpeg90": {
+          "checks": {
+            "abs_diff_ge_32_fraction": {
+              "max": 0.01,
+              "passed": true,
+              "value": 9.324815538194444e-05
+            },
+            "changed_fraction": {
+              "max": 0.6,
+              "passed": false,
+              "value": 0.9383341471354166
+            },
+            "psnr_db": {
+              "min": 45.0,
+              "passed": false,
+              "value": 42.403185814756725
+            },
+            "ssim": {
+              "min": 0.99,
+              "passed": false,
+              "value": 0.9801546022820536
+            }
+          },
+          "metrics": {
+            "abs_diff_ge_32_fraction": 9.324815538194444e-05,
+            "changed_fraction": 0.9383341471354166,
+            "max_abs": 48.0,
+            "mean_abs": 1.1700981987847223,
+            "pixels_equal": false,
+            "psnr_db": 42.403185814756725,
+            "ssim": 0.9801546022820536
+          },
+          "passed": false,
+          "role": "context"
+        },
+        "shift1px": {
+          "checks": {
+            "abs_diff_ge_32_fraction": {
+              "max": 0.01,
+              "passed": true,
+              "value": 0.008022732204861112
+            },
+            "changed_fraction": {
+              "max": 0.6,
+              "passed": false,
+              "value": 0.8301120334201388
+            },
+            "psnr_db": {
+              "min": 45.0,
+              "passed": false,
+              "value": 30.33416882616702
+            },
+            "ssim": {
+              "min": 0.99,
+              "passed": false,
+              "value": 0.9548564361118621
+            }
+          },
+          "metrics": {
+            "abs_diff_ge_32_fraction": 0.008022732204861112,
+            "changed_fraction": 0.8301120334201388,
+            "max_abs": 240.0,
+            "mean_abs": 1.8861072681568287,
+            "pixels_equal": false,
+            "psnr_db": 30.33416882616702,
+            "ssim": 0.9548564361118621
+          },
+          "passed": false,
+          "role": "must_fail"
+        }
+      },
+      "known_answer_passed": true,
+      "stock_image_sha256": "7f9ca5445d6f50892ac0296c46a4ff2d6367d49944484a61f26aed0409ad0e1f",
+      "stock_rgb_sha256": "eeefde9f9e6e881566142f2f90eafc783d267f1bf25c1386da902caec4fa8b79",
+      "stock_run": "/Users/haiyan-mini/src/EngineTailor/tolerance-quality-m4-eb745c1f4567/experiments/qwen-image21-tolerance-20261105/runs/stock-1024x576-tol1",
+      "thresholds": {
+        "max_abs_diff_ge_32_fraction": 0.01,
+        "max_changed_fraction": 0.6,
+        "min_psnr_db": 45.0,
+        "min_ssim": 0.99,
+        "rationale": "Same photographic guard as the 512 case; the wide case must not trade resolution for looser fidelity."
+      }
+    },
+    {
+      "all_must_fail_rejected": true,
+      "case_id": "poster-zh-1024x576",
+      "controls": {
+        "blur0.5": {
+          "checks": {
+            "abs_diff_ge_32_fraction": {
+              "max": 0.01,
+              "passed": true,
+              "value": 0.00013563368055555556
+            },
+            "changed_fraction": {
+              "max": 0.7,
+              "passed": true,
+              "value": 0.053109063042534724
+            },
+            "psnr_db": {
+              "min": 30.0,
+              "passed": true,
+              "value": 42.65785264179225
+            },
+            "ssim": {
+              "min": 0.99,
+              "passed": true,
+              "value": 0.9985686993632009
+            }
+          },
+          "metrics": {
+            "abs_diff_ge_32_fraction": 0.00013563368055555556,
+            "changed_fraction": 0.053109063042534724,
+            "max_abs": 49.0,
+            "mean_abs": 0.2892139576099537,
+            "pixels_equal": false,
+            "psnr_db": 42.65785264179225,
+            "ssim": 0.9985686993632009
+          },
+          "passed": true,
+          "role": "context"
+        },
+        "blur1": {
+          "checks": {
+            "abs_diff_ge_32_fraction": {
+              "max": 0.01,
+              "passed": true,
+              "value": 0.009950425889756944
+            },
+            "changed_fraction": {
+              "max": 0.7,
+              "passed": true,
+              "value": 0.20548502604166666
+            },
+            "psnr_db": {
+              "min": 30.0,
+              "passed": true,
+              "value": 33.70116396884044
+            },
+            "ssim": {
+              "min": 0.99,
+              "passed": false,
+              "value": 0.9855655316326994
+            }
+          },
+          "metrics": {
+            "abs_diff_ge_32_fraction": 0.009950425889756944,
+            "changed_fraction": 0.20548502604166666,
+            "max_abs": 121.0,
+            "mean_abs": 0.9920456497757523,
+            "pixels_equal": false,
+            "psnr_db": 33.70116396884044,
+            "ssim": 0.9855655316326994
+          },
+          "passed": false,
+          "role": "must_fail"
+        },
+        "channel_swap": {
+          "checks": {
+            "abs_diff_ge_32_fraction": {
+              "max": 0.01,
+              "passed": false,
+              "value": 0.07445271809895833
+            },
+            "changed_fraction": {
+              "max": 0.7,
+              "passed": false,
+              "value": 0.9999067518446181
+            },
+            "psnr_db": {
+              "min": 30.0,
+              "passed": false,
+              "value": 23.996326431823967
+            },
+            "ssim": {
+              "min": 0.99,
+              "passed": false,
+              "value": 0.9801627492165847
+            }
+          },
+          "metrics": {
+            "abs_diff_ge_32_fraction": 0.07445271809895833,
+            "changed_fraction": 0.9999067518446181,
+            "max_abs": 212.0,
+            "mean_abs": 9.602641918041089,
+            "pixels_equal": false,
+            "psnr_db": 23.996326431823967,
+            "ssim": 0.9801627492165847
+          },
+          "passed": false,
+          "role": "must_fail"
+        },
+        "exact": {
+          "checks": {
+            "abs_diff_ge_32_fraction": {
+              "max": 0.01,
+              "passed": true,
+              "value": 0.0
+            },
+            "changed_fraction": {
+              "max": 0.7,
+              "passed": true,
+              "value": 0.0
+            },
+            "psnr_db": {
+              "min": 30.0,
+              "passed": true,
+              "value": null
+            },
+            "ssim": {
+              "min": 0.99,
+              "passed": true,
+              "value": 1.0
+            }
+          },
+          "metrics": {
+            "abs_diff_ge_32_fraction": 0.0,
+            "changed_fraction": 0.0,
+            "max_abs": 0.0,
+            "mean_abs": 0.0,
+            "pixels_equal": true,
+            "psnr_db": null,
+            "ssim": 1.0
+          },
+          "passed": true,
+          "role": "known_answer"
+        },
+        "jpeg90": {
+          "checks": {
+            "abs_diff_ge_32_fraction": {
+              "max": 0.01,
+              "passed": true,
+              "value": 2.712673611111111e-05
+            },
+            "changed_fraction": {
+              "max": 0.7,
+              "passed": false,
+              "value": 0.8864898681640625
+            },
+            "psnr_db": {
+              "min": 30.0,
+              "passed": true,
+              "value": 44.01901310915294
+            },
+            "ssim": {
+              "min": 0.99,
+              "passed": false,
+              "value": 0.9891051045360619
+            }
+          },
+          "metrics": {
+            "abs_diff_ge_32_fraction": 2.712673611111111e-05,
+            "changed_fraction": 0.8864898681640625,
+            "max_abs": 38.0,
+            "mean_abs": 0.8551850495515047,
+            "pixels_equal": false,
+            "psnr_db": 44.01901310915294,
+            "ssim": 0.9891051045360619
+          },
+          "passed": false,
+          "role": "context"
+        },
+        "shift1px": {
+          "checks": {
+            "abs_diff_ge_32_fraction": {
+              "max": 0.01,
+              "passed": false,
+              "value": 0.011042277018229166
+            },
+            "changed_fraction": {
+              "max": 0.7,
+              "passed": false,
+              "value": 0.7667422824435763
+            },
+            "psnr_db": {
+              "min": 30.0,
+              "passed": false,
+              "value": 26.619264615077768
+            },
+            "ssim": {
+              "min": 0.99,
+              "passed": false,
+              "value": 0.9598518789127892
+            }
+          },
+          "metrics": {
+            "abs_diff_ge_32_fraction": 0.011042277018229166,
+            "changed_fraction": 0.7667422824435763,
+            "max_abs": 245.0,
+            "mean_abs": 1.9329986572265625,
+            "pixels_equal": false,
+            "psnr_db": 26.619264615077768,
+            "ssim": 0.9598518789127892
+          },
+          "passed": false,
+          "role": "must_fail"
+        }
+      },
+      "known_answer_passed": true,
+      "stock_image_sha256": "f7b35f23beea6e6464ad3308af89c355dcb23211bc93b053cc52624326f3d0bc",
+      "stock_rgb_sha256": "7e81a6fd3aed05f2838cd104591702063b2a547d24e8ef7968641df3665179be",
+      "stock_run": "/Users/haiyan-mini/src/EngineTailor/tolerance-quality-m4-eb745c1f4567/experiments/qwen-image21-tolerance-20261105/runs/stock-poster-1024x576-tol1",
+      "thresholds": {
+        "max_abs_diff_ge_32_fraction": 0.01,
+        "max_changed_fraction": 0.7,
+        "min_psnr_db": 30.0,
+        "min_ssim": 0.99,
+        "rationale": "Same text-sensitive guard as the 512 poster; sparse large glyph-edge differences are bounded separately by the large-difference fraction."
+      }
+    }
+  ],
+  "context_controls": [
+    "blur0.5",
+    "jpeg90"
+  ],
+  "kind": "qwen-image21.image-tolerance-calibration",
+  "known_answer": "stock reference and identical candidate must pass",
+  "must_fail_controls": [
+    "blur1",
+    "channel_swap",
+    "shift1px"
+  ],
+  "policy": "reviewed-tolerance-v1",
+  "protocol_sha256": "61b6d44c451177ac9db3aa28b8b5b8346341bc3be1de046a4fb70f74396dec46",
+  "schema_version": 1,
+  "tool_sha256": "e0112bef315e07954ce09e78b11c167f30ba4127d402adb63fe47a188a9f392b"
+}

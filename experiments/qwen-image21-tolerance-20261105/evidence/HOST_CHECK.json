@@ -1,0 +1,83 @@
+{
+  "epoch": 1793851680.65054,
+  "hostname": "haiyan-Mac-mini.local",
+  "hw_model": "Mac16,10",
+  "machine_name": "Mac mini",
+  "chip": "Apple M4",
+  "fanless": false,
+  "macos": "27.0.1",
+  "boot": "{ sec = 1793709500, usec = 762908 } Tue Nov  3 20:38:20 2026",
+  "load_average": [
+    3.54296875,
+    3.20703125,
+    2.81787109375
+  ],
+  "gpu": {
+    "agx_classes": [
+      "AGXAcceleratorG16G"
+    ],
+    "registry_ids": [
+      4294968249
+    ],
+    "gpu_cores": 10
+  },
+  "memory": {
+    "physical_bytes": 17179869184,
+    "swap_used_mib": 882.62,
+    "swapins": 28668341,
+    "swapouts": 81808651,
+    "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\nSystem-wide memory free percentage: 67%"
+  },
+  "thermal": {
+    "thermal_pressure_level": 0,
+    "meaning": "0 nominal; >0 moderate/heavy/trapping: invalidate timing blocks"
+  },
+  "locks": [
+    {
+      "path": "/Users/haiyan-mini/.cache/enginetailor/metal-measure.lock",
+      "exists": true,
+      "holder_pids": [
+        55304,
+        55669
+      ]
+    },
+    {
+      "path": "/tmp/enginetailor-metal.lock",
+      "exists": true,
+      "holder_pids": [
+        55669
+      ]
+    }
+  ],
+  "heavy_processes": [
+    {
+      "rss_mib": 356,
+      "command": "/opt/homebrew/bin/claude"
+    },
+    {
+      "rss_mib": 336,
+      "command": "/opt/homebrew/bin/claude"
+    },
+    {
+      "rss_mib": 227,
+      "command": "/opt/homebrew/bin/claude"
+    },
+    {
+      "rss_mib": 195,
+      "command": "vice.framework/Versions/A/XPCServices/UVFSService.xpc/Contents/MacOS/UVFSService"
+    },
+    {
+      "rss_mib": 186,
+      "command": "/opt/homebrew/bin/claude"
+    },
+    {
+      "rss_mib": 176,
+      "command": "/opt/homebrew/opt/node@22/bin/node"
+    }
+  ],
+  "xcode": null,
+  "mlx": null,
+  "notes": [
+    "xctrace unavailable: use the stage breakdown for attribution"
+  ]
+}

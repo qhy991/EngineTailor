@@ -27,6 +27,42 @@ commit may not exist in a public checkout; `candidate/engine.py` contains its
 exact bytes. The original candidate SHA256 is
 `9b910e1da34c0bbe967824fa595a6a1e01d3b343c20ba48b70071034303b7d94`.
 
+## Quality strategies
+
+The snapshot keeps two deliberately separate quality policies in
+[`protocol.json`](protocol.json):
+
+- **`exact-no-drift-v1`** remains the authoritative gate and frozen-reference
+  policy. It requires identical decoded RGB and identical registered trajectory
+  tensors; it is the only policy used by `collector.compare_cases` for
+  qualification.
+- **`reviewed-tolerance-v1`** is a reviewed research-admission policy for
+  owner-approved approximate numerical candidates such as A007. It does not
+  replace or weaken the exact gate. Each case must pass its own PSNR, SSIM,
+  changed-pixel-fraction, and large-difference-fraction limits:
+
+  | Case family | PSNR | SSIM | changed pixels | `abs diff >= 32` pixels |
+  |--- | ---: | ---: | ---: | ---: |
+  | `composition-en-*` | >= 45 dB | >= 0.990 | <= 60% | <= 1% |
+  | `poster-zh-*` | >= 30 dB | >= 0.990 | <= 70% | <= 1% |
+
+  The poster PSNR floor is lower because text-heavy images are dominated by
+  sparse subpixel glyph-edge differences; the SSIM and large-difference guards
+  still reject one-pixel shifts and blur controls. The review basis and
+  negative-control separation are recorded in
+  [`experiments/qwen-image21-tolerance-20261105/`](../../../experiments/qwen-image21-tolerance-20261105/README.md).
+
+Evaluate a diagnostic run pair with:
+
+```bash
+python targets/qwen-image21-m4-mlx-affine-q4-mixed-bf16-t2i-dual-v1/fc25/tolerance.py \
+  <stock-run> <ane-run> --case-id composition-en-512x512
+```
+
+A tolerance PASS is evidence for research admission only. It does not make an
+approximate engine gate-qualified or eligible for default-runtime promotion
+without the repository's separate qualification and review steps.
+
 ## Install and check
 
 Run these commands from the repository root. Use Python **3.14.3** and an

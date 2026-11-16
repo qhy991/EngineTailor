@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "kind": "qwen-image21.ane-gpu-timeline-diagnostic",
+  "arm": "ane",
+  "case": "composition-en-512x512",
+  "settings": {
+    "steps": 40,
+    "guidance": 1.0,
+    "scheduler": "linear",
+    "low_ram": true,
+    "seed": 42,
+    "width": 512,
+    "height": 512
+  },
+  "snapshot": "/private/tmp/qwenimg-snapshot/c78c0880dfa969d42a406e6abfadc2375bfa118d",
+  "frontier": {
+    "path": "/Users/haiyan-mini/Agent4Kernel/EngineTailor/experiments/qwen-image21-ane-gpu-20261105/frontier_ane.py",
+    "sha256": "f9042313095c82eb84059857a1944bee7e61eebe61792a1fb92d096d0dfe0300",
+    "install_seconds": 40.67948962500668
+  },
+  "status": "complete",
+  "started_utc": "2026-11-05T01:08:45Z",
+  "ane_counts": {
+    "compiles": 0,
+    "cache_hits": 32,
+    "weight_bytes": 0,
+    "programs": 0,
+    "sealed": false
+  },
+  "outer_mx_compile": "disabled",
+  "import_seconds": 0.8661,
+  "load_seconds": 1.5794,
+  "install_seconds": 40.6795,
+  "generate_seconds": 140.5272,
+  "denoise_seconds": 136.5566,
+  "prompt_encode_seconds": 0.0156,
+  "vae_seconds": 0.002,
+  "save_seconds": 0.0744,
+  "process_seconds": 183.8942,
+  "mlx_peak_bytes": 6045636412,
+  "max_rss_bytes": 2333949952,
+  "swap_mb_before": 1077.31,
+  "swap_mb_after": 2008.81,
+  "image_sha256": "907c2c3ad608d762376bb0a5d4c3eeff397288aac8c176f0a8e6c5d1d34c2402",
+  "rgb_sha256": "146f331d437281536fbbb498e5ffb70680691c3d05a49cc81372e4b51c1175b1",
+  "shape": [
+    512,
+    512,
+    3
+  ],
+  "mlx": "0.32.3",
+  "mflux": "0.22.0",
+  "trace_events": 2651,
+  "finished_utc": "2026-11-05T01:11:49Z"
+}
