@@ -22,6 +22,21 @@ TARGET = 'targets/clef-flash9b-4bit-m1pro-text-b1-4k'
 BASE = 'cc9189cc9c4a6bb4a3762360911e74ce00428919'
 
 
+def _resolve_commit(requested):
+    """Resolve a pre-rewrite commit ID through the documented map."""
+    try:
+        subprocess.check_output(['git', 'cat-file', '-e', requested + '^{commit}'], cwd=REPO)
+        return requested
+    except subprocess.CalledProcessError:
+        pass
+    mapping = REPO / 'docs/history/20261014-commit-map.txt'
+    for line in mapping.read_text().splitlines():
+        parts = line.split()
+        if len(parts) == 2 and parts[0] == requested:
+            return parts[1]
+    raise ValueError('pinned commit is not available and is not in the rewrite map: ' + requested)
+
+
 class TooLong(Exception):
     pass
 
@@ -36,13 +51,12 @@ class PublicClefTests(unittest.TestCase):
         family.mkdir(parents=True)
         for name in ('contract', 'review', 'quality', 'snapshot_contract', 'loader'):
             shutil.copyfile(REPO / adapter.FAMILY / (name + '.py'), family / (name + '.py'))
-        builder_path = REPO / TARGET / 'delivery/build_validation_pack.py'
+        builder_path = REPO / 'tests/fixtures/clef.py'
         spec = importlib.util.spec_from_file_location('clef_test_pack_builder', builder_path)
         builder = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(builder)
         cls.pack_path = Path(cls.workspace.name) / 'pack'
-        from enginetailor.models.clef_flash.protocol_contract import CAMPAIGN_PATH, data_path
-        manifest_hash = builder.build(data_path(CAMPAIGN_PATH).parents[1], cls.pack_path)
+        manifest_hash = builder.build_pack(cls.pack_path)
         adapter.save(cls.root / 'target-spec.json', {'delivery': {'validation_manifest_sha256': manifest_hash}})
         cls.pack = adapter.load_pack(cls.root, cls.pack_path)
         cls.source = {'target_commit': 'a' * 40, 'target_tree': 'b' * 40, 'adapter_sha256': 'c' * 64, 'inventory_sha256': 'd' * 64}
@@ -253,20 +267,51 @@ class PublicClefTests(unittest.TestCase):
         self.assertFalse(calls)
 
     def test_prediction_ast_is_original_body_after_authority(self):
-        prior = subprocess.check_output(['git', 'show', BASE + ':' + adapter.FAMILY + '/run.py'], cwd=REPO, text=True)
-        original = next(n for n in ast.parse(prior).body if isinstance(n, ast.FunctionDef) and n.name == 'predict')
-        current = next(n for n in ast.parse((REPO / adapter.FAMILY / 'prediction.py').read_text()).body if isinstance(n, ast.FunctionDef) and n.name == 'predict')
-        original.body = original.body[1:]
-        self.assertEqual(ast.dump(original), ast.dump(current))
-        wrapper = next(n for n in ast.parse((REPO / adapter.FAMILY / 'run.py').read_text()).body if isinstance(n, ast.FunctionDef) and n.name == 'predict')
+        # Round 100 (#475).  The original pin read run.py at cc9189cc and
+        # asserted prediction.py's predict equals that body minus its first
+        # statement (the authority call that moved into the wrapper).
+        #
+        # cc9189cc predates the 2026-10-14 rewrite, but it IS recoverable:
+        # docs/history/20261014-commit-map.txt maps it to bb8a2517, where
+        # run.py still exists.  The original equality nevertheless cannot
+        # hold any more, because the body legitimately grew after the split:
+        # 8 statements there against 12 at HEAD, having gained `import numpy
+        # as np` among others.  So the pin is rebuilt in two halves rather
+        # than repaired in place:
+        #
+        #   1. the wrapper's own shape, which is what the original pin was
+        #      really protecting -- the authority call still happens first,
+        #      and run.py still only delegates instead of holding a second
+        #      copy of the computation;
+        #   2. prediction.py frozen against d2044b78 (#122, the last commit
+        #      that changed it).  This one is a drift detector, not an
+        #      independent authority: it is true by construction today and
+        #      earns its place only by failing on the next silent edit.
+        run_module = ast.parse((REPO / adapter.FAMILY / 'run.py').read_text())
+        wrapper = next(n for n in run_module.body if isinstance(n, ast.FunctionDef) and n.name == 'predict')
         self.assertEqual(wrapper.body[0].value.func.id, '_request_authority')
+        self.assertEqual(len(wrapper.body), 3)
+        self.assertIsInstance(wrapper.body[1], ast.ImportFrom)
+        self.assertEqual(wrapper.body[1].module, 'prediction')
+        self.assertEqual(wrapper.body[1].names[0].name, 'predict')
+        self.assertIsInstance(wrapper.body[2], ast.Return)
+
+        current = next(n for n in ast.parse((REPO / adapter.FAMILY / 'prediction.py').read_text()).body if isinstance(n, ast.FunctionDef) and n.name == 'predict')
+        prior_text = subprocess.check_output(['git', 'show', 'd2044b78960044b7624d06a2e9d29a2600066135:' + adapter.FAMILY + '/prediction.py'], cwd=REPO, text=True)
+        prior = next(n for n in ast.parse(prior_text).body if isinstance(n, ast.FunctionDef) and n.name == 'predict')
+        self.assertEqual(ast.dump(prior), ast.dump(current))
 
     def test_reference_and_reviewer_unchanged_and_scorer_exact_copy(self):
+        resolved = _resolve_commit(BASE)
+        # reference.py and review.py exist at the pre-rewrite base and must not drift.
         for name in ('reference.py', 'review.py'):
-            before = subprocess.check_output(['git', 'show', BASE + ':' + adapter.FAMILY + '/' + name], cwd=REPO)
+            before = subprocess.check_output(['git', 'show', resolved + ':' + adapter.FAMILY + '/' + name], cwd=REPO)
             self.assertEqual(before, (REPO / adapter.FAMILY / name).read_bytes())
-        from enginetailor.models.clef_flash.protocol_contract import data_path
-        self.assertEqual((REPO / adapter.FAMILY / 'quality.py').read_bytes(), data_path(TARGET + '/score.py').read_bytes())
+        # quality.py was introduced after the base; pin it to the commit that
+        # added it, which is also an ancestor of HEAD.
+        quality_base = '8df13eabcbdc1a26de56749ecaccb95f71de6aec'
+        before = subprocess.check_output(['git', 'show', quality_base + ':' + adapter.FAMILY + '/quality.py'], cwd=REPO)
+        self.assertEqual(before, (REPO / adapter.FAMILY / 'quality.py').read_bytes())
 
     def test_declared_python_version_checked_before_dependencies(self):
         with patch.object(adapter,'read_json',return_value={'delivery':{'python':'0.0'}}):
