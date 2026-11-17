@@ -409,6 +409,7 @@ Tracked runs: **404** (404 with `RESULT.md`, 375 with `META.md`). See [README.md
 | [`spawn-redispatch-base-guard-20261115`](spawn-redispatch-base-guard-20261115/RESULT.md) | 第 73 轮：#153 —— same-slug redispatch 复用偏离 base 的 worktree |  |  |
 | [`text-agent-s04-baseline-calibration-v2`](text-agent-s04-baseline-calibration-v2/RESULT.md) | text-agent-s04-baseline-calibration-v2 | STOP | Complete 12-arm A/A calibration and 32 identical full-answer reviews; source unchanged, archive-only, independent acceptance pending. |
 | [`text-agent-s04-final-source-qualification`](text-agent-s04-final-source-qualification/RESULT.md) | text-agent-s04-final-source-qualification | FAIL | All32 fresh answers, numerical32 and all12 performance arms completed; short TTFT rejected final source qualification, control admission failed, source unchanged, archive-only. |
+| [`tts-admission-gap-20261117`](tts-admission-gap-20261117/RESULT.md) | 第 106-B 轮：Qwen3-TTS/M1 Pro 准入缺口清点（#498） | ARCHIVE — read-only; no qualified change | 10 条 EXPERIENCE / 2 条 ADMITTED_RESEARCH；15 行 ledger 减去 2 行非实验 = 13 次实测尝试；M1 Pro target 6 行。仅 #15（M1 Pro，+13.56%，无 A/A）与 #12（M4，+1.66%，有 A/A）有请求级 e2e；M1 Pro N=0 / M=1，缺 A/A、听音、负对照与… |
 | [`unify-naming`](unify-naming/RESULT.md) | EngineTailor namespace migration | STRUCTURAL PASS** (infrastructure maintenance). |  |
 | [`worktree-audit-round95-20261117`](worktree-audit-round95-20261117/RESULT.md) | 第 95 轮 worktree 只读审计 — 29 个判决 | AUDIT | 29 个非空 worktree：17 个可删、11 个先归档、1 个保留；可删除部分约 0.84 GiB，未归档数据约 26 MB。 |
 
