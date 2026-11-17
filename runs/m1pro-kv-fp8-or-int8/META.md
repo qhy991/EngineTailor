@@ -6,6 +6,14 @@
 - worktree:    /Users/haiyan/Documents/Infinity/Agent4Kernel/et-qwen3-m1pro-bw/enginetailor-m1pro-kv-fp8-or-int8
 - evidence:    89292 bytes copied from worktree runs/m1pro-kv-fp8-or-int8/
 - transient:   0 runtime-cache/process-id files omitted from the archive copy
+- later-substantive-run: m1pro-kv-fp8-or-int8-r2
+
+Addendum 2026-11-17: this directory archives the earlier **inconclusive retry**
+(2026-10-27T16:22/16:26Z ledger rows). The substantive registered draw
+(`2026-10-27T18:01:24Z`, `gate=PASS suite_tpot_ms 45.594->41.985`, STOP on the
+16K prefill cost) was never archived; its reconstructed record is
+`runs/m1pro-kv-fp8-or-int8-r2/` (see `runs/round106c-m1pro-stop-audit-20261117`
+§5.1). Nothing in this directory's RESULT.md was changed.
 
 Files: TASK.md (human contract), .task-contract.json (compiled agent brief),
 RESULT.md (worker report), evidence/ (raw task evidence, when present), commits.txt,

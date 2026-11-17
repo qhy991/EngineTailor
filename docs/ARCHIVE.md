@@ -63,6 +63,33 @@ commands fail closed on them, and their boundary tests skip where the records
 are absent. The commands have not yet been adapted to keep that authority
 outside Git.
 
+## Reconstructed records (2026-11-17)
+
+A terminal run's conclusion is sometimes absent from this repository even
+though an in-repo durable source records its outcome — a later audit
+(`runs/round106c-m1pro-stop-audit-20261117`), a reviewed `recipes/` entry, a
+target `OBJECTIVE.md`, or an integration commit. If the original receipts are
+gone (they lived on a host this repository cannot read), the gap may be closed
+by a **reconstructed record**, under these conditions:
+
+- It lives in its own `runs/<slug>/` directory and states
+  `reconstructed: true`, `reconstructed_at`, `primary_evidence: unavailable`,
+  and a table mapping every fact to the tracked file it came from.
+- Its `RESULT.md`/`META.md` say plainly that it is **not primary evidence**, and
+  no measurement, admission or merge may cite it as such. It repairs the
+  record; it never creates a claim.
+- Numbers are copied, not recomputed: a reader must be able to check every
+  value in the cited source. Nothing is backdated into a fabricated
+  `campaign-merge` row; the note goes in the run record and, when needed, an
+  `EXPERIENCE.md` annotation that names the truncation or gap.
+
+An archive whose `RESULT.md` belongs to a different draw than the ledger row may
+declare `substantive_run` (or `later-substantive-run`) in its `META.md`,
+pointing at the run that holds that draw. `scripts/check_ledger_archive.py`
+verifies the ledger, that pointer and every machine-readable metric pair;
+`tests/test_ledger_archive.py` keeps the check green. Archives that predate the
+metric-pair convention are reported as unverified, not failed.
+
 ## History rewrite 2026-10-14
 
 Every branch was rewritten with `git filter-repo` to drop the records above
