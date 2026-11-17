@@ -176,6 +176,9 @@ def run_arm(name, prompt_id, w, h, env_mode, extra_env):
     vm0, swap0 = vmstat_counters(), swapusage_used_mb()
     t0 = time.time()
     max_rss_kb = 0
+    # Never hash a stale image from a prior attempt: if this run fails before
+    # writing a new image.ppm, the receipt must not carry the old file's hash.
+    ppm.unlink(missing_ok=True)
     with open(log, "w") as fh:
         # NB: no `/usr/bin/time -l` wrapper — SIP strips DYLD_LIBRARY_PATH
         # through Apple platform binaries and the MLX dylib then fails to

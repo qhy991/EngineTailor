@@ -11,6 +11,7 @@
 
 ## Contracts and verification
 
+- [CI floor](CI.md): the two workflows, how to tell an infrastructure red from a code red, and the local substitute while the account billing block stops hosted jobs.
 - [Target lifecycle](TARGET-LIFECYCLE.md) and [task contract](TASK-CONTRACT.md).
 - [Operator/layer task design](OPERATOR-TASK-DESIGN.md): profiling, skills, live ABI, noise calibration and bounded iteration.
 - [Ecosystem intake](ECOSYSTEM-INTAKE.md), [optimization floor](OPTIMIZATION-FLOOR-checklist.md), [native engine floor](NATIVE-ENGINE-FLOOR-checklist.md).
