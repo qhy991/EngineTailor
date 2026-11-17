@@ -17,15 +17,28 @@ from enginetailor.models.mlx.m4 import engine, kernels
 
 ROOT = Path(__file__).resolve().parents[1]
 MLX = ROOT / "enginetailor/models/mlx"
+# The independently qualified M4 deployment this closure was pinned against
+# (b779089f, 2026-10-04; the extraction snapshot 4074f5f8 it archived is
+# content-identical for candidate_fusion.py, which is what these symbols read).
+QUALIFIED_PROMOTION = "b779089f"
+# The promotion that registered new_session's deliberate divergence from the
+# public runner (campaign qwen3-m4-extreme-20261009-s01, 2026-10-09).
+LAZY_PREFILL_PROMOTION = "e210b3d2"
 RUNNER_SYMBOLS = (
     "_oracle_ordered_rmsnorm", "_oracle_ordered_rope", "_cached_weight_rmsnorm",
     "_cached_table_rope", "_compiled_rmsnorm_body", "_compiled_rope_body",
     "_compiled_weight_rmsnorm", "_compiled_table_rope", "_assert_bits_equal",
     "_assert_order_preserving",
 )
+# Qualified fusion computation, following it from candidate_fusion.py
+# (b779089f) to its standalone home m4/kernels.py.  The state-owned decode Q/K
+# seam in m4/kernels.py (fusion_decoder_block) is deliberately not pinned here:
+# the accepted fusion candidate (candidate_fusion.py) keeps the public block
+# and instead adds its TG32 Q/K norm+rope dispatch (320d7ad4, e06411a1); the
+# decoder-block ENABLE's home is pinned by other CPU checks in this file and
+# the real-weight parity gate.
 FUSION_SYMBOLS = (
-    "_norm_instances", "_rope_instances", "_decoder_block_body",
-    "_decoder_block_call", "install",
+    "_norm_instances", "_rope_instances",
 )
 
 
@@ -39,7 +52,8 @@ class _NormalizeExtraction(ast.NodeTransformer):
         return node
 
     def visit_ImportFrom(self, node):
-        # Only these helper references move into their consumer's own module.
+        # The promoted m4 kernels consume their helpers in-package; the
+        # standalone-extraction pin dropped the runner re-imports.
         if node.module == "enginetailor.models.mlx.runner":
             assert {a.name for a in node.names} <= {
                 "_cached_table_rope", "_assert_order_preserving",
@@ -58,20 +72,37 @@ def _function(path, name):
                 if isinstance(n, ast.FunctionDef) and n.name == name)
 
 
+def _show(name):
+    return f"{name} diverged from the {QUALIFIED_PROMOTION} qualified fusion"
+
+
 @pytest.mark.parametrize("name", RUNNER_SYMBOLS)
 def test_selected_seams_keep_exact_arithmetic_ast(name):
     assert _normalized(_function(MLX / "runner.py", name)) == _normalized(
-        _function(MLX / "m4/kernels.py", name))
+        _function(MLX / "m4/kernels.py", name)), _show(name)
 
 
 @pytest.mark.parametrize("name", FUSION_SYMBOLS)
 def test_decoder_and_install_keep_exact_computation_ast(name):
-    assert _normalized(_function(MLX / "candidate_fusion.py", name)) == _normalized(
-        _function(MLX / "m4/kernels.py", name))
+    assert _normalized(_function(MLX / "m4/kernels.py", name)) == _normalized(
+        _function(MLX / "candidate_fusion.py", name)), _show(name)
+
+
+@pytest.mark.parametrize("name", ("_decoder_block_body", "_decoder_block_call"))
+def test_qualified_decoder_block_home_is_unchanged(name):
+    """The decoder-block ENABLE must not move silently again: its AST still
+    matches the qualified fusion exactly, only relocated from
+    candidate_fusion.py (b779089f) into m4/kernels.py."""
+    out = subprocess.run(
+        ["git", "show", f"{QUALIFIED_PROMOTION}:enginetailor/models/mlx/candidate_fusion.py"],
+        cwd=ROOT, check=True, capture_output=True, text=True).stdout
+    qualified = next(n for n in ast.parse(out).body
+                     if isinstance(n, ast.FunctionDef) and n.name == name)
+    assert _normalized(_function(MLX / "m4/kernels.py", name)) == _normalized(qualified), _show(name)
 
 
 @pytest.mark.parametrize("name", (
-    "install_private_call", "_cleanup_external_candidate", "new_session",
+    "install_private_call", "_cleanup_external_candidate",
     "memory_stats", "reset_peak_memory", "_restore_variant_classes", "close",
 ))
 def test_lifecycle_methods_keep_exact_ast(name):
@@ -80,7 +111,41 @@ def test_lifecycle_methods_keep_exact_ast(name):
     original = next(n for n in original.body if isinstance(n, ast.FunctionDef)
                     and n.name == name)
     moved = ast.parse(textwrap.dedent(inspect.getsource(getattr(engine.MlxRunner, name)))).body[0]
-    assert _normalized(original) == _normalized(moved)
+    assert _normalized(original) == _normalized(moved), _show(name)
+
+
+def test_qualified_install_home_is_unchanged():
+    """The qualified fusion's install boundary moved to m4/kernels.py with the
+    decoder-block ENABLE and must not drift: its AST still matches
+    candidate_fusion.py at b779089f exactly, minus the runner re-imports the
+    standalone package dropped."""
+    out = subprocess.run(
+        ["git", "show", f"{QUALIFIED_PROMOTION}:enginetailor/models/mlx/candidate_fusion.py"],
+        cwd=ROOT, check=True, capture_output=True, text=True).stdout
+    qualified = next(n for n in ast.parse(out).body
+                     if isinstance(n, ast.FunctionDef) and n.name == "install")
+    assert _normalized(_function(MLX / "m4/kernels.py", "install")) == _normalized(qualified), _show("install")
+
+
+def test_new_session_keeps_the_registered_divergence_exactly():
+    """new_session is the one lifecycle method that deliberately differs from
+    the public runner's: e210b3d2 (2026-10-09, promotion of campaign
+    qwen3-m4-extreme-20261009-s01) added the _lazy_prefill selection, default-on
+    for the fusion variant with ENGINETAILOR_MLX_LAZY_PREFILL=0 restoring the
+    native session, while public selection keeps the native MlxSession (per
+    prefill_schedule.py).  It cannot be pinned against runner.py, so it is
+    pinned against the promotion that registered it -- still an exact AST
+    equality, not a weaker shape check."""
+    out = subprocess.run(
+        ["git", "show", f"{LAZY_PREFILL_PROMOTION}:enginetailor/models/mlx/m4/engine.py"],
+        cwd=ROOT, check=True, capture_output=True, text=True).stdout
+    cls = next(n for n in ast.parse(out).body
+               if isinstance(n, ast.ClassDef) and n.name == "MlxRunner")
+    registered = next(n for n in cls.body
+                      if isinstance(n, ast.FunctionDef) and n.name == "new_session")
+    moved = ast.parse(textwrap.dedent(
+        inspect.getsource(engine.MlxRunner.new_session))).body[0]
+    assert _normalized(moved) == _normalized(registered), _show("new_session")
 
 
 def test_import_does_not_load_frameworks_or_research_modules():
@@ -195,10 +260,16 @@ def test_cleanup_error_still_restores_instances_and_releases_model():
     assert all(type(x) is Component for x in norms)
 
 
-def test_request_caches_are_independent_native_objects():
+# Both session types new_session can return.  The lazy one is default-on for
+# the fusion variant (e210b3d2), so pinning only the native path would leave
+# the selected production path untested.
+@pytest.mark.parametrize("lazy_prefill", (False, True))
+def test_request_caches_are_independent_native_objects(lazy_prefill):
     runner = _bare_runner()
     runner._make_prompt_cache = lambda model: [SimpleNamespace(state=[], offset=0)]
+    runner._lazy_prefill = lazy_prefill
     first, second = runner.new_session(), runner.new_session()
+    assert type(first) is type(second)
     first.cache[0].offset = 7
     first.tokens_seen = 7
     assert first.runner is second.runner is runner

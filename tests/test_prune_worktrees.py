@@ -6,6 +6,13 @@ against 28 registrations, and the first line it printed was the *main checkout*
 as an ordinary entry.  These tests pin the three defects that came out of that
 and -- just as importantly -- pin that the script still removes what it is for.
 
+Round 96 (#459, PR #460, c763b4f9) replaced the merge criterion: a worktree is
+prunable only when its branch's own commits have landed on BASE (patch-id or
+squash-subject evidence), so a clean detached worktree with no commits of its
+own is refused, and --older-than became a further restriction rather than an
+alternative route.  tests/test_prune_merged_worktrees.py (same PR) pins the new
+criterion in detail; the expectations below track it.
+
 unittest rather than pytest on purpose: this host has no pytest, and a test
 that cannot be executed here is not evidence.
 """
@@ -47,13 +54,27 @@ class PruneWorktreeTests(unittest.TestCase):
         git(main_co, "add", "-A")
         git(main_co, "commit", "-qm", "seed")
 
-        # Detached at main: HEAD is an ancestor of the integration ref, so these
-        # are "merged".  The main checkout is deliberately left clean and on
-        # main -- that is the state in which the old (a) guard printed
-        # WOULD REMOVE for it.
-        for name in ("wt-self", "wt-merged", "wt-dirty"):
+        # Detached at main with no commits of their own: since PR #460
+        # (c763b4f9) these read "fresh", not "merged".  The main checkout is
+        # deliberately left clean and on main -- that is the state in which the
+        # old (a) guard printed WOULD REMOVE for it.
+        for name in ("wt-self", "wt-dirty"):
             git(main_co, "worktree", "add", "-q", "--detach", str(host / name), "main")
         (host / "wt-dirty" / "unarchived.txt").write_text("evidence\n")
+
+        # wt-merged is a finished task: its own commit landed on main as a
+        # squash merge, the shape merge_state() must keep recognising.  Its
+        # file name is distinct from wt-feature's so the squash commit's tree
+        # cannot satisfy wt-feature's first commit.
+        git(main_co, "worktree", "add", "-q", "-b", "wt-merged", str(host / "wt-merged"), "main")
+        (host / "wt-merged" / "merged-work.txt").write_text("merged work\n")
+        git(host / "wt-merged", "add", "-A")
+        git(host / "wt-merged", "commit", "-qm", "wt-merged: task work")
+        squash_tree = git(main_co, "rev-parse", "wt-merged^{tree}")
+        squash = git(main_co, "commit-tree", squash_tree, "-p", git(main_co, "rev-parse", "main"),
+                     "-m", "wt-merged: task work (#460)", "-m", "* wt-merged: task work")
+        git(main_co, "update-ref", "refs/heads/main", squash)
+        git(main_co, "reset", "-q", "--hard", "main")
 
         git(main_co, "worktree", "add", "-q", str(host / "wt-feature"), "-b", "feature")
         (host / "wt-feature" / "work.txt").write_text("work\n")
@@ -119,18 +140,22 @@ class PruneWorktreeTests(unittest.TestCase):
         """Positive control: the fixes must not turn the script into a no-op."""
         out = self.run_script()
         self.assertIn("WOULD REMOVE %s" % (self.host / "wt-merged"), out)
+        self.assertIn(self.lines_for(out, "wt-merged")[0].rsplit("  (", 1)[1].rstrip(")"),
+                      ("patch", "squash"))
 
-    def test_a_dirty_worktree_is_refused_even_though_it_is_merged(self):
-        """`wt-dirty` is detached at main; only the untracked file saves its evidence."""
+    def test_a_dirty_worktree_without_commits_of_its_own_is_refused(self):
+        """Since PR #460 (c763b4f9) a detached worktree at main has nothing of
+        its own on BASE, so the merge test refuses it; the untracked file adds
+        its own veto on top."""
         out = self.run_script()
         self.assertEqual(self.lines_for(out, "wt-dirty"),
-                         ["SKIP %s  (dirty)" % (self.host / "wt-dirty")])
+                         ["SKIP %s  (branch has no commits of its own (fresh or never committed), so nothing has merged; dirty)"
+                          % (self.host / "wt-dirty")])
 
-    def test_an_unmerged_branch_is_refused_and_the_reason_names_the_escape_hatch(self):
+    def test_an_unmerged_branch_is_refused_and_the_reason_names_the_integration_ref(self):
         out = self.run_script()
         line, = self.lines_for(out, "wt-feature")
-        self.assertIn("not merged into main", line)
-        self.assertIn("--older-than", line)
+        self.assertIn("not found on main", line)
 
     def test_the_reason_does_not_print_a_placeholder_when_older_than_is_absent(self):
         self.assertNotIn("?d", self.run_script())

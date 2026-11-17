@@ -65,7 +65,8 @@ class DispatchFinalizationTests(unittest.TestCase):
         self.plan = {
             "name": "fixture", "slug": "sample", "gpu": 3, "gpus": [3], "session": "enginetailor-sample",
             "worktree": str(self.worker), "composed_task": str(self.task), "trusted_task_bytes": TASK.encode(),
-            "base_commit": self.base, "worker": "codex", "model": "gpt-6-astra", "effort": "xhigh",
+            "base_commit": self.base, "dispatch_ref": "refs/heads/main",
+            "worker": "codex", "model": "gpt-6-astra", "effort": "xhigh",
             "verify_env": {}, "cmd": ["fixture-spawn"], "env": {},
             "task_record": {"base_commit": self.base, "direction_id": "stock", "change_class": "measurement",
                             "integration_policy": "archive_only", "source_change_paths": []},

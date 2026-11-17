@@ -176,7 +176,13 @@ class RequestCapTests(unittest.TestCase):
         report = gate.performance(arms, "worker", .04, True)
         self.assertEqual(report["metric"], "screen6_geomean_request_ms")
         self.assertEqual(len(report["case_gains"]), 6)
-        arms["B"]["rows"][0]["request_ms"] = 101
+        # The registered acceptance rule is "no individual regression>3%"
+        # (campaigns/clef-flash9b-m1pro-mlx-10h-20261010/OBJECTIVE.md:36;
+        # explore_gate.performance admits max(-gain) <= .03), so a 1% single-case
+        # regression must NOT raise.  The probe uses 5% so it is unambiguously
+        # past the bar: exactly 3% is admitted, and 103 would sit on the
+        # boundary and only fail through float representation.
+        arms["B"]["rows"][0]["request_ms"] = 105
         with self.assertRaises(ValueError):
             gate.performance(arms, "worker", .04, True)
 

@@ -7,9 +7,32 @@ import pytest
 from enginetailor.models.clef_flash import protocol_contract as protocol, explore_gate, request_budget
 
 
-def test_frozen_evidence_and_caps_unchanged():
-    assert hashlib.sha256(json.dumps(protocol.BINDINGS, sort_keys=True).encode()).hexdigest() == "d780ff9eba1f7e1f8917fcbf0041673466cfba3f972553cfd8852efdd559695d"
-    assert protocol.CAMPAIGN_PATH.endswith("12h-20261010")
+# Both qualified protocols' frozen bindings, so the assertion names the protocol
+# it pins and passes on any host. `chip.py` selects `PROTOCOLS[chip.key()]`
+# from the CPU brand string (default "m1pro"), and ENGINETAILOR_CLEF_FRONTIER
+# overrides that selection for tests and explicit use; the digests are computed
+# from `PROTOCOLS` directly so they cannot change with the host. Digest of the
+# m1pro binding set was first pinned 2026-10-10 (protocol_contract).
+BINDINGS_SHA256 = {
+    "m1pro": "d780ff9eba1f7e1f8917fcbf0041673466cfba3f972553cfd8852efdd559695d",
+    "m4": "bdc86fa980cbac2aeb698d39f86717861704d16e0907b89bb0113866c59b4ad7",
+}
+
+CAMPAIGNS = {
+    "m1pro": "clef-flash9b-m1pro-mlx-12h-20261010",
+    "m4": "clef-flash9b-m4-ane-20261018",
+}
+
+
+@pytest.mark.parametrize("key", sorted(protocol.PROTOCOLS))
+def test_frozen_evidence_and_caps_unchanged(key):
+    selected = protocol.PROTOCOLS[key]
+    digest = hashlib.sha256(json.dumps(selected["BINDINGS"], sort_keys=True).encode()).hexdigest()
+    assert digest == BINDINGS_SHA256[key], f"{key} frozen bindings changed"
+    assert selected["CAMPAIGN"] == CAMPAIGNS[key]
+
+
+def test_request_limits_unchanged():
     assert request_budget.LIMITS == {"total": 20, "worker": 16, "verifier": 4}
 
 
