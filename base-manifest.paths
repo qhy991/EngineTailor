@@ -169,6 +169,8 @@ orchestrate/canonical.py
 orchestrate/change_policy.py
 orchestrate/codex_goal_state.py
 orchestrate/dispatch_health.sh
+orchestrate/dispatch_watchdog.py
+orchestrate/dispatch_watchdog_replay.py
 orchestrate/ecosystem_snapshot.py
 orchestrate/experiment_adapters/__init__.py
 orchestrate/experiment_environment.py
@@ -176,6 +178,7 @@ orchestrate/experiment_target.py
 orchestrate/external_evidence.py
 orchestrate/gate_registry.py
 orchestrate/guard.py
+orchestrate/install_dispatch_watchdog.sh
 orchestrate/lock_run.py
 orchestrate/measurement_job.py
 orchestrate/measurement_plan.py
