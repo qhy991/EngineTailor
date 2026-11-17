@@ -179,3 +179,23 @@ verification of the projected checkout. No main model implementation or
 historical experiment is deleted. This delivery does not qualify a Mac target
 or import GLM-5.2's B300 kernels. Existing MLX reproduction seeds its fixed
 existing-target source instead of putting that target back into generic base.
+
+## Cross-engine port plans (2026-11-17, this tree at `64092d2f` → ApxInf fork `main@a4836413`)
+
+The support screen against ApxInf finds eight lanes with no ApxInf implementation.
+ApxInf-side port plans were written for the lanes that clear the "admitted speed
+receipt first" bar; the rest are recorded as not planned at this revision.
+
+| lane | evidence here | ApxInf plan |
+|---|---|---|
+| MiniCPM-OCR-Jev | two WIN receipts: whole-forward FP16 **+14.65%** (`runs/jev-fp16-compute`), GPU/ANE diagonal wavefront **+12.43%** (`runs/jev-ane-wavefront`); combined **−23.84%** vs BF16 stock | apxinf PR #107, `doc/minicpm-ocr-jev-port-plan.md` |
+| Qwen3.5-4B + DLite | headroom only: prefill 62.06% of suite, GPU/ANE overlap 20.8–22.9%, 13.5× ANE margin; decode PARK 0.00% e2e, ANE-share C arm unrun | apxinf PR #108, `doc/qwen35-dlite-port-plan.md` — gated on C1 (registered ANE-share A/B, e2e ≥ +5%) |
+| Qwen3.5 native MoE | no effect size; frozen B16/B32 32K baseline harness plus a routing census (routed MoE 30.86–39.65% of a profiled window) | apxinf PR #108, `doc/qwen35-moe-port-plan.md` — baseline-first |
+
+Not planned now (no admitted gain at this revision): Qwen3-ASR-1.7B, FLUX.1 VAE
+decode, Oasis, OMDepth/BridgeDepth, Kimi-K3 SiTU.
+
+Rule: a port plan is written only when a lane already has an admitted speed
+receipt. Capability candidates (DLite, MoE) register their acceptance criteria
+before the missing measurements, so the decision cannot be moved after the data
+arrives; this file keeps owning execution/qualification state.
