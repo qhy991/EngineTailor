@@ -1,0 +1,8 @@
+# Generated audit records stay on the archiving host (docs/ARCHIVE.md).
+# The script and the runs/ conclusion are tracked; receipts, power outputs and
+# host facts are records.
+receipts/
+admission-power-*.json
+usable-audit.json
+host-check-*.json
+__pycache__/
