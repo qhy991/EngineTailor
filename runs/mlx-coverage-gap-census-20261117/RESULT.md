@@ -506,3 +506,13 @@ decode 走完整条派发（0.32.3 `:837-906`，`E2` `:888-893` / `E3` `:894-899
 `clef-attention-direction` 本身是纸面轮，它的占用率 81.7%/65.2% 是模型假设
 （该轮 `:124-126` 自己标注了）；M1 Pro 那个目标未单独核 venv，但它的 lock 同样钉 0.32.3，
 而且模型相同、head_dim 相同。
+
+### 8.6 产出的 recipe
+
+本轮的可迁移教训已写成 `recipes/resolve-the-call-site-before-the-kernel-whitelist.md`
+（verdict **ANTI**）：**厂商的内核白名单是对「一次调用」的谓词，不是对「一个模型」的谓词**，
+所以一个脱离调用点的 config 字段根本无法与它比对。本轮三个疑似缺口 0 个成立
+（§8.1 的 `vision_config` vs `text_config`、§3.1 的 qwen-image21 不调
+`mx.quantized_matmul`、§8.4 的 clef GDN 不调 `mx.fast.gated_delta_update`），
+三条失败形状各不相同，所以 recipe 给的是四问顺序：**哪个调用点 → 哪个子模块的字段 →
+该调用点钉死了哪个 regime → 哪个版本（按 target 钉，不按机器）**，答完再查白名单。
