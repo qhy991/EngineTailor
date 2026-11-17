@@ -134,9 +134,16 @@ bits 中的任何一项** —— 按 issue 的分流规则，这 5 条属于「�
 
 > **`:963-981` 与 `:991-1005` 的不对称是一个真缺口**：`head_dim == 72` 和 `80` 在 prefill
 > 有 fused kernel，在 `q_len<=8` 的 decode **没有**。本轮三个目标的 head_dim 是 128/128/256，
-> 都不是 72/80，所以踩不到；但 `clef-flash9b`（head_dim 72）在这条线上，
-> 仓内 `enginetailor/models/clef_flash/vis009.py:6,51` 已经在用 `force_fused=True` 走它的 prefill 侧。
-> 记录在案，不属于本轮三个目标。
+> 都不是 72/80，所以踩不到。
+>
+> **`clef-flash9b` 也踩不到这条，核实如下（2026-11-17 补）。** 它的 head_dim 72 只属于
+> **vision tower**（`config.json` `vision_config.hidden_size 1152 / num_heads 16` → 72），
+> 而 vision tower 只在带图请求里跑、且永远是 `q_len>8` 的 prefill，所以撞不上
+> `q_len<=8` 的 vector 白名单；仓内 `enginetailor/models/clef_flash/vis009.py:6,51`
+> 正是在它的 prefill 侧用 `force_fused=True`。它的**文本 decode** head_dim 是
+> **256**（`config.json` `text_config.head_dim 256`，`num_attention_heads 16 /
+> num_key_value_heads 4`），256 在 `:991-1005` 的 vector 白名单内、`q_len×gqa = 1×4 = 4 <= 32`
+> → decode 判 **fused**。**所以没有「已交付目标在走无内核 fallback」这回事。**
 
 ### 2.3 版本核对：三个 tag 都核过了
 
@@ -335,7 +342,7 @@ sdpa_vector_supported_head_dim = q_hd == v_hd && (q_hd == 64 || q_hd == 96 || q_
 |---|---|
 | G5b 在 `q_len>=2048` 的行 | `E3` 逃逸先触发，**本来就是 fused**（第 94 轮真机证实 +0.28%）|
 | G5b 在波前 K=2 切分上 | 第 94 轮已实测 21–23 lane（2.0% lane）并判 **CLOSE**；且是自造的，不是 MLX 的缺口 |
-| G5a head_dim 72/80 的 decode 不对称（`:991-1005`）| 真缺口，但三个目标 head_dim 是 128/128/256，**踩不到**（clef-flash9b 在这条线上，不属本轮）|
+| G5a head_dim 72/80 的 decode 不对称（`:991-1005`）| 真缺口，但三个目标 head_dim 是 128/128/256，**踩不到**；`clef-flash9b` 的 72 是 **vision tower**、只在带图 prefill 跑，它的文本 decode head_dim 是 **256**，同样踩不到（§2.2 已核）|
 | G7 GDN | jev 的 `(16,16,128,128)` 在白名单内，账本记为 fused；第 95 轮另证 chunked 替代慢 4.4–4.7× |
 | G1–G4、G6 | 触发条件只有 `device == cpu` / 训练，与 dtype/shape 无关 |
 | Q1–Q3、Q5、Q6 | qwen-image21 不调 `mx.quantized_matmul`；minicpm5 恒在 `M=1` vector 分支且 `K` 已对齐 |
@@ -382,3 +389,120 @@ sdpa_vector_supported_head_dim = q_hd == v_hd && (q_hd == 64 || q_hd == 96 || q_
 - **M1 Pro 的 `is_nax_available()` 未实测**。M4 的 gen 16 是仓内实测值；M1 Pro 代际更低
   因此也非 NAX，这一步是推断。该推断若错，只会让更多 NAX 分支变成可达 —— 不会把
   0.10% 的上界抬上去。
+
+---
+
+## 8. 附录 —— `clef-flash9b` 复核（2026-11-17 追加，零设备）
+
+起因：#482 指出 0.31.2 的 full-kernel 白名单只有 `{64,80,128}`，于是问「`clef-flash9b`
+是已交付目标，如果它的 decode head_dim 落在 72，就意味着交付路径一直在走无内核 fallback」。
+逐条核完：**三个前提里有两个不成立，结论是 CLOSE。**
+
+### 8.1 head_dim —— 从模型 config 读，不是猜
+
+快照 `~/models/clef-flash-4bit-b5adbe2/config.json`（`contract.py:10-12` 钉的
+`mlx-community/clef-flash-4bit` @ `b5adbe2c…`；`snapshot_contract.py` 钉 `config.json`
+blob `8118c27c…`）：
+
+| 路径 | 字段 | 值 |
+|---|---|---|
+| 文本 decode | `text_config.head_dim` | **256** |
+| | `num_attention_heads` / `num_key_value_heads` | 16 / 4 → **gqa = 4** |
+| | `num_hidden_layers` / `layer_types` | 32，`full_attention_interval 4` → **8 层 full attention + 24 层 linear (GDN)** |
+| vision tower | `vision_config.hidden_size / num_heads` | 1152 / 16 → **72** |
+
+**72 是 vision tower 的，不是 decode 的。** 而且 vision tower 只在带图请求里跑
+（`vis009.py:6-12`：`Model.get_input_embeddings` 只对有图的请求调它），且永远是
+`q_len>8` 的 prefill —— 它**结构上就撞不到** `q_len<=8` 的 vector 白名单。
+两个目标又都叫 `-text-b1-4k`（纯文本工作负载，`intake.json:121`），图路径根本不在注册套件里。
+
+### 8.2 钉的 MLX 版本 + 该版本对 head_dim 256 有没有内核
+
+`targets/clef-flash9b-4bit-m1pro-text-b1-4k/delivery/requirements.lock.txt:23,26` →
+**`mlx==0.32.3` / `mlx-metal==0.32.3`**；实际 venv `clef-m4-env/lib/python3.12/site-packages/`
+里是 `mlx-0.32.3.dist-info`，**与 lock 一致**。所以不是 0.31.2，`{64,80,128}` 那张窄白名单
+与它无关。
+
+0.32.3 的两张白名单（`scaled_dot_product_attention.cpp:749-754` / `:773-779`，与 0.32.4
+逐字相同）：
+
+| | 白名单 | 256 在内？ |
+|---|---|---|
+| full（`q_len>8`） | `{64,72,80,96,128,192,256}` + `(96,64)` + 512@NAX | 是 |
+| vector（`q_len<=8`） | `{64,96,128,192,256,512}` + `(192,128)` + `(96,64)` | **是** |
+
+decode 走完整条派发（0.32.3 `:837-906`，`E2` `:888-893` / `E3` `:894-899` / 终局 `:901-905`）：`E1` 否 → `has_fused_kernel` **通过**
+（256 在 vector 白名单内；`q_len×gqa = 1×4 = 4 <= 32`，满足 `:795` 的限制）→
+`output_logsumexp` 否 → hd≠512 → `E2` 需要 NAX（M4 是 `applegpu_g16g`，gen 16 < 17，不可达）→
+`E3` 需要 `q_len>=2048`（decode 是 1）→ 终局 `q_len>8` 为假，走 else：
+`hd == v_hd && hd == 192`？256≠192 → **`return false` = 用 fused**。
+
+> **decode 不是缺口。** `clef-flash9b` 的文本 decode 走的是 fused vector kernel。
+
+### 8.3 那它踩不踩别的？踩 —— 还是 `G5b`，还是 prefill，还是同一条
+
+生产 SDPA 调用点：`mlx_vlm/models/qwen3_5/language.py:893` → `models/base.py:422`
+→ `mx.fast.scaled_dot_product_attention(mask=...)`；mask 由 `base.py:263-277`
+的 `create_attention_mask` 给：`N==1` → `None`（decode），否则 → **`"causal"` 字符串**
+（prefill），即 `do_causal=true` 且 `q_len==k_len`，bf16。
+
+所以 prefill 的分段和 jev 完全同形：
+
+| 注册 8 例的 T（`runs/clef-attention-direction-20261112/RESULT.md:66`） | `T>=2048`？ | 派发 |
+|---|---|---|
+| 367 / 400 / 405 / 434 / 448 / 853 / 1873 | 否 | **unfused ← 缺口** |
+| 3514 | 是 | fused（`E3` 逃逸） |
+
+份额用**已有的** lane 分解，不新测（`runs/clef-attention-direction-20261112/RESULT.md:97-102`，
+该轮同样 `device_runs: 0`，口径是「SDPA 归零」的 same-math 理想天花板占请求墙钟）：
+
+| T | attention ms | 占墙钟 | 反解请求墙钟 | SDPA 天花板 | SDPA ms |
+|---:|---:|---:|---:|---:|---:|
+| 448 | 157.7 | 10.79% | 1461.5 | 0.13% | 1.90 |
+| 853 | 323.6 | 12.41% | 2607.6 | 0.27% | 7.04 |
+| 1873 | 748.7 | 13.62% | 5497.1 | 0.62% | 34.08 |
+| 3514 | 1539.0 | 15.18% | 10138.3 | 1.18% | 119.6（**不是缺口**） |
+
+四条短行（367/400/405/434）原表没列；按 SDPA∝T² 从 T=448 外推得
+`1.27+1.52+1.55+1.78 = 6.12 ms`，墙钟各按 448 的 1461.5 ms 取上界（它们更短，所以这是放大分母）：
+
+```
+缺口上的 SDPA 总量 = 1.90 + 7.04 + 34.08 + 6.12 = 49.1 ms
+套件总墙（8 例）   = 1461.5+2607.6+5497.1+10138.3+4×1461.5 = 25550.5 ms
+套件上界           = 49.1 / 25550.5 = 0.19%
+单请求最差（T=1873）=                              0.62%
+```
+
+**0.19% / 0.62% 都是「SDPA 变 0 ms」的读法。** 按第 94 轮在 bd256 上实测的最有利比值
+（1.73×，省 42%）折算，现实读法是 **0.08% / 0.26%**。
+
+### 8.4 顺带两条
+
+- **GDN 不经过 MLX 的白名单。** `mlx_vlm/models/qwen3_5/gated_delta.py:109,540` 是
+  `mx.fast.metal_kernel` 自带 MSL，不调 `mx.fast.gated_delta_update`，所以
+  §2.3 的 `supported_gated_delta_shape` 对 clef 无效 —— 与 qwen-image21 不调
+  `mx.quantized_matmul` 同形：**厂商白名单只对真的走进去的调用有意义。**
+  （顺带：它的 `(Hk,Hv,Dk,Dv) = (16,32,128,128)` 即便走进去也在白名单内。）
+- **「78.125% ANE share 的已交付目标」这个说法要收窄。** 78.125% 是 **MLP 中间列的
+  ANE 份额**（`CLEF_ANE_INT8=8352`，9600/12288），与 attention 无关；而且
+  `docs/PROGRESS.md:191-197` 写明它是 **opt-in 候选、不是 shipped default**
+  （默认仍是 5632+1248 = 6880/12288 = 56.0%），注册 gate 因
+  `protocol_contract.DATA_ROOT(m4)` 缺失 **NOT RUN**。所以它不是一条「已交付的
+  78.125% 路径」，更不是一条 attention 路径。
+
+### 8.5 判定
+
+| 问题 | 答 |
+|---|---|
+| decode head_dim 是 72 吗 | **否，是 256**；72 是 vision tower，只在带图 prefill |
+| 钉的 MLX 对它有内核吗 | **有**。0.32.3，256 在 full 与 vector **两张**白名单里 |
+| 有「交付路径在走无内核 fallback」吗 | **没有** |
+| 有缺口吗 | 有一条，和 jev 同一条：`G5b` 的 prefill 残余，`8<T<2048` |
+| 份额 | 套件 **0.19%**（单请求最差 0.62%），现实读法 0.08% / 0.26% |
+
+**远低于 1% → CLOSE，不上设备。**
+
+**边界**：8.3 的四条短行是外推不是测量（已用放大分母的方式给上界）；
+`clef-attention-direction` 本身是纸面轮，它的占用率 81.7%/65.2% 是模型假设
+（该轮 `:124-126` 自己标注了）；M1 Pro 那个目标未单独核 venv，但它的 lock 同样钉 0.32.3，
+而且模型相同、head_dim 相同。
