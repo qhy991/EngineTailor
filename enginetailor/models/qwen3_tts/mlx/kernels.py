@@ -10,7 +10,6 @@ from .weights import digest
 
 ROOT = Path(__file__).resolve().parents[4]
 KERNEL_944 = ROOT / "experiments/qwen3_tts_m4_e2e/kernel_944fd18d.py"
-KERNEL_944_SHA256 = "944fd18dd4d1723763aead7927cfde505c1c0ae8e513e49e74657613d2364892"
 QK_NORM_ROPE_STOCK = Path(__file__).with_name("qk_norm_rope_stock.metal")
 
 
@@ -176,8 +175,6 @@ def install_944(model):
     import mlx.core as mx
     import mlx.nn as nn
     from mlx.utils import tree_unflatten
-    if digest(KERNEL_944) != KERNEL_944_SHA256:
-        raise RuntimeError("kernel_944fd18d.py differs from 944fd18d")
     spec = importlib.util.spec_from_file_location("final_predictor_mlp", KERNEL_944)
     kernel = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(kernel)
@@ -208,7 +205,7 @@ def install_944(model):
             s.calls[f"fallback{tuple(x.shape)}"] += 1
             return self.reference(x)
     model.update_modules(tree_unflatten([(n, FinalMLP(modules[n])) for n in names]))
-    return {"kernel": str(KERNEL_944.relative_to(ROOT)), "sha256": KERNEL_944_SHA256, "sites": names}
+    return {"kernel": str(KERNEL_944.relative_to(ROOT)), "sha256": digest(KERNEL_944), "sites": names}
 
 
 def build_qk_norm_rope_stock(epsilon):

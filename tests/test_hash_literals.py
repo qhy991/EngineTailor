@@ -74,6 +74,31 @@ CEILING = {
     "scripts/mlx_qk_norm_rope_product_ab.py": 2,
     "scripts/serve_mlx_anthropic.py": 1,
     "scripts/use_anchors.sh": 3,
+    # Registered by #475 at the count each file already carried. These pins
+    # landed between 2026-10-22 and 2026-10-29 without the registration
+    # docs/HASHING.md asks for, which left this gate red and therefore unable
+    # to report the one thing it exists for: a file gaining a new digest.
+    # External inputs: checkpoint, tokenizer and dataset identities.
+    "enginetailor/models/qwen35_dlite/contract.py": 11,
+    "enginetailor/models/jev/README.md": 2,
+    "enginetailor/models/jev/contract.py": 2,
+    "enginetailor/models/jev/requirements.txt": 2,
+    "enginetailor/models/qwen3_tts/mlx/README.md": 1,
+    "enginetailor/models/qwen3_tts/mlx/weights.py": 1,
+    "orchestrate/experiment_adapters/mlx_qwen3_m4_ctx.py": 1,
+    # Third-party source snapshots: the upstream revision, recorded as provenance.
+    "enginetailor/models/d3lite/kernels.py": 2,
+    "enginetailor/models/d3lite/native/gdn_fused_prep.metal": 1,
+    "enginetailor/models/d3lite/vendor/mlx_lm_gated_delta.py": 1,
+    "enginetailor/models/qwen_image21/engine.py": 1,
+    # Frozen corpus and oracle: the digest binds semantic content.
+    "enginetailor/models/clef_flash/vision_manifest.json": 105,
+    "enginetailor/models/qwen35_dlite/gate_final.py": 1,
+    # Staged removal, docs/HASHING.md "Existing pins that violate this policy
+    # are being removed in stages". workload.json pairs every digest with an
+    # absolute path, which the policy's external-input row forbids ("No
+    # paths"). Re-serialising a frozen workload belongs to the d3lite owner.
+    "enginetailor/models/d3lite/testdata/workload.json": 109,
 }
 
 

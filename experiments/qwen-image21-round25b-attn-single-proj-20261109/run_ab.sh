@@ -14,8 +14,8 @@ export APXINF_QWEN_IMAGE_TIMING=1
 P="still life composition on a wooden table: a ceramic bowl of ripe oranges, a glass pitcher of water catching the afternoon light, a folded linen cloth, and a sprig of rosemary. Soft directional window light, shallow depth of field, warm natural tones. No writing, no text, no letters anywhere in the image."
 mkdir -p $OUT
 
-swap_used() { sysctl vm.swapusage | sed -E 's/.*used = ([0-9.]+)M.*/\1/' }
-swapouts() { vm_stat | awk '/Swapouts/{print $NF}' }
+swap_used() { sysctl vm.swapusage | sed -E 's/.*used = ([0-9.]+)M.*/\1/'; }
+swapouts() { vm_stat | awk '/Swapouts/{print $NF}'; }
 
 run() {  # name binary vcols
   local n=$1 bin=$2 vc=$3

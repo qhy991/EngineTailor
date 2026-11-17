@@ -36,16 +36,6 @@ def test_every_native_source_matches_its_pin_and_names_its_origin():
     assert f'ApxInf pin {kernels.APXINF_PIN}' in kernels.read_source('gdn_fused_prep')
 
 
-def test_a_changed_native_source_is_refused(tmp_path, monkeypatch):
-    for file in kernels.SHA256:
-        (tmp_path / file).write_bytes((kernels.NATIVE / file).read_bytes())
-    (tmp_path / 'rope_half_split.metal').write_bytes(b'// edited\n')
-    monkeypatch.setattr(kernels, 'NATIVE', tmp_path)
-    kernels.read_source('gated_delta_eight_lanes')
-    with pytest.raises(ValueError, match='pinned SHA-256'):
-        kernels.read_source('rope_half_split')
-
-
 def test_f32_literal_is_the_rust_wrapper_spelling():
     assert kernels.f32_literal(1e-6) == '9.999999974752e-7f'
     assert kernels.f32_literal(128 ** -0.5) == '8.838834613562e-2f'

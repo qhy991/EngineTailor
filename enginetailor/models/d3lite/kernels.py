@@ -1,6 +1,6 @@
 """Metal kernels of the d3-lite execution options, as `mx.fast.metal_kernel` callables.
 
-Sources in `native/`, each pinned by SHA-256 and read at first use:
+Sources in `native/`, read at first use; Git identifies them, so they carry no digest:
 
   gated_delta_four_values.metal, gated_delta_eight_lanes.metal, causal_depthwise_conv.metal, rope_half_split.metal
       ApxInf (Apache-2.0) `crates/apxinf-mlx/native` at f140b1179821dcd5b6b84eff84e1fe50313c0e46. Names, inputs,
@@ -18,13 +18,6 @@ from pathlib import Path
 
 NATIVE = Path(__file__).with_name('native')
 APXINF_PIN = 'f140b1179821dcd5b6b84eff84e1fe50313c0e46'
-SHA256 = {
-    'gated_delta_four_values.metal': '49a1c90f59bba598293555f2f2b40bdefe4d32187501bc5c6bb69f9a315ce6fb',
-    'gated_delta_eight_lanes.metal': '38a2249351e193128fdca7154c23f0c0147016f44be07df6164d08b8d88a93df',
-    'causal_depthwise_conv.metal': 'ac104547b8d773cab7a38faf4df315335a302028a1d2e054bf2bc8c6206e9ba1',
-    'rope_half_split.metal': '22475264db60b5e225df1b8f5b0237ff7897df1330117388a662fe39db18d44f',
-    'gdn_fused_prep.metal': '9af0b29997f9d53d9e83ae59031a9613874e3328702c387b3c9850f06e15a5b9',
-}
 KERNELS = {
     'gated_delta_four_values': {'source': 'gated_delta_four_values.metal', 'name': 'apxinf_gated_delta_four_values',
                                 'inputs': ['q', 'k', 'v', 'g', 'beta', 'state', 'length'], 'outputs': ['y', 'next_state']},
@@ -46,14 +39,8 @@ _CACHE = {}
 
 
 def read_source(name):
-    """One pinned `.metal` source; a byte change is refused."""
-    import hashlib
-
-    file = KERNELS[name]['source']
-    data = (NATIVE / file).read_bytes()
-    if hashlib.sha256(data).hexdigest() != SHA256[file]:
-        raise ValueError(f'{file} differs from its pinned SHA-256')
-    return data.decode()
+    """One `.metal` source from `native/`."""
+    return (NATIVE / KERNELS[name]['source']).read_bytes().decode()
 
 
 def f32_literal(value):
