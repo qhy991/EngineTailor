@@ -1,0 +1,5 @@
+# Generated audit records stay on the archiving host (docs/ARCHIVE.md).
+# The script and the runs/ conclusion are tracked; receipts and derived
+# JSON are records.
+receipts/
+__pycache__/

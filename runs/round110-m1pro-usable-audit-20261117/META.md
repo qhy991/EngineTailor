@@ -87,3 +87,15 @@ python3 skills/enginetailor-measurement-design/scripts/host_check.py \
 
 不 import MLX，不加载模型，不取锁，不改 skill 脚本；只读归档数据，写本目录的
 receipt / power / host JSON。
+
+## Addendum — 2026-11-17（round 110b）：§5.2 第 2 条撤回
+
+RESULT §2.2 的注与 §5.2 第 2 条说 `runs/m1p-minicpm-calibration` §1.2 的
+`p_faster` / `p_slower` 与 `rank_stats` “正好互换”。**这条说法是错的，撤回。**
+`rank_stats.timing_verdict` 的 `p_faster` 是“B 更快”的 p 值：B 更快时它小，B 更慢
+时它大。用归档的 8 块重算，twin 是 `p_faster=0.7695`、`p_slower=0.2734`，candidate
+是 `0.6289 / 0.4219`——正是归档的 `0.770 / 0.273` 与 `0.629 / 0.422`。本 run 自己的
+`experiments/round110-m1pro-usable-audit-20261117/usable_audit.py` 在 `summarise()` 里算出的
+也是这两个数（写入 `usable-audit.json`），错误只存在于报告文字。`min p` 与 `usable` 在两种读法下都不变，因此本轮的判定
+没有被这条错误改变。归档数值一个都不用改；复算与 family 源码见
+`runs/round110b-minicpm-calibration-recheck-20261117/`。
