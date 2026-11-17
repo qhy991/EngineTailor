@@ -4,6 +4,13 @@
 **这个观测能不能安全地转成一个重启动作？** 取证与回放数字在
 `runs/dispatch-watchdog-20261118/RESULT.md`。
 
+> **现状（2026-11-18）：未安装。** launchd job 已 `bootout`（plist 移到 `/tmp/`，可恢复），
+> 通道回退为手动自查 `orchestrate/dispatch_health.sh`（≤30 分钟一次）。装后暴露两处缺陷：
+> `live_worker_session` 只看锁不看进展（#515），以及 tick 复用已关闭的 sqlite connection
+> （`sqlite3.ProgrammingError`，launchctl 退出码 1，#516）；叠加“已 fanout 即 handled”这条
+> 先于所有存活检查的捷径，88 分钟停摆里没有一个 tick 会重启。代码、测试与回放器仍在 `main`
+> 上，**只是不装 launchd**；重开条件见 #515 的关闭评论，时间线见 `EXPERIENCE.md`（2026-11-18）。
+
 ## 1. 一句话判据
 
 **只有 `broken/no_decision` 自动重启；且必须同时证明没有在跑的 worker / 在途评估 /
@@ -27,7 +34,7 @@
 
 | 证据 | 读法 | 为什么 |
 |---|---|---|
-| worker 会话锁 | `lsof -p <dsh-pid>` 出现 `msa-worker-*/session.lock` | 每个 ticket 一个持久 worker 会话；锁是活着的硬证据 |
+| worker 会话锁 | `lsof -p <dsh-pid>` 出现 `msa-worker-*/session.lock` | 每个 ticket 一个持久 worker 会话；**但锁由 dsh 主进程持有**（#515 实测：worker 会话 58 分钟无写入，锁仍在），它只证明文件被打开过，**必须再叠进展判据**（本装置未修） |
 | 派单已 fanout | `disposition.fanout` 非空且 `at <= now` | 已有 ticket 的跟进评论不是卡住的评估器（探针盲区） |
 | 在途评估 / 同 thread 其它 trigger | `thread.active`、`evaluating.triggerIds` / `pending` | 评估还在跑；重启会打断/重排 |
 | 别的 thread 有活动 | `thread.active` 的 key ≠ 派单 thread | 其它活 |
@@ -146,6 +153,17 @@ python3 orchestrate/dispatch_watchdog_replay.py --days 7 --tick-minutes 5 \
 
 - `dispatch_health.sh` 会把已有 ticket 的跟进评论报成 `broken/no_decision`；看门狗用
   `disposition.fanout` 降级为 `handled`，但探针输出本身没改（按纪律）。
+- **“已 fanout 即 handled”这条捷径排在所有存活检查之前**，所以“ticket 已收到输入、但它的
+  worker 已经停了”同样记成健康。2026-11-18 凌晨 88 分钟停摆里 16 个 tick 走的正是这条
+  （`~/.dsh/state/multi-sa/dispatch-watchdog/watchdog.jsonl` 每行 `reason=delivered_to_ticket`，
+  同一个 trigger），**因此只补 §2 的进展判据仍不够**。
+- **`live_worker_session` 只看锁不看进展**（#515）：`worker_session_locks` 本身就是拿
+  `lsof -p <dsh-pid>` 找会话锁，而锁由主进程持有；worker 会话 58 分钟无写入时锁仍在。
+  本装置未修此判据。
+- **看门狗自身的生命周期没有覆盖**（#516）：tick 复用已关闭的 sqlite connection 会抛
+  `sqlite3.ProgrammingError: Cannot operate on a closed database`，launchctl 退出码 1、24
+  分钟无成功 tick。30 条测试只测 `plan()`；真实 launchd 路径（connection 生命周期、退出码、
+  连续失败后是否还被调度）一条没有，也没有“看门狗活着吗”的自检命令。
 - 只看 `projects/<project>` 的 DB；worker/锁检查是进程级（会覆盖同进程的其它项目）。
 - 历史回放没有逐时刻的 outbox/effect/undelivered 快照；实际运行直接读 live 库。
 - 报警默认写日志；`--notify` 才发 macOS 桌面通知。本项目未接 IM。
