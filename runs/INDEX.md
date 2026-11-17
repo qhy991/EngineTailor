@@ -400,6 +400,7 @@ Tracked runs: **404** (404 with `RESULT.md`, 375 with `META.md`). See [README.md
 | [`reuse-clean-tree-guard-20261116`](reuse-clean-tree-guard-20261116/RESULT.md) | #408 的对称另一半：复用 worktree 的干净树守卫 |  |  |
 | [`round105a-silu-fusion-20261117`](round105a-silu-fusion-20261117/RESULT.md) | 第 105-A 轮：SiLU 融合（`sigmoid × mul`） | CLOSE —— 两 kernel 只存在于裸 eager 表达式；生产 API… |  |
 | [`round105c-decode-traffic-20261117`](round105c-decode-traffic-20261117/RESULT.md) | 第 105-C 轮：`sdpa.decode.d256` 的搬运削减 | CLOSE —— 一步的 KV 是 115 MB 而不是 14.4 MB，占一步搬运… |  |
+| [`round106c-m1pro-stop-audit-20261117`](round106c-m1pro-stop-audit-20261117/RESULT.md) | 第 106-C 轮：M1 Pro 的 21 次 STOP 判据审计 | AUDIT —— 21 条 STOP 中 6 条在"变快"的情况下被判掉；4… |  |
 | [`round91-clean-window-20261116`](round91-clean-window-20261116/RESULT.md) | 第 91 轮：欠下的 A/B 复核 + Jev GPU 投影成本探针（#445） |  |  |
 | [`round92-c3-ledger-20261116`](round92-c3-ledger-20261116/RESULT.md) | 第 92 轮：C3 余量账本核对 + SDPA 几何探针预登记（#447） |  |  |
 | [`round93-sdpa-dispatch-20261117`](round93-sdpa-dispatch-20261117/RESULT.md) | 第 93 轮：SDPA 派发路径核对 + 同几何探针改成可执行（#453） |  |  |
