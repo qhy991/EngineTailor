@@ -729,8 +729,16 @@ class Runner:
                 header="#include <metal_simdgroup>\n",
             )
         m = x.shape[0]
+        # The kernel reads `k_in[0]` etc. (device buffer indexing); Python ints are
+        # bound as thread scalars, so pass one-element int32 arrays instead.
+        cache = getattr(self, "scalar_args", None)
+        if cache is None:
+            cache = self.scalar_args = {}
+        scalars = cache.get((k, n, m))
+        if scalars is None:
+            scalars = cache[(k, n, m)] = [mx.array([v], dtype=mx.int32) for v in (k, n, m, k, k)]
         return self.kernel(
-            inputs=[entry["w"], x, k, n, m, k, k],
+            inputs=[entry["w"], x, *scalars],
             template=[("T", mx.bfloat16)],
             grid=(64 * gx, int(math.ceil(n / 4)), 1),
             threadgroup=(64, 1, 1),
@@ -1010,6 +1018,8 @@ def process_void_reasons(receipt, guard):
     if receipt.get("error"):
         reasons.append("child error: " + str(receipt["error"]))
     if receipt.get("arm") != "capture":
+        if not receipt.get("points"):
+            reasons.append("no measured points")
         drift = (receipt.get("anchor") or {}).get("drift")
         if drift is None:
             reasons.append("missing anchor")
