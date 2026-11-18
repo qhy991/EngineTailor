@@ -58,6 +58,7 @@ def test_candidate_variant_matches_registry():
 
 
 def test_install_patches_exact_instance_set_and_returns_cleanup(monkeypatch):
+    pytest.importorskip("mlx.core")
     monkeypatch.delenv("ENGINETAILOR_FUSION_PARITY_KERNELS", raising=False)
     monkeypatch.delenv("ENGINETAILOR_FUSION_QK", raising=False)
     n_layers = 2
@@ -143,6 +144,7 @@ def test_compiled_parity_rollback_installs_same_instance_set(monkeypatch):
 
 
 def test_cleanup_drops_only_the_memo_caches():
+    pytest.importorskip("mlx.core")
     model = _fake_model(1)
     runner = _RecordingRunner(model)
     cleanup = fusion.install(runner)

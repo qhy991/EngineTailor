@@ -64,23 +64,39 @@ def _cancellation_signals():
         yield
 
 
-def _stop_group(process):
-    # Never signal an already-reaped PID. During abnormal cancellation, send
-    # both signals before wait reaps the child, so its identity remains held.
-    if process.returncode is not None:
-        return
+def _process_rows():
+    """One best-effort `ps` snapshot; a failure here means the scan is unavailable."""
+    rows = subprocess.check_output(["ps", "-axo", "pid=,ppid=,pgid="], text=True)
+    return [tuple(map(int, row.split())) for row in rows.splitlines() if row.strip()]
+
+
+def _owned_groups(process):
     # lock_run starts its adapter in a separate session. Capture those owned
     # groups before terminating the parent, which would orphan the descendants.
-    rows = subprocess.check_output(["ps", "-axo", "pid=,ppid=,pgid="], text=True)
-    processes = [tuple(map(int, row.split())) for row in rows.splitlines() if row.strip()]
+    # The scan can fail on its own under host pressure (round 118 observed
+    # BlockingIOError/EAGAIN from check_output inside a loaded batch run). A
+    # failed scan must not become a failed cleanup or a leaked measured child:
+    # the direct process group is still known, so return that alone and let the
+    # caller reap it.
+    try:
+        processes = _process_rows()
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return set()
     descendants = {process.pid}
     while True:
         expanded = descendants | {pid for pid, parent, _ in processes if parent in descendants}
         if expanded == descendants:
             break
         descendants = expanded
-    groups = {group for pid, _, group in processes if pid in descendants}
-    groups.add(process.pid)
+    return {group for pid, _, group in processes if pid in descendants}
+
+
+def _stop_group(process):
+    # Never signal an already-reaped PID. During abnormal cancellation, send
+    # both signals before wait reaps the child, so its identity remains held.
+    if process.returncode is not None:
+        return
+    groups = _owned_groups(process) | {process.pid}
     groups.discard(os.getpgrp())
     previous = {}
     try:
@@ -120,8 +136,20 @@ def _observe_command(argv, *, checkout, log_path, timeout, receipt, action, rece
             observation["timed_out"] = True
         observation.update(status="interrupted" if isinstance(exc, (SystemExit, KeyboardInterrupt)) else "failed", error_type=type(exc).__name__)
         if process is not None:
-            _stop_group(process)
-            observation["returncode"] = process.returncode
+            try:
+                _stop_group(process)
+            except BaseException as cleanup_error:
+                # A failed cleanup must not mask the command's own failure, and it
+                # must not leave the observation without a returncode (round 118:
+                # KeyError('returncode')) or keep the measured child alive. Record
+                # the cleanup failure, then reap what this process still owns.
+                observation["cleanup_error_type"] = type(cleanup_error).__name__
+                with contextlib.suppress(BaseException):
+                    process.kill()
+                with contextlib.suppress(BaseException):
+                    process.wait()
+            finally:
+                observation["returncode"] = process.returncode
         raise
     finally:
         observation["finished_at"] = state.utcnow()

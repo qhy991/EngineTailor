@@ -14,6 +14,12 @@ uvicorn>=0.51.0,<0.52
 # Release exporter resolves and freezes the active runtime dependency closure.
 packaging>=24.2
 
+# Image-target gates read and write PNGs (qwen-image21 collector/gate,
+# clef_flash reference/prediction, jev contract). Round 118's inventory found
+# the CI runner's curated pip list missing this, which turned those two test
+# modules into collection errors; the canonical declaration belongs here.
+Pillow>=10.0.0
+
 # Hugging Face CLI for one-time weight download:
 #   hf download Qwen/Qwen3-4B
 huggingface_hub[cli]>=0.30.0

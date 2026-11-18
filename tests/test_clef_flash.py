@@ -435,6 +435,7 @@ class ClefVisionTowerTests(unittest.TestCase):
     M4 run this change was accepted on.
     """
 
+    @unittest.skipUnless(importlib.util.find_spec("mlx"), "MLX is unavailable on this host")
     def test_vis009_matches_the_stock_tower_bit_for_bit_and_keeps_its_weights(self):
         import mlx.core as mx
         if not mx.metal.is_available():
@@ -463,12 +464,16 @@ class ClefVisionTowerTests(unittest.TestCase):
         self.assertEqual({id(v) for _, v in tree_flatten(tower.parameters())}, weights)
 
 
+@unittest.skipUnless(importlib.util.find_spec("mlx"), "MLX is unavailable on this host")
 class ClefDownChunkWidthTests(unittest.TestCase):
     """The down projection's conv chunk width is a speed trap, not a correctness one.
 
     A 4096-wide chunk runs 2.1-2.4x slower on the Neural Engine at every layer and every
     sequence length (#299), while computing the right answer, so no census and no byte
     guard can catch it. These tests stand in for the check that cannot be made at runtime.
+
+    The chunking helper lives in ``m4a012``, which imports MLX at module load, so the
+    guard is on the class: MLX cannot be installed on the ubuntu CI runner.
     """
 
     @staticmethod
@@ -517,6 +522,7 @@ class ClefDownChunkWidthTests(unittest.TestCase):
 
 
 class ClefAneShareEnvTests(unittest.TestCase):
+    @unittest.skipUnless(importlib.util.find_spec("mlx"), "MLX is unavailable on this host")
     def test_share_env_vars_parse_and_validate(self):
         import importlib
         import os
