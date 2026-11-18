@@ -169,6 +169,8 @@ orchestrate/canonical.py
 orchestrate/change_policy.py
 orchestrate/codex_goal_state.py
 orchestrate/dispatch_health.sh
+orchestrate/dispatch_restarter.sh
+orchestrate/dispatch_restarter_replay.sh
 orchestrate/dispatch_watchdog.py
 orchestrate/dispatch_watchdog_replay.py
 orchestrate/ecosystem_snapshot.py

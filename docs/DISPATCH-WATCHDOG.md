@@ -4,7 +4,11 @@
 **这个观测能不能安全地转成一个重启动作？** 取证与回放数字在
 `runs/dispatch-watchdog-20261118/RESULT.md`。
 
-> **现状（2026-11-18）：未安装。** launchd job 已 `bootout`（plist 移到 `/tmp/`，可恢复），
+> **现状（2026-11-19）：仍未安装。** 第 127 轮（#559）改用
+> [`orchestrate/dispatch_restarter.sh`](../orchestrate/dispatch_restarter.sh)（24 行 shell，tmux `restarter`，
+> 判据只有 `max(rowid)` + 会话 mtime）；本页的 Python 看门狗继续留在 `main` 但不装 launchd。
+>
+> **历史（2026-11-18）：未安装。** launchd job 已 `bootout`（plist 移到 `/tmp/`，可恢复），
 > 通道回退为手动自查 `orchestrate/dispatch_health.sh`（≤30 分钟一次）。装后暴露两处缺陷：
 > `live_worker_session` 只看锁不看进展（#515），以及 tick 复用已关闭的 sqlite connection
 > （`sqlite3.ProgrammingError`，launchctl 退出码 1，#516）；叠加“已 fanout 即 handled”这条
