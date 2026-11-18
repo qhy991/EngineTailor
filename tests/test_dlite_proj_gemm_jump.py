@@ -490,6 +490,153 @@ class TestKnobArm(unittest.TestCase):
         self.assertAlmostEqual(out["arms"]["s15"]["w"]["16"], 166.0)
 
 
+class TestPrefillArm(unittest.TestCase):
+    """Round 125 (issue #554): prefill's real-M grid and its frozen verdict."""
+
+    def test_prefill_constants(self):
+        self.assertEqual(probe.PREFILL_M_GRID,
+                         (1, 8, 77, 84, 88, 132, 171, 406, 511, 512))
+        self.assertEqual(probe.PREFILL_SELECTED_M,
+                         (77, 84, 88, 132, 171, 406, 511, 512))
+        self.assertEqual(probe.PREFILL_WEIGHTS,
+                         {1: 1.0, 77: 0.075, 84: 0.075, 88: 0.075, 132: 0.1,
+                          171: 0.1, 406: 0.075, 511: 0.5, 512: 5.1})
+        self.assertAlmostEqual(sum(probe.PREFILL_WEIGHTS.values()), 7.1, places=9)
+        self.assertEqual(probe.PREFILL_WIN_PCT, 3.0)
+        self.assertEqual(probe.PREFILL_EDGE_PCT, 3.0)
+        self.assertEqual(probe.PREFILL_M8_MAX, 1.05)
+        self.assertEqual((probe.PREFILL_WARM, probe.PREFILL_TIMED), (3, 15))
+        self.assertEqual(probe.PREFILL_RSS_CAP_MB, 4096.0)
+
+    def test_prefill_plan_points(self):
+        points = probe.plan_points("prefill", "fwd")
+        self.assertEqual(len(points), 3 * len(probe.SHAPE_ORDER) * len(probe.PREFILL_M_GRID))
+        self.assertEqual({p["impl"] for p in points}, {"a", "c4", "ms"})
+        self.assertEqual({p["M"] for p in points}, set(probe.PREFILL_M_GRID))
+        self.assertEqual(points, list(reversed(probe.plan_points("prefill", "rev"))))
+
+    def test_arm_row_and_rep_selection(self):
+        self.assertEqual(probe.arm_max_m("prefill"), 512)
+        self.assertEqual(probe.arm_max_m("knobs"), 32)
+        self.assertEqual(probe.arm_reps("prefill"), (3, 15))
+        self.assertEqual(probe.arm_reps("knobs"), (probe.WARM, probe.TIMED))
+        self.assertEqual(probe.arm_numeric_ms("prefill"), probe.PREFILL_M_GRID)
+        self.assertEqual(probe.arm_numeric_ms("knobs"), probe.NUM_MS)
+        self.assertEqual(probe.arm_rss_cap_mb("prefill"), 4096.0)
+        self.assertEqual(probe.arm_rss_cap_mb("knobs"), probe.RSS_CAP_MB)
+
+    def prefill_values(self, a=100.0, c4_selected=90.0, c4_m1=101.0, c4_m8=120.0,
+                       ms_m8=None, overrides=None):
+        c4 = {1: c4_m1, 8: c4_m8}
+        for m in probe.PREFILL_SELECTED_M:
+            c4[m] = c4_selected
+        c4.update(overrides or {})
+        ms = {m: (a if m < 16 else c4[m]) for m in probe.PREFILL_M_GRID}
+        if ms_m8 is not None:
+            ms[8] = ms_m8
+        return {"a": {m: a for m in probe.PREFILL_M_GRID}, "c4": c4, "ms": ms}
+
+    def prefill_points(self, **kwargs):
+        return synthetic_points(self.prefill_values(**kwargs), grid=probe.PREFILL_M_GRID)
+
+    def prefill_numeric(self, ok=True):
+        return {(impl, shape, m): ok for impl in ("a", "c4", "ms")
+                for shape in probe.SHAPE_ORDER for m in probe.PREFILL_M_GRID}
+
+    def test_win_needs_three_percent_and_both_directions(self):
+        points = self.prefill_points()
+        out = probe.prefill_verdict(points, self.prefill_numeric(), [points, points])
+        self.assertEqual(out["label"], "PREFILL-WIN")
+        self.assertAlmostEqual(out["selected_gain_pct"], 10.0, places=6)
+        self.assertAlmostEqual(out["ms_overall_gain_pct"], 8.591549, places=4)
+        self.assertAlmostEqual(out["m8_ratio"], 1.0, places=9)
+
+        slower = self.prefill_points(c4_selected=102.0)
+        out = probe.prefill_verdict(points, self.prefill_numeric(), [points, slower])
+        self.assertEqual(out["label"], "PREFILL-PARTIAL")
+        self.assertTrue(any("direction" in reason for reason in out["reasons"]))
+
+    def test_three_percent_is_the_boundary(self):
+        self.assertEqual(probe.prefill_verdict(
+            self.prefill_points(c4_selected=97.0), self.prefill_numeric())["label"],
+            "PREFILL-WIN")
+        self.assertEqual(probe.prefill_verdict(
+            self.prefill_points(c4_selected=97.1), self.prefill_numeric())["label"],
+            "PREFILL-CLOSE")
+
+    def test_slower_c4_closes(self):
+        out = probe.prefill_verdict(self.prefill_points(c4_selected=102.0),
+                                    self.prefill_numeric())
+        self.assertEqual(out["label"], "PREFILL-CLOSE")
+        self.assertLess(out["selected_gain_pct"], 0)
+
+    def test_m8_contamination_blocks_win(self):
+        out = probe.prefill_verdict(self.prefill_points(ms_m8=110.0),
+                                    self.prefill_numeric())
+        self.assertEqual(out["label"], "PREFILL-PARTIAL")
+        self.assertTrue(any("M=8" in reason for reason in out["reasons"]))
+
+    def test_511_or_512_regression_blocks_win(self):
+        # 511 carries 0.5/7.1 of the forward weight: a >3% regression there still
+        # leaves the aggregate above 3% but must be named, so it is PARTIAL.
+        out = probe.prefill_verdict(self.prefill_points(overrides={511: 105.0}),
+                                    self.prefill_numeric())
+        self.assertEqual(out["label"], "PREFILL-PARTIAL")
+        self.assertTrue(any("M=511" in reason for reason in out["reasons"]))
+        # 512 carries 5.1/7.1; the same regression takes the aggregate below 3%.
+        out = probe.prefill_verdict(self.prefill_points(overrides={512: 105.0}),
+                                    self.prefill_numeric())
+        self.assertEqual(out["label"], "PREFILL-CLOSE")
+
+    def test_numeric_guard_blocks_win(self):
+        numeric = self.prefill_numeric()
+        numeric[("c4", "H", 512)] = False
+        out = probe.prefill_verdict(self.prefill_points(), numeric)
+        self.assertEqual(out["label"], "PREFILL-PARTIAL")
+        self.assertTrue(any("numeric" in reason for reason in out["reasons"]))
+
+    def test_missing_points_is_incomplete(self):
+        points = self.prefill_points()
+        del points[("c4", "H", 512)]
+        out = probe.prefill_verdict(points, self.prefill_numeric())
+        self.assertEqual(out["label"], "INCOMPLETE")
+        self.assertTrue(any("missing" in reason for reason in out["reasons"]))
+
+    def test_prefill_summarize_writes_its_own_verdict(self):
+        values = self.prefill_values()
+        rows = []
+        for impl, per_m in values.items():
+            for shape in probe.SHAPE_ORDER:
+                for m in probe.PREFILL_M_GRID:
+                    rows.append({"impl": impl, "shape": shape, "M": m,
+                                 "chain_ms": per_m[m] / len(probe.SHAPE_ORDER)})
+        numeric = [{"impl": impl, "shape": shape, "M": m, "rel": 0.004,
+                    "base_rel": 0.004, "mode": "fp32"}
+                   for impl in ("a", "c4", "ms") for shape in probe.SHAPE_ORDER
+                   for m in probe.PREFILL_M_GRID]
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = Path(tmp)
+            for direction in ("fwd", "rev"):
+                body = {"arm": "prefill", "direction": direction, "points": rows,
+                        "numeric": numeric, "glue": [],
+                        "anchor": {"shape": "H", "M": 8, "impl": "a",
+                                   "before_ms": 32.0, "after_ms": 32.1, "drift": 0.3}}
+                (archive / f"prefill-{direction}.json").write_text(json.dumps(body))
+            window = {"arm": "prefill", "commit": "deadbeef", "python": "python3",
+                      "preflight": {"ok": True},
+                      "processes": [
+                          {"label": "prefill-fwd", "direction": "fwd",
+                           "receipt": "prefill-fwd.json", "void": []},
+                          {"label": "prefill-rev", "direction": "rev",
+                           "receipt": "prefill-rev.json", "void": []}]}
+            (archive / "window-prefill.json").write_text(json.dumps(window))
+            probe.summarize(archive)
+            summary = json.loads((archive / "summary.json").read_text())
+            self.assertEqual(summary["prefill"]["verdict"]["label"], "PREFILL-WIN")
+            self.assertNotIn("verdict", summary)
+            self.assertNotIn("knob_verdict", summary)
+
+
 class TestFrozenConstants(unittest.TestCase):
     def test_environment_constants(self):
         self.assertEqual(probe.WARM, 5)
@@ -504,7 +651,8 @@ class TestFrozenConstants(unittest.TestCase):
         self.assertEqual(probe.ARM_BUDGET_S["ladder"], 1200.0)
         self.assertEqual(probe.ARM_BUDGET_S["f"], 1800.0)
         self.assertLessEqual(sum(v for k, v in probe.ARM_BUDGET_S.items()
-                                 if k not in ("f", "knobs")), 1800.0)
+                                 if k not in ("f", "knobs", "prefill")), 1800.0)
+        self.assertEqual(probe.ARM_BUDGET_S["prefill"], 1200.0)
 
 
 if __name__ == "__main__":

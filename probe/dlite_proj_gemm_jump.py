@@ -102,7 +102,7 @@ PREFLIGHT_SWAP_MB = 3000.0
 PREFLIGHT_MAX_LOAD = 4.0
 PROCESS_TIMEOUT_S = 1200.0
 ARM_BUDGET_S = {"ladder": 1200.0, "head": 180.0, "mlx0324": 360.0, "f": 1800.0,
-                "capture": 60.0, "knobs": 1200.0}
+                "capture": 60.0, "knobs": 1200.0, "prefill": 1200.0}
 
 IMPL_ORDER = ("a", "c4", "b", "c1", "c2", "c3", "d8", "d32")
 IMPL_ALL = IMPL_ORDER + ("e", "f", "gx")
@@ -117,6 +117,22 @@ KNOB_STRONG_MS = 85.0                          # the #533 FIXABLE line
 KNOB_SPLIT = (16,)                             # row split 15+1 measured at M=16 only
 KNOB_IMPLS = ("a", "c4", "ms", "f", "gx", "s15")
 KNOB_COMPOSITES = ("f-prod", "gx-prod", "f-sw", "gx-sw")
+
+# Round 125 (issue #554): prefill's *real* M distribution. The measured #551
+# prefill forwards are M=1 (final token), 77 (code-zh-fix boundary), 511 and 512
+# (multi-chunk documents). The wider timing-weighted registered set adds the six
+# short-case boundaries; M=8 is not a prefill value and is the decode guard the
+# M switch must not contaminate. Weights are the registered timing-case weights
+# of the forwards that carry each M (runs/dlite-prefill-m512-20261118/PLAN.md).
+PREFILL_M_GRID = (1, 8, 77, 84, 88, 132, 171, 406, 511, 512)
+PREFILL_WEIGHTS = {1: 1.0, 77: 0.075, 84: 0.075, 88: 0.075, 132: 0.1,
+                   171: 0.1, 406: 0.075, 511: 0.5, 512: 5.1}
+PREFILL_SELECTED_M = tuple(m for m in PREFILL_M_GRID if m >= 16)
+PREFILL_WIN_PCT = 3.0          # c4 must beat a by this much on the M it would serve
+PREFILL_EDGE_PCT = 3.0         # neither 511 nor 512 may regress by more than this
+PREFILL_M8_MAX = 1.05          # M=8 contamination bound for the switch
+PREFILL_WARM, PREFILL_TIMED = 3, 15
+PREFILL_RSS_CAP_MB = 4096.0    # 512-row inputs need ~1 GB of distinct-row activations
 IMPL_LABELS = {
     "a": "production nn.Linear (x @ w.T)",
     "b": "pre-transposed weight (x @ w_t)",
@@ -139,6 +155,7 @@ ARMS = {
     "f": (("f-fwd", "fwd"),),
     "capture": (("capture", "fwd"),),
     "knobs": (("knobs-fwd", "fwd"), ("knobs-rev", "rev")),
+    "prefill": (("prefill-fwd", "fwd"), ("prefill-rev", "rev")),
 }
 GEMV_WIDE_MAX_M = 15              # MLX 0.32.3 gemv_wide_config: passes = ceil(M/5) <= 3
 
@@ -236,6 +253,25 @@ def gemv_wide_passes(m):
 def gemv_wide_eligible(m):
     """The wide-gemv route existed for M in [2, 15] in the installed MLX version."""
     return 2 <= m and gemv_wide_passes(m) <= 3
+
+
+def arm_max_m(arm):
+    """Largest row count the arm slices; inputs must be allocated with this many rows."""
+    return max(PREFILL_M_GRID) if arm == "prefill" else max(M_GRID)
+
+
+def arm_reps(arm):
+    """(warm, timed) repetitions. Prefill rows are compute-bound and larger, so fewer."""
+    return (PREFILL_WARM, PREFILL_TIMED) if arm == "prefill" else (WARM, TIMED)
+
+
+def arm_numeric_ms(arm):
+    """M values whose numeric guard is collected. Existing arms keep {8,16,32}."""
+    return PREFILL_M_GRID if arm == "prefill" else NUM_MS
+
+
+def arm_rss_cap_mb(arm):
+    return PREFILL_RSS_CAP_MB if arm == "prefill" else RSS_CAP_MB
 
 
 def split_ranges(k, splits):
@@ -449,6 +485,119 @@ def knob_numeric_ok(numeric, impl, m):
 
 
 # ---------------------------------------------------------------------------
+# Round 125 prefill verdict (issue #554)
+# ---------------------------------------------------------------------------
+
+def prefill_weighted(points, impl, ms):
+    """Weighted mean of the per-forward projection total over the given M values."""
+    numerator = denominator = 0.0
+    for m in ms:
+        weight = PREFILL_WEIGHTS.get(m, 0.0)
+        if weight <= 0:
+            continue
+        value = aggregate(points, impl, m)
+        if value is None:
+            return None
+        numerator += weight * value
+        denominator += weight
+    return numerator / denominator if denominator else None
+
+
+def _ratio(got, base):
+    if got is None or base is None or base <= 0:
+        return None
+    return got / base
+
+
+def prefill_metrics(points):
+    """Per-forward weighted prefill projection cost for a measured points table."""
+    all_m = [m for m, weight in PREFILL_WEIGHTS.items() if weight > 0]
+    selected = list(PREFILL_SELECTED_M)
+    a_selected = prefill_weighted(points, "a", selected)
+    c4_selected = prefill_weighted(points, "c4", selected)
+    a_all = prefill_weighted(points, "a", all_m)
+    ms_all = prefill_weighted(points, "ms", all_m)
+    if a_selected is None or c4_selected is None:
+        selected_gain = None
+    else:
+        selected_gain = 1.0 - c4_selected / a_selected
+    if a_all is None or ms_all is None:
+        ms_gain = None
+    else:
+        ms_gain = 1.0 - ms_all / a_all
+    m8_ratio = _ratio(aggregate(points, "ms", 8), aggregate(points, "a", 8))
+    edge = {str(m): _ratio(aggregate(points, "c4", m), aggregate(points, "a", m))
+            for m in (511, 512)}
+    per_m = {}
+    for m in PREFILL_M_GRID:
+        base = aggregate(points, "a", m)
+        per_m[str(m)] = {"a_ms": base,
+                         "c4_ms": aggregate(points, "c4", m),
+                         "ms_ms": aggregate(points, "ms", m),
+                         "c4_ratio": _ratio(aggregate(points, "c4", m), base),
+                         "weight": PREFILL_WEIGHTS.get(m, 0.0)}
+    return {"a_selected_ms": a_selected, "c4_selected_ms": c4_selected,
+            "selected_gain_pct": (selected_gain * 100.0) if selected_gain is not None else None,
+            "a_all_ms": a_all, "ms_all_ms": ms_all,
+            "ms_overall_gain_pct": (ms_gain * 100.0) if ms_gain is not None else None,
+            "m8_ratio": m8_ratio, "edge_ratios": edge, "per_m": per_m,
+            "selected_m": list(selected), "weights": dict(PREFILL_WEIGHTS)}
+
+
+def prefill_verdict(points, numeric, directions=None):
+    """Frozen section 3 rule of runs/dlite-prefill-m512-20261118/PLAN.md.
+
+    ``numeric`` maps (impl, shape, M) -> bool for every impl/shape/M. ``directions``
+    is one points table per process direction; when present, a WIN also needs the
+    lever to be positive in every direction (no single-process noise win).
+    """
+    metrics = prefill_metrics(points)
+    missing = []
+    for impl in ("a", "c4", "ms"):
+        for shape in SHAPE_ORDER:
+            for m in PREFILL_M_GRID:
+                if points.get((impl, shape, m), {}).get("median_ms") is None:
+                    missing.append({"impl": impl, "shape": shape, "M": m})
+    numeric_ok = all(numeric.get((impl, shape, m), False)
+                     for impl in ("a", "c4", "ms")
+                     for shape in SHAPE_ORDER for m in PREFILL_M_GRID)
+    direction_gains = []
+    for direction_points in directions or ():
+        gain = prefill_metrics(direction_points)["selected_gain_pct"]
+        direction_gains.append(gain)
+    reasons = []
+    if missing:
+        reasons.append(f"missing {len(missing)} measured points")
+    if metrics["selected_gain_pct"] is None:
+        reasons.append("selected gain unavailable")
+    elif metrics["selected_gain_pct"] < PREFILL_WIN_PCT:
+        reasons.append(f"selected gain {metrics['selected_gain_pct']:.2f}% < "
+                       f"{PREFILL_WIN_PCT:g}%")
+    if metrics["m8_ratio"] is None or metrics["m8_ratio"] > PREFILL_M8_MAX:
+        reasons.append(f"M=8 ratio {metrics['m8_ratio']} > {PREFILL_M8_MAX:g}")
+    for m in (511, 512):
+        ratio = metrics["edge_ratios"].get(str(m))
+        if ratio is None or ratio > 1.0 + PREFILL_EDGE_PCT / 100.0:
+            reasons.append(f"M={m} c4/a ratio {ratio} > {1.0 + PREFILL_EDGE_PCT / 100.0:g}")
+    if not numeric_ok:
+        reasons.append("numeric guard failed")
+    if directions is not None and len(direction_gains) < 2:
+        reasons.append(f"fewer than two measured directions: {len(direction_gains)}")
+    if any(gain is None or gain <= 0 for gain in direction_gains):
+        reasons.append(f"direction gains not positive: {direction_gains}")
+    win = not reasons
+    incomplete = bool(missing) or metrics["selected_gain_pct"] is None
+    partial = (not win and not incomplete
+               and metrics["selected_gain_pct"] >= PREFILL_WIN_PCT)
+    label = ("INCOMPLETE" if incomplete
+             else "PREFILL-WIN" if win else "PREFILL-PARTIAL" if partial else "PREFILL-CLOSE")
+    return {"label": label, "reasons": reasons, "numeric_ok": numeric_ok,
+            "direction_selected_gain_pct": direction_gains,
+            "win_pct": PREFILL_WIN_PCT, "edge_pct": PREFILL_EDGE_PCT,
+            "m8_max_ratio": PREFILL_M8_MAX, **metrics}
+
+
+# ---------------------------------------------------------------------------
 # Shape / point plans
 # ---------------------------------------------------------------------------
 
@@ -495,6 +644,11 @@ def plan_points(arm, direction):
         for shape in rows:
             for m in KNOB_SPLIT:
                 points.append({"impl": "s15", "shape": shape["id"], "M": m})
+    elif arm == "prefill":
+        for impl in ("a", "c4", "ms"):
+            for shape in rows:
+                for m in PREFILL_M_GRID:
+                    points.append({"impl": impl, "shape": shape["id"], "M": m})
     elif arm == "capture":
         points = []
     else:
@@ -527,6 +681,14 @@ def plan_json():
         "knobs": {"m_grid": list(KNOB_M_GRID), "split_m": list(KNOB_SPLIT),
                   "impls": list(KNOB_IMPLS), "composites": list(KNOB_COMPOSITES),
                   "at_least_ms": KNOB_AT_LEAST_MS, "strong_ms": KNOB_STRONG_MS},
+        "prefill": {"m_grid": list(PREFILL_M_GRID), "weights": dict(PREFILL_WEIGHTS),
+                    "selected_m": list(PREFILL_SELECTED_M),
+                    "impls": ["a", "c4", "ms"],
+                    "win_pct": PREFILL_WIN_PCT, "edge_pct": PREFILL_EDGE_PCT,
+                    "m8_max_ratio": PREFILL_M8_MAX,
+                    "warm": PREFILL_WARM, "timed": PREFILL_TIMED,
+                    "rss_cap_mb": PREFILL_RSS_CAP_MB,
+                    "numeric_m": list(PREFILL_M_GRID)},
         "arms": {arm: {"schedule": label_dirs, "budget_s": ARM_BUDGET_S[arm],
                        "points_per_process": len(plan_points(arm, "fwd"))}
                  for arm, label_dirs in ARMS.items()},
@@ -632,6 +794,9 @@ class Runner:
         self.xs = {}
         self.splits = {}
         self.kernel = None
+        self.max_m = arm_max_m(arm)
+        self.warm, self.timed = arm_reps(arm)
+        self.numeric_ms = set(arm_numeric_ms(arm))
 
     # -- setup ---------------------------------------------------------
     def pool(self, shape):
@@ -667,7 +832,7 @@ class Runner:
         if sid in self.xs:
             return self.xs[sid]
         x = mx.random.uniform(low=-1.0, high=1.0,
-                              shape=(shape["count"], max(M_GRID), shape["K"]),
+                              shape=(shape["count"], self.max_m, shape["K"]),
                               dtype=mx.bfloat16)
         mx.eval(x)
         self.xs[sid] = x
@@ -763,7 +928,7 @@ class Runner:
             mx.eval(prev)
             return prev
 
-        return _time_reps(mx, step)
+        return _time_reps(mx, step, self.warm, self.timed)
 
     def glue(self, shape, m):
         mx = self.mx
@@ -776,7 +941,7 @@ class Runner:
             mx.eval(prev)
             return prev
 
-        return _time_reps(mx, step)
+        return _time_reps(mx, step, self.warm, self.timed)
 
     def anchor(self, shape, m, impl="a"):
         return median_and_iqr(self.chain(impl, shape, m)["reps_ms"])[0]
@@ -881,7 +1046,7 @@ class Runner:
         if impl == "a" and m in GLUE_MS:
             gmed, _ = median_and_iqr(self.glue(shape, m)["reps_ms"])
             receipt["glue"].append({"shape": shape["id"], "M": m, "glue_ms": gmed})
-        if m in NUM_MS:
+        if m in self.numeric_ms:
             try:
                 base = self.numeric_point("a", shape, m)["rel"]
                 got = self.numeric_point(impl, shape, m)
@@ -920,16 +1085,16 @@ class Runner:
         return result
 
 
-def _time_reps(mx, step):
-    warm, reps = [], []
-    for i in range(WARM + TIMED):
+def _time_reps(mx, step, warm=WARM, timed=TIMED):
+    warm_ms, reps = [], []
+    for i in range(warm + timed):
         mx.synchronize()
         t0 = time.perf_counter()
         step()
         mx.synchronize()
         dt = (time.perf_counter() - t0) * 1e3
-        (warm if i < WARM else reps).append(dt)
-    return {"warm_ms": warm, "reps_ms": reps}
+        (warm_ms if i < warm else reps).append(dt)
+    return {"warm_ms": warm_ms, "reps_ms": reps}
 
 
 def _versions(mx):
@@ -1058,7 +1223,7 @@ def drive(args):
     env = os.environ.copy()
     env["PYTHONPATH"] = str(ROOT) + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
     env["PYTHONUNBUFFERED"] = "1"
-    limits = window.Limits(timeout_s=PROCESS_TIMEOUT_S, rss_cap_mb=RSS_CAP_MB,
+    limits = window.Limits(timeout_s=PROCESS_TIMEOUT_S, rss_cap_mb=arm_rss_cap_mb(arm),
                            swap_growth_cap_mb=SWAP_GROWTH_MB, disk_min_gb=DISK_MIN_GB)
     for label, direction in ARMS[arm]:
         for attempt in ("", "-rerun"):
@@ -1192,6 +1357,19 @@ def summarize(archive):
             value = aggregate(points, impl, m)
             if value is not None:
                 aggregates.setdefault(impl, {})[str(m)] = value
+    prefill_receipts = [r for r in receipts if r.get("arm") == "prefill"]
+    prefill_points = points_from_receipts(prefill_receipts) if prefill_receipts else {}
+    prefill_aggregates = {}
+    for impl in ("a", "c4", "ms"):
+        for m in PREFILL_M_GRID:
+            value = aggregate(prefill_points, impl, m)
+            if value is not None:
+                prefill_aggregates.setdefault(impl, {})[str(m)] = value
+    prefill_directions = []
+    for direction in ("fwd", "rev"):
+        group = [r for r in prefill_receipts if r.get("direction") == direction]
+        if group:
+            prefill_directions.append(points_from_receipts(group))
     summary = {
         "schema": "enginetailor.dlite_proj_gemm_jump.summary.v1",
         "issue": "#533", "m_grid": list(M_GRID),
@@ -1207,18 +1385,28 @@ def summarize(archive):
             for (impl, shape, m) in sorted(points, key=lambda k: (_impl_rank(k[0]), k[1], k[2]))
             if points[(impl, shape, m)]["median_ms"] is not None
         ],
-        "reconciliation": reconcile(points),
         "numeric": numeric_rows,
         "numeric_valid": {f"{impl}|{shape}|{m}": ok for (impl, shape, m), ok in numeric.items()},
-        "verdict": decide(points, numeric),
-        "knob_verdict": knob_verdict(points, numeric),
         "arms": arms, "generated_at": _iso(),
     }
+    if "ladder" in arms:
+        summary["reconciliation"] = reconcile(points)
+        summary["verdict"] = decide(points, numeric)
+    if "knobs" in arms:
+        summary["knob_verdict"] = knob_verdict(points, numeric)
+    if prefill_receipts:
+        summary["prefill"] = {
+            "m_grid": list(PREFILL_M_GRID), "weights": dict(PREFILL_WEIGHTS),
+            "aggregates": prefill_aggregates,
+            "verdict": prefill_verdict(prefill_points, numeric, prefill_directions),
+        }
     path = archive / "summary.json"
     path.write_text(json.dumps(summary, indent=1, sort_keys=True) + "\n")
-    print(json.dumps({"wrote": str(path), "verdict": summary["verdict"],
-                      "knob_verdict": summary["knob_verdict"],
-                      "reconciliation": summary["reconciliation"],
+    print(json.dumps({"wrote": str(path),
+                      "verdict": summary.get("verdict"),
+                      "knob_verdict": summary.get("knob_verdict"),
+                      "prefill_verdict": (summary.get("prefill") or {}).get("verdict"),
+                      "reconciliation": summary.get("reconciliation"),
                       "aggregates": summary["aggregates"]}, indent=1, sort_keys=True))
     return 0
 

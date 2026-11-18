@@ -35,6 +35,8 @@ __pycache__/
 !/runs/dlite-proj-gemm-knobs-20261118/PLAN.md
 # #551 round 124: owner requires the pre-registration committed before measuring.
 !/runs/dlite-m-switch-e2e-20261118/PLAN.md
+# #554 round 125: owner requires the pre-registration committed before measuring.
+!/runs/dlite-prefill-m512-20261118/PLAN.md
 /reports/*/**
 !/reports/*/**/
 !/reports/*/*.md

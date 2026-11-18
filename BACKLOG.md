@@ -1,5 +1,15 @@
 # EngineTailor measured backlog
 
+## 2026-11-18 第 125 轮：prefill M 开关关闭（#554）
+
+**qwen35-4b-dlite / M4：M 开关（M≤15 a / M≥16 c4）不扩到 prefill。** timing 加权下
+85.92% 的 prefill forward 在 M≥16、M=512 占 71.83%；selected c4 比 a 慢 **5.44%**
+（fwd −7.76% / rev −3.23%），M=511/512 分别慢 6.22%/5.69%。c4 只在 M=77/84/88/132
+快 9–10%，但即使只在这些 M 使用也只省 **0.147%**，远低于 3% 胜线。M=8 的 c4 +24.4%
+由 `ms` 的 M≤15 边界挡住（`ms/a` 1.004）——decode 边界安全，prefill 侧负收益。
+结论：方向关闭，不再重开；无候选、无 e2e。证据
+`runs/dlite-prefill-m512-20261118/RESULT.md`。
+
 ## 2026-11-17 第 95 轮：`gated_delta` 单价地板 —— 已 vendored 的 chunked 路径慢 4.7×，CLOSE（#461）
 
 2026-11-17 — **MiniCPM-OCR-Jev / Apple M4 / GDN `gated_delta` 算子定价。
