@@ -394,6 +394,102 @@ class TestSummarize(unittest.TestCase):
             self.assertEqual(summary["arms"]["ladder"]["valid_processes"], 1)
 
 
+class TestKnobArm(unittest.TestCase):
+    """Round 122 (issue #540): the M>=16 knob arm and its frozen thresholds."""
+
+    def test_knob_constants(self):
+        self.assertEqual(probe.KNOB_M_GRID, (1, 4, 8, 12, 15, 16, 20, 32))
+        self.assertEqual(probe.KNOB_SPLIT, (16,))
+        self.assertEqual(probe.KNOB_AT_LEAST_MS, 110.0)
+        self.assertEqual(probe.KNOB_STRONG_MS, 85.0)
+        self.assertEqual(probe.ARM_BUDGET_S["knobs"], 1200.0)
+        self.assertEqual(probe.KNOB_IMPLS, ("a", "c4", "ms", "f", "gx", "s15"))
+
+    def test_custom_kernel_takes_scalar_arguments(self):
+        # Regression for the first 2026-11-18 window: MLX passes Python int
+        # inputs as scalars, not arrays, so k_in[0] failed to compile.
+        for name in ("k_in", "n_out", "m_in", "ld_in", "vld_in"):
+            self.assertIn(f"= {name};", probe._KERNEL_SOURCE)
+            self.assertNotIn(f"{name}[0]", probe._KERNEL_SOURCE)
+
+    def test_knob_plan_points(self):
+        points = probe.plan_points("knobs", "fwd")
+        by_impl = {}
+        for point in points:
+            by_impl.setdefault(point["impl"], set()).add(point["M"])
+        for impl in ("a", "c4", "ms"):
+            self.assertEqual(by_impl[impl], set(probe.KNOB_M_GRID))
+        for impl in ("f", "gx"):
+            self.assertEqual(by_impl[impl], set(probe.M_GRID))
+        self.assertEqual(by_impl["s15"], {16})
+        self.assertEqual(len(points), len(probe.SHAPE_ORDER)
+                         * (3 * len(probe.KNOB_M_GRID) + 2 * len(probe.M_GRID)
+                            + len(probe.KNOB_SPLIT)))
+        self.assertEqual(points, list(reversed(probe.plan_points("knobs", "rev"))))
+
+    def test_composite_resolution(self):
+        resolve = probe._knob_impl_at
+        self.assertEqual(resolve("f-prod", 1), "a")
+        self.assertEqual(resolve("f-prod", 4), "f")
+        self.assertEqual(resolve("gx-prod", 8), "gx")
+        self.assertEqual(resolve("f-sw", 8), "a")
+        self.assertEqual(resolve("f-sw", 15), "a")
+        self.assertEqual(resolve("f-sw", 16), "f")
+        self.assertEqual(resolve("gx-sw", 32), "gx")
+        self.assertEqual(resolve("ms", 16), "ms")
+
+    def knob_numeric(self, impls, grid=(8, 16, 32)):
+        return {(impl, shape, m): True for impl in impls
+                for shape in probe.SHAPE_ORDER for m in grid}
+
+    def test_strong_kernel_wins(self):
+        values = {"a": {m: 128.0 for m in probe.KNOB_M_GRID},
+                  "f": {8: 77.0, 16: 80.0, 32: 84.0}}
+        values["a"][8], values["a"][16] = 76.8, 128.0
+        points = synthetic_points(values, grid=probe.KNOB_M_GRID)
+        out = probe.knob_verdict(points, self.knob_numeric(("a", "f")))
+        self.assertEqual(out["label"], "KNOB-STRONG")
+        self.assertEqual(out["impl"], "f")
+
+    def test_ms_switch_is_at_least_and_contamination_free(self):
+        values = {"a": {8: 76.8, 16: 128.0, 32: 137.6},
+                  "c4": {8: 96.1, 16: 100.5, 32: 107.8},
+                  "ms": {8: 76.8, 16: 100.5, 32: 107.8}}
+        points = synthetic_points(values, grid=(8, 16, 32))
+        out = probe.knob_verdict(points, self.knob_numeric(("a", "c4", "ms")))
+        self.assertEqual(out["label"], "KNOB-AT-LEAST")
+        self.assertEqual(out["impl"], "ms")
+        self.assertTrue(out["arms"]["ms"]["contamination_ok"])
+        self.assertFalse(out["arms"]["c4"]["contamination_ok"])
+
+    def test_switch_rescues_contaminating_kernel(self):
+        values = {"a": {8: 76.8, 16: 128.0, 32: 137.6},
+                  "f": {8: 96.0, 16: 90.0, 32: 95.0},
+                  "f-sw": {8: 76.8, 16: 90.0, 32: 95.0}}
+        points = synthetic_points(values, grid=(8, 16, 32))
+        out = probe.knob_verdict(points, self.knob_numeric(("a", "f")))
+        self.assertFalse(out["arms"]["f"]["at_least"])
+        self.assertTrue(out["arms"]["f-sw"]["at_least"])
+        self.assertEqual(out["impl"], "f-sw")
+
+    def test_no_knob_when_nothing_beats_baseline(self):
+        values = {"a": {m: 128.0 for m in (8, 16, 32)},
+                  "ms": {m: 129.0 for m in (8, 16, 32)},
+                  "f-sw": {m: 129.0 for m in (8, 16, 32)}}
+        points = synthetic_points(values, grid=(8, 16, 32))
+        out = probe.knob_verdict(points, self.knob_numeric(("a", "ms")))
+        self.assertEqual(out["label"], "NO KNOB")
+
+    def test_split_row_knob_is_reported_but_cannot_win(self):
+        values = {"a": {8: 76.8, 16: 128.0, 32: 137.6},
+                  "s15": {16: 166.0}}
+        points = synthetic_points(values, grid=(8, 16, 32))
+        out = probe.knob_verdict(points, self.knob_numeric(("a", "s15"), grid=(16,)))
+        self.assertFalse(out["arms"]["s15"]["at_least"])
+        self.assertFalse(out["arms"]["s15"]["complete"])
+        self.assertAlmostEqual(out["arms"]["s15"]["w"]["16"], 166.0)
+
+
 class TestFrozenConstants(unittest.TestCase):
     def test_environment_constants(self):
         self.assertEqual(probe.WARM, 5)
@@ -407,7 +503,8 @@ class TestFrozenConstants(unittest.TestCase):
         self.assertEqual(probe.DISK_MIN_GB, 8.0)
         self.assertEqual(probe.ARM_BUDGET_S["ladder"], 1200.0)
         self.assertEqual(probe.ARM_BUDGET_S["f"], 1800.0)
-        self.assertLessEqual(sum(v for k, v in probe.ARM_BUDGET_S.items() if k != "f"), 1800.0)
+        self.assertLessEqual(sum(v for k, v in probe.ARM_BUDGET_S.items()
+                                 if k not in ("f", "knobs")), 1800.0)
 
 
 if __name__ == "__main__":

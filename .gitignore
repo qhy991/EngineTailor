@@ -31,6 +31,8 @@ __pycache__/
 # #392 round 68: owner named this exact path for the board triage ledger (80 issues
 # + 17 PRs); same one-off exception, same reason as the line above.
 !/runs/board-triage-20261115/REPORT.md
+# #540 round 122: owner named PLAN.md as the pre-measurement pre-registration.
+!/runs/dlite-proj-gemm-knobs-20261118/PLAN.md
 /reports/*/**
 !/reports/*/**/
 !/reports/*/*.md

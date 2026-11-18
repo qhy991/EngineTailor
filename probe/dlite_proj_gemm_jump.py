@@ -101,10 +101,22 @@ DISK_MIN_GB = 8.0
 PREFLIGHT_SWAP_MB = 3000.0
 PREFLIGHT_MAX_LOAD = 4.0
 PROCESS_TIMEOUT_S = 1200.0
-ARM_BUDGET_S = {"ladder": 1200.0, "head": 180.0, "mlx0324": 360.0, "f": 1800.0, "capture": 60.0}
+ARM_BUDGET_S = {"ladder": 1200.0, "head": 180.0, "mlx0324": 360.0, "f": 1800.0,
+                "capture": 60.0, "knobs": 1200.0}
 
 IMPL_ORDER = ("a", "c4", "b", "c1", "c2", "c3", "d8", "d32")
 IMPL_ALL = IMPL_ORDER + ("e", "f", "gx")
+
+# Round 122 (issue #540): the M>=16 knob probe is a separate arm. It reuses the
+# frozen shape inventory and timing unit above, but has its own pre-registration
+# (runs/dlite-proj-gemm-knobs-20261118/PLAN.md) and its own thresholds. The #533
+# verdict constants stay untouched.
+KNOB_M_GRID = (1, 4, 8, 12, 15, 16, 20, 32)   # a / c4 / ms switch points
+KNOB_AT_LEAST_MS = 110.0                       # minimum useful M=16 projection
+KNOB_STRONG_MS = 85.0                          # the #533 FIXABLE line
+KNOB_SPLIT = (16,)                             # row split 15+1 measured at M=16 only
+KNOB_IMPLS = ("a", "c4", "ms", "f", "gx", "s15")
+KNOB_COMPOSITES = ("f-prod", "gx-prod", "f-sw", "gx-sw")
 IMPL_LABELS = {
     "a": "production nn.Linear (x @ w.T)",
     "b": "pre-transposed weight (x @ w_t)",
@@ -117,6 +129,8 @@ IMPL_LABELS = {
     "e": "production path under MLX 0.32.4 (isolated venv)",
     "f": "mx.fast.metal_kernel skinny GEMM (gemv_wide port, grid_x=1)",
     "gx": "same kernel with grid_x=ceil(M/5) (MLX's own chunk parallelism)",
+    "ms": "M switch: production for M <= 15, transposed orientation for M >= 16",
+    "s15": "row split at M=16: one 15-row call + one 1-row call (two weight streams)",
 }
 ARMS = {
     "ladder": (("ladder-fwd", "fwd"), ("ladder-rev", "rev")),
@@ -124,6 +138,7 @@ ARMS = {
     "mlx0324": (("mlx0324-fwd", "fwd"),),
     "f": (("f-fwd", "fwd"),),
     "capture": (("capture", "fwd"),),
+    "knobs": (("knobs-fwd", "fwd"), ("knobs-rev", "rev")),
 }
 GEMV_WIDE_MAX_M = 15              # MLX 0.32.3 gemv_wide_config: passes = ceil(M/5) <= 3
 
@@ -363,6 +378,76 @@ def decide(points, numeric):
             "missing_full_grid": [i for i in IMPL_ALL if i not in complete]}
 
 
+def _knob_impl_at(impl, m):
+    """Concrete implementation a round-122 composite arm uses at row count m."""
+    if impl in ("f-prod", "gx-prod"):
+        return "a" if m <= 1 else ("f" if impl == "f-prod" else "gx")
+    if impl in ("f-sw", "gx-sw"):
+        return "a" if m <= 15 else ("f" if impl == "f-sw" else "gx")
+    return impl
+
+
+def knob_value(points, impl, m):
+    return aggregate(points, _knob_impl_at(impl, m), m)
+
+
+def knob_verdict(points, numeric):
+    """PLAN section 7 of runs/dlite-proj-gemm-knobs-20261118 (frozen).
+
+    ``numeric`` maps (impl, shape, M) -> bool for M in {8, 16, 32}.
+    """
+    arms = KNOB_IMPLS + KNOB_COMPOSITES
+    base = {m: aggregate(points, "a", m) for m in (8, 16, 32)}
+    rows = {}
+    for impl in arms:
+        w = {m: knob_value(points, impl, m) for m in (8, 16, 32)}
+        if impl == "s15":
+            # The split calls production for 15 rows and 1 row; it only has a
+            # point at M=16, where the M<=8 contamination rule is the a path.
+            w[8] = base[8]
+        numeric_ok = all(
+            knob_numeric_ok(numeric, impl, m) for m in ((16,) if impl == "s15" else (8, 16, 32)))
+        contamination = (w[8] is not None and base[8] is not None
+                         and w[8] <= SLOWDOWN_TOL * base[8])
+        complete = all(w[m] is not None for m in (8, 16, 32))
+        strong = bool(complete and contamination and numeric_ok
+                      and w[16] <= KNOB_STRONG_MS and w[32] <= KNOB_STRONG_MS)
+        at_least = bool(complete and contamination and numeric_ok
+                        and w[16] <= KNOB_AT_LEAST_MS)
+        rows[impl] = {"w": {str(m): w[m] for m in w if w[m] is not None},
+                      "used_at": {str(m): _knob_impl_at(impl, m)
+                                  for m in (8, 16, 32)},
+                      "contamination_ok": contamination, "numeric_ok": numeric_ok,
+                      "complete": complete, "strong": strong, "at_least": at_least}
+    strong = [i for i in arms if rows[i]["strong"]]
+    at_least = [i for i in arms if rows[i]["at_least"]
+                and rows[i]["w"].get("16") is not None]
+    improved = [i for i in arms
+                if rows[i]["w"].get("16") is not None and base[16] is not None
+                and rows[i]["w"]["16"] < base[16]]
+    if strong:
+        label = "KNOB-STRONG"
+        best = min((rows[i]["w"]["16"], i) for i in strong)
+    elif at_least:
+        label = "KNOB-AT-LEAST"
+        best = min((rows[i]["w"]["16"], i) for i in at_least)
+    elif improved:
+        label = "PARTIAL"
+        best = min((rows[i]["w"]["16"], i) for i in improved)
+    else:
+        label, best = "NO KNOB", (None, None)
+    return {"label": label, "impl": best[1], "best_16_ms": best[0],
+            "baseline_a_16_ms": base[16], "strong_ms": KNOB_STRONG_MS,
+            "at_least_ms": KNOB_AT_LEAST_MS, "arms": rows}
+
+
+def knob_numeric_ok(numeric, impl, m):
+    if m not in NUM_MS:
+        return True
+    concrete = _knob_impl_at(impl, m)
+    return all(numeric.get((concrete, shape, m), False) for shape in SHAPE_ORDER)
+
+
 # ---------------------------------------------------------------------------
 # Shape / point plans
 # ---------------------------------------------------------------------------
@@ -398,6 +483,18 @@ def plan_points(arm, direction):
             for shape in rows:
                 for m in M_GRID:
                     points.append({"impl": impl, "shape": shape["id"], "M": m})
+    elif arm == "knobs":
+        for impl in ("a", "c4", "ms"):
+            for shape in rows:
+                for m in KNOB_M_GRID:
+                    points.append({"impl": impl, "shape": shape["id"], "M": m})
+        for impl in ("f", "gx"):
+            for shape in rows:
+                for m in M_GRID:
+                    points.append({"impl": impl, "shape": shape["id"], "M": m})
+        for shape in rows:
+            for m in KNOB_SPLIT:
+                points.append({"impl": "s15", "shape": shape["id"], "M": m})
     elif arm == "capture":
         points = []
     else:
@@ -427,6 +524,9 @@ def plan_json():
         "pool": {r["id"]: pool_size(r) for r in rows},
         "gemv_wide_max_m": GEMV_WIDE_MAX_M,
         "gemv_wide_eligible_m": [m for m in M_GRID if gemv_wide_eligible(m)],
+        "knobs": {"m_grid": list(KNOB_M_GRID), "split_m": list(KNOB_SPLIT),
+                  "impls": list(KNOB_IMPLS), "composites": list(KNOB_COMPOSITES),
+                  "at_least_ms": KNOB_AT_LEAST_MS, "strong_ms": KNOB_STRONG_MS},
         "arms": {arm: {"schedule": label_dirs, "budget_s": ARM_BUDGET_S[arm],
                        "points_per_process": len(plan_points(arm, "fwd"))}
                  for arm, label_dirs in ARMS.items()},
@@ -446,11 +546,11 @@ _KERNEL_SOURCE = r"""
     const int rows_per_simdgroup = 32 / kl;
     const int num_simdgroups = kl / 8;
     const int rows_per_tg = rows_per_simdgroup * num_simdgroups;
-    const int in_vec_size = k_in[0];
-    const int out_vec_size = n_out[0];
-    const int rows = m_in[0];
-    const int matrix_ld = ld_in[0];
-    const int vector_ld = vld_in[0];
+    const int in_vec_size = k_in;
+    const int out_vec_size = n_out;
+    const int rows = m_in;
+    const int matrix_ld = ld_in;
+    const int vector_ld = vld_in;
 
     const short k_lane = thread_index_in_simdgroup % kl;
     const short sg_row = thread_index_in_simdgroup / kl;
@@ -591,6 +691,20 @@ class Runner:
             return total
         if impl == "c4":
             return mx.contiguous((entry["w"] @ x.T).T)
+        if impl == "ms":
+            # Caller-side M switch: keep the fast gemv_wide route for M <= 15 and
+            # use the transposed orientation for M >= 16 (no MLX source change).
+            if x.shape[0] >= 16:
+                return mx.contiguous((entry["w"] @ x.T).T)
+            return entry["call"](x)
+        if impl == "s15":
+            # The Part-A padding/splitting knob, measured at M=16: one 15-row call
+            # plus one 1-row call. Two full weight streams.
+            if x.shape[0] != 16:
+                raise ValueError("s15 is only defined at M=16")
+            head = entry["call"](x[:15])
+            tail = entry["call"](x[15:])
+            return mx.concatenate([head, tail], axis=0)
         if impl in ("d8", "d32"):
             target = pad_target(x.shape[0], 8 if impl == "d8" else 32)
             if target == x.shape[0]:
@@ -608,7 +722,7 @@ class Runner:
         k, n = shape["K"], shape["N"]
         if self.kernel is None:
             self.kernel = mx.fast.metal_kernel(
-                name="gemv_wide_jump",
+                name="gemv_wide_knobs",
                 input_names=["mat", "in_vec", "k_in", "n_out", "m_in", "ld_in", "vld_in"],
                 output_names=["out_vec"],
                 source=_KERNEL_SOURCE,
@@ -985,7 +1099,7 @@ def selftest():
     den = float(mx.abs(ref).max().item()) + 1e-30
     out = {"shape": fake, "impls": {}, "glue_ms": None}
     ok = True
-    for impl in IMPL_ORDER:
+    for impl in IMPL_ORDER + ("ms",):
         y = runner.apply(impl, x, runner.pool(fake)[0], fake)
         mx.eval(y)
         if tuple(y.shape) != tuple(reference.shape):
@@ -995,6 +1109,15 @@ def selftest():
         rel = float(mx.abs(y.astype(mx.float32) - ref).max().item()) / den
         out["impls"][impl] = {"max_rel_vs_a": rel}
         ok = ok and rel <= 2e-2
+    # Round-122 split knob exists only at M=16; check its code path on CPU.
+    x16 = runner.inputs(fake)[0, :16]
+    y16 = runner.apply("s15", x16, runner.pool(fake)[0], fake)
+    ref16 = runner.apply("a", x16, runner.pool(fake)[0], fake)
+    mx.eval(y16, ref16)
+    den16 = float(mx.abs(ref16.astype(mx.float32)).max().item()) + 1e-30
+    rel16 = float(mx.abs(y16.astype(mx.float32) - ref16.astype(mx.float32)).max().item()) / den16
+    out["impls"]["s15"] = {"max_rel_vs_a": rel16, "M": 16}
+    ok = ok and rel16 <= 2e-2
     glue = runner.glue(fake, 8)
     out["glue_ms"] = median_and_iqr(glue["reps_ms"])[0]
     timed = runner.chain("a", fake, 8)
@@ -1009,8 +1132,11 @@ def selftest():
 # Summarize (no MLX; recomputes summary.json from process receipts)
 # ---------------------------------------------------------------------------
 
+_IMPL_RANK = IMPL_ALL + KNOB_IMPLS + KNOB_COMPOSITES
+
+
 def _impl_rank(impl):
-    return IMPL_ALL.index(impl) if impl in IMPL_ALL else len(IMPL_ALL)
+    return _IMPL_RANK.index(impl) if impl in _IMPL_RANK else len(_IMPL_RANK)
 
 
 def summarize(archive):
@@ -1075,11 +1201,13 @@ def summarize(archive):
         "numeric": numeric_rows,
         "numeric_valid": {f"{impl}|{shape}|{m}": ok for (impl, shape, m), ok in numeric.items()},
         "verdict": decide(points, numeric),
+        "knob_verdict": knob_verdict(points, numeric),
         "arms": arms, "generated_at": _iso(),
     }
     path = archive / "summary.json"
     path.write_text(json.dumps(summary, indent=1, sort_keys=True) + "\n")
     print(json.dumps({"wrote": str(path), "verdict": summary["verdict"],
+                      "knob_verdict": summary["knob_verdict"],
                       "reconciliation": summary["reconciliation"],
                       "aggregates": summary["aggregates"]}, indent=1, sort_keys=True))
     return 0
