@@ -13,6 +13,11 @@ that host was identical to `rev-list --count BASE..HEAD == 0`.  Asking only
 
 Every repository here is built in a tmp dir with a real squash merge, so the
 tests exercise the script's own verdicts rather than restating its source.
+
+Round 121 (#537) made the evidence content-level: a squash *message* match no
+longer authorises removal, because a hunk can be rewritten before the squash
+(leftover-fix-2eb877ed2996).  `test_message_match_is_refuted_when_a_hunk_did_not_land`
+and `test_modified_only_branch_survives_later_drift` pin the two directions.
 """
 from __future__ import annotations
 
@@ -24,7 +29,8 @@ import pytest
 
 
 REPO = Path(__file__).resolve().parents[1]
-SCRIPT = REPO / "scripts" / "prune-merged-worktrees.sh"
+SCRIPT = Path(os.environ.get("PRUNE_SCRIPT",
+                                 str(REPO / "scripts" / "prune-merged-worktrees.sh")))
 
 ENV = {
     **os.environ,
@@ -116,9 +122,12 @@ def test_squash_merged_branch_is_prunable(origin: Path) -> None:
 
 
 def test_squash_verdict_names_its_evidence(origin: Path) -> None:
+    """Round 121: the evidence is the commit at which the branch's changed-path
+    bytes appear on BASE, not just a matching squash message."""
     tree = work_branch(origin, "feature")
     squash_merge(origin, "feature", pr=102)
-    assert "(squash)" in verdict(prune(origin), tree)
+    line = verdict(prune(origin), tree)
+    assert "merged: content at " in line
 
 
 def test_fast_forward_merged_branch_is_refused_by_design(origin: Path) -> None:
@@ -146,6 +155,39 @@ def test_unmerged_branch_is_kept(origin: Path) -> None:
     commit(origin, "other.txt", "elsewhere\n", "an unrelated commit on main")
     line = verdict(prune(origin), tree)
     assert "SKIP" in line and "not found on main" in line
+
+
+def test_modified_only_branch_survives_later_drift(origin: Path) -> None:
+    """A branch can own a change to an existing file only.  The content check
+    matches the bytes at the squash commit, so a later main commit on the same
+    file must not make the landed squash look unmerged."""
+    tree = origin.parent / "feature"
+    git(origin, "worktree", "add", "-q", "-b", "feature", str(tree), "main")
+    (tree / "README").write_text("base plus the branch's line\n")
+    git(tree, "add", "README")
+    git(tree, "commit", "-qm", "feature: edit the shared file")
+    (tree / "README").write_text("base plus the branch's line\nand the branch's second line\n")
+    git(tree, "add", "README")
+    git(tree, "commit", "-qm", "feature: extend the shared file")
+    squash_merge(origin, "feature", pr=112)
+    commit(origin, "README",
+           "base plus the branch's line\nand the branch's second line\nand a later main line\n",
+           "main: moves on after the squash")
+    line = verdict(prune(origin), tree)
+    assert "WOULD REMOVE" in line and "content at" in line
+
+
+def test_message_match_is_refuted_when_a_hunk_did_not_land(origin: Path) -> None:
+    """Round 121's leftover-fix-2eb877ed2996 shape: the squash message lists the
+    branch's subject, but a hunk was rewritten before the squash, so the branch
+    content is NOT on main.  A subject-only heuristic would delete that work."""
+    tree = work_branch(origin, "feature", commits=1)
+    commit(origin, "feature-0.txt", "a different version of the work\n",
+           "feature: step 0 (#111)")
+    line = verdict(prune(origin), tree)
+    assert "SKIP" in line
+    assert "squash message matches but the branch content is not on main" in line
+    assert "WOULD REMOVE" not in line
 
 
 def test_partially_merged_branch_is_kept(origin: Path) -> None:
