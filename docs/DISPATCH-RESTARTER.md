@@ -36,7 +36,8 @@ worker 会话，不再被 `msa-orchestrator` 项目会话压住。第 130 轮（
 7. 每个 tick 一行日志：UTC 时间、当时 `max(rowid)`、距上次变化的分钟数、poller 游标的分钟数、
    `armed`、`action`。
 
-实现是 `orchestrate/dispatch_restarter.sh`，**41 行**（`wc -l`；第 130 轮 +15 行，其中重启后验证 11 行）。
+实现是 `orchestrate/dispatch_restarter.sh`，**43 行**（`wc -l`；第 130 轮 +15 行，其中重启后验证 11 行；
+第 131 轮 +2 行注释、tmux 变量 `TMUX` 改名 `TMUX_BIN`）。
 
 ### 为什么第 130 轮加 poller 游标
 
@@ -107,6 +108,15 @@ restarter 必须在 `dsh-multi-sa` **之外**的 tmux session：重启 dsh 只�
 
 调参（默认值就是生产值）：`DSH_RESTARTER_STALE`（1200s）、`DSH_RESTARTER_VERIFY_WAIT`（120s）、
 `DSH_RESTARTER_TMUX`（测试 stub 用）。`DSH_RESTARTER_NOW` 见 dry-run。
+
+**第 131 轮（#568）的变量名修复**：脚本调用 tmux 的变量从 `TMUX` 改成 `TMUX_BIN`。tmux 自己会给
+pane 导出 `TMUX=<socket>`；旧脚本的 `TMUX=` 赋值会把这个导出值覆盖成二进制路径，于是 tmux 客户端
+报 `error connecting to /opt/homebrew/bin/tmux (Socket operation on non-socket)`，`kill-session` /
+`new-session` 都失败——`pkill` 仍会杀掉 dsh，但新进程起不来，只能等 5 分钟 guard 兜底，且
+`restart-failed` 会重新武装、10 分钟后可能再杀一次。当前生产 `restarter` 会话恰好没有导出 `TMUX`
+所以没踩到；按上面的安装命令**从 tmux 会话里**重建 restarter 就会踩到。改名后 ambient `TMUX`
+不再被覆盖（没有时走默认 socket），两种情况都正常，回归测试见
+`tests/test_dispatch_restarter.py::test_exported_tmux_socket_is_not_overwritten_by_the_script`。
 
 ```sh
 tmux has-session -t restarter && echo alive          # 它自己活着吗

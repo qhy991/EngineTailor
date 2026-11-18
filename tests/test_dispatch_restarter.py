@@ -33,7 +33,7 @@ ENGINETAILOR_WORKER = "--Users-haiyan-mini-src-EngineTailor-shell-channel-heal-9
 ANE_WEAVE_WORKER = "--Users-haiyan-mini-src-ane-weave-hardware-lut-axis-380cb4a22ef1--"
 
 STUB_TMUX = """#!/bin/sh
-printf '%s\\n' "$*" >> "$TMUX_LOG"
+printf 'TMUX=%s %s\\n' "${TMUX:-<unset>}" "$*" >> "$TMUX_LOG"
 if [ "$1" = new-session ] && [ "${STUB_FAIL:-0}" = 1 ]; then exit 1; fi
 if [ "$1" = new-session ] && [ -n "${STUB_NEW_CURSOR:-}" ]; then
   sqlite3 "$STUB_DB" "update kv set value = '\\"' || '$STUB_NEW_CURSOR' || '\\"' where key = 'github-since'"
@@ -253,6 +253,29 @@ class RestarterRegressionTests(unittest.TestCase):
         rowid, _changed, armed, restarted = self.state.read_text().split()
         self.assertEqual(("538", "0"), (rowid, armed))
         self.assertAlmostEqual(self.now, int(restarted), delta=30)
+
+    def test_exported_tmux_socket_is_not_overwritten_by_the_script(self):
+        """#568: the restarter may itself run inside a tmux session, so TMUX is
+        exported by tmux. The script used that name for the tmux binary; its
+        assignment then replaced the client's socket with the binary path, so
+        `new-session` failed with `error connecting to ... (Socket operation on
+        non-socket)`, and `restart-failed` re-armed the episode."""
+        self.write_state(538, changed_ago=1260)
+        self.set_cursor(self.now - 1800)
+
+        result = self.run_tick(
+            dry=False,
+            env_extra={
+                "TMUX": "/tmp/restarter-sentinel.sock",
+                "STUB_NEW_CURSOR": iso(self.now + 30),
+            },
+        )
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("action=restart-ok", self.actions())
+        self.assertIn(
+            "TMUX=/tmp/restarter-sentinel.sock new-session", self.tmux_calls()
+        )
 
     def test_restart_is_ineffective_when_cursor_stays_frozen(self):
         self.write_state(538, changed_ago=1260)
