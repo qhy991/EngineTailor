@@ -1,8 +1,13 @@
 #!/bin/sh
-# Replay the #559 restarter criterion on 2026-11-18 (local Asia/Shanghai).
-# Input: today's real trigger_thread rows + session write times recovered from
-# the session JSONL record timestamps. Output: one restart per stall, at
-# 20-25 minutes after the last observed activity, plus the worker-active skip.
+# Replay the rowid + worker-session half of the #559 criterion on 2026-11-18
+# (local Asia/Shanghai). Input: today's real trigger_thread rows + session write
+# times recovered from the session JSONL record timestamps. Output: one restart
+# per stall, at 20-25 minutes after the last observed activity, plus the
+# worker-active skip.
+# Round 130 (#565) added a third condition: kv['github-since'] must also be stale.
+# No historical cursor values were recorded, so this replay cannot decide it; it
+# reports the earliest tick the other two conditions would allow. A window that
+# was quiet rather than stalled would now skip.
 set -eu
 DB=${DSH_RESTARTER_DB:-$HOME/.dsh/state/multi-sa/projects/engine-tailor/orchestrator.sqlite}
 SESS=${DSH_RESTARTER_SESSIONS:-$HOME/.dsh/sessions}
@@ -91,4 +96,4 @@ done <"$tmp/windows"
 echo
 echo "stalls replayed: $n (owner-confirmed: $confirmed; earlier windows are reconstructed from trigger gaps)"
 echo "skip control: worker session wrote until 21:01:05, so the 20:26:52-21:01:07 gap produced 0 restarts"
-[ "$fail" -eq 0 ] && echo 'REPLAY PASS' || { echo 'REPLAY FAIL' >&2; exit 1; }
+[ "$fail" -eq 0 ] && echo 'REPLAY PASS (rowid + worker only; poll cursor not replayable)' || { echo 'REPLAY FAIL' >&2; exit 1; }

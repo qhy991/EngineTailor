@@ -1,34 +1,58 @@
 # 派单通道重启器（dispatch restarter）
 
 第 127 轮（#559）建立，第 128 轮（#561）修两个真缺陷：dry-run 不再写 state；skip 判据只认
-worker 会话，不再被 `msa-orchestrator` 项目会话压住。`orchestrate/dispatch_health.sh` 回答
-“通道现在怎么样”；本工具只回答**“现在该不该把那三行重启命令跑一遍”**。它故意只有一个判据、
-一条 SQL、一个 tmux 循环：没有 Python，没有 SQLite 状态机。
+worker 会话，不再被 `msa-orchestrator` 项目会话压住。第 130 轮（#565）把「通道是否真的停了」
+和「重启是否真的有效」落到 poller 自己的游标 `kv['github-since']` 上——它每次成功轮询都会前进，
+`max(rowid)` 只在 GitHub 有新事件时才变。`orchestrate/dispatch_health.sh` 回答“通道现在怎么样”；
+本工具回答**“现在该不该把那三行重启命令跑一遍”**，以及**“跑完到底活了没有”**。没有 Python，
+没有 SQLite 状态机。
 
-**现状（2026-11-19 02:09 +08 安装；第 128 轮 03:08 +08 换成修复副本）：已安装。** tmux session `restarter`，每 5 分钟 tick；
+**现状（2026-11-19 02:09 +08 安装；第 128 轮 03:08 +08 换成修复副本；第 130 轮的副本要重新 `install`）：已安装。** tmux session `restarter`，每 5 分钟 tick；
 稳定副本 `~/.local/bin/dispatch_restarter.sh`；状态/日志在
 `~/.dsh/state/multi-sa/dispatch-restarter/`；kill switch 是
 `~/.dsh/state/multi-sa/STOP-DISPATCH-RESTARTER`。
 
-## 1. 判据（只有一个）
+## 1. 判据
 
-每个 5 分钟 tick：
+每个 5 分钟 tick 只读两次查询：
 
-1. 只读地执行一次 `select max(rowid) from trigger_thread`。
-2. 与 state 里的 rowid 比较：变了 → `changed=now`、`armed=1`；没变 → 保留。
+1. `select max(rowid) from trigger_thread`，与 state 里的 rowid 比较：变了 → `changed=now`、`armed=1`。
+2. `select ... from kv where key='github-since'`：poller 每次成功轮询都会把它推到“这一轮开始时间 - 5s”。
 3. **同时满足**才重启：
    - `armed=1`（这个“没有进展”的 episode 还没有重启过）；
    - `now - changed >= 1200`（20 分钟没有新 trigger）；
+   - `now - github-since >= 1200`（poller 自己 20 分钟没有前进）。读不到游标时退回旧行为；
    - `find ~/.dsh/sessions -name '*.zstd' -mmin -20 \( -path '*/msa-worker-*/*' -o -path '*/--Users-*-EngineTailor-*/*' \) | head -1`
      为空（20 分钟内没有 **worker** 会话写入）。`msa-orchestrator-*` 项目状态会话不算，
      它由 dsh 主进程周期性写，通道停摆时也写；
    - `now - restarted >= 600`（重启后 10 分钟退避）。
-4. 重启后 `armed=0`，直到 `max(rowid)` 再次变化才重新 arm。这是“不重复触发”的实现：
-   一次停摆 / 一次安静期最多一次重启，不会每 30 分钟循环杀。
-5. kill switch 存在 → 只记 `disabled`，什么都不做。
-6. 每个 tick 一行日志：UTC 时间、当时 `max(rowid)`、距上次变化的分钟数、`armed`、`action`。
+4. 重启后 `armed=0`，直到 `max(rowid)` 再次变化才重新 arm：一次停摆 / 一次安静期最多一次重启。
+5. **重启后验证（第 130 轮）**：启动命令返回后等 120s，再看 `github-since` 是否前进了。
+   - 前进 → `restart-ok`（通道真的在轮询）；
+   - 没前进 → `restart-ineffective`，并 `armed=1` 重新武装，让下一个 tick 还能再试；
+   - 启动失败 → `restart-failed`，同样重新武装；
+   - 游标读不到 → `restart-unverified`（不重新武装，避免无依据的循环）。
+6. kill switch 存在 → 只记 `disabled`，什么都不做。
+7. 每个 tick 一行日志：UTC 时间、当时 `max(rowid)`、距上次变化的分钟数、poller 游标的分钟数、
+   `armed`、`action`。
 
-实现是 `orchestrate/dispatch_restarter.sh`，**26 行**（`wc -l`，第 128 轮加了 2 行：worker 过滤与 dry-run 判断）。
+实现是 `orchestrate/dispatch_restarter.sh`，**41 行**（`wc -l`；第 130 轮 +15 行，其中重启后验证 11 行）。
+
+### 为什么第 130 轮加 poller 游标
+
+只认 `max(rowid)` 会把「GitHub 没有新事件」当成「poller 停了」。2026-11-18T19:54:22Z 那次重启就是
+误报：上一次 trigger 是 19:24:00Z，20:23:26Z 才有 #564；这 29 分钟里 GitHub 本来就没有事件，
+而 poller 一直在轮询（DB 里 `github-since` 一路推进到 20:22:48.752Z）。第 130 轮的对照实验把
+“重启后没有 trigger”归因到 wrapper 的 proxy env，但 proxy 与 poller 无关：`gh api` 在
+`HTTPS_PROXY + NO_PROXY`、只有 `HTTPS_PROXY`、完全无 proxy 三种环境里都 200（1.0–1.2s）；而且
+同一 wrapper 启动的进程还在 19:54:50Z / 20:13:21Z 收下了 ane-weave 的 GitHub trigger。
+
+真正的延迟来自**一轮轮询的时长**：engine-tailor 有 220 个 14 天内的 subscribed thread，
+`pollRound` 每轮都要串行读一遍，实测 `github-since` 的相邻值相隔 **5m22s–7m27s**
+（20:27:16 → 20:34:13 → 20:39:34 → 20:47:02Z；live watcher 又测到 20:54:19Z）。
+`pollNotifications` 是每轮的第一步，所以新 trigger 要等**下一轮开始**才会被看到：#564 在
+20:23:26Z 到达时上一轮已开始（20:22:53Z），下一轮要到 20:28:5xZ，而 owner 在 20:26:54Z
+就杀了进程。手工重启看起来“立刻恢复”，只是因为它马上开了新的一轮。
 
 ### 为什么用会话文件 mtime，而不是 session.lock
 
@@ -78,7 +102,11 @@ tmux new-session -d -s restarter 'while :; do ~/.local/bin/dispatch_restarter.sh
 ```
 
 restarter 必须在 `dsh-multi-sa` **之外**的 tmux session：重启 dsh 只杀 dsh 那个 session。
-不要放 launchd（#516 的环境差异）。
+不要放 launchd（#516 的环境差异）。循环跑的是 `~/.local/bin` 的副本，所以改了仓库里的脚本要
+重新 `install` 一次才生效。
+
+调参（默认值就是生产值）：`DSH_RESTARTER_STALE`（1200s）、`DSH_RESTARTER_VERIFY_WAIT`（120s）、
+`DSH_RESTARTER_TMUX`（测试 stub 用）。`DSH_RESTARTER_NOW` 见 dry-run。
 
 ```sh
 tmux has-session -t restarter && echo alive          # 它自己活着吗
@@ -103,6 +131,11 @@ DSH_RESTARTER_DRY_RUN=1 sh orchestrate/dispatch_restarter.sh
 一次 dry-run 就把真实 restarter 解除武装；第 128 轮把 state 写入放在 dry-run 分支之外。
 
 ## 4. 11 个历史窗口 + 第 128 轮真实停摆的回放
+
+> **第 130 轮注**：下表回放的是第 128 轮判据（rowid + worker 会话）。第 130 轮加入的 poller
+> 游标门无法用历史数据回放（`kv['github-since']` 没有历史版本），所以这些 “pass” 只说明“旧判据
+> 会重启”，不等于“当时通道真的停了”。已确认 19:54:22Z 那次重启发生在健康通道上；新判据在
+> 同样的“rowid 安静 21 分钟 + 游标 3 分钟前”样本上记 `action=skip`。
 
 方法：从 live `orchestrator.sqlite` 读 `trigger_thread` 的 `(rowid, at)`；从每个 session
 `*.zstd` 的 JSONL `time` 字段恢复真实写入时刻（不是只看现在的 mtime）；按 5 分钟 tick 重放判据。
@@ -137,24 +170,25 @@ DSH_RESTARTER_DRY_RUN=1 sh orchestrate/dispatch_restarter.sh
   所有窗口仍是“最后 worker 进展 + 20–25 分钟”且各 1 次重启，`REPLAY PASS`。
 - **跳过样本**：20:26:52–21:01:07 期间 `tests-hang-fix` worker 一直在写（最后 21:01:05），
   判据 0 次重启——这是“worker 正在写时不杀”的真实样本。
-- **IDLE 安静窗口现在会重启一次**（worker 最后写 22:35:28，22:55:44 触发）：第 127 轮压住它的是
-  项目会话 22:40:34 的写入，本来就不是 worker 活动。这是 §5.1 已经写明的“纯空闲也可能重启一次”
-  的代价；`armed=0` 保证一次安静期只重启一次。
+- **IDLE 安静窗口**（worker 最后写 22:35:28，22:55:44 触发）：第 127 轮压住它的是项目会话
+  22:40:34 的写入，本来就不是 worker 活动。第 130 轮之后它也不会再重启——只要 poller 游标在前进，
+  §1 的第三项就把它挡下。
 
 ## 5. 边界（简单换来的代价）
 
-1. **分不清“通道停了”和“没人派单”**：`max(rowid)` 20 分钟不动 + 没有 worker 写，就重启。
-   一次安静期最多一次（`armed` 只在 rowid 变化后重置），所以不会每 30 分钟循环杀；
-   但一次纯空闲仍可能被重启一次（复现表 IDLE 行：22:35:28 后无 worker 写，22:55:44 重启一次）。
-   第 128 轮之后项目会话的写入不再把这种空闲误报成“还有活”。
+1. **分不清“通道停了”和“没人派单”**：第 130 轮起由 poller 游标分开（见 §1）。剩余盲区：
+   游标只在 `pollNotifications` 成功后写，所以 GitHub API 连续失败（token 掉了、网络断了）也会让
+   游标停住，重启救不了——这时会记 `restart-ineffective` 并每 ~10 分钟重试一次，日志里能看出来。
 2. **20 分钟不写 ≠ worker 不在跑**：长工具调用 / 长测试可以 20 分钟不写 session 文件，
    这时会被当成没有活。要跑 >20 分钟的静默命令，先 `touch` kill switch。这是 #515 的同一个盲区，
    只是从“锁”换成了“mtime”。
-3. **重启失败不会重试**：如果重启后 poller 仍不工作、又没有新 trigger（`max(rowid)` 不变），
-   `armed` 不会重置，脚本不会再杀。需要人看日志/手动处理。这是“一次停摆一次重启”的代价。
+3. **重启失败现在会重试**：第 130 轮起 `restart-ineffective` / `restart-failed` 会重新武装，
+   所以“进程起来了但 poller 没跑”不再无声成功。代价是故障不是重启能修的时候，它每 ~10 分钟杀一次；
+   介意就 `touch` kill switch。
 4. **进程级**：重启 dsh 会同时中断同进程的 ane-weave；判据只读 engine-tailor 的 DB。
 5. **主机路径固定**：`/Users/haiyan-mini/...`；换机器要改重启命令。
-6. 不解释“为什么 poller 会卡”；本工具只做恢复，不诊断。
+6. 不解释“为什么 poller 会卡”；本工具只做恢复 + 一次重启后的自证，不诊断。一轮 5–7 分钟的
+   poller 延迟（220 个 subscribed thread）是已知来源，修它属于 dsh-superagent 侧，不在本脚本内。
 
 ## 6. 回退
 
