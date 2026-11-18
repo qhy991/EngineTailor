@@ -16,7 +16,9 @@ tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 sqlite3 -separator ' ' "$DB" "select rowid, cast(strftime('%s',at) as integer) from trigger_thread order by rowid" >"$tmp/rows"
 # Only sessions with a file mtime on/after the first stall can have writes in today's windows.
 touch -t 202611180500 "$tmp/ref"
-find "$SESS" -name '*.zstd' -newer "$tmp/ref" -print0 2>/dev/null |
+# Same worker-only predicate as dispatch_restarter.sh: project-state msa-orchestrator sessions
+# are written by the dsh main process even while the dispatch channel is stalled.
+find "$SESS" -name '*.zstd' -newer "$tmp/ref" \( -path '*/msa-worker-*/*' -o -path '*/--Users-*-EngineTailor-*/*' \) -print0 2>/dev/null |
   xargs -0 -n1 "$ZSTD" -dc 2>/dev/null |
   grep -o '"time":[0-9]*' | cut -d: -f2 |
   awk '$1>1000000000000{print int($1/1000)}' | sort -n | uniq >"$tmp/writes"
@@ -34,6 +36,7 @@ W8|2026-11-18 17:55:28|2026-11-18 19:00:23|2026-11-18 19:00:23|1|inferred
 W9|2026-11-18 19:37:54|2026-11-18 20:26:52|2026-11-18 20:23:33|1|confirmed #9
 W10|2026-11-18 21:24:00|2026-11-18 21:55:17|2026-11-18 21:53:31|1|confirmed #10
 W11|2026-11-18 23:24:07|2026-11-18 23:55:14|2026-11-18 23:53:35|1|confirmed #11
+W12|2026-11-19 02:23:05|2026-11-19 02:53:39|2026-11-19 02:53:39|1|confirmed #12 (today)|2026-11-19 02:24:20
 SKIP|2026-11-18 20:26:52|2026-11-18 21:01:07|2026-11-18 21:01:07|0|worker active
 IDLE|2026-11-18 22:00:44|2026-11-18 23:00:33|2026-11-18 23:00:33|0|quiet gap
 EOF
@@ -41,15 +44,18 @@ EOF
 echo '| window | stall start | last progress | first restart | latency | restarts | verdict |'
 echo '|---|---|---|---|---:|---:|---|'
 fail=0; n=0; confirmed=0
-while IFS='|' read -r label s e cap extend note; do
+while IFS='|' read -r label s e cap extend note anchor; do
   se=$(date -j -f "%Y-%m-%d %H:%M:%S" "$s" +%s)
   ee=$(date -j -f "%Y-%m-%d %H:%M:%S" "$e" +%s)
   ce=$(date -j -f "%Y-%m-%d %H:%M:%S" "$cap" +%s)
+  # Optional anchor = the real 5-minute tick phase; default keeps the old s+tick grid.
+  ae=$(date -j -f "%Y-%m-%d %H:%M:%S" "${anchor:-$s}" +%s)
   rid=$(awk -v s="$se" '$2<=s{r=$1} END{print r+0}' "$tmp/rows")
-  out=$(awk -v s="$se" -v end="$ee" -v cap="$ce" -v tick="$TICK" -v stall="$STALL" -v back="$BACK" -v extend="$extend" '
+  out=$(awk -v s="$se" -v ae="$ae" -v end="$ee" -v cap="$ce" -v tick="$TICK" -v stall="$STALL" -v back="$BACK" -v extend="$extend" '
     { w[++n]=$1 }
     END {
-      t=s+tick; first=0; firstlw=0; count=0; lr=0; armed=1
+      t=ae-tick; while (t<=s) t+=tick
+      first=0; firstlw=0; count=0; lr=0; armed=1
       limit=extend ? end+900 : end
       while (t<=limit) {
         lw=0
