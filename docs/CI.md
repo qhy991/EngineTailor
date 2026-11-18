@@ -72,3 +72,54 @@ The `bash -n` loop currently fails on two `#!/bin/zsh` scripts tracked as
 `*.sh` (`experiments/qwen-image21-round25b-*/run_ab.sh`). That is a
 repository-side red, not a local environment fault; it is being surveyed
 separately and is not caused by the billing block.
+
+## The complete-suite baseline is environment-bound
+
+`python -m unittest discover -s tests` silently skips every module-level
+`def test_*` function: the census in `runs/test-inventory-20261118/RESULT.md`
+measured 1,565 of them, and `scripts/test_inventory.py census` still reports the
+current number. `scripts/run-tests.sh` runs pytest instead, and `--baseline`
+lets a tree with known environment-only failures gate on *new* failures only.
+
+A baseline is not a property of the repository, so the tool binds it to the
+machine that recorded it. `scripts/test_inventory.py baseline --write` stores
+the Python major.minor, the platform identity (`system/machine`, with the full
+`platform.platform()` string kept for humans), the pytest version and the
+installed pytest plugin entry points. `--check` refuses (exit 2) instead of
+comparing when any of those differ, naming every mismatched field:
+
+```bash
+scripts/run-tests.sh --python /path/to/ci-python --write-baseline tests/baselines/ci-cpu.json
+scripts/run-tests.sh --python /path/to/ci-python --baseline tests/baselines/ci-cpu.json
+```
+
+A patch-level Python or OS change is deliberately *not* a mismatch — otherwise
+a `ubuntu-latest` image refresh would redden every open PR — while a different
+minor Python, OS/architecture, pytest version or plugin set is. That refusal is
+the point: a Mac baseline carried to an Ubuntu runner either reports CI-only
+failures as new (red) or hides them in the recorded set (silent). Do not weaken
+it to make a check green; regenerate the baseline in the environment that runs
+the tests.
+
+### The pending workflow switch
+
+The switch is a one-hunk change, but only a person with the `workflow` token
+scope can push it; `Open-Cake` has `gist/read:org/repo`, so GitHub rejects
+`.github/workflows/*` (`without workflow scope`). The runner must also have a
+live billing setting: while the account annotation says the job was not
+started, no step runs and the change cannot be verified.
+
+```yaml
+-      - name: Control-plane unit tests
+-        run: python -m unittest discover -s tests -v
++      - name: Complete pytest suite (new failures only)
++        run: scripts/run-tests.sh --baseline tests/baselines/ci-cpu.json
++        timeout-minutes: 30
+```
+
+Prerequisites, all verifiable from a runner: Pillow added to the `pip install`
+line (six image gates import it), the job timeout raised or split (the full
+suite takes longer than 15 minutes), and `ci-cpu.json` generated *on the
+runner* with `--write-baseline`, then reviewed entry by entry. The mlx-only
+tests already skip with a reason on a host without mlx (#529), so an Ubuntu
+runner does not need a baseline entry for them.

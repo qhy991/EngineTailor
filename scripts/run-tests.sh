@@ -23,13 +23,14 @@
 #   0  every test passed, or (with --baseline) no failure is new
 #   1  a test failed, a module failed to import, or (with --baseline) a new
 #      failure appeared
-#   2  the script could not run pytest, pytest was interrupted, or an option
-#      or baseline file is invalid
+#   2  the script could not run pytest, pytest was interrupted, an option is
+#      invalid, or the baseline was recorded on a different environment
 #
 # A baseline is environment-specific: record and compare it with the same
-# interpreter and pytest plugin set.  `scripts/test_inventory.py baseline`
-# stores that metadata with the failure set.  The script runs from the
-# repository root, so FILE and --junit paths are relative to that root.
+# interpreter, platform and pytest plugin set.  `scripts/test_inventory.py`
+# stores that metadata with the failure set and `--baseline` refuses (exit 2)
+# to compare across environments.  The script runs from the repository root, so
+# FILE and --junit paths are relative to that root.
 
 set -euo pipefail
 

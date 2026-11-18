@@ -16,6 +16,11 @@ unchanged by traceback formatting or ``-q``).  The same command parses it:
     python scripts/test_inventory.py baseline --junit report.xml --write known.json
     python scripts/test_inventory.py baseline --junit report.xml --check known.json
 
+A recorded baseline carries its interpreter, platform, pytest version and
+pytest plugin set.  ``--check`` refuses (exit 2) to compare a baseline recorded
+on a different environment, because the same node id can pass on one machine
+and fail on another; see docs/CI.md.
+
 The script is deliberately stdlib-only and read-only: it never imports the
 test modules, so it works where torch, MLX or model weights are absent.
 """
@@ -34,7 +39,7 @@ from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-BASELINE_SCHEMA = 1
+BASELINE_SCHEMA = 2
 
 
 # ---------------------------------------------------------------------------
@@ -323,11 +328,7 @@ def _write_baseline(path: Path, failures: Sequence[Failure], counts: Dict[str, i
     payload = {
         "schema": BASELINE_SCHEMA,
         "recorded_at": datetime.now().astimezone().isoformat(timespec="seconds"),
-        "environment": {
-            "python": platform.python_version(),
-            "platform": platform.platform(),
-            "pytest": _pytest_version(),
-        },
+        "environment": _current_environment(),
         "counts": counts,
         "failures": {item.nodeid: item.reason for item in failures},
     }
@@ -345,6 +346,85 @@ def _pytest_version() -> str:
         return pytest.__version__
     except Exception:  # noqa: BLE001 - metadata only, never fatal
         return "unknown"
+
+
+def _python_series(version: object) -> str:
+    """Return major.minor so a patch bump does not invalidate a baseline."""
+    parts = str(version or "").split(".")
+    return ".".join(parts[:2])
+
+
+def _pytest_plugins() -> List[str]:
+    """Record installed pytest plugin entry points as ``name=version``.
+
+    The plugin set changes collection (``pytest-subtests`` is the obvious one),
+    so a baseline recorded with a different set is not comparable.  Stdlib-only:
+    Python 3.9 returns a group mapping from ``entry_points()`` while 3.10+
+    returns an object with ``select``.
+    """
+    try:
+        from importlib import metadata
+
+        entries = metadata.entry_points()
+        selected = (
+            list(entries.select(group="pytest11"))
+            if hasattr(entries, "select")
+            else list(entries.get("pytest11", []))
+        )
+    except Exception:  # noqa: BLE001 - metadata only, never fatal
+        return []
+    rows = []
+    for entry in selected:
+        name = getattr(entry, "name", "")
+        try:
+            version = entry.dist.version
+        except Exception:  # noqa: BLE001 - a bare EntryPoint may have no dist
+            version = "unknown"
+        if name:
+            rows.append(f"{name}={version}")
+    return sorted(rows)
+
+
+def _current_environment() -> Dict[str, object]:
+    return {
+        "python": platform.python_version(),
+        # Full string for humans; the comparison uses system/machine so a
+        # runner image refresh (OS/kernel patch) does not redden every PR.
+        "platform": platform.platform(),
+        "platform_key": f"{platform.system()}/{platform.machine()}",
+        "pytest": _pytest_version(),
+        "pytest_plugins": _pytest_plugins(),
+    }
+
+
+def _environment_mismatches(
+    recorded: object, current: Dict[str, object]
+) -> List[Tuple[str, str, str]]:
+    """Return ``(field, recorded, current)`` for every non-comparable field."""
+    if not isinstance(recorded, dict):
+        return [("environment", "not recorded", "current")]
+    mismatches: List[Tuple[str, str, str]] = []
+    recorded_python = str(recorded.get("python", ""))
+    if _python_series(recorded_python) != _python_series(current["python"]):
+        mismatches.append(("python", recorded_python, str(current["python"])))
+    for label, field in (("platform key", "platform_key"), ("pytest", "pytest")):
+        recorded_value = str(recorded.get(field, ""))
+        if recorded_value != str(current[field]):
+            mismatches.append((label, recorded_value, str(current[field])))
+    plugins = recorded.get("pytest_plugins")
+    if not isinstance(plugins, list):
+        mismatches.append(
+            ("pytest plugins", "not recorded", ", ".join(current["pytest_plugins"]))
+        )
+    elif sorted(str(item) for item in plugins) != current["pytest_plugins"]:
+        mismatches.append(
+            (
+                "pytest plugins",
+                ", ".join(str(item) for item in plugins) or "none",
+                ", ".join(current["pytest_plugins"]) or "none",
+            )
+        )
+    return mismatches
 
 
 def run_failures(args: argparse.Namespace) -> int:
@@ -422,6 +502,34 @@ def run_baseline(args: argparse.Namespace) -> int:
         return 2
 
     known = set(baseline["failures"])
+
+    # A baseline is a statement about one environment, not about the test tree:
+    # the same node id can pass here and fail on CI (or the reverse).  Comparing
+    # failures across environments would report new failures that are not new
+    # and hide CI-only ones.  Refuse instead of answering the wrong question.
+    mismatches = _environment_mismatches(
+        baseline.get("environment"), _current_environment()
+    )
+    if mismatches:
+        print(
+            "baseline: recorded on a different environment; refusing to compare:",
+            file=sys.stderr,
+        )
+        for field, recorded_value, current_value in mismatches:
+            print(
+                f"  {field}: recorded {recorded_value}; current {current_value}",
+                file=sys.stderr,
+            )
+        print(
+            "Regenerate the baseline where the tests run, then check again:",
+            file=sys.stderr,
+        )
+        print(
+            f"  scripts/run-tests.sh --write-baseline {baseline_path}",
+            file=sys.stderr,
+        )
+        return 2
+
     current = {item.nodeid: item.reason for item in failures}
     new = sorted(set(current) - known)
     fixed = sorted(known - set(current))
