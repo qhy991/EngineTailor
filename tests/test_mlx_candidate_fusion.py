@@ -57,6 +57,7 @@ def test_candidate_variant_matches_registry():
     )
 
 
+@pytest.mark.device
 def test_install_patches_exact_instance_set_and_returns_cleanup(monkeypatch):
     pytest.importorskip("mlx.core")
     monkeypatch.delenv("ENGINETAILOR_FUSION_PARITY_KERNELS", raising=False)
@@ -99,6 +100,7 @@ def test_qk_rollback_keeps_base_seams(monkeypatch):
 
 @pytest.mark.parametrize("length,offset", [(1, 1023), (1, 4096), (1, 16384),
                                           (511, 512), (1023, 0), (4095, 0), (4096, 8192)])
+@pytest.mark.device
 def test_joint_qk_matches_separate_parity_bits(length, offset):
     mx = pytest.importorskip("mlx.core")
     from enginetailor.models.mlx.fusion_kernels import (
@@ -120,6 +122,7 @@ def test_joint_qk_matches_separate_parity_bits(length, offset):
 @pytest.mark.parametrize("shape,dtype,cache", [((2, 1, 1024), "bfloat16", True),
                                               ((1, 1, 1024), "float32", True),
                                               ((1, 1, 1024), "bfloat16", False)])
+@pytest.mark.device
 def test_attention_falls_back_on_ineligible_state(shape, dtype, cache):
     mx = pytest.importorskip("mlx.core")
     attention = _fake_model(1).layers[0].self_attn
@@ -143,6 +146,7 @@ def test_compiled_parity_rollback_installs_same_instance_set(monkeypatch):
     }
 
 
+@pytest.mark.device
 def test_cleanup_drops_only_the_memo_caches():
     pytest.importorskip("mlx.core")
     model = _fake_model(1)
@@ -176,6 +180,7 @@ def test_install_rejects_a_model_without_layers():
 
 @pytest.mark.parametrize("width", [128, 1024])
 @pytest.mark.parametrize("rows", [1, 2, 16, 511, 512, 1023, 2047, 2048, 4095, 4096])
+@pytest.mark.device
 def test_norm_matches_oracle_bits_for_single_and_multiple_rows(width, rows):
     mx = pytest.importorskip("mlx.core")
     from enginetailor.models.mlx.fusion_kernels import parity_rmsnorm
@@ -191,6 +196,7 @@ def test_norm_matches_oracle_bits_for_single_and_multiple_rows(width, rows):
 
 
 @pytest.mark.parametrize("length,offset", [(1, 1024), (1, 4096), (1, 16384), (511, 512), (512, 0), (1023, 0), (2048, 0), (2047, 2048), (4095, 0), (4096, 8192)])
+@pytest.mark.device
 def test_rope_preserves_bits_and_transposed_layout(length, offset):
     mx = pytest.importorskip("mlx.core")
     from enginetailor.models.mlx.fusion_kernels import parity_rope
@@ -204,6 +210,7 @@ def test_rope_preserves_bits_and_transposed_layout(length, offset):
     assert mx.array_equal(mx.view(actual, mx.uint16), mx.view(expected, mx.uint16)).item()
 
 
+@pytest.mark.device
 def test_unsupported_geometry_uses_parity_fallback():
     mx = pytest.importorskip("mlx.core")
     from enginetailor.models.mlx.fusion_kernels import parity_rmsnorm, parity_rope
@@ -342,6 +349,7 @@ def test_prefill_preserves_prefix_order_and_only_materializes_cache(length):
     assert events == [("eval", cache), ("clear", None)] * (len(calls) - 1)
 
 
+@pytest.mark.device
 def test_generator_matches_tiny_qwen3_session_with_fresh_cache():
     mx = pytest.importorskip("mlx.core")
     from mlx_lm.models.cache import make_prompt_cache

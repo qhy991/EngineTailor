@@ -9,6 +9,7 @@ torch = pytest.importorskip("torch")
 from enginetailor.runtime import TorchPagedKVStorage
 
 
+@pytest.mark.device
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA is required")
 def test_flashinfer_storage_decode_path_matches_torch_on_gpu() -> None:
     pytest.importorskip("flashinfer")

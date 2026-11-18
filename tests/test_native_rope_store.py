@@ -29,6 +29,7 @@ from __future__ import annotations
 import os
 import pathlib
 import subprocess
+import pytest
 import unittest
 
 os.environ.setdefault("ENGINETAILOR_ROPE_STORE_NATIVE", "0")  # tests call the adapter directly
@@ -109,6 +110,7 @@ class Linkage(unittest.TestCase):
         self.assertIn("cudart", low)  # device-runtime syms resolve to libcudart
 
 
+@pytest.mark.device
 @unittest.skipUnless(torch.cuda.is_available(), "needs CUDA")
 class OracleAndStore(unittest.TestCase):
     """RoPE vs the fp32 reference oracle + bitwise KV write + untouched rows."""

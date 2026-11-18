@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import pathlib
 import subprocess
+import pytest
 import unittest
 
 import torch  # noqa: E402
@@ -96,6 +97,7 @@ class Linkage(unittest.TestCase):
         self.assertIn("cudart", low)  # device-runtime syms resolve to libcudart
 
 
+@pytest.mark.device
 @unittest.skipUnless(torch.cuda.is_available(), "needs CUDA")
 class Swiglu(unittest.TestCase):
     """Oracle-tolerance activation + fallback semantics."""

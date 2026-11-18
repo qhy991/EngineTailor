@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+import pytest
 import unittest
 
 # Stated bf16 tolerance for the normed output (max abs error). The kernel reduces
@@ -79,6 +80,7 @@ class Linkage(unittest.TestCase):
 @unittest.skipUnless(
     __import__("importlib").util.find_spec("torch") is not None, "needs torch"
 )
+@pytest.mark.device
 class PerOp(unittest.TestCase):
     """Per-op vs the reference oracle across the real c16 bf16 shapes."""
 

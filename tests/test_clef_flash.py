@@ -11,6 +11,8 @@ import tempfile
 import sys
 import types
 import unittest
+
+import pytest
 from unittest.mock import patch
 
 from enginetailor.models.clef_flash import qualify, review
@@ -436,6 +438,7 @@ class ClefVisionTowerTests(unittest.TestCase):
     """
 
     @unittest.skipUnless(importlib.util.find_spec("mlx"), "MLX is unavailable on this host")
+    @pytest.mark.device
     def test_vis009_matches_the_stock_tower_bit_for_bit_and_keeps_its_weights(self):
         import mlx.core as mx
         if not mx.metal.is_available():
@@ -598,6 +601,7 @@ class ClefImageRequestTests(unittest.TestCase):
             reference.encode_record(big.tokenizer, record, processor=big, max_length=4096, truncate=False)
 
     @unittest.skipUnless(importlib.util.find_spec("mlx"), "MLX is unavailable on this host")
+    @pytest.mark.device
     def test_prediction_opens_images_and_keeps_pixels_out_of_the_output(self):
         import base64, io
         import mlx.core as mx
@@ -680,6 +684,7 @@ class ClefImageRequestTests(unittest.TestCase):
 
 class ClefEngineGDNDispatchTests(unittest.TestCase):
     @unittest.skipUnless(importlib.util.find_spec("mlx"), "MLX is unavailable on this host")
+    @pytest.mark.device
     def test_eval_prefill_uses_the_fast_mixer_and_other_calls_use_stock(self):
         import mlx.core as mx
         import mlx.nn as nn

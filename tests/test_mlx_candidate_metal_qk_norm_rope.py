@@ -85,6 +85,7 @@ def test_registry_and_geometry_are_exact():
     assert "simd_sum" in source
 
 
+@pytest.mark.device
 def test_fixed_kernel_matches_accepted_bf16_order_bit_for_bit():
     mx = pytest.importorskip("mlx.core")
     q = _shaped(mx, (1, 1, 16, 128), 97, 0.51)
@@ -118,6 +119,7 @@ def test_fixed_kernel_matches_accepted_bf16_order_bit_for_bit():
     )
 
 
+@pytest.mark.device
 def test_fixed_kernel_rejects_dtype_shape_and_epsilon_drift():
     mx = pytest.importorskip("mlx.core")
     q = mx.zeros((1, 1, 16, 128), dtype=mx.bfloat16)
@@ -142,6 +144,7 @@ def test_fixed_kernel_rejects_dtype_shape_and_epsilon_drift():
         )
 
 
+@pytest.mark.device
 def test_routing_consumes_existing_bf16_rows_without_promotion():
     mx = pytest.importorskip("mlx.core")
     attention, x, cache = _routing_fixture(mx)
@@ -175,6 +178,7 @@ def test_routing_consumes_existing_bf16_rows_without_promotion():
         "table_coverage",
     ],
 )
+@pytest.mark.device
 def test_every_routing_miss_uses_fallback(monkeypatch, mutation):
     mx = pytest.importorskip("mlx.core")
     attention, x, cache = _routing_fixture(mx)

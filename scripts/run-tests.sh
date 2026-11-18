@@ -17,7 +17,21 @@
 #   --write-baseline FILE  Run and record the current failure set in FILE.
 #                          This is a record, not a pass.
 #   --junit FILE           Keep the raw JUnit XML at FILE (default: temp file).
+#   --device               Also run tests marked `device` (real Metal/MLX work
+#                          and the shared accelerator lock).  Default: CPU only.
+#                          If another lane holds the device, the device tests are
+#                          skipped with the holder named, not waited on.
+#   --timeout SECONDS      Per-test-phase bound (default: 300; 0 disables).
+#                          A test that exceeds it fails instead of hanging.
+#   --max-load LOAD        Soft device-lane load ceiling for --device (default:
+#                          max(4, 2 x CPU count), or ENGINETAILOR_TEST_MAX_LOAD).
+#   --tests PATH           What to collect (default: tests/).  A focused run
+#                          keeps the same lane/preflight/timeout semantics.
 #   -h, --help             Show this help.
+#
+# Device lane: a test is `device` only when marked `pytest.mark.device`.  The
+# CPU-only default keeps a shared host safe while another lane measures; a CPU
+# test that touches the shared device lock fails fast by design.
 #
 # Exit codes:
 #   0  every test passed, or (with --baseline) no failure is new
@@ -39,6 +53,10 @@ PYTHON_BIN=${PYTHON:-python3}
 BASELINE=""
 WRITE_BASELINE=""
 JUNIT=""
+DEVICE=0
+TIMEOUT=300
+MAX_LOAD=""
+TEST_TARGET="tests/"
 PYTEST_ARGS=()
 
 usage() {
@@ -94,6 +112,37 @@ while [[ $# -gt 0 ]]; do
             JUNIT=${1#*=}
             shift
             ;;
+        --device)
+            DEVICE=1
+            shift
+            ;;
+        --timeout)
+            require_value "$@"
+            TIMEOUT=$2
+            shift 2
+            ;;
+        --timeout=*)
+            TIMEOUT=${1#*=}
+            shift
+            ;;
+        --max-load)
+            require_value "$@"
+            MAX_LOAD=$2
+            shift 2
+            ;;
+        --max-load=*)
+            MAX_LOAD=${1#*=}
+            shift
+            ;;
+        --tests)
+            require_value "$@"
+            TEST_TARGET=$2
+            shift 2
+            ;;
+        --tests=*)
+            TEST_TARGET=${1#*=}
+            shift
+            ;;
         -h|--help)
             usage
             exit 0
@@ -114,6 +163,15 @@ done
 [[ -n "$PYTHON_BIN" ]] || die "empty --python value"
 [[ -f "$ROOT/scripts/test_inventory.py" ]] \
     || die "scripts/test_inventory.py is missing"
+[[ -f "$ROOT/scripts/device_lane.py" ]] \
+    || die "scripts/device_lane.py is missing"
+[[ -n "$TEST_TARGET" ]] || die "--tests needs a path"
+[[ "$TIMEOUT" =~ ^[0-9]+([.][0-9]+)?$ ]] \
+    || die "--timeout needs a non-negative number of seconds, got: $TIMEOUT"
+if [[ -n "$MAX_LOAD" ]]; then
+    [[ "$MAX_LOAD" =~ ^[0-9]+([.][0-9]+)?$ ]] \
+        || die "--max-load needs a non-negative number, got: $MAX_LOAD"
+fi
 
 # Tests start `python` (and archive helpers) as subprocesses.  Selecting an
 # interpreter by path does not normally put its directory on PATH, so do it
@@ -158,14 +216,35 @@ if [[ -z "$JUNIT" ]]; then
 fi
 
 printf 'run-tests: %s\n' "$PYTEST_VERSION"
-printf 'run-tests: %s -m pytest tests/ --continue-on-collection-errors -q\n' \
-    "$PYTHON_BIN"
+printf 'run-tests: %s -m pytest %s --continue-on-collection-errors -q\n' \
+    "$PYTHON_BIN" "$TEST_TARGET"
 
+LANE_ARGS=(--test-timeout "$TIMEOUT")
+if [[ "$DEVICE" -eq 1 ]]; then
+    LANE_ARGS+=(--device)
+    # Informational preflight; the pytest conftest takes (or refuses) the real
+    # locks, so a race here cannot start device work on a held device.
+    if [[ -n "$MAX_LOAD" ]]; then
+        DEVICE_STATE=$("$PYTHON_BIN" "$ROOT/scripts/device_lane.py" --max-load "$MAX_LOAD" 2>&1) || true
+    else
+        DEVICE_STATE=$("$PYTHON_BIN" "$ROOT/scripts/device_lane.py" 2>&1) || true
+    fi
+    printf 'run-tests: device preflight: %s\n' "$DEVICE_STATE"
+    if [[ -n "$MAX_LOAD" ]]; then
+        # The conftest re-probes; make it judge by the same ceiling.
+        export ENGINETAILOR_TEST_MAX_LOAD="$MAX_LOAD"
+    fi
+else
+    printf 'run-tests: CPU-only lane (device tests skipped; pass --device to include them)\n'
+fi
+
+export ENGINETAILOR_TEST_RUNNER=run-tests.sh
 set +e
-"$PYTHON_BIN" -m pytest tests/ \
+"$PYTHON_BIN" -m pytest "$TEST_TARGET" \
     --continue-on-collection-errors \
     -q \
     --junitxml="$JUNIT" \
+    ${LANE_ARGS[@]+"${LANE_ARGS[@]}"} \
     ${PYTEST_ARGS[@]+"${PYTEST_ARGS[@]}"}
 RC=$?
 set -e

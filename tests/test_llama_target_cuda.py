@@ -6,9 +6,12 @@ from test_llama_target import cache, old_candidate, tiny
 
 from enginetailor.models.llama.b300_bf16_b1 import Binding, LlamaB1, PreparedWeights
 
-pytestmark = pytest.mark.skipif(
-    not torch.cuda.is_available(), reason="requires a broker-managed CUDA job"
-)
+pytestmark = [
+    pytest.mark.device,
+    pytest.mark.skipif(
+        not torch.cuda.is_available(), reason="requires a broker-managed CUDA job"
+    ),
+]
 
 
 def test_cuda_graph_borrowed_output_prefix_and_recapture():

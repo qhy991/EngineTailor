@@ -101,6 +101,44 @@ failures as new (red) or hides them in the recorded set (silent). Do not weaken
 it to make a check green; regenerate the baseline in the environment that runs
 the tests.
 
+### The CPU/device lane
+
+`scripts/run-tests.sh` runs the **CPU lane by default**.  A test that executes
+real Metal/MLX or CUDA work, or that needs the shared accelerator lock, carries
+`pytest.mark.device`; without `--device` it is skipped with the reason, and no
+device test can quietly start GPU work beside another lane's measurement.  This
+is also why `run-tests.sh` cannot hang on a busy shared host (issue #546: a CPU
+contract test used the canonical Metal lock and polled it for 35 minutes because
+its only bound was a 2099 deadline).  A CPU test that touches the shared device lock now fails immediately
+with a message naming the marker; the lock guard lives in the root `conftest.py`.
+
+With `--device`, the session preflights the host and either runs the device
+tests (each one taking the same `flock(2)` locks as `orchestrate/lock_run.py`
+for its own duration) or skips them with the holder's PID.  It never queues
+behind a running measurement, and the soft load ceiling (`--max-load`, default
+`max(4, 2 x cores)`) is a secondary guard.  Per-test leases mean a long CPU lane
+never blocks another measurement for the whole run; a lane that slips in between
+device tests makes the next device test skip.  `--timeout SECONDS` (default 300) bounds each
+test phase, so a hung test fails instead of stalling the run; `--tests PATH`
+focuses a run without changing lane semantics.
+
+```bash
+scripts/run-tests.sh                                  # CPU lane; device tests skipped
+scripts/run-tests.sh --device                         # CPU + device, or a named skip reason
+scripts/run-tests.sh --device --max-load 12 --timeout 120
+scripts/run-tests.sh --tests tests/test_campaign_lock_run.py
+```
+
+Counts measured 2026-11-18 after this change: the `python3.14` venv without
+mlx/torch collects **3,153 tests, 67 device-marked, 3,086 CPU**; the Mac venv
+with mlx and torch collects **3,722, of which 121 are device, 3,601 CPU**.  The
+device count is per collected item, so parametrized MLX and CUDA cases count
+individually.  The explicitly CUDA-gated test classes are device-marked too, so
+a CUDA host does not run those in the default lane.  Mark a new accelerator test with
+`@pytest.mark.device` (or `pytestmark = pytest.mark.device` for a whole module);
+`scripts/device_lane.py` is the shared probe/lease used by the runner and the
+conftest.
+
 ### The pending workflow switch
 
 The switch is a one-hunk change, but only a person with the `workflow` token

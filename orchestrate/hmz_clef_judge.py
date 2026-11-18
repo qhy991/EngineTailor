@@ -246,7 +246,10 @@ def _evaluate(config, candidate, round_id, config_sha, final=False):
 
 
 def evaluate(config, candidate, round_id, config_sha, final=False):
-    with acquired_locks(["/tmp/enginetailor-metal.lock"],
+    # The canonical shared Metal lock, overridable like every other accelerator
+    # entry point so a contract test never queues behind a real measurement lane.
+    lock = os.environ.get("ENGINETAILOR_ACCELERATOR_LOCK", "/tmp/enginetailor-metal.lock")
+    with acquired_locks([lock],
                         deadline=datetime.fromisoformat(config["deadline_utc"]).timestamp()):
         incumbent = current_best(Path(config["evidence_root"]), config["seed_commit"], config_sha)
         bounded = dict(config, baseline_commit=incumbent["best_commit"])

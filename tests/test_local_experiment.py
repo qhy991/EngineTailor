@@ -56,7 +56,8 @@ def test_timeout_reaps_child_and_records_failure(tmp_path):
     assert code == 124 and "EXPERIMENT TIMEOUT" in text
 
 
-def test_failed_preflight_preserves_report_and_cannot_overwrite(tmp_path):
+def test_failed_preflight_preserves_report_and_cannot_overwrite(tmp_path, monkeypatch):
+    monkeypatch.setenv("ENGINETAILOR_ACCELERATOR_LOCK", str(tmp_path / "metal-measure.lock"))
     config = experiment.load_config(experiment.DEFAULT_CONFIG)
     output = tmp_path / "result"
     with mock.patch.object(experiment, "preflight", side_effect=ValueError("hardware mismatch")):
@@ -67,7 +68,9 @@ def test_failed_preflight_preserves_report_and_cannot_overwrite(tmp_path):
         experiment.run(config, output, ablations=False)
 
 
-def test_metal_lock_excludes_another_process():
+def test_metal_lock_excludes_another_process(tmp_path, monkeypatch):
+    # Isolated lock: a busy shared host must not turn this contract test red.
+    monkeypatch.setenv("ENGINETAILOR_ACCELERATOR_LOCK", str(tmp_path / "metal-measure.lock"))
     with experiment.metal_lock():
         result = subprocess.run([sys.executable, "-c", "from orchestrate.local_experiment import metal_lock; "
                                  "lock=metal_lock(); lock.__enter__()"], cwd=experiment.ROOT, capture_output=True)
@@ -75,7 +78,8 @@ def test_metal_lock_excludes_another_process():
     assert b"holds the Metal lock" in result.stderr
 
 
-def test_baseline_failure_stops_ablation_dispatch(tmp_path):
+def test_baseline_failure_stops_ablation_dispatch(tmp_path, monkeypatch):
+    monkeypatch.setenv("ENGINETAILOR_ACCELERATOR_LOCK", str(tmp_path / "metal-measure.lock"))
     config = experiment.load_config(experiment.DEFAULT_CONFIG)
     config["workloads"] = config["workloads"][:1]
     snapshot = tmp_path / "weights"

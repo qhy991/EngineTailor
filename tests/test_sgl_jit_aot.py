@@ -20,6 +20,7 @@ FIRST so a bad shape surfaces as a clean Python error rather than the AOT shim's
 from __future__ import annotations
 
 import os
+import pytest
 import unittest
 
 os.environ.setdefault("ENGINETAILOR_SGL_JIT_AOT", "0")
@@ -46,6 +47,7 @@ def _rope_cache(p: int) -> torch.Tensor:
     return torch.randn(p, HEAD_DIM, device="cuda", dtype=torch.float32)
 
 
+@pytest.mark.device
 @unittest.skipUnless(torch.cuda.is_available(), "needs CUDA")
 class ByteIdentity(unittest.TestCase):
     """AOT kernels must be bitwise-identical to the JIT kernels on the c16 shapes."""

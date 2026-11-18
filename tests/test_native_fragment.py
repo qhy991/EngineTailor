@@ -15,6 +15,7 @@ fragment. The slow model-level reachability probe is opt-in
 from __future__ import annotations
 
 import os
+import pytest
 import unittest
 
 import torch
@@ -40,6 +41,7 @@ class Linkage(unittest.TestCase):
             )
 
 
+@pytest.mark.device
 @unittest.skipUnless(torch.cuda.is_available(), "needs CUDA (sm_100)")
 class Fragment(unittest.TestCase):
     """The assembled fragment dispatches all six native ops and is correct."""
@@ -80,6 +82,7 @@ class Fragment(unittest.TestCase):
             self.assertGreater(o["out_bytes"], 0)
 
 
+@pytest.mark.device
 @unittest.skipUnless(torch.cuda.is_available(), "needs CUDA (sm_100)")
 class FailClosed(unittest.TestCase):
     """A native op that cannot serve the request raises NativeUnavailable — the

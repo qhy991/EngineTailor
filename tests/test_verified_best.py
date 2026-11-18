@@ -117,21 +117,23 @@ def test_configuration_change_cannot_silently_reset_best(tmp_path):
         current_best(tmp_path,SEED,'different')
 
 
-def test_next_evaluation_compares_against_latest_best_not_original_seed(tmp_path):
+def test_next_evaluation_compares_against_latest_best_not_original_seed(tmp_path, monkeypatch):
+    # Isolated accelerator lock: this contract test must never queue behind a
+    # real measurement lane on a shared host (issue #546).
+    monkeypatch.setenv('ENGINETAILOR_ACCELERATOR_LOCK', str(tmp_path / 'device.lock'))
     accepted(tmp_path,'r1',SEED,A)
     config=dict(seed_commit=SEED,evidence_root=str(tmp_path),deadline_utc='2099-01-01T00:00:00+00:00')
-    with patch.object(judge,'open',side_effect=lambda *a,**k: (tmp_path/'local.lock').open('a'),create=True), \
-         patch.object(judge,'_evaluate',return_value={'status':'fixture'}) as evaluate:
+    with patch.object(judge,'_evaluate',return_value={'status':'fixture'}) as evaluate:
         judge.evaluate(config,B,'r2',CONFIG)
     assert evaluate.call_args.args[0]['baseline_commit']==A
     assert config['seed_commit']==SEED
     assert 'baseline_commit' not in config
 
 
-def test_final_cannot_select_an_unaccepted_candidate(tmp_path):
+def test_final_cannot_select_an_unaccepted_candidate(tmp_path, monkeypatch):
+    monkeypatch.setenv('ENGINETAILOR_ACCELERATOR_LOCK', str(tmp_path / 'device.lock'))
     config=dict(seed_commit=SEED,evidence_root=str(tmp_path),deadline_utc='2099-01-01T00:00:00+00:00')
-    with patch.object(judge,'open',side_effect=lambda *a,**k: (tmp_path/'local.lock').open('a'),create=True), \
-         patch.object(judge,'_evaluate') as evaluate:
+    with patch.object(judge,'_evaluate') as evaluate:
         with pytest.raises(ValueError,match='current verified best'):
             judge.evaluate(config,B,'final',CONFIG,final=True)
     evaluate.assert_not_called()

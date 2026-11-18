@@ -132,8 +132,13 @@ def resolve_model(config: dict, snapshot: Path | None = None):
 def metal_lock():
     # A single per-user lock across checkouts. flock(2) is built into macOS;
     # no dependency on the Linux flock executable for bounded measurements.
+    # The path is overridable like every other accelerator entry point, so a
+    # test can use an isolated lock instead of the shared host one.
     import fcntl
-    path = Path.home() / ".cache/enginetailor/metal-measure.lock"
+    path = Path(os.environ.get(
+        "ENGINETAILOR_ACCELERATOR_LOCK",
+        Path.home() / ".cache/enginetailor/metal-measure.lock",
+    )).expanduser()
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a+") as handle:
         try:

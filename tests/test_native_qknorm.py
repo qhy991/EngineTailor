@@ -27,6 +27,7 @@ from __future__ import annotations
 import os
 import pathlib
 import subprocess
+import pytest
 import unittest
 
 os.environ.setdefault("ENGINETAILOR_QKNORM_NATIVE", "0")  # tests call the adapter directly
@@ -93,6 +94,7 @@ class Linkage(unittest.TestCase):
         self.assertIn("cudart", low)
 
 
+@pytest.mark.device
 @unittest.skipUnless(torch.cuda.is_available(), "needs CUDA")
 class OracleCorrectness(unittest.TestCase):
     """Per-op vs the per-head fp32 reference oracle + the in-place contract."""

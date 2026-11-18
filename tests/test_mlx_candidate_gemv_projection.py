@@ -124,6 +124,7 @@ def test_install_rejects_a_model_without_layers():
         gemvproj.install(runner)
 
 
+@pytest.mark.device
 def test_memoized_seams_are_bit_identical_to_the_oracle():
     """The reused cached seams reproduce the oracle seams bit-for-bit.
 
@@ -160,6 +161,7 @@ def test_memoized_seams_are_bit_identical_to_the_oracle():
         assert mx.array_equal(want, got), f"rmsnorm mismatch at L={length}"
 
 
+@pytest.mark.device
 def test_fused_gate_up_projection_is_bit_identical_to_two_gemvs():
     """The fused gate/up GEMV reproduces the two-GEMV public MLP bit-for-bit.
 

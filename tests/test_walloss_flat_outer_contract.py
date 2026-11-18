@@ -575,6 +575,7 @@ def _assert_phase_a_exact(
     os.environ.get("ENGINETAILOR_RUN_WALLOSS_FLAT_PHASE_A") != "1",
     reason="leased-GPU Phase A is explicit and must run before graph timing",
 )
+@pytest.mark.device
 def test_gpu_phase_a_full_hidden_action_all_kv_and_first_state() -> None:
     if not torch.cuda.is_available():
         pytest.fail("ENGINETAILOR_RUN_WALLOSS_FLAT_PHASE_A=1 requires the leased B200")
@@ -686,6 +687,7 @@ def _pointer_census(snapshot: dict[str, int]) -> dict[str, Any]:
     os.environ.get("ENGINETAILOR_RUN_WALLOSS_FLAT_GRAPH_PROBE") != "1",
     reason="leased-GPU flat graph probe is explicit and runs only after Phase A",
 )
+@pytest.mark.device
 def test_gpu_flat_outer_graph_capture_freshness_and_lifetime() -> None:
     if not torch.cuda.is_available():
         pytest.fail("ENGINETAILOR_RUN_WALLOSS_FLAT_GRAPH_PROBE=1 requires the leased B200")
