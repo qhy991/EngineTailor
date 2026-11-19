@@ -5,8 +5,8 @@
 `runs/dispatch-watchdog-20261118/RESULT.md`。
 
 > **现状（2026-11-19）：仍未安装。** 第 127 轮（#559）改用
-> [`orchestrate/dispatch_restarter.sh`](../orchestrate/dispatch_restarter.sh)（41 行 shell，tmux `restarter`，
-> 判据是 `max(rowid)` + poller 游标 + worker 会话 mtime，第 130 轮起）；本页的 Python 看门狗继续留在
+> [`orchestrate/dispatch_restarter.sh`](../orchestrate/dispatch_restarter.sh)（42 行 shell，tmux `restarter`，
+> 判据是 poller 游标 20 分钟不前进 + 10 分钟退避，第 134 轮起）；本页的 Python 看门狗继续留在
 > `main` 但不装 launchd。
 >
 > **历史（2026-11-18）：未安装。** launchd job 已 `bootout`（plist 移到 `/tmp/`，可恢复），

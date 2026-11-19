@@ -1,28 +1,28 @@
 #!/bin/sh
-# 第130轮：重启判据 = max(rowid) 20 分钟不动 + poller 游标 (kv github-since) 也 20 分钟不前进
-# + 20 分钟内没有 worker 会话写入；重启后 120s 内游标必须前进，否则记 restart-ineffective 并重新武装。
-# 游标每次成功轮询都前进，所以它把「GitHub 没新事件（安静）」和「poller 真停了」分开。
+# 第130轮：重启判据 = poller 游标 (kv github-since) 20 分钟不前进；重启后 120s 内游标必须前进，
+# 否则记 restart-ineffective。游标每次成功轮询都前进，它把「GitHub 没新事件（安静）」和「poller 真停了」分开。
 # 第131轮（#568）：tmux 二进制变量改名 TMUX_BIN——脚本自身从带 TMUX 环境变量的 tmux 会话启动时，
 # 旧的 TMUX= 赋值会把客户端 socket 覆盖成二进制路径，kill/new-session 报 non-socket 而失败。
+# 第134轮（#579）：去掉 armed。poll_age >= 20m 本身就是「poller 停了」的可靠证据（安静时游标也在前进），
+# 防循环只用按时间的 10 分钟退避，不再按 trigger 事件重新武装；rowid 静止与 worker 会话写入也不再是重启门槛。
 set -eu
 H=$HOME/.dsh/state/multi-sa; S=$H/dispatch-restarter; DB=$H/projects/engine-tailor/orchestrator.sqlite
-SESS=$HOME/.dsh/sessions; dry=${DSH_RESTARTER_DRY_RUN:-0}; mkdir -p "$S"
+dry=${DSH_RESTARTER_DRY_RUN:-0}; mkdir -p "$S"
 stale=${DSH_RESTARTER_STALE:-1200}; wait=${DSH_RESTARTER_VERIFY_WAIT:-120}
 TMUX_BIN=${DSH_RESTARTER_TMUX:-/opt/homebrew/bin/tmux}; q() { sqlite3 "file:$DB?mode=ro" "$1" 2>/dev/null || true; }
-[ "$dry" = 1 ] || [ -f "$S/state" ] || printf '0 0 0 0\n' >"$S/state"
+[ "$dry" = 1 ] || [ -f "$S/state" ] || printf '0 0 0\n' >"$S/state"
 now=${DSH_RESTARTER_NOW:-$(date +%s)}
 m=$(q 'select max(rowid) from trigger_thread')
 poll=$(q "select cast(strftime('%s', trim(value, '\"')) as integer) from kv where key='github-since'")
-if [ -z "$m" ]; then printf '%s rowid=? action=skip\n' "$(date -u +%FT%TZ)" >>"$S/actions.log"; exit 0; fi
-read -r rowid changed armed restarted <"$S/state" || true
-rowid=${rowid:-0}; changed=${changed:-0}; armed=${armed:-0}; restarted=${restarted:-0}
-if [ "$rowid" != "$m" ]; then rowid=$m changed=$now armed=1; fi
+if [ -z "$m" ]; then printf '%s rowid=? age=? poll_age=? action=skip\n' "$(date -u +%FT%TZ)" >>"$S/actions.log"; exit 0; fi
+# state: rowid changed restarted；兼容第134轮前的 4 字段 rowid changed armed restarted（armed 读出来即丢弃）。
+read -r rowid changed first second <"$S/state" || true
+if [ -n "${second:-}" ]; then restarted=$second; else restarted=${first:-0}; fi
+rowid=${rowid:-0}; changed=${changed:-0}; restarted=${restarted:-0}
+if [ "$rowid" != "$m" ]; then rowid=$m changed=$now; fi
 act=skip
-# 只认 worker 会话：msa-worker-* 与 EngineTailor 工单目录；msa-orchestrator 项目会话语义不同。
 if [ -e "$H/STOP-DISPATCH-RESTARTER" ]; then act=disabled
-elif [ "$armed" = 1 ] && [ $((now-changed)) -ge "$stale" ] && [ $((now-restarted)) -ge 600 ] \
-  && { [ -z "$poll" ] || [ $((now-poll)) -ge "$stale" ]; } \
-  && [ -z "$(find "$SESS" -type f -name '*.zstd' -mmin -20 \( -path '*/msa-worker-*/*' -o -path '*/--Users-*-EngineTailor-*/*' \) 2>/dev/null | head -1)" ]; then act=restart; fi
+elif [ -n "$poll" ] && [ $((now-poll)) -ge "$stale" ] && [ $((now-restarted)) -ge 600 ]; then act=restart; fi
 if [ "$act" = restart ]; then
   if [ "$dry" = 1 ]; then act=would-restart; else
     pkill -INT -f 'lib/bin.js --profile multi-sa' 2>/dev/null || true
@@ -35,9 +35,8 @@ if [ "$act" = restart ]; then
       else act=restart-ineffective; fi
     fi
   fi
-  armed=0 restarted=$now
-  case "$act" in restart-ineffective|restart-failed) armed=1;; esac
+  restarted=$now
 fi
 page=?; if [ -n "$poll" ]; then page=$(( (now-poll)/60 )); fi
-printf '%s rowid=%s age=%sm poll_age=%sm armed=%s action=%s\n' "$(date -u +%FT%TZ)" "$m" $(( (now-changed)/60 )) "$page" "$armed" "$act" >>"$S/actions.log"
-[ "$dry" = 1 ] || printf '%s %s %s %s\n' "$rowid" "$changed" "$armed" "$restarted" >"$S/state"
+printf '%s rowid=%s age=%sm poll_age=%sm action=%s\n' "$(date -u +%FT%TZ)" "$m" $(( (now-changed)/60 )) "$page" "$act" >>"$S/actions.log"
+[ "$dry" = 1 ] || printf '%s %s %s\n' "$rowid" "$changed" "$restarted" >"$S/state"

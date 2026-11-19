@@ -1,4 +1,4 @@
-"""#561/#565：dispatch_restarter.sh 的回归测试。
+"""#561/#565/#579：dispatch_restarter.sh 的回归测试。
 
 第 128 轮（#561）修两个真缺陷：
 - `DSH_RESTARTER_DRY_RUN=1` 会写 state（把 armed 清 0、restarted 设为 now），一次 dry-run
@@ -10,10 +10,17 @@
 - 只看 `trigger_thread.max(rowid)` 会把「GitHub 没有新事件（安静）」当成「poller 停了」，
   于是 19:54:22 那次重启其实发生在健康通道上。现在要求 `kv['github-since']` 也 20 分钟
   不前进；它每次成功轮询都会前进。
-- 重启后 120s 内游标没前进 → 记 `restart-ineffective` 并重新武装（下个 tick 还能再试），
-  不再把「进程起来了」当成成功。
+- 重启后 120s 内游标没前进 → 记 `restart-ineffective`；不再把「进程起来了」当成成功。
 
-每条用例自建临时 HOME（fake DB + fake sessions + stub tmux/pkill），**不碰真库、不碰真 dsh/tmux**。
+第 134 轮（#579）去掉 `armed`，判据只剩 poller 游标（20 分钟不前进）+ 10 分钟退避 + kill switch：
+- 旧的 `armed` 只在 rowid 变化时重新武装。通道安静（没有新 trigger）时一次重启后 `armed=0`
+  就一直不再变，之后的停摆再久也不动作；今天 12:51:40Z 的游标冻结就是这个形状（state 里 armed=0）。
+- `rowid` 静止与 worker 会话写入也不再是重启门槛：游标可读时 rowid 门是多余的，而且新 trigger
+  会把重启再推迟 20 分钟；worker 在写也不证明 poller 活着（今天的窗口里 worker 写到 13:06Z，
+  而游标 12:51:40–12:57:42Z 冻结）。
+- 防循环只靠按时间的 600s 退避：每个 tick 5 分钟，所以最多每 10 分钟重试一次，不会每 5 分钟杀一次。
+
+每条用例自建临时 HOME（fake DB + stub tmux/pkill），**不碰真库、不碰真 dsh/tmux**。
 """
 import datetime
 import os
@@ -28,9 +35,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "orchestrate" / "dispatch_restarter.sh"
 
-PROJECT_STATE = "--Users-haiyan-mini-.dsh-state-multi-sa-projects-engine-tailor--"
 ENGINETAILOR_WORKER = "--Users-haiyan-mini-src-EngineTailor-shell-channel-heal-9b5faaeba81c--"
-ANE_WEAVE_WORKER = "--Users-haiyan-mini-src-ane-weave-hardware-lut-axis-380cb4a22ef1--"
 
 STUB_TMUX = """#!/bin/sh
 printf 'TMUX=%s %s\\n' "${TMUX:-<unset>}" "$*" >> "$TMUX_LOG"
@@ -50,6 +55,14 @@ exit 0
 def iso(epoch: int) -> str:
     return datetime.datetime.fromtimestamp(epoch, datetime.timezone.utc).strftime(
         "%Y-%m-%dT%H:%M:%S.000Z"
+    )
+
+
+def ep(stamp: str) -> int:
+    return int(
+        datetime.datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ")
+        .replace(tzinfo=datetime.timezone.utc)
+        .timestamp()
     )
 
 
@@ -102,14 +115,29 @@ class RestarterRegressionTests(unittest.TestCase):
         db.commit()
         db.close()
 
+    def set_rowid(self, rowid: int) -> None:
+        db = sqlite3.connect(self.db)
+        db.execute("delete from trigger_thread")
+        db.execute(
+            "insert into trigger_thread(rowid, id, at) values (?,?,?)",
+            (rowid, "trig", "2026-11-19T09:46:51.000Z"),
+        )
+        db.commit()
+        db.close()
+
     def set_cursor(self, epoch: int) -> None:
         db = sqlite3.connect(self.db)
         db.execute("update kv set value=? where key='github-since'", ('"%s"' % iso(epoch),))
         db.commit()
         db.close()
 
-    def write_state(self, rowid: int, changed_ago: int, armed: int = 1,
-                    restarted_ago: int = 0) -> None:
+    def write_state(self, rowid: int, changed_ago: int, restarted_ago: int = 0) -> None:
+        restarted = 0 if restarted_ago == 0 else self.now - restarted_ago
+        self.state.write_text(f"{rowid} {self.now - changed_ago} {restarted}\n")
+
+    def write_legacy_state(self, rowid: int, changed_ago: int, armed: int,
+                           restarted_ago: int = 0) -> None:
+        """The pre-#579 state shape: rowid changed armed restarted."""
         restarted = 0 if restarted_ago == 0 else self.now - restarted_ago
         self.state.write_text(
             f"{rowid} {self.now - changed_ago} {armed} {restarted}\n"
@@ -149,10 +177,9 @@ class RestarterRegressionTests(unittest.TestCase):
     def tmux_calls(self) -> str:
         return self.tmux_log.read_text() if self.tmux_log.exists() else ""
 
-    # ---- defect 1: dry-run must not mutate persistent state ----------------
+    # ---- dry-run stays read-only ------------------------------------------
     def test_dry_run_does_not_rewrite_state_of_a_would_restart(self):
         self.write_state(538, changed_ago=1260)
-        self.session(PROJECT_STATE, "msa-orchestrator-0857", minutes_ago=5)
         before = self.state.read_bytes()
 
         result = self.run_tick(dry=True)
@@ -162,16 +189,6 @@ class RestarterRegressionTests(unittest.TestCase):
         self.assertIn("action=would-restart", self.actions())
         self.assertEqual("", self.tmux_calls())
 
-    def test_dry_run_does_not_arm_a_new_episode(self):
-        self.write_state(537, changed_ago=3600, armed=0)
-        before = self.state.read_bytes()
-
-        result = self.run_tick(dry=True)
-
-        self.assertEqual(0, result.returncode, result.stderr)
-        self.assertEqual(before, self.state.read_bytes())
-        self.assertIn("armed=1 action=skip", self.actions())
-
     def test_dry_run_does_not_create_a_missing_state_file(self):
         self.assertFalse(self.state.exists())
 
@@ -179,39 +196,6 @@ class RestarterRegressionTests(unittest.TestCase):
 
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertFalse(self.state.exists())
-
-    # ---- defect 2: project-state writes must not suppress a restart --------
-    def test_incident_shape_project_session_does_not_suppress_restart(self):
-        """2026-11-19 02:44:20 tick: project session 13m old, worker 21m old."""
-        self.write_state(538, changed_ago=1260)
-        self.session(PROJECT_STATE, "msa-orchestrator-0857", minutes_ago=13)
-        self.session(ENGINETAILOR_WORKER, "msa-worker-9b5faa", minutes_ago=21)
-
-        result = self.run_tick(dry=True)
-
-        self.assertEqual(0, result.returncode, result.stderr)
-        self.assertIn("action=would-restart", self.actions())
-
-    def test_a_fresh_worker_session_still_suppresses_restart(self):
-        self.write_state(538, changed_ago=1260)
-        self.session(PROJECT_STATE, "msa-orchestrator-0857", minutes_ago=13)
-        self.session(ENGINETAILOR_WORKER, "msa-worker-9b5faa", minutes_ago=5)
-
-        result = self.run_tick(dry=True)
-
-        self.assertEqual(0, result.returncode, result.stderr)
-        self.assertIn("action=skip", self.actions())
-        self.assertNotIn("would-restart", self.actions())
-
-    def test_worker_sessions_outside_engine_tailor_still_count(self):
-        """Restarting dsh also interrupts ane-weave workers, so they count too."""
-        self.write_state(538, changed_ago=1260)
-        self.session(ANE_WEAVE_WORKER, "msa-worker-380cb4", minutes_ago=5)
-
-        result = self.run_tick(dry=True)
-
-        self.assertEqual(0, result.returncode, result.stderr)
-        self.assertIn("action=skip", self.actions())
 
     # ---- #565: quiet is not a stall; the poll cursor is the liveness proof --
     def test_quiet_but_polling_channel_is_not_restarted(self):
@@ -235,6 +219,22 @@ class RestarterRegressionTests(unittest.TestCase):
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertIn("poll_age=120m", self.actions())
 
+    def test_unreadable_cursor_does_not_restart(self):
+        """Without a readable cursor the stall cannot be proved; do not restart
+        blindly every backoff window."""
+        self.write_state(538, changed_ago=1260)
+        db = sqlite3.connect(self.db)
+        db.execute("delete from kv where key='github-since'")
+        db.commit()
+        db.close()
+
+        result = self.run_tick(dry=False)
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("poll_age=?m action=skip", self.actions())
+        self.assertNotIn("restart", self.actions())
+        self.assertEqual("", self.tmux_calls())
+
     def test_stalled_poller_restarts_and_passes_when_cursor_advances(self):
         self.write_state(538, changed_ago=1260)
         self.set_cursor(self.now - 1800)  # poller silent for 30 minutes
@@ -250,16 +250,17 @@ class RestarterRegressionTests(unittest.TestCase):
         # The launch form is unchanged: the wrapper is what resolves both
         # projects' gh CLIs (ane-weave configures the bare name `gh-opencake`).
         self.assertIn("/Users/haiyan-mini/.local/bin/dsh --profile multi-sa", calls)
-        rowid, _changed, armed, restarted = self.state.read_text().split()
-        self.assertEqual(("538", "0"), (rowid, armed))
+        rowid, _changed, restarted = self.state.read_text().split()
+        self.assertEqual("538", rowid)
         self.assertAlmostEqual(self.now, int(restarted), delta=30)
+        self.assertNotIn("armed=", self.actions())
 
     def test_exported_tmux_socket_is_not_overwritten_by_the_script(self):
         """#568: the restarter may itself run inside a tmux session, so TMUX is
         exported by tmux. The script used that name for the tmux binary; its
         assignment then replaced the client's socket with the binary path, so
         `new-session` failed with `error connecting to ... (Socket operation on
-        non-socket)`, and `restart-failed` re-armed the episode."""
+        non-socket)`."""
         self.write_state(538, changed_ago=1260)
         self.set_cursor(self.now - 1800)
 
@@ -277,20 +278,96 @@ class RestarterRegressionTests(unittest.TestCase):
             "TMUX=/tmp/restarter-sentinel.sock new-session", self.tmux_calls()
         )
 
-    def test_restart_is_ineffective_when_cursor_stays_frozen(self):
-        self.write_state(538, changed_ago=1260)
+    # ---- #579: no armed; stale poll_age + 600s backoff are the whole gate --
+    def test_armed_zero_episode_restarts_when_the_cursor_goes_stale(self):
+        """The incident shape: rowid did not change, the legacy state had
+        armed=0, and the cursor stopped advancing. The old gate skipped this
+        forever; the poll cursor alone must trigger recovery."""
+        self.set_rowid(562)
+        self.write_legacy_state(562, changed_ago=7200, armed=0, restarted_ago=3600)
         self.set_cursor(self.now - 1800)
 
-        result = self.run_tick(dry=False)
+        result = self.run_tick(
+            dry=False, env_extra={"STUB_NEW_CURSOR": iso(self.now + 30)}
+        )
 
         self.assertEqual(0, result.returncode, result.stderr)
-        self.assertIn("action=restart-ineffective", self.actions())
-        # A failed restart is not silently treated as success: it re-arms so a
-        # later tick (after the 10-minute backoff) can try again.
-        _rowid, _changed, armed, _restarted = self.state.read_text().split()
-        self.assertEqual("1", armed)
+        self.assertIn("action=restart-ok", self.actions())
+        rowid, _changed, restarted = self.state.read_text().split()
+        self.assertEqual("562", rowid)
+        self.assertAlmostEqual(self.now, int(restarted), delta=30)
 
-    def test_failed_launch_is_recorded_and_rearms(self):
+    def test_a_new_rowid_does_not_postpone_a_stalled_cursor(self):
+        """A new trigger is not evidence that the poller is healthy: the cursor
+        is. A rowid change no longer resets the 20-minute stall window."""
+        self.write_state(537, changed_ago=3600)
+        before = self.state.read_bytes()
+
+        result = self.run_tick(dry=True)
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("action=would-restart", self.actions())
+        self.assertEqual(before, self.state.read_bytes())
+
+    def test_active_worker_session_no_longer_suppresses_recovery(self):
+        """Worker writes do not prove the poller is alive: today's window had a
+        worker writing until 13:06Z while the cursor was frozen."""
+        self.write_state(538, changed_ago=1260)
+        self.set_cursor(self.now - 1800)
+        self.session(ENGINETAILOR_WORKER, "msa-worker-9b5faa", minutes_ago=1)
+
+        result = self.run_tick(dry=True)
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("action=would-restart", self.actions())
+
+    def test_legacy_four_field_state_keeps_the_real_restarted_epoch(self):
+        """Migration must read the 4th field as `restarted`, not the old 3rd
+        `armed` (which would look like a fresh restart and defeat backoff)."""
+        self.write_legacy_state(538, changed_ago=1260, armed=0, restarted_ago=300)
+        self.set_cursor(self.now - 1800)
+
+        first = self.run_tick(dry=True, now=self.now)
+
+        self.assertEqual(0, first.returncode, first.stderr)
+        self.assertIn("action=skip", self.actions())
+        self.assertNotIn("would-restart", self.actions())
+
+        second = self.run_tick(dry=True, now=self.now + 300)
+
+        self.assertEqual(0, second.returncode, second.stderr)
+        self.assertIn("action=would-restart", self.actions())
+
+    def test_restart_is_ineffective_and_retries_only_after_ten_minutes(self):
+        self.write_state(538, changed_ago=1260)
+        self.set_cursor(self.now - 1800)
+        t0 = self.now
+
+        first = self.run_tick(dry=False, now=t0)
+        self.assertEqual(0, first.returncode, first.stderr)
+        self.assertIn("action=restart-ineffective", self.actions())
+        _rowid, _changed, restarted = self.state.read_text().split()
+        self.assertEqual(t0, int(restarted))
+
+        # The next 5-minute tick is inside the 600s backoff: no kill.
+        at_next_tick = len(self.actions())
+        backoff = self.run_tick(dry=False, now=t0 + 300)
+        self.assertEqual(0, backoff.returncode, backoff.stderr)
+        self.assertIn("action=skip", self.actions()[at_next_tick:])
+        self.assertNotIn("restart", self.actions()[at_next_tick:])
+
+        # 600s after the restart the poller is still frozen: retry once.
+        at_retry = len(self.actions())
+        retry = self.run_tick(dry=False, now=t0 + 600)
+        self.assertEqual(0, retry.returncode, retry.stderr)
+        self.assertIn("action=restart-ineffective", self.actions()[at_retry:])
+        self.assertEqual(
+            2, self.actions().count("action=restart-ineffective")
+        )
+        _rowid, _changed, restarted = self.state.read_text().split()
+        self.assertEqual(t0 + 600, int(restarted))
+
+    def test_failed_launch_is_recorded_and_backs_off(self):
         self.write_state(538, changed_ago=1260)
         self.set_cursor(self.now - 1800)
 
@@ -298,36 +375,56 @@ class RestarterRegressionTests(unittest.TestCase):
 
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertIn("action=restart-failed", self.actions())
-        _rowid, _changed, armed, _restarted = self.state.read_text().split()
-        self.assertEqual("1", armed)
+        _rowid, _changed, restarted = self.state.read_text().split()
+        self.assertAlmostEqual(self.now, int(restarted), delta=30)
 
-    # ---- a real (non-dry-run) tick keeps the state machine semantics ------
-    def test_real_tick_arms_without_restarting_when_rowid_changes(self):
-        # A new rowid can never restart in the same tick: changed is set to now.
-        self.write_state(537, changed_ago=3600, armed=0)
-        before_log = len(self.actions())
+    # ---- replay of the 2026-11-19 12:51:40Z freeze ------------------------
+    def test_todays_cursor_freeze_replays_to_the_first_tick_after_twenty_minutes(self):
+        """Counterfactual continuation of the real 12:51:40Z freeze: the owner's
+        12:57:42Z manual restart is withheld, the cursor stays frozen, and no
+        new trigger arrives (rowid stays 562). Ticks use the real phase from
+        actions.log (12:53:58Z + 5 min). The first restart must be the first
+        tick at/after freeze+1200s, and a still-frozen cursor must retry only
+        600s later, not on the next 5-minute tick."""
+        freeze = ep("2026-11-19T12:51:40Z")
+        self.now = freeze
+        self.set_rowid(562)
+        self.set_cursor(freeze)
+        self.write_legacy_state(562, changed_ago=7200, armed=0, restarted_ago=3600)
+        ticks = [
+            ep("2026-11-19T12:53:58Z"),
+            ep("2026-11-19T12:58:58Z"),
+            ep("2026-11-19T13:03:58Z"),
+            ep("2026-11-19T13:08:58Z"),
+            ep("2026-11-19T13:13:58Z"),
+            ep("2026-11-19T13:18:58Z"),
+            ep("2026-11-19T13:23:58Z"),
+        ]
+        seen = []
+        for tick in ticks:
+            before = len(self.actions())
+            result = self.run_tick(dry=False, now=tick)
+            self.assertEqual(0, result.returncode, result.stderr)
+            seen.append(self.actions()[before:])
 
-        result = self.run_tick(dry=False)
-
-        self.assertEqual(0, result.returncode, result.stderr)
-        rowid, changed, armed, restarted = self.state.read_text().split()
-        self.assertEqual("538", rowid)
-        self.assertEqual(1, int(armed))
-        self.assertEqual(0, int(restarted))
-        self.assertAlmostEqual(self.now, int(changed), delta=30)
-        self.assertIn("armed=1 action=skip", self.actions()[before_log:])
-
-    def test_real_tick_keeps_backoff_without_rewriting_armed(self):
-        self.write_state(538, changed_ago=1260, armed=1, restarted_ago=300)
-
-        result = self.run_tick(dry=False)
-
-        self.assertEqual(0, result.returncode, result.stderr)
-        rowid, _changed, armed, restarted = self.state.read_text().split()
-        self.assertEqual("538", rowid)
-        self.assertEqual(1, int(armed))
-        self.assertEqual(self.now - 300, int(restarted))
-        self.assertIn("action=skip", self.actions())
+        restarts = [
+            tick for tick, line in zip(ticks, seen) if "action=restart" in line
+        ]
+        self.assertEqual(
+            [ep("2026-11-19T13:13:58Z"), ep("2026-11-19T13:23:58Z")], restarts
+        )
+        self.assertEqual(1338, restarts[0] - freeze)  # 22m18s >= 20m
+        self.assertEqual(600, restarts[1] - restarts[0])  # 10-minute backoff
+        # The 5-minute tick right after the first restart must not kill again.
+        self.assertIn("action=skip", seen[5])
+        self.assertNotIn("restart", seen[5])
+        # No new trigger was needed: rowid never changed.
+        self.assertEqual("562", self.state.read_text().split()[0])
+        # The 20-minute floor is visible in the per-tick age log.
+        self.assertIn("poll_age=2m", seen[0])
+        self.assertIn("poll_age=17m", seen[3])
+        self.assertIn("poll_age=22m", seen[4])
+        self.assertEqual(3, len(self.state.read_text().split()))
 
 
 if __name__ == "__main__":

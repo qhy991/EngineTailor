@@ -8,21 +8,27 @@
 # No historical cursor values were recorded, so this replay cannot decide it; it
 # reports the earliest tick the other two conditions would allow. A window that
 # was quiet rather than stalled would now skip.
+# Round 134 (#579) replaced the decision rule with the cursor alone + backoff.
+# The table below is therefore a HISTORICAL reconstruction of the round-128/130
+# rule, not the current behaviour. W13 replays today's real 12:51:40Z cursor
+# freeze against the actual script with the 12:57:42Z manual restart withheld.
 set -eu
 DB=${DSH_RESTARTER_DB:-$HOME/.dsh/state/multi-sa/projects/engine-tailor/orchestrator.sqlite}
 SESS=${DSH_RESTARTER_SESSIONS:-$HOME/.dsh/sessions}
 ZSTD=${ZSTD:-/opt/homebrew/bin/zstd}
+SCRIPT=${DSH_RESTARTER_SCRIPT:-$(dirname "$0")/dispatch_restarter.sh}
 TICK=300 STALL=1200 BACK=600
 TZ=Asia/Shanghai; export TZ
 [ -x "$ZSTD" ] || { echo "zstd not found: $ZSTD" >&2; exit 2; }
 [ -f "$DB" ] || { echo "db not found: $DB" >&2; exit 2; }
-tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+[ -f "$SCRIPT" ] || { echo "restarter not found: $SCRIPT" >&2; exit 2; }
+tmp=$(mktemp -d); w13=$(mktemp -d); trap 'rm -rf "$tmp" "$w13"' EXIT
 
 sqlite3 -separator ' ' "$DB" "select rowid, cast(strftime('%s',at) as integer) from trigger_thread order by rowid" >"$tmp/rows"
 # Only sessions with a file mtime on/after the first stall can have writes in today's windows.
 touch -t 202611180500 "$tmp/ref"
-# Same worker-only predicate as dispatch_restarter.sh: project-state msa-orchestrator sessions
-# are written by the dsh main process even while the dispatch channel is stalled.
+# Same worker-only predicate as the round-128 script (project-state msa-orchestrator
+# sessions were written by the dsh main process even while the dispatch channel stalled).
 find "$SESS" -name '*.zstd' -newer "$tmp/ref" \( -path '*/msa-worker-*/*' -o -path '*/--Users-*-EngineTailor-*/*' \) -print0 2>/dev/null |
   xargs -0 -n1 "$ZSTD" -dc 2>/dev/null |
   grep -o '"time":[0-9]*' | cut -d: -f2 |
@@ -46,6 +52,7 @@ SKIP|2026-11-18 20:26:52|2026-11-18 21:01:07|2026-11-18 21:01:07|0|worker active
 IDLE|2026-11-18 22:00:44|2026-11-18 23:00:33|2026-11-18 23:00:33|0|quiet gap
 EOF
 
+echo 'Historical reconstruction (round-128/130 rule: rowid + worker sessions; superseded by round 134):'
 echo '| window | stall start | last progress | first restart | latency | restarts | verdict |'
 echo '|---|---|---|---|---:|---:|---|'
 fail=0; n=0; confirmed=0
@@ -94,6 +101,65 @@ while IFS='|' read -r label s e cap extend note anchor; do
 done <"$tmp/windows"
 
 echo
-echo "stalls replayed: $n (owner-confirmed: $confirmed; earlier windows are reconstructed from trigger gaps)"
+echo "stalls replayed by the historical rule: $n (owner-confirmed: $confirmed; earlier windows are reconstructed from trigger gaps)"
 echo "skip control: worker session wrote until 21:01:05, so the 20:26:52-21:01:07 gap produced 0 restarts"
-[ "$fail" -eq 0 ] && echo 'REPLAY PASS (rowid + worker only; poll cursor not replayable)' || { echo 'REPLAY FAIL' >&2; exit 1; }
+[ "$fail" -eq 0 ] && echo 'HISTORICAL REPLAY PASS (rowid + worker; not the current rule)' || { echo 'HISTORICAL REPLAY FAIL' >&2; exit 1; }
+
+# ---- W13: round-134 rule replayed on today's real freeze -------------------
+# The owner observed the cursor pinned at 2026-11-19T12:51:40Z; the 12:57:42Z
+# manual restart ended the observation. Replay the counterfactual continuation:
+# hold the cursor and rowid at the incident values, keep the owner's quoted
+# legacy state (armed=0), and use the real 5-minute tick phase from actions.log.
+echo
+echo '### W13: 2026-11-19T12:51:40Z cursor freeze, round-134 rule (counterfactual: no manual restart)'
+h13=$w13/home; s13=$h13/.dsh/state/multi-sa/dispatch-restarter
+mkdir -p "$s13" "$h13/.dsh/state/multi-sa/projects/engine-tailor" "$w13/bin"
+printf '#!/bin/sh\nexit 0\n' >"$w13/bin/tmux"; chmod +x "$w13/bin/tmux"
+printf '#!/bin/sh\nexit 0\n' >"$w13/bin/pkill"; chmod +x "$w13/bin/pkill"
+sqlite3 "$h13/.dsh/state/multi-sa/projects/engine-tailor/orchestrator.sqlite" <<'SQL'
+create table trigger_thread (id text, at text);
+create table kv (key text primary key, value text not null);
+insert into trigger_thread(rowid, id, at) values (562, 'legacy', '2026-11-19T09:46:51.000Z');
+insert into kv values ('github-since', '"2026-11-19T12:51:40.000Z"');
+SQL
+printf '562 1795081611 0 1795084914\n' >"$s13/state"
+freeze=$(TZ=UTC date -j -f "%Y-%m-%dT%H:%M:%SZ" "2026-11-19T12:51:40Z" +%s)
+: >"$w13/ticks"
+for stamp in 12:53:58 12:58:58 13:03:58 13:08:58 13:13:58 13:18:58 13:23:58; do
+  tick=$(TZ=UTC date -j -f "%Y-%m-%dT%H:%M:%SZ" "2026-11-19T${stamp}Z" +%s)
+  HOME="$h13" PATH="$w13/bin:$PATH" DSH_RESTARTER_NOW="$tick" \
+    DSH_RESTARTER_TMUX="$w13/bin/tmux" DSH_RESTARTER_VERIFY_WAIT=0 \
+    /bin/sh "$SCRIPT"
+  line=$(tail -1 "$s13/actions.log")
+  printf '%s %s\n' "$tick" "${line##*action=}" >>"$w13/ticks"
+done
+restarts=$(awk '$2 ~ /^restart/ {printf "%s%s", sep, $1; sep=" "}' "$w13/ticks")
+count=$(printf '%s\n' "$restarts" | wc -w | tr -d ' ')
+# shellcheck disable=SC2086
+set -- $restarts
+first=${1:-0}; second=${2:-0}
+w13fail=0
+expected=$(TZ=UTC date -j -f "%Y-%m-%dT%H:%M:%SZ" "2026-11-19T13:13:58Z" +%s)
+[ "$count" -eq 2 ] || w13fail=1
+[ "$first" -ge $((freeze + STALL)) ] || w13fail=1
+[ "$first" -eq "$expected" ] || w13fail=1
+[ $((second - first)) -ge "$BACK" ] || w13fail=1
+mid=$(awk -v t=$((first + TICK)) '$1==t {print $2}' "$w13/ticks")
+[ "$mid" = skip ] || w13fail=1
+fields=$(wc -w <"$s13/state" | tr -d ' ')
+[ "$fields" -eq 3 ] || w13fail=1
+[ "$w13fail" -eq 0 ] && verdict=pass || verdict='FAIL'
+rowid=$(cut -d' ' -f1 "$s13/state")
+first_hm=$(TZ=UTC date -r "$first" +%H:%M:%S)
+second_hm=$(TZ=UTC date -r "$second" +%H:%M:%S)
+printf '| W13 (current rule) | 12:51:40 | 13:11:40 | %s | %s min | %s (%s then %s, +%ss) | %s |\n' \
+  "$first_hm" "$(( (first - freeze) / 60 ))" "$count" "$first_hm" "$second_hm" "$((second - first))" "$verdict"
+echo
+echo "W13: the 20-minute floor is intact (first restart at $first_hm, $((first - freeze))s after the freeze);"
+echo "rowid stayed $rowid (no new trigger was needed); the 13:18:58 tick was '$mid' (backoff), so the next kill was 600s later."
+echo "W13 is a counterfactual continuation: the 12:57:42Z manual restart is withheld and the cursor is held frozen."
+if [ "$fail" -eq 0 ] && [ "$w13fail" -eq 0 ]; then
+  echo 'REPLAY PASS (historical rowid table + W13 current-rule cursor freeze)'
+else
+  echo 'REPLAY FAIL' >&2; exit 1
+fi
