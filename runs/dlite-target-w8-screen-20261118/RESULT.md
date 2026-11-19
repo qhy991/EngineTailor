@@ -1,12 +1,12 @@
 ---
 slug: dlite-target-w8-screen-20261118
 title: dlite target w8 筛查（#525，int8-g64 投影）
-verdict: S1 PASS / S2 PASS / S3 NOT COMPLETED（staged 尝试被内存守卫中止；冷加载窗口待开，不能判 DISPATCH）
-device_runs: S1/S2 4 次启动（1 有效）+ 7 次加载/staging 测试 + 3 次 staged S3 尝试（全部 void）
+verdict: S1 PASS / S2 PASS / S3 BLOCKED_ON_HOST_QUIET（冷 S3 的 anchor drift 是主机时间方差；当前 host 有 ane-weave lane、桌面 CPU、load 2.43、free 11.4 GiB）
+device_runs: S1/S2 4 次启动（1 有效）+ 7 次加载/staging 测试 + 3 次 staged S3 尝试（全部 void）+ 冷 S3 7 个进程（4 有效、3 void）
 gate: NOT_RUN（无候选；S1/S2 复用注册 gate 函数，不是 gate_final 的注册运行）
 cell: qwen35-dlite-m4
 issue: '#525'
-summary: int8-g64 量化 target 32 层投影后，注册 teacher-forced 门槛 PASS（overall 2948/2983 = 0.98827，zh 447/450 = 0.99333，en 2501/2533 = 0.98737；zh 比 bf16 多 2 个），负控制 PASS，投机自洽 2939/2939 = 1.0、加权接受数 -2.11%；量化字节 7.138→3.792 GB（0.53125）。S3 未完成：staged 模型（8.68 GiB，六个 pinned 文件逐位相同）把加载从 216 s 降到 4.45 s，但 staged S3 的 9.32 GB 页缓存 + 旧 Probe 的 batch setup 触发 swap 守卫；下一窗口用冷加载 + B=1-only 计时（约 16–17 min）或修好 staged 内存。另有一个 32K confident 位置翻转和多例自由生成答案长度变化，留给候选任务的语义评审。
+summary: int8-g64 量化 target 32 层投影后，注册 teacher-forced 门槛 PASS（overall 2948/2983 = 0.98827，zh 447/450 = 0.99333，en 2501/2533 = 0.98737；zh 比 bf16 多 2 个），负控制 PASS，投机自洽 2939/2939 = 1.0、加权接受数 -2.11%；量化字节 7.138→3.792 GB（0.53125）。S3 冷路径 7 进程（4 有效）跑完但 w8 第二进程被 anchor drift 作废（S3_INCOMPLETE）；诊断证明漂移是主机时间方差（load1 2.35、桌面 CPU 25–60%、进程间 5–6%，>0.6–1.4% 余量），当前 host 有 ane-weave lane + free 11.4 GiB，安静 preflight 判 S3 BLOCKED_ON_HOST_QUIET。有效对指示值 0.786/0.794 只作参考，不接受为 PASS。另有一个 32K confident 位置翻转和多例自由生成答案长度变化，留给候选任务的语义评审。
 ---
 
 # RESULT：dlite target w8 筛查
@@ -31,15 +31,15 @@ CPU 单元测试：`tests/test_dlite_target_w8_screen.py`（4 tests PASS）。
 3. **S2 投机自洽：PASS。** 2939/2939 = **1.00000**（阈值 0.98；bf16 基线 2947/2958 = 0.99628），
    EOS 与 256-token 预算未违约；逐例 `mean_accept` 按计时权重加权 **3.3907**，bf16 3.4638，
    **-2.11%**（META 预测 ±3% 内）。
-4. **S3 verify 字节账：未完成。** META 的 S3 要 4 个新进程；本轮在 staged 模型上试跑，
-   第一个 bf16 进程就被 `window` 的 swap 守卫中止（594.5 MB > 512 MB），重跑 5.8 GB；
-   第三个 w8 进程虽计时完成，但 ctx512 swapouts 增量 159076、anchor drift 4.73%，点作废。
-   **没有有效的 w8/bf16 比值，不能判 S3。** I/O 已解决（staged 4.45 s），内存需要
-   B=1-only 计时；冷加载的 4×216 s + 计时 ≈ 16–17 min，第二个窗口可行（§6/§10）。
-5. **结论：w8 的数值门槛风险已解除，方向值得继续；但筛查尚未完成，不能判 DISPATCH。**
-   S1/S2 都过了；S3 需要第二个窗口（冷加载 4×216 s + B=1-only 计时约 16–17 min），
-   或者按 §10 把 staged S3 的内存修好后用 ~4 分钟窗口。S3 的通过线仍是
-   w8/bf16 v(1,8) ≤ 0.80（ctx 512 和 4096 都成立）。
+4. **S3：`BLOCKED_ON_HOST_QUIET`（正式判定仍未成立）。** 冷 S3 因 w8 第二进程 anchor drift
+   作废（S3_INCOMPLETE，§6）；零设备/主机侧诊断证明漂移是**主机时间方差**：S3 预检 load1 2.35、
+   桌面/常驻进程 CPU 25–60%、进程间 5–6%、within-point 3–7%，都大于 0.6–1.4% 的判定余量。
+   当前 host 有 ane-weave clean-boot lane（`--no-locks`，26%+11%+ANECompiler 30%）、
+   load 2.43、free 11.4 GiB <15；安静 preflight 判 BLOCKED（§11）。
+   有效对指示值 0.786/0.794 只作参考，**不接受为 PASS**。
+5. **结论：数值门槛 PASS；S3 不能判，当前 `BLOCKED_ON_HOST_QUIET`。** 需要 owner 安排安静时段
+   （§11 的前置条件）再跑冷 S3；不降 preflight、不放宽 anchor、不用 staged。
+   若 S3 正式 PASS → DISPATCH；当前 DISPATCH 不成立。
 6. **一个必须先说的语义风险：** S1 是沿 oracle 轨迹的 teacher-forced 口径，S2 只查自洽；
    w8 的自由生成答案长度已经明显变了（`code-zh-review` 231→209、`retrieve-en-summary`
    75→61、`history-en-plan` 44→57），并且 §3.3 的 32K confident 位置翻了。
@@ -202,25 +202,35 @@ S2 用时 944.4 s；swapout 增量 0；峰值 RSS 4568 MB；MLX 峰值 9452 MB�
 直接输入：`code-zh-review` 少了 22 个 token、`retrieve-en-summary` 少了 14 个、
 `history-en-plan` 多了 13 个。候选任务的语义评审必须逐对读这些答案，不能只看一致率。
 
-## 6. S3 verify 字节账：staged 尝试被内存守卫中止，冷加载的第二个窗口待开
+## 6. S3 verify 字节账：冷路径跑完，但 w8 第二进程被 anchor drift 作废 → S3_INCOMPLETE
 
-META §2 的 S3：4 个新进程（bf16/w8/w8/bf16），每臂 v(1,8) 在 ctx ∈ {512, 4096}，
-用 #524 的 5 warm + 30 timed / median / anchor 方法。本轮在 **staged** 模型上试跑，
-被 `window` 守卫中止：
+Owner 2026-11-19 决定走冷路径、删 staged dir、恢复 15 GiB preflight（#525 comment 6999646079）。
+本轮冷路径 4 个进程 + 3 次按规则重跑（w8×2、bf16×1），preflight **28.43 GiB** free，
+全程 **27.5 min**；每个进程从 T7 加载 **215.7–216.0 s**，再跑 B=1-only 的 v(1,8)
+（#524 方法：5 warm + 30 timed、median、anchor start/end、点级 swapout）。
 
-| 进程 | 结果 | void 原因 |
-|---|---|---|
-| s3-1-bf16 | ctx512 后中止 | swap growth **594.5 MB > 512 MB** |
-| s3-1-bf16-rerun | 同上 | swap used **7352 MB > 4096**；growth 5833 MB |
-| s3-2-w8 | 计时完成，但点作废 | ctx512 swapouts 增量 **159076**、anchor drift 4.73% |
+| # | 臂 | load | ctx512 v(1,8) | ctx4096 v(1,8) | 判定 |
+|---|---|---:|---:|---:|---|
+| 1 | bf16 | 216.0 | **92.876 ms**（drift 0.80%） | **96.916 ms**（0.45%） | 有效 |
+| 2 | w8 | 216.0 | 74.067（**7.14%**） | 82.301（1.66%） | void |
+| 2r | w8 | 215.7 | **73.021**（0.34%） | **76.989**（0.05%） | 有效 |
+| 3 | w8 | 215.8 | 77.277（1.57%） | 81.443（**4.56%**） | void |
+| 3r | w8 | 216.0 | 73.044（0.54%） | 77.004（**7.07%**） | void |
+| 4 | bf16 | 215.9 | 92.611（**3.01%**） | 96.728（0.75%） | void |
+| 4r | bf16 | 216.0 | **97.605**（1.37%） | **102.189**（0.33%） | 有效 |
 
-`s3.json` 的最终 decision 没有写出（驱动在第三个进程后被停）；三个进程条目全部 void。**本轮没有有效的 w8/bf16 比值，不能判 S3。**
-原因不是 I/O：staged 加载实测 **4.45 s**（页缓存热）/ 82.7 s（shard2 仍在 T7）/
-216 s（T7 冷，§10）。原因是 **内存**：9.32 GB staged 文件页缓存 + #524 Probe 的
-B=2/4 batch setup（它连 batch cache 与 refs 一起建）把 16 GB 机器推进 swap。
-**B=1-only 的轻量计时已实现**（只建 `v(1,8)` 需要的 B=1 cache，不建 batch/refs；见 `probe/...` 的 `--s3-process`）：
-冷加载 4×216 s + 4×~30–40 s ≈ **16–17 min < 30 min**；staged 路径在轻量计时下可能更快，
-但下一窗口必须先复测 swap growth 是否回到守卫内。
+有效：**bf16 2 个**（s3-1、s3-4r）、**w8 1 个**（s3-2r）。META §4 的 anchor drift ≤3%
+是硬规则；w8 的第二进程两次都作废（ctx4096 4.56% / 7.07%），所以 META 要求的
+“同臂两个进程中位数取均值”凑不齐 → `s3.json` decision **`S3_INCOMPLETE`**
+（不是 PASS，也不是 FAIL）。**S3 不能判，DISPATCH 不能据此声称。**
+
+指示值（不是注册判定）：
+- 有效对 bf16 s3-1 vs w8 s3-2r：ctx512 **0.786**、ctx4096 **0.794**（两 ctx 都 <0.80）。
+- bf16 双进程均值 95.24 / 99.55 vs w8 单进程 73.021 / 76.989：**0.767 / 0.773**。
+- w8 的作废点也在 73.0–77.3（ctx512）/ 77.0–81.4（ctx4096）；bf16 的作废点 92.6/96.7；
+  点到点约 5% 波动，所以 anchor drift 作废的是**计时稳定性**，不是比值的符号。
+- **方向的速度信号是好的（0.77–0.79 < 0.80），但正式判定要一个干净窗口，
+  或者 owner 明确接受这组指示值。** staged 路径不再使用（内存闸已经证明会抓假）。
 
 ## 7. 与 META §5 预测的对账
 
@@ -228,7 +238,7 @@ B=2/4 batch setup（它连 batch cache 与 refs 一起建）把 16 GB 机器推�
 |---:|---|---|---|
 | 1 | S1 总体与 en 过线，zh 贴线 0.978–0.988 | 总体 0.98827、en 0.98737、**zh 0.99333** | 过线判断对；zh 的保守方向错（实测比预测好 0.5–1.5 个点） |
 | 2 | S2 自洽率 ≥0.99，接受数变化 ±3% | 1.00000；**-2.11%** | 命中 |
-| 3 | S3 比值 0.64–0.72 | 未判（staged 尝试被内存守卫中止，§6） | — |
+| 3 | S3 比值 0.64–0.72 | 指示值 0.767–0.794（有效对 0.786/0.794）；正式 S3_INCOMPLETE | 方向对，数值高于预测 |
 | — | 量化字节 7.14→3.79 GB（1.0625 因子） | 7,138,181,120→3,792,158,720（0.53125） | 精确命中 |
 
 ## 8. 限制
@@ -241,9 +251,10 @@ B=2/4 batch setup（它连 batch cache 与 refs 一起建）把 16 GB 机器推�
 3. S3 未测，不能从 S1 推速度。
 4. 一个 confident 位置在 32K case 翻了（§3.3）；top-1 一致率不覆盖语义。
 5. 自由生成答案长度明显变化（§5）；数值门槛 PASS 不构成语义 PASS，语义评审仍是候选任务的门。
-6. S3 未完成；staged 的 I/O 已解决（4.45 s），但 staged S3 的内存（页缓存 + 旧 Probe 的
-   batch setup）触发 swap 守卫，且本轮对 staged preflight 用了 8.5 GiB（硬底线仍是 8.0）。
-   冷加载 + B=1-only 计时的第二个窗口约 16–17 min；修好 staged 内存则 ~4 min。
+6. 冷 S3 的 anchor drift 作废了 w8 的第二进程（4.56% / 7.07% at ctx4096）和 bf16 的一个点
+   （3.01%）；这是计时稳定性，不是比值。正式判定需要干净窗口；staged 路径已删，不再用。
+7. staged S3 用过的 8.5 GiB preflight 是历史；本轮已删 staged dir，冷 S3 的 preflight 是
+   28.43 GiB，满足 META §4 的 15 GiB。
 
 ## 9. 证据
 
@@ -255,7 +266,8 @@ B=2/4 batch setup（它连 batch cache 与 refs 一起建）把 16 GB 机器推�
   测试 `7381b2d085f9edd7624a56fbf61bb4ddb86c7608f19542a64638a1bd1044f133`。
 - 加载/staging 测试：`/tmp/load_test*.log`、`/tmp/stage_load*.log`、`/tmp/loadtest-guard/`；
   staged 目录 `~/Agent4Kernel/stage-w8-s3`（六个文件 sha256 已对 `contract.MODEL_FILES` 核过）。
-- staged S3 尝试：`.../s3.json`、`.../guard/s3-*.{stdout,stderr,heartbeat,stack}*`。
+- 冷 S3：`.../s3.json`（sha256 `cea146195ff81209689d4eb147d1d0440b9f8fcc8ab26665bd39b76ef563a951`）、`.../s3-cold.log`（sha256 `0fbd0ab3d13b02195ea05ab273225f3d937b0e42b7175c85b659b4de71793d32`）、`.../guard/s3-*`。
+- 安静 preflight 实测：`.../quiet-host-check.json`（当前 host 的 BLOCKED reasons）。
 - 冻结输入：`workload.json` sha256 `3f44660a…`，`oracle.json` sha256 `0322d573…`。
 
 ## 10. 220 s 加载：T7 exFAT、staging 与 staged S3 的内存代价
@@ -274,7 +286,7 @@ Owner 2026-11-19 要求先判断加载开销（#525 comment 6998427315）。全�
 - 两次冷加载逐秒相同（216.02 / 215.83），CPU 时间只有 4.7 s：**220 s 是 T7 exFAT 的 I/O**，
   不是 MLX eval，也不是一次性的页缓存未命中——第二个进程同样 216 s。
 - T7 吞吐约 43 MB/s（9.32 GB / 216 s）；本地 copy 5.33 GB 用 99.3 s（53.6 MB/s，T7 读）。
-- staged 目录：`/Users/haiyan-mini/Agent4Kernel/stage-w8-s3`。六个 pinned 文件的 sha256
+- staged 目录：`/Users/haiyan-mini/Agent4Kernel/stage-w8-s3`（已按 owner 决定删除）。六个 pinned 文件的 sha256
   全部与 `contract.MODEL_FILES` 相同（config / tokenizer / tokenizer_config / chat_template /
   两个 shard）；源仍在 T7，staged 是副本。
 - 空间：target 9,319,828,096 B = **8.68 GiB**；全 staged 后 `df` 报 13.8 GiB free（APFS
@@ -285,5 +297,76 @@ Owner 2026-11-19 要求先判断加载开销（#525 comment 6998427315）。全�
 - 可安全清掉的缓存：`~/.cache/uv` 611 MB、`~/Library/Caches/pip` 332 MB、
   `~/Library/Caches/com.apple.python` 107 MB；`~/Library/Caches/apxinf` 1.1 GB 属于别的项目，
   未动。清缓存不是必须的（8.5/8.0 的底线已满足）。
-- **staging 解决了 I/O，但没有解决内存**：staged S3 的 swap 守卫失败见 §6。B=1-only 计时已实现；
-  下一窗口先用它复测 staged 的 swap growth，若仍超守卫则走冷加载（16–17 min）。
+- **staging 解决了 I/O，但没有解决内存**：staged S3 的 swap 守卫失败见 §6 的历史记录。
+  Owner 已决定走冷路径并删除 staged dir；本轮冷 S3 的 preflight 是 28.43 GiB。
+
+## 11. 为什么主机在漂，以及 S3 的安静 preflight
+
+Owner 2026-11-19 拒绝用指示值判 PASS（漂移 4.56–7.07% > 余量 0.6–1.4%），要求干净窗口并问根因。
+零设备/主机侧证据：
+
+**S3 窗口（12:31–12:59）不安静。** 预检 load1 **2.3545**；swap 1015 MB；thermal 0；
+12:31 的进程扫描没有 ane-weave lane，但桌面/常驻进程在跑：11:10 的 `ps` 里
+LogiOptionsPlus 63.6%、trustd 29.6%、LogiVoice 24%（近期 CPU 均值），13:31 仍 25–30%/13%/10%；
+DSH harness 12%。物理 HID idle 38 h（人远程操作，LogiOptionsPlus/ToDesk 这些远程桌面代理本身耗 CPU）。
+
+**漂移是主机时间方差，不是固定偏差。**
+- within-point：s3-2 的 ctx512 30 rep 从 73.05 → 77.73 ms（+6.4%），warm 72.4–72.7；
+  s3-3r 的 ctx4096 point 76.87 → 77.08（稳定），但 end anchor 82.47（+7.1%）。
+- anchor vs point：多个进程的 anchor 比 point 慢 2–3%（5-rep anchor 对短突发更敏感）。
+- 进程间：bf16 92.876 vs 97.605（5.1%）；w8 73.021 vs 77.277（5.8%）。
+- **余量 0.6–1.4% < 主机方差 5–7%** → 指示值不能区分 0.80；owner 的拒绝成立。
+
+**当前 host（13:38）更忙，S3 标 `BLOCKED_ON_HOST_QUIET`。**
+ane-weave 的 `clean-20261119b`（13:24+，`--no-locks`）在跑：apxinf-latency-worker 26%、
+powermetrics 11%、ANECompilerService 29.6%；LogiOptionsPlus 18.5–29.6%；load1 2.43；
+free **11.4 GiB < 15**（lane 的 cache）。静默 preflight 实测 reasons：
+`load1 2.43 > 2.00`、`free disk 11.4 < 15`、`top process CPU 29.6% > 15%`、
+`forbidden lanes apxinf/powermetrics/ANECompiler/ane-weave/ef3_/mt-m4-bin`。
+
+**安静 preflight（已实现，`--s3-window` 先查）：** load1 ≤2.0、top 非自身进程 CPU ≤15%、
+free ≥15、swap <3000、thermal 0、禁止 apxinf/powermetrics/ANECompiler/ane-weave/ef3_/mt-m4-bin/
+gate_final/bench/mlx；不安静就写 `BLOCKED_ON_HOST_QUIET` 并在加载模型前退出。
+**Owner 2026-11-19 决定：S3 冷启动暂缓，保留 `BLOCKED_ON_HOST_QUIET`，不要 kill 用户桌面进程。**
+
+**干净窗口的前置条件（全部满足才开）：**
+1. **没有其它测量 lane**（ane-weave clean-boot 等；它 `--no-locks`，Metal 锁不挡它，必须用
+   quiet preflight 的进程扫描确认）；
+2. **load1 ≤2.0**；
+3. **free ≥15 GiB**（当前 11.4，ane-weave lane 的 cache 占了）；
+4. **LogiOptionsPlus / LogiVoice 等桌面远程代理 CPU <15%**（或用户自己关掉；不 kill）；
+5. swap <3000 MB、thermal 0；
+6. 然后 30 min 冷 S3（4×216 s + B=1-only 计时，约 17 min）；anchor >3% 继续 void。
+
+**S3 仍未判；DISPATCH 不成立。** 下一窗口按注册的 2 进程/臂跑；不降 preflight、不放宽 anchor、不用 staged。
+
+## 12. S3 的分辨率：2 进程/臂在 0.80 线附近够不够（零设备）
+
+Owner 暂缓 S3、要求换一项不依赖安静窗口的工作。这一节用已归档的冷 S3 数据回答一个会决定
+窗口怎么用的问题：**预注册的 2 进程/臂 S3，在 0.80 线附近到底能不能分辨？**
+
+| 臂/ctx | 进程值（ms；r=重跑，其余含作废点） | 均值 | 处理间 SD (CV) |
+|---|---|---:|---:|
+| bf16 512 | 92.876, 97.605 | 95.24 | 3.34 (3.5%) |
+| bf16 4096 | 96.916, 102.189 | 99.55 | 3.73 (3.7%) |
+| w8 512 | 73.021(r), 73.044(r), 74.067, 77.277 | 74.35 | 1.94 (2.6%) |
+| w8 4096 | 76.989(r), 77.004(r), 81.443, 82.301 | 79.43 | 2.55 (3.2%) |
+
+- 比值 = mean(w8) / mean(bf16)；2/臂的比值相对 SE ≈ sqrt(CV_bf²/2 + CV_w8²/2) ≈ **3.4%**，
+  95% CI 半宽 ≈ **6.6%**；在 0.79 上约 **±0.05 绝对**。
+- 判定余量：0.786 / 0.794 到 0.80 是 **0.006–0.014 绝对**（0.6–1.4%）。
+  **CI 是余量的 4–9 倍** → 当前 2/臂的 S3 在 0.80 线附近**分辨不了**；owner 拒绝用指示值
+  判 PASS 是对的。
+- 这不是“主机不安静”一个因素：bf16 的两个进程（92.876 vs 97.605，5.1%）就是同臂的
+  **A/A twin**，它的分散是协议自身的过程噪声。即使 host 清到 #524 的 A/A 校准（~0.3–0.5%），
+  0.6–1.4% 的余量仍要求 CV ≲0.5–1.2%（2/臂）才能 95% 分辨。
+- 干净窗口里能做的（不改阈值、不降标准）：
+  1. 把 bf16 的两个进程当 **A/A twin**，在 S3 收据里报 CV；若 CV >2%，S3 的 PASS/FAIL
+     在其余量上不具分辨力，应按“未决”而不是“过/不过”解读。
+  2. 若要正式分辨 1% 量级，2/臂不够；需要更多进程/臂或配对设计（同一进程内的
+     bf16→w8 量化配对，或更多 A/B/B/A block）。这会改动预注册的 S3 协议，属于 owner 的
+     dated amendment，不是 worker 能自行改的。
+  3. 当前 META 的 PASS/FAIL 仍是 2 进程均值；本节只把**不确定度**写清楚，不改变判定规则。
+- 结论：**0.786/0.794 既不能判 PASS，也不能判 FAIL**；干净窗口里先按注册的 2/臂跑，
+  并报 A/A twin 的 CV。如果 CV 仍 >1–2%，S3 只能到“未决”，需要 owner 决定是否加
+  进程/配对重测。**没有降低任何阈值。**

@@ -13,7 +13,7 @@ from __future__ import annotations
 import unittest
 
 from enginetailor.models.qwen35_dlite import contract, gate
-from probe.dlite_target_w8_screen import _s3_void_reasons, is_selected, shift_predictions
+from probe.dlite_target_w8_screen import _s3_void_reasons, is_selected, quiet_reasons, shift_predictions
 
 try:
     from mlx import nn
@@ -107,6 +107,33 @@ class S3GuardTest(unittest.TestCase):
     def test_guard_abort_is_void(self):
         reasons = _s3_void_reasons(self._entry(guard={"returncode": -15, "aborted_reason": "swap"}))
         self.assertTrue(any("guard" in r for r in reasons))
+
+
+class QuietHostTest(unittest.TestCase):
+    def _facts(self, **changes):
+        facts = {"load1": 1.0, "thermal": 0, "swap_used_mb": 500}
+        facts.update(changes)
+        return facts
+
+    def test_clean_host_passes(self):
+        rows = [(10, 2.0, "python some_work.py"), (11, 1.0, "python dlite_target_w8_screen.py")]
+        self.assertEqual(quiet_reasons(self._facts(), rows, 20.0), [])
+
+    def test_high_load_and_low_disk(self):
+        reasons = quiet_reasons(self._facts(load1=2.4), [], 13.0)
+        self.assertTrue(any("load1" in r for r in reasons))
+        self.assertTrue(any("free disk" in r for r in reasons))
+
+    def test_forbidden_lane_and_top_cpu(self):
+        rows = [(10, 30.0, "python apxinf-latency-worker job.json"),
+                (11, 1.0, "python dlite_target_w8_screen.py")]
+        reasons = quiet_reasons(self._facts(), rows, 20.0)
+        self.assertTrue(any("top process CPU" in r for r in reasons))
+        self.assertTrue(any("forbidden lane" in r for r in reasons))
+
+    def test_own_probe_is_not_counted(self):
+        rows = [(10, 99.0, "python probe/dlite_target_w8_screen.py --s3-window")]
+        self.assertEqual(quiet_reasons(self._facts(), rows, 20.0), [])
 
 
 if __name__ == "__main__":

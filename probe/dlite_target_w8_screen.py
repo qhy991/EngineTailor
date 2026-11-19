@@ -71,6 +71,11 @@ S3_SCHEDULE = ("bf16", "w8", "w8", "bf16")
 S3_THRESHOLD = 0.80                   # w8/bf16 v(1,8) pass line, both ctxs
 S3_PROCESS_TIMEOUT_S = 900.0
 S3_MIN_REMAINING_S = 300.0
+QUIET_LOAD1 = 2.0                     # quiet-host preflight: S3 was voided at load1 2.35
+QUIET_TOP_CPU = 15.0                  # top non-self process recent CPU, percent
+QUIET_FORBIDDEN = ("apxinf", "powermetrics", "ANECompiler", "ane-weave", "ef3_",
+                   "mt-m4-bin", "gate_final", "bench", "mlx")
+SELF_MARKERS = ("dlite_target_w8_screen.py", "orchestrate/lock_run.py")
 HERE = Path(__file__).resolve()
 
 
@@ -380,6 +385,62 @@ def _s3_void_reasons(entry):
     return reasons
 
 
+def _ps_rows():
+    """(pid, recent_cpu_percent, args) for every process; macOS ps gives a recent decay."""
+    out = subprocess.run(["ps", "-axo", "pid=,pcpu=,args="], capture_output=True, text=True).stdout
+    rows = []
+    for line in out.splitlines():
+        parts = line.strip().split(None, 2)
+        if len(parts) < 3:
+            continue
+        try:
+            rows.append((int(parts[0]), float(parts[1]), parts[2]))
+        except ValueError:
+            continue
+    return rows
+
+
+def quiet_reasons(facts, rows, free_gb, *, load1_max=QUIET_LOAD1, top_cpu_max=QUIET_TOP_CPU):
+    """Why this host must not start the S3 window; empty list means quiet enough."""
+    reasons = []
+    if facts.get("thermal"):
+        reasons.append(f"thermal pressure {facts['thermal']} > 0")
+    if facts.get("load1") is not None and facts["load1"] > load1_max:
+        reasons.append(f"load1 {facts['load1']:.2f} > {load1_max:.2f}")
+    if facts.get("swap_used_mb") is not None and facts["swap_used_mb"] > PREFLIGHT_SWAP_MB:
+        reasons.append(f"swap used {facts['swap_used_mb']:.0f} MB > {PREFLIGHT_SWAP_MB:.0f} MB")
+    if free_gb is not None and free_gb < PREFLIGHT_DISK_GB:
+        reasons.append(f"free disk {free_gb:.1f} GiB < {PREFLIGHT_DISK_GB:.1f} GiB")
+    others = [(pid, cpu, cmd) for pid, cpu, cmd in rows
+              if not any(marker in cmd for marker in SELF_MARKERS)]
+    if others:
+        pid, cpu, cmd = max(others, key=lambda row: row[1])
+        if cpu > top_cpu_max:
+            reasons.append(f"top process CPU {cpu:.1f}% > {top_cpu_max:.1f}%: {cmd[:80]}")
+    for pattern in QUIET_FORBIDDEN:
+        hit = next(((pid, cpu, cmd) for pid, cpu, cmd in others if pattern in cmd), None)
+        if hit:
+            reasons.append(f"forbidden lane '{pattern}' pid {hit[0]} CPU {hit[1]:.1f}%: {hit[2][:80]}")
+    return reasons
+
+
+def host_quiet(args, preflight):
+    facts = preflight.get("facts") or {}
+    rows = _ps_rows()
+    reasons = quiet_reasons(facts, rows, preflight.get("disk_free_gb"),
+                            load1_max=args.quiet_load1, top_cpu_max=args.quiet_top_cpu)
+    top = None
+    for pid, cpu, cmd in rows:
+        if any(marker in cmd for marker in SELF_MARKERS):
+            continue
+        if top is None or cpu > top[1]:
+            top = (pid, cpu, cmd)
+    return {"ok": not reasons, "reasons": reasons, "facts": facts,
+            "disk_free_gb": preflight.get("disk_free_gb"), "top": top,
+            "thresholds": {"load1": args.quiet_load1, "top_cpu": args.quiet_top_cpu,
+                           "disk_gb": PREFLIGHT_DISK_GB}}
+
+
 def run_s3_window(args):
     """Four fresh processes (bf16, w8, w8, bf16) under one outer lock_run; ratio per ctx."""
     from enginetailor.models.qwen35_dlite import window
@@ -393,9 +454,12 @@ def run_s3_window(args):
     preflight = window.preflight(archive, disk_gb=args.preflight_disk_gb, swap_mb=PREFLIGHT_SWAP_MB,
                                  max_load=PREFLIGHT_MAX_LOAD)
     receipt["preflight"] = preflight
-    if not preflight["ok"]:
-        receipt["decision"] = "PREFLIGHT_FAIL"
+    quiet = host_quiet(args, preflight)
+    receipt["host_quiet"] = quiet
+    if not quiet["ok"]:
+        receipt["decision"] = "BLOCKED_ON_HOST_QUIET"
         (archive / "s3.json").write_text(json.dumps(receipt, indent=1, sort_keys=True) + "\n")
+        print(json.dumps({"decision": receipt["decision"], "reasons": quiet["reasons"]}, indent=1))
         return 3
     limits = window.Limits(timeout_s=args.process_timeout, rss_cap_mb=RSS_CAP_MB)
     env = {**os.environ, "PYTHONPATH": str(ROOT)}
@@ -458,7 +522,9 @@ def plan():
             "thresholds": {"teacher_forced": 0.98, "per_language": True,
                            "speculative_consistency": 0.98, "s3_ratio": S3_THRESHOLD},
             "s3": {"schedule": list(S3_SCHEDULE), "ctxs": list(S3_CTXS),
-                   "method": "v(1,8) B=1 only; warm 5 + timed 30, median, anchor start/end (same timing as #524)"},
+                   "method": "v(1,8) B=1 only; warm 5 + timed 30, median, anchor start/end (same timing as #524)",
+                   "host_quiet": {"load1_max": QUIET_LOAD1, "top_cpu_max": QUIET_TOP_CPU,
+                                  "disk_gb": PREFLIGHT_DISK_GB, "forbidden": list(QUIET_FORBIDDEN)}},
             "limits": {"budget_s": BUDGET_S, "preflight_disk_gb": PREFLIGHT_DISK_GB,
                        "preflight_swap_mb": PREFLIGHT_SWAP_MB, "preflight_load1": PREFLIGHT_MAX_LOAD,
                        "rss_cap_mb": RSS_CAP_MB}}
@@ -476,6 +542,8 @@ def main(argv=None):
     parser.add_argument("--process-timeout", type=float, default=S3_PROCESS_TIMEOUT_S)
     parser.add_argument("--preflight-disk-gb", type=float, default=PREFLIGHT_DISK_GB,
                         help="S3 window preflight disk floor; staged-model runs record their own value")
+    parser.add_argument("--quiet-load1", type=float, default=QUIET_LOAD1)
+    parser.add_argument("--quiet-top-cpu", type=float, default=QUIET_TOP_CPU)
     parser.add_argument("--model", default=os.environ.get("ENGINETAILOR_MODEL_DIR", ""))
     parser.add_argument("--draft", default=os.environ.get("ENGINETAILOR_DSPARK_DRAFT_DIR", ""))
     parser.add_argument("--archive", default="")
