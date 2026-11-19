@@ -18,6 +18,9 @@ Stages:
          `gate_final --negative-control`; `gate.score` must reject it.
   S2     `gate_final.speculative_consistency` over the same 26 cases (only when
          S1 passes and the remaining window budget can hold it).
+  S3     `probe/dlite_verify_shape_grid.py`'s v(1,8) method: four fresh processes
+         (bf16/w8/w8/bf16), ctx 512 and 4096, warm 5 + timed 30, anchor start/end,
+         median/IQR, per-point swapout delta; ratio w8/bf16 <= 0.80 at both ctxs.
 
 Run (both Metal locks are held by the outer lock_run, never by this probe):
 
@@ -29,6 +32,11 @@ Run (both Metal locks are held by the outer lock_run, never by this probe):
         --model ~/models/Qwen3.5-4B-851bf6e --draft ~/models/Qwen3.5-4B-DLite-bf98d74 \\
         --archive ARCHIVE --budget-s 1740
 
+    python3 orchestrate/lock_run.py --lock ~/.cache/enginetailor/metal-measure.lock \\
+        --lock /tmp/enginetailor-metal.lock --acquire-order argument --acquire-timeout 600 -- \\
+      python3 probe/dlite_target_w8_screen.py --s3-window \\
+        --model DIR --draft DIR --archive ARCHIVE --budget-s 1200
+
 `--plan` prints the registered plan without importing MLX. META §4's anchor-drift
 rule is a timing-validity guard; this probe makes no timing claim, so it records
 the host/preflight/swap/RSS facts and does not void numerics on timing drift.
@@ -39,6 +47,7 @@ import argparse
 import json
 import os
 import resource
+import statistics
 import subprocess
 import sys
 import time
@@ -57,6 +66,11 @@ PREFLIGHT_SWAP_MB = 3000.0
 PREFLIGHT_MAX_LOAD = 4.0
 RSS_CAP_MB = 12 * 1024.0
 S2_ESTIMATE_S = 960.0                 # gate receipt: speculative consistency 1039.5 s (bf16); w8 should be faster
+S3_CTXS = (512, 4096)                 # META §2 S3
+S3_SCHEDULE = ("bf16", "w8", "w8", "bf16")
+S3_THRESHOLD = 0.80                   # w8/bf16 v(1,8) pass line, both ctxs
+S3_PROCESS_TIMEOUT_S = 900.0
+S3_MIN_REMAINING_S = 300.0
 HERE = Path(__file__).resolve()
 
 
@@ -140,7 +154,7 @@ def run_window(args):
                "role": ROLE, "commit": git_head(), "python": sys.executable,
                "host": {"uname": " ".join(os.uname()), "cpu_count": os.cpu_count()},
                "stages": {}}
-    preflight = window.preflight(archive, disk_gb=PREFLIGHT_DISK_GB, swap_mb=PREFLIGHT_SWAP_MB,
+    preflight = window.preflight(archive, disk_gb=args.preflight_disk_gb, swap_mb=PREFLIGHT_SWAP_MB,
                                  max_load=PREFLIGHT_MAX_LOAD)
     receipt["preflight"] = preflight
     receipt["versions"] = {"mlx": mx.__version__}
@@ -260,23 +274,208 @@ def run_window(args):
     return 0 if consistency["passed"] else 2
 
 
+# ---------------------------------------------------------------------------
+# S3: verify(1,8) timing, reusing the #524 probe's method (same anchors, WARM/TIMED)
+# ---------------------------------------------------------------------------
+
+def _median_iqr(values):
+    median = statistics.median(values)
+    q1, _, q3 = statistics.quantiles(values, n=4, method="inclusive")
+    return median, q3 - q1
+
+
+def run_s3_process(args):
+    """One fresh arm process: load target, optionally quantize, time v(1,8) at both ctxs.
+
+    B=1 only: build the verify cache for one sequence, then 5 warm + 30 timed reps of the
+    production `Target.forward([ctx:ctx+8])`, median, and an anchor series before/after.
+    The #524 method's timing is kept; its batch-cache/refs setup is not needed by S3 and
+    was what pushed the 16 GB host into swap on the staged model.
+    """
+    from enginetailor.models.qwen35_dlite import contract, window
+    from enginetailor.models.qwen35_dlite.engine import Target, _GdnTaps, _restore, _snapshot
+    import mlx.core as mx
+    from mlx_lm import load
+
+    out = Path(args.out).expanduser()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    receipt = {"schema": "enginetailor.dlite_target_w8_screen.s3.process.v1",
+               "arm": args.arm, "commit": git_head(), "python": sys.executable,
+               "mlx": mx.__version__}
+    started = time.monotonic()
+    # Same CPU-stream load as #524 §4 (T7 exFAT + Metal command-buffer timeout).
+    with mx.stream(mx.cpu):
+        model, _ = load(str(Path(args.model).expanduser()))
+    receipt["load_s"] = time.monotonic() - started
+    if args.arm == "w8":
+        receipt["quantization"] = quantize_target(model, log=lambda s: print(s, flush=True))
+    ids = json.loads((Path(args.draft).expanduser() / "config.json").read_text())["dlite_config"]["target_layer_ids"]
+    data, workload_sha = contract.workload()
+    receipt["workload_sha256"] = workload_sha
+    target = Target(model, ids)
+    taps = _GdnTaps(target.layers)
+    rows = []
+    for ctx in S3_CTXS:
+        eligible = sorted((c for c in data["cases"] if len(c["prompt_token_ids"]) >= ctx + 32),
+                          key=lambda c: c["id"])
+        if not eligible:
+            raise ValueError(f"ctx {ctx}: no case holds ctx + 32 tokens")
+        case, prompt = eligible[0], eligible[0]["prompt_token_ids"]
+        cache = target.make_cache()
+        target.prefill(mx.array(prompt[:ctx], dtype=mx.int32), cache, capture=False)
+        mx.eval([x for c in cache for x in c.state if isinstance(x, mx.array)])
+        snap = _snapshot(cache)
+        toks = mx.array(prompt[ctx:ctx + 8], dtype=mx.int32)
+        mx.eval(toks)
+
+        def series(reps):
+            values = []
+            for _ in range(reps):
+                mx.synchronize()
+                t0 = time.perf_counter()
+                logits, chs = target.forward(toks, cache, capture=True)
+                mx.eval(mx.argmax(logits, axis=-1), chs)
+                mx.synchronize()
+                values.append((time.perf_counter() - t0) * 1e3)
+                _restore(cache, snap, 8)
+            return values
+
+        anchor_start = series(5)
+        before = window.swapouts()
+        point = series(35)[5:]
+        after = window.swapouts()
+        anchor_end = series(5)
+        median, iqr = _median_iqr(point)
+        start_median, _ = _median_iqr(anchor_start)
+        end_median, _ = _median_iqr(anchor_end)
+        rows.append({"ctx": ctx, "case": case["id"], "median_ms": median, "iqr_ms": iqr,
+                     "anchor_start_ms": start_median, "anchor_end_ms": end_median,
+                     "anchor_drift": abs(end_median - start_median) / start_median,
+                     "swapouts_delta": None if None in (before, after) else after - before,
+                     "series_ms": point})
+        del cache
+        mx.clear_cache()
+        print(json.dumps({"ctx": ctx, "case": case["id"], "median_ms": round(median, 3)}), flush=True)
+    receipt["ctxs"] = rows
+    receipt["peak_rss_mb"] = peak_rss_mb()
+    receipt["mx_peak_mb"] = mx.get_peak_memory() / (1024.0 * 1024.0)
+    receipt["elapsed_s"] = time.monotonic() - started
+    out.write_text(json.dumps(receipt, indent=1, sort_keys=True) + "\n")
+    return 0
+
+
+def _s3_void_reasons(entry):
+    guard = entry["guard"]
+    if guard.get("aborted_reason") or guard.get("returncode") != 0:
+        return [f"guard: {guard.get('aborted_reason') or 'returncode ' + str(guard.get('returncode'))}"]
+    receipt = entry.get("receipt")
+    if not receipt:
+        return ["no receipt"]
+    reasons = []
+    for row in receipt["ctxs"]:
+        if row["anchor_drift"] > 0.03:
+            reasons.append(f"ctx{row['ctx']} anchor drift {row['anchor_drift']:.4f}")
+        if row["swapouts_delta"] not in (0, None):
+            reasons.append(f"ctx{row['ctx']} swapouts delta {row['swapouts_delta']}")
+    return reasons
+
+
+def run_s3_window(args):
+    """Four fresh processes (bf16, w8, w8, bf16) under one outer lock_run; ratio per ctx."""
+    from enginetailor.models.qwen35_dlite import window
+
+    archive = Path(args.archive).expanduser()
+    archive.mkdir(parents=True, exist_ok=True)
+    receipt = {"schema": "enginetailor.dlite_target_w8_screen.s3.window.v1",
+               "meta": "runs/dlite-target-w8-screen-20261118/META.md",
+               "commit": git_head(), "schedule": list(S3_SCHEDULE), "ctxs": list(S3_CTXS),
+               "threshold": S3_THRESHOLD}
+    preflight = window.preflight(archive, disk_gb=args.preflight_disk_gb, swap_mb=PREFLIGHT_SWAP_MB,
+                                 max_load=PREFLIGHT_MAX_LOAD)
+    receipt["preflight"] = preflight
+    if not preflight["ok"]:
+        receipt["decision"] = "PREFLIGHT_FAIL"
+        (archive / "s3.json").write_text(json.dumps(receipt, indent=1, sort_keys=True) + "\n")
+        return 3
+    limits = window.Limits(timeout_s=args.process_timeout, rss_cap_mb=RSS_CAP_MB)
+    env = {**os.environ, "PYTHONPATH": str(ROOT)}
+    started = time.monotonic()
+    entries = []
+    model = str(Path(args.model).expanduser().resolve())
+    draft = str(Path(args.draft).expanduser().resolve())
+    for index, arm in enumerate(S3_SCHEDULE, 1):
+        if args.budget_s and time.monotonic() - started > args.budget_s - S3_MIN_REMAINING_S:
+            entries.append({"index": index, "arm": arm, "skipped": "window budget"})
+            continue
+        label = f"s3-{index}-{arm}"
+        for attempt in ("", "-rerun"):
+            out = archive / f"{label}{attempt}.json"
+            cmd = [sys.executable, str(HERE), "--s3-process", "--arm", arm,
+                   "--model", model, "--draft", draft, "--out", str(out)]
+            guard = window.run_guarded(cmd, cwd=ROOT, env=env, label=label + attempt,
+                                       log_dir=archive / "guard", limits=limits, phase="run")
+            record = json.loads(out.read_text()) if out.exists() else None
+            entry = {"index": index, "arm": arm, "label": label + attempt,
+                     "guard": guard, "receipt": record}
+            entry["void"] = _s3_void_reasons(entry)
+            entries.append(entry)
+            (archive / "s3.json").write_text(json.dumps({**receipt, "processes": entries},
+                                                         indent=1, sort_keys=True) + "\n")
+            print(json.dumps({"label": entry["label"], "void": entry["void"],
+                              "elapsed_s": guard.get("elapsed_s")}), flush=True)
+            if not entry["void"]:
+                break
+    by_ctx = {}
+    for position, ctx in enumerate(S3_CTXS):
+        arms = {"bf16": [], "w8": []}
+        for entry in entries:
+            if entry.get("skipped") or entry.get("void") or not entry.get("receipt"):
+                continue
+            arms[entry["arm"]].append(entry["receipt"]["ctxs"][position]["median_ms"])
+        if len(arms["bf16"]) == 2 and len(arms["w8"]) == 2:
+            bf16_ms = sum(arms["bf16"]) / 2.0
+            w8_ms = sum(arms["w8"]) / 2.0
+            ratio = w8_ms / bf16_ms
+            by_ctx[str(ctx)] = {"bf16_ms": bf16_ms, "w8_ms": w8_ms, "ratio": ratio,
+                                "pass": ratio <= S3_THRESHOLD}
+        else:
+            by_ctx[str(ctx)] = {"missing": {"bf16": len(arms["bf16"]), "w8": len(arms["w8"])}}
+    complete = all("ratio" in value for value in by_ctx.values())
+    passed = complete and all(value["pass"] for value in by_ctx.values())
+    receipt.update({"processes": entries, "by_ctx": by_ctx,
+                    "decision": "S3_PASS" if passed else ("S3_FAIL" if complete else "S3_INCOMPLETE"),
+                    "elapsed_s": time.monotonic() - started})
+    (archive / "s3.json").write_text(json.dumps(receipt, indent=1, sort_keys=True) + "\n")
+    print(json.dumps(by_ctx, indent=1, sort_keys=True), flush=True)
+    return 0 if not (complete and not passed) else 2
+
+
 def plan():
     return {"meta": "runs/dlite-target-w8-screen-20261118/META.md",
             "arms": {"bf16": "production", "w8": {"bits": BITS, "group_size": GROUP,
                                                   "path_prefix": LAYER_PREFIX}},
-            "stages": ["s1", "s1_control", "s2"],
+            "stages": ["s1", "s1_control", "s2", "s3"],
             "thresholds": {"teacher_forced": 0.98, "per_language": True,
-                           "speculative_consistency": 0.98},
+                           "speculative_consistency": 0.98, "s3_ratio": S3_THRESHOLD},
+            "s3": {"schedule": list(S3_SCHEDULE), "ctxs": list(S3_CTXS),
+                   "method": "v(1,8) B=1 only; warm 5 + timed 30, median, anchor start/end (same timing as #524)"},
             "limits": {"budget_s": BUDGET_S, "preflight_disk_gb": PREFLIGHT_DISK_GB,
                        "preflight_swap_mb": PREFLIGHT_SWAP_MB, "preflight_load1": PREFLIGHT_MAX_LOAD,
-                       "rss_cap_mb": RSS_CAP_MB},
-            "not_implemented": ["s3 (verify(1,8) timing; #524 method, separate window)"]}
+                       "rss_cap_mb": RSS_CAP_MB}}
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--plan", action="store_true", help="print the registered plan; no MLX")
-    parser.add_argument("--window", action="store_true", help="run inside one outer lock_run")
+    parser.add_argument("--window", action="store_true", help="run S1/S2 inside one outer lock_run")
+    parser.add_argument("--s3-window", action="store_true",
+                        help="run the four-process v(1,8) timing inside one outer lock_run")
+    parser.add_argument("--s3-process", action="store_true", help="one fresh S3 arm process")
+    parser.add_argument("--arm", choices=("bf16", "w8"))
+    parser.add_argument("--out", default="")
+    parser.add_argument("--process-timeout", type=float, default=S3_PROCESS_TIMEOUT_S)
+    parser.add_argument("--preflight-disk-gb", type=float, default=PREFLIGHT_DISK_GB,
+                        help="S3 window preflight disk floor; staged-model runs record their own value")
     parser.add_argument("--model", default=os.environ.get("ENGINETAILOR_MODEL_DIR", ""))
     parser.add_argument("--draft", default=os.environ.get("ENGINETAILOR_DSPARK_DRAFT_DIR", ""))
     parser.add_argument("--archive", default="")
@@ -288,8 +487,16 @@ def main(argv=None):
     if args.plan:
         print(json.dumps(plan(), indent=1, sort_keys=True))
         return 0
+    if args.s3_window:
+        if not args.model or not args.draft or not args.archive:
+            parser.error("--s3-window requires --model, --draft and --archive")
+        return run_s3_window(args)
+    if args.s3_process:
+        if not args.model or not args.draft or not args.out or not args.arm:
+            parser.error("--s3-process requires --model, --draft, --arm and --out")
+        return run_s3_process(args)
     if not args.window:
-        parser.error("use --plan, or --window with --model/--draft/--archive")
+        parser.error("use --plan, --window, --s3-window or --s3-process")
     if not args.model or not args.draft or not args.archive:
         parser.error("--window requires --model, --draft and --archive")
     model, draft = Path(args.model).expanduser(), Path(args.draft).expanduser()

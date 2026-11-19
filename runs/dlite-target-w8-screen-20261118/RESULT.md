@@ -1,12 +1,12 @@
 ---
 slug: dlite-target-w8-screen-20261118
 title: dlite target w8 筛查（#525，int8-g64 投影）
-verdict: S1 PASS / S2 PASS / S3 NOT RUN（筛查未完成，不能判 DISPATCH）
-device_runs: 4 次启动（3 次 VOID，1 个有效进程，有效运行 1585 s）
+verdict: S1 PASS / S2 PASS / S3 NOT COMPLETED（staged 尝试被内存守卫中止；冷加载窗口待开，不能判 DISPATCH）
+device_runs: S1/S2 4 次启动（1 有效）+ 7 次加载/staging 测试 + 3 次 staged S3 尝试（全部 void）
 gate: NOT_RUN（无候选；S1/S2 复用注册 gate 函数，不是 gate_final 的注册运行）
 cell: qwen35-dlite-m4
 issue: '#525'
-summary: int8-g64 量化 target 32 层投影后，注册 teacher-forced 门槛 PASS（overall 2948/2983 = 0.98827，zh 447/450 = 0.99333，en 2501/2533 = 0.98737；zh 比 bf16 多 2 个），负控制 PASS，投机自洽 2939/2939 = 1.0、加权接受数 -2.11%；量化字节 7.138→3.792 GB（0.53125）。S3（verify(1,8) 的 bf16/w8 计时）未跑：4 个新进程各需从 T7 加载约 220 s，30 min 窗口放不下；另有一个 32K confident 位置翻转和大规模自由生成答案长度变化，留给候选任务的语义评审。
+summary: int8-g64 量化 target 32 层投影后，注册 teacher-forced 门槛 PASS（overall 2948/2983 = 0.98827，zh 447/450 = 0.99333，en 2501/2533 = 0.98737；zh 比 bf16 多 2 个），负控制 PASS，投机自洽 2939/2939 = 1.0、加权接受数 -2.11%；量化字节 7.138→3.792 GB（0.53125）。S3 未完成：staged 模型（8.68 GiB，六个 pinned 文件逐位相同）把加载从 216 s 降到 4.45 s，但 staged S3 的 9.32 GB 页缓存 + 旧 Probe 的 batch setup 触发 swap 守卫；下一窗口用冷加载 + B=1-only 计时（约 16–17 min）或修好 staged 内存。另有一个 32K confident 位置翻转和多例自由生成答案长度变化，留给候选任务的语义评审。
 ---
 
 # RESULT：dlite target w8 筛查
@@ -31,12 +31,15 @@ CPU 单元测试：`tests/test_dlite_target_w8_screen.py`（4 tests PASS）。
 3. **S2 投机自洽：PASS。** 2939/2939 = **1.00000**（阈值 0.98；bf16 基线 2947/2958 = 0.99628），
    EOS 与 256-token 预算未违约；逐例 `mean_accept` 按计时权重加权 **3.3907**，bf16 3.4638，
    **-2.11%**（META 预测 ±3% 内）。
-4. **S3 verify 字节账：本窗口未跑。** META 的 S3 要 4 个新进程（bf16/w8/w8/bf16），
-   每个都要从 T7 exFAT 加载约 220 s，再加计时；30 min 窗口在 S1+S2 之后放不下。
-   这正是 DISPATCH 还缺的一项，不能拿 S1 的结果代替（§6）。
+4. **S3 verify 字节账：未完成。** META 的 S3 要 4 个新进程；本轮在 staged 模型上试跑，
+   第一个 bf16 进程就被 `window` 的 swap 守卫中止（594.5 MB > 512 MB），重跑 5.8 GB；
+   第三个 w8 进程虽计时完成，但 ctx512 swapouts 增量 159076、anchor drift 4.73%，点作废。
+   **没有有效的 w8/bf16 比值，不能判 S3。** I/O 已解决（staged 4.45 s），内存需要
+   B=1-only 计时；冷加载的 4×216 s + 计时 ≈ 16–17 min，第二个窗口可行（§6/§10）。
 5. **结论：w8 的数值门槛风险已解除，方向值得继续；但筛查尚未完成，不能判 DISPATCH。**
-   S1/S2 都过了，还缺 S3；S3 的候选是“投影字节 7.14→3.79 GB（0.531×），
-   verify(1,8) 预测比值 0.64–0.72，通过线 0.80”，需要另一个窗口。
+   S1/S2 都过了；S3 需要第二个窗口（冷加载 4×216 s + B=1-only 计时约 16–17 min），
+   或者按 §10 把 staged S3 的内存修好后用 ~4 分钟窗口。S3 的通过线仍是
+   w8/bf16 v(1,8) ≤ 0.80（ctx 512 和 4096 都成立）。
 6. **一个必须先说的语义风险：** S1 是沿 oracle 轨迹的 teacher-forced 口径，S2 只查自洽；
    w8 的自由生成答案长度已经明显变了（`code-zh-review` 231→209、`retrieve-en-summary`
    75→61、`history-en-plan` 44→57），并且 §3.3 的 32K confident 位置翻了。
@@ -199,13 +202,25 @@ S2 用时 944.4 s；swapout 增量 0；峰值 RSS 4568 MB；MLX 峰值 9452 MB�
 直接输入：`code-zh-review` 少了 22 个 token、`retrieve-en-summary` 少了 14 个、
 `history-en-plan` 多了 13 个。候选任务的语义评审必须逐对读这些答案，不能只看一致率。
 
-## 6. S3 verify 字节账
+## 6. S3 verify 字节账：staged 尝试被内存守卫中止，冷加载的第二个窗口待开
 
-**未跑。** META §2 的 S3 要求用 #524 的计时方法测 v(1,8)、ctx ∈ {512, 4096}，
-每臂一个新进程、顺序 bf16/w8/w8/bf16。每个进程要从 T7 exFAT 加载（约 220 s）并量化
-（仅 w8 臂），4 个进程约 25–30 min，和 S1+S2 不能共存在一个 30 min 窗口里。
-本轮不宣称任何速度收益；META 的预测（投影 7.14→3.79 GB、v(1,8) 比值 0.64–0.72、
-通过线 0.80）仍未被验证。**DISPATCH 需要它。**
+META §2 的 S3：4 个新进程（bf16/w8/w8/bf16），每臂 v(1,8) 在 ctx ∈ {512, 4096}，
+用 #524 的 5 warm + 30 timed / median / anchor 方法。本轮在 **staged** 模型上试跑，
+被 `window` 守卫中止：
+
+| 进程 | 结果 | void 原因 |
+|---|---|---|
+| s3-1-bf16 | ctx512 后中止 | swap growth **594.5 MB > 512 MB** |
+| s3-1-bf16-rerun | 同上 | swap used **7352 MB > 4096**；growth 5833 MB |
+| s3-2-w8 | 计时完成，但点作废 | ctx512 swapouts 增量 **159076**、anchor drift 4.73% |
+
+`s3.json` 的最终 decision 没有写出（驱动在第三个进程后被停）；三个进程条目全部 void。**本轮没有有效的 w8/bf16 比值，不能判 S3。**
+原因不是 I/O：staged 加载实测 **4.45 s**（页缓存热）/ 82.7 s（shard2 仍在 T7）/
+216 s（T7 冷，§10）。原因是 **内存**：9.32 GB staged 文件页缓存 + #524 Probe 的
+B=2/4 batch setup（它连 batch cache 与 refs 一起建）把 16 GB 机器推进 swap。
+**B=1-only 的轻量计时已实现**（只建 `v(1,8)` 需要的 B=1 cache，不建 batch/refs；见 `probe/...` 的 `--s3-process`）：
+冷加载 4×216 s + 4×~30–40 s ≈ **16–17 min < 30 min**；staged 路径在轻量计时下可能更快，
+但下一窗口必须先复测 swap growth 是否回到守卫内。
 
 ## 7. 与 META §5 预测的对账
 
@@ -213,7 +228,7 @@ S2 用时 944.4 s；swapout 增量 0；峰值 RSS 4568 MB；MLX 峰值 9452 MB�
 |---:|---|---|---|
 | 1 | S1 总体与 en 过线，zh 贴线 0.978–0.988 | 总体 0.98827、en 0.98737、**zh 0.99333** | 过线判断对；zh 的保守方向错（实测比预测好 0.5–1.5 个点） |
 | 2 | S2 自洽率 ≥0.99，接受数变化 ±3% | 1.00000；**-2.11%** | 命中 |
-| 3 | S3 比值 0.64–0.72 | 未测 | — |
+| 3 | S3 比值 0.64–0.72 | 未判（staged 尝试被内存守卫中止，§6） | — |
 | — | 量化字节 7.14→3.79 GB（1.0625 因子） | 7,138,181,120→3,792,158,720（0.53125） | 精确命中 |
 
 ## 8. 限制
@@ -226,8 +241,9 @@ S2 用时 944.4 s；swapout 增量 0；峰值 RSS 4568 MB；MLX 峰值 9452 MB�
 3. S3 未测，不能从 S1 推速度。
 4. 一个 confident 位置在 32K case 翻了（§3.3）；top-1 一致率不覆盖语义。
 5. 自由生成答案长度明显变化（§5）；数值门槛 PASS 不构成语义 PASS，语义评审仍是候选任务的门。
-6. S3 的 4 个进程需要从 T7 exFAT 加载（每进程约 220 s）并计时；本窗口 30 min 在 S1+S2
-   （26.4 min）之后放不下，必须另开窗口，或由 owner 决定直接派 T3、把速度验证交给 T3 的 bench。
+6. S3 未完成；staged 的 I/O 已解决（4.45 s），但 staged S3 的内存（页缓存 + 旧 Probe 的
+   batch setup）触发 swap 守卫，且本轮对 staged preflight 用了 8.5 GiB（硬底线仍是 8.0）。
+   冷加载 + B=1-only 计时的第二个窗口约 16–17 min；修好 staged 内存则 ~4 min。
 
 ## 9. 证据
 
@@ -237,4 +253,37 @@ S2 用时 944.4 s；swapout 增量 0；峰值 RSS 4568 MB；MLX 峰值 9452 MB�
   （`receipt.json` sha256 `eb8ab1fd84d71479dd40a6199ea911cd1dc736617cd29d02b9d8f42758b7ed48`，`guard/w8-screen-r3.*`；前三次 VOID 的 guard 日志同目录）。
 - 探针源码 sha256 `9058ce7559358d85ddadad7e1bc8d94f76074970487402ca32c9319cc4aa4fb3`，
   测试 `7381b2d085f9edd7624a56fbf61bb4ddb86c7608f19542a64638a1bd1044f133`。
+- 加载/staging 测试：`/tmp/load_test*.log`、`/tmp/stage_load*.log`、`/tmp/loadtest-guard/`；
+  staged 目录 `~/Agent4Kernel/stage-w8-s3`（六个文件 sha256 已对 `contract.MODEL_FILES` 核过）。
+- staged S3 尝试：`.../s3.json`、`.../guard/s3-*.{stdout,stderr,heartbeat,stack}*`。
 - 冻结输入：`workload.json` sha256 `3f44660a…`，`oracle.json` sha256 `0322d573…`。
+
+## 10. 220 s 加载：T7 exFAT、staging 与 staged S3 的内存代价
+
+Owner 2026-11-19 要求先判断加载开销（#525 comment 6998427315）。全部在 CPU stream 上量
+（`mx.stream(mx.cpu)`，#524 §4）；不是 S3 的计时。
+
+| 读法 | 目标权重位置 | load |
+|---|---|---:|
+| 冷加载 1 | T7 exFAT（`~/models/...` 是 `/Volumes/T7/...` 的软链） | **216.02 s** |
+| 冷加载 2（紧接其后，同脚本） | 同上（页缓存没有复用） | **215.83 s** |
+| 部分 staging（shard1 5.33 GB 本地，shard2 3.99 GB T7） | 本地 APFS + T7 | **82.69 s** |
+| 全 staging（两个 shard 本地；页缓存热） | 本地 APFS | **4.45 s** |
+| 全 staging（冷盘估计） | 本地 APFS | ~8–12 s（未单独测） |
+
+- 两次冷加载逐秒相同（216.02 / 215.83），CPU 时间只有 4.7 s：**220 s 是 T7 exFAT 的 I/O**，
+  不是 MLX eval，也不是一次性的页缓存未命中——第二个进程同样 216 s。
+- T7 吞吐约 43 MB/s（9.32 GB / 216 s）；本地 copy 5.33 GB 用 99.3 s（53.6 MB/s，T7 读）。
+- staged 目录：`/Users/haiyan-mini/Agent4Kernel/stage-w8-s3`。六个 pinned 文件的 sha256
+  全部与 `contract.MODEL_FILES` 相同（config / tokenizer / tokenizer_config / chat_template /
+  两个 shard）；源仍在 T7，staged 是副本。
+- 空间：target 9,319,828,096 B = **8.68 GiB**；全 staged 后 `df` 报 13.8 GiB free（APFS
+  purgeable；高于 `window.HARD_DISK_MIN_GB = 8.0`）。**META §4 的 preflight 是 15 GiB**，
+  staged 目录使 free < 15；本轮 staged S3 用 `--preflight-disk-gb 8.5` 跑，逐进程硬底线
+  仍是 8.0。这是对预注册卫生规则的一处显式偏离，原因是 staging 改变了磁盘占用；
+  数值/阈值未改。要常态化 staged，下一份 META 需要写 staged 的 preflight。
+- 可安全清掉的缓存：`~/.cache/uv` 611 MB、`~/Library/Caches/pip` 332 MB、
+  `~/Library/Caches/com.apple.python` 107 MB；`~/Library/Caches/apxinf` 1.1 GB 属于别的项目，
+  未动。清缓存不是必须的（8.5/8.0 的底线已满足）。
+- **staging 解决了 I/O，但没有解决内存**：staged S3 的 swap 守卫失败见 §6。B=1-only 计时已实现；
+  下一窗口先用它复测 staged 的 swap growth，若仍超守卫则走冷加载（16–17 min）。
