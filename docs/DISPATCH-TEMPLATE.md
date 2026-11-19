@@ -31,27 +31,42 @@ python scripts/dispatch_preflight.py --round <N>     # 退出码 0 = 可以开
 
 预检只读：**不建单、不关单、不评论**。开不开单是判断，不是脚本的事。
 
-## 0.6 通道死活怎么查（#425）
+## 0.6 通道死活怎么查（#425 / #584）
 
 ```bash
-orchestrate/dispatch_health.sh            # 0 活 / 1 坏 / 2 不知道 / 3 环境问题
-orchestrate/dispatch_health.sh --json     # {last_ack_at, age_min, alive, status, reason, ...}
+orchestrate/dispatch_health.sh            # 0 活/空闲 / 1 坏 / 2 不知道 / 3 环境问题
+orchestrate/dispatch_health.sh --json     # {last_ack_at, age_min, alive, status, reason,
+                                          #  cursor_at, cursor_age_min, cursor_minutes, ...}
+orchestrate/dispatch_health_replay.sh     # 用 2026-11-19 的两个真实现场回放判据
 ```
 
-读的是**本地编排决策表**，不是 GitHub 评论。理由：本地决策领先 ack 评论 1–2 秒，
+读的是**本地编排库**，不是 GitHub 评论。理由：本地决策领先 ack 评论 1–2 秒，
 不依赖网络，而且**说得出原因** —— GitHub 那头只有「没人说话」一种长相，
 它和「根本没派过单」分不开。2026-11-15 的 9 次失败全部是 `unavailable/timeout`：
 trigger 进来了、评估超时、fanout 为空、没有 ticket。**问题在执行器，不在 issue 上。**
 
-三条读法：
+**判据（第 136 轮，#584）**：活信号是 `kv['github-since']` —— GitHub poller 每轮
+成功轮询都会把它推到「本轮开始 - 5s」（restarter 从 #565 起就用它）。游标在前进
+→ poller 活着，**没有决策只是没有新事件**，状态 `idle`（退出码 0）；游标冻结
+→ `broken/cursor_frozen`（退出码 1）。默认阈值 20 分钟，与 restarter 的
+`DSH_RESTARTER_STALE=1200` 同一个数；探针会跟随那个变量，也可用
+`--cursor-minutes` / `ENGINETAILOR_DISPATCH_CURSOR_MINUTES` 覆盖。
+**决策年龄不再判死**，只作为次级信息（`age_min`、`last_dispatch.age_min`）显示。
 
-- **`alive: null` 不是坏消息，是「不知道」。** 派单还在途、或者上次成功已经很久
-  而此后没人派过单 —— 两种都不能叫活。没有锚的量写「未知」。
-- **「进程活着」不等于「通道活着」。** 那晚 dsh 宿主进程全程在跑。只看 `ps` 会得出相反结论。
+四条读法：
+
+- **`idle`（0）是正常空闲，不要重启。** 15:19:03Z 那次：游标 6 分钟前前进过，
+  探针却按「最近一次派单 55 分钟没有决策」报 `broken/no_decision`，owner 因此做了
+  11 次不必要重启。旧判据已删；`dispatch_health_replay.sh` 会同时回放新旧两列。
+- **`alive: null` 不是坏消息，是「不知道」。** 派单还在途、从没派过单、或游标读不到
+  —— 都没有锚，写「未知」。没有锚的量不猜。
+- **「进程活着」不等于「通道活着」。** 那晚 dsh 宿主进程全程在跑。只看 `ps` 会得出相反结论；
+  所以游标冻结即 `broken`，不因为进程还在就降级。
 - **`status: broken` 时不要开新单。** 先把执行器修活，再在**已有**那条上评论重派。
 
 探针同样只读：以 `mode=ro` 打开**正在被编排进程使用的**库，不写、不建单、不评论。
-详见 `runs/dispatch-health-20261116/RESULT.md`。
+详见 `runs/dispatch-health-20261116/RESULT.md` 与
+`runs/round136-health-cursor-20261119/RESULT.md`。
 
 ## 1. 测量纪律
 

@@ -8,6 +8,10 @@ worker 会话，不再被 `msa-orchestrator` 项目会话压住。第 130 轮（
 完整 tick 序列后确认 12–15m 是常态、20–22m 只出现在真停摆或 worker 在写的窗口，因此阈值保持
 20 分钟（推理与残余风险见下文）。`orchestrate/dispatch_health.sh` 回答“通道现在怎么样”；本工具回答
 **“现在该不该把那三行重启命令跑一遍”**，以及**“跑完到底活了没有”**。没有 Python，没有 SQLite 状态机。
+第 136 轮（#584）起两个工具读**同一个活信号**：`kv['github-since']` 游标；探针默认阈值也跟随
+`DSH_RESTARTER_STALE`（1200s → 20m），游标冻结即 `broken`，游标在前进即 `idle`/`alive`。
+这份一致性有回放与测试钉住（`orchestrate/dispatch_health_replay.sh`、
+`tests/test_dispatch_health.py`）。
 
 **现状（2026-11-19 02:09 +08 安装；第 128 轮 03:08 +08 换成修复副本；第 134 轮 21:20 +08；第 135 轮 22:34 +08 安装当前副本）：已安装。** tmux session `restarter`，每 5 分钟 tick；
 稳定副本 `~/.local/bin/dispatch_restarter.sh`；状态/日志在
@@ -30,6 +34,23 @@ worker 会话，不再被 `msa-orchestrator` 项目会话压住。第 130 轮（
   只记 `action=hold-worker`，不重启、不写 `restarted`）。
 
 没有 `armed`；`rowid` 静止也不是门槛（第 134 轮：安静时游标也在前进）。
+
+### 与 `dispatch_health.sh` 的判据对齐（第 136 轮，#584）
+
+restarter 从 #565 起就只认 poller 游标；人的入口 `dispatch_health.sh` 直到 #584 还在用
+「决策年龄」判死，于是 15:19:03Z 同一分钟出现 `action=skip poll_age=6m` 与
+`status=broken no_decision` 两个相反结论。第 136 轮把探针改成同一个信号、同一个默认阈值：
+
+| 游标（`now - github-since`） | restarter | `dispatch_health.sh` |
+|---|---|---|
+| 读不到 | 不重启（无证据） | `unknown/cursor_unavailable`（2） |
+| `< 1200s` | `skip`（worker 门另判） | `alive` 或 `idle`（0） |
+| `>= 1200s` | `restart*`（除非 `hold-worker`/退避/停用） | `broken/cursor_frozen`（1） |
+
+两者的差异只在**动作**：restarter 还要看 worker 门与退避（`hold-worker` 时它不重启，
+但游标冻结这个事实不变）；探针只报告事实，不做动作。探针的 `broken` 不是“建议重启”，
+restarter 的 `hold-worker` 也不是“通道健康”——这正是第 135 轮把 worker 门做成
+可见状态的原因。
 
 ### 为什么阈值保持 20 分钟（第 135 轮，owner 复核后）
 
@@ -299,4 +320,5 @@ touch ~/.dsh/state/multi-sa/STOP-DISPATCH-RESTARTER
 rm -f ~/.local/bin/dispatch_restarter.sh
 ```
 
-状态/日志保留；`dispatch_health.sh` 未被修改。
+状态/日志保留；`dispatch_health.sh` 在第 136 轮（#584）按 poller 游标判据修改过，
+它是只读探针，不依赖本工具的状态。

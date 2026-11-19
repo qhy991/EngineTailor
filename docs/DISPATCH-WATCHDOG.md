@@ -25,10 +25,12 @@
 | 探针状态 | 动作 | 说明 |
 |---|---|---|
 | `alive`（0） | 不动作 | — |
-| `unknown/in_flight`（2） | 不动作 | 评估还在途；过宽限后转 broken |
+| `idle`（0，第 136 轮） | 不动作 | 游标在前进、只是没有新决策 —— 健康空闲，不得重启 |
+| `unknown/in_flight`（2） | 不动作 | 评估还在途 |
 | `unknown/never_dispatched`（2） | 不动作 | 没有锚 |
-| `unknown/stale_success`（2） | 默认不动作；opt-in 一次性重启 | 无法区分“正常空闲”与“评估器卡住”；45 分钟阈值在 24h 回放里触发 11 次，且抓不到两次真实停摆 |
-| `broken/no_decision`（1） | 满足判据则重启 | 唯一“故障确定 + 重启可能修好”的组合 |
+| `unknown/cursor_unavailable`（2，第 136 轮） | 不动作 | 读不到 poller 游标，没有活信号 |
+| `unknown/stale_success`（2） | 默认不动作；opt-in 一次性重启 | #584 之前由决策年龄产生；新探针不再输出它，这条路径只留给老日志/回放 |
+| `broken/cursor_frozen`（1，第 136 轮） | 满足判据则重启 | 游标冻结是唯一“故障确定 + 重启可能修好”的信号 |
 | `broken/timeout` 等（1） | 只报警 | 重启不修代理/模型配置（2026-11-15 6 小时事故） |
 | 退出码 3 | 只报警 | “读不到”不是“通道死” |
 
@@ -157,8 +159,12 @@ python3 orchestrate/dispatch_watchdog_replay.py --days 7 --tick-minutes 5 \
 
 ## 8. 已知盲区与限制
 
-- `dispatch_health.sh` 会把已有 ticket 的跟进评论报成 `broken/no_decision`；看门狗用
-  `disposition.fanout` 降级为 `handled`，但探针输出本身没改（按纪律）。
+- `dispatch_health.sh` 在 #584 之前会把已有 ticket 的跟进评论报成 `broken/no_decision`；
+  看门狗用 `disposition.fanout` 降级为 `handled`。第 136 轮起探针按游标给 `idle`，
+  这条盲区随探针消失；`disposition.fanout → handled` 的捷径本身仍然存在（见下一条）。
+- 本页的 7 天回放（`dispatch_watchdog_replay.py`）重建的是 #584 之前的**决策年龄**判据：
+  历史 `kv['github-since']` 没有逐时刻留存，无法重放游标。它保留为当时的安全闸证据，
+  不代表新判据。
 - **“已 fanout 即 handled”这条捷径排在所有存活检查之前**，所以“ticket 已收到输入、但它的
   worker 已经停了”同样记成健康。2026-11-18 凌晨 88 分钟停摆里 16 个 tick 走的正是这条
   （`~/.dsh/state/multi-sa/dispatch-watchdog/watchdog.jsonl` 每行 `reason=delivered_to_ticket`，

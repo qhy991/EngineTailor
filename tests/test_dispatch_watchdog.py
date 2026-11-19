@@ -33,6 +33,7 @@ create table thread (key text primary key, value text not null, active integer n
 create table ticket (id text primary key, value text not null, open integer not null default 1);
 create table outbox (id text primary key, value text not null);
 create table effect (kind text not null, key text not null, value text not null);
+create table kv (key text primary key, value text not null);
 """
 
 
@@ -50,6 +51,10 @@ class Fixture:
         self.path = directory / "orchestrator.sqlite"
         self.db = sqlite3.connect(self.path)
         self.db.executescript(SCHEMA)
+        # #584：探针的活信号是 poller 游标；fixture 默认给一条刚前进过的。
+        self.db.execute("insert into kv (key, value) values ('github-since', ?)",
+                        (json.dumps(ago(0)),))
+        self.db.commit()
         self.n = 0
 
     def close(self):
@@ -183,6 +188,18 @@ class DecisionTests(unittest.TestCase):
         self.assertEqual(("none", "alive"), (decision.action, decision.reason))
         self.assertEqual(0, state["restart_count"])
 
+    def test_idle_is_healthy_and_never_restarts(self):
+        """#584：游标在前进、只是没有新决策 —— 看门狗不得把它当故障。"""
+        state = watchdog.default_state()
+        state["restart_count"] = 2
+        decision = watchdog.plan(health("idle", "no_decision", exit_code=0,
+                                        age=64, dispatch_age=55),
+                                 clean_busy(), state, plan_args(),
+                                 datetime.now(timezone.utc))
+        self.assertEqual(("none", "idle"), (decision.action, decision.reason))
+        self.assertFalse(decision.restart)
+        self.assertEqual(0, state["restart_count"])
+
     def test_stale_success_is_not_restarted_by_default(self):
         decision = watchdog.plan(health("unknown", "stale_success", age=600),
                                  clean_busy(), watchdog.default_state(), plan_args(),
@@ -278,6 +295,22 @@ class DecisionTests(unittest.TestCase):
                               clean_busy(), state, args, when + timedelta(minutes=5))
         second = watchdog.plan(health("broken", "no_decision", dispatch_age=25),
                                clean_busy(), state, args, when + timedelta(minutes=10))
+        self.assertEqual("watch", first.action)
+        self.assertEqual("restart", second.action)
+        self.assertTrue(second.restart)
+
+    def test_a_frozen_cursor_restarts_through_the_same_gate(self):
+        """#584：游标冻结是「重启可能修好」的 broken，走同一套确认与退避。"""
+        args = plan_args(stall_minutes=20, confirmations=2)
+        state = watchdog.default_state()
+        when = datetime.now(timezone.utc)
+        young = watchdog.plan(health("broken", "cursor_frozen", dispatch_age=15),
+                              clean_busy(), state, args, when)
+        first = watchdog.plan(health("broken", "cursor_frozen", dispatch_age=20),
+                              clean_busy(), state, args, when + timedelta(minutes=5))
+        second = watchdog.plan(health("broken", "cursor_frozen", dispatch_age=25),
+                               clean_busy(), state, args, when + timedelta(minutes=10))
+        self.assertEqual("watch", young.action)
         self.assertEqual("watch", first.action)
         self.assertEqual("restart", second.action)
         self.assertTrue(second.restart)
@@ -481,7 +514,11 @@ exit 0
 
 
 class ReplayTests(unittest.TestCase):
-    def test_reconstructed_probe_matches_the_shell_probe(self):
+    def test_reconstructed_probe_matches_the_shell_probe_for_in_flight(self):
+        """只钉两条判据一致的那一格：在途（未知）。
+
+        `dispatch_watchdog_replay.py` 重建的是 #584 之前的**决策年龄**判据，
+        历史回放没有留存逐时刻的游标；这里只比较不依赖游标的 in_flight。"""
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             fixture = Fixture(root)

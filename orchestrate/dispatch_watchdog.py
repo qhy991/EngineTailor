@@ -134,7 +134,7 @@ class Health:
 
     @property
     def ok(self) -> bool:
-        return self.status in ("alive", "broken", "unknown")
+        return self.status in ("alive", "idle", "broken", "unknown")
 
 
 def probe_health(args: argparse.Namespace) -> Health:
@@ -158,7 +158,7 @@ def probe_health(args: argparse.Namespace) -> Health:
     dispatch = value.get("last_dispatch") or {}
     status = str(value.get("status") or "")
     reason = str(value.get("reason") or "")
-    if status not in ("alive", "broken", "unknown"):
+    if status not in ("alive", "idle", "broken", "unknown"):
         return Health("environment", f"probe_status_{status or 'missing'}", 3, raw=value,
                       error="dispatch_health returned an unknown status")
     return Health(
@@ -622,6 +622,15 @@ def _plan(health: Health, busy: Busy, state: Dict[str, Any], args: argparse.Name
         state["next_restart_after"] = None
         return Decision("none", "alive")
 
+    # #584：idle = poller 游标在前进、只是没有新决策。它是健康状态，不是故障，
+    # 也不该触发任何重启；旧的 unknown/stale_success opt-in 路径只留给老日志。
+    if health.status == "idle":
+        state["consecutive_broken"] = 0
+        state["consecutive_idle"] = 0
+        state["restart_count"] = 0
+        state["next_restart_after"] = None
+        return Decision("none", "idle")
+
     if health.status == "unknown":
         state["consecutive_broken"] = 0
         if health.reason != "stale_success":
@@ -654,7 +663,9 @@ def _plan(health: Health, busy: Busy, state: Dict[str, Any], args: argparse.Name
 
     # broken
     state["consecutive_idle"] = 0
-    if health.reason != "no_decision":
+    # #584：探针的 broken 判据从「决策年龄」换成了「游标冻结」，但它仍是
+    # 「重启可能修好」的那一种；其它 broken（timeout 等）重启救不了，只报警。
+    if health.reason not in ("no_decision", "cursor_frozen"):
         state["consecutive_broken"] = 0
         return Decision("alert", f"broken_{health.reason}",
                         "a restart does not fix a provider/proxy/model failure")
