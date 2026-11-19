@@ -19,7 +19,7 @@
 
 ## 1. 一句话判据
 
-**只有 `broken/no_decision` 自动重启；且必须同时证明没有在跑的 worker / 在途评估 /
+**只有 `broken/cursor_frozen` 自动重启（#584 起；此前是 `broken/no_decision`）；且必须同时证明没有在跑的 worker / 在途评估 /
 待投递输入。** 其它状态只报警或不动作。默认绝不在 `unknown/stale_success` 上重启。
 
 | 探针状态 | 动作 | 说明 |
@@ -61,10 +61,11 @@ assignment 一直 running，但 report 是 `waiting`、会话不存在。看门�
 ```text
 kill switch / 人工 stop / inside_target(execute)        -> stop
 process absent / multiple / DB unreadable / exit 3      -> alert
-alive                                                   -> reset counters
+alive / idle                                            -> reset counters   # idle = 游标在前进、无新决策（#584）
 unknown (in_flight / never_dispatched)                  -> stop
 unknown/stale_success                                   -> stop (默认); opt-in 见 §5
-broken/no_decision:
+broken/cursor_frozen:            # #584 起；poller 游标冻结才是死通道
+    (历史) broken/no_decision:
     fanout to ticket                                    -> handled
     any live worker / eval / queue / busy ticket        -> suppressed
     dispatch age < --stall-minutes                      -> watch
