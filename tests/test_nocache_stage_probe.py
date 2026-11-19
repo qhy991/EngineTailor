@@ -74,3 +74,97 @@ class AlignedReaderTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class _FakeMX:
+    """Minimal stand-in for mlx.core to test the call-layer patch without MLX."""
+
+    def __init__(self):
+        self.load = self.stock
+        self.seen = []
+
+    def stock(self, path, *args, **kwargs):
+        self.seen.append(path)
+        return path
+
+
+class PatchMXLoadTest(unittest.TestCase):
+    def setUp(self):
+        handle, self.path = tempfile.mkstemp()
+        os.write(handle, b"aligned-reader-bytes")
+        os.close(handle)
+
+    def tearDown(self):
+        os.unlink(self.path)
+
+    def test_path_argument_is_read_through_the_aligned_reader(self):
+        from probe.nocache_reader import patch_mx_load
+
+        mx = _FakeMX()
+        original = mx.load
+        with patch_mx_load(mx) as shim:
+            mx.load(self.path)
+            self.assertEqual(shim.calls, 1)
+            self.assertIsInstance(mx.seen[-1], AlignedReader)
+            self.assertTrue(mx.seen[-1].closed)  # closed once the load returned
+        self.assertIs(mx.load, original)
+
+    def test_file_like_argument_is_not_rewrapped(self):
+        from probe.nocache_reader import patch_mx_load
+
+        mx = _FakeMX()
+        payload = object()
+        with patch_mx_load(mx):
+            mx.load(payload)
+        self.assertIs(mx.seen[-1], payload)
+        self.assertEqual(len(mx.seen), 1)
+
+    def test_disabled_patch_leaves_load_untouched(self):
+        from probe.nocache_reader import patch_mx_load
+
+        mx = _FakeMX()
+        original = mx.load
+        with patch_mx_load(mx, enabled=False) as shim:
+            mx.load(self.path)
+        self.assertIs(mx.load, original)
+        self.assertEqual(shim.calls, 0)
+
+    def test_original_load_is_restored_after_an_exception(self):
+        from probe.nocache_reader import patch_mx_load
+
+        mx = _FakeMX()
+        original = mx.load
+        with self.assertRaises(RuntimeError):
+            with patch_mx_load(mx):
+                raise RuntimeError("inside block")
+        self.assertIs(mx.load, original)
+
+
+class StagedWeightsByteEqualityTest(unittest.TestCase):
+    """The shim must reproduce all six pinned files exactly (#591 segment 1).
+
+    The staged weights are 8.68 GiB and absent from CI, so this test is opt-in:
+    set `ENGINETAILOR_STAGED_WEIGHTS` to the staged directory after copying the
+    two pinned shards and four small files.
+    """
+
+    def test_all_six_staged_files_match_contract_hashes(self):
+        from pathlib import Path
+
+        from probe.nocache_reader import sha256_aligned
+        from probe.nocache_stage_probe import SIX, expected_hashes
+
+        value = os.environ.get("ENGINETAILOR_STAGED_WEIGHTS")
+        if not value:
+            self.skipTest("set ENGINETAILOR_STAGED_WEIGHTS to run the 8.68 GiB byte check")
+        stage = Path(value).expanduser()
+        if not stage.is_dir():
+            self.skipTest(f"staged weights not present at {stage}")
+        expected = expected_hashes()
+        self.assertEqual(set(SIX), set(expected))
+        for name in SIX:
+            path = stage / name
+            if not path.is_file():
+                self.skipTest(f"{name} missing from {stage}")
+            with self.subTest(name=name):
+                self.assertEqual(sha256_aligned(path), expected[name])

@@ -35,14 +35,11 @@ Examples
 from __future__ import annotations
 
 import argparse
-import ctypes
 import fcntl
 import hashlib
 import importlib.util
 import json
-import mmap
 import os
-import re
 import resource
 import subprocess
 import sys
@@ -50,18 +47,18 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-F_NOCACHE = 48  # macOS fcntl(2): do not keep these pages in the unified buffer cache
-PAGE = os.sysconf("SC_PAGE_SIZE")
-MiB = float(1 << 20)
-GiB = float(1 << 30)
-CHUNK = 8 << 20
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+# The reader and the residency probes now live in one module shared with the S3
+# load path; re-exported here so `from probe.nocache_stage_probe import ...`
+# keeps working for the tests and outside callers.
+from probe.nocache_reader import (  # noqa: E402  (ROOT must be importable first)
+    CHUNK, F_NOCACHE, GiB, MiB, PAGE, AlignedReader, mincore_resident_gib, swap_mb, vm_stat)
+
 SHARDS = ("model.safetensors-00001-of-00002.safetensors",
           "model.safetensors-00002-of-00002.safetensors")
 SIX = ("config.json", "tokenizer.json", "tokenizer_config.json", "chat_template.jinja") + SHARDS
-
-_LIBC = ctypes.CDLL(None, use_errno=True)
-_LIBC.mincore.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_char_p]
-_LIBC.mincore.restype = ctypes.c_int
 
 
 def _json(obj):
@@ -90,65 +87,6 @@ def current_rss_mb():
 
 def peak_rss_mb():
     return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / MiB
-
-
-def vm_stat():
-    out = _run(["/usr/bin/vm_stat"])
-    facts = {}
-    if not out:
-        return facts
-    for line in out.splitlines():
-        m = re.match(r'^"?([^:"]+)"?:\s+(\d+)\.', line)
-        if m:
-            facts[m.group(1).strip()] = int(m.group(2))
-    aliases = {
-        "Pages free": "free_gib",
-        "Pages inactive": "inactive_gib",
-        "File-backed pages": "file_backed_gib",
-        "Anonymous pages": "anonymous_gib",
-        "Pages purgeable": "purgeable_gib",
-        "Pages stored in compressor": "compressor_gib",
-    }
-    for key, out in aliases.items():
-        if key in facts:
-            facts[out] = _bytes_to_gib(facts[key] * PAGE)
-    return facts
-
-
-def swap_mb():
-    out = _run(["/usr/sbin/sysctl", "-n", "vm.swapusage"])
-    if not out:
-        return None
-    m = re.search(r"used\s*=\s*([\d.]+)([MG])", out)
-    return float(m.group(1)) * (1024.0 if m.group(2) == "G" else 1.0) if m else None
-
-
-def mincore_resident_gib(path):
-    """Resident bytes of a file in the unified buffer cache, via mincore() on a mapping.
-
-    A read-only copy-on-write mapping is used only to obtain an address; mincore()
-    itself does not fault pages in.  This reports vnode page residency, not process RSS.
-    """
-    path = Path(path)
-    size = path.stat().st_size
-    fd = os.open(path, os.O_RDONLY)
-    try:
-        m = mmap.mmap(fd, 0, access=mmap.ACCESS_COPY)
-        try:
-            view = (ctypes.c_char * size).from_buffer(m)
-            n = (size + PAGE - 1) // PAGE
-            vec = ctypes.create_string_buffer(n)
-            rc = _LIBC.mincore(ctypes.c_void_p(ctypes.addressof(view)),
-                               ctypes.c_size_t(size), vec)
-            if rc != 0:
-                raise OSError(ctypes.get_errno(), "mincore failed")
-            resident = sum(1 for b in vec.raw if b & 1) * PAGE
-            del view
-        finally:
-            m.close()
-    finally:
-        os.close(fd)
-    return resident, size
 
 
 def read_once(path, *, nocache, chunk=CHUNK):
@@ -191,79 +129,6 @@ def sha256_once(path, *, nocache, chunk=CHUNK):
         return digest.hexdigest(), time.perf_counter() - t0, total
     finally:
         os.close(fd)
-
-
-class AlignedReader:
-    """File-like reader whose every pread starts on a page boundary.
-
-    macOS F_NOCACHE bypasses the unified buffer cache only when the read starts
-    page-aligned: an unaligned 512 MiB read at offset 98 cached the whole file in
-    the calibration, while the same read at offset 0 stayed out.  MLX's
-    safetensors loader preads each tensor at its own (usually unaligned) data
-    offset, so this shim aligns the start down, reads through the request in
-    CHUNK-sized preads with F_NOCACHE, and copies out the requested slice.
-    """
-
-    def __init__(self, path, chunk=CHUNK):
-        self.path = os.fspath(path)
-        self.fd = os.open(self.path, os.O_RDONLY)
-        fcntl.fcntl(self.fd, F_NOCACHE, 1)
-        self.size = os.stat(self.path).st_size
-        self.pos = 0
-        self.tmp = bytearray(chunk)
-
-    @property
-    def closed(self):
-        return self.fd < 0
-
-    @property
-    def name(self):
-        return self.path
-
-    def close(self):
-        if self.fd >= 0:
-            os.close(self.fd)
-            self.fd = -1
-
-    def seek(self, off, whence=0):
-        if whence == 0:
-            self.pos = off
-        elif whence == 1:
-            self.pos += off
-        elif whence == 2:
-            self.pos = self.size + off
-        else:
-            raise ValueError(f"invalid whence {whence}")
-        return self.pos
-
-    def tell(self):
-        return self.pos
-
-    def readinto(self, view):
-        n = len(view)
-        if n == 0:
-            return 0
-        off = self.pos
-        end = off + n
-        if end > self.size:
-            raise OSError(f"read past EOF: {end} > {self.size}")
-        start = off - (off % PAGE)
-        pos = start
-        while pos < end:
-            k = min(len(self.tmp), end - pos)
-            chunk = memoryview(self.tmp)[:k]
-            got = 0
-            while got < k:
-                r = os.preadv(self.fd, [chunk[got:]], pos + got)
-                if r <= 0:
-                    raise OSError(f"short read at {pos + got} of {self.path}")
-                got += r
-            a, b = max(off, pos), min(end, pos + k)
-            if b > a:
-                view[a - off:b - off] = chunk[a - pos:b - pos]
-            pos += k
-        self.pos += n
-        return n
 
 
 def load_contract():

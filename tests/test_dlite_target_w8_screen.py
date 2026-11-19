@@ -13,7 +13,8 @@ from __future__ import annotations
 import unittest
 
 from enginetailor.models.qwen35_dlite import contract, gate
-from probe.dlite_target_w8_screen import _s3_void_reasons, is_selected, quiet_reasons, shift_predictions
+from probe.dlite_target_w8_screen import (_dry_verdict, _s3_block_stats, _s3_void_reasons,
+                                           is_selected, quiet_reasons, shift_predictions)
 
 try:
     from mlx import nn
@@ -134,6 +135,69 @@ class QuietHostTest(unittest.TestCase):
     def test_own_probe_is_not_counted(self):
         rows = [(10, 99.0, "python probe/dlite_target_w8_screen.py --s3-window")]
         self.assertEqual(quiet_reasons(self._facts(), rows, 20.0), [])
+
+
+class S3DryVerdictTest(unittest.TestCase):
+    """The load-only gate that must pass before any S3 device window."""
+
+    def _record(self, **changes):
+        record = {"reader": "aligned", "reader_calls": 2, "cache_delta_gib": 0.0,
+                  "peak_rss_mb": 9300.0, "swap_delta_mb": 0.0,
+                  "checksum_all": 181609.5996, "hashes": {"ok": True}}
+        record.update(changes)
+        return record
+
+    def test_clean_aligned_load_passes(self):
+        ok, reasons = _dry_verdict(self._record(), {"returncode": 0, "aborted_reason": None},
+                                   "aligned")
+        self.assertTrue(ok, reasons)
+
+    def test_shim_that_did_not_intercept_both_shards_fails(self):
+        ok, reasons = _dry_verdict(self._record(reader_calls=1), {"returncode": 0}, "aligned")
+        self.assertFalse(ok)
+        self.assertTrue(any("intercepted" in r for r in reasons))
+
+    def test_page_cache_growth_fails(self):
+        ok, reasons = _dry_verdict(self._record(cache_delta_gib=0.5), {"returncode": 0}, "aligned")
+        self.assertFalse(ok)
+        self.assertTrue(any("cache delta" in r for r in reasons))
+
+    def test_swap_growth_fails(self):
+        ok, reasons = _dry_verdict(self._record(swap_delta_mb=405.0), {"returncode": 0}, "aligned")
+        self.assertFalse(ok)
+        self.assertTrue(any("swap delta" in r for r in reasons))
+
+    def test_checksum_is_diagnostic_not_a_gate(self):
+        # The CPU-stream sum differs from #589's default-stream value for the
+        # same bytes; only the six-file sha256 can gate data integrity here.
+        ok, reasons = _dry_verdict(self._record(checksum_all=1.0), {"returncode": 0}, "aligned")
+        self.assertTrue(ok, reasons)
+
+    def test_missing_or_failed_six_file_hashes_fail(self):
+        for hashes in (None, {"ok": False}):
+            ok, reasons = _dry_verdict(self._record(hashes=hashes), {"returncode": 0}, "aligned")
+            self.assertFalse(ok)
+            self.assertTrue(any("sha256" in r for r in reasons), reasons)
+
+
+class S3ResolutionTest(unittest.TestCase):
+    def test_identical_arms_have_zero_r95_and_decide(self):
+        stats = _s3_block_stats({"bf16": [100.0, 100.0], "w8": [79.0, 79.0]}, 2)
+        self.assertAlmostEqual(stats["ratio"], 0.79)
+        self.assertEqual(stats["r95"], 0.0)
+        self.assertTrue(stats["decided"])
+        self.assertTrue(stats["pass"])
+        self.assertTrue(stats["aa_usable"])
+
+    def test_wide_spread_is_undecided(self):
+        stats = _s3_block_stats({"bf16": [90.0, 110.0], "w8": [72.0, 88.0]}, 2)
+        self.assertFalse(stats["decided"])
+        self.assertGreater(stats["r95"], 0.10)
+
+    def test_missing_process_count_is_reported(self):
+        stats = _s3_block_stats({"bf16": [100.0], "w8": [79.0, 79.0]}, 2)
+        self.assertIn("missing", stats)
+        self.assertEqual(stats["missing"], {"bf16": 1, "w8": 2})
 
 
 if __name__ == "__main__":
