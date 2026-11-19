@@ -1,4 +1,4 @@
-"""#561/#565/#579：dispatch_restarter.sh 的回归测试。
+"""#561/#565/#579/#582：dispatch_restarter.sh 的回归测试。
 
 第 128 轮（#561）修两个真缺陷：
 - `DSH_RESTARTER_DRY_RUN=1` 会写 state（把 armed 清 0、restarted 设为 now），一次 dry-run
@@ -19,6 +19,14 @@
   会把重启再推迟 20 分钟；worker 在写也不证明 poller 活着（今天的窗口里 worker 写到 13:06Z，
   而游标 12:51:40–12:57:42Z 冻结）。
 - 防循环只靠按时间的 600s 退避：每个 tick 5 分钟，所以最多每 10 分钟重试一次，不会每 5 分钟杀一次。
+
+第 135 轮（#582）恢复 worker 会话门，阈值按 owner 复核后的 20 分钟保留：
+- 完整 tick 分布里 12–15m 是常态；≥17m 的 tick 只出现在真停摆（20m×2 → `restart-ok`）或
+  worker 在写的窗口（17m/18m/22m → `skip`）。owner 复核后决定保留 1200s。
+- 但 11-18T22:09:27Z 的 22m 是健康通道（游标 22:10:27Z 前进），只有 worker 门挡住了它；
+  所以 **worker 门是这条阈值的安全前提**：门失效且 20 分钟内没有 worker 写时，20m 会误杀
+  健康通道（owner 明确接受这个残余风险，见 docs/DISPATCH-RESTARTER.md）。
+- 门按文件 mtime（`-mmin 20`）、只看 worker 会话；命中记 `hold-worker`，不再静默 skip。
 
 每条用例自建临时 HOME（fake DB + stub tmux/pkill），**不碰真库、不碰真 dsh/tmux**。
 """
@@ -161,6 +169,9 @@ class RestarterRegressionTests(unittest.TestCase):
         env["TMUX_LOG"] = str(self.tmux_log)
         env["PKILL_LOG"] = str(self.pkill_log)
         env["STUB_DB"] = str(self.db)
+        # Keep the default-threshold tests independent of the caller's shell.
+        env.pop("DSH_RESTARTER_STALE", None)
+        env.pop("DSH_RESTARTER_WORKER_QUIET", None)
         if dry:
             env["DSH_RESTARTER_DRY_RUN"] = "1"
         else:
@@ -237,7 +248,7 @@ class RestarterRegressionTests(unittest.TestCase):
 
     def test_stalled_poller_restarts_and_passes_when_cursor_advances(self):
         self.write_state(538, changed_ago=1260)
-        self.set_cursor(self.now - 1800)  # poller silent for 30 minutes
+        self.set_cursor(self.now - 1500)  # poller silent for 25 minutes
 
         result = self.run_tick(
             dry=False, env_extra={"STUB_NEW_CURSOR": iso(self.now + 30)}
@@ -262,7 +273,7 @@ class RestarterRegressionTests(unittest.TestCase):
         `new-session` failed with `error connecting to ... (Socket operation on
         non-socket)`."""
         self.write_state(538, changed_ago=1260)
-        self.set_cursor(self.now - 1800)
+        self.set_cursor(self.now - 1500)
 
         result = self.run_tick(
             dry=False,
@@ -285,7 +296,7 @@ class RestarterRegressionTests(unittest.TestCase):
         forever; the poll cursor alone must trigger recovery."""
         self.set_rowid(562)
         self.write_legacy_state(562, changed_ago=7200, armed=0, restarted_ago=3600)
-        self.set_cursor(self.now - 1800)
+        self.set_cursor(self.now - 1500)
 
         result = self.run_tick(
             dry=False, env_extra={"STUB_NEW_CURSOR": iso(self.now + 30)}
@@ -309,23 +320,107 @@ class RestarterRegressionTests(unittest.TestCase):
         self.assertIn("action=would-restart", self.actions())
         self.assertEqual(before, self.state.read_bytes())
 
-    def test_active_worker_session_no_longer_suppresses_recovery(self):
-        """Worker writes do not prove the poller is alive: today's window had a
-        worker writing until 13:06Z while the cursor was frozen."""
+    def test_active_worker_session_holds_the_restart(self):
+        """#582: killing a running worker costs tens of minutes of work; a worker
+        session write inside the last 20 minutes holds the restart. The line is
+        `hold-worker` so a real stall hidden behind a busy worker stays visible."""
         self.write_state(538, changed_ago=1260)
-        self.set_cursor(self.now - 1800)
+        self.set_cursor(self.now - 1500)
         self.session(ENGINETAILOR_WORKER, "msa-worker-9b5faa", minutes_ago=1)
+
+        result = self.run_tick(dry=False)
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("action=hold-worker", self.actions())
+        self.assertNotIn("restart", self.actions())
+        self.assertEqual("", self.tmux_calls())
+        # A hold is not a restart: the backoff clock is untouched.
+        _rowid, _changed, restarted = self.state.read_text().split()
+        self.assertEqual(0, int(restarted))
+
+    def test_worker_write_older_than_twenty_minutes_does_not_hold(self):
+        self.write_state(538, changed_ago=1260)
+        self.set_cursor(self.now - 1500)
+        self.session(ENGINETAILOR_WORKER, "msa-worker-9b5faa", minutes_ago=21)
+
+        result = self.run_tick(
+            dry=False, env_extra={"STUB_NEW_CURSOR": iso(self.now + 30)}
+        )
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("action=restart-ok", self.actions())
+        self.assertNotIn("hold-worker", self.actions())
+
+    def test_project_session_is_not_a_worker_and_does_not_hold(self):
+        """#561: the dsh main process writes the project session even while the
+        dispatch channel is stalled; only worker sessions may hold a restart."""
+        self.write_state(538, changed_ago=1260)
+        self.set_cursor(self.now - 1500)
+        self.session(
+            "--Users-haiyan-mini-.dsh-state-multi-sa-projects-engine-tailor--",
+            "msa-orchestrator-0857d8b61444efdbd41567cf7bcc092f",
+            minutes_ago=1,
+        )
+
+        result = self.run_tick(
+            dry=False, env_extra={"STUB_NEW_CURSOR": iso(self.now + 30)}
+        )
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("action=restart-ok", self.actions())
+
+    def test_worker_gate_saves_the_observed_healthy_twenty_two_minute_tick(self):
+        """#582: the observed healthy tick 11-18T22:09:27Z had poll_age=22m and
+        the cursor advanced a minute later (22:10:27Z). The worker gate is what
+        kept it alive; with it restored the same shape is `hold-worker`."""
+        self.write_state(538, changed_ago=1260)
+        self.set_cursor(self.now - 1320)  # 22 minutes
+        self.session(ENGINETAILOR_WORKER, "msa-worker-9b5faa", minutes_ago=1)
+
+        result = self.run_tick(dry=False)
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("poll_age=22m", self.actions())
+        self.assertIn("action=hold-worker", self.actions())
+        self.assertNotIn("restart", self.actions())
+        self.assertEqual("", self.tmux_calls())
+
+    def test_healthy_twenty_two_minute_gap_without_a_worker_write_restarts(self):
+        """Owner-accepted residual risk: 20m is below a healthy 22m poller gap,
+        so with no worker write inside 20 minutes the restarter cannot tell it
+        from a stall. This test pins the accepted behaviour, not a desired one."""
+        self.write_state(538, changed_ago=1260)
+        self.set_cursor(self.now - 1320)  # 22 minutes, no worker sessions
 
         result = self.run_tick(dry=True)
 
         self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("poll_age=22m", self.actions())
+        self.assertIn("action=would-restart", self.actions())
+
+    def test_default_threshold_is_twenty_minutes(self):
+        """The owner kept the 20-minute threshold after re-reading the full tick
+        sequence. 1199s must skip; 1200s is the first restart tick."""
+        self.write_state(538, changed_ago=1260)
+        self.set_cursor(self.now - 1199)
+
+        short = self.run_tick(dry=True)
+
+        self.assertEqual(0, short.returncode, short.stderr)
+        self.assertIn("action=skip", self.actions())
+        self.assertNotIn("would-restart", self.actions())
+
+        self.set_cursor(self.now - 1200)
+        at_threshold = self.run_tick(dry=True)
+
+        self.assertEqual(0, at_threshold.returncode, at_threshold.stderr)
         self.assertIn("action=would-restart", self.actions())
 
     def test_legacy_four_field_state_keeps_the_real_restarted_epoch(self):
         """Migration must read the 4th field as `restarted`, not the old 3rd
         `armed` (which would look like a fresh restart and defeat backoff)."""
         self.write_legacy_state(538, changed_ago=1260, armed=0, restarted_ago=300)
-        self.set_cursor(self.now - 1800)
+        self.set_cursor(self.now - 1500)
 
         first = self.run_tick(dry=True, now=self.now)
 
@@ -340,7 +435,7 @@ class RestarterRegressionTests(unittest.TestCase):
 
     def test_restart_is_ineffective_and_retries_only_after_ten_minutes(self):
         self.write_state(538, changed_ago=1260)
-        self.set_cursor(self.now - 1800)
+        self.set_cursor(self.now - 1500)
         t0 = self.now
 
         first = self.run_tick(dry=False, now=t0)
@@ -369,7 +464,7 @@ class RestarterRegressionTests(unittest.TestCase):
 
     def test_failed_launch_is_recorded_and_backs_off(self):
         self.write_state(538, changed_ago=1260)
-        self.set_cursor(self.now - 1800)
+        self.set_cursor(self.now - 1500)
 
         result = self.run_tick(dry=False, env_extra={"STUB_FAIL": "1"})
 
@@ -385,7 +480,8 @@ class RestarterRegressionTests(unittest.TestCase):
         new trigger arrives (rowid stays 562). Ticks use the real phase from
         actions.log (12:53:58Z + 5 min). The first restart must be the first
         tick at/after freeze+1200s, and a still-frozen cursor must retry only
-        600s later, not on the next 5-minute tick."""
+        600s later, not on the next 5-minute tick. No worker session is active,
+        so the restored worker gate does not hold this one."""
         freeze = ep("2026-11-19T12:51:40Z")
         self.now = freeze
         self.set_rowid(562)
