@@ -12,8 +12,9 @@
 # The table below is therefore a HISTORICAL reconstruction of the round-128/130
 # rule, not the current behaviour. W13 replays the round-134 rule (20m, no worker
 # gate) on today's real 12:51:40Z cursor freeze.
-# Round 135 (#582) raised the default threshold to 2400s and restored the worker
-# session gate (hold-worker). W14 replays the current rule on three real shapes:
+# Round 135 (#582) kept the 1200s default and restored the worker session gate
+# (hold-worker); 2400s is only a temporary widening option. W14 replays the
+# current rule on three real shapes:
 # the same frozen cursor, the observed healthy 22m tick, and a worker-held stall.
 set -eu
 DB=${DSH_RESTARTER_DB:-$HOME/.dsh/state/multi-sa/projects/engine-tailor/orchestrator.sqlite}
