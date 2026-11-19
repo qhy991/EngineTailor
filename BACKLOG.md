@@ -7,8 +7,10 @@
 （fwd −7.76% / rev −3.23%），M=511/512 分别慢 6.22%/5.69%。c4 只在 M=77/84/88/132
 快 9–10%，但即使只在这些 M 使用也只省 **0.147%**，远低于 3% 胜线。M=8 的 c4 +24.4%
 由 `ms` 的 M≤15 边界挡住（`ms/a` 1.004）——decode 边界安全，prefill 侧负收益。
-结论：方向关闭，不再重开；无候选、无 e2e。证据
-`runs/dlite-prefill-m512-20261118/RESULT.md`。
+结论：在 serial-B1 生产形状不变的前提下方向关闭，不再重开；无候选、无 e2e。若未来
+verify 形状变成 M≥16（B≥2 或新 target），需新的预注册 e2e；prefill 侧仍是负收益。证据
+`runs/dlite-prefill-m512-20261118/RESULT.md`；收敛台账
+`runs/round133-direction-closeout-20261119/RESULT.md`。
 
 ## 2026-11-17 第 95 轮：`gated_delta` 单价地板 —— 已 vendored 的 chunked 路径慢 4.7×，CLOSE（#461）
 
