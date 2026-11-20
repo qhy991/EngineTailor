@@ -566,7 +566,8 @@ def _ps_rows():
     return rows
 
 
-def quiet_reasons(facts, rows, free_gb, *, load1_max=QUIET_LOAD1, top_cpu_max=QUIET_TOP_CPU):
+def quiet_reasons(facts, rows, free_gb, *, load1_max=QUIET_LOAD1, top_cpu_max=QUIET_TOP_CPU,
+                   disk_max=PREFLIGHT_DISK_GB):
     """Why this host must not start the S3 window; empty list means quiet enough."""
     reasons = []
     if facts.get("thermal"):
@@ -575,8 +576,8 @@ def quiet_reasons(facts, rows, free_gb, *, load1_max=QUIET_LOAD1, top_cpu_max=QU
         reasons.append(f"load1 {facts['load1']:.2f} > {load1_max:.2f}")
     if facts.get("swap_used_mb") is not None and facts["swap_used_mb"] > PREFLIGHT_SWAP_MB:
         reasons.append(f"swap used {facts['swap_used_mb']:.0f} MB > {PREFLIGHT_SWAP_MB:.0f} MB")
-    if free_gb is not None and free_gb < PREFLIGHT_DISK_GB:
-        reasons.append(f"free disk {free_gb:.1f} GiB < {PREFLIGHT_DISK_GB:.1f} GiB")
+    if free_gb is not None and free_gb < disk_max:
+        reasons.append(f"free disk {free_gb:.1f} GiB < {disk_max:.1f} GiB")
     others = [(pid, cpu, cmd) for pid, cpu, cmd in rows
               if not any(marker in cmd for marker in SELF_MARKERS)]
     if others:
@@ -584,7 +585,11 @@ def quiet_reasons(facts, rows, free_gb, *, load1_max=QUIET_LOAD1, top_cpu_max=QU
         if cpu > top_cpu_max:
             reasons.append(f"top process CPU {cpu:.1f}% > {top_cpu_max:.1f}%: {cmd[:80]}")
     for pattern in QUIET_FORBIDDEN:
-        hit = next(((pid, cpu, cmd) for pid, cpu, cmd in others if pattern in cmd), None)
+        # ANECompilerService is a resident system XPC service once ANE has been used;
+        # only an actively compiling instance competes with a measurement.
+        floor = 1.0 if pattern == "ANECompiler" else 0.0
+        hit = next(((pid, cpu, cmd) for pid, cpu, cmd in others
+                    if pattern in cmd and cpu > floor), None)
         if hit:
             reasons.append(f"forbidden lane '{pattern}' pid {hit[0]} CPU {hit[1]:.1f}%: {hit[2][:80]}")
     return reasons
@@ -594,7 +599,8 @@ def host_quiet(args, preflight):
     facts = preflight.get("facts") or {}
     rows = _ps_rows()
     reasons = quiet_reasons(facts, rows, preflight.get("disk_free_gb"),
-                            load1_max=args.quiet_load1, top_cpu_max=args.quiet_top_cpu)
+                            load1_max=args.quiet_load1, top_cpu_max=args.quiet_top_cpu,
+                            disk_max=args.preflight_disk_gb)
     top = None
     for pid, cpu, cmd in rows:
         if any(marker in cmd for marker in SELF_MARKERS):
