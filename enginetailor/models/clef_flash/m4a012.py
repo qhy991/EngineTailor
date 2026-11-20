@@ -18,7 +18,10 @@ Owner evidence (M4 mini 16 GB, 2026-10-18): the 164-request at-risk decision wat
 accepted confident flip (agent_trace_observability_000036 / needs_review), judged against the M1 Pro
 stock record; same-session ABCCBA retime of 32-layer complete requests: 2225.9 ms weighted vs
 m4a005 2398.7 ms (0.928x) and m4a011 2226.5 ms; stock 3689 ms and A04 2614 ms in the same day's
-version test.
+version test. The larger 7168/1248 share remains an opt-in candidate (`CLEF_ANE_INT8=7168`), not
+the default: #599 measured it +9.72% on `inventory-064-zh` (T=1873, 1024-2047), but the registered
+gate is unrun, its magnitude lower bound reaches only the A/A floor, and the 542-request semantic
+review is unrun (#601's owner review kept the default unchanged).
 
 Embedded Steel and scalar operator source: Copyright Apple Inc., MIT License (notice in the source).
 The depthwise convolution follows MLX v0.32.3 depthwise_conv_1d (Copyright 2023-2024 Apple Inc.,
@@ -2542,16 +2545,17 @@ def _env_neuron_count(name, default):
     return value
 
 
-# The shipped split keeps 5632 int8 + 1248 FP16 = 6880 of the 12288 intermediate neurons on
+# The default split keeps 5632 int8 + 1248 FP16 = 6880 of the 12288 intermediate neurons on
 # the Neural Engine (69.2 + 30.7 = 99.92 MB of ANE weights per layer) and the remaining 5408
-# on the GPU. Issue #300's extension to 8352 int8 (9600 total, 78.125%, down conv chunked
-# 3 x 2784) is implemented and selectable through the environment, and stays opt-in until the
-# registered gate admits it:
-#   CLEF_ANE_INT8=8352            the 78.125% share (rollback to 68.5%: =7168)
+# on the GPU. #599 measured the larger 7168/1248 share (8416 total, 68.5%) on one registered
+# case (inventory-064-zh, T=1873, 1024-2047): median +9.72%, 5/5 ABBA blocks, A/A floor 3.61%.
+# It remains opt-in, not the default: the registered gate (qualify / gate.faithful / controls /
+# bench.paired) is NOT RUN (the m4 DATA_ROOT is absent), the magnitude lower bound reaches only
+# the floor, and the 542-request semantic review is unrun. #601's owner review therefore kept
+# the default unchanged.
+#   CLEF_ANE_INT8=7168            the 68.5% opt-in share (#599)
+#   CLEF_ANE_INT8=8352            the 78.125% extension (still opt-in)
 #   CLEF_ANE=off                  the GPU-only rollback: no ANE share at all
-# The default remains the shipped 5632/1248 split because #300's acceptance gate could not
-# run (its frozen campaign data root is absent); landing the extension as the default before
-# the gate passes is exactly what the issue forbids.
 _ANE_INT8 = _env_neuron_count("CLEF_ANE_INT8", 5632)
 _ANE_FP16 = _env_neuron_count("CLEF_ANE_FP16", 1248)
 if os.environ.get("CLEF_ANE", "").strip().lower() in ("off", "0", "gpu-only", "gpu_only"):

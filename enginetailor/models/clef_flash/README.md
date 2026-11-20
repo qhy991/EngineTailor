@@ -71,6 +71,14 @@ weights (~3.2 GB) live in Core ML. Install guard: the decoded FP16 GPU share (3.
 m4a012 is measured on the M4 only; the M1 Pro keeps about 2.4 GB of Neural Engine weights
 resident, so this design does not fit it.
 
+The default ANE share remains the 56.0% split (5632 int8 + 1248 FP16). The 68.5% split
+(7168 + 1248 = 8416/12288) is an **opt-in** candidate selected with `CLEF_ANE_INT8=7168`; #599
+measured it median +9.72% on `inventory-064-zh` (T=1873, 1024-2047), 5/5 blocks, A/A floor 3.61%.
+It is not the default: the registered gate (`qualify` / `gate.faithful` / `controls` /
+`bench.paired`) is NOT RUN (the m4 `DATA_ROOT` is absent), its magnitude lower bound only reaches
+the A/A floor, and the 542-request semantic review is unrun. `CLEF_ANE=off` is the GPU-only
+rollback; 78.125% (`CLEF_ANE_INT8=8352`) also stays opt-in.
+
 The Neural Engine share needs `coremltools==9.0` in the same environment (it is not in the M1 Pro
 campaign's dependency lock). `ane.py` builds the 32 programs at the first `engine.load` (about
 80 s on the M1 Pro) and keeps them in `~/.cache/enginetailor/clef-ane`

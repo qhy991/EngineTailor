@@ -1,5 +1,31 @@
 # EngineTailor measured backlog
 
+## 2026-11-20 第 142 轮：68.5% 保持 opt-in——默认化被 gate 基础设施缺失阻塞
+
+**owner 决策（#601）：不把 `CLEF_ANE_INT8=7168` 做成默认，保持 opt-in；默认仍是
+5632/1248（56.0%）。** #599 的 case-level A/B 是真的（1024–2047 段
+`inventory-064-zh`：中位 +9.72%，5/5 block 同向，符号 p=0.031，A/A 地板
+3.61%），但默认化被三条 gate 缺口阻塞：
+
+1. 注册 gate `qualify` / `gate.faithful` / `controls` / `bench.paired` =
+   **NOT_RUN**（`protocol_contract.DATA_ROOT(m4)` 缺失且 deadline 已过）。
+2. 幅度下界只到地板：最小 block +3.54% vs 地板 3.61%；均值 t95 下界 +3.48%。
+3. 542 请求 / 2386 问的注册语义复核未跑。
+
+**`DATA_ROOT` 不可重建**：campaign 目录与四个 pinned bootstrap 脚本在 repo、
+git 历史、本机 checkouts、Spotlight 索引和 T7 备份/归档里都没有副本；即使重新
+生成，也过不了 hash-pinned `BINDINGS`，而且硬编码 deadline
+`2026-10-11T09:24:14Z` 已过、`remaining_seconds()` 仍会抛错。所以按 #601 的
+选项 4 永久停在这里：**方向已验证（opt-in 可开），默认不动**；重开需要 owner
+批准新的 protocol/campaign（或恢复数据根 + 修 deadline），不是本机/本轮能完成的。
+
+**边界**：只覆盖 1024–2047 段的一个 case；0–511 测不出（0.18% < 3.02%）；
+2048–4096 是 host limit；注册 8 例 KEEP/STOP 未交付（需 32 GiB）。
+开关：`CLEF_ANE_INT8=5632` 默认、`=7168` opt-in、`=8352` opt-in（78.125%）、
+`CLEF_ANE=off` GPU-only。
+
+证据：`runs/round142-ane-share-default-20261120/RESULT.md`、#599、#601。
+
 ## 2026-11-20 第 141 轮：68.5% 在 1024–2047 段的判定性 A/B（中位 +9.72%，5/5）
 
 **Clef-Flash 68.5% ANE share（`CLEF_ANE_INT8=7168`）在注册套件的 `inventory-064-zh`

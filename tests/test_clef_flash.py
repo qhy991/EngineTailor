@@ -515,10 +515,10 @@ class ClefDownChunkWidthTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "GPU-only"):
             self.chunks(0)
 
-    def test_the_shipped_default_split_is_unchanged_and_safe(self):
+    def test_the_default_split_stays_the_shipped_56_percent_and_safe(self):
         from enginetailor.models.clef_flash import m4a012
-        # #300's extension is opt-in until the registered gate admits it; the shipped
-        # default is still stk014's 5632/1248 split, itself a safe chunking.
+        # #601's owner review kept #599's 7168/1248 share opt-in; the default is
+        # still the shipped 5632/1248 split, itself a safe chunking.
         self.assertEqual((m4a012._ANE_INT8, m4a012._ANE_FP16), (5632, 1248))
         self.assertEqual((m4a012._ANE_INT8 + m4a012._ANE_FP16) / 12288, 6880 / 12288)
         self.assertEqual({w for _, w in self.chunks(m4a012._ANE_INT8)}, {2816})
@@ -549,7 +549,8 @@ class ClefAneShareEnvTests(unittest.TestCase):
                 importlib.reload(m4a012)
 
         self.assertEqual(reloaded({"CLEF_ANE_INT8": "8352"}), (8352, 1248))
-        self.assertEqual(sum(reloaded({"CLEF_ANE_INT8": "7168"})), 8416)
+        self.assertEqual(reloaded({"CLEF_ANE_INT8": "7168"}), (7168, 1248))
+        self.assertEqual(reloaded({"CLEF_ANE_INT8": "5632"}), (5632, 1248))
         self.assertEqual(reloaded({"CLEF_ANE": "off"}), (0, 0))
         with self.assertRaisesRegex(ValueError, "conflicts"):
             reloaded({"CLEF_ANE": "off", "CLEF_ANE_INT8": "8352"})

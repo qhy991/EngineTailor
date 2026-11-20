@@ -12,6 +12,32 @@ state is preserved under the [archive policy](docs/ARCHIVE.md).
 | clef-flash9b-4bit-m4-text-b1-4k-v1 | CLEF-Flash9B b5adbe2 affine-Q4/BF16 head | Apple M4 Mac16,10 / 16 GiB | serial SystemOne typed decisions B1 <=4096, full logits/probabilities | OPEN | Owner selected a new bounded M4 experiment; `campaigns/clef-flash9b-m4-transfer-20261013-s01/OBJECTIVE.md` and registered intake `e5fbb5429674`. Trusted reference/gate bootstrap and fresh M4 headroom remain pending; M1 timing is not target evidence. Hard deadline 2026-10-13T16:34:32Z, one source candidate, unresolved common coverage means incomplete rather than saturation. |
 | qwen3-asr-m2-offline-v1 | Qwen3-ASR-1.7B d69410f | Apple M2 / 16 GiB | offline-asr-b1-zh3-en3-o256 BF16 | OPEN | campaigns/qwen3-asr-m2-12h-20261007/OBJECTIVE.md; bootstrap/receipt.json; runs/asr-m2-aa-calibration/RESULT.md; owner-authorized twelve-hour target campaign, calibration/search unresolved |
 
+2026-11-20 — **Clef `68.5%` ANE share stays `opt-in`; the default stays
+5632/1248. Owner decision on #601.** The #599 case-level A/B is a real gain
+(`inventory-064-zh`, T=1873, 1024–2047 band: median **+9.72%**, 5/5 blocks,
+A/A floor 3.61%, parity `max|Δp|` 0.000192), but a default value changes every
+user and cannot rest on:
+
+1. a registered gate that is **NOT RUN** (`DATA_ROOT`(m4) is absent and the
+   hardcoded campaign deadline has passed);
+2. a magnitude lower bound that only reaches the floor (smallest block +3.54%
+   vs 3.61%; mean t95 lower +3.48%); and
+3. an unrun 542-request / 2386-question registered semantic review.
+
+The m4 `DATA_ROOT` cannot be rebuilt from what remains on this host: the
+campaign directory and its four pinned bootstrap scripts are absent from the
+repo, git history, local checkouts, Spotlight indexes and the T7
+backups/archives; even a regenerated root would fail the hash-pinned
+`BINDINGS`, and the hardcoded deadline (`2026-10-11T09:24:14Z`) still raises.
+So the direction is verified (opt-in available), the default is unchanged, and
+the default promotion is parked until an owner-approved new protocol/campaign
+(or a recoverable data root plus a deadline amendment). The registered 8-case
+KEEP/STOP is not delivered (`inventory-128-en` needs 32 GiB); 0–511 is below
+its noise floor; 2048–4096 is host-limited. No gate threshold or quality
+criterion was relaxed. Evidence:
+`runs/round142-ane-share-default-20261120/RESULT.md`,
+`runs/round141-ab68-long1873-20261120/RESULT.md`.
+
 2026-11-15 — **Clef `78.125%` ANE share: keep it `opt-in`; the registered gate
 stays unrun. Owner delegated this call to the Lead.**
 

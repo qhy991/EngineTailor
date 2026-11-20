@@ -188,16 +188,38 @@ comparison, not a better version of the same one.
 
 ## Clef-Flash9B Apple M4 4-bit text, single forward
 
-The 78.125% ANE share is an **opt-in** candidate, not the shipped default.
-The default stays 5632 int8 + 1248 FP16 (6880/12288 = 56.0% total ANE; int8
-5632/12288 = 45.8%). The candidate is 8352 int8 + 1248 FP16 (9600/12288 =
-78.125%; int8 68.0%), selected with `CLEF_ANE_INT8=8352`. The registered gate
-cannot run on this host (`protocol_contract.DATA_ROOT` for `m4` is absent and
-its deadline has passed), so this is not a gate admission and the default is
-unchanged.
+The default ANE share remains the 56.0% split: 5632 int8 + 1248 FP16
+(6880/12288; int8 5632/12288 = 45.8%). The 68.5% split is an **opt-in**
+candidate: 7168 int8 + 1248 FP16 (8416/12288; int8 7168/12288 = 58.3%),
+selected with `CLEF_ANE_INT8=7168`. #599 measured it on the registered
+1024–2047 band (`inventory-064-zh`, T=1873): median **+9.72%**, 5/5 blocks
+positive, A/A floor 3.61%. It is not the default, because defaulting a value
+that changes every user needs more than a case-level gain:
+
+- the registered gate `qualify` / `gate.faithful` / `controls` /
+  `bench.paired` is **NOT RUN** (the m4 `DATA_ROOT` is absent and the campaign
+  deadline has passed);
+- the magnitude lower bound only reaches the A/A floor (smallest block +3.54%
+  vs floor 3.61%; mean t95 lower +3.48%); and
+- the 542-request / 2386-question semantic review is unrun.
+
+The m4 `DATA_ROOT` cannot be rebuilt from what remains on this host (the
+campaign directory and its four pinned bootstrap scripts are absent from the
+repo, git history, local checkouts, Spotlight indexes and the T7
+backups/archives; a regenerated root would also fail the hash-pinned
+`BINDINGS`, and the hardcoded deadline still raises). So the default stays
+unchanged: direction verified, opt-in available. `CLEF_ANE=off` is the
+GPU-only rollback. The 78.125% share (8352 int8 + 1248 FP16 = 9600/12288) also
+remains **opt-in**, selected with `CLEF_ANE_INT8=8352`.
+
+This is **case-level evidence for one band, not a registered-gate admission**:
+the registered 8-case KEEP/STOP is not delivered (`inventory-128-en` needs a
+32 GiB host); 0–511 was below its noise floor (+0.18% vs 3.02%); and
+2048–4096 remains host-limited. No full-range claim is made.
 
 | Date / source | Baseline → candidate | Gain / ceiling | Quality / evidence |
 |---|---:|---:|---|
+| 2026-11-20 68.5% share (opt-in), band 1024–2047 | `03f17029` 5632/1248 → `a43eaa4d` + `CLEF_ANE_INT8=7168`, `inventory-064-zh` T=1873 (1 case) | **+9.72%** | 4 A/A arms floor 3.61%; 5/5 `AB BA AB BA AB` blocks positive (+17.32/+3.54/+10.50/+7.56/+9.72); sign p=0.031; parity `max|Δp|` 0.000192; J4–J7 pass; n=1 case, case-level only. [RESULT](../runs/round141-ab68-long1873-20261120/RESULT.md) |
 | 2026-11-11 78.125% share, band 0–511 | A/B request ms 1577 → 1525 (16 grid cases) | **+3.31%** | 5/5 ABBA blocks positive; A/A floor 0.77%; 4/4 domains positive; worst case +1.28% (inside the 3% per-case guard). [RESULT](../runs/clef-length-domain-abba-20261112/RESULT.md) |
 | 2026-11-11 78.125% share, band 512–1023 | A/B request ms 2516 → 2429 (16 grid cases) | **+3.17%** | 5/5 blocks positive; A/A floor 0.37%; worst case −0.58% (faster). [RESULT](../runs/clef-length-domain-abba-20261112/RESULT.md) |
 | 2026-11-11 78.125% share, band 1024–2047 | A/B request ms 5321 → 4619 (16 grid cases) | **+13.06%** | 5/5 blocks positive; A/A floor 0.48%; worst case −7.31% (faster); 12/12 band×domain cells positive. [RESULT](../runs/clef-length-domain-abba-20261112/RESULT.md) |
@@ -213,7 +235,10 @@ difference", not a regression. The corpus is the authored 64-case grid plus
 RESULT](../runs/clef-length-domain-suite-20261111/RESULT.md)); the opt-in
 implementation and its evidence are in [the #305
 RESULT](../runs/clef-w1-extend-8352-20261111/RESULT.md); PR #301 (merged
-2026-11-12) added the opt-in switch.
+2026-11-12) added the `CLEF_ANE_INT8` switch. #601's owner review kept the
+68.5% value opt-in and left the default unchanged; that decision and its
+blockers are recorded in
+[the round-142 RESULT](../runs/round142-ane-share-default-20261120/RESULT.md).
 
 
 **What is left on this host, as an upper bound.** The closeout round (zero

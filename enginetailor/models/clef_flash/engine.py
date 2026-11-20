@@ -19,9 +19,9 @@ from .loader import load_stock
 # The ANE share's weights live in Core ML, outside MLX. The gate's Q4 rows materialize on the first
 # request; the gate's repeated-request memory plateau probe covers growth after that.
 # The bound is derived from the frontier's own split rather than written as a literal keyed to one
-# share: the split moved once already (#300's CLEF_ANE_INT8 override, GPU 5408 -> 2688 or 12288),
-# and a literal keyed to the old share would silently stop bounding anything, since a smaller GPU
-# share only ever grows less.
+# share: the split can move (#300's CLEF_ANE_INT8 override and #599's opt-in 7168 measurement,
+# GPU 5408 -> 3872, 2688 or 12288), and a literal keyed to the old share would silently stop
+# bounding anything, since a smaller GPU share only ever grows less.
 def _m4a012_slack(frontier):
     gpu_neurons = 12288 - frontier._ANE_INT8 - frontier._ANE_FP16
     return 32 * (2 * gpu_neurons * 4096 * 2 + gpu_neurons * (512 * 4 + 2 * 64 * 2)) + (64 << 20)
