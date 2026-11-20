@@ -1,5 +1,32 @@
 # EngineTailor measured backlog
 
+## 2026-11-20 第 141 轮：68.5% 在 1024–2047 段的判定性 A/B（中位 +9.72%，5/5）
+
+**Clef-Flash 68.5% ANE share（`CLEF_ANE_INT8=7168`）在注册套件的 `inventory-064-zh`
+（T=1873，1024–2047 段）上测出判定性增益：中位 +9.72%（5/5 block 正，符号
+p=0.031），A/A 地板 3.61%，J1–J7 全过。** 这是该方向第一个「效应 > 底噪」的
+case-level 读数；它与 #309 网格 1024–2047 段 +13.06%（8352）、#43 timeline
+T=1873 natural −8.4%（7168）、未完成 4-block 的 `inventory-064` −12.86% 三条
+独立先验一致。
+
+**边界**：
+
+- **不是方向 KEEP/STOP**：注册 8 例仍是唯一路径，`inventory-128-en`（T=3514）
+  的 pre-pass wired 9.17–10.24 GiB + 峰值 7.02 GiB 越过 16 GiB（#343 §6.1）；
+  这条没有改变。
+- **量级只到 ≥3.5%**：最小 block +3.54% ≈ 地板 3.61%，均值 t95 下界 +3.48%；
+  点估计 9.7%。要收紧量级需同一 case 加 block（5 → 10 block 约 40 min）或更安静窗口。
+- 0–511 段仍测不出（效应 0.18% < 地板 3.02%），**不要重跑 short5 当判定路径**；
+  2048–4096 仍 host limit。
+- 默认仍是 5632/1248；本轮零源码、零判据改动，注册 gate 仍 `NOT_RUN`
+  （m4 `DATA_ROOT` 缺失）。
+
+**工具残留（只记录）**：driver 的 `per_stratum.gains` 用 B/A−1（B 快为负），与
+顶层 `1−B/A` 符号相反；`claim_scope`/`metric_definition` 仍是 short5 文案。
+
+证据：`runs/round141-ab68-long1873-20261120/{META,RESULT}.md`（预注册 `a43eaa4d`
+先于任何设备运行）。
+
 ## 2026-11-18 第 125 轮：prefill M 开关关闭（#554）
 
 **qwen35-4b-dlite / M4：M 开关（M≤15 a / M≥16 c4）不扩到 prefill。** timing 加权下
