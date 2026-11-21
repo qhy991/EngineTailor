@@ -39,19 +39,23 @@ def test_request_limits_unchanged():
 
 def test_extended_deadline():
     # The deadline belongs to the selected protocol: the M1 Pro keeps its historical
-    # timestamp and the M4 has none until an owner-approved replacement exists.
+    # timestamp and the M4 carries the owner-set 30-day replacement.
     assert protocol.PROTOCOLS["m1pro"]["DEADLINE"] == "2026-10-11T09:24:14+00:00"
-    assert protocol.PROTOCOLS["m4"]["DEADLINE"] is None
+    assert protocol.PROTOCOLS["m4"]["DEADLINE"] == "2026-12-21T00:00:00+00:00"
     selected = protocol.PROTOCOLS[protocol.CHIP]["DEADLINE"]
     assert protocol.DEADLINE == (datetime.fromisoformat(selected) if selected else None)
-    historical = datetime.fromisoformat("2026-10-11T09:24:14+00:00")
-    with mock.patch.object(protocol, "DEADLINE", historical), \
-            mock.patch.object(protocol, "datetime") as clock:
-        clock.now.return_value = datetime(2026, 10, 11, 2, tzinfo=timezone.utc)
-        assert protocol.remaining_seconds(600) == 600
-        clock.now.return_value = protocol.DEADLINE
-        with pytest.raises(ValueError, match="deadline"):
-            protocol.remaining_seconds(600)
+    for value, before in (
+        ("2026-10-11T09:24:14+00:00", datetime(2026, 10, 11, 2, tzinfo=timezone.utc)),
+        ("2026-12-21T00:00:00+00:00", datetime(2026, 12, 20, 2, tzinfo=timezone.utc)),
+    ):
+        deadline = datetime.fromisoformat(value)
+        with mock.patch.object(protocol, "DEADLINE", deadline), \
+                mock.patch.object(protocol, "datetime") as clock:
+            clock.now.return_value = before
+            assert protocol.remaining_seconds(600) == 600
+            clock.now.return_value = deadline
+            with pytest.raises(ValueError, match="deadline"):
+                protocol.remaining_seconds(600)
 
 
 def test_unconfigured_deadline_refuses_to_run():

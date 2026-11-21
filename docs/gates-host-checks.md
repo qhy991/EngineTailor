@@ -42,10 +42,12 @@ and the repository gates above no longer read them. The live-gate census in
 blocked when the root is absent instead of trusting a remembered state.
 
 The campaign deadline is per protocol (`PROTOCOLS[key]["DEADLINE"]`): the M1
-Pro keeps its historical timestamp and the M4 has none until the owner approves
-a replacement, so a direct gate command reports the missing decision instead of
-counting down an unrelated protocol's date. The HMZ adapter still overrides it
-from its trusted configuration.
+Pro keeps its historical timestamp and the M4 carries the owner-set
+`2026-12-21T00:00:00+00:00` 30-day deadline. A protocol with `None` reports the
+missing decision instead of counting down an unrelated protocol's date. The HMZ
+adapter still overrides it from its trusted configuration. If the deadline
+expires with the gate still red, the correct result is an overdue blocked
+report with every remaining item listed, not a silent renewal.
 
 ## Operator checks
 

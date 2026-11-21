@@ -167,7 +167,8 @@ class CensusTests(unittest.TestCase):
         self.assertEqual(m1pro.deadline,
                          datetime(2026, 10, 11, 9, 24, 14, tzinfo=timezone.utc))
         m4 = guard.load_protocol(chip="m4", environ={})
-        self.assertIsNone(m4.deadline)
+        self.assertEqual(m4.deadline,
+                         datetime(2026, 12, 21, 0, 0, 0, tzinfo=timezone.utc))
 
     def test_main_writes_the_report_and_returns_one_while_blocked(self):
         output = self.root / "report.json"
