@@ -30,6 +30,7 @@ def test_frozen_evidence_and_caps_unchanged(key):
     digest = hashlib.sha256(json.dumps(selected["BINDINGS"], sort_keys=True).encode()).hexdigest()
     assert digest == BINDINGS_SHA256[key], f"{key} frozen bindings changed"
     assert selected["CAMPAIGN"] == CAMPAIGNS[key]
+    assert "DEADLINE" in selected, f"{key} must carry its own campaign deadline"
 
 
 def test_request_limits_unchanged():
@@ -37,13 +38,26 @@ def test_request_limits_unchanged():
 
 
 def test_extended_deadline():
-    with mock.patch.object(protocol, "datetime") as clock:
+    # The deadline belongs to the selected protocol: the M1 Pro keeps its historical
+    # timestamp and the M4 has none until an owner-approved replacement exists.
+    assert protocol.PROTOCOLS["m1pro"]["DEADLINE"] == "2026-10-11T09:24:14+00:00"
+    assert protocol.PROTOCOLS["m4"]["DEADLINE"] is None
+    selected = protocol.PROTOCOLS[protocol.CHIP]["DEADLINE"]
+    assert protocol.DEADLINE == (datetime.fromisoformat(selected) if selected else None)
+    historical = datetime.fromisoformat("2026-10-11T09:24:14+00:00")
+    with mock.patch.object(protocol, "DEADLINE", historical), \
+            mock.patch.object(protocol, "datetime") as clock:
         clock.now.return_value = datetime(2026, 10, 11, 2, tzinfo=timezone.utc)
         assert protocol.remaining_seconds(600) == 600
         clock.now.return_value = protocol.DEADLINE
         with pytest.raises(ValueError, match="deadline"):
             protocol.remaining_seconds(600)
-    assert protocol.DEADLINE.isoformat() == "2026-10-11T09:24:14+00:00"
+
+
+def test_unconfigured_deadline_refuses_to_run():
+    with mock.patch.object(protocol, "DEADLINE", None):
+        with pytest.raises(ValueError, match="owner-approved"):
+            protocol.remaining_seconds(600)
 
 
 def test_current_ledger_mirror_accepted_old_rejected(tmp_path, monkeypatch):

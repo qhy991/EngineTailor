@@ -47,7 +47,11 @@ from the CPU brand string without importing MLX; on any other host they use `m1p
 and explicit use. `ENGINETAILOR_CLEF_DATA_ROOT` overrides either protocol's data root. Both
 protocols use the M1 Pro target's request suite (`targets/clef-flash9b-4bit-m1pro-text-b1-4k/`).
 The M4 experiment (dependency lock, environment, snapshot inventory and the stock originals frozen
-on the M4) lives in its data root, not in this repository.
+on the M4) lives in its data root, not in this repository. The campaign deadline is part of the
+selected protocol: the M1 Pro keeps its historical `2026-10-11` timestamp, while the M4 carries
+`None` until the owner approves a replacement, so the direct gate path fails with an explicit
+"no owner-approved campaign deadline" instead of borrowing the expired M1 Pro date. The trusted
+HMZ adapter continues to override the deadline from its bound configuration.
 
 ## Frontiers
 

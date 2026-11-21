@@ -15,10 +15,15 @@ from . import chip
 # Each qualified chip's frozen experiment: the M1 Pro campaign (frontier A04) and the M4 campaign (frontier
 # m4a012, its stock originals frozen on the M4 at STOCK_COMMIT). Both use the M1 Pro target's request suite.
 # `chip.key()` selects one; ENGINETAILOR_CLEF_DATA_ROOT overrides the data root of either.
+# The campaign deadline is part of the selected protocol, never a global value: the M1 Pro carries its
+# historical 2026-10-11 deadline and the M4 carries None until the owner approves a replacement. A None
+# deadline keeps the direct path closed (the trusted HMZ adapter still overrides it from its bound config)
+# instead of silently letting one protocol expire on another protocol's date.
 PROTOCOLS = {
     "m1pro": dict(
         CAMPAIGN="clef-flash9b-m1pro-mlx-12h-20261010",
         STOCK_COMMIT="ad8bb2c74018db8e20784148fbfc7883962912ed",
+        DEADLINE="2026-10-11T09:24:14+00:00",
         DATA_ROOT="/Users/haiyan/Documents/Infinity/Agent4Kernel/EngineTailor-worktrees/archive-main",
         SNAPSHOT="/Users/haiyan/Documents/Infinity/Agent4Kernel/models/clef-flash-4bit-b5adbe2",
         # Owner bootstrap fills these identities once after stock and A/A completion.
@@ -28,6 +33,9 @@ PROTOCOLS = {
     "m4": dict(
         CAMPAIGN="clef-flash9b-m4-ane-20261018",
         STOCK_COMMIT="fe66a747e3a3f4e654126dc303318db69db56e7d",
+        # Owner decision pending. Set an ISO-8601 UTC timestamp in an owner-reviewed change; until then the
+        # direct gate path has no deadline to count down and refuses to run rather than borrowing m1pro's.
+        DEADLINE=None,
         DATA_ROOT="/Users/haiyan-mini/Agent4Kernel/clef-m4-phase0-20261017/data",
         SNAPSHOT="/Users/haiyan-mini/Agent4Kernel/models/clef-flash-4bit-b5adbe2",
         BINDINGS={'campaigns/clef-flash9b-m1pro-mlx-12h-20261010/bootstrap/tokenization.json': '576faa38c3c5c95269a3c552e6a68e07c54b064a3c92adf45c4b3bd386436071', 'campaigns/clef-flash9b-m4-ane-20261018/bootstrap/environment.json': '9262208f354c4f8e9ce57533db576e11795f7ae2a5c69761245e3483816118e6', 'campaigns/clef-flash9b-m4-ane-20261018/bootstrap/freeze-stock.py': 'a59a9c3bfc32ce4b97721d53e857d448f909fd677dc3ce95a9d7870fcb13387c', 'campaigns/clef-flash9b-m4-ane-20261018/bootstrap/lock-requirements.py': '4bfa7510c409956a7f405b2837a8ce07bac68f6deb0099cc5f08b65d10c6d34f', 'campaigns/clef-flash9b-m4-ane-20261018/bootstrap/pin-environment.py': '7bb688dfec14f91b46b048c3b7a3447c00d70beab61793ada128d85f32afba7f', 'campaigns/clef-flash9b-m4-ane-20261018/bootstrap/pin-snapshot-inventory.py': '06e663376b738c1493164f1d8355bdd67e30a714d540f0d3820ab21493ce736e', 'campaigns/clef-flash9b-m4-ane-20261018/bootstrap/requirements.lock.txt': '8ed042ac6b708bfebcf6f434cafb878c457f1b2520cbeda261d45d1d9c107589', 'campaigns/clef-flash9b-m4-ane-20261018/bootstrap/snapshot-inventory.json': 'd72971d0f991f9d597e9b42d50c0819927c93942ddd3c86663e5126a1ce00b89', 'campaigns/clef-flash9b-m4-ane-20261018/original/identity.json': 'f878a7e3d08fd5e74f9e2fd8d8f2205372aa2a2c8da24cfc177dfdcffb20c18d', 'campaigns/clef-flash9b-m4-ane-20261018/original/manifest.json': '2eec01c4a5d5a1edb2c4b1356005994fda4c4ca52cd56f96e78d9b35e473b9ab', 'campaigns/clef-flash9b-m4-ane-20261018/original/outputs.jsonl': '3bede1d99956428b3042ac05acd96ae0c67cd349a1e2aabf95235f4be3fcfbb6', 'targets/clef-flash9b-4bit-m1pro-text-b1-4k/SOURCES.json': 'd6c2509bbc8148c29481c45e35796771def64f384720d2981a4d76b465c8b424', 'targets/clef-flash9b-4bit-m1pro-text-b1-4k/evaluation/MANIFEST.json': 'e77bbf9a31ea392c73c80d8619caff49867f2bd511524c7ccff2a7ec315f2a5b', 'targets/clef-flash9b-4bit-m1pro-text-b1-4k/evaluation/interface-tests.json': '919c0aacf178d65c1a7da0e02f7105ca85e6049f97f0591ff22829b7317ab60f', 'targets/clef-flash9b-4bit-m1pro-text-b1-4k/evaluation/length-probes.labels.json': 'cdb6391dde6ca758d0ea385d77e1ed4448b18f9fcff6cd82562da9a8710d43a7', 'targets/clef-flash9b-4bit-m1pro-text-b1-4k/evaluation/length-probes.requests.jsonl': '15dad0eabf1cbc24af8133cb06669fbc9273932e6fc7cc352186436de304997e', 'targets/clef-flash9b-4bit-m1pro-text-b1-4k/evaluation/local-dev.labels.json': '91e3856a43b3a7f99590eda4008dc1f556e2f14038b5c68a37d252f1b580bc42', 'targets/clef-flash9b-4bit-m1pro-text-b1-4k/evaluation/local-dev.requests.jsonl': 'cd109ae93a83d05183a82c22ca138acbe3891685aeb8177bc11183c2b11c669c', 'targets/clef-flash9b-4bit-m1pro-text-b1-4k/evaluation/local-test.labels.json': 'ec1c0376f728a0feebe1ce4a6da5a209842bd1893b72e1c0d6345d5fb6df116d', 'targets/clef-flash9b-4bit-m1pro-text-b1-4k/evaluation/local-test.requests.jsonl': 'f4f3be7c98ce64ba9fa09e8b70beebfeb73be7eba293277dbf4efe0dd2574dc1', 'targets/clef-flash9b-4bit-m1pro-text-b1-4k/evaluation/ordering.labels.json': '3f4b2c6240e14c732af844720fe22168e1e30041c8da3ded236c5efd4b59e209', 'targets/clef-flash9b-4bit-m1pro-text-b1-4k/evaluation/ordering.requests.jsonl': '57602ea873f547914b9c1945f7027f23f10695caf615cc41305b261ba19803b3', 'targets/clef-flash9b-4bit-m1pro-text-b1-4k/evaluation/probability.labels.json': '436867914e48800ee800e727e575ac5032b7c1d411b15f798521a77ff66c51c2', 'targets/clef-flash9b-4bit-m1pro-text-b1-4k/evaluation/probability.requests.jsonl': 'f15707e1f2b706ddca94f3e4422618959b2e21e6868e510fb8726d5d2fa1df70', 'targets/clef-flash9b-4bit-m1pro-text-b1-4k/evaluation/typed-test.labels.json': '98f9ced8de05038ca67f7cc3df8e231033dd96bb397d543f644c9b03a61e60ad', 'targets/clef-flash9b-4bit-m1pro-text-b1-4k/evaluation/typed-test.requests.jsonl': 'dd160277e093a3c2d60415c9d7183084bb6f5b5016f5bb008227fb011edb982a', 'targets/clef-flash9b-4bit-m1pro-text-b1-4k/score.py': '00187ab7a025e3c2d2ced525a674b702434b2be27b7b6cd79a939f33778289e3'},
@@ -42,11 +50,13 @@ DATA_ROOT = Path(os.environ.get("ENGINETAILOR_CLEF_DATA_ROOT", _PROTOCOL["DATA_R
 CAMPAIGN_PATH = f"campaigns/{CAMPAIGN}"
 EXECUTION_CAMPAIGN_PATH = "campaigns/clef-flash9b-m1pro-mlx-10h-20261010"
 TARGET_PATH = f"targets/{TARGET}"
-DEADLINE = datetime.fromisoformat("2026-10-11T09:24:14+00:00")
+DEADLINE = datetime.fromisoformat(_PROTOCOL["DEADLINE"]) if _PROTOCOL["DEADLINE"] else None
 BINDINGS = _PROTOCOL["BINDINGS"]
 
 
 def remaining_seconds(cap):
+    if DEADLINE is None:
+        raise ValueError("no owner-approved campaign deadline is configured for the selected protocol")
     remaining = (DEADLINE - datetime.now(timezone.utc)).total_seconds()
     if remaining <= 0:
         raise ValueError("campaign deadline has passed")

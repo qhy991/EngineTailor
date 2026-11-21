@@ -53,7 +53,11 @@ def make_repo(root: Path) -> Path:
     return repo
 
 
-def protocol(root: Path, *, deadline: datetime | None = None, bindings: dict[str, str] | None = None):
+_UNSET = object()
+
+
+def protocol(root: Path, *, deadline: datetime | None | object = _UNSET,
+             bindings: dict[str, str] | None = None):
     return guard.ProtocolView(
         chip=CHIP,
         campaign=CAMPAIGN,
@@ -65,7 +69,7 @@ def protocol(root: Path, *, deadline: datetime | None = None, bindings: dict[str
         data_root=root / "data",
         snapshot=root / "snapshot",
         bindings=bindings or {},
-        deadline=deadline or (NOW + timedelta(days=30)),
+        deadline=(NOW + timedelta(days=30)) if deadline is _UNSET else deadline,
     )
 
 
@@ -148,6 +152,22 @@ class CensusTests(unittest.TestCase):
         self.assertFalse(rows[("gate.faithful", "task_base")]["present"])
         self.assertIn("contract", report["gates"]["gate.faithful"]["missing"])
         self.assertIn("task_base", report["gates"]["gate.faithful"]["missing"])
+
+    def test_unconfigured_deadline_is_reported_without_a_fake_timestamp(self):
+        report = self.census(protocol(self.root, deadline=None))
+        rows = checks_by_id(report)
+        row = rows[("gate.faithful", "deadline")]
+        self.assertFalse(row["present"])
+        self.assertIn("owner-approved", row["detail"])
+        self.assertIsNone(report["deadline"])
+        self.assertIsNone(report["executor"]["direct_path_deadline"])
+
+    def test_load_protocol_uses_the_selected_protocol_deadline(self):
+        m1pro = guard.load_protocol(chip="m1pro", environ={})
+        self.assertEqual(m1pro.deadline,
+                         datetime(2026, 10, 11, 9, 24, 14, tzinfo=timezone.utc))
+        m4 = guard.load_protocol(chip="m4", environ={})
+        self.assertIsNone(m4.deadline)
 
     def test_main_writes_the_report_and_returns_one_while_blocked(self):
         output = self.root / "report.json"

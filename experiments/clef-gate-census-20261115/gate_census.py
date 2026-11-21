@@ -254,6 +254,8 @@ def collect(entry_module, entry_func, index, module_scope, seen=None, out=None, 
 def check(req):
     """返回 (ok, status, evidence)。全部现场检测，不猜。"""
     if req == "deadline":
+        if pc.DEADLINE is None:
+            return False, "unconfigured", "DEADLINE 未配置：需 owner 选定该 protocol 的截止期"
         left = (pc.DEADLINE - datetime.now(timezone.utc)).total_seconds()
         return (left > 0, "present" if left > 0 else "expired",
                 f"DEADLINE={pc.DEADLINE.isoformat()} 剩余 {left/86400:.1f} 天")

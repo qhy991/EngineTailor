@@ -185,8 +185,8 @@ SPECS: Mapping[str, tuple[str, bool, str, str]] = {
         "at least 4 GiB is free for collection", True, "pre_run", "free disk space",
     ),
     "deadline": (
-        "the campaign deadline has not passed", True,
-        "pre_run", "extend DEADLINE (owner-reviewed) or use the trusted HMZ executor",
+        "an owner-approved campaign deadline is configured and has not passed", True,
+        "pre_run", "set the selected protocol's DEADLINE (owner-reviewed) or use the trusted HMZ executor",
     ),
     "contract": (
         "TASK.md + .task-contract.json form a verified compiled contract",
@@ -247,7 +247,7 @@ class ProtocolView:
     data_root: Path
     snapshot: Path
     bindings: Mapping[str, str]
-    deadline: datetime
+    deadline: datetime | None
 
 
 def load_protocol(
@@ -262,6 +262,8 @@ def load_protocol(
     if selected not in protocol.PROTOCOLS:
         raise ValueError(f"unknown Clef chip {selected!r}; known: {sorted(protocol.PROTOCOLS)}")
     profile = protocol.PROTOCOLS[selected]
+    deadline_value = profile.get("DEADLINE")
+    deadline = datetime.fromisoformat(deadline_value) if deadline_value else None
     root = Path(
         data_root or env.get("ENGINETAILOR_CLEF_DATA_ROOT") or profile["DATA_ROOT"]
     ).expanduser().resolve()
@@ -279,7 +281,7 @@ def load_protocol(
         data_root=root,
         snapshot=snapshot,
         bindings=dict(profile["BINDINGS"]),
-        deadline=protocol.DEADLINE,
+        deadline=deadline,
     )
 
 
@@ -694,6 +696,9 @@ class Census:
 
     @cached_property
     def fact_deadline(self) -> dict[str, Any]:
+        if self.protocol.deadline is None:
+            return {"present": False,
+                    "detail": "no owner-approved campaign deadline is configured for this protocol"}
         seconds = (self.protocol.deadline - self.now).total_seconds()
         present = seconds > 0
         days = abs(seconds) / 86400
@@ -932,7 +937,7 @@ class Census:
             "hmz_adapter_path": str(adapter),
             "hmz_supplies": ["final compiled contract", "verifier role", ".task-base",
                              "protocol_contract.DEADLINE override", "independent review launcher"],
-            "direct_path_deadline": self.protocol.deadline.isoformat(),
+            "direct_path_deadline": self.protocol.deadline.isoformat() if self.protocol.deadline else None,
         }
         if self.hmz_config is None:
             result["hmz_config"] = {"present": False,
@@ -1062,7 +1067,7 @@ class Census:
             "head": self.source_state["head"],
             "data_root": str(self.protocol.data_root),
             "snapshot": str(self.protocol.snapshot),
-            "deadline": self.protocol.deadline.isoformat(),
+            "deadline": self.protocol.deadline.isoformat() if self.protocol.deadline else None,
             "gates": gates,
             "blocked_gates": blocked,
             "five_named_blocked": [gate for gate in THE_FIVE if gates[gate]["blocked"]],

@@ -41,7 +41,21 @@ and the repository gates above no longer read them. The live-gate census in
 `experiments/clef-gate-census-20261115/gate_census.py` reports the gates as
 blocked when the root is absent instead of trusting a remembered state.
 
+The campaign deadline is per protocol (`PROTOCOLS[key]["DEADLINE"]`): the M1
+Pro keeps its historical timestamp and the M4 has none until the owner approves
+a replacement, so a direct gate command reports the missing decision instead of
+counting down an unrelated protocol's date. The HMZ adapter still overrides it
+from its trusted configuration.
+
 ## Operator checks
+
+`python scripts/stage_clef_data_root.py --root <root> [--archive <old-checkout>]
+[--apply]` copies only bytes whose SHA-256 equals the selected protocol's
+pinned value: the repository's 16 target files, the m1pro `tokenization.json`,
+and the timing/performance-amendment copies the gate reads from the campaign
+directory. It never overwrites a different file and prints the ten M4 bindings
+that still require the device freeze or an owner-reviewed re-bind. The tool is
+zero-device and does not import MLX.
 
 `python scripts/check_reassessment_evidence.py [root]` verifies that a
 candidate root holds the m4 campaign evidence under the pinned
