@@ -1,0 +1,11 @@
+{
+ "schema_version": 1,
+ "campaign": "inkling2-mini-m5ultra-bringup",
+ "created_utc": "2026-11-22T05:35:26Z",
+ "max_wall_hours": 48,
+ "authorization_path": "campaigns/inkling2-mini-m5ultra-bringup/OBJECTIVE.md",
+ "authorization_sha256": "007fd5be741260c7df8c97cb4bceb505dc73472cf8e5415357a9427a516e153d",
+ "start_utc": "2026-11-22T05:35:26Z",
+ "deadline_utc": "2026-11-23T10:42:03Z",
+ "source_search_cutoff_utc": "2026-11-23T08:42:03Z"
+}
