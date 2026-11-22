@@ -95,6 +95,44 @@ def test_worker_executor_cannot_bypass_v3_quantization_or_legacy_contracts(tmp_p
             compile_task_contract(task, repo_root=tmp_path)
 
 
+def test_generic_hmz_executor_carries_the_managers_flow_binding_and_guards(tmp_path):
+    import pytest
+    gate = tmp_path / "enginetailor/models/qwen3/gate.py"
+    gate.parent.mkdir(parents=True)
+    gate.write_text("# CPU contract fixture\n")
+    task = tmp_path / "TASK.md"
+
+    def compiled(fields):
+        task.write_text(V2_TASK.replace("task_contract_version: 2",
+                                        "task_contract_version: 2\nworker_executor: hmz\n" + fields))
+        return compile_task_contract(task, repo_root=tmp_path)["policy"]
+
+    policy = compiled('hmz_flow: tasks/flows/profile_then_build.py\n'
+                      'hmz_agents: "profiler=flash, builder=kimi, reviewer=naive"\n'
+                      'hmz_max_cost: 25\nhmz_protect: "/srv/trusted/e2e_bench.py,/srv/trusted/baseline.json"')
+    assert policy["worker_executor"] == "hmz"
+    assert policy["hmz_flow"] == "tasks/flows/profile_then_build.py"
+    assert policy["hmz_agents"] == {"profiler": "flash", "builder": "kimi", "reviewer": "naive"}
+    assert policy["hmz_max_cost"] == 25.0
+    assert policy["hmz_protect"] == ["/srv/trusted/e2e_bench.py", "/srv/trusted/baseline.json"]
+    assert compiled("hmz_flow: rlar")["hmz_flow"] == "rlar"
+    for fields, message in [
+        ("", "requires hmz_flow"),
+        ("hmz_flow: tasks/flows/x.py", "hmz_agents"),
+        ("hmz_flow: enginetailor/ops/attention.py\nhmz_agents: lead=kimi", "writable source"),
+        ("hmz_flow: ../outside.py\nhmz_agents: lead=kimi", "normalized"),
+        ("hmz_flow: ralph_loop\nhmz_agents: lead", "role=member"),
+        ("hmz_flow: ralph_loop\nhmz_max_cost: -1", "positive"),
+        ("hmz_flow: ralph_loop\nhmz_protect: relative/baseline.json", "absolute"),
+    ]:
+        with pytest.raises(TaskContractError, match=message):
+            compiled(fields)
+    task.write_text(V2_TASK.replace("task_contract_version: 2",
+                                    "task_contract_version: 2\nworker_executor: hmz_ralph_loop\nhmz_flow: rlar"))
+    with pytest.raises(TaskContractError, match="require worker_executor: hmz"):
+        compile_task_contract(task, repo_root=tmp_path)
+
+
 def test_measurement_plan_is_prospective_and_optional(tmp_path):
     import pytest
     gate = tmp_path / 'enginetailor/models/qwen3/gate.py'

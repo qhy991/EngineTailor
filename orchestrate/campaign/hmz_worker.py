@@ -8,6 +8,7 @@ import fcntl
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import signal
 import subprocess
@@ -22,11 +23,26 @@ if __package__ in (None, ""):
 from . import hmz_executor as executor
 from . import worker_handoff
 from .collect import parse_front_matter
-from .hmz_flame_runtime import _Descendants
+from .hmz_host import _Descendants
 from .hmz_runtime import write_receipt
 
 
-EXECUTORS = {"hmz_ralph_loop": "ralph_loop", "hmz_flame_chase": "flame_chase"}
+# Fixed-flow executors kept for already compiled tasks; ``hmz`` takes the
+# manager's flow, role binding, cost cap and protected inputs from the contract.
+EXECUTORS = {"hmz_ralph_loop": "ralph_loop", "hmz_flame_chase": "flame_chase", "hmz": None}
+STOP_REASONS = re.compile(r'deadline|campaign_closed|progress_blocked|returned|role_unhealthy:[A-Za-z_][A-Za-z0-9_]*')
+
+
+def execution_plan(policy: dict) -> dict:
+    """What the dispatched host runs: a fixed flow, or the manager's own flow and binding."""
+    selected = policy.get('worker_executor', 'spawn')
+    if selected not in EXECUTORS:
+        raise ValueError('task does not declare a Humanize executor')
+    if EXECUTORS[selected] is not None:
+        return {'flow': EXECUTORS[selected]}
+    return {'flow': policy['hmz_flow'], 'agents': policy.get('hmz_agents'),
+            'max_cost': policy.get('hmz_max_cost'),
+            'protect': [Path(path) for path in policy.get('hmz_protect', [])]}
 
 
 def git(workspace: Path, *args: str) -> str:
@@ -68,7 +84,7 @@ def finalize(workspace: Path, slug: str, directory: Path, receipt: dict) -> dict
         policy = contract.get('policy', {})
         direction = policy.get('direction_id') or ''
         reason = receipt.get('stop_reason')
-        if reason not in {'deadline', 'campaign_closed', 'role_unhealthy:first_chaser', 'role_unhealthy:second_chaser'}:
+        if not isinstance(reason, str) or not STOP_REASONS.fullmatch(reason):
             reason = 'inconclusive'
         write_result(result,
             f'---\nslug: {slug}\nverdict: STOP\ngate: n/a\nexecution_inconclusive: true\n'
@@ -112,9 +128,7 @@ def run_worker(workspace: Path, slug: str, deadline_utc: str, agent: str, python
             raise InterruptedError(f'signal:{signum}')
         try:
             contract = json.loads((workspace / '.task-contract.json').read_text())
-            selected = contract.get('policy', {}).get('worker_executor', 'spawn')
-            if selected not in EXECUTORS:
-                raise ValueError('task does not declare a Humanize executor')
+            plan = execution_plan(contract.get('policy', {}))
             if hashlib.sha256((workspace / 'TASK.md').read_bytes()).hexdigest() != contract.get('source_sha256'):
                 raise ValueError('task bytes differ from compiled contract')
             if git(workspace, 'branch', '--show-current') != f'task/{slug}':
@@ -127,14 +141,14 @@ def run_worker(workspace: Path, slug: str, deadline_utc: str, agent: str, python
                 raise ValueError('worker deadline expired before preparation')
             descendants = _Descendants()
             handlers = {sig: signal.signal(sig, interrupted) for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
-            executor.prepare(workspace, python=python, agent=agent, flow=EXECUTORS[selected],
+            executor.prepare(workspace, python=python, agent=agent, **plan,
                              hours=(deadline - time.time()) / 3600,
                              dispatch_deadline=deadline, control_directory=directory)
             executor.start(workspace, control_directory=directory)
             while True:
                 descendants.capture()
                 current = executor.status(workspace, control_directory=directory)
-                receipt.update(status=current['status'], flow=EXECUTORS[selected])
+                receipt.update(status=current['status'], flow=plan['flow'])
                 write_receipt(directory / 'worker-host.json', receipt)
                 if not current['process_alive']:
                     break

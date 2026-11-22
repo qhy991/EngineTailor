@@ -60,7 +60,7 @@ def test_sdk_host_stops_on_three_identical_blockers(tmp_path):
     from types import SimpleNamespace
     import sys
     import time
-    from orchestrate.campaign.hmz_runtime import run_goal
+    from orchestrate.campaign.hmz_host import run_flow
     for i in range(3):
         log(tmp_path, i)
     class Run:
@@ -70,8 +70,12 @@ def test_sdk_host_stops_on_three_identical_blockers(tmp_path):
         closed=False
         def watch(self, callback):
             self.callback=callback
+        def opened(self, callback):
+            self.open=callback
         def start(self):
-            self.callback(None,None,SimpleNamespace(kind='text'))
+            session=object()
+            self.open('agent',None,session,None)
+            self.callback(None,session,SimpleNamespace(kind='text'))
         def wait(self, timeout):
             return self.stopped
         def stop(self):
@@ -81,9 +85,11 @@ def test_sdk_host_stops_on_three_identical_blockers(tmp_path):
     run=Run()
     sdk=SimpleNamespace(Hmz=lambda workspace: SimpleNamespace(run=lambda *a,**kw:run))
     with patch.dict(sys.modules,{'hmz.sdk':sdk}), \
-         patch('orchestrate.campaign.hmz_runtime.bounded_agent', return_value=object()):
-        result=run_goal(workspace=tmp_path,task='test',agent='codex/test',
-                        deadline=time.time()+30,receipt_path=tmp_path/'execution.json',flow='ralph_loop')
+         patch('orchestrate.campaign.hmz_host.bounded_agent', return_value=object()), \
+         patch('orchestrate.campaign.hmz_host._Descendants', return_value=SimpleNamespace(capture=lambda: None, close=lambda: [])):
+        result=run_flow(workspace=tmp_path,task='test',deadline=time.time()+30,
+                        receipt_path=tmp_path/'execution.json',
+                        plan={'flow':'ralph_loop','agents':{'agent':{'spec':'codex/test','member':None}}})
     assert run.stopped and run.closed
     assert result['status']=='blocked'
     assert result['progress']['consecutive_no_progress']==3
@@ -189,7 +195,8 @@ def test_owner_resume_keeps_exact_epic_and_original_deadline(tmp_path, expired):
     for name in ['AGENTS.md', 'TASK.md', 'tests/check.py']:
         (tmp_path / name).write_text('fixed contract')
     env = {'source': {'vcs_info': {'commit_id': hmz_executor.PIN}}, 'sha256': 'fixed'}
-    with patch.object(hmz_executor, 'environment', return_value=env):
+    with patch.object(hmz_executor, 'environment', return_value=env), \
+         patch.object(hmz_executor, 'check_flow'):
         hmz_executor.prepare(tmp_path, python='/tmp/python', agent='codex/test:xhigh',
                              hours=10, flow='ralph_loop')
         manifest_path = tmp_path / '.enginetailor-hmz/manifest.json'

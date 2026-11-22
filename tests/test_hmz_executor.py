@@ -15,6 +15,20 @@ from orchestrate.campaign import hmz_executor as executor
 from orchestrate.campaign import hmz_runtime as runtime
 
 
+FLOWS_CHECKED = []
+
+
+@pytest.fixture(autouse=True)
+def sdk_flow_check(monkeypatch):
+    """The SDK's own flow/role check runs under the hmz interpreter; record it instead."""
+    FLOWS_CHECKED.clear()
+    monkeypatch.setattr(executor, 'check_flow', lambda python, workspace, flow, bound: FLOWS_CHECKED.append(
+        (flow, {role: value['spec'] for role, value in bound.items()})))
+
+
+FLAME = {'first_chaser': 'claude/infini-ai/kimi-k3:xhigh', 'second_chaser': 'claude/sorux-cc/claude-opus-5-5:xhigh'}
+
+
 @pytest.fixture
 def dispatched_package(tmp_path, monkeypatch):
     for name in ('AGENTS.md', 'TASK.md', 'tests/check.py', 'tests/frozen.py', '.worker-prompt.txt'):
@@ -32,8 +46,11 @@ def dispatched_package(tmp_path, monkeypatch):
 @pytest.mark.parametrize('flow', ['ralph_loop', 'flame_chase'])
 def test_dispatched_host_preserves_absolute_deadline_and_directive(tmp_path, monkeypatch, dispatched_package, flow):
     directory = dispatched_package
-    manifest = executor.prepare(tmp_path, python='/tmp/python', agent='claude/model:xhigh', flow=flow,
+    binding = {'agents': FLAME} if flow == 'flame_chase' else {'agent': 'claude/model:xhigh'}
+    manifest = executor.prepare(tmp_path, python='/tmp/python', flow=flow, **binding,
                                 hours=1, dispatch_deadline=2000, control_directory=directory)
+    assert FLOWS_CHECKED[-1][0] == flow
+    assert manifest['plan']['flow'] == flow
     assert '.worker-prompt.txt' in manifest['inputs']
     assert 'tests/check.py' not in manifest['inputs']
     assert 'tests/frozen.py' in manifest['inputs']
@@ -51,12 +68,14 @@ def test_dispatched_host_preserves_absolute_deadline_and_directive(tmp_path, mon
     for command in commands:
         assert float(command[command.index('--deadline') + 1]) == 2000
         assert command[command.index('--receipt') + 1] == str(directory / 'execution.json')
-        if flow == 'flame_chase':
-            assert command[2] == 'orchestrate.campaign.hmz_flame_runtime'
-            assert '--agent' not in command and '--manifest' in command
-        else:
-            assert command[command.index('--agent') + 1] == 'claude/model:xhigh'
-            assert command[command.index('--flow') + 1] == flow
+        assert command[2] == 'orchestrate.campaign.hmz_host'
+        assert '--manifest' in command
+        plan = json.loads(Path(command[command.index('--plan') + 1]).read_text())
+        assert plan['flow'] == flow
+        expected = FLAME if flow == 'flame_chase' else {'agent': 'claude/model:xhigh'}
+        assert {role: value['spec'] for role, value in plan['agents'].items()} == expected
+        protected = json.loads(Path(command[command.index('--manifest') + 1]).read_text())
+        assert str(directory / 'plan.json') in protected
     assert commands[1][-2:] == ['--resume-epic', '/exact/epic']
     assert (directory / 'prompt.txt').read_text().startswith('fixed worker instructions\n')
     assert not (tmp_path / executor.CONTROL).exists()
@@ -86,7 +105,7 @@ def test_flame_process_identity_requires_its_exact_receipt(tmp_path, monkeypatch
     (directory / 'execution.json').write_text(json.dumps(receipt))
     for path, expected in ((directory / 'execution.json', True), (tmp_path / 'another.json', False)):
         monkeypatch.setattr(executor.subprocess, 'run', lambda *args, **kwargs: SimpleNamespace(
-            returncode=0, stdout=f'python -m orchestrate.campaign.hmz_flame_runtime --receipt {path}'))
+            returncode=0, stdout=f'python -m orchestrate.campaign.hmz_host --receipt {path}'))
         current = executor.status(tmp_path, control_directory=directory)
         assert current['process_alive'] is expected
         assert current['healthy'] is expected
@@ -167,17 +186,18 @@ class PackageLifecycleTests(unittest.TestCase):
             executor.start(self.root, resume=True)
         self.assertEqual(json.loads((directory / 'manifest.json').read_text())['deadline'], manifest['deadline'])
 
-    def test_switch_flow_archives_goal_and_preserves_budget(self):
+    def test_switch_flow_archives_previous_flow_and_preserves_budget(self):
         directory = self.root / executor.CONTROL
         path = directory / 'manifest.json'
         manifest = json.loads(path.read_text())
         manifest.update(started_at=time.time()-20, deadline=time.time()+100)
         path.write_text(json.dumps(manifest))
         (directory / 'execution.json').write_text(json.dumps({'status': 'stopped', 'epic': '/old/goal'}))
-        result = executor.switch_flow(self.root, 'ralph_loop')
+        result = executor.switch_flow(self.root, 'flame_chase', FLAME)
         self.assertEqual(result['deadline'], manifest['deadline'])
         self.assertEqual(result['started_at'], manifest['started_at'])
-        self.assertEqual(result['flow'], 'ralph_loop')
+        self.assertEqual(result['flow'], 'flame_chase')
+        self.assertEqual(set(result['plan']['agents']), set(FLAME))
         self.assertTrue(result['flow_switch_pending'])
         self.assertFalse((directory / 'execution.json').exists())
         archives = list(directory.glob('flow-switch-*'))
@@ -338,7 +358,7 @@ class CampaignClockTests(unittest.TestCase):
             self.launch(resume=True)
         with patch.object(executor, 'stop'), patch.object(executor, 'status', return_value={'process_alive': False}), \
              self.assertRaisesRegex(ValueError, 'clock bytes changed'):
-            executor.switch_flow(self.root, 'ralph_loop')
+            executor.switch_flow(self.root, 'goal', {'worker': 'codex/test:xhigh'})
         self.assertEqual(self.manifest_path.read_bytes(), before)
 
     def test_clock_path_must_be_canonical_and_absolute(self):
@@ -361,11 +381,11 @@ class CampaignClockTests(unittest.TestCase):
         prepared = self.prepare()
         self.launch()
         with patch.object(executor, 'stop'), patch.object(executor, 'status', return_value={'process_alive': False}):
-            switched = executor.switch_flow(self.root, 'ralph_loop')
+            switched = executor.switch_flow(self.root, 'goal', {'worker': 'codex/test:xhigh'})
         self.assertEqual(switched['campaign_clock'], prepared['campaign_clock'])
         self.assertEqual((switched['started_at'], switched['deadline']), (self.start, self.end))
         resumed = self.launch(resume=True, epic=None)
-        self.assertEqual(resumed[resumed.index('--flow') + 1], 'ralph_loop')
+        self.assertEqual(json.loads(Path(resumed[resumed.index('--plan') + 1]).read_text())['flow'], 'goal')
         self.assertNotIn('--resume-epic', resumed)
         self.assertEqual(float(resumed[resumed.index('--deadline') + 1]), self.end)
 
@@ -379,7 +399,7 @@ class BoundedAgentTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as directory, \
              patch.object(CodexAgent, '_start', side_effect=AssertionError('must not launch')) as spawn:
-            for flow, role in [('ralph_loop', 'agent'), ('chat', 'assistant'), (runtime.FLOW, 'worker')]:
+            for flow, role in [('ralph_loop', 'agent'), ('chat', 'assistant')]:
                 with self.subTest(flow=flow):
                     driver = runtime.bounded_agent('codex/gpt-6-astra:xhigh')
                     run = Hmz(Path(directory)).run(flow, 'CPU resolution only', agents={role: driver},
@@ -453,3 +473,78 @@ def test_host_environment_puts_the_selected_codex_first_on_path(tmp_path):
     assert env['PATH'].endswith('/usr/bin:/bin')
     assert host_environment({'PATH': '/usr/bin'})['PATH'] == '/usr/bin'
     assert host_environment({'PATH': '/usr/bin', 'ENGINETAILOR_CODEX_BIN': str(tmp_path / 'missing')})['PATH'] == '/usr/bin'
+
+
+def test_package_flow_is_frozen_bound_to_pool_members_and_protects_external_files(tmp_path, monkeypatch, dispatched_package):
+    (tmp_path / 'flows').mkdir()
+    (tmp_path / 'flows/profile_then_build.py').write_text('# manager-authored flow\n')
+    evaluator = tmp_path.parent / (tmp_path.name + '-trusted-e2e.py')
+    evaluator.write_text('trusted evaluator\n')
+    private = tmp_path / 'gateway.env'
+    private.write_text('ANTHROPIC_AUTH_TOKEN=sk-test\n')
+    private.chmod(0o600)
+    profile = tmp_path / 'pool.json'
+    member = lambda model, effort='xhigh': {'backend': 'claude', 'model': model, 'effort': effort, 'env_file': str(private)}
+    profile.write_text(json.dumps({'schema_version': 1, 'agents': {
+        'opus': member('sorux-cc/claude-opus-5-5'), 'kimi': member('infini-ai/kimi-k3'),
+        'flash': member('infini-ai/deepseek-v4.1-flash'), 'naive': member('naive/naive-n0.5-flash', '')},
+        'roles': {'manager': 'opus', 'worker': 'kimi'}}))
+    monkeypatch.setenv('ENGINETAILOR_AGENT_PROFILE', str(profile))
+    monkeypatch.setenv('ENGINETAILOR_ACCELERATOR_LOCK', '/locks/metal.lock')
+    with pytest.raises(ValueError, match='bind its roles'):
+        executor.prepare(tmp_path, python='/python', flow='flows/profile_then_build.py', hours=1,
+                         dispatch_deadline=2000, control_directory=dispatched_package)
+    for flow in ('flows/absent.py', '../outside.py', '/abs/flow.py', 'unknown_flow'):
+        with pytest.raises(ValueError, match='flow'):
+            executor.prepare(tmp_path, python='/python', flow=flow, agents={'lead': 'kimi'}, hours=1,
+                             dispatch_deadline=2000, control_directory=dispatched_package)
+    with pytest.raises(ValueError, match='no member'):
+        executor.prepare(tmp_path, python='/python', flow='flows/profile_then_build.py',
+                         agents={'lead': 'claude/infini-ai/kimi-k3:xhigh'}, hours=1,
+                         dispatch_deadline=2000, control_directory=dispatched_package)
+    manifest = executor.prepare(tmp_path, python='/python', flow='flows/profile_then_build.py',
+                                agents={'profiler': 'flash', 'builder': 'kimi', 'reviewer': 'naive'},
+                                protect=[evaluator], max_cost=20, hours=1,
+                                dispatch_deadline=2000, control_directory=dispatched_package)
+    assert manifest['plan']['flow'] == str((tmp_path / 'flows/profile_then_build.py').resolve())
+    assert manifest['plan']['agents']['reviewer'] == {'spec': 'claude/naive/naive-n0.5-flash', 'member': 'naive'}
+    assert (manifest['plan']['max_cost'], manifest['plan']['accelerator_lock']) == (20, '/locks/metal.lock')
+    assert 'flows/profile_then_build.py' in manifest['inputs']
+    assert str(evaluator.resolve()) in manifest['protected']
+    assert 'sk-test' not in json.dumps(manifest) and 'gateway.env' not in json.dumps(manifest)
+    monkeypatch.setattr(executor, 'status', lambda *args, **kwargs: {'process_alive': False, 'status': 'prepared'})
+    evaluator.write_text('tampered\n')
+    with patch.object(executor.subprocess, 'Popen') as spawn, pytest.raises(ValueError, match='external input changed'):
+        executor.start(tmp_path, control_directory=dispatched_package)
+    spawn.assert_not_called()
+
+
+def test_package_flow_cannot_be_a_writable_source(tmp_path, dispatched_package):
+    (tmp_path / '.task-contract.json').write_text(json.dumps({'policy': {'source_change_paths': ['flow.py']}}))
+    (tmp_path / 'flow.py').write_text('# flow\n')
+    with pytest.raises(ValueError, match='writable source'):
+        executor.prepare(tmp_path, python='/python', flow='flow.py', agents={'lead': 'claude/m:high'}, hours=1,
+                         dispatch_deadline=2000, control_directory=dispatched_package)
+
+
+def test_without_profile_multi_role_flow_needs_explicit_binding(tmp_path, dispatched_package):
+    with pytest.raises(ValueError, match='bind every role'):
+        executor.prepare(tmp_path, python='/python', flow='flame_chase', agent='claude/m:high', hours=1,
+                         dispatch_deadline=2000, control_directory=dispatched_package)
+    assert executor.parse_bindings('lead=kimi, reviewer=naive') == {'lead': 'kimi', 'reviewer': 'naive'}
+    for text in ('lead', 'lead=kimi,lead=naive', '=kimi'):
+        with pytest.raises(ValueError):
+            executor.parse_bindings(text)
+
+
+def test_protected_input_cannot_be_writable_and_old_schema_is_refused(tmp_path, dispatched_package):
+    with pytest.raises(ValueError, match='protected input must not be a writable'):
+        executor.prepare(tmp_path, python='/python', agent='claude/m:high', protect=[tmp_path / 'tests/check.py'],
+                         hours=1, dispatch_deadline=2000, control_directory=dispatched_package)
+    executor.prepare(tmp_path, python='/python', agent='claude/m:high', hours=1,
+                     dispatch_deadline=2000, control_directory=dispatched_package)
+    path = dispatched_package / 'manifest.json'
+    manifest = json.loads(path.read_text())
+    path.write_text(json.dumps(manifest | {'schema': 1}))
+    with pytest.raises(ValueError, match='retired executor schema'):
+        executor.start(tmp_path, control_directory=dispatched_package)

@@ -170,3 +170,15 @@ def test_measured_stop_exception_stays_narrow(tmp_path, change):
     (tmp_path / 'RESULT.md').write_text(MEASURED_STOP.replace(old, new) + 'TASK-DONE sample\n')
     base = git('rev-parse', 'HEAD')
     assert not handoff.unchanged_candidate_stop(tmp_path, 'sample', base, base, 'candidate')
+
+
+def test_execution_plan_keeps_fixed_flows_and_takes_the_managers_own():
+    from orchestrate.campaign.hmz_worker import execution_plan
+    assert execution_plan({'worker_executor': 'hmz_flame_chase'}) == {'flow': 'flame_chase'}
+    plan = execution_plan({'worker_executor': 'hmz', 'hmz_flow': 'tasks/flows/x.py',
+                           'hmz_agents': {'lead': 'kimi'}, 'hmz_max_cost': 5.0,
+                           'hmz_protect': ['/srv/trusted/baseline.json']})
+    assert plan == {'flow': 'tasks/flows/x.py', 'agents': {'lead': 'kimi'}, 'max_cost': 5.0,
+                    'protect': [Path('/srv/trusted/baseline.json')]}
+    with pytest.raises(ValueError, match='Humanize executor'):
+        execution_plan({'worker_executor': 'spawn'})

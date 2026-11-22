@@ -105,6 +105,64 @@ def has_explicit_acceptance_rule(win_bar: str) -> bool:
     return bool(_EXPLICIT_ACCEPTANCE_RE.search(win_bar.strip()))
 
 
+HMZ_FIELDS = ("hmz_flow", "hmz_agents", "hmz_max_cost", "hmz_protect")
+
+
+def _resolve_hmz_policy(front_matter: dict, worker_executor: str | None,
+                        source_change_paths: list[str] | None) -> dict:
+    """The manager's own Humanize flow for ``worker_executor: hmz``.
+
+    ``hmz_flow`` is a builtin flow name or a repository-relative ``.py`` flow the
+    manager committed for this task; the worker cannot edit it. ``hmz_agents``
+    binds flow roles to agent-pool members, ``hmz_max_cost`` caps Humanize
+    ``budget.cost`` and ``hmz_protect`` lists absolute trusted files (evaluator,
+    stored baseline) that the run must leave byte-identical.
+    """
+    present = [name for name in HMZ_FIELDS if name in front_matter]
+    if worker_executor != "hmz":
+        if present:
+            raise TaskContractError("hmz_* fields require worker_executor: hmz")
+        return {}
+    flow = front_matter.get("hmz_flow", "").strip()
+    if not flow:
+        raise TaskContractError("worker_executor: hmz requires hmz_flow")
+    if flow.endswith(".py"):
+        path = PurePosixPath(flow)
+        if path.is_absolute() or ".." in path.parts or str(path) != flow:
+            raise TaskContractError("hmz_flow must be a normalized repository-relative path")
+        if flow in (source_change_paths or []):
+            raise TaskContractError("hmz_flow must not be a writable source path")
+    elif not re.fullmatch(r"[a-z][a-z0-9_]*", flow):
+        raise TaskContractError("hmz_flow must be a builtin flow name or a .py path")
+    policy: dict = {"hmz_flow": flow}
+    if front_matter.get("hmz_agents", "").strip():
+        agents = {}
+        for item in front_matter["hmz_agents"].split(","):
+            role, separator, member = (part.strip() for part in item.partition("="))
+            if (not separator or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", role)
+                    or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", member) or role in agents):
+                raise TaskContractError("hmz_agents takes role=member[,role=member]")
+            agents[role] = member
+        policy["hmz_agents"] = agents
+    elif flow.endswith(".py"):
+        raise TaskContractError("a package hmz_flow must bind its roles with hmz_agents")
+    if "hmz_max_cost" in front_matter:
+        try:
+            cost = float(front_matter["hmz_max_cost"].strip())
+        except ValueError as exc:
+            raise TaskContractError("hmz_max_cost must be a positive number") from exc
+        if not 0 < cost < float("inf"):
+            raise TaskContractError("hmz_max_cost must be a positive number")
+        policy["hmz_max_cost"] = cost
+    if front_matter.get("hmz_protect", "").strip():
+        paths = [part.strip() for part in front_matter["hmz_protect"].split(",")]
+        if any(not part or not PurePosixPath(part).is_absolute() or ".." in PurePosixPath(part).parts
+               for part in paths):
+            raise TaskContractError("hmz_protect takes absolute file paths")
+        policy["hmz_protect"] = paths
+    return policy
+
+
 def _parse_source_change_paths(value: str) -> list[str]:
     """Parse a scalar CSV of exact repository-relative POSIX paths."""
 
@@ -592,8 +650,9 @@ def compile_task_contract(
     worker_executor = None
     if "worker_executor" in front_matter:
         worker_executor = front_matter["worker_executor"].strip()
-        if version < 2 or worker_executor not in {"spawn", "hmz_ralph_loop", "hmz_flame_chase"}:
-            raise TaskContractError("worker_executor requires v2+ and spawn, hmz_ralph_loop, or hmz_flame_chase")
+        if version < 2 or worker_executor not in {"spawn", "hmz", "hmz_ralph_loop", "hmz_flame_chase"}:
+            raise TaskContractError("worker_executor requires v2+ and spawn, hmz, hmz_ralph_loop, or hmz_flame_chase")
+    hmz_policy = _resolve_hmz_policy(front_matter, worker_executor, source_change_paths)
 
     module, precision, fp8_attr, gate_capability = _resolve_gate(
         front_matter,
@@ -1173,6 +1232,7 @@ def compile_task_contract(
         contract["policy"]["worker_wall_minutes"] = worker_wall_minutes
     if worker_executor is not None:
         contract["policy"]["worker_executor"] = worker_executor
+    contract["policy"].update(hmz_policy)
     if measurement_plan is not None:
         contract['policy']['measurement_queue'] = measurement_plan
     if optimization_intake_contract is not None:

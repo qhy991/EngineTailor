@@ -180,7 +180,7 @@ trap cleanup_task_contract EXIT
 )
 EXECUTOR="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("policy", {}).get("worker_executor", "spawn"))' "$TASK_CONTRACT_TMP")"
 case "$EXECUTOR" in
-  spawn|hmz_ralph_loop|hmz_flame_chase) ;;
+  spawn|hmz|hmz_ralph_loop|hmz_flame_chase) ;;
   *) echo 'unsupported compiled worker executor' >&2; exit 1 ;;
 esac
 if [ -n "$REQUESTED_EXECUTOR" ] && [ "$REQUESTED_EXECUTOR" != "$EXECUTOR" ]; then

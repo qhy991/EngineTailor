@@ -25,7 +25,7 @@ def profile_file(tmp_path):
 
 def test_metadata_and_shell_settings_never_expose_private_values(tmp_path):
     profile = profiles.load_profile(profile_file(tmp_path))
-    for role in profiles.ROLES:
+    for role in profile.roles:
         public = json.dumps(profile.agent(role).metadata()) + profiles.shell_settings(profile, role)
         assert "sk-test" not in public
         assert "dummy-endpoint" not in public
@@ -102,3 +102,65 @@ def test_dispatch_resolves_profile_before_pinning_worker_metadata(tmp_path):
         with pytest.raises(ValueError, match="overrides differ"):
             resolve_worker_model_effort(overrides.get("worker"), model=overrides.get("model"),
                                       effort=overrides.get("effort"), environ=env)
+
+
+def pool_file(tmp_path, *, subagents=None, extra=None):
+    private = tmp_path / "gateway.env"
+    private.write_text("ANTHROPIC_AUTH_TOKEN=sk-test\nANTHROPIC_BASE_URL=dummy-endpoint\n")
+    private.chmod(0o600)
+    agents = {
+        "opus": {"backend": "claude", "model": "sorux-cc/claude-opus-5-5", "effort": "xhigh",
+                 "env_file": str(private)},
+        "kimi": {"backend": "claude", "model": "infini-ai/kimi-k3", "effort": "xhigh", "env_file": str(private)},
+        "naive": {"backend": "claude", "model": "naive/naive-n0.5-flash", "effort": "", "env_file": str(private)},
+    }
+    if subagents is not None:
+        agents["kimi"]["subagents"] = subagents
+    agents.update(extra or {})
+    path = tmp_path / "pool.json"
+    path.write_text(json.dumps({"schema_version": 1, "agents": agents,
+                                "roles": {"manager": "opus", "worker": "kimi", "reviewer": "naive"}}))
+    return path
+
+
+def test_pool_accepts_gateway_namespaced_models_and_open_roles(tmp_path):
+    profile = profiles.load_profile(pool_file(tmp_path))
+    assert profile.agent("worker").spec() == "claude/infini-ai/kimi-k3:xhigh"
+    assert profile.agent("reviewer").spec() == "claude/naive/naive-n0.5-flash"
+    assert profile.member("opus").model == "sorux-cc/claude-opus-5-5"
+    with pytest.raises(ValueError, match="no role"):
+        profile.agent("first_chaser")
+    with pytest.raises(ValueError, match="no member"):
+        profile.member("absent")
+    for model in ("a/b/c", "/kimi", "ns/", "ns/model;rm"):
+        assert not profiles.MODEL_RE.fullmatch(model)
+
+
+def test_pool_requires_manager_and_worker(tmp_path):
+    path = pool_file(tmp_path)
+    value = json.loads(path.read_text())
+    del value["roles"]["worker"]
+    path.write_text(json.dumps(value))
+    with pytest.raises(ValueError, match="manager and worker"):
+        profiles.load_profile(path)
+
+
+def test_subagent_aliases_resolve_to_pool_models_without_leaking_values(tmp_path):
+    profile = profiles.load_profile(pool_file(tmp_path, subagents={"sonnet": "naive", "opus": "opus"}))
+    kimi = profile.member("kimi")
+    assert kimi.metadata()["subagents"] == {"opus": "sorux-cc/claude-opus-5-5", "sonnet": "naive/naive-n0.5-flash"}
+    environment = kimi.environment({"ANTHROPIC_DEFAULT_SONNET_MODEL": "stale"})
+    assert environment["ANTHROPIC_DEFAULT_SONNET_MODEL"] == "naive/naive-n0.5-flash"
+    assert environment["ANTHROPIC_DEFAULT_OPUS_MODEL"] == "sorux-cc/claude-opus-5-5"
+    assert "sk-test" not in json.dumps(kimi.metadata())
+
+
+@pytest.mark.parametrize("subagents, extra", [
+    ({"sonnet": "absent"}, None),
+    ({"turbo": "naive"}, None),
+    ({"sonnet": "codex"}, {"codex": {"backend": "codex", "model": "model-b", "effort": "high"}}),
+    ({"sonnet": "elsewhere"}, {"elsewhere": {"backend": "claude", "model": "other", "effort": "high"}}),
+])
+def test_subagents_stay_on_the_parents_claude_gateway(tmp_path, subagents, extra):
+    with pytest.raises(ValueError, match="subagent"):
+        profiles.load_profile(pool_file(tmp_path, subagents=subagents, extra=extra))

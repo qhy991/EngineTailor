@@ -101,7 +101,7 @@ def test_both_drivers_keep_permissions_and_refuse_requests(sdk, backend):
         assert agent.config.approvals == 'never'
 
 
-def test_profile_roles_do_not_inherit_each_others_credentials(sdk, tmp_path, monkeypatch):
+def test_pool_members_do_not_inherit_each_others_credentials(sdk, tmp_path, monkeypatch):
     agents = {}
     for name, backend, key in [('first', 'claude', 'ANTHROPIC_AUTH_TOKEN'), ('second', 'codex', 'OPENAI_API_KEY')]:
         private = tmp_path / (name + '.env')
@@ -111,23 +111,25 @@ def test_profile_roles_do_not_inherit_each_others_credentials(sdk, tmp_path, mon
                         'env_file': str(private), 'config_dir': str(tmp_path / name)}
     profile = tmp_path / 'agents.json'
     profile.write_text(json.dumps({'schema_version': 1, 'agents': agents,
-        'roles': {'manager': 'first', 'worker': 'first', 'first_chaser': 'first', 'second_chaser': 'second'}}))
+        'roles': {'manager': 'first', 'worker': 'first'}}))
     monkeypatch.setenv('ENGINETAILOR_AGENT_PROFILE', str(profile))
     monkeypatch.setenv('OPENAI_API_KEY', 'sk-stale')
     monkeypatch.setenv('ANTHROPIC_AUTH_TOKEN', 'sk-stale')
-    for role, backend, name, key, other in [
-        ('first_chaser', 'claude', 'first', 'ANTHROPIC_AUTH_TOKEN', 'OPENAI_API_KEY'),
-        ('second_chaser', 'codex', 'second', 'OPENAI_API_KEY', 'ANTHROPIC_AUTH_TOKEN')]:
-        driver = runtime.bounded_agent(backend + '/model-' + name + ':xhigh', role=role)
+    for backend, name, key, other in [
+        ('claude', 'first', 'ANTHROPIC_AUTH_TOKEN', 'OPENAI_API_KEY'),
+        ('codex', 'second', 'OPENAI_API_KEY', 'ANTHROPIC_AUTH_TOKEN')]:
+        driver = runtime.bounded_agent(backend + '/model-' + name + ':xhigh', member=name)
         agent = driver._kind(driver._config)
         environment = {key: value for key, value in os.environ.items() if key not in agent.hushed()} | agent.environment()
         assert environment[key] == 'sk-test-' + name
         assert other not in environment
         assert 'sk-test' not in repr(driver._config)
     with pytest.raises(ValueError, match='differs'):
-        runtime.bounded_agent('codex/another:xhigh', role='worker')
+        runtime.bounded_agent('codex/another:xhigh', member='second')
+    with pytest.raises(ValueError, match='no member'):
+        runtime.bounded_agent('codex/model-second:xhigh', member='absent')
     # Explicit independent callers retain their own selection, rather than
-    # silently becoming the profile's worker role.
+    # silently becoming a pool member.
     assert runtime.bounded_agent('codex/reviewer:high').model == 'reviewer'
 
 
@@ -136,30 +138,9 @@ def test_named_routing_is_rejected_before_optional_sdk_import():
         runtime.bounded_agent('claude@route/model:xhigh')
 
 
-def test_legacy_goal_health_uses_the_selected_worker_config(sdk, tmp_path, monkeypatch):
-    import time
-    from orchestrate import codex_goal_state
-    home = tmp_path / 'worker-config'
-    profile = tmp_path / 'agents.json'
-    profile.write_text(json.dumps({'schema_version': 1,
-        'agents': {'one': {'backend': 'codex', 'model': 'model-a', 'effort': 'high', 'config_dir': str(home)}},
-        'roles': {role: 'one' for role in ('manager', 'worker', 'first_chaser', 'second_chaser')}}))
-    monkeypatch.setenv('ENGINETAILOR_AGENT_PROFILE', str(profile))
-    monkeypatch.setenv('CODEX_HOME', str(tmp_path / 'stale-config'))
-    run = SimpleNamespace(watch=lambda callback: None, start=lambda: None, wait=lambda seconds: True,
-                          close=lambda: None, raised=None, epic=None)
-    module = ModuleType('hmz.sdk')
-    module.Hmz = lambda workspace: SimpleNamespace(run=lambda *args, **kwargs: run)
-    monkeypatch.setitem(sys.modules, 'hmz.sdk', module)
-    observed = []
-    def goal(**kwargs):
-        observed.append(kwargs['database'])
-        return True
-    monkeypatch.setattr(codex_goal_state, 'goal_was_created', goal)
-    receipt = runtime.run_goal(workspace=tmp_path, task='fixed task', agent='codex/model-a:high',
-                               deadline=time.time() + 60, receipt_path=tmp_path / 'execution.json')
-    assert receipt['status'] == 'returned'
-    assert observed == [home / 'goals_1.sqlite']
+def test_member_without_a_profile_is_refused(sdk):
+    with pytest.raises(ValueError, match='requires ENGINETAILOR_AGENT_PROFILE'):
+        runtime.bounded_agent('claude/model-a:xhigh', member='kimi')
 
 
 def _fenced_writes(fence, *argv):

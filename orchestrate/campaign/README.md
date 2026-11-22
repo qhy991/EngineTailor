@@ -51,8 +51,10 @@ worktrees, timeouts, the gate, destination ownership, cleanup, and git hygiene.
 The complete branch contract is
 [docs/TARGET-LIFECYCLE.md](../../docs/TARGET-LIFECYCLE.md).
 
-New v2/v3 TASKs may select `worker_executor: hmz_ralph_loop` or
-`worker_executor: hmz_flame_chase`; omission retains native spawn. Declared
+New v2/v3 TASKs may select `worker_executor: hmz` with the manager's own
+`hmz_flow`, `hmz_agents` pool binding, `hmz_max_cost` and `hmz_protect`
+([docs/HUMANIZE-EXECUTOR.md](../../docs/HUMANIZE-EXECUTOR.md)); the fixed
+`hmz_ralph_loop` and `hmz_flame_chase` remain. Omission retains native spawn. Declared
 Humanize workers use the dispatch-pinned deadline, observed activity and
 deterministic finalizer instead of a Goal row. Worktree preparation, physical
 leases, session locks and independent registered verification stay the same.
@@ -179,8 +181,7 @@ The external JSON file uses schema 1:
                 "config_dir": "/absolute/private/agent-config"},
     "builder": {"backend": "codex", "model": "model-b", "effort": "high"}
   },
-  "roles": {"manager": "planner", "worker": "builder",
-            "first_chaser": "planner", "second_chaser": "builder"}
+  "roles": {"manager": "planner", "worker": "builder"}
 }
 ```
 
@@ -276,7 +277,7 @@ auditable.
 | `loop_start.sh` | start `loop.sh` in `enginetailor-loop-<name>` with the launch env pinned |
 | `manager_start.sh` | launch the manager (Codex default / Claude) in tmux |
 | `manager_health.py` | exact Codex Goal or Claude transcript health, finite preparation receipts and result-bound handoff; never dispatches |
-| `agent_profile.py` | shared private role configuration, non-secret launch metadata, and process-environment injection |
+| `agent_profile.py` | private agent pool (members, manager/worker and other named roles, subagent aliases), non-secret launch metadata, and process-environment injection |
 | `templates/MANAGER.md` | manager system prompt (isolation + merge + vendor rules) |
 | `templates/WORKER_ADDENDUM.md` | appended to every TASK: verdict contract, vendor rights, RESULT front-matter |
 | `templates/AUDITOR.md` | optional independent auditor prompt |

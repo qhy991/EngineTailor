@@ -137,7 +137,7 @@ def inconclusive_humanize_stop(worktree: Path, result_text: str) -> bool:
         return False
     try:
         policy = json.loads((worktree / '.task-contract.json').read_text())['policy']
-        if (policy.get('worker_executor') not in {'hmz_ralph_loop', 'hmz_flame_chase'}
+        if (policy.get('worker_executor') not in {'hmz', 'hmz_ralph_loop', 'hmz_flame_chase'}
                 or policy.get('change_class') not in {'candidate', 'measurement'}):
             return False
         base = (worktree / '.task-base').read_text().strip()

@@ -3,9 +3,18 @@
 Issue: #99
 
 The optional executor runs one pinned Humanize flow in a prepared workspace.
-Select `--flow ralph_loop` for the upstream built-in Ralph loop; `--flow goal`
-retains the earlier custom Codex Goal flow. `--flow flame_chase` alternates the
-profile's `first_chaser` and `second_chaser` roles.
+EngineTailor provides the mechanism, not the workflow: the manager picks or writes
+the flow for each task and binds its roles to members of the agent pool.
+
+- `--flow` takes a builtin flow at the pin (`ralph_loop`, `continue_loop`,
+  `stateful_ralph`, `goal`, `flame_chase`, `rlar`) or a workspace-relative `.py`
+  package flow the manager wrote for this task.
+- `--agents role=member[,role=member]` binds each flow role to a pool member.
+  Without it, a builtin role binds to the profile role of the same name, and
+  otherwise to the profile `worker`.
+- One host, `orchestrate.campaign.hmz_host`, runs every flow with the same
+  deadline, closure marker, role health, protected-input and cleanup rules.
+
 The executor supports standalone packages and explicit governed dispatch.
 Do not start a standalone executor beside a governed worker on the same target.
 
@@ -40,12 +49,17 @@ uv pip install --python /path/to/hmz-env/bin/python \
   'hmz @ git+https://github.com/humanfia/humanize@e70fdb1242ffc4ed6bf049644456e5b6712287c9'
 python -m orchestrate.campaign.hmz_executor prepare \
   --workspace /path/to/package --python /path/to/hmz-env/bin/python \
-  --agent codex/gpt-6-astra:xhigh --hours 12 --flow ralph_loop
+  --hours 12 --flow ralph_loop --agents agent=kimi
 python -m orchestrate.campaign.hmz_executor start --workspace /path/to/package
 ```
 
-Preparation hashes instructions and tests and fingerprints the installed Humanize
-source. Without a campaign clock, preparation does not start the budget and the
+Without a profile, bind explicit specs instead (`--agents agent=codex/gpt-6-astra:xhigh`,
+or `--agent` for a single-role builtin flow).
+
+Preparation hashes instructions, tests and any package flow, and fingerprints the
+installed Humanize source. It also asks the pinned SDK to construct the run without
+starting it, so an unknown flow or an undeclared role is refused before any budget
+starts. Without a campaign clock, preparation does not start the budget and the
 first start fixes an absolute deadline.
 The host runs detached and saves logs, execution receipts and its exact Humanize
 epic under `.enginetailor-hmz/`. An execution lock prevents concurrent hosts.
@@ -72,18 +86,110 @@ conversation; it does not recover the old conversation. Existing request ledgers
 belong to the evaluation service and must not be reset. Authentication failures
 remain visible in receipts and are not retried indefinitely.
 
-The custom Goal flow requires Codex's Goal capability and an observed durable
-Goal record. Ralph health requires a live host and observed agent activity; it
-does not require a Codex Goal record. Neither health check proves useful progress
-or correct experimental results. Scripted SDK tests prove flow wiring
+Health requires a live host and observed agent activity for some bound role. It
+does not prove useful progress or correct experimental results. A flow that returns
+on its own, or whose cost cap ends it, is recorded as `returned`, never as a pass.
+The builtin `goal` flow needs a harness with its own goal command and is not
+resumable. EngineTailor's earlier custom resumable Codex Goal flow was retired. Scripted SDK tests prove flow wiring
 and exact resume only; authenticated lifecycle and target runs remain separate
 validation evidence. A task with no executor field retains native spawn.
 
+## The agent pool
+
+`ENGINETAILOR_AGENT_PROFILE` names a private schema-1 JSON file. Its `agents` are a
+pool. Each member has a backend, a model and an effort, plus optional `env_file`,
+`config_dir` and `subagents`. Models may carry one gateway namespace, as in
+`infini-ai/kimi-k3`. `roles` must name `manager` and `worker`, and may name any
+other default role.
+
+```json
+{
+  "schema_version": 1,
+  "agents": {
+    "opus":  {"backend": "claude", "model": "sorux-cc/claude-opus-5-5", "effort": "xhigh",
+              "env_file": "/abs/gateway.env"},
+    "kimi":  {"backend": "claude", "model": "infini-ai/kimi-k3", "effort": "xhigh",
+              "env_file": "/abs/gateway.env", "subagents": {"haiku": "naive", "sonnet": "flash"}},
+    "flash": {"backend": "claude", "model": "infini-ai/deepseek-v4.1-flash", "effort": "xhigh",
+              "env_file": "/abs/gateway.env"},
+    "naive": {"backend": "claude", "model": "naive/naive-n0.5-flash", "effort": "",
+              "env_file": "/abs/gateway.env"}
+  },
+  "roles": {"manager": "opus", "worker": "kimi"}
+}
+```
+
+- **Subagents.** A Claude worker may start subagents inside its own turn.
+  - `subagents` maps the CLI's model aliases (`opus`, `sonnet`, `haiku`, `small_fast`) to other pool members, by setting `ANTHROPIC_DEFAULT_*_MODEL` in that member's environment. A worker that asks for a `haiku` subagent therefore gets `naive`.
+  - A subagent runs inside its parent's CLI, sandbox and fence. Its target must therefore be a Claude member with the same `env_file` (the same gateway).
+  - The model the worker picks for each subagent is the worker's own decision.
+- **Credentials.** Every bound role carries only its own member's environment. With a profile, a role can be bound only to a pool member, never to a bare spec, so no worker inherits the manager's credentials.
+- **Receipts.** Receipts and manifests record backend, model, effort, subagent models and environment-key names; never values or paths of environment files.
+- **Pinning.** Start and resume reject a member whose identity changed after preparation.
+
+## Manager-built flows
+
+The manager decides per task how work is organized: which flow, how many roles,
+and which pool model takes each. A package flow is an ordinary Humanize flow file
+that declares its roles (optional ones with `NotRequired`); hmz refuses any role it
+does not declare.
+
+```python
+from typing import NotRequired
+from hmz.flows import Agent, AgentCollection, EnvCollection, FlowContext, FlowParams, LocalEnv, flow
+
+class Agents(AgentCollection):
+    profiler: Agent
+    builder: Agent
+    reviewer: NotRequired[Agent]
+
+class Envs(EnvCollection):
+    workspace: LocalEnv
+
+@flow(agents=Agents, envs=Envs, params=FlowParams, resumable=True)
+async def profile_then_build(task: str, *, agents: Agents, envs: Envs, params: FlowParams, ctx: FlowContext) -> None:
+    ...
+```
+
+```sh
+python -m orchestrate.campaign.hmz_executor prepare --workspace /path/to/package \
+  --python /path/to/hmz-env/bin/python --hours 8 \
+  --flow flows/profile_then_build.py --agents profiler=flash,builder=kimi,reviewer=naive \
+  --protect /abs/trusted/e2e_bench.py --protect /abs/trusted/e2e-baseline.json --max-cost 40
+```
+
+These boundaries are fixed whatever flow is chosen:
+
+- **Frozen flow.** The flow file is hashed with the other package inputs. It runs inside the trusted host process, so only the manager writes it, and it must not be a writable source path.
+- **Protected trusted inputs.** `--protect` takes absolute files the run must leave byte-identical, such as the trusted evaluator and the stored baseline. Keep them outside the worker-writable scope.
+  - Start refuses changed files.
+  - The host re-hashes them, with the package inputs and its own plan, every second, and stops a run that changes one.
+  - The controller, not an agent, runs the registered gate and the E2E acceptance bench.
+- **Cost cap.** `--max-cost` becomes Humanize `budget.cost` for the whole run, next to the absolute deadline.
+- **Device time.** `ENGINETAILOR_ACCELERATOR_LOCK` is recorded at preparation and written into the turn contract. Every timed command runs as `python orchestrate/lock_run.py --lock <lock> -- <command>`, so parallel roles and subagents serialize on the one GPU. Governed dispatch additionally holds the target's session lease, or uses the measurement queue.
+- **Turn contract.** The host appends it to every task.
+  - Each turn does one bounded action and records its evidence and handoff.
+  - Subagents must finish inside the turn.
+  - No background agent or process may outlive the turn.
+
 ## Governed workers
 
-A new v2 or v3 TASK can select `worker_executor: hmz_ralph_loop` or
-`worker_executor: hmz_flame_chase`. The field is optional and defaults to `spawn`;
-v3 still requires its complete quantization contract. Declare `worker_wall_minutes`
+A new v2 or v3 TASK can select `worker_executor: hmz`, with the manager's choices
+as front matter:
+
+```yaml
+worker_executor: hmz
+hmz_flow: tasks/flows/profile_then_build.py   # or a builtin name, e.g. rlar
+hmz_agents: "profiler=flash, builder=kimi, reviewer=naive"
+hmz_max_cost: 40
+hmz_protect: "/abs/trusted/e2e_bench.py,/abs/trusted/e2e-baseline.json"
+```
+
+The compiler rejects `hmz_*` fields under any other executor. It also rejects a
+package flow inside `source_change_paths`, and a package flow without `hmz_agents`.
+The fixed `worker_executor: hmz_ralph_loop` and `hmz_flame_chase` remain for
+existing tasks. The field is optional and defaults to `spawn`; v3 still requires
+its complete quantization contract. Declare `worker_wall_minutes`
 to pin the task's wall budget. Without it, the host uses the existing worker
 timeout, capped by the campaign end and candidate source cutoff.
 
@@ -95,12 +201,9 @@ dispatch. The host receives the shared worker directive and reads the compiled
 contract before TASK.md. Recipes, direction coverage and independent verification
 follow the existing campaign path.
 
-The private `ENGINETAILOR_AGENT_PROFILE` selects the worker for Ralph and both
-chasers for flame. Role environments are isolated. Receipts contain agent
-backend, model, effort and safe metadata; they never contain credential values
-or environment-file paths. Resume pins backend, model and effort. Two consecutive
-sessions with zero tool calls from either flame role stop that execution with
-`role_unhealthy:<role>`, even when the other role uses tools.
+Role bindings come from the contract, or from the default rule above. Two
+consecutive sessions with zero tool calls from any bound role stop that execution
+with `role_unhealthy:<role>`, even when other roles use tools.
 
 The controller owns the host until its descendants have stopped. Evidence lives
 under `runs/<slug>/humanize/`. At exit, the finalizer preserves a valid worker
@@ -166,7 +269,7 @@ Clock adoption does not stop any process or change campaign state.
 ```sh
 python -m orchestrate.campaign.hmz_executor prepare \
   --workspace /path/to/package --python /path/to/hmz-env/bin/python \
-  --agent codex/gpt-6-astra:xhigh --hours 12 --flow ralph_loop \
+  --agents agent=codex/gpt-6-astra:xhigh --hours 12 --flow ralph_loop \
   --campaign-clock /absolute/path/to/campaign/CLOCK.json
 python -m orchestrate.campaign.hmz_executor start --workspace /path/to/package
 ```
@@ -209,14 +312,15 @@ For an existing package, stop and archive its old execution through the controll
 switch command, then resume:
 
 ```sh
-python -m orchestrate.campaign.hmz_executor switch-flow --workspace /path/to/package --flow ralph_loop
+python -m orchestrate.campaign.hmz_executor switch-flow --workspace /path/to/package \
+  --flow flame_chase --agents first_chaser=flash,second_chaser=opus
 python -m orchestrate.campaign.hmz_executor resume --workspace /path/to/package
 ```
 
 Switching preserves the original start time, absolute deadline, frozen inputs and
-request ledgers. It archives prior control records and starts a new Ralph epic;
-it cannot resume the Goal epic as a different flow. Subsequent Ralph resumes use
-that exact Ralph epic. A flow migration neither adds optimization time nor resets
+request ledgers. It archives prior control records and starts a new epic of the
+new flow; it cannot resume the old epic as a different flow. Subsequent resumes
+use that exact new epic. A flow migration neither adds optimization time nor resets
 model-call allowances. Do not manually edit fingerprints or ledgers to migrate.
 
 ## Recipe retention and publication

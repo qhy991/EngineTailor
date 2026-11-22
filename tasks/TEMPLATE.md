@@ -1,6 +1,8 @@
 ---
 task_contract_version: 2
-# Optional worker_executor: spawn | hmz_ralph_loop | hmz_flame_chase (v2/v3).
+# Optional worker_executor: spawn | hmz | hmz_ralph_loop | hmz_flame_chase (v2/v3).
+# With hmz the manager picks the flow per task: hmz_flow (builtin name or a committed .py),
+# hmz_agents (role=pool-member,...), optional hmz_max_cost and hmz_protect (absolute paths).
 # Absence selects spawn and preserves historical compiled contracts.
 # Optional measurement_plan: targets/<target>/measurement-plan.json (v2/v3).
 # Queue-mode targets require this prospective named-job and request budget.

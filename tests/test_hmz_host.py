@@ -1,4 +1,4 @@
-"""CPU-only native flow, process lifetime, and permission checks."""
+"""CPU-only generic flow host: process lifetime, role health and permission checks."""
 from dataclasses import replace
 from datetime import timedelta
 import fcntl
@@ -15,7 +15,13 @@ from types import ModuleType, SimpleNamespace
 import unittest
 from unittest.mock import MagicMock, patch
 
-from orchestrate.campaign import hmz_flame_runtime as runtime
+from orchestrate.campaign import hmz_host as runtime
+
+AGENTS = {
+    "first_chaser": "claude/deepseek-v4.1-flash:xhigh",
+    "second_chaser": "claude/claude-opus-5-5:xhigh",
+}
+PLAN = {"flow": "flame_chase", "agents": {role: {"spec": spec, "member": None} for role, spec in AGENTS.items()}}
 
 
 class FakeRun:
@@ -76,7 +82,7 @@ class RuntimeTests(unittest.TestCase):
         self.descendants.close.return_value = []
         for change in (
             patch.dict(sys.modules, {"hmz.sdk": sdk, "hmz.runtime.epic": epic}),
-            patch.object(runtime, "bounded_agent", side_effect=lambda spec, *, role, workspace=None: role + "-driver"),
+            patch.object(runtime, "bounded_agent", side_effect=lambda spec, *, member, workspace=None: spec + "-driver"),
             patch.object(runtime, "_Descendants", return_value=self.descendants),
         ):
             change.start()
@@ -84,9 +90,10 @@ class RuntimeTests(unittest.TestCase):
 
     def call(self, **kwargs):
         deadline = kwargs.pop("deadline") if "deadline" in kwargs else time.time() + 600
-        return runtime.run_flame(workspace=self.root, task="one campaign action",
-                                 deadline=deadline,
-                                 receipt_path=self.receipt, **kwargs)
+        plan = kwargs.pop("plan", PLAN)
+        return runtime.run_flow(workspace=self.root, task="one campaign action",
+                                deadline=deadline, plan=plan,
+                                receipt_path=self.receipt, **kwargs)
 
     def read(self):
         return json.loads(self.receipt.read_text())
@@ -106,7 +113,10 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(args[0], "flame_chase")
         self.assertIn("exactly one bounded action", args[1])
         self.assertIn("Only the trusted service or root may create", args[1])
-        self.assertEqual(kwargs["agents"], {"first_chaser": "first_chaser-driver", "second_chaser": "second_chaser-driver"})
+        self.assertIn("next agent", args[1])
+        self.assertIn("subagents inside this turn", args[1])
+        self.assertEqual(kwargs["agents"], {role: spec + "-driver" for role, spec in AGENTS.items()})
+        self.assertNotIn("cost", kwargs["budget"])
         self.assertFalse(kwargs["resume"])
         self.assertFalse(kwargs["budget"]["graceful"])
         self.assertLessEqual(kwargs["budget"]["duration"], timedelta(seconds=600))
@@ -242,12 +252,47 @@ class RuntimeTests(unittest.TestCase):
         expected = dict(flow="flame_chase", workspace=str(self.root), task="prompt",
                         agents=agents, resumable=True)
         self.read_epic.return_value = SimpleNamespace(**expected)
-        runtime._validate_resume(str(directory), self.root, "prompt")
+        runtime._validate_resume(str(directory), self.root, "prompt", PLAN)
         for changed in ({"flow": "ralph_loop"}, {"task": "other"}, {"workspace": "/elsewhere"},
                         {"agents": []}, {"resumable": False}):
             self.read_epic.return_value = SimpleNamespace(**(expected | changed))
             with self.subTest(changed=changed), self.assertRaisesRegex(ValueError, "does not match"):
-                runtime._validate_resume(str(directory), self.root, "prompt")
+                runtime._validate_resume(str(directory), self.root, "prompt", PLAN)
+
+    def test_package_flow_roles_cost_cap_and_lock_reach_the_sdk(self):
+        flow = str(self.root / "flow.py")
+        plan = {"flow": flow, "max_cost": 7.5, "accelerator_lock": "/locks/metal.lock",
+                "agents": {"lead": {"spec": "claude/infini-ai/kimi-k3:xhigh", "member": "kimi"}}}
+        self.run.actions = [lambda: self.run.turn("lead", ["tool", "result"]), self.close_campaign]
+        result = self.call(plan=plan)
+        args, kwargs = self.hmz.return_value.run.call_args
+        self.assertEqual(args[0], flow)
+        self.assertNotIn("next agent", args[1])
+        self.assertIn("--lock /locks/metal.lock --", args[1])
+        self.assertEqual(kwargs["budget"]["cost"], 7.5)
+        self.assertEqual(kwargs["agents"], {"lead": "claude/infini-ai/kimi-k3:xhigh-driver"})
+        self.assertEqual(result["roles"]["lead"]["member"], "kimi")
+        self.assertEqual(result["flow"], flow)
+
+    def test_finished_flow_is_returned_not_a_pass(self):
+        self.run.actions = [lambda: self.run.turn("first_chaser", ["tool", "result"]),
+                            lambda: setattr(self.run, "stopped", True)]
+        result = self.call()
+        self.assertEqual((result["status"], result["stop_reason"]), ("returned", "returned"))
+
+    def test_undeclared_role_session_fails_the_run(self):
+        self.run.actions = [lambda: self.run.turn("intruder", ["tool"])]
+        with self.assertRaisesRegex(RuntimeError, "unexpected flow role"):
+            self.call()
+
+    def test_plan_rejects_missing_roles_and_bad_cost(self):
+        path = self.root / "plan.json"
+        for plan in ({"flow": "x", "agents": {}}, {"flow": "", "agents": PLAN["agents"]},
+                     {"flow": "x", "agents": PLAN["agents"], "max_cost": 0},
+                     {"flow": "x", "agents": PLAN["agents"], "max_cost": float("inf")}):
+            path.write_text(json.dumps(plan))
+            with self.subTest(plan=plan), self.assertRaises(ValueError):
+                runtime.load_plan(path)
 
 
 @unittest.skipUnless(importlib.util.find_spec("psutil"), "requires the pinned process dependency")
@@ -291,7 +336,7 @@ class BoundedDriversTests(unittest.TestCase):
                 patch.object(ClaudeCodeSession, "_start", side_effect=AssertionError("must not launch")):
             run = Hmz(Path(directory)).run(
                 "flame_chase", "CPU resolution only",
-                agents={role: runtime.bounded_agent(spec, role=role) for role, spec in runtime.AGENTS.items()},
+                agents={role: runtime.bounded_agent(spec) for role, spec in AGENTS.items()},
                 budget={"duration": timedelta(seconds=60), "graceful": False},
             )
             try:
@@ -304,7 +349,7 @@ class BoundedDriversTests(unittest.TestCase):
         from hmz.coganchor.agents import ClaudeCodeSession
         from hmz.flows import Permission, HookKind
         from hmz.runtime.flowing.harnesses import settled
-        driver = runtime.bounded_agent(runtime.AGENTS["second_chaser"], role="second_chaser")
+        driver = runtime.bounded_agent(AGENTS["second_chaser"])
         config = settled(driver._config, driver.harness, driver._kind, Permission(),
                          frozenset({HookKind.PERMISSION_REQUEST}), tellable=True, workdir="/tmp")
         with patch("hmz.coganchor.fence.enforceable", return_value=True):
@@ -321,7 +366,7 @@ class BoundedDriversTests(unittest.TestCase):
 
     def test_claude_unexpected_permission_request_is_refused(self):
         from hmz.coganchor.agents import ClaudeCodeSession
-        driver = runtime.bounded_agent(runtime.AGENTS["second_chaser"], role="second_chaser")
+        driver = runtime.bounded_agent(AGENTS["second_chaser"])
         agent = driver._kind(driver._config)
         session = ClaudeCodeSession(agent, "/tmp")
         replies = []

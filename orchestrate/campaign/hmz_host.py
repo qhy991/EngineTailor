@@ -1,4 +1,10 @@
-"""Bounded native Humanize flame_chase with profile-selected agent roles."""
+"""Host one bounded Humanize flow: any builtin or a frozen package flow, with pool-bound roles.
+
+One host serves every flow. The caller (``hmz_executor``) writes a plan naming the
+flow, each role's agent and the optional cost cap, freezes it in the protected
+manifest, and owns the absolute deadline and closure marker. A receipt records
+observed execution and cleanup, never target qualification or gate success.
+"""
 from __future__ import annotations
 
 from datetime import timedelta
@@ -16,20 +22,25 @@ import time
 from typing import Any
 
 from orchestrate.campaign.hmz_runtime import bounded_agent, write_receipt
-from orchestrate.campaign.agent_profile import load_profile
 
-AGENTS = {
-    "first_chaser": "claude/deepseek-v4.1-flash:xhigh",
-    "second_chaser": "claude/claude-opus-5-5:xhigh",
-}
 ACTIVITY_SECONDS = 600
 CLEANUP_SECONDS = 8
 EMPTY_SESSIONS = 2
+LOCK_RUN = Path(__file__).resolve().parents[1] / "lock_run.py"
 
 
-def selected_agents() -> dict[str, str]:
-    profile = load_profile()
-    return ({role: profile.agent(role).spec() for role in AGENTS} if profile else dict(AGENTS))
+def load_plan(path: Path) -> dict[str, Any]:
+    plan = json.loads(path.read_text())
+    agents = plan.get("agents")
+    if (not isinstance(plan, dict) or not isinstance(plan.get("flow"), str) or not plan["flow"]
+            or not isinstance(agents, dict) or not agents
+            or any(not isinstance(role, str) or not isinstance(value, dict)
+                   or not isinstance(value.get("spec"), str) for role, value in agents.items())):
+        raise ValueError("host plan must name a flow and at least one role spec")
+    cost = plan.get("max_cost")
+    if cost is not None and (type(cost) not in (int, float) or not math.isfinite(cost) or cost <= 0):
+        raise ValueError("max_cost must be a positive finite number")
+    return plan
 
 
 class _Manifest:
@@ -94,15 +105,22 @@ class _Descendants:
         return [child.pid for child in alive]
 
 
-def _task(task: str, stop_file: Path, turn_timeout: float) -> str:
+def turn_contract(task: str, stop_file: Path, turn_timeout: float, *, roles: int,
+                  accelerator_lock: str | None = None) -> str:
+    device = ("Run every timed command, benchmark or gate under the shared accelerator lock: "
+              f"python {LOCK_RUN} --lock {accelerator_lock} -- <command>. "
+              if accelerator_lock else "")
+    handover = " so the flow can hand the next turn to its next agent" if roles > 1 else ""
     return task.rstrip() + (
-        "\n\nNative flame_chase turn contract:\n"
+        "\n\nNative turn contract:\n"
         "Perform exactly one bounded action or one hypothesis from the campaign task, "
-        "record its evidence and the next handoff, then end your response so the other "
-        "chaser receives its fresh session. Do not run an inner campaign loop or start "
-        "a background agent. Run every registered benchmark, gate or semantic collection in the "
-        "foreground and end the turn only after it exits; a process left running in the background is "
-        "stopped when the turn ends and its result is lost. "
+        f"record its evidence and the next handoff, then end your response{handover}. "
+        "You may start subagents inside this turn for independent reading, analysis or review; "
+        "they inherit this turn's permissions and must finish before the turn ends. "
+        "Do not run an inner campaign loop, and leave no background agent or process running: "
+        "whatever is still running when the turn ends is stopped and its result is lost. "
+        "Run every registered benchmark, gate or semantic collection in the foreground. "
+        f"{device}"
         "Read the current campaign state at the start of every turn. "
         f"This turn has at most {turn_timeout:g} seconds. "
         "If the campaign is terminal, record RESULT.md and HANDOFF.md in the workspace "
@@ -113,43 +131,43 @@ def _task(task: str, stop_file: Path, turn_timeout: float) -> str:
     )
 
 
-def _validate_resume(path: str, workspace: Path, task: str, agents: dict[str, str] | None = None) -> None:
+def _identity(spec: str) -> tuple[str, str, str]:
+    backend, _, model_effort = spec.partition("/")
+    model, separator, effort = model_effort.rpartition(":") if ":" in model_effort else (model_effort, "", "")
+    return backend, model, effort
+
+
+def _validate_resume(path: str, workspace: Path, task: str, plan: dict[str, Any]) -> None:
     from hmz.runtime.epic import read
     epic = Path(path)
     previous = read(epic) if epic.is_dir() else None
     if previous is None:
         raise ValueError("the exact previous Humanize epic is unavailable")
-    expected = set()
-    for role, spec in (agents or selected_agents()).items():
-        backend, _, model_effort = spec.partition("/")
-        model, separator, effort = model_effort.partition(":")
-        expected.add((role, backend, model, effort if separator else ""))
+    expected = {(role, *_identity(value["spec"])) for role, value in plan["agents"].items()}
     actual = {(a.agent, a.backend, a.model, a.effort) for a in previous.agents}
-    if (previous.flow != "flame_chase" or Path(previous.workspace).resolve() != workspace
+    if (previous.flow != plan["flow"] or Path(previous.workspace).resolve() != workspace
             or previous.task != task or actual != expected or not previous.resumable
             or any(getattr(agent, "provider", "") for agent in previous.agents)):
-        raise ValueError("resume epic does not match the pinned flame_chase task and agents")
+        raise ValueError("resume epic does not match the pinned flow, task and agents")
 
 
-def run_flame(*, workspace: Path, task: str, deadline: float, receipt_path: Path,
-              resume_epic: str | None = None, stop_file: Path | None = None,
-              manifest_path: Path | None = None, turn_timeout: float = 7200) -> dict[str, Any]:
-    """Run in a dedicated process; retain the lock until agent descendants are gone.
-
-    The caller owns the absolute deadline and closure marker. A receipt records
-    observed execution and cleanup, never target qualification or gate success.
-    """
+def run_flow(*, workspace: Path, task: str, deadline: float, receipt_path: Path, plan: dict[str, Any],
+             resume_epic: str | None = None, stop_file: Path | None = None,
+             manifest_path: Path | None = None, turn_timeout: float = 7200) -> dict[str, Any]:
+    """Run in a dedicated process; retain the lock until agent descendants are gone."""
+    from orchestrate.round_progress import read_records, summarize
     workspace = workspace.resolve()
     receipt_path = receipt_path.resolve()
     stop_file = (stop_file or receipt_path.parent / "campaign.closed").resolve()
     receipt_path.parent.mkdir(parents=True, exist_ok=True)
-    agents = selected_agents()
+    agents = {role: value["spec"] for role, value in plan["agents"].items()}
+    members = {role: value.get("member") for role, value in plan["agents"].items()}
     receipt: dict[str, Any] = {
-        "schema": 1, "flow": "flame_chase", "pid": os.getpid(),
+        "schema": 2, "flow": plan["flow"], "pid": os.getpid(),
         "workspace": str(workspace), "deadline": deadline, "resume_epic": resume_epic,
         "epic": None, "epic_status": None, "status": "starting", "started_at": time.time(),
-        "stop_file": str(stop_file), "turn_timeout": turn_timeout,
-        "roles": {role: {"spec": spec, "session_count": 0, "event_count": 0,
+        "stop_file": str(stop_file), "turn_timeout": turn_timeout, "max_cost": plan.get("max_cost"),
+        "roles": {role: {"spec": spec, "member": members[role], "session_count": 0, "event_count": 0,
                           "tool_count": 0, "result_count": 0, "failed_count": 0,
                           "observed": False, "consecutive_empty_sessions": 0} for role, spec in agents.items()},
     }
@@ -174,7 +192,7 @@ def run_flame(*, workspace: Path, task: str, deadline: float, receipt_path: Path
             nonlocal failure
             with observer_lock:
                 if role not in agents:
-                    failure = RuntimeError(f"unexpected flame_chase role: {role}")
+                    failure = RuntimeError(f"unexpected flow role: {role}")
                     return
                 active.clear()
                 active.update(role=role, session=session, started=time.monotonic(),
@@ -218,15 +236,19 @@ def run_flame(*, workspace: Path, task: str, deadline: float, receipt_path: Path
                 receipt.update(status="stopped", stop_reason="campaign_closed")
             else:
                 from hmz.sdk import Hmz
-                prompt = _task(task, stop_file, turn_timeout)
+                prompt = turn_contract(task, stop_file, turn_timeout, roles=len(agents),
+                                       accelerator_lock=plan.get("accelerator_lock"))
                 if resume_epic is not None:
-                    _validate_resume(resume_epic, workspace, prompt, agents)
+                    _validate_resume(resume_epic, workspace, prompt, plan)
+                budget: dict[str, Any] = {"duration": timedelta(seconds=deadline - time.time()), "graceful": False}
+                if plan.get("max_cost") is not None:
+                    budget["cost"] = plan["max_cost"]
                 descendants = _Descendants()
                 run = Hmz(workspace).run(
-                    "flame_chase", prompt,
-                    agents={role: bounded_agent(spec, role=role, workspace=workspace) for role, spec in agents.items()},
-                    budget={"duration": timedelta(seconds=deadline - time.time()), "graceful": False},
-                    resume=resume_epic or False,
+                    plan["flow"], prompt,
+                    agents={role: bounded_agent(spec, member=members[role], workspace=workspace)
+                            for role, spec in agents.items()},
+                    budget=budget, resume=resume_epic or False,
                 )
                 run.opened(opened)
                 run.watch(observe)
@@ -249,12 +271,15 @@ def run_flame(*, workspace: Path, task: str, deadline: float, receipt_path: Path
                         if not active.get("events") and age > ACTIVITY_SECONDS:
                             raise RuntimeError(f"flow activity was not observed within {ACTIVITY_SECONDS} seconds")
                         if active and not active["ended"] and age >= turn_timeout:
-                            raise RuntimeError("native flame_chase turn exceeded its wall-time bound")
+                            raise RuntimeError("flow turn exceeded its wall-time bound")
                         receipt["status"] = "running" if any(
                             role["observed"] for role in receipt["roles"].values()) else "awaiting_activity"
+                        receipt["progress"] = summarize(read_records(workspace))
                         write_receipt(receipt_path, receipt)
                     if stop_file.exists():
                         request_stop("campaign_closed")
+                    elif receipt["progress"]["status"] == "blocked":
+                        request_stop("progress_blocked")
                     elif time.time() >= deadline:
                         request_stop("deadline")
                     if stop_reason is not None or complete:
@@ -263,8 +288,12 @@ def run_flame(*, workspace: Path, task: str, deadline: float, receipt_path: Path
                 if stop_reason is None:
                     if run.raised is not None:
                         raise run.raised
-                    raise RuntimeError("native flame_chase returned before closure or deadline")
-                receipt.update(status="stopped", stop_reason=stop_reason)
+                    # A flow may legitimately finish, or its cost cap may end it; either way
+                    # this is execution only, never a passing result.
+                    receipt.update(status="returned", stop_reason="returned")
+                else:
+                    receipt.update(status="blocked" if stop_reason == "progress_blocked" else "stopped",
+                                   stop_reason=stop_reason)
         except BaseException as exc:
             failure = exc
             receipt.update(status="failed", error=type(exc).__name__)
@@ -305,6 +334,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workspace", type=Path, required=True)
     parser.add_argument("--task", type=Path, required=True)
+    parser.add_argument("--plan", type=Path, required=True)
     parser.add_argument("--deadline", type=float, required=True)
     parser.add_argument("--receipt", type=Path, required=True)
     parser.add_argument("--resume-epic")
@@ -312,15 +342,17 @@ def main() -> int:
     parser.add_argument("--manifest", type=Path)
     parser.add_argument("--turn-timeout", type=float, default=7200)
     args = parser.parse_args()
+    # SDK console text can contain remote error bodies. Receipts contain only
+    # execution metadata; never copy those bodies into the host log.
     try:
         with open(os.devnull, 'w') as quiet, contextlib.redirect_stdout(quiet), contextlib.redirect_stderr(quiet):
-            run_flame(workspace=args.workspace, task=args.task.read_text(), deadline=args.deadline,
-                      receipt_path=args.receipt, resume_epic=args.resume_epic, stop_file=args.stop_file,
-                      manifest_path=args.manifest, turn_timeout=args.turn_timeout)
+            result = run_flow(workspace=args.workspace, task=args.task.read_text(), deadline=args.deadline,
+                              receipt_path=args.receipt, plan=load_plan(args.plan), resume_epic=args.resume_epic,
+                              stop_file=args.stop_file, manifest_path=args.manifest, turn_timeout=args.turn_timeout)
     except Exception:
         print('Humanize host failed; inspect its execution receipt')
         return 1
-    return 0
+    return 0 if result["status"] in {"stopped", "returned", "blocked"} else 1
 
 
 if __name__ == "__main__":

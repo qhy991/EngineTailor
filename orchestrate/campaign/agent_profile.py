@@ -1,9 +1,14 @@
-"""Load private agent settings and launch roles without serializing credentials."""
+"""Load a private agent pool and its named roles without serializing credentials.
+
+The profile's ``agents`` are a pool. ``roles`` names the two fixed launch roles,
+``manager`` and ``worker``, and may name any other role a task's flow binds by
+default. A task package can bind its own flow roles to any pool member.
+"""
 
 from __future__ import annotations
 
 import argparse
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 import json
 import os
 from pathlib import Path
@@ -19,8 +24,13 @@ ENV_KEYS = frozenset({
     "ANTHROPIC_DEFAULT_HAIKU_MODEL", "ANTHROPIC_SMALL_FAST_MODEL",
     "OPENAI_BASE_URL", "OPENAI_API_KEY",
 })
-ROLES = frozenset({"manager", "worker", "first_chaser", "second_chaser"})
-MODEL_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*(?:\[[A-Za-z0-9._-]+\])?\Z")
+REQUIRED_ROLES = frozenset({"manager", "worker"})
+NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\Z")
+# An optional gateway namespace, as in ``infini-ai/kimi-k3``, then an optional context tag.
+MODEL_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*(?:/[A-Za-z0-9][A-Za-z0-9._-]*)?(?:\[[A-Za-z0-9._-]+\])?\Z")
+# The Claude CLI's model aliases, which its own subagents select by name.
+SUBAGENT_KEYS = {"opus": "ANTHROPIC_DEFAULT_OPUS_MODEL", "sonnet": "ANTHROPIC_DEFAULT_SONNET_MODEL",
+                 "haiku": "ANTHROPIC_DEFAULT_HAIKU_MODEL", "small_fast": "ANTHROPIC_SMALL_FAST_MODEL"}
 EFFORTS = {"codex": {"low", "medium", "high", "xhigh", "max", "ultra"},
            "claude": {"", "low", "medium", "high", "xhigh", "max"}}
 
@@ -56,6 +66,8 @@ class Agent:
     effort: str
     env_file: Path | None = field(default=None, repr=False)
     config_dir: Path | None = None
+    # (alias, model) pairs: which pool model each Claude subagent alias resolves to.
+    subagents: tuple[tuple[str, str], ...] = ()
 
     def spec(self) -> str:
         return f"{self.backend}/{self.model}" + (f":{self.effort}" if self.effort else "")
@@ -63,13 +75,15 @@ class Agent:
     def metadata(self) -> dict:
         return {"backend": self.backend, "model": self.model, "effort": self.effort,
                 "config_dir": str(self.config_dir) if self.config_dir else None,
-                "env_keys": sorted(private_environment(self.env_file))}
+                "env_keys": sorted(private_environment(self.env_file)),
+                "subagents": dict(self.subagents)}
 
     def environment(self, inherited: dict[str, str]) -> dict[str, str]:
         # A worker must not inherit its manager's credentials or configuration.
         result = {key: value for key, value in inherited.items()
                   if key not in ENV_KEYS and key not in {"CODEX_HOME", "CLAUDE_CONFIG_DIR"}}
         result.update(private_environment(self.env_file))
+        result.update({SUBAGENT_KEYS[alias]: model for alias, model in self.subagents})
         if self.config_dir is not None:
             result["CODEX_HOME" if self.backend == "codex" else "CLAUDE_CONFIG_DIR"] = str(self.config_dir)
         return result
@@ -81,7 +95,14 @@ class Profile:
     roles: dict[str, str]
 
     def agent(self, role: str) -> Agent:
+        if role not in self.roles:
+            raise ValueError(f"agent profile names no role {role!r}")
         return self.agents[self.roles[role]]
+
+    def member(self, identity: str) -> Agent:
+        if identity not in self.agents:
+            raise ValueError(f"agent pool has no member {identity!r}")
+        return self.agents[identity]
 
 
 def load_profile(path: Path | None = None, *, environ: dict[str, str] | None = None) -> Profile | None:
@@ -96,14 +117,16 @@ def load_profile(path: Path | None = None, *, environ: dict[str, str] | None = N
     if (not isinstance(data, dict) or set(data) != {"schema_version", "agents", "roles"}
             or type(data["schema_version"]) is not int or data["schema_version"] != 1
             or not isinstance(data["agents"], dict) or not data["agents"]
-            or not isinstance(data["roles"], dict) or set(data["roles"]) != ROLES):
-        raise ValueError("agent profile requires schema 1, agents, and all four roles")
+            or not isinstance(data["roles"], dict) or not REQUIRED_ROLES <= set(data["roles"])
+            or any(not isinstance(role, str) or not NAME_RE.fullmatch(role) for role in data["roles"])):
+        raise ValueError("agent profile requires schema 1, an agent pool, and manager and worker roles")
+    entries = data["agents"]
     agents = {}
-    for identity, entry in data["agents"].items():
-        if (not isinstance(identity, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", identity)
+    for identity, entry in entries.items():
+        if (not isinstance(identity, str) or not NAME_RE.fullmatch(identity)
                 or not isinstance(entry, dict)
                 or not {"backend", "model", "effort"} <= set(entry)
-                or set(entry) - {"backend", "model", "effort", "env_file", "config_dir"}
+                or set(entry) - {"backend", "model", "effort", "env_file", "config_dir", "subagents"}
                 or not isinstance(entry["backend"], str) or entry["backend"] not in {"codex", "claude"}
                 or not isinstance(entry["model"], str) or not MODEL_RE.fullmatch(entry["model"])
                 or not isinstance(entry["effort"], str) or entry["effort"] not in EFFORTS[entry["backend"]]):
@@ -115,9 +138,24 @@ def load_profile(path: Path | None = None, *, environ: dict[str, str] | None = N
                 if not isinstance(raw, str) or not raw or not Path(raw).expanduser().is_absolute() or "\0" in raw or "\n" in raw:
                     raise ValueError("agent paths must be absolute")
                 paths[key] = Path(raw).expanduser()
-        agent = Agent(entry["backend"], entry["model"], entry["effort"], **paths)
-        private_environment(agent.env_file)
-        agents[identity] = agent
+        agents[identity] = Agent(entry["backend"], entry["model"], entry["effort"], **paths)
+        private_environment(agents[identity].env_file)
+    for identity, entry in entries.items():
+        aliases = entry.get("subagents", {})
+        if not aliases:
+            continue
+        agent = agents[identity]
+        if (agent.backend != "claude" or not isinstance(aliases, dict)
+                or any(alias not in SUBAGENT_KEYS or target not in agents for alias, target in aliases.items())):
+            raise ValueError("subagents map Claude model aliases to pool members")
+        if any(agents[target].backend != "claude" or agents[target].env_file != agent.env_file
+               for target in aliases.values()):
+            # A subagent runs inside its parent's CLI, so it can only reach the same gateway.
+            raise ValueError("a subagent must be a Claude pool member on its parent's gateway")
+        if {SUBAGENT_KEYS[alias] for alias in aliases} & set(private_environment(agent.env_file)):
+            raise ValueError("subagents and env_file both select a subagent model")
+        agents[identity] = replace(agent, subagents=tuple(sorted(
+            (alias, agents[target].model) for alias, target in aliases.items())))
     if any(not isinstance(value, str) or value not in agents for value in data["roles"].values()):
         raise ValueError("agent profile role references an unknown agent")
     return Profile(agents, data["roles"])
@@ -146,7 +184,7 @@ def shell_settings(profile: Profile, role: str) -> str:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("env", "exec", "metadata"))
-    parser.add_argument("--role", choices=sorted(ROLES), required=True)
+    parser.add_argument("--role", required=True)
     args, command = parser.parse_known_args(argv)
     try:
         profile = load_profile()
