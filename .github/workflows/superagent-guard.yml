@@ -1,0 +1,48 @@
+# Protected-path guard for resident-superagent pull requests (docs/SUPERAGENT.md).
+# A robot PR may touch docs, tests, tooling and CI metadata; it may not touch the
+# oracle, the gates, the task/campaign lifecycle, the agent's own rules or this
+# guard. A maintainer reviews one exception by applying `superagent:allow-protected`.
+#
+# The job is skipped for ordinary human PRs: only `agent/*` branches, the two
+# resident accounts, or a `superagent` label make a PR subject to this guard.
+name: superagent-guard
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled, ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    if: >
+      startsWith(github.event.pull_request.head.ref, 'agent/') ||
+      contains(fromJSON('["enginetailor", "Open-Cake"]'), github.event.pull_request.user.login) ||
+      contains(github.event.pull_request.labels.*.name, 'superagent')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Protected-path guard
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          ALLOW_PROTECTED: ${{ contains(github.event.pull_request.labels.*.name, 'superagent:allow-protected') }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
+          args=(--base "origin/${BASE_REF}" --head HEAD)
+          if [ "${ALLOW_PROTECTED}" = "true" ]; then
+            echo "::warning::superagent:allow-protected is set; listing the protected paths anyway."
+            args+=(--allow-protected)
+          fi
+          python scripts/check_superagent_diff.py "${args[@]}"
+      - name: Guard self-test
+        run: |
+          python -m pip install --quiet pytest
+          python -m pytest -q tests/test_superagent_guard.py

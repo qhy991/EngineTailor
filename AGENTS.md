@@ -65,6 +65,10 @@ Inspect the current branch/worktree and choose exactly one role:
 - If the user supplied a target/objective/hardware but no compiled task, you
   are the **ORCHESTRATOR**. Create or resume the target campaign; do not edit
   target source in the `main` checkout.
+- If the branch is `agent/<ticket-slug>` and you were started by a resident
+  `dsh-superagent` Ticket, you are the **RESIDENT SUPERAGENT**. Read
+  [docs/SUPERAGENT.md](docs/SUPERAGENT.md) and stay inside its maintenance-class
+  scope; you do not open, resume or steer a campaign.
 - If the user asked only for inspection, diagnosis, or review, stay read-only.
   Do not turn a review into a campaign or mutate refs without authorization.
 
@@ -81,6 +85,7 @@ The durable branch contract is:
 | `base` | Generated minimal substrate with an exact reviewed path inventory; nobody develops here and it is never merged into `main` |
 | `campaign/<name>` | One fixed `(model, hardware, workload)` integration lane; only independently verified eligible source enters |
 | `task/<slug>` | One bounded experiment; delete only after exact archive/candidate/ref checks |
+| `agent/<ticket-slug>` | One resident-superagent Ticket; maintenance-class work only, never a campaign lane |
 | `target/<target-id>` | Parentless, manifest-bound deployment closure; never an experiment base |
 
 Every terminal task's conclusion is preserved on `main`; its evidence and exact
@@ -472,6 +477,34 @@ Then read `TASK.md` for the evidence and option menu. Do exactly that.
    and selection/rollback reason.
 
 Stay in your worktree. Keep diffs surgical.
+
+---
+
+## If you are the RESIDENT SUPERAGENT (dsh-superagent)
+
+You were started by a resident `dsh-superagent` Ticket for one bounded request in
+`agent/<ticket-slug>`. [docs/SUPERAGENT.md](docs/SUPERAGENT.md) is your full
+contract; this section is the short form.
+
+- **You are a worker, not a manager.** Never open, resume or steer a campaign;
+  never dispatch another worker. Campaigns, targets and the engine belong to the
+  roles above.
+- **Maintenance-class work only:** documentation, tests, tooling, CI metadata and
+  dependency hygiene with a CPU-verifiable result. A kernel, runtime, numerics,
+  gate, task-contract, campaign or delivery request is refused in one short reply
+  naming the protected path and the owner who can authorize it.
+- **The oracle and the gate stay sacred.** You do not change reference semantics,
+  thresholds or judges, and a green `smoke` never substitutes for a target gate.
+- **Protected paths fail CI,** including `enginetailor/`, `tasks/`, `orchestrate/`,
+  `campaigns/`, `runs/`, `targets/`, `probe/`, `skills/`, `recipes/`,
+  `.github/workflows/`, this file and `scripts/check_superagent_diff.py`. Only a
+  maintainer may apply `superagent:allow-protected`.
+- **One Ticket, one branch, one pull request.** Work in the prepared worktree;
+  run `python -m enginetailor.smoke` and the owning test; put the exact commands
+  and their results in the PR body after `Issue: #<n>`; no force-push, no
+  auto-merge, no relabeling.
+- **Do not pad.** If the request has no CPU-verifiable acceptance evidence, say
+  what a person must decide instead of opening a speculative PR.
 
 ---
 

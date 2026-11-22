@@ -1,0 +1,52 @@
+name: Superagent task
+description: A maintenance-class request the resident superagent may take (see docs/SUPERAGENT.md).
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this template when you want the resident superagent to do **maintenance-class**
+        work: documentation, tests, tooling, CI metadata or dependency hygiene with a
+        CPU-verifiable result. Kernel, runtime, numerics, gate, task-contract, campaign and
+        delivery work belongs in a campaign task instead.
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: One request, stated so a reader can tell when it is done.
+      placeholder: "Example: fix the stale `bench_progress.sh` flag in docs/METRIC-CONTRACT.md."
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance evidence
+      description: The exact command(s) that prove the change, and the expected result.
+      placeholder: |
+        python -m enginetailor.smoke
+        python -m pytest -q tests/test_<owning>.py
+    validations:
+      required: true
+  - type: textarea
+    id: paths
+    attributes:
+      label: Expected paths
+      description: Files or directories you expect to change. A protected path here means a person must do the work or authorize it first.
+      placeholder: "docs/METRIC-CONTRACT.md"
+    validations:
+      required: true
+  - type: textarea
+    id: blocks
+    attributes:
+      label: Blocks
+      description: Downstream issues waiting on this work. One reference per line, or None.
+      placeholder: "- #234\nOr: None."
+    validations:
+      required: true
+  - type: textarea
+    id: blocked-by
+    attributes:
+      label: Blocked by
+      description: Prerequisite issues. One reference per line, or None.
+      placeholder: "- #123\nOr: None."
+    validations:
+      required: true
