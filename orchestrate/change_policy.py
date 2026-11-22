@@ -210,3 +210,42 @@ def is_whole_file_protected(path: str) -> bool:
             if fnmatch.fnmatch(path, approximation):
                 return True
     return False
+
+
+def _pattern_reaches_below(pattern_parts: list[str], prefix_parts: list[str]) -> bool:
+    """Whether *pattern_parts* can match a file somewhere under *prefix_parts*."""
+
+    if not prefix_parts:
+        return True
+    if not pattern_parts:
+        return False
+    head, rest = pattern_parts[0], pattern_parts[1:]
+    if head == "**":
+        # ``**`` swallows any number of components, so the subtree can start here.
+        return True
+    if not fnmatch.fnmatchcase(prefix_parts[0], head):
+        return False
+    if len(prefix_parts) == 1:
+        # A pattern that ends on this component names the directory itself and
+        # protects no file inside it.
+        return bool(rest)
+    return _pattern_reaches_below(rest, prefix_parts[1:])
+
+
+def prefix_may_contain_protected(prefix: str) -> bool:
+    """Return whether a declared subtree could hold whole-file protected paths.
+
+    ``prefix`` is a normalized repository-relative directory written with a
+    trailing slash, as ``source_change_paths`` spells a subtree declaration.  A
+    candidate may not declare a subtree that reaches protected infrastructure:
+    the declaration would otherwise read as permission for files the owner keeps
+    whole, and the check that rejects those paths one by one never sees them.
+    """
+
+    parts = [part for part in prefix.split("/") if part]
+    if not parts:
+        return True
+    return any(
+        _pattern_reaches_below([part for part in pattern.split("/") if part], parts)
+        for pattern in WHOLE_FILE_PATTERNS
+    )

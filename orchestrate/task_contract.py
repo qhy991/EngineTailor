@@ -21,7 +21,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from orchestrate.change_policy import is_whole_file_protected
+from orchestrate.change_policy import is_whole_file_protected, prefix_may_contain_protected
 from orchestrate.campaign.collect import _strip_inline_comment, parse_front_matter
 from orchestrate.gate_registry import GateCapability, capability, validate_invocation
 from orchestrate.optimization_intake import OptimizationIntakeError, load_intake
@@ -164,7 +164,12 @@ def _resolve_hmz_policy(front_matter: dict, worker_executor: str | None,
 
 
 def _parse_source_change_paths(value: str) -> list[str]:
-    """Parse a scalar CSV of exact repository-relative POSIX paths."""
+    """Parse a scalar CSV of exact repository-relative POSIX paths.
+
+    A trailing slash declares a subtree: every path under that directory counts
+    as declared.  Without the slash the entry is one exact file, so naming a
+    directory there declares nothing and is rejected at compile and verify time.
+    """
 
     if not value.strip():
         return []
@@ -178,19 +183,21 @@ def _parse_source_change_paths(value: str) -> list[str]:
                 "source_change_paths accepts exact POSIX paths only; "
                 f"globs/backslashes are forbidden: {path!r}"
             )
-        parsed = PurePosixPath(path)
+        subtree = path.endswith("/")
+        body = path[:-1] if subtree else path
+        parsed = PurePosixPath(body)
         if parsed.is_absolute() or ".." in parsed.parts or "." in parsed.parts:
             raise TaskContractError(
                 f"source_change_paths must be normalized repository-relative paths: {path!r}"
             )
-        normalized = parsed.as_posix()
-        if normalized != path or not parsed.parts:
+        if parsed.as_posix() != body or not parsed.parts:
             raise TaskContractError(
-                f"source_change_paths path is not normalized: {path!r}"
+                f"source_change_paths entry is not normalized: {path!r}"
             )
-        if path in paths:
+        canonical = body + "/" if subtree else body
+        if canonical in paths:
             raise TaskContractError(f"duplicate source_change_paths entry: {path!r}")
-        paths.append(path)
+        paths.append(canonical)
     return paths
 
 
@@ -242,6 +249,11 @@ def _resolve_change_intent(
         raise TaskContractError("final_qualification is not supported by this task protocol; use target delivery qualification")
 
     protected = [path for path in paths if is_whole_file_protected(path)]
+    reaching = [
+        path
+        for path in paths
+        if path.endswith("/") and prefix_may_contain_protected(path)
+    ]
     if change_class == "candidate":
         if not paths:
             raise TaskContractError(
@@ -251,6 +263,11 @@ def _resolve_change_intent(
             raise TaskContractError(
                 "candidate task declares protected infrastructure paths: "
                 + ", ".join(protected)
+            )
+        if reaching:
+            raise TaskContractError(
+                "candidate task declares a subtree over protected infrastructure: "
+                + ", ".join(reaching)
             )
         if integration_policy == "owner_review":
             raise TaskContractError(
@@ -745,6 +762,26 @@ def compile_task_contract(
                 if (parent / "enginetailor").is_dir() and (parent / "orchestrate").is_dir()
             ),
             path.parent,
+        )
+
+    # A candidate that names a directory without the trailing slash declares no
+    # file at all: ``change_scope_clean`` compares the declaration as an exact
+    # set, so the entry would silently match nothing instead of covering the
+    # files the author meant.  Catch it while the task is being authored.
+    misdeclared = sorted(
+        entry
+        for entry in source_change_paths
+        if change_class == "candidate"
+        and not entry.endswith("/")
+        and (root / entry).is_dir()
+    )
+    if misdeclared:
+        raise TaskContractError(
+            "source_change_paths names a directory without a trailing slash, so it "
+            "declares nothing; write the subtree as "
+            + ", ".join(f"{entry}/" for entry in misdeclared)
+            + " or list its exact files: "
+            + ", ".join(misdeclared)
         )
 
     measurement_plan = None

@@ -462,6 +462,63 @@ class TaskContractTests(unittest.TestCase):
         )
         self.assertEqual(contract["policy"]["integration_policy"], "automated")
 
+    def test_v2_source_change_paths_carries_a_subtree_declaration(self):
+        with tempfile.TemporaryDirectory() as td:
+            root, task = self._repo(Path(td))
+            (root / "enginetailor" / "models" / "inkling2" / "overlay").mkdir(parents=True)
+            task.write_text(
+                V2_TASK.replace(
+                    "enginetailor/ops/attention.py,tests/test_attention.py",
+                    "enginetailor/models/inkling2/overlay/,enginetailor/ops/attention.py",
+                )
+            )
+            contract = compile_task_contract(task, strict=True, repo_root=root)
+
+        self.assertEqual(
+            contract["policy"]["source_change_paths"],
+            ["enginetailor/models/inkling2/overlay/", "enginetailor/ops/attention.py"],
+        )
+
+    def test_v2_candidate_rejects_a_subtree_over_protected_infrastructure(self):
+        for declared in (
+            "orchestrate/",
+            "tests/fixtures/",
+            "enginetailor/models/inkling2/",
+        ):
+            with self.subTest(declared=declared), tempfile.TemporaryDirectory() as td:
+                root, task = self._repo(Path(td))
+                (root / "enginetailor" / "models" / "inkling2").mkdir(parents=True)
+                task.write_text(
+                    V2_TASK.replace(
+                        "enginetailor/ops/attention.py,tests/test_attention.py",
+                        declared,
+                    )
+                )
+                with self.assertRaisesRegex(
+                    TaskContractError, "protected infrastructure"
+                ):
+                    compile_task_contract(task, strict=True, repo_root=root)
+
+    def test_v2_candidate_rejects_a_directory_without_the_trailing_slash(self):
+        with tempfile.TemporaryDirectory() as td:
+            root, task = self._repo(Path(td))
+            for declared in ("enginetailor/models/qwen3", "tasks"):
+                with self.subTest(declared=declared):
+                    task.write_text(
+                        V2_TASK.replace(
+                            "enginetailor/ops/attention.py,tests/test_attention.py",
+                            declared,
+                        )
+                    )
+                    with self.assertRaisesRegex(TaskContractError, "trailing slash"):
+                        compile_task_contract(task, strict=True, repo_root=root)
+
+            # The control: a path that is not a directory still compiles, so the
+            # new check cannot fire on a file the worker has yet to create.
+            task.write_text(V2_TASK)
+            contract = compile_task_contract(task, strict=True, repo_root=root)
+            self.assertEqual(contract["policy"]["change_class"], "candidate")
+
     def test_v3_compiles_quantization_and_quality_contracts(self):
         artifact = {
             "schema_version": 1,
