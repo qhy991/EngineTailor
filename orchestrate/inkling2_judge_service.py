@@ -101,6 +101,7 @@ def serve(config_path: Path, until: dt.datetime, poll_seconds: float = 3.0) -> N
         fcntl.flock(owner, fcntl.LOCK_EX | fcntl.LOCK_NB)
         write(QUEUE / "status.json", {"status": "running", "pid": os.getpid(), "until": until.isoformat(),
                                       "ledger": str(Path(config["evidence_root"]) / "ledger")})
+        os.chmod(QUEUE / "status.json", 0o644)
         try:
             while dt.datetime.now(dt.timezone.utc) < until:
                 for path in sorted(inbox().glob("*.json")):
