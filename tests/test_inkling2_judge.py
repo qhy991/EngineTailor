@@ -192,9 +192,11 @@ class SubmitTests(unittest.TestCase):
 class MemoryGuardTests(unittest.TestCase):
     """The ceiling is phys_footprint (includes Metal/KV), plus machine-wide free memory and swap."""
 
-    def server(self):
+    def server(self, swap_start: float = 0.0):
         s = judge.Server.__new__(judge.Server)
         s.max_rss = 0.0
+        s.guard = {}
+        s.swap_start = swap_start
         s.server_pid = lambda: 4242
         return s
 
@@ -213,18 +215,45 @@ class MemoryGuardTests(unittest.TestCase):
             s.check_memory(84.0)
         self.assertEqual(s.max_rss, 76.0)
 
-    def test_machine_swap_aborts_even_under_the_ceiling(self):
+    def test_machine_swap_occupancy_over_the_absolute_ceiling_aborts(self):
         with mock.patch.object(judge, "footprint_gb", return_value=30.0), \
                 mock.patch.object(judge, "free_gb", return_value=10.0), \
                 mock.patch.object(judge, "swap_used_gb", return_value=5.0):
             with self.assertRaises(MemoryError):
-                self.server().check_memory(84.0)
+                self.server(swap_start=5.0).check_memory(84.0)
 
-    def test_low_free_alone_is_not_an_abort_without_swap(self):
-        with mock.patch.object(judge, "footprint_gb", return_value=70.0), \
-                mock.patch.object(judge, "free_gb", return_value=2.0), \
+    def test_low_free_alone_is_not_an_abort(self):
+        # 2026-11-23 trial 1: free 0.51 GB, no paging, measured.
+        with mock.patch.object(judge, "footprint_gb", return_value=73.7), \
+                mock.patch.object(judge, "free_gb", return_value=0.51), \
                 mock.patch.object(judge, "swap_used_gb", return_value=0.0):
             self.server().check_memory(84.0)
+
+    def test_swap_occupancy_alone_is_not_an_abort(self):
+        # 2026-11-23 trial 3: 1.68 GB already parked, +0.22 GB during the run.
+        s = self.server(swap_start=1.68)
+        with mock.patch.object(judge, "footprint_gb", return_value=43.7), \
+                mock.patch.object(judge, "free_gb", return_value=1.58), \
+                mock.patch.object(judge, "swap_used_gb", return_value=1.90):
+            s.check_memory(84.0)
+        self.assertEqual(s.max_swap_growth, 0.22)
+
+    def test_swap_growth_during_a_low_free_trial_aborts(self):
+        # 2026-11-23 trial 2: 0.00 -> 1.68 GB paged during the run, free 0.10 GB.
+        with mock.patch.object(judge, "footprint_gb", return_value=70.9), \
+                mock.patch.object(judge, "free_gb", return_value=0.10), \
+                mock.patch.object(judge, "swap_used_gb", return_value=1.68):
+            with self.assertRaises(MemoryError) as caught:
+                self.server(swap_start=0.0).check_memory(84.0)
+        self.assertIn("+1.68 GB since trial start", str(caught.exception))
+
+    def test_guard_thresholds_come_from_the_memory_guard_config(self):
+        s = self.server(swap_start=0.0)
+        s.guard = {"max_swap_growth_gb": 4.0, "min_free_gb": 0.05}
+        with mock.patch.object(judge, "footprint_gb", return_value=70.0), \
+                mock.patch.object(judge, "free_gb", return_value=0.5), \
+                mock.patch.object(judge, "swap_used_gb", return_value=1.68):
+            s.check_memory(84.0)
 
 
 if __name__ == "__main__":

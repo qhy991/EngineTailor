@@ -260,6 +260,11 @@ class Server:
         self.launcher = overlay / "serve_candidate.sh"
         self.log = directory / "server.stdout.log"
         self.max_rss = 0.0
+        # Swap already resident before this trial is history, not pressure:
+        # macOS does not page it back in eagerly (owner note 2026-11-23T11:42+08).
+        # The guard therefore watches swap growth since the trial started.
+        self.guard = dict(config.get("memory_guard") or {})
+        self.swap_start = swap_used_gb()
         env = dict(os.environ, ENGINETAILOR_INKLING2_API_KEY=key, NO_PROXY="127.0.0.1,localhost",
                    no_proxy="127.0.0.1,localhost")
         env.pop("PYTHONPATH", None)
@@ -316,8 +321,15 @@ class Server:
         except OSError as exc:
             return {"error": type(exc).__name__}
 
-    def check_memory(self, ceiling_gb: float, min_free_gb: float = 3.0, max_swap_gb: float = 4.0) -> None:
-        """Abort before the box does: per-process footprint, plus machine-wide free memory and swap."""
+    def check_memory(self, ceiling_gb: float) -> None:
+        """Abort before the box does: per-process footprint, plus machine-wide free memory and swap.
+
+        Swapping means swap *growth during this trial* (default > 0.5 GB), not swap
+        occupancy left over from earlier work. The absolute swap ceiling still applies.
+        """
+        min_free_gb = float(self.guard.get("min_free_gb", 3.0))
+        max_swap_gb = float(self.guard.get("max_swap_gb", 4.0))
+        max_growth_gb = float(self.guard.get("max_swap_growth_gb", 0.5))
         pid = self.server_pid()
         if pid is not None:
             used = footprint_gb(pid)
@@ -325,12 +337,15 @@ class Server:
             if used > ceiling_gb:
                 raise MemoryError(f"omlx-server footprint {used} GB exceeded the {ceiling_gb} GB ceiling")
         free, swap = free_gb(), swap_used_gb()
+        growth = round(swap - self.swap_start, 2)
         self.min_free = min(getattr(self, "min_free", free), free)
         self.max_swap = max(getattr(self, "max_swap", 0.0), swap)
+        self.max_swap_growth = max(getattr(self, "max_swap_growth", 0.0), growth)
         if swap > max_swap_gb:
             raise MemoryError(f"machine swap {swap} GB exceeded {max_swap_gb} GB")
-        if free < min_free_gb and swap > 0.5:
-            raise MemoryError(f"machine free memory {free} GB below {min_free_gb} GB while swapping")
+        if free < min_free_gb and growth > max_growth_gb:
+            raise MemoryError(f"machine free memory {free} GB below {min_free_gb} GB while swapping "
+                              f"(swap +{growth} GB since trial start)")
 
     def stop(self) -> None:
         if self.process.poll() is None:
@@ -566,6 +581,8 @@ def submit(config: dict, candidate: str, tier: str, round_id: str, arm: str | No
             record["max_rss_gb"] = server.max_rss  # phys_footprint, see footprint_gb
             record["min_free_gb"] = getattr(server, "min_free", None)
             record["max_swap_gb"] = getattr(server, "max_swap", None)
+            record["swap_start_gb"] = getattr(server, "swap_start", None)
+            record["max_swap_growth_gb"] = getattr(server, "max_swap_growth", None)
             record["servers_after_stop"] = len(omlx_servers())
             record["port_after_stop"] = port_listeners()
         record["wall_s"] = round(time.time() - started, 1)
