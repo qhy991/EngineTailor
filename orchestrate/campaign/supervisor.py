@@ -553,6 +553,41 @@ def _finish_worker(st, task: dict) -> None:
     task["gpus"] = []
 
 
+_SLUG_PATH_CHARS = frozenset(
+    "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-"
+)
+
+
+def _worker_finalized_without_handoff(task: dict, slug: str) -> tuple[bool, str]:
+    """Report whether the worker's own finalizer gave up on the handoff.
+
+    ``hmz_worker.finalize`` writes RESULT.md, validates it against this same
+    contract, and only then records ``runs/<slug>/humanize/finalization.json``.
+    A receipt with ``handoff_passed`` false therefore means the worker has
+    stopped and cannot post anything else, which is what lets the supervisor
+    release the slot instead of holding it to the dispatch-pinned deadline.
+    """
+    worktree = task.get("worktree")
+    if not isinstance(worktree, str) or not worktree:
+        return False, "task has no worktree"
+    if (not isinstance(slug, str) or not slug or ".." in slug
+            or any(char not in _SLUG_PATH_CHARS for char in slug)):
+        return False, "task slug is not receipt-path safe"
+    receipt = Path(worktree) / "runs" / slug / "humanize" / "finalization.json"
+    try:
+        record = json.loads(receipt.read_text(errors="strict"))
+    except FileNotFoundError:
+        return False, "worker has not finalized"
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        return False, f"cannot read worker finalization receipt: {type(exc).__name__}"
+    if not isinstance(record, dict) or record.get("slug") != slug:
+        return False, "finalization receipt does not belong to this task"
+    if record.get("handoff_passed") is not False:
+        return False, "worker finalization passed its handoff"
+    reason = str(record.get("handoff_reason") or "no reason recorded")[:120]
+    return True, f"finalization handoff_passed=false: {reason}"
+
+
 def _stop_finished_worker_session(task: dict) -> tuple[bool, str]:
     """Stop worker mutation while retaining its GPU reservation.
 
@@ -694,6 +729,41 @@ def _tick_locked(name: str, do_verify: bool = True, do_merge: bool = True) -> li
                 notify.notify_event(name, ev)
                 emitted.append(ev)
                 continue
+        # A worker that has already finalized cannot post another handoff.  When
+        # its own receipt says that handoff failed, every branch below can only
+        # set a waiting reason and hold the worker slot to the dispatch-pinned
+        # deadline -- 90 idle minutes on native-runtime-parity-a (finalized
+        # 13:02:17Z, released 14:32:14Z).  Fail it here instead, on the same
+        # path the deadline branch uses, so the slot returns immediately.
+        if not task.get("worker_stopped_utc"):
+            finalized, finalized_reason = _worker_finalized_without_handoff(task, slug)
+            if finalized:
+                stopped, stop_error = _stop_finished_worker_session(task)
+                if not stopped:
+                    _fail_provenance(
+                        name, st, slug, task,
+                        f"worker finalized without a handoff; shutdown unconfirmed: {stop_error}",
+                        emitted, finish_worker=False,
+                    )
+                    continue
+                task["status"] = "failed"
+                _finish_worker(st, task)
+                _state.save(st)
+                ev = events.make_event(
+                    type="worker_timeout",
+                    slug=slug,
+                    verdict="FAIL",
+                    summary=(
+                        f"worker finalized without a passable handoff ({finalized_reason}); "
+                        f"released early instead of waiting for "
+                        f"{task.get('worker_executor_deadline_utc') or 'the worker timeout'}"
+                    ),
+                )
+                events.append(name, ev)
+                notify.notify_event(name, ev)
+                emitted.append(ev)
+                continue
+
         wt = Path(task["worktree"])
         result = wt / "RESULT.md"
 
