@@ -191,7 +191,13 @@ def change_scope_clean(
     change_class: str,
     source_change_paths: list[str] | tuple[str, ...],
 ) -> tuple[bool, str]:
-    """Enforce a v2 task's declared source boundary against its final diff."""
+    """Enforce a v2 task's declared source boundary against its final diff.
+
+    An entry with a trailing slash declares that directory's subtree; every
+    other entry is one exact file.  A directory written without the slash
+    declares no file at all, so it is rejected here instead of passing as a
+    no-op that never covers what the author meant.
+    """
 
     if not change_class:
         return True, "legacy task has no enforced source-change scope"
@@ -215,7 +221,25 @@ def change_scope_clean(
         declared = set(source_change_paths)
         if not declared:
             return False, "candidate task has no declared source_change_paths"
-        outside = sorted(paths - declared)
+        misdeclared = sorted(
+            entry
+            for entry in declared
+            if not entry.endswith("/") and (worktree / entry).is_dir()
+        )
+        if misdeclared:
+            return False, (
+                "candidate declares a directory without a trailing slash, which "
+                "covers no file; write the subtree as "
+                + ", ".join(f"{entry}/" for entry in misdeclared[:8])
+                + " or list its exact files"
+            )
+        subtrees = tuple(entry for entry in declared if entry.endswith("/"))
+        exact = declared - set(subtrees)
+        outside = sorted(
+            path
+            for path in paths
+            if path not in exact and not path.startswith(subtrees)
+        )
         if outside:
             return False, (
                 "candidate changed paths outside source_change_paths: "

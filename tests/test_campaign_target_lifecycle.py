@@ -419,6 +419,91 @@ def test_change_scope_enforces_candidate_paths_and_read_only_measurements(
     _git(repo, "worktree", "remove", "--force", str(task_wt))
 
 
+def test_change_scope_reads_a_trailing_slash_as_a_declared_subtree(
+    tmp_path: Path,
+) -> None:
+    repo = _repo(tmp_path)
+    task_wt = tmp_path / "task-subtree"
+    _git(repo, "worktree", "add", "-qb", "task/subtree", str(task_wt), "main")
+    base = _git(task_wt, "rev-parse", "HEAD")
+    (task_wt / "pkg" / "deep").mkdir(parents=True)
+    (task_wt / "pkg" / "one.py").write_text("ONE = 1\n")
+    (task_wt / "pkg" / "deep" / "two.py").write_text("TWO = 2\n")
+    (task_wt / "pkgx.py").write_text("PKGX = True\n")
+    _git(task_wt, "add", "pkg/one.py", "pkg/deep/two.py", "pkgx.py")
+    _git(task_wt, "commit", "-qm", "candidate")
+    candidate = _git(task_wt, "rev-parse", "HEAD")
+
+    # The subtree covers every depth below it and nothing beside it.
+    clean, reason = handoff.change_scope_clean(
+        task_wt,
+        base,
+        candidate,
+        change_class="candidate",
+        source_change_paths=["pkg/"],
+    )
+    assert not clean
+    assert "pkgx.py" in reason and "pkg/deep/two.py" not in reason
+
+    # One file named exactly does not cover its siblings.
+    clean, reason = handoff.change_scope_clean(
+        task_wt,
+        base,
+        candidate,
+        change_class="candidate",
+        source_change_paths=["pkg/one.py"],
+    )
+    assert not clean
+    assert "pkg/deep/two.py" in reason and "pkgx.py" in reason
+
+    clean, reason = handoff.change_scope_clean(
+        task_wt,
+        base,
+        candidate,
+        change_class="candidate",
+        source_change_paths=["pkg/", "pkgx.py"],
+    )
+    assert clean, reason
+    _git(repo, "worktree", "remove", "--force", str(task_wt))
+
+
+def test_change_scope_rejects_a_directory_declared_without_the_trailing_slash(
+    tmp_path: Path,
+) -> None:
+    repo = _repo(tmp_path)
+    task_wt = tmp_path / "task-bare-dir"
+    _git(repo, "worktree", "add", "-qb", "task/bare-dir", str(task_wt), "main")
+    base = _git(task_wt, "rev-parse", "HEAD")
+    (task_wt / "pkg").mkdir()
+    (task_wt / "pkg" / "one.py").write_text("ONE = 1\n")
+    _git(task_wt, "add", "pkg/one.py")
+    _git(task_wt, "commit", "-qm", "candidate")
+    candidate = _git(task_wt, "rev-parse", "HEAD")
+
+    # The entry the old check passed over silently: it names a directory, so the
+    # exact-set comparison matched no file and reported the author's own work as
+    # an out-of-scope change.
+    clean, reason = handoff.change_scope_clean(
+        task_wt,
+        base,
+        candidate,
+        change_class="candidate",
+        source_change_paths=["pkg"],
+    )
+    assert not clean
+    assert "trailing slash" in reason and "pkg/" in reason
+
+    clean, reason = handoff.change_scope_clean(
+        task_wt,
+        base,
+        candidate,
+        change_class="candidate",
+        source_change_paths=["pkg/one.py"],
+    )
+    assert clean, reason
+    _git(repo, "worktree", "remove", "--force", str(task_wt))
+
+
 def test_archive_only_policy_cannot_integrate_a_reported_win() -> None:
     decision = {"action": "merge", "reason": "verified win"}
     adjusted = merge._respect_integration_policy(
