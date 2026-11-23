@@ -265,6 +265,7 @@ class Server:
         # The guard therefore watches swap growth since the trial started.
         self.guard = dict(config.get("memory_guard") or {})
         self.swap_start = swap_used_gb()
+        self.stopped = False
         env = dict(os.environ, ENGINETAILOR_INKLING2_API_KEY=key, NO_PROXY="127.0.0.1,localhost",
                    no_proxy="127.0.0.1,localhost")
         env.pop("PYTHONPATH", None)
@@ -365,15 +366,34 @@ class Server:
                 self.process.wait(timeout=10)
 
 
+def _scorer_running(group: int) -> bool:
+    """True once the gate's teacher-forced reference scorer runs in the evaluator's process group."""
+    out = subprocess.run(["ps", "-axo", "pgid=,command="], capture_output=True, text=True).stdout
+    for line in out.splitlines():
+        fields = line.split(None, 1)
+        if len(fields) == 2 and fields[0] == str(group) and "reference_scorer.py" in fields[1]:
+            return True
+    return False
+
+
 def run_evaluator(argv: list[str], *, cwd: Path, env: dict, log: Path, server: Server,
-                  ceiling_gb: float, timeout_s: float) -> int:
-    """Run one unchanged lane evaluator, watching the server's RSS while it runs."""
+                  ceiling_gb: float, timeout_s: float, stop_server_for_scorer: bool = False) -> int:
+    """Run one unchanged lane evaluator, watching the server's RSS while it runs.
+
+    With ``stop_server_for_scorer`` the server is stopped as soon as the gate starts
+    ``reference_scorer.py``. gate.py makes no server call after ``teacher_forced`` begins
+    (``execute``: ``run_suite`` then ``teacher_forced`` then prints only). The 49 GB BF16 reference
+    then has the machine to itself instead of swapping beside the oMLX server (trials 2, 4, 6).
+    """
     with log.open("w") as stream:
         process = subprocess.Popen(argv, cwd=cwd, env=env, stdout=stream, stderr=subprocess.STDOUT,
                                    start_new_session=True)
         deadline = time.time() + timeout_s
         try:
             while process.poll() is None:
+                if stop_server_for_scorer and not server.stopped and _scorer_running(process.pid):
+                    server.stop()
+                    server.stopped = True
                 server.check_memory(ceiling_gb)
                 if time.time() > deadline:
                     raise TimeoutError(f"{argv[2]} exceeded {timeout_s:.0f} s")
@@ -500,6 +520,15 @@ def decide(tier: str, record: dict, noise: dict) -> tuple[str, str]:
     return "ADMITTED", f"suite {change:+.2%}"
 
 
+def _server_stats(record: dict, server: "Server", prefix: str) -> None:
+    """Memory covariates of one server lifetime; the e2e server keeps the unprefixed keys."""
+    record[prefix + "max_rss_gb"] = server.max_rss  # phys_footprint, see footprint_gb
+    record[prefix + "min_free_gb"] = getattr(server, "min_free", None)
+    record[prefix + "max_swap_gb"] = getattr(server, "max_swap", None)
+    record[prefix + "swap_start_gb"] = getattr(server, "swap_start", None)
+    record[prefix + "max_swap_growth_gb"] = getattr(server, "max_swap_growth", None)
+
+
 def submit(config: dict, candidate: str, tier: str, round_id: str, arm: str | None) -> dict:
     if tier not in TIERS:
         raise ValueError(f"tier must be one of {sorted(TIERS)}")
@@ -512,6 +541,7 @@ def submit(config: dict, candidate: str, tier: str, round_id: str, arm: str | No
               "semantic": None, "garbled": None, "max_rss_gb": None,
               "free_gb_before": free_gb(), "omlx_servers_before": len(omlx_servers())}
     server = None
+    correctness = False
     directory = None
     try:
         directory, checkout = freeze(config, candidate, round_id)
@@ -554,18 +584,40 @@ def submit(config: dict, candidate: str, tier: str, round_id: str, arm: str | No
                 raise RuntimeError(f"e2e exited {code}")
             record.update(summarize_e2e(e2e_out, Path(config[spec["baseline"]])))
             if spec["gate"]:
+                # Correctness runs on a fresh server of the same commit and arm. After the
+                # e100k cells the e2e server can hold 40-70 GB of pooled Metal buffers, and the
+                # gate's teacher-forced scorer loads the 49 GB BF16 reference beside it; on a
+                # 96 GB box that pair swaps (ledger trials 2 and 4 aborted exactly there).
+                # Latency is final at this point, so the swap-growth validity term does not
+                # apply; the footprint ceiling and an absolute swap ceiling still protect the box.
+                server.stop()
+                _server_stats(record, server, "")
+                server = None
+                guard = dict(config.get("memory_guard") or {})
+                correctness = True
                 for name, argv, pattern in (
                         ("gate", [python, "-m", "enginetailor.models.inkling2.gate"], r"^GATE (PASS|FAIL)"),
                         ("control", [python, "-m", "enginetailor.models.inkling2.gate", "--negative-control"],
                          r"^CONTROL (PASS|FAIL)"),
                         ("semantic", [python, "-m", "enginetailor.models.inkling2.semantic",
                                       "--out", str(directory / "semantic.json")], r"^SEMANTIC (PASS|FAIL)")):
+                    # A fresh server of the same commit and arm for each evaluator: gate and control
+                    # stop theirs while the reference scorer runs. Latency is final here, so the
+                    # swap-growth validity term does not apply; footprint and absolute swap still do.
+                    server = Server(checkout, config, directory / "correctness" / name, arm, key)
+                    server.guard = {"max_swap_gb": float(guard.get("correctness_max_swap_gb", 12.0)),
+                                    "max_swap_growth_gb": float("inf"),
+                                    "min_free_gb": float(guard.get("min_free_gb", 3.0))}
+                    record[f"{name}_server_pid"] = server.wait_ready(key)
                     log = directory / f"{name}.log"
                     run_evaluator(argv, cwd=checkout, env=env, log=log, server=server,
-                                  ceiling_gb=ceiling, timeout_s=3600)
+                                  ceiling_gb=ceiling, timeout_s=3600, stop_server_for_scorer=(name != "semantic"))
                     line = verdict_line(log, pattern)
                     record[name] = line.split()[1].rstrip(":") if line else "NO_VERDICT"
                     record[f"{name}_line"] = line
+                    server.stop()
+                    _server_stats(record, server, f"{name}_")
+                    server = None
             record["status"] = "measured"
     except Refused as exc:
         record["status"], record["reason"] = "refused", str(exc)
@@ -578,11 +630,7 @@ def submit(config: dict, candidate: str, tier: str, round_id: str, arm: str | No
     finally:
         if server is not None:
             server.stop()
-            record["max_rss_gb"] = server.max_rss  # phys_footprint, see footprint_gb
-            record["min_free_gb"] = getattr(server, "min_free", None)
-            record["max_swap_gb"] = getattr(server, "max_swap", None)
-            record["swap_start_gb"] = getattr(server, "swap_start", None)
-            record["max_swap_growth_gb"] = getattr(server, "max_swap_growth", None)
+            _server_stats(record, server, "correctness_" if correctness else "")  # aborted mid-phase
             record["servers_after_stop"] = len(omlx_servers())
             record["port_after_stop"] = port_listeners()
         record["wall_s"] = round(time.time() - started, 1)
