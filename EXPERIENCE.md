@@ -1025,3 +1025,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-11-23T08:07:38Z campaign-merge **p1-combine-ctx-r2** [STOP] gate=n/a — Humanize execution inconclusive
 
 - 2026-11-23T16:30:01Z campaign-merge **native-runtime-parity-b** [STOP] gate=n/a — K′ tested: e1k TTFT hypothesis CONFIRMED, e100k TPOT falsifier FIRED (once-per-request swap spike in the first sampled decode step); no judge trial on the task 
+
+- 2026-11-23T21:46:28Z campaign-merge **native-decode-graph-scope-b** [STOP] gate=n/a — Humanize execution inconclusive
