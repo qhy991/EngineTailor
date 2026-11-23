@@ -314,6 +314,23 @@ GATES = {
         max_shape_positionals=0,
         smoke_module="enginetailor.models.llamacpp.smoke_metal",
     ),
+    # Inkling-2-Mini through the external oMLX runtime on the Apple M5 Ultra.
+    # The module binds the two pinned checkpoint revisions by content address,
+    # the served model ids, the frozen prompt suite cut from this repository's
+    # own documentation, and an independent oracle produced outside oMLX.  The
+    # oracle pin is set (contracts.ORACLE_SHA256) and the gate still fails closed
+    # on it.  No flags: the workload,
+    # the arm and the corruption fraction are module-frozen, and the control is
+    # the flag form that must convict half the positions.  The declared
+    # precision is the closest registered name for a mixed NVFP4/MXFP8/BF16
+    # checkpoint, not an exact description of the layout -- flagged in
+    # targets/inkling2-mini-m5ultra-v1/ecosystem/review.md.
+    "enginetailor.models.inkling2.gate": GateCapability(
+        precisions=frozenset({"mlx_affine_q4_mixed_bf16"}),
+        allowed_flags=frozenset(),
+        max_shape_positionals=0,
+        smoke_module="enginetailor.models.inkling2.smoke",
+    ),
 }
 
 _POSITIVE_INT_RE = re.compile(r"[1-9][0-9]*\Z")
