@@ -1015,3 +1015,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-11-22T15:14:41Z campaign-merge **p1-prefill-attn-attribution** [STOP] gate=n/a — Humanize execution inconclusive
 
 - 2026-11-23T02:54:49Z campaign-merge **p1-mtp-fixed-judge** [STOP] gate=n/a — Launcher candidate 4a50df6c built and committed (exact source_change_paths), but the trusted judge is infrastructure-blocked this turn (sandbox denies ledger wr
+
+- 2026-11-23T04:33:30Z campaign-merge **p1-decode-commit-judge** [STOP] gate=n/a — Humanize execution inconclusive
