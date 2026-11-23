@@ -331,6 +331,25 @@ GATES = {
         max_shape_positionals=0,
         smoke_module="enginetailor.models.inkling2.smoke",
     ),
+    # Inkling-2-Mini through EngineTailor's in-tree native engine (campaign
+    # inkling2-native-m5ultra). Acceptance is the pinned native judge's own
+    # full-tier ADMITTED receipt for the exact commit: the module hash-pins the
+    # judge config, recomputes the trusted evaluator digest from the runtime
+    # worktree, re-derives the verdict from judge-written numbers, and fails on
+    # any measured full-tier trial of the commit that is not ADMITTED. It runs
+    # no model; the control convicts perturbed copies of the real evidence.
+    # Registered by the campaign manager under owner delegation
+    # (campaigns/inkling2-native-m5ultra/OWNER-NOTE-20261124T0716-manager-decides.md).
+    # Trusted entry: the module bytes run from the control checkout, so task
+    # bases that predate it are judged by the same reviewed code.
+    "enginetailor.models.inkling2.gate_native_judge": GateCapability(
+        precisions=frozenset({"mlx_affine_q4_mixed_bf16"}),
+        allowed_flags=frozenset(),
+        max_shape_positionals=0,
+        smoke_module="enginetailor.models.inkling2.smoke",
+        trusted_entry=True,
+        default_timeout_seconds=600,
+    ),
 }
 
 _POSITIVE_INT_RE = re.compile(r"[1-9][0-9]*\Z")

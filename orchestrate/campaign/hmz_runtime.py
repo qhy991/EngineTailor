@@ -152,6 +152,47 @@ def bounded_agent(spec: str, *, member: str | None = None, workspace: Path | Non
     return HarnessDriver(parsed, BoundedAgent, config, backends.named(backend))
 
 
+_REPO = Path(__file__).resolve().parents[2]
+_OWN_CODE = _REPO / "orchestrate"
+
+
+def error_detail(exc: BaseException, *, frames: int = 8) -> dict[str, Any]:
+    """Diagnostic metadata for a failed host or worker, safe to keep in a receipt.
+
+    SDK and CLI text can carry remote error bodies, so foreign exception text
+    is never kept. The receipt records the exception chain's types, where the
+    innermost exception was raised (file:line:function, repository- or
+    package-relative), and the message only when that frame is EngineTailor's
+    own ``orchestrate`` code, whose messages are fixed strings and local paths.
+    """
+    import traceback
+
+    chain, seen, current = [], set(), exc
+    while current is not None and id(current) not in seen and len(chain) < 6:
+        seen.add(id(current))
+        chain.append(type(current).__name__)
+        current = current.__cause__ or current.__context__
+    sites = []
+    for frame in traceback.extract_tb(exc.__traceback__)[-frames:]:
+        path = Path(frame.filename)
+        try:
+            shown = path.resolve().relative_to(_REPO).as_posix()
+        except ValueError:
+            parts = path.parts
+            shown = "/".join(parts[parts.index("site-packages") + 1:]) if "site-packages" in parts else path.name
+        sites.append(f"{shown}:{frame.lineno}:{frame.name}")
+    detail: dict[str, Any] = {"error_chain": chain, "error_frames": sites}
+    raised = traceback.extract_tb(exc.__traceback__)
+    if raised:
+        try:
+            own = Path(raised[-1].filename).resolve().is_relative_to(_OWN_CODE)
+        except OSError:
+            own = False
+        if own:
+            detail["error_message"] = str(exc)[:400]
+    return detail
+
+
 def write_receipt(path: Path, receipt: dict[str, Any]) -> None:
     temporary = path.with_suffix(".tmp")
     temporary.write_text(json.dumps(receipt, indent=2) + "\n")

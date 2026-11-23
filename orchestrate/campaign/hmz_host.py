@@ -21,7 +21,7 @@ import threading
 import time
 from typing import Any
 
-from orchestrate.campaign.hmz_runtime import bounded_agent, write_receipt
+from orchestrate.campaign.hmz_runtime import bounded_agent, error_detail, write_receipt
 
 ACTIVITY_SECONDS = 600
 CLEANUP_SECONDS = 8
@@ -122,6 +122,10 @@ def turn_contract(task: str, stop_file: Path, turn_timeout: float, *, roles: int
         "Run every registered benchmark, gate or semantic collection in the foreground. "
         f"{device}"
         "Read the current campaign state at the start of every turn. "
+        "The TASK-DONE line ends the execution only when the report passes its handoff check: write it last, "
+        "then run the task's worker_handoff command and fix every HANDOFF BLOCKED reason in the same turn. "
+        f"The host records its own check in {stop_file.parent / 'handoff-check.json'}; when that file says "
+        "ready false, fix the reported problem before anything else. "
         f"This turn has at most {turn_timeout:g} seconds. "
         "If the campaign is terminal, record RESULT.md and HANDOFF.md in the workspace "
         "and return. Only the trusted service or root may create the caller-owned "
@@ -296,7 +300,7 @@ def run_flow(*, workspace: Path, task: str, deadline: float, receipt_path: Path,
                                    stop_reason=stop_reason)
         except BaseException as exc:
             failure = exc
-            receipt.update(status="failed", error=type(exc).__name__)
+            receipt.update(status="failed", error=type(exc).__name__, **error_detail(exc))
         finally:
             try:
                 if run is not None:
@@ -318,7 +322,8 @@ def run_flow(*, workspace: Path, task: str, deadline: float, receipt_path: Path,
                         receipt["epic_status"] = epic.how if epic else None
             except BaseException as exc:
                 failure = failure or exc
-                receipt.update(status="failed", cleanup_error=type(exc).__name__)
+                receipt.update(status="failed", cleanup_error=type(exc).__name__,
+                               cleanup_detail=error_detail(exc))
             finally:
                 for sig, handler in handlers.items():
                     signal.signal(sig, handler)
