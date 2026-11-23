@@ -1,0 +1,183 @@
+"""Inkling2 judge: every outcome is one ledger row; the judge alone decides admission."""
+from __future__ import annotations
+
+import csv
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from orchestrate import inkling2_judge as judge  # noqa: E402
+
+NOISE = {"ttft": 0.01, "tpot": 0.04, "suite": 0.01}
+
+
+def _git(repo, *args):
+    return subprocess.check_output(["git", "-C", str(repo), *args], text=True).strip()
+
+
+class LedgerTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.config = {"evidence_root": self.tmp.name}
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def record(self, **fields):
+        base = {"utc": "2026-11-23T00:00:00Z", "round": "r", "tier": "full", "status": "measured",
+                "verdict": "ADMITTED", "suite_request_latency_s": 700.0,
+                "cells": {"e1k/o1024": {"tpot_ms": 19.0, "ttft_s": 0.4}}}
+        return {**base, **fields}
+
+    def test_rows_are_numbered_and_mirrored_in_csv(self):
+        self.assertEqual(judge.append_trial(self.config, self.record(round="a")), 1)
+        self.assertEqual(judge.append_trial(self.config, self.record(round="b", status="error",
+                                                                     verdict="NO_RESULT")), 2)
+        ledger = Path(self.tmp.name) / "ledger"
+        trials = judge.read_trials(ledger)
+        self.assertEqual([t["trial"] for t in trials], [1, 2])
+        rows = list(csv.DictReader((ledger / "trials.csv").open()))
+        self.assertEqual([r["round"] for r in rows], ["a", "b"])
+        self.assertEqual(rows[0]["e1k/o1024:tpot_ms"], "19.0")
+
+    def test_concurrent_appends_never_interleave(self):
+        threads = [threading.Thread(target=judge.append_trial,
+                                    args=(self.config, self.record(round=f"r{i}"))) for i in range(12)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        trials = judge.read_trials(Path(self.tmp.name) / "ledger")
+        self.assertEqual(sorted(t["trial"] for t in trials), list(range(1, 13)))
+
+    def test_progress_tracks_only_admitted_full_trials(self):
+        judge.append_trial(self.config, self.record(round="a", suite_request_latency_s=720.0))
+        judge.append_trial(self.config, self.record(round="b", tier="fast", verdict="SCREENED",
+                                                    suite_request_latency_s=100.0))
+        judge.append_trial(self.config, self.record(round="c", verdict="REJECTED",
+                                                    suite_request_latency_s=600.0))
+        judge.append_trial(self.config, self.record(round="d", suite_request_latency_s=690.0))
+        rows = list(csv.DictReader((Path(self.tmp.name) / "ledger" / "progress.csv").open()))
+        self.assertEqual([r["best_admitted_suite_s"] for r in rows], ["720.0", "720.0", "720.0", "690.0"])
+        self.assertEqual(judge.best(self.config)["round"], "d")
+
+
+class DecisionTests(unittest.TestCase):
+    def measured(self, **fields):
+        base = {"status": "measured", "garbled": 0, "gate": "PASS", "control": "PASS", "semantic": "PASS",
+                "suite_change": -0.05,
+                "cell_changes": {"e1k/o1024": {"ttft_s": 0.0, "tpot_ms": -0.05}}}
+        return {**base, **fields}
+
+    def test_fast_never_admits(self):
+        self.assertEqual(judge.decide("fast", self.measured(), NOISE)[0], "SCREENED")
+
+    def test_full_admits_only_with_all_checks_and_a_gain(self):
+        self.assertEqual(judge.decide("full", self.measured(), NOISE)[0], "ADMITTED")
+        self.assertEqual(judge.decide("full", self.measured(gate="FAIL"), NOISE)[0], "REJECTED")
+        self.assertEqual(judge.decide("full", self.measured(semantic="FAIL"), NOISE)[0], "REJECTED")
+        self.assertEqual(judge.decide("full", self.measured(garbled=1), NOISE)[0], "REJECTED")
+        self.assertEqual(judge.decide("full", self.measured(suite_change=-0.005), NOISE)[0], "NOT_SIGNIFICANT")
+
+    def test_a_cell_regression_beyond_noise_rejects_a_suite_gain(self):
+        regressed = self.measured(cell_changes={"e100k/o1024": {"ttft_s": 0.02, "tpot_ms": -0.1}})
+        self.assertEqual(judge.decide("full", regressed, NOISE)[0], "REJECTED")
+
+    def test_unmeasured_outcomes_are_no_result(self):
+        self.assertEqual(judge.decide("full", {"status": "memory_abort", "reason": "rss"}, NOISE),
+                         ("NO_RESULT", "rss"))
+
+
+class SubmitTests(unittest.TestCase):
+    """The submit path records refused and failed trials; no model is ever started here."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        root = Path(self.tmp.name)
+        self.repo = root / "repo"
+        self.repo.mkdir()
+        _git(self.repo, "init", "-q", "-b", "lane")
+        _git(self.repo, "config", "user.email", "t@t")
+        _git(self.repo, "config", "user.name", "t")
+        (self.repo / "evaluator.py").write_text("print('trusted')\n")
+        _git(self.repo, "add", ".")
+        _git(self.repo, "commit", "-qm", "lane")
+        baseline = root / "baseline.json"
+        baseline.write_text("{}")
+        self.config = {"repository": str(self.repo), "lane_branch": "lane",
+                       "evidence_root": str(root / "evidence"), "overlay_path": "overlay",
+                       "quick_baseline": str(baseline), "full_baseline": str(baseline),
+                       "lane_python": sys.executable, "key_env_file": str(root / "key.env"),
+                       "memory_ceiling_gb": 40, "evaluator_paths": ["evaluator.py"]}
+
+    def tearDown(self):
+        subprocess.run(["git", "-C", str(self.repo), "worktree", "prune"], capture_output=True)
+        self.tmp.cleanup()
+
+    def commit(self, name, text):
+        (self.repo / name).write_text(text)
+        _git(self.repo, "add", ".")
+        _git(self.repo, "commit", "-qm", name)
+        return _git(self.repo, "rev-parse", "HEAD")
+
+    def test_candidate_that_edits_an_evaluator_is_refused_and_recorded(self):
+        _git(self.repo, "checkout", "-qb", "task")
+        candidate = self.commit("evaluator.py", "print('rigged')\n")
+        record = judge.submit(self.config, candidate, "fast", "rigged", None)
+        self.assertEqual(record["status"], "refused")
+        self.assertIn("trusted evaluator", record["reason"])
+        self.assertEqual(record["trial"], 1)
+
+    def test_busy_device_is_refused_before_any_server_starts(self):
+        _git(self.repo, "checkout", "-qb", "task")
+        candidate = self.commit("candidate.txt", "x\n")
+        with mock.patch.object(judge, "omlx_servers", return_value=[4242]), \
+                mock.patch.object(judge, "acquired_locks") as locks, \
+                mock.patch.object(judge, "Server") as server:
+            locks.return_value.__enter__.return_value = ()
+            record = judge.submit(self.config, candidate, "full", "busy", None)
+        server.assert_not_called()
+        self.assertEqual(record["status"], "refused")
+        self.assertEqual(record["verdict"], "NO_RESULT")
+        receipt = json.loads((Path(record["evidence"]) / "receipt.json").read_text())
+        self.assertEqual(receipt["trial"], record["trial"])
+
+    def test_candidate_not_on_the_lane_is_rejected_as_an_error_row(self):
+        _git(self.repo, "checkout", "-q", "--orphan", "stray")
+        candidate = self.commit("other.txt", "y\n")
+        record = judge.submit(self.config, candidate, "fast", "stray", None)
+        self.assertEqual(record["status"], "error")
+        self.assertIn("no history with the lane", record["reason"])
+
+    def test_candidate_forked_from_an_older_lane_commit_is_accepted_for_measurement(self):
+        _git(self.repo, "checkout", "-qb", "task")
+        candidate = self.commit("candidate.txt", "x\n")
+        _git(self.repo, "checkout", "-q", "lane")
+        self.commit("lane-moved.txt", "z\n")
+        with mock.patch.object(judge, "omlx_servers", return_value=[7]), \
+                mock.patch.object(judge, "acquired_locks") as locks:
+            locks.return_value.__enter__.return_value = ()
+            record = judge.submit(self.config, candidate, "fast", "older", None)
+        self.assertEqual(record["status"], "refused")
+        self.assertIn("device not clean", record["reason"])
+
+    def test_reused_round_identifier_cannot_overwrite_evidence(self):
+        _git(self.repo, "checkout", "-qb", "task")
+        candidate = self.commit("candidate.txt", "x\n")
+        with mock.patch.object(judge, "omlx_servers", return_value=[1]), \
+                mock.patch.object(judge, "acquired_locks") as locks:
+            locks.return_value.__enter__.return_value = ()
+            judge.submit(self.config, candidate, "fast", "same", None)
+            second = judge.submit(self.config, candidate, "fast", "same", None)
+        self.assertEqual(second["status"], "error")
+        self.assertEqual(second["trial"], 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
