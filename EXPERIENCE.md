@@ -1027,3 +1027,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-11-23T16:30:01Z campaign-merge **native-runtime-parity-b** [STOP] gate=n/a — K′ tested: e1k TTFT hypothesis CONFIRMED, e100k TPOT falsifier FIRED (once-per-request swap spike in the first sampled decode step); no judge trial on the task 
 
 - 2026-11-23T21:46:28Z campaign-merge **native-decode-graph-scope-b** [STOP] gate=n/a — Humanize execution inconclusive
+
+- 2026-11-23T23:46:06Z campaign-merge **native-decode-dispatch-fusion-a** [STOP] gate=n/a suite_request_latency_s 703.78->699.83 — Rung-0 TTFT fix confirmed (e10k 2.85 s); Rung 1 timeline shows a host-bound decode step; Rung 2a fused whole-visit REJECTED on exactness+speed; no Rung-2 kernel
