@@ -78,6 +78,23 @@ class QueueTests(unittest.TestCase):
         self.assertEqual(json.loads((service.receipts() / "a-1.json").read_text())["status"], "rejected")
         self.assertEqual(calls, ["b-1"])
 
+    def test_native_engine_dispatches_to_the_native_judge(self):
+        calls = []
+
+        def native_submit(config, candidate, tier, round_id):
+            calls.append((candidate, tier, round_id))
+            return {"trial": 1, "status": "measured", "verdict": "SCREENED", "cells": {}}
+        self.drop("n-1", {"id": "n-1", "candidate": COMMIT, "tier": "fast"})
+        until = service.dt.datetime.now(service.dt.timezone.utc) + service.dt.timedelta(seconds=2)
+        from orchestrate import inkling2_native_judge as native
+        with mock.patch.object(service.judge, "load_config", return_value={"evidence_root": self.tmp.name}), \
+                mock.patch.object(native, "submit", side_effect=native_submit), \
+                mock.patch.object(service.judge, "submit") as omlx_submit:
+            service.serve(Path("cfg"), until, poll_seconds=0.2, engine="native")
+        omlx_submit.assert_not_called()
+        self.assertEqual(calls, [(COMMIT, "fast", "n-1")])
+        self.assertEqual(json.loads((service.QUEUE / "status.json").read_text())["engine"], "native")
+
     def test_client_refuses_without_a_running_service_and_on_duplicate_ids(self):
         self.assertEqual(service.request("c-1", COMMIT, "fast", None, False, 1), 2)
         service.QUEUE.mkdir(parents=True)

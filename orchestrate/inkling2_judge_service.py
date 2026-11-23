@@ -43,6 +43,16 @@ from orchestrate import inkling2_judge as judge  # noqa: E402
 from orchestrate.measurement_queue import write  # noqa: E402
 
 QUEUE = Path("/tmp") / f"enginetailor-inkling2-judge-{os.getuid()}"
+# Which judge drains the queue. "native" runs the in-tree engine (inkling2_native_judge)
+# and uses its own queue directory, so oMLX and native requests can never mix.
+QUEUES = {"omlx": QUEUE, "native": Path("/tmp") / f"enginetailor-inkling2-native-judge-{os.getuid()}"}
+
+
+def _submit(engine: str, config: dict, request: dict) -> dict:
+    if engine == "native":
+        from orchestrate import inkling2_native_judge as native
+        return native.submit(config, request["candidate"], request["tier"], request["id"])
+    return judge.submit(config, request["candidate"], request["tier"], request["id"], request.get("arm"))
 ID_RE = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}\Z")
 ARM_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,31}\Z")
 FIELDS = {"id", "candidate", "tier", "arm"}
@@ -91,7 +101,7 @@ def summary(record: dict) -> dict:
     return out
 
 
-def serve(config_path: Path, until: dt.datetime, poll_seconds: float = 3.0) -> None:
+def serve(config_path: Path, until: dt.datetime, poll_seconds: float = 3.0, engine: str = "omlx") -> None:
     config = judge.load_config(config_path)
     for directory in (inbox(), receipts()):
         directory.mkdir(parents=True, exist_ok=True)
@@ -100,6 +110,7 @@ def serve(config_path: Path, until: dt.datetime, poll_seconds: float = 3.0) -> N
     with (QUEUE / "service.lock").open("a") as owner:
         fcntl.flock(owner, fcntl.LOCK_EX | fcntl.LOCK_NB)
         write(QUEUE / "status.json", {"status": "running", "pid": os.getpid(), "until": until.isoformat(),
+                                      "engine": engine,
                                       "ledger": str(Path(config["evidence_root"]) / "ledger")})
         os.chmod(QUEUE / "status.json", 0o644)
         try:
@@ -113,8 +124,7 @@ def serve(config_path: Path, until: dt.datetime, poll_seconds: float = 3.0) -> N
                         request = parse(path)
                         # Re-read the config every request: a re-pinned judge or baseline applies at once.
                         config = judge.load_config(config_path)
-                        record = judge.submit(config, request["candidate"], request["tier"],
-                                              request["id"], request.get("arm"))
+                        record = _submit(engine, config, request)
                         write(receipt, {"status": "done", "finished_utc": judge.now(), **summary(record)})
                     except Exception as exc:  # noqa: BLE001 -- a bad request must not stop the service
                         write(receipt, {"status": "rejected", "finished_utc": judge.now(),
@@ -159,6 +169,8 @@ def request(request_id: str, candidate: str, tier: str, arm: str | None, wait: b
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--config", type=Path)
+    parser.add_argument("--engine", choices=sorted(QUEUES), default="omlx",
+                        help="omlx: oMLX server judge (default, historical); native: in-tree engine judge")
     sub = parser.add_subparsers(dest="action", required=True)
     s = sub.add_parser("serve")
     s.add_argument("--until", required=True, help="UTC deadline, e.g. 2026-11-23T10:42:03Z")
@@ -170,11 +182,13 @@ def main() -> int:
     r.add_argument("--wait", action="store_true")
     r.add_argument("--timeout", type=float, default=4 * 3600)
     args = parser.parse_args()
+    global QUEUE
+    QUEUE = QUEUES[args.engine]
     if args.action == "serve":
         if args.config is None:
             parser.error("serve requires --config")
         until = dt.datetime.fromisoformat(args.until.replace("Z", "+00:00"))
-        serve(args.config, until)
+        serve(args.config, until, engine=args.engine)
         return 0
     return request(args.id, args.candidate, args.tier, args.arm, args.wait, args.timeout)
 
