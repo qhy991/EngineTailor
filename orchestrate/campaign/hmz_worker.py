@@ -24,7 +24,7 @@ from . import hmz_executor as executor
 from . import worker_handoff
 from .collect import parse_front_matter
 from .hmz_host import _Descendants
-from .hmz_runtime import write_receipt
+from .hmz_runtime import error_detail, write_receipt
 
 
 # Fixed-flow executors kept for already compiled tasks; ``hmz`` takes the
@@ -112,6 +112,59 @@ def finalize(workspace: Path, slug: str, directory: Path, receipt: dict) -> dict
     return report
 
 
+# A TASK-DONE line on a report that fails its own handoff check does not end
+# the agent: it keeps working (the task tells it to run worker_handoff after the
+# marker and fix every HANDOFF BLOCKED reason). The host re-checks at most every
+# HANDOFF_RECHECK_SECONDS and records the result for the agent in
+# runs/<slug>/humanize/handoff-check.json. After HANDOFF_GRACE_SECONDS of an
+# unfixed marker it stops as before and the finalizer decides.
+HANDOFF_RECHECK_SECONDS = 10.0
+HANDOFF_GRACE_SECONDS = 1800.0
+
+
+class _HandoffGate:
+    """Decide when a worker's RESULT.md marker really ends the execution."""
+
+    def __init__(self, workspace: Path, slug: str, directory: Path, *, clock=time.monotonic,
+                 validate=None, recheck: float | None = None, grace: float | None = None):
+        self.workspace, self.slug, self.directory, self.clock = workspace, slug, directory, clock
+        self.validate = validate or worker_handoff.validate
+        self.recheck = HANDOFF_RECHECK_SECONDS if recheck is None else recheck
+        self.grace = HANDOFF_GRACE_SECONDS if grace is None else grace
+        self.marked_since = None
+        self.checked_at = None
+
+    def _marked(self) -> bool:
+        report = self.workspace / 'RESULT.md'
+        try:
+            return (report.is_file() and not report.is_symlink()
+                    and report.read_text().rstrip().endswith(f'TASK-DONE {self.slug}'))
+        except (OSError, UnicodeError):
+            return False
+
+    def finished(self) -> bool:
+        now = self.clock()
+        if not self._marked():
+            self.marked_since = self.checked_at = None
+            return False
+        if self.marked_since is None:
+            self.marked_since = now
+        if self.checked_at is not None and now - self.checked_at < self.recheck:
+            return False
+        self.checked_at = now
+        try:
+            ready, reason = self.validate(self.workspace, self.slug)
+        except Exception as exc:  # noqa: BLE001 -- a broken check must not hang the host
+            ready, reason = False, f'handoff check raised {type(exc).__name__}'
+        expired = now - self.marked_since >= self.grace
+        write_receipt(self.directory / 'handoff-check.json', {
+            'schema_version': 1, 'slug': self.slug, 'ready': bool(ready), 'reason': str(reason)[:500],
+            'checked_utc': dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+            'marker_age_seconds': round(now - self.marked_since, 1), 'grace_seconds': self.grace,
+            'stopping': bool(ready) or expired})
+        return bool(ready) or expired
+
+
 def run_worker(workspace: Path, slug: str, deadline_utc: str, agent: str, python: str) -> int:
     workspace = workspace.resolve()
     directory = evidence_directory(workspace, slug)
@@ -145,6 +198,7 @@ def run_worker(workspace: Path, slug: str, deadline_utc: str, agent: str, python
                              hours=(deadline - time.time()) / 3600,
                              dispatch_deadline=deadline, control_directory=directory)
             executor.start(workspace, control_directory=directory)
+            gate = _HandoffGate(workspace, slug, directory)
             while True:
                 descendants.capture()
                 current = executor.status(workspace, control_directory=directory)
@@ -152,13 +206,11 @@ def run_worker(workspace: Path, slug: str, deadline_utc: str, agent: str, python
                 write_receipt(directory / 'worker-host.json', receipt)
                 if not current['process_alive']:
                     break
-                report = workspace / 'RESULT.md'
-                finished = report.is_file() and report.read_text().rstrip().endswith(f'TASK-DONE {slug}')
-                if finished or time.time() >= deadline:
+                if gate.finished() or time.time() >= deadline:
                     break
                 time.sleep(.2)
         except BaseException as exc:
-            receipt.update(status='failed', error=type(exc).__name__)
+            receipt.update(status='failed', error=type(exc).__name__, **error_detail(exc))
         finally:
             try:
                 if descendants is not None:

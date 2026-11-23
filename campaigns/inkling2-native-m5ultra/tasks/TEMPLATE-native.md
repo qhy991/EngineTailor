@@ -35,8 +35,8 @@ ecosystem_candidate_ids: "mlx,omlx"
 win_bar: "ENABLE = an ADMITTED full-tier native judge trial on the exact candidate commit: semantic PASS, 0 garbled, no cell TTFT regression > 2%, suite gain > 3% vs the oMLX MTP-off baseline; cite the ledger trial number. WIN = the same with >= 5% suite gain"
 headroom_citation: "runs/inkling2-native-m5ultra/validation/VALIDATION.md: native quick tier +9.6..10.5% behind oMLX MTP-off; e100k prefill 1790-1839 vs ~2145 tok/s (-17%); decode ~5% slower; prefill faster up to 10k"
 budget_limit: "one bounded hmz worker task inside the 24 h campaign window; worker_wall_minutes as declared; no self-extension"
-gate_module: enginetailor.models.inkling2.gate
-gate_command: "python -m enginetailor.models.inkling2.gate"
+gate_module: enginetailor.models.inkling2.gate_native_judge
+gate_command: "python -m enginetailor.models.inkling2.gate_native_judge"
 precision: mlx_affine_q4_mixed_bf16
 fp8_baseline_attr: ""
 worker_wall_minutes: 210

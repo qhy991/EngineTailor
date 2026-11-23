@@ -182,3 +182,98 @@ def test_execution_plan_keeps_fixed_flows_and_takes_the_managers_own():
                     'protect': [Path('/srv/trusted/baseline.json')]}
     with pytest.raises(ValueError, match='Humanize executor'):
         execution_plan({'worker_executor': 'spawn'})
+
+
+class _Clock:
+    def __init__(self):
+        self.now = 0.0
+    def __call__(self):
+        return self.now
+
+
+def test_an_invalid_marker_keeps_the_agent_running_until_fixed(tmp_path):
+    directory = tmp_path / 'humanize'
+    directory.mkdir()
+    (tmp_path / 'RESULT.md').write_text('---\nslug: sample\n===\nTASK-DONE sample\n')
+    answers = iter([(False, 'RESULT front matter must declare recipe_outcomes'), (True, 'ready')])
+    clock = _Clock()
+    gate = worker._HandoffGate(tmp_path, 'sample', directory, clock=clock,
+                               validate=lambda *a: next(answers), recheck=10, grace=1800)
+    assert gate.finished() is False
+    check = json.loads((directory / 'handoff-check.json').read_text())
+    assert check['ready'] is False and 'recipe_outcomes' in check['reason'] and check['stopping'] is False
+    clock.now = 5
+    assert gate.finished() is False  # no re-check inside the interval
+    clock.now = 11
+    assert gate.finished() is True
+    assert json.loads((directory / 'handoff-check.json').read_text())['ready'] is True
+
+
+def test_an_unfixed_marker_stops_after_the_grace_period(tmp_path):
+    directory = tmp_path / 'humanize'
+    directory.mkdir()
+    (tmp_path / 'RESULT.md').write_text('broken\nTASK-DONE sample\n')
+    clock = _Clock()
+    gate = worker._HandoffGate(tmp_path, 'sample', directory, clock=clock,
+                               validate=lambda *a: (False, 'broken'), recheck=10, grace=30)
+    assert gate.finished() is False
+    clock.now = 29
+    assert gate.finished() is False
+    clock.now = 40
+    assert gate.finished() is True
+    assert json.loads((directory / 'handoff-check.json').read_text())['stopping'] is True
+
+
+def test_no_marker_never_validates_and_a_removed_marker_resets(tmp_path):
+    directory = tmp_path / 'humanize'
+    directory.mkdir()
+    calls = []
+    clock = _Clock()
+    gate = worker._HandoffGate(tmp_path, 'sample', directory, clock=clock,
+                               validate=lambda *a: calls.append(1) or (False, 'x'), recheck=0, grace=30)
+    assert gate.finished() is False and calls == []
+    (tmp_path / 'RESULT.md').write_text('draft\nTASK-DONE sample\n')
+    assert gate.finished() is False and gate.marked_since == 0.0
+    (tmp_path / 'RESULT.md').write_text('draft without the marker\n')
+    clock.now = 100
+    assert gate.finished() is False and gate.marked_since is None
+
+
+def test_a_raising_check_is_a_failed_check(tmp_path):
+    directory = tmp_path / 'humanize'
+    directory.mkdir()
+    (tmp_path / 'RESULT.md').write_text('x\nTASK-DONE sample\n')
+    def boom(*args):
+        raise RuntimeError('sk-secret')
+    gate = worker._HandoffGate(tmp_path, 'sample', directory, clock=_Clock(), validate=boom, recheck=0, grace=60)
+    assert gate.finished() is False
+    text = (directory / 'handoff-check.json').read_text()
+    assert 'RuntimeError' in text and 'sk-secret' not in text
+
+
+def test_failed_preparation_keeps_its_own_error_site_and_message(tmp_path, monkeypatch):
+    git, directory = repository(tmp_path)
+    def prepare(*args, **kwargs):
+        worker.executor.digest(tmp_path / 'missing-source')
+    monkeypatch.setattr(worker.executor, 'prepare', prepare)
+    deadline = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=5)).strftime('%Y-%m-%dT%H:%M:%SZ')
+    worker.run_worker(tmp_path, 'sample', deadline, 'claude/model:xhigh', '/python')
+    receipt = json.loads((directory / 'worker-host.json').read_text())
+    assert receipt['error'] == 'FileNotFoundError'
+    assert any(site.startswith('orchestrate/campaign/hmz_executor.py:') for site in receipt['error_frames'])
+    assert 'error_message' not in receipt  # raised inside pathlib, not EngineTailor code
+
+
+def test_error_detail_keeps_own_messages_only():
+    from orchestrate.campaign.hmz_runtime import error_detail
+    try:
+        worker.execution_plan({'worker_executor': 'not-an-executor'})
+    except Exception as exc:  # noqa: BLE001
+        own = error_detail(exc)
+    assert own['error_frames'] and own['error_frames'][-1].startswith('orchestrate/campaign/hmz_worker.py:')
+    assert 'error_message' in own
+    try:
+        json.loads('{remote body with sk-secret')
+    except ValueError as exc:
+        foreign = error_detail(exc)
+    assert 'error_message' not in foreign and 'sk-secret' not in json.dumps(foreign)

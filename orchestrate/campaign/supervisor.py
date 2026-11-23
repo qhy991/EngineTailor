@@ -584,6 +584,18 @@ def _worker_finalized_without_handoff(task: dict, slug: str) -> tuple[bool, str]
         return False, "finalization receipt does not belong to this task"
     if record.get("handoff_passed") is not False:
         return False, "worker finalization passed its handoff"
+    # ``hmz_executor resume`` relaunches only the host and never re-runs
+    # ``finalize()``, so a receipt from before the current launch is stale.
+    # ``start()`` rewrites launch.json ``started_at`` on every start/resume.
+    launch = receipt.with_name("launch.json")
+    try:
+        started_at = float(json.loads(launch.read_text(errors="strict"))["started_at"])
+    except FileNotFoundError:
+        started_at = None
+    except (OSError, UnicodeError, ValueError, TypeError, KeyError):
+        return False, "cannot read worker launch receipt"
+    if started_at is not None and receipt.stat().st_mtime <= started_at:
+        return False, "finalization receipt predates the current worker launch"
     reason = str(record.get("handoff_reason") or "no reason recorded")[:120]
     return True, f"finalization handoff_passed=false: {reason}"
 

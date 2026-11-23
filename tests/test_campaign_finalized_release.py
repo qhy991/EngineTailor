@@ -120,3 +120,35 @@ def test_tick_still_waits_for_a_worker_that_has_not_finalized(tmp_path, monkeypa
     supervisor._tick_locked(st.name, do_verify=False, do_merge=False)
     assert st.tasks[SLUG]["status"] == "running"
     assert st.tasks[SLUG]["waiting_reason"] == "waiting for RESULT.md"
+
+
+def _launch(worktree: Path, slug: str, started_at: float) -> None:
+    directory = worktree / "runs" / slug / "humanize"
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / "launch.json").write_text(json.dumps({"pid": 1, "started_at": started_at}))
+
+
+def test_a_receipt_from_before_a_resume_is_stale(tmp_path):
+    import os
+    write_receipt(tmp_path, SLUG, {"slug": SLUG, "handoff_passed": False, "handoff_reason": "old run"})
+    receipt = tmp_path / "runs" / SLUG / "humanize" / "finalization.json"
+    os.utime(receipt, (1_000.0, 1_000.0))
+    _launch(tmp_path, SLUG, 2_000.0)  # resumed after the old finalize
+    ok, reason = supervisor._worker_finalized_without_handoff(task_for(tmp_path), SLUG)
+    assert not ok and "predates the current worker launch" in reason
+
+
+def test_a_receipt_written_after_the_current_launch_releases(tmp_path):
+    import os
+    _launch(tmp_path, SLUG, 1_000.0)
+    write_receipt(tmp_path, SLUG, {"slug": SLUG, "handoff_passed": False, "handoff_reason": "this run"})
+    os.utime(tmp_path / "runs" / SLUG / "humanize" / "finalization.json", (2_000.0, 2_000.0))
+    ok, reason = supervisor._worker_finalized_without_handoff(task_for(tmp_path), SLUG)
+    assert ok and "this run" in reason
+
+
+def test_an_unreadable_launch_receipt_does_not_release(tmp_path):
+    write_receipt(tmp_path, SLUG, {"slug": SLUG, "handoff_passed": False})
+    (tmp_path / "runs" / SLUG / "humanize" / "launch.json").write_text("{broken")
+    ok, reason = supervisor._worker_finalized_without_handoff(task_for(tmp_path), SLUG)
+    assert not ok and "launch receipt" in reason
