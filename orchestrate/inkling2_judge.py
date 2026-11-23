@@ -9,7 +9,8 @@ everything that produces a number:
 2. under the shared accelerator lock, refuses to start unless no
    ``omlx-server`` runs and port 8123 is free, then launches exactly one
    server from the frozen overlay with a controller-held key, its own
-   ``--base-path``, ``--no-cache --headless``, and an RSS ceiling;
+   ``--base-path``, ``--no-cache --headless``, a physical-footprint ceiling
+   on that process and machine-wide swap/free-memory guards;
 3. proves the listener is that process and reads its settings back;
 4. runs the lane's unchanged evaluators against that server -- the E2E bench
    on the chosen tier (compared with the stored baseline), and on ``full`` the
@@ -45,6 +46,8 @@ from __future__ import annotations
 
 import argparse
 import csv
+import ctypes
+import ctypes.util
 import datetime as dt
 import fcntl
 import hashlib
@@ -75,7 +78,7 @@ CELLS = ("e1k/o1024", "e10k/o1024", "e100k/o1024", "e1k/o8192", "e10k/o8192", "e
 CSV_FIELDS = (
     ["trial", "utc", "round", "tier", "arm", "candidate_commit", "overlay_sha256", "status",
      "verdict", "reason", "suite_request_latency_s", "baseline_suite_s", "suite_change",
-     "gate", "control", "semantic", "garbled", "max_rss_gb", "free_gb_before",
+     "gate", "control", "semantic", "garbled", "max_rss_gb", "min_free_gb", "max_swap_gb", "free_gb_before",
      "omlx_servers_before", "baseline_sha256", "evaluators_sha256", "wall_s"]
     + [f"{c}:{m}" for c in CELLS for m in ("ttft_s", "tpot_ms", "prefill_tok_s", "mtp_accept",
                                            "request_latency_s")]
@@ -208,9 +211,34 @@ def free_gb() -> float:
     return round(free * page / 2**30, 2)
 
 
-def rss_gb(pid: int) -> float:
-    out = subprocess.run(["ps", "-o", "rss=", "-p", str(pid)], capture_output=True, text=True).stdout
-    return round(int(out.strip() or 0) / 2**20, 2)
+class _RUsageV2(ctypes.Structure):
+    _fields_ = [("uuid", ctypes.c_uint8 * 16)] + [(name, ctypes.c_uint64) for name in (
+        "user_time", "system_time", "pkg_idle_wkups", "interrupt_wkups", "pageins", "wired_size",
+        "resident_size", "phys_footprint", "proc_start_abstime", "proc_exit_abstime",
+        "child_user_time", "child_system_time", "child_pkg_idle_wkups", "child_interrupt_wkups",
+        "child_pageins", "child_elapsed_abstime", "diskio_bytesread", "diskio_byteswritten")]
+
+
+_LIBPROC = ctypes.CDLL(ctypes.util.find_library("proc") or "/usr/lib/libproc.dylib")
+
+
+def footprint_gb(pid: int) -> float:
+    """Physical footprint, the kernel's own accounting (what `footprint` and jetsam use).
+
+    Not RSS: Metal buffers -- the KV cache and prefill reservations -- are not
+    in RSS. Measured 2026-11-23 on the reference server during a 100k request:
+    RSS 18 GB while phys_footprint was 39 GB, peak 76 GB.
+    """
+    info = _RUsageV2()
+    if _LIBPROC.proc_pid_rusage(int(pid), 2, ctypes.byref(info)) != 0:
+        return 0.0
+    return round(info.phys_footprint / 2**30, 2)
+
+
+def swap_used_gb() -> float:
+    text = subprocess.run(["sysctl", "-n", "vm.swapusage"], capture_output=True, text=True).stdout
+    match = re.search(r"used = ([0-9.]+)M", text)
+    return round(float(match.group(1)) / 1024, 2) if match else 0.0
 
 
 def read_key(env_file: Path) -> str:
@@ -287,14 +315,21 @@ class Server:
         except OSError as exc:
             return {"error": type(exc).__name__}
 
-    def check_memory(self, ceiling_gb: float) -> None:
+    def check_memory(self, ceiling_gb: float, min_free_gb: float = 3.0, max_swap_gb: float = 4.0) -> None:
+        """Abort before the box does: per-process footprint, plus machine-wide free memory and swap."""
         pid = self.server_pid()
-        if pid is None:
-            return
-        rss = rss_gb(pid)
-        self.max_rss = max(self.max_rss, rss)
-        if rss > ceiling_gb:
-            raise MemoryError(f"omlx-server RSS {rss} GB exceeded the {ceiling_gb} GB ceiling")
+        if pid is not None:
+            used = footprint_gb(pid)
+            self.max_rss = max(self.max_rss, used)
+            if used > ceiling_gb:
+                raise MemoryError(f"omlx-server footprint {used} GB exceeded the {ceiling_gb} GB ceiling")
+        free, swap = free_gb(), swap_used_gb()
+        self.min_free = min(getattr(self, "min_free", free), free)
+        self.max_swap = max(getattr(self, "max_swap", 0.0), swap)
+        if swap > max_swap_gb:
+            raise MemoryError(f"machine swap {swap} GB exceeded {max_swap_gb} GB")
+        if free < min_free_gb and swap > 0.5:
+            raise MemoryError(f"machine free memory {free} GB below {min_free_gb} GB while swapping")
 
     def stop(self) -> None:
         if self.process.poll() is None:
@@ -486,7 +521,9 @@ def submit(config: dict, candidate: str, tier: str, round_id: str, arm: str | No
     finally:
         if server is not None:
             server.stop()
-            record["max_rss_gb"] = server.max_rss
+            record["max_rss_gb"] = server.max_rss  # phys_footprint, see footprint_gb
+            record["min_free_gb"] = getattr(server, "min_free", None)
+            record["max_swap_gb"] = getattr(server, "max_swap", None)
             record["servers_after_stop"] = len(omlx_servers())
             record["port_after_stop"] = port_listeners()
         record["wall_s"] = round(time.time() - started, 1)

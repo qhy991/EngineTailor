@@ -179,5 +179,43 @@ class SubmitTests(unittest.TestCase):
         self.assertEqual(second["trial"], 2)
 
 
+class MemoryGuardTests(unittest.TestCase):
+    """The ceiling is phys_footprint (includes Metal/KV), plus machine-wide free memory and swap."""
+
+    def server(self):
+        s = judge.Server.__new__(judge.Server)
+        s.max_rss = 0.0
+        s.server_pid = lambda: 4242
+        return s
+
+    def test_footprint_over_ceiling_aborts(self):
+        with mock.patch.object(judge, "footprint_gb", return_value=85.0), \
+                mock.patch.object(judge, "free_gb", return_value=20.0), \
+                mock.patch.object(judge, "swap_used_gb", return_value=0.0):
+            with self.assertRaises(MemoryError):
+                self.server().check_memory(84.0)
+
+    def test_reference_peak_below_ceiling_passes(self):
+        s = self.server()
+        with mock.patch.object(judge, "footprint_gb", return_value=76.0), \
+                mock.patch.object(judge, "free_gb", return_value=5.0), \
+                mock.patch.object(judge, "swap_used_gb", return_value=0.0):
+            s.check_memory(84.0)
+        self.assertEqual(s.max_rss, 76.0)
+
+    def test_machine_swap_aborts_even_under_the_ceiling(self):
+        with mock.patch.object(judge, "footprint_gb", return_value=30.0), \
+                mock.patch.object(judge, "free_gb", return_value=10.0), \
+                mock.patch.object(judge, "swap_used_gb", return_value=5.0):
+            with self.assertRaises(MemoryError):
+                self.server().check_memory(84.0)
+
+    def test_low_free_alone_is_not_an_abort_without_swap(self):
+        with mock.patch.object(judge, "footprint_gb", return_value=70.0), \
+                mock.patch.object(judge, "free_gb", return_value=2.0), \
+                mock.patch.object(judge, "swap_used_gb", return_value=0.0):
+            self.server().check_memory(84.0)
+
+
 if __name__ == "__main__":
     unittest.main()
