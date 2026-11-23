@@ -494,22 +494,24 @@ def summarize_e2e(path: Path, baseline_path: Path | None = None) -> dict:
 
 
 def decide(tier: str, record: dict, noise: dict) -> tuple[str, str]:
-    """Admission rule from OBJECTIVE.md; fast never admits."""
+    """Admission rule.
+
+    Owner decision 2026-11-23 (chat): acceptance is semantic correctness. The prompts are real,
+    logically structured text; an output that is logical and completes normally is acceptable.
+    Gating: 0 garbled (e2e garble check), SEMANTIC PASS (needle retrieval at 1k/10k/100k with
+    no-needle and local-only controls), the suite gate and the per-cell TTFT guard. The
+    teacher-forced gate and its negative control still run when memory allows and are recorded
+    in the ledger (``gate``/``control``), but they no longer decide admission.
+    """
     if record["status"] != "measured":
         return "NO_RESULT", record.get("reason") or record["status"]
     if record["garbled"]:
         return "REJECTED", f"{record['garbled']} garbled requests"
     if tier == "fast":
         return "SCREENED", "fast tier is screening evidence only"
-    if record["gate"] != "PASS" or record["control"] != "PASS" or record["semantic"] != "PASS":
-        return "REJECTED", f"gate={record['gate']} control={record['control']} semantic={record['semantic']}"
-    # Per-cell guard on TTFT only. Prefill is deterministic (~1% A/A). Decode is
-    # not: oMLX greedy MTP repeats diverge within ~170-870 characters, so per-cell
-    # TPOT and per-forward step time both follow the generated content. Two runs
-    # of the unchanged reference moved them -13% to +27% per cell
-    # (docs/CALIBRATION.md). They are recorded in the ledger; the suite total,
-    # where that content noise largely cancels (1.0% between the same two runs),
-    # carries the decode claim.
+    if record["semantic"] != "PASS":
+        return "REJECTED", f"semantic={record['semantic']} (gate={record['gate']} control={record['control']}, recorded)"
+    # Per-cell guard on TTFT only (prefill is deterministic, ~1% A/A); decode is content-noisy.
     for cell, changes in (record.get("cell_changes") or {}).items():
         ttft = changes.get("ttft_s")
         if ttft is not None and ttft > noise["ttft"]:
@@ -517,8 +519,7 @@ def decide(tier: str, record: dict, noise: dict) -> tuple[str, str]:
     change = record.get("suite_change")
     if change is None or change > -noise["suite"]:
         return "NOT_SIGNIFICANT", f"suite change {change if change is None else f'{change:+.2%}'} within noise"
-    return "ADMITTED", f"suite {change:+.2%}"
-
+    return "ADMITTED", f"suite {change:+.2%}; semantic PASS (gate={record['gate']} control={record['control']}, recorded)"
 
 def _server_stats(record: dict, server: "Server", prefix: str) -> None:
     """Memory covariates of one server lifetime; the e2e server keeps the unprefixed keys."""
@@ -596,11 +597,11 @@ def submit(config: dict, candidate: str, tier: str, round_id: str, arm: str | No
                 guard = dict(config.get("memory_guard") or {})
                 correctness = True
                 for name, argv, pattern in (
+                        ("semantic", [python, "-m", "enginetailor.models.inkling2.semantic",
+                                      "--out", str(directory / "semantic.json")], r"^SEMANTIC (PASS|FAIL)"),
                         ("gate", [python, "-m", "enginetailor.models.inkling2.gate"], r"^GATE (PASS|FAIL)"),
                         ("control", [python, "-m", "enginetailor.models.inkling2.gate", "--negative-control"],
-                         r"^CONTROL (PASS|FAIL)"),
-                        ("semantic", [python, "-m", "enginetailor.models.inkling2.semantic",
-                                      "--out", str(directory / "semantic.json")], r"^SEMANTIC (PASS|FAIL)")):
+                         r"^CONTROL (PASS|FAIL)")):
                     # A fresh server of the same commit and arm for each evaluator: gate and control
                     # stop theirs while the reference scorer runs. Latency is final here, so the
                     # swap-growth validity term does not apply; footprint and absolute swap still do.
@@ -610,11 +611,18 @@ def submit(config: dict, candidate: str, tier: str, round_id: str, arm: str | No
                                     "min_free_gb": float(guard.get("min_free_gb", 3.0))}
                     record[f"{name}_server_pid"] = server.wait_ready(key)
                     log = directory / f"{name}.log"
-                    run_evaluator(argv, cwd=checkout, env=env, log=log, server=server,
-                                  ceiling_gb=ceiling, timeout_s=3600, stop_server_for_scorer=(name != "semantic"))
-                    line = verdict_line(log, pattern)
-                    record[name] = line.split()[1].rstrip(":") if line else "NO_VERDICT"
-                    record[f"{name}_line"] = line
+                    try:
+                        run_evaluator(argv, cwd=checkout, env=env, log=log, server=server, ceiling_gb=ceiling,
+                                      timeout_s=3600, stop_server_for_scorer=(name != "semantic"))
+                        line = verdict_line(log, pattern)
+                        record[name] = line.split()[1].rstrip(":") if line else "NO_VERDICT"
+                        record[f"{name}_line"] = line
+                    except (MemoryError, TimeoutError) as exc:
+                        if name == "semantic":
+                            raise
+                        # Recorded-only evaluators (owner 2026-11-23): their abort does not void the trial.
+                        record[name] = "ABORTED"
+                        record[f"{name}_line"] = f"{type(exc).__name__}: {exc}"
                     server.stop()
                     _server_stats(record, server, f"{name}_")
                     server = None

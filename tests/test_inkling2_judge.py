@@ -78,12 +78,25 @@ class DecisionTests(unittest.TestCase):
     def test_fast_never_admits(self):
         self.assertEqual(judge.decide("fast", self.measured(), NOISE)[0], "SCREENED")
 
-    def test_full_admits_only_with_all_checks_and_a_gain(self):
+    def test_full_admits_on_semantic_correctness_and_a_gain(self):
         self.assertEqual(judge.decide("full", self.measured(), NOISE)[0], "ADMITTED")
-        self.assertEqual(judge.decide("full", self.measured(gate="FAIL"), NOISE)[0], "REJECTED")
         self.assertEqual(judge.decide("full", self.measured(semantic="FAIL"), NOISE)[0], "REJECTED")
         self.assertEqual(judge.decide("full", self.measured(garbled=1), NOISE)[0], "REJECTED")
         self.assertEqual(judge.decide("full", self.measured(suite_change=-0.02), NOISE)[0], "NOT_SIGNIFICANT")
+
+    def test_the_teacher_forced_gate_is_recorded_and_never_gates(self):
+        """Owner 2026-11-23: admission is semantic correctness. A FAILed, ABORTed (memory) or
+        missing gate/control is ledger evidence, not a veto -- re-gating on either fails here."""
+        for field in ("gate", "control"):
+            for value in ("FAIL", "ABORTED", "NO_VERDICT"):
+                verdict, reason = judge.decide("full", self.measured(**{field: value}), NOISE)
+                self.assertEqual(verdict, "ADMITTED", f"{field}={value} must not gate")
+                self.assertIn(f"{field}={value}", reason)
+        verdict, reason = judge.decide(
+            "full", self.measured(semantic="FAIL", gate="ABORTED", control="ABORTED"), NOISE)
+        self.assertEqual(verdict, "REJECTED")
+        self.assertIn("gate=ABORTED", reason)
+        self.assertIn("control=ABORTED", reason)
 
     def test_a_ttft_regression_beyond_noise_rejects_a_suite_gain(self):
         regressed = self.measured(cell_changes={"e100k/o1024": {"ttft_s": 0.03, "tpot_ms": -0.1}})
