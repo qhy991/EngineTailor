@@ -14,7 +14,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from orchestrate import inkling2_judge as judge  # noqa: E402
 
-NOISE = {"ttft": 0.01, "tpot": 0.04, "suite": 0.01}
+NOISE = {"ttft": 0.02, "suite": 0.03}
 
 
 def _git(repo, *args):
@@ -83,11 +83,21 @@ class DecisionTests(unittest.TestCase):
         self.assertEqual(judge.decide("full", self.measured(gate="FAIL"), NOISE)[0], "REJECTED")
         self.assertEqual(judge.decide("full", self.measured(semantic="FAIL"), NOISE)[0], "REJECTED")
         self.assertEqual(judge.decide("full", self.measured(garbled=1), NOISE)[0], "REJECTED")
-        self.assertEqual(judge.decide("full", self.measured(suite_change=-0.005), NOISE)[0], "NOT_SIGNIFICANT")
+        self.assertEqual(judge.decide("full", self.measured(suite_change=-0.02), NOISE)[0], "NOT_SIGNIFICANT")
 
-    def test_a_cell_regression_beyond_noise_rejects_a_suite_gain(self):
-        regressed = self.measured(cell_changes={"e100k/o1024": {"ttft_s": 0.02, "tpot_ms": -0.1}})
+    def test_a_ttft_regression_beyond_noise_rejects_a_suite_gain(self):
+        regressed = self.measured(cell_changes={"e100k/o1024": {"ttft_s": 0.03, "tpot_ms": -0.1}})
         self.assertEqual(judge.decide("full", regressed, NOISE)[0], "REJECTED")
+
+    def test_per_cell_decode_noise_does_not_reject(self):
+        noisy = self.measured(cell_changes={"e1k/o8192": {"ttft_s": 0.0, "tpot_ms": 0.15}},
+                              cells={"e1k/o8192": {"step_change": 0.27}})
+        self.assertEqual(judge.decide("full", noisy, NOISE)[0], "ADMITTED")
+
+    def test_step_time_is_generation_over_forwards_actually_run(self):
+        record = {"out_tokens": 1024, "usage": {"generation_duration": 20.0},
+                  "mtp": {"cycles": 600, "mtp_tokens": 900}}
+        self.assertAlmostEqual(judge.step_ms(record), 20000 / (600 + 124))
 
     def test_unmeasured_outcomes_are_no_result(self):
         self.assertEqual(judge.decide("full", {"status": "memory_abort", "reason": "rss"}, NOISE),

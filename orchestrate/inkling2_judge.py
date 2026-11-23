@@ -80,8 +80,8 @@ CSV_FIELDS = (
      "verdict", "reason", "suite_request_latency_s", "baseline_suite_s", "suite_change",
      "gate", "control", "semantic", "garbled", "max_rss_gb", "min_free_gb", "max_swap_gb", "free_gb_before",
      "omlx_servers_before", "baseline_sha256", "evaluators_sha256", "wall_s"]
-    + [f"{c}:{m}" for c in CELLS for m in ("ttft_s", "tpot_ms", "prefill_tok_s", "mtp_accept",
-                                           "request_latency_s")]
+    + [f"{c}:{m}" for c in CELLS for m in ("ttft_s", "tpot_ms", "step_ms", "step_change", "prefill_tok_s",
+                                           "mtp_accept", "mtp_tok_per_cycle", "request_latency_s")]
 )
 
 
@@ -160,7 +160,8 @@ def append_trial(config: dict, record: dict) -> int:
 def flatten(record: dict) -> dict:
     row = {k: record.get(k) for k in CSV_FIELDS if ":" not in k}
     for cell, values in (record.get("cells") or {}).items():
-        for metric in ("ttft_s", "tpot_ms", "prefill_tok_s", "mtp_accept", "request_latency_s"):
+        for metric in ("ttft_s", "tpot_ms", "step_ms", "step_change", "prefill_tok_s", "mtp_accept",
+                       "mtp_tok_per_cycle", "request_latency_s"):
             row[f"{cell}:{metric}"] = values.get(metric)
     return row
 
@@ -403,16 +404,52 @@ def freeze(config: dict, candidate: str, round_id: str) -> tuple[Path, Path]:
     return directory, checkout
 
 
-def summarize_e2e(path: Path) -> dict:
+def step_ms(record: dict) -> float | None:
+    """Wall time of one model forward during decode: the quantity a code change moves.
+
+    oMLX's greedy MTP decode is not run-to-run deterministic (repeats of one
+    prompt diverge after a few hundred characters), so repeats generate
+    different text with different draft acceptance. TPOT mixes that content
+    effect with forward cost; this divides generation time by the forwards
+    actually run: MTP cycles plus standard steps taken while MTP was parked.
+    """
+    m, usage = record.get("mtp"), record.get("usage") or {}
+    generation = usage.get("generation_duration")
+    if not m or not generation:
+        return None
+    forwards = m["cycles"] + (record["out_tokens"] - m["mtp_tokens"])
+    return generation * 1e3 / forwards if forwards > 0 else None
+
+
+def _median(values):
+    values = sorted(v for v in values if v is not None)
+    return values[len(values) // 2] if values else None
+
+
+def summarize_e2e(path: Path, baseline_path: Path | None = None) -> dict:
     data = json.loads(path.read_text())
+    steps = {}
+    for record in data.get("records", []):
+        steps.setdefault(f"{record['prompt']}/o{record['out_tokens']}", []).append(step_ms(record))
+    base_steps = {}
+    if baseline_path is not None:
+        for record in json.loads(Path(baseline_path).read_text()).get("records", []):
+            base_steps.setdefault(f"{record['prompt']}/o{record['out_tokens']}", []).append(step_ms(record))
     cells = {}
     for cell, values in data.get("summary", {}).items():
         cells[cell] = {"ttft_s": values.get("ttft_s"), "tpot_ms": values.get("tpot_ms"),
                        "prefill_tok_s": values.get("prefill_tok_s"),
                        "mtp_accept": values.get("mtp_accept_rate"),
                        "request_latency_s": values.get("request_latency_s"),
+                       "mtp_tok_per_cycle": values.get("mtp_tok_per_cycle"),
+                       "step_ms": _median(steps.get(cell, [])),
+                       "step_ms_samples": [round(v, 3) for v in steps.get(cell, []) if v is not None],
                        "garbled": values.get("garbled"),
                        "tpot_ms_samples": values.get("tpot_ms_samples")}
+        base = _median(base_steps.get(cell, []))
+        cells[cell]["baseline_step_ms"] = base
+        cells[cell]["step_change"] = (cells[cell]["step_ms"] / base - 1.0
+                                      if cells[cell]["step_ms"] and base else None)
     comparison = data.get("comparison") or {}
     suite = comparison.get("suite_request_latency_s") or {}
     return {"cells": cells, "suite_request_latency_s": suite.get("candidate", data.get("suite_request_latency_s")),
@@ -431,12 +468,17 @@ def decide(tier: str, record: dict, noise: dict) -> tuple[str, str]:
         return "SCREENED", "fast tier is screening evidence only"
     if record["gate"] != "PASS" or record["control"] != "PASS" or record["semantic"] != "PASS":
         return "REJECTED", f"gate={record['gate']} control={record['control']} semantic={record['semantic']}"
+    # Per-cell guard on TTFT only. Prefill is deterministic (~1% A/A). Decode is
+    # not: oMLX greedy MTP repeats diverge within ~170-870 characters, so per-cell
+    # TPOT and per-forward step time both follow the generated content. Two runs
+    # of the unchanged reference moved them -13% to +27% per cell
+    # (docs/CALIBRATION.md). They are recorded in the ledger; the suite total,
+    # where that content noise largely cancels (1.0% between the same two runs),
+    # carries the decode claim.
     for cell, changes in (record.get("cell_changes") or {}).items():
-        ttft, tpot = changes.get("ttft_s"), changes.get("tpot_ms")
+        ttft = changes.get("ttft_s")
         if ttft is not None and ttft > noise["ttft"]:
             return "REJECTED", f"{cell} TTFT regressed {ttft:+.1%} > {noise['ttft']:.0%}"
-        if tpot is not None and tpot > noise["tpot"]:
-            return "REJECTED", f"{cell} TPOT regressed {tpot:+.1%} > {noise['tpot']:.0%}"
     change = record.get("suite_change")
     if change is None or change > -noise["suite"]:
         return "NOT_SIGNIFICANT", f"suite change {change if change is None else f'{change:+.2%}'} within noise"
@@ -495,7 +537,7 @@ def submit(config: dict, candidate: str, tier: str, round_id: str, arm: str | No
                                  ceiling_gb=ceiling, timeout_s=3 * 3600)
             if code != 0 or not e2e_out.is_file():
                 raise RuntimeError(f"e2e exited {code}")
-            record.update(summarize_e2e(e2e_out))
+            record.update(summarize_e2e(e2e_out, Path(config[spec["baseline"]])))
             if spec["gate"]:
                 for name, argv, pattern in (
                         ("gate", [python, "-m", "enginetailor.models.inkling2.gate"], r"^GATE (PASS|FAIL)"),
@@ -527,7 +569,7 @@ def submit(config: dict, candidate: str, tier: str, round_id: str, arm: str | No
             record["servers_after_stop"] = len(omlx_servers())
             record["port_after_stop"] = port_listeners()
         record["wall_s"] = round(time.time() - started, 1)
-        noise = config.get("noise", {"ttft": 0.01, "tpot": 0.04, "suite": 0.01})
+        noise = config.get("noise", {"ttft": 0.02, "suite": 0.03})
         record["verdict"], decision = decide(tier, record, noise)
         record["reason"] = record["reason"] or decision
         record["evidence"] = str(directory) if directory else None
