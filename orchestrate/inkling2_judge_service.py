@@ -131,7 +131,8 @@ def serve(config_path: Path, until: dt.datetime, poll_seconds: float = 3.0, engi
                                         "error": f"{type(exc).__name__}: {exc}"[:300]})
                 time.sleep(poll_seconds)
         finally:
-            write(QUEUE / "status.json", {"status": "stopped", "pid": os.getpid(), "until": until.isoformat()})
+            write(QUEUE / "status.json", {"status": "stopped", "pid": os.getpid(), "until": until.isoformat(),
+                                          "engine": engine})
 
 
 def request(request_id: str, candidate: str, tier: str, arm: str | None, wait: bool,
