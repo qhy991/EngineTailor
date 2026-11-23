@@ -1,0 +1,91 @@
+"""The judge queue accepts only id/commit/tier/arm, runs each request once, and writes receipts."""
+from __future__ import annotations
+
+import datetime as dt
+import json
+from pathlib import Path
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from orchestrate import inkling2_judge_service as service  # noqa: E402
+
+COMMIT = "a" * 40
+
+
+class QueueTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.patch = mock.patch.object(service, "QUEUE", Path(self.tmp.name) / "q")
+        self.patch.start()
+
+    def tearDown(self):
+        self.patch.stop()
+        self.tmp.cleanup()
+
+    def drop(self, name, body):
+        service.inbox().mkdir(parents=True, exist_ok=True)
+        path = service.inbox() / f"{name}.json"
+        path.write_text(json.dumps(body))
+        return path
+
+    def test_parse_rejects_numbers_and_unknown_fields(self):
+        with self.assertRaises(ValueError):
+            service.parse(self.drop("x-1", {"id": "x-1", "candidate": COMMIT, "tier": "fast",
+                                            "suite_request_latency_s": 1.0}))
+        with self.assertRaises(ValueError):
+            service.parse(self.drop("x-2", {"id": "x-2", "candidate": "deadbeef", "tier": "fast"}))
+        with self.assertRaises(ValueError):
+            service.parse(self.drop("x-3", {"id": "other", "candidate": COMMIT, "tier": "fast"}))
+        with self.assertRaises(ValueError):
+            service.parse(self.drop("x-4", {"id": "x-4", "candidate": COMMIT, "tier": "huge"}))
+        ok = service.parse(self.drop("x-5", {"id": "x-5", "candidate": COMMIT, "tier": "full", "arm": "F2"}))
+        self.assertEqual(ok["arm"], "F2")
+
+    def run_service_once(self, submit):
+        until = dt.datetime.now(dt.timezone.utc) + dt.timedelta(seconds=2)
+        with mock.patch.object(service.judge, "load_config", return_value={"evidence_root": self.tmp.name}), \
+                mock.patch.object(service.judge, "submit", side_effect=submit):
+            service.serve(Path("cfg"), until, poll_seconds=0.2)
+
+    def test_each_request_runs_once_and_gets_a_receipt(self):
+        calls = []
+
+        def submit(config, candidate, tier, round_id, arm):
+            calls.append(round_id)
+            return {"trial": len(calls), "round": round_id, "tier": tier, "status": "measured",
+                    "verdict": "SCREENED", "cells": {}}
+        self.drop("w-1", {"id": "w-1", "candidate": COMMIT, "tier": "fast"})
+        self.drop("w-2", {"id": "w-2", "candidate": COMMIT, "tier": "full", "arm": "F2"})
+        self.run_service_once(submit)
+        self.assertEqual(calls, ["w-1", "w-2"])
+        r1 = json.loads((service.receipts() / "w-1.json").read_text())
+        self.assertEqual((r1["status"], r1["trial_status"], r1["trial"], r1["verdict"]),
+                         ("done", "measured", 1, "SCREENED"))
+        self.run_service_once(submit)          # a second pass must not re-run anything
+        self.assertEqual(calls, ["w-1", "w-2"])
+
+    def test_bad_request_is_rejected_without_stopping_the_queue(self):
+        calls = []
+        self.drop("a-1", {"id": "a-1", "candidate": "nope", "tier": "fast"})
+        self.drop("b-1", {"id": "b-1", "candidate": COMMIT, "tier": "fast"})
+        self.run_service_once(lambda c, cand, tier, rid, arm: calls.append(rid) or
+                              {"trial": 1, "status": "measured", "verdict": "SCREENED", "cells": {}})
+        self.assertEqual(json.loads((service.receipts() / "a-1.json").read_text())["status"], "rejected")
+        self.assertEqual(calls, ["b-1"])
+
+    def test_client_refuses_without_a_running_service_and_on_duplicate_ids(self):
+        self.assertEqual(service.request("c-1", COMMIT, "fast", None, False, 1), 2)
+        service.QUEUE.mkdir(parents=True)
+        (service.QUEUE / "status.json").write_text(json.dumps({"status": "running"}))
+        service.inbox().mkdir(parents=True)
+        self.assertEqual(service.request("c-1", COMMIT, "fast", None, False, 1), 0)
+        self.assertEqual(service.request("c-1", COMMIT, "fast", None, False, 1), 3)
+
+
+if __name__ == "__main__":
+    unittest.main()
