@@ -1,0 +1,57 @@
+{
+ "checkpoint": {
+  "description": "BF16 reference checkpoint decoded from the pinned original arm by runs/oracle/dequant_bf16.py (no oMLX/MLX code); the frozen oracle was produced from it",
+  "files": {
+   "DEQUANT-REPORT.json": "642c53cdcbc871ede9033a6172e87a59a9afbd3a32278dda82f2bd7007077501",
+   "chat_template.jinja": "53a9035f3255945704b5857657cfb00c1165090c0641c4f782a0cbf268cc16dc",
+   "config.json": "bf71791da143a6f0871db6df94f550d8b2789143844682f0c85cf97a2fc20752",
+   "generation_config.json": "a08737c07a65a8fdf69f7cf086576210e5aad4b241437090b26d7b0c4f7905f7",
+   "model-bf16-00001.safetensors": "a710e7eacba0d661e7b0ae7b7397b5e7e4319d23241bc1d0d580205fcf9fd7b6",
+   "model-bf16-00002.safetensors": "9d39c7820d4035f93baf2e497eee619a74a65c6eb6a5709ce2b48731a297e41e",
+   "model-bf16-00003.safetensors": "56ea97b28417012d6f60964142c79d6b9ec0e41d17e6bab1868bb5564950156c",
+   "model-bf16-00004.safetensors": "e615d82ed469d10b4144b78ebd9dcf0cbc93bbac7283d552d47c3396155e7e44",
+   "model-bf16-00005.safetensors": "70c65bceba4ad5949af3e26ea7e738efad0c0c209ef376ffc91a1d490d0625f9",
+   "model-bf16-00006.safetensors": "5bde0e3d41e24c0fb3ca92756a2a58268c041d62df8dea847b9f69daeb6a9ffb",
+   "model-bf16-00007.safetensors": "c60098c3bc40a27a73bb3f97bbff7ef30aa9d0eb208478231c74182264bacf14",
+   "model-bf16-00008.safetensors": "1c834e0243c0c11ccc83e319678f730609432f52dbaa7b3e6504ba2ef702ba32",
+   "model-bf16-00009.safetensors": "5caff4ca32cd90db3187fc9b2cb24b5d7fe55407d1810a5403fc6665d3930ac8",
+   "model-bf16-00010.safetensors": "3b48aab7b9a09ea1044638ef39356506d13a7da131c3f462d28a9bbeaab5679c",
+   "model-bf16-00011.safetensors": "438ba876d38505140281156bca6223c2325de22393fd33bece5cda41c0a1b793",
+   "model-bf16-00012.safetensors": "37235e2b6c470e509be21772287ab262b4fe14a95ce19d522e8b119503587c85",
+   "model-bf16-00013.safetensors": "1ed659f4d096b15847cc6aac865bc24ce104903d7259f9d17943dae91c89d76c",
+   "model-bf16-00014.safetensors": "2057565b28abfae768676c244363138717604b3d8ba63e30047720d40cf03b15",
+   "model-bf16-00015.safetensors": "bba776b589d6890b0a178a88bc25a3257f8b29e7f9df706ee9e825e4a2048db4",
+   "model-bf16-00016.safetensors": "6ecbe37833301ee8e2357ee06a0f5300e3347ff76957b3732c46b7b0f39dea7c",
+   "model-bf16-00017.safetensors": "f4325c749355b40367d8485671a9712927d4233cbb3b3a0bf69b6a9139951b7e",
+   "model-bf16-00018.safetensors": "548743083d0a19bacdc2d16d2ad89e3b3a3b01ca3f44266d1c15fd6e80815286",
+   "model-bf16-00019.safetensors": "9170c551e388dcd66b15e64e34f31488e22f47ec52f9dc604851f8d63c3e9822",
+   "model-bf16-00020.safetensors": "dac8d658f538215259583a111625c35d5bfe583afbe6e0d3784ad69162d59915",
+   "model-bf16-00021.safetensors": "cbddaeb49c326d3a771007f96956c14331f7eb38dd2dff81acaea5a2a6538059",
+   "model-bf16-00022.safetensors": "699bb14a0c460529ee38bf3e21b90e38218caf04d840e9742d90d5f3c7ac7fd6",
+   "model-bf16-00023.safetensors": "94416b7701bf863f40ed07180b9283fa7596ba04ea6c5cc8603005cdcc8293dc",
+   "model-bf16-00024.safetensors": "f06b6e0b53c7be018d836494190482484b9497a7f61287d3abc9673252d79854",
+   "model-bf16-00025.safetensors": "cdfeb34c52e16c7e54cef14d497d9957786e0eb869d2ce7f4903329fb531440c",
+   "model.safetensors.index.json": "b7d74fa66b9431de069b04c614e40ce96ee145892d203e4fd8b1cf4a01bca6a0",
+   "processor_config.json": "d7350adce18c8be4b607f261c8f0f7eabbf720bb7aaf648a43d4f8372bbacc2d",
+   "special_tokens_map.json": "c16f44b3594563d82743ddb0417a2be1bfe3e2000dfad2da4b8f32554593e1a0",
+   "tiktoken/tokenizer.model": "f170372dd655728909228220d77cf6b8104a59f38a91262a7d2c4027906ec0d8",
+   "tokenizer.json": "7f332727f9a3f093dd452a39cc978e6757627e5dad1b0673aa4e75174f236dd6",
+   "tokenizer_config.json": "bf09342d285139fd37ce10c70878af1d52cb390e9901e10248654293a80ee636"
+  }
+ },
+ "environment": {
+  "python": "3.12.16",
+  "torch": "2.15.0",
+  "transformers": "5.24.0.dev0 @2f1bc5e321b9a736200a590d6e7743ccdeb60772"
+ },
+ "schema": "enginetailor.inkling2-reference.v1",
+ "scorer": {
+  "path": "enginetailor/models/inkling2/reference_scorer.py",
+  "sha256": "80b7016d2bded17b46b420cd00f3466e00c867b2a0086bc8f19e0775b9c00f2b"
+ },
+ "target": {
+  "arm": "original",
+  "model": "thinkingmachines/Inkling-2-Mini",
+  "revision": "b85c3cfa615fc413cc9af3379f491b963f3b586a"
+ }
+}

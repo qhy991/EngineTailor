@@ -1,0 +1,109 @@
+{
+  "decisions": [
+    {
+      "candidate_id": "omlx",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "c1dc78191d28b1ec3a6d8058e0773c2b9f705863345a4a32f3101294bb6c4bd3"
+        }
+      ],
+      "reason": "Chosen by availability, not by preference: it is the only public engine that executes inkling2_loop, and it loads the original checkpoint without requantization. Admitted for the bounded engine trial this lane is about; the prebuilt kernels mean the trial moves requests and configuration, not kernels.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "mlx",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "c1dc78191d28b1ec3a6d8058e0773c2b9f705863345a4a32f3101294bb6c4bd3"
+        }
+      ],
+      "reason": "The runtime actually executing the model. Admitted because native nvfp4 and mxfp8 dtypes are what make the original checkpoint a first-class arm instead of a re-quantization exercise.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "mlx-lm",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "c1dc78191d28b1ec3a6d8058e0773c2b9f705863345a4a32f3101294bb6c4bd3"
+        }
+      ],
+      "reason": "No inkling2_loop on main at this revision and the implementation is an open, unmerged pull request. Adopting it now would put a second, unpinned implementation of the same architecture beside oMLX's inside a single comparison. Revisit if it merges and the two can be cross-checked.",
+      "status": "deferred"
+    },
+    {
+      "candidate_id": "inkling2-mini",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "c1dc78191d28b1ec3a6d8058e0773c2b9f705863345a4a32f3101294bb6c4bd3"
+        }
+      ],
+      "reason": "The highest-fidelity arm: BF16 attention, embedding, head and draft with the experts as the publisher shipped them. Admitted as the anchor arm of the bring-up.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "inkling2-mini-oq4e-mtp",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "c1dc78191d28b1ec3a6d8058e0773c2b9f705863345a4a32f3101294bb6c4bd3"
+        }
+      ],
+      "reason": "The community MLX baseline the engine is calibrated against, and the arm an external comparison would most plausibly use. Admitted as a measured arm, never as the win.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "inkling2-mini-4bit",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "c1dc78191d28b1ec3a6d8058e0773c2b9f705863345a4a32f3101294bb6c4bd3"
+        }
+      ],
+      "reason": "No MTP draft, so it is not comparable to the mtp-enabled arms. Held as an explicit mtp-off control only if the two mtp arms cannot be separated by the profile.",
+      "status": "deferred"
+    }
+  ],
+  "kind": "enginetailor.optimization-intake",
+  "reviewed_at": "2026-11-22T05:50:00Z",
+  "schema_version": 1,
+  "snapshots": [
+    {
+      "path": "broad.json",
+      "sha256": "93e31635d68f08c1d4a21f7acf3e3154780a87af98f92998877425f2c0a83c3b",
+      "stage": "broad"
+    }
+  ],
+  "target": {
+    "accelerator": "Apple M5 Ultra",
+    "accelerator_count": 1,
+    "architecture_features": [
+      "sparse-moe",
+      "looped-middle-layers",
+      "grouped-query-attention",
+      "mtp-speculative-decoding",
+      "vision-language"
+    ],
+    "hardware_features": [
+      "metal-4",
+      "unified-memory",
+      "neural-engine",
+      "gpu-cores-80"
+    ],
+    "model": "thinkingmachines/Inkling-2-Mini",
+    "model_revision": "b85c3cfa615fc413cc9af3379f491b963f3b586a",
+    "precision": "nvfp4-mxfp8-mixed-bf16",
+    "runtime": "omlx",
+    "runtime_revision": "0.8.2",
+    "software_stack": [
+      "macos-27.0-26a425",
+      "omlx-0.8.2",
+      "mlx-0.32.4",
+      "python-3.11"
+    ],
+    "workload": "batch-1 greedy decode, fresh KV per request, 128 generated tokens, EOS does not stop: real text prompts cut from the repository's own documentation at 1024, 4096 and 16384 tokens, plus the 42 image-and-question cases of the ANEWeave t0311 suite as the non-text arm"
+  }
+}
