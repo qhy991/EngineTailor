@@ -1021,3 +1021,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-11-23T06:03:51Z campaign-merge **p1-prefill-r2-judge** [STOP] gate=n/a — Humanize execution inconclusive
 
 - 2026-11-23T06:37:54Z campaign-merge **p1-mtp-context-depth** [STOP] gate=n/a — Humanize execution inconclusive
+
+- 2026-11-23T08:07:38Z campaign-merge **p1-combine-ctx-r2** [STOP] gate=n/a — Humanize execution inconclusive
