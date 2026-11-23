@@ -11,6 +11,7 @@
     "type": {
       "type": "string",
       "enum": [
+        "integration_head_resynced",
         "dispatched", "task_done", "verify_pass", "verify_fail",
         "merged", "merge_reverted", "archived",
         "bootstrap_reviewed", "worker_timeout",
