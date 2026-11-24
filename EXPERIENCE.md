@@ -1041,3 +1041,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-11-24T08:13:38Z campaign-merge **native-decode-residual-cut-a** [STOP] gate=PASS suite_request_latency_s 601.31->600.97 — Exact residual decode cuts (RUNTIME_RC_CUTS, commit 347720db) - full judge trial 18 ADMITTED at 600.97 s (-14.61% vs oMLX MTP-off, -0.06% vs trial 17), GATE PAS
 
 - 2026-11-24T09:13:30Z campaign-merge **native-final-qualification** [STOP] gate=PASS suite_request_latency_s 703.78->602.47 — Exact-tip 7a64f9e3 full native-judge trial 19 ADMITTED at 602.47 s (-14.39% vs oMLX MTP-off), semantic PASS, 0 garbled, GATE PASS + CONTROL PASS; TTFT drift rea
+
+- 2026-11-24T09:33:10Z campaign-archive **native-runtime-parity-a** [evidence-only] head=ae0be356 — worker_timeout (hmz turn bound) after K+P landed as ae0be356; evidence campaigns/inkling2-native-m5ultra/evidence/t1-salvage (outcome not counted; directions unchanged)
