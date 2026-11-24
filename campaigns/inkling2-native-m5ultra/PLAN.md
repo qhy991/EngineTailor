@@ -621,3 +621,21 @@ dispositioned except `native-mtp-stage2` (eligible).
 - **Remaining plan.** After unit 3 (≈ 23:10Z), at most one more bounded unit before the 07:34Z source cutoff. Reserve
   07:34-09:34Z: exact-tip read-only qualification (`ralph_loop`, started ≤ 07:40Z), `promote-target --dry-run`, frontier
   synthesis, closure report and stop-early.
+- 19:15Z **unit 3 `native-mtp-exact-verify-a`: WIN, merged** → Stage-2 tip **`3614e26a`** (tree == `55981b4b`).
+  - Every verify row runs the 1-row decode step's own kernel instances: multi-row gemv copies, per-row M = 3 / loop-message
+    calls, and a copy of MLX's 2-pass decode SDPA at its block count.
+  - Logits and KV/conv state are `array_equal` to sequential decode. MTP-on is **token-identical to MTP-off on all six judge
+    cells at full length** + 3 gate prompts (9/9).
+  - Paired TPOT +17.96% e1k / +16.87% e100k, every pair positive.
+  - **Ledger trial 26** (full, `55981b4b`, `RUNTIME_MTP = True`, depth 2): **ADMITTED 503.12 s = −15.97% vs trial 24,
+    −28.51% vs oMLX MTP-off, −30.0% vs oMLX MTP-on 718.53 s**. SEMANTIC 7/7, 0 garbled, every TTFT within +0.27%, TPOT
+    −6.7..−26.9% per cell.
+  - Fast trial 25: 86.34 s. Counters: 17 / 3 WIN / 2 ENABLE / 7 STOP, consecutive 0.
+  - Review `supported`. Evidence in `evidence/s2u3-salvage/`. The worker's draft recipe
+    `exact-speculative-verify-by-per-row-kernel-identity` is kept.
+- 19:17Z **unit 4 `native-mtp-verify-bytes-a` dispatched** (rlar, cap 150, 330 min; candidate deadline capped at the 07:34Z
+  cutoff). Direction `native-mtp-verify-bytes` (worker_discovery).
+  - R0: price the GPU-bound verify by op class + unique-expert fraction.
+  - R1: an exact multi-row expert qmv (each unique expert read once, MLX qmv reduction order per row).
+  - R2: offset-only draft-depth rule (k = 3 helps at e1k, hurts at e100k).
+  - R3: full-length identity on six cells, then fast + full trial. Target: ENABLE/WIN on top of 503.12 s.
