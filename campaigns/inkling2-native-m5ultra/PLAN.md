@@ -651,3 +651,17 @@ dispositioned except `native-mtp-stage2` (eligible).
   - Ff to `b3b0d1d8`, then R2 (offset-only depth rule, optional), R3 full-length identity, local semantic, fast + full trial.
   - The task now opens with an explicit **reviewer done-criterion**: a full trial returned + RESULT with TASK-DONE + HANDOFF
     READY.
+- 21:23Z **unit 4b `native-mtp-verify-bytes-b`: ENABLE, merged** → Stage-2 tip **`08f95cab`** (tree == `b3b0d1d8`).
+  - **Ledger trial 28** (full): **ADMITTED 488.55 s (−2.90% vs trial 26; −30.58% vs oMLX MTP-off)**. SEMANTIC 7/7, 0 garbled,
+    token-identical to MTP-off, TPOT −2.5..−4.1% in every cell. Fast trial 27: 84.45 s.
+  - R2 (offset-only depth rule) stopped at its diagnostic: acceptance-bound, ceiling 0.7% of the suite.
+  - Counters: 19 / 3 WIN / 3 ENABLE / 7 STOP. Review `supported`.
+- 21:25Z **unit 5 `native-prefill-moe-a` dispatched** (rlar, 330 min, capped at the 07:34Z cutoff). New direction
+  `native-prefill-moe` (manager_profile_hypothesis); 3 prefill recipes relinked.
+  - R0: price an e100k chunk outside attention (T6: ≈ 22 s per e100k request, MoE-dominated); STOP if experts < 25%.
+  - R1: a faithful prefill expert GEMM, behind an exactness harness (≤ 1.5× stock error vs fp32), with semantic 7/7 and the
+    paired e100k TTFT protocol.
+  - Then fast + full trial.
+  - The reviewer done-criterion box is included.
+- **Closure schedule:** ≥ 07:34Z exact-tip read-only qualification of the Stage-2 tip (`ralph_loop`), `promote-target
+  --dry-run`, frontier synthesis, closure report, stop-early.
