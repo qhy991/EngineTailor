@@ -182,17 +182,18 @@ def serve(config_path: Path, until: dt.datetime | None, poll_seconds: float = 3.
     with (QUEUE / "service.lock").open("a") as owner:
         fcntl.flock(owner, fcntl.LOCK_EX | fcntl.LOCK_NB)
         status = QUEUE / "status.json"
+        swept = sweep_stale_reservations()
 
-        def publish(state: str, abandoned: list[str] | None = None) -> None:
-            body = {"status": state, "pid": os.getpid(), "until": current.isoformat(),
-                    "until_source": source, "engine": engine,
-                    "ledger": str(Path(config["evidence_root"]) / "ledger")}
-            if abandoned is not None:
-                body["abandoned_on_start"] = abandoned
-            write(status, body)
+        def publish(state: str) -> None:
+            # ``swept`` is carried on every publish, not just the first: the record of what
+            # this service retired should stay visible for as long as it runs.
+            write(status, {"status": state, "pid": os.getpid(), "until": current.isoformat(),
+                           "until_source": source, "engine": engine,
+                           "ledger": str(Path(config["evidence_root"]) / "ledger"),
+                           "abandoned_on_start": swept})
             os.chmod(status, 0o644)
 
-        publish("running", sweep_stale_reservations())
+        publish("running")
         try:
             while dt.datetime.now(dt.timezone.utc) < current:
                 for path in sorted(inbox().glob("*.json")):
