@@ -1059,3 +1059,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-11-24T19:15:36Z campaign-merge **native-mtp-exact-verify-a** [WIN] gate=PASS suite_request_latency_s 598.72->503.12 — WIN - exact L-row MTP verify (bit-equal to the 1-row decode step) + RUNTIME_MTP flipped ON at depth 2; MTP-on token-identical to MTP-off on all six judge cells 
 
 - 2026-11-24T20:02:04Z campaign-archive **native-mtp-verify-bytes-a** [evidence-only] head=b3b0d1d8 — rlar reviewer declared done after actor turn 1 (flow returned) before any judge trial or RESULT; R1 exact expert-dedup committed as b3b0d1d8 (array_equal on 864 visits, logits/state bit-equal 18/18, p (outcome not counted; directions unchanged)
+
+- 2026-11-24T21:23:06Z campaign-merge **native-mtp-verify-bytes-b** [ENABLE] gate=PASS suite_request_latency_s 503.12->488.55 — ENABLE - R1 exact tile-major expert qmv for the MTP verify (b3b0d1d8, default ON) judged by full trial 28 ADMITTED 488.55 s (-2.90% vs trial 26 503.12 s; -30.58
