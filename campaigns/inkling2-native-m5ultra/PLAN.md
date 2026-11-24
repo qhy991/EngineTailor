@@ -541,3 +541,38 @@ dispositioned except `native-mtp-stage2` (eligible).
     6 STOP, consecutive 2). All 14 tasks are archived.
   - Next, per owner update: stop-early now (the closure report above is the evidence), then `promote-target --dry-run`, then
     commit the continuation budget/spec with `start_utc` = actual time, then dry-run and run `campaign continue`.
+
+## STAGE 2 — `stage2-mtp` continuation (owner-authorized 24 h)
+
+- 09:34:14Z **`campaign continue` applied** (spec `continuation/spec.json` sha `aabf1db5…`, budget `continuation/budget.json`;
+  review commit `2fb7164a`).
+  - Window 2026-11-24T09:34:14Z → **2026-11-25T09:34:14Z**; source cutoff **07:34:14Z**, a 2 h final reserve.
+  - New lane `campaign/inkling2-native-m5ultra-stage2` @ **`f5f341aa`**: main seed `0676aa5b` + the 5 qualified runtime
+    files, byte-identical to `7a64f9e3` (25 inkling2 `.py` files bound by hash).
+  - Counters preserved (14 / 2 WIN / 1 ENABLE / 6 STOP / consecutive 2). Loop + supervisor restarted (healthy); this session
+    continues as manager.
+  - Stage-1 `promote-target --dry-run` (before continuing): no blocker, recorded in
+    `continuation/stage1-promote-target-dry-run.json`. Not promoted.
+- **Judge decision for Stage 2.** No judge or gate change. The registered `gate_native_judge` and the pinned judge keep the
+  **MTP-off** baseline (703.78 s) as the admission bar. That is stricter than OBJECTIVE's MTP-on comparison (718.53 s), and
+  the MTP-on comparison is reported as derived evidence. The trusted evaluators on the new lane are identical to the judge's
+  lane (checked).
+- 09:36Z 8 MTP/speculative recipes reclassified relevant → `native-mtp-stage2`.
+- **Flow policy (owner note 09:40Z).**
+  - Source-changing tasks: `rlar` (actor opus, reviewer kimi), with a reviewer checklist in every task.
+  - Measurement and qualification: `ralph_loop`.
+  - `hmz_max_cost: 150` on every task. Stage-1 epics record `cost` 0.0/null (gateway models are unpriced in hmz), so no
+    usage-based figure exists and 150 is a nominal safety cap.
+  - The port is split into bounded units.
+- 09:38Z **`native-mtp-port-a` dispatched** (unit 1; rlar; 330 min → ≈ 15:09Z). The worker host is healthy: actor session
+  open, reviewer pending.
+  - Scope: draft load + parity, then a greedy draft/verify cycle with exact state rollback behind `RUNTIME_MTP` **default
+    OFF**, then an MTP-on vs MTP-off identity table, then paired MTP-on/off TPOT + acceptance length, then fast + full judge
+    on the final HEAD.
+  - Expected verdict: **ENABLE** (substrate, consumer = unit 2). Chosen because consecutive_stops = 2 of 3: a default-OFF
+    judged trial ≈ 602 s is near-certain ADMITTED and resets the streak, while still producing the decisive MTP-on numbers.
+- **Stage-2 plan.**
+  - Unit 2: flip MTP on if unit 1's paired numbers are positive; tune draft length and the L > 1 verify path.
+  - Unit 3: acceptance tuning, plus the stage-1 residual levers that serve MTP-on.
+  - Reserve from 07:34Z: exact-tip read-only qualification (`ralph_loop`), `promote-target --dry-run`, frontier synthesis,
+    closure.
