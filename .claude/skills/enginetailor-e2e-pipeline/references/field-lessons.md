@@ -49,7 +49,7 @@ found each defect; no automatic rule caught one.
 | bench → server realization 35–45 %, gains not additive | whole-step replay level; measure every combination |
 | 1-device tasks waited 3.1–4.7 h of 10 h behind 8-device tasks on one lock | time-window the lock domain |
 | idle cell churn (28 sessions, last 20 with unchanged HEAD) | stop or switch flow after N unchanged-HEAD sessions |
-| no positive control | inject a known delay; bench and server must both see it |
+| no positive control | inject a known delay; bench and server must both see it (now SKILL §0 step 3) |
 
 ## 5. Real-hardware A/A and negative control (fast suite)
 

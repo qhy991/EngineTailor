@@ -7,9 +7,11 @@ schema or dispatch gate.
 
 | e2e-opt-agent stage | What it produced | EngineTailor equivalent | `purpose` | Dependency |
 |---|---|---|---|---|
-| discover | block plan, capabilities, deployment contract, speculation mode | Floor Phase 0/1 diagnostic task; source-cited module map in campaign evidence | `diagnostic` | none |
+| (pre-dispatch) | — | broad ecosystem snapshot + `register-intake`; dispatch fails closed without it | — | none |
+| discover | block plan, capabilities, deployment contract, speculation mode | Floor Phase 0/1 diagnostic task; source-cited module map in campaign evidence | `diagnostic` | intake |
 | baseline | per-case samples, `block_shares` + share evidence | Floor Phase 0 baseline + profile; shares cited as headroom | `diagnostic` | discover |
 | (acceptance A/A + negative control) | proof the e2e rule admits the baseline and rejects damage | calibration task on the registered gate / serving protocol | `calibration` | baseline |
+| (no equivalent) | — | focused intake on measured hotspots; `OPTIMIZATION-COVERAGE.md` rows and applicable recipes, before any block task | `diagnostic` / `optimization` | baseline |
 | capture + task build | per-case module rows; frozen `task_contracts` with recipe evidence | one calibration task per tuned unit producing TASK §1d/§1e evidence | `calibration` | baseline |
 | block.`<id>` | best submission per selected module | direction per block (`set-direction --origin ... --headroom-citation <share>`), worker TASK | `optimization` | its capture task |
 | layer | whole-layer candidate seeded by block bests | direction with `--depends-on` every block direction (terminal disposition, not WIN) | `optimization` | blocks (soft) |
@@ -27,7 +29,9 @@ schema or dispatch gate.
 | frozen paths rejected before scoring | guard + supervisor verify |
 | controller re-scores HEAD with the frozen bench | supervisor independent verification |
 | cell driver (restart, idle detection, deadline, `finish_on=result`) | `worker_executor: hmz` flow + `hmz_max_cost`, worker timeout |
-| GPU pool, wide tasks first | GPU broker / accelerator lock; `dispatch-many` all-or-nothing |
+| GPU pool, wide tasks first | GPU broker / accelerator lock; `dispatch-many` all-or-nothing; single device: queue mode (`docs/MEASUREMENT-QUEUE.md`) |
+| `selection.min_e2e_share`, `max_blocks` | no knob: the manager declares threshold and cap in `PLAN.md` and cites them per plan |
+| capture `lengths` matrix | workload coverage policy-1 (`docs/WORKLOAD-COVERAGE.md`), `--require-workload-coverage` |
 | soft vs hard dependency | `--depends-on` + terminal tested/justified-skip disposition |
 | skill freezing + receipts | committed skill trees + worker RESULT listing skills used |
 | journal + seeds | events, RESULT.md, verified candidate commits on the campaign lane |

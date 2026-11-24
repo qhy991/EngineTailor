@@ -1,5 +1,8 @@
 # Exact reviewed minimal substrate inventory.
 .agents/skills/enginetailor-acceptance/SKILL.md
+.agents/skills/enginetailor-e2e-pipeline/SKILL.md
+.agents/skills/enginetailor-e2e-pipeline/references/field-lessons.md
+.agents/skills/enginetailor-e2e-pipeline/references/stage-map.md
 .agents/skills/enginetailor-engine-design/SKILL.md
 .agents/skills/enginetailor-hillclimb/SKILL.md
 .agents/skills/enginetailor-launch-graph/SKILL.md
@@ -14,6 +17,9 @@
 .agents/skills/nsys-enginetailor/SKILL.md
 .base-source.json
 .claude/skills/enginetailor-acceptance/SKILL.md
+.claude/skills/enginetailor-e2e-pipeline/SKILL.md
+.claude/skills/enginetailor-e2e-pipeline/references/field-lessons.md
+.claude/skills/enginetailor-e2e-pipeline/references/stage-map.md
 .claude/skills/enginetailor-engine-design/SKILL.md
 .claude/skills/enginetailor-hillclimb/SKILL.md
 .claude/skills/enginetailor-launch-graph/SKILL.md
@@ -379,6 +385,9 @@ scripts/optimize.sh
 scripts/probe_vendor_env.py
 scripts/sync-skills.sh
 skills/enginetailor-acceptance/SKILL.md
+skills/enginetailor-e2e-pipeline/SKILL.md
+skills/enginetailor-e2e-pipeline/references/field-lessons.md
+skills/enginetailor-e2e-pipeline/references/stage-map.md
 skills/enginetailor-engine-design/SKILL.md
 skills/enginetailor-hillclimb/SKILL.md
 skills/enginetailor-launch-graph/SKILL.md
