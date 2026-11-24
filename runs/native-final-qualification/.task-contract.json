@@ -1,0 +1,373 @@
+{
+  "acceptance": {
+    "argv": [
+      "python",
+      "-m",
+      "enginetailor.models.inkling2.gate_native_judge"
+    ],
+    "canonical_argv": [
+      "python",
+      "-m",
+      "enginetailor.models.inkling2.gate_native_judge"
+    ],
+    "environment": {},
+    "fp8_baseline_attr": null,
+    "gate_module": "enginetailor.models.inkling2.gate_native_judge",
+    "precision": "mlx_affine_q4_mixed_bf16",
+    "shell_command": "python -m enginetailor.models.inkling2.gate_native_judge"
+  },
+  "benchmark": {
+    "argv": [
+      "python3",
+      "orchestrate/inkling2_judge_service.py",
+      "--engine",
+      "native",
+      "request",
+      "--id",
+      "native-final-qualification-1",
+      "--candidate",
+      "7a64f9e38786e727f6f568f7d6005fa0f126a6e5",
+      "--tier",
+      "full",
+      "--wait"
+    ],
+    "direction": "lower",
+    "environment": {},
+    "guardrail_argv": null,
+    "guardrail_environment": {},
+    "guardrail_shell_command": null,
+    "noise_budget": "docs/CALIBRATION.md 2026-11-23: TTFT ~1% A/A; greedy MTP-off decode is content-noisy per cell, the suite total moved 1.0% between two reference runs; admission needs > 3% suite gain",
+    "primary_metric": "suite_request_latency_s",
+    "repeats": 3,
+    "shell_command": "python3 orchestrate/inkling2_judge_service.py --engine native request --id native-final-qualification-1 --candidate 7a64f9e38786e727f6f568f7d6005fa0f126a6e5 --tier full --wait"
+  },
+  "campaign": {
+    "backlog_id": "inkling2-native-e2e-latency",
+    "backlog_status": "ELIGIBLE",
+    "campaign_cell_status": "OPEN",
+    "campaign_phase": "path_bringup",
+    "cell": null,
+    "metric_level": "L2"
+  },
+  "lifecycle": {
+    "policy_version": 1,
+    "target_id": "inkling2-native-m5ultra-v1"
+  },
+  "mode": "v2",
+  "optimization_intake": {
+    "admitted_candidates": {
+      "inkling2-mini": {
+        "evidence_urls": [
+          "https://huggingface.co/thinkingmachines/Inkling-2-Mini"
+        ],
+        "fit_status": "compatible",
+        "id": "inkling2-mini",
+        "license_spdx": "Apache-2.0",
+        "mechanisms": [
+          "nvfp4-routed-experts-layers-0-19",
+          "mxfp8-routed-experts-layers-20-23",
+          "bf16-attention-embedding-head-and-vision-tower",
+          "separate-dspark-mtp-draft-file"
+        ],
+        "name": "Inkling-2-Mini (official checkpoint)",
+        "repository": "https://huggingface.co/thinkingmachines/Inkling-2-Mini",
+        "revision": "b85c3cfa615fc413cc9af3379f491b963f3b586a",
+        "risks": [
+          "orchestrate/task_contract.py:47 _PRECISIONS has no exact member for this mixed layout; mlx_affine_q4_mixed_bf16 is the closest registered name and is what the bring-up task declares"
+        ],
+        "role": "model_implementation",
+        "support_claims": [
+          "safetensors header reports quant_method inkling2 with the ModelOpt 8-bit recipe",
+          "24 layers, hidden 2304, 24 heads, 128 routed experts and 8 per token; the published card states the middle 12 layers are applied three times per token",
+          "mtp_config declares a 3-layer draft shipped as mtp.safetensors, separate from the main weights file",
+          "measured layout: U8 10.320 GB + E4M3 5.351 GB + BF16 3.854 GB + F32 ~1 MB = 19.526 GB, 5.92 bits per weight"
+        ]
+      },
+      "mlx": {
+        "evidence_urls": [
+          "https://github.com/ml-explore/mlx",
+          "https://github.com/ml-explore/mlx/releases/tag/v0.32.4"
+        ],
+        "fit_status": "compatible",
+        "id": "mlx",
+        "license_spdx": "MIT",
+        "mechanisms": [
+          "native-nvfp4-dtype",
+          "native-mxfp8-dtype",
+          "metal-4-kernels",
+          "lazy-graph-evaluation"
+        ],
+        "name": "MLX",
+        "repository": "https://github.com/ml-explore/mlx",
+        "revision": "36969c094354086e15d2a327a9c50feb20b9cf11",
+        "risks": [
+          "MLX's NVFP4 global scale (amax/(6*448)) is not the ModelOpt recipe, so a hand-written loader that ignores outer_scale_denominator silently rescales the experts"
+        ],
+        "role": "runtime",
+        "support_claims": [
+          "the installed engine is MLX 0.32.4 inside oMLX 0.8.2",
+          "nvfp4 and mxfp8 are first-class dtypes, so the original expert tensors need no requantization to be executed"
+        ]
+      },
+      "omlx": {
+        "evidence_urls": [
+          "https://github.com/jundot/omlx",
+          "https://github.com/jundot/omlx/releases/tag/v0.8.2"
+        ],
+        "fit_status": "compatible",
+        "id": "omlx",
+        "license_spdx": "Apache-2.0",
+        "mechanisms": [
+          "inkling2-loop-model-implementation",
+          "nvfp4-and-mxfp8-expert-loading",
+          "dspark-mtp-speculative-decoding",
+          "five-prebuilt-custom-metal-kernels"
+        ],
+        "name": "oMLX",
+        "repository": "https://github.com/jundot/omlx",
+        "revision": "5eeec7757f83bfc99eeb87abe49686d00a0bba1f",
+        "risks": [
+          "the shipped DMG carries the five custom kernels prebuilt, so a kernel-level change needs the wheel path and a full Xcode Metal toolchain, which this host does not have",
+          "managed from the macOS menu bar rather than a scriptable CLI: server flags, scheduling policy and cache configuration are only partly reachable"
+        ],
+        "role": "runtime",
+        "support_claims": [
+          "ships omlx/patches/inkling2/{loader,oq_layout,oq_virtual}.py, the only public implementation of this architecture",
+          "reads the original NVFP4/MXFP8 checkpoint without requantization; is_original_layout() keys on the model.llm. prefix and codes are viewed as uint32 without re-rounding",
+          "all five shipped kernels (attention, lowbit, oqh, quant_matmul, sparse_index) report available on this host"
+        ]
+      }
+    },
+    "path": "targets/inkling2-native-m5ultra-v1/ecosystem/intake.json",
+    "reviewed_at": "2026-11-23T10:30:00Z",
+    "selected_candidate_ids": [
+      "mlx",
+      "omlx"
+    ],
+    "sha256": "4b254f1c2a0c714f883584baa4f145a22ba1d2714bff9889648006249003950c",
+    "snapshots": [
+      {
+        "path": "broad.json",
+        "sha256": "bbb5261a93a17d3780b589b3210b6c6cf47fc04f6a1f398c5084f88c7aa7d584",
+        "stage": "broad"
+      }
+    ],
+    "target": {
+      "accelerator": "Apple M5 Ultra",
+      "accelerator_count": 1,
+      "architecture_features": [
+        "sparse-moe",
+        "looped-middle-layers",
+        "grouped-query-attention",
+        "mtp-speculative-decoding",
+        "vision-language"
+      ],
+      "hardware_features": [
+        "metal-4",
+        "unified-memory",
+        "neural-engine",
+        "gpu-cores-80"
+      ],
+      "model": "thinkingmachines/Inkling-2-Mini",
+      "model_revision": "b85c3cfa615fc413cc9af3379f491b963f3b586a",
+      "precision": "nvfp4-mxfp8-mixed-bf16",
+      "runtime": "enginetailor-native",
+      "runtime_revision": "vendored-omlx-0.8.2-text-engine",
+      "software_stack": [
+        "macos-27.0-26a425",
+        "mlx-0.32.4",
+        "python-3.11",
+        "enginetailor-native-inkling2"
+      ],
+      "workload": "formal long-context commentary: 1k/10k/100k input, 1k/8k output, batch 1, greedy, cold cache"
+    }
+  },
+  "policy": {
+    "budget_limit": "one bounded hmz worker task inside the 24 h campaign window; worker_wall_minutes as declared; no self-extension",
+    "change_class": "measurement",
+    "direction_id": "native-final-qualification",
+    "direction_policy_version": 1,
+    "ecosystem_policy_version": 1,
+    "floor_item": "1.1",
+    "headroom_citation": "judge ledger trial 17 (full, 3f71add3, tree == integration tip 7a64f9e3) ADMITTED 601.31 s (-14.56% vs oMLX MTP-off); trial 18 (347720db) TTFT +1.8..+3.5% vs trial 17 on a byte-identical prefill; owner closure note OWNER-NOTE-20261124T0830-closure.md",
+    "hmz_flow": "ralph_loop",
+    "hmz_protect": [
+      "/Users/infini-studio/.config/enginetailor/inkling2-baselines/baseline-full-omlx-mtpoff.json",
+      "/Users/infini-studio/.config/enginetailor/inkling2-baselines/baseline-quick-omlx-mtpoff.json",
+      "/Users/infini-studio/.config/enginetailor/inkling2-native-judge/judge.json"
+    ],
+    "integration_policy": "archive_only",
+    "recipe_ids": [],
+    "source_change_paths": [],
+    "win_bar": "Final qualification (read-only, archive_only): GATE PASS = an ADMITTED full-tier native judge trial on the exact integration tip 7a64f9e38786e727f6f568f7d6005fa0f126a6e5 (judge admission: semantic PASS, 0 garbled, every cell TTFT <= 2% above the oMLX MTP-off baseline, suite gain > 3%, i.e. suite < 682.67 s) restated by gate_native_judge; verdict STOP (no source change), gate PASS",
+    "worker_executor": "hmz",
+    "worker_wall_minutes": 85,
+    "workload_coverage_policy_version": 1
+  },
+  "source": "campaigns/inkling2-native-m5ultra/tasks/native-final-qualification.md",
+  "source_sha256": "3dcc9b660316ae14fd17f8b47b2950e9996b7de6ea413edc3341aa850aa5ebb1",
+  "target": {
+    "accelerator_count": 1,
+    "hardware": "1x Apple M5 Ultra (Mac17,15), 80 GPU cores, 36 CPU cores (12P+24E), 96 GB unified memory, macOS 27.0 (26A425), Metal 4",
+    "model": "thinkingmachines/Inkling-2-Mini, revision b85c3cfa615fc413cc9af3379f491b963f3b586a (weights cached locally, 19.526 GB, NVFP4/MXFP8 experts + BF16 elsewhere)",
+    "workload": "formal long-context commentary prompts (Wealth of Nations) at exactly 1024 / 10240 / 102400 chat-templated tokens, outputs 1024 and 8192 tokens, batch 1, greedy, ignore_eos, thinking budget 0, cold cache"
+  },
+  "task_contract_version": 2,
+  "warnings": [],
+  "workload_coverage": {
+    "cases": [
+      {
+        "batch": 1,
+        "cache_state": "cold: --no-cache server, cached_tokens must be 0",
+        "concurrency": 1,
+        "correctness_protocol": "inkling2_native_judge: native_semantic SEMANTIC PASS and 0 garbled (admission); native_gate teacher-forced + negative control recorded only",
+        "id": "e1k-o1024",
+        "input_suite": "enginetailor/models/inkling2/testdata/inkling2-e2e-prompts.json window e1k (Wealth of Nations, chat-templated exactly 1024 tokens)",
+        "input_tokens": 1024,
+        "max_context_tokens": 1048576,
+        "output_tokens": 1024,
+        "regression_rule": "judge full tier, median of 3 vs stored oMLX MTP-off baseline: TTFT within 2%; suite gain > 3%; per-cell TPOT recorded only (decode is content-noisy)",
+        "role": "primary",
+        "weight": 0.166667
+      },
+      {
+        "batch": 1,
+        "cache_state": "cold: --no-cache server, cached_tokens must be 0",
+        "concurrency": 1,
+        "correctness_protocol": "inkling2_native_judge: native_semantic SEMANTIC PASS and 0 garbled (admission); native_gate teacher-forced + negative control recorded only",
+        "id": "e1k-o8192",
+        "input_suite": "enginetailor/models/inkling2/testdata/inkling2-e2e-prompts.json window e1k (Wealth of Nations, chat-templated exactly 1024 tokens)",
+        "input_tokens": 1024,
+        "max_context_tokens": 1048576,
+        "output_tokens": 8192,
+        "regression_rule": "judge full tier, median of 3 vs stored oMLX MTP-off baseline: TTFT within 2%; suite gain > 3%; per-cell TPOT recorded only (decode is content-noisy)",
+        "role": "primary",
+        "weight": 0.166667
+      },
+      {
+        "batch": 1,
+        "cache_state": "cold: --no-cache server, cached_tokens must be 0",
+        "concurrency": 1,
+        "correctness_protocol": "inkling2_native_judge: native_semantic SEMANTIC PASS and 0 garbled (admission); native_gate teacher-forced + negative control recorded only",
+        "id": "e10k-o1024",
+        "input_suite": "enginetailor/models/inkling2/testdata/inkling2-e2e-prompts.json window e10k (Wealth of Nations, chat-templated exactly 10240 tokens)",
+        "input_tokens": 10240,
+        "max_context_tokens": 1048576,
+        "output_tokens": 1024,
+        "regression_rule": "judge full tier, median of 3 vs stored oMLX MTP-off baseline: TTFT within 2%; suite gain > 3%; per-cell TPOT recorded only (decode is content-noisy)",
+        "role": "primary",
+        "weight": 0.166667
+      },
+      {
+        "batch": 1,
+        "cache_state": "cold: --no-cache server, cached_tokens must be 0",
+        "concurrency": 1,
+        "correctness_protocol": "inkling2_native_judge: native_semantic SEMANTIC PASS and 0 garbled (admission); native_gate teacher-forced + negative control recorded only",
+        "id": "e10k-o8192",
+        "input_suite": "enginetailor/models/inkling2/testdata/inkling2-e2e-prompts.json window e10k (Wealth of Nations, chat-templated exactly 10240 tokens)",
+        "input_tokens": 10240,
+        "max_context_tokens": 1048576,
+        "output_tokens": 8192,
+        "regression_rule": "judge full tier, median of 3 vs stored oMLX MTP-off baseline: TTFT within 2%; suite gain > 3%; per-cell TPOT recorded only (decode is content-noisy)",
+        "role": "primary",
+        "weight": 0.166667
+      },
+      {
+        "batch": 1,
+        "cache_state": "cold: --no-cache server, cached_tokens must be 0",
+        "concurrency": 1,
+        "correctness_protocol": "inkling2_native_judge: native_semantic SEMANTIC PASS and 0 garbled (admission); native_gate teacher-forced + negative control recorded only",
+        "id": "e100k-o1024",
+        "input_suite": "enginetailor/models/inkling2/testdata/inkling2-e2e-prompts.json window e100k (Wealth of Nations, chat-templated exactly 102400 tokens)",
+        "input_tokens": 102400,
+        "max_context_tokens": 1048576,
+        "output_tokens": 1024,
+        "regression_rule": "judge full tier, median of 3 vs stored oMLX MTP-off baseline: TTFT within 2%; suite gain > 3%; per-cell TPOT recorded only (decode is content-noisy)",
+        "role": "primary",
+        "weight": 0.166667
+      },
+      {
+        "batch": 1,
+        "cache_state": "cold: --no-cache server, cached_tokens must be 0",
+        "concurrency": 1,
+        "correctness_protocol": "inkling2_native_judge: native_semantic SEMANTIC PASS and 0 garbled (admission); native_gate teacher-forced + negative control recorded only",
+        "id": "e100k-o8192",
+        "input_suite": "enginetailor/models/inkling2/testdata/inkling2-e2e-prompts.json window e100k (Wealth of Nations, chat-templated exactly 102400 tokens)",
+        "input_tokens": 102400,
+        "max_context_tokens": 1048576,
+        "output_tokens": 8192,
+        "regression_rule": "judge full tier, median of 3 vs stored oMLX MTP-off baseline: TTFT within 2%; suite gain > 3%; per-cell TPOT recorded only (decode is content-noisy)",
+        "role": "primary",
+        "weight": 0.166665
+      }
+    ],
+    "evaluation_case_ids": [
+      "e1k-o1024",
+      "e1k-o8192",
+      "e10k-o1024",
+      "e10k-o8192",
+      "e100k-o1024",
+      "e100k-o8192"
+    ],
+    "excluded_lengths": [
+      {
+        "evidence": "runs/inkling2-native-m5ultra/validation/VALIDATION.md",
+        "input_tokens": 2048,
+        "reason": "owner workload declares 1k/10k/100k formal windows; the 1k-16k gate suite (inkling2-prompts.json p1024/p4096/p16384) covers short-context correctness"
+      },
+      {
+        "evidence": "runs/inkling2-native-m5ultra/validation/VALIDATION.md",
+        "input_tokens": 4096,
+        "reason": "owner workload declares 1k/10k/100k formal windows; the 1k-16k gate suite (inkling2-prompts.json p1024/p4096/p16384) covers short-context correctness"
+      },
+      {
+        "evidence": "runs/inkling2-native-m5ultra/validation/VALIDATION.md",
+        "input_tokens": 8192,
+        "reason": "owner workload declares 1k/10k/100k formal windows; the 1k-16k gate suite (inkling2-prompts.json p1024/p4096/p16384) covers short-context correctness"
+      },
+      {
+        "evidence": "runs/inkling2-native-m5ultra/validation/VALIDATION.md",
+        "input_tokens": 16384,
+        "reason": "owner workload declares 1k/10k/100k formal windows; the 1k-16k gate suite (inkling2-prompts.json p1024/p4096/p16384) covers short-context correctness"
+      },
+      {
+        "evidence": "runs/inkling2-native-m5ultra/validation/VALIDATION.md",
+        "input_tokens": 32768,
+        "reason": "owner workload declares 1k/10k/100k formal windows; the 1k-16k gate suite (inkling2-prompts.json p1024/p4096/p16384) covers short-context correctness"
+      }
+    ],
+    "kind": "text",
+    "metrics": {
+      "peak_memory": {
+        "protocol": "mx.get_peak_memory per request plus the judge's phys_footprint watch, reported, ceiling 84 GB"
+      },
+      "prefill": {
+        "protocol": "prompt_tokens / in-process TTFT per request (native_e2e prefill_tok_s)"
+      },
+      "request_latency": {
+        "protocol": "TTFT + server generation_duration per request; primary metric suite_request_latency_s = sum over cells of the median"
+      },
+      "tpot": {
+        "protocol": "in-process decode time / (completion_tokens - 1) per request (native_e2e)"
+      },
+      "ttft": {
+        "protocol": "in-process request start to first generated token, prefill and its sync included (native_e2e)"
+      }
+    },
+    "production_source": "Owner-specified workload (2026-11-22, carried into inkling2-native-m5ultra): formal prompts covering 1k/10k/100k and outputs of 1k-10k; equal weights over the six cells; prompts frozen in enginetailor/models/inkling2/testdata/inkling2-e2e-prompts.json",
+    "qualification_case_ids": [
+      "e1k-o1024",
+      "e1k-o8192",
+      "e10k-o1024",
+      "e10k-o8192",
+      "e100k-o1024",
+      "e100k-o8192"
+    ],
+    "scope": "Formal long-context commentary: chat-templated inputs of 1024, 10240 and 102400 tokens, outputs of 1024 and 8192 tokens, batch 1, concurrency 1, greedy, ignore_eos, thinking budget 0, cold cache",
+    "supported_input_lengths": [
+      1024,
+      10240,
+      102400
+    ]
+  }
+}

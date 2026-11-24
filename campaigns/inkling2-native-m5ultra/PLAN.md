@@ -1,64 +1,536 @@
 # Campaign PLAN — inkling2-native-m5ultra
 
-- Objective: `OBJECTIVE.md`.
-- Floor: `docs/OPTIMIZATION-FLOOR-checklist.md`.
-- Window: 2026-11-23T10:31:29Z → 2026-11-24T10:31:29Z (24 h). Budget: 40 tasks, 1 worker.
+- Objective: `OBJECTIVE.md`. Floor: `docs/OPTIMIZATION-FLOOR-checklist.md`. Coverage: `OPTIMIZATION-COVERAGE.md`.
+- Window: 2026-11-23T10:31:29Z → 2026-11-24T10:31:29Z (24 h). Budget: 40 tasks, **1 worker** (one Metal device, serial).
+- Judge: `orchestrate/inkling2_judge_service.py --engine native` (service up until the deadline). Ledger:
+  `~/Research/inkling2-native-judge-evidence/ledger/`. Trial 1 = unmodified tip `e9f833ec`, fast, quick suite 130.12 s.
+- Manager: Claude (this session). Workers: claude / infini-ai/kimi-k3 / high, hmz ralph_loop, 210 min wall.
 
-_Manager: this file is yours. The owner handoff below lists measured facts and open questions only.
-It does not choose directions. Replace it with your plan, register directions, and keep it current._
+## Owner handoff (2026-11-23, kept)
 
-## Handoff from the owner session (2026-11-23)
+- Engine: `enginetailor/models/inkling2/native.py` + `vendor/` (oMLX 0.8.2 text engine, byte-identical forward). No oMLX at run time.
+- Phase 0 closed (`runs/inkling2-native-m5ultra/validation/VALIDATION.md`): SEMANTIC PASS 7/7, 0 garbled; teacher-forced 98.438%
+  (recorded only), control 46.354%.
+- Stage-1 baseline: oMLX MTP-off full × 3, suite **703.78 s** (quick 117.76 s). Admission needs < 682.67 s (> 3%).
+- Known, unfixed evaluator quirk: semantic answers end with a literal `<|end_message|>`; verdict unaffected.
 
-**Engine.** `enginetailor/models/inkling2/native.py` plus `vendor/` (oMLX 0.8.2 text engine,
-Apache-2.0). It is in-tree on main `e9f833ec`. No oMLX at run time.
+## Measured facts / inferred causes / unknowns (manager synthesis, 10:58Z)
 
-**Phase 0 closed** (`runs/inkling2-native-m5ultra/validation/VALIDATION.md`):
-- SEMANTIC PASS 7/7, both controls convicted, 0 garbled.
-- Teacher-forced 98.438%: 6 rank-1 near-ties in p4096. **Recorded only.**
-- Negative control 46.354%.
+**Measured (judge + validation):**
 
-**Stage-1 baseline.** oMLX MTP-off, clean single server, full × 3:
-- suite **703.78 s**;
-- quick tier 117.76 s.
+| cell | oMLX MTP-off latency (s) | native TTFT vs oMLX | native TPOT vs oMLX |
+|---|---|---|---|
+| e1k/o1024 | 20.39 | 0.29-0.31 vs 0.38 s | 20.68 vs 19.56 ms |
+| e10k/o1024 | 23.66 | 2.85-2.87 vs 3.13 s | 21.28 vs 20.06 ms |
+| e100k/o1024 | 73.71 | **55.7-57.2 vs 47.79 s** | 26.72 vs 25.37 ms |
+| e1k/o8192 | 161.61 | (same prompts) | — |
+| e10k/o8192 | 167.88 | | — |
+| e100k/o8192 | 256.53 | | — |
 
-It is 2.1% faster than oMLX with MTP on (718.53 s): on this machine MTP costs about as much as it saves.
+- Decode is ~76% of the oMLX suite (27,642 decode tokens per suite repeat); 1 ms of TPOT ≈ 27.6 s ≈ 3.9% of the suite.
+- Projected native full suite from the quick tier (inferred, not judged): ≈ 750 s (+6.6%). The gap to the admission bar is
+  ≈ 68 s: ≈ 16-19 s from e100k prefill (2 cells), ≈ 29 s from the +1 ms TPOT, the rest must come from beating oMLX.
 
-**Starting point.** Native judge ledger trial 1, fast tier, unmodified tip: quick suite 130.12 s,
-**+10.5% behind**.
+**Source facts (`evidence/runtime-gap-source-audit.md`, read-only audit):** around the identical forward, oMLX/mlx-lm apply
+(K) whole-prompt KV reservation, (P) async_eval-pipelined decode on a generation stream, (W) the recommended wired limit;
+`native.generate` applies none. Native KV grows by concatenating all 48 visit caches every 2048-token chunk and every 256 decode
+tokens. Also: the 40 sliding visits keep full-context KV (only the last 1024 keys are ever read).
 
-| cell | native TTFT | oMLX MTP-off TTFT | native TPOT | oMLX MTP-off TPOT |
+**Model shape (config.json):** 24 layers, loop core 6..18 × 3 passes → 48 visits (8 full-attention: layers 5, 11×3, 17×3, 23;
+40 sliding, window 1024); hidden 2304, 24 q heads / 8 kv heads × 128; 128 experts top-8 (intermediate 1152, NVFP4/MXFP8);
+attention projections BF16 (SWA fused in_proj 39.6 MB + o_proj 14.2 MB per visit); lm_head 922 MB. Inferred decode weight
+traffic ≈ 5 GB/token → a few ms of bandwidth floor against a ~20 ms TPOT: decode is host/launch-bound, so whole-step graph scope
+(T2) is the largest decode lever. A compile-friendly design needs fixed-shape state: request-owned fixed-capacity KV with a
+dynamic offset (`mx.slice`/`mx.slice_update` with array starts), a fixed 1024-key window read for sliding visits, and a bucketed
+or masked read for the 8 full visits; donation of the KV buffers inside the compiled step is the main memory risk.
+
+**Unknown:** the sizes of K/P/W; the decode split (Python graph build vs MLX encode vs GPU vs sync); per-visit primitive counts
+(the number that prices whole-layer compile); the per-visit share of the e100k prefill (full attention vs SWA vs MoE).
+
+## Phases (floor)
+
+```text
+Floor progress:
+[x] Phase 0 baseline+anchors      (owner, VALIDATION.md; recorded complete)
+[ ] Phase 1 path bring-up          <- current: 1.1 host-sync + 1.6 request-owned KV (T1), 1.2 graph decode scope (T2), 1.7 prefill attention (T3)
+[ ] Phase 2 TPOT / decode          MoE expert path / attention operator work, priced by T1-T2 attribution
+[ ] Phase 3 B=1 TTFT/PP            e100k operator work if T3 leaves headroom
+[ ] Phase 4 batched prefill        measured skip: OBJECTIVE fixes batch 1 / concurrency 1
+[ ] Phase 5 quant policy           measured skip candidate: weight precision ruled out as a decode lever (predecessor phase 0)
+[ ] Phase 6 scoreboard + stop proposal
+Open violations of G1–G10: none
+```
+
+## Directions (registered)
+
+| id | origin | floor | status | depends on | headroom source |
+|---|---|---|---|---|---|
+| `native-runtime-parity` | manager_source_hypothesis | 1.1 / 1.6 | eligible → T1 | — | runtime-gap-source-audit.md; VALIDATION.md |
+| `native-decode-graph-scope` | experience (predecessor `decode-graph-scope`, deferred to the in-tree engine) | 1.2 | eligible, waits on T1 | native-runtime-parity | decode-graph-scope-deferred.md; phase-0 profile (GPU busy 14-15%); T1 primitive counts |
+| `native-prefill-full-attention` | experience (predecessor R2, −2.4% e100k TTFT) | 1.7 | eligible, waits on T1 | native-runtime-parity | prefill-full-attn-route-verified.md; r2-first-judged-effect.md |
+
+Recipes: 170 classified (`evidence/memory-classification.py`): 48 relevant (22 runtime parity, 18 graph scope, 8 prefill),
+88 target mismatch (CUDA / other model families), 16 ANE ceiling-below-bar (~0.1% suite, predecessor measurement),
+8 MTP deferred to stage 2, 9 precondition false, 1 contract forbidden.
+
+## Task queue (one worker, serial)
+
+1. **T1 `native-runtime-parity-a`** (dispatched first; floor 1.1). K + P + W in `native.generate`, each behind a kill switch,
+   five-pair AB/BA protocol each, plus the attribution that prices T2/T3 (decode-step split, e100k per-chunk walls and grow
+   copies, per-visit primitive counts). Fast trial, then full. Expected 2-9% off the native suite; admission not expected alone;
+   strategic ENABLE rule so T2/T3 build on it.
+2. **T2 `native-decode-graph-scope-a`** (floor 1.2), after T1. Decoder-block / whole-step `mx.compile` for decode over the
+   request-owned KV; scope chosen from T1's eager-vs-compiled primitive counts. This is where beating oMLX in decode must come from.
+3. **T3 `native-prefill-full-attention-a`** (floor 1.7), after T1. e100k full-attention visits: far-field mask removal
+   (keys beyond the 1024 band are bias-free and visible) or a budget sized to the 84 GB ceiling; priced by T1's per-chunk profile.
+4. Then advance to phase 2 and re-plan from the residual profile (MoE expert glue, sliding-visit KV trimming, attention operators).
+
+Budget path: each task ≈ 3.5 h worker + ≈ 1 h judge (fast + full). Six serial tasks fit with a ~2 h final reserve
+(qualification / delivery). Stage 2 (MTP) only after a verified stage-1 win.
+
+## Risks the manager is watching
+
+- **Independent verification wiring.** The registered verifier gate `enginetailor.models.inkling2.gate` is the oMLX-lane gate;
+  the predecessor's `evidence/VERIFICATION-BLOCKER.md` showed it judges whatever answers on its port. If the supervisor's verify
+  of a native candidate fails for that reason, it is an owner escalation (protected infrastructure), not a science result.
+- **Semantic rejection of pipelined generate** (`recipes/semantic-review-catches-what-numeric-gate-passes.md`): P must keep
+  identical tokens; T1 reports token identity vs the tip.
+- **Clock ownership.** `native.generate` (candidate code) owns the reported clock; every task binds the timing contract.
+
+## Event log
+
+- 10:57Z directions registered; 170 recipes classified; T1 drafted and validated (contract PASS v2, dispatch dry-run OK).
+- 11:01Z T1 `native-runtime-parity-a` dispatched (hmz, claude/kimi-k3/high, base `e9f833ec`, task sha `04643c4e`); experiment
+  plan recorded (forecast 2-9% off the native suite, worker 210 min + verification 70 min). Worker deadline ≈ 14:31Z.
+- 12:48Z **judge trial 2** (fast, T1 candidate `ae0be356`, SCREENED): quick suite **118.24 s** (trial 1: 130.12 s, −9.1%;
+  oMLX quick 117.76 s, +0.4%). Per cell vs trial 1: e100k TTFT 57.07 → **47.15 s** (−17.4%; oMLX 47.79), e100k TPOT
+  26.50 → 24.99 ms (−5.7%; oMLX 25.37); e1k TPOT 20.66 → 20.47 (−1.0%; oMLX 19.56), e10k TPOT 21.17 → 20.93 (−1.1%; oMLX 20.06);
+  e1k TTFT 0.300 → 0.318 s (+5.8% vs trial 1, still −16% vs oMLX's 0.38 s — note: my strategic-ENABLE clause (3) compares to
+  trial 1 and this cell exceeds its 2%); e10k TTFT unchanged. Peak RSS 74.7 GB. Inferred full-suite projection ≈ 715 s
+  (+1.7% vs 703.78 s): the e100k prefill gap is closed; the residual gap is **short-context decode** (~0.9 ms/token at e1k/e10k,
+  ≈ 15 s over the two o8192 cells). That is T2's target. Awaiting the worker's full trial and RESULT.md.
+- 13:02Z **T1 hmz host failed**: the turn ran 7201 s ≥ `turn_timeout` 7200 (`hmz_host.py:273`) while the worker waited in the
+  foreground on its full trial (submitted 12:53Z, ≈ minute 111 of its only turn). The host wrote an inconclusive STOP stub; the
+  handoff is refused because the source changed (`ae0be356`). The supervisor holds the task as "handoff blocked" until the
+  dispatch-pinned deadline (≈ 14:32Z) and then emits `worker_timeout`. **Execution failure, not a scientific result.**
+  Evidence salvaged to `evidence/t1-salvage/` (attribution, paired raw data, identity, worker draft = worker claims, patch).
+- 13:30Z manager re-parse of the decode-step dot → `evidence/decode-step-census.md`: 4087 kernel-launching primitives per
+  decode step (85/visit), only ≈ 617 of them math; decode ≈ host-encode-bound (eval 18.6 ms ≈ 4087 × 4.5 µs). Prices T2.
+- 13:29Z **full trial e2e of `ae0be356`** (`native-runtime-parity-a-full-1`): suite **714.01 s (+1.45% vs 703.78)**, 0 garbled;
+  every cell TTFT below oMLX (e1k −13.9% / −8.2%, e10k −9.0% / −8.6%, e100k −0.9% / −0.6%); TPOT e100k −1.8 / −2.0% vs oMLX,
+  e1k / e10k **+4.1..+4.8%**. e1k TTFT 0.327 s (o1024) vs 0.349 s (o8192, 4.5× larger reservation) supports the T1b
+  hypothesis. Correctness arms pending.
+- Decision: **T1b `native-runtime-parity-b`** drafted (contract PASS): ff to `ae0be356`, K′ = prompt-only reservation before
+  prefill + decode reservation right after the first token, paired K′ vs K, independent combination confirmation vs tip,
+  fast screen, full trial in its own turn. T1's clause (3) is kept, not redrawn. Dispatch when the T1 slot frees (≈ 14:32Z).
+- 13:47Z **ledger trial 3** (full, `ae0be356`): verdict **NOT_SIGNIFICANT** (suite +1.45%), **semantic PASS** (7/7, leaks 0,
+  deep 0/6), 0 garbled; gate and control **ABORTED** by the judge's machine swap guard while the BF16 reference scorer ran
+  (3.6 / 2.53 GB growth; candidate-engine arms 0.0 GB). Not a candidate result: `evidence/judge-trial3-gate-aborted-swap.md`
+  (owner attention: the fidelity alarm is blind until the judge's guard is scoped). Manager reads ABORTED as not measured.
+- 13:38Z T2 `native-decode-graph-scope-a` drafted (contract PASS; floor 1.2; turn-structured; paired TPOT e1k/e100k; full-tier
+  admission only). Its experiment plan is recorded after T1b integrates (the plan binds the integration commit).
+- 14:32Z event 172 `worker_timeout` (T1, FAIL; execution, not science). Counters: 1 dispatched, 0 STOP, consecutive_stops 0.
+  Branch `task/native-runtime-parity-a` @ `ae0be356` retained. Experiment review recorded (`inconclusive`: K supported by worker
+  paired and judge-observed evidence; P underdelivered at +1% TPOT; execution failed before handoff; controller candidate null).
+- 14:35Z **T1b `native-runtime-parity-b` dispatched** (hmz, claude/kimi-k3/high, base `e9f833ec`, 180 min wall → deadline
+  ≈ 17:35Z). Task-file change after dispatch = the CLI's worker addendum only (byte-identical to the dispatch snapshot).
+- 15:00Z owner asked for a review of `fix/early-release-finalized-worker` (supervisor releases a slot when the hmz finalizer
+  reports `handoff_passed=false`). Reviewed read-only → `evidence/review-early-release-patch.md`: core claim verified, 303 tests
+  pass on the branch; recommend moving the probe into the supervisor's own "handoff blocked" branch (the two validators diverge
+  on inconclusive stubs); minor stale-receipt guard for an in-place resume. Wanted, not blocking. Restart window: after T1b's
+  terminal event, before T2 dispatch (manager holds T2 for it). Not merged; supervisor not restarted.
+- 15:40Z amendment to the patch review: an hmz `resume` does not re-run `finalize()`, so a stale `handoff_passed=false`
+  receipt would fail a resumed task; the `launch.json` `started_at` guard fixes it, a cooldown does not. Owner decides.
+- 16:30Z **T1b terminal**: events 174 `task_done` STOP, 175 `verify_fail`, 176 `archived` (candidate `ed213c0d`). Counters:
+  2 dispatched, 1 STOP, consecutive_stops 1; direction `native-runtime-parity` → `tested_fail`.
+  - Science (worker, paired, no judge trial): K′ restores e1k TTFT (+0.7% / +6.6% vs K, 5/5) but only **moves** the ≈ 19 GB
+    e100k grow-copy into the first decode step (318-410 ms vs 145-157 ms); the pre-registered 128-token TPOT falsifier fires
+    (−4.3% / −8.2%). Manager lesson: that window mispriced a once-per-request cost the workload amortizes over ≥ 1023 tokens.
+    Review recorded: `falsified`. K′ is dropped; `ae0be356` (K+P) stays the runtime base.
+  - **verify RED is infrastructure**: the registered gate `enginetailor.models.inkling2.gate` is the oMLX-lane gate and fails
+    closed without an oMLX server/API key → **no native candidate can merge** → `evidence/VERIFICATION-BLOCKER-native.md`
+    (owner decision). Raised to the owner; it does not hold T2 (judge evidence is the end-to-end claim; the exact candidate commit
+    can be re-qualified once a native gate exists).
+  - In-harness e100k TPOT disagrees with the judge (tip 28.2 ms in-harness vs 26.5 ms ledger): in-process pairs are
+    session-state sensitive; judge numbers are the authority.
+- 16:32Z T2 contract rebased on `ae0be356` (ff-merge as first action; composition admitted as one candidate; full ≈ 45 min;
+  240 min wall); contract PASS, dispatch dry-run OK; experiment plan recorded (forecast +3..+20% suite).
+  Owner relay: restart patch not yet approved, **dispatch T2 no later than 16:50Z**.
+- 16:50Z no owner approval arrived → **T2 `native-decode-graph-scope-a` dispatched** (hmz, claude/kimi-k3/high, base
+  `e9f833ec`, `ae0be356` reachable in the worktree, 240 min wall → deadline 20:50:21Z). Supervisor not restarted; the
+  early-release patch stays on its branch (`956351d9`) until the owner decides. Next restart window: T2's terminal event.
+- 17:39:42Z **machine shutdown** (kern.boottime 17:44:38Z): SIGTERM to the T2 worker host (minute 49, turn 1 only) and the manager.
+  Stack down until 20:53Z (owner restart; supervisor restarted on main `7d30b454`, which now carries the early-release patch
+  `956351d9`). 20:53Z event 178 `worker_timeout` (T2, FAIL): an execution failure, not science
+  (`evidence/t2-salvage/EXECUTION-INTERRUPTION.md`). Review recorded (`inconclusive`).
+- 21:42Z manager restarted (fresh session; the 20:53Z session went stale before it drafted T2b). Clock and counters preserved.
+- 21:46Z **T2b `native-decode-graph-scope-b` dispatched** (T2's contract plus an implementation ladder: Rung A = shape-stable
+  per-visit glue compile around eager KV write + attention, committed before Rung B = traced-offset attention inside the
+  envelope; 270 min wall). **The hmz host failed 0.083 s after launch** (`ValueError`, epic null, 0 agent sessions). The finalizer
+  filed an archive-only inconclusive STOP stub → events 180-182 (STOP, verify_fail on the oMLX-lane gate, archived). That stub
+  mechanically set the direction to `tested_fail` (VERIFIER_REJECTED). Counters: stops 2, consecutive_stops 2.
+  - Diagnosis (`evidence/t2b-host-failure.md`): plan, prompt and manifest were equivalent to T2a's. Four controlled reproductions
+    of the same host path, up to the exact `python -m orchestrate.campaign.hmz_host` invocation in a fresh worktree at
+    `e9f833ec`, all opened sessions. The cause is not reproducible, and the host keeps only the exception type.
+  - Direction reopened → `eligible` with that evidence; review recorded (`inconclusive`).
+- 21:54Z **T2c `native-decode-graph-scope-c` dispatched** (T2b's contract unchanged except slug and history; plan recorded). Host
+  confirmed healthy at +25 s (epic created, session open). Worker deadline ≈ 02:24Z.
+  - If the host fails at start again: owner escalation (protected infrastructure), not another task.
+  - Note: every native terminal will still be `verify_fail` → STOP until the owner registers a native gate, so T2c's terminal
+    event will be the third consecutive STOP → `replan_required` whatever the judge says. Plan: synthesize, `resume-replan` with
+    the judge evidence, continue.
+
+## Next (manager, 21:55Z)
+
+- Window left ≈ 12.6 h (deadline 10:31Z). Serial budget after T2c (≈ 02:24Z + verification): ≈ 8 h.
+- After T2c: if Rung A/B gives a judge-measured decode gain, the next lever is a T2-consumer (re-census on the new tip, then the
+  residual glue: MoE routing / conv / Concatenate cuts). Else re-profile and decide between prefill full-attention (T3, ceiling
+  ≈ 0.3% suite, below the admission bar alone) and a decode operator target from T2c's census.
+- Owner items (open): native gate registration (`VERIFICATION-BLOCKER-native.md`); judge swap guard on the reference scorer
+  (`judge-trial3-gate-aborted-swap.md`); hmz host exception messages (`t2b-host-failure.md`).
+- 22:30Z event 184 `worker_timeout` (T2c, FAIL, released early by the patched supervisor). Counters unchanged (stops 2,
+  consecutive 2).
+  - The worker had real results: branch `task/native-decode-graph-scope-c` @ `f07d39d9` (Rung A committed; Rung B rejected,
+    default off).
+  - Its RESULT failed the handoff on one character: the front matter closed with `===`. A manager replay with only the delimiter
+    fixed → `worker_handoff.validate` True / TESTED_STOP. The hmz worker loop stops the agent at the TASK-DONE marker, so the
+    agent could not self-check.
+  - **Judge trial 4** (fast, `f07d39d9`): quick 117.74 s (oMLX 117.76; K+P 118.24). TPOT −2.3..−2.7% vs K+P, but **e10k TTFT
+    2.855 → 3.656 s**: an admission-veto regression the worker missed. Inferred cause: the compiled `attn_res_mix` is also
+    keyed on prefill chunk shapes.
+  - Worker construct/eval table is inconsistent with its `split_s.json` → unverified. GPU-vs-host split still unmeasured.
+  - Synthesis: `evidence/t2c-salvage/T2C-OUTCOME.md`. Review `falsified` (magnitude). Direction `native-decode-graph-scope` →
+    `tested_stop` / MEASURED_STOP; Rung A kept as a component.
+- 22:37Z new direction **`native-decode-dispatch-fusion`** (manager_profile_hypothesis, depends on graph-scope). **T5
+  `native-decode-dispatch-fusion-a` dispatched** (270 min → deadline ≈ 03:07Z; host healthy). Base = ff to `f07d39d9`. Ladder:
+  - Rung 0: fix + measure the e10k TTFT regression, then a fast trial;
+  - Rung 1: Metal timeline price table (pre-registered STOP if bandwidth-bound kernels ≥ 70% of step wall);
+  - Rung 2: exact fused glue kernels in `vendor/fused_glue.py`, paired per kernel;
+  - Rung 3: fast + full judge.
+
+  The task spells out a pre-marker front-matter parse check. 6 recipes re-linked to the direction. Coverage table updated.
+- 23:17Z **owner note**: the five pending items are delegated to the manager ("decide and act").
+  Decisions and code are in `DECISIONS-20261124-owner-delegated.md`; commit `174c46e5`, merged into main as `48f6700a`.
+  Campaign regression set: 427 passed.
+  1. New registered gate **`enginetailor.models.inkling2.gate_native_judge`** (trusted entry, runs no model). It passes iff the
+     hash-pinned native judge ADMITTED the exact commit at full tier, with no contrary measured full trial. The verdict is
+     re-derived from the judge's numbers, the evaluator digest is recomputed and the receipt must agree. The control convicts 5
+     perturbed copies of the evidence.
+     - Live check: `ae0be356` FAIL, `f07d39d9` FAIL, control PASS.
+     - The native template now uses it. T5 keeps the old gate (immutable contract): an ADMITTED T5 commit integrates through a
+       confirmation task.
+  2. Judge swap guard: no change. The judge stays byte-identical; the teacher-forced arm stays recorded-only (ABORTED = not
+     measured).
+  3. hmz host/worker receipts keep the error chain, frames, and own-code messages.
+  4. hmz worker stops on TASK-DONE only when `worker_handoff` passes (10 s re-check, `handoff-check.json`, 30 min grace).
+  5. Early-release patch kept and amended with the `launch.json` resume guard. Supervisor restarted at 23:32Z (stopped between
+     ticks under the state lock; the loop daemon relaunched it).
+- T5 progress (judge ledger):
+  - **trial 5** (fast, `c785a589` = Rung 0: `attn_res_mix` compiled for decode only): quick **116.87 s** (−0.76% vs oMLX quick
+    117.76); e10k request latency 23.72 s (trial 4: 24.50);
+  - **trial 6** (full, `55abb3e2`): `error` after 2.6 s (`native_e2e` exited 1; the worker's next commit fixes a circular
+    import);
+  - worker Rung 2a (fused whole-visit decode) REJECTED by the worker.
+- 23:46Z **T5 terminal**: events 192 STOP, 193 verify_fail (oMLX-lane gate), 194 archived, **195 `replan_required`** (3
+  consecutive STOPs).
+  - Rung 0 confirmed: 18 prefill-shape traces inside the first e10k request; with the fix, e10k TTFT is 2.85 s again.
+  - Rung 1 blocked: xctrace 27.2 aborts on every template since the OS update.
+  - Rung 2a (fused window+mask+SDPA) was slower and diverged at token 18; rejected, default off.
+  - **Ledger trial 7** (full, `e177b7cf`): **699.83 s (−0.56% vs oMLX)**, NOT_SIGNIFICANT, semantic PASS, 0 garbled,
+    gate/control ABORTED. Every cell TTFT is below oMLX. TPOT vs oMLX: e1k +1.9/+2.2%, e10k +1.4/+1.5%, e100k −3.9/−4.1%.
+  - The 17:39Z reboot was a **macOS 27.0 → 27.2.1 update**. The prefill TTFT shows no OS shift (trial 3 vs 7 agree within
+    ~1%); the effect on decode is unquantified. Evidence: `evidence/t5-salvage/`. Review recorded (`inconclusive`).
+  - Directions re-dispositioned from the verifier artifact to the science: `native-decode-dispatch-fusion`,
+    `native-runtime-parity` → tested_stop.
+- 23:51Z **replan** `evidence/REPLAN-20261124T0000Z.md`; `resume-replan` acknowledged (event 196).
+- 23:52Z **T6 `native-prefill-full-attention-a` dispatched** (floor 1.7; 270 min → deadline ≈ 04:22Z; first task on the new
+  `gate_native_judge`). Base = ff to `e177b7cf`. Ladder:
+  - Rung 0: e100k per-visit attribution, with a pre-registered STOP if full attention is < 15%;
+  - Rung 1: mask budget;
+  - Rung 2: exact far-field cut;
+  - judge: fast, then one full trial on the final commit, with no commits after it.
+
+  Host healthy.
+
+## Next (manager, 23:53Z)
+
+- After T6, T7 is decode, on T6's best composition:
+  - per-dispatch price: a microbench plus an `mx.metal.start_capture` gputrace;
+  - the short-context parity gap (≈ 0.4 ms/token at e1k/e10k).
+- Reserve ≈ 1.5 h before 10:31Z for confirmation/integration of an ADMITTED commit and target delivery.
+- 8 prefill recipes are linked to T6. Memory unresolved is 8 (all prefill-linked), and they resolve on T6's terminal.
+- 00:18Z **owner note** `OWNER-NOTE-20261124T0818-explore-ane.md`: explore the ANE for this lane. The deliverable is a fit
+  check plus a priced plan, not a kernel. Discard the observer's error: #71 rejected ANEForge, not Core ML.
+  - The manager read the skill in full (SKILL, facts, protocol, lessons L1-L50).
+  - Fit check and pre-registered stop rule written **before** measuring: `evidence/ane-fit/PLAN.md`.
+    - Decode is rejected by arithmetic: 48 blocking predicts per token on the host thread that is the bottleneck; ANE
+      bandwidth f × 40 ms vs GPU f × 3.2 ms.
+    - Routed experts are impossible: an FP16 copy is 48.9 GB.
+    - Attention is out of scope.
+    - The only legal rung is a prefill column split of the BF16 dense projections: 586 TFLOP per suite; S_upper ≈ 0.07%
+      inferred, ≤ 0.67% even with an infinitely fast ANE.
+  - Direction `native-ane-prefill-split` registered (in_progress, exploration).
+  - Execution choice: one worker slot, and the owner said the probe must not displace the decode line. The probes are a
+    manager-owned bounded diagnostic in its own process: no model load, ~0.1 GB of weights read by offset, isolated
+    `~/Research/ane-venv` (coremltools 9.0, MLX 0.32.4 = the engine's), queued behind T6 on `/tmp/enginetailor-metal.lock`.
+  - Adapter `evidence/ane-fit/probe_bf16.py` imports `ane_probe.py` unchanged. The dense path is BF16 (no affine Q4 in this
+    model), so the GPU arm is the production `x @ W.T`.
+  - Receipts go to `evidence/ane-fit/receipts/`.
+- 00:29Z **ANE probes measured** (7 receipts plus a CPU_ONLY placement check; ~1 min of lock time between T6's runs). Result in
+  `evidence/ane-fit/RESULT.md`, pricing in `receipts/PRICE.json`.
+  - On M5 Ultra the ANE is **0.15-0.19× the production MLX GEMM**: 9-14 vs 50-85 TF/s on real BF16 projections at T = 2048.
+  - Dense projections are 8.29 s per suite (1.18%). A perfect-overlap split saves **≤ 1.22 s (0.17%)**, under the 7.04 s stop
+    → prefill **STOP**.
+  - Decode: the T = 1 predict is 0.242 ms vs 0.181 ms on the GPU; the ANE streams at 62 GB/s, so the dense path would take
+    41.6 ms per token → **STOP**.
+  - Direction `native-ane-prefill-split` → skip_ceiling_below_bar, with reopen triggers.
+  - Proposed lesson L51 is in RESULT.md; the vendored skill copy is not edited, per its SOURCE.md. Core ML temp output is
+    cleaned.
+- 01:52Z **T6 terminal**: event 198 `worker_timeout`, released early. Synthesis: `evidence/t6-salvage/T6-OUTCOME.md`.
+  - **Rung 0 confirmed the headroom.** The full-attention attend block is 13.8 / 41.3 / **56.0%** of e100k chunk wall at
+    S ≈ 10k / 51k / 98k: the whole ≈ 20 s per request context ramp, with 9 GiB of mask writes per full visit.
+  - **Rung 2 was not exact.** `_masked_attention_near` passed only K/V `[f, hi)`, which drops the visible far-field keys:
+    windowed attention, op error 7.4, tokens diverge at token 4.
+  - **Ledger trial 8** (fast, `e5095020`): quick 96.50 s. **Trial 9** (full, `e5095020`): 659.16 s (−6.34%) but **REJECTED**,
+    `SEMANTIC FAIL 4/7`.
+  - The worker misattributed the failure to the budget and reverted only that (`d4979e44`, full trial queued at 01:30Z). The far
+    field is still dropped there.
+  - **`e5095020` and `d4979e44` are not admissible, whatever the judge prints**: they change the attention set. No confirmation
+    task will be dispatched for them.
+  - Execution failures: the turn bound was exceeded (the new error retention shows `flow turn exceeded its wall-time bound`).
+    The handoff would also have failed on a **manager contract error**: `fused_glue.py`, inherited from the `e177b7cf`
+    fast-forward, was missing from `source_change_paths`. Fixed in T7.
+  - Review recorded (`inconclusive`).
+- 01:59Z **T7 `native-prefill-full-attention-b` dispatched** (deadline ≈ 06:29Z). Base: ff to `e177b7cf`, not T6's commits.
+  - Exactness harness first: dense fp32 reference; candidate error ≤ 1.5× stock's; T6's far-dropping variant as a must-fail
+    control.
+  - Then the stock-path exact cuts (budget, `sinks=`, no sub-block evals).
+  - Then a far/near split with an fp32 LSE merge, or a fused kernel.
+  - Local semantic 7/7 before the full trial; the full trial is the first long action of a fresh turn.
+  - Allowlist includes `fused_glue.py`.
+  - **Worker role changed**: `agent-pool-inkling2.json` was edited at 01:32:26Z (outside the worker fence; the owner or
+    observer) to `roles.worker = opus`. Dispatch enforces the profile, so T7 runs `claude/sorux-cc/claude-opus-5-5[1m]/xhigh`
+    instead of the launch directive's kimi-k3/high.
+- 02:09Z **ledger trial 10** (full, `d4979e44`): REJECTED, SEMANTIC FAIL 4/7, 660.97 s. This confirms the far-field drop, not
+  the budget, as the cause; the semantic arm caught it. T6 is fully closed. T7 continues.
+- 02:15Z correction (manager): **decode is ≈ 85.5% of the suite, not ~76%.** Trial 7 per-cell figures: TTFT sum 101.4 s,
+  decode 598.5 s. The 76% figure in the 10:58Z synthesis was wrong. The derived "1 ms TPOT ≈ 27.6 s ≈ 3.9% of the suite" still
+  holds, because it was computed from token counts.
+- 03:16-03:43Z **T7 terminal** (events 200 STOP draft, 201 verify_fail, 202 archived). Branch `task/native-prefill-full-attention-b`
+  @ **`814984e6`**: an exact fused NAX full-attention prefill kernel (band, sinks and causality in-kernel; every key kept).
+  - Worker evidence: exactness harness pass, with a must-fail control failing by 200-8600×; paired e100k TTFT +5.95% (Rung 1)
+    and +29.81% (Rung 2, 44.70 → 31.36 s); local semantic 7/7.
+  - **Ledger trial 11** (fast): quick 101.09 s (−14.2%).
+  - **Ledger trial 12** (full): **memory_abort / NO_RESULT**. The semantic arm's swap grew 2.1 GB after the trial started with
+    11.67 GB free; the worker's own ~75 GB semantic probe had just released the lock. Its e2e arm measured **669.59 s (−4.86% vs
+    oMLX)**, every cell TTFT below oMLX, 0 garbled. Without a semantic verdict this is not an admission.
+  - The worker's draft passed the handoff check and ended the host early. The verifier waited on the lock and then read the
+    abort → GATE FAIL (correct).
+  - Synthesis: `evidence/t7-salvage/T7-OUTCOME.md`. Review `supported`. Direction reopened (eligible). Counters: stops 4,
+    consecutive 1.
+- 03:46Z **`native-prefill-full-attention-confirm` dispatched** (60 min, deadline ≈ 04:46Z).
+  - The worker writes no source and loads no model.
+  - It runs a host precheck (≥ 60 GB free; 86.9 GB at dispatch), then exactly one pre-registered full trial on `814984e6`.
+  - The verdict maps mechanically to WIN (≤ 668.59 s), ENABLE (< 682.67 s) or STOP.
+  - If it is ADMITTED, `gate_native_judge` passes and the supervisor integrates it into the campaign branch.
+- 03:50Z next decode task drafted and its direction registered: **`native-decode-true-lookahead`** (manager_source_hypothesis,
+  floor 1.1, depends on prefill).
+  - Source fact: `native.generate` calls `tok_arr.item()` *before* building step t+1. mlx-lm's `generate_step`, the oMLX pattern
+    on the same forward, builds `_step(y)` from the lazy token first.
+  - Task `native-decode-true-lookahead-a` (240 min, contract PASS):
+    - Rung 0: loop split.
+    - Rung 1: true lookahead, token-identical.
+    - Rung 2 (optional): stream and cache limit.
+    - Rung 3 (optional): hoist per-step constants.
+    - Then fast + full trial with a host-memory precheck.
+  - It is dispatched after the confirmation task's terminal event, on the integration tip. If integration did not happen, it
+    fast-forwards to `814984e6`.
+- 04:28Z **FIRST INTEGRATION.**
+  - **Ledger trial 13** (full, `814984e6`, host 48.4 GB free at start): **ADMITTED, 673.93 s (−4.24% vs oMLX MTP-off
+    703.78 s)**.
+  - SEMANTIC PASS 7/7, 0 garbled, every cell TTFT below oMLX (e100k −34%).
+  - TPOT vs oMLX: e1k +3.0/+3.3%, e10k +2.7/+2.3%, e100k −3.2/−2.9%. Gate/control ABORTED (recorded only).
+  - `native-prefill-full-attention-confirm`: ENABLE, gate PASS (`gate_native_judge`), events 204 task_done, 205 verify_pass,
+    206 **merged** → campaign tip **`be1dfb80`** (squash; tree identical to `814984e6`).
+  - Counters: 9 dispatched, 1 ENABLE, 4 STOP, consecutive 0. Direction `native-prefill-full-attention` → tested_win.
+  - Below the 5% WIN bar by 5.3 s. Integration only; no promotion to main (owner notes).
+- 04:30Z **T8 `native-decode-true-lookahead-a` dispatched** on `be1dfb80` (210 min → ≈ 08:00Z; host healthy). The contract was
+  rebased from "ff to `814984e6`" to "start at the squash tip, merge nothing", because `be1dfb80` is not a descendant of
+  `814984e6`.
+- Memory 170/170 classified; directions 5/6 closed (open: true-lookahead).
+
+## End-game plan (manager, 04:35Z; deadline 10:31Z)
+
+- ≈ 08:00Z T8 terminal.
+  - If ENABLE/WIN with an ADMITTED full trial: integrate it (supervisor).
+  - Then, if the decode gap remains and ≥ 1.5 h is left, one more bounded exact decode task. Otherwise none.
+- Target delivery / promotion to main is **not authorized** (owner notes: campaign integration only). No `publish-target`.
+- Before the deadline: frontier synthesis, then `close-frontier`, if every direction is dispositioned and no task is active.
+  Otherwise the campaign ends `stopped_incomplete` at 10:31Z, with the integrated tip and the open directions recorded.
+- Stage 2 (MTP) is unlocked but does not fit the window. It is recorded as the first item for a successor campaign.
+- 05:39Z **T8 `native-decode-true-lookahead-a`: WIN, escalated.**
+  - **Ledger trial 15** (full, `1c733d2a`): **ADMITTED, 636.95 s** (−5.49% vs tip trial 13; **−9.50% vs oMLX MTP-off**).
+    SEMANTIC 7/7, 0 garbled, TPOT −5.4..−7.0% in every cell, tokens identical.
+  - Fast trial 14: quick 96.89 s.
+  - Loop split: `.item()` 1.72 ms, build 2.12 ms, **synchronous encode `async_eval` 16.17 ms**. The step is host-encode-bound.
+  - Verify ALL GREEN, then event 210 **escalated**. `collect.py:157` flags any `regressions:` text other than `none`; the
+    worker wrote "none beyond noise (…)".
+  - Manager adjudication from the judge rows (`evidence/t8-salvage/T8-OUTCOME.md`): max TTFT change vs the tip is +1.56%
+    (inside the 2% noise), every TTFT is ≥ 5.57% below oMLX, every TPOT improved. **No guardrail regression.** Review
+    recorded (`supported`).
+- 05:42Z **`native-decode-true-lookahead-confirm` dispatched** (45 min).
+  - No source change, no model load, **no new judge trial**.
+  - It applies the pre-registered mechanical regression rule to trials 13/15, runs gate + control on `1c733d2a`, and writes
+    WIN/ENABLE/STOP from a table. Integration follows on PASS.
+- 05:44Z next task drafted, direction **`native-decode-primitive-cut`** registered: `native-decode-primitive-cut-a`
+  (180 min, contract PASS).
+  - Exact, token-identical removal of per-step glue primitives: per-step constants (`Arange`), no-op casts, and conv windows
+    without `Concatenate`.
+  - It is priced by encode ≈ 3.8 µs per primitive, on top of trial 15.
+  - Dispatch on the confirm task's terminal event. It must start its full trial by ≈ 70 min before its deadline.
+- 05:48Z **SECOND INTEGRATION (WIN).** `native-decode-true-lookahead-confirm`: WIN, gate PASS + control PASS, regressions none
+  under the pre-registered rule.
+  - Events 212-214. Merged → campaign tip **`ba43d049`** (tree == `1c733d2a`). Measured gain 5.487% vs the tip (required 5%).
+  - **Campaign best: ledger trial 15, 636.95 s = −9.50% vs oMLX MTP-off.**
+  - Counters: 11 dispatched, 1 WIN, 1 ENABLE, 4 STOP, consecutive 0. Direction `native-decode-true-lookahead` → tested_win.
+- 05:49Z **`native-decode-primitive-cut-a` dispatched** on `ba43d049` (180 min → ≈ 08:49Z; full trial by ≈ 07:39Z; host
+  88 GB free). The contract was rebased to "start at the squash tip, merge nothing".
+  - Closure plan: on its terminal event (or at 09:45Z at the latest), write the frontier synthesis and `close-frontier` if no
+    task is active and every direction is dispositioned. Otherwise the campaign stops `stopped_incomplete` at 10:31Z.
+- 07:07Z **THIRD INTEGRATION (WIN).** `native-decode-primitive-cut-a`: exact decode cuts.
+  - Changes: conv windows without concat, per-step constants (`Arange`, `log_tau`) built once, cast cuts, stacked norms.
+    Kernel-launching primitives 4296 → 3197 (−25.6%); tokens identical 5/5; paired TPOT positive in every pair.
+  - **Ledger trial 17** (full, `3f71add3`): **ADMITTED, 601.31 s = −5.60% vs trial 15, −14.56% vs oMLX MTP-off**.
+    SEMANTIC 7/7, 0 garbled. Every cell improved vs trial 15: TTFT −0.4..−3.2%, TPOT −4.4..−8.6%.
+  - Fast trial 16: quick 92.46 s.
+  - Events 216-218 → merged directly (WIN, regressions none) → campaign tip **`7a64f9e3`**. Counters: 12 dispatched, 2 WIN,
+    1 ENABLE, 4 STOP.
+  - Calibration: a removed small primitive encodes at ≈ 1.13 µs, not the 3.8 µs step average. Forecast by per-arm encode delta.
+- 07:09Z **final task `native-decode-residual-cut-a` dispatched** on `7a64f9e3` (140 min → ≈ 09:29Z; **full trial must start
+  by ≈ 08:19Z**).
+  - Exact residual cuts, chiefly norm-weight casts cached per module (bit-identical) plus whatever else the census shows.
+  - Expected ENABLE-class: −0.5..−3%. Direction `native-decode-residual-cut` (worker_discovery from T10's census).
+  - Closure: frontier synthesis drafted now; `close-frontier` after this task's terminal event (≤ 09:45Z).
+- 08:13Z **final task `native-decode-residual-cut-a`: STOP, archived** (verify green; correct under the contract).
+  - 280 primitives cut exactly, but encode −0.28 ms was offset by +0.2 ms of graph build.
+  - **Ledger trial 18** (full, `347720db`): ADMITTED 600.97 s = −0.06% vs trial 17 (noise). TPOT −0.04..−0.36%. TTFT
+    +1.8..+3.5% in every cell on a byte-identical prefill (host drift likely); the e1k cells breach the +2% rule.
+  - Review `falsified` (lever exhausted at this granularity). Direction → tested_stop. Counters: 13 dispatched, 2 WIN,
+    1 ENABLE, 5 STOP.
+- 08:20Z **closure decision.**
+  - No further dispatch: no priced exact stage-1 lever above noise remains, and stage 2 cannot reach a trial before 10:31Z.
+  - Frontier synthesis finalized: `evidence/FRONTIER-SYNTHESIS.md`.
+  - `native-mtp-stage2` stays **eligible**, so `close-frontier` is not run. The campaign ends **`stopped_incomplete`** at
+    10:31Z with integration tip `7a64f9e3` (601.31 s, −14.56%).
+  - The manager stays up until the terminal state.
+- 08:24Z **owner closure note** `OWNER-NOTE-20261124T0830-closure.md`. Delegated:
+  1. final exact-tip qualification;
+  2. a `promote-target --dry-run` only;
+  3. a successor continuation draft, not applied;
+  4. a closure report.
+
+  Not delegated: the real promote/publish/qualify.
+- 08:27Z **`native-final-qualification` dispatched**: read-only measurement, archive_only, at tip `7a64f9e3`; 85 min →
+  ≈ 09:52Z.
+  - One full judge trial (`native-final-qualification-1`), with a host precheck and a drift reading vs trials 17/18.
+  - Gate PASS iff ADMITTED + `gate_native_judge`; verdict STOP by convention (read-only).
+  - Direction `native-final-qualification` registered.
+- 08:27Z **host conflict observed (not ours).**
+  - Another agent session (pid 26360) started MiniMax-H3 GPU work at 08:25:31Z via
+    `~/Research/h3c/scripts/after_window.sh`. The script's comment reads "owner 2026-11-24 08:25Z: GPU is free, run now (Metal
+    lock still serializes)".
+  - Its runs hold `/tmp/enginetailor-metal.lock` per model run (≈ 32 s each, bench then judge dry run then calibrate). The
+    inkling2 judge waits on the same lock and then holds it for its whole trial.
+  - The manager does not stop foreign processes. Serialization is by the lock.
+  - Risk: our trial starts right after an H3 run, with memory not yet reclaimed → `memory_abort` (as in trial 12). The worker's
+    precheck requires ≥ 60 GB free before submitting.
+  - The H3 session is not reachable via ListAgents. Owner-visible here.
+- 08:30Z **qualification trial running.** `native-final-qualification-1` started ≈ 08:28:40Z and holds the Metal lock for the
+  whole trial; the H3 job's next run waits on the lock (lock_run pid 70393 blocked). ETA ≈ 09:05Z.
+  - Expected race: after the trial, H3's queued steps resume. Its step 2 is a full-tier H3 judge, 3 cells × 3 pairs, holding
+    the lock ≈ 20-30 min. Our independent verify runs gate + control under the same lock (`run_on_accelerator`), so it may
+    wait behind H3. The supervisor's verify deadline is the campaign deadline 10:31:29Z, which leaves margin unless H3 runs long.
+  - `promote-target` requires a **terminal** campaign (`_PROMOTABLE_CAMPAIGN_STATES`). Its dry-run therefore runs after the
+    supervisor marks `stopped_incomplete` at 10:31Z.
+- 08:40Z **successor draft written** (not committed, not applied): `successor-draft/`, containing `SUCCESSOR-PLAN.md`,
+  `continuation-spec.draft.json` and `budget.draft.json`.
+  - Stage `mtp-stage2` from qualified source `7a64f9e3`, then costlier-primitive fused kernels and a capture/replay
+    feasibility check.
+  - Suggested 16 h with one worker: final qualification 60 min + delivery reserve 60 min; source cutoff ≥ 120 min before the
+    deadline.
+- 09:12Z **qualification measured.** Event 224 task_done: STOP (read-only), gate PASS.
+  - **Ledger trial 19** (full, exact tip `7a64f9e3`): **ADMITTED, 602.47 s (−14.39% vs oMLX MTP-off)**. SEMANTIC 7/7,
+    0 garbled. GATE PASS + CONTROL PASS (worker run).
+  - Drift reading (pre-registered): TTFT within 1% of trial 18 in 6/6 cells, and > +1% above trial 17 in 6/6 → **host drift
+    since trial 17**. Trial 18's TTFT breach was not caused by its change.
+  - Its suite gain stays within noise (600.97 vs 602.47 s on the same drifted host, −0.25%). Its STOP stands; no
+    re-admission is warranted.
+  - Independent verify is running (it got the Metal lock ahead of H3's next run).
+- 09:13Z **qualification verified and archived.** Events 225 verify_pass (ALL GREEN), 226 archived, archive commit
+  `976d8a5b` on main.
+  - Task record: base = candidate = `7a64f9e3`, verify green and bound to that commit, gate PASS, merge action archive.
+  - Direction `native-final-qualification` → tested_stop (read-only, by convention).
+  - **Read-only promotion preview** (09:15Z): `promotion.validate()` run in memory with the status forced to
+    `stopped_incomplete`, nothing saved. Result: **no blocker**.
+    - Target `inkling2-native-m5ultra-v1` → `target/inkling2-native-m5ultra-v1`, integration commit `7a64f9e3`, delta 5 files
+      (`native.py`, `vendor/{fused_glue,kernels,model_impl,prefill_attention}.py`).
+  - The real `promote-target --dry-run` needs a terminal campaign, so it runs after the 10:31Z transition.
+
+## CLOSURE REPORT: original window (manager, 2026-11-24T09:35Z)
+
+**Result.** Campaign integration tip **`7a64f9e3`**, final exact-tip qualification `native-final-qualification`:
+- **judge trial 19 ADMITTED, 602.47 s = −14.39% vs oMLX MTP-off 703.78 s**;
+- SEMANTIC 7/7, 0 garbled;
+- GATE PASS + CONTROL PASS (`gate_native_judge`);
+- independent verify ALL GREEN, archived (`976d8a5b`).
+
+Every cell beats oMLX on TTFT (−8.6..−34.6%) and TPOT. Trial 17 on the same tree: 601.31 s. The 1.2 s difference is the host
+drift identified by the pre-registered reading.
+
+Three integrations:
+
+| tip | class | trial | suite | change |
 |---|---|---|---|---|
-| e1k/o1024 | 0.29–0.31 s | ~0.38 s | 20.6 ms | ~19.6 ms |
-| e10k/o1024 | 2.85 s | ~3.14 s | 21.2 ms | ~20.1 ms |
-| e100k/o1024 | **56.9–57.2 s** | ~47.7 s | 26.5 ms | ~25.4 ms |
+| `be1dfb80` | ENABLE | 13 | 673.93 s | exact NAX full-attention prefill kernel |
+| `ba43d049` | WIN | 15 | 636.95 s | true lookahead |
+| `7a64f9e3` | WIN | 17 | 601.31 s | exact decode primitive cuts |
 
-- Native prefill is faster up to 10k.
-- At **100k prefill it is about 17% slower**. That is the largest single latency term.
-- Decode is about 5% slower in every cell.
-- Peak footprint was 74.8 GB at e100k, against a judge ceiling of 84 GB.
+Counters: 14 dispatched, 2 WIN, 1 ENABLE, 6 STOP, consecutive 2. Frontier: `evidence/FRONTIER-SYNTHESIS.md`. Every direction is
+dispositioned except `native-mtp-stage2` (eligible).
 
-**Same model code, different speed: the first thing to explain.**
-- The vendored text engine is byte-identical to oMLX's (`vendor/VENDOR.md`).
-- Whatever makes oMLX faster at 100k prefill and in decode therefore lives *around* the model, in
-  oMLX's runtime. Candidates:
-  - prefill chunking / `prefill_step` (oMLX scheduler vs native's fixed 2048);
-  - the MoE expert path (oMLX's compiled `quant_matmul` extension vs the vendored Python NAX probe:
-    `vendor/kernels.py:332`, `vendor/nax.py` and the `is_nax_available` truth table);
-  - attention kernels oMLX ships prebuilt (`custom_kernels/attention`, `sparse_index`);
-  - per-step sync and readback, e.g. `native.generate` calling `.item()` every token;
-  - cache allocation.
-- Attribute first, then port or beat what oMLX does.
+**Promotion.**
+- A read-only in-memory `promotion.validate()` preview found **no blocker**: delta of 5 runtime files, target
+  `target/inkling2-native-m5ultra-v1`.
+- The real `promote-target --dry-run` needs a terminal campaign and is pending. The real promotion is the owner's decision.
 
-**Instruments and rules:** see the OBJECTIVE and `tasks/TEMPLATE-native.md`.
+**Successor.**
+- Owner-authorized at `7c2947c0`: 24 h, Stage 2.
+- Draft plan in `successor-draft/SUCCESSOR-PLAN.md`. The budget and spec are bound once the start time is known.
+- First stage-2 task, given consecutive_stops = 2 of 3: the MTP port behind a default-OFF kill switch. Its full judge trial on
+  the final HEAD measures the stage-1 tree and is expected to be ADMITTED (≈ 602 s). The task is therefore an
+  ENABLE-substrate outcome, with a concrete consumer (MTP-on tuning) and an exact-identity equivalence check. It cannot be the
+  third consecutive STOP unless the port breaks the default path.
 
-**Judge.**
-- `orchestrate/inkling2_judge_service.py --engine native request ... --wait`. The service runs until
-  the deadline.
-- Ledger: `~/Research/inkling2-native-judge-evidence/ledger/`.
+**BLOCKER (protected infrastructure; owner decision).** `stop-early` (`cli.py:1102-1104`) and `campaign continue`
+(`continuation.py:validate_plan`) both require **every task archived**. Five tasks are not:
 
-**Known, unfixed (evaluator, deliberately left):** semantic answers end with a literal
-`<|end_message|>`. The verdict is unaffected.
+| task | state | why it cannot be archived today |
+|---|---|---|
+| `native-runtime-parity-a` | failed (worker_timeout), `merge: null`, no candidate | `cli merge` → escalate "legacy/untrusted task record has no candidate_commit" |
+| `native-decode-graph-scope-a` | same | same |
+| `native-decode-graph-scope-c` | same | same |
+| `native-prefill-full-attention-a` | same | same |
+| `native-decode-true-lookahead-a` | failed (escalated WIN), candidate `1c733d2a` (integrated via `-confirm`) | `cli merge --assume-red` would archive it, but count a STOP (consecutive → 3) |
 
-## Directions
+- These four were worker_timeout FAILs that never produced a pinnable handoff. No supported CLI path (`merge`, `reverify`,
+  `cleanup-task`) can archive them.
+- Their `merge: null` also makes the archived check raise `AttributeError` (`task.get("merge", {})` returns `None`) instead
+  of refusing cleanly.
+- Their evidence is preserved in `evidence/t1-salvage`, `t2-salvage`, `t2c-salvage`, `t6-salvage` and `t8-salvage`, and their
+  worktrees and branches are retained.
 
-_None registered yet._
+**Owner decisions requested:**
+1. How these five tasks get durably archived without corrupting counters (see the question in the manager pane).
+2. The real `promote-target` after the stage-2 closure, or now.
+3. Whether stage 2 keeps the stored MTP-off baseline as the bar (stricter than the MTP-on 718.53 s; no judge change), or
+   registers a reviewed MTP-on judge config.
