@@ -1037,3 +1037,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-11-24T05:48:26Z campaign-merge **native-decode-true-lookahead-confirm** [WIN] gate=PASS suite_request_latency_s 673.93->636.95 — HEAD fast-forwarded to judge-admitted 1c733d2a; the pre-registered rule applied to ledger trials 13 and 15 gives regressions none; gate_native_judge GATE PASS a
 
 - 2026-11-24T07:07:33Z campaign-merge **native-decode-primitive-cut-a** [WIN] gate=PASS suite_request_latency_s 636.95->601.31 — Exact decode primitive cuts at 3f71add3 (default on, kill switch RUNTIME_PC_CUTS). Full judge trial 17 ADMITTED at 601.31 s (-5.60% vs trial 15, -14.56% vs oMLX
+
+- 2026-11-24T08:13:38Z campaign-merge **native-decode-residual-cut-a** [STOP] gate=PASS suite_request_latency_s 601.31->600.97 — Exact residual decode cuts (RUNTIME_RC_CUTS, commit 347720db) - full judge trial 18 ADMITTED at 600.97 s (-14.61% vs oMLX MTP-off, -0.06% vs trial 17), GATE PAS
