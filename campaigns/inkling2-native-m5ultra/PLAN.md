@@ -576,3 +576,22 @@ dispositioned except `native-mtp-stage2` (eligible).
   - Unit 3: acceptance tuning, plus the stage-1 residual levers that serve MTP-on.
   - Reserve from 07:34Z: exact-tip read-only qualification (`ralph_loop`), `promote-target --dry-run`, frontier synthesis,
     closure.
+- 13:59Z **unit 1 `native-mtp-port-a` terminal**: STOP (worker: "blocked, not falsified"), verify red, escalated.
+  - **The native judge service had stopped at the original deadline 10:31:29Z** (its `--until`). The worker could submit no
+    trial for its whole window.
+  - Science (worker, unverified by the judge): the DSpark draft is bit-equal to oMLX 0.8.2; a greedy verify with exact rollback
+    is committed default OFF (`e2ccbbdf`); the default path is token-identical.
+  - **MTP-on as built is slower** in every pair: e1k TPOT 17.67 → 20.38 ms, e100k 22.39 → 27.24 ms. Acceptance is 1.98 / 2.26
+    tokens per cycle. The 8-row verify encodes 32.3 / 50.1 ms vs a 15.1 / 19.8 ms step, because it misses every `length == 1`
+    optimization.
+- 14:02Z **manager actions.**
+  - (a) **Judge service restarted**: same command and pinned `judge.json` (sha `7f6c42ef…`, pins verified), `--until
+    2026-11-25T09:34:14Z`, log appended. Status running.
+  - (b) Two oversized fixtures (67 / 144 MB, over the 50 MiB archive cap) moved to
+    `~/Research/inkling2-native-external-evidence/native-mtp-port-a/` with sha256 manifests in the run dir. Then archived via
+    `cli merge` (`afccaece`). STOP counted → consecutive 3 → **replan_required** (event 247).
+  - (c) Review recorded (`falsified` for the as-built verify path).
+  - (d) Replan `evidence/REPLAN-20261124T1405Z-stage2.md`. Direction reopened; `resume-replan` (consecutive 0).
+- 14:05Z **unit 2 `native-mtp-verify-envelope-a` dispatched** (rlar opus/kimi, max_cost 150, 360 min → ≈ 20:05Z).
+  - Ff to `e2ccbbdf`, then R0 verify census, R1 L-row verify envelope (exact), R2 depth sweep.
+  - Flip MTP on only on an every-pair paired win at e1k and e100k, then fast + full on the final HEAD.
