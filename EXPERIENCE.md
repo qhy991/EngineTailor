@@ -1057,3 +1057,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-11-24T17:06:46Z campaign-merge **native-mtp-verify-envelope-a** [ENABLE] gate=PASS suite_request_latency_s 602.47->598.72 — ENABLE (default OFF) - R1 L-row verify envelope + R2 draft trim committed as default-off substrate; MTP-on (depth 2) full trial 22 REJECTED (suite 526.50 s but 
 
 - 2026-11-24T19:15:36Z campaign-merge **native-mtp-exact-verify-a** [WIN] gate=PASS suite_request_latency_s 598.72->503.12 — WIN - exact L-row MTP verify (bit-equal to the 1-row decode step) + RUNTIME_MTP flipped ON at depth 2; MTP-on token-identical to MTP-off on all six judge cells 
+
+- 2026-11-24T20:02:04Z campaign-archive **native-mtp-verify-bytes-a** [evidence-only] head=b3b0d1d8 — rlar reviewer declared done after actor turn 1 (flow returned) before any judge trial or RESULT; R1 exact expert-dedup committed as b3b0d1d8 (array_equal on 864 visits, logits/state bit-equal 18/18, p (outcome not counted; directions unchanged)
