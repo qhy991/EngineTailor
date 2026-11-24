@@ -1029,3 +1029,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-11-23T21:46:28Z campaign-merge **native-decode-graph-scope-b** [STOP] gate=n/a — Humanize execution inconclusive
 
 - 2026-11-23T23:46:06Z campaign-merge **native-decode-dispatch-fusion-a** [STOP] gate=n/a suite_request_latency_s 703.78->699.83 — Rung-0 TTFT fix confirmed (e10k 2.85 s); Rung 1 timeline shows a host-bound decode step; Rung 2a fused whole-visit REJECTED on exactness+speed; no Rung-2 kernel
+
+- 2026-11-24T03:42:31Z campaign-merge **native-prefill-full-attention-b** [STOP] gate=n/a — DRAFT — exact NAX banded full-attention kernel cut e100k TTFT 44.70->31.36 s locally; full judge trial running
