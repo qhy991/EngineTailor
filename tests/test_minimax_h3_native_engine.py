@@ -19,10 +19,29 @@ def test_smoke_passes():
     assert smoke.main() == 0
 
 
-def test_d1_barrier_is_present_in_vendored_shader():
-    text = (contracts.VENDOR_DIR / "h3_shaders.metal").read_text()
-    anchor = "    float maximum = reductions[0];\n    threadgroup_barrier(mem_flags::mem_threadgroup);\n"
-    assert text.count(anchor) == 1
+def test_vendor_record_declares_d1():
+    # The baseline deviation is recorded; the vendored shader itself is candidate-editable.
+    text = (contracts.VENDOR_DIR.parent / "VENDOR.md").read_text()
+    assert "### D1" in text and "threadgroup_barrier(mem_flags::mem_threadgroup);" in text
+
+
+def test_smoke_tolerates_a_candidate_kernel_edit(tmp_path, monkeypatch):
+    copy_dir = tmp_path / "h3c"
+    shutil.copytree(contracts.VENDOR_DIR, copy_dir)
+    (copy_dir / "h3_dit.c").write_text((copy_dir / "h3_dit.c").read_text() + "\n/* candidate */\n")
+    monkeypatch.setattr(contracts, "VENDOR_DIR", copy_dir)
+    monkeypatch.setattr(smoke.contracts, "VENDOR_DIR", copy_dir)
+    (tmp_path / "VENDOR.md").write_text((contracts.LANE_DIR / "vendor" / "VENDOR.md").read_text())
+    assert smoke.main() == 0
+
+
+def test_smoke_refuses_a_makefile_edit(tmp_path, monkeypatch):
+    copy_dir = tmp_path / "h3c"
+    shutil.copytree(contracts.VENDOR_DIR, copy_dir)
+    (copy_dir / "Makefile").write_text((copy_dir / "Makefile").read_text() + "\nCFLAGS += -Ofast\n")
+    monkeypatch.setattr(smoke.contracts, "VENDOR_DIR", copy_dir)
+    (tmp_path / "VENDOR.md").write_text((contracts.LANE_DIR / "vendor" / "VENDOR.md").read_text())
+    assert smoke.main() == 1
 
 
 def test_source_digest_detects_a_perturbed_vendored_byte(tmp_path):

@@ -42,6 +42,7 @@ WHOLE_FILE_PATTERNS = (
     'enginetailor/models/minimax_h3/vendor/h3c/Makefile',
     'enginetailor/models/minimax_h3/vendor/h3c/tests/**',
     'tests/test_minimax_h3_native_engine.py',
+    'tests/test_minimax_h3_judge.py',
     # Qwen3.5-4B + DLite: identities, frozen workload/oracle builder, rule, registered gate and paired bench.
     'enginetailor/models/qwen35_dlite/__init__.py',
     'enginetailor/models/qwen35_dlite/contract.py',

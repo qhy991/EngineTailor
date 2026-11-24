@@ -36,13 +36,18 @@ runtime work, without changing the output beyond the calibrated bar.**
 
 ## Acceptance (the trusted judge; workers never measure themselves into a result)
 
-Every candidate is a committed change, measured only by the judge built in the bring-up task.
+Every candidate is a committed change, measured only by `orchestrate/minimax_h3_judge.py`. Workers submit by commit
+through its queue (`request --id ... --candidate ... --tier ...`). The judge builds the candidate and the **pinned
+baseline build** (the D1 commit) out of tree with the lane's `build.py`, and runs them **paired and interleaved**
+(AB, BA, AB) in the same window. Video generation is thermally sensitive here, so a same-window paired comparison
+is the claim, not numbers stored days earlier. The ledger records every trial, failures included.
 
 **Tiers:**
-- `fast`: `t2v-512` only, × 2. Screening only, never admission.
-- `full`: all three cells × 3, interleaved against the stored baseline order.
+- `fast`: `t2v-512`, 2 pairs (~3 min). Screening only, never admission.
+- `full`: all three cells, 3 pairs each (~15 min).
 
-**Correctness** (`enginetailor.models.minimax_h3.gate`):
+**Correctness** (every run, `gate.judge_cell` against the frozen capture; campaign gate module
+`enginetailor.models.minimax_h3.gate_judge` re-derives the judge's ADMITTED receipt):
 - **E:** frames byte-identical to the frozen capture. Sufficient on its own.
 - **N:** per-cell min/mean PSNR and SSIM against the capture, above the bars the owner approved in
   the bring-up task. The bring-up task calibrates them from positive controls (`--ssd-streaming`,
@@ -54,8 +59,9 @@ Every candidate is a committed change, measured only by the judge built in the b
 **`ADMITTED`** requires all of:
 - E, or N where N is usable;
 - S;
-- no cell slower than its baseline by more than the A/A drift (TBD %);
-- suite gain above **max(3%, 3 × A/A suite drift)**.
+- no cell slower than its paired baseline by more than `noise.cell` (judge config);
+- suite gain above `noise.suite` = **max(3%, 3 × A/A suite drift)**, set in the hash-pinned judge config from the
+  bring-up twin.
 
 **WIN** = ADMITTED with a suite gain of at least 5%.
 

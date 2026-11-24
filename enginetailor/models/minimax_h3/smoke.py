@@ -19,6 +19,9 @@ _SAMPLE_PROFILE = (
 )
 
 
+_FROZEN_VENDOR_FILES = {"Makefile", "LICENSE", "THIRD_PARTY_NOTICES.md", ".gitignore"}
+
+
 def _vendor_table() -> dict[str, tuple[str, str]]:
     text = (contracts.VENDOR_DIR.parent / "VENDOR.md").read_text(encoding="utf-8")
     rows = {}
@@ -58,13 +61,16 @@ def main() -> int:
         files = {p.relative_to(contracts.VENDOR_DIR).as_posix(): p for p in build.source_files(contracts.VENDOR_DIR)}
         if set(rows) != set(files):
             raise RuntimeError(f"VENDOR.md lists {len(rows)} files, the tree has {len(files)}")
-        deviations = 0
-        for path, (digest, deviation) in rows.items():
-            if hashlib.sha256(files[path].read_bytes()).hexdigest() != digest:
-                raise RuntimeError(f"vendored {path} differs from VENDOR.md")
-            deviations += deviation != "none"
+        # VENDOR.md records the baseline import. The C/ObjC/Metal sources are the optimization
+        # surface and may differ in a candidate; the build recipe, license files and upstream
+        # tests may not. Adding or removing files would need a Makefile change, which is protected.
+        deviations = sum(1 for _, deviation in rows.values() if deviation != "none")
         if deviations != 1:
-            raise RuntimeError(f"expected exactly 1 declared deviation, found {deviations}")
+            raise RuntimeError(f"VENDOR.md must declare exactly 1 baseline deviation, found {deviations}")
+        frozen = [p for p in rows if p in _FROZEN_VENDOR_FILES or p.startswith("tests/")]
+        for path in frozen:
+            if hashlib.sha256(files[path].read_bytes()).hexdigest() != rows[path][0]:
+                raise RuntimeError(f"vendored {path} is frozen and differs from VENDOR.md")
 
         if contracts.CAPTURE_PATH.exists():
             capture = json.loads(contracts.CAPTURE_PATH.read_text())
