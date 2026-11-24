@@ -138,7 +138,7 @@ def validate_plan(st, spec: dict, *, repo: Path, review_commit: str,
         raise ContinuationError("continuation requires a terminal campaign")
     if st.running_tasks() or any(t.get("status") not in state.TERMINAL_STATES for t in st.tasks.values()):
         raise ContinuationError("continuation requires no active tasks")
-    if any(t.get("merge", {}).get("archived") is not True for t in st.tasks.values()):
+    if any((t.get("merge") or {}).get("archived") is not True for t in st.tasks.values()):
         raise ContinuationError("continuation requires every prior task durably archived")
     if st.promotion:
         raise ContinuationError("delivered/promoted campaigns require existing-target initialization")
