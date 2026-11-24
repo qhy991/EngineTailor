@@ -51,6 +51,22 @@
       "last_frame": "fl2va-last.png",
       "anchor_source": "t2v-512 frozen capture, frames 0 and 21, PPM -> PNG once via sips, content-addressed in h3-baseline-capture.json",
       "prompt": "Scene: the same quiet research lab at night, one infrastructure researcher at a desk with glowing monitors.\nAction: the agents keep working on the screens; the researcher slowly turns toward the window, where stars shine over the sea.\nCamera: slow push-in from behind the shoulder, 35 mm lens, stable framing.\nLook: photorealistic, cool blue screen light, warm desk lamp, soft depth of field, no readable text.\nAudio: soft keyboard clicks, a low hum of computers, faint waves outside."
+    },
+    {
+      "id": "t2v-768",
+      "mode": "t2v",
+      "width": 768,
+      "height": 768,
+      "frames": 56,
+      "prompt": "Scene: a macro view inside a glowing compute chip, rows of tiny circuits arranged like a city at night.\nAction: streams of light race along the circuits faster and faster, branching and rejoining as countless small agents work in parallel.\nCamera: slow forward glide just above the circuit surface, 50 mm macro lens, stable framing.\nLook: photorealistic, cool blue and white light trails, warm amber highlights, shallow depth of field, no readable text.\nAudio: a soft rising electronic hum, faint rhythmic clicks, no music."
+    },
+    {
+      "id": "t2v-1344",
+      "mode": "t2v",
+      "width": 1344,
+      "height": 768,
+      "frames": 107,
+      "prompt": "Scene: a sleek starship cruising through deep space toward a vast blue ocean planet, its clouds and seas shining in starlight.\nAction: the starship glides past a glowing nebula, then slowly descends toward the planet as the curve of its ocean fills the horizon.\nCamera: wide cinematic tracking shot alongside the ship, 35 mm lens, smooth and stable.\nLook: photorealistic, cinematic, deep blue and violet space, bright stars, warm engine glow, no readable text.\nAudio: a deep steady engine rumble, a soft swelling orchestral note, faint wind as it nears the atmosphere."
     }
   ],
   "story": {

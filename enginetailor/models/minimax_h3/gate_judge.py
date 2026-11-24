@@ -34,6 +34,7 @@ JUDGE_CONFIG = Path.home() / ".config" / "enginetailor" / "minimax-h3-judge" / "
 JUDGE_CONFIG_SHA256 = ""
 SCHEMA = "enginetailor.minimax-h3-trial.v1"
 TIER = "full"
+FULL_CELLS = {"t2v-512", "t2v-864", "fl2va-512", "t2v-768", "t2v-1344"}
 _COMMIT = re.compile(r"[0-9a-f]{40}\Z")
 
 
@@ -110,8 +111,8 @@ def decide(commit: str, rows: list, *, config: dict, evaluators: str, receipts) 
         if not cand or not all(r.get("exact") is True for r in cand) or row.get("all_exact") is not True:
             reasons.append(f"{tag}: not every candidate run is byte-identical to the frozen capture")
         cells = row.get("cells")
-        if not isinstance(cells, dict) or len(cells) != 3:
-            reasons.append(f"{tag}: full tier must cover the three frozen cells")
+        if not isinstance(cells, dict) or set(cells) != FULL_CELLS:
+            reasons.append(f"{tag}: full tier must cover exactly the five frozen cells")
         else:
             for cell, values in sorted(cells.items()):
                 change = (values or {}).get("change")

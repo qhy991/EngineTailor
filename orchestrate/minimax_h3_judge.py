@@ -19,8 +19,11 @@ by numbers; this judge, running from the controller checkout, produces every num
 
 Tiers:
 
-* ``fast``: ``t2v-512`` only, 2 pairs. Screening only, never admission.
-* ``full``: all three cells, 3 pairs each. Admission.
+* ``fast``: ``t2v-512`` and ``t2v-768``, 2 pairs each (~13 min). Screening only, never admission.
+* ``full``: all five cells, 3 pairs each (~80 min; ``t2v-1344`` alone is ~520 s per run). Admission.
+
+The page cache is warmed once per trial (one discarded candidate run of the first cell): every cell maps
+the same 134 GB of weights, so a per-cell warm-up would only add a ~9 minute run at 1344x768.
 
 ``ADMITTED`` (full only) needs: every candidate run exact; no cell slower than its paired
 baseline by more than ``noise.cell``; suite (sum of per-cell medians) faster by more than
@@ -59,8 +62,8 @@ CONFIG_SCHEMA = "enginetailor.minimax-h3-judge-config.v1"
 ROUND_RE = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}\Z")
 COMMIT_RE = re.compile(r"[0-9a-f]{40}\Z")
 TIERS = {
-    "fast": {"cells": ("t2v-512",), "pairs": 2},
-    "full": {"cells": ("t2v-512", "t2v-864", "fl2va-512"), "pairs": 3},
+    "fast": {"cells": ("t2v-512", "t2v-768"), "pairs": 2},
+    "full": {"cells": ("t2v-512", "t2v-864", "fl2va-512", "t2v-768", "t2v-1344"), "pairs": 3},
 }
 VENDOR_REL = "enginetailor/models/minimax_h3/vendor/h3c"
 CSV_FIELDS = (["trial", "utc", "round", "tier", "candidate_commit", "status", "verdict", "reason",
@@ -281,8 +284,8 @@ def submit(config: dict, candidate: str, tier: str, round_id: str) -> dict:
                     raise RuntimeError(f"baseline run {cell}/{tag} is not exact: the measurement environment is broken")
                 return row
 
+            measure("candidate-warm", cand_build, spec["cells"][0], "warm")
             for cell in spec["cells"]:
-                measure("candidate-warm", cand_build, cell, "warm")
                 for pair in range(spec["pairs"]):
                     order = (("candidate", cand_build), ("baseline", base_build))
                     for arm, rec_build in (order if pair % 2 == 0 else tuple(reversed(order))):

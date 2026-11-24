@@ -38,7 +38,7 @@ def main() -> int:
                 raise RuntimeError(f"{name} pin is not a 40-hex commit")
         cases = contracts.load_cases()
         ids = contracts.cell_ids()
-        if ids != ["t2v-512", "t2v-864", "fl2va-512"]:
+        if ids != ["t2v-512", "t2v-864", "fl2va-512", "t2v-768", "t2v-1344"]:
             raise RuntimeError(f"frozen cell list changed: {ids}")
         common = cases["common"]
         if (common["seed"], common["steps"], common["layers"], common["reuse"], common["core_reuse"]) != (42, 20, 50, 1, 1):

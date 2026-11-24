@@ -10,15 +10,15 @@ import pytest
 from enginetailor.models.minimax_h3 import gate_judge
 from orchestrate import minimax_h3_judge as judge
 
-NOISE = {"cell": 0.02, "suite": 0.03}
+NOISE = {"cell": 0.03, "suite": 0.03}
 BASE_COMMIT = "a" * 40
 COMMIT = "b" * 40
 
 
-def _record(changes=(-0.05, -0.05, -0.05), exact=True, tier="full", status="measured"):
+def _record(changes=(-0.05,) * 5, exact=True, tier="full", status="measured"):
     cells = {}
-    for cell, change in zip(("t2v-512", "t2v-864", "fl2va-512"), changes):
-        base = {"t2v-512": 31.0, "t2v-864": 73.0, "fl2va-512": 42.0}[cell]
+    for cell, change in zip(("t2v-512", "t2v-864", "fl2va-512", "t2v-768", "t2v-1344"), changes):
+        base = {"t2v-512": 33.0, "t2v-864": 74.0, "fl2va-512": 42.0, "t2v-768": 108.0, "t2v-1344": 522.0}[cell]
         cells[cell] = {"candidate_median_s": base * (1 + change), "baseline_median_s": base,
                        "change": change, "exact_runs": 3, "runs": 3}
     cand = sum(v["candidate_median_s"] for v in cells.values())
@@ -35,8 +35,8 @@ def _record(changes=(-0.05, -0.05, -0.05), exact=True, tier="full", status="meas
     (_record(), "full", "ADMITTED"),
     (_record(), "fast", "SCREENED"),
     (_record(exact=False), "full", "REJECTED"),
-    (_record(changes=(-0.10, +0.03, -0.10)), "full", "REJECTED"),
-    (_record(changes=(-0.01, -0.01, -0.01)), "full", "NOT_SIGNIFICANT"),
+    (_record(changes=(-0.10, +0.04, -0.10, -0.10, -0.10)), "full", "REJECTED"),
+    (_record(changes=(-0.01,) * 5), "full", "NOT_SIGNIFICANT"),
     (_record(status="error"), "full", "NO_RESULT"),
 ])
 def test_judge_decide(record, tier, expected):
@@ -95,7 +95,7 @@ def test_gate_judge_passes_a_real_admission():
 
 
 def test_gate_judge_rejects_a_mislabelled_row():
-    row = _record(changes=(-0.01, -0.01, -0.01))
+    row = _record(changes=(-0.01,) * 5)
     row["verdict"] = "ADMITTED"  # a lie: the numbers do not clear the suite bar
     passed, reasons, _ = gate_judge.decide(COMMIT, [row], config=GATE_CONFIG, evaluators="e" * 64,
                                            receipts=_receipts)
