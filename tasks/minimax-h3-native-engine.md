@@ -22,7 +22,7 @@ recipe_ids: "none"
 # 0, not 1: like the inkling2 lane conversion this runs outside ordinary
 # dispatch, so no `cli set-direction` can register a direction_id.
 direction_policy_version: 0
-win_bar: "ENABLE = all of: (a) the vendored h3.c at upstream commit 8974cc055ea9c02fcd14cc27dfda3e1027c05153 builds from the lane and its frames are byte-identical (sha256 per frame) to the unmodified upstream binary on all three cells, against a capture frozen before any lane byte lands; (b) `python -m enginetailor.models.minimax_h3.gate` prints GATE PASS on the unmodified engine and CONTROL FAIL on every negative control in section 4; (c) a median-of-3 fresh-process baseline per cell with the A/A twin usable; (d) a stage profile per cell separating text encoder, DiT load, denoise, audio VAE and video VAE. WIN is not defined: this task creates the baseline and the judge, not a gain"
+win_bar: "ENABLE = all of: (a) the vendored h3.c at upstream commit 8974cc055ea9c02fcd14cc27dfda3e1027c05153 plus the owner-approved deviation D1 (vendor/VENDOR.md) builds from the lane and its frames and decoded PCM are byte-identical (sha256 per frame) to the unmodified upstream binary on all three cells, against a capture frozen before any lane byte lands; (b) `python -m enginetailor.models.minimax_h3.gate` prints GATE PASS on the unmodified engine and CONTROL FAIL on every negative control in section 4; (c) a median-of-3 fresh-process baseline per cell with the A/A twin usable (suite drift <= 2%, else STOP); this frozen baseline is the anchor every later candidate is judged against; (d) a stage profile per cell separating text encoder, DiT load, denoise, audio VAE and video VAE. WIN is not defined: this task creates the baseline and the judge, not a gain"
 headroom_citation: "one cold smoke run on 2026-11-24 (unmodified h3.c, 512x512x22, 20 steps, --layers 45 --reuse 2, not the frozen cells): process 29.0 s, of which denoise 4.5 s wall / 4.3 s GPU, DiT total 16.8 s (≈12 s first-touch mapping of 61.7 GiB, 3.8 M page faults), Qwen text encoder 6.8 s wall / 0.9 s GPU, audio VAE 1.7 s (1.58 s CPU encode), video VAE 3.2 s; peak footprint 18.4 GiB. Cold only, single run, lossy preset: a smoke test, not a baseline"
 budget_limit: "one owner-reviewed session, <= 8h wall, staged: Stage A (vendor + build + frozen capture + exact equivalence) before Stage B (bench + gate + controls + profile). Bar missed within budget -> record STOP in RESULT.md, do not self-extend"
 gate_module: enginetailor.models.minimax_h3.gate
@@ -146,7 +146,16 @@ Run settings:
 
 Inputs:
 - The prompts are fixed English scene descriptions, stored in `testdata/h3-cases.json`.
-  Use the upstream fox prompt for `t2v-512` and the hummingbird prompt for `t2v-864`.
+  The owner chose the content on 2026-11-24. The three cells tell one short **RSI story**:
+  infrastructure researchers use agents to make infra fast, and that speed carries
+  exploration out to the stars and the sea.
+  - `t2v-512`: a researcher at night with agents; the latency curves step down.
+  - `t2v-864`: a seaside data center lights up, and a starship rises into the Milky Way.
+  - `fl2va-512`: the lab scene again, between its frozen first and last frames.
+
+  The prompts ask for "no readable text", because generated on-screen text would make the
+  frames content-noisy. The earlier fox runs under `runs/.../capture/t2v-512` and
+  `runs/.../diag/` are determinism diagnostics only, never the capture.
 - The FL2VA anchors are produced once from the frozen `t2v-512` capture (frames 0 and 21),
   saved as PNG and content-addressed. They are never regenerated.
 

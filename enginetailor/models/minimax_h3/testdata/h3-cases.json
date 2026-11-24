@@ -1,0 +1,64 @@
+{
+  "schema": "minimax-h3-cases/v1",
+  "frozen": "2026-11-24",
+  "model": {
+    "repo": "MiniMaxAI/MiniMax-H3",
+    "revision": "1cc7549f2cf0af8ff2f09b24f3c57303c8aa6317",
+    "variant": "FL2VA",
+    "precision": "bf16"
+  },
+  "common": {
+    "seed": 42,
+    "steps": 20,
+    "layers": 50,
+    "reuse": 1,
+    "core_reuse": 1,
+    "fps": 24,
+    "forbidden_flags": [
+      "--layers",
+      "--reuse",
+      "--core-reuse",
+      "--token-reduction",
+      "--ssd-streaming",
+      "--use-int8-row-fc2",
+      "--show"
+    ]
+  },
+  "cells": [
+    {
+      "id": "t2v-512",
+      "mode": "t2v",
+      "width": 512,
+      "height": 512,
+      "frames": 22,
+      "prompt": "Scene: a quiet research lab at night, one infrastructure researcher at a desk surrounded by several glowing monitors.\nAction: on the screens, many small AI agent windows work in parallel and a latency curve steps down again and again; the researcher leans back and smiles.\nCamera: slow push-in from behind the shoulder, 35 mm lens, stable framing.\nLook: photorealistic, cool blue screen light on the face, warm desk lamp, soft depth of field, no readable text.\nAudio: soft keyboard clicks, a low hum of computers, a quiet rising synth tone."
+    },
+    {
+      "id": "t2v-864",
+      "mode": "t2v",
+      "width": 864,
+      "height": 480,
+      "frames": 56,
+      "prompt": "Scene: a vast data center glowing on a rocky coastline at night, a calm dark ocean, the Milky Way bright overhead.\nAction: rows of server lights pulse brighter in waves; a sleek starship lifts off from the coast, its engine light reflecting on the sea, and climbs toward the stars.\nCamera: wide static shot from the shore, 24 mm lens, the horizon level.\nLook: photorealistic, cinematic, deep blue night, warm orange engine glow, sharp stars, no readable text.\nAudio: ocean waves, a deep rising rocket rumble, a distant swelling orchestral note."
+    },
+    {
+      "id": "fl2va-512",
+      "mode": "fl2va",
+      "width": 512,
+      "height": 512,
+      "frames": 22,
+      "first_frame": "fl2va-first.png",
+      "last_frame": "fl2va-last.png",
+      "anchor_source": "t2v-512 frozen capture, frames 0 and 21, PPM -> PNG once via sips, content-addressed in h3-baseline-capture.json",
+      "prompt": "Scene: the same quiet research lab at night, one infrastructure researcher at a desk with glowing monitors.\nAction: the agents keep working on the screens; the researcher slowly turns toward the window, where stars shine over the sea.\nCamera: slow push-in from behind the shoulder, 35 mm lens, stable framing.\nLook: photorealistic, cool blue screen light, warm desk lamp, soft depth of field, no readable text.\nAudio: soft keyboard clicks, a low hum of computers, faint waves outside."
+    }
+  ],
+  "story": {
+    "title": "Recursive self-improvement: infra at the speed of agents",
+    "beats": [
+      "t2v-512: late at night, an infrastructure researcher works with AI agents; on the monitors the kernel latency curves drop step after step",
+      "t2v-864: the faster compute lights up a whole data center by the sea, and a starship rises from the coast into the Milky Way",
+      "fl2va-512: same room as beat one, from its first frame to its last; the researcher lifts their eyes from the screens toward the stars outside the window"
+    ]
+  }
+}

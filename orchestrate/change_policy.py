@@ -31,6 +31,17 @@ WHOLE_FILE_PATTERNS = (
     'enginetailor/models/jev/bench.py',
     'enginetailor/models/jev/run.py',
     'enginetailor/models/jev/smoke.py',
+    # MiniMax-H3 (vendored h3.c): frozen contract, the build recipe that turns sources into the
+    # measured binary, the runner that launches and hashes it, the vendor record and the lane test.
+    # The vendored C/ObjC/Metal under vendor/h3c/ stays editable: it is the optimization surface.
+    'enginetailor/models/minimax_h3/__init__.py',
+    'enginetailor/models/minimax_h3/contracts.py',
+    'enginetailor/models/minimax_h3/build.py',
+    'enginetailor/models/minimax_h3/runner.py',
+    'enginetailor/models/minimax_h3/vendor/VENDOR.md',
+    'enginetailor/models/minimax_h3/vendor/h3c/Makefile',
+    'enginetailor/models/minimax_h3/vendor/h3c/tests/**',
+    'tests/test_minimax_h3_native_engine.py',
     # Qwen3.5-4B + DLite: identities, frozen workload/oracle builder, rule, registered gate and paired bench.
     'enginetailor/models/qwen35_dlite/__init__.py',
     'enginetailor/models/qwen35_dlite/contract.py',
