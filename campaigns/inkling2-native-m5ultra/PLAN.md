@@ -534,3 +534,10 @@ dispositioned except `native-mtp-stage2` (eligible).
 2. The real `promote-target` after the stage-2 closure, or now.
 3. Whether stage 2 keeps the stored MTP-off baseline as the bar (stricter than the MTP-on 718.53 s; no judge change), or
    registers a reviewed MTP-on judge config.
+- 09:33Z **blocker resolved (owner-approved).** main `2b3f4401` adds `cli archive-retained`: an evidence-only durable archive
+  of retained failed tasks. It counts no outcome and changes no direction. It also guards `merge: null` in stop-early and
+  continuation. Tests: 119 + 123 passed.
+  - The 5 tasks are archived evidence-only (`cecebd83`..`1fdd1e7a`). Counters are unchanged (14 dispatched, 2 WIN, 1 ENABLE,
+    6 STOP, consecutive 2). All 14 tasks are archived.
+  - Next, per owner update: stop-early now (the closure report above is the evidence), then `promote-target --dry-run`, then
+    commit the continuation budget/spec with `start_utc` = actual time, then dry-run and run `campaign continue`.
