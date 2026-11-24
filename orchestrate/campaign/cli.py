@@ -1101,7 +1101,7 @@ def cmd_stop_early(args) -> int:
             return 1
         unsettled = sorted(slug for slug, task in st.tasks.items()
                            if task.get("status") not in _state.TERMINAL_STATES
-                           or task.get("merge", {}).get("archived") is not True)
+                           or (task.get("merge") or {}).get("archived") is not True)
         if st.running_tasks() or unsettled:
             print("stop-early requires every task terminal and archived: "
                   + ", ".join(unsettled or sorted(st.running_tasks())), file=sys.stderr)
@@ -1121,6 +1121,18 @@ def cmd_stop_early(args) -> int:
     _notify.notify_event(args.name, event)
     print(f"stopped campaign '{args.name}' early (stopped_incomplete, {remaining_h:.2f} h unused)")
     return 0
+
+
+def cmd_archive_retained(args) -> int:
+    """Evidence-only durable archive of a retained failed task (no outcome, no direction change)."""
+    try:
+        with _state.campaign_lock(args.name):
+            out = _merge.archive_retained(args.name, args.slug, args.reason)
+    except (OSError, RuntimeError, ValueError) as exc:
+        print(f"archive-retained error: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps(out, indent=2))
+    return 0 if out.get("archived") else 2
 
 
 def cmd_owner_escalate(args) -> int:
@@ -1359,6 +1371,12 @@ def build_parser() -> argparse.ArgumentParser:
     pse.add_argument("--reason", required=True)
     pse.add_argument("--evidence-path", required=True)
     pse.set_defaults(func=cmd_stop_early)
+
+    par = sub.add_parser("archive-retained", help="evidence-only archive of a retained failed task (no outcome counted)")
+    par.add_argument("--name", required=True)
+    par.add_argument("--slug", required=True)
+    par.add_argument("--reason", required=True)
+    par.set_defaults(func=cmd_archive_retained)
 
     poe = sub.add_parser("owner-escalate", help="terminally escalate a quiescent infrastructure blocker")
     poe.add_argument("--name", required=True)

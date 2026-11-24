@@ -1251,6 +1251,84 @@ def _attempt_safe_cleanup(st, slug: str) -> dict | None:
     return result
 
 
+def archive_retained(name: str, slug: str, reason: str) -> dict:
+    """Durably archive a retained failed task as evidence only.
+
+    For a task the supervisor failed without a passable handoff (worker
+    timeout, a refused stub, or an escalation whose source was integrated
+    through a separate confirmation task). It never merges, never counts a
+    terminal outcome and never changes a direction: those were decided, or
+    deliberately not decided, when the task failed. The run directory is
+    archived exactly like any other run, at the worker's stopped HEAD.
+    """
+    if not reason.strip():
+        raise ValueError("archive-retained requires a reason")
+    with _merge_lock():
+        st = _state.load(name)
+        task = st.tasks.get(slug)
+        if not isinstance(task, dict):
+            raise ValueError(f"unknown task {slug!r}")
+        prior = task.get("merge") or {}
+        if task.get("status") != "failed" or prior.get("archived") is True:
+            raise ValueError("archive-retained requires a failed, unarchived task")
+        if prior and prior.get("action") not in {None, "escalate"}:
+            raise ValueError(f"task already has merge action {prior.get('action')!r}")
+        if not task.get("worker_stopped_utc"):
+            raise ValueError("archive-retained requires controller-confirmed worker shutdown")
+        if slug in st.running_tasks():
+            raise ValueError("archive-retained refuses an active task")
+        worktree = Path(str(task.get("worktree") or ""))
+        if not worktree.is_dir():
+            raise ValueError(f"task worktree is missing: {worktree}")
+        base = task.get("base_commit")
+        if not isinstance(base, str) or not base:
+            raise ValueError("task has no dispatch base_commit")
+        head = _git("rev-parse", "--verify", "HEAD^{commit}", cwd=worktree)
+        if head.returncode != 0:
+            raise ValueError("cannot resolve the stopped worker HEAD")
+        head_sha = head.stdout.strip()
+        pinned = task.get("candidate_commit")
+        if pinned and pinned != head_sha:
+            raise ValueError("worker HEAD moved from its pinned candidate_commit")
+        ready, ready_reason = _main_ready(
+            name, touched_paths=("EXPERIENCE.md", f"runs/{slug}", RUN_INDEX)
+        )
+        if not ready:
+            raise ValueError(ready_reason)
+        ok, log = _archive(slug, base_commit=base, candidate_commit=head_sha)
+        if ok:
+            experience = REPO / "EXPERIENCE.md"
+            if experience.exists():
+                with experience.open("a") as stream:
+                    stream.write(
+                        f"\n- {_state.utcnow()} campaign-archive **{slug}** [evidence-only] "
+                        f"head={head_sha[:8]} — {reason.strip()[:200]} "
+                        "(outcome not counted; directions unchanged)\n"
+                    )
+            committed, commit_log = _commit_provenance(slug)
+            ok = committed
+            log = f"{log}\n{commit_log}".strip()
+        task["status"] = "archived" if ok else "failed"
+        task["merge"] = {
+            "action": "archive",
+            "reason": f"evidence-only archive of a retained failed task: {reason.strip()[:300]}",
+            "archived": ok,
+            "evidence_only": True,
+            "archived_head": head_sha,
+            "log": log[-400:],
+            **({"prior": prior} if prior else {}),
+        }
+        _state.save(st)
+    ev = events.make_event(
+        type="archived" if ok else "escalated",
+        slug=slug,
+        verdict="UNKNOWN",
+        summary=f"evidence-only archive (archived={ok}; outcome not counted; directions unchanged): {reason.strip()[:160]}",
+    )
+    events.append(name, ev)
+    return {"slug": slug, "archived": ok, "head": head_sha, "log": log[-400:]}
+
+
 def _count_archived_outcome(st, task, verdict, *, archived):
     """Only a durable archive consumes one terminal outcome."""
     if not archived or task.get("outcome_counted"):
