@@ -1049,3 +1049,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-11-24T09:33:11Z campaign-archive **native-decode-graph-scope-c** [evidence-only] head=f07d39d9 — worker_timeout (front-matter delimiter failed handoff); Rung A carried forward; evidence/t2c-salvage (outcome not counted; directions unchanged)
 
 - 2026-11-24T09:33:12Z campaign-archive **native-prefill-full-attention-a** [evidence-only] head=d4979e44 — worker_timeout (turn bound + allowlist); inexact windowed variant REJECTED by judge trials 9/10; evidence/t6-salvage (outcome not counted; directions unchanged)
+
+- 2026-11-24T09:33:12Z campaign-archive **native-decode-true-lookahead-a** [evidence-only] head=1c733d2a — escalated WIN on a free-text regressions field; its commit 1c733d2a was integrated through native-decode-true-lookahead-confirm (ba43d049); evidence/t8-salvage (outcome not counted; directions unchanged)
