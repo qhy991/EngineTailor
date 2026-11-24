@@ -102,7 +102,11 @@ admission, worktrees, the gate, the merge flock, and git hygiene. You decide
    hypothesis, falsifier, and headroom citation. Repeat until the frontier or
    budget closes; one Worker task is never the campaign's iteration limit.
    Use `skills/enginetailor-engine-design/SKILL.md` for structural alternatives
-   and `skills/enginetailor-hillclimb/SKILL.md` for iteration. Before a new task,
+   and `skills/enginetailor-hillclimb/SKILL.md` for iteration. When the goal is
+   an end-to-end speedup, use `skills/enginetailor-e2e-pipeline/SKILL.md` to
+   order discover/baseline/calibration before block, layer, route and
+   integration tasks, select blocks by measured share, and fix the e2e
+   acceptance protocol (A/A first) before any optimization task. Before a new task,
    record its prospective hypothesis, measurement/state protocol, expected gain,
    worker/verification cost and alternatives with `record-experiment-plan`
    (schema in `docs/AGENT-OPTIMIZATION.md`). This manager planning obligation is
