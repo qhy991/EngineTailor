@@ -1053,3 +1053,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-11-24T09:33:12Z campaign-archive **native-decode-true-lookahead-a** [evidence-only] head=1c733d2a — escalated WIN on a free-text regressions field; its commit 1c733d2a was integrated through native-decode-true-lookahead-confirm (ba43d049); evidence/t8-salvage (outcome not counted; directions unchanged)
 
 - 2026-11-24T14:02:54Z campaign-merge **native-mtp-port-a** [STOP] gate=FAIL — STOP (blocked, not falsified) — DSpark MTP draft bit-equal to oMLX and the greedy verify cycle committed behind RUNTIME_MTP=False (e2ccbbdf), default path token
+
+- 2026-11-24T17:06:46Z campaign-merge **native-mtp-verify-envelope-a** [ENABLE] gate=PASS suite_request_latency_s 602.47->598.72 — ENABLE (default OFF) - R1 L-row verify envelope + R2 draft trim committed as default-off substrate; MTP-on (depth 2) full trial 22 REJECTED (suite 526.50 s but 
