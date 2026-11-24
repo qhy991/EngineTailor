@@ -595,3 +595,29 @@ dispositioned except `native-mtp-stage2` (eligible).
 - 14:05Z **unit 2 `native-mtp-verify-envelope-a` dispatched** (rlar opus/kimi, max_cost 150, 360 min → ≈ 20:05Z).
   - Ff to `e2ccbbdf`, then R0 verify census, R1 L-row verify envelope (exact), R2 depth sweep.
   - Flip MTP on only on an every-pair paired win at e1k and e100k, then fast + full on the final HEAD.
+- 17:06Z **unit 2 `native-mtp-verify-envelope-a`: ENABLE (default OFF), merged** → Stage-2 tip **`f9d088a4`** (tree ==
+  `bad939a0`). Counters: 16 / 2 WIN / 2 ENABLE / 7 STOP, consecutive 0.
+  - The L-row verify envelope + depth trim make MTP-on faster in every paired sample.
+  - **Trial 22** (full, MTP on, depth 2): **526.50 s (−12.6% vs trial 19)**, SEMANTIC PASS, but **REJECTED: 3 garbled
+    e1k/o8192**.
+    - The verify is not bit-equal to the 1-row step (max abs logit difference 0.6-1.0).
+    - MTP-on diverged at a near-tie (position 29) and ended its answer at token 2234.
+    - Under `ignore_eos`, a 0.82-gap post-end choice led into an off-topic README that the garble rule flags.
+    - Teacher-forced check: 99.4% argmax agreement, no state bug.
+  - The worker reverted the flip (`bad939a0`). **Trial 24** (full, MTP off): ADMITTED **598.72 s (−14.93%)**, gate PASS.
+  - Fast trials 20/21/23: 92.19 / 89.23 / 92.64 s.
+  - Synthesis in `evidence/s2u2-salvage/`. Review `supported` (speed), flip blocked on exactness. The worker's draft recipe
+    `speculative-eos-under-ignore-eos-garbles` is kept.
+- **Owner item (not delegated; surfaced only).** The garble rule flags post-EOS text under `ignore_eos`. Whether a post-end
+  continuation should count as garbled is a judge-semantics decision. The manager does not act on it. The next unit takes the
+  exact-arithmetic route instead.
+- 17:10Z **unit 3 `native-mtp-exact-verify-a` dispatched** (rlar opus/kimi, cap 150, 360 min → ≈ 23:10Z). New direction
+  `native-mtp-exact-verify` (worker_discovery).
+  - R0: per-op bit-exactness probe. Hypothesis: batched M = 1 matmul/gather_qmm keeps gemv/qmv; per-row decode SDPA.
+  - R1: exact verify (logits + state bit-equal).
+  - R2: pre-registered **full-length token identity on all six judge cells** before any flip.
+  - R3: paired speed, then flip, then local semantic 7/7, then fast + full on the final HEAD.
+  - No EOS/position policy tricks.
+- **Remaining plan.** After unit 3 (≈ 23:10Z), at most one more bounded unit before the 07:34Z source cutoff. Reserve
+  07:34-09:34Z: exact-tip read-only qualification (`ralph_loop`, started ≤ 07:40Z), `promote-target --dry-run`, frontier
+  synthesis, closure report and stop-early.
