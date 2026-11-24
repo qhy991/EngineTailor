@@ -19,8 +19,20 @@ The queue never trusts numbers from a request: it accepts only an id, a
 commit, a tier and an arm. A request is never run twice (a receipt, once
 reserved, is final), so resubmitting the same id is a no-op.
 
-    # owner, outside the fence (e.g. in tmux), until the campaign deadline:
-    python3 orchestrate/inkling2_judge_service.py --config <judge.json> serve --until <UTC>
+The service's lifetime follows the campaign, not a hand-typed timestamp. Pass
+``--campaign`` and the window is re-resolved from the campaign's own records
+every poll, so a continuation that extends the campaign extends the judge with
+it. Two copies of one deadline, kept in sync by hand, is how a live worker ends
+up with no trial and a STOP: the judge stops at the old window end, the worker
+polls a dead queue, and the gate fails for want of a measurement.
+
+    # owner, outside the fence (e.g. in tmux) -- follows the campaign window:
+    python3 orchestrate/inkling2_judge_service.py --config <judge.json> \
+        --engine native serve --campaign campaigns/<slug>
+
+    # or, pinning a window explicitly (the later of the two wins):
+    python3 orchestrate/inkling2_judge_service.py --config <judge.json> \
+        --engine native serve --until 2026-11-25T09:34:14Z
 
     # worker, inside the fence:
     python3 orchestrate/inkling2_judge_service.py request --id <slug>-1 \
@@ -46,6 +58,7 @@ QUEUE = Path("/tmp") / f"enginetailor-inkling2-judge-{os.getuid()}"
 # Which judge drains the queue. "native" runs the in-tree engine (inkling2_native_judge)
 # and uses its own queue directory, so oMLX and native requests can never mix.
 QUEUES = {"omlx": QUEUE, "native": Path("/tmp") / f"enginetailor-inkling2-native-judge-{os.getuid()}"}
+TERMINAL = {"done", "rejected", "abandoned"}
 
 
 def _submit(engine: str, config: dict, request: dict) -> dict:
@@ -65,6 +78,30 @@ def inbox() -> Path:
 
 def receipts() -> Path:
     return QUEUE / "receipts"
+
+
+def _utc(value: str) -> dt.datetime:
+    parsed = dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=dt.timezone.utc)
+
+
+def campaign_deadline(campaign: Path) -> dt.datetime | None:
+    """The campaign's own end, or None when it has not recorded one yet.
+
+    A continuation records its window in ``continuation/budget.json``; before
+    one, the same value is the last entry of ``campaign_state.json``.
+    """
+    budget = Path(campaign) / "continuation" / "budget.json"
+    if budget.is_file():
+        value = json.loads(budget.read_text()).get("deadline_utc")
+        if value:
+            return _utc(value)
+    state = Path(campaign) / "campaign_state.json"
+    if state.is_file():
+        rows = json.loads(state.read_text()).get("continuations") or []
+        if rows and rows[-1].get("deadline_utc"):
+            return _utc(rows[-1]["deadline_utc"])
+    return None
 
 
 def parse(path: Path) -> dict:
@@ -101,25 +138,69 @@ def summary(record: dict) -> dict:
     return out
 
 
-def serve(config_path: Path, until: dt.datetime, poll_seconds: float = 3.0, engine: str = "omlx") -> None:
+def sweep_stale_reservations() -> list[str]:
+    """Retire reservations left behind by a service that died mid-trial.
+
+    A receipt is final once reserved, so a crash would otherwise strand that id
+    forever: the waiter blocks until its own timeout, then reports no trial.
+    Holding the queue lock proves nothing is in flight, so any receipt still
+    ``reserved`` when this process starts belongs to a dead service.
+    """
+    stale = []
+    for path in sorted(receipts().glob("*.json")):
+        try:
+            body = json.loads(path.read_text())
+        except (OSError, ValueError):
+            continue
+        if body.get("status") != "reserved":
+            continue
+        write(path, {"status": "abandoned", "finished_utc": judge.now(),
+                     "reserved_utc": body.get("reserved_utc"), "reserved_pid": body.get("reserved_pid"),
+                     "error": "the judge service died mid-trial; resubmit under a new id"})
+        stale.append(path.stem)
+    return stale
+
+
+def serve(config_path: Path, until: dt.datetime | None, poll_seconds: float = 3.0,
+          engine: str = "omlx", campaign: Path | None = None) -> None:
     config = judge.load_config(config_path)
+
+    def resolve() -> tuple[dt.datetime, str]:
+        """The window to serve, and where it came from. The later source wins."""
+        followed = campaign_deadline(campaign) if campaign is not None else None
+        if followed is not None and (until is None or followed > until):
+            return followed, f"campaign:{campaign}"
+        if until is not None:
+            return until, "until"
+        raise ValueError(f"no deadline available: pass --until and/or --campaign (looked at {campaign})")
+
+    current, source = resolve()  # fail before taking the queue lock
     for directory in (inbox(), receipts()):
         directory.mkdir(parents=True, exist_ok=True)
     os.chmod(QUEUE, 0o755)
     os.chmod(receipts(), 0o755)
     with (QUEUE / "service.lock").open("a") as owner:
         fcntl.flock(owner, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        write(QUEUE / "status.json", {"status": "running", "pid": os.getpid(), "until": until.isoformat(),
-                                      "engine": engine,
-                                      "ledger": str(Path(config["evidence_root"]) / "ledger")})
-        os.chmod(QUEUE / "status.json", 0o644)
+        status = QUEUE / "status.json"
+
+        def publish(state: str, abandoned: list[str] | None = None) -> None:
+            body = {"status": state, "pid": os.getpid(), "until": current.isoformat(),
+                    "until_source": source, "engine": engine,
+                    "ledger": str(Path(config["evidence_root"]) / "ledger")}
+            if abandoned is not None:
+                body["abandoned_on_start"] = abandoned
+            write(status, body)
+            os.chmod(status, 0o644)
+
+        publish("running", sweep_stale_reservations())
         try:
-            while dt.datetime.now(dt.timezone.utc) < until:
+            while dt.datetime.now(dt.timezone.utc) < current:
                 for path in sorted(inbox().glob("*.json")):
                     receipt = receipts() / path.name
                     if receipt.exists():
                         continue
-                    write(receipt, {"status": "reserved", "reserved_utc": judge.now()})
+                    write(receipt, {"status": "reserved", "reserved_utc": judge.now(),
+                                    "reserved_pid": os.getpid()})
                     try:
                         request = parse(path)
                         # Re-read the config every request: a re-pinned judge or baseline applies at once.
@@ -129,10 +210,14 @@ def serve(config_path: Path, until: dt.datetime, poll_seconds: float = 3.0, engi
                     except Exception as exc:  # noqa: BLE001 -- a bad request must not stop the service
                         write(receipt, {"status": "rejected", "finished_utc": judge.now(),
                                         "error": f"{type(exc).__name__}: {exc}"[:300]})
+                # Re-resolve every poll: a continuation that moves the window moves the judge.
+                refreshed = resolve()
+                if refreshed != (current, source):
+                    current, source = refreshed
+                    publish("running")
                 time.sleep(poll_seconds)
         finally:
-            write(QUEUE / "status.json", {"status": "stopped", "pid": os.getpid(), "until": until.isoformat(),
-                                          "engine": engine})
+            publish("stopped")
 
 
 def request(request_id: str, candidate: str, tier: str, arm: str | None, wait: bool,
@@ -159,7 +244,7 @@ def request(request_id: str, candidate: str, tier: str, arm: str | None, wait: b
     while time.time() < deadline:
         if receipt.is_file():
             body = json.loads(receipt.read_text())
-            if body.get("status") in {"done", "rejected"}:
+            if body.get("status") in TERMINAL:
                 print(json.dumps(body, indent=1))
                 return 0 if body.get("status") == "done" else 1
         time.sleep(10)
@@ -174,7 +259,10 @@ def main() -> int:
                         help="omlx: oMLX server judge (default, historical); native: in-tree engine judge")
     sub = parser.add_subparsers(dest="action", required=True)
     s = sub.add_parser("serve")
-    s.add_argument("--until", required=True, help="UTC deadline, e.g. 2026-11-23T10:42:03Z")
+    s.add_argument("--until", help="UTC deadline, e.g. 2026-11-23T10:42:03Z")
+    s.add_argument("--campaign", type=Path,
+                   help="campaign directory to follow; its window is re-read every poll, so a "
+                        "continuation that extends the campaign extends the judge")
     r = sub.add_parser("request")
     r.add_argument("--id", required=True)
     r.add_argument("--candidate", required=True)
@@ -188,8 +276,10 @@ def main() -> int:
     if args.action == "serve":
         if args.config is None:
             parser.error("serve requires --config")
-        until = dt.datetime.fromisoformat(args.until.replace("Z", "+00:00"))
-        serve(args.config, until, engine=args.engine)
+        if args.until is None and args.campaign is None:
+            parser.error("serve requires --until and/or --campaign")
+        until = _utc(args.until) if args.until else None
+        serve(args.config, until, engine=args.engine, campaign=args.campaign)
         return 0
     return request(args.id, args.candidate, args.tier, args.arm, args.wait, args.timeout)
 
