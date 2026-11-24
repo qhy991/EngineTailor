@@ -1079,6 +1079,50 @@ def cmd_owner_reopen(args) -> int:
     return 0
 
 
+def cmd_stop_early(args) -> int:
+    """End a quiescent campaign before its wall when no further dispatch is planned.
+
+    Records ``stopped_incomplete`` exactly as a wall stop would: clocks,
+    counters, directions and the frontier stay as recorded, so open directions
+    remain open for a continuation. It neither closes the frontier nor
+    qualifies or promotes anything.
+    """
+    reason = args.reason.strip()
+    raw = Path(args.evidence_path)
+    root = REPO.resolve()
+    evidence = (root / raw).resolve()
+    if not reason or raw.is_absolute() or not evidence.is_relative_to(root) or not evidence.is_file():
+        print("stop-early requires a reason and an existing repo-relative evidence file", file=sys.stderr)
+        return 1
+    with _state.campaign_lock(args.name):
+        st = _state.load(args.name)
+        if st.status not in {"running", "replan_required"}:
+            print(f"stop-early requires an active campaign (got {st.status!r})", file=sys.stderr)
+            return 1
+        unsettled = sorted(slug for slug, task in st.tasks.items()
+                           if task.get("status") not in _state.TERMINAL_STATES
+                           or task.get("merge", {}).get("archived") is not True)
+        if st.running_tasks() or unsettled:
+            print("stop-early requires every task terminal and archived: "
+                  + ", ".join(unsettled or sorted(st.running_tasks())), file=sys.stderr)
+            return 1
+        remaining_h = max(0.0, (st.wall_window()[1] - _dt.datetime.now(_dt.timezone.utc)).total_seconds() / 3600)
+        st.status = "stopped_incomplete"
+        _state.save(st)
+        event = _events.make_event(
+            type="stopped",
+            slug="-",
+            verdict="UNKNOWN",
+            summary=(f"early stop with {remaining_h:.2f} h of wall unused: {reason}; "
+                     "clock, counters and direction coverage preserved"),
+            artifacts=[str(evidence.relative_to(root))],
+        )
+        _events.append(args.name, event)
+    _notify.notify_event(args.name, event)
+    print(f"stopped campaign '{args.name}' early (stopped_incomplete, {remaining_h:.2f} h unused)")
+    return 0
+
+
 def cmd_owner_escalate(args) -> int:
     """Evidence-close a quiescent campaign blocked by trusted infrastructure."""
     reason = args.reason.strip()
@@ -1309,6 +1353,12 @@ def build_parser() -> argparse.ArgumentParser:
     pn.add_argument("--name", required=True)
     pn.add_argument("--message", required=True)
     pn.set_defaults(func=cmd_notify)
+
+    pse = sub.add_parser("stop-early", help="end a quiescent campaign before its wall as stopped_incomplete")
+    pse.add_argument("--name", required=True)
+    pse.add_argument("--reason", required=True)
+    pse.add_argument("--evidence-path", required=True)
+    pse.set_defaults(func=cmd_stop_early)
 
     poe = sub.add_parser("owner-escalate", help="terminally escalate a quiescent infrastructure blocker")
     poe.add_argument("--name", required=True)

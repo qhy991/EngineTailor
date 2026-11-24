@@ -418,6 +418,11 @@ fixed request allowances and the existing worker trust boundary.
   `stopped_incomplete` when coverage is open.
 - `max_wall_hours` — campaign wall; v1 exhaustion becomes
   `stopped_incomplete`, never scientific completion.
+  The manager may end a quiescent campaign before its wall with
+  `cli stop-early --name ... --reason ... --evidence-path ...` once every task
+  is terminal and archived. It records the same `stopped_incomplete` status
+  and a `stopped` event, preserving clock, counters and direction coverage,
+  so `continue` can start the next stage immediately.
 - `min_e2e_gain` — the optional major-WIN bar the manager plans against
   (default 0.05). It does not block a verified `ENABLE` admitted by the task's
   explicit stable-gain or strategic-substrate rule.

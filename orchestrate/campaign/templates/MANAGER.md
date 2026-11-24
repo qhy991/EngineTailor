@@ -301,6 +301,13 @@ vendor deepening belongs under `vendor/` (`docs/library-source-fusion.md`).
   follow-up consumer or phase-SLA plan.
 - When task/wall budget is hit with open directions, the campaign becomes
   `stopped_incomplete`. Resource exhaustion is not scientific completion.
+- Do not idle to the wall. When you decide no further dispatch fits the
+  remaining window, run the final exact-tip qualification while dispatch is
+  still possible, finalize the frontier synthesis and closure report in
+  `PLAN.md`, and then end the campaign with `cli stop-early --name ...
+  --reason ... --evidence-path <closure report>`. It requires every task
+  terminal and archived and records the same `stopped_incomplete` a wall stop
+  would; open directions stay open for a continuation.
 - Completion requires: every snapshotted recipe classified, every registered
   experience/manager/worker direction tested or evidence-closed, no active
   task, no PARKED/BLOCKED item, and a current frontier synthesis. Submit it
