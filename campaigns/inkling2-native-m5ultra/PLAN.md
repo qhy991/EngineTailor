@@ -665,3 +665,22 @@ dispositioned except `native-mtp-stage2` (eligible).
   - The reviewer done-criterion box is included.
 - **Closure schedule:** ≥ 07:34Z exact-tip read-only qualification of the Stage-2 tip (`ralph_loop`), `promote-target
   --dry-run`, frontier synthesis, closure report, stop-early.
+- 22:31Z **unit 5 `native-prefill-moe-a`: ENABLE, merged** → Stage-2 tip **`f00c5f65`** (tree == `84c53d58`).
+  - R0: stock sorted `gather_qmm` already runs at 88.8 TFLOP/s (≈ 80% of a measured 110.9 TFLOP/s dense peak); dequantize +
+    `gather_mm` is 2× slower. **The GEMM lever is falsified.**
+  - The fused un-sort + fp32 top-k combine is `array_equal` 96/96 visits; expert path −22%.
+  - **Ledger trial 30** (full): **ADMITTED 482.44 s (−1.25% vs trial 28; −31.45% vs oMLX MTP-off)**. Every TTFT −4.6..−7.2%,
+    TPOT −0.4..−0.5%, SEMANTIC 7/7, 0 garbled. Fast trial 29: 82.10 s.
+  - Counters: 20 / 3 WIN / 4 ENABLE / 7 STOP. Review `supported`.
+- 22:34Z **unit 6 `native-decode-glue-fusion-exact-a` dispatched** (rlar, 300 min → ≈ 03:34Z; full trial by ≈ 02:24Z). New
+  direction `native-decode-glue-fusion-exact` (worker_discovery).
+  - The GPU-bound exact verify has ≈ 12 ms per verify of unattributed small-kernel tail.
+  - R0 prices it (STOP if < 20%). Then bit-exact fusions that copy MLX's reduction order, applied identically to 1-row and
+    L-row. Outputs must stay token-identical to `f00c5f65` on six full-length cells before the judge.
+- **Closure plan.** After unit 6 (≤ ≈ 03:34Z) no further candidate task; there is not enough room before 07:34Z for another
+  ~5 h unit plus a judge. Then:
+  - (1) exact-tip read-only qualification of the final Stage-2 tip (`native-final-qualification-s2`, `ralph_loop`);
+  - (2) `promote-target --dry-run`;
+  - (3) frontier synthesis;
+  - (4) closure report;
+  - (5) stop-early.
