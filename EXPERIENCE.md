@@ -1045,3 +1045,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-11-24T09:33:10Z campaign-archive **native-runtime-parity-a** [evidence-only] head=ae0be356 — worker_timeout (hmz turn bound) after K+P landed as ae0be356; evidence campaigns/inkling2-native-m5ultra/evidence/t1-salvage (outcome not counted; directions unchanged)
 
 - 2026-11-24T09:33:10Z campaign-archive **native-decode-graph-scope-a** [evidence-only] head=ae0be356 — worker_timeout after a machine shutdown at minute 49; nothing measured; evidence/t2-salvage (outcome not counted; directions unchanged)
+
+- 2026-11-24T09:33:11Z campaign-archive **native-decode-graph-scope-c** [evidence-only] head=f07d39d9 — worker_timeout (front-matter delimiter failed handoff); Rung A carried forward; evidence/t2c-salvage (outcome not counted; directions unchanged)
