@@ -639,3 +639,15 @@ dispositioned except `native-mtp-stage2` (eligible).
   - R1: an exact multi-row expert qmv (each unique expert read once, MLX qmv reduction order per row).
   - R2: offset-only draft-depth rule (k = 3 helps at e1k, hurts at e100k).
   - R3: full-length identity on six cells, then fast + full trial. Target: ENABLE/WIN on top of 503.12 s.
+- 20:01Z **unit 4 `native-mtp-verify-bytes-a`: worker_timeout** (released early). **The rlar reviewer said "done" after actor
+  turn 1** (flow `returned`, 43 min in) with no judge trial and no RESULT; the stub failed the source-changed check. This is
+  an execution failure.
+  - Worker evidence (`evidence/s2u4-salvage/`):
+    - R0: verify forward 22.4 / 32.8 ms, experts 48% / 32%, unique (row, expert) ≈ 0.69.
+    - **R1 committed `b3b0d1d8`**: an exact tile-major expert qmv, `array_equal` on 864 real visits, logits/state bit-equal
+      18/18, **paired TPOT +4.29% e1k / +2.78% e100k (5/5 each)**, tokens identical.
+  - Archived evidence-only (no outcome counted). Review `inconclusive`.
+- 20:02Z **`native-mtp-verify-bytes-b` dispatched** (rlar, 300 min; candidate deadline capped at 07:34Z).
+  - Ff to `b3b0d1d8`, then R2 (offset-only depth rule, optional), R3 full-length identity, local semantic, fast + full trial.
+  - The task now opens with an explicit **reviewer done-criterion**: a full trial returned + RESULT with TASK-DONE + HANDOFF
+    READY.
