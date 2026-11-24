@@ -1,0 +1,16 @@
+{
+  "additional_wall_hours": 24,
+  "deadline_utc": "2026-11-25T09:34:14Z",
+  "final_reserve_minutes": 120,
+  "historical_contracts_unchanged": true,
+  "max_parallel_metal_workers": 1,
+  "original_frozen_answers_preserved": true,
+  "original_stage_deadline_utc": "2026-11-24T10:31:29Z",
+  "original_stage_start_utc": "2026-11-23T10:31:29Z",
+  "parent_campaign": "inkling2-native-m5ultra",
+  "qualified_starting_source": "7a64f9e38786e727f6f568f7d6005fa0f126a6e5",
+  "reserve_use": "exact-tip read-only final qualification (one full native-judge trial), promote-target --dry-run, frontier synthesis and closure report",
+  "scope": "OBJECTIVE stage 2 (MTP on, DSpark draft port) plus stage-1 residual levers that serve the MTP-on suite",
+  "source_search_cutoff_utc": "2026-11-25T07:34:14Z",
+  "start_utc": "2026-11-24T09:34:14Z"
+}
