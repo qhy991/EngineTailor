@@ -137,15 +137,21 @@ class ServeTests(QueueCase):
         self.assertEqual(service.request(*args), 3)
 
 
-def driver_doc(path: Path, suffix: str, cells=("e1k",)):
-    path.write_text(json.dumps({"commit": COMMIT, "pid": os.getpid(),
+ROOFLINE = {"copy_neg_bf16_4GiB": {"bytes_moved": 8, "best_s": 1.0, "median_s": 1.0, "GBps_best": 600.0}}
+
+
+def driver_doc(path: Path, suffix: str, cells=("e1k",), roofline=None):
+    path.write_text(json.dumps({"schema": "enginetailor.headroom.driver.v1", "commit": COMMIT, "mode": "prod",
+                                "env": {}, "roofline": roofline or {}, "pid": os.getpid(),
                                 "phases": {f"{c}_{suffix}": {"cycle_log": [], "starts": []} for c in cells}}))
 
 
 def fake_evidence(evidence: Path, cells=("e1k",)):
-    """What the untraced driver, the traced driver and mst_report capture leave in the evidence dir."""
-    driver_doc(evidence / "driver-untraced.json", "untraced", cells)
+    """What the untraced driver, the traced driver and headroom capture leave in the evidence dir."""
+    driver_doc(evidence / "driver-untraced.json", "untraced", cells, roofline=ROOFLINE)
     driver_doc(evidence / "driver-traced.json", "TRACED", cells)
+    (evidence / "inventory.json").write_text(json.dumps([{"name": "lm_head.weight", "nbytes": 8, "size": 4,
+                                                          "ndim": 2, "shape": [2, 2]}]))
     (evidence / "untraced.log").write_text("PHASE e1k_untraced\n")
     capture = evidence / "capture"
     (capture / "export").mkdir(parents=True)
@@ -168,6 +174,7 @@ class ResultsTests(QueueCase):
         self.assertNotIn("capture.trace", names)
         self.assertFalse(any("blob" in n for n in names))
         self.assertIn("metal-gpu-intervals.xml", names)
+        self.assertIn("inventory.json", names)
         sums = dict(reversed(line.split("  ", 1)) for line in (target / "SHA256SUMS").read_text().splitlines())
         self.assertEqual(sorted(sums), sorted(n for n in names if n != "SHA256SUMS"))
         for name, digest in sums.items():
@@ -177,12 +184,16 @@ class ResultsTests(QueueCase):
             service.publish_results("r-1", evidence, "ok")
 
     def test_merge_keeps_both_untraced_and_traced_phases(self):
-        untraced = {"commit": COMMIT, "pid": 1, "load_s": 9.0, "phases": {"e1k_untraced": {"n": 1}}}
-        traced = {"commit": COMMIT, "pid": 2, "load_s": 12.0, "phases": {"e1k_TRACED": {"n": 2},
-                                                                         "e100k_TRACED": {"n": 3}}}
+        untraced = {"schema": "s", "commit": COMMIT, "pid": 1, "load_s": 9.0, "roofline": ROOFLINE,
+                    "inventory": {"file": "inventory.json", "parameters": 1}, "phases": {"e1k_untraced": {"n": 1}}}
+        traced = {"schema": "s", "commit": COMMIT, "pid": 2, "load_s": 12.0, "roofline": {},
+                  "phases": {"e1k_TRACED": {"n": 2}, "e100k_TRACED": {"n": 3}}}
         merged = service.merge_driver(untraced, traced, "ok")
         self.assertEqual(sorted(merged["phases"]), ["e100k_TRACED", "e1k_TRACED", "e1k_untraced"])
         self.assertEqual((merged["pid"], merged["load_s"]), (2, 12.0))       # top level from the traced run
+        self.assertEqual(merged["roofline"], ROOFLINE)                       # ... except what only untraced measures
+        self.assertEqual(merged["inventory"]["parameters"], 1)
+        self.assertEqual(service.merge_driver(None, traced, "ok")["roofline"], {})
         self.assertEqual(merged["phases"]["e1k_TRACED"]["trace"]["status"], "ok")
         self.assertNotIn("trace", merged["phases"]["e1k_untraced"])
         self.assertEqual(merged["untraced_run"]["pid"], 1)
@@ -237,7 +248,9 @@ class ProcessTests(QueueCase):
 
         def traced(argv, **kw):
             fake_evidence(Path(kw["marker"]).parent, cells=("e1k", "e100k"))
-            self.assertEqual(argv[:3], [sys.executable, str(service.MST_REPORT), "capture"])
+            self.assertEqual(argv[:5], ["/usr/bin/python3", "-m", "enginetailor", "headroom", "capture"])
+            self.assertEqual(kw["cwd"], service.CONTROL)          # -m enginetailor is the control checkout's
+            self.assertEqual(kw["env"]["PYTHONPATH"], str(service.CONTROL))
             launch = argv[argv.index("--launch") + 1:]
             self.assertEqual(launch[:2], ["--", "/usr/bin/env"])
             self.assertIn("PYTHONHOME=/opt/enginepy", launch)
@@ -253,11 +266,16 @@ class ProcessTests(QueueCase):
         self.assertEqual((record["capture_status"], record["tables"]["metal-gpu-intervals"]), ("ok", 1))
         self.assertEqual(record["trace_bytes"], 4096)
         self.assertEqual(record["driver_sha256"], hashlib.sha256(service.DRIVER.read_bytes()).hexdigest())
+        self.assertEqual(record["headroom_sha256"], service.headroom_sha256())
+        self.assertNotIn("mst_report_sha256", record)
         self.assertEqual(record["settle"]["settled"], True)
         self.assertEqual(record["untraced_max_footprint_gb"], 40.0)
-        merged = json.loads((Path(record["results_dir"]) / "driver.json").read_text())
+        results = Path(record["results_dir"])
+        merged = json.loads((results / "driver.json").read_text())
         self.assertEqual(sorted(merged["phases"]),
                          ["e100k_TRACED", "e100k_untraced", "e1k_TRACED", "e1k_untraced"])
+        self.assertEqual((merged["schema"], merged["roofline"]), ("enginetailor.headroom.driver.v1", ROOFLINE))
+        self.assertIn("inventory.json", (results / "SHA256SUMS").read_text())
 
     def test_refused_when_an_omlx_server_is_running(self):
         record, run_untraced, run_traced = self.run_process({**GOOD, "candidate": self.candidate}, omlx=[4242])
@@ -312,13 +330,33 @@ class RunTracedTests(QueueCase):
     def test_driver_pids_matches_only_the_driver_argv(self):
         marker = str(self.root / "driver-traced.json")
         lines = (f"  101 /engine/bin/python3 {service.DRIVER} --out {marker}\n"
-                 f"  102 /usr/bin/python3 {service.MST_REPORT} capture --launch -- /usr/bin/env A=1 "
+                 f"  102 /usr/bin/python3 -m enginetailor headroom capture --launch -- /usr/bin/env A=1 "
                  f"/engine/bin/python3 {service.DRIVER} --out {marker}\n"
                  f"  103 /engine/bin/python3 {service.DRIVER} --out /other/driver-traced.json\n"
                  f"  104 /engine/bin/python3 {service.DRIVER} --out {self.root / 'driver-untraced.json'}\n")
         with mock.patch.object(service.subprocess, "run",
                                return_value=subprocess.CompletedProcess([], 0, stdout=lines)):
             self.assertEqual(service.driver_pids(marker), [101])
+
+
+class HeadroomDigestTests(unittest.TestCase):
+    def test_digest_is_stable_and_covers_code_and_rules_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "headroom"
+            (root / "rules").mkdir(parents=True)
+            (root / "__init__.py").write_text("")
+            (root / "cli.py").write_text("x = 1\n")
+            (root / "rules" / "a.json").write_text("{}")
+            first = service.headroom_sha256(root)
+            self.assertEqual(service.headroom_sha256(root), first)
+            (root / "notes.md").write_text("not code")              # neither *.py nor rules/*.json
+            self.assertEqual(service.headroom_sha256(root), first)
+            (root / "rules" / "a.json").write_text('{"rules": []}')
+            self.assertNotEqual(service.headroom_sha256(root), first)
+            (root / "rules" / "a.json").write_text("{}")
+            (root / "cli.py").rename(root / "cli2.py")               # a rename is a change too
+            self.assertNotEqual(service.headroom_sha256(root), first)
+        self.assertRegex(service.headroom_sha256(), r"\A[0-9a-f]{64}\Z")  # the control checkout's package
 
 
 if __name__ == "__main__":

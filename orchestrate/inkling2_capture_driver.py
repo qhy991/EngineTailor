@@ -8,8 +8,16 @@ import this module (tests do).
 
 Per requested cell it runs one decode phase named ``<cell>_<suffix>`` and records the MTP
 ``cycle_log`` plus a wall-clock ``time.time()`` stamp at every draft proposal (one per cycle), so
-``mst_report.py report --driver`` can place each cycle on the trace's time axis. The output JSON is
-rewritten after every phase, so a crash or an xctrace time limit keeps what finished.
+``python -m enginetailor headroom report --driver`` can place each cycle on the trace's time axis. The
+output is the headroom driver schema (``enginetailor.headroom.driver.v1``: schema, commit, mode, env,
+phases, roofline, as ``CycleRecorder`` writes it), rewritten after every phase so a crash or an xctrace
+time limit keeps what finished. Phases are built from the engine's own ``cycle_log`` (a recorder
+cannot backfill it). The untraced run (``--suffix untraced``) also measures ``achievable_rates()`` into
+``roofline`` and writes the parameter inventory (target + ``draft.``-prefixed draft) to
+``inventory.json`` beside ``--out``: the inputs of ``headroom workmodel``.
+
+The headroom package is loaded from the control checkout under the alias ``et_headroom``: the frozen
+candidate comes first on ``PYTHONPATH`` and may predate ``enginetailor/headroom``.
 
     python3 inkling2_capture_driver.py --model-dir DIR --out JSON --cells e1k,e100k --tokens 256 --suffix TRACED
     python3 inkling2_capture_driver.py --probe --out JSON      # no model: ~3 s of named MLX matmul/gemv shaders
@@ -19,16 +27,20 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import hashlib
+import importlib
+import importlib.util
 import json
 import os
 from pathlib import Path
 import re
 import statistics
 import subprocess
+import sys
 import time
 
-CONTROL = Path(__file__).resolve().parents[1]
+CONTROL = Path(__file__).resolve().parents[1]  # the driver always runs from the control checkout
 PROMPTS = CONTROL / "enginetailor" / "models" / "inkling2" / "testdata" / "inkling2-e2e-prompts.json"
+HEADROOM = CONTROL / "enginetailor" / "headroom"
 CELLS = ("e1k", "e10k", "e100k")
 SUFFIX_RE = re.compile(r"[A-Za-z0-9_]{1,24}\Z")
 PHASE_KEYS = ("build_ms", "encode_ms", "wait_ms", "host_ms")
@@ -62,13 +74,37 @@ def parse_args(argv=None) -> argparse.Namespace:
     return args
 
 
+def load_headroom(root: Path = HEADROOM, alias: str = "et_headroom"):
+    """(driver, workmodel) modules of the headroom package at ``root``, imported as ``alias``, not ``enginetailor``."""
+    if alias not in sys.modules:
+        spec = importlib.util.spec_from_file_location(alias, root / "__init__.py",
+                                                      submodule_search_locations=[str(root)])
+        package = importlib.util.module_from_spec(spec)
+        sys.modules[alias] = package
+        try:
+            spec.loader.exec_module(package)
+        except BaseException:
+            del sys.modules[alias]
+            raise
+    return importlib.import_module(alias + ".driver"), importlib.import_module(alias + ".workmodel")
+
+
+def inventory(workmodel, model) -> list:
+    """The target's parameters plus the MTP draft's, prefixed ``draft.`` (the rules files' naming)."""
+    rows = workmodel.parameter_inventory(model)
+    draft = getattr(model, "_et_mtp_draft", None)
+    if draft is not None:
+        rows += workmodel.parameter_inventory(draft.model, prefix="draft.")
+    return rows
+
+
 def _median(values: list) -> float | None:
     return statistics.median(values) if values else None
 
 
 def phase_summary(mtp: dict | None, starts: list, *, tokens: list, prompt_tokens: int, ttft_s: float,
                   decode_s: float, peak_memory_gb: float | None = None) -> dict:
-    """One decode phase as ``mst_report`` reads it; medians over full-depth cycles after cycle 0."""
+    """One decode phase as ``headroom report`` reads it; medians over full-depth cycles after cycle 0."""
     mtp = mtp or {}
     log = list(mtp.get("cycle_log") or [])
     depth = mtp.get("depth")
@@ -138,10 +174,18 @@ def probe(seconds: float = 3.0) -> dict:
             "ops": ["matmul bf16 2048x2048x2048", "gemv bf16 1x2048x2048"]}
 
 
+def document(headroom, commit: str | None) -> dict:
+    """``CycleRecorder``'s top level (schema, commit, mode, env, phases, roofline) plus this run's provenance."""
+    return {"schema": headroom.SCHEMA, "commit": commit, "mode": "prod",
+            "env": {k: os.environ.get(k) for k in headroom.ENV_KEYS}, "phases": {}, "roofline": {},
+            "pid": os.getpid(), "started_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
+            "driver": str(Path(__file__))}
+
+
 def main(argv=None) -> int:
     args = parse_args(argv)
-    result: dict = {"commit": checkout_commit(), "pid": os.getpid(),
-                    "started_utc": dt.datetime.now(dt.timezone.utc).isoformat(), "driver": str(Path(__file__))}
+    headroom, workmodel = load_headroom()
+    result = document(headroom, checkout_commit())
 
     def save() -> None:
         temporary = args.out.with_name(args.out.name + ".tmp")
@@ -168,10 +212,17 @@ def main(argv=None) -> int:
                                                 {"role": "user", "content": spec["instruction"] + p["text"]}])
                for p in spec["prompts"] if p["id"] in wanted}
     result["prompt_tokens"] = {k: len(v) for k, v in prompts.items()}
-    result["phases"] = {}
     save()
     native.generate(model, tok, prompts["e1k"], 32, prefill_step=PREFILL_STEP)  # warm-up, not recorded
     mx.clear_cache()
+    if args.suffix == "untraced":  # rates and parameter shapes do not change under a trace: measure them once
+        result["roofline"] = headroom.achievable_rates()
+        mx.clear_cache()
+        rows = inventory(workmodel, model)
+        target = args.out.with_name("inventory.json")
+        target.write_text(json.dumps(rows) + "\n")
+        result["inventory"] = {"file": target.name, "parameters": len(rows)}
+        save()
     for cell in args.cells:
         name = f"{cell}_{args.suffix}"
         result["phases"][name] = decode_phase(native, model, tok, prompts[cell], args.tokens)

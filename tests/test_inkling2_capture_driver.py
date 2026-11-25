@@ -7,11 +7,20 @@ import io
 import json
 from pathlib import Path
 import sys
+import tempfile
 import types
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from orchestrate import inkling2_capture_driver as driver  # noqa: E402
+
+FAKE_PACKAGE = {
+    "__init__.py": "",
+    "trace.py": "PHASE_KEYS = ('build_ms',)\n",
+    "driver.py": "from .trace import PHASE_KEYS\nSCHEMA = 'fake.driver.v1'\nENV_KEYS = ('FAKE_ENV',)\n",
+    "workmodel.py": "def parameter_inventory(module, prefix=''):\n"
+                    "    return [{'name': prefix + n} for n in module]\n",
+}
 
 
 def cycle(k, a, build, encode=10.0, wait=2.0, host=0.5):
@@ -87,6 +96,62 @@ class DecodePhaseTests(unittest.TestCase):
         self.assertTrue(out["starts_aligned"])
         self.assertNotIn("propose", vars(draft))                    # the class method is visible again
         self.assertEqual(out["prompt_tokens"], 3)
+
+
+class HeadroomAliasTests(unittest.TestCase):
+    """The control checkout's headroom package is imported under an alias, whatever the candidate ships."""
+
+    def forget(self, alias):
+        for name in [n for n in sys.modules if n == alias or n.startswith(alias + ".")]:
+            del sys.modules[name]
+
+    def package(self, files):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name) / "headroom"
+        root.mkdir()
+        for name, text in files.items():
+            (root / name).write_text(text)
+        return root
+
+    def test_alias_loads_the_given_package_with_its_relative_imports(self):
+        root, alias = self.package(FAKE_PACKAGE), "et_headroom_fake"
+        self.addCleanup(self.forget, alias)
+        hr_driver, hr_workmodel = driver.load_headroom(root, alias)
+        self.assertEqual((hr_driver.__name__, hr_driver.SCHEMA, hr_driver.PHASE_KEYS),
+                         (alias + ".driver", "fake.driver.v1", ("build_ms",)))
+        self.assertEqual(Path(hr_workmodel.__file__).resolve(), (root / "workmodel.py").resolve())
+        self.assertIs(driver.load_headroom(root, alias)[0], hr_driver)          # loaded once
+
+    def test_a_package_that_fails_to_import_leaves_no_alias_behind(self):
+        root, alias = self.package({**FAKE_PACKAGE, "__init__.py": "raise ImportError('broken')\n"}), "et_headroom_bad"
+        self.addCleanup(self.forget, alias)
+        with self.assertRaises(ImportError):
+            driver.load_headroom(root, alias)
+        self.assertNotIn(alias, sys.modules)
+
+    def test_inventory_prefixes_the_draft_and_tolerates_no_draft(self):
+        root, alias = self.package(FAKE_PACKAGE), "et_headroom_inv"
+        self.addCleanup(self.forget, alias)
+        _, workmodel = driver.load_headroom(root, alias)
+        model = ["lm_head.weight"]
+        self.assertEqual(driver.inventory(workmodel, model), [{"name": "lm_head.weight"}])
+
+        class Target(list):
+            pass
+        target = Target(["lm_head.weight"])
+        target._et_mtp_draft = types.SimpleNamespace(model=["fc.weight"])
+        self.assertEqual([r["name"] for r in driver.inventory(workmodel, target)],
+                         ["lm_head.weight", "draft.fc.weight"])
+
+    def test_document_carries_every_key_the_control_cycle_recorder_writes(self):
+        hr_driver, _ = driver.load_headroom()                     # the real package, stdlib-only at import
+        with tempfile.TemporaryDirectory() as tmp:
+            hr_driver.CycleRecorder(commit="c", mode="prod").save(Path(tmp) / "r.json")
+            recorder = json.loads((Path(tmp) / "r.json").read_text())
+        doc = driver.document(hr_driver, "c")
+        self.assertLessEqual(set(recorder), set(doc))
+        self.assertEqual({k: doc[k] for k in recorder}, recorder)
 
 
 if __name__ == "__main__":

@@ -11,17 +11,19 @@ trials through ``inkling2_judge_service``:
 * this service, started by the owner outside the fence, is the only consumer. Per request, one at a
   time, under the accelerator lock and with no ``omlx-server`` running, it freezes the commit into a
   detached worktree, optionally runs the driver once untraced (the twin that removes trace
-  overhead), then runs ``mst_report.py capture --launch`` on the driver, guarding the driver's
-  physical footprint and machine swap like the native judge;
+  overhead, and measures the roofline rates and parameter inventory), then runs
+  ``python -m enginetailor headroom capture --launch`` on the driver, guarding the driver's physical
+  footprint and machine swap like the native judge;
 * a request is never run twice (a receipt, once reserved, is final).
 
 ``time_limit_s`` is xctrace's ``--time-limit`` and covers the whole launched driver: model load,
 warm-up and every requested cell. A driver still running at the limit is stopped with the trace;
 the driver JSON keeps the phases that finished, and the receipt says which are missing.
 
-Trust model -- the judge's. The service runs only a fixed trusted driver from the control checkout
-(the repo this file lives in): ``orchestrate/inkling2_capture_driver.py`` and
-``skills/metal-profile-report/scripts/mst_report.py``. The only worker-controlled code is the
+Trust model -- the judge's. The service runs only fixed trusted code from the control checkout
+(the repo this file lives in): ``orchestrate/inkling2_capture_driver.py`` and the
+``enginetailor/headroom`` package (run with cwd = the control checkout, and loaded by the driver
+under an alias). The only worker-controlled code is the
 candidate engine, imported from a frozen detached worktree of a committed candidate. A request
 carries no code, paths or numbers beyond the fields above. Results are evidence, never acceptance:
 admission is the judge's alone.
@@ -36,12 +38,15 @@ admission is the judge's alone.
 
 Result layout, world-readable (``/tmp/enginetailor-metal-capture-<uid>/``): ``receipts/<id>.json``
 (status, row counts, trace size, memory stats, settle, error) and ``results/<id>/``: ``driver.json``
-(phases ``<cell>_untraced`` and ``<cell>_TRACED``), ``capture.json``, the exported table XMLs, the run
-logs (tails) and ``SHA256SUMS``. The ``capture.trace`` bundle stays in the owner's evidence dir
+(headroom driver schema; phases ``<cell>_untraced`` and ``<cell>_TRACED``, ``roofline`` from the
+untraced run), ``inventory.json`` (untraced run only), ``capture.json``, the exported table XMLs, the
+run logs (tails) and ``SHA256SUMS``. The ``capture.trace`` bundle stays in the owner's evidence dir
 (``--evidence-root``/<id>/capture/). Report from the results:
 
-    python3 skills/metal-profile-report/scripts/mst_report.py report --xml results/<id>/*.xml \
-        --driver results/<id>/driver.json --phase e1k_TRACED --out report.html
+    python -m enginetailor headroom workmodel --inventory results/<id>/inventory.json \
+        --rules enginetailor/headroom/rules/inkling2-verify.json --achievable results/<id>/driver.json --out wm.json
+    python -m enginetailor headroom report --xml results/<id>/*.xml --driver results/<id>/driver.json \
+        --phase e1k_TRACED --work-model wm.json --out report.html
 """
 from __future__ import annotations
 
@@ -70,7 +75,8 @@ from orchestrate.measurement_queue import write  # noqa: E402
 
 QUEUE = Path("/tmp") / f"enginetailor-metal-capture-{os.getuid()}"
 DRIVER = CONTROL / "orchestrate" / "inkling2_capture_driver.py"
-MST_REPORT = CONTROL / "skills" / "metal-profile-report" / "scripts" / "mst_report.py"
+HEADROOM = CONTROL / "enginetailor" / "headroom"
+CONTROL_PYTHON = "/usr/bin/python3"  # runs `-m enginetailor headroom` (stdlib only) from cwd = CONTROL
 EVIDENCE_ROOT = Path.home() / "Research" / "inkling2-native-external-evidence" / "captures"
 ID_RE = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}\Z")
 FIELDS = {"id", "candidate", "cells", "tokens", "time_limit_s", "untraced_twin"}
@@ -161,14 +167,21 @@ def engine(config: dict, checkout: Path) -> tuple[list[str], dict]:
 
 
 def traced_argv(config: dict, request: dict, checkout: Path, evidence: Path) -> list[str]:
-    """mst_report capture --launch of the trusted driver; /usr/bin/env carries the engine env past xctrace."""
+    """headroom capture --launch of the trusted driver (run with cwd = CONTROL); /usr/bin/env carries the
+    engine env past xctrace. --no-lock: this service already holds the accelerator lock."""
     python, env = engine(config, checkout)
     assigns = [f"{k}={env[k]}" for k in ("PYTHONHOME", "PYTHONPATH", "PYTHONDONTWRITEBYTECODE", "PYTHONSAFEPATH",
                                          "HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE")]
-    return [sys.executable, str(MST_REPORT), "capture", "--out", str(evidence / "capture"),
+    return [CONTROL_PYTHON, "-m", "enginetailor", "headroom", "capture", "--out", str(evidence / "capture"),
             "--time-limit", f"{float(request['time_limit_s']):g}", "--no-lock", "--launch", "--",
             "/usr/bin/env", *assigns, *python, str(DRIVER),
             *driver_args(config, request, evidence / "driver-traced.json", "TRACED")]
+
+
+def control_env() -> dict:
+    """The service's env without inherited PYTHON*; ``-m enginetailor`` resolves to the control checkout."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("PYTHON", "ENGINETAILOR_INKLING2"))}
+    return {**env, "PYTHONPATH": str(CONTROL)}
 
 
 def driver_pids(marker: str) -> list[int]:
@@ -235,8 +248,12 @@ def _load(path: Path) -> dict | None:
 
 
 def merge_driver(untraced: dict | None, traced: dict | None, capture_status: str | None) -> dict:
-    """Top-level fields from the traced run; phases from both. Traced phases are tagged for mst_report."""
+    """Top-level fields from the traced run, but ``roofline``/``inventory`` from the untraced run that measured
+    them; phases from both. Traced phases are tagged so ``headroom report`` picks one without ``--phase``."""
     merged = {k: v for k, v in (traced or untraced or {}).items() if k != "phases"}
+    for key in ("roofline", "inventory"):
+        if (untraced or {}).get(key):
+            merged[key] = untraced[key]
     phases: dict = {}
     for doc, tag in ((untraced, None), (traced, {"capture": "capture.json", "status": capture_status})):
         for name, phase in ((doc or {}).get("phases") or {}).items():
@@ -266,7 +283,7 @@ def publish_results(request_id: str, evidence: Path, capture_status: str | None)
                           capture_status)
     (target / "driver.json").write_text(json.dumps(merged, indent=1) + "\n")
     capture = evidence / "capture"
-    for source in [capture / "capture.json", *sorted((capture / "export").glob("*.xml"))]:
+    for source in [evidence / "inventory.json", capture / "capture.json", *sorted((capture / "export").glob("*.xml"))]:
         if source.is_file():
             shutil.copyfile(source, target / source.name)
     for source in (evidence / "untraced.log", evidence / "traced.log", capture / "record.stdout",
@@ -282,6 +299,13 @@ def publish_results(request_id: str, evidence: Path, capture_status: str | None)
     return target
 
 
+def headroom_sha256(root: Path = HEADROOM) -> str:
+    """One digest of the trusted headroom code: sorted (relative path, sha256) of ``**/*.py`` and ``rules/*.json``."""
+    files = [*root.rglob("*.py"), *(root / "rules").glob("*.json")]
+    rows = sorted([p.relative_to(root).as_posix(), _sha(p)] for p in files)
+    return hashlib.sha256(json.dumps(rows).encode()).hexdigest()
+
+
 def _tree_bytes(path: Path) -> int | None:
     if not path.exists():
         return None
@@ -294,7 +318,7 @@ def process(config: dict, request: dict, evidence_root: Path) -> dict:
     limit = float(request["time_limit_s"])
     record = {**{k: request[k] for k in sorted(FIELDS)}, "status": "failed", "capture_status": None,
               "tables": None, "results_dir": None, "evidence_dir": None, "trace_path": None, "trace_bytes": None,
-              "driver_sha256": judge.digest(DRIVER), "mst_report_sha256": judge.digest(MST_REPORT),
+              "driver_sha256": judge.digest(DRIVER), "headroom_sha256": headroom_sha256(),
               "settle": None, "error": None}
     evidence = checkout = None
     returncode = None
@@ -321,8 +345,7 @@ def process(config: dict, request: dict, evidence_root: Path) -> dict:
                 if code != 0:
                     raise RuntimeError(f"untraced driver exited {code}")
                 record["settle"] = native.settle(baseline, {**native.SETTLE_DEFAULTS, **(config.get("settle") or {})})
-            control_env = {k: v for k, v in os.environ.items() if not k.startswith(("PYTHON", "ENGINETAILOR_INKLING2"))}
-            returncode = run_traced(traced_argv(config, request, checkout, evidence), cwd=checkout, env=control_env,
+            returncode = run_traced(traced_argv(config, request, checkout, evidence), cwd=CONTROL, env=control_env(),
                                     log=evidence / "traced.log", marker=str(evidence / "driver-traced.json"),
                                     ceiling_gb=ceiling, guard=guard, timeout_s=limit + FINALIZE_S, stats=record)
         traced = _load(evidence / "driver-traced.json") or {}
@@ -399,7 +422,8 @@ def serve(config_path: Path, until: dt.datetime | None, *, campaign: Path | None
             _write(QUEUE / "status.json", {
                 "status": state, "pid": os.getpid(), "until": current.isoformat(), "until_source": source,
                 "current": active, "queue": str(QUEUE), "evidence_root": str(evidence_root),
-                "driver": str(DRIVER), "driver_sha256": judge.digest(DRIVER), "abandoned_on_start": swept})
+                "driver": str(DRIVER), "driver_sha256": judge.digest(DRIVER), "headroom_sha256": headroom_sha256(),
+                "abandoned_on_start": swept})
 
         publish("running")
         try:
