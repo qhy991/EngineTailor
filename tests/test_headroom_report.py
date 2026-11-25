@@ -14,7 +14,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import mst_report as m
+from enginetailor.headroom import analysis as m
 
 GPU_COLS = [("start", "start-time"), ("duration", "duration"), ("channel-name", "gpu-channel-name"),
             ("frame-number", "gpu-frame-number"), ("start-latency", "duration"), ("event-depth", "metal-nesting-level"),

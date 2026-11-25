@@ -2358,7 +2358,7 @@ def acquire_lock(path, wait_s):
 
 
 def load_binder():
-    p = Path(__file__).resolve().with_name("bind_shader_timeline_template.py")
+    p = Path(__file__).resolve().parents[2] / "skills/metal-profile-report/scripts/bind_shader_timeline_template.py"
     spec = importlib.util.spec_from_file_location("bind_shader_timeline_template", p)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
