@@ -781,3 +781,23 @@ dispositioned except `native-mtp-stage2` (eligible).
   - If it fails: timeline, then closure, on `af5b9d2a`.
 - **Template note (observer):** the `regressions` field is exact-match. Tasks already say "`none`, or list cells". Future
   task text will add: "write `none` only when the pre-registered rule holds; put explanations in the body, never in the field".
+- 04:35Z **`native-final-qualification-s2`: STOP / gate FAIL, archived.**
+  - **Ledger trial 37** (`af5b9d2a`) is `memory_abort` / NO_RESULT. The semantic arm crossed the machine-wide 2 GB swap guard
+    (2.65 GB). The trial started at 63.25 GB free, 5 min after unit 8's worker model exited.
+  - The clean e2e arm measured 459.83 s, TTFT +1.6..+2.2% vs trial 34 on the unchanged tree. That is supporting evidence of
+    host drift only, never rule input.
+  - Counters: 25 / 3 WIN / 6 ENABLE / 9 STOP, consecutive 2.
+  - Prereg **amendment 2** (`3b6d1c50`, rule unchanged): trial 37 licenses no integration. Exactly one closure-mandated
+    re-run; R := its trial; no third run.
+- 04:36Z **`native-final-qualification-s2b` dispatched** (read-only, `ralph_loop`, 75 min, `af5b9d2a`). Precheck floor
+  ≥ 85 GB free plus a 5-min post-exit wait.
+  - Its recorded experiment plan carries direction id `native-final-qualification-s2b`. That is a first-attempt artifact; the
+    dispatched contract uses `native-final-qualification-s2`. Advisory record only.
+  - s2b will be a STOP by convention, so consecutive becomes 3 → `replan_required`. A `resume-replan` with this evidence
+    precedes any confirm dispatch.
+- **Remaining schedule:**
+  - s2b ≈ 05:20Z;
+  - if the rule integrates: resume-replan, confirm (no trial, before 07:34Z), then a fresh qualification of the new tip
+    (≈ 06:45Z);
+  - timeline only if it can start by 07:40Z;
+  - closure: promote-target dry-run, synthesis, report, stop-early, by 09:15Z.
