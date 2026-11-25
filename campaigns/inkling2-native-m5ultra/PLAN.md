@@ -1179,3 +1179,34 @@ Manager-owned fixes before Stage 3:
   - Rungs: exact row-local chain fusions, one kill switch each, each passing a pre-registered paired rule that also requires
     ≥ 1.5 µs saved per removed dispatch. Then identity and fast + full.
   - Integration: TTFT ≤ 1.02 R, TPOT ≤ R; WIN ≤ 378.20 s. Expected −3..−8%.
+- 14:01Z **T3 `native-verify-glue-fusion-exact-a`: WIN, verify ALL GREEN, MERGED** → Stage-3 tip **`a0d621d8`** (tree ==
+  judged `76b1accb`). Counters 33 / 5 WIN / 7 ENABLE / 14 STOP, consecutive 0.
+  - **Judge trial 45** (full): **ADMITTED 360.95 s**: −9.33% vs R (trial 43), −48.7% vs oMLX MTP-off and −49.8% vs oMLX
+    MTP-on. TPOT −9.4..−12.3% in all six cells; every TTFT ≤ 1.02 R (manager re-derived from the ledger). Semantic PASS,
+    0 garbled, all judge arms settled.
+  - R0 priced a removed dispatch at **2.4–2.6 µs in production packing** (1.77 µs in one command buffer). This confirms T1
+    and refutes Stage 2's ≈ 1.2 µs as the production value.
+  - Four exact rungs (`RUNTIME_G_VIEWS/MOE/CONVF/FOLD`) cut the verify 2844 → 1883 primitives (−961) at 2.4–4.2 µs each.
+    Review `supported`; ≈ 95 min of 300.
+- 14:05Z **Manager re-profile of `a0d621d8`** (capture service `manager-s3-tip2-e1k-1`, e1k; **227,644 named rows, 100% of
+  buffers**; class table `planning-drafts/tip2-e1k-class-table.txt`; zh report
+  `~/Research/inkling2-native-external-evidence/manager-s3-tip2-e1k/e1k.html`).
+  - e1k cycle **19.19 ms** untraced (seed 24.09); floor 8.72; GPU busy 16.89 = named 12.75 + **in-buffer non-kernel 4.15**
+    (~1,418 dispatches, ≈ 2.9 µs each).
+  - Named classes: experts 4.94 (w13 54.6 µs ≈ 83% of roof, **w2 39.5 µs ≈ 57%**), dense 4.42, glue 1.40 (799 dispatches),
+    lm_head 0.80, attention 0.68, attn_res 0.50.
+  - Idle ≈ 2.3 ms per cycle (host late 1.78, submit→start 0.41); the build phase is 54.6% busy.
+  - **The shader-name failure is intermittent:** this e1k capture recorded names and T1's three did not, on the same service
+    and driver. Cause still unknown; workers are told it may happen.
+- **Order (re-priced; 1 ms per e1k cycle ≈ 16 s of the suite):**
+  1. glue round 2, ≈ 0.8–1.8 ms;
+  2. build-window pipelining, ≈ 1.3 ms realistic;
+  3. expert w2 kernel, ≈ 0.55 ms;
+  4. depth re-sweep on the cheaper verify;
+  5. e100k attention.
+- 14:15Z **T4 `native-verify-glue-fusion-exact-b` dispatched** (same direction; `ralph_loop`, same recorded reason; cap 150;
+  300 min → ≈ 19:15Z). Base `a0d621d8`, **R = trial 45**. Integration: TTFT ≤ 1.02 R, TPOT ≤ R; WIN ≤ 342.90 s.
+  - Sites: attention `Contiguous` ×144, KV publish ×96, gate cast ×48, attn_res ≈ 120, the loop-message `gemv_t` epilogue
+    (exact epilogue after unit 2's reduction order), and the draft proposal (203 primitives).
+  - R0 is a re-census only (the price is reused). STOP if < 250 fusible dispatches per cycle.
+  - Stage-3 dispatches: 4 of 10 used.

@@ -1,0 +1,22 @@
+tip a0d621d8 e1k, 135 correlated cycles, shader coverage 1.000, in-buffer bubbles 4.15 ms/cycle
+class           ms/cycle  dispatch/cycle
+experts            4.940           185.4
+dense_gemv         4.424           248.3
+glue               1.397           798.8
+lm_head            0.803             1.0
+attention          0.684            96.6
+attn_res           0.500            88.0
+named total       12.749          1418.1
+top 12 by ms/cycle:
+   2.406 ms  x 43.7     54.6 us  experts      custom_kernel_et_inkling2_gather_qmv_tile__bfloat16_t_4_16_2304_2304_3
+   1.719 ms  x 43.7     39.5 us  experts      custom_kernel_et_inkling2_gather_qmv_tile__bfloat16_t_4_16_1152_2304_3
+   0.844 ms  x 17.3     48.5 us  dense_gemv   custom_kernel_et_inkling2_wide_gemv__bfloat16_t_9_2304_8600_4_1_bfloat
+   0.817 ms  x  1.0    818.6 us  dense_gemv   gemv_wide_bfloat16_nv4_kl16_nc0_axpby0
+   0.797 ms  x  1.0    795.7 us  lm_head      custom_kernel_et_inkling2_multirow_gemv__bfloat16_t_3_2304_201024_8_1_
+   0.737 ms  x 47.6     15.3 us  dense_gemv   custom_kernel_et_inkling2_multirow_gemv__bfloat16_t_3_3072_2304_4_1_1_
+   0.614 ms  x 17.3     36.1 us  dense_gemv   custom_kernel_et_inkling2_multirow_gemv__bfloat16_t_3_2304_8600_8_1_1_
+   0.361 ms  x  4.0     91.0 us  experts      custom_kernel_et_inkling2_gather_qmv_tile__bfloat16_t_8_32_2304_2304_3
+   0.290 ms  x 47.6      6.3 us  dense_gemv   custom_kernel_et_inkling2_multirow_gemv__float_3_2304_128_1_8_1_32_4_4
+   0.288 ms  x 35.1      8.2 us  attention    custom_kernel_et_inkling2_xattn_pass1_rows__bfloat16_t_128_24_3_3_1024
+   0.239 ms  x 20.8     11.5 us  dense_gemv   custom_kernel_et_inkling2_loopmix_gemv_t__3_2304_64_8_1_4_bfloat16_t_f
+   0.229 ms  x 47.5      4.8 us  attention    custom_kernel_et_inkling2_xattn_pass2__bfloat16_t_128_128_bfloat16_t_f

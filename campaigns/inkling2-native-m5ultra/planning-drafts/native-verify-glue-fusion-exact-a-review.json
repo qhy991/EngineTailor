@@ -1,0 +1,12 @@
+{
+ "schema_version": 1,
+ "task_slug": "native-verify-glue-fusion-exact-a",
+ "plan_sha256": "d1f37c9d38e5bb617d45dcd1f9bd7074cd703df8d9977587df69e8e3a56f08ad",
+ "candidate_commit": "76b1accb6f5ca4c86f5dd07413b09e00fbe0de94",
+ "conclusion": "supported",
+ "reason": "Judge trial 45 (76b1accb, tree == integrated tip a0d621d8) ADMITTED 360.95 s vs same-host R = trial 43 398.11 s: -9.33%, above the forecast -3..-8%; TPOT -9.4..-12.3% in all six cells, every TTFT <= 1.02 R (manager re-derived from the ledger), semantic PASS, 0 garbled, verify ALL GREEN, merged as WIN. R0 priced a removed dispatch at 2.4-2.6 us in production packing (1.77 us in one command buffer), confirming T1's in-buffer reading and refuting Stage 2's ~1.2 us bound as the production value. Four exact rungs removed 961 of 2844 primitives per verify (forecast 400-900) at 2.4-4.2 us each.",
+ "next_action": "Re-measure the cycle on a0d621d8 (manager capture-service request) before choosing between build-window pipelining and a second glue unit (~360 row-local + 240 loop-message-tail dispatches left, ~0.9-1.5 ms/cycle).",
+ "recipe_disposition": "Lesson for recipes at closure: price a removed dispatch in production packing, not one-buffer mode (2.56 vs 1.77 us here); the Stage-2 1.2 us bound was a one-buffer figure.",
+ "observed_gain_percent": 9.33,
+ "evidence_paths": ["runs/native-verify-glue-fusion-exact-a/RESULT.md"]
+}
