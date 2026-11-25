@@ -1,0 +1,38 @@
+{
+ "_status": "DRAFT (Stage 3, drafted 2026-11-25T06:25Z) - fields marked <...> are bound at owner review; do not apply. The previous draft in this directory was applied as Stage 2 (continuation/spec.json).",
+ "schema_version": 1,
+ "campaign": "inkling2-native-m5ultra",
+ "stage": "stage3-<OWNER: scope name>",
+ "before_state_sha256": "<bind after Stage 2 is terminal: sha256 of the canonical campaign_state JSON>",
+ "authorization_path": "campaigns/inkling2-native-m5ultra/<OWNER-AUTHORIZATION-...-stage3>.md",
+ "authorization_sha256": "<bind at review commit>",
+ "budget_path": "campaigns/inkling2-native-m5ultra/<continuation-stage3>/budget.json",
+ "budget_sha256": "<bind at review commit>",
+ "qualified_source_commit": "e02a1307ba8f5c3a05f3eb4457152f2e6608d42a",
+ "qualification_task": "native-final-qualification-s2d",
+ "main_seed_commit": "<main HEAD at review>",
+ "integration_branch": "campaign/inkling2-native-m5ultra-stage3",
+ "integration_worktree": "/Users/infini-studio/Research/enginetailor-campaign-inkling2-native-m5ultra-stage3",
+ "runtime_paths": [
+  "enginetailor/models/inkling2/native.py",
+  "enginetailor/models/inkling2/vendor/fused_glue.py",
+  "enginetailor/models/inkling2/vendor/kernels.py",
+  "enginetailor/models/inkling2/vendor/model_impl.py",
+  "enginetailor/models/inkling2/vendor/mtp_draft.py",
+  "enginetailor/models/inkling2/vendor/prefill_attention.py"
+ ],
+ "source_bindings": {
+  "enginetailor/models/inkling2/native.py": "1b7b285ea7acff50ccf603a65bb5fcec66af3acc46ddd123de2cda514a761d8c",
+  "enginetailor/models/inkling2/vendor/fused_glue.py": "6622bdc9011b37178cf3bf1b9f52d98d589dd587aa0a32272413ebc7b60e2f9a",
+  "enginetailor/models/inkling2/vendor/kernels.py": "fb88d8b5cfc1e206441aaec7ceb44181f8b05faf1b33bc557f90fab4cb651e63",
+  "enginetailor/models/inkling2/vendor/model_impl.py": "3fa0086c8885057fdac12850cad92060028a394b3692f3a79bf4385a0853bf3e",
+  "enginetailor/models/inkling2/vendor/mtp_draft.py": "e8f1e0a80c185621739998273bb2a14ce3ce071b167d444d4b3924ff5006f6f3",
+  "enginetailor/models/inkling2/vendor/prefill_attention.py": "9a655d50992326c7fee8608cd6c5a8f95cb895a65f99cb92fe0363d771073441"
+ },
+ "preserved_inputs": {
+  "enginetailor/models/inkling2/testdata/inkling2-e2e-prompts.json": "49ac70151de1e5752258d8fbd88fc6adc88befa9ad06e76d8904077a75ed8119",
+  "enginetailor/models/inkling2/testdata/inkling2-oracle.json": "ccf24dd57682f4b35ca458cfaa4918bb621c96081b221c3dc5b23d691bf58a16",
+  "enginetailor/models/inkling2/testdata/inkling2-prompts.json": "8755eae157ca6db3b2e8281f7679c497ef6fd490f8207790a26dec9bfac8a3e2",
+  "enginetailor/models/inkling2/testdata/inkling2-reference.json": "6eda1bbf0e8894bb646fc268c921d624f105a47f2b0f0d01a586fea6e13432dc"
+ }
+}

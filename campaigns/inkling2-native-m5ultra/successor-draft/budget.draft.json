@@ -1,0 +1,17 @@
+{
+ "_status": "DRAFT (Stage 3) - not applied. Owner fills the clock and reviews before campaign continue.",
+ "parent_campaign": "inkling2-native-m5ultra",
+ "original_stage_start_utc": "2026-11-23T10:31:29Z",
+ "original_stage_deadline_utc": "2026-11-24T10:31:29Z",
+ "start_utc": "<OWNER: continuation start, after Stage 2 is terminal>",
+ "deadline_utc": "<OWNER: start + additional_wall_hours>",
+ "source_search_cutoff_utc": "<OWNER: deadline minus >= 120 min>",
+ "additional_wall_hours": "<OWNER: suggested 12-16, see SUCCESSOR-PLAN.md>",
+ "final_reserve_minutes": 120,
+ "max_parallel_metal_workers": 1,
+ "qualified_starting_source": "e02a1307ba8f5c3a05f3eb4457152f2e6608d42a",
+ "historical_contracts_unchanged": true,
+ "original_frozen_answers_preserved": true,
+ "reserve_use": "exact-tip read-only final qualification (budget two judge attempts: the semantic-arm race voided 2 of the last 12 full trials), promote-target --dry-run, frontier synthesis and closure report",
+ "suggested_allocation_minutes": "<filled from the timeline roofline: see SUCCESSOR-PLAN.md>"
+}
