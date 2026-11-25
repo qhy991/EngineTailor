@@ -756,3 +756,28 @@ dispositioned except `native-mtp-stage2` (eligible).
   - Estimated: (2) ≈ 04:15-05:05Z, (3) ≈ 05:05-06:25Z, (4) by ≈ 07:00Z, against the 09:34Z deadline.
   - If unit 8 runs long or the qualification is delayed, (3) is dropped rather than squeezing the reserve, and that will be
     recorded here.
+- 04:03Z **unit 8 `native-verify-attention-exact-a`: ENABLE, ARCHIVED, not merged** (event 294: "ENABLE but tip regression
+  beyond noise"). Counters 24 / 3 WIN / 6 ENABLE / 8 STOP, consecutive 1.
+  - Mechanism: the multi-row 2-pass SDPA copy re-streamed K/V per verify row (10.35 ms vs a 3.47 ms floor). One threadgroup
+    per (KV head, block) for all rows is `array_equal` (48/48, 9/9 identity) and 5.31 ms. Paired e100k TPOT +14.6%.
+  - **Ledger trial 36** (`9207350d`): **ADMITTED 431.88 s (−4.68% vs trial 34, −38.63% vs oMLX)**, texts 18/18 equal.
+  - **Why not merged.** The observer is right about the mechanism: `collect.py:157` exact-match plus ENABLE → archive. **But
+    the field's content is true.** Against trial 34 the task's own pre-registered rule fails:
+    - TTFT e100k +2.27% / +2.24% > 2%;
+    - TPOT e1k +1.37% / +1.08% and e10k/o1024 +0.52% worse.
+
+    So re-filing it as `regressions: none` (the lookahead precedent) would be false here. In that case the max TTFT change was
+    +1.56%, inside the rule.
+  - The pattern (uniform TTFT shift on a byte-unchanged prefill path) matches trials 18/19, which were host drift. The
+    worker's post-hoc same-session pairs agree.
+  - **Pre-registered same-host test**, committed `b10d17e8` before measuring
+    (`evidence/PREREG-verify-attention-drift-20261125T0410Z.md`). Same thresholds; only the reference moves to a fresh
+    trial of the current tip. Integrate `9207350d` via a no-trial confirm iff every cell TTFT(36) ≤ 1.02 × TTFT(R) and
+    TPOT(36) ≤ TPOT(R). No further trial of `9207350d`.
+- 04:07Z **`native-final-qualification-s2` dispatched** (read-only, `ralph_loop`, 75 min, exact tip `af5b9d2a`). It is the
+  closure qualification **and** reference R.
+  - Plan if the rule passes: confirm (≈ 10 min), then a fresh qualification of the new tip (≈ 45 min), then the timeline
+    (≈ 80 min, if time remains), then closure.
+  - If it fails: timeline, then closure, on `af5b9d2a`.
+- **Template note (observer):** the `regressions` field is exact-match. Tasks already say "`none`, or list cells". Future
+  task text will add: "write `none` only when the pre-registered rule holds; put explanations in the body, never in the field".
