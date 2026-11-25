@@ -1,0 +1,14 @@
+{
+ "schema_version": 1,
+ "task_slug": "native-final-qualification-s2c",
+ "plan_sha256": "c240088e8e842b7c655d186cf4bdc8d9d7a3b9c3e8d2d427b1c09c62302a51e3",
+ "candidate_commit": "e02a1307ba8f5c3a05f3eb4457152f2e6608d42a",
+ "conclusion": "inconclusive",
+ "reason": "Ledger trial 39 (e02a1307, full) memory_abort / NO_RESULT in the semantic arm (swap +2.13 GB, own footprint 13.67 GB) although the trial started at 81.98 GB free; its e2e arm measured 432.29 s (+0.10% vs trial 36 on the same tree, recorded as supporting evidence only). Manager sampler: the semantic arm started while the SIGKILLed teacher-forced control arm (~70 GB) still held 60 GB wired with swap rising to 19.8 GB and no live model process - a judge-internal sequencing race, not a host-floor problem.",
+ "next_action": "Exactly one more qualification run of this tip (native-final-qualification-s2d); then the owner-requested timeline; judge sequencing fix (settle before the semantic arm, process-group footprint) goes to the successor as an owner decision.",
+ "recipe_disposition": "Candidate lesson: on this judge, semantic-arm memory_abort is a race with the aborted teacher-forced control teardown; a higher pre-trial floor does not prevent it (trial 39 started at 82 GB).",
+ "observed_gain_percent": null,
+ "evidence_paths": [
+  "runs/native-final-qualification-s2c/RESULT.md"
+ ]
+}

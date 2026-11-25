@@ -909,3 +909,31 @@ dispositioned except `native-mtp-stage2` (eligible).
   - The manager memory sampler was restarted, with the pid-parse fix, to cover all arms:
     `~/Research/inkling2-native-external-evidence/manager-memsample-s2c/`.
   - The timeline contract and its plan are recorded and ready (base `e02a1307`). It is dispatched after `-s2c`.
+- 05:46Z **`native-final-qualification-s2c`: STOP / gate FAIL, verify RED, archived.**
+  - **Ledger trial 39** (`e02a1307`) is `memory_abort` / NO_RESULT in the **semantic** arm: swap +2.13 GB, own footprint
+    13.67 GB, minimum free 0.10 GB. The trial started at **81.98 GB free**.
+  - The e2e arm measured **432.29 s**: +0.10% vs trial 36 on the same tree, every cell TTFT ≤ +0.37%. Supporting evidence
+    only.
+  - **Cause, from the manager sampler** (`~/Research/inkling2-native-external-evidence/manager-memsample-s2c/samples.jsonl`).
+    The judge's arm order (`orchestrate/inkling2_native_judge.py:160-185`) is e2e → gate_generate → gate → control → semantic.
+    - **05:37:29:** the e2e and gate_generate memory is returned promptly (free 63.9 GB, wired 4.4).
+    - **05:37:44:** the gate (BF16 teacher-forced scorer) reaches 73.8 GB. Its guard aborts it and SIGKILLs it.
+    - **05:37:59:** the control reaches 70.2 GB and is SIGKILLed the same way.
+    - **05:38:04-14:** **no live model process ≥ 0.5 GB**, yet wired 60.2 GB, compressor up to 29 GB, swap 3.5 → **19.8 GB**.
+      The semantic arm starts here with no settle wait, takes its swap baseline, and aborts at +2.13 GB.
+    - **05:38:19:** free is back at 85.9 GB.
+  - So **the consumer is the killed control arm's memory, not yet returned**. It is neither a hidden child of the semantic arm
+    nor the e2e arm (the observer's open question).
+  - Trial 37 fits the same pattern. The 85 GB pre-trial floor does not prevent it: trial 39 started at 82 GB, and trials
+    30-36 passed after starting at 57-63 GB. It is a race inside the judge, hitting **≈ 2 of the last 11 full trials**.
+  - **Correction** to the 04:45Z reading: the floor was not the cause.
+  - The fix (a settle-until-reclaimed wait before the semantic arm and/or a process-group footprint) is judge code, i.e.
+    protected. It goes to the successor as an **owner decision**.
+- 05:48Z **Decision, fixed before dispatch: `native-final-qualification-s2d`** is the second and **last** qualification
+  attempt for `e02a1307`. Exactly one request, no retry.
+  - **ADMITTED + GATE PASS:** it is the Stage-2 final qualification.
+  - **Measured REJECTED:** that stands as a real finding, and there is no qualification.
+  - **NO_RESULT again:** no qualification in this window. The closure records this, and `promote-target --dry-run` is run
+    and recorded failing on that ground.
+  - Then the timeline is dispatched (≈ 06:30Z → 08:00Z, read-only inside the final reserve), followed by the closure.
+  - Counters: 28 / 3 / 7 / 11 STOP, consecutive 1.

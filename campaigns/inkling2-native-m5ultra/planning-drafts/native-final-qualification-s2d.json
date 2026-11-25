@@ -1,0 +1,36 @@
+{
+ "schema_version": 2,
+ "task_path": "campaigns/inkling2-native-m5ultra/tasks/native-final-qualification-s2d.md",
+ "task_slug": "native-final-qualification-s2d",
+ "direction_id": "native-final-qualification-s2",
+ "base_commit": "e02a1307ba8f5c3a05f3eb4457152f2e6608d42a",
+ "purpose": "qualification",
+ "hypothesis": "Second and last attempt: the exact tip e02a1307 is ADMITTED at full tier and restated GATE PASS; trial 39 voided only by the judge-internal semantic-arm race.",
+ "measurement_boundary": "one native judge full-tier trial on e02a1307ba8f5c3a05f3eb4457152f2e6608d42a with a host precheck; gate_native_judge + control; table vs trials 36 (same tree) and 38 (previous tip)",
+ "state_protocol": "read-only; no source change, no model load, one judge request",
+ "metric_name": "suite_request_latency_s",
+ "expected_gain_percent": [
+  37.0,
+  39.5
+ ],
+ "cost_minutes": {
+  "worker": 75,
+  "verification": 10
+ },
+ "falsifier": "Trial not ADMITTED, aborted, or no GATE PASS on e02a1307ba8f5c3a05f3eb4457152f2e6608d42a.",
+ "selection_reason": "promotion.py requires a gate-PASS read-only qualification of the exact tip; trial 39 produced NO_RESULT, not a measurement, and its e2e arm agreed with trial 36 within 0.10%.",
+ "alternatives": [
+  {
+   "option": "Close without a qualification",
+   "reason_not_selected": "Leaves no promotable Stage-2 tip although ~3.7 h remain; one bounded re-run fits before the timeline."
+  },
+  {
+   "option": "Patch the judge to settle before the semantic arm",
+   "reason_not_selected": "Judge and acceptance semantics are protected and not delegated; recorded as an owner decision for the successor."
+  }
+ ],
+ "evidence_paths": [
+  "runs/native-final-qualification-s2c/RESULT.md",
+  "campaigns/inkling2-native-m5ultra/evidence/REPLAN-20261125T0515Z-stage2.md"
+ ]
+}
