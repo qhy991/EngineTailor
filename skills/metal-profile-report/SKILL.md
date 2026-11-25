@@ -19,6 +19,7 @@ Use `metal-kernelwiki` for implementation knowledge after finding the bottleneck
 | What happens inside one kernel? | Source-correlated profiler data, or separately reviewed instrumentation | IKET's CUDA/CuTe APIs are not portable MSL APIs. Do not invent Metal phase counters. |
 | What does a rendering layer do? | `metalperftrace` overview/timeline | Frame/layer statistics may not cover headless MLX compute. |
 | Does an optimization improve the workload? | The original unprofiled, full-process benchmark and correctness review | Capture/replay measurements cannot establish end-to-end gain. |
+| How much headroom is left, and where: GPU idle causes, named shader time, distance to a floor, suite worth? | `scripts/mst_report.py` capture/report/compare ([headroom report](references/headroom-report.md)) | Occupancy is command-buffer time, not ALU/bandwidth; the shader timeline samples dispatches. |
 | Which op owns what share when **two engines overlap** (GPU + ANE) and eval is lazy? | In-process four-mode decomposition (§ *Decompose an overlapped MLX engine in-process*) | A per-site sync trace destroys the overlap; the additive form is a different engine |
 
 ## Workflow
@@ -68,6 +69,21 @@ Use `metal-kernelwiki` for implementation knowledge after finding the bottleneck
    unprofiled protocol. Report correctness, image quality, resources and speed
    separately. One image is one observation; stable gain remains unknown unless
    the prospectively authorized statistical protocol supports it.
+
+## Headroom report (Metal System Trace)
+
+`scripts/mst_report.py` turns a Metal System Trace into an HTML report and a JSON twin. The JSON carries the
+provenance: input sha256, xctrace version, driver commit and environment. Read
+[headroom report](references/headroom-report.md) before quoting a number. In short:
+
+- `capture` records with a bound shader-timeline template and exports the tables. Attach before the first kernel
+  runs, or launch.
+- `report` classifies every GPU gap by joining GPU intervals to CPU command-buffer submissions. It also gives:
+  - named shader time and in-buffer bubbles (extrapolated from sampled buffers);
+  - a per-cycle waterfall against a supplied work model;
+  - a per-cell suite projection that marks assumed cells.
+- `compare` handles N arms with replicates; a delta inside the reference's A/A range is marked `≤ A/A`.
+- Tests: `cd scripts && python3 -m unittest test_mst_report`.
 
 ## Decompose an overlapped MLX engine in-process
 
