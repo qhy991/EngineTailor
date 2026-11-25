@@ -59,3 +59,14 @@ From the next contract on, the **TTFT** part of the integration rule is evaluate
 cells' TTFT medians (o1024 + o8192, which share the prompt) must be ≤ 1.02 × the same sum for R. TPOT stays per cell (≤ R).
 The thresholds are unchanged. The reason is the per-cell e1k median-of-3 spread in the table above (247–262 ms, 6%) against
 a 2% bar. A real prefill or per-request regression moves both cells of a prompt length, so the sum still catches it.
+
+---
+
+## Result (2026-11-25T16:08Z, manager; script output `prereg-glue-fusion-b-result.json`)
+
+- **R′ = ledger trial 48** (`manager-ref-a0d621d8-1`, `a0d621d8`): **ADMITTED 358.39 s**, measured. Within 3% of 360.95 s,
+  so it is usable.
+- Per cell, C (trial 47) vs R′: TTFT 0.9923–1.0041×, so T holds in 6/6; TPOT −1.26..−2.85%, so P holds in 6/6.
+- **Decision: INTEGRATE `f5538fb0`** through the no-trial confirm task `native-verify-glue-fusion-exact-b-confirm`.
+- Recorded, not rule input: R′ vs trial 45 on the same tree. e1k/o1024 TTFT is **+3.36%**; the other five cells are −0.31..−0.51%
+  TTFT and −0.35..−0.87% TPOT. This confirms that trial 45's e1k/o1024 median was a low draw.
