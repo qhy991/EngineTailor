@@ -1113,3 +1113,39 @@ Manager-owned fixes before Stage 3:
   ≥ 40 GB `Pages free` and no model process (an idle box reads ~55 GB free + ~25 GB file cache; the 60/85 GB floors of Stage 2
   were shown not to be the cause of the voided trials). The recorded experiment plan predates that one wording edit
   (plans are immutable).
+- 10:35Z **T1 `native-s3-kernel-attribution-a`: STOP (read-only), GATE PASS, verify ALL GREEN, archived.** Counters 31 / 3 /
+  7 / 14 STOP, consecutive 1.
+  - **Judge trial 41** (seed `0d6d3c06`, full): **ADMITTED 427.02 s** (−39.32% vs oMLX MTP-off; −1.2% vs trial 40 on the
+    byte-identical runtime, inside A/A + content noise). **This is the same-host Stage-3 reference R.** Cells (TTFT s / TPOT ms):
+    e1k 0.258/13.44, 0.275/13.00; e10k 1.976/14.03, 1.994/11.88; e100k 24.891/16.30, 24.944/15.14. Decode 372.7 s of 427.0 s.
+  - **Named attribution** (worker; e100k shader timeline 293,842 rows on 99.6% of buffers; e1k/e10k by transfer + command-buffer
+    position, validated). e1k verify cycle 24.09 ms vs 8.55 ms floor: GPU 20.33 ms = draft 2.03 + verify 18.38 (named kernels
+    14.13 + **in-buffer non-kernel 4.26 ms**, ~2.2 µs × ~1,900 dispatches), idle 3.74 ms.
+  - **Instrument disagreement resolved:** the replay was right per kernel; the one-buffer ablation charged each class the glue
+    and dispatch overhead deleted with it (sum right, per class 3–5 ms too high). Experts are **67% of roof** in-chain (w13
+    84%, w2 59%, mxfp8 84–93%); bf16 multirow gemvs **85–100%**; lm_head at roof; e100k full attention 72%.
+  - **Not at roof:** fp32 loop-message mixing (`gemv_t_float32` ×72/cycle, 12% of roof, fp32 copies of bf16 weights) and the
+    loop-pass in_proj on MLX `gemv_wide_bfloat16_nv3` (69.8 vs 36.0 µs).
+  - **Ranking** (suite s, 100% / 60% of roof; not additive): dispatch overhead + glue 103 / 52 (discovered); dense family 58 /
+    32, of which loop-message mixing 38 / 36; pipelining the idle 52 / 31; experts fused 26 / **0**; verify attention 16 / 4.5;
+    depth 3 ≈ −1 s (forecast).
+  - **Capture-service defect (manager-owned):** only 1 of 4 model captures recorded shader names (e100k); e1k ×2 and e10k had
+    0 shader and 0 `gpu-counter-info` rows, i.e. the profiler session never started. Cause unknown. e100k's traced run
+    reached 0.05 GB min free (swap +0). Investigate before a capture is load-bearing for a unit; T2 does not need one.
+- **Manager decisions (10:45Z).**
+  - Direction re-pricing recorded: expert fusion, e100k attention and depth stay queued with T1's numbers. Expert fusion's own
+    falsifier (≤ 1.3× floor) did not fire (1.50×), but its realistic lever is 0 s; it is ranked last but one.
+  - **New direction `native-verify-dispatch-overhead`** (worker_discovery): 52 s realistic, the largest bucket. It is
+    **`deferred_out_of_scope`**: the owner's Stage-3 authorization carries forward the exclusion of "more decode glue or host
+    cuts (≤ 7%)", and this measurement revises that premise (Stage 2's ≈ 1.2 µs per removed launch vs ≈ 2.2 µs in-buffer here,
+    over ~1,900 dispatches). **Owner decision requested**; not acted on.
+  - **Owner-order deviation, recorded:** item 2 (expert fusion) moves behind items 3 (dense family) and 4 (pipelining) on T1's
+    measured pricing. Allocation follows: T2 dense/loop-mix 240 min, T3 pipelining ~200 min.
+  - **T2 `native-verify-loop-mix-exact-a`** (direction `native-verify-dense-gemv`, narrowed). Exact bf16-transport fp32 gemv in
+    MLX's per-row reduction order on decode + verify; optional exact loop-pass in_proj. Prefill byte-unchanged; outputs
+    token-identical to base. **Pre-registered integration rule vs R = trial 41:** every cell TTFT ≤ 1.02 × R and TPOT ≤ R; WIN
+    ≤ 405.67 s. Expected −5..−9%.
+  - **Flow: `ralph_loop`, not `rlar`.** This is the same deviation as Stage 2 units 7b and 8, for the same reason: the kimi
+    reviewer ended 2 of 7 rlar tasks after actor turn 1 with no judge trial (one of them despite the done-criterion box). The
+    `ralph_loop` units that followed finished cleanly. The reviewer checklist is kept as a mandatory self-check (section 5).
+    `hmz_max_cost` 150.

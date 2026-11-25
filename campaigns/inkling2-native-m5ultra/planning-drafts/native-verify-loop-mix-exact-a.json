@@ -1,0 +1,24 @@
+{
+ "schema_version": 2,
+ "task_path": "campaigns/inkling2-native-m5ultra/tasks/native-verify-loop-mix-exact-a.md",
+ "task_slug": "native-verify-loop-mix-exact-a",
+ "direction_id": "native-verify-dense-gemv",
+ "base_commit": "0d6d3c061163bfa44516f7d81db36543137eabda",
+ "purpose": "optimization",
+ "hypothesis": "The fp32 loop-message mixing gemvs (fp32 copies of bf16 weights on MLX gemv_t_float32 at <=12% of roof, per-row calls in the exact verify) and the loop-pass in_proj on gemv_wide_bfloat16_nv3 can be replaced by exact kernels (bf16-stored weights widened in registers, MLX per-row reduction order, all rows per weight pass) on decode and verify, cutting 1.5-2.6 ms per verify cycle with bit-identical logits and state.",
+ "measurement_boundary": "R0 one-command-buffer pricing; array_equal per call and for logits/state on real e1k/e100k visits; six-cell full-length token identity; 5 AB/BA pairs e1k TPOT (guards e100k TPOT, e1k TTFT); fast + full native judge on the final HEAD; integration rule vs same-host reference R = trial 41",
+ "state_protocol": "source change on decode/verify paths only (prefill byte-unchanged), kill switch default on; worker model loads under the accelerator lock; judge via the service",
+ "metric_name": "suite_request_latency_s",
+ "expected_gain_percent": [5.0, 9.0],
+ "cost_minutes": {"worker": 240, "verification": 10},
+ "falsifier": "loop-mix weights not exactly bf16-representable with no other exact route; R0 price of (a)+(b) < 1.0 ms per e1k cycle; no faster array_equal variant; any non-positive e1k pair; full trial not ADMITTED.",
+ "selection_reason": "Largest realistic in-scope lever in T1's named attribution (36 s of 427 s at 60% of roof) with a concrete exactness mechanism; expert fusion re-priced to 0 s realistic, pipelining 31 s realistic is next.",
+ "alternatives": [
+  {"option": "Build-window pipelining first", "reason_not_selected": "Comparable realistic size (31 s) but no concrete mechanism yet beyond overlap, and the observer's one-buffer test showed packing changes can make it worse; loop-mix has a direct bytes + dispatch mechanism and an exactness argument."},
+  {"option": "Expert path fused per visit (owner order item 2)", "reason_not_selected": "T1 measured in-chain experts at 67% of roof: 0 s realistic, 25.7 s upper bound."},
+  {"option": "Dispatch-overhead/glue fusion (52 s realistic)", "reason_not_selected": "Outside the owner's Stage-3 scope (glue cuts excluded); surfaced to the owner."}
+ ],
+ "evidence_paths": [
+  "runs/native-s3-kernel-attribution-a/RESULT.md"
+ ]
+}

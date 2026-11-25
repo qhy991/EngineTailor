@@ -1,0 +1,12 @@
+{
+ "schema_version": 1,
+ "task_slug": "native-s3-kernel-attribution-a",
+ "plan_sha256": "a14d83879e60f89bb9bd06ba3cb5185e4a54ceaa1bd357a51fad5208afc97a3d",
+ "candidate_commit": "0d6d3c061163bfa44516f7d81db36543137eabda",
+ "conclusion": "supported",
+ "reason": "Judge trial 41 (0d6d3c06, full) ADMITTED 427.02 s (-39.32% vs oMLX MTP-off), GATE PASS, verify ALL GREEN: the same-host Stage-3 reference R. Named attribution held at e100k only (293,842 shader rows, 99.6% of buffers); e1k/e10k captures recorded 0 shader rows and were attributed by transfer + command-buffer position (validated: only the 8 full-attention positions move between e1k and e10k). The falsifier did not fire (e100k coverage 99.6% >= 40%; reconcile factor x1.28 is the measured in-buffer non-kernel time, not an unexplained mismatch). Instrument disagreement resolved: replay matched named kernel time; ablation over-attributed each class by 3-5 ms of glue and dispatch overhead.",
+ "next_action": "Re-rank: expert fusion realistic 0 s (in-chain 67% of roof); dense family's reachable part is the fp32 loop-message mixing (gemv_t_float32 at <=12% of roof, fp32 copies of bf16 weights) and the loop-pass in_proj on gemv_wide (69.8 vs 36.0 us): next unit native-verify-loop-mix-exact-a under native-verify-dense-gemv; then build-window pipelining (31 s realistic). The discovered dispatch-overhead + glue bucket (52 s realistic) is outside the owner's Stage-3 scope (glue cuts excluded): surfaced to the owner.",
+ "recipe_disposition": "No recipe ids; candidate lesson for recipes: a one-command-buffer ablation charges each class the glue and dispatch overhead removed with it (sum right, per-class wrong); price per-class levers from named in-chain time.",
+ "observed_gain_percent": 0.0,
+ "evidence_paths": ["runs/native-s3-kernel-attribution-a/RESULT.md"]
+}
