@@ -83,7 +83,7 @@ MTP stage 2, a false precondition, or forbidden by contract.
 
 ---
 
-# Stage 2 (MTP on): frontier synthesis (manager, drafted 2026-11-25T05:25Z; qualification row final 06:20Z; decode row after the timeline)
+# Stage 2 (MTP on): frontier synthesis (manager, drafted 2026-11-25T05:25Z; final 06:50Z)
 
 Stage 2 is the owner's 24 h continuation from `7a64f9e3` (`native-final-qualification`, trial 19 602.47 s). The judge and its
 baseline are unchanged: the stored oMLX **MTP-off** 703.78 s, which is stricter than the oMLX MTP-on 718.53 s. MTP depth 2
@@ -122,15 +122,41 @@ uses the DSpark draft, and greedy MTP-on is **token-identical** to MTP-off.
 | native-prefill-glue | tested_win (ENABLE) | e100k TTFT 29.35 → 24.62 s; the win is bytes (151 → 57 MB), not launches; trial 34 −2.55% |
 | native-verify-attention-exact | tested_win (ENABLE) | L verify rows per threadgroup; e100k TPOT −15.6/−15.8% vs the same-host reference |
 | native-decode-dispatch-fusion | subsumed | by `native-decode-glue-fusion-exact`. The xctrace-broken claim is refuted |
-| native-stage2-timeline | pending | owner request: gap to roofline, continue/stop |
+| native-stage2-timeline | tested_stop (diagnostic) | in-process roofline of `e02a1307` (`timeline-salvage/`). Verify cycle GPU-paced (≈ 91% busy) at 2.5-2.8× its byte floor; prefill 1.40×. xctrace blocked inside the hmz worker seatbelt |
 
-## What is measured and what is left (to be completed from the timeline)
+## What is measured and what is left (timeline `timeline-salvage/worker-RESULT.md`, tip `e02a1307`)
 
-- **Prefill** (≈ 12% of the suite): the measured per-chunk GPU time is ≈ 99% of the sum of per-class floors
-  (`s2u7-salvage`), so it is at its roofline at this granularity.
-- **Decode / verify** (≈ 88%): <timeline: GPU-busy fraction, attribution of the e100k verify residue, gap = GPU/floor>.
+| phase | wall | GPU | floor (measured 1.08 TB/s, 110.8 TFLOP/s) | GPU / floor |
+|---|---|---|---|---|
+| e1k verify cycle (1.846 tokens) | 24.08 ms | 22.02 ms (verify 19.35 + draft 2.66) | 8.60 ms (9.29 GB) | 2.56× |
+| e100k verify cycle (2.0 tokens) | 29.27 ms | 26.90 ms | 11.56 ms (12.49 GB) | 2.33× |
+| e100k prefill chunk (S ≈ 98k) | 609 ms | ≈ 609 ms (GPU-paced) | 435 ms (per-class achievable) | 1.40× |
+
+- **Decode** (87.3% of the suite) is **GPU-kernel-efficiency-bound**, not host-bound any more.
+  - Host-exposed time is 2.1-2.4 ms per cycle: at most 7.3% of the suite.
+  - In-chain verify GPU by class (e1k, one command buffer):
+    - routed experts 9.24 ms (floor 3.56);
+    - dense multirow gemv 8.30 ms (floor 2.77; ≈ 360 GB/s effective);
+    - attention 1.86 ms at e1k and ≈ 6.75 ms at e100k (floor 3.26);
+    - lm_head ≈ 1.0 ms;
+    - glue residue 0.15-3.3 ms.
+  - The earlier "12.8 ms unattributed" residue is corrected: it was the in-chain under-utilization of the dense and expert
+    kernels, plus attention (since cut by unit 8). It was not hidden glue or host gaps.
+- **Prefill** (12.7%) is within 1.40× of its per-class floor: at most 16-23 s (3.6-5.4%) of the suite remains.
+- **Remaining priced gain:**
+  - hard roofline bound ≈ 253 s (58%), a suite of ≈ 179 s;
+  - realistic bracket ≈ 112 s (26%) if the verify reached 60% of achievable bandwidth.
+  - Further glue or host cuts are worth ≤ 1-7%. The lever must be structural: per-visit fused or persistent decode kernels
+    (w13 → swiglu → w2, concatenated same-input projections), a visit-level megakernel, or higher MTP acceptance.
+- **Not measured:**
+  - named-kernel timeline, encoders per cycle, inter-kernel GPU idle. xctrace aborts inside the hmz worker seatbelt
+    (`timeline-salvage/xctrace-blocker.txt`), while it works in the manager shell;
+  - e10k phases (the floor ratio was interpolated).
 - **Infrastructure found this stage:**
-  - The judge's per-pid footprint ceiling and its machine-wide swap guard measure different scopes. Trial 37 was voided by
-    that; owner decision in the successor.
-  - The read-only tasks count toward `max_consecutive_stops`.
-  - The contract template's `regression_rule` (judge admission) is easily mistaken for the integration rule vs the tip.
+  - **judge arm race:** the semantic arm starts while the SIGKILLed control arm's memory is still wired. Trials 37 and 39 were
+    voided by it.
+  - **read-only tasks count toward `max_consecutive_stops`**: hit twice with no scientific stop.
+  - **`regression_rule` (judge admission) is easily read as the integration rule.**
+  - **hmz worker cleanup race:** a ready handoff was lost to `InterruptedError` during `executor.stop()`, so the timeline
+    was salvaged.
+  - **xctrace blocked in the worker seatbelt.**

@@ -25,26 +25,57 @@ The spec validator (`orchestrate/campaign/continuation.py:validate_plan`) needs:
 - MTP depth 2 (DSpark draft) is on by default and token-identical to MTP-off.
 - Suite split (trial 40 cells): prefill (sum of TTFT) 54.88 s, 12.7%; decode 377.30 s, 87.3%. TPOT: 13.2-13.6 ms at e1k, 12.0-14.2 ms at e10k, 15.3-16.5 ms at e100k.
 
-## Where the gap to roofline is (from `native-stage2-timeline-a`)
+## Where the gap to roofline is (from `native-stage2-timeline-a`, `evidence/timeline-salvage/`)
 
-<filled from the timeline RESULT: the per-phase roofline table, the three largest open GPU-time classes, and the
-continue/stop answer.>
+- **Decode verify:**
+  - e1k: 24.1 ms wall, 22.0 ms GPU, 8.6 ms floor;
+  - e100k: 29.3 ms wall, 26.9 ms GPU, 11.6 ms floor;
+  - that is **2.3-2.8× the floor**, with the GPU ≈ 91% busy. The gap is the in-chain efficiency of the expert qmv (9.2 vs
+    3.6 ms) and the dense multirow gemv (8.3 vs 2.8 ms). It is not host time and not glue.
+- **Prefill:** 1.40× its per-class floor. At most 16-23 s of the suite (3.6-5.4%).
+- **Priced upper bounds on the 432 s suite:**
+  - hard roofline ≈ 253 s (58%);
+  - realistic ≈ 112 s (26%) at 60% of achievable bandwidth in the verify;
+  - host ≤ 32 s (7.3%);
+  - glue ≤ 1-12%.
+- **Answer to the owner's question: keep optimizing only with a structural decode lever.** Another round of small-kernel
+  and glue cuts is unlikely to clear the 3% bar per task.
 
-## Candidate directions (ordered after the timeline)
+## Candidate directions (ordered)
 
-<filled after the timeline. The candidates already priced from Stage-2 evidence:>
-1. **Decode/verify residue.** The ≈ 12.8 ms of the ≈ 32.8 ms e100k verify that is not attributed (before units 6-8). The
-   timeline says whether it is GPU kernel time, host gaps or synchronization.
-2. **Draft depth / acceptance.** Depth 2 was chosen in unit 2 on the old verify cost. The verify is now ≈ 2× cheaper, so a
-   re-sweep of k ∈ {2, 3, 4} on the exact verify is cheap and bounded.
-3. **e100k decode attention.** The context-dependent part of TPOT (e100k vs e1k ≈ +3-5 ms per token after unit 8).
-4. **Exclusions carried forward** (do not re-run):
-   - ANE split (measured ceiling 0.17%);
+1. **Verify expert path fused per visit** (w13 → swiglu → w2 in one exact kernel over the deduplicated (row, expert) pairs).
+   Price: 9.24 ms per cycle against a 3.56 ms floor.
+   - Falsifier: a standalone fused kernel at M = 3 reaches < 1.3× the speed of the current chain.
+   - Exactness: bit-equal to the current qmv path, as in units 3 and 6.
+2. **Dense multirow gemv: concatenate same-input projections / fewer, larger gemvs** (q/k/v, gate_attn, router-adjacent).
+   Price: 8.30 ms against 2.77 ms (≈ 360 GB/s effective).
+   - First step: an M = 3 gemv microbenchmark at these shapes, isolated vs in-chain. If the isolated one reaches > 70% of
+     bandwidth, the gap is chain latency, and merging launches is the lever.
+3. **e100k verify attention:** ≈ 6.75 ms against 3.26 ms after unit 8.
+4. **MTP acceptance and depth re-sweep** (k ∈ {2, 3, 4}) on the now-cheaper exact verify. It is bounded and cheap. Acceptance
+   is 1.85-2.0 tokens per cycle.
+5. **First, a Metal System Trace from outside the worker seatbelt** (manager-run or a spawn change). It gives named-kernel GPU
+   time and inter-kernel idle inside the verify command buffers, and decides between 1/2 (kernel efficiency) and launch
+   fusion.
+6. **Exclusions carried forward** (do not re-run):
+   - ANE split (ceiling 0.17%);
    - windowed full attention (semantic FAIL);
    - fixed-window decode SDPA;
    - K′;
    - the W wired limit;
-   - another prefill unit: per-chunk GPU time is ≈ 99% of its per-class floors (`s2u7-salvage`), pending the timeline.
+   - another prefill unit (1.40× floor, ≤ 5.4%);
+   - more decode glue or host cuts (≤ 7%).
+
+**Suggested allocation for 12 h with one worker:**
+
+| item | minutes |
+|---|---|
+| trace | 60 |
+| expert fusion | 240 |
+| dense gemv | 180 |
+| depth sweep | 60 |
+| replan slack | 60 |
+| final qualification (two judge attempts) | 120 |
 
 ## Owner decisions this draft needs
 
@@ -61,6 +92,9 @@ continue/stop answer.>
 4. **`max_consecutive_stops` for read-only tasks.** Every read-only qualification counts as a STOP: Stage 2 hit the limit
    twice, both times with a streak containing no scientific stop. Options: a budget-level exemption for
    `change_class: measurement`, or a higher limit.
-5. **Contract template.** The case-block `regression_rule` is the judge admission rule (vs oMLX, TPOT recorded only). It is
+5. **Infrastructure fixes before Stage 3** (manager-owned under the 0716 delegation, item 4):
+   - the hmz worker cleanup race (`evidence/timeline-salvage/README.md`);
+   - a way to run xctrace from workers: `DEVELOPER_DIR` in `spawn.sh` `SESSION_ENV` is not enough under the seatbelt.
+6. **Contract template.** The case-block `regression_rule` is the judge admission rule (vs oMLX, TPOT recorded only). It is
    easily read as the integration rule vs the previous tip (OBSERVER-NOTE-20261125T0452). Add a separate
    `integration_rule` field, and have every unit pre-register a same-host reference where host drift is plausible.
