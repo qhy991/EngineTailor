@@ -1,6 +1,8 @@
 import hashlib
 import json
+import os
 from pathlib import Path
+import signal
 import subprocess
 import datetime as dt
 
@@ -145,6 +147,62 @@ def test_host_always_cleans_descendants_after_stop_failure(tmp_path, monkeypatch
     assert 'sk-test' not in json.dumps(receipt)
 
 
+
+
+@pytest.mark.parametrize('signum', [signal.SIGTERM, signal.SIGHUP])
+def test_a_signal_during_cleanup_cannot_void_a_ready_handoff(tmp_path, monkeypatch, signum):
+    # native-stage2-timeline-a: the handoff was ready, executor.stop() was stopping the runner,
+    # a signal reached this host, InterruptedError became cleanup_error and finalize() refused
+    # the draft. A signal during cleanup is now recorded, never raised.
+    git, directory = repository(tmp_path, recipes=['sample-recipe'])
+    (tmp_path / 'RESULT.md').write_text(MEASURED_STOP)
+    class Descendants:
+        def capture(self):
+            pass
+        def close(self):
+            return []
+    def prepare(*args, **kwargs):
+        (directory / 'manifest.json').write_text('{}')
+    def stop(*args, **kwargs):
+        os.kill(os.getpid(), signum)
+        return {'status': 'stopped', 'stop_reason': 'handoff_ready'}
+    monkeypatch.setattr(worker, '_Descendants', Descendants)
+    monkeypatch.setattr(worker.executor, 'prepare', prepare)
+    monkeypatch.setattr(worker.executor, 'start', lambda *args, **kwargs: None)
+    monkeypatch.setattr(worker.executor, 'status', lambda *args, **kwargs: {'process_alive': False, 'status': 'returned'})
+    monkeypatch.setattr(worker.executor, 'stop', stop)
+    before = signal.getsignal(signum)
+    deadline = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=5)).strftime('%Y-%m-%dT%H:%M:%SZ')
+    assert worker.run_worker(tmp_path, 'sample', deadline, 'claude/model:xhigh', '/python') == 0
+    receipt = json.loads((directory / 'worker-host.json').read_text())
+    assert 'cleanup_error' not in receipt and receipt['cleanup_signals'] == [int(signum)]
+    final = json.loads((directory / 'finalization.json').read_text())
+    assert final['used_worker_draft'] and final['handoff_passed'], final
+    assert 'measured and did not hold' in (tmp_path / 'RESULT.md').read_text()
+    assert signal.getsignal(signum) is before
+
+
+def test_a_signal_while_the_flow_runs_still_interrupts_it(tmp_path, monkeypatch):
+    git, directory = repository(tmp_path)
+    class Descendants:
+        def capture(self):
+            pass
+        def close(self):
+            return []
+    def prepare(*args, **kwargs):
+        (directory / 'manifest.json').write_text('{}')
+    def status(*args, **kwargs):
+        os.kill(os.getpid(), signal.SIGTERM)
+        return {'process_alive': True, 'status': 'running'}
+    monkeypatch.setattr(worker, '_Descendants', Descendants)
+    monkeypatch.setattr(worker.executor, 'prepare', prepare)
+    monkeypatch.setattr(worker.executor, 'start', lambda *args, **kwargs: None)
+    monkeypatch.setattr(worker.executor, 'status', status)
+    monkeypatch.setattr(worker.executor, 'stop', lambda *args, **kwargs: {'status': 'stopped'})
+    deadline = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=5)).strftime('%Y-%m-%dT%H:%M:%SZ')
+    worker.run_worker(tmp_path, 'sample', deadline, 'claude/model:xhigh', '/python')
+    receipt = json.loads((directory / 'worker-host.json').read_text())
+    assert receipt['error'] == 'InterruptedError' and 'cleanup_error' not in receipt
 
 MEASURED_STOP = ('---\nslug: sample\nverdict: STOP\ngate: n/a\ndefault_on: false\nwin_bar_met: false\n'
                  'strategic_merge: false\nrecipe_outcomes: sample-recipe=DID_NOT_HOLD\n'

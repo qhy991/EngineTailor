@@ -177,8 +177,15 @@ def run_worker(workspace: Path, slug: str, deadline_utc: str, agent: str, python
         write_receipt(directory / 'worker-host.json', receipt)
         descendants = None
         handlers = {}
+        deferred = []
         def interrupted(signum, _frame):
             raise InterruptedError(f'signal:{signum}')
+        def defer(signum, _frame):
+            # Cleanup and finalize must run to completion: stopping the runner and the
+            # supervisor's early release can both signal this host while it cleans up.
+            # Raising there turned a handoff-ready report into ``cleanup_error`` and an
+            # inconclusive stub (native-stage2-timeline-a). Record instead of raising.
+            deferred.append(signum)
         try:
             contract = json.loads((workspace / '.task-contract.json').read_text())
             plan = execution_plan(contract.get('policy', {}))
@@ -212,6 +219,8 @@ def run_worker(workspace: Path, slug: str, deadline_utc: str, agent: str, python
         except BaseException as exc:
             receipt.update(status='failed', error=type(exc).__name__, **error_detail(exc))
         finally:
+            for sig in handlers:
+                signal.signal(sig, defer)
             try:
                 if descendants is not None:
                     descendants.capture()
@@ -227,11 +236,15 @@ def run_worker(workspace: Path, slug: str, deadline_utc: str, agent: str, python
                         raise RuntimeError('Humanize descendants remain alive')
                 except BaseException as exc:
                     receipt.update(status='failed', cleanup_error=type(exc).__name__)
-                for sig, handler in handlers.items():
-                    signal.signal(sig, handler)
+                if deferred:
+                    receipt['cleanup_signals'] = list(deferred)
                 receipt['ended_at'] = time.time()
                 write_receipt(directory / 'worker-host.json', receipt)
-        report = finalize(workspace, slug, directory, receipt)
+        try:
+            report = finalize(workspace, slug, directory, receipt)
+        finally:
+            for sig, handler in handlers.items():
+                signal.signal(sig, handler)
         if report['handoff_passed']:
             print(f'TASK-DONE {slug}')
             return 0
