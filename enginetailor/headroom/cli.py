@@ -39,10 +39,11 @@ from pathlib import Path
 from .trace import (
     acquire_lock, capture_plan, developer_env, export_all, file_record, InputError, JSON_SCHEMA, load_binder,
     TOOL, ToolError, VERSION, wait_recording, xctrace_version)
-from .analysis import analyze_run, findings, fmt_ms, levers, LIMITS, ms, project_suite
+from .analysis import analyze_run, findings, fmt_ms, levers, LIMITS, load_work_model, ms, project_suite
 from .text import TXT
 from .render import _json_default, render_single
 from .compare import aggregate_arm, flat_metrics, render_compare
+from .workmodel import achievable_from, build_work_model
 
 
 # ============================================================ JSON
@@ -203,6 +204,25 @@ def cmd_compare(a, argv):
     return 0
 
 
+def cmd_workmodel(a):
+    spec = json.loads(Path(a.rules).read_text())
+    rules = spec["rules"] if isinstance(spec, dict) else spec
+    meta = spec if isinstance(spec, dict) else {}
+    try:
+        wm = build_work_model(json.loads(Path(a.inventory).read_text()), rules,
+                              achievable_from(json.loads(Path(a.achievable).read_text())),
+                              unit=a.unit or meta.get("unit", "cycle"), label=a.label or meta.get("label", ""),
+                              source=meta.get("source", ""))
+    except ValueError as e:
+        raise InputError(str(e))
+    Path(a.out).write_text(json.dumps(wm, indent=1) + "\n")
+    W = load_work_model(a.out)
+    print(json.dumps({"out": a.out, "floor_ms": W["floor_ms"],
+                      "classes": {c["name"]: {"floor_ms": c["floor_ms"], "bound": c["bound"]} for c in W["classes"]}},
+                     indent=1))
+    return 0
+
+
 def build_parser():
     ap = argparse.ArgumentParser(prog="python -m enginetailor headroom",
                                  description="Metal System Trace -> headroom report (HTML + JSON).")
@@ -259,12 +279,22 @@ def build_parser():
     e = sub.add_parser("export", help="export the report's tables from an existing trace")
     e.add_argument("--trace", required=True)
     e.add_argument("--out", required=True, help="new directory")
+    w = sub.add_parser("workmodel", help="work model JSON (--work-model) from a parameter inventory and data rules")
+    w.add_argument("--inventory", required=True, help="JSON [{name, nbytes, size, ndim, shape}] "
+                                                     "(workmodel.parameter_inventory)")
+    w.add_argument("--rules", required=True, help="JSON rule table or {unit, label, source, rules}, e.g. "
+                                                 "enginetailor/headroom/rules/inkling2-verify.json")
+    w.add_argument("--achievable", required=True, help="JSON {bandwidth_GBps, compute_TFLOPs}, or a driver JSON "
+                                                      "whose roofline gives the best measured rates")
+    w.add_argument("--unit", help="default: the rule table's unit, else cycle")
+    w.add_argument("--label")
+    w.add_argument("--out", required=True)
     return ap
 
 
 def legacy_argv(argv):
     """Accept the prototype's flag-only form: --trace/--gpu-xml ... or --compare spec.json."""
-    if argv and argv[0] in ("report", "compare", "capture", "export", "-h", "--help"):
+    if argv and argv[0] in ("report", "compare", "capture", "export", "workmodel", "-h", "--help"):
         return argv
     if "--compare" in argv:
         i = argv.index("--compare")
@@ -305,6 +335,8 @@ def main(argv=None):
             return cmd_capture(a)
         if a.cmd == "export":
             return cmd_export(a)
+        if a.cmd == "workmodel":
+            return cmd_workmodel(a)
         build_parser().print_help()
         return 2
     except InputError as e:
