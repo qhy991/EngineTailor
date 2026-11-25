@@ -1,0 +1,36 @@
+{
+ "schema_version": 2,
+ "task_path": "campaigns/inkling2-native-m5ultra/tasks/native-verify-build-pipeline-a.md",
+ "task_slug": "native-verify-build-pipeline-a",
+ "direction_id": "native-verify-build-pipelining",
+ "base_commit": "e66f43362fb8dd4519c10cc25cb7333867af9006",
+ "purpose": "optimization",
+ "hypothesis": "Asynchronous submission of the verify every N visits during its build (graph unchanged), plus a cheaper Python build, removes most of the ~1.7 ms build-window and ~1.0 ms encode-window GPU idle per e1k verify cycle with bit-identical outputs.",
+ "measurement_boundary": "R0 untraced per-phase cycle marks + per-visit build time + one-buffer draft/verify GPU; R1 N sweep on 5 AB/BA pairs e1k TPOT (guards e100k TPOT, e1k TTFT); array_equal logits/taps/state; six-cell token identity; fast + full judge; integration rule vs R per prompt-length TTFT sum and per-cell TPOT",
+ "state_protocol": "host-side scheduling change on decode/verify only (prefill untouched), kill switch default on; worker model loads under the accelerator lock; judge via the service",
+ "metric_name": "suite_request_latency_s",
+ "expected_gain_percent": [
+  2.5,
+  5.0
+ ],
+ "cost_minutes": {
+  "worker": 240,
+  "verification": 10
+ },
+ "falsifier": "R0 recoverable idle < 0.8 ms per untraced e1k cycle; best split not positive in every pair; tokens not identical; full trial not ADMITTED.",
+ "selection_reason": "Largest remaining priced lever after the glue units: 2.7 ms/cycle traced idle in build+encode on a0d621d8, mechanism changes no arithmetic.",
+ "alternatives": [
+  {
+   "option": "Expert w2 kernel (57% of roof)",
+   "reason_not_selected": "~0.55 ms/cycle reachable, about a third of this unit's expected gain."
+  },
+  {
+   "option": "Third glue round (KV publish 96, _post RMSNorm 48, draft 203)",
+   "reason_not_selected": "Round 2 returned -2.5% (half the forecast) and its best remaining sites need in-place outputs; price again after this unit."
+  }
+ ],
+ "evidence_paths": [
+  "runs/native-verify-glue-fusion-exact-b/RESULT.md",
+  "campaigns/inkling2-native-m5ultra/planning-drafts/tip2-e1k-class-table.txt"
+ ]
+}

@@ -1235,3 +1235,19 @@ Manager-owned fixes before Stage 3:
 - **T5 drafted:** build-window pipelining (`native-verify-build-pipelining`). Re-profile per cycle: build window 1.67 ms idle
   (the draft's 2.0 ms of GPU ends before the 3.67 ms verify build) plus encode 1.03 ms idle (traced). Lever: async-submit
   every N visits, plus a cheaper build. Expected −2.5..−5%.
+- 16:11Z **Pre-registered result applied, then confirm `native-verify-glue-fusion-exact-b-confirm`: ENABLE, verify ALL
+  GREEN, MERGED.** Stage-3 tip is now **`e66f4336`** (tree == `f5538fb0`, trial 47, **351.90 s**).
+  - R′ = **trial 48** (`a0d621d8`, unchanged tree): ADMITTED 358.39 s, usable.
+  - Trial 47 vs R′: TTFT 0.992–1.004× (T 6/6), TPOT −1.3..−2.9% (P 6/6). Decision: INTEGRATE.
+  - R′ vs trial 45 on the same tree: e1k/o1024 TTFT +3.36%, every other cell within 0.6%. This confirms trial 45's low draw.
+  - The worker's re-application matched the manager's result in every field. Counters 35 / 5 WIN / 8 ENABLE / 15 STOP,
+    consecutive 0.
+  - **Stage-3 suite so far: 427.02 → 398.11 → 360.95 → 351.90 s (−17.6%)**; −50.0% vs oMLX MTP-off, −51.0% vs oMLX MTP-on.
+- 16:15Z **T5 `native-verify-build-pipeline-a` dispatched** (direction `native-verify-build-pipelining`; `ralph_loop`, same
+  recorded reason; cap 150; 240 min → ≈ 20:15Z).
+  - Base `e66f4336`, **R = trial 47**, same tree.
+  - First contract with the **per-prompt-length TTFT rule**: the sum of the two cells' TTFT ≤ 1.02 × R's sum (e1k 0.5261,
+    e10k 3.9356, e100k 49.2881 s), and TPOT ≤ R per cell. WIN ≤ 334.30 s.
+  - R0 prices the recoverable build+encode idle; STOP if < 0.8 ms per untraced e1k cycle.
+  - R1: async-submit every N visits (pre-registered N sweep). Optional R2: a cheaper Python build.
+  - Dispatches used: 6 of 10. The source-search cutoff is 06:42Z (14.5 h).
