@@ -19,7 +19,7 @@ Use `metal-kernelwiki` for implementation knowledge after finding the bottleneck
 | What happens inside one kernel? | Source-correlated profiler data, or separately reviewed instrumentation | IKET's CUDA/CuTe APIs are not portable MSL APIs. Do not invent Metal phase counters. |
 | What does a rendering layer do? | `metalperftrace` overview/timeline | Frame/layer statistics may not cover headless MLX compute. |
 | Does an optimization improve the workload? | The original unprofiled, full-process benchmark and correctness review | Capture/replay measurements cannot establish end-to-end gain. |
-| How much headroom is left, and where: GPU idle causes, named shader time, distance to a floor, suite worth? | `scripts/mst_report.py` capture/report/compare ([headroom report](references/headroom-report.md)) | Occupancy is command-buffer time, not ALU/bandwidth; the shader timeline samples dispatches. |
+| How much headroom is left, and where: GPU idle causes, named shader time, distance to a floor, suite worth? | `python -m enginetailor headroom` capture/report/compare ([headroom report](references/headroom-report.md)) | Occupancy is command-buffer time, not ALU/bandwidth; the shader timeline samples dispatches. |
 | Which op owns what share when **two engines overlap** (GPU + ANE) and eval is lazy? | In-process four-mode decomposition (§ *Decompose an overlapped MLX engine in-process*) | A per-site sync trace destroys the overlap; the additive form is a different engine |
 
 ## Workflow
@@ -72,7 +72,7 @@ Use `metal-kernelwiki` for implementation knowledge after finding the bottleneck
 
 ## Headroom report (Metal System Trace)
 
-`scripts/mst_report.py` turns a Metal System Trace into **one self-contained HTML** (data embedded; `--lang zh|en`).
+`python -m enginetailor headroom report` turns a Metal System Trace into **one self-contained HTML** (data embedded; `--lang zh|en`).
 It reads top to bottom:
 
 1. conclusions;
@@ -84,13 +84,16 @@ It reads top to bottom:
 
 Evidence and method follow, collapsed. Inputs:
 - the trace;
-- optionally the in-process driver JSON, for per-cycle stamps;
-- a work model: bytes/FLOPs per class, achievable rates, measured class times;
+- optionally the in-process driver JSON, for per-cycle stamps, written by
+  `enginetailor.headroom.driver.CycleRecorder`;
+- a work model: bytes/FLOPs per class, achievable rates, measured class times. `headroom workmodel` builds one
+  from a parameter inventory and a rule table;
 - a judge `e2e.json`.
 
 `capture` records with a bound shader-timeline template; `compare` handles N arms with replicates. Read
-[headroom report](references/headroom-report.md) before quoting a number. Tests:
-`cd scripts && python3 -m unittest test_mst_report`.
+[headroom report](references/headroom-report.md) before quoting a number. The code lives in
+`enginetailor/headroom/`. Tests: `python -B -m unittest tests/test_headroom_report.py tests/test_headroom_driver.py
+tests/test_headroom_workmodel.py`.
 
 ## Decompose an overlapped MLX engine in-process
 

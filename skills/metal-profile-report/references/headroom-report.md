@@ -1,4 +1,4 @@
-# Headroom report from a Metal System Trace (`scripts/mst_report.py`)
+# Headroom report from a Metal System Trace (`python -m enginetailor headroom`)
 
 Use this to decide where an MLX/Metal engine's remaining time goes, and what each part is worth on the suite,
 before choosing a lever. It is structural evidence: acceptance still belongs to the unprofiled end-to-end judge.
@@ -50,23 +50,43 @@ before choosing a lever. It is structural evidence: acceptance still belongs to 
 
 ```bash
 # 1. capture outside any seatbelt. The target is the in-process driver, which holds its own Metal lock.
-python3 scripts/mst_report.py capture --attach PID --time-limit 30 --out /abs/new/capture-dir
+python -m enginetailor headroom capture --attach PID --time-limit 30 --out /abs/new/capture-dir
 #    Or launch a fresh process so pipeline-creation events (shader names) are recorded from the start.
 #    --launch takes $ENGINETAILOR_ACCELERATOR_LOCK (default /tmp/enginetailor-metal.lock) and must come last:
-python3 scripts/mst_report.py capture --out /abs/new/dir --time-limit 10 --launch -- python3 driver.py ...
+python -m enginetailor headroom capture --out /abs/new/dir --time-limit 10 --launch -- python3 driver.py ...
 # 2. report: exports what it needs from --trace (cached in ~/.cache/mst_report) or reads --xml exports
-python3 scripts/mst_report.py report --trace /abs/capture-dir/capture.trace --driver timeline.json \
+python -m enginetailor headroom report --trace /abs/capture-dir/capture.trace --driver timeline.json \
     --phase a_e1k_TRACED --work-model work.json \
     --suite-e2e e2e.json --cells e1k/o1024,e1k/o8192 --assume-cells e10k/o1024,e10k/o8192 --out report.html
 # 3. compare N arms; replicates per arm give an A/A range
-python3 scripts/mst_report.py compare --spec spec.json --out compare.html
+python -m enginetailor headroom compare --spec spec.json --out compare.html
 ```
 
 **Driver JSON** (optional; enables the timeline and per-cycle figures):
 - Shape: `{"phases": {NAME: {"cycle_log": [{"build_ms", "encode_ms", "wait_ms", "host_ms", "k", "a"}], "starts": [epoch_s, ...], "tokens_per_cycle": ...}}}`.
 - `starts[i]` is `time.time()` at the start of cycle `i`. The trace's `time-info` anchors the two clocks.
 - An `NAME_untraced` phase run in the same process gives the trace overhead.
-- Optional: `commit`, `env_buffer`, `roofline` (measured primitives).
+- Optional: `commit`, `env` (or the older `env_buffer`), `roofline` (measured primitives).
+- `enginetailor.headroom.driver` writes it, so do not hand-write it per campaign:
+
+```python
+from enginetailor.headroom.driver import CycleRecorder, achievable_rates, self_trace
+
+rec = CycleRecorder(commit=sha, mode="prod")      # env defaults to the MLX_MAX_*_PER_BUFFER variables
+rec.roofline.update(achievable_rates())           # bf16 copy, sum, row-sum and matmul, best of 5
+with rec.phase("decode_untraced"):
+    for _ in range(n):
+        rec.cycle(k=depth)
+        ...; rec.mark("build"); ...; rec.mark("encode"); ...; rec.mark("wait"); ...; rec.mark("host", a=accepted)
+tr = self_trace(os.getpid(), "/abs/new/capture-dir", time_limit=60)   # capture --attach on this process
+with rec.phase("decode_TRACED") as ph:
+    ...                                           # the same cycles
+ph["trace"] = tr.stop()                           # SIGINT; xctrace saves, then the tables export
+rec.save("driver.json")
+```
+
+- Each `mark` ends that host phase. A skipped boundary counts as 0 ms, and its time goes to the next mark.
+- `self_trace` runs xctrace, so it needs the same access as `capture`.
 
 **Work model**, one cycle:
 
@@ -81,10 +101,31 @@ python3 scripts/mst_report.py compare --spec spec.json --out compare.html
  "extra_points": [{"name": "e100k prefill chunk", "bytes": 3.62e10, "flops": 3.89e13, "measured_ms": 609}]}
 ```
 
-- Measure the achievable rates on the host: a large copy or reduction, and a large matmul. They are not data-sheet
-  peaks.
+- Measure the achievable rates on the host: a large copy or reduction, and a large matmul
+  (`driver.achievable_rates`). They are not data-sheet peaks.
 - `match` is used only with a shader-timeline capture.
 - `extra_points` are drawn on the roofline with their own floor, and are not part of the cycle.
+
+**Work model from rules.** A rule table replaces per-model accounting code:
+
+```bash
+# in the model process: json.dump(parameter_inventory(model), open("inv.json", "w"))
+python -m enginetailor headroom workmodel --inventory inv.json \
+    --rules enginetailor/headroom/rules/inkling2-verify.json --achievable driver.json --out work.json
+```
+
+- `enginetailor.headroom.workmodel.parameter_inventory(module, prefix="")` lists an MLX module's parameters as
+  `{name, nbytes, size, ndim, shape}`.
+- A parameter rule `{"class", "match", "fraction", "repeat", "rows", "match_kernels", "note"}` covers every
+  parameter whose name matches `match`. Bytes = nbytes × fraction × repeat. A 2-D parameter also adds
+  FLOPs = 2 × size × rows × fraction × repeat. The defaults are 1. `match_kernels` becomes the class's shader
+  `match`.
+- A fixed rule `{"class", "bytes", "flops", "note"}` adds traffic that no parameter carries, such as the KV cache.
+- Rules with one class add up. A parameter that two rules match counts in both. A rule that matches no parameter
+  is an error.
+- `--achievable` takes `{bandwidth_GBps, compute_TFLOPs}`, or a driver JSON, whose best roofline rates it uses.
+- `rules/inkling2-verify.json` is the Inkling 2 e1k MTP verify cycle. Its notes cite each number. On the recorded
+  per-layer accounting at `e02a1307` it reproduces the 8.60 ms floor.
 
 **Compare spec:**
 - Shape: `{"reference": "a", "runs": [{"name": "a", "replicates": [{trace, driver, phase}, ...]}, {"name": "b", "trace": ..., "driver": ...}], "projection": {"e2e": path, "cells": {"e1k/o1024": "a", "e10k/o1024": {"arm": "a", "assumed": true}}}}`.
