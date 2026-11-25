@@ -1210,3 +1210,28 @@ Manager-owned fixes before Stage 3:
     (exact epilogue after unit 2's reduction order), and the draft proposal (203 primitives).
   - R0 is a re-census only (the price is reused). STOP if < 250 fusible dispatches per cycle.
   - Stage-3 dispatches: 4 of 10 used.
+- 15:42Z **T4 `native-verify-glue-fusion-exact-b`: STOP (integration rule), verify ALL GREEN, archived.** Counters 34 / 5 / 7 /
+  15 STOP, consecutive 1.
+  - **Judge trial 47** (`f5538fb0`): **ADMITTED 351.90 s**, −2.51% vs R (trial 45); TPOT −2.1..−3.6% in all six cells;
+    token-identical; −192 primitives (XGATE pass-2 epilogue, LTAIL loop-message tail). R1 (strided q/rel/sink) and R3
+    (stack view) failed their own pair rules and stay off.
+  - **Integration rule failed in one cell:** e1k/o1024 TTFT 0.2535 s = **1.0256 × R** (bar 0.2521). The other five cells are
+    ≤ 1.0004×.
+  - **Manager reading (evidence, not rule input).** R's e1k/o1024 median (247.2 ms) is the lowest of the eight trials 34–47
+    (others 253.5–261.5). The same-prompt e1k/o8192 cell moved −1.3 ms. The diff is gated off prefill. So this is a low
+    reference draw, not a candidate regression.
+  - Review `supported` (mechanism held; −2.51% below the −3..−7% forecast).
+- 15:50Z **Pre-registered same-host reference re-measure** (`evidence/PREREG-glue-fusion-b-reference-20261125T1550Z.md` +
+  `prereg-glue-fusion-b-apply.py`, commit **`833d90d1`**, before R′ existed). This is the Stage-2 precedent: rule and
+  thresholds unchanged, only the reference moves.
+  - Exactly one judge trial of tip `a0d621d8` (`manager-ref-a0d621d8-1`, submitted by the manager 15:52Z).
+  - Integrate `f5538fb0` iff every cell TTFT(47) ≤ 1.02 R′ and TPOT(47) ≤ R′.
+  - No further trial of `f5538fb0`; no retry if R′ is unusable.
+  - **If INTEGRATE:** no-trial confirm task `native-verify-glue-fusion-exact-b-confirm` (drafted) → ENABLE; R for T5 =
+    trial 47.
+  - **If not:** T5 is based on `a0d621d8`, with R = R′.
+  - **Prospective for later contracts:** TTFT is evaluated per prompt length (sum of the two cells' medians ≤ 1.02 × R's
+    sum); TPOT stays per cell.
+- **T5 drafted:** build-window pipelining (`native-verify-build-pipelining`). Re-profile per cycle: build window 1.67 ms idle
+  (the draft's 2.0 ms of GPU ends before the 3.67 ms verify build) plus encode 1.03 ms idle (traced). Lever: async-submit
+  every N visits, plus a cheaper build. Expected −2.5..−5%.
