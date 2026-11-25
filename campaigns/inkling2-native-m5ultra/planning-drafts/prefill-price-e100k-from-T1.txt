@@ -1,0 +1,23 @@
+anchor 1795601405.0636182 window s 25.55 rows total 293842
+gpu rows sample [{'s': 369225333, 'e': 369240250, 'pid': '498', 'pname': 'WindowServer', 'cb': '11418259662', 'lat': 823958, 'depth': 0, 'ch': 'Vertex'}]
+prefill window rows 136688, named kernel time 21.06 s of window 25.55 s
+  experts        7.05 s   33.5 %
+  attention      6.53 s   31.0 %
+  dense_gemm     4.22 s   20.0 %
+  glue           3.27 s   15.5 %
+top 15 kernels:
+    6.213 s x  4736    1311.8 us  nvfp4_gather_qmm_rhs_nax_nt_bfloat16_t_gs_16_b_4_bm_64_bn_64_bk_64_wm_2_wn_2_align_N_t_ali
+    3.969 s x   773    5134.7 us  custom_kernel_enginetailor_inkling2_full_nax__bfloat16_t_64_32_24_8_1024_bfloat16_t_bfloat
+    2.814 s x  2494    1128.4 us  steel_gemm_fused_nax_nt_bfloat16_bfloat16_bm128_bn64_bk512_wm4_wn2_has_batch_n_use_out_sou
+    2.543 s x  2126    1196.3 us  custom_kernel_omlx_inkling2_flash_banded__bfloat16_t_128_24_8_1024_1024_bfloat16_t_bfloat1
+    0.631 s x   433    1456.1 us  mxfp8_gather_qmm_rhs_nax_nt_bfloat16_t_gs_32_b_8_bm_64_bn_64_bk_64_wm_2_wn_2_align_N_t_ali
+    0.557 s x  2370     235.1 us  steel_gemm_fused_nax_nt_bfloat16_bfloat16_bm128_bn64_bk512_wm4_wn2_has_batch_n_use_out_sou
+    0.453 s x  2413     187.9 us  custom_kernel_et_inkling2_prefill_mix_tail__2304_float_float_float_float
+    0.412 s x  3240     127.1 us  vs_Multiplyfloat32
+    0.323 s x  2405     134.4 us  Ef4IAsTypeAFf4IBroadcastBGf4IDivideEFHf4ITanhGIf4IMultiplyHFJf4ISigmoidEKf4IMultiplyIJLf4I
+    0.281 s x  2407     116.8 us  custom_kernel_et_inkling2_prefill_mix_head__2304_bfloat16_t_float_float_floatc_float
+    0.217 s x  2359      92.1 us  steel_gemm_fused_nax_nn_float32_float32_bm64_bn128_bk512_wm2_wn4_has_batch_n_use_out_sourc
+    0.185 s x  2201      84.2 us  g2_Multiplybfloat16
+    0.180 s x  2354      76.3 us  steel_gemm_fused_nax_nn_bfloat16_bfloat16_bm64_bn128_bk512_wm2_wn4_has_batch_n_use_out_sou
+    0.159 s x  1633      97.3 us  custom_kernel_omlx_inkling2_attn_res_3_1__2304_1_256_float_float_float_float_float_floatc_
+    0.155 s x  1298     119.7 us  custom_kernel_omlx_inkling2_attn_res_1_4__2304_4_256_float_float_float_floatc_float

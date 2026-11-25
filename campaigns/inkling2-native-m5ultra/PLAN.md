@@ -1341,3 +1341,40 @@ Manager-owned fixes before Stage 3:
     measured trials count, and the rule will be written into that contract before dispatch.
   - T8 goes ahead only if it can finish, including its own full trial, by ≈ 04:30Z, leaving qualification ≈ 04:45–05:45Z
     inside the 06:42Z cutoff.
+- 20:19Z **T7 `native-verify-gpu-residual-a`: ENABLE, verify ALL GREEN, MERGED** → Stage-3 tip **`74875921`** (tree == judged
+  `1f3a5d9a`). Counters 38 / 6 WIN / 10 ENABLE / 15 STOP, consecutive 0.
+  - **Judge trial 54: ADMITTED 320.57 s**: −0.46% vs R (trial 52); −54.45% vs oMLX MTP-off, −55.4% vs oMLX MTP-on.
+  - Rule re-derived by the manager: TTFT sums ≤ 1.0021 × R; TPOT −0.47..−0.62% in all six cells. Judge texts identical
+    (18/18).
+  - **My forecast was falsified** (review `falsified`). Expected −1.0..−1.8 ms per cycle; got 0.046.
+    - Rung 1 (w2 re-tiling): the best exact tiling is 1% faster, so w2's 59%-of-copy-roof is not a tiling problem.
+    - Rung 3 (9-row in_proj): 0.066 ms.
+    - Rung 2 merges: ~1.05 µs per removed launch, not the 2.5 µs I reused from unit 3. That price was measured while the
+      cycle was host-bound. On the GPU-bound cycle a removed short launch saves only about its own kernel time.
+  - The worker noted that the suite gain is inside the 1% A/A suite band. ENABLE here is the pre-registered rule class
+    (every cell's TPOT ≤ R), backed by 5/5 paired local pairs and token identity. It is not a noise-resolved suite claim.
+- **Known defect, surfaced for promotion (owner).** The Stage-3 lane's own copy of
+  `enginetailor/models/inkling2/gate_native_judge.py` still carries the pre-re-pin config hash `7f6c42ef…`. The lane was
+  seeded before `a35b12ea`.
+  - Run from a lane worktree it prints GATE FAIL (workers of units 6 and 7 noted it).
+  - Verification is unaffected: the registry marks the gate `trusted_entry`, so the control checkout's (main's) module runs.
+  - A real promotion must take main's gate module. The file is protected and outside the runtime paths, so the manager
+    does not edit it on the lane.
+- 20:40Z **Prefill priced from T1's e100k capture** (prefill code untouched in Stage 3; `planning-drafts/prefill-price-e100k-from-T1.txt`).
+  - e100k prefill window: 21.06 s of named kernels = experts 7.05 + attention 6.53 + dense 4.22 + glue 3.27.
+  - Full-attention NAX kernel ≈ 125 TFLOP/s (at roof). **Sliding-window `flash_banded` ≈ 22 TFLOP/s** (2.54 s).
+  - Two new directions, registered for the successor:
+    - `native-prefill-sliding-attention-nax`: ~1.1% of the suite, faithful (not exact);
+    - `native-prefill-glue-r2`: ~0.5%, exact.
+- **MTP depth, priced on `d2c96a76` numbers (forecast, not measured).** Neither neighbour beats depth 2:
+  - depth 3: +~2.4 ms per cycle (+30% unique experts, one more draft step) for +8% tokens per cycle;
+  - depth 1: −2.1 ms for −15.5% tokens per cycle.
+  - `native-mtp-depth-resweep` stays open for the successor.
+- 20:45Z **T8 `native-mtp-draft-cost-b` dispatched**: the last optimization dispatch (`ralph_loop`; cap 150; 270 min →
+  ≈ 01:15Z).
+  - Base `74875921`, **R = trial 54**; WIN ≤ 304.54 s.
+  - Direction `native-mtp-draft-cost`, reopened on the draft inventory: 0.390 GB per block, 262 MB of it FP32.
+  - Rungs: R1 draft-only BF16 → q8 → q4 layer weights (pre-registered order and tie rule); R2 exact draft glue.
+  - Token-identical by the exact verify. Expected −1.5..−3.5%.
+- **Then the final exact-tip qualification** (dispatch 10 of 10; read-only, `ralph_loop`) on the tip after T8, with at most
+  one re-request and only on NO_RESULT. Then `promote-target --dry-run`, synthesis, closure and `stop-early`.

@@ -1,0 +1,40 @@
+{
+ "schema_version": 2,
+ "task_path": "campaigns/inkling2-native-m5ultra/tasks/native-mtp-draft-cost-b.md",
+ "task_slug": "native-mtp-draft-cost-b",
+ "direction_id": "native-mtp-draft-cost",
+ "base_commit": "7487592175273268d7ce25c0ae2ceed8422997f6",
+ "purpose": "optimization",
+ "hypothesis": "On the GPU-bound cycle, draft-only lower-precision copies of the DSpark draft's own FP32/BF16 layer weights (BF16 -> q8 -> q4) and exact draft glue fusion cut 0.3-0.7 ms of draft GPU per e1k cycle; outputs stay token-identical by the exact verify, acceptance is measured.",
+ "measurement_boundary": "R0 one-buffer draft price per part; R1 pre-registered BF16->q8->q4 paired TPOT protocol with acceptance recorded; R2 array_equal + paired; six-cell token identity; fast + full judge; integration rule vs R = trial 54",
+ "state_protocol": "draft-side change only (target and prefill untouched), kill switches default on; worker model loads under the accelerator lock; judge via the service",
+ "metric_name": "suite_request_latency_s",
+ "expected_gain_percent": [
+  1.5,
+  3.5
+ ],
+ "cost_minutes": {
+  "worker": 270,
+  "verification": 10
+ },
+ "falsifier": "R0 draft GPU < 0.6 ms per e1k cycle or no rung commits (task STOP); per rung: R1 any non-positive pair; R2 not array_equal or any non-positive pair; outputs not token-identical; full trial not ADMITTED.",
+ "selection_reason": "Last optimization dispatch: the largest token-safe lever left on the GPU-bound cycle (draft reads 262 MB FP32 weights per block; same mechanism class as unit 6, which left judge texts byte-identical). Non-exact prefill levers (sliding-window NAX attention ~1.1%) carry garble risk and are registered for the successor.",
+ "alternatives": [
+  {
+   "option": "Prefill sliding-window attention on NAX (~1.1% of suite)",
+   "reason_not_selected": "Not bit-exact: prefill KV changes can move near-tie decode choices in o8192 cells; one dispatch left before the final qualification."
+  },
+  {
+   "option": "Prefill glue exact (~0.5%)",
+   "reason_not_selected": "Smaller priced lever."
+  },
+  {
+   "option": "MTP depth re-sweep",
+   "reason_not_selected": "Manager forecast on d2c96a76 numbers: depth 3 +~2.4 ms/cycle for +8% tokens/cycle, depth 1 -2.1 ms for -15.5%; both lose to depth 2."
+  }
+ ],
+ "evidence_paths": [
+  "runs/native-mtp-draft-cost-a/RESULT.md",
+  "runs/native-verify-gpu-residual-a/RESULT.md"
+ ]
+}

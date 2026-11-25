@@ -1,0 +1,12 @@
+{
+ "schema_version": 1,
+ "task_slug": "native-verify-gpu-residual-a",
+ "plan_sha256": "d5e8bf5381bda0532df9df8e383174f405821ab5d74c59439b610debf9122a6f",
+ "candidate_commit": "1f3a5d9a93efd7658ab17789ffaa06b6c5a06c35",
+ "conclusion": "falsified",
+ "reason": "The manager's forecast (-1.0..-1.8 ms/cycle, -4..-8%) was falsified: rung 1 (w2 re-tiling) priced 0.016 ms/cycle at R0 (best exact tiling 38.17 vs 38.55 us stock, so the w2 kernel's 59%-of-copy-roof is not a tiling problem); rung 3 (9-row in_proj) 0.066 ms; rung 2's row-local merges measured ~1.05 us per removed launch, 2-5x below the 2.5 us + absorbed-kernel price reused from unit 3 (that price was measured when the cycle was host-bound; on the GPU-bound cycle a removed short launch is worth about its own kernel time). The one committed merge (M1, w13 qmv + swiglu in one launch, bit-exact) gave judge trial 54 ADMITTED 320.57 s (-0.46% vs R trial 52), every cell TPOT -0.47..-0.62%, TTFT sums <= 1.0021 x R, judge texts identical: integrated as ENABLE.",
+ "next_action": "Decode verify kernels are near exhausted under exactness; last optimization dispatch goes to the draft's fp32/bf16 layer weights (draft-only lower precision, token-identical by exact verify). Prefill sliding-window attention (flash_banded ~22 TFLOP/s vs NAX full ~125) and prefill glue are registered for the successor.",
+ "recipe_disposition": "Lesson: re-price per-dispatch overhead after the cycle turns GPU-bound; the 2.4-2.6 us host-bound price overstated merges 2-5x. Worker draft recipe runs/native-verify-gpu-residual-a/r2/recipes/expert-epilogue-launch-price.md to review at closure.",
+ "observed_gain_percent": 0.46,
+ "evidence_paths": ["runs/native-verify-gpu-residual-a/RESULT.md"]
+}
