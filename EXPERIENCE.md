@@ -1099,3 +1099,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-11-25T18:41:22Z campaign-merge **native-mtp-draft-cost-a** [ENABLE] gate=PASS suite_request_latency_s 332.59->322.04 — R2 draft-only q4 DSpark heads on the k used rows (RUNTIME_D_HEAD_BITS=4, commit 924b4b39): token-identical to base; full judge trial 52 ADMITTED 322.04 s (-3.17
 
 - 2026-11-25T20:19:11Z campaign-merge **native-verify-gpu-residual-a** [ENABLE] gate=PASS suite_request_latency_s 322.04->320.57 — Rung 2 / M1 (w13 expert qmv + swiglu in one launch, RUNTIME_R2_SWIGLU_EPI, commit 1f3a5d9a) is bit-exact and token-identical to base on the six full-length cell
+
+- 2026-11-25T22:09:39Z campaign-merge **native-mtp-draft-cost-b** [STOP] gate=PASS suite_request_latency_s 320.57->323.04 — R1 BF16 draft layers (RUNTIME_D_LAYER_BITS=16) passed the 256-token paired protocol (+0.75 % e1k) and stayed token-identical, but both full judge trials (56: 32
