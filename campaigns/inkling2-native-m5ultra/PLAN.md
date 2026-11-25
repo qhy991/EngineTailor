@@ -1045,3 +1045,50 @@ Manager-owned fixes before Stage 3:
     of the native-tool task).
   - The Stage-3 continuation still needs the owner's clock and authorization (`continuation-spec.draft.json`,
     `budget.draft.json`). Nothing was applied.
+
+## STAGE 3 — `stage3-mtp-decode` continuation (owner-authorized 24 h, MTP on, from `e02a1307`)
+
+- 08:42:39Z **`campaign continue` applied** (spec `continuation-stage3/spec.json`, budget `continuation-stage3/budget.json`,
+  authorization `OWNER-AUTHORIZATION-20261125-continuation-24h-stage3.md`).
+  - Window 2026-11-25T08:42:39Z → **2026-11-26T08:42:39Z**; source cutoff **06:42:39Z**; final reserve 120 min.
+  - Lane `campaign/inkling2-native-m5ultra-stage3` @ **`0d6d3c06`** (seed: main `a935ef8a` + the qualified runtime files of
+    `e02a1307`, byte-identical). Counters 30 / 3 WIN / 7 ENABLE / 13 STOP, consecutive 0 (owner-reopen correction);
+    `max_tasks` 40 → **at most 10 Stage-3 dispatches**.
+  - The directive names `continuation-stage3/COMPARISON-BRIEF.md`; **no such file exists** (repo, lane worktree). Proceeding
+    on spec, budget, authorization, `successor-draft/SUCCESSOR-PLAN.md` and this PLAN.
+- **Infrastructure, before the first dispatch** (manager; each fix tested; authority noted per item).
+  1. 08:55Z **Judge service liveness (found, fixed).** `inkling2_judge_service.campaign_deadline()` read only
+     `continuation/budget.json` (Stage 2), so the live service reported `until 2026-11-25T09:34:14Z`, ~50 min into a 24 h
+     stage: the dead-queue failure that cost `native-mtp-port-a` its window. Now the latest deadline over every
+     `continuation*/budget.json` and every `campaign_state.json` continuation row. Not a pinned file; no acceptance change.
+     Commit `12dcd1b2` (5 new tests, 10/10 + selftest). Service restarted (same command, `--campaign`): until
+     **2026-11-26T08:42:39Z**.
+  2. 09:00Z **Judge arm sequencing (owner item "judge arm sequencing that voided trials 37 and 39").** `inkling2_native_judge`
+     now waits before every arm after the first until wired/compressor memory is back within slack of the level at lock
+     time and swap has stopped rising (`settle`: 2 s polls, 3 stable samples, +4 GB wired, +2 GB compressor, 240 s timeout;
+     unsettled timeout proceeds as before and is recorded). Sequencing only: verdict logic, guards and thresholds unchanged;
+     ~16 s per full trial. Commit `cc3b5875` (trial-39 replay test, arm-order test; 15/15).
+     - The chain is hash-pinned: judge.json pins the judge file, and `gate_native_judge` (trusted_entry, manager-authored under
+       the 0716 delegation) pins judge.json. Re-pinned both (`judge.json` backup `…bak-20261125T0915Z-before-settle-repin`, the
+       only semantic diff is that one pin; gate constant `7f6c42ef…` → `5e9eb3ca…`, commit `a35b12ea`, one constant).
+     - Audit identical before/after: `gate_native_judge --commit e02a1307` GATE PASS (trial 40, 432.18 s), `--negative-control`
+       CONTROL PASS, `--commit 9207350d` GATE PASS (trial 36). Ledger rows carry no judge-code hash. Service restarted again
+       (pid 93285, pins verified at load).
+  3. 08:59Z **hmz worker cleanup race (owner item).** `hmz_worker.run_worker` kept its raising signal handler installed while
+     `executor.stop()` ran; a signal during cleanup became `cleanup_error` and `finalize()` voided a handoff-ready report
+     (`native-stage2-timeline-a`). Cleanup + finalize now run under a deferring handler (`cleanup_signals` recorded). Commit
+     `387390a7` (regression test fails on the old code; 27/27).
+  4. **xctrace for workers (owner item)**: in progress. Design: a capture request queue like the judge service
+     (`orchestrate/metal_capture_service.py`), run outside the seatbelt under the accelerator lock, that freezes a committed
+     candidate and runs only a **fixed trusted driver from the control checkout** (`orchestrate/inkling2_capture_driver.py`)
+     through `mst_report.py capture --launch` with the shader timeline bound (launch mode is what records shader names on this
+     M5 Ultra: `skills/metal-profile-report/references/shader-timeline.md`, 1,554 named rows). Exports + driver JSON +
+     SHA256SUMS go to `/tmp`; the `.trace` stays outside. Same trust model as the judge (candidate code only from a frozen
+     commit).
+- **Directions registered (09:06Z)**, in the owner's priced order: `native-s3-kernel-attribution` (in_progress) →
+  `native-verify-expert-fused`, `native-verify-dense-gemv` (both `--depends-on` the attribution, so dispatch enforces "capture
+  first") → `native-verify-build-pipelining`, `native-verify-attention-e100k`, `native-mtp-depth-resweep` (queued).
+- **Plan (10 dispatches max).** T1 attribution (read-only, ~120 min, includes the **first full judge trial of the seed
+  `0d6d3c06`** — needed for its own gate and the **same-host Stage-3 reference R**, per the Stage-2 drift lesson) →
+  T2/T3 expert / dense gemv units ordered by T1's ranking (~240 / 180 min) → pipelining / attention / depth as priced →
+  final exact-tip qualification inside the reserve (two attempts budgeted) → dry-run, synthesis, closure.
