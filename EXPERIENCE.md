@@ -1087,3 +1087,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-11-25T10:35:34Z campaign-merge **native-s3-kernel-attribution-a** [STOP] gate=PASS — Read-only Stage-3 attribution of 0d6d3c06 — judge trial 41 ADMITTED 427.02 s (reference R); e100k named (293,842 shader rows), e1k/e10k by transfer + buffer pos
 
 - 2026-11-25T12:17:03Z campaign-merge **native-verify-loop-mix-exact-a** [WIN] gate=PASS suite_request_latency_s 427.02->398.11 — Exact BF16-transport loop-mix gemv_t (R1) + one-pass looped in_proj GemvWide (R2) on decode and exact verify: token-identical to base on six full-length judge c
+
+- 2026-11-25T14:01:12Z campaign-merge **native-verify-glue-fusion-exact-a** [WIN] gate=PASS suite_request_latency_s 398.11->360.95 — Four exact glue rungs on decode + exact verify (RUNTIME_G_VIEWS/MOE/CONVF/FOLD, default on), 2844 -> 1883 primitives per verify; token-identical to base on six 
