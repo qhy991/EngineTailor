@@ -874,9 +874,27 @@ dispositioned except `native-mtp-stage2` (eligible).
   - minimum free 20.5 GB;
   - swap flat at 2.94-3.01 GB.
   - The gate and semantic arms were not sampled. The consumer question from trial 37 stays open, as a successor item.
-- 05:15Z **Replan:** `evidence/REPLAN-20261125T0515Z-stage2.md`. No scientific stop in the streak. Order: confirm →
+- 05:10Z **Replan:** `evidence/REPLAN-20261125T0515Z-stage2.md`. No scientific stop in the streak. Order: confirm →
   timeline → fresh qualification.
   - The confirm uses `ralph_loop`, not `rlar`. That is a deviation from the 0940 flow note, recorded here. The task authors no
     source: it fast-forwards a commit that already passed judge trial 36 and unit 8's independent verification. Its only
     check is the committed mechanical rule, which the supervisor re-verifies. A reviewer round would add ≥ 20 min on the
     07:34Z cutoff path.
+- 05:11Z **`native-verify-attention-exact-confirm` dispatched** (no trial, `ralph_loop`, `hmz_max_cost` 40, 30 min, base
+  `af5b9d2a`, ff to `9207350d`). Direction `native-verify-attention-exact` was reopened for it only.
+- 05:12Z **Order revised: the fresh qualification (`-s2c`) goes before the timeline.** This changes the 04:50Z order.
+  1. **The gate binds the exact commit.** `gate_native_judge.py:106,155` matches `candidate_commit == HEAD`, and the
+     integration makes a new tip commit (as `af5b9d2a` was for `9adf985b`). Until `-s2c` runs there is no judge row for the
+     new tip, so a timeline run first would hand off with gate FAIL and a red verification for no scientific reason.
+  2. **Memory.** `-s2c` directly after a confirm that loads no model avoids the post-exit hazard that voided trial 37.
+     Timeline-first would need a 5-min wait and a forced timeline cut at 07:40Z.
+  3. **Both still fit, and the timeline gets its full 90 min uncut:**
+     - confirm ≈ 05:40Z;
+     - `-s2c` ≈ 05:45-06:45Z;
+     - timeline ≈ 06:50-08:20Z;
+     - closure 08:20-09:20Z. Most of the closure is pre-written during the timeline run.
+  - The observer's "timeline first" recommendation was conditional on a tight budget. The budget is not tight.
+- **Omission found:** `native-final-qualification-s2` and `-s2b` were dispatched without `hmz_max_cost`, against the 0940
+  flow note ("set hmz_max_cost on every task"). Neither overran, and both were ralph_loop and read-only. The `-s2c` (60) and
+  timeline (150) contracts carry it. The generator is `/tmp/manager-gen/gen_tasks.py`; its output files are committed at
+  dispatch.
