@@ -1032,3 +1032,16 @@ Manager-owned fixes before Stage 3:
   - Record: `continuation/stage2-promote-target-dry-run.json`.
   - **No real promotion was run** (not authorized).
 - **Stage-2 closure complete.** The successor draft (`successor-draft/`) is not applied and awaits owner review.
+- 08:36Z **Post-closure (campaign terminal since 06:42Z).**
+  - **Headroom tool merged to main** (`4f9c9a1c`, `53e81801`, owner-approved): `skills/metal-profile-report/scripts/mst_report.py`,
+    44 unit tests green.
+  - Its report on the e1k verify (tip `e02a1307`):
+    - the cycle is 2.78× its floor;
+    - 81 % of the excess is kernels above the floor, all bandwidth-bound: experts at 43 % of roof, dense gemv at 37 %;
+    - 19 % is GPU idle, mostly host late during `build`.
+  - **Owner direction:** keep optimizing, and make the tool native to EngineTailor, both as **new tasks**. This task ends
+    here.
+  - Inputs for the next session: `successor-draft/SUCCESSOR-PLAN.md` "Owner direction" (Stage-3 order, and the draft scope
+    of the native-tool task).
+  - The Stage-3 continuation still needs the owner's clock and authorization (`continuation-spec.draft.json`,
+    `budget.draft.json`). Nothing was applied.

@@ -1,6 +1,6 @@
 # Successor stage draft: inkling2-native-m5ultra Stage 2 → Stage 3 (manager, 2026-11-25T06:25Z)
 
-**Status: DRAFT.** It has not been reviewed or applied, and `campaign continue` has not been run. Files:
+**Status: DRAFT.** It has not been reviewed or applied, and `campaign continue` has not been run. The owner directed (08:35Z) that optimization continues as a new task. See "Owner direction" below. Files:
 - `continuation-spec.draft.json`: source bindings computed from `e02a1307`;
 - `budget.draft.json`;
 - this plan.
@@ -40,6 +40,65 @@ The spec validator (`orchestrate/campaign/continuation.py:validate_plan`) needs:
   - glue ≤ 1-12%.
 - **Answer to the owner's question: keep optimizing only with a structural decode lever.** Another round of small-kernel
   and glue cuts is unlikely to clear the 3% bar per task.
+
+## Owner direction (2026-11-25T08:35Z) and the headroom measurement it rests on
+
+**Decision.** Keep optimizing, as a new task. Make the headroom tool a native EngineTailor tool, as a separate new task.
+
+**Evidence.** `skills/metal-profile-report/scripts/mst_report.py` (main `53e81801`) on the observer's correlated e1k capture
+(`mst-cycle-20261125T071707Z`), with an ablation work model. Report:
+`~/Research/inkling2-native-external-evidence/mst-report-v2-validation-20261125/inkling2-e1k-verify-headroom.html`.
+
+- **Cycle vs floor.** The untraced cycle is 23.89 ms, **2.78× its 8.60 ms floor** (9.29 GB at 1080.5 GB/s).
+- **Where the 15.29 ms excess goes:**
+  - kernels above the floor: 12.36 ms (81 %);
+  - GPU idle: 2.93 ms (19 %), of which host late is 2.03 ms, mostly during `build`.
+- **Roofline:** every class is bandwidth-bound (2–5 FLOP/B against a 103 FLOP/B ridge). Share of roof reached:
+
+  | class | share of roof |
+  |---|---|
+  | experts | 43 % |
+  | dense gemv | 37 % |
+  | attention | 11 % |
+  | draft | 51 % |
+  | lm_head | 96 % |
+
+- **Priced levers** (e1k measured, e10k assumed; e100k and prefill not projected):
+  - experts 4.78 ms per cycle (≈ 47 s, 10.9 % of the suite);
+  - dense gemv 4.73 ms (≈ 47 s, 10.8 %);
+  - host late 2.03 ms (≈ 20 s, 4.6 %).
+  - With every class at 60 % of its roof: 7.0 ms per cycle (≈ 69 s, 16 %).
+  - Pipelining bound: 2.9 ms (≈ 29 s, 6.7 %).
+- **Correction to the 07:21Z observer note.** The one-buffer packing costs no extra GPU time (both are 20.7 ms busy per
+  cycle). The prototype parser dropped rows; one buffer per eval only adds host-late idle.
+
+**Direction order for Stage 3.** It follows from the priced levers above.
+1. Verify expert path, fused per visit.
+2. Dense multirow gemv.
+3. Pipelining the `build` window: submit the verify while it is being built.
+4. e100k verify attention.
+5. Depth re-sweep.
+
+First, a named-kernel capture of the engine (attach before model load, or `capture --launch`) to aim items 1–2.
+
+### Separate task: make the headroom tool native (draft scope)
+
+1. **Package.** A module under `enginetailor/` with a CLI (`python -m enginetailor headroom report|compare|capture`).
+   The skill keeps the method doc. Tests stay stdlib-only.
+2. **A standard in-process driver.**
+   - It writes `starts` + `cycle_log` per cycle, an untraced twin phase, and achievable-rate microbenchmarks.
+   - It generalizes `evidence/timeline-salvage/scripts/timeline.py` beyond Inkling-2.
+   - It also produces a work-model generator from the loaded model's shapes and dtypes: bytes and FLOPs per class.
+3. **Trusted capture for workers.** xctrace aborts inside the hmz worker seatbelt. A capture request service, like the
+   judge service, runs outside the seatbelt under the accelerator lock and returns exports with sha256. This is an
+   orchestration change: owner review.
+4. **Campaign integration.**
+   - Task templates can require a headroom report as evidence for a priced lever.
+   - `cli status --manager-json` surfaces the latest report's levers.
+   - Backlog ceilings cite report sections.
+5. **Measurement completeness.**
+   - e100k decode and the prefill chunk as their own reports, so the suite projection has no assumed cells;
+   - A/A replicate captures for `compare`.
 
 ## Candidate directions (ordered)
 
