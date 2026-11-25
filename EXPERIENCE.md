@@ -1097,3 +1097,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-11-25T17:29:54Z campaign-merge **native-verify-build-pipeline-a** [WIN] gate=PASS suite_request_latency_s 351.9->332.59 — R1 split submission of the exact verify (async_eval every 4 visits) is bit-exact and token-identical to base; full judge trial 50 ADMITTED 332.59 s (-5.49 % vs 
 
 - 2026-11-25T18:41:22Z campaign-merge **native-mtp-draft-cost-a** [ENABLE] gate=PASS suite_request_latency_s 332.59->322.04 — R2 draft-only q4 DSpark heads on the k used rows (RUNTIME_D_HEAD_BITS=4, commit 924b4b39): token-identical to base; full judge trial 52 ADMITTED 322.04 s (-3.17
+
+- 2026-11-25T20:19:11Z campaign-merge **native-verify-gpu-residual-a** [ENABLE] gate=PASS suite_request_latency_s 322.04->320.57 — Rung 2 / M1 (w13 expert qmv + swiglu in one launch, RUNTIME_R2_SWIGLU_EPI, commit 1f3a5d9a) is bit-exact and token-identical to base on the six full-length cell
