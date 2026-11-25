@@ -742,3 +742,17 @@ dispositioned except `native-mtp-stage2` (eligible).
   - `native-decode-dispatch-fusion` → **subsumed** by `native-decode-glue-fusion-exact` (not reopened: its open question was
     priced and acted on in unit 6).
   - Coverage and synthesis corrected. Unit 8's immutable contract is left as is; its instrument is valid.
+- 03:35Z **owner request (relayed): a Metal timeline of the current tip. Accepted, scheduled after the final qualification.**
+  - Order, which matters:
+    - (1) unit 8 terminal (its full trial 36 is running, ≈ 03:55Z);
+    - (2) `native-final-qualification-s2` on the exact tip. This protects the deliverable first, and its full trial on the
+      exact tip commit is what lets the timeline task's own verify pass, since `gate_native_judge` needs a trial on that commit;
+    - (3) `native-stage2-timeline-a`: read-only, `ralph_loop`, cap 150, ≈ 80 min. Metal System Trace with
+      `DEVELOPER_DIR=…/Xcode.app/…`, attached to the worker's own model process under the lock. Covers MTP decode cycles at
+      e1k and e100k plus one e100k prefill chunk, and checks the in-process attribution (verify GPU-paced share, the 12.8 ms
+      unattributed e100k verify, ≈ 1.2 µs per glue launch). Traces go outside the worktree with a sha256 manifest;
+    - (4) `promote-target --dry-run`, frontier synthesis + the successor draft (which consumes the timeline), closure report,
+      stop-early.
+  - Estimated: (2) ≈ 04:15-05:05Z, (3) ≈ 05:05-06:25Z, (4) by ≈ 07:00Z, against the 09:34Z deadline.
+  - If unit 8 runs long or the qualification is delayed, (3) is dropped rather than squeezing the reserve, and that will be
+    recorded here.
