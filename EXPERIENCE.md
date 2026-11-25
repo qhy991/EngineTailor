@@ -1095,3 +1095,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-11-25T16:11:46Z campaign-merge **native-verify-glue-fusion-exact-b-confirm** [ENABLE] gate=PASS suite_request_latency_s 360.95->351.9 — HEAD fast-forwarded from a0d621d8 to judge-admitted f5538fb0. The committed prereg script (C = trial 47, R' = trial 48) prints decision INTEGRATE f5538fb0, matc
 
 - 2026-11-25T17:29:54Z campaign-merge **native-verify-build-pipeline-a** [WIN] gate=PASS suite_request_latency_s 351.9->332.59 — R1 split submission of the exact verify (async_eval every 4 visits) is bit-exact and token-identical to base; full judge trial 50 ADMITTED 332.59 s (-5.49 % vs 
+
+- 2026-11-25T18:41:22Z campaign-merge **native-mtp-draft-cost-a** [ENABLE] gate=PASS suite_request_latency_s 332.59->322.04 — R2 draft-only q4 DSpark heads on the k used rows (RUNTIME_D_HEAD_BITS=4, commit 924b4b39): token-identical to base; full judge trial 52 ADMITTED 322.04 s (-3.17
