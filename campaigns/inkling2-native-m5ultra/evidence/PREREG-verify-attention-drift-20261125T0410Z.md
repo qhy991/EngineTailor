@@ -30,3 +30,18 @@ Written **before** the reference measurement exists. Committed to main before `n
 - **If the rule passes:** a no-trial confirmation task applies it mechanically (pattern: `native-decode-true-lookahead-confirm`)
   and integrates `9207350d`. Then a fresh exact-tip read-only qualification runs on the new tip.
 - **Also recorded:** R vs trial 34 per cell. TTFT up > 1% in ≥ 5 of 6 cells means host drift.
+
+---
+
+**Erratum (2026-11-25T04:15Z, manager, after an observer review).** This note changes **no rule, threshold, reference or
+candidate**. It only corrects a source pointer.
+
+The trials 18/19 drift precedent is wrongly cited above as `evidence/t5-salvage`. The correct sources are:
+- `campaigns/inkling2-native-m5ultra/tasks/native-final-qualification.md`, the "Drift reading (pre-registered)" step. Its
+  discriminating rule: the reference matches the candidate and exceeds the pre-change tip.
+- `evidence/REPLAN-20261124T1405Z-stage2.md` (the three-STOPs table).
+- `evidence/FRONTIER-SYNTHESIS.md` (the `native-decode-residual-cut` row).
+- The ledger:
+  - trial 18 = `native-decode-residual-cut-a-full-1` @ `347720db`, ADMITTED 600.97 s, decode-only, prefill byte-identical,
+    TTFT +1.8..+3.5% in every cell;
+  - trial 19 = `native-final-qualification-1` @ `7a64f9e3`, which showed host drift since trial 17.
