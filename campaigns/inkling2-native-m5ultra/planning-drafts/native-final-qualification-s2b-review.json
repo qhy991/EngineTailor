@@ -1,0 +1,16 @@
+{
+ "schema_version": 1,
+ "task_slug": "native-final-qualification-s2b",
+ "plan_sha256": "3c68a7045e8a995c302a2ff8456f7bebb3a9a6f6d842b83ffd8a93a243e6f135",
+ "candidate_commit": "af5b9d2a926e5c7f7e1589bce57fbc068b658f84",
+ "conclusion": "supported",
+ "reason": "Ledger trial 38 (af5b9d2a, full) measured ADMITTED 461.67 s (-34.40% vs oMLX MTP-off), semantic PASS, 0 garbled, GATE + CONTROL PASS, verify ALL GREEN. As reference R it makes the pre-registered drift rule pass T 6/6 and P 6/6 for 9207350d (INTEGRATE); R vs trial 34 on the unchanged tree: TTFT +1.01..+2.41% in 6/6 cells, TPOT +1.8..+1.9% (host drift).",
+ "next_action": "resume-replan; no-trial confirm native-verify-attention-exact-confirm integrates 9207350d; owner-requested timeline; fresh exact-tip qualification of the new tip in the final reserve.",
+ "recipe_disposition": "The 85 GB pre-load floor plus a 5-min post-exit wait produced a clean full trial (e2e arm peak 42.6 GB, min free 20.5 GB, swap flat 2.94-3.01 GB in the manager sampler).",
+ "observed_gain_percent": 34.4,
+ "evidence_paths": [
+  "campaigns/inkling2-native-m5ultra/evidence/PREREG-verify-attention-drift-20261125T0410Z.md",
+  "campaigns/inkling2-native-m5ultra/evidence/prereg-verify-attention-result-trial38.json",
+  "runs/native-final-qualification-s2b/RESULT.md"
+ ]
+}

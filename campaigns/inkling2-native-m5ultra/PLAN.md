@@ -857,3 +857,26 @@ dispositioned except `native-mtp-stage2` (eligible).
     serve. The owner's authorization also reserves the final 2 h for it.
   - **If the schedule slips,** the timeline's time box shrinks: the manager stops it by 07:40Z at the latest. Neither
     deliverable is dropped.
+- 05:10Z **`native-final-qualification-s2b`: verify ALL GREEN, archived (STOP by convention).**
+  - **Ledger trial 38** (`af5b9d2a`): **ADMITTED 461.67 s** (−34.40% vs oMLX MTP-off); semantic PASS; 0 garbled; GATE and
+    CONTROL PASS.
+  - Counters: 26 / 3 WIN / 6 ENABLE / 10 STOP, consecutive 3 → `replan_required`.
+- 05:10Z **Pre-registered rule applied, with R = trial 38: INTEGRATE `9207350d`.**
+  - TTFT C/R is −0.40..+0.31% (T 6/6); TPOT C/R is −15.8..−0.5% (P 6/6).
+  - The observer's independent instrument agrees.
+  - Drift confirmed: R vs trial 34 on the same tree is TTFT +1.0..+2.4% in 6/6 cells and TPOT +1.8..+1.9%.
+  - Record: the prereg file "Result" section and `evidence/prereg-verify-attention-result-trial38.json`.
+- **Correction to 04:36Z:** s2b's recorded plan does carry direction `native-final-qualification-s2`. The "artifact" remark
+  was wrong.
+- **Memory sampler: partial.** It crashed at 04:56:25Z: a multi-line `pgrep -fl` command line broke its pid parse, a
+  manager script bug. So it covered **only the e2e arm**:
+  - phys_footprint peak 42.6 GB;
+  - minimum free 20.5 GB;
+  - swap flat at 2.94-3.01 GB.
+  - The gate and semantic arms were not sampled. The consumer question from trial 37 stays open, as a successor item.
+- 05:15Z **Replan:** `evidence/REPLAN-20261125T0515Z-stage2.md`. No scientific stop in the streak. Order: confirm →
+  timeline → fresh qualification.
+  - The confirm uses `ralph_loop`, not `rlar`. That is a deviation from the 0940 flow note, recorded here. The task authors no
+    source: it fast-forwards a commit that already passed judge trial 36 and unit 8's independent verification. Its only
+    check is the committed mechanical rule, which the supervisor re-verifies. A reviewer round would add ≥ 20 min on the
+    07:34Z cutoff path.

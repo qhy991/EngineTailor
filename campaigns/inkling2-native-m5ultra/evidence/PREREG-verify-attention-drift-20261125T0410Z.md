@@ -68,3 +68,20 @@ The trials 18/19 drift precedent is wrongly cited above as `evidence/t5-salvage`
   - If it also fails to produce a measured ADMITTED result: **no integration**, and the Stage-2 tip has no qualification in
     this window (recorded in the closure).
   - No third run.
+
+---
+
+**Result (2026-11-25T05:10Z, manager): INTEGRATE `9207350d`.** Applied mechanically by `prereg-verify-attention-apply.py`
+(committed `f6b04d11`, before R). Output: `prereg-verify-attention-result-trial38.json`. The observer's independent
+instrument gives the same verdict cell by cell.
+
+- **R** = ledger trial 38 `native-final-qualification-s2b-1` (`af5b9d2a`): measured, **ADMITTED, 461.67 s**. That is +1.89%
+  vs 453.10, inside the 3% usability band, with semantic PASS and 0 garbled. **R is usable.**
+- **C vs R, per cell:** TTFT −0.40..+0.31%, all ≤ +2% (**T 6/6**); TPOT −15.83..−0.51%, all ≤ 0 (**P 6/6**). Suite: C is
+  6.45% below R.
+- **Recorded drift diagnostic:** R vs trial 34 on the unchanged tree has TTFT +1.01..+2.41% (6/6 cells > 1%) and TPOT
+  +1.76..+1.94%. **Host drift confirmed.** Trial 36's archive reading was a cross-time artifact.
+- **Next, as fixed above:**
+  - a no-trial confirmation task (`native-verify-attention-exact-confirm`) integrates `9207350d`. Its WIN bar stays the
+    unit's own ≤ 430.45 s, so the expected class is **ENABLE**;
+  - then a fresh exact-tip read-only qualification of the new tip. Ordering vs the owner-requested timeline: PLAN 04:50Z.
