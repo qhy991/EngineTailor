@@ -11,8 +11,9 @@ def main():
     args = sys.argv[1:]
     if not args or args[0] in {"-h", "--help"}:
         print("EngineTailor\nusage: python -m enginetailor <command> [arguments]\n"
-              "commands: smoke, substrate, experiment, campaign, reproduce, export, serve\n"
+              "commands: smoke, substrate, experiment, campaign, reproduce, export, serve, headroom\n"
               "campaign start <name> starts the governed manager/supervisor loop\n"
+              "headroom report|compare|capture|export|workmodel analyses a Metal System Trace\n"
               "Model entries: python -m enginetailor.models.<family>.<entry>")
         return 0
     command, rest = args[0], args[1:]
@@ -20,7 +21,8 @@ def main():
                "experiment": "orchestrate.local_experiment",
                "campaign": "orchestrate.campaign.cli",
                "reproduce": "orchestrate.reproduce_campaign",
-               "export": "orchestrate.export_engine", "serve": "enginetailor.serve_openai"}
+               "export": "orchestrate.export_engine", "serve": "enginetailor.serve_openai",
+               "headroom": "enginetailor.headroom.cli"}
     if command not in modules:
         raise SystemExit(f"unknown EngineTailor command: {command}")
     if command == "campaign" and rest[:1] == ["start"]:

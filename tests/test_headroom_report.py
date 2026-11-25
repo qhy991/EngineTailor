@@ -1,11 +1,11 @@
-"""CPU-only checks for mst_report.py on synthetic xctrace-shaped exports.
+"""CPU-only checks for the headroom report on synthetic xctrace-shaped exports.
 
 They establish parsing (interned id/ref cells, <sentinel/> slots, process refs), the interval arithmetic,
 idle classification, queue depth, shader coverage and bubbles, cycle correlation with overhead removal,
 the floor waterfall, the suite projection, N-arm comparison and the JSON/HTML contract. They do not
 qualify a hardware capture.
 
-    cd skills/metal-profile-report/scripts && python3 -m unittest test_mst_report -v
+    python -B -m unittest tests/test_headroom_report.py -v
 """
 import contextlib
 import io
@@ -14,7 +14,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from enginetailor.headroom import analysis as m
+from enginetailor.headroom import analysis, cli, render, text, trace
 
 GPU_COLS = [("start", "start-time"), ("duration", "duration"), ("channel-name", "gpu-channel-name"),
             ("frame-number", "gpu-frame-number"), ("start-latency", "duration"), ("event-depth", "metal-nesting-level"),
@@ -118,24 +118,24 @@ SHADERS = [(0, 400, "A"), (300, 400, "B"), (800, 200, "A"), (1000, 900, "C"), (5
 class Fixture:
     def __init__(self, root, shaders=True, nested=False, overhead=True):
         self.root = Path(root)
-        g = Doc(m.T_GPU, GPU_COLS)
+        g = Doc(trace.T_GPU, GPU_COLS)
         for s, d, cb in GPU:
             g.row(gpu_row(s, d, cb=cb))
         if nested:
             g.row(gpu_row(100, 200, cb="cb1", depth=1))
         g.row(gpu_row(2500, 500, pid=("other", "200"), cb="x1"))
         self.gpu = g.write(self.root / "gpu.xml")
-        sdoc = Doc(m.T_SUB, SUB_COLS)
+        sdoc = Doc(trace.T_SUB, SUB_COLS)
         for cb, c in COMMITS.items():
             sdoc.row(sub_row(c - 300, 300, cb))
         self.sub = sdoc.write(self.root / "cb.xml")
         self.shader = None
         if shaders:
-            sh = Doc(m.T_SHADER, SHADER_COLS)
+            sh = Doc(trace.T_SHADER, SHADER_COLS)
             for s, d, n in SHADERS:
                 sh.row(shader_row(s, d, n))
             self.shader = sh.write(self.root / "shader.xml")
-        t = Doc(m.T_TIME, TIME_COLS)
+        t = Doc(trace.T_TIME, TIME_COLS)
         t.row([1000.0, 10_000])
         self.time = t.write(self.root / "time.xml")
         # cycles: c0 [0,2000] skipped; c1 [2000,6000] build 2000/encode 1000/wait 1000; c2 [6000,9500]
@@ -181,26 +181,26 @@ class Parsing(unittest.TestCase):
         self.f = Fixture(self.tmp.name, nested=True)
 
     def test_schema_detection_and_refs(self):
-        self.assertEqual(m.table_schema(self.f.gpu), m.T_GPU)
-        rows = m.load_gpu(self.f.gpu)
+        self.assertEqual(trace.table_schema(self.f.gpu), trace.T_GPU)
+        rows = trace.load_gpu(self.f.gpu)
         # every row resolves its process through id or ref: the prototype dropped ref'd process cells
         self.assertEqual(sum(1 for r in rows if r["pid"] == "100"), len(GPU) + 1)
         self.assertEqual({r["cb"] for r in rows if r["pid"] == "100"}, {"cb1", "cb2", "cb3", "cb4", "cb5"})
-        self.assertEqual(m.load_timeinfo(self.f.time), 1000.0)
+        self.assertEqual(trace.load_timeinfo(self.f.time), 1000.0)
 
     def test_positional_mapping_keeps_two_columns_of_one_type(self):
-        r = next(m.iter_table(self.f.gpu, m.T_GPU))
+        r = next(trace.iter_table(self.f.gpu, trace.T_GPU))
         self.assertEqual((r["cmdbuffer-id"].text, r["encoder-id"].text), ("cb1", "cb1"))
         self.assertIsNone(r["frame-number"])  # a <sentinel/> slot
 
     def test_rejects_dtd(self):
         bad = Path(self.tmp.name) / "bad.xml"
         bad.write_text('<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "b">]><x/>')
-        with self.assertRaises(m.InputError):
-            m.table_schema(str(bad))
+        with self.assertRaises(trace.InputError):
+            trace.table_schema(str(bad))
 
     def test_shader_suffix_stripped(self):
-        sh = m.load_shaders(self.f.shader, "100")
+        sh = trace.load_shaders(self.f.shader, "100")
         self.assertEqual({n for _, _, n in sh}, {"A", "B", "C", "D", "E"})
 
 
@@ -209,7 +209,7 @@ class Analysis(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.f = Fixture(self.tmp.name, nested=True)
-        self.R = quiet(m.analyze_run, self.f.src(), self.tmp.name)
+        self.R = quiet(analysis.analyze_run, self.f.src(), self.tmp.name)
 
     def test_window_and_pid(self):
         W = self.R["window"]
@@ -271,7 +271,7 @@ class Analysis(unittest.TestCase):
         self.assertEqual(S["in_buffer_gap_buckets"][0]["sum_ns"], 200)
 
     def test_findings_are_scoped(self):
-        text = " ".join(m.findings(self.R))
+        text = " ".join(analysis.findings(self.R))
         self.assertIn("not ALU or bandwidth utilization", text)
         self.assertIn("between command buffers", text)
         self.assertNotIn("phase to attack", text)
@@ -285,7 +285,7 @@ class Headroom(unittest.TestCase):
             f.work.write_text(json.dumps({"unit": "cycle", "achievable": {"bandwidth_GBps": 1.0, "compute_TFLOPs": 1.0},
                                           "classes": [{"name": "a", "bytes": 600, "flops": 600, "measured_ms": 0.002},
                                                       {"name": "b", "bytes": 400, "measured_ms": 0.0005}]}))
-            R = quiet(m.analyze_run, f.src(), d)
+            R = quiet(analysis.analyze_run, f.src(), d)
             cs = R["class_split"]
             self.assertAlmostEqual(cs["busy_pc_ms"], 0.00125)
             self.assertAlmostEqual(cs["scale"], 0.00125 / 0.0025)
@@ -300,19 +300,19 @@ class Headroom(unittest.TestCase):
             self.assertAlmostEqual(keys["kernel:a"]["ms"], 0.0004)          # 0.001 measured − 0.0006 floor
             self.assertAlmostEqual(keys["kernel:a"]["realistic_ms"], 0.0)  if keys["kernel:a"]["realistic_ms"] else None
             self.assertIn("host_late", keys)
-            text = " ".join(m.conclusions(R, None, "en"))
-            self.assertIn("bandwidth-bound", text)
-            self.assertIn("floor", text)
+            prose = " ".join(text.conclusions(R, None, "en"))
+            self.assertIn("bandwidth-bound", prose)
+            self.assertIn("floor", prose)
 
     def test_roofline_svg_and_timeline_render(self):
         with tempfile.TemporaryDirectory() as d:
             f = Fixture(d)
-            R = quiet(m.analyze_run, f.src(), d)
-            svg, legend = m.svg_timeline(R, "en", k=2)
+            R = quiet(analysis.analyze_run, f.src(), d)
+            svg, legend = render.svg_timeline(R, "en", k=2)
             self.assertIn("<svg", svg)
             self.assertIn("cycle #1", svg)
             self.assertTrue(any("host" in lab for _, lab in legend))
-            roof = m.svg_roofline([("x", 2.0, 0.5, "circle", "#000")], 1000.0, 100.0)
+            roof = render.svg_roofline([("x", 2.0, 0.5, "circle", "#000")], 1000.0, 100.0)
             self.assertIn("ridge 100 FLOP/B", roof)
 
 
@@ -320,10 +320,10 @@ class ShaderCoverage(unittest.TestCase):
     def test_partial_coverage_extrapolates_and_warns(self):
         with tempfile.TemporaryDirectory() as d:
             f = Fixture(d)
-            sh = Doc(m.T_SHADER, SHADER_COLS)
+            sh = Doc(trace.T_SHADER, SHADER_COLS)
             sh.row(shader_row(0, 900, "A"))            # only cb1 sampled, 90 % shader-active
             f.shader = sh.write(Path(d) / "shader.xml")
-            R = quiet(m.analyze_run, f.src(), d)
+            R = quiet(analysis.analyze_run, f.src(), d)
             S = R["shaders"]
             self.assertEqual(S["covered_cbs"], 1)
             self.assertAlmostEqual(S["covered_shader_frac"], 0.9)
@@ -335,11 +335,11 @@ class Fallbacks(unittest.TestCase):
     def test_no_submissions_no_driver(self):
         with tempfile.TemporaryDirectory() as d:
             f = Fixture(d, shaders=False)
-            R = quiet(m.analyze_run, {"name": "bare", "gpu_xml": f.gpu}, d)
+            R = quiet(analysis.analyze_run, {"name": "bare", "gpu_xml": f.gpu}, d)
             self.assertIsNone(R["idle"])
             self.assertIsNone(R["cycles"])
             self.assertIsNone(R["waterfall"])
-            page = m.render_single(R, None, {"title": "t", "lang": "en"}, {})
+            page = render.render_single(R, None, {"title": "t", "lang": "en"}, {})
             self.assertIn("Needs per-cycle stamps", page)
 
     def test_driver_without_stamps_is_marked_approximate(self):
@@ -348,7 +348,7 @@ class Fallbacks(unittest.TestCase):
             drv = json.loads(f.driver.read_text())
             del drv["phases"]["x_TRACED"]["starts"]
             f.driver.write_text(json.dumps(drv))
-            R = quiet(m.analyze_run, f.src(), d)
+            R = quiet(analysis.analyze_run, f.src(), d)
             self.assertTrue(R["cycles"]["approximate"])
             self.assertTrue(R["waterfall"]["approximate"])
             self.assertTrue(any("no per-cycle stamps" in w for w in R["warnings"]))
@@ -356,7 +356,7 @@ class Fallbacks(unittest.TestCase):
     def test_missing_untraced_phase_uses_traced_reference(self):
         with tempfile.TemporaryDirectory() as d:
             f = Fixture(d, overhead=False)
-            R = quiet(m.analyze_run, f.src(), d)
+            R = quiet(analysis.analyze_run, f.src(), d)
             self.assertEqual(R["waterfall"]["reference"], "traced")
             self.assertTrue(any("trace overhead is not removed" in w for w in R["warnings"]))
 
@@ -365,8 +365,8 @@ class Projection(unittest.TestCase):
     def test_measured_and_assumed_cells(self):
         with tempfile.TemporaryDirectory() as d:
             f = Fixture(d)
-            R = quiet(m.analyze_run, f.src(), d)
-            P = m.project_suite(str(f.e2e), {"c1": (R, False), "c2": (R, True)})
+            R = quiet(analysis.analyze_run, f.src(), d)
+            P = analysis.project_suite(str(f.e2e), {"c1": (R, False), "c2": (R, True)})
             b = {x["bucket"]: x["s"] for x in P["buckets"]}
             self.assertAlmostEqual(P["suite_s"], 35)
             self.assertAlmostEqual(P["projected_decode_s"], 12)
@@ -382,15 +382,15 @@ class Cli(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             f = Fixture(d)
             out = Path(d) / "r.html"
-            rc = quiet(m.main, ["report", "--xml", f.gpu, f.sub, f.shader, f.time, "--driver", str(f.driver),
+            rc = quiet(cli.main, ["report", "--xml", f.gpu, f.sub, f.shader, f.time, "--driver", str(f.driver),
                                 "--work-model", str(f.work), "--suite-e2e", str(f.e2e), "--cells", "c1",
                                 "--assume-cells", "c2", "--lang", "en", "--out", str(out)])
             self.assertEqual(rc, 0)
             self.assertFalse(out.with_suffix(".json").exists())          # one file by default
             page = out.read_text()
             js = json.loads(page.split("id='mst-data'>", 1)[1].split("</script>", 1)[0].replace("<\\/", "</"))
-            self.assertEqual(js["schema"], m.JSON_SCHEMA)
-            self.assertEqual(js["run"]["files"][m.T_GPU]["sha256"], m.sha256_file(f.gpu))
+            self.assertEqual(js["schema"], trace.JSON_SCHEMA)
+            self.assertEqual(js["run"]["files"][trace.T_GPU]["sha256"], trace.sha256_file(f.gpu))
             self.assertEqual(js["run"]["driver"]["commit"], "abc123")
             self.assertIn("host_late_pc_ms", js["run"]["metrics"])
             for sid in ("conclusions", "levers", "anatomy", "roofline", "timeline", "projection", "idle", "shaders",
@@ -399,7 +399,7 @@ class Cli(unittest.TestCase):
             self.assertNotIn("median kernel", page)
             self.assertLess(page.index("id='conclusions'"), page.index("id='evidence'"))
             zh = Path(d) / "zh.html"
-            quiet(m.main, ["report", "--xml", f.gpu, f.sub, f.time, "--driver", str(f.driver), "--work-model",
+            quiet(cli.main, ["report", "--xml", f.gpu, f.sub, f.time, "--driver", str(f.driver), "--work-model",
                            str(f.work), "--out", str(zh), "--json", str(Path(d) / "zh.json")])
             self.assertIn("结论", zh.read_text())
             self.assertTrue((Path(d) / "zh.json").exists())
@@ -408,7 +408,7 @@ class Cli(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             f = Fixture(d)
             out = Path(d) / "legacy.html"
-            rc = quiet(m.main, ["--gpu-xml", f.gpu, "--timeinfo-xml", f.time, "--driver", str(f.driver),
+            rc = quiet(cli.main, ["--gpu-xml", f.gpu, "--timeinfo-xml", f.time, "--driver", str(f.driver),
                                 "--roofline", "ignored.json", "--out", str(out)])
             self.assertEqual(rc, 0)
             self.assertTrue(out.exists())
@@ -425,7 +425,7 @@ class Cli(unittest.TestCase):
             sp = Path(d) / "spec.json"
             sp.write_text(json.dumps(spec))
             out = Path(d) / "cmp.html"
-            self.assertEqual(quiet(m.main, ["compare", "--spec", str(sp), "--lang", "en", "--out", str(out), "--json",
+            self.assertEqual(quiet(cli.main, ["compare", "--spec", str(sp), "--lang", "en", "--out", str(out), "--json",
                                             str(Path(d) / "cmp.json")]), 0)
             js = json.loads((Path(d) / "cmp.json").read_text())
             self.assertEqual(set(js["arms"]), {"ref", "b", "c"})
@@ -439,7 +439,7 @@ class Cli(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             buf = io.StringIO()
             with contextlib.redirect_stdout(buf):
-                rc = m.main(["capture", "--out", str(Path(d) / "cap"), "--time-limit", "5", "--dry-run",
+                rc = cli.main(["capture", "--out", str(Path(d) / "cap"), "--time-limit", "5", "--dry-run",
                              "--launch", "--", "./probe", "4"])
             self.assertEqual(rc, 0)
             plan = json.loads(buf.getvalue())
@@ -448,7 +448,7 @@ class Cli(unittest.TestCase):
             self.assertTrue(plan["template"].endswith("bound.tracetemplate"))
             self.assertFalse((Path(d) / "cap").exists())
             with contextlib.redirect_stderr(io.StringIO()):
-                self.assertEqual(m.main(["capture", "--out", str(Path(d) / "x"), "--time-limit", "5"]), 2)
+                self.assertEqual(cli.main(["capture", "--out", str(Path(d) / "x"), "--time-limit", "5"]), 2)
 
 
 if __name__ == "__main__":
