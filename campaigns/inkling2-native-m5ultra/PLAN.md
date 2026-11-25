@@ -1149,3 +1149,14 @@ Manager-owned fixes before Stage 3:
     reviewer ended 2 of 7 rlar tasks after actor turn 1 with no judge trial (one of them despite the done-criterion box). The
     `ralph_loop` units that followed finished cleanly. The reviewer checklist is kept as a mandatory self-check (section 5).
     `hmz_max_cost` 150.
+- 11:03Z **Owner decision: scope widened** (`OWNER-NOTE-20261125T1100-stage3-scope-widened.md`, commit `dd2a77bb`): "可以包括，
+  反正只要是实在的优化都可以进行探索". Dispatch overhead / glue fusion and host cuts are in scope. Evidence-closed directions
+  stay closed on their mechanisms; priority stays priced. `native-verify-dispatch-overhead` → **queued**.
+- **Revised order** (realistic suite seconds from T1; re-priced after each integration because the levers overlap):
+  1. T2 loop-mix (running; also removes per-row dispatches);
+  2. **dispatch-count / glue fusion** (52 s): R0 census of the ~1,350 glue + ~550 other dispatches per verify cycle by source
+     site, then exact multi-row or fused kernels for the largest chains;
+  3. build-window pipelining (31 s);
+  4. re-profile, then the residuals (expert w2 at 59% of roof, e100k attention, depth re-sweep).
+
+  Final exact-tip qualification in the reserve (06:42–08:42Z). 2 of 10 Stage-3 dispatches used.
