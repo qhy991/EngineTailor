@@ -1,0 +1,23 @@
+{
+ "schema_version": 2,
+ "task_path": "campaigns/inkling2-native-m5ultra/tasks/native-verify-glue-fusion-exact-b-confirm.md",
+ "task_slug": "native-verify-glue-fusion-exact-b-confirm",
+ "direction_id": "native-verify-dispatch-overhead",
+ "base_commit": "a0d621d8195a5201eb9e20d35946bfa0d3743131",
+ "purpose": "qualification",
+ "hypothesis": "The pre-registered same-host rule, re-applied mechanically by a worker, returns INTEGRATE for f5538fb0 (trial 47 vs R' trial 48) and gate_native_judge prints GATE PASS on the fast-forwarded commit, so it integrates as ENABLE.",
+ "measurement_boundary": "no model load, no judge request; ff-only merge of f5538fb0; committed apply script on ledger trials 45/47/48; gate + negative control",
+ "state_protocol": "read-only except the ff merge of an already-judged commit; nothing committed",
+ "metric_name": "suite_request_latency_s",
+ "expected_gain_percent": [2.4, 2.6],
+ "cost_minutes": {"worker": 30, "verification": 5},
+ "falsifier": "The worker's script decision differs from the manager's result, or the gate/control does not PASS on f5538fb0.",
+ "selection_reason": "The pre-registered rule integrated; a confirm task is the auditable route (Stage-2 precedent native-verify-attention-exact-confirm), and it lets the supervisor's independent verification check the integration.",
+ "alternatives": [
+  {"option": "Leave f5538fb0 archived and redo the rungs in T5", "reason_not_selected": "Wastes a judged, verified, token-identical -2.5% candidate; the rule was fixed before R' and integrated."}
+ ],
+ "evidence_paths": [
+  "campaigns/inkling2-native-m5ultra/evidence/PREREG-glue-fusion-b-reference-20261125T1550Z.md",
+  "campaigns/inkling2-native-m5ultra/evidence/prereg-glue-fusion-b-result.json"
+ ]
+}
