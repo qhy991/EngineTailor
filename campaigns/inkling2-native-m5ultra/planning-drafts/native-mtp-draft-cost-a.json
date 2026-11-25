@@ -1,0 +1,36 @@
+{
+ "schema_version": 2,
+ "task_path": "campaigns/inkling2-native-m5ultra/tasks/native-mtp-draft-cost-a.md",
+ "task_slug": "native-mtp-draft-cost-a",
+ "direction_id": "native-mtp-draft-cost",
+ "base_commit": "107012cb7615ed4406e8a443505309c117b22202",
+ "purpose": "optimization",
+ "hypothesis": "On the now GPU-bound cycle, cutting the DSpark draft's GPU work shortens the cycle: lm_head over only the k used block rows (exact), a draft-only q8/q4 lm_head and folded-head copy (faithful; tokens identical by the exact verify, acceptance measured), and draft glue fusion.",
+ "measurement_boundary": "R0 one-buffer draft price and lm_head row scaling; per rung array_equal (R1, R3) or acceptance histogram (R2), 5 AB/BA pairs e1k TPOT (guards e100k TPOT, e1k TTFT); six-cell token identity; fast + full judge; integration rule vs R = trial 50 (TTFT sum per prompt length, TPOT per cell)",
+ "state_protocol": "draft-side change only (target and prefill untouched), one kill switch per rung default on; worker model loads under the accelerator lock; judge via the service",
+ "metric_name": "suite_request_latency_s",
+ "expected_gain_percent": [
+  2.5,
+  5.0
+ ],
+ "cost_minutes": {
+  "worker": 240,
+  "verification": 10
+ },
+ "falsifier": "R0 draft lm_head < 0.4 ms/cycle or flat in row count; no rung positive in every e1k pair; outputs not token-identical; full trial not ADMITTED.",
+ "selection_reason": "Manager re-profile of 107012cb: the cycle is GPU-bound (94-96% occupancy), so the draft's 2.0-2.6 ms GPU per cycle is on the critical path, and its lm_head (815 us) computes 7 rows when 2 are used.",
+ "alternatives": [
+  {
+   "option": "Expert w2 kernel (57% of roof, ~0.55 ms/cycle)",
+   "reason_not_selected": "Comparable size but needs a new kernel with an exactness proof; the draft's exact row cut is cheaper and the faithful cut cannot change tokens."
+  },
+  {
+   "option": "Third glue round (in-buffer bubbles 3.44 ms/cycle)",
+   "reason_not_selected": "Round 2 returned half its forecast; remaining sites need in-place outputs. Next after this unit."
+  }
+ ],
+ "evidence_paths": [
+  "campaigns/inkling2-native-m5ultra/planning-drafts/tip3-e1k-class-table.txt",
+  "runs/native-verify-build-pipeline-a/RESULT.md"
+ ]
+}

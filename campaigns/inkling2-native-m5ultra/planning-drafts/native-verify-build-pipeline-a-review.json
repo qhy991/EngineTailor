@@ -1,0 +1,12 @@
+{
+ "schema_version": 1,
+ "task_slug": "native-verify-build-pipeline-a",
+ "plan_sha256": "5213d586a2bf1df2496a32c2ec450be211820e759b3fb3635ec4bca727b11d05",
+ "candidate_commit": "418a7856ab2ea8835bc3d9647254a7ccfa730a9b",
+ "conclusion": "supported",
+ "reason": "Judge trial 50 (418a7856, tree == integrated tip 107012cb) ADMITTED 332.59 s vs same-host R = trial 47 351.90 s: -5.49%, top of the -2.5..-5% forecast; integration rule (first per-prompt-length TTFT contract) re-derived by the manager from the ledger: TTFT sums 0.993/0.999/0.999 x R, TPOT -5.5..-7.4% in all six cells. R0 priced 1.31 ms/cycle recoverable; R1 (async_eval every 4 visits) took the paired e1k cycle 18.70 -> 17.30 ms, 5/5 pairs positive; array_equal over 26 cycles x 4 N values and 36 decode steps; six-cell text byte-identical to trial 47.",
+ "next_action": "The verify cycle is now GPU-bound (build+encode hidden): re-profile 107012cb, then GPU-work cuts: native-mtp-draft-cost (draft 2.0-2.6 ms GPU/cycle now on the critical path), expert w2, a third glue round; host tail (0.37 ms + 2.09 ms wait) via draft lookahead is a separate design.",
+ "recipe_disposition": "Lesson for recipes at closure: on MLX, an extra async_eval every N layer visits during graph build moves only command-buffer boundaries (bit-exact) and hid 1.4 ms/cycle of build+encode idle; contrasts with one-buffer-per-eval, which halved utilisation.",
+ "observed_gain_percent": 5.49,
+ "evidence_paths": ["runs/native-verify-build-pipeline-a/RESULT.md"]
+}

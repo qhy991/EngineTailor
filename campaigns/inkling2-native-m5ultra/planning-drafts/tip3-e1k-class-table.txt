@@ -1,0 +1,22 @@
+tip 107012cb e1k: cycle untraced 17.35 ms (traced 17.85), GPU busy 16.49, idle 1.37 (host late 0.85, submit 0.39), in-buffer bubbles 3.44, busy/floor 1.92, coverage 1.000, 135 cycles
+  phase build   wall  14.51 ms busy  13.58 util 0.94
+  phase encode  wall   1.06 ms busy   1.02 util 0.96
+  phase wait    wall   1.96 ms busy   1.89 util 0.96
+  phase host    wall   0.32 ms busy   0.00 util 0.00
+  experts        4.966 ms    190.4 dispatch/cycle
+  dense_gemv     4.403 ms    210.0 dispatch/cycle
+  glue           1.561 ms    731.5 dispatch/cycle
+  lm_head        0.808 ms      1.0 dispatch/cycle
+  attention      0.804 ms    101.6 dispatch/cycle
+  attn_res       0.504 ms     88.0 dispatch/cycle
+  top 10:
+    2.404 ms x 43.7    54.7 us experts     custom_kernel_et_inkling2_gather_qmv_tile__bfloat16_t_4_16_2304_
+    1.734 ms x 43.7    39.8 us experts     custom_kernel_et_inkling2_gather_qmv_tile__bfloat16_t_4_16_1152_
+    0.969 ms x 19.8    48.9 us dense_gemv  custom_kernel_et_inkling2_wide_gemv__bfloat16_t_9_2304_8600_4_1_
+    0.819 ms x  1.0   815.1 us dense_gemv  gemv_wide_bfloat16_nv4_kl16_nc0_axpby0
+    0.802 ms x  1.0   798.0 us lm_head     custom_kernel_et_inkling2_multirow_gemv__bfloat16_t_3_2304_20102
+    0.743 ms x 47.6    15.5 us dense_gemv  custom_kernel_et_inkling2_multirow_gemv__bfloat16_t_3_3072_2304_
+    0.704 ms x 19.8    36.2 us dense_gemv  custom_kernel_et_inkling2_multirow_gemv__bfloat16_t_3_2304_8600_
+    0.363 ms x  4.0    90.7 us experts     custom_kernel_et_inkling2_gather_qmv_tile__bfloat16_t_8_32_2304_
+    0.332 ms x 39.6     8.4 us attention   custom_kernel_et_inkling2_xattn_pass1_rows__bfloat16_t_128_24_3_
+    0.298 ms x 47.6     6.3 us attention   custom_kernel_et_inkling2_xattn_pass2_gate__bfloat16_t_bfloat16_

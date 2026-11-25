@@ -1266,3 +1266,29 @@ Manager-owned fixes before Stage 3:
 - **Remaining budget:** 4 dispatches (6 of 10 used) and 14 h to the cutoff.
   - Plan: T5 (≈ 20:15Z), then T6 by T5's result (draft cost if pipelining landed; otherwise a third glue round + expert w2),
     then T7, then the final exact-tip qualification (two attempts budgeted) before the reserve ends, then closure.
+- 17:30Z **T5 `native-verify-build-pipeline-a`: WIN, verify ALL GREEN, MERGED** → Stage-3 tip **`107012cb`** (tree ==
+  judged `418a7856`). Counters 36 / 6 WIN / 8 ENABLE / 15 STOP, consecutive 0.
+  - **Judge trial 50: ADMITTED 332.59 s**: −5.49% vs R (trial 47); −52.7% vs oMLX MTP-off, −53.7% vs oMLX MTP-on.
+  - The manager re-derived the rule from the ledger: TTFT sums 0.993 / 0.999 / 0.999 × R; TPOT −5.5..−7.4% in all six
+    cells.
+  - Mechanism: `async_eval` every 4 visits during the build. It moves command-buffer boundaries only and is bit-exact
+    (26 cycles × 4 N, 36 decode steps). The six-cell text is byte-identical to trial 47.
+  - Paired e1k cycle 18.70 → 17.30 ms. Review `supported` (top of the forecast).
+- 17:50Z **Manager re-profile of `107012cb`** (`manager-s3-tip3-e1k-1`, 212,224 named rows; `planning-drafts/tip3-e1k-class-table.txt`).
+  - Cycle **17.35 ms** untraced (seed 24.09). **GPU-bound**: 94–96% occupancy in every host phase; idle 1.37 ms.
+  - GPU busy 16.49 = experts 4.97, dense 4.40, glue 1.56 (732 dispatches), lm_head 0.81, attention 0.80, attn_res 0.50,
+    plus 3.44 in-buffer bubbles.
+  - The draft's lm_head (`gemv_wide_bfloat16_nv4`) costs **815 µs per cycle over 7 block rows**, though the verify uses
+    k = 2.
+- 17:55Z **T6 `native-mtp-draft-cost-a` dispatched** (direction `native-mtp-draft-cost`, now dependency-ready; `ralph_loop`,
+  same recorded reason; cap 150; 240 min → ≈ 21:55Z). Base `107012cb`, **R = trial 50**; WIN ≤ 315.96 s.
+  - Rungs:
+    - R1 (exact): draft lm_head over only the k used rows;
+    - R2 (faithful, draft-only): q8/q4 draft lm_head and folded head. Tokens are identical by the exact verify, acceptance
+      is measured, and a rung is accepted on paired TPOT;
+    - R3: draft glue.
+  - Expected −2.5..−5%.
+  - Dispatches: 7 of 10 used. Planned after T6:
+    - T7: third glue round or expert w2, picked by T6's re-profile;
+    - then the final exact-tip qualification, starting by ≈ 05:30Z with two attempts budgeted;
+    - then closure.
