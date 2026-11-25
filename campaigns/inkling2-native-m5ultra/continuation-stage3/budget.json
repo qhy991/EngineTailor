@@ -1,0 +1,24 @@
+{
+  "additional_wall_hours": 24,
+  "deadline_utc": "2026-11-26T08:42:39Z",
+  "final_reserve_minutes": 120,
+  "historical_contracts_unchanged": true,
+  "max_parallel_metal_workers": 1,
+  "original_frozen_answers_preserved": true,
+  "original_stage_deadline_utc": "2026-11-24T10:31:29Z",
+  "original_stage_start_utc": "2026-11-23T10:31:29Z",
+  "parent_campaign": "inkling2-native-m5ultra",
+  "qualified_starting_source": "e02a1307ba8f5c3a05f3eb4457152f2e6608d42a",
+  "reserve_use": "exact-tip read-only final qualification (budget two judge attempts: the semantic-arm race voided 2 of the last 12 full trials), promote-target --dry-run, frontier synthesis and closure report",
+  "scope": "decode verify GPU kernel efficiency on the Stage-2 tip (experts, dense gemv, e100k attention) and MTP depth; prefill and glue/host cuts excluded by the measured roofline; MTP on (DSpark depth 2) from the Stage-2 tip",
+  "source_search_cutoff_utc": "2026-11-26T06:42:39Z",
+  "start_utc": "2026-11-25T08:42:39Z",
+  "suggested_allocation_minutes": {
+    "dense_multirow_gemv": 180,
+    "final_exact_tip_qualification_two_judge_attempts": 120,
+    "metal_system_trace_outside_worker_seatbelt": 60,
+    "mtp_depth_resweep": 60,
+    "replan_and_slack": 60,
+    "verify_expert_path_fused_per_visit": 240
+  }
+}
