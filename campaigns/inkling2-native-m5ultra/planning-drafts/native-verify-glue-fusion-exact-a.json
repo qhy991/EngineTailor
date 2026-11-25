@@ -1,0 +1,25 @@
+{
+ "schema_version": 2,
+ "task_path": "campaigns/inkling2-native-m5ultra/tasks/native-verify-glue-fusion-exact-a.md",
+ "task_slug": "native-verify-glue-fusion-exact-a",
+ "direction_id": "native-verify-dispatch-overhead",
+ "base_commit": "e90c4137075790c142ade6602a79e31bfcf48f61",
+ "purpose": "optimization",
+ "hypothesis": "Fusing the exact verify cycle's row-local glue chains (norms, clips, casts, conv windows, copies, gathers, compiled elementwise regions, attn_res mixing) into fewer exact kernels removes 400-900 of ~1,900 dispatches per cycle; each removed dispatch saves its ~2.2 us of in-buffer non-kernel GPU time plus part of its kernel time, cutting 1.0-2.5 ms per cycle with bit-identical outputs.",
+ "measurement_boundary": "R0 export_to_dot census by source site + in-chain per-dispatch microbenchmark + one-command-buffer glue price; per rung array_equal per call and for logits/taps/state, dispatch counts, 5 AB/BA pairs e1k TPOT with a us-per-removed-dispatch floor; six-cell full-length token identity; fast + full judge; integration rule vs R = trial 43",
+ "state_protocol": "source change on decode/verify/draft dispatch structure only (prefill byte-unchanged), one kill switch per rung default on; worker model loads under the accelerator lock; judge via the service",
+ "metric_name": "suite_request_latency_s",
+ "expected_gain_percent": [3.0, 8.0],
+ "cost_minutes": {"worker": 300, "verification": 10},
+ "falsifier": "R0: < 1.0 us per removed dispatch in production packing and base glue kernels < 1.5 ms per e1k cycle; any rung saving < 1.5 us x dispatches removed; no fused array_equal variant; any non-positive e1k pair; full trial not ADMITTED.",
+ "selection_reason": "Largest realistic lever in T1's attribution (52 s at halving, 103 s upper bound) and the owner opened the scope at 11:03Z; row-local fusion has a proven exactness pattern on this stack (Stage-2 unit 6).",
+ "alternatives": [
+  {"option": "Build-window pipelining first (31 s realistic)", "reason_not_selected": "Smaller priced lever; and fewer dispatches also shortens the host encode, which changes the pipelining pot, so pricing pipelining after this unit is more accurate."},
+  {"option": "Expert w2 kernel (59% of roof)", "reason_not_selected": "Upper bound ~1 ms/cycle at e1k; smaller than glue."}
+ ],
+ "evidence_paths": [
+  "runs/native-s3-kernel-attribution-a/RESULT.md",
+  "runs/native-verify-loop-mix-exact-a/RESULT.md",
+  "campaigns/inkling2-native-m5ultra/planning-drafts/glue-census-e100k-from-T1.md"
+ ]
+}

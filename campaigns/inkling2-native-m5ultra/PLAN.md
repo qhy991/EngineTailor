@@ -1160,3 +1160,22 @@ Manager-owned fixes before Stage 3:
   4. re-profile, then the residuals (expert w2 at 59% of roof, e100k attention, depth re-sweep).
 
   Final exact-tip qualification in the reserve (06:42–08:42Z). 2 of 10 Stage-3 dispatches used.
+- 12:17Z **T2 `native-verify-loop-mix-exact-a`: WIN, verify ALL GREEN, MERGED** → Stage-3 tip **`e90c4137`** (tree ==
+  judged `2726561c`). Counters 32 / 4 WIN / 7 ENABLE / 14 STOP, consecutive 0.
+  - **Judge trial 43** (full): **ADMITTED 398.11 s**: −6.77% vs R (trial 41), −43.43% vs oMLX MTP-off and −44.6% vs oMLX
+    MTP-on (718.53 s). TPOT −6.4..−8.4% in all six cells, every TTFT ≤ R, semantic PASS, 0 garbled. Fast trial 42: 68.24 s.
+  - **Ledger cross-check (manager):** trials 41 and 43 rows match the RESULT integration table cell for cell. The judge's
+    new settle step ran on every arm; all settled within 4–6 s.
+  - Mechanism as forecast: 96/96 loop-controller tensors are exactly BF16. R1 is a BF16-transport `gemv_t` in MLX reduction
+    order, all rows per weight pass. R2 runs the looped in_proj's 3L vectors in one GemvWide pass. Per-call `array_equal`
+    1344/1344 + 560/560; six cells + gate ×128 token-identical. Review `supported`; ≈ 95 min of 240.
+  - Worker's recipe drafts (`runs/native-verify-loop-mix-exact-a/r{1,2}/recipes/*.md`) go to manager review at closure.
+  - The global `python -m enginetailor.smoke` needs `torch` in the shared venv. The failure is environment-only and was
+    recorded by earlier workers; lane smoke passes. No install while workers are active.
+- 12:25Z **T3 `native-verify-glue-fusion-exact-a` dispatched** (direction `native-verify-dispatch-overhead`; `ralph_loop`,
+  same recorded reason; cap 150; 300 min → ≈ 17:25Z). Base `e90c4137`, **R = trial 43** (same tree, same host, today).
+  - R0: census by source site, plus an in-chain per-dispatch microbenchmark in production packing and a one-buffer glue
+    price. STOP if < 1.0 µs per dispatch **and** glue < 1.5 ms/cycle.
+  - Rungs: exact row-local chain fusions, one kill switch each, each passing a pre-registered paired rule that also requires
+    ≥ 1.5 µs saved per removed dispatch. Then identity and fast + full.
+  - Integration: TTFT ≤ 1.02 R, TPOT ≤ R; WIN ≤ 378.20 s. Expected −3..−8%.

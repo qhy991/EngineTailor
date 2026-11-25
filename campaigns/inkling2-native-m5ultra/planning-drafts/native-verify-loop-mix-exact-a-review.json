@@ -1,0 +1,12 @@
+{
+ "schema_version": 1,
+ "task_slug": "native-verify-loop-mix-exact-a",
+ "plan_sha256": "b89de679895c0def7070dfd135f65a212d19408f77997bd099af3ec8cc162a22",
+ "candidate_commit": "2726561ca22336dcd4bd497dd3ca2b7523119e53",
+ "conclusion": "supported",
+ "reason": "Judge trial 43 (2726561c, tree == integrated tip e90c4137) ADMITTED 398.11 s vs same-host R = trial 41 427.02 s: -6.77%, inside the forecast -5..-9%; TPOT -6.4..-8.4% in all six cells (forecast -6..-11%), every TTFT <= R (-0.6..-1.2%), semantic PASS, 0 garbled, verify ALL GREEN, merged as WIN. Mechanism as planned: 96/96 loop-controller tensors are exactly BF16-representable; BF16 transport + MLX gemv_t reduction order, all rows per weight pass (R1), and the looped in_proj's 3L vectors in one GemvWide pass (R2); 1344/1344 + 560/560 per-call array_equal, logits/KV/conv state equal, six full-length cells + gate x128 token-identical, MTP-on == MTP-off. Cost: ~95 min of the 240 min wall.",
+ "next_action": "Dispatch the in-scope dispatch-overhead/glue unit (owner widened scope 11:03Z) on tip e90c4137 with R = trial 43; then build-window pipelining; re-profile after each integration.",
+ "recipe_disposition": "Worker drafted two recipes (runs/native-verify-loop-mix-exact-a/r1/recipes/exact-gemv-t-bf16-transport-row-parallel.md, r2/recipes/exact-gemv-wide-multivector-one-pass.md); manager to review for recipes/ at Stage-3 closure.",
+ "observed_gain_percent": 6.77,
+ "evidence_paths": ["runs/native-verify-loop-mix-exact-a/RESULT.md"]
+}
