@@ -1360,7 +1360,7 @@ Manager-owned fixes before Stage 3:
   - Verification is unaffected: the registry marks the gate `trusted_entry`, so the control checkout's (main's) module runs.
   - A real promotion must take main's gate module. The file is protected and outside the runtime paths, so the manager
     does not edit it on the lane.
-- 20:40Z **Prefill priced from T1's e100k capture** (prefill code untouched in Stage 3; `planning-drafts/prefill-price-e100k-from-T1.txt`).
+- 20:22Z **Prefill priced from T1's e100k capture** (prefill code untouched in Stage 3; `planning-drafts/prefill-price-e100k-from-T1.txt`).
   - e100k prefill window: 21.06 s of named kernels = experts 7.05 + attention 6.53 + dense 4.22 + glue 3.27.
   - Full-attention NAX kernel ≈ 125 TFLOP/s (at roof). **Sliding-window `flash_banded` ≈ 22 TFLOP/s** (2.54 s).
   - Two new directions, registered for the successor:
@@ -1370,11 +1370,13 @@ Manager-owned fixes before Stage 3:
   - depth 3: +~2.4 ms per cycle (+30% unique experts, one more draft step) for +8% tokens per cycle;
   - depth 1: −2.1 ms for −15.5% tokens per cycle.
   - `native-mtp-depth-resweep` stays open for the successor.
-- 20:45Z **T8 `native-mtp-draft-cost-b` dispatched**: the last optimization dispatch (`ralph_loop`; cap 150; 270 min →
-  ≈ 01:15Z).
+- 20:24Z **T8 `native-mtp-draft-cost-b` dispatched** (event 358): the last optimization dispatch (`ralph_loop`; cap 150; 270 min →
+  ≈ 00:54Z).
   - Base `74875921`, **R = trial 54**; WIN ≤ 304.54 s.
   - Direction `native-mtp-draft-cost`, reopened on the draft inventory: 0.390 GB per block, 262 MB of it FP32.
   - Rungs: R1 draft-only BF16 → q8 → q4 layer weights (pre-registered order and tie rule); R2 exact draft glue.
   - Token-identical by the exact verify. Expected −1.5..−3.5%.
 - **Then the final exact-tip qualification** (dispatch 10 of 10; read-only, `ralph_loop`) on the tip after T8, with at most
   one re-request and only on NO_RESULT. Then `promote-target --dry-run`, synthesis, closure and `stop-early`.
+  - Timestamp correction: the two entries above were first written as 20:40Z and 20:45Z, estimates made ahead of time. The
+    event log shows T8 dispatched at 20:24:17Z (event 358); the times are now corrected. The wall ends ≈ 00:54Z.
