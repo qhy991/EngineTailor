@@ -1023,3 +1023,12 @@ Manager-owned fixes before Stage 3:
 - xctrace for workers.
 
 **Next:** `stop-early` → `promote-target --dry-run --qualification-task native-final-qualification-s2d` (output recorded below).
+- 06:42Z **`stop-early`:** `stopped_incomplete`, with 2.86 h of wall unused. The clock, counters and direction coverage are
+  preserved.
+- 06:43Z **`promote-target --dry-run --qualification-task native-final-qualification-s2d`: rc 0.**
+  - Integration commit `e02a1307` on `campaign/inkling2-native-m5ultra-stage2` → `target/inkling2-native-m5ultra-v1`.
+  - Substrate `0676aa5b`.
+  - Changed paths: `native.py` and `vendor/{fused_glue,kernels,model_impl,mtp_draft,prefill_attention}.py`.
+  - Record: `continuation/stage2-promote-target-dry-run.json`.
+  - **No real promotion was run** (not authorized).
+- **Stage-2 closure complete.** The successor draft (`successor-draft/`) is not applied and awaits owner review.
