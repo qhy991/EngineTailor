@@ -715,3 +715,23 @@ dispositioned except `native-mtp-stage2` (eligible).
 - 01:13Z **`native-prefill-glue-b` dispatched** (ralph_loop, 260 min → ≈ 05:34Z; full trial by ≈ 04:24Z).
   - Ff to `416e1632`, then R2 loop-message glue (≈ 50 ms per chunk), optional R3, then six-cell identity, then fast + full.
   - If R2 is not committed by +150 min, judge R1 alone.
+- 02:42Z **`native-prefill-glue-b`: ENABLE, merged** → Stage-2 tip **`af5b9d2a`** (tree == `9adf985b`).
+  - Exact one-pass prefill glue: R1 short convs, R2 loop-message head/tail, R3 norms/clips/gate_out/residual.
+  - **Ledger trial 34** (full): **ADMITTED 453.10 s (−2.55% vs trial 32; −35.62% vs oMLX MTP-off)**. Every TTFT −15.4..−19.8%
+    (e100k TTFT 29.35 → 24.62 s in-process), TPOT −0.3%, SEMANTIC 7/7, 0 garbled, GATE + CONTROL PASS. Judge output texts are
+    equal to trial 32 on 18/18 records.
+  - The `ralph_loop` deviation worked: done in 88 min.
+  - Counters: 23 / 3 WIN / 6 ENABLE / 7 STOP. Review `supported`.
+- Decode is now **88.1%** of the suite. The e100k cells are 215 s; e100k TPOT 17.9-19.2 ms vs e1k 13.0-13.4 ms, i.e. ≈ 5 ms per
+  token is context-dependent full-attention verify.
+- 02:44Z **unit 8 `native-verify-attention-exact-a` dispatched** (`ralph_loop`, same reason as unit 7b; 200 min → 06:05Z;
+  full trial by ≈ 05:15Z).
+  - R0: one-command-buffer price of verify attention vs a K/V streaming floor. STOP if within 1.5× or < 20%.
+  - R1: remove the non-arithmetic overhead with `array_equal` per visit and for logits/state.
+  - Then six-cell full-length identity, then fast + full.
+- **Closure.** Then, right after unit 8's terminal event:
+  - (1) `native-final-qualification-s2` (read-only, archive_only, `ralph_loop`, exact tip; one full trial ≈ 30 min);
+  - (2) `promote-target --dry-run`;
+  - (3) frontier synthesis + next-continuation draft;
+  - (4) closure report;
+  - (5) stop-early. Target: done before 08:30Z.
