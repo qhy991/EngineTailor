@@ -6,12 +6,20 @@
  "start_utc": "<OWNER: continuation start, after Stage 2 is terminal>",
  "deadline_utc": "<OWNER: start + additional_wall_hours>",
  "source_search_cutoff_utc": "<OWNER: deadline minus >= 120 min>",
- "additional_wall_hours": "<OWNER: suggested 12-16, see SUCCESSOR-PLAN.md>",
+ "additional_wall_hours": "<OWNER: suggested 12, see SUCCESSOR-PLAN.md>",
  "final_reserve_minutes": 120,
  "max_parallel_metal_workers": 1,
  "qualified_starting_source": "e02a1307ba8f5c3a05f3eb4457152f2e6608d42a",
  "historical_contracts_unchanged": true,
  "original_frozen_answers_preserved": true,
  "reserve_use": "exact-tip read-only final qualification (budget two judge attempts: the semantic-arm race voided 2 of the last 12 full trials), promote-target --dry-run, frontier synthesis and closure report",
- "suggested_allocation_minutes": "<filled from the timeline roofline: see SUCCESSOR-PLAN.md>"
+ "suggested_allocation_minutes": {
+  "metal_system_trace_outside_worker_seatbelt": 60,
+  "verify_expert_path_fused_per_visit": 240,
+  "dense_multirow_gemv": 180,
+  "mtp_depth_resweep": 60,
+  "replan_and_slack": 60,
+  "final_exact_tip_qualification_two_judge_attempts": 120
+ },
+ "scope": "decode verify GPU kernel efficiency on the Stage-2 tip (experts, dense gemv, e100k attention) and MTP depth; prefill and glue/host cuts excluded by the measured roofline"
 }

@@ -1,0 +1,15 @@
+{
+ "schema_version": 1,
+ "task_slug": "native-stage2-timeline-a",
+ "plan_sha256": "df716eb6f8678fb6bc23c7d36f97d557653adb5063a53c469b54f0fc841ddb39",
+ "candidate_commit": "e02a1307ba8f5c3a05f3eb4457152f2e6608d42a",
+ "conclusion": "supported",
+ "reason": "Worker report (handoff-validated, salvaged after a host cleanup race): verify cycle GPU-paced ~91%, 2.3-2.8x its byte floor; e100k verify residue attributed to in-chain expert qmv and dense multirow gemv under-utilization (residue 0.15-3.3 ms); prefill 1.40x floor. The Metal System Trace part was not measurable: xctrace aborts inside the hmz worker seatbelt.",
+ "next_action": "Stage-2 closure; successor directions ordered by the roofline (verify expert fusion, dense gemv, e100k attention, depth sweep; trace from outside the seatbelt first).",
+ "recipe_disposition": "Candidate lesson: on M5 Ultra MLX 0.32.4 the exact MTP verify runs its small gemv/qmv chain at ~35-40% of achievable bandwidth; further glue cuts are below the bar.",
+ "observed_gain_percent": null,
+ "evidence_paths": [
+  "campaigns/inkling2-native-m5ultra/evidence/timeline-salvage/worker-RESULT.md",
+  "campaigns/inkling2-native-m5ultra/evidence/timeline-salvage/timeline-summary.json"
+ ]
+}

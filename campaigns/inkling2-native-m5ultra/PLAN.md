@@ -952,3 +952,74 @@ dispositioned except `native-mtp-stage2` (eligible).
     (`cli.py:1099`), so no resume is needed for closure.
   - Closure is pre-written during the run: synthesis, closure report, successor draft. Remaining after the run:
     `stop-early` → `promote-target --dry-run --qualification-task native-final-qualification-s2d`.
+- 06:39Z **`native-stage2-timeline-a`: archived as "Humanize execution inconclusive"**, although the worker's report passed
+  `worker_handoff` (ready at 06:39:06Z).
+  - Cause: a host cleanup race in the manager's own `_HandoffGate` path. A signal reached the worker host during
+    `executor.stop()`, so `InterruptedError` became `cleanup_error` and `finalize()` refused the draft.
+  - The report is salvaged verbatim: `evidence/timeline-salvage/` (README, SHA256SUMS).
+  - Direction `native-stage2-timeline` → tested_stop.
+  - Counters: 30 / 3 WIN / 7 ENABLE / 13 STOP, consecutive 3 → `replan_required`. Closure follows; no resume.
+  - xctrace aborted inside the worker seatbelt (`xctrace-blocker.txt`), so the deliverable is an **in-process roofline**:
+    - verify GPU-paced at 2.3-2.8× its byte floor;
+    - prefill 1.40×;
+    - owner answer: keep optimizing only with a structural decode lever.
+  - **Deviation recorded:** no named-kernel Metal timeline was produced. The manager does not run one itself: it would be a
+    model-loading worker job on `main`'s session, and no closure decision depends on it. It is successor item 5.
+
+## CLOSURE REPORT: Stage 2, MTP on (manager, 2026-11-25T06:55Z)
+
+**Result.**
+- Stage-2 integration tip **`e02a1307`** (tree == `9207350d`). Final exact-tip qualification
+  **`native-final-qualification-s2d`**: judge **trial 40 ADMITTED, 432.18 s**.
+  - **−38.59% vs oMLX MTP-off** (703.78 s, the judge's baseline);
+  - **−39.85% vs oMLX MTP-on** (718.53 s, the OBJECTIVE stage-2 comparison);
+  - −28.27% vs the Stage-1 tip's qualification (trial 19, 602.47 s).
+- Semantic PASS 7/7, 0 garbled, every cell TTFT 27-47% below oMLX, GATE + CONTROL PASS, verify ALL GREEN.
+- MTP depth 2 (DSpark draft) is on by default and token-identical to MTP-off.
+- **OBJECTIVE stage 2 is met:** MTP-on native beats oMLX MTP-on by 39.85% under the trusted judge. That is far above the 3%
+  bar, with no cell TTFT regression.
+
+**Integrations** (8 tasks → tip; every one is an ADMITTED full trial on the exact tree):
+
+| tip | change | trial | suite (s) |
+|---|---|---|---|
+| `f9d088a4` | L-row verify envelope (MTP off) | 24 | 598.72 |
+| `3614e26a` | **exact MTP verify, MTP on** (WIN) | 26 | 503.12 |
+| `08f95cab` | tile-major verify expert qmv | 28 | 488.55 |
+| `f00c5f65` | fused prefill MoE un-sort/combine | 30 | 482.44 |
+| `1bcbd3e5` | exact decode glue fusions | 32 | 464.96 |
+| `af5b9d2a` | exact prefill glue kernels | 34 / 38 | 453.10 / 461.67 |
+| `e02a1307` | exact verify attention (via pre-registered same-host test) | 36 / **40** | 431.88 / **432.18** |
+
+**Process record:**
+- **Counters:** 30 dispatched / 3 WIN / 7 ENABLE / 13 STOP. Two replans (14:05Z, 05:10Z); neither streak contained a
+  scientific stop.
+- **Host drift was measured, not assumed.** The unchanged tree moved +1.9% (trial 34 → 38). The pre-registered rule
+  (`PREREG-verify-attention-drift-20261125T0410Z.md` + erratum + amendment 2 + Result) integrated `9207350d`. The script was
+  committed before R, and three independent instruments agree.
+- **Two judge trials voided** (37, 39) by a judge-internal race: the semantic arm starts while the SIGKILLed teacher-forced
+  control arm still holds ≈ 60 GB wired (sampler, PLAN 05:46Z). Each was re-run once, by a pre-committed rule.
+- **Deviations from the 0940 flow note:**
+  - the confirm task used `ralph_loop` (PLAN 05:10Z);
+  - `-s2`/`-s2b` were dispatched without `hmz_max_cost` (PLAN 05:12Z).
+- **Not done (not authorized):** real `promote-target` / `publish-target` / `qualify-target`. No acceptance-semantics
+  change; no edit to any dispatched contract.
+
+**Frontier:** `evidence/FRONTIER-SYNTHESIS.md`, Stage-2 section.
+- Decode is 87% of the suite and GPU-kernel-efficiency-bound: the verify is 2.3-2.8× its byte floor, driven by the
+  in-chain expert qmv and the dense gemv.
+- Prefill is 1.40× its floor.
+- Priced remaining gain: ≤ 58% (roofline), ≈ 26% realistic. A structural decode lever is required.
+
+**Successor:** `successor-draft/` (Stage 3; spec bound to `e02a1307` / `-s2d`; **not applied**). Owner decisions:
+- clock;
+- judge arm sequencing;
+- whether to promote first;
+- read-only tasks vs `max_consecutive_stops`;
+- the integration-rule template field.
+
+Manager-owned fixes before Stage 3:
+- the hmz cleanup race;
+- xctrace for workers.
+
+**Next:** `stop-early` → `promote-target --dry-run --qualification-task native-final-qualification-s2d` (output recorded below).
