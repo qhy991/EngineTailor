@@ -1,0 +1,33 @@
+{
+ "schema_version": 2,
+ "task_path": "campaigns/inkling2-native-m5ultra/tasks/native-verify-attention-exact-confirm.md",
+ "task_slug": "native-verify-attention-exact-confirm",
+ "direction_id": "native-verify-attention-exact",
+ "base_commit": "af5b9d2a926e5c7f7e1589bce57fbc068b658f84",
+ "purpose": "optimization",
+ "hypothesis": "Integration of 9207350d: under the pre-registered same-host rule (C = trial 36, R = trial 38) every cell passes TTFT <= 1.02 x R and TPOT <= R, so a no-trial confirmation passes gate_native_judge and merges as ENABLE.",
+ "measurement_boundary": "existing judge ledger rows 34, 36, 38; mechanical pre-registered rule; gate_native_judge + control on HEAD 9207350d",
+ "state_protocol": "no source change, no model load, no judge request",
+ "metric_name": "suite_request_latency_s",
+ "expected_gain_percent": [
+  4.6,
+  6.5
+ ],
+ "cost_minutes": {
+  "worker": 30,
+  "verification": 5
+ },
+ "falsifier": "The worker's mechanical check disagrees with prereg-verify-attention-result-trial38.json, any cell fails T or P, any TTFT vs oMLX > +2%, or gate/control not PASS.",
+ "selection_reason": "The pre-registered test integrates an already admitted 4.7-6.5% decode/verify gain; every later measurement (timeline, final qualification) should run on it.",
+ "alternatives": [
+  {
+   "option": "Re-file unit 8's regressions field as none",
+   "reason_not_selected": "That field correctly reported the cross-time reading vs trial 34; the manager does not rewrite worker reports. A confirm applying the pre-registered rule is auditable."
+  }
+ ],
+ "evidence_paths": [
+  "campaigns/inkling2-native-m5ultra/evidence/PREREG-verify-attention-drift-20261125T0410Z.md",
+  "campaigns/inkling2-native-m5ultra/evidence/prereg-verify-attention-result-trial38.json",
+  "campaigns/inkling2-native-m5ultra/evidence/REPLAN-20261125T0515Z-stage2.md"
+ ]
+}
