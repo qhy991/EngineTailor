@@ -88,20 +88,33 @@ def _utc(value: str) -> dt.datetime:
 def campaign_deadline(campaign: Path) -> dt.datetime | None:
     """The campaign's own end, or None when it has not recorded one yet.
 
-    A continuation records its window in ``continuation/budget.json``; before
-    one, the same value is the last entry of ``campaign_state.json``.
+    Every owner-authorized stage records its window twice: as a row of
+    ``campaign_state.json`` ``continuations`` (written by ``campaign continue``)
+    and in that stage's committed budget. The first stage's budget lives at
+    ``continuation/budget.json``; later stages use their own directory, e.g.
+    ``continuation-stage3/budget.json``. The latest deadline across all of them
+    is the window in force: reading only the first budget kept a stage-3 judge on
+    the stage-2 end, which is the dead-queue failure this follow mode exists to
+    prevent.
     """
-    budget = Path(campaign) / "continuation" / "budget.json"
-    if budget.is_file():
-        value = json.loads(budget.read_text()).get("deadline_utc")
+    campaign = Path(campaign)
+    found: list[dt.datetime] = []
+    for budget in sorted(campaign.glob("continuation*/budget.json")):
+        try:
+            value = json.loads(budget.read_text()).get("deadline_utc")
+        except (OSError, ValueError):
+            continue
         if value:
-            return _utc(value)
-    state = Path(campaign) / "campaign_state.json"
+            found.append(_utc(value))
+    state = campaign / "campaign_state.json"
     if state.is_file():
-        rows = json.loads(state.read_text()).get("continuations") or []
-        if rows and rows[-1].get("deadline_utc"):
-            return _utc(rows[-1]["deadline_utc"])
-    return None
+        try:
+            rows = json.loads(state.read_text()).get("continuations") or []
+        except (OSError, ValueError):
+            rows = []
+        found.extend(_utc(row["deadline_utc"]) for row in rows
+                     if isinstance(row, dict) and row.get("deadline_utc"))
+    return max(found) if found else None
 
 
 def parse(path: Path) -> dict:

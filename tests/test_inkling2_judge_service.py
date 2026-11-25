@@ -104,5 +104,62 @@ class QueueTests(unittest.TestCase):
         self.assertEqual(service.request("c-1", COMMIT, "fast", None, False, 1), 3)
 
 
+class CampaignDeadlineTests(unittest.TestCase):
+    """The followed window is the latest stage's, wherever that stage keeps its budget."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.campaign = Path(self.tmp.name) / "c"
+        self.campaign.mkdir()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def budget(self, directory, deadline):
+        path = self.campaign / directory / "budget.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"deadline_utc": deadline}))
+
+    def state(self, *deadlines):
+        (self.campaign / "campaign_state.json").write_text(json.dumps(
+            {"continuations": [{"stage": f"s{i}", "deadline_utc": d} for i, d in enumerate(deadlines)]}))
+
+    def test_none_without_any_record(self):
+        self.assertIsNone(service.campaign_deadline(self.campaign))
+
+    def test_a_later_stage_budget_outranks_the_first_continuation_budget(self):
+        # The stage-3 shape: continuation/ holds stage 2, continuation-stage3/ holds stage 3.
+        self.budget("continuation", "2026-11-25T09:34:14Z")
+        self.budget("continuation-stage3", "2026-11-26T08:42:39Z")
+        self.assertEqual(service.campaign_deadline(self.campaign),
+                         service._utc("2026-11-26T08:42:39Z"))
+
+    def test_the_state_row_alone_extends_past_a_stale_budget(self):
+        self.budget("continuation", "2026-11-25T09:34:14Z")
+        self.state("2026-11-25T09:34:14Z", "2026-11-26T08:42:39Z")
+        self.assertEqual(service.campaign_deadline(self.campaign),
+                         service._utc("2026-11-26T08:42:39Z"))
+
+    def test_unreadable_records_are_skipped_not_fatal(self):
+        (self.campaign / "continuation").mkdir()
+        (self.campaign / "continuation" / "budget.json").write_text("{not json")
+        (self.campaign / "campaign_state.json").write_text("{half")
+        self.budget("continuation-stage3", "2026-11-26T08:42:39Z")
+        self.assertEqual(service.campaign_deadline(self.campaign),
+                         service._utc("2026-11-26T08:42:39Z"))
+
+    def test_serve_follows_the_later_stage_when_the_until_is_stale(self):
+        stale = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=1)
+        live = dt.datetime.now(dt.timezone.utc) + dt.timedelta(seconds=1)
+        self.budget("continuation", stale.isoformat())
+        self.budget("continuation-stage3", live.isoformat())
+        with mock.patch.object(service, "QUEUE", Path(self.tmp.name) / "q"), \
+                mock.patch.object(service.judge, "load_config", return_value={"evidence_root": self.tmp.name}):
+            service.serve(Path("cfg"), stale, poll_seconds=0.2, campaign=self.campaign)
+            status = json.loads((service.QUEUE / "status.json").read_text())
+        self.assertEqual(service._utc(status["until"]), live)
+        self.assertTrue(status["until_source"].startswith("campaign:"))
+
+
 if __name__ == "__main__":
     unittest.main()
