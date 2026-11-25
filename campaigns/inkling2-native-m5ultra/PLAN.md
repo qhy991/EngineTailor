@@ -1251,3 +1251,18 @@ Manager-owned fixes before Stage 3:
   - R0 prices the recoverable build+encode idle; STOP if < 0.8 ms per untraced e1k cycle.
   - R1: async-submit every N visits (pre-registered N sweep). Optional R2: a cheaper Python build.
   - Dispatches used: 6 of 10. The source-search cutoff is 06:42Z (14.5 h).
+- 16:35Z **Capture-service shader-name misses: diagnosed as far as CPU-only evidence allows.**
+  - The 3 named and 3 unnamed captures used the same bound template (sha `254a039f…`), the same GPU registry id and the same
+    recording settings ("Shader Timeline: Enabled"). They share table schemas and end reason ("Target app exited").
+  - Two e1k requests with identical settings got 0 rows (10:06Z) and then 227,644 rows (14:02Z).
+  - So the miss is machine state at capture time, not service configuration. Inferred, not verified: contention for a
+    host-wide profiler resource. Not fixed; receipts already report `metal-shader-profiler-intervals` rows, so a worker sees a
+    miss and may re-request.
+- **New direction `native-mtp-draft-cost`** (manager_source_hypothesis, `--depends-on native-verify-build-pipelining`).
+  - Mechanisms: a draft-only q8/q4 copy of the shared lm_head (926 MB per block, ~0.8 ms), lm_head over only the k verified
+    rows, and fusion of the draft's ~200 primitives.
+  - Token identity is guaranteed by the exact verify; acceptance is measured.
+  - It waits on T5 because the draft's GPU time is currently hidden under the host build.
+- **Remaining budget:** 4 dispatches (6 of 10 used) and 14 h to the cutoff.
+  - Plan: T5 (≈ 20:15Z), then T6 by T5's result (draft cost if pipelining landed; otherwise a third glue round + expert w2),
+    then T7, then the final exact-tip qualification (two attempts budgeted) before the reserve ends, then closure.
