@@ -735,3 +735,10 @@ dispositioned except `native-mtp-stage2` (eligible).
   - (3) frontier synthesis + next-continuation draft;
   - (4) closure report;
   - (5) stop-early. Target: done before 08:30Z.
+- 03:25Z **observer finding on xctrace verified** (`evidence/XRTRACE-VERIFICATION-manager-20261125.md`).
+  - xctrace works: Time Profiler and Metal System Trace record, with metal tables, when `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` is set. The system xcode-select points at CommandLineTools.
+  - "Broken since 27.2.1" is **refuted**. The cause of the 11-23 aborts is undetermined: the observer's "no metal tables
+    without DEVELOPER_DIR" mode was not reproduced by the manager.
+  - `native-decode-dispatch-fusion` → **subsumed** by `native-decode-glue-fusion-exact` (not reopened: its open question was
+    priced and acted on in unit 6).
+  - Coverage and synthesis corrected. Unit 8's immutable contract is left as is; its instrument is valid.
