@@ -41,7 +41,7 @@ import subprocess
 import sys
 
 JUDGE_CONFIG = Path.home() / ".config" / "enginetailor" / "inkling2-native-judge" / "judge.json"
-JUDGE_CONFIG_SHA256 = "7f6c42ef718c74c8bdd2b9bb6034b6c3492a999912f17687fbdc1bdf06af5eee"
+JUDGE_CONFIG_SHA256 = "5e9eb3cac356e8d6f9685acc7ff3bdfef0e144ef96f33b48627fc5c2bc5bf3a7"
 ENGINE = "enginetailor-native"
 SCHEMA = "enginetailor.inkling2-native-trial.v1"
 TIER = "full"
