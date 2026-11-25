@@ -837,3 +837,23 @@ dispositioned except `native-mtp-stage2` (eligible).
      - s2b: read-only by convention.
      - `max_consecutive_stops` is left unchanged. The stage budget is committed, at most 2-3 tasks remain in ≈ 4.8 h, and a
        stated replan per streak is the auditable route.
+- 04:50Z **The owner asked for the timeline directly** (relayed by the observer). Purpose: the gap to roofline, to decide
+  whether to keep optimizing. It is now a decision deliverable.
+  - **The body is amended** (`planning-drafts/timeline-task-body.md`):
+    - the owner's question;
+    - an in-process roofline: achievable bandwidth and matmul throughput, bytes per step and per verify, FLOPs per
+      prefill chunk, gap = GPU / floor;
+    - attribution of the ≈ 12.8 ms unattributed e100k verify residue;
+    - a priced continue/stop paragraph;
+    - 90 min.
+  - It still uses xctrace with `DEVELOPER_DIR`, `--attach`.
+  - **Order, decided now:**
+    - If the rule integrates: replan → confirm (no trial, ≈ 15 min, before the 07:34Z cutoff) → **timeline on the new
+      tip** → the fresh exact-tip qualification in the final reserve. That qualification starts ≤ 07:40Z, with ≥ 85 GB free
+      and ≥ 5 min after the timeline's model exits.
+    - If not: replan → timeline on `af5b9d2a`, which s2b qualifies.
+  - **The fresh qualification is not dropped.** `orchestrate/campaign/promotion.py:52-90` needs a read-only qualification task
+    whose base is exactly the integration tip. Trial 36 is on the exact commit, but it comes from a source task, so it cannot
+    serve. The owner's authorization also reserves the final 2 h for it.
+  - **If the schedule slips,** the timeline's time box shrinks: the manager stops it by 07:40Z at the latest. Neither
+    deliverable is dropped.
