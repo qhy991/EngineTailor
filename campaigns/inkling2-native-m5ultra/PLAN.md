@@ -898,3 +898,14 @@ dispositioned except `native-mtp-stage2` (eligible).
   flow note ("set hmz_max_cost on every task"). Neither overran, and both were ralph_loop and read-only. The `-s2c` (60) and
   timeline (150) contracts carry it. The generator is `/tmp/manager-gen/gen_tasks.py`; its output files are committed at
   dispatch.
+- 05:13Z **`native-verify-attention-exact-confirm`: ENABLE, verify ALL GREEN, MERGED.**
+  - New Stage-2 integration tip: **`e02a1307`**. Its tree `ac8bbe29` equals that of `9207350d`, which judge trial 36
+    ADMITTED at 431.88 s (−38.63% vs oMLX MTP-off).
+  - The worker's own mechanical check agrees with the committed result 6/6. 431.88 s misses the 430.45 s WIN bar, so the
+    class is ENABLE.
+  - Counters: 27 / 3 WIN / 7 ENABLE / 10 STOP, consecutive reset to 0.
+- 05:14Z **`native-final-qualification-s2c` dispatched** (read-only, `ralph_loop`, `hmz_max_cost` 60, 75 min, base
+  `e02a1307`, ≥ 85 GB precheck). The direction was reopened for it.
+  - The manager memory sampler was restarted, with the pid-parse fix, to cover all arms:
+    `~/Research/inkling2-native-external-evidence/manager-memsample-s2c/`.
+  - The timeline contract and its plan are recorded and ready (base `e02a1307`). It is dispatched after `-s2c`.

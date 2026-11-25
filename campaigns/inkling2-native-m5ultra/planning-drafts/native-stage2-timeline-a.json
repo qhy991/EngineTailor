@@ -1,0 +1,23 @@
+{
+ "schema_version": 2,
+ "task_path": "campaigns/inkling2-native-m5ultra/tasks/native-stage2-timeline-a.md",
+ "task_slug": "native-stage2-timeline-a",
+ "direction_id": "native-stage2-timeline",
+ "base_commit": "e02a1307ba8f5c3a05f3eb4457152f2e6608d42a",
+ "purpose": "diagnostic",
+ "hypothesis": "A Metal System Trace of the Stage-2 tip (MTP on) plus an in-process roofline locates the decode/verify gap: the e100k verify residue (~12.8 ms before units 6-8) is attributable by kernel or host gap, and decode sits at a measurable multiple of its bandwidth floor while prefill is near its floor.",
+ "measurement_boundary": "one model process under the accelerator lock; xctrace --attach with DEVELOPER_DIR; phases e1k decode, e100k decode, one e100k prefill chunk; untraced overhead runs; in-process bandwidth/matmul microbenchmarks; no judge request",
+ "state_protocol": "read-only; no source change; traces outside the worktree with a manifest",
+ "metric_name": "suite_request_latency_s",
+ "expected_gain_percent": [0.0, 0.0],
+ "cost_minutes": {"worker": 90, "verification": 5},
+ "falsifier": "The traces cannot attribute the e100k verify residue, or the measured GPU time contradicts the in-process prices by > 20% without explanation.",
+ "selection_reason": "Owner asked directly for the timeline to see the gap to roofline and decide whether to keep optimising; no other decision input is missing.",
+ "alternatives": [
+  {"option": "Observer's evidence-only roofline estimate", "reason_not_selected": "Useful cross-check, but it cannot measure GPU-busy fraction, per-encoder distribution or overlap, which only a timeline gives."}
+ ],
+ "evidence_paths": [
+  "campaigns/inkling2-native-m5ultra/evidence/XRTRACE-VERIFICATION-manager-20261125.md",
+  "campaigns/inkling2-native-m5ultra/evidence/s2u4-salvage/r0/price-verify.json"
+ ]
+}
