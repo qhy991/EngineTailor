@@ -1380,3 +1380,23 @@ Manager-owned fixes before Stage 3:
   one re-request and only on NO_RESULT. Then `promote-target --dry-run`, synthesis, closure and `stop-early`.
   - Timestamp correction: the two entries above were first written as 20:40Z and 20:45Z, estimates made ahead of time. The
     event log shows T8 dispatched at 20:24:17Z (event 358); the times are now corrected. The wall ends ≈ 00:54Z.
+- 22:09Z **T8 `native-mtp-draft-cost-b`: STOP (integration rule), verify ALL GREEN, archived.** The tip stays `74875921`.
+  Counters 39 / 6 / 10 / 16 STOP, consecutive 1.
+  - R1 BF16 draft layers passed the 256-token paired rule (+0.75%).
+  - Both full trials (56: 322.76 s, 57: 323.04 s) put **every cell's TPOT +0.5..+1.05% above R** (trial 54). Judge texts
+    are identical.
+  - R2 exact draft glue: +0.010% (3/5 pairs), rejected.
+  - **Manager error:** the draft layers are already affine q8 as loaded. The "262 MB FP32" in the T8 plan was packed uint32
+    q8 data (inventory `nbytes/size` = 4), not FP32. The lever did not exist as priced. Review `falsified`.
+  - **Worker deviation, disclosed and judged harmless.**
+    - A stray unit test was committed outside `source_change_paths` and then removed (`fc3693d1`, empty runtime diff).
+    - A second full trial was run under a rule written before the first returned: take the lower of the two classes.
+    - Trial 56 alone already gives STOP, so the deviation cannot have helped. It used one extra judge slot (~25 min) and
+      nothing else.
+- **Dispatch budget exhausted except one** (39 of the cumulative 40; Stage 3's 10th). Remaining wall: ≈ 8.5 h to the 06:42Z
+  cutoff. Per the template ("do not idle to the wall"), the last dispatch is the exact-tip qualification, now.
+- 22:15Z **`native-final-qualification-s3` dispatched** (read-only, `ralph_loop`, cap 60, 110 min).
+  - Tip **`74875921`**: same tree as trial 54 (320.57 s); previous tip trial 52.
+  - At most two judge requests; the second only on NO_RESULT, never after a measured verdict.
+  - Then: `promote-target --dry-run --qualification-task native-final-qualification-s3`, frontier synthesis (drafted),
+    closure report, `stop-early`.

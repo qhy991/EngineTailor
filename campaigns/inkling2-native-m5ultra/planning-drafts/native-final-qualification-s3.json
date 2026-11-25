@@ -1,0 +1,31 @@
+{
+ "schema_version": 2,
+ "task_path": "campaigns/inkling2-native-m5ultra/tasks/native-final-qualification-s3.md",
+ "task_slug": "native-final-qualification-s3",
+ "direction_id": "native-final-qualification-s3",
+ "base_commit": "7487592175273268d7ce25c0ae2ceed8422997f6",
+ "purpose": "qualification",
+ "hypothesis": "The exact Stage-3 integration tip 74875921 is ADMITTED at full tier and restated GATE PASS (same tree as trial 54, 320.57 s).",
+ "measurement_boundary": "one full native judge trial on the exact tip (a second only on NO_RESULT); gate_native_judge + negative control; drift table vs the same-tree and previous-tip trials",
+ "state_protocol": "read-only; no source change, no model load by the worker",
+ "metric_name": "suite_request_latency_s",
+ "expected_gain_percent": [
+  53.5,
+  55.5
+ ],
+ "cost_minutes": {
+  "worker": 110,
+  "verification": 5
+ },
+ "falsifier": "The deciding trial is not ADMITTED, both attempts return no measurement, or gate_native_judge does not print GATE PASS on 74875921.",
+ "selection_reason": "promote-target requires an exact-tip, read-only, archive-only, fully covered, independently verified qualification; the owner reserved the final window and two judge attempts for it.",
+ "alternatives": [
+  {
+   "option": "Promote on the same-tree trial alone",
+   "reason_not_selected": "gate_native_judge binds the exact commit and promotion.py requires a qualification task based on the integration tip."
+  }
+ ],
+ "evidence_paths": [
+  "campaigns/inkling2-native-m5ultra/OWNER-AUTHORIZATION-20261125-continuation-24h-stage3.md"
+ ]
+}

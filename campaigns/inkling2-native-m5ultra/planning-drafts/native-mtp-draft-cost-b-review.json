@@ -1,0 +1,12 @@
+{
+ "schema_version": 1,
+ "task_slug": "native-mtp-draft-cost-b",
+ "plan_sha256": "610a1f46225062d15d2d27247e3e7a37c29456a416f088dd4258405b0a90327c",
+ "candidate_commit": "fc3693d13febd5b6f05870ea9793e13567442196",
+ "conclusion": "falsified",
+ "reason": "Manager premise wrong: the draft's layer weights are already affine q8 as loaded (packed uint32, 4 bytes per element in the parameter inventory's nbytes/size, which the manager misread as FP32). R0: propose(steps=2) 1.507 ms one-buffer at e1k; BF16 layers 1.617, q8+rnn_proj 1.499, q4 1.425. R1 BF16 passed the 256-token paired rule (+0.75%) but both full judge trials (56: 322.76 s, 57: 323.04 s) put every cell TPOT +0.5..+1.05% above R (trial 54): integration rule fails, STOP. R2 exact draft glue +0.010% (3/5 pairs), rejected. Judge texts identical to trial 54 (18/18). Worker deviation disclosed: a stray test file committed outside source_change_paths, removed in fc3693d1 (empty runtime diff), second full trial under a pre-registered lower-of-two-classes rule written before full-1 returned; full-1 alone is STOP, so the deviation cannot have helped.",
+ "next_action": "No optimization dispatch remains (39 of 40); final exact-tip qualification of 74875921, then closure.",
+ "recipe_disposition": "Measurement lesson: a parameter inventory's nbytes/size does not give dtype for MLX quantized weights (packed uint32); read the module's quantization config. Paired 256-token wins of +0.75% did not survive the full suite here; the full judge remains decisive.",
+ "observed_gain_percent": -0.77,
+ "evidence_paths": ["runs/native-mtp-draft-cost-b/RESULT.md"]
+}
