@@ -1069,3 +1069,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-11-25T01:13:16Z campaign-archive **native-prefill-glue-a** [evidence-only] head=416e1632 — rlar reviewer declared done after actor turn 1 (flow returned, 34 min in) with no judge trial or RESULT; R1 fused prefill short convs committed as 416e1632 (array_equal 1536/1536, paired e100k TTFT +7 (outcome not counted; directions unchanged)
 
 - 2026-11-25T02:42:12Z campaign-merge **native-prefill-glue-b** [ENABLE] gate=PASS suite_request_latency_s 464.96->453.1 — Exact one-pass prefill glue kernels (R1 short convs, R2 loop-message head/tail, R3 norms/clips/gate_out/residual) default ON with kill switches RUNTIME_P_FUSED_
+
+- 2026-11-25T04:03:39Z campaign-merge **native-verify-attention-exact-a** [ENABLE] gate=PASS suite_request_latency_s 453.1->431.88 — Exact verify attention, pass 1 with the L verify rows of a (KV head, block) in one threadgroup (RUNTIME_V_XATTN_ROWS, default on) at 9207350d. Bit-exact: 48/48 
