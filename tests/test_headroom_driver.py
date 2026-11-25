@@ -28,13 +28,15 @@ class FakeClock:
 
 
 def record(clock, rec, name, cycles):
-    """Run `cycles` = [(build, encode, wait, host, fields)] in seconds through rec's phase `name`."""
+    """Run `cycles` = [(build, encode, wait, host, k, accepted)] in seconds through rec's phase `name`."""
     with rec.phase(name) as ph:
-        for build, encode, wait, host, fields in cycles:
-            rec.cycle(k=fields.get("k"))
-            for boundary, d in zip(driver.BOUNDARIES, (build, encode, wait, host)):
+        for build, encode, wait, host, k, accepted in cycles:
+            rec.cycle(k=k)
+            for boundary, d in zip(("build", "encode", "wait"), (build, encode, wait)):
                 clock.t += d
-                rec.mark(boundary, **({"a": fields["a"]} if boundary == "host" and "a" in fields else {}))
+                rec.mark(boundary)
+            clock.t += host
+            rec.mark("host", a=accepted)
     return ph
 
 
@@ -51,7 +53,7 @@ class Recorder(unittest.TestCase):
             return json.loads(p.read_text())
 
     def test_json_shape(self):
-        record(self.clock, self.rec, "x_untraced", [(0.001, 0, 0, 0, {})])
+        record(self.clock, self.rec, "x_untraced", [(0.001, 0, 0, 0, None, None)])
         js = self.roundtrip()
         self.assertEqual(js["schema"], "enginetailor.headroom.driver.v1")
         self.assertEqual((js["commit"], js["mode"], js["env"]), ("abc", "prod", {"X": "1"}))
@@ -60,7 +62,7 @@ class Recorder(unittest.TestCase):
 
     def test_cycles_correlate_onto_the_trace_clock(self):
         # c0 starts at the phase anchor; c1 starts 0.5 ms after c0's host ends (time outside a cycle is not logged)
-        record(self.clock, self.rec, "x_TRACED", [(0.002, 0.001, 0.003, 0.0005, {"k": 2, "a": 1})])
+        record(self.clock, self.rec, "x_TRACED", [(0.002, 0.001, 0.003, 0.0005, 2, 1)])
         self.clock.t += 0.0005
         with self.assertRaises(ValueError):          # one phase name, one record
             record(self.clock, self.rec, "x_TRACED", [])
@@ -78,9 +80,9 @@ class Recorder(unittest.TestCase):
         self.assertAlmostEqual(analysis.phase_cycle_mean_ms(ph, 0), 6.5)
 
     def test_cycle_mean_skips_warmup_and_skipped_boundaries_are_zero(self):
-        cycles = [(0.010, 0, 0, 0, {}), (0.001, 0.001, 0, 0.002, {}), (0.003, 0, 0.001, 0, {})]
+        cycles = [(0.010, 0, 0, 0), (0.001, 0.001, 0, 0.002), (0.003, 0, 0.001, 0)]
         with self.rec.phase("p") as ph:
-            for build, encode, wait, host, _ in cycles:
+            for build, encode, wait, host in cycles:
                 self.rec.cycle()
                 for boundary, d in zip(driver.BOUNDARIES, (build, encode, wait, host)):
                     if d:

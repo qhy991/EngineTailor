@@ -86,12 +86,10 @@ class CycleRecorder:
         entry.update(fields)
         self._last, self._next = now, i + 1
 
-    def to_json(self):
-        return {"schema": SCHEMA, "commit": self.commit, "mode": self.mode, "env": self.env, "phases": self.phases,
-                "roofline": self.roofline}
-
     def save(self, path):
-        Path(path).write_text(json.dumps(self.to_json(), indent=1) + "\n")
+        doc = {"schema": SCHEMA, "commit": self.commit, "mode": self.mode, "env": self.env, "phases": self.phases,
+               "roofline": self.roofline}
+        Path(path).write_text(json.dumps(doc, indent=1) + "\n")
 
 
 def best_of(fn, n=5, inner=1, sync=None):
@@ -100,7 +98,9 @@ def best_of(fn, n=5, inner=1, sync=None):
     Without `sync` the calls themselves are timed. With it (a lazy framework such as MLX) the calls only build
     the work, untimed, and sync(outputs) runs it: only that is timed.
     """
-    (sync or (lambda outs: None))([fn()])
+    warm = fn()
+    if sync is not None:
+        sync([warm])
     ts = []
     for _ in range(n):
         if sync is None:

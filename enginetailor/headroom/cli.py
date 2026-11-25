@@ -206,10 +206,9 @@ def cmd_compare(a, argv):
 
 def cmd_workmodel(a):
     spec = json.loads(Path(a.rules).read_text())
-    rules = spec["rules"] if isinstance(spec, dict) else spec
-    meta = spec if isinstance(spec, dict) else {}
+    meta = spec if isinstance(spec, dict) else {"rules": spec}
     try:
-        wm = build_work_model(json.loads(Path(a.inventory).read_text()), rules,
+        wm = build_work_model(json.loads(Path(a.inventory).read_text()), meta["rules"],
                               achievable_from(json.loads(Path(a.achievable).read_text())),
                               unit=a.unit or meta.get("unit", "cycle"), label=a.label or meta.get("label", ""),
                               source=meta.get("source", ""))
