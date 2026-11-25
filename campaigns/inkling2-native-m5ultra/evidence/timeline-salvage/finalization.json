@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "slug": "native-stage2-timeline-a",
+  "candidate_commit": "e02a1307ba8f5c3a05f3eb4457152f2e6608d42a",
+  "used_worker_draft": false,
+  "handoff_passed": false,
+  "handoff_reason": "executor cleanup incomplete",
+  "execution_status": "failed"
+}

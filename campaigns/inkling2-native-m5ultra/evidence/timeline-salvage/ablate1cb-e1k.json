@@ -1,0 +1,48 @@
+{
+ "commit": "e02a1307ba8f5c3a05f3eb4457152f2e6608d42a",
+ "prompt": "e1k",
+ "cycles_used": 45,
+ "tokens_per_cycle": 1.8958333333333333,
+ "tokens_sha": "441c423cf0d64062",
+ "draft": {
+  "build_ms": 0.206,
+  "encode_ms": 0.462,
+  "gpu_ms": 2.664
+ },
+ "real": {
+  "build_ms": 2.874,
+  "encode_ms": 8.232,
+  "gpu_ms": 20.536
+ },
+ "experts": {
+  "build_ms": 2.613,
+  "encode_ms": 6.086,
+  "gpu_ms": 11.301,
+  "gpu_delta_ms": 9.235,
+  "share_of_real_gpu": 0.4497
+ },
+ "dense": {
+  "build_ms": 2.896,
+  "encode_ms": 3.836,
+  "gpu_ms": 12.237,
+  "gpu_delta_ms": 8.299,
+  "share_of_real_gpu": 0.4041
+ },
+ "attn": {
+  "build_ms": 2.515,
+  "encode_ms": 5.573,
+  "gpu_ms": 18.674,
+  "gpu_delta_ms": 1.862,
+  "share_of_real_gpu": 0.0907
+ },
+ "lmhead": {
+  "build_ms": 2.716,
+  "encode_ms": 12.789,
+  "gpu_ms": 22.691,
+  "gpu_delta_ms": -2.155,
+  "share_of_real_gpu": -0.1049
+ },
+ "sum_of_deltas_ms": 17.241,
+ "residue_ms": 3.295,
+ "peak_memory_gb": 24.351132586598396
+}

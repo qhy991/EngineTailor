@@ -1,0 +1,95 @@
+{
+ "task": "native-stage2-timeline-a",
+ "commit": "e02a1307ba8f5c3a05f3eb4457152f2e6608d42a",
+ "files": [
+  {
+   "path": "runs/native-stage2-timeline-a/ablate1cb-e1k.json",
+   "bytes": 956,
+   "sha256": "7f69b505b0e70ffcf197832c0149c386c1315ff023d07e544f8d1984c3a19315"
+  },
+  {
+   "path": "runs/native-stage2-timeline-a/ablate1cb-e1k.log",
+   "bytes": 1260,
+   "sha256": "36bce1a2fd8ee78580b9d6a3a8d45d1c184d5ae31fc01c91e3ccc397259fe97a"
+  },
+  {
+   "path": "runs/native-stage2-timeline-a/inproc-gpu1cb-attempt1-oom.log",
+   "bytes": 4287,
+   "sha256": "3bccf46612aa3ca6c2289b643cd1f1a25df8643f77bcaca205a2ec15e4a800d4"
+  },
+  {
+   "path": "runs/native-stage2-timeline-a/inproc-gpu1cb.json",
+   "bytes": 8555,
+   "sha256": "093f8ca62ed64ff97ea1ac3328aa8ab6bf19629262d3cfefe5df51366e353fe7"
+  },
+  {
+   "path": "runs/native-stage2-timeline-a/inproc-gpu1cb.log",
+   "bytes": 2902,
+   "sha256": "139d6b725061dae768d4d813a9e7b9e8ef6936dce86861388b9594b209f3f0f5"
+  },
+  {
+   "path": "runs/native-stage2-timeline-a/inproc-prod-attempt1-overflow.log",
+   "bytes": 1807,
+   "sha256": "46ca6da808d1ee3dfb1325ee3b50eee6aa874758d885b5932c7450d25f15882d"
+  },
+  {
+   "path": "runs/native-stage2-timeline-a/inproc-prod.json",
+   "bytes": 22490,
+   "sha256": "66ed8f6a3d8cfea32833c067ef82aea4720587c324bf375eb031fc2e0737893b"
+  },
+  {
+   "path": "runs/native-stage2-timeline-a/inproc-prod.log",
+   "bytes": 4313,
+   "sha256": "7110258f75ef89cf384e18c6b4f62076a57ac7c8761800f62b6587eb2c83a474"
+  },
+  {
+   "path": "runs/native-stage2-timeline-a/scripts/ablate1cb.py",
+   "bytes": 7006,
+   "sha256": "38f4c049c8bb1eec42b9db2f70f7d42b28096b77f216e6305232735b6f6ada4b"
+  },
+  {
+   "path": "runs/native-stage2-timeline-a/scripts/run-ablate.sh",
+   "bytes": 803,
+   "sha256": "77768e6ae262a12e8e0fa97547f5029968c721d04addb03aed0e0f13207e2930"
+  },
+  {
+   "path": "runs/native-stage2-timeline-a/scripts/run.sh",
+   "bytes": 1029,
+   "sha256": "94255f55643a8935ddb48f9c5abc190bd622f77cd5053d256cc0704359667e44"
+  },
+  {
+   "path": "runs/native-stage2-timeline-a/scripts/summarize.py",
+   "bytes": 7667,
+   "sha256": "4eaaf7551ecf64c34c06fd3e97c29d90dd3153004fd7c438093246ad7777216f"
+  },
+  {
+   "path": "runs/native-stage2-timeline-a/scripts/timeline.py",
+   "bytes": 16935,
+   "sha256": "86d31150e937f69613691380b670afd41cb1e31a4fbe03adcb837742b8bf7856"
+  },
+  {
+   "path": "runs/native-stage2-timeline-a/timeline-summary.json",
+   "bytes": 8351,
+   "sha256": "8517754400587c9929cb479eb00950757c6e4c0e33965f44af84e8e64f482294"
+  },
+  {
+   "path": "runs/native-stage2-timeline-a/xctrace-blocker.txt",
+   "bytes": 1130,
+   "sha256": "8f225cac2433df13f7bfa12ba762267f8e1be5f858264b13d0b33a23ae13a850"
+  }
+ ],
+ "traces": [
+  {
+   "path": "/var/folders/vv/mnkw09dj65z52xrfb03b7j0m0000gn/T/native-stage2-timeline-a-traces/probe-sleep.trace",
+   "bytes": 0,
+   "note": "xctrace probe output; recording aborted (XRAugmentationManager assertion) -> empty"
+  },
+  {
+   "path": "/var/folders/vv/mnkw09dj65z52xrfb03b7j0m0000gn/T/native-stage2-timeline-a-traces/probe2.trace",
+   "bytes": 0,
+   "note": "xctrace probe output; recording aborted (XRAugmentationManager assertion) -> empty"
+  }
+ ],
+ "trace_location_note": "TASK \u00a72.5 asks for /Users/infini-studio/Research/inkling2-native-external-evidence/native-stage2-timeline-a/; mkdir there is 'Operation not permitted' in this worker, and no Metal trace could be recorded (xctrace-blocker.txt). Probe outputs (0 B) are in $TMPDIR.",
+ "max_file_bytes": 22490
+}

@@ -1,0 +1,9 @@
+xctrace in the hmz worker (2026-11-25T06:2xZ), DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer, xctrace version 27.2 (27B52)
+1) record --template "<Xcode>/.../Metal System Trace.tracetemplate" --time-limit 3s --output $TMPDIR/native-stage2-timeline-a-traces/probe-sleep.trace --attach <pid of /bin/sleep 30>
+   -> "Assertion failed: (_coreForNextRun != core), function -[XRAugmentationManager resetAnalysisCoreForPreflight:], file XRAugmentationManager.m, line 90."  output 0 B
+2) same under env -i (HOME, USER, PATH, DEVELOPER_DIR, TMPDIR only) -> same assertion, 0 B
+3) record --template 'Time Profiler' --launch -- /bin/sleep 1 -> "Cannot find template matching name: Time Profiler"
+Worker context: `ps` -> "operation not permitted"; mkdir under /Users/infini-studio/Research/inkling2-native-external-evidence -> "Operation not permitted"
+(even with the tool sandbox disabled), i.e. an inherited seatbelt profile. Manager shell (XRTRACE-VERIFICATION-manager-20261125.md)
+records with the same binary; the blocker is the worker execution context, not the host.
+Stable blocker id: xctrace-blocked-in-hmz-worker-seatbelt

@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "slug": "native-stage2-timeline-a",
+  "ready": true,
+  "reason": "candidate=e02a1307ba8f; report is uncommitted; source inputs are clean; read-only measurement source tree equals its dispatch base; task declares no recipe consultation contract; direction native-stage2-timeline outcome=TESTED_STOP; GPU lease matches CUDA_VISIBLE_DEVICES='0'",
+  "checked_utc": "2026-11-25T06:39:06Z",
+  "marker_age_seconds": 0.0,
+  "grace_seconds": 1800.0,
+  "stopping": true
+}
