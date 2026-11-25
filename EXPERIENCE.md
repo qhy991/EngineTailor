@@ -1101,3 +1101,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-11-25T20:19:11Z campaign-merge **native-verify-gpu-residual-a** [ENABLE] gate=PASS suite_request_latency_s 322.04->320.57 — Rung 2 / M1 (w13 expert qmv + swiglu in one launch, RUNTIME_R2_SWIGLU_EPI, commit 1f3a5d9a) is bit-exact and token-identical to base on the six full-length cell
 
 - 2026-11-25T22:09:39Z campaign-merge **native-mtp-draft-cost-b** [STOP] gate=PASS suite_request_latency_s 320.57->323.04 — R1 BF16 draft layers (RUNTIME_D_LAYER_BITS=16) passed the 256-token paired protocol (+0.75 % e1k) and stayed token-identical, but both full judge trials (56: 32
+
+- 2026-11-25T22:36:44Z campaign-merge **native-final-qualification-s3** [STOP] gate=PASS suite_request_latency_s 703.78->320.91 — Exact-tip 74875921 full native judge trial 58 ADMITTED at 320.91 s (-54.40% vs oMLX MTP-off; +0.11% vs trial 54 same tree; -0.35% vs trial 52 previous tip); eve
