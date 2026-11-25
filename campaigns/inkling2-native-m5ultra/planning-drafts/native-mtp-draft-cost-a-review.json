@@ -1,0 +1,12 @@
+{
+ "schema_version": 1,
+ "task_slug": "native-mtp-draft-cost-a",
+ "plan_sha256": "78f4418ce341e4ac04762c23c9880c5da55864dc29393aa4ba8caf87ca906126",
+ "candidate_commit": "924b4b3991d10c4c13aa829812c587f13b2074e9",
+ "conclusion": "supported",
+ "reason": "Judge trial 52 (924b4b39, tree == integrated tip d2c96a76) ADMITTED 322.04 s vs same-host R = trial 50 332.59 s: -3.17%, inside the -2.5..-5% forecast; integration rule re-derived by the manager from the ledger (TTFT sums 1.0064/1.0010/0.9998 x R, TPOT -3.7..-5.2% in all six cells); judge texts byte-identical to trial 50 in 18/18 records. Mechanism split: rung (a) exact BF16 row cut falsified at R0 (the BF16 head is one weight pass per call, 2/7 rows = 0.92x time; M=2 not bit-equal to rows of M=7); rung (b) draft-only q4 heads on the k used rows held (draft propose 2.18 -> 1.56 ms one-buffer, paired e1k TPOT +3.15% 5/5, acceptance within -0.35..+1.38% tok/cycle). The manager's forecast premise for (a) (bytes per row) was wrong; the gain came from bytes per call.",
+ "next_action": "T7 native-verify-gpu-residual-a on d2c96a76 (R = trial 52): exact expert w2 tile retune (59% of roof), merge adjacent row-local custom kernels per visit, optional 9-row in_proj kernel.",
+ "recipe_disposition": "speculative-acceptance-beats-the-bandwidth-wall HELD (worker); new lesson for closure: under an exact verify, a draft-only quantized head is a free cycle-time lever (tokens cannot change; acceptance moved < 1.4%); MLX bf16 gemv cost is per call, its quantized qmv per row.",
+ "observed_gain_percent": 3.17,
+ "evidence_paths": ["runs/native-mtp-draft-cost-a/RESULT.md"]
+}

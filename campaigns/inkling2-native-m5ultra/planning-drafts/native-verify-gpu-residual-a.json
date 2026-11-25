@@ -1,0 +1,36 @@
+{
+ "schema_version": 2,
+ "task_path": "campaigns/inkling2-native-m5ultra/tasks/native-verify-gpu-residual-a.md",
+ "task_slug": "native-verify-gpu-residual-a",
+ "direction_id": "native-verify-gpu-residual",
+ "base_commit": "d2c96a76d70c20a13ff863fe3f836755465067a5",
+ "purpose": "optimization",
+ "hypothesis": "On the GPU-bound cycle of d2c96a76, an exact expert w2 re-tiling, merges of adjacent row-local custom kernels per visit, and an exact 9-row in_proj kernel cut 1.0-1.8 ms per e1k verify cycle with bit-identical outputs.",
+ "measurement_boundary": "R0 per-rung microbenchmarks + export_to_dot census; per rung array_equal per call and for logits/taps/state, 5 AB/BA pairs e1k TPOT (guards e100k TPOT, e1k TTFT); six-cell token identity; fast + full judge; integration rule vs R = trial 52 (TTFT sum per prompt length, TPOT per cell)",
+ "state_protocol": "exact kernel/dispatch changes on decode/verify/draft (prefill byte-unchanged), one kill switch per rung default on; worker model loads under the accelerator lock; judge via the service",
+ "metric_name": "suite_request_latency_s",
+ "expected_gain_percent": [
+  4.0,
+  8.0
+ ],
+ "cost_minutes": {
+  "worker": 300,
+  "verification": 10
+ },
+ "falsifier": "Summed R0 price < 0.8 ms per e1k cycle or no rung commits (task STOP); per rung: R0 below its floor, not array_equal, or any non-positive e1k pair; full trial not ADMITTED.",
+ "selection_reason": "Largest exact levers left on the re-profiled GPU-bound tip; three rungs in one candidate because only three Stage-3 dispatches remain and the final qualification must follow.",
+ "alternatives": [
+  {
+   "option": "MTP depth re-sweep",
+   "reason_not_selected": "T1's forecast was ~0 s at depth 3 and the extra verify row costs mostly expert bytes, which these rungs have not reduced."
+  },
+  {
+   "option": "e100k verify attention",
+   "reason_not_selected": "Already 72% of roof; 0 s realistic at 60% (T1)."
+  }
+ ],
+ "evidence_paths": [
+  "campaigns/inkling2-native-m5ultra/planning-drafts/tip4-e1k-class-table.txt",
+  "runs/native-mtp-draft-cost-a/RESULT.md"
+ ]
+}

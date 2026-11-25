@@ -1,0 +1,39 @@
+tip d2c96a76 e1k: cycle untraced 16.62 ms, GPU busy 15.75, idle 1.28, in-buffer bubbles 3.41, busy/floor 1.84, coverage 1.000, 136 cycles, best measured bandwidth 1085 GB/s
+  phase build   wall  13.62 ms busy  12.77 util 0.94
+  phase encode  wall   1.07 ms busy   1.06 util 0.98
+  phase wait    wall   2.00 ms busy   1.92 util 0.96
+  phase host    wall   0.33 ms busy   0.00 util 0.00
+  experts        4.967 ms    190.2 dispatch/cycle
+  dense_gemv     3.704 ms    210.4 dispatch/cycle
+  glue           1.551 ms    731.9 dispatch/cycle
+  attention      0.810 ms    102.0 dispatch/cycle
+  lm_head        0.799 ms      1.0 dispatch/cycle
+  attn_res       0.507 ms     88.0 dispatch/cycle
+  top 14:
+    2.401 ms x 43.7    54.8 us experts     custom_kernel_et_inkling2_gather_qmv_tile__bfloat16_t_4_16_2304_2304_3
+    1.732 ms x 43.7    39.8 us experts     custom_kernel_et_inkling2_gather_qmv_tile__bfloat16_t_4_16_1152_2304_3
+    0.976 ms x 19.9    49.0 us dense_gemv  custom_kernel_et_inkling2_wide_gemv__bfloat16_t_9_2304_8600_4_1_bfloat
+    0.793 ms x  1.0   796.7 us lm_head     custom_kernel_et_inkling2_multirow_gemv__bfloat16_t_3_2304_201024_8_1_
+    0.744 ms x 47.6    15.5 us dense_gemv  custom_kernel_et_inkling2_multirow_gemv__bfloat16_t_3_3072_2304_4_1_1_
+    0.701 ms x 19.9    36.0 us dense_gemv  custom_kernel_et_inkling2_multirow_gemv__bfloat16_t_3_2304_8600_8_1_1_
+    0.363 ms x  4.0    91.1 us experts     custom_kernel_et_inkling2_gather_qmv_tile__bfloat16_t_8_32_2304_2304_3
+    0.326 ms x 39.7     8.2 us attention   custom_kernel_et_inkling2_xattn_pass1_rows__bfloat16_t_128_24_3_3_1024
+    0.313 ms x 47.6     6.6 us attention   custom_kernel_et_inkling2_xattn_pass2_gate__bfloat16_t_bfloat16_t_128_
+    0.296 ms x 47.6     6.3 us dense_gemv  custom_kernel_et_inkling2_multirow_gemv__float_3_2304_128_1_8_1_32_4_4
+    0.280 ms x 23.8    11.7 us glue        custom_kernel_et_inkling2_loopmix_down__3_2304_64_8_1_4_bfloat16_t_flo
+    0.239 ms x  1.0   240.3 us dense_gemv  affine_qmv_wide_bfloat16_t_gs_64_b_4_nv_2_kl_8_batch_0
+    0.201 ms x  7.9    31.5 us dense_gemv  custom_kernel_et_inkling2_multirow_gemv__bfloat16_t_3_2304_6552_8_1_1_
+    0.199 ms x  4.0    50.0 us experts     custom_kernel_et_inkling2_gather_qmv_tile__bfloat16_t_8_32_1152_2304_3
+  glue+attn_res by dispatch count (top 12):
+   x 53.0   1.5 us rmsfloat32
+   x 48.0   1.3 us custom_kernel_et_inkling2_rms_fused__float_float_bfloat16_t_2304_1_float_bfloat1
+   x 48.0   2.5 us custom_kernel_et_inkling2_convf_static_2__2304_4_bfloat16_t_bfloat16_t_bfloat16_
+   x 46.7   1.5 us custom_kernel_et_inkling2_rms_fused__bfloat16_t_float_bfloat16_t_128_0_bfloat16_
+   x 41.1   3.1 us custom_kernel_et_inkling2_moe_swiglu_scaled__bfloat16_t_1152_1_bfloat16_t_uint32
+   x 40.0   2.0 us custom_kernel_et_inkling2_convf_static_0__1024_4_bfloat16_t_bfloat16_t_float_flo
+   x 40.0   2.3 us custom_kernel_et_inkling2_convf_static_1__2304_4_bfloat16_t_bfloat16_t_0_float_f
+   x 39.6   1.2 us custom_kernel_et_inkling2_l2_clip__bfloat16_t_16_0_24_72_3_0_1_bfloat16_t_bfloat
+   x 38.3   1.2 us custom_kernel_et_inkling2_l2_clip__bfloat16_t_128_1_24_72_3_0_1_bfloat16_t_bfloa
+   x 36.8   1.2 us custom_kernel_et_inkling2_rms_fused__bfloat16_t_float_float_2304_0_bfloat16_t_fl
+   x 29.5   1.2 us g3_copybfloat16bfloat16
+   x 27.4   1.2 us custom_kernel_et_inkling2_l2_clip__bfloat16_t_128_1_8_24_3_0_0_bfloat16_t_floatc

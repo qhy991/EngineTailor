@@ -1295,3 +1295,49 @@ Manager-owned fixes before Stage 3:
   - Correction before dispatch: the contract first said `floor_item: "2.1"`, which belongs to Phase 2. Dispatch refused it
     (the campaign is in Phase 1). It is now `"1.8"`: the backend/path choice on the hot path. The recorded experiment plan
     predates this one-line edit (plans are immutable).
+- 18:41Z **T6 `native-mtp-draft-cost-a`: ENABLE, verify ALL GREEN, MERGED** → Stage-3 tip **`d2c96a76`** (tree == judged
+  `924b4b39`). Counters 37 / 6 WIN / 9 ENABLE / 15 STOP, consecutive 0.
+  - **Judge trial 52: ADMITTED 322.04 s**: −3.17% vs R (trial 50); −54.2% vs oMLX MTP-off, −55.2% vs oMLX MTP-on.
+  - Rule re-derived by the manager from the ledger: TTFT sums 1.0064 / 1.0010 / 0.9998 × R; TPOT −3.7..−5.2% in all six
+    cells.
+  - **Judge texts are byte-identical to trial 50** in 18/18 records, so the draft-only numerics change cannot reach the
+    output (exact verify).
+  - Mechanism: a draft-only q4 lm_head and folded Markov head, applied only on the k used rows (`RUNTIME_D_HEAD_BITS = 4`;
+    rollback = 0). Acceptance moved −0.35..+1.38% tokens per cycle.
+  - My rung (a) premise (bytes per row) was wrong: the BF16 head is one weight pass per call. Review `supported`.
+  - **Contract-drafting defect (manager's), decided.** Falsifier clause 1 read "lm_head < 0.4 ms **or** its row-count scaling
+    is flat (not weight-bound per row)". Read literally, clause 1b is a task-wide STOP, and it fired for BF16 (2/7 rows =
+    0.92× time).
+    - The worker read 1b as rung (a)'s falsifier, per the clause's own stated reason. It recorded that reading with
+      timestamps in `r0/price.json` (17:45:03Z) **before any R2 timing** (17:45:36Z), then ran rung (b) under its own
+      pre-registered paired rule.
+    - **The manager accepts that reading and keeps the merge.**
+      1. The parenthetical names the per-row premise, which only rung (a) used.
+      2. Rung (b)'s bytes-per-call premise was confirmed by the same R0.
+      3. The falsifier is a budget-saving stop, not an acceptance criterion. Acceptance (ADMITTED trial, pre-registered
+         integration rule, independent verification, byte-identical judge texts) held throughout.
+    - Fix for future contracts: falsifiers are written **per rung** plus a separate task-level STOP (T7 does this). Surfaced
+      to the owner.
+- 18:50Z **Manager re-profile of `d2c96a76`** (`manager-s3-tip4-e1k-1`, 213,722 named rows; `planning-drafts/tip4-e1k-class-table.txt`).
+  - Cycle **16.62 ms** untraced, GPU-bound. GPU busy 15.75 ms, of which in-buffer bubbles are 3.41 ms.
+  - Expert w2 `gather_qmv_tile` is at ≈ 59% of roof, against 84% for w13.
+  - Glue: 1.55 ms in 732 dispatches, plus attn_res 0.51 ms in 88. These are mostly adjacent custom kernels left by earlier
+    rounds.
+  - The 9-row in_proj wide gemv is at ≈ 74% of roof.
+- **New direction `native-verify-gpu-residual`** (manager_profile_hypothesis). `native-verify-expert-fused` → **subsumed** by
+  it: T1 priced the fused-per-visit lever at 0 s realistic, and the remaining expert lever is w2 efficiency, now rung 1.
+- 19:00Z **T7 `native-verify-gpu-residual-a` dispatched** (`ralph_loop`; cap 150; 300 min → ≈ 00:00Z).
+  - Base `d2c96a76`, **R = trial 52**; WIN ≤ 305.94 s.
+  - Three exact rungs, each with its own falsifier and kill switch:
+    1. w2 re-tiling (≈ 0.55 ms);
+    2. merges of adjacent row-local kernels (≈ 0.7–1.2 ms);
+    3. a 9-row in_proj kernel (≈ 0.25 ms).
+  - Task STOP if the summed R0 price is < 0.8 ms per cycle. Expected −4..−8%.
+- **Dispatch budget: 8 of 10 used after T7, 2 left.**
+  - Plan: after T7, either one more optimization unit (T8) or none, then the final exact-tip qualification as the last
+    dispatch.
+  - **Owner-budgeted "two judge attempts" inside that one task:** a second request is allowed **only** if the first returns
+    NO_RESULT (`memory_abort` / error / timeout), never after a measured verdict. This matches `gate_native_judge`, where only
+    measured trials count, and the rule will be written into that contract before dispatch.
+  - T8 goes ahead only if it can finish, including its own full trial, by ≈ 04:30Z, leaving qualification ≈ 04:45–05:45Z
+    inside the 06:42Z cutoff.
