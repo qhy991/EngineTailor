@@ -684,3 +684,19 @@ dispositioned except `native-mtp-stage2` (eligible).
   - (3) frontier synthesis;
   - (4) closure report;
   - (5) stop-early.
+- 00:35Z **unit 6 `native-decode-glue-fusion-exact-a`: ENABLE, merged** → Stage-2 tip **`1bcbd3e5`** (tree == `6b94fac0`).
+  - Three exact fused decode/verify kernels (L2 clip, RMSNorm + casts, conv window), `array_equal` to stock. Outputs are
+    token-identical to the base on six judge cells + gate prompts.
+  - **Ledger trial 32** (full): **ADMITTED 464.96 s (−3.62% vs trial 30; −33.93% vs oMLX MTP-off)**. TPOT −3.1..−5.1% per
+    cell, SEMANTIC 7/7, 0 garbled, GATE + CONTROL PASS. Fast trial 31: 79.98 s.
+  - Calibration: R0's dependent-chain floors were host-encode-paced. One-command-buffer timing measured ≈ 1.2 µs of GPU per
+    removed launch, so decode glue is now bounded at a few percent.
+  - Counters: 21 / 3 WIN / 5 ENABLE / 7 STOP. Review `supported`.
+- 00:37Z **unit 7 `native-prefill-glue-a` dispatched** (rlar, 290 min → 05:27Z; full trial by ≈ 04:17Z). This revises the
+  22:34Z plan: unit 6 ended 3 h early, so one more bounded candidate fits before 07:34Z with the qualification reserve intact.
+  - New direction `native-prefill-glue`.
+  - Prefill-chunk glue at T = 2048 is bandwidth-bound: forced-eval ≈ 270 ms of a ≈ 756 ms chunk.
+  - R0 prices it by one-command-buffer GPU time (STOP < 15%). Then fused chains (exact, or ≤ 1.5× stock error), paired e100k
+    TTFT, then fast + full trial.
+- **Closure after unit 7** (≤ 05:27Z): `native-final-qualification-s2` on the then-tip, `promote-target --dry-run`, frontier
+  synthesis, closure report, stop-early.
