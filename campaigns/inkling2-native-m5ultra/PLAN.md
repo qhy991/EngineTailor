@@ -801,3 +801,39 @@ dispositioned except `native-mtp-stage2` (eligible).
     (≈ 06:45Z);
   - timeline only if it can start by 07:40Z;
   - closure: promote-target dry-run, synthesis, report, stop-early, by 09:15Z.
+- 04:45Z **Three observer notes answered, before R exists.** The s2b trial was queued at 04:37:40Z.
+  1. **Memory-guard scope** (`OBSERVER` trial-37 follow-up). **Confirmed in code.**
+     - `orchestrate/inkling2_judge.py:224-236` `footprint_gb(pid)` is the phys_footprint of one pid. Its docstring (:231)
+       records a 76 GB single-process peak.
+     - `free_gb()` and the swap-growth guard (`orchestrate/inkling2_native_judge.py:72`) are machine-wide.
+     - Trial 37 started at 63.25 GB free, below that documented peak. The old ≥ 60 GB floor was structurally low, not slightly
+       low. s2b already uses ≥ 85 GB: its 04:37:33Z recheck read 92.30 GB → OK.
+     - A coherent guard (process-group footprint) is a change to judge code, i.e. protected infrastructure and acceptance
+       semantics. It is not delegated, so it goes to the successor draft as an owner decision.
+     - To settle which consumer it is: a **read-only manager sampler** runs during s2b. No model load; vm_stat, swap and
+       per-pid phys_footprint every 5 s. Output: `~/Research/inkling2-native-external-evidence/manager-memsample-s2b/`.
+  2. **Rule A vs rule B** (`OBSERVER-NOTE-20261125T0452-addendum-which-regression-rule.md`). **Decided now, before R.**
+     - A (win_bar line 36 and case-block `regression_rule`: TTFT and suite vs oMLX, TPOT recorded only) is the **judge
+       admission** rule. Trial 36 met it: ADMITTED.
+     - B (unit-8 contract lines 149-160, which define `regressions:` vs trial 34) is the **integration rule** that decides
+       whether the tip moves. Both are in the same immutable contract. **B governs integration.** Reasons:
+       - Read as an integration rule, A would merge any candidate ≥ 3% under oMLX even if it is ≈ 30% slower than the tip.
+       - The practice is B: trials 24-34 were ENABLE, not WIN.
+       - The 04:10Z prereg is B with only the reference moved. Switching to the permissive A now, after trial 37's e2e arm is
+         known, would be an outcome-informed rule change.
+     - Audit of ADMITTED-but-not-merged trials:
+       - 15: merged later by its confirm task;
+       - 18: −0.06% vs the tip, no gain under B;
+       - 19: read-only;
+       - 36: this unit.
+     - No other archive turned on the gap. Note that trial 36's archive is a measured reading (TTFT vs trial 34), but against a
+       cross-time reference. That is exactly what the drift test fixes.
+     - Template defect, for the successor: label the case-block `regression_rule` as the judge admission rule, and add a
+       separate integration-vs-tip field.
+  3. **consecutive_stops → 3 after s2b.** Expected; already planned. `resume-replan` with the stated reason: no scientific
+     stop in the streak.
+     - unit 8: archived on a cross-time TTFT reading, pending the drift test;
+     - trial 37: voided by the guard defect in note 1;
+     - s2b: read-only by convention.
+     - `max_consecutive_stops` is left unchanged. The stage budget is committed, at most 2-3 tasks remain in ≈ 4.8 h, and a
+       stated replan per streak is the auditable route.
