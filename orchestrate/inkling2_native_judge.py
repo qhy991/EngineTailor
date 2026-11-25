@@ -25,6 +25,15 @@ running:
 Every child process is watched: physical footprint (Metal buffers included)
 against ``memory_ceiling_gb``, machine-wide free memory and swap growth.
 
+Arms run one after another, and each arm's swap guard measures growth from the
+moment that arm starts. Before every arm after the first, the judge therefore
+waits (``settle``) until wired and compressed memory are back near the level
+recorded when the trial took the lock and swap has stopped growing. Without the
+wait, an arm that starts while its SIGKILLed predecessor's ~60 GB is still being
+reclaimed inherits that swap growth and aborts (trials 37 and 39). The wait is
+sequencing only: it never sets a verdict, and an unsettled timeout proceeds
+exactly as before and is recorded in the row.
+
     python3 orchestrate/inkling2_native_judge.py --config <native-judge.json> \
         submit --candidate <commit> --tier fast|full --round <id>
 """
@@ -35,6 +44,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import signal
 import subprocess
 import sys
@@ -49,6 +59,47 @@ TIERS = {
     "fast": {"e2e_tier": "quick", "repeats": 2, "baseline": "quick_baseline", "gate": False},
     "full": {"e2e_tier": "full", "repeats": 3, "baseline": "full_baseline", "gate": True},
 }
+
+
+# Between-arm settle policy. A judge config may override any key under "settle".
+SETTLE_DEFAULTS = {"timeout_s": 240.0, "poll_s": 2.0, "stable_samples": 3,
+                   "wired_slack_gb": 4.0, "compressor_slack_gb": 2.0}
+
+
+def vm_state() -> dict:
+    """Machine-wide free, wired and compressor-occupied memory (vm_stat) plus swap in use, in GB."""
+    text = subprocess.run(["vm_stat"], capture_output=True, text=True).stdout
+    page = int(re.search(r"page size of (\d+)", text).group(1))
+
+    def gb(label: str) -> float:
+        match = re.search(rf"{label}:\s+(\d+)", text)
+        return round(int(match.group(1)) * page / 2**30, 2) if match else 0.0
+    return {"free_gb": gb("Pages free"), "wired_gb": gb("Pages wired down"),
+            "compressor_gb": gb("Pages occupied by compressor"), "swap_gb": base.swap_used_gb()}
+
+
+def settle(baseline: dict, policy: dict, *, sample=vm_state, sleep=time.sleep, clock=time.monotonic) -> dict:
+    """Wait until the previous arm's memory is back before the next arm takes its swap baseline.
+
+    Settled means ``stable_samples`` consecutive samples with wired and compressor
+    memory within their slack of ``baseline`` and swap not above the sample before.
+    Never a verdict: on timeout it returns ``settled: False`` and the arm runs as it
+    always did.
+    """
+    started = clock()
+    streak, previous, now = 0, None, sample()
+    while True:
+        reclaimed = (now["wired_gb"] <= baseline["wired_gb"] + float(policy["wired_slack_gb"])
+                     and now["compressor_gb"] <= baseline["compressor_gb"] + float(policy["compressor_slack_gb"]))
+        steady = previous is None or now["swap_gb"] <= previous["swap_gb"]
+        streak = streak + 1 if reclaimed and steady else 0
+        waited = round(clock() - started, 1)
+        if streak >= int(policy["stable_samples"]):
+            return {"settled": True, "waited_s": waited, **now}
+        if waited >= float(policy["timeout_s"]):
+            return {"settled": False, "waited_s": waited, **now}
+        sleep(float(policy["poll_s"]))
+        previous, now = now, sample()
 
 
 class Watched:
@@ -141,6 +192,13 @@ def submit(config: dict, candidate: str, tier: str, round_id: str) -> dict:
                 raise base.Refused(f"device not clean: omlx-server {base.omlx_servers()} is running")
             record["free_gb_before"] = base.free_gb()
             record["status"] = "running"
+            memory_baseline = vm_state()
+            record["memory_baseline"] = memory_baseline
+            policy = {**SETTLE_DEFAULTS, **(config.get("settle") or {})}
+            record["settle"] = {}
+
+            def settle_before(label: str) -> None:
+                record["settle"][label] = settle(memory_baseline, policy)
             python, env = engine_env(config, checkout)
             ceiling = float(config["memory_ceiling_gb"])
             guard = dict(config.get("memory_guard") or {})
@@ -157,6 +215,7 @@ def submit(config: dict, candidate: str, tier: str, round_id: str) -> dict:
             record["max_rss_gb"] = record.get("e2e_max_footprint_gb")
             if spec["gate"]:
                 traj = directory / "trajectory.json"
+                settle_before("gate_generate")
                 code = run_watched(python + ["-m", "enginetailor.models.inkling2.native_gate", "generate",
                                              "--model-dir", config["model_dir"], "--out", str(traj)],
                                    cwd=checkout, env=env, log=directory / "gate-generate.log", ceiling_gb=ceiling,
@@ -167,6 +226,7 @@ def submit(config: dict, candidate: str, tier: str, round_id: str) -> dict:
                         record[name] = "NO_TRAJECTORY"
                         continue
                     log = directory / f"{name}.log"
+                    settle_before(name)
                     try:
                         run_watched([config["lane_python"], "-m", "enginetailor.models.inkling2.native_gate",
                                      "judge", "--trajectory", str(traj), *extra],
@@ -179,6 +239,7 @@ def submit(config: dict, candidate: str, tier: str, round_id: str) -> dict:
                         record[name] = "ABORTED"
                         record[f"{name}_line"] = f"{type(exc).__name__}: {exc}"
                 log = directory / "semantic.log"
+                settle_before("semantic")
                 run_watched(python + ["-m", "enginetailor.models.inkling2.native_semantic", "--model-dir",
                                       config["model_dir"], "--out", str(directory / "semantic.json")],
                             cwd=checkout, env=env, log=log, ceiling_gb=ceiling, guard=guard, timeout_s=3600,

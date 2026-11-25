@@ -102,5 +102,122 @@ class WatchTests(unittest.TestCase):
         self.assertEqual(w.max_rss, 60.0)
 
 
+def _vm(wired, compressor, swap, free=40.0):
+    return {"free_gb": free, "wired_gb": wired, "compressor_gb": compressor, "swap_gb": swap}
+
+
+class _Clock:
+    def __init__(self):
+        self.t = 0.0
+
+    def __call__(self):
+        return self.t
+
+    def sleep(self, seconds):
+        self.t += seconds
+
+
+class SettleTests(unittest.TestCase):
+    """Between arms the judge waits for the previous arm's memory before the next swap baseline."""
+
+    BASE = _vm(4.8, 0.2, 3.1, free=76.0)
+
+    def run_settle(self, samples, **policy):
+        clock, feed = _Clock(), iter(samples)
+        result = judge.settle(self.BASE, {**judge.SETTLE_DEFAULTS, **policy},
+                              sample=lambda: next(feed), sleep=clock.sleep, clock=clock)
+        return result, clock.t
+
+    def test_a_reclaimed_machine_settles_after_the_stable_window(self):
+        result, waited = self.run_settle([_vm(4.4, 0.8, 3.4)] * 3)
+        self.assertTrue(result["settled"])
+        self.assertEqual(waited, 2 * judge.SETTLE_DEFAULTS["poll_s"])
+
+    def test_trial_39_shape_waits_until_the_killed_arm_is_reclaimed(self):
+        # PLAN 05:46Z sampler: after the control arm's SIGKILL, wired stays ~60 GB, the compressor
+        # fills and swap climbs 4 -> 19.8 GB, then everything is returned at once.
+        killed = [_vm(24.9, 23.8, 4.0), _vm(60.2, 16.7, 8.4), _vm(60.7, 29.4, 11.9), _vm(60.7, 20.8, 19.8)]
+        back = [_vm(4.33, 0.85, 3.41), _vm(4.33, 0.77, 3.41), _vm(4.33, 0.76, 3.41)]
+        result, waited = self.run_settle(killed + back)
+        self.assertTrue(result["settled"])
+        self.assertEqual(result["swap_gb"], 3.41)
+        self.assertEqual(waited, (len(killed) + 2) * judge.SETTLE_DEFAULTS["poll_s"])
+
+    def test_rising_swap_restarts_the_window_even_when_wired_is_low(self):
+        samples = [_vm(4.4, 0.5, 3.4), _vm(4.4, 0.5, 3.9), _vm(4.4, 0.5, 3.9), _vm(4.4, 0.5, 3.9),
+                   _vm(4.4, 0.5, 3.9)]
+        result, waited = self.run_settle(samples)
+        self.assertTrue(result["settled"])
+        # the rising sample resets the window; three more stable samples follow it
+        self.assertEqual(waited, 4 * judge.SETTLE_DEFAULTS["poll_s"])
+
+    def test_timeout_proceeds_unsettled_and_says_so(self):
+        result, waited = self.run_settle([_vm(60.0, 25.0, 9.0)] * 100, timeout_s=10.0)
+        self.assertFalse(result["settled"])
+        self.assertGreaterEqual(result["waited_s"], 10.0)
+
+    def test_vm_state_reads_vm_stat(self):
+        text = ("Mach Virtual Memory Statistics: (page size of 16384 bytes)\n"
+                "Pages free:                                  65536.\n"
+                "Pages wired down:                           131072.\n"
+                "Pages occupied by compressor:                32768.\n")
+        with mock.patch.object(judge.subprocess, "run",
+                               return_value=subprocess.CompletedProcess([], 0, stdout=text)), \
+                mock.patch.object(judge.base, "swap_used_gb", return_value=3.1):
+            self.assertEqual(judge.vm_state(), _vm(2.0, 0.5, 3.1, free=1.0))
+
+
+class ArmSequenceTests(NativeSubmitTests):
+    def test_full_trial_settles_before_every_later_arm_and_records_it(self):
+        candidate = self.commit("engine/model.py", "v4\n")
+        order = []
+
+        def fake_run(argv, *, cwd, env, log, ceiling_gb, guard, timeout_s, stats, label):
+            order.append(label)
+            if label == "e2e":
+                Path(argv[argv.index("--out") + 1]).write_text("{}")
+            if label == "gate_generate":
+                Path(argv[argv.index("--out") + 1]).write_text("{}")
+            log.write_text({"gate": "GATE PASS\n", "control": "CONTROL PASS\n",
+                            "semantic": "SEMANTIC PASS\n"}.get(label, ""))
+            return 0
+
+        def fake_settle(baseline, policy):
+            order.append("settle")
+            return {"settled": True, "waited_s": 4.0, **baseline}
+
+        with mock.patch.object(judge.base, "omlx_servers", return_value=[]), \
+                mock.patch.object(judge, "acquired_locks") as locks, \
+                mock.patch.object(judge, "run_watched", side_effect=fake_run), \
+                mock.patch.object(judge, "settle", side_effect=fake_settle), \
+                mock.patch.object(judge, "vm_state", return_value=_vm(4.8, 0.2, 3.1, free=76.0)), \
+                mock.patch.object(judge.base, "summarize_e2e", return_value={}):
+            locks.return_value.__enter__.return_value = ()
+            record = judge.submit(self.config, candidate, "full", "seq")
+        self.assertEqual(order, ["e2e", "settle", "gate_generate", "settle", "gate", "settle", "control",
+                                 "settle", "semantic"])
+        self.assertEqual(sorted(record["settle"]), ["control", "gate", "gate_generate", "semantic"])
+        self.assertEqual(record["memory_baseline"]["wired_gb"], 4.8)
+        self.assertEqual((record["gate"], record["control"], record["semantic"]), ("PASS", "PASS", "PASS"))
+        self.assertEqual(record["status"], "measured")
+
+    def test_fast_trial_runs_one_arm_and_never_waits(self):
+        candidate = self.commit("engine/model.py", "v5\n")
+
+        def fake_run(argv, **kw):
+            Path(argv[argv.index("--out") + 1]).write_text("{}")
+            return 0
+        with mock.patch.object(judge.base, "omlx_servers", return_value=[]), \
+                mock.patch.object(judge, "acquired_locks") as locks, \
+                mock.patch.object(judge, "run_watched", side_effect=fake_run), \
+                mock.patch.object(judge, "settle") as waited, \
+                mock.patch.object(judge, "vm_state", return_value=_vm(4.8, 0.2, 3.1)), \
+                mock.patch.object(judge.base, "summarize_e2e", return_value={}):
+            locks.return_value.__enter__.return_value = ()
+            record = judge.submit(self.config, candidate, "fast", "fast-seq")
+        waited.assert_not_called()
+        self.assertEqual(record["settle"], {})
+
+
 if __name__ == "__main__":
     unittest.main()
