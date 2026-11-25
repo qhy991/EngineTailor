@@ -45,3 +45,26 @@ The trials 18/19 drift precedent is wrongly cited above as `evidence/t5-salvage`
   - trial 18 = `native-decode-residual-cut-a-full-1` @ `347720db`, ADMITTED 600.97 s, decode-only, prefill byte-identical,
     TTFT +1.8..+3.5% in every cell;
   - trial 19 = `native-final-qualification-1` @ `7a64f9e3`, which showed host drift since trial 17.
+
+---
+
+**Amendment 2 (2026-11-25T04:38Z, manager): R produced no measurement.** No rule, threshold or candidate changes.
+
+- **What happened.** Ledger trial 37 (`native-final-qualification-s2-1`, `af5b9d2a`) is `memory_abort` / NO_RESULT. The
+  **semantic** arm hit the machine-wide swap guard (2.65 GB > 2.0) with only 13.5 GB of its own footprint. The trial started
+  with 63.25 GB free, 5 min after unit 8's worker model process exited (the trial-12 pattern). Gate and control were ABORTED as
+  in every full trial.
+- **Reading, per the 04:28Z reading note.** R is not ADMITTED, so **trial 37 licenses no integration.** Its e2e arm (suite
+  459.83 s; per-cell TTFT +1.6..+2.2% vs trial 34 on the unchanged tree) is recorded as **supporting evidence only, never as
+  rule input**.
+- **Re-run, decided independently of that arm.** The closure reserve needs a *measured* exact-tip qualification of
+  `af5b9d2a` whatever trial 37's e2e arm showed. Without one there is no promotable Stage-2 tip. So the qualification runs
+  **exactly once more** (`native-final-qualification-s2b`), with:
+  - a precheck floor raised to ≥ 85 GB free + inactive + speculative;
+  - no other model process alive;
+  - a ≥ 5 min wait after any worker model process exit.
+- **R from now on means:** the full judge trial made by `native-final-qualification-s2b`.
+  - The rule is applied to it exactly as fixed at 04:10Z and read as fixed at 04:28Z.
+  - If it also fails to produce a measured ADMITTED result: **no integration**, and the Stage-2 tip has no qualification in
+    this window (recorded in the closure).
+  - No third run.
