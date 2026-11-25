@@ -700,3 +700,18 @@ dispositioned except `native-mtp-stage2` (eligible).
     TTFT, then fast + full trial.
 - **Closure after unit 7** (≤ 05:27Z): `native-final-qualification-s2` on the then-tip, `promote-target --dry-run`, frontier
   synthesis, closure report, stop-early.
+- 01:11Z **unit 7 `native-prefill-glue-a`: worker_timeout.** **The rlar reviewer (kimi) again declared done after actor turn
+  1**, despite the done-criterion box. No judge trial, no RESULT.
+  - R0 (one-command-buffer GPU): glue is 26.6% / 18.7% of chunk GPU.
+  - **R1 committed `416e1632`**: fused prefill short convs, `array_equal` 1536/1536, **paired e100k TTFT +7.04% (5/5)**, e10k
+    +8.8%, e1k +8.6%, TPOT flat, tokens identical.
+  - Archived evidence-only. Review `inconclusive`. Evidence in `evidence/s2u7-salvage/`.
+- **Flow deviation (owner note asks for the reason).** The continuation `native-prefill-glue-b` runs on **`ralph_loop`**
+  instead of `rlar`. In 2 of 7 rlar tasks (`native-mtp-verify-bytes-a`, `native-prefill-glue-a`), the kimi reviewer ended the
+  flow after the actor's first turn, which had committed a rung and written a "next steps" handoff. Both times no judge trial
+  existed. Each cost a restart.
+  - With about 6.3 h left before the cutoff, a third premature stop would forfeit the last candidate slot.
+  - `ralph_loop` ends only on a handoff-ready TASK-DONE. The reviewer checklist is kept as a mandatory self-check in the task.
+- 01:13Z **`native-prefill-glue-b` dispatched** (ralph_loop, 260 min → ≈ 05:34Z; full trial by ≈ 04:24Z).
+  - Ff to `416e1632`, then R2 loop-message glue (≈ 50 ms per chunk), optional R3, then six-cell identity, then fast + full.
+  - If R2 is not committed by +150 min, judge R1 alone.
