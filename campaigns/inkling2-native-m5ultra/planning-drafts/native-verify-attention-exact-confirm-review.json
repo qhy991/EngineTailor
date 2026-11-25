@@ -1,0 +1,15 @@
+{
+ "schema_version": 1,
+ "task_slug": "native-verify-attention-exact-confirm",
+ "plan_sha256": "0ea909bd911c9211ed0305bf423ef19f772c104a15e3a6966af08ec2d556eb75",
+ "candidate_commit": "9207350d74f9137e953ec6af167d450171de0728",
+ "conclusion": "supported",
+ "reason": "Worker reproduced the pre-registered rule (C = trial 36, R = trial 38): T 6/6, P 6/6, TTFT vs oMLX -26.6..-47.3%, cross-check AGREE 6/6; GATE + CONTROL PASS; verify ALL GREEN; merged as ENABLE (431.88 s misses the 430.45 s WIN bar). New tip e02a1307, tree == 9207350d.",
+ "next_action": "Exact-tip qualification native-final-qualification-s2c, then the owner-requested timeline.",
+ "recipe_disposition": "none",
+ "observed_gain_percent": 4.68,
+ "evidence_paths": [
+  "runs/native-verify-attention-exact-confirm/RESULT.md",
+  "campaigns/inkling2-native-m5ultra/evidence/prereg-verify-attention-result-trial38.json"
+ ]
+}

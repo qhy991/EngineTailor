@@ -1,0 +1,32 @@
+{
+ "schema_version": 2,
+ "task_path": "campaigns/inkling2-native-m5ultra/tasks/native-final-qualification-s2c.md",
+ "task_slug": "native-final-qualification-s2c",
+ "direction_id": "native-final-qualification-s2",
+ "base_commit": "e02a1307ba8f5c3a05f3eb4457152f2e6608d42a",
+ "purpose": "qualification",
+ "hypothesis": "The exact new Stage-2 tip e02a1307ba8f5c3a05f3eb4457152f2e6608d42a (tree == 9207350d) is ADMITTED at full tier on a quiet host (>= 85 GB free) and restated GATE PASS; final qualification for promote-target.",
+ "measurement_boundary": "one native judge full-tier trial on e02a1307ba8f5c3a05f3eb4457152f2e6608d42a with a host precheck; gate_native_judge + control; table vs trials 36 (same tree) and 38 (previous tip)",
+ "state_protocol": "read-only; no source change, no model load, one judge request",
+ "metric_name": "suite_request_latency_s",
+ "expected_gain_percent": [
+  37.0,
+  39.5
+ ],
+ "cost_minutes": {
+  "worker": 75,
+  "verification": 10
+ },
+ "falsifier": "Trial not ADMITTED, aborted, or no GATE PASS on e02a1307ba8f5c3a05f3eb4457152f2e6608d42a.",
+ "selection_reason": "promotion.py requires a read-only qualification task based on the exact integration tip; the owner authorization reserves the final window for it.",
+ "alternatives": [
+  {
+   "option": "Run the owner-requested timeline first",
+   "reason_not_selected": "gate_native_judge binds the exact commit, so the timeline would hand off gate FAIL before this trial exists; running this right after a no-model task avoids the trial-37 memory hazard. Both still fit."
+  }
+ ],
+ "evidence_paths": [
+  "campaigns/inkling2-native-m5ultra/evidence/REPLAN-20261125T0515Z-stage2.md",
+  "campaigns/inkling2-native-m5ultra/evidence/prereg-verify-attention-result-trial38.json"
+ ]
+}
