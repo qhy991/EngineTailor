@@ -1075,3 +1075,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-11-25T04:35:23Z campaign-merge **native-final-qualification-s2** [STOP] gate=FAIL suite_request_latency_s 703.78->459.83 — Exact-tip full judge trial 37 of af5b9d2a is NO_RESULT (memory_abort in the semantic/gate/control phases under host memory pressure); clean e2e suite 459.83 s (
 
 - 2026-11-25T05:07:49Z campaign-merge **native-final-qualification-s2b** [STOP] gate=PASS suite_request_latency_s 703.78->461.67 — Exact-tip final qualification of af5b9d2a: full native judge trial 38 ADMITTED, suite 461.67 s (-34.40% vs oMLX MTP-off), semantic PASS 7/7, 0 garbled, every ce
+
+- 2026-11-25T05:13:55Z campaign-merge **native-verify-attention-exact-confirm** [ENABLE] gate=PASS suite_request_latency_s 453.1->431.88 — HEAD fast-forwarded to judge-admitted 9207350d. The pre-registered same-host rule (C = trial 36, R = trial 38) gives regressions none (T 6/6, P 6/6, TTFT vs oML
