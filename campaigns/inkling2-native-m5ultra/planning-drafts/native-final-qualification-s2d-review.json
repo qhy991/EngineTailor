@@ -1,0 +1,14 @@
+{
+ "schema_version": 1,
+ "task_slug": "native-final-qualification-s2d",
+ "plan_sha256": "d2554a20332108078984e92051e111d727d3a05dc27f9a42a71d3178112198f0",
+ "candidate_commit": "e02a1307ba8f5c3a05f3eb4457152f2e6608d42a",
+ "conclusion": "supported",
+ "reason": "Ledger trial 40 (e02a1307, full) measured ADMITTED 432.18 s (-38.59% vs oMLX MTP-off, -39.85% vs oMLX MTP-on 718.53 s, +0.07% vs trial 36 on the same tree, -6.39% vs trial 38 previous tip); semantic PASS 7/7 (semantic arm footprint 74.99 GB, swap growth 0.0), 0 garbled, GATE + CONTROL PASS, verify ALL GREEN.",
+ "next_action": "Owner-requested timeline on e02a1307, then Stage-2 closure: promote-target --dry-run --qualification-task native-final-qualification-s2d, synthesis, closure report, stop-early, successor draft.",
+ "recipe_disposition": "Same judge, same host: the semantic arm passed when the control teardown had completed before it started; abort risk is judge-internal.",
+ "observed_gain_percent": 38.59,
+ "evidence_paths": [
+  "runs/native-final-qualification-s2d/RESULT.md"
+ ]
+}

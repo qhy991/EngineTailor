@@ -83,7 +83,7 @@ MTP stage 2, a false precondition, or forbidden by contract.
 
 ---
 
-# Stage 2 (MTP on): frontier synthesis (manager, drafted 2026-11-25T05:25Z; final rows after `-s2c` and the timeline)
+# Stage 2 (MTP on): frontier synthesis (manager, drafted 2026-11-25T05:25Z; qualification row final 06:20Z; decode row after the timeline)
 
 Stage 2 is the owner's 24 h continuation from `7a64f9e3` (`native-final-qualification`, trial 19 602.47 s). The judge and its
 baseline are unchanged: the stored oMLX **MTP-off** 703.78 s, which is stricter than the oMLX MTP-on 718.53 s. MTP depth 2
@@ -100,12 +100,15 @@ uses the DSpark draft, and greedy MTP-on is **token-identical** to MTP-off.
 | ENABLE | `f00c5f65` | fused exact MoE un-sort/combine in prefill | 30 | 482.44 | −31.45% | −32.86% |
 | ENABLE | `1bcbd3e5` | exact decode glue fusions (L2-clip, rms row, conv concat) | 32 | 464.96 | −33.93% | −35.29% |
 | ENABLE | `af5b9d2a` | exact one-pass prefill glue kernels | 34 / **38** | 453.10 / **461.67** | −35.62% / −34.40% | −36.94% / −35.75% |
-| ENABLE | **`e02a1307`** | exact verify attention, L rows per threadgroup (`9207350d`) | 36 (+ `-s2c`: pending) | **431.88** | **−38.63%** | **−39.89%** |
+| ENABLE | **`e02a1307`** | exact verify attention, L rows per threadgroup (`9207350d`) | 36 / **40** (exact tip, final qualification) | 431.88 / **432.18** | **−38.59%** | **−39.85%** |
 
 - Trial 38 re-measured the unchanged `af5b9d2a` tree on a host that had **drifted**: TTFT +1.0..+2.4% in 6/6 cells and TPOT
   ≈ +1.9% vs trial 34.
 - The pre-registered same-host rule (C = trial 36, R = trial 38) integrated `9207350d`. Details: `PREREG-verify-attention-drift-20261125T0410Z.md`.
 - Semantic PASS and 0 garbled in every admitted trial. The gate and control arms are recorded-only.
+- Trials 37 (`af5b9d2a`) and 39 (`e02a1307`) were memory_abort / NO_RESULT. In both, the semantic arm started while the
+  SIGKILLed control arm's memory was still wired. This is a judge-internal race (PLAN 05:46Z); neither trial is a
+  measurement.
 
 ## Stage-2 directions
 

@@ -937,3 +937,18 @@ dispositioned except `native-mtp-stage2` (eligible).
     and recorded failing on that ground.
   - Then the timeline is dispatched (≈ 06:30Z → 08:00Z, read-only inside the final reserve), followed by the closure.
   - Counters: 28 / 3 / 7 / 11 STOP, consecutive 1.
+- 06:18Z **`native-final-qualification-s2d`: STOP / gate PASS, verify ALL GREEN, archived. This is the Stage-2 final
+  qualification.**
+  - **Ledger trial 40** (`e02a1307`): **ADMITTED 432.18 s**, i.e. −38.59% vs oMLX MTP-off and −39.85% vs oMLX MTP-on
+    718.53 s. That is +0.07% vs trial 36 on the same tree and −6.39% vs trial 38 (the previous tip, same host).
+  - Semantic PASS 7/7 (semantic arm 74.99 GB, swap growth 0.0); 0 garbled; GATE PASS and CONTROL PASS.
+  - Direction `native-final-qualification-s2` → tested_stop. Counters: 29 / 3 / 7 / 12 STOP, consecutive 2.
+  - **The sampler confirms the race reading.** In trial 40 the control (49.6 GB) was gone and wired was back at 6 GB when the
+    semantic arm started (06:12:22, free 43 GB). In trial 39 the semantic arm started while the control still held 60 GB
+    wired.
+- 06:19Z **`native-stage2-timeline-a` dispatched** (owner request; read-only; `ralph_loop`; `hmz_max_cost` 150; 90 min, so
+  it ends ≈ 07:49Z; base `e02a1307`).
+  - It will be a STOP by convention → consecutive 3 → `replan_required`. `stop-early` accepts that status
+    (`cli.py:1099`), so no resume is needed for closure.
+  - Closure is pre-written during the run: synthesis, closure report, successor draft. Remaining after the run:
+    `stop-early` → `promote-target --dry-run --qualification-task native-final-qualification-s2d`.
