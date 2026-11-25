@@ -1063,3 +1063,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-11-24T21:23:06Z campaign-merge **native-mtp-verify-bytes-b** [ENABLE] gate=PASS suite_request_latency_s 503.12->488.55 — ENABLE - R1 exact tile-major expert qmv for the MTP verify (b3b0d1d8, default ON) judged by full trial 28 ADMITTED 488.55 s (-2.90% vs trial 26 503.12 s; -30.58
 
 - 2026-11-24T22:31:53Z campaign-merge **native-prefill-moe-a** [ENABLE] gate=PASS suite_request_latency_s 488.55->482.44 — ENABLE - R1 fused prefill MoE combine kernel (84c53d58, default ON, bit-exact to stock) judged by full trial 30 ADMITTED 482.44 s (-1.25% vs trial 28 488.55 s; 
+
+- 2026-11-25T00:35:02Z campaign-merge **native-decode-glue-fusion-exact-a** [ENABLE] gate=PASS suite_request_latency_s 482.44->464.96 — Exact fused glue kernels (L2 clip, RMSNorm+casts, conv window) on the decode / exact MTP verify at 6b94fac0, default on, kill switches RUNTIME_G_CLIP/RMS/CONV. 
