@@ -1092,3 +1092,24 @@ Manager-owned fixes before Stage 3:
   `0d6d3c06`** — needed for its own gate and the **same-host Stage-3 reference R**, per the Stage-2 drift lesson) →
   T2/T3 expert / dense gemv units ordered by T1's ranking (~240 / 180 min) → pipelining / attention / depth as priced →
   final exact-tip qualification inside the reserve (two attempts budgeted) → dry-run, synthesis, closure.
+- 09:30Z **Owner note (main `ea09d820`): the headroom tool is native** — `python -m enginetailor headroom
+  report|compare|capture|export|workmodel`; `mst_report.py` and the salvage scripts are retired; workers get
+  `enginetailor.headroom.driver.CycleRecorder` and `headroom workmodel` with `rules/inkling2-verify.json` (8.60 ms e1k floor).
+  Stage-3 contracts cite these.
+- 09:33Z **Infra item 4 done: capture service on main** (`c624104c` + `eb444bb2`, built by a manager subagent in a worktree,
+  reviewed and fast-forwarded): `orchestrate/metal_capture_service.py` + trusted driver `orchestrate/inkling2_capture_driver.py`
+  (native driver schema; its untraced twin writes `achievable_rates()` and the parameter inventory for `headroom workmodel`;
+  the control checkout's headroom package is loaded under an alias, because Stage-3 candidates predate it). 26 unit tests;
+  96 green across service, driver, judge, gate and hmz-worker suites.
+  - Live: tmux `owner-inkling2-capture-service`, `--campaign` window (until 2026-11-26T08:42:39Z), driver sha `e67a6eda…`,
+    headroom sha `4b51a599…`.
+  - **Smoke** `manager-smoke-probe-1` (no model, ~3 s MLX loop, launch mode): done in 33 s, **4,364 named shader rows**
+    (`gemv_t_bfloat16_*`, `steel_gemm_fused_nax_*`), env reached the engine interpreter through `/usr/bin/env`, footprint
+    0.3 GB, swap +0.0, SHA256SUMS verified, checkout removed. The trace stays in
+    `~/Research/inkling2-native-external-evidence/captures/manager-smoke-probe-1/` (87.5 MB).
+- **T1 `native-s3-kernel-attribution-a`** (read-only, `ralph_loop`, cap 150, 130 min): R0 full judge trial of the seed
+  (gate + same-host reference R) → R1 captures e1k / e100k (+ e10k if time) through the service → R2 named-kernel
+  attribution table vs floor, ablation and replay → R3 lever ranking in suite seconds. Memory precheck in the contract:
+  ≥ 40 GB `Pages free` and no model process (an idle box reads ~55 GB free + ~25 GB file cache; the 60/85 GB floors of Stage 2
+  were shown not to be the cause of the voided trials). The recorded experiment plan predates that one wording edit
+  (plans are immutable).

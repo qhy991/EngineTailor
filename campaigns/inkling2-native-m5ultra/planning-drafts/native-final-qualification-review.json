@@ -1,0 +1,12 @@
+{
+ "schema_version": 1,
+ "task_slug": "native-final-qualification",
+ "plan_sha256": "b2c00532e4eb4c15ceecacfaa3f0f7ccaf906a8e4ea74de13efa823ebefb227b",
+ "candidate_commit": "7a64f9e38786e727f6f568f7d6005fa0f126a6e5",
+ "conclusion": "supported",
+ "reason": "Retrospective review recorded at Stage-3 start (2026-11-25T09:15Z; omitted at the Stage-1 closure). Ledger trial 19 (exact tip 7a64f9e3, full) ADMITTED 602.47 s (-14.39% vs oMLX MTP-off 703.78 s), semantic PASS 7/7, 0 garbled, GATE + CONTROL PASS, independent verification green (receipt independent-verification/native-final-qualification/20261124T091202.301623Z-17f22c91). The plan's expected_gain_percent [14, 15] was the integrated tip's gain vs oMLX, not a gain from this read-only task. Its FRONTIER-SYNTHESIS.md evidence hash no longer matches because that file was extended in Stage 2.",
+ "next_action": "None for this task: Stage 1 closed and Stage 2 continued from 7a64f9e3. Stage-3 qualification follows the same exact-tip read-only pattern inside the final reserve.",
+ "recipe_disposition": "No recipe change; exact-tip read-only qualification pattern reused in Stage 2 (-s2..-s2d) and Stage 3.",
+ "observed_gain_percent": 14.39,
+ "evidence_paths": ["campaigns/inkling2-native-m5ultra/PLAN.md"]
+}

@@ -1,0 +1,25 @@
+{
+ "schema_version": 2,
+ "task_path": "campaigns/inkling2-native-m5ultra/tasks/native-s3-kernel-attribution-a.md",
+ "task_slug": "native-s3-kernel-attribution-a",
+ "direction_id": "native-s3-kernel-attribution",
+ "base_commit": "0d6d3c061163bfa44516f7d81db36543137eabda",
+ "purpose": "diagnostic",
+ "hypothesis": "Named shader time from launch-mode captures (capture service, shader timeline bound) attributes the seed's e1k and e100k MTP verify cycle to kernel families and resolves the ablation-vs-replay disagreement on experts and dense gemv; the full judge trial of the seed is ADMITTED near trial 40's 432.18 s and becomes the same-host Stage-3 reference R.",
+ "measurement_boundary": "one full native judge trial of 0d6d3c06 (gate + reference), then capture-service requests (e1k 256 tokens, e100k 128 tokens, optional e10k), each with an untraced twin; analysis with python -m enginetailor headroom workmodel/report from the control checkout; no model process of the worker's own",
+ "state_protocol": "read-only; no source change; captures serialized under the accelerator lock after the judge receipt (>= 3 min gap, >= 60 GB free); .trace files stay outside the worktree",
+ "metric_name": "suite_request_latency_s",
+ "expected_gain_percent": [0.0, 0.0],
+ "cost_minutes": {"worker": 130, "verification": 5},
+ "falsifier": "Named shader rows cover < 40% of the verify's command buffers, or named class times reconciled to trace GPU busy differ from it by > 25%; or the seed's judge trial is not ADMITTED.",
+ "selection_reason": "Owner's Stage-3 order puts a named-kernel capture first; the two largest priced levers (experts 4.78 ms, dense gemv 4.73 ms per e1k cycle) rest on an ablation model that the replay instrument contradicts (experts 1.22x floor), so aiming units 2-3 without it risks a wasted 3-4 h unit. The judge trial is needed anyway for the task's gate and as the same-host reference.",
+ "alternatives": [
+  {"option": "Dispatch the expert-fusion unit directly on the ablation pricing", "reason_not_selected": "Its expected value flips between ~1 ms and ~5 ms per cycle depending on which instrument is right; a 130 min read-only capture is cheaper than a misaimed 240 min unit."},
+  {"option": "Manager runs the capture itself outside the seatbelt", "reason_not_selected": "Role separation (the manager plans, workers measure) and the owner asked for xctrace access for workers; the capture service gives both."}
+ ],
+ "evidence_paths": [
+  "campaigns/inkling2-native-m5ultra/successor-draft/SUCCESSOR-PLAN.md",
+  "campaigns/inkling2-native-m5ultra/OBSERVER-NOTE-20261125T0530-roofline-gap.md",
+  "campaigns/inkling2-native-m5ultra/OBSERVER-NOTE-20261125T0721Z-first-gpu-trace-and-where-the-idle-is.md"
+ ]
+}
