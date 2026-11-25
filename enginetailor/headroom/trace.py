@@ -466,6 +466,28 @@ def capture_plan(a, out):
     return tpl, cmd
 
 
+def wait_recording(p, timeout_s):
+    """xctrace's exit code, or None once it is killed at the deadline.
+
+    Ctrl-C, or SIGINT to the process group, reaches xctrace as well, and xctrace then stops and saves the trace.
+    The first interrupt therefore waits for that save instead of killing the recorder. A second one kills it.
+    """
+    deadline = time.time() + timeout_s
+    interrupted = False
+    while True:
+        try:
+            return p.wait(timeout=max(0.0, deadline - time.time()))
+        except KeyboardInterrupt:
+            if interrupted:
+                p.kill()
+                raise
+            interrupted = True
+        except subprocess.TimeoutExpired:
+            p.kill()
+            p.wait()
+            return None
+
+
 def export_all(trace, d):
     d = Path(d)
     d.mkdir(parents=True, exist_ok=True)

@@ -38,7 +38,7 @@ from pathlib import Path
 
 from .trace import (
     acquire_lock, capture_plan, developer_env, export_all, file_record, InputError, JSON_SCHEMA, load_binder,
-    TOOL, ToolError, VERSION, xctrace_version)
+    TOOL, ToolError, VERSION, wait_recording, xctrace_version)
 from .analysis import analyze_run, findings, fmt_ms, levers, LIMITS, ms, project_suite
 from .text import TXT
 from .render import _json_default, render_single
@@ -92,11 +92,9 @@ def cmd_capture(a):
     receipt["lock"] = a.lock if fd is not None else "held by the attached target (caller asserts)" if a.attach else None
     try:
         with open(out / "record.stdout", "w") as so, open(out / "record.stderr", "w") as se:
-            try:
-                p = subprocess.run(cmd, stdout=so, stderr=se, env=developer_env(), timeout=a.time_limit + a.finalize_s)
-                receipt["returncode"] = p.returncode
-            except subprocess.TimeoutExpired:
-                receipt["returncode"] = None
+            p = subprocess.Popen(cmd, stdout=so, stderr=se, env=developer_env())
+            receipt["returncode"] = wait_recording(p, a.time_limit + a.finalize_s)
+            if receipt["returncode"] is None:
                 receipt["status"] = "timed_out"
     finally:
         if fd is not None:
