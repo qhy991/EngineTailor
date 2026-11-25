@@ -208,8 +208,8 @@ def cmd_workmodel(a):
     spec = json.loads(Path(a.rules).read_text())
     meta = spec if isinstance(spec, dict) else {"rules": spec}
     try:
-        wm = build_work_model(json.loads(Path(a.inventory).read_text()), meta["rules"],
-                              achievable_from(json.loads(Path(a.achievable).read_text())),
+        achievable = achievable_from(json.loads(Path(a.achievable).read_text()))
+        wm = build_work_model(json.loads(Path(a.inventory).read_text()), meta["rules"], achievable,
                               unit=a.unit or meta.get("unit", "cycle"), label=a.label or meta.get("label", ""),
                               source=meta.get("source", ""))
     except ValueError as e:

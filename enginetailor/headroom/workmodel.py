@@ -8,6 +8,8 @@ A rule is one of:
       rows (default 1) the rows each visit multiplies. A parameter matched by two rules counts in both.
   {"class", "bytes", "flops", "note"}
       fixed traffic that no parameter carries, such as the KV cache.
+FLOPs count stored elements, so a packed quantized weight (several values per element) undercounts: give
+such a class explicit "flops" instead.
 Rules with the same class add up. match_kernels, a shader-name regex, becomes the class's `match`.
 Stdlib only, except parameter_inventory (MLX).
 """
@@ -56,4 +58,7 @@ def achievable_from(doc):
         best = [v[field] for v in rates if v.get(field)]
         if best:
             out[key] = max(best)
+    if not out:
+        raise ValueError("no achievable bandwidth_GBps or compute_TFLOPs in the rates document; record "
+                         "achievable_rates() into the driver roofline or pass them explicitly")
     return out

@@ -7,7 +7,7 @@
     tr = self_trace(os.getpid(), "/abs/new/capture-dir", time_limit=60)
     with rec.phase("decode_TRACED") as ph:
         run_cycles(rec)
-    ph["trace"] = tr.stop()
+    ph["trace"] = tr.stop()      # or `with self_trace(...) as tr:`, which stops it if the phase raises
     rec.save("driver.json")
 
 where each cycle of run_cycles calls rec.cycle(k=depth), then rec.mark("build"), rec.mark("encode"),
@@ -148,11 +148,30 @@ def achievable_rates(gib=4.0, matmul=(8192, 8192, 8192), n=5):
     return r
 
 
+def _reap(proc, timeout_s):
+    """Wait for the capture; past timeout_s kill its process group and raise."""
+    try:
+        return proc.communicate(timeout=timeout_s)
+    except subprocess.TimeoutExpired:
+        os.killpg(proc.pid, signal.SIGKILL)
+        proc.communicate()
+        raise RuntimeError("capture did not finish within %.0f s; killed" % timeout_s) from None
+
+
 class SelfTrace:
-    """A running `headroom capture --attach` of this process."""
+    """A running `headroom capture --attach` of this process. As a context manager it stops on exit."""
 
     def __init__(self, proc, out, deadline):
         self.proc, self.out, self._deadline = proc, out, deadline
+        self.receipt = None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        if self.receipt is None:
+            self.receipt = self.stop()
+        return False
 
     def stop(self, timeout_s=900):
         """End the recording and wait for xctrace to save and the tables to export. Returns capture.json.
@@ -161,11 +180,11 @@ class SelfTrace:
         """
         if self.proc.poll() is None and time.monotonic() < self._deadline:
             os.killpg(self.proc.pid, signal.SIGINT)
-        _, err = self.proc.communicate(timeout=timeout_s)
+        _, err = _reap(self.proc, timeout_s)
         receipt = self.out / "capture.json"
-        if receipt.exists():
-            return json.loads(receipt.read_text())
-        return {"status": "failed", "returncode": self.proc.returncode, "stderr": err[-2000:]}
+        self.receipt = (json.loads(receipt.read_text()) if receipt.exists() else
+                        {"status": "failed", "returncode": self.proc.returncode, "stderr": err[-2000:]})
+        return self.receipt
 
 
 def self_trace(pid, out_dir, time_limit, shader_timeline=True, start_timeout_s=25.0, settle_s=2.0):
@@ -182,7 +201,8 @@ def self_trace(pid, out_dir, time_limit, shader_timeline=True, start_timeout_s=2
     root = str(Path(__file__).resolve().parents[2])
     env["PYTHONPATH"] = os.pathsep.join([root] + [p for p in [env.get("PYTHONPATH")] if p])
     t0 = time.monotonic()
-    proc = subprocess.Popen(cmd, env=env, start_new_session=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+    # stdout is not read until stop(); a pipe there could fill during a long recording and stall capture.
+    proc = subprocess.Popen(cmd, env=env, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
                             text=True)
     log = out / "record.stdout"
     while time.monotonic() - t0 < start_timeout_s and proc.poll() is None:
@@ -192,5 +212,5 @@ def self_trace(pid, out_dir, time_limit, shader_timeline=True, start_timeout_s=2
         time.sleep(0.1)
     if proc.poll() is None:
         os.killpg(proc.pid, signal.SIGINT)
-    _, err = proc.communicate(timeout=start_timeout_s)
+    _, err = _reap(proc, max(start_timeout_s, 300.0))
     raise RuntimeError("capture did not start recording within %.0f s: %s" % (start_timeout_s, err[-1000:]))

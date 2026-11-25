@@ -189,6 +189,21 @@ class SelfTrace(unittest.TestCase):
             self.assertEqual(set(receipt["tables"]), set(trace.TABLES))
             self.assertTrue(all(t.get("rows") == 0 for t in receipt["tables"].values()))
 
+    def test_a_phase_that_raises_still_stops_the_capture(self):
+        with tempfile.TemporaryDirectory() as d:
+            bin_dir = Path(d) / "bin"
+            bin_dir.mkdir()
+            xcrun = bin_dir / "xcrun"
+            xcrun.write_text(FAKE_XCRUN)
+            xcrun.chmod(xcrun.stat().st_mode | stat.S_IEXEC)
+            out = Path(d) / "cap"
+            with mock.patch.dict(os.environ, {"PATH": "%s:%s" % (bin_dir, os.environ["PATH"])}):
+                with self.assertRaises(KeyboardInterrupt):
+                    with driver.self_trace(os.getpid(), out, time_limit=30, shader_timeline=False, settle_s=0) as tr:
+                        raise KeyboardInterrupt
+            self.assertIsNotNone(tr.proc.poll())
+            self.assertEqual(tr.receipt["status"], "ok")
+
 
 if __name__ == "__main__":
     unittest.main()

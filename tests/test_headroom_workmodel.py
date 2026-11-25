@@ -70,6 +70,12 @@ class BuildWorkModel(unittest.TestCase):
         self.assertEqual(workmodel.achievable_from(drv), {"bandwidth_GBps": 1000.0, "compute_TFLOPs": 100.0})
         self.assertEqual(workmodel.achievable_from({"bandwidth_GBps": 5}), {"bandwidth_GBps": 5})
 
+    def test_a_driver_without_rates_is_refused_not_a_zero_floor(self):
+        drv = {"schema": "enginetailor.headroom.driver.v1", "env": {}, "phases": {"p": {"starts": [], "cycle_log": []}},
+               "roofline": {}}
+        with self.assertRaises(ValueError):
+            workmodel.achievable_from(drv)
+
     def test_inkling2_rules_follow_the_layer_schedule(self):
         """Layers 6-17 are visited three times; expert bytes are 8/128 x 3 rows x 0.698 distinct."""
         inv = []
