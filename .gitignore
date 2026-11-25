@@ -70,6 +70,8 @@ __pycache__/
 !/campaigns/inkling2-native-m5ultra/continuation/spec.json
 !/campaigns/inkling2-native-m5ultra/continuation/stage1-promote-target-dry-run.json
 !/campaigns/inkling2-native-m5ultra/evidence/PREREG-verify-attention-drift-20261125T0410Z.md
+!/campaigns/inkling2-native-m5ultra/evidence/PREREG-verify-attention-drift-reading-20261125T0428Z.md
+!/campaigns/inkling2-native-m5ultra/OBSERVER-NOTE-20261125T0435-preR-prereg-tpot-arm.md
 !/campaigns/qwen3-m4-realqa-12h-20261007/original-output/suite.json
 !/campaigns/qwen3-m4-text-agent-12h-20261010-s03/preparation/BEHAVIORAL212-COMPLETE-AUDIT.json
 !/campaigns/qwen3-m4-text-agent-12h-20261010-s03/preparation/materialized/manifest.json
