@@ -1292,3 +1292,6 @@ Manager-owned fixes before Stage 3:
     - T7: third glue round or expert w2, picked by T6's re-profile;
     - then the final exact-tip qualification, starting by ≈ 05:30Z with two attempts budgeted;
     - then closure.
+  - Correction before dispatch: the contract first said `floor_item: "2.1"`, which belongs to Phase 2. Dispatch refused it
+    (the campaign is in Phase 1). It is now `"1.8"`: the backend/path choice on the hot path. The recorded experiment plan
+    predates this one-line edit (plans are immutable).

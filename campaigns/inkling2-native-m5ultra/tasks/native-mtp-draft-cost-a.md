@@ -23,7 +23,7 @@ campaign_phase: path_bringup
 campaign_cell_status: OPEN
 backlog_id: "inkling2-native-e2e-latency"
 backlog_status: ELIGIBLE
-floor_item: "2.1"
+floor_item: "1.8"
 recipe_ids: "speculative-acceptance-beats-the-bandwidth-wall,speculative-attention-arithmetic-changes-cycle-count"
 direction_id: "native-mtp-draft-cost"
 direction_policy_version: 1
