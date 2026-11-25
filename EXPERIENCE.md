@@ -1079,3 +1079,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-11-25T05:13:55Z campaign-merge **native-verify-attention-exact-confirm** [ENABLE] gate=PASS suite_request_latency_s 453.1->431.88 — HEAD fast-forwarded to judge-admitted 9207350d. The pre-registered same-host rule (C = trial 36, R = trial 38) gives regressions none (T 6/6, P 6/6, TTFT vs oML
 
 - 2026-11-25T05:45:59Z campaign-merge **native-final-qualification-s2c** [STOP] gate=FAIL suite_request_latency_s 703.78->432.29 — Exact-tip e02a1307 full native-judge trial 39 measured 432.29 s (-38.58% vs oMLX, +0.10% vs trial 36 same tree, every cell TTFT <= +0.37% vs trial 36) but the j
+
+- 2026-11-25T06:18:44Z campaign-merge **native-final-qualification-s2d** [STOP] gate=PASS suite_request_latency_s 703.78->432.18 — Exact-tip e02a1307 full native judge trial 40 ADMITTED at 432.18 s (-38.59% vs oMLX MTP-off; +0.07% vs trial 36 same tree; -6.39% vs trial 38 previous tip); eve
