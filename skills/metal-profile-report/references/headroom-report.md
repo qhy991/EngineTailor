@@ -3,125 +3,117 @@
 Use this to decide where an MLX/Metal engine's remaining time goes, and what each part is worth on the suite,
 before choosing a lever. It is structural evidence: acceptance still belongs to the unprofiled end-to-end judge.
 
-## What it measures
+## One file, read top to bottom
 
-| axis | question | source | output |
-|---|---|---|---|
-| occupancy | How much of the window does this process keep a command buffer executing? | `metal-gpu-intervals` | occupancy, command-buffer spans, gaps between buffers |
-| idle causes | Why is the GPU idle? | GPU intervals joined to `metal-application-command-buffer-submissions` by `cmdbuffer-id` | host late / submit→start after a drain / stall with work committed; queue depth; drains |
-| in-buffer work | What runs while a buffer is active? | `metal-shader-profiler-intervals` (bound template) | named shader time, classes, in-buffer bubbles |
-| floor | How far is busy time from what the work needs? | caller's work model (bytes/FLOPs per cycle, achievable rates) | per-cycle waterfall, busy/floor |
-| worth | What is each bucket worth on the suite? | judge `e2e.json` | seconds and suite share per bucket, per cell, measured or assumed |
+`report` writes **one self-contained HTML**. Its data is embedded as JSON (`<script id="mst-data">`), and
+`--json PATH` writes a sidecar copy only when asked. `--lang zh|en` (default `zh`).
+
+| section | answers |
+|---|---|
+| **结论 / Conclusions** | five numeric statements: cycle vs floor; the split of the excess into slow kernels and GPU idle (and which host phase the idle sits in); the three largest levers with suite seconds; the roofline position; the verdict (headroom at 60 % of roof, pipelining bound); confidence and assumptions |
+| **优化空间排行 / Headroom, ranked** | every lever with ms per cycle, share of the cycle, suite seconds (upper bound), the realistic 60 %-of-roof saving, how close the class is to its roof today, and its basis (`trace`, `ablation ×k`, `shader ×k`) |
+| **一个周期的时间都去哪了 / Anatomy** | one stacked bar: floor, kernels above floor, and each idle cause, relative to the **untraced** cycle |
+| **Roofline** | log-log chart: the bandwidth slope and compute ceiling at the achievable rates; one point per kernel class, the whole cycle (diamond), and external reference points (squares, e.g. a prefill chunk); a table with measured ms, floor, × floor, achieved GB/s and TFLOP/s, FLOP/B and % of roof |
+| **时间线 / Timeline** | three representative consecutive cycles (closest to the median): host phases (build / encode / wait / host), CPU commits, GPU busy with idle coloured by cause, named shaders when captured, other processes |
+| **折算到整个套件 / Suite** | each bucket in seconds and % of the judge suite, per cell measured / assumed / not projected |
+| evidence (collapsed) | idle-cause tables and queue depth, occupancy strip, gaps between buffers, command-buffer spans, named shader tables, host-phase occupancy, driver primitives |
+| method (collapsed) | input sha256, xctrace and driver commit/environment, limits |
 
 ## Definitions
 
-- **Occupancy** is the union of the process's `metal-gpu-intervals`. These are command-buffer intervals: on MLX
-  there is one encoder per command buffer, holding about 20–25 dispatches. A buffer running a chain of
-  under-utilized small kernels counts as fully busy. Occupancy is not ALU or bandwidth utilization.
-- **Idle classes.** Each gap between busy stretches is classified using the command buffer that ends it. The
-  commit time is the end of its CommandBufferSubmission event.
-  - **host late**: the buffer was committed after the gap opened. The host had not handed the GPU anything.
-  - **submit→start**: the time from that commit to the GPU starting. This is the cold-start cost of a drain.
-  - **queued stall**: the buffer was committed before the gap opened, and the GPU is idle anyway. Causes are
-    dependencies or scheduling.
-  - **unjoined**: the buffer has no submission row.
-- **Drain**: a gap after which the next buffer was committed only during the gap.
-- **Queue depth**: the number of committed, not-yet-completed buffers over time. A depth of 0 means nothing is
-  outstanding.
-- **In-buffer bubbles**: time where a command buffer is active but no shader is running. The shader timeline
-  *samples* dispatches: on M5 Ultra / Xcode 27.2, 60–63 % of buffers carry rows. Bubbles and class times are
-  therefore measured in covered buffers and extrapolated, assuming covered buffers are representative.
-- **Exclusive shader time** splits concurrent shaders equally. Summed durations overlap; they are reported
-  separately and never as wall time.
-- **Waterfall (per cycle)**: floor | GPU busy − floor | host late (trace overhead removed) | submit→start |
-  queued stall | unjoined | residual.
-  - It is relative to the **untraced** cycle when the driver has one.
-  - Trace overhead (traced − untraced cycle) is removed from host-late idle. That is an assumption, and the
-    residual shows any mismatch.
+- **Occupancy** is the union of the process's `metal-gpu-intervals`. These are command-buffer intervals: MLX uses
+  one encoder per buffer, holding ~20–25 dispatches. Occupancy is not ALU or bandwidth utilization.
+- **Idle causes.** GPU intervals are joined to `metal-application-command-buffer-submissions` by `cmdbuffer-id`.
+  Commit = the end of the submission event. Each gap gets the class of the buffer that ends it:
+  - **host late**: committed after the gap opened;
+  - **submit→start**: the time from that commit to the GPU starting, i.e. the cold start after a drain;
+  - **queued stall**: committed before the gap opened, yet the GPU is idle;
+  - **unjoined**: no submission row.
+- **Floor.** For each class, floor = `max(bytes / bandwidth, flops / compute)` at the achievable rates from the work
+  model. The cycle's floor is their sum unless `floor_ms` overrides it.
+- **Class times**, in order of preference:
+  1. named shader time inside the correlated cycles, matched by each class's `match` regex. The shader timeline
+     samples dispatches (60–75 % of buffers on M5 Ultra), so it is extrapolated, with a warning;
+  2. the work model's `measured_ms`, e.g. an in-process ablation.
+  
+  With `reconcile` (default on) the class times are scaled to the trace's GPU busy per cycle. The factor is shown,
+  so a mismatch between the two instruments is visible rather than hidden.
+- **Levers.**
+  - Kernel lever = measured − floor. Idle lever = the idle bucket itself. These are upper bounds; together they add
+    to at most (cycle − floor).
+  - Realistic = measured − floor / 0.6, i.e. the class at 60 % of its roof.
+  - Suite seconds = projected decode seconds × (lever / reference cycle).
+- **Trace overhead** = traced cycle − untraced cycle (the driver's `*_untraced` phase in the same process). It is
+  removed from host-late idle. That is an assumption, and the residual row shows any mismatch.
 
 ## Inputs
 
 ```bash
-# 1. capture, outside any seatbelt; the target is the in-process driver (it holds its own Metal lock)
+# 1. capture outside any seatbelt. The target is the in-process driver, which holds its own Metal lock.
 python3 scripts/mst_report.py capture --attach PID --time-limit 30 --out /abs/new/capture-dir
-#    or launch a fresh process, so pipeline-creation events are recorded from the start. --launch takes the
-#    accelerator lock ($ENGINETAILOR_ACCELERATOR_LOCK, default /tmp/enginetailor-metal.lock) and must come last:
+#    Or launch a fresh process so pipeline-creation events (shader names) are recorded from the start.
+#    --launch takes $ENGINETAILOR_ACCELERATOR_LOCK (default /tmp/enginetailor-metal.lock) and must come last:
 python3 scripts/mst_report.py capture --out /abs/new/dir --time-limit 10 --launch -- python3 driver.py ...
-# 2. report (exports what it needs from --trace, or reads --xml exports; the schema is read from each file)
-python3 scripts/mst_report.py report --trace /abs/capture-dir/capture.trace \
-    --driver timeline.json --phase a_e1k_TRACED \
-    --work-model work.json --suite-e2e e2e.json --cells e1k/o1024,e1k/o8192 --assume-cells e10k/o1024,e10k/o8192 \
-    --out report.html                                  # also writes report.json
+# 2. report: exports what it needs from --trace (cached in ~/.cache/mst_report) or reads --xml exports
+python3 scripts/mst_report.py report --trace /abs/capture-dir/capture.trace --driver timeline.json \
+    --phase a_e1k_TRACED --work-model work.json \
+    --suite-e2e e2e.json --cells e1k/o1024,e1k/o8192 --assume-cells e10k/o1024,e10k/o8192 --out report.html
 # 3. compare N arms; replicates per arm give an A/A range
 python3 scripts/mst_report.py compare --spec spec.json --out compare.html
 ```
 
-- **`capture`** binds a task-local template, with the shader profiler on and the current GPU registry ID.
-  - It records with `xctrace`, exports `metal-gpu-intervals`, the submissions table, the shader intervals,
-    `time-info` and `gpu-counter-info`, and writes `capture.json`. That file holds argv, return code, xctrace
-    version, the template receipt, and the per-table rows and sha256.
-  - `--dry-run` prints the plan.
-  - Shader names need the pipeline-creation events, so attach **before the first kernel runs** (before model
-    load or warm-up) or use `--launch`. A late attach leaves the shader table empty or unnamed
-    (`shader-timeline.md`).
-- **Driver JSON** (optional, enables per-cycle figures):
-  - `{"phases": {NAME: {"cycle_log": [{"build_ms", "encode_ms", "wait_ms", "host_ms", ...}], "starts": [epoch_s, ...], ...}}}`.
-  - `starts[i]` is `time.time()` at the start of cycle `i`, and the lists are aligned. The trace's `time-info`
-    `trace-start-time` anchors the two clocks.
-  - An `NAME_untraced` phase run in the same process gives the overhead. Optional fields: `commit`,
-    `env_buffer`, and `roofline` (measured primitives).
-  - Without `starts`, per-cycle figures are window totals divided by `cycles`, and are marked approximate.
-- **Work model**:
-  ```json
-  {"unit": "cycle", "label": "e1k MTP verify cycle incl. draft",
-   "achievable": {"bandwidth_GBps": 1080.5, "compute_TFLOPs": 110.8},
-   "classes": [{"name": "experts", "bytes": 3.852e9, "match": "qmv|gather"},
-               {"name": "dense_gemv", "bytes": 2.988e9, "match": "gemv"}]}
-  ```
-  - Each class floor is `max(bytes / bandwidth, flops / compute)`; a class may override either rate.
-  - `match` (a regex on shader names) puts named shader time next to each class floor.
-  - `floor_ms` overrides the sum.
-- **Compare spec**:
-  - `{"reference": "a", "runs": [{"name": "a", "replicates": [{trace, driver, phase}, ...]}, {"name": "b", "trace": ..., "driver": ...}], "projection": {"e2e": path, "cells": {"e1k/o1024": "a", "e10k/o1024": {"arm": "a", "assumed": true}}}}`.
-  - The prototype's `traces: [...]` with one shared driver still works.
-  - A delta inside the reference arm's A/A range is shown as `≤ A/A`.
-  - A difference in tokens per cycle, or in trace overhead, between arms is called out.
+**Driver JSON** (optional; enables the timeline and per-cycle figures):
+- Shape: `{"phases": {NAME: {"cycle_log": [{"build_ms", "encode_ms", "wait_ms", "host_ms", "k", "a"}], "starts": [epoch_s, ...], "tokens_per_cycle": ...}}}`.
+- `starts[i]` is `time.time()` at the start of cycle `i`. The trace's `time-info` anchors the two clocks.
+- An `NAME_untraced` phase run in the same process gives the trace overhead.
+- Optional: `commit`, `env_buffer`, `roofline` (measured primitives).
+
+**Work model**, one cycle:
+
+```json
+{"unit": "cycle", "label": "e1k MTP verify cycle (depth 2, incl. draft)",
+ "source": "where the bytes, FLOPs and rates come from",
+ "measured_source": "where measured_ms comes from (e.g. one-command-buffer ablation)",
+ "achievable": {"bandwidth_GBps": 1080.5, "compute_TFLOPs": 110.8},
+ "classes": [
+   {"name": "experts",    "bytes": 3.852e9, "flops": 1.835e10, "measured_ms": 9.235, "match": "qmv|gather"},
+   {"name": "dense_gemv", "bytes": 2.988e9, "flops": 7.854e9,  "measured_ms": 8.299, "match": "gemv"}],
+ "extra_points": [{"name": "e100k prefill chunk", "bytes": 3.62e10, "flops": 3.89e13, "measured_ms": 609}]}
+```
+
+- Measure the achievable rates on the host: a large copy or reduction, and a large matmul. They are not data-sheet
+  peaks.
+- `match` is used only with a shader-timeline capture.
+- `extra_points` are drawn on the roofline with their own floor, and are not part of the cycle.
+
+**Compare spec:**
+- Shape: `{"reference": "a", "runs": [{"name": "a", "replicates": [{trace, driver, phase}, ...]}, {"name": "b", "trace": ..., "driver": ...}], "projection": {"e2e": path, "cells": {"e1k/o1024": "a", "e10k/o1024": {"arm": "a", "assumed": true}}}}`.
+- The prototype's `traces: [...]` sharing one driver still works.
+- A delta inside the reference arm's A/A range is shown as `≤ A/A`.
+- Different tokens per cycle, or different trace overhead, between arms is called out.
 
 ## Validation (2026-11-25, M5 Ultra, macOS 27.2.1, xctrace 27.2)
 
-- **Shader timeline:**
-  - `shader_timeline_probe.sh` recorded 1,554 named rows (`available: true`).
-  - Counter set is `(null)`. Setting `counterprofile` to 1–3 in the template still records only
-    `RT Unit Active`: no bandwidth or limiter counters from the CLI.
-  - The probe's shader rows cover 1,396 of 2,212 command buffers, and covered buffers are 92.9 % shader-active.
-- **Inkling-2 e1k MTP verify, tip `e02a1307`** (observer capture, `mst-cycle-20261125T071707Z`):
-  - occupancy 80.9 %; in-cycle 82.4 % over 135 cycles;
-  - idle: 71 % host late, 9 % submit→start (293 drains, median 192 µs), 20 % stall with work committed;
-  - against a 8.60 ms floor (9.29 GB at 1080.5 GB/s), GPU busy is 2.44×;
-  - the waterfall per untraced 23.89 ms cycle:
-
-    | bucket | ms per cycle |
-    |---|---|
-    | floor | 8.60 |
-    | busy above floor | 12.36 |
-    | host late | 2.03 |
-    | submit→start | 0.45 |
-    | queued stall | 0.45 |
-    | residual | 0.00 |
-
-- **Prototype defect found:** its parser took the process id from the row's inline text. A row whose process cell
-  is a back-reference (`<process ref=…/>`) was silently dropped.
-  - On the one-command-buffer capture it dropped 89 rows: occupancy 47.6 % and busy 17.6 ms per cycle, where the
-    true values are 56.0 % and 20.7 ms.
-  - So "production packing costs 3 ms per cycle of GPU time" was an artifact. Both packings take 20.7 ms of GPU
-    per cycle; they differ only in idle.
-  - The parser here resolves every id/ref by column position.
+- **Shader timeline.** `shader_timeline_probe.sh` recorded 1,554 named rows. The counter set is `(null)`: with
+  `counterprofile` 1–3 the CLI still records only `RT Unit Active`, so there is no bandwidth or limiter counter.
+- **Inkling-2 e1k MTP verify, tip `e02a1307`** (observer capture `mst-cycle-20261125T071707Z`, plus its submissions
+  table and an ablation work model):
+  - the 23.89 ms untraced cycle is 2.78× its 8.60 ms floor;
+  - the 15.29 ms excess is 12.36 ms of kernels above the floor and 2.93 ms of GPU idle (host late 2.03 ms, mostly
+    during `build`);
+  - roofline: experts 43 %, dense gemv 37 %, attention 11 %, draft 51 %, lm_head 96 % of their roofs, at 2–5 FLOP/B
+    against a 103 FLOP/B ridge, so all are bandwidth-bound;
+  - at 60 % of roof the kernels save 7.0 ms per cycle (≈ 69 s, 16 % of the 432 s suite: e1k measured, e10k assumed);
+  - pipelining saves at most 2.9 ms (≈ 29 s, 6.7 %).
+  - The ablation sums to 23.20 ms against 20.96 ms traced GPU busy: reconcile factor ×0.90.
+- **Prototype defect.** Its parser dropped GPU rows whose process cell is an xctrace back-reference. On the
+  one-buffer capture it read 47.6 % occupancy and 17.6 ms busy per cycle; the true values are 56.0 % and 20.7 ms.
+  Both packings spend the same GPU time; one buffer per eval only adds host-late idle (+6.9 ms per cycle).
 
 ## Limits
 
-- No bandwidth or limiter counters on this host from the CLI. Class efficiency comes from named shader time
-  against the work model only.
+- No bandwidth or limiter counters on this host from the CLI. Class efficiency is class time against the work
+  model's floor.
 - Host-phase occupancy attributes asynchronous GPU work to the host phase in which it ran.
 - One host, one MLX/Xcode version. Re-run the probe after an OS or Xcode update.
-- A traced run carries observer overhead (+2–12 % per cycle measured). Keep/reject decisions belong to untraced
-  runs.
+- A traced run carries observer overhead (+2–12 % per cycle measured). Keep/reject decisions belong to untraced runs.

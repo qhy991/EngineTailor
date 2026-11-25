@@ -278,6 +278,44 @@ class Analysis(unittest.TestCase):
         self.assertNotIn("Kernel GPU work is", text)
 
 
+class Headroom(unittest.TestCase):
+    def test_class_split_from_measured_ms_reconciles_to_trace_busy(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Fixture(d, shaders=False)
+            f.work.write_text(json.dumps({"unit": "cycle", "achievable": {"bandwidth_GBps": 1.0, "compute_TFLOPs": 1.0},
+                                          "classes": [{"name": "a", "bytes": 600, "flops": 600, "measured_ms": 0.002},
+                                                      {"name": "b", "bytes": 400, "measured_ms": 0.0005}]}))
+            R = quiet(m.analyze_run, f.src(), d)
+            cs = R["class_split"]
+            self.assertAlmostEqual(cs["busy_pc_ms"], 0.00125)
+            self.assertAlmostEqual(cs["scale"], 0.00125 / 0.0025)
+            rows = {r["name"]: r for r in cs["rows"]}
+            self.assertAlmostEqual(rows["a"]["measured_ms"], 0.001)
+            self.assertAlmostEqual(rows["a"]["floor_ms"], 0.0006)
+            self.assertAlmostEqual(rows["a"]["AI"], 1.0)
+            self.assertAlmostEqual(rows["a"]["roof_frac"], 0.6)
+            L = R["levers"]
+            self.assertEqual([x["ms"] for x in L], sorted([x["ms"] for x in L], reverse=True))
+            keys = {x["key"]: x for x in L}
+            self.assertAlmostEqual(keys["kernel:a"]["ms"], 0.0004)          # 0.001 measured − 0.0006 floor
+            self.assertAlmostEqual(keys["kernel:a"]["realistic_ms"], 0.0)  if keys["kernel:a"]["realistic_ms"] else None
+            self.assertIn("host_late", keys)
+            text = " ".join(m.conclusions(R, None, "en"))
+            self.assertIn("bandwidth-bound", text)
+            self.assertIn("floor", text)
+
+    def test_roofline_svg_and_timeline_render(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Fixture(d)
+            R = quiet(m.analyze_run, f.src(), d)
+            svg, legend = m.svg_timeline(R, "en", k=2)
+            self.assertIn("<svg", svg)
+            self.assertIn("cycle #1", svg)
+            self.assertTrue(any("host" in lab for _, lab in legend))
+            roof = m.svg_roofline([("x", 2.0, 0.5, "circle", "#000")], 1000.0, 100.0)
+            self.assertIn("ridge 100 FLOP/B", roof)
+
+
 class ShaderCoverage(unittest.TestCase):
     def test_partial_coverage_extrapolates_and_warns(self):
         with tempfile.TemporaryDirectory() as d:
@@ -301,8 +339,8 @@ class Fallbacks(unittest.TestCase):
             self.assertIsNone(R["idle"])
             self.assertIsNone(R["cycles"])
             self.assertIsNone(R["waterfall"])
-            page = m.render_single(R, None, {"title": "t"})
-            self.assertIn("Not available", page)
+            page = m.render_single(R, None, {"title": "t", "lang": "en"}, {})
+            self.assertIn("Needs per-cycle stamps", page)
 
     def test_driver_without_stamps_is_marked_approximate(self):
         with tempfile.TemporaryDirectory() as d:
@@ -346,18 +384,25 @@ class Cli(unittest.TestCase):
             out = Path(d) / "r.html"
             rc = quiet(m.main, ["report", "--xml", f.gpu, f.sub, f.shader, f.time, "--driver", str(f.driver),
                                 "--work-model", str(f.work), "--suite-e2e", str(f.e2e), "--cells", "c1",
-                                "--assume-cells", "c2", "--out", str(out)])
+                                "--assume-cells", "c2", "--lang", "en", "--out", str(out)])
             self.assertEqual(rc, 0)
-            js = json.loads(out.with_suffix(".json").read_text())
+            self.assertFalse(out.with_suffix(".json").exists())          # one file by default
+            page = out.read_text()
+            js = json.loads(page.split("id='mst-data'>", 1)[1].split("</script>", 1)[0].replace("<\\/", "</"))
             self.assertEqual(js["schema"], m.JSON_SCHEMA)
             self.assertEqual(js["run"]["files"][m.T_GPU]["sha256"], m.sha256_file(f.gpu))
             self.assertEqual(js["run"]["driver"]["commit"], "abc123")
             self.assertIn("host_late_pc_ms", js["run"]["metrics"])
-            page = out.read_text()
-            for section in ("Per-cycle waterfall", "Suite projection", "Why the GPU is idle", "Named shader time",
-                            "Command-buffer GPU spans"):
-                self.assertIn(section, page)
+            for sid in ("conclusions", "levers", "anatomy", "roofline", "timeline", "projection", "idle", "shaders",
+                        "spans"):
+                self.assertIn("id='%s'" % sid, page)
             self.assertNotIn("median kernel", page)
+            self.assertLess(page.index("id='conclusions'"), page.index("id='evidence'"))
+            zh = Path(d) / "zh.html"
+            quiet(m.main, ["report", "--xml", f.gpu, f.sub, f.time, "--driver", str(f.driver), "--work-model",
+                           str(f.work), "--out", str(zh), "--json", str(Path(d) / "zh.json")])
+            self.assertIn("结论", zh.read_text())
+            self.assertTrue((Path(d) / "zh.json").exists())
 
     def test_legacy_flags_still_work(self):
         with tempfile.TemporaryDirectory() as d:
@@ -380,8 +425,9 @@ class Cli(unittest.TestCase):
             sp = Path(d) / "spec.json"
             sp.write_text(json.dumps(spec))
             out = Path(d) / "cmp.html"
-            self.assertEqual(quiet(m.main, ["compare", "--spec", str(sp), "--out", str(out)]), 0)
-            js = json.loads(out.with_suffix(".json").read_text())
+            self.assertEqual(quiet(m.main, ["compare", "--spec", str(sp), "--lang", "en", "--out", str(out), "--json",
+                                            str(Path(d) / "cmp.json")]), 0)
+            js = json.loads((Path(d) / "cmp.json").read_text())
             self.assertEqual(set(js["arms"]), {"ref", "b", "c"})
             self.assertEqual(js["arms"]["ref"]["n"], 2)
             page = out.read_text()

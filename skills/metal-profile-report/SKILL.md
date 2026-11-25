@@ -72,18 +72,25 @@ Use `metal-kernelwiki` for implementation knowledge after finding the bottleneck
 
 ## Headroom report (Metal System Trace)
 
-`scripts/mst_report.py` turns a Metal System Trace into an HTML report and a JSON twin. The JSON carries the
-provenance: input sha256, xctrace version, driver commit and environment. Read
-[headroom report](references/headroom-report.md) before quoting a number. In short:
+`scripts/mst_report.py` turns a Metal System Trace into **one self-contained HTML** (data embedded; `--lang zh|en`).
+It reads top to bottom:
 
-- `capture` records with a bound shader-timeline template and exports the tables. Attach before the first kernel
-  runs, or launch.
-- `report` classifies every GPU gap by joining GPU intervals to CPU command-buffer submissions. It also gives:
-  - named shader time and in-buffer bubbles (extrapolated from sampled buffers);
-  - a per-cycle waterfall against a supplied work model;
-  - a per-cell suite projection that marks assumed cells.
-- `compare` handles N arms with replicates; a delta inside the reference's A/A range is marked `≤ A/A`.
-- Tests: `cd scripts && python3 -m unittest test_mst_report`.
+1. conclusions;
+2. ranked levers with suite seconds;
+3. where one cycle goes against its floor;
+4. a roofline chart;
+5. a timeline of three representative cycles (host phases, commits, GPU busy, idle by cause);
+6. the suite projection.
+
+Evidence and method follow, collapsed. Inputs:
+- the trace;
+- optionally the in-process driver JSON, for per-cycle stamps;
+- a work model: bytes/FLOPs per class, achievable rates, measured class times;
+- a judge `e2e.json`.
+
+`capture` records with a bound shader-timeline template; `compare` handles N arms with replicates. Read
+[headroom report](references/headroom-report.md) before quoting a number. Tests:
+`cd scripts && python3 -m unittest test_mst_report`.
 
 ## Decompose an overlapped MLX engine in-process
 

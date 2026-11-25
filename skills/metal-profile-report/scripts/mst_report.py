@@ -566,14 +566,17 @@ def load_work_model(path):
         tb = (c["bytes"] / (bw * 1e9) * 1e3) if c.get("bytes") and bw else 0.0
         tfl = (c["flops"] / (tf * 1e12) * 1e3) if c.get("flops") and tf else 0.0
         rows.append({"name": c["name"], "bytes": c.get("bytes"), "flops": c.get("flops"), "floor_ms": max(tb, tfl),
-                     "bound": "bytes" if tb >= tfl else "flops", "match": c.get("match")})
+                     "bound": "bytes" if tb >= tfl else "flops", "match": c.get("match"),
+                     "measured_ms": c.get("measured_ms")})
     floor = wm.get("floor_ms")
     if floor is None:
         if not rows:
             raise InputError("work model %s has neither floor_ms nor classes" % path)
         floor = sum(r["floor_ms"] for r in rows)
     return {"unit": wm.get("unit", "cycle"), "label": wm.get("label", ""), "achievable": ach, "classes": rows,
-            "floor_ms": floor, "source": wm.get("source", ""), "file": file_record(path)}
+            "floor_ms": floor, "source": wm.get("source", ""), "measured_source": wm.get("measured_source"),
+            "reconcile": wm.get("reconcile", True), "extra_points": wm.get("extra_points") or [],
+            "file": file_record(path)}
 
 
 def analyze_run(src, tmpdir, quiet=False):
@@ -617,7 +620,8 @@ def analyze_run(src, tmpdir, quiet=False):
     lats = [r["lat"] for r in iv if r["lat"] is not None]
     window["start_latency"] = {"median_ns": st.median(lats), "p90_ns": pctl(lats, .9)} if lats else None
 
-    R = {"name": name, "pid": pid, "pname": pname, "files": {k: file_record(v) for k, v in files.items()},
+    R = {"_detail": {"others": Merged([(r["s"], r["e"]) for r in gpu_all if r["pid"] != pid])},
+         "name": name, "pid": pid, "pname": pname, "files": {k: file_record(v) for k, v in files.items()},
          "export": export, "window": window, "spans": spans, "busy": busy, "idle": None, "queue": None,
          "shaders": None, "counters": None, "cycles": None, "overhead": None, "work": None, "waterfall": None,
          "driver": None, "warnings": []}
@@ -627,6 +631,8 @@ def analyze_run(src, tmpdir, quiet=False):
     segs, drains = None, None
     if sub:
         segs, drains, viol = classify_idle(iv, sub)
+        R["_detail"]["segs"] = segs
+        R["_detail"]["commits"] = sorted(v[1] for v in sub.values())
         joined = sum(1 for r in iv if r["cb"] in sub)
         cls = clip_sum(segs, [(t0, t1)])
         colds = [d["cold_ns"] for d in drains]
@@ -681,6 +687,7 @@ def analyze_run(src, tmpdir, quiet=False):
         if cyc:
             windows = [(c["a"], c["b"]) for c in cyc]
             R["cycles"] = cycle_metrics(cyc, busy, segs, drains)
+            R["_detail"]["cyc"] = cyc
             cu, wu = R["cycles"]["cross_util"], window["util"]
             if abs(cu - wu) > 0.05:
                 R["warnings"].append("in-cycle occupancy %.1f %% differs from window occupancy %.1f %% by more "
@@ -713,6 +720,7 @@ def analyze_run(src, tmpdir, quiet=False):
     if T_SHADER in files:
         sh = load_shaders(files[T_SHADER], pid)
         R["shaders"] = (analyze_shaders(sh, iv, busy, [(t0, t1)], classes) if sh else None) or {"rows": 0}
+        R["_detail"]["sh"] = [(s0, e0, n0, classify_name(n0, classes)) for s0, e0, n0 in sh]
         if sh and windows:
             R["shaders_cycles"] = analyze_shaders(sh, iv, busy, windows, classes)
         if sh and R["shaders"].get("rows") and R["shaders"]["coverage"] < 0.9:
@@ -723,6 +731,8 @@ def analyze_run(src, tmpdir, quiet=False):
         names = load_counter_names(files[T_CINFO])
         R["counters"] = {"names": names, "useful": [n for n in names if n != "RT Unit Active"]}
     R["waterfall"] = waterfall(R)
+    R["class_split"] = class_split(R)
+    R["levers"] = levers(R)
     if not quiet:
         print("  %-14s pid=%-7s occupancy=%5.1f%%  intervals=%-7d cbs=%-7d%s%s"
               % (name, pid, 100 * window["util"], window["intervals"], window["command_buffers"],
@@ -924,7 +934,14 @@ def resolve_tables(src, tmpdir, name):
             files[sch] = str(p)
     export = None
     if src.get("trace"):
-        d = Path(src.get("export_dir") or (Path(tmpdir) / ("%s-export" % re.sub(r"[^\w.-]", "_", name))))
+        if src.get("export_dir"):
+            d = Path(src["export_dir"])
+        elif tmpdir:
+            d = Path(tmpdir) / ("%s-export" % re.sub(r"[^\w.-]", "_", name))
+        else:   # a cache keyed by the trace, so reports do not leave export folders next to themselves
+            tr = Path(src["trace"]).resolve()
+            key = hashlib.sha1(("%s|%s" % (tr, tr.stat().st_mtime)).encode()).hexdigest()[:16]
+            d = Path.home() / ".cache" / "mst_report" / key
         d.mkdir(parents=True, exist_ok=True)
         export = {"dir": str(d), "trace": file_record(src["trace"]), "xctrace": xctrace_version(), "exported": []}
         for sch in TABLES:
@@ -974,6 +991,8 @@ def ms(ns):
 def fmt_ms(v):
     if v is None:
         return "—"
+    if abs(v) < 5e-7:
+        v = 0.0
     a = abs(v)
     if a >= 1000:
         return "%.2f s" % (v / 1000.0)
@@ -985,7 +1004,9 @@ def fmt_ms(v):
 
 
 def pct(x):
-    return "—" if x is None else "%.1f %%" % (100 * x)
+    if x is None:
+        return "—"
+    return "%.1f %%" % (0.0 if abs(x) < 5e-4 else 100 * x)
 
 
 def findings(R):
@@ -1080,26 +1101,343 @@ LIMITS = [
 ]
 
 
+# ============================================================ headroom: class split, levers, conclusions
+REALISTIC_ROOF = 0.6   # "realistic" target: a kernel class reaching 60 % of its roof
+
+
+def class_split(R):
+    """Per-class GPU time per cycle against the class floor.
+
+    Source, in order of preference:
+      1. named shader time inside correlated cycles (the work model's `match` regexes);
+      2. the work model's `measured_ms`, e.g. an in-process ablation.
+    When the measured classes do not sum to the trace's GPU busy per cycle, they are scaled to it
+    (`reconcile`, default on) and the factor is reported.
+    """
+    W, C = R["work"], R["cycles"]
+    if not W or not W["classes"]:
+        return None
+    n = C["n"] if C and C.get("n") else None
+    busy_pc = (ms(C["busy_ns"]) / n) if n else None
+    meas, src = {}, None
+    SC = R.get("shaders_cycles")
+    if SC and SC.get("rows") and n and any(c.get("match") for c in W["classes"]):
+        for c in W["classes"]:
+            g = SC["classes"].get(c["name"])
+            if g and g.get("est_ns") is not None:
+                meas[c["name"]] = ms(g["est_ns"]) / n
+        if meas:
+            src = "named shader time (sampled, extrapolated)"
+            other = SC["classes"].get("unclassified")
+            if other and other.get("est_ns"):
+                meas["unclassified"] = ms(other["est_ns"]) / n
+    if not meas:
+        meas = {c["name"]: c["measured_ms"] for c in W["classes"] if c.get("measured_ms") is not None}
+        src = W.get("measured_source") or "work model measured_ms"
+    if not meas:
+        return None
+    raw = sum(meas.values())
+    scale = (busy_pc / raw) if (W.get("reconcile", True) and busy_pc and raw) else 1.0
+    by = {c["name"]: c for c in W["classes"]}
+    rows = []
+    for name, m_raw in meas.items():
+        c = by.get(name, {"name": name, "bytes": None, "flops": None, "floor_ms": 0.0, "bound": "—"})
+        m = m_raw * scale
+        fl = c.get("floor_ms") or 0.0
+        rows.append({"name": name, "measured_raw_ms": m_raw, "measured_ms": m, "floor_ms": fl, "above_ms": m - fl,
+                     "realistic_ms": max(0.0, m - fl / REALISTIC_ROOF) if fl else None,
+                     "bytes": c.get("bytes"), "flops": c.get("flops"),
+                     "GBps": (c["bytes"] / (m / 1e3) / 1e9) if c.get("bytes") and m > 0 else None,
+                     "TFLOPs": (c["flops"] / (m / 1e3) / 1e12) if c.get("flops") and m > 0 else None,
+                     "AI": (c["flops"] / c["bytes"]) if c.get("flops") and c.get("bytes") else None,
+                     "roof_frac": (fl / m) if fl and m > 0 else None, "bound": c.get("bound")})
+    rows.sort(key=lambda r: -r["above_ms"])
+    return {"source": src, "scale": scale, "raw_sum_ms": raw, "busy_pc_ms": busy_pc, "rows": rows}
+
+
+def levers(R, P=None):
+    """Ranked headroom items per cycle: upper bound (to floor / to zero) and, for kernels, a 60 %-of-roof target."""
+    wf = R["waterfall"]
+    if not wf:
+        return None
+    ref = wf["reference_cycle_ms"]
+    eps = 0.002 * ref
+    rowsd = {r["bucket"]: r["ms"] for r in wf["rows"]}
+    out, cs = [], R.get("class_split")
+    if cs:
+        for r in cs["rows"]:
+            if r["above_ms"] > eps:
+                out.append({"key": "kernel:" + r["name"], "kind": "kernel", "cls": r["name"], "ms": r["above_ms"],
+                            "realistic_ms": r["realistic_ms"] if (r["realistic_ms"] or 0) > eps else None,
+                            "roof_frac": r["roof_frac"],
+                            "basis": ("shader" if cs["source"].startswith("named") else "ablation") +
+                                     (" ×%.2f" % cs["scale"] if abs(cs["scale"] - 1) > 0.005 else "")})
+    elif "gpu_above_floor" in rowsd:
+        out.append({"key": "kernel:all", "kind": "kernel", "cls": "all", "ms": rowsd["gpu_above_floor"],
+                    "realistic_ms": None, "roof_frac": None, "basis": "trace − floor"})
+    for k in ("host_late", "submit_latency", "queued_stall", "unjoined", "idle_unclassified"):
+        if rowsd.get(k, 0) > eps:
+            out.append({"key": k, "kind": "idle", "cls": None, "ms": rowsd[k], "realistic_ms": None, "roof_frac": None,
+                        "basis": "trace"})
+    out.sort(key=lambda x: -x["ms"])
+    dec = P["projected_decode_s"] if P else None
+    for x in out:
+        x["frac"] = x["ms"] / ref
+        x["suite_s"] = dec * x["frac"] if dec else None
+        x["suite_frac"] = (x["suite_s"] / P["suite_s"]) if (dec and P["suite_s"]) else None
+        x["suite_realistic_s"] = dec * x["realistic_ms"] / ref if (dec and x["realistic_ms"] is not None) else None
+    return out
+
+
+# ============================================================ text (zh / en)
+TXT = {
+    "zh": {
+        "title": "优化空间报告（Metal System Trace）", "conclusions": "结论", "levers": "优化空间排行",
+        "anatomy": "一个{u}的时间都去哪了", "roofline": "Roofline：每类 kernel 离硬件上限多远",
+        "timeline": "时间线：{n} 个有代表性的{u}", "projection": "折算到整个套件", "evidence": "证据与细节（展开）",
+        "method": "方法、数据来源与局限（展开）", "cycle": "周期", "warnings": "注意",
+        "lever": "优化项", "per_u": "每{u}可省（上限）", "share": "占{u}", "suite": "套件可省（上限）",
+        "real": "现实目标（达到 60% 上限）", "basis": "依据", "roof_pct": "当前达到上限",
+        "bucket": "分项", "ms_u": "ms / {u}", "meaning": "含义",
+        "cls": "类别", "measured": "实测", "floor": "floor", "achieved": "实际带宽", "ai": "算术强度",
+        "tflops": "实际算力", "x_floor": "是 floor 的", "lane_host": "Host 线程", "lane_commit": "CPU 提交",
+        "lane_gpu": "GPU（本进程）", "lane_shader": "GPU shader", "lane_other": "其他进程",
+        "no_tl": "需要驱动 JSON 里的逐{u}时间戳（starts + cycle_log）和 trace 的 time-info。",
+        "no_roof": "需要工作量模型（--work-model），每类 kernel 写明 bytes/flops，并带上实测时间（measured_ms）或 shader 名称匹配。",
+        "no_wf": "需要驱动 JSON 的逐{u}时间戳；没有它就算不出每{u}的分解。",
+    },
+    "en": {
+        "title": "Headroom report (Metal System Trace)", "conclusions": "Conclusions", "levers": "Headroom, ranked",
+        "anatomy": "Where one {u} goes", "roofline": "Roofline: how far each kernel class is from the hardware",
+        "timeline": "Timeline: {n} representative {u}s", "projection": "Projected onto the suite",
+        "evidence": "Evidence and details (expand)", "method": "Method, provenance and limits (expand)",
+        "cycle": "cycle", "warnings": "Warnings", "lever": "lever", "per_u": "per {u} (upper bound)",
+        "share": "of {u}", "suite": "suite (upper bound)", "real": "realistic (60 % of roof)", "basis": "basis",
+        "roof_pct": "at roof", "bucket": "bucket", "ms_u": "ms / {u}", "meaning": "meaning", "cls": "class",
+        "measured": "measured", "floor": "floor", "achieved": "achieved BW", "ai": "arith. intensity",
+        "tflops": "achieved compute", "x_floor": "× floor", "lane_host": "Host thread", "lane_commit": "CPU commits",
+        "lane_gpu": "GPU (this process)", "lane_shader": "GPU shaders", "lane_other": "other processes",
+        "no_tl": "Needs per-{u} stamps (starts + cycle_log) in the driver JSON and the trace's time-info.",
+        "no_roof": "Needs a work model (--work-model) with bytes/flops per kernel class and measured_ms or shader matches.",
+        "no_wf": "Needs per-{u} stamps in the driver JSON; without them there is no per-{u} decomposition.",
+    },
+}
+BUCKET_TXT = {
+    "zh": {"floor": "floor（按可达带宽/算力的理论下限）", "gpu_above_floor": "GPU kernel 慢于上限的部分",
+           "gpu_busy": "GPU 忙", "host_late": "GPU 空闲：host 还没提交下一个 buffer",
+           "submit_latency": "GPU 空闲：排空后从提交到开始的延迟", "queued_stall": "GPU 空闲：已提交但未执行（依赖/调度）",
+           "unjoined": "GPU 空闲：无提交记录", "idle_unclassified": "GPU 空闲：未分类", "residual": "残差（对不上的部分）"},
+    "en": {"floor": "floor (achievable bandwidth/compute)", "gpu_above_floor": "GPU kernels above the floor",
+           "gpu_busy": "GPU busy", "host_late": "GPU idle: host had not committed the next buffer",
+           "submit_latency": "GPU idle: submit→start after a drain", "queued_stall": "GPU idle: committed, not executing",
+           "unjoined": "GPU idle: no submission record", "idle_unclassified": "GPU idle: unclassified",
+           "residual": "residual"},
+}
+LEVER_TXT = {
+    "zh": {"kernel": "{c} kernel 效率（降到 floor）", "kernel:all": "所有 GPU kernel 效率（降到 floor）",
+           "host_late": "流水线：让 host 更早提交（消除 host 晚了）", "submit_latency": "避免 GPU 排空（消除启动延迟）",
+           "queued_stall": "已提交仍空闲（依赖/调度）", "unjoined": "无提交记录的空闲", "idle_unclassified": "未分类空闲"},
+    "en": {"kernel": "{c} kernel efficiency (to floor)", "kernel:all": "all GPU kernels (to floor)",
+           "host_late": "pipelining: commit earlier (host late)", "submit_latency": "avoid drains (submit→start)",
+           "queued_stall": "committed but idle (dependency/scheduling)", "unjoined": "unjoined idle",
+           "idle_unclassified": "unclassified idle"},
+}
+
+
+def lever_name(x, lang):
+    t = LEVER_TXT[lang]
+    if x["kind"] == "kernel":
+        return t["kernel:all"] if x["cls"] == "all" else t["kernel"].format(c=x["cls"])
+    return t[x["key"]]
+
+
+def conclusions_trace_only(R, lang):
+    """What a bare trace supports: occupancy, why the GPU is idle, what runs (named shaders)."""
+    zh = lang == "zh"
+    W, I, S = R["window"], R["idle"], R["shaders"]
+    out = [("GPU 被本进程占用 <b>%s</b> 的时间（trace 窗口 %s，忙 %s，空闲 %s）。" if zh else
+            "This process occupies the GPU <b>%s</b> of the window (%s; busy %s, idle %s).")
+           % (pct(W["util"]), fmt_ms(ms(W["span_ns"])), fmt_ms(ms(W["busy_ns"])), fmt_ms(ms(W["idle_ns"])))]
+    if I:
+        iw = I["window"]
+        t = sum(iw.values()) or 1
+        order = sorted(IDLE_CLASSES, key=lambda k: -iw[k])
+        lab = BUCKET_TXT[lang]
+        out.append(("空闲的原因：" if zh else "Why it is idle: ") + ("；" if zh else "; ").join(
+            "%s %s（%.0f%%）" % (lab[k].split("：")[-1] if zh else lab[k].split(": ")[-1], fmt_ms(ms(iw[k])), 100 * iw[k] / t)
+            for k in order if iw[k] > 0) + ("。" if zh else "."))
+        cs = I["cold_start"]
+        if cs:
+            out.append(("GPU 排空了 %d 次；每次排空后，从提交到 GPU 开始执行要 %s（中位数，p90 %s）。" if zh else
+                        "The GPU drained %d times; after a drain it starts a median %s after the commit (p90 %s).")
+                       % (I["drains"], fmt_ms(ms(cs["median_ns"])), fmt_ms(ms(cs["p90_ns"]))))
+    if S and S.get("rows"):
+        top = sorted(S["names"], key=lambda x: -x["exclusive_ns"])[:3]
+        out.append(("GPU 在跑的 shader（具名，抽样覆盖 %s 的 buffer 时间）：%s；buffer 内气泡约占忙时间的 %s。" if zh else
+                    "Named shaders (sampled, %s of buffer time covered): %s; in-buffer bubbles ≈ %s of busy time.")
+                   % (pct(S["coverage"]), ("、" if zh else ", ").join(
+                       "<code>%s</code> %s" % (esc(x["name"][:40]), pct(x["exclusive_ns"] / max(1, S["active_ns"])))
+                       for x in top), pct(1 - S["covered_shader_frac"]) if S["covered_shader_frac"] is not None else "—"))
+    out.append(("要得到 floor、roofline 和每周期分解，还需要驱动 JSON（逐周期时间戳）和工作量模型，见下方「需要更多输入」。"
+                if zh else "Floor, roofline and the per-cycle anatomy need the driver JSON and a work model (see below)."))
+    return out
+
+
+def conclusions(R, P, lang):
+    """Five short, numeric statements. Everything quoted is in the tables below."""
+    wf, cs, L = R["waterfall"], R.get("class_split"), R.get("levers")
+    if not wf:
+        return conclusions_trace_only(R, lang)
+    zh = lang == "zh"
+    u = TXT[lang]["cycle"]
+    ref = wf["reference_cycle_ms"]
+    rows = {r["bucket"]: r["ms"] for r in wf["rows"]}
+    tpc = (R["driver"] or {}).get("tokens_per_cycle")
+    work = R["work"]
+    out = []
+    head = (("每个%s %.2f ms" % (u, ref)) if zh else ("One %s takes %.2f ms" % (u, ref)))
+    if tpc:
+        head += ("（%.2f token/%s，即 %.2f ms/token）" % (tpc, u, ref / tpc)) if zh else \
+            (" (%.2f tokens, %.2f ms/token)" % (tpc, ref / tpc))
+    if work and "floor" in rows:
+        fl = rows["floor"]
+        busy = fl + rows.get("gpu_above_floor", 0.0)
+        ach = work["achievable"]
+        rates = ", ".join(x for x in [("%.0f GB/s" % ach["bandwidth_GBps"]) if ach.get("bandwidth_GBps") else "",
+                                      ("%.1f TFLOP/s" % ach["compute_TFLOPs"]) if ach.get("compute_TFLOPs") else ""] if x)
+        head += ("。按可达 %s 计算，这个%s的理论下限（floor）是 %.2f ms：当前用时是 floor 的 <b>%.2f×</b>，其中 GPU 忙 %.2f ms，是 floor 的 %.2f×。"
+                 % (rates, u, fl, ref / fl, busy, busy / fl)) if zh else \
+            (". At the achievable %s the floor is %.2f ms: the %s runs at <b>%.2f×</b> the floor, with GPU busy %.2f ms "
+             "(%.2f× the floor)." % (rates, fl, u, ref / fl, busy, busy / fl))
+    else:
+        head += "。" if zh else "."
+    out.append(head)
+    C = R["cycles"]
+    where = ""
+    if C and not C.get("approximate") and C.get("phases"):
+        mat = [p for p in C["phases"] if p["wall_ns"] >= MATERIAL_PHASE * C["wall_ns"]]
+        if mat:
+            low = min(mat, key=lambda p: p["util"])
+            idle_ms = ms(low["wall_ns"] - low["busy_ns"]) / C["n"]
+            where = ("时间线上，空闲主要落在 host 的 <b>%s</b> 阶段：这段 %.2f ms 里 GPU 只有 %.0f%% 时间在跑（空着 %.2f ms）。"
+                     % (low["key"], ms(low["wall_ns"]) / C["n"], 100 * low["util"], idle_ms)) if zh else \
+                (" On the timeline the idle sits mostly in the host's <b>%s</b> phase: %.2f ms with the GPU running %.0f%% "
+                 "of it (%.2f ms idle)." % (low["key"], ms(low["wall_ns"]) / C["n"], 100 * low["util"], idle_ms))
+    if work and "floor" in rows:
+        gap = ref - rows["floor"]
+        k = rows.get("gpu_above_floor", 0.0)
+        idle = sum(rows.get(x, 0.0) for x in ("host_late", "submit_latency", "queued_stall", "unjoined",
+                                               "idle_unclassified"))
+        out.append(("超出 floor 的 %.2f ms 由两部分组成：<b>GPU kernel 慢于上限 %.2f ms（%.0f%%）</b>，<b>GPU 空闲 %.2f ms（%.0f%%）</b>。"
+                    "空闲里，host 还没提交占 %.2f ms，排空后启动延迟 %.2f ms，已提交仍未执行 %.2f ms。"
+                    % (gap, k, 100 * k / gap, idle, 100 * idle / gap, rows.get("host_late", 0), rows.get("submit_latency", 0),
+                       rows.get("queued_stall", 0)) + where) if zh else
+                   ("The %.2f ms above the floor is <b>GPU kernels slower than the floor, %.2f ms (%.0f%%)</b>, plus <b>GPU "
+                    "idle, %.2f ms (%.0f%%)</b>: host late %.2f, submit→start %.2f, committed-but-idle %.2f ms."
+                    % (gap, k, 100 * k / gap, idle, 100 * idle / gap, rows.get("host_late", 0),
+                       rows.get("submit_latency", 0), rows.get("queued_stall", 0)) + where))
+    if L:
+        top = L[:3]
+
+        def one(x):
+            s = "%s %.2f ms/%s（%.0f%%" % (lever_name(x, lang), x["ms"], u, 100 * x["frac"]) if zh else \
+                "%s %.2f ms/%s (%.0f%%" % (lever_name(x, lang), x["ms"], u, 100 * x["frac"])
+            if x["suite_s"] is not None:
+                s += ("，套件约 %.0f 秒 / %.1f%%" % (x["suite_s"], 100 * x["suite_frac"])) if zh else \
+                    (", ≈ %.0f s / %.1f%% of the suite" % (x["suite_s"], 100 * x["suite_frac"]))
+            return s + ("）" if zh else ")")
+        out.append(("优化空间最大的三项（上限）：" if zh else "Largest headroom (upper bounds): ") +
+                   ("；" if zh else "; ").join("%d) %s" % (i + 1, one(x)) for i, x in enumerate(top)) + ("。" if zh else "."))
+    if cs and any(r["roof_frac"] for r in cs["rows"]):
+        rr = [r for r in cs["rows"] if r["roof_frac"]]
+        lo, hi = min(r["roof_frac"] for r in rr), max(r["roof_frac"] for r in rr)
+        ais = [r["AI"] for r in rr if r["AI"]]
+        ridge = (work["achievable"]["compute_TFLOPs"] * 1e3 / work["achievable"]["bandwidth_GBps"]) \
+            if work["achievable"].get("compute_TFLOPs") and work["achievable"].get("bandwidth_GBps") else None
+        detail = ("、" if zh else ", ").join("%s %.0f%%" % (r["name"], 100 * r["roof_frac"]) for r in rr[:4])
+        if zh:
+            s = "Roofline：各类 kernel 只达到各自上限的 %.0f–%.0f%%（%s）。" % (100 * lo, 100 * hi, detail)
+            if ais and ridge:
+                s += "算术强度只有 %.1f–%.1f FLOP/B，远低于拐点 %.0f FLOP/B，所以全部是<b>访存受限</b>：要提速只能让字节读得更快或读得更少，加算力没有用。" % (
+                    min(ais), max(ais), ridge)
+        else:
+            s = "Roofline: kernel classes reach %.0f–%.0f%% of their roof (%s)." % (100 * lo, 100 * hi, detail)
+            if ais and ridge:
+                s += " Arithmetic intensity is %.1f–%.1f FLOP/B, far below the %.0f FLOP/B ridge: all <b>bandwidth-bound</b>, " \
+                     "so the lever is reading bytes faster or fewer, not compute." % (min(ais), max(ais), ridge)
+        out.append(s)
+    if L:
+        kern = [x for x in L if x["kind"] == "kernel"]
+        idle = [x for x in L if x["kind"] == "idle"]
+        kr = sum(x["realistic_ms"] or 0 for x in kern)
+        ki = sum(x["ms"] for x in idle)
+        dec = P["projected_decode_s"] if P else None
+
+        def suite(v):
+            if not dec:
+                return ""
+            return ("，套件约 %.0f 秒 / %.1f%%" % (dec * v / ref, 100 * dec * v / ref / P["suite_s"])) if zh else \
+                (", ≈ %.0f s / %.1f%% of the suite" % (dec * v / ref, 100 * dec * v / ref / P["suite_s"]))
+        if zh:
+            s = "判断："
+            if kern:
+                s += "继续优化有空间，主要在 %s。" % "、".join(x["cls"] for x in kern[:2])
+                if kr:
+                    s += "如果每类 kernel 都达到各自上限的 60%%，每%s省 %.2f ms（%.0f%%%s）。" % (u, kr, 100 * kr / ref, suite(kr))
+            if idle:
+                s += "流水线类改进（消除 GPU 空闲）最多省 %.2f ms/%s（%.0f%%%s）。" % (ki, u, 100 * ki / ref, suite(ki))
+        else:
+            s = "Verdict: "
+            if kern:
+                s += "headroom remains, mainly in %s. " % ", ".join(x["cls"] for x in kern[:2])
+                if kr:
+                    s += "With every class at 60%% of its roof, a %s saves %.2f ms (%.0f%%%s). " % (u, kr, 100 * kr / ref, suite(kr))
+            if idle:
+                s += "Pipelining (removing GPU idle) saves at most %.2f ms per %s (%.0f%%%s)." % (ki, u, 100 * ki / ref,
+                                                                                                   suite(ki))
+        out.append(s)
+    cav = []
+    if cs:
+        cav.append(("类别时间来自 %s%s" % (cs["source"], "，已按 trace 测到的 GPU 忙时间缩放 ×%.2f" % cs["scale"]
+                                          if abs(cs["scale"] - 1) > 0.005 else "")) if zh else
+                   ("class times come from %s%s" % (cs["source"], ", scaled ×%.2f to the traced GPU busy time" % cs["scale"]
+                                                    if abs(cs["scale"] - 1) > 0.005 else "")))
+    if wf["overhead_ms"]:
+        cav.append(("trace 本身让每%s多花 %.2f ms，这部分已从「host 还没提交」里扣除（这是一个假设）" % (u, wf["overhead_ms"])) if zh else
+                   ("trace overhead %.2f ms per %s removed from host-late idle (an assumption)" % (wf["overhead_ms"], u)))
+    if P:
+        asm = [c["cell"] for c in P["cells"] if c["run"] and c["assumed"]]
+        miss = [c["cell"] for c in P["cells"] if not c["run"]]
+        if asm:
+            cav.append(("%s 没有实测，套用了同一组比例" % "、".join(asm)) if zh else ("assumed cells: %s" % ", ".join(asm)))
+        if miss:
+            cav.append(("%s 和 prefill 没有计入套件数字" % "、".join(miss)) if zh else ("not projected: %s and prefill" % ", ".join(miss)))
+    if cav:
+        out.append(("可信度：" + "；".join(cav) + "。") if zh else ("Confidence: " + "; ".join(cav) + "."))
+    return out
+
+
 # ============================================================ svg / html
 CSS = """
 :root{--fg:#1d262c;--mut:#66727a;--line:#dfe6e9;--bg:#fff;--acc:#2f6f8f;--warn:#c46a3a;--good:#2f7f5f}
 *{box-sizing:border-box}
-body{margin:0;background:#f5f7f8;color:var(--fg);font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,
- Helvetica,Arial,sans-serif}
+body{margin:0;background:#f5f7f8;color:var(--fg);font:15px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",
+ Roboto,Helvetica,Arial,sans-serif}
 .wrap{max-width:1180px;margin:0 auto;padding:34px 26px 90px}
 h1{font-size:27px;margin:0 0 6px;letter-spacing:-.01em}
-h2{font-size:17px;margin:40px 0 12px;padding-bottom:7px;border-bottom:1px solid var(--line)}
-h3{font-size:13px;margin:24px 0 8px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
+h2{font-size:18px;margin:38px 0 12px;padding-bottom:7px;border-bottom:1px solid var(--line)}
+h3{font-size:13px;margin:22px 0 8px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
 .sub{color:var(--mut);margin:0 0 18px}
 .card{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin:14px 0}
+.concl{background:#f1f7fa;border:1px solid #cfe3ec;border-radius:10px;padding:16px 22px;margin:16px 0}
+.concl ol{margin:4px 0;padding-left:22px}.concl li{margin:8px 0}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:18px 0}
 .kpi{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
 .kpi .v{font-size:23px;font-weight:600;letter-spacing:-.02em}
-.kpi .l{font-size:11.5px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;margin-top:3px}
-.kpi .d{font-size:12px;margin-top:4px}
+.kpi .l{font-size:11.5px;color:var(--mut);letter-spacing:.03em;margin-top:3px}
 table{border-collapse:collapse;width:100%;font-size:13.5px}
 th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
-th{color:var(--mut);font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.05em}
+th{color:var(--mut);font-weight:600;font-size:12px;letter-spacing:.03em}
 td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .pos{color:var(--good);font-weight:600}.neg{color:var(--warn);font-weight:600}.noise{color:var(--mut)}
 code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;background:#eef2f4;padding:1.5px 5px;
@@ -1109,11 +1447,17 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;ba
 ul.obs{margin:8px 0 0;padding-left:20px}ul.obs li{margin:7px 0}
 .lim{background:#fdf6f1;border:1px solid #f0d9c8;border-radius:10px;padding:14px 18px;margin:14px 0}
 .lim h3{margin-top:0;color:var(--warn)}
+details{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 18px;margin:14px 0}
+details>summary{cursor:pointer;font-weight:600;font-size:15px;padding:4px 0}
+details h2{font-size:15px;margin-top:26px}
+.bar{display:inline-block;height:10px;background:#2f6f8f;border-radius:2px;vertical-align:middle}
 footer{margin-top:44px;color:var(--mut);font-size:12.5px;border-top:1px solid var(--line);padding-top:14px}
 """
-PALETTE = {"floor": "#2f7f5f", "gpu_above_floor": "#2f6f8f", "gpu_busy": "#2f6f8f", "host_late": "#c46a3a",
-           "submit_latency": "#d9a441", "queued_stall": "#8e6bb0", "unjoined": "#9aa5ab",
-           "idle_unclassified": "#c46a3a", "residual": "#d5dcdf"}
+PALETTE = {"floor": "#54a24b", "gpu_above_floor": "#4c78a8", "gpu_busy": "#4c78a8", "host_late": "#e45756",
+           "submit_latency": "#f2b447", "queued_stall": "#b279a2", "unjoined": "#bab0ac",
+           "idle_unclassified": "#d8b5a5", "residual": "#d5dcdf",
+           "build": "#f58518", "encode": "#72b7b2", "wait": "#9ecae9", "host": "#bab0ac"}
+CLASS_COLORS = ["#4c78a8", "#f58518", "#54a24b", "#b279a2", "#ff9da6", "#9d755d", "#eeca3b", "#72b7b2", "#bab0ac"]
 
 
 def esc(x):
@@ -1127,12 +1471,12 @@ def table(headers, rows, num=()):
     return "<table><thead><tr>%s</tr></thead><tbody>%s</tbody></table>" % (h, b)
 
 
-def card(title, body):
-    return "<h2>%s</h2><div class='card'>%s</div>" % (esc(title), body)
+def card(title, body, sid=""):
+    return "<section id='%s'><h2>%s</h2><div class='card'>%s</div></section>" % (sid, esc(title), body)
 
 
-def unavailable(title, why):
-    return "<h2>%s</h2><div class='lim'><h3>Not available</h3>%s</div>" % (esc(title), why)
+def unavailable(title, why, sid=""):
+    return "<section id='%s'><h2>%s</h2><div class='lim'><h3>—</h3>%s</div></section>" % (sid, esc(title), why)
 
 
 def svg_strip(bins, span_ms, w=1120, h=54):
@@ -1144,8 +1488,7 @@ def svg_strip(bins, span_ms, w=1120, h=54):
     ticks = "".join('<line x1="%.1f" y1="%d" x2="%.1f" y2="%d" stroke="#c9d2d6"/><text x="%.1f" y="%d" font-size="10" '
                     'fill="#66727a" text-anchor="middle">%s</text>' % (w * k / 6, h, w * k / 6, h + 4, w * k / 6, h + 16,
                                                                        fmt_ms(span_ms * k / 6)) for k in range(7))
-    return '<svg viewBox="0 0 %d %d" width="100%%" role="img" aria-label="GPU occupancy">%s%s</svg>' % (w, h + 20, rects,
-                                                                                                         ticks)
+    return '<svg viewBox="0 0 %d %d" width="100%%" role="img">%s%s</svg>' % (w, h + 20, rects, ticks)
 
 
 def occupancy_bins(merged, t0, t1, n=1400):
@@ -1153,38 +1496,37 @@ def occupancy_bins(merged, t0, t1, n=1400):
     width = span / n
     busy = [0.0] * n
     for s, e in merged:
-        i0 = int((s - t0) / width)
-        i1 = int((e - t0) / width)
-        for k in range(max(0, i0), min(n - 1, i1) + 1):
+        for k in range(max(0, int((s - t0) / width)), min(n - 1, int((e - t0) / width)) + 1):
             lo, hi = max(s, t0 + k * width), min(e, t0 + (k + 1) * width)
             if hi > lo:
                 busy[k] += (hi - lo) / width
     return busy
 
 
-def svg_stack(rows, w=1120, h=46, total=None):
-    """One horizontal stacked bar of (bucket, ms) — negative buckets are drawn hatched at the end."""
+def svg_stack(rows, w=1120, h=50, total=None, labels=None):
+    """One horizontal stacked bar of (key, ms); values ≤ 0 are skipped."""
     pos = [(k, v) for k, v in rows if v > 0]
     tot = total or sum(v for _, v in pos) or 1.0
     x, out = 0.0, []
     for k, v in pos:
         bw = (w - 2) * v / tot
         out.append('<rect x="%.2f" y="4" width="%.2f" height="%d" fill="%s" stroke="#fff"><title>%s %s</title></rect>'
-                   % (x, bw, h - 8, PALETTE.get(k, "#9aa5ab"), esc(k), fmt_ms(v)))
-        if bw > 60:
-            out.append('<text x="%.2f" y="%d" font-size="11" fill="#fff" text-anchor="middle">%s</text>'
-                       % (x + bw / 2, h / 2 + 4, esc(fmt_ms(v))))
+                   % (x, bw, h - 8, PALETTE.get(k, "#9aa5ab"), esc((labels or {}).get(k, k)), fmt_ms(v)))
+        if bw > 54:
+            out.append('<text x="%.2f" y="%d" font-size="12" font-weight="600" fill="#fff" text-anchor="middle">%s</text>'
+                       % (x + bw / 2, h / 2 + 5, esc(fmt_ms(v))))
         x += bw
     return '<svg viewBox="0 0 %d %d" width="100%%">%s</svg>' % (w, h, "".join(out))
 
 
-def svg_legend(keys):
+def svg_legend(items):
+    """items: [(color, label)]"""
     return "<div class='chips'>%s</div>" % "".join(
-        "<span class='chip'><span style='display:inline-block;width:10px;height:10px;background:%s;margin-right:6px'>"
-        "</span>%s</span>" % (PALETTE.get(k, "#9aa5ab"), esc(k)) for k in keys)
+        "<span class='chip'><span style='display:inline-block;width:10px;height:10px;background:%s;margin-right:6px;"
+        "border-radius:2px'></span>%s</span>" % (c, esc(l)) for c, l in items)
 
 
-def svg_hist(values_ns, lo=None, hi=None, w=1120, h=160, bins=44, color="#2f6f8f", label=""):
+def svg_hist(values_ns, lo=None, hi=None, w=1120, h=160, bins=44, color="#4c78a8", label=""):
     if not values_ns:
         return ""
     lo = min(values_ns) if lo is None else lo
@@ -1203,53 +1545,390 @@ def svg_hist(values_ns, lo=None, hi=None, w=1120, h=160, bins=44, color="#2f6f8f
     return '<svg viewBox="0 0 %d %d" width="100%%">%s</svg>' % (w, h, "".join(out))
 
 
+def _nice_step(span_ms, target=10):
+    raw = span_ms / target
+    p = 10 ** int(f"{raw:e}".split("e")[1])
+    for m in (1, 2, 5, 10):
+        if raw <= m * p:
+            return m * p
+    return 10 * p
+
+
+def svg_roofline(points, bw_GBps, peak_TF, w=1120, h=430):
+    """Log-log roofline: x = FLOP/byte, y = TFLOP/s. points: [(label, AI, TFLOPs, shape, color)]"""
+    import math
+    pts = [p for p in points if p[1] and p[2]]
+    if not pts or not bw_GBps:
+        return ""
+    ridge = peak_TF * 1e3 / bw_GBps if peak_TF else None
+    xs = [p[1] for p in pts] + ([ridge] if ridge else [])
+    ys = [p[2] for p in pts] + ([peak_TF] if peak_TF else [])
+    x0, x1 = 10 ** math.floor(math.log10(min(xs) / 2)), 10 ** math.ceil(math.log10(max(xs) * 3))
+    y0, y1 = 10 ** math.floor(math.log10(min(ys) / 2)), 10 ** math.ceil(math.log10(max(ys) * 2))
+    L, R_, T, B = 70, 30, 20, 50
+    X = lambda v: L + (w - L - R_) * (math.log10(v) - math.log10(x0)) / (math.log10(x1) - math.log10(x0))
+    Y = lambda v: h - B - (h - T - B) * (math.log10(v) - math.log10(y0)) / (math.log10(y1) - math.log10(y0))
+    out = []
+    for e in range(int(math.log10(x0)), int(math.log10(x1)) + 1):
+        out.append('<line x1="%.1f" y1="%d" x2="%.1f" y2="%d" stroke="#eef2f4"/><text x="%.1f" y="%d" font-size="11" '
+                   'fill="#66727a" text-anchor="middle">%s</text>' % (X(10 ** e), T, X(10 ** e), h - B, X(10 ** e),
+                                                                      h - B + 16, "%g" % 10 ** e))
+    for e in range(int(math.log10(y0)), int(math.log10(y1)) + 1):
+        out.append('<line x1="%d" y1="%.1f" x2="%d" y2="%.1f" stroke="#eef2f4"/><text x="%d" y="%.1f" font-size="11" '
+                   'fill="#66727a" text-anchor="end">%s</text>' % (L, Y(10 ** e), w - R_, Y(10 ** e), L - 6, Y(10 ** e) + 4,
+                                                                   "%g" % 10 ** e))
+    # roof: bandwidth slope then compute ceiling
+    xa, xb = x0, (min(ridge, x1) if ridge else x1)
+    out.append('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#333" stroke-width="2"/>'
+               % (X(xa), Y(max(y0, bw_GBps * xa / 1e3)), X(xb), Y(bw_GBps * xb / 1e3)))
+    out.append('<text x="%.1f" y="%.1f" font-size="11" fill="#333" transform="rotate(-%.1f %.1f %.1f)">%.0f GB/s</text>'
+               % (X(xa * 3), Y(bw_GBps * xa * 3 / 1e3) - 8,
+                  math.degrees(math.atan2(Y(bw_GBps * xa / 1e3) - Y(bw_GBps * xa * 10 / 1e3), X(xa * 10) - X(xa))),
+                  X(xa * 3), Y(bw_GBps * xa * 3 / 1e3) - 8, bw_GBps))
+    if ridge and ridge < x1:
+        out.append('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#333" stroke-width="2"/>'
+                   % (X(ridge), Y(peak_TF), X(x1), Y(peak_TF)))
+        out.append('<text x="%.1f" y="%.1f" font-size="11" fill="#333" text-anchor="end">%.1f TFLOP/s</text>'
+                   % (X(x1) - 4, Y(peak_TF) - 6, peak_TF))
+        out.append('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%d" stroke="#999" stroke-dasharray="3,3"/>'
+                   '<text x="%.1f" y="%d" font-size="10" fill="#666" text-anchor="middle">ridge %.0f FLOP/B</text>'
+                   % (X(ridge), Y(peak_TF), X(ridge), h - B, X(ridge), h - B - 4, ridge))
+    placed, boxes = [], [(X(p[1]) - 8, Y(p[2]) - 8, X(p[1]) + 8, Y(p[2]) + 8) for p in pts]
+    for label, ai, tf, shape, color in pts:
+        x, y = X(ai), Y(tf)
+        if shape == "diamond":
+            out.append('<path d="M%.1f %.1f l7 7 l-7 7 l-7 -7 z" fill="%s" stroke="#fff"/>' % (x, y - 7, color))
+        elif shape == "square":
+            out.append('<rect x="%.1f" y="%.1f" width="12" height="12" fill="%s" stroke="#fff"/>' % (x - 6, y - 6, color))
+        else:
+            out.append('<circle cx="%.1f" cy="%.1f" r="6" fill="%s" stroke="#fff"/>' % (x, y, color))
+        tw = 6.6 * len(label) + 4
+        best = None
+        for dx, dy, anchor in ((10, 4, "start"), (10, -10, "start"), (10, 18, "start"), (-10, 4, "end"),
+                               (-10, -10, "end"), (-10, 18, "end"), (10, -24, "start"), (10, 32, "start")):
+            bx0 = x + dx if anchor == "start" else x + dx - tw
+            box = (bx0, y + dy - 11, bx0 + tw, y + dy + 3)
+            hit = any(not (box[2] < b[0] or box[0] > b[2] or box[3] < b[1] or box[1] > b[3]) for b in placed + boxes
+                      if b != (x - 8, y - 8, x + 8, y + 8))
+            if not hit and box[2] < w - 4:
+                best = (dx, dy, anchor, box)
+                break
+        if best is None:
+            best = (10, 4, "start", (x + 10, y - 7, x + 10 + tw, y + 7))
+        dx, dy, anchor, box = best
+        placed.append(box)
+        if abs(dy) > 10:
+            out.append('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#999" stroke-width="0.8"/>'
+                       % (x, y, x + (dx - 2 if anchor == "start" else dx + 2), y + dy - 4))
+        out.append('<text x="%.1f" y="%.1f" font-size="11.5" fill="#1d262c" text-anchor="%s">%s</text>'
+                   % (x + dx, y + dy, anchor, esc(label)))
+    out.append('<text x="%.1f" y="%d" font-size="11" fill="#66727a" text-anchor="middle">FLOP / byte</text>'
+               % ((L + w - R_) / 2, h - 10))
+    out.append('<text x="14" y="%.1f" font-size="11" fill="#66727a" transform="rotate(-90 14 %.1f)" '
+               'text-anchor="middle">TFLOP/s</text>' % ((T + h - B) / 2, (T + h - B) / 2))
+    return '<svg viewBox="0 0 %d %d" width="100%%">%s</svg>' % (w, h, "".join(out))
+
+
+def pick_cycles(cyc, k=3):
+    """k consecutive cycles whose lengths sit closest to the median (a representative stretch)."""
+    if not cyc:
+        return []
+    if len(cyc) <= k:
+        return cyc
+    med = st.median(c["b"] - c["a"] for c in cyc)
+    best = min(range(len(cyc) - k + 1),
+               key=lambda i: sum(abs((cyc[i + j]["b"] - cyc[i + j]["a"]) - med) for j in range(k)) +
+               sum(1e12 for j in range(k - 1) if cyc[i + j + 1]["i"] != cyc[i + j]["i"] + 1))
+    return cyc[best:best + k]
+
+
+def svg_timeline(R, lang, k=3, w=1120):
+    D = R.get("_detail") or {}
+    cyc = pick_cycles(D.get("cyc") or [], k)
+    t = TXT[lang]
+    if cyc:
+        a, b = cyc[0]["a"], cyc[-1]["b"]
+    else:   # no driver stamps: a window in the middle of the trace, about 40 command buffers long
+        W = R["window"]
+        span = min(W["span_ns"], max(2_000_000, 40 * W["cb_span"]["median_ns"]))
+        mid = W["t0_ns"] + (W["span_ns"] - span) // 2
+        a, b = mid, mid + span
+    span = b - a
+    L, Rm = 120, 16
+    X = lambda v: L + (w - L - Rm) * (v - a) / span
+    lanes = ([("host", t["lane_host"], 26)] if cyc else []) + [("commit", t["lane_commit"], 14),
+                                                              ("gpu", t["lane_gpu"], 26)]
+    sh = [x for x in (D.get("sh") or []) if x[1] > a and x[0] < b]
+    if sh:
+        lanes.append(("shader", t["lane_shader"], 22))
+    oth = D.get("others").segments(a, b) if D.get("others") else []
+    if oth:
+        lanes.append(("other", t["lane_other"], 12))
+    y, ys = 34, {}
+    for key, _, hgt in lanes:
+        ys[key] = (y, hgt)
+        y += hgt + 22
+    H = y + 26
+    out = []
+    step = _nice_step(span / 1e6)
+    tick = 0.0
+    while tick <= span / 1e6 + 1e-9:
+        x = X(a + tick * 1e6)
+        out.append('<line x1="%.1f" y1="26" x2="%.1f" y2="%d" stroke="#eef2f4"/><text x="%.1f" y="%d" font-size="10" '
+                   'fill="#66727a" text-anchor="middle">%g ms</text>' % (x, x, H - 22, x, H - 8, round(tick, 3)))
+        tick += step
+    for key, label, hgt in lanes:
+        y0, _ = ys[key]
+        out.append('<text x="%d" y="%.1f" font-size="12" fill="#33404a" text-anchor="end">%s</text>'
+                   % (L - 10, y0 + hgt / 2 + 4, esc(label)))
+    for c in cyc:
+        out.append('<line x1="%.1f" y1="16" x2="%.1f" y2="%d" stroke="#888" stroke-dasharray="4,3"/>'
+                   % (X(c["a"]), X(c["a"]), H - 22))
+        lab = "%s #%d" % (t["cycle"], c["i"])
+        if c.get("k") is not None:
+            lab += " (k=%s, accepted %s)" % (c["k"], c.get("accepted"))
+        out.append('<text x="%.1f" y="14" font-size="11" fill="#33404a">%s · %s</text>'
+                   % (X(c["a"]) + 4, esc(lab), fmt_ms(ms(c["b"] - c["a"]))))
+        y0, hgt = ys["host"]
+        for name, pa, pb in c["parts"]:
+            if pb <= pa:
+                continue
+            out.append('<rect x="%.2f" y="%d" width="%.2f" height="%d" fill="%s"><title>%s %s</title></rect>'
+                       % (X(pa), y0, max(0.5, X(pb) - X(pa)), hgt, PALETTE.get(name, "#ccc"), name, fmt_ms(ms(pb - pa))))
+            wpx, full, short = X(pb) - X(pa), "%s %s" % (name, fmt_ms(ms(pb - pa))), fmt_ms(ms(pb - pa))
+            txt = full if wpx > 6.4 * len(full) + 8 else short if wpx > 6.4 * len(short) + 6 else ""
+            if txt:
+                out.append('<text x="%.1f" y="%.1f" font-size="11" fill="#fff" text-anchor="middle">%s</text>'
+                           % ((X(pa) + X(pb)) / 2, y0 + hgt / 2 + 4, txt))
+    y0, hgt = ys["commit"]
+    for cm in D.get("commits") or []:
+        if a <= cm <= b:
+            out.append('<line x1="%.2f" y1="%d" x2="%.2f" y2="%d" stroke="#555" stroke-width="0.8"/>'
+                       % (X(cm), y0, X(cm), y0 + hgt))
+    y0, hgt = ys["gpu"]
+    for s, e in R["busy"].segments(a, b):
+        out.append('<rect x="%.2f" y="%d" width="%.2f" height="%d" fill="#4c78a8"/>' % (X(s), y0, max(0.4, X(e) - X(s)), hgt))
+    for s, e, cls in D.get("segs") or []:
+        if e <= a or s >= b:
+            continue
+        s, e = max(s, a), min(e, b)
+        out.append('<rect x="%.2f" y="%d" width="%.2f" height="%d" fill="%s" opacity="0.9"><title>%s %s</title></rect>'
+                   % (X(s), y0, max(0.4, X(e) - X(s)), hgt, PALETTE.get(cls, "#ccc"),
+                      esc(BUCKET_TXT[lang].get(cls, cls)), fmt_ms(ms(e - s))))
+        if e - s >= 500_000:
+            out.append('<text x="%.1f" y="%d" font-size="10.5" fill="#b03a2e" text-anchor="middle">%s</text>'
+                       % ((X(s) + X(e)) / 2, y0 + hgt + 12, fmt_ms(ms(e - s))))
+    legend = ([(PALETTE[p], p) for p in ("build", "encode", "wait", "host")] if cyc else []) + [("#4c78a8", t["lane_gpu"])] + \
+        [(PALETTE[c], BUCKET_TXT[lang][c]) for c in ("host_late", "submit_latency", "queued_stall")]
+    if sh:
+        y0, hgt = ys["shader"]
+        cmap = {}
+        for s, e, n, cls in sh:
+            key = n if cls == "unclassified" else cls
+            col = cmap.setdefault(key, CLASS_COLORS[(len(cmap) + 1) % len(CLASS_COLORS)])
+            s, e = max(s, a), min(e, b)
+            out.append('<rect x="%.2f" y="%d" width="%.2f" height="%d" fill="%s"><title>%s</title></rect>'
+                       % (X(s), y0, max(0.4, X(e) - X(s)), hgt, col, esc(n)))
+        legend += [(c, "shader: " + k) for k, c in cmap.items()]
+    if oth:
+        y0, hgt = ys["other"]
+        for s, e in oth:
+            out.append('<rect x="%.2f" y="%d" width="%.2f" height="%d" fill="#bbb"/>' % (X(s), y0, max(0.4, X(e) - X(s)), hgt))
+    return '<svg viewBox="0 0 %d %d" width="100%%">%s</svg>' % (w, H, "".join(out)), legend
+
+
 def head(meta):
-    return ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" '
+    return ('<!doctype html><html lang="%s"><head><meta charset="utf-8"><meta name="viewport" '
             'content="width=device-width,initial-scale=1"><title>%s</title><style>%s</style></head><body>'
             '<div class="wrap"><h1>%s</h1><p class="sub">%s</p><div class="chips">%s</div>'
-            % (esc(meta["title"]), CSS, esc(meta["title"]), esc(meta.get("subtitle", "")),
+            % (meta.get("lang", "en"), esc(meta["title"]), CSS, esc(meta["title"]), esc(meta.get("subtitle", "")),
                "".join("<span class='chip'>%s</span>" % esc(c) for c in meta.get("chips", []))))
 
 
-def foot(prov, limits):
+def foot(prov, limits, data, lang):
     rows = [(esc(k), "<code>%s</code>" % esc(v)) for k, v in prov]
-    return ("<h2>Method, provenance and limits</h2><div class='card'>%s</div><div class='lim'><h3>Limits — read "
-            "before quoting any number</h3><ul class='obs'>%s</ul></div><footer>Generated by <code>mst_report.py "
-            "%s</code>. Self-contained: no network, no scripts. The JSON twin carries every number shown here."
-            "</footer></div></body></html>"
-            % (table(["item", "value"], rows), "".join("<li>%s</li>" % l for l in limits), VERSION))
+    blob = json.dumps(data, default=_json_default, ensure_ascii=False).replace("</", "<\\/")
+    return ("<details id='method'><summary>%s</summary>%s<div class='lim'><h3>Limits</h3><ul class='obs'>%s</ul></div>"
+            "</details><footer>mst_report.py %s · %s</footer>"
+            "<script type='application/json' id='mst-data'>%s</script></div></body></html>"
+            % (esc(TXT[lang]["method"]), table(["item", "value"], rows), "".join("<li>%s</li>" % l for l in limits),
+               VERSION, "所有数字都在本文件末尾的 JSON 块（id=mst-data）里" if lang == "zh"
+               else "every number is in the JSON block at the end of this file (id=mst-data)", blob))
 
 
-def section_waterfall(R):
-    wf = R["waterfall"]
+def section_conclusions(R, P, lang):
+    c = conclusions(R, P, lang)
+    if not c:
+        return ""
+    warn = ""
+    if R["warnings"]:
+        warn = "<div class='lim'><h3>%s</h3><ul class='obs'>%s</ul></div>" % (
+            esc(TXT[lang]["warnings"]), "".join("<li>%s</li>" % esc(w) for w in R["warnings"]))
+    return "<section id='conclusions'><h2>%s</h2><div class='concl'><ol>%s</ol></div>%s</section>" % (
+        esc(TXT[lang]["conclusions"]), "".join("<li>%s</li>" % x for x in c), warn)
+
+
+def section_levers(R, lang):
+    L, t, u = R.get("levers"), TXT[lang], TXT[lang]["cycle"]
+    if not L:
+        return ""
+    has_suite = any(x["suite_s"] is not None for x in L)
+    mx = max(x["ms"] for x in L) or 1
+    hdr = [t["lever"], t["per_u"].format(u=u), t["share"].format(u=u)]
+    if has_suite:
+        hdr.append(t["suite"])
+    hdr += [t["real"], t["roof_pct"], t["basis"]]
+    rows = []
+    for x in L:
+        r = [esc(lever_name(x, lang)),
+             "<span class='bar' style='width:%dpx'></span> %s" % (int(120 * x["ms"] / mx), fmt_ms(x["ms"])),
+             pct(x["frac"])]
+        if has_suite:
+            r.append(("%.1f s · %s" % (x["suite_s"], pct(x["suite_frac"]))) if x["suite_s"] is not None else "—")
+        if x["realistic_ms"] is not None:
+            real = fmt_ms(x["realistic_ms"])
+            if x.get("suite_realistic_s") is not None:
+                real += " · %.1f s" % x["suite_realistic_s"]
+        else:
+            real = "—"
+        r += [real, pct(x["roof_frac"]) if x["roof_frac"] else "—", esc(x["basis"])]
+        rows.append(r)
+    cs = R.get("class_split")
+    src = cs["source"] if cs else ""
+    note = ("上限 = 这一项降到 floor（kernel）或降到 0（空闲）能省的时间；各项合计不超过（{u}时长 − floor）。"
+            "现实目标 = kernel 达到 60% 上限时能省的时间。依据：trace = 本次 Metal trace 实测；ablation/shader = 类别时间来源（{s}），"
+            "×系数 = 按 trace 测到的 GPU 忙时间缩放。").format(u=u, s=src) if lang == "zh" else \
+        ("Upper bound = the item driven to its floor (kernels) or to zero (idle); items add to at most (cycle − floor). "
+         "Realistic = a kernel class reaching 60 %% of its roof. Basis: trace = measured in this Metal trace; "
+         "ablation/shader = class times from %s; ×factor = scaled to the traced GPU busy time." % src)
+    return card(t["levers"], table(hdr, rows, num=tuple(range(1, len(hdr) - 1))) +
+                "<p class='sub' style='margin-top:10px'>%s</p>" % esc(note), "levers")
+
+
+def section_missing(R, lang):
+    zh, t, u = lang == "zh", TXT[lang], TXT[lang]["cycle"]
+    need = []
+    if not (R.get("_detail") or {}).get("cyc"):
+        need.append((t["anatomy"].format(u=u) + " / " + (t["timeline"].format(n=3, u=u)),
+                     t["no_tl"].format(u=u)))
+    if not R.get("class_split"):
+        need.append((t["roofline"], t["no_roof"]))
+    if not R.get("waterfall"):
+        need.append((t["levers"], ("需要上面两项。" if zh else "Needs both of the above.")))
+    if not need:
+        return ""
+    return "<section id='missing'><h2>%s</h2><div class='lim'><ul class='obs'>%s</ul></div></section>" % (
+        "需要更多输入" if zh else "More inputs unlock", "".join("<li><b>%s</b>：%s</li>" % (esc(a), esc(b)) if zh else
+                                                         "<li><b>%s</b>: %s</li>" % (esc(a), esc(b)) for a, b in need))
+
+
+def section_anatomy(R, lang):
+    wf, t, u = R["waterfall"], TXT[lang], TXT[lang]["cycle"]
     if not wf:
-        return unavailable("Per-cycle waterfall", "Needs a driver JSON with per-cycle stamps (<code>starts</code> + "
-                                                  "<code>cycle_log</code>) and the trace's <code>time-info</code>.")
+        return ""
     rows = [(r["bucket"], r["ms"]) for r in wf["rows"]]
-    body = svg_stack(rows, total=max(wf["reference_cycle_ms"], sum(v for _, v in rows if v > 0)))
-    body += svg_legend([k for k, v in rows if v > 0])
-    body += table(["bucket", "ms / cycle", "share of %s cycle" % wf["reference"], "meaning"],
-                  [("<code>%s</code>" % esc(r["bucket"]), fmt_ms(r["ms"]), pct(r["ms"] / wf["reference_cycle_ms"]),
-                    esc(r["meaning"])) for r in wf["rows"]], num=(1, 2))
-    body += "<p class='sub' style='margin-top:10px'>Reference: %s cycle %s (traced %s, overhead %s)%s.</p>" % (
-        wf["reference"], fmt_ms(wf["reference_cycle_ms"]), fmt_ms(wf["traced_cycle_ms"]), fmt_ms(wf["overhead_ms"]),
-        "; <b>approximate</b>: window totals divided by the driver's cycle count" if wf["approximate"] else "")
+    lab = BUCKET_TXT[lang]
+    body = svg_stack(rows, total=max(wf["reference_cycle_ms"], sum(v for _, v in rows if v > 0)), labels=lab)
+    body += svg_legend([(PALETTE.get(k, "#9aa5ab"), lab.get(k, k)) for k, v in rows if v > 0])
+    body += table([t["bucket"], t["ms_u"].format(u=u), t["share"].format(u=u)],
+                  [(esc(lab.get(r["bucket"], r["bucket"])), fmt_ms(r["ms"]), pct(r["ms"] / wf["reference_cycle_ms"]))
+                   for r in wf["rows"]], num=(1, 2))
+    ref = ("参照：不开 trace 的%s %s（开 trace 时 %s，trace 开销 %s）" % (u, fmt_ms(wf["reference_cycle_ms"]),
+                                                             fmt_ms(wf["traced_cycle_ms"]), fmt_ms(wf["overhead_ms"]))) \
+        if lang == "zh" and wf["reference"] == "untraced" else \
+        ("reference: %s %s %s (traced %s, overhead %s)" % (wf["reference"], u, fmt_ms(wf["reference_cycle_ms"]),
+                                                          fmt_ms(wf["traced_cycle_ms"]), fmt_ms(wf["overhead_ms"])))
+    body += "<p class='sub' style='margin-top:10px'>%s%s</p>" % (esc(ref), "; approximate" if wf["approximate"] else "")
     if wf["notes"]:
         body += "<ul class='obs'>%s</ul>" % "".join("<li>%s</li>" % esc(n) for n in wf["notes"])
-    return card("Per-cycle waterfall — where each cycle goes", body)
+    return card(t["anatomy"].format(u=u), body, "anatomy")
+
+
+def section_roofline(R, lang):
+    t, cs, W = TXT[lang], R.get("class_split"), R["work"]
+    if not W:
+        return ""
+    ach = W["achievable"]
+    bw, tf = ach.get("bandwidth_GBps"), ach.get("compute_TFLOPs")
+    pts, rows = [], []
+    if cs:
+        for i, r in enumerate(cs["rows"]):
+            if r["AI"] and r["TFLOPs"]:
+                pts.append((r["name"], r["AI"], r["TFLOPs"], "circle", CLASS_COLORS[i % len(CLASS_COLORS)]))
+            rows.append((esc(r["name"]), fmt_ms(r["measured_ms"]), fmt_ms(r["floor_ms"]) if r["floor_ms"] else "—",
+                         ("%.2f×" % (r["measured_ms"] / r["floor_ms"])) if r["floor_ms"] else "—",
+                         ("%.0f GB/s" % r["GBps"]) if r["GBps"] else "—",
+                         ("%.2f" % r["TFLOPs"]) if r["TFLOPs"] else "—",
+                         ("%.1f" % r["AI"]) if r["AI"] else "—", pct(r["roof_frac"]) if r["roof_frac"] else "—"))
+    C = R["cycles"]
+    tb = sum(c.get("bytes") or 0 for c in W["classes"])
+    tfl = sum(c.get("flops") or 0 for c in W["classes"])
+    if C and C.get("n") and tb and tfl:
+        busy = ms(C["busy_ns"]) / C["n"]
+        pts.append((("整个%s（GPU 忙）" if lang == "zh" else "whole %s (GPU busy)") % TXT[lang]["cycle"], tfl / tb,
+                    tfl / (busy / 1e3) / 1e12, "diamond", "#1d262c"))
+    for i, p in enumerate(W.get("extra_points") or []):
+        if p.get("bytes") and p.get("flops") and p.get("measured_ms"):
+            ai = p["flops"] / p["bytes"]
+            tfa = p["flops"] / (p["measured_ms"] / 1e3) / 1e12
+            pts.append((p["name"], ai, tfa, "square", "#e45756"))
+            roof = min(bw * ai / 1e3, tf) if (bw and tf) else None
+            fl = max(p["bytes"] / (bw * 1e9), p["flops"] / (tf * 1e12)) * 1e3 if (bw and tf) else None
+            rows.append((esc(p["name"]) + " ■", fmt_ms(p["measured_ms"]), fmt_ms(fl) if fl else "—",
+                         ("%.2f×" % (p["measured_ms"] / fl)) if fl else "—",
+                         "%.0f GB/s" % (p["bytes"] / (p["measured_ms"] / 1e3) / 1e9), "%.2f" % tfa, "%.1f" % ai,
+                         pct(tfa / roof) if roof else "—"))
+    t_ = TXT[lang]
+    body = svg_roofline(pts, bw, tf) if pts else ""
+    if rows:
+        body += table([t_["cls"], t_["measured"] + " ms", t_["floor"] + " ms", t_["x_floor"], t_["achieved"],
+                       t_["tflops"] + " TFLOP/s", t_["ai"] + " FLOP/B", t_["roof_pct"]], rows, num=(1, 2, 3, 4, 5, 6, 7))
+    note = []
+    if cs:
+        note.append(("类别时间来源：%s%s。" % (cs["source"], "，按 trace 测到的 GPU 忙时间 %.2f ms 缩放 ×%.2f（原始合计 %.2f ms）"
+                                          % (cs["busy_pc_ms"], cs["scale"], cs["raw_sum_ms"]) if abs(cs["scale"] - 1) > 0.005
+                                          else "")) if lang == "zh" else
+                    ("class times: %s%s." % (cs["source"], ", scaled ×%.2f to the traced GPU busy %.2f ms (raw sum %.2f ms)"
+                                             % (cs["scale"], cs["busy_pc_ms"], cs["raw_sum_ms"])
+                                             if abs(cs["scale"] - 1) > 0.005 else "")))
+    note.append(("上限：带宽 %s GB/s，算力 %s TFLOP/s（%s）。圆点 = kernel 类别，菱形 = 整个%s，方块 = 外部参考点。"
+                 % (bw, tf, W.get("source") or "work model", TXT[lang]["cycle"])) if lang == "zh" else
+                ("roofs: %s GB/s, %s TFLOP/s (%s). Circles = classes, diamond = the whole cycle, squares = reference "
+                 "points." % (bw, tf, W.get("source") or "work model")))
+    body += "<p class='sub' style='margin-top:10px'>%s</p>" % esc(" ".join(note))
+    if not cs:
+        body += "<div class='lim'>%s</div>" % esc(t["no_roof"])
+    return card(t["roofline"], body, "roofline")
+
+
+def section_timeline(R, lang, k=3):
+    t, u = TXT[lang], TXT[lang]["cycle"]
+    svg, legend = svg_timeline(R, lang, k)
+    if not svg:
+        return ""
+    if not (R.get("_detail") or {}).get("cyc"):
+        title = "时间线：trace 中段的一段窗口" if lang == "zh" else "Timeline: a window from the middle of the trace"
+        note = ("没有驱动 JSON，所以没有 host 阶段和周期边界。竖线 = command buffer 提交；GPU 行深蓝 = 在执行，彩色 = 空闲及原因。"
+                if lang == "zh" else "No driver JSON, so no host phases or cycle boundaries. Ticks = commits; GPU lane dark "
+                                     "= executing, colored = idle and why.")
+        return card(title, svg + svg_legend(legend) + "<p class='sub' style='margin-top:8px'>%s</p>" % esc(note),
+                    "timeline")
+    note = ("从上到下：host 线程在做什么（build 构图 / encode 提交 / wait 等结果 / host 收尾）；每条竖线是一次 command buffer "
+            "提交；GPU 行深蓝 = 在执行，彩色 = 空闲及原因（≥0.5 ms 的标了时长）。") if lang == "zh" else \
+        ("Top to bottom: what the host thread does (build / encode / wait / host); each tick is a command-buffer commit; "
+         "GPU lane dark = executing, colored = idle and why (gaps ≥ 0.5 ms are labelled).")
+    return card(t["timeline"].format(n=k, u=u), svg + svg_legend(legend) +
+                "<p class='sub' style='margin-top:8px'>%s</p>" % esc(note), "timeline")
 
 
 def section_idle(R):
     I = R["idle"]
     if not I:
-        return unavailable("Why the GPU is idle", "Needs the <code>%s</code> table (exported automatically from a "
-                                                  "<code>--trace</code>)." % T_SUB)
+        return unavailable("Why the GPU is idle", "Needs the <code>%s</code> table." % T_SUB, "idle")
     C = R["cycles"]
     inc = C.get("idle") if C and not C.get("approximate") else None
-    rows = []
-    for k in IDLE_CLASSES:
-        rows.append(("<code>%s</code>" % k, esc(IDLE_LABEL[k]), fmt_ms(ms(I["window"][k])),
-                     fmt_ms(ms(inc[k]) / C["n"]) if inc else "—"))
+    rows = [("<code>%s</code>" % k, esc(IDLE_LABEL[k]), fmt_ms(ms(I["window"][k])),
+             fmt_ms(ms(inc[k]) / C["n"]) if inc else "—") for k in IDLE_CLASSES]
     body = table(["class", "meaning", "window total", "per correlated cycle"], rows, num=(2, 3))
     cs = I["cold_start"]
     body += table(["measure", "value"], [
@@ -1265,19 +1944,17 @@ def section_idle(R):
         body += "<h3>Committed, not yet completed command buffers</h3>" + table(
             ["queue depth", "time", "share of window"],
             [(esc(q["bucket"]), fmt_ms(ms(q["ns"])), pct(q["share"])) for q in R["queue"]], num=(1, 2))
-    return card("Why the GPU is idle", body)
+    return card("Why the GPU is idle", body, "idle")
 
 
 def section_shaders(R):
     S = R["shaders"]
     if S is None:
-        return unavailable("Named shader time", "No <code>%s</code> table. Capture with a bound shader-timeline "
-                                                "template: <code>mst_report.py capture</code>, or "
-                                                "<code>bind_shader_timeline_template.py</code>." % T_SHADER)
+        return unavailable("Named shader time", "No <code>%s</code> table. Capture with <code>mst_report.py capture</code> "
+                                                "(bound shader-timeline template)." % T_SHADER, "shaders")
     if not S.get("rows"):
-        return unavailable("Named shader time", "The shader table has no rows for this process. Attach before the "
-                                                "first kernel runs, so that pipeline-creation events are retained "
-                                                "(references/shader-timeline.md).")
+        return unavailable("Named shader time", "The shader table has no rows for this process. Attach before the first "
+                                                "kernel runs (references/shader-timeline.md).", "shaders")
     body = table(["measure", "value"], [
         ("shader rows", f"{S['rows']:,}"),
         ("command buffers with shader rows (covered)", "%s of %s (%s of busy time)" % (
@@ -1286,9 +1963,8 @@ def section_shaders(R):
         ("in-buffer bubbles, measured in covered buffers", fmt_ms(ms(S["bubbles_covered_ns"]))),
         ("in-buffer bubbles, extrapolated to all busy time", fmt_ms(ms(S["bubbles_ns"])) if S["bubbles_ns"] is not None
          else "—"),
-        ("shader time outside this process's command buffers", fmt_ms(ms(S["outside_busy_ns"]))),
         ("unnamed rows", str(S["unnamed_rows"]))], num=(1,))
-    body += "<h3>Classes (exclusive = concurrent time split equally; estimate = share × shader-busy time)</h3>" + table(
+    body += "<h3>Classes</h3>" + table(
         ["class", "names", "dispatches", "exclusive (sampled)", "share", "estimate (all busy)"],
         [(esc(k), str(v["names"]), f"{v['n']:,}", fmt_ms(ms(v["exclusive_ns"])), pct(v["share"]),
           fmt_ms(ms(v["est_ns"])) if v.get("est_ns") is not None else "—")
@@ -1300,29 +1976,13 @@ def section_shaders(R):
     body += "<h3>Gaps between shaders inside command buffers</h3>" + table(
         ["bucket", "count", "total"], [(esc(b["bucket"]), f"{b['n']:,}", fmt_ms(ms(b["sum_ns"])))
                                        for b in S["in_buffer_gap_buckets"]], num=(1, 2))
-    W, SC = R["work"], R.get("shaders_cycles")
-    if W and any(c.get("match") for c in W["classes"]) and SC and R["cycles"] and R["cycles"].get("n"):
-        n = R["cycles"]["n"]
-        rows = []
-        for c in W["classes"]:
-            got = SC["classes"].get(c["name"])
-            if not got or got.get("est_ns") is None:
-                continue
-            per = ms(got["est_ns"]) / n
-            rows.append((esc(c["name"]), fmt_ms(per), fmt_ms(c["floor_ms"]),
-                         "%.2f×" % (per / c["floor_ms"]) if c["floor_ms"] else "—"))
-        if rows:
-            body += "<h3>Per class against the work model (estimated class time inside correlated cycles / cycles)</h3>" + table(
-                ["class", "GPU / cycle", "floor / cycle", "ratio"], rows, num=(1, 2, 3))
-    return card("Named shader time", body)
+    return card("Named shader time", body, "shaders")
 
 
 def section_cycles(R):
     C = R["cycles"]
     if not C or C.get("approximate"):
-        return unavailable("Where in the cycle", "Needs per-cycle stamps (<code>starts</code>, epoch seconds, one per "
-                                                 "<code>cycle_log</code> row) in the driver JSON and the trace's "
-                                                 "<code>time-info</code>.")
+        return ""
     n = C["n"]
     body = table(["host phase", "wall / cycle", "GPU busy / cycle", "occupancy", "idle / cycle"],
                  [("<code>%s</code>" % esc(p["key"]), fmt_ms(ms(p["wall_ns"]) / n), fmt_ms(ms(p["busy_ns"]) / n),
@@ -1337,24 +1997,29 @@ def section_cycles(R):
                                                          fmt_ms(ms(C["trail_median_ns"] or 0)))),
         ("idle clusters (>0.1 ms) per cycle, median / mean / max",
          "%s / %.2f / %s" % (cl.get("median"), cl.get("mean", 0), cl.get("max")) if cl else "—")], num=(1,))
-    return card("Where in the cycle — correlated with the driver", body)
+    return card("Host phases vs GPU occupancy (all correlated cycles)", body, "cycles")
 
 
-def section_projection(P):
+def section_projection(P, lang):
     if not P:
-        return unavailable("Suite projection", "Pass <code>--suite-e2e</code> (a judge <code>e2e.json</code>) and "
-                                               "<code>--cells</code> to map this run onto suite cells.")
-    rows = [("<code>%s</code>" % esc(b["bucket"]), "%.1f s" % b["s"], pct(b["suite_share"]))
-            for b in sorted(P["buckets"], key=lambda b: -b["s"])]
-    body = table(["bucket", "seconds", "share of suite"], rows, num=(1, 2))
-    body += "<h3>Cells</h3>" + table(
-        ["cell", "decode s", "TTFT s", "source"],
+        return ""
+    zh = lang == "zh"
+    lab = BUCKET_TXT[lang]
+    rows = [(esc(lab.get(b["bucket"], b["bucket"])), "%.1f s" % b["s"], pct(b["suite_share"]))
+            for b in sorted(P["buckets"], key=lambda b: -b["s"]) if abs(b["s"]) > 0.05]
+    body = table(["分项" if zh else "bucket", "秒" if zh else "seconds", "占套件" if zh else "share of suite"], rows, num=(1, 2))
+    body += "<h3>%s</h3>" % ("cell" if not zh else "各 cell") + table(
+        ["cell", "decode s", "TTFT s", "来源" if zh else "source"],
         [(esc(c["cell"]), "%.1f" % c["decode_s"], "%.2f" % c["ttft_s"],
-          ("measured: %s" % esc(c["run"]) if not c["assumed"] else "<b>assumed</b> from %s" % esc(c["run"]))
-          if c["run"] else "not projected") for c in P["cells"]], num=(1, 2))
-    body += "<p class='sub' style='margin-top:10px'>Suite %.1f s; projected decode %.1f s; TTFT %.1f s. %s</p>" % (
-        P["suite_s"], P["projected_decode_s"], P["ttft_s"], esc(P["note"]))
-    return card("Suite projection — what each bucket is worth", body)
+          (("实测（%s）" if zh else "measured (%s)") % esc(c["run"]) if not c["assumed"] else
+           ("<b>假设</b>：套用 %s 的比例" if zh else "<b>assumed</b>: %s fractions") % esc(c["run"]))
+          if c["run"] else ("未计入" if zh else "not projected")) for c in P["cells"]], num=(1, 2))
+    body += "<p class='sub' style='margin-top:10px'>%s</p>" % esc(
+        ("套件总计 %.1f s；本报告覆盖的 decode %.1f s；TTFT（prefill）%.1f s 不在本报告范围内。" % (
+            P["suite_s"], P["projected_decode_s"], P["ttft_s"])) if zh else
+        ("suite %.1f s; decode covered %.1f s; TTFT %.1f s not covered. %s" % (P["suite_s"], P["projected_decode_s"],
+                                                                                P["ttft_s"], P["note"])))
+    return card(TXT[lang]["projection"], body, "projection")
 
 
 def section_primitives(R):
@@ -1366,7 +2031,7 @@ def section_primitives(R):
         ["primitive", "best", "median", "throughput"],
         [("<code>%s</code>" % esc(p["name"]), fmt_ms(p["best_ms"]), fmt_ms(p["median_ms"]),
           ("%.1f GB/s" % p["GBps"]) if p.get("GBps") else (("%.1f TFLOP/s" % p["TFLOPs"]) if p.get("TFLOPs") else ""))
-         for p in prims], num=(1, 2, 3)))
+         for p in prims], num=(1, 2, 3)), "primitives")
 
 
 def provenance_rows(R):
@@ -1387,61 +2052,39 @@ def provenance_rows(R):
     return rows
 
 
-def render_single(R, P, meta):
+def render_single(R, P, meta, data):
+    lang = meta.get("lang", "en")
     W = R["window"]
-    out = [head(meta), '<div class="cards">']
-    C, I, wf = R["cycles"], R["idle"], R["waterfall"]
-    per_cycle = C and C.get("n")
-    kp = [(pct(W["util"]), "GPU occupancy (window)")]
-    if per_cycle:
-        kp.append((fmt_ms(ms(C["wall_ns"] - C["busy_ns"]) / C["n"]), "idle / cycle (traced)"))
-    if I and per_cycle and C.get("idle"):
-        kp.append((fmt_ms(ms(C["idle"]["host_late"]) / C["n"]), "host late / cycle"))
-        if C.get("drains") is not None:
-            kp.append(("%.2f" % (C["drains"] / C["n"]), "drains / cycle"))
-    if I and I["cold_start"]:
-        kp.append((fmt_ms(ms(I["cold_start"]["median_ns"])), "submit→start after drain"))
-    SC = R.get("shaders_cycles")
-    if SC and SC.get("rows") and per_cycle and SC.get("bubbles_ns") is not None:
-        kp.append((fmt_ms(ms(SC["bubbles_ns"]) / C["n"]), "in-buffer bubbles / cycle (est.)"))
-    elif R["shaders"] and R["shaders"].get("rows") and R["shaders"].get("covered_shader_frac") is not None:
-        kp.append((pct(1 - R["shaders"]["covered_shader_frac"]), "in-buffer bubbles (share)"))
-    if R["work"] and wf:
-        g = next((r["ms"] for r in wf["rows"] if r["bucket"] == "gpu_above_floor"), None)
-        if g is not None:
-            kp.append(("%.2f×" % ((R["work"]["floor_ms"] + g) / R["work"]["floor_ms"]), "GPU busy / floor"))
-    if R["overhead"] and R["overhead"].get("overhead_frac") is not None:
-        kp.append(("%+.1f %%" % (100 * R["overhead"]["overhead_frac"]), "trace overhead"))
-    out += ['<div class="kpi"><div class="v">%s</div><div class="l">%s</div></div>' % (esc(v), esc(l)) for v, l in kp]
-    out.append("</div>")
-    if R["warnings"]:
-        out.append("<div class='lim'><h3>Warnings</h3><ul class='obs'>%s</ul></div>"
-                   % "".join("<li>%s</li>" % esc(w) for w in R["warnings"]))
-    out.append(card("What the trace shows (scoped)", "<ul class='obs'>%s</ul>" % "".join(
-        "<li>%s</li>" % f for f in findings(R))))
-    out.append(section_waterfall(R))
-    out.append(section_projection(P))
-    out.append(section_idle(R))
-    out.append(card("GPU occupancy over the window", svg_strip(occupancy_bins(R["busy"].m, W["t0_ns"], W["t1_ns"]),
-                                                               ms(W["span_ns"]))
-                    + "<p class='sub' style='margin:10px 0 0'>Each column is %s; pale = nothing of this process on "
-                      "the GPU, dark = a command buffer executing.</p>" % fmt_ms(ms(W["span_ns"]) / 1400)))
-    out.append(card("Gaps between command buffers", table(
+    out = [head(meta)]
+    out.append(section_conclusions(R, P, lang))
+    out.append(section_levers(R, lang))
+    out.append(section_anatomy(R, lang))
+    out.append(section_roofline(R, lang))
+    out.append(section_timeline(R, lang))
+    out.append(section_projection(P, lang))
+    out.append(section_missing(R, lang))
+    ev = ["<ul class='obs'>%s</ul>" % "".join("<li>%s</li>" % f for f in findings(R))]
+    ev.append(section_idle(R))
+    ev.append(card("GPU occupancy over the whole window", svg_strip(occupancy_bins(R["busy"].m, W["t0_ns"], W["t1_ns"]),
+                                                                    ms(W["span_ns"]))
+                   + "<p class='sub' style='margin:10px 0 0'>Each column is %s; pale = nothing of this process on the "
+                     "GPU.</p>" % fmt_ms(ms(W["span_ns"]) / 1400), "strip"))
+    ev.append(card("Gaps between command buffers", table(
         ["gap", "count", "total", "share of idle"],
         [(esc(b["bucket"]), f"{b['n']:,}", fmt_ms(ms(b["sum_ns"])), pct(b["share_of_idle"])) for b in W["gap_buckets"]],
-        num=(1, 2, 3)) + "<p class='sub' style='margin-top:10px'>These are gaps between <b>command buffers</b>; "
-                         "gaps between dispatches inside a buffer need the shader timeline.</p>"))
+        num=(1, 2, 3)), "gaps"))
     cs = W["cb_span"]
-    out.append(card("Command-buffer GPU spans", svg_hist(R["spans"], label="command-buffer GPU span")
-                    + "<p class='sub' style='margin:10px 0 0'>n=%s · median %s · p10 %s · p90 %s · max %s · top 1 %% "
-                      "hold %s. A span holds every dispatch MLX packed into that buffer; it is not one kernel.</p>"
-                    % (f"{W['command_buffers']:,}", fmt_ms(ms(cs["median_ns"])), fmt_ms(ms(cs["p10_ns"])),
-                       fmt_ms(ms(cs["p90_ns"])), fmt_ms(ms(cs["max_ns"])), pct(cs["top1_share"]))))
-    out.append(section_shaders(R))
-    out.append(section_cycles(R))
-    out.append(section_primitives(R))
+    ev.append(card("Command-buffer GPU spans", svg_hist(R["spans"], label="command-buffer GPU span")
+                   + "<p class='sub' style='margin:10px 0 0'>n=%s · median %s · p10 %s · p90 %s · max %s. A span holds "
+                     "every dispatch MLX packed into that buffer; it is not one kernel.</p>"
+                   % (f"{W['command_buffers']:,}", fmt_ms(ms(cs["median_ns"])), fmt_ms(ms(cs["p10_ns"])),
+                      fmt_ms(ms(cs["p90_ns"])), fmt_ms(ms(cs["max_ns"]))), "spans"))
+    ev.append(section_shaders(R))
+    ev.append(section_cycles(R))
+    ev.append(section_primitives(R))
+    out.append("<details id='evidence'><summary>%s</summary>%s</details>" % (esc(TXT[lang]["evidence"]), "".join(ev)))
     out.append(foot(provenance_rows(R) + [("tool", "mst_report.py %s, Python %s" % (VERSION, platform.python_version()))],
-                    LIMITS))
+                    LIMITS, data, lang))
     return "".join(out)
 
 
@@ -1511,32 +2154,13 @@ def aggregate_arm(name, reps):
     return {"name": name, "reps": reps, "n": len(reps), "metrics": agg, "spread": spread}
 
 
-def compare_findings(arms, ref):
-    base = arms[ref]
-    o = []
-    for name, A in arms.items():
-        if name == ref:
-            continue
-        parts = []
-        for key, label, unit, better in METRICS:
-            b, c = base["metrics"].get(key), A["metrics"].get(key)
-            if b is None or c is None or key in ("tokens_per_cycle",):
-                continue
-            if key in ("util", "cycle_untraced_ms", "idle_pc_ms", "host_late_pc_ms", "busy_pc_ms"):
-                parts.append("%s %s → <b>%s</b>" % (label, _fmt_metric(b, unit), _fmt_metric(c, unit)))
-        o.append("<b>%s</b> vs %s: %s." % (esc(name), esc(ref), "; ".join(parts) if parts else "no common metrics"))
-        tb, tc = base["metrics"].get("tokens_per_cycle"), A["metrics"].get("tokens_per_cycle")
-        if tb is not None and tc is not None and abs(tb - tc) > 1e-6:
-            o.append("<b>%s</b> emits %.4f tokens/cycle vs %.4f: the arms did different work per cycle; compare "
-                     "per-token time, not per-cycle." % (esc(name), tc, tb))
-    if base["n"] < 2:
-        o.append("<b>Comparability:</b> the reference arm has %d trace. Run-to-run spread is unmeasured, so a delta of a "
-                 "few percent cannot be told from noise. Add a second reference trace (A/A)." % base["n"])
-    ohs = {n: A["metrics"].get("overhead_pct") for n, A in arms.items() if A["metrics"].get("overhead_pct") is not None}
-    if ohs and max(ohs.values()) - min(ohs.values()) > 2:
-        o.append("Trace overhead differs across arms (%s): traced per-cycle deltas are biased; read the untraced "
-                 "cycle row." % ", ".join("%s %+.1f %%" % (esc(k), v) for k, v in ohs.items()))
-    return o
+METRIC_ZH = {"util": "GPU 占用率（整个窗口）", "cycle_traced_ms": "周期（开 trace）", "cycle_untraced_ms": "周期（不开 trace）",
+             "overhead_pct": "trace 开销", "busy_pc_ms": "GPU 忙 / 周期", "idle_pc_ms": "GPU 空闲 / 周期（含 trace 开销）",
+             "host_late_pc_ms": "host 还没提交 / 周期（含 trace 开销）", "submit_latency_pc_ms": "排空后启动延迟 / 周期",
+             "queued_stall_pc_ms": "已提交仍空闲 / 周期", "drains_pc": "排空次数 / 周期",
+             "cold_start_us": "排空后启动延迟（中位数）", "cbs_pc": "command buffer 数 / 周期",
+             "cb_span_median_us": "command buffer 时长（中位数）", "bubbles_pc_ms": "buffer 内气泡 / 周期（估算）",
+             "busy_over_floor": "GPU 忙 / floor", "tokens_per_cycle": "token / 周期"}
 
 
 def _fmt_metric(v, unit):
@@ -1553,17 +2177,86 @@ def _fmt_metric(v, unit):
     return "%.2f" % v
 
 
-def render_compare(arms, ref, P, meta):
+def _wf_median(A):
+    med = defaultdict(list)
+    for r in A["reps"]:
+        for b in (r["waterfall"] or {}).get("rows", []):
+            med[b["bucket"]].append(b["ms"])
+    return {k: st.median(v) for k, v in med.items()} if med else None
+
+
+def compare_conclusions(arms, ref, lang):
+    zh = lang == "zh"
+    base = arms[ref]
+    o = []
+    for name, A in arms.items():
+        if name == ref:
+            continue
+        b, c = base["metrics"], A["metrics"]
+        cb = b.get("cycle_untraced_ms") or b.get("cycle_traced_ms")
+        cc = c.get("cycle_untraced_ms") or c.get("cycle_traced_ms")
+        bits = []
+        if cb and cc:
+            bits.append(("每周期 %s → <b>%s</b>（%+.1f%%）" if zh else "cycle %s → <b>%s</b> (%+.1f%%)")
+                        % (fmt_ms(cb), fmt_ms(cc), 100 * (cc - cb) / cb))
+        if b.get("busy_pc_ms") is not None and c.get("busy_pc_ms") is not None:
+            bits.append(("GPU 忙 %s → %s" if zh else "GPU busy %s → %s") % (fmt_ms(b["busy_pc_ms"]), fmt_ms(c["busy_pc_ms"])))
+        wb, wc = _wf_median(base), _wf_median(A)
+        if wb and wc:
+            ks = ("host_late", "submit_latency", "queued_stall", "unjoined", "idle_unclassified")
+            ib, ic = sum(wb.get(k, 0) for k in ks), sum(wc.get(k, 0) for k in ks)
+            k, d = max(((k, wc.get(k, 0) - wb.get(k, 0)) for k in ks), key=lambda kv: abs(kv[1]))
+            bits.append(("GPU 空闲 %s → %s（已扣 trace 开销），变化最大的是「%s」%+.2f ms" if zh else
+                         "GPU idle %s → %s (trace overhead removed), mostly %s (%+.2f ms)")
+                        % (fmt_ms(ib), fmt_ms(ic), BUCKET_TXT[lang][k], d))
+        o.append("<b>%s</b> vs %s：%s" % (esc(name), esc(ref), "；".join(bits)) if zh else
+                 "<b>%s</b> vs %s: %s." % (esc(name), esc(ref), "; ".join(bits)))
+        tb, tc = b.get("tokens_per_cycle"), c.get("tokens_per_cycle")
+        if tb is not None and tc is not None and abs(tb - tc) > 1e-6:
+            o.append(("<b>%s</b> 每周期产出 %.4f token，参照是 %.4f：两边做的工作不同，要按每 token 比较。" if zh else
+                      "<b>%s</b> emits %.4f tokens/cycle vs %.4f: compare per token, not per cycle.") % (esc(name), tc, tb))
+    if base["n"] < 2:
+        o.append(("参照组只有 %d 次采集，测不出 run-to-run 波动；几个百分点的差别不能当结论，需要再采一次参照（A/A）。" if zh else
+                  "The reference arm has %d trace: run-to-run spread is unmeasured, so a few-percent delta is not a "
+                  "result. Add a second reference trace (A/A).") % base["n"])
+    ohs = {n: A["metrics"].get("overhead_pct") for n, A in arms.items() if A["metrics"].get("overhead_pct") is not None}
+    if ohs and max(ohs.values()) - min(ohs.values()) > 2:
+        o.append(("各组 trace 开销不同（%s），开 trace 的每周期差值有偏，以不开 trace 的周期为准。" if zh else
+                  "Trace overhead differs across arms (%s): read the untraced cycle row.")
+                 % ", ".join("%s %+.1f %%" % (esc(k), v) for k, v in ohs.items()))
+    return o
+
+
+def render_compare(arms, ref, P, meta, data):
+    lang = meta.get("lang", "en")
     names = list(arms)
     base = arms[ref]
     out = [head(meta)]
+    out.append("<section id='conclusions'><h2>%s</h2><div class='concl'><ol>%s</ol></div></section>" % (
+        esc(TXT[lang]["conclusions"]), "".join("<li>%s</li>" % f for f in compare_conclusions(arms, ref, lang))))
     warns = ["%s: %s" % (r["name"], w) for n in names for r in arms[n]["reps"] for w in r["warnings"]]
     if warns:
-        out.append("<div class='lim'><h3>Warnings</h3><ul class='obs'>%s</ul></div>"
-                   % "".join("<li>%s</li>" % esc(w) for w in warns))
-    out.append(card("What changed (scoped)", "<ul class='obs'>%s</ul>" % "".join(
-        "<li>%s</li>" % f for f in compare_findings(arms, ref))))
-    hdr = ["metric"] + ["%s%s (n=%d)" % (n, " · ref" if n == ref else "", arms[n]["n"]) for n in names]
+        out.append("<div class='lim'><h3>%s</h3><ul class='obs'>%s</ul></div>"
+                   % (esc(TXT[lang]["warnings"]), "".join("<li>%s</li>" % esc(w) for w in warns)))
+    wrows = []
+    keys = []
+    for n in names:
+        med = defaultdict(list)
+        for r in arms[n]["reps"]:
+            for b in (r["waterfall"] or {}).get("rows", []):
+                med[b["bucket"]].append(b["ms"])
+        items = [(k, st.median(v)) for k, v in med.items()]
+        keys += [k for k, v in items if v > 0 and k not in keys]
+        if items:
+            tot = sum(v for _, v in items if v > 0)
+            wrows.append("<h3>%s · %s</h3>%s" % (esc(n), fmt_ms(tot), svg_stack(items, labels=BUCKET_TXT[lang])))
+    if wrows:
+        mx = max(sum(v for v in [b["ms"] for r in arms[n]["reps"][:1] for b in (r["waterfall"] or {}).get("rows", [])]
+                     if v > 0) for n in names) or 1
+        out.append(card(TXT[lang]["anatomy"].format(u=TXT[lang]["cycle"]), "".join(wrows) + svg_legend(
+            [(PALETTE.get(k, "#9aa5ab"), BUCKET_TXT[lang].get(k, k)) for k in keys]), "anatomy"))
+    hdr = ["指标" if lang == "zh" else "metric"] + ["%s%s (n=%d)" % (n, (" · 参照" if lang == "zh" else " · ref")
+                                                                      if n == ref else "", arms[n]["n"]) for n in names]
     rows = []
     for key, label, unit, better in METRICS:
         if all(arms[n]["metrics"].get(key) is None for n in names):
@@ -1573,7 +2266,7 @@ def render_compare(arms, ref, P, meta):
         if base["n"] >= 2 and key in base["spread"]:
             lo, hi = base["spread"][key]
             noise = hi - lo
-        cells = [esc(label)]
+        cells = [esc(METRIC_ZH.get(key, label) if lang == "zh" else label)]
         for n in names:
             v = arms[n]["metrics"].get(key)
             if v is None:
@@ -1582,7 +2275,6 @@ def render_compare(arms, ref, P, meta):
             txt = _fmt_metric(v, unit)
             if n != ref and b is not None:
                 d = v - b
-                cls = ""
                 if noise is not None and abs(d) <= noise:
                     cls, tag = "noise", "≤ A/A"
                 else:
@@ -1594,28 +2286,16 @@ def render_compare(arms, ref, P, meta):
                 txt += "<br><span class='noise'>%s–%s</span>" % (_fmt_metric(lo, unit), _fmt_metric(hi, unit))
             cells.append(txt)
         rows.append(cells)
-    out.append(card("Arm by arm (median over replicates; range below)", table(hdr, rows, num=tuple(range(1, len(hdr))))))
-    # waterfall per arm (first replicate's structure, median values)
-    wrows = []
-    for n in names:
-        wf = arms[n]["reps"][0]["waterfall"]
-        if not wf:
-            continue
-        med = defaultdict(list)
-        for r in arms[n]["reps"]:
-            for b in (r["waterfall"] or {}).get("rows", []):
-                med[b["bucket"]].append(b["ms"])
-        items = [(k, st.median(v)) for k, v in med.items()]
-        wrows.append("<h3>%s</h3>%s" % (esc(n), svg_stack(items)))
-    if wrows:
-        keys = sorted({b["bucket"] for n in names for r in arms[n]["reps"] for b in (r["waterfall"] or {}).get("rows", [])})
-        out.append(card("Per-cycle waterfall by arm", "".join(wrows) + svg_legend(keys)))
+    out.append(card("各组指标（多次采集取中位数，下方为范围）" if lang == "zh" else
+                    "Arm by arm (median over replicates; range below)",
+                    table(hdr, rows, num=tuple(range(1, len(hdr)))), "arms"))
+    out.append(section_projection(P, lang))
     all_spans = [s for n in names for r in arms[n]["reps"] for s in r["spans"]]
     lo, hi = (min(all_spans), max(all_spans)) if all_spans else (0, 1)
-    out.append(card("Command-buffer GPU spans (shared axis)", "".join(
+    ev = card("Command-buffer GPU spans (shared axis)", "".join(
         svg_hist([s for r in arms[n]["reps"] for s in r["spans"]], lo=lo, hi=hi, label=n,
-                 color=["#2f6f8f", "#c46a3a", "#2f7f5f", "#8e6bb0", "#d9a441"][i % 5]) for i, n in enumerate(names))))
-    out.append(section_projection(P))
+                 color=CLASS_COLORS[i % len(CLASS_COLORS)]) for i, n in enumerate(names)), "spans")
+    out.append("<details id='evidence'><summary>%s</summary>%s</details>" % (esc(TXT[lang]["evidence"]), ev))
     prov = []
     for n in names:
         for i, r in enumerate(arms[n]["reps"]):
@@ -1623,13 +2303,13 @@ def render_compare(arms, ref, P, meta):
                 prov.append(("%s#%d %s" % (n, i + 1, k), v))
     out.append(foot(prov + [("tool", "mst_report.py %s, Python %s" % (VERSION, platform.python_version()))],
                     LIMITS + ["An A/B across separate traces also differs by capture overhead and machine state; "
-                              "deltas inside the reference arm's A/A range are marked ≤ A/A."]))
+                              "deltas inside the reference arm's A/A range are marked ≤ A/A."], data, lang))
     return "".join(out)
 
 
 # ============================================================ JSON
 def run_json(R):
-    keep = {k: v for k, v in R.items() if k not in ("busy", "spans", "windows")}
+    keep = {k: v for k, v in R.items() if k not in ("busy", "spans", "windows", "_detail")}
     for k in ("shaders", "shaders_cycles"):
         if keep.get(k) and keep[k].get("names"):
             keep[k] = dict(keep[k], names=keep[k]["names"][:200])
@@ -1647,10 +2327,11 @@ def envelope(kind, payload, argv):
 
 
 def write_outputs(html_text, js, out, json_out):
+    """One self-contained HTML (its data is embedded as JSON); a JSON sidecar only when asked for."""
     Path(out).write_text(html_text)
-    jp = Path(json_out) if json_out else Path(out).with_suffix(".json")
-    jp.write_text(json.dumps(js, indent=1, default=_json_default) + "\n")
-    print("wrote %s (%d bytes) and %s" % (out, len(html_text), jp))
+    if json_out:
+        Path(json_out).write_text(json.dumps(js, indent=1, default=_json_default) + "\n")
+    print("wrote %s (%d bytes)%s" % (out, len(html_text), (" and %s" % json_out) if json_out else ""))
 
 
 def _json_default(o):
@@ -1761,7 +2442,7 @@ def cmd_export(a):
 
 # ============================================================ report / compare commands
 def run_src_from_args(a):
-    return {"name": a.name or "run", "trace": a.trace, "xml": a.xml or [], "gpu_xml": a.gpu_xml,
+    return {"name": a.name or a.phase or "trace", "trace": a.trace, "xml": a.xml or [], "gpu_xml": a.gpu_xml,
             "submissions_xml": a.submissions_xml, "shader_xml": a.shader_xml, "timeinfo_xml": a.timeinfo_xml,
             "driver": a.driver, "phase": a.phase, "untraced_phase": a.untraced_phase, "pid": a.pid,
             "work_model": a.work_model, "kernel_classes": a.kernel_classes, "skip_cycles": a.skip_cycles,
@@ -1769,8 +2450,7 @@ def run_src_from_args(a):
 
 
 def cmd_report(a, argv):
-    tmp = a.tmp or str(Path(a.out).resolve().parent)
-    R = analyze_run(run_src_from_args(a), tmp)
+    R = analyze_run(run_src_from_args(a), a.tmp)
     P = None
     if a.suite_e2e:
         mapping = {c: (R, False) for c in _cells(a.cells)}
@@ -1778,13 +2458,16 @@ def cmd_report(a, argv):
         if not mapping:
             raise InputError("--suite-e2e needs --cells and/or --assume-cells")
         P = project_suite(a.suite_e2e, mapping)
-    meta = {"title": a.title or "Metal System Trace — headroom report", "subtitle": a.subtitle or "",
-            "chips": [c for c in ["pid %s (%s)" % (R["pid"], R["pname"]), "window %s" % fmt_ms(ms(R["window"]["span_ns"])),
-                                  R["cycles"] and "%d cycles" % R["cycles"]["n"],
+        R["levers"] = levers(R, P)
+    meta = {"title": a.title or TXT[a.lang]["title"], "subtitle": a.subtitle or "", "lang": a.lang,
+            "chips": [c for c in ["pid %s (%s)" % (R["pid"], R["pname"]),
+                                  ("trace 窗口 %s" if a.lang == "zh" else "window %s") % fmt_ms(ms(R["window"]["span_ns"])),
+                                  R["cycles"] and (("%d 个周期" if a.lang == "zh" else "%d cycles") % R["cycles"]["n"]),
+                                  R["driver"] and R["driver"].get("phase") and "phase %s" % R["driver"]["phase"],
                                   R["driver"] and R["driver"].get("commit") and "commit %s" % R["driver"]["commit"][:12]]
                       if c]}
-    write_outputs(render_single(R, P, meta), envelope("report", {"run": run_json(R), "projection": P}, argv),
-                  a.out, a.json)
+    js = envelope("report", {"run": run_json(R), "projection": P}, argv)
+    write_outputs(render_single(R, P, meta, js), js, a.out, a.json)
     return 0
 
 
@@ -1812,7 +2495,7 @@ def arm_sources(spec_arm):
 
 def cmd_compare(a, argv):
     spec = json.loads(Path(a.spec).read_text())
-    tmp = a.tmp or str(Path(a.out).resolve().parent)
+    tmp = a.tmp
     arms = {}
     for s in spec["runs"]:
         arms[s["name"]] = aggregate_arm(s["name"], [analyze_run(r, tmp) for r in arm_sources(s)])
@@ -1830,13 +2513,14 @@ def cmd_compare(a, argv):
             mapping[cell] = (arms[arm]["reps"][0], bool(isinstance(v, dict) and v.get("assumed")))
         P = project_suite(pj["e2e"], mapping)
     meta = {"title": a.title or spec.get("title") or "Metal System Trace — comparison",
-            "subtitle": a.subtitle or spec.get("subtitle", ""),
-            "chips": ["%s: %d trace(s)%s" % (n, A["n"], " · reference" if n == ref else "") for n, A in arms.items()]}
+            "subtitle": a.subtitle or spec.get("subtitle", ""), "lang": a.lang,
+            "chips": [(("%s：%d 次采集%s" % (n, A["n"], " · 参照" if n == ref else "")) if a.lang == "zh" else
+                       ("%s: %d trace(s)%s" % (n, A["n"], " · reference" if n == ref else ""))) for n, A in arms.items()]}
     js = envelope("compare", {"reference": ref, "spec": file_record(a.spec), "projection": P,
                               "arms": {n: {"n": A["n"], "metrics": A["metrics"], "spread": A["spread"],
                                            "replicates": [run_json(r) for r in A["reps"]]} for n, A in arms.items()}},
                   argv)
-    write_outputs(render_compare(arms, ref, P, meta), js, a.out, a.json)
+    write_outputs(render_compare(arms, ref, P, meta, js), js, a.out, a.json)
     return 0
 
 
@@ -1863,6 +2547,7 @@ def build_parser():
     r.add_argument("--cells", help="cells this run measures, e.g. e1k/o1024,e1k/o8192")
     r.add_argument("--assume-cells", help="cells projected with this run's fractions (marked assumed)")
     for p in (r,):
+        p.add_argument("--lang", choices=("zh", "en"), default="zh")
         p.add_argument("--out", default="report.html")
         p.add_argument("--json")
         p.add_argument("--title")
@@ -1870,6 +2555,7 @@ def build_parser():
         p.add_argument("--tmp")
     c = sub.add_parser("compare", help="N arms from a spec")
     c.add_argument("--spec", required=True)
+    c.add_argument("--lang", choices=("zh", "en"), default="zh")
     c.add_argument("--out", default="compare.html")
     c.add_argument("--json")
     c.add_argument("--title")
