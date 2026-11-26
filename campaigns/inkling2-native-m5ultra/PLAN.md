@@ -1521,3 +1521,7 @@ written per contract. Kill switch `RUNTIME_*` per lever; falsifiers per rung plu
   materialization; split-submission N incl. one CB per verify; model-free chain reproduction), 3 pairs each; task STOP if none
   moves the untraced cycle ≥ 0.2 ms. Optional R2: whole `attn_res` chains before these projections at ≥ 1.5 µs per removed
   dispatch.
+- **Timestamp correction (manager).** The replan entry above is headed 02:05Z and the replan file is named `…T0205Z…`;
+  both were written ahead of the clock. The event log: `replan_required` 01:54:04Z (372), `resume-replan` acknowledged
+  01:57:36Z (373, `owner_reopen`), **T2 dispatched 01:57:53Z (374)** → 240 min wall ends ≈ **05:58Z**. The file name is
+  kept because event 373 cites it.
