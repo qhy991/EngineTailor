@@ -1,0 +1,37 @@
+{
+ "schema_version": 2,
+ "task_path": "campaigns/inkling2-native-m5ultra/tasks/native-verify-marginal-row-a.md",
+ "task_slug": "native-verify-marginal-row-a",
+ "direction_id": "native-verify-marginal-row",
+ "base_commit": "dd4cfdf37fee8cd9eb8379e18738ba743cfaaa6d",
+ "purpose": "optimization",
+ "hypothesis": "The exact verify's marginal row (+1.9..+2.6 ms per cycle at full length) is dominated by per-row work that scales with L but can be made multi-row while every row stays bit-equal to the 1-row step; removing the largest per-row sets cuts 0.5-1.5 ms per depth-2 cycle (suite -2.5..-7%), token-identical, and may move depth 3 or 1 across break-even (rung D).",
+ "measurement_boundary": "R0: host-only mx.export_to_dot census of the exact verify at L = 2/3/4 and the decode step by source site, plus capture-service e1k captures of the base and a depth-3 probe commit; per rung array_equal per call and full-cycle state, then 5-pair AB/BA full-length e1k/o1024 and e100k/o1024 TPOT; rung D depth re-measure at full length; native judge fast then full vs R = trial 69",
+ "state_protocol": "one process under the lock per block, model + draft loaded once, MTP on, judge call shape and warm-up, mx.clear_cache between requests; captures serialized through the service; >= 40 GB Pages free and no other model process before every judge request",
+ "metric_name": "suite_request_latency_s",
+ "expected_gain_percent": [
+  2.5,
+  7.0
+ ],
+ "cost_minutes": {
+  "worker": 270,
+  "verification": 10
+ },
+ "falsifier": "R0 attributes < 0.5 ms per depth-2 cycle of the marginal row to removable per-row work, or no multi-row replacement is array_equal; a rung not array_equal or not paired-positive in every pair is not committed; the full trial must be ADMITTED and pass the rule vs trial 69.",
+ "selection_reason": "T9 measured the largest remaining per-cycle item on the tip directly: ~12% of the cycle per verify row, mostly not the GPU-side per-row cost the manager had priced. Its cause is unknown, so R0 is a discriminating census + capture before any code; the lever also gates the depth direction's reopen trigger.",
+ "alternatives": [
+  {
+   "option": "Depth 1 alone",
+   "reason_not_selected": "Worker's CPU-only forecast is small and mixed (TPOT -1.4% e1k / +0.07% e10k / -1.6% e100k) and would risk the every-cell TPOT rule; it is re-decided as rung D on the final kernels."
+  },
+  {
+   "option": "Expert path",
+   "reason_not_selected": "0 at 60% of roof; re-tiling falsified in Stage 3."
+  }
+ ],
+ "evidence_paths": [
+  "runs/native-mtp-depth-resweep-a/RESULT.md",
+  "campaigns/inkling2-native-m5ultra/planning-drafts/tip5-dd4cfdf3-e1k-family-compare.txt",
+  "runs/native-s4-floor-reanchor-a/RESULT.md"
+ ]
+}

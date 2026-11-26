@@ -1,0 +1,15 @@
+{
+ "schema_version": 1,
+ "task_slug": "native-mtp-depth-resweep-a",
+ "plan_sha256": "a1721a4b50a132957257edb5c39e7984c544fcadd99a2d9262e9cdfb4e6d39dd",
+ "candidate_commit": "dd4cfdf37fee8cd9eb8379e18738ba743cfaaa6d",
+ "conclusion": "falsified",
+ "reason": "My forecast was wrong by ~2.4x. R0 (full length, two repeats agreeing within 0.4%) prices the marginal verify row at +1.92 / +2.09 / +2.58 ms per cycle (e1k / e10k / e100k), of which +1.7..+2.3 ms is host-visible build+encode and only +0.17..+0.20 ms GPU tail, for +7.7 / +4.1 / +6.8% tokens per cycle; depth 3 TPOT +4.2 / +8.6 / +5.4%, depth 4 +22..+29%, token-identical. T1's R6g summed only GPU-side per-row costs (expert streaming, Markov step, draft head) and missed that the exact verify gives every row its own copy of the 1-row decode work. R0 STOP fired at dispatch + 16 min; nothing committed; verify RED is the no-commit gate binding.",
+ "next_action": "The finding is the lever: ~1.9-2.6 ms per verify row of per-row work. A row-cost unit (census of what scales with L, then exact multi-row merges) would make the depth-2 cycle cheaper and could reopen depth 3. Depth 1 (worker's CPU-only forecast TPOT -1.4% e1k / +0.07% e10k / -1.6% e100k) is re-decided at the end of that unit on its final kernels.",
+ "recipe_disposition": "Transferable: on an exact (row-bit-equal) MTP verify, price the marginal row end-to-end at full length (host build+encode included), not from GPU-side kernel costs.",
+ "observed_gain_percent": 0.0,
+ "evidence_paths": [
+  "runs/native-mtp-depth-resweep-a/RESULT.md",
+  "runs/native-mtp-depth-resweep-a/evidence/r0/price.json"
+ ]
+}

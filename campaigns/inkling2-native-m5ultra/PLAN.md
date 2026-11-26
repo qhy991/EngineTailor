@@ -1786,3 +1786,16 @@ written per contract. Kill switch `RUNTIME_*` per lever; falsifiers per rung plu
   judge prompts at depths 2/3/4 (cost model + acceptance), R0 STOP if no policy predicts ≥ 0.5% suite; optional single
   KV-length threshold, pre-registered from R0's per-row cost; paired full-length TPOT; judge vs **R = trial 69**
   (WIN ≤ 289.24 s, ENABLE < 304.46 s). Expected −1..−3%. Dispatches after T9: 54 of 60.
+- 13:32Z **T9 `native-mtp-depth-resweep-a`: STOP (R0), verify RED = no-commit gate binding** (events 419–421). Counters
+  54 / 6 / 14 / 25, consecutive 1. Review **`falsified`** (my forecast was ~2.4× too low). Direction corrected from
+  `tested_fail / VERIFIER_REJECTED` to `tested_stop / MEASURED_STOP` with a reopen trigger.
+  - At full length (two repeats within 0.4%), one more verify row costs **+1.92 / +2.09 / +2.58 ms per cycle** (e1k / e10k /
+    e100k), of which **+1.7..+2.3 ms is host-visible build+encode** and only +0.17..+0.20 ms more GPU tail, for
+    +7.7 / +4.1 / +6.8% tokens per cycle; depth 3 TPOT +4.2 / +8.6 / +5.4% slower, depth 4 +22..+29%. Token-identical.
+  - T1's per-row forecast summed only GPU-side costs and missed that each exact verify row carries its own copy of the
+    1-row decode work. Depth 1: worker's CPU-only forecast TPOT −1.4% / +0.07% / −1.6% — small and mixed.
+- **New direction `native-verify-marginal-row`** (worker_discovery from T9) → **T10 `native-verify-marginal-row-a`**
+  (`ralph_loop`, cap 150, 270 min): R0 census of what scales with L (primitives by source site at L = 2/3/4 + capture of the
+  base vs a depth-3 probe commit), STOP if < 0.5 ms per cycle is removable; exact multi-row rungs; rung D re-decides depth
+  1/2/3 on the final kernels (≥ 0.3% suite and no prompt length worse). R = trial 69. Expected −2.5..−7%. Dispatches after
+  T10: 55 of 60. It ends by ≈ 18:10Z, leaving one more unit before the ≈ 22:30Z final qualification.
