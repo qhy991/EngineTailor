@@ -1121,3 +1121,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-11-26T09:19:04Z campaign-merge **native-verify-small-kernel-latency-confirm** [ENABLE] gate=PASS suite_request_latency_s 310.83->305.91 — Confirmation only: HEAD fast-forwarded to 50ddec91 (nothing committed, no source edits, no model load, no judge request). The committed pre-registered script re
 
 - 2026-11-26T09:38:09Z campaign-merge **native-prefill-glue-r2-a** [STOP] gate=n/a — Humanize execution inconclusive
+
+- 2026-11-26T09:55:53Z campaign-merge **native-prefill-glue-r2-b** [STOP] gate=n/a — Humanize execution inconclusive
