@@ -1,0 +1,15 @@
+{
+ "schema_version": 1,
+ "task_slug": "native-prefill-glue-r2-b",
+ "plan_sha256": "d5687f54b98254c5331abfd69fb9e717860d9f7e8a2da24e9a22078a4ed16971",
+ "candidate_commit": "6ae0af7aa5b272b2ca75f5f40be99db060fac8fe",
+ "conclusion": "inconclusive",
+ "reason": "Not tested: every agy turn was refused by the owner's magpie gateway, which sits behind a Cloudflare WAF answering HTTP 403 'Attention Required' (3 sessions, 0 tools, 27 s). Bisected by the manager (prompt-only reproduces; AGENTS.md alone passes) to the two-word string \"'python -m\" (also backtick-quoted python -m) in the standard worker directive; the full TASK.md and source files pass. Fixed in e66ef1ed (the directive's three commands unquoted). Production-path preflight (bounded agy agent via the SDK, regenerated directive, real contract + TASK.md, read-only instruction): 7 sessions, 0 HTTP 403.",
+ "next_action": "Re-dispatch the same contract as native-prefill-glue-r2-c on agy / magpie/gemini-2/gemini-4-neon / high. Residual risk: the WAF is content-scored, so later turns could still be refused if the agent's own history accumulates such strings; surface to the owner (allow-listing the gateway route removes it).",
+ "recipe_disposition": "Process lesson: before a new worker backend or gateway, preflight with the production directive and real task material, not a toy prompt; a gateway WAF can refuse ordinary engineering text.",
+ "observed_gain_percent": 0.0,
+ "evidence_paths": [
+  "runs/native-prefill-glue-r2-b/evidence/humanize/execution.json",
+  "runs/native-prefill-glue-r2-b/RESULT.md"
+ ]
+}

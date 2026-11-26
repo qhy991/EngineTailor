@@ -1735,3 +1735,16 @@ written per contract. Kill switch `RUNTIME_*` per lever; falsifiers per rung plu
     never tested).
 - **T8b `native-prefill-glue-r2-b`**: same contract, re-dispatched on the fixed controller with the owner's choice
   (agy / `magpie/gemini-2/gemini-4-neon` / high, via the magpie wrapper). Dispatches after T8b: 51 of 60.
+- 09:55Z **T8b `native-prefill-glue-r2-b`: inconclusive, agy turns refused by the gateway** (events 408–411). Counters
+  51 / 6 / 13 / 24, **consecutive 2**. Review `inconclusive`.
+  - agy started 3 sessions, 0 tools; its host logs show **HTTP 403 Cloudflare "Attention Required"** from the magpie
+    gateway on every turn. Manager reproduction: the worker prompt alone reproduces it; `AGENTS.md` alone passes. Bisected
+    to the two-word string **`'python -m`** (also backtick-quoted `python -m`) in the standard worker directive
+    (`spawn.sh`); the full `TASK.md` and 20 KB of source pass — the WAF is content-scored.
+  - Fix **`e66ef1ed`**: the directive's three commands unquoted (wording only, all backends). Spawn tests 49 pass.
+  - **Production-path preflight** (my T8 lesson): bounded agy agent via the hmz SDK, regenerated directive, the real
+    contract + TASK.md in a disposable worktree, read-only instruction: **7 sessions, 0 HTTP 403**, worktree clean.
+  - Residual risk, surfaced to the owner: later turns could still be refused if the agent's own history accumulates such
+    strings; allow-listing the gateway route removes it.
+- **T8c `native-prefill-glue-r2-c`**: the same contract, third dispatch, agy / `magpie/gemini-2/gemini-4-neon` / high.
+  A STOP here makes consecutive 3 → `replan_required`. Dispatches after T8c: 52 of 60.
