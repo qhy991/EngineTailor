@@ -1,0 +1,37 @@
+{
+ "schema_version": 2,
+ "task_path": "campaigns/inkling2-native-m5ultra/tasks/native-final-qualification-s4.md",
+ "task_slug": "native-final-qualification-s4",
+ "direction_id": "native-final-qualification-s4",
+ "base_commit": "dd4cfdf37fee8cd9eb8379e18738ba743cfaaa6d",
+ "purpose": "qualification",
+ "hypothesis": "The exact Stage-4 integration tip dd4cfdf3 is ADMITTED at full tier and restated GATE PASS (same tree as trials 69 and 70).",
+ "measurement_boundary": "one full native judge trial on the exact tip (a second only on NO_RESULT); gate_native_judge + negative control; drift table vs trials 69/70 (same tree) and 66 (previous tip)",
+ "state_protocol": "read-only; no source change, no model load by the worker",
+ "metric_name": "suite_request_latency_s",
+ "expected_gain_percent": [
+  56.3,
+  57.2
+ ],
+ "cost_minutes": {
+  "worker": 110,
+  "verification": 5
+ },
+ "falsifier": "The deciding trial is not ADMITTED, both attempts return no measurement, or gate_native_judge does not print GATE PASS on dd4cfdf3.",
+ "selection_reason": "promote-target requires an exact-tip, read-only, archive-only, fully covered, independently verified qualification; the owner's Stage-4 authorization assigns closure to the manager. The remaining named gaps are not reachable by exact candidate levers inside the window (attainable table + probes), so qualifying now instead of idling to the reserve.",
+ "alternatives": [
+  {
+   "option": "Use the calibration's trial 70 as the qualification",
+   "reason_not_selected": "Stage-3 precedent and the authorization name a dedicated exact-tip qualification task; a fresh trial also extends the same-tree A/A to three samples (69/70/new)."
+  },
+  {
+   "option": "One more small draft-path unit (draft attention + screen tail, ~0.07 ms/cycle)",
+   "reason_not_selected": "~0.3% of the suite, below what the 5-pair every-positive rule resolves; the draft argmax part was already rejected by that rule (T3 rung 0)."
+  }
+ ],
+ "evidence_paths": [
+  "campaigns/inkling2-native-m5ultra/OWNER-AUTHORIZATION-20261126-continuation-24h-stage4.md",
+  "campaigns/inkling2-native-m5ultra/evidence/attainable-roofline-20261126/README.md",
+  "campaigns/inkling2-native-m5ultra/evidence/commit-policy-controllability/README.md"
+ ]
+}

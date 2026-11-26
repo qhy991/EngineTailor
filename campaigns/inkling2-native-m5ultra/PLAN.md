@@ -1850,3 +1850,30 @@ written per contract. Kill switch `RUNTIME_*` per lever; falsifiers per rung plu
   - Our engine is not exposed: its only in-dispatch cross-threadgroup exchange (the lm_head screen's candidate list) uses
     atomics. `native-resident-megakernel` stays `deferred_out_of_scope`; reopen trigger updated (a coherence qualifier /
     buffer mode that fixes plain cross-die visibility, then owner decides).
+- 15:08Z **T11 `native-s4-attainable-roofline-a` (owner; agy / gemini-4-neon / high): STOP (read-only), GATE PASS, verify ALL
+  GREEN, archived** (events 427–429) → `replan_required` (event 430, consecutive 3, by design). Review `supported`.
+  - Judge **trial 70 ADMITTED 304.05 s** on `dd4cfdf3`. Attainable: e1k **13.817 ms** per cycle, e100k 16.846 ms; suite
+    **268.74 s** (decode attainable + measured TTFT) / 254.19 s (coarse prefill model). Tip distance **1.142× (87.6%)** per
+    e1k cycle (GPU busy 1.071×), **1.131× / 1.196×** per suite. Experts 0.97–1.00× and the lm_head screen 0.97× of attainable.
+    Byte floor 7.14–7.67 ms across anchors; same-process anchors converge once an AGX P-state droop is removed.
+  - Reports archived for the owner in **`evidence/attainable-roofline-20261126/`** (README index, zh `attainable.md`, headroom
+    HTML, `attainable.json`, RESULT copy, SHA256SUMS).
+- 15:15Z **Replan** `evidence/REPLAN-20261126T1525Z-stage4.md` (file named ahead of the clock; written 15:15Z), acknowledged
+  (event 431). Planned T12 = between-CB idle via the commit policy.
+- 15:17Z **T12 not dispatched — manager probe** (`evidence/commit-policy-controllability/README.md`): MLX reads
+  `MLX_MAX_OPS_PER_BUFFER` when the Metal device is built at `import mlx.core`, which the protected evaluator does before the
+  engine module, and the judge builds the engine environment from its own → a candidate cannot reach it (setting it after
+  import = default, 19.6–19.7 ms); set before import, fewer larger buffers are **35% slower** on a dependent chain.
+  `native-verify-cb-idle` → `skip_contract_forbidden` (reopen: a runtime MLX API, or an owner decision on the judge env).
+- **The named, candidate-reachable exact levers are exhausted within the window** (manager synthesis, 15:30Z):
+  - experts / lm_head screen at 0.97–1.00× of attainable;
+  - between-CB idle +0.98 ms: not reachable (above);
+  - e100k verify attention +0.84 ms per e100k cycle: T5 swept pass-1 variants (TK 16 spills, staging/double-buffer slower);
+    with TK = 8 the kernel is at ≈ 2.1 shuffles per key against a floor of ≈ 2.0 (every lane needs each key's score for the
+    online softmax), so batching more keys buys ≤ 7%; the rest is the sequential softmax dependency, fixed by exactness;
+  - wide in_proj +0.13 (Stage-3 T7 rung 3 falsifier fired at 0.066 ms), attn_res +0.09 (T7b R2 integrated), draft argmax
+    +0.08 (T3 rung 0 rejected by its every-pair rule) — seams already worked;
+  - draft attention +0.05, screen tail +0.02: ≈ 0.07 ms per cycle ≈ 0.3% — below what the 5-pair rule resolves.
+- **Closure now** instead of idling to the reserve (template): **T13 `native-final-qualification-s4`** (read-only,
+  `ralph_loop`, cap 60, 110 min; at most two judge requests, the second only on NO_RESULT) on `dd4cfdf3`, then
+  `promote-target --dry-run`, frontier synthesis, closure report, successor draft, `stop-early`. Dispatches after T13: 57 of 70.

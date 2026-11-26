@@ -1,0 +1,15 @@
+{
+ "schema_version": 1,
+ "task_slug": "native-s4-attainable-roofline-a",
+ "plan_sha256": "0c71895e2a17b88ba67d8133448f7f98265d4c3e10dd0fc2207d8a980823c120",
+ "candidate_commit": "dd4cfdf37fee8cd9eb8379e18738ba743cfaaa6d",
+ "conclusion": "supported",
+ "reason": "Owner-requested read-only calibration delivered (agy/gemini-4-neon:high, 72 min of 150; verify ALL GREEN, event 428). Judge trial 70 ADMITTED 304.05 s on dd4cfdf3 (owner's trial 69: 304.46 s). Attainable per e1k verify cycle 13.817 ms (e10k 14.113, e100k 16.846 ms); suite 268.74 s decode-attainable / 254.19 s with a coarse prefill model. Tip distance: e1k 1.142x (87.6%), GPU busy alone 1.071x (93.4%), e100k 1.192x (83.9%), suite 1.131x / 1.196x \u2014 inside my forecast (1.2-1.5x was the upper side; the measured distance is smaller). Byte floor 7.14-7.67 ms across anchors; same-process interleaved anchors converged once an AGX P-state droop (memory-only dispatches without preceding compute) was removed by a keep-warm matmul \u2014 a new instrument finding. Routed experts at 0.97-1.00x of the parallelism-limited bound, lm_head screen at 0.97x. Named gaps: between-CB idle/host +0.98 ms per e1k cycle (118 gaps, 0.794 ms), e100k xattn +0.84 ms per cycle, wide in_proj +0.13, attn_res +0.09, draft argmax +0.08 ms.",
+ "next_action": "Replan: the next units go to the named gaps \u2014 first the between-command-buffer idle (MLX commit policy re-tested on the now GPU-bound cycle, jointly with the split-submission N; exact by construction), then e100k verify attention round 2 if time remains.",
+ "recipe_disposition": "Transferable (instrument): anchor primitives that are memory-only and isolated can read 30-50% low on M5 Ultra from AGX P-state droop; interleave a keep-warm compute dispatch before anchors. Attainable per class = dispatch-aware t0 + S/BW_eff from a same-session size ladder, experts from the measured parallelism-limited fit.",
+ "observed_gain_percent": 0.0,
+ "evidence_paths": [
+  "campaigns/inkling2-native-m5ultra/evidence/attainable-roofline-20261126/attainable.json",
+  "runs/native-s4-attainable-roofline-a/RESULT.md"
+ ]
+}
