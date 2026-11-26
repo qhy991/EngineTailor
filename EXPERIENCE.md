@@ -1119,3 +1119,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-11-26T08:47:59Z campaign-merge **native-verify-small-kernel-latency-b** [STOP] gate=PASS suite_request_latency_s 310.83->305.91 — R1-R3 exact small-kernel rungs (paired e1k TPOT +1.80/+1.46/+1.08 %, all 15 pairs positive), token-identical to base; full trial 66 ADMITTED 305.91 s (-1.58 % v
 
 - 2026-11-26T09:19:04Z campaign-merge **native-verify-small-kernel-latency-confirm** [ENABLE] gate=PASS suite_request_latency_s 310.83->305.91 — Confirmation only: HEAD fast-forwarded to 50ddec91 (nothing committed, no source edits, no model load, no judge request). The committed pre-registered script re
+
+- 2026-11-26T09:38:09Z campaign-merge **native-prefill-glue-r2-a** [STOP] gate=n/a — Humanize execution inconclusive
