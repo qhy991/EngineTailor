@@ -1,0 +1,14 @@
+{
+ "schema_version": 1,
+ "task_slug": "native-final-qualification-s3",
+ "plan_sha256": "5780a8a64aa6da321b40779d8fd800684be9a1aa0dffe054c39033ca5eae3af4",
+ "candidate_commit": "7487592175273268d7ce25c0ae2ceed8422997f6",
+ "conclusion": "supported",
+ "reason": "Ledger trial 58 (74875921, full, one request, no re-request) measured ADMITTED 320.91 s (-54.40% vs oMLX MTP-off 703.78 s; +0.11% vs trial 54 on the byte-identical tree; -0.35% vs trial 52 previous tip); every cell TTFT 28.7-48.6% below baseline; semantic PASS 7/7, 0 garbled; control-checkout gate_native_judge GATE PASS and CONTROL PASS; verify ALL GREEN (event 364). Inside the forecast band 53.5..55.5%. Same-tree drift vs trial 54 is a uniform TPOT +0.13..+0.22% with TTFT -0.09..-1.30%, inside A/A. Plan evidence binding reads 'invalid' only because the task file was re-hashed by the dispatched-status edit in 1f5d9517 after the plan was recorded; the dispatched contract snapshot is unchanged.",
+ "next_action": "Stage 3 ended on budget_hit (event 366) before the manager's dry-run and stop-early; the owner opened Stage 4 (event 367) from this qualified tip with seed 3b7c0bc2. Stage 4 starts with the in-session floor re-anchor (calibration) the owner priced first.",
+ "recipe_disposition": "Exact-tip requalification of a byte-identical tree reproduced within 0.11% suite; the lane copy of gate_native_judge still carries the stale 7f6c42ef pin, so the control-checkout module remains the gate authority (Stage-4 authorization excludes the file from source_bindings).",
+ "observed_gain_percent": 54.40,
+ "evidence_paths": [
+  "runs/native-final-qualification-s3/RESULT.md"
+ ]
+}

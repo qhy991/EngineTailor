@@ -1400,3 +1400,92 @@ Manager-owned fixes before Stage 3:
   - At most two judge requests; the second only on NO_RESULT, never after a measured verdict.
   - Then: `promote-target --dry-run --qualification-task native-final-qualification-s3`, frontier synthesis (drafted),
     closure report, `stop-early`.
+
+## STAGE 3 end (recorded at the Stage-4 start, 2026-11-26T01:15Z)
+
+- 22:36:45Z **`budget_hit` (event 366):** `max_tasks = 40` dispatched, none running → `stopped_incomplete`, 4 directions
+  unresolved. Not scientific completion. The manager's planned closure steps after the qualification (`promote-target
+  --dry-run`, frontier synthesis, `stop-early`) did not run before the stop; the qualification itself completed:
+  - **`native-final-qualification-s3`: STOP (read-only), GATE PASS, verify ALL GREEN, archived.** Judge **trial 58**
+    on exact tip `74875921`: **ADMITTED 320.91 s** (−54.40% vs oMLX MTP-off 703.78 s; +0.11% vs trial 54 same tree;
+    −0.35% vs trial 52). Semantic PASS 7/7, 0 garbled; control-checkout `gate_native_judge` GATE PASS + CONTROL PASS.
+    One request, no re-request. Review `supported` (recorded 01:10Z; the plan's evidence binding reads invalid only because
+    `1f5d9517` appended the dispatched addendum to the task file after the plan was recorded).
+  - Stage-3 ladder: 427.02 (seed R) → **320.91 s (−24.8% in stage)**; 2.19× vs oMLX MTP-off.
+  - The Stage-3 frontier synthesis draft (`planning-drafts/FRONTIER-SYNTHESIS-stage3-draft.md`) stays a draft; Stage 4
+    supersedes it as the working synthesis.
+
+## STAGE 4 — `stage4-roofline-gap` continuation (owner-authorized 24 h, MTP on, from `74875921`)
+
+- 01:03:17Z **`campaign continue` applied** (event 367; spec `continuation-stage4/spec.json`, budget
+  `continuation-stage4/budget.json`, authorization `OWNER-AUTHORIZATION-20261126-continuation-24h-stage4.md`; all three
+  hashes re-verified by the manager against the spec).
+  - Window **2026-11-26T01:02:00Z → 2026-11-27T01:02:00Z**; source cutoff **23:02:00Z**; final reserve 120 min.
+  - Lane `campaign/inkling2-native-m5ultra-stage4` @ **`3b7c0bc2`** (main `62b9c569` + the qualified runtime files of
+    `74875921`). Under `enginetailor/models/inkling2/` the only difference from `74875921` is the gate module's judge-config
+    re-pin (`5e9eb3ca…`, == main): **the Stage-3 lane's stale-pin defect is gone on this lane.**
+  - Budget: `max_tasks` 40 → **60** (owner amendment); counters preserved: 40 / 6 WIN / 10 ENABLE / 17 STOP,
+    **consecutive_stops 2 of 3** — the first Stage-4 STOP raises `replan_required` (designed; handled by `resume-replan`).
+  - The directive names `continuation-stage4/COMPARISON-BRIEF.md`; **no such file exists**. The only brief is
+    `continuation-stage3/COMPARISON-BRIEF.md` (Stage-3 content, read). Proceeding on spec, budget, authorization, the
+    roofline-ladder record and this PLAN.
+- **Infrastructure check (01:08Z, no change needed).** Judge service (pid 93285) and capture service (pid 7654) both run in
+  `--campaign` follow mode and already report `until 2026-11-27T01:02:00Z`. Capture driver sha `e67a6eda…`, headroom sha
+  `4b51a599…`. No manager preparation pending; `manager-health.json` reports `manager_active`.
+
+### Measured facts / inferred causes / unknowns (manager synthesis, 01:15Z)
+
+- **Measured** (`evidence/roofline-ladder-20261126/`, four launch-mode captures along the Stage-3 ladder):
+  - tip e1k verify cycle **16.527 ms** = floor 8.558 (51.8%) + GPU above floor 7.125 (43.1%) + idle 0.842 (5.1%). Decode
+    is GPU-bound; the Stage-3 gain was mostly bubbles and dispatch count (idle 2.30 → 0.85 ms); above-floor stayed 43–47%.
+  - 9.29 GB per verify cycle at 592 GB/s achieved vs same-capture anchors sum 1093 / copy 937 GB/s.
+  - Named rows: experts w13 2.53 + w2 1.44 ms/cycle (≈ 80% and ≈ 58% of the read roof per visit); lm_head 0.80 ms at
+    roof; four multirow families 2.68 ms; wide in_proj 0.97 ms (≈ 74%); 1259 shader rows, 141 command buffers per cycle.
+  - Draft weights are spent (T8: q4 layers cost acceptance, BF16 layers lose at full length); q4 draft head is on (T6).
+  - Suite (trial 58): prefill 53.7 s (TTFT medians summed), decode ≈ 267 s; ≈ 15,100 verify cycles per suite, so
+    **1 ms per cycle ≈ 15 s ≈ 4.7% of the suite**.
+- **Inferred (manager, to be verified by T1):**
+  - The floor itself is stale: `rules/inkling2-verify.json` prices the draft's BF16 `lm_head` (926 MB) and BF16
+    `markov_w1` (103 MB) that T6 replaced by q4 copies (the inventory only sees `module.parameters()`). Corrected floor
+    ≈ 7.9 ms, i.e. the tip is closer to the byte floor than the record says, and the "gap" must be re-ranked.
+  - Per-visit expert times fit a fixed per-dispatch cost (ramp + tail + barrier, t0 ≈ 10–15 µs) plus streaming at
+    ≈ 1.08 TB/s; the w2 "inefficiency" may be mostly t0 on half the bytes.
+  - **The verify consumes only `argmax` of the lm_head logits** (`native.py`: `target = mx.argmax(res.logits[0],
+    axis=-1)`; top-2 only in the trace harness), after a monotone softcap and a padded-vocab mask. A certified q4 screen
+    (q4 copy already held by the draft) + rigorous per-row bound + exact recompute of surviving rows in the production
+    kernel's reduction order is **token-identical by construction**. Forecast 0.40–0.55 ms per cycle (≈ 1.8–2.5% suite).
+- **Unknowns:** the in-session t0 and size-dependent BW; what the 3.4–3.7 ms of in-buffer non-kernel time consists of
+  (command-buffer vs encoder vs inter-kernel gaps); the tip's distinct-expert share; e100k verify attention at the tip.
+
+### Directions registered (01:13Z)
+
+| direction | origin | status | depends on | priced (forecast) |
+|---|---|---|---|---|
+| `native-s4-floor-reanchor` | manager_profile_hypothesis | queued → T1 | — | diagnostic (owner: calibration first) |
+| `native-verify-lmhead-screen` | manager_source_hypothesis | queued | re-anchor | 0.40–0.55 ms/cycle, exact |
+| `native-verify-expert-bandwidth` | manager_profile_hypothesis | queued | re-anchor | ≥ 0.3 ms/cycle if t0-bound |
+| `native-prefill-sliding-attention-nax` | (Stage 3) | queued | — | ≈ 1.1% suite, faithful |
+| `native-prefill-glue-r2` | (Stage 3) | queued | — | ≈ 0.5% suite, exact |
+| `native-verify-attention-e100k` | (Stage 3) | queued | — | T1(S3): 16 s @100% / 4.5 s @60% |
+| `native-mtp-depth-resweep` | (Stage 3) | queued | — | forecast negative both ways |
+
+Dense multirow / wide in_proj get a direction only if T1's class table shows a gap ≥ 0.3 ms/cycle (T7 already falsified
+the 9-row in_proj at 0.066 ms). The residual dispatch/glue lever stays closed unless T1's R5 shows a chain clearing the
+owner's ≥ 1.5 µs per removed dispatch bar.
+
+### Plan and time budget (one Metal worker, serial; ≈ 22 h to the source cutoff)
+
+1. **T1 `native-s4-floor-reanchor-a`** (read-only, `ralph_loop`, cap 150, 120 min): R0 full judge trial of `3b7c0bc2`
+   (its gate + **Stage-4 reference R**, third same-tree A/A sample after trials 54/58) → e1k capture → corrected work model
+   → in-session anchor suite (sum/copy, size ladder, gathered read, t0) → class table → R5 in-buffer decomposition → R6
+   lever pricing incl. a model-free price of the lm_head screen. Expected ≈ 01:20–03:20Z. Its STOP makes
+   consecutive_stops 3 → `replan_required` → replan with T1's evidence → `resume-replan`.
+2. **T2** by T1's ranking; current favourite `native-verify-lmhead-screen` (`rlar`-class source change; ≈ 240 min).
+3. **T3/T4**: the next class by gap (experts if t0-bound and mergeable), then prefill sliding-window attention + glue r2
+   (owner: prefill is in scope; ≈ 240 min), then e100k verify attention / depth re-sweep (≈ 60 min) as priced.
+4. **Final exact-tip qualification** starting no later than ≈ 22:30Z (two judge attempts budgeted, the second only on
+   NO_RESULT), then `promote-target --dry-run`, frontier synthesis, closure report, `stop-early`, successor draft.
+
+Integration rule for every Stage-4 source unit (carried from Stage 3, pre-registered per contract): per prompt length the
+sum of the two cells' TTFT ≤ 1.02 × R's sum, every cell TPOT ≤ R, R = the latest same-tree trial; WIN/ENABLE thresholds
+written per contract. Kill switch `RUNTIME_*` per lever; falsifiers per rung plus a task-level STOP.

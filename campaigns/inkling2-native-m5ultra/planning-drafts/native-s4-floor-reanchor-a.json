@@ -1,0 +1,26 @@
+{
+ "schema_version": 2,
+ "task_path": "campaigns/inkling2-native-m5ultra/tasks/native-s4-floor-reanchor-a.md",
+ "task_slug": "native-s4-floor-reanchor-a",
+ "direction_id": "native-s4-floor-reanchor",
+ "base_commit": "3b7c0bc22dbdf94ba7c9800aad38a46d457ac0a5",
+ "purpose": "diagnostic",
+ "hypothesis": "A corrected tip byte inventory (draft q4 head and q4 Markov fold instead of the BF16 lm_head and markov_w1 the rule table still prices; loop-controller transport width; tip distinct-expert share) lowers the e1k verify floor by ~0.6-0.7 ms from 8.558 ms, and an in-session anchor suite (sum and copy at 4 GiB, a per-dispatch size ladder in production packing, a gathered expert-shaped read, the dependent-dispatch fixed cost t0) turns the 55-65% efficiency range into one number per anchor and a per-class measured-minus-attainable gap table; the seed's full judge trial is ADMITTED within A/A of trials 54/58 (320.57/320.91 s) and becomes the Stage-4 reference R.",
+ "measurement_boundary": "one full native judge trial of 3b7c0bc2 (gate + reference R), one e1k capture-service request with untraced twin (optional e100k), model-free Metal micro-benchmarks under the accelerator lock in one process, analysis with python -m enginetailor headroom workmodel/report from the control checkout; no full-model load by the worker",
+ "state_protocol": "read-only; no tracked source change; judge first, then capture (>= 3 min gap, >= 40 GB Pages free), micro-benchmarks serialized by the lock; .trace files stay outside the worktree",
+ "metric_name": "suite_request_latency_s",
+ "expected_gain_percent": [0.0, 0.0],
+ "cost_minutes": {"worker": 120, "verification": 5},
+ "falsifier": "Named shader rows cover < 40% of the verify command buffers, or named class times reconciled to trace GPU busy differ from it by > 25%, or the seed's judge trial is not ADMITTED; additionally the floor-correction forecast is falsified if the corrected floor moves < 0.3 ms from 8.558 ms.",
+ "selection_reason": "The owner's Stage-4 authorization makes calibration the first task: the floor is a moving reference (efficiency 55-65% by anchor) and the rule table predates T2/T6, so a unit aimed at the 'largest measured-minus-floor gap' could be aimed at an artefact. The judge trial is needed anyway for this task's gate and as the same-host Stage-4 reference R; the GPU is otherwise idle.",
+ "alternatives": [
+  {"option": "Dispatch the lm_head certified-screen unit immediately", "reason_not_selected": "The owner ordered calibration first, and the screen's price (q4 3-row gemv + bound + selection vs the 0.80 ms BF16 pass) is cheap to measure model-free inside this task, which de-risks a ~4 h unit."},
+  {"option": "Manager runs the re-anchor itself through the capture service", "reason_not_selected": "The class table needs model-free micro-benchmarks and a code audit of every rule at the base: worker work with fresh context; the manager keeps the plan and the events."},
+  {"option": "Fold the MTP depth re-sweep into this task", "reason_not_selected": "A depth change is a source/default change with its own judge trial and direction; mixing it would blur this diagnostic's disposition."}
+ ],
+ "evidence_paths": [
+  "campaigns/inkling2-native-m5ultra/OWNER-AUTHORIZATION-20261126-continuation-24h-stage4.md",
+  "campaigns/inkling2-native-m5ultra/evidence/roofline-ladder-20261126/README.md",
+  "campaigns/inkling2-native-m5ultra/planning-drafts/tip4-e1k-class-table.txt"
+ ]
+}
