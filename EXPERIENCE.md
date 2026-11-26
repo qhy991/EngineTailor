@@ -1113,3 +1113,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-11-26T04:19:01Z campaign-merge **native-verify-lmhead-screen-confirm** [ENABLE] gate=PASS suite_request_latency_s 320.42->318.12 — Confirmation only: HEAD fast-forwarded to fa92518e (nothing committed, no source edits, no model load, no judge request). The committed pre-registered script re
 
 - 2026-11-26T05:29:22Z campaign-merge **native-verify-attention-e100k-a** [ENABLE] gate=PASS suite_request_latency_s 318.12->310.83 — Exact verify attention pass 1 for full-attention visits: TK = 8 plus a simd_sum-tree transpose-reduce (RUNTIME_V_XATTN_STAGE, default on) at 6af2659d. Bit-exact
+
+- 2026-11-26T06:17:08Z campaign-merge **native-prefill-sliding-attention-a** [STOP] gate=n/a — STOP without a trial. Exact rung A peaked at 1.07x (bar 1.5x). Faithful rung B (2.4x op, e100k TTFT -6.7% paired) was withdrawn: it fails the paired e1k TPOT gu
