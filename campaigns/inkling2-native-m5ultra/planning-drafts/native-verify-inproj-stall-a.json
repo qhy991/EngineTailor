@@ -1,0 +1,26 @@
+{
+ "schema_version": 2,
+ "task_path": "campaigns/inkling2-native-m5ultra/tasks/native-verify-inproj-stall-a.md",
+ "task_slug": "native-verify-inproj-stall-a",
+ "direction_id": "native-verify-inproj-stall",
+ "base_commit": "3b7c0bc22dbdf94ba7c9800aad38a46d457ac0a5",
+ "purpose": "optimization",
+ "hypothesis": "The ~0.96 ms per e1k verify cycle of shader-free in-encoder windows before each attention block's first projection (wide_gemv in_proj 30.7 us x 19.8, full q_proj 29.1 us x 7.9, pass-0 multirow in_proj 10.9 us x 18.8) is a removable producer-side or scheduling stall (cross-stream/command-buffer wait around the FP32 copy / attn_res / rms chain, split-submission boundary, or residency with the wired limit unset in the MTP path); an exact fix recovers 0.4-0.8 ms per cycle, token-identical.",
+ "measurement_boundary": "R0: in-process untraced cycle time (engine cycle_log) under the lock, 3 AB/BA pairs per pre-registered ablation (wired limit, producer materialization, split-submission N incl. one CB per verify, model-free chain reproduction), optional capture-service confirmation; R1: 5-pair AB/BA paired e1k TPOT with e100k/TTFT guards; acceptance by the native judge (fast then full) vs R = trial 59.",
+ "state_protocol": "fresh process per paired block, model + draft loaded once, MTP on, one untimed warm-up per arm, mx.clear_cache between requests; judge only on the committed final HEAD; >= 40 GB Pages free and no other model process before every judge request",
+ "metric_name": "suite_request_latency_s",
+ "expected_gain_percent": [2.0, 4.0],
+ "cost_minutes": {"worker": 240, "verification": 10},
+ "falsifier": "No R0 ablation moves the untraced e1k cycle by >= 0.2 ms in 3 paired pairs, or the window is the gemv's own duration and no exact faster kernel is found; or the committed fix is not token-identical, fails its 5-pair paired rule, or the full trial is not ADMITTED / fails the integration rule vs trial 59.",
+ "selection_reason": "Largest single priced bucket of the corrected cycle (0.96 ms = 14.4 suite s, 4.5%), above the expert path (0 at 60% of roof), the lm_head screen (0.37-0.54 ms, needs a custom kernel and real-row certification) and prefill sliding attention (~2.5 s). Its R0 is cheap and discriminating: the wired-limit switch was never measured and the split-submission N is a one-line knob.",
+ "alternatives": [
+  {"option": "lm_head certified screen first", "reason_not_selected": "Smaller upper bound (0.54 ms) and today's MLX-composed screen is slower than BF16; it needs a custom q4 kernel plus a certification census, a longer unit with more risk."},
+  {"option": "Expert w2 parallelism unit", "reason_not_selected": "T1 prices it at 0 at 60% of roof; the cost is a parallelism-limited fixed part and Stage-3 T7 falsified re-tiling."},
+  {"option": "Glue/attn_res round 3 alone", "reason_not_selected": "Its biggest chain is the producer of the stalled projections; it is folded in as optional R2 so the chains are priced against the stall, not separately."}
+ ],
+ "evidence_paths": [
+  "runs/native-s4-floor-reanchor-a/RESULT.md",
+  "runs/native-s4-floor-reanchor-a/evidence/r4/r5.json",
+  "campaigns/inkling2-native-m5ultra/evidence/REPLAN-20261126T0205Z-stage4.md"
+ ]
+}

@@ -1,0 +1,16 @@
+{
+ "schema_version": 1,
+ "task_slug": "native-s4-floor-reanchor-a",
+ "plan_sha256": "2aefa0fd57fd726e043e609b1b7342288427dfda0e3f3fd2b8bef602d83085a1",
+ "candidate_commit": "3b7c0bc22dbdf94ba7c9800aad38a46d457ac0a5",
+ "conclusion": "supported",
+ "reason": "Every forecast element held: judge trial 59 ADMITTED 320.42 s (three-trial A/A on one runtime 320.57/320.91/320.42, spread 0.15%); the corrected rule table (draft q4 head and q4 Markov fold, BF16 loop-mix copies on passes 1-2, draft attention added) lowers the e1k floor 8.489 -> 7.652 ms at the in-capture sum anchor (-0.837 ms, beyond the 0.3 ms falsifier bar); named rows cover 97.8% of busy, reconcile 1.0227 (falsifier thresholds 40%/25% not hit). Verify ALL GREEN (event 371). New measured facts beyond the forecast: production kernels read above the 4 GiB sum anchor (lm_head 1148 GB/s), the copy anchor is unstable (937-1061 GB/s), expert kernels are parallelism-limited (w13 26.1 + 1.87 us/expert, w2 31.5 + 0.67 us/expert), and 0.96 ms/cycle of ~11-31 us gaps precede the three in_proj/q_proj families. Plan evidence binding reads invalid only because dispatch appended the worker addendum to the task file after the plan was recorded.",
+ "next_action": "Replan (event 372): register native-verify-inproj-stall from R5 and dispatch it first (largest priced bucket, 14.4 s upper bound, cheap discriminating R0); then the lm_head screen with a custom single-pass q4 kernel, a threshold select and a parallel argmax rung (R6a falsifiers); then prefill sliding attention; expert path deprioritized (0 at 60% of roof, parallelism-limited, T7 falsified re-tiling).",
+ "recipe_disposition": "Transferable: price weight-streaming classes at a dispatch-aware attainable (t0 + S/BW from a same-session size ladder in production packing), not at a 4 GiB anchor; audit the rule table against underscore (non-parameter) weight copies the inventory cannot see. Worker notes in runs/native-s4-floor-reanchor-a/evidence/recipes/.",
+ "observed_gain_percent": 0.0,
+ "evidence_paths": [
+  "runs/native-s4-floor-reanchor-a/RESULT.md",
+  "runs/native-s4-floor-reanchor-a/evidence/class-table.json",
+  "runs/native-s4-floor-reanchor-a/evidence/r6/price.json"
+ ]
+}

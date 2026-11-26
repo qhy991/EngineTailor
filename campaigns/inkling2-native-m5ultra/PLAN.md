@@ -1489,3 +1489,35 @@ owner's ≥ 1.5 µs per removed dispatch bar.
 Integration rule for every Stage-4 source unit (carried from Stage 3, pre-registered per contract): per prompt length the
 sum of the two cells' TTFT ≤ 1.02 × R's sum, every cell TPOT ≤ R, R = the latest same-tree trial; WIN/ENABLE thresholds
 written per contract. Kill switch `RUNTIME_*` per lever; falsifiers per rung plus a task-level STOP.
+
+### T1 result and replan (02:05Z)
+
+- 01:54Z **T1 `native-s4-floor-reanchor-a`: STOP (read-only calibration), GATE PASS, verify ALL GREEN (event 370), archived
+  (371).** Worker wall 34 min of 120. Counters 41 / 6 / 10 / 18 STOP, **consecutive 3 → `replan_required` (event 372)**, as
+  the owner's authorization anticipated. Review `supported` (recorded 02:00Z; its text cites "event 371" for the
+  verification — the verification is event 370, 371 is the archive).
+  - **Judge trial 59 on `3b7c0bc2`: ADMITTED 320.42 s = Stage-4 reference R.** Manager cross-checked the six cells against
+    the ledger row (`trials.jsonl`): identical. Same runtime as trials 54/58 → three-trial A/A **0.15%** suite, ≤ 0.32% per
+    cell.
+  - **Corrected floor 7.652 ms** at the in-capture read-only anchor (was 8.489 at the same anchor; the README's 8.558 was the
+    same bytes at 1085 GB/s). The rule table missed the q4 draft head / q4 Markov fold (underscore attributes MLX
+    `parameters()` skips), counted the FP32 loop-mix originals instead of the BF16 copies read on passes 1–2 only, and
+    lacked the draft attention. Cycle 16.71 ms = floor 45.8% + above floor 48.6% + idle 5.6%.
+  - **Class gaps (measured − dispatch-aware attainable):** w2 NVFP4 +0.553, glue +0.460, w13 NVFP4 +0.418, attn_res +0.412,
+    wide in_proj +0.213, argmax +0.129 ms/cycle; everything else at/above attainable (lm_head 1148 GB/s, above the anchor).
+  - **New bucket:** 0.96 ms/cycle of ~11–31 µs shader-free windows before each attention block's first projection.
+  - Correction to my T1 contract: the 8-row `gather_qmv_tile*` rows are the target's MXFP8 layers 20–23, not draft
+    experts (the draft has no MoE).
+  - The worker's optional e100k capture (`native-s4-floor-reanchor-a-e100k-1`) was still running in the service after the
+    RESULT; its results land in the service's `results/` and re-price `native-verify-attention-e100k` later.
+- **Replan** `evidence/REPLAN-20261126T0205Z-stage4.md`: the streak (T8 measured STOP on a falsified premise, the S3
+  qualification, this calibration) is not a scientific stop. New direction **`native-verify-inproj-stall`**
+  (worker_discovery, from T1 R5). Order: **T2 in_proj stall** (≈ 240 min) → T3 lm_head screen with an exact parallel-argmax
+  rung 0 → T4 prefill sliding attention → T5 by evidence → final qualification from ≈ 22:30Z. Expert path deprioritized
+  (0 at 60% of roof; parallelism-limited; re-tiling falsified in T7). Depth re-sweep: null forecast, kept queued.
+- **T2 `native-verify-inproj-stall-a`** (`ralph_loop`, same recorded reason as Stage 3; cap 150; 240 min). Base `3b7c0bc2`,
+  **R = trial 59**; per-prompt-length TTFT sums ≤ 1.02 R (e1k 0.52346, e10k 3.94096, e100k 49.31743 s), every cell TPOT ≤ R;
+  WIN ≤ 304.40 s, ENABLE < 320.42 s. R0 = four pre-registered ablations (wired limit in the MTP path; producer
+  materialization; split-submission N incl. one CB per verify; model-free chain reproduction), 3 pairs each; task STOP if none
+  moves the untraced cycle ≥ 0.2 ms. Optional R2: whole `attn_res` chains before these projections at ≥ 1.5 µs per removed
+  dispatch.
