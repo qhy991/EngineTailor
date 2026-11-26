@@ -1762,3 +1762,8 @@ written per contract. Kill switch `RUNTIME_*` per lever; falsifiers per rung plu
   - Salvaged: `evidence/prefill-glue-r2-c-salvage/` (all runs evidence + `patches/` + SHA256SUMS).
 - **Next:** continuation `native-prefill-glue-r2-d` (fast-forward to `07231829`, exactness re-check, same-session prefill
   A/B, judge fast + full vs R = trial 66; no new rungs). Worker backend asked of the owner (gateway out of capacity).
+- ≈ 12:05Z **Owner: finish the glue unit on claude/opus** (gateway still 503). → **T8d `native-prefill-glue-r2-d`**
+  (`ralph_loop`, cap 150, 150 min): fast-forward to `07231829`, exactness + token identity re-check, same-session prefill
+  A/B, judge fast + full vs **R = trial 66**; no new rungs; the rungs' completed paired runs stand. Note: R = trial 66 was
+  measured in the slow-host window (e100k TTFT sum 50.297 s), which makes the pre-registered "e100k sum ≤ R" clause
+  lenient; the same-session A/B is the attribution evidence. Dispatches after T8d: 53 of 60.

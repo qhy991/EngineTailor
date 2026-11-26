@@ -1,0 +1,37 @@
+{
+ "schema_version": 2,
+ "task_path": "campaigns/inkling2-native-m5ultra/tasks/native-prefill-glue-r2-d.md",
+ "task_slug": "native-prefill-glue-r2-d",
+ "direction_id": "native-prefill-glue-r2",
+ "base_commit": "6ae0af7aa5b272b2ca75f5f40be99db060fac8fe",
+ "purpose": "optimization",
+ "hypothesis": "The three exact prefill rungs committed by the agy/neon worker (07231829: vectorized MoE SwiGLU v4, fused loop-mix tail + rms, vectorized/dedup mix head; paired e100k TTFT +0.96/+0.75/+0.54%, each 5/5) re-check array_equal together on HEAD and lower e100k/e10k TTFT in the judge: suite -0.3..-0.5% vs trial 66, token-identical, decode untouched.",
+ "measurement_boundary": "fast-forward to the committed rungs; exactness and token-identity re-check under the lock; same-session interleaved prefill A/B (base vs HEAD, 6 processes ABBAAB) as evidence; native judge fast then full vs R = trial 66 under the pre-registered exact prefill rule",
+ "state_protocol": "no source change beyond the fast-forward; model loads under the lock; >= 40 GB Pages free and no other model process before every judge request",
+ "metric_name": "suite_request_latency_s",
+ "expected_gain_percent": [
+  0.3,
+  0.5
+ ],
+ "cost_minutes": {
+  "worker": 150,
+  "verification": 10
+ },
+ "falsifier": "Exactness re-check fails on HEAD (STOP without a trial), or the full trial is not ADMITTED, or the integration rule vs trial 66 fails (per prompt length TTFT sum <= 1.02 x R and e100k sum <= R, every cell TPOT <= 1.005 x R).",
+ "selection_reason": "Finishes the owner-requested agy/neon unit, whose gateway ran out of Gemini capacity (HTTP 503 no_schedulable_account) after it committed three paired-positive exact rungs; owner chose claude/opus for the wrap-up with no new rungs.",
+ "alternatives": [
+  {
+   "option": "Wait for the magpie gateway and finish on agy/neon",
+   "reason_not_selected": "Owner chose claude/opus now; the gateway was still 503 at 12:02Z."
+  },
+  {
+   "option": "Re-run the three rungs' paired protocols",
+   "reason_not_selected": "They completed under the pre-registered protocol before the stop; the stop came later in an unrelated round. Re-checking exactness and running the judge is what is missing."
+  }
+ ],
+ "evidence_paths": [
+  "campaigns/inkling2-native-m5ultra/evidence/prefill-glue-r2-c-salvage/r0/price.json",
+  "campaigns/inkling2-native-m5ultra/evidence/prefill-glue-r2-c-salvage/r4/r4_results.json",
+  "campaigns/inkling2-native-m5ultra/evidence/prefill-glue-r2-c-salvage/commits.txt"
+ ]
+}
