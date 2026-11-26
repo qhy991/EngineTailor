@@ -1,0 +1,25 @@
+e100k prefill window (capture native-s4-floor-reanchor-a-e100k-1 of 3b7c0bc2, prefill code unchanged since): 25.72 s span, named 21.38 s
+{'experts': 7.006, 'attention': 6.509, 'dense': 4.313, 'glue': 3.551}
+glue kernels (s per e100k request):
+ 0.453 s  x  2457  med    89.0 us  custom_kernel_et_inkling2_prefill_mix_tail__2304_float_float_float_float
+ 0.402 s  x  3346  med     1.2 us  vs_Multiplyfloat32
+ 0.331 s  x  2446  med   139.5 us  Ef4IAsTypeAFf4IBroadcastBGf4IDivideEFHf4ITanhGIf4IMultiplyHFJf4ISigmoidEKf4IMultiplyIJLf4IAsTypeCMf4
+ 0.287 s  x  2832  med    44.9 us  custom_kernel_et_inkling2_prefill_mix_head__2304_bfloat16_t_float_float_floatc_float
+ 0.189 s  x  2243  med    86.0 us  g2_Multiplybfloat16
+ 0.162 s  x  1861  med   104.1 us  custom_kernel_omlx_inkling2_attn_res_3_1__2304_1_256_float_float_float_float_float_floatc_float
+ 0.160 s  x  1613  med   124.8 us  custom_kernel_omlx_inkling2_attn_res_1_4__2304_4_256_float_float_float_floatc_float
+ 0.152 s  x  2246  med    68.3 us  custom_kernel_et_inkling2_moe_combine_sorted__bfloat16_t_2304_8_4_1_bfloat16_t_uint32_t_float_float_
+ 0.134 s  x  2460  med    55.6 us  gather_frontbfloat16_uint32_int_2
+ 0.127 s  x  1995  med    75.8 us  custom_kernel_omlx_inkling2_attn_res_2_1__2304_1_256_float_float_float_float_floatc_float
+ 0.117 s  x  4893  med    24.3 us  custom_kernel_et_inkling2_prefill_static_conv__2304_4_bfloat16_t_bfloat16_t_bfloat16_t_bfloat16_t_fl
+ 0.103 s  x  2447  med    43.0 us  custom_kernel_et_inkling2_prefill_gate_out__3072_128_bfloat16_t_bfloat16_t_bfloat16_t_bfloat16_t
+ 0.098 s  x  5707  med    11.9 us  custom_kernel_et_inkling2_rms_fused__float_float_bfloat16_t_2304_1_float_bfloat16_t_floatc_bfloat16_
+ 0.066 s  x  1245  med    63.2 us  gg1_copyfloat32float32
+ 0.064 s  x   612  med   123.9 us  custom_kernel_omlx_inkling2_attn_res_4_1__2304_1_256_float_float_float_float_float_float_floatc_floa
+ 0.057 s  x  2303  med    24.7 us  custom_kernel_et_inkling2_prefill_residual_out__4718592_bfloat16_t_float_bfloat16_t_bfloat16_t
+ 0.056 s  x  4861  med    11.4 us  sort_mbsort_uint32_uint32_bn512_tn4
+ 0.055 s  x  1960  med    28.2 us  custom_kernel_et_inkling2_l2_clip__bfloat16_t_128_1_24_49152_2048_0_1_bfloat16_t_bfloat16_t_floatc_f
+ 0.043 s  x  2048  med    22.8 us  custom_kernel_et_inkling2_prefill_static_conv__1024_4_bfloat16_t_bfloat16_t_bfloat16_t_bfloat16_t_fl
+ 0.037 s  x  2038  med    18.2 us  custom_kernel_et_inkling2_prefill_residual_rms__2304_0_bfloat16_t_bfloat16_t_floatc_float_float
+ 0.036 s  x  4746  med    11.5 us  vn_copybfloat16float32
+ 0.031 s  x  3145  med    12.1 us  custom_kernel_et_inkling2_rms_fused__bfloat16_t_float_bfloat16_t_128_0_bfloat16_t_floatc_floatc_bflo
