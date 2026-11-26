@@ -1129,3 +1129,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-11-26T13:32:13Z campaign-merge **native-mtp-depth-resweep-a** [STOP] gate=n/a — R0 STOP: depth 3 and depth 4 are slower than depth 2 at every judge prompt length at full length, token-identical (TPOT e1k 8.790 -> 9.161 / 10.705 ms, e10k 9.1
 
 - 2026-11-26T13:54:18Z campaign-merge **native-verify-marginal-row-a** [STOP] gate=n/a — R0 STOP: no per-row host or dispatch work is left in the exact verify (census 1642 at every L, Python build flat, capture +8.4 dispatches only in the draft step
+
+- 2026-11-26T15:08:27Z campaign-merge **native-s4-attainable-roofline-a** [STOP] gate=PASS suite_request_latency_s 703.78->304.05 — Read-only attainable-roofline calibration on dd4cfdf3 (trial 70 ADMITTED, 304.05 s): e1k attainable 13.817 ms (tip 1.142x / 87.6%), suite Variant (i) 268.74 s (
