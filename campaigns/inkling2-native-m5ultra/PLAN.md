@@ -1555,3 +1555,30 @@ written per contract. Kill switch `RUNTIME_*` per lever; falsifiers per rung plu
     real verify rows decides it (STOP for the screen if median |C| > 4,096 and no ladder rung certifies ≥ 98% at
     K ≤ 4,096, or the fast path saves < 0.20 ms).
   - Expected −0.12..−0.55 ms/cycle (−0.6..−2.6% suite). Dispatches after T3: 43 of 60.
+
+### T3 result (03:51Z) and the pre-registered reference re-measure
+
+- 03:51Z **T3 `native-verify-lmhead-screen-a`: STOP (integration rule), GATE PASS, verify ALL GREEN (event 380), archived
+  (381).** Worker wall 87 min of 270. Counters 43 / 6 / 10 / 20 STOP, consecutive 2. Review `inconclusive` (mechanism
+  supported, integration undecided).
+  - **Candidate `fa92518e`** (`RUNTIME_V_HEAD_SCREEN`): a **certified q8 g64 screen** of the exact verify's lm_head argmax
+    (q8 pass emitting ℓ̃ + rigorous bound, threshold select, gathered recheck in the production `multirow_gemv` template,
+    full-pass fallback). +0.51 GB resident. q4 rungs falsified at R0: on real final-norm rows (‖x‖₁ ≈ 7,700) the q4 bound
+    is ≈ 27 logits (median 26,937 candidates); q8: 2.36 logits, ≤ 25 candidates, **0 certificate failures**.
+  - Exact: selected token `array_equal` on 45,290 real + 3,418 near-tie verify rows; six cells + gate prompts + 18/18 judge
+    texts identical to trial 59. Head chain 1092.5 → 510.5 µs; paired e1k TPOT +2.27% (5/5).
+  - **Judge trial 61 ADMITTED 318.12 s** (−0.72% vs R = trial 59); TPOT −0.16..−1.66% in every cell; **e1k TTFT sum
+    1.0227 × R** (bar 1.02) → STOP. e10k 1.0076×, e100k 1.0037×.
+  - Rung 0 (exact parallel argmax) failed its every-pair rule (pair 5 −0.26%); committed default OFF with its VERDICT.
+  - My contract premises that were wrong: softcap is not monotone over BF16 (8 decreasing steps at |x| ≥ 236; the worker
+    tabulated the production map per bit pattern), and the draft's q4 copy is far too loose for certification.
+- **Manager reading (evidence, not rule input).** The diff touches no TTFT code (TTFT ends at the first sampled token,
+  before any verify cycle; the q8 copy is built at load). But unlike Stage-3 T4, R is **not** a low draw: trial 61 reads
+  above **all six** earlier unchanged-prefill trials at **every** prompt length (+1.6/+0.8/+0.4% over the highest), and the
+  judge's TPOT gains are 0.6–1.4 points below the worker's paired gains — consistent with a common-mode host slowdown during
+  trial 61, but not proven. Prior ≈ even.
+- 04:00Z **Pre-registered same-host reference re-measure** (`evidence/PREREG-lmhead-screen-reference-20261126T0400Z.md` +
+  `prereg-lmhead-screen-apply.py`, committed before R′ exists; same pattern as Stage 3's `PREREG-glue-fusion-b`): exactly one
+  full judge trial of `3b7c0bc2` (`manager-ref-3b7c0bc2-1`); no further trial of `fa92518e`; integrate iff per prompt length
+  TTFT sum(61) ≤ 1.02 × R′ and every cell TPOT(61) ≤ R′. INTEGRATE → no-trial confirm `native-verify-lmhead-screen-confirm`
+  (ENABLE), next R := trial 61; otherwise the tip stays `3b7c0bc2`, R := R′.

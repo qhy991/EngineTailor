@@ -1,0 +1,16 @@
+{
+ "schema_version": 1,
+ "task_slug": "native-verify-lmhead-screen-a",
+ "plan_sha256": "63844d712c8f57fbfc7ca01ca886df49fc13fce38a854999e01e7d17599d4750",
+ "candidate_commit": "fa92518e28b677f422f8a633ee0b0e730d8fd5af",
+ "conclusion": "inconclusive",
+ "reason": "Mechanism supported, integration undecided. The certified screen works and is exact: q8 g64 (not the planned q4: the q4 bound is ~27 logits on real rows, median 26,937 candidates, 58-63% certificate failure at K=4096, so rungs a/b were falsified at R0) has median bound 2.36 logits, max 25 candidates, 0 certificate failures; selected token array_equal on 45,290 real + 3,418 near-tie verify rows; six cells, gate prompts and 18/18 judge texts identical. Head chain 1092.5 -> 510.5 us; paired e1k TPOT +2.27% (5/5); judge trial 61 ADMITTED 318.12 s (-0.72% vs R), every cell TPOT -0.16..-1.66%. Inside the forecast band for the screen (0.38 ms/cycle end-to-end vs 0.20-0.45 ms forecast) but the suite gain (-0.72%) is at the bottom of -0.6..-2.6%. Rung 0 (exact parallel argmax, ~0.07 ms) failed its every-pair rule (pair 5 -0.26%). STOP because the e1k TTFT sum is 1.0227 x R (bar 1.02); no TTFT code path is touched and the worker's in-process residency A/B did not reproduce it, but trial 61 reads above all six earlier unchanged-prefill trials at every prompt length. Verify ALL GREEN (event 380). Two premises of my contract were wrong: the softcap map is not monotone over BF16 (8 decreasing steps at |x| >= 236; the worker used a per-pattern table) and the q4 copy is far too loose on real final-norm rows (L1 norm ~7,700).",
+ "next_action": "Pre-registered same-host reference re-measure (evidence/PREREG-lmhead-screen-reference-20261126T0400Z.md + prereg-lmhead-screen-apply.py, committed before R' exists): one full trial of 3b7c0bc2, no further trial of fa92518e, per-prompt-length TTFT sums <= 1.02 x R' and every cell TPOT <= R'. INTEGRATE -> no-trial confirm task (ENABLE); otherwise tip stays 3b7c0bc2 with R := R'.",
+ "recipe_disposition": "Transferable (worker draft runs/native-verify-lmhead-screen-a/r2/recipes/certified-lmhead-screen.md): an argmax-only consumer of a bandwidth-bound projection can be served by a certified low-precision screen + exact recheck in the production reduction order; q8 g64 certifies real LLM final-norm rows, q4 g64 does not; do not assume softcap/tanh monotone in BF16 - tabulate the production map per bit pattern.",
+ "observed_gain_percent": 0.72,
+ "evidence_paths": [
+  "runs/native-verify-lmhead-screen-a/RESULT.md",
+  "runs/native-verify-lmhead-screen-a/evidence/r0/price.json",
+  "campaigns/inkling2-native-m5ultra/evidence/PREREG-lmhead-screen-reference-20261126T0400Z.md"
+ ]
+}
