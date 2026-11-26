@@ -1591,3 +1591,22 @@ written per contract. Kill switch `RUNTIME_*` per lever; falsifiers per rung plu
   - **Next after the confirm:** price the e100k verify attention from the worker's fresh e100k capture of `3b7c0bc2`
     (`/tmp/enginetailor-metal-capture-501/results/native-s4-floor-reanchor-a-e100k-1/`, parsed now that no trial is running),
     then dispatch the better of `native-verify-attention-e100k` and `native-prefill-sliding-attention-nax` (draft ready).
+- 04:19Z **Confirm `native-verify-lmhead-screen-confirm`: ENABLE, verify ALL GREEN, MERGED** (events 383–385) → Stage-4
+  tip **`a1c8e7af`** (tree == judged `fa92518e`). **Trial 61: 318.12 s** (−54.80% vs oMLX MTP-off, 2.21×). Counters
+  44 / 6 WIN / 11 ENABLE / 20 STOP, consecutive 0. Review `supported`.
+  - Coverage: verify lm_head → **enabled_verified** as a certified q8 screen (bytes 926 → ≈ 507 MB per verify; exact).
+- **Fresh e100k pricing** (manager, CPU-only after R′ returned; decode window of the worker capture
+  `native-s4-floor-reanchor-a-e100k-1`, 61 cycles; `planning-drafts/e100k-decode-attribution-3b7c0bc2.txt`). The headroom
+  tool's own cycle table was unusable here: it binned the 25 s prefill into the decode cycles (`approximate: true`).
+  - e100k verify cycle 21.78 ms untraced: attention 5.16, experts 4.53, glue 3.73, dense 2.28, lm_head 0.80 ms named.
+  - **Full-attention pass 1: 8 × 557 µs = 4.385 ms/cycle**, 419.7 MB K+V per call → 753 GB/s = **69% of the anchor**;
+    floor 3.07 ms → gap 1.33 ms per e100k cycle (≈ 6.1 s of suite at 100%, ≈ 4.5 s at 90%).
+  - Prefill (same capture): `flash_banded` 2,141 calls × 1,292 µs ≈ 2.55 s per e100k request; `full_nax` ≈ 3.94 s —
+    unchanged from Stage 3's numbers.
+- **T5 `native-verify-attention-e100k-a`** (`ralph_loop`, cap 150, 270 min). Base `a1c8e7af`, **R = trial 61**
+  (TTFT sums e1k 0.53532 / e10k 3.97105 / e100k 49.49909 s; WIN ≤ 302.22 s, ENABLE < 318.12 s). Exact cooperative K/V
+  staging + deeper prefetch of the full-attention verify pass 1, `BLOCKS = 128` and pass 2 unchanged (the 1-row decode
+  uses MLX's 2-pass kernel at the same partition). R0 STOP if no exact variant is ≥ 1.15× at the production shape.
+  Primary paired metric e100k TPOT/128. Expected −1.2..−1.8% suite. Dispatches after T5: 45 of 60.
+- **Queue after T5:** prefill sliding attention (draft ready; exact re-tile first) → loop-mix chain (census first) or
+  prefill glue r2 → final exact-tip qualification from ≈ 22:30Z.

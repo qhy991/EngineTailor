@@ -1,0 +1,26 @@
+{
+ "schema_version": 2,
+ "task_path": "campaigns/inkling2-native-m5ultra/tasks/native-verify-attention-e100k-a.md",
+ "task_slug": "native-verify-attention-e100k-a",
+ "direction_id": "native-verify-attention-e100k",
+ "base_commit": "a1c8e7af17cd99cfc3f225d49b2a5abf61490b19",
+ "purpose": "optimization",
+ "hypothesis": "Cooperative threadgroup staging (and deeper prefetch) of K/V slabs in the exact full-attention verify pass 1, keeping each (row, block) simdgroup's arithmetic, key order, BLOCKS = 128 and pass 2 unchanged, raises it from 69% to 85-92% of the read anchor bit-exactly: -0.8..-1.1 ms per e100k cycle, ~-0.1 ms per e10k cycle, suite -1.2..-1.8%, token-identical.",
+ "measurement_boundary": "R0: real e100k/e10k verify attention inputs captured under the lock; model-free dependent-chain timing in one command buffer with array_equal before timing; R1: 5-pair AB/BA paired e100k TPOT/128 with e1k/e10k TPOT and e100k TTFT guards; acceptance by the native judge (fast then full) vs R = trial 61 under the per-prompt-length TTFT / per-cell TPOT rule.",
+ "state_protocol": "fresh process per paired block, model + draft loaded once, MTP on, one untimed warm-up per arm, mx.clear_cache between requests; judge only on the committed final HEAD; >= 40 GB Pages free and no other model process before every judge request",
+ "metric_name": "suite_request_latency_s",
+ "expected_gain_percent": [1.2, 1.8],
+ "cost_minutes": {"worker": 270, "verification": 10},
+ "falsifier": "No exact variant >= 1.15x faster than the current pass 1 at the production shape, or none array_equal; or the paired e100k TPOT gain not positive in every pair; or the full trial not ADMITTED / integration rule vs trial 61 fails.",
+ "selection_reason": "Largest remaining exact lever priced on the tip's own capture: 1.33 ms per e100k cycle above the floor on one kernel (4.5 s of suite at 90% of the anchor), ahead of prefill sliding attention (~1.5-3 s exact), the loop-mix chain (unpriced; ~1 us per removed launch on the GPU-bound cycle in Stage 3) and the expert path (0 at 60% of roof).",
+ "alternatives": [
+  {"option": "Prefill sliding-window attention (exact re-tile)", "reason_not_selected": "Smaller realistic price (0.8-1.5 s per e100k request) and the re-tile's speedup is less certain; next in line (draft ready)."},
+  {"option": "Change BLOCKS for the verify only", "reason_not_selected": "Changes the per-row arithmetic: verify rows would no longer equal the 1-row decode (MLX sdpa_vector_2pass at the same partition), breaking MTP-on == MTP-off identity."},
+  {"option": "Loop-mix chain merges", "reason_not_selected": "Needs a sampling-free census first; Stage-3 T7 measured ~1.05 us per removed adjacent launch on the GPU-bound cycle."}
+ ],
+ "evidence_paths": [
+  "campaigns/inkling2-native-m5ultra/planning-drafts/e100k-decode-attribution-3b7c0bc2.txt",
+  "runs/native-s4-floor-reanchor-a/RESULT.md",
+  "runs/native-verify-attention-exact-a/RESULT.md"
+ ]
+}

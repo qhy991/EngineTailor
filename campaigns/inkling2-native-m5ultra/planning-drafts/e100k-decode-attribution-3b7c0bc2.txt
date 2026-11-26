@@ -1,0 +1,19 @@
+capture e100k, 3b7c0bc2; prefill named window 25.72 s; decode window 1499.2 ms over 61 cycles = 24.58 ms/cycle wall (traced; untraced cycle median 21.78 ms)
+named kernel ms per cycle 16.489
+{'attention': 5.158, 'experts': 4.527, 'glue/other': 3.729, 'dense': 2.277, 'lm_head': 0.798}
+  4.385 ms/cyc  x   8.0  med    557.0 us  custom_kernel_et_inkling2_xattn_pass1_rows__bfloat16_t_128_24_3_3_1024_0_128_bfloat16_t_bfloat16_t_bfloat
+  2.439 ms/cyc  x  43.3  med     56.0 us  custom_kernel_et_inkling2_gather_qmv_tile_swiglu__bfloat16_t_4_16_2304_2304_3_8_1_0_1_uint32_t_uint8_t_bf
+  1.354 ms/cyc  x  34.8  med     39.2 us  custom_kernel_et_inkling2_gather_qmv_tile__bfloat16_t_4_16_1152_2304_3_8_8_0_uint32_t_uint8_t_bfloat16_t_
+  0.964 ms/cyc  x  19.7  med     49.1 us  custom_kernel_et_inkling2_wide_gemv__bfloat16_t_9_2304_8600_4_1_bfloat16_t_bfloat16_t_bfloat16_t
+  0.785 ms/cyc  x   1.0  med    799.0 us  custom_kernel_et_inkling2_multirow_gemv__bfloat16_t_3_2304_201024_8_1_1_32_4_4_bfloat16_t_bfloat16_t_bflo
+  0.597 ms/cyc  x  47.2  med     12.7 us  custom_kernel_et_inkling2_loopmix_down__3_2304_64_8_1_4_bfloat16_t_float_float
+  0.357 ms/cyc  x   4.0  med     91.6 us  custom_kernel_et_inkling2_gather_qmv_tile_swiglu__bfloat16_t_8_32_2304_2304_3_8_1_1_0_uint32_t_uint8_t_bf
+  0.327 ms/cyc  x  39.3  med      8.3 us  custom_kernel_et_inkling2_xattn_pass1_rows__bfloat16_t_128_24_3_3_1024_1024_128_bfloat16_t_bfloat16_t_bfl
+  0.306 ms/cyc  x  19.7  med     15.4 us  custom_kernel_et_inkling2_multirow_gemv__bfloat16_t_3_3072_2304_4_1_1_32_4_4_bfloat16_t_bfloat16_t_bfloat
+  0.300 ms/cyc  x  47.2  med      6.4 us  custom_kernel_et_inkling2_multirow_gemv__float_3_2304_128_1_8_1_32_4_4_float_bfloat16_t_float
+  0.243 ms/cyc  x   3.2  med      7.2 us  sdpa_vector_2pass_1_bfloat16_t_128_128_floatmask_qnt_nc_sinks_128
+  0.243 ms/cyc  x  51.1  med      4.8 us  steel_gemm_fused_nax_nn_bfloat16_bfloat16_bm128_bn64_bk512_wm4_wn2_has_batch_n_use_out_source_n_do_axpby_
+  0.242 ms/cyc  x  47.2  med      4.2 us  custom_kernel_et_inkling2_loopmix_gates__3_64_4608_2304_2_1_4_bfloat16_t_float_float_float_float
+  0.241 ms/cyc  x   1.0  med    241.0 us  affine_qmv_wide_bfloat16_t_gs_64_b_4_nv_2_kl_8_batch_0
+  0.214 ms/cyc  x  25.6  med      8.8 us  custom_kernel_omlx_inkling2_attn_res_1_4__2304_4_256_float_float_float_floatc_float
+  0.195 ms/cyc  x  51.1  med      3.8 us  custom_kernel_omlx_inkling2_route_topk__128_8_float_float_floatc_uint32_t_float

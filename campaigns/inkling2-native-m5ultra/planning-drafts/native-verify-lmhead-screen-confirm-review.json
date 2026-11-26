@@ -1,0 +1,15 @@
+{
+ "schema_version": 1,
+ "task_slug": "native-verify-lmhead-screen-confirm",
+ "plan_sha256": "313a889a9d93ee5b84ad156de128dcd89f7fa037bd576b64d1c46dd88778653d",
+ "candidate_commit": "fa92518e28b677f422f8a633ee0b0e730d8fd5af",
+ "conclusion": "supported",
+ "reason": "The worker's re-application of the committed pre-registered script reproduced the manager's INTEGRATE decision to < 0.01% on every number (trial 61 vs R' = trial 62: TTFT sums 1.0036/1.0070/1.0050, TPOT -0.75..-2.14% in all six cells); gate_native_judge GATE PASS (trial 61) and CONTROL PASS; no source edit, no model load, no judge request. Verify ALL GREEN (event 384); merged (event 385) as a1c8e7af, tree == fa92518e.",
+ "next_action": "Stage-4 tip a1c8e7af (318.12 s, R := trial 61). Next unit: native-verify-attention-e100k (exact cooperative K/V staging of the full-attention verify pass 1; 4.385 ms/cycle at 69% of the anchor at e100k).",
+ "recipe_disposition": "Second use of the pre-registered same-host reference re-measure (after Stage-3 glue-fusion-b): it separated a host-state TTFT shift (+1.9% at e1k on an unchanged tree) from the candidate; keep the per-prompt-length TTFT rule and the one-R', no-redraw discipline.",
+ "observed_gain_percent": 0.72,
+ "evidence_paths": [
+  "campaigns/inkling2-native-m5ultra/evidence/prereg-lmhead-screen-result.json",
+  "campaigns/inkling2-native-m5ultra/evidence/PREREG-lmhead-screen-reference-20261126T0400Z.md"
+ ]
+}
