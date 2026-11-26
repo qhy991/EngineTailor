@@ -1818,3 +1818,14 @@ written per contract. Kill switch `RUNTIME_*` per lever; falsifiers per rung plu
 - **T11 `native-s4-attainable-roofline-a`** (owner directive; read-only; agy / `magpie/gemini-2/gemini-4-neon` / high;
   150 min) dispatched now on `dd4cfdf3`. The slot freed early, so **no planned unit is displaced** after all. Its STOP will
   make consecutive 3 → `replan_required` (expected; replan with its attainable table). Dispatches after T11: 56 of 60.
+- ≈ 14:25Z **Owner: rec (recursive-oss/rec @0a4aea6) analysis** (`OWNER-NOTE-20261126T1425-rec-analysis.md`, verbatim;
+  brief + probe archived in `evidence/rec-dual-die-barrier/`).
+  - Decision: **no resident-megakernel rewrite after rec** (dual-die g17d correctness wall, rec issue #19) → direction
+    `native-resident-megakernel` = `deferred_out_of_scope`, reopen only if both barrier probes pass and the owner reopens.
+  - **Barrier probes** (owner's completion probe + manager's 600-barrier correctness probe, reset and monotonic flavours,
+    both dies) run in the first idle window after T11, under the lock; result → `EXPERIENCE.md` and this PLAN.
+  - Manager reading, sent to the owner: the profiler's spin counts live inside a persistent kernel, while our 936 gaps are
+    inter-dispatch fixed costs — the transferable measurements (in-kernel barrier cost vs a dispatch gap; tails inside the
+    big kernels) need the probe first. The unfused expert team geometry was already swept (Stage-3 T7 rung 1: 17 exact
+    mappings, −1%) and dedup priced (T10: ≤ 0.41 ms ideal); the new rec piece is the fused gateup→down peer-flag handoff,
+    also gated by the probe.
