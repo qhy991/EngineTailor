@@ -1638,3 +1638,22 @@ written per contract. Kill switch `RUNTIME_*` per lever; falsifiers per rung plu
     so T1's "fixed part" is per-pair work on cached duplicates; the dedup "owner" variant was already rejected (fewer,
     longer threadgroups lose). Stays deprioritized.
 - **Order after T6:** T7 small-kernel latency → prefill glue r2 → final qualification from ≈ 22:30Z.
+- 06:17Z **T6 `native-prefill-sliding-attention-a`: STOP without a trial; verify RED (event 392), archived (393).** Worker
+  wall 45 min of 240. Counters 46 / 6 / 12 / 21 STOP, consecutive 1. Review `falsified`.
+  - **Verify RED is a commit-binding artefact, not a defect:** the worker committed nothing (HEAD == base `8b5661da`), and
+    `gate_native_judge` requires an ADMITTED trial on that exact commit; trial 64 measured the same tree as `6af2659d`.
+    Guard and smoke were green. The controller recorded the direction as `tested_fail / VERIFIER_REJECTED`; the manager
+    corrected it to **`tested_stop / MEASURED_STOP`** with the evidence and a reopen trigger. Lesson: any no-commit outcome
+    on a merged tip verifies RED until the tip commit is itself judged (the final qualification does that).
+  - Rung A (exact re-tile): 18 `array_equal` variants, best **1.073×** (bar 1.5×). My barrier/tile argument was wrong.
+  - Rung B (faithful NAX band): **2.39–2.54×**, error ≤ 1.00× stock, paired e100k TTFT **−6.7%** — but it changes all three
+    greedy texts within 7–18 tokens, MTP acceptance falls 4–10%, the paired e1k TPOT guard fails (+1.07%), e1k/o8192
+    **garbles** (post-answer loop under `ignore_eos`), projected suite **+12.1 s**. Withdrawn before any judge trial.
+  - **Structural finding:** two independent text perturbations also sit below the base's acceptance on 6/6 prompts, so
+    the base texts are a high-acceptance trajectory. On this MTP-on / greedy / `ignore_eos` suite **any non-bit-exact change
+    is effectively blocked**: TTFT gains are paid back several times in decode. Surfaced for the owner (reopen: a calibrated
+    content allowance, or an exact tensor-unit route).
+- **T7 `native-verify-small-kernel-latency-a`** (`ralph_loop`, cap 150, 270 min). Base `8b5661da`, **R = trial 64**
+  (TTFT sums e1k 0.53059 / e10k 3.94802 / e100k 49.24204 s; WIN ≤ 295.29 s, ENABLE < 310.83 s). Diagnose loads-only /
+  no-reduction copies first (unit 5's lesson), then exact restructurings per family with kill switches. R0 STOP if the top
+  three families together save < 0.25 ms per verify cycle. Expected −1.9..−3.8% suite. Dispatches after T7: 47 of 60.

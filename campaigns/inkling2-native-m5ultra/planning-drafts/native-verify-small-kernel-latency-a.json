@@ -1,0 +1,26 @@
+{
+ "schema_version": 2,
+ "task_path": "campaigns/inkling2-native-m5ultra/tasks/native-verify-small-kernel-latency-a.md",
+ "task_slug": "native-verify-small-kernel-latency-a",
+ "direction_id": "native-verify-small-kernel-latency",
+ "base_commit": "8b5661da7734727ee849b15e41ea3af41ca36002",
+ "purpose": "optimization",
+ "hypothesis": "The latency-bound small decode/verify kernels (loopmix_down 0.60, attn_res_* 0.69, router FP32 gemv 0.30, loopmix_gates 0.24, route_topk 0.20 ms per cycle) are limited by per-lane memory latency on tiny grids or by reduction shuffles, not bytes; exact restructurings keeping every output's arithmetic sequence (attn_res simdgroup partials spread over more threadgroups with the in-order final sum, deeper load pipelining / cooperative weight staging for the loop-mix tails, more outputs per launch, transpose-reduce on simd_sum's tree) cut 0.4-0.8 ms per verify cycle, suite -1.9..-3.8%, token-identical.",
+ "measurement_boundary": "R0: real inputs of every call of the five families (>= 3 verify cycles, >= 3 decode steps) captured under the lock; model-free dependent-chain timing with loads-only and no-reduction diagnostic copies; array_equal before timing. Per rung: 5-pair AB/BA paired e1k TPOT/256 with e100k TPOT and e1k TTFT guards. Acceptance by the native judge (fast then full) vs R = trial 64.",
+ "state_protocol": "fresh process per paired block, model + draft loaded once, MTP on, one untimed warm-up per arm, mx.clear_cache between requests; judge only on the committed final HEAD; >= 40 GB Pages free and no other model process before every judge request",
+ "metric_name": "suite_request_latency_s",
+ "expected_gain_percent": [1.9, 3.8],
+ "cost_minutes": {"worker": 270, "verification": 10},
+ "falsifier": "R0: best exact variants of the top three families together save < 0.25 ms per verify cycle, or none is array_equal; per rung: not array_equal or paired e1k TPOT gain not positive in every pair; task: full trial not ADMITTED or the integration rule vs trial 64 fails.",
+ "selection_reason": "Largest remaining exact decode bucket on the tip (~2.0 ms per verify cycle vs ~0.1 ms byte floor, context-independent so it weighs on all six cells), and unit 5 just showed this class of exact kernel can be bound by latency/shuffles and fixed bit-exactly. Faithful levers are blocked on this suite (T6: changed texts lose MTP acceptance and garble), so exact levers rank first.",
+ "alternatives": [
+  {"option": "Prefill glue r2", "reason_not_selected": "Exact and worth ~1-1.5 s per e100k request, but split across many small kernels; ranked after the decode bucket that weighs on every cycle of all six cells."},
+  {"option": "Expert path dedup", "reason_not_selected": "The owner (dedup) variant was rejected in Stage 2-3 (fewer, longer threadgroups lose); T7 of Stage 3 falsified re-tiling."},
+  {"option": "Draft parallel argmax alone", "reason_not_selected": "~0.075 ms/cycle (~1.1 s) and its paired rule failed in unit 3; may be folded in as a rung if cheap."}
+ ],
+ "evidence_paths": [
+  "campaigns/inkling2-native-m5ultra/planning-drafts/decode-small-kernels-3b7c0bc2.txt",
+  "runs/native-verify-attention-e100k-a/RESULT.md",
+  "runs/native-verify-inproj-stall-a/RESULT.md"
+ ]
+}

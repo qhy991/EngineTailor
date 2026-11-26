@@ -1,0 +1,14 @@
+{
+ "schema_version": 1,
+ "task_slug": "native-prefill-sliding-attention-a",
+ "plan_sha256": "e829b64faacf837296f139bb4d9760de9f813daf990e2ec875ca3d5b9d6398e1",
+ "candidate_commit": "8b5661da7734727ee849b15e41ea3af41ca36002",
+ "conclusion": "falsified",
+ "reason": "Rung A (exact re-tile) falsified: 18 variants all array_equal, best 1.073x flash_banded against the 1.5x bar; my argument that small tiles and two barriers per 16-key block bound the kernel did not hold (larger staging blocks were slower, as KernelWiki msl-tiles predicts). Rung B (faithful NAX band) met its op bar (2.39-2.54x, error <= 1.00x stock) and cut paired e100k TTFT 6.7%, but changed all three greedy texts within 7-18 tokens; MTP acceptance fell 4-10% on the new texts, the paired e1k TPOT guard failed (+1.07% vs 0.5%) and e1k/o8192 garbled; projected suite +12.1 s. Withdrawn before any judge trial. A control of two independent text perturbations also sits below the base's acceptance on 6/6 prompts, so the base texts are a high-acceptance trajectory and my 1% TPOT content allowance was miscalibrated for this suite. Verify RED (event 392) is a commit-binding artefact: no candidate commit, HEAD == the merged tip 8b5661da, which has no judge trial of its own.",
+ "next_action": "Treat any non-bit-exact change on this MTP/ignore_eos suite as blocked unless the owner recalibrates the content allowance; continue with exact levers: native-verify-small-kernel-latency (T7) next. Note for read-only/no-commit outcomes on a merged tip: verify will be red until the tip commit itself is judged.",
+ "recipe_disposition": "Transferable: on an MTP-on greedy ignore_eos suite a faithful (non-bit-exact) prefill kernel changes the greedy trajectory and can lose more in decode acceptance than it gains in TTFT; measure acceptance and garble on changed texts before a judge trial. Exact re-tiling of an online-softmax flash kernel with half simdgroup MMA gave <= 1.07x on M5 Ultra.",
+ "observed_gain_percent": 0.0,
+ "evidence_paths": [
+  "runs/native-prefill-sliding-attention-a/RESULT.md"
+ ]
+}
