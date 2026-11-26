@@ -1676,3 +1676,19 @@ written per contract. Kill switch `RUNTIME_*` per lever; falsifiers per rung plu
   a stretch. Dispatched 07:28:44Z (event 396). Dispatches after T7b: 48 of 60.
   - Host at dispatch: 13.7 GB Pages free (the external job's footprint); the worker's ≥ 40 GB precheck applies before
     every model load and judge request.
+- 08:47Z **T7b `native-verify-small-kernel-latency-b`: STOP (integration rule), GATE PASS, verify ALL GREEN (event 398),
+  archived (399).** Counters 48 / 6 / 12 / 22 STOP, consecutive 2. Review `inconclusive` (mechanism supported).
+  - Salvaged patch re-checked `array_equal`; each rung passed the pre-registered paired protocol from scratch: e1k
+    TPOT/256 **+1.801 / +1.462 / +1.078%**, 15/15 pairs positive; token-identical on six cells + gate prompts. No lock wait
+    > 2 min (the MiniMax-H3 job was gone).
+  - **Judge trial 66 ADMITTED 305.91 s** (−1.58% vs R = trial 64); TPOT −1.74..−3.11% in every cell. **e100k TTFT sum
+    1.0214 × R** (bar 1.02) → STOP. e1k 1.0022×, e10k 1.0144×.
+  - **Host-drift evidence (worker, measured):** same-session interleaved prefill A/B (A B B A A B) e100k TTFT base
+    25.132 s vs HEAD 25.118 s (−0.05%); the unchanged base reads **1.0207 × R**. Within the task the base arm moved
+    24.74 → ≈ 25.2 s at ≈ 07:40Z under thermal pressure level 1; fast trial 65 read 25.14 s vs fast trial 63's 24.68 s. The
+    diff does not reach the judged prefill (R2's register variant only for ≤ 8 rows).
+  - Unlike Stage 3's case, R is typical (e100k sums of trials 52–64: 49.19–49.50 s); C passes vs R′ only if R′ ≥ 49.311 s.
+- 08:50Z **Pre-registered same-host reference re-measure** (`evidence/PREREG-small-kernel-reference-20261126T0850Z.md` +
+  `prereg-small-kernel-apply.py`, commit **`3532f741`**, before R′ existed): one full trial of `8b5661da`
+  (`manager-ref-8b5661da-1`, submitted 08:50:42Z, no host-state selection, thermal level 0 at submission); no further
+  trial of `50ddec91`. INTEGRATE → confirm `native-verify-small-kernel-latency-confirm` (drafted) → ENABLE, R := trial 66.
