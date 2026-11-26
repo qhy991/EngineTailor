@@ -1105,3 +1105,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-11-25T22:36:44Z campaign-merge **native-final-qualification-s3** [STOP] gate=PASS suite_request_latency_s 703.78->320.91 — Exact-tip 74875921 full native judge trial 58 ADMITTED at 320.91 s (-54.40% vs oMLX MTP-off; +0.11% vs trial 54 same tree; -0.35% vs trial 52 previous tip); eve
 
 - 2026-11-26T01:54:02Z campaign-merge **native-s4-floor-reanchor-a** [STOP] gate=PASS suite_request_latency_s 703.78->320.42 — Read-only Stage-4 re-anchor of seed 3b7c0bc2: judge trial 59 ADMITTED 320.42 s (A/A with trials 54/58 within 0.15 %); the corrected rule table lowers the e1k fl
+
+- 2026-11-26T02:21:08Z campaign-merge **native-verify-inproj-stall-a** [STOP] gate=n/a — R0 STOP: wired limit (-0.011 ms) and split N=3/N=1 (+0.009/+0.050 ms) leave the 16.6 ms e1k cycle unchanged; split-off is +1.88 ms slower; the model-free copy->
