@@ -6,7 +6,7 @@ source_change_paths: "orchestrate/guard.py,orchestrate/gate_registry.py,engineta
 model: "MiniMaxAI/MiniMax-H3, variant FL2VA only (local snapshot ~/ApxInf-Model/MiniMax-H3, 81 files, 134 GB, every size matched against the Hub tree on 2026-11-24). Hub revision NOT yet pinned: record the sha the snapshot came from before the capture is frozen"
 hardware: "1x Apple M5 Ultra (Mac17,15, applegpu_g17d), 80 GPU cores, 36 CPU cores (12P+24E), 96 GB unified memory, macOS 27.0 (26A425), Metal 4"
 accelerator_count: 1
-workload: "three frozen cells, batch 1, one video per fresh process, original BF16 checkpoint, h3.c exact defaults (--layers 50 --reuse 1 --core-reuse 1, no int8, no token reduction, no SSD streaming), seed 42, 20 steps: t2v-512 (512x512, 22 frames), t2v-864 (864x480, 56 frames = the CLI default shape), fl2va-512 (512x512, 22 frames, frozen first/last PNG anchors). Prompts frozen in testdata/h3-cases.json"
+workload: "six frozen cells, batch 1, one video per fresh process, original BF16 checkpoint, h3.c exact defaults (--layers 50 --reuse 1 --core-reuse 1, no int8, no token reduction, no SSD streaming), seed 42, 20 steps: s1-establish (t2v 896x512, 22 frames), s2-conflict, s3-intervene, s5-realize, s6-night (fl2va 896x512, 22 frames, frozen first-frame PNG anchors), s4-water (fl2va 1344x768, 22 frames). Prompts and anchors frozen in testdata/h3-cases.json (schema v2)"
 primary_metric: "suite_generate_s"
 metric_direction: lower
 benchmark_command: "python -m enginetailor.models.minimax_h3.bench --out runs/minimax-h3-native-engine/bench --arm upstream --repeats 3 --twin"
@@ -132,9 +132,16 @@ dependencies, and **there is no Python in the inference path.**
 
 | cell | mode | size | frames | steps | anchors | why |
 |---|---|---|---:|---:|---|---|
-| `t2v-512` | prompt-to-video/audio | 512×512 | 22 | 20 | — | the upstream reference shape; smallest token count |
-| `t2v-864` | prompt-to-video/audio | 864×480 | 56 | 20 | — | the CLI default; about 3× the video tokens, so attention's share grows |
-| `fl2va-512` | first/last-frame | 512×512 | 22 | 20 | `testdata/fl2va-{first,last}.png` | exercises the vision encoder and the FL2VA conditioning path |
+| `s1-establish` | prompt-to-video/audio | 896×512 | 22 | 20 | — | the only text-only shot; the room and the two cups |
+| `s2-conflict` | first-frame | 896×512 | 22 | 20 | `anchor-ref-lin.png` | the daughter's confrontation; frozen 林知夏 reference |
+| `s3-intervene` | first-frame | 896×512 | 22 | 20 | `anchor-ref-shen.png` | 沈清禾's hand on the notebook; frozen reference |
+| `s5-realize` | first-frame | 896×512 | 22 | 20 | `anchor-ref-lin.png` | 林知夏's realization; same reference as `s2` |
+| `s4-water` | first-frame | 1344×768 | 22 | 20 | `anchor-s3-last.png` | the dialogue shot; the 768p axis; chained from `s3` |
+| `s6-night` | first-frame | 896×512 | 22 | 20 | `anchor-s5-last.png` | dusk into night; chained from `s5` |
+
+The two character references come from 22-frame 1344×768 `t2v` `anchor_recipes` runs of the same
+freeze. `anchor-s3-last` and `anchor-s5-last` are the last frames of `s3` and `s5`, so those two
+cells must be frozen before `s4` and `s6` can run (the freeze orders itself).
 
 Run settings:
 - Seed 42 everywhere, with h3.c exact defaults.
@@ -145,21 +152,26 @@ Run settings:
   primary metric.
 
 Inputs:
-- The prompts are fixed English scene descriptions, stored in `testdata/h3-cases.json`.
-  The owner chose the content on 2026-11-24. The three cells tell one short **RSI story**:
-  infrastructure researchers use agents to make infra fast, and that speed carries
-  exploration out to the stars and the sea.
-  - `t2v-512`: a researcher at night with agents; the latency curves step down.
-  - `t2v-864`: a seaside data center lights up, and a starship rises into the Milky Way.
-  - `fl2va-512`: the lab scene again, between its frozen first and last frames.
+- The prompts are fixed Chinese scene descriptions, stored in `testdata/h3-cases.json`
+  (schema `minimax-h3-cases/v2`). The owner wrote them on 2026-11-26: the highlight of
+  episode 2 of the micro-drama 《第十七层晴光》, six shots at 22 frames each (§7.5–7.7).
+  - `s1-establish` (t2v 896x512), `s2-conflict`, `s3-intervene`, `s5-realize`,
+    `s6-night` (fl2va 896x512), `s4-water` (fl2va 1344x768).
+  - The FL2VA shots chain: `s2` and `s5` start from a frozen character reference of
+    林知夏, `s3` from one of 沈清禾, `s4` from `s3`'s last frame and `s6` from `s5`'s.
+    The two references are 22-frame 1344x768 `anchor_recipes` runs, frozen once.
+  - The script-length long takes (1344x768, 243 frames for `s1`, 362 for the rest) are
+    milestone-only; they never enter `suite_generate_s`.
+  - The superseded first draft was a three-cell RSI story; its capture and anchors are
+    archived under `testdata/archive/`.
 
-  The prompts ask for "no readable text", because generated on-screen text would make the
+  The prompts ask for "画面中无可读文字", because generated on-screen text would make the
   frames content-noisy. The earlier fox runs under `runs/.../capture/t2v-512` and
   `runs/.../diag/` are determinism diagnostics only, never the capture.
-- The FL2VA anchors are produced once from the frozen `t2v-512` capture (frames 0 and 21),
-  saved as PNG and content-addressed. They are never regenerated.
+- The character references and the chained last frames are produced once by the freeze
+  (`freeze.py`), saved as PNG and content-addressed. They are never regenerated.
 
-**Primary metric `suite_generate_s`:** the sum over the three cells of the median
+**Primary metric `suite_generate_s`:** the sum over the six cells of the median
 fresh-process wall time, from process start to the last frame written.
 
 **Secondary metrics, all reported:**
@@ -203,7 +215,7 @@ Ceiling: **84 GB physical footprint**, as in the inkling2 campaign.
    - It launches the binary with `cwd=vendor/h3c` and the pinned environment.
    - It writes frames to a run directory and parses `--profile` through `profile_parse.py`.
    - It refuses a binary whose recorded source digest does not match the tree.
-5. **Equivalence.** Lane binary versus frozen capture on all three cells: frames
+5. **Equivalence.** Lane binary versus frozen capture on every cell: frames
    byte-identical (and audio, if captured).
    - Compare **against the frozen file**, never two live runs against each other.
    - A mismatch is a STOP. Attribute it to a build flag, the cwd or the environment.
@@ -253,7 +265,8 @@ campaign can admit kernels whose arithmetic differs:
 
 **Profile.** One profiled run per cell:
 - the stage split from `--profile`;
-- one Metal System Trace or `.gputrace` of the denoise phase of `t2v-512`. Use
+- one Metal System Trace or `.gputrace` of the denoise phase of `s1-establish` and of
+  `s4-water` (the 896×512 and 1344×768 classes). Use
   `skills/metal-profile-report`. It names the dominant kernels and their GPU share.
 
 This is what the first campaign task is chosen from.
@@ -287,7 +300,7 @@ This is what the first campaign task is chosen from.
   Layer N is usable.
 - Baseline: per cell, median and samples, A/A drift, cold first-touch once, and the stage
   split. `suite_generate_s` with its drift.
-- Profile: dominant kernels on `t2v-512` denoise, with GPU share.
+- Profile: dominant kernels on `s1-establish` and `s4-water` denoise, with GPU share.
 - What opens the campaign: the ranked list of measured shares (load/IO, denoise compute,
   VAE, host-bound audio encode) that `OBJECTIVE.md` turns into tasks.
 - Disposition: ported / partially ported / stopped, with the reason. Cost: wall clock, runs.
@@ -309,7 +322,19 @@ This is what the first campaign task is chosen from.
    2026-11-20, read through `hf-mirror.com`). The local FL2VA snapshot is verified file by file
    against that revision's tree: LFS sha256 or git blob sha1, all 81 files. The report is at
    `runs/minimax-h3-native-engine/pin/verify-1cc7549f.json`.
-4. **Cells.** §2 as written (no objection raised).
+4. **Cells.** §2 as written (no objection raised), then superseded by 5–7 below.
+5. **Workload is the owner's micro-drama** 《第十七层晴光》 episode 2 highlight (2026-11-26): six
+   storyboard shots frozen in `testdata/h3-cases.json` schema `minimax-h3-cases/v2`. The RSI story
+   of the first draft retired to `testdata/archive/`. The FL2VA shots are chained: each takes a
+   frozen first frame, either a character reference (two short `anchor_recipes` runs) or the
+   previous shot's last frame. Script-length long takes are recorded under `milestone_long_takes`
+   and are run at campaign milestones only, never per candidate.
+6. **Shot length: 22 frames.** The owner asked for fast iteration (2026-11-26), so every judged
+   shot is 22 frames (~1 s). `s4-water` keeps 1344x768 to hold the 768p axis; the rest are
+   896x512.
+7. **Judge budgets** (owner, 2026-11-26): `fast` ≤ 20 min and `full` ≤ 50 min, so a candidate is
+   never judged at the script's full length. Both tiers carry `budget_s`; the judge flags
+   `over_budget` in the ledger row rather than failing the trial.
 
 ## 8. Finish
 
