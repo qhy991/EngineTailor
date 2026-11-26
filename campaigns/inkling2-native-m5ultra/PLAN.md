@@ -1525,3 +1525,33 @@ written per contract. Kill switch `RUNTIME_*` per lever; falsifiers per rung plu
   both were written ahead of the clock. The event log: `replan_required` 01:54:04Z (372), `resume-replan` acknowledged
   01:57:36Z (373, `owner_reopen`), **T2 dispatched 01:57:53Z (374)** → 240 min wall ends ≈ **05:58Z**. The file name is
   kept because event 373 cites it.
+
+### T2 result (02:21Z) and T3 dispatch
+
+- 02:21Z **T2 `native-verify-inproj-stall-a`: STOP (R0 pre-registered), verify ALL GREEN (event 376), archived (377).**
+  Worker wall 23 min of 240; no commit, no judge trial. Counters 42 / 6 / 10 / 19 STOP, **consecutive 1** (the replan
+  reset the streak). Review **`falsified`** — the error was mine.
+  - Ablations (3 pairs each, untraced e1k cycle 16.6 ms, repeatable ±0.03 ms): wired limit **−0.011 ms**; split N = 3
+    +0.009, N = 1 +0.050; split off **+1.876 ms slower** (unit 5's win reconfirmed; N = 4 is at the optimum). Every arm
+    token-identical. Model-free chains: no producer-specific window.
+  - **Mechanism:** the ~30 µs windows are kernels the Metal shader table did not record: **24 of 48** loop-mix
+    head/down/gates dispatches and **0 of 64** attention-side RMS norms per cycle are recorded, while every gemv is
+    recorded at its code count. Untraced, that producer chain costs 38.4–39.0 µs per visit vs the 30.5 µs window.
+  - **Corrections to T1's table:** the glue class is ≈ **2.4 ms/cycle** (1.41 recorded + ≈ 0.96 unrecorded), and the
+    in-buffer non-kernel time is ≈ 2.5 ms of real barriers, not 3.5. The floor (bytes) is unaffected. Lesson for every
+    later capture: reconcile recorded rows per kernel family against the code's dispatch count before calling shader-free
+    time "idle".
+  - Coverage: memory residency (wired limit) → tested_rejected (−0.011 ms).
+- **New direction `native-verify-loopmix-chain`** (worker_discovery, queued): exact whole-chain merges of the loop-mix
+  producer chains and attention norms; priced from an `mx.export_to_dot` census (sampling-free), falsifier ≥ 150 mergeable
+  dependent dispatches per cycle and ≥ 1.5 µs saved per removed one. Ranked behind the lm_head unit because Stage-3 T7
+  measured only ≈ 1.05 µs per removed adjacent launch on the GPU-bound cycle (T1: 1.7–2.9 µs dependent).
+- **T3 `native-verify-lmhead-screen-a`** (direction `native-verify-lmhead-screen`, `ralph_loop`, cap 150, 270 min).
+  Base `3b7c0bc2`, **R = trial 59**; same rule and bars as T2 (WIN ≤ 304.40 s, ENABLE < 320.42 s).
+  - Rung 0 (exact): fused cast/softcap/bias epilogue + two-pass parallel argmax for the verify and the two Markov steps
+    (≈ −0.12 ms/cycle, high confidence).
+  - Rung 1 (exact by certificate): one custom pass over the draft's q4 g64 lm_head copy → ℓ̃ and a rigorous bound,
+    threshold select, exact recheck of the survivors in the production reduction order, full-pass fallback. R0 census of
+    real verify rows decides it (STOP for the screen if median |C| > 4,096 and no ladder rung certifies ≥ 98% at
+    K ≤ 4,096, or the fast path saves < 0.20 ms).
+  - Expected −0.12..−0.55 ms/cycle (−0.6..−2.6% suite). Dispatches after T3: 43 of 60.

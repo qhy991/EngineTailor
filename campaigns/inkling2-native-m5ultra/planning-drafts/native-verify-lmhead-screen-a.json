@@ -1,0 +1,26 @@
+{
+ "schema_version": 2,
+ "task_path": "campaigns/inkling2-native-m5ultra/tasks/native-verify-lmhead-screen-a.md",
+ "task_slug": "native-verify-lmhead-screen-a",
+ "direction_id": "native-verify-lmhead-screen",
+ "base_commit": "3b7c0bc22dbdf94ba7c9800aad38a46d457ac0a5",
+ "purpose": "optimization",
+ "hypothesis": "Rung 0: the verify's astype/softcap/vocab-bias/argmax epilogue over [3, V] and the draft's two Markov-step argmaxes run as one exact fused pass with a two-pass parallel argmax (same FP32 expressions, MLX tie rule), saving ~0.12 ms per e1k cycle token-identically. Rung 1: a certified q4 screen (one custom pass over the draft's existing q4 g64 lm_head copy emitting approximate logits and a rigorous per-row error bound, a threshold select, and an exact recheck of the surviving rows in the production multirow_gemv reduction order, with a full-pass fallback) decides the verify argmax exactly while reading ~0.28 GB instead of 0.93 GB, saving 0.20-0.45 ms more if real verify rows certify with <= K candidates.",
+ "measurement_boundary": "R0: exhaustive softcap monotonicity over BF16; real final-norm verify rows captured under the lock (e1k, e100k, >= 200 cycles each) for an offline certification census per bound rung; production-packing micro-prices (one command buffer, real weights). Per rung: array_equal of selected tokens, then the 5-pair AB/BA paired e1k TPOT with e100k/TTFT guards. Acceptance: native judge fast then full vs R = trial 59 under the per-prompt-length TTFT / per-cell TPOT rule.",
+ "state_protocol": "fresh process per paired block, model + draft loaded once, MTP on, one untimed warm-up per arm, mx.clear_cache between requests; judge only on the committed final HEAD; >= 40 GB Pages free and no other model process before every judge request",
+ "metric_name": "suite_request_latency_s",
+ "expected_gain_percent": [0.6, 2.6],
+ "cost_minutes": {"worker": 270, "verification": 10},
+ "falsifier": "Rung 0: not array_equal on the selected index for every real/constructed row, or the paired e1k TPOT gain not positive in every pair. Rung 1: median candidate count on real rows > 4,096 and no ladder rung certifies >= 98% of rows at K <= 4,096, or the priced fast path saves < 0.20 ms per e1k cycle. Task: the full trial not ADMITTED or the integration rule vs trial 59 fails.",
+ "selection_reason": "Owner Stage-4 scope 1 names lm_head among the byte classes; it is the one class at roof whose only consumer is an argmax, so an exact certified screen is the only bytes lever that keeps token identity. Rung 0 gives a near-certain exact gain (T1: argmax +0.129 ms above its empty-kernel cost) even if the screen's certification fails on real rows. The in_proj stall hypothesis was falsified (T2), the expert path prices 0 at 60% of roof.",
+ "alternatives": [
+  {"option": "Loop-mix chain merges (native-verify-loopmix-chain) first", "reason_not_selected": "Its price needs a sampling-free census first, and Stage-3 T7 measured only ~1.05 us per removed launch for adjacent merges on the GPU-bound cycle versus T1's 2.7 us; rank it after a unit with a certain exact component."},
+  {"option": "Prefill sliding-window attention first", "reason_not_selected": "Realistic ~2.5 s (0.8%) with an exactness question on rung A and a faithful-only rung B; next in line after this unit."},
+  {"option": "q8 lm_head for the verify (non-exact)", "reason_not_selected": "Changes the target's token decision (not exact); the screen keeps the BF16 argmax by construction."}
+ ],
+ "evidence_paths": [
+  "runs/native-s4-floor-reanchor-a/RESULT.md",
+  "runs/native-s4-floor-reanchor-a/evidence/r6/price.json",
+  "runs/native-verify-inproj-stall-a/RESULT.md"
+ ]
+}

@@ -1,0 +1,15 @@
+{
+ "schema_version": 1,
+ "task_slug": "native-verify-inproj-stall-a",
+ "plan_sha256": "d411e4062180aa01969f0cc7f7f9e325a26a6d70d3e93ce5e1ec0f314bcd5c0a",
+ "candidate_commit": "3b7c0bc22dbdf94ba7c9800aad38a46d457ac0a5",
+ "conclusion": "falsified",
+ "reason": "The manager's hypothesis (a removable producer-side/scheduling/residency stall of ~0.96 ms/cycle before each attention block's first projection) is falsified at R0 in 23 min of a 240 min box: wired limit -0.011 ms, split N=3 +0.009 ms, N=1 +0.050 ms (3 pairs each, untraced cycle repeatable within +/-0.03 ms); split off +1.876 ms slower (confirms unit 5's win, N=4 near optimal); model-free chains show no producer-specific window. Mechanism: the windows are the run time of producer-chain dispatches the Metal shader table does not record (24/48 loop-mix head/down/gates and 0/64 attention-side rms norms per cycle recorded, while every gemv is recorded at its code count); that chain costs 38.4-39.0 us untraced vs the 30.5 us window. Verify ALL GREEN (event 376). The error was mine: T1's R5 treated shader-free time as non-kernel time without checking per-family dispatch coverage against the code.",
+ "next_action": "Re-read T1's class table with the coverage correction: glue (incl. the unrecorded attention-side loop-mix chain and norms) ~2.4 ms/cycle, true in-buffer barriers ~2.5 ms. Next unit: native-verify-lmhead-screen (exact parallel argmax rung 0, certified q4 screen rung 1). Register the loop-mix chain as its own direction, priced from an export_to_dot census (sampling-free), not from shader rows.",
+ "recipe_disposition": "Transferable: before pricing shader-free in-encoder time as a stall, reconcile recorded rows per kernel family against the code's dispatch count; Metal shader-timeline rows are sampled per dispatch, not only per command buffer (worker draft runs/native-verify-inproj-stall-a/evidence/r0/recipes/metal-shader-timeline-coverage-check.md). Wired limit is not a lever on this box/workload.",
+ "observed_gain_percent": 0.0,
+ "evidence_paths": [
+  "runs/native-verify-inproj-stall-a/RESULT.md",
+  "runs/native-verify-inproj-stall-a/evidence/r0/diagnosis.json"
+ ]
+}
