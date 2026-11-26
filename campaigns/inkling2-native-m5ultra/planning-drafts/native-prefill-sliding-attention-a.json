@@ -1,0 +1,26 @@
+{
+ "schema_version": 2,
+ "task_path": "campaigns/inkling2-native-m5ultra/tasks/native-prefill-sliding-attention-a.md",
+ "task_slug": "native-prefill-sliding-attention-a",
+ "direction_id": "native-prefill-sliding-attention-nax",
+ "base_commit": "8b5661da7734727ee849b15e41ea3af41ca36002",
+ "purpose": "optimization",
+ "hypothesis": "Rung A: an exact re-tile of the sliding-window prefill kernel flash_banded (more queries per threadgroup sharing each staged K/V block, double-buffered staging, larger staging blocks processed as the same 16-key online-softmax sub-steps; fully masked blocks are exact no-ops) keeps every query row's arithmetic and runs 1.5-2.5x faster: -0.8..-1.5 s per e100k request, suite -0.5..-1.0%, token-identical. Rung B (only if A misses): the NAX full-attention kernel restricted to each query tile's 1024-key band, >= 2x, faithful within 1.5x stock error.",
+ "measurement_boundary": "R0: real e100k/e10k sliding-chunk inputs dumped under the lock; model-free dependent-chain timing, array_equal (A) or FP32-reference error (B) before timing; paired prefill protocol (5 AB/BA pairs of e100k and e10k TTFT, e1k TTFT/TPOT guards); acceptance by the native judge (fast then full) vs R = trial 64 under the pre-registered exact or faithful rule.",
+ "state_protocol": "fresh process per paired block, model + draft loaded once, MTP on, one untimed warm-up per arm, mx.clear_cache between requests; judge only on the committed final HEAD; >= 40 GB Pages free and no other model process before every judge request",
+ "metric_name": "suite_request_latency_s",
+ "expected_gain_percent": [0.5, 1.3],
+ "cost_minutes": {"worker": 240, "verification": 10},
+ "falsifier": "Rung A < 1.5x flash_banded standalone at the production shape or any array_equal failure; rung B < 2x or error > 1.5x stock vs FP32; task STOP if neither passes by dispatch + 120 min; or the full trial not ADMITTED / the integration rule vs trial 64 fails.",
+ "selection_reason": "Owner: prefill is in scope this stage and every Stage-3/4 unit so far left TTFT flat; e100k TTFT is 15.9% of the suite and its sliding attention runs at ~22 TFLOP/s against a 118-125 TFLOP/s neighbourhood on the same box. Highest-priced remaining exact lever after the two verify-side ENABLEs.",
+ "alternatives": [
+  {"option": "Loop-mix producer chain (decode)", "reason_not_selected": "Its kernels are latency-bound but pinned by the exact per-column MLX reduction order shared with the 1-row decode; one-threadgroup fusion would read 3.5 MB per visit from one core; needs a census and a design first."},
+  {"option": "Prefill glue r2", "reason_not_selected": "~3 s per e100k request of f32 glue, but split across many small kernels; ranked after the single-kernel attention lever."},
+  {"option": "Verify attention pass-2 / sliding visits", "reason_not_selected": "T5: sliding visits gained nothing from the same lever (0.98-1.02x); remaining verify attention is small."}
+ ],
+ "evidence_paths": [
+  "campaigns/inkling2-native-m5ultra/planning-drafts/prefill-price-e100k-from-T1.txt",
+  "campaigns/inkling2-native-m5ultra/planning-drafts/e100k-decode-attribution-3b7c0bc2.txt",
+  "runs/native-verify-attention-e100k-a/RESULT.md"
+ ]
+}

@@ -1610,3 +1610,21 @@ written per contract. Kill switch `RUNTIME_*` per lever; falsifiers per rung plu
   Primary paired metric e100k TPOT/128. Expected −1.2..−1.8% suite. Dispatches after T5: 45 of 60.
 - **Queue after T5:** prefill sliding attention (draft ready; exact re-tile first) → loop-mix chain (census first) or
   prefill glue r2 → final exact-tip qualification from ≈ 22:30Z.
+- 05:29Z **T5 `native-verify-attention-e100k-a`: ENABLE, GATE PASS, verify ALL GREEN, MERGED** (events 387–389) →
+  Stage-4 tip **`8b5661da`** (tree == judged `6af2659d`). Worker wall 69 min of 270. Counters 45 / 6 WIN / 12 ENABLE /
+  20 STOP, consecutive 0.
+  - **Judge trial 64: ADMITTED 310.83 s**: −2.29% vs R (trial 61); **−55.83% vs oMLX MTP-off (2.26×)**. Manager re-derived
+    the rule from the ledger: TTFT sums 0.9912 / 0.9942 / 0.9948 × R; TPOT e100k −4.81/−5.04%, e10k −1.23/−1.34%, e1k
+    −1.58/−0.83%. Texts 18/18 equal to trial 61. WIN bar 302.22 s missed.
+  - **My mechanism was wrong, the gain was right** (review `supported`): the full-attention verify pass 1 is bound by its
+    per-key `simd_sum` shuffles, not DRAM (loads-only copy 1.40×, no-reduction copy 1.23×); the cooperative staging I
+    proposed was exact but 0.82–0.95×. The worker's exact lever: TK = 8 register tiles + a transpose-reduce on
+    `simd_sum`'s own xor 1/2/4/8/16 tree (device-probed bit-identical): 8 chained real visits 5.221 → 4.406 ms. Sliding
+    visits: no gain, base kernel kept.
+  - Part of the judge's e1k/e10k TPOT drop is session drift (paired e1k/e10k −0.05/−0.36%), as the host note predicted.
+- **Stage-4 ladder so far: 320.42 (R) → 318.12 → 310.83 s (−2.99%)**.
+- **T6 `native-prefill-sliding-attention-a`** (direction `native-prefill-sliding-attention-nax`, `ralph_loop`, cap 150,
+  240 min). Base `8b5661da`, **R = trial 64** (TTFT sums e1k 0.53059 / e10k 3.94802 / e100k 49.24204 s; WIN ≤ 295.29 s,
+  ENABLE < 310.83 s). Rung A exact re-tile of `flash_banded` (≥ 1.5×, `array_equal`), rung B faithful NAX band only if A
+  misses (≥ 2×, error ≤ 1.5× stock; faithful rule: e100k TTFT sum ≤ 0.97 × R, TPOT ≤ 1.01 × R, semantic PASS).
+  Expected −0.5..−1.3% suite. Dispatches after T6: 46 of 60.

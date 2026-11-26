@@ -1,0 +1,15 @@
+{
+ "schema_version": 1,
+ "task_slug": "native-verify-attention-e100k-a",
+ "plan_sha256": "ec5e1cb558baf19681ccd124b69805595a61c11b8c64bc396ca0bb00398ad62c",
+ "candidate_commit": "6af2659d08c767250a593397aeb70d5077f9dc39",
+ "conclusion": "supported",
+ "reason": "Gain inside the forecast band (-2.29% suite vs -1.2..-1.8% forecast; e100k TPOT -4.8/-5.0% in the judge, +3.61% paired 5/5), but my mechanism was wrong: the full-attention verify pass 1 is bound by its per-key simd_sum shuffles, not by DRAM bandwidth (loads-only copy 1.40x faster, copy without the reduction 1.23x); the proposed cooperative threadgroup staging was exact but 0.82-0.95x. The worker's exact lever: TK = 8 register tiles and the 8 keys' dot products reduced as one transpose-reduce on simd_sum's own xor 1,2,4,8,16 tree (device-probed bit-identical): 8 chained real visits 5.221 -> 4.406 ms. Judge trial 64 ADMITTED 310.83 s; manager re-derived the rule from the ledger: TTFT sums 0.9912/0.9942/0.9948 x R, TPOT -0.83..-5.04% in all six cells; texts 18/18 equal to trial 61. Verify ALL GREEN (event 388), merged as 8b5661da (tree == 6af2659d). Sliding visits: no gain (kept on the base kernel).",
+ "next_action": "Tip 8b5661da, R := trial 64. The same shuffle-bound structure may exist in other exact per-row reductions (draft SDPA sdpa_vector_2pass, xattn pass 2, sliding visits did not gain); next unit by price: prefill sliding attention (exact re-tile), then the loop-mix chain census.",
+ "recipe_disposition": "Transferable (worker draft runs/native-verify-attention-e100k-a/r1/recipes/simd-sum-transpose-reduce-exact.md): on Apple GPUs an exact per-key simd_sum reduction can be the bottleneck of a decode-attention kernel; amortize it across TK keys with a transpose-reduce on simd_sum's own xor tree to stay bit-exact. Test loads-only and no-reduction copies before assuming a bandwidth bound.",
+ "observed_gain_percent": 2.29,
+ "evidence_paths": [
+  "runs/native-verify-attention-e100k-a/RESULT.md",
+  "runs/native-verify-attention-e100k-a/evidence/r0/price.json"
+ ]
+}
