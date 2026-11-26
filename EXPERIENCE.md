@@ -1111,3 +1111,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-11-26T03:51:15Z campaign-merge **native-verify-lmhead-screen-a** [STOP] gate=PASS suite_request_latency_s 320.42->318.12 — Rung c (certified q8 screen, RUNTIME_V_HEAD_SCREEN, commit fa92518e) is token-identical to base. Paired e1k TPOT +2.27 % (5/5) and full trial 61 ADMITTED at 318
 
 - 2026-11-26T04:19:01Z campaign-merge **native-verify-lmhead-screen-confirm** [ENABLE] gate=PASS suite_request_latency_s 320.42->318.12 — Confirmation only: HEAD fast-forwarded to fa92518e (nothing committed, no source edits, no model load, no judge request). The committed pre-registered script re
+
+- 2026-11-26T05:29:22Z campaign-merge **native-verify-attention-e100k-a** [ENABLE] gate=PASS suite_request_latency_s 318.12->310.83 — Exact verify attention pass 1 for full-attention visits: TK = 8 plus a simd_sum-tree transpose-reduce (RUNTIME_V_XATTN_STAGE, default on) at 6af2659d. Bit-exact
