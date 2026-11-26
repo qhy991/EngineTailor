@@ -119,3 +119,14 @@ reuse (out_of_scope), ANE (ceiling below bar).
 | GEMV backend (verify lm_head) | **enabled_verified** — certified q8 g64 screen of the exact verify argmax (`RUNTIME_V_HEAD_SCREEN`): q8 pass + rigorous bound + threshold select + gathered BF16 recheck in the production reduction order, full-pass fallback; head chain 1092.5 → 510.5 µs; 0 certificate failures on 48,708 checked rows; token-identical | trial 61 (318.12 s), pre-registered R′ = trial 62, tip `a1c8e7af` | the screen supersedes "lm_head at roof" as a closed class |
 | Workload: quantization (verify) | q4 as a certifying screen **tested_rejected** (bound ≈ 27 logits on real rows); q8 as a certifying screen enabled (exact) | `runs/native-verify-lmhead-screen-a/RESULT.md` R0 | — |
 | Attention backend (verify, e100k) | enabled_verified, full-attention pass 1 at **69%** of the anchor (4.385 ms/cycle) | `planning-drafts/e100k-decode-attribution-3b7c0bc2.txt` | T5 `native-verify-attention-e100k-a` (exact staging) |
+
+## Update 2026-11-26T13:16Z (tip dd4cfdf3, 304.46 s)
+
+| Mechanism | Disposition now | Evidence | Next action |
+|---|---|---|---|
+| Attention backend (verify, e100k) | enabled_verified — full-attention pass 1 TK = 8 + transpose-reduce on simd_sum's own tree (bit-exact; shuffle-bound, not DRAM-bound) | trial 64 | — |
+| GEMV / small kernels (decode, verify) | enabled_verified — permuted loop-mix lanes, attn_res register variant, BF16-transport router (bit-exact) | trial 66 (pre-registered R′ = trial 67) | remaining glue ≈ 730 dispatches × 1.2–2.5 µs |
+| Fusion (prefill glue) | enabled_verified — vectorized MoE SwiGLU v4, fused loop-mix tail + rms, vectorized/dedup mix head (bit-exact; written by an agy/gemini-4-neon worker) | trial 69 | — |
+| Attention backend (prefill, sliding window) | tested_rejected — exact re-tile ≤ 1.07×; faithful NAX band 2.4× but text-changing and blocked by MTP acceptance/garble on this suite | T6 | owner recalibration or exact tensor-unit route |
+| Workload: speculative decoding (depth) | pending — re-sweep on the cheaper verify | tip capture `manager-s4-tip-dd4cfdf3-e1k-2` | T9 `native-mtp-depth-resweep-a` |
+| Worker backends | agy (Antigravity CLI via the owner's magpie gateway) usable after two controller fixes (`00d6fcd6`, `e66ef1ed`); gateway capacity (503) and WAF are external risks | T8–T8c | owner-side gateway |
