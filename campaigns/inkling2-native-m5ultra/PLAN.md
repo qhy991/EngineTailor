@@ -1669,8 +1669,10 @@ written per contract. Kill switch `RUNTIME_*` per lever; falsifiers per rung plu
     session's shell) has contended for `/tmp/enginetailor-metal.lock` since ≈ 06:56Z and acquired it ≈ 70 s after the
     SIGTERM. Judge (pid 93285) and capture (pid 7654) services survived. Surfaced to the owner; the manager does not touch
     that job.
-- 07:30Z **Owner: "请你给我复测吧" (re-test).** Read as: re-run the interrupted test. → **T7b
+- ≈ 07:27Z **Owner: "请你给我复测吧" (re-test).** Read as: re-run the interrupted test. → **T7b
   `native-verify-small-kernel-latency-b`** (`ralph_loop`, cap 150, 240 min): apply the salvaged patch with switches off,
   re-check exactness, re-run the pre-registered R1 → R2 → R3 paired protocol from scratch (the interrupted run is reported,
   not used), identity, fast + full judge vs **R = trial 64**. Lock waits are recorded; STOP if the lock is held > 60 min at
-  a stretch. Dispatches after T7b: 48 of 60.
+  a stretch. Dispatched 07:28:44Z (event 396). Dispatches after T7b: 48 of 60.
+  - Host at dispatch: 13.7 GB Pages free (the external job's footprint); the worker's ≥ 40 GB precheck applies before
+    every model load and judge request.
