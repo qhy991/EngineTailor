@@ -7,9 +7,11 @@
 > under `testdata/archive/`, and **every cell-specific number below refers to those archived cells**,
 > not to the current suite. Long takes (1344×768, 243/362 frames) are milestone-only.
 >
-> Status of the replacement: the freeze of the v2 capture was started twice and stopped partway —
-> the second time because the owner asked for the GPU back (`testdata/h3-baseline-capture.json` and
-> the reference store still hold the v1 RSI capture, which `testdata/archive/` also keeps a copy of).
+> Status of the replacement: the freeze of the v2 capture was started twice and stopped partway — the
+> second time because the owner asked for the GPU back. So `testdata/h3-baseline-capture.json` is
+> **absent right now** (the v1 file moved to `testdata/archive/h3-baseline-capture-rsi-v1.json`, and
+> the reference store at `~/.config/enginetailor/minimax-h3-baselines/` still holds the v1 media).
+> The lane smoke therefore reports `capture=absent`, and the capture-dependent gate tests skip.
 > So the v2 per-cell medians, the v2 suite total and the v2 A/A noise are **not yet measured**, and
 > no A/A twin has run at the 22-frame shape. Everything about the engine, D1, the gate mechanics and
 > the Layer N verdict below is independent of the workload and still stands.
