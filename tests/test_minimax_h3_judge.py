@@ -15,12 +15,16 @@ BASE_COMMIT = "a" * 40
 COMMIT = "b" * 40
 
 
-def _record(changes=(-0.05,) * 5, exact=True, tier="full", status="measured"):
+BASE_S = {"s1-establish": 75.0, "s2-conflict": 78.0, "s3-intervene": 78.0, "s4-water": 200.0,
+          "s5-realize": 78.0, "s6-night": 78.0}
+
+
+def _record(changes=(-0.05,) * 6, exact=True, tier="full", status="measured"):
     cells = {}
-    for cell, change in zip(("t2v-512", "t2v-864", "fl2va-512", "t2v-768", "t2v-1344"), changes):
-        base = {"t2v-512": 33.0, "t2v-864": 74.0, "fl2va-512": 42.0, "t2v-768": 108.0, "t2v-1344": 522.0}[cell]
+    for cell, change in zip(BASE_S, changes):
+        base = BASE_S[cell]
         cells[cell] = {"candidate_median_s": base * (1 + change), "baseline_median_s": base,
-                       "change": change, "exact_runs": 3, "runs": 3}
+                       "change": change, "exact_runs": 2, "runs": 2}
     cand = sum(v["candidate_median_s"] for v in cells.values())
     base = sum(v["baseline_median_s"] for v in cells.values())
     runs = [{"arm": "candidate", "cell": c, "exact": exact} for c in cells] + \
@@ -35,8 +39,8 @@ def _record(changes=(-0.05,) * 5, exact=True, tier="full", status="measured"):
     (_record(), "full", "ADMITTED"),
     (_record(), "fast", "SCREENED"),
     (_record(exact=False), "full", "REJECTED"),
-    (_record(changes=(-0.10, +0.04, -0.10, -0.10, -0.10)), "full", "REJECTED"),
-    (_record(changes=(-0.01,) * 5), "full", "NOT_SIGNIFICANT"),
+    (_record(changes=(-0.10, +0.04, -0.10, -0.10, -0.10, -0.10)), "full", "REJECTED"),
+    (_record(changes=(-0.01,) * 6), "full", "NOT_SIGNIFICANT"),
     (_record(status="error"), "full", "NO_RESULT"),
 ])
 def test_judge_decide(record, tier, expected):
@@ -95,7 +99,7 @@ def test_gate_judge_passes_a_real_admission():
 
 
 def test_gate_judge_rejects_a_mislabelled_row():
-    row = _record(changes=(-0.01,) * 5)
+    row = _record(changes=(-0.01,) * 6)
     row["verdict"] = "ADMITTED"  # a lie: the numbers do not clear the suite bar
     passed, reasons, _ = gate_judge.decide(COMMIT, [row], config=GATE_CONFIG, evaluators="e" * 64,
                                            receipts=_receipts)
@@ -121,3 +125,10 @@ def test_gate_judge_negative_control_convicts_every_case(capsys):
 def test_gate_judge_fails_closed_without_a_pin():
     with pytest.raises(ValueError, match="not pinned"):
         gate_judge.load_judge(pinned_sha256="")
+
+
+def test_tiers_cover_the_frozen_drama_cells():
+    from enginetailor.models.minimax_h3 import contracts
+    assert set(judge.TIERS["full"]["cells"]) == set(contracts.cell_ids()) == gate_judge.FULL_CELLS
+    assert set(judge.TIERS["fast"]["cells"]) < set(judge.TIERS["full"]["cells"])
+    assert judge.TIERS["fast"]["budget_s"] <= 20 * 60 and judge.TIERS["full"]["budget_s"] <= 50 * 60

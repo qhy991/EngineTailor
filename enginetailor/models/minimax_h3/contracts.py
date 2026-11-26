@@ -58,7 +58,9 @@ def load_cases() -> dict:
 
 
 def cell(cell_id: str) -> dict:
-    for entry in load_cases()["cells"]:
+    """A judged cell, or an anchor recipe (run only by ``freeze`` to produce a reference frame)."""
+    cases = load_cases()
+    for entry in cases["cells"] + cases.get("anchor_recipes", []):
         if entry["id"] == cell_id:
             return entry
     raise KeyError(f"unknown cell {cell_id!r}")
@@ -83,8 +85,11 @@ def cell_argv(binary: str, cell_id: str, frames_dir: str, mp4: str,
             "--frames", str(entry["frames"]), "--steps", str(common["steps"]),
             "--seed", str(common["seed"])]
     if entry["mode"] == "fl2va":
-        argv += ["--first-frame", str(anchor_path(entry["first_frame"])),
-                 "--last-frame", str(anchor_path(entry["last_frame"]))]
+        # v2 cells condition on a first frame only (character reference or the previous
+        # shot's last frame); a last frame stays optional.
+        for key, flag in (("first_frame", "--first-frame"), ("last_frame", "--last-frame")):
+            if entry.get(key):
+                argv += [flag, str(anchor_path(entry[key]))]
     argv += list(extra_flags)
     argv += ["--frames-dir", frames_dir, "-o", mp4]
     return argv

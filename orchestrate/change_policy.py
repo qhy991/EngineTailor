@@ -38,6 +38,7 @@ WHOLE_FILE_PATTERNS = (
     'enginetailor/models/minimax_h3/contracts.py',
     'enginetailor/models/minimax_h3/build.py',
     'enginetailor/models/minimax_h3/runner.py',
+    'enginetailor/models/minimax_h3/freeze.py',
     'enginetailor/models/minimax_h3/vendor/VENDOR.md',
     'enginetailor/models/minimax_h3/vendor/h3c/Makefile',
     'enginetailor/models/minimax_h3/vendor/h3c/tests/**',

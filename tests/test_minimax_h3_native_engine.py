@@ -84,8 +84,8 @@ def test_profile_parser_reads_a_real_line():
 
 def _frozen_and_record():
     capture = gate.load_capture()
-    frozen = capture["cells"]["t2v-512"]
-    record = {"cell": "t2v-512", "exit_code": 0, "frame_count": frozen["frame_count"],
+    frozen = capture["cells"]["s1-establish"]
+    record = {"cell": "s1-establish", "exit_code": 0, "frame_count": frozen["frame_count"],
               "frame_dims": frozen["frame_dims"], "frames": copy.deepcopy(frozen["frames"]),
               "audio_pcm_f32le_sha256": frozen["audio_pcm_f32le_sha256"],
               "suspicious_stderr": [], "peak_footprint_bytes": 20 * 2**30}

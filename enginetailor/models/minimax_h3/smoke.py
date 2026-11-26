@@ -19,6 +19,7 @@ _SAMPLE_PROFILE = (
 )
 
 
+FROZEN_CELLS = ("s1-establish", "s2-conflict", "s3-intervene", "s4-water", "s5-realize", "s6-night")
 _FROZEN_VENDOR_FILES = {"Makefile", "LICENSE", "THIRD_PARTY_NOTICES.md", ".gitignore"}
 
 
@@ -38,7 +39,7 @@ def main() -> int:
                 raise RuntimeError(f"{name} pin is not a 40-hex commit")
         cases = contracts.load_cases()
         ids = contracts.cell_ids()
-        if ids != ["t2v-512", "t2v-864", "fl2va-512", "t2v-768", "t2v-1344"]:
+        if ids != list(FROZEN_CELLS):
             raise RuntimeError(f"frozen cell list changed: {ids}")
         common = cases["common"]
         if (common["seed"], common["steps"], common["layers"], common["reuse"], common["core_reuse"]) != (42, 20, 50, 1, 1):
@@ -50,9 +51,20 @@ def main() -> int:
                     raise RuntimeError(f"{cell_id} argv carries forbidden flag {flag}")
             entry = contracts.cell(cell_id)
             if entry["mode"] == "fl2va":
+                if not entry.get("first_frame"):
+                    raise RuntimeError(f"{cell_id} is fl2va without a first frame")
                 for key in ("first_frame", "last_frame"):
-                    if not contracts.anchor_path(entry[key]).is_file():
-                        raise RuntimeError(f"{cell_id} anchor {entry[key]} is missing")
+                    if entry.get(key) and entry[key] not in cases["anchors"]:
+                        raise RuntimeError(f"{cell_id} anchor {entry[key]} is not declared in cases.anchors")
+        recipes = {r["id"] for r in cases.get("anchor_recipes", [])}
+        order = {c: i for i, c in enumerate(ids)}
+        for name, source in cases["anchors"].items():
+            if "recipe" in source and source["recipe"] not in recipes:
+                raise RuntimeError(f"anchor {name} names unknown recipe {source['recipe']}")
+            if "cell" in source:
+                users = [c for c in ids if name in (contracts.cell(c).get("first_frame"), contracts.cell(c).get("last_frame"))]
+                if source["cell"] not in order or any(order[u] <= order[source["cell"]] for u in users):
+                    raise RuntimeError(f"anchor {name} must come from an earlier frozen cell")
         env = contracts.pinned_env()
         if sorted(k for k in env if k.startswith("H3_")) != ["H3_FFMPEG", "H3_FFPROBE"]:
             raise RuntimeError("pinned environment leaks H3_* knobs")
@@ -79,7 +91,7 @@ def main() -> int:
             for cell_id in ids:
                 entry = contracts.cell(cell_id)
                 if entry["mode"] == "fl2va":
-                    for key in ("first_frame", "last_frame"):
+                    for key in [k for k in ("first_frame", "last_frame") if entry.get(k)]:
                         got = hashlib.sha256(contracts.anchor_path(entry[key]).read_bytes()).hexdigest()
                         if got != capture["anchors"][entry[key]]:
                             raise RuntimeError(f"anchor {entry[key]} differs from the capture pin")

@@ -47,7 +47,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--build", required=True, type=Path)
     parser.add_argument("--out", required=True, type=Path)
-    parser.add_argument("--cells", nargs="*", default=["t2v-512"])
+    parser.add_argument("--cells", nargs="*", default=["s1-establish"])
     parser.add_argument("--only", nargs="*", default=None, help="subset of control names")
     args = parser.parse_args(argv)
     record = json.loads((args.build / "build.json").read_text())

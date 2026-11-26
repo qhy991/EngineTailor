@@ -8,7 +8,7 @@ The only sanctioned way to run MiniMax-H3 inference in this lane. It:
 - hashes every frame and the decoded audio PCM, parses ``--profile`` and the time report.
 
     python -m enginetailor.models.minimax_h3.runner --build runs/<slug>/build \
-        --cell t2v-512 --out runs/<slug>/runs/t2v-512-r1
+        --cell s1-establish --out runs/<slug>/runs/s1-establish-r1
 """
 
 from __future__ import annotations

@@ -19,11 +19,15 @@ by numbers; this judge, running from the controller checkout, produces every num
 
 Tiers:
 
-* ``fast``: ``t2v-512`` and ``t2v-768``, 2 pairs each (~13 min). Screening only, never admission.
-* ``full``: all five cells, 3 pairs each (~80 min; ``t2v-1344`` alone is ~520 s per run). Admission.
+* ``fast``: ``s1-establish`` (t2v) and ``s3-intervene`` (fl2va), 2 pairs each. Budget <= 20 min
+  (owner, 2026-11-26). Screening only, never admission.
+* ``full``: all six drama shots, 2 pairs (AB/BA) each. Budget <= 50 min (owner). Admission.
+
+The script-length long takes (``milestone_long_takes`` in the cases file) are never judged per
+candidate; they run only at campaign milestones.
 
 The page cache is warmed once per trial (one discarded candidate run of the first cell): every cell maps
-the same 134 GB of weights, so a per-cell warm-up would only add a ~9 minute run at 1344x768.
+the same 134 GB of weights, so a per-cell warm-up would only spend budget.
 
 ``ADMITTED`` (full only) needs: every candidate run exact; no cell slower than its paired
 baseline by more than ``noise.cell``; suite (sum of per-cell medians) faster by more than
@@ -62,8 +66,9 @@ CONFIG_SCHEMA = "enginetailor.minimax-h3-judge-config.v1"
 ROUND_RE = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}\Z")
 COMMIT_RE = re.compile(r"[0-9a-f]{40}\Z")
 TIERS = {
-    "fast": {"cells": ("t2v-512", "t2v-768"), "pairs": 2},
-    "full": {"cells": ("t2v-512", "t2v-864", "fl2va-512", "t2v-768", "t2v-1344"), "pairs": 3},
+    "fast": {"cells": ("s1-establish", "s3-intervene"), "pairs": 2, "budget_s": 20 * 60},
+    "full": {"cells": ("s1-establish", "s2-conflict", "s3-intervene", "s4-water", "s5-realize", "s6-night"),
+             "pairs": 2, "budget_s": 50 * 60},
 }
 VENDOR_REL = "enginetailor/models/minimax_h3/vendor/h3c"
 CSV_FIELDS = (["trial", "utc", "round", "tier", "candidate_commit", "status", "verdict", "reason",
@@ -310,6 +315,8 @@ def submit(config: dict, candidate: str, tier: str, round_id: str) -> dict:
         record["status"], record["reason"] = "error", f"{type(exc).__name__}: {exc}"[:500]
     finally:
         record["wall_s"] = round(time.time() - started, 1)
+        # Informational: a tier that runs past the owner's budget is flagged, not failed.
+        record["over_budget"] = record["wall_s"] > TIERS[tier]["budget_s"] if tier in TIERS else None
         record["verdict"], decision = decide(tier, record, config["noise"])
         record["reason"] = record["reason"] or decision
         record["evidence"] = str(directory) if directory else None

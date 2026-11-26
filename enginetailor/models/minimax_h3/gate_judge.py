@@ -34,7 +34,7 @@ JUDGE_CONFIG = Path.home() / ".config" / "enginetailor" / "minimax-h3-judge" / "
 JUDGE_CONFIG_SHA256 = ""
 SCHEMA = "enginetailor.minimax-h3-trial.v1"
 TIER = "full"
-FULL_CELLS = {"t2v-512", "t2v-864", "fl2va-512", "t2v-768", "t2v-1344"}
+FULL_CELLS = {"s1-establish", "s2-conflict", "s3-intervene", "s4-water", "s5-realize", "s6-night"}
 _COMMIT = re.compile(r"[0-9a-f]{40}\Z")
 
 
