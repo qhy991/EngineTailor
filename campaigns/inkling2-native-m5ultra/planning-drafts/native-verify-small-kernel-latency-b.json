@@ -1,0 +1,25 @@
+{
+ "schema_version": 2,
+ "task_path": "campaigns/inkling2-native-m5ultra/tasks/native-verify-small-kernel-latency-b.md",
+ "task_slug": "native-verify-small-kernel-latency-b",
+ "direction_id": "native-verify-small-kernel-latency",
+ "base_commit": "8b5661da7734727ee849b15e41ea3af41ca36002",
+ "purpose": "optimization",
+ "hypothesis": "The salvaged exact rungs of native-verify-small-kernel-latency-a (R1 loopmix_down permuted lane mapping, R2 attn_res register variant, R3 router BF16-transport TM1; R0-priced -0.543 ms per verify cycle, all array_equal) each pass the pre-registered paired protocol in a fresh session and together, token-identical, lower every cell's TPOT; full judge trial ADMITTED with suite -1.5..-2.8% vs trial 64.",
+ "measurement_boundary": "apply the salvaged patch with switches off, re-run the recorded exactness checks, then the pre-registered R1 -> R2 -> R3 5-pair AB/BA paired protocol from scratch (e1k TPOT/256 primary; e100k TPOT/128 and e1k TTFT guards); identity on six cells + gate prompts; native judge fast then full vs R = trial 64; lock waits behind an external MiniMax-H3 job recorded",
+ "state_protocol": "fresh process per paired block, model + draft loaded once, MTP on, one untimed warm-up per arm, mx.clear_cache between requests; judge only on the committed final HEAD; >= 40 GB Pages free and no other model process before every judge request",
+ "metric_name": "suite_request_latency_s",
+ "expected_gain_percent": [1.5, 2.8],
+ "cost_minutes": {"worker": 240, "verification": 10},
+ "falsifier": "A rung not array_equal or failing its every-pair rule is not committed; task STOP if no rung commits or the lock is held > 60 min at a stretch; the full trial must be ADMITTED and the integration rule vs trial 64 (per prompt length TTFT sums <= 1.02 x R, every cell TPOT <= R) must hold.",
+ "selection_reason": "Owner asked to re-test (2026-11-26 chat: 请你给我复测吧) after the first attempt was cut by an external SIGTERM; the salvaged R0 price (-0.543 ms per verify cycle, ~8 suite s) is the largest exact lever left, and finishing it from the salvaged patch costs a fraction of a fresh unit.",
+ "alternatives": [
+  {"option": "Fresh unit from scratch", "reason_not_selected": "Repeats a completed, exact R0 (prices and array_equal checks are recorded); the continuation re-checks exactness and re-runs only the paired protocol."},
+  {"option": "Wait until the external MiniMax-H3 job ends", "reason_not_selected": "Its duration is unknown; lock_run waits automatically and the worker records the waits, with a 60 min held-lock STOP."}
+ ],
+ "evidence_paths": [
+  "campaigns/inkling2-native-m5ultra/evidence/small-kernel-latency-a-salvage/price.json",
+  "campaigns/inkling2-native-m5ultra/evidence/small-kernel-latency-a-salvage/PREREGISTRATION.md",
+  "campaigns/inkling2-native-m5ultra/evidence/small-kernel-latency-a-salvage/paired-R1-R4.log"
+ ]
+}

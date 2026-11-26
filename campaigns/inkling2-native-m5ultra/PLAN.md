@@ -1657,3 +1657,20 @@ written per contract. Kill switch `RUNTIME_*` per lever; falsifiers per rung plu
   (TTFT sums e1k 0.53059 / e10k 3.94802 / e100k 49.24204 s; WIN ≤ 295.29 s, ENABLE < 310.83 s). Diagnose loads-only /
   no-reduction copies first (unit 5's lesson), then exact restructurings per family with kill switches. R0 STOP if the top
   three families together save < 0.25 ms per verify cycle. Expected −1.9..−3.8% suite. Dispatches after T7: 47 of 60.
+- 07:23:52Z **T7 `native-verify-small-kernel-latency-a`: worker_timeout / FAIL (event 395) — execution interrupted, not a
+  result.** The hmz worker host received an **external SIGTERM at 07:23:42Z** (`worker-host.json`: `InterruptedError
+  signal:15`; deadline was 10:49:09Z; source not recorded), mid-way through its R1 paired e100k guard; nothing committed.
+  Counters unchanged (47 / 6 / 12 / 21, consecutive 1). Review `inconclusive`.
+  - **Salvaged** to `evidence/small-kernel-latency-a-salvage/` (patch + R0 price + exactness + pre-registration + the
+    interrupted paired log; SHA256SUMS): R0 priced three exact rungs at **−0.543 ms per verify cycle** (loopmix_down
+    permuted lane mapping −0.299, attn_res register variant −0.130, router BF16-transport TM1 −0.114), all `array_equal`;
+    R1 paired e1k TPOT **+2.254% (5/5)**, token-identical, before the kill.
+  - **External GPU contender:** a MiniMax-H3 video job (`enginetailor-minimax-h3-native`, launched from another Claude Code
+    session's shell) has contended for `/tmp/enginetailor-metal.lock` since ≈ 06:56Z and acquired it ≈ 70 s after the
+    SIGTERM. Judge (pid 93285) and capture (pid 7654) services survived. Surfaced to the owner; the manager does not touch
+    that job.
+- 07:30Z **Owner: "请你给我复测吧" (re-test).** Read as: re-run the interrupted test. → **T7b
+  `native-verify-small-kernel-latency-b`** (`ralph_loop`, cap 150, 240 min): apply the salvaged patch with switches off,
+  re-check exactness, re-run the pre-registered R1 → R2 → R3 paired protocol from scratch (the interrupted run is reported,
+  not used), identity, fast + full judge vs **R = trial 64**. Lock waits are recorded; STOP if the lock is held > 60 min at
+  a stretch. Dispatches after T7b: 48 of 60.
