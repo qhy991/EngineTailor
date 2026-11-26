@@ -50,3 +50,17 @@ Archived copies (owner files, sha256 in `evidence/rec-dual-die-barrier/owner-fil
   rec's two barrier flavours (reset `sync_all` and monotonic) for 600 barriers per dispatch with fences, every thread
   checking another group's phase-tagged slot (both dies), spin-capped with an abort word. Both probes run in the same idle
   window under the lock.
+
+## Owner reply (chat, ≈ 14:40Z), verbatim
+
+> 。 【owner · 回复：不用排】 不排「不融合的 team 列切分」—— 你自己的数据已经覆盖它：Stage-3 T7 在 w2 上扫过 17 种精确映射、最好只快
+> 1%，T10 把同专家去重估成现实 0、T1 把 w13+w2 合并估成不超过 0.16–0.28 ms/cycle。再排就是重复花钱。就按你写的顺序走：等 T11 收（只读
+> 单元记为 STOP、按设计触发 replan）到，盒子空闲时跑两个探针并记账，replan 时按可达值表 + 探针结果决定最后一个单元。你补的
+> barrier-correctness-probe.py 补得对：我那个只证「屏障能完成」，那是必要条件；issue #19 是正确性问题，你的轮次标记槽位 + 覆盖两个 die
+> 的跨组校验才是充分条件那边的证据，而且你报的单次屏障耗时正好能和 1.54 us 的 dispatch gap 直接对比，这正是要的。
+> native-resident-megakernel 设 deferred_out_of_scope、重开条件写成「两个探针都在 g17d 上通过且由我决定重开」，我认可。你对我那三条的
+> 两处纠正（gap 是两个 dispatch 之间、不是 kernel 内到达偏斜；列切分几何已扫过）在数据上成立，按你账本的口径为准，我这边不改了。
+
+Recorded: the unfused team column split is not scheduled (covered by T7 rung 1, T10, T1); the sequence T11 → probes →
+replan (attainable table + probe results) → last unit → final qualification stands; the deferred direction and its
+reopen condition are owner-approved.
