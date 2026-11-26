@@ -1,0 +1,14 @@
+{
+ "schema_version": 1,
+ "task_slug": "native-verify-marginal-row-a",
+ "plan_sha256": "750a680f387121b7a2e03eb7829e74c94b82f2290ab90402714992f0852d3e60",
+ "candidate_commit": "dd4cfdf37fee8cd9eb8379e18738ba743cfaaa6d",
+ "conclusion": "falsified",
+ "reason": "Falsified at R0 (dispatch + 18 min). My hypothesis (per-row host/dispatch work scales with L) was wrong: the exact verify builds 1642 host primitives at L = 2, 3 and 4 alike with a flat Python build (2.14 / 2.18 / 2.14 ms); a capture of a depth-3 probe vs the base shows GPU busy +1.75 ms per e1k cycle with only +8.4 dispatches (the draft's extra Markov step). The marginal row is GPU work inside already multi-row kernels: experts +1.02 ms (62%: new distinct-expert bytes plus a per-pair term), wide in_proj +0.23, attention +0.17, Markov +0.11. T9's 'host-visible build+encode' growth was the host waiting inside mx.async_eval. Removable per-row work 0.07 ms measured / 0.47 ms idealized, below the 0.5 ms bar. Nothing committed; verify RED is the no-commit gate binding.",
+ "next_action": "Depth 2 stays optimal; the only lever the marginal row points to is the expert path (parallelism-limited, Stage-3 re-tiling falsified). Next: the owner's attainable-roofline calibration (agy/neon) on dd4cfdf3.",
+ "recipe_disposition": "Transferable (worker draft recipes/exact-verify-marginal-row-is-gpu-work.md): on MLX, host 'build' time that grows with work can be the host blocking inside async_eval on GPU backpressure; separate it with a primitive census plus a capture before attributing it to host code.",
+ "observed_gain_percent": 0.0,
+ "evidence_paths": [
+  "runs/native-verify-marginal-row-a/RESULT.md"
+ ]
+}

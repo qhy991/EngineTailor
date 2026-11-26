@@ -1,0 +1,37 @@
+{
+ "schema_version": 2,
+ "task_path": "campaigns/inkling2-native-m5ultra/tasks/native-s4-attainable-roofline-a.md",
+ "task_slug": "native-s4-attainable-roofline-a",
+ "direction_id": "native-s4-attainable-roofline",
+ "base_commit": "dd4cfdf37fee8cd9eb8379e18738ba743cfaaa6d",
+ "purpose": "diagnostic",
+ "hypothesis": "Per-class attainable (dispatch-aware t0 + S/BW_eff for streaming classes, the measured parallelism-limited model for experts, minimum dependent-dispatch cost for activation-only classes), with the floor tabulated against same-capture read-only and read+write anchors, puts the tip's e1k verify cycle (15.78 ms) at roughly 1.2-1.5x of attainable and the suite at a comparable ratio, replacing the 55-65% byte-roofline range with one number per anchor.",
+ "measurement_boundary": "one full native judge trial of dd4cfdf3; capture-service e1k and e100k (optional e10k) captures with same-process sum/copy anchors in driver.json; one in-process anchor suite under the lock (interleaved >= 8 repeats of sum/copy/rowsum/production gemv, dependent size ladder, gathered expert read, minimum dispatch); headroom report and the corrected work model from the control checkout; no source change",
+ "state_protocol": "read-only; judge first, then captures (>= 3 min gap, >= 40 GB Pages free), micro-benchmarks serialized by the lock; .trace files stay outside the worktree",
+ "metric_name": "suite_request_latency_s",
+ "expected_gain_percent": [
+  0.0,
+  0.0
+ ],
+ "cost_minutes": {
+  "worker": 150,
+  "verification": 5
+ },
+ "falsifier": "Same-capture anchors or the dependent fit do not reproduce within 5% across repeats; reconciled named rows leave > 25% of GPU busy unattributed; or the tip's judge trial is not ADMITTED.",
+ "selection_reason": "Owner directive 2026-11-26 13:50Z (OWNER-NOTE-20261126T1350-attainable-roofline.md): measure the attainable roofline with an agy/neon read-only unit, prioritized over further glue work. The slot freed early (T10 ended at 13:54Z), so no planned unit is displaced.",
+ "alternatives": [
+  {
+   "option": "Manager computes the attainable model from existing evidence",
+   "reason_not_selected": "The owner asked for a same-capture anchor measurement and a per-class attainable on the current tip, which needs fresh captures and micro-benchmarks; and asked for an agy/neon unit."
+  },
+  {
+   "option": "claude/opus worker",
+   "reason_not_selected": "Owner asked to try agy/neon first; gateway answered SUCCESS at 13:52Z. Fallback to claude/opus on a 503 per the owner's rule."
+  }
+ ],
+ "evidence_paths": [
+  "campaigns/inkling2-native-m5ultra/OWNER-NOTE-20261126T1350-attainable-roofline.md",
+  "runs/native-s4-floor-reanchor-a/RESULT.md",
+  "runs/native-verify-marginal-row-a/RESULT.md"
+ ]
+}

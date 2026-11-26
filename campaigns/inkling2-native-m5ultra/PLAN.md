@@ -1808,3 +1808,13 @@ written per contract. Kill switch `RUNTIME_*` per lever; falsifiers per rung plu
     ≈ 20:45–22:00Z final qualification → dry-run, synthesis, closure, `stop-early` before 23:02Z; reserve untouched). It
     **does** displace the optimization unit planned after T10. Dispatch budget: calibration 56, final qualification 57.
   - Gateway at 13:52Z: neon `SUCCESS`. On a 503 at dispatch the same contract goes to claude/opus (owner rule).
+- 13:54Z **T10 `native-verify-marginal-row-a`: STOP (R0), verify RED = no-commit gate binding** (events 423–425). Counters
+  55 / 6 / 14 / 26, **consecutive 2**. Review **`falsified`**; direction corrected to `tested_stop / MEASURED_STOP`.
+  - Census: the exact verify builds **1642 host primitives at L = 2, 3 and 4**, Python build flat (2.14 / 2.18 / 2.14 ms).
+    Capture of a depth-3 probe vs the base: **GPU busy +1.75 ms**, dispatches +8.4 (only the draft's extra step). The
+    marginal row is GPU work inside already multi-row kernels — **experts +1.02 ms (62%)**, wide in_proj +0.23, attention
+    +0.17, Markov +0.11. T9's "build+encode" growth was the host waiting inside `mx.async_eval`. Removable 0.07 ms measured /
+    0.47 ms ideal < 0.5 ms. Depth 2 stays optimal; the only lever pointed to is the expert path.
+- **T11 `native-s4-attainable-roofline-a`** (owner directive; read-only; agy / `magpie/gemini-2/gemini-4-neon` / high;
+  150 min) dispatched now on `dd4cfdf3`. The slot freed early, so **no planned unit is displaced** after all. Its STOP will
+  make consecutive 3 → `replan_required` (expected; replan with its attainable table). Dispatches after T11: 56 of 60.
