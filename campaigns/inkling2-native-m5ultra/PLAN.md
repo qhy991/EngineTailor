@@ -1880,3 +1880,25 @@ written per contract. Kill switch `RUNTIME_*` per lever; falsifiers per rung plu
 - 15:28Z `native-verify-expert-bandwidth` → `skip_ceiling_below_bar` (experts at 0.97–1.00× of their measured
   parallelism-limited bound, T11; geometry/dedup/merge already priced; fused handoff blocked by cross-die visibility). Only the
   running qualification remains unresolved. Frontier synthesis drafted: `planning-drafts/FRONTIER-SYNTHESIS-stage4-draft.md`.
+
+## CLOSURE REPORT: Stage 4, roofline gap (manager, 2026-11-26T15:50Z)
+
+- **Final exact-tip qualification `native-final-qualification-s4`: STOP (read-only), GATE PASS, verify ALL GREEN, archived**
+  (events 433–435). **Judge trial 71 on `dd4cfdf3`: ADMITTED 305.30 s** (−56.62% vs oMLX MTP-off 703.78 s); semantic PASS,
+  0 garbled; GATE PASS (2 admitted full trials, none contrary), CONTROL PASS 5/5. One request, no re-request. Same tree:
+  trials 69 / 70 / 71 = 304.46 / 304.05 / 305.30 s (0.41% spread, uniform host shift).
+- **Result:** Stage 4 took the qualified Stage-3 tip (trial 58, 320.91 s; seed R trial 59, 320.42 s) to **`dd4cfdf3`**,
+  **304.46 s on its integrating trial (−4.98%)**, cumulative ≈ **2.31×** vs oMLX MTP-off; all integrations token-identical
+  (MTP-on == MTP-off). Four ENABLEs (lm_head certified screen, verify attention transpose-reduce, small-kernel latency,
+  prefill glue r2 — the last written by an agy / gemini-4-neon worker).
+- **Where it stands:** the owner-requested attainable roofline puts the tip at **1.142× per e1k cycle** and **1.131× per
+  suite** (`evidence/attainable-roofline-20261126/`). The remaining named gaps are not reachable by an exact candidate inside
+  the protected harness within this window (frontier synthesis: `FRONTIER-SYNTHESIS-stage4.md`).
+- **Counters at closure:** 57 dispatched (of 70) / 6 WIN / 14 ENABLE / 28 STOP, consecutive 1. Every direction resolved; no
+  task active. Source cutoff 23:02Z not reached (closed ≈ 7.2 h early by the frontier, not by budget).
+- **Closure steps:** `stop-early` (this report as evidence) → `promote-target --dry-run --qualification-task
+  native-final-qualification-s4` (needs the terminal state) → successor draft. **A real promotion to `main` is the owner's
+  step** (Stage-4 authorization).
+- **For the owner** (unchanged levers that only the owner can open): the judge's engine commit policy; a calibrated content
+  allowance for faithful (non-bit-exact) changes; the resident megakernel (blocked by dual-die visibility); magpie gateway
+  capacity (503) and its WAF for agy workers. The directive's `continuation-stage4/COMPARISON-BRIEF.md` never existed.

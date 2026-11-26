@@ -1,0 +1,14 @@
+{
+ "schema_version": 1,
+ "task_slug": "native-final-qualification-s4",
+ "plan_sha256": "6d532f838c1c6aed7da1494715ff4f3ee381d5673aed4ffdab3903698716c81e",
+ "candidate_commit": "dd4cfdf37fee8cd9eb8379e18738ba743cfaaa6d",
+ "conclusion": "supported",
+ "reason": "Ledger trial 71 (dd4cfdf3, full, one request) ADMITTED 305.30 s (-56.62% vs oMLX MTP-off); semantic PASS, 0 garbled, no TTFT regression; control-checkout gate_native_judge GATE PASS (2 admitted full trials on the exact commit, none contrary) and CONTROL PASS (5/5). Same-tree drift: +0.28% vs trial 69 (304.46 s) and +0.41% vs trial 70 (304.05 s); every cell TPOT +0.08..+0.70% and TTFT -0.26..+0.72%, a uniform host shift inside the documented A/A. Verify ALL GREEN (event 434). Inside the forecast band (56.3-57.2%).",
+ "next_action": "Closure: frontier synthesis (final), closure report, stop-early, promote-target --dry-run --qualification-task native-final-qualification-s4, successor draft. A real promotion remains the owner's step.",
+ "recipe_disposition": "Three same-tree samples of the Stage-4 tip span 304.05-305.30 s (0.41%).",
+ "observed_gain_percent": 56.62,
+ "evidence_paths": [
+  "runs/native-final-qualification-s4/RESULT.md"
+ ]
+}
