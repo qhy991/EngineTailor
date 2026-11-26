@@ -1107,3 +1107,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-11-26T01:54:02Z campaign-merge **native-s4-floor-reanchor-a** [STOP] gate=PASS suite_request_latency_s 703.78->320.42 — Read-only Stage-4 re-anchor of seed 3b7c0bc2: judge trial 59 ADMITTED 320.42 s (A/A with trials 54/58 within 0.15 %); the corrected rule table lowers the e1k fl
 
 - 2026-11-26T02:21:08Z campaign-merge **native-verify-inproj-stall-a** [STOP] gate=n/a — R0 STOP: wired limit (-0.011 ms) and split N=3/N=1 (+0.009/+0.050 ms) leave the 16.6 ms e1k cycle unchanged; split-off is +1.88 ms slower; the model-free copy->
+
+- 2026-11-26T03:51:15Z campaign-merge **native-verify-lmhead-screen-a** [STOP] gate=PASS suite_request_latency_s 320.42->318.12 — Rung c (certified q8 screen, RUNTIME_V_HEAD_SCREEN, commit fa92518e) is token-identical to base. Paired e1k TPOT +2.27 % (5/5) and full trial 61 ADMITTED at 318
