@@ -1,0 +1,24 @@
+{
+ "schema_version": 2,
+ "task_path": "campaigns/inkling2-native-m5ultra/tasks/native-verify-lmhead-screen-confirm.md",
+ "task_slug": "native-verify-lmhead-screen-confirm",
+ "direction_id": "native-verify-lmhead-screen",
+ "base_commit": "3b7c0bc22dbdf94ba7c9800aad38a46d457ac0a5",
+ "purpose": "qualification",
+ "hypothesis": "The pre-registered same-host rule, re-applied from the ledger by the committed script, reproduces the manager's INTEGRATE decision for fa92518e (trial 61 vs R' = trial 62), and gate_native_judge prints GATE PASS and CONTROL PASS on fa92518e; the confirm hands off ENABLE.",
+ "measurement_boundary": "no model load, no judge request: fast-forward to fa92518e, run prereg-lmhead-screen-apply.py on the trusted ledger, compare with prereg-lmhead-screen-result.json to 0.01%, run gate_native_judge and its negative control",
+ "state_protocol": "read-only evidence; no source change beyond the fast-forward to the already-judged commit",
+ "metric_name": "suite_request_latency_s",
+ "expected_gain_percent": [0.72, 0.72],
+ "cost_minutes": {"worker": 30, "verification": 5},
+ "falsifier": "The script's decision or any number disagrees with the manager's result, or gate/control not PASS: STOP, the tip stays 3b7c0bc2 with R := trial 62.",
+ "selection_reason": "Stage-3 precedent (native-verify-glue-fusion-exact-b-confirm): the original task is archived STOP, so integrating the pre-registered decision needs a separate verified handoff on the exact judged commit.",
+ "alternatives": [
+  {"option": "Another full judge trial of fa92518e", "reason_not_selected": "Forbidden by the pre-registration (no redraw of the candidate) and unnecessary: trial 61 is the candidate's measurement."}
+ ],
+ "evidence_paths": [
+  "campaigns/inkling2-native-m5ultra/evidence/PREREG-lmhead-screen-reference-20261126T0400Z.md",
+  "campaigns/inkling2-native-m5ultra/evidence/prereg-lmhead-screen-result.json",
+  "runs/native-verify-lmhead-screen-a/RESULT.md"
+ ]
+}

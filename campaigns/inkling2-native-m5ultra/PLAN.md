@@ -1582,3 +1582,12 @@ written per contract. Kill switch `RUNTIME_*` per lever; falsifiers per rung plu
   full judge trial of `3b7c0bc2` (`manager-ref-3b7c0bc2-1`); no further trial of `fa92518e`; integrate iff per prompt length
   TTFT sum(61) ≤ 1.02 × R′ and every cell TPOT(61) ≤ R′. INTEGRATE → no-trial confirm `native-verify-lmhead-screen-confirm`
   (ENABLE), next R := trial 61; otherwise the tip stays `3b7c0bc2`, R := R′.
+- 04:17Z **Pre-registered result applied:** R′ = **trial 62** (`3b7c0bc2`, unchanged tree): ADMITTED **321.93 s**, usable.
+  Trial 61 vs R′: TTFT sums 1.0036 / 1.0070 / 1.0050× (T 3/3), TPOT −0.75..−2.14% (P 6/6) → **INTEGRATE `fa92518e`**.
+  R′ vs trial 59 on the same tree: e1k TTFT sum +1.90%, TPOT +0.40..+0.81% in every cell — the host read slower at 04:00Z
+  than at 01:20Z. Four trials of one runtime now span 320.42–321.93 s (0.47%).
+  - **Confirm task `native-verify-lmhead-screen-confirm`** (no trial, ≈ 30 min; direction reopened for it only). On ENABLE
+    the tip becomes `fa92518e` and the next unit's **R := trial 61** (318.12 s) — same tree, the candidate's own trial.
+  - **Next after the confirm:** price the e100k verify attention from the worker's fresh e100k capture of `3b7c0bc2`
+    (`/tmp/enginetailor-metal-capture-501/results/native-s4-floor-reanchor-a-e100k-1/`, parsed now that no trial is running),
+    then dispatch the better of `native-verify-attention-e100k` and `native-prefill-sliding-attention-nax` (draft ready).

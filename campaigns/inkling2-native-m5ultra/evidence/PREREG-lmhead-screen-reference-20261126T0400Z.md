@@ -57,3 +57,18 @@ Written **before** the reference measurement exists and committed to main before
   record as a token-identical, TPOT-positive lever whose TTFT question is open (reopen: a same-day interleaved A/B of
   base vs candidate prefill in the judge's own call shape).
 - **Recorded, not rule input:** R′ vs trial 59 per cell (the A/A spread of the base, now four trials).
+
+---
+
+## Result (2026-11-26T04:17Z, manager; script output `prereg-lmhead-screen-result.json`)
+
+- Timing note: this file was committed at 03:54:13Z (`a145962b`; the "04:00Z" in its name was an estimate) and R′ was
+  submitted at 03:54:24Z, after the commit.
+- **R′ = ledger trial 62** (`manager-ref-3b7c0bc2-1`, `3b7c0bc2`): **ADMITTED 321.93 s**, measured, within 3% of 320.42 s
+  → usable.
+- C (trial 61) vs R′: TTFT sums **1.0036× (e1k) / 1.0070× (e10k) / 1.0050× (e100k)** → T holds at every prompt length;
+  TPOT **−0.75..−2.14%** in all six cells → P holds 6/6.
+- **Decision: INTEGRATE `fa92518e`** through the no-trial confirm task `native-verify-lmhead-screen-confirm`.
+- Recorded, not rule input — R′ vs trial 59 on the same tree: e1k TTFT sum **+1.90%** (o1024 +2.11%, o8192 +1.70%), e10k
+  +0.06%, e100k −0.13%; TPOT **+0.40..+0.81%** in every cell. The host read slower at 04:00Z than at 01:20Z, which is the
+  reading the manager's evidence favoured; C still reads +0.5–0.7% above R′ at e10k/e100k TTFT (inside the 2% bar).

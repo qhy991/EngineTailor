@@ -1,0 +1,91 @@
+{
+ "prereg": "PREREG-lmhead-screen-reference-20261126T0400Z.md",
+ "C_round": "native-verify-lmhead-screen-a-full-1",
+ "R_round": "manager-ref-3b7c0bc2-1",
+ "R_usable": true,
+ "R_trial": 62,
+ "R_suite_s": 321.9344117070141,
+ "ttft_by_prompt_length": [
+  {
+   "prompt": "e1k",
+   "ttft_sum_C_s": 0.5353193329938222,
+   "ttft_sum_Rprime_s": 0.5333829580049496,
+   "ratio": 1.0036303653122238,
+   "T": true,
+   "ttft_sum_Rprime_vs_t59_pct": 1.8963534462216103
+  },
+  {
+   "prompt": "e10k",
+   "ttft_sum_C_s": 3.9710464169911575,
+   "ttft_sum_Rprime_s": 3.9434475430171005,
+   "ratio": 1.0069986664391994,
+   "T": true,
+   "ttft_sum_Rprime_vs_t59_pct": 0.0631826655262735
+  },
+  {
+   "prompt": "e100k",
+   "ttft_sum_C_s": 49.49908954199054,
+   "ttft_sum_Rprime_s": 49.255105999996886,
+   "ratio": 1.0049534669967755,
+   "T": true,
+   "ttft_sum_Rprime_vs_t59_pct": -0.12637907600329124
+  }
+ ],
+ "tpot_by_cell": [
+  {
+   "cell": "e100k/o1024",
+   "tpot_C_ms": 12.186697336262682,
+   "tpot_Rprime_ms": 12.278628258072368,
+   "tpot_pct": -0.7487067763391808,
+   "P": true,
+   "ttft_Rprime_vs_t59_pct": -0.0531901398430179,
+   "tpot_Rprime_vs_t59_pct": 0.5280930658416505
+  },
+  {
+   "cell": "e100k/o8192",
+   "tpot_C_ms": 11.27224382456629,
+   "tpot_Rprime_ms": 11.375826028569454,
+   "tpot_pct": -0.9105466604625079,
+   "P": true,
+   "ttft_Rprime_vs_t59_pct": -0.19961724831798477,
+   "tpot_Rprime_vs_t59_pct": 0.7614421526776161
+  },
+  {
+   "cell": "e10k/o1024",
+   "tpot_C_ms": 9.510374674493882,
+   "tpot_Rprime_ms": 9.682948476048177,
+   "tpot_pct": -1.7822443440773772,
+   "P": true,
+   "ttft_Rprime_vs_t59_pct": -0.038079473053942436,
+   "tpot_Rprime_vs_t59_pct": 0.8127722319037689
+  },
+  {
+   "cell": "e10k/o8192",
+   "tpot_C_ms": 8.264911294836443,
+   "tpot_Rprime_ms": 8.412681138931458,
+   "tpot_pct": -1.7565130741872381,
+   "P": true,
+   "ttft_Rprime_vs_t59_pct": 0.1636452864608895,
+   "tpot_Rprime_vs_t59_pct": 0.40120742437506074
+  },
+  {
+   "cell": "e1k/o1024",
+   "tpot_C_ms": 9.198397523940896,
+   "tpot_Rprime_ms": 9.35892941444891,
+   "tpot_pct": -1.7152804920205433,
+   "P": true,
+   "ttft_Rprime_vs_t59_pct": 2.1066916134653058,
+   "tpot_Rprime_vs_t59_pct": 0.7221715106388249
+  },
+  {
+   "cell": "e1k/o8192",
+   "tpot_C_ms": 8.852032128679236,
+   "tpot_Rprime_ms": 9.04528412782247,
+   "tpot_pct": -2.1364945137412383,
+   "P": true,
+   "ttft_Rprime_vs_t59_pct": 1.7009010304586791,
+   "tpot_Rprime_vs_t59_pct": 0.4888712189535127
+  }
+ ],
+ "decision": "INTEGRATE fa92518e"
+}
