@@ -1902,3 +1902,12 @@ written per contract. Kill switch `RUNTIME_*` per lever; falsifiers per rung plu
 - **For the owner** (unchanged levers that only the owner can open): the judge's engine commit policy; a calibrated content
   allowance for faithful (non-bit-exact) changes; the resident megakernel (blocked by dual-die visibility); magpie gateway
   capacity (503) and its WAF for agy workers. The directive's `continuation-stage4/COMPARISON-BRIEF.md` never existed.
+- 15:47Z **Closure executed.** The two retained worker-timeout tasks (`native-verify-small-kernel-latency-a`,
+  `native-prefill-glue-r2-c`) archived evidence-only (`archive-retained`; no outcome counted; their work was salvaged and
+  finished by the `-b`/`-d` continuations). **`stop-early` → `stopped_incomplete`** (event 438; 9.25 h of wall unused; clock,
+  counters and coverage preserved).
+- **`promote-target --dry-run --qualification-task native-final-qualification-s4`**: OK (dry run) — target
+  `inkling2-native-m5ultra-v1`, six runtime paths, integration commit `dd4cfdf3`, substrate `62b9c569`; archived as
+  `continuation-stage4/stage4-promote-target-dry-run.json`. No target branch created; **real promotion = owner's step**.
+- Successor draft: `successor-draft/SUCCESSOR-PLAN-stage5.md` + `continuation-spec.stage5.draft.json` (bindings from
+  `dd4cfdf3`; not applied).

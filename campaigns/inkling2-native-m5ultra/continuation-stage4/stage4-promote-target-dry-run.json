@@ -1,0 +1,19 @@
+{
+  "search_outcome": "stopped_incomplete",
+  "target_id": "inkling2-native-m5ultra-v1",
+  "substrate_commit": "62b9c5694bae87e7c7859ca6f13e613286d1721c",
+  "substrate_source_commit": "62b9c5694bae87e7c7859ca6f13e613286d1721c",
+  "integration_branch": "campaign/inkling2-native-m5ultra-stage4",
+  "integration_commit": "dd4cfdf37fee8cd9eb8379e18738ba743cfaaa6d",
+  "target_branch": "target/inkling2-native-m5ultra-v1",
+  "qualification_task": "native-final-qualification-s4",
+  "changed_paths": [
+    "enginetailor/models/inkling2/native.py",
+    "enginetailor/models/inkling2/vendor/fused_glue.py",
+    "enginetailor/models/inkling2/vendor/kernels.py",
+    "enginetailor/models/inkling2/vendor/model_impl.py",
+    "enginetailor/models/inkling2/vendor/mtp_draft.py",
+    "enginetailor/models/inkling2/vendor/prefill_attention.py"
+  ],
+  "dry_run": true
+}
