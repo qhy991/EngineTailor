@@ -1,0 +1,622 @@
+{
+ "task": "native-verify-small-kernel-latency-a",
+ "step": "R0",
+ "method": "Real inputs of every call of the five families recorded in one e1k MTP request (depth 2, verify cycles 4-6) and one e1k MTP-off request (decode steps 4-6), production compiled envelopes swapped for their eager bodies during recording only (record_mtp.tokens_equal_compiled = true). Exactness: every variant output array_equal to the production wrapper on every recorded call before timing. Timing: one recorded unit's calls of a family as a dependent chain (call i's activation input + 0 * out[i-1].flat[0]), preceded by a GPU-ahead head (a ~8 ms spin kernel, then a 512 MB write that evicts the SLC so weights are cold as in production) so the host encodes the whole chain while the GPU is busy; one mx.eval = one command buffer; 3 rotated rounds x (3 warm + 9 timed); best ms. gpu_us_per_call = (chain - glue chain) / calls.",
+ "superseded": {
+  "price-v1.json": "host-encode bound wall chains (glue alone 11.5 us/call); not used",
+  "price-v2.json": "valid except router (dependency glue applied to the weight: warm weights, w16 cache miss); diagnostics (d_*) and the attn_res / down / gates / topk sweeps are cited from v2",
+  "price-v3.json": "the price of record"
+ },
+ "mlx": "0.32.4",
+ "recorded": {
+  "attn_res/verify": 360,
+  "router/verify": 144,
+  "topk/verify": 144,
+  "down/verify": 144,
+  "gates/verify": 144,
+  "attn_res/decode": 360,
+  "topk/decode": 144,
+  "down/decode": 144,
+  "gates/decode": 144
+ },
+ "record_mtp": {
+  "tokens_equal_compiled": true,
+  "cycles": 8,
+  "tokens_per_cycle": 2.5
+ },
+ "families": {
+  "attn_res": {
+   "kernel": "omlx_inkling2_attn_res_* (kernels._attn_res_kernel)",
+   "phases": {
+    "verify": {
+     "recorded_calls": 360,
+     "calls_per_unit": 120,
+     "signatures": {
+      "blocks1_Q1_rows3": 39,
+      "blocks1_Q3_rows3": 3,
+      "blocks2_Q1_rows3": 99,
+      "blocks2_Q3_rows3": 9,
+      "blocks3_Q1_rows3": 93,
+      "blocks3_Q3_rows3": 9,
+      "blocks1_Q4_rows3": 72,
+      "blocks4_Q1_rows3": 33,
+      "blocks4_Q3_rows3": 3
+     },
+     "array_equal_per_variant": {
+      "copy": 360,
+      "regs": 360
+     },
+     "best_ms_chain": {
+      "base": 10.0436,
+      "glue": 9.2855,
+      "head": 8.4467,
+      "copy": 10.0725,
+      "regs": 9.914
+     },
+     "gpu_us_per_call_best": {
+      "base": 6.32,
+      "glue": 0.0,
+      "head": -6.99,
+      "copy": 6.56,
+      "regs": 5.24
+     },
+     "saving_ms_per_unit_best": {
+      "base": 0.0,
+      "glue": 0.7581,
+      "head": 1.5969,
+      "copy": -0.0289,
+      "regs": 0.1296
+     },
+     "best_exact": [
+      "regs",
+      "copy"
+     ]
+    },
+    "decode": {
+     "recorded_calls": 360,
+     "calls_per_unit": 120,
+     "signatures": {
+      "blocks1_Q1_rows1": 39,
+      "blocks1_Q3_rows1": 3,
+      "blocks2_Q1_rows1": 99,
+      "blocks2_Q3_rows1": 9,
+      "blocks3_Q1_rows1": 93,
+      "blocks3_Q3_rows1": 9,
+      "blocks1_Q4_rows1": 72,
+      "blocks4_Q1_rows1": 33,
+      "blocks4_Q3_rows1": 3
+     },
+     "array_equal_per_variant": {
+      "copy": 360,
+      "regs": 360
+     },
+     "best_ms_chain": {
+      "base": 10.1069,
+      "glue": 9.23,
+      "head": 8.4545,
+      "copy": 10.0553,
+      "regs": 9.9203
+     },
+     "gpu_us_per_call_best": {
+      "base": 7.31,
+      "glue": 0.0,
+      "head": -6.46,
+      "copy": 6.88,
+      "regs": 5.75
+     },
+     "saving_ms_per_unit_best": {
+      "base": 0.0,
+      "glue": 0.8769,
+      "head": 1.6524,
+      "copy": 0.0516,
+      "regs": 0.1866
+     },
+     "best_exact": [
+      "regs",
+      "copy"
+     ]
+    }
+   },
+   "chosen": "regs",
+   "chosen_saving_ms_per_verify_cycle": 0.1296,
+   "chosen_gpu_us_per_call_verify": [
+    6.32,
+    5.24
+   ]
+  },
+  "down": {
+   "kernel": "et_inkling2_loopmix_down (kernels.loopmix_down_pair)",
+   "phases": {
+    "verify": {
+     "recorded_calls": 144,
+     "calls_per_unit": 48,
+     "signatures": {
+      "6x3x2304": 72,
+      "2x3x2304": 72
+     },
+     "array_equal_per_variant": {
+      "copy": 144,
+      "copy_s2": 144,
+      "perm": 144,
+      "perm_u2": 144,
+      "perm_u3": 144,
+      "perm_u6": 144,
+      "perm_u9": 144,
+      "perm_u12": 144,
+      "perm_s1": 144,
+      "perm_s2": 144,
+      "perm_s8": 144,
+      "perm_s16": 144,
+      "perm_s1_u6": 144,
+      "perm_s2_u6": 144,
+      "perm_s8_u6": 144,
+      "perm_s1_u12": 144
+     },
+     "best_ms_chain": {
+      "base": 9.3466,
+      "glue": 8.784,
+      "head": 8.4398,
+      "copy": 9.3449,
+      "copy_s2": 9.3492,
+      "perm": 9.1172,
+      "perm_u2": 9.2247,
+      "perm_u3": 9.1483,
+      "perm_u6": 9.0731,
+      "perm_u9": 9.6385,
+      "perm_u12": 9.369,
+      "perm_s1": 9.0867,
+      "perm_s2": 9.1134,
+      "perm_s8": 9.1142,
+      "perm_s16": 9.3583,
+      "perm_s1_u6": 9.0563,
+      "perm_s2_u6": 9.0477,
+      "perm_s8_u6": 9.1445,
+      "perm_s1_u12": 9.3085
+     },
+     "gpu_us_per_call_best": {
+      "base": 11.72,
+      "glue": 0.0,
+      "head": -7.17,
+      "copy": 11.69,
+      "copy_s2": 11.77,
+      "perm": 6.94,
+      "perm_u2": 9.18,
+      "perm_u3": 7.59,
+      "perm_u6": 6.02,
+      "perm_u9": 17.8,
+      "perm_u12": 12.19,
+      "perm_s1": 6.31,
+      "perm_s2": 6.86,
+      "perm_s8": 6.88,
+      "perm_s16": 11.96,
+      "perm_s1_u6": 5.67,
+      "perm_s2_u6": 5.49,
+      "perm_s8_u6": 7.51,
+      "perm_s1_u12": 10.93
+     },
+     "saving_ms_per_unit_best": {
+      "base": 0.0,
+      "glue": 0.5626,
+      "head": 0.9068,
+      "copy": 0.0017,
+      "copy_s2": -0.0026,
+      "perm": 0.2294,
+      "perm_u2": 0.1219,
+      "perm_u3": 0.1983,
+      "perm_u6": 0.2735,
+      "perm_u9": -0.2919,
+      "perm_u12": -0.0224,
+      "perm_s1": 0.2599,
+      "perm_s2": 0.2332,
+      "perm_s8": 0.2324,
+      "perm_s16": -0.0117,
+      "perm_s1_u6": 0.2903,
+      "perm_s2_u6": 0.2989,
+      "perm_s8_u6": 0.2021,
+      "perm_s1_u12": 0.0381
+     },
+     "best_exact": [
+      "perm_s2_u6",
+      "perm_s1_u6",
+      "perm_u6"
+     ]
+    },
+    "decode": {
+     "recorded_calls": 144,
+     "calls_per_unit": 48,
+     "signatures": {
+      "6x1x2304": 72,
+      "2x1x2304": 72
+     },
+     "array_equal_per_variant": {
+      "copy": 144,
+      "copy_s2": 144,
+      "perm": 144,
+      "perm_u2": 144,
+      "perm_u3": 144,
+      "perm_u6": 144,
+      "perm_u9": 144,
+      "perm_u12": 144,
+      "perm_s1": 144,
+      "perm_s2": 144,
+      "perm_s8": 144,
+      "perm_s16": 144,
+      "perm_s1_u6": 144,
+      "perm_s2_u6": 144,
+      "perm_s8_u6": 144,
+      "perm_s1_u12": 144
+     },
+     "best_ms_chain": {
+      "base": 9.3425,
+      "glue": 8.8138,
+      "head": 8.4435,
+      "copy": 9.3315,
+      "copy_s2": 9.3338,
+      "perm": 9.092,
+      "perm_u2": 9.2247,
+      "perm_u3": 9.1249,
+      "perm_u6": 9.0718,
+      "perm_u9": 9.5872,
+      "perm_u12": 9.3091,
+      "perm_s1": 9.0846,
+      "perm_s2": 9.0831,
+      "perm_s8": 9.1166,
+      "perm_s16": 9.3864,
+      "perm_s1_u6": 9.0465,
+      "perm_s2_u6": 9.0698,
+      "perm_s8_u6": 9.1461,
+      "perm_s1_u12": 9.2935
+     },
+     "gpu_us_per_call_best": {
+      "base": 11.01,
+      "glue": 0.0,
+      "head": -7.71,
+      "copy": 10.79,
+      "copy_s2": 10.83,
+      "perm": 5.8,
+      "perm_u2": 8.56,
+      "perm_u3": 6.48,
+      "perm_u6": 5.37,
+      "perm_u9": 16.11,
+      "perm_u12": 10.32,
+      "perm_s1": 5.64,
+      "perm_s2": 5.61,
+      "perm_s8": 6.31,
+      "perm_s16": 11.93,
+      "perm_s1_u6": 4.85,
+      "perm_s2_u6": 5.33,
+      "perm_s8_u6": 6.92,
+      "perm_s1_u12": 9.99
+     },
+     "saving_ms_per_unit_best": {
+      "base": 0.0,
+      "glue": 0.5287,
+      "head": 0.899,
+      "copy": 0.011,
+      "copy_s2": 0.0087,
+      "perm": 0.2505,
+      "perm_u2": 0.1178,
+      "perm_u3": 0.2176,
+      "perm_u6": 0.2707,
+      "perm_u9": -0.2447,
+      "perm_u12": 0.0334,
+      "perm_s1": 0.2579,
+      "perm_s2": 0.2594,
+      "perm_s8": 0.2259,
+      "perm_s16": -0.0439,
+      "perm_s1_u6": 0.296,
+      "perm_s2_u6": 0.2727,
+      "perm_s8_u6": 0.1964,
+      "perm_s1_u12": 0.049
+     },
+     "best_exact": [
+      "perm_s1_u6",
+      "perm_s2_u6",
+      "perm_u6"
+     ]
+    }
+   },
+   "chosen": "perm_s2_u6",
+   "chosen_saving_ms_per_verify_cycle": 0.2989,
+   "chosen_gpu_us_per_call_verify": [
+    11.72,
+    5.49
+   ]
+  },
+  "gates": {
+   "kernel": "et_inkling2_loopmix_gates (kernels.loopmix_gates_mix)",
+   "phases": {
+    "verify": {
+     "recorded_calls": 144,
+     "calls_per_unit": 48,
+     "signatures": {
+      "3x3x64": 72,
+      "1x3x64": 72
+     },
+     "array_equal_per_variant": {
+      "copy": 144,
+      "copy_t2": 144,
+      "copy_s8": 144,
+      "perm": 144,
+      "perm_s1": 144,
+      "perm_s2": 144,
+      "perm_s8": 144,
+      "perm_s16": 144
+     },
+     "best_ms_chain": {
+      "base": 9.1164,
+      "glue": 8.8092,
+      "head": 8.4492,
+      "copy": 9.0999,
+      "copy_t2": 9.0636,
+      "copy_s8": 9.0675,
+      "perm": 9.0805,
+      "perm_s1": 9.1156,
+      "perm_s2": 9.1061,
+      "perm_s8": 9.0692,
+      "perm_s16": 9.0613
+     },
+     "gpu_us_per_call_best": {
+      "base": 6.4,
+      "glue": 0.0,
+      "head": -7.5,
+      "copy": 6.06,
+      "copy_t2": 5.3,
+      "copy_s8": 5.38,
+      "perm": 5.65,
+      "perm_s1": 6.38,
+      "perm_s2": 6.19,
+      "perm_s8": 5.42,
+      "perm_s16": 5.25
+     },
+     "saving_ms_per_unit_best": {
+      "base": 0.0,
+      "glue": 0.3072,
+      "head": 0.6672,
+      "copy": 0.0165,
+      "copy_t2": 0.0528,
+      "copy_s8": 0.0489,
+      "perm": 0.0359,
+      "perm_s1": 0.0008,
+      "perm_s2": 0.0103,
+      "perm_s8": 0.0472,
+      "perm_s16": 0.0551
+     },
+     "best_exact": [
+      "perm_s16",
+      "copy_t2",
+      "copy_s8"
+     ]
+    },
+    "decode": {
+     "recorded_calls": 144,
+     "calls_per_unit": 48,
+     "signatures": {
+      "3x1x64": 72,
+      "1x1x64": 72
+     },
+     "array_equal_per_variant": {
+      "copy": 144,
+      "copy_t2": 144,
+      "copy_s8": 144,
+      "perm": 144,
+      "perm_s1": 144,
+      "perm_s2": 144,
+      "perm_s8": 144,
+      "perm_s16": 144
+     },
+     "best_ms_chain": {
+      "base": 9.0028,
+      "glue": 8.8075,
+      "head": 8.4708,
+      "copy": 8.9959,
+      "copy_t2": 9.0173,
+      "copy_s8": 8.9934,
+      "perm": 8.9949,
+      "perm_s1": 8.9775,
+      "perm_s2": 9.0054,
+      "perm_s8": 8.9946,
+      "perm_s16": 8.978
+     },
+     "gpu_us_per_call_best": {
+      "base": 4.07,
+      "glue": 0.0,
+      "head": -7.01,
+      "copy": 3.93,
+      "copy_t2": 4.37,
+      "copy_s8": 3.87,
+      "perm": 3.9,
+      "perm_s1": 3.54,
+      "perm_s2": 4.12,
+      "perm_s8": 3.9,
+      "perm_s16": 3.55
+     },
+     "saving_ms_per_unit_best": {
+      "base": 0.0,
+      "glue": 0.1953,
+      "head": 0.532,
+      "copy": 0.0069,
+      "copy_t2": -0.0145,
+      "copy_s8": 0.0094,
+      "perm": 0.0079,
+      "perm_s1": 0.0253,
+      "perm_s2": -0.0026,
+      "perm_s8": 0.0082,
+      "perm_s16": 0.0248
+     },
+     "best_exact": [
+      "perm_s1",
+      "perm_s16",
+      "copy_s8"
+     ]
+    }
+   },
+   "chosen": "copy_s8",
+   "chosen_saving_ms_per_verify_cycle": 0.0489,
+   "chosen_gpu_us_per_call_verify": [
+    6.4,
+    5.38
+   ]
+  },
+  "router": {
+   "kernel": "et_inkling2_multirow_gemv float 3x2304x128 (router)",
+   "phases": {
+    "verify": {
+     "recorded_calls": 144,
+     "calls_per_unit": 48,
+     "signatures": {
+      "128x2304": 144
+     },
+     "array_equal_per_variant": {
+      "copy_tm4": 144,
+      "tm1": 144,
+      "tm2": 144,
+      "w16": 144,
+      "w16_tm1": 144,
+      "w16_tm2": 144
+     },
+     "best_ms_chain": {
+      "base": 9.1814,
+      "glue": 8.7927,
+      "head": 8.4398,
+      "copy_tm4": 9.1842,
+      "tm1": 9.0821,
+      "tm2": 9.0917,
+      "w16": 9.1163,
+      "w16_tm1": 9.0671,
+      "w16_tm2": 9.0819
+     },
+     "gpu_us_per_call_best": {
+      "base": 8.1,
+      "glue": 0.0,
+      "head": -7.35,
+      "copy_tm4": 8.16,
+      "tm1": 6.03,
+      "tm2": 6.23,
+      "w16": 6.74,
+      "w16_tm1": 5.72,
+      "w16_tm2": 6.02
+     },
+     "saving_ms_per_unit_best": {
+      "base": 0.0,
+      "glue": 0.3887,
+      "head": 0.7416,
+      "copy_tm4": -0.0028,
+      "tm1": 0.0993,
+      "tm2": 0.0897,
+      "w16": 0.0651,
+      "w16_tm1": 0.1143,
+      "w16_tm2": 0.0995
+     },
+     "best_exact": [
+      "w16_tm1",
+      "w16_tm2",
+      "tm1"
+     ]
+    }
+   },
+   "chosen": "w16_tm1",
+   "chosen_saving_ms_per_verify_cycle": 0.1143,
+   "chosen_gpu_us_per_call_verify": [
+    8.1,
+    5.72
+   ]
+  },
+  "topk": {
+   "kernel": "omlx_inkling2_route_topk",
+   "phases": {
+    "verify": {
+     "recorded_calls": 144,
+     "calls_per_unit": 48,
+     "signatures": {
+      "3x128": 144
+     },
+     "array_equal_per_variant": {
+      "copy": 144,
+      "bcast": 144
+     },
+     "best_ms_chain": {
+      "base": 8.9652,
+      "glue": 8.8219,
+      "head": 8.4525,
+      "copy": 8.9685,
+      "bcast": 8.9676
+     },
+     "gpu_us_per_call_best": {
+      "base": 2.99,
+      "glue": 0.0,
+      "head": -7.7,
+      "copy": 3.05,
+      "bcast": 3.04
+     },
+     "saving_ms_per_unit_best": {
+      "base": 0.0,
+      "glue": 0.1433,
+      "head": 0.5127,
+      "copy": -0.0033,
+      "bcast": -0.0024
+     },
+     "best_exact": [
+      "bcast",
+      "copy"
+     ]
+    },
+    "decode": {
+     "recorded_calls": 144,
+     "calls_per_unit": 48,
+     "signatures": {
+      "1x128": 144
+     },
+     "array_equal_per_variant": {
+      "copy": 144,
+      "bcast": 144
+     },
+     "best_ms_chain": {
+      "base": 8.9667,
+      "glue": 8.8097,
+      "head": 8.4494,
+      "copy": 8.9866,
+      "bcast": 8.9776
+     },
+     "gpu_us_per_call_best": {
+      "base": 3.27,
+      "glue": 0.0,
+      "head": -7.51,
+      "copy": 3.69,
+      "bcast": 3.5
+     },
+     "saving_ms_per_unit_best": {
+      "base": 0.0,
+      "glue": 0.157,
+      "head": 0.5173,
+      "copy": -0.0199,
+      "bcast": -0.0109
+     },
+     "best_exact": [
+      "bcast",
+      "copy"
+     ]
+    }
+   }
+  }
+ },
+ "diagnostics_v2_gpu_us_per_call_verify": {
+  "attn_res": {
+   "base": 6.37,
+   "d_noreduce": 5.86,
+   "d_noload": 4.22
+  },
+  "down": {
+   "base": 11.29,
+   "d_noreduce": 11.2,
+   "d_noweight": 5.06,
+   "d_novec": 10.9
+  }
+ },
+ "stop_rule": "R0 STOP if the best exact variants of the top three families (loopmix_down, attn_res, router gemv) together save < 0.25 ms per verify cycle, or none is array_equal",
+ "top3_saving_ms_per_verify_cycle": 0.5428,
+ "gates_saving_ms_per_verify_cycle": 0.0489,
+ "stop_fired": false,
+ "decision": "R0 STOP does not fire: down perm_s2_u6 -0.299 + attn_res regs -0.130 + router w16_tm1 -0.114 = -0.543 ms per verify cycle (bar 0.25); every candidate array_equal on all recorded calls. Rungs in price order: R1 down perm, R2 attn_res regs, R3 router w16 TM1, R4 gates SGS 8 (-0.049). route_topk: no exact variant faster (bcast 3.04 vs 2.99 us), no rung.",
+ "decided_utc": "2026-11-26T06:37Z (dispatch 06:19:09Z, +18 min; limit +60)"
+}

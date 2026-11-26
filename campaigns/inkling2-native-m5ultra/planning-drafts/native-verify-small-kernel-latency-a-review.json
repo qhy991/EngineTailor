@@ -1,0 +1,16 @@
+{
+ "schema_version": 1,
+ "task_slug": "native-verify-small-kernel-latency-a",
+ "plan_sha256": "78cd72e215c08e69764d66009b2c6f6323964f1cabb199e9215ab7a8ede2a6ab",
+ "candidate_commit": "8b5661da7734727ee849b15e41ea3af41ca36002",
+ "conclusion": "inconclusive",
+ "reason": "Execution interrupted, hypothesis not fully tested. The hmz worker host received an external SIGTERM at 07:23:42Z (worker-host.json: InterruptedError signal:15; deadline 10:49:09Z; source not recorded), 64 min into a 270 min box, mid-way through the R1 paired e100k guard; nothing was committed, so finalization had no passable handoff (event 395). A MiniMax-H3 video job from another local session acquired the shared Metal lock ~70 s later and had contended for it since ~06:56Z. Evidence produced before the interruption (salvaged to evidence/small-kernel-latency-a-salvage/, SHA256SUMS): R0 priced three exact rungs at -0.543 ms per verify cycle (loopmix_down permuted lane mapping -0.299, attn_res register variant -0.130, router BF16-transport TM1 -0.114; every candidate array_equal on all recorded decode and verify calls; route_topk has no faster exact variant; gates SGS8 -0.049 dropped by a pre-paired amendment); R1 paired e1k TPOT/256 +2.254% median, 5/5 positive, TTFT -0.69%, token-identical; e100k guard 3.5 of 5 pairs, all B faster. Forecast (-0.4..-0.8 ms/cycle) is consistent with R0's price.",
+ "next_action": "Continuation native-verify-small-kernel-latency-b from the salvaged patch (applies cleanly to 8b5661da): commit with switches off, re-run the pre-registered R1-R3 paired protocol from scratch in a new session (the interrupted run is reported, not used), identity, fast + full judge vs trial 64. Surface the external lock holder and the SIGTERM to the owner.",
+ "recipe_disposition": "None yet (unaccepted). Worker recipe draft under the old worktree's r1/recipes/ is carried by the continuation.",
+ "observed_gain_percent": 0.0,
+ "evidence_paths": [
+  "campaigns/inkling2-native-m5ultra/evidence/small-kernel-latency-a-salvage/price.json",
+  "campaigns/inkling2-native-m5ultra/evidence/small-kernel-latency-a-salvage/paired-R1-R4.log",
+  "campaigns/inkling2-native-m5ultra/evidence/small-kernel-latency-a-salvage/finalization.json"
+ ]
+}

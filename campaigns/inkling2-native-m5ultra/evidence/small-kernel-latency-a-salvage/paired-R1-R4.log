@@ -1,0 +1,19 @@
+[transformers] You are using a model of type `inkling2_loop` to instantiate a model of type ``. This may be expected if you are loading a checkpoint that shares a subset of the architecture (e.g., loading a `sam2_video` checkpoint into `Sam2Model`), but is otherwise not supported and can yield errors. Please verify that the checkpoint is compatible with the model you are instantiating.
+  e1k-tpot256 pair0 A: tpot=8.8819 ttft=0.2563 tok/cyc=1.832
+  e1k-tpot256 pair0 B: tpot=8.7055 ttft=0.2493 tok/cyc=1.832
+  e1k-tpot256 pair1 B: tpot=8.6766 ttft=0.2492 tok/cyc=1.832
+  e1k-tpot256 pair1 A: tpot=8.8767 ttft=0.2494 tok/cyc=1.832
+  e1k-tpot256 pair2 A: tpot=8.8803 ttft=0.2512 tok/cyc=1.832
+  e1k-tpot256 pair2 B: tpot=8.6743 ttft=0.2478 tok/cyc=1.832
+  e1k-tpot256 pair3 B: tpot=8.6463 ttft=0.2509 tok/cyc=1.832
+  e1k-tpot256 pair3 A: tpot=8.8450 ttft=0.2486 tok/cyc=1.832
+  e1k-tpot256 pair4 A: tpot=8.8847 ttft=0.2520 tok/cyc=1.832
+  e1k-tpot256 pair4 B: tpot=8.6771 ttft=0.2502 tok/cyc=1.832
+  -> e1k-tpot256 median gain +2.254% all_positive=True ttft -0.690% identical=True
+  e100k-tpot128 pair0 A: tpot=10.6005 ttft=27.1904 tok/cyc=2.033
+  e100k-tpot128 pair0 B: tpot=10.3950 ttft=25.0721 tok/cyc=2.033
+  e100k-tpot128 pair1 B: tpot=10.4066 ttft=25.0677 tok/cyc=2.033
+  e100k-tpot128 pair1 A: tpot=10.6622 ttft=25.0536 tok/cyc=2.033
+  e100k-tpot128 pair2 A: tpot=10.6467 ttft=25.1271 tok/cyc=2.033
+  e100k-tpot128 pair2 B: tpot=10.5012 ttft=25.2430 tok/cyc=2.033
+  e100k-tpot128 pair3 B: tpot=10.5170 ttft=25.2451 tok/cyc=2.033

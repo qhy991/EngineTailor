@@ -1,0 +1,209 @@
+{
+ "rung": "R1",
+ "switch": "perm",
+ "earlier_rungs_on": [],
+ "order": "AB BA AB BA AB",
+ "runtime": {
+  "mtp": true,
+  "mtp_depth": 2
+ },
+ "arm_a": {
+  "perm": false,
+  "regs": false,
+  "router": false,
+  "gates": false
+ },
+ "arm_b": {
+  "perm": true,
+  "regs": false,
+  "router": false,
+  "gates": false
+ },
+ "preregistration": "TASK.md section 6; runs/native-verify-small-kernel-latency-a/r1/PREREGISTRATION.md",
+ "host_before": {
+  "utc": "2026-11-26T07:20:07Z",
+  "swap_used_mb": 2596.88,
+  "thermal": "com.apple.system.thermalpressurelevel 1"
+ },
+ "experiments": [
+  {
+   "name": "e1k-tpot256",
+   "prompt": "e1k",
+   "max_tokens": 256,
+   "pairs": [
+    {
+     "pair": 0,
+     "A": 8.881892321640443,
+     "B": 8.705461274503785,
+     "gain": 0.01986412813255905,
+     "ttft_A": 0.25629316599224694,
+     "ttft_B": 0.24931133299833164,
+     "ttft_b_minus_a_over_a": -0.027241588619364553
+    },
+    {
+     "pair": 1,
+     "A": 8.87665571759035,
+     "B": 8.676577941172154,
+     "gain": 0.02253976979435097,
+     "ttft_A": 0.24935054199886508,
+     "ttft_B": 0.24923241601209156,
+     "ttft_b_minus_a_over_a": -0.0004737346300777576
+    },
+    {
+     "pair": 2,
+     "A": 8.880303105951159,
+     "B": 8.674316501984482,
+     "gain": 0.0231958978774761,
+     "ttft_A": 0.2511806659749709,
+     "ttft_B": 0.24778262499603443,
+     "ttft_b_minus_a_over_a": -0.01352827442250304
+    },
+    {
+     "pair": 3,
+     "A": 8.845015031436239,
+     "B": 8.646348039231574,
+     "gain": 0.02246089933127058,
+     "ttft_A": 0.2485814169922378,
+     "ttft_B": 0.2508838329813443,
+     "ttft_b_minus_a_over_a": 0.009262220873004422
+    },
+    {
+     "pair": 4,
+     "A": 8.884673690259019,
+     "B": 8.677090035281235,
+     "gain": 0.02336424073799967,
+     "ttft_A": 0.2519776669796556,
+     "ttft_B": 0.25023929099552333,
+     "ttft_b_minus_a_over_a": -0.006898928801784026
+    }
+   ],
+   "median_gain": 0.02253976979435097,
+   "median_b_minus_a_over_a": -0.02253976979435097,
+   "all_positive": true,
+   "ttft_median_b_minus_a_over_a": -0.006898928801784026,
+   "tokens_identical_all_runs": true,
+   "rows": [
+    {
+     "pair": 0,
+     "arm": "A",
+     "tpot_ms": 8.881892321640443,
+     "ttft_s": 0.25629316599224694,
+     "decode_s": 2.264882542018313,
+     "tokens": 256,
+     "peak_gb": 20.918560810387135,
+     "tokens_per_cycle": 1.832116788321168,
+     "cycles": 137
+    },
+    {
+     "pair": 0,
+     "arm": "B",
+     "tpot_ms": 8.705461274503785,
+     "ttft_s": 0.24931133299833164,
+     "decode_s": 2.219892624998465,
+     "tokens": 256,
+     "peak_gb": 20.918560810387135,
+     "tokens_per_cycle": 1.832116788321168,
+     "cycles": 137
+    },
+    {
+     "pair": 1,
+     "arm": "B",
+     "tpot_ms": 8.676577941172154,
+     "ttft_s": 0.24923241601209156,
+     "decode_s": 2.212527374998899,
+     "tokens": 256,
+     "peak_gb": 20.918560810387135,
+     "tokens_per_cycle": 1.832116788321168,
+     "cycles": 137
+    },
+    {
+     "pair": 1,
+     "arm": "A",
+     "tpot_ms": 8.87665571759035,
+     "ttft_s": 0.24935054199886508,
+     "decode_s": 2.263547207985539,
+     "tokens": 256,
+     "peak_gb": 20.918560810387135,
+     "tokens_per_cycle": 1.832116788321168,
+     "cycles": 137
+    },
+    {
+     "pair": 2,
+     "arm": "A",
+     "tpot_ms": 8.880303105951159,
+     "ttft_s": 0.2511806659749709,
+     "decode_s": 2.2644772920175456,
+     "tokens": 256,
+     "peak_gb": 20.918560810387135,
+     "tokens_per_cycle": 1.832116788321168,
+     "cycles": 137
+    },
+    {
+     "pair": 2,
+     "arm": "B",
+     "tpot_ms": 8.674316501984482,
+     "ttft_s": 0.24778262499603443,
+     "decode_s": 2.211950708006043,
+     "tokens": 256,
+     "peak_gb": 20.918560810387135,
+     "tokens_per_cycle": 1.832116788321168,
+     "cycles": 137
+    },
+    {
+     "pair": 3,
+     "arm": "B",
+     "tpot_ms": 8.646348039231574,
+     "ttft_s": 0.2508838329813443,
+     "decode_s": 2.2048187500040513,
+     "tokens": 256,
+     "peak_gb": 20.918560810387135,
+     "tokens_per_cycle": 1.832116788321168,
+     "cycles": 137
+    },
+    {
+     "pair": 3,
+     "arm": "A",
+     "tpot_ms": 8.845015031436239,
+     "ttft_s": 0.2485814169922378,
+     "decode_s": 2.255478833016241,
+     "tokens": 256,
+     "peak_gb": 20.918560810387135,
+     "tokens_per_cycle": 1.832116788321168,
+     "cycles": 137
+    },
+    {
+     "pair": 4,
+     "arm": "A",
+     "tpot_ms": 8.884673690259019,
+     "ttft_s": 0.2519776669796556,
+     "decode_s": 2.2655917910160497,
+     "tokens": 256,
+     "peak_gb": 20.918560810387135,
+     "tokens_per_cycle": 1.832116788321168,
+     "cycles": 137
+    },
+    {
+     "pair": 4,
+     "arm": "B",
+     "tpot_ms": 8.677090035281235,
+     "ttft_s": 0.25023929099552333,
+     "decode_s": 2.212657958996715,
+     "tokens": 256,
+     "peak_gb": 20.918560810387135,
+     "tokens_per_cycle": 1.832116788321168,
+     "cycles": 137
+    }
+   ],
+   "host_before": {
+    "utc": "2026-11-26T07:20:07Z",
+    "swap_used_mb": 2596.88,
+    "thermal": "com.apple.system.thermalpressurelevel 1"
+   },
+   "host_after": {
+    "utc": "2026-11-26T07:20:33Z",
+    "swap_used_mb": 2596.88,
+    "thermal": "com.apple.system.thermalpressurelevel 1"
+   }
+  }
+ ]
+}

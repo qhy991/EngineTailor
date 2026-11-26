@@ -1,0 +1,479 @@
+{
+ "doc": "TASK native-verify-small-kernel-latency-a, R1-R4 (copied from runs/native-verify-attention-e100k-a/evidence/tools/\nexact_check.py; run with RUNTIME_V_LM_PERM / ATTNRES_REGS / ROUTER_W16 / GATES_SGS8 on, the candidate defaults, production\ncompiled envelopes; the xattn audit is replaced by a per-call audit in a separate e1k MTP request with eager envelopes:\nevery call of the four rung kernels is also computed by the switch-off kernel and must be array_equal): exactness of the exact L-row verify (verify=\"exact\") vs L\nsequential single-token decode steps, on real state (array_equal, no tolerances).\n\nPer context (e1k, e10k, e100k): prefill exactly as native.generate (K presize), forced prefix as\ndecode steps. Then CYCLES cycles per verify length L in LS:\n  A (sequential): feed the greedy tokens t_0..t_{L-1} as L decode steps (with every visit's input\n    captured); keep logits, captures, the KV rows written per visit and the conv states after each\n    step; then rewind (KV trim + restore the conv states).\n  B (exact verify, all accepted): one forward over [t_0..t_{L-1}] with verify=\"exact\": compare\n    logits (full vocab), every visit's captured input row, every visit's KV rows and conv states\n    against A. The cache is left in B's state, so the next cycle starts from it.\n  C (rollback, once per L): rewind, verify over [t_0, ..., t_{L-2}, wrong], accept L-2 drafts,\n    Model.mtp_partial_rollback, compare KV offset + conv states with A's state after L-1 steps.\n  U (control): unit 2's envelope (verify=True) logits vs A (expected NOT bit-equal).\n\nUsage: exact_check.py OUT_JSON MODEL_DIR CTXS LS CYCLES\n",
+ "mlx": "0.32.4",
+ "flags": {
+  "RUNTIME_V_LM_PERM": true,
+  "RUNTIME_V_ATTNRES_REGS": true,
+  "RUNTIME_V_ROUTER_W16": true,
+  "RUNTIME_V_GATES_SGS8": true
+ },
+ "contexts": {
+  "e1k": {
+   "prompt_tokens": 1024,
+   "cycles": [
+    {
+     "ctx": "e1k",
+     "L": 3,
+     "cycle": 0,
+     "offset": 1027,
+     "tokens": [
+      40,
+      149951,
+      150572
+     ],
+     "unit2_logits_rows_equal": [
+      false,
+      false,
+      false
+     ],
+     "unit2_logits_max_abs": 1.2059712409973145,
+     "rollback_logits_rows_equal": [
+      true,
+      true
+     ],
+     "rollback_offset_ok": true,
+     "rollback_state_equal": true,
+     "rollback_detail": {
+      "conv_rows_equal": 576,
+      "conv_rows_differ": 0,
+      "kv_visits_equal": 48,
+      "kv_visits_differ": 0,
+      "first_state_mismatch": null
+     },
+     "exact_logits_rows_equal": [
+      true,
+      true,
+      true
+     ],
+     "exact_logits_max_abs": 0.0,
+     "first_visit_input_mismatch": null,
+     "exact_state_equal": true,
+     "exact_state_detail": {
+      "conv_rows_equal": 576,
+      "conv_rows_differ": 0,
+      "kv_visits_equal": 48,
+      "kv_visits_differ": 0,
+      "first_state_mismatch": null
+     },
+     "exact_all_equal": true
+    },
+    {
+     "ctx": "e1k",
+     "L": 3,
+     "cycle": 1,
+     "offset": 1030,
+     "tokens": [
+      149899,
+      149878,
+      152020
+     ],
+     "unit2_logits_rows_equal": [
+      false,
+      false,
+      false
+     ],
+     "unit2_logits_max_abs": 0.6907370090484619,
+     "exact_logits_rows_equal": [
+      true,
+      true,
+      true
+     ],
+     "exact_logits_max_abs": 0.0,
+     "first_visit_input_mismatch": null,
+     "exact_state_equal": true,
+     "exact_state_detail": {
+      "conv_rows_equal": 576,
+      "conv_rows_differ": 0,
+      "kv_visits_equal": 48,
+      "kv_visits_differ": 0,
+      "first_state_mismatch": null
+     },
+     "exact_all_equal": true
+    },
+    {
+     "ctx": "e1k",
+     "L": 3,
+     "cycle": 2,
+     "offset": 1033,
+     "tokens": [
+      153103,
+      11,
+      150022
+     ],
+     "unit2_logits_rows_equal": [
+      false,
+      false,
+      false
+     ],
+     "unit2_logits_max_abs": 1.2414989471435547,
+     "exact_logits_rows_equal": [
+      true,
+      true,
+      true
+     ],
+     "exact_logits_max_abs": 0.0,
+     "first_visit_input_mismatch": null,
+     "exact_state_equal": true,
+     "exact_state_detail": {
+      "conv_rows_equal": 576,
+      "conv_rows_differ": 0,
+      "kv_visits_equal": 48,
+      "kv_visits_differ": 0,
+      "first_state_mismatch": null
+     },
+     "exact_all_equal": true
+    },
+    {
+     "ctx": "e1k",
+     "L": 2,
+     "cycle": 0,
+     "offset": 1036,
+     "tokens": [
+      149904,
+      149951
+     ],
+     "unit2_logits_rows_equal": [
+      false,
+      false
+     ],
+     "unit2_logits_max_abs": 1.6052902936935425,
+     "rollback_logits_rows_equal": [
+      true
+     ],
+     "rollback_offset_ok": true,
+     "rollback_state_equal": true,
+     "rollback_detail": {
+      "conv_rows_equal": 576,
+      "conv_rows_differ": 0,
+      "kv_visits_equal": 48,
+      "kv_visits_differ": 0,
+      "first_state_mismatch": null
+     },
+     "exact_logits_rows_equal": [
+      true,
+      true
+     ],
+     "exact_logits_max_abs": 0.0,
+     "first_visit_input_mismatch": null,
+     "exact_state_equal": true,
+     "exact_state_detail": {
+      "conv_rows_equal": 576,
+      "conv_rows_differ": 0,
+      "kv_visits_equal": 48,
+      "kv_visits_differ": 0,
+      "first_state_mismatch": null
+     },
+     "exact_all_equal": true
+    },
+    {
+     "ctx": "e1k",
+     "L": 2,
+     "cycle": 1,
+     "offset": 1038,
+     "tokens": [
+      23064,
+      83
+     ],
+     "unit2_logits_rows_equal": [
+      false,
+      false
+     ],
+     "unit2_logits_max_abs": 0.38885974884033203,
+     "exact_logits_rows_equal": [
+      true,
+      true
+     ],
+     "exact_logits_max_abs": 0.0,
+     "first_visit_input_mismatch": null,
+     "exact_state_equal": true,
+     "exact_state_detail": {
+      "conv_rows_equal": 576,
+      "conv_rows_differ": 0,
+      "kv_visits_equal": 48,
+      "kv_visits_differ": 0,
+      "first_state_mismatch": null
+     },
+     "exact_all_equal": true
+    },
+    {
+     "ctx": "e1k",
+     "L": 2,
+     "cycle": 2,
+     "offset": 1040,
+     "tokens": [
+      183590,
+      149876
+     ],
+     "unit2_logits_rows_equal": [
+      false,
+      false
+     ],
+     "unit2_logits_max_abs": 1.86698579788208,
+     "exact_logits_rows_equal": [
+      true,
+      true
+     ],
+     "exact_logits_max_abs": 0.0,
+     "first_visit_input_mismatch": null,
+     "exact_state_equal": true,
+     "exact_state_detail": {
+      "conv_rows_equal": 576,
+      "conv_rows_differ": 0,
+      "kv_visits_equal": 48,
+      "kv_visits_differ": 0,
+      "first_state_mismatch": null
+     },
+     "exact_all_equal": true
+    }
+   ],
+   "all_exact": true,
+   "all_rollback_exact": true
+  },
+  "e10k": {
+   "prompt_tokens": 10240,
+   "cycles": [
+    {
+     "ctx": "e10k",
+     "L": 3,
+     "cycle": 0,
+     "offset": 10243,
+     "tokens": [
+      40,
+      149951,
+      23064
+     ],
+     "unit2_logits_rows_equal": [
+      false,
+      false,
+      false
+     ],
+     "unit2_logits_max_abs": 1.503354549407959,
+     "rollback_logits_rows_equal": [
+      true,
+      true
+     ],
+     "rollback_offset_ok": true,
+     "rollback_state_equal": true,
+     "rollback_detail": {
+      "conv_rows_equal": 576,
+      "conv_rows_differ": 0,
+      "kv_visits_equal": 48,
+      "kv_visits_differ": 0,
+      "first_state_mismatch": null
+     },
+     "exact_logits_rows_equal": [
+      true,
+      true,
+      true
+     ],
+     "exact_logits_max_abs": 0.0,
+     "first_visit_input_mismatch": null,
+     "exact_state_equal": true,
+     "exact_state_detail": {
+      "conv_rows_equal": 576,
+      "conv_rows_differ": 0,
+      "kv_visits_equal": 48,
+      "kv_visits_differ": 0,
+      "first_state_mismatch": null
+     },
+     "exact_all_equal": true
+    },
+    {
+     "ctx": "e10k",
+     "L": 3,
+     "cycle": 1,
+     "offset": 10246,
+     "tokens": [
+      83,
+      151016,
+      149878
+     ],
+     "unit2_logits_rows_equal": [
+      false,
+      false,
+      false
+     ],
+     "unit2_logits_max_abs": 2.423994779586792,
+     "exact_logits_rows_equal": [
+      true,
+      true,
+      true
+     ],
+     "exact_logits_max_abs": 0.0,
+     "first_visit_input_mismatch": null,
+     "exact_state_equal": true,
+     "exact_state_detail": {
+      "conv_rows_equal": 576,
+      "conv_rows_differ": 0,
+      "kv_visits_equal": 48,
+      "kv_visits_differ": 0,
+      "first_state_mismatch": null
+     },
+     "exact_all_equal": true
+    },
+    {
+     "ctx": "e10k",
+     "L": 3,
+     "cycle": 2,
+     "offset": 10249,
+     "tokens": [
+      151017,
+      12,
+      664
+     ],
+     "unit2_logits_rows_equal": [
+      false,
+      false,
+      false
+     ],
+     "unit2_logits_max_abs": 0.8636417388916016,
+     "exact_logits_rows_equal": [
+      true,
+      true,
+      true
+     ],
+     "exact_logits_max_abs": 0.0,
+     "first_visit_input_mismatch": null,
+     "exact_state_equal": true,
+     "exact_state_detail": {
+      "conv_rows_equal": 576,
+      "conv_rows_differ": 0,
+      "kv_visits_equal": 48,
+      "kv_visits_differ": 0,
+      "first_state_mismatch": null
+     },
+     "exact_all_equal": true
+    },
+    {
+     "ctx": "e10k",
+     "L": 2,
+     "cycle": 0,
+     "offset": 10252,
+     "tokens": [
+      12,
+      65120
+     ],
+     "unit2_logits_rows_equal": [
+      false,
+      false
+     ],
+     "unit2_logits_max_abs": 0.8614988327026367,
+     "rollback_logits_rows_equal": [
+      true
+     ],
+     "rollback_offset_ok": true,
+     "rollback_state_equal": true,
+     "rollback_detail": {
+      "conv_rows_equal": 576,
+      "conv_rows_differ": 0,
+      "kv_visits_equal": 48,
+      "kv_visits_differ": 0,
+      "first_state_mismatch": null
+     },
+     "exact_logits_rows_equal": [
+      true,
+      true
+     ],
+     "exact_logits_max_abs": 0.0,
+     "first_visit_input_mismatch": null,
+     "exact_state_equal": true,
+     "exact_state_detail": {
+      "conv_rows_equal": 576,
+      "conv_rows_differ": 0,
+      "kv_visits_equal": 48,
+      "kv_visits_differ": 0,
+      "first_state_mismatch": null
+     },
+     "exact_all_equal": true
+    },
+    {
+     "ctx": "e10k",
+     "L": 2,
+     "cycle": 1,
+     "offset": 10254,
+     "tokens": [
+      151522,
+      947
+     ],
+     "unit2_logits_rows_equal": [
+      false,
+      false
+     ],
+     "unit2_logits_max_abs": 0.6946983337402344,
+     "exact_logits_rows_equal": [
+      true,
+      true
+     ],
+     "exact_logits_max_abs": 0.0,
+     "first_visit_input_mismatch": null,
+     "exact_state_equal": true,
+     "exact_state_detail": {
+      "conv_rows_equal": 576,
+      "conv_rows_differ": 0,
+      "kv_visits_equal": 48,
+      "kv_visits_differ": 0,
+      "first_state_mismatch": null
+     },
+     "exact_all_equal": true
+    },
+    {
+     "ctx": "e10k",
+     "L": 2,
+     "cycle": 2,
+     "offset": 10256,
+     "tokens": [
+      149890,
+      149919
+     ],
+     "unit2_logits_rows_equal": [
+      false,
+      false
+     ],
+     "unit2_logits_max_abs": 0.3700954020023346,
+     "exact_logits_rows_equal": [
+      true,
+      true
+     ],
+     "exact_logits_max_abs": 0.0,
+     "first_visit_input_mismatch": null,
+     "exact_state_equal": true,
+     "exact_state_detail": {
+      "conv_rows_equal": 576,
+      "conv_rows_differ": 0,
+      "kv_visits_equal": 48,
+      "kv_visits_differ": 0,
+      "first_state_mismatch": null
+     },
+     "exact_all_equal": true
+    }
+   ],
+   "all_exact": true,
+   "all_rollback_exact": true
+  }
+ },
+ "per_call_audit": {
+  "R2_attn_res_regs": {
+   "calls": 4680,
+   "equal": 4680,
+   "first_bad": null
+  },
+  "R1_down_perm": {
+   "calls": 1776,
+   "equal": 1776,
+   "first_bad": null
+  },
+  "R4_gates_sgs8": {
+   "calls": 1776,
+   "equal": 1776,
+   "first_bad": null
+  },
+  "R3_router_w16": {
+   "calls": 1008,
+   "equal": 1008,
+   "first_bad": null
+  }
+ },
+ "audit_tokens_mtp_eq_off_prefix": true,
+ "all_exact": true,
+ "all_rollback_exact": true
+}

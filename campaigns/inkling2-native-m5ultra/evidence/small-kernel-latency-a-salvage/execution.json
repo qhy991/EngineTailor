@@ -1,0 +1,37 @@
+{
+  "schema": 2,
+  "flow": "ralph_loop",
+  "pid": 17156,
+  "workspace": "/Users/infini-studio/Research/enginetailor-native-verify-small-kernel-latency-a",
+  "deadline": 1795690149.0,
+  "resume_epic": null,
+  "epic": "/Users/infini-studio/.hmz/epics/-Users-infini-studio-Research-enginetailor-native-verify-small-kernel-latency-a/20261126T061910.164Z-507125",
+  "epic_status": "stopped",
+  "status": "stopped",
+  "started_at": 1795673950.074176,
+  "stop_file": "/Users/infini-studio/Research/enginetailor-native-verify-small-kernel-latency-a/runs/native-verify-small-kernel-latency-a/humanize/campaign.closed",
+  "turn_timeout": 7200,
+  "max_cost": 150.0,
+  "roles": {
+    "agent": {
+      "spec": "claude/sorux-cc/claude-opus-5-5[1m]:xhigh",
+      "member": "opus",
+      "session_count": 1,
+      "event_count": 129,
+      "tool_count": 92,
+      "result_count": 1,
+      "failed_count": 0,
+      "observed": true,
+      "consecutive_empty_sessions": 0
+    }
+  },
+  "manifest": "/Users/infini-studio/Research/enginetailor-native-verify-small-kernel-latency-a/runs/native-verify-small-kernel-latency-a/humanize/protected-inputs.json",
+  "active_role": "agent",
+  "progress": {
+    "status": "unreported",
+    "consecutive_no_progress": 0
+  },
+  "stop_reason": "signal:15",
+  "cleanup_survivors": [],
+  "ended_at": 1795677822.164438
+}

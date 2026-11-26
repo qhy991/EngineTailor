@@ -1,0 +1,474 @@
+diff --git a/enginetailor/models/inkling2/vendor/kernels.py b/enginetailor/models/inkling2/vendor/kernels.py
+index dce72522..327d721e 100644
+--- a/enginetailor/models/inkling2/vendor/kernels.py
++++ b/enginetailor/models/inkling2/vendor/kernels.py
+@@ -49,14 +49,23 @@ _ATTN_RES_TG = 256
+ _attn_res_kernels: dict = {}
+ 
+ 
+-def _attn_res_kernel(blocks: int, queries: int):
++def _attn_res_kernel(blocks: int, queries: int, regs: bool = False):
+     """Fused depth mixing for ``blocks`` completed blocks plus the partial sum.
+ 
+     One threadgroup per token row: dot products of every source with every
+     query, softmax over sources, then the weighted sum, without stacking the
+     sources.
++
++    ``regs`` (TASK native-verify-small-kernel-latency-a, R2, ``model_impl.RUNTIME_V_ATTNRES_REGS``;
++    decode / exact-verify rows only, ``H % TG == 0``): the same per-thread h partition
++    (h = tid + j * TG), the same ``acc += s * qv`` sequence per (source, query), the same
++    ``simd_sum`` and in-order ``red`` sum, softmax and mix expression; every phase-1 load is issued
++    into registers before the first accumulate (one load round instead of H / TG) and phase 2
++    reuses those registers instead of reloading. VERDICT candidate default ON: 720/720 real decode
++    and verify calls array_equal; 5.24 vs 6.32 us per verify call on the GPU (R0, -0.13 ms per
++    verify cycle, runs/native-verify-small-kernel-latency-a/r0/price.json).
+     """
+-    key = (blocks, queries)
++    key = (blocks, queries, bool(regs))
+     kernel = _attn_res_kernels.get(key)
+     if kernel is not None:
+         return kernel
+@@ -113,8 +122,10 @@ def _attn_res_kernel(blocks: int, queries: int):
+         }}
+     }}
+ """
++    if regs:
++        source = _attn_res_regs_source(source, srcs, loads, dots)
+     kernel = mx.fast.metal_kernel(
+-        name=f"omlx_inkling2_attn_res_{blocks}_{queries}",
++        name=f"omlx_inkling2_attn_res_{'regs_' if regs else ''}{blocks}_{queries}",
+         input_names=[*srcs, "query", "scale"],
+         output_names=["out"],
+         source=source,
+@@ -123,13 +134,56 @@ def _attn_res_kernel(blocks: int, queries: int):
+     return kernel
+ 
+ 
++def _attn_res_regs_source(source: str, srcs: list, loads: str, dots: str) -> str:
++    """``_attn_res_kernel(regs=True)``'s body: the base source with its two h loops replaced
++    (asserting string replacements, so every other line stays the base kernel's)."""
++    p1_old = f"""    for (uint h = tid; h < H; h += TG) {{
++{loads}
++        for (uint qi = 0; qi < Q; ++qi) {{
++            float qv = query[qi * H + h];
++{dots}
++        }}
++    }}
++"""
++    ld = "\n".join(f"        sv[{i}][j] = {name}[base + h];" for i, name in enumerate(srcs))
++    sreg = "\n".join(f"        float s{i} = sv[{i}][j];" for i in range(len(srcs)))
++    p1_new = f"""    constexpr uint HI = H / TG;
++    float sv[NS][HI];
++    float qq[Q][HI];
++    for (uint j = 0; j < HI; ++j) {{
++        uint h = tid + j * TG;
++{ld}
++        for (uint qi = 0; qi < Q; ++qi) qq[qi][j] = query[qi * H + h];
++    }}
++    for (uint j = 0; j < HI; ++j) {{
++{sreg}
++        for (uint qi = 0; qi < Q; ++qi) {{
++            float qv = qq[qi][j];
++{dots}
++        }}
++    }}
++"""
++    p2_old = f"""    for (uint h = tid; h < H; h += TG) {{
++{loads}
++        for (uint qi = 0; qi < Q; ++qi) {{
++            out["""
++    p2_new = f"""    for (uint j = 0; j < HI; ++j) {{
++        uint h = tid + j * TG;
++{sreg}
++        for (uint qi = 0; qi < Q; ++qi) {{
++            out["""
++    assert source.count(p1_old) == 1 and source.count(p2_old) == 1
++    return source.replace(p1_old, p1_new).replace(p2_old, p2_new)
++
++
+ _attn_res_compiled: dict = {}
+ # TASK native-decode-graph-scope-c: kill switch for the compiled attn_res_mix
+ # wrapper (default on; flipped off by the isolation harness for attribution).
+ _ATTN_RES_MIX_COMPILE = True
+ 
+ 
+-def attn_res_mix(blocks: list, partial_n: mx.array, query: mx.array, scale: float):
++def attn_res_mix(blocks: list, partial_n: mx.array, query: mx.array, scale: float,
++                 regs: bool = False):
+     """Mix unit-RMS depth sources with learned queries.
+ 
+     ``blocks`` holds [B, L, H] FP32 sources, ``partial_n`` is the current
+@@ -154,16 +208,20 @@ def attn_res_mix(blocks: list, partial_n: mx.array, query: mx.array, scale: floa
+         and mx.default_device() == mx.gpu
+         and isinstance(scale, float)
+     ):
+-        key = (len(blocks), query.shape[0], partial_n.shape[1], partial_n.dtype)
++        key = (len(blocks), query.shape[0], partial_n.shape[1], partial_n.dtype, bool(regs))
+         fn = _attn_res_compiled.get(key)
+         if fn is None:
+             fn = mx.compile(_attn_res_mix_gpu)
+             _attn_res_compiled[key] = fn
+-        return fn(len(blocks), query.shape[0], blocks, partial_n, query, scale)
+-    return _attn_res_mix_gpu(len(blocks), query.shape[0], blocks, partial_n, query, scale)
++        return fn(len(blocks), query.shape[0], blocks, partial_n, query, scale, bool(regs))
++    return _attn_res_mix_gpu(len(blocks), query.shape[0], blocks, partial_n, query, scale, bool(regs))
+ 
+ 
+-def _attn_res_mix_gpu(blocks: int, queries: int, block_list: list, partial_n, query, scale):
++_ATTN_RES_REGS_MAX_ROWS = 8  # decode (1) and the exact verify (L <= 8); prefill keeps the base kernel
++
++
++def _attn_res_mix_gpu(blocks: int, queries: int, block_list: list, partial_n, query, scale,
++                      regs: bool = False):
+     if mx.default_device() != mx.gpu:
+         src = mx.stack([*block_list, partial_n], axis=-2)
+         logits = (src @ query.T) * scale
+@@ -171,7 +229,8 @@ def _attn_res_mix_gpu(blocks: int, queries: int, block_list: list, partial_n, qu
+         return w.swapaxes(-1, -2) @ src
+     b, length, hidden = partial_n.shape
+     rows = b * length
+-    kernel = _attn_res_kernel(blocks, queries)
++    regs = bool(regs) and length <= _ATTN_RES_REGS_MAX_ROWS and hidden % _ATTN_RES_TG == 0
++    kernel = _attn_res_kernel(blocks, queries, regs)
+     out = kernel(
+         inputs=[
+             *[x.astype(mx.float32) for x in block_list],
+@@ -776,6 +835,50 @@ def _gemv_params(n_out: int, k: int) -> tuple:
+     return bm, bn, sm, sn, tm, tn
+ 
+ 
++# TASK native-verify-small-kernel-latency-a, R3 (``model_impl.RUNTIME_V_ROUTER_W16``): the exact
++# verify's FP32 router gemv read from its BF16 copy (the checkpoint's router weights are BF16
++# values; ``static_cast`` into the FP32 ``inter`` register is the exact widening) with TM = 1 (one
++# output row per thread; a row's chain does not depend on TM: same K slice per lane, same FMA
++# order, same shuffle_down tree and threadgroup reduction).
++_MULTIROW_MATP = "    const device T* matp = mat + size_t(out_row) * matrix_ld;\n"
++assert _MULTIROW_GEMV_SOURCE.count(_MULTIROW_MATP) == 1
++_MULTIROW_GEMV_W16_SOURCE = _MULTIROW_GEMV_SOURCE.replace(
++    _MULTIROW_MATP, "    const device bfloat* matp = mat + size_t(out_row) * matrix_ld;\n")
++_multirow_gemv_w16_kernel = None
++
++
++def multirow_gemv_router16(w: mx.array, w16: mx.array, x: mx.array) -> mx.array:
++    """``multirow_gemv(w, x, widen=True)`` for the FP32 router ``w`` [E, K] with ``w16`` its exact BF16
++    copy; array_equal to it. VERDICT candidate default ON (TASK native-verify-small-kernel-latency-a, R3;
++    exact verify only): 144/144 real verify calls array_equal; GPU 8.10 -> 5.72 us per call (R0
++    ``w16_tm1``, cold weights, -0.11 ms per verify cycle)."""
++    global _multirow_gemv_w16_kernel
++    if _multirow_gemv_w16_kernel is None:
++        _multirow_gemv_w16_kernel = mx.fast.metal_kernel(
++            name="et_inkling2_multirow_gemv_w16",
++            input_names=["mat", "vec"],
++            output_names=["out"],
++            source=_MULTIROW_GEMV_W16_SOURCE,
++        )
++    n_out, k = w.shape
++    rows = x.shape[0]
++    bm, bn, sm, sn, _, tn = _gemv_params(n_out, k)
++    tm = 1
++    per_tgp = bm * sm * tm
++    threads = 32 * bn * bm
++    n_tgp = (n_out + per_tgp - 1) // per_tgp
++    xin = x if mx.issubdtype(x.dtype, mx.floating) else x.astype(mx.float32)
++    return _multirow_gemv_w16_kernel(
++        inputs=[w16, xin],
++        template=[("T", mx.float32), ("R", rows), ("IN", k), ("OUT", n_out), ("BM", bm), ("BN", bn),
++                  ("SM", sm), ("SN", sn), ("TM", tm), ("TN", tn)],
++        grid=(n_tgp * threads, 1, 1),
++        threadgroup=(threads, 1, 1),
++        output_shapes=[(rows, n_out)],
++        output_dtypes=[mx.float32],
++    )[0]
++
++
+ def multirow_gemv(w: mx.array, x: mx.array, widen: bool = False) -> mx.array:
+     """``x @ w.T`` for ``x`` [R, K] (R small), each row bit-equal to the 1-row MLX gemv.
+ 
+@@ -1093,6 +1196,111 @@ def loopmix_tail_supported(z: mx.array, w_down: mx.array, w_gates: mx.array, x:
+     )
+ 
+ 
++# TASK native-verify-small-kernel-latency-a, R1 (``model_impl.RUNTIME_V_LM_PERM``): the down kernel
++# reading a once-permuted BF16 copy. R0 (runs/native-verify-small-kernel-latency-a/r0/price.json): the
++# stock kernel is bound by its weight loads (a copy with the weight loads replaced by constants is
++# 2.3x faster; removing the shuffle tree or the vector loads changes nothing; more threadgroups, deeper
++# U, TN 2, staging the row in threadgroup memory and all R rows per threadgroup were neutral or
++# slower). Each lane reads one 2-byte value per K row, 128 bytes apart. The permuted copy
++#   P[b, g, j, t * 4 + cn, v] = W[b, (2 j + v / 4) * 32 + t * 4 + v % 4, g * 4 + cn],  v = 0..7
++# puts lane (thrM t, thrN cn) of simdgroup g's K sequence (k = t * TM + i * blockM + tm, i outer,
++# tm inner: the stock order) in 16-byte chunks, the 32 lanes of a chunk in 512 contiguous bytes.
++# Only the load addresses change: every column keeps the stock per-lane FMA sequence (same values,
++# same order, ``result += vc * inter``), the shuffle tree, the partner exchange and the epilogue.
++_LOOPMIX_ACC_PERM = """
++    thread float result[TN];
++    for (int tn = 0; tn < TN; tn++) {
++      result[tn] = 0;
++    }
++    constexpr int NJ = n_iter / 2;
++    for (int j0 = 0; j0 < NJ; j0 += U) {
++      thread uint4 wv[U];
++      thread float vc[U][8];
++      for (int u = 0; u < U; u++) {
++        wv[u] = pp[(j0 + u) * 32];
++        for (int v = 0; v < 8; v++) {
++          vc[u][v] = vecp[thrM * TM + (2 * (j0 + u) + v / 4) * blockM + (v % 4)];
++        }
++      }
++      for (int u = 0; u < U; u++) {
++        for (int v = 0; v < 8; v++) {
++          const uint wd = wv[u][v / 2];
++          thread float inter[TN];
++          inter[0] = (v % 2 == 0) ? as_type<float>(wd << 16) : as_type<float>(wd & 0xFFFF0000u);
++          for (int tn = 0; tn < TN; tn++) {
++            result[tn] += vc[u][v] * inter[tn];
++          }
++        }
++      }
++    }
++    for (int tn = 0; tn < TN; tn++) {
++      for (ushort sm = (SM / 2); sm >= 1; sm >>= 1) {
++        result[tn] += simd_shuffle_down(result[tn], SN * sm);
++      }
++    }
++"""
++_LOOPMIX_DOWN_MATP = "    const device bfloat* matp = mat + size_t(b) * K * N + out_col;\n"
++assert _LOOPMIX_DOWN_PAIR_SOURCE.count(_LOOPMIX_DOWN_MATP) == 1
++assert _LOOPMIX_DOWN_PAIR_SOURCE.count(_LOOPMIX_ACC) == 1
++_LOOPMIX_DOWN_PERM_SOURCE = _LOOPMIX_DOWN_PAIR_SOURCE.replace(
++    _LOOPMIX_DOWN_MATP,
++    "    const device uint4* pp = (const device uint4*)(mat) + (size_t(b) * (N / 4) + sg) * (K / 64) * 32"
++    " + simd_lid;\n",
++).replace(_LOOPMIX_ACC, _LOOPMIX_ACC_PERM)
++_LOOPMIX_PERM_U = 6
++_LOOPMIX_PERM_SGS = 2
++_loopmix_perm_kernel = None
++
++
++def loopmix_perm_supported(z: mx.array, w16: mx.array) -> bool:
++    """``loopmix_down_pair_perm`` predicates: TN 1 launch, K a multiple of 64 * U (the chunked
++    K sequence), N a multiple of 4 * SGS."""
++    if w16.ndim != 3:
++        return False
++    k, n_cols = w16.shape[1], w16.shape[2]
++    return (
++        k % 64 == 0 and (k // 64) % _LOOPMIX_PERM_U == 0
++        and n_cols % 4 == 0 and (n_cols // 4) % _LOOPMIX_PERM_SGS == 0
++    )
++
++
++def loopmix_perm_weight(w16: mx.array) -> mx.array:
++    """[B, K, N] BF16 -> the [B, N / 4, K / 64, 32, 4] uint32 permuted copy (8 BF16 per lane chunk) read
++    by ``loopmix_down_pair_perm``; a pure re-layout of the same BF16 values."""
++    b, k, n = w16.shape
++    ni = k // 32
++    p = w16.reshape(b, ni // 2, 2, 8, 4, n // 4, 4).transpose(0, 5, 1, 3, 6, 2, 4)
++    return mx.contiguous(p).reshape(b, n // 4, ni // 2, 32, 8).view(mx.uint32)
++
++
++def loopmix_down_pair_perm(z: mx.array, w16: mx.array, perm: mx.array) -> mx.array:
++    """``loopmix_down_pair(z, w16)`` read from ``perm = loopmix_perm_weight(w16)``; array_equal to it.
++    VERDICT candidate default ON (TASK native-verify-small-kernel-latency-a, R1,
++    ``model_impl.RUNTIME_V_LM_PERM``; decode and exact-verify ``_mix_messages`` only): 288/288 real
++    decode/verify calls array_equal; GPU 11.72 -> 5.49 us per verify call, 11.01 -> 5.33 us per
++    decode call (R0 ``perm_s2_u6``, -0.30 ms per verify cycle)."""
++    global _loopmix_perm_kernel
++    if _loopmix_perm_kernel is None:
++        _loopmix_perm_kernel = mx.fast.metal_kernel(
++            name="et_inkling2_loopmix_down_perm",
++            input_names=["mat", "vec"],
++            output_names=["out"],
++            source=_LOOPMIX_DOWN_PERM_SOURCE,
++        )
++    b2, rows, k = z.shape
++    n_cols = w16.shape[2]
++    sgs_total = n_cols // 4
++    sgs = _LOOPMIX_PERM_SGS
++    return _loopmix_perm_kernel(
++        inputs=[perm, z],
++        template=[("R", rows), ("K", k), ("N", n_cols), ("U", _LOOPMIX_PERM_U), ("TN", 1), ("SGS", sgs)],
++        grid=(sgs_total * 64, (b2 // 2) * rows, 1),
++        threadgroup=(64 * sgs, 1, 1),
++        output_shapes=[(b2 // 2, rows, n_cols)],
++        output_dtypes=[mx.float32],
++    )[0]
++
++
+ def loopmix_down_pair(z: mx.array, w16: mx.array) -> mx.array:
+     """``loopmix_gemv_t(z, w16).reshape(n, 2, R, N).sum(1).astype(bf16).astype(f32)`` in one
+     launch for ``z`` [2n, R, K] FP32 and ``w16`` [2n, K, N] BF16; returns [n, R, N] FP32,
+@@ -1113,15 +1321,23 @@ def loopmix_down_pair(z: mx.array, w16: mx.array) -> mx.array:
+     )[0]
+ 
+ 
+-def loopmix_gates_mix(low: mx.array, w16: mx.array, x: mx.array, message: mx.array) -> mx.array:
++def loopmix_gates_mix(low: mx.array, w16: mx.array, x: mx.array, message: mx.array,
++                      sgs: int | None = None) -> mx.array:
+     """``gates = loopmix_gemv_t(low, w16)``, then ``(1 - tanh(gates[..., H:])) * x +
+     tanh(gates[..., :H]) * message`` in one launch for ``low`` [n, R, K] FP32, ``w16`` [n, K, 2H]
+     BF16 and ``x`` / ``message`` [n, B, L, H] FP32 (views fine); returns a contiguous
+     [n, B, L, H] FP32 array, array_equal to that stock chain. VERDICT candidate default ON (TASK
+-    native-verify-glue-fusion-exact-b, R2, see ``loopmix_down_pair``; ``model_impl.RUNTIME_G_LTAIL``)."""
++    native-verify-glue-fusion-exact-b, R2, see ``loopmix_down_pair``; ``model_impl.RUNTIME_G_LTAIL``).
++
++    ``sgs`` (TASK native-verify-small-kernel-latency-a, R4, ``model_impl.RUNTIME_V_GATES_SGS8``): the
++    simdgroups per half in one threadgroup; it only groups columns into threadgroups (a column's
++    lanes, sequence and partner are unchanged). VERDICT NOT RUN (default off): 288/288 real decode/verify
++    calls array_equal at SGS 8; GPU 6.40 -> 5.38 us per verify call, 4.07 -> 3.87 us per decode call (R0),
++    -0.049 ms per verify cycle, below the paired protocol's resolution, so not paired or enabled."""
+     n, rows, k = low.shape
+     h = x.shape[-1]
+-    u, tn, sgs, sgs_half = _loopmix_launch(k, h)
++    u, tn, sgs0, sgs_half = _loopmix_launch(k, h)
++    sgs = sgs if (sgs and sgs_half % sgs == 0) else sgs0
+     return _loopmix_tail_kernel("gates")(
+         inputs=[w16, low, x, message],
+         template=[("R", rows), ("K", k), ("N", 2 * h), ("HH", h), ("U", u), ("TN", tn),
+diff --git a/enginetailor/models/inkling2/vendor/model_impl.py b/enginetailor/models/inkling2/vendor/model_impl.py
+index cd0aff87..abb281c3 100644
+--- a/enginetailor/models/inkling2/vendor/model_impl.py
++++ b/enginetailor/models/inkling2/vendor/model_impl.py
+@@ -406,11 +406,30 @@ class Inkling2MoE(nn.Module):
+         self.router_bias = mx.zeros((args.n_routed_experts,), dtype=mx.float32)
+         self.experts = Inkling2Experts(args, w13_spec, w2_spec)
+ 
++    def _router_prepare(self):
++        """TASK native-verify-small-kernel-latency-a, R3: the router weight's BF16 copy, once, eagerly
++        (outside any compiled trace), kept only when it is exactly the FP32 weight."""
++        w = self.router_weight
++        ent = _RW16.get(id(w))
++        if ent is not None and ent[0] is w:
++            return
++        w16 = w.astype(mx.bfloat16)
++        exact = mx.array_equal(w16.astype(mx.float32), w)
++        mx.eval(exact, w16)
++        _RW16[id(w)] = (w, w16 if bool(exact.item()) else None)
++
+     def route(self, x: mx.array, exact: bool = False):
+         if exact and x.shape[0] > 1:
+             # Exact MTP verify (TASK native-mtp-exact-verify-a): each row's router logits
+             # are the 1-row FP32 gemv's (an M = L gemm is not bit-equal to it).
+-            if RUNTIME_G_FOLD and mx.issubdtype(x.dtype, mx.floating):
++            ent = _RW16.get(id(self.router_weight)) if RUNTIME_V_ROUTER_W16 else None
++            if (
++                ent is not None and ent[0] is self.router_weight and ent[1] is not None
++                and mx.issubdtype(x.dtype, mx.floating)
++            ):
++                # TASK native-verify-small-kernel-latency-a, R3 (``RUNTIME_V_ROUTER_W16``).
++                logits = kernels.multirow_gemv_router16(self.router_weight, ent[1], x)
++            elif RUNTIME_G_FOLD and mx.issubdtype(x.dtype, mx.floating):
+                 # TASK native-verify-glue-fusion-exact-a, R4: the kernel widens the bf16 rows
+                 # in registers (exact, the AsType's values) instead of an AsType launch.
+                 logits = kernels.multirow_gemv(self.router_weight, x, widen=True)
+@@ -442,7 +461,19 @@ class AttnResQuery(nn.Module):
+ 
+         Returns [B, L, Q, H] FP32 mixtures.
+         """
+-        return kernels.attn_res_mix(blocks, partial_n, self.query, self.scale)
++        return kernels.attn_res_mix(blocks, partial_n, self.query, self.scale,
++                                    regs=RUNTIME_V_ATTNRES_REGS)
++
++
++def _loopmix_down(z, w16):
++    """The fused down product of ``_mix_messages`` (R1 ``RUNTIME_V_LM_PERM``: the permuted copy)."""
++    if RUNTIME_V_LM_PERM and len(w16) > 2 and w16[2] is not None:
++        return kernels.loopmix_down_pair_perm(z, w16[0], w16[2])
++    return kernels.loopmix_down_pair(z, w16[0])
++
++
++def _gates_sgs():
++    return 8 if RUNTIME_V_GATES_SGS8 else None
+ 
+ 
+ def _mix_messages(x, message, down, gain_forget, rows_cut=False, w16=None):
+@@ -517,8 +548,8 @@ def _mix_messages(x, message, down, gain_forget, rows_cut=False, w16=None):
+         ):
+             # TASK native-verify-glue-fusion-exact-b, R2 (``RUNTIME_G_LTAIL``): the tail in two
+             # launches (down + half Sum + bf16 round trip; gain/forget + tanh mix).
+-            low = kernels.loopmix_down_pair(z.reshape(2 * n, rows, hidden), w16[0])
+-            return kernels.loopmix_gates_mix(low, w16[1], x, message)
++            low = _loopmix_down(z.reshape(2 * n, rows, hidden), w16)
++            return kernels.loopmix_gates_mix(low, w16[1], x, message, sgs=_gates_sgs())
+         if use16:
+             low = kernels.loopmix_gemv_t(z.reshape(2 * n, rows, hidden), w16[0])
+         else:
+@@ -542,8 +573,8 @@ def _mix_messages(x, message, down, gain_forget, rows_cut=False, w16=None):
+         z = z.astype(mx.bfloat16).astype(mx.float32).reshape(2 * n, rows, hidden)
+     if use16 and RUNTIME_G_LTAIL and kernels.loopmix_tail_supported(z, w16[0], w16[1], x, message):
+         # TASK native-verify-glue-fusion-exact-b, R2 (``RUNTIME_G_LTAIL``): single-token decode.
+-        low = kernels.loopmix_down_pair(z, w16[0])
+-        return kernels.loopmix_gates_mix(low, w16[1], x, message)
++        low = _loopmix_down(z, w16)
++        return kernels.loopmix_gates_mix(low, w16[1], x, message, sgs=_gates_sgs())
+     if use16:
+         low = kernels.loopmix_gemv_t(z, w16[0])
+     else:
+@@ -1489,6 +1520,45 @@ def set_glue_ltail(model, on: bool) -> None:
+         layer._build_compiled()
+ 
+ 
++# TASK native-verify-small-kernel-latency-a: four exact restructurings of the latency-bound small
++# kernels of the decode step and the exact verify (R0: runs/native-verify-small-kernel-latency-a/r0/
++# price.json, GPU time per call from GPU-ahead dependent chains of real recorded calls). Each output
++# keeps its arithmetic sequence; prefill never reaches them. The choices are traced into the decode
++# and exact-verify envelopes, so flip them with ``set_small_kernels`` (drops every compiled trace).
++# * R1 ``RUNTIME_V_LM_PERM``: the loop-mix down product reads a once-permuted BF16 copy
++#   (``kernels.loopmix_down_pair_perm``; 16-byte coalesced chunks of each lane's K sequence).
++# * R2 ``RUNTIME_V_ATTNRES_REGS``: attn_res issues every phase-1 load before the first accumulate
++#   and reuses the registers in phase 2 (``kernels._attn_res_kernel(regs=True)``).
++# * R3 ``RUNTIME_V_ROUTER_W16``: the exact verify's FP32 router gemv from its exact BF16 copy, TM 1
++#   (``kernels.multirow_gemv_router16``).
++# * R4 ``RUNTIME_V_GATES_SGS8``: the loop-mix gates kernel with 8 simdgroups per half. VERDICT NOT RUN,
++#   default OFF: exact (288/288 R0 calls, 1776/1776 audited calls) but its R0 price, -0.049 ms per verify
++#   cycle (~0.22 % of an e1k cycle), is inside the paired protocol's e1k pair spread; dropped from the
++#   paired plan before any run (runs/native-verify-small-kernel-latency-a/r1/PREREGISTRATION.md).
++# VERDICTs: see each kernel's docstring and the rung records in the task's RESULT.md.
++RUNTIME_V_LM_PERM = True
++RUNTIME_V_ATTNRES_REGS = True
++RUNTIME_V_ROUTER_W16 = True
++RUNTIME_V_GATES_SGS8 = False
++_RW16: dict = {}
++
++
++def set_small_kernels(model, perm: bool | None = None, regs: bool | None = None,
++                      router: bool | None = None, gates: bool | None = None) -> None:
++    """Flip the R1-R4 switches above and drop every compiled trace (A/B harness, identity runs)."""
++    global RUNTIME_V_LM_PERM, RUNTIME_V_ATTNRES_REGS, RUNTIME_V_ROUTER_W16, RUNTIME_V_GATES_SGS8
++    if perm is not None:
++        RUNTIME_V_LM_PERM = bool(perm)
++    if regs is not None:
++        RUNTIME_V_ATTNRES_REGS = bool(regs)
++    if router is not None:
++        RUNTIME_V_ROUTER_W16 = bool(router)
++    if gates is not None:
++        RUNTIME_V_GATES_SGS8 = bool(gates)
++    for layer in model.layers:
++        layer._build_compiled()
++
++
+ # TASK native-verify-glue-fusion-exact-b, R3: ``Inkling2Layer._pre`` on the single-token decode and
+ # the exact verify passes the loop controllers' [3, B, L, H] input as a view of the attn_res
+ # mixture (full-attention visits: ``mixed[:, :, :3].transpose(2, 0, 1, 3)``; sliding visits: the one
+@@ -1621,6 +1691,8 @@ class Inkling2Layer(nn.Module):
+         if made:
+             mx.eval(made)
+         self._lm_prepare()
++        if isinstance(self.mlp, Inkling2MoE):
++            self.mlp._router_prepare()
+         self._pc_ready = True
+ 
+     def _lm_prepare(self):
+@@ -1644,7 +1716,13 @@ class Inkling2Layer(nn.Module):
+             (mx.contiguous(d16[:3].reshape(6, h, r)), mx.contiguous(g16[:3])),
+             (mx.contiguous(d16[3:].reshape(2 * (n - 3), h, r)), mx.contiguous(g16[3:])),
+         )
+-        mx.eval(exact, parts)
++        # TASK native-verify-small-kernel-latency-a, R1: the down kernel's permuted copy (a re-layout
++        # of the same BF16 values; ``RUNTIME_V_LM_PERM`` picks it at trace time).
++        parts = tuple(
++            (d, g, kernels.loopmix_perm_weight(d) if kernels.loopmix_perm_supported(d, d) else None)
++            for d, g in parts
++        )
++        mx.eval(exact, [a for part in parts for a in part if a is not None])
+         ok = bool(exact.item())
+         _LM16_CHECK[self.layer_idx] = ok
+         _LM16[id(down)] = (down, parts if ok else None)

@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "slug": "native-verify-small-kernel-latency-a",
+  "candidate_commit": "8b5661da7734727ee849b15e41ea3af41ca36002",
+  "used_worker_draft": false,
+  "handoff_passed": false,
+  "handoff_reason": "worker branch has no commit after .task-base",
+  "execution_status": "failed"
+}

@@ -1,0 +1,3 @@
+ enginetailor/models/inkling2/vendor/kernels.py    | 240 ++++++++++++++++++++--
+ enginetailor/models/inkling2/vendor/model_impl.py |  92 ++++++++-
+ 2 files changed, 313 insertions(+), 19 deletions(-)
