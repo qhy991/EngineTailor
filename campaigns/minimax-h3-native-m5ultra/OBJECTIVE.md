@@ -14,14 +14,14 @@ Modelled on `campaigns/inkling2-native-m5ultra/OBJECTIVE.md`.
 | Model | `MiniMaxAI/MiniMax-H3`, variant FL2VA, original BF16 (`~/ApxInf-Model/MiniMax-H3`). Hub revision: TBD (pinned by the bring-up task) |
 | Hardware | 1× Apple M5 Ultra (Mac17,15, `applegpu_g17d`), 80 GPU cores, 96 GB unified memory, macOS 27.0, Metal 4 |
 | Engine | **EngineTailor's in-tree engine** at `enginetailor/models/minimax_h3/`. It is the vendored `antirez/h3.c` at `8974cc05` (MIT, `vendor/VENDOR.md`), built by `build.py` and driven by `runner.py`. The inference path is C/Objective-C/Metal, with no Python in it |
-| Workload | Three frozen cells: `t2v-512` (512×512×22), `t2v-864` (864×480×56), `fl2va-512` (512×512×22, frozen anchors). All run 20 steps, seed 42, h3.c exact defaults, one video per fresh process, page cache warm (`testdata/h3-cases.json`) |
+| Workload | The owner's micro-drama 《第十七层晴光》 episode 2 highlight (2026-11-26), frozen as six 22-frame cells in `testdata/h3-cases.json`: `s1-establish` (t2v 896×512), `s2-conflict`, `s3-intervene`, `s5-realize`, `s6-night` (fl2va 896×512, frozen first-frame anchors), `s4-water` (fl2va 1344×768, the 768p axis). The FL2VA shots chain from the two frozen character references or from the previous shot's last frame. All run 20 steps, seed 42, h3.c exact defaults, one video per fresh process, page cache warm |
 
 ## Goal
 
 **Beat unmodified h3.c's end-to-end generation time on this workload through operator, kernel and
 runtime work, without changing the output beyond the calibrated bar.**
 
-- **Primary metric:** `suite_generate_s`, the sum over the three cells of the median fresh-process
+- **Primary metric:** `suite_generate_s`, the sum over the six shots of the median fresh-process
   wall time.
 - **Baseline:** unmodified h3.c `8974cc05` built by the lane.
   - `suite_generate_s` = TBD s, stored once by the bring-up task. It is never re-measured by a
@@ -42,18 +42,25 @@ baseline build** (the D1 commit) out of tree with the lane's `build.py`, and run
 (AB, BA, AB) in the same window. Video generation is thermally sensitive here, so a same-window paired comparison
 is the claim, not numbers stored days earlier. The ledger records every trial, failures included.
 
-**Tiers:**
-- `fast`: `t2v-512`, 2 pairs (~3 min). Screening only, never admission.
-- `full`: all three cells, 3 pairs each (~15 min).
+**Tiers** (owner budgets, 2026-11-26: `fast` ≤ 20 min, `full` ≤ 50 min — iteration speed matters more
+than the script's full length here, so every judged shot is 22 frames):
+- `fast`: `s1-establish` + `s3-intervene`, 2 pairs each. Screening only, never admission.
+- `full`: all six shots, 2 pairs (AB/BA) each. Admission.
+- The script-length long takes (1344×768, 243 frames for `s1`, 362 for the others; 36–53 min each, measured)
+  are **milestone-only**: the manager runs one or two of them at a milestone to check that a win holds at
+  production shape. They never enter `suite_generate_s` and are never part of a candidate's judgement.
 
 **Correctness** (every run, `gate.judge_cell` against the frozen capture; campaign gate module
 `enginetailor.models.minimax_h3.gate_judge` re-derives the judge's ADMITTED receipt):
 - **E:** frames byte-identical to the frozen capture. Sufficient on its own.
-- **N:** per-cell min/mean PSNR and SSIM against the capture, above the bars the owner approved in
-  the bring-up task. The bring-up task calibrates them from positive controls (`--ssd-streaming`,
-  `--use-int8-row-fc2`, the `--use-slower-*` fallbacks) and negative controls (`--layers 40
-  --reuse 3 --core-reuse 6`, seed 43, a corrupted weight read).
-  - If the bring-up task found Layer N unusable, only E-exact candidates are admissible.
+- **N: not available.** The bring-up task calibrated Layer N from positive controls
+  (`--ssd-streaming`, `--use-int8-row-fc2`, the `--use-slower-*` fallbacks) and negative controls
+  (`--layers 40 --reuse 3 --core-reuse 6`, seed 43, a corrupted weight read) and found it unusable:
+  20-step diffusion turns any numerics change into a different valid sample (~25 dB PSNR), so a
+  numeric bar cannot separate a good optimization from a bad one. **Only E-exact candidates are
+  admissible** (`runs/minimax-h3-native-engine/layer-n/LAYER-N.md`).
+- **`--use-int8-row-fc2`** is therefore also unavailable by default: it changes arithmetic and
+  cannot clear E.
 - **S:** frame count, dimensions, no NaN or constant frames, clean exit.
 
 **`ADMITTED`** requires all of:
@@ -61,7 +68,7 @@ is the claim, not numbers stored days earlier. The ledger records every trial, f
 - S;
 - no cell slower than its paired baseline by more than `noise.cell` (judge config);
 - suite gain above `noise.suite` = **max(3%, 3 × A/A suite drift)**, set in the hash-pinned judge config from the
-  bring-up twin.
+  bring-up A/A twin at the six-shot 22-frame shape.
 
 **WIN** = ADMITTED with a suite gain of at least 5%.
 
@@ -124,7 +131,7 @@ Every trial gets a reviewable artifact: the first/middle/last frame PNGs per cel
 
 **Candidate directions** are ranked once the bring-up profile exists; see
 `OPTIMIZATION-COVERAGE.md`. Each is a hypothesis with a falsifier, not a plan:
-1. **Load / first touch** (`t2v-*`, fresh process). Weight mapping and Qwen streaming may
+1. **Load / first touch** (every cell, fresh process; weighted by the 22-frame shape). Weight mapping and Qwen streaming may
    dominate warm runs too. Lever: prefetch order, mapping granularity, overlap of DiT mapping
    with text encoding. Falsifier: the warm-cache stage split shows load < 10% of the cell.
 2. **Denoise compute.** Lever: the kernel that dominates the `.gputrace`, judged against Neural
@@ -142,7 +149,7 @@ Every trial gets a reviewable artifact: the first/middle/last frame PNGs per cel
   - Every model load, bench and profile goes through the judge or holds
     `/tmp/enginetailor-metal.lock`.
   - This campaign never measures while another campaign's judge serves. The inkling2 native
-    window closes at `2026-11-24T10:31:29Z`.
+    window closed on `2026-11-24T10:31:29Z`; no other campaign holds the GPU as of 2026-11-26.
 - **Memory.**
   - Each engine process may reach at most 84 GB of physical footprint.
   - Swap growth stays within 2 GB per trial.

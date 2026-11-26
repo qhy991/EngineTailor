@@ -1,5 +1,20 @@
 # RESULT — minimax-h3-native-engine (bring-up, owner-reviewed lane conversion)
 
+> **Workload replaced 2026-11-26 (owner).** The frozen workload is now the owner's micro-drama
+> 《第十七层晴光》 ep.2: six 22-frame cells (`s1-establish` … `s6-night`, `testdata/h3-cases.json`
+> schema v2) with chained first-frame anchors, judged at 22 frames so a candidate can be measured in
+> minutes. The bring-up capture and anchors of the first draft (a three-cell RSI story) are archived
+> under `testdata/archive/`, and **every cell-specific number below refers to those archived cells**,
+> not to the current suite. Long takes (1344×768, 243/362 frames) are milestone-only.
+>
+> Status of the replacement: the freeze of the v2 capture was started twice and stopped partway —
+> the second time because the owner asked for the GPU back (`testdata/h3-baseline-capture.json` and
+> the reference store still hold the v1 RSI capture, which `testdata/archive/` also keeps a copy of).
+> So the v2 per-cell medians, the v2 suite total and the v2 A/A noise are **not yet measured**, and
+> no A/A twin has run at the 22-frame shape. Everything about the engine, D1, the gate mechanics and
+> the Layer N verdict below is independent of the workload and still stands.
+
+
 Branch `owner/minimax-h3-native-engine` (not merged to main by owner decision). Commits 732e0f9b → 9fd52a1e (Stage A)
 → 8173587d (judge) → 7719b159 (Layer N tools) → 93e9c580 (768p cells).
 

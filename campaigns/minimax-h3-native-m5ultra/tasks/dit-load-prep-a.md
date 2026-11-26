@@ -33,7 +33,7 @@ optimization_intake_path: "targets/minimax-h3-native-m5ultra-v1/ecosystem/intake
 optimization_intake_sha256: "972c4cc80acc72c69e9136b4f336d821b4adbe648e8b042bcc478fe5d2e8c410"
 ecosystem_candidate_ids: "h3c"
 win_bar: "ENABLE = an ADMITTED full-tier minimax_h3_judge trial on the exact candidate commit: every candidate run byte-identical to the frozen capture, no cell slower than its paired baseline by more than noise.cell, suite gain > noise.suite (paired AB/BA against the pinned baseline build); cite the ledger trial number. WIN = the same with >= 5% suite gain"
-headroom_citation: "bench + 768p probe (warm, frozen cells, 2026-11-24): DiT load is 14.4-14.9 s in every cell, independent of resolution = 73 s of a ~779 s wall-time-weighted suite (9.4%); in it encode 0.04-0.28 s, wait 11.5-12.7 s, root-gpu 0.25-0.27 s, alloc 80-81 GiB; load_core re-quantizes every block to int8 on the GPU in every process (h3_dit.c quantize_block_* -> h3_gpu_quantize_weight_int8); the text encoder (4.9-5.1 s per cell) runs strictly before it although only refine_text needs its output"
+headroom_citation: "bring-up profile (warm, fresh process): DiT load is 12.2-14.9 s in every cell and stage, essentially independent of resolution (1344x768x243 long-take probe: 12.68 s; old 512-1344 cells: 12.19-14.52 s), because load_core re-quantizes every block to int8 on the GPU in every process (h3_dit.c quantize_block_* -> h3_gpu_quantize_weight_int8) after mapping the weights; inside it wait is 11.5-12.7 s against encode 0.04-0.28 s and root-gpu 0.25-0.27 s. The Qwen text encoder (4.8-5.1 s per cell) runs strictly before it although only refine_text consumes its output. At the frozen 22-frame shape a cell is expected to be ~35-45 s, so the ~18 s of per-process fixed cost is expected to be on the order of half of every cell -- the largest single measured lever in the suite. Share of the suite is unset until the freeze's per-cell medians exist (freeze paused at the owner's request, 2026-11-26)"
 budget_limit: "one bounded hmz worker task; worker_wall_minutes as declared; no self-extension"
 gate_module: enginetailor.models.minimax_h3.gate_judge
 gate_command: "python -m enginetailor.models.minimax_h3.gate_judge"
@@ -100,7 +100,10 @@ stands only if quantization plus mapping is the majority of the phase.
   measure the cache, and whether it is admissible is an owner decision, not a worker one.
 - Turning off int8 (`--use-slower-bf16-*`). That changes the output.
 
-**Expected gain.** A combined 4-8 s per cell, about 20-40 s of a ~779 s suite, which is 2.6-5%. Small cells gain the most (up to ~20% of t2v-512). This is below or near the 3% suite bar on its own, so plan to combine it with another exact win if needed.
+**Expected gain.** A combined 4-8 s per fresh process, and at the 22-frame shape that is on the order
+of 10-20% of a single cell, so the suite-level gain is expected to be several times the 3% bar rather
+than near it. The suite share is not stated as a number until the freeze's medians are in; state the
+measured per-cell load time in the task's own stage split, not this estimate.
 
 **Falsifiers:**
 - The attribution shows quantization plus mapping below 50% of the load phase.
@@ -126,11 +129,16 @@ Then:
 
 ## 3. Starting facts
 
-From the bring-up: capture stage split (seconds; text encoder / DiT load / denoise / audio VAE / video VAE):
-  - t2v-512: 4.76 / 12.19 / 9.09 / 0.35 / 3.04 (process 30.94);
-  - t2v-864: 4.59 / 13.92 / 40.67 / 1.47 / 11.43 (72.89);
-  - fl2va-512: 5.12 / 14.52 / 14.11 / 0.35 / 3.16, plus video-VAE encode 3.3 and Qwen vision 1.1 (42.50).
-  - Peak footprint about 20 GiB. The bench median and the A/A noise are in RESULT.md.
+Stage splits measured through the lane (`--profile`), seconds as text encoder / DiT load / denoise /
+audio VAE / video VAE:
+
+  - `ref-lin`/`ref-shen` (1344x768x22, the anchor recipes): load 12.7, denoise ~45, process ~71;
+  - 1344x768x243 (10 s long take): 4.87 / 12.68 / 2020.07 / 0.51 / 127.80 (process ~2169);
+  - old 512-1344 cells at 22-107 frames: load 12.19-14.52 in every one, text encoder 4.59-5.12.
+
+The per-cell numbers for the six frozen 22-frame shots, the suite median and the A/A noise are written
+by the freeze and the A/A twin; read them from `RESULT.md` and `testdata/h3-baseline-capture.json`
+before quoting any share. Peak footprint is about 20-21 GiB at 896x512x22 and 21-29 GiB at 1344x768.
 
 ## 4. Boundaries
 
