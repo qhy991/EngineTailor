@@ -1799,3 +1799,12 @@ written per contract. Kill switch `RUNTIME_*` per lever; falsifiers per rung plu
   base vs a depth-3 probe commit), STOP if < 0.5 ms per cycle is removable; exact multi-row rungs; rung D re-decides depth
   1/2/3 on the final kernels (≥ 0.3% suite and no prompt length worse). R = trial 69. Expected −2.5..−7%. Dispatches after
   T10: 55 of 60. It ends by ≈ 18:10Z, leaving one more unit before the ≈ 22:30Z final qualification.
+- 13:50Z **Owner directive: an agy/neon read-only calibration unit for the attainable roofline**
+  (`OWNER-NOTE-20261126T1350-attainable-roofline.md`, verbatim). Direction **`native-s4-attainable-roofline`** registered.
+  - **Scheduling and its cost (stated to the owner before scheduling):** one worker slot, held by T10 until ≤ 18:06Z. The
+    unit `native-s4-attainable-roofline-a` (agy / `magpie/gemini-2/gemini-4-neon` / high; contract drafted in
+    `planning-drafts/T-attainable-roofline-body-draft.md`, 150 min) is dispatched **right after T10's terminal event** on
+    the then-current tip. It does **not** displace the final qualification or closure (≈ 18:10–20:40Z calibration →
+    ≈ 20:45–22:00Z final qualification → dry-run, synthesis, closure, `stop-early` before 23:02Z; reserve untouched). It
+    **does** displace the optimization unit planned after T10. Dispatch budget: calibration 56, final qualification 57.
+  - Gateway at 13:52Z: neon `SUCCESS`. On a 503 at dispatch the same contract goes to claude/opus (owner rule).
