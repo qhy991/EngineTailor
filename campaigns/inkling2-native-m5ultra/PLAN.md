@@ -1767,3 +1767,22 @@ written per contract. Kill switch `RUNTIME_*` per lever; falsifiers per rung plu
   A/B, judge fast + full vs **R = trial 66**; no new rungs; the rungs' completed paired runs stand. Note: R = trial 66 was
   measured in the slow-host window (e100k TTFT sum 50.297 s), which makes the pre-registered "e100k sum ≤ R" clause
   lenient; the same-session A/B is the attribution evidence. Dispatches after T8d: 53 of 60.
+- 13:06Z **T8d `native-prefill-glue-r2-d`: ENABLE, GATE PASS, verify ALL GREEN, MERGED** (events 415–417) → tip
+  **`dd4cfdf3`** (tree == judged `07231829`). **Trial 69: 304.46 s** (−0.47% vs R = trial 66; **−56.74% vs oMLX MTP-off,
+  2.31×**). Counters 53 / 6 / 14 ENABLE / 24, consecutive 0. Review `supported`.
+  - The agy/gemini-4-neon:high rungs re-checked exact on HEAD (per-call 1104/1104; whole-prefill 769 arrays × 3 prompts
+    identical); same-session A/B e100k TTFT −2.18%, e10k −2.74%.
+  - Manager re-derived the rule: TTFT sums 0.9746 / 0.9704 / 0.9761 × R; TPOT −0.14..+0.08%. Because R was in the
+    slow-host window, absolute e100k TTFT sums were compared too: trial 69 **49.096 s** vs trials 64/67 49.242 / 49.416 s on
+    unchanged prefill → the prefill gain is real (−0.3..−0.65% absolute), smaller than the in-session A/B.
+  - **First agy-produced code integrated** (owner request): the three rungs were written by agy / `gemini-4-neon` / high.
+- **Stage-4 ladder: 320.42 → 318.12 → 310.83 → 305.91 → 304.46 s (−4.98%)**.
+- 13:09Z **Manager re-profile of `dd4cfdf3`** (capture service; `-1` missed shader names, `-2` recorded 204,487 rows;
+  `planning-drafts/tip5-dd4cfdf3-e1k-family-compare.txt`): e1k cycle **15.78 ms** untraced (seed 16.70). Named per cycle:
+  experts w13 2.58 / w2 1.31 / mxfp8 0.53, dense multirow 2.00 (now incl. the BF16 router), glue 1.58 (≈ 730 dispatches of
+  1.2–2.5 µs), wide in_proj 1.00, verify attention 0.69, lm_head screen 0.47 (was 0.79 full pass), attn_res 0.46,
+  draft qmv 0.46, loop-mix 0.23 (was 0.41).
+- **Next — T9 `native-mtp-depth-resweep-a`** (exact; `ralph_loop`, cap 150, 180 min): R0 full-length o1024 runs on the three
+  judge prompts at depths 2/3/4 (cost model + acceptance), R0 STOP if no policy predicts ≥ 0.5% suite; optional single
+  KV-length threshold, pre-registered from R0's per-row cost; paired full-length TPOT; judge vs **R = trial 69**
+  (WIN ≤ 289.24 s, ENABLE < 304.46 s). Expected −1..−3%. Dispatches after T9: 54 of 60.

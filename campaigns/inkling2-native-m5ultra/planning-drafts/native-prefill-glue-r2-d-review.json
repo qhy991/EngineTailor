@@ -1,0 +1,15 @@
+{
+ "schema_version": 1,
+ "task_slug": "native-prefill-glue-r2-d",
+ "plan_sha256": "7ea648e2ca3480a4df88b8f685a40b9fa270dd0b9685f1f8e02dad02dbc8bc23",
+ "candidate_commit": "072318293743f155726823078138723060c5c94f",
+ "conclusion": "supported",
+ "reason": "The agy/gemini-4-neon:high rungs (07231829: vectorized MoE SwiGLU v4, fused loop-mix tail + rms, vectorized/dedup mix head) re-checked exact together on HEAD (per-call 1104/1104 array_equal; whole-prefill 769 arrays x 3 prompts identical and hash-identical to the base; 0 decode/verify calls), tokens identical with MTP-on == MTP-off; same-session interleaved A/B e100k TTFT -2.18%, e10k -2.74%. Judge trial 69 ADMITTED 304.46 s (-0.47% vs R = trial 66), semantic PASS, 0 garbled. Manager re-derived the rule from the ledger: TTFT sums 0.9746/0.9704/0.9761 x R, every cell TPOT within -0.14..+0.08% (<= 1.005 x R). Because R was measured in the slow-host window, the manager also compared absolute e100k TTFT sums: trial 69 49.096 s vs trials 64/67 49.242/49.416 s on unchanged prefill (-0.3..-0.65%), so the gain is real beyond host drift, though smaller than the in-session A/B. Gain at the forecast's upper end (0.47% vs 0.3..0.5%). Verify ALL GREEN (event 416); merged (event 417) as dd4cfdf3, tree == 07231829.",
+ "next_action": "Tip dd4cfdf3 (304.46 s, R := trial 69). Re-profile the tip (several integrations since T1's capture) before choosing among the two remaining queued directions (MTP depth re-sweep, expert path).",
+ "recipe_disposition": "Worker recipe drafts in evidence/prefill-glue-r2-c-salvage/r{1,2,4}/recipes/ are now backed by an admitted trial; transferable: prefill elementwise glue on MLX is round-trip-bound, and vectorized loads (uint4) plus fusing adjacent producer/consumer passes cut it bit-exactly.",
+ "observed_gain_percent": 0.47,
+ "evidence_paths": [
+  "runs/native-prefill-glue-r2-d/RESULT.md",
+  "campaigns/inkling2-native-m5ultra/evidence/prefill-glue-r2-c-salvage/r0/price.json"
+ ]
+}

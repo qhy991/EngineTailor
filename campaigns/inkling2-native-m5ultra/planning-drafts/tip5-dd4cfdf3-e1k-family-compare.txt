@@ -1,0 +1,38 @@
+e1k verify cycle: named shader ms per cycle in the decode window / traced cycles (sampled rows, not reconciled)
+family                         seed 3b7c0bc2        tip dd4cfdf3    delta
+experts w13 nvfp4             2.573 ms x 45.6      2.580 ms x 45.6   +0.007
+dense multirow                1.855 ms x 82.3      1.999 ms x130.1   +0.143
+glue (other)                  1.602 ms x730.9      1.616 ms x731.3   +0.014
+experts w2 nvfp4              1.445 ms x 36.6      1.313 ms x 33.7   -0.132
+wide in_proj                  1.014 ms x 20.7      0.999 ms x 20.7   -0.016
+lm_head bf16 full pass        0.789 ms x  1.0      0.000 ms x  0.0   -0.789
+verify attention              0.703 ms x 96.0      0.693 ms x 96.0   -0.010
+attn_res                      0.571 ms x 91.2      0.462 ms x 91.1   -0.109
+lm_head screen                0.000 ms x  0.0      0.470 ms x  5.0   +0.470
+draft q4/q8 qmv               0.465 ms x 10.0      0.461 ms x 10.0   -0.004
+loop-mix                      0.414 ms x 74.7      0.230 ms x 74.7   -0.184
+experts w13 mxfp8             0.378 ms x  4.1      0.377 ms x  4.1   -0.001
+router fp32 gemv              0.293 ms x 48.0      0.000 ms x  0.0   -0.293
+route_topk                    0.190 ms x 49.8      0.187 ms x 49.7   -0.004
+experts w2 mxfp8              0.168 ms x  3.4      0.153 ms x  3.1   -0.015
+argmax                        0.132 ms x  3.0      0.085 ms x  2.0   -0.047
+draft attention               0.118 ms x  9.5      0.116 ms x  9.5   -0.001
+seed 3b7c0bc2: untraced cycle 16.702 ms, traced 16.907 ms, named 12.710 ms/cycle over 137 cycles
+tip dd4cfdf3: untraced cycle 15.779 ms, traced 16.203 ms, named 11.740 ms/cycle over 137 cycles
+tip top 16 kernels (ms/cycle):
+  2.522  custom_kernel_et_inkling2_gather_qmv_tile_swiglu__bfloat16_t_4_16_2304_2304_3_8_1_0_1_uint32_t_uint8_t_bfloat1
+  1.306  custom_kernel_et_inkling2_gather_qmv_tile__bfloat16_t_4_16_1152_2304_3_8_8_0_uint32_t_uint8_t_bfloat16_t_uint3
+  0.966  custom_kernel_et_inkling2_wide_gemv__bfloat16_t_9_2304_8600_4_1_bfloat16_t_bfloat16_t_bfloat16_t
+  0.747  custom_kernel_et_inkling2_multirow_gemv__bfloat16_t_3_3072_2304_4_1_1_32_4_4_bfloat16_t_bfloat16_t_bfloat16_t
+  0.708  custom_kernel_et_inkling2_multirow_gemv__bfloat16_t_3_2304_8600_8_1_1_32_4_4_bfloat16_t_bfloat16_t_bfloat16_t
+  0.435  custom_kernel_et_inkling2_screen_q8__3_2304_201024_200058_2_8_12564_uint32_t_bfloat16_t_bfloat16_t_bfloat16_t_
+  0.369  custom_kernel_et_inkling2_gather_qmv_tile_swiglu__bfloat16_t_8_32_2304_2304_3_8_1_1_0_uint32_t_uint8_t_bfloat1
+  0.325  custom_kernel_et_inkling2_xattn_pass1_rows__bfloat16_t_128_24_3_3_1024_1024_128_bfloat16_t_bfloat16_t_bfloat16
+  0.292  custom_kernel_et_inkling2_xattn_pass2_gate__bfloat16_t_bfloat16_t_128_24_3_128_bfloat16_t_float_float_bfloat16
+  0.254  custom_kernel_et_inkling2_multirow_gemv__bfloat16_t_3_2304_6552_8_1_1_32_4_4_bfloat16_t_bfloat16_t_bfloat16_t
+  0.235  affine_qmv_wide_bfloat16_t_gs_64_b_4_nv_2_kl_8_batch_0
+  0.230  steel_gemm_fused_nax_nn_bfloat16_bfloat16_bm128_bn64_bk512_wm4_wn2_has_batch_n_use_out_source_n_do_axpby_n_ali
+  0.202  custom_kernel_omlx_inkling2_attn_res_regs_1_4__2304_4_256_float_float_float_floatc_float
+  0.187  custom_kernel_omlx_inkling2_route_topk__128_8_float_float_floatc_uint32_t_float
+  0.152  custom_kernel_et_inkling2_gather_qmv_tile__bfloat16_t_8_32_1152_2304_3_8_8_0_uint32_t_uint8_t_bfloat16_t_uint3
+  0.141  custom_kernel_et_inkling2_multirow_gemv__bfloat16_t_3_2304_1056_4_1_1_32_4_4_bfloat16_t_bfloat16_t_bfloat16_t
