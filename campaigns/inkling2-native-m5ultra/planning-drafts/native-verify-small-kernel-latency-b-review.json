@@ -1,0 +1,15 @@
+{
+ "schema_version": 1,
+ "task_slug": "native-verify-small-kernel-latency-b",
+ "plan_sha256": "bff0b34c5b2c5e6aa1bb949f6318244ab744890951d231df0acb7071b9142e55",
+ "candidate_commit": "50ddec91b9845aae143f5b2fa3e40d31bcb95009",
+ "conclusion": "inconclusive",
+ "reason": "Mechanism supported, integration undecided. The salvaged exact rungs re-checked array_equal and each passed the pre-registered paired protocol from scratch (e1k TPOT/256 +1.801 / +1.462 / +1.078%, 15/15 pairs positive; e100k and TTFT guards held); token-identical on six full-length cells and the gate prompts. Judge trial 66 ADMITTED 305.91 s (-1.58% vs R = trial 64), TPOT -1.74..-3.11% in every cell: inside the forecast band (-1.5..-2.8%). STOP by the pre-registered rule: e100k TTFT sum 1.0214 x R (bar 1.02). The diff does not reach the judged prefill, and the worker's same-session interleaved A/B shows the unchanged base at the same e100k TTFT (25.132 vs 25.118 s, base 1.0207 x R) - a host-level shift that appeared at ~07:40Z under thermal pressure level 1. Verify ALL GREEN (event 398).",
+ "next_action": "Pre-registered same-host reference re-measure (evidence/PREREG-small-kernel-reference-20261126T0850Z.md + prereg-small-kernel-apply.py, committed 3532f741 before R' existed; R' = manager-ref-8b5661da-1 submitted 08:50:42Z). INTEGRATE -> no-trial confirm task native-verify-small-kernel-latency-confirm (ENABLE), R := trial 66; otherwise tip stays 8b5661da with R := R'.",
+ "recipe_disposition": "Transferable (worker draft gemv-t-lane-sequence-permuted-copy-exact.md, salvaged): an exact per-lane reduction sequence can be preserved while permuting which lane owns which column, removing bank/latency stalls of tiny gemv_t kernels; small decode kernels on a GPU-bound Apple GPU cycle are latency-bound and can be cut bit-exactly. Host note: e100k TTFT can shift ~2% within an hour on an unchanged tree on this box; per-prompt-length TTFT bars at 2% are near the host's own drift.",
+ "observed_gain_percent": 1.58,
+ "evidence_paths": [
+  "runs/native-verify-small-kernel-latency-b/RESULT.md",
+  "campaigns/inkling2-native-m5ultra/evidence/PREREG-small-kernel-reference-20261126T0850Z.md"
+ ]
+}
