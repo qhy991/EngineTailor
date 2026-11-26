@@ -1127,3 +1127,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-11-26T13:06:28Z campaign-merge **native-prefill-glue-r2-d** [ENABLE] gate=PASS suite_request_latency_s 305.91->304.46 — HEAD fast-forwarded to the salvaged rungs tip 07231829 (nothing committed); exactness re-check with all three switches on PASS (per-call 1104/1104 array_equal, 
 
 - 2026-11-26T13:32:13Z campaign-merge **native-mtp-depth-resweep-a** [STOP] gate=n/a — R0 STOP: depth 3 and depth 4 are slower than depth 2 at every judge prompt length at full length, token-identical (TPOT e1k 8.790 -> 9.161 / 10.705 ms, e10k 9.1
+
+- 2026-11-26T13:54:18Z campaign-merge **native-verify-marginal-row-a** [STOP] gate=n/a — R0 STOP: no per-row host or dispatch work is left in the exact verify (census 1642 at every L, Python build flat, capture +8.4 dispatches only in the draft step
