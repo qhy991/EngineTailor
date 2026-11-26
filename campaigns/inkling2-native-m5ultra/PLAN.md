@@ -1700,3 +1700,25 @@ written per contract. Kill switch `RUNTIME_*` per lever; falsifiers per rung plu
     qualification will re-measure e100k TTFT on the integrated tip, and the manager compares it with trials 64/67 there.
   - Confirm `native-verify-small-kernel-latency-confirm` (no trial) dispatched next; on ENABLE the tip becomes `50ddec91`
     and **R := trial 66** (305.91 s).
+- 09:19Z **Confirm `native-verify-small-kernel-latency-confirm`: ENABLE, verify ALL GREEN, MERGED** (events 401–403) →
+  Stage-4 tip **`6ae0af7a`** (tree == judged `50ddec91`). **Trial 66: 305.91 s** (−56.53% vs oMLX MTP-off, **2.30×**).
+  Counters 49 / 6 WIN / 13 ENABLE / 22 STOP, consecutive 0. **Stage-4 ladder: 320.42 → 318.12 → 310.83 → 305.91 s (−4.53%).**
+- ≈ 09:25Z **Owner: next task on agy with the "neno" model.** Manager findings and actions (owner answers recorded):
+  - agy support existed only as **uncommitted** edits in the control checkout (owner's agy session, 09:16–09:17Z, 14 files,
+    no judge/gate/oracle file). Owner chose "commit as-is" → **`48883934`**. Tests (hmz-env): 33 pass, 1 fail
+    (`test_both_drivers_keep_permissions_and_refuse_requests[claude]`), identical on the parent commit.
+  - Bare `agy` is not signed in for non-interactive use (OAuth prompt → timeout). The owner's shell routes agy through
+    **magpie** (`~/.zshrc` function → `magpie agy run`), which needs no sign-in (owner). Workers call the bare binary, so a
+    manager-owned wrapper `~/.config/enginetailor/agy-magpie/agy` (removes itself from PATH, then
+    `exec magpie agy run "$@"`) is put first on the worker's PATH through `ENGINETAILOR_SHELL_SETUP` for this dispatch only.
+  - Model: "neno" = **`magpie/gemini-2/gemini-4-neon`** (the only neon label in the magpie config; the code default
+    `gemini-4-neon-high` is not a valid label there); owner chose effort **high**.
+  - Verified before dispatch: magpie print-mode stream-json probe `SUCCESS`; an `hmz exec -f chat` turn with
+    `agy/magpie/gemini-2/gemini-4-neon:high` through the wrapper answered (model label confirmed in hmz's usage line).
+  - The session's agent profile pins the worker role to opus, and dispatch refuses a differing worker while it is set; the
+    profile is unset for this one dispatch command (spawn forwards the empty value, so the worker sees no profile).
+- **T8 `native-prefill-glue-r2-a`** (direction `native-prefill-glue-r2`; worker **agy / magpie/gemini-2/gemini-4-neon /
+  high**; `ralph_loop`, cap 150, 240 min). Base `6ae0af7a`, **R = trial 66** (measured in the slow-host window: e100k
+  TTFT sum 50.297 s; neighbours 49.24–49.42). Exact prefill-only rule: per prompt length TTFT sum ≤ 1.02 × R and e100k
+  sum ≤ R; TPOT ≤ 1.005 × R; WIN ≤ 290.61 s, ENABLE < 305.91 s. Same-session interleaved prefill A/B required before the
+  full trial. Expected −0.35..−0.7% suite. Dispatches after T8: 50 of 60.

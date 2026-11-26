@@ -1,0 +1,15 @@
+{
+ "schema_version": 1,
+ "task_slug": "native-verify-small-kernel-latency-confirm",
+ "plan_sha256": "95c03365bce8f2bea4429338ac53c996d4011b599cdae1e756cd23164674c630",
+ "candidate_commit": "50ddec91b9845aae143f5b2fa3e40d31bcb95009",
+ "conclusion": "supported",
+ "reason": "The worker's re-application of the committed pre-registered script reproduced the manager's INTEGRATE decision exactly (trial 66 vs R' = trial 67: TTFT sums 1.0115/1.0137/1.0178, TPOT -1.72..-3.28% in all six cells); gate_native_judge GATE PASS (trial 66) and CONTROL PASS; no source edit, no model load, no judge request. Verify ALL GREEN (event 402); merged (event 403), tree == 50ddec91.",
+ "next_action": "Tip carries the three exact small-kernel rungs (305.91 s, R := trial 66). Re-check e100k TTFT at the exact-tip final qualification against trials 64/67 (R' did not reproduce the slow host level). Next unit: prefill glue r2.",
+ "recipe_disposition": "Third use of the pre-registered same-host reference re-measure; this time R' did not read slow, and C passed on margin. Keep the pattern, but treat the in-session interleaved A/B as the primary attribution evidence for a TTFT miss on an untouched path.",
+ "observed_gain_percent": 1.58,
+ "evidence_paths": [
+  "campaigns/inkling2-native-m5ultra/evidence/prereg-small-kernel-result.json",
+  "campaigns/inkling2-native-m5ultra/evidence/PREREG-small-kernel-reference-20261126T0850Z.md"
+ ]
+}

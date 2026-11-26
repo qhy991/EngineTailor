@@ -1,0 +1,26 @@
+{
+ "schema_version": 2,
+ "task_path": "campaigns/inkling2-native-m5ultra/tasks/native-prefill-glue-r2-a.md",
+ "task_slug": "native-prefill-glue-r2-a",
+ "direction_id": "native-prefill-glue-r2",
+ "base_commit": "6ae0af7aa5b272b2ca75f5f40be99db060fac8fe",
+ "purpose": "optimization",
+ "hypothesis": "Exact fusion of the remaining e100k prefill glue round trips (y * s13 post-scale + softcapped swiglu as one kernel with identical per-element arithmetic, the large vs_Multiplyfloat32 calls folded into producer or consumer, attn_res source re-reads) cuts 0.5-1.0 s per e100k request (suite -0.35..-0.7%) with array_equal chunk outputs and identical tokens.",
+ "measurement_boundary": "R0: real prefill-chunk glue inputs (e100k first/middle/last, e10k) captured under the lock; model-free dependent-chain timing with array_equal before timing; per rung the prefill paired protocol (5 AB/BA pairs of e100k and e10k TTFT, e1k TTFT/TPOT guards); same-session interleaved prefill A/B before the judge; native judge fast then full vs R = trial 66.",
+ "state_protocol": "fresh process per paired block, model + draft loaded once, MTP on, one untimed warm-up per arm, mx.clear_cache between requests; judge only on the committed final HEAD; >= 40 GB Pages free and no other model process before every judge request",
+ "metric_name": "suite_request_latency_s",
+ "expected_gain_percent": [0.35, 0.7],
+ "cost_minutes": {"worker": 240, "verification": 10},
+ "falsifier": "R0 prices < 0.4 s per e100k request of fusible glue, or no fused variant is array_equal; per rung not array_equal or the paired e100k TTFT gain not positive in every pair; task: full trial not ADMITTED or the integration rule vs trial 66 fails.",
+ "selection_reason": "Last registered exact prefill lever (owner: prefill in scope; faithful prefill blocked by content on this suite, T6); priced from the tip's own capture (glue 3.55 s of the 25.7 s e100k prefill). Worker backend per owner request (2026-11-26 chat): agy with magpie/gemini-2/gemini-4-neon at effort high, the first agy-driven unit of the campaign.",
+ "alternatives": [
+  {"option": "MTP depth re-sweep", "reason_not_selected": "Forecast null (depth 3 costs >= 0.8 ms/cycle + attention/glue vs a ~1.4 ms break-even); kept as a cheap later check."},
+  {"option": "Expert path", "reason_not_selected": "0 at 60% of roof, parallelism-limited; re-tiling and dedup variants already rejected."},
+  {"option": "Run this unit on claude/opus", "reason_not_selected": "The owner asked for the next task on agy with the neon model."}
+ ],
+ "evidence_paths": [
+  "campaigns/inkling2-native-m5ultra/planning-drafts/prefill-glue-e100k-3b7c0bc2.txt",
+  "runs/native-prefill-glue-b/RESULT.md",
+  "runs/native-prefill-sliding-attention-a/RESULT.md"
+ ]
+}
