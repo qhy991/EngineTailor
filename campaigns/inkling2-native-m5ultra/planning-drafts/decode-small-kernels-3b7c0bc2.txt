@@ -1,0 +1,30 @@
+decode-window small kernels (median >= 2 us, not weight-streaming), e100k, 61 cycles
+ 0.597 ms/cyc  x  47.2  med   12.7 us  custom_kernel_et_inkling2_loopmix_down__3_2304_64_8_1_4_bfloat16_t_float_float
+ 0.327 ms/cyc  x  39.3  med    8.3 us  custom_kernel_et_inkling2_xattn_pass1_rows__bfloat16_t_128_24_3_3_1024_1024_128_bfloat16_t_bfloat16_
+ 0.300 ms/cyc  x  47.2  med    6.4 us  custom_kernel_et_inkling2_multirow_gemv__float_3_2304_128_1_8_1_32_4_4_float_bfloat16_t_float
+ 0.243 ms/cyc  x   3.2  med    7.2 us  sdpa_vector_2pass_1_bfloat16_t_128_128_floatmask_qnt_nc_sinks_128
+ 0.243 ms/cyc  x  51.1  med    4.8 us  steel_gemm_fused_nax_nn_bfloat16_bfloat16_bm128_bn64_bk512_wm4_wn2_has_batch_n_use_out_source_n_do_a
+ 0.242 ms/cyc  x  47.2  med    4.2 us  custom_kernel_et_inkling2_loopmix_gates__3_64_4608_2304_2_1_4_bfloat16_t_float_float_float_float
+ 0.214 ms/cyc  x  25.6  med    8.8 us  custom_kernel_omlx_inkling2_attn_res_1_4__2304_4_256_float_float_float_floatc_float
+ 0.195 ms/cyc  x  51.1  med    3.8 us  custom_kernel_omlx_inkling2_route_topk__128_8_float_float_floatc_uint32_t_float
+ 0.177 ms/cyc  x  32.8  med    5.1 us  custom_kernel_omlx_inkling2_attn_res_3_1__2304_1_256_float_float_float_float_float_floatc_float
+ 0.170 ms/cyc  x  35.2  med    5.0 us  custom_kernel_omlx_inkling2_attn_res_2_1__2304_1_256_float_float_float_float_floatc_float
+ 0.149 ms/cyc  x  92.7  med    1.3 us  custom_kernel_et_inkling2_rms_fused__float_float_bfloat16_t_2304_1_float_bfloat16_t_floatc_bfloat16_
+ 0.142 ms/cyc  x   6.2  med   32.5 us  custom_kernel_et_inkling2_multirow_gemv__bfloat16_t_3_2304_1056_4_1_1_32_4_4_bfloat16_t_bfloat16_t_b
+ 0.130 ms/cyc  x   3.0  med   42.8 us  argmax_float32
+ 0.108 ms/cyc  x  58.3  med    1.4 us  rmsfloat32
+ 0.105 ms/cyc  x   1.9  med   35.1 us  gemv_bfloat16_bm8_bn1_sm1_sn32_tm4_tn4_nc0_axpby0
+ 0.091 ms/cyc  x  42.6  med    2.3 us  custom_kernel_et_inkling2_convf_static_1__2304_4_bfloat16_t_bfloat16_t_0_float_float_float_bfloat16_
+ 0.087 ms/cyc  x  42.6  med    2.0 us  custom_kernel_et_inkling2_convf_static_0__1024_4_bfloat16_t_bfloat16_t_float_float_float_bfloat16_t_
+ 0.079 ms/cyc  x  37.2  med    2.5 us  custom_kernel_et_inkling2_prefill_mix_head__2304_bfloat16_t_float_float_floatc_float
+ 0.074 ms/cyc  x  33.4  med    2.5 us  custom_kernel_et_inkling2_convf_static_2__2304_4_bfloat16_t_bfloat16_t_bfloat16_t_float_float_float_
+ 0.074 ms/cyc  x  11.8  med    6.3 us  custom_kernel_omlx_inkling2_attn_res_4_1__2304_1_256_float_float_float_float_float_float_floatc_floa
+ 0.073 ms/cyc  x  48.8  med    1.5 us  custom_kernel_et_inkling2_rms_fused__bfloat16_t_float_bfloat16_t_128_0_bfloat16_t_floatc_floatc_bflo
+ 0.062 ms/cyc  x  39.3  med    1.3 us  custom_kernel_et_inkling2_l2_clip__bfloat16_t_16_0_24_72_3_0_1_bfloat16_t_bfloat16_t_floatc_floatc_b
+ 0.060 ms/cyc  x  13.9  med    3.8 us  custom_kernel_omlx_inkling2_attn_res_1_1__2304_1_256_float_float_float_floatc_float
+ 0.060 ms/cyc  x   0.1  med  462.9 us  custom_kernel_et_inkling2_xattn_pass1_rows__bfloat16_t_128_24_3_2_1024_0_128_bfloat16_t_bfloat16_t_b
+ 0.057 ms/cyc  x   3.0  med   19.2 us  sdpa_vector_2pass_1_bfloat16_t_128_128_boolmask_qnt_nc_nosinks_128
+ 0.055 ms/cyc  x   3.7  med   15.2 us  gemv_bfloat16_bm4_bn1_sm1_sn32_tm4_tn4_nc0_axpby0
+ 0.054 ms/cyc  x   6.1  med    6.8 us  sdpa_vector_2pass_2_bfloat16_t_128
+ 0.054 ms/cyc  x   0.0  med 1637.9 us  mxfp8_gather_qmm_rhs_nax_nt_bfloat16_t_gs_32_b_8_bm_64_bn_64_bk_64_wm_2_wn_2_align_N_t_align_K_t
+sum of listed 4.223

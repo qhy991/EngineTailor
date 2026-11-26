@@ -1628,3 +1628,13 @@ written per contract. Kill switch `RUNTIME_*` per lever; falsifiers per rung plu
   ENABLE < 310.83 s). Rung A exact re-tile of `flash_banded` (≥ 1.5×, `array_equal`), rung B faithful NAX band only if A
   misses (≥ 2×, error ≤ 1.5× stock; faithful rule: e100k TTFT sum ≤ 0.97 × R, TPOT ≤ 1.01 × R, semantic PASS).
   Expected −0.5..−1.3% suite. Dispatches after T6: 46 of 60.
+- 05:45Z **Manager pricing while T6 runs** (CPU-only on the existing e100k capture; `planning-drafts/decode-small-kernels-3b7c0bc2.txt`):
+  ≈ 2.0 ms per verify cycle sits in small, latency-bound kernels whose byte floor is ≈ 0.1 ms — `loopmix_down` 0.60
+  (≈ 46 GB/s on a tiny grid), `attn_res_*` 0.69 (one threadgroup per token row), router FP32 gemv 0.30, `loopmix_gates`
+  0.24, `route_topk` 0.20. New direction **`native-verify-small-kernel-latency`** (manager_profile_hypothesis; carries
+  unit 5's lesson: diagnose loads-only / no-reduction copies first). `native-verify-loopmix-chain` → **subsumed** by it.
+  T7 draft `planning-drafts/T-small-kernel-latency-body-draft.md` (expected −1.9..−3.8% suite).
+  - Expert path re-read (no task): the tile kernel's grid is 288 tiles × NP = 24 pairs regardless of distinct experts,
+    so T1's "fixed part" is per-pair work on cached duplicates; the dedup "owner" variant was already rejected (fewer,
+    longer threadgroups lose). Stays deprioritized.
+- **Order after T6:** T7 small-kernel latency → prefill glue r2 → final qualification from ≈ 22:30Z.
