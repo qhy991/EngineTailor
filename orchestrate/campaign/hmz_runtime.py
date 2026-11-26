@@ -146,8 +146,13 @@ def bounded_agent(spec: str, *, member: str | None = None, workspace: Path | Non
                 raise TypeError("bounded agent requires the selected backend config")
             self._role_environment = settings.environment({}) if settings else None
             super().__init__(configure(config), name=name)
-            self.hooks.on(Moment.PERMISSION_REQUEST, lambda occasion: Verdict(
-                refused=True, because="EngineTailor does not grant approval requests"))
+            # agy never reaches PermissionRequest (its rungs are --mode or
+            # --dangerously-skip-permissions; it asks nothing), and hmz raises Unhooked for
+            # a hook on a moment the agent does not run, which failed every Ralph round of
+            # native-prefill-glue-r2-a before agy started. Refuse wherever the moment exists.
+            if Moment.PERMISSION_REQUEST in self.moments:
+                self.hooks.on(Moment.PERMISSION_REQUEST, lambda occasion: Verdict(
+                    refused=True, because="EngineTailor does not grant approval requests"))
 
         def stands_in(self):
             # SDK account/model fallbacks construct a plain agent and lose this

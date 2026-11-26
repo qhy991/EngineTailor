@@ -26,6 +26,9 @@ def sdk(monkeypatch):
     class CodexConfig(Config):
         approvals: str = ''
     class Agent:
+        # As in hmz: codex and claude run PermissionRequest; agy never asks (its rungs are
+        # --mode or --dangerously-skip-permissions) and raises Unhooked for a hook on it.
+        moments = frozenset({'request'})
         def __init__(self, config, *, name=None):
             self.config = config
             self.handlers = []
@@ -43,7 +46,17 @@ def sdk(monkeypatch):
             self._kind, self._config = kind, config
             self.model, self.effort = parsed.model, parsed.effort
     agents = ModuleType('hmz.coganchor.agents')
-    agents.CodexAgent = agents.ClaudeCodeAgent = agents.AntigravityCLIAgent = Agent
+    class AgyAgent(Agent):
+        moments = frozenset()
+        def __init__(self, config, *, name=None):
+            super().__init__(config, name=name)
+            def on(moment, callback):
+                if moment not in self.moments:
+                    raise ValueError(f'{type(self).__name__} does not run {moment}')
+                self.handlers.append(callback)
+            self.hooks = SimpleNamespace(on=on)
+    agents.CodexAgent = agents.ClaudeCodeAgent = Agent
+    agents.AntigravityCLIAgent = AgyAgent
     agents.CodexAgentConfig, agents.ClaudeCodeAgentConfig = CodexConfig, Config
     agents.AntigravityCLIAgentConfig = Config
     agents.Moment = SimpleNamespace(PERMISSION_REQUEST='request')
@@ -94,7 +107,8 @@ def test_agy_driver_defaults_to_bypass_and_honors_permission_override(sdk, monke
     assert agent.config.permission == 'bypass'
     assert agent.config.service_tier == 'default'
     assert agent.stands_in() is None
-    assert agent.handlers[0](None).refused
+    # agy never reaches PermissionRequest, so no refusal hook is hung (hmz would raise).
+    assert agent.handlers == []
     monkeypatch.setenv(runtime.AGY_PERMISSION_ENV, 'auto')
     assert runtime.bounded_agent('agy/claude-opus-5-5:high')._config.permission == 'auto'
     monkeypatch.setenv(runtime.AGY_PERMISSION_ENV, 'invalid')
