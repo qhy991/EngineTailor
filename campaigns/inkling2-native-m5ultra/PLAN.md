@@ -1829,3 +1829,10 @@ written per contract. Kill switch `RUNTIME_*` per lever; falsifiers per rung plu
     big kernels) need the probe first. The unfused expert team geometry was already swept (Stage-3 T7 rung 1: 17 exact
     mappings, −1%) and dedup priced (T10: ≤ 0.41 ms ideal); the new rec piece is the fused gateup→down peer-flag handoff,
     also gated by the probe.
+- 14:42:45Z **Owner budget amendment: `max_tasks` 60 → 70** (`OWNER-AUTHORIZATION-20261126-task-cap-70.md`, verbatim).
+  Applied by the manager under `state.campaign_lock` (load → assert → set → atomic save); a full before/after diff shows
+  only `.budget.max_tasks` changed; all other budget fields and all counters unchanged (56 / 6 / 14 / 26, consecutive 2).
+  State sha256 `00607c9c…` → `821f00ca…`. Headroom **14** dispatches (1 reserved for the final qualification); the binding
+  constraint is again the window and the 23:02Z source cutoff. Sequence unchanged (owner): T11 → g17d probes → replan →
+  next unit → final qualification + dry-run + closure in the reserve. Owner reminder recorded: spend extra slots on classes
+  the attainable table names, not on seams already judged STOP.
