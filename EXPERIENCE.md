@@ -1137,3 +1137,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-11-26T15:45:33Z campaign-merge **native-final-qualification-s4** [STOP] gate=PASS suite_request_latency_s 703.78->305.3 — Exact-tip final qualification of dd4cfdf3 - judge trial 71 ADMITTED 305.30 s full tier, semantic PASS, 0 garbled, no TTFT regression; gate_native_judge GATE PAS
 
 - 2026-11-26T15:47:06Z campaign-archive **native-verify-small-kernel-latency-a** [evidence-only] head=8b5661da — Worker host killed by an external SIGTERM (worker-host.json InterruptedError signal:15) before any commit; evidence and the uncommitted patch were salvaged to campaigns/inkling2-native-m5ultra/evidenc (outcome not counted; directions unchanged)
+
+- 2026-11-26T15:47:06Z campaign-archive **native-prefill-glue-r2-c** [evidence-only] head=07231829 — agy/gemini-4-neon worker stopped by hmz's 600 s activity guard after the magpie gateway returned HTTP 503 no_schedulable_account; its three committed exact rungs (07231829) and evidence were salvaged  (outcome not counted; directions unchanged)
