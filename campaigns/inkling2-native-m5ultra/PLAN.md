@@ -1722,3 +1722,16 @@ written per contract. Kill switch `RUNTIME_*` per lever; falsifiers per rung plu
   TTFT sum 50.297 s; neighbours 49.24–49.42). Exact prefill-only rule: per prompt length TTFT sum ≤ 1.02 × R and e100k
   sum ≤ R; TPOT ≤ 1.005 × R; WIN ≤ 290.61 s, ENABLE < 305.91 s. Same-session interleaved prefill A/B required before the
   full trial. Expected −0.35..−0.7% suite. Dispatches after T8: 50 of 60.
+- 09:38Z **T8 `native-prefill-glue-r2-a`: inconclusive, the agy worker never started** (events 404–407; verify RED = the
+  no-commit gate binding). Counters 50 / 6 / 13 / 23, consecutive 1. Review `inconclusive`.
+  - **Cause (manager-found, reproduced, fixed):** `BoundedAgent` hung its PermissionRequest refusal hook on hmz's
+    `AntigravityCLIAgent`, which does not run that moment; hmz raised `Unhooked` on every Ralph round (3 rounds in 10 s,
+    0 agent events). Fix **`00d6fcd6`**: hook only where the backend runs the moment (codex/claude unchanged); test stub
+    now mirrors hmz (the agy test fails on the parent, passes on the fix). Verified on the real SDK: a bounded
+    `agy/magpie/gemini-2/gemini-4-neon:high` ralph_loop wrote and committed a file in a scratch repo.
+  - **My preflight error:** I tested the plain `hmz exec` CLI agent, not EngineTailor's bounded agent through the SDK, so
+    I missed it. Lesson recorded in the review.
+  - Direction `native-prefill-glue-r2` reset from the controller's `tested_fail / VERIFIER_REJECTED` to **queued** (it was
+    never tested).
+- **T8b `native-prefill-glue-r2-b`**: same contract, re-dispatched on the fixed controller with the owner's choice
+  (agy / `magpie/gemini-2/gemini-4-neon` / high, via the magpie wrapper). Dispatches after T8b: 51 of 60.

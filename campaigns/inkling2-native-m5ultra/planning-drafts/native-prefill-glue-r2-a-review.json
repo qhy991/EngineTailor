@@ -1,0 +1,15 @@
+{
+ "schema_version": 1,
+ "task_slug": "native-prefill-glue-r2-a",
+ "plan_sha256": "f74261208e292bf4bdef26f0b9e213bc410c7805c7a0b3ff4759bd86cdf1bb36",
+ "candidate_commit": "6ae0af7aa5b272b2ca75f5f40be99db060fac8fe",
+ "conclusion": "inconclusive",
+ "reason": "Not tested: the agy worker never started. EngineTailor's BoundedAgent hung its PermissionRequest refusal hook on the hmz AntigravityCLIAgent, which does not run that moment, and hmz raised Unhooked on every Ralph round (3 rounds in 10 s; execution.json roles.agent session_count 0, event_count 0). Reproduced outside the campaign with the same bounded_agent + Hmz SDK path; fixed in 00d6fcd6 and re-verified (a scratch ralph_loop on agy/magpie/gemini-2/gemini-4-neon:high wrote and committed a file). The verify RED is the gate's commit binding on a no-commit task, as in T6. My test of the agy path before dispatch exercised the plain hmz CLI agent (hmz exec), not EngineTailor's bounded agent, so it missed this.",
+ "next_action": "Re-dispatch the same contract as native-prefill-glue-r2-b on the fixed controller (agy / magpie/gemini-2/gemini-4-neon / high via the magpie wrapper).",
+ "recipe_disposition": "Process lesson: preflight a new worker backend through the exact production entry (bounded_agent + Hmz SDK ralph_loop in a scratch repository), not the plain CLI.",
+ "observed_gain_percent": 0.0,
+ "evidence_paths": [
+  "runs/native-prefill-glue-r2-a/evidence/humanize/execution.json",
+  "runs/native-prefill-glue-r2-a/RESULT.md"
+ ]
+}
