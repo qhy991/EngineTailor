@@ -102,3 +102,12 @@ changed:
 Unchanged: compilation rows (decoder-block/full-step scope tested and rejected with mechanisms on record; a visit-level
 megakernel / persistent decode kernel has never been attempted and stays the unpriced structural lever), batching / prefix
 reuse (out_of_scope), ANE (ceiling below bar).
+
+## Update 2026-11-26T02:30Z (Stage 4, after T1 and T2)
+
+| Mechanism | Disposition now | Evidence | Next action |
+|---|---|---|---|
+| Memory residency (wired limit) | **tested_rejected** — `mx.set_wired_limit(recommended)` in the MTP path: −0.011 ms on a 16.6 ms e1k cycle (3 pairs, token-identical) | `runs/native-verify-inproj-stall-a/RESULT.md` (a) | none; reopen only with a residency-bound consumer |
+| Host scheduling (split submission N) | enabled_verified at N = 4, now shown at its optimum: N = 3 +0.009 ms, N = 1 +0.050 ms, off +1.876 ms | same, (c) | none |
+| Profiling instruments | **coverage defect found:** the Metal shader table records every gemv at its code count but only 24/48 loop-mix and 0/64 attention-norm dispatches per cycle; shader-free in-encoder time is not "idle" without a per-family reconciliation against the code | same, capture re-analysis | price glue from `mx.export_to_dot` censuses, not shader rows (`native-verify-loopmix-chain`) |
+| Fusion (decode/verify glue) | glue class re-measured at ≈ 2.4 ms/cycle (was read as 1.41); removed dependent dispatch ≈ 2.7 µs (T1) vs ≈ 1.05 µs for Stage-3 T7's adjacent merges | T1 R3.4/R6d; T2 | `native-verify-loopmix-chain` queued behind the lm_head unit |
