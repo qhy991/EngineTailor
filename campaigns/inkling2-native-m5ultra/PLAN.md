@@ -1836,3 +1836,17 @@ written per contract. Kill switch `RUNTIME_*` per lever; falsifiers per rung plu
   constraint is again the window and the 23:02Z source cutoff. Sequence unchanged (owner): T11 → g17d probes → replan →
   next unit → final qualification + dry-run + closure in the reserve. Owner reminder recorded: spend extra slots on classes
   the attainable table names, not on seams already judged STOP.
+- 15:09–15:11Z **Dual-die barrier probes (box idle, under the lock)** → `evidence/rec-dual-die-barrier/README.md`;
+  ledger line in `EXPERIENCE.md`.
+  - Owner's completion probe: as written it reports every grid "BUILD/LAUNCH FAILED" — a host-side list-indexing bug
+    (`mx.fast.metal_kernel` returns a list); with a one-line fix (`)[0]`, diff kept) **the barrier completes at every grid
+    8–160**, ≤ 10 spins.
+  - Manager correctness probe: every one of 600 barriers completes, but **≈ 50% of cross-group slot checks are wrong for
+    G ≥ 16** (0 at G = 8), both flavours. Visibility diagnostic: with plain or volatile access the failing pairs form an
+    **exact two-sided block of equal halves** (8|8, 40|40, 80|80) and cross-side reads never see any write for the whole
+    dispatch; with **atomic** access, **0 errors** at G up to 160. ⇒ device atomics are coherent across the dies, ordinary
+    device stores are not visible to the other die within a dispatch despite device-scope fences. Explains rec #19.
+  - In-kernel barrier ≈ 1.4–1.9 µs (monotonic) / 2.5–5.0 µs (reset) vs the 1.54 µs dependent-dispatch gap.
+  - Our engine is not exposed: its only in-dispatch cross-threadgroup exchange (the lm_head screen's candidate list) uses
+    atomics. `native-resident-megakernel` stays `deferred_out_of_scope`; reopen trigger updated (a coherence qualifier /
+    buffer mode that fixes plain cross-die visibility, then owner decides).

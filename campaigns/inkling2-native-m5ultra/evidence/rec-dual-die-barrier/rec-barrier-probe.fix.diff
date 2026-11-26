@@ -1,0 +1,4 @@
+107c107
+<     )
+---
+>     )[0]  # manager fix: mx.fast.metal_kernel returns a list of outputs

@@ -1,0 +1,371 @@
+{
+ "device": "Apple M5 Ultra",
+ "architecture": "applegpu_g17d",
+ "mlx": "0.32.4",
+ "threads_per_group": 256,
+ "phases": 300,
+ "repeats": 3,
+ "spin_cap": 2000000,
+ "runs": [
+  {
+   "flavour": "reset",
+   "grid": 8,
+   "completed_all": true,
+   "errors_total": 0,
+   "checks_total": 57600,
+   "barriers_min": 600,
+   "barriers_expected": 600,
+   "max_spins": 3,
+   "us_per_barrier_best": 3.4087926151704377
+  },
+  {
+   "flavour": "reset",
+   "grid": 16,
+   "completed_all": false,
+   "errors_total": 115200,
+   "checks_total": 230400,
+   "barriers_min": 600,
+   "barriers_expected": 600,
+   "max_spins": 11,
+   "us_per_barrier_best": 3.241150512244789
+  },
+  {
+   "flavour": "reset",
+   "grid": 32,
+   "completed_all": false,
+   "errors_total": 460800,
+   "checks_total": 921600,
+   "barriers_min": 600,
+   "barriers_expected": 600,
+   "max_spins": 12,
+   "us_per_barrier_best": 4.145625435955897
+  },
+  {
+   "flavour": "reset",
+   "grid": 40,
+   "completed_all": false,
+   "errors_total": 720000,
+   "checks_total": 1440000,
+   "barriers_min": 600,
+   "barriers_expected": 600,
+   "max_spins": 5,
+   "us_per_barrier_best": 3.956244134400227
+  },
+  {
+   "flavour": "reset",
+   "grid": 64,
+   "completed_all": false,
+   "errors_total": 1828200,
+   "checks_total": 3686400,
+   "barriers_min": 600,
+   "barriers_expected": 600,
+   "max_spins": 5,
+   "us_per_barrier_best": 3.278219009855494
+  },
+  {
+   "flavour": "reset",
+   "grid": 76,
+   "completed_all": false,
+   "errors_total": 2592000,
+   "checks_total": 5198400,
+   "barriers_min": 600,
+   "barriers_expected": 600,
+   "max_spins": 12,
+   "us_per_barrier_best": 4.229724068851849
+  },
+  {
+   "flavour": "reset",
+   "grid": 80,
+   "completed_all": false,
+   "errors_total": 2880000,
+   "checks_total": 5760000,
+   "barriers_min": 600,
+   "barriers_expected": 600,
+   "max_spins": 5,
+   "us_per_barrier_best": 2.5349097107583813
+  },
+  {
+   "flavour": "reset",
+   "grid": 96,
+   "completed_all": false,
+   "errors_total": 4144288,
+   "checks_total": 8294400,
+   "barriers_min": 600,
+   "barriers_expected": 600,
+   "max_spins": 49,
+   "us_per_barrier_best": 3.6985769242602697
+  },
+  {
+   "flavour": "reset",
+   "grid": 128,
+   "completed_all": false,
+   "errors_total": 7372800,
+   "checks_total": 14745600,
+   "barriers_min": 600,
+   "barriers_expected": 600,
+   "max_spins": 5,
+   "us_per_barrier_best": 5.003275897939468
+  },
+  {
+   "flavour": "reset",
+   "grid": 160,
+   "completed_all": false,
+   "errors_total": 11520000,
+   "checks_total": 23040000,
+   "barriers_min": 600,
+   "barriers_expected": 600,
+   "max_spins": 13,
+   "us_per_barrier_best": 3.3708193680477083
+  },
+  {
+   "flavour": "monotonic",
+   "grid": 8,
+   "completed_all": true,
+   "errors_total": 0,
+   "checks_total": 57600,
+   "barriers_min": 600,
+   "barriers_expected": 600,
+   "max_spins": 3,
+   "us_per_barrier_best": 1.0197190353709171
+  },
+  {
+   "flavour": "monotonic",
+   "grid": 16,
+   "completed_all": false,
+   "errors_total": 115200,
+   "checks_total": 230400,
+   "barriers_min": 600,
+   "barriers_expected": 600,
+   "max_spins": 3,
+   "us_per_barrier_best": 1.368869561702013
+  },
+  {
+   "flavour": "monotonic",
+   "grid": 32,
+   "completed_all": false,
+   "errors_total": 460800,
+   "checks_total": 921600,
+   "barriers_min": 600,
+   "barriers_expected": 600,
+   "max_spins": 3,
+   "us_per_barrier_best": 1.4876688668585343
+  },
+  {
+   "flavour": "monotonic",
+   "grid": 40,
+   "completed_all": false,
+   "errors_total": 720000,
+   "checks_total": 1440000,
+   "barriers_min": 600,
+   "barriers_expected": 600,
+   "max_spins": 3,
+   "us_per_barrier_best": 1.4276738998084562
+  },
+  {
+   "flavour": "monotonic",
+   "grid": 64,
+   "completed_all": false,
+   "errors_total": 1813200,
+   "checks_total": 3686400,
+   "barriers_min": 600,
+   "barriers_expected": 600,
+   "max_spins": 3,
+   "us_per_barrier_best": 1.6233979869964081
+  },
+  {
+   "flavour": "monotonic",
+   "grid": 76,
+   "completed_all": false,
+   "errors_total": 2592000,
+   "checks_total": 5198400,
+   "barriers_min": 600,
+   "barriers_expected": 600,
+   "max_spins": 3,
+   "us_per_barrier_best": 1.5266855690397796
+  },
+  {
+   "flavour": "monotonic",
+   "grid": 80,
+   "completed_all": false,
+   "errors_total": 2880000,
+   "checks_total": 5760000,
+   "barriers_min": 600,
+   "barriers_expected": 600,
+   "max_spins": 3,
+   "us_per_barrier_best": 1.7881838750424344
+  },
+  {
+   "flavour": "monotonic",
+   "grid": 96,
+   "completed_all": false,
+   "errors_total": 4147200,
+   "checks_total": 8294400,
+   "barriers_min": 600,
+   "barriers_expected": 600,
+   "max_spins": 31,
+   "us_per_barrier_best": 1.943841137390671
+  },
+  {
+   "flavour": "monotonic",
+   "grid": 128,
+   "completed_all": false,
+   "errors_total": 7372800,
+   "checks_total": 14745600,
+   "barriers_min": 600,
+   "barriers_expected": 600,
+   "max_spins": 3,
+   "us_per_barrier_best": 1.7966838969372487
+  },
+  {
+   "flavour": "monotonic",
+   "grid": 160,
+   "completed_all": false,
+   "errors_total": 11520000,
+   "checks_total": 23040000,
+   "barriers_min": 600,
+   "barriers_expected": 600,
+   "max_spins": 4,
+   "us_per_barrier_best": 2.828525067042298
+  }
+ ],
+ "verdict": {
+  "pass": [
+   [
+    "reset",
+    8
+   ],
+   [
+    "monotonic",
+    8
+   ]
+  ],
+  "fail": [
+   [
+    "reset",
+    16,
+    115200,
+    600,
+    null
+   ],
+   [
+    "reset",
+    32,
+    460800,
+    600,
+    null
+   ],
+   [
+    "reset",
+    40,
+    720000,
+    600,
+    null
+   ],
+   [
+    "reset",
+    64,
+    1828200,
+    600,
+    null
+   ],
+   [
+    "reset",
+    76,
+    2592000,
+    600,
+    null
+   ],
+   [
+    "reset",
+    80,
+    2880000,
+    600,
+    null
+   ],
+   [
+    "reset",
+    96,
+    4144288,
+    600,
+    null
+   ],
+   [
+    "reset",
+    128,
+    7372800,
+    600,
+    null
+   ],
+   [
+    "reset",
+    160,
+    11520000,
+    600,
+    null
+   ],
+   [
+    "monotonic",
+    16,
+    115200,
+    600,
+    null
+   ],
+   [
+    "monotonic",
+    32,
+    460800,
+    600,
+    null
+   ],
+   [
+    "monotonic",
+    40,
+    720000,
+    600,
+    null
+   ],
+   [
+    "monotonic",
+    64,
+    1813200,
+    600,
+    null
+   ],
+   [
+    "monotonic",
+    76,
+    2592000,
+    600,
+    null
+   ],
+   [
+    "monotonic",
+    80,
+    2880000,
+    600,
+    null
+   ],
+   [
+    "monotonic",
+    96,
+    4147200,
+    600,
+    null
+   ],
+   [
+    "monotonic",
+    128,
+    7372800,
+    600,
+    null
+   ],
+   [
+    "monotonic",
+    160,
+    11520000,
+    600,
+    null
+   ]
+  ]
+ }
+}

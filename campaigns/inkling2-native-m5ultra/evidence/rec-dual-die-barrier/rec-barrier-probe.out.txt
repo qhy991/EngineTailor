@@ -1,0 +1,21 @@
+device     : Apple M5 Ultra / applegpu_g17d
+mlx        : 0.32.4
+geometry   : 256 threads/group, one dispatch per grid size
+
+  grid  complete    reached     max_spins     min_spins
+--------------------------------------------------------
+     8  BUILD/LAUNCH FAILED  AttributeError: 'list' object has no attribute 'tolist'
+    16  BUILD/LAUNCH FAILED  AttributeError: 'list' object has no attribute 'tolist'
+    32  BUILD/LAUNCH FAILED  AttributeError: 'list' object has no attribute 'tolist'
+    36  BUILD/LAUNCH FAILED  AttributeError: 'list' object has no attribute 'tolist'
+    40  BUILD/LAUNCH FAILED  AttributeError: 'list' object has no attribute 'tolist'
+    64  BUILD/LAUNCH FAILED  AttributeError: 'list' object has no attribute 'tolist'
+    76  BUILD/LAUNCH FAILED  AttributeError: 'list' object has no attribute 'tolist'
+    96  BUILD/LAUNCH FAILED  AttributeError: 'list' object has no attribute 'tolist'
+   128  BUILD/LAUNCH FAILED  AttributeError: 'list' object has no attribute 'tolist'
+   160  BUILD/LAUNCH FAILED  AttributeError: 'list' object has no attribute 'tolist'
+
+FAIL  barrier did NOT complete at: [8, 16, 32, 36, 40, 64, 76, 96, 128, 160]
+      -> co-residency broke there. rec's design depends on every
+         threadgroup being resident for the whole kernel, so this is
+         the boundary the resident design must stay under.
