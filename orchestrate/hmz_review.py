@@ -65,7 +65,8 @@ def launch(root, deadline, python):
                   'and reason at least 20 characters. Compare complete probabilities, logits, ordering, output structure and task/category '
                   'quality. Add category_quality_verdict no_substantive_regression only when supported, otherwise regressed/uncertain, '
                   'and category_quality_reason. Do not fabricate positive findings. Missing or uncertain evidence must fail review.')
-        command = [str(python), '-m', 'hmz', 'exec', '-f', 'chat', '-a', 'assistant=codex/gpt-6-astra:xhigh',
+        review_agent = os.environ.get('ENGINETAILOR_REVIEW_AGENT', 'codex/gpt-6-astra:xhigh')
+        command = [str(python), '-m', 'hmz', 'exec', '-f', 'chat', '-a', f'assistant={review_agent}',
                    '-p', f'budget.duration={max(1,int(deadline-time.time()))}s', '--json', prompt]
         with (root/'reviewer.log').open('w') as log:
             process = subprocess.Popen(command, cwd=work, env=os.environ.copy(),

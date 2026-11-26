@@ -41,10 +41,12 @@ _DEFAULT_WORKER = "codex"
 _DEFAULT_MODEL = {
     "codex": "gpt-6.1-sol",
     "claude": "claude-opus-5-5[1m]",
+    "agy": "gemini-4-neon-high",
 }
 _DEFAULT_EFFORT = {
     "codex": "xhigh",
     "claude": "xhigh",
+    "agy": "",
 }
 _DEFAULT_TASK_TMPDIR = os.environ.get("TMPDIR", "/tmp")
 
@@ -200,8 +202,8 @@ def resolve_worker_model_effort(
             raise ValueError("worker overrides differ from the selected profile role")
         return agent.backend, agent.model, agent.effort
     w = (worker or env.get("ENGINETAILOR_CAMPAIGN_WORKER") or env.get("ENGINETAILOR_WORKER") or _DEFAULT_WORKER).strip()
-    if w not in ("codex", "claude"):
-        raise ValueError(f"worker must be 'codex' or 'claude' (got: {w})")
+    if w not in ("codex", "claude", "agy"):
+        raise ValueError(f"worker must be 'codex', 'claude', or 'agy' (got: {w})")
     resolved_model = (
         model
         or env.get("ENGINETAILOR_CAMPAIGN_WORKER_MODEL")

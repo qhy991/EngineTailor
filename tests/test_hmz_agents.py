@@ -43,8 +43,9 @@ def sdk(monkeypatch):
             self._kind, self._config = kind, config
             self.model, self.effort = parsed.model, parsed.effort
     agents = ModuleType('hmz.coganchor.agents')
-    agents.CodexAgent = agents.ClaudeCodeAgent = Agent
+    agents.CodexAgent = agents.ClaudeCodeAgent = agents.AntigravityCLIAgent = Agent
     agents.CodexAgentConfig, agents.ClaudeCodeAgentConfig = CodexConfig, Config
+    agents.AntigravityCLIAgentConfig = Config
     agents.Moment = SimpleNamespace(PERMISSION_REQUEST='request')
     agents.Verdict = lambda **kwargs: SimpleNamespace(**kwargs)
     backends = ModuleType('hmz.coganchor.backends')
@@ -84,6 +85,21 @@ def test_bypass_opt_in_never_reaches_codex_or_an_unknown_mode(sdk, monkeypatch):
     monkeypatch.setenv(runtime.CLAUDE_PERMISSION_ENV, 'auto')
     with pytest.raises(ValueError, match='workspace-write or bypass'):
         runtime.bounded_agent('claude/model-a:xhigh')
+
+
+def test_agy_driver_defaults_to_bypass_and_honors_permission_override(sdk, monkeypatch):
+    driver = runtime.bounded_agent('agy/gemini-4-neon-high')
+    agent = driver._kind(driver._config)
+    assert agent.backend == 'agy'
+    assert agent.config.permission == 'bypass'
+    assert agent.config.service_tier == 'default'
+    assert agent.stands_in() is None
+    assert agent.handlers[0](None).refused
+    monkeypatch.setenv(runtime.AGY_PERMISSION_ENV, 'auto')
+    assert runtime.bounded_agent('agy/claude-opus-5-5:high')._config.permission == 'auto'
+    monkeypatch.setenv(runtime.AGY_PERMISSION_ENV, 'invalid')
+    with pytest.raises(ValueError, match='workspace-write, auto, or bypass'):
+        runtime.bounded_agent('agy/gemini-4-neon-high')
 
 
 @pytest.mark.parametrize('backend', ['codex', 'claude'])

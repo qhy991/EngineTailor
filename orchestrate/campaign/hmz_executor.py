@@ -80,8 +80,8 @@ def bind_agents(flow: str, agents: dict[str, str] | None, agent: str | None, pro
             member = profile.member(value)
             bound[role] = {'member': value, 'spec': member.spec(), 'metadata': member.metadata()}
         else:
-            if value.partition('/')[0] not in {'codex', 'claude'}:
-                raise ValueError('agent must use codex/model:effort or claude/model:effort')
+            if value.partition('/')[0] not in {'codex', 'claude', 'agy'}:
+                raise ValueError('agent must use codex/model:effort, claude/model:effort, or agy/model:effort')
             bound[role] = {'member': None, 'spec': value}
     if profile and agent is not None and agent != profile.agent('worker').spec():
         raise ValueError('agent differs from the selected profile worker')

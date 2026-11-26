@@ -164,3 +164,28 @@ def test_subagent_aliases_resolve_to_pool_models_without_leaking_values(tmp_path
 def test_subagents_stay_on_the_parents_claude_gateway(tmp_path, subagents, extra):
     with pytest.raises(ValueError, match="subagent"):
         profiles.load_profile(pool_file(tmp_path, subagents=subagents, extra=extra))
+
+
+def test_agy_profile_and_shell_settings(tmp_path):
+    private = tmp_path / "agy.env"
+    private.write_text("GEMINI_API_KEY=sk-agy-test\nAGY_LLM_GATEWAY_URL=https://gw.example\n")
+    private.chmod(0o600)
+    path = tmp_path / "agy-profile.json"
+    path.write_text(json.dumps({
+        "schema_version": 1,
+        "agents": {
+            "neon": {"backend": "agy", "model": "gemini-4-neon-high", "effort": "", "env_file": str(private)},
+            "opus": {"backend": "agy", "model": "claude-opus-5-5", "effort": "high"},
+        },
+        "roles": {"manager": "neon", "worker": "opus"},
+    }))
+    profile = profiles.load_profile(path)
+    assert profile.agent("manager").spec() == "agy/gemini-4-neon-high"
+    assert profile.agent("worker").spec() == "agy/claude-opus-5-5:high"
+    env = profile.agent("manager").environment({"GEMINI_API_KEY": "stale", "PATH": "/usr/bin"})
+    assert env == {"PATH": "/usr/bin", "GEMINI_API_KEY": "sk-agy-test", "AGY_LLM_GATEWAY_URL": "https://gw.example"}
+    shell = profiles.shell_settings(profile, "worker")
+    assert "ENGINETAILOR_WORKER=agy" in shell
+    assert "ENGINETAILOR_MODEL=claude-opus-5-5" in shell
+    assert "ENGINETAILOR_REASONING_EFFORT=high" in shell
+    assert "sk-agy-test" not in shell + json.dumps(profile.agent("manager").metadata())

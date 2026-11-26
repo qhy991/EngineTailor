@@ -115,6 +115,40 @@ def claude_activity(binding: dict) -> dict:
             "api_failing": len(assistants) >= 3 and all(assistants[-3:])}
 
 
+def _find_agy_session(config_dir: Path, created_after_ms: int) -> str:
+    conv_dir = config_dir / "conversations"
+    if not conv_dir.is_dir():
+        raise ValueError("Antigravity conversations directory not found")
+    candidates: list[tuple[int, str]] = []
+    for db_path in conv_dir.glob("*.db"):
+        try:
+            mtime_ms = int(db_path.stat().st_mtime * 1000)
+        except OSError:
+            continue
+        if mtime_ms >= created_after_ms:
+            candidates.append((mtime_ms, db_path.stem))
+    if not candidates:
+        raise ValueError("Antigravity conversation has not been observed")
+    candidates.sort(reverse=True)
+    return candidates[0][1]
+
+
+def agy_activity(binding: dict) -> dict:
+    """Read activity metadata from Antigravity's conversation store."""
+    session_id = binding["session_id"]
+    if str(uuid.UUID(session_id)) != session_id:
+        raise ValueError("invalid Antigravity conversation UUID")
+    config_dir = Path(binding["config_dir"])
+    db_path = config_dir / "conversations" / f"{session_id}.db"
+    if not db_path.is_file():
+        raise ValueError("Antigravity conversation store is missing")
+    updated = int(db_path.stat().st_mtime * 1000)
+    if updated < binding["created_after_ms"]:
+        raise ValueError("Antigravity conversation activity has not been observed")
+    return {"status": "active", "session_id": session_id,
+            "updated_at_ms": updated, "api_failing": False}
+
+
 def manager_process(session: str) -> dict:
     pane = subprocess.run(
         ["tmux", "list-panes", "-t", session, "-F", "#{pane_pid}\t#{pane_current_command}\t#{pane_dead}"],
@@ -221,6 +255,8 @@ def inspect(directory: Path, database: Path, now: dt.datetime | None = None,
                 raise ValueError("manager launch backend differs from selected backend")
             if bound_backend == "claude":
                 goal = claude_activity(binding)
+            elif bound_backend == "agy":
+                goal = agy_activity(binding)
             elif bound_backend == "codex":
                 goal = exact_goal(database, binding["objective"], binding["created_after_ms"],
                                   binding["thread_id"])
@@ -242,7 +278,7 @@ def inspect(directory: Path, database: Path, now: dt.datetime | None = None,
                               idle_seconds=idle)
     if error and reason != "terminal_or_deadline":
         action = "owner_required"
-        reason = "transcript_unreadable" if binding.get("backend") == "claude" else "goal_store_unreadable"
+        reason = "transcript_unreadable" if binding.get("backend") in {"claude", "agy"} else "goal_store_unreadable"
         if backend is not None and backend != binding.get("backend", "codex"):
             reason = "manager_backend_mismatch"
     return {"schema_version": 1, "observed_utc": now.isoformat(), "campaign": state.name,
@@ -335,7 +371,7 @@ def main() -> int:
     parser.add_argument("--name", required=True)
     parser.add_argument("--database", type=Path)
     parser.add_argument("--created-after-ms", type=int)
-    parser.add_argument("--backend", choices=("codex", "claude"), default=os.environ.get("ENGINETAILOR_MANAGER", "codex"))
+    parser.add_argument("--backend", choices=("codex", "claude", "agy"), default=os.environ.get("ENGINETAILOR_MANAGER", "codex"))
     parser.add_argument("--session-id")
     parser.add_argument("--config-dir", type=Path)
     parser.add_argument("--model")
@@ -357,9 +393,15 @@ def main() -> int:
                 raise ValueError("--created-after-ms is required")
             binding = {"schema_version": 1, "backend": args.backend,
                        "objective": objective, "created_after_ms": args.created_after_ms}
-            config_key = "CODEX_HOME" if args.backend == "codex" else "CLAUDE_CONFIG_DIR"
-            default_dir = Path.home() / (".codex" if args.backend == "codex" else ".claude")
-            config_dir = (args.config_dir or Path(os.environ.get(config_key) or default_dir)).expanduser().resolve()
+            if args.backend == "codex":
+                default_dir = Path.home() / ".codex"
+                config_dir = (args.config_dir or Path(os.environ.get("CODEX_HOME") or default_dir)).expanduser().resolve()
+            elif args.backend == "claude":
+                default_dir = Path.home() / ".claude"
+                config_dir = (args.config_dir or Path(os.environ.get("CLAUDE_CONFIG_DIR") or default_dir)).expanduser().resolve()
+            else:
+                default_dir = Path.home() / ".gemini" / "antigravity-cli"
+                config_dir = (args.config_dir or default_dir).expanduser().resolve()
             profile = load_profile()
             binding["agent"] = (profile.agent("manager").metadata() if profile else {
                 "backend": args.backend, "model": args.model, "effort": args.effort,
@@ -374,6 +416,12 @@ def main() -> int:
                                config_dir=str(config_dir),
                                cwd=str(directory.parents[1].resolve()))
                 claude_activity(binding)
+            elif args.backend == "agy":
+                session_id = args.session_id or _find_agy_session(config_dir, args.created_after_ms)
+                binding.update(session_id=session_id,
+                               config_dir=str(config_dir),
+                               cwd=str(directory.parents[1].resolve()))
+                agy_activity(binding)
             else:
                 goal = exact_goal(database, objective, args.created_after_ms)
                 if goal is None:

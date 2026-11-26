@@ -67,8 +67,8 @@ printf -v AGENT_PREFIX '%q ' "${ENGINETAILOR_PYTHON:-python3}" "$REPO/orchestrat
 MANAGER="${ENGINETAILOR_MANAGER:-codex}"
 CODEX_BIN="${ENGINETAILOR_CODEX_BIN:-codex}"
 case "$MANAGER" in
-  codex|claude) ;;
-  *) echo "ENGINETAILOR_MANAGER must be 'codex' or 'claude' (got: $MANAGER)" >&2; exit 1 ;;
+  codex|claude|agy) ;;
+  *) echo "ENGINETAILOR_MANAGER must be 'codex', 'claude', or 'agy' (got: $MANAGER)" >&2; exit 1 ;;
 esac
 # Codex retains its tracked Goal requirement. Claude manager health uses an
 # exact session transcript. Keep the existing tracked-goal setting for workers.
@@ -84,6 +84,14 @@ if [ "$MANAGER" = codex ]; then
   MANAGER_MODEL="${ENGINETAILOR_MANAGER_MODEL:-gpt-6.1-sol}"
   MANAGER_EFFORT="${ENGINETAILOR_MANAGER_EFFORT:-xhigh}"
   MANAGER_SERVICE_TIER="${ENGINETAILOR_MANAGER_SERVICE_TIER:-}"
+elif [ "$MANAGER" = agy ]; then
+  MANAGER_MODEL="${ENGINETAILOR_MANAGER_MODEL:-gemini-4-neon-high}"
+  _raw_effort="${ENGINETAILOR_MANAGER_EFFORT-}"
+  case "${_raw_effort}" in
+    ''|none|off|-) MANAGER_EFFORT="" ;;
+    *) MANAGER_EFFORT="$_raw_effort" ;;
+  esac
+  MANAGER_SERVICE_TIER=""
 else
   MANAGER_MODEL="${ENGINETAILOR_MANAGER_MODEL:-claude-opus-5-5[1m]}"
   # Empty / none / off → omit --effort (matches local working: model + skip-permissions only).
@@ -99,13 +107,17 @@ fi
 # be overridden independently (e.g. Codex manager + Claude workers).
 CAMPAIGN_WORKER="${ENGINETAILOR_CAMPAIGN_WORKER:-$MANAGER}"
 case "$CAMPAIGN_WORKER" in
-  codex|claude) ;;
-  *) echo "ENGINETAILOR_CAMPAIGN_WORKER must be 'codex' or 'claude' (got: $CAMPAIGN_WORKER)" >&2; exit 1 ;;
+  codex|claude|agy) ;;
+  *) echo "ENGINETAILOR_CAMPAIGN_WORKER must be 'codex', 'claude', or 'agy' (got: $CAMPAIGN_WORKER)" >&2; exit 1 ;;
 esac
 if [ "$CAMPAIGN_WORKER" = codex ]; then
   WORKER_MODEL="${ENGINETAILOR_CAMPAIGN_WORKER_MODEL:-gpt-6.1-sol}"
   WORKER_EFFORT="${ENGINETAILOR_CAMPAIGN_WORKER_EFFORT:-xhigh}"
   WORKER_SERVICE_TIER="${ENGINETAILOR_CAMPAIGN_WORKER_SERVICE_TIER:-$MANAGER_SERVICE_TIER}"
+elif [ "$CAMPAIGN_WORKER" = agy ]; then
+  WORKER_MODEL="${ENGINETAILOR_CAMPAIGN_WORKER_MODEL:-gemini-4-neon-high}"
+  WORKER_EFFORT="${ENGINETAILOR_CAMPAIGN_WORKER_EFFORT:-}"
+  WORKER_SERVICE_TIER=""
 else
   WORKER_MODEL="${ENGINETAILOR_CAMPAIGN_WORKER_MODEL:-claude-opus-5-5[1m]}"
   WORKER_EFFORT="${ENGINETAILOR_CAMPAIGN_WORKER_EFFORT:-xhigh}"
@@ -207,7 +219,7 @@ SESSION_ENV=(
   -e "ENGINETAILOR_CONDA_ENV=$CONDA_ENV"
   -e "CUDA_VISIBLE_DEVICES=$MANAGER_VISIBLE"
 )
-for key in CODEX_HOME ENGINETAILOR_PYTHON ENGINETAILOR_REQUIRE_VENDOR_CLOSURE ENGINETAILOR_SEMANTIC_REVIEW_REQUIRED ENGINETAILOR_SEMANTIC_BASELINE ENGINETAILOR_SEMANTIC_BASELINE_VARIANT ENGINETAILOR_SEMANTIC_CANDIDATE_VARIANT ENGINETAILOR_SEMANTIC_REFERENCE ENGINETAILOR_SEMANTIC_RUNTIME ENGINETAILOR_SEMANTIC_SUITE ENGINETAILOR_DSPARK_DRAFT_DIR ENGINETAILOR_JEV_WORKLOAD ENGINETAILOR_JEV_ANCHORS ENGINETAILOR_CLAUDE_WORKER_PERMISSION ENGINETAILOR_METAL_KERNELWIKI SDKROOT HF_HUB_OFFLINE TRANSFORMERS_OFFLINE HTTP_PROXY HTTPS_PROXY ALL_PROXY http_proxy https_proxy all_proxy NO_PROXY no_proxy; do
+for key in CODEX_HOME ENGINETAILOR_PYTHON ENGINETAILOR_REQUIRE_VENDOR_CLOSURE ENGINETAILOR_SEMANTIC_REVIEW_REQUIRED ENGINETAILOR_SEMANTIC_BASELINE ENGINETAILOR_SEMANTIC_BASELINE_VARIANT ENGINETAILOR_SEMANTIC_CANDIDATE_VARIANT ENGINETAILOR_SEMANTIC_REFERENCE ENGINETAILOR_SEMANTIC_RUNTIME ENGINETAILOR_SEMANTIC_SUITE ENGINETAILOR_DSPARK_DRAFT_DIR ENGINETAILOR_JEV_WORKLOAD ENGINETAILOR_JEV_ANCHORS ENGINETAILOR_CLAUDE_WORKER_PERMISSION ENGINETAILOR_AGY_WORKER_PERMISSION ENGINETAILOR_METAL_KERNELWIKI SDKROOT HF_HUB_OFFLINE TRANSFORMERS_OFFLINE HTTP_PROXY HTTPS_PROXY ALL_PROXY http_proxy https_proxy all_proxy NO_PROXY no_proxy; do
   if [ "${!key+x}" = x ]; then
     SESSION_ENV+=(-e "$key=${!key}")
   fi
@@ -356,6 +368,26 @@ if [ "$MANAGER" = codex ]; then
       fi
       ;;
   esac
+elif [ "$MANAGER" = agy ]; then
+  AGY_STARTED_AT_MS="$(python3 -c 'import time; print(time.time_ns() // 1_000_000)')"
+  AGY_CMD="agy --model '$MANAGER_MODEL' --dangerously-skip-permissions"
+  if [ -n "${MANAGER_EFFORT}" ]; then
+    AGY_CMD="agy --model '$MANAGER_MODEL' --effort '$MANAGER_EFFORT' --dangerously-skip-permissions"
+  fi
+  tmux send-keys -t "$SESSION" "${AGENT_PREFIX}${AGY_CMD}" Enter
+  ready=false
+  for _ in $(seq 1 60); do
+    sleep 2
+    pane="$(tmux capture-pane -t "$SESSION" -p)"
+    if printf '%s' "$pane" | grep -qi "trust this"; then
+      tmux send-keys -t "$SESSION" Enter; continue
+    fi
+    if printf '%s' "$pane" | grep -qiE "Antigravity|gemini-|claude-|bypass permissions|auto|/help|Type your message|ctrl\+c" &&
+       ! printf '%s' "$pane" | grep -qiE "Usage: agy|zsh:"; then
+      ready=true; break
+    fi
+  done
+  $ready || { echo "manager agy TUI not ready; attach: tmux attach -t $SESSION" >&2; exit 1; }
 else
   # Effort is optional. Bind the session UUID before sending any directive.
   CLAUDE_SESSION_ID="$(python3 -c 'import uuid; print(uuid.uuid4())')"
@@ -440,6 +472,23 @@ if [ "$MANAGER" = codex ]; then
       exit 1
     fi
   fi
+elif [ "$MANAGER" = agy ]; then
+  tmux send-keys -t "$SESSION" -l "${GOAL_TEXT} ${DIRECTIVE}"
+  sleep 0.5
+  tmux send-keys -t "$SESSION" Enter
+  sleep 1
+  tmux send-keys -t "$SESSION" Enter
+  bound=false
+  for _ in $(seq 1 90); do
+    if (cd "$REPO" && python3 -m orchestrate.campaign.manager_health bind-launch \
+        --name "$NAME" --backend agy \
+        --created-after-ms "$AGY_STARTED_AT_MS" --model "$MANAGER_MODEL" --effort "$MANAGER_EFFORT" 2>/dev/null); then
+      bound=true
+      break
+    fi
+    sleep 2
+  done
+  $bound || { echo "agy manager conversation binding failed; owner review required: $SESSION" >&2; exit 1; }
 else
   # Completion instructions are on disk; durable health binds this exact
   # session's transcript rather than interpreting a transient TUI banner.

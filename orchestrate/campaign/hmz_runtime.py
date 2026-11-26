@@ -17,12 +17,20 @@ from .agent_profile import ENV_KEYS, load_profile
 # the refusal hook below declines every ask, so a Claude worker cannot run
 # even its smoke check. Codex is unaffected: its sandbox runs commands.
 CLAUDE_PERMISSION_ENV = "ENGINETAILOR_CLAUDE_WORKER_PERMISSION"
+AGY_PERMISSION_ENV = "ENGINETAILOR_AGY_WORKER_PERMISSION"
 
 
 def claude_permission() -> str:
     value = os.environ.get(CLAUDE_PERMISSION_ENV, "").strip() or "workspace-write"
     if value not in {"workspace-write", "bypass"}:
         raise ValueError(f"{CLAUDE_PERMISSION_ENV} must be workspace-write or bypass")
+    return value
+
+
+def agy_permission() -> str:
+    value = os.environ.get(AGY_PERMISSION_ENV, "").strip() or "bypass"
+    if value not in {"workspace-write", "auto", "bypass"}:
+        raise ValueError(f"{AGY_PERMISSION_ENV} must be workspace-write, auto, or bypass")
     return value
 
 
@@ -88,10 +96,11 @@ def bounded_agent(spec: str, *, member: str | None = None, workspace: Path | Non
     for every fresh Ralph session, and decline unexpected approval requests.
     """
     backend = spec.partition("/")[0]
-    if backend not in {"codex", "claude"}:
+    if backend not in {"codex", "claude", "agy"}:
         raise ValueError("Humanize agents must use backend/model:effort")
     from dataclasses import replace
     from hmz.coganchor import backends
+    from hmz.coganchor import agents as hmz_agents
     from hmz.coganchor.agents import (ClaudeCodeAgent, ClaudeCodeAgentConfig,
                                     CodexAgent, CodexAgentConfig, Moment, Verdict)
     from hmz.runtime.flowing.harnesses import HarnessDriver
@@ -104,10 +113,16 @@ def bounded_agent(spec: str, *, member: str | None = None, workspace: Path | Non
     settings = profile.member(member) if profile else None
     if settings and (parsed.cli, parsed.model, parsed.effort) != (settings.backend, settings.model, settings.effort):
         raise ValueError("Humanize agent differs from the selected pool member")
-    base, config_type = ((CodexAgent, CodexAgentConfig) if backend == "codex"
-                         else (ClaudeCodeAgent, ClaudeCodeAgentConfig))
+    if backend == "codex":
+        base, config_type = CodexAgent, CodexAgentConfig
+        permission = "workspace-write"
+    elif backend == "claude":
+        base, config_type = ClaudeCodeAgent, ClaudeCodeAgentConfig
+        permission = claude_permission()
+    else:
+        base, config_type = hmz_agents.AntigravityCLIAgent, hmz_agents.AntigravityCLIAgentConfig
+        permission = agy_permission()
 
-    permission = "workspace-write" if backend == "codex" else claude_permission()
     task_workspace = Path(workspace) if workspace is not None else Path.cwd()
     _accelerator_lock()
 
@@ -116,7 +131,7 @@ def bounded_agent(spec: str, *, member: str | None = None, workspace: Path | Non
                   "fence": worker_fence(config.fence, workspace=task_workspace)}
         if backend == "codex":
             values["approvals"] = "never"
-        elif permission == "bypass":
+        elif backend == "claude" and permission == "bypass":
             # Never route a bypass session back through the refusal hook.
             values["asks"] = False
         return replace(config, **values)

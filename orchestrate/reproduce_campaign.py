@@ -437,12 +437,12 @@ def _wait_for_manager(target: Target, *, created_after_ms: int, agent: str = "co
         if not _session_exists(loop):
             raise ReproductionError(f"campaign loop exited before manager goal was observed: {loop}")
         if all(_session_exists(name) for name in (manager, supervisor)) and goal_file.is_file():
-            if agent == "claude":
+            if agent in {"claude", "agy"}:
                 from orchestrate.campaign.manager_health import inspect
                 if (_state_path(target).parent / "manager-launch.json").is_file():
                     report = inspect(_state_path(target).parent, database, backend=agent)
                     if report["action"] == "none" and report["reason"] == "manager_active":
-                        print(f"active Claude manager transcript observed: {manager}")
+                        print(f"active {agent} manager transcript observed: {manager}")
                         return
                     if report["action"] == "owner_required":
                         raise ReproductionError(f"manager health requires owner review: {report['reason']}")
@@ -474,11 +474,12 @@ def run_campaign(target: Target, *, offline: bool, detach: bool, interval: int,
             (agent, manager.backend), (model, manager.model), (effort, manager.effort))):
         raise ReproductionError("agent overrides differ from the selected profile role")
     agent = manager.backend if manager else agent or os.environ.get("ENGINETAILOR_MANAGER", "codex")
-    if agent not in {"codex", "claude"}:
-        raise ReproductionError("manager backend must be codex or claude")
-    defaults = {"codex": "gpt-6.1-sol", "claude": "claude-opus-5-5[1m]"}
+    if agent not in {"codex", "claude", "agy"}:
+        raise ReproductionError("manager backend must be codex, claude, or agy")
+    defaults = {"codex": "gpt-6.1-sol", "claude": "claude-opus-5-5[1m]", "agy": "gemini-4-neon-high"}
     model = manager.model if manager else model or os.environ.get("ENGINETAILOR_MANAGER_MODEL") or defaults[agent]
-    effort = manager.effort if manager else effort or os.environ.get("ENGINETAILOR_MANAGER_EFFORT", "xhigh")
+    default_effort = "" if agent == "agy" else "xhigh"
+    effort = manager.effort if manager else effort or os.environ.get("ENGINETAILOR_MANAGER_EFFORT", default_effort)
     if not MODEL_RE.fullmatch(model):
         raise ReproductionError("invalid agent model identifier")
     if effort not in EFFORTS[agent]:
@@ -510,9 +511,9 @@ def run_campaign(target: Target, *, offline: bool, detach: bool, interval: int,
     if agent == "codex":
         agent_binary = _codex_binary()
     else:
-        selected = shutil.which("claude")
+        selected = shutil.which(agent)
         if not selected:
-            raise ReproductionError("Claude CLI not found")
+            raise ReproductionError(f"{agent} CLI not found")
         agent_binary = Path(selected)
     agent_version = _run([str(agent_binary), "--version"], capture=True).stdout.strip()
     model_path = resolve_model(target, python, offline=offline)
@@ -524,7 +525,7 @@ def run_campaign(target: Target, *, offline: bool, detach: bool, interval: int,
     worker = profile.agent("worker") if profile else None
     worker_backend = worker.backend if worker else env.get("ENGINETAILOR_CAMPAIGN_WORKER", agent)
     if worker_backend not in defaults:
-        raise ReproductionError("worker backend must be codex or claude")
+        raise ReproductionError("worker backend must be codex, claude, or agy")
     env.update({
         "ENGINETAILOR_MANAGER": agent,
         "ENGINETAILOR_CAMPAIGN_WORKER": worker_backend,
@@ -550,7 +551,7 @@ def run_campaign(target: Target, *, offline: bool, detach: bool, interval: int,
     if manager:
         env.pop("CODEX_HOME", None)
         env.pop("CLAUDE_CONFIG_DIR", None)
-        if manager.config_dir:
+        if manager.config_dir and agent in {"codex", "claude"}:
             env["CODEX_HOME" if agent == "codex" else "CLAUDE_CONFIG_DIR"] = str(manager.config_dir)
     if target.experiment:
         from orchestrate.experiment_target import environment
@@ -671,7 +672,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--offline", action="store_true", help="use only a cached model snapshot")
     parser.add_argument("--detach", action="store_true", help="return after launching the campaign")
     parser.add_argument("--poll-seconds", type=int, default=30)
-    parser.add_argument("--agent", choices=("codex", "claude"), help="campaign manager backend")
+    parser.add_argument("--agent", choices=("codex", "claude", "agy"), help="campaign manager backend")
     parser.add_argument("--agent-profile", type=Path, help="private schema-1 role profile outside the repository")
     parser.add_argument("--codex-bin", type=Path, help="exact Codex executable; defaults to desktop-bundled CLI when installed")
     parser.add_argument("--model", help="agent model for the manager")

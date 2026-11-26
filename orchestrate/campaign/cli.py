@@ -1299,7 +1299,7 @@ def build_parser() -> argparse.ArgumentParser:
     pd.add_argument(
         "--worker",
         default=None,
-        choices=["claude", "codex"],
+        choices=["claude", "codex", "agy"],
         help="worker backend (default: $ENGINETAILOR_CAMPAIGN_WORKER or codex)",
     )
     pd.add_argument(
@@ -1332,7 +1332,7 @@ def build_parser() -> argparse.ArgumentParser:
     pdm.add_argument(
         "--worker",
         default=None,
-        choices=["claude", "codex"],
+        choices=["claude", "codex", "agy"],
         help="worker backend shared by this batch",
     )
     pdm.add_argument(

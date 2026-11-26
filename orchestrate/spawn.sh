@@ -55,8 +55,8 @@ fi
 WORKER="${ENGINETAILOR_WORKER:-codex}"
 CODEX_BIN="${ENGINETAILOR_CODEX_BIN:-codex}"
 case "$WORKER" in
-  codex|claude) ;;
-  *) echo "ENGINETAILOR_WORKER must be 'codex' or 'claude' (got: $WORKER)" >&2; exit 1 ;;
+  codex|claude|agy) ;;
+  *) echo "ENGINETAILOR_WORKER must be 'codex', 'claude', or 'agy' (got: $WORKER)" >&2; exit 1 ;;
 esac
 # Model/checkpoint and Conda identities are optional target facts.  Keep the
 # historical sglang Conda environment only as an activation fallback when no
@@ -91,6 +91,10 @@ if [[ "$WORKER" == "codex" ]]; then
   MODEL="${ENGINETAILOR_MODEL:-gpt-6.1-sol}"
   EFFORT="${ENGINETAILOR_REASONING_EFFORT:-${ENGINETAILOR_EFFORT:-xhigh}}"
   SERVICE_TIER="${ENGINETAILOR_SERVICE_TIER:-${ENGINETAILOR_WORKER_SERVICE_TIER:-}}"
+elif [[ "$WORKER" == "agy" ]]; then
+  MODEL="${ENGINETAILOR_MODEL:-gemini-4-neon-high}"
+  EFFORT="${ENGINETAILOR_REASONING_EFFORT-${ENGINETAILOR_EFFORT:-}}"
+  SERVICE_TIER=""
 else
   MODEL="${ENGINETAILOR_MODEL:-claude-opus-5-5[1m]}"
   EFFORT="${ENGINETAILOR_REASONING_EFFORT-${ENGINETAILOR_EFFORT:-xhigh}}"
@@ -422,6 +426,7 @@ SESSION_ENV=(
   -e "ENGINETAILOR_JEV_WORKLOAD=${ENGINETAILOR_JEV_WORKLOAD:-}"
   -e "ENGINETAILOR_JEV_ANCHORS=${ENGINETAILOR_JEV_ANCHORS:-}"
   -e "ENGINETAILOR_CLAUDE_WORKER_PERMISSION=${ENGINETAILOR_CLAUDE_WORKER_PERMISSION:-}"
+  -e "ENGINETAILOR_AGY_WORKER_PERMISSION=${ENGINETAILOR_AGY_WORKER_PERMISSION:-}"
   -e "ENGINETAILOR_METAL_KERNELWIKI=${ENGINETAILOR_METAL_KERNELWIKI:-}"
 )
 SESSION_COMMAND=()
@@ -598,6 +603,33 @@ if [[ "$WORKER" == "codex" ]]; then
   echo "  model   : $MODEL (reasoning_effort=$EFFORT)"
   echo "  fast    : $CODEX_FAST"
   [[ "$REQUIRE_CODEX_GOAL" == "1" ]] && echo "  goal    : verified"
+elif [[ "$WORKER" == "agy" ]]; then
+  case "${EFFORT}" in
+    ''|none|off|-) AGY_CMD="agy --model '$MODEL' --dangerously-skip-permissions" ;;
+    *) AGY_CMD="agy --model '$MODEL' --effort '$EFFORT' --dangerously-skip-permissions" ;;
+  esac
+  tmux send-keys -t "$SESSION" "${AGENT_PREFIX}${AGY_CMD}" Enter
+  ready=false
+  for _ in $(seq 1 120); do
+    sleep 2
+    pane="$(tmux capture-pane -t "$SESSION" -p)"
+    if printf '%s' "$pane" | grep -qi "trust this"; then
+      tmux send-keys -t "$SESSION" Enter; continue
+    fi
+    if printf '%s' "$pane" | grep -qiE "Antigravity|gemini-|claude-|bypass permissions|auto|/help|Type your message|ctrl\+c" &&
+       ! printf '%s' "$pane" | grep -qiE "Usage: agy|zsh:"; then
+      ready=true; break
+    fi
+  done
+  $ready || { echo "agy TUI not ready; attach: tmux attach -t $SESSION" >&2; exit 1; }
+  sleep 1
+  tmux send-keys -t "$SESSION" -l "${GOAL_TEXT} ${DIRECTIVE}"
+  sleep 0.5
+  tmux send-keys -t "$SESSION" Enter
+  sleep 1
+  tmux send-keys -t "$SESSION" Enter
+  echo "spawned interactive agy (plain prompt)"
+  echo "  model   : $MODEL (effort=${EFFORT:-omit})"
 else
   # Match local working launch: omit --effort when empty/none/off (Claude CLI
   # only accepts low|medium|high|xhigh|max).

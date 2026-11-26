@@ -23,6 +23,9 @@ ENV_KEYS = frozenset({
     "ANTHROPIC_DEFAULT_OPUS_MODEL", "ANTHROPIC_DEFAULT_SONNET_MODEL",
     "ANTHROPIC_DEFAULT_HAIKU_MODEL", "ANTHROPIC_SMALL_FAST_MODEL",
     "OPENAI_BASE_URL", "OPENAI_API_KEY",
+    "GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_GEMINI_BASE_URL", "CLOUD_CODE_URL",
+    "AGY_LLM_GATEWAY_API_KEY", "AGY_LLM_GATEWAY_URL", "AGY_LLM_GATEWAY_MODELS",
+    "AGY_LLM_GATEWAY_PROXY_URL",
 })
 REQUIRED_ROLES = frozenset({"manager", "worker"})
 NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\Z")
@@ -32,7 +35,8 @@ MODEL_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*(?:/[A-Za-z0-9][A-Za-z0-9._-]*
 SUBAGENT_KEYS = {"opus": "ANTHROPIC_DEFAULT_OPUS_MODEL", "sonnet": "ANTHROPIC_DEFAULT_SONNET_MODEL",
                  "haiku": "ANTHROPIC_DEFAULT_HAIKU_MODEL", "small_fast": "ANTHROPIC_SMALL_FAST_MODEL"}
 EFFORTS = {"codex": {"low", "medium", "high", "xhigh", "max", "ultra"},
-           "claude": {"", "low", "medium", "high", "xhigh", "max"}}
+           "claude": {"", "low", "medium", "high", "xhigh", "max"},
+           "agy": {"", "low", "medium", "high", "xhigh", "max"}}
 
 
 def private_environment(path: Path | None) -> dict[str, str]:
@@ -84,7 +88,7 @@ class Agent:
                   if key not in ENV_KEYS and key not in {"CODEX_HOME", "CLAUDE_CONFIG_DIR"}}
         result.update(private_environment(self.env_file))
         result.update({SUBAGENT_KEYS[alias]: model for alias, model in self.subagents})
-        if self.config_dir is not None:
+        if self.config_dir is not None and self.backend in {"codex", "claude"}:
             result["CODEX_HOME" if self.backend == "codex" else "CLAUDE_CONFIG_DIR"] = str(self.config_dir)
         return result
 
@@ -127,7 +131,7 @@ def load_profile(path: Path | None = None, *, environ: dict[str, str] | None = N
                 or not isinstance(entry, dict)
                 or not {"backend", "model", "effort"} <= set(entry)
                 or set(entry) - {"backend", "model", "effort", "env_file", "config_dir", "subagents"}
-                or not isinstance(entry["backend"], str) or entry["backend"] not in {"codex", "claude"}
+                or not isinstance(entry["backend"], str) or entry["backend"] not in {"codex", "claude", "agy"}
                 or not isinstance(entry["model"], str) or not MODEL_RE.fullmatch(entry["model"])
                 or not isinstance(entry["effort"], str) or entry["effort"] not in EFFORTS[entry["backend"]]):
             raise ValueError("invalid agent profile entry")
@@ -175,8 +179,9 @@ def shell_settings(profile: Profile, role: str) -> str:
     else:
         values = {"ENGINETAILOR_WORKER": agent.backend, "ENGINETAILOR_MODEL": agent.model,
                   "ENGINETAILOR_REASONING_EFFORT": agent.effort}
-    config_key = "CODEX_HOME" if agent.backend == "codex" else "CLAUDE_CONFIG_DIR"
-    values[config_key] = str(agent.config_dir or Path.home() / (".codex" if agent.backend == "codex" else ".claude"))
+    if agent.backend in {"codex", "claude"}:
+        config_key = "CODEX_HOME" if agent.backend == "codex" else "CLAUDE_CONFIG_DIR"
+        values[config_key] = str(agent.config_dir or Path.home() / (".codex" if agent.backend == "codex" else ".claude"))
     return "unset CODEX_HOME CLAUDE_CONFIG_DIR\n" + "\n".join(
         f"export {key}={shlex.quote(value)}" for key, value in values.items())
 
