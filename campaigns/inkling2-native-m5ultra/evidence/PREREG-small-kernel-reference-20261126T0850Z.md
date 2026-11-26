@@ -50,3 +50,20 @@ the reference moves. This is the third use of the pattern; each use is triggered
 - **If not:** no integration. The tip stays `8b5661da`; R := R′. The three rungs stay on record as exact, paired-positive,
   TPOT-positive levers with an open TTFT question (reopen: the worker's (a)/(b) triggers).
 - **Recorded, not rule input:** R′ vs trial 64 per cell (the host-drift reading).
+
+---
+
+## Result (2026-11-26T09:13Z, manager; script output `prereg-small-kernel-result.json`)
+
+- Committed at 08:50:34Z (`3532f741`); R′ submitted 08:50:42Z, after the commit; thermal level 0 at submission.
+- **R′ = ledger trial 67** (`manager-ref-8b5661da-1`, `8b5661da`): **ADMITTED 312.22 s**, measured, within 3% of
+  310.83 s → usable.
+- C (trial 66) vs R′: TTFT sums **1.0115× (e1k) / 1.0137× (e10k) / 1.0178× (e100k)** → T holds at every prompt length;
+  TPOT **−1.72..−3.28%** in all six cells → P holds 6/6.
+- **Decision: INTEGRATE `50ddec91`** through the no-trial confirm task `native-verify-small-kernel-latency-confirm`.
+- Recorded, not rule input — R′ vs trial 64 on the same tree: e100k TTFT sum **+0.35%**, e10k +0.07%, e1k −0.91%; TPOT
+  −0.30..+1.04%. **Honest reading:** R′ did *not* reproduce the slow e100k level the worker's 08:38–08:45Z A/B measured
+  (≈ +2.07%); the host had mostly recovered by 08:51–09:11Z. C passes with a 0.2-point margin, not because R′ read slow.
+  What carries the attribution is still the worker's interleaved same-session A/B (base == HEAD at e100k, −0.05%) and the
+  diff not reaching the judged prefill. The exact-tip final qualification will re-measure e100k TTFT on the integrated tip;
+  the manager will compare it with trials 64 and 67 there.

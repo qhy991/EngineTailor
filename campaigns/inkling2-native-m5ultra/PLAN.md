@@ -1692,3 +1692,11 @@ written per contract. Kill switch `RUNTIME_*` per lever; falsifiers per rung plu
   `prereg-small-kernel-apply.py`, commit **`3532f741`**, before R′ existed): one full trial of `8b5661da`
   (`manager-ref-8b5661da-1`, submitted 08:50:42Z, no host-state selection, thermal level 0 at submission); no further
   trial of `50ddec91`. INTEGRATE → confirm `native-verify-small-kernel-latency-confirm` (drafted) → ENABLE, R := trial 66.
+- 09:13Z **Pre-registered result applied:** R′ = **trial 67** (`8b5661da`): ADMITTED **312.22 s**, usable. Trial 66 vs R′:
+  TTFT sums **1.0115 / 1.0137 / 1.0178×** (T 3/3), TPOT −1.72..−3.28% (P 6/6) → **INTEGRATE `50ddec91`**.
+  - **Honest reading:** R′ did *not* reproduce the slow e100k level (R′ vs trial 64: e100k +0.35%, not the ≈ +2% the
+    worker's A/B measured at 08:40Z); C passes with a 0.2-point margin. The attribution of C's e100k TTFT to the host rests
+    on the worker's interleaved A/B (base == HEAD, −0.05%) and the diff not reaching the judged prefill. The exact-tip final
+    qualification will re-measure e100k TTFT on the integrated tip, and the manager compares it with trials 64/67 there.
+  - Confirm `native-verify-small-kernel-latency-confirm` (no trial) dispatched next; on ENABLE the tip becomes `50ddec91`
+    and **R := trial 66** (305.91 s).

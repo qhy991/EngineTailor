@@ -1,0 +1,24 @@
+{
+ "schema_version": 2,
+ "task_path": "campaigns/inkling2-native-m5ultra/tasks/native-verify-small-kernel-latency-confirm.md",
+ "task_slug": "native-verify-small-kernel-latency-confirm",
+ "direction_id": "native-verify-small-kernel-latency",
+ "base_commit": "8b5661da7734727ee849b15e41ea3af41ca36002",
+ "purpose": "qualification",
+ "hypothesis": "The pre-registered same-host rule, re-applied from the ledger by the committed script, reproduces the manager's INTEGRATE decision for 50ddec91 (trial 66 vs R' = trial 67), and gate_native_judge prints GATE PASS and CONTROL PASS on 50ddec91; the confirm hands off ENABLE.",
+ "measurement_boundary": "no model load, no judge request: fast-forward to 50ddec91, run prereg-small-kernel-apply.py on the trusted ledger, compare with prereg-small-kernel-result.json to 0.01%, run gate_native_judge and its negative control",
+ "state_protocol": "read-only evidence; no source change beyond the fast-forward to the already-judged commit",
+ "metric_name": "suite_request_latency_s",
+ "expected_gain_percent": [1.58, 1.58],
+ "cost_minutes": {"worker": 30, "verification": 5},
+ "falsifier": "The script's decision or any number disagrees with the manager's result, or gate/control not PASS: STOP, the tip stays 8b5661da with R := trial 67.",
+ "selection_reason": "Precedents native-verify-glue-fusion-exact-b-confirm and native-verify-lmhead-screen-confirm: the original task is archived STOP, so integrating the pre-registered decision needs a separate verified handoff on the exact judged commit.",
+ "alternatives": [
+  {"option": "Another full judge trial of 50ddec91", "reason_not_selected": "Forbidden by the pre-registration (no redraw of the candidate); trial 66 is the candidate's measurement, and the exact-tip final qualification re-measures the integrated tip anyway."}
+ ],
+ "evidence_paths": [
+  "campaigns/inkling2-native-m5ultra/evidence/PREREG-small-kernel-reference-20261126T0850Z.md",
+  "campaigns/inkling2-native-m5ultra/evidence/prereg-small-kernel-result.json",
+  "runs/native-verify-small-kernel-latency-b/RESULT.md"
+ ]
+}
