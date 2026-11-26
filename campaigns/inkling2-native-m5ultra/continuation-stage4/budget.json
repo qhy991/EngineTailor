@@ -1,0 +1,25 @@
+{
+  "additional_wall_hours": 24,
+  "deadline_utc": "2026-11-27T01:02:00Z",
+  "final_reserve_minutes": 120,
+  "historical_contracts_unchanged": true,
+  "max_parallel_metal_workers": 1,
+  "original_frozen_answers_preserved": true,
+  "original_stage_deadline_utc": "2026-11-24T10:31:29Z",
+  "original_stage_start_utc": "2026-11-23T10:31:29Z",
+  "parent_campaign": "inkling2-native-m5ultra",
+  "qualified_starting_source": "7487592175273268d7ce25c0ae2ceed8422997f6",
+  "reserve_use": "exact-tip read-only final qualification (budget two judge attempts), promote-target --dry-run, frontier synthesis and closure report",
+  "scope": "the measured roofline gap of the qualified tip: bytes and achieved bandwidth on the verify path (experts, dense multirow gemv, draft, lm_head), an in-session floor re-anchor, the residual dispatch/glue price, and the four unresolved directions including prefill; MTP on (DSpark depth 2) from the Stage-3 tip",
+  "source_search_cutoff_utc": "2026-11-26T23:02:00Z",
+  "start_utc": "2026-11-26T01:02:00Z",
+  "suggested_allocation_minutes": {
+    "dense_multirow_gemv_and_lm_head": 180,
+    "expert_path_bytes_and_bandwidth": 300,
+    "final_exact_tip_qualification_two_judge_attempts": 120,
+    "in_session_floor_reanchor_and_class_table": 90,
+    "mtp_depth_resweep": 60,
+    "prefill_sliding_attention_and_glue": 240,
+    "replan_and_slack": 90
+  }
+}

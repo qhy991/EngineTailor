@@ -1,0 +1,41 @@
+{
+ "unit": "cycle",
+ "label": "Inkling 2 e1k MTP verify cycle (depth 2, L = 3 verify rows, incl. draft)",
+ "source": "accounting() in campaigns/inkling2-native-m5ultra/evidence/timeline-salvage/scripts/timeline.py and verify_bytes() in its summarize.py, at tip e02a1307; recorded values in inproc-prod.json and timeline-summary.json of that folder",
+ "achievable": {
+  "bandwidth_GBps": 1085.2385745604815,
+  "compute_TFLOPs": 98.11490709868036
+ },
+ "classes": [
+  {
+   "name": "experts",
+   "bytes": 3851638602.24,
+   "flops": 18345885696.0,
+   "match": null
+  },
+  {
+   "name": "dense",
+   "bytes": 2987731968.0,
+   "flops": 7853898240.0,
+   "match": null
+  },
+  {
+   "name": "lm_head",
+   "bytes": 926318592.0,
+   "flops": 2778955776.0,
+   "match": null
+  },
+  {
+   "name": "attention",
+   "bytes": 205520896.0,
+   "flops": 0.0,
+   "match": null
+  },
+  {
+   "name": "draft",
+   "bytes": 1316600096.0,
+   "flops": 3926851840.0,
+   "match": null
+  }
+ ]
+}
