@@ -1,0 +1,295 @@
+From 072318293743f155726823078138723060c5c94f Mon Sep 17 00:00:00 2001
+From: Haiyan Qin <qhy0227@gmail.com>
+Date: Thu, 26 Nov 2026 19:30:25 +0800
+Subject: [PATCH 3/3] inkling2: R4 prefill x_in view + vectorized/dedup mix
+ head (RUNTIME_P_MIX_HEAD_OPT)
+
+---
+ .../models/inkling2/vendor/kernels.py         | 187 ++++++++++++++++++
+ .../models/inkling2/vendor/model_impl.py      |  44 ++++-
+ 2 files changed, 227 insertions(+), 4 deletions(-)
+
+diff --git a/enginetailor/models/inkling2/vendor/kernels.py b/enginetailor/models/inkling2/vendor/kernels.py
+index b631d010..7ff7aad3 100644
+--- a/enginetailor/models/inkling2/vendor/kernels.py
++++ b/enginetailor/models/inkling2/vendor/kernels.py
+@@ -3820,6 +3820,193 @@ def prefill_mix_head(x: mx.array, message: mx.array, eps: float = 1e-6) -> mx.ar
+     )[0]
+ 
+ 
++# TASK native-prefill-glue-r2-c, R4: vectorized ``float4`` load/store + sliding ``x``
++# deduplication for ``prefill_mix_head`` (prefill chunks only, ``model_impl.RUNTIME_P_MIX_HEAD_OPT``;
++# decode and exact verify keep ``prefill_mix_head`` byte-for-byte unchanged). Paired with passing
++# ``x_in`` as a view of ``mixed`` in ``Inkling2Layer._pre`` (broadcast 3x for sliding, strided 3
++# columns for full), eliminating the [3, B, L, H] FP32 ``mx.stack`` copy (~56.6 MB x 1200 calls/e100k)
++# and computing the shared sliding ``x`` unit-RMS once per row instead of 3x. Compiled in default FP
++# contraction mode (like ``_PREFILL_MIX_HEAD_SOURCE`` / ``_RMS_SOURCE``) -> array_equal.
++_PREFILL_MIX_HEAD_OPT_SOURCE = """
++    constexpr int NR = 4;
++    threadgroup float local_inv_mean[1];
++    threadgroup float local_sums[32];
++    const uint gid = threadgroup_position_in_grid.x;
++    const uint lid = thread_position_in_threadgroup.x;
++    const uint simd_lane_id = thread_index_in_simdgroup;
++    const uint simd_group_id = simdgroup_index_in_threadgroup;
++    const int N = int(x_shape[0]);
++    const int L = int(x_shape[2]);
++    const int rows = int(x_shape[1]) * L;
++    const int c0 = int(lid) * NR;
++
++    int is_msg, ii, r;
++    if (DEDUP_X) {
++        const int slot = int(gid) / rows;
++        r = int(gid) - slot * rows;
++        if (slot < N) {
++            is_msg = 1;
++            ii = slot;
++        } else {
++            is_msg = 0;
++            ii = 0;
++        }
++    } else {
++        const int s = int(gid) / rows;
++        r = int(gid) - s * rows;
++        is_msg = s & 1;
++        ii = s >> 1;
++    }
++    const int bi = r / L;
++    const int li = r - bi * L;
++    const device float* src;
++    int es;
++    bool src_vec4;
++    if (is_msg) {
++        src = msg + int64_t(ii) * msg_strides[0] + int64_t(bi) * msg_strides[1]
++              + int64_t(li) * msg_strides[2];
++        es = int(msg_strides[3]);
++        src_vec4 = (D % 4 == 0) && (es == 1)
++            && ((msg_strides[0] & 3) == 0) && ((msg_strides[1] & 3) == 0)
++            && ((msg_strides[2] & 3) == 0);
++    } else {
++        src = x + int64_t(ii) * x_strides[0] + int64_t(bi) * x_strides[1]
++              + int64_t(li) * x_strides[2];
++        es = int(x_strides[3]);
++        src_vec4 = (D % 4 == 0) && (es == 1)
++            && ((x_strides[0] & 3) == 0) && ((x_strides[1] & 3) == 0)
++            && ((x_strides[2] & 3) == 0);
++    }
++    float xv[NR];
++    float acc = 0.0f;
++    if (c0 + NR <= D) {
++        if (src_vec4) {
++            const float4 v4 = *(const device float4*)(src + c0);
++            for (int i = 0; i < NR; ++i) {
++                float xi = v4[i];
++                xv[i] = xi;
++                acc += xi * xi;
++            }
++        } else {
++            for (int i = 0; i < NR; ++i) {
++                float xi = src[(c0 + i) * es];
++                xv[i] = xi;
++                acc += xi * xi;
++            }
++        }
++    } else {
++        for (int i = 0; i < NR; ++i) {
++            if (c0 + i < D) {
++                float xi = src[(c0 + i) * es];
++                xv[i] = xi;
++                acc += xi * xi;
++            }
++        }
++    }
++    acc = simd_sum(acc);
++    if (simd_group_id == 0) {
++        local_sums[simd_lane_id] = 0.0f;
++    }
++    threadgroup_barrier(mem_flags::mem_threadgroup);
++    if (simd_lane_id == 0) {
++        local_sums[simd_group_id] = acc;
++    }
++    threadgroup_barrier(mem_flags::mem_threadgroup);
++    if (simd_group_id == 0) {
++        acc = simd_sum(local_sums[simd_lane_id]);
++        if (simd_lane_id == 0) {
++            local_inv_mean[0] = metal::precise::rsqrt(acc / D + eps[0]);
++        }
++    }
++    threadgroup_barrier(mem_flags::mem_threadgroup);
++    const float inv = local_inv_mean[0];
++    if (D % 4 == 0 && c0 + NR <= D) {
++        float4 ov;
++        for (int i = 0; i < NR; ++i) {
++            ov[i] = static_cast<float>(static_cast<TB>(xv[i] * inv));
++        }
++        if (DEDUP_X && !is_msg) {
++            for (int k = 0; k < N; ++k) {
++                const size_t s_out = size_t(2 * k) * size_t(rows) + size_t(r);
++                *(device float4*)(out + s_out * D + c0) = ov;
++            }
++        } else {
++            const size_t s_out = size_t(2 * ii + is_msg) * size_t(rows) + size_t(r);
++            *(device float4*)(out + s_out * D + c0) = ov;
++        }
++    } else {
++        for (int i = 0; i < NR; ++i) {
++            if (c0 + i < D) {
++                const float o = static_cast<float>(static_cast<TB>(xv[i] * inv));
++                if (DEDUP_X && !is_msg) {
++                    for (int k = 0; k < N; ++k) {
++                        const size_t s_out = size_t(2 * k) * size_t(rows) + size_t(r);
++                        out[s_out * D + c0 + i] = o;
++                    }
++                } else {
++                    const size_t s_out = size_t(2 * ii + is_msg) * size_t(rows) + size_t(r);
++                    out[s_out * D + c0 + i] = o;
++                }
++            }
++        }
++    }
++"""
++_prefill_mix_head_opt_kernel = None
++
++
++def prefill_mix_head_opt_supported(x: mx.array, message: mx.array) -> bool:
++    """Predicates of ``prefill_mix_head_opt`` (same as ``prefill_mix_supported``)."""
++    return prefill_mix_supported(x, message)
++
++
++def prefill_mix_head_opt(
++    x: mx.array,
++    message: mx.array,
++    eps: float = 1e-6,
++    dedup_x: bool = False,
++) -> mx.array:
++    """Vectorized ``float4`` + optional sliding ``x`` deduplication variant of
++    ``prefill_mix_head``. ``dedup_x=True`` requires all ``N`` slices of ``x`` along axis 0 to be
++    identical (e.g. ``mx.broadcast_to`` of a single sliding column). ``array_equal`` to
++    ``prefill_mix_head``.
++
++    VERDICT candidate default ON (TASK native-prefill-glue-r2-c, R4; prefill chunks only,
++    ``model_impl.RUNTIME_P_MIX_HEAD_OPT``; measured 2026-11-26, M5 Ultra,
++    runs/native-prefill-glue-r2-c/r4/r4_results.json): synthetic 32/32 array_equal (D=2304 vec4
++    and D=2306 scalar fallback, rows 17/64/1023/2048, sliding broadcast dedup, full strided, post
++    N=1, non-unit inner stride es=2 fallback); real prefill per-call 140/140 mix_pre_sw + 28/28
++    mix_pre_fu + 168/168 mix_post array_equal; whole-prefill logits/last-64-KV/576-conv
++    array_equal on e1k/e10k/e100k; 0 calls on decode + exact verify; paired AB BA AB BA AB (MTP
++    on, 0 swapouts): e100k TTFT 24.6725 -> 24.5690 s (+0.1334 s / +0.54% median, 5/5 positive,
++    peak 39.63 -> 39.61 GB [39.57 GB in 4/5 pairs]), e10k TTFT 1.9465 -> 1.9357 s (+0.0093 s /
++    +0.48%, 5/5 positive, peak 22.76 -> 22.71 GB), e1k TTFT 0.2416 -> 0.2393 s (+0.86%, peak
++    20.95 -> 20.89 GB), e1k TPOT/256 8.572 -> 8.573 ms (+0.011%), tokens identical in all 30
++    generations."""
++    global _prefill_mix_head_opt_kernel
++    if _prefill_mix_head_opt_kernel is None:
++        _prefill_mix_head_opt_kernel = mx.fast.metal_kernel(
++            name="et_inkling2_prefill_mix_head_opt",
++            input_names=["x", "msg", "eps"],
++            output_names=["out"],
++            source=_PREFILL_MIX_HEAD_OPT_SOURCE,
++            header="",
++            ensure_row_contiguous=False,
++        )
++    n, b, length, d = x.shape
++    rows = b * length
++    tg = 32 * ((((d + 3) // 4) + 31) // 32)
++    dedup = bool(dedup_x) and n > 1
++    slots = (n + 1) if dedup else (2 * n)
++    return _prefill_mix_head_opt_kernel(
++        inputs=[x, message, mx.array([float(eps)], dtype=mx.float32)],
++        template=[("D", int(d)), ("TB", mx.bfloat16), ("DEDUP_X", dedup)],
++        grid=(slots * rows * tg, 1, 1),
++        threadgroup=(tg, 1, 1),
++        output_shapes=[(2 * n, rows, d)],
++        output_dtypes=[mx.float32],
++    )[0]
++
++
+ def prefill_mix_tail(gates: mx.array, x: mx.array, message: mx.array) -> mx.array:
+     """``(1 - tanh(gates[..., H:])) * x + tanh(gates[..., :H]) * message`` for the [N, B * L, 2H]
+     FP32 ``gates`` and [N, B, L, H] ``x`` / ``message`` (views are fine), one launch, returns a
+diff --git a/enginetailor/models/inkling2/vendor/model_impl.py b/enginetailor/models/inkling2/vendor/model_impl.py
+index 96ad709e..5cce49f0 100644
+--- a/enginetailor/models/inkling2/vendor/model_impl.py
++++ b/enginetailor/models/inkling2/vendor/model_impl.py
+@@ -495,7 +495,9 @@ def _gates_sgs():
+     return 8 if RUNTIME_V_GATES_SGS8 else None
+ 
+ 
+-def _mix_messages(x, message, down, gain_forget, rows_cut=False, w16=None, rms_norm=None):
++def _mix_messages(
++    x, message, down, gain_forget, rows_cut=False, w16=None, rms_norm=None, dedup_x=False
++):
+     """Loop controllers: ``(1 - tanh(forget)) * x + tanh(gain) * message``.
+ 
+     ``x`` and ``message`` are [N, B, L, H] FP32, one row per controlled input.
+@@ -538,7 +540,11 @@ def _mix_messages(x, message, down, gain_forget, rows_cut=False, w16=None, rms_n
+         and (rows == 1 or rows_cut == "exact")
+         and kernels.prefill_mix_supported(x, message)
+     )
+-    if pf or g_head:
++    if pf and RUNTIME_P_MIX_HEAD_OPT and kernels.prefill_mix_head_opt_supported(x, message):
++        # TASK native-prefill-glue-r2-c, R4: vectorized float4 load/store + sliding x dedup
++        # (prefill chunks only; decode and exact verify keep ``prefill_mix_head`` unchanged).
++        z = kernels.prefill_mix_head_opt(x, message, dedup_x=dedup_x)
++    elif pf or g_head:
+         # Already BF16-rounded and laid out as the stock [2n, rows, H] stack.
+         z = kernels.prefill_mix_head(x, message)
+     elif RUNTIME_PC_CUTS and RUNTIME_PC_RMS and (length == 1 or rows_cut):
+@@ -1265,6 +1271,23 @@ RUNTIME_P_SWIGLU_V4 = True
+ # peak 20.92 -> 20.95 GB), e1k TPOT/256 8.595 -> 8.591 ms (-0.041%), tokens identical in all 30
+ # generations.
+ RUNTIME_P_MIX_TAIL_RMS = True
++# TASK native-prefill-glue-r2-c, R4: eliminate the [3, B, L, H] FP32 ``mx.stack`` copy in
++# ``Inkling2Layer._pre`` on looped prefill visits (pass ``x_in`` as a broadcast/strided view of
++# ``mixed``) and route prefill ``_mix_messages`` head through ``kernels.prefill_mix_head_opt``
++# (``float4`` loads/stores + single-RMS deduplication for broadcast sliding ``x``). Prefill chunks
++# only (T > ``_COMPILED_MAX_TOKENS``, ``verify`` false); decode and exact MTP verify keep
++# ``prefill_mix_head`` byte for byte. Kill switch: False.
++# VERDICT candidate default ON (measured 2026-11-26, M5 Ultra, runs/native-prefill-glue-r2-c/r4):
++# synthetic 32/32 array_equal (D=2304 vec4 and D=2306 scalar fallback, rows 17/64/1023/2048,
++# sliding broadcast dedup, full strided, post N=1, es=2 scalar fallback); real prefill per-call
++# 140/140 mix_pre_sw + 28/28 mix_pre_fu + 168/168 mix_post array_equal (e1k c0, e10k c0/c2/c4,
++# e100k c0/c24/c49); whole-prefill logits/last-64-KV/576-conv array_equal on e1k/e10k/e100k; 0
++# calls during decode + exact verify; paired AB BA AB BA AB (MTP on, 0 swapouts): e100k TTFT
++# 24.6725 -> 24.5690 s (+0.1334 s / +0.54% median, 5/5 positive, peak 39.63 -> 39.61 GB [39.57 GB
++# in 4/5 pairs]), e10k TTFT 1.9465 -> 1.9357 s (+0.0093 s / +0.48%, 5/5 positive, peak 22.76 ->
++# 22.71 GB), e1k TTFT 0.2416 -> 0.2393 s (+0.86%, peak 20.95 -> 20.89 GB), e1k TPOT/256 8.572 ->
++# 8.573 ms (+0.011%), tokens identical in all 30 generations.
++RUNTIME_P_MIX_HEAD_OPT = True
+ 
+ # gather_qmm lhs-index constants, keyed by (rows, per-row count). Pure shape
+ # constants (no request data), built from a Python list so they carry no
+@@ -1859,8 +1882,20 @@ class Inkling2Layer(nn.Module):
+         x3 = None
+         p_tail_rms = False
+         if messages is not None:
+-            if RUNTIME_G_XSTACK and self.layer_idx != 0 and (h.shape[1] == 1 or verify == "exact"):
+-                # TASK native-verify-glue-fusion-exact-b, R3 (``RUNTIME_G_XSTACK``): the [3, B, L, H]
++            p_head_view = (
++                RUNTIME_P_MIX_HEAD_OPT
++                and RUNTIME_P_FUSED_MIX
++                and self.layer_idx != 0
++                and h.shape[1] > _COMPILED_MAX_TOKENS
++                and not verify
++            )
++            if (
++                RUNTIME_G_XSTACK
++                and self.layer_idx != 0
++                and (h.shape[1] == 1 or verify == "exact")
++            ) or p_head_view:
++                # TASK native-verify-glue-fusion-exact-b, R3 (``RUNTIME_G_XSTACK``) &
++                # TASK native-prefill-glue-r2-c, R4 (``RUNTIME_P_MIX_HEAD_OPT``): the [3, B, L, H]
+                 # controlled inputs as a view of the mixture (full: its 3 query columns; sliding:
+                 # the one column broadcast 3x), not a Concatenate copy; the consumers read strides.
+                 if self.sliding:
+@@ -1892,6 +1927,7 @@ class Inkling2Layer(nn.Module):
+                 rows_cut=verify,
+                 w16=self._lm16(0),
+                 rms_norm=rms_norm,
++                dedup_x=p_head_view and self.sliding,
+             )
+             if p_tail_rms:
+                 if self.sliding:
+-- 
+2.54.0 (Apple Git-157)
+

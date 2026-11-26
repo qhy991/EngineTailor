@@ -1,0 +1,3 @@
+072318293743f155726823078138723060c5c94f inkling2: R4 prefill x_in view + vectorized/dedup mix head (RUNTIME_P_MIX_HEAD_OPT)
+4c0a96ca7c3cbe60637f86a42b91ceaf7c4e6a7e inkling2: fuse prefill loop-mix tail + rms_norm (R2 RUNTIME_P_MIX_TAIL_RMS)
+bd098fa7dd1f6a1eb85f6808cde7ac1bafea9fe1 inkling2: R1 vectorized prefill MoE SwiGLU v4 (RUNTIME_P_SWIGLU_V4)

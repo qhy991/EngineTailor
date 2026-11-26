@@ -1,0 +1,11 @@
+{
+  "flow": "ralph_loop",
+  "max_cost": 150.0,
+  "accelerator_lock": "/tmp/enginetailor-metal.lock",
+  "agents": {
+    "agent": {
+      "spec": "agy/magpie/gemini-2/gemini-4-neon:high",
+      "member": null
+    }
+  }
+}

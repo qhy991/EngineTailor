@@ -1,0 +1,1 @@
+SMOKE PASS: inkling2 lane arms=3 prompts=3 suite=inkling2-prompts.json ids=p1024,p4096,p16384 oracle=pinned apps=48

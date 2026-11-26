@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "slug": "native-prefill-glue-r2-c",
+  "candidate_commit": "072318293743f155726823078138723060c5c94f",
+  "used_worker_draft": false,
+  "handoff_passed": false,
+  "handoff_reason": "inconclusive Humanize handoff requires unchanged, clean source and completed cleanup",
+  "execution_status": "failed"
+}

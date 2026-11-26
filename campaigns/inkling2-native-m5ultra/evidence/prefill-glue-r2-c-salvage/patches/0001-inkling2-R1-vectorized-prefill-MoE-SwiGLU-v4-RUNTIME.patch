@@ -1,0 +1,225 @@
+From bd098fa7dd1f6a1eb85f6808cde7ac1bafea9fe1 Mon Sep 17 00:00:00 2001
+From: Haiyan Qin <qhy0227@gmail.com>
+Date: Thu, 26 Nov 2026 18:48:23 +0800
+Subject: [PATCH 1/3] inkling2: R1 vectorized prefill MoE SwiGLU v4
+ (RUNTIME_P_SWIGLU_V4)
+
+---
+ .../models/inkling2/vendor/kernels.py         | 131 ++++++++++++++++++
+ .../models/inkling2/vendor/model_impl.py      |  37 +++++
+ 2 files changed, 168 insertions(+)
+
+diff --git a/enginetailor/models/inkling2/vendor/kernels.py b/enginetailor/models/inkling2/vendor/kernels.py
+index 79f47083..62acabc5 100644
+--- a/enginetailor/models/inkling2/vendor/kernels.py
++++ b/enginetailor/models/inkling2/vendor/kernels.py
+@@ -3056,6 +3056,71 @@ _MOE_COMBINE_ROWS_SOURCE = """
+         o[e] = static_cast<T>(acc[e]);
+     }
+ """
++
++# TASK native-prefill-glue-r2-c, R1 (``model_impl.RUNTIME_P_SWIGLU_V4``):
++# Vectorized 4-pair (8-element = 16B uint4 load, 4-element = 8B uint2 store) copy of
++# ``_MOE_SWIGLU_SOURCE`` for the sorted prefill route (NVFP4 post-scale fused + MXFP8 unscaled).
++# Unpacks via explicit ushort bit-shifts and ``as_type<T>`` (avoids strict-aliasing UB on thread T*).
++# Exact same per-element ops and rounding order under ``#pragma clang fp contract(off)`` as stock
++# ``y * s13[..., None, None].astype(y.dtype)`` + ``_softcapped_swiglu``, so array_equal to stock.
++_PREFILL_MOE_SWIGLU_V4_SOURCE = """
++    const uint j4 = thread_position_in_grid.x;
++    const uint p = thread_position_in_grid.y;
++    const uint j0 = j4 * 4;
++    if (j0 >= I) {
++        return;
++    }
++    const float gc = static_cast<float>(gcap[0]);
++    const float uc = static_cast<float>(ucap[0]);
++    T sb = T(1);
++    if (HAS_S) {
++        // stock: s13 = gs[idx] * c (f32); .astype(T); y * s13 in T
++        const float s13 = static_cast<float>(gs[idx[p]]) * static_cast<float>(c[0]);
++        sb = static_cast<T>(s13);
++    }
++    // 16-byte coalesced load of 8 contiguous 16-bit elements (4 interleaved gate/up pairs).
++    const uint4 packed = *(const device uint4*)(y + size_t(p) * (2 * I) + 2 * j0);
++    ushort raw[8];
++    raw[0] = ushort(packed.x & 0xFFFFu);
++    raw[1] = ushort(packed.x >> 16);
++    raw[2] = ushort(packed.y & 0xFFFFu);
++    raw[3] = ushort(packed.y >> 16);
++    raw[4] = ushort(packed.z & 0xFFFFu);
++    raw[5] = ushort(packed.z >> 16);
++    raw[6] = ushort(packed.w & 0xFFFFu);
++    raw[7] = ushort(packed.w >> 16);
++    ushort out_raw[4];
++    for (int k = 0; k < 4; ++k) {
++        const T gv_t = as_type<T>(raw[2 * k]);
++        const T uv_t = as_type<T>(raw[2 * k + 1]);
++        float g;
++        float u;
++        if (HAS_S) {
++            const T yg = gv_t * sb;
++            const T yu = uv_t * sb;
++            g = static_cast<float>(yg);
++            u = static_cast<float>(yu);
++        } else {
++            g = static_cast<float>(gv_t);
++            u = static_cast<float>(uv_t);
++        }
++        // stock: tanh(gate / gcap) * gcap * sigmoid(gate) * (tanh(up / ucap) * ucap)
++        const float a0 = g / gc;
++        const float a1 = metal::precise::tanh(a0);
++        const float a2 = a1 * gc;
++        const float sy = 1.0f / (1.0f + metal::precise::exp(metal::abs(g)));
++        const float sg = (g < 0) ? sy : 1.0f - sy;
++        const float a3 = a2 * sg;
++        const float b0 = u / uc;
++        const float b1 = metal::precise::tanh(b0);
++        const float b2 = b1 * uc;
++        out_raw[k] = as_type<ushort>(static_cast<T>(a3 * b2));
++    }
++    uint2 out_p;
++    out_p.x = uint(out_raw[0]) | (uint(out_raw[1]) << 16);
++    out_p.y = uint(out_raw[2]) | (uint(out_raw[3]) << 16);
++    *(device uint2*)(act + size_t(p) * I + j0) = out_p;
++"""
+ _moe_epi_kernels: dict = {}
+ 
+ 
+@@ -3070,6 +3135,14 @@ def _moe_epi_kernel(which: str):
+                 header=_MOE_EPI_HEADER,
+                 source=_MOE_SWIGLU_SOURCE,
+             )
++        elif which == "swiglu_v4":
++            kern = mx.fast.metal_kernel(
++                name="et_inkling2_prefill_moe_swiglu_v4",
++                input_names=["y", "idx", "gs", "c", "gcap", "ucap"],
++                output_names=["act"],
++                header=_MOE_EPI_HEADER,
++                source=_PREFILL_MOE_SWIGLU_V4_SOURCE,
++            )
+         else:
+             kern = mx.fast.metal_kernel(
+                 name="et_inkling2_moe_combine_rows",
+@@ -3092,6 +3165,64 @@ def moe_epi_supported(y: mx.array, top_k: int) -> bool:
+     )
+ 
+ 
++def prefill_moe_swiglu_v4_supported(y: mx.array) -> bool:
++    """Shapes ``prefill_moe_swiglu_v4`` serves (else stock): GPU, 16-bit float, 2*I % 8 == 0."""
++    return (
++        mx.default_device() == mx.gpu
++        and y.dtype in (mx.bfloat16, mx.float16)
++        and y.ndim >= 2
++        and y.size > 0
++        and y.shape[-1] > 0
++        and y.shape[-1] % 8 == 0
++    )
++
++
++def prefill_moe_swiglu_v4(
++    y: mx.array,
++    idx: mx.array,
++    gs: mx.array | None,
++    c: mx.array | None,
++    gcap: mx.array,
++    ucap: mx.array,
++) -> mx.array:
++    """Vectorized 4-pair ``_softcapped_swiglu`` (with optional NVFP4 post-scale) for sorted
++    prefill MoE in one launch. array_equal to stock.
++
++    VERDICT candidate default ON (TASK native-prefill-glue-r2-c, R1; sorted prefill chunks only,
++    ``model_impl.RUNTIME_P_SWIGLU_V4``, runs/native-prefill-glue-r2-c/r1/r1_results.json):
++    20/20 synthetic + 308/308 NVFP4 + 28/28 MXFP8 real per-call + e1k/e10k/e100k whole-prefill
++    array_equal; 0 decode/verify calls; paired AB BA AB BA AB e100k TTFT 25.2553 -> 24.9957 s
++    (+0.2413 s, +0.96%, 5/5 positive), e10k TTFT +0.0287 s (+1.43%, 5/5), e1k TTFT +1.03%,
++    e1k TPOT/256 -0.013%, peak memory unchanged (39.66/22.79/20.92 GB), tokens identical."""
++    two_i = y.shape[-1]
++    half = two_i // 2
++    pairs = y.size // two_i
++    has_s = gs is not None
++    gcap = gcap.reshape(1)
++    ucap = ucap.reshape(1)
++    gx = half // 4
++    tg_x = 144 if gx % 144 == 0 else min(256, gx)
++    idx_u32 = idx.reshape(-1)
++    if idx_u32.dtype != mx.uint32:
++        idx_u32 = idx_u32.astype(mx.uint32)
++    out = _moe_epi_kernel("swiglu_v4")(
++        inputs=[
++            y.reshape(pairs, two_i),
++            idx_u32,
++            gs if has_s else gcap,
++            c if has_s else gcap,
++            gcap,
++            ucap,
++        ],
++        template=[("T", y.dtype), ("I", int(half)), ("HAS_S", bool(has_s))],
++        grid=(gx, pairs, 1),
++        threadgroup=(tg_x, 1, 1),
++        output_shapes=[(pairs, half)],
++        output_dtypes=[y.dtype],
++    )[0]
++    return out.reshape(*y.shape[:-1], half)
++
++
+ def moe_swiglu_scaled(y: mx.array, idx: mx.array, gs: mx.array | None, c: mx.array | None,
+                       gcap: mx.array, ucap: mx.array) -> mx.array:
+     """``_softcapped_swiglu`` of the (post-scaled) interleaved w13 output in one launch.
+diff --git a/enginetailor/models/inkling2/vendor/model_impl.py b/enginetailor/models/inkling2/vendor/model_impl.py
+index ff15ca01..7f6a7ad7 100644
+--- a/enginetailor/models/inkling2/vendor/model_impl.py
++++ b/enginetailor/models/inkling2/vendor/model_impl.py
+@@ -357,6 +357,25 @@ class Inkling2Experts(nn.Module):
+                 act = kernels.moe_swiglu_scaled(
+                     y, idx, self.w13.global_scale, _NVFP4_INV, self._gcap, self._ucap
+                 )
++            elif (
++                RUNTIME_P_SWIGLU_V4
++                and do_sort
++                and not verify
++                and inds.shape[0] > _COMPILED_MAX_TOKENS
++                and kernels.prefill_moe_swiglu_v4_supported(y)
++            ):
++                # TASK native-prefill-glue-r2-c, R1 (``RUNTIME_P_SWIGLU_V4``): vectorized
++                # uint4/uint2 fused post-scale + softcapped swiglu for sorted prefill MoE
++                # (NVFP4 and MXFP8). Decode and verify never sort.
++                nv13 = self.w13.mode == "nvfp4"
++                act = kernels.prefill_moe_swiglu_v4(
++                    y,
++                    idx,
++                    self.w13.global_scale if nv13 else None,
++                    _NVFP4_INV if nv13 else None,
++                    self._gcap,
++                    self._ucap,
++                )
+             else:
+                 s13 = self.w13.post_scale(idx)
+                 if s13 is not None:
+@@ -1207,6 +1226,24 @@ RUNTIME_P_FUSED_MIX = True
+ # single-token decode, the MTP verify and short compiled chunks keep their ops byte for byte.
+ # Kill switch: False (eager prefill reads it per call).
+ RUNTIME_P_FUSED_EPI = True
++# TASK native-prefill-glue-r2-c, R1: the sorted prefill route's MoE post-scale + softcapped
++# swiglu (NVFP4 ``y * s13`` + ``_softcapped_swiglu`` and MXFP8 ``_softcapped_swiglu``) through
++# ``kernels.prefill_moe_swiglu_v4`` (vectorized 16B uint4 load / 8B uint2 store, 4 gate/up pairs
++# per thread, FP contraction off). Eliminates the full-tensor ``y * s13`` BF16 round trip on
++# NVFP4 layers (2203 calls/e100k) and coalesces strided ``0::2``/``1::2`` reads on NVFP4 + MXFP8.
++# Reached only when experts sort (prefill, ``inds.size >= 64``), ``verify`` is false and
++# ``inds.shape[0] > _COMPILED_MAX_TOKENS``; decode, MTP verify and short compiled chunks keep
++# their ops byte for byte. Kill switch: False (eager prefill reads it per call).
++# VERDICT candidate default ON (measured 2026-11-26, M5 Ultra, runs/native-prefill-glue-r2-c/r1):
++# synthetic 20/20 array_equal (rows 17/64/1023/2047/2048, bf16/fp16, HAS_S True/False); real
++# prefill per-call 308/308 NVFP4 + 28/28 MXFP8 array_equal (e1k c0, e10k c0/c2/c4, e100k
++# c0/c24/c49); whole-prefill logits/last-64-KV/576-conv array_equal on e1k/e10k/e100k; 0 calls
++# during decode + exact verify; paired AB BA AB BA AB (MTP on, 0 swapouts): e100k TTFT
++# 25.2553 -> 24.9957 s (+0.2413 s / +0.96% median, 5/5 positive, peak 39.66 -> 39.66 GB), e10k
++# TTFT 2.0096 -> 1.9819 s (+0.0287 s / +1.43%, 5/5 positive, peak 22.79 -> 22.79 GB), e1k TTFT
++# 0.2495 -> 0.2478 s (+1.03%, peak 20.92 -> 20.92 GB), e1k TPOT/256 8.685 -> 8.683 ms (-0.013%),
++# tokens identical in all 30 generations.
++RUNTIME_P_SWIGLU_V4 = True
+ 
+ # gather_qmm lhs-index constants, keyed by (rows, per-row count). Pure shape
+ # constants (no request data), built from a Python list so they carry no
+-- 
+2.54.0 (Apple Git-157)
+

@@ -1,0 +1,16 @@
+{
+ "schema_version": 1,
+ "task_slug": "native-prefill-glue-r2-c",
+ "plan_sha256": "3710ace00a9e3cf68aa5d025df55eaaaa9f9e1fa53cc900b4a067817bd9f7763",
+ "candidate_commit": null,
+ "conclusion": "inconclusive",
+ "reason": "Mechanism supported, task unfinished. The agy/gemini-4-neon:high worker ran for 103 min (7 sessions, 358 tools, 0 failed rounds) and committed three exact rungs on task/native-prefill-glue-r2-c (tip 07231829): R1 RUNTIME_P_SWIGLU_V4 (paired e100k TTFT +0.96%, 5/5), R2 RUNTIME_P_MIX_TAIL_RMS (+0.75%, 5/5), R4 RUNTIME_P_MIX_HEAD_OPT (+0.54%, 5/5); each array_equal on real e1k/e10k/e100k chunks, tokens identical, e1k TTFT/TPOT guards held. R3 RUNTIME_P_ATTNRES_SV failed its every-pair rule (3/5) and was not committed. R0 priced 1.12 s per e100k request and corrected my contract (the large vs_Multiplyfloat32 rows are trace attribution inside concurrent full_nax dispatches; real exclusive time ~0.005 s). It was ended by hmz's 600 s activity guard after the magpie gateway began returning 503 'No available Gemini accounts (no_schedulable_account)' from ~11:30Z (3 sessions with 11 retried 503s each); no judge trial ran, so the worker handoff failed and no result was collected. Evidence and patches salvaged to evidence/prefill-glue-r2-c-salvage/.",
+ "next_action": "Continuation native-prefill-glue-r2-d: fast-forward to 07231829, re-check exactness, same-session interleaved prefill A/B (base vs HEAD), judge fast + full vs R = trial 66; no new rungs. Worker backend is the owner's call while the gateway is out of Gemini capacity.",
+ "recipe_disposition": "Worker recipe drafts under evidence/prefill-glue-r2-c-salvage/r{1,2,4}/recipes/ (unaccepted until judged).",
+ "observed_gain_percent": 0.0,
+ "evidence_paths": [
+  "campaigns/inkling2-native-m5ultra/evidence/prefill-glue-r2-c-salvage/r0/price.json",
+  "campaigns/inkling2-native-m5ultra/evidence/prefill-glue-r2-c-salvage/r4/r4_results.json",
+  "campaigns/inkling2-native-m5ultra/evidence/prefill-glue-r2-c-salvage/humanize/execution.json"
+ ]
+}

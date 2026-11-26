@@ -1,0 +1,56 @@
+========================================================================
+enginetailor :: CPU smoke gate  (imports + op shapes, no GPU/weights)
+========================================================================
+
+[1/3] import every module
+  import enginetailor.__main__        OK
+  import enginetailor.artifacts       FAIL  ModuleNotFoundError: No module named 'torch'
+  import enginetailor.artifacts.capsule OK
+  import enginetailor.artifacts.catalog OK
+  import enginetailor.artifacts.catalog_http OK
+  import enginetailor.artifacts.catalog_server OK
+  import enginetailor.artifacts.compiler_specialization OK
+  import enginetailor.artifacts.plan_envelope OK
+  import enginetailor.artifacts.plugin_package OK
+  import enginetailor.artifacts.release_index OK
+  import enginetailor.artifacts.release_index_server OK
+  import enginetailor.artifacts.server_runtime OK
+  import enginetailor.artifacts.supply_chain OK
+  import enginetailor.backends        OK
+  import enginetailor.backends.attention FAIL  ModuleNotFoundError: No module named 'torch'
+  import enginetailor.backends.decode_graph FAIL  ModuleNotFoundError: No module named 'torch'
+  import enginetailor.backends.dg_swiglu FAIL  ModuleNotFoundError: No module named 'torch'
+  import enginetailor.backends.flux_vae_mid_attn SKIP  optional dependency 'cudnn' is absent
+  import enginetailor.backends.flux_vae_up3 FAIL  ModuleNotFoundError: No module named 'torch'
+  import enginetailor.backends.fp8_gemm FAIL  ModuleNotFoundError: No module named 'torch'
+  import enginetailor.backends.fused_add_rmsnorm_quant FAIL  ModuleNotFoundError: No module named 'torch'
+  import enginetailor.backends.gemm   OK
+  import enginetailor.backends.mlp    FAIL  ModuleNotFoundError: No module named 'torch'
+  import enginetailor.backends.mlx_affine_qmm OK
+  import enginetailor.backends.native_kvstore FAIL  ModuleNotFoundError: No module named 'torch'
+  import enginetailor.backends.native_qknorm FAIL  ModuleNotFoundError: No module named 'torch'
+  import enginetailor.backends.native_rmsnorm_a FAIL  ModuleNotFoundError: No module named 'torch'
+  import enginetailor.backends.native_rope_store FAIL  ModuleNotFoundError: No module named 'torch'
+  import enginetailor.backends.native_swiglu FAIL  ModuleNotFoundError: No module named 'torch'
+  import enginetailor.backends.nongemm_fusion OK
+  import enginetailor.backends.norm   FAIL  ModuleNotFoundError: No module named 'torch'
+  import enginetailor.backends.pi05_adarms_table FAIL  ModuleNotFoundError: No module named 'torch'
+  import enginetailor.backends.pi05_bf16_ops FAIL  ModuleNotFoundError: No module named 'torch'
+  import enginetailor.backends.pi05_flashinfer_attn FAIL  ModuleNotFoundError: No module named 'torch'
+  import enginetailor.backends.pi05_fused_a FAIL  ModuleNotFoundError: No module named 'torch'
+  import enginetailor.backends.pi05_orch_cache FAIL  ModuleNotFoundError: No module named 'torch'
+  import enginetailor.backends.pi05_quant_a FAIL  ModuleNotFoundError: No module named 'torch'
+  import enginetailor.backends.pi05_quant_l FAIL  ModuleNotFoundError: No module named 'torch'
+  import enginetailor.backends.qwen35_moe FAIL  ModuleNotFoundError: No module named 'torch'
+  import enginetailor.backends.qwen_two_graph FAIL  ModuleNotFoundError: No module named 'torch'
+  import enginetailor.backends.rmsnorm_native_b OK
+  import enginetailor.backends.rope   FAIL  ModuleNotFoundError: No module named 'torch'
+  import enginetailor.backends.sgl_fused_qknorm_rope_store FAIL  ModuleNotFoundError: No module named 'torch'
+  import enginetailor.backends.sgl_jit_aot FAIL  ModuleNotFoundError: No module named 'torch'
+  import enginetailor.backends.sgl_jit_ops FAIL  ModuleNotFoundError: No module named 'torch'
+  import enginetailor.backends.sgl_jit_runtime FAIL  ModuleNotFoundError: No module named 'torch'
+  import enginetailor.checkpoint      FAIL  ModuleNotFoundError: No module named 'torch'
+  import enginetailor.control_plane   FAIL  ModuleNotFoundError: No module named 'torch'
+  import enginetailor.engine_plan     OK
+  import enginetailor.harness         FAIL  ModuleNotFoundError: No module named 'torch'
+  import enginetailor.headroom        OK

@@ -1,0 +1,108 @@
+=== R3: Synthetic exactness ===
+Synthetic exactness: all_equal=True (38 cases)
+=== R3: Loading model + draft (MTP on) ===
+[transformers] You are using a model of type `inkling2_loop` to instantiate a model of type ``. This may be expected if you are loading a checkpoint that shares a subset of the architecture (e.g., loading a `sam2_video` checkpoint into `Sam2Model`), but is otherwise not supported and can yield errors. Please verify that the checkpoint is compatible with the model you are instantiating.
+=== R3: Real prefill exactness (e1k, e10k, e100k) ===
+{
+  "chunks_per_call_checked": [
+    "e1k_c0_L1023",
+    "e10k_c0_L2048",
+    "e10k_c2_L2048",
+    "e10k_c4_L2047",
+    "e100k_c0_L2048",
+    "e100k_c24_L2048",
+    "e100k_c49_L2047"
+  ],
+  "per_call_stats": {
+    "attn_res_1_1": {
+      "checked": 91,
+      "equal": 91
+    },
+    "attn_res_1_3": {
+      "checked": 7,
+      "equal": 7
+    },
+    "attn_res_1_4": {
+      "checked": 168,
+      "equal": 168
+    },
+    "attn_res_2_1": {
+      "checked": 231,
+      "equal": 231
+    },
+    "attn_res_2_3": {
+      "checked": 21,
+      "equal": 21
+    },
+    "attn_res_3_1": {
+      "checked": 217,
+      "equal": 217
+    },
+    "attn_res_3_3": {
+      "checked": 21,
+      "equal": 21
+    },
+    "attn_res_4_1": {
+      "checked": 77,
+      "equal": 77
+    },
+    "attn_res_4_3": {
+      "checked": 7,
+      "equal": 7
+    }
+  },
+  "total_per_call_checked": 840,
+  "total_per_call_equal": 840,
+  "per_call_all_equal": true,
+  "whole_prefill_checks": {
+    "e1k": {
+      "logits_equal": true,
+      "last_kv_k_equal": true,
+      "last_kv_v_equal": true,
+      "all_conv_states_equal": true,
+      "conv_arrays_checked": 576,
+      "all_equal": true
+    },
+    "e10k": {
+      "logits_equal": true,
+      "last_kv_k_equal": true,
+      "last_kv_v_equal": true,
+      "all_conv_states_equal": true,
+      "conv_arrays_checked": 576,
+      "all_equal": true
+    },
+    "e100k": {
+      "logits_equal": true,
+      "last_kv_k_equal": true,
+      "last_kv_v_equal": true,
+      "all_conv_states_equal": true,
+      "conv_arrays_checked": 576,
+      "all_equal": true
+    }
+  },
+  "whole_prefill_all_equal": true,
+  "decode_and_verify_sv_calls": 0
+}
+=== R3: Pre-registered paired prefill protocol (AB BA AB BA AB) ===
+[e1k   p0 AB] A=0.2408s B=0.2993s delta=-0.0584s (-24.26%) peakA=20.95G peakB=20.95G tpotA=11.661ms tpotB=8.603ms th=[0, 0]/[0, 0] tok_ok=True
+[e1k   p1 BA] A=0.2416s B=0.2413s delta=+0.0003s (+0.12%) peakA=20.95G peakB=20.95G tpotA=8.585ms tpotB=8.594ms th=[0, 0]/[0, 0] tok_ok=True
+[e1k   p2 AB] A=0.2421s B=0.2421s delta=-0.0001s (-0.02%) peakA=20.95G peakB=20.95G tpotA=8.617ms tpotB=8.588ms th=[0, 0]/[0, 0] tok_ok=True
+[e1k   p3 BA] A=0.2419s B=0.2415s delta=+0.0004s (+0.18%) peakA=20.95G peakB=20.95G tpotA=8.604ms tpotB=8.602ms th=[0, 0]/[0, 0] tok_ok=True
+[e1k   p4 AB] A=0.2420s B=0.2423s delta=-0.0002s (-0.10%) peakA=20.95G peakB=20.95G tpotA=8.598ms tpotB=8.592ms th=[0, 0]/[0, 0] tok_ok=True
+[e10k  p0 AB] A=1.9465s B=1.9446s delta=+0.0019s (+0.10%) peakA=22.76G peakB=22.76G tpotA=10.781ms tpotB=10.640ms th=[0, 0]/[0, 0] tok_ok=True
+[e10k  p1 BA] A=1.9462s B=1.9471s delta=-0.0010s (-0.05%) peakA=22.76G peakB=22.76G tpotA=10.682ms tpotB=10.700ms th=[0, 0]/[0, 0] tok_ok=True
+[e10k  p2 AB] A=1.9489s B=1.9470s delta=+0.0020s (+0.10%) peakA=22.76G peakB=22.76G tpotA=10.647ms tpotB=10.621ms th=[0, 0]/[0, 0] tok_ok=True
+[e10k  p3 BA] A=1.9598s B=1.9502s delta=+0.0096s (+0.49%) peakA=22.76G peakB=22.76G tpotA=10.631ms tpotB=10.864ms th=[0, 0]/[0, 0] tok_ok=True
+[e10k  p4 AB] A=1.9515s B=1.9428s delta=+0.0086s (+0.44%) peakA=22.76G peakB=22.76G tpotA=10.621ms tpotB=10.797ms th=[0, 0]/[0, 0] tok_ok=True
+[e100k p0 AB] A=24.6824s B=24.7025s delta=-0.0201s (-0.08%) peakA=39.63G peakB=39.63G tpotA=12.289ms tpotB=12.298ms th=[0, 0]/[0, 0] tok_ok=True
+[e100k p1 BA] A=24.7645s B=24.7212s delta=+0.0434s (+0.18%) peakA=39.63G peakB=39.63G tpotA=12.321ms tpotB=12.313ms th=[2, 2]/[0, 2] tok_ok=True
+[e100k p2 AB] A=24.6779s B=24.6714s delta=+0.0065s (+0.03%) peakA=39.63G peakB=39.63G tpotA=12.288ms tpotB=12.380ms th=[2, 2]/[2, 1] tok_ok=True
+[e100k p3 BA] A=24.7025s B=24.6564s delta=+0.0461s (+0.19%) peakA=39.63G peakB=39.63G tpotA=12.263ms tpotB=12.325ms th=[1, 1]/[1, 1] tok_ok=True
+[e100k p4 AB] A=24.6712s B=24.6948s delta=-0.0236s (-0.10%) peakA=39.63G peakB=39.63G tpotA=12.479ms tpotB=12.255ms th=[1, 1]/[1, 1] tok_ok=True
+
+=== R3 SUMMARY ===
+e100k TTFT: 24.6824 -> 24.6948 s (delta +0.0065 s, +0.03%, 3/5 positive)
+e10k  TTFT: 1.9489 -> 1.9470 s (delta +0.0020 s, +0.10%, 4/5 positive)
+e1k   TTFT: 0.2419 -> 0.2421 s (delta -0.0001 s, -0.02%)
+e1k   TPOT: 8.604 -> 8.594 ms (-0.118%)
+OVERALL PASS: False

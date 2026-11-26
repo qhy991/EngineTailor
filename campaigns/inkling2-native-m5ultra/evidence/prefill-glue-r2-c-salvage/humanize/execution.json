@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "flow": "ralph_loop",
+  "pid": 6159,
+  "workspace": "/Users/infini-studio/Research/enginetailor-native-prefill-glue-r2-c",
+  "deadline": 1795702539.0,
+  "resume_epic": null,
+  "epic": "/Users/infini-studio/.hmz/epics/-Users-infini-studio-Research-enginetailor-native-prefill-glue-r2-c/20261126T101540.218Z-dfe3b6",
+  "epic_status": "stopped",
+  "status": "failed",
+  "started_at": 1795688140.125273,
+  "stop_file": "/Users/infini-studio/Research/enginetailor-native-prefill-glue-r2-c/runs/native-prefill-glue-r2-c/humanize/campaign.closed",
+  "turn_timeout": 7200,
+  "max_cost": 150.0,
+  "roles": {
+    "agent": {
+      "spec": "agy/magpie/gemini-2/gemini-4-neon:high",
+      "member": null,
+      "session_count": 7,
+      "event_count": 394,
+      "tool_count": 358,
+      "result_count": 6,
+      "failed_count": 0,
+      "observed": true,
+      "consecutive_empty_sessions": 1
+    }
+  },
+  "manifest": "/Users/infini-studio/Research/enginetailor-native-prefill-glue-r2-c/runs/native-prefill-glue-r2-c/humanize/protected-inputs.json",
+  "active_role": "agent",
+  "progress": {
+    "status": "recorded",
+    "consecutive_no_progress": 0,
+    "blocker": null,
+    "last_round": "r4-mix-head-opt",
+    "next_action": "R4 RUNTIME_P_MIX_HEAD_OPT PASS and committed at 072318293743f155726823078138723060c5c94f (exact: 32/32 synthetic, 336/336 real calls [140 mix_pre_sw, 28 mix_pre_fu, 168 mix_post], whole-prefill logits/KV/576-conv array_equal on e1k/e10k/e100k, 0 decode/verify hits; paired AB BA AB BA AB MTP-on 0 swapouts: e100k TTFT 24.6725 -> 24.5690 s, median +0.1334 s / +0.54%, 5/5 positive, peak 39.63 -> 39.61 GB [39.57 GB in 4/5 pairs]; e10k TTFT 1.9465 -> 1.9357 s, +0.0093 s / +0.48%, 5/5 positive, peak 22.76 -> 22.71 GB; e1k TTFT +0.86%, peak 20.95 -> 20.89 GB; e1k TPOT/256 +0.011%; 30/30 tokens identical; recipe saved in runs/native-prefill-glue-r2-c/r4/recipes/prefill-mix-head-opt.md). Next turn: implement and run R5 (RUNTIME_P_GATHER_SORT_X: vectorized uint4 gather_sort_x replacing eager mx.take on prefill MoE, R0 C5a priced +0.1027 s/e100k across 2403 calls) under /tmp/enginetailor-metal.lock.",
+    "qualification": "not_established_by_handoff"
+  },
+  "error": "RuntimeError",
+  "error_chain": [
+    "RuntimeError"
+  ],
+  "error_frames": [
+    "orchestrate/campaign/hmz_host.py:276:run_flow"
+  ],
+  "error_message": "flow activity was not observed within 600 seconds",
+  "cleanup_survivors": [],
+  "ended_at": 1795694317.380138
+}

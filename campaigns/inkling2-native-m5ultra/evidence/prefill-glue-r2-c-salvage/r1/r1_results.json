@@ -1,0 +1,700 @@
+{
+  "schema": "enginetailor.r1-swiglu-v4.v1",
+  "slug": "native-prefill-glue-r2-c",
+  "rung": "R1",
+  "switch": "RUNTIME_P_SWIGLU_V4",
+  "generated_utc": "2026-11-26T10:47:21.276890+00:00",
+  "wall_s": 396.33,
+  "synthetic_exactness": {
+    "all_equal": true,
+    "checked": 20,
+    "cases": [
+      {
+        "rows": 17,
+        "dtype": "bfloat16",
+        "has_s": true,
+        "array_equal": true
+      },
+      {
+        "rows": 17,
+        "dtype": "bfloat16",
+        "has_s": false,
+        "array_equal": true
+      },
+      {
+        "rows": 17,
+        "dtype": "float16",
+        "has_s": true,
+        "array_equal": true
+      },
+      {
+        "rows": 17,
+        "dtype": "float16",
+        "has_s": false,
+        "array_equal": true
+      },
+      {
+        "rows": 64,
+        "dtype": "bfloat16",
+        "has_s": true,
+        "array_equal": true
+      },
+      {
+        "rows": 64,
+        "dtype": "bfloat16",
+        "has_s": false,
+        "array_equal": true
+      },
+      {
+        "rows": 64,
+        "dtype": "float16",
+        "has_s": true,
+        "array_equal": true
+      },
+      {
+        "rows": 64,
+        "dtype": "float16",
+        "has_s": false,
+        "array_equal": true
+      },
+      {
+        "rows": 1023,
+        "dtype": "bfloat16",
+        "has_s": true,
+        "array_equal": true
+      },
+      {
+        "rows": 1023,
+        "dtype": "bfloat16",
+        "has_s": false,
+        "array_equal": true
+      },
+      {
+        "rows": 1023,
+        "dtype": "float16",
+        "has_s": true,
+        "array_equal": true
+      },
+      {
+        "rows": 1023,
+        "dtype": "float16",
+        "has_s": false,
+        "array_equal": true
+      },
+      {
+        "rows": 2047,
+        "dtype": "bfloat16",
+        "has_s": true,
+        "array_equal": true
+      },
+      {
+        "rows": 2047,
+        "dtype": "bfloat16",
+        "has_s": false,
+        "array_equal": true
+      },
+      {
+        "rows": 2047,
+        "dtype": "float16",
+        "has_s": true,
+        "array_equal": true
+      },
+      {
+        "rows": 2047,
+        "dtype": "float16",
+        "has_s": false,
+        "array_equal": true
+      },
+      {
+        "rows": 2048,
+        "dtype": "bfloat16",
+        "has_s": true,
+        "array_equal": true
+      },
+      {
+        "rows": 2048,
+        "dtype": "bfloat16",
+        "has_s": false,
+        "array_equal": true
+      },
+      {
+        "rows": 2048,
+        "dtype": "float16",
+        "has_s": true,
+        "array_equal": true
+      },
+      {
+        "rows": 2048,
+        "dtype": "float16",
+        "has_s": false,
+        "array_equal": true
+      }
+    ]
+  },
+  "real_exactness": {
+    "chunks_per_call_checked": [
+      "e1k_c0_L1023",
+      "e10k_c0_L2048",
+      "e10k_c2_L2048",
+      "e10k_c4_L2047",
+      "e100k_c0_L2048",
+      "e100k_c24_L2048",
+      "e100k_c49_L2047"
+    ],
+    "per_call_stats": {
+      "nvfp4_checked": 308,
+      "nvfp4_equal": 308,
+      "mxfp8_checked": 28,
+      "mxfp8_equal": 28
+    },
+    "per_call_all_equal": true,
+    "whole_prefill_checks": {
+      "e1k": {
+        "logits_equal": true,
+        "last_kv_k_equal": true,
+        "last_kv_v_equal": true,
+        "all_conv_states_equal": true,
+        "conv_arrays_checked": 576,
+        "all_equal": true
+      },
+      "e10k": {
+        "logits_equal": true,
+        "last_kv_k_equal": true,
+        "last_kv_v_equal": true,
+        "all_conv_states_equal": true,
+        "conv_arrays_checked": 576,
+        "all_equal": true
+      },
+      "e100k": {
+        "logits_equal": true,
+        "last_kv_k_equal": true,
+        "last_kv_v_equal": true,
+        "all_conv_states_equal": true,
+        "conv_arrays_checked": 576,
+        "all_equal": true
+      }
+    },
+    "whole_prefill_all_equal": true,
+    "decode_and_verify_v4_calls": 0
+  },
+  "paired": {
+    "e1k": {
+      "summary": {
+        "max_tokens": 256,
+        "a_ttft_med_s": 0.2494845410110429,
+        "b_ttft_med_s": 0.24779304201365449,
+        "delta_ttft_med_s": 0.0025547090044710785,
+        "gain_ttft_med_pct": 1.0256449824523648,
+        "positive_pairs": 3,
+        "total_pairs": 5,
+        "a_peak_max_gb": 20.918568920344114,
+        "b_peak_max_gb": 20.918439380824566,
+        "all_tokens_match": true,
+        "a_tpot_med_ms": 8.684509478431815,
+        "b_tpot_med_ms": 8.683387415743816,
+        "tpot_change_pct": -0.012920277083994236
+      },
+      "pairs": [
+        {
+          "pair": 0,
+          "order": "AB",
+          "A": {
+            "ttft_s": 0.2494845410110429,
+            "tpot_ms": 11.775316176456673,
+            "decode_s": 3.0027056249964517,
+            "peak_memory_gb": 20.91856711357832,
+            "thermal": [
+              0,
+              0
+            ],
+            "swapouts_delta": 0,
+            "tokens_match": true
+          },
+          "B": {
+            "ttft_s": 0.27855062499293126,
+            "tpot_ms": 8.683387415743816,
+            "decode_s": 2.214263791014673,
+            "peak_memory_gb": 20.918439380824566,
+            "thermal": [
+              0,
+              0
+            ],
+            "swapouts_delta": 0,
+            "tokens_match": true
+          },
+          "delta_ttft_s": -0.02906608398188837,
+          "gain_ttft_pct": -11.650454919610358,
+          "delta_tpot_ms": 3.0919287607128574,
+          "gain_tpot_pct": 26.2577132909161
+        },
+        {
+          "pair": 1,
+          "order": "BA",
+          "B": {
+            "ttft_s": 0.24652845799573697,
+            "tpot_ms": 8.729139215760298,
+            "decode_s": 2.225930500018876,
+            "peak_memory_gb": 20.918439380824566,
+            "thermal": [
+              0,
+              0
+            ],
+            "swapouts_delta": 0,
+            "tokens_match": true
+          },
+          "A": {
+            "ttft_s": 0.24908316700020805,
+            "tpot_ms": 8.674590356816884,
+            "decode_s": 2.2120205409883056,
+            "peak_memory_gb": 20.918568920344114,
+            "thermal": [
+              0,
+              0
+            ],
+            "swapouts_delta": 0,
+            "tokens_match": true
+          },
+          "delta_ttft_s": 0.0025547090044710785,
+          "gain_ttft_pct": 1.0256449824523648,
+          "delta_tpot_ms": -0.05454885894341466,
+          "gain_tpot_pct": -0.628834984703891
+        },
+        {
+          "pair": 2,
+          "order": "AB",
+          "A": {
+            "ttft_s": 0.2505835829942953,
+            "tpot_ms": 8.684509478431815,
+            "decode_s": 2.214549917000113,
+            "peak_memory_gb": 20.918568920344114,
+            "thermal": [
+              0,
+              0
+            ],
+            "swapouts_delta": 0,
+            "tokens_match": true
+          },
+          "B": {
+            "ttft_s": 0.24779304201365449,
+            "tpot_ms": 8.683168137213215,
+            "decode_s": 2.21420787498937,
+            "peak_memory_gb": 20.918439380824566,
+            "thermal": [
+              0,
+              0
+            ],
+            "swapouts_delta": 0,
+            "tokens_match": true
+          },
+          "delta_ttft_s": 0.002790540980640799,
+          "gain_ttft_pct": 1.1136168408543856,
+          "delta_tpot_ms": 0.0013413412186000784,
+          "gain_tpot_pct": 0.015445215667405638
+        },
+        {
+          "pair": 3,
+          "order": "BA",
+          "B": {
+            "ttft_s": 0.24935500000719912,
+            "tpot_ms": 8.685612745067179,
+            "decode_s": 2.2148312499921303,
+            "peak_memory_gb": 20.918439380824566,
+            "thermal": [
+              0,
+              0
+            ],
+            "swapouts_delta": 0,
+            "tokens_match": true
+          },
+          "A": {
+            "ttft_s": 0.2490256250021048,
+            "tpot_ms": 8.685772219563232,
+            "decode_s": 2.214871915988624,
+            "peak_memory_gb": 20.918568920344114,
+            "thermal": [
+              0,
+              0
+            ],
+            "swapouts_delta": 0,
+            "tokens_match": true
+          },
+          "delta_ttft_s": -0.0003293750050943345,
+          "gain_ttft_pct": -0.13226550684956642,
+          "delta_tpot_ms": 0.0001594744960531358,
+          "gain_tpot_pct": 0.001836042806809353
+        },
+        {
+          "pair": 4,
+          "order": "AB",
+          "A": {
+            "ttft_s": 0.25305070899776183,
+            "tpot_ms": 8.674022384266387,
+            "decode_s": 2.2118757079879288,
+            "peak_memory_gb": 20.918568920344114,
+            "thermal": [
+              0,
+              0
+            ],
+            "swapouts_delta": 0,
+            "tokens_match": true
+          },
+          "B": {
+            "ttft_s": 0.24747529099113308,
+            "tpot_ms": 8.67702467446946,
+            "decode_s": 2.212641291989712,
+            "peak_memory_gb": 20.918439380824566,
+            "thermal": [
+              0,
+              0
+            ],
+            "swapouts_delta": 0,
+            "tokens_match": true
+          },
+          "delta_ttft_s": 0.005575418006628752,
+          "gain_ttft_pct": 2.2032809268588394,
+          "delta_tpot_ms": -0.003002290203072633,
+          "gain_tpot_pct": -0.03461243319498943
+        }
+      ]
+    },
+    "e10k": {
+      "summary": {
+        "max_tokens": 16,
+        "a_ttft_med_s": 2.0096453340083826,
+        "b_ttft_med_s": 1.981895250006346,
+        "delta_ttft_med_s": 0.028742209018673748,
+        "gain_ttft_med_pct": 1.427510324804878,
+        "positive_pairs": 5,
+        "total_pairs": 5,
+        "a_peak_max_gb": 22.794751279056072,
+        "b_peak_max_gb": 22.794659666717052,
+        "all_tokens_match": true
+      },
+      "pairs": [
+        {
+          "pair": 0,
+          "order": "AB",
+          "A": {
+            "ttft_s": 2.0134501669963356,
+            "tpot_ms": 10.9176666669858,
+            "decode_s": 0.163765000004787,
+            "peak_memory_gb": 22.794751279056072,
+            "thermal": [
+              0,
+              0
+            ],
+            "swapouts_delta": 0,
+            "tokens_match": true
+          },
+          "B": {
+            "ttft_s": 1.9847079579776619,
+            "tpot_ms": 10.887555533554405,
+            "decode_s": 0.16331333300331607,
+            "peak_memory_gb": 22.794659666717052,
+            "thermal": [
+              0,
+              0
+            ],
+            "swapouts_delta": 0,
+            "tokens_match": true
+          },
+          "delta_ttft_s": 0.028742209018673748,
+          "gain_ttft_pct": 1.427510324804878
+        },
+        {
+          "pair": 1,
+          "order": "BA",
+          "B": {
+            "ttft_s": 1.9820140000083484,
+            "tpot_ms": 10.71998886570024,
+            "decode_s": 0.1607998329855036,
+            "peak_memory_gb": 22.794659666717052,
+            "thermal": [
+              0,
+              0
+            ],
+            "swapouts_delta": 0,
+            "tokens_match": true
+          },
+          "A": {
+            "ttft_s": 2.0316589580033906,
+            "tpot_ms": 10.943219467299059,
+            "decode_s": 0.16414829200948589,
+            "peak_memory_gb": 22.794751279056072,
+            "thermal": [
+              0,
+              0
+            ],
+            "swapouts_delta": 0,
+            "tokens_match": true
+          },
+          "delta_ttft_s": 0.049644957995042205,
+          "gain_ttft_pct": 2.443567499332206
+        },
+        {
+          "pair": 2,
+          "order": "AB",
+          "A": {
+            "ttft_s": 2.0065786249761004,
+            "tpot_ms": 11.526127801820016,
+            "decode_s": 0.17289191702730022,
+            "peak_memory_gb": 22.794751279056072,
+            "thermal": [
+              0,
+              0
+            ],
+            "swapouts_delta": 0,
+            "tokens_match": true
+          },
+          "B": {
+            "ttft_s": 1.9802659999986645,
+            "tpot_ms": 10.861630534054711,
+            "decode_s": 0.16292445801082067,
+            "peak_memory_gb": 22.794659666717052,
+            "thermal": [
+              0,
+              0
+            ],
+            "swapouts_delta": 0,
+            "tokens_match": true
+          },
+          "delta_ttft_s": 0.026312624977435917,
+          "gain_ttft_pct": 1.3113179144798932
+        },
+        {
+          "pair": 3,
+          "order": "BA",
+          "B": {
+            "ttft_s": 1.981895250006346,
+            "tpot_ms": 10.806719399988651,
+            "decode_s": 0.16210079099982977,
+            "peak_memory_gb": 22.794659666717052,
+            "thermal": [
+              0,
+              0
+            ],
+            "swapouts_delta": 0,
+            "tokens_match": true
+          },
+          "A": {
+            "ttft_s": 2.0077597080089618,
+            "tpot_ms": 10.918494467235481,
+            "decode_s": 0.1637774170085322,
+            "peak_memory_gb": 22.794751279056072,
+            "thermal": [
+              0,
+              0
+            ],
+            "swapouts_delta": 0,
+            "tokens_match": true
+          },
+          "delta_ttft_s": 0.02586445800261572,
+          "gain_ttft_pct": 1.2882247760746612
+        },
+        {
+          "pair": 4,
+          "order": "AB",
+          "A": {
+            "ttft_s": 2.0096453340083826,
+            "tpot_ms": 10.911411066384366,
+            "decode_s": 0.16367116599576548,
+            "peak_memory_gb": 22.794751279056072,
+            "thermal": [
+              0,
+              0
+            ],
+            "swapouts_delta": 0,
+            "tokens_match": true
+          },
+          "B": {
+            "ttft_s": 1.9781876250053756,
+            "tpot_ms": 10.95196113262015,
+            "decode_s": 0.16427941698930226,
+            "peak_memory_gb": 22.794659666717052,
+            "thermal": [
+              0,
+              0
+            ],
+            "swapouts_delta": 0,
+            "tokens_match": true
+          },
+          "delta_ttft_s": 0.03145770900300704,
+          "gain_ttft_pct": 1.565336354164661
+        }
+      ]
+    },
+    "e100k": {
+      "summary": {
+        "max_tokens": 16,
+        "a_ttft_med_s": 25.25533491699025,
+        "b_ttft_med_s": 24.995705292007187,
+        "delta_ttft_med_s": 0.24134379098541103,
+        "gain_ttft_med_pct": 0.9563074913859644,
+        "positive_pairs": 5,
+        "total_pairs": 5,
+        "a_peak_max_gb": 39.66227065399289,
+        "b_peak_max_gb": 39.66217904165387,
+        "all_tokens_match": true
+      },
+      "pairs": [
+        {
+          "pair": 0,
+          "order": "AB",
+          "A": {
+            "ttft_s": 25.20640170900151,
+            "tpot_ms": 12.45417773219136,
+            "decode_s": 0.18681266598287039,
+            "peak_memory_gb": 39.66227065399289,
+            "thermal": [
+              0,
+              0
+            ],
+            "swapouts_delta": 0,
+            "tokens_match": true
+          },
+          "B": {
+            "ttft_s": 25.00086274999194,
+            "tpot_ms": 12.433694400048504,
+            "decode_s": 0.18650541600072756,
+            "peak_memory_gb": 39.66217904165387,
+            "thermal": [
+              0,
+              0
+            ],
+            "swapouts_delta": 0,
+            "tokens_match": true
+          },
+          "delta_ttft_s": 0.20553895900957286,
+          "gain_ttft_pct": 0.8154236427017364
+        },
+        {
+          "pair": 1,
+          "order": "BA",
+          "B": {
+            "ttft_s": 25.097337584011257,
+            "tpot_ms": 12.326480531676983,
+            "decode_s": 0.18489720797515474,
+            "peak_memory_gb": 39.66217904165387,
+            "thermal": [
+              0,
+              2
+            ],
+            "swapouts_delta": 0,
+            "tokens_match": true
+          },
+          "A": {
+            "ttft_s": 25.261262457992416,
+            "tpot_ms": 12.394791666883975,
+            "decode_s": 0.18592187500325963,
+            "peak_memory_gb": 39.66227065399289,
+            "thermal": [
+              2,
+              2
+            ],
+            "swapouts_delta": 0,
+            "tokens_match": true
+          },
+          "delta_ttft_s": 0.16392487398115918,
+          "gain_ttft_pct": 0.6489179796684902
+        },
+        {
+          "pair": 2,
+          "order": "AB",
+          "A": {
+            "ttft_s": 25.2370490829926,
+            "tpot_ms": 12.518966667509327,
+            "decode_s": 0.1877845000126399,
+            "peak_memory_gb": 39.66227065399289,
+            "thermal": [
+              2,
+              1
+            ],
+            "swapouts_delta": 0,
+            "tokens_match": true
+          },
+          "B": {
+            "ttft_s": 24.995705292007187,
+            "tpot_ms": 12.391961133107543,
+            "decode_s": 0.18587941699661314,
+            "peak_memory_gb": 39.66217904165387,
+            "thermal": [
+              1,
+              1
+            ],
+            "swapouts_delta": 0,
+            "tokens_match": true
+          },
+          "delta_ttft_s": 0.24134379098541103,
+          "gain_ttft_pct": 0.9563074913859644
+        },
+        {
+          "pair": 3,
+          "order": "BA",
+          "B": {
+            "ttft_s": 24.90363558300305,
+            "tpot_ms": 12.386127799982205,
+            "decode_s": 0.18579191699973308,
+            "peak_memory_gb": 39.66217904165387,
+            "thermal": [
+              1,
+              1
+            ],
+            "swapouts_delta": 0,
+            "tokens_match": true
+          },
+          "A": {
+            "ttft_s": 25.28820008301409,
+            "tpot_ms": 12.387002798883865,
+            "decode_s": 0.18580504198325798,
+            "peak_memory_gb": 39.66227065399289,
+            "thermal": [
+              1,
+              1
+            ],
+            "swapouts_delta": 0,
+            "tokens_match": true
+          },
+          "delta_ttft_s": 0.38456450001103804,
+          "gain_ttft_pct": 1.5207270535214856
+        },
+        {
+          "pair": 4,
+          "order": "AB",
+          "A": {
+            "ttft_s": 25.25533491699025,
+            "tpot_ms": 12.493150000227615,
+            "decode_s": 0.18739725000341423,
+            "peak_memory_gb": 39.66227065399289,
+            "thermal": [
+              1,
+              1
+            ],
+            "swapouts_delta": 0,
+            "tokens_match": true
+          },
+          "B": {
+            "ttft_s": 24.981747083977098,
+            "tpot_ms": 12.480380533573529,
+            "decode_s": 0.18720570800360292,
+            "peak_memory_gb": 39.66217904165387,
+            "thermal": [
+              1,
+              1
+            ],
+            "swapouts_delta": 0,
+            "tokens_match": true
+          },
+          "delta_ttft_s": 0.2735878330131527,
+          "gain_ttft_pct": 1.083287289249526
+        }
+      ]
+    }
+  },
+  "verdict_checks": {
+    "e100k_all_5_positive_and_med_gt_0": true,
+    "e1k_ttft_within_2pct": true,
+    "e1k_tpot_within_0_5pct": true,
+    "all_tokens_identical": true,
+    "overall_pass": true
+  }
+}

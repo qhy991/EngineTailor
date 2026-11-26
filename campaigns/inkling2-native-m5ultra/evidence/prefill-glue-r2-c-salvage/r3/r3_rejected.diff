@@ -1,0 +1,177 @@
+diff --git a/enginetailor/models/inkling2/vendor/kernels.py b/enginetailor/models/inkling2/vendor/kernels.py
+index b631d010..fe7df3fd 100644
+--- a/enginetailor/models/inkling2/vendor/kernels.py
++++ b/enginetailor/models/inkling2/vendor/kernels.py
+@@ -49,7 +49,7 @@ _ATTN_RES_TG = 256
+ _attn_res_kernels: dict = {}
+ 
+ 
+-def _attn_res_kernel(blocks: int, queries: int, regs: bool = False):
++def _attn_res_kernel(blocks: int, queries: int, regs: bool = False, sv: bool = False):
+     """Fused depth mixing for ``blocks`` completed blocks plus the partial sum.
+ 
+     One threadgroup per token row: dot products of every source with every
+@@ -65,8 +65,19 @@ def _attn_res_kernel(blocks: int, queries: int, regs: bool = False):
+     and verify calls array_equal; 5.24 vs 6.32 us per verify call on the GPU (R0, -0.13 ms per
+     verify cycle, runs/native-verify-small-kernel-latency-a/r0/price.json). VERDICT PASS, default ON
+     (TASK native-verify-small-kernel-latency-b, paired R2 from scratch: e1k TPOT/256 +1.462 %, 5/5 pairs).
++
++    ``sv`` (TASK native-prefill-glue-r2-c, R3, ``model_impl.RUNTIME_P_ATTNRES_SV``; prefill rows
++    ``L > _COMPILED_MAX_TOKENS``, ``H % TG == 0``, ``blocks <= _ATTN_RES_SV_MAX_BLOCKS``): caches
++    the ``NS = blocks + 1`` source slices ``sv[NS][HI]`` in registers across phase 1 and phase 2
++    without caching ``qq[Q][HI]`` (``query`` is 9-37 KB L1-resident across 2048 threadgroups and
++    prefill hides latency via threadgroup occupancy, avoiding ``qq`` register spills on Q=3/4).
++    Eliminates the entire second DRAM read of all source tensors while preserving the exact
++    per-thread h partition, accumulation order, reduction and softmax -> ``array_equal``.
++    VERDICT pending R3 paired measurement.
+     """
+-    key = (blocks, queries, bool(regs))
++    if sv:
++        assert not regs, "_attn_res_kernel: regs and sv are mutually exclusive"
++    key = (blocks, queries, "sv" if sv else bool(regs))
+     kernel = _attn_res_kernels.get(key)
+     if kernel is not None:
+         return kernel
+@@ -125,8 +136,11 @@ def _attn_res_kernel(blocks: int, queries: int, regs: bool = False):
+ """
+     if regs:
+         source = _attn_res_regs_source(source, srcs, loads, dots)
++    elif sv:
++        source = _attn_res_sv_source(source, srcs, loads, dots)
++    tag = "sv_" if sv else ("regs_" if regs else "")
+     kernel = mx.fast.metal_kernel(
+-        name=f"omlx_inkling2_attn_res_{'regs_' if regs else ''}{blocks}_{queries}",
++        name=f"omlx_inkling2_attn_res_{tag}{blocks}_{queries}",
+         input_names=[*srcs, "query", "scale"],
+         output_names=["out"],
+         source=source,
+@@ -135,6 +149,44 @@ def _attn_res_kernel(blocks: int, queries: int, regs: bool = False):
+     return kernel
+ 
+ 
++def _attn_res_sv_source(source: str, srcs: list, loads: str, dots: str) -> str:
++    """``_attn_res_kernel(sv=True)``'s body: caches ``sv[NS][HI]`` in registers without ``qq``,
++    keeping every accumulation, reduction, softmax and output line identical to base."""
++    p1_old = f"""    for (uint h = tid; h < H; h += TG) {{
++{loads}
++        for (uint qi = 0; qi < Q; ++qi) {{
++            float qv = query[qi * H + h];
++{dots}
++        }}
++    }}
++"""
++    ld = "\n".join(f"        sv[{i}][j] = {name}[base + h];" for i, name in enumerate(srcs))
++    sreg = "\n".join(f"        float s{i} = sv[{i}][j];" for i in range(len(srcs)))
++    p1_new = f"""    constexpr uint HI = H / TG;
++    float sv[NS][HI];
++    for (uint j = 0; j < HI; ++j) {{
++        uint h = tid + j * TG;
++{ld}
++{sreg}
++        for (uint qi = 0; qi < Q; ++qi) {{
++            float qv = query[qi * H + h];
++{dots}
++        }}
++    }}
++"""
++    p2_old = f"""    for (uint h = tid; h < H; h += TG) {{
++{loads}
++        for (uint qi = 0; qi < Q; ++qi) {{
++            out["""
++    p2_new = f"""    for (uint j = 0; j < HI; ++j) {{
++        uint h = tid + j * TG;
++{sreg}
++        for (uint qi = 0; qi < Q; ++qi) {{
++            out["""
++    assert source.count(p1_old) == 1 and source.count(p2_old) == 1
++    return source.replace(p1_old, p1_new).replace(p2_old, p2_new)
++
++
+ def _attn_res_regs_source(source: str, srcs: list, loads: str, dots: str) -> str:
+     """``_attn_res_kernel(regs=True)``'s body: the base source with its two h loops replaced
+     (asserting string replacements, so every other line stays the base kernel's)."""
+@@ -184,7 +236,7 @@ _ATTN_RES_MIX_COMPILE = True
+ 
+ 
+ def attn_res_mix(blocks: list, partial_n: mx.array, query: mx.array, scale: float,
+-                 regs: bool = False):
++                 regs: bool = False, prefill_sv: bool = False):
+     """Mix unit-RMS depth sources with learned queries.
+ 
+     ``blocks`` holds [B, L, H] FP32 sources, ``partial_n`` is the current
+@@ -215,14 +267,18 @@ def attn_res_mix(blocks: list, partial_n: mx.array, query: mx.array, scale: floa
+             fn = mx.compile(_attn_res_mix_gpu)
+             _attn_res_compiled[key] = fn
+         return fn(len(blocks), query.shape[0], blocks, partial_n, query, scale, bool(regs))
+-    return _attn_res_mix_gpu(len(blocks), query.shape[0], blocks, partial_n, query, scale, bool(regs))
++    return _attn_res_mix_gpu(
++        len(blocks), query.shape[0], blocks, partial_n, query, scale,
++        bool(regs), bool(prefill_sv),
++    )
+ 
+ 
+ _ATTN_RES_REGS_MAX_ROWS = 8  # decode (1) and the exact verify (L <= 8); prefill keeps the base kernel
++_ATTN_RES_SV_MAX_BLOCKS = 4  # Inkling-2-Mini has <= 4 blocks (NS <= 5 -> <= 45 sv regs/thread)
+ 
+ 
+ def _attn_res_mix_gpu(blocks: int, queries: int, block_list: list, partial_n, query, scale,
+-                      regs: bool = False):
++                      regs: bool = False, prefill_sv: bool = False):
+     if mx.default_device() != mx.gpu:
+         src = mx.stack([*block_list, partial_n], axis=-2)
+         logits = (src @ query.T) * scale
+@@ -230,8 +286,15 @@ def _attn_res_mix_gpu(blocks: int, queries: int, block_list: list, partial_n, qu
+         return w.swapaxes(-1, -2) @ src
+     b, length, hidden = partial_n.shape
+     rows = b * length
+-    regs = bool(regs) and length <= _ATTN_RES_REGS_MAX_ROWS and hidden % _ATTN_RES_TG == 0
+-    kernel = _attn_res_kernel(blocks, queries, regs)
++    use_regs = bool(regs) and length <= _ATTN_RES_REGS_MAX_ROWS and hidden % _ATTN_RES_TG == 0
++    use_sv = (
++        bool(prefill_sv)
++        and not use_regs
++        and length > _ATTN_RES_REGS_MAX_ROWS
++        and blocks <= _ATTN_RES_SV_MAX_BLOCKS
++        and hidden % _ATTN_RES_TG == 0
++    )
++    kernel = _attn_res_kernel(blocks, queries, regs=use_regs, sv=use_sv)
+     out = kernel(
+         inputs=[
+             *[x.astype(mx.float32) for x in block_list],
+diff --git a/enginetailor/models/inkling2/vendor/model_impl.py b/enginetailor/models/inkling2/vendor/model_impl.py
+index 96ad709e..32d0ce8d 100644
+--- a/enginetailor/models/inkling2/vendor/model_impl.py
++++ b/enginetailor/models/inkling2/vendor/model_impl.py
+@@ -480,8 +480,14 @@ class AttnResQuery(nn.Module):
+ 
+         Returns [B, L, Q, H] FP32 mixtures.
+         """
+-        return kernels.attn_res_mix(blocks, partial_n, self.query, self.scale,
+-                                    regs=RUNTIME_V_ATTNRES_REGS)
++        return kernels.attn_res_mix(
++            blocks,
++            partial_n,
++            self.query,
++            self.scale,
++            regs=RUNTIME_V_ATTNRES_REGS,
++            prefill_sv=RUNTIME_P_ATTNRES_SV and partial_n.shape[1] > _COMPILED_MAX_TOKENS,
++        )
+ 
+ 
+ def _loopmix_down(z, w16):
+@@ -1265,6 +1271,15 @@ RUNTIME_P_SWIGLU_V4 = True
+ # peak 20.92 -> 20.95 GB), e1k TPOT/256 8.595 -> 8.591 ms (-0.041%), tokens identical in all 30
+ # generations.
+ RUNTIME_P_MIX_TAIL_RMS = True
++# TASK native-prefill-glue-r2-c, R3: cache attn_res depth sources ``sv[NS][HI]`` in thread
++# registers across phase 1 and phase 2 on prefill chunks (``L > _COMPILED_MAX_TOKENS``,
++# ``H % 256 == 0``, ``blocks <= 4``) via ``kernels._attn_res_kernel(sv=True)`` without caching
++# ``qq[Q][HI]`` (L1-resident broadcast query). Eliminates the second DRAM read of 2-5 FP32
++# [2048, 2304] tensors across 6009 calls/e100k while keeping exact h partition, accumulation,
++# reduction and softmax -> ``array_equal``. Decode, exact MTP verify and short compiled chunks
++# keep their ops byte for byte. Kill switch: False (eager prefill reads it per call).
++# VERDICT pending R3 paired measurement.
++RUNTIME_P_ATTNRES_SV = True
+ 
+ # gather_qmm lhs-index constants, keyed by (rows, per-row count). Pure shape
+ # constants (no request data), built from a Python list so they carry no

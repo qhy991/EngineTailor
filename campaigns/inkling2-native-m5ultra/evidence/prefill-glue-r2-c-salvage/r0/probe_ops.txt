@@ -1,0 +1,44 @@
+=== SAMPLE DOT LINES ===
+  digraph {
+  { rank=source; "A"; }
+  { rank=source; "B"; }
+  { rank=source; "C"; }
+  { 526080638744 [label ="CustomKernel", shape=rectangle]; }
+  "A" -> 526080638744
+  "B" -> 526080638744
+  "C" -> 526080638744
+  { "D"; }
+  526080638744 -> "D"
+  { 526045463960 [label ="Flatten", shape=rectangle]; }
+  "D" -> 526045463960
+  { "E"; }
+  526045463960 -> "E"
+  { rank=source; "F"; }
+  { 526207044120 [label ="Transpose", shape=rectangle]; }
+  "F" -> 526207044120
+  { "G"; }
+  526207044120 -> "G"
+  { 526208270504 [label ="Matmul", shape=rectangle]; }
+  "E" -> 526208270504
+  "G" -> 526208270504
+  { "H"; }
+  526208270504 -> "H"
+  { 525934882328 [label ="Unflatten", shape=rectangle]; }
+
+=== Multiply (1 chunk = 48 visits) ===
+   332x  outs=()  ins=()  prod=()  cons=()
+
+=== AsType (1 chunk = 48 visits) ===
+   236x  outs=()  ins=()  prod=()  cons=()
+
+=== Gather (1 chunk = 48 visits) ===
+   208x  outs=()  ins=()  prod=()  cons=()
+
+=== Concatenate (1 chunk = 48 visits) ===
+    64x  outs=()  ins=()  prod=()  cons=()
+
+=== Contiguous (1 chunk = 48 visits) ===
+    80x  outs=()  ins=()  prod=()  cons=()
+
+=== Sum (1 chunk = 48 visits) ===
+    48x  outs=()  ins=()  prod=()  cons=()

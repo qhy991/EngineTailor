@@ -1,0 +1,74 @@
+=== R1: Synthetic exactness ===
+Synthetic exactness: all_equal=True (20 cases)
+=== R1: Loading model + draft (MTP on) ===
+[transformers] You are using a model of type `inkling2_loop` to instantiate a model of type ``. This may be expected if you are loading a checkpoint that shares a subset of the architecture (e.g., loading a `sam2_video` checkpoint into `Sam2Model`), but is otherwise not supported and can yield errors. Please verify that the checkpoint is compatible with the model you are instantiating.
+=== R1: Real prefill exactness (e1k, e10k, e100k) ===
+{
+  "chunks_per_call_checked": [
+    "e1k_c0_L1023",
+    "e10k_c0_L2048",
+    "e10k_c2_L2048",
+    "e10k_c4_L2047",
+    "e100k_c0_L2048",
+    "e100k_c24_L2048",
+    "e100k_c49_L2047"
+  ],
+  "per_call_stats": {
+    "nvfp4_checked": 308,
+    "nvfp4_equal": 308,
+    "mxfp8_checked": 28,
+    "mxfp8_equal": 28
+  },
+  "per_call_all_equal": true,
+  "whole_prefill_checks": {
+    "e1k": {
+      "logits_equal": true,
+      "last_kv_k_equal": true,
+      "last_kv_v_equal": true,
+      "all_conv_states_equal": true,
+      "conv_arrays_checked": 576,
+      "all_equal": true
+    },
+    "e10k": {
+      "logits_equal": true,
+      "last_kv_k_equal": true,
+      "last_kv_v_equal": true,
+      "all_conv_states_equal": true,
+      "conv_arrays_checked": 576,
+      "all_equal": true
+    },
+    "e100k": {
+      "logits_equal": true,
+      "last_kv_k_equal": true,
+      "last_kv_v_equal": true,
+      "all_conv_states_equal": true,
+      "conv_arrays_checked": 576,
+      "all_equal": true
+    }
+  },
+  "whole_prefill_all_equal": true,
+  "decode_and_verify_v4_calls": 0
+}
+=== R1: Pre-registered paired prefill protocol (AB BA AB BA AB) ===
+[e1k   p0 AB] A=0.2495s B=0.2786s delta=-0.0291s (-11.65%) peakA=20.92G peakB=20.92G tpotA=11.775ms tpotB=8.683ms th=[0, 0]/[0, 0] tok_ok=True
+[e1k   p1 BA] A=0.2491s B=0.2465s delta=+0.0026s (+1.03%) peakA=20.92G peakB=20.92G tpotA=8.675ms tpotB=8.729ms th=[0, 0]/[0, 0] tok_ok=True
+[e1k   p2 AB] A=0.2506s B=0.2478s delta=+0.0028s (+1.11%) peakA=20.92G peakB=20.92G tpotA=8.685ms tpotB=8.683ms th=[0, 0]/[0, 0] tok_ok=True
+[e1k   p3 BA] A=0.2490s B=0.2494s delta=-0.0003s (-0.13%) peakA=20.92G peakB=20.92G tpotA=8.686ms tpotB=8.686ms th=[0, 0]/[0, 0] tok_ok=True
+[e1k   p4 AB] A=0.2531s B=0.2475s delta=+0.0056s (+2.20%) peakA=20.92G peakB=20.92G tpotA=8.674ms tpotB=8.677ms th=[0, 0]/[0, 0] tok_ok=True
+[e10k  p0 AB] A=2.0135s B=1.9847s delta=+0.0287s (+1.43%) peakA=22.79G peakB=22.79G tpotA=10.918ms tpotB=10.888ms th=[0, 0]/[0, 0] tok_ok=True
+[e10k  p1 BA] A=2.0317s B=1.9820s delta=+0.0496s (+2.44%) peakA=22.79G peakB=22.79G tpotA=10.943ms tpotB=10.720ms th=[0, 0]/[0, 0] tok_ok=True
+[e10k  p2 AB] A=2.0066s B=1.9803s delta=+0.0263s (+1.31%) peakA=22.79G peakB=22.79G tpotA=11.526ms tpotB=10.862ms th=[0, 0]/[0, 0] tok_ok=True
+[e10k  p3 BA] A=2.0078s B=1.9819s delta=+0.0259s (+1.29%) peakA=22.79G peakB=22.79G tpotA=10.918ms tpotB=10.807ms th=[0, 0]/[0, 0] tok_ok=True
+[e10k  p4 AB] A=2.0096s B=1.9782s delta=+0.0315s (+1.57%) peakA=22.79G peakB=22.79G tpotA=10.911ms tpotB=10.952ms th=[0, 0]/[0, 0] tok_ok=True
+[e100k p0 AB] A=25.2064s B=25.0009s delta=+0.2055s (+0.82%) peakA=39.66G peakB=39.66G tpotA=12.454ms tpotB=12.434ms th=[0, 0]/[0, 0] tok_ok=True
+[e100k p1 BA] A=25.2613s B=25.0973s delta=+0.1639s (+0.65%) peakA=39.66G peakB=39.66G tpotA=12.395ms tpotB=12.326ms th=[2, 2]/[0, 2] tok_ok=True
+[e100k p2 AB] A=25.2370s B=24.9957s delta=+0.2413s (+0.96%) peakA=39.66G peakB=39.66G tpotA=12.519ms tpotB=12.392ms th=[2, 1]/[1, 1] tok_ok=True
+[e100k p3 BA] A=25.2882s B=24.9036s delta=+0.3846s (+1.52%) peakA=39.66G peakB=39.66G tpotA=12.387ms tpotB=12.386ms th=[1, 1]/[1, 1] tok_ok=True
+[e100k p4 AB] A=25.2553s B=24.9817s delta=+0.2736s (+1.08%) peakA=39.66G peakB=39.66G tpotA=12.493ms tpotB=12.480ms th=[1, 1]/[1, 1] tok_ok=True
+
+=== R1 SUMMARY ===
+e100k TTFT: 25.2553 -> 24.9957 s (delta +0.2413 s, +0.96%, 5/5 positive)
+e10k  TTFT: 2.0096 -> 1.9819 s (delta +0.0287 s, +1.43%, 5/5 positive)
+e1k   TTFT: 0.2495 -> 0.2478 s (delta +0.0026 s, +1.03%)
+e1k   TPOT: 8.685 -> 8.683 ms (-0.013%)
+OVERALL PASS: True

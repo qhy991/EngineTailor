@@ -1748,3 +1748,17 @@ written per contract. Kill switch `RUNTIME_*` per lever; falsifiers per rung plu
     strings; allow-listing the gateway route removes it.
 - **T8c `native-prefill-glue-r2-c`**: the same contract, third dispatch, agy / `magpie/gemini-2/gemini-4-neon` / high.
   A STOP here makes consecutive 3 → `replan_required`. Dispatches after T8c: 52 of 60.
+- 11:58Z **T8c `native-prefill-glue-r2-c` (agy / gemini-4-neon / high): worker_timeout / FAIL (event 413) — unfinished,
+  good work salvaged.** Counters unchanged (52 / 6 / 13 / 24, consecutive 2). Review `inconclusive`.
+  - **The agy worker ran properly** (103 min, 7 sessions, 358 tools, 0 failed rounds, no 403) and committed three exact
+    rungs on `task/native-prefill-glue-r2-c` (tip **`07231829`**): R1 `RUNTIME_P_SWIGLU_V4` paired e100k TTFT **+0.96%**
+    (5/5), R2 `RUNTIME_P_MIX_TAIL_RMS` **+0.75%** (5/5), R4 `RUNTIME_P_MIX_HEAD_OPT` **+0.54%** (5/5); each `array_equal`
+    on real chunks, tokens identical, guards held. R3 `RUNTIME_P_ATTNRES_SV` failed 3/5, not committed. R0 priced
+    1.12 s per e100k request and corrected my contract (the big `vs_Multiplyfloat32` rows are trace attribution inside
+    concurrent `full_nax` dispatches).
+  - **Why it ended:** from ≈ 11:30Z the magpie gateway answers **503 "No available Gemini accounts
+    (no_schedulable_account)"** (its upstream Gemini pool is empty; still so at 12:02Z). Three sessions retried 11 × 503
+    each, then hmz's 600 s activity guard stopped the flow. No judge trial ran → no result collected.
+  - Salvaged: `evidence/prefill-glue-r2-c-salvage/` (all runs evidence + `patches/` + SHA256SUMS).
+- **Next:** continuation `native-prefill-glue-r2-d` (fast-forward to `07231829`, exactness re-check, same-session prefill
+  A/B, judge fast + full vs R = trial 66; no new rungs). Worker backend asked of the owner (gateway out of capacity).

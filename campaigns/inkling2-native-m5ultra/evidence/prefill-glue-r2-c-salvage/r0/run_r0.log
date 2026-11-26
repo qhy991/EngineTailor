@@ -1,0 +1,44 @@
+Captured e1k: 1 chunks in 3.38s, peak=21.31GB
+Captured e10k: 5 chunks in 4.03s, peak=26.80GB
+Captured e100k: 50 chunks in 24.85s, peak=47.41GB
+e100k counts: {'post_visit': 2400, 'post_boundary_1': 400, 'attn_res_1_1': 653, 'moe_nvfp4': 2203, 'post_boundary_0': 2000, 'attn_res_1_3': 50, 'attn_res_2_1': 1653, 'attn_res_2_3': 153, 'attn_res_3_1': 1550, 'attn_res_3_3': 150, 'attn_res_1_4': 1200, 'mix_pre_sw': 1000, 'mix_post': 1200, 'mix_pre_fu': 200, 'attn_res_4_1': 550, 'moe_mxfp8': 200, 'attn_res_4_3': 50}
+captured chunks: ['e1k_c0_L1023', 'e10k_c0_L2048', 'e10k_c2_L2048', 'e10k_c4_L2047', 'e100k_c0_L2048', 'e100k_c24_L2048', 'e100k_c49_L2047']
+  [C1a_swiglu_nvfp4_base ] eq=True   stock=  286.3us  cand=  167.2us  delta= +119.0us (+41.6%)  x2203 => +0.2623s
+  [C1b_swiglu_nvfp4_v4   ] eq=True   stock=  279.6us  cand=  138.1us  delta= +141.5us (+50.6%)  x2203 => +0.3118s
+  [C1c_swiglu_mxfp8_base ] eq=True   stock=  146.6us  cand=  156.6us  delta=  -10.0us ( -6.8%)  x 200 => -0.0020s
+  [C1d_swiglu_mxfp8_v4   ] eq=True   stock=  144.9us  cand=  137.7us  delta=   +7.2us ( +5.0%)  x 200 => +0.0014s
+  [C2a_xview_mix_pre_sw  ] eq=True   stock=  286.9us  cand=  188.4us  delta=  +98.5us (+34.3%)  x1000 => +0.0985s
+  [C2c_headopt_mix_pre_sw] eq=True   stock=  276.2us  cand=  173.8us  delta= +102.5us (+37.1%)  x1000 => +0.1025s
+  [C2a_xview_mix_pre_fu  ] eq=True   stock=  321.6us  cand=  225.8us  delta=  +95.7us (+29.8%)  x 200 => +0.0191s
+  [C2c_headopt_mix_pre_fu] eq=True   stock=  318.1us  cand=  219.8us  delta=  +98.4us (+30.9%)  x 200 => +0.0197s
+  [C2c_headopt_post      ] eq=True   stock=   62.5us  cand=   55.5us  delta=   +7.1us (+11.3%)  x1200 => +0.0085s
+  [C2b_tail_rms_mix_pre_sw] eq=True   stock=  367.6us  cand=  226.4us  delta= +141.3us (+38.4%)  x1000 => +0.1413s
+  [C2b_tail_rms_mix_pre_fu] eq=True   stock=  335.4us  cand=  251.3us  delta=  +84.1us (+25.1%)  x 200 => +0.0168s
+  [C2b_tail_rms_post     ] eq=True   stock=  149.0us  cand=   95.9us  delta=  +53.0us (+35.6%)  x1200 => +0.0637s
+  [C3a_attn_res_1_1_regs ] eq=True   stock=   45.0us  cand=   40.6us  delta=   +4.4us ( +9.8%)  x 653 => +0.0029s
+  [C3b_attn_res_1_1_sv   ] eq=True   stock=   49.8us  cand=   44.2us  delta=   +5.7us (+11.3%)  x 653 => +0.0037s
+  [C3a_attn_res_1_3_regs ] eq=True   stock=   77.5us  cand=   72.8us  delta=   +4.7us ( +6.0%)  x  50 => +0.0002s
+  [C3b_attn_res_1_3_sv   ] eq=True   stock=   77.3us  cand=   75.2us  delta=   +2.1us ( +2.7%)  x  50 => +0.0001s
+  [C3a_attn_res_1_4_regs ] eq=True   stock=  115.8us  cand=  111.9us  delta=   +3.9us ( +3.4%)  x1200 => +0.0047s
+  [C3b_attn_res_1_4_sv   ] eq=True   stock=  107.4us  cand=  103.4us  delta=   +3.9us ( +3.7%)  x1200 => +0.0047s
+  [C3a_attn_res_2_1_regs ] eq=True   stock=  124.1us  cand=   89.8us  delta=  +34.2us (+27.6%)  x1653 => +0.0566s
+  [C3b_attn_res_2_1_sv   ] eq=True   stock=  101.5us  cand=   70.4us  delta=  +31.1us (+30.6%)  x1653 => +0.0513s
+  [C3a_attn_res_2_3_regs ] eq=True   stock=  142.1us  cand=  143.5us  delta=   -1.5us ( -1.0%)  x 153 => -0.0002s
+  [C3b_attn_res_2_3_sv   ] eq=True   stock=   93.4us  cand=   89.2us  delta=   +4.3us ( +4.6%)  x 153 => +0.0007s
+  [C3a_attn_res_3_1_regs ] eq=True   stock=  128.9us  cand=   63.3us  delta=  +65.6us (+50.9%)  x1550 => +0.1017s
+  [C3b_attn_res_3_1_sv   ] eq=True   stock=   76.0us  cand=   61.1us  delta=  +14.8us (+19.6%)  x1550 => +0.0230s
+  [C3a_attn_res_3_3_regs ] eq=True   stock=  119.5us  cand=  140.5us  delta=  -21.1us (-17.6%)  x 150 => -0.0032s
+  [C3b_attn_res_3_3_sv   ] eq=True   stock=  116.5us  cand=  111.1us  delta=   +5.4us ( +4.6%)  x 150 => +0.0008s
+  [C3a_attn_res_4_1_regs ] eq=True   stock=  100.8us  cand=   96.0us  delta=   +4.8us ( +4.8%)  x 550 => +0.0026s
+  [C3b_attn_res_4_1_sv   ] eq=True   stock=  102.5us  cand=   91.0us  delta=  +11.5us (+11.2%)  x 550 => +0.0063s
+  [C3a_attn_res_4_3_regs ] eq=True   stock=  147.8us  cand=  182.5us  delta=  -34.7us (-23.5%)  x  50 => -0.0017s
+  [C3b_attn_res_4_3_sv   ] eq=True   stock=  143.1us  cand=  140.4us  delta=   +2.7us ( +1.9%)  x  50 => +0.0001s
+  [C4a_conv_res_out      ] eq=True   stock=  117.2us  cand=   86.9us  delta=  +30.3us (+25.9%)  x2400 => +0.0728s
+  [C4b_conv_res_rms_b0   ] eq=True   stock=   85.4us  cand=   75.2us  delta=  +10.2us (+12.0%)  x2000 => +0.0205s
+  [C4b_conv_res_rms_b1   ] eq=True   stock=   81.9us  cand=   70.9us  delta=  +11.1us (+13.5%)  x 400 => +0.0044s
+  [C5a_gather_sort_x     ] eq=True   stock=  153.0us  cand=  110.3us  delta=  +42.7us (+27.9%)  x2403 => +0.1027s
+  [C5b_gate_out_v4       ] eq=True   stock=   70.6us  cand=   36.8us  delta=  +33.8us (+47.8%)  x2400 => +0.0810s
+  [C5c_moe_combine_v8    ] eq=True   stock=  101.5us  cand=  109.9us  delta=   -8.4us ( -8.3%)  x2203 => -0.0185s
+
+=== R0 SUMMARY: total_priced_e100k_saved_s = 1.1219 s (STOP threshold 0.40 s -> PROCEED) ===
+Wrote runs/native-prefill-glue-r2-c/r0/price.json
