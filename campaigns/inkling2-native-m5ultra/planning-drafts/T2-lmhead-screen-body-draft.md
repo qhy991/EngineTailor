@@ -54,12 +54,23 @@ mandatory self-check before TASK-DONE.
   Fixed shapes: a candidate budget K; certificate = |C_j| ≤ K for all j, checked on the GPU and read with `target`. On a
   failed certificate the cycle falls back to the full BF16 pass (exact, slower). No host sync is added on the fast path.
 - **Expected.** q4 screen ≈ 0.25 ms + bound/threshold/selection/recheck ≈ 0.05–0.15 ms vs 0.80 ms: **−0.40..−0.50 ms per
-  e1k cycle**, about **−1.8..−2.5% of the suite**, token-identical. T1 priced it at <T1_PRICE> (`runs/native-s4-floor-reanchor-a/`).
-- **The main risk is bound width.** A worst-case q4 bound on real final-norm rows may be several logits wide; if C_j is
-  then large, K (and the recheck) grows or the certificate fails often. The ladder in R1 tightens the bound rigorously.
+  e1k cycle**, about **−1.8..−2.5% of the suite**, token-identical.
+- **What Stage-4 T1 measured** (`runs/native-s4-floor-reanchor-a/RESULT.md` R6a, `evidence/r6/price.json`, real
+  `lm_head.weight`, production packing, host round trip removed): BF16 3-row gemv 868 µs (in-cycle 807 µs, 1148 GB/s);
+  MLX q4 3-row `quantized_matmul` **465 µs** (≈ 2× the in-cycle 2-row draft call, 241 µs; MLX's q4 qmv streams at ≈ 940 GB/s
+  with t0 ≈ 11 µs); bound gemv over [V, 36] 51 µs; `argpartition` top-K **383 µs**; composed screen 1087–1184 µs, i.e.
+  **slower than BF16 today**. Ideal (275.9 MB read): 0.539 ms/cycle saved at attainable, 0.372 ms at 60%. The verify argmax
+  is **3 × 43 µs** for a [V] FP32 reduction (+0.129 ms above its empty-kernel cost).
+- So the unit only pays with (i) **one custom pass** that reads the q4 copy once for all 3 rows and emits ℓ̃, B and the
+  per-threadgroup max of the lower bound (≤ 0.30 ms), (ii) a **threshold select** (count + compaction against T(L*)) instead
+  of `argpartition`, and (iii) a recheck of ≤ K rows.
+- **The main risk is bound width.** On random unit-norm rows the per-row bound has median width 0.139 logits (max 0.187),
+  but it scales with ‖x‖₁, and real final-norm rows are far from unit norm; a worst-case q4 bound may then be several logits
+  wide. If C_j is large, K (and the recheck) grows or the certificate fails often. R0 measures it on real rows first; the
+  ladder in R1 tightens the bound rigorously.
 
 **Falsifiers (pre-registered).**
-- **R0 (task-level STOP):** on real verify rows, the median |C_j| at the cheapest rung exceeds 4,096 **and** no rung in the
+- **R0 (STOP for the screen rungs; rung 0 may still commit on its own):** on real verify rows, the median |C_j| at the cheapest rung exceeds 4,096 **and** no rung in the
   R1 ladder brings the certificate failure rate ≤ 2% at K ≤ 4,096; or the priced fast path (screen + bound + selection +
   recheck, production packing, one command buffer) saves < 0.20 ms per e1k cycle.
 - **Per rung:** not `array_equal` on the selected token for every verify row of the identity set, or the paired e1k TPOT
@@ -77,20 +88,25 @@ mandatory self-check before TASK-DONE.
      screen (`mx.quantized_matmul` or a custom kernel that also emits B and T(ℓ̃ ± B)); the threshold/selection at
      K ∈ {64, 512, 4096}; the gathered recheck.
    - Write `runs/native-verify-lmhead-screen-a/r0/price.json` and apply the R0 falsifier.
-2. **R1 — the bound ladder** (pre-registered order; take the first rung that meets the R0 bar):
+2. **Rung 0 — exact parallel verify argmax** (independent of the screen; commit on its own paired pass). Replace the
+   3 × 43 µs MLX argmax over [V] FP32 with a two-pass parallel argmax (per-threadgroup max + index, then a final pass) whose
+   result equals `mx.argmax` including its tie rule (first index among equal maxima; check how MLX orders NaN and
+   ±inf and match it). `array_equal` on ≥ 10,000 real rows plus constructed ties. Kill switch `RUNTIME_V_ARGMAX_PAR`.
+   Expected ≈ −0.12 ms per cycle.
+3. **R1 — the bound ladder** (pre-registered order; take the first rung that meets the R0 bar):
    (a) q4 g64 copy, B from per-group max error × ‖x_g‖₁;
    (b) as (a), but the m largest-|x| channels of each row are taken exactly from the BF16 weight columns (their q4
        contribution and error are removed from ℓ̃ and B), m ∈ {8, 16, 32};
    (c) a q8 g64 screen copy (more bytes, ~17× tighter B) — only if (a)–(b) fail; account for its memory (≈ 0.49 GB).
-3. **R2 — implementation.** Kill switch `RUNTIME_V_HEAD_SCREEN` (default on when committed; 0 = the current full pass).
+4. **R2 — implementation.** Kill switch `RUNTIME_V_HEAD_SCREEN` (default on when committed; 0 = the current full pass).
    Only the exact verify's `logits_from_hidden(..., verify="exact")` path changes; decode (1 row), prefill and the draft are
    byte-for-byte unchanged. `res.logits` consumers: keep a full-logits path for `mtp_trace` and any other caller that reads
    more than the argmax (find them all; a caller that needs logits keeps the full pass).
-4. **Identity.** The final HEAD must be **token-identical to the base** on all six judge cells at full length, plus the 3
+5. **Identity.** The final HEAD must be **token-identical to the base** on all six judge cells at full length, plus the 3
    gate prompts × 128 tokens, with MTP on and MTP-on == MTP-off; and the selected token `array_equal` to the BF16 argmax on
    every verify row of those runs plus ≥ 2,000 constructed near-tie rows (top-2 BF16 logits equal or one ulp apart).
    Report certificate failures (fallbacks) per cell.
-5. **Paired protocol** (section 6), then **judge** `fast`, then `full`, on the final HEAD. Then `gate_native_judge`,
+6. **Paired protocol** (section 6), then **judge** `fast`, then `full`, on the final HEAD. Then `gate_native_judge`,
    RESULT.md and `worker_handoff`.
 
 Load and cite: `skills/enginetailor-acceptance/SKILL.md` (exactness argument), `skills/enginetailor-measurement-design/SKILL.md`,
