@@ -111,3 +111,11 @@ reuse (out_of_scope), ANE (ceiling below bar).
 | Host scheduling (split submission N) | enabled_verified at N = 4, now shown at its optimum: N = 3 +0.009 ms, N = 1 +0.050 ms, off +1.876 ms | same, (c) | none |
 | Profiling instruments | **coverage defect found:** the Metal shader table records every gemv at its code count but only 24/48 loop-mix and 0/64 attention-norm dispatches per cycle; shader-free in-encoder time is not "idle" without a per-family reconciliation against the code | same, capture re-analysis | price glue from `mx.export_to_dot` censuses, not shader rows (`native-verify-loopmix-chain`) |
 | Fusion (decode/verify glue) | glue class re-measured at ≈ 2.4 ms/cycle (was read as 1.41); removed dependent dispatch ≈ 2.7 µs (T1) vs ≈ 1.05 µs for Stage-3 T7's adjacent merges | T1 R3.4/R6d; T2 | `native-verify-loopmix-chain` queued behind the lm_head unit |
+
+## Update 2026-11-26T04:21Z (lm_head screen integrated)
+
+| Mechanism | Disposition now | Evidence | Next action |
+|---|---|---|---|
+| GEMV backend (verify lm_head) | **enabled_verified** — certified q8 g64 screen of the exact verify argmax (`RUNTIME_V_HEAD_SCREEN`): q8 pass + rigorous bound + threshold select + gathered BF16 recheck in the production reduction order, full-pass fallback; head chain 1092.5 → 510.5 µs; 0 certificate failures on 48,708 checked rows; token-identical | trial 61 (318.12 s), pre-registered R′ = trial 62, tip `a1c8e7af` | the screen supersedes "lm_head at roof" as a closed class |
+| Workload: quantization (verify) | q4 as a certifying screen **tested_rejected** (bound ≈ 27 logits on real rows); q8 as a certifying screen enabled (exact) | `runs/native-verify-lmhead-screen-a/RESULT.md` R0 | — |
+| Attention backend (verify, e100k) | enabled_verified, full-attention pass 1 at **69%** of the anchor (4.385 ms/cycle) | `planning-drafts/e100k-decode-attribution-3b7c0bc2.txt` | T5 `native-verify-attention-e100k-a` (exact staging) |
