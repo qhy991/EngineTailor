@@ -1877,3 +1877,6 @@ written per contract. Kill switch `RUNTIME_*` per lever; falsifiers per rung plu
 - **Closure now** instead of idling to the reserve (template): **T13 `native-final-qualification-s4`** (read-only,
   `ralph_loop`, cap 60, 110 min; at most two judge requests, the second only on NO_RESULT) on `dd4cfdf3`, then
   `promote-target --dry-run`, frontier synthesis, closure report, successor draft, `stop-early`. Dispatches after T13: 57 of 70.
+- 15:28Z `native-verify-expert-bandwidth` → `skip_ceiling_below_bar` (experts at 0.97–1.00× of their measured
+  parallelism-limited bound, T11; geometry/dedup/merge already priced; fused handoff blocked by cross-die visibility). Only the
+  running qualification remains unresolved. Frontier synthesis drafted: `planning-drafts/FRONTIER-SYNTHESIS-stage4-draft.md`.
