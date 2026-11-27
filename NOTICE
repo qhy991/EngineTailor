@@ -80,6 +80,18 @@ https://github.com/ml-explore/mlx-lm
       the header records the source, version, hash and license text.
 
 --------------------------------------------------------------------------
+h3.c (h3-metal) — MIT License, Copyright (c) 2026 Salvatore Sanfilippo
+https://github.com/antirez/h3.c
+
+  enginetailor/models/minimax_h3/vendor/h3c/
+      Upstream commit 8974cc055ea9c02fcd14cc27dfda3e1027c05153, imported with
+      `git archive`, license text kept at vendor/h3c/LICENSE and third-party
+      pieces (Iris, linenoise) in vendor/h3c/THIRD_PARTY_NOTICES.md. One
+      deliberate deviation (a missing threadgroup barrier in
+      h3_gqa_causal_bf16); per-file digests and the diff are recorded in
+      enginetailor/models/minimax_h3/vendor/VENDOR.md.
+
+--------------------------------------------------------------------------
 The `native/` operators are original work. Each carries a `provenance.txt`
 recording the exact nvcc invocation that produced its artifact, and a
 "Provenance:" block stating that no third-party kernel source was copied --

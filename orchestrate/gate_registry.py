@@ -342,6 +342,27 @@ GATES = {
     # (campaigns/inkling2-native-m5ultra/OWNER-NOTE-20261124T0716-manager-decides.md).
     # Trusted entry: the module bytes run from the control checkout, so task
     # bases that predate it are judged by the same reviewed code.
+    # MiniMax-H3 through the vendored h3.c engine (task minimax-h3-native-engine). The gate
+    # builds the checkout, runs the frozen cells and compares every frame sha256 plus the
+    # decoded-PCM sha256 against the owner-frozen capture (Layer E). Negative control: seed 43.
+    "enginetailor.models.minimax_h3.gate": GateCapability(
+        precisions=frozenset({"bf16"}),
+        allowed_flags=frozenset(),
+        max_shape_positionals=0,
+        smoke_module="enginetailor.models.minimax_h3.smoke",
+        default_timeout_seconds=1800,
+    ),
+    # Campaign minimax-h3-native-m5ultra: acceptance is the pinned judge's own full-tier
+    # ADMITTED receipt for the exact commit (orchestrate/minimax_h3_judge.py), re-derived from
+    # the judge-written numbers. It runs no model; the control convicts perturbed evidence.
+    "enginetailor.models.minimax_h3.gate_judge": GateCapability(
+        precisions=frozenset({"bf16"}),
+        allowed_flags=frozenset(),
+        max_shape_positionals=0,
+        smoke_module="enginetailor.models.minimax_h3.smoke",
+        trusted_entry=True,
+        default_timeout_seconds=600,
+    ),
     "enginetailor.models.inkling2.gate_native_judge": GateCapability(
         precisions=frozenset({"mlx_affine_q4_mixed_bf16"}),
         allowed_flags=frozenset(),
