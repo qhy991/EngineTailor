@@ -129,3 +129,20 @@ can re-align the lane, the integration branch and main in one step.
   are equal.
 - Trial 2 stays an `error` row. Its reason now has a documented cause.
 - No row is rewritten. `evaluators_sha256` stays comparable, because no evaluator file changed in candidate trees.
+
+## Deployed 2026-11-27T12:40Z — first trial under the new judge = **ledger trial 3**
+
+`aa-arm-vendor-fast-1` (fast, candidate `507f744e` = the baseline sources) ran 12:40:06Z → 12:53:26Z (about 13.3 min):
+
+| cell | candidate median s | baseline median s | change | exact runs |
+|---|---:|---:|---:|---:|
+| s1-establish | 43.02 | 42.62 | +0.94% | 2/2 |
+| s3-intervene | 50.475 | 50.375 | +0.20% | 2/2 |
+| s4-water | 95.00 | 96.23 | −1.28% | 2/2 |
+| suite | 188.49 | 189.22 | **−0.39%** | all exact |
+
+- Verdict: `SCREENED`.
+- Peak footprint: 20.27 GB. Swap growth: −0.04 GB.
+- Every cell is inside `noise.cell` (1.5%), and the baseline medians match trial 1 (s1 43.29, s3 51.18, s4 95.67).
+- The A/A exercises only the equal-source path. The arm mapping with different sources is first exercised by the next
+  candidate trial (`dit-load-prep-c-full-1`).
