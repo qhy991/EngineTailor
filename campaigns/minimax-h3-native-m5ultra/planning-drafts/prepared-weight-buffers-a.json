@@ -1,0 +1,36 @@
+{
+ "schema_version": 2,
+ "task_path": "campaigns/minimax-h3-native-m5ultra/tasks/prepared-weight-buffers-a.md",
+ "task_slug": "prepared-weight-buffers-a",
+ "direction_id": "prepared-weight-memory-type",
+ "base_commit": "31091cb98df0bf25910ee0aee7d3104469f8ebf0",
+ "purpose": "optimization",
+ "hypothesis": "Copying the prepared int8 bytes into Metal-allocated buffers (the baseline's memory type) instead of no-copy file mappings removes the ~1 s per 896x512 cell denoise excess byte-identically, with the copy hidden in the DiT core window.",
+ "measurement_boundary": "fresh-process wall per cell; suite = sum of paired medians (judge full AB/BA x2 vs pinned baseline); claim = increment vs R = trial 14; per-arm denoise walls from receipt run records",
+ "state_protocol": "one video per fresh process; prepared files from the judge prepare step; no GPU work concurrent with denoise; Layer E byte-identical",
+ "metric_name": "suite_generate_s",
+ "expected_gain_percent": [
+  1.0,
+  2.5
+ ],
+ "cost_minutes": {
+  "worker": 165,
+  "verification": 30
+ },
+ "falsifier": "diagnostic copy does not bring denoise within 0.3 s of baseline; denoise drop < 0.6 s on s2; load window grows by as much as denoise saves; encoder slowdown from footprint; any non-exact run; inc > -0.5% vs trial 14.",
+ "selection_reason": "Measured, shape-consistent residual (4.96 s) introduced by the int8 mapping; surgical exact change with a discriminating first step.",
+ "alternatives": [
+  {
+   "option": "text-encoder I/O",
+   "reason_not_selected": "next; critical path in fl2va but needs attribution of I/O vs memcpy vs GPU"
+  },
+  {
+   "option": "denoise census",
+   "reason_not_selected": "denoise estimated at ~2/3 of the int8 NA peak from FLOP counts; exact-only admission limits kernel work; census after the cheaper levers"
+  }
+ ],
+ "evidence_paths": [
+  "campaigns/minimax-h3-native-m5ultra/evidence/prepared-weight-denoise-excess.md",
+  "campaigns/minimax-h3-native-m5ultra/evidence/determinism-risk-concurrent-denoise.md"
+ ]
+}

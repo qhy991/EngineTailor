@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "task_slug": "video-vae-decode-a",
+  "plan_sha256": "11361131771546a08d004e6406847eaa1fda255082c9ef94305a555d22481fca",
+  "candidate_commit": "78c045ce26ab0193b17052371b2aac2fe5f90d5a",
+  "conclusion": "falsified",
+  "reason": "Mechanism measured: the decoder prefix (context + compile, weights, rope, 9.45 GiB activations) is fully hidden during denoise, but on the judge host it is only 1.29 s (s2) / 1.45 s (s4), and the concurrent build slows denoise by +1.9 s (s2) / +1.3 s (s4). Fast trials 15 (REJECTED: one non-exact s4 run) and 16 (SCREENED, all exact) gave fast-suite ratios vs R = trial 14 of -0.07% and +0.28% (s1 +1.66% in trial 16), so the pre-registered full-trial condition was not met. Forecast [2,6]% missed: the local A/B (-5..-9%) overstated the host share by ~2.6 s/cell (three prepared sets resident locally). Falsifier fired: 'background construction slows denoise by as much as it saves'.",
+  "next_action": "Close video-vae-decode as tested_stop; do not run GPU work concurrent with denoise (determinism risk). Next: prepared-weight GPU residency (remove the residual ~1 s/cell denoise first-touch) and text-encoder I/O.",
+  "recipe_disposition": "At campaign close: 'hiding host work behind a GPU-bound phase can cost the GPU phase as much as it saves when the hidden work allocates/uploads (shared memory bandwidth/page tables)'; and the determinism-risk note.",
+  "observed_gain_percent": null,
+  "evidence_paths": [
+    "campaigns/minimax-h3-native-m5ultra/evidence/video-vae-decode-a/worker-RESULT.md",
+    "campaigns/minimax-h3-native-m5ultra/evidence/determinism-risk-concurrent-denoise.md"
+  ]
+}
