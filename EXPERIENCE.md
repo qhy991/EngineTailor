@@ -1146,3 +1146,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-11-27T13:25:08Z campaign-merge **dit-load-prep-c** [WIN] gate=PASS suite_generate_s 340.545->314.57 — >-
 
 - 2026-11-27T13:27:40Z campaign-archive **dit-load-prep-b** [evidence-only] head=75ca31cf — Judge-defect STOP: ledger trial 2 never measured (build.verify checked the candidate against the judging checkout's vendor tree; fixed by infra dc3eb15a). The same candidate 75ca31cf was re-judged unc (outcome not counted; directions unchanged)
+
+- 2026-11-27T14:34:25Z campaign-merge **dit-adaln-offline-a** [WIN] gate=PASS suite_generate_s 341.11->284.96 — AdaLN schedule tables prepared once by `h3 --enginetailor-prepare` and loaded from cwd by the runtime; judge trial 7 ADMITTED at -16.46% (WIN), all 26 runs byte
