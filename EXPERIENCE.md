@@ -1156,3 +1156,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-11-27T18:40:16Z campaign-merge **fl2va-encoder-overlap-b** [ENABLE] gate=PASS suite_generate_s 257.835->247.855 — >-
 
 - 2026-11-27T18:40:35Z campaign-merge **fl2va-encoder-overlap-a** [ENABLE] gate=FAIL suite_generate_s 257.835->247.855 — EngineTailor judge ledger trial 14 ADMITTED, suite 336.595 -> 247.855 s on the paired baseline and 257.835 -> 247.855 s against reference R (inc -3.871%), every
+
+- 2026-11-27T19:45:37Z campaign-archive **video-vae-decode-a** [evidence-only] head=78c045ce — Measured STOP: decoder build hidden but only ~1.3 s/cell on the judge host while the concurrent build slowed denoise by about as much (fast trials 15/16 inc -0.07%/+0.28% vs R=trial 14); trial 15 had  (outcome not counted; directions unchanged)
