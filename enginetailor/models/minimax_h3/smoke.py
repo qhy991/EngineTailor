@@ -86,7 +86,7 @@ def main() -> int:
 
         if contracts.CAPTURE_PATH.exists():
             capture = json.loads(contracts.CAPTURE_PATH.read_text())
-            if sorted(capture["cells"]) != sorted(ids):
+            if sorted(capture["cells"]) != sorted(ids + contracts.milestone_cell_ids()):
                 raise RuntimeError("capture does not cover the frozen cells")
             for cell_id in ids:
                 entry = contracts.cell(cell_id)

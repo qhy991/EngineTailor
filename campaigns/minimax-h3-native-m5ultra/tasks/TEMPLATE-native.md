@@ -1,7 +1,9 @@
 ---
 task_contract_version: 2
 worker_executor: hmz
-hmz_flow: ralph_loop
+hmz_flow: rlar
+hmz_agents: "actor=flash,reviewer=opus-high"
+hmz_max_cost: 30
 hmz_protect: "/Users/infini-studio/.config/enginetailor/minimax-h3-judge/judge.json"
 change_class: candidate
 source_change_paths: "{SOURCE_FILES}"
@@ -49,6 +51,8 @@ worker_wall_minutes: 210
 >   It never lists the Makefile, `tests/`, `VENDOR.md` or any lane Python file: those are protected and the judge
 >   refuses a candidate that changes them. A new source file therefore cannot be added; put new kernels in
 >   `h3_shaders.metal` and new host code in an existing `.c`/`.m`.
+> - Flow and models: default `rlar` with a cheap actor and an `opus-high` reviewer, cap set; see
+>   `OWNER-NOTE-20261127-manager-autonomy-economics.md` §3 for when to change members or caps.
 > - Validate: `python -m orchestrate.task_contract campaigns/minimax-h3-native-m5ultra/tasks/<slug>.md --strict --require-workload-coverage`.
 
 ## 0. Engine, baseline, acceptance
@@ -64,10 +68,12 @@ python3 /Users/infini-studio/Research/EngineTailor-internal/orchestrate/minimax_
   request --id <slug>-<n> --candidate <full 40-hex commit> --tier fast|full --wait
 ```
 
-  - `fast`: `s1-establish` + `s3-intervene`, 2 pairs each, budget ≤ 20 minutes. Screening only.
-  - `full`: all six drama shots × 2 pairs (AB/BA), budget ≤ 50 minutes. Admission.
-  - The script-length long takes (1344x768, 10–15 s) are **not** run per candidate; the manager runs them at
-    milestones only.
+  - `fast`: `s1-establish` + `s3-intervene` + `s4-water`, 2 pairs each, about {FAST_MIN} minutes (budget ≤ 20).
+    Screening only.
+  - `full`: all six drama shots × 2 pairs (AB/BA), about {FULL_MIN} minutes (budget ≤ 30). Admission.
+  - `milestone` (`m4-water-107`, 1344x768x107, 1 pair) is the manager's; never request it yourself.
+  - **GPU time is the scarce resource.** Request `full` only after a `fast` trial on the same commit came back
+    SCREENED with every run exact and a suite gain; start it no later than the deadline in §1.
   - **Byte-identical output is required on every run** (Layer N is not enabled). A change that alters arithmetic
     order — a different reduction tree, fused accumulation, int8 — will be REJECTED even if it looks right. Prefer
     changes that keep the arithmetic: scheduling, IO overlap, dispatch and encoding, memory placement, kernels that

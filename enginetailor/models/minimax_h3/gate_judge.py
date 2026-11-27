@@ -112,7 +112,7 @@ def decide(commit: str, rows: list, *, config: dict, evaluators: str, receipts) 
             reasons.append(f"{tag}: not every candidate run is byte-identical to the frozen capture")
         cells = row.get("cells")
         if not isinstance(cells, dict) or set(cells) != FULL_CELLS:
-            reasons.append(f"{tag}: full tier must cover exactly the five frozen cells")
+            reasons.append(f"{tag}: full tier must cover exactly the six frozen cells")
         else:
             for cell, values in sorted(cells.items()):
                 change = (values or {}).get("change")

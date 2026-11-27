@@ -23,7 +23,7 @@ Tiers:
   each: one cell per axis. Budget <= 20 min (owner, 2026-11-27). Screening only, never admission.
 * ``full``: all six drama shots, 2 pairs (AB/BA) each. Budget <= 30 min (owner, 2026-11-27). Admission.
 * ``milestone``: ``m4-water-107`` (s4-water at 1344x768x107, where denoise dominates), 1 pair.
-  Budget <= 20 min. A production-shape check run at campaign milestones; never admission and never
+  Budget <= 25 min (a run is ~575 s). A production-shape check run at campaign milestones; never admission and never
   part of ``suite_generate_s``. The script-length long takes stay unjudged.
 
 The page cache is warmed once per trial by one discarded candidate run of ``WARM_CELL`` (the cheapest
@@ -69,7 +69,7 @@ TIERS = {
     "fast": {"cells": ("s1-establish", "s3-intervene", "s4-water"), "pairs": 2, "budget_s": 20 * 60},
     "full": {"cells": ("s1-establish", "s2-conflict", "s3-intervene", "s4-water", "s5-realize", "s6-night"),
              "pairs": 2, "budget_s": 30 * 60},
-    "milestone": {"cells": ("m4-water-107",), "pairs": 1, "budget_s": 20 * 60},
+    "milestone": {"cells": ("m4-water-107",), "pairs": 1, "budget_s": 25 * 60},
 }
 WARM_CELL = "s1-establish"
 VENDOR_REL = "enginetailor/models/minimax_h3/vendor/h3c"

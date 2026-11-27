@@ -1,6 +1,6 @@
 # MiniMax-H3 on the Apple M5 Ultra: EngineTailor native engine, operator optimization
 
-**Status: DRAFT, not opened.** This campaign opens only after `tasks/minimax-h3-native-engine.md`
+**Status: opening 2026-11-27 (owner).** Superseded draft text follows where not updated. This campaign opens only after `tasks/minimax-h3-native-engine.md`
 reaches ENABLE. That task builds the in-tree h3.c lane, freezes the baseline capture, registers
 `enginetailor.models.minimax_h3.gate` and calibrates the noise. Every `TBD` below is filled from
 that task's `RESULT.md`, never estimated.
@@ -42,13 +42,20 @@ baseline build** (the D1 commit) out of tree with the lane's `build.py`, and run
 (AB, BA, AB) in the same window. Video generation is thermally sensitive here, so a same-window paired comparison
 is the claim, not numbers stored days earlier. The ledger records every trial, failures included.
 
-**Tiers** (owner budgets, 2026-11-26: `fast` ≤ 20 min, `full` ≤ 50 min — iteration speed matters more
-than the script's full length here, so every judged shot is 22 frames):
-- `fast`: `s1-establish` + `s3-intervene`, 2 pairs each. Screening only, never admission.
-- `full`: all six shots, 2 pairs (AB/BA) each. Admission.
-- The script-length long takes (1344×768, 243 frames for `s1`, 362 for the others; 36–53 min each, measured)
-  are **milestone-only**: the manager runs one or two of them at a milestone to check that a win holds at
-  production shape. They never enter `suite_generate_s` and are never part of a candidate's judgement.
+**Tiers** (owner budgets, 2026-11-27; `orchestrate/minimax_h3_judge.py` `TIERS`; trial wall ≈ 2 × pairs ×
+suite + one `s1-establish` warm-up):
+- `fast` ≤ 20 min: `s1-establish` + `s3-intervene` + `s4-water` (one cell per axis: t2v, fl2va, 1344×768),
+  2 pairs each. Screening only, never admission.
+- `full` ≤ 30 min: all six shots, 2 pairs (AB/BA) each. Admission.
+- `milestone` ≤ 25 min (measured ~575 s a run): `m4-water-107` (s4-water at 1344×768×107, frozen like a cell; denoise dominates),
+  1 pair. A production-shape check at campaign milestones. Never admission, never in `suite_generate_s`.
+- The script-length long takes (243/362 frames, 36–53 min each) stay unjudged.
+
+**Admissibility (owner 2026-11-27):** anything that passes the judge is a legitimate optimization,
+including deterministic offline preparation (pre-quantized weights, precompiled shader libraries, build
+recipe changes) under the conditions in `OWNER-NOTE-20261127-manager-autonomy-economics.md` §1. The
+"Never edit" list below governs workers; the manager may change judge infrastructure only through §2 of
+that note.
 
 **Correctness** (every run, `gate.judge_cell` against the frozen capture; campaign gate module
 `enginetailor.models.minimax_h3.gate_judge` re-derives the judge's ADMITTED receipt):
