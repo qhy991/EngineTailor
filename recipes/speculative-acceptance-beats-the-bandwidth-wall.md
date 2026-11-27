@@ -10,7 +10,7 @@ effect:      at three proposals (verification width 4) decode falls 52.52 -> 33.
 evidence:    8 repeats x 16 cases x 4 arms, interleaved with order reversed on odd repeats, vm_stat sampled around every arm-repeat, Swapouts delta 0 across all 64; acceptance identical to three decimals in every arm-repeat and reproducing the registered bench's 2.063 at seven proposals
 source:      runs/minicpm5-244-dspark-width-20261109
 date:        2026-11-09
-transfer:
+transfer: applegpu_g17d/Inkling-2-Mini MLX 0.32.4 2026-11-24 HELD (once the verify was exact, depth-2 DSpark at 1.74-2.06 tokens/cycle beat the step in every judge cell, trial 26 503.12 s vs 598.72 s; the width<=4 exactness sub-claim FAILED-TO-HOLD: the target disagreed with itself at width 2; see exact-speculative-verify-per-row-kernel-identity)
 model-scope: dense-transformer, gqa, speculative-draft-head
 preconditions: decode is bandwidth-bound at M=1 and already near the achievable DRAM rate (measure achieved GB/s against a calibrated roofline first, chaining ops inside one eval); a trained drafter exists; greedy decoding, so exactness is checkable by token equality; the target can be evaluated at several row widths
 failure-modes: pricing the round in bytes instead of measured time; assuming the drafter's file size is its round cost; assuming the maximum proposal count is the optimal one; comparing total_ms/decoded across arms; batching verification without checking the target agrees with itself at that width; combining an M-scoped quantization lane with multi-row verification

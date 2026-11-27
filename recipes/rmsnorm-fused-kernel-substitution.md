@@ -13,7 +13,7 @@ date: 2026-07-12
 model-scope: any (norm is model-family-agnostic)
 preconditions: flashinfer importable, launch-bound decode path, engine path only (oracle untouched)
 failure-modes: FAILS the op-level filter at atol/rtol=1e-4 (1-ULP reduction-reorder class — expected, not a bug; the e2e gate is the authority), REJECTED under the retired bit-exact bar
-transfer: sm_103/Qwen3-4B 2026-07-12 HELD (1.56x via ENGINETAILOR_NORM_BACKEND=flashinfer)
+transfer: sm_103/Qwen3-4B 2026-07-12 HELD (1.56x via ENGINETAILOR_NORM_BACKEND=flashinfer); applegpu_g17d/Inkling-2-Mini 2026-11-25 HELD (one fused RMSNorm-with-casts launch per norm on decode + exact verify, written as a bit-exact copy of MLX rms_single_row; with L2-clip and conv-window rungs judge trial 32 482.44 -> 464.96 s; see exact-fusion-copies-the-stock-reduction-order)
 ---
 
 Replace the multi-kernel eager RMSNorm (pow/mean/rsqrt/mul chain, ~7

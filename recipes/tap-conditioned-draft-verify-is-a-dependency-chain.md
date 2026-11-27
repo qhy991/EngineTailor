@@ -10,7 +10,7 @@ effect:      "draft and verify of a tap-conditioned drafter are alternating phas
 evidence:    runs/minicpm5-251-ane-drafter-20261109/RESULT.md (dependency reading of dspark.py:254,273-285 and engine.py:140-163; per-case draft/verify splits from the registered round-26 paired artifacts; ANE rate extrapolation from runs/qwen-image21-round25-ane-attn-20261109 §6a)
 source:      issue #251 round 28, 2026-11-09, estimate-only round (no new device runs)
 date:        2026-11-09
-transfer:
+transfer: applegpu_g17d/Inkling-2-Mini DSpark 2026-11-24 HELD (draft r+1 consumes verify r's taps and bonus token; the only overlap used: draft submitted before the verify build, later split verify submission, trial 50)
 model-scope: speculative-decoding compositions whose proposer needs target-side state (hidden taps, logits, KV) produced by the verification forward
 preconditions: proposer inputs include any product of the verification step (taps, correction token, refreshed state); single-request latency workload (B=1); both engines share one memory system
 failure-modes: reading "draft produces, verify judges" as a pipeline without checking what draft(r+1) consumes; pricing a serial engine swap as if the second engine brought its own bandwidth (unified DRAM is shared); assuming acceptance is precision-invariant when moving the proposer to FP16 (acceptance is the win's own currency — verifier protects correctness, not speed); speculating on speculation (pre-drafting acceptance outcomes) when the pre-draft's inputs do not exist yet

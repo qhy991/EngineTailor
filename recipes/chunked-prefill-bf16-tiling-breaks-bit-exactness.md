@@ -12,7 +12,7 @@ source: runs/minicpm5-wf-probe-2
 date: 2026-11-02
 preconditions: MLX 0.32.3; actual native KVCache objects, original RoPE offsets (cache.offset), all layers, residual/norm order preserved; k/v_proj inputs padded so every chunk GEMM clears the split-K dispatch condition
 model-scope: dense-transformer, gqa
-transfer: m4/MiniCPM5-2B 2026-11-02 CONFIRMED-DISPATCH (cause located in MLX matmul dispatch and removed by pinning; bit-exact bar now met)
+transfer: m4/MiniCPM5-2B 2026-11-02 CONFIRMED-DISPATCH (cause located in MLX matmul dispatch and removed by pinning; bit-exact bar now met); applegpu_g17d/Inkling-2-Mini 2026-11-24 HELD (re-blocking full-attention prefill queries under a 2^31 mask cap was bit-identical at S 6144/10240/51200 but changed ULPs at S 98304, where the block count changed)
 failure-modes: treating the bitwise mismatch as model-quality failure; treating it as irreducible BF16 rounding when it is a removable shape-keyed dispatch switch
 ---
 

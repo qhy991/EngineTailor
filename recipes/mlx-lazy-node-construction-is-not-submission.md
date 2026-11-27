@@ -12,7 +12,7 @@ source: archived r05/r06 commits in docs/research/layer-optimization-20261013/CA
 date: 2026-10-13
 preconditions: independent work exists, every required decode remains inside run, stream lifetime and dependency boundaries explicit
 failure-modes: inferring overlap from Python source order, hidden persistent dense weights, extra synchronization costs, memory contention, selecting post-hoc winning shapes
-transfer: Qwen3-0.6B/M4 16K prefill 2026-11-05 RE-VERIFIED: the probe built the logits nodes (patch fired, last widths 1024 vs 151936) but the cache_state window showed -7.54 ms (noise); forcing mx.eval(chunk_logits) submitted them for +1906.80 ms (+14.21 %) — construction and submission remain separate boundaries on M4 too
+transfer: Qwen3-0.6B/M4 16K prefill 2026-11-05 RE-VERIFIED: the probe built the logits nodes (patch fired, last widths 1024 vs 151936) but the cache_state window showed -7.54 ms (noise); forcing mx.eval(chunk_logits) submitted them for +1906.80 ms (+14.21 %) — construction and submission remain separate boundaries on M4 too; applegpu_g17d/Inkling-2-Mini MLX 0.32.4 2026-11-24 HELD (decode built step t+1 lazily but submitted after the host read; explicit async_eval before .item() was the boundary that paid, judge trial 15; same lesson within a cycle: split-submitted MTP verify, trial 50, see mlx-split-submit-speculative-verify)
 code: enginetailor/models/mlx/runtime.py:MlxSession,MlxSession.append_logits,MlxSession.materialize_logits,MlxSession.top1; enginetailor/models/mlx/m4/runtime.py:MlxSession,MlxSession.append_logits,MlxSession.top1
 ---
 # Constructing a lazy node does not prove that it was submitted early

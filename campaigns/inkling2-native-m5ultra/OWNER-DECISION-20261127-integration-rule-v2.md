@@ -26,7 +26,7 @@ sum of the two cells' TTFT ≤ 1.02 × R's sum, and every cell TPOT ≤ R, R = t
 Replayed on same-tree trial pairs since trial 54: an unchanged tree fails the old rule 64% of the time and a tree that
 is truly 0.5% faster fails it 29% of the time; under v2 the guards fail an unchanged tree 7% of the time and a 0.5%-faster
 tree 0% of the time. The old rule's "every cell ≤ R" against one non-adjacent trial is a coin flip, not a guard (Stage 3/4
-STOPs T4, T3, T7b, T8 by this rule; T3 and T7b later integrated through the pre-registered same-host re-measure).
+STOPs T4, T3, T7b, T8 by this rule; T4, T3 and T7b later integrated through a pre-registered same-host re-measure of R; T8 was a real regression).
 
 ## What does not change
 

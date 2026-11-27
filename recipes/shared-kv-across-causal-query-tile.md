@@ -13,7 +13,7 @@ date: 2026-08-24
 model-scope: GQA decoder with full-context causal query tiles and a row-scaled low-byte KV representation
 preconditions: adjacent queries have the same split span and begin; each query's causal end is known at launch; K/V is read-only during the consumer; accepted arithmetic is per-query FP32 online softmax with caller-owned partials; query-group size fits registers and shared memory without spills; the measured runtime route actually reaches the tiled entry
 failure-modes: grouping queries whose split begins differ changes token-to-warp ownership and reduction order; pre-scaling K/V can change multiplication rounding; a larger group can spill or cross the static shared-memory limit; an operator win does not prove model TTFT; L2-resident short caches may benefit less than HBM-resident long caches; changing FA2/tensor-core arithmetic is a different candidate with a separate numerical gate
-transfer: Qwen3.8-27B/RTX4090 2026-08-24 HELD at full model scope (32K TTFT -12.3267%; 64K early/middle/late -22.0343%/-21.9665%/-22.0614%; 128K middle -30.9215%; exact 128 output IDs in every case; 21,861 MiB peak unchanged)
+transfer: Qwen3.8-27B/RTX4090 2026-08-24 HELD at full model scope (32K TTFT -12.3267%; 64K early/middle/late -22.0343%/-21.9665%/-22.0614%; 128K middle -30.9215%; exact 128 output IDs in every case; 21,861 MiB peak unchanged); applegpu_g17d/Inkling-2-Mini 2026-11-25 HELD as mechanism, FAILED-TO-HOLD as form (L=3 decode verify: per-row threadgroups re-streamed K/V; rows as simdgroups of one threadgroup were bit-exact 10.35 -> 5.31 ms, one worker owning all rows' states was 37% slower; see multirow-split-k-decode-attention-rows-share-one-threadgroup)
 supersedes:
 ---
 

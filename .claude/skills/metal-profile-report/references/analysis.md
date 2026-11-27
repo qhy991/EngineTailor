@@ -67,6 +67,13 @@ their union and uncovered time inside the observed span. Overlapping 20 ns and
 40 ns opportunity. Uncovered intervals alone do not prove device idleness: there
 may be other queues, omitted work or collection gaps.
 
+The shader-profiler table can omit dispatches that executed (measured on M5 Ultra,
+xctrace 27.2: half of one kernel family's dispatches missing per decode cycle, and
+3.5 s of a 23.9 s prefill's GPU-busy time with no shader row). Before calling a
+shader-free window a stall, compare per-kernel row counts with the dispatches the
+code issues, and take idle/occupancy from the process's GPU-interval table rather
+than the union of shader rows. See `recipes/metal-shader-table-drops-dispatches.md`.
+
 For each bottleneck record:
 
 | Field | Required evidence |

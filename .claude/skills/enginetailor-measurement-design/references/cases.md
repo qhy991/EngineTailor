@@ -116,3 +116,33 @@ defects, each invisible to the judge.
 - The lesson that generalizes: peak memory was a 12 GiB kill switch, never a
   reported per-case metric, so a 2.2x regression in it produced no verdict
   reason at all.
+
+
+## Inkling-2-Mini native MLX engine, M5 Ultra, four stages (2026-11-23..27)
+
+The judge itself was sound (suite gain > 3% vs the oMLX baseline, semantic PASS, 0 garbled). What cost units was the
+campaign's own **integration rule**: "per prompt length TTFT sum ≤ 1.02 × R, every cell TPOT ≤ R", with R the latest
+same-tree full trial, often hours old. Four exact units were stopped by it across Stages 3–4. Three of them (T4, T3,
+T7b) were later integrated through a pre-registered same-host re-measure of R; the fourth (T8) was a real regression
+(every cell TPOT +0.5..+1.05% in two trials), which the rule rightly stopped.
+
+- **Replay the rule on the ledger's same-tree pairs before trusting it.** 26 ordered pairs of byte-identical trees
+  (9 groups): an unchanged tree fails the rule 65% of the time (64% from trial 54 on), and a tree truly 0.5% faster
+  fails 35% (29%). The per-cell "≤ R" against one trial is a coin flip, not a guard. Replay script and output:
+  `campaigns/inkling2-native-m5ultra/evidence/integration-rule-aa-20261127/`.
+- **Host drift between trials hours apart is uniform, not code.** Same tree, trials 34 vs 38: TTFT +1.0..+2.4% and
+  TPOT +1.8..+1.9% in all six cells, suite +1.89% (`runs/native-final-qualification-s2b/RESULT.md`). A stale R makes
+  a 2% per-cell bar sit at the noise floor. Since trial 54 the same-tree suite A/A is ≤ 0.47%.
+- **Cell order makes one cell bimodal.** e1k/o1024 repeat 0 follows a 64-token warm-up; repeats 1–2 follow an
+  e100k/o8192 request and spread ±2%, so the median of three is always a post-e100k draw. Trial 47 failed the e1k
+  TTFT bar by 0.0014 s on a prefill path that had not changed (`runs/native-verify-glue-fusion-exact-b/RESULT.md`).
+- **A byte-identical tree's re-qualification is an A/A.** One attempt is enough; spend a second only on NO_RESULT. A
+  semantic-arm swap abort (trial 39) was a host-state effect: the same tree's e2e arms agreed within 0.1% across
+  trials 36/39/40 (`runs/native-final-qualification-s2d/RESULT.md`, `runs/native-final-qualification-s3/RESULT.md`).
+- **The fix (owner decision, from Stage 5):** an adjacent same-tree reference R′ judged just before the candidate;
+  TTFT guard unchanged; every cell TPOT ≤ 1.010 × R′; gain by suite ≤ 0.995 × R′, or suite < R′ plus a paired
+  in-process A/B; bundling allowed. On the same replay: an unchanged tree fails the guards 7% of the time, a 0.5%
+  faster tree 0% (pairs since trial 54). `campaigns/inkling2-native-m5ultra/OWNER-DECISION-20261127-integration-rule-v2.md`.
+- The lesson that generalizes: pre-register **when** the reference is measured, not only the rule, and calibrate any
+  per-cell guard on the ledger's own A/A pairs before the stage starts. Related recipe for roofline anchors:
+  `recipes/memory-only-bandwidth-anchor-reads-low-after-pstate-droop.md`.

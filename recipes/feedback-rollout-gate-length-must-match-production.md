@@ -13,7 +13,7 @@ date:        2026-08-01
 model-scope: any engine whose own output is its next input — diffusion rollouts, world models, autoregressive video, iterative solvers
 preconditions: the acceptance gate's default length is SHORTER than the declared benchmark workload; the candidate changes tensor SHAPES (batch/sequence retiling, incremental vs full body, bucketing) rather than replaying identical kernels; the gate metric is a norm over the whole trajectory
 failure-modes: passing a short gate and shipping — the short gate can be not merely optimistic but categorically blind, scoring EXACTLY zero while the production rollout is visibly wrong; assuming "bit-identical on the gate" means "bit-identical by construction"; trusting a worst-single-frame stage that only ranges over frames the divergence had not reached yet
-transfer:
+transfer: applegpu_g17d/Inkling-2-Mini MTP greedy ignore_eos 2026-11-24 HELD (a non-exact verify passed 128/256-token identity and the 1024-token fast tier; only o8192 exposed a post-EOS garble after token 2234, trial 22 REJECTED; a 256-token draft-precision gain also vanished at full length, trials 56/57)
 ---
 
 **A gate shorter than the production workload does not merely understate the
