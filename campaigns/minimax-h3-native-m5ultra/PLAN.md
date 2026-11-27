@@ -489,6 +489,41 @@ Tasks dispatched on the unmoved base (`507f744e`, tree = baseline) use the judge
 - **Remaining window: 13.4 h.** Final qualification by 08:30Z (full + milestone ≈ 45 min of GPU), then closure.
   Twelve of 30 tasks used.
 
+### Update 2026-11-27T23:06Z — text-encoder buffer reuse integrated (ENABLE); `process-startup-compile-a` dispatched
+
+- **ENABLE: judge ledger trial 20**, candidate `a5a3bf4e`, integrated as `fa12c653`.
+  - Suite 242.15 s against the pinned baseline: **−28.14%**. All runs exact.
+  - **Increment vs R (trial 14): −2.42%**, with every cell negative (−1.6% to −3.9%).
+  - Mechanism: per-slot recycled weight buffers remove 47 GiB of fresh-page first touch per process.
+  - The manager reviewed the synchronization: buffers are handed back only after the layer's submit-wait.
+  - Rejected: zero-copy mapping of the text weights (> 400 s, fault-granular reads).
+  - Counters: 3 WIN, 3 ENABLE, 1 STOP (artifact); consecutive 0.
+- **Tip split** (trial 20 candidates, suite 242.2 s):
+
+  | stage | share |
+  |---|---:|
+  | denoise | 68.2% |
+  | video VAE decode | 14.9% |
+  | DiT load window | 14.6% |
+  | text encoder | 11.9% |
+
+  - Pre-denoise is 5.1–7.6 s per cell, and it is **bounded by the DiT core window** (4.6–6.9 s), not by text
+    (3.8–5.2 s).
+- **`process-startup-compile-a` dispatched 23:05Z** (base `fa12c653`, R = trial 20).
+  - Each `h3_gpu_create` compiles the 4333-line shader source and builds about 80 pipelines. That happens six times
+    per fl2va process, three of them concurrently.
+  - Lever: a process-wide build-once cache.
+  - Its step 1 also attributes the DiT core sub-phases, to price what bounds pre-denoise next.
+- **Cumulative vs the pinned baseline: −28.1%.** 14 of 30 tasks used; 12.2 h left.
+- **Plan to closure:**
+  1. this task, to ≈ 00:15Z;
+  2. if time allows, one more priced lever from its attribution, ≤ 2 tasks, to ≈ 04:00Z;
+  3. denoise and Layer T closure evidence (no task: `evidence/denoise-roofline.md`);
+  4. final qualification (full + milestone) on the exact tip, started by 06:00Z at the latest to leave recovery
+     reserve;
+  5. recipes, EXPERIENCE and the closure report;
+  6. `stop-early` (open: the parked memory-type candidate).
+
 ## Directions (registered with `cli set-direction`)
 
 | id | status | lever | share / ceiling | depends on |
@@ -498,12 +533,12 @@ Tasks dispatched on the unmoved base (`507f744e`, tree = baseline) use the judge
 | `video-vae-decode` | **tested_stop** (fast 15/16 inc ≈ 0) |
 | `prepared-weight-memory-type` | **parked** (trial 18 REJECTED by s4 flake; mechanism supported) |
 | `determinism-s4` | **tested_stop** (no reproduction; tip 20/20 exact) | diagnostic: stage hashes + serial-VAE knob | blocks qualification | — | int8 bytes in Metal-allocated buffers | +4.96 s denoise excess (2.0%) | — | decoder construction during denoise; allocation reuse; same arithmetic | 10.5% phase | — |
-| `text-encoder-path` | in_progress (`text-encoder-buffers-a`) | zero-copy text weights, buffer reuse | 9.0% phase, critical only if load < encoders | dit-load-weight-prep |
+| `text-encoder-path` | **tested (ENABLE)** (trial 20, inc −2.42%) | zero-copy text weights, buffer reuse | 9.0% phase, critical only if load < encoders | dit-load-weight-prep |
 | `dit-adaln-schedule-offline` | **tested_win** (trial 7, inc −9.56%) | offline AdaLN tables via judge prepare step | ~5 s/cell of core; 24 GiB less IO | dit-load-weight-prep |
 | `int8-residency-prefetch` | **tested (ENABLE)** (trial 12, inc −2.02%) | background prefetch of the prepared set | ~13 s (~5%) denoise penalty | — |
 | `fl2va-encoder-overlap` | **tested (ENABLE)** (trial 14, inc −4.09%) | VAE/vision encoders concurrent with the text encoder | 4.6% | dit-load-weight-prep |
 | `denoise-exact-kernels` | todo | census first, then exact same-order glue cuts | 46.3% phase | — |
-| `process-startup-compile` | todo | one shared Metal context / background compile | ≤ ~1.6% | — |
+| `process-startup-compile` | in_progress (`process-startup-compile-a`) | one shared Metal context / background compile | ≤ ~1.6% | — |
 | `layer-t-gate` | todo | teacher-forced per-step DiT gate (infra), which would open non-exact kernels | 46.3% phase | — |
 | `final-qualification` | todo | archive-only full trial at the tip, plus the milestone | — | — |
 | `audio-vae-encoding` | skip_ceiling_below_bar | — | 0.6% < 2% (OBJECTIVE falsifier) | — |
@@ -552,5 +587,6 @@ Serial tasks, one GPU. A candidate task runs about 3.5 h including ~40 min of ju
 | video-vae-decode-a | rlar | flash + opus-high | 30 | (hmz receipt) | ~26 (trials 15+16) | STOP (measured; archived evidence-only) |
 | prepared-weight-buffers-a | rlar | flash + opus-high | 30 | (hmz receipt) | ~35 (trials 17+18) | REJECTED (s4 non-exact); archived evidence-only; tag kept |
 | determinism-s4-a | ralph_loop | flash | 15 | (hmz receipt) | ~50 (28 local runs) | STOP (no reproduction); archived evidence-only |
-| text-encoder-buffers-a | rlar | flash + opus-high | 30 | — | — | running (21:54Z) |
+| text-encoder-buffers-a | rlar | flash + opus-high | 30 | (hmz receipt) | ~36 (trials 19+20) | **ENABLE merged** inc −2.42% (−28.14% vs baseline) |
+| process-startup-compile-a | rlar | flash + opus-high | 30 | — | — | running (23:05Z) |
 | dit-load-prep-b | rlar | actor flash, reviewer opus-high | 30 | (hmz receipt pending) | ~45 (local A/B 12 runs + diag; judge 0) | STOP/gate FAIL — judge defect; mechanism screened −12.5% (3 cells), retained |
