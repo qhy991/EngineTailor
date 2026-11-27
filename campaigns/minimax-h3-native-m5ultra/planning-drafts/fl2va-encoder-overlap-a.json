@@ -1,0 +1,35 @@
+{
+ "schema_version": 2,
+ "task_path": "campaigns/minimax-h3-native-m5ultra/tasks/fl2va-encoder-overlap-a.md",
+ "task_slug": "fl2va-encoder-overlap-a",
+ "direction_id": "fl2va-encoder-overlap",
+ "base_commit": "8b91ba561d472b973d3cad7d3385438da279e9b5",
+ "purpose": "optimization",
+ "hypothesis": "Running the fl2va video-VAE condition encode on a background thread concurrently with the dependent Qwen vision -> text encoders shortens the serial encoder chain, which is the fixed critical path at the tip, by ~2.5-3 s per 896x512 fl2va cell and ~4.5 s at s4, bounded by the DiT core, byte-identically.",
+ "measurement_boundary": "fresh-process wall per cell; suite = sum of paired medians (judge full AB/BA x2 vs pinned baseline); claim = increment vs R = trial 12; encoder and DiT-load windows from h3 --profile",
+ "state_protocol": "one video per fresh process; prepared files from the judge prepare step; Layer E byte-identical frames + PCM",
+ "metric_name": "suite_generate_s",
+ "expected_gain_percent": [
+  3.0,
+  6.0
+ ],
+ "cost_minutes": {
+  "worker": 175,
+  "verification": 30
+ },
+ "falsifier": "own A/B < 1.5 s per 896x512 fl2va cell; text/vision encoders slowed by the overlap as much as it saves; any non-exact run; inc > -0.5% vs trial 12.",
+ "selection_reason": "The DiT core is now hidden; trial-12 records show the encoder chain sets the fixed cost in 5 of 6 cells, and the VAE condition encode is independent of the vision->text chain by source.",
+ "alternatives": [
+  {
+   "option": "video-vae-decode-a",
+   "reason_not_selected": "14% stage share but its removable construction part is unattributed; next"
+  },
+  {
+   "option": "text-encoder-path",
+   "reason_not_selected": "after this task the text encoder alone becomes the critical path; price it on the new tip"
+  }
+ ],
+ "evidence_paths": [
+  "campaigns/minimax-h3-native-m5ultra/evidence/int8-denoise-first-touch.md"
+ ]
+}

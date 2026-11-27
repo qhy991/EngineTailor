@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "task_slug": "int8-residency-prefetch-a",
+  "plan_sha256": "f983df0b53073e7cadd0f06657dcef9620e659f5cf80e3c942d18af5e5870825",
+  "candidate_commit": "d6e9692f86f4a7269ecab4cda68067988e397574",
+  "conclusion": "supported",
+  "reason": "Judge ledger trial 12 (full) ADMITTED d6e9692f: suite 257.835 s vs paired baseline (-23.23%), all runs exact. Increment vs R = trial 9: -2.02% normalized (raw suite 264.93 -> 257.835, -2.68%); every cell ratio negative (s1 -2.79, s2 -2.80, s3 -3.38, s4 -0.29, s5 -2.09, s6 -3.01%) -> ENABLE (below the 5% WIN bar), inside the forecast [2,5]%. Mechanism confirmed: candidate major faults fell from ~1.27 M to 0.10-0.29 M and denoise returned to within ~1 s of the baseline (s2 22.54-22.65 vs 21.53; s1 16.93-17.06 vs 15.95). Fast trial 10 (one-byte-per-page touch) was SCREENED but slower (touch walk 1.66 GB/s grew the load window to 13.1 s); the worker replaced it with 8 MiB pread chunks (13.3 GB/s) for fast trial 11 and full trial 12, within the pre-registered two-fast budget. Read-only change (h3.c only): reads h3_prep_* in cwd, join capped at 3 s. Merged as ENABLE (integration 8b91ba56).",
+  "next_action": "fl2va-encoder-overlap (VAE/vision encoders concurrent with the text encoder; the encoder chain is now the fixed critical path), R = trial 12. Residual denoise excess ~1 s per cell (GPU minor faults on first touch) is a later candidate (Metal residency set).",
+  "recipe_disposition": "At campaign close: mmap'd no-copy weights evicted between processes are first-touched by the GPU at 16 KiB fault granularity (~1.7 GB/s); a background 8 MiB pread warm-up runs at the SSD's sequential rate (~13 GB/s) and hides behind independent work; a per-page touch walk is an ANTI.",
+  "observed_gain_percent": 2.017,
+  "evidence_paths": [
+    "campaigns/minimax-h3-native-m5ultra/evidence/int8-denoise-first-touch.md"
+  ]
+}
