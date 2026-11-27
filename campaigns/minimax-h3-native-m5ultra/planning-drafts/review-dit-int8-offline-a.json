@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "task_slug": "dit-int8-offline-a",
+  "plan_sha256": "ffdc3eb3b969e241621ba6b679c677eca7a42330cfed69d5ab163103e4e2a2eb",
+  "candidate_commit": "f0f30048597a53e5d4d5df92bbf0ad5bd23bfc96",
+  "conclusion": "supported",
+  "reason": "Judge ledger trial 9 (full) ADMITTED f0f30048: suite 338.11 -> 264.93 s (-21.64% vs pinned baseline), all runs exact; prepare 24.0 s + 14.6 s repeat, 20.83 GB in 54 files (4 AdaLN + 50 int8 blocks), deterministic, prepare peak 2.0-3.5 GB. Increment vs R = trial 7: -6.20% (every cell ratio negative) -> WIN, inside the forecast [5,12]%. baseline_vs_reference all negative (-1.2..-3.6%): no cache pressure on the baseline arm. Manager review: prepare inputs are the transformer weights, fingerprint and the shader source digest; runtime maps the files with the stock path as fallback; BF16 pointers stay NULL as on the default path (worker consumer census). Side effect found by the manager in the run records: candidate denoise is +2.3-3.3 s per 896x512 cell vs same-trial baseline (GPU first touch of evicted mapped int8 pages, ~1.27 M major faults) - registered as int8-residency-prefetch. Merged as WIN (integration 460790e2).",
+  "next_action": "int8-residency-prefetch (background sequential prefetch of the prepared set, hidden behind the encoders), R = trial 9.",
+  "recipe_disposition": "At campaign close: new recipe candidate 'prepared weights mapped no-copy move first touch into the first consumer' (GPU page faults on evicted file-backed buffers inflate the first denoise step); extends disk-cache-derived-read-only-tensors.",
+  "observed_gain_percent": 6.204,
+  "evidence_paths": [
+    "campaigns/minimax-h3-native-m5ultra/evidence/int8-denoise-first-touch.md"
+  ]
+}
