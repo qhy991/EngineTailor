@@ -42,6 +42,7 @@ sets from the bring-up A/A twin.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import csv
 import datetime as dt
 import fcntl
@@ -223,6 +224,35 @@ def baseline_vendor(config: dict, build_mod) -> Path:
     return vendor
 
 
+@contextlib.contextmanager
+def arm_vendor_verification(build_mod, vendors: dict):
+    """Check each arm's build against the vendored tree the judge built it from.
+
+    ``runner.run_cell`` calls ``build.verify(record)``, whose default ``vendor`` is the *judging
+    process's* checkout. That tree holds the baseline sources, so before this hook every candidate
+    that edited ``vendor/h3c`` was refused before its first run (ledger trial 2,
+    ``dit-load-prep-b-fast-1``) and only an unchanged engine could ever be measured. The judge picks
+    both trees itself: the candidate's frozen checkout, and the baseline tree that
+    ``baseline_vendor`` has already checked against ``baseline_source_digest``. So for the duration
+    of a trial, ``build.verify`` checks each build against its own tree. Its other checks run
+    unchanged (build tree digest, binary and shader sha256), and an unknown build is refused.
+    Owner-delegated infra change, campaigns/minimax-h3-native-m5ultra/infra/20261127-judge-arm-vendor.md.
+    """
+    stock = build_mod.verify
+
+    def verify(record: dict, vendor=None) -> None:
+        own = vendors.get(record.get("binary"))
+        if own is None:
+            raise RuntimeError(f"build {record.get('binary')!r} is not one of this trial's two arms")
+        stock(record, own)
+
+    build_mod.verify = verify
+    try:
+        yield
+    finally:
+        build_mod.verify = stock
+
+
 def cell_summary(cand: list, base: list) -> dict:
     cm, bm = statistics.median(r["real_s"] for r in cand), statistics.median(r["real_s"] for r in base)
     return {"candidate_samples_s": [r["real_s"] for r in cand], "baseline_samples_s": [r["real_s"] for r in base],
@@ -265,15 +295,18 @@ def submit(config: dict, candidate: str, tier: str, round_id: str) -> dict:
         record["candidate_commit"] = resolved
         record["evaluators_sha256"] = check_evaluators(config, checkout, lane)
         capture = gate.load_capture()
-        base_build = build_mod.build(Path(config["evidence_root"]).resolve() / "baseline" / "build",
-                                     baseline_vendor(config, build_mod))
+        base_vendor = baseline_vendor(config, build_mod)
+        base_build = build_mod.build(Path(config["evidence_root"]).resolve() / "baseline" / "build", base_vendor)
         cand_build = build_mod.build(directory / "build", checkout / VENDOR_REL)
+        arm_vendors = {cand_build["binary"]: checkout / VENDOR_REL, base_build["binary"]: base_vendor}
+        if len(arm_vendors) != 2:
+            raise Refused("candidate and baseline builds share one binary path")
         record["candidate_source_digest"] = cand_build["source_digest"]
         record["candidate_binary_sha256"] = cand_build["binary_sha256"]
         record["baseline_binary_sha256"] = base_build["binary_sha256"]
         lock = os.environ.get("ENGINETAILOR_ACCELERATOR_LOCK", "/tmp/enginetailor-metal.lock")
         guard = config["memory_guard"]
-        with acquired_locks([lock]):
+        with acquired_locks([lock]), arm_vendor_verification(build_mod, arm_vendors):
             record["status"] = "running"
             swap_start = swap_used_gb()
             runs = []

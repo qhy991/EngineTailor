@@ -1,0 +1,10 @@
+PASS: stock verify, candidate build (reproduces trial 2): expected refuse; RuntimeError: vendored sources changed since this build; rebuild
+PASS: stock verify, baseline build: expected accept; accepted
+PASS: hook, candidate build vs its own vendor: expected accept; accepted
+PASS: hook, baseline build vs pinned baseline vendor: expected accept; accepted
+PASS: hook, unknown build: expected refuse; RuntimeError: build '/nonexistent/h3' is not one of this trial's two arms
+PASS: hook, candidate binary tampered: expected refuse; RuntimeError: binary changed after build
+PASS: hook, candidate vendor tree edited after build: expected refuse; RuntimeError: vendored sources changed since this build; rebuild
+PASS: hook, candidate build checked against the baseline tree: expected refuse; RuntimeError: vendored sources changed since this build; rebuild
+PASS: stock verify restored after the hook: expected accept; accepted
+ALL PASS (9/9)
