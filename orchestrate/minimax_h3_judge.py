@@ -73,6 +73,12 @@ TIERS = {
     "milestone": {"cells": ("m4-water-107",), "pairs": 1, "budget_s": 25 * 60},
 }
 WARM_CELL = "s1-establish"
+# Optional deterministic offline preparation (owner 2026-11-27, OWNER-NOTE-20261127 s1): the judge runs
+# ``<candidate h3> --enginetailor-prepare -d <model dir>`` once per trial, in the candidate's build tree,
+# under the accelerator lock, before the warm-up, twice (the second run must reproduce every byte).
+PREPARE_FLAG = "--enginetailor-prepare"
+PREPARE_UNSUPPORTED = f"unrecognized option `{PREPARE_FLAG}'"
+PREPARE_TIMEOUT_S = 20 * 60
 VENDOR_REL = "enginetailor/models/minimax_h3/vendor/h3c"
 CSV_FIELDS = (["trial", "utc", "round", "tier", "candidate_commit", "status", "verdict", "reason",
                "suite_candidate_s", "suite_baseline_s", "suite_change", "all_exact", "max_footprint_gb",
@@ -275,6 +281,62 @@ def arm_vendor_verification(build_mod, vendors: dict):
         build_mod.verify = stock
 
 
+def _tree_files(root: Path) -> dict:
+    return {p.relative_to(root).as_posix(): p for p in sorted(root.rglob("*")) if p.is_file() or p.is_symlink()}
+
+
+def prepare_candidate(build_mod, contracts, cand_build: dict, directory: Path) -> dict:
+    """Run the candidate's optional offline preparation twice and require identical bytes.
+
+    The candidate binary writes its prepared artifacts into its own build tree (cwd). Only names
+    that ``build_mod`` classifies as build products are allowed (``h3_*`` without a dot, ``*.metallib``
+    and the like), so the source digest, ``build.verify`` and the evaluators are untouched. A
+    binary without the option exits 2 with ``unrecognized option``: recorded as unsupported, and
+    the trial runs without preparation. Any other failure, a non-product file, a symlink, a changed
+    existing file or a second run that does not reproduce every byte refuses the trial. The time
+    is recorded in the receipt and is never part of a cell's measurement.
+    """
+    cwd = Path(cand_build["cwd"])
+    before = {rel: hashlib.sha256(p.read_bytes()).hexdigest() for rel, p in _tree_files(cwd).items()}
+    argv = ["/usr/bin/time", "-l", cand_build["binary"], PREPARE_FLAG, "-d", str(contracts.MODEL_DIR)]
+    runs = []
+    for attempt in (1, 2):
+        started = time.time()
+        try:
+            proc = subprocess.run(argv, cwd=cwd, env=contracts.pinned_env(), capture_output=True, text=True,
+                                  timeout=PREPARE_TIMEOUT_S)
+        except subprocess.TimeoutExpired:
+            raise Refused(f"prepare run {attempt} exceeded {PREPARE_TIMEOUT_S} s")
+        wall = round(time.time() - started, 3)
+        (directory / f"prepare-{attempt}.log").write_text(proc.stdout + proc.stderr)
+        if attempt == 1 and proc.returncode == 2 and PREPARE_UNSUPPORTED in proc.stderr:
+            return {"status": "unsupported", "wall_s": wall}
+        if proc.returncode != 0:
+            raise Refused(f"prepare run {attempt} failed with exit {proc.returncode}")
+        after = _tree_files(cwd)
+        changed = [rel for rel, sha in before.items()
+                   if rel not in after or hashlib.sha256(after[rel].read_bytes()).hexdigest() != sha]
+        if changed:
+            raise Refused(f"prepare changed existing build files: {changed[:5]}")
+        created = {rel: p for rel, p in after.items() if rel not in before}
+        for rel, path in created.items():
+            if path.is_symlink() or not build_mod._is_product(path):
+                raise Refused(f"prepare wrote a non-product or symlinked file: {rel}")
+        if not created:
+            raise Refused("prepare exited 0 but wrote nothing")
+        artifacts = [{"path": rel, "bytes": path.stat().st_size,
+                      "sha256": hashlib.sha256(path.read_bytes()).hexdigest()} for rel, path in created.items()]
+        runs.append({"wall_s": wall, "artifacts": artifacts})
+        if attempt == 1:
+            # The repeat must rebuild every artifact from scratch, not find the first run's output.
+            for path in created.values():
+                path.unlink()
+    if runs[0]["artifacts"] != runs[1]["artifacts"]:
+        raise Refused("prepare is not deterministic: the second run did not reproduce every byte")
+    return {"status": "prepared", "wall_s": runs[0]["wall_s"], "repeat_wall_s": runs[1]["wall_s"],
+            "bytes": sum(a["bytes"] for a in runs[0]["artifacts"]), "artifacts": runs[0]["artifacts"]}
+
+
 def cell_summary(cand: list, base: list) -> dict:
     cm, bm = statistics.median(r["real_s"] for r in cand), statistics.median(r["real_s"] for r in base)
     return {"candidate_samples_s": [r["real_s"] for r in cand], "baseline_samples_s": [r["real_s"] for r in base],
@@ -302,7 +364,7 @@ def decide(tier: str, record: dict, noise: dict):
 
 def submit(config: dict, candidate: str, tier: str, round_id: str) -> dict:
     from enginetailor.models.minimax_h3 import build as build_mod
-    from enginetailor.models.minimax_h3 import gate, runner
+    from enginetailor.models.minimax_h3 import contracts, gate, runner
 
     if tier not in TIERS:
         raise ValueError(f"tier must be one of {sorted(TIERS)}")
@@ -354,6 +416,7 @@ def submit(config: dict, candidate: str, tier: str, round_id: str) -> dict:
                     raise RuntimeError(f"baseline run {cell}/{tag} is not exact: the measurement environment is broken")
                 return row
 
+            record["prepare"] = prepare_candidate(build_mod, contracts, cand_build, directory)
             measure("candidate-warm", cand_build, WARM_CELL, "warm")
             for cell in spec["cells"]:
                 for pair in range(spec["pairs"]):
@@ -422,7 +485,7 @@ def _write(path: Path, body: dict) -> None:
 
 
 def summary(record: dict) -> dict:
-    keys = ("trial", "round", "tier", "candidate_commit", "status", "verdict", "reason", "suite_candidate_s",
+    keys = ("trial", "round", "tier", "candidate_commit", "status", "verdict", "reason", "prepare", "suite_candidate_s",
             "suite_baseline_s", "suite_change", "all_exact", "max_footprint_gb", "evidence")
     out = {k: record.get(k) for k in keys}
     out["cells"] = {c: {m: v.get(m) for m in ("candidate_median_s", "baseline_median_s", "change", "exact_runs")}

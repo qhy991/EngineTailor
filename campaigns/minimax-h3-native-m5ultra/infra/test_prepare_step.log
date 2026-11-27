@@ -1,0 +1,13 @@
+PASS: unsupported: expected unsupported; got unsupported
+PASS: deterministic: expected prepared; got prepared
+      artifacts: [('h3_prep_adaln_v1', 11), ('h3_prep_int8_v1', 4)]
+PASS: nondeterministic: expected refused; got refused (prepare is not deterministic: the second run did not reproduce every byte)
+PASS: non_product: expected refused; got refused (prepare wrote a non-product or symlinked file: prepared.bin)
+PASS: subdir_non_product: expected refused; got refused (prepare wrote a non-product or symlinked file: h3_prep/table.bin)
+PASS: fails: expected refused; got refused (prepare run 1 failed with exit 1)
+PASS: writes_nothing: expected refused; got refused (prepare exited 0 but wrote nothing)
+PASS: edits_source: expected refused; got refused (prepare changed existing build files: ['h3_dit.c'])
+PASS: symlink: expected refused; got refused (prepare wrote a non-product or symlinked file: h3_prep_link)
+PASS: skips_if_present: expected refused; got refused (prepare is not deterministic: the second run did not reproduce every byte)
+PASS: skips_if_present_det: expected prepared; got prepared
+ALL PASS (11/11)
