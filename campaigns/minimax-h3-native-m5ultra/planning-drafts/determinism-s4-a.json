@@ -1,0 +1,32 @@
+{
+ "schema_version": 2,
+ "task_path": "campaigns/minimax-h3-native-m5ultra/tasks/determinism-s4-a.md",
+ "task_slug": "determinism-s4-a",
+ "direction_id": "determinism-s4",
+ "base_commit": "31091cb98df0bf25910ee0aee7d3104469f8ebf0",
+ "purpose": "diagnostic",
+ "hypothesis": "The rare non-exact s4-water outputs come from a latent kernel race in the encoder phase exposed by the fl2va VAE-encode overlap (H1); stage hashes localize the first divergence and a serialization knob in the same binary removes the failures.",
+ "measurement_boundary": "per-run byte-exactness of s4-water (frames + PCM vs frozen capture) and stage hashes (cond rows, vision, text, DiT input, latents, frames); runner.py runs with a page-cache eviction before each run",
+ "state_protocol": "one video per fresh process; one prepared set; eviction of transformer + text-encoder BF16 before every run to mimic the judge's pair-1 state",
+ "metric_name": "exact_runs_per_arm",
+ "expected_gain_percent": null,
+ "cost_minutes": {
+  "worker": 110,
+  "verification": 5
+ },
+ "falsifier": "encoder-stage hashes equal in every non-exact run (H2), or serialization does not reduce the failure rate, or no failure reproduces (then only an upper bound on the rate)",
+ "selection_reason": "Unresolved nondeterminism blocks trustworthy integration and final qualification; a discriminating diagnostic is cheaper than guessing a revert.",
+ "alternatives": [
+  {
+   "option": "Revert the fl2va overlap now",
+   "reason_not_selected": "costs -4% with no evidence it is the cause; H2 would leave the flake in place"
+  },
+  {
+   "option": "Request extra judge fast trials on the tip",
+   "reason_not_selected": "2 s4 candidate runs per 13-min trial and no stage localization"
+  }
+ ],
+ "evidence_paths": [
+  "campaigns/minimax-h3-native-m5ultra/evidence/s4-nondeterminism-20261127.md"
+ ]
+}
