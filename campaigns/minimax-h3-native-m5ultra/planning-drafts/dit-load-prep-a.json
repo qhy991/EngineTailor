@@ -1,0 +1,22 @@
+{
+  "schema_version": 2,
+  "task_path": "campaigns/minimax-h3-native-m5ultra/tasks/dit-load-prep-a.md",
+  "task_slug": "dit-load-prep-a",
+  "direction_id": "dit-load-weight-prep",
+  "base_commit": "507f744ec4e4c70176e2ef17c70e3c33636d7e51",
+  "purpose": "optimization",
+  "hypothesis": "Running the text-independent DiT core load (weight mapping + per-block int8 quantization, 15.6 s/cell, 27.3% of suite) on a background thread concurrently with the fl2va VAE/vision encoders and the Qwen text encoder hides 5-8 s per cell without changing a byte; batching the 150 synchronous quantize submits and/or CPU prefault may shorten the core itself.",
+  "measurement_boundary": "fresh-process wall (/usr/bin/time real) per cell, suite = sum of paired medians over the six v2 cells (minimax_h3_judge full tier, AB/BA x2 vs pinned baseline 9fd52a1e); stage split from h3 --profile as diagnostics",
+  "state_protocol": "one video per fresh process, warm page cache, 20 steps seed 42, h3.c exact schedule, Layer E byte-identical frames + PCM, no prepared-DiT reuse",
+  "metric_name": "suite_generate_s",
+  "expected_gain_percent": [4.0, 13.0],
+  "cost_minutes": {"worker": 200, "verification": 30},
+  "falsifier": "load_core < 50% of the DiT load phase; or overlapped s2-conflict wall drops < 2 s (GPU/page-fault/bandwidth contention); or any non-exact run; or full judge suite gain <= 3%.",
+  "selection_reason": "Largest measured fixed-cost share (27.3%), text-independent by source inspection, exact by construction; no GPU spent to establish it (A/A records).",
+  "alternatives": [
+    {"option": "Offline pre-quantized int8 weights (dit-int8-offline-prep)", "reason_not_selected": "needs a judge prepare step (owner-delegated infra commit + fresh opus review + A/A fast); price it after this task attributes mapping vs quantize cost"},
+    {"option": "Denoise kernel work (46.3%)", "reason_not_selected": "exact-only admission restricts kernels to same-order arithmetic; needs a kernel census first; higher risk per GPU minute"},
+    {"option": "Separate T0 attribution task first", "reason_not_selected": "the v2 stage split already exists in the A/A run records; this task's step 1 attributes the load sub-phases itself"}
+  ],
+  "evidence_paths": ["campaigns/minimax-h3-native-m5ultra/evidence/phase0-baseline.md"]
+}

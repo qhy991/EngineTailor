@@ -64,11 +64,108 @@ If the fixed-cost levers T1–T3 all land, the owner expects roughly −15..−3
 - Config `~/.config/enginetailor/minimax-h3-judge/judge.json`. Evidence root `~/Research/minimax-h3-judge`. Its sha256 is pinned in `gate_judge.JUDGE_CONFIG_SHA256`.
 - Service: `orchestrate/minimax_h3_judge.py --config <judge.json> serve --until <window end>`, in tmux `owner-minimax-h3-judge-service`. Workers use `request ... --wait`.
 
-## Directions
+## Manager state (current state and handoff) — updated 2026-11-27T11:45Z
 
-_None registered yet. Register them through `cli set-direction` as you open them._
+**Window** 2026-11-27T11:20:09Z → 2026-11-28T11:20:09Z (24 h). Budget: 1 worker slot, 30 tasks, auto-merge on,
+3 consecutive STOPs → replan. Phase: `path_bringup` (phase 0 recorded complete from
+`evidence/phase0-baseline.md`; floor items for Metal tasks use 1.1 host scheduling/sync, 1.5 fusion, 1.7 attention/GEMM
+route, 1.8 silent fallbacks).
+
+### Measured facts (v2 A/A trial 1 run records, manager-derived, no GPU spent — `evidence/phase0-baseline.md`)
+
+| stage | suite s | share | note |
+|---|---:|---:|---|
+| DiT denoise | 159.1 | 46.3% | 16.0 s t2v, 21.1–21.5 s fl2va (896×512), 58.2 s s4; host encode ≤ 0.05 s |
+| **DiT load** | **93.8** | **27.3%** | 15.5–15.7 s in every cell; wait 13.7 s; text-independent `load_core` (50 blocks × 3 sync quantize submits) |
+| video VAE decoder | 36.1 | 10.5% | 5.15 s (896×512), 10.3 s (1344×768); alloc 9.45 GiB fresh |
+| Qwen text encoder | 31.1 | 9.0% | 5.1–5.5 s; ~2–3 s host time outside waits; alloc 47 GiB churn |
+| video VAE encoder (fl2va) | 14.5 | 4.2% | 2.5 s / 4.5 s at 1344×768 |
+| audio VAE decoder | 2.2 | 0.6% | below the 3% bar on its own |
+| vision encoder (fl2va) | 1.4 | 0.4% | |
+| unattributed | 5.6 | 1.6% | process start, context creation, MP4 mux |
+
+- fl2va − t2v at 896×512 = 8.6 s, of which **denoise +5.6 s** (conditioned sequence), VAE enc 2.5 s, vision 0.26 s.
+- Per-process fixed cost ≈ 21 s/cell: ~41% of an 896×512 fl2va cell, ~49% of s1, ~22% of s4.
+
+### Inferences (to be tested)
+
+- The DiT load wait is the first touch of the mmap'd BF16 transformer weights by the GPU quantizer, plus 150 synchronous
+  submits. Being tested by `dit-load-prep-b` step 1.
+- The DiT core load can overlap the encoders: 5 s (t2v) to 8 s (fl2va) per cell, ≈ 44 s ≈ 13% of the suite.
+- With the overlap in place, the exposed load is 15.6 − (5…8) s. Offline int8 preparation could hide the rest, a
+  conditional ≈ +10–14% of the suite. That holds only if the attribution shows the BF16 first touch / quantize dominates.
+
+### Unknowns
+
+- How the 15.6 s splits into mapping, first touch, quantize and sync. `dit-load-prep-b` step 1 measures it.
+- The video VAE decoder split between construction (weights, context, allocation) and conv compute.
+- The denoise kernel census against the NAX/MPP peak. That needs xctrace: set
+  `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` (inkling2 lesson). xctrace may abort inside the hmz seatbelt.
+
+### Integration rule for tasks based on a moved tip (pre-registered here before any such task, 2026-11-27T11:45Z)
+
+The judge always pairs a candidate against the **pinned baseline**, so a later task's own increment must be read
+against a reference. Each trial is normalized by its own paired baseline, so drift between windows cancels.
+
+1. **Reference R.** The latest ADMITTED full trial whose `candidate_source_digest` equals the task's base vendor tree.
+   If there is none, or if it is more than 12 h old, the task first runs a full trial of its base.
+2. **Increment.** `inc = (1 + suite_change_cand) / (1 + suite_change_R) − 1`. It must be ≤ −0.5%. The A/A suite drift is
+   0.11%, so 0.5% is about 4.5× it.
+3. **Cell guard.** For every cell, `(1 + change_cand) / (1 + change_R) − 1` ≤ +1.5% (= `noise.cell`).
+4. **Admission.** The candidate's own full trial must still be ADMITTED (the judge's rule, unchanged).
+5. **Labels.** ENABLE = 1–4 hold. WIN = 1–4 hold and `inc` ≤ −5%. Otherwise the task is STOP, whatever the verdict
+   against the baseline.
+
+Tasks dispatched on the unmoved base (`507f744e`, tree = baseline) use the judge verdict directly.
+
+## Directions (registered with `cli set-direction`)
+
+| id | status | lever | share / ceiling | depends on |
+|---|---|---|---|---|
+| `dit-load-weight-prep` | in_progress (`dit-load-prep-b`) | background DiT core load during encoders; batched quantize submits; prefault | 27.3% phase; overlap ≈ 13% | — |
+| `dit-int8-offline-prep` | todo | deterministic pre-quantized int8 + judge `prepare` step (infra) | conditional +10–14% | dit-load-weight-prep |
+| `video-vae-decode` | eligible | decoder construction during denoise; allocation reuse; same arithmetic | 10.5% phase | — |
+| `text-encoder-path` | todo | zero-copy text weights, buffer reuse | 9.0% phase, critical only if load < encoders | dit-load-weight-prep |
+| `fl2va-encoder-overlap` | todo | VAE/vision encoders concurrent with the text encoder | 4.6% | dit-load-weight-prep |
+| `denoise-exact-kernels` | todo | census first, then exact same-order glue cuts | 46.3% phase | — |
+| `process-startup-compile` | todo | one shared Metal context / background compile | ≤ ~1.6% | — |
+| `layer-t-gate` | todo | teacher-forced per-step DiT gate (infra), which would open non-exact kernels | 46.3% phase | — |
+| `final-qualification` | todo | archive-only full trial at the tip, plus the milestone | — | — |
+| `audio-vae-encoding` | skip_ceiling_below_bar | — | 0.6% < 2% (OBJECTIVE falsifier) | — |
+| `ane-dit-offload` | skip_contract_forbidden | — | ANE is FP16-only; Layer E | — |
+| `w8a8-beyond-fc2` | skip_contract_forbidden | — | Layer N unusable | — |
+
+Recipes: all 199 snapshotted recipes classified (`evidence/recipe-classification.md`, script `evidence/recipe_classify.py`):
+33 relevant (linked to directions above), 134 TARGET_MISMATCH (CUDA, LLM token loop, MLX, PyTorch), 19 CONTRACT_FORBIDDEN
+(ANE FP16, kernel replacements, schedule knobs), 13 PRECONDITION_FALSE (host-bound graph-replay levers: the denoise is not
+host-bound; precomputes already upstream).
+
+## Order and budget
+
+Serial tasks, one GPU. A candidate task runs about 3.5 h including ~40 min of judge time (fast 14 min, full 24 min).
+
+1. `dit-load-prep-b`, dispatched 11:33Z; due by ~15:05Z.
+2. Branch on its attribution:
+   - BF16 first touch / quantize dominates the exposed remainder → `dit-int8-offline-prep` infra. This is a
+     manager-owned, owner-delegated infra commit with a fresh opus review, re-pin and A/A fast. A candidate task follows.
+   - Otherwise → `video-vae-decode`.
+3. `video-vae-decode`, about 3 h.
+4. Denoise census (diagnostic, flash, ralph_loop, ~90 min), then an exact glue task if the census prices ≥ 3%.
+5. Reserve: `final-qualification` (full on the tip, then milestone, ~50 min of GPU) starts no later than
+   2026-11-28T08:30Z. Closure report and `stop-early` / `close-frontier` follow.
+
+## Decisions log
+
+- 11:26Z: Phase 0 recorded complete from bring-up + freeze + A/A. No separate T0 task: the v2 stage split was already in
+  the A/A trial's run records, and the first task attributes the load sub-phases itself.
+- 11:33Z: `dit-load-prep-a` superseded by `dit-load-prep-b`. The bytes are identical except that the
+  `workload_coverage` JSON's `}}` became `} }`, because the dispatcher's placeholder check refuses `{{`/`}}`. A
+  plan record bound to `-a` exists and stays undispatched. The template was fixed the same way.
+- Economics: candidate tasks run `rlar` with actor `flash` and reviewer `opus-high`, `hmz_max_cost` 30
+  (owner note §3). Escalate a task to `kimi` only after two reviews name the same misunderstanding.
 
 ## Spend
 
 | task | flow | members | cap | cost | GPU min | outcome |
 |---|---|---|---:|---:|---:|---|
+| dit-load-prep-b | rlar | actor flash, reviewer opus-high | 30 | — | — | running (dispatched 11:33Z) |
