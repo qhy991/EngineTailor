@@ -1,0 +1,828 @@
+<title>MoE 融合盘点</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;700&display=swap">
+<style>
+/* Layout: one reading column; verdict + six numbered conclusions first, then one figure per conclusion, details folded at the end. */
+:root {
+  --bg: #F4F6F9;
+  --surface: #FFFFFF;
+  --ink: #141A26;
+  --ink-2: #465166;
+  --muted: #6C778B;
+  --rule: #DCE1E9;
+  --rule-2: #ECEFF4;
+  --moe: #2457C5;        /* MoE kernels (validated pair with --gap) */
+  --moe-soft: #E1E9FB;
+  --gap: #B8700F;        /* dispatch boundaries / glue */
+  --gap-soft: #F5E6CF;
+  --other: #A7B0C0;      /* neutral: every non-MoE kernel */
+  --idle: #CDD3DD;
+  --verdict: #EAF0FC;
+  --font-body: "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0E121A; --surface: #151B25; --ink: #E6EAF1; --ink-2: #AEB7C7; --muted: #808A9C;
+    --rule: #283040; --rule-2: #1C2330; --moe: #5B8CF2; --moe-soft: #1B2946; --gap: #B87A1C;
+    --gap-soft: #3A2D16; --other: #566074; --idle: #333B49; --verdict: #152038; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0E121A; --surface: #151B25; --ink: #E6EAF1; --ink-2: #AEB7C7; --muted: #808A9C;
+  --rule: #283040; --rule-2: #1C2330; --moe: #5B8CF2; --moe-soft: #1B2946; --gap: #B87A1C;
+  --gap-soft: #3A2D16; --other: #566074; --idle: #333B49; --verdict: #152038; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.7; }
+.wrap {
+  max-width: 1040px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 72px;
+  display: grid; gap: 40px;
+}
+.mono, code, .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+code { font-size: 0.86em; background: var(--rule-2); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+h1, h2, h3 { text-wrap: balance; margin: 0; }
+p { margin: 0; }
+a { color: var(--moe); }
+a:focus-visible, summary:focus-visible, button:focus-visible { outline: 2px solid var(--moe); outline-offset: 2px; border-radius: 4px; }
+
+header { display: grid; gap: 14px; }
+.eyebrow { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.04em; color: var(--muted); }
+h1 { font-size: clamp(30px, 5vw, 44px); font-weight: 700; letter-spacing: -0.01em; line-height: 1.15; }
+.lede { color: var(--ink-2); max-width: 68ch; }
+
+.verdict { background: var(--verdict); border-radius: 10px; padding: 20px 22px; display: grid; gap: 8px; }
+.verdict .tag { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; color: var(--moe); }
+.verdict p { font-size: 17px; line-height: 1.75; max-width: 75ch; }
+.verdict b { font-weight: 700; }
+
+.concl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 36px; counter-reset: c; list-style: none; margin: 0; padding: 0; }
+.concl li { border-top: 1px solid var(--rule); padding: 18px 0 20px; display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 4px 12px; align-content: start; }
+.concl .n { grid-row: span 4; font-family: var(--font-mono); font-size: 13px; font-weight: 600; color: var(--muted); padding-top: 9px; }
+.concl .big { font-family: var(--font-mono); font-size: 28px; font-weight: 600; line-height: 1.2; color: var(--ink); }
+.concl .big small { font-size: 14px; font-weight: 500; color: var(--muted); margin-left: 6px; }
+.concl h3 { font-size: 16px; font-weight: 700; }
+.concl p { color: var(--ink-2); font-size: 14.5px; }
+.concl .see { grid-column: 2; font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+@media (max-width: 760px) { .concl { grid-template-columns: minmax(0, 1fr); } }
+
+.assume { border: 1px solid var(--rule); border-radius: 10px; padding: 16px 20px; display: grid; gap: 8px; background: var(--surface); }
+.assume h2 { font-size: 14px; font-weight: 700; letter-spacing: 0.04em; color: var(--ink-2); }
+.assume ul { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; color: var(--ink-2); font-size: 13.5px; }
+
+section.fig { display: grid; gap: 12px; }
+.fig-head { display: grid; gap: 4px; }
+.fig-head .k { font-family: var(--font-mono); font-size: 12px; color: var(--muted); letter-spacing: 0.04em; }
+.fig-head h2 { font-size: 20px; font-weight: 700; }
+.fig-head p { color: var(--ink-2); max-width: 75ch; font-size: 14.5px; }
+.frame { background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 16px 16px 12px; display: grid; gap: 10px; min-width: 0; }
+.chart { width: 100%; min-width: 0; position: relative; }
+.chart svg { display: block; overflow: visible; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--ink-2); }
+.legend span { display: inline-flex; align-items: center; gap: 7px; }
+.sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; flex: none; }
+.sw.moe { background: var(--moe); } .sw.gap { background: var(--gap); } .sw.other { background: var(--other); }
+.sw.idle { background: var(--idle); }
+.sw.hatch { background: repeating-linear-gradient(135deg, var(--gap) 0 2px, var(--gap-soft) 2px 5px); }
+.sw.ring { background: transparent; border: 2px solid var(--moe); border-radius: 50%; }
+.sw.line { height: 2px; border-radius: 1px; background: var(--ink-2); width: 16px; }
+.sw.dash { height: 0; border-top: 2px dashed var(--ink-2); width: 16px; border-radius: 0; }
+.caption { font-size: 12.5px; color: var(--muted); max-width: 90ch; }
+
+.tbl-wrap { overflow-x: auto; min-width: 0; }
+table { border-collapse: collapse; width: 100%; min-width: 600px; font-size: 13.5px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rule-2); vertical-align: top; }
+th { font-size: 12px; font-weight: 700; color: var(--muted); letter-spacing: 0.03em; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+td.r, th.r { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+tr.total td { font-weight: 700; border-top: 1px solid var(--rule); }
+table.wide { min-width: 900px; }
+.pill { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 1px 8px; border-radius: 999px; white-space: nowrap; }
+.pill.on { background: var(--moe-soft); color: var(--moe); }
+.pill.off { background: var(--gap-soft); color: var(--gap); }
+.pill.na { background: var(--rule-2); color: var(--muted); }
+
+.compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.compare > div { border: 1px solid var(--rule); border-radius: 10px; padding: 14px 16px; background: var(--surface); display: grid; gap: 6px; align-content: start; min-width: 0; }
+.compare h3 { font-size: 14px; font-weight: 700; }
+.compare ul { margin: 0; padding-left: 1.1em; font-size: 13.5px; color: var(--ink-2); display: grid; gap: 3px; }
+@media (max-width: 640px) { .compare { grid-template-columns: minmax(0, 1fr); } }
+
+details { border-top: 1px solid var(--rule); padding: 12px 0; }
+details > summary { cursor: pointer; font-weight: 700; font-size: 15px; list-style: none; display: flex; gap: 10px; align-items: baseline; }
+details > summary::before { content: "+"; font-family: var(--font-mono); color: var(--muted); width: 1ch; }
+details[open] > summary::before { content: "−"; }
+details > summary .sub { font-weight: 400; color: var(--muted); font-size: 13px; }
+details .body { display: grid; gap: 12px; padding: 12px 0 4px; font-size: 14px; color: var(--ink-2); }
+details .body h4 { margin: 6px 0 0; font-size: 13.5px; color: var(--ink); }
+pre { margin: 0; font-family: var(--font-mono); font-size: 12px; line-height: 1.55; background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 10px 12px; overflow-x: auto; color: var(--ink-2); }
+
+.tip { position: fixed; pointer-events: none; z-index: 20; background: var(--ink); color: var(--bg); font-size: 12.5px; line-height: 1.5; padding: 7px 10px; border-radius: 6px; max-width: 280px; box-shadow: 0 4px 16px rgba(0,0,0,.18); }
+.tip b { font-family: var(--font-mono); font-weight: 600; }
+
+/* chart text + marks, all from tokens */
+.t { fill: var(--ink-2); font-family: var(--font-body); font-size: 12px; }
+.t.m { font-family: var(--font-mono); font-size: 11.5px; }
+.t.ink { fill: var(--ink); }
+.t.mut { fill: var(--muted); }
+.t.on-moe { fill: #FFFFFF; font-weight: 600; }
+.grid { stroke: var(--rule-2); stroke-width: 1; }
+.axis { stroke: var(--rule); stroke-width: 1; }
+.lead { stroke: var(--muted); stroke-width: 1; }
+.f-moe { fill: var(--moe); } .f-gap { fill: var(--gap); } .f-other { fill: var(--other); } .f-idle { fill: var(--idle); }
+.f-hatch { fill: url(#hatch-gap); }
+.hit { fill: transparent; cursor: default; }
+.hov:hover, .hov.on { opacity: 0.82; }
+@media (prefers-reduced-motion: no-preference) { .hov { transition: opacity .12s; } }
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <pattern id="hatch-gap" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="5" height="5" style="fill: var(--gap-soft)"></rect>
+      <rect width="2" height="5" style="fill: var(--gap)"></rect>
+    </pattern>
+  </defs>
+</svg>
+
+<div class="wrap">
+
+<header>
+  <div class="eyebrow">inkling2-native-m5ultra · Stage 4 收尾 tip dd4cfdf3 · Apple M5 Ultra（applegpu_g17d，双 die）· MLX 0.32.4 · 2026-11-27</div>
+  <h1>MoE 融合盘点</h1>
+  <p class="lede">算子融合、尤其是 MoE 的通算融合，现在做到了哪一步，还剩多少。口径：e1k verify 周期（MTP depth 2，exact verify，每周期 L = 3 行），非追踪 15.78 ms；整套 suite 304.05 s（trial 70，与 trial 69/71 同树）。</p>
+</header>
+
+<div class="verdict">
+  <div class="tag">判断</div>
+  <p>MoE 的融合基本做完了。kernel 内部已经没有余量，剩下的只有<b>阶段之间的 dispatch 边界</b>：全部消掉的理论上界是 <b>8.9 s</b> suite（2.9%）；能落地的三个跨阶段融合上界合计 <b>6.5 s</b>，按上一次同类融合的兑现率估计约 <b>1.3 s（0.4%）</b>，而且每一个都要先证明双 die 上走 device 原子的跨 threadgroup 通信足够便宜。下一阶段的大头不在 MoE 融合上。</p>
+</div>
+
+<ol class="concl">
+  <li>
+    <span class="n">01</span>
+    <div class="big">37%<small>5.85 / 15.78 ms</small></div>
+    <h3>MoE 是 verify 周期里最大的一块</h3>
+    <p>每周期 48 次 MoE 访问（44 次 NVFP4 + 4 次 MXFP8）：kernel 5.23 ms，阶段边界 0.62 ms。乘 14,315 个周期约合 84 s suite。prefill 侧，e100k 的专家 GEMM 6.92 s，占命名 prefill 时间的 33%。</p>
+    <div class="see">→ 图 1、图 2</div>
+  </li>
+  <li>
+    <span class="n">02</span>
+    <div class="big">0.97–1.00×<small>专家 kernel / 可达值</small></div>
+    <h3>算子内融合已经到头</h3>
+    <p>每次访问只剩 5 个 dispatch：router → top-k → w13+SwiGLU → w2 → combine。post-scale、SwiGLU、路由加权求和都已经折进计算 kernel；四类专家 kernel 落在各自并行度受限可达值的 0.97–1.00×。整个 verify 的原语数 2844 → 1642（−42%）。</p>
+    <div class="see">→ 图 3、附录 A</div>
+  </li>
+  <li>
+    <span class="n">03</span>
+    <div class="big">0<small>次 all-to-all</small></div>
+    <h3>经典的“通算融合”在这台机器上没有对象</h3>
+    <p>单卡、batch 1、统一内存，没有专家并行的 all-to-all，也就没有通信可以和专家 GEMM 重叠。token 分发靠 kernel 按 expert id 直接读权重完成，不物化 permute。剩下的“通信”是阶段之间的依赖 dispatch 边界：每次访问 12.8 µs（11%），每周期 0.62 ms（3.9%），全部消掉也只有 8.9 s suite，这是不可达的上界。</p>
+    <div class="see">→ 图 2、对照表</div>
+  </li>
+  <li>
+    <span class="n">04</span>
+    <div class="big">1.2 → 4.6 µs<small>小 kernel 后 → 专家 kernel 后</small></div>
+    <h3>边界多贵，取决于前一个 kernel 的 grid 大小</h3>
+    <p>小 kernel 之后的边界约 1.2 µs，专家大 grid（6912 个 threadgroup）之后约 4.6 µs。合成探针：16–256 个 TG 0.7–1.0 µs，4096 个 2.4 µs，13824 个 7.6 µs。w13→w2、w2→combine 两处就占了每次访问 12.8 µs 里的 9.2 µs。</p>
+    <div class="see">→ 图 4</div>
+  </li>
+  <li>
+    <span class="n">05</span>
+    <div class="big">≤ 6.5 s<small>预期 ≈ 1.3 s suite</small></div>
+    <h3>跨阶段融合：上界小，兑现率更低</h3>
+    <p>三个候选（w2+combine、router+top-k、w13→w2 直接交接）上界合计 0.45 ms/周期。它们都要跨 threadgroup 传数据，而双 die 上普通 store 在一个 dispatch 内跨 die 不可见，只能走 device 原子。上一次同类合并（w13+SwiGLU）实测每去掉一个 launch 省 1.1 µs，约为先验价的 1/5；按这个比例折算约 1.3 s（0.4%）。</p>
+    <div class="see">→ 表 1</div>
+  </li>
+  <li>
+    <span class="n">06</span>
+    <div class="big">0.71 s<small>e100k 一次 prefill 的 MoE 胶水</small></div>
+    <h3>prefill 的 MoE 胶水已经很薄</h3>
+    <p>排序与 gather 0.23 s + SwiGLU 0.31 s + combine/unsort 0.16 s，占 MoE prefill 的 9%（其中 token 分发与合并只占 5%）。全部折进 NAX gather_qmm 的前后处理，上界约 1.6 s suite，而且得先 vendor MLX 的 kernel。专家 GEMM 本身 90.5 TFLOP/s，是 matmul 锚点（114.6）的 79%。</p>
+    <div class="see">→ 图 5</div>
+  </li>
+</ol>
+
+<div class="assume">
+  <h2>定价口径与假设</h2>
+  <ul>
+    <li><b>1 ms/周期 = 14.3 s suite</b>：trial 70 六格合计 14,315 个 verify 周期（R0 每格 tpot 配 R1 周期插值，见 attainable.json）。MoE 每周期的成本与上下文长度无关，所以对六格同价。</li>
+    <li><b>prefill：suite ≈ 2.2 × e100k 一次 prefill</b>（e100k 两格各一次 prefill；e10k 两格按 0.1 倍计；e1k 忽略）。</li>
+    <li>每次访问的 kernel 时长与边界取 xctrace shader 表的<b>中位数</b>（e1k，137 个周期，4375 条完整 NVFP4 链；追踪下每周期 44 次访问记录到 31.9 条）。MXFP8 访问的 router / top-k / combine 按 NVFP4 中位数假设。</li>
+    <li>周期总长用非追踪的 15.779 ms；其中 GPU busy 14.800 ms = shader 独占 11.357 ms + 缓冲内非 kernel 3.442 ms，另有 CB 间空闲 / 主机 0.980 ms（T11 校准）。</li>
+    <li>“按 1/5 兑现”是假设：取 <code>RUNTIME_R2_SWIGLU_EPI</code> 的实测（约 0.048 ms/周期，即每去掉一个 launch 约 1.1 µs）相对它的先验价（2.5 µs dispatch + 3.1 µs SwiGLU kernel）的比例。候选的上界由实测边界推出，没有实现、没有测量。</li>
+  </ul>
+</div>
+
+<!-- Figure 1 -->
+<section class="fig" id="fig1">
+  <div class="fig-head">
+    <span class="k">图 1 · 结论 01、03</span>
+    <h2>一个 e1k verify 周期（15.78 ms）的构成</h2>
+    <p>MoE 访问合计 5.85 ms，其中 0.62 ms 是 MoE 阶段之间的边界。整周期里不跑 kernel 的时间共 4.42 ms，MoE 边界占其中 14%。</p>
+  </div>
+  <div class="frame">
+    <div class="legend">
+      <span><i class="sw moe"></i>MoE kernel 5.23 ms</span>
+      <span><i class="sw gap"></i>MoE 阶段边界 0.62 ms</span>
+      <span><i class="sw other"></i>其他 kernel 6.13 ms</span>
+      <span><i class="sw hatch"></i>其他边界（命令缓冲内）2.82 ms</span>
+      <span><i class="sw idle"></i>CB 间空闲 / 主机 0.98 ms</span>
+    </div>
+    <div class="chart" id="c-cycle" role="img" aria-label="e1k verify 周期 15.78 ms 堆叠条：MoE kernel 5.23，MoE 边界 0.62，其他 kernel 6.13，其他边界 2.82，CB 间空闲 0.98 ms"></div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>部分</th><th class="r">ms / 周期</th><th class="r">占周期</th><th class="r">suite s</th><th>来源</th></tr></thead>
+        <tbody>
+          <tr><td>MoE kernel（48 次访问）</td><td class="r">5.229</td><td class="r">33.1%</td><td class="r">74.9</td><td>44 × 105.25 µs + 4 × 149.58 µs（中位数）</td></tr>
+          <tr><td>MoE 阶段边界</td><td class="r">0.620</td><td class="r">3.9%</td><td class="r">8.9</td><td>44 × 12.79 µs + 4 × 14.34 µs</td></tr>
+          <tr><td>其他 kernel</td><td class="r">6.128</td><td class="r">38.8%</td><td class="r">87.7</td><td>shader 独占 11.357 − 5.229</td></tr>
+          <tr><td>其他边界（命令缓冲内）</td><td class="r">2.822</td><td class="r">17.9%</td><td class="r">40.4</td><td>缓冲内非 kernel 3.442 − 0.620</td></tr>
+          <tr><td>CB 间空闲 / 主机</td><td class="r">0.980</td><td class="r">6.2%</td><td class="r">14.0</td><td>非追踪 15.779 − GPU busy 14.800</td></tr>
+          <tr class="total"><td>合计</td><td class="r">15.779</td><td class="r">100%</td><td class="r">225.9</td><td>suite 其余是 prefill（TTFT 53.5 s）与周期长度随上下文的增长</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="caption">MoE 边界里包含每次访问进入 router 前的那一个间隙（1.17 µs）。split submission 每 4 次访问提交一次命令缓冲，所以少数 MoE 边界实际落在 CB 间空闲里，这里未区分。</p>
+  </div>
+</section>
+
+<!-- Figure 2 -->
+<section class="fig" id="fig2">
+  <div class="fig-head">
+    <span class="k">图 2 · 结论 03、04</span>
+    <h2>一次 MoE 访问的时间线</h2>
+    <p>NVFP4 层（L0–19，每周期 44 次）一次 118.0 µs：kernel 105.3 µs，边界 12.8 µs（11%）。两个大边界紧跟在两个专家 kernel 之后。MXFP8 层（L20–23，每周期 4 次）一次约 163.9 µs，边界 14.3 µs。</p>
+  </div>
+  <div class="frame">
+    <div class="legend">
+      <span><i class="sw moe"></i>kernel</span>
+      <span><i class="sw gap"></i>依赖 dispatch 边界（上一个 kernel 结束到下一个开始）</span>
+    </div>
+    <div class="chart" id="c-visit" role="img" aria-label="MoE 访问甘特图：NVFP4 118 µs，MXFP8 164 µs"></div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>阶段（NVFP4）</th><th class="r">kernel µs</th><th class="r">其后边界 µs</th><th>kernel</th></tr></thead>
+        <tbody>
+          <tr><td>进入（上一个非 MoE kernel → router）</td><td class="r">—</td><td class="r">1.17</td><td></td></tr>
+          <tr><td>router（BF16 multirow gemv，128 专家）</td><td class="r">2.83</td><td class="r">1.25</td><td><code>multirow_gemv_router16</code></td></tr>
+          <tr><td>top-k（sigmoid + bias + top-8 + 重归一化）</td><td class="r">3.79</td><td class="r">1.17</td><td><code>route_topk</code></td></tr>
+          <tr><td>w13 + SwiGLU（去重 gather qmv，带 post-scale 与 softcap SwiGLU 尾处理）</td><td class="r">57.83</td><td class="r">4.58</td><td><code>gather_qmv_tile_swiglu</code></td></tr>
+          <tr><td>w2（去重 gather qmv）</td><td class="r">39.54</td><td class="r">4.62</td><td><code>gather_qmv_tile</code></td></tr>
+          <tr><td>combine（post-scale + 路由加权 + top-k 求和 + cast）</td><td class="r">1.25</td><td class="r">（1.92，算下一个）</td><td><code>moe_combine_rows</code></td></tr>
+          <tr class="total"><td>一次访问</td><td class="r">105.25</td><td class="r">12.79</td><td>= 118.04 µs</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- comparison -->
+<section class="fig" id="cmp">
+  <div class="fig-head">
+    <span class="k">对照 · 结论 03</span>
+    <h2>为什么经典的通算融合用不上</h2>
+    <p>“MoE 通算融合”通常指多卡专家并行里，把 token 分发 / 合并的 all-to-all 和专家 GEMM 重叠起来（DeepEP、Comet 一类）。这里两个前提都不成立。</p>
+  </div>
+  <div class="compare">
+    <div>
+      <h3>多卡专家并行（EP）</h3>
+      <ul>
+        <li>token 分发：all-to-all，跨 NVLink / 网络</li>
+        <li>合并：再一次 all-to-all，回传后加权求和</li>
+        <li>可重叠的对象：通信与专家 GEMM，两者用不同硬件</li>
+        <li>大 batch，每个专家有足够 token 撑满 GEMM</li>
+      </ul>
+    </div>
+    <div>
+      <h3>本机 Inkling-2 verify</h3>
+      <ul>
+        <li>token 分发：kernel 内按 expert id 直接读权重（统一内存，无拷贝、无 permute）</li>
+        <li>合并：<code>moe_combine_rows</code> 一个 kernel，1.25 µs</li>
+        <li>可重叠的对象：没有通信；只剩阶段之间的同步，同一块 GPU</li>
+        <li>batch 1、3 行、128 选 8，每次访问约 16.75 个不同专家，专家 kernel 受并行度限制</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- Figure 3 -->
+<section class="fig" id="fig3">
+  <div class="fig-head">
+    <span class="k">图 3 · 结论 02</span>
+    <h2>dispatch 感知屋顶线（e1k verify，按类）</h2>
+    <p>decode 全部受带宽限制，所以横轴是每次 dispatch 读的字节，纵轴是达到的带宽。专家 kernel（蓝点）和它们自己的并行度受限可达值（空心圈）重合，kernel 内部已经没有可融合出来的时间。</p>
+  </div>
+  <div class="frame">
+    <div class="legend">
+      <span><i class="sw moe" style="border-radius:50%"></i>MoE 路径 kernel</span>
+      <span><i class="sw ring"></i>专家并行度受限可达值（T11 R2.3）</span>
+      <span><i class="sw other" style="border-radius:50%"></i>其他 kernel 类</span>
+      <span><i class="sw line"></i>DRAM 1089 GB/s（sum 中位）</span>
+      <span><i class="sw dash"></i>依赖 dispatch 可达 t0 + S/BW</span>
+    </div>
+    <div class="chart" id="c-roof" role="img" aria-label="屋顶线散点：专家 kernel 位于 612–957 GB/s，与并行度受限可达值重合"></div>
+    <p class="caption">点用 xctrace shader 独占时间；曲线的 t0（6.25 µs，S ≤ 25 MB / 7.62 µs，S &gt; 25 MB）在依赖链上测得，含 dispatch 屏障，所以大 GEMV 的点可以落在曲线上方。专家的 gather 访问只命中约 16.75 个不同专家，字节 + dispatch 公式对它不可达，应与空心圈比较。draft q8 层（追踪只记录到 7/27）读数失真，未画。</p>
+  </div>
+</section>
+
+<!-- Figure 4 -->
+<section class="fig" id="fig4">
+  <div class="fig-head">
+    <span class="k">图 4 · 结论 04</span>
+    <h2>依赖 dispatch 边界随 grid 大小增长</h2>
+    <p>合成探针：同一个小 kernel 串成 256 次依赖链，减去 256 次独立 dispatch，得到每个边界的代价。grid 越大，前一个 kernel 的收尾和后一个的铺开越慢。</p>
+  </div>
+  <div class="frame">
+    <div class="legend">
+      <span><i class="sw line"></i>探针：每个依赖边界的代价（µs）</span>
+      <span><i class="sw gap" style="height:3px"></i>引擎实测的边界中位数</span>
+    </div>
+    <div class="chart" id="c-grid" role="img" aria-label="边界代价随 threadgroup 数：16 到 256 个 TG 约 0.7–1.0 µs，4096 个 2.4 µs，13824 个 7.6 µs"></div>
+    <p class="caption">探针每个 TG 256 线程、每线程 8 次 FMA（<code>boundary_vs_grid.py</code>，Apple M5 Ultra，MLX 0.32.4，运行时保持 GPU P-state）。专家 kernel 是 6912 个 TG × 64 线程（44.2 万线程）：按 TG 数落在 4096–13824 之间，按线程数落在 1024–4096 之间，实测 4.6 µs 在探针给出的 1.7–7.6 µs 区间内。1 个 TG 的 4.6 µs 是单 TG 链的延迟，不代表大 grid。</p>
+  </div>
+</section>
+
+<!-- Table 1 -->
+<section class="fig" id="tbl1">
+  <div class="fig-head">
+    <span class="k">表 1 · 结论 05</span>
+    <h2>跨阶段融合候选与定价</h2>
+    <p>三个候选都在消同一类东西：一个专家阶段和下一个阶段之间的依赖边界。上界按实测边界扣掉融合后仍要付的代价；“按 1/5”套用 w13+SwiGLU 合并的实测兑现率。</p>
+  </div>
+  <div class="frame">
+    <div class="tbl-wrap">
+      <table class="wide">
+        <thead><tr><th>候选</th><th>消掉什么（每次访问）</th><th class="r">µs / 访问</th><th class="r">ms / 周期</th><th class="r">suite 上界</th><th class="r">按 1/5</th><th>前提与风险</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><b>w2 + combine</b><br><span class="caption">末到者合并</span></td>
+            <td>combine 1.25 + 前后两个边界 4.62 + 1.92，再减去 w2 之后新的大边界 ≈ 4.6</td>
+            <td class="r">≈ 3.2</td><td class="r">≤ 0.15</td><td class="r">≤ 2.2 s</td><td class="r">≈ 0.4 s</td>
+            <td>每个 (行, 专家) 对的 w2 部分和用原子 store 写出，每个输出 tile 的最后一个 TG 按固定顺序求和，可保持 bit-exact。每次访问约 2.8 万次 32 位原子写，代价未测。</td>
+          </tr>
+          <tr>
+            <td><b>router + top-k</b></td>
+            <td>边界 1.25 + top-k 的独立 launch，减去末到 TG 内做 top-k 的时间</td>
+            <td class="r">1.5–3</td><td class="r">0.07–0.14</td><td class="r">1.0–2.0 s</td><td class="r">0.2–0.4 s</td>
+            <td>128 × 3 个 logit 用原子写，最后一个 TG 做 top-8。用单个 TG 算 router 会更慢（0.59 MB 单 TG 读不满带宽）。</td>
+          </tr>
+          <tr>
+            <td><b>w13 → w2 直接交接</b></td>
+            <td>边界 4.58，减去核内屏障 1.4–1.9</td>
+            <td class="r">2.7–3.2</td><td class="r">0.13–0.15</td><td class="r">1.9–2.2 s</td><td class="r">≈ 0.4 s</td>
+            <td>6912 个 TG 不能同时驻留，必须改成常驻 kernel，TG 变少变长。前例：去重的 “owner” 变体正是这样，48 个专家块 6.36 → 9.21 ms。很可能净亏。</td>
+          </tr>
+          <tr class="total"><td colspan="3">合计</td><td class="r">≤ 0.45</td><td class="r">≤ 6.5 s</td><td class="r">≈ 1.3 s</td><td>对照：CB 间空闲 0.98 ms/周期 ≈ 14 s，受 harness 的 commit policy 约束</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="caption">为什么必须走原子：双 die 探针显示，普通（含 volatile）device store 在一个 dispatch 内跨 die 不可见（G ≥ 16 时一半的跨组读取全程读到旧值，失败的 (读者, 写者) 对恰好分成等大的两半），device 原子跨 die 一致（0 错误）。核内屏障 1.4–1.9 µs，和一个依赖 dispatch 边界差不多。未测：MSL 的一致性限定符或别的 buffer 存储模式，它们可能让普通 store 跨 die 可见。</p>
+  </div>
+</section>
+
+<!-- Figure 5 -->
+<section class="fig" id="fig5">
+  <div class="fig-head">
+    <span class="k">图 5 · 结论 06</span>
+    <h2>e100k 一次 prefill 的时间构成</h2>
+    <p>命名 kernel 合计 20.76 s（窗口跨度 25.72 s）。专家 GEMM 是最大的一项；MoE 胶水 0.71 s，只有专家 GEMM 的十分之一。</p>
+  </div>
+  <div class="frame">
+    <div class="legend">
+      <span><i class="sw moe"></i>MoE 专家 GEMM</span>
+      <span><i class="sw gap"></i>MoE 胶水（分发、SwiGLU、合并）</span>
+      <span><i class="sw other"></i>其他</span>
+    </div>
+    <div class="chart" id="c-prefill" role="img" aria-label="e100k prefill 分类条形图"></div>
+    <div class="chart" id="c-glue" role="img" aria-label="MoE 胶水拆分条形图"></div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>prefill 侧的融合机会</th><th class="r">s / e100k</th><th class="r">suite 上界</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td>SwiGLU 折进 w13 gather_qmm 的尾处理</td><td class="r">0.307</td><td class="r">0.68 s</td><td>需要 vendor MLX 的 NAX <code>gather_qmm_rhs</code> kernel；SwiGLU v4 已向量化</td></tr>
+          <tr><td>gather_front 折进 w13 的前处理（按行索引读 x）</td><td class="r">0.131</td><td class="r">0.29 s</td><td>同上；未定价是否拖慢 NAX tile 装载</td></tr>
+          <tr><td>combine + unsort 折进 w2 尾处理</td><td class="r">0.162</td><td class="r">0.36 s</td><td>已从 5 个 kernel 合成 1 个；再并进 w2 要跨 TG 归约，和 decode 侧同一个问题</td></tr>
+          <tr><td>排序（mbsort、partition 等）、top-k、router</td><td class="r">0.109</td><td class="r">0.24 s</td><td>小，且排序是分组 GEMM 的前提</td></tr>
+          <tr class="total"><td>MoE 胶水合计</td><td class="r">0.709</td><td class="r">1.56 s</td><td>全部消掉的上界</td></tr>
+          <tr><td>非融合：专家 GEMM 从 79% 提到 90% matmul 锚点</td><td class="r">−0.85</td><td class="r">1.9 s</td><td>6.918 s @ 90.5 TFLOP/s → 103 TFLOP/s；同样要动 NAX kernel</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="fig" id="details">
+  <div class="fig-head">
+    <span class="k">附录</span>
+    <h2>细节</h2>
+  </div>
+
+  <details id="appA">
+    <summary>A. 融合开关清单 <span class="sub">MoE 相关的已开启 / 已拒绝，以及其余已开启的融合</span></summary>
+    <div class="body">
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>开关</th><th>路径</th><th>融合了什么</th><th>实测</th><th>状态</th></tr></thead>
+          <tbody>
+            <tr><td><code>route_topk</code></td><td>decode / verify</td><td>sigmoid + bias + top-8 + 重归一化，一个 kernel（stock 是 sigmoid、argpartition、take_along_axis、sum、除法）</td><td>3.79 µs / 访问</td><td><span class="pill on">开</span></td></tr>
+            <tr><td><code>V_DEDUP_EXPERTS</code></td><td>verify</td><td>专家 gather qmv 改成 tile-major 派发，重复的 (行, 专家) 对（30–32%）从 cache 重读；每对与 <code>gather_qmm</code> bit-equal</td><td>见 T11：0.97–1.00×</td><td><span class="pill on">开</span></td></tr>
+            <tr><td><code>G_MOE</code></td><td>decode / verify</td><td>w13 post-scale gather + 乘 + scale 并进 SwiGLU；w2 post-scale gather + 路由权重乘 + f32 积 + top-k Sum + cast 合成一个 combine</td><td>2663 → 2347 原语；e1k TPOT +3.45%；2.42 µs / 去掉的 dispatch</td><td><span class="pill on">开</span></td></tr>
+            <tr><td><code>R2_SWIGLU_EPI</code>（含 MXFP8）</td><td>decode / verify</td><td>w13 qmv 与 SwiGLU 一个 launch（SwiGLU 作为 simdgroup 自己 (gate, up) 行的尾处理）</td><td>每次 verify 少 48 个 launch；+0.287%；≈ 1.1 µs / launch（先验价的约 1/5）</td><td><span class="pill on">开</span></td></tr>
+            <tr><td><code>PC_CONST</code></td><td>decode / verify</td><td><code>gather_qmm</code> 的 lhs 索引 arange 改为常量</td><td>每 decode 步少 96 个 Arange kernel</td><td><span class="pill on">开</span></td></tr>
+            <tr><td><code>V_ROUTER_W16</code></td><td>verify</td><td>router FP32 gemv 改读 exact BF16 拷贝（延迟优化，不是融合）</td><td>e1k TPOT +1.08%</td><td><span class="pill on">开</span></td></tr>
+            <tr><td><code>P_FUSED_COMBINE</code></td><td>prefill</td><td>sorted 路线的 combine：unsort gather + FP32 加权 top-k 求和 + cast，5 个 kernel → 1</td><td>0.149 s / e100k</td><td><span class="pill on">开</span></td></tr>
+            <tr><td><code>P_SWIGLU_V4</code></td><td>prefill</td><td>post-scale + softcap SwiGLU，向量化单 pass（NVFP4 与 MXFP8）</td><td>0.307 s / e100k</td><td><span class="pill on">开</span></td></tr>
+            <tr><td>去重 “owner” 变体</td><td>verify</td><td>每个专家的权重只读一次，累加所有选中它的行</td><td>字节 −30%，但 48 个专家块 6.36 → 9.21 ms</td><td><span class="pill off">拒绝</span></td></tr>
+            <tr><td><code>FUSED_VISIT</code>（Rung 2a）</td><td>decode</td><td>整个 visit 融合成一个</td><td>固定窗口 SDPA 舍入不同，token 18 处分叉；TPOT 20.8–21.2 vs 19.8–19.95 ms</td><td><span class="pill off">拒绝</span></td></tr>
+            <tr><td><code>T_WHOLE_VISIT</code>（Rung B）</td><td>decode</td><td>sliding 层整 visit 编译包络（attention 在内）</td><td>eval 18.58 vs 17.79 ms，更慢</td><td><span class="pill off">拒绝</span></td></tr>
+            <tr><td><code>G_XSTRIDE</code></td><td>verify</td><td>attention pass 1 按 stride 读 q / rel / sinks，去掉三个 contiguous 拷贝</td><td>0.56 µs / 去掉的原语（门槛 1.5 µs）；e100k 慢 0.83%</td><td><span class="pill off">拒绝</span></td></tr>
+            <tr><td><code>G_XSTACK</code></td><td>verify</td><td>loop 控制器输入改为 attn_res 混合结果的视图</td><td>3.1 µs / 原语，但 5 对里有 1 对为负</td><td><span class="pill off">拒绝</span></td></tr>
+            <tr><td>常驻 megakernel（rec 方案）</td><td>decode</td><td>整步一个 dispatch，阶段之间核内同步</td><td>双 die 普通 store 跨 die 不可见</td><td><span class="pill na">延后</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <h4>其余已开启的融合 / 原语削减（非 MoE）</h4>
+      <p><b>decode / verify：</b><code>S_COMPILED_DECODE</code>、<code>V_VERIFY_ENVELOPE</code>、<code>V_SPLIT_SUBMIT</code>、<code>PC_CUTS / CONV / RMS / WCAST</code>、<code>G_VIEWS / FOLD / CONVF / CLIP / RMS / CONV / XGATE / LTAIL</code>、<code>V_LM_PERM</code>、<code>V_ATTNRES_REGS</code>、<code>V_MIX_BF16</code>、<code>V_INPROJ_WIDE</code>、<code>V_XATTN / ROWS / STAGE</code>、<code>V_HEAD_SCREEN</code>。<b>prefill：</b><code>P_FUSED_CONV / MIX / EPI</code>、<code>P_MIX_TAIL_RMS</code>、<code>P_MIX_HEAD_OPT</code>、<code>FULL_NAX</code>。</p>
+      <p>verify 原语数：2844 →（<code>G_VIEWS / MOE / CONVF / FOLD</code>，每个 2.4–4.2 µs）1883 → 1642（当前 tip，L = 2/3/4 相同）。去掉一个原语的接受门槛是 1.5 µs；已接受的单元实测 2.4–3.1 µs，被拒的 <code>G_XSTRIDE</code> 只有 0.56 µs。</p>
+    </div>
+  </details>
+
+  <details>
+    <summary>B. 双 die 可见性证据 <span class="sub">为什么跨阶段融合必须走原子</span></summary>
+    <div class="body">
+      <p>2026-11-26 在空闲的盒子上、持加速器锁运行（<code>evidence/rec-dual-die-barrier/</code>）：</p>
+      <ul>
+        <li>屏障本身总能完成，8–160 个 TG × 256 线程都行，同时驻留不是问题。</li>
+        <li>普通与 volatile 的 device store：G = 8 时 0 错误；G ≥ 16 时一半的跨组读取在整个 dispatch 内（50 个阶段）都读到旧值，失败的 (读者, 写者) 对恰好分成两个等大的组（8|8、40|40、80|80），这是两个 die 的特征。</li>
+        <li>同样的槽位改用 <code>atomic_store_explicit</code> / <code>atomic_load_explicit</code>：G = 8、16、80、160 全部 0 错误。</li>
+        <li>核内单调屏障 1.0–2.8 µs（16–128 个 TG 时 1.4–1.9 µs），对照依赖 dispatch 边界中位数 1.54 µs。</li>
+        <li>引擎当前唯一的 dispatch 内跨 TG 交换是 lm_head screen 的候选列表，已经用原子实现。</li>
+      </ul>
+    </div>
+  </details>
+
+  <details>
+    <summary>C. 原始数据 <span class="sub">每次访问的链、kernel 之后的边界、探针、prefill 头部 kernel</span></summary>
+    <div class="body">
+      <h4>NVFP4 访问链（e1k，tip dd4cfdf3，xctrace shader 表，中位数）</h4>
+<pre>complete recorded NVFP4 MoE chains: 4375 (per cycle 31.9 of 44 visits)
+  router         2.83 us   gap ->  1.25 us
+  topk           3.79 us   gap ->  1.17 us
+  w13+swiglu    57.83 us   gap ->  4.58 us
+  w2            39.54 us   gap ->  4.62 us
+  combine        1.25 us
+  gap before router 1.17 us, after combine 1.92 us
+per visit: kernels 105.3 us + internal gaps 11.6 us + entry gap 1.2 us = 118.0 us</pre>
+      <h4>kernel 之后的边界，按前一个 kernel 分组（e1k verify，节选）</h4>
+<pre>previous kernel                                    n/cyc   dur us   gap us
+gather_qmv_tile_swiglu (MXFP8, 8_32)                 4.0     92.2     5.88
+gather_qmv_tile_swiglu (NVFP4, 4_16)                43.6     57.9     4.92
+gather_qmv_tile (MXFP8 w2)                           3.0     49.5     4.88
+wide_gemv (in_proj)                                 19.8     48.8     5.04
+gather_qmv_tile (NVFP4 w2)                          33.4     39.6     4.67
+multirow_gemv 3x2304x8600                           19.9     36.2     4.92
+multirow_gemv 3x3072x2304                           47.6     15.5     2.12
+xattn_pass1_rows_xr                                  7.9      9.0     1.83
+kernels &gt;= 20 us: weighted median gap 4.84 us over 143.8 dispatches/cycle (≈ 0.70 ms)
+kernels &lt;  5 us: weighted median gap 2.48 us over 721.5 dispatches/cycle (≈ 1.79 ms)</pre>
+      <h4>边界探针（<code>boundary_vs_grid.py</code>，N = 256）</h4>
+<pre>grid TG   threads    dep us/dispatch   indep us/dispatch   boundary us
+     1        256         6.58               1.97              4.61
+     4       1024         4.01               2.17              1.85
+    16       4096         3.10               2.19              0.91
+    64      16384         3.10               2.06              1.04
+   256      65536         3.17               2.51              0.67
+  1024     262144         4.31               2.60              1.72
+  4096    1048576         8.04               5.60              2.44
+ 13824    3538944        22.91              15.31              7.60</pre>
+      <h4>e100k prefill 头部 kernel（窗口命名 20.757 s）</h4>
+<pre>6.174 s  29.7%  x4797  nvfp4_gather_qmm_rhs_nax (bm64 bn64 bk64)
+0.617 s   3.0%  x 435  mxfp8_gather_qmm_rhs_nax
+0.283 s   1.4%  x2248  prefill_moe_swiglu_v4 (NVFP4)
+0.149 s   0.7%  x2250  moe_combine_sorted
+0.131 s   0.6%  x2465  gather_front
+0.117 s   0.6%  x 102  nvfp4_gather_qmm_rhs_nax (bm32)
+0.056 s   0.3%  x4805  sort_mbsort
+0.024 s   0.1%  x 200  prefill_moe_swiglu_v4 (MXFP8)
+0.019 s   0.1%  x4891  partition_mbsort
+experts gather_qmm total 6.918 s -&gt; 90.5 TFLOP/s on 102400 tok x 6.115 GFLOP/tok</pre>
+    </div>
+  </details>
+
+  <details>
+    <summary>D. 来源与复现 <span class="sub">只读分析，没有改引擎、没有提交 kernel</span></summary>
+    <div class="body">
+      <ul>
+        <li>追踪：<code>native-s4-attainable-roofline-a</code> 的 e1k 与 e100k shader 捕获（exact dd4cfdf3），用 <code>moe_attr.py</code>（本目录）按 MoE 阶段归类，结果在 <code>data/e1k.json</code>、<code>data/e100k.json</code>、<code>data/visit-chain.*</code>、<code>data/gap-after.txt</code>、<code>data/prefill-moe.txt</code>。</li>
+        <li>边界探针：<code>boundary_vs_grid.py</code>（本目录），持 <code>/tmp/enginetailor-metal.lock</code> 运行，结果 <code>data/boundary_vs_grid.json</code>。</li>
+        <li>可达屋顶线、周期瀑布、suite 周期数：<code>../attainable-roofline-20261126/attainable.json</code>（T11）。</li>
+        <li>双 die 证据：<code>../rec-dual-die-barrier/README.md</code>。</li>
+        <li>开关的实测与裁决：<code>enginetailor/models/inkling2/vendor/model_impl.py</code>、<code>kernels.py</code>、<code>fused_glue.py</code> 中各开关的 VERDICT 注释（tip dd4cfdf3）。</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+</div>
+
+<div class="tip" id="tip" hidden></div>
+
+<script>
+(function () {
+  const NS = "http://www.w3.org/2000/svg";
+  function el(tag, attrs, parent) {
+    const n = document.createElementNS(NS, tag);
+    for (const k in attrs || {}) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+  function txt(parent, x, y, s, cls, anchor) {
+    const t = el("text", { x: x, y: y, class: "t " + (cls || ""), "text-anchor": anchor || "start" }, parent);
+    t.textContent = s;
+    return t;
+  }
+  function svgIn(host, w, h) {
+    host.innerHTML = "";
+    return el("svg", { width: w, height: h, viewBox: "0 0 " + w + " " + h }, host);
+  }
+  const fmt = (v, d) => Number(v).toFixed(d);
+
+  /* tooltip */
+  const tip = document.getElementById("tip");
+  function bindTip(node, html) {
+    node.classList.add("hov");
+    const show = (e) => {
+      tip.innerHTML = html; tip.hidden = false;
+      const pad = 14, r = tip.getBoundingClientRect();
+      let x = e.clientX + pad, y = e.clientY + pad;
+      if (x + r.width > window.innerWidth - 8) x = e.clientX - r.width - pad;
+      if (y + r.height > window.innerHeight - 8) y = e.clientY - r.height - pad;
+      tip.style.left = Math.max(8, x) + "px"; tip.style.top = Math.max(8, y) + "px";
+    };
+    node.addEventListener("pointermove", show);
+    node.addEventListener("pointerdown", show);
+    node.addEventListener("pointerleave", () => { tip.hidden = true; });
+  }
+  document.addEventListener("scroll", () => { tip.hidden = true; }, { passive: true });
+
+  /* ---------- Figure 1: cycle stacked bar ---------- */
+  const CYCLE = [
+    { k: "MoE kernel", v: 5.229, c: "f-moe", note: "48 次访问的 kernel 时间" },
+    { k: "MoE 阶段边界", v: 0.620, c: "f-gap", note: "48 次访问内的依赖 dispatch 边界" },
+    { k: "其他 kernel", v: 6.128, c: "f-other", note: "attention、稠密投影、lm_head、draft、胶水" },
+    { k: "其他边界（命令缓冲内）", v: 2.822, c: "f-hatch", note: "非 MoE 的依赖 dispatch 边界与首尾" },
+    { k: "CB 间空闲 / 主机", v: 0.980, c: "f-idle", note: "命令缓冲之间 GPU 空闲（commit policy 由 harness 决定）" }
+  ];
+  function drawCycle() {
+    const host = document.getElementById("c-cycle");
+    const W = host.clientWidth, H = 96, L = 0, R = 0, top = 28, bh = 34;
+    const s = svgIn(host, W, H);
+    const total = CYCLE.reduce((a, b) => a + b.v, 0);
+    const sx = (v) => (v / total) * (W - L - R);
+    let x = L;
+    CYCLE.forEach((d, i) => {
+      const w = sx(d.v);
+      const r = el("rect", { x: x, y: top, width: Math.max(1, w - 2), height: bh, rx: 3, class: d.c }, s);
+      bindTip(r, d.k + "<br><b>" + fmt(d.v, 3) + " ms</b> · " + fmt(100 * d.v / total, 1) + "% · " + fmt(d.v * 14.315, 1) + " s suite<br>" + d.note);
+      if (w > 64 && (d.c === "f-moe" || d.c === "f-other")) txt(s, x + 8, top + bh / 2 + 4, fmt(d.v, 2) + " ms", "m " + (d.c === "f-moe" ? "on-moe" : "ink"));
+      x += w;
+    });
+    // bracket over the MoE visits (kernel + boundary)
+    const mw = sx(5.229 + 0.620);
+    el("path", { d: "M1 " + (top - 6) + " V" + (top - 12) + " H" + (mw - 3) + " V" + (top - 6), class: "lead", fill: "none" }, s);
+    txt(s, 2, top - 16, "MoE 访问 5.85 ms（37.1%）", "ink");
+    // label for the MoE boundary slice
+    const bx = sx(5.229) + sx(0.620) / 2;
+    el("line", { x1: bx, y1: top + bh + 2, x2: bx, y2: top + bh + 12, class: "lead" }, s);
+    txt(s, Math.min(bx, W - 4), top + bh + 25, "MoE 边界 0.62 ms", "m", bx > W - 120 ? "end" : "middle");
+    txt(s, W - 2, top + bh + 25, "15.78 ms", "m mut", "end");
+  }
+
+  /* ---------- Figure 2: visit timeline ---------- */
+  const ROWS = [
+    { name: "NVFP4", sub: "L0–19 · ×44", segs: [
+      ["g", "进入边界", 1.166], ["k", "router", 2.834], ["g", "router→top-k", 1.25], ["k", "top-k", 3.792],
+      ["g", "top-k→w13", 1.167], ["k", "w13+SwiGLU", 57.833], ["g", "w13→w2", 4.583], ["k", "w2", 39.542],
+      ["g", "w2→combine", 4.625], ["k", "combine", 1.25]] },
+    { name: "MXFP8", sub: "L20–23 · ×4", segs: [
+      ["g", "进入边界", 1.166], ["k", "router*", 2.834], ["g", "router→top-k*", 1.25], ["k", "top-k*", 3.792],
+      ["g", "top-k→w13*", 1.167], ["k", "w13+SwiGLU", 92.2], ["g", "w13→w2", 5.88], ["k", "w2", 49.5],
+      ["g", "w2→combine", 4.88], ["k", "combine*", 1.25]] }
+  ];
+  function drawVisit() {
+    const host = document.getElementById("c-visit");
+    const W = host.clientWidth;
+    const narrow = W < 560;
+    const LW = narrow ? 64 : 92, R = 54, rowH = 92, bh = 26, H = 30 + rowH * ROWS.length + 26;
+    const s = svgIn(host, W, H);
+    const xmax = 170;
+    const sx = (v) => LW + (v / xmax) * (W - LW - R);
+    // grid
+    for (let t = 0; t <= xmax; t += 20) {
+      el("line", { x1: sx(t), y1: 18, x2: sx(t), y2: H - 22, class: "grid" }, s);
+      if (!narrow || t % 40 === 0) txt(s, sx(t), H - 6, String(t), "m mut", "middle");
+    }
+    txt(s, W - 2, H - 6, "µs", "m mut", "end");
+    ROWS.forEach((row, ri) => {
+      const top = 46 + ri * rowH;
+      txt(s, 0, top + 11, row.name, "ink");
+      txt(s, 0, top + 26, narrow ? row.sub.split("·")[1].trim() : row.sub, "m mut");
+      let t = 0, kSum = 0, gSum = 0;
+      row.segs.forEach(([kind, name, d]) => {
+        const x0 = sx(t), x1 = sx(t + d);
+        const w = Math.max(1.2, x1 - x0 - (kind === "k" ? 1 : 0));
+        const r = el("rect", { x: x0, y: top, width: w, height: bh, rx: kind === "k" && w > 6 ? 3 : 0, class: kind === "k" ? "f-moe" : "f-gap" }, s);
+        bindTip(r, name + "<br><b>" + fmt(d, 2) + " µs</b>" + (kind === "g" ? "（依赖 dispatch 边界）" : "") + (name.indexOf("*") >= 0 ? "<br>* 按 NVFP4 中位数假设" : ""));
+        if (kind === "k") kSum += d; else gSum += d;
+        // labels inside the two expert kernels
+        if (kind === "k" && (name === "w13+SwiGLU" || name === "w2")) {
+          const lab = (w > 110 ? name + " " : (w > 40 ? "" : null));
+          if (lab !== null) txt(s, x0 + 6, top + bh / 2 + 4, lab + fmt(d, 1), "m on-moe");
+        }
+        // big boundaries labelled below
+        if (kind === "g" && d > 4) {
+          const cx = (x0 + x1) / 2;
+          el("line", { x1: cx, y1: top + bh + 2, x2: cx, y2: top + bh + 9, class: "lead" }, s);
+          txt(s, cx, top + bh + 21, fmt(d, 1), "m", "middle");
+        }
+        t += d;
+      });
+      // small kernels labelled above (first row only)
+      if (ri === 0 && !narrow) {
+        const cR = sx(1.166 + 2.834 / 2), cT = sx(1.166 + 2.834 + 1.25 + 3.792 / 2), cC = sx(t - 1.25 / 2);
+        el("path", { d: "M" + cR + " " + (top - 2) + " V" + (top - 10) + " H" + (cR - 6), class: "lead", fill: "none" }, s);
+        txt(s, cR - 9, top - 6, "router 2.8", "m", "end");
+        el("path", { d: "M" + cT + " " + (top - 2) + " V" + (top - 10) + " H" + (cT + 6), class: "lead", fill: "none" }, s);
+        txt(s, cT + 9, top - 6, "top-k 3.8", "m", "start");
+        el("path", { d: "M" + cC + " " + (top - 2) + " V" + (top - 10) + " H" + (cC - 6), class: "lead", fill: "none" }, s);
+        txt(s, cC - 9, top - 6, "combine 1.3", "m", "end");
+      }
+      txt(s, sx(t) + 6, top + bh / 2 + 4, fmt(t, 1), "m ink");
+      if (!narrow) txt(s, sx(t) + 6, top + bh + 21, "边界 " + fmt(gSum, 1), "m mut", "start");
+    });
+  }
+
+  /* ---------- Figure 3: roofline ---------- */
+  const PTS = [
+    // [label, MB per dispatch, GB/s, group, attainable GB/s (experts only)]
+    ["专家 w13+SwiGLU NVFP4", 50.02, 839.1, "moe", 837.0],
+    ["专家 w2 NVFP4", 25.01, 612.1, "moe", 595.5],
+    ["专家 w13+SwiGLU MXFP8", 91.71, 956.6, "moe", 935.9],
+    ["专家 w2 MXFP8", 45.85, 895.4, "moe", 864.5],
+    ["router BF16", 0.59, 204.0, "moe", null],
+    ["wide in_proj", 39.63, 788.6, "o"], ["dense in_proj", 39.63, 1074.2, "o"],
+    ["q_proj（full）", 30.19, 1131.1, "o"], ["kv_proj（full）", 4.87, 817.0, "o"],
+    ["o_proj", 14.16, 872.9, "o"], ["loop-mix down", 1.18, 499.5, "o"], ["loop-mix gates", 1.18, 726.2, "o"],
+    ["lm_head q8 screen", 506.58, 1117.4, "o"], ["draft q4 head", 260.53, 1072.3, "o"],
+    ["draft q4 fold", 28.95, 767.7, "o"], ["draft rnn proj", 7.87, 427.2, "o"],
+    ["draft attention", 2.13, 132.9, "o"], ["target xattn（e1k）", 2.14, 286.9, "o"]
+  ];
+  function drawRoof() {
+    const host = document.getElementById("c-roof");
+    const W = host.clientWidth, narrow = W < 560;
+    const H = narrow ? 300 : 360, ml = 46, mr = 12, mt = 14, mb = 34;
+    const s = svgIn(host, W, H);
+    const lx0 = Math.log10(0.35), lx1 = Math.log10(900), ymax = 1250;
+    const sx = (mb_) => ml + (Math.log10(mb_) - lx0) / (lx1 - lx0) * (W - ml - mr);
+    const sy = (g) => mt + (1 - g / ymax) * (H - mt - mb);
+    [0, 200, 400, 600, 800, 1000, 1200].forEach((g) => {
+      el("line", { x1: ml, y1: sy(g), x2: W - mr, y2: sy(g), class: "grid" }, s);
+      txt(s, ml - 6, sy(g) + 4, String(g), "m mut", "end");
+    });
+    const xt = narrow ? [0.5, 1, 5, 10, 50, 100, 500] : [0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500];
+    xt.forEach((v) => {
+      el("line", { x1: sx(v), y1: mt, x2: sx(v), y2: H - mb, class: "grid" }, s);
+      txt(s, sx(v), H - mb + 16, String(v), "m mut", "middle");
+    });
+    txt(s, W - mr, H - 4, "MB / dispatch（对数）", "mut", "end");
+    txt(s, ml, mt - 2 + 0, "GB/s", "m mut", "start").setAttribute("y", mt + 10);
+    // DRAM band + line
+    el("rect", { x: ml, y: sy(1110), width: W - ml - mr, height: sy(1033) - sy(1110), style: "fill: var(--rule-2)" }, s);
+    el("line", { x1: ml, y1: sy(1088.7), x2: W - mr, y2: sy(1088.7), style: "stroke: var(--ink-2); stroke-width: 2" }, s);
+    // dispatch-aware attainable curve
+    let d = "";
+    for (let i = 0; i <= 160; i++) {
+      const lmb = lx0 + (lx1 - lx0) * i / 160, mbv = Math.pow(10, lmb), S = mbv * 1e6;
+      const t = S <= 25e6 ? (6.25e-6 + S / 1070.4e9) : (7.62e-6 + S / 1099.7e9);
+      const g = S / t / 1e9;
+      d += (i ? "L" : "M") + sx(mbv).toFixed(1) + " " + sy(g).toFixed(1);
+    }
+    el("path", { d: d, fill: "none", style: "stroke: var(--ink-2); stroke-width: 1.5; stroke-dasharray: 5 4" }, s);
+    // others first
+    PTS.filter((p) => p[3] === "o").forEach((p) => {
+      const c = el("circle", { cx: sx(p[1]), cy: sy(p[2]), r: 4.5, class: "f-other", style: "stroke: var(--surface); stroke-width: 2" }, s);
+      const hit = el("circle", { cx: sx(p[1]), cy: sy(p[2]), r: 10, class: "hit" }, s);
+      bindTip(hit, p[0] + "<br><b>" + fmt(p[2], 0) + " GB/s</b> · " + fmt(p[1], 2) + " MB / dispatch");
+    });
+    PTS.filter((p) => p[3] === "moe").forEach((p) => {
+      if (p[4]) el("circle", { cx: sx(p[1]), cy: sy(p[4]), r: 8.5, fill: "none", style: "stroke: var(--moe); stroke-width: 1.5" }, s);
+      el("circle", { cx: sx(p[1]), cy: sy(p[2]), r: 5, class: "f-moe", style: "stroke: var(--surface); stroke-width: 2" }, s);
+      const hit = el("circle", { cx: sx(p[1]), cy: sy(p[2]), r: 11, class: "hit" }, s);
+      bindTip(hit, p[0] + "<br><b>" + fmt(p[2], 0) + " GB/s</b> · " + fmt(p[1], 2) + " MB / dispatch" +
+        (p[4] ? "<br>并行度受限可达 " + fmt(p[4], 0) + " GB/s → " + fmt(p[4] / p[2], 3) + "×（实测时间 / 可达时间）" : ""));
+    });
+    // direct labels (MoE + two anchors)
+    const lab = (p, dx, dy, anchor) => txt(s, sx(p[1]) + dx, sy(p[2]) + dy, narrow ? p[0].replace("专家 ", "").replace("+SwiGLU", "").replace(" BF16", "") : p[0], "", anchor);
+    lab(PTS[0], 14, 18, "start");
+    lab(PTS[3], -14, -8, "end");
+    lab(PTS[1], -12, 4, "end");
+    lab(PTS[2], 12, 4, "start");
+    lab(PTS[4], 10, 4, "start");
+    lab(PTS[12], -10, -10, "end");
+    txt(s, narrow ? ml + 4 : sx(1.2), sy(1088.7) - 7, "DRAM 1089 GB/s", "mut");
+    if (!narrow) txt(s, sx(9), sy(500), "依赖 dispatch 可达", "mut", "start");
+  }
+
+  /* ---------- Figure 4: boundary vs grid ---------- */
+  const PROBE = [[1, 4.607], [4, 1.847], [16, 0.907], [64, 1.039], [256, 0.669], [1024, 1.719], [4096, 2.437], [13824, 7.595]];
+  function drawGrid() {
+    const host = document.getElementById("c-grid");
+    const W = host.clientWidth, narrow = W < 560;
+    const H = 260, ml = 40, mr = 14, mt = 14, mb = 34;
+    const s = svgIn(host, W, H);
+    const lx1 = Math.log10(20000);
+    const sx = (g) => ml + Math.log10(g) / lx1 * (W - ml - mr);
+    const sy = (u) => mt + (1 - u / 8.5) * (H - mt - mb);
+    [0, 2, 4, 6, 8].forEach((u) => {
+      el("line", { x1: ml, y1: sy(u), x2: W - mr, y2: sy(u), class: "grid" }, s);
+      txt(s, ml - 6, sy(u) + 4, String(u), "m mut", "end");
+    });
+    PROBE.forEach(([g]) => {
+      if (narrow && [4, 64, 1024, 4096].indexOf(g) >= 0) return;
+      txt(s, sx(g), H - mb + 16, String(g), "m mut", "middle");
+    });
+    txt(s, W - mr, H - 4, "每个 dispatch 的 threadgroup 数（对数）", "mut", "end");
+    txt(s, ml, mt + 10, "µs", "m mut");
+    // measured references
+    [[4.6, "专家 kernel 之后 4.6 µs"], [1.2, "小 kernel 之后 1.2 µs"]].forEach(([u, l]) => {
+      el("line", { x1: ml, y1: sy(u), x2: W - mr, y2: sy(u), style: "stroke: var(--gap); stroke-width: 2; stroke-dasharray: 2 4" }, s);
+      txt(s, sx(narrow ? 18 : 20), sy(u) - 6, narrow ? "实测 " + u + " µs" : "实测：" + l, "");
+    });
+    // expert grid marker
+    el("line", { x1: sx(6912), y1: mt, x2: sx(6912), y2: H - mb, style: "stroke: var(--moe); stroke-width: 1.5; stroke-dasharray: 4 3" }, s);
+    txt(s, sx(6912) - 6, mt + 12, narrow ? "专家 6912 TG" : "专家 kernel 6912 TG", "", "end");
+    // probe line
+    let d = "";
+    PROBE.forEach(([g, u], i) => { d += (i ? "L" : "M") + sx(g).toFixed(1) + " " + sy(u).toFixed(1); });
+    el("path", { d: d, fill: "none", style: "stroke: var(--ink-2); stroke-width: 2" }, s);
+    PROBE.forEach(([g, u]) => {
+      el("circle", { cx: sx(g), cy: sy(u), r: 4.5, style: "fill: var(--ink-2); stroke: var(--surface); stroke-width: 2" }, s);
+      const hit = el("circle", { cx: sx(g), cy: sy(u), r: 11, class: "hit" }, s);
+      bindTip(hit, g + " 个 TG × 256 线程<br>每个依赖边界 <b>" + fmt(u, 2) + " µs</b>");
+      if ([16, 256, 4096, 13824, 1].indexOf(g) >= 0) {
+        const left = g === 13824 || g === 4096;
+        txt(s, sx(g) + (left ? -9 : (g === 1 ? 8 : 0)), sy(u) + (g === 256 || g === 16 ? 18 : (left ? 4 : -10)), fmt(u, 2), "m ink", left ? "end" : (g === 1 ? "start" : "middle"));
+      }
+    });
+  }
+
+  /* ---------- Figure 5: prefill bars ---------- */
+  const PRE = [
+    ["专家 GEMM（NAX gather_qmm）", 6.918, "f-moe"], ["稠密 GEMM", 4.289, "f-other"],
+    ["full attention（NAX）", 3.881, "f-other"], ["sliding attention（flash_banded）", 2.549, "f-other"],
+    ["其他胶水", 2.412, "f-other"], ["MoE 胶水", 0.709, "f-gap"]
+  ];
+  const GLUE = [
+    ["SwiGLU v4（post-scale + softcap）", 0.307], ["排序 + gather_front", 0.226],
+    ["combine + unsort", 0.162], ["top-k", 0.0127], ["router", 0.0016]
+  ];
+  function bars(hostId, rows, unitMax, title, total) {
+    const host = document.getElementById(hostId);
+    const W = host.clientWidth, narrow = W < 560;
+    const lw = narrow ? 0 : 230, rowH = narrow ? 44 : 30, bh = 16, top = title ? 26 : 6;
+    const H = top + rows.length * rowH + 4, vr = 112;
+    const s = svgIn(host, W, H);
+    if (title) txt(s, 0, 15, title, "ink");
+    const sx = (v) => (v / unitMax) * (W - lw - vr);
+    rows.forEach((r, i) => {
+      const y = top + i * rowH + (narrow ? 20 : 4);
+      if (narrow) txt(s, 0, y - 6, r[0], ""); else txt(s, lw - 10, y + bh / 2 + 4, r[0], "", "end");
+      const w = Math.max(2, sx(r[1]));
+      const b = el("rect", { x: lw, y: y, width: w, height: bh, rx: 3, class: r[2] || "f-gap" }, s);
+      const share = total ? " · " + fmt(100 * r[1] / total, 1) + "%" : "";
+      bindTip(b, r[0] + "<br><b>" + fmt(r[1], 3) + " s</b>" + share + " / e100k 一次 prefill");
+      txt(s, lw + w + 8, y + bh / 2 + 4, (r[1] < 0.1 ? fmt(r[1] * 1000, 1) + " ms" : fmt(r[1], 3) + " s") + share, "m ink");
+    });
+  }
+  function drawPrefill() {
+    bars("c-prefill", PRE, 7.2, "按类（s，命名合计 20.76 s）", 20.757);
+    bars("c-glue", GLUE, 0.32, "MoE 胶水 0.709 s 的拆分（s，刻度与上图不同）", 0);
+  }
+
+  function drawAll() { drawCycle(); drawVisit(); drawRoof(); drawGrid(); drawPrefill(); }
+  drawAll();
+  let raf = 0, lastW = 0;
+  const ro = new ResizeObserver(() => {
+    const w = document.querySelector(".frame").clientWidth;
+    if (w === lastW) return; lastW = w;
+    cancelAnimationFrame(raf); raf = requestAnimationFrame(drawAll);
+  });
+  ro.observe(document.querySelector(".wrap"));
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawAll);
+})();
+</script>

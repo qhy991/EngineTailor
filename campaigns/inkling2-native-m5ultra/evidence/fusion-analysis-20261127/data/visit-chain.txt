@@ -1,0 +1,8 @@
+complete recorded NVFP4 MoE chains: 4375 (per cycle 31.9 of 44 visits)
+  router         2.83 us   gap ->  1.25 us
+  topk           3.79 us   gap ->  1.17 us
+  w13+swiglu    57.83 us   gap ->  4.58 us
+  w2            39.54 us   gap ->  4.62 us
+  combine        1.25 us
+  gap before router 1.17 us, after combine 1.92 us
+per visit: kernels 105.3 us + internal gaps 11.6 us + entry gap 1.2 us = 118.0 us

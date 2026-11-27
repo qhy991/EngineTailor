@@ -1,0 +1,106 @@
+{
+ "capture": "e1k",
+ "cycles": 137,
+ "decode": {
+  "norm": 137,
+  "total_named_ms": 11.739555189781022,
+  "stages": {
+   "0p sort/gather (prefill)": {
+    "ms": 0.00511224817518244,
+    "dispatches": 3.8905109489051095,
+    "median_gap_us": 1.333
+   },
+   "1 router gemv": {
+    "ms": 0.1342362043795621,
+    "dispatches": 47.92700729927007,
+    "median_gap_us": 1.125
+   },
+   "2 route_topk": {
+    "ms": 0.18663064963504322,
+    "dispatches": 49.74452554744526,
+    "median_gap_us": 1.25
+   },
+   "3 experts w13+swiglu": {
+    "ms": 2.9569463503649653,
+    "dispatches": 49.76642335766423,
+    "median_gap_us": 1.167
+   },
+   "3p swiglu v4 (prefill)": {
+    "ms": 8.576642335766424e-05,
+    "dispatches": 0.0072992700729927005,
+    "median_gap_us": null
+   },
+   "3p/4p experts gather_qmm (prefill)": {
+    "ms": 0.013373788321167883,
+    "dispatches": 0.021897810218978103,
+    "median_gap_us": 9.291
+   },
+   "4 experts w2": {
+    "ms": 1.4657030145985452,
+    "dispatches": 36.81021897810219,
+    "median_gap_us": 4.625
+   },
+   "5 combine (rows)": {
+    "ms": 0.06696629197080434,
+    "dispatches": 47.42335766423358,
+    "median_gap_us": 4.958
+   },
+   "5p combine+unsort (prefill)": {
+    "ms": 0.0002363138686131387,
+    "dispatches": 0.0072992700729927005,
+    "median_gap_us": 0.75
+   }
+  }
+ },
+ "prefill": {
+  "norm": 1,
+  "total_named_ms": 599.904512,
+  "stages": {
+   "0p sort/gather (prefill)": {
+    "ms": 6.449827000000004,
+    "dispatches": 870.0,
+    "median_gap_us": 2.458
+   },
+   "1 router gemv": {
+    "ms": 1.5810919999999995,
+    "dispatches": 576.0,
+    "median_gap_us": 1.167
+   },
+   "2 route_topk": {
+    "ms": 3.3873309999999788,
+    "dispatches": 863.0,
+    "median_gap_us": 1.25
+   },
+   "3 experts w13+swiglu": {
+    "ms": 38.83607799999997,
+    "dispatches": 770.0,
+    "median_gap_us": 1.208
+   },
+   "3p swiglu v4 (prefill)": {
+    "ms": 6.166373999999999,
+    "dispatches": 91.0,
+    "median_gap_us": 16.958
+   },
+   "3p/4p experts gather_qmm (prefill)": {
+    "ms": 210.026871,
+    "dispatches": 204.0,
+    "median_gap_us": 3.792
+   },
+   "4 experts w2": {
+    "ms": 16.910221999999997,
+    "dispatches": 440.0,
+    "median_gap_us": 4.709
+   },
+   "5 combine (rows)": {
+    "ms": 1.0465759999999908,
+    "dispatches": 736.0,
+    "median_gap_us": 5.083
+   },
+   "5p combine+unsort (prefill)": {
+    "ms": 2.4308739999999998,
+    "dispatches": 95.0,
+    "median_gap_us": 1.75
+   }
+  }
+ }
+}

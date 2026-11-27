@@ -1,0 +1,16 @@
+e100k prefill window (tip dd4cfdf3, capture native-s4-attainable-roofline-a-e100k-1): named 20.757 s, span 25.72 s
+  6.174 s   29.7%  x  4797  med    993.7 us  nvfp4_gather_qmm_rhs_nax_nt_bfloat16_t_gs_16_b_4_bm_64_bn_64_bk_64_wm_2_wn_2_align_N_t_align
+  0.617 s    3.0%  x   435  med   1073.7 us  mxfp8_gather_qmm_rhs_nax_nt_bfloat16_t_gs_32_b_8_bm_64_bn_64_bk_64_wm_2_wn_2_align_N_t_align
+  0.283 s    1.4%  x  2248  med    134.0 us  custom_kernel_et_inkling2_prefill_moe_swiglu_v4__bfloat16_t_1152_1_bfloat16_t_uint32_t_float
+  0.218 s    1.1%  x  2361  med     63.2 us  steel_gemm_fused_nax_nn_float32_float32_bm64_bn128_bk512_wm2_wn4_has_batch_n_use_out_source_
+  0.149 s    0.7%  x  2250  med     67.5 us  custom_kernel_et_inkling2_moe_combine_sorted__bfloat16_t_2304_8_4_1_bfloat16_t_uint32_t_floa
+  0.142 s    0.7%  x  2352  med     35.5 us  steel_gemm_fused_nax_nn_float32_float32_bm128_bn64_bk512_wm4_wn2_has_batch_n_use_out_source_
+  0.131 s    0.6%  x  2465  med     54.6 us  gather_frontbfloat16_uint32_int_2
+  0.128 s    0.6%  x  2358  med     54.4 us  steel_gemm_fused_nax_nt_float32_float32_bm64_bn128_bk512_wm2_wn4_has_batch_n_use_out_source_
+  0.117 s    0.6%  x   102  med   1073.4 us  nvfp4_gather_qmm_rhs_nax_nt_bfloat16_t_gs_16_b_4_bm_32_bn_64_bk_64_wm_2_wn_2_align_N_t_align
+  0.056 s    0.3%  x  4805  med     11.4 us  sort_mbsort_uint32_uint32_bn512_tn4
+  0.027 s    0.1%  x   484  med     56.3 us  custom_kernel_et_inkling2_gather_qmv_tile_swiglu__bfloat16_t_4_16_2304_2304_3_8_1_0_1_uint32
+  0.024 s    0.1%  x   200  med    126.7 us  custom_kernel_et_inkling2_prefill_moe_swiglu_v4__bfloat16_t_1152_0_bfloat16_t_uint32_t_float
+  0.019 s    0.1%  x  4891  med      3.8 us  partition_mbsort_uint32_uint32_bn512_tn4
+  0.015 s    0.1%  x   398  med     39.0 us  custom_kernel_et_inkling2_gather_qmv_tile__bfloat16_t_4_16_1152_2304_3_8_8_0_uint32_t_uint8_
+experts gather_qmm total 6.918 s -> 90.5 TFLOP/s on 102400 tok x 6.115 GFLOP/tok

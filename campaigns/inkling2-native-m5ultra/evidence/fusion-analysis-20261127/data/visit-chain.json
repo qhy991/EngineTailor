@@ -1,0 +1,18 @@
+{
+ "n": 4375,
+ "dur": {
+  "router": 2.834,
+  "topk": 3.792,
+  "w13+swiglu": 57.833,
+  "w2": 39.542,
+  "combine": 1.25
+ },
+ "gaps": {
+  "router>topk": 1.25,
+  "topk>w13": 1.167,
+  "w13>w2": 4.583,
+  "w2>combine": 4.625
+ },
+ "gap_before": 1.166,
+ "gap_after": 1.916
+}
