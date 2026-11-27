@@ -1,0 +1,35 @@
+{
+ "schema_version": 2,
+ "task_path": "campaigns/minimax-h3-native-m5ultra/tasks/video-vae-decode-a.md",
+ "task_slug": "video-vae-decode-a",
+ "direction_id": "video-vae-decode",
+ "base_commit": "31091cb98df0bf25910ee0aee7d3104469f8ebf0",
+ "purpose": "optimization",
+ "hypothesis": "Building the video VAE decoder (context + shader compile, weights, rope, 9.45 GiB activations, first touch) on a background thread during the GPU-bound denoise leaves only its latent-dependent chunk loop on the critical path, cutting 1-3 s per cell byte-identically.",
+ "measurement_boundary": "fresh-process wall per cell; suite = sum of paired medians (judge full AB/BA x2 vs pinned baseline); claim = increment vs R = trial 14; VAE decoder and denoise walls from h3 --profile",
+ "state_protocol": "one video per fresh process; prepared files from the judge prepare step; Layer E byte-identical",
+ "metric_name": "suite_generate_s",
+ "expected_gain_percent": [
+  2.0,
+  6.0
+ ],
+ "cost_minutes": {
+  "worker": 190,
+  "verification": 30
+ },
+ "falsifier": "decoder prefix + first touch < 1 s of the 5.15 s stage on s2; background construction slows denoise by as much as it saves; any non-exact run; inc > -0.5% vs trial 14.",
+ "selection_reason": "Second-largest non-denoise stage (14.6%) at the tip, after denoise on the critical path, latent-independent prefix by source; GPU-bound denoise leaves the host idle for 17-58 s.",
+ "alternatives": [
+  {
+   "option": "process-startup-compile",
+   "reason_not_selected": "overlaps with this task's decoder h3_gpu_create; price after this task's step-1 attribution splits compile from weights/allocation"
+  },
+  {
+   "option": "text-encoder-path",
+   "reason_not_selected": "critical-path 5.5-6 s but GPU ~1 s with large alloc churn; needs its own attribution; next"
+  }
+ ],
+ "evidence_paths": [
+  "campaigns/minimax-h3-native-m5ultra/planning-drafts/review-fl2va-encoder-overlap-a.json"
+ ]
+}

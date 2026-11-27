@@ -1,0 +1,14 @@
+{
+ "schema_version": 1,
+ "task_slug": "fl2va-encoder-overlap-b",
+ "plan_sha256": "60a2cd69c5093c1ca142d7fbcb270c0a568d3bd392bd864f30317c61389f12bd",
+ "candidate_commit": "05349f46acd86cf707666044d8530372fa8240f8",
+ "conclusion": "supported",
+ "reason": "Recovery task: controller gate_judge re-derived GATE PASS for 05349f46 from judge trial 14 (no new measurement); CONTROL PASS; verification green; merged as ENABLE (integration 31091cb9). Judge ledger trial 14 (full) ADMITTED 05349f46: suite 247.855 s vs paired baseline 336.595 s (-26.36%), all runs exact; increment vs R = trial 12 -4.09% normalized (-3.87% raw), fl2va cells -3.6..-5.5%, t2v s1 +0.12% (untouched, noise). Inside the forecast [3,6]%. About 45% of the ceiling was lost to setup contention: the Qwen vision encoder's setup grew 1.0 -> 3.9 s when its h3_gpu_create ran beside the VAE encoder's. Controller outcome: archived with gate FAIL (worker ran the lane copy of gate_judge.py, stale config pin) and counted as a STOP by the merge policy; the unchanged candidate was integrated as ENABLE through the confirmation task fl2va-encoder-overlap-b (integration 31091cb9).",
+ "next_action": "Template now names the controller gate copy; continue with video-vae-decode-a.",
+ "recipe_disposition": "dispatch-removal-pays-only-on-the-critical-path HELD (gain = chain shortening, not removed work); new failure mode for text-encoder-layer-prefetch-overlap: concurrent per-stage Metal context creation contends on shader compile/setup.",
+ "observed_gain_percent": 4.089,
+ "evidence_paths": [
+  "campaigns/minimax-h3-native-m5ultra/evidence/int8-denoise-first-touch.md"
+ ]
+}
