@@ -1,0 +1,142 @@
+
+# TASK dit-int8-offline-a: prepare the DiT int8 weights once, so no process reads 36 GiB of BF16 to quantize them
+
+> **Campaign task** (`minimax-h3-native-m5ultra`). Your worktree is branched from the campaign integration tip
+> `<<BASE>>`. Flow `rlar`: you (actor) execute the plan below; the reviewer (`opus-high`) reads your diff and
+> evidence every round, **including the prepare code path**.
+
+## 0. Engine, baseline, acceptance
+
+Read these two first, completely:
+- the infra record of the judge's prepare step, `campaigns/minimax-h3-native-m5ultra/infra/20261127-judge-prepare-step.md`;
+- `campaigns/minimax-h3-native-m5ultra/tasks/dit-adaln-offline-a.md` (§0 and §2). That task already established the
+  CLI option, the file conventions and the fingerprint at your base; reuse them.
+
+**Engine.** Build and run only through `build.py` and `runner.py`.
+
+**Acceptance.** Only the trusted judge decides:
+
+```bash
+python3 /Users/infini-studio/Research/EngineTailor-internal/orchestrate/minimax_h3_judge.py \
+  request --id dit-int8-offline-a-<tier>-<n> --candidate <full 40-hex commit> --tier fast|full --wait --timeout 5400
+```
+
+- **Byte-identical output on every run.**
+- **Your base is not the baseline.** The claim is the increment over reference R = judge ledger trial <<R_TRIAL>>,
+  under the PLAN § Integration rule:
+  - inc ≤ −0.5%;
+  - every cell's ratio ≤ +1.5%;
+  - your own full trial ADMITTED.
+- **Report the order effect.** For every judge trial, give each cell's pair-0 and pair-1 candidate runs separately
+  (`evidence/order-effect-trial4.md`).
+- **Pre-registered judge use.**
+  - At most two `fast` trials and one `full` trial.
+  - Run `full` only after a `fast` trial on the same commit that is `SCREENED`, all runs exact,
+    `prepare.status == "prepared"`, and fast cells ≥ 0.5% better than the same cells in R.
+  - Start `full` by dispatch + 170 min. Write RESULT by dispatch + 200 min.
+- **s1 noise.** s1's A/A change has reached the 1.5% cell bar (trial 5). If a full trial is REJECTED by s1 alone,
+  report it as that and do not re-run it.
+
+## 1. Hypothesis
+
+**Measured.**
+- `load_core` quantizes the BF16 `qkv`, `out`, `fc1` and `fc2` matrices of all 50 blocks in every process. That is
+  35.9 GiB of BF16 (`evidence/dit-weight-census.md`) feeding `h3_gpu_quantize_weight_int8`, i.e.
+  `h3_gpu_quantize_bf16_int8_rows(…, rows, rows, columns, 1.0f)` in `h3_gpu.m`.
+- The output is int8 [rows × columns] plus f32 scales [rows] per matrix, about 18 GiB in total, and it is a pure
+  function of the BF16 bytes. The BF16 copies are freed by default (`keep_bf16_*` false).
+- The three quantize submits per block cost 6.5–7.9 s of the 15 s load. A candidate run that follows a candidate run
+  faults all 4.04 M DiT pages (`evidence/order-effect-trial4.md`).
+
+**Lever.**
+- `--enginetailor-prepare` additionally runs the **same** quantizer calls, the same function with the same arguments,
+  on the same GPU type, for every block.
+- It writes each block's four int8 matrices and four scale vectors to one file per block, `h3_prep_int8_v1_b<NN>`.
+  Each file has a header and page-aligned payloads.
+- At runtime, `load_core` maps the matching file (`mmap` plus `newBufferWithBytesNoCopy`, as the BF16 path does on
+  M5). It then skips both `load_block` for those four matrices and the quantize submits.
+- Norms and biases load as now. When a file is missing or its header does not match, the stock path runs unchanged.
+
+**Why the output is byte-identical.** The int8 bytes and scales the kernels consume are the bytes the same quantizer
+produced from the same input.
+
+**Expected gain.**
+- The process reads about 18 GiB of int8 instead of 35.9 GiB of BF16, and does no quantize work.
+- The background core shrinks by about 6–9 s, and the per-process read set falls by about 18 GiB.
+- Increment over R: −5% to −12%. This is a forecast, not a claim.
+
+**Falsifiers.**
+- Any run is not exact.
+- The artifact is not bit-equal to the in-process quantizer output.
+- Prepare is refused or not deterministic.
+- Your own A/B shows < 2 s per cell.
+- inc > −0.5%.
+
+## 2. Plan (the reviewer checks each point)
+
+1. **Census of consumers.** Before coding, list every read of `block->{qkv,out,fc1,fc2}` (BF16) and
+   `*_int8/*_scales` on the default path (`dit_layers 50`, no `--use-slower-*`, no `H3_*` env), with file:line.
+   Confirm that the default path reads only the int8 and scales after load. `h3_gpu_mlp_int8_bf16` receives
+   `weight->fc1/fc2`; show that they are NULL in the default path and that this is the code path taken today.
+2. **Prepare.**
+   - Extend the existing `--enginetailor-prepare` function. For each block: load its BF16 matrices exactly as
+     `load_block` does, run the three `quantize_block_*` calls unchanged, copy the int8 and scales out, and write the
+     file.
+   - Header: magic, format version, block index, each matrix's rows/columns, the payload offsets, and the same model
+     fingerprint used for the AdaLN tables, **plus the sha256 of the build's `h3_shaders.metal`** (the quantizer
+     kernel).
+   - Payloads aligned to 16 KiB.
+   - Write under a temporary `h3_prep_` name with no dot, then rename.
+   - Memory: free each block's BF16 and int8 buffers before the next block. Report the prepare peak footprint.
+3. **Runtime.**
+   - In `load_core`, if `h3_prep_int8_v1_b<NN>` matches, create the eight tensors as no-copy buffers over a
+     `MAP_PRIVATE` read mapping of the file at the payload offsets, and set `block->*_int8/*_scales`.
+   - Do not load the four BF16 matrices for that block, and do not quantize it.
+   - Everything else is unchanged: the norms, `allocate_activations`, and the background-core thread from your base.
+   - Print one `h3 diag: int8 weights prepared|quantized` line. Follow the stderr word rules from the AdaLN task.
+4. **Bit-equality proof.**
+   - Use a diagnostic build that you never submit. For blocks 0, 24 and 49, compare the mapped int8 and scales
+     byte-for-byte with what the stock in-process quantizer produces in the same process.
+   - Run prepare twice in a scratch copy and show identical sha256 for all 50 files.
+5. **Per-stage A/B** on `s1-establish` and `s2-conflict`, in the order A B B A **and** A A B B, so that the "after
+   candidate" condition is sampled.
+   - Arms: the candidate build with the prepared files, and your base.
+   - Every run must be exact. Report process wall, DiT load window and page faults.
+6. **End to end.** A `fast` trial, then a `full` trial, under §0.
+
+**Allowed artifacts only** (infra record item 9): a pure function of the pinned checkpoint, your committed sources and
+the GPU's quantizer kernel. Never prepare anything that depends on a cell's inputs.
+
+## 3. Boundaries
+
+- **Never edit:**
+  - `enginetailor/models/minimax_h3/*.py`, `testdata/`, `vendor/VENDOR.md`;
+  - `vendor/h3c/Makefile`, `vendor/h3c/tests/`;
+  - `orchestrate/minimax_h3_judge.py` and the judge config;
+  - the reference store.
+- Edit only `source_change_paths`. A new source file cannot be added.
+- Never write into the model directory.
+- **GPU lock.** Run models only through `runner.py`. Footprint ≤ 84 GB.
+- No schedule shortcuts.
+- No package installs. Do not push remote refs. No sudo. Never print credentials.
+
+## 4. Skills to load and cite
+
+- `skills/enginetailor-profiling/SKILL.md`
+- `skills/enginetailor-measurement-design/SKILL.md` with `references/metal.md`
+- `skills/metal-profile-report/SKILL.md`
+- the Metal KernelWiki: `mwiki query 'newBufferWithBytesNoCopy mmap residency'` (cite the page ids).
+
+## 5. RESULT.md
+
+Write `runs/dit-int8-offline-a/RESULT.md` with:
+- the consumer census;
+- the file format;
+- the bit-equality and determinism evidence;
+- the prepare wall time, bytes and peak (from your runs and from each receipt);
+- the A/B samples, both orders;
+- every ledger trial with per-cell pair-0/pair-1 values and `baseline_vs_reference`;
+- inc and the per-cell ratios against R;
+- the exact commit;
+- the skills and wiki ids used;
+- the verdict, and what would reopen a STOP.

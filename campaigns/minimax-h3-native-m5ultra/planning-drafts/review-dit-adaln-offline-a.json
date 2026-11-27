@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "task_slug": "dit-adaln-offline-a",
+  "plan_sha256": "9456ff3b746ad7772d20ceb5765da21f314574b137d808be45a9f0f5b793a6ec",
+  "candidate_commit": "9b779bd16e63b785dc98d10a34f27d13b367f6ea",
+  "conclusion": "supported",
+  "reason": "Judge ledger trial 7 (full) ADMITTED 9b779bd1: suite 341.11 -> 284.96 s (-16.46% vs pinned baseline), all 26 runs byte-identical, prepare status prepared (7.13 s + 3.61 s repeat, 1.552 GB, 4 files, deterministic). Increment vs R = trial 4 under the pre-registered PLAN rule: inc -9.56% (cells s1 -17.65, s2 -9.23, s3 -10.89, s4 -4.44, s5 -10.43, s6 -10.12%) -> WIN. The gain exceeds the forecast [5,10]% at its upper edge, largely through the page cache: candidate page faults fell from 3.1-4.05 M to 1.6-2.5 M and the order effect nearly vanished (pair-0 -15.67% vs pair-1 -17.25%, was -4.33% vs -10.93% in trial 4). Manager review of the prepare path: inputs are the transformer weights, a fingerprint (config.json, safetensors headers, two biases), steps (default 20) and the two condition flags; no cell input is read; outputs are h3_prep_adaln_s20_v{0,1}a{0,1} only. Merged as WIN (integration 509745d5).",
+  "next_action": "dit-int8-offline-a on 509745d5 with R = trial 7: the remaining exposed core is 4-7 s per cell, dominated by the per-process int8 quantization of 35.9 GiB BF16.",
+  "recipe_disposition": "New transferable lesson for recipes at campaign close: when per-process weight reads exceed the page cache, removing a large read-only-derived weight stream (24 GiB AdaLN -> 1.55 GB prepared tables) is worth far more than its compute share, because it also removes the cross-process cache order effect. Extends disk-cache-derived-read-only-tensors to checkpoint-derived (not request-derived) tables.",
+  "observed_gain_percent": 9.563,
+  "evidence_paths": [
+    "campaigns/minimax-h3-native-m5ultra/evidence/order-effect-trial4.md",
+    "campaigns/minimax-h3-native-m5ultra/evidence/dit-weight-census.md"
+  ]
+}

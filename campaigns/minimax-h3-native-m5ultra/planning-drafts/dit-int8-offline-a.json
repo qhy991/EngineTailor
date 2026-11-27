@@ -1,0 +1,24 @@
+{
+  "schema_version": 2,
+  "task_path": "campaigns/minimax-h3-native-m5ultra/tasks/dit-int8-offline-a.md",
+  "task_slug": "dit-int8-offline-a",
+  "direction_id": "dit-int8-offline-prep",
+  "base_commit": "509745d5d0f77ad63fc40d74ef97cda14b3a3f7f",
+  "purpose": "optimization",
+  "hypothesis": "Mapping per-block prepared int8 weights + scales (h3_prep_int8_v1_bNN, ~18 GiB, produced by the unchanged GPU quantizer during the judge prepare step, fingerprinted by checkpoint and shader source) instead of reading 35.9 GiB of BF16 and re-quantizing in every process removes most of the 4-7 s of exposed background core per cell and ~18 GiB of per-process reads, byte-identically.",
+  "measurement_boundary": "fresh-process wall per cell; suite = sum of paired medians over six v2 cells (judge full AB/BA x2 vs pinned baseline); claim = increment vs R = ledger trial 7 per the PLAN rule; prepare wall/bytes/peak from the receipt; pair-0/pair-1 and baseline_vs_reference reported",
+  "state_protocol": "one video per fresh process; artifacts depend only on checkpoint, committed sources and the quantizer kernel; Layer E byte-identical frames + PCM",
+  "metric_name": "suite_generate_s",
+  "expected_gain_percent": [5.0, 12.0],
+  "cost_minutes": {"worker": 200, "verification": 30},
+  "falsifier": "int8 artifact not bit-equal to the in-process quantizer, any non-exact run, prepare refused/nondeterministic/over cap, own A/B < 2 s per cell, inc > -0.5% vs trial 7, or the baseline arm slowed beyond noise.cell by cache pressure.",
+  "selection_reason": "Largest remaining exposed fixed cost at the tip, exact by construction, same validated prepare protocol; the page-cache mechanism that made the AdaLN gain exceed its forecast applies again (18 GiB fewer bytes).",
+  "alternatives": [
+    {"option": "video-vae-decode-a", "reason_not_selected": "decoder construction share unattributed; video VAE stage 10.5%, after denoise; next in order"},
+    {"option": "denoise census", "reason_not_selected": "denoise is now ~55% of the tip suite but exact-only admission limits kernel work; census follows the fixed-cost levers"}
+  ],
+  "evidence_paths": [
+    "campaigns/minimax-h3-native-m5ultra/evidence/dit-weight-census.md",
+    "campaigns/minimax-h3-native-m5ultra/evidence/order-effect-trial4.md"
+  ]
+}
