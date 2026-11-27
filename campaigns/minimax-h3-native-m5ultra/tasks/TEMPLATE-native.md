@@ -115,6 +115,19 @@ From `runs/minimax-h3-native-engine/RESULT.md` (bring-up): {STARTING_FACTS}
   `--use-int8-row-fc2` stay off by default; they compute less of the model or change numerics.
 - No package installs. Do not push remote refs. Do not request sudo. Never print credentials.
 
+## 4b. The gate line in RESULT (read this; it decides whether a verified result can merge)
+
+Record `gate:` from the **controller's** copy of the campaign gate, which is the copy the independent verifier runs:
+
+```bash
+/Users/infini-studio/Research/EngineTailor-internal/.venv/bin/python \
+  /Users/infini-studio/Research/EngineTailor-internal/enginetailor/models/minimax_h3/gate_judge.py --runtime-worktree "$(pwd)"
+```
+
+Do **not** run `python -m enginetailor.models.minimax_h3.gate_judge` from inside your worktree. That loads the lane
+branch's copy, which pins a superseded judge-config hash and fails closed for every commit
+(`campaigns/minimax-h3-native-m5ultra/infra/20261127-judge-arm-vendor.md` § Standing rule).
+
 ## 5. RESULT.md
 
 Report the stage split, the trace attribution, the per-op and per-stage evidence, every judge ledger trial number
