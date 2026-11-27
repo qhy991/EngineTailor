@@ -1,0 +1,36 @@
+{
+ "schema_version": 2,
+ "task_path": "campaigns/minimax-h3-native-m5ultra/tasks/text-encoder-buffers-a.md",
+ "task_slug": "text-encoder-buffers-a",
+ "direction_id": "text-encoder-path",
+ "base_commit": "31091cb98df0bf25910ee0aee7d3104469f8ebf0",
+ "purpose": "optimization",
+ "hypothesis": "Reusing a fixed ring of prefetch-slot weight buffers (or zero-copy mapping) instead of allocating 47 GiB of fresh Metal buffers per process in the Qwen text encoder removes most of its zero-fill/allocation cost byte-identically, shortening the fixed critical path by 1-2.5 s per cell (bounded by the DiT core).",
+ "measurement_boundary": "fresh-process wall per cell; suite = sum of paired medians (judge full AB/BA x2 vs pinned baseline); claim = increment vs R = trial 14; text-encoder and DiT-load walls from h3 --profile",
+ "state_protocol": "one video per fresh process; prepared files from the judge prepare step; Layer E byte-identical",
+ "metric_name": "suite_generate_s",
+ "expected_gain_percent": [
+  2.0,
+  5.0
+ ],
+ "cost_minutes": {
+  "worker": 175,
+  "verification": 30
+ },
+ "falsifier": "allocation + zero-fill < 1 s of the text encoder; the DiT core bounds the window in every cell; any non-exact run; inc > -0.5% vs trial 14.",
+ "selection_reason": "The text encoder is on the fixed critical path of all six cells and its 47 GiB cumulative allocation vs 3.9 GiB peak is a visible, exact-by-construction waste; the attribution step also prices process-startup-compile.",
+ "alternatives": [
+  {
+   "option": "denoise glue census",
+   "reason_not_selected": "denoise at ~86% of the mixed NA roofline (evidence/denoise-roofline.md); admissible remainder is unpriced glue; after this task if time allows"
+  },
+  {
+   "option": "re-judge prepared-weight-buffers-a",
+   "reason_not_selected": "rejected for a non-exact run; repeating an unchanged candidate for a favorable draw is forbidden"
+  }
+ ],
+ "evidence_paths": [
+  "campaigns/minimax-h3-native-m5ultra/evidence/denoise-roofline.md",
+  "campaigns/minimax-h3-native-m5ultra/evidence/s4-nondeterminism-20261127.md"
+ ]
+}
