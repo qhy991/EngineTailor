@@ -1,0 +1,36 @@
+{
+ "schema_version": 2,
+ "task_path": "campaigns/minimax-h3-native-m5ultra/tasks/process-startup-compile-a.md",
+ "task_slug": "process-startup-compile-a",
+ "direction_id": "process-startup-compile",
+ "base_commit": "fa12c6537a0f869d124ac2a5e0709b0722415596",
+ "purpose": "optimization",
+ "hypothesis": "A process-wide, mutex-guarded cache of the compiled shader library and its ~80 pipeline states, shared by the six per-stage h3_gpu contexts, removes repeated and contended compiles from the pre-denoise critical path and the post-denoise VAE path, byte-identically.",
+ "measurement_boundary": "fresh-process wall per cell; suite = sum of paired medians (judge full AB/BA x2 vs pinned baseline); claim = increment vs R = trial 20; per-context create times from the step-1 diagnostic",
+ "state_protocol": "one video per fresh process; prepared files from the judge prepare step; same compile options; Layer E byte-identical",
+ "metric_name": "suite_generate_s",
+ "expected_gain_percent": [
+  1.0,
+  3.0
+ ],
+ "cost_minutes": {
+  "worker": 165,
+  "verification": 30
+ },
+ "falsifier": "each h3_gpu_create < 0.1 s warm without contention; cached path shortens neither the pre-denoise window nor the video VAE stage by >= 0.3 s on s2; any non-exact run; inc > -0.5% vs trial 20.",
+ "selection_reason": "Source shows six full compiles + ~80 pipeline builds per process, three concurrent at start, one on the post-denoise path; measured setup contention; exact by construction (same compiled objects).",
+ "alternatives": [
+  {
+   "option": "denoise glue census",
+   "reason_not_selected": "denoise at ~86% of the mixed NA roofline; admissible remainder unpriced; queued after this task"
+  },
+  {
+   "option": "precompiled metallib via prepare",
+   "reason_not_selected": "an offline compile may not reproduce runtime newLibraryWithSource code bit-for-bit; in-process sharing is exact by construction"
+  }
+ ],
+ "evidence_paths": [
+  "campaigns/minimax-h3-native-m5ultra/evidence/denoise-roofline.md",
+  "campaigns/minimax-h3-native-m5ultra/evidence/s4-nondeterminism-20261127.md"
+ ]
+}

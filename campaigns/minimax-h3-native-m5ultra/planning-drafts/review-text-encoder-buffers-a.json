@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "task_slug": "text-encoder-buffers-a",
+  "plan_sha256": "588105f8f7bbc8192666fbe8306745a5fe6bd350189bf35d55d8ea88d8504734",
+  "candidate_commit": "a5a3bf4ece2aaef5c36359eaf686c9514e8f591c",
+  "conclusion": "supported",
+  "reason": "Judge ledger trial 20 (full) ADMITTED a5a3bf4e: suite 242.15 s vs paired baseline (-28.14%), all runs exact; increment vs R = trial 14 -2.42% normalized, every cell ratio negative (s1 -3.88, s2 -3.06, s3 -2.06, s4 -1.63, s5 -2.23, s6 -2.87%); inside the forecast [2,5]%. Mechanism: one weight-buffer set per prefetch slot plus one for the computing layer, recycled after the layer's h3_gpu_submit (which waits for completion), removes 47 GiB of fresh anonymous-page first touch per process. Manager reviewed the synchronization: the caller's set is handed to the slot only after the submit-wait; no new thread/context/upload. Zero-copy mapping (H3_ZERO_COPY_WEIGHTS=1) aborted as a loser (>400 s vs 39-47 s). Merged as ENABLE (integration fa12c653).",
+  "next_action": "Final qualification on fa12c653 (full + milestone); remaining unpriced levers (per-stage h3_gpu_create, denoise glue) do not fit before the qualification reserve with a measured headroom.",
+  "recipe_disposition": "At campaign close: recycle per-layer weight buffers in a streaming loader instead of allocating fresh ones (fresh anonymous pages cost ~1.8x on first touch); zero-copy file mapping of a once-read layer stream is an ANTI on this host (fault-granular reads).",
+  "observed_gain_percent": 2.416,
+  "evidence_paths": ["campaigns/minimax-h3-native-m5ultra/evidence/denoise-roofline.md"]
+}
