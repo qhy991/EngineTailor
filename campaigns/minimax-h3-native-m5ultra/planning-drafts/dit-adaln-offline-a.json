@@ -1,0 +1,25 @@
+{
+  "schema_version": 2,
+  "task_path": "campaigns/minimax-h3-native-m5ultra/tasks/dit-adaln-offline-a.md",
+  "task_slug": "dit-adaln-offline-a",
+  "direction_id": "dit-adaln-schedule-offline",
+  "base_commit": "1dd32770fa97b713535486cde4cb159e00f7caf2",
+  "purpose": "optimization",
+  "hypothesis": "Loading the AdaLN schedule tables from a deterministic per-trial prepare artifact (h3_prep_adaln_s20_v*a*, ~1.6 GB for the four flag combinations, computed by the same h3_gpu_linear_bf16 calls at the same M) instead of reading 24.22 GiB of adaln_proj weights per process shortens the background DiT core by ~5 s and cuts per-process page-cache demand by ~20%, so the exposed load at the tip shrinks by ~4-5 s per cell without changing a byte.",
+  "measurement_boundary": "fresh-process wall per cell; suite = sum of paired medians over the six v2 cells (judge full tier AB/BA x2 vs pinned baseline); claim = increment vs reference R = ledger trial 4 per the pre-registered PLAN rule; prepare wall/bytes from the receipt reported separately",
+  "state_protocol": "one video per fresh process; artifacts depend only on checkpoint, committed sources, steps=20 and the two condition flags; Layer E byte-identical frames + PCM; page cache as the judge's warm-up leaves it",
+  "metric_name": "suite_generate_s",
+  "expected_gain_percent": [5.0, 10.0],
+  "cost_minutes": {"worker": 200, "verification": 30},
+  "falsifier": "tables differ from the in-process ones (any non-exact run), prepare not deterministic or refused, own A/B < 2 s per cell, or inc > -0.5% vs trial 4.",
+  "selection_reason": "Largest single removable byte stream in the process (39% of DiT bytes) with a tiny derived output; exact by construction; the tip is page-cache/SSD bound (order-effect evidence), so bytes not read are directly wall time.",
+  "alternatives": [
+    {"option": "dit-int8-offline-prep first", "reason_not_selected": "18 GiB artifact and a bit-equality proof of the GPU quantizer; larger and riskier; AdaLN validates the prepare protocol on a small artifact first"},
+    {"option": "video-vae-decode-a", "reason_not_selected": "still eligible next; smaller ceiling (decoder construction share unknown, <= 10.5% stage)"}
+  ],
+  "evidence_paths": [
+    "campaigns/minimax-h3-native-m5ultra/evidence/dit-weight-census.md",
+    "campaigns/minimax-h3-native-m5ultra/evidence/order-effect-trial4.md",
+    "campaigns/minimax-h3-native-m5ultra/infra/20261127-judge-prepare-step.md"
+  ]
+}
