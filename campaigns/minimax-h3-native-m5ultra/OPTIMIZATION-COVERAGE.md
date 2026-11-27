@@ -28,3 +28,17 @@ Stage shares are from `evidence/phase0-baseline.md` (v2 A/A trial 1). The suite 
 | GPU + ANE co-execution | DiT GEMMs / VAE | — | ANE FP16-only vs BF16; Layer E | tested_rejected by contract (`ane-dit-offload`) | — |
 
 Updated 2026-11-27T11:40Z (manager, campaign start).
+
+## Update 2026-11-27T13:35Z
+
+- **Host scheduling, stage pipeline:** **enabled_verified**. The text-independent DiT core (int8 preparation plus the
+  AdaLN schedule) runs on a background thread behind the encoders. Integrated at `1dd32770`; judge trial 4 −7.63%,
+  exact.
+- **Host scheduling, per-block quantize sync:** pending. It stays inside the background core.
+- **Memory residency and first touch:**
+  - CPU prefault through the mapping: **tested_rejected**. +22–27 s serial, with no quantize-wait reduction
+    (`dit-load-prep-b` §1).
+  - Page-cache capacity: **pending**. About 119 GiB read per process is more than the cache holds (trial-4 order
+    effect).
+- **Constant and weight preparation:** AdaLN tables offline → `dit-adaln-offline-a` (running); int8 weights offline →
+  `dit-int8-offline-prep` (todo). Both use the judge prepare step deployed at `a94ed131`.
