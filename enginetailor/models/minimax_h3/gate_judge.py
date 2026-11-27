@@ -31,7 +31,7 @@ import sys
 
 JUDGE_CONFIG = Path.home() / ".config" / "enginetailor" / "minimax-h3-judge" / "judge.json"
 # Set by the owner when the judge config is first written; empty fails closed.
-JUDGE_CONFIG_SHA256 = "225505574e9352c79bfb07c64315126b541c8e01fb9b21ba64a7ba330f61fcd5"
+JUDGE_CONFIG_SHA256 = "2d690400330e896b8d53daf5e42c512322ce78dd5dbe7696c75dcbb52ce41a0e"
 SCHEMA = "enginetailor.minimax-h3-trial.v1"
 TIER = "full"
 FULL_CELLS = {"s1-establish", "s2-conflict", "s3-intervene", "s4-water", "s5-realize", "s6-night"}
