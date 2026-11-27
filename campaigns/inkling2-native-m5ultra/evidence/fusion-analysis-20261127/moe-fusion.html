@@ -168,7 +168,7 @@ pre { margin: 0; font-family: var(--font-mono); font-size: 12px; line-height: 1.
 
 <div class="verdict">
   <div class="tag">判断</div>
-  <p>MoE 的局部融合基本做完了：kernel 内部没有余量，三个跨阶段融合上界合计 <b>7.1 s</b> suite，按上一次同类融合的兑现率约 <b>1.4 s</b>。rec 那种整步 megakernel 在我们的双 die 芯片上<b>现在能算对</b>（两端都用 <code>coherent(device)</code>），但实测<b>每步只比 dispatch 快 3–16%</b>，整周期中心估计 7–11 s，代价是重写约 1642 个原语。还能继续优化，但剩下的是小项：精确且便宜的几项合计约 <b>3–5 s（1–1.5%）</b>；更大的两块（命令缓冲间空闲约 14 s、faithful prefill）要先由 owner 改规则。</p>
+  <p>MoE 的局部融合基本做完了：kernel 内部没有余量，三个跨阶段融合上界合计 <b>7.1 s</b> suite，按上一次同类融合的兑现率约 <b>1.4 s</b>。rec 那种整步 megakernel 在我们的双 die 芯片上<b>现在能算对</b>（两端都用 <code>coherent(device)</code>），但实测<b>每步只比 dispatch 快 3–16%</b>，整周期中心估计 7–11 s，代价是重写约 1642 个原语。还能继续优化，但剩下的是小项：精确且便宜的几项合计约 <b>3–5 s（1–1.5%）</b>；另外两块要先由 owner 改规则：命令缓冲间空闲的上界约 14 s，但唯一一次实测是放宽 commit policy 后更慢，能拿回多少未知；faithful prefill 约 3.3 s，现行规则下净亏。</p>
 </div>
 
 <ol class="concl">
@@ -227,14 +227,14 @@ pre { margin: 0; font-family: var(--font-mono); font-size: 12px; line-height: 1.
       <table class="wide eval">
         <thead><tr><th>方向</th><th>类型</th><th class="r">上界</th><th class="r">预期</th><th>阻碍 / 前提</th><th>成本</th></tr></thead>
         <tbody>
-          <tr><td><b>verify 命令缓冲之间的空闲</b>（0.98 ms/周期）</td><td><span class="pill off">需 owner 决定</span></td><td class="r">≈ 14 s</td><td class="r">≈ 6–12 s</td><td>commit policy 在 <code>import mlx.core</code> 时读取，judge 环境属于 harness；放宽过一次，结果慢 35%。需要允许引擎设置它，再扫参（policy × split-N）</td><td>一个扫参单元</td></tr>
+          <tr><td><b>verify 命令缓冲之间的空闲</b>（0.98 ms/周期）</td><td><span class="pill off">需 owner 决定</span></td><td class="r">≈ 14 s</td><td class="r">未知，可能为 0</td><td>commit policy 在 <code>import mlx.core</code> 时读取，judge 环境属于 harness，候选碰不到。唯一一次实测：放宽（更少更大的命令缓冲）后慢 35%。收紧方向没测过；需要允许设置后，扫一遍 policy × split-N 才知道</td><td>一个扫参单元</td></tr>
           <tr><td><b>prefill 分块之间的主机同步</b>（本次新发现）</td><td><span class="pill on">精确</span></td><td class="r">≈ 3.6 s</td><td class="r">≈ 1–2 s</td><td>e100k 一次 prefill 的 GPU 真实空闲 1.8 s（追踪下）。已确认一个根因：每块之后 <code>mx.eval</code> 同步，下一块才开始构建（约 0.4 s/次）；其余 0.1–10 ms 的空档待查。改成流水线提交，结果逐位不变</td><td>小</td></tr>
           <tr><td>小缝：draft argmax（stock 41.7 µs × 2）、wide in_proj、attn_res、draft attention</td><td><span class="pill on">精确</span></td><td class="r">≈ 5 s</td><td class="r">≈ 1–2 s</td><td>合计 0.35 ms/周期超出可达值；之前做过一轮 small-kernel</td><td>小</td></tr>
           <tr><td>top-k 复制进 w13 / combine 开头</td><td><span class="pill on">精确</span></td><td class="r">2.0–2.7 s</td><td class="r">≈ 0.5 s</td><td>不跨 threadgroup，不受双 die 影响</td><td>小-中</td></tr>
           <tr><td>e100k verify attention（0.84 ms/e100k 周期）</td><td><span class="pill on">精确</span></td><td class="r">≈ 4.1 s</td><td class="r">不确定</td><td>顺序 online-softmax 已在 shuffle 下限；要改分区，decode 和 verify 必须一起改</td><td>大</td></tr>
           <tr><td>prefill 专家 GEMM 79% → 90%，SwiGLU 并进尾处理</td><td><span class="pill on">精确</span></td><td class="r">≈ 2.6 s</td><td class="r">≈ 1–2 s</td><td>要把 MLX 的 NAX <code>gather_qmm</code> 拷进仓库维护</td><td>中-大</td></tr>
           <tr><td>常驻 MoE 访问 → 整步 megakernel</td><td><span class="pill na">研究</span></td><td class="r">8.9 s / 7–11 s</td><td class="r">未知</td><td>能算对；合成链上每步只快 3–16%；要重写约 1642 个原语</td><td>很大</td></tr>
-          <tr><td>faithful 改动（如 NAX sliding prefill 2.4×）</td><td><span class="pill off">需 owner 决定</span></td><td class="r">e100k TTFT −6.7%</td><td class="r">当前规则下净 +12 s</td><td>改变 greedy 文本 → MTP 接受率下降；需要 owner 校准内容容差</td><td>—</td></tr>
+          <tr><td>faithful 改动（如 NAX sliding prefill 2.4×）</td><td><span class="pill off">需 owner 决定</span></td><td class="r">≈ 3.3 s（e100k TTFT −6.7%）</td><td class="r">现行规则下净 +12 s</td><td>改变 greedy 文本 → MTP 接受率下降；需要 owner 校准内容容差</td><td>—</td></tr>
         </tbody>
       </table>
     </div>
