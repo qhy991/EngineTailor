@@ -164,3 +164,28 @@ Non-blocking nits, applied before deployment:
   That is the same class as `$HOME` and `/tmp` (R2).
 - **e.** Deployment adds `prepare_max_bytes` and `reference_baseline_medians_s` together, then re-pins. The new
   `load_config` refuses a config without `prepare_max_bytes`.
+
+## Deployed 2026-11-27T13:29Z — first trial under the prepare-step judge = **ledger trial 5**
+
+`aa-prepare-step-fast-1` (fast, candidate `507f744e` = the baseline sources): `SCREENED`, every run exact,
+`measure_wall_s` 800.2.
+
+- `prepare`: `{status: unsupported, wall_s: 0.652}`. The tree guard passed on every run (it would otherwise have
+  refused the trial).
+- Cells:
+
+  | cell | change | baseline vs trial 1 |
+  |---|---:|---:|
+  | s1 | **+1.5015%** | −1.53% |
+  | s3 | +0.16% | −1.11% |
+  | s4 | −0.65% | +0.15% |
+  | suite | +0.05% | |
+
+**Noise note.**
+- s1's A/A change in this trial (+1.5015%) is marginally above `noise.cell` (1.5%). The earlier A/A values for s1 were
+  −0.74% (trial 1) and +0.94% (trial 3).
+- s1 is the smallest cell and the judge's warm-up cell. A candidate that is neutral on s1 therefore has a non-trivial
+  chance of a full-tier REJECTED from s1 noise alone.
+- The bar is not changed: it is pinned from the owner-approved A/A. This is recorded as a known risk.
+- Candidate tasks are told to expect it. A REJECTED driven only by s1 within that band is reported as such, and is not
+  re-run for a better draw.

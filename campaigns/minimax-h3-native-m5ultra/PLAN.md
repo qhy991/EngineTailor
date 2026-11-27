@@ -252,6 +252,14 @@ Tasks dispatched on the unmoved base (`507f744e`, tree = baseline) use the judge
   2. int8 offline: 35.9 GiB BF16 → about 18 GiB;
   3. then the video VAE.
 
+### Update 2026-11-27T13:45Z
+
+- **Post-deploy A/A = ledger trial 5**: SCREENED, all exact, suite +0.05%.
+  - The prepare step reported `unsupported` (0.65 s), and the tree guard passed on real binaries.
+  - **s1 A/A change +1.5015%, marginally above `noise.cell` 1.5%.** s1 across the three A/As: −0.74%, +0.94%, +1.50%.
+  - Known risk: a candidate that is neutral on s1 can be REJECTED by s1 noise. The bar is unchanged. No re-runs for a
+    better draw; such a REJECTED is reported as such.
+
 ## Directions (registered with `cli set-direction`)
 
 | id | status | lever | share / ceiling | depends on |
