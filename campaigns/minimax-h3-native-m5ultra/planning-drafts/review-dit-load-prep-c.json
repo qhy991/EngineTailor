@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "task_slug": "dit-load-prep-c",
+  "plan_sha256": "7435dffa85e3635dd406be4e61af6941d51c86eb3851bfa001e25d22bbccc6d3",
+  "candidate_commit": "75ca31cf1cebe22df1145996759b87dda98ad5d3",
+  "conclusion": "supported",
+  "reason": "Judge ledger trial 4 (full, post-infra judge) ADMITTED 75ca31cf: suite 340.55 -> 314.57 s (-7.63%), every run byte-identical, every cell faster (s1 -1.64, s2 -10.90, s3 -9.04, s4 -6.65, s5 -8.65, s6 -8.79%), peak 20.33 GB, swap -0.04 GB; independent verification green; merged as WIN (integration 1dd32770). The result sits inside the forecast interval [8,15]% only at its low edge (7.63% vs 8%). Order effect: candidate runs following a candidate run are 2.6-5 s slower than those following a baseline run (pair-0 suite -4.3%, pair-1 -10.9%), with page faults 3.1-4.05 M vs 1.2-1.8 M, so the overlap's realized gain depends on page-cache state left by the previous process.",
+  "next_action": "Cut bytes read per process: dit-adaln-offline-a (24.2 GiB of AdaLN weights -> ~1.6 GB of prepared tables) via the reviewed judge prepare step, then dit-int8-offline-prep; report pair-0 vs pair-1 for every candidate.",
+  "recipe_disposition": "Transfer confirmed: text-encoder-layer-prefetch-overlap's mechanism (hide a text-independent load behind the text encoder) holds exactly on MiniMax-H3/M5 Ultra; add the page-cache order effect and the CPU-prefault ANTI to its failure modes at campaign close.",
+  "observed_gain_percent": 7.627,
+  "evidence_paths": [
+    "campaigns/minimax-h3-native-m5ultra/evidence/order-effect-trial4.md",
+    "campaigns/minimax-h3-native-m5ultra/evidence/dit-load-prep-b/worker-RESULT.md"
+  ]
+}
