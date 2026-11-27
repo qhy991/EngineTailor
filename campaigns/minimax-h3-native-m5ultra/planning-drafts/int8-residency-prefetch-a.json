@@ -1,0 +1,35 @@
+{
+ "schema_version": 2,
+ "task_path": "campaigns/minimax-h3-native-m5ultra/tasks/int8-residency-prefetch-a.md",
+ "task_slug": "int8-residency-prefetch-a",
+ "direction_id": "int8-residency-prefetch",
+ "base_commit": "460790e2cf40c6f52cf1066a13f789d9729a03d6",
+ "purpose": "optimization",
+ "hypothesis": "A background sequential prefetch of the 20.8 GB prepared int8/AdaLN set, concurrent with the encoders, makes it resident before denoise; the +2.3-3.3 s per 896x512 cell GPU first-touch penalty in denoise step 1 disappears byte-identically.",
+ "measurement_boundary": "fresh-process wall per cell; suite = sum of paired medians (judge full AB/BA x2 vs pinned baseline); claim = increment vs R = trial 9; denoise wall per arm from receipt run records",
+ "state_protocol": "one video per fresh process; prepared files as written by the judge prepare step; page cache as the judge's alternating arms leave it; Layer E byte-identical",
+ "metric_name": "suite_generate_s",
+ "expected_gain_percent": [
+  2.0,
+  5.0
+ ],
+ "cost_minutes": {
+  "worker": 175,
+  "verification": 30
+ },
+ "falsifier": "cold-vs-warm denoise ceiling < 1.5 s on s2; prefetched denoise not >= 1.5 s faster; load window grows by as much as denoise saves; any non-exact run; inc > -0.5% vs trial 9.",
+ "selection_reason": "Measured regression introduced by the last integration (~5% of the tip suite), mechanism visible in fault counts, small surgical exact change.",
+ "alternatives": [
+  {
+   "option": "fl2va-encoder-overlap",
+   "reason_not_selected": "next; would shrink the encoder window that this prefetch hides behind, so ordering prefetch first avoids a coupled measurement"
+  },
+  {
+   "option": "video-vae-decode-a",
+   "reason_not_selected": "queued after; 13.7% stage share but its removable part is unattributed"
+  }
+ ],
+ "evidence_paths": [
+  "campaigns/minimax-h3-native-m5ultra/evidence/int8-denoise-first-touch.md"
+ ]
+}
