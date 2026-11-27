@@ -136,6 +136,23 @@ def test_pool_accepts_gateway_namespaced_models_and_open_roles(tmp_path):
         assert not profiles.MODEL_RE.fullmatch(model)
 
 
+def test_agy_members_accept_magpie_labels_only(tmp_path):
+    path = tmp_path / "pool.json"
+    entry = {"backend": "agy", "model": "magpie/gemini-2/gemini-4-neon", "effort": "high"}
+    path.write_text(json.dumps({"schema_version": 1, "agents": {"neon": entry},
+                                "roles": {"manager": "neon", "worker": "neon"}}))
+    assert profiles.load_profile(path).agent("worker").spec() == "agy/magpie/gemini-2/gemini-4-neon:high"
+    for model in ("a/b/c/d", "magpie//x", "magpie/x;rm"):
+        path.write_text(json.dumps({"schema_version": 1, "agents": {"neon": dict(entry, model=model)},
+                                    "roles": {"manager": "neon", "worker": "neon"}}))
+        with pytest.raises(ValueError):
+            profiles.load_profile(path)
+    path.write_text(json.dumps({"schema_version": 1, "agents": {"c": {"backend": "claude", "model": "a/b/c", "effort": ""}},
+                                "roles": {"manager": "c", "worker": "c"}}))
+    with pytest.raises(ValueError):
+        profiles.load_profile(path)
+
+
 def test_pool_requires_manager_and_worker(tmp_path):
     path = pool_file(tmp_path)
     value = json.loads(path.read_text())

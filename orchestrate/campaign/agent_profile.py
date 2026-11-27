@@ -31,6 +31,8 @@ REQUIRED_ROLES = frozenset({"manager", "worker"})
 NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\Z")
 # An optional gateway namespace, as in ``infini-ai/kimi-k3``, then an optional context tag.
 MODEL_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*(?:/[A-Za-z0-9][A-Za-z0-9._-]*)?(?:\[[A-Za-z0-9._-]+\])?\Z")
+# magpie routes agy through ``magpie/<provider>/<model>`` labels, one namespace deeper.
+AGY_MODEL_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*(?:/[A-Za-z0-9][A-Za-z0-9._-]*){0,2}\Z")
 # The Claude CLI's model aliases, which its own subagents select by name.
 SUBAGENT_KEYS = {"opus": "ANTHROPIC_DEFAULT_OPUS_MODEL", "sonnet": "ANTHROPIC_DEFAULT_SONNET_MODEL",
                  "haiku": "ANTHROPIC_DEFAULT_HAIKU_MODEL", "small_fast": "ANTHROPIC_SMALL_FAST_MODEL"}
@@ -132,7 +134,8 @@ def load_profile(path: Path | None = None, *, environ: dict[str, str] | None = N
                 or not {"backend", "model", "effort"} <= set(entry)
                 or set(entry) - {"backend", "model", "effort", "env_file", "config_dir", "subagents"}
                 or not isinstance(entry["backend"], str) or entry["backend"] not in {"codex", "claude", "agy"}
-                or not isinstance(entry["model"], str) or not MODEL_RE.fullmatch(entry["model"])
+                or not isinstance(entry["model"], str)
+                or not (AGY_MODEL_RE if entry["backend"] == "agy" else MODEL_RE).fullmatch(entry["model"])
                 or not isinstance(entry["effort"], str) or entry["effort"] not in EFFORTS[entry["backend"]]):
             raise ValueError("invalid agent profile entry")
         paths = {}
