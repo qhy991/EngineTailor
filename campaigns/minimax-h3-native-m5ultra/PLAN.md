@@ -360,17 +360,53 @@ Tasks dispatched on the unmoved base (`507f744e`, tree = baseline) use the judge
   4. the residency set;
   5. `process-startup-compile`.
 
+### Update 2026-11-27T18:42Z — fl2va encoder overlap integrated (ENABLE); `video-vae-decode-a` dispatched
+
+- **ENABLE: judge ledger trial 14**, candidate `05349f46`, integrated as `31091cb9` through the confirmation task
+  `fl2va-encoder-overlap-b`.
+  - vs the pinned baseline: suite 247.855 s (**−26.36%**), all runs exact.
+  - Increment vs R (trial 12): **−4.09%** normalized. fl2va cells −3.6% to −5.5%; t2v s1 +0.12% (noise).
+- **Why it needed a recovery task.** `fl2va-encoder-overlap-a`'s worker ran `gate_judge` from its worktree, which
+  loads the lane copy with the stale config pin. It wrote `gate: FAIL`, so the merge policy refused it even though
+  verification was green.
+  - The recovery task `-b` (no GPU, about 3 min) re-derived GATE PASS with the controller copy.
+  - The task template now names the controller copy.
+  - Re-applying the merge policy to `-a` archived it **and counted a STOP** (counters: 3 WIN, 2 ENABLE, 1 STOP,
+    consecutive 1). This is an accounting artifact: the same candidate is integrated. It is recorded here and not
+    edited in state.
+- **Worker discovery.** About 45% of the overlap ceiling went to setup contention. The Qwen vision setup took 1.0 →
+  3.9 s when its `h3_gpu_create` (runtime compile of `h3_shaders.metal`) ran beside the VAE encoder's. This
+  strengthens `process-startup-compile`.
+- **Tip split** (trial 14 candidates, suite 247.9 s):
+
+  | stage | share |
+  |---|---:|
+  | denoise | 66.2% |
+  | DiT load window | 16.9% |
+  | text encoder | 14.7% (now the critical fixed path) |
+  | video VAE decode | 14.6% |
+  | VAE encoder (in s4 only, visible in profile) | 3.1% |
+
+- **Cumulative: −26.4% vs the pinned baseline.** About 16.6 h of the window remain; 8 tasks are used.
+- **Next: `video-vae-decode-a`** (dispatched 18:41Z; base `31091cb9`; R = trial 14). The decoder is built during
+  denoise.
+- **Queue:**
+  1. `process-startup-compile`: one compiled library and pipeline cache shared across the stages' `h3_gpu` contexts;
+  2. `text-encoder-path`;
+  3. the denoise census;
+  4. the final qualification, starting by 08:30Z.
+
 ## Directions (registered with `cli set-direction`)
 
 | id | status | lever | share / ceiling | depends on |
 |---|---|---|---|---|
 | `dit-load-weight-prep` | **tested_win** (`-c`, trial 4, −7.63%) | background DiT core load during encoders; batched quantize submits; prefault | 27.3% phase; overlap ≈ 13% | — |
 | `dit-int8-offline-prep` | **tested_win** (trial 9, inc −6.20%) | deterministic pre-quantized int8 + judge `prepare` step (infra) | conditional +10–14% | dit-load-weight-prep |
-| `video-vae-decode` | eligible | decoder construction during denoise; allocation reuse; same arithmetic | 10.5% phase | — |
+| `video-vae-decode` | in_progress (`video-vae-decode-a`) | decoder construction during denoise; allocation reuse; same arithmetic | 10.5% phase | — |
 | `text-encoder-path` | todo | zero-copy text weights, buffer reuse | 9.0% phase, critical only if load < encoders | dit-load-weight-prep |
 | `dit-adaln-schedule-offline` | **tested_win** (trial 7, inc −9.56%) | offline AdaLN tables via judge prepare step | ~5 s/cell of core; 24 GiB less IO | dit-load-weight-prep |
 | `int8-residency-prefetch` | **tested (ENABLE)** (trial 12, inc −2.02%) | background prefetch of the prepared set | ~13 s (~5%) denoise penalty | — |
-| `fl2va-encoder-overlap` | in_progress (`fl2va-encoder-overlap-a`) | VAE/vision encoders concurrent with the text encoder | 4.6% | dit-load-weight-prep |
+| `fl2va-encoder-overlap` | **tested (ENABLE)** (trial 14, inc −4.09%) | VAE/vision encoders concurrent with the text encoder | 4.6% | dit-load-weight-prep |
 | `denoise-exact-kernels` | todo | census first, then exact same-order glue cuts | 46.3% phase | — |
 | `process-startup-compile` | todo | one shared Metal context / background compile | ≤ ~1.6% | — |
 | `layer-t-gate` | todo | teacher-forced per-step DiT gate (infra), which would open non-exact kernels | 46.3% phase | — |
@@ -416,5 +452,7 @@ Serial tasks, one GPU. A candidate task runs about 3.5 h including ~40 min of ju
 | dit-adaln-offline-a | rlar | flash + opus-high | 30 | (hmz receipt) | ~35 (trials 6+7) | **WIN merged** inc −9.56% (−16.46% vs baseline) |
 | dit-int8-offline-a | rlar | flash + opus-high | 30 | (hmz receipt) | ~34 (trials 8+9) | **WIN merged** inc −6.20% (−21.64% vs baseline) |
 | int8-residency-prefetch-a | rlar | flash + opus-high | 30 | (hmz receipt) | ~47 (trials 10-12) | **ENABLE merged** inc −2.02% (−23.23% vs baseline) |
-| fl2va-encoder-overlap-a | rlar | flash + opus-high | 30 | — | — | running (17:24Z) |
+| fl2va-encoder-overlap-a | rlar | flash + opus-high | 30 | (hmz receipt) | ~36 (trials 13+14) | admitted; archived as gate-FAIL (lane gate copy) → counted STOP |
+| fl2va-encoder-overlap-b | ralph_loop | flash | 8 | (hmz receipt) | 0 | **ENABLE merged** (controller gate re-derivation of trial 14) |
+| video-vae-decode-a | rlar | flash + opus-high | 30 | — | — | running (18:41Z) |
 | dit-load-prep-b | rlar | actor flash, reviewer opus-high | 30 | (hmz receipt pending) | ~45 (local A/B 12 runs + diag; judge 0) | STOP/gate FAIL — judge defect; mechanism screened −12.5% (3 cells), retained |
