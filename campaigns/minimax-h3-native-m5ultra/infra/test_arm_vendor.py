@@ -44,6 +44,30 @@ with tempfile.TemporaryDirectory() as tmp:
         expect("hook, candidate vendor tree edited after build", lambda: runner.build_mod.verify(cand), False)
     with judge.arm_vendor_verification(build_mod, {cand["binary"]: base_vendor, base["binary"]: base_vendor}):
         expect("hook, candidate build checked against the baseline tree", lambda: runner.build_mod.verify(cand), False)
+def raise_inside():
+    with judge.arm_vendor_verification(build_mod, arms):
+        raise MemoryError("simulated swap abort inside the measurement block")
+expect("hook body raises", raise_inside, False)
+expect("stock verify restored after an exception", lambda: (_ for _ in ()).throw(AssertionError("not restored"))
+       if build_mod.verify is not stock else None, True)
+with tempfile.TemporaryDirectory() as tmp:
+    fake = Path(tmp) / "checkout"
+    tree = fake / judge.VENDOR_REL
+    tree.mkdir(parents=True)
+    (tree / "h3.c").write_text("int main(void){return 0;}\n")
+    expect("symlink check, plain tree", lambda: judge.refuse_vendor_symlinks(fake), True)
+    outside = Path(tmp) / "outside.c"
+    outside.write_text("/* not in the commit */\n")
+    (tree / "h3_dit.c").symlink_to(outside)
+    expect("symlink check, file symlink in vendor/h3c", lambda: judge.refuse_vendor_symlinks(fake), False)
+    (tree / "h3_dit.c").unlink()
+    (tree / "sub").symlink_to(Path(tmp), target_is_directory=True)
+    expect("symlink check, directory symlink in vendor/h3c", lambda: judge.refuse_vendor_symlinks(fake), False)
+    (tree / "sub").unlink()
+    real = Path(tmp) / "real-h3c"
+    tree.rename(real)
+    tree.symlink_to(real, target_is_directory=True)
+    expect("symlink check, vendor/h3c itself a symlink", lambda: judge.refuse_vendor_symlinks(fake), False)
 expect("stock verify restored after the hook", lambda: (_ for _ in ()).throw(AssertionError("not restored"))
        if build_mod.verify is not stock else None, True)
 print(("ALL PASS" if all(r == "PASS" for r in results) else "SOME FAIL") + f" ({results.count('PASS')}/{len(results)})")

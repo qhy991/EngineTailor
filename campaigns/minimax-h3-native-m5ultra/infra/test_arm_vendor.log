@@ -6,5 +6,11 @@ PASS: hook, unknown build: expected refuse; RuntimeError: build '/nonexistent/h3
 PASS: hook, candidate binary tampered: expected refuse; RuntimeError: binary changed after build
 PASS: hook, candidate vendor tree edited after build: expected refuse; RuntimeError: vendored sources changed since this build; rebuild
 PASS: hook, candidate build checked against the baseline tree: expected refuse; RuntimeError: vendored sources changed since this build; rebuild
+PASS: hook body raises: expected refuse; MemoryError: simulated swap abort inside the measurement block
+PASS: stock verify restored after an exception: expected accept; accepted
+PASS: symlink check, plain tree: expected accept; accepted
+PASS: symlink check, file symlink in vendor/h3c: expected refuse; Refused: candidate vendored tree contains a symlink: enginetailor/models/minimax_h3/vendor/h3c/h3_dit.c
+PASS: symlink check, directory symlink in vendor/h3c: expected refuse; Refused: candidate vendored tree contains a symlink: enginetailor/models/minimax_h3/vendor/h3c/sub
+PASS: symlink check, vendor/h3c itself a symlink: expected refuse; Refused: candidate path enginetailor/models/minimax_h3/vendor/h3c is a symlink
 PASS: stock verify restored after the hook: expected accept; accepted
-ALL PASS (9/9)
+ALL PASS (15/15)

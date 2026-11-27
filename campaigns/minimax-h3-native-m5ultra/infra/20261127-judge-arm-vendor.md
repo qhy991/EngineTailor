@@ -59,27 +59,55 @@ candidate build of `dit-load-prep-b` and the judge's real baseline build. Result
   - the candidate checked against the baseline tree;
 - the stock function is restored after the hook.
 
-## Re-pin and deployment (performed after the review approves)
+## Review round 1 (fresh opus reviewer): APPROVE WITH CHANGES → applied
 
-1. `~/.config/enginetailor/minimax-h3-judge/judge.json` `pins`:
-   - The judge-script entry moves from the owner checkout path
-     (`~/Research/enginetailor-minimax-h3-native/orchestrate/minimax_h3_judge.py`, which the service does not run) to
-     the file the service actually runs, `~/EngineTailor-internal/orchestrate/minimax_h3_judge.py`, with its new
-     sha256.
-   - The capture pin is unchanged.
-   - The previous config is kept as `judge.json.bak-20261127-pre-arm-vendor`.
-2. `enginetailor/models/minimax_h3/gate_judge.py` `JUDGE_CONFIG_SHA256` is re-pinned **on main only**, which is the
-   copy the independent verifier executes (`verify.sh` runs main's `gate_judge.py --runtime-worktree <task>`).
-   - The lane branch (`owner/minimax-h3-native-engine`, the judge's evaluator reference) and the campaign
-     integration branch keep their evaluator files byte for byte.
-   - So candidate trees still match the lane: `check_evaluators` passes, and `evaluators_sha256` re-derives from the
-     task worktree as before.
-   - The one consequence: main's `gate_judge.py` digest differs from the lane's by this constant. A main checkout
-     cannot itself be submitted as a candidate. That was already true for any non-lane edit.
-3. The judge service (tmux `owner-minimax-h3-judge-service`) is restarted with the same command and `--until`, so it
-   runs the reviewed code.
-4. One A/A `fast` trial (`aa-arm-vendor-fast-1`, candidate `507f744e` = the baseline sources) runs before any
-   candidate trial.
+Saved verbatim: `20261127-judge-arm-vendor-REVIEW.md`. Changes applied in the second infra commit:
+1. **Symlinks refused** (required 1). `refuse_vendor_symlinks(checkout)` runs before any build. It refuses a
+   candidate if `vendor/h3c`, any path component above it, or any entry below it is a symlink. Without it, the
+   now-reachable candidate arm could build bytes that are not in the commit, because `source_digest` and `copytree`
+   follow symlinks. The real vendor trees (main, `75ca31cf`) contain 0 symlinks.
+2. **Extra refusals** (recommended):
+   - the baseline binary must equal the pinned `baseline_binary_sha256` (`8040a0c6…`, new config key);
+   - the candidate and baseline compilers must be equal.
+3. **Self-describing rows** (recommended): each ledger row and receipt now carries `judge_sha256` (the running judge
+   file) and `config_sha256`. `gate_judge.decide` ignores extra keys.
+4. **Tests.** The offline test grew from 9 to **15/15 PASS**: a restore-after-exception case and four symlink cases
+   were added.
+
+Not adopted:
+- A stubbed CPU test of `submit`. A wrong arm mapping fails at the first `verify` (the warm-up run, about 3 s), so
+  the next real trial is a cheap test of it.
+- A `sandbox-exec` fence around `h3`. That is an evaluator (`runner.py`) change. **Residual risk for the owner:** this
+  is the first time candidate C code runs under the judge outside a worker fence. Candidate diffs are reviewed by
+  the `rlar` reviewer and the manager before a trial.
+
+## Re-pin and deployment (exact order, review required change 3)
+
+1. Stop the service while its queue is empty. It runs in tmux `owner-minimax-h3-judge-service`.
+2. Fast-forward `main` to the infra branch (`dc3eb15a` plus the review commit). Put `~/EngineTailor-internal` on
+   `main`.
+3. `judge.json`: the previous config is kept as `judge.json.bak-20261127-pre-arm-vendor`.
+   - `pins` now name the files in the **control checkout the service actually reads**
+     (`~/EngineTailor-internal/…`), with sha256 taken from `git show main:<path>`. The pinned files are:
+     - `orchestrate/minimax_h3_judge.py`;
+     - every `evaluator_paths` entry except `gate_judge.py` (that file holds the config sha, so pinning it would be
+       circular), which includes `build.py`, `runner.py`, `gate.py`, `contracts.py`, `profile_parse.py`,
+       `h3-cases.json`, `h3-baseline-capture.json` and the anchors.
+   - The two old pins on the owner checkout path are dropped; their bytes are equal (`e391e89e` capture,
+     `59d8eacb` pre-change judge).
+   - New key `baseline_binary_sha256`.
+4. Commit `gate_judge.JUDGE_CONFIG_SHA256` re-pinned **on main only**.
+5. CPU check: `gate_judge.py --commit <A/A commit>` must print `no admissible judge verdict`, not `evidence
+   unavailable`.
+6. Restart the service with the same command and `--until`. Then run the A/A `fast` trial `aa-arm-vendor-fast-1`
+   (candidate `507f744e`). Its trial number is the **first trial under the new judge**, and it is recorded below.
+
+**Standing rule while main's `gate_judge.py` differs from the lane's** (review required change 4):
+- never merge `main` into `campaign/minimax-h3-native-m5ultra` or into `owner/minimax-h3-native-engine`;
+- never dispatch a task based on `main`.
+
+Either would make every candidate carry a non-lane evaluator, and the judge would refuse it. A later owner decision
+can re-align the lane, the integration branch and main in one step.
 
 ## Past ledger rows
 

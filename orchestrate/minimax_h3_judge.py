@@ -123,6 +123,7 @@ def load_config(path: Path) -> dict:
     for name, expected in config["pins"].items():
         if digest(Path(name)) != expected:
             raise ValueError(f"pinned judge input changed: {name}")
+    config["_config_sha256"] = digest(Path(path))
     return config
 
 
@@ -224,6 +225,23 @@ def baseline_vendor(config: dict, build_mod) -> Path:
     return vendor
 
 
+def refuse_vendor_symlinks(checkout: Path) -> None:
+    """A candidate's vendored tree must hold its sources itself.
+
+    ``source_digest`` and ``copytree`` follow file symlinks, so a committed symlink would let the
+    judge build and measure bytes that are not in the commit. Every path component down to
+    ``vendor/h3c`` and every entry below it must be a regular file or directory.
+    """
+    path = checkout
+    for part in Path(VENDOR_REL).parts:
+        path = path / part
+        if path.is_symlink():
+            raise Refused(f"candidate path {path.relative_to(checkout)} is a symlink")
+    for entry in path.rglob("*"):
+        if entry.is_symlink():
+            raise Refused(f"candidate vendored tree contains a symlink: {entry.relative_to(checkout)}")
+
+
 @contextlib.contextmanager
 def arm_vendor_verification(build_mod, vendors: dict):
     """Check each arm's build against the vendored tree the judge built it from.
@@ -288,16 +306,23 @@ def submit(config: dict, candidate: str, tier: str, round_id: str) -> dict:
     started = time.time()
     record = {"schema": SCHEMA, "utc": now(), "round": round_id, "tier": tier, "candidate_commit": None,
               "status": "refused", "verdict": None, "reason": None, "cells": {}, "all_exact": None,
-              "baseline_commit": config["baseline_commit"], "noise": config["noise"]}
+              "baseline_commit": config["baseline_commit"], "noise": config["noise"],
+              "judge_sha256": digest(Path(__file__).resolve()), "config_sha256": config.get("_config_sha256")}
     directory = None
     try:
         directory, checkout, resolved, lane = freeze(config, candidate, round_id)
         record["candidate_commit"] = resolved
         record["evaluators_sha256"] = check_evaluators(config, checkout, lane)
+        refuse_vendor_symlinks(checkout)
         capture = gate.load_capture()
         base_vendor = baseline_vendor(config, build_mod)
         base_build = build_mod.build(Path(config["evidence_root"]).resolve() / "baseline" / "build", base_vendor)
         cand_build = build_mod.build(directory / "build", checkout / VENDOR_REL)
+        pinned_binary = config.get("baseline_binary_sha256")
+        if pinned_binary and base_build["binary_sha256"] != pinned_binary:
+            raise Refused("baseline binary does not match the pinned baseline_binary_sha256")
+        if cand_build["compiler"] != base_build["compiler"]:
+            raise Refused("candidate and baseline were built by different compilers")
         arm_vendors = {cand_build["binary"]: checkout / VENDOR_REL, base_build["binary"]: base_vendor}
         if len(arm_vendors) != 2:
             raise Refused("candidate and baseline builds share one binary path")
