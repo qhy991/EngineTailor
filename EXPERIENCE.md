@@ -1154,3 +1154,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-11-27T17:22:29Z campaign-merge **int8-residency-prefetch-a** [ENABLE] gate=PASS suite_generate_s 264.93->257.835 — EngineTailor ledger trial 12 ADMITTED, suite 264.93 -> 257.835 s (-2.68% vs reference R), denoise back to its warm floor in all six cells, every run byte-identi
 
 - 2026-11-27T18:40:16Z campaign-merge **fl2va-encoder-overlap-b** [ENABLE] gate=PASS suite_generate_s 257.835->247.855 — >-
+
+- 2026-11-27T18:40:35Z campaign-merge **fl2va-encoder-overlap-a** [ENABLE] gate=FAIL suite_generate_s 257.835->247.855 — EngineTailor judge ledger trial 14 ADMITTED, suite 336.595 -> 247.855 s on the paired baseline and 257.835 -> 247.855 s against reference R (inc -3.871%), every
