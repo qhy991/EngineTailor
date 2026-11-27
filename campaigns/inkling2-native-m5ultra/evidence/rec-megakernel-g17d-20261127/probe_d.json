@@ -1,0 +1,98 @@
+{
+ "device": "Apple M5 Ultra",
+ "arch": "applegpu_g17d",
+ "mlx": "0.32.4",
+ "bytes_per_step": 10616832,
+ "runs": [
+  {
+   "G": 144,
+   "mode": "dispatch",
+   "us_per_step_median": 22.98,
+   "us_per_step_min": 22.05,
+   "GBps_median": 462.1,
+   "aborted": false
+  },
+  {
+   "G": 144,
+   "mode": "resident/seq",
+   "us_per_step_median": 27.89,
+   "us_per_step_min": 14.12,
+   "GBps_median": 380.6,
+   "aborted": false
+  },
+  {
+   "G": 144,
+   "mode": "resident/prefetch",
+   "us_per_step_median": 24.13,
+   "us_per_step_min": 11.14,
+   "GBps_median": 439.9,
+   "aborted": false
+  },
+  {
+   "G": 144,
+   "mode": "resident/nobarrier",
+   "us_per_step_median": 19.34,
+   "us_per_step_min": 7.63,
+   "GBps_median": 548.9,
+   "aborted": false
+  },
+  {
+   "G": 288,
+   "mode": "dispatch",
+   "us_per_step_median": 26.3,
+   "us_per_step_min": 16.1,
+   "GBps_median": 403.6,
+   "aborted": false
+  },
+  {
+   "G": 288,
+   "mode": "resident/seq",
+   "us_per_step_median": 22.6,
+   "us_per_step_min": 17.96,
+   "GBps_median": 469.8,
+   "aborted": false
+  },
+  {
+   "G": 288,
+   "mode": "resident/prefetch",
+   "us_per_step_median": 22.7,
+   "us_per_step_min": 17.14,
+   "GBps_median": 467.7,
+   "aborted": false
+  },
+  {
+   "G": 288,
+   "mode": "resident/nobarrier",
+   "us_per_step_median": 10.65,
+   "us_per_step_min": 0.62,
+   "GBps_median": 996.6,
+   "aborted": false
+  }
+ ],
+ "checks": [
+  {
+   "G": 144,
+   "prefetch": false,
+   "aborted": 0,
+   "array_equal_vs_dispatch_after_40_steps": true
+  },
+  {
+   "G": 144,
+   "prefetch": true,
+   "aborted": 0,
+   "array_equal_vs_dispatch_after_40_steps": true
+  },
+  {
+   "G": 288,
+   "prefetch": false,
+   "aborted": 0,
+   "array_equal_vs_dispatch_after_40_steps": true
+  },
+  {
+   "G": 288,
+   "prefetch": true,
+   "aborted": 0,
+   "array_equal_vs_dispatch_after_40_steps": true
+  }
+ ]
+}

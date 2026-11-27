@@ -1,0 +1,386 @@
+{
+ "device": "Apple M5 Ultra",
+ "arch": "applegpu_g17d",
+ "mlx": "0.32.4",
+ "method": "per phase = (T(P=200)-T(P=20))/180; phase = write slice + barrier + read all + barrier",
+ "runs": [
+  {
+   "G": 80,
+   "W_words": 0,
+   "KB": 0.0,
+   "variant": "barriers only",
+   "us_per_phase": 5.288,
+   "stale_reads": 0,
+   "aborted": 0
+  },
+  {
+   "G": 80,
+   "W_words": 1152,
+   "KB": 4.5,
+   "variant": "plain/plain",
+   "us_per_phase": 4.37,
+   "stale_reads": 9216000,
+   "aborted": 0
+  },
+  {
+   "G": 80,
+   "W_words": 1152,
+   "KB": 4.5,
+   "variant": "coherent/coherent",
+   "us_per_phase": 6.055,
+   "stale_reads": 0,
+   "aborted": 0
+  },
+  {
+   "G": 80,
+   "W_words": 1152,
+   "KB": 4.5,
+   "variant": "coherent/plain",
+   "us_per_phase": 5.675,
+   "stale_reads": 7768960,
+   "aborted": 0
+  },
+  {
+   "G": 80,
+   "W_words": 1152,
+   "KB": 4.5,
+   "variant": "atomic/plain",
+   "us_per_phase": 4.444,
+   "stale_reads": 7768960,
+   "aborted": 0
+  },
+  {
+   "G": 80,
+   "W_words": 1152,
+   "KB": 4.5,
+   "variant": "atomic/atomic",
+   "us_per_phase": 9.302,
+   "stale_reads": 0,
+   "aborted": 0
+  },
+  {
+   "G": 80,
+   "W_words": 3456,
+   "KB": 13.5,
+   "variant": "plain/plain",
+   "us_per_phase": 10.345,
+   "stale_reads": 27546880,
+   "aborted": 0
+  },
+  {
+   "G": 80,
+   "W_words": 3456,
+   "KB": 13.5,
+   "variant": "coherent/coherent",
+   "us_per_phase": 8.315,
+   "stale_reads": 0,
+   "aborted": 0
+  },
+  {
+   "G": 80,
+   "W_words": 3456,
+   "KB": 13.5,
+   "variant": "coherent/plain",
+   "us_per_phase": 5.398,
+   "stale_reads": 27509760,
+   "aborted": 0
+  },
+  {
+   "G": 80,
+   "W_words": 3456,
+   "KB": 13.5,
+   "variant": "atomic/plain",
+   "us_per_phase": 9.988,
+   "stale_reads": 27509760,
+   "aborted": 0
+  },
+  {
+   "G": 80,
+   "W_words": 3456,
+   "KB": 13.5,
+   "variant": "atomic/atomic",
+   "us_per_phase": 6.483,
+   "stale_reads": 0,
+   "aborted": 0
+  },
+  {
+   "G": 80,
+   "W_words": 13824,
+   "KB": 54.0,
+   "variant": "plain/plain",
+   "us_per_phase": 11.717,
+   "stale_reads": 110211200,
+   "aborted": 0
+  },
+  {
+   "G": 80,
+   "W_words": 13824,
+   "KB": 54.0,
+   "variant": "coherent/coherent",
+   "us_per_phase": 15.643,
+   "stale_reads": 0,
+   "aborted": 0
+  },
+  {
+   "G": 80,
+   "W_words": 13824,
+   "KB": 54.0,
+   "variant": "coherent/plain",
+   "us_per_phase": 12.876,
+   "stale_reads": 108638080,
+   "aborted": 0
+  },
+  {
+   "G": 80,
+   "W_words": 13824,
+   "KB": 54.0,
+   "variant": "atomic/plain",
+   "us_per_phase": 17.469,
+   "stale_reads": 108638080,
+   "aborted": 0
+  },
+  {
+   "G": 80,
+   "W_words": 13824,
+   "KB": 54.0,
+   "variant": "atomic/atomic",
+   "us_per_phase": 14.687,
+   "stale_reads": 0,
+   "aborted": 0
+  },
+  {
+   "G": 80,
+   "W_words": 27648,
+   "KB": 108.0,
+   "variant": "plain/plain",
+   "us_per_phase": 21.838,
+   "stale_reads": 220122880,
+   "aborted": 0
+  },
+  {
+   "G": 80,
+   "W_words": 27648,
+   "KB": 108.0,
+   "variant": "coherent/coherent",
+   "us_per_phase": 29.489,
+   "stale_reads": 0,
+   "aborted": 0
+  },
+  {
+   "G": 80,
+   "W_words": 27648,
+   "KB": 108.0,
+   "variant": "coherent/plain",
+   "us_per_phase": 22.608,
+   "stale_reads": 219313920,
+   "aborted": 0
+  },
+  {
+   "G": 80,
+   "W_words": 27648,
+   "KB": 108.0,
+   "variant": "atomic/plain",
+   "us_per_phase": 22.602,
+   "stale_reads": 219313920,
+   "aborted": 0
+  },
+  {
+   "G": 80,
+   "W_words": 27648,
+   "KB": 108.0,
+   "variant": "atomic/atomic",
+   "us_per_phase": 25.518,
+   "stale_reads": 0,
+   "aborted": 0
+  },
+  {
+   "G": 160,
+   "W_words": 0,
+   "KB": 0.0,
+   "variant": "barriers only",
+   "us_per_phase": 2.522,
+   "stale_reads": 0,
+   "aborted": 0
+  },
+  {
+   "G": 160,
+   "W_words": 1152,
+   "KB": 4.5,
+   "variant": "plain/plain",
+   "us_per_phase": 3.89,
+   "stale_reads": 18432000,
+   "aborted": 0
+  },
+  {
+   "G": 160,
+   "W_words": 1152,
+   "KB": 4.5,
+   "variant": "coherent/coherent",
+   "us_per_phase": 5.559,
+   "stale_reads": 0,
+   "aborted": 0
+  },
+  {
+   "G": 160,
+   "W_words": 1152,
+   "KB": 4.5,
+   "variant": "coherent/plain",
+   "us_per_phase": 5.779,
+   "stale_reads": 18339840,
+   "aborted": 0
+  },
+  {
+   "G": 160,
+   "W_words": 1152,
+   "KB": 4.5,
+   "variant": "atomic/plain",
+   "us_per_phase": 3.046,
+   "stale_reads": 18339840,
+   "aborted": 0
+  },
+  {
+   "G": 160,
+   "W_words": 1152,
+   "KB": 4.5,
+   "variant": "atomic/atomic",
+   "us_per_phase": 5.346,
+   "stale_reads": 0,
+   "aborted": 0
+  },
+  {
+   "G": 160,
+   "W_words": 3456,
+   "KB": 13.5,
+   "variant": "plain/plain",
+   "us_per_phase": 9.779,
+   "stale_reads": 55196160,
+   "aborted": 0
+  },
+  {
+   "G": 160,
+   "W_words": 3456,
+   "KB": 13.5,
+   "variant": "coherent/coherent",
+   "us_per_phase": 6.505,
+   "stale_reads": 0,
+   "aborted": 0
+  },
+  {
+   "G": 160,
+   "W_words": 3456,
+   "KB": 13.5,
+   "variant": "coherent/plain",
+   "us_per_phase": 11.231,
+   "stale_reads": 54000640,
+   "aborted": 0
+  },
+  {
+   "G": 160,
+   "W_words": 3456,
+   "KB": 13.5,
+   "variant": "atomic/plain",
+   "us_per_phase": 5.079,
+   "stale_reads": 54000640,
+   "aborted": 0
+  },
+  {
+   "G": 160,
+   "W_words": 3456,
+   "KB": 13.5,
+   "variant": "atomic/atomic",
+   "us_per_phase": 9.014,
+   "stale_reads": 0,
+   "aborted": 0
+  },
+  {
+   "G": 160,
+   "W_words": 13824,
+   "KB": 54.0,
+   "variant": "plain/plain",
+   "us_per_phase": 11.375,
+   "stale_reads": 220471040,
+   "aborted": 0
+  },
+  {
+   "G": 160,
+   "W_words": 13824,
+   "KB": 54.0,
+   "variant": "coherent/coherent",
+   "us_per_phase": 17.262,
+   "stale_reads": 0,
+   "aborted": 0
+  },
+  {
+   "G": 160,
+   "W_words": 13824,
+   "KB": 54.0,
+   "variant": "coherent/plain",
+   "us_per_phase": 14.343,
+   "stale_reads": 217530880,
+   "aborted": 0
+  },
+  {
+   "G": 160,
+   "W_words": 13824,
+   "KB": 54.0,
+   "variant": "atomic/plain",
+   "us_per_phase": 11.946,
+   "stale_reads": 217530880,
+   "aborted": 0
+  },
+  {
+   "G": 160,
+   "W_words": 13824,
+   "KB": 54.0,
+   "variant": "atomic/atomic",
+   "us_per_phase": 20.551,
+   "stale_reads": 0,
+   "aborted": 0
+  },
+  {
+   "G": 160,
+   "W_words": 27648,
+   "KB": 108.0,
+   "variant": "plain/plain",
+   "us_per_phase": 21.473,
+   "stale_reads": 440846080,
+   "aborted": 0
+  },
+  {
+   "G": 160,
+   "W_words": 27648,
+   "KB": 108.0,
+   "variant": "coherent/coherent",
+   "us_per_phase": 30.517,
+   "stale_reads": 0,
+   "aborted": 0
+  },
+  {
+   "G": 160,
+   "W_words": 27648,
+   "KB": 108.0,
+   "variant": "coherent/plain",
+   "us_per_phase": 21.858,
+   "stale_reads": 437608960,
+   "aborted": 0
+  },
+  {
+   "G": 160,
+   "W_words": 27648,
+   "KB": 108.0,
+   "variant": "atomic/plain",
+   "us_per_phase": 22.739,
+   "stale_reads": 437608960,
+   "aborted": 0
+  },
+  {
+   "G": 160,
+   "W_words": 27648,
+   "KB": 108.0,
+   "variant": "atomic/atomic",
+   "us_per_phase": 35.361,
+   "stale_reads": 0,
+   "aborted": 0
+  }
+ ]
+}

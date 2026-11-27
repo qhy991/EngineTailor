@@ -1,0 +1,130 @@
+{
+ "device": "Apple M5 Ultra",
+ "arch": "applegpu_g17d",
+ "mlx": "0.32.4",
+ "bytes_per_step": 10616832,
+ "runs": [
+  {
+   "G": 144,
+   "mode": "dispatch",
+   "us_per_step": 19.27,
+   "GBps": 550.9,
+   "aborted": false
+  },
+  {
+   "G": 144,
+   "mode": "resident/seq",
+   "us_per_step": 16.12,
+   "GBps": 658.5,
+   "aborted": false
+  },
+  {
+   "G": 144,
+   "mode": "resident/prefetch",
+   "us_per_step": 22.64,
+   "GBps": 469.0,
+   "aborted": false
+  },
+  {
+   "G": 144,
+   "mode": "resident/nobarrier",
+   "us_per_step": 9.0,
+   "GBps": 1180.1,
+   "aborted": false
+  },
+  {
+   "G": 216,
+   "mode": "dispatch",
+   "us_per_step": 18.67,
+   "GBps": 568.8,
+   "aborted": false
+  },
+  {
+   "G": 216,
+   "mode": "resident/seq",
+   "us_per_step": 17.86,
+   "GBps": 594.5,
+   "aborted": false
+  },
+  {
+   "G": 216,
+   "mode": "resident/prefetch",
+   "us_per_step": 19.38,
+   "GBps": 547.7,
+   "aborted": false
+  },
+  {
+   "G": 216,
+   "mode": "resident/nobarrier",
+   "us_per_step": 8.07,
+   "GBps": 1316.2,
+   "aborted": false
+  },
+  {
+   "G": 288,
+   "mode": "dispatch",
+   "us_per_step": 20.44,
+   "GBps": 519.4,
+   "aborted": false
+  },
+  {
+   "G": 288,
+   "mode": "resident/seq",
+   "us_per_step": 19.92,
+   "GBps": 532.9,
+   "aborted": false
+  },
+  {
+   "G": 288,
+   "mode": "resident/prefetch",
+   "us_per_step": 22.76,
+   "GBps": 466.4,
+   "aborted": false
+  },
+  {
+   "G": 288,
+   "mode": "resident/nobarrier",
+   "us_per_step": 5.18,
+   "GBps": 2047.8,
+   "aborted": false
+  }
+ ],
+ "checks": [
+  {
+   "G": 144,
+   "prefetch": false,
+   "aborted": 0,
+   "array_equal_vs_dispatch_after_40_steps": true
+  },
+  {
+   "G": 144,
+   "prefetch": true,
+   "aborted": 0,
+   "array_equal_vs_dispatch_after_40_steps": true
+  },
+  {
+   "G": 216,
+   "prefetch": false,
+   "aborted": 0,
+   "array_equal_vs_dispatch_after_40_steps": true
+  },
+  {
+   "G": 216,
+   "prefetch": true,
+   "aborted": 0,
+   "array_equal_vs_dispatch_after_40_steps": true
+  },
+  {
+   "G": 288,
+   "prefetch": false,
+   "aborted": 0,
+   "array_equal_vs_dispatch_after_40_steps": true
+  },
+  {
+   "G": 288,
+   "prefetch": true,
+   "aborted": 0,
+   "array_equal_vs_dispatch_after_40_steps": true
+  }
+ ]
+}

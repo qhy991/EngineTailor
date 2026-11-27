@@ -1,0 +1,223 @@
+{
+ "device": "Apple M5 Ultra",
+ "arch": "applegpu_g17d",
+ "mlx": "0.32.4",
+ "runs": [
+  {
+   "G": 80,
+   "W_words": 1152,
+   "KB": 4.5,
+   "mode": "dispatch",
+   "us_per_step_median": 8.051,
+   "us_per_step_min": 7.535,
+   "aborted": false
+  },
+  {
+   "G": 80,
+   "W_words": 1152,
+   "KB": 4.5,
+   "mode": "resident/coherent",
+   "us_per_step_median": 5.241,
+   "us_per_step_min": 4.261,
+   "aborted": false
+  },
+  {
+   "G": 80,
+   "W_words": 1152,
+   "KB": 4.5,
+   "mode": "resident/atomic",
+   "us_per_step_median": 4.207,
+   "us_per_step_min": 3.687,
+   "aborted": false
+  },
+  {
+   "G": 80,
+   "W_words": 1152,
+   "KB": 4.5,
+   "mode": "resident/plain",
+   "us_per_step_median": 5.448,
+   "us_per_step_min": 5.273,
+   "aborted": false
+  },
+  {
+   "G": 80,
+   "W_words": 3456,
+   "KB": 13.5,
+   "mode": "dispatch",
+   "us_per_step_median": 7.127,
+   "us_per_step_min": 6.984,
+   "aborted": false
+  },
+  {
+   "G": 80,
+   "W_words": 3456,
+   "KB": 13.5,
+   "mode": "resident/coherent",
+   "us_per_step_median": 12.455,
+   "us_per_step_min": 5.922,
+   "aborted": false
+  },
+  {
+   "G": 80,
+   "W_words": 3456,
+   "KB": 13.5,
+   "mode": "resident/atomic",
+   "us_per_step_median": 11.971,
+   "us_per_step_min": 6.125,
+   "aborted": false
+  },
+  {
+   "G": 80,
+   "W_words": 3456,
+   "KB": 13.5,
+   "mode": "resident/plain",
+   "us_per_step_median": 5.537,
+   "us_per_step_min": 3.71,
+   "aborted": false
+  },
+  {
+   "G": 80,
+   "W_words": 13824,
+   "KB": 54.0,
+   "mode": "dispatch",
+   "us_per_step_median": 19.428,
+   "us_per_step_min": 19.256,
+   "aborted": false
+  },
+  {
+   "G": 80,
+   "W_words": 13824,
+   "KB": 54.0,
+   "mode": "resident/coherent",
+   "us_per_step_median": 16.2,
+   "us_per_step_min": 10.63,
+   "aborted": false
+  },
+  {
+   "G": 80,
+   "W_words": 13824,
+   "KB": 54.0,
+   "mode": "resident/atomic",
+   "us_per_step_median": 14.227,
+   "us_per_step_min": 13.427,
+   "aborted": false
+  },
+  {
+   "G": 80,
+   "W_words": 13824,
+   "KB": 54.0,
+   "mode": "resident/plain",
+   "us_per_step_median": 11.249,
+   "us_per_step_min": 7.794,
+   "aborted": false
+  },
+  {
+   "G": 160,
+   "W_words": 1152,
+   "KB": 4.5,
+   "mode": "dispatch",
+   "us_per_step_median": 4.418,
+   "us_per_step_min": 4.103,
+   "aborted": false
+  },
+  {
+   "G": 160,
+   "W_words": 1152,
+   "KB": 4.5,
+   "mode": "resident/coherent",
+   "us_per_step_median": 5.848,
+   "us_per_step_min": 3.347,
+   "aborted": false
+  },
+  {
+   "G": 160,
+   "W_words": 1152,
+   "KB": 4.5,
+   "mode": "resident/atomic",
+   "us_per_step_median": 11.11,
+   "us_per_step_min": 5.328,
+   "aborted": false
+  },
+  {
+   "G": 160,
+   "W_words": 1152,
+   "KB": 4.5,
+   "mode": "resident/plain",
+   "us_per_step_median": 5.404,
+   "us_per_step_min": 1.796,
+   "aborted": false
+  },
+  {
+   "G": 160,
+   "W_words": 3456,
+   "KB": 13.5,
+   "mode": "dispatch",
+   "us_per_step_median": 9.026,
+   "us_per_step_min": 7.191,
+   "aborted": false
+  },
+  {
+   "G": 160,
+   "W_words": 3456,
+   "KB": 13.5,
+   "mode": "resident/coherent",
+   "us_per_step_median": 9.48,
+   "us_per_step_min": 5.886,
+   "aborted": false
+  },
+  {
+   "G": 160,
+   "W_words": 3456,
+   "KB": 13.5,
+   "mode": "resident/atomic",
+   "us_per_step_median": 13.622,
+   "us_per_step_min": 8.636,
+   "aborted": false
+  },
+  {
+   "G": 160,
+   "W_words": 3456,
+   "KB": 13.5,
+   "mode": "resident/plain",
+   "us_per_step_median": 9.053,
+   "us_per_step_min": 3.723,
+   "aborted": false
+  },
+  {
+   "G": 160,
+   "W_words": 13824,
+   "KB": 54.0,
+   "mode": "dispatch",
+   "us_per_step_median": 19.54,
+   "us_per_step_min": 19.113,
+   "aborted": false
+  },
+  {
+   "G": 160,
+   "W_words": 13824,
+   "KB": 54.0,
+   "mode": "resident/coherent",
+   "us_per_step_median": 16.56,
+   "us_per_step_min": 16.164,
+   "aborted": false
+  },
+  {
+   "G": 160,
+   "W_words": 13824,
+   "KB": 54.0,
+   "mode": "resident/atomic",
+   "us_per_step_median": 21.877,
+   "us_per_step_min": 21.109,
+   "aborted": false
+  },
+  {
+   "G": 160,
+   "W_words": 13824,
+   "KB": 54.0,
+   "mode": "resident/plain",
+   "us_per_step_median": 11.635,
+   "us_per_step_min": 11.132,
+   "aborted": false
+  }
+ ]
+}
