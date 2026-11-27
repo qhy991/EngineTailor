@@ -459,6 +459,36 @@ Tasks dispatched on the unmoved base (`507f744e`, tree = baseline) use the judge
     report it plainly.
 - **Counters:** 3 WIN, 2 ENABLE, 1 STOP (artifact), consecutive 1. 10 of 30 tasks used. 14.4 h left.
 
+### Update 2026-11-27T21:55Z — determinism diagnostic: no reproduction; `text-encoder-buffers-a` dispatched
+
+- **`determinism-s4-a`: STOP (measured, read-only).** 16/16 overlap-on and 12/12 serialized s4 runs on the tip were
+  exact, with identical stage hashes in all 11 stages.
+  - Tip evidence: 20/20 s4 runs exact (16 local + 4 judge). If the tip had the 2/12 rate seen in the failing
+    candidates, P(0/20) would be 0.026.
+  - So the evidence points to **candidate-specific** races: both failing candidates added new concurrent
+    memory/GPU activity.
+  - Direction `determinism-s4` → tested_stop. The rule is extended: a candidate that adds a concurrent
+    allocator/upload/context must show ≥ 8 consecutive exact pair-1-state s4 runs before any judge trial.
+  - Side measurement: the overlap is worth 4.4 s on s4 locally.
+- `prepared-weight-memory-type` stays **parked**. Its candidate failed exactness, and it is not re-run for a
+  favorable draw. Reopen with a variant whose fill completes before the encoders start, or a mechanism explaining the
+  race.
+- **Denoise roofline** (`evidence/denoise-roofline.md`). Denoise runs at about 86% of the mixed int8/BF16 NA roofline
+  (s1 13.67 s floor vs 15.95 s; s2 18.60 vs 21.51). The admissible remainder under Layer E is exact glue fusion only,
+  and it is unpriced.
+- **Disk:** hardlinking identical evidence files freed 97 GiB. 319 GiB free.
+- **Worker discovery (repo-level, outside the campaign).** `python -m enginetailor.smoke` cannot pass:
+  `enginetailor/headroom/__main__.py` runs `sys.exit(main())` at module scope during its import walk. The lane smoke
+  passes. Reported to the owner, not fixed here.
+- **`text-encoder-buffers-a` dispatched 21:54Z** (base `31091cb9`, R = trial 14).
+  - The text encoder allocates 47 GiB of fresh Metal buffers per process (vs a 3.9 GiB peak) and sits on the fixed
+    critical path.
+  - The lever is a persistent slot-buffer ring or zero-copy mapping. The task's attribution also prices
+    `process-startup-compile` (per-stage `h3_gpu_create`).
+  - Forecast −2% to −5%.
+- **Remaining window: 13.4 h.** Final qualification by 08:30Z (full + milestone ≈ 45 min of GPU), then closure.
+  Twelve of 30 tasks used.
+
 ## Directions (registered with `cli set-direction`)
 
 | id | status | lever | share / ceiling | depends on |
@@ -467,8 +497,8 @@ Tasks dispatched on the unmoved base (`507f744e`, tree = baseline) use the judge
 | `dit-int8-offline-prep` | **tested_win** (trial 9, inc −6.20%) | deterministic pre-quantized int8 + judge `prepare` step (infra) | conditional +10–14% | dit-load-weight-prep |
 | `video-vae-decode` | **tested_stop** (fast 15/16 inc ≈ 0) |
 | `prepared-weight-memory-type` | **parked** (trial 18 REJECTED by s4 flake; mechanism supported) |
-| `determinism-s4` | in_progress (`determinism-s4-a`) | diagnostic: stage hashes + serial-VAE knob | blocks qualification | — | int8 bytes in Metal-allocated buffers | +4.96 s denoise excess (2.0%) | — | decoder construction during denoise; allocation reuse; same arithmetic | 10.5% phase | — |
-| `text-encoder-path` | todo | zero-copy text weights, buffer reuse | 9.0% phase, critical only if load < encoders | dit-load-weight-prep |
+| `determinism-s4` | **tested_stop** (no reproduction; tip 20/20 exact) | diagnostic: stage hashes + serial-VAE knob | blocks qualification | — | int8 bytes in Metal-allocated buffers | +4.96 s denoise excess (2.0%) | — | decoder construction during denoise; allocation reuse; same arithmetic | 10.5% phase | — |
+| `text-encoder-path` | in_progress (`text-encoder-buffers-a`) | zero-copy text weights, buffer reuse | 9.0% phase, critical only if load < encoders | dit-load-weight-prep |
 | `dit-adaln-schedule-offline` | **tested_win** (trial 7, inc −9.56%) | offline AdaLN tables via judge prepare step | ~5 s/cell of core; 24 GiB less IO | dit-load-weight-prep |
 | `int8-residency-prefetch` | **tested (ENABLE)** (trial 12, inc −2.02%) | background prefetch of the prepared set | ~13 s (~5%) denoise penalty | — |
 | `fl2va-encoder-overlap` | **tested (ENABLE)** (trial 14, inc −4.09%) | VAE/vision encoders concurrent with the text encoder | 4.6% | dit-load-weight-prep |
@@ -521,5 +551,6 @@ Serial tasks, one GPU. A candidate task runs about 3.5 h including ~40 min of ju
 | fl2va-encoder-overlap-b | ralph_loop | flash | 8 | (hmz receipt) | 0 | **ENABLE merged** (controller gate re-derivation of trial 14) |
 | video-vae-decode-a | rlar | flash + opus-high | 30 | (hmz receipt) | ~26 (trials 15+16) | STOP (measured; archived evidence-only) |
 | prepared-weight-buffers-a | rlar | flash + opus-high | 30 | (hmz receipt) | ~35 (trials 17+18) | REJECTED (s4 non-exact); archived evidence-only; tag kept |
-| determinism-s4-a | ralph_loop | flash | 15 | — | ~45 (runner) | running (20:54Z) |
+| determinism-s4-a | ralph_loop | flash | 15 | (hmz receipt) | ~50 (28 local runs) | STOP (no reproduction); archived evidence-only |
+| text-encoder-buffers-a | rlar | flash + opus-high | 30 | — | — | running (21:54Z) |
 | dit-load-prep-b | rlar | actor flash, reviewer opus-high | 30 | (hmz receipt pending) | ~45 (local A/B 12 runs + diag; judge 0) | STOP/gate FAIL — judge defect; mechanism screened −12.5% (3 cells), retained |
