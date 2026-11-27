@@ -1,0 +1,162 @@
+[
+ {
+  "config": "default",
+  "round": 0,
+  "rc": 0,
+  "wall_s": 29.5,
+  "env": {
+   "MLX_MAX_OPS_PER_BUFFER": null,
+   "MLX_MAX_MB_PER_BUFFER": null
+  },
+  "cycle_ms_median": 19.869729498168454,
+  "build_ms_median": 17.22366697504185,
+  "encode_ms_median": 0.9017710108309984,
+  "wait_ms_median": 1.5239584899973124,
+  "host_ms_median": 0.33602051553316414,
+  "tpot_ms": 10.221338886356747,
+  "ttft_s": 24.059082959021907,
+  "tokens_sha": "80c74d484fa5c3b8",
+  "tokens_per_cycle": 1.9763779527559056,
+  "cycles": 127
+ },
+ {
+  "config": "mb=400",
+  "round": 0,
+  "rc": 0,
+  "wall_s": 29.6,
+  "env": {
+   "MLX_MAX_OPS_PER_BUFFER": null,
+   "MLX_MAX_MB_PER_BUFFER": "400"
+  },
+  "cycle_ms_median": 19.57137548015453,
+  "build_ms_median": 13.597438024589792,
+  "encode_ms_median": 1.6525624960195273,
+  "wait_ms_median": 3.9999165455810726,
+  "host_ms_median": 0.4365834756754339,
+  "tpot_ms": 10.050907843134494,
+  "ttft_s": 24.129349249997176,
+  "tokens_sha": "80c74d484fa5c3b8",
+  "tokens_per_cycle": 1.9763779527559056,
+  "cycles": 127
+ },
+ {
+  "config": "mb=400",
+  "round": 1,
+  "rc": 0,
+  "wall_s": 29.7,
+  "env": {
+   "MLX_MAX_OPS_PER_BUFFER": null,
+   "MLX_MAX_MB_PER_BUFFER": "400"
+  },
+  "cycle_ms_median": 19.641917024273425,
+  "build_ms_median": 13.60399997793138,
+  "encode_ms_median": 1.6599585360381752,
+  "wait_ms_median": 4.007249983260408,
+  "host_ms_median": 0.389978988096118,
+  "tpot_ms": 10.120777290213999,
+  "ttft_s": 24.230956832994707,
+  "tokens_sha": "80c74d484fa5c3b8",
+  "tokens_per_cycle": 1.9763779527559056,
+  "cycles": 127
+ },
+ {
+  "config": "default",
+  "round": 1,
+  "rc": 0,
+  "wall_s": 29.6,
+  "env": {
+   "MLX_MAX_OPS_PER_BUFFER": null,
+   "MLX_MAX_MB_PER_BUFFER": null
+  },
+  "cycle_ms_median": 19.995958515210077,
+  "build_ms_median": 17.307687492575496,
+  "encode_ms_median": 0.8916044898796827,
+  "wait_ms_median": 1.5281249943654984,
+  "host_ms_median": 0.35147948074154556,
+  "tpot_ms": 10.304770588317849,
+  "ttft_s": 24.16639279096853,
+  "tokens_sha": "80c74d484fa5c3b8",
+  "tokens_per_cycle": 1.9763779527559056,
+  "cycles": 127
+ },
+ {
+  "config": "default",
+  "round": 2,
+  "rc": 0,
+  "wall_s": 30.0,
+  "env": {
+   "MLX_MAX_OPS_PER_BUFFER": null,
+   "MLX_MAX_MB_PER_BUFFER": null
+  },
+  "cycle_ms_median": 19.995125010609627,
+  "build_ms_median": 17.29606301523745,
+  "encode_ms_median": 0.8961670100688934,
+  "wait_ms_median": 1.5339789970312268,
+  "host_ms_median": 0.3534170100465417,
+  "tpot_ms": 10.316358498005451,
+  "ttft_s": 24.584967166010756,
+  "tokens_sha": "80c74d484fa5c3b8",
+  "tokens_per_cycle": 1.9763779527559056,
+  "cycles": 127
+ },
+ {
+  "config": "mb=400",
+  "round": 2,
+  "rc": 0,
+  "wall_s": 29.7,
+  "env": {
+   "MLX_MAX_OPS_PER_BUFFER": null,
+   "MLX_MAX_MB_PER_BUFFER": "400"
+  },
+  "cycle_ms_median": 19.668271008413285,
+  "build_ms_median": 13.655500544700772,
+  "encode_ms_median": 1.6479584737680852,
+  "wait_ms_median": 4.00204150355421,
+  "host_ms_median": 0.44139602687209845,
+  "tpot_ms": 10.120984968756709,
+  "ttft_s": 24.310216124984436,
+  "tokens_sha": "80c74d484fa5c3b8",
+  "tokens_per_cycle": 1.9763779527559056,
+  "cycles": 127
+ },
+ {
+  "config": "mb=400",
+  "round": 3,
+  "rc": 0,
+  "wall_s": 29.8,
+  "env": {
+   "MLX_MAX_OPS_PER_BUFFER": null,
+   "MLX_MAX_MB_PER_BUFFER": "400"
+  },
+  "cycle_ms_median": 19.5027090376243,
+  "build_ms_median": 13.540833024308085,
+  "encode_ms_median": 1.6607499856036156,
+  "wait_ms_median": 3.9847290026955307,
+  "host_ms_median": 0.3994795260950923,
+  "tpot_ms": 10.050252776401226,
+  "ttft_s": 24.36825687502278,
+  "tokens_sha": "80c74d484fa5c3b8",
+  "tokens_per_cycle": 1.9763779527559056,
+  "cycles": 127
+ },
+ {
+  "config": "default",
+  "round": 3,
+  "rc": 0,
+  "wall_s": 29.6,
+  "env": {
+   "MLX_MAX_OPS_PER_BUFFER": null,
+   "MLX_MAX_MB_PER_BUFFER": null
+  },
+  "cycle_ms_median": 20.053208485478535,
+  "build_ms_median": 17.32995852944441,
+  "encode_ms_median": 0.8826040138956159,
+  "wait_ms_median": 1.5387290040962398,
+  "host_ms_median": 0.38397949538193643,
+  "tpot_ms": 10.348648854814396,
+  "ttft_s": 24.099686792003922,
+  "tokens_sha": "80c74d484fa5c3b8",
+  "tokens_per_cycle": 1.9763779527559056,
+  "cycles": 127
+ }
+]

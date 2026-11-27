@@ -32,7 +32,7 @@ placeholders for the owner's authorization, budget and seed). The earlier `SUCCE
 - **Integration rule v2 approved** (`OWNER-DECISION-20261127-integration-rule-v2.md`): adjacent same-tree reference R′,
   every cell TPOT ≤ 1.010 × R′, gain by suite ≤ 0.995 × R′ or suite < R′ plus a paired in-process A/B; bundling allowed.
   Every Stage-5 contract pre-registers it.
-- **Judge engine environment (MLX commit policy): held** until a read-only real-engine sweep shows a gain.
+- **Judge engine environment (MLX commit policy): held; sweep done** (`evidence/commit-policy-sweep-20261127/`): e1k no gain; e100k `MLX_MAX_MB_PER_BUFFER=400` −1.95% cycle, peak +4.2 GB → ≈ 1.9 suite s. Applying it is the owner's harness decision.
 - **Content allowance for non-bit-exact changes: unchanged** (the known lever is ≈ 3.3 suite s).
 - Newly priced exact levers (`evidence/fusion-analysis-20261127/moe-fusion.html`): prefill per-chunk host sync (e100k GPU
   idle 1.8 s traced; upper ≈ 3.6 s), small seams (≈ 5 s upper), top-k replicated into w13 / combine (2.0–2.7 s upper).

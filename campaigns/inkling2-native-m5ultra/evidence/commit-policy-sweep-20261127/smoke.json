@@ -1,0 +1,22 @@
+[
+ {
+  "config": "default",
+  "round": 0,
+  "rc": 0,
+  "wall_s": 11.5,
+  "env": {
+   "MLX_MAX_OPS_PER_BUFFER": null,
+   "MLX_MAX_MB_PER_BUFFER": null
+  },
+  "cycle_ms_median": 15.484208008274436,
+  "build_ms_median": 12.413541960995644,
+  "encode_ms_median": 1.0919999913312495,
+  "wait_ms_median": 1.6582079697400331,
+  "host_ms_median": 0.34379196586087346,
+  "tpot_ms": 8.609943818041248,
+  "ttft_s": 0.2654151250026189,
+  "tokens_sha": "f0df1c63636110d6",
+  "tokens_per_cycle": 1.8107142857142857,
+  "cycles": 280
+ }
+]
