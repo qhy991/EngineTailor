@@ -1160,3 +1160,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-11-27T19:45:37Z campaign-archive **video-vae-decode-a** [evidence-only] head=78c045ce — Measured STOP: decoder build hidden but only ~1.3 s/cell on the judge host while the concurrent build slowed denoise by about as much (fast trials 15/16 inc -0.07%/+0.28% vs R=trial 14); trial 15 had  (outcome not counted; directions unchanged)
 
 - 2026-11-27T20:52:27Z campaign-archive **prepared-weight-buffers-a** [evidence-only] head=0577e21c — Full trial 18 REJECTED by one non-exact s4-water/candidate1 run (all frames + PCM); mechanism supported (denoise excess gone, other cells -1.1..-3.3% vs R). Same slot failed in trial 15 on a different (outcome not counted; directions unchanged)
+
+- 2026-11-27T21:49:07Z campaign-archive **determinism-s4-a** [evidence-only] head=31091cb9 — Read-only diagnostic: 0/16 overlap-on and 0/12 serialized s4-water runs non-exact with stage hashes; no local reproduction; bounds per-run rate <= 17.1% (95%). Media external (EXTERNAL-MANIFEST.json). (outcome not counted; directions unchanged)
