@@ -59,3 +59,11 @@ Updated 2026-11-27T11:40Z (manager, campaign start).
   step 1 (+2.3–3.3 s per cell) → `int8-residency-prefetch-a` (running).
 - **Host scheduling, stage pipeline:** the DiT core is now hidden. The critical path is the encoder chain:
   VAE encoder → vision → text, serial → `fl2va-encoder-overlap`, then `text-encoder-path`.
+
+## Update 2026-11-27T17:25Z
+
+- **Memory residency, mapped prepared weights:** **enabled_verified**. A background 8 MiB `pread` warm-up is
+  integrated at `8b91ba56`; trial 12, increment −2.02%.
+  - A per-page touch walk was tested and rejected (trial 10: 1.66 GB/s, load window +4.6 s).
+  - About 1 s per cell of GPU minor faults remains. A Metal residency set is pending.
+- **Host scheduling, encoder chain:** pending → `fl2va-encoder-overlap-a` (running).
