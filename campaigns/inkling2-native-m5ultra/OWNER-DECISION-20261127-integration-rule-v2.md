@@ -36,3 +36,11 @@ STOPs T4, T3, T7b, T8 by this rule; T3 and T7b later integrated through the pre-
 - Stage 1–4 outcomes: v2 is not retroactive. It applies from the first unit dispatched after this decision (Stage 5).
 - Re-check trigger: if R′ and the previous same-tree trial differ by > 0.5% suite, re-measure R′ before judging the
   candidate; re-run `aa_rule_sim.py` when the host regime changes.
+
+## Follow-up decision on rule 1 (owner, chat, 2026-11-27, verbatim)
+
+> 那就先不改了，就这样吧，因为之后要在64g的机器上测试
+
+After the read-only sweep (`evidence/commit-policy-sweep-20261127/`: e100k `MLX_MAX_MB_PER_BUFFER=400` −1.95% cycle,
+≈ 1.9 suite s, peak +4.2 GB; e1k no gain), the judge's engine environment stays **unchanged**. Reason: later testing is
+on a 64 GB machine, where the extra peak memory matters. Not to be reopened without the owner.
