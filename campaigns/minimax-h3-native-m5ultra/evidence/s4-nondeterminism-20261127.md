@@ -41,3 +41,33 @@ All baseline-arm runs are exact in every trial.
   2 s4 candidate runs; at about 1 in 6 per run, that is P(REJECTED) ≈ 30%.
 - Diagnostic task `determinism-s4-a` localizes the diverging stage, and A/Bs the overlap with a serialization knob in
   one binary.
+
+## Update 2026-11-27T21:55Z — the diagnostic did not reproduce the failure
+
+`determinism-s4-a` (`evidence/determinism-s4-a/worker-RESULT.md`) ran the tip with stage hashes and a knob that
+serializes the VAE encode. It evicted the page cache before every run.
+
+**Result:**
+- **16/16 overlap-ON runs** and **12/12 serialized runs** were byte-exact.
+- All 11 stage hashes were identical to one reference set.
+- Fisher p = 1.0.
+
+**Tip evidence overall.** 20 s4 candidate runs (16 local + 4 judge), 0 failures; 95% upper bound ≈ 14%.
+
+| hypothesis | failure rate | P(0/20 on the tip) |
+|---|---:|---:|
+| the failing candidates' rate (2/12) also applies to the tip | 2/12 | 0.026 |
+| judge runs only | 2/12 | P(0/4) = 0.48 |
+
+**Reading.**
+- The tip is not shown to be flaky.
+- Both failures came in candidates that added **new concurrent memory or GPU activity**:
+  - `78c045ce`: building a GPU decoder concurrent with denoise;
+  - `0577e21c`: allocating and filling 18 GiB of Metal buffers from 4 pread threads, concurrent with the
+    encoders' GPU work.
+
+  That is consistent with candidate-specific races and inconsistent with a uniform tip flake. This is not proven.
+
+**Rule, extended.** A candidate that adds a concurrent allocator, upload or GPU context must show ≥ 8 consecutive exact
+local runs of `s4-water` in the pair-1 state (evict, then run) before any judge trial. Its task contract must state
+this.
