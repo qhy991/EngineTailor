@@ -308,7 +308,7 @@ def _tree_state(root: Path) -> dict:
             path = Path(base) / name
             st = os.lstat(path)
             state[path.relative_to(root).as_posix()] = (
-                stat_kind(st.st_mode), st.st_size, st.st_mtime_ns, st.st_ino, st.st_nlink)
+                stat_kind(st.st_mode), st.st_size, st.st_mtime_ns, st.st_ino, st.st_nlink, st.st_ctime_ns)
     return state
 
 
@@ -347,18 +347,24 @@ class TreeGuard:
 def _run_group(argv: list, cwd: Path, env: dict, timeout_s: float):
     """Run in its own session; on timeout, and after exit, kill whatever is left of the group."""
     proc = subprocess.Popen(argv, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                            text=True, start_new_session=True)
+                            text=True, errors="replace", start_new_session=True)
+    out = err = ""
+    timed_out = False
     try:
         out, err = proc.communicate(timeout=max(1.0, timeout_s))
-        timed_out = False
     except subprocess.TimeoutExpired:
         timed_out = True
-    try:
-        os.killpg(proc.pid, signal.SIGKILL)
-    except (ProcessLookupError, PermissionError):
-        pass
+    finally:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
     if timed_out:
-        out, err = proc.communicate()
+        try:
+            out, err = proc.communicate(timeout=30)
+        except subprocess.TimeoutExpired:  # a child left the group and still holds the pipes
+            proc.kill()
+            out, err = "", "pipes still held 30 s after the process-group kill"
     return proc.returncode, out or "", err or "", timed_out
 
 
@@ -376,7 +382,7 @@ def _time_report(text: str) -> dict:
 
 
 def _artifact_name_ok(rel: str, entry: tuple) -> bool:
-    kind, _, _, _, links = entry
+    kind, _, _, _, links, _ = entry
     return ("/" not in rel and kind == "file" and links == 1
             and ((rel.startswith("h3_prep_") and "." not in rel) or rel.endswith(".metallib")))
 
@@ -397,9 +403,11 @@ def prepare_candidate(contracts, cand_build: dict, directory: Path, max_bytes: i
     deadline = time.time() + PREPARE_TOTAL_TIMEOUT_S
     runs = []
     for attempt in (1, 2):
+        os.sync()  # earlier write-back must not be charged to this run
         started = time.time()
         code, out, err, timed_out = _run_group(argv, cwd, contracts.pinned_env(),
                                                min(PREPARE_RUN_TIMEOUT_S, deadline - started))
+        exited = time.time()
         os.sync()
         wall = round(time.time() - started, 3)
         (directory / f"prepare-{attempt}.log").write_text(out + err)
@@ -412,8 +420,8 @@ def prepare_candidate(contracts, cand_build: dict, directory: Path, max_bytes: i
         if attempt == 1 and code == 2 and PREPARE_UNSUPPORTED in err:
             if diff:
                 raise Refused(f"a binary reporting no prepare support changed its build tree: {diff[:5]}")
-            if wall > UNSUPPORTED_MAX_S:
-                raise Refused(f"a binary reporting no prepare support ran {wall} s")
+            if exited - started > UNSUPPORTED_MAX_S:
+                raise Refused(f"a binary reporting no prepare support ran {round(exited - started, 3)} s")
             return {"status": "unsupported", "wall_s": wall}
         if code != 0:
             raise Refused(f"prepare run {attempt} failed with exit {code}")

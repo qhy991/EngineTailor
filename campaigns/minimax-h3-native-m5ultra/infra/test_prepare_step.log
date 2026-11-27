@@ -18,7 +18,7 @@ PASS: prepare edits_source: expected refused; got refused (prepare changed exist
 PASS: prepare writes_model_dir: expected refused; got refused (prepare run 1 changed the model directory)
 PASS: prepare too_big: expected refused; got refused (prepare wrote 2048 bytes > prepare_max_bytes 1024)
 PASS: prepare timeout_detached_child: expected refused:timeout; got refused (prepare run 1 timed out); grandchild wrote after kill: False; took 4.1 s
-PASS: slow unsupported refused: a binary reporting no prepare support ran 3.164 s
+PASS: slow unsupported refused: a binary reporting no prepare support ran 3.116 s
 PASS: tree guard: unchanged trees pass
 PASS: tree guard: new file refused (tree b changed after write: ['h3_cache'])
 PASS: tree guard: rewritten file refused (tree a changed after rewrite: ['f'])

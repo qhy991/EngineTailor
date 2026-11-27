@@ -151,3 +151,16 @@ cases, 2 committed-product cases). `infra/test_arm_vendor.py` **15/15 PASS**.
 - `prepare_max_bytes` = 42949672960;
 - `reference_baseline_medians_s` = trial 1 baseline medians: s1 43.285, s2 51.62, s3 51.18, s4 95.665, s5 51.16,
   s6 51.115.
+
+## Review round 2 (same reviewer): APPROVE (26/26 re-run)
+
+Non-blocking nits, applied before deployment:
+- **a.** `st_ctime_ns` is now in the tree state, so an in-place rewrite that restores mtime is detected.
+- **b.** `killpg` runs in a `finally`. Child output is decoded with `errors="replace"`. The second `communicate`
+  after a timeout is bounded to 30 s, which covers a child that left the group with `setsid` and still holds the
+  pipes.
+- **c.** `os.sync()` runs before the timer starts. The 10 s unsupported cap measures only the process lifetime.
+- **d.** Residual risk is widened: the frozen `checkout/` and the trial directory are also unguarded writable places.
+  That is the same class as `$HOME` and `/tmp` (R2).
+- **e.** Deployment adds `prepare_max_bytes` and `reference_baseline_medians_s` together, then re-pins. The new
+  `load_config` refuses a config without `prepare_max_bytes`.
