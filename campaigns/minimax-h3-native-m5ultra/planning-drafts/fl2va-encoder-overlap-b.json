@@ -1,0 +1,32 @@
+{
+ "schema_version": 2,
+ "task_path": "campaigns/minimax-h3-native-m5ultra/tasks/fl2va-encoder-overlap-b.md",
+ "task_slug": "fl2va-encoder-overlap-b",
+ "direction_id": "fl2va-encoder-overlap",
+ "base_commit": "8b91ba561d472b973d3cad7d3385438da279e9b5",
+ "purpose": "recovery",
+ "hypothesis": "The already-admitted candidate 05349f46 (judge trial 14) re-derives GATE PASS under the controller's gate_judge and integrates as ENABLE.",
+ "measurement_boundary": "no new measurement; judge ledger trial 14 re-derived by the controller's gate_judge",
+ "state_protocol": "n/a (no model run)",
+ "metric_name": "suite_generate_s",
+ "expected_gain_percent": null,
+ "cost_minutes": {
+  "worker": 20,
+  "verification": 5
+ },
+ "falsifier": "controller gate_judge does not print GATE PASS for 05349f46 or the negative control survives",
+ "selection_reason": "Cheapest correct way to integrate a verified, admitted candidate whose worker recorded the wrong gate copy; the manager does not edit worker RESULTs.",
+ "alternatives": [
+  {
+   "option": "Re-run the full trial",
+   "reason_not_selected": "wastes ~22 GPU minutes; trial 14 is valid and verification green"
+  },
+  {
+   "option": "Re-align the lane's gate_judge pin",
+   "reason_not_selected": "changes the owner lane branch (infra change + review + A/A); instruction fix in task contracts is cheaper"
+  }
+ ],
+ "evidence_paths": [
+  "campaigns/minimax-h3-native-m5ultra/infra/20261127-judge-arm-vendor.md"
+ ]
+}
