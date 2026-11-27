@@ -80,6 +80,8 @@ CSV_FIELDS = (["trial", "utc", "round", "tier", "candidate_commit", "status", "v
               + [f"{c}:{m}" for c in TIERS["full"]["cells"]
                  for m in ("candidate_median_s", "baseline_median_s", "change", "exact_runs")])
 QUEUE = Path("/tmp") / f"enginetailor-minimax-h3-judge-{os.getuid()}"
+# The code this process loaded (computed once at import), recorded on every ledger row.
+JUDGE_SHA256 = hashlib.sha256(Path(__file__).resolve().read_bytes()).hexdigest()
 
 
 class Refused(RuntimeError):
@@ -108,9 +110,11 @@ def swap_used_gb() -> float:
 
 def load_config(path: Path) -> dict:
     """Controller-owned config; every input it names is hash-pinned."""
-    config = json.loads(Path(path).read_text())
+    raw = Path(path).read_bytes()
+    config = json.loads(raw)
     required = {"schema", "repository", "lane_branch", "evidence_root", "baseline_commit",
-                "baseline_source_digest", "evaluator_paths", "noise", "pins", "memory_guard"}
+                "baseline_source_digest", "baseline_binary_sha256", "evaluator_paths", "noise", "pins",
+                "memory_guard"}
     missing = required - set(config)
     if missing or config["schema"] != CONFIG_SCHEMA:
         raise ValueError(f"judge config invalid or missing {sorted(missing)}")
@@ -123,7 +127,7 @@ def load_config(path: Path) -> dict:
     for name, expected in config["pins"].items():
         if digest(Path(name)) != expected:
             raise ValueError(f"pinned judge input changed: {name}")
-    config["_config_sha256"] = digest(Path(path))
+    config["_config_sha256"] = hashlib.sha256(raw).hexdigest()
     return config
 
 
@@ -307,7 +311,7 @@ def submit(config: dict, candidate: str, tier: str, round_id: str) -> dict:
     record = {"schema": SCHEMA, "utc": now(), "round": round_id, "tier": tier, "candidate_commit": None,
               "status": "refused", "verdict": None, "reason": None, "cells": {}, "all_exact": None,
               "baseline_commit": config["baseline_commit"], "noise": config["noise"],
-              "judge_sha256": digest(Path(__file__).resolve()), "config_sha256": config.get("_config_sha256")}
+              "judge_sha256": JUDGE_SHA256, "config_sha256": config.get("_config_sha256")}
     directory = None
     try:
         directory, checkout, resolved, lane = freeze(config, candidate, round_id)
@@ -318,8 +322,7 @@ def submit(config: dict, candidate: str, tier: str, round_id: str) -> dict:
         base_vendor = baseline_vendor(config, build_mod)
         base_build = build_mod.build(Path(config["evidence_root"]).resolve() / "baseline" / "build", base_vendor)
         cand_build = build_mod.build(directory / "build", checkout / VENDOR_REL)
-        pinned_binary = config.get("baseline_binary_sha256")
-        if pinned_binary and base_build["binary_sha256"] != pinned_binary:
+        if base_build["binary_sha256"] != config["baseline_binary_sha256"]:
             raise Refused("baseline binary does not match the pinned baseline_binary_sha256")
         if cand_build["compiler"] != base_build["compiler"]:
             raise Refused("candidate and baseline were built by different compilers")

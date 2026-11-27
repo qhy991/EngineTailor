@@ -81,6 +81,20 @@ Not adopted:
   is the first time candidate C code runs under the judge outside a worker fence. Candidate diffs are reviewed by
   the `rlar` reviewer and the manager before a trial.
 
+## Review round 2: APPROVE (15/15 re-run)
+
+The reviewer's non-blocking suggestions are applied:
+- `JUDGE_SHA256` is computed once at import, so a row names the code that actually ran, not the file on disk;
+- `config_sha256` hashes the bytes that were parsed;
+- `baseline_binary_sha256` is a required config key.
+
+**Recovery after a compiler update:** the compiler-equality refusal fails closed, and `build()`'s cache never
+rebuilds on a compiler change, so every trial will be refused. To recover:
+1. Rebuild the baseline with
+   `python -m enginetailor.models.minimax_h3.build --out ~/Research/minimax-h3-judge/baseline/build --vendor <baseline tree> --force`.
+2. Run the baseline smoke and an A/A.
+3. Re-pin `baseline_binary_sha256` and `JUDGE_CONFIG_SHA256` through a new infra record.
+
 ## Re-pin and deployment (exact order, review required change 3)
 
 1. Stop the service while its queue is empty. It runs in tmux `owner-minimax-h3-judge-service`.

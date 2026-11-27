@@ -72,3 +72,21 @@ The hook is correct and minimal, and it does not weaken any stock check. Three t
 - Add `judge_sha256` and `config_sha256` to each ledger row. `gate_judge.decide` (`:103`) ignores extra keys.
 - Refuse a trial when the candidate's and baseline's `compiler` differ, and pin the baseline binary `8040a0c6…` in the config.
 - Residual risk for the owner to acknowledge: this is the first time candidate C code runs under the judge. It runs outside any worker fence and can write the ledger, receipts and baseline tree, and it can load files from outside the tree. Consider running `h3` under `sandbox-exec`, allowing writes only to the run's output directory.
+
+---
+
+## Round 2 (same reviewer, delta 590b25eb), verbatim summary
+
+APPROVE. I re-ran `test_arm_vendor.py`: 15/15 PASS. None of the findings below blocks deployment.
+- **Symlink check:** correct, and it runs before any build. It covers every path component down to `vendor/h3c`, plus
+  file symlinks, directory symlinks, hidden files and dangling links. I confirmed this on Python 3.9.6.
+- **`baseline_binary_sha256` pin:** it does nothing until `judge.json` has the key. Better to make `load_config`
+  require it.
+- **Compiler refusal:** fail-closed, which is right. The `build()` cache never rebuilds on a compiler change, so
+  document the recovery procedure.
+- **`judge_sha256`:** it hashes the file on disk, not the code that was loaded. Compute it once at import.
+- **`_config_sha256`:** it re-reads the file after parsing. Hash the bytes that were parsed (cosmetic).
+- **Deployment section:** it meets required changes 2-4.
+- **Declined items** (stubbed `submit` test; `sandbox-exec` fence): both acceptable as recorded.
+
+All four suggestions were applied in the deployment commit (manager).
