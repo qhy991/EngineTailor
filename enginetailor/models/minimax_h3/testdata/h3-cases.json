@@ -1,6 +1,6 @@
 {
   "schema": "minimax-h3-cases/v2",
-  "frozen": "2026-11-26 (cells 22 frames at the owner's request for fast iteration)",
+  "frozen": "2026-11-26 (cells 22 frames at the owner's request for fast iteration); milestone cell m4-water-107 added 2026-11-27 (owner)",
   "story": {
     "title": "第十七层晴光 · 第二集《先递一杯温水》高光片段",
     "source": "owner-written micro-drama script, episode 2 highlight (6 shots, ~90 s)",
@@ -127,7 +127,7 @@
     }
   ],
   "milestone_long_takes": {
-    "note": "not judged per candidate; run at milestones only (owner 2026-11-26); script length capped at 15 s (owner); judged cells are 22 frames (owner 2026-11-26) for fast iteration",
+    "note": "not judged per candidate; run at milestones only (owner 2026-11-26); script length capped at 15 s (owner); judged cells are 22 frames (owner 2026-11-26) for fast iteration; the judged milestone check is m4-water-107 (s4-water at 1344x768x107, ~8 min a run), tier milestone (owner 2026-11-27)",
     "canvas": [
       1344,
       768
@@ -136,5 +136,16 @@
       "s1-establish": 243,
       "default": 362
     }
-  }
+  },
+  "milestone_cells": [
+    {
+      "id": "m4-water-107",
+      "mode": "fl2va",
+      "width": 1344,
+      "height": 768,
+      "frames": 107,
+      "first_frame": "anchor-s3-last.png",
+      "prompt": "场景：傍晚的医院调解室，夕阳暖光斜照在浅木色长桌上。\n人物：沈清禾，38岁女性，齐肩深棕色波浪长发用玳瑁发夹半挽，莫兰迪灰绿色真丝衬衫，琥珀色温和的眼眸；对面是眼眶微红的年轻女家属。\n动作：沈清禾双手捧起一只温热的陶瓷杯，平稳地推到女家属手边，身体微微前倾，语调轻柔而有力量地说：“从机场一路赶过来还没喝口水吧？手术很顺利，阿姨现在最需要的是看到你平平安安的。”窗外夕阳的暖光恰好落在水杯和女家属紧绷的指节上，她原本紧握的拳头慢慢松开，指尖触碰到温热的杯壁。\n开场：画面接续上一个镜头的最后一帧。\n镜头：中近景，缓慢平移，最后停在两人之间的水杯与手上。\n画面：柔和的日系动画质感，水彩光影，暖金色光斑落在手和杯子上，陶瓷杯升起细微水汽，画面中无可读文字。\n声音：沈清禾温柔平稳的中文女声，陶瓷杯轻触桌面的声音，没有音乐。"
+    }
+  ]
 }

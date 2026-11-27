@@ -131,4 +131,7 @@ def test_tiers_cover_the_frozen_drama_cells():
     from enginetailor.models.minimax_h3 import contracts
     assert set(judge.TIERS["full"]["cells"]) == set(contracts.cell_ids()) == gate_judge.FULL_CELLS
     assert set(judge.TIERS["fast"]["cells"]) < set(judge.TIERS["full"]["cells"])
-    assert judge.TIERS["fast"]["budget_s"] <= 20 * 60 and judge.TIERS["full"]["budget_s"] <= 50 * 60
+    assert judge.TIERS["fast"]["budget_s"] <= 20 * 60 and judge.TIERS["full"]["budget_s"] <= 30 * 60
+    assert set(judge.TIERS["milestone"]["cells"]) == set(contracts.milestone_cell_ids())
+    assert not set(contracts.milestone_cell_ids()) & set(contracts.cell_ids())
+    assert judge.WARM_CELL in judge.TIERS["fast"]["cells"]

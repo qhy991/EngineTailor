@@ -33,7 +33,7 @@ def _order(cases: dict) -> list[str]:
     """Recipes first, then cells whose anchors exist, repeatedly (dependency order)."""
     ready = {n for n, src in cases["anchors"].items() if "recipe" in src}
     order = [r["id"] for r in cases["anchor_recipes"]]
-    pending = [c["id"] for c in cases["cells"]]
+    pending = [c["id"] for c in cases["cells"] + cases.get("milestone_cells", [])]
     produced_by = {src["cell"]: n for n, src in cases["anchors"].items() if "cell" in src}
     while pending:
         progress = False
@@ -94,7 +94,7 @@ def main() -> int:
             anchors[name] = _sha(png)
             print(f"FREEZE anchor {name} <- {item} {last.name} sha256={anchors[name][:12]}", flush=True)
     cells = {}
-    for c in cases["cells"]:
+    for c in cases["cells"] + cases.get("milestone_cells", []):
         rec = results[c["id"]][0]
         cells[c["id"]] = {
             "frame_count": rec["frame_count"], "frame_dims": rec["frame_dims"], "frames": rec["frames"],

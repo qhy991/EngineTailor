@@ -19,15 +19,15 @@ by numbers; this judge, running from the controller checkout, produces every num
 
 Tiers:
 
-* ``fast``: ``s1-establish`` (t2v) and ``s3-intervene`` (fl2va), 2 pairs each. Budget <= 20 min
-  (owner, 2026-11-26). Screening only, never admission.
-* ``full``: all six drama shots, 2 pairs (AB/BA) each. Budget <= 50 min (owner). Admission.
+* ``fast``: ``s1-establish`` (t2v), ``s3-intervene`` (fl2va) and ``s4-water`` (fl2va, 1344x768), 2 pairs
+  each: one cell per axis. Budget <= 20 min (owner, 2026-11-27). Screening only, never admission.
+* ``full``: all six drama shots, 2 pairs (AB/BA) each. Budget <= 30 min (owner, 2026-11-27). Admission.
+* ``milestone``: ``m4-water-107`` (s4-water at 1344x768x107, where denoise dominates), 1 pair.
+  Budget <= 20 min. A production-shape check run at campaign milestones; never admission and never
+  part of ``suite_generate_s``. The script-length long takes stay unjudged.
 
-The script-length long takes (``milestone_long_takes`` in the cases file) are never judged per
-candidate; they run only at campaign milestones.
-
-The page cache is warmed once per trial (one discarded candidate run of the first cell): every cell maps
-the same 134 GB of weights, so a per-cell warm-up would only spend budget.
+The page cache is warmed once per trial by one discarded candidate run of ``WARM_CELL`` (the cheapest
+cell): every cell maps the same 134 GB of weights, so a per-cell warm-up would only spend budget.
 
 ``ADMITTED`` (full only) needs: every candidate run exact; no cell slower than its paired
 baseline by more than ``noise.cell``; suite (sum of per-cell medians) faster by more than
@@ -66,10 +66,12 @@ CONFIG_SCHEMA = "enginetailor.minimax-h3-judge-config.v1"
 ROUND_RE = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}\Z")
 COMMIT_RE = re.compile(r"[0-9a-f]{40}\Z")
 TIERS = {
-    "fast": {"cells": ("s1-establish", "s3-intervene"), "pairs": 2, "budget_s": 20 * 60},
+    "fast": {"cells": ("s1-establish", "s3-intervene", "s4-water"), "pairs": 2, "budget_s": 20 * 60},
     "full": {"cells": ("s1-establish", "s2-conflict", "s3-intervene", "s4-water", "s5-realize", "s6-night"),
-             "pairs": 2, "budget_s": 50 * 60},
+             "pairs": 2, "budget_s": 30 * 60},
+    "milestone": {"cells": ("m4-water-107",), "pairs": 1, "budget_s": 20 * 60},
 }
+WARM_CELL = "s1-establish"
 VENDOR_REL = "enginetailor/models/minimax_h3/vendor/h3c"
 CSV_FIELDS = (["trial", "utc", "round", "tier", "candidate_commit", "status", "verdict", "reason",
                "suite_candidate_s", "suite_baseline_s", "suite_change", "all_exact", "max_footprint_gb",
@@ -235,6 +237,8 @@ def decide(tier: str, record: dict, noise: dict):
         return "REJECTED", "a candidate run is not byte-identical to the frozen capture (Layer N not enabled)"
     if tier == "fast":
         return "SCREENED", "fast tier is screening evidence only"
+    if tier == "milestone":
+        return "MILESTONE", f"production-shape check, change {record['suite_change']:+.2%}; never admission"
     for cell, values in record["cells"].items():
         if values["change"] > noise["cell"]:
             return "REJECTED", f"{cell} slower than its paired baseline by {values['change']:+.2%} > {noise['cell']:.0%}"
@@ -289,7 +293,7 @@ def submit(config: dict, candidate: str, tier: str, round_id: str) -> dict:
                     raise RuntimeError(f"baseline run {cell}/{tag} is not exact: the measurement environment is broken")
                 return row
 
-            measure("candidate-warm", cand_build, spec["cells"][0], "warm")
+            measure("candidate-warm", cand_build, WARM_CELL, "warm")
             for cell in spec["cells"]:
                 for pair in range(spec["pairs"]):
                     order = (("candidate", cand_build), ("baseline", base_build))

@@ -58,9 +58,9 @@ def load_cases() -> dict:
 
 
 def cell(cell_id: str) -> dict:
-    """A judged cell, or an anchor recipe (run only by ``freeze`` to produce a reference frame)."""
+    """A judged cell, a milestone cell, or an anchor recipe (run only by ``freeze`` for a reference frame)."""
     cases = load_cases()
-    for entry in cases["cells"] + cases.get("anchor_recipes", []):
+    for entry in cases["cells"] + cases.get("milestone_cells", []) + cases.get("anchor_recipes", []):
         if entry["id"] == cell_id:
             return entry
     raise KeyError(f"unknown cell {cell_id!r}")
@@ -68,6 +68,11 @@ def cell(cell_id: str) -> dict:
 
 def cell_ids() -> list[str]:
     return [entry["id"] for entry in load_cases()["cells"]]
+
+
+def milestone_cell_ids() -> list[str]:
+    """Production-shape checks: frozen and judged like a cell, never part of ``suite_generate_s``."""
+    return [entry["id"] for entry in load_cases().get("milestone_cells", [])]
 
 
 def anchor_path(name: str) -> Path:
