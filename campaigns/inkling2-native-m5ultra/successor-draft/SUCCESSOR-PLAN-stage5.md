@@ -27,6 +27,16 @@ placeholders for the owner's authorization, budget and seed). The earlier `SUCCE
 | faithful (non-bit-exact) changes, e.g. NAX sliding-window prefill 2.4× | ≈ −6.7% e100k TTFT, but suite +12 s | changed greedy texts lower MTP acceptance and loop post-answer under `ignore_eos` | an owner-calibrated content allowance (null distribution of faithful perturbations) |
 | resident megakernel / fused expert handoff | structural | dual-die: plain stores not visible cross-die within a dispatch (`evidence/rec-dual-die-barrier/`) | a coherence mechanism for plain stores on g17d |
 
+## Owner decisions since the draft (2026-11-27)
+
+- **Integration rule v2 approved** (`OWNER-DECISION-20261127-integration-rule-v2.md`): adjacent same-tree reference R′,
+  every cell TPOT ≤ 1.010 × R′, gain by suite ≤ 0.995 × R′ or suite < R′ plus a paired in-process A/B; bundling allowed.
+  Every Stage-5 contract pre-registers it.
+- **Judge engine environment (MLX commit policy): held** until a read-only real-engine sweep shows a gain.
+- **Content allowance for non-bit-exact changes: unchanged** (the known lever is ≈ 3.3 suite s).
+- Newly priced exact levers (`evidence/fusion-analysis-20261127/moe-fusion.html`): prefill per-chunk host sync (e100k GPU
+  idle 1.8 s traced; upper ≈ 3.6 s), small seams (≈ 5 s upper), top-k replicated into w13 / combine (2.0–2.7 s upper).
+
 ## Suggested order if the owner opens a Stage 5
 
 1. Owner decisions first (they gate the two largest items): judge engine environment / commit policy; content allowance.
