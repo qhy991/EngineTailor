@@ -1,13 +1,27 @@
-PASS: unsupported: expected unsupported; got unsupported
-PASS: deterministic: expected prepared; got prepared
-      artifacts: [('h3_prep_adaln_v1', 11), ('h3_prep_int8_v1', 4)]
-PASS: nondeterministic: expected refused; got refused (prepare is not deterministic: the second run did not reproduce every byte)
-PASS: non_product: expected refused; got refused (prepare wrote a non-product or symlinked file: prepared.bin)
-PASS: subdir_non_product: expected refused; got refused (prepare wrote a non-product or symlinked file: h3_prep/table.bin)
-PASS: fails: expected refused; got refused (prepare run 1 failed with exit 1)
-PASS: writes_nothing: expected refused; got refused (prepare exited 0 but wrote nothing)
-PASS: edits_source: expected refused; got refused (prepare changed existing build files: ['h3_dit.c'])
-PASS: symlink: expected refused; got refused (prepare wrote a non-product or symlinked file: h3_prep_link)
-PASS: skips_if_present: expected refused; got refused (prepare is not deterministic: the second run did not reproduce every byte)
-PASS: skips_if_present_det: expected prepared; got prepared
-ALL PASS (11/11)
+PASS: prepare unsupported: expected unsupported; got unsupported
+PASS: prepare false_unsupported_writes: expected refused; got refused (a binary reporting no prepare support changed its build tree: ['h3_prep_cache'])
+PASS: prepare slow_unsupported: expected unsupported; got unsupported
+PASS: prepare deterministic: expected prepared; got prepared
+PASS: prepare metallib: expected prepared; got prepared
+PASS: prepare nondeterministic: expected refused; got refused (prepare is not deterministic: the second run did not reproduce every byte)
+PASS: prepare skips_if_present_nondet: expected refused; got refused (prepare is not deterministic: the second run did not reproduce every byte)
+PASS: prepare skips_if_present_det: expected prepared; got prepared
+PASS: prepare non_product: expected refused; got refused (prepare wrote entries that are not top-level h3_prep_*/.metallib regular files: ['prepared.bin'])
+PASS: prepare dotted_h3_name: expected refused; got refused (prepare wrote entries that are not top-level h3_prep_*/.metallib regular files: ['h3_prep.bin'])
+PASS: prepare subdir_product_name: expected refused; got refused (prepare wrote entries that are not top-level h3_prep_*/.metallib regular files: ['sub', 'sub/h3_prep_x'])
+PASS: prepare fifo: expected refused; got refused (prepare wrote entries that are not top-level h3_prep_*/.metallib regular files: ['h3_prep_fifo'])
+PASS: prepare hardlink: expected refused; got refused (prepare wrote entries that are not top-level h3_prep_*/.metallib regular files: ['h3_prep_hl'])
+PASS: prepare symlink: expected refused; got refused (prepare wrote entries that are not top-level h3_prep_*/.metallib regular files: ['h3_prep_link'])
+PASS: prepare fails: expected refused; got refused (prepare run 1 failed with exit 1)
+PASS: prepare writes_nothing: expected refused; got refused (prepare exited 0 but wrote nothing)
+PASS: prepare edits_source: expected refused; got refused (prepare changed existing build files: ['h3_dit.c'])
+PASS: prepare writes_model_dir: expected refused; got refused (prepare run 1 changed the model directory)
+PASS: prepare too_big: expected refused; got refused (prepare wrote 2048 bytes > prepare_max_bytes 1024)
+PASS: prepare timeout_detached_child: expected refused:timeout; got refused (prepare run 1 timed out); grandchild wrote after kill: False; took 4.1 s
+PASS: slow unsupported refused: a binary reporting no prepare support ran 3.164 s
+PASS: tree guard: unchanged trees pass
+PASS: tree guard: new file refused (tree b changed after write: ['h3_cache'])
+PASS: tree guard: rewritten file refused (tree a changed after rewrite: ['f'])
+PASS: committed products: clean tree passes
+PASS: committed products: refused (candidate commits a build-product-named file: enginetailor/models/minimax_h3/vendor/h3c/h3_cache)
+ALL PASS (26/26)

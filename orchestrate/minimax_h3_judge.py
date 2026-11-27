@@ -52,6 +52,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import signal
 import statistics
 import subprocess
 import sys
@@ -78,7 +79,9 @@ WARM_CELL = "s1-establish"
 # under the accelerator lock, before the warm-up, twice (the second run must reproduce every byte).
 PREPARE_FLAG = "--enginetailor-prepare"
 PREPARE_UNSUPPORTED = f"unrecognized option `{PREPARE_FLAG}'"
-PREPARE_TIMEOUT_S = 20 * 60
+PREPARE_RUN_TIMEOUT_S = 15 * 60      # one prepare run
+PREPARE_TOTAL_TIMEOUT_S = 25 * 60    # both runs together
+UNSUPPORTED_MAX_S = 10.0             # a binary without the option exits at argument parsing
 VENDOR_REL = "enginetailor/models/minimax_h3/vendor/h3c"
 CSV_FIELDS = (["trial", "utc", "round", "tier", "candidate_commit", "status", "verdict", "reason",
                "suite_candidate_s", "suite_baseline_s", "suite_change", "all_exact", "max_footprint_gb",
@@ -120,7 +123,7 @@ def load_config(path: Path) -> dict:
     config = json.loads(raw)
     required = {"schema", "repository", "lane_branch", "evidence_root", "baseline_commit",
                 "baseline_source_digest", "baseline_binary_sha256", "evaluator_paths", "noise", "pins",
-                "memory_guard"}
+                "memory_guard", "prepare_max_bytes"}
     missing = required - set(config)
     if missing or config["schema"] != CONFIG_SCHEMA:
         raise ValueError(f"judge config invalid or missing {sorted(missing)}")
@@ -252,6 +255,14 @@ def refuse_vendor_symlinks(checkout: Path) -> None:
             raise Refused(f"candidate vendored tree contains a symlink: {entry.relative_to(checkout)}")
 
 
+def refuse_committed_products(build_mod, checkout: Path) -> None:
+    """A file the build classifies as a product is skipped by the source digest and by the copy into the
+    build tree, so a committed one would be invisible to ``candidate_source_digest``; refuse it."""
+    for entry in (checkout / VENDOR_REL).rglob("*"):
+        if entry.is_file() and build_mod._is_product(entry):
+            raise Refused(f"candidate commits a build-product-named file: {entry.relative_to(checkout)}")
+
+
 @contextlib.contextmanager
 def arm_vendor_verification(build_mod, vendors: dict):
     """Check each arm's build against the vendored tree the judge built it from.
@@ -281,59 +292,154 @@ def arm_vendor_verification(build_mod, vendors: dict):
         build_mod.verify = stock
 
 
-def _tree_files(root: Path) -> dict:
-    return {p.relative_to(root).as_posix(): p for p in sorted(root.rglob("*")) if p.is_file() or p.is_symlink()}
+def _sha256_file(path: Path) -> str:
+    value = hashlib.sha256()
+    with open(path, "rb") as stream:
+        for block in iter(lambda: stream.read(1 << 22), b""):
+            value.update(block)
+    return value.hexdigest()
 
 
-def prepare_candidate(build_mod, contracts, cand_build: dict, directory: Path) -> dict:
+def _tree_state(root: Path) -> dict:
+    """(type, size, mtime_ns, inode, links) of every entry below ``root``, without following links."""
+    state = {}
+    for base, dirs, files in os.walk(root, followlinks=False):
+        for name in dirs + files:
+            path = Path(base) / name
+            st = os.lstat(path)
+            state[path.relative_to(root).as_posix()] = (
+                stat_kind(st.st_mode), st.st_size, st.st_mtime_ns, st.st_ino, st.st_nlink)
+    return state
+
+
+def stat_kind(mode: int) -> str:
+    import stat as _stat
+    for test, kind in ((_stat.S_ISREG, "file"), (_stat.S_ISDIR, "dir"), (_stat.S_ISLNK, "symlink"),
+                       (_stat.S_ISFIFO, "fifo"), (_stat.S_ISSOCK, "socket")):
+        if test(mode):
+            return kind
+    return "other"
+
+
+def _state_diff(before: dict, after: dict) -> list:
+    return sorted({rel for rel in before.keys() | after.keys() if before.get(rel) != after.get(rel)})
+
+
+class TreeGuard:
+    """Snapshots of trees no measured run may change: both build trees and the model directory.
+
+    A run that writes a product-named cache into its build tree, or anything into the model
+    directory, would let a later run reuse work that the contract (one video per fresh process)
+    requires every run to pay; checked after every run.
+    """
+
+    def __init__(self, roots: dict):
+        self.roots = {name: Path(root) for name, root in roots.items()}
+        self.state = {name: _tree_state(root) for name, root in self.roots.items()}
+
+    def check(self, when: str) -> None:
+        for name, root in self.roots.items():
+            diff = _state_diff(self.state[name], _tree_state(root))
+            if diff:
+                raise Refused(f"{name} changed {when}: {diff[:5]}")
+
+
+def _run_group(argv: list, cwd: Path, env: dict, timeout_s: float):
+    """Run in its own session; on timeout, and after exit, kill whatever is left of the group."""
+    proc = subprocess.Popen(argv, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                            text=True, start_new_session=True)
+    try:
+        out, err = proc.communicate(timeout=max(1.0, timeout_s))
+        timed_out = False
+    except subprocess.TimeoutExpired:
+        timed_out = True
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
+    if timed_out:
+        out, err = proc.communicate()
+    return proc.returncode, out or "", err or "", timed_out
+
+
+_TIME_FIELDS = {"real_s": r"([\d.]+) real", "peak_footprint_bytes": r"(\d+)\s+peak memory footprint",
+                "max_rss_bytes": r"(\d+)\s+maximum resident set size"}
+
+
+def _time_report(text: str) -> dict:
+    found = {}
+    for key, pattern in _TIME_FIELDS.items():
+        match = re.search(pattern, text)
+        if match:
+            found[key] = float(match.group(1)) if key == "real_s" else int(match.group(1))
+    return found
+
+
+def _artifact_name_ok(rel: str, entry: tuple) -> bool:
+    kind, _, _, _, links = entry
+    return ("/" not in rel and kind == "file" and links == 1
+            and ((rel.startswith("h3_prep_") and "." not in rel) or rel.endswith(".metallib")))
+
+
+def prepare_candidate(contracts, cand_build: dict, directory: Path, max_bytes: int) -> dict:
     """Run the candidate's optional offline preparation twice and require identical bytes.
 
-    The candidate binary writes its prepared artifacts into its own build tree (cwd). Only names
-    that ``build_mod`` classifies as build products are allowed (``h3_*`` without a dot, ``*.metallib``
-    and the like), so the source digest, ``build.verify`` and the evaluators are untouched. A
-    binary without the option exits 2 with ``unrecognized option``: recorded as unsupported, and
-    the trial runs without preparation. Any other failure, a non-product file, a symlink, a changed
-    existing file or a second run that does not reproduce every byte refuses the trial. The time
-    is recorded in the receipt and is never part of a cell's measurement.
+    Protocol in campaigns/minimax-h3-native-m5ultra/infra/20261127-judge-prepare-step.md. Artifacts
+    are top-level regular files named ``h3_prep_*`` (no dot) or ``*.metallib`` in the candidate's
+    build tree. Both are build products to ``build.py``, so the source digest and ``build.verify``
+    are untouched. Everything else is refused, and so is a repeat that does not rebuild the same bytes.
     """
     cwd = Path(cand_build["cwd"])
-    before = {rel: hashlib.sha256(p.read_bytes()).hexdigest() for rel, p in _tree_files(cwd).items()}
-    argv = ["/usr/bin/time", "-l", cand_build["binary"], PREPARE_FLAG, "-d", str(contracts.MODEL_DIR)]
+    model = Path(contracts.MODEL_DIR)
+    model_before = _tree_state(model)
+    before = _tree_state(cwd)
+    argv = ["/usr/bin/time", "-l", cand_build["binary"], PREPARE_FLAG, "-d", str(model)]
+    deadline = time.time() + PREPARE_TOTAL_TIMEOUT_S
     runs = []
     for attempt in (1, 2):
         started = time.time()
-        try:
-            proc = subprocess.run(argv, cwd=cwd, env=contracts.pinned_env(), capture_output=True, text=True,
-                                  timeout=PREPARE_TIMEOUT_S)
-        except subprocess.TimeoutExpired:
-            raise Refused(f"prepare run {attempt} exceeded {PREPARE_TIMEOUT_S} s")
+        code, out, err, timed_out = _run_group(argv, cwd, contracts.pinned_env(),
+                                               min(PREPARE_RUN_TIMEOUT_S, deadline - started))
+        os.sync()
         wall = round(time.time() - started, 3)
-        (directory / f"prepare-{attempt}.log").write_text(proc.stdout + proc.stderr)
-        if attempt == 1 and proc.returncode == 2 and PREPARE_UNSUPPORTED in proc.stderr:
+        (directory / f"prepare-{attempt}.log").write_text(out + err)
+        after = _tree_state(cwd)
+        diff = _state_diff(before, after)
+        if _state_diff(model_before, _tree_state(model)):
+            raise Refused(f"prepare run {attempt} changed the model directory")
+        if timed_out:
+            raise Refused(f"prepare run {attempt} timed out")
+        if attempt == 1 and code == 2 and PREPARE_UNSUPPORTED in err:
+            if diff:
+                raise Refused(f"a binary reporting no prepare support changed its build tree: {diff[:5]}")
+            if wall > UNSUPPORTED_MAX_S:
+                raise Refused(f"a binary reporting no prepare support ran {wall} s")
             return {"status": "unsupported", "wall_s": wall}
-        if proc.returncode != 0:
-            raise Refused(f"prepare run {attempt} failed with exit {proc.returncode}")
-        after = _tree_files(cwd)
-        changed = [rel for rel, sha in before.items()
-                   if rel not in after or hashlib.sha256(after[rel].read_bytes()).hexdigest() != sha]
+        if code != 0:
+            raise Refused(f"prepare run {attempt} failed with exit {code}")
+        changed = [rel for rel in diff if rel in before]
         if changed:
             raise Refused(f"prepare changed existing build files: {changed[:5]}")
-        created = {rel: p for rel, p in after.items() if rel not in before}
-        for rel, path in created.items():
-            if path.is_symlink() or not build_mod._is_product(path):
-                raise Refused(f"prepare wrote a non-product or symlinked file: {rel}")
+        created = {rel: after[rel] for rel in diff}
+        bad = [rel for rel, entry in created.items() if not _artifact_name_ok(rel, entry)]
+        if bad:
+            raise Refused(f"prepare wrote entries that are not top-level h3_prep_*/.metallib regular files: {bad[:5]}")
         if not created:
             raise Refused("prepare exited 0 but wrote nothing")
-        artifacts = [{"path": rel, "bytes": path.stat().st_size,
-                      "sha256": hashlib.sha256(path.read_bytes()).hexdigest()} for rel, path in created.items()]
-        runs.append({"wall_s": wall, "artifacts": artifacts})
+        total = sum(entry[1] for entry in created.values())
+        if total > max_bytes:
+            raise Refused(f"prepare wrote {total} bytes > prepare_max_bytes {max_bytes}")
+        artifacts = [{"path": rel, "bytes": entry[1], "sha256": _sha256_file(cwd / rel)}
+                     for rel, entry in sorted(created.items())]
+        runs.append({"wall_s": wall, "time": _time_report(err), "artifacts": artifacts})
         if attempt == 1:
             # The repeat must rebuild every artifact from scratch, not find the first run's output.
-            for path in created.values():
-                path.unlink()
+            for rel in created:
+                (cwd / rel).unlink()
     if runs[0]["artifacts"] != runs[1]["artifacts"]:
         raise Refused("prepare is not deterministic: the second run did not reproduce every byte")
     return {"status": "prepared", "wall_s": runs[0]["wall_s"], "repeat_wall_s": runs[1]["wall_s"],
+            "time": runs[0]["time"], "repeat_time": runs[1]["time"],
             "bytes": sum(a["bytes"] for a in runs[0]["artifacts"]), "artifacts": runs[0]["artifacts"]}
 
 
@@ -380,6 +486,7 @@ def submit(config: dict, candidate: str, tier: str, round_id: str) -> dict:
         record["candidate_commit"] = resolved
         record["evaluators_sha256"] = check_evaluators(config, checkout, lane)
         refuse_vendor_symlinks(checkout)
+        refuse_committed_products(build_mod, checkout)
         capture = gate.load_capture()
         base_vendor = baseline_vendor(config, build_mod)
         base_build = build_mod.build(Path(config["evidence_root"]).resolve() / "baseline" / "build", base_vendor)
@@ -407,6 +514,7 @@ def submit(config: dict, candidate: str, tier: str, round_id: str) -> dict:
                 growth = swap_used_gb() - swap_start
                 if growth > float(guard.get("max_swap_growth_gb", 2.0)):
                     raise MemoryError(f"machine swap grew {growth:.2f} GB during the trial")
+                trees.check(f"by {arm} run {cell}/{tag}")
                 row = {"arm": arm, "cell": cell, "tag": tag, "real_s": out["real_s"], "exact": verdict["exact"],
                        "problems": verdict["problems"], "frames_equal": verdict["frames_equal"],
                        "audio_equal": verdict["audio_equal"],
@@ -416,7 +524,10 @@ def submit(config: dict, candidate: str, tier: str, round_id: str) -> dict:
                     raise RuntimeError(f"baseline run {cell}/{tag} is not exact: the measurement environment is broken")
                 return row
 
-            record["prepare"] = prepare_candidate(build_mod, contracts, cand_build, directory)
+            record["prepare"] = prepare_candidate(contracts, cand_build, directory, int(config["prepare_max_bytes"]))
+            trees = TreeGuard({"candidate build tree": cand_build["cwd"], "baseline build tree": base_build["cwd"],
+                               "model directory": contracts.MODEL_DIR})
+            measure_started = time.time()
             measure("candidate-warm", cand_build, WARM_CELL, "warm")
             for cell in spec["cells"]:
                 for pair in range(spec["pairs"]):
@@ -424,11 +535,19 @@ def submit(config: dict, candidate: str, tier: str, round_id: str) -> dict:
                     for arm, rec_build in (order if pair % 2 == 0 else tuple(reversed(order))):
                         measure(arm, rec_build, cell, f"{arm}{pair}")
             record["runs"] = runs
+            record["measure_wall_s"] = round(time.time() - measure_started, 1)
             record["swap_growth_gb"] = round(swap_used_gb() - swap_start, 2)
+        for artifact in (record.get("prepare") or {}).get("artifacts", []):
+            if _sha256_file(Path(cand_build["cwd"]) / artifact["path"]) != artifact["sha256"]:
+                raise Refused(f"prepared artifact {artifact['path']} changed during the trial")
+        reference = config.get("reference_baseline_medians_s") or {}
         for cell in spec["cells"]:
             cand = [r for r in runs if r["cell"] == cell and r["arm"] == "candidate"]
             base = [r for r in runs if r["cell"] == cell and r["arm"] == "baseline"]
             record["cells"][cell] = cell_summary(cand, base)
+            if cell in reference:
+                record.setdefault("baseline_vs_reference", {})[cell] = round(
+                    record["cells"][cell]["baseline_median_s"] / float(reference[cell]) - 1.0, 5)
         record["all_exact"] = all(r["exact"] for r in runs if r["arm"].startswith("candidate"))
         record["suite_candidate_s"] = sum(v["candidate_median_s"] for v in record["cells"].values())
         record["suite_baseline_s"] = sum(v["baseline_median_s"] for v in record["cells"].values())
@@ -485,7 +604,8 @@ def _write(path: Path, body: dict) -> None:
 
 
 def summary(record: dict) -> dict:
-    keys = ("trial", "round", "tier", "candidate_commit", "status", "verdict", "reason", "prepare", "suite_candidate_s",
+    keys = ("trial", "round", "tier", "candidate_commit", "status", "verdict", "reason", "prepare",
+            "baseline_vs_reference", "measure_wall_s", "suite_candidate_s",
             "suite_baseline_s", "suite_change", "all_exact", "max_footprint_gb", "evidence")
     out = {k: record.get(k) for k in keys}
     out["cells"] = {c: {m: v.get(m) for m in ("candidate_median_s", "baseline_median_s", "change", "exact_runs")}

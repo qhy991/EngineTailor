@@ -92,3 +92,62 @@ The standing rule is unchanged: no merge of main into the lane or the integratio
 This is the same class as the first record. The candidate's prepare code runs under the judge outside a worker fence.
 It is additionally bounded to the build tree for anything it leaves behind. Writes elsewhere, for example `$HOME`, are
 not mechanically prevented. Each candidate diff is reviewed before its trial.
+
+## Review round 1 (fresh `opus` reviewer): APPROVE WITH CHANGES → all 9 required changes applied
+
+The review is saved verbatim in `20261127-judge-prepare-step-REVIEW.md`. The protocol as deployed differs from the
+first draft above in these points:
+
+1. **"Unsupported" is verified.** The build tree must be unchanged, and the binary must exit within
+   `UNSUPPORTED_MAX_S` = 10 s. Otherwise the trial is refused.
+2. **`TreeGuard`.** After prepare, the judge snapshots the candidate build tree, the baseline build tree and
+   `MODEL_DIR`. Each snapshot records, per entry: type, size, mtime_ns, inode and link count.
+   - Every measured run, the warm-up included, must leave all three unchanged; otherwise the trial is refused.
+   - Every artifact is re-hashed at the end of the trial.
+   - This also closes a gap that existed before this change: a run writing an `h3_*` cache into its own build tree
+     for later runs to reuse.
+   - Honest runs satisfy it: the baseline build tree and the model directory were unchanged across the 22 runs of
+     trials 1 and 3.
+3. **`MODEL_DIR` is snapshotted around each prepare run.** Any change refuses the trial. (`h3_weight_store_open`
+   loads every `*.safetensors` in a directory.)
+4. **Process groups.** Prepare runs in its own session (`start_new_session`). The judge sends `killpg(SIGKILL)` on
+   timeout and after exit. Timeouts are 15 min per run and 25 min for both runs. In the stub test, a detached
+   grandchild that tried to write after the timeout did not.
+5. **Chunked hashing** (4 MiB) for artifacts.
+6. **Byte cap and sync.** New required config key `prepare_max_bytes`, set to 40 GiB (owner-delegated manager
+   choice): about 18 GiB of int8 plus tables fits with margin, on a disk with 463 GiB free. Each timed run includes
+   `os.sync()`.
+7. **Artifact rules.** Only top-level regular files with link count 1, named `h3_prep_*` (no dot) or `*.metallib`.
+   Directories, FIFOs, sockets, hard links, symlinks, dotted `h3_*` names and nested paths are refused.
+8. **Drift reporting.** `baseline_vs_reference` records each cell's baseline median against the pinned A/A baseline
+   medians of trial 1 (new config key `reference_baseline_medians_s`). This exposes page-cache pressure that
+   prepared artifacts could put on the baseline arm. `measure_wall_s` records measurement wall time without prepare.
+   `time -l` real time, peak footprint and max RSS of each prepare run are parsed into the receipt.
+9. **Task-contract rule (manager, binding on every task that uses prepare).** A prepared artifact must be a pure
+   function of the pinned checkpoint, the committed sources and the workload's **common** settings (steps, seed
+   policy, condition flags that every cell of a mode shares), for example AdaLN tables or int8 weights.
+   - Anything derived from a cell's own inputs is forbidden: prompt, anchor frame, seed draw, shape, text embeddings,
+     latents, frames, PCM.
+   - The task lists every artifact with what it depends on. RESULT reports prepare wall time, bytes and determinism.
+   - The `rlar` reviewer and the manager check the prepare code path in the diff.
+   - The `fast` trial a prepared candidate needs before any `full` trial is the first live positive control.
+
+Also applied: **R3**, a committed product-named file under `vendor/h3c` is refused (`refuse_committed_products`). The
+main tree and `75ca31cf` contain none.
+
+Not adopted, recorded as **residual risk for the owner**:
+- **R1, canary cell** (a random seed and prompt each trial). The runner fixes the frozen cells. Item 9 plus the diff
+  review cover cell-keyed caches.
+- **R2, `sandbox-exec`** for prepare and runs. Writes outside the build tree and the model directory (`$HOME`, `/tmp`)
+  are still not prevented.
+- **R4, killing leftover children after measured runs.** That needs a runner (evaluator) change.
+- **R6, a dedicated positive-control candidate.** The first prepared candidate's `fast` trial plays this role at the
+  same cost.
+
+Offline checks: `infra/test_prepare_step.py` **26/26 PASS** (20 prepare stubs, a slow-unsupported cap, 3 tree-guard
+cases, 2 committed-product cases). `infra/test_arm_vendor.py` **15/15 PASS**.
+
+**Deployment config additions:**
+- `prepare_max_bytes` = 42949672960;
+- `reference_baseline_medians_s` = trial 1 baseline medians: s1 43.285, s2 51.62, s3 51.18, s4 95.665, s5 51.16,
+  s6 51.115.
