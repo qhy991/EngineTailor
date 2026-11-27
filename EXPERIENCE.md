@@ -1144,3 +1144,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-11-27T15:30Z recipes **inkling2-native-m5ultra curation** (manager) — 48 worker drafts from 38 runs plus manager probes curated into 29 recipes (17 WIN / 9 CONDITIONAL / 3 ANTI, applegpu_g17d, MLX 0.32.4) and 15 transfer lines on existing recipes; process lessons to the measurement-design and metal-profile-report skills; recipe_browser --check 199 recipes 0 errors. Lesson: curate at each merge, not after closure — four days of drafts sat in untracked run archives. Pre-existing, not fixed: orchestrate.recipe_gate fails on main since 5eb9eec5 (inkling2 sources without code: pointers or base-manifest.exclude).
 
 - 2026-11-27T13:25:08Z campaign-merge **dit-load-prep-c** [WIN] gate=PASS suite_generate_s 340.545->314.57 — >-
+
+- 2026-11-27T13:27:40Z campaign-archive **dit-load-prep-b** [evidence-only] head=75ca31cf — Judge-defect STOP: ledger trial 2 never measured (build.verify checked the candidate against the judging checkout's vendor tree; fixed by infra dc3eb15a). The same candidate 75ca31cf was re-judged unc (outcome not counted; directions unchanged)
