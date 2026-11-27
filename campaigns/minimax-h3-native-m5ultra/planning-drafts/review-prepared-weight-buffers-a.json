@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "task_slug": "prepared-weight-buffers-a",
+  "plan_sha256": "5785dee7272fdc0f6c5ed7081ccac4870361b982203269a116fb7d4b958fdf99",
+  "candidate_commit": "0577e21c8893bbe0291850bed43f27226e147a1a",
+  "conclusion": "inconclusive",
+  "reason": "Mechanism supported: copying the prepared int8 bytes into Metal-allocated buffers (4-stream F_NOCACHE pread, walk skips int8) removed the ~1 s/cell denoise excess; fast trial 17 SCREENED (ratios vs R -2.14/-1.54/-0.14%), full trial 18 cells s1 -2.41, s2 -1.12, s3 -1.86, s5 -3.27, s6 -1.45% vs R (raw inc about -1.85%). But trial 18 was REJECTED by one non-exact s4-water/candidate1 run. The same slot failed in trial 15 on a different candidate; both share the tip's fl2va VAE-encode overlap; this candidate adds no GPU work. The admission outcome is therefore confounded by suspected tip nondeterminism; not falsified.",
+  "next_action": "determinism-s4-a diagnostic; if the flake is fixed or shown candidate-independent, re-judge 0577e21c (tag keep/prepared-weight-buffers-a) at full tier against the then-current R.",
+  "recipe_disposition": "Pending the determinism outcome.",
+  "observed_gain_percent": null,
+  "evidence_paths": [
+    "campaigns/minimax-h3-native-m5ultra/evidence/prepared-weight-buffers-a/worker-RESULT.md",
+    "campaigns/minimax-h3-native-m5ultra/evidence/s4-nondeterminism-20261127.md"
+  ]
+}

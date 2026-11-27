@@ -427,6 +427,38 @@ Tasks dispatched on the unmoved base (`507f744e`, tree = baseline) use the judge
 - `layer-t-gate` gets `deferred_out_of_scope` at closure: calibration, review and a consumer task do not fit beside
   the qualification reserve.
 
+### Update 2026-11-27T20:55Z — `prepared-weight-buffers-a` REJECTED by a non-exact s4 run; determinism investigation first
+
+- **Trial 18** (full) on `0577e21c`. The mechanism works: denoise excess gone, cells −1.1% to −3.3% vs R. But one
+  `s4-water/candidate1` run was not exact (all frames + PCM), so the trial is REJECTED.
+  - This candidate adds no GPU work; it only `pread`s into Metal buffers.
+  - The same slot also failed in trial 15, on a different candidate.
+  - The archive is evidence-only (not counted). The candidate is kept as the git tag `keep/prepared-weight-buffers-a`.
+  - The direction is **parked**, with a reopen trigger: re-judge after the determinism fix.
+- **Evidence** (`evidence/s4-nondeterminism-20261127.md`).
+  - 2 of 12 s4 candidate runs are non-exact since the fl2va VAE-encode overlap landed (tip `31091cb9`), against 0 of
+    16 before. Fisher p ≈ 0.17.
+  - The two bad outputs differ from each other. Profiles and diagnostic lines match the exact runs.
+  - Leading hypothesis H1: a latent kernel race in the now-concurrent encoder phase, D1-class.
+  - **Risk to the final qualification:** P(REJECTED) ≈ 30% at the observed rate.
+- **`determinism-s4-a` dispatched at 20:54Z.** Diagnostic, archive-only, flash, ralph_loop, cap 15, 110 min.
+  - It uses one instrumented binary with stage hashes (cond rows, vision, text, DiT input, latents, frames) and an
+    `H3_DIAG_SERIAL_VAE` knob.
+  - It runs ≥ 16 overlap-on and ≥ 12 serialized s4 runs, each after a page-cache eviction that mimics the judge's
+    pair-1 state.
+  - Its advisory experiment plan was refused (metric mismatch with the compiled TASK) and is not backfilled.
+- **Decision tree after the diagnostic:**
+  - **H1 confirmed in the encoder phase:**
+    - fix task (barrier or serialize the racing stage), targeting byte-exact behaviour with the overlap kept if
+      possible;
+    - otherwise revert the overlap (−4%), using a full trial to prove the revert is exact;
+    - then re-judge `0577e21c`.
+  - **H2 (denoise or later):** the race is pre-existing in the lane, an owner-level D1-class issue. Escalate
+    with the stage evidence, and qualify the tip as is with the risk stated.
+  - **No reproduction:** report an upper bound; run the final qualification on the tip; if it is REJECTED by s4 alone,
+    report it plainly.
+- **Counters:** 3 WIN, 2 ENABLE, 1 STOP (artifact), consecutive 1. 10 of 30 tasks used. 14.4 h left.
+
 ## Directions (registered with `cli set-direction`)
 
 | id | status | lever | share / ceiling | depends on |
@@ -434,7 +466,8 @@ Tasks dispatched on the unmoved base (`507f744e`, tree = baseline) use the judge
 | `dit-load-weight-prep` | **tested_win** (`-c`, trial 4, −7.63%) | background DiT core load during encoders; batched quantize submits; prefault | 27.3% phase; overlap ≈ 13% | — |
 | `dit-int8-offline-prep` | **tested_win** (trial 9, inc −6.20%) | deterministic pre-quantized int8 + judge `prepare` step (infra) | conditional +10–14% | dit-load-weight-prep |
 | `video-vae-decode` | **tested_stop** (fast 15/16 inc ≈ 0) |
-| `prepared-weight-memory-type` | in_progress (`prepared-weight-buffers-a`) | int8 bytes in Metal-allocated buffers | +4.96 s denoise excess (2.0%) | — | decoder construction during denoise; allocation reuse; same arithmetic | 10.5% phase | — |
+| `prepared-weight-memory-type` | **parked** (trial 18 REJECTED by s4 flake; mechanism supported) |
+| `determinism-s4` | in_progress (`determinism-s4-a`) | diagnostic: stage hashes + serial-VAE knob | blocks qualification | — | int8 bytes in Metal-allocated buffers | +4.96 s denoise excess (2.0%) | — | decoder construction during denoise; allocation reuse; same arithmetic | 10.5% phase | — |
 | `text-encoder-path` | todo | zero-copy text weights, buffer reuse | 9.0% phase, critical only if load < encoders | dit-load-weight-prep |
 | `dit-adaln-schedule-offline` | **tested_win** (trial 7, inc −9.56%) | offline AdaLN tables via judge prepare step | ~5 s/cell of core; 24 GiB less IO | dit-load-weight-prep |
 | `int8-residency-prefetch` | **tested (ENABLE)** (trial 12, inc −2.02%) | background prefetch of the prepared set | ~13 s (~5%) denoise penalty | — |
@@ -487,5 +520,6 @@ Serial tasks, one GPU. A candidate task runs about 3.5 h including ~40 min of ju
 | fl2va-encoder-overlap-a | rlar | flash + opus-high | 30 | (hmz receipt) | ~36 (trials 13+14) | admitted; archived as gate-FAIL (lane gate copy) → counted STOP |
 | fl2va-encoder-overlap-b | ralph_loop | flash | 8 | (hmz receipt) | 0 | **ENABLE merged** (controller gate re-derivation of trial 14) |
 | video-vae-decode-a | rlar | flash + opus-high | 30 | (hmz receipt) | ~26 (trials 15+16) | STOP (measured; archived evidence-only) |
-| prepared-weight-buffers-a | rlar | flash + opus-high | 30 | — | — | running (19:47Z) |
+| prepared-weight-buffers-a | rlar | flash + opus-high | 30 | (hmz receipt) | ~35 (trials 17+18) | REJECTED (s4 non-exact); archived evidence-only; tag kept |
+| determinism-s4-a | ralph_loop | flash | 15 | — | ~45 (runner) | running (20:54Z) |
 | dit-load-prep-b | rlar | actor flash, reviewer opus-high | 30 | (hmz receipt pending) | ~45 (local A/B 12 runs + diag; judge 0) | STOP/gate FAIL — judge defect; mechanism screened −12.5% (3 cells), retained |
