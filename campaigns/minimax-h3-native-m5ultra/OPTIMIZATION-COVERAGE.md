@@ -50,3 +50,12 @@ Updated 2026-11-27T11:40Z (manager, campaign start).
 - **Memory residency, page-cache capacity:** partly addressed. Per-process reads fell by about 22.7 GiB, and the
   cross-process order effect is nearly gone (pair-0 −15.7% vs pair-1 −17.3%).
 - **Constant and weight preparation, int8 weights:** pending → `dit-int8-offline-a` (running).
+
+## Update 2026-11-27T15:51Z
+
+- **Constant and weight preparation, int8 weights:** **enabled_verified**. They are prepared offline and mapped
+  no-copy at runtime. Integrated at `460790e2`; trial 9 −21.64% vs the baseline, increment −6.20%.
+- **Memory residency, mapped prepared weights:** **pending**. Evicted pages are first touched by the GPU in denoise
+  step 1 (+2.3–3.3 s per cell) → `int8-residency-prefetch-a` (running).
+- **Host scheduling, stage pipeline:** the DiT core is now hidden. The critical path is the encoder chain:
+  VAE encoder → vision → text, serial → `fl2va-encoder-overlap`, then `text-encoder-path`.
