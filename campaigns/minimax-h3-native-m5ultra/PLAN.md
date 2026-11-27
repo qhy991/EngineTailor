@@ -396,13 +396,45 @@ Tasks dispatched on the unmoved base (`507f744e`, tree = baseline) use the judge
   3. the denoise census;
   4. the final qualification, starting by 08:30Z.
 
+### Update 2026-11-27T19:48Z — `video-vae-decode-a` STOP (measured); `prepared-weight-buffers-a` dispatched
+
+- **STOP, measured mechanism.** The decoder build is fully hidden during denoise. But on the judge host it is only
+  1.29 s (s2) and 1.45 s (s4), and building it concurrently slows denoise by +1.9 s and +1.3 s.
+  - Fast trials 15 and 16 give fast-suite ratios vs R of −0.07% and +0.28%, so the full trial was not allowed.
+  - The forecast of 2–6% missed. The local A/B overstated the host share by about 2.6 s per cell, because three
+    prepared sets were resident on the box.
+  - Archived as evidence only, so the outcome is not counted again. Counters: 3 WIN, 2 ENABLE, 1 STOP (the fl2va-a
+    artifact); consecutive 1.
+  - **Accounting note.** The merge policy counted no STOP for this task because verification was red. It is archived
+    as evidence only and the direction is closed `tested_stop`.
+- **Determinism risk** (`evidence/determinism-risk-concurrent-denoise.md`).
+  - Trial 15 had one inexact run, `s4/candidate1`, which differs in all frames and the PCM. It ran with GPU work
+    concurrent with denoise.
+  - The rule from here on: no GPU work concurrent with denoise. The tip satisfies this by construction.
+  - The final qualification re-checks exactness.
+- **Next: `prepared-weight-buffers-a`** (dispatched 19:47Z; base `31091cb9`; R = trial 14).
+  - Candidate denoise still runs about +1.0 s per 896×512 cell over the baseline, and 0 at s4. That is 4.96 s, or
+    2.0% (`evidence/prepared-weight-denoise-excess.md`).
+  - The lever copies the prepared int8 bytes into Metal-allocated buffers, the baseline's memory type. Forecast
+    −1.0% to −2.5%.
+- **Remaining plan, about 15.5 h in the window:**
+  1. this task, to about 22:40Z;
+  2. text-encoder I/O, about 3 h: on the fl2va critical path, 5.65 s with a 2.7 s GPU wait;
+  3. a denoise census for evidence-based closure. My FLOP estimate puts denoise at about 155 TFLOPS, about 2/3 of
+     the 236-TOPS int8 NA peak. Exact-only admission rules out retiling, and glue is ≤ 1%;
+  4. the final qualification by 08:30Z;
+  5. close.
+- `layer-t-gate` gets `deferred_out_of_scope` at closure: calibration, review and a consumer task do not fit beside
+  the qualification reserve.
+
 ## Directions (registered with `cli set-direction`)
 
 | id | status | lever | share / ceiling | depends on |
 |---|---|---|---|---|
 | `dit-load-weight-prep` | **tested_win** (`-c`, trial 4, −7.63%) | background DiT core load during encoders; batched quantize submits; prefault | 27.3% phase; overlap ≈ 13% | — |
 | `dit-int8-offline-prep` | **tested_win** (trial 9, inc −6.20%) | deterministic pre-quantized int8 + judge `prepare` step (infra) | conditional +10–14% | dit-load-weight-prep |
-| `video-vae-decode` | in_progress (`video-vae-decode-a`) | decoder construction during denoise; allocation reuse; same arithmetic | 10.5% phase | — |
+| `video-vae-decode` | **tested_stop** (fast 15/16 inc ≈ 0) |
+| `prepared-weight-memory-type` | in_progress (`prepared-weight-buffers-a`) | int8 bytes in Metal-allocated buffers | +4.96 s denoise excess (2.0%) | — | decoder construction during denoise; allocation reuse; same arithmetic | 10.5% phase | — |
 | `text-encoder-path` | todo | zero-copy text weights, buffer reuse | 9.0% phase, critical only if load < encoders | dit-load-weight-prep |
 | `dit-adaln-schedule-offline` | **tested_win** (trial 7, inc −9.56%) | offline AdaLN tables via judge prepare step | ~5 s/cell of core; 24 GiB less IO | dit-load-weight-prep |
 | `int8-residency-prefetch` | **tested (ENABLE)** (trial 12, inc −2.02%) | background prefetch of the prepared set | ~13 s (~5%) denoise penalty | — |
@@ -454,5 +486,6 @@ Serial tasks, one GPU. A candidate task runs about 3.5 h including ~40 min of ju
 | int8-residency-prefetch-a | rlar | flash + opus-high | 30 | (hmz receipt) | ~47 (trials 10-12) | **ENABLE merged** inc −2.02% (−23.23% vs baseline) |
 | fl2va-encoder-overlap-a | rlar | flash + opus-high | 30 | (hmz receipt) | ~36 (trials 13+14) | admitted; archived as gate-FAIL (lane gate copy) → counted STOP |
 | fl2va-encoder-overlap-b | ralph_loop | flash | 8 | (hmz receipt) | 0 | **ENABLE merged** (controller gate re-derivation of trial 14) |
-| video-vae-decode-a | rlar | flash + opus-high | 30 | — | — | running (18:41Z) |
+| video-vae-decode-a | rlar | flash + opus-high | 30 | (hmz receipt) | ~26 (trials 15+16) | STOP (measured; archived evidence-only) |
+| prepared-weight-buffers-a | rlar | flash + opus-high | 30 | — | — | running (19:47Z) |
 | dit-load-prep-b | rlar | actor flash, reviewer opus-high | 30 | (hmz receipt pending) | ~45 (local A/B 12 runs + diag; judge 0) | STOP/gate FAIL — judge defect; mechanism screened −12.5% (3 cells), retained |
