@@ -260,15 +260,42 @@ Tasks dispatched on the unmoved base (`507f744e`, tree = baseline) use the judge
   - Known risk: a candidate that is neutral on s1 can be REJECTED by s1 noise. The bar is unchanged. No re-runs for a
     better draw; such a REJECTED is reported as such.
 
+### Update 2026-11-27T14:36Z — second WIN integrated (`dit-adaln-offline-a`); `dit-int8-offline-a` dispatched
+
+- **WIN, ledger trial 7** (full, ADMITTED), candidate `9b779bd1`, integrated as `509745d5`.
+  - vs the pinned baseline: suite 341.11 → 284.96 s (**−16.46%**); all 26 runs exact.
+  - **Increment vs R (trial 4): −9.56%.** Cells: s1 −17.65%, s2 −9.23%, s3 −10.89%, s4 −4.44%, s5 −10.43%,
+    s6 −10.12%. This is a WIN under the pre-registered rule.
+  - Prepare: 7.13 s, repeat 3.61 s, 1.552 GB, 4 files, deterministic. Fast trial 6 SCREENED −15.70%.
+  - Verification green; auto-merged after the manager moved 1.78 GB of evidence outside the repo (manifest).
+  - The manager reviewed the prepare path: its inputs are the checkpoint, a fingerprint, steps and the condition
+    flags; it reads no cell input.
+- **The order effect has nearly gone.**
+  - Pair-0 (a candidate run after a candidate run): −15.67%. Pair-1: −17.25%. In trial 4 they were −4.33% and
+    −10.93%.
+  - Candidate page faults fell from 3.1–4.05 M to 1.6–2.5 M.
+  - This confirms the page-cache mechanism: bytes not read count for more than their compute share.
+- **Cumulative vs the pinned baseline:** the tip is −16.5% at the judge and −15.7% in the production-like pair-0
+  condition.
+- **Next: `dit-int8-offline-a`**, dispatched 14:35Z (base `509745d5`, R = trial 7).
+  - At the tip, 4–7 s of the background core is still exposed per cell (load window 12.2–15.3 s against encoders of
+    5.3–10.8 s). That exposure is the int8 quantization of 35.9 GiB of BF16.
+  - Forecast: −5% to −12% increment.
+- **Queue after int8:**
+  1. `video-vae-decode-a`, re-based on the new tip;
+  2. a denoise census (denoise is now about 56% of the tip suite);
+  3. `process-startup-compile` and `text-encoder-path`, priced on the new split;
+  4. the final qualification, starting no later than 2026-11-28T08:30Z.
+
 ## Directions (registered with `cli set-direction`)
 
 | id | status | lever | share / ceiling | depends on |
 |---|---|---|---|---|
 | `dit-load-weight-prep` | **tested_win** (`-c`, trial 4, −7.63%) | background DiT core load during encoders; batched quantize submits; prefault | 27.3% phase; overlap ≈ 13% | — |
-| `dit-int8-offline-prep` | todo | deterministic pre-quantized int8 + judge `prepare` step (infra) | conditional +10–14% | dit-load-weight-prep |
+| `dit-int8-offline-prep` | in_progress (`dit-int8-offline-a`) | deterministic pre-quantized int8 + judge `prepare` step (infra) | conditional +10–14% | dit-load-weight-prep |
 | `video-vae-decode` | eligible | decoder construction during denoise; allocation reuse; same arithmetic | 10.5% phase | — |
 | `text-encoder-path` | todo | zero-copy text weights, buffer reuse | 9.0% phase, critical only if load < encoders | dit-load-weight-prep |
-| `dit-adaln-schedule-offline` | in_progress (`dit-adaln-offline-a`) | offline AdaLN tables via judge prepare step | ~5 s/cell of core; 24 GiB less IO | dit-load-weight-prep |
+| `dit-adaln-schedule-offline` | **tested_win** (trial 7, inc −9.56%) | offline AdaLN tables via judge prepare step | ~5 s/cell of core; 24 GiB less IO | dit-load-weight-prep |
 | `fl2va-encoder-overlap` | todo | VAE/vision encoders concurrent with the text encoder | 4.6% | dit-load-weight-prep |
 | `denoise-exact-kernels` | todo | census first, then exact same-order glue cuts | 46.3% phase | — |
 | `process-startup-compile` | todo | one shared Metal context / background compile | ≤ ~1.6% | — |
@@ -312,5 +339,6 @@ Serial tasks, one GPU. A candidate task runs about 3.5 h including ~40 min of ju
 | task | flow | members | cap | cost | GPU min | outcome |
 |---|---|---|---:|---:|---:|---|
 | dit-load-prep-c | ralph_loop | flash | 15 | (hmz receipt) | 22.6 (trial 4) | **WIN merged** −7.63% |
-| dit-adaln-offline-a | rlar | flash + opus-high | 30 | — | — | running (13:34Z) |
+| dit-adaln-offline-a | rlar | flash + opus-high | 30 | (hmz receipt) | ~35 (trials 6+7) | **WIN merged** inc −9.56% (−16.46% vs baseline) |
+| dit-int8-offline-a | rlar | flash + opus-high | 30 | — | — | running (14:35Z) |
 | dit-load-prep-b | rlar | actor flash, reviewer opus-high | 30 | (hmz receipt pending) | ~45 (local A/B 12 runs + diag; judge 0) | STOP/gate FAIL — judge defect; mechanism screened −12.5% (3 cells), retained |

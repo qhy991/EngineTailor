@@ -42,3 +42,11 @@ Updated 2026-11-27T11:40Z (manager, campaign start).
     effect).
 - **Constant and weight preparation:** AdaLN tables offline → `dit-adaln-offline-a` (running); int8 weights offline →
   `dit-int8-offline-prep` (todo). Both use the judge prepare step deployed at `a94ed131`.
+
+## Update 2026-11-27T14:36Z
+
+- **Constant and weight preparation, AdaLN tables:** **enabled_verified**. They are prepared offline by the judge
+  prepare step and loaded at runtime. Integrated at `509745d5`; trial 7 −16.46% vs the baseline, increment −9.56%.
+- **Memory residency, page-cache capacity:** partly addressed. Per-process reads fell by about 22.7 GiB, and the
+  cross-process order effect is nearly gone (pair-0 −15.7% vs pair-1 −17.3%).
+- **Constant and weight preparation, int8 weights:** pending → `dit-int8-offline-a` (running).
