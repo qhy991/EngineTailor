@@ -196,6 +196,30 @@ Tasks dispatched on the unmoved base (`507f744e`, tree = baseline) use the judge
 - **Residual risk for the owner** (reviewer): candidate C code now runs under the judge outside a worker fence. There
   is no `sandbox-exec`, because that would be an evaluator change. Candidate diffs are reviewed before trials.
 
+### Update 2026-11-27T13:05Z
+
+- **Post-infra A/A fast = ledger trial 3**: SCREENED, all exact, suite −0.39%; cells s1 +0.94%, s3 +0.20%,
+  s4 −1.28%, all within noise. Trial 3 is the first trial under the arm-vendor judge.
+- **`dit-load-prep-c` dispatched at 12:55Z** (confirmation; flash, ralph_loop, cap 15). Its full trial
+  `dit-load-prep-c-full-1` on `75ca31cf` has been running since 12:55:20Z. It is the first live trial where the two
+  arms have different vendor sources.
+- **New direction `dit-adaln-schedule-offline`.** `adaln_proj` is 24.22 of the 61.73 GiB DiT
+  (`evidence/dit-weight-census.md`), read in every process only to make tables of ≤ 42 rows × 96768 (≈ 0.4 GB per
+  flag combination). The task `dit-adaln-offline-a` is drafted.
+- **Infra change 2, the judge `prepare` step.** It is on branch `infra/minimax-h3-judge-prepare` (`4e28bf8f`), not
+  yet deployed.
+  - A fresh opus review gave APPROVE WITH CHANGES; all 9 required changes are applied (tree guard, model-directory
+    guard, verified unsupported path, process-group kill, artifact rules, 40 GiB cap, drift reporting). Round 2 gave
+    APPROVE, and its nits are applied.
+  - Tests: 26/26 and 15/15.
+  - Deployment waits for an empty judge queue after `-c`'s trial. It adds `prepare_max_bytes` and
+    `reference_baseline_medians_s`, re-pins, and runs an A/A fast.
+- **Order after `-c`:**
+  1. If `-c` merges, deploy prepare, run the A/A, then dispatch `dit-adaln-offline-a` (R = `-c`'s full trial). The
+     worker codes while the A/A runs.
+  2. Then `video-vae-decode-a`.
+  3. Then `dit-int8-offline-prep`, re-priced on the new tip.
+
 ## Directions (registered with `cli set-direction`)
 
 | id | status | lever | share / ceiling | depends on |
@@ -204,6 +228,7 @@ Tasks dispatched on the unmoved base (`507f744e`, tree = baseline) use the judge
 | `dit-int8-offline-prep` | todo | deterministic pre-quantized int8 + judge `prepare` step (infra) | conditional +10–14% | dit-load-weight-prep |
 | `video-vae-decode` | eligible | decoder construction during denoise; allocation reuse; same arithmetic | 10.5% phase | — |
 | `text-encoder-path` | todo | zero-copy text weights, buffer reuse | 9.0% phase, critical only if load < encoders | dit-load-weight-prep |
+| `dit-adaln-schedule-offline` | todo (task drafted) | offline AdaLN tables via judge prepare step | ~5 s/cell of core; 24 GiB less IO | dit-load-weight-prep |
 | `fl2va-encoder-overlap` | todo | VAE/vision encoders concurrent with the text encoder | 4.6% | dit-load-weight-prep |
 | `denoise-exact-kernels` | todo | census first, then exact same-order glue cuts | 46.3% phase | — |
 | `process-startup-compile` | todo | one shared Metal context / background compile | ≤ ~1.6% | — |
@@ -246,4 +271,5 @@ Serial tasks, one GPU. A candidate task runs about 3.5 h including ~40 min of ju
 
 | task | flow | members | cap | cost | GPU min | outcome |
 |---|---|---|---:|---:|---:|---|
+| dit-load-prep-c | ralph_loop | flash | 15 | — | full trial ~25 | running (dispatched 12:55Z) |
 | dit-load-prep-b | rlar | actor flash, reviewer opus-high | 30 | (hmz receipt pending) | ~45 (local A/B 12 runs + diag; judge 0) | STOP/gate FAIL — judge defect; mechanism screened −12.5% (3 cells), retained |

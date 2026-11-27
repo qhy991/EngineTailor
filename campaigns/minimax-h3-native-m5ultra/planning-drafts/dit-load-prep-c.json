@@ -1,0 +1,24 @@
+{
+  "schema_version": 2,
+  "task_path": "campaigns/minimax-h3-native-m5ultra/tasks/dit-load-prep-c.md",
+  "task_slug": "dit-load-prep-c",
+  "direction_id": "dit-load-weight-prep",
+  "base_commit": "507f744ec4e4c70176e2ef17c70e3c33636d7e51",
+  "purpose": "qualification",
+  "hypothesis": "Candidate 75ca31cf (text-independent DiT core load + AdaLN schedule precompute on a background thread behind the VAE/vision/text encoders) is ADMITTED at full tier: byte-identical on every run, suite faster than the pinned baseline by well over 3%.",
+  "measurement_boundary": "fresh-process wall per cell, suite = sum of paired medians over the six v2 cells (minimax_h3_judge full tier, AB/BA x2 vs pinned baseline 9fd52a1e), under the post-infra judge (dc3eb15a + 590b25eb)",
+  "state_protocol": "one video per fresh process, page cache as the judge's warm-up leaves it, 20 steps seed 42, h3.c exact schedule, Layer E byte-identical frames + PCM",
+  "metric_name": "suite_generate_s",
+  "expected_gain_percent": [8.0, 15.0],
+  "cost_minutes": {"worker": 45, "verification": 10},
+  "falsifier": "Full trial not ADMITTED (any non-exact run, any cell slower than +1.5%, or suite gain <= 3%); in particular encoder/core IO contention under the judge's cache state erasing the locally measured gain.",
+  "selection_reason": "The mechanism was screened by a 12-run paired A/B (all exact, -12.5% over s1/s2/s4) and blocked only by a judge defect now fixed; one full trial converts it into an admissible result at ~28 min GPU.",
+  "alternatives": [
+    {"option": "Manager requests the full trial and reverifies the retained task", "reason_not_selected": "the retained task's RESULT verdict is STOP and its contract is immutable; a new bounded task with a pre-registered verdict rule is the protocol for re-judging a previously blocked candidate"},
+    {"option": "Fast then full", "reason_not_selected": "screening already exists; GPU time is the scarce resource"}
+  ],
+  "evidence_paths": [
+    "campaigns/minimax-h3-native-m5ultra/evidence/dit-load-prep-b/worker-RESULT.md",
+    "campaigns/minimax-h3-native-m5ultra/infra/20261127-judge-arm-vendor.md"
+  ]
+}
