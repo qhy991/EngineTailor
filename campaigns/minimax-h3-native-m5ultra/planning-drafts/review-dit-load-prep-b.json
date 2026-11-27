@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "task_slug": "dit-load-prep-b",
+  "plan_sha256": "db61a9f1db7f48ffb5462fad966e8550205f014d000603dee17721d81d5d739b",
+  "candidate_commit": "75ca31cf1cebe22df1145996759b87dda98ad5d3",
+  "conclusion": "inconclusive",
+  "reason": "The registered end-to-end measurement was never reached. Judge ledger trial 2 (fast) ended in error before any run, because build.verify checked the candidate build against the judging checkout's vendor tree, a judge defect that refuses every vendor/h3c edit. Worker-side paired A/B (A B B A, re-derived by the manager from the raw run records) supports the mechanism but is not an independent draw: s1 -6.39%, s2 -16.61%, s4 -12.86%, three-cell sum -12.46%, 12/12 runs byte-identical to the frozen capture, peak footprint unchanged. Attribution: load_core is 8.3-9.3 s (55-62%) of the 15 s load, of which mapping is 1.3-1.7 s and the three int8 quantize submits 6.5-7.9 s; the AdaLN schedule precompute (4.9-5.8 s) is also text-independent and was moved into the early core. Lever 2 (CPU prefault through the mapping) measured ANTI: +22-27 s of serial host time, quantize wait unchanged.",
+  "next_action": "Fix the judge (owner-delegated infra commit dc3eb15a: verify each arm against its own vendor tree), re-pin, run an A/A fast, then a bounded confirmation task (dit-load-prep-c) that submits the unchanged candidate 75ca31cf to a full judge trial.",
+  "recipe_disposition": "Pending the judge confirmation. On ADMITTED, update text-encoder-layer-prefetch-overlap's transfer line: a DiT core load moved behind the encoders on M5 Ultra is exact. Record the CPU-prefault ANTI (a GPU first touch through MAP_PRIVATE beats a serial CPU prefault) as its failure mode.",
+  "observed_gain_percent": null,
+  "evidence_paths": [
+    "campaigns/minimax-h3-native-m5ultra/evidence/dit-load-prep-b/worker-RESULT.md",
+    "campaigns/minimax-h3-native-m5ultra/infra/20261127-judge-arm-vendor.md"
+  ]
+}

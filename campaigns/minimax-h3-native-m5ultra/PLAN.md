@@ -95,6 +95,18 @@ route, 1.8 silent fallbacks).
 - With the overlap in place, the exposed load is 15.6 − (5…8) s. Offline int8 preparation could hide the rest, a
   conditional ≈ +10–14% of the suite. That holds only if the attribution shows the BF16 first touch / quantize dominates.
 
+- **The page cache is only partly warm (11:50Z observation).** Component sizes: `text_encoder` 62 GB, `transformer`
+  62 GB, `video_vae` 9.7 GB; the host has 96 GB of RAM.
+  - One process reads about 47 GiB of text-encoder weights (alloc column) and maps 61.7 GiB of DiT weights.
+  - `vm_stat` during a worker run showed 39 GiB of file-backed pages and 49.6 GiB occupied by the compressor.
+  - `time -l` for an s2 baseline run: 4.05 M page faults (= 61.7 GiB / 16 KiB) and **23.6 s sys** vs 1.1 s user over
+    51.5 s real.
+  - Inference: the DiT load and the text encoder are bound by kernel page handling and SSD reads, not by GPU compute.
+  - Consequences:
+    - the overlap lever may lose part of its ceiling to IO contention;
+    - fewer bytes (offline int8 ≈ half the DiT bytes) or larger sequential reads may matter more.
+  - This is an inference for `dit-load-prep-b` step 1 to test, not a measurement.
+
 ### Unknowns
 
 - How the 15.6 s splits into mapping, first touch, quantize and sync. `dit-load-prep-b` step 1 measures it.
@@ -117,6 +129,72 @@ against a reference. Each trial is normalized by its own paired baseline, so dri
    against the baseline.
 
 Tasks dispatched on the unmoved base (`507f744e`, tree = baseline) use the judge verdict directly.
+
+### Update 2026-11-27T12:50Z — `dit-load-prep-b` terminal (gate FAIL, retained); the judge defect
+
+- **Outcome.** The worker's verdict is STOP with `gate: FAIL`. The supervisor's independent verification is RED,
+  because no full judge row exists. The task is escalated and retained. Its archive failed on evidence size: 818 MB
+  against the 128 MiB limit. Counters: 0 STOPs.
+- **Cause.** The task did not falsify anything. **Judge ledger trial 2** (`dit-load-prep-b-fast-1`) ended in
+  `error` before its first run: `build.verify` compares every build with the *judging checkout's* `vendor/h3c`.
+  So the judge could only ever measure a candidate that leaves the engine unchanged. The manager reproduced this
+  offline (`infra/test_arm_vendor.py`, check 1).
+- **Worker evidence.** The manager re-derived it from the raw `record.json` files. Paired local A B B A of candidate
+  `75ca31cf` against the pinned baseline sources:
+  - 12/12 runs byte-identical to the frozen capture;
+  - s1 −6.39%, s2 −16.61%, s4 −12.86%; three-cell sum −12.46%;
+  - peak footprint unchanged.
+
+  This is screening evidence only, not a judge number.
+- **Load attribution (worker, diagnostic build).** The DiT load is 15.0 s:
+
+  | part | s | note |
+  |---|---:|---|
+  | `load_core` | 8.3–9.3 | of which mapping 1.3–1.7 s and int8 quantize submits 6.5–7.9 s |
+  | AdaLN schedule precompute | 4.9–5.8 | text-independent; now inside the early core |
+  | `refine_text` | 0.7–0.9 | |
+
+  - Lever 2, a CPU prefault through the mapping, is **ANTI**: +22–27 s of serial host time and no drop in the
+    quantize wait. It is not implemented.
+- **Exposed remainder after the overlap** (inference from the worker's s2 records). The load window of 20.2 s holds
+  12.4 s of encoders, so about 7.8 s per fl2va cell stays on the critical path. A t2v cell leaves about 8 s exposed.
+  That keeps `dit-int8-offline-prep`, plus caching the AdaLN schedule, priced at about 10–13% of the suite.
+- **Host state caveat.** During the worker's runs the encoder stages ran 10–20% slower than in the A/A trial: text
+  encoder 7.9 s vs 5.1 s; baseline s2 69.5 s vs 51.6 s. Denoise was unchanged. At 12:30Z the host was idle with
+  94% memory free and 71 GiB file-backed. Paired claims are unaffected.
+- **Actions.**
+  1. Infra commit `dc3eb15a` (judge only, no evaluator file): each arm's build is verified against its own vendored
+     tree. Offline check 9/9 PASS. Record: `infra/20261127-judge-arm-vendor.md`. A fresh `opus` review is running.
+  2. After approval: merge to main; re-pin `judge.json` (judge-script pin → the file the service runs) and
+     `gate_judge.JUDGE_CONFIG_SHA256` (main only); restart the service; A/A `fast` (`aa-arm-vendor-fast-1`,
+     candidate `507f744e`).
+  3. Then dispatch `dit-load-prep-c`, a confirmation task (ralph_loop, flash, cap 15, 80 min). It fast-forwards to
+     `75ca31cf` unchanged and runs one `full` trial. Pre-registered: no `fast` trial; the screening evidence is the
+     12-run paired A/B plus the A/A.
+  4. `dit-load-prep-b`'s reproducible media (764 MB: frames, MP4, PCM, build trees) moved to
+     `~/Research/minimax-h3-external-evidence/dit-load-prep-b/` with `runs/dit-load-prep-b/EXTERNAL-MANIFEST.json`
+     (sha256 per file). `archive-retained` runs after `-c` is terminal.
+  - Experiment review recorded: `inconclusive` (measurement not reached).
+
+### Update 2026-11-27T12:40Z — judge infra change deployed
+
+- The fresh `opus` review returned APPROVE WITH CHANGES on round 1 and APPROVE on round 2. It is saved in
+  `infra/20261127-judge-arm-vendor-REVIEW.md`.
+- Commits on main:
+  - `dc3eb15a`: each arm is verified against its own vendor tree;
+  - `590b25eb`: vendor symlinks refused, compiler-equality check, baseline binary pin, judge and config sha on every row;
+  - `a998894a`: round-2 suggestions;
+  - `5df3c687`: re-pin.
+- Offline test: 15/15.
+- `judge.json` now pins 20 control-checkout files (judge script plus every evaluator except `gate_judge.py`). It also
+  has `baseline_binary_sha256 = 8040a0c6…`. Config sha `2d690400…`, re-pinned in main's `gate_judge.py` only.
+- CPU checks: `gate_judge --commit 507f744e` prints "no admissible judge verdict"; CONTROL PASS; SMOKE PASS.
+- Service restarted 12:40Z (pid 31646, same `--until`). A/A fast `aa-arm-vendor-fast-1` (candidate `507f744e`)
+  queued at 12:40Z. Its trial number will be the first trial under the new judge.
+- **Standing rule:** while main's `gate_judge.py` differs from the lane's, never merge main into
+  `campaign/minimax-h3-native-m5ultra` or into the lane, and never dispatch from main.
+- **Residual risk for the owner** (reviewer): candidate C code now runs under the judge outside a worker fence. There
+  is no `sandbox-exec`, because that would be an evaluator change. Candidate diffs are reviewed before trials.
 
 ## Directions (registered with `cli set-direction`)
 
@@ -168,4 +246,4 @@ Serial tasks, one GPU. A candidate task runs about 3.5 h including ~40 min of ju
 
 | task | flow | members | cap | cost | GPU min | outcome |
 |---|---|---|---:|---:|---:|---|
-| dit-load-prep-b | rlar | actor flash, reviewer opus-high | 30 | — | — | running (dispatched 11:33Z) |
+| dit-load-prep-b | rlar | actor flash, reviewer opus-high | 30 | (hmz receipt pending) | ~45 (local A/B 12 runs + diag; judge 0) | STOP/gate FAIL — judge defect; mechanism screened −12.5% (3 cells), retained |
