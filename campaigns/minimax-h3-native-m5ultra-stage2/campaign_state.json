@@ -5,7 +5,7 @@
   "floor_path": "docs/OPTIMIZATION-FLOOR-checklist.md",
   "status": "running",
   "direction_policy_version": 1,
-  "direction_manifest_revision": 228,
+  "direction_manifest_revision": 231,
   "ecosystem_policy_version": 1,
   "workload_coverage_policy_version": 1,
   "optimization_intake": {
@@ -2848,7 +2848,7 @@
       "updated_utc": "2026-11-28T08:09:44Z"
     },
     "oracle-gate-calibration": {
-      "status": "in_progress",
+      "status": "tested_stop",
       "origin": "manager_source_hypothesis",
       "source_refs": [
         "campaigns/minimax-h3-native-m5ultra-stage2/OBJECTIVE.md (G); campaigns/minimax-h3-native-m5ultra/evidence/layer-t-calibration-a/worker-RESULT.md"
@@ -2857,11 +2857,14 @@
       "falsifier": "No metric separates worst-positive from best-negative by >=3x on m4 and p362 (STOP: stage 2 continues with byte-identical candidates only and closes early), or the oracle's own BF16-attention error is comparable to candidate deltas (D5 reopen trigger)",
       "headroom_citation": "campaigns/minimax-h3-native-m5ultra/CLOSURE-REPORT.md Layer T study: against stock, faithful bf16 swaps 0.08-0.10 vs harmful 2% perturbation 0.06 (no separation) because stock W8A8 itself deviates ~0.09 from BF16; an oracle reference removes that offset",
       "evaluated_against_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
-      "reason_code": null,
-      "reason": "G2a (m4) then G2b (p362): two references (R_gemm = BF16-GEMM oracle; R_attn = stock GEMMs + FP32 SDPA), per-modality bars, M2 teacher-forced at k in {0,6,13,19}, M4 op-level vs FP32 on correctly-laid-out stock-trajectory dumps, M1 free-running frames at production length; controls per OBJECTIVE G, with the per-tensor int8 classification settled by downstream evidence, not assumed",
+      "reason_code": "MEASURED_STOP",
+      "reason": "Pre-registered rule (G-DECISION-RULE-20261128.md, 25500b5c) applied to the discriminator data: C1 true on video (N/P 3.87) and audio (102.8); C2 true on video (K 0.78x bar), false on audio (K 2.67x bar). G STOP; robust to the positive band (audio continue window [0.0093, 0.0446] vs measured 0.0013, and a floor-level positive fails C1)",
       "mechanism": null,
       "reopen_trigger": null,
-      "evidence_paths": [],
+      "evidence_paths": [
+        "campaigns/minimax-h3-native-m5ultra-stage2/evidence/G-DECISION-OUTCOME-20261128.md",
+        "campaigns/minimax-h3-native-m5ultra-stage2/evidence/oracle-gate-discriminators-a/results/rule-table.txt"
+      ],
       "dependencies": [
         "oracle-gate-determinism",
         "nax-flash-attention-kernel"
@@ -2916,12 +2919,38 @@
           "subsumed_by": null,
           "task_slugs": [],
           "updated_utc": "2026-11-28T07:23:13Z"
+        },
+        {
+          "status": "in_progress",
+          "origin": "manager_source_hypothesis",
+          "source_refs": [
+            "campaigns/minimax-h3-native-m5ultra-stage2/OBJECTIVE.md (G); campaigns/minimax-h3-native-m5ultra/evidence/layer-t-calibration-a/worker-RESULT.md"
+          ],
+          "hypothesis": "Measured against the BF16 oracle (not the int8 stock path), excess error d(candidate,oracle)-d(stock,oracle) of at least one of M2 (oracle-as-teacher single step), M4 (op level at production N) or M1 (frames) separates the worst positive control from the best negative control by >=3x on m4 and on p362",
+          "falsifier": "No metric separates worst-positive from best-negative by >=3x on m4 and p362 (STOP: stage 2 continues with byte-identical candidates only and closes early), or the oracle's own BF16-attention error is comparable to candidate deltas (D5 reopen trigger)",
+          "headroom_citation": "campaigns/minimax-h3-native-m5ultra/CLOSURE-REPORT.md Layer T study: against stock, faithful bf16 swaps 0.08-0.10 vs harmful 2% perturbation 0.06 (no separation) because stock W8A8 itself deviates ~0.09 from BF16; an oracle reference removes that offset",
+          "evaluated_against_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
+          "reason_code": null,
+          "reason": "G2a (m4) then G2b (p362): two references (R_gemm = BF16-GEMM oracle; R_attn = stock GEMMs + FP32 SDPA), per-modality bars, M2 teacher-forced at k in {0,6,13,19}, M4 op-level vs FP32 on correctly-laid-out stock-trajectory dumps, M1 free-running frames at production length; controls per OBJECTIVE G, with the per-tensor int8 classification settled by downstream evidence, not assumed",
+          "mechanism": null,
+          "reopen_trigger": null,
+          "evidence_paths": [],
+          "dependencies": [
+            "oracle-gate-determinism",
+            "nax-flash-attention-kernel"
+          ],
+          "subsumed_by": null,
+          "task_slugs": [
+            "oracle-gate-calibration-a",
+            "oracle-gate-discriminators-a"
+          ],
+          "updated_utc": "2026-11-28T09:59:10Z"
         }
       ],
-      "updated_utc": "2026-11-28T09:59:10Z"
+      "updated_utc": "2026-11-28T15:39:25Z"
     },
     "int8-attention": {
-      "status": "eligible",
+      "status": "tested_stop",
       "origin": "manager_profile_hypothesis",
       "source_refs": [
         "enginetailor/models/minimax_h3/vendor/h3c/h3_gpu.m:1530-1700 (h3_gpu_sdpa_bf16 -> MPSGraph scaledDotProductAttention); enginetailor/models/minimax_h3/vendor/h3c/h3_shaders.metal (NAX int8 tensor-op GEMM kernels to reuse)"
@@ -2930,11 +2959,13 @@
       "falsifier": "An op-level int8 attention at the production shape is not >=1.3x faster than MPSGraph SDPA, or its Layer-O excess error is beyond the calibrated threshold, or the admission trial is not ADMITTED",
       "headroom_citation": "campaigns/minimax-h3-native-m5ultra-stage2/evidence/m4-kernel-census-a/worker-RESULT.md (attention 61.8% of m4, 84.3% of p362); campaigns/minimax-h3-native-m5ultra-stage2/evidence/attn-kernel-substrate-a/worker-RESULT.md (MLX NAX 94.1/78.7 TF/s; K1 softmax attribution; int8 NAX GEMM 216 TOPS)",
       "evaluated_against_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
-      "reason_code": null,
-      "reason": "O1. Ceilings re-priced with the substrate evidence: a register-resident int8-QK kernel at MLX-class efficiency (BF16 parent ~94 TF/s, QK at ~2x on int8 NAX) is ~1.2x MPSGraph at m4 and ~1.18x at p362, i.e. ~-11% m4 / ~-13% p362 process; int8 QK+PV ~1.8x, i.e. ~-28% / ~-36%. First task after G2: port MLX's register-resident softmax with int8 QK. Admissible only if G2 shows int8-QK numerics pass Layer O",
+      "reason_code": "MEASURED_STOP",
+      "reason": "Measured falsification under the pre-registered phase-G rule: real K2 numerics (per-(head,64) amax/127 int8 QK, K-smoothed, FP32 SDPA) give audio excess 0.0352 vs a bar of 0.0132 (2.67x) against the attention-side positive band; no Layer O exists, so the lever is inadmissible in stage 2",
       "mechanism": null,
-      "reopen_trigger": null,
-      "evidence_paths": [],
+      "reopen_trigger": "Owner recalibration of the attention statistic (e.g. a late-step or floor-aware statistic), pre-registered and confirmed out of sample on another cell (s2 or p362); the k=0 audio statistic has a perturbation floor (a x1.0001 gain reaches 0.0458)",
+      "evidence_paths": [
+        "campaigns/minimax-h3-native-m5ultra-stage2/evidence/G-DECISION-OUTCOME-20261128.md"
+      ],
       "dependencies": [
         "oracle-gate-calibration"
       ],
@@ -2986,12 +3017,34 @@
           "subsumed_by": null,
           "task_slugs": [],
           "updated_utc": "2026-11-28T07:23:13Z"
+        },
+        {
+          "status": "eligible",
+          "origin": "manager_profile_hypothesis",
+          "source_refs": [
+            "enginetailor/models/minimax_h3/vendor/h3c/h3_gpu.m:1530-1700 (h3_gpu_sdpa_bf16 -> MPSGraph scaledDotProductAttention); enginetailor/models/minimax_h3/vendor/h3c/h3_shaders.metal (NAX int8 tensor-op GEMM kernels to reuse)"
+          ],
+          "hypothesis": "A NAX int8 attention kernel (QK^T and/or PV in int8 with per-block scales and K smoothing, FP32 softmax/accumulation) replacing MPSGraph BF16 SDPA in the DiT cuts attention time by >=30% at N~34.5k-116k and passes the calibrated Layer O, giving m4 <=-15% and p362 <=-20% over the incumbent",
+          "falsifier": "An op-level int8 attention at the production shape is not >=1.3x faster than MPSGraph SDPA, or its Layer-O excess error is beyond the calibrated threshold, or the admission trial is not ADMITTED",
+          "headroom_citation": "campaigns/minimax-h3-native-m5ultra-stage2/evidence/m4-kernel-census-a/worker-RESULT.md (attention 61.8% of m4, 84.3% of p362); campaigns/minimax-h3-native-m5ultra-stage2/evidence/attn-kernel-substrate-a/worker-RESULT.md (MLX NAX 94.1/78.7 TF/s; K1 softmax attribution; int8 NAX GEMM 216 TOPS)",
+          "evaluated_against_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
+          "reason_code": null,
+          "reason": "O1. Ceilings re-priced with the substrate evidence: a register-resident int8-QK kernel at MLX-class efficiency (BF16 parent ~94 TF/s, QK at ~2x on int8 NAX) is ~1.2x MPSGraph at m4 and ~1.18x at p362, i.e. ~-11% m4 / ~-13% p362 process; int8 QK+PV ~1.8x, i.e. ~-28% / ~-36%. First task after G2: port MLX's register-resident softmax with int8 QK. Admissible only if G2 shows int8-QK numerics pass Layer O",
+          "mechanism": null,
+          "reopen_trigger": null,
+          "evidence_paths": [],
+          "dependencies": [
+            "oracle-gate-calibration"
+          ],
+          "subsumed_by": null,
+          "task_slugs": [],
+          "updated_utc": "2026-11-28T09:57:38Z"
         }
       ],
-      "updated_utc": "2026-11-28T09:57:38Z"
+      "updated_utc": "2026-11-28T15:39:25Z"
     },
     "bf16-flash-attention": {
-      "status": "parked",
+      "status": "skip_contract_forbidden",
       "origin": "manager_profile_hypothesis",
       "source_refs": [
         "enginetailor/models/minimax_h3/vendor/h3c/h3_gpu.m:1530-1700 (MPSGraph SDPA)"
@@ -3000,11 +3053,12 @@
       "falsifier": "The m4 census shows MPSGraph SDPA at >=90% of the BF16 tensor peak at N~34.5k, or an op-level kernel is not >=1.1x faster at the production shape",
       "headroom_citation": "campaigns/minimax-h3-native-m5ultra-stage2/evidence/m4-kernel-census-a/worker-RESULT.md (SDPA sweep 102.9 TF/s at N=34.9k, 89.5 TF/s at N=110.5k)",
       "evaluated_against_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
-      "reason_code": "PROFILE_HYPOTHESIS",
-      "reason": "No measured NAX BF16 attention beats the incumbent: the best-known design on this device (MLX steel_attention_nax) runs 94.1 TF/s at N=34900 and 78.7 at N=110500 vs MPSGraph 103.0/89.3; the stage-2 K1 prototype is faithful but 0.30x. At m4 (the admission screen) a BF16 replacement must beat 101 TF/s, so the direction is credible only if a register-resident kernel exceeds MLX",
+      "reason_code": "CONTRACT_FORBIDDEN",
+      "reason": "Phase G STOP: no oracle-referenced gate admits a non-byte-identical attention kernel, and a BF16 flash kernel cannot be byte-identical to MPSGraph SDPA; independently, no measured BF16 kernel beats MPSGraph on this device (103.0 TF/s vs best-known 94.1)",
       "mechanism": null,
-      "reopen_trigger": "A register-resident NAX BF16 flash kernel (e.g. the BF16 parent of the int8-attention kernel) measured >= 105 TF/s at N=34900 and >= 95 TF/s at N=111350 in the stage-2 op harness",
+      "reopen_trigger": null,
       "evidence_paths": [
+        "campaigns/minimax-h3-native-m5ultra-stage2/evidence/G-DECISION-OUTCOME-20261128.md",
         "campaigns/minimax-h3-native-m5ultra-stage2/evidence/attn-kernel-substrate-a/worker-RESULT.md"
       ],
       "dependencies": [
@@ -3059,9 +3113,34 @@
           "subsumed_by": null,
           "task_slugs": [],
           "updated_utc": "2026-11-28T07:23:13Z"
+        },
+        {
+          "status": "parked",
+          "origin": "manager_profile_hypothesis",
+          "source_refs": [
+            "enginetailor/models/minimax_h3/vendor/h3c/h3_gpu.m:1530-1700 (MPSGraph SDPA)"
+          ],
+          "hypothesis": "A tiled NAX BF16 flash-attention kernel with FP32 accumulation beats MPSGraph SDPA by >=10% at N~34.5k-116k (MPSGraph leaves tile/occupancy headroom at long N), giving p362 <=-8%",
+          "falsifier": "The m4 census shows MPSGraph SDPA at >=90% of the BF16 tensor peak at N~34.5k, or an op-level kernel is not >=1.1x faster at the production shape",
+          "headroom_citation": "campaigns/minimax-h3-native-m5ultra-stage2/evidence/m4-kernel-census-a/worker-RESULT.md (SDPA sweep 102.9 TF/s at N=34.9k, 89.5 TF/s at N=110.5k)",
+          "evaluated_against_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
+          "reason_code": "PROFILE_HYPOTHESIS",
+          "reason": "No measured NAX BF16 attention beats the incumbent: the best-known design on this device (MLX steel_attention_nax) runs 94.1 TF/s at N=34900 and 78.7 at N=110500 vs MPSGraph 103.0/89.3; the stage-2 K1 prototype is faithful but 0.30x. At m4 (the admission screen) a BF16 replacement must beat 101 TF/s, so the direction is credible only if a register-resident kernel exceeds MLX",
+          "mechanism": null,
+          "reopen_trigger": "A register-resident NAX BF16 flash kernel (e.g. the BF16 parent of the int8-attention kernel) measured >= 105 TF/s at N=34900 and >= 95 TF/s at N=111350 in the stage-2 op harness",
+          "evidence_paths": [
+            "campaigns/minimax-h3-native-m5ultra-stage2/evidence/attn-kernel-substrate-a/worker-RESULT.md"
+          ],
+          "dependencies": [
+            "oracle-gate-calibration",
+            "nax-flash-attention-kernel"
+          ],
+          "subsumed_by": null,
+          "task_slugs": [],
+          "updated_utc": "2026-11-28T09:57:38Z"
         }
       ],
-      "updated_utc": "2026-11-28T09:57:38Z"
+      "updated_utc": "2026-11-28T15:39:25Z"
     },
     "small-levers-bundle": {
       "status": "eligible",
@@ -3168,7 +3247,7 @@
   },
   "tasks": {
     "m4-kernel-census-a": {
-      "status": "failed",
+      "status": "archived",
       "gpu": null,
       "gpus": [],
       "session": "enginetailor-m4-kernel-census-a",
@@ -3193,9 +3272,15 @@
       },
       "merge": {
         "action": "archive",
-        "reason": "FAIL / gate red \u2014 no merge",
-        "archived": false,
-        "log": "FATAL: evidence file exceeds per-file archive limit  52428800 bytes: /Users/infini-studio/Research/enginetailor-m4-kernel-census-a/runs/m4-kernel-census-a/build-diag/src/h3_prep_adaln_s20_v1a1\nstore it externally and archive a URI/SHA-256/byte-size manifest"
+        "reason": "evidence-only archive of a retained failed task: Read-only census, verify red by construction; evidence copy campaigns/minimax-h3-native-m5ultra-stage2/evidence/m4-kernel-census-a/; 465 large files (2.42 GiB) externalized to ~/Research/minimax-h3-external-evidence/m4-kernel-census-a with EXTERNAL-MANIFEST.json",
+        "archived": true,
+        "evidence_only": true,
+        "archived_head": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
+        "log": "inetailor-m4-kernel-census-a\n  git worktree remove /Users/infini-studio/Research/enginetailor-m4-kernel-census-a\nwrote runs/INDEX.md with 524 tracked runs and 1 legacy collections\n[main 594cf68a] archive: record campaign run m4-kernel-census-a\n 4 files changed, 323 insertions(+), 1 deletion(-)\n create mode 100644 runs/m4-kernel-census-a/META.md\n create mode 100644 runs/m4-kernel-census-a/RESULT.md",
+        "prior": {
+          "action": "escalate",
+          "reason": "merge refused: independent verification is not green"
+        }
       },
       "worker_executor": "hmz",
       "worker_executor_deadline_utc": "2026-11-28T09:06:05Z",
@@ -3267,7 +3352,7 @@
       }
     },
     "oracle-gate-determinism-a": {
-      "status": "failed",
+      "status": "archived",
       "gpu": null,
       "gpus": [],
       "session": "enginetailor-oracle-gate-determinism-a",
@@ -3292,9 +3377,15 @@
       },
       "merge": {
         "action": "archive",
-        "reason": "FAIL / gate red \u2014 no merge",
-        "archived": false,
-        "log": "FATAL: worker evidence is 3116537034 bytes; aggregate archive limit is 134217728\nstore large objects externally and archive their manifests"
+        "reason": "evidence-only archive of a retained failed task: Read-only G1, verify red by construction; store v1 materialized and verified (campaigns/minimax-h3-native-m5ultra-stage2/evidence/oracle-gate-determinism-a/STORE-MATERIALIZED.md); 757 large files (2.89 GiB, incl. the staged store copy) externalized with EXTERNAL-MANIFEST.json",
+        "archived": true,
+        "evidence_only": true,
+        "archived_head": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
+        "log": "minism-a\n  git worktree remove /Users/infini-studio/Research/enginetailor-oracle-gate-determinism-a\nns/INDEX.md with 525 tracked runs and 1 legacy collections\n[main 2b056c4a] archive: record campaign run oracle-gate-determinism-a\n 4 files changed, 413 insertions(+), 1 deletion(-)\n create mode 100644 runs/oracle-gate-determinism-a/META.md\n create mode 100644 runs/oracle-gate-determinism-a/RESULT.md",
+        "prior": {
+          "action": "escalate",
+          "reason": "merge refused: independent verification is not green"
+        }
       },
       "worker_executor": "hmz",
       "worker_executor_deadline_utc": "2026-11-28T09:51:42Z",
@@ -3366,7 +3457,7 @@
       }
     },
     "attn-kernel-substrate-a": {
-      "status": "failed",
+      "status": "archived",
       "gpu": null,
       "gpus": [],
       "session": "enginetailor-attn-kernel-substrate-a",
@@ -3391,9 +3482,15 @@
       },
       "merge": {
         "action": "archive",
-        "reason": "FAIL / gate red \u2014 no merge",
-        "archived": false,
-        "log": "ights.o\n  /Users/infini-studio/Research/enginetailor-attn-kernel-substrate-a/runs/attn-kernel-substrate-a/build-diag/src/linenoise.o\n  /Users/infini-studio/Research/enginetailor-attn-kernel-substrate-a/runs/attn-kernel-substrate-a/build-diag/src/main.o\nstore each object outside Git and archive a manifest containing its URI/content key, SHA-256, byte size, producer version, and reproduction command"
+        "reason": "evidence-only archive of a retained failed task: Read-only kernel prototyping, verify red by construction; evidence copy and layout finding in campaigns/minimax-h3-native-m5ultra-stage2/evidence/attn-kernel-substrate-a/; build products externalized with EXTERNAL-MANIFEST.json",
+        "archived": true,
+        "evidence_only": true,
+        "archived_head": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
+        "log": "ubstrate-a\n  git worktree remove /Users/infini-studio/Research/enginetailor-attn-kernel-substrate-a\note runs/INDEX.md with 526 tracked runs and 1 legacy collections\n[main ca99af07] archive: record campaign run attn-kernel-substrate-a\n 4 files changed, 350 insertions(+), 1 deletion(-)\n create mode 100644 runs/attn-kernel-substrate-a/META.md\n create mode 100644 runs/attn-kernel-substrate-a/RESULT.md",
+        "prior": {
+          "action": "escalate",
+          "reason": "merge refused: independent verification is not green"
+        }
       },
       "worker_executor": "hmz",
       "worker_executor_deadline_utc": "2026-11-28T15:10:05Z",
@@ -3465,7 +3562,7 @@
       }
     },
     "oracle-gate-calibration-a": {
-      "status": "failed",
+      "status": "archived",
       "gpu": null,
       "gpus": [],
       "session": "enginetailor-oracle-gate-calibration-a",
@@ -3490,9 +3587,15 @@
       },
       "merge": {
         "action": "archive",
-        "reason": "FAIL / gate red \u2014 no merge",
-        "archived": false,
-        "log": "  /Users/infini-studio/Research/enginetailor-oracle-gate-calibration-a/runs/oracle-gate-calibration-a/build-diag/src/linenoise.o\n  /Users/infini-studio/Research/enginetailor-oracle-gate-calibration-a/runs/oracle-gate-calibration-a/build-diag/src/main.o\nstore each object outside Git and archive a manifest containing its URI/content key, SHA-256, byte size, producer version, and reproduction command"
+        "reason": "evidence-only archive of a retained failed task: Read-only G2a, verify red by construction; evidence and fresh opus review in campaigns/minimax-h3-native-m5ultra-stage2/evidence/oracle-gate-calibration-a/; build products externalized with EXTERNAL-MANIFEST.json",
+        "archived": true,
+        "evidence_only": true,
+        "archived_head": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
+        "log": "ration-a\n  git worktree remove /Users/infini-studio/Research/enginetailor-oracle-gate-calibration-a\nns/INDEX.md with 527 tracked runs and 1 legacy collections\n[main 58f2b2fb] archive: record campaign run oracle-gate-calibration-a\n 4 files changed, 266 insertions(+), 1 deletion(-)\n create mode 100644 runs/oracle-gate-calibration-a/META.md\n create mode 100644 runs/oracle-gate-calibration-a/RESULT.md",
+        "prior": {
+          "action": "escalate",
+          "reason": "merge refused: independent verification is not green"
+        }
       },
       "worker_executor": "hmz",
       "worker_executor_deadline_utc": "2026-11-28T16:59:09Z",
@@ -3564,17 +3667,26 @@
       }
     },
     "oracle-gate-discriminators-a": {
-      "status": "running",
-      "gpu": 0,
-      "gpus": [
-        0
-      ],
+      "status": "archived",
+      "gpu": null,
+      "gpus": [],
       "session": "enginetailor-oracle-gate-discriminators-a",
       "worktree": "/Users/infini-studio/Research/enginetailor-oracle-gate-discriminators-a",
       "dispatched_utc": "2026-11-28T13:56:46Z",
       "result": null,
       "verify": null,
-      "merge": null,
+      "merge": {
+        "action": "archive",
+        "reason": "evidence-only archive of a retained failed task: Host finalized inconclusive after part A completed; part A re-derived and implementation-checked by the manager (campaigns/minimax-h3-native-m5ultra-stage2/evidence/G-DECISION-OUTCOME-20261128.md); 1411 bulk files deleted with sha256 manifest (campaigns/minimax-h3-native-m5ultra-stage2/evidence/orac",
+        "archived": true,
+        "evidence_only": true,
+        "archived_head": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
+        "log": "ors-a\n  git worktree remove /Users/infini-studio/Research/enginetailor-oracle-gate-discriminators-a\n.md with 528 tracked runs and 1 legacy collections\n[main afe1302c] archive: record campaign run oracle-gate-discriminators-a\n 4 files changed, 42 insertions(+), 1 deletion(-)\n create mode 100644 runs/oracle-gate-discriminators-a/META.md\n create mode 100644 runs/oracle-gate-discriminators-a/RESULT.md",
+        "prior": {
+          "action": "escalate",
+          "reason": "commit pin validation failed: legacy/untrusted task record has no candidate_commit; independent verification must pin a fresh completion before merge"
+        }
+      },
       "worker_executor": "hmz",
       "worker_executor_deadline_utc": "2026-11-28T18:56:46Z",
       "worker_budget": {
@@ -3630,8 +3742,9 @@
         "contract_snapshot": "/Users/infini-studio/Research/EngineTailor-internal/campaigns/minimax-h3-native-m5ultra-stage2/dispatch-snapshots/oracle-gate-discriminators-a-3aa707dfad57-28af2eb3e70c/task-contract.json",
         "source_path": "/Users/infini-studio/Research/EngineTailor-internal/campaigns/minimax-h3-native-m5ultra-stage2/tasks/oracle-gate-discriminators-a.md"
       },
-      "waiting_reason": "waiting for RESULT.md",
-      "waiting_since_utc": "2026-11-28T13:56:47Z"
+      "waiting_reason": "handoff blocked: tracked/index change remains: enginetailor/models/minimax_h3/vendor/h3c/h3_dit.c after TASK-DONE",
+      "waiting_since_utc": "2026-11-28T15:05:50Z",
+      "worker_stopped_utc": "2026-11-28T15:36:03Z"
     }
   },
   "counters": {

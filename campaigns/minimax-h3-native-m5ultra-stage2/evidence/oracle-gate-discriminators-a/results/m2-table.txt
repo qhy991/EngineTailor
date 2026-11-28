@@ -1,0 +1,31 @@
+M2: teacher-forced velocity rel-L2 on m4-water-107, k in {0,6,13,19}
+excess = d(v_c, v_R) - d(v_stock, v_R);  Vmax/Amax = max over k;  Vmed = median over k
+
+id      control                                              Vmax_Rattn Vmed_Rattn Amax_Rattn Vmax_Rgemm Amax_Rgemm d(c,stock)V     Vwardw Amax_exc_raw
+                                                                                                                                          
+z0      stock (zero floor)                                            0          0          0          0          0           0     0.1666          
+R_gemm  reference: oracle flag set O (reported only)            0.02283   0.006576    0.01771   -0.01384   -0.03701     0.06104     0.2944          
+R_attn  reference: stock GEMMs + FP32 SDPA                     -0.01224   -0.01954   -0.03058   0.009209   0.001814     0.04756          0          
+n1      harm anchor N: per-tensor int8 QK                       0.08088    0.04098     0.1337    0.06609     0.1283      0.1277     0.4282          
+p6      attention-side positive: faithful BF16 flash attenti    0.02091   0.003054     0.0013    0.01257  0.0005142     0.07043     0.2799          
+r0      attention-side positive: QDQ host round trip, row-ma          0          0          0          0          0           0     0.1666          
+hm      attention-side positive: H3_DISABLE_HEAD_MAJOR_SDPA=          0          0          0          0          0           0     0.1666          
+k2f     candidate numerics K: real K2 (K-smoothed per-(head,    0.03215   0.003465    0.03516    0.04112    0.01086     0.07804     0.2635          
+q1      G2a reproduction: qdq-block8 K-smoothed (pow2 block     0.02971    0.01218     0.1163    0.02829     0.1117     0.07363      0.338          
+g0      floor probe: gain x1.0001 block 25 (reported only)     0.001505 -1.384e-05    0.04578   0.003001   0.004389     0.03565     0.1693          
+
+per-step excess against R_attn (video | audio)
+id                        k=0                   k=6                  k=13                  k=19
+z0               0/0                   0/0                   0/0                   0/0         
+R_gemm     0.02283/0.01771      0.009932/-0.02416     0.001775/0.003209     0.003219/0.006934  
+R_attn    -0.04775/-0.03892     -0.02341/-0.06553     -0.01224/-0.03058     -0.01566/-0.032    
+n1         0.08088/0.02872       0.02791/0.03647       0.02403/0.08324       0.05406/0.1337    
+p6         0.02091/-0.005698    0.005913/-0.01131    0.0001951/0.0013      1.704e-05/0.0004181 
+r0               0/0                   0/0                   0/0                   0/0         
+hm               0/0                   0/0                   0/0                   0/0         
+k2f        0.03215/0.03516      0.005069/-0.02258     0.001101/0.00979      0.001861/0.01206   
+q1         0.02971/0.1141        0.01574/0.02353      0.004553/0.03394      0.008621/0.1163    
+g0        0.001505/0.04578      -0.00104/-0.0003447  5.208e-05/-2.328e-05 -7.977e-05/0.0003805 
+
+byte-identical to stock (all 8 files): {'R_gemm': False, 'R_attn': False, 'n1': False, 'p6': False, 'r0': True, 'hm': True, 'k2f': False, 'q1': False, 'g0': False}
+real_s: {'z0': 180.42, 'R_gemm': 202.66, 'R_attn': 506.56, 'n1': 300.76, 'p6': 340.06, 'r0': 230.49, 'hm': 181.78, 'k2f': 653.35, 'q1': 405.17, 'g0': 183.36}

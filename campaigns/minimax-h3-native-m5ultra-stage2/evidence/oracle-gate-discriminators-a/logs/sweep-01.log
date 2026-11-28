@@ -1,0 +1,4 @@
+run  z0: stock (zero floor) flags=[]
+done z0: exit=0 frames=107 real=180.42s peaks=25936842520
+run  p6: attention-side positive: faithful BF16 flash attention (K1) flags=[]
+done p6: exit=0 frames=107 real=340.06s peaks=25902812928

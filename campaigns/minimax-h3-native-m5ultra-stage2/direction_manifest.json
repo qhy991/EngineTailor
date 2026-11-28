@@ -1,6 +1,6 @@
 {
   "policy_version": 1,
-  "revision": 228,
+  "revision": 231,
   "memory_snapshot_sha256": "08c2f56a324932a305ad73e09087d6dace01f4f75a7b271390f990240e3f8c06",
   "memory_inventory": {
     "g17d-cross-die-handoff-needs-coherent-device": {
@@ -2755,7 +2755,7 @@
       "updated_utc": "2026-11-28T08:09:44Z"
     },
     "oracle-gate-calibration": {
-      "status": "in_progress",
+      "status": "tested_stop",
       "origin": "manager_source_hypothesis",
       "source_refs": [
         "campaigns/minimax-h3-native-m5ultra-stage2/OBJECTIVE.md (G); campaigns/minimax-h3-native-m5ultra/evidence/layer-t-calibration-a/worker-RESULT.md"
@@ -2764,11 +2764,14 @@
       "falsifier": "No metric separates worst-positive from best-negative by >=3x on m4 and p362 (STOP: stage 2 continues with byte-identical candidates only and closes early), or the oracle's own BF16-attention error is comparable to candidate deltas (D5 reopen trigger)",
       "headroom_citation": "campaigns/minimax-h3-native-m5ultra/CLOSURE-REPORT.md Layer T study: against stock, faithful bf16 swaps 0.08-0.10 vs harmful 2% perturbation 0.06 (no separation) because stock W8A8 itself deviates ~0.09 from BF16; an oracle reference removes that offset",
       "evaluated_against_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
-      "reason_code": null,
-      "reason": "G2a (m4) then G2b (p362): two references (R_gemm = BF16-GEMM oracle; R_attn = stock GEMMs + FP32 SDPA), per-modality bars, M2 teacher-forced at k in {0,6,13,19}, M4 op-level vs FP32 on correctly-laid-out stock-trajectory dumps, M1 free-running frames at production length; controls per OBJECTIVE G, with the per-tensor int8 classification settled by downstream evidence, not assumed",
+      "reason_code": "MEASURED_STOP",
+      "reason": "Pre-registered rule (G-DECISION-RULE-20261128.md, 25500b5c) applied to the discriminator data: C1 true on video (N/P 3.87) and audio (102.8); C2 true on video (K 0.78x bar), false on audio (K 2.67x bar). G STOP; robust to the positive band (audio continue window [0.0093, 0.0446] vs measured 0.0013, and a floor-level positive fails C1)",
       "mechanism": null,
       "reopen_trigger": null,
-      "evidence_paths": [],
+      "evidence_paths": [
+        "campaigns/minimax-h3-native-m5ultra-stage2/evidence/G-DECISION-OUTCOME-20261128.md",
+        "campaigns/minimax-h3-native-m5ultra-stage2/evidence/oracle-gate-discriminators-a/results/rule-table.txt"
+      ],
       "dependencies": [
         "oracle-gate-determinism",
         "nax-flash-attention-kernel"
@@ -2823,12 +2826,38 @@
           "subsumed_by": null,
           "task_slugs": [],
           "updated_utc": "2026-11-28T07:23:13Z"
+        },
+        {
+          "status": "in_progress",
+          "origin": "manager_source_hypothesis",
+          "source_refs": [
+            "campaigns/minimax-h3-native-m5ultra-stage2/OBJECTIVE.md (G); campaigns/minimax-h3-native-m5ultra/evidence/layer-t-calibration-a/worker-RESULT.md"
+          ],
+          "hypothesis": "Measured against the BF16 oracle (not the int8 stock path), excess error d(candidate,oracle)-d(stock,oracle) of at least one of M2 (oracle-as-teacher single step), M4 (op level at production N) or M1 (frames) separates the worst positive control from the best negative control by >=3x on m4 and on p362",
+          "falsifier": "No metric separates worst-positive from best-negative by >=3x on m4 and p362 (STOP: stage 2 continues with byte-identical candidates only and closes early), or the oracle's own BF16-attention error is comparable to candidate deltas (D5 reopen trigger)",
+          "headroom_citation": "campaigns/minimax-h3-native-m5ultra/CLOSURE-REPORT.md Layer T study: against stock, faithful bf16 swaps 0.08-0.10 vs harmful 2% perturbation 0.06 (no separation) because stock W8A8 itself deviates ~0.09 from BF16; an oracle reference removes that offset",
+          "evaluated_against_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
+          "reason_code": null,
+          "reason": "G2a (m4) then G2b (p362): two references (R_gemm = BF16-GEMM oracle; R_attn = stock GEMMs + FP32 SDPA), per-modality bars, M2 teacher-forced at k in {0,6,13,19}, M4 op-level vs FP32 on correctly-laid-out stock-trajectory dumps, M1 free-running frames at production length; controls per OBJECTIVE G, with the per-tensor int8 classification settled by downstream evidence, not assumed",
+          "mechanism": null,
+          "reopen_trigger": null,
+          "evidence_paths": [],
+          "dependencies": [
+            "oracle-gate-determinism",
+            "nax-flash-attention-kernel"
+          ],
+          "subsumed_by": null,
+          "task_slugs": [
+            "oracle-gate-calibration-a",
+            "oracle-gate-discriminators-a"
+          ],
+          "updated_utc": "2026-11-28T09:59:10Z"
         }
       ],
-      "updated_utc": "2026-11-28T09:59:10Z"
+      "updated_utc": "2026-11-28T15:39:25Z"
     },
     "int8-attention": {
-      "status": "eligible",
+      "status": "tested_stop",
       "origin": "manager_profile_hypothesis",
       "source_refs": [
         "enginetailor/models/minimax_h3/vendor/h3c/h3_gpu.m:1530-1700 (h3_gpu_sdpa_bf16 -> MPSGraph scaledDotProductAttention); enginetailor/models/minimax_h3/vendor/h3c/h3_shaders.metal (NAX int8 tensor-op GEMM kernels to reuse)"
@@ -2837,11 +2866,13 @@
       "falsifier": "An op-level int8 attention at the production shape is not >=1.3x faster than MPSGraph SDPA, or its Layer-O excess error is beyond the calibrated threshold, or the admission trial is not ADMITTED",
       "headroom_citation": "campaigns/minimax-h3-native-m5ultra-stage2/evidence/m4-kernel-census-a/worker-RESULT.md (attention 61.8% of m4, 84.3% of p362); campaigns/minimax-h3-native-m5ultra-stage2/evidence/attn-kernel-substrate-a/worker-RESULT.md (MLX NAX 94.1/78.7 TF/s; K1 softmax attribution; int8 NAX GEMM 216 TOPS)",
       "evaluated_against_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
-      "reason_code": null,
-      "reason": "O1. Ceilings re-priced with the substrate evidence: a register-resident int8-QK kernel at MLX-class efficiency (BF16 parent ~94 TF/s, QK at ~2x on int8 NAX) is ~1.2x MPSGraph at m4 and ~1.18x at p362, i.e. ~-11% m4 / ~-13% p362 process; int8 QK+PV ~1.8x, i.e. ~-28% / ~-36%. First task after G2: port MLX's register-resident softmax with int8 QK. Admissible only if G2 shows int8-QK numerics pass Layer O",
+      "reason_code": "MEASURED_STOP",
+      "reason": "Measured falsification under the pre-registered phase-G rule: real K2 numerics (per-(head,64) amax/127 int8 QK, K-smoothed, FP32 SDPA) give audio excess 0.0352 vs a bar of 0.0132 (2.67x) against the attention-side positive band; no Layer O exists, so the lever is inadmissible in stage 2",
       "mechanism": null,
-      "reopen_trigger": null,
-      "evidence_paths": [],
+      "reopen_trigger": "Owner recalibration of the attention statistic (e.g. a late-step or floor-aware statistic), pre-registered and confirmed out of sample on another cell (s2 or p362); the k=0 audio statistic has a perturbation floor (a x1.0001 gain reaches 0.0458)",
+      "evidence_paths": [
+        "campaigns/minimax-h3-native-m5ultra-stage2/evidence/G-DECISION-OUTCOME-20261128.md"
+      ],
       "dependencies": [
         "oracle-gate-calibration"
       ],
@@ -2893,12 +2924,34 @@
           "subsumed_by": null,
           "task_slugs": [],
           "updated_utc": "2026-11-28T07:23:13Z"
+        },
+        {
+          "status": "eligible",
+          "origin": "manager_profile_hypothesis",
+          "source_refs": [
+            "enginetailor/models/minimax_h3/vendor/h3c/h3_gpu.m:1530-1700 (h3_gpu_sdpa_bf16 -> MPSGraph scaledDotProductAttention); enginetailor/models/minimax_h3/vendor/h3c/h3_shaders.metal (NAX int8 tensor-op GEMM kernels to reuse)"
+          ],
+          "hypothesis": "A NAX int8 attention kernel (QK^T and/or PV in int8 with per-block scales and K smoothing, FP32 softmax/accumulation) replacing MPSGraph BF16 SDPA in the DiT cuts attention time by >=30% at N~34.5k-116k and passes the calibrated Layer O, giving m4 <=-15% and p362 <=-20% over the incumbent",
+          "falsifier": "An op-level int8 attention at the production shape is not >=1.3x faster than MPSGraph SDPA, or its Layer-O excess error is beyond the calibrated threshold, or the admission trial is not ADMITTED",
+          "headroom_citation": "campaigns/minimax-h3-native-m5ultra-stage2/evidence/m4-kernel-census-a/worker-RESULT.md (attention 61.8% of m4, 84.3% of p362); campaigns/minimax-h3-native-m5ultra-stage2/evidence/attn-kernel-substrate-a/worker-RESULT.md (MLX NAX 94.1/78.7 TF/s; K1 softmax attribution; int8 NAX GEMM 216 TOPS)",
+          "evaluated_against_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
+          "reason_code": null,
+          "reason": "O1. Ceilings re-priced with the substrate evidence: a register-resident int8-QK kernel at MLX-class efficiency (BF16 parent ~94 TF/s, QK at ~2x on int8 NAX) is ~1.2x MPSGraph at m4 and ~1.18x at p362, i.e. ~-11% m4 / ~-13% p362 process; int8 QK+PV ~1.8x, i.e. ~-28% / ~-36%. First task after G2: port MLX's register-resident softmax with int8 QK. Admissible only if G2 shows int8-QK numerics pass Layer O",
+          "mechanism": null,
+          "reopen_trigger": null,
+          "evidence_paths": [],
+          "dependencies": [
+            "oracle-gate-calibration"
+          ],
+          "subsumed_by": null,
+          "task_slugs": [],
+          "updated_utc": "2026-11-28T09:57:38Z"
         }
       ],
-      "updated_utc": "2026-11-28T09:57:38Z"
+      "updated_utc": "2026-11-28T15:39:25Z"
     },
     "bf16-flash-attention": {
-      "status": "parked",
+      "status": "skip_contract_forbidden",
       "origin": "manager_profile_hypothesis",
       "source_refs": [
         "enginetailor/models/minimax_h3/vendor/h3c/h3_gpu.m:1530-1700 (MPSGraph SDPA)"
@@ -2907,11 +2960,12 @@
       "falsifier": "The m4 census shows MPSGraph SDPA at >=90% of the BF16 tensor peak at N~34.5k, or an op-level kernel is not >=1.1x faster at the production shape",
       "headroom_citation": "campaigns/minimax-h3-native-m5ultra-stage2/evidence/m4-kernel-census-a/worker-RESULT.md (SDPA sweep 102.9 TF/s at N=34.9k, 89.5 TF/s at N=110.5k)",
       "evaluated_against_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
-      "reason_code": "PROFILE_HYPOTHESIS",
-      "reason": "No measured NAX BF16 attention beats the incumbent: the best-known design on this device (MLX steel_attention_nax) runs 94.1 TF/s at N=34900 and 78.7 at N=110500 vs MPSGraph 103.0/89.3; the stage-2 K1 prototype is faithful but 0.30x. At m4 (the admission screen) a BF16 replacement must beat 101 TF/s, so the direction is credible only if a register-resident kernel exceeds MLX",
+      "reason_code": "CONTRACT_FORBIDDEN",
+      "reason": "Phase G STOP: no oracle-referenced gate admits a non-byte-identical attention kernel, and a BF16 flash kernel cannot be byte-identical to MPSGraph SDPA; independently, no measured BF16 kernel beats MPSGraph on this device (103.0 TF/s vs best-known 94.1)",
       "mechanism": null,
-      "reopen_trigger": "A register-resident NAX BF16 flash kernel (e.g. the BF16 parent of the int8-attention kernel) measured >= 105 TF/s at N=34900 and >= 95 TF/s at N=111350 in the stage-2 op harness",
+      "reopen_trigger": null,
       "evidence_paths": [
+        "campaigns/minimax-h3-native-m5ultra-stage2/evidence/G-DECISION-OUTCOME-20261128.md",
         "campaigns/minimax-h3-native-m5ultra-stage2/evidence/attn-kernel-substrate-a/worker-RESULT.md"
       ],
       "dependencies": [
@@ -2966,9 +3020,34 @@
           "subsumed_by": null,
           "task_slugs": [],
           "updated_utc": "2026-11-28T07:23:13Z"
+        },
+        {
+          "status": "parked",
+          "origin": "manager_profile_hypothesis",
+          "source_refs": [
+            "enginetailor/models/minimax_h3/vendor/h3c/h3_gpu.m:1530-1700 (MPSGraph SDPA)"
+          ],
+          "hypothesis": "A tiled NAX BF16 flash-attention kernel with FP32 accumulation beats MPSGraph SDPA by >=10% at N~34.5k-116k (MPSGraph leaves tile/occupancy headroom at long N), giving p362 <=-8%",
+          "falsifier": "The m4 census shows MPSGraph SDPA at >=90% of the BF16 tensor peak at N~34.5k, or an op-level kernel is not >=1.1x faster at the production shape",
+          "headroom_citation": "campaigns/minimax-h3-native-m5ultra-stage2/evidence/m4-kernel-census-a/worker-RESULT.md (SDPA sweep 102.9 TF/s at N=34.9k, 89.5 TF/s at N=110.5k)",
+          "evaluated_against_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
+          "reason_code": "PROFILE_HYPOTHESIS",
+          "reason": "No measured NAX BF16 attention beats the incumbent: the best-known design on this device (MLX steel_attention_nax) runs 94.1 TF/s at N=34900 and 78.7 at N=110500 vs MPSGraph 103.0/89.3; the stage-2 K1 prototype is faithful but 0.30x. At m4 (the admission screen) a BF16 replacement must beat 101 TF/s, so the direction is credible only if a register-resident kernel exceeds MLX",
+          "mechanism": null,
+          "reopen_trigger": "A register-resident NAX BF16 flash kernel (e.g. the BF16 parent of the int8-attention kernel) measured >= 105 TF/s at N=34900 and >= 95 TF/s at N=111350 in the stage-2 op harness",
+          "evidence_paths": [
+            "campaigns/minimax-h3-native-m5ultra-stage2/evidence/attn-kernel-substrate-a/worker-RESULT.md"
+          ],
+          "dependencies": [
+            "oracle-gate-calibration",
+            "nax-flash-attention-kernel"
+          ],
+          "subsumed_by": null,
+          "task_slugs": [],
+          "updated_utc": "2026-11-28T09:57:38Z"
         }
       ],
-      "updated_utc": "2026-11-28T09:57:38Z"
+      "updated_utc": "2026-11-28T15:39:25Z"
     },
     "small-levers-bundle": {
       "status": "eligible",

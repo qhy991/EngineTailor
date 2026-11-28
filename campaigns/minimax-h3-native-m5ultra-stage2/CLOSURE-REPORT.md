@@ -1,0 +1,57 @@
+# Closure report: minimax-h3-native-m5ultra-stage2 (manager, draft 2026-11-28T16:20Z)
+
+**Outcome (draft, pending the owner's scope ruling on the video VAE decode route).**
+- Phase G STOPPED under its pre-registered rule.
+- No source changed in stage 2. The lane tip is the seed `4cab5503`, whose vendored `h3c` equals stage 1's qualified
+  and promoted tip `fa12c653`.
+- The campaign has no admissible lever above noise left and will close as `stopped_incomplete`.
+
+## What stage 2 measured (worker numbers, manager- and review-checked)
+
+| question | answer | evidence |
+|---|---|---|
+| Where does production time go? (R4) | m4 step 23.7 s: MPSGraph BF16 SDPA 72.8% (101 TF/s, 81% of BF16 peak), int8 NAX GEMM 26.2% (216 TOPS, 92%), glue 1.0%, idle 0.002%. Attention is 61.8% of an m4 run and 84.3% of p362 (fit −1.95% vs measured). SDPA falls to 72% of peak at N = 110k. | `evidence/m4-kernel-census-a/` |
+| Is a BF16 oracle usable? (G1) | Yes. The oracle flags remove every int8 kernel; 2 fresh processes are byte-identical (frames, PCM, 80/80 dumps) on s2 and m4; it costs 1.26× stock. Store v1 is at `~/Research/minimax-h3-oracle/v1/`. But its attention is stock's own MPSGraph SDPA. | `evidence/oracle-gate-determinism-a/` |
+| Can a NAX flash kernel beat MPSGraph? | Not as built. Faithful BF16 flash runs 30.8 TF/s (softmax machinery is 56% of it); int8-QK prototypes run 16–19 TF/s; MLX's NAX attention, the best known, runs 94.1 / 78.7 TF/s against MPSGraph's 103 / 89. | `evidence/attn-kernel-substrate-a/` |
+| Does an oracle-referenced gate separate faithful from harmful? (G2a) | M2 fails on the registered negatives: the single-block gain controls are non-monotone and sit on a floor. On {n1, n2, n3}, audio separates 7.55× and video 2.56×. M4 separates precision classes (≥ 1069×), but any M4 bar rejects int8 QK, and no faster BF16 kernel exists. | `evidence/oracle-gate-calibration-a/` + `REVIEW-opus-20261128.md` |
+| Pre-registered rule (G2c) | C1 holds on both modalities. C2 holds on video and fails on audio: the real K2 numerics are 2.67× over the bar. **G STOP.** int8-QK attention is recorded as measured-falsified under the rule. | `evidence/G-DECISION-RULE-20261128.md`, `evidence/G-DECISION-OUTCOME-20261128.md` |
+
+## Directions
+
+| direction | disposition |
+|---|---|
+| m4-kernel-census | tested_stop (diagnostic complete) |
+| oracle-gate-determinism | tested_stop (oracle deterministic; store v1) |
+| nax-flash-attention-kernel | tested_stop (instrument delivered; speed falsified as built) |
+| oracle-gate-calibration | tested_stop (rule: C1 ∧ ¬C2) |
+| int8-attention | tested_stop (measured falsification under the rule; reopen: an owner recalibration with out-of-sample confirmation) |
+| bf16-flash-attention | skip_contract_forbidden (no gate admits it; no faster kernel exists) |
+| small-levers-bundle (video VAE decode BF16 route, 10.6% of m4 / 4.0% of p362) | **pending owner scope ruling**. Non-byte-identical, so barred by the G STOP unless the owner puts a post-DiT frame-level gate in scope. |
+
+**Exact headroom.** Glue is 1% of the step and already fused; idle is ≈ 0; GEMMs run at 92% of peak and cannot be
+re-tiled exactly; SDPA cannot be changed exactly; fixed costs are < 1% of p362. No exact lever clears noise.m4.
+
+## Not done, and why
+
+- **R2/R3 seed re-scores, A/A noise, and Q's stage-end anchor.** Every admission and anchor trial is refused until
+  the owner's p362 freeze lands. The freeze aborted on a vendored-tree check: main holds the promoted tip
+  (`evidence/freeze-abort-diagnosis-20261128.md`).
+  - No candidate was ever produced, so there was nothing to admit.
+  - The tip's vendored tree equals stage 1's, which was qualified there (trial 23) and is already promoted on main.
+- **D6 visual review:** there was no non-exact change to review.
+
+## Facts for a continuation (not applied)
+
+1. **The audio k = 0 statistic has a perturbation floor.** A ×1.0001 single-block gain reaches an audio excess of
+   0.0458, above the candidate's failing 0.0352.
+2. **A late-step statistic (k ∈ {13, 19}) would have passed both modalities narrowly.** Choosing it now would be
+   optional stopping. It is legitimate only as an owner recalibration, confirmed out of sample (s2 or p362).
+3. **The power-of-two QDQ proxy over-states the audio error by about 3.3×** compared with real amax/127 K2 numerics.
+4. **Free-running per-sample frame or PCM distance is not a harm metric for DiT-side changes** (a 1% gain gives
+   23.7 dB; the whole int8→BF16 GEMM swap gives 28.4 dB). It *is* meaningful for a post-DiT change on identical
+   latents, such as the VAE decode.
+
+## Budget
+
+- Tasks: 5 dispatched of 25 (all read-only diagnostics, archived as evidence only; outcome counters 0).
+- GPU: ≈ 5.5 GPU h of ≈ 58. Window: ≈ 10 h of 84 used at draft time.

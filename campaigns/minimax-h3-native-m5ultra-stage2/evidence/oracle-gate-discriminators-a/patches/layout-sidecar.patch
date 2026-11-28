@@ -1,0 +1,29 @@
+--- a/enginetailor/models/minimax_h3/vendor/h3c/h3_dit.c
++++ b/enginetailor/models/minimax_h3/vendor/h3c/h3_dit.c
+@@
+             h3_diag_dump_bf16(diag_dir, "sdpa", dit->attention_heads,
+                               step, index);
++            /* oracle-gate-discriminators-a: the packed-sequence segment
++             * boundaries as a sidecar, so TASK section 2B.3 can split the M4
++             * error by text/condition, video and audio rows.  A file, not
++             * another stderr line: one `h3 diag:` line per process stays true.
++             * Segment semantics from h3_dit.c:574-635 (H3_SEG_TEXT /
++             * H3_SEG_COND / H3_SEG_REF_AUDIO / H3_SEG_AUDIO / H3_SEG_VIDEO,
++             * contiguous, text first and video last). */
++            {
++                char lpath[1200];
++                snprintf(lpath, sizeof(lpath), "%s/layout.txt", diag_dir);
++                FILE *lf = fopen(lpath, "w");
++                if (lf) {
++                    fprintf(lf, "sequence=%u text_rows=%u video_condition_rows=%u "
++                                "audio_condition_rows=%u video_rows=%u audio_rows=%u "
++                                "video_target_start=%u audio_target_start=%u\n",
++                            dit->sequence, dit->text_rows,
++                            dit->video_condition_rows, dit->audio_condition_rows,
++                            dit->video_rows, dit->audio_rows,
++                            dit->video_target_start, dit->audio_target_start);
++                    fclose(lf);
++                }
++            }
+         }
+     }

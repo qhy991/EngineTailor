@@ -1,0 +1,19 @@
+run  stock-dump: steps=0,6,13,19 dump=0,6,19x2,25,47
+done stock-dump: exit=0 real=184.54s peaks=27858738568 wall=184.8s
+run  R_attn: reference: stock GEMMs + FP32 SDPA flags=[]
+done R_attn: exit=0 frames=107 real=506.56s peaks=34841452680
+run  n1: harm anchor N: per-tensor int8 QK flags=[]
+done n1: exit=0 frames=107 real=300.76s peaks=29447265624
+run  r0: attention-side positive: QDQ host round trip, row-major SDPA, no quantization flags=[]
+done r0: exit=0 frames=107 real=230.49s peaks=29355924656
+run  hm: attention-side positive: H3_DISABLE_HEAD_MAJOR_SDPA=1 flags=[]
+done hm: exit=0 frames=107 real=181.78s peaks=25921114048
+run  k2f: candidate numerics K: real K2 (K-smoothed per-(head,64-token) int8, FP32 SDPA) flags=[]
+done k2f: exit=0 frames=107 real=653.35s peaks=33359209544
+run  q1: G2a reproduction: qdq-block8 K-smoothed (pow2 block scales) flags=[]
+done q1: exit=0 frames=107 real=405.17s peaks=29322435904
+run  g0: floor probe: gain x1.0001 block 25 (reported only) flags=[]
+done g0: exit=0 frames=107 real=183.36s peaks=25934778208
+run  R_gemm: reference: oracle flag set O (reported only) flags=['--use-slower-bf16-qkv', '--use-slower-bf16-attention-output', '--use-slower-bf16-mlp']
+done R_gemm: exit=0 frames=107 real=202.66s peaks=13747883608
+CHAIN-01 COMPLETE

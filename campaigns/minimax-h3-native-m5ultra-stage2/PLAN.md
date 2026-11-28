@@ -456,6 +456,36 @@ The floor checklist is LLM-shaped. This target maps onto it as follows.
 - **Owner question outstanding:** are the single-block gain controls (n4, n5, n7, n8) withdrawn as harm negatives?
   Only the "continue" branch needs the answer.
 
+- **2026-11-28T15:36Z: `oracle-gate-discriminators-a` ended inconclusive.**
+  - The host finalized it with no worker RESULT and the tree left patched, after part A (M2) had completed.
+  - **Manager verification:** the validity checks pass (zero floor byte-exact; n1, q1 and R_attn reproduce G2a).
+    Re-deriving the rule from raw `m2.json` matches the worker's table. The k1 and k2f modes are implemented as
+    specified. The compiled K1 is BF16-class at 9 points.
+- **Rule applied, as committed in `25500b5c`** (`evidence/G-DECISION-OUTCOME-20261128.md`):
+
+  | modality | N/P | C1 | K vs bar | C2 |
+  |---|---:|---|---:|---|
+  | video | 3.87 | true | 0.78× | true |
+  | audio | 102.8 | true | 2.67× | **false** |
+
+  - **G STOP.** The result does not hinge on p6: an audio "continue" needs P ∈ [0.0093, 0.0446], measured 0.0013,
+    and a floor-level positive fails C1.
+  - Directions: `oracle-gate-calibration` and `int8-attention` → tested_stop; `bf16-flash-attention` →
+    skip_contract_forbidden.
+  - Reported but not applied:
+    - a ×1.0001 gain probe reaches audio 0.0458 at k = 0, above k2f's 0.0352;
+    - a late-step statistic would pass. Choosing it now would be optional stopping; it is an owner recalibration
+      with out-of-sample confirmation.
+- **Archive repair.** All 5 tasks had failed to archive on size limits (build trees, `.o` files, prepared weights,
+  the staged store, dumps).
+  - Large objects moved to `~/Research/minimax-h3-external-evidence/<slug>/`, with `EXTERNAL-MANIFEST.json` per task.
+  - The discriminator's 31.8 GB of dumps were deleted with a sha256 manifest.
+  - `merge` → escalate → `archive-retained`: **all 5 archived evidence-only.**
+- **Closure draft:** `CLOSURE-REPORT.md`.
+  - **Open owner scope question:** is a post-DiT video VAE decode gate in scope? That route is 10.6% of m4 and 4.0%
+    of p362, non-byte-identical, and per-sample frame distance is meaningful there.
+  - Otherwise `stop-early` (stopped_incomplete). Every admission still waits on the freeze.
+
 ## Spend
 
 Members: flash = DeepSeek V4.1 Flash. Flows: rl = ralph_loop, rlar = rlar.
@@ -466,4 +496,4 @@ Members: flash = DeepSeek V4.1 Flash. Flows: rl = ralph_loop, rlar = rlar.
 | oracle-gate-determinism-a | G1 (0.5) | flash / rl / 15 | none | ≈ 50 (4 oracle + 2 stock + 2 census runs) | STOP (diagnostic, supported; 47 min wall) |
 | attn-kernel-substrate-a | G-instrument (0.5) | flash + opus-high / rlar / 30 | none | ≈ 40 (1 oracle m4 run + harness) | STOP (speed falsified as built; real-point errors invalid, layout; 103 min wall) |
 | oracle-gate-calibration-a | G2a (0.5) | flash + opus-high / rlar / 30 | none | ≈ 150 (21 M2 + 2 M1 + dump + harness) | STOP (inconclusive per fresh review; 211 min wall) |
-| oracle-gate-discriminators-a | G2c (0.5) | flash + opus-high / rlar / 30 | none | ≈ 90 (est.) | running |
+| oracle-gate-discriminators-a | G2c (0.5) | flash + opus-high / rlar / 30 | none | ≈ 60 (10 M2 + dump + harness) | inconclusive host finalize; rule C1 ∧ ¬C2 → G STOP |

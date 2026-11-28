@@ -1,0 +1,740 @@
+diff --git a/enginetailor/models/minimax_h3/vendor/h3c/h3_dit.c b/enginetailor/models/minimax_h3/vendor/h3c/h3_dit.c
+index 08236dd4..286d3f19 100644
+--- a/enginetailor/models/minimax_h3/vendor/h3c/h3_dit.c
++++ b/enginetailor/models/minimax_h3/vendor/h3c/h3_dit.c
+@@ -12,6 +12,56 @@
+ #include <string.h>
+ #include <time.h>
+ 
++/* ------------------------------------------------------------------ *
++ * Diagnostic knob: H3_DIAG_QKV_DUMP=<dir> writes the exact post-norm,
++ * post-RoPE Q, K and V tensors and the SDPA output at the attention call
++ * site as raw BF16 bit patterns, for a selected set of (step, block)
++ * points.  H3_DIAG_STEPS / H3_DIAG_BLOCKS choose the points.  Read-only;
++ * it changes nothing that the engine computes.
++ * ------------------------------------------------------------------ */
++static int h3_diag_list_has(const char *list, int value) {
++    if (!list || !*list) return 0;
++    const char *p = list;
++    while (*p) {
++        char *end = NULL;
++        long v = strtol(p, &end, 10);
++        if (end == p) break;
++        if ((int)v == value) return 1;
++        p = end;
++        while (*p == ',' || *p == ' ') p++;
++    }
++    return 0;
++}
++
++static int h3_diag_selected(int step, unsigned block) {
++    const char *steps = getenv("H3_DIAG_STEPS");
++    const char *blocks = getenv("H3_DIAG_BLOCKS");
++    if (!steps || !*steps) steps = "0,10,19";
++    if (!blocks || !*blocks) blocks = "2,25,47";
++    return h3_diag_list_has(steps, step) &&
++           h3_diag_list_has(blocks, (int)block);
++}
++
++static void h3_diag_dump_bf16(const char *dir, const char *name,
++                              const h3_gpu_tensor *tensor, int step,
++                              unsigned block) {
++    if (!tensor) return;
++    size_t elements = h3_gpu_tensor_elements(tensor);
++    if (!elements) return;
++    uint16_t *values = malloc(elements * sizeof(uint16_t));
++    if (!values) return;
++    char path[1024];
++    snprintf(path, sizeof(path), "%s/%s-s%d-b%u.bf16", dir, name, step, block);
++    FILE *file = fopen(path, "wb");
++    if (file) {
++        if (h3_gpu_tensor_read_bf16(tensor, values, elements))
++            fwrite(values, sizeof(uint16_t), elements, file);
++        fclose(file);
++    }
++    free(values);
++}
++
++
+ enum {
+     TEXT_DIM = 5120,
+     HIDDEN = 5376,
+@@ -63,10 +113,218 @@ typedef struct {
+     unsigned field;
+ } h3_dit_stream_source;
+ 
++/* ---------------------------------------------------------------------------
++ * Layer T teacher-forcing diagnostics. Read-only instrument, every knob off by
++ * default; a normal run is unaffected.
++ *
++ *   H3_DIAG_TF_DUMP=<dir>   before step k's DiT forward write the host input
++ *                           latents to <dir>/in-<k>.{v,a}; after it write the
++ *                           host velocities to <dir>/out-<k>.{v,a} (raw f32).
++ *   H3_DIAG_TF_LOAD=<dir>   before step k's DiT forward overwrite the host
++ *                           input latents with <dir>/in-<k>.{v,a} (teacher
++ *                           forcing: every step sees the reference's input).
++ *   H3_DIAG_TF_PERTURB=<block>:<scale>
++ *                           scale the attention-output projection output of
++ *                           DiT block <block> by <scale> (negative control).
++ *
++ * Every knob is read exactly once, on first use.
++ * ------------------------------------------------------------------------- */
++static int h3_diag_tf_ready = 0;
++static int h3_diag_tf_announced = 0;
++static char h3_diag_tf_dump_dir[1024];
++static char h3_diag_tf_load_dir[1024];
++static int h3_diag_tf_perturb_block = -1;
++static float h3_diag_tf_perturb_scale = 1.0f;
++
++static void h3_diag_tf_init(void) {
++    if (h3_diag_tf_ready) return;
++    h3_diag_tf_ready = 1;
++    const char *dump = getenv("H3_DIAG_TF_DUMP");
++    const char *load = getenv("H3_DIAG_TF_LOAD");
++    const char *perturb = getenv("H3_DIAG_TF_PERTURB");
++    if (dump && *dump)
++        snprintf(h3_diag_tf_dump_dir, sizeof(h3_diag_tf_dump_dir), "%s", dump);
++    if (load && *load)
++        snprintf(h3_diag_tf_load_dir, sizeof(h3_diag_tf_load_dir), "%s", load);
++    if (perturb && *perturb) {
++        int block = -1;
++        float scale = 1.0f;
++        if (sscanf(perturb, "%d:%f", &block, &scale) == 2 && block >= 0) {
++            h3_diag_tf_perturb_block = block;
++            h3_diag_tf_perturb_scale = scale;
++        }
++    }
++}
++
++/* One `h3 diag: tf <mode> <steps>` line, emitted once per process. */
++static void h3_diag_tf_announce(int steps) {
++    h3_diag_tf_init();
++    if (h3_diag_tf_announced) return;
++    h3_diag_tf_announced = 1;
++    char mode[256] = "";
++    if (h3_diag_tf_dump_dir[0]) snprintf(mode + strlen(mode),
++        sizeof(mode) - strlen(mode), "%sdump", mode[0] ? "+" : "");
++    if (h3_diag_tf_load_dir[0]) snprintf(mode + strlen(mode),
++        sizeof(mode) - strlen(mode), "%sload", mode[0] ? "+" : "");
++    if (h3_diag_tf_perturb_block >= 0) snprintf(mode + strlen(mode),
++        sizeof(mode) - strlen(mode), "%sperturb", mode[0] ? "+" : "");
++    const char *step_list = getenv("H3_DIAG_TF_STEPS");
++    if (step_list && *step_list) snprintf(mode + strlen(mode),
++        sizeof(mode) - strlen(mode), "%ssteps=%s", mode[0] ? "+" : "", step_list);
++    const char *attn_mode = getenv("H3_DIAG_ATTN_MODE");
++    if (attn_mode && *attn_mode) snprintf(mode + strlen(mode),
++        sizeof(mode) - strlen(mode), "%sattn=%s", mode[0] ? "+" : "", attn_mode);
++    if (!mode[0]) snprintf(mode, sizeof(mode), "off");
++    fprintf(stderr, "h3 diag: tf %s %d\n", mode, steps);
++}
++
++static int h3_diag_tf_write(const char *dir, int step, const char *tag,
++                            const float *video, size_t video_count,
++                            const float *audio, size_t audio_count) {
++    char path[1200];
++    FILE *fh = NULL;
++    size_t wrote;
++    snprintf(path, sizeof(path), "%s/%s-%d.v", dir, tag, step);
++    fh = fopen(path, "wb");
++    if (!fh) return 0;
++    wrote = fwrite(video, sizeof(float), video_count, fh);
++    fclose(fh);
++    if (wrote != video_count) return 0;
++    snprintf(path, sizeof(path), "%s/%s-%d.a", dir, tag, step);
++    fh = fopen(path, "wb");
++    if (!fh) return 0;
++    wrote = fwrite(audio, sizeof(float), audio_count, fh);
++    fclose(fh);
++    return wrote == audio_count;
++}
++
++static int h3_diag_tf_read(const char *dir, int step,
++                           float *video, size_t video_count,
++                           float *audio, size_t audio_count) {
++    char path[1200];
++    FILE *fh = NULL;
++    size_t got;
++    snprintf(path, sizeof(path), "%s/in-%d.v", dir, step);
++    fh = fopen(path, "rb");
++    if (!fh) return 0;
++    got = fread(video, sizeof(float), video_count, fh);
++    fclose(fh);
++    if (got != video_count) return 0;
++    snprintf(path, sizeof(path), "%s/in-%d.a", dir, step);
++    fh = fopen(path, "rb");
++    if (!fh) return 0;
++    got = fread(audio, sizeof(float), audio_count, fh);
++    fclose(fh);
++    return got == audio_count;
++}
++
++/* Teacher forcing: overwrite the host latents, then snapshot them. */
++static int h3_diag_tf_before(int step, float *video_latent, float *audio_latent,
++                             size_t video_count, size_t audio_count) {
++    h3_diag_tf_init();
++    if (h3_diag_tf_load_dir[0] &&
++        !h3_diag_tf_read(h3_diag_tf_load_dir, step, video_latent, video_count,
++                         audio_latent, audio_count)) {
++        fprintf(stderr, "h3 diag: tf load miss step %d\n", step);
++        return 0;
++    }
++    if (h3_diag_tf_dump_dir[0] &&
++        !h3_diag_tf_write(h3_diag_tf_dump_dir, step, "in", video_latent,
++                          video_count, audio_latent, audio_count)) {
++        fprintf(stderr, "h3 diag: tf dump miss step %d\n", step);
++        return 0;
++    }
++    return 1;
++}
++
++static int h3_diag_tf_after(int step, const float *video_velocity,
++                            const float *audio_velocity,
++                            size_t video_count, size_t audio_count) {
++    if (!h3_diag_tf_dump_dir[0]) return 1;
++    if (!h3_diag_tf_write(h3_diag_tf_dump_dir, step, "out", video_velocity,
++                          video_count, audio_velocity, audio_count)) {
++        fprintf(stderr, "h3 diag: tf dump miss step %d\n", step);
++        return 0;
++    }
++    return 1;
++}
++
++/* G2a: H3_DIAG_TF_STEPS=0,6,13,19 teacher-forces only the listed steps.  Every
++ * other step skips the DiT forward and takes the reference velocity out-<k>
++ * straight from the load directory, so a 4-step run costs about a fifth of the
++ * 20-step one.  Requires H3_DIAG_TF_LOAD; off unless the variable is set. */
++static int h3_diag_tf_steps_ready = -1;
++static char h3_diag_tf_steps[256];
++
++static int h3_diag_tf_list_has(const char *list, int value) {
++    const char *p = list;
++    while (p && *p) {
++        char *end = NULL;
++        long v = strtol(p, &end, 10);
++        if (end == p) break;
++        if ((int)v == value) return 1;
++        p = end;
++        while (*p == ',' || *p == ' ') p++;
++    }
++    return 0;
++}
++
++static int h3_diag_tf_step_selected(int step) {
++    if (h3_diag_tf_steps_ready < 0) {
++        const char *env = getenv("H3_DIAG_TF_STEPS");
++        h3_diag_tf_steps_ready = 0;
++        if (env && *env) {
++            snprintf(h3_diag_tf_steps, sizeof(h3_diag_tf_steps), "%s", env);
++            h3_diag_tf_steps_ready = 1;
++        }
++    }
++    if (!h3_diag_tf_steps_ready) return 1;
++    return h3_diag_tf_list_has(h3_diag_tf_steps, step);
++}
++
++/* Velocity of a step whose DiT forward was skipped: out-<k>.{v,a}. */
++static int h3_diag_tf_ref_velocity(int step, float *video, size_t video_count,
++                                   float *audio, size_t audio_count) {
++    char path[1200];
++    FILE *fh = NULL;
++    size_t got;
++    h3_diag_tf_init();
++    if (!h3_diag_tf_load_dir[0]) return 0;
++    snprintf(path, sizeof(path), "%s/out-%d.v", h3_diag_tf_load_dir, step);
++    fh = fopen(path, "rb");
++    if (!fh) return 0;
++    got = fread(video, sizeof(float), video_count, fh);
++    fclose(fh);
++    if (got != video_count) return 0;
++    snprintf(path, sizeof(path), "%s/out-%d.a", h3_diag_tf_load_dir, step);
++    fh = fopen(path, "rb");
++    if (!fh) return 0;
++    got = fread(audio, sizeof(float), audio_count, fh);
++    fclose(fh);
++    return got == audio_count;
++}
++
++/* Bit-exact bf16 <-> f32 for the attention-mode instrument. */
++static float h3_diag_bf16_to_f32(uint16_t bits) {
++    uint32_t wide = (uint32_t)bits << 16;
++    float value;
++    memcpy(&value, &wide, sizeof(value));
++    return value;
++}
++static uint16_t h3_diag_f32_to_bf16(float value) {
++    uint32_t wide;
++    memcpy(&wide, &value, sizeof(wide));
++    if ((wide & 0x7f800000u) == 0x7f800000u)
++        return (uint16_t)(wide >> 16);
++    wide += 0x7fffu + ((wide >> 16) & 1u);
++    return (uint16_t)(wide >> 16);
++}
++
+ typedef struct {
+     h3_dit_stream_source sources[STREAM_MATRICES];
+ } h3_dit_stream_layer;
+ 
++
+ struct h3_dit {
+     h3_gpu *gpu;
+     h3_weight_store *weights;
+@@ -1242,6 +1500,37 @@ static void configure_gate_ranked_blocks(h3_dit *dit) {
+     }
+ }
+ 
++/* Layer T negative control, applied once at load time.
++ *
++ * "Multiply the output of DiT block <block>'s attention-output projection by
++ * <scale>" is, because that projection has no bias, exactly "multiply the
++ * projection's dequantization scales by <scale>". The scales are f32 and one
++ * per output channel, so a single elementwise multiply on a 5376-element f32
++ * tensor scales every output of that block's projection by <scale> with no
++ * re-rounding of activations (a bf16 activation round-trip would inject a
++ * re-quantization term about 15x larger than the intended gain change). */
++static int perturb_attention_output(h3_dit *dit, char *error,
++                                    size_t error_size) {
++    int block;
++    h3_diag_tf_init();
++    block = h3_diag_tf_perturb_block;
++    if (block < 0 || (unsigned)block >= H3_DIT_BLOCKS ||
++        !dit->block_active[block])
++        return 1;
++    h3_dit_block *weight = &dit->blocks[block];
++    if (!weight->out_scales) {
++        fail(error, error_size, "DiT diagnostic perturb has no scales");
++        return 0;
++    }
++    int ok = h3_gpu_begin(dit->gpu) &&
++             h3_gpu_add_scaled_f32(dit->gpu, weight->out_scales,
++                                   weight->out_scales, weight->out_scales,
++                                   h3_diag_tf_perturb_scale, 0.0f, HIDDEN) &&
++             h3_gpu_submit(dit->gpu);
++    if (!ok) fail(error, error_size, "DiT diagnostic perturb rejected");
++    return ok;
++}
++
+ static int load_core(h3_dit *dit, h3_dit_progress progress, void *opaque,
+                      char *error, size_t error_size) {
+     int active_blocks = 0;
+@@ -1303,6 +1592,7 @@ static int load_core(h3_dit *dit, h3_dit_progress progress, void *opaque,
+         report(progress, opaque, "load transformer core", (int)index + 1,
+                H3_DIT_BLOCKS);
+     }
++    if (!perturb_attention_output(dit, error, error_size)) return 0;
+     if (!dit->ssd_streaming && dit->int8_mlp && dit->int8_qkv &&
+         dit->int8_attention_out)
+         fprintf(stderr, "h3 diag: int8 weights %s\n",
+@@ -2059,6 +2349,270 @@ static int leave_token_reduction_adaln(h3_dit *dit, unsigned block,
+     return 1;
+ }
+ 
++/* ---------------------------------------------------------------------------
++ * G2a: H3_DIAG_ATTN_MODE, applied at the DiT SDPA call site only.
++ *
++ *   fp32         R_attn: the same Q/K/V held at bf16, cast exactly to f32 and
++ *                run through the engine's Float32 SDPA, cast back to bf16.
++ *   qdq-tensor8  per-tensor symmetric int8 on Q and on K, no smoothing.  The
++ *                integers round(Q/sQ), round(K/sK) are exact in bf16 (|x|<=127)
++ *                and sQ*sK is folded into the SDPA scale, so the emulation is
++ *                the real int8 QK^T.
++ *   qdq-block8   K smoothing (K only: subtract the per-head, per-channel mean
++ *                over the tokens, the substrate K2 kernel's kmean) then per-(head,
++ *                64-token) int8 on Q and K.  Power-of-two block scales, and the
++ *                emulation feeds m*2^e, which is exact in bf16, so the SDPA
++ *                product equals a real int8 QK^T with those scales.  'block8s'
++ *                is the same without the smoothing.
++ *   qdq-block6   as block8, integer range clamped to +-31.
++ *   qdq-block4   as block8, integer range clamped to +-7.
++ *
++ * The transform is host-side: the tensors are read back after a submit, the
++ * scratch inputs are written row-major, and the BF16 SDPA is told to read
++ * row-major.  Diagnostic only, off unless the variable is set; it never runs in
++ * the lane's default path.
++ * ------------------------------------------------------------------------- */
++static h3_gpu_tensor *h3_diag_attn_bf16[3];  /* row-major Q, K, V scratch */
++static h3_gpu_tensor *h3_diag_attn_f32[4];   /* fp32 q, k, v, out scratch */
++static h3_gpu_tensor *h3_diag_attn_out;      /* row-major bf16 SDPA output */
++static size_t h3_diag_attn_cap = 0;
++
++static int h3_diag_attn_ensure(h3_gpu *gpu, size_t n) {
++    if (h3_diag_attn_cap >= n && h3_diag_attn_bf16[0]) return 1;
++    for (int i = 0; i < 3; i++) {
++        if (h3_diag_attn_bf16[i]) h3_gpu_tensor_free(h3_diag_attn_bf16[i]);
++        h3_diag_attn_bf16[i] = NULL;
++    }
++    for (int i = 0; i < 4; i++) {
++        if (h3_diag_attn_f32[i]) h3_gpu_tensor_free(h3_diag_attn_f32[i]);
++        h3_diag_attn_f32[i] = NULL;
++    }
++    if (h3_diag_attn_out) { h3_gpu_tensor_free(h3_diag_attn_out); h3_diag_attn_out = NULL; }
++    for (int i = 0; i < 3; i++)
++        h3_diag_attn_bf16[i] = h3_gpu_tensor_new_bf16(gpu, n);
++    for (int i = 0; i < 4; i++)
++        h3_diag_attn_f32[i] = h3_gpu_tensor_new_f32(gpu, n);
++    h3_diag_attn_out = h3_gpu_tensor_new_bf16(gpu, n);
++    if (!h3_diag_attn_bf16[0] || !h3_diag_attn_bf16[1] || !h3_diag_attn_bf16[2] ||
++        !h3_diag_attn_f32[0] || !h3_diag_attn_f32[1] || !h3_diag_attn_f32[2] ||
++        !h3_diag_attn_f32[3] || !h3_diag_attn_out)
++        return 0;
++    h3_diag_attn_cap = n;
++    return 1;
++}
++
++/* Gather a bf16 tensor into row-major host f32. */
++static int h3_diag_attn_gather(const h3_gpu_tensor *src, int head_major,
++                               uint32_t seq, uint32_t heads, uint32_t head_dim,
++                               float *dst) {
++    size_t n = (size_t)seq * heads * head_dim;
++    uint16_t *raw = malloc(n * sizeof(uint16_t));
++    if (!raw) return 0;
++    if (!h3_gpu_tensor_read_bf16(src, raw, n)) { free(raw); return 0; }
++    for (uint32_t t = 0; t < seq; t++)
++        for (uint32_t h = 0; h < heads; h++)
++            for (uint32_t d = 0; d < head_dim; d++) {
++                size_t di = (((size_t)t * heads) + h) * head_dim + d;
++                size_t si = head_major
++                    ? (((size_t)h * seq) + t) * head_dim + d : di;
++                dst[di] = h3_diag_bf16_to_f32(raw[si]);
++            }
++    free(raw);
++    return 1;
++}
++
++/* ceil(log2(x)) as a power-of-two exponent; 0 when x <= 0. */
++static int h3_diag_pow2_exp(double x) {
++    if (!(x > 0.0)) return 0;
++    return (int)ceil(log2(x));
++}
++
++/* Per-tensor or per-(head, 64-token) int8 emulation in place on host q/k. */
++static double h3_diag_quantize(float *values, uint32_t seq, uint32_t heads,
++                               uint32_t head_dim, int bits, int blocks,
++                               int smooth) {
++    size_t n = (size_t)seq * heads * head_dim;
++    int maxval = (1 << (bits - 1)) - 1;
++    if (!blocks) {
++        double amax = 0.0;
++        for (size_t i = 0; i < n; i++) {
++            double a = fabs((double)values[i]);
++            if (a > amax) amax = a;
++        }
++        double scale = amax > 0.0 ? amax / maxval : 1.0;
++        for (size_t i = 0; i < n; i++) {
++            double q = nearbyint((double)values[i] / scale);
++            if (q > maxval) q = maxval;
++            if (q < -maxval) q = -maxval;
++            values[i] = (float)q;          /* an integer: exact in bf16 */
++        }
++        return scale;                      /* folded into the SDPA scale */
++    }
++    if (smooth) {
++        /* K only, and per (head, channel) over all tokens -- exactly the
++         * substrate K2 kernel's kmean[heads][head_dim] (attn_bench.m:430-437):
++         * subtract the mean of every K column for that head, over the tokens.
++         * Subtracting a per-head per-channel constant from K is the reason K smoothing is
++         * used at all: for a fixed query q.(k_t - mu) = q.k_t - q.mu, and q.mu is the
++         * same for every key, so the softmax is unchanged while the channel outliers
++         * that set the int8 scale are removed.  It applies to K only; Q is never
++         * smoothed, because subtracting a constant from Q is not softmax-invariant. */
++        double *mean = malloc((size_t)heads * head_dim * sizeof(double));
++        if (!mean) return 1.0;
++        for (uint32_t h = 0; h < heads; h++) {
++            double *acc = mean + (size_t)h * head_dim;
++            for (uint32_t d = 0; d < head_dim; d++) acc[d] = 0.0;
++            for (uint32_t t = 0; t < seq; t++)
++                for (uint32_t d = 0; d < head_dim; d++)
++                    acc[d] += (double)values[(((size_t)t * heads) + h) * head_dim + d];
++            for (uint32_t d = 0; d < head_dim; d++)
++                acc[d] /= (double)seq;
++            for (uint32_t t = 0; t < seq; t++)
++                for (uint32_t d = 0; d < head_dim; d++)
++                    values[(((size_t)t * heads) + h) * head_dim + d] -=
++                        (float)acc[d];
++        }
++        free(mean);
++    }
++    for (uint32_t h = 0; h < heads; h++) {
++        for (uint32_t b = 0; b < seq; b += 64) {
++            uint32_t end = b + 64 < seq ? b + 64 : seq;
++            double amax = 0.0;
++            for (uint32_t t = b; t < end; t++)
++                for (uint32_t d = 0; d < head_dim; d++) {
++                    double a = fabs((double)values[(((size_t)t * heads) + h) * head_dim + d]);
++                    if (a > amax) amax = a;
++                }
++            double s = pow(2.0, h3_diag_pow2_exp(amax > 0.0
++                ? amax / maxval : 0.0));
++            for (uint32_t t = b; t < end; t++)
++                for (uint32_t d = 0; d < head_dim; d++) {
++                    size_t i = (((size_t)t * heads) + h) * head_dim + d;
++                    double q = nearbyint((double)values[i] / s);
++                    if (q > maxval) q = maxval;
++                    if (q < -maxval) q = -maxval;
++                    values[i] = (float)(q * s);   /* m*2^e: exact in bf16 */
++                }
++        }
++    }
++    return 1.0;                            /* no scale folding for blocks */
++}
++
++static int h3_diag_attn(h3_dit *dit, const char *mode, uint32_t seq,
++                        uint32_t heads, uint32_t head_dim,
++                        int head_major_out, float scale,
++                        char *error, size_t error_size) {
++    size_t n = (size_t)seq * heads * head_dim;
++    int head_major_in = h3_gpu_head_major_sdpa_inputs(dit->gpu);
++    int fp32 = strcmp(mode, "fp32") == 0;
++    int bits = 8, blocks = 1, smooth = 1;
++    if (strcmp(mode, "qdq-tensor8") == 0) { blocks = 0; }
++    else if (strcmp(mode, "qdq-block8") == 0) { }
++    else if (strcmp(mode, "qdq-block8s") == 0) { smooth = 0; }
++    else if (strcmp(mode, "qdq-block6") == 0) { bits = 6; }
++    else if (strcmp(mode, "qdq-block4") == 0) { bits = 4; }
++    else if (!fp32) {
++        fail(error, error_size, "unknown attention diagnostic mode");
++        return 0;
++    }
++    if (!h3_diag_attn_ensure(dit->gpu, n)) {
++        fail(error, error_size, "attention diagnostic scratch allocation failed");
++        return 0;
++    }
++    /* The QKV projection is still queued; wait for it before reading back. */
++    if (!h3_gpu_submit(dit->gpu) || !h3_gpu_begin(dit->gpu)) {
++        fail(error, error_size, "attention diagnostic sync failed");
++        return 0;
++    }
++    float *host = malloc(n * sizeof(float));
++    uint16_t *rm = malloc(n * sizeof(uint16_t));
++    if (!host || !rm) {
++        free(host); free(rm);
++        fail(error, error_size, "attention diagnostic host allocation failed");
++        return 0;
++    }
++    const h3_gpu_tensor *sources[3] = { dit->query, dit->key, dit->value };
++    float folded = 1.0f;
++    for (int i = 0; i < 3; i++) {
++        if (!h3_diag_attn_gather(sources[i], head_major_in, seq, heads,
++                                 head_dim, host)) {
++            free(host); free(rm);
++            fail(error, error_size, "attention diagnostic read-back failed");
++            return 0;
++        }
++        if (!fp32 && i < 2) {
++            /* i == 0 is Q, i == 1 is K.  K smoothing is a K-only operation. */
++            double s = h3_diag_quantize(host, seq, heads, head_dim, bits,
++                                        blocks, smooth && i == 1);
++            folded *= (float)s;
++        }
++        for (size_t j = 0; j < n; j++)
++            rm[j] = h3_diag_f32_to_bf16(host[j]);
++        h3_gpu_tensor_write_bf16(h3_diag_attn_bf16[i], rm, n);
++    }
++    free(host); free(rm);
++    if (fp32) {
++        for (int i = 0; i < 3; i++)
++            if (!h3_gpu_cast_bf16_to_f32(dit->gpu, h3_diag_attn_f32[i],
++                                         h3_diag_attn_bf16[i], (uint32_t)n)) {
++                fail(error, error_size, "attention diagnostic cast failed");
++                return 0;
++            }
++        if (!h3_gpu_sdpa_f32(dit->gpu, h3_diag_attn_f32[3],
++                             h3_diag_attn_f32[0], h3_diag_attn_f32[1],
++                             h3_diag_attn_f32[2], seq, heads, head_dim, scale) ||
++            !h3_gpu_cast_f32_to_bf16(dit->gpu, h3_diag_attn_out,
++                                     h3_diag_attn_f32[3], (uint32_t)n)) {
++            fail(error, error_size, "attention diagnostic fp32 SDPA failed");
++            return 0;
++        }
++        if (!h3_gpu_submit(dit->gpu)) {
++            fail(error, error_size, "attention diagnostic fp32 submit failed");
++            return 0;
++        }
++        /* Deliver into dit->attention_heads in the layout the block expects. */
++        uint16_t *row = malloc(n * sizeof(uint16_t));
++        if (!row) {
++            fail(error, error_size, "attention diagnostic host allocation failed");
++            return 0;
++        }
++        if (!h3_gpu_tensor_read_bf16(h3_diag_attn_out, row, n)) {
++            free(row);
++            fail(error, error_size, "attention diagnostic output read failed");
++            return 0;
++        }
++        if (head_major_out) {
++            uint16_t *hm = malloc(n * sizeof(uint16_t));
++            if (!hm) {
++                free(row);
++                fail(error, error_size, "attention diagnostic host allocation failed");
++                return 0;
++            }
++            for (uint32_t t = 0; t < seq; t++)
++                for (uint32_t h = 0; h < heads; h++)
++                    for (uint32_t d = 0; d < head_dim; d++)
++                        hm[(((size_t)h * seq) + t) * head_dim + d] =
++                            row[(((size_t)t * heads) + h) * head_dim + d];
++            h3_gpu_tensor_write_bf16(dit->attention_heads, hm, n);
++            free(hm);
++        } else {
++            h3_gpu_tensor_write_bf16(dit->attention_heads, row, n);
++        }
++        free(row);
++        return h3_gpu_begin(dit->gpu);
++    }
++    h3_gpu_set_head_major_sdpa_inputs(dit->gpu, 0);
++    if (head_major_out)
++        return h3_gpu_sdpa_bf16_head_major_output(
++            dit->gpu, dit->attention_heads, h3_diag_attn_bf16[0],
++            h3_diag_attn_bf16[1], h3_diag_attn_bf16[2], seq, heads, head_dim,
++            scale * folded);
++    return h3_gpu_sdpa_bf16(
++        dit->gpu, dit->attention_heads, h3_diag_attn_bf16[0],
++        h3_diag_attn_bf16[1], h3_diag_attn_bf16[2], seq, heads, head_dim,
++        scale * folded);
++}
++
+ static int run_block(h3_dit *dit, unsigned index, int step,
+                      h3_dit_block *weight,
+                      int attention_adaln_ready,
+@@ -2109,7 +2663,13 @@ static int run_block(h3_dit *dit, unsigned index, int step,
+         !dit->use_slower_row_major_attention_output &&
+         !dit->use_slower_uncached_int8_scales &&
+         !getenv("H3_DISABLE_HEAD_MAJOR_ATTENTION_OUTPUT");
+-    if (head_major_attention_output)
++    const char *diag_attn_mode = getenv("H3_DIAG_ATTN_MODE");
++    if (diag_attn_mode && *diag_attn_mode) {
++        if (!h3_diag_attn(dit, diag_attn_mode, rows, HEADS, HEAD_DIM,
++                          head_major_attention_output,
++                          1.0f / sqrtf((float)HEAD_DIM), error, error_size))
++            return 0;
++    } else if (head_major_attention_output)
+         OP(h3_gpu_sdpa_bf16_head_major_output(
+             dit->gpu, dit->attention_heads, dit->query, dit->key, dit->value,
+             rows, HEADS, HEAD_DIM, 1.0f / sqrtf((float)HEAD_DIM)),
+@@ -2119,6 +2679,19 @@ static int run_block(h3_dit *dit, unsigned index, int step,
+             dit->gpu, dit->attention_heads, dit->query, dit->key, dit->value,
+             rows, HEADS, HEAD_DIM, 1.0f / sqrtf((float)HEAD_DIM)),
+            "DiT full attention");
++    {
++        const char *diag_dir = getenv("H3_DIAG_QKV_DUMP");
++        if (diag_dir && *diag_dir && h3_diag_selected(step, index)) {
++            /* h3_gpu_submit() closes and waits for the chain; begin() opens
++             * a fresh one so the rest of the block still has a command buffer. */
++            if (!h3_gpu_submit(dit->gpu) || !h3_gpu_begin(dit->gpu)) return 0;
++            h3_diag_dump_bf16(diag_dir, "q", dit->query, step, index);
++            h3_diag_dump_bf16(diag_dir, "k", dit->key, step, index);
++            h3_diag_dump_bf16(diag_dir, "v", dit->value, step, index);
++            h3_diag_dump_bf16(diag_dir, "sdpa", dit->attention_heads,
++                              step, index);
++        }
++    }
+     if (int8_attention_output) {
+         if (head_major_attention_output)
+             OP(h3_gpu_linear_int8_head_major_bf16(
+@@ -2999,11 +3572,31 @@ int h3_dit_denoise(h3_dit *dit, float *video_latent, float *audio_latent,
+         return 0;
+     }
+     int ok = 1;
++    h3_diag_tf_announce(dit->sigmas.steps);
+     for (int step = 0; step < dit->sigmas.steps && ok; step++) {
+         report(progress, progress_opaque, "denoise", step, dit->sigmas.steps);
+-        ok = h3_dit_forward(dit, step, video_latent, audio_latent,
+-                            video_velocity, audio_velocity,
++        if (!h3_diag_tf_step_selected(step)) {
++            if (!h3_diag_tf_ref_velocity(step, video_velocity, video_count,
++                                         audio_velocity, audio_count)) {
++                fail(error, error_size, "RES sampler diagnostic step rejected");
++                ok = 0;
++            }
++        } else {
++        if (!h3_diag_tf_before(step, video_latent, audio_latent,
++                               video_count, audio_count)) {
++            fail(error, error_size, "RES sampler diagnostic step rejected");
++            ok = 0;
++        }
++        if (ok)
++            ok = h3_dit_forward(dit, step, video_latent, audio_latent,
++                                video_velocity, audio_velocity,
+                             error, error_size);
++        if (ok && !h3_diag_tf_after(step, video_velocity, audio_velocity,
++                                    video_count, audio_count)) {
++            fail(error, error_size, "RES sampler diagnostic step rejected");
++            ok = 0;
++        }
++        }
+         float sigma = dit->sigmas.video[step];
+         float timestep = 1.0f - sigma;
+         float sigma_from_timestep = 1.0f - timestep;
+@@ -3104,13 +3697,36 @@ int h3_dit_denoise_euler_preview(
+     int ok = 1;
+     int last_evaluated = -1;
+     int previous_evaluated = -1;
++    h3_diag_tf_announce(dit->sigmas.steps);
+     for (int step = 0; step < dit->sigmas.steps && ok; step++) {
+         report(progress, progress_opaque, "denoise", step, dit->sigmas.steps);
+         int evaluate = selected[step];
+         if (evaluate) {
+-            ok = h3_dit_forward(dit, step, video_latent, audio_latent,
+-                                video_velocity, audio_velocity,
+-                                error, error_size);
++            if (!h3_diag_tf_step_selected(step)) {
++                if (!h3_diag_tf_ref_velocity(step, video_velocity, video_count,
++                                             audio_velocity, audio_count)) {
++                    fail(error, error_size,
++                         "Euler sampler diagnostic step rejected");
++                    ok = 0;
++                }
++            } else {
++            if (!h3_diag_tf_before(step, video_latent, audio_latent,
++                                   video_count, audio_count)) {
++                fail(error, error_size,
++                     "Euler sampler diagnostic step rejected");
++                ok = 0;
++            }
++            if (ok)
++                ok = h3_dit_forward(dit, step, video_latent, audio_latent,
++                                    video_velocity, audio_velocity,
++                                    error, error_size);
++            if (ok && !h3_diag_tf_after(step, video_velocity, audio_velocity,
++                                        video_count, audio_count)) {
++                fail(error, error_size,
++                     "Euler sampler diagnostic step rejected");
++                ok = 0;
++            }
++            }
+             if (ok && reuse_interval > 1) {
+                 if (last_evaluated >= 0) {
+                     memcpy(previous_video, last_video,
+diff --git a/enginetailor/models/minimax_h3/vendor/h3c/h3_gpu.h b/enginetailor/models/minimax_h3/vendor/h3c/h3_gpu.h
+index 0d89dd4c..be5bb170 100644
+--- a/enginetailor/models/minimax_h3/vendor/h3c/h3_gpu.h
++++ b/enginetailor/models/minimax_h3/vendor/h3c/h3_gpu.h
+@@ -512,6 +512,10 @@ int h3_gpu_sdpa_bf16_head_major_output(
+                      const h3_gpu_tensor *query, const h3_gpu_tensor *key,
+                      const h3_gpu_tensor *value, uint32_t sequence,
+                      uint32_t heads, uint32_t head_dim, float scale);
++/* G2a diagnostic accessor: the layout the next BF16 SDPA call will read.
++ * Set by the QKV projection that produced the tensors; cleared by SDPA. */
++int h3_gpu_head_major_sdpa_inputs(const h3_gpu *gpu);
++void h3_gpu_set_head_major_sdpa_inputs(h3_gpu *gpu, int value);
+ int h3_gpu_swiglu_bf16(h3_gpu *gpu, h3_gpu_tensor *output,
+                        const h3_gpu_tensor *fused, uint32_t rows,
+                        uint32_t width);
+diff --git a/enginetailor/models/minimax_h3/vendor/h3c/h3_gpu.m b/enginetailor/models/minimax_h3/vendor/h3c/h3_gpu.m
+index 2da4b057..4e6892a2 100644
+--- a/enginetailor/models/minimax_h3/vendor/h3c/h3_gpu.m
++++ b/enginetailor/models/minimax_h3/vendor/h3c/h3_gpu.m
+@@ -1680,6 +1680,14 @@ int h3_gpu_sdpa_bf16_head_major_output(
+                        1);
+ }
+ 
++int h3_gpu_head_major_sdpa_inputs(const h3_gpu *opaque) {
++    return GPU((h3_gpu *)opaque).headMajorSDPAInputs ? 1 : 0;
++}
++
++void h3_gpu_set_head_major_sdpa_inputs(h3_gpu *opaque, int value) {
++    GPU(opaque).headMajorSDPAInputs = value ? YES : NO;
++}
++
+ int h3_gpu_swiglu_f32(h3_gpu *opaque, h3_gpu_tensor *output,
+                       const h3_gpu_tensor *fused, uint32_t rows,
+                       uint32_t width) {

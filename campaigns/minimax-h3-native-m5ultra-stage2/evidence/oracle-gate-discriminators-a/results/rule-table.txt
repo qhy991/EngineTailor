@@ -1,0 +1,40 @@
+== rule quantities (this run) ==
+id      excess_max_R_attn v              a  byte-identical
+z0                        0              0           False
+R_attn           -0.0122391     -0.0305789           False
+R_gemm            0.0228328      0.0177082           False
+n1                0.0808788       0.133663           False
+p6                0.0209097     0.00130002           False
+r0                        0              0            True
+hm                        0              0            True
+k2f               0.0321458      0.0351646           False
+q1                0.0297134       0.116344           False
+g0               0.00150522      0.0457833           False
+
+modality video:
+  P member p6 : raw=0.0209097 byte-identical=False contributes=0.0209097
+  P member r0 : raw=0 byte-identical=True contributes=0
+  P member hm : raw=0 byte-identical=True contributes=0
+  P_v = max(members, floor 0.001) = 0.0209097
+  N_v (n1) = 0.0808788
+  K_v (k2f) = 0.0321458
+  3*P_v = 0.062729   C1 = True
+  sqrt(P*N)_v = 0.0411236   C2 = True
+modality audio:
+  P member p6 : raw=0.00130002 byte-identical=False contributes=0.00130002
+  P member r0 : raw=0 byte-identical=True contributes=0
+  P member hm : raw=0 byte-identical=True contributes=0
+  P_a = max(members, floor 0.001) = 0.00130002
+  N_a (n1) = 0.133663
+  K_a (k2f) = 0.0351646
+  3*P_a = 0.00390005   C1 = True
+  sqrt(P*N)_a = 0.013182   C2 = False
+
+== reproduction ==
+n1 vs G2a: ours {'v': 0.08087876223937798, 'a': 0.1336631326003674} g2a {'v': 0.0808788, 'a': 0.133663} match=True
+q1 vs G2a: match=True
+  k=0 d(stock,R_attn) v=0.0477464 a=0.0389158 match=True
+  k=6 d(stock,R_attn) v=0.0234118 a=0.065532 match=True
+  k=13 d(stock,R_attn) v=0.0122391 a=0.0305789 match=True
+  k=19 d(stock,R_attn) v=0.0156608 a=0.0320016 match=True
+wrote runs/oracle-gate-discriminators-a/results/rule.json
