@@ -1174,3 +1174,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-11-28T02:20:35Z campaign-merge **layer-t-calibration-a** [STOP] gate=FAIL velocity_rel_l2_video_max_over_steps 0.0->0.0999 — Teacher forcing is exact and repeatable (zero floor bit-identical, reference byte-exact with the frozen capture) but the metric is not discriminant - faithful k
 
 - 2026-11-28T15:42:11Z campaign-archive **m4-kernel-census-a** [evidence-only] head=4cab5503 — Read-only census, verify red by construction; evidence copy campaigns/minimax-h3-native-m5ultra-stage2/evidence/m4-kernel-census-a/; 465 large files (2.42 GiB) externalized to ~/Research/minimax-h3-ex (outcome not counted; directions unchanged)
+
+- 2026-11-28T15:42:12Z campaign-archive **oracle-gate-determinism-a** [evidence-only] head=4cab5503 — Read-only G1, verify red by construction; store v1 materialized and verified (campaigns/minimax-h3-native-m5ultra-stage2/evidence/oracle-gate-determinism-a/STORE-MATERIALIZED.md); 757 large files (2.8 (outcome not counted; directions unchanged)
