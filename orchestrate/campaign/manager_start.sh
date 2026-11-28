@@ -60,9 +60,9 @@ SESSION="enginetailor-mgr-$SESSION_NAME"
 CDIR="$REPO/campaigns/$NAME"
 STATE="$CDIR/campaign_state.json"
 MANAGER_TMPL="$REPO/orchestrate/campaign/templates/MANAGER.md"
-PROFILE_SETTINGS="$(python3 "$REPO/orchestrate/campaign/agent_profile.py" env --role manager)"
+PROFILE_SETTINGS="$(python3 "$REPO/orchestrate/campaign/agent_profile.py" env --role manager --member "${ENGINETAILOR_MANAGER_MEMBER:-${ENGINETAILOR_AGENT_MEMBER:-}}")"
 eval "$PROFILE_SETTINGS"
-printf -v AGENT_PREFIX '%q ' "${ENGINETAILOR_PYTHON:-python3}" "$REPO/orchestrate/campaign/agent_profile.py" exec --role manager --
+printf -v AGENT_PREFIX '%q ' "${ENGINETAILOR_PYTHON:-python3}" "$REPO/orchestrate/campaign/agent_profile.py" exec --role manager --member "${ENGINETAILOR_MANAGER_MEMBER:-${ENGINETAILOR_AGENT_MEMBER:-}}" --
 
 MANAGER="${ENGINETAILOR_MANAGER:-codex}"
 CODEX_BIN="${ENGINETAILOR_CODEX_BIN:-codex}"
@@ -225,6 +225,9 @@ for key in CODEX_HOME ENGINETAILOR_PYTHON ENGINETAILOR_REQUIRE_VENDOR_CLOSURE EN
   fi
 done
 SESSION_ENV+=(-e "ENGINETAILOR_AGENT_PROFILE=${ENGINETAILOR_AGENT_PROFILE:-}"
+             -e "ENGINETAILOR_MANAGER_MEMBER=${ENGINETAILOR_MANAGER_MEMBER:-}"
+             -e "ENGINETAILOR_WORKER_MEMBER=${ENGINETAILOR_WORKER_MEMBER:-}"
+             -e "ENGINETAILOR_AGENT_MEMBER=${ENGINETAILOR_AGENT_MEMBER:-}"
              -e "ENGINETAILOR_HMZ_PYTHON=${ENGINETAILOR_HMZ_PYTHON:-}"
              -e "CODEX_HOME=${CODEX_HOME:-$HOME/.codex}"
              -e "CLAUDE_CONFIG_DIR=${CLAUDE_CONFIG_DIR:-$HOME/.claude}")

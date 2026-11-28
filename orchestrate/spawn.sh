@@ -36,9 +36,15 @@ set -euo pipefail
 # packages silently override the selected conda/venv ABI.
 export PYTHONNOUSERSITE=1
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PROFILE_SETTINGS="$(python3 "$REPO/orchestrate/campaign/agent_profile.py" env --role worker)"
+# A dispatch may name one pool member for this launch; the role stays the default.
+WORKER_MEMBER="${ENGINETAILOR_WORKER_MEMBER:-${ENGINETAILOR_AGENT_MEMBER:-}}"
+PROFILE_MEMBER=()
+if [ -n "$WORKER_MEMBER" ]; then
+  PROFILE_MEMBER=(--member "$WORKER_MEMBER")
+fi
+PROFILE_SETTINGS="$(python3 "$REPO/orchestrate/campaign/agent_profile.py" env --role worker "${PROFILE_MEMBER[@]+"${PROFILE_MEMBER[@]}"}")"
 eval "$PROFILE_SETTINGS"
-printf -v AGENT_PREFIX '%q ' "${ENGINETAILOR_PYTHON:-python3}" "$REPO/orchestrate/campaign/agent_profile.py" exec --role worker --
+printf -v AGENT_PREFIX '%q ' "${ENGINETAILOR_PYTHON:-python3}" "$REPO/orchestrate/campaign/agent_profile.py" exec --role worker "${PROFILE_MEMBER[@]+"${PROFILE_MEMBER[@]}"}" --
 
 SLUG="${1:?usage: spawn.sh <slug> [task-file]}"
 [[ "$SLUG" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ && "$SLUG" != *..* ]] || {
@@ -406,6 +412,7 @@ SESSION_ENV=(
   -e "ENGINETAILOR_MEASUREMENT_BINDING=${ENGINETAILOR_MEASUREMENT_BINDING:-}"
   -e "ENGINETAILOR_MEASUREMENT_BINDING_SHA256=${ENGINETAILOR_MEASUREMENT_BINDING_SHA256:-}"
   -e "ENGINETAILOR_AGENT_PROFILE=${ENGINETAILOR_AGENT_PROFILE:-}"
+  -e "ENGINETAILOR_WORKER_MEMBER=${ENGINETAILOR_WORKER_MEMBER:-}"
   -e "CLAUDE_CONFIG_DIR=${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
   -e "ENGINETAILOR_CODEX_BIN=$CODEX_BIN"
   -e "CODEX_HOME=${CODEX_HOME:-$HOME/.codex}"
