@@ -427,6 +427,7 @@ SESSION_ENV=(
   -e "ENGINETAILOR_JEV_ANCHORS=${ENGINETAILOR_JEV_ANCHORS:-}"
   -e "ENGINETAILOR_CLAUDE_WORKER_PERMISSION=${ENGINETAILOR_CLAUDE_WORKER_PERMISSION:-}"
   -e "ENGINETAILOR_AGY_WORKER_PERMISSION=${ENGINETAILOR_AGY_WORKER_PERMISSION:-}"
+  -e "ENGINETAILOR_AGY_SETTINGS=${ENGINETAILOR_AGY_SETTINGS:-}"
   -e "ENGINETAILOR_METAL_KERNELWIKI=${ENGINETAILOR_METAL_KERNELWIKI:-}"
 )
 SESSION_COMMAND=()
@@ -604,9 +605,13 @@ if [[ "$WORKER" == "codex" ]]; then
   echo "  fast    : $CODEX_FAST"
   [[ "$REQUIRE_CODEX_GOAL" == "1" ]] && echo "  goal    : verified"
 elif [[ "$WORKER" == "agy" ]]; then
+  AGY_SETTINGS=""
+  if [ -n "${ENGINETAILOR_AGY_SETTINGS:-}" ]; then
+    printf -v AGY_SETTINGS ' --settings %q' "$ENGINETAILOR_AGY_SETTINGS"
+  fi
   case "${EFFORT}" in
-    ''|none|off|-) AGY_CMD="agy --model '$MODEL' --dangerously-skip-permissions" ;;
-    *) AGY_CMD="agy --model '$MODEL' --effort '$EFFORT' --dangerously-skip-permissions" ;;
+    ''|none|off|-) AGY_CMD="agy --model '$MODEL'${AGY_SETTINGS} --dangerously-skip-permissions" ;;
+    *) AGY_CMD="agy --model '$MODEL' --effort '$EFFORT'${AGY_SETTINGS} --dangerously-skip-permissions" ;;
   esac
   tmux send-keys -t "$SESSION" "${AGENT_PREFIX}${AGY_CMD}" Enter
   ready=false
