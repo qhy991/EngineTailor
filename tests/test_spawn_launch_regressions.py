@@ -598,5 +598,50 @@ for once in 1; do
                 self.assertEqual(self.run_trust_handler(script, "Claude Code is ready"), [])
 
 
+class AgySettingsLaunchTests(unittest.TestCase):
+    """The agy launch must carry --settings when a gateway settings file is set.
+
+    Without it agy cannot resolve models that exist only in a gateway catalog,
+    and it fails the eligibility check before the gateway is ever asked.
+    """
+
+    def build(self, script: str, variables: dict, settings: str | None):
+        lines = (ROOT / script).read_text().splitlines()
+        command = next(index for index, line in enumerate(lines) if "AGY_CMD=" in line)
+        start = max(index for index in range(command + 1) if lines[index].startswith("elif "))
+        end = next(index for index in range(command, len(lines)) if "tmux send-keys" in lines[index])
+        block = "\n".join(lines[start:end])
+        block = block.replace("elif ", "if ", 1) + "\nfi"
+        environment = {"PATH": "/usr/bin:/bin", **variables}
+        if settings is not None:
+            environment["ENGINETAILOR_AGY_SETTINGS"] = settings
+        result = subprocess.run(
+            ["/bin/bash", "-c", block + "\nprintf '%s' \"$AGY_CMD\""],
+            env=environment, capture_output=True, text=True, check=True,
+        )
+        return result.stdout
+
+    def test_worker_launch_uses_the_settings_file(self):
+        variables = {"WORKER": "agy", "MODEL": "magpie/naive/naive-n0.5-flash", "EFFORT": ""}
+        plain = self.build(SCRIPTS[0], variables, None)
+        self.assertEqual(plain, "agy --model 'magpie/naive/naive-n0.5-flash' --dangerously-skip-permissions")
+        settings = "/tmp/agent profile/magpie-settings.json"
+        flagged = self.build(SCRIPTS[0], variables, settings)
+        self.assertIn("--settings /tmp/agent\\ profile/magpie-settings.json", flagged)
+        self.assertTrue(flagged.endswith("--dangerously-skip-permissions"))
+
+    def test_manager_launch_uses_the_settings_file(self):
+        variables = {"MANAGER": "agy", "MANAGER_MODEL": "magpie/naive/naive-n0.5-flash", "MANAGER_EFFORT": "low"}
+        flagged = self.build(SCRIPTS[1], variables, "/tmp/magpie-settings.json")
+        self.assertIn("--effort 'low' --settings /tmp/magpie-settings.json", flagged)
+        self.assertTrue(flagged.endswith("--dangerously-skip-permissions"))
+
+    def test_settings_path_is_forwarded_to_campaign_sessions(self):
+        for script in ("orchestrate/campaign/loop.sh", "orchestrate/campaign/loop_start.sh",
+                       "orchestrate/campaign/manager_start.sh", "orchestrate/spawn.sh"):
+            with self.subTest(script=script):
+                self.assertIn("ENGINETAILOR_AGY_SETTINGS", (ROOT / script).read_text())
+
+
 if __name__ == "__main__":
     unittest.main()
