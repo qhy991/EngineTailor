@@ -1,0 +1,28 @@
+{
+ "schema_version": 2,
+ "task_path": "campaigns/minimax-h3-native-m5ultra/tasks/final-qualification-a.md",
+ "task_slug": "final-qualification-a",
+ "direction_id": "final-qualification",
+ "base_commit": "fa12c6537a0f869d124ac2a5e0709b0722415596",
+ "purpose": "qualification",
+ "hypothesis": "The exact integration tip fa12c653 is ADMITTED at full tier (all runs byte-identical, suite ~-28% vs the pinned baseline, within ~1% of trial 20 on the same tree) and the milestone m4-water-107 shows a gain of the same sign.",
+ "measurement_boundary": "judge full tier (six cells, AB/BA x2) and milestone tier (m4-water-107, 1 pair) vs the pinned baseline; gate_judge re-derivation",
+ "state_protocol": "one video per fresh process; prepared files from the judge prepare step; Layer E byte-identical",
+ "metric_name": "suite_generate_s",
+ "expected_gain_percent": null,
+ "cost_minutes": {
+  "worker": 60,
+  "verification": 10
+ },
+ "falsifier": "full trial not ADMITTED (any non-exact run, any cell slower than its paired baseline by > 1.5%, or suite gain <= 3%), or milestone change opposite in sign",
+ "selection_reason": "Required exact-tip qualification before closure; every remaining direction is closed or parked with evidence.",
+ "alternatives": [
+  {
+   "option": "Reuse trial 20 as qualification",
+   "reason_not_selected": "the qualification must be a dedicated read-only task on the exact integration tip; it also adds the milestone production-shape check"
+  }
+ ],
+ "evidence_paths": [
+  "campaigns/minimax-h3-native-m5ultra/evidence/kernel-census-a/worker-RESULT.md"
+ ]
+}
