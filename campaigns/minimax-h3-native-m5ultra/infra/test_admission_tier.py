@@ -415,7 +415,10 @@ int main(int c, char **v) { pid_t p; int st; char *a[] = {v[1], "-version", 0};
         pass
     finally:
         judge._run_group = saved_rg
-    report(captured.get("argv", [""])[0] == runner.SANDBOX_EXEC, "sandbox: the prepare step runs under sandbox-exec too")
+    argv_ = captured.get("argv", [""])
+    report(runner.SANDBOX_EXEC in argv_ and "MTL_SHADER_CACHE_READ_ONLY=1" in argv_
+           and "(deny mach-lookup)(allow mach-lookup" in argv_[argv_.index(runner.SANDBOX_EXEC) + 2],
+           "sandbox: the prepare step runs under sandbox-exec with the read-only Metal cache and the mach allow-list")
 
 with tempfile.TemporaryDirectory() as tmp:
     repo = new_repo(tmp)

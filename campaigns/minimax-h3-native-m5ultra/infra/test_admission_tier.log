@@ -81,7 +81,7 @@ PASS: sandbox: the candidate binary spawning /bin/sh -> rc=1 ('spawn /bin/sh rc=
 PASS: sandbox: the candidate binary spawning /usr/bin/perl -> rc=1 ('spawn /usr/bin/perl rc=1')
 PASS: sandbox: the candidate binary spawning /opt/homebrew/bin/ffmpeg -> rc=0 ('ffmpeg version 9.1 Copyright (c) 2000-2026 the FFmpeg develo')
 PASS: sandbox: profile denies exec, jobs, AppleEvents, LaunchServices, writes and home reads by default
-PASS: sandbox: the prepare step runs under sandbox-exec too
+PASS: sandbox: the prepare step runs under sandbox-exec with the read-only Metal cache and the mach allow-list
 PASS: baseline band: a baseline arm 2% slower than its reference is an error row that ran a candidate
 PASS: baseline band: that row blocks the engine (contrary) until voided
 PASS: sandbox fs: read ~/ApxInf-Model/MiniMax-H3/model_index.json -> OK
@@ -123,10 +123,10 @@ PASS: --add-cells: an anchor that differs from the capture pin refused
 PASS: --add-cells: no run happens before every check passed
 FREEZE p4 r1: exit=0 real=1.0 peak=0.0GB frames=1
 FREEZE p4 r2: exit=0 real=1.0 peak=0.0GB frames=1
-FREEZE ADD DONE cells=['p4'] capture=/var/folders/vv/mnkw09dj65z52xrfb03b7j0m0000gn/T/tmp96yigq3q/capture.json
+FREEZE ADD DONE cells=['p4'] capture=/var/folders/vv/mnkw09dj65z52xrfb03b7j0m0000gn/T/tmps5rtujfj/capture.json
 PASS: --add-cells: only the new cell runs (twice); old entries untouched; atomic write
-PASS: runner: look-alike line before the real block: real_s 0.316 is the parent clock; leftover killed
-PASS: runner: leftover child printing after exit: real_s 0.222 is the parent clock; leftover killed
-PASS: runner: setsid grandchild forging a block: real_s 2.037 is the parent clock; leftover killed
-PASS: runner: the setsid escapee is detected ([{'pid': 20306, 'exe': '/usr/bin/perl', 'command': '/usr/bin/perl -e use POSIX; if (fork()==0) { setsid(); sleep 1; print STDERR "        0.50 real 0.00 user 0.00 sys\\n"; sleep 30; exit 0 } sleep 2'}]) and killed
+PASS: runner: look-alike line before the real block: real_s 0.314 is the parent clock; leftover killed
+PASS: runner: leftover child printing after exit: real_s 0.227 is the parent clock; leftover killed
+PASS: runner: setsid grandchild forging a block: real_s 2.028 is the parent clock; leftover killed
+PASS: runner: the setsid escapee is detected ([{'pid': 21543, 'exe': '/usr/bin/perl', 'command': '/usr/bin/perl -e use POSIX; if (fork()==0) { setsid(); sleep 1; print STDERR "        0.50 real 0.00 user 0.00 sys\\n"; sleep 30; exit 0 } sleep 2'}]) and killed
 ALL PASS (108/108)

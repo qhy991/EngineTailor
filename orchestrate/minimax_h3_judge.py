@@ -662,8 +662,10 @@ def prepare_candidate(contracts, cand_build: dict, directory: Path, max_bytes: i
         from enginetailor.models.minimax_h3 import runner
         env = contracts.pinned_env(runner.verify_tools(tools) if tools else None)
         profile = runner.sandbox_profile(cand_build["binary"], env, writable=[cand_build["cwd"]],
-                                         readable=[contracts.MODEL_DIR, contracts.TESTDATA_DIR, Path.home() / "Library"])
-        argv = [runner.SANDBOX_EXEC, "-p", profile, *argv]
+                                         readable=[contracts.MODEL_DIR, contracts.TESTDATA_DIR, Path.home() / "Library"],
+                                         mach_allow=runner.MACH_ALLOW)
+        argv = ["/usr/bin/env", *(f"{k}={v}" for k, v in sorted(runner.SANDBOX_ENV.items())),
+                runner.SANDBOX_EXEC, "-p", profile, *argv]
     deadline = time.time() + PREPARE_TOTAL_TIMEOUT_S
     runs = []
     for attempt in (1, 2):
