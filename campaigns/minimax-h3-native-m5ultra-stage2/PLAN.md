@@ -154,12 +154,60 @@ everything. See OBJECTIVE §Acceptance and `infra/20261128-judge-admission-tier.
 Stage-1 closed directions stay closed unless the census contradicts their evidence. In particular, the fixed-cost
 levers are ≈ 0 at production length.
 
+## Floor mapping (stage-2 manager)
+
+The floor checklist is LLM-shaped. This target maps onto it as follows.
+- **Phase 0 (`correctness_baseline`)** holds R and G: ruler, baseline, census and the oracle gate.
+  - R4 census → floor item 0.3 (baseline and per-module shares).
+  - G tasks → 0.5 (the teacher-forced gate, here oracle-referenced).
+  - Phase 0 is recorded complete only after the R3 A/A sets noise and G passes or STOPs.
+- **Phase 1 (`path_bringup`)** holds O:
+  - attention backend → 1.7/1.8;
+  - VAE decode / glue → 1.5.
+  - Graph, host-sync and idle are already measured at their floor (stage-1 census: idle 0.001%; see
+    `OPTIMIZATION-COVERAGE.md`).
+- **Phases 2–4** (TPOT, TTFT, batched prefill) do not apply to a single-shot video DiT. They are skipped with that
+  mechanism.
+- **Phase 5 (quant)** is subsumed by O1 under Layer O. Phase 6 is Q.
+
 ## Decisions log
 
 - 2026-11-28: stage 2 initialized at the D7 budget (84 h / 25 tasks / ≈ 55 GPU h), seeded from main with the
   stage-1 tip.
+- 2026-11-28T06:33Z (stage-2 manager, session start):
+  - **Directions registered**, with dependency edges:
+    - `m4-kernel-census`, `oracle-gate-determinism` (both ready);
+    - `oracle-gate-calibration`, which needs determinism;
+    - `int8-attention` and `bf16-flash-attention`, which need calibration and the census;
+    - `small-levers-bundle`, which needs the census.
+  - The stage-1 parked `prepared-weight-memory-type` is not carried. It is a fixed-cost lever worth ≈ 1–3 s per
+    process, which is ≪ noise.m4 at production length (p362 fixed cost < 1%).
+- **Recipes: all 204 classified** (`evidence/recipe-classification.md`).
+  - 34 relevant, linked to stage-2 directions.
+  - Stage-1 fixed-cost wins become CEILING_BELOW_BAR at production length.
+  - The Layer-E-only CONTRACT_FORBIDDEN reasons were re-assessed for Layer O:
+    - the NAX attention / MPP recipes are now relevant;
+    - ANE/CPU offload is priced at ≤ 2.8% of p362 before join and contention costs;
+    - the schedule knobs stay forbidden.
+- **Measured ceilings worth keeping in view** (from stage-1 evidence):
+  - at s2, the int8 NAX GEMMs already run at ≈ 221 of 236 TOPS (fc1) and MPSGraph SDPA at ≈ 107 TF/s (≈ 86% of the
+    BF16 peak);
+  - on this chip, MLX's NAX attention reached ≈ 97 TF/s unmasked (recipe `nax-attention-jit-with-in-kernel-bias`).
+  - So kernel-efficiency headroom is small, and the large production lever is **precision**: int8 attention on
+    the 236 TOPS path. O2 (BF16 flash) is likely ≤ 10–15% of attention unless the m4 census shows SDPA degrading
+    at long N.
+- **R4 dispatched first** (`m4-kernel-census-a`, flash, ralph_loop, cap 15, 150 min).
+  - It is ≈ 30 GPU-min and can run before the owner freeze.
+  - It decides the O ranking (anchors A1–A3) before G spends ≈ 14 GPU h.
+  - G1 (`oracle-gate-determinism-a`) is drafted and validated; it dispatches as soon as the slot frees.
+- **Owner action still pending: the p362 freeze** (`OWNER-FREEZE-p4-water-362.md`). R2/R3 (two complete admission
+  re-scores, ≈ 3.9 h each) and every admission trial wait on it. The GPU queue is serial, so the freeze (≈ 2.6 GPU h)
+  runs between worker measurements under the shared lock.
 
 ## Spend
 
-| task | phase | judge trials | GPU min | verdict |
-|---|---|---|---:|---|
+Members: flash = DeepSeek V4.1 Flash. Flow: rl = ralph_loop.
+
+| task | phase | members / flow / cap | judge trials | GPU min | verdict |
+|---|---|---|---|---:|---|
+| m4-kernel-census-a | R4 (0.3) | flash / rl / 15 | none | ≈ 30 (est.) | running |

@@ -1,0 +1,37 @@
+{
+ "schema_version": 2,
+ "task_path": "campaigns/minimax-h3-native-m5ultra-stage2/tasks/m4-kernel-census-a.md",
+ "task_slug": "m4-kernel-census-a",
+ "direction_id": "m4-kernel-census",
+ "base_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
+ "purpose": "diagnostic",
+ "hypothesis": "At m4-water-107 (N~34.5k) MPSGraph BF16 SDPA is >=60% of denoise GPU time (two-term prediction ~70%) at roughly the s2 effective throughput (~107 TF/s, ~86% of the BF16 peak); int8 NAX GEMM is most of the rest; glue+idle stay <3%.",
+ "measurement_boundary": "per-encoder GPU timestamps for denoise step 10 of one m4-water-107 run (MPSGraph spans by gap), two census-on runs + one census-off run, each exact against the frozen capture; standalone MPSGraph SDPA sweep over N in {4358, m4 N, p362 N, 2 between}",
+ "state_protocol": "fresh process per run via runner.run_cell under the shared Metal lock, warm page cache, one prepared set; probe runs under orchestrate.lock_run",
+ "metric_name": "m4_generate_s",
+ "expected_gain_percent": null,
+ "cost_minutes": {
+  "worker": 150,
+  "verification": 5
+ },
+ "falsifier": "attention <50% of m4 denoise GPU time (re-rank O before G), or SDPA effective TF/s at production N far below the s2 value (BF16 flash becomes the top lever), or the probe changes output bytes",
+ "selection_reason": "The whole stage-2 ordering (int8 attention first) rests on a two-term extrapolation from a 22-frame census; a ~30 GPU-min census at the production canvas is the cheapest discriminating measurement and can run while the owner p362 freeze is pending.",
+ "alternatives": [
+  {
+   "option": "Skip the census and trust the two-term fit (attention ~87% at p362)",
+   "reason_not_selected": "the fit has two points and no measured SDPA throughput at long N; O1 vs O2 ranking needs A2/A3, which only a measurement gives"
+  },
+  {
+   "option": "Census at p362 directly",
+   "reason_not_selected": "one p362 run costs 78.5 GPU-min vs ~9 for m4; the SDPA sweep covers the p362 N cheaply"
+  },
+  {
+   "option": "Start G1 (oracle determinism) first",
+   "reason_not_selected": "G is the longest chain, but if attention is <50% at m4 the G controls and the O ranking change; the census is 1/4 the GPU cost of G1"
+  }
+ ],
+ "evidence_paths": [
+  "campaigns/minimax-h3-native-m5ultra/evidence/p362-pricing-20261128.md",
+  "campaigns/minimax-h3-native-m5ultra/evidence/kernel-census-a/worker-RESULT.md"
+ ]
+}
