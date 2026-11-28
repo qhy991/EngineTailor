@@ -26,7 +26,40 @@
 | oracle-gate-calibration | tested_stop (rule: C1 ∧ ¬C2) |
 | int8-attention | tested_stop (measured falsification under the rule; reopen: an owner recalibration with out-of-sample confirmation) |
 | bf16-flash-attention | skip_contract_forbidden (no gate admits it; no faster kernel exists) |
-| small-levers-bundle (video VAE decode BF16 route, 10.6% of m4 / 4.0% of p362) | **pending owner scope ruling**. Non-byte-identical, so barred by the G STOP unless the owner puts a post-DiT frame-level gate in scope. |
+| small-levers-bundle (video VAE decode BF16 route, 10.6% of m4 / 4.0% of p362) | **In scope by owner ruling (2026-11-28).** The first step is a read-only ceiling and attribution measurement, `vae-decode-ceiling-a`, under the pre-registered rule `evidence/VAE-CEILING-RULE-20261128.md`: C_meas(m4) < 2% means close; ≥ 2% goes to an owner discussion. Outcome: *pending*. |
+
+### Stage 1's video VAE attempt (owner-cited; it bounds a different mechanism)
+
+Source: `campaigns/minimax-h3-native-m5ultra/evidence/video-vae-decode-a/worker-RESULT.md`. Stage 1's
+`video-vae-decode` closed TESTED_STOP / MEASURED_STOP.
+
+**What it attacked.** Not the decode math. It moved the decoder's **build prefix** off the critical path: the Metal
+pipeline compile plus the 9 GiB weight load.
+
+**Its measurements.**
+- The prefix is 1.29–1.45 s of host work per cell in the judge environment.
+- Building it concurrently costs the denoise 0.7–1.8 s.
+- The net suite increment is +0.07% to +0.28%, against a ≤ −0.5% requirement.
+- The mechanism's ceiling is about 3.2% of the 22-frame suite.
+- Its diagnostic split for one 896×512 cell: total 7.756 s = prefix 3.376 (context compile 2.367, weights 1.007) +
+  loop 4.379.
+
+**Its second reopen trigger:** "any measured host share of the video VAE decoder stage above 2.5 s per 896×512 cell"
+on the judge host. Stage 2's data:
+- local: 7.803 − 3.820 = 3.98 s (G1 `census-stock`);
+- judge: 1.29 s (stage-1 trial 14).
+
+So the trigger is not met on the judge host.
+
+**Why it does not bound the stage-2 lever.** The stage-2 lever is the decode **math**: FP32 MPSGraph linear and
+SDPA, in a BF16 route. At production shapes the decoder is overwhelmingly GPU wait.
+
+| shape | wall | GPU wait | host |
+|---|---:|---:|---:|
+| m4 | 58.21 s | 53.24 s (91%) | 4.97 s |
+| p362 | 190.65 s | 186.55 s (98%) | 4.10 s |
+
+The 896×512 prefix/loop split does not transfer to these shapes.
 
 **Exact headroom.** Glue is 1% of the step and already fused; idle is ≈ 0; GEMMs run at 92% of peak and cannot be
 re-tiled exactly; SDPA cannot be changed exactly; fixed costs are < 1% of p362. No exact lever clears noise.m4.
