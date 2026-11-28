@@ -1182,3 +1182,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-11-28T15:42:13Z campaign-archive **oracle-gate-calibration-a** [evidence-only] head=4cab5503 — Read-only G2a, verify red by construction; evidence and fresh opus review in campaigns/minimax-h3-native-m5ultra-stage2/evidence/oracle-gate-calibration-a/; build products externalized with EXTERNAL-M (outcome not counted; directions unchanged)
 
 - 2026-11-28T15:42:13Z campaign-archive **oracle-gate-discriminators-a** [evidence-only] head=4cab5503 — Host finalized inconclusive after part A completed; part A re-derived and implementation-checked by the manager (campaigns/minimax-h3-native-m5ultra-stage2/evidence/G-DECISION-OUTCOME-20261128.md); 14 (outcome not counted; directions unchanged)
+
+- 2026-11-28T23:02:45Z campaign-merge **vae-decode-ceiling-a** [STOP] gate=FAIL c_meas_m4_pct 0.0->6.608 — Read-only op probe (no candidate, no kernel, no judge request): the video VAE decoder's FP32 MPSGraph ops at the exact production shapes (rows=2805) measured 1.
