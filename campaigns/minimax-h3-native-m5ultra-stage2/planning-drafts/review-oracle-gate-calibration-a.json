@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "task_slug": "oracle-gate-calibration-a",
+  "plan_sha256": "bfc7e6bef24bb15d7813dcb03eaedc030de0ba711eb7c8852df029c5e6a56f0a",
+  "candidate_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
+  "conclusion": "inconclusive",
+  "reason": "Per the fresh opus review (evidence/oracle-gate-calibration-a/REVIEW-opus-20261128.md), which re-derived every number from the raw JSON. M2 fails on the registered negative set (0.02-0.80x), because the single-block gain controls are non-monotone and sit on a gain-independent floor. On the int8/bit-width set {n1,n2,n3} the max-over-4-steps excess separates on audio (R_attn 7.55x, R_gemm 10.19x) but not on video (2.56x, 2.76x). Every worst positive is GEMM-side. The registered attention-side positive p6 was not measured. The candidate proxy q1 (power-of-two scales) is 2.39x over the audio geometric-mean bar. M4 separates K1 from N1 by >= 1069x but is a precision-class detector: any M4 bar rejects the candidate K2, and no faster BF16-class kernel exists. The hypothesis (>= 3x separation with q1 below n1) is therefore neither confirmed nor falsified on correctly paired controls. Worker numbers re-derived by the reviewer; read-only, so verify red by construction.",
+  "next_action": "Pre-registered rule evidence/G-DECISION-RULE-20261128.md and one bounded m4 discriminator task (p6, r0, hm, real K2 numerics k2f route-matched to FP32 SDPA, M4 bridge split by segment, M1 and D6 PNGs for n1/k2f). Ask the owner to rule on withdrawing the gain controls as negatives. Then apply the rule: continue to G2b, or G STOP with int8-QK attention recorded as measured-falsified or ungateable.",
+  "recipe_disposition": "autoregressive-rollout-compounds-fusion-drift HELD at frame level: a 1% single-block gain moves m4 frames to 23.7 dB while the whole int8-to-BF16 GEMM swap gives 28.4 dB, so free-running per-sample distance is not a harm metric for DiT-side changes here. sdpa-relerr-acceptance-bar-vla: an op-level relerr bar separates precision classes by >1000x but does not measure harm; cite this transfer limit after the phase-G decision.",
+  "observed_gain_percent": null,
+  "evidence_paths": [
+    "campaigns/minimax-h3-native-m5ultra-stage2/evidence/oracle-gate-calibration-a/worker-RESULT.md",
+    "campaigns/minimax-h3-native-m5ultra-stage2/evidence/oracle-gate-calibration-a/REVIEW-opus-20261128.md"
+  ]
+}

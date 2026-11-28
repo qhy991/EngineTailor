@@ -5,7 +5,7 @@
   "floor_path": "docs/OPTIMIZATION-FLOOR-checklist.md",
   "status": "running",
   "direction_policy_version": 1,
-  "direction_manifest_revision": 227,
+  "direction_manifest_revision": 228,
   "ecosystem_policy_version": 1,
   "workload_coverage_policy_version": 1,
   "optimization_intake": {
@@ -2868,7 +2868,8 @@
       ],
       "subsumed_by": null,
       "task_slugs": [
-        "oracle-gate-calibration-a"
+        "oracle-gate-calibration-a",
+        "oracle-gate-discriminators-a"
       ],
       "history": [
         {
@@ -3561,10 +3562,80 @@
         "reason": "durable archive is not confirmed",
         "attempted_utc": "2026-11-28T13:30:46Z"
       }
+    },
+    "oracle-gate-discriminators-a": {
+      "status": "running",
+      "gpu": 0,
+      "gpus": [
+        0
+      ],
+      "session": "enginetailor-oracle-gate-discriminators-a",
+      "worktree": "/Users/infini-studio/Research/enginetailor-oracle-gate-discriminators-a",
+      "dispatched_utc": "2026-11-28T13:56:46Z",
+      "result": null,
+      "verify": null,
+      "merge": null,
+      "worker_executor": "hmz",
+      "worker_executor_deadline_utc": "2026-11-28T18:56:46Z",
+      "worker_budget": {
+        "schema_version": 1,
+        "wall_minutes": 300,
+        "started_utc": "2026-11-28T13:56:46Z",
+        "deadline_utc": "2026-11-28T18:56:46Z",
+        "ceiling_utc": "2026-12-01T18:25:42Z",
+        "task_sha256": "3aa707dfad576df97b6f1cca87ab79f58e49ba82a9fa394f435faef919b5a2c8"
+      },
+      "worker": "claude",
+      "model": "infini-ai/deepseek-v4.1-flash",
+      "effort": "high",
+      "direction_id": "oracle-gate-calibration",
+      "direction_policy_version": 1,
+      "direction_snapshot_sha256": "76317c5971c1e5e5ee20a768f96b042a9e48424ea676188b6574d61f08859ef1",
+      "ecosystem_policy_version": 1,
+      "optimization_intake_sha256": "972c4cc80acc72c69e9136b4f336d821b4adbe648e8b042bcc478fe5d2e8c410",
+      "ecosystem_candidate_ids": [
+        "h3c"
+      ],
+      "floor_item": "0.5",
+      "change_class": "measurement",
+      "task_intent": "evaluation",
+      "integration_policy": "archive_only",
+      "source_change_paths": [],
+      "lifecycle_policy_version": 1,
+      "target_id": "minimax-h3-native-m5ultra-v1",
+      "dispatch_ref": "refs/heads/campaign/minimax-h3-native-m5ultra-stage2",
+      "merge_destination": "campaign/minimax-h3-native-m5ultra-stage2",
+      "accelerator_lock": "/tmp/enginetailor-metal.lock",
+      "base_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
+      "accelerator_count": 1,
+      "gpu_allocator": "local",
+      "verify_env": {
+        "ENGINETAILOR_PYTHON": "/Users/infini-studio/Research/EngineTailor-internal/.venv/bin/python",
+        "ENGINETAILOR_CAMPAIGN_GPUS": "0",
+        "CUDA_VISIBLE_DEVICES": "0",
+        "TMPDIR": "/var/folders/vv/mnkw09dj65z52xrfb03b7j0m0000gn/T/",
+        "ENGINETAILOR_MODEL_DIR": "/Users/infini-studio/ApxInf-Model",
+        "HF_HUB_OFFLINE": "1",
+        "TRANSFORMERS_OFFLINE": "1"
+      },
+      "ecosystem_material_paths": [
+        "targets/minimax-h3-native-m5ultra-v1/ecosystem/broad.json",
+        "targets/minimax-h3-native-m5ultra-v1/ecosystem/intake.json",
+        "targets/minimax-h3-native-m5ultra-v1/ecosystem/review.md"
+      ],
+      "task_material": {
+        "task_sha256": "3aa707dfad576df97b6f1cca87ab79f58e49ba82a9fa394f435faef919b5a2c8",
+        "contract_sha256": "28af2eb3e70c230b878efbffbd383aee3316c36db930dfec7a6b193d5152baab",
+        "task_snapshot": "/Users/infini-studio/Research/EngineTailor-internal/campaigns/minimax-h3-native-m5ultra-stage2/dispatch-snapshots/oracle-gate-discriminators-a-3aa707dfad57-28af2eb3e70c/TASK.md",
+        "contract_snapshot": "/Users/infini-studio/Research/EngineTailor-internal/campaigns/minimax-h3-native-m5ultra-stage2/dispatch-snapshots/oracle-gate-discriminators-a-3aa707dfad57-28af2eb3e70c/task-contract.json",
+        "source_path": "/Users/infini-studio/Research/EngineTailor-internal/campaigns/minimax-h3-native-m5ultra-stage2/tasks/oracle-gate-discriminators-a.md"
+      },
+      "waiting_reason": "waiting for RESULT.md",
+      "waiting_since_utc": "2026-11-28T13:56:47Z"
     }
   },
   "counters": {
-    "dispatched": 4,
+    "dispatched": 5,
     "wins": 0,
     "enables": 0,
     "stops": 0,

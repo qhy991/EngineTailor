@@ -1,6 +1,6 @@
 {
   "policy_version": 1,
-  "revision": 227,
+  "revision": 228,
   "memory_snapshot_sha256": "08c2f56a324932a305ad73e09087d6dace01f4f75a7b271390f990240e3f8c06",
   "memory_inventory": {
     "g17d-cross-die-handoff-needs-coherent-device": {
@@ -2775,7 +2775,8 @@
       ],
       "subsumed_by": null,
       "task_slugs": [
-        "oracle-gate-calibration-a"
+        "oracle-gate-calibration-a",
+        "oracle-gate-discriminators-a"
       ],
       "history": [
         {

@@ -422,6 +422,40 @@ The floor checklist is LLM-shaped. This target maps onto it as follows.
   question verbatim and checks the reference pairings, the n1 class, K2's role at M4 and the worker's threshold
   statements. The early-close rule is applied only after it.
 
+- **2026-11-28T14:00Z: fresh opus review of G2a** (`evidence/oracle-gate-calibration-a/REVIEW-opus-20261128.md`).
+  Every number reproduces from the raw JSON; the framing does not hold.
+  - **The owner's question, answered.** {n1, n2, n3} is a defensible negative set (monotone in bit-width, same site as
+    the candidate). n1's harm is asserted, not measured.
+    - On that set, 3× is met on **audio** (R_attn 7.55×, R_gemm 10.19×, max-over-4-steps excess) and **not on
+      video** (2.56×, 2.76×).
+    - Phase-G consequence: the literal pass condition is met, if the owner withdraws the gain controls. But the
+      separating metric puts the candidate proxy q1 on the harmful side on audio (2.39× over the bar).
+  - **Pairing defects.** Every "worst positive" is GEMM-side. The registered attention-side positive p6 was never
+    measured.
+  - **M4.** The worker's 521× counted the *candidate* K2 as "best negative". On registered controls M4 separates by
+    ≥ 1069×, but it is precision-class only: any M4 bar rejects K2, and no faster BF16 kernel exists. So M4 has no
+    O consumer.
+  - The review also corrected the worker text:
+    - the M1 direction for n8 was stated backwards;
+    - the "0.295" figure is an audio *velocity* median, not a PCM distance;
+    - "0.99×" came from the superseded run;
+    - "Vmed" is the upper median, not the median;
+    - the D6 PNGs and the threshold section are missing.
+- **Manager phase-G decision: (iii).** Rule pre-registered and committed (`25500b5c`) before dispatch:
+  `evidence/G-DECISION-RULE-20261128.md`.
+  - The statistic is the G2a primary: excess vs R_attn, max over 4 steps, per modality.
+  - P = the attention-side positives {p6, r0, hm}; N = n1 as registered; K = k2f (the real K2 numerics, FP32 SDPA).
+  - **C1:** N ≥ 3P on both modalities. **C2:** K ≤ √(PN) on both.
+  - Continue to G2b only if C1, C2 and the owner withdraws the gain controls. Otherwise G STOP, with O1 recorded as
+    measured-falsified (C1 without C2) or ungateable (no C1).
+  - Manager forecast: G STOP ≈ 60%.
+- **14:10Z: `oracle-gate-discriminators-a` dispatched** (rlar, flash + opus-high, cap 30, 300 min, ≈ 1.5 GPU h).
+  - Runs p6, r0, hm, k2f, the n1/q1 reproductions and the floor probe.
+  - Adds the M4 bridge split by segment.
+  - Runs M1 and saves PNGs for n1 and k2f, for D6.
+- **Owner question outstanding:** are the single-block gain controls (n4, n5, n7, n8) withdrawn as harm negatives?
+  Only the "continue" branch needs the answer.
+
 ## Spend
 
 Members: flash = DeepSeek V4.1 Flash. Flows: rl = ralph_loop, rlar = rlar.
@@ -431,4 +465,5 @@ Members: flash = DeepSeek V4.1 Flash. Flows: rl = ralph_loop, rlar = rlar.
 | m4-kernel-census-a | R4 (0.3) | flash / rl / 15 | none | ≈ 30 (3 m4 runs + sweep) | STOP (diagnostic, archived evidence-only, 43 min wall) |
 | oracle-gate-determinism-a | G1 (0.5) | flash / rl / 15 | none | ≈ 50 (4 oracle + 2 stock + 2 census runs) | STOP (diagnostic, supported; 47 min wall) |
 | attn-kernel-substrate-a | G-instrument (0.5) | flash + opus-high / rlar / 30 | none | ≈ 40 (1 oracle m4 run + harness) | STOP (speed falsified as built; real-point errors invalid, layout; 103 min wall) |
-| oracle-gate-calibration-a | G2a (0.5) | flash + opus-high / rlar / 30 | none | ≈ 150 (21 M2 + 2 M1 + dump + harness) | STOP (M2 no; M4 521× as reported; 211 min wall); review pending |
+| oracle-gate-calibration-a | G2a (0.5) | flash + opus-high / rlar / 30 | none | ≈ 150 (21 M2 + 2 M1 + dump + harness) | STOP (inconclusive per fresh review; 211 min wall) |
+| oracle-gate-discriminators-a | G2c (0.5) | flash + opus-high / rlar / 30 | none | ≈ 90 (est.) | running |

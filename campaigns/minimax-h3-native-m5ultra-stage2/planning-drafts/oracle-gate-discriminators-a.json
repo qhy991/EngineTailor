@@ -1,0 +1,33 @@
+{
+ "schema_version": 2,
+ "task_path": "campaigns/minimax-h3-native-m5ultra-stage2/tasks/oracle-gate-discriminators-a.md",
+ "task_slug": "oracle-gate-discriminators-a",
+ "direction_id": "oracle-gate-calibration",
+ "base_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
+ "purpose": "diagnostic",
+ "hypothesis": "A faithful BF16 attention (p6) and the QDQ route identity (r0) land on the same ~3-4e-2 step-0 floor as the gain controls on video, and up to ~7e-2 on audio, so C1 fails on audio (n1 1.337e-1 < 3x) or video; the real K2 numerics (k2f, amax/127, FP32 SDPA) sit near q1 on audio (~1.0-1.2e-1), above the geometric-mean bar. Manager forecast: G STOP at about 60%, mostly via not-C1.",
+ "measurement_boundary": "m4-water-107 stock trajectory, teacher-forced at k in {0,6,13,19}: z0, R_attn, n1, p6, r0, hm, k2f, q1, g0 (about 9 runs of 3-9 min); 9-point op-level M4 bridge with QDQ emulations through K0, split by sequence segment; best-effort free-running M1 and PNGs for n1 and k2f",
+ "state_protocol": "fresh process per run through runner.run_cell under the shared Metal lock, CPU sampler, byte-exact zero floor and G2a reproduction checks before any rule quantity",
+ "metric_name": "m4_generate_s",
+ "expected_gain_percent": null,
+ "cost_minutes": {
+  "worker": 300,
+  "verification": 5
+ },
+ "falsifier": "C1 and C2 both hold on video and audio, in which case phase G continues (subject to the owner gain-control ruling); or the instrument reproduction checks fail, making the rule void",
+ "selection_reason": "Fresh review option (iii): the two measurements that decide whether int8-QK attention can ever be admitted are cheap (about 1-1.5 GPU h) and were not made, while G2b would cost about 8-10 GPU h to ratify a bar the only candidate proxy fails.",
+ "alternatives": [
+  {
+   "option": "G STOP now",
+   "reason_not_selected": "the OBJECTIVE's literal STOP trigger is not met; the registered attention-side positive and the real candidate numerics are unmeasured, so a STOP now would rest on an incomplete control set"
+  },
+  {
+   "option": "G2b on M2-audio now",
+   "reason_not_selected": "about 8-10 GPU h to calibrate a gate the candidate proxy fails, and it needs the owner's reclassification first"
+  }
+ ],
+ "evidence_paths": [
+  "campaigns/minimax-h3-native-m5ultra-stage2/evidence/G-DECISION-RULE-20261128.md",
+  "campaigns/minimax-h3-native-m5ultra-stage2/evidence/oracle-gate-calibration-a/REVIEW-opus-20261128.md"
+ ]
+}
