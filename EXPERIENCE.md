@@ -1166,3 +1166,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-11-27T23:02:57Z campaign-merge **text-encoder-buffers-a** [ENABLE] gate=PASS suite_generate_s 247.855->242.15 — Byte-identical Qwen text-encoder buffer reuse (one set per prefetch slot, recycled) removed 47 GiB of fresh-page first-touch per process; cell medians s1 -1.4%,
 
 - 2026-11-28T00:04:58Z campaign-archive **process-startup-compile-a** [evidence-only] head=848e0416 — Measured STOP: process-wide library/pipeline cache byte-exact, 4.9-6.8 s local paired gain but <= 0.2 s judged (fast trials 21/22 ratios vs R +0.05..-1.04%); the DiT core's compile was already off the (outcome not counted; directions unchanged)
+
+- 2026-11-28T00:38:05Z campaign-archive **kernel-census-a** [evidence-only] head=fa12c653 — Read-only census: denoise step = 73.7% int8 NAX GEMM + 23.7% MPSGraph SDPA + 2.8% already-fused glue + ~0 idle; exact-fusion+idle ceiling 0.005% of suite; video VAE decode 95.8% MPSGraph, no adjacent  (outcome not counted; directions unchanged)
