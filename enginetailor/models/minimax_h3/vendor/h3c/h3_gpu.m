@@ -719,6 +719,75 @@ h3_gpu_tensor *h3_gpu_tensor_load_f32(h3_gpu *opaque, const char *path,
                                    sizeof(float), H3_GPU_F32, "F32");
 }
 
+h3_gpu_tensor *h3_gpu_tensor_map_region(h3_gpu *opaque, const char *path,
+                                        uint64_t file_offset, size_t elements,
+                                        h3_gpu_dtype dtype) {
+    H3GPU *gpu = GPU(opaque);
+    size_t item_size = dtype == H3_GPU_I8 ? sizeof(int8_t) :
+                       dtype == H3_GPU_F32 ? sizeof(float) : 0;
+    if (!gpu || !path || !*path || !item_size || file_offset > INT64_MAX ||
+        elements > SIZE_MAX / item_size) return NULL;
+    size_t bytes = elements * item_size;
+    if ((uint64_t)bytes > (uint64_t)INT64_MAX - file_offset) return NULL;
+    /* The caller controls the payload offsets, but a misaligned start cannot be
+     * handed to newBufferWithBytesNoCopy, so refuse rather than copy silently. */
+    if (file_offset % (uint64_t)getpagesize() != 0) {
+        h3_gpu_set_error(gpu, @"prepared payload %s is not page aligned", path);
+        return NULL;
+    }
+    int descriptor = open(path, O_RDONLY | O_CLOEXEC);
+    if (descriptor < 0) {
+        h3_gpu_set_error(gpu, @"cannot open %s: %s", path, strerror(errno));
+        return NULL;
+    }
+    size_t map_bytes = bytes ? bytes : 1;
+    void *mapping = mmap(NULL, map_bytes, PROT_READ | PROT_WRITE, MAP_PRIVATE,
+                         descriptor, (off_t)file_offset);
+    int map_error = errno;
+    close(descriptor);
+    if (mapping == MAP_FAILED) {
+        h3_gpu_set_error(gpu, @"cannot map prepared %s: %s", path,
+                         strerror(map_error));
+        return NULL;
+    }
+    id<MTLBuffer> buffer = [gpu.device
+        newBufferWithBytesNoCopy:mapping length:MAX(bytes, (size_t)1)
+        options:MTLResourceStorageModeShared
+        deallocator:^(void *pointer, NSUInteger length) {
+            (void)pointer;
+            (void)length;
+            munmap(mapping, map_bytes);
+        }];
+    if (!buffer) {
+        munmap(mapping, map_bytes);
+        h3_gpu_set_error(gpu, @"cannot map %zu-byte prepared Metal buffer",
+                         bytes);
+        return NULL;
+    }
+    H3Tensor *tensor = [[H3Tensor alloc] init];
+    tensor.elements = elements;
+    tensor.bytes = bytes;
+    tensor.dtype = dtype;
+    tensor.buffer = buffer;
+    tensor.owner = gpu;
+    h3_gpu_stats stats = gpu.stats;
+    stats.allocated_bytes += bytes;
+    stats.live_bytes += bytes;
+    if (stats.live_bytes > stats.peak_live_bytes)
+        stats.peak_live_bytes = stats.live_bytes;
+    stats.tensor_allocations++;
+    gpu.stats = stats;
+    return (__bridge_retained h3_gpu_tensor *)tensor;
+}
+
+int h3_gpu_tensor_read_i8(const h3_gpu_tensor *tensor, int8_t *values,
+                          size_t elements) {
+    if (!tensor || !values || TENSOR(tensor).dtype != H3_GPU_I8 ||
+        elements > TENSOR(tensor).elements) return 0;
+    memcpy(values, TENSOR(tensor).buffer.contents, elements * sizeof(int8_t));
+    return 1;
+}
+
 static int h3_gpu_tensor_read_file_bf16_mode(
                                  h3_gpu_tensor *opaque, const char *path,
                                  uint64_t file_offset, size_t elements,

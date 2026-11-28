@@ -71,6 +71,10 @@ struct h3_dit {
     h3_gpu *gpu;
     h3_weight_store *weights;
     h3_dit_schedule *schedule;
+    const char *shader_source_path;
+    int int8_prepared;
+    unsigned char int8_fingerprint[32];
+    unsigned char int8_shaders[32];
     int fused_mlp;
     int nax_mlp;
     int int8_mlp;
@@ -1240,12 +1244,15 @@ static void configure_gate_ranked_blocks(h3_dit *dit) {
 
 static int load_core(h3_dit *dit, h3_dit_progress progress, void *opaque,
                      char *error, size_t error_size) {
+    int active_blocks = 0;
+    int prepared_blocks = 0;
     for (unsigned index = 0; index < H3_DIT_BLOCKS; index++) {
         if (!dit->block_active[index]) {
             report(progress, opaque, "load transformer core", (int)index + 1,
                    H3_DIT_BLOCKS);
             continue;
         }
+        active_blocks++;
         char prefix[64];
         snprintf(prefix, sizeof(prefix), "blocks.%u.", index);
         if (dit->ssd_streaming) {
@@ -1254,21 +1261,53 @@ static int load_core(h3_dit *dit, h3_dit_progress progress, void *opaque,
                 !prepare_stream_layer(dit, index, error, error_size))
                 return 0;
         } else {
-            if (!load_block(dit, &dit->blocks[index], prefix,
-                            error, error_size)) return 0;
-            if (dit->int8_mlp &&
-                !quantize_block_mlp(dit, &dit->blocks[index],
-                                    error, error_size)) return 0;
-            if (dit->int8_qkv &&
-                !quantize_block_qkv(dit, &dit->blocks[index],
-                                    error, error_size)) return 0;
-            if (dit->int8_attention_out &&
-                !quantize_block_attention_out(
-                    dit, &dit->blocks[index], error, error_size)) return 0;
+            int loaded_prepared = 0;
+            if (dit->int8_prepared && dit->int8_mlp && dit->int8_qkv &&
+                dit->int8_attention_out) {
+                h3_dit_int8_weights prepared;
+                if (h3_dit_load_int8(dit->gpu, index, dit->int8_fingerprint,
+                                     dit->int8_shaders, &prepared)) {
+                    if (!load_block_norms(dit, &dit->blocks[index], prefix,
+                                          error, error_size)) {
+                        h3_dit_int8_weights_free(&prepared);
+                        return 0;
+                    }
+                    dit->blocks[index].qkv_int8 = prepared.qkv_int8;
+                    dit->blocks[index].qkv_scales = prepared.qkv_scales;
+                    dit->blocks[index].out_int8 = prepared.out_int8;
+                    dit->blocks[index].out_scales = prepared.out_scales;
+                    dit->blocks[index].fc1_int8 = prepared.fc1_int8;
+                    dit->blocks[index].fc1_scales = prepared.fc1_scales;
+                    dit->blocks[index].fc2_int8 = prepared.fc2_int8;
+                    dit->blocks[index].fc2_scales = prepared.fc2_scales;
+                    /* The BF16 copies stay NULL, exactly as the default
+                     * quantizing path leaves them. */
+                    loaded_prepared = 1;
+                    prepared_blocks++;
+                }
+            }
+            if (!loaded_prepared) {
+                if (!load_block(dit, &dit->blocks[index], prefix,
+                                error, error_size)) return 0;
+                if (dit->int8_mlp &&
+                    !quantize_block_mlp(dit, &dit->blocks[index],
+                                        error, error_size)) return 0;
+                if (dit->int8_qkv &&
+                    !quantize_block_qkv(dit, &dit->blocks[index],
+                                        error, error_size)) return 0;
+                if (dit->int8_attention_out &&
+                    !quantize_block_attention_out(
+                        dit, &dit->blocks[index], error, error_size)) return 0;
+            }
         }
         report(progress, opaque, "load transformer core", (int)index + 1,
                H3_DIT_BLOCKS);
     }
+    if (!dit->ssd_streaming && dit->int8_mlp && dit->int8_qkv &&
+        dit->int8_attention_out)
+        fprintf(stderr, "h3 diag: int8 weights %s\n",
+                active_blocks > 0 && prepared_blocks == active_blocks ?
+                    "prepared" : "quantized");
     if (dit->ssd_streaming) {
         if (!allocate_stream_slot(dit, &dit->stream_slots[0],
                                   error, error_size) ||
@@ -1556,6 +1595,241 @@ static void schedule_report(int completed, int total, void *opaque) {
     report(state->callback, state->opaque, "precompute AdaLN", completed, total);
 }
 
+int h3_dit_prepare_schedule(const char *weight_directory,
+                            const char *shader_source_path, int steps,
+                            char *error, size_t error_size) {
+    if (error && error_size) error[0] = '\0';
+    if (!weight_directory || !shader_source_path || steps < 1 ||
+        steps > H3_MAX_STEPS) {
+        fail(error, error_size, "invalid schedule preparation arguments");
+        return 0;
+    }
+    h3_sigma_schedule sigmas;
+    if (!h3_serving_schedule_build(steps, &sigmas)) {
+        fail(error, error_size, "cannot construct the serving sigma schedule");
+        return 0;
+    }
+    h3_weight_store *weights = h3_weight_store_open(weight_directory, error,
+                                                    error_size);
+    if (!weights) return 0;
+    h3_gpu *gpu = h3_gpu_create(shader_source_path, error, error_size);
+    if (!gpu) {
+        h3_weight_store_free(weights);
+        return 0;
+    }
+    int ok = h3_dit_schedule_prepare_tables(weights, gpu, &sigmas, error,
+                                            error_size);
+    if (ok)
+        ok = h3_dit_prepare_int8(weights, gpu, shader_source_path, error,
+                                 error_size);
+    h3_gpu_free(gpu);
+    h3_weight_store_free(weights);
+    return ok;
+}
+
+/* The transformer core — mapping the BF16 weights, quantizing them to int8 and
+ * precomputing the AdaLN tables — reads no text embedding, no packed layout and
+ * no sigma schedule value. Splitting it out lets a caller run it on another
+ * thread while the video/vision/text encoders still own the GPU. Every byte it
+ * produces is the byte the serial path produces: the same kernels read the same
+ * inputs in the same order. Only the two layout-derived decisions
+ * (`block_active` and the `sequence >= 128` int8 gates) are taken from the
+ * caller's preconditions instead of from the finished layout. */
+typedef struct h3_dit_core {
+    h3_dit *dit;
+    int token_reduction;
+} h3_dit_core;
+
+h3_dit_core *h3_dit_core_start(const char *weight_directory,
+                               const char *shader_source_path,
+                               const h3_sigma_schedule *sigmas,
+                               unsigned active_blocks,
+                               unsigned core_reuse_interval,
+                               int token_reduction,
+                               int ssd_streaming,
+                               float spatial_rope_scale,
+                               int int8_sequence_ok,
+                               int use_slower_bf16_mlp,
+                               int use_slower_bf16_qkv,
+                               int use_slower_bf16_attention_output,
+                               int use_slower_row_major_attention_output,
+                               int use_slower_unfused_int8_inputs,
+                               int use_slower_unfused_qkv_rope,
+                               int use_slower_scalar_qkv_rms,
+                               int use_slower_uncached_int8_scales,
+                               int use_slower_dynamic_fc1_k,
+                               int use_slower_grouped_quantizer,
+                               int use_int8_row_fc2,
+                               int video_conditioned,
+                               int audio_conditioned,
+                               char *error, size_t error_size) {
+    if (error && error_size) error[0] = '\0';
+    if (!weight_directory || !shader_source_path || !sigmas ||
+        (ssd_streaming != 0 && ssd_streaming != 1) ||
+        !isfinite(spatial_rope_scale) || spatial_rope_scale <= 0.0f ||
+        active_blocks < H3_DIT_BLOCKS / 2 ||
+        active_blocks > H3_DIT_BLOCKS || core_reuse_interval < 1 ||
+        core_reuse_interval > 6) {
+        fail(error, error_size, "invalid DiT load arguments");
+        return NULL;
+    }
+    h3_dit *dit = calloc(1, sizeof(*dit));
+    if (!dit) {
+        fail(error, error_size, "out of memory creating DiT model");
+        return NULL;
+    }
+    dit->fused_mlp = getenv("H3_DISABLE_FUSED_MLP") == NULL;
+    /* The released final heads are F32, but their inputs are already BF16.
+     * Converting these small weights once selects the Iris-derived tiled
+     * linear and eliminates two full-width casts plus the scalar F32 kernel.
+     * Keep the old path available for close-reference diagnosis. */
+    dit->bf16_final = getenv("H3_DIT_F32_FINAL") == NULL;
+    dit->core_reuse_interval = core_reuse_interval;
+    dit->ssd_streaming = ssd_streaming;
+    dit->spatial_rope_scale = spatial_rope_scale;
+    configure_active_blocks(dit, active_blocks);
+    dit->sigmas = *sigmas;
+    dit->weights = h3_weight_store_open(weight_directory, error, error_size);
+    if (!dit->weights) goto failed;
+    dit->gpu = h3_gpu_create(shader_source_path, error, error_size);
+    if (!dit->gpu) goto failed;
+    dit->nax_mlp = dit->fused_mlp && h3_gpu_has_nax_mlp(dit->gpu);
+    dit->int8_mlp = !dit->ssd_streaming && dit->fused_mlp &&
+                    !use_slower_bf16_mlp &&
+                    h3_gpu_has_int8_mlp(dit->gpu);
+    dit->int8_qkv = !dit->ssd_streaming && !use_slower_bf16_qkv &&
+                    int8_sequence_ok &&
+                    h3_gpu_has_int8_mlp(dit->gpu);
+    dit->int8_attention_out = !dit->ssd_streaming &&
+                              !use_slower_bf16_attention_output &&
+                              int8_sequence_ok &&
+                              h3_gpu_has_int8_mlp(dit->gpu);
+    dit->use_slower_row_major_attention_output =
+        use_slower_row_major_attention_output;
+    dit->use_slower_unfused_int8_inputs =
+        use_slower_unfused_int8_inputs;
+    dit->use_slower_unfused_qkv_rope =
+        use_slower_unfused_qkv_rope;
+    dit->use_slower_scalar_qkv_rms = use_slower_scalar_qkv_rms;
+    dit->use_slower_uncached_int8_scales =
+        use_slower_uncached_int8_scales;
+    dit->use_slower_dynamic_fc1_k = use_slower_dynamic_fc1_k;
+    dit->keep_bf16_attention_out = dit->int8_attention_out &&
+        (getenv("H3_INT8_KEEP_BF16_ATTENTION_OUT") ||
+         getenv("H3_BENCH_INT8_ATTENTION_OUT_AB"));
+    dit->keep_bf16_qkv = dit->int8_qkv &&
+        (getenv("H3_INT8_KEEP_BF16_QKV") ||
+         getenv("H3_BENCH_INT8_QKV_AB"));
+    dit->use_slower_grouped_quantizer = use_slower_grouped_quantizer;
+    dit->use_int8_row_fc2 = dit->int8_mlp && use_int8_row_fc2;
+    dit->keep_bf16_mlp = dit->int8_mlp &&
+        (getenv("H3_INT8_KEEP_BF16_MLP") ||
+         getenv("H3_BENCH_INT8_MLP_AB") ||
+         getenv("H3_INT8_MLP_STAGE"));
+    dit->shader_source_path = shader_source_path;
+    /* An offline `--enginetailor-prepare` may have written the int8 weights next
+     * to the binary. Probe once; absence is normal and falls back to the
+     * in-process quantizer, so a failure here is not an error. */
+    dit->int8_prepared = 0;
+    if (dit->int8_mlp && dit->int8_qkv && dit->int8_attention_out) {
+        char probe_error[256];
+        probe_error[0] = '\0';
+        if (h3_dit_int8_probe(dit->weights, shader_source_path,
+                              dit->int8_fingerprint, dit->int8_shaders,
+                              probe_error, sizeof(probe_error)))
+            dit->int8_prepared = 1;
+    }
+    h3_gpu_profile_set_label(dit->gpu, "H3 DiT");
+    schedule_progress schedule_state = {NULL, NULL};
+    dit->schedule = h3_dit_schedule_precompute(
+        dit->weights, dit->gpu, sigmas, video_conditioned, audio_conditioned,
+        schedule_report, &schedule_state, error, error_size);
+    if (dit->schedule) {
+        configure_gate_ranked_blocks(dit);
+        h3_dit_schedule_prune(dit->schedule, dit->block_active,
+                              H3_DIT_BLOCKS);
+    }
+    if (!dit->schedule || !load_core(dit, NULL, NULL, error, error_size))
+        goto failed;
+    h3_dit_core *core = calloc(1, sizeof(*core));
+    if (!core) {
+        fail(error, error_size, "out of memory creating DiT core handle");
+        goto failed;
+    }
+    core->dit = dit;
+    core->token_reduction = token_reduction;
+    return core;
+failed:
+    h3_dit_free(dit);
+    return NULL;
+}
+
+h3_dit *h3_dit_core_finish(h3_dit_core *core,
+                           const h3_text_embedding *text,
+                           const h3_layout *layout,
+                           const h3_sigma_schedule *sigmas,
+                           const float *condition_video_rows,
+                           size_t condition_video_elements,
+                           const float *condition_audio_rows,
+                           size_t condition_audio_elements,
+                           h3_dit_progress progress, void *progress_opaque,
+                           char *error, size_t error_size) {
+    if (error && error_size) error[0] = '\0';
+    if (!core || !core->dit || !text || !layout || !sigmas) {
+        fail(error, error_size, "invalid DiT core finish arguments");
+        return NULL;
+    }
+    h3_dit *dit = core->dit;
+    int token_reduction = core->token_reduction;
+    free(core);
+    if (!copy_layout(dit, layout, error, error_size) ||
+        !validate_layout(dit, text, error, error_size) ||
+        !configure_token_reduction(dit, token_reduction,
+                                   error, error_size)) goto failed;
+    size_t wanted_video_condition =
+        (size_t)dit->video_condition_rows * VIDEO_PATCH;
+    size_t wanted_audio_condition =
+        (size_t)dit->audio_condition_rows * AUDIO_CHANNELS;
+    if (condition_video_elements != wanted_video_condition ||
+        condition_audio_elements != wanted_audio_condition ||
+        (wanted_video_condition && !condition_video_rows) ||
+        (wanted_audio_condition && !condition_audio_rows)) {
+        fail(error, error_size,
+             "condition row elements do not match the packed DiT layout");
+        goto failed;
+    }
+    dit->sigmas = *sigmas;
+    dit->sigmas = *sigmas;
+    report(progress, progress_opaque, "refine text", 0, 1);
+    if (!refine_text(dit, text, error, error_size)) goto failed;
+    report(progress, progress_opaque, "refine text", 1, 1);
+    if (!prepare_rope(dit, error, error_size) ||
+        !prepare_maps(dit, text, error, error_size) ||
+        !prepare_projection_maps(dit, error, error_size) ||
+        !prepare_token_reduction_maps(dit, error, error_size) ||
+        !allocate_activations(dit, error, error_size)) goto failed;
+    if ((wanted_video_condition && !h3_gpu_tensor_write_f32_range(
+             dit->video_input, 0, condition_video_rows,
+             wanted_video_condition)) ||
+        (wanted_audio_condition && !h3_gpu_tensor_write_f32_range(
+             dit->audio_input, 0, condition_audio_rows,
+             wanted_audio_condition))) {
+        fail(error, error_size, "cannot write persistent DiT condition rows");
+        goto failed;
+    }
+    h3_gpu_profile_mark(dit->gpu, "load");
+    return dit;
+failed:
+    h3_dit_free(dit);
+    return NULL;
+}
+
+void h3_dit_core_abandon(h3_dit_core *core) {
+    if (!core) return;
+    h3_dit_free(core->dit);
+    free(core);
+}
+
 static h3_dit *load_dit(const char *weight_directory,
                         const char *shader_source_path,
                         const h3_text_embedding *text,
@@ -1584,118 +1858,30 @@ static h3_dit *load_dit(const char *weight_directory,
                         h3_dit_progress progress, void *progress_opaque,
                         char *error, size_t error_size) {
     if (error && error_size) error[0] = '\0';
-    if (!weight_directory || !shader_source_path || !layout || !sigmas ||
-        (ssd_streaming != 0 && ssd_streaming != 1) ||
-        !isfinite(spatial_rope_scale) || spatial_rope_scale <= 0.0f ||
-        active_blocks < H3_DIT_BLOCKS / 2 ||
-        active_blocks > H3_DIT_BLOCKS || core_reuse_interval < 1 ||
-        core_reuse_interval > 6) {
+    if (!text || !layout || !sigmas) {
         fail(error, error_size, "invalid DiT load arguments");
         return NULL;
     }
-    h3_dit *dit = calloc(1, sizeof(*dit));
-    if (!dit) {
-        fail(error, error_size, "out of memory creating DiT model");
-        return NULL;
-    }
-    dit->fused_mlp = getenv("H3_DISABLE_FUSED_MLP") == NULL;
-    /* The released final heads are F32, but their inputs are already BF16.
-     * Converting these small weights once selects the Iris-derived tiled
-     * linear and eliminates two full-width casts plus the scalar F32 kernel.
-     * Keep the old path available for close-reference diagnosis. */
-    dit->bf16_final = getenv("H3_DIT_F32_FINAL") == NULL;
-    dit->core_reuse_interval = core_reuse_interval;
-    dit->ssd_streaming = ssd_streaming;
-    dit->spatial_rope_scale = spatial_rope_scale;
-    configure_active_blocks(dit, active_blocks);
-    if (!copy_layout(dit, layout, error, error_size) ||
-        !validate_layout(dit, text, error, error_size) ||
-        !configure_token_reduction(dit, token_reduction,
-                                   error, error_size)) goto failed;
-    size_t wanted_video_condition =
-        (size_t)dit->video_condition_rows * VIDEO_PATCH;
-    size_t wanted_audio_condition =
-        (size_t)dit->audio_condition_rows * AUDIO_CHANNELS;
-    if (condition_video_elements != wanted_video_condition ||
-        condition_audio_elements != wanted_audio_condition ||
-        (wanted_video_condition && !condition_video_rows) ||
-        (wanted_audio_condition && !condition_audio_rows)) {
-        fail(error, error_size,
-             "condition row elements do not match the packed DiT layout");
-        goto failed;
-    }
-    dit->sigmas = *sigmas;
-    dit->weights = h3_weight_store_open(weight_directory, error, error_size);
-    if (!dit->weights) goto failed;
-    dit->gpu = h3_gpu_create(shader_source_path, error, error_size);
-    if (!dit->gpu) goto failed;
-    dit->nax_mlp = dit->fused_mlp && h3_gpu_has_nax_mlp(dit->gpu);
-    dit->int8_mlp = !dit->ssd_streaming && dit->fused_mlp &&
-                    !use_slower_bf16_mlp &&
-                    h3_gpu_has_int8_mlp(dit->gpu);
-    dit->int8_qkv = !dit->ssd_streaming && !use_slower_bf16_qkv &&
-                    dit->sequence >= 128 &&
-                    h3_gpu_has_int8_mlp(dit->gpu);
-    dit->int8_attention_out = !dit->ssd_streaming &&
-                              !use_slower_bf16_attention_output &&
-                              dit->sequence >= 128 &&
-                              h3_gpu_has_int8_mlp(dit->gpu);
-    dit->use_slower_row_major_attention_output =
-        use_slower_row_major_attention_output;
-    dit->use_slower_unfused_int8_inputs =
-        use_slower_unfused_int8_inputs;
-    dit->use_slower_unfused_qkv_rope =
-        use_slower_unfused_qkv_rope;
-    dit->use_slower_scalar_qkv_rms = use_slower_scalar_qkv_rms;
-    dit->use_slower_uncached_int8_scales =
-        use_slower_uncached_int8_scales;
-    dit->use_slower_dynamic_fc1_k = use_slower_dynamic_fc1_k;
-    dit->keep_bf16_attention_out = dit->int8_attention_out &&
-        (getenv("H3_INT8_KEEP_BF16_ATTENTION_OUT") ||
-         getenv("H3_BENCH_INT8_ATTENTION_OUT_AB"));
-    dit->keep_bf16_qkv = dit->int8_qkv &&
-        (getenv("H3_INT8_KEEP_BF16_QKV") ||
-         getenv("H3_BENCH_INT8_QKV_AB"));
-    dit->use_slower_grouped_quantizer = use_slower_grouped_quantizer;
-    dit->use_int8_row_fc2 = dit->int8_mlp && use_int8_row_fc2;
-    dit->keep_bf16_mlp = dit->int8_mlp &&
-        (getenv("H3_INT8_KEEP_BF16_MLP") ||
-         getenv("H3_BENCH_INT8_MLP_AB") ||
-         getenv("H3_INT8_MLP_STAGE"));
-    h3_gpu_profile_set_label(dit->gpu, "H3 DiT");
-    report(progress, progress_opaque, "refine text", 0, 1);
-    if (!refine_text(dit, text, error, error_size)) goto failed;
-    report(progress, progress_opaque, "refine text", 1, 1);
-    schedule_progress schedule_state = {progress, progress_opaque};
-    dit->schedule = h3_dit_schedule_precompute(
-        dit->weights, dit->gpu, sigmas, dit->video_condition_rows != 0,
-        dit->audio_condition_rows != 0, schedule_report, &schedule_state,
+    /* The serial form runs the same two steps back to back; the int8 gate is
+     * the finished layout's own sequence length, exactly as before. */
+    h3_dit_core *core = h3_dit_core_start(
+        weight_directory, shader_source_path, sigmas, active_blocks,
+        core_reuse_interval, token_reduction, ssd_streaming,
+        spatial_rope_scale, layout->seq_len >= 128,
+        use_slower_bf16_mlp, use_slower_bf16_qkv,
+        use_slower_bf16_attention_output,
+        use_slower_row_major_attention_output,
+        use_slower_unfused_int8_inputs, use_slower_unfused_qkv_rope,
+        use_slower_scalar_qkv_rms, use_slower_uncached_int8_scales,
+        use_slower_dynamic_fc1_k, use_slower_grouped_quantizer,
+        use_int8_row_fc2, condition_video_elements != 0,
+        condition_audio_elements != 0,
         error, error_size);
-    if (dit->schedule) {
-        configure_gate_ranked_blocks(dit);
-        h3_dit_schedule_prune(dit->schedule, dit->block_active,
-                              H3_DIT_BLOCKS);
-    }
-    if (!dit->schedule || !prepare_rope(dit, error, error_size) ||
-        !prepare_maps(dit, text, error, error_size) ||
-        !prepare_projection_maps(dit, error, error_size) ||
-        !prepare_token_reduction_maps(dit, error, error_size) ||
-        !load_core(dit, progress, progress_opaque, error, error_size) ||
-        !allocate_activations(dit, error, error_size)) goto failed;
-    if ((wanted_video_condition && !h3_gpu_tensor_write_f32_range(
-             dit->video_input, 0, condition_video_rows,
-             wanted_video_condition)) ||
-        (wanted_audio_condition && !h3_gpu_tensor_write_f32_range(
-             dit->audio_input, 0, condition_audio_rows,
-             wanted_audio_condition))) {
-        fail(error, error_size, "cannot write persistent DiT condition rows");
-        goto failed;
-    }
-    h3_gpu_profile_mark(dit->gpu, "load");
-    return dit;
-failed:
-    h3_dit_free(dit);
-    return NULL;
+    if (!core) return NULL;
+    return h3_dit_core_finish(core, text, layout, sigmas,
+                              condition_video_rows, condition_video_elements,
+                              condition_audio_rows, condition_audio_elements,
+                              progress, progress_opaque, error, error_size);
 }
 
 h3_dit *h3_dit_load_t2va(const char *weight_directory,

@@ -73,6 +73,7 @@ typedef struct {
     int active;
     int layer;
     int lanes;
+    int allocated;
     load_context load;
     text_layer_weights weights;
     text_layer_prefetch prefetch[8];
@@ -105,14 +106,6 @@ static void retire_deferred(load_context *load) {
     load->deferred_count = 0;
 }
 
-static h3_gpu_tensor *load_1d(load_context *load, const char *name,
-                              uint64_t width) {
-    uint64_t shape[] = {width};
-    return defer(load, h3_weight_load_bf16(load->store, load->gpu, name, 1,
-                                            shape, load->error,
-                                            load->error_size));
-}
-
 static h3_gpu_tensor *load_2d(load_context *load, const char *name,
                               uint64_t rows, uint64_t columns) {
     uint64_t shape[] = {rows, columns};
@@ -142,47 +135,12 @@ static int text_prefetch_depth(const h3_gpu *gpu) {
     return (int)depth;
 }
 
-static int layer_weights_load(load_context *load, int layer,
-                              text_layer_weights *weights) {
-    char prefix[96];
-    int length = snprintf(prefix, sizeof(prefix),
-                          "model.language_model.layers.%d.", layer);
-    if (length < 0 || (size_t)length >= sizeof(prefix)) {
-        fail(load->error, load->error_size, "cannot format Qwen layer name");
-        return 0;
-    }
-#define LOAD_1D(field, suffix, width) do {                                      \
-    char name[192];                                                             \
-    snprintf(name, sizeof(name), "%s%s", prefix, suffix);                     \
-    weights->field = load_1d(load, name, width);                                \
-    if (!weights->field) return 0;                                              \
-} while (0)
-#define LOAD_2D(field, suffix, rows, columns) do {                              \
-    char name[192];                                                             \
-    snprintf(name, sizeof(name), "%s%s", prefix, suffix);                     \
-    weights->field = load_2d(load, name, rows, columns);                        \
-    if (!weights->field) return 0;                                              \
-} while (0)
-    LOAD_1D(input_norm, "input_layernorm.weight", TEXT_HIDDEN);
-    LOAD_2D(query, "self_attn.q_proj.weight", TEXT_QUERY_DIM, TEXT_HIDDEN);
-    LOAD_2D(key, "self_attn.k_proj.weight", TEXT_KV_DIM, TEXT_HIDDEN);
-    LOAD_2D(value, "self_attn.v_proj.weight", TEXT_KV_DIM, TEXT_HIDDEN);
-    LOAD_1D(query_norm, "self_attn.q_norm.weight", TEXT_HEAD_DIM);
-    LOAD_1D(key_norm, "self_attn.k_norm.weight", TEXT_HEAD_DIM);
-    LOAD_2D(attention_output, "self_attn.o_proj.weight", TEXT_HIDDEN,
-            TEXT_QUERY_DIM);
-    LOAD_1D(post_norm, "post_attention_layernorm.weight", TEXT_HIDDEN);
-    LOAD_2D(gate, "mlp.gate_proj.weight", TEXT_INTERMEDIATE, TEXT_HIDDEN);
-    LOAD_2D(up, "mlp.up_proj.weight", TEXT_INTERMEDIATE, TEXT_HIDDEN);
-    LOAD_2D(down, "mlp.down_proj.weight", TEXT_HIDDEN, TEXT_INTERMEDIATE);
-#undef LOAD_1D
-#undef LOAD_2D
-    return 1;
-}
-
-static h3_gpu_tensor *allocate_bf16(load_context *load, size_t elements) {
-    h3_gpu_tensor *tensor = defer(
-        load, h3_gpu_tensor_new_bf16(load->gpu, elements));
+/* A layer's weight buffers are owned by their prefetch slot (or by the layer
+ * being computed) and reused for every layer that set serves, instead of being
+ * freed and re-allocated per layer.  The set is therefore not registered as a
+ * deferred tensor: only the embedding lookup still uses the deferred path. */
+static h3_gpu_tensor *allocate_bf16_owned(load_context *load, size_t elements) {
+    h3_gpu_tensor *tensor = h3_gpu_tensor_new_bf16(load->gpu, elements);
     if (!tensor) {
         fail(load->error, load->error_size,
              "cannot allocate prefetched Qwen weight: %s",
@@ -191,10 +149,10 @@ static h3_gpu_tensor *allocate_bf16(load_context *load, size_t elements) {
     return tensor;
 }
 
-static int layer_weights_allocate(load_context *load,
-                                  text_layer_weights *weights) {
+static int layer_weights_allocate_owned(load_context *load,
+                                        text_layer_weights *weights) {
 #define ALLOCATE(field, elements) do {                                         \
-    weights->field = allocate_bf16(load, (elements));                          \
+    weights->field = allocate_bf16_owned(load, (elements));                    \
     if (!weights->field) return 0;                                              \
 } while (0)
     ALLOCATE(input_norm, TEXT_HIDDEN);
@@ -210,6 +168,25 @@ static int layer_weights_allocate(load_context *load,
     ALLOCATE(down, (size_t)TEXT_HIDDEN * TEXT_INTERMEDIATE);
 #undef ALLOCATE
     return 1;
+}
+
+static void layer_weights_release(text_layer_weights *weights) {
+#define RELEASE(field) do {                                                    \
+    h3_gpu_tensor_free(weights->field);                                        \
+    weights->field = NULL;                                                     \
+} while (0)
+    RELEASE(input_norm);
+    RELEASE(query);
+    RELEASE(key);
+    RELEASE(value);
+    RELEASE(query_norm);
+    RELEASE(key_norm);
+    RELEASE(attention_output);
+    RELEASE(post_norm);
+    RELEASE(gate);
+    RELEASE(up);
+    RELEASE(down);
+#undef RELEASE
 }
 
 static int read_weight_bf16(const h3_weight_store *store, const char *name,
@@ -310,7 +287,7 @@ static void *layer_prefetch_main(void *opaque) {
 }
 
 static void prefetch_slot_retire(text_prefetch_slot *slot) {
-    if (!slot || !slot->occupied) return;
+    if (!slot) return;
     if (slot->active) {
         for (int lane = 0; lane < slot->lanes; lane++) {
             if (slot->started[lane])
@@ -318,6 +295,7 @@ static void prefetch_slot_retire(text_prefetch_slot *slot) {
         }
     }
     retire_deferred(&slot->load);
+    if (slot->allocated) layer_weights_release(&slot->weights);
     memset(slot, 0, sizeof(*slot));
 }
 
@@ -326,7 +304,11 @@ static int prefetch_slot_start(text_prefetch_slot *slot,
                                int layer, int lanes,
                                char *error, size_t error_size) {
     if (!slot || slot->occupied || lanes < 1 || lanes > 8) return 0;
+    text_layer_weights owned = slot->weights;
+    int allocated = slot->allocated;
     memset(slot, 0, sizeof(*slot));
+    slot->weights = owned;
+    slot->allocated = allocated;
     slot->occupied = 1;
     slot->active = 1;
     slot->layer = layer;
@@ -335,9 +317,12 @@ static int prefetch_slot_start(text_prefetch_slot *slot,
     slot->load.gpu = gpu;
     slot->load.error = error;
     slot->load.error_size = error_size;
-    if (!layer_weights_allocate(&slot->load, &slot->weights)) {
-        prefetch_slot_retire(slot);
-        return 0;
+    if (!slot->allocated) {
+        slot->allocated = 1;
+        if (!layer_weights_allocate_owned(&slot->load, &slot->weights)) {
+            prefetch_slot_retire(slot);
+            return 0;
+        }
     }
     for (int lane = 0; lane < lanes; lane++) {
         text_layer_prefetch *prefetch = &slot->prefetch[lane];
@@ -381,10 +366,17 @@ static int prefetch_slot_take(text_prefetch_slot *slot,
             return 0;
         }
     }
-    *load = slot->load;
-    *weights = slot->weights;
-    slot->load.deferred_count = 0;
+    /* The caller's set is free: the layer that used it was submitted and the
+     * GPU finished it before this take.  Hand it to the slot as its spare so
+     * the restart refills it, and give the caller the set the lanes just
+     * finished writing.  Same bytes, same kernels, no per-layer allocation. */
+    text_layer_weights filled = slot->weights;
+    text_layer_weights spare = *weights;
     memset(slot, 0, sizeof(*slot));
+    slot->weights = spare;
+    slot->allocated = 1;
+    *weights = filled;
+    load->deferred_count = 0;
     return 1;
 }
 
@@ -524,6 +516,15 @@ static int text_encode_bf16_impl(
     }
     h3_gpu_profile_set_label(gpu, "Qwen text encoder");
     load_context load = {store, gpu, {NULL}, 0, error, error_size};
+    /* One weight-buffer set per prefetch slot plus one for the layer being
+     * computed.  Both are allocated once for the whole encode, so the 50
+     * layers reuse a handful of sets instead of faulting in ~47 GiB of fresh
+     * pages one layer at a time. */
+    text_prefetch_slot slots[6];
+    int prefetch_depth = 0;
+    text_layer_weights weights;
+    memset(slots, 0, sizeof(slots));
+    memset(&weights, 0, sizeof(weights));
     uint32_t tokens = (uint32_t)token_count;
     size_t hidden_count = token_count * TEXT_HIDDEN;
     size_t query_count = token_count * TEXT_QUERY_DIM;
@@ -647,12 +648,12 @@ static int text_encode_bf16_impl(
 
     int prefetch_threads = text_prefetch_threads();
     int prefetch_layers = prefetch_threads > 0 && layer_count > 1;
-    int prefetch_depth = prefetch_layers ? text_prefetch_depth(gpu) : 0;
-    text_prefetch_slot slots[6];
-    memset(slots, 0, sizeof(slots));
-    text_layer_weights weights;
-    memset(&weights, 0, sizeof(weights));
-    if (!layer_weights_load(&load, 0, &weights)) goto cleanup;
+    prefetch_depth = prefetch_layers ? text_prefetch_depth(gpu) : 0;
+    if (!layer_weights_allocate_owned(&load, &weights) ||
+        !layer_weights_read_lane(store, 0, &weights, 0, 1,
+                                 error, error_size)) {
+        goto cleanup;
+    }
     int next_prefetch_layer = 1;
     for (int index = 0;
          index < prefetch_depth && next_prefetch_layer < layer_count;
@@ -688,7 +689,6 @@ static int text_encode_bf16_impl(
         if (progress) progress(layer + 1, TEXT_LAYERS, progress_opaque);
         if (layer + 1 >= layer_count) continue;
 
-        memset(&weights, 0, sizeof(weights));
         if (prefetch_layers) {
             text_prefetch_slot *next = NULL;
             for (int index = 0; index < prefetch_depth; index++) {
@@ -716,7 +716,8 @@ static int text_encode_bf16_impl(
                 }
                 next_prefetch_layer++;
             }
-        } else if (!layer_weights_load(&load, layer + 1, &weights)) {
+        } else if (!layer_weights_read_lane(store, layer + 1, &weights, 0, 1,
+                                            error, error_size)) {
             goto cleanup;
         }
     }
@@ -750,6 +751,8 @@ cleanup:
     ok = 0;
 finished:
     retire_deferred(&load);
+    prefetch_slots_retire(slots, prefetch_depth);
+    layer_weights_release(&weights);
     for (size_t index = 0; index < sizeof(activations) / sizeof(*activations);
          index++) {
         h3_gpu_tensor_free(activations[index]);

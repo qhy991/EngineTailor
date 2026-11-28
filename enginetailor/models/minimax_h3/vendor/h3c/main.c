@@ -1,5 +1,6 @@
 #include "h3.h"
 #include "h3_cli.h"
+#include "h3_dit.h"
 #include "h3_host.h"
 #include "h3_terminal.h"
 
@@ -59,6 +60,11 @@ static void usage(const char *program) {
         "      --zoom N           Terminal image zoom (default: 2 for Retina)\n"
         "      --profile          Print per-phase Metal timing and allocation data\n"
         "      --info             Inspect model/device without mapping weights\n"
+        "      --enginetailor-prepare  Write the AdaLN schedule tables and the\n"
+        "                         quantized int8 DiT weights into the current\n"
+        "                         directory, so later runs load them instead of\n"
+        "                         reading the AdaLN and BF16 weight tensors.\n"
+        "                         Needs only -d.\n"
         "  -h, --help             Show this help\n",
         program, program, program);
 }
@@ -251,7 +257,7 @@ int main(int argc, char **argv) {
            OPT_FIRST, OPT_LAST, OPT_REF_IMAGE, OPT_REF_IMAGE_SIZE,
            OPT_REF_VIDEO, OPT_REF_SILENT_VIDEO, OPT_REF_VIDEO_AUDIO,
            OPT_REF_AUDIO, OPT_FRAMES_DIR, OPT_SHOW, OPT_ZOOM,
-           OPT_PROFILE, OPT_INFO };
+           OPT_PROFILE, OPT_INFO, OPT_ENGINETAILOR_PREPARE };
     static const struct option options[] = {
         {"model-dir", required_argument, NULL, 'd'},
         {"prompt", required_argument, NULL, 'p'},
@@ -304,6 +310,7 @@ int main(int argc, char **argv) {
         {"zoom", required_argument, NULL, OPT_ZOOM},
         {"profile", no_argument, NULL, OPT_PROFILE},
         {"info", no_argument, NULL, OPT_INFO},
+        {"enginetailor-prepare", no_argument, NULL, OPT_ENGINETAILOR_PREPARE},
         {"help", no_argument, NULL, 'h'},
         {NULL, 0, NULL, 0}
     };
@@ -317,6 +324,7 @@ int main(int argc, char **argv) {
     int show = 0;
     int profile = 0;
     int info = 0;
+    int prepare = 0;
     int frames_given = 0;
     int seconds_given = 0;
     int seed_given = 0;
@@ -461,12 +469,31 @@ int main(int argc, char **argv) {
                 break;
             case OPT_PROFILE: profile = 1; break;
             case OPT_INFO: info = 1; break;
+            case OPT_ENGINETAILOR_PREPARE: prepare = 1; break;
             default: usage(argv[0]); return 2;
         }
     }
     if (!model_dir) {
         usage(argv[0]);
         return 2;
+    }
+    if (prepare) {
+        char detail[512];
+        char weight_directory[4096];
+        int written = snprintf(weight_directory, sizeof(weight_directory),
+                               "%s/FL2VA/transformer", model_dir);
+        if (written <= 0 || (size_t)written >= sizeof(weight_directory)) {
+            fprintf(stderr, "h3: model directory path is too long\n");
+            return 1;
+        }
+        if (!h3_dit_prepare_schedule(weight_directory, "h3_shaders.metal",
+                                     params.steps, detail, sizeof(detail))) {
+            fprintf(stderr, "h3: prepare stopped: %s\n", detail);
+            return 1;
+        }
+        fprintf(stderr, "h3 diag: adaln tables prepared (%d steps)\n",
+                params.steps);
+        return 0;
     }
     if (frames_given && seconds_given) {
         fprintf(stderr, "h3: --seconds and --frames are mutually exclusive\n");

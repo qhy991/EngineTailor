@@ -75,6 +75,65 @@ h3_dit *h3_dit_load_conditioned(
                          size_t condition_audio_elements,
                          h3_dit_progress progress, void *progress_opaque,
                          char *error, size_t error_size);
+/* Text-independent DiT core. The persistent transformer weights and their int8
+ * quantization do not depend on the text embedding, the packed layout or
+ * anything the layout carries beyond two decisions the caller states up front:
+ * every block is active (`active_blocks == H3_DIT_BLOCKS`) and the packed
+ * sequence reaches the int8 gate (`int8_sequence_ok`, the serial path passes
+ * `layout->seq_len >= 128`). Splitting them out lets a caller run the core on
+ * another thread while the video/vision/text encoders still hold the GPU.
+ *
+ * `h3_dit_core_finish` takes ownership of the core and returns the finished
+ * DiT, or NULL after freeing it. `h3_dit_core_abandon` frees an unfinished
+ * core. The two `h3_dit_load_*` entry points below are exactly
+ * start-then-finish, so every existing caller behaves as it did. */
+typedef struct h3_dit_core h3_dit_core;
+
+h3_dit_core *h3_dit_core_start(const char *weight_directory,
+                               const char *shader_source_path,
+                               const h3_sigma_schedule *sigmas,
+                               unsigned active_blocks,
+                               unsigned core_reuse_interval,
+                               int token_reduction,
+                               int ssd_streaming,
+                               float spatial_rope_scale,
+                               int int8_sequence_ok,
+                               int use_slower_bf16_mlp,
+                               int use_slower_bf16_qkv,
+                               int use_slower_bf16_attention_output,
+                               int use_slower_row_major_attention_output,
+                               int use_slower_unfused_int8_inputs,
+                               int use_slower_unfused_qkv_rope,
+                               int use_slower_scalar_qkv_rms,
+                               int use_slower_uncached_int8_scales,
+                               int use_slower_dynamic_fc1_k,
+                               int use_slower_grouped_quantizer,
+                               int use_int8_row_fc2,
+                               int video_conditioned,
+                               int audio_conditioned,
+                               char *error, size_t error_size);
+
+/* Offline preparation: compute the AdaLN schedule tables for every condition
+ * combination at `steps` and write them into the current directory. A later
+ * process loads the matching one instead of reading the 24 GiB of AdaLN
+ * weights. Nothing here depends on a cell's own inputs. */
+int h3_dit_prepare_schedule(const char *weight_directory,
+                            const char *shader_source_path, int steps,
+                            char *error, size_t error_size);
+
+h3_dit *h3_dit_core_finish(h3_dit_core *core,
+                           const h3_text_embedding *text,
+                           const h3_layout *layout,
+                           const h3_sigma_schedule *sigmas,
+                           const float *condition_video_rows,
+                           size_t condition_video_elements,
+                           const float *condition_audio_rows,
+                           size_t condition_audio_elements,
+                           h3_dit_progress progress, void *progress_opaque,
+                           char *error, size_t error_size);
+
+void h3_dit_core_abandon(h3_dit_core *core);
+
 void h3_dit_free(h3_dit *dit);
 
 /* Reset mutable sampler state and replace seed-dependent condition rows before

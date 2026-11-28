@@ -15,6 +15,12 @@ h3_weight_store *h3_weight_store_open(const char *directory,
                                       char *error, size_t error_size);
 void h3_weight_store_free(h3_weight_store *store);
 size_t h3_weight_store_shards(const h3_weight_store *store);
+/* The directory this store was opened from. A prepared artifact is keyed to the
+ * checkpoint that lives there, so its fingerprint has to name the same files. */
+const char *h3_weight_store_directory(const h3_weight_store *store);
+/* One shard header, in the store's canonical (sorted path) order. */
+const h3_st_header *h3_weight_store_header(const h3_weight_store *store,
+                                           size_t index);
 
 const h3_st_tensor *h3_weight_find(const h3_weight_store *store,
                                    const char *name,

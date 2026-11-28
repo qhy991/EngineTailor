@@ -12,13 +12,19 @@
 #include "h3_video_vae.h"
 #include "h3_vision_encoder.h"
 
+#include <dirent.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <math.h>
+#include <pthread.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
 #include <sys/stat.h>
+#include <time.h>
+#include <unistd.h>
 
 static char h3_global_error[512];
 
@@ -661,6 +667,302 @@ static void h3_dit_progress_bridge(const char *phase, int completed, int total,
     h3_progress_emit(opaque, phase, completed, total);
 }
 
+/* The DiT core load maps 61.7 GiB of BF16 transformer weights and quantizes them
+ * to int8 on the GPU. None of it reads the text embedding, so it can run on its
+ * own thread while the video/vision/text encoders still hold the machine. The
+ * DiT stage owns its own h3_gpu and command queue, so the two never share a
+ * submission, and the int8 bytes are a pure function of the mapped BF16 bytes:
+ * every frame stays byte-identical to the serial order. */
+typedef struct {
+    pthread_t thread;
+    int running;
+    h3_dit_core *core;
+    char error[512];
+    const h3_params *params;
+    const char *weight_directory;
+    const char *shader_source_path;
+    const h3_sigma_schedule *sigmas;
+    unsigned active_blocks;
+    unsigned core_reuse_interval;
+    float spatial_rope_scale;
+    int video_conditioned;
+    int audio_conditioned;
+} h3_dit_prefetch;
+
+static void *h3_dit_prefetch_main(void *opaque) {
+    h3_dit_prefetch *prefetch = opaque;
+    const h3_params *params = prefetch->params;
+    prefetch->core = h3_dit_core_start(
+        prefetch->weight_directory, prefetch->shader_source_path,
+        prefetch->sigmas, prefetch->active_blocks,
+        prefetch->core_reuse_interval, params->token_reduction,
+        params->ssd_streaming, prefetch->spatial_rope_scale,
+        /* `sequence >= 128` was checked against the packed layout before the
+         * thread was started; adding the text rows can only grow the sequence. */
+        1,
+        params->use_slower_bf16_mlp, params->use_slower_bf16_qkv,
+        params->use_slower_bf16_attention_output,
+        params->use_slower_row_major_attention_output,
+        params->use_slower_unfused_int8_inputs,
+        params->use_slower_unfused_qkv_rope,
+        params->use_slower_scalar_qkv_rms,
+        params->use_slower_uncached_int8_scales,
+        params->use_slower_dynamic_fc1_k,
+        params->use_slower_grouped_quantizer, params->use_int8_row_fc2,
+        prefetch->video_conditioned, prefetch->audio_conditioned,
+        prefetch->error, sizeof(prefetch->error));
+    return NULL;
+}
+
+/* Wait for the early core. Returns the unfinished core, or NULL when the thread
+ * could not build one (in which case the caller takes the serial path). */
+static h3_dit_core *h3_dit_prefetch_join(h3_dit_prefetch *prefetch) {
+    if (!prefetch->running) return prefetch->core;
+    prefetch->running = 0;
+    pthread_join(prefetch->thread, NULL);
+    return prefetch->core;
+}
+
+static void h3_dit_prefetch_abandon(h3_dit_prefetch *prefetch) {
+    h3_dit_core_abandon(h3_dit_prefetch_join(prefetch));
+    prefetch->core = NULL;
+}
+
+/* The offline `--enginetailor-prepare` step writes the int8 DiT weights next to
+ * the binary and `h3_dit_load_int8` maps them no-copy. Mapping reads nothing:
+ * the first touch of each page is a major fault, and the GPU pays all of them
+ * inside denoise step 1 while its queues are empty. The page cache drops the
+ * prepared set between processes, so every fresh process re-reads about 18 GiB
+ * from the SSD at fault granularity (16 KiB), which is slower than the drive's
+ * sequential rate and stalls the GPU for seconds.
+ *
+ * The encoders and the DiT load own the first ten seconds of the process and
+ * neither is bound by the drive: the text encoder's weights are already in the
+ * page cache and the DiT core only maps. So a second thread, started with the
+ * DiT core and joined before the DiT is first used, walks the prepared files
+ * and touches one byte per page. It only reads, so every byte the GPU later
+ * sees is the byte the preparer wrote; the walk is abandoned at the join if it
+ * has not finished, and the pages it did touch stay resident. */
+typedef struct {
+    pthread_t thread;
+    int running;
+    volatile int finished;
+    volatile int stop;
+    size_t files;
+    size_t bytes;
+} h3_residency_prefetch;
+
+/* Two ways to ask the kernel for the pages. The model-level screen could not
+ * separate them (RESULT.md §3: denoise 22.38 vs 22.44 s, one cold sample each,
+ * in a regime where other cold reads dominate the window), so the walk itself
+ * was priced on the same cold set (`touchbench.c`, 17.96 GiB, evicted first):
+ *
+ * VERDICT touch: LOSES. One byte per page of a PROT_READ/MAP_PRIVATE mapping
+ *   reads the set at 1.66 GB/s (11.6 s) -- each 16 KiB page is its own fault and
+ *   its own small read. Against the ~8.5 s DiT load window that cannot be
+ *   hidden, and the first `fast` judge trial showed it: the load window grew to
+ *   13.1 s from 8.5 s and the cells came out +1.9% slower.
+ * VERDICT pread: WINS, and is the default. The same set through 8 MiB `pread`
+ *   chunks reads at 13.3 GB/s (1.45 s) -- the drive's sequential rate -- which
+ *   fits inside the window. Same bytes, same page cache, bit-identical output;
+ *   the GPU still takes its own minor faults on first touch (~0.7 s of a warm
+ *   walk), which the warm floor in RESULT.md §4 already includes. */
+#define H3_RESIDENCY_TOUCH 0
+#define H3_RESIDENCY_PREAD 1
+#define H3_RESIDENCY_MODE H3_RESIDENCY_PREAD
+/* The join caps the wait at the slack the DiT load leaves; the walk reads about
+ * 20 GiB and never comes close. */
+#define H3_RESIDENCY_JOIN_MS 3000
+
+static volatile unsigned char h3_residency_sink;
+
+/* The preparer's names, and build.py's product rule: `h3_prep_*` with no dot. */
+static int h3_residency_prepared_name(const char *name) {
+    return name && strncmp(name, "h3_prep_", 8) == 0 &&
+           strchr(name, '.') == NULL;
+}
+
+static size_t h3_residency_touch_file(const char *path,
+                                      const volatile int *stop) {
+    int descriptor = open(path, O_RDONLY | O_CLOEXEC);
+    if (descriptor < 0) return 0;
+    struct stat status;
+    if (fstat(descriptor, &status) != 0 || !S_ISREG(status.st_mode) ||
+        status.st_size <= 0) {
+        close(descriptor);
+        return 0;
+    }
+    size_t length = (size_t)status.st_size;
+#if H3_RESIDENCY_MODE == H3_RESIDENCY_PREAD
+    unsigned char *scratch = malloc(8 * 1024 * 1024);
+    size_t done = 0;
+    if (!scratch) {
+        close(descriptor);
+        return 0;
+    }
+    while (done < length && !*stop) {
+        size_t chunk = length - done < 8 * 1024 * 1024 ? length - done
+                                                       : 8 * 1024 * 1024;
+        ssize_t got = pread(descriptor, scratch, chunk, (off_t)done);
+        if (got <= 0) break;
+        done += (size_t)got;
+        h3_residency_sink = scratch[0];
+    }
+    free(scratch);
+    close(descriptor);
+    return done;
+#else
+    void *mapping = mmap(NULL, length, PROT_READ, MAP_PRIVATE, descriptor, 0);
+    close(descriptor);
+    if (mapping == MAP_FAILED) return 0;
+    long page = sysconf(_SC_PAGESIZE);
+    size_t stride = page > 0 ? (size_t)page : 16384;
+    const volatile unsigned char *bytes = mapping;
+    for (size_t offset = 0; offset < length && !*stop; offset += stride)
+        h3_residency_sink = (unsigned char)(h3_residency_sink ^ bytes[offset]);
+    munmap(mapping, length);
+    return length;
+#endif
+}
+
+static void *h3_residency_prefetch_main(void *opaque) {
+    h3_residency_prefetch *state = opaque;
+    DIR *directory = opendir(".");
+    if (directory) {
+        struct dirent *entry;
+        while (!state->stop && (entry = readdir(directory)) != NULL) {
+            size_t bytes;
+            if (!h3_residency_prepared_name(entry->d_name)) continue;
+            bytes = h3_residency_touch_file(entry->d_name, &state->stop);
+            if (bytes) {
+                state->files++;
+                state->bytes += bytes;
+            }
+        }
+        closedir(directory);
+    }
+    if (state->bytes)
+        fprintf(stderr, "h3 diag: prepared weights resident %.2f GiB\n",
+                (double)state->bytes / 1073741824.0);
+    state->finished = 1;
+    return NULL;
+}
+
+/* Wait for the walk, but never past H3_RESIDENCY_JOIN_MS: whatever is still
+ * cold at the join is cheaper to leave to the GPU's own faults than to delay
+ * denoise. Called on the success path and from cleanup, so it must be safe
+ * when the thread never started. */
+static void h3_residency_prefetch_join(h3_residency_prefetch *state) {
+    if (!state->running) return;
+    state->running = 0;
+    for (unsigned waited = 0; waited < H3_RESIDENCY_JOIN_MS && !state->finished;
+         waited += 5) {
+        struct timespec pause;
+        pause.tv_sec = 0;
+        pause.tv_nsec = 5 * 1000 * 1000;
+        nanosleep(&pause, NULL);
+    }
+    state->stop = 1;
+    pthread_join(state->thread, NULL);
+}
+
+/* The video VAE condition encode of an image anchor (fl2va) reads only its own
+ * `condition_pixels` entry and writes only its own rows of
+ * `condition_video_rows`. Nothing reads those rows before the DiT finish step,
+ * and the VAE encoder builds its own `h3_gpu` and command queue, so the loop can
+ * run on a second thread while the Qwen vision and text encoders own the calling
+ * thread. It is the same loop, the same kernels, the same inputs in the same
+ * order: every byte of the rows is the byte the serial loop produced.
+ *
+ * Only the image-anchor case is overlapped. A video reference (ref2va) re-reads
+ * `condition_pixels` block by block while its own loop runs, and the pixel
+ * buffers are owned by the caller, so those paths keep the serial order.
+ *
+ * Joined before `condition_video_rows` is first read, and again from `cleanup`,
+ * so the thread can never outlive the buffers it writes. It emits no progress
+ * of its own (`h3_progress_emit` is not thread-safe): the caller reports the
+ * stage after the join. */
+typedef struct {
+    pthread_t thread;
+    int running;
+    int ok;
+    char error[512];
+    const char *weight_directory;
+    const char *shader_source_path;
+    float **condition_pixels;
+    const int *condition_frames;
+    const int *condition_heights;
+    const int *condition_widths;
+    size_t visual_count;
+    float *condition_video_rows;
+    size_t condition_video_elements;
+    const volatile int *progress_cancelled;
+} h3_condition_encode;
+
+static void *h3_condition_encode_main(void *opaque) {
+    h3_condition_encode *job = opaque;
+    size_t condition_offset = 0;
+    for (size_t image = 0; image < job->visual_count; image++) {
+        int image_latent_w, image_latent_h;
+        h3_latent_canvas(job->condition_widths[image],
+                         job->condition_heights[image],
+                         &image_latent_w, &image_latent_h);
+        int image_latent_t =
+            h3_video_encoder_latent_t(job->condition_frames[image]);
+        size_t row_elements = (size_t)image_latent_t *
+                              (size_t)image_latent_h *
+                              (size_t)image_latent_w / 4 * 96;
+        h3_video_latent latent;
+        memset(&latent, 0, sizeof(latent));
+        if (!h3_video_vae_encode(
+                job->weight_directory, job->shader_source_path,
+                job->condition_pixels[image], job->condition_frames[image],
+                job->condition_heights[image], job->condition_widths[image],
+                NULL, NULL, &latent, job->error, sizeof(job->error))) {
+            h3_video_latent_free(&latent);
+            return NULL;
+        }
+        if (latent.time != image_latent_t ||
+            latent.height != image_latent_h ||
+            latent.width != image_latent_w) {
+            h3_video_latent_free(&latent);
+            snprintf(job->error, sizeof(job->error),
+                     "visual condition VAE produced unexpected latent geometry");
+            return NULL;
+        }
+        float *rows = job->condition_video_rows + condition_offset;
+        if (!h3_dit_patchify_video(
+                latent.values, 24, image_latent_t,
+                image_latent_h, image_latent_w,
+                rows, row_elements)) {
+            h3_video_latent_free(&latent);
+            snprintf(job->error, sizeof(job->error),
+                     "cannot patchify visual condition latent");
+            return NULL;
+        }
+        h3_video_latent_free(&latent);
+        condition_offset += row_elements;
+        if (job->progress_cancelled && *job->progress_cancelled) return NULL;
+    }
+    if (condition_offset != job->condition_video_elements) {
+        snprintf(job->error, sizeof(job->error),
+                 "visual condition packing size mismatch");
+        return NULL;
+    }
+    job->ok = 1;
+    return NULL;
+}
+
+/* Only waits for a thread that was started, so it is safe to call from
+ * `cleanup` on every path, including one that never reached the start. The
+ * caller runs `h3_condition_encode_main` inline when the thread could not be
+ * created, which is the stock serial order. */
+static void h3_condition_encode_join(h3_condition_encode *job) {
+    if (!job->running) return;
+    job->running = 0;
+    pthread_join(job->thread, NULL);
+}
+
 static void h3_vae_progress_bridge(int completed, int total, void *opaque) {
     h3_progress_emit(opaque, "video VAE load", completed, total);
 }
@@ -900,6 +1202,15 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
     memset(&text, 0, sizeof(text));
     h3_layout layout;
     memset(&layout, 0, sizeof(layout));
+    h3_sigma_schedule sigmas;
+    h3_dit_prefetch prefetch;
+    memset(&prefetch, 0, sizeof(prefetch));
+    h3_residency_prefetch residency;
+    memset(&residency, 0, sizeof(residency));
+    h3_condition_encode condition_job;
+    memset(&condition_job, 0, sizeof(condition_job));
+    int condition_overlap = 0;
+    int condition_ran = 0;
     h3_dit *dit = NULL;
     h3_video_vae_decoder *preview_decoder = NULL;
     h3_live_preview live_preview;
@@ -931,6 +1242,14 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
     if (!tokenizer_path || !text_path || !dit_path || !vae_path ||
         !audio_vae_path) {
         h3_set_error(ctx, "out of memory resolving generation model paths");
+        goto cleanup;
+    }
+    /* Built here rather than beside the DiT load so the early core can use it:
+     * the serving schedule is a pure function of the requested step count. */
+    float spatial_rope_scale = !params->use_reference_rope &&
+        render_width == 256 && render_height == 256 ? 0.5f : 1.0f;
+    if (!h3_serving_schedule_build(params->steps, &sigmas)) {
+        h3_set_error(ctx, "cannot construct the requested sigma schedule");
         goto cleanup;
     }
     conditioning_key = h3_conditioning_key(
@@ -1259,6 +1578,44 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
         }
     }
 
+    /* Start the text-independent DiT core now, while the video VAE encoder, the
+     * Qwen vision encoder and the Qwen text encoder still have to run. The
+     * probe layout is not the run's layout: it carries a one-token text
+     * segment, so it can only be read for the three layout-derived decisions
+     * the core takes — every block active, the packed sequence reaching the
+     * int8 gate, and whether there are video/audio condition rows at all. Each
+     * of those is unchanged by lengthening the text segment. */
+    if (params->dit_layers == 50 && params->core_reuse == 1 &&
+        !params->token_reduction && !params->ssd_streaming &&
+        !(ctx->cache_enabled && ctx->dit && ctx->dit_key &&
+          !strcmp(ctx->dit_key, prepared_key))) {
+        h3_layout_spec probe_spec = {
+            (int)1, temporal.video_t, latent_h, latent_w, temporal.audio_t,
+            temporal.frame_count, keyframes, keyframe_count,
+            layout_references, ref2va ? params->reference_count : 0};
+        h3_layout probe;
+        memset(&probe, 0, sizeof(probe));
+        if (h3_layout_build(&probe_spec, &probe, detail, sizeof(detail)) &&
+            probe.seq_len >= 128) {
+            prefetch.params = params;
+            prefetch.weight_directory = dit_path;
+            prefetch.shader_source_path = "h3_shaders.metal";
+            prefetch.sigmas = &sigmas;
+            prefetch.active_blocks = (unsigned)params->dit_layers;
+            prefetch.core_reuse_interval = (unsigned)params->core_reuse;
+            prefetch.spatial_rope_scale = spatial_rope_scale;
+            prefetch.video_conditioned = probe.img_cond_rows != 0;
+            prefetch.audio_conditioned = probe.audio_cond_rows != 0;
+            if (pthread_create(&prefetch.thread, NULL, h3_dit_prefetch_main,
+                               &prefetch) == 0)
+                prefetch.running = 1;
+            if (pthread_create(&residency.thread, NULL,
+                               h3_residency_prefetch_main, &residency) == 0)
+                residency.running = 1;
+        }
+        h3_layout_free(&probe);
+    }
+
     if (visual_count) {
         for (size_t image = 0; image < visual_count; image++) {
             int image_latent_w, image_latent_h;
@@ -1286,52 +1643,31 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
             h3_set_error(ctx, "out of memory allocating visual condition rows");
             goto cleanup;
         }
-        size_t condition_offset = 0;
-        for (size_t image = 0; image < visual_count; image++) {
-            int image_latent_w, image_latent_h;
-            h3_latent_canvas(condition_widths[image], condition_heights[image],
-                             &image_latent_w, &image_latent_h);
-            int image_latent_t = h3_video_encoder_latent_t(
-                condition_frames[image]);
-            size_t row_elements = (size_t)image_latent_t *
-                                  (size_t)image_latent_h *
-                                  (size_t)image_latent_w / 4 * 96;
-            h3_video_latent latent;
-            memset(&latent, 0, sizeof(latent));
-            if (!h3_video_vae_encode(
-                    vae_path, "h3_shaders.metal", condition_pixels[image],
-                    condition_frames[image], condition_heights[image],
-                    condition_widths[image],
-                    h3_video_encoder_progress_bridge, &progress,
-                    &latent, detail, sizeof(detail))) {
-                h3_video_latent_free(&latent);
-                h3_set_error(ctx, "%s", detail);
+        condition_job.weight_directory = vae_path;
+        condition_job.shader_source_path = "h3_shaders.metal";
+        condition_job.condition_pixels = condition_pixels;
+        condition_job.condition_frames = condition_frames;
+        condition_job.condition_heights = condition_heights;
+        condition_job.condition_widths = condition_widths;
+        condition_job.visual_count = visual_count;
+        condition_job.condition_video_rows = condition_video_rows;
+        condition_job.condition_video_elements = condition_video_elements;
+        condition_job.progress_cancelled = &progress.cancelled;
+        condition_job.ok = 0;
+        condition_job.error[0] = '\0';
+        condition_ran = 1;
+        if (!ref2va &&
+            pthread_create(&condition_job.thread, NULL,
+                           h3_condition_encode_main, &condition_job) == 0) {
+            condition_overlap = 1;
+            condition_job.running = 1;
+        } else {
+            /* No thread: the stock serial order, same body, same order. */
+            h3_condition_encode_main(&condition_job);
+            if (!condition_job.ok) {
+                h3_set_error(ctx, "%s", condition_job.error);
                 goto cleanup;
             }
-            if (latent.time != image_latent_t ||
-                latent.height != image_latent_h ||
-                latent.width != image_latent_w) {
-                h3_video_latent_free(&latent);
-                h3_set_error(ctx,
-                    "visual condition VAE produced unexpected latent geometry");
-                goto cleanup;
-            }
-            float *rows = condition_video_rows + condition_offset;
-            if (!h3_dit_patchify_video(
-                    latent.values, 24, image_latent_t,
-                    image_latent_h, image_latent_w,
-                    rows, row_elements)) {
-                h3_video_latent_free(&latent);
-                h3_set_error(ctx, "cannot patchify visual condition latent");
-                goto cleanup;
-            }
-            h3_video_latent_free(&latent);
-            condition_offset += row_elements;
-            if (progress.cancelled) goto cleanup;
-        }
-        if (condition_offset != condition_video_elements) {
-            h3_set_error(ctx, "visual condition packing size mismatch");
-            goto cleanup;
         }
         size_t vision_cursor = 0;
         for (size_t image = 0; image < visual_count; image++) {
@@ -1384,8 +1720,11 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
                     if (progress.cancelled) goto cleanup;
                 }
             }
-            free(condition_pixels[image]);
-            condition_pixels[image] = NULL;
+            /* The background condition encode still reads this buffer. */
+            if (!condition_overlap) {
+                free(condition_pixels[image]);
+                condition_pixels[image] = NULL;
+            }
             if (progress.cancelled) goto cleanup;
         }
         if (vision_cursor != vision_output_count) {
@@ -1424,6 +1763,24 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
             goto cleanup;
         }
     }
+    /* `condition_video_rows` is first read by the conditioning cache, the
+     * seeded augmentation and then the DiT finish, so the overlapped condition
+     * encode has to be complete (and its pixel buffers released) here. */
+    h3_condition_encode_join(&condition_job);
+    /* The background thread emits no progress; report the stage once, here. */
+    if (condition_ran)
+        h3_video_encoder_progress_bridge((int)visual_count, (int)visual_count,
+                                         &progress);
+    if (condition_overlap) {
+        for (size_t image = 0; image < visual_count; image++) {
+            free(condition_pixels[image]);
+            condition_pixels[image] = NULL;
+        }
+        if (!condition_job.ok && !progress.cancelled) {
+            h3_set_error(ctx, "%s", condition_job.error);
+            goto cleanup;
+        }
+    }
     conditioned = visual_count != 0 || condition_audio_elements != 0;
     if (ctx->cache_enabled) {
         if (!h3_conditioning_cache_store(
@@ -1455,13 +1812,12 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
         h3_set_error(ctx, "%s", detail);
         goto cleanup;
     }
-    h3_sigma_schedule sigmas;
-    if (!h3_serving_schedule_build(params->steps, &sigmas)) {
-        h3_set_error(ctx, "cannot construct the requested sigma schedule");
-        goto cleanup;
-    }
-    float spatial_rope_scale = !params->use_reference_rope &&
-        render_width == 256 && render_height == 256 ? 0.5f : 1.0f;
+    /* Join the early core before anything touches the DiT. A NULL here means
+     * the thread could not build one, and the serial path below runs instead. */
+    h3_dit_core *early_core = h3_dit_prefetch_join(&prefetch);
+    /* The two waits overlap: the DiT core is still finishing while the last of
+     * the prepared set becomes resident. */
+    h3_residency_prefetch_join(&residency);
     if (ctx->cache_enabled && ctx->dit && ctx->dit_key &&
         !strcmp(ctx->dit_key, prepared_key)) {
         dit = ctx->dit;
@@ -1474,6 +1830,13 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
             goto cleanup;
         }
         fprintf(stderr, "h3: prepared DiT cache hit\n");
+    } else if (early_core) {
+        dit = h3_dit_core_finish(
+            early_core, &text, &layout, &sigmas,
+            condition_video_rows, condition_video_elements,
+            condition_audio_rows, condition_audio_elements,
+            h3_dit_progress_bridge, &progress, detail, sizeof(detail));
+        prefetch.core = NULL;
     } else if (conditioned) {
         dit = h3_dit_load_conditioned(
             dit_path, "h3_shaders.metal", &text, &layout, &sigmas,
@@ -1690,6 +2053,11 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
     result->seed = params->seed;
 
 cleanup:
+    /* Every path, errors and cancellation included, must wait for the
+     * condition thread before its output rows and pixel buffers are freed. */
+    h3_condition_encode_join(&condition_job);
+    h3_residency_prefetch_join(&residency);
+    h3_dit_prefetch_abandon(&prefetch);
     free(conditioning_key);
     free(prepared_key);
     free(decoder_key);

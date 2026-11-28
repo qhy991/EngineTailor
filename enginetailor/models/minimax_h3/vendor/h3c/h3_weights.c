@@ -9,6 +9,7 @@
 struct h3_weight_store {
     h3_st_header *headers;
     size_t count;
+    char *directory;
 };
 
 static void fail(char *error, size_t error_size, const char *format, ...) {
@@ -91,13 +92,16 @@ h3_weight_store *h3_weight_store_open(const char *directory,
         free_paths(paths, count);
         return NULL;
     }
+    store->directory = malloc(strlen(directory) + 1);
     store->headers = calloc(count, sizeof(*store->headers));
-    if (!store->headers) {
+    if (!store->directory || !store->headers) {
         fail(error, error_size, "out of memory allocating weight headers");
+        free(store->directory);
         free(store);
         free_paths(paths, count);
         return NULL;
     }
+    memcpy(store->directory, directory, strlen(directory) + 1);
     store->count = count;
     for (size_t index = 0; index < count; index++) {
         char detail[384];
@@ -118,12 +122,23 @@ void h3_weight_store_free(h3_weight_store *store) {
     for (size_t index = 0; index < store->count; index++) {
         h3_st_free_header(&store->headers[index]);
     }
+    free(store->directory);
     free(store->headers);
     free(store);
 }
 
 size_t h3_weight_store_shards(const h3_weight_store *store) {
     return store ? store->count : 0;
+}
+
+const char *h3_weight_store_directory(const h3_weight_store *store) {
+    return store ? store->directory : NULL;
+}
+
+const h3_st_header *h3_weight_store_header(const h3_weight_store *store,
+                                           size_t index) {
+    if (!store || index >= store->count) return NULL;
+    return &store->headers[index];
 }
 
 const h3_st_tensor *h3_weight_find(const h3_weight_store *store,

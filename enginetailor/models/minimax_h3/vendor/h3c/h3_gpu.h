@@ -53,6 +53,17 @@ h3_gpu_tensor *h3_gpu_tensor_load_bf16(h3_gpu *gpu, const char *path,
                                        uint64_t file_offset, size_t elements);
 h3_gpu_tensor *h3_gpu_tensor_load_f32(h3_gpu *gpu, const char *path,
                                       uint64_t file_offset, size_t elements);
+/* Map a page-aligned region of any regular file as a zero-copy shared Metal
+ * buffer of `dtype` (I8 or F32). The BF16 loader only zero-copies paths under a
+ * model directory; prepared artifacts live in the build tree, so a runtime that
+ * loads them asks for the mapping explicitly. The region must start on a page
+ * boundary. */
+h3_gpu_tensor *h3_gpu_tensor_map_region(h3_gpu *gpu, const char *path,
+                                        uint64_t file_offset, size_t elements,
+                                        h3_gpu_dtype dtype);
+/* Read raw int8 elements out of a shared buffer (host-visible on this device). */
+int h3_gpu_tensor_read_i8(const h3_gpu_tensor *tensor, int8_t *values,
+                          size_t elements);
 /* Fill an existing shared BF16 buffer from a file. The tensor and its
  * accounting are unchanged, so this may run on an I/O thread while another
  * tensor is in flight on the GPU. */
