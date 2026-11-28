@@ -524,6 +524,27 @@ Tasks dispatched on the unmoved base (`507f744e`, tree = baseline) use the judge
   5. recipes, EXPERIENCE and the closure report;
   6. `stop-early` (open: the parked memory-type candidate).
 
+### Update 2026-11-28T00:40Z — last two levers closed with evidence; final qualification dispatched
+
+- **`process-startup-compile-a`: STOP (measured).** The shared library and pipeline cache is byte-exact and gives
+  4.9–6.8 s per cell locally, but ≤ 0.2 s in the judge (fast trials 21 and 22).
+  - The DiT core's compile was already hidden (join wait 0.000 s).
+  - Post-denoise context creation is cheap in the judged protocol.
+  - Recipe `local-paired-setup-gains-do-not-transfer-to-judge`.
+- **`kernel-census-a`: STOP (read-only).** Per-dispatch GPU timestamps, with no reordering.
+  - A denoise step is 73.7% int8 NAX GEMM, 23.7% MPSGraph SDPA, 2.8% glue (already fused) and ≈ 0 idle. The exact
+    fusion plus idle ceiling is **0.005% of the suite**.
+  - The video VAE decode is 95.8% MPSGraph, with no adjacent glue chains.
+  - All runs were exact. The probe effect was −1.1%, i.e. none.
+  - `denoise-exact-kernels` → skip_ceiling_below_bar. Reopen with Layer T, or with attention moved out of MPSGraph.
+- **`layer-t-gate`** → deferred_out_of_scope. Calibration, review and a consumer do not fit in the remaining
+  10.5 h with the qualification reserve. It is the only remaining large lever: non-exact SDPA, W8A8 and VAE kernels.
+- **Recipes:** 5 new recipes (commit `c027c2ea`) and 2 transfer lines. `recipe_browser --check` reports 0 errors.
+- **`final-qualification-a` dispatched 00:38Z** on the exact tip `fa12c653` (R = trial 20): full + milestone. A retry
+  is allowed only on NO_RESULT.
+- **Frontier after qualification.** Every direction is closed except `prepared-weight-memory-type` (parked). So the
+  closure is `stop-early` (stopped_incomplete), not `close-frontier`.
+
 ## Directions (registered with `cli set-direction`)
 
 | id | status | lever | share / ceiling | depends on |
@@ -537,10 +558,10 @@ Tasks dispatched on the unmoved base (`507f744e`, tree = baseline) use the judge
 | `dit-adaln-schedule-offline` | **tested_win** (trial 7, inc −9.56%) | offline AdaLN tables via judge prepare step | ~5 s/cell of core; 24 GiB less IO | dit-load-weight-prep |
 | `int8-residency-prefetch` | **tested (ENABLE)** (trial 12, inc −2.02%) | background prefetch of the prepared set | ~13 s (~5%) denoise penalty | — |
 | `fl2va-encoder-overlap` | **tested (ENABLE)** (trial 14, inc −4.09%) | VAE/vision encoders concurrent with the text encoder | 4.6% | dit-load-weight-prep |
-| `denoise-exact-kernels` | todo | census first, then exact same-order glue cuts | 46.3% phase | — |
-| `process-startup-compile` | in_progress (`process-startup-compile-a`) | one shared Metal context / background compile | ≤ ~1.6% | — |
-| `layer-t-gate` | todo | teacher-forced per-step DiT gate (infra), which would open non-exact kernels | 46.3% phase | — |
-| `final-qualification` | todo | archive-only full trial at the tip, plus the milestone | — | — |
+| `denoise-exact-kernels` | **skip_ceiling_below_bar** (census: exact ceiling 0.005%) | census first, then exact same-order glue cuts | 46.3% phase | — |
+| `process-startup-compile` | **tested_stop** (judged ≤ 0.2 s) | one shared Metal context / background compile | ≤ ~1.6% | — |
+| `layer-t-gate` | **deferred_out_of_scope** | teacher-forced per-step DiT gate (infra), which would open non-exact kernels | 46.3% phase | — |
+| `final-qualification` | in_progress (`final-qualification-a`) | archive-only full trial at the tip, plus the milestone | — | — |
 | `audio-vae-encoding` | skip_ceiling_below_bar | — | 0.6% < 2% (OBJECTIVE falsifier) | — |
 | `ane-dit-offload` | skip_contract_forbidden | — | ANE is FP16-only; Layer E | — |
 | `w8a8-beyond-fc2` | skip_contract_forbidden | — | Layer N unusable | — |
@@ -588,5 +609,7 @@ Serial tasks, one GPU. A candidate task runs about 3.5 h including ~40 min of ju
 | prepared-weight-buffers-a | rlar | flash + opus-high | 30 | (hmz receipt) | ~35 (trials 17+18) | REJECTED (s4 non-exact); archived evidence-only; tag kept |
 | determinism-s4-a | ralph_loop | flash | 15 | (hmz receipt) | ~50 (28 local runs) | STOP (no reproduction); archived evidence-only |
 | text-encoder-buffers-a | rlar | flash + opus-high | 30 | (hmz receipt) | ~36 (trials 19+20) | **ENABLE merged** inc −2.42% (−28.14% vs baseline) |
-| process-startup-compile-a | rlar | flash + opus-high | 30 | — | — | running (23:05Z) |
+| process-startup-compile-a | rlar | flash + opus-high | 30 | (hmz receipt) | ~25 (trials 21+22) | STOP (measured); archived evidence-only |
+| kernel-census-a | ralph_loop | flash | 15 | (hmz receipt) | ~10 (4 local runs) | STOP (census); archived evidence-only |
+| final-qualification-a | ralph_loop | flash | 12 | — | ~45 (full + milestone) | running (00:38Z) |
 | dit-load-prep-b | rlar | actor flash, reviewer opus-high | 30 | (hmz receipt pending) | ~45 (local A/B 12 runs + diag; judge 0) | STOP/gate FAIL — judge defect; mechanism screened −12.5% (3 cells), retained |
