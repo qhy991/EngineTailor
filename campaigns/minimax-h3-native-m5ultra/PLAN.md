@@ -633,6 +633,7 @@ Serial tasks, one GPU. A candidate task runs about 3.5 h including ~40 min of ju
   plan record bound to `-a` exists and stays undispatched. The template was fixed the same way.
 - Economics: candidate tasks run `rlar` with actor `flash` and reviewer `opus-high`, `hmz_max_cost` 30
   (owner note §3). Escalate a task to `kimi` only after two reviews name the same misunderstanding.
+- 2026-11-28 (owner, second decision): option B, a production-shape judge set. Manager composition: admission = p4-water-362 × 1 + m4 × 2 + untimed s1-22 warm; p1-establish-243 only at qualification. Estimated 362-frame run ≈ 76 min (owner reference 61 min/pair is linear, ≈ 2.5× low); admission ≈ 3.2 h. Proposal revision 2 delivered; no budget opened. See `OWNER-DECISION-20261128b-option-B.md`.
 
 ## Spend
 

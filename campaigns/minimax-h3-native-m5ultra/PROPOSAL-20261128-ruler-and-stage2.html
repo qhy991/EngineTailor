@@ -3,7 +3,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@500;700&family=Noto+Sans+SC:wght@400;600;700&family=Space+Grotesk:wght@600;700&display=swap">
 <style>
-/* Layout: one reading column, a review memo. Conclusions first; parts A → B → C follow the owner's order (diagnosis, ruler, stage 2). */
+/* One reading column, a review memo. Conclusions first; then cost, composition, dependencies, ledger, stage 2, decisions. */
 :root{
   --paper:#f5f6f8; --sheet:#ffffff; --ink:#15181d; --muted:#596170; --rule:#d8dce3; --soft:#eceef2;
   --tally:#b8432d; --tally-soft:#f7e3de; --code:#eef0f4;
@@ -21,14 +21,14 @@
   --tally:#e2785f; --tally-soft:#3a2420; --code:#23272d;
   --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; --surface:#1a1d21; color-scheme:dark}
 body{background:var(--paper);color:var(--ink);font:15px/1.7 var(--f-body)}
-.wrap{max-width:880px;margin:0 auto;padding-block:32px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:28px}
+.wrap{max-width:900px;margin:0 auto;padding-block:32px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:28px}
 header{display:grid;gap:10px}
 .eyebrow{font:600 12px/1.4 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 h1{font:700 30px/1.25 var(--f-display);margin:0;text-wrap:balance}
 h2{font:700 21px/1.35 var(--f-display);margin:0;text-wrap:balance}
 h3{font:600 16px/1.4 var(--f-display);margin:18px 0 4px}
 p{margin:0}
-.lede{color:var(--muted);max-width:68ch}
+.lede{color:var(--muted);max-width:70ch}
 .status{display:flex;flex-wrap:wrap;gap:8px}
 .pill{font:600 12px/1 var(--f-mono);padding:6px 9px;border-radius:999px;background:var(--soft);color:var(--muted)}
 .pill.tally{background:var(--tally-soft);color:var(--tally)}
@@ -43,164 +43,317 @@ section{background:var(--sheet);border:1px solid var(--rule);border-radius:10px;
 .cap{font-size:13px;color:var(--muted)}
 .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--muted)}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.legend i.ln{width:22px;height:0;border-radius:0;border-top:2px solid var(--s1);vertical-align:4px}
+.legend i.ln.dash{border-top-style:dashed}
+.legend i.ln.solid{border-top-color:var(--s2)}
+.legend i.dt{width:10px;height:10px;border-radius:50%;background:var(--ink)}
 svg text{font-family:var(--f-body)}
 .tick{font-size:11px;fill:var(--muted)}
 .rlab{font-size:13px;fill:var(--ink);font-weight:600}
+.rlab.pick{fill:var(--tally)}
 .rsub{font-size:11px;fill:var(--muted)}
-.val{font-size:13px;fill:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.val{font-size:12px;fill:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
 .seg{font-size:12px;fill:#ffffff;font-weight:700}
 .segk{font-size:12px;fill:#15181d;font-weight:700}
-.note{font-size:12px;fill:var(--muted)}
 .axl{font-size:12px;fill:var(--muted)}
 .ptl{font-size:13px;fill:var(--ink);font-weight:600}
-.roofl{font-size:11px;fill:var(--muted)}
 .grid{stroke:var(--rule);stroke-width:1}
+.mark{stroke:var(--muted);stroke-width:1;stroke-dasharray:2 4}
+.leader{stroke:var(--muted);stroke-width:1}
+.band{fill:var(--s2);opacity:.18}
+.mod{fill:none;stroke:var(--s2);stroke-width:2}
+.lin{fill:none;stroke:var(--s1);stroke-width:2;stroke-dasharray:6 5}
+.dot{fill:var(--ink);stroke:var(--surface);stroke-width:2}
+.hit{fill:transparent}
 .roof-b{fill:none;stroke:var(--muted);stroke-width:2}
-.roof-i{fill:none;stroke:var(--muted);stroke-width:2;stroke-dasharray:6 5}
-.ring{stroke:var(--surface);stroke-width:2}
-.hollow{fill:var(--surface);stroke-width:2.5}
-.arrow{stroke:var(--s3);stroke-width:2;stroke-dasharray:3 3}
-.hatch-bg{fill:var(--surface)}
-.hatch-ln{stroke:var(--s1);stroke-width:2.4}
-rect.est{stroke:var(--s1);stroke-width:1.2}
 .tablewrap{overflow-x:auto;min-width:0}
 table{border-collapse:collapse;width:100%;font-size:13.5px}
 th,td{padding:8px 10px;border-bottom:1px solid var(--rule);text-align:left;vertical-align:top}
 th{font:600 12px/1.4 var(--f-mono);color:var(--muted);letter-spacing:.03em}
 td.muted,.muted{color:var(--muted)}
 tr.hl td{background:var(--soft)}
-td.barcol{width:22%}
-.mini{display:block;height:8px;border-radius:4px;background:var(--s1)}
 code,.mono{font-family:var(--f-mono);font-size:12.5px;background:var(--code);padding:1px 5px;border-radius:4px}
+pre{font-family:var(--f-mono);font-size:12.5px;line-height:1.6;background:var(--code);padding:12px 14px;border-radius:8px;margin:0;overflow-x:auto}
 details{border-top:1px solid var(--rule);padding-top:10px}
 summary{cursor:pointer;font-weight:600;color:var(--ink)}
 summary:focus-visible,a:focus-visible{outline:2px solid var(--tally);outline-offset:2px}
 details[open] summary{margin-bottom:10px}
-.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
-.cols>div{min-width:0}
-.box{border:1px solid var(--rule);border-radius:8px;padding:14px;display:grid;gap:6px}
-.box.pick{border-color:var(--tally)}
-.tag{font:600 11px/1 var(--f-mono);color:var(--tally);letter-spacing:.06em}
 ol.steps{margin:0;padding-left:1.4em;display:grid;gap:8px}
 ul{margin:0;padding-left:1.2em;display:grid;gap:6px}
 .decide{display:grid;gap:10px}
 .decide>div{display:grid;grid-template-columns:3.2em 1fr;gap:8px;align-items:start;border-bottom:1px solid var(--rule);padding-bottom:10px}
 .decide .id{font:700 13px/1.6 var(--f-mono);color:var(--tally)}
+.who{font:600 11px/1 var(--f-mono);padding:3px 6px;border-radius:4px;background:var(--soft);color:var(--muted);white-space:nowrap}
+.who.owner{background:var(--tally-soft);color:var(--tally)}
 @media (max-width:560px){h1{font-size:24px}section{padding-left:16px;padding-right:16px}}
-@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
 </style>
 <div class="wrap">
 <header>
-  <div class="eyebrow">minimax-h3-native-m5ultra · 给 owner 审阅 · 2026-11-28</div>
-  <h1>先修量尺，再造门：case 修正提案与 Stage 2 规格</h1>
-  <p class="lede">两份提案：(a) 把判题量尺改到生产形状上；(b) 第二阶段怎么在修正后的量尺上标定 oracle 参照门、再做优化。<b>未开新预算</b>，下面每一项都等 owner 拍板。</p>
-  <div class="status"><span class="pill tally">待 owner 决定 7 项</span><span class="pill">未开新预算</span><span class="pill">tip fa12c653 = main 8a01611f</span><span class="pill">base@4cc364c7 已刷新</span></div>
+  <div class="eyebrow">minimax-h3-native-m5ultra · 给 owner 审阅 · 2026-11-28 · 第 2 版（方案 B）</div>
+  <h1>判题集改为生产形状：组成、代价、依赖与 Stage 2 规格</h1>
+  <p class="lede">owner 选了方案 B：判题集不再是 6×22 帧，改为生产形状。下面是组成（manager 定）、每次 trial 的代价、要改的东西和归属、旧 ledger 的处置，以及在新量尺上标定 oracle 参照门的 Stage 2 规格。<b>未开新预算，未做任何 GPU 工作，未改 judge、testdata 或 judge.json。</b></p>
+  <div class="status"><span class="pill tally">待 owner 决定 7 项</span><span class="pill tally">362 帧耗时未实测：先测再定价</span><span class="pill">未开新预算</span><span class="pill">第 1 版见 git 874db3f4</span></div>
 </header>
 
 <section>
   <h2>结论</h2>
   <ol class="concl">
-    <li><span><b>上阶段的收益是一个每进程常数，约 16 秒。</b>trial 23 六个 cell 省下 14.50 / 16.15 / 16.20 / 17.81 / 15.70 / 16.03 s，107 帧的 milestone 省 16.16 s。它在 22 帧 suite 上是 −28.66%，107 帧 −2.92%，按实测长片耗时折到生产 episode（1×243 + 5×362 帧，1344×768）约 <b>−0.4% 到 −0.5%</b>。tip 剩下的每进程固定开销只有 2.8 s（t2v）到 7.6 s（fl2va），在 362 帧镜头里约 0.2%，可以视为已清零。</span></li>
-    <li><span><b>量尺错在两处，第二处比第一处更要紧。</b>一是每个短 cell 各付一次常数，固定成本被成倍放大；二是成本构成随 token 数 N 改变：N≈4.4k（s2）时注意力只占 17%，N≈34.5k（m4）占 65%，N≈110k（362 帧）估计占 86%。22 帧 suite 里 6 个 cell 有 5 个是 896×512，而生产全是 1344×768。</span></li>
-    <li><span><b>(a) 推荐 R1：m4-water-107 升为准入门槛（3 对），22 帧 suite 降为不回退护栏，另加一个 362 帧生产锚点，只在阶段起止各跑一次。</b>每次准入约 76 分钟 GPU（今天 21 分钟）。把整个生产 episode 放进 suite，每对要 10–13 小时，做不了逐候选准入。</span></li>
-    <li><span><b>阈值要重新标定，后果先说清：</b>如果沿用 max(3%, 3×A/A) 的底线，本阶段整个 tip 在 m4 上只有 −2.92%，过不了。这就是修正后的量尺对上阶段工作的定价。</span></li>
-    <li><span><b>Stage 2 只剩一个大杠杆：注意力的精度。</b>s2 上 int8 GEMM 已到 int8 峰值的 90%，SDPA 已到 BF16 峰值的 86%。把注意力放到 int8 路径（236 vs 125 TOPS），上限约为生产时长的 −40%（上界，未扣量化与 softmax 开销）。它改变数值，必须先有 oracle 参照门。</span></li>
-    <li><span><b>门必须在修正后的量尺上标定（m4 与 362 帧锚点），不能在 22 帧上标定。</b>注意力的数值误差随 N 增长，22 帧上定的阈值到生产会偏松。按 owner 的顺序，R（修尺）→ G（造门）→ O（优化）→ Q（验收）。粗估 72 小时窗口、约 30 个任务、约 45 GPU 小时，<b>预算未开</b>。</span></li>
+    <li><span><b>组成（manager 定）：准入 = 1 个 362 帧生产长片 × 1 对 + m4-water-107 × 2 对 + 1 次不计时的 22 帧预热。</b>长片 <code>p4-water-362</code> 是 s4-water 原样延长到 1344×768×362（fl2va，沿用 m4 已冻结的锚点）。m4 的第 1 对兼作初筛，回退或不一致就停。243 帧 t2v 镜头 <code>p1-establish-243</code> 只进阶段验收。不再有计时的 22 帧 cell，也不再求和。</span></li>
+    <li><span><b>参考价里 362 帧那一项偏低约 2.5 倍。</b>61 min/对是 m4 按帧数线性外推的结果，但注意力随 N² 增长：bring-up 实测的 243 帧长片单进程 2169 s，已是线性外推（1259 s）的 1.7 倍。按两项拟合，362 帧（N≈111k）单次约 <b>76 min（70–82）</b>，一对约 <b>2.5 h</b>。R 阶段冻结时的第一次 p362 基线运行就是实测；owner 也可以先单独授权这一次运行（约 76 min GPU）来定价。若单次超过 90 min，本提案重新报价。</span></li>
+    <li><span><b>每次准入：参考价 1.7 h，实测外推 3.2 h。</b>worker 迭代只用初筛（≈20 min，和今天的 fast 一样），任务末尾提交一次准入。候选任务从 3.5 h 变为约 6.3 h（参考价 4.9 h）；GPU 只能串行跑，每天最多约 8 次准入。准入里每多 1 对 362 帧就多 2.5 h，所以 1 对就是节奏允许的上限。</span></li>
+    <li><span><b>pinned baseline 的二进制建议不动，失效的是它在 v2 上的数字。</b>baseline commit 9fd52a1e / 二进制 8040a0c6 / 源 digest 6fe9b940 与 cell 无关，留着可以让 v2、v3 共用同一个基线。失效的是 judge.json 里的参考中位数和噪声带。冻结捕获要出 v3：s1、m4 条目沿用并各复核 1 次，新增 2 个长片。judge.json 需要 owner 改两次（安装 v3、A/A 后写入噪声）。其余改动集中在一次 owner 授权的 infra 提交里，共 13 项，见 C。</span></li>
+    <li><span><b>旧 ledger：trial 1–24 原样保留，作为量尺 v2 的记录，不重写。</b>新 trial 从 25 继续编号，带 <code>ruler: "v3"</code>。v2 的 ADMITTED 不计入 v3。v2 的配置和捕获按 sha 归档，<code>gate_judge</code> 保留 v2 路径，fa12c653 的 v2 判定仍可复算。tip 在 v3 上重新打分，预计 −0.35%，落在噪声内。</span></li>
+    <li><span><b>Stage 2 顺序：R 建 v3 量尺 → G 在 m4 与 362 帧上标定 oracle 参照门 → O 优化（int8 注意力优先，362 帧上注意力约占 87%）→ Q episode 加权验收。</b>按 owner 确认的读法，取消的是以 stock int8 为参照的那一套，以 oracle 为老师的单步评估保留。粗估 GPU 约 85 h（参考价约 50 h），墙钟约 4.9 天，任务 20–26 个。<b>预算未开</b>，等 R 的第一个实测数再定。</span></li>
   </ol>
 </section>
 
 <section>
-  <h2>A · 诊断：16 秒常数在不同长度下值多少</h2>
-  <div class="fig"><svg viewBox="0 0 720 300" role="img" aria-labelledby="g1t">
-<title id="g1t">同一个约 16 秒的常数，在不同长度下的提速占比</title>
-<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" class="hatch-bg"/><line x1="0" y1="0" x2="0" y2="6" class="hatch-ln"/></pattern></defs>
-<line x1="200.0" y1="16" x2="200.0" y2="264" class="grid"/>
-<text x="200.0" y="282" class="tick" text-anchor="middle">0%</text>
-<line x1="350.0" y1="16" x2="350.0" y2="264" class="grid"/>
-<text x="350.0" y="282" class="tick" text-anchor="middle">10%</text>
-<line x1="500.0" y1="16" x2="500.0" y2="264" class="grid"/>
-<text x="500.0" y="282" class="tick" text-anchor="middle">20%</text>
-<line x1="650.0" y1="16" x2="650.0" y2="264" class="grid"/>
-<text x="650.0" y="282" class="tick" text-anchor="middle">30%</text>
-<text x="188" y="37" class="rlab" text-anchor="end">22 帧 suite</text>
-<text x="188" y="53" class="rsub" text-anchor="end">6 个 cell 合计 · trial 23</text>
-<rect x="200" y="28" width="429.9" height="24" rx="4" fill="var(--s1)" class=""><title>22 帧 suite：−28.66%</title></rect>
-<text x="619.9" y="45" class="seg" text-anchor="end">−28.66%</text>
-<text x="188" y="87" class="rlab" text-anchor="end">s4 · 1344×768×22</text>
-<text x="188" y="103" class="rsub" text-anchor="end">单 cell · trial 23</text>
-<rect x="200" y="78" width="283.7" height="24" rx="4" fill="var(--s1)" class=""><title>s4 · 1344×768×22：−18.92%</title></rect>
-<text x="473.7" y="95" class="seg" text-anchor="end">−18.92%</text>
-<text x="188" y="137" class="rlab" text-anchor="end">m4 · 1344×768×107</text>
-<text x="188" y="153" class="rsub" text-anchor="end">milestone · trial 24</text>
-<rect x="200" y="128" width="43.7" height="24" rx="4" fill="var(--s1)" class=""><title>m4 · 1344×768×107：−2.92%</title></rect>
-<text x="251.7" y="145" class="val">−2.92%</text>
-<text x="188" y="187" class="rlab" text-anchor="end">s1 生产镜头 · 243 帧</text>
-<text x="188" y="203" class="rsub" text-anchor="end">估计 · 14.5 s / 2169 s</text>
-<rect x="200" y="178" width="10.0" height="24" rx="4" fill="url(#hatch)" class="est"><title>s1 生产镜头 · 243 帧：−0.67%（估计）</title></rect>
-<text x="218.0" y="195" class="val">≈ −0.7%</text>
-<text x="188" y="237" class="rlab" text-anchor="end">其余 5 镜 · 362 帧</text>
-<text x="188" y="253" class="rsub" text-anchor="end">估计 · 16.2 s / 53–70 min</text>
-<rect x="200" y="228" width="7.6" height="24" rx="4" fill="url(#hatch)" class="est"><title>其余 5 镜 · 362 帧：−0.51%（估计）</title></rect>
-<text x="215.6" y="245" class="val">≈ −0.4…−0.5%</text>
+  <h2>A · 每次 trial 的代价</h2>
+  <h3>为什么 61 min/对偏低</h3>
+  <div class="fig"><div class="legend"><span><i class="ln dash"></i>按帧线性外推（参考价的算法）</span><span><i class="ln solid"></i>两项拟合模型（阴影 = 区间）</span><span><i class="dt"></i>实测</span></div><svg viewBox="0 0 720 380" role="img" aria-labelledby="c1t">
+<title id="c1t">1344×768 单进程耗时随帧数的变化：按帧线性外推 vs 两项拟合模型</title>
+<line x1="58" y1="330.0" x2="570" y2="330.0" class="grid"/>
+<text x="50" y="334.0" class="tick" text-anchor="end">0</text>
+<line x1="58" y1="228.7" x2="570" y2="228.7" class="grid"/>
+<text x="50" y="232.7" class="tick" text-anchor="end">30</text>
+<line x1="58" y1="127.3" x2="570" y2="127.3" class="grid"/>
+<text x="50" y="131.3" class="tick" text-anchor="end">60</text>
+<line x1="58" y1="26.0" x2="570" y2="26.0" class="grid"/>
+<text x="50" y="30.0" class="tick" text-anchor="end">90</text>
+<text x="58.0" y="348" class="tick" text-anchor="middle">0</text>
+<text x="202.2" y="348" class="tick" text-anchor="middle">107</text>
+<text x="385.4" y="348" class="tick" text-anchor="middle">243</text>
+<text x="545.7" y="348" class="tick" text-anchor="middle">362</text>
+<text x="314" y="368" class="axl" text-anchor="middle">生成帧数（24 fps）</text>
+<text x="14" y="18" class="axl">每次运行（min）</text>
+<path d="M87.6,324.7 L110.5,321.3 L133.5,316.9 L156.4,311.7 L179.3,305.7 L202.2,298.8 L225.1,291.0 L248.0,282.4 L270.9,273.0 L293.8,262.7 L316.7,251.5 L339.6,239.5 L362.5,226.7 L385.4,212.9 L408.3,198.4 L431.2,182.9 L454.1,166.7 L477.0,149.6 L499.9,131.6 L522.8,112.7 L545.7,93.1 L545.7,51.9 L522.8,77.6 L499.9,101.8 L477.0,124.7 L454.1,146.1 L431.2,166.2 L408.3,184.9 L385.4,202.3 L362.5,218.5 L339.6,233.4 L316.7,247.2 L293.8,259.7 L270.9,271.1 L248.0,281.4 L225.1,290.6 L202.2,298.8 L179.3,305.7 L156.4,311.7 L133.5,316.9 L110.5,321.3 L87.6,324.7 Z" class="band"/>
+<path d="M87.6,324.7 L110.5,321.3 L133.5,316.9 L156.4,311.7 L179.3,305.7 L202.2,298.8 L225.1,290.8 L248.0,281.9 L270.9,272.1 L293.8,261.2 L316.7,249.4 L339.6,236.5 L362.5,222.7 L385.4,207.8 L408.3,191.8 L431.2,174.7 L454.1,156.6 L477.0,137.4 L499.9,117.0 L522.8,95.6 L545.7,72.9" class="mod"/>
+<path d="M58.0,330.0 L545.7,224.4" class="lin"/>
+<line x1="545.7" y1="26" x2="545.7" y2="330" class="mark"/>
+<text x="555.7" y="68.9" class="ptl">模型 ≈76 min</text>
+<text x="555.7" y="84.9" class="rsub">区间 70–82 min</text>
+<text x="555.7" y="220.4" class="ptl">线性 31 min</text>
+<text x="555.7" y="236.4" class="rsub">= 61 min/对 的算法</text>
+<circle cx="87.6" cy="324.6" r="5.5" class="dot"><title>s4 · 22 帧：1.6 min（实测）</title></circle>
+<line x1="87.6" y1="182" x2="87.6" y2="317.6" class="leader"/>
+<text x="93.6" y="176.0" class="ptl" text-anchor="start">s4 · 22 帧：1.6 min</text>
+<circle cx="202.2" cy="298.8" r="5.5" class="dot"><title>m4 · 107 帧：9.2 min（实测）</title></circle>
+<line x1="202.2" y1="242" x2="202.2" y2="291.8" class="leader"/>
+<text x="202.2" y="236.0" class="ptl" text-anchor="middle">m4 · 107 帧：9.2 min</text>
+<circle cx="385.4" cy="207.9" r="5.5" class="dot"><title>243 帧长片：36.1 min（实测）</title></circle>
+<text x="373.4" y="181.9" class="ptl" text-anchor="end">243 帧长片：36.1 min</text>
+<text x="373.4" y="196.9" class="rsub" text-anchor="end">bring-up 实测</text>
+<text x="395.4" y="275.1" class="rsub">线性只给 21 min</text>
+<rect x="76.2" y="26" width="22.9" height="304" class="hit"><title>22 帧：线性 1.9 min · 模型 1.6 min（1.6–1.6）</title></rect>
+<rect x="99.1" y="26" width="22.9" height="304" class="hit"><title>39 帧：线性 3.4 min · 模型 2.6 min（2.6–2.6）</title></rect>
+<rect x="122.0" y="26" width="22.9" height="304" class="hit"><title>56 帧：线性 4.8 min · 模型 3.9 min（3.9–3.9）</title></rect>
+<rect x="144.9" y="26" width="22.9" height="304" class="hit"><title>73 帧：线性 6.3 min · 模型 5.4 min（5.4–5.4）</title></rect>
+<rect x="167.8" y="26" width="22.9" height="304" class="hit"><title>90 帧：线性 7.8 min · 模型 7.2 min（7.2–7.2）</title></rect>
+<rect x="190.7" y="26" width="22.9" height="304" class="hit"><title>107 帧：线性 9.2 min · 模型 9.2 min（9.2–9.2）</title></rect>
+<rect x="213.6" y="26" width="22.9" height="304" class="hit"><title>124 帧：线性 10.7 min · 模型 11.6 min（11.5–11.7）</title></rect>
+<rect x="236.5" y="26" width="22.9" height="304" class="hit"><title>141 帧：线性 12.2 min · 模型 14.2 min（14.1–14.4）</title></rect>
+<rect x="259.4" y="26" width="22.9" height="304" class="hit"><title>158 帧：线性 13.6 min · 模型 17.1 min（16.9–17.4）</title></rect>
+<rect x="282.3" y="26" width="22.9" height="304" class="hit"><title>175 帧：线性 15.1 min · 模型 20.4 min（19.9–20.8）</title></rect>
+<rect x="305.2" y="26" width="22.9" height="304" class="hit"><title>192 帧：线性 16.6 min · 模型 23.9 min（23.2–24.5）</title></rect>
+<rect x="328.1" y="26" width="22.9" height="304" class="hit"><title>209 帧：线性 18.0 min · 模型 27.7 min（26.8–28.6）</title></rect>
+<rect x="351.1" y="26" width="22.9" height="304" class="hit"><title>226 帧：线性 19.5 min · 模型 31.8 min（30.6–33.0）</title></rect>
+<rect x="374.0" y="26" width="22.9" height="304" class="hit"><title>243 帧：线性 21.0 min · 模型 36.2 min（34.7–37.8）</title></rect>
+<rect x="396.9" y="26" width="22.9" height="304" class="hit"><title>260 帧：线性 22.5 min · 模型 40.9 min（39.0–43.0）</title></rect>
+<rect x="419.8" y="26" width="22.9" height="304" class="hit"><title>277 帧：线性 23.9 min · 模型 46.0 min（43.5–48.5）</title></rect>
+<rect x="442.7" y="26" width="22.9" height="304" class="hit"><title>294 帧：线性 25.4 min · 模型 51.3 min（48.4–54.4）</title></rect>
+<rect x="465.6" y="26" width="22.9" height="304" class="hit"><title>311 帧：线性 26.9 min · 模型 57.0 min（53.4–60.8）</title></rect>
+<rect x="488.5" y="26" width="22.9" height="304" class="hit"><title>328 帧：线性 28.3 min · 模型 63.0 min（58.7–67.5）</title></rect>
+<rect x="511.4" y="26" width="22.9" height="304" class="hit"><title>345 帧：线性 29.8 min · 模型 69.4 min（64.3–74.7）</title></rect>
+<rect x="534.3" y="26" width="22.9" height="304" class="hit"><title>362 帧：线性 31.3 min · 模型 76.1 min（70.1–82.3）</title></rect>
 </svg>
-    <p class="cap">实心为 judge 实测；斜线为估计。243 帧耗时取 bring-up 实测长片（2169 s/进程）；362 帧未实测，取 53–70 min 区间（OBJECTIVE 估计 53 min；按下面的两项拟合约 70 min）。</p>
+    <p class="cap">基线臂单进程耗时。模型 = 固定开销 25.1 s + 视频 VAE 0.519 s/帧 + denoise（t = g·N + a·N²，g = 3.672e-3，a = 2.915e-7，在 s2 与 m4 上定参，预测 s4-22 误差 1.2%）。
+    N 按 vendored h3.c 计算：文本行 + 2 × round(F·40/24) 音频行 + latent_t × 1008 视频行，fl2va 另加 1008 行条件帧。拟合对 243 帧实测偏低 5–9%，阴影的上沿把这部分超额按 N 线性外推，下沿不外推。实测点：s4-22 为 trial 1/23 基线，m4 为 trial 24 基线，243 帧为 bring-up 长片探针（t2v）。</p>
   </div>
-  <p>suite 是 6 个短 cell 的耗时之和，每个 cell 各付一次常数。所以 −28.66% 衡量的是“6 份常数对 6 份 22 帧工作量”的比例，也就是 22 帧短片里固定成本有多大，而不是生产工作量的提速。s4 的像素是 896×512 的 2.25 倍，只多省 1.7 s，这正说明省下的是常数而不是随形状变化的工作。</p>
-  <div class="fig"><svg viewBox="0 0 720 180" role="img" aria-labelledby="g3t">
-<title id="g3t">m4-water-107 单进程时间线：基线 vs tip（trial 24）</title>
-<line x1="92.0" y1="20" x2="92.0" y2="122" class="grid"/>
-<text x="92.0" y="138" class="tick" text-anchor="middle">0 s</text>
-<line x1="187.0" y1="20" x2="187.0" y2="122" class="grid"/>
-<text x="187.0" y="138" class="tick" text-anchor="middle">100 s</text>
-<line x1="282.0" y1="20" x2="282.0" y2="122" class="grid"/>
-<text x="282.0" y="138" class="tick" text-anchor="middle">200 s</text>
-<line x1="377.0" y1="20" x2="377.0" y2="122" class="grid"/>
-<text x="377.0" y="138" class="tick" text-anchor="middle">300 s</text>
-<line x1="472.0" y1="20" x2="472.0" y2="122" class="grid"/>
-<text x="472.0" y="138" class="tick" text-anchor="middle">400 s</text>
-<line x1="567.0" y1="20" x2="567.0" y2="122" class="grid"/>
-<text x="567.0" y="138" class="tick" text-anchor="middle">500 s</text>
-<line x1="662.0" y1="20" x2="662.0" y2="122" class="grid"/>
-<text x="662.0" y="138" class="tick" text-anchor="middle">600 s</text>
-<text x="82" y="46" class="rlab" text-anchor="end">基线 h3.c</text>
-<rect x="92.0" y="28" width="21.9" height="28" fill="var(--s1)"><title>基线 h3.c · 固定开销：25.1 s</title></rect>
-<rect x="115.9" y="28" width="118.6" height="28" fill="var(--s2)"><title>基线 h3.c · denoise 线性部分：127.0 s</title></rect>
-<rect x="236.5" y="28" width="327.4" height="28" fill="var(--s3)"><title>基线 h3.c · denoise 注意力：346.7 s</title></rect>
-<rect x="565.9" y="28" width="50.8" height="28" fill="var(--s4)"><title>基线 h3.c · 视频 VAE 解码：55.6 s</title></rect>
-<text x="626.7" y="47" class="val">554.4 s</text>
-<text x="82" y="96" class="rlab" text-anchor="end">tip fa12c653</text>
-<rect x="92.0" y="78" width="5.7" height="28" fill="var(--s1)"><title>tip fa12c653 · 固定开销：8.1 s</title></rect>
-<rect x="99.7" y="78" width="118.8" height="28" fill="var(--s2)"><title>tip fa12c653 · denoise 线性部分：127.2 s</title></rect>
-<rect x="220.5" y="78" width="328.0" height="28" fill="var(--s3)"><title>tip fa12c653 · denoise 注意力：347.4 s</title></rect>
-<rect x="550.5" y="78" width="50.8" height="28" fill="var(--s4)"><title>tip fa12c653 · 视频 VAE 解码：55.6 s</title></rect>
-<text x="611.3" y="97" class="val">538.2 s</text>
-<text x="92" y="170" class="note">差值 16.16 s 全部在最前面的固定开销里；denoise 与 VAE 两条一样长。</text>
-</svg>
-    <div class="legend"><span><i style="background:var(--s1)"></i>固定开销</span><span><i style="background:var(--s2)"></i>denoise 线性部分</span><span><i style="background:var(--s3)"></i>denoise 注意力</span><span><i style="background:var(--s4)"></i>视频 VAE 解码</span></div>
-  </div>
-  <details><summary>逐 cell 数据表</summary><div class="tablewrap"><table><thead><tr><th>形状</th><th class="num">省下的秒数</th><th class="num">基线耗时</th><th class="num">提速</th><th>来源</th></tr></thead><tbody>
-<tr><td>s1-establish</td><td class="num">14.50 s</td><td class="num">41.83 s</td><td class="num">−34.68%</td><td class="muted">trial 23</td></tr>
-<tr><td>s2-conflict</td><td class="num">16.15 s</td><td class="num">50.42 s</td><td class="num">−32.03%</td><td class="muted">trial 23</td></tr>
-<tr><td>s3-intervene</td><td class="num">16.20 s</td><td class="num">50.13 s</td><td class="num">−32.32%</td><td class="muted">trial 23</td></tr>
-<tr><td>s4-water</td><td class="num">17.81 s</td><td class="num">94.15 s</td><td class="num">−18.92%</td><td class="muted">trial 23</td></tr>
-<tr><td>s5-realize</td><td class="num">15.70 s</td><td class="num">49.94 s</td><td class="num">−31.45%</td><td class="muted">trial 23</td></tr>
-<tr><td>s6-night</td><td class="num">16.03 s</td><td class="num">49.94 s</td><td class="num">−32.11%</td><td class="muted">trial 23</td></tr>
-<tr><td>m4-water-107</td><td class="num">16.16 s</td><td class="num">554.35 s</td><td class="num">−2.92%</td><td class="muted">trial 24（1 对）</td></tr>
-<tr><td>s1 生产镜头 243 帧</td><td class="num">≈14.5 s</td><td class="num">≈2169 s</td><td class="num">≈ −0.67%</td><td class="muted">bring-up 实测长片耗时</td></tr>
-<tr><td>其余 5 镜 362 帧</td><td class="num">≈16.2 s</td><td class="num">53–70 min</td><td class="num">≈ −0.4…−0.5%</td><td class="muted">未实测；OBJECTIVE 估 53 min，拟合模型 ≈70 min</td></tr>
-<tr><td><b>生产 episode 合计</b></td><td class="num">≈95 s</td><td class="num">5.0–6.4 h</td><td class="num"><b>≈ −0.4…−0.5%</b></td><td class="muted">owner 线性外推的 −0.9% 是上界</td></tr>
-</tbody></table></div></details>
+  <h3>两种价格下的各档 trial</h3>
+  <div class="fig"><div class="legend"><span><i style="background:var(--s1)"></i>owner 参考价（m4 19 min/对，362 帧 61 min/对）</span><span><i style="background:var(--s2)"></i>实测外推价（362 帧 ≈2.5 h/对）</span></div><svg viewBox="0 0 720 460" role="img" aria-labelledby="c2t">
+<title id="c2t">每次 trial 的 GPU 时长：owner 参考价 vs 实测外推价</title>
+<line x1="210.0" y1="14" x2="210.0" y2="428" class="grid"/>
+<text x="210.0" y="444" class="tick" text-anchor="middle">0 h</text>
+<line x1="268.7" y1="14" x2="268.7" y2="428" class="grid"/>
+<text x="268.7" y="444" class="tick" text-anchor="middle">1 h</text>
+<line x1="327.3" y1="14" x2="327.3" y2="428" class="grid"/>
+<text x="327.3" y="444" class="tick" text-anchor="middle">2 h</text>
+<line x1="386.0" y1="14" x2="386.0" y2="428" class="grid"/>
+<text x="386.0" y="444" class="tick" text-anchor="middle">3 h</text>
+<line x1="444.7" y1="14" x2="444.7" y2="428" class="grid"/>
+<text x="444.7" y="444" class="tick" text-anchor="middle">4 h</text>
+<line x1="503.3" y1="14" x2="503.3" y2="428" class="grid"/>
+<text x="503.3" y="444" class="tick" text-anchor="middle">5 h</text>
+<line x1="562.0" y1="14" x2="562.0" y2="428" class="grid"/>
+<text x="562.0" y="444" class="tick" text-anchor="middle">6 h</text>
+<line x1="620.7" y1="14" x2="620.7" y2="428" class="grid"/>
+<text x="620.7" y="444" class="tick" text-anchor="middle">7 h</text>
+<text x="198" y="34" class="rlab" text-anchor="end">今天 · full 档</text>
+<text x="198" y="50" class="rsub" text-anchor="end">6×22 帧 × 2 对</text>
+<rect x="210" y="22" width="20.1" height="16" rx="4" fill="var(--s1)"><title>今天 · full 档 · owner 参考价：21 min</title></rect>
+<text x="236.1" y="34.5" class="val">21 min</text>
+<rect x="210" y="41" width="20.1" height="16" rx="4" fill="var(--s2)"><title>今天 · full 档 · 实测外推价：21 min</title></rect>
+<text x="236.1" y="53.5" class="val">21 min</text>
+<text x="198" y="86" class="rlab" text-anchor="end">v3 初筛 screen</text>
+<text x="198" y="102" class="rsub" text-anchor="end">预热 + m4 × 1 对</text>
+<rect x="210" y="74" width="20.2" height="16" rx="4" fill="var(--s1)"><title>v3 初筛 screen · owner 参考价：21 min</title></rect>
+<text x="236.2" y="86.5" class="val">21 min</text>
+<rect x="210" y="93" width="19.5" height="16" rx="4" fill="var(--s2)"><title>v3 初筛 screen · 实测外推价：20 min</title></rect>
+<text x="235.5" y="105.5" class="val">20 min</text>
+<text x="198" y="138" class="rlab pick" text-anchor="end">v3 准入 admission（选定 B-1）</text>
+<text x="198" y="154" class="rsub" text-anchor="end">预热 + m4 × 2 对 + p362 × 1 对</text>
+<rect x="210" y="126" width="98.5" height="16" rx="4" fill="var(--s1)"><title>v3 准入 admission（选定 B-1） · owner 参考价：1.7 h</title></rect>
+<text x="314.5" y="138.5" class="val">1.7 h</text>
+<rect x="210" y="145" width="185.8" height="16" rx="4" fill="var(--s2)"><title>v3 准入 admission（选定 B-1） · 实测外推价：3.2 h</title></rect>
+<text x="401.8" y="157.5" class="val">3.2 h</text>
+<text x="198" y="190" class="rlab" text-anchor="end">备选 B-0</text>
+<text x="198" y="206" class="rsub" text-anchor="end">预热 + p362 × 1 对</text>
+<rect x="210" y="178" width="61.3" height="16" rx="4" fill="var(--s1)"><title>备选 B-0 · owner 参考价：1.0 h</title></rect>
+<text x="277.3" y="190.5" class="val">1.0 h</text>
+<rect x="210" y="197" width="150.2" height="16" rx="4" fill="var(--s2)"><title>备选 B-0 · 实测外推价：2.6 h</title></rect>
+<text x="366.2" y="209.5" class="val">2.6 h</text>
+<text x="198" y="242" class="rlab" text-anchor="end">备选 B-2</text>
+<text x="198" y="258" class="rsub" text-anchor="end">B-1 + p243 × 1 对</text>
+<rect x="210" y="230" width="138.9" height="16" rx="4" fill="var(--s1)"><title>备选 B-2 · owner 参考价：2.4 h</title></rect>
+<text x="354.9" y="242.5" class="val">2.4 h</text>
+<rect x="210" y="249" width="256.3" height="16" rx="4" fill="var(--s2)"><title>备选 B-2 · 实测外推价：4.4 h</title></rect>
+<text x="472.3" y="261.5" class="val">4.4 h</text>
+<text x="198" y="294" class="rlab" text-anchor="end">备选 B-3</text>
+<text x="198" y="310" class="rsub" text-anchor="end">B-1 + 第 2 对 p362</text>
+<rect x="210" y="282" width="158.1" height="16" rx="4" fill="var(--s1)"><title>备选 B-3 · owner 参考价：2.7 h</title></rect>
+<text x="374.1" y="294.5" class="val">2.7 h</text>
+<rect x="210" y="301" width="334.4" height="16" rx="4" fill="var(--s2)"><title>备选 B-3 · 实测外推价：5.7 h</title></rect>
+<text x="550.4" y="313.5" class="val">5.7 h</text>
+<text x="198" y="346" class="rlab" text-anchor="end">阶段验收 qualification</text>
+<text x="198" y="362" class="rsub" text-anchor="end">m4 × 2 + p362 × 2 + p243 × 1</text>
+<rect x="210" y="334" width="198.5" height="16" rx="4" fill="var(--s1)"><title>阶段验收 qualification · owner 参考价：3.4 h</title></rect>
+<text x="414.5" y="346.5" class="val">3.4 h</text>
+<rect x="210" y="353" width="404.9" height="16" rx="4" fill="var(--s2)"><title>阶段验收 qualification · 实测外推价：6.9 h</title></rect>
+<text x="620.9" y="365.5" class="val">6.9 h</text>
+<text x="198" y="398" class="rlab" text-anchor="end">A/A（R 阶段一次）</text>
+<text x="198" y="414" class="rsub" text-anchor="end">m4 × 3 + p362 × 2（AB+BA）</text>
+<rect x="210" y="386" width="176.7" height="16" rx="4" fill="var(--s1)"><title>A/A（R 阶段一次） · owner 参考价：3.0 h</title></rect>
+<text x="392.7" y="398.5" class="val">3.0 h</text>
+<rect x="210" y="405" width="352.2" height="16" rx="4" fill="var(--s2)"><title>A/A（R 阶段一次） · 实测外推价：6.0 h</title></rect>
+<text x="568.2" y="417.5" class="val">6.0 h</text>
+</svg></div>
+  <details><summary>代价数据表</summary><div class="tablewrap"><table><thead><tr><th>trial 组成</th><th class="num">参考价</th><th class="num">实测外推</th><th class="num">区间</th><th>说明</th></tr></thead><tbody>
+<tr class=""><td>今天 · full 档<br><span class="muted">6×22 帧 × 2 对</span></td><td class="num">21 min</td><td class="num">21 min</td><td class="num">—</td><td class="muted">trial 23 实测 1236 s；今天每个候选还要加 fast 档，judge 合计约 40 min</td></tr>
+<tr class=""><td>v3 初筛 screen<br><span class="muted">预热 + m4 × 1 对</span></td><td class="num">21 min</td><td class="num">20 min</td><td class="num">—</td><td class="muted">worker 迭代时用；trial 24 实测 19.7 min</td></tr>
+<tr class="hl"><td>v3 准入 admission（选定 B-1）<br><span class="muted">预热 + m4 × 2 对 + p362 × 1 对</span></td><td class="num">1.7 h</td><td class="num">3.2 h</td><td class="num">3.0 h–3.4 h</td><td class="muted">m4 第 1 对回退或不一致即停，输家只付 20 min</td></tr>
+<tr class=""><td>备选 B-0<br><span class="muted">预热 + p362 × 1 对</span></td><td class="num">1.0 h</td><td class="num">2.6 h</td><td class="num">2.4 h–2.8 h</td><td class="muted">没有初筛，每个输家也付满一个长片</td></tr>
+<tr class=""><td>备选 B-2<br><span class="muted">B-1 + p243 × 1 对</span></td><td class="num">2.4 h</td><td class="num">4.4 h</td><td class="num">4.2 h–4.6 h</td><td class="muted">t2v 只占 episode 9%，按需加测即可</td></tr>
+<tr class=""><td>备选 B-3<br><span class="muted">B-1 + 第 2 对 p362</span></td><td class="num">2.7 h</td><td class="num">5.7 h</td><td class="num">5.3 h–6.1 h</td><td class="muted">仅当 A/A 显示顺序效应 &gt; 门槛/3 时启用</td></tr>
+<tr class=""><td>阶段验收 qualification<br><span class="muted">m4 × 2 + p362 × 2 + p243 × 1</span></td><td class="num">3.4 h</td><td class="num">6.9 h</td><td class="num">6.5 h–7.3 h</td><td class="muted">只在阶段末跑一次，episode 加权</td></tr>
+<tr class=""><td>A/A（R 阶段一次）<br><span class="muted">m4 × 3 + p362 × 2（AB+BA）</span></td><td class="num">3.0 h</td><td class="num">6.0 h</td><td class="num">5.6 h–6.4 h</td><td class="muted">定 noise.m4、noise.p362 与顺序效应</td></tr>
+<tr><td>整集 6 镜 × 1 对（仅作对照）<br><span class="muted">p243 + 5 × p362</span></td><td class="num">5.8 h</td><td class="num">13.9 h</td><td class="num">12.9 h–14.9 h</td><td class="muted">5 个 362 帧镜头计算形状完全相同，测 1 个乘 5 即可；逐镜头跑不增加信息</td></tr>
+</tbody></table>
+<p class="cap">每对 = 1 次基线 + 1 次候选。预热（s1 22 帧，不计时）0.7 min，构建与 prepare 1 min（trial 24 实测 62 s）。m4 每对 18.2 min 为 trial 24 实测；243 帧每对 72 min 来自 bring-up 实测 2169 s/进程；362 帧每对 152 min（140–164）为模型值，尚未实测。</p></div></details>
+  <h3>对迭代节奏的影响（组成 B-1）</h3>
+  <div class="tablewrap"><table><thead><tr><th></th><th class="num">今天</th><th class="num">v3 · 参考价</th><th class="num">v3 · 实测外推</th></tr></thead><tbody>
+<tr><td>每个候选的 judge 时长</td><td class="num">≈40 min</td><td class="num">2.0 h</td><td class="num">3.5 h</td></tr>
+<tr><td>一个候选任务（worker 部分 2.8 h 不变）</td><td class="num">≈3.5 h</td><td class="num">≈4.9 h</td><td class="num">≈6.3 h</td></tr>
+<tr><td>初筛就被拒的候选</td><td class="num">≈3.2 h</td><td class="num">≈3.2 h</td><td class="num">≈3.2 h</td></tr>
+<tr><td>GPU 串行上限：每 24 h 准入次数</td><td class="num">≈36</td><td class="num">≈14</td><td class="num">≈8</td></tr>
+<tr><td>准入里每多 1 对 362 帧</td><td class="num">—</td><td class="num">+1.0 h</td><td class="num">+2.5 h</td></tr>
+</tbody></table></div>
+  <p class="cap">"今天"取 owner 给的 3.5 h（其中 judge 约 40 min）。准入期间 worker 只是等待（request 超时要从 2 h 改到 ≥ 6 h）。每日上限只算 judge 占用 GPU，worker 自测还会再挤占一部分。</p>
 </section>
 
 <section>
-  <h2>A · 诊断：成本构成随 N 的迁移</h2>
-  <div class="fig"><div class="legend"><span><i style="background:var(--s1)"></i>固定开销</span><span><i style="background:var(--s2)"></i>denoise 线性部分</span><span><i style="background:var(--s3)"></i>denoise 注意力</span><span><i style="background:var(--s4)"></i>视频 VAE 解码</span></div><svg viewBox="0 0 720 308" role="img" aria-labelledby="g2t">
-<title id="g2t">tip 的每进程时间构成随 token 数 N 的变化（100% 堆叠）</title>
+  <h2>B · 组成与准入规则（manager 定）</h2>
+  <div class="tablewrap"><table><thead><tr><th>cell</th><th>形状 · 模式</th><th>角色</th><th class="num">对数</th><th>逐字节检查</th></tr></thead><tbody>
+    <tr><td><code>s1-establish</code></td><td>896×512×22 · t2v</td><td>预热，不计时；也是 t2v 路径的正确性检查</td><td class="num">1 次候选</td><td>是</td></tr>
+    <tr><td><code>m4-water-107</code></td><td>1344×768×107 · fl2va</td><td>第 1 对 = 初筛与提前停止；两对中位数只报告，不设门槛（107 帧不是生产形状）</td><td class="num">2</td><td>是</td></tr>
+    <tr class="hl"><td><code>p4-water-362</code>（新）</td><td>1344×768×362 · fl2va</td><td><b>唯一的增益门槛</b>；代表 5 个 362 帧镜头（计算形状相同）</td><td class="num">1</td><td>是</td></tr>
+    <tr><td><code>p1-establish-243</code>（新）</td><td>1344×768×243 · t2v</td><td>只在阶段验收；候选改了 t2v 专属路径时按需加测</td><td class="num">验收 1</td><td>是</td></tr>
+    <tr><td>其余 5 个 22 帧 cell</td><td>896×512 / 1344×768 · 22</td><td>不再判题，只留给 lane 本地开发用</td><td class="num">—</td><td>—</td></tr>
+  </tbody></table></div>
+  <pre>screen         预热 + m4 第 1 对                                   → SCREENED / REJECTED
+               REJECTED：任一运行不逐字节一致，或 m4 change &gt; +noise.m4
+admission      先跑 screen 部分，REJECTED 即停（输家只付 20 min）
+               再跑 m4 第 2 对、p362 一对
+               ADMITTED：全部逐字节一致（G 批准后：或通过 oracle 门）
+                         且 p362 change &lt; −bar.p362             （唯一的增益判断，不求和）
+               m4 两对中位数只报告，不设门槛
+qualification  episode 加权 (Δ243 + 5·Δ362) / (T243 + 5·T362)，只在阶段末
+
+提交准入的前提（写进任务模板）：初筛里 m4 已有超出 noise.m4 的收益；
+专为长序列设计的 kernel 可由 manager 豁免</pre>
+  <ul>
+    <li><b>为什么是 362 而不是 243 当门槛：</b>episode 是 1×243 + 5×362 帧，362 帧镜头约占 episode 时长的 91%。t2v 与 fl2va 走同一个 DiT，t2v 只少了条件帧与 VAE 编码，所以 p362 的计时覆盖了 t2v 的计算路径；t2v 的正确性由预热检查。</li>
+    <li><b>为什么保留 m4、又不让它设门槛：</b>初筛只要 20 min，能先拦下不一致和明显回退的候选，不必为它们付 2.5 h 的长片。没有收益的候选靠提交前提挡在准入之外：收益集中在注意力上的候选，在 m4 上至少能看到 p362 收益的 74%（注意力占比 65% 对 87%），所以这个前提不会误拦真正的长片收益。但 107 帧本身也不是生产形状，一个只在长序列上占优的 kernel 不应因 m4 而被拒，所以 m4 不设通过门槛。它还给出 107 与 362 两个 N 点，能看出收益随长度变大还是变小。</li>
+    <li><b>顺序效应：</b>只有 1 对时 AB/BA 无法在同一 trial 内抵消。先按 trial 编号奇偶交替顺序；A/A 用 AB+BA 两对实测顺序效应，若超过 bar/3，准入改为 B-3（+2.5 h）。上阶段的页缓存顺序效应约 5 s/进程，在 362 帧上只占 0.1%。</li>
+    <li><b>门槛：</b>bar.p362 与 noise.m4 都由 v3 的 A/A 给出，形式见 D1。</li>
+  </ul>
+</section>
+
+<section>
+  <h2>C · 依赖清单与归属</h2>
+  <div class="tablewrap"><table><thead><tr><th>#</th><th>依赖</th><th>要改什么</th><th>是否失效</th><th>谁做</th></tr></thead><tbody>
+    <tr><td>1</td><td><code>testdata/h3-cases.json</code></td><td>v3：新增 <code>production_cells</code>（p4-water-362、p1-establish-243）；m4 与 6 个 22 帧 cell 保留</td><td>出新版本</td><td><span class="who owner">owner</span> manager 起草 diff</td></tr>
+    <tr><td>2</td><td><code>testdata/h3-baseline-capture.json</code></td><td>v3：s1、m4 条目沿用（同一 stock 二进制，各复核 1 次）；2 个长片各跑 2 次并要求逐字节一致；v2 文件按 sha 归档，只供复算</td><td>v2 只供复算</td><td><span class="who owner">owner</span> 跑 freeze，≈3.9 h GPU（参考价 1.9 h）</td></tr>
+    <tr><td>3</td><td><code>freeze.py</code></td><td>加 <code>--cells</code> 增量模式：只冻新 cell，沿用已冻的锚点。不加的话整套重冻，GPU 多约 1.2 h</td><td>改</td><td><span class="who">infra 提交</span></td></tr>
+    <tr><td>4</td><td>参考存储（reference store）</td><td>加入 2 个长片的基线帧，约 1.9 GB；旧 store 照 freeze 的规则移到一边</td><td>扩充</td><td><span class="who owner">owner</span> 随 2 一起</td></tr>
+    <tr class="hl"><td>5</td><td>pinned baseline<br><span class="muted">9fd52a1e / 8040a0c6 / 6fe9b940</span></td><td>不变。它是引擎版本，与判哪些 cell 无关；不动它就不用重建，v2 与 v3 共用一个基线</td><td><b>不失效</b></td><td>—</td></tr>
+    <tr><td>6</td><td>judge.json 里的 v2 数字</td><td><code>reference_baseline_medians_s</code>（trial 1）、<code>noise</code>（cell 1.5% / suite 3%）→ v3 A/A 给出的 noise.m4、noise.p362、bar.p362、长片参考中位数</td><td>失效</td><td><span class="who owner">owner</span> 第二次编辑</td></tr>
+    <tr><td>7</td><td>judge.json 其余字段</td><td>pins（judge 与 evaluator 的新 sha）、<code>lane_branch</code> → stage 2 集成分支、<code>ruler: "v3"</code>、（若批 D2）incumbent 策略；baseline、prepare_max_bytes、memory_guard 不变</td><td>改</td><td><span class="who owner">owner</span> 安装 manager 起草的 <code>judge.json.v3-proposed</code> 与逐字段 diff；v2 配置 1b87bdc6 归档</td></tr>
+    <tr><td>8</td><td><code>orchestrate/minimax_h3_judge.py</code></td><td>TIERS → screen / admission / qualification / aa；decide v3（p362 是唯一的增益门槛，m4 只用于提前停止，不求和）；每行写 ruler；request 默认超时 2 h → 6 h，各档 budget 重设；准入内提前停止；逐字节一致的运行在哈希后删帧；可选的 incumbent 计时臂</td><td>改</td><td><span class="who">infra 提交</span> fresh opus 审阅 + re-pin + A/A</td></tr>
+    <tr><td>9</td><td><code>gate_judge.py</code></td><td>按 ruler 分支：v3 行用 admission 档和 v3 cell；保留 v2 分支，<code>--commit fa12c653</code> 仍复算出 v2 的 ADMITTED；重钉 <code>JUDGE_CONFIG_SHA256</code></td><td>改</td><td><span class="who">infra 提交</span> main 与 lane 只能有一份</td></tr>
+    <tr><td>10</td><td><code>contracts / smoke / gate / runner / bench</code></td><td>注册 production cell，扩大 <code>cell()</code> 的查找范围；smoke 的 <code>FROZEN_CELLS</code> 与 capture 的 cell 集合检查；runner <code>--cell</code> 目前只接受 6 个 22 帧 cell；lane 本地 gate 默认不跑长片</td><td>改</td><td><span class="who">infra 提交</span></td></tr>
+    <tr><td>11</td><td>lane 对齐</td><td>从 main（已含新 gate_judge）开 stage 2 集成分支，judge 指向它；旧 lane <code>owner/minimax-h3-native-engine</code> 冻结，不再合入</td><td>改</td><td><span class="who owner">owner</span> 随 7 一起</td></tr>
+    <tr><td>12</td><td><code>OBJECTIVE.md</code>、<code>TEMPLATE-native.md</code></td><td>workload_coverage v3（episode 权重：362 镜 ≈0.91，243 镜 ≈0.09）；删掉"长片不判"；worker 只用 screen，任务末尾提交 admission 并等待；任务墙钟 +3 h</td><td>改</td><td><span class="who">infra 提交</span></td></tr>
+    <tr><td>13</td><td>磁盘</td><td>不删帧时每次准入 ≈3.6 GB、验收 ≈7.3 GB（362 帧 PPM 每次 1.12 GB）；按 8 的删帧规则每次 &lt; 0.1 GB；oracle 参考帧 ≈2.2 GB</td><td>—</td><td>judge</td></tr>
+  </tbody></table></div>
+  <h3>R 阶段的执行顺序</h3>
+  <ol class="steps">
+    <li>owner 批准本提案（D1–D7）。</li>
+    <li>infra 提交（owner 授权，manager 写，fresh opus 审阅）：第 3、8、9、10、12 项，外加测试，其中必须包括"trial 23 在 v2 上仍复算为 ADMITTED"。</li>
+    <li>owner：h3-cases.json v3（第 1 项）。</li>
+    <li>owner：增量冻结（第 2、4 项）。<b>第一次 p362 基线运行就是定价</b>：单次超过 90 min 或峰值内存超过 84 GB 就停下，重新提案。</li>
+    <li>owner：安装 judge.json v3（第 7、11 项），归档 v2 的配置与捕获，写 <code>ruler-v2-manifest.json</code>。</li>
+    <li>A/A（候选 = 基线 commit）：m4 × 3 对 + p362 × 2 对（AB+BA），≈6 h（参考价 3 h）。之后 owner 写入噪声（第 6 项），重钉配置。</li>
+    <li>tip fa12c653 在 v3 上重新打分，结果追加到 CLOSURE-REPORT；在 m4 形状上做一次 kernel 普查，确认注意力占比 ≥ 60%。</li>
+  </ol>
+</section>
+
+<section>
+  <h2>D · 旧 ledger（trial 1–24）的处置</h2>
+  <ul>
+    <li><b>原样保留。</b><code>~/Research/minimax-h3-judge/ledger/trials.jsonl</code> 的 24 行不重写，也不补字段；没有 <code>ruler</code> 字段的行一律按 v2 解读。</li>
+    <li><b>同一文件，从 25 继续编号。</b>trial 号保持全局唯一，证据链接不用改；v3 judge 每行写 <code>ruler: "v3"</code>。</li>
+    <li><b>判定不跨量尺。</b>v2 的 ADMITTED（包括 trial 23 的 −28.66%）在 v3 上不算数。tip 在 R 阶段第 7 步重新打分，预计 −0.35%（16.2 s / 4566 s）。它仍是 Stage 2 的种子：逐字节一致、无回退，峰值内存从 24.1 GB 降到 11.9 GB。</li>
+    <li><b>保留复算能力。</b>归档 v2 的 judge.json（1b87bdc6；lane 副本钉的 22550557）和 v2 capture 的 sha，写入 <code>ruler-v2-manifest.json</code>；<code>gate_judge</code> 保留 v2 分支。</li>
+    <li><b>CLOSURE-REPORT 加注</b>：−28.66% 标为"量尺 v2（6×22 帧求和）"，v3 分数出来后追加。</li>
+    <li><b>trial 目录</b>（24 个，17 GB）：所有 <code>receipt.json</code> 都保留；帧只留 trial 23（final-qualification-a-full-1）、trial 24（-milestone-1）和 A/A（aa-v2-full-1），其余删帧约省 14 GB。需 owner 同意（D6）。</li>
+  </ul>
+</section>
+
+<section>
+  <h2>E · Stage 2 规格（提案，预算未开）</h2>
+  <p><b>目标：</b>在不改模型计算量的前提下（--layers / --reuse / --core-reuse / --token-reduction 照旧禁用），缩短 owner 生产 episode 的生成时间。度量用 v3 量尺；数值有变化的候选必须过 oracle 参照门。种子 = tip fa12c653（main 8a01611f）。</p>
+  <h3>阶段与退出条件</h3>
+  <ol class="steps">
+    <li><b>R · 建 v3 量尺。</b>完成 C 中的 7 步。退出：p362 实测价在 90 min 以内，A/A 给出噪声与顺序效应，tip 重新打分，普查确认注意力占比。任一不成立就重新规划。</li>
+    <li><b>G · 造 oracle 门，在 v3 cell 上标定。</b>
+      <ul>
+        <li><b>oracle</b>（D4）：推荐"BF16 权重与激活 + 现有 NAX BF16 注意力（FP32 累加）"，用现有 <code>--use-slower-bf16-*</code> 回退去掉 int8 GEMM。362 帧单次约 82 min；重复运行要逐字节一致；在 m4、p362 上各冻结一次，验收前再冻结 p243。</li>
+        <li><b>度量</b>：超额误差 = d(候选, oracle) − d(stock, oracle)。三类：M1 帧级，直接用准入运行的帧，<b>不额外花 GPU</b>；M2 单步级，以 oracle 状态为输入，在前、中、后段抽 4 步，362 帧上每个候选约 15 min；M4 算子级，在 oracle 轨迹上截取生产 N 的真实激活，几分钟。</li>
+        <li><b>对照</b>：正例 = stock、各 bf16 回退、逐字节一致的改路由、一个 BF16 flash 注意力；反例 = 按张量定标的 int8 注意力、4/6 bit QK、单 block 1/2/5% 扰动（前/中/后段）、--layers 46。在 p362 上跑 6 个，其余在 m4 上跑。</li>
+        <li><b>标定在 v3 上做</b>：阈值定在 p362 上，再在 m4 上复核。s2 只用来展示 s2→m4→p362 的 N 趋势，不用来定阈值，因为注意力误差随 N 增长，短 cell 上定的阈值到生产会偏松。通过条件：至少一类度量在 p362 上让最差正例与最好反例分开 ≥ 3 倍。</li>
+        <li>退出：校准报告 + fresh opus 同意阈值 + owner 批准 → 接入 judge 并做一次 A/A。若没有任何度量能分开，记为 STOP：Stage 2 只做逐字节一致的候选，并提前收尾。</li>
+      </ul></li>
+    <li><b>O · 优化，按生产占比排序。</b>计时对照臂按 D2 设定；每个候选先初筛，再准入。</li>
+    <li><b>Q · 验收。</b>跑阶段验收档（episode 加权），p362 与 p243 过 oracle 门，做画面审阅（D5），然后 promote。</li>
+  </ol>
+  <h3>方向排序（以 362 帧镜头的模型构成计）</h3>
+  <div class="fig"><div class="legend"><span><i style="background:var(--s1)"></i>固定开销</span><span><i style="background:var(--s2)"></i>denoise 线性部分</span><span><i style="background:var(--s3)"></i>denoise 注意力</span><span><i style="background:var(--s4)"></i>视频 VAE 解码</span></div><svg viewBox="0 0 720 254" role="img" aria-labelledby="c3t">
+<title id="c3t">tip 的每进程时间构成随 token 数 N 的变化（100% 堆叠）</title>
 <text x="170.0" y="20" class="tick" text-anchor="middle">0%</text>
 <text x="301.0" y="20" class="tick" text-anchor="middle">25%</text>
 <text x="432.0" y="20" class="tick" text-anchor="middle">50%</text>
 <text x="563.0" y="20" class="tick" text-anchor="middle">75%</text>
-<text x="694.0" y="20" class="tick" text-anchor="middle">100%</text>
+<text x="694.0" y="20" class="tick" text-anchor="end">100%</text>
 <text x="158" y="46" class="rlab" text-anchor="end">s2 · 896×512×22</text>
 <text x="158" y="62" class="rsub" text-anchor="end">N≈4.4k · 实测</text>
 <rect x="170.0" y="34" width="91.0" height="30" fill="var(--s1)"><title>s2 · 896×512×22 · 固定开销：6.0 s（17.7%）</title></rect>
@@ -212,187 +365,72 @@ ul{margin:0;padding-left:1.2em;display:grid;gap:6px}
 <rect x="613.6" y="34" width="78.4" height="30" fill="var(--s4)"><title>s2 · 896×512×22 · 视频 VAE 解码：5.2 s（15.3%）</title></rect>
 <text x="652.8" y="54" class="segk" text-anchor="middle">15%</text>
 <text x="694" y="79" class="rsub" text-anchor="end">合计 34 s</text>
-<text x="158" y="100" class="rlab" text-anchor="end">s4 · 1344×768×22</text>
-<text x="158" y="116" class="rsub" text-anchor="end">N≈9.1k · 实测</text>
-<rect x="170.0" y="88" width="50.4" height="30" fill="var(--s1)"><title>s4 · 1344×768×22 · 固定开销：7.6 s（10.0%）</title></rect>
-<text x="195.2" y="108" class="seg" text-anchor="middle">10%</text>
-<rect x="222.4" y="88" width="230.9" height="30" fill="var(--s2)"><title>s4 · 1344×768×22 · denoise 线性部分：33.8 s（44.5%）</title></rect>
-<text x="337.8" y="108" class="seg" text-anchor="middle">44%</text>
-<rect x="455.3" y="88" width="165.9" height="30" fill="var(--s3)"><title>s4 · 1344×768×22 · denoise 注意力：24.4 s（32.1%）</title></rect>
-<text x="538.3" y="108" class="segk" text-anchor="middle">32%</text>
-<rect x="623.2" y="88" width="68.8" height="30" fill="var(--s4)"><title>s4 · 1344×768×22 · 视频 VAE 解码：10.3 s（13.5%）</title></rect>
-<text x="657.6" y="108" class="segk" text-anchor="middle">14%</text>
-<text x="694" y="133" class="rsub" text-anchor="end">合计 76 s</text>
-<text x="158" y="154" class="rlab" text-anchor="end">m4 · 1344×768×107</text>
-<text x="158" y="170" class="rsub" text-anchor="end">N≈34.5k · 实测</text>
-<rect x="170.0" y="142" width="5.8" height="30" fill="var(--s1)"><title>m4 · 1344×768×107 · 固定开销：8.1 s（1.5%）</title></rect>
-<rect x="177.8" y="142" width="121.8" height="30" fill="var(--s2)"><title>m4 · 1344×768×107 · denoise 线性部分：127.2 s（23.6%）</title></rect>
-<text x="238.8" y="162" class="seg" text-anchor="middle">24%</text>
-<rect x="301.7" y="142" width="336.2" height="30" fill="var(--s3)"><title>m4 · 1344×768×107 · denoise 注意力：347.4 s（64.5%）</title></rect>
-<text x="469.8" y="162" class="segk" text-anchor="middle">65%</text>
-<rect x="639.9" y="142" width="52.1" height="30" fill="var(--s4)"><title>m4 · 1344×768×107 · 视频 VAE 解码：55.6 s（10.3%）</title></rect>
-<text x="665.9" y="162" class="segk" text-anchor="middle">10%</text>
-<text x="694" y="187" class="rsub" text-anchor="end">合计 538 s</text>
-<text x="158" y="208" class="rlab" text-anchor="end">243 帧 · 1344×768</text>
-<text x="158" y="224" class="rsub" text-anchor="end">N≈73k · 估计</text>
-<rect x="170.0" y="196" width="0.6" height="30" fill="var(--s1)"><title>243 帧 · 1344×768 · 固定开销：3.3 s（0.2%）</title></rect>
-<rect x="170.8" y="196" width="70.3" height="30" fill="var(--s2)"><title>243 帧 · 1344×768 · denoise 线性部分：297.0 s（13.8%）</title></rect>
-<text x="206.0" y="216" class="seg" text-anchor="middle">14%</text>
-<rect x="243.2" y="196" width="417.7" height="30" fill="var(--s3)"><title>243 帧 · 1344×768 · denoise 注意力：1723.0 s（80.1%）</title></rect>
-<text x="452.0" y="216" class="segk" text-anchor="middle">80%</text>
-<rect x="662.9" y="196" width="29.1" height="30" fill="var(--s4)"><title>243 帧 · 1344×768 · 视频 VAE 解码：127.8 s（5.9%）</title></rect>
-<text x="694" y="241" class="rsub" text-anchor="end">合计 2,151 s</text>
-<text x="158" y="262" class="rlab" text-anchor="end">362 帧 · 1344×768</text>
-<text x="158" y="278" class="rsub" text-anchor="end">N≈110k · 估计</text>
-<rect x="170.0" y="250" width="0.6" height="30" fill="var(--s1)"><title>362 帧 · 1344×768 · 固定开销：8.0 s（0.2%）</title></rect>
-<rect x="171.0" y="250" width="49.1" height="30" fill="var(--s2)"><title>362 帧 · 1344×768 · denoise 线性部分：406.0 s（9.8%）</title></rect>
-<rect x="222.1" y="250" width="446.2" height="30" fill="var(--s3)"><title>362 帧 · 1344×768 · denoise 注意力：3559.0 s（85.5%）</title></rect>
-<text x="445.2" y="270" class="segk" text-anchor="middle">86%</text>
-<rect x="670.3" y="250" width="21.7" height="30" fill="var(--s4)"><title>362 帧 · 1344×768 · 视频 VAE 解码：188.0 s（4.5%）</title></rect>
-<text x="694" y="295" class="rsub" text-anchor="end">合计 4,161 s</text>
+<text x="158" y="100" class="rlab" text-anchor="end">m4 · 1344×768×107</text>
+<text x="158" y="116" class="rsub" text-anchor="end">N≈34.5k · 实测</text>
+<rect x="170.0" y="88" width="5.8" height="30" fill="var(--s1)"><title>m4 · 1344×768×107 · 固定开销：8.1 s（1.5%）</title></rect>
+<rect x="177.8" y="88" width="121.8" height="30" fill="var(--s2)"><title>m4 · 1344×768×107 · denoise 线性部分：127.2 s（23.6%）</title></rect>
+<text x="238.8" y="108" class="seg" text-anchor="middle">24%</text>
+<rect x="301.7" y="88" width="336.2" height="30" fill="var(--s3)"><title>m4 · 1344×768×107 · denoise 注意力：347.4 s（64.5%）</title></rect>
+<text x="469.8" y="108" class="segk" text-anchor="middle">65%</text>
+<rect x="639.9" y="88" width="52.1" height="30" fill="var(--s4)"><title>m4 · 1344×768×107 · 视频 VAE 解码：55.6 s（10.3%）</title></rect>
+<text x="665.9" y="108" class="segk" text-anchor="middle">10%</text>
+<text x="694" y="133" class="rsub" text-anchor="end">合计 538 s</text>
+<text x="158" y="154" class="rlab" text-anchor="end">243 帧 · 1344×768</text>
+<text x="158" y="170" class="rsub" text-anchor="end">N≈74k · 实测总量</text>
+<rect x="170.0" y="142" width="0.6" height="30" fill="var(--s1)"><title>243 帧 · 1344×768 · 固定开销：3.3 s（0.2%）</title></rect>
+<rect x="170.8" y="142" width="63.8" height="30" fill="var(--s2)"><title>243 帧 · 1344×768 · denoise 线性部分：270.1 s（12.6%）</title></rect>
+<text x="202.7" y="162" class="seg" text-anchor="middle">13%</text>
+<rect x="236.6" y="142" width="424.3" height="30" fill="var(--s3)"><title>243 帧 · 1344×768 · denoise 注意力：1,750.0 s（81.3%）</title></rect>
+<text x="448.7" y="162" class="segk" text-anchor="middle">81%</text>
+<rect x="662.9" y="142" width="29.1" height="30" fill="var(--s4)"><title>243 帧 · 1344×768 · 视频 VAE 解码：127.8 s（5.9%）</title></rect>
+<text x="694" y="187" class="rsub" text-anchor="end">合计 2,151 s</text>
+<text x="158" y="208" class="rlab" text-anchor="end">362 帧 · 1344×768</text>
+<text x="158" y="224" class="rsub" text-anchor="end">N≈111k · 模型</text>
+<rect x="170.0" y="196" width="0.6" height="30" fill="var(--s1)"><title>362 帧 · 1344×768 · 固定开销：9.0 s（0.2%）</title></rect>
+<rect x="171.0" y="196" width="44.9" height="30" fill="var(--s2)"><title>362 帧 · 1344×768 · denoise 线性部分：407.4 s（9.0%）</title></rect>
+<rect x="218.0" y="196" width="452.4" height="30" fill="var(--s3)"><title>362 帧 · 1344×768 · denoise 注意力：3,945.7 s（86.7%）</title></rect>
+<text x="444.2" y="216" class="segk" text-anchor="middle">87%</text>
+<rect x="672.4" y="196" width="19.6" height="30" fill="var(--s4)"><title>362 帧 · 1344×768 · 视频 VAE 解码：188.0 s（4.1%）</title></rect>
+<text x="694" y="241" class="rsub" text-anchor="end">合计 4,550 s</text>
 </svg>
-    <p class="cap">tip 的每进程时间。s2/s4/m4 为 trial 23/24 实测分段；denoise 中“线性 / 注意力”的拆分来自两项拟合 t = g·N + a·N²（用 s2 与 m4 定参，预测 s4 误差 1.2%，预测 243 帧 denoise 比 bring-up 实测低 9%）。243/362 帧为外推。</p>
+    <p class="cap">tip 的每进程时间。s2、m4 为 trial 23/24 实测分段；243 帧为 bring-up 实测总量，denoise 内部按拟合拆分；362 帧为模型值。</p>
   </div>
-  <div class="fig"><svg viewBox="0 0 720 370" role="img" aria-labelledby="g4t">
-<title id="g4t">denoise 两类 kernel 的 roofline 位置（s2，kernel-census-a）</title>
-<line x1="64.0" y1="34" x2="64.0" y2="322" class="grid"/>
-<text x="64.0" y="338" class="tick" text-anchor="middle">10</text>
-<line x1="222.0" y1="34" x2="222.0" y2="322" class="grid"/>
-<text x="222.0" y="338" class="tick" text-anchor="middle">100</text>
-<line x1="380.0" y1="34" x2="380.0" y2="322" class="grid"/>
-<text x="380.0" y="338" class="tick" text-anchor="middle">1,000</text>
-<line x1="538.0" y1="34" x2="538.0" y2="322" class="grid"/>
-<text x="538.0" y="338" class="tick" text-anchor="middle">10,000</text>
-<line x1="696.0" y1="34" x2="696.0" y2="322" class="grid"/>
-<text x="696.0" y="338" class="tick" text-anchor="middle">100,000</text>
-<line x1="64" y1="322.0" x2="696" y2="322.0" class="grid"/>
-<text x="56" y="326.0" class="tick" text-anchor="end">1</text>
-<line x1="64" y1="211.3" x2="696" y2="211.3" class="grid"/>
-<text x="56" y="215.3" class="tick" text-anchor="end">10</text>
-<line x1="64" y1="100.6" x2="696" y2="100.6" class="grid"/>
-<text x="56" y="104.6" class="tick" text-anchor="end">100</text>
-<text x="380" y="360" class="axl" text-anchor="middle">算术强度（FLOP / byte，对数）</text>
-<text x="16" y="42" class="axl">TOPS</text>
-<path d="M64.0,207.0 L231.1,89.9 L696.0,89.9" class="roof-b"/>
-<text x="692.0" y="104.9" class="roofl" text-anchor="end">BF16 峰值 125 TF</text>
-<path d="M64.0,207.0 L274.8,59.4 L696.0,59.4" class="roof-i"/>
-<text x="692.0" y="74.4" class="roofl" text-anchor="end">int8 峰值 236 TOPS</text>
-<text x="104.3" y="168.7" class="roofl" transform="rotate(-33 104.3 168.7)">带宽 ≈1.09 TB/s</text>
-<circle cx="513.5" cy="64.4" r="7" fill="var(--s2)" class="ring"><title>int8 GEMM：已达 212 TOPS（90%）</title></circle>
-<text x="501.5" y="86.4" class="ptl" text-anchor="end">int8 GEMM</text>
-<text x="501.5" y="101.4" class="rsub" text-anchor="end">已达 212 TOPS（90%）</text>
-<circle cx="434.1" cy="97.3" r="7" fill="var(--s3)" class="ring"><title>注意力 SDPA（BF16）：已达 107 TF（86%）</title></circle>
-<text x="446.1" y="119.3" class="ptl" text-anchor="start">注意力 SDPA（BF16）</text>
-<text x="446.1" y="134.3" class="rsub" text-anchor="start">已达 107 TF（86%）</text>
-<circle cx="434.1" cy="66.6" r="7" class="hollow" style="stroke:var(--s3)"><title>int8 注意力上限：若在 int8 路径上同效率：≈203 TOPS</title></circle>
-<text x="446.1" y="40.6" class="ptl" text-anchor="start">int8 注意力上限</text>
-<text x="446.1" y="55.6" class="rsub" text-anchor="start">若在 int8 路径上同效率：≈203 TOPS</text>
-<line x1="434.1" y1="88.3" x2="434.1" y2="75.6" class="arrow"/>
-</svg>
-    <p class="cap">s2 上的 kernel 普查（kernel-census-a，逐 dispatch GPU 时间戳）：GEMM 790 ms/步 → 2·N·385.3M·50 = 1.68e14 FLOP → 212 TOPS；SDPA 254 ms/步 → 4·N²·7168·50 = 2.72e13 FLOP → 107 TF。峰值取 OBJECTIVE 的 236 TOPS / 125 TF；带宽斜线取 inkling2 campaign 在同一台 M5 Ultra 上的实测只读锚点 1.09 TB/s。两类 kernel 都在平顶上，精度不变时剩余空间约 10–14%。</p>
-  </div>
-  <details><summary>构成数据表</summary><div class="tablewrap"><table><thead><tr><th>形状</th><th class="num">固定</th><th class="num">线性</th><th class="num">注意力</th><th class="num">VAE 解码</th><th class="num">合计</th></tr></thead><tbody>
-<tr><td>s2 · 896×512×22<br><span class="muted">N≈4.4k · 实测</span></td><td class="num">6.0 s<br><span class="muted">17.7%</span></td><td class="num">16.8 s<br><span class="muted">49.7%</span></td><td class="num">5.8 s<br><span class="muted">17.2%</span></td><td class="num">5.2 s<br><span class="muted">15.3%</span></td><td class="num">34 s</td></tr>
-<tr><td>s4 · 1344×768×22<br><span class="muted">N≈9.1k · 实测</span></td><td class="num">7.6 s<br><span class="muted">10.0%</span></td><td class="num">33.8 s<br><span class="muted">44.5%</span></td><td class="num">24.4 s<br><span class="muted">32.1%</span></td><td class="num">10.3 s<br><span class="muted">13.5%</span></td><td class="num">76 s</td></tr>
-<tr><td>m4 · 1344×768×107<br><span class="muted">N≈34.5k · 实测</span></td><td class="num">8.1 s<br><span class="muted">1.5%</span></td><td class="num">127.2 s<br><span class="muted">23.6%</span></td><td class="num">347.4 s<br><span class="muted">64.5%</span></td><td class="num">55.6 s<br><span class="muted">10.3%</span></td><td class="num">538 s</td></tr>
-<tr><td>243 帧 · 1344×768<br><span class="muted">N≈73k · 估计</span></td><td class="num">3.3 s<br><span class="muted">0.2%</span></td><td class="num">297.0 s<br><span class="muted">13.8%</span></td><td class="num">1,723.0 s<br><span class="muted">80.1%</span></td><td class="num">127.8 s<br><span class="muted">5.9%</span></td><td class="num">2,151 s</td></tr>
-<tr><td>362 帧 · 1344×768<br><span class="muted">N≈110k · 估计</span></td><td class="num">8.0 s<br><span class="muted">0.2%</span></td><td class="num">406.0 s<br><span class="muted">9.8%</span></td><td class="num">3,559.0 s<br><span class="muted">85.5%</span></td><td class="num">188.0 s<br><span class="muted">4.5%</span></td><td class="num">4,161 s</td></tr>
-</tbody></table></div></details>
-</section>
-
-<section>
-  <h2>B · 提案 (a)：case 修正</h2>
-  <div class="cols">
-    <div class="box"><span class="tag">R0 · 现状</span><p>准入 = 6×22 帧 suite 增益 &gt; 3%。m4 只是 milestone。固定成本占每个 cell 的 30–50%；生产里约 0.5%。</p></div>
-    <div class="box pick"><span class="tag">R1 · 推荐（owner 的最低要求）</span><p>准入 = <b>m4-water-107 × 3 对</b>的增益 &gt; noise.m4；22 帧 suite 只做护栏（每 cell ≤ +noise.cell，suite 不回退，不要求增益）；全部运行逐字节一致，或通过新门。</p></div>
-    <div class="box"><span class="tag">R3 · 备选</span><p>用 362 帧、5 步的生产 N 代理 cell，把 denoise 段乘 4 重加权到 20 步。直接测到生产 N 下的构成，但每次约 101 分钟，且重加权要先证明逐步代价均匀。</p></div>
-  </div>
-  <h3>为什么 m4 够用、又不完全够</h3>
-  <ul>
-    <li>m4 是生产分辨率（1344×768）、fl2va 模式，5 个 362 帧镜头约占 episode 时长的 90%，类型对得上。</li>
-    <li>它仍把固定成本放大约 8 倍（m4 上 1.5% 对生产 0.2%），并把注意力低估约 25%（65% 对 86%）。所以要加 362 帧锚点：阶段起点和最终验收各跑 1 对，检查 m4 的排序和生产一致。</li>
-  </ul>
-  <h3>每次 trial 的 GPU 代价</h3>
-  <div class="tablewrap"><table class="cost"><thead><tr><th>准入方案（每次 trial）</th><th class="num">GPU 时长</th><th class="barcol">相对今天</th><th>说明</th></tr></thead><tbody>
-<tr class=""><td>今天 · 6×22 帧 suite × 2 对</td><td class="num">21 min</td><td class="barcol"><span class="mini" style="width:46%"></span></td><td class="muted">trial 23 实测 1236 s</td></tr>
-<tr class=""><td>R1 · suite 护栏 + m4 × 2 对</td><td class="num">58 min</td><td class="barcol"><span class="mini" style="width:61%"></span></td><td class="muted">m4 每对 ≈ 18.2 min</td></tr>
-<tr class="hl"><td>R1 · suite 护栏 + m4 × 3 对（推荐）</td><td class="num">76 min</td><td class="barcol"><span class="mini" style="width:65%"></span></td><td class="muted">A/A 两次后定阈值</td></tr>
-<tr class=""><td>R1 · m4 × 5 对（稳定性规则）</td><td class="num">112 min</td><td class="barcol"><span class="mini" style="width:71%"></span></td><td class="muted">每对都正、中位数 &gt; 0</td></tr>
-<tr class=""><td>R3 · 362 帧 5 步代理 × 2 对 + 护栏</td><td class="num">101 min</td><td class="barcol"><span class="mini" style="width:70%"></span></td><td class="muted">denoise × 4 重加权，估计</td></tr>
-<tr class=""><td>生产锚点 · 362 帧 × 1 对</td><td class="num">106–140 min</td><td class="barcol"><span class="mini" style="width:74%"></span></td><td class="muted">单进程 53–70 min</td></tr>
-<tr class=""><td>全 episode（1×243 + 5×362）× 1 对</td><td class="num">10–12.8 h</td><td class="barcol"><span class="mini" style="width:100%"></span></td><td class="muted">不可作逐候选准入</td></tr>
-</tbody></table><p class="cap">条宽为对数刻度。m4 单进程实测：基线 554.35 s、tip 538.19 s（trial 24）。</p></div>
-  <h3>落地步骤（全部走 owner-delegated infra，需 fresh opus 审阅、re-pin、A/A）</h3>
-  <ol class="steps">
-    <li>judge 增加 <code>admission</code> 档（suite 护栏 + m4 × K 对），<code>decide</code> 规则改为以 m4 为增益门槛；<code>gate_judge</code> 的 ADMITTED 重推导随之更新；OBJECTIVE 写入修正。</li>
-    <li>把 judge 的 lane_branch 对齐到 stage 2 集成分支，消除 main 与 lane 两份 <code>gate_judge.py</code> 不一致（本阶段因此多花了一个恢复任务）。</li>
-    <li>A/A：在 tip 上跑两次新档（各 3 对 m4），定 noise.m4 与 noise.cell，并重新给 tip 打分。约 2.5 GPU 小时。</li>
-    <li><b>owner 亲自做</b>：冻结一个 362 帧生产锚点的捕获（改 testdata，manager 无权），2 次逐字节一致，再跑 1 对 A/A。约 4–5 GPU 小时。</li>
-  </ol>
-</section>
-
-<section>
-  <h2>C · 提案 (b)：Stage 2 规格</h2>
-  <p><b>目标：</b>在不改模型计算量的前提下（--layers / --reuse / --core-reuse / --token-reduction 照旧禁用），缩短 owner 生产 episode 的生成时间；度量用修正后的量尺，数值改动的候选用 oracle 参照门把关。种子 = tip fa12c653（main 8a01611f）。</p>
-  <h3>阶段与退出条件（顺序即 owner 要求的顺序）</h3>
-  <ol class="steps">
-    <li><b>R · 修尺子。</b>完成 (a) 的四步，再在 m4 形状做一次 kernel 普查，确认 N≈34.5k 时注意力 ≥ 60%。退出：阈值钉死、tip 重新打分、普查结论成立；否则先重新规划。</li>
-    <li><b>G · 造 oracle 门，在修正后的量尺上标定。</b>
-      <ul>
-        <li><b>oracle</b>：lane 内一个受保护的高精度模式（BF16 权重与激活、FP32 累加，注意力尽量用 FP32），重复运行逐字节一致；在 s2、m4、362 锚点上各冻结一次输出作参照。</li>
-        <li><b>度量</b>：比较的是“候选离 oracle 多远”减去“原 int8 引擎离 oracle 多远”。三类候选：M1 帧级（judge 侧直接用已收集的帧对比，最可信，但很可能像 Layer N 一样饱和在 ~25 dB）；M4 算子级（在 oracle 轨迹上截取生产形状的真实激活，喂给候选的 kernel，与 FP32 参考比较；入口仿照 prepare 步骤）；M2 单步状态级（以 oracle 状态为输入，敏感但本质是以 oracle 为老师的 teacher forcing，见 D4）。推荐 M4 为主、M1 兜底，外加首/中/尾帧的独立画面审阅。</li>
-        <li><b>对照</b>：正例 = 原引擎、各 --use-slower-bf16-* 回退、逐字节一致的改路由、一个 BF16 flash 注意力；反例 = 按张量定标的 int8 注意力（已知会坏）、4/6 bit QK、单 block 1/2/5/10% 扰动（前/中/后段）、--layers 46。</li>
-        <li><b>锚点</b>：在 m4 与 362 锚点上，最差正例与最好反例的超额误差分开 ≥ 3 倍，并报告 s2→m4→362 的 N 依赖（这就是不能在 22 帧上标定的证据）。</li>
-        <li>退出：校准报告提交 + fresh opus 同意阈值 + owner 批准 → 接入 judge 并做 A/A。若没有任何一类度量能分开，记为 STOP，Stage 2 退回“仅逐字节一致”，并提前结束以免空耗预算。</li>
-      </ul></li>
-    <li><b>O · 优化，按生产占比排序。</b>见下表。</li>
-    <li><b>Q · 验收。</b>新准入档跑精确 tip + 362 帧锚点 1 对（可选再加 243 帧 1 对）+ 画面审阅，然后 promote。</li>
-  </ol>
-  <h3>方向排序（以 362 帧镜头的估计构成计）</h3>
-  <div class="tablewrap"><table><thead><tr><th>方向</th><th class="num">生产占比</th><th>当前效率</th><th class="num">上限</th><th>需要新门</th></tr></thead><tbody>
-    <tr class="hl"><td>int8 注意力（NA 236 TOPS）</td><td class="num">≈86%</td><td>SDPA BF16 ≈86% 峰值</td><td class="num">≈ −40%（上界）</td><td>是</td></tr>
-    <tr><td>BF16 注意力新 kernel（NAX flash）</td><td class="num">≈86%</td><td>同上</td><td class="num">≈ −8…−12%</td><td>是（累加顺序变了）</td></tr>
-    <tr><td>视频 VAE 解码</td><td class="num">≈4.5%</td><td>95.8% 在 MPSGraph</td><td class="num">≈ −2%</td><td>视实现而定</td></tr>
-    <tr><td>int8 GEMM</td><td class="num">≈10%</td><td>≈90% int8 峰值</td><td class="num">≈ −1%</td><td>是</td></tr>
-    <tr><td>剩余固定开销（含 parked 的 memory-type）</td><td class="num">≈0.2%</td><td>—</td><td class="num">≈0</td><td>建议直接关闭</td></tr>
+  <div class="tablewrap"><table><thead><tr><th>方向</th><th class="num">362 帧占比</th><th>当前效率（s2 kernel 普查）</th><th class="num">上限</th><th>需要 oracle 门</th></tr></thead><tbody>
+    <tr class="hl"><td>int8 注意力（236 vs 125 TOPS）</td><td class="num">≈87%</td><td>SDPA BF16 ≈86% 峰值</td><td class="num">≈ −40%（上界）</td><td>是</td></tr>
+    <tr><td>BF16 注意力新 kernel（NAX flash）</td><td class="num">≈87%</td><td>同上</td><td class="num">≈ −8…−12%</td><td>是（累加顺序变了）</td></tr>
+    <tr><td>视频 VAE 解码</td><td class="num">≈4%</td><td>95.8% 在 MPSGraph</td><td class="num">≈ −2%</td><td>视实现而定</td></tr>
+    <tr><td>int8 GEMM</td><td class="num">≈9%</td><td>≈90% int8 峰值</td><td class="num">≈ −1%</td><td>是</td></tr>
+    <tr><td>剩余固定开销</td><td class="num">≈0.2%</td><td>—</td><td class="num">≈0</td><td>建议直接关闭</td></tr>
   </tbody></table></div>
-  <h3>预算请求（未开，供 owner 核定）</h3>
-  <div class="tablewrap"><table><thead><tr><th>阶段</th><th class="num">墙钟</th><th class="num">GPU</th><th class="num">任务</th><th>主要成本</th></tr></thead><tbody>
-    <tr><td>R 修尺子</td><td class="num">≈10 h</td><td class="num">≈7 h</td><td class="num">3–4</td><td>A/A、362 帧捕获与 A/A、m4 普查</td></tr>
-    <tr><td>G 造门</td><td class="num">≈18 h</td><td class="num">≈12 h</td><td class="num">6–8</td><td>oracle 在 362 帧上单次约 2 h；对照 × 形状</td></tr>
-    <tr><td>O 优化</td><td class="num">≈36 h</td><td class="num">≈20 h</td><td class="num">12–16</td><td>int8 注意力 kernel；每次准入约 76 min</td></tr>
-    <tr><td>Q 验收</td><td class="num">≈6 h</td><td class="num">≈5 h</td><td class="num">1–2</td><td>新档 + 362 帧锚点</td></tr>
-    <tr><td><b>合计</b></td><td class="num"><b>≈72 h</b></td><td class="num"><b>≈45 h</b></td><td class="num"><b>≈30</b></td><td>建议任务上限 35；kernel 类候选用 opus-high actor 或 flash/agy-neon 对打</td></tr>
-  </tbody></table></div>
+  <p class="cap">−2% 与 −1% 的方向单独很可能过不了 bar.p362，应打包成一个候选再送判。</p>
+  <h3>预算估计（未开，供 owner 核定）</h3>
+  <div class="tablewrap"><table><thead><tr><th>阶段</th><th class="num">任务</th><th class="num">GPU · 参考价</th><th class="num">GPU · 实测外推</th><th class="num">墙钟 · 实测外推</th><th>主要成本</th></tr></thead><tbody>
+<tr><td>R 建 v3 量尺</td><td class="num">3–4</td><td class="num">≈7 h</td><td class="num">≈14 h</td><td class="num">≈17 h</td><td class="muted">冻结 2 个长片、A/A、tip 重测、m4 kernel 普查</td></tr>
+<tr><td>G 造 oracle 门</td><td class="num">6–8</td><td class="num">≈9 h</td><td class="num">≈18 h</td><td class="num">≈30 h</td><td class="muted">oracle 冻结、362 帧上 6 个对照、单步与算子级度量、接入后 A/A</td></tr>
+<tr><td>O 优化</td><td class="num">10–12</td><td class="num">≈30 h</td><td class="num">≈45 h</td><td class="num">≈60 h</td><td class="muted">约 9 次准入、20 次初筛、worker 自测</td></tr>
+<tr><td>Q 验收</td><td class="num">1–2</td><td class="num">≈4 h</td><td class="num">≈8 h</td><td class="num">≈10 h</td><td class="muted">阶段验收档 + 243 帧 oracle 冻结 + 画面审阅</td></tr>
+<tr><td><b>合计</b></td><td class="num"><b>≈20–26</b></td><td class="num"><b>≈50 h</b></td><td class="num"><b>≈85 h</b></td><td class="num"><b>≈117 h</b></td><td class="muted">参考价下墙钟约 76 h；建议任务上限 30</td></tr>
+</tbody></table></div>
+  <p class="cap">GPU 串行，并行 worker 不能缩短 GPU 受限的阶段。G 的 oracle 若选新建 FP32 注意力路径（D4 的另一选项），362 帧单次约 4–5 h，G 阶段 GPU 约翻一倍。</p>
   <h3>风险</h3>
   <ul>
-    <li>oracle 门可能像 Layer N、Layer T 一样标定失败。G 阶段的退出条件就是为了在那时及早止损。</li>
-    <li>int8 注意力在 N≈110k 时，110k 个 key 上的 softmax 会放大 QK 量化误差，可能需要按块定标与平滑，也可能过不了门。</li>
-    <li>每次准入 76 分钟，24 小时内最多约 10 次准入。</li>
-    <li>本阶段两次非逐字节一致都出现在加了并发显存或 GPU 活动的候选上，新 kernel 需先通过 8 次连续的 pair-1 状态 s4 精确运行。</li>
+    <li>oracle 门可能像 Layer N、Layer T 一样标定失败；G 的退出条件就是为此及早止损。</li>
+    <li>在 N≈111k 时，int8 注意力要在 111k 个 key 上做 softmax，QK 量化误差会被放大，可能需要按块定标与平滑，也可能过不了门。</li>
+    <li>362 帧的耗时与峰值内存都是外推值；R 的第 4 步先测。</li>
+    <li>上阶段两次非逐字节一致，都出现在加了并发显存或 GPU 活动的候选上。新 kernel 需先连续 8 次精确通过 pair-1 状态的 s4 运行。</li>
   </ul>
 </section>
 
 <section>
   <h2>需要 owner 决定</h2>
   <div class="decide">
-    <div><span class="id">D1</span><p>采用 R1（推荐）还是 R3；m4 的对数 K（推荐 3）。</p></div>
-    <div><span class="id">D2</span><p>m4 阈值的形式：沿用 max(3%, 3×A/A)（本阶段 tip 会过不了），还是改用 A/A 推导的更低底线，或 5 对稳定性规则（每次准入约 112 分钟）。</p></div>
-    <div><span class="id">D3</span><p>冻结一个 362 帧生产锚点（改 testdata，需 owner 亲自做），用哪个镜头。</p></div>
-    <div><span class="id">D4</span><p>“teacher-forced 取消”是否也排除以 oracle 为老师的单步评估（M2）。若排除，敏感度只能靠 M4 算子级。</p></div>
-    <div><span class="id">D5</span><p>oracle 的定义：用现有 BF16 回退路径，还是新建 FP32 注意力 / 累加路径（更准，但要开发与审阅）。</p></div>
-    <div><span class="id">D6</span><p>非逐字节一致候选的画面审阅由谁做：fresh opus 视觉审阅，还是 owner 本人。</p></div>
-    <div><span class="id">D7</span><p>预算：窗口时长、任务上限、模型池与单任务成本上限。</p></div>
+    <div><span class="id">D1</span><p>p362 增益门槛的形式：推荐 bar.p362 = max(1%, 3×A/A 波动)，或沿用 max(3%, 3×A/A)。3% 在 362 帧上是 137 s，会把 VAE 这类约 −2% 的杠杆拦在外面。</p></div>
+    <div><span class="id">D2</span><p>计时对照臂：推荐用当前 incumbent（最近一次 v3 ADMITTED 的集成 tip），正确性仍以冻结的 stock capture 为准；或继续用 stock。和 stock 比，测到的是累计收益而不是这个候选的增量：一个比 tip 慢、但比 stock 快的候选也会被接纳。每次准入 3 h，这种误判代价很高。</p></div>
+    <div><span class="id">D3</span><p>冻结方式：推荐增量冻结（要改 freeze.py，第 3 项）；或整套重冻（不改 freeze.py，GPU 多约 1.2 h）。</p></div>
+    <div><span class="id">D4</span><p>oracle 的定义：推荐 BF16 权重/激活 + 现有 NAX BF16 注意力（FP32 累加），362 帧单次约 82 min；或新建 FP32 注意力路径，更准，但单次约 4–5 h，还要开发与审阅。</p></div>
+    <div><span class="id">D5</span><p>非逐字节一致候选的画面审阅：fresh opus 视觉审阅，还是 owner 本人。</p></div>
+    <div><span class="id">D6</span><p>旧 trial 目录删帧（保留 trial 23、24 与 A/A 的帧，所有 receipt 都保留），约省 14 GB。</p></div>
+    <div><span class="id">D7</span><p>预算：等 p362 的实测价出来后，再核定窗口、任务上限、模型池与单任务成本上限。可以先只授权一次 p362 基线运行（约 76 min GPU）用于定价，其余等报价后再批。</p></div>
   </div>
-</section>
-
-<section>
-  <h2>本轮已执行</h2>
-  <ul>
-    <li><b>base 刷新已完成。</b>57 个未分类路径：保留 48 个（35 recipes、3 个 campaign 测试、headroom 包的 10 个 .py），排除 9 个（inkling2 与 minimax 的 judge 和采集脚本、inkling2 规则文件、dispatch_health 事件回放）。<code>enginetailor/headroom/__main__.py</code> 加了 <code>if __name__ == "__main__"</code>，smoke 不再中途退出。recover-promotion-base 成功：base@4cc364c7（main 80416f80），promotion 状态 <code>promoted</code>。</li>
-    <li><b>base-metal 有一个既有问题，未触碰。</b><code>orchestrate.recipe_gate</code> 要求 inkling2 与 minimax 的 Apple 源码要么有 recipe 指针、要么被显式排除；这在本次改动之前（main 8a01611f）和上次 base 同步的源（56c0aa03）上都已失败。promotion 只刷新 generic base。</li>
-    <li><b>teacher-forced Layer T 已按 owner 决定取消</b>，记入 owner 决策文件；续跑改用 oracle 参照门（见 C）。</li>
-    <li>副产品：tip 在 m4 上的峰值内存从 24.1 GB 降到 11.9 GB（预备好的 int8 权重 + 文本编码器缓冲复用），对 64 GB 机器有用。</li>
-  </ul>
 </section>
 </div>
