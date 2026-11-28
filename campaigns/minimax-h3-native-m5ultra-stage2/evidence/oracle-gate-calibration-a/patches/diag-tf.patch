@@ -1,0 +1,244 @@
+diff --git a/enginetailor/models/minimax_h3/vendor/h3c/h3_dit.c b/enginetailor/models/minimax_h3/vendor/h3c/h3_dit.c
+index 08236dd4..2cf0ab91 100644
+--- a/enginetailor/models/minimax_h3/vendor/h3c/h3_dit.c
++++ b/enginetailor/models/minimax_h3/vendor/h3c/h3_dit.c
+@@ -63,6 +63,136 @@ typedef struct {
+     unsigned field;
+ } h3_dit_stream_source;
+ 
++/* ---------------------------------------------------------------------------
++ * Layer T teacher-forcing diagnostics. Read-only instrument, every knob off by
++ * default; a normal run is unaffected.
++ *
++ *   H3_DIAG_TF_DUMP=<dir>   before step k's DiT forward write the host input
++ *                           latents to <dir>/in-<k>.{v,a}; after it write the
++ *                           host velocities to <dir>/out-<k>.{v,a} (raw f32).
++ *   H3_DIAG_TF_LOAD=<dir>   before step k's DiT forward overwrite the host
++ *                           input latents with <dir>/in-<k>.{v,a} (teacher
++ *                           forcing: every step sees the reference's input).
++ *   H3_DIAG_TF_PERTURB=<block>:<scale>
++ *                           scale the attention-output projection output of
++ *                           DiT block <block> by <scale> (negative control).
++ *
++ * Every knob is read exactly once, on first use.
++ * ------------------------------------------------------------------------- */
++static int h3_diag_tf_ready = 0;
++static int h3_diag_tf_announced = 0;
++static char h3_diag_tf_dump_dir[1024];
++static char h3_diag_tf_load_dir[1024];
++static int h3_diag_tf_perturb_block = -1;
++static float h3_diag_tf_perturb_scale = 1.0f;
++
++static void h3_diag_tf_init(void) {
++    if (h3_diag_tf_ready) return;
++    h3_diag_tf_ready = 1;
++    const char *dump = getenv("H3_DIAG_TF_DUMP");
++    const char *load = getenv("H3_DIAG_TF_LOAD");
++    const char *perturb = getenv("H3_DIAG_TF_PERTURB");
++    if (dump && *dump)
++        snprintf(h3_diag_tf_dump_dir, sizeof(h3_diag_tf_dump_dir), "%s", dump);
++    if (load && *load)
++        snprintf(h3_diag_tf_load_dir, sizeof(h3_diag_tf_load_dir), "%s", load);
++    if (perturb && *perturb) {
++        int block = -1;
++        float scale = 1.0f;
++        if (sscanf(perturb, "%d:%f", &block, &scale) == 2 && block >= 0) {
++            h3_diag_tf_perturb_block = block;
++            h3_diag_tf_perturb_scale = scale;
++        }
++    }
++}
++
++/* One `h3 diag: tf <mode> <steps>` line, emitted once per process. */
++static void h3_diag_tf_announce(int steps) {
++    h3_diag_tf_init();
++    if (h3_diag_tf_announced) return;
++    h3_diag_tf_announced = 1;
++    char mode[128] = "";
++    if (h3_diag_tf_dump_dir[0]) snprintf(mode + strlen(mode),
++        sizeof(mode) - strlen(mode), "%sdump", mode[0] ? "+" : "");
++    if (h3_diag_tf_load_dir[0]) snprintf(mode + strlen(mode),
++        sizeof(mode) - strlen(mode), "%sload", mode[0] ? "+" : "");
++    if (h3_diag_tf_perturb_block >= 0) snprintf(mode + strlen(mode),
++        sizeof(mode) - strlen(mode), "%sperturb", mode[0] ? "+" : "");
++    if (!mode[0]) snprintf(mode, sizeof(mode), "off");
++    fprintf(stderr, "h3 diag: tf %s %d\n", mode, steps);
++}
++
++static int h3_diag_tf_write(const char *dir, int step, const char *tag,
++                            const float *video, size_t video_count,
++                            const float *audio, size_t audio_count) {
++    char path[1200];
++    FILE *fh = NULL;
++    size_t wrote;
++    snprintf(path, sizeof(path), "%s/%s-%d.v", dir, tag, step);
++    fh = fopen(path, "wb");
++    if (!fh) return 0;
++    wrote = fwrite(video, sizeof(float), video_count, fh);
++    fclose(fh);
++    if (wrote != video_count) return 0;
++    snprintf(path, sizeof(path), "%s/%s-%d.a", dir, tag, step);
++    fh = fopen(path, "wb");
++    if (!fh) return 0;
++    wrote = fwrite(audio, sizeof(float), audio_count, fh);
++    fclose(fh);
++    return wrote == audio_count;
++}
++
++static int h3_diag_tf_read(const char *dir, int step,
++                           float *video, size_t video_count,
++                           float *audio, size_t audio_count) {
++    char path[1200];
++    FILE *fh = NULL;
++    size_t got;
++    snprintf(path, sizeof(path), "%s/in-%d.v", dir, step);
++    fh = fopen(path, "rb");
++    if (!fh) return 0;
++    got = fread(video, sizeof(float), video_count, fh);
++    fclose(fh);
++    if (got != video_count) return 0;
++    snprintf(path, sizeof(path), "%s/in-%d.a", dir, step);
++    fh = fopen(path, "rb");
++    if (!fh) return 0;
++    got = fread(audio, sizeof(float), audio_count, fh);
++    fclose(fh);
++    return got == audio_count;
++}
++
++/* Teacher forcing: overwrite the host latents, then snapshot them. */
++static int h3_diag_tf_before(int step, float *video_latent, float *audio_latent,
++                             size_t video_count, size_t audio_count) {
++    h3_diag_tf_init();
++    if (h3_diag_tf_load_dir[0] &&
++        !h3_diag_tf_read(h3_diag_tf_load_dir, step, video_latent, video_count,
++                         audio_latent, audio_count)) {
++        fprintf(stderr, "h3 diag: tf load miss step %d\n", step);
++        return 0;
++    }
++    if (h3_diag_tf_dump_dir[0] &&
++        !h3_diag_tf_write(h3_diag_tf_dump_dir, step, "in", video_latent,
++                          video_count, audio_latent, audio_count)) {
++        fprintf(stderr, "h3 diag: tf dump miss step %d\n", step);
++        return 0;
++    }
++    return 1;
++}
++
++static int h3_diag_tf_after(int step, const float *video_velocity,
++                            const float *audio_velocity,
++                            size_t video_count, size_t audio_count) {
++    if (!h3_diag_tf_dump_dir[0]) return 1;
++    if (!h3_diag_tf_write(h3_diag_tf_dump_dir, step, "out", video_velocity,
++                          video_count, audio_velocity, audio_count)) {
++        fprintf(stderr, "h3 diag: tf dump miss step %d\n", step);
++        return 0;
++    }
++    return 1;
++}
++
+ typedef struct {
+     h3_dit_stream_source sources[STREAM_MATRICES];
+ } h3_dit_stream_layer;
+@@ -1242,6 +1372,37 @@ static void configure_gate_ranked_blocks(h3_dit *dit) {
+     }
+ }
+ 
++/* Layer T negative control, applied once at load time.
++ *
++ * "Multiply the output of DiT block <block>'s attention-output projection by
++ * <scale>" is, because that projection has no bias, exactly "multiply the
++ * projection's dequantization scales by <scale>". The scales are f32 and one
++ * per output channel, so a single elementwise multiply on a 5376-element f32
++ * tensor scales every output of that block's projection by <scale> with no
++ * re-rounding of activations (a bf16 activation round-trip would inject a
++ * re-quantization term about 15x larger than the intended gain change). */
++static int perturb_attention_output(h3_dit *dit, char *error,
++                                    size_t error_size) {
++    int block;
++    h3_diag_tf_init();
++    block = h3_diag_tf_perturb_block;
++    if (block < 0 || (unsigned)block >= H3_DIT_BLOCKS ||
++        !dit->block_active[block])
++        return 1;
++    h3_dit_block *weight = &dit->blocks[block];
++    if (!weight->out_scales) {
++        fail(error, error_size, "DiT diagnostic perturb has no scales");
++        return 0;
++    }
++    int ok = h3_gpu_begin(dit->gpu) &&
++             h3_gpu_add_scaled_f32(dit->gpu, weight->out_scales,
++                                   weight->out_scales, weight->out_scales,
++                                   h3_diag_tf_perturb_scale, 0.0f, HIDDEN) &&
++             h3_gpu_submit(dit->gpu);
++    if (!ok) fail(error, error_size, "DiT diagnostic perturb rejected");
++    return ok;
++}
++
+ static int load_core(h3_dit *dit, h3_dit_progress progress, void *opaque,
+                      char *error, size_t error_size) {
+     int active_blocks = 0;
+@@ -1303,6 +1464,7 @@ static int load_core(h3_dit *dit, h3_dit_progress progress, void *opaque,
+         report(progress, opaque, "load transformer core", (int)index + 1,
+                H3_DIT_BLOCKS);
+     }
++    if (!perturb_attention_output(dit, error, error_size)) return 0;
+     if (!dit->ssd_streaming && dit->int8_mlp && dit->int8_qkv &&
+         dit->int8_attention_out)
+         fprintf(stderr, "h3 diag: int8 weights %s\n",
+@@ -2999,11 +3161,23 @@ int h3_dit_denoise(h3_dit *dit, float *video_latent, float *audio_latent,
+         return 0;
+     }
+     int ok = 1;
++    h3_diag_tf_announce(dit->sigmas.steps);
+     for (int step = 0; step < dit->sigmas.steps && ok; step++) {
+         report(progress, progress_opaque, "denoise", step, dit->sigmas.steps);
+-        ok = h3_dit_forward(dit, step, video_latent, audio_latent,
+-                            video_velocity, audio_velocity,
++        if (!h3_diag_tf_before(step, video_latent, audio_latent,
++                               video_count, audio_count)) {
++            fail(error, error_size, "RES sampler diagnostic step rejected");
++            ok = 0;
++        }
++        if (ok)
++            ok = h3_dit_forward(dit, step, video_latent, audio_latent,
++                                video_velocity, audio_velocity,
+                             error, error_size);
++        if (ok && !h3_diag_tf_after(step, video_velocity, audio_velocity,
++                                    video_count, audio_count)) {
++            fail(error, error_size, "RES sampler diagnostic step rejected");
++            ok = 0;
++        }
+         float sigma = dit->sigmas.video[step];
+         float timestep = 1.0f - sigma;
+         float sigma_from_timestep = 1.0f - timestep;
+@@ -3104,13 +3278,27 @@ int h3_dit_denoise_euler_preview(
+     int ok = 1;
+     int last_evaluated = -1;
+     int previous_evaluated = -1;
++    h3_diag_tf_announce(dit->sigmas.steps);
+     for (int step = 0; step < dit->sigmas.steps && ok; step++) {
+         report(progress, progress_opaque, "denoise", step, dit->sigmas.steps);
+         int evaluate = selected[step];
+         if (evaluate) {
+-            ok = h3_dit_forward(dit, step, video_latent, audio_latent,
+-                                video_velocity, audio_velocity,
+-                                error, error_size);
++            if (!h3_diag_tf_before(step, video_latent, audio_latent,
++                                   video_count, audio_count)) {
++                fail(error, error_size,
++                     "Euler sampler diagnostic step rejected");
++                ok = 0;
++            }
++            if (ok)
++                ok = h3_dit_forward(dit, step, video_latent, audio_latent,
++                                    video_velocity, audio_velocity,
++                                    error, error_size);
++            if (ok && !h3_diag_tf_after(step, video_velocity, audio_velocity,
++                                        video_count, audio_count)) {
++                fail(error, error_size,
++                     "Euler sampler diagnostic step rejected");
++                ok = 0;
++            }
+             if (ok && reuse_interval > 1) {
+                 if (last_evaluated >= 0) {
+                     memcpy(previous_video, last_video,

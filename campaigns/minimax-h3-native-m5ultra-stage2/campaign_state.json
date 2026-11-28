@@ -3464,17 +3464,35 @@
       }
     },
     "oracle-gate-calibration-a": {
-      "status": "running",
-      "gpu": 0,
-      "gpus": [
-        0
-      ],
+      "status": "failed",
+      "gpu": null,
+      "gpus": [],
       "session": "enginetailor-oracle-gate-calibration-a",
       "worktree": "/Users/infini-studio/Research/enginetailor-oracle-gate-calibration-a",
       "dispatched_utc": "2026-11-28T09:59:09Z",
-      "result": null,
-      "verify": null,
-      "merge": null,
+      "result": {
+        "verdict": "STOP",
+        "gate": "FAIL",
+        "collected_utc": "2026-11-28T13:30:44Z",
+        "candidate_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565"
+      },
+      "verify": {
+        "green": false,
+        "log": "--- 1/3 oracle guard ---\nguard: PASS \u2014 judges and oracle untouched by this branch.\n--- 2/3 smoke (in worktree) ---\nsmoke: PASS (enginetailor.models.minimax_h3.smoke)\n--- 3/3 acceptance gate (in worktree) ---\nacceptance: mode=v2 variant=faithful env=PYTHONSAFEPATH argv=/Users/infini-studio/Research/EngineTailor-internal/.venv/bin/python /Users/infini-studio/Research/EngineTailor-internal/enginetailor/models/minimax_h3/gate_judge.py --runtime-worktree /Users/infini-studio/Research/enginetailor-oracle-gate-calibration-a\n  - no measured admission-tier judge trial for 4cab5503ebb6f193910e2075cdeb275aa1b0c565 (rows: none)\nGATE FAIL: no admissible judge verdict for 4cab5503ebb6f193910e2075cdeb275aa1b0c565; submit it with orchestrate/minimax_h3_judge.py request --tier admission\nindependent_receipt=campaigns/minimax-h3-native-m5ultra-stage2/independent-verification/oracle-gate-calibration-a/20261128T133044.703274Z-d1ffbfc7/receipt.json",
+        "utc": "2026-11-28T13:30:45Z",
+        "candidate_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
+        "evidence": {
+          "path": "campaigns/minimax-h3-native-m5ultra-stage2/independent-verification/oracle-gate-calibration-a/20261128T133044.703274Z-d1ffbfc7/receipt.json",
+          "sha256": "47e93aee9f142d0aa81274bd57a783827902e19c23f7624d7e0102b3e6e0d9b0",
+          "green": false
+        }
+      },
+      "merge": {
+        "action": "archive",
+        "reason": "FAIL / gate red \u2014 no merge",
+        "archived": false,
+        "log": "  /Users/infini-studio/Research/enginetailor-oracle-gate-calibration-a/runs/oracle-gate-calibration-a/build-diag/src/linenoise.o\n  /Users/infini-studio/Research/enginetailor-oracle-gate-calibration-a/runs/oracle-gate-calibration-a/build-diag/src/main.o\nstore each object outside Git and archive a manifest containing its URI/content key, SHA-256, byte size, producer version, and reproduction command"
+      },
       "worker_executor": "hmz",
       "worker_executor_deadline_utc": "2026-11-28T16:59:09Z",
       "worker_budget": {
@@ -3530,8 +3548,19 @@
         "contract_snapshot": "/Users/infini-studio/Research/EngineTailor-internal/campaigns/minimax-h3-native-m5ultra-stage2/dispatch-snapshots/oracle-gate-calibration-a-6d175d2cfad6-91381c2c5c60/task-contract.json",
         "source_path": "/Users/infini-studio/Research/EngineTailor-internal/campaigns/minimax-h3-native-m5ultra-stage2/tasks/oracle-gate-calibration-a.md"
       },
-      "waiting_reason": "waiting for RESULT.md",
-      "waiting_since_utc": "2026-11-28T09:59:16Z"
+      "candidate_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
+      "worker_stopped_utc": "2026-11-28T13:30:43Z",
+      "verification_deadline_unix": 1796149542.0,
+      "verify_evidence": {
+        "path": "campaigns/minimax-h3-native-m5ultra-stage2/independent-verification/oracle-gate-calibration-a/20261128T133044.703274Z-d1ffbfc7/receipt.json",
+        "sha256": "47e93aee9f142d0aa81274bd57a783827902e19c23f7624d7e0102b3e6e0d9b0",
+        "green": false
+      },
+      "cleanup": {
+        "status": "blocked",
+        "reason": "durable archive is not confirmed",
+        "attempted_utc": "2026-11-28T13:30:46Z"
+      }
     }
   },
   "counters": {

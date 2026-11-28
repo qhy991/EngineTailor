@@ -1,0 +1,111 @@
+=== M2 | m4-water-107 | teacher-forced k in {0,6,13,19} | rel-L2 of velocity | reference R_attn ===
+id     note                                    Vmax       Vmed       Amax       Amed   Vraw_max   Vrow_max
+z0     stock (zero floor)                 0.000e+00  0.000e+00  0.000e+00  0.000e+00  0.000e+00  0.000e+00
+n0     gain x1.00 block 25 (identity; mu  0.000e+00  0.000e+00  0.000e+00  0.000e+00  0.000e+00  0.000e+00
+R_gemm oracle flag set O                  2.283e-02  9.932e-03  1.771e-02  6.934e-03  6.104e-02  2.492e-01
+R_attn stock GEMMs + FP32 SDPA           -1.224e-02 -1.566e-02 -3.058e-02 -3.200e-02  4.756e-02  1.699e-01
+p1     --use-slower-bf16-qkv              3.154e-02  5.510e-03  4.401e-03  3.589e-03  6.742e-02  1.771e-01
+p2     --use-slower-bf16-attention-outpu  9.246e-03  1.279e-03  1.485e-02  1.040e-02  6.076e-02  2.266e-01
+p3     --use-slower-bf16-mlp              1.448e-02  3.129e-03  4.012e-03  3.124e-03  5.817e-02  1.835e-01
+p4     H3_NAX=0                           2.283e-02  9.932e-03  1.771e-02  6.934e-03  6.104e-02  2.492e-01
+p5     --use-slower-unfused-qkv-rope      0.000e+00  0.000e+00  0.000e+00  0.000e+00  0.000e+00  0.000e+00
+n1     per-tensor int8 QK                 8.088e-02  5.406e-02  1.337e-01  8.324e-02  1.277e-01  4.483e-01
+n2     6-bit QK                           1.341e-01  1.256e-01  5.459e-01  1.625e-01  1.802e-01  5.736e-01
+n3     4-bit QK                           3.759e-01  2.562e-01  9.467e-01  3.761e-01  4.277e-01  1.030e+00
+n4     gain x1.02 block 2                 2.186e-02  1.944e-03  6.718e-02  7.931e-03  6.445e-02  1.744e-01
+n5     gain x1.02 block 25                4.252e-03 -7.639e-05  1.227e-02  1.669e-03  4.099e-02  1.767e-01
+n7     gain x1.01 block 25                7.800e-03 -7.322e-06  7.542e-02  2.009e-03  4.323e-02  1.482e-01
+n8     gain x1.05 block 25                4.911e-04  3.874e-05  1.732e-02  2.379e-03  3.209e-02  2.280e-01
+n9     --layers 46 (crude)                1.317e-01  5.082e-02  2.073e-01  1.956e-01  1.793e-01  9.696e-01
+n7x    gain x1.10 block 25 (gain-respons  5.193e-03  4.289e-03  1.960e-02  1.013e-02  4.445e-02  1.438e-01
+n7y    gain x1.20 block 25 (gain-respons  2.575e-02  4.958e-03  6.298e-02  2.186e-02  6.508e-02  2.597e-01
+q1     8-bit block QK, K-smoothed (candi  2.971e-02  1.574e-02  1.163e-01  1.141e-01  7.363e-02  4.657e-01
+q2     8-bit block QK, no smoothing       1.890e-02  1.276e-02  1.234e-01  6.230e-02  7.231e-02  2.231e-01
+
+=== separation: worst positive vs best negative ===
+R_gemm  v excess worst+ 2.392e-02(p2) | best- 5.145e-03(n5) =  0.22x | excl n1 5.145e-03(n5) =  0.22x  FAIL<3x
+R_gemm  v raw    worst+ 6.742e-02(p1) | best- 3.209e-02(n8) =  0.48x | excl n1 3.209e-02(n8) =  0.48x  FAIL<3x
+R_gemm  a excess worst+ 1.259e-02(p2) | best- 1.003e-02(n5) =  0.80x | excl n1 1.003e-02(n5) =  0.80x  FAIL<3x
+R_gemm  a raw    worst+ 6.166e-02(p4) | best- 4.127e-02(n5) =  0.67x | excl n1 4.127e-02(n5) =  0.67x  FAIL<3x
+R_attn  v excess worst+ 3.154e-02(p1) | best- 4.911e-04(n8) =  0.02x | excl n1 4.911e-04(n8) =  0.02x  FAIL<3x
+R_attn  v raw    worst+ 6.742e-02(p1) | best- 3.209e-02(n8) =  0.48x | excl n1 3.209e-02(n8) =  0.48x  FAIL<3x
+R_attn  a excess worst+ 1.771e-02(p4) | best- 1.227e-02(n5) =  0.69x | excl n1 1.227e-02(n5) =  0.69x  FAIL<3x
+R_attn  a raw    worst+ 6.166e-02(p4) | best- 4.127e-02(n5) =  0.67x | excl n1 4.127e-02(n5) =  0.67x  FAIL<3x
+
+=== probes as fractions of the positive->negative interval (R_attn, excess) ===
+  n1  v = 8.088e-02  fraction of [worst+ 3.154e-02, best- excl n1 4.911e-04] = -1.589
+  q1  v = 2.971e-02  fraction of [worst+ 3.154e-02, best- excl n1 4.911e-04] = 0.059
+  q2  v = 1.890e-02  fraction of [worst+ 3.154e-02, best- excl n1 4.911e-04] = 0.407
+  n2  v = 1.341e-01  fraction of [worst+ 3.154e-02, best- excl n1 4.911e-04] = -3.305
+  n3  v = 3.759e-01  fraction of [worst+ 3.154e-02, best- excl n1 4.911e-04] = -11.092
+  n1  a = 1.337e-01  fraction of [worst+ 1.771e-02, best- excl n1 1.227e-02] = -21.332
+  q1  a = 1.163e-01  fraction of [worst+ 1.771e-02, best- excl n1 1.227e-02] = -18.146
+  q2  a = 1.234e-01  fraction of [worst+ 1.771e-02, best- excl n1 1.227e-02] = -19.435
+  n2  a = 5.459e-01  fraction of [worst+ 1.771e-02, best- excl n1 1.227e-02] = -97.179
+  n3  a = 9.467e-01  fraction of [worst+ 1.771e-02, best- excl n1 1.227e-02] = -170.901
+
+=== gain-response probe (block 25, video, k=0) ===
+  gain=1.00  k=0 video d(.,stock)=0.0000e+00  audio=0.0000e+00
+  gain=1.01  k=0 video d(.,stock)=4.3227e-02  audio=1.2106e-01
+  gain=1.02  k=0 video d(.,stock)=4.0987e-02  audio=2.7940e-02
+  gain=1.05  k=0 video d(.,stock)=3.2086e-02  audio=4.4162e-02
+  gain=1.10  k=0 video d(.,stock)=4.4449e-02  audio=4.7282e-02
+  gain=1.20  k=0 video d(.,stock)=6.5076e-02  audio=3.9973e-02
+
+costs: z0=181.07s, n0=181.8s, R_gemm=202.14s, R_attn=509.33s, p1=192.92s, p2=183.06s, p3=189.53s, p4=195.76s, p5=181.68s, n1=300.92s, n2=405.89s, n3=405.37s, n4=181.44s, n5=181.66s, n7=180.29s, n8=181.32s, n9=176.14s, n7x=182.38s, n7y=181.59s, q1=404.65s, q2=375.6s
+
+=== separation under alternative negative sets (R_attn, excess, max over steps) ===
+  registered (n1,n2,n3,n4,n5,n7,n8,n9)   v worst+ 3.154e-02(p1) best- 4.911e-04(n8) =  0.02x FAIL<3x
+  registered (n1,n2,n3,n4,n5,n7,n8,n9)   a worst+ 1.771e-02(p4) best- 1.227e-02(n5) =  0.69x FAIL<3x
+  no gain controls (n1,n2,n3,n9)         v worst+ 3.154e-02(p1) best- 8.088e-02(n1) =  2.56x FAIL<3x
+  no gain controls (n1,n2,n3,n9)         a worst+ 1.771e-02(p4) best- 1.337e-01(n1) =  7.55x PASS>=3x
+  quantizer controls only (n1,n2,n3)     v worst+ 3.154e-02(p1) best- 8.088e-02(n1) =  2.56x FAIL<3x
+  quantizer controls only (n1,n2,n3)     a worst+ 1.771e-02(p4) best- 1.337e-01(n1) =  7.55x PASS>=3x
+
+=== q1/q2/n1/n2/n3 as fractions of the positive->negative interval ===
+  interval [worst+ 3.154e-02(p1) .. n1 8.088e-02]  v
+     q1  = 2.971e-02  fraction -0.037
+     q2  = 1.890e-02  fraction -0.256
+     n1  = 8.088e-02  fraction 1.000
+     n2  = 1.341e-01  fraction 2.079
+     n3  = 3.759e-01  fraction 6.979
+  interval [worst+ 3.154e-02(p1) .. n3 3.759e-01]  v
+     q1  = 2.971e-02  fraction -0.005
+     q2  = 1.890e-02  fraction -0.037
+     n1  = 8.088e-02  fraction 0.143
+     n2  = 1.341e-01  fraction 0.298
+     n3  = 3.759e-01  fraction 1.000
+  interval [worst+ 1.771e-02(p4) .. n1 1.337e-01]  a
+     q1  = 1.163e-01  fraction 0.851
+     q2  = 1.234e-01  fraction 0.911
+     n1  = 1.337e-01  fraction 1.000
+     n2  = 5.459e-01  fraction 4.556
+     n3  = 9.467e-01  fraction 8.012
+  interval [worst+ 1.771e-02(p4) .. n3 9.467e-01]  a
+     q1  = 1.163e-01  fraction 0.106
+     q2  = 1.234e-01  fraction 0.114
+     n1  = 1.337e-01  fraction 0.125
+     n2  = 5.459e-01  fraction 0.569
+     n3  = 9.467e-01  fraction 1.000
+
+=== per-row worst (max over rows, video rows=96, audio rows=32) vs stock, max over steps ===
+id     note                                vrow_worst   arow_worst
+z0     stock (zero floor)                   0.000e+00    0.000e+00
+n0     gain x1.00 block 25 (identity; mu    0.000e+00    0.000e+00
+R_gemm oracle flag set O                    2.492e-01    2.323e-01
+R_attn stock GEMMs + FP32 SDPA              1.699e-01    1.956e-01
+p1     --use-slower-bf16-qkv                1.771e-01    1.614e-01
+p2     --use-slower-bf16-attention-outpu    2.266e-01    1.645e-01
+p3     --use-slower-bf16-mlp                1.835e-01    1.584e-01
+p4     H3_NAX=0                             2.492e-01    2.323e-01
+p5     --use-slower-unfused-qkv-rope        0.000e+00    0.000e+00
+n1     per-tensor int8 QK                   4.483e-01    3.392e-01
+n2     6-bit QK                             5.736e-01    9.636e-01
+n3     4-bit QK                             1.030e+00    1.645e+00
+n4     gain x1.02 block 2                   1.744e-01    4.767e-01
+n5     gain x1.02 block 25                  1.767e-01    1.066e-01
+n7     gain x1.01 block 25                  1.482e-01    4.577e-01
+n8     gain x1.05 block 25                  2.280e-01    1.272e-01
+n9     --layers 46 (crude)                  9.696e-01    9.975e-01
+q1     8-bit block QK, K-smoothed (candi    4.657e-01    6.542e-01
+q2     8-bit block QK, no smoothing         2.231e-01    3.814e-01

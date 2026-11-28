@@ -1,0 +1,34 @@
+M2 | m4-water-107 | teacher-forced k in {0,6,13,19} | max over steps | rel-L2 of velocity
+id     note                                v_x(Rgemm)  a_x(Rgemm)  v_x(Rattn)  a_x(Rattn)
+z0     stock (zero floor)                   0.000e+00   0.000e+00   0.000e+00   0.000e+00
+R_gemm oracle flag set O                   -1.384e-02  -3.701e-02   2.283e-02   1.771e-02
+R_attn stock GEMMs + FP32 SDPA              9.209e-03   1.814e-03  -1.224e-02  -3.058e-02
+p1     --use-slower-bf16-qkv                8.289e-03  -3.507e-03   3.154e-02   4.401e-03
+p2     --use-slower-bf16-attention-output   2.392e-02   1.259e-02   9.246e-03   1.485e-02
+p3     --use-slower-bf16-mlp               -4.253e-03  -6.742e-03   1.448e-02   4.012e-03
+p4     H3_NAX=0                            -1.384e-02  -3.701e-02   2.283e-02   1.771e-02
+p5     --use-slower-unfused-qkv-rope        0.000e+00   0.000e+00   0.000e+00   0.000e+00
+n1     per-tensor int8 QK                   6.609e-02   1.283e-01   8.088e-02   1.337e-01
+n2     6-bit QK                             1.426e-01   5.948e-01   1.453e-01   6.008e-01
+n3     4-bit QK                             4.829e-01   9.040e-01   4.824e-01   9.112e-01
+n7     gain x1.01 block 25                  6.199e-03   1.246e-02   7.800e-03   7.542e-02
+n8     gain x1.05 block 25                  5.350e-03   3.209e-02   4.911e-04   1.732e-02
+n9     --layers 46 (crude)                  1.364e-01   2.069e-01   1.317e-01   2.073e-01
+q1     8-bit block QK, K-smoothed (candid   8.141e-02   7.079e-02   8.109e-02   7.656e-02
+q2     8-bit block QK, no smoothing         3.707e-02   1.190e-01   1.890e-02   1.234e-01
+
+R_gemm  v  worst+2.392e-02(p2) best-incl-n1 5.350e-03(n8)=0.22x  best-excl-n1 5.350e-03(n8)=0.22x  FAIL<3x
+R_gemm  a  worst+1.259e-02(p2) best-incl-n1 1.246e-02(n7)=0.99x  best-excl-n1 1.246e-02(n7)=0.99x  FAIL<3x
+R_attn  v  worst+3.154e-02(p1) best-incl-n1 4.911e-04(n8)=0.02x  best-excl-n1 4.911e-04(n8)=0.02x  FAIL<3x
+R_attn  a  worst+1.771e-02(p4) best-incl-n1 1.732e-02(n8)=0.98x  best-excl-n1 1.732e-02(n8)=0.98x  FAIL<3x
+
+probe/n1 multi ples of worst positive (R_attn):
+  n1 v = 2.56x worst-positive; d(.,R_attn)=1.286e-01
+  q1 v = 2.57x worst-positive; d(.,R_attn)=1.288e-01
+  q2 v = 0.60x worst-positive; d(.,R_attn)=6.665e-02
+  n1 a = 7.55x worst-positive; d(.,R_attn)=1.657e-01
+  q1 a = 4.32x worst-positive; d(.,R_attn)=1.086e-01
+  q2 a = 6.97x worst-positive; d(.,R_attn)=1.554e-01
+
+costs (real_s): z0=181.07s, R_gemm=202.14s, R_attn=509.33s, p1=192.92s, p2=183.06s, p3=189.53s, p4=195.76s, p5=181.68s, n1=300.92s, n2=479.08s, n3=484.2s, n7=180.29s, n8=181.32s, n9=176.14s, q1=483.81s, q2=375.6s
+not measured: n4,n5,n6 (block 2/25/47 x1.02), p6 (BF16 flash K1); M4 op-level, M1 free-running, layout pin, D5

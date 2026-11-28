@@ -406,6 +406,22 @@ The floor checklist is LLM-shaped. This target maps onto it as follows.
     (n1/n2/n3, ± n9) a defensible controlled set? If so, is 3× met on them, on which reference and modality, and
     what follows for phase G? If not, why not.
 
+- **2026-11-28T13:30Z: G2a final (`oracle-gate-calibration-a`, worker numbers; read-only, so verify red is
+  structural).**
+  - Grounded four ways: zero floor, identity perturb, route identity, and a byte-exact layout pin at 9 stock dump
+    points (head-major, offset 0).
+  - M2 (21 controls) does not separate under the registered set (0.02×–0.99×). With the gain controls removed:
+    audio 7.55×, video 2.56×.
+  - M4 (op level) is reported at 521×, with K2 counted as "best negative". K2 is the candidate probe in the task;
+    the manager flags this for the review.
+  - D5 answered: K0's op error of 1.68e-3 is below every int8 delta.
+  - M1 was measured only for the gain controls. Their frame and audio effect exceeds the whole int8→BF16 GEMM swap.
+  - Not measured: M1 for the attention modes, p6, and the QDQ emulations at op level.
+  - Evidence copied to `evidence/oracle-gate-calibration-a/`.
+- **The phase-G decision is pending a fresh opus review** (commissioned 13:35Z, CPU only). It gets the owner's
+  question verbatim and checks the reference pairings, the n1 class, K2's role at M4 and the worker's threshold
+  statements. The early-close rule is applied only after it.
+
 ## Spend
 
 Members: flash = DeepSeek V4.1 Flash. Flows: rl = ralph_loop, rlar = rlar.
@@ -415,4 +431,4 @@ Members: flash = DeepSeek V4.1 Flash. Flows: rl = ralph_loop, rlar = rlar.
 | m4-kernel-census-a | R4 (0.3) | flash / rl / 15 | none | ≈ 30 (3 m4 runs + sweep) | STOP (diagnostic, archived evidence-only, 43 min wall) |
 | oracle-gate-determinism-a | G1 (0.5) | flash / rl / 15 | none | ≈ 50 (4 oracle + 2 stock + 2 census runs) | STOP (diagnostic, supported; 47 min wall) |
 | attn-kernel-substrate-a | G-instrument (0.5) | flash + opus-high / rlar / 30 | none | ≈ 40 (1 oracle m4 run + harness) | STOP (speed falsified as built; real-point errors invalid, layout; 103 min wall) |
-| oracle-gate-calibration-a | G2a (0.5) | flash + opus-high / rlar / 30 | none | ≈ 180 (est.) | running |
+| oracle-gate-calibration-a | G2a (0.5) | flash + opus-high / rlar / 30 | none | ≈ 150 (21 M2 + 2 M1 + dump + harness) | STOP (M2 no; M4 521× as reported; 211 min wall); review pending |

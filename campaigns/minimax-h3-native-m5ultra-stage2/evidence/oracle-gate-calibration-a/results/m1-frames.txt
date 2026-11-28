@@ -1,0 +1,17 @@
+M1 (free-running, 20 steps, production m4, 107 frames) — per-frame PSNR
+reference frames: stock = the frozen capture store, oracle = the G1 oracle store
+
+id      real_s | vs stock  | vs oracle (min/med/first/mid/last over 12 sampled frames)
+n7       561.3 | differs   | stock_identical=False oracle_identical=False
+        stock   psnr sampled: min=21.51 med=23.69 first=45.51 mid=23.43 last=23.05 (n=12)
+        oracle  psnr sampled: min=20.93 med=22.61 first=44.66 mid=22.56 last=22.24 (n=12)
+n8       563.6 | differs   | stock_identical=False oracle_identical=False
+        stock   psnr sampled: min=26.31 med=30.84 first=47.53 mid=30.79 last=30.75 (n=12)
+        oracle  psnr sampled: min=23.32 med=28.06 first=44.61 mid=27.94 last=28.29 (n=12)
+
+  n7     pcm: stock rel_l2=1.1425e+00 snr=-1.16 dB | oracle rel_l2=4.8708e-01 snr=6.25 dB
+  n8     pcm: stock rel_l2=7.0775e-01 snr=3.00 dB | oracle rel_l2=9.4616e-01 snr=0.48 dB
+
+capture frames_digest 8072c89f9e6c5a93b02dc2d1610130c4a6747a888c5b292d175c7a5cc9f63091
+  n7     frames_digest 6e462c731ce9f86c  == capture: False
+  n8     frames_digest 57f7e026e22ace0b  == capture: False

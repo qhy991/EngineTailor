@@ -1,0 +1,81 @@
+diff --git a/enginetailor/models/minimax_h3/vendor/h3c/h3_dit.c b/enginetailor/models/minimax_h3/vendor/h3c/h3_dit.c
+index 08236dd4..6b57aa9d 100644
+--- a/enginetailor/models/minimax_h3/vendor/h3c/h3_dit.c
++++ b/enginetailor/models/minimax_h3/vendor/h3c/h3_dit.c
+@@ -12,6 +12,56 @@
+ #include <string.h>
+ #include <time.h>
+ 
++/* ------------------------------------------------------------------ *
++ * Diagnostic knob: H3_DIAG_QKV_DUMP=<dir> writes the exact post-norm,
++ * post-RoPE Q, K and V tensors and the SDPA output at the attention call
++ * site as raw BF16 bit patterns, for a selected set of (step, block)
++ * points.  H3_DIAG_STEPS / H3_DIAG_BLOCKS choose the points.  Read-only;
++ * it changes nothing that the engine computes.
++ * ------------------------------------------------------------------ */
++static int h3_diag_list_has(const char *list, int value) {
++    if (!list || !*list) return 0;
++    const char *p = list;
++    while (*p) {
++        char *end = NULL;
++        long v = strtol(p, &end, 10);
++        if (end == p) break;
++        if ((int)v == value) return 1;
++        p = end;
++        while (*p == ',' || *p == ' ') p++;
++    }
++    return 0;
++}
++
++static int h3_diag_selected(int step, unsigned block) {
++    const char *steps = getenv("H3_DIAG_STEPS");
++    const char *blocks = getenv("H3_DIAG_BLOCKS");
++    if (!steps || !*steps) steps = "0,10,19";
++    if (!blocks || !*blocks) blocks = "2,25,47";
++    return h3_diag_list_has(steps, step) &&
++           h3_diag_list_has(blocks, (int)block);
++}
++
++static void h3_diag_dump_bf16(const char *dir, const char *name,
++                              const h3_gpu_tensor *tensor, int step,
++                              unsigned block) {
++    if (!tensor) return;
++    size_t elements = h3_gpu_tensor_elements(tensor);
++    if (!elements) return;
++    uint16_t *values = malloc(elements * sizeof(uint16_t));
++    if (!values) return;
++    char path[1024];
++    snprintf(path, sizeof(path), "%s/%s-s%d-b%u.bf16", dir, name, step, block);
++    FILE *file = fopen(path, "wb");
++    if (file) {
++        if (h3_gpu_tensor_read_bf16(tensor, values, elements))
++            fwrite(values, sizeof(uint16_t), elements, file);
++        fclose(file);
++    }
++    free(values);
++}
++
++
+ enum {
+     TEXT_DIM = 5120,
+     HIDDEN = 5376,
+@@ -2119,6 +2169,19 @@ static int run_block(h3_dit *dit, unsigned index, int step,
+             dit->gpu, dit->attention_heads, dit->query, dit->key, dit->value,
+             rows, HEADS, HEAD_DIM, 1.0f / sqrtf((float)HEAD_DIM)),
+            "DiT full attention");
++    {
++        const char *diag_dir = getenv("H3_DIAG_QKV_DUMP");
++        if (diag_dir && *diag_dir && h3_diag_selected(step, index)) {
++            /* h3_gpu_submit() closes and waits for the chain; begin() opens
++             * a fresh one so the rest of the block still has a command buffer. */
++            if (!h3_gpu_submit(dit->gpu) || !h3_gpu_begin(dit->gpu)) return 0;
++            h3_diag_dump_bf16(diag_dir, "q", dit->query, step, index);
++            h3_diag_dump_bf16(diag_dir, "k", dit->key, step, index);
++            h3_diag_dump_bf16(diag_dir, "v", dit->value, step, index);
++            h3_diag_dump_bf16(diag_dir, "sdpa", dit->attention_heads,
++                              step, index);
++        }
++    }
+     if (int8_attention_output) {
+         if (head_major_attention_output)
+             OP(h3_gpu_linear_int8_head_major_bf16(
