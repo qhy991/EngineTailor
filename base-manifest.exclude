@@ -136,3 +136,12 @@ orchestrate/minimax_h3_judge.py
 enginetailor/headroom/rules/
 # A one-off replay of two dated dispatch incidents (#584); evidence, not substrate.
 orchestrate/dispatch_health_replay.sh
+# 2026-11-28 (owner-delegated to the minimax-h3 manager): target engines that the recipe gate must not
+# treat as reusable implementation. The projection already strips them through the inverted
+# enginetailor/models/ pattern above, which the gate cannot read; these lines classify them explicitly.
+# Vendored third-party engines (antirez h3.c; inkling2 upstream model and kernels):
+enginetailor/models/minimax_h3/vendor/
+enginetailor/models/inkling2/vendor/
+# inkling2's target-specific native drivers and scorer (one model's cells and contracts):
+enginetailor/models/inkling2/native*.py
+enginetailor/models/inkling2/reference_scorer.py
