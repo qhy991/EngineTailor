@@ -1,0 +1,132 @@
+PASS: admission order: m4, the six 22-frame shots, p362
+PASS: pairs: m4 3, guards 2, p362 1
+PASS: stage-1 tiers unchanged
+PASS: submit: candidate before the lane-tip re-score is refused
+PASS: submit: lane-tip re-score is complete (33 runs) against stock
+PASS: submit: run order m4 x3 pairs, guards x2, p362 x1
+PASS: submit: AB, BA, AB pair order
+PASS: submit: a re-score is never ADMITTED (NOT_SIGNIFICANT)
+PASS: submit: the ledger row is written before pruning; then every identical run's frames are pruned
+PASS: submit: receipt equals the ledger row
+PASS: submit: loser stops after m4 pair 0 (3 runs, NOT_SIGNIFICANT)
+PASS: submit: incumbent = the lane-tip re-score
+PASS: submit: winner completes and is ADMITTED (m4 -3.09%, p362 -1.61%)
+PASS: submit: p362 +2% over the incumbent is REJECTED
+PASS: submit: an m4 winner whose p362 is not faster is NOT_SIGNIFICANT
+PASS: submit: a guard breach stops before p362 and is REJECTED
+PASS: submit: admission without noise.p362 is refused, still recorded with a receipt
+PASS: submit: the milestone screen shows m4 over the incumbent (-2.06%)
+PASS: incumbent: after a merge, the winner's ADMITTED row (same tree)
+PASS: incumbent: stopped and REJECTED rows are never the incumbent (the slow-plant attack)
+PASS: incumbent: a candidate not descending from the lane tip is refused
+PASS: gate: the ADMITTED winner re-derives ([])
+PASS: gate: refused once the lane tip has moved
+PASS: gate: the same engine under a new commit (stopped NOT_SIGNIFICANT) does not pass
+PASS: gate: the same engine resubmitted against the same incumbent and NOT_SIGNIFICANT is contrary (no fishing)
+PASS: gate: the lane-tip re-score passes with --accept-neutral ([])
+PASS: gate: ... and not without it
+PASS: gate: a stopped row never passes, even with --accept-neutral
+PASS: gate: a receipt that differs from the row is convicted
+PASS: gate: NOT_SIGNIFICANT relabelled ADMITTED is convicted
+PASS: gate: an incumbent that is not the expected row is convicted
+PASS: gate: a stock incumbent on a candidate is convicted
+PASS: statistic: median of pair changes -0.56% (ratio of medians would be -5.00%)
+control case: unknown commit: convicted
+control case: verdicts flipped: convicted
+control case: evaluator digest changed: convicted
+control case: receipt missing: convicted
+control case: receipt differs: convicted
+control case: contradicting trial: convicted
+control case: one run not exact: convicted
+control case: incumbent tampered: convicted
+control case: m4 sample tampered: convicted
+control case: p362 sample tampered: convicted
+PASS: gate --negative-control on the winner (survivors [])
+control case: unknown commit: convicted
+control case: verdicts flipped: convicted
+control case: evaluator digest changed: convicted
+control case: receipt missing: convicted
+control case: receipt differs: convicted
+control case: contradicting trial: convicted
+control case: one run not exact: convicted
+control case: incumbent tampered: convicted
+control case: m4 sample tampered: convicted
+control case: p362 sample tampered: convicted
+PASS: gate --negative-control --accept-neutral on the re-score (survivors [])
+PASS: submit: a failing candidate run is a measured REJECTED, not a free NO_RESULT (measured/REJECTED)
+PASS: submit: a non-exact candidate run stops the trial and is REJECTED (5 runs)
+PASS: submit: a candidate run that escaped its process group is REJECTED
+PASS: submit: admission-neutral never stops early and is NOT_SIGNIFICANT
+PASS: submit: p362 -0.50% (inside -noise.p362) does not confirm
+PASS: submit: even a fast candidate is never ADMITTED at the neutral tier
+PASS: incumbent: a neutral-tier row is never the incumbent
+PASS: gate: a complete neutral-tier row passes with --accept-neutral ([])
+PASS: gate: ... and never without it
+PASS: gate: an error row that ran a candidate is contrary (no discarding a losing trial)
+PASS: gate: another commit with the same binary + shader that was REJECTED against the same incumbent is contrary
+PASS: gate: the same win alone passes ([])
+PASS: gate: a row judged under another noise bar is convicted
+PASS: process-API check: a math-only change accepted
+PASS: process-API check: an added posix_spawnp refused (candidate adds a process/session/loader construct 'posix_spawnp(': '+i)
+PASS: process-API check: ObjC reflection refused (candidate adds a process/session/loader construct 'NSClassFromString(')
+PASS: process-API check: token pasting refused (candidate adds a process/session/loader construct '##': '+#define J(a,)
+PASS: process-API check: an edit to h3_ffmpeg.c refused (candidate edits a process-spawning file (['enginetailor/models/minimax)
+PASS: submit: a candidate adding a spawn call is refused before any run
+PASS: submit: a prepare step that leaves an escaped process is refused
+PASS: submit: a LaunchAgents change during the trial is an error row that ran a candidate
+PASS: gate: the tripwire row blocks the same engine (contrary) until voided
+PASS: gate: with the faulty trial in voided_trials, the clean win passes ([])
+PASS: incumbent: a voided trial is never the incumbent
+PASS: sandbox: the candidate binary spawning /bin/sh -> rc=1 ('spawn /bin/sh rc=1')
+PASS: sandbox: the candidate binary spawning /usr/bin/perl -> rc=1 ('spawn /usr/bin/perl rc=1')
+PASS: sandbox: the candidate binary spawning /opt/homebrew/bin/ffmpeg -> rc=0 ('ffmpeg version 9.1 Copyright (c) 2000-2026 the FFmpeg develo')
+PASS: sandbox: profile denies exec, jobs, AppleEvents, LaunchServices, writes and home reads by default
+PASS: sandbox: the prepare step runs under sandbox-exec too
+PASS: baseline band: a baseline arm 2% slower than its reference is an error row that ran a candidate
+PASS: baseline band: that row blocks the engine (contrary) until voided
+PASS: sandbox fs: read ~/ApxInf-Model/MiniMax-H3/model_index.json -> OK
+PASS: sandbox fs: read ~/.config/enginetailor/minimax-h3-baselines/s6-night/audio.f32le -> DENIED
+PASS: sandbox fs: read ~/Research/minimax-h3-judge/ledger/trials.jsonl -> DENIED
+PASS: sandbox fs: read ~/.config/enginetailor/minimax-h3-judge/judge.json -> DENIED
+PASS: sandbox fs: write ~/Research/minimax-h3-judge/ledger/zz-sbx-probe -> DENIED
+PASS: sandbox fs: write /opt/homebrew/bin/zz-sbx-probe -> DENIED
+PASS: sandbox fs: write ~/ApxInf-Model/MiniMax-H3/zz-sbx-probe -> DENIED
+PASS: sandbox fs: the run writes its own output directory
+PASS: tools: a pinned real path is used for H3_FFMPEG
+PASS: tools: a replaced ffmpeg is refused before the run
+PASS: submit: a stage-2 tier without pinned tools is refused
+PASS: submit: a stage-2 tier without the traced mach allow-list is refused
+PASS: network: (control) unsandboxed probe connects to 127.0.0.1 and a Unix socket
+PASS: network: sandboxed probe cannot connect (['tcp', 'DENIED', 'unix', 'DENIED'])
+PASS: mach: an allow-list profile denies every other mach service
+PASS: mach: NSWorkspace openURL fails even with LaunchServices names in the allow-list ('open 0', launched=False)
+PASS: sandbox: no event-post or Accessibility trust, and a posted event is not delivered (['post=0', 'ax=0', 'moved=0'])
+PASS: mach: a launch/registration service can never be a read-only exception
+PASS: fixture: both commits have the same vendored tree id
+PASS: vendored bytes: plain checkout accepted
+PASS: vendored bytes: ident-expanded checkout refused (checked-out vendored bytes differ from the commit's blobs (attribute or filter expansion))
+PASS: stage-1 full-tier decide re-derives trial 23 ADMITTED
+PASS: prune: keyed on frames_equal == frames_total and audio_equal; errors are recorded, never raised
+PASS: config: noise.m4 / p362 optional (stage-1 config still loads)
+PASS: config: tools must pin both ffmpeg and ffprobe by absolute path + sha256
+PASS: config: baseline_band values must be fractions in (0, 0.5)
+PASS: config: voided_trials must be trial numbers
+PASS: config: noise.m4 0.7 refused
+PASS: config: noise.p362 0.7 refused
+PASS: --add-cells: other binary refused
+PASS: --add-cells: already frozen cell refused
+PASS: --add-cells: undeclared cell refused
+PASS: --add-cells: --runs 1 refused
+PASS: --add-cells: previous cases not the frozen ones refused
+PASS: --add-cells: an edited existing cell refused
+PASS: --add-cells: an anchor that differs from the capture pin refused
+PASS: --add-cells: no run happens before every check passed
+FREEZE p4 r1: exit=0 real=1.0 peak=0.0GB frames=1
+FREEZE p4 r2: exit=0 real=1.0 peak=0.0GB frames=1
+FREEZE ADD DONE cells=['p4'] capture=/var/folders/vv/mnkw09dj65z52xrfb03b7j0m0000gn/T/tmp96yigq3q/capture.json
+PASS: --add-cells: only the new cell runs (twice); old entries untouched; atomic write
+PASS: runner: look-alike line before the real block: real_s 0.316 is the parent clock; leftover killed
+PASS: runner: leftover child printing after exit: real_s 0.222 is the parent clock; leftover killed
+PASS: runner: setsid grandchild forging a block: real_s 2.037 is the parent clock; leftover killed
+PASS: runner: the setsid escapee is detected ([{'pid': 20306, 'exe': '/usr/bin/perl', 'command': '/usr/bin/perl -e use POSIX; if (fork()==0) { setsid(); sleep 1; print STDERR "        0.50 real 0.00 user 0.00 sys\\n"; sleep 30; exit 0 } sleep 2'}]) and killed
+ALL PASS (108/108)
