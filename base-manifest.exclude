@@ -122,3 +122,17 @@ orchestrate/hmz_image_service.py
 
 # Main-only bilingual research guide.
 README.zh-CN.md
+
+# 2026-11-28 (owner-approved classification after the minimax-h3-native-m5ultra promotion).
+# Target-specific trusted judges, capture drivers and their rule data stay on main:
+# they pin one model's cells, baselines and evidence roots.
+orchestrate/inkling2_capture_driver.py
+orchestrate/inkling2_judge.py
+orchestrate/inkling2_judge_service.py
+orchestrate/inkling2_judge_service_selftest.sh
+orchestrate/inkling2_native_judge.py
+orchestrate/metal_capture_service.py
+orchestrate/minimax_h3_judge.py
+enginetailor/headroom/rules/
+# A one-off replay of two dated dispatch incidents (#584); evidence, not substrate.
+orchestrate/dispatch_health_replay.sh
