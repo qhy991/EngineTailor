@@ -1,0 +1,37 @@
+{
+  "authority": "advisory; cannot accept source, change a gate, or close a direction",
+  "campaign": "minimax-h3-native-m5ultra-stage2",
+  "evidence": [
+    {
+      "path": "runs/vae-decode-ceiling-a/RESULT.md",
+      "sha256": "4737d2ad4c5d7557d58dd6c72d05e6d64dc8088f85cf3cbc128d2cccafaf6352"
+    },
+    {
+      "path": "runs/vae-decode-ceiling-a/evidence/results.json",
+      "sha256": "61bc834191b0210a06bb61f1dd7effca5138ced9273346e66fdc2269f526aabf"
+    },
+    {
+      "path": "campaigns/minimax-h3-native-m5ultra-stage2/evidence/VAE-CEILING-RULE-20261128.md",
+      "sha256": "3459059e1f58b9e29f9a0eafe8ed0af25fb1f4f52a081d3c291115afc45969f1"
+    }
+  ],
+  "kind": "manager_experiment_interpretation",
+  "record_sha256": "9509c564d09f6d77ec76cdab505479f39a1243a894eaa2c78d440a74cc40cfe3",
+  "recorded_utc": "2026-11-28T23:04:19Z",
+  "review": {
+    "candidate_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
+    "conclusion": "supported",
+    "evidence_paths": [
+      "runs/vae-decode-ceiling-a/RESULT.md",
+      "runs/vae-decode-ceiling-a/evidence/results.json",
+      "campaigns/minimax-h3-native-m5ultra-stage2/evidence/VAE-CEILING-RULE-20261128.md"
+    ],
+    "next_action": "Report to the owner and discuss a post-DiT VAE gate. Nothing is dispatched until the owner rules.",
+    "observed_gain_percent": null,
+    "plan_sha256": "ce748fbd2ff7a78bc207568e703de22e843daba7cfbc6fdb78ab104d249f7146",
+    "reason": "Forecast C_meas(m4) 4-7% vs measured 6.608%; forecast p362 1.8-2.6% vs 2.696%. FP32 MPSGraph decoder ops run 21.5-28.4 TF/s at rows 2805 (0.76-1.00 of the measured 28.50 TF/s FP32 peak). BF16 is 1.5-3.9x faster (BF16 peak 120.9 TF/s). Validity V = 1.0725 (batched-encoding variant 0.988). Shape counts match the profiles exactly. The manager recomputed every rule quantity from the per-op times. Worker numbers; verify red by construction (read-only); archived cleanly. Contrary to the owner's prior: the 896x512 prefix/loop split does not transfer, because the decoder is 91-98% GPU wait at production shapes.",
+    "recipe_disposition": "measure-component-ceiling-before-optimizing HELD. Candidate new recipe after the owner's ruling: on M5 Ultra, MPSGraph FP32 matmul tops out at about 28.5 TF/s vs BF16 at about 121 TF/s, so any FP32-authored MPSGraph stage (here the video VAE decoder) is a 1.5-3.9x precision lever at transformer shapes.",
+    "schema_version": 1,
+    "task_slug": "vae-decode-ceiling-a"
+  }
+}

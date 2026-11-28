@@ -26,7 +26,7 @@
 | oracle-gate-calibration | tested_stop (rule: C1 ∧ ¬C2) |
 | int8-attention | tested_stop (measured falsification under the rule; reopen: an owner recalibration with out-of-sample confirmation) |
 | bf16-flash-attention | skip_contract_forbidden (no gate admits it; no faster kernel exists) |
-| small-levers-bundle (video VAE decode BF16 route, 10.6% of m4 / 4.0% of p362) | **In scope by owner ruling (2026-11-28).** The first step is a read-only ceiling and attribution measurement, `vae-decode-ceiling-a`, under the pre-registered rule `evidence/VAE-CEILING-RULE-20261128.md`: C_meas(m4) < 2% means close; ≥ 2% goes to an owner discussion. Outcome: *pending*. |
+| small-levers-bundle (video VAE decode BF16 route, 10.6% of m4 / 4.0% of p362) | **In scope by owner ruling (2026-11-28).** The first step is a read-only ceiling and attribution measurement, `vae-decode-ceiling-a`, under the pre-registered rule `evidence/VAE-CEILING-RULE-20261128.md`: C_meas(m4) < 2% means close; ≥ 2% goes to an owner discussion. Outcome (`runs/vae-decode-ceiling-a/`): validity 1.0725 PASS; **C_meas(m4) 6.61%** (C_peak 7.89%), C_meas(p362) 2.70% (3.22%). That is ≥ 2%, so the owner discusses a gate. Direction blocked on that ruling. |
 
 ### Stage 1's video VAE attempt (owner-cited; it bounds a different mechanism)
 

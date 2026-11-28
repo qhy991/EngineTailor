@@ -5,7 +5,7 @@
   "floor_path": "docs/OPTIMIZATION-FLOOR-checklist.md",
   "status": "running",
   "direction_policy_version": 1,
-  "direction_manifest_revision": 233,
+  "direction_manifest_revision": 235,
   "ecosystem_policy_version": 1,
   "workload_coverage_policy_version": 1,
   "optimization_intake": {
@@ -3143,7 +3143,7 @@
       "updated_utc": "2026-11-28T15:39:25Z"
     },
     "small-levers-bundle": {
-      "status": "in_progress",
+      "status": "blocked",
       "origin": "manager_profile_hypothesis",
       "source_refs": [
         "campaigns/minimax-h3-native-m5ultra/evidence/kernel-census-a/worker-RESULT.md (video VAE decode 86.1% MPSGraph linear); enginetailor/models/minimax_h3/vendor/h3c/h3_video_vae.c"
@@ -3152,11 +3152,14 @@
       "falsifier": "C_meas(m4) < 2.0% under the pre-registered rule (BF16 MPSGraph not materially faster than FP32 at the exact decoder shapes), or the FP32 reconstruction misses the measured GPU wait by more than 10% (rule void)",
       "headroom_citation": "campaigns/minimax-h3-native-m5ultra-stage2/evidence/VAE-CEILING-RULE-20261128.md (decoder profile lines at s2/m4/p362; m4 census VAE window 95.7% MPSGraph, idle ~0)",
       "evaluated_against_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
-      "reason_code": null,
-      "reason": "Owner ruling 2026-11-28: the post-DiT video VAE decode route is in scope; first step is a read-only ceiling and attribution measurement under VAE-CEILING-RULE-20261128.md (C_meas(m4) < 2% closes; >= 2% goes to an owner discussion). Glue is closed (0.85% of m4, already fused)",
+      "reason_code": "IMPLEMENTATION_BLOCKED",
+      "reason": "VAE decode ceiling measured under the pre-registered rule (VAE-CEILING-RULE-20261128.md): V 1.0725 PASS; C_meas(m4) 6.608% (C_peak 7.892%), C_meas(p362) 2.696% (3.220%); >= 2% so the rule returns 'report to the owner and discuss a gate'. Blocked on the owner's gate ruling; a BF16 route is non-byte-identical and needs a post-DiT gate plus the p362 freeze for any admission",
       "mechanism": null,
-      "reopen_trigger": null,
-      "evidence_paths": [],
+      "reopen_trigger": "Owner rules on a post-DiT video VAE decode gate (design, controls, judge wiring) for a BF16 MPSGraph decoder route",
+      "evidence_paths": [
+        "runs/vae-decode-ceiling-a/RESULT.md",
+        "campaigns/minimax-h3-native-m5ultra-stage2/evidence/VAE-CEILING-RULE-20261128.md"
+      ],
       "dependencies": [
         "m4-kernel-census",
         "oracle-gate-calibration"
@@ -3210,9 +3213,62 @@
           "subsumed_by": null,
           "task_slugs": [],
           "updated_utc": "2026-11-28T07:23:13Z"
+        },
+        {
+          "status": "in_progress",
+          "origin": "manager_profile_hypothesis",
+          "source_refs": [
+            "campaigns/minimax-h3-native-m5ultra/evidence/kernel-census-a/worker-RESULT.md (video VAE decode 86.1% MPSGraph linear); enginetailor/models/minimax_h3/vendor/h3c/h3_video_vae.c"
+          ],
+          "hypothesis": "The video VAE decoder at production shapes is GPU-bound FP32 MPSGraph math (m4: 53.24 s GPU wait of a 58.21 s decoder wall; p362: 186.5 of 190.6 s), so routing its linears and SDPA to BF16 MPSGraph at measured rates saves C_meas(m4) >= 2% of the m4 run (manager forecast 4-7%)",
+          "falsifier": "C_meas(m4) < 2.0% under the pre-registered rule (BF16 MPSGraph not materially faster than FP32 at the exact decoder shapes), or the FP32 reconstruction misses the measured GPU wait by more than 10% (rule void)",
+          "headroom_citation": "campaigns/minimax-h3-native-m5ultra-stage2/evidence/VAE-CEILING-RULE-20261128.md (decoder profile lines at s2/m4/p362; m4 census VAE window 95.7% MPSGraph, idle ~0)",
+          "evaluated_against_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
+          "reason_code": null,
+          "reason": "Owner ruling 2026-11-28: the post-DiT video VAE decode route is in scope; first step is a read-only ceiling and attribution measurement under VAE-CEILING-RULE-20261128.md (C_meas(m4) < 2% closes; >= 2% goes to an owner discussion). Glue is closed (0.85% of m4, already fused)",
+          "mechanism": null,
+          "reopen_trigger": null,
+          "evidence_paths": [],
+          "dependencies": [
+            "m4-kernel-census",
+            "oracle-gate-calibration"
+          ],
+          "subsumed_by": null,
+          "task_slugs": [
+            "vae-decode-ceiling-a"
+          ],
+          "updated_utc": "2026-11-28T22:52:05Z"
+        },
+        {
+          "status": "tested_fail",
+          "origin": "manager_profile_hypothesis",
+          "source_refs": [
+            "campaigns/minimax-h3-native-m5ultra/evidence/kernel-census-a/worker-RESULT.md (video VAE decode 86.1% MPSGraph linear); enginetailor/models/minimax_h3/vendor/h3c/h3_video_vae.c"
+          ],
+          "hypothesis": "The video VAE decoder at production shapes is GPU-bound FP32 MPSGraph math (m4: 53.24 s GPU wait of a 58.21 s decoder wall; p362: 186.5 of 190.6 s), so routing its linears and SDPA to BF16 MPSGraph at measured rates saves C_meas(m4) >= 2% of the m4 run (manager forecast 4-7%)",
+          "falsifier": "C_meas(m4) < 2.0% under the pre-registered rule (BF16 MPSGraph not materially faster than FP32 at the exact decoder shapes), or the FP32 reconstruction misses the measured GPU wait by more than 10% (rule void)",
+          "headroom_citation": "campaigns/minimax-h3-native-m5ultra-stage2/evidence/VAE-CEILING-RULE-20261128.md (decoder profile lines at s2/m4/p362; m4 census VAE window 95.7% MPSGraph, idle ~0)",
+          "evaluated_against_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
+          "reason_code": "VERIFIER_REJECTED",
+          "reason": "At the exact production shapes the video VAE decoder runs FP32 MPSGraph linears/SDPA at 21.5-28.4 TF/s (0.755-0.997 of the measured 28.50 TF/s FP32 MPSGraph 8192^3 peak) and every decoder op is 1.5-3.9x faster in BF16, so the measured BF16-route ceiling is S_meas=36.29 s at m4 = C_meas(m4)=6.608% of the 549.17 s run (C_peak=7.892%) and 2.696%/3.220% at p362; the pre-registered rule's go/no-go therefore reads 'report to the owner and discuss a gate' (bar 2.0%), no candidate is built and none is dispatched, and validity V passed (G_hat(m4)=57.100 s vs G=53.240 s, ratio 1.0725, inside +-10%).",
+          "mechanism": null,
+          "reopen_trigger": "Only the owner's ruling on the gate; a re-measurement is warranted if the m4 decoder GPU wait G_m4 is re-profiled (a >10% change reopens V), or if the engine gains a non-MPSGraph BF16 path whose measured per-op time beats this probe's t16 (in which case C_meas moves, not C_peak).",
+          "evidence_paths": [
+            "runs/vae-decode-ceiling-a/RESULT.md",
+            "runs/vae-decode-ceiling-a/evidence/results.json"
+          ],
+          "dependencies": [
+            "m4-kernel-census",
+            "oracle-gate-calibration"
+          ],
+          "subsumed_by": null,
+          "task_slugs": [
+            "vae-decode-ceiling-a"
+          ],
+          "updated_utc": "2026-11-28T23:02:46Z"
         }
       ],
-      "updated_utc": "2026-11-28T22:52:05Z"
+      "updated_utc": "2026-11-28T23:04:19Z"
     },
     "nax-flash-attention-kernel": {
       "status": "tested_stop",
@@ -3772,17 +3828,35 @@
       "worker_stopped_utc": "2026-11-28T15:36:03Z"
     },
     "vae-decode-ceiling-a": {
-      "status": "running",
-      "gpu": 0,
-      "gpus": [
-        0
-      ],
+      "status": "archived",
+      "gpu": null,
+      "gpus": [],
       "session": "enginetailor-vae-decode-ceiling-a",
       "worktree": "/Users/infini-studio/Research/enginetailor-vae-decode-ceiling-a",
       "dispatched_utc": "2026-11-28T22:52:05Z",
-      "result": null,
-      "verify": null,
-      "merge": null,
+      "result": {
+        "verdict": "STOP",
+        "gate": "FAIL",
+        "collected_utc": "2026-11-28T23:02:43Z",
+        "candidate_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565"
+      },
+      "verify": {
+        "green": false,
+        "log": "--- 1/3 oracle guard ---\nguard: PASS \u2014 judges and oracle untouched by this branch.\n--- 2/3 smoke (in worktree) ---\nsmoke: PASS (enginetailor.models.minimax_h3.smoke)\n--- 3/3 acceptance gate (in worktree) ---\nacceptance: mode=v2 variant=faithful env=PYTHONSAFEPATH argv=/Users/infini-studio/Research/EngineTailor-internal/.venv/bin/python /Users/infini-studio/Research/EngineTailor-internal/enginetailor/models/minimax_h3/gate_judge.py --runtime-worktree /Users/infini-studio/Research/enginetailor-vae-decode-ceiling-a\n  - no measured admission-tier judge trial for 4cab5503ebb6f193910e2075cdeb275aa1b0c565 (rows: none)\nGATE FAIL: no admissible judge verdict for 4cab5503ebb6f193910e2075cdeb275aa1b0c565; submit it with orchestrate/minimax_h3_judge.py request --tier admission\nindependent_receipt=campaigns/minimax-h3-native-m5ultra-stage2/independent-verification/vae-decode-ceiling-a/20261128T230244.234016Z-4f7e26d2/receipt.json",
+        "utc": "2026-11-28T23:02:44Z",
+        "candidate_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
+        "evidence": {
+          "path": "campaigns/minimax-h3-native-m5ultra-stage2/independent-verification/vae-decode-ceiling-a/20261128T230244.234016Z-4f7e26d2/receipt.json",
+          "sha256": "2be060aad7d0edcfdb1c642a302f97d49de10ec90610b2da040584eb662e764c",
+          "green": false
+        }
+      },
+      "merge": {
+        "action": "archive",
+        "reason": "FAIL / gate red \u2014 no merge",
+        "archived": true,
+        "log": "vae-decode-ceiling-a\n  git worktree remove /Users/infini-studio/Research/enginetailor-vae-decode-ceiling-a\nwrote runs/INDEX.md with 529 tracked runs and 1 legacy collections\n[main 5e93b1f6] archive: record campaign run vae-decode-ceiling-a\n 4 files changed, 298 insertions(+), 1 deletion(-)\n create mode 100644 runs/vae-decode-ceiling-a/META.md\n create mode 100644 runs/vae-decode-ceiling-a/RESULT.md"
+      },
       "worker_executor": "hmz",
       "worker_executor_deadline_utc": "2026-11-29T00:52:05Z",
       "worker_budget": {
@@ -3837,6 +3911,25 @@
         "task_snapshot": "/Users/infini-studio/Research/EngineTailor-internal/campaigns/minimax-h3-native-m5ultra-stage2/dispatch-snapshots/vae-decode-ceiling-a-079cf4c4ece5-9dce1ab75ad0/TASK.md",
         "contract_snapshot": "/Users/infini-studio/Research/EngineTailor-internal/campaigns/minimax-h3-native-m5ultra-stage2/dispatch-snapshots/vae-decode-ceiling-a-079cf4c4ece5-9dce1ab75ad0/task-contract.json",
         "source_path": "/Users/infini-studio/Research/EngineTailor-internal/campaigns/minimax-h3-native-m5ultra-stage2/tasks/vae-decode-ceiling-a.md"
+      },
+      "candidate_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
+      "worker_stopped_utc": "2026-11-28T23:02:43Z",
+      "verification_deadline_unix": 1796149542.0,
+      "verify_evidence": {
+        "path": "campaigns/minimax-h3-native-m5ultra-stage2/independent-verification/vae-decode-ceiling-a/20261128T230244.234016Z-4f7e26d2/receipt.json",
+        "sha256": "2be060aad7d0edcfdb1c642a302f97d49de10ec90610b2da040584eb662e764c",
+        "green": false
+      },
+      "outcome_counted": true,
+      "cleanup": {
+        "status": "cleaned",
+        "reason": "archive proved; runtime-only residue removed",
+        "worktree_removed": true,
+        "branch_deleted": true,
+        "runtime_paths": 41,
+        "inventory_sha256": "15368a81ed1d81bf8db3972d3b1717f86d828eaf4a47b30014a6839641d4cebd",
+        "candidate_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
+        "attempted_utc": "2026-11-28T23:02:46Z"
       }
     }
   },
@@ -3844,7 +3937,7 @@
     "dispatched": 6,
     "wins": 0,
     "enables": 0,
-    "stops": 0,
-    "consecutive_stops": 0
+    "stops": 1,
+    "consecutive_stops": 1
   }
 }

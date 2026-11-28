@@ -507,6 +507,20 @@ The floor checklist is LLM-shaped. This target maps onto it as follows.
   - **C_meas(m4) < 2% → close; ≥ 2% → owner discussion.**
 - **16:58Z: `vae-decode-ceiling-a` dispatched** (ralph_loop, flash, cap 15, 120 min, ≤ 45 GPU-min, no model runs).
 
+- **2026-11-28T23:03Z: `vae-decode-ceiling-a` result** (worker numbers; the manager recomputed every rule quantity
+  from the per-op times; archived cleanly at `runs/vae-decode-ceiling-a/`).
+  - **Shapes.** Rows = 2805 per pass at both m4 and p362: 15 tiles at 320 px, 6 and 21 chunks. All call counts match
+    the profiles.
+  - **FP32 MPSGraph is at its own ceiling:** 21.5–28.4 TF/s against a measured FP32 peak of 28.50 TF/s at 8192³.
+  - **BF16 at the same shapes:** 1.5–3.9× faster; the BF16 peak is 120.9 TF/s.
+  - **V = 1.0725, PASS** (the batched-encoding variant gives 0.988).
+  - **C_meas(m4) = 6.608%** (36.29 s), C_peak 7.892%; **C_meas(p362) = 2.696%** (127.0 s), C_peak 3.220%.
+  - Host share: 0.90% of m4, 0.09% of p362. Trigger 2 is not fired.
+  - BF16 op rel-L2 vs FP32: 0.57% per linear, 0.45% for SDPA. Diagnostic only.
+  - **Rule outcome: ≥ 2%, so report to the owner and discuss a gate.** Nothing is dispatched.
+  - `small-levers-bundle` → blocked on the owner ruling. Review recorded (supported).
+  - The forecast held; the owner's negative prior did not, for the reason pre-stated in the rule.
+
 ## Spend
 
 Members: flash = DeepSeek V4.1 Flash. Flows: rl = ralph_loop, rlar = rlar.
@@ -518,4 +532,4 @@ Members: flash = DeepSeek V4.1 Flash. Flows: rl = ralph_loop, rlar = rlar.
 | attn-kernel-substrate-a | G-instrument (0.5) | flash + opus-high / rlar / 30 | none | ≈ 40 (1 oracle m4 run + harness) | STOP (speed falsified as built; real-point errors invalid, layout; 103 min wall) |
 | oracle-gate-calibration-a | G2a (0.5) | flash + opus-high / rlar / 30 | none | ≈ 150 (21 M2 + 2 M1 + dump + harness) | STOP (inconclusive per fresh review; 211 min wall) |
 | oracle-gate-discriminators-a | G2c (0.5) | flash + opus-high / rlar / 30 | none | ≈ 60 (10 M2 + dump + harness) | inconclusive host finalize; rule C1 ∧ ¬C2 → G STOP |
-| vae-decode-ceiling-a | VAE ceiling (0.3) | flash / rl / 15 | none | ≤ 45 (cap) | running |
+| vae-decode-ceiling-a | VAE ceiling (0.3) | flash / rl / 15 | none | 0.8 (probe only) | STOP (diagnostic; C_meas(m4) 6.61% → owner discussion; 21 min wall) |
