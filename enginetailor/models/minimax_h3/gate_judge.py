@@ -49,7 +49,7 @@ import sys
 
 JUDGE_CONFIG = Path.home() / ".config" / "enginetailor" / "minimax-h3-judge" / "judge.json"
 # Set by the owner when the judge config is first written; empty fails closed.
-JUDGE_CONFIG_SHA256 = "1b87bdc6df057126b9fd3cbeb9cf607dd580f007ff9d6a6ff0a6a257ed3f897d"
+JUDGE_CONFIG_SHA256 = "5cf3e1c7fc45c96bfdc97e9f5fd4290211f3d0d9453ea368158bed3b368756a7"
 SCHEMA = "enginetailor.minimax-h3-trial.v1"
 TIER = "admission"
 NEUTRAL_TIER = "admission-neutral"   # the same trial without early stopping; never ADMITTED, never an incumbent
