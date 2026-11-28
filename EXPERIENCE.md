@@ -1168,3 +1168,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-11-28T00:04:58Z campaign-archive **process-startup-compile-a** [evidence-only] head=848e0416 — Measured STOP: process-wide library/pipeline cache byte-exact, 4.9-6.8 s local paired gain but <= 0.2 s judged (fast trials 21/22 ratios vs R +0.05..-1.04%); the DiT core's compile was already off the (outcome not counted; directions unchanged)
 
 - 2026-11-28T00:38:05Z campaign-archive **kernel-census-a** [evidence-only] head=fa12c653 — Read-only census: denoise step = 73.7% int8 NAX GEMM + 23.7% MPSGraph SDPA + 2.8% already-fused glue + ~0 idle; exact-fusion+idle ceiling 0.005% of suite; video VAE decode 95.8% MPSGraph, no adjacent  (outcome not counted; directions unchanged)
+
+- 2026-11-28T01:27:39Z campaign-merge **final-qualification-a** [STOP] gate=PASS suite_generate_s 336.41->240.005 — Read-only exact-tip qualification PASSED - full trial trial-23 ADMITTED at -28.66% suite with all runs byte-identical, milestone -2.92% exact, GATE PASS and CON
