@@ -113,8 +113,9 @@ Per-cell at the tip (trial 20): s1 −33.2%, s2 −31.8%, s3 −31.1%, s4 −19.
      - 10 files of the `enginetailor/headroom` package plus 1 inkling2 rule file;
      - 8 judge/capture scripts in `orchestrate/`, including the inkling2 and minimax judges;
      - 3 campaign tests.
-   - Recovery: classify those files in `base-manifest.exclude` / `base-manifest.paths`, then run `recover-promotion-base`.
-     This is left to the owner, because most of the files belong to other campaigns and tools.
+   - **Recovered 2026-11-28 (owner: "之前那条照跑").** The paths were classified: 48 kept, 9 excluded, and the headroom
+     `__main__` guarded (main `77ea2b67`). `recover-promotion-base` then succeeded: `base@4cc364c7` from main
+     `80416f80`. Promotion status `promoted`. Evidence: `evidence/base-inventory-review-20261128.md`.
    - Target publication (`publish-target`) is blocked until then. It would also need a reviewed video delivery
      adapter: delivery contract v1 covers text inference only.
 2. **Residual risk.** Candidate C code, including the prepare step, runs under the judge without an OS sandbox.
@@ -133,6 +134,13 @@ Per-cell at the tip (trial 20): s1 −33.2%, s2 −31.8%, s3 −31.1%, s4 −19.
      within the stock int8 path's own oracle error plus a calibrated ε. Only such a gate can admit non-exact SDPA,
      W8A8 or VAE kernels, which are the only large levers at production length.
    - `prepared-weight-memory-type`, about −2%, once the s4 race is understood.
+
+## Owner decision 2026-11-28 and continuation proposals
+
+- The teacher-forced Layer T is cancelled. The continuation uses an oracle-referenced gate.
+- Order: fix the ruler, then build the gate on it, then optimize. No budget opened.
+- Proposals for owner review: `PROPOSAL-20261128-ruler-and-stage2.html`. Decision record:
+  `OWNER-DECISION-20261128-ruler-first.md`.
 
 ## Layer T study (`layer-t-calibration-a`, read-only)
 
