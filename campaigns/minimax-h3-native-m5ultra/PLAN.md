@@ -545,6 +545,30 @@ Tasks dispatched on the unmoved base (`507f744e`, tree = baseline) use the judge
 - **Frontier after qualification.** Every direction is closed except `prepared-weight-memory-type` (parked). So the
   closure is `stop-early` (stopped_incomplete), not `close-frontier`.
 
+### Update 2026-11-28T01:35Z — final qualification PASS; Layer T calibration study dispatched
+
+- **`final-qualification-a`** on the exact tip `fa12c653`. Verification green; archived.
+  - Judge trial 23 (full): **ADMITTED, −28.66%** (240.00 vs 336.41 s). All runs exact.
+  - Milestone, trial 24 (`m4-water-107`): **−2.92%** (538.19 vs 554.35 s). Exact.
+  - GATE PASS and CONTROL PASS.
+  - `promote-target --dry-run` is refused until the campaign is terminal.
+- **The production-length finding.** The gains are fixed per-process costs of about 16 s. At the production shape
+  they are about 3%, and on long takes less. The large remaining lever is non-exact denoise and VAE compute.
+- **`layer-t-calibration-a` dispatched 01:31Z.** Read-only; rlar, flash + opus-high; cap 20; 160 min.
+  - It measures teacher-forced per-step DiT velocity error for positive controls (BF16 fallbacks, alternative
+    GEMM/attention routes) against negative controls (dropped layers, core reuse, block perturbation). Decision
+    anchor: a separation of ≥ 3×.
+  - The qualified tip is unchanged, so no re-qualification is needed.
+  - `layer-t-gate` was reopened to eligible for this study only.
+- **After the study:**
+  1. record the study;
+  2. set the `layer-t-gate` disposition (deferred, with the calibration evidence);
+  3. finish the closure report;
+  4. `stop-early`;
+  5. `promote-target --dry-run` (report only).
+
+  This is about 04:30Z, 7 h before the wall.
+
 ## Directions (registered with `cli set-direction`)
 
 | id | status | lever | share / ceiling | depends on |
@@ -560,8 +584,8 @@ Tasks dispatched on the unmoved base (`507f744e`, tree = baseline) use the judge
 | `fl2va-encoder-overlap` | **tested (ENABLE)** (trial 14, inc −4.09%) | VAE/vision encoders concurrent with the text encoder | 4.6% | dit-load-weight-prep |
 | `denoise-exact-kernels` | **skip_ceiling_below_bar** (census: exact ceiling 0.005%) | census first, then exact same-order glue cuts | 46.3% phase | — |
 | `process-startup-compile` | **tested_stop** (judged ≤ 0.2 s) | one shared Metal context / background compile | ≤ ~1.6% | — |
-| `layer-t-gate` | **deferred_out_of_scope** | teacher-forced per-step DiT gate (infra), which would open non-exact kernels | 46.3% phase | — |
-| `final-qualification` | in_progress (`final-qualification-a`) | archive-only full trial at the tip, plus the milestone | — | — |
+| `layer-t-gate` | in_progress (`layer-t-calibration-a`, calibration study only) | teacher-forced per-step DiT gate (infra), which would open non-exact kernels | 46.3% phase | — |
+| `final-qualification` | **tested_stop** (trial 23 ADMITTED −28.66%; milestone −2.92%) | archive-only full trial at the tip, plus the milestone | — | — |
 | `audio-vae-encoding` | skip_ceiling_below_bar | — | 0.6% < 2% (OBJECTIVE falsifier) | — |
 | `ane-dit-offload` | skip_contract_forbidden | — | ANE is FP16-only; Layer E | — |
 | `w8a8-beyond-fc2` | skip_contract_forbidden | — | Layer N unusable | — |
@@ -611,5 +635,6 @@ Serial tasks, one GPU. A candidate task runs about 3.5 h including ~40 min of ju
 | text-encoder-buffers-a | rlar | flash + opus-high | 30 | (hmz receipt) | ~36 (trials 19+20) | **ENABLE merged** inc −2.42% (−28.14% vs baseline) |
 | process-startup-compile-a | rlar | flash + opus-high | 30 | (hmz receipt) | ~25 (trials 21+22) | STOP (measured); archived evidence-only |
 | kernel-census-a | ralph_loop | flash | 15 | (hmz receipt) | ~10 (4 local runs) | STOP (census); archived evidence-only |
-| final-qualification-a | ralph_loop | flash | 12 | — | ~45 (full + milestone) | running (00:38Z) |
+| final-qualification-a | ralph_loop | flash | 12 | (hmz receipt) | 40 (trials 23+24) | **PASS** (archived) |
+| layer-t-calibration-a | rlar | flash + opus-high | 20 | — | ~40 (local) | running (01:31Z) |
 | dit-load-prep-b | rlar | actor flash, reviewer opus-high | 30 | (hmz receipt pending) | ~45 (local A/B 12 runs + diag; judge 0) | STOP/gate FAIL — judge defect; mechanism screened −12.5% (3 cells), retained |
