@@ -372,6 +372,23 @@ The floor checklist is LLM-shaped. This target maps onto it as follows.
   - If G passes on m4, G2b confirms on p362. The p362 oracle reference does not need the owner freeze, because the
     store is not testdata.
 
+- **2026-11-28T10:20Z: owner — the p362 freeze is authorized and queued, not landed.**
+  - An owner supervisor (`~/freeze-p362-20261128-181802.log`) waits for `oracle-gate-calibration-a` to finish and
+    the Metal lock to go free.
+  - It then runs, in one chain: the cases insert, `freeze --add-cells p4-water-362` (with the 90-minute stop rule),
+    smoke, and on SMOKE PASS the commit "minimax-h3: freeze p4-water-362 (owner, D3)" on main. A failure reverts
+    the cases edit.
+  - **Standing constraints until that commit is on main:**
+    - no edits to `testdata/h3-cases.json` or `h3-baseline-capture.json`, and no task that would make them;
+    - the manager never runs the freeze;
+    - admission and anchor tiers are still refused.
+  - **Manager rule derived from it:** `freeze.py` takes no Metal lock. So after G2a ends, **no GPU-using dispatch
+    until the freeze commit lands**, about 2.6 GPU h plus smoke. Otherwise a worker run would overlap the freeze's
+    baseline runs and its 90-minute guard.
+  - CPU-only work continues in that gap: the G2a review and the fresh opus review of the calibration report.
+  - After the commit: re-pin `judge.json` and `gate_judge` on main, run the CPU checks, restart the service, then
+    run R2/R3.
+
 ## Spend
 
 Members: flash = DeepSeek V4.1 Flash. Flows: rl = ralph_loop, rlar = rlar.
