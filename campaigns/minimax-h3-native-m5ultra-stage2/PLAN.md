@@ -389,6 +389,23 @@ The floor checklist is LLM-shaped. This target maps onto it as follows.
   - After the commit: re-pin `judge.json` and `gate_judge` on main, run the CPU checks, restart the service, then
     run R2/R3.
 
+- **2026-11-28T12:50Z: owner — the p362 freeze failed and self-reverted; the GPU-dispatch hold is released.**
+  - `freeze --add-cells` aborted in `build.verify` ("vendored sources changed since this build") before any GPU
+    run. testdata is clean.
+  - Admission and anchor trials stay refused, and the freeze commit's arrival is open-ended.
+  - **Manager diagnosis** (`evidence/freeze-abort-diagnosis-20261128.md`): `freeze.py:151` and `runner.run_cell`
+    verify the stock build against *main's* vendored tree. Main holds the stage-1 tip since the promotion
+    `8a01611f` (digest `b0be1b59`). The pinned stock tree `~/Research/minimax-h3-judge/baseline/9fd52a1e45fd/…`
+    still digests to `6fe9b940`.
+  - Two fixes, both the owner's call: the pricing run's `arm_vendor_verification` hook, or a reviewed `freeze.py`
+    change.
+- **G2a status at 12:53Z:** the worker is still running (round 3; box ends ≈ 16:59Z). Its round-2 RESULT covers
+  **M2 only**. M4, M1, the layout pin and D5 are pending.
+  - **The phase-G decision waits for the final RESULT.** The anchor is "M2, M4 *or* M1".
+  - Then a fresh opus review must explicitly answer the owner's question: are the int8/bit-width negatives alone
+    (n1/n2/n3, ± n9) a defensible controlled set? If so, is 3× met on them, on which reference and modality, and
+    what follows for phase G? If not, why not.
+
 ## Spend
 
 Members: flash = DeepSeek V4.1 Flash. Flows: rl = ralph_loop, rlar = rlar.
