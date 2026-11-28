@@ -68,7 +68,7 @@ Per-cell at the tip (trial 20): s1 −33.2%, s2 −31.8%, s3 −31.1%, s4 −19.
 | audio-vae-encoding | skip_ceiling_below_bar | 0.6% of the suite |
 | ane-dit-offload | skip_contract_forbidden | ANE is FP16-only; Layer E |
 | w8a8-beyond-fc2 | skip_contract_forbidden | Layer N unusable |
-| layer-t-gate | deferred_out_of_scope | Calibration, review and a consumer do not fit the window. It is the only large remaining lever. |
+| layer-t-gate | tested_stop | Calibration study `layer-t-calibration-a`. The teacher-forced per-step bar is not discriminant: faithful BF16/route swaps sit at 0.08–0.10 rel-L2, above a 2% block perturbation (0.06). See § Layer T study. |
 | **prepared-weight-memory-type** | **parked** | Trial 18: the mechanism worked (denoise excess gone, cells −1.1% to −3.3% vs R) but one s4 run was not exact. Candidate kept as `keep/prepared-weight-buffers-a`. |
 | final-qualification | tested_stop | trial 23 ADMITTED −28.66%; milestone trial 24 −2.92%; GATE + CONTROL PASS |
 
@@ -91,7 +91,7 @@ Per-cell at the tip (trial 20): s1 −33.2%, s2 −31.8%, s3 −31.1%, s4 −19.
 
 ## Accounting notes
 
-- Counters: 3 WIN, 3 ENABLE, 1 STOP. That one STOP is an artifact: `fl2va-encoder-overlap-a` was archived with a
+- Counters: 3 WIN, 3 ENABLE, 3 STOP (consecutive 2). The STOPs are the read-only `final-qualification-a` and `layer-t-calibration-a`, plus one artifact: `fl2va-encoder-overlap-a` was archived with a
   worker-recorded gate FAIL, from the lane copy of `gate_judge.py`. Its unchanged candidate was integrated through
   `-b`.
 - Measured STOPs archived as evidence only (`video-vae-decode-a`, `prepared-weight-buffers-a`, `determinism-s4-a`,
@@ -111,9 +111,47 @@ Per-cell at the tip (trial 20): s1 −33.2%, s2 −31.8%, s3 −31.1%, s4 −19.
 4. **Disk.** About 123 GiB of reproducible worker evidence lives under `~/Research/minimax-h3-external-evidence/`
    (sha256 manifests; identical files hardlinked).
 5. **Continuation candidates:**
-   - Layer T calibration, then non-exact SDPA, W8A8 and VAE kernels. Denoise is 73.7% int8 GEMM and 23.7% MPSGraph
-     SDPA; video VAE is 95.8% MPSGraph.
-   - `prepared-weight-memory-type`, once the s4 race is understood.
+   - An **oracle-referenced** numeric gate. A candidate's teacher-forced error against a BF16/FP32 oracle must stay
+     within the stock int8 path's own oracle error plus a calibrated ε. Only such a gate can admit non-exact SDPA,
+     W8A8 or VAE kernels, which are the only large levers at production length.
+   - `prepared-weight-memory-type`, about −2%, once the s4 race is understood.
+
+## Layer T study (`layer-t-calibration-a`, read-only)
+
+The question was whether a teacher-forced, per-step DiT velocity error can separate faithful numerics changes from
+harmful ones, so that non-exact kernels could be admitted. Source: `evidence/layer-t-calibration-a/worker-RESULT.md`.
+
+**Setup checks.**
+- The instrument works. The stock tip repeats itself bit-identically under teacher forcing (floor = 0), and the
+  reference runs are byte-exact against the frozen capture.
+
+**Measured** (video velocity rel-L2, maximum over 20 steps; s1 / s2):
+
+| control | kind | s1 | s2 |
+|---|---|---:|---:|
+| `--use-slower-bf16-mlp` | faithful | 0.094 | 0.087 |
+| `--use-slower-bf16-qkv` | faithful | 0.082 | 0.085 |
+| `--use-slower-bf16-attention-output` | faithful | 0.082 | 0.100 |
+| `H3_NAX=0` (other GEMM kernels) | faithful | 0.093 | 0.086 |
+| one block's attention output × 1.02 | harmful | 0.067 | 0.063 |
+| one block's attention output × 1.10 | harmful | 0.090 | 0.074 |
+| `--layers 46` | harmful (crude) | 0.306 | 0.248 |
+| `--core-reuse 2` | harmful (crude) | 0.849 | 0.438 |
+
+- Exactness-preserving reroutes (`--use-slower-unfused-qkv-rope`, `H3_DISABLE_HEAD_MAJOR_ATTENTION_OUTPUT`) measure
+  exactly 0.
+
+**The anchor fails on both cells.**
+- The stock engine computes the DiT GEMMs in int8 W8A8, which already deviates about 0.09 from its own BF16 fallbacks.
+- Measured against the stock path, a *more* precise kernel looks as far off as a small harm.
+- Only crude model shortcuts separate, at ≥ 2.6×.
+- Free-running PSNR does separate them, but only weakly: faithful 19.5 / 21.7 dB against harmful 16.4 / 12.7 dB.
+
+**Consequence.**
+- A Layer T measured against the stock tip cannot admit non-exact kernels on this model.
+- The continuation route is an oracle-referenced metric, as in § Owner items 5.
+- Until then the campaign's admission stays byte-exact, which is why the production-length lever (denoise compute)
+  remained closed.
 
 ## Judge ledger
 

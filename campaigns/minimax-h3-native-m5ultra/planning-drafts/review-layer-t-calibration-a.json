@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "task_slug": "layer-t-calibration-a",
+  "plan_sha256": "fdc1902212f67a355d9644529bd12bed288435bbbc219788eafe8258b4c03bd3",
+  "candidate_commit": "fa12c6537a0f869d124ac2a5e0709b0722415596",
+  "conclusion": "falsified",
+  "reason": "Teacher forcing via the CPU sampler is exact: the stock tip repeats itself bit-identically, and R0 is byte-exact with the frozen capture. But the per-step velocity rel-L2 of faithful changes (--use-slower-bf16-mlp/qkv/attention-output, H3_NAX=0) is 0.082-0.100 (video, max over steps) on both cells, above a surgical 2% single-block perturbation (0.063-0.067) and comparable to 10% (0.074-0.090). Only crude shortcuts sit clear (--layers 46/40, --core-reuse 2: 0.25-0.85). The anchor (worst positive >= 3x below best negative) fails on both cells. Mechanism: the stock engine's own int8 W8A8 path already deviates ~0.09 rel-L2 from its BF16 fallbacks, so measured against the stock tip a faithful kernel change is indistinguishable from a small harm. Free-running PSNR: faithful 19.5/21.7 dB vs harmful 16.4/12.7 dB.",
+  "next_action": "Close layer-t-gate as tested_stop; a continuation could test an oracle-referenced metric (candidate error vs a BF16/FP32 oracle <= stock int8 error + epsilon).",
+  "recipe_disposition": "Recorded in the closure report and the recipe autoregressive-rollout-compounds-fusion-drift transfer line: on a quantized-by-default diffusion engine, teacher-forced error against the quantized stock path cannot admit faithful kernels; reference a high-precision oracle instead.",
+  "observed_gain_percent": null,
+  "evidence_paths": ["campaigns/minimax-h3-native-m5ultra/evidence/layer-t-calibration-a/worker-RESULT.md"]
+}

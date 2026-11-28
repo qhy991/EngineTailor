@@ -569,6 +569,21 @@ Tasks dispatched on the unmoved base (`507f744e`, tree = baseline) use the judge
 
   This is about 04:30Z, 7 h before the wall.
 
+### Update 2026-11-28T02:30Z — Layer T study: not discriminant; closure
+
+- **`layer-t-calibration-a` STOP (calibration).** Teacher forcing is exact and repeatable. But faithful BF16 or route
+  swaps reach 0.08–0.10 per-step velocity rel-L2 against the int8 stock tip, while a 2% single-block perturbation is
+  0.06–0.07. The ≥ 3× anchor fails on both cells.
+  - `layer-t-gate` → tested_stop. Reopen with an oracle-referenced metric.
+- **Owner decisions (chat, 2026-11-28):**
+  1. Promotion to main approved.
+  2. Delete raw external evidence; keep conclusions, methods, commands, sources, hashes and manifest pointers
+     (`evidence/EVIDENCE-INDEX.md`, `evidence/external-manifests/`).
+  3. The manager decides the order. Order: `stop-early` → `promote-target --dry-run` → `promote-target` → delete →
+     commit the index.
+- **Final frontier.** 15 of 16 directions closed; 199 of 199 recipes resolved. One parked: `prepared-weight-memory-type`.
+  So the closure is `stop-early` (stopped_incomplete). Closure report: `CLOSURE-REPORT.md`.
+
 ## Directions (registered with `cli set-direction`)
 
 | id | status | lever | share / ceiling | depends on |
@@ -584,7 +599,7 @@ Tasks dispatched on the unmoved base (`507f744e`, tree = baseline) use the judge
 | `fl2va-encoder-overlap` | **tested (ENABLE)** (trial 14, inc −4.09%) | VAE/vision encoders concurrent with the text encoder | 4.6% | dit-load-weight-prep |
 | `denoise-exact-kernels` | **skip_ceiling_below_bar** (census: exact ceiling 0.005%) | census first, then exact same-order glue cuts | 46.3% phase | — |
 | `process-startup-compile` | **tested_stop** (judged ≤ 0.2 s) | one shared Metal context / background compile | ≤ ~1.6% | — |
-| `layer-t-gate` | in_progress (`layer-t-calibration-a`, calibration study only) | teacher-forced per-step DiT gate (infra), which would open non-exact kernels | 46.3% phase | — |
+| `layer-t-gate` | **tested_stop** (calibration: not discriminant vs the int8 stock path) | teacher-forced per-step DiT gate (infra), which would open non-exact kernels | 46.3% phase | — |
 | `final-qualification` | **tested_stop** (trial 23 ADMITTED −28.66%; milestone −2.92%) | archive-only full trial at the tip, plus the milestone | — | — |
 | `audio-vae-encoding` | skip_ceiling_below_bar | — | 0.6% < 2% (OBJECTIVE falsifier) | — |
 | `ane-dit-offload` | skip_contract_forbidden | — | ANE is FP16-only; Layer E | — |
@@ -636,5 +651,5 @@ Serial tasks, one GPU. A candidate task runs about 3.5 h including ~40 min of ju
 | process-startup-compile-a | rlar | flash + opus-high | 30 | (hmz receipt) | ~25 (trials 21+22) | STOP (measured); archived evidence-only |
 | kernel-census-a | ralph_loop | flash | 15 | (hmz receipt) | ~10 (4 local runs) | STOP (census); archived evidence-only |
 | final-qualification-a | ralph_loop | flash | 12 | (hmz receipt) | 40 (trials 23+24) | **PASS** (archived) |
-| layer-t-calibration-a | rlar | flash + opus-high | 20 | — | ~40 (local) | running (01:31Z) |
+| layer-t-calibration-a | rlar | flash + opus-high | 20 | (hmz receipt) | ~45 (local) | STOP (calibration fails anchor); archived |
 | dit-load-prep-b | rlar | actor flash, reviewer opus-high | 30 | (hmz receipt pending) | ~45 (local A/B 12 runs + diag; judge 0) | STOP/gate FAIL — judge defect; mechanism screened −12.5% (3 cells), retained |

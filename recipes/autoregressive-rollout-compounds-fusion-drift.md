@@ -14,7 +14,7 @@ model-scope: any model whose output is re-consumed as its own next input
 preconditions: the acceptance metric is a relative error over the WHOLE trajectory; the candidate changes per-op rounding (fusion, fp32-intermediate retention, reassociation) rather than replaying identical kernels
 failure-modes: a whole-trajectory norm averages the drift down and can pass while late frames are visibly wrong — always also bound the WORST single step; raising the bar to admit the candidate converts an acceptance gate into a rubber stamp
 supersedes:
-transfer: qualifies torch-compile-fusion-reopens-graph-replay-stop — that recipe's "replay recovers launch, fusion recovers compute, they compose" mechanism is not disputed, but its Pi05/Wall-OSS evidence is from SINGLE-shot heads whose output is not fed back. Under feedback the same drift compounds and the acceptance bar, not the speedup, decides.
+transfer: qualifies torch-compile-fusion-reopens-graph-replay-stop — that recipe's "replay recovers launch, fusion recovers compute, they compose" mechanism is not disputed, but its Pi05/Wall-OSS evidence is from SINGLE-shot heads whose output is not fed back. Under feedback the same drift compounds and the acceptance bar, not the speedup, decides.; applegpu_g17d/MiniMax-H3 2026-11-28 HELD (20-step video diffusion: faithful BF16 fallbacks land at 19-22 dB free-running; teacher-forced per-step velocity error vs the int8 stock path does not separate them from a 2% block perturbation - reference a high-precision oracle instead)
 ---
 
 `torch-compile-fusion-reopens-graph-replay-stop` is a WIN, and its logic is
