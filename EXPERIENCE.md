@@ -1178,3 +1178,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-11-28T15:42:12Z campaign-archive **oracle-gate-determinism-a** [evidence-only] head=4cab5503 — Read-only G1, verify red by construction; store v1 materialized and verified (campaigns/minimax-h3-native-m5ultra-stage2/evidence/oracle-gate-determinism-a/STORE-MATERIALIZED.md); 757 large files (2.8 (outcome not counted; directions unchanged)
 
 - 2026-11-28T15:42:12Z campaign-archive **attn-kernel-substrate-a** [evidence-only] head=4cab5503 — Read-only kernel prototyping, verify red by construction; evidence copy and layout finding in campaigns/minimax-h3-native-m5ultra-stage2/evidence/attn-kernel-substrate-a/; build products externalized  (outcome not counted; directions unchanged)
+
+- 2026-11-28T15:42:13Z campaign-archive **oracle-gate-calibration-a** [evidence-only] head=4cab5503 — Read-only G2a, verify red by construction; evidence and fresh opus review in campaigns/minimax-h3-native-m5ultra-stage2/evidence/oracle-gate-calibration-a/; build products externalized with EXTERNAL-M (outcome not counted; directions unchanged)
