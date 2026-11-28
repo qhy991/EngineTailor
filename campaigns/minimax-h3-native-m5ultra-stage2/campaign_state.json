@@ -5,7 +5,7 @@
   "floor_path": "docs/OPTIMIZATION-FLOOR-checklist.md",
   "status": "running",
   "direction_policy_version": 1,
-  "direction_manifest_revision": 231,
+  "direction_manifest_revision": 233,
   "ecosystem_policy_version": 1,
   "workload_coverage_policy_version": 1,
   "optimization_intake": {
@@ -3143,17 +3143,17 @@
       "updated_utc": "2026-11-28T15:39:25Z"
     },
     "small-levers-bundle": {
-      "status": "eligible",
+      "status": "in_progress",
       "origin": "manager_profile_hypothesis",
       "source_refs": [
         "campaigns/minimax-h3-native-m5ultra/evidence/kernel-census-a/worker-RESULT.md (video VAE decode 86.1% MPSGraph linear); enginetailor/models/minimax_h3/vendor/h3c/h3_video_vae.c"
       ],
-      "hypothesis": "Routing the video VAE decoder's FP32 MPSGraph linears (86% of the decode) to BF16 NAX GEMMs with FP32 accumulation cuts the decode >=2x, i.e. >=5% of m4 and >=2% of p362, within the calibrated Layer O frame-level bar",
-      "falsifier": "A BF16 VAE decode is not >=1.5x faster at the m4 shape, or its frames fail the calibrated M1 bar / visual review, or the admission is not ADMITTED",
-      "headroom_citation": "campaigns/minimax-h3-native-m5ultra-stage2/evidence/m4-kernel-census-a/worker-RESULT.md (video VAE decoder 58.208 s = 10.60% of m4); campaigns/minimax-h3-native-m5ultra/evidence/kernel-census-a/worker-RESULT.md (decode 86.1% MPSGraph linear); campaigns/minimax-h3-native-m5ultra/evidence/p362-pricing-20261128.md (190.65 s = 4.0% of p362)",
+      "hypothesis": "The video VAE decoder at production shapes is GPU-bound FP32 MPSGraph math (m4: 53.24 s GPU wait of a 58.21 s decoder wall; p362: 186.5 of 190.6 s), so routing its linears and SDPA to BF16 MPSGraph at measured rates saves C_meas(m4) >= 2% of the m4 run (manager forecast 4-7%)",
+      "falsifier": "C_meas(m4) < 2.0% under the pre-registered rule (BF16 MPSGraph not materially faster than FP32 at the exact decoder shapes), or the FP32 reconstruction misses the measured GPU wait by more than 10% (rule void)",
+      "headroom_citation": "campaigns/minimax-h3-native-m5ultra-stage2/evidence/VAE-CEILING-RULE-20261128.md (decoder profile lines at s2/m4/p362; m4 census VAE window 95.7% MPSGraph, idle ~0)",
       "evaluated_against_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
       "reason_code": null,
-      "reason": "O3 re-scoped by the census: glue is 0.85% of m4 and already fused (closed); the lever is the video VAE decode, 58.2 s = 10.6% of m4 and 190.65 s = 4.0% of p362, which runs FP32 linear through MPSGraph (h3_video_vae.c h3_gpu_linear_f32 -> h3_gpu_linear_mps Float32); a BF16/NAX route is non-exact, so it needs Layer O and the D6 visual review",
+      "reason": "Owner ruling 2026-11-28: the post-DiT video VAE decode route is in scope; first step is a read-only ceiling and attribution measurement under VAE-CEILING-RULE-20261128.md (C_meas(m4) < 2% closes; >= 2% goes to an owner discussion). Glue is closed (0.85% of m4, already fused)",
       "mechanism": null,
       "reopen_trigger": null,
       "evidence_paths": [],
@@ -3162,7 +3162,9 @@
         "oracle-gate-calibration"
       ],
       "subsumed_by": null,
-      "task_slugs": [],
+      "task_slugs": [
+        "vae-decode-ceiling-a"
+      ],
       "history": [
         {
           "status": "eligible",
@@ -3185,9 +3187,32 @@
           "subsumed_by": null,
           "task_slugs": [],
           "updated_utc": "2026-11-28T06:33:33Z"
+        },
+        {
+          "status": "eligible",
+          "origin": "manager_profile_hypothesis",
+          "source_refs": [
+            "campaigns/minimax-h3-native-m5ultra/evidence/kernel-census-a/worker-RESULT.md (video VAE decode 86.1% MPSGraph linear); enginetailor/models/minimax_h3/vendor/h3c/h3_video_vae.c"
+          ],
+          "hypothesis": "Routing the video VAE decoder's FP32 MPSGraph linears (86% of the decode) to BF16 NAX GEMMs with FP32 accumulation cuts the decode >=2x, i.e. >=5% of m4 and >=2% of p362, within the calibrated Layer O frame-level bar",
+          "falsifier": "A BF16 VAE decode is not >=1.5x faster at the m4 shape, or its frames fail the calibrated M1 bar / visual review, or the admission is not ADMITTED",
+          "headroom_citation": "campaigns/minimax-h3-native-m5ultra-stage2/evidence/m4-kernel-census-a/worker-RESULT.md (video VAE decoder 58.208 s = 10.60% of m4); campaigns/minimax-h3-native-m5ultra/evidence/kernel-census-a/worker-RESULT.md (decode 86.1% MPSGraph linear); campaigns/minimax-h3-native-m5ultra/evidence/p362-pricing-20261128.md (190.65 s = 4.0% of p362)",
+          "evaluated_against_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
+          "reason_code": null,
+          "reason": "O3 re-scoped by the census: glue is 0.85% of m4 and already fused (closed); the lever is the video VAE decode, 58.2 s = 10.6% of m4 and 190.65 s = 4.0% of p362, which runs FP32 linear through MPSGraph (h3_video_vae.c h3_gpu_linear_f32 -> h3_gpu_linear_mps Float32); a BF16/NAX route is non-exact, so it needs Layer O and the D6 visual review",
+          "mechanism": null,
+          "reopen_trigger": null,
+          "evidence_paths": [],
+          "dependencies": [
+            "m4-kernel-census",
+            "oracle-gate-calibration"
+          ],
+          "subsumed_by": null,
+          "task_slugs": [],
+          "updated_utc": "2026-11-28T07:23:13Z"
         }
       ],
-      "updated_utc": "2026-11-28T07:23:13Z"
+      "updated_utc": "2026-11-28T22:52:05Z"
     },
     "nax-flash-attention-kernel": {
       "status": "tested_stop",
@@ -3745,10 +3770,78 @@
       "waiting_reason": "handoff blocked: tracked/index change remains: enginetailor/models/minimax_h3/vendor/h3c/h3_dit.c after TASK-DONE",
       "waiting_since_utc": "2026-11-28T15:05:50Z",
       "worker_stopped_utc": "2026-11-28T15:36:03Z"
+    },
+    "vae-decode-ceiling-a": {
+      "status": "running",
+      "gpu": 0,
+      "gpus": [
+        0
+      ],
+      "session": "enginetailor-vae-decode-ceiling-a",
+      "worktree": "/Users/infini-studio/Research/enginetailor-vae-decode-ceiling-a",
+      "dispatched_utc": "2026-11-28T22:52:05Z",
+      "result": null,
+      "verify": null,
+      "merge": null,
+      "worker_executor": "hmz",
+      "worker_executor_deadline_utc": "2026-11-29T00:52:05Z",
+      "worker_budget": {
+        "schema_version": 1,
+        "wall_minutes": 120,
+        "started_utc": "2026-11-28T22:52:05Z",
+        "deadline_utc": "2026-11-29T00:52:05Z",
+        "ceiling_utc": "2026-12-01T18:25:42Z",
+        "task_sha256": "079cf4c4ece5db197df5dc32a90962972abd249c89642c7d32cde883a105c44d"
+      },
+      "worker": "claude",
+      "model": "infini-ai/deepseek-v4.1-flash",
+      "effort": "high",
+      "direction_id": "small-levers-bundle",
+      "direction_policy_version": 1,
+      "direction_snapshot_sha256": "70ef9ee15e96f9193d7f483e9844ddb0faf33c6c970c66ddabc4517b873d8c91",
+      "ecosystem_policy_version": 1,
+      "optimization_intake_sha256": "972c4cc80acc72c69e9136b4f336d821b4adbe648e8b042bcc478fe5d2e8c410",
+      "ecosystem_candidate_ids": [
+        "h3c"
+      ],
+      "floor_item": "0.3",
+      "change_class": "measurement",
+      "task_intent": "evaluation",
+      "integration_policy": "archive_only",
+      "source_change_paths": [],
+      "lifecycle_policy_version": 1,
+      "target_id": "minimax-h3-native-m5ultra-v1",
+      "dispatch_ref": "refs/heads/campaign/minimax-h3-native-m5ultra-stage2",
+      "merge_destination": "campaign/minimax-h3-native-m5ultra-stage2",
+      "accelerator_lock": "/tmp/enginetailor-metal.lock",
+      "base_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
+      "accelerator_count": 1,
+      "gpu_allocator": "local",
+      "verify_env": {
+        "ENGINETAILOR_PYTHON": "/Users/infini-studio/Research/EngineTailor-internal/.venv/bin/python",
+        "ENGINETAILOR_CAMPAIGN_GPUS": "0",
+        "CUDA_VISIBLE_DEVICES": "0",
+        "TMPDIR": "/var/folders/vv/mnkw09dj65z52xrfb03b7j0m0000gn/T/",
+        "ENGINETAILOR_MODEL_DIR": "/Users/infini-studio/ApxInf-Model",
+        "HF_HUB_OFFLINE": "1",
+        "TRANSFORMERS_OFFLINE": "1"
+      },
+      "ecosystem_material_paths": [
+        "targets/minimax-h3-native-m5ultra-v1/ecosystem/broad.json",
+        "targets/minimax-h3-native-m5ultra-v1/ecosystem/intake.json",
+        "targets/minimax-h3-native-m5ultra-v1/ecosystem/review.md"
+      ],
+      "task_material": {
+        "task_sha256": "079cf4c4ece5db197df5dc32a90962972abd249c89642c7d32cde883a105c44d",
+        "contract_sha256": "9dce1ab75ad06f2b4887c88ecaf4f2f5b1cfa58da7bfee7057f5fd4df5847e11",
+        "task_snapshot": "/Users/infini-studio/Research/EngineTailor-internal/campaigns/minimax-h3-native-m5ultra-stage2/dispatch-snapshots/vae-decode-ceiling-a-079cf4c4ece5-9dce1ab75ad0/TASK.md",
+        "contract_snapshot": "/Users/infini-studio/Research/EngineTailor-internal/campaigns/minimax-h3-native-m5ultra-stage2/dispatch-snapshots/vae-decode-ceiling-a-079cf4c4ece5-9dce1ab75ad0/task-contract.json",
+        "source_path": "/Users/infini-studio/Research/EngineTailor-internal/campaigns/minimax-h3-native-m5ultra-stage2/tasks/vae-decode-ceiling-a.md"
+      }
     }
   },
   "counters": {
-    "dispatched": 5,
+    "dispatched": 6,
     "wins": 0,
     "enables": 0,
     "stops": 0,

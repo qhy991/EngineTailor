@@ -1,0 +1,32 @@
+{
+ "schema_version": 2,
+ "task_path": "campaigns/minimax-h3-native-m5ultra-stage2/tasks/vae-decode-ceiling-a.md",
+ "task_slug": "vae-decode-ceiling-a",
+ "direction_id": "small-levers-bundle",
+ "base_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
+ "purpose": "diagnostic",
+ "hypothesis": "FP32 MPSGraph decoder linears run about 25-30 TF/s at rows of about 2.8k, and the same graphs in BF16 run about 80 TF/s, so C_meas(m4) is about 4-7% and C_meas(p362) about 1.8-2.6%; the FP32 reconstruction lands within 10% of the 53.24 s GPU wait.",
+ "measurement_boundary": "op-level MPSGraph probe of the 5 decoder linear shapes and the decoder SDPA at the exact per-pass rows, FP32 vs BF16, plus 8192-cubed reference peaks; no model run; ceilings by the pre-registered arithmetic against measured decoder profile lines",
+ "state_protocol": "standalone probe under the shared Metal lock, 2 warm-ups then median of >= 5, wall around commit/wait on an idle queue; one batched-encoding check",
+ "metric_name": "m4_generate_s",
+ "expected_gain_percent": null,
+ "cost_minutes": {
+  "worker": 120,
+  "verification": 5
+ },
+ "falsifier": "C_meas(m4) < 2.0% (close), or a reconstruction miss > 10% (void)",
+ "selection_reason": "Owner-ordered go/no-go for the last standing lever. About 15-30 GPU-min with no kernel written; it decides whether a VAE gate is worth designing, and it gates the owner's 2.6 GPU-h freeze spend.",
+ "alternatives": [
+  {
+   "option": "Write a BF16/NAX VAE decoder and time it",
+   "reason_not_selected": "owner correction: that is the implementation, not a measurement"
+  },
+  {
+   "option": "Close now on stage 1's 896x512 split",
+   "reason_not_selected": "at production shapes the decoder is 91-98% GPU wait, so that split does not transfer"
+  }
+ ],
+ "evidence_paths": [
+  "campaigns/minimax-h3-native-m5ultra-stage2/evidence/VAE-CEILING-RULE-20261128.md"
+ ]
+}

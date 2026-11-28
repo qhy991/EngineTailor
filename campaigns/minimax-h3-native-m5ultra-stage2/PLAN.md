@@ -486,6 +486,27 @@ The floor checklist is LLM-shaped. This target maps onto it as follows.
     of p362, non-byte-identical, and per-sample frame distance is meaningful there.
   - Otherwise `stop-early` (stopped_incomplete). Every admission still waits on the freeze.
 
+- **2026-11-28T16:40Z: owner scope ruling.** The post-DiT video VAE decode route is in scope.
+  - The first step is a read-only **ceiling and attribution** measurement, with no kernel written.
+  - Option 3 (holding for an attention recalibration) is ruled out.
+  - A negative ceiling closes the campaign as stopped_incomplete.
+  - The owner's freeze fix is in hand: run from a worktree at the pinned baseline commit. Its 2.6 GPU h are held
+    until this verdict.
+- **Owner addendum: add stage 1's `video-vae-decode-a`.** Done, in `CLOSURE-REPORT.md`.
+  - That task attacked the build prefix (compile + 9 GiB weights), not the math. Judge host share 1.29 s per cell;
+    ceiling 3.2% of the 22-frame suite.
+  - Its trigger 2 (host > 2.5 s per 896×512 cell on the judge host) is not met.
+- **Manager attribution from data already on disk** (CPU only):
+  - Decoder profile lines: m4 wall 58.21 s, GPU wait 53.24 s, host 4.97 s; p362 190.65 / 186.55 / 4.10 s.
+  - So at production shapes the decoder is 91–98% GPU wait. The 896×512 prefix/loop split does not transfer.
+  - m4 census VAE window: 95.7% MPSGraph (linear + FP32 SDPA), glue 4.3%, idle ≈ 0.
+  - Every decoder op is FP32, and the checkpoint is F32.
+  - Manager forecast: C_meas(m4) ≈ 4–7%, against the owner's expectation of negative or marginal.
+- **Pre-registered rule** `evidence/VAE-CEILING-RULE-20261128.md`, committed `fa57a7ac` before dispatch.
+  - Op-probe FP32 vs BF16 MPSGraph at the exact shapes, with a ±10% reconstruction of the m4 GPU wait as validity.
+  - **C_meas(m4) < 2% → close; ≥ 2% → owner discussion.**
+- **16:58Z: `vae-decode-ceiling-a` dispatched** (ralph_loop, flash, cap 15, 120 min, ≤ 45 GPU-min, no model runs).
+
 ## Spend
 
 Members: flash = DeepSeek V4.1 Flash. Flows: rl = ralph_loop, rlar = rlar.
@@ -497,3 +518,4 @@ Members: flash = DeepSeek V4.1 Flash. Flows: rl = ralph_loop, rlar = rlar.
 | attn-kernel-substrate-a | G-instrument (0.5) | flash + opus-high / rlar / 30 | none | ≈ 40 (1 oracle m4 run + harness) | STOP (speed falsified as built; real-point errors invalid, layout; 103 min wall) |
 | oracle-gate-calibration-a | G2a (0.5) | flash + opus-high / rlar / 30 | none | ≈ 150 (21 M2 + 2 M1 + dump + harness) | STOP (inconclusive per fresh review; 211 min wall) |
 | oracle-gate-discriminators-a | G2c (0.5) | flash + opus-high / rlar / 30 | none | ≈ 60 (10 M2 + dump + harness) | inconclusive host finalize; rule C1 ∧ ¬C2 → G STOP |
+| vae-decode-ceiling-a | VAE ceiling (0.3) | flash / rl / 15 | none | ≤ 45 (cap) | running |
