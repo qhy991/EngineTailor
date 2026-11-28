@@ -102,14 +102,32 @@ Per-cell at the tip (trial 20): s1 −33.2%, s2 −31.8%, s3 −31.1%, s4 −19.
 
 ## Owner items
 
-1. **Promotion to main / target delivery.** Delivery contract v1 covers text inference only. A video target needs a
-   reviewed adapter. `promote-target --dry-run` results are in § Qualification. No promotion was performed.
+1. **Promotion to main: done (owner-approved 2026-11-28).**
+   - `promote-target --qualification-task final-qualification-a` landed main **`8a01611f`**, which holds exactly the 11
+     vendored `h3c` source files of the qualified tip `fa12c653`. The vendor tree equals the tip's, and the lane smoke
+     passes on main.
+   - **The `base` refresh failed:** `make_base` reported a changed projection inventory. Campaign promotion status is
+     `promoted_base_refresh_failed`. `base` was last synced at main `56c0aa03` (2026-10-29), and 57 files added since
+     are unclassified:
+     - 35 recipes, 5 of them from this campaign;
+     - 10 files of the `enginetailor/headroom` package plus 1 inkling2 rule file;
+     - 8 judge/capture scripts in `orchestrate/`, including the inkling2 and minimax judges;
+     - 3 campaign tests.
+   - Recovery: classify those files in `base-manifest.exclude` / `base-manifest.paths`, then run `recover-promotion-base`.
+     This is left to the owner, because most of the files belong to other campaigns and tools.
+   - Target publication (`publish-target`) is blocked until then. It would also need a reviewed video delivery
+     adapter: delivery contract v1 covers text inference only.
 2. **Residual risk.** Candidate C code, including the prepare step, runs under the judge without an OS sandbox.
    Writes to `$HOME`, `/tmp`, the frozen checkout and the trial directory are not mechanically prevented.
 3. **Repo defect** found by a worker: `python -m enginetailor.smoke` cannot pass, because
    `enginetailor/headroom/__main__.py` calls `sys.exit(main())` at import. The lane smoke passes.
-4. **Disk.** About 123 GiB of reproducible worker evidence lives under `~/Research/minimax-h3-external-evidence/`
-   (sha256 manifests; identical files hardlinked).
+4. **Raw evidence: deleted 2026-11-28 on the owner's decision.** That was 12 task folders, about 185 GiB: frames,
+   MP4/PCM, build trees, prepared weights and teacher-forcing dumps. Kept:
+   - `evidence/EVIDENCE-INDEX.md`, with each task's conclusion, method (dispatched contract + sha256), exact judge
+     commands, receipts + sha256, and archived RESULT;
+   - `evidence/external-manifests/`, with every deleted file's path, bytes and sha256;
+   - the judge ledger and receipts under `~/Research/minimax-h3-judge/`, from which `gate_judge` re-derives every
+     admission.
 5. **Continuation candidates:**
    - An **oracle-referenced** numeric gate. A candidate's teacher-forced error against a BF16/FP32 oracle must stay
      within the stock int8 path's own oracle error plus a calibrated ε. Only such a gate can admit non-exact SDPA,
