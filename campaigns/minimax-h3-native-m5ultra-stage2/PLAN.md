@@ -331,6 +331,47 @@ The floor checklist is LLM-shaped. This target maps onto it as follows.
   m4 run, cross-checked against the manifest sha256. It also gets the worker-confinement facts. The recorded plan
   predates these edits; that is advisory.
 
+- **2026-11-28T09:53Z: substrate result (`attn-kernel-substrate-a`, worker numbers; read-only, so verify red is
+  structural).**
+
+  | kernel | TF/s at N = 34900 | TF/s at N = 111350 | numerics |
+  |---|---:|---:|---|
+  | MPSGraph incumbent | 103.0 | 89.3 | — |
+  | K1, BF16 flash | 30.8 | 29.3 | faithful (op excess over MPSGraph ≈ 0) |
+  | K2, int8 QK | 16.4 | — | — |
+  | N1 per-tensor int8, N2 6/4-bit | 16–19 | — | — |
+  | MLX NAX attention (best known) | 94.1 | 78.7 | — |
+
+  - K1's softmax phase is 56% of its time; the matmuls alone reach 69.5 TF/s. Parallelizing the softmax only
+    reaches 37.2 TF/s, because barriers and the threadgroup round trip dominate. The register-resident MLX design
+    was not ported.
+  - **Manager finding** (`evidence/attn-kernel-substrate-a/MANAGER-LAYOUT-FINDING.md`): the real-point int8 errors
+    and A3 are **invalid**. The oracle-run Q/K/V are row-major `[N, 56, 128]`: `h3_gpu.m:3866` takes the
+    head-major route only for ≤ 2048 rows. The harness read them as head-major. A3 is unknown, not failed.
+  - **Dispositions:**
+    - `nax-flash-attention-kernel` → tested_stop (instrument delivered; speed falsified as built).
+    - `bf16-flash-attention` → **parked**: no measured design beats MPSGraph. Reopen trigger: a register-resident
+      kernel ≥ 105 / ≥ 95 TF/s.
+    - `int8-attention` re-priced: int8 QK at MLX-class efficiency ≈ −11% m4 / −13% p362; int8 QK + PV ≈ −28% / −36%.
+      Its first task is the register-resident port. Escalate that actor beyond flash: this round did not port the
+      asked design.
+- **2026-11-28T10:10Z: G2a dispatched** (`oracle-gate-calibration-a`: rlar, flash + opus-high, cap 30, 420 min).
+  - Two references:
+    - R_gemm, the G1 oracle;
+    - R_attn, stock + FP32 SDPA (diag knob).
+  - Every control is teacher-forced on the stock m4 trajectory at k ∈ {0, 6, 13, 19}, with a byte-exact zero floor.
+  - Per-modality excess.
+  - M4 on stock-trajectory dumps, after a byte-exact layout pin.
+  - M1 free-running at production length for up to 7 controls; PNGs are saved for D6.
+  - Int8 controls use **exact QDQ emulation**: per-tensor scales folded into the SDPA scale; per-block power-of-two
+    scales, a conservative proxy.
+  - **The n1 question is open.** The OBJECTIVE lists per-tensor int8 attention as negative. If the data shows it is
+    downstream-indistinguishable from positives, that is a control-list miscalibration and goes to the owner (skill
+    `enginetailor-acceptance` §3: recalibration is an owner action). If it is clearly harmful and q1 (K2 numerics)
+    sits close to it, int8 attention is likely inadmissible. G2a reports; it does not reclassify.
+  - If G passes on m4, G2b confirms on p362. The p362 oracle reference does not need the owner freeze, because the
+    store is not testdata.
+
 ## Spend
 
 Members: flash = DeepSeek V4.1 Flash. Flows: rl = ralph_loop, rlar = rlar.
@@ -339,4 +380,5 @@ Members: flash = DeepSeek V4.1 Flash. Flows: rl = ralph_loop, rlar = rlar.
 |---|---|---|---|---:|---|
 | m4-kernel-census-a | R4 (0.3) | flash / rl / 15 | none | ≈ 30 (3 m4 runs + sweep) | STOP (diagnostic, archived evidence-only, 43 min wall) |
 | oracle-gate-determinism-a | G1 (0.5) | flash / rl / 15 | none | ≈ 50 (4 oracle + 2 stock + 2 census runs) | STOP (diagnostic, supported; 47 min wall) |
-| attn-kernel-substrate-a | G-instrument (0.5) | flash + opus-high / rlar / 30 | none | ≈ 30 (est.) | running |
+| attn-kernel-substrate-a | G-instrument (0.5) | flash + opus-high / rlar / 30 | none | ≈ 40 (1 oracle m4 run + harness) | STOP (speed falsified as built; real-point errors invalid, layout; 103 min wall) |
+| oracle-gate-calibration-a | G2a (0.5) | flash + opus-high / rlar / 30 | none | ≈ 180 (est.) | running |

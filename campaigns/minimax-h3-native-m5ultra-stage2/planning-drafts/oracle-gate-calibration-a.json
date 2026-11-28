@@ -1,0 +1,37 @@
+{
+ "schema_version": 2,
+ "task_path": "campaigns/minimax-h3-native-m5ultra-stage2/tasks/oracle-gate-calibration-a.md",
+ "task_slug": "oracle-gate-calibration-a",
+ "direction_id": "oracle-gate-calibration",
+ "base_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
+ "purpose": "diagnostic",
+ "hypothesis": "Measured as excess over stock against the matching reference (R_gemm = BF16-GEMM oracle for GEMM controls, R_attn = stock + FP32 SDPA for attention controls), M2 teacher-forced velocity error separates every positive control (excess <= ~0) from the unambiguous negatives (4-bit QK, gains of 1-5%, --layers 46) by >= 3x on video and on audio at m4; per-block K-smoothed int8 QK (q1) sits well below per-tensor int8 (n1) on real activations.",
+ "measurement_boundary": "m4-water-107 stock trajectory: ~18 teacher-forced 4-step forwards (k=0,6,13,19) via diag knobs, op-level attention error on 9 correctly-laid-out stock Q/K/V dumps vs a CPU-double-validated FP32 reference, and up to 7 free-running 20-step runs with frame PSNR vs stock/oracle/R_attn",
+ "state_protocol": "fresh process per run through runner.run_cell under the shared Metal lock, CPU sampler, stock-trajectory teacher forcing with a byte-exact zero floor, read-only oracle store",
+ "metric_name": "m4_generate_s",
+ "expected_gain_percent": null,
+ "cost_minutes": {
+  "worker": 420,
+  "verification": 5
+ },
+ "falsifier": "No metric reaches a 3x separation of worst positive vs best negative on m4 (G STOP), or the zero floor or layout pin fails",
+ "selection_reason": "Every remaining stage-2 lever is non-byte-identical, so the gate is the critical path. It also answers, before any expensive kernel port, whether int8-QK numerics are admissible (the probe q1 against n1 and the clear negatives). About 3 GPU-h, inside the D7 G budget.",
+ "alternatives": [
+  {
+   "option": "Port a register-resident int8-QK kernel first",
+   "reason_not_selected": "multi-round kernel work whose value depends on whether int8-QK numerics can pass Layer O at all; the calibration decides that cheaply with exact QDQ emulation"
+  },
+  {
+   "option": "Calibrate against the oracle only (one reference)",
+   "reason_not_selected": "G1 showed the oracle's attention is stock's MPSGraph BF16 SDPA, so it cannot reference attention precision; R_attn isolates it exactly"
+  },
+  {
+   "option": "Calibrate on p362 directly",
+   "reason_not_selected": "a 362-frame run is ~8x an m4 run; m4 first, then a reduced p362 confirmation (G2b)"
+  }
+ ],
+ "evidence_paths": [
+  "campaigns/minimax-h3-native-m5ultra-stage2/evidence/oracle-gate-determinism-a/worker-RESULT.md",
+  "campaigns/minimax-h3-native-m5ultra-stage2/evidence/attn-kernel-substrate-a/MANAGER-LAYOUT-FINDING.md"
+ ]
+}

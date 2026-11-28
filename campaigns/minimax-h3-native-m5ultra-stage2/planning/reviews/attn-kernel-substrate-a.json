@@ -1,0 +1,32 @@
+{
+  "authority": "advisory; cannot accept source, change a gate, or close a direction",
+  "campaign": "minimax-h3-native-m5ultra-stage2",
+  "evidence": [
+    {
+      "path": "campaigns/minimax-h3-native-m5ultra-stage2/evidence/attn-kernel-substrate-a/worker-RESULT.md",
+      "sha256": "e2d6b2bc8b31e3b8846cca602b933acb7ad3f0a7f5dd9676b31b9855d1570773"
+    },
+    {
+      "path": "campaigns/minimax-h3-native-m5ultra-stage2/evidence/attn-kernel-substrate-a/MANAGER-LAYOUT-FINDING.md",
+      "sha256": "2c4f5e059fee615ae313c9026ad5f9b2eeba873abcbcb30d3e90aeb57094dbaf"
+    }
+  ],
+  "kind": "manager_experiment_interpretation",
+  "record_sha256": "a34af771378b2c9402abaf932535eebe28e3e1c3b4fe960b5e8c7417a4ec8d93",
+  "recorded_utc": "2026-11-28T09:59:09Z",
+  "review": {
+    "candidate_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
+    "conclusion": "falsified",
+    "evidence_paths": [
+      "campaigns/minimax-h3-native-m5ultra-stage2/evidence/attn-kernel-substrate-a/worker-RESULT.md",
+      "campaigns/minimax-h3-native-m5ultra-stage2/evidence/attn-kernel-substrate-a/MANAGER-LAYOUT-FINDING.md"
+    ],
+    "next_action": "G2a: recompute op errors on correctly-laid-out stock-trajectory dumps with a byte-exact layout pin, plus engine-level M2/M1 controls using exact QDQ emulation. If int8-QK numerics are admissible, int8-attention's first task ports MLX's register-resident softmax with int8 QK. Escalate the actor beyond flash for that port, since this round did not port the asked design.",
+    "observed_gain_percent": null,
+    "plan_sha256": "1ef53d74d007362b2ae8df6179814b27f370c5968ec7c266166caf47ade123d5",
+    "reason": "Speed half falsified as built. K1 (faithful BF16 flash, M4 ~0) runs 30.8/29.3 TF/s vs MPSGraph 103.0/89.3 at N=34900/111350. The softmax phase is 56% of K1; parallelizing it recovers only 21%, because the threadgroup round trip and barriers dominate. The int8-QK prototypes run 16-19 TF/s. MLX's register-resident NAX attention, the best known on the device, runs 94.1/78.7 TF/s, below MPSGraph at both N. Forecast was K1 >= 100 and K2 >= 1.3x: wrong by 3.3x and 8x. The error half is unresolved: the real-point int8 errors and A3 used oracle dumps that are row-major [N,56,128] read as head-major (manager finding; the engine sets headMajorSDPAInputs only on the int8 QKV path or for <= 2048 rows), so they are invalid; the random-point numbers stand. Worker metrics, read-only, verify red by construction.",
+    "recipe_disposition": "simdgroup-flash-retile-is-mma-bound transfer: a threadgroup-staged NAX matmul2d flash kernel on g17d is softmax/barrier-bound at 0.3x MPSGraph; register-resident softmax is the precondition. New fact for a recipe after O1: MLX NAX attention 94.1/78.7 TF/s vs MPSGraph 103/89.3 at 56x128 unmasked, N=35k/110k.",
+    "schema_version": 1,
+    "task_slug": "attn-kernel-substrate-a"
+  }
+}

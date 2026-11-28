@@ -1,0 +1,413 @@
+{
+  "campaign": "minimax-h3-native-m5ultra-stage2",
+  "direction_snapshot_sha256": "76317c5971c1e5e5ee20a768f96b042a9e48424ea676188b6574d61f08859ef1",
+  "evidence": [
+    {
+      "path": "campaigns/minimax-h3-native-m5ultra-stage2/evidence/oracle-gate-determinism-a/worker-RESULT.md",
+      "sha256": "ab65a4265247afd347c8fd318b9c5c78898e5aed61b7810c25eab787ced64194"
+    },
+    {
+      "path": "campaigns/minimax-h3-native-m5ultra-stage2/evidence/attn-kernel-substrate-a/MANAGER-LAYOUT-FINDING.md",
+      "sha256": "2c4f5e059fee615ae313c9026ad5f9b2eeba873abcbcb30d3e90aeb57094dbaf"
+    },
+    {
+      "path": "campaigns/minimax-h3-native-m5ultra-stage2/tasks/oracle-gate-calibration-a.md",
+      "sha256": "def7e2781ca2473fec7f591c197403e66399feee7e9191005f764882f5462637"
+    }
+  ],
+  "kind": "prospective_experiment_plan",
+  "plan": {
+    "alternatives": [
+      {
+        "option": "Port a register-resident int8-QK kernel first",
+        "reason_not_selected": "multi-round kernel work whose value depends on whether int8-QK numerics can pass Layer O at all; the calibration decides that cheaply with exact QDQ emulation"
+      },
+      {
+        "option": "Calibrate against the oracle only (one reference)",
+        "reason_not_selected": "G1 showed the oracle's attention is stock's MPSGraph BF16 SDPA, so it cannot reference attention precision; R_attn isolates it exactly"
+      },
+      {
+        "option": "Calibrate on p362 directly",
+        "reason_not_selected": "a 362-frame run is ~8x an m4 run; m4 first, then a reduced p362 confirmation (G2b)"
+      }
+    ],
+    "base_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
+    "cost_minutes": {
+      "verification": 5,
+      "worker": 420
+    },
+    "direction_id": "oracle-gate-calibration",
+    "evidence_paths": [
+      "campaigns/minimax-h3-native-m5ultra-stage2/evidence/oracle-gate-determinism-a/worker-RESULT.md",
+      "campaigns/minimax-h3-native-m5ultra-stage2/evidence/attn-kernel-substrate-a/MANAGER-LAYOUT-FINDING.md"
+    ],
+    "expected_gain_percent": null,
+    "falsifier": "No metric reaches a 3x separation of worst positive vs best negative on m4 (G STOP), or the zero floor or layout pin fails",
+    "hypothesis": "Measured as excess over stock against the matching reference (R_gemm = BF16-GEMM oracle for GEMM controls, R_attn = stock + FP32 SDPA for attention controls), M2 teacher-forced velocity error separates every positive control (excess <= ~0) from the unambiguous negatives (4-bit QK, gains of 1-5%, --layers 46) by >= 3x on video and on audio at m4; per-block K-smoothed int8 QK (q1) sits well below per-tensor int8 (n1) on real activations.",
+    "measurement_boundary": "m4-water-107 stock trajectory: ~18 teacher-forced 4-step forwards (k=0,6,13,19) via diag knobs, op-level attention error on 9 correctly-laid-out stock Q/K/V dumps vs a CPU-double-validated FP32 reference, and up to 7 free-running 20-step runs with frame PSNR vs stock/oracle/R_attn",
+    "metric_name": "m4_generate_s",
+    "purpose": "diagnostic",
+    "schema_version": 2,
+    "selection_reason": "Every remaining stage-2 lever is non-byte-identical, so the gate is the critical path. It also answers, before any expensive kernel port, whether int8-QK numerics are admissible (the probe q1 against n1 and the clear negatives). About 3 GPU-h, inside the D7 G budget.",
+    "state_protocol": "fresh process per run through runner.run_cell under the shared Metal lock, CPU sampler, stock-trajectory teacher forcing with a byte-exact zero floor, read-only oracle store",
+    "task_path": "campaigns/minimax-h3-native-m5ultra-stage2/tasks/oracle-gate-calibration-a.md",
+    "task_slug": "oracle-gate-calibration-a"
+  },
+  "record_sha256": "bfc7e6bef24bb15d7813dcb03eaedc030de0ba711eb7c8852df029c5e6a56f0a",
+  "recorded_utc": "2026-11-28T09:59:09Z",
+  "target_identity": {
+    "hardware": "1x Apple M5 Ultra (Mac17,15, applegpu_g17d), 80 GPU cores, 36 CPU cores (12P+24E), 96 GB unified memory, macOS 27.0 (26A425), Metal 4",
+    "id": "minimax-h3-native-m5ultra-v1",
+    "model": "MiniMaxAI/MiniMax-H3, revision 1cc7549f2cf0af8ff2f09b24f3c57303c8aa6317, variant FL2VA, original BF16 (~/ApxInf-Model/MiniMax-H3, 134 GB, 81/81 files sha-verified)",
+    "workload": "micro-drama \u7b2c\u5341\u4e03\u5c42\u6674\u5149 ep.2 at production resolution, two-stage gate: screen m4-water-107 (1344x768x107 fl2va) x 3 pairs, guard the six 22-frame shots x 2 pairs, confirm p4-water-362 (1344x768x362 fl2va) x 1 pair; 20 steps, seed 42, h3.c exact schedule, one video per fresh process, warm page cache"
+  },
+  "task_snapshot": {
+    "contract": {
+      "acceptance": {
+        "argv": [
+          "python",
+          "-m",
+          "enginetailor.models.minimax_h3.gate_judge"
+        ],
+        "canonical_argv": [
+          "python",
+          "-m",
+          "enginetailor.models.minimax_h3.gate_judge"
+        ],
+        "environment": {},
+        "fp8_baseline_attr": null,
+        "gate_module": "enginetailor.models.minimax_h3.gate_judge",
+        "precision": "bf16",
+        "shell_command": "python -m enginetailor.models.minimax_h3.gate_judge"
+      },
+      "benchmark": {
+        "argv": [
+          "python",
+          "runs/oracle-gate-calibration-a/run_controls.py",
+          "--cell",
+          "m4-water-107",
+          "--steps",
+          "0,6,13,19",
+          "--out",
+          "runs/oracle-gate-calibration-a/runs"
+        ],
+        "direction": "lower",
+        "environment": {},
+        "guardrail_argv": null,
+        "guardrail_environment": {},
+        "guardrail_shell_command": null,
+        "noise_budget": "calibration study, not a latency task: per-control teacher-forced velocity error at 4 steps, op-level attention error vs an FP32 reference, and free-running frame PSNR at production length; the separation ratio worst-positive vs best-negative is the deliverable",
+        "primary_metric": "m4_generate_s",
+        "repeats": 3,
+        "shell_command": "python runs/oracle-gate-calibration-a/run_controls.py --cell m4-water-107 --steps 0,6,13,19 --out runs/oracle-gate-calibration-a/runs"
+      },
+      "campaign": {
+        "backlog_id": "minimax-h3-native-stage2-production-latency",
+        "backlog_status": "ELIGIBLE",
+        "campaign_cell_status": "OPEN",
+        "campaign_phase": "correctness_baseline",
+        "cell": null,
+        "metric_level": "L2"
+      },
+      "lifecycle": {
+        "policy_version": 1,
+        "target_id": "minimax-h3-native-m5ultra-v1"
+      },
+      "mode": "v2",
+      "optimization_intake": {
+        "admitted_candidates": {
+          "h3c": {
+            "evidence_urls": [
+              "https://github.com/antirez/h3.c",
+              "https://github.com/antirez/h3.c/commit/8974cc055ea9c02fcd14cc27dfda3e1027c05153"
+            ],
+            "fit_status": "compatible",
+            "id": "h3c",
+            "license_spdx": "MIT",
+            "mechanisms": [
+              "native-bf16-metal4-tensorops-linear",
+              "zero-copy-mmap-dit-weights",
+              "streamed-qwen-text-encoder",
+              "fused-adaln-qkv-rope",
+              "tiled-video-vae",
+              "int8-row-fc2-opt-in",
+              "ssd-streaming-opt-in"
+            ],
+            "name": "h3.c (h3-metal)",
+            "repository": "https://github.com/antirez/h3.c",
+            "revision": "8974cc055ea9c02fcd14cc27dfda3e1027c05153",
+            "risks": [
+              "upstream gqa causal kernel had a threadgroup race on this machine (fixed as D1)",
+              "upstream performance tuning targets M3 Max / M5 Max, not M5 Ultra"
+            ],
+            "role": "runtime",
+            "support_claims": [
+              "measured 2026-11-24: full FL2VA BF16 runs on this M5 Ultra at ~20 GiB peak footprint",
+              "vendored as the lane engine with one deviation (D1 barrier)"
+            ]
+          }
+        },
+        "path": "targets/minimax-h3-native-m5ultra-v1/ecosystem/intake.json",
+        "reviewed_at": "2026-11-24T07:30:00Z",
+        "selected_candidate_ids": [
+          "h3c"
+        ],
+        "sha256": "972c4cc80acc72c69e9136b4f336d821b4adbe648e8b042bcc478fe5d2e8c410",
+        "snapshots": [
+          {
+            "path": "broad.json",
+            "sha256": "47e059b734fe14d4016de20cc5db247832d50d08e53a04b73b0fdf2c83ffe38d",
+            "stage": "broad"
+          }
+        ],
+        "target": {
+          "accelerator": "Apple M5 Ultra",
+          "accelerator_count": 1,
+          "architecture_features": [
+            "diffusion-transformer",
+            "joint-video-audio",
+            "qwen3-vl-text-encoder",
+            "video-vae",
+            "audio-vae",
+            "first-last-frame-conditioning"
+          ],
+          "hardware_features": [
+            "metal-4",
+            "unified-memory",
+            "gpu-neural-accelerators",
+            "neural-engine",
+            "gpu-cores-80"
+          ],
+          "model": "MiniMaxAI/MiniMax-H3",
+          "model_revision": "1cc7549f2cf0af8ff2f09b24f3c57303c8aa6317",
+          "precision": "bf16",
+          "runtime": "enginetailor-native",
+          "runtime_revision": "vendored-h3c-8974cc05-plus-d1",
+          "software_stack": [
+            "macos-27.0-26a425",
+            "apple-clang-21.0.0",
+            "metal-mps-mpsgraph",
+            "ffmpeg-9.1",
+            "enginetailor-native-minimax-h3"
+          ],
+          "workload": "RSI-story video+audio generation: t2v 512x512x22, t2v 864x480x56, fl2va 512x512x22; 20 steps, seed 42, exact schedule, one video per fresh process, warm page cache"
+        }
+      },
+      "policy": {
+        "budget_limit": "one bounded hmz worker task; worker_wall_minutes as declared; no self-extension",
+        "change_class": "measurement",
+        "direction_id": "oracle-gate-calibration",
+        "direction_policy_version": 1,
+        "ecosystem_policy_version": 1,
+        "floor_item": "0.5",
+        "headroom_citation": "campaigns/minimax-h3-native-m5ultra-stage2/evidence/m4-kernel-census-a/worker-RESULT.md (attention 61.8% of m4 and 84.3% of p362; video VAE decode 10.6% of m4: both levers are non-byte-identical and admissible only through this gate); campaigns/minimax-h3-native-m5ultra-stage2/evidence/oracle-gate-determinism-a/worker-RESULT.md (deterministic oracle, d(stock,oracle) video 0.080 / audio 0.295 median)",
+        "hmz_agents": {
+          "actor": "flash",
+          "reviewer": "opus-high"
+        },
+        "hmz_flow": "rlar",
+        "hmz_max_cost": 30.0,
+        "hmz_protect": [
+          "/Users/infini-studio/.config/enginetailor/minimax-h3-judge/judge.json"
+        ],
+        "integration_policy": "archive_only",
+        "recipe_ids": [],
+        "source_change_paths": [],
+        "win_bar": "Read-only calibration study (archive_only, verdict STOP, no judge request, no candidate). Decision anchor applied by the manager: phase G continues to G2b (p362) only if at least one metric (M2 per modality, M4, or M1) separates the worst positive control from the best negative control by >= 3x on m4; otherwise the OBJECTIVE G STOP rule applies (byte-identical candidates only, early close). Thresholds are proposed here and decided only after a fresh opus review and owner notice. GATE is not applicable (no candidate)",
+        "worker_executor": "hmz",
+        "worker_wall_minutes": 420,
+        "workload_coverage_policy_version": 1
+      },
+      "source_sha256": "def7e2781ca2473fec7f591c197403e66399feee7e9191005f764882f5462637",
+      "target": {
+        "accelerator_count": 1,
+        "hardware": "1x Apple M5 Ultra (Mac17,15, applegpu_g17d), 80 GPU cores, 36 CPU cores (12P+24E), 96 GB unified memory, macOS 27.0 (26A425), Metal 4",
+        "model": "MiniMaxAI/MiniMax-H3, revision 1cc7549f2cf0af8ff2f09b24f3c57303c8aa6317, variant FL2VA, original BF16 (~/ApxInf-Model/MiniMax-H3, 134 GB, 81/81 files sha-verified)",
+        "workload": "micro-drama \u7b2c\u5341\u4e03\u5c42\u6674\u5149 ep.2 at production resolution, two-stage gate: screen m4-water-107 (1344x768x107 fl2va) x 3 pairs, guard the six 22-frame shots x 2 pairs, confirm p4-water-362 (1344x768x362 fl2va) x 1 pair; 20 steps, seed 42, h3.c exact schedule, one video per fresh process, warm page cache"
+      },
+      "task_contract_version": 2,
+      "warnings": [],
+      "workload_coverage": {
+        "axes": {
+          "frames": "generated frames at 24 fps",
+          "mode": "t2v (prompt only) or fl2va (frozen first-frame anchor)",
+          "resolution": "output width x height in pixels"
+        },
+        "cases": [
+          {
+            "batch": 1,
+            "cache_state": "warm page cache, fresh process, no prepared-model reuse",
+            "concurrency": 1,
+            "correctness_protocol": "minimax_h3_judge: every frame sha256 and the decoded-PCM sha256 equal testdata/h3-baseline-capture.json (Layer E); Layer O once calibrated",
+            "id": "m4-water-107",
+            "input_suite": "enginetailor/models/minimax_h3/testdata/h3-cases.json milestone cell m4-water-107 (shot 4 at the production canvas, 107 frames; first frame = s3 last frame (chained))",
+            "regression_rule": "admission tier, 3 AB/BA/AB pairs, as an increment over the incumbent (median of pair changes): every pair below 0 and the median below -noise.m4 to continue; above +noise.m4 is REJECTED",
+            "role": "primary",
+            "shape": {
+              "frames": 107,
+              "mode": "fl2va",
+              "resolution": "1344x768"
+            },
+            "weight": 1.0
+          },
+          {
+            "batch": 1,
+            "cache_state": "warm page cache, fresh process, no prepared-model reuse",
+            "concurrency": 1,
+            "correctness_protocol": "minimax_h3_judge: every frame sha256 and the decoded-PCM sha256 equal testdata/h3-baseline-capture.json (Layer E); Layer O once calibrated",
+            "id": "s1-establish",
+            "input_suite": "enginetailor/models/minimax_h3/testdata/h3-cases.json cell s1-establish (shot 1, empty mediation room at dusk, push-in to two steaming cups (t2v, no characters))",
+            "regression_rule": "admission tier, 2 AB/BA pairs against the pinned baseline build, as an increment over the incumbent: no worse than +sqrt(2)*noise.cell; 22-frame suite no worse than +noise.cell",
+            "role": "guard",
+            "shape": {
+              "frames": 22,
+              "mode": "t2v",
+              "resolution": "896x512"
+            },
+            "weight": 0
+          },
+          {
+            "batch": 1,
+            "cache_state": "warm page cache, fresh process, no prepared-model reuse",
+            "concurrency": 1,
+            "correctness_protocol": "minimax_h3_judge: every frame sha256 and the decoded-PCM sha256 equal testdata/h3-baseline-capture.json (Layer E); Layer O once calibrated",
+            "id": "s2-conflict",
+            "input_suite": "enginetailor/models/minimax_h3/testdata/h3-cases.json cell s2-conflict (shot 2, daughter confronts resident, \u6797\u77e5\u590f tense; first frame = frozen \u6797\u77e5\u590f reference)",
+            "regression_rule": "admission tier, 2 AB/BA pairs against the pinned baseline build, as an increment over the incumbent: no worse than +sqrt(2)*noise.cell; 22-frame suite no worse than +noise.cell",
+            "role": "guard",
+            "shape": {
+              "frames": 22,
+              "mode": "fl2va",
+              "resolution": "896x512"
+            },
+            "weight": 0
+          },
+          {
+            "batch": 1,
+            "cache_state": "warm page cache, fresh process, no prepared-model reuse",
+            "concurrency": 1,
+            "correctness_protocol": "minimax_h3_judge: every frame sha256 and the decoded-PCM sha256 equal testdata/h3-baseline-capture.json (Layer E); Layer O once calibrated",
+            "id": "s3-intervene",
+            "input_suite": "enginetailor/models/minimax_h3/testdata/h3-cases.json cell s3-intervene (shot 3, \u6c88\u6e05\u79be's hand on the notebook, look exchanged; first frame = frozen \u6c88\u6e05\u79be reference)",
+            "regression_rule": "admission tier, 2 AB/BA pairs against the pinned baseline build, as an increment over the incumbent: no worse than +sqrt(2)*noise.cell; 22-frame suite no worse than +noise.cell",
+            "role": "guard",
+            "shape": {
+              "frames": 22,
+              "mode": "fl2va",
+              "resolution": "896x512"
+            },
+            "weight": 0
+          },
+          {
+            "batch": 1,
+            "cache_state": "warm page cache, fresh process, no prepared-model reuse",
+            "concurrency": 1,
+            "correctness_protocol": "minimax_h3_judge: every frame sha256 and the decoded-PCM sha256 equal testdata/h3-baseline-capture.json (Layer E); Layer O once calibrated",
+            "id": "s4-water",
+            "input_suite": "enginetailor/models/minimax_h3/testdata/h3-cases.json cell s4-water (shot 4, the cup of water and the dialogue line, 1344x768; first frame = s3 last frame (chained))",
+            "regression_rule": "admission tier, 2 AB/BA pairs against the pinned baseline build, as an increment over the incumbent: no worse than +sqrt(2)*noise.cell; 22-frame suite no worse than +noise.cell",
+            "role": "guard",
+            "shape": {
+              "frames": 22,
+              "mode": "fl2va",
+              "resolution": "1344x768"
+            },
+            "weight": 0
+          },
+          {
+            "batch": 1,
+            "cache_state": "warm page cache, fresh process, no prepared-model reuse",
+            "concurrency": 1,
+            "correctness_protocol": "minimax_h3_judge: every frame sha256 and the decoded-PCM sha256 equal testdata/h3-baseline-capture.json (Layer E); Layer O once calibrated",
+            "id": "s5-realize",
+            "input_suite": "enginetailor/models/minimax_h3/testdata/h3-cases.json cell s5-realize (shot 5, \u6797\u77e5\u590f's realization with inner monologue; first frame = frozen \u6797\u77e5\u590f reference)",
+            "regression_rule": "admission tier, 2 AB/BA pairs against the pinned baseline build, as an increment over the incumbent: no worse than +sqrt(2)*noise.cell; 22-frame suite no worse than +noise.cell",
+            "role": "guard",
+            "shape": {
+              "frames": 22,
+              "mode": "fl2va",
+              "resolution": "896x512"
+            },
+            "weight": 0
+          },
+          {
+            "batch": 1,
+            "cache_state": "warm page cache, fresh process, no prepared-model reuse",
+            "concurrency": 1,
+            "correctness_protocol": "minimax_h3_judge: every frame sha256 and the decoded-PCM sha256 equal testdata/h3-baseline-capture.json (Layer E); Layer O once calibrated",
+            "id": "s6-night",
+            "input_suite": "enginetailor/models/minimax_h3/testdata/h3-cases.json cell s6-night (shot 6, dusk into night, two-shot at the window; first frame = s5 last frame (chained))",
+            "regression_rule": "admission tier, 2 AB/BA pairs against the pinned baseline build, as an increment over the incumbent: no worse than +sqrt(2)*noise.cell; 22-frame suite no worse than +noise.cell",
+            "role": "guard",
+            "shape": {
+              "frames": 22,
+              "mode": "fl2va",
+              "resolution": "896x512"
+            },
+            "weight": 0
+          },
+          {
+            "batch": 1,
+            "cache_state": "warm page cache, fresh process, no prepared-model reuse",
+            "concurrency": 1,
+            "correctness_protocol": "minimax_h3_judge: every frame sha256 and the decoded-PCM sha256 equal testdata/h3-baseline-capture.json (Layer E); Layer O once calibrated",
+            "id": "p4-water-362",
+            "input_suite": "enginetailor/models/minimax_h3/testdata/h3-cases.json milestone cell p4-water-362 (shot 4 at production length; owner freeze pending)",
+            "regression_rule": "admission tier, 1 pair after the screen and guard pass, as an increment over the incumbent: below 0 confirms (ADMITTED); above +noise.p362 is REJECTED (production regression)",
+            "role": "guard",
+            "shape": {
+              "frames": 362,
+              "mode": "fl2va",
+              "resolution": "1344x768"
+            },
+            "weight": 0
+          }
+        ],
+        "evaluation_case_ids": [
+          "m4-water-107",
+          "s1-establish",
+          "s2-conflict",
+          "s3-intervene",
+          "s4-water",
+          "s5-realize",
+          "s6-night",
+          "p4-water-362"
+        ],
+        "kind": "non_text",
+        "metrics": {
+          "peak_memory": {
+            "protocol": "/usr/bin/time -l peak memory footprint per run, ceiling 84 GB"
+          },
+          "prefill": {
+            "protocol": "Qwen text-encoder stage wall time from h3 --profile (recorded, not gated)"
+          },
+          "request_latency": {
+            "protocol": "fresh-process wall time (/usr/bin/time real) from process start to the last frame and MP4 written; primary metric m4_generate_s = median of 3 paired pairs on m4-water-107, judged as an increment over the incumbent"
+          },
+          "tpot": {
+            "not_applicable": "no token decode loop; per-step denoise time is recorded from --profile instead"
+          },
+          "ttft": {
+            "not_applicable": "a video is delivered whole; there is no first token"
+          }
+        },
+        "non_text_reason": "a video generator: the request is one prompt plus an optional anchor frame and the cost is set by output resolution and frame count, not by input or output token lengths",
+        "production_source": "Owner decisions 2026-11-28 (two-stage production gate): one admission trial runs m4-water-107 (s4-water at the production canvas 1344x768x107, frozen) x 3 pairs as the per-candidate screen, the six 22-frame shots of h3-cases.json x 2 pairs as a no-regression guard, then p4-water-362 (s4-water at production length 1344x768x362, frozen once by the owner) x 1 pair as the production-shape confirmation, sequentially with early stopping; every number is an increment over the incumbent lane tip",
+        "qualification_case_ids": [
+          "m4-water-107",
+          "s1-establish",
+          "s2-conflict",
+          "s3-intervene",
+          "s4-water",
+          "s5-realize",
+          "s6-night",
+          "p4-water-362"
+        ],
+        "scope": "MiniMax-H3 FL2VA BF16 video+audio generation of the owner's micro-drama \u7b2c\u5341\u4e03\u5c42\u6674\u5149 episode 2 highlight at production resolution, one video per fresh process, warm page cache, 20 steps, seed 42, h3.c exact schedule"
+      }
+    },
+    "measurement_protocol": null,
+    "path": "campaigns/minimax-h3-native-m5ultra-stage2/tasks/oracle-gate-calibration-a.md",
+    "sha256": "def7e2781ca2473fec7f591c197403e66399feee7e9191005f764882f5462637"
+  }
+}

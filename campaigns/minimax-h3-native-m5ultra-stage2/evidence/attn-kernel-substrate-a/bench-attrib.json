@@ -1,0 +1,3 @@
+{"device":"Apple M5 Ultra","heads":56,"head_dim":128,"warmups":2,"timed":5,"points":[
+{"N":34900,"k0_ms":338.9081,"k0_tf":103.045,"k0_err":{"rel_l2":0.00171154,"max_abs":3.69223e-05,"min_cos":0.99999731},"ref32_vs_cpu_double_rel_l2":4.75e-06,"ref32_vs_cpu_double_max_abs":1.07e-07,"kernels":[{"name":"attn_nax_bf16","status":"ok","median_ms":1134.6250,"tf":30.779,"speedup_vs_k0":0.2987,"rel_l2":0.00170882,"max_abs":3.71393e-05,"min_cos":0.99999733,"m4_rel_l2":-2.71607e-06,"m4_max_abs":2.16998e-07,"nan":0,"inf":0},{"name":"attn_nax_bf16_nosoftmax","status":"ok","median_ms":502.7870,"tf":69.458,"speedup_vs_k0":0.6741,"rel_l2":10913.7,"max_abs":220.993,"min_cos":-0.14151166,"m4_rel_l2":10913.7,"m4_max_abs":220.993,"nan":0,"inf":0}]}
+]}
