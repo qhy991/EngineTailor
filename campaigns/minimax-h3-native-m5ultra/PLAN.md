@@ -634,6 +634,7 @@ Serial tasks, one GPU. A candidate task runs about 3.5 h including ~40 min of ju
 - Economics: candidate tasks run `rlar` with actor `flash` and reviewer `opus-high`, `hmz_max_cost` 30
   (owner note §3). Escalate a task to `kimi` only after two reviews name the same misunderstanding.
 - 2026-11-28 (owner, second decision): option B, a production-shape judge set. Manager composition: admission = p4-water-362 × 1 + m4 × 2 + untimed s1-22 warm; p1-establish-243 only at qualification. Estimated 362-frame run ≈ 76 min (owner reference 61 min/pair is linear, ≈ 2.5× low); admission ≈ 3.2 h. Proposal revision 2 delivered; no budget opened. See `OWNER-DECISION-20261128b-option-B.md`.
+- 2026-11-28T06:25Z: **stage 2 opened** as campaign `minimax-h3-native-m5ultra-stage2` (84 h / 25 tasks / ≈58 GPU h; two-stage production gate; OS-sandboxed judge, 8 review rounds, APPROVE). p362 stock = 78.5 min (measured). Stage 1 stays `stopped_incomplete`, promoted. See `OWNER-DECISION-20261128c-R1-and-delegations.md` and the stage-2 PLAN.
 
 ## Spend
 

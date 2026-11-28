@@ -12,13 +12,34 @@ Floor: `docs/OPTIMIZATION-FLOOR-checklist.md`
 **Stage 1:** `campaigns/minimax-h3-native-m5ultra/` (CLOSURE-REPORT, EXPERIENCE, recipes). Read its "Directions" and
 "Decisions log" before proposing a lever; do not re-run a stage-1 loser.
 
-## Handoff state (written by the stage-1 manager before init)
+## Handoff state (stage-1 manager, 2026-11-28T06:30Z)
 
-The deployment section of `campaigns/minimax-h3-native-m5ultra/infra/20261128-judge-admission-tier.md` records the
-exact commits, the judge-script and judge-config sha256 values, and the service window.
-- The judge serves `admission`, `milestone`, `anchor`, `fast` and `full`.
-- `lane_branch` = `campaign/minimax-h3-native-m5ultra-stage2`, which this campaign's init creates at the seed.
-- `noise.m4` = 0.01 is **provisional** until R2.
+- **Campaign.** Initialized 2026-11-28T06:25:42Z; deadline **2026-12-01T18:25:42Z** (84 h). Task cap 25, one
+  worker, `min_e2e_gain` 0.03.
+- **Seed and lane.** Lane `campaign/minimax-h3-native-m5ultra-stage2` = seed `4cab5503`, an existing-target seed
+  from main. Its vendored h3.c is the stage-1 tip `fa12c653`.
+- **Main.** `827e1036`, which adds the prepare-step sandbox env and the gate re-pin.
+- **Judge config.** `~/.config/enginetailor/minimax-h3-judge/judge.json`, sha256 `38006e7f…`:
+  - `lane_branch` = the stage-2 lane;
+  - noise = cell 1.5%, suite 3%, **m4 1% and p362 1% (both provisional, until R3)**;
+  - `tools` pins ffmpeg/ffprobe 9.1 (real path + sha256).
+  - Backups: `judge.json.bak-202611281425/1427-pre-admission`. The stage-1 config is archived in
+    `campaigns/minimax-h3-native-m5ultra/infra/judge.json.20261128-stage1-final`.
+- **gate_judge.** Main's copy pins `38006e7f`. The **lane's evaluator copies intentionally stay at the seed** (pin
+  `5cf3e1c7`): candidates carry the lane copy, which equals the lane, so they pass the judge's evaluator check.
+  Workers and the verifier run **the controller's copy on main** (template §4b). Re-pins happen on main only; never
+  merge main into the lane.
+- **Service.** tmux `owner-minimax-h3-judge-service`, `serve --until 2026-12-01T18:25:42Z`, log
+  `~/Research/minimax-h3-judge/service.log`. Restart it with the same command after every re-pin, and only from a
+  detached tmux or launchd context.
+- **Ledger.** Trials 1–24 are stage 1 (ruler v2). Stage 2 continues at 25.
+- **Infra record.** `campaigns/minimax-h3-native-m5ultra/infra/20261128-judge-admission-tier.md` (8 review rounds,
+  final APPROVE). Evidence: `evidence/p362-pricing-20261128.md`, `evidence/sandbox-gpu-check-20261128.md`.
+- **Owner action pending: the p362 freeze** (`OWNER-FREEZE-p4-water-362.md`). Until the freeze, every
+  `admission`/`anchor` trial is refused ("owner freeze pending"); `milestone` (m4) trials work. After the freeze:
+  - run `infra/deploy_admission_tier.py --lane … --noise-m4 0.01 --noise-p362 0.01 --write` (the testdata pins
+    change);
+  - re-pin `gate_judge` on main, commit, and restart the service.
 
 ## Budget (D7)
 
