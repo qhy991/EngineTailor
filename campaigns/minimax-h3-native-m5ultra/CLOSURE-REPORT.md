@@ -1,0 +1,146 @@
+# Closure report — minimax-h3-native-m5ultra (manager, 2026-11-28)
+
+**Outcome:** the campaign stops early as `stopped_incomplete`, with one direction parked.
+
+- The integrated tip **`fa12c653`** runs the owner's six-shot drama suite **28.1% faster** than unmodified h3.c
+  (`8974cc05` + D1).
+- Every frame and the PCM are byte-identical to the frozen capture (Layer E), on every judged run of every
+  integrated candidate.
+- The final qualification is in § Qualification.
+
+## Headline numbers (trusted judge, paired AB/BA vs the pinned baseline)
+
+| milestone | judge trial | suite s (candidate / paired baseline) | change |
+|---|---:|---:|---:|
+| A/A calibration (baseline vs itself) | 1 | 343.64 / 344.03 | −0.11% |
+| DiT core load behind the encoders | 4 | 314.57 / 340.55 | −7.63% |
+| + AdaLN tables prepared offline | 7 | 284.96 / 341.11 | −16.46% |
+| + int8 DiT weights prepared offline | 9 | 264.93 / 338.11 | −21.64% |
+| + background pread warm-up of the prepared set | 12 | 257.84 / 335.83 | −23.22% |
+| + fl2va VAE encode beside vision → text | 14 | 247.86 / 336.60 | −26.36% |
+| + recycled text-encoder weight buffers (**tip `fa12c653`**) | 20 | 242.15 / 336.99 | **−28.14%** |
+| **Final qualification on the exact tip** | see below | | |
+
+Per-cell at the tip (trial 20): s1 −33.2%, s2 −31.8%, s3 −31.1%, s4 −19.0%, s5 −30.8%, s6 −31.9%.
+
+## What changed (all inside `enginetailor/models/minimax_h3/vendor/h3c/`, every change byte-preserving)
+
+1. **The text-independent DiT core runs on a background thread** behind the VAE, vision and text encoders. The core
+   is int8 preparation plus the AdaLN schedule.
+2. **`h3 --enginetailor-prepare`** writes the AdaLN schedule tables (1.55 GB) and the int8 DiT weights (20.8 GB, 54
+   files in total) once per build. The runtime loads them when the fingerprint matches and falls back to computing
+   in-process otherwise.
+   - The judge runs prepare twice per trial, deleting the output in between, and requires the bytes to match.
+   - Prepare takes about 24 s, recorded per receipt.
+3. **A background 8 MiB `pread` walk** makes the prepared files resident before denoise.
+4. **The fl2va condition VAE encode** runs on its own thread beside the dependent vision → text encoders.
+5. **The Qwen text encoder recycles one weight-buffer set per prefetch slot**, instead of 47 GiB of fresh
+   allocations per process.
+
+## Judge infrastructure (owner-delegated, each reviewed by a fresh opus reviewer)
+
+- **`dc3eb15a` + `590b25eb` + `a998894a`.** The judge now verifies each arm's build against its own vendored tree.
+  - Before this, every candidate that edited the engine was refused (trial 2).
+  - Also added: refusal of vendor symlinks and committed product files, a baseline-binary pin, a compiler-equality
+    check, and the judge and config sha on every row.
+- **`3b5dd119` … `4e28bf8f`.** A timed, twice-repeated, deterministic per-trial `prepare` step (owner note §1).
+  - Tree guards on both build trees and the model directory after every run.
+  - Process-group kill, a 40 GiB cap, and drift reporting.
+- Re-pins of `JUDGE_CONFIG_SHA256` are **on main only**. Standing rule: never merge main into the lane or the
+  integration branch, and never dispatch from main, while `gate_judge.py` differs.
+- Post-deploy A/A trials: 3 (−0.39%) and 5 (+0.05%), both exact.
+
+## Directions (final dispositions)
+
+| direction | disposition | evidence |
+|---|---|---|
+| dit-load-weight-prep | tested_win | trial 4 |
+| dit-adaln-schedule-offline | tested_win | trial 7 |
+| dit-int8-offline-prep | tested_win | trial 9 |
+| int8-residency-prefetch | tested_win (ENABLE) | trial 12 |
+| fl2va-encoder-overlap | tested_win (ENABLE) | trial 14 |
+| text-encoder-path | tested_win (ENABLE) | trial 20 |
+| video-vae-decode | tested_stop | trials 15–16. The decoder prefix is only 1.3 s on the judge host, and a concurrent build costs denoise as much. |
+| process-startup-compile | tested_stop | trials 21–22. Exact cache, but ≤ 0.2 s judged. |
+| determinism-s4 | tested_stop | 28 local runs exact; tip 20/20 |
+| denoise-exact-kernels | skip_ceiling_below_bar | Kernel census: exact fusion + idle = 0.005% of the suite; denoise is about 86% of the mixed NA roofline. |
+| audio-vae-encoding | skip_ceiling_below_bar | 0.6% of the suite |
+| ane-dit-offload | skip_contract_forbidden | ANE is FP16-only; Layer E |
+| w8a8-beyond-fc2 | skip_contract_forbidden | Layer N unusable |
+| layer-t-gate | deferred_out_of_scope | Calibration, review and a consumer do not fit the window. It is the only large remaining lever. |
+| **prepared-weight-memory-type** | **parked** | Trial 18: the mechanism worked (denoise excess gone, cells −1.1% to −3.3% vs R) but one s4 run was not exact. Candidate kept as `keep/prepared-weight-buffers-a`. |
+| final-qualification | see below | |
+
+**Recipes.** All 199 snapshotted recipes were classified at start. 5 new recipes and 2 transfer lines were added
+(commit `c027c2ea`).
+
+## Measured lessons
+
+1. **The fixed cost was page-cache- and SSD-bound, not compute-bound.** One process read about 119 GiB of weights on
+   a 96 GB host.
+   - Every GiB removed counted for more than its compute share.
+   - The cross-process order effect (trial 4: pair-0 −4.3% vs pair-1 −10.9%) disappeared once 24 GiB were no longer
+     read.
+2. **Local paired A/B overstated setup and host-prefix levers by 2–12 s per cell.** Two exact candidates gained 5–9%
+   locally and about 0 in the judge. The causes were extra 20 GB prepared sets resident locally, and warm system
+   shader caches in the judge.
+3. **Two candidates that added concurrent memory/GPU activity each had one non-exact s4 run.** The tip itself was
+   never non-exact. The cause is not localized. Rule: ≥ 8 exact pair-1-state runs of the largest cell before judging
+   such a candidate.
+
+## Accounting notes
+
+- Counters: 3 WIN, 3 ENABLE, 1 STOP. That one STOP is an artifact: `fl2va-encoder-overlap-a` was archived with a
+  worker-recorded gate FAIL, from the lane copy of `gate_judge.py`. Its unchanged candidate was integrated through
+  `-b`.
+- Measured STOPs archived as evidence only (`video-vae-decode-a`, `prepared-weight-buffers-a`, `determinism-s4-a`,
+  `process-startup-compile-a`, `kernel-census-a`, `dit-load-prep-b`) were not counted, because their verification
+  was red, not green.
+- Advisory experiment plans were not recorded for `determinism-s4-a` (refused: metric mismatch) or `kernel-census-a`
+  (omitted). Neither was backfilled.
+
+## Owner items
+
+1. **Promotion to main / target delivery.** Delivery contract v1 covers text inference only. A video target needs a
+   reviewed adapter. `promote-target --dry-run` results are in § Qualification. No promotion was performed.
+2. **Residual risk.** Candidate C code, including the prepare step, runs under the judge without an OS sandbox.
+   Writes to `$HOME`, `/tmp`, the frozen checkout and the trial directory are not mechanically prevented.
+3. **Repo defect** found by a worker: `python -m enginetailor.smoke` cannot pass, because
+   `enginetailor/headroom/__main__.py` calls `sys.exit(main())` at import. The lane smoke passes.
+4. **Disk.** About 123 GiB of reproducible worker evidence lives under `~/Research/minimax-h3-external-evidence/`
+   (sha256 manifests; identical files hardlinked).
+5. **Continuation candidates:**
+   - Layer T calibration, then non-exact SDPA, W8A8 and VAE kernels. Denoise is 73.7% int8 GEMM and 23.7% MPSGraph
+     SDPA; video VAE is 95.8% MPSGraph.
+   - `prepared-weight-memory-type`, once the s4 race is understood.
+
+## Judge ledger
+
+| trial | round | tier | candidate | verdict | suite vs pinned baseline | all exact |
+|---:|---|---|---|---|---:|---|
+| 1 | `aa-v2-full-1` | full | `b2f2e275` | NOT_SIGNIFICANT | -0.11% | True |
+| 2 | `dit-load-prep-b-fast-1` | fast | `75ca31cf` | NO_RESULT | — | None |
+| 3 | `aa-arm-vendor-fast-1` | fast | `507f744e` | SCREENED | -0.39% | True |
+| 4 | `dit-load-prep-c-full-1` | full | `75ca31cf` | ADMITTED | -7.63% | True |
+| 5 | `aa-prepare-step-fast-1` | fast | `507f744e` | SCREENED | +0.05% | True |
+| 6 | `dit-adaln-offline-a-fast-1` | fast | `9b779bd1` | SCREENED | -15.70% | True |
+| 7 | `dit-adaln-offline-a-full-1` | full | `9b779bd1` | ADMITTED | -16.46% | True |
+| 8 | `dit-int8-offline-a-fast-1` | fast | `f0f30048` | SCREENED | -20.26% | True |
+| 9 | `dit-int8-offline-a-full-1` | full | `f0f30048` | ADMITTED | -21.64% | True |
+| 10 | `int8-residency-prefetch-a-fast-1` | fast | `d2c166f2` | SCREENED | -18.47% | True |
+| 11 | `int8-residency-prefetch-a-fast-2` | fast | `d6e9692f` | SCREENED | -20.90% | True |
+| 12 | `int8-residency-prefetch-a-full-1` | full | `d6e9692f` | ADMITTED | -23.22% | True |
+| 13 | `fl2va-encoder-overlap-a-fast-1` | fast | `05349f46` | SCREENED | -23.71% | True |
+| 14 | `fl2va-encoder-overlap-a-full-1` | full | `05349f46` | ADMITTED | -26.36% | True |
+| 15 | `video-vae-decode-a-fast-1` | fast | `78c045ce` | REJECTED | -23.49% | False |
+| 16 | `video-vae-decode-a-fast-2` | fast | `78c045ce` | SCREENED | -23.45% | True |
+| 17 | `prepared-weight-buffers-a-fast-1` | fast | `0577e21c` | SCREENED | -24.40% | True |
+| 18 | `prepared-weight-buffers-a-full-1` | full | `0577e21c` | REJECTED | -27.27% | False |
+| 19 | `text-encoder-buffers-a-fast-1` | fast | `a5a3bf4e` | SCREENED | -25.73% | True |
+| 20 | `text-encoder-buffers-a-full-1` | full | `a5a3bf4e` | ADMITTED | -28.14% | True |
+| 21 | `process-startup-compile-a-fast-1` | fast | `c21e4c51` | SCREENED | -25.45% | True |
+| 22 | `process-startup-compile-a-fast-2` | fast | `633c6234` | SCREENED | -25.59% | True |
+
+## Qualification
+
+_pending: final-qualification-a, dispatched 2026-11-28T00:38Z on fa12c653_
