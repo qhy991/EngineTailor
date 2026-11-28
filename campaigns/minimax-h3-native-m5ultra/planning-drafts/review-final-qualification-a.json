@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "task_slug": "final-qualification-a",
+  "plan_sha256": "11cd2c55b082f91feb59c3060955616c9bab45393dc246deb4898a317172d865",
+  "candidate_commit": "fa12c6537a0f869d124ac2a5e0709b0722415596",
+  "conclusion": "supported",
+  "reason": "Judge trial 23 (full) ADMITTED the exact tip fa12c653: 240.00 vs 336.41 s (-28.66%), all runs byte-identical, candidate medians within -0.25..-1.77% of trial 20 on the same tree; milestone trial 24 (m4-water-107) -2.92% (538.19 vs 554.35 s), exact. The milestone confirms the sign but shows the campaign's gains are fixed per-process costs (~16 s absolute): at the production shape (107 frames, denoise-dominated) they are ~3%, versus ~29% on the 22-frame judged suite.",
+  "next_action": "Closure (stop-early); report to the owner that the production-length lever is denoise (non-exact kernels need Layer T).",
+  "recipe_disposition": "Recorded in the closure report: fixed-cost levers measured on shortened cells shrink to a few percent at production length.",
+  "observed_gain_percent": 28.657,
+  "evidence_paths": ["campaigns/minimax-h3-native-m5ultra/CLOSURE-REPORT.md"]
+}

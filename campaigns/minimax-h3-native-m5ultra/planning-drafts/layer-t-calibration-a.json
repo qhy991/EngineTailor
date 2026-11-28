@@ -1,0 +1,21 @@
+{
+  "schema_version": 2,
+  "task_path": "campaigns/minimax-h3-native-m5ultra/tasks/layer-t-calibration-a.md",
+  "task_slug": "layer-t-calibration-a",
+  "direction_id": "layer-t-gate",
+  "base_commit": "fa12c6537a0f869d124ac2a5e0709b0722415596",
+  "purpose": "calibration",
+  "hypothesis": "Under teacher forcing (each step fed the stock tip's input latent), the per-step DiT velocity rel-L2 of faithful numerics changes (BF16 fallbacks, alternative upstream GEMM/attention routes) is at least 3x below that of harmful changes (dropped layers, core reuse, a 2-10% perturbation of one block), on both a t2v and an fl2va cell, while free-running PSNR cannot tell them apart.",
+  "measurement_boundary": "per-step velocity dumps from h3_dit_forward on the CPU sampler path, stock tip vs controls, teacher-forced; free-running final-frame PSNR for one positive and one negative",
+  "state_protocol": "one video per fresh process; H3_CPU_SAMPLER=1 for all arms; prepared files from the judge-equivalent prepare; 20 steps, seed 42",
+  "metric_name": "suite_generate_s",
+  "expected_gain_percent": null,
+  "cost_minutes": {"worker": 160, "verification": 5},
+  "falsifier": "positive and negative controls overlap or the ratio is < 3x on either cell, or the stock tip does not repeat itself bit-exactly under teacher forcing",
+  "selection_reason": "The only large remaining lever (denoise/VAE kernels) changes numerics; a calibration study is the cheapest discriminating evidence for a continuation decision and uses otherwise idle GPU time in this window.",
+  "alternatives": [
+    {"option": "Retry prepared-weight-memory-type", "reason_not_selected": "~2% lever whose last candidate had an unexplained non-exact run; a retry without a mechanism risks a favorable-draw search"},
+    {"option": "Close now", "reason_not_selected": "9.8 h of window and an idle GPU; the study produces evidence the owner needs for the continuation and does not move the qualified tip"}
+  ],
+  "evidence_paths": ["campaigns/minimax-h3-native-m5ultra/evidence/kernel-census-a/worker-RESULT.md", "campaigns/minimax-h3-native-m5ultra/CLOSURE-REPORT.md"]
+}
