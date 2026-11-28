@@ -19,7 +19,8 @@
 | + background pread warm-up of the prepared set | 12 | 257.84 / 335.83 | −23.22% |
 | + fl2va VAE encode beside vision → text | 14 | 247.86 / 336.60 | −26.36% |
 | + recycled text-encoder weight buffers (**tip `fa12c653`**) | 20 | 242.15 / 336.99 | **−28.14%** |
-| **Final qualification on the exact tip** | see below | | |
+| **Final qualification on the exact tip** | **23** | 240.01 / 336.41 | **-28.66%** |
+| milestone m4-water-107 (1344×768×107, production shape) | 24 | 538.19 / 554.35 | -2.92% |
 
 Per-cell at the tip (trial 20): s1 −33.2%, s2 −31.8%, s3 −31.1%, s4 −19.0%, s5 −30.8%, s6 −31.9%.
 
@@ -69,7 +70,7 @@ Per-cell at the tip (trial 20): s1 −33.2%, s2 −31.8%, s3 −31.1%, s4 −19.
 | w8a8-beyond-fc2 | skip_contract_forbidden | Layer N unusable |
 | layer-t-gate | deferred_out_of_scope | Calibration, review and a consumer do not fit the window. It is the only large remaining lever. |
 | **prepared-weight-memory-type** | **parked** | Trial 18: the mechanism worked (denoise excess gone, cells −1.1% to −3.3% vs R) but one s4 run was not exact. Candidate kept as `keep/prepared-weight-buffers-a`. |
-| final-qualification | see below | |
+| final-qualification | tested_stop | trial 23 ADMITTED −28.66%; milestone trial 24 −2.92%; GATE + CONTROL PASS |
 
 **Recipes.** All 199 snapshotted recipes were classified at start. 5 new recipes and 2 transfer lines were added
 (commit `c027c2ea`).
@@ -143,4 +144,44 @@ Per-cell at the tip (trial 20): s1 −33.2%, s2 −31.8%, s3 −31.1%, s4 −19.
 
 ## Qualification
 
-_pending: final-qualification-a, dispatched 2026-11-28T00:38Z on fa12c653_
+The exact tip `fa12c6537a0f869d124ac2a5e0709b0722415596` was qualified by the task `final-qualification-a`:
+read-only, archive-only, independently verified **green**, and archived.
+
+**Full tier, judge ledger trial 23: ADMITTED.**
+- Suite 240.01 s against the paired baseline's 336.41 s: **-28.66%**.
+- Every run is byte-identical.
+- Peak footprint 20.26 GB; swap growth 0.0 GB.
+- Wall time 1236.4 s, within budget.
+
+| cell | candidate median s | baseline median s | change | exact | candidate vs trial 20 (same tree) |
+|---|---:|---:|---:|---:|---:|
+| s1-establish | 27.32 | 41.83 | -34.68% | 2/2 | -1.37% |
+| s2-conflict | 34.27 | 50.42 | -32.03% | 2/2 | -0.97% |
+| s3-intervene | 33.93 | 50.13 | -32.32% | 2/2 | -1.77% |
+| s4-water | 76.34 | 94.15 | -18.92% | 2/2 | -0.25% |
+| s5-realize | 34.23 | 49.94 | -31.45% | 2/2 | -1.28% |
+| s6-night | 33.91 | 49.94 | -32.11% | 2/2 | -0.54% |
+
+**Milestone, judge ledger trial 24: `m4-water-107` (1344×768×107).**
+- Candidate 538.19 s against baseline 554.35 s: **-2.92%**.
+- The run is exact. Peak footprint 24.14 GB.
+
+**Controller gate:** `GATE PASS` (trial 23 re-derived) and `CONTROL PASS`.
+
+### Reading the milestone
+
+- The gain is about 16 s per process, a fixed cost: weight preparation, page-cache traffic and the encoders.
+- On the 22-frame judged cells that is −19% to −35%. At the production shape, where denoise takes most of the
+  538–554 s, it is only −2.9%. The script-length long takes (243 and 362 frames) would see even less.
+- So **for the owner's real workload the remaining lever is denoise and VAE compute**:
+  - denoise is 73.7% int8 NAX GEMM and 23.7% MPSGraph SDPA;
+  - the video VAE decode is 95.8% MPSGraph.
+- Each of these changes arithmetic, so it can only be admitted through a calibrated Layer T. A read-only calibration
+  study, `layer-t-calibration-a`, was run to give that continuation decision evidence (§ Layer T study).
+
+### Ledger rows added after the draft
+
+| trial | round | tier | candidate | verdict | suite vs pinned baseline | all exact |
+|---:|---|---|---|---|---:|---|
+| 23 | `final-qualification-a-full-1` | full | `fa12c653` | ADMITTED | -28.66% | True |
+| 24 | `final-qualification-a-milestone-1` | milestone | `fa12c653` | MILESTONE | -2.92% | True |
