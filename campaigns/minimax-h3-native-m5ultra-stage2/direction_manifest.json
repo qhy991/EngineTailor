@@ -1,6 +1,6 @@
 {
   "policy_version": 1,
-  "revision": 213,
+  "revision": 220,
   "memory_snapshot_sha256": "08c2f56a324932a305ad73e09087d6dace01f4f75a7b271390f990240e3f8c06",
   "memory_inventory": {
     "g17d-cross-die-handoff-needs-coherent-device": {
@@ -2658,7 +2658,7 @@
   },
   "directions": {
     "m4-kernel-census": {
-      "status": "in_progress",
+      "status": "tested_stop",
       "origin": "manager_profile_hypothesis",
       "source_refs": [
         "enginetailor/models/minimax_h3/vendor/h3c/h3_gpu.m:1530-1700 (MPSGraph SDPA h3_gpu_sdpa_bf16); campaigns/minimax-h3-native-m5ultra/evidence/kernel-census-a/worker-RESULT.md (census method, s2)"
@@ -2667,21 +2667,46 @@
       "falsifier": "Census shows attention <50% of denoise GPU time at m4 (then O is re-ranked before G spends budget), or SDPA effective TF/s at N~34.5k far below the s2 value (then a BF16 flash kernel becomes the top lever)",
       "headroom_citation": "campaigns/minimax-h3-native-m5ultra/evidence/p362-pricing-20261128.md (denoise 95.4% of p362; two-term fit puts attention ~87%); campaigns/minimax-h3-native-m5ultra/evidence/kernel-census-a/worker-RESULT.md (s2: GEMM 73.7%, SDPA 23.7%, glue 2.8%, idle 0.001%)",
       "evaluated_against_commit": "4cab5503",
-      "reason_code": null,
-      "reason": "R4: price the production-shape denoise by kernel class before G spends its budget and before O is ranked",
+      "reason_code": "MEASURED_STOP",
+      "reason": "Diagnostic complete: m4 step 23744.9 ms = SDPA 72.84% (100.95 TF/s, 80.8% of BF16 peak) + int8 GEMM 26.17% (216.4 TOPS, 91.7%) + glue 0.98% + idle 0.002%; SDPA falls to 71.6% of peak at N=110500; attention 90.1% of p362 denoise (fit -1.95% vs measured). A1 confirmed; O re-ranked (int8 attention first; a custom NAX flash kernel is the shared substrate)",
       "mechanism": null,
       "reopen_trigger": null,
-      "evidence_paths": [],
+      "evidence_paths": [
+        "campaigns/minimax-h3-native-m5ultra-stage2/evidence/m4-kernel-census-a/worker-RESULT.md"
+      ],
       "dependencies": [],
       "subsumed_by": null,
       "task_slugs": [
         "m4-kernel-census-a"
       ],
-      "history": [],
-      "updated_utc": "2026-11-28T06:36:06Z"
+      "history": [
+        {
+          "status": "in_progress",
+          "origin": "manager_profile_hypothesis",
+          "source_refs": [
+            "enginetailor/models/minimax_h3/vendor/h3c/h3_gpu.m:1530-1700 (MPSGraph SDPA h3_gpu_sdpa_bf16); campaigns/minimax-h3-native-m5ultra/evidence/kernel-census-a/worker-RESULT.md (census method, s2)"
+          ],
+          "hypothesis": "At m4-water-107 (N~34.5k tokens) the MPSGraph BF16 SDPA takes >=60% of denoise GPU time (s2 census: 23.7% at N=4358; N^2 vs N scaling predicts ~70%), int8 NAX GEMM most of the rest, glue+idle <3%; SDPA effective throughput stays near the s2 value (~107 TF/s, ~86% of 125 TF BF16 peak)",
+          "falsifier": "Census shows attention <50% of denoise GPU time at m4 (then O is re-ranked before G spends budget), or SDPA effective TF/s at N~34.5k far below the s2 value (then a BF16 flash kernel becomes the top lever)",
+          "headroom_citation": "campaigns/minimax-h3-native-m5ultra/evidence/p362-pricing-20261128.md (denoise 95.4% of p362; two-term fit puts attention ~87%); campaigns/minimax-h3-native-m5ultra/evidence/kernel-census-a/worker-RESULT.md (s2: GEMM 73.7%, SDPA 23.7%, glue 2.8%, idle 0.001%)",
+          "evaluated_against_commit": "4cab5503",
+          "reason_code": null,
+          "reason": "R4: price the production-shape denoise by kernel class before G spends its budget and before O is ranked",
+          "mechanism": null,
+          "reopen_trigger": null,
+          "evidence_paths": [],
+          "dependencies": [],
+          "subsumed_by": null,
+          "task_slugs": [
+            "m4-kernel-census-a"
+          ],
+          "updated_utc": "2026-11-28T06:36:06Z"
+        }
+      ],
+      "updated_utc": "2026-11-28T07:23:13Z"
     },
     "oracle-gate-determinism": {
-      "status": "eligible",
+      "status": "in_progress",
       "origin": "manager_source_hypothesis",
       "source_refs": [
         "campaigns/minimax-h3-native-m5ultra/OWNER-DECISION-20261128c-R1-and-delegations.md (D4, D5); enginetailor/models/minimax_h3/vendor/h3c/h3_cli.c (--use-slower-bf16-* fallbacks)"
@@ -2697,9 +2722,11 @@
       "evidence_paths": [],
       "dependencies": [],
       "subsumed_by": null,
-      "task_slugs": [],
+      "task_slugs": [
+        "oracle-gate-determinism-a"
+      ],
       "history": [],
-      "updated_utc": "2026-11-28T06:33:10Z"
+      "updated_utc": "2026-11-28T07:21:43Z"
     },
     "oracle-gate-calibration": {
       "status": "eligible",
@@ -2712,17 +2739,41 @@
       "headroom_citation": "campaigns/minimax-h3-native-m5ultra/CLOSURE-REPORT.md Layer T study: against stock, faithful bf16 swaps 0.08-0.10 vs harmful 2% perturbation 0.06 (no separation) because stock W8A8 itself deviates ~0.09 from BF16; an oracle reference removes that offset",
       "evaluated_against_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
       "reason_code": null,
-      "reason": "G2: calibrate M2/M4/M1 excess-error metrics against positive and negative controls on m4 then p362; the gate exists only if one metric separates by >=3x",
+      "reason": "G2: calibrate M2/M4/M1 against positive (stock, bf16 fallbacks, exact re-route, FP32 SDPA, BF16 flash kernel) and negative (per-tensor int8 QK, 4/6-bit QK, 1/2/5% single-block gains, --layers 46) controls on m4 then p362; needs the G1 oracle store and the attention control kernels",
       "mechanism": null,
       "reopen_trigger": null,
       "evidence_paths": [],
       "dependencies": [
-        "oracle-gate-determinism"
+        "oracle-gate-determinism",
+        "nax-flash-attention-kernel"
       ],
       "subsumed_by": null,
       "task_slugs": [],
-      "history": [],
-      "updated_utc": "2026-11-28T06:33:10Z"
+      "history": [
+        {
+          "status": "eligible",
+          "origin": "manager_source_hypothesis",
+          "source_refs": [
+            "campaigns/minimax-h3-native-m5ultra-stage2/OBJECTIVE.md (G); campaigns/minimax-h3-native-m5ultra/evidence/layer-t-calibration-a/worker-RESULT.md"
+          ],
+          "hypothesis": "Measured against the BF16 oracle (not the int8 stock path), excess error d(candidate,oracle)-d(stock,oracle) of at least one of M2 (oracle-as-teacher single step), M4 (op level at production N) or M1 (frames) separates the worst positive control from the best negative control by >=3x on m4 and on p362",
+          "falsifier": "No metric separates worst-positive from best-negative by >=3x on m4 and p362 (STOP: stage 2 continues with byte-identical candidates only and closes early), or the oracle's own BF16-attention error is comparable to candidate deltas (D5 reopen trigger)",
+          "headroom_citation": "campaigns/minimax-h3-native-m5ultra/CLOSURE-REPORT.md Layer T study: against stock, faithful bf16 swaps 0.08-0.10 vs harmful 2% perturbation 0.06 (no separation) because stock W8A8 itself deviates ~0.09 from BF16; an oracle reference removes that offset",
+          "evaluated_against_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
+          "reason_code": null,
+          "reason": "G2: calibrate M2/M4/M1 excess-error metrics against positive and negative controls on m4 then p362; the gate exists only if one metric separates by >=3x",
+          "mechanism": null,
+          "reopen_trigger": null,
+          "evidence_paths": [],
+          "dependencies": [
+            "oracle-gate-determinism"
+          ],
+          "subsumed_by": null,
+          "task_slugs": [],
+          "updated_utc": "2026-11-28T06:33:10Z"
+        }
+      ],
+      "updated_utc": "2026-11-28T07:23:13Z"
     },
     "int8-attention": {
       "status": "eligible",
@@ -2732,21 +2783,45 @@
       ],
       "hypothesis": "A NAX int8 attention kernel (QK^T and/or PV in int8 with per-block scales and K smoothing, FP32 softmax/accumulation) replacing MPSGraph BF16 SDPA in the DiT cuts attention time by >=30% at N~34.5k-116k and passes the calibrated Layer O, giving m4 <=-15% and p362 <=-20% over the incumbent",
       "falsifier": "An op-level int8 attention at the production shape is not >=1.3x faster than MPSGraph SDPA, or its Layer-O excess error is beyond the calibrated threshold, or the admission trial is not ADMITTED",
-      "headroom_citation": "campaigns/minimax-h3-native-m5ultra/evidence/p362-pricing-20261128.md (attention ~87% of p362 by the two-term fit); campaigns/minimax-h3-native-m5ultra/evidence/kernel-census-a/worker-RESULT.md (SDPA 253.65 ms/step at s2 = ~107 TF/s); OBJECTIVE peaks 236 TOPS int8 vs 125 TF BF16",
+      "headroom_citation": "campaigns/minimax-h3-native-m5ultra-stage2/evidence/m4-kernel-census-a/worker-RESULT.md (attention 339.2 s = 61.8% of m4, 3973.6 s = 84.3% of p362; int8 NAX GEMM 216.4 TOPS = 91.7%)",
       "evaluated_against_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
       "reason_code": null,
-      "reason": "O1: attention is ~87% of a p362 run and runs BF16 MPSGraph SDPA; the M5 Neural Accelerators run int8 at ~236 TOPS vs ~125 TF BF16",
+      "reason": "O1, re-ranked first by the m4 census: int8 QK + BF16 PV ~-14% m4 / ~-28% p362 process; int8 PV too ~-30% / ~-47% (A3 216 TOPS proxy); integrates the substrate kernel into h3_dit.c behind the stock MPSGraph fallback, admitted only through Layer O",
       "mechanism": null,
       "reopen_trigger": null,
       "evidence_paths": [],
       "dependencies": [
         "oracle-gate-calibration",
-        "m4-kernel-census"
+        "nax-flash-attention-kernel"
       ],
       "subsumed_by": null,
       "task_slugs": [],
-      "history": [],
-      "updated_utc": "2026-11-28T06:33:33Z"
+      "history": [
+        {
+          "status": "eligible",
+          "origin": "manager_profile_hypothesis",
+          "source_refs": [
+            "enginetailor/models/minimax_h3/vendor/h3c/h3_gpu.m:1530-1700 (h3_gpu_sdpa_bf16 -> MPSGraph scaledDotProductAttention); enginetailor/models/minimax_h3/vendor/h3c/h3_shaders.metal (NAX int8 tensor-op GEMM kernels to reuse)"
+          ],
+          "hypothesis": "A NAX int8 attention kernel (QK^T and/or PV in int8 with per-block scales and K smoothing, FP32 softmax/accumulation) replacing MPSGraph BF16 SDPA in the DiT cuts attention time by >=30% at N~34.5k-116k and passes the calibrated Layer O, giving m4 <=-15% and p362 <=-20% over the incumbent",
+          "falsifier": "An op-level int8 attention at the production shape is not >=1.3x faster than MPSGraph SDPA, or its Layer-O excess error is beyond the calibrated threshold, or the admission trial is not ADMITTED",
+          "headroom_citation": "campaigns/minimax-h3-native-m5ultra/evidence/p362-pricing-20261128.md (attention ~87% of p362 by the two-term fit); campaigns/minimax-h3-native-m5ultra/evidence/kernel-census-a/worker-RESULT.md (SDPA 253.65 ms/step at s2 = ~107 TF/s); OBJECTIVE peaks 236 TOPS int8 vs 125 TF BF16",
+          "evaluated_against_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
+          "reason_code": null,
+          "reason": "O1: attention is ~87% of a p362 run and runs BF16 MPSGraph SDPA; the M5 Neural Accelerators run int8 at ~236 TOPS vs ~125 TF BF16",
+          "mechanism": null,
+          "reopen_trigger": null,
+          "evidence_paths": [],
+          "dependencies": [
+            "oracle-gate-calibration",
+            "m4-kernel-census"
+          ],
+          "subsumed_by": null,
+          "task_slugs": [],
+          "updated_utc": "2026-11-28T06:33:33Z"
+        }
+      ],
+      "updated_utc": "2026-11-28T07:23:13Z"
     },
     "bf16-flash-attention": {
       "status": "eligible",
@@ -2756,21 +2831,45 @@
       ],
       "hypothesis": "A tiled NAX BF16 flash-attention kernel with FP32 accumulation beats MPSGraph SDPA by >=10% at N~34.5k-116k (MPSGraph leaves tile/occupancy headroom at long N), giving p362 <=-8%",
       "falsifier": "The m4 census shows MPSGraph SDPA at >=90% of the BF16 tensor peak at N~34.5k, or an op-level kernel is not >=1.1x faster at the production shape",
-      "headroom_citation": "campaigns/minimax-h3-native-m5ultra/evidence/kernel-census-a/worker-RESULT.md (SDPA ~107 TF/s at s2 = ~86% of 125 TF peak); m4 effective TF/s pending the m4-kernel-census",
+      "headroom_citation": "campaigns/minimax-h3-native-m5ultra-stage2/evidence/m4-kernel-census-a/worker-RESULT.md (SDPA sweep 102.9 TF/s at N=34.9k, 89.5 TF/s at N=110.5k)",
       "evaluated_against_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
       "reason_code": null,
-      "reason": "O2: a direct NAX BF16 flash-attention kernel replacing MPSGraph SDPA; also a G positive control; not byte-identical so it needs Layer O",
+      "reason": "O2: ~-11% of p362 if the substrate BF16 kernel holds ~102 TF/s at N=111k (MPSGraph 89 TF/s); ~0 at m4 unless it beats MPSGraph's 101 TF/s at N=34.9k, and m4 is the admission screen; likely subsumed by O1 unless O1 fails Layer O",
       "mechanism": null,
       "reopen_trigger": null,
       "evidence_paths": [],
       "dependencies": [
         "oracle-gate-calibration",
-        "m4-kernel-census"
+        "nax-flash-attention-kernel"
       ],
       "subsumed_by": null,
       "task_slugs": [],
-      "history": [],
-      "updated_utc": "2026-11-28T06:33:33Z"
+      "history": [
+        {
+          "status": "eligible",
+          "origin": "manager_profile_hypothesis",
+          "source_refs": [
+            "enginetailor/models/minimax_h3/vendor/h3c/h3_gpu.m:1530-1700 (MPSGraph SDPA)"
+          ],
+          "hypothesis": "A tiled NAX BF16 flash-attention kernel with FP32 accumulation beats MPSGraph SDPA by >=10% at N~34.5k-116k (MPSGraph leaves tile/occupancy headroom at long N), giving p362 <=-8%",
+          "falsifier": "The m4 census shows MPSGraph SDPA at >=90% of the BF16 tensor peak at N~34.5k, or an op-level kernel is not >=1.1x faster at the production shape",
+          "headroom_citation": "campaigns/minimax-h3-native-m5ultra/evidence/kernel-census-a/worker-RESULT.md (SDPA ~107 TF/s at s2 = ~86% of 125 TF peak); m4 effective TF/s pending the m4-kernel-census",
+          "evaluated_against_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
+          "reason_code": null,
+          "reason": "O2: a direct NAX BF16 flash-attention kernel replacing MPSGraph SDPA; also a G positive control; not byte-identical so it needs Layer O",
+          "mechanism": null,
+          "reopen_trigger": null,
+          "evidence_paths": [],
+          "dependencies": [
+            "oracle-gate-calibration",
+            "m4-kernel-census"
+          ],
+          "subsumed_by": null,
+          "task_slugs": [],
+          "updated_utc": "2026-11-28T06:33:33Z"
+        }
+      ],
+      "updated_utc": "2026-11-28T07:23:13Z"
     },
     "small-levers-bundle": {
       "status": "eligible",
@@ -2778,22 +2877,70 @@
       "source_refs": [
         "campaigns/minimax-h3-native-m5ultra/evidence/kernel-census-a/worker-RESULT.md (video VAE decode 86.1% MPSGraph linear); enginetailor/models/minimax_h3/vendor/h3c/h3_video_vae.c"
       ],
-      "hypothesis": "A bundle of VAE-decode linear routing (MPSGraph linear -> NAX GEMM) plus any exact glue fusion removes >=1.5% of an m4 run, clearing noise.m4 as one candidate",
-      "falsifier": "The m4 census prices VAE decode + removable glue below 1.5% of an m4 run, or the bundle's admission is not ADMITTED",
-      "headroom_citation": "campaigns/minimax-h3-native-m5ultra/evidence/p362-pricing-20261128.md (video VAE decoder 190.65 s = 4.0% of p362); campaigns/minimax-h3-native-m5ultra/evidence/kernel-census-a/worker-RESULT.md",
+      "hypothesis": "Routing the video VAE decoder's FP32 MPSGraph linears (86% of the decode) to BF16 NAX GEMMs with FP32 accumulation cuts the decode >=2x, i.e. >=5% of m4 and >=2% of p362, within the calibrated Layer O frame-level bar",
+      "falsifier": "A BF16 VAE decode is not >=1.5x faster at the m4 shape, or its frames fail the calibrated M1 bar / visual review, or the admission is not ADMITTED",
+      "headroom_citation": "campaigns/minimax-h3-native-m5ultra-stage2/evidence/m4-kernel-census-a/worker-RESULT.md (video VAE decoder 58.208 s = 10.60% of m4); campaigns/minimax-h3-native-m5ultra/evidence/kernel-census-a/worker-RESULT.md (decode 86.1% MPSGraph linear); campaigns/minimax-h3-native-m5ultra/evidence/p362-pricing-20261128.md (190.65 s = 4.0% of p362)",
       "evaluated_against_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
       "reason_code": null,
-      "reason": "O3: VAE decode (4.0% of p362, 95.8% MPSGraph) and int8 GEMM glue; each alone is below noise.m4 so they must be bundled",
+      "reason": "O3 re-scoped by the census: glue is 0.85% of m4 and already fused (closed); the lever is the video VAE decode, 58.2 s = 10.6% of m4 and 190.65 s = 4.0% of p362, which runs FP32 linear through MPSGraph (h3_video_vae.c h3_gpu_linear_f32 -> h3_gpu_linear_mps Float32); a BF16/NAX route is non-exact, so it needs Layer O and the D6 visual review",
       "mechanism": null,
       "reopen_trigger": null,
       "evidence_paths": [],
       "dependencies": [
-        "m4-kernel-census"
+        "m4-kernel-census",
+        "oracle-gate-calibration"
+      ],
+      "subsumed_by": null,
+      "task_slugs": [],
+      "history": [
+        {
+          "status": "eligible",
+          "origin": "manager_profile_hypothesis",
+          "source_refs": [
+            "campaigns/minimax-h3-native-m5ultra/evidence/kernel-census-a/worker-RESULT.md (video VAE decode 86.1% MPSGraph linear); enginetailor/models/minimax_h3/vendor/h3c/h3_video_vae.c"
+          ],
+          "hypothesis": "A bundle of VAE-decode linear routing (MPSGraph linear -> NAX GEMM) plus any exact glue fusion removes >=1.5% of an m4 run, clearing noise.m4 as one candidate",
+          "falsifier": "The m4 census prices VAE decode + removable glue below 1.5% of an m4 run, or the bundle's admission is not ADMITTED",
+          "headroom_citation": "campaigns/minimax-h3-native-m5ultra/evidence/p362-pricing-20261128.md (video VAE decoder 190.65 s = 4.0% of p362); campaigns/minimax-h3-native-m5ultra/evidence/kernel-census-a/worker-RESULT.md",
+          "evaluated_against_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
+          "reason_code": null,
+          "reason": "O3: VAE decode (4.0% of p362, 95.8% MPSGraph) and int8 GEMM glue; each alone is below noise.m4 so they must be bundled",
+          "mechanism": null,
+          "reopen_trigger": null,
+          "evidence_paths": [],
+          "dependencies": [
+            "m4-kernel-census"
+          ],
+          "subsumed_by": null,
+          "task_slugs": [],
+          "updated_utc": "2026-11-28T06:33:33Z"
+        }
+      ],
+      "updated_utc": "2026-11-28T07:23:13Z"
+    },
+    "nax-flash-attention-kernel": {
+      "status": "eligible",
+      "origin": "manager_profile_hypothesis",
+      "source_refs": [
+        "enginetailor/models/minimax_h3/vendor/h3c/h3_gpu.m:1530-1700 (MPSGraph SDPA); h3_dit.c:2113 (h3_gpu_sdpa_bf16_head_major_output call site); h3_shaders.metal (NAX tensor-op int8 GEMM kernels); campaigns/minimax-h3-native-m5ultra-stage2/evidence/m4-kernel-census-a/sweep.m (op harness seed)"
+      ],
+      "hypothesis": "A NAX tensor-op flash-attention kernel for head-major [1,56,N,128] BF16 (online softmax, FP32 accumulation) reaches >=100 TF/s at N=34.9k and holds it to N=111k (MPSGraph: 101 -> 89 TF/s), and an int8-QK variant (per-block Q/K scales, K mean-smoothing, BF16 PV) runs >=1.3x MPSGraph at both N with op-level error vs an FP32 reference far below per-tensor int8 QK",
+      "falsifier": "The BF16 kernel stays below 90 TF/s at N=34.9k, or the int8-QK variant is not >=1.3x MPSGraph at N=34.9k and 111k, or its FP32-referenced error is not separated from the per-tensor-int8 negative control",
+      "headroom_citation": "campaigns/minimax-h3-native-m5ultra-stage2/evidence/m4-kernel-census-a/worker-RESULT.md (attention 61.8% of m4 process, 84.3% of p362; SDPA 80.8% -> 71.6% of peak with N; int8 NAX GEMM 216.4 TOPS)",
+      "evaluated_against_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
+      "reason_code": null,
+      "reason": "G instrument and O substrate: OBJECTIVE G requires a BF16 flash attention positive control, per-tensor int8 and 4/6-bit QK negative controls and an op-level M4 metric with an FP32 reference on real production-N activations; O1/O2 both need a custom NAX flash kernel because MPSGraph SDPA cannot run int8 and degrades at long N",
+      "mechanism": null,
+      "reopen_trigger": null,
+      "evidence_paths": [],
+      "dependencies": [
+        "m4-kernel-census",
+        "oracle-gate-determinism"
       ],
       "subsumed_by": null,
       "task_slugs": [],
       "history": [],
-      "updated_utc": "2026-11-28T06:33:33Z"
+      "updated_utc": "2026-11-28T07:23:13Z"
     }
   },
   "frontier_closure": {}

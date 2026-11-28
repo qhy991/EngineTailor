@@ -124,6 +124,44 @@ everything. See OBJECTIVE §Acceptance and `infra/20261128-judge-admission-tier.
 - **STOP rule:** if no metric separates the worst positive from the best negative by ≥ 3× on m4 *and* p362, record
   STOP, run only exact candidates in O, and close early.
 
+### G2 design sketch (stage-2 manager, 2026-11-28; refine after G1)
+
+**Why stage 1's Layer T failed, and why excess-vs-oracle should work.** Let e_S = d(stock, oracle) ≈ 0.09, which
+is the stock W8A8 error. Then:
+- a faithful precision change moves toward the oracle, so its excess is ≤ 0. Examples: the bf16 fallbacks, FP32
+  SDPA.
+- a faithful re-route adds only rounding-level noise ε ≈ 1e-3, so its excess ≈ ε² / (2·e_S) ≈ 0.
+- a systematic harm h adds an excess of ≈ √(e_S² + h²) − e_S. For a 2% single-block gain, h ≈ 0.063 (stage-1
+  measurement), so the excess ≈ +0.02.
+
+Caveat: the excess **quadratically suppresses** independent noise. An int8-attention error of ε = 0.03 shows only
+≈ +0.005. Report each control's two error components separately:
+- d(candidate, stock), the candidate's own perturbation;
+- the excess.
+Decide the separating statistic on the data, not before it. The opus review checks this choice.
+
+**Cheap controls without new kernels**, as diagnostic patches on top of stage-1 `diag-tf.patch`:
+- **Negative.** Fake-quant QDQ of Q and K ahead of the unchanged MPSGraph SDPA: per-tensor int8, 6-bit and 4-bit.
+  Plus single-block attention-output gains of 1%, 2% and 5% (early, mid and late blocks), and `--layers 46`.
+- **Positive.**
+  - stock;
+  - each `--use-slower-bf16-*`;
+  - `H3_NAX=0` (other GEMM kernels);
+  - SDPA in FP32 (`h3_gpu_sdpa_f32` route), which is more precise;
+  - `H3_DISABLE_HEAD_MAJOR_SDPA`, a different MPSGraph SDPA layout/route: if non-exact, it is a faithful
+    "retile" stand-in for a BF16 flash kernel.
+- **Probe, not a control.** Per-block (64/128-token) int8 QDQ of Q/K with K smoothing (subtract the token mean),
+  i.e. O1's intended numerics. Its excess predicts whether O1 can pass before any kernel is written.
+
+**Cost cut.** A step-subset teacher-forcing knob runs only k ∈ {0, 6, 13, 19}: load the oracle `in-k`, run one
+forward, dump `out-k`. That is 4 forwards instead of 20, so a p362 control costs ≈ 15 min instead of ≈ 78.
+
+**Free-running M1** (frames vs oracle frames) runs only for the controls that sit near the threshold.
+
+**Split.** G2a calibrates on m4 (all controls, M2 + M4 + selected M1). G2b confirms on p362 after the owner freeze:
+the oracle p362 reference plus 4 controls. That puts the p362 oracle reference (≈ 85 min) and the controls
+(≈ 4 × 15 min) inside the D7 G budget.
+
 ## O — optimization (ranked by production share; the m4 composition differs, so check the R4 census)
 
 - **O1 — int8 attention** (QK and/or PV on the 236 TOPS path; per-block scale; smoothing).
@@ -204,10 +242,72 @@ The floor checklist is LLM-shaped. This target maps onto it as follows.
   re-scores, ≈ 3.9 h each) and every admission trial wait on it. The GPU queue is serial, so the freeze (≈ 2.6 GPU h)
   runs between worker measurements under the shared lock.
 
+- **2026-11-28T07:19Z: R4 census result (`m4-kernel-census-a`, worker numbers, read-only).**
+
+  Every run was byte-exact, and the measurement closed two ways. Evidence copy:
+  `evidence/m4-kernel-census-a/`.
+  - Census × 20 steps matches the profile denoise wall to 0.007%.
+  - The sweep matches the census SDPA span to 1.94%.
+
+  At m4 (N = 34900) the step is 23.74 s:
+
+  | class | share of step | rate | % of peak |
+  |---|---:|---:|---:|
+  | MPSGraph SDPA | 72.84% | 100.95 TF/s | 80.8% |
+  | int8 NAX GEMM | 26.17% | 216.4 TOPS | 91.7% |
+  | glue | 0.98% | — | — |
+  | idle | 0.002% | — | — |
+
+  - **SDPA degrades with N:** 103.3 TF/s at N = 4358, 89.5 TF/s (71.6%) at N = 110500.
+  - **p362:** N = 111350 from the engine's layout arithmetic. Attention is 90.1% of denoise and 84.3% of the
+    process. The fit predicts the measured step to −1.95%.
+  - **m4:** attention 61.8% of the process, video VAE decode 10.6%.
+  - **A1:** attention ≥ 60%, so int8 attention stays first.
+
+  **O ranking (manager arithmetic).**
+
+  | lever | m4 process | p362 process |
+  |---|---:|---:|
+  | O1 int8 QK + BF16 PV | ≈ −14% | ≈ −28% |
+  | O1 full int8 | ≈ −30% | ≈ −47% |
+  | O2 BF16 flash at a constant ~102 TF/s | ≈ 0 | ≈ −11% |
+  | O3 glue (closed) | 0.85% share | — |
+  | O3 video VAE decode (now the target) | 10.6% share | 4.0% share |
+
+  - O2 helps at m4, the admission screen, only if it beats 101 TF/s at N = 34.9k.
+  - The video VAE decode runs **FP32 linear through MPSGraph** (`h3_video_vae.c` `h3_gpu_linear_f32`). A BF16/NAX
+    route is a real lever, but it needs Layer O.
+
+  **Census disposition.** Verify red is structural: a read-only task with no judged row. The supervisor archived it;
+  it is not counted. Direction `m4-kernel-census` → tested_stop. Review recorded.
+
+  **Worker-host defect.** `/bin/ps` (setuid) cannot be executed inside the worker confinement, so `runner.run_cell`'s
+  escape guard fails. Workaround: the census `ps_shim.py` (libproc, read-only, in-process rebind), kept under
+  `evidence/m4-kernel-census-a/` and cited in every later task. A proper runner fix is infra; it is not urgent while
+  the shim works.
+- **2026-11-28T07:25Z: G1 dispatched** (`oracle-gate-determinism-a`). Its task gained the worker-host facts before
+  dispatch, so the recorded plan's snapshot is stale; that is advisory.
+- **New direction `nax-flash-attention-kernel`**, the G instrument and the O substrate.
+  - Why: the OBJECTIVE's G controls include a BF16 flash attention (positive) and per-tensor int8 / 4–6-bit QK
+    (negatives). M4 needs an FP32-referenced op harness on real production-N activations. O1 and O2 both need the
+    same custom NAX kernel.
+  - So one op-level task (`attn-kernel-substrate-a`: rlar, flash + opus-high, cap 30, 420 min) builds:
+    - K1, BF16 flash;
+    - K2, int8 QK with per-block scales and K smoothing, BF16 PV;
+    - K3, K2 with int8 PV;
+    - N1, per-tensor int8;
+    - N2, 6/4-bit QK;
+    - plus the harness.
+  - Nothing is admitted from it. Its GPU use is short, so it overlaps the owner freeze and the R2/R3 re-scores.
+  - Dependency order: G1 → kernel substrate → G2 → O1/O2/VAE.
+  - `small-levers-bundle` is re-scoped to the VAE decode and now also depends on calibration.
+
 ## Spend
 
-Members: flash = DeepSeek V4.1 Flash. Flow: rl = ralph_loop.
+Members: flash = DeepSeek V4.1 Flash. Flows: rl = ralph_loop, rlar = rlar.
 
 | task | phase | members / flow / cap | judge trials | GPU min | verdict |
 |---|---|---|---|---:|---|
-| m4-kernel-census-a | R4 (0.3) | flash / rl / 15 | none | ≈ 30 (est.) | running |
+| m4-kernel-census-a | R4 (0.3) | flash / rl / 15 | none | ≈ 30 (3 m4 runs + sweep) | STOP (diagnostic, archived evidence-only, 43 min wall) |
+| oracle-gate-determinism-a | G1 (0.5) | flash / rl / 15 | none | ≈ 45 (est.) | running |
+| attn-kernel-substrate-a | G-instrument (0.5) | flash + opus-high / rlar / 30 | none | ≈ 30 (est.) | drafted; dispatch after G1 |

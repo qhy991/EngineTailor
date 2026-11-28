@@ -1,0 +1,33 @@
+{
+ "schema_version": 2,
+ "task_path": "campaigns/minimax-h3-native-m5ultra-stage2/tasks/oracle-gate-determinism-a.md",
+ "task_slug": "oracle-gate-determinism-a",
+ "direction_id": "oracle-gate-determinism",
+ "base_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
+ "purpose": "diagnostic",
+ "hypothesis": "The D5 oracle (--use-slower-bf16-qkv --use-slower-bf16-attention-output --use-slower-bf16-mlp, BF16 SDPA) removes every int8 GEMM/activation-quantize from the DiT step, is byte-identical across 2 fresh processes on s2 and m4 including every per-step latent/velocity dump, and costs ~1.1-1.3x stock at m4; stock sits ~0.05-0.10 velocity rel-L2 from it per step.",
+ "measurement_boundary": "s2-conflict and m4-water-107: 2 oracle + 1 stock fresh runs each through runner.run_cell with H3_CPU_SAMPLER=1 and the stage-1 diag-tf dump; one census-patched s2 run for the route check; byte comparison of frames, PCM and 80 dump files per run",
+ "state_protocol": "fresh process per run under the shared Metal lock, warm page cache, one prepared set, CPU sampler (byte-exact vs the GPU sampler per stage 1)",
+ "metric_name": "m4_generate_s",
+ "expected_gain_percent": null,
+ "cost_minutes": {
+  "worker": 150,
+  "verification": 5
+ },
+ "falsifier": "any byte difference between two fresh oracle runs, an int8 kernel left in the DiT step under the oracle flags, or oracle cost >2x stock at m4",
+ "selection_reason": "Every later G step (M2 teacher, M4 activations, M1 frames) consumes the frozen oracle trajectory; a nondeterministic or mis-routed oracle would invalidate the whole calibration, so it is established first and cheaply (~45 GPU-min) before ~14 GPU h of controls.",
+ "alternatives": [
+  {
+   "option": "FP32-attention full oracle",
+   "reason_not_selected": "D5: 4-5 h per p362 run; FP32 is kept for the op-level M4 reference only"
+  },
+  {
+   "option": "Fold G1 into the calibration task",
+   "reason_not_selected": "a failed determinism check would waste the controls' GPU time; the split keeps the falsifier cheap"
+  }
+ ],
+ "evidence_paths": [
+  "campaigns/minimax-h3-native-m5ultra/evidence/layer-t-calibration-a/worker-RESULT.md",
+  "campaigns/minimax-h3-native-m5ultra/OWNER-DECISION-20261128c-R1-and-delegations.md"
+ ]
+}

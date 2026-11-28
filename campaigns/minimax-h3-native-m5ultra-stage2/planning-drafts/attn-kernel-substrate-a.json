@@ -1,0 +1,32 @@
+{
+ "schema_version": 2,
+ "task_path": "campaigns/minimax-h3-native-m5ultra-stage2/tasks/attn-kernel-substrate-a.md",
+ "task_slug": "attn-kernel-substrate-a",
+ "direction_id": "nax-flash-attention-kernel",
+ "base_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
+ "purpose": "diagnostic",
+ "hypothesis": "A NAX matmul2d flash-attention kernel for head-major [1,56,N,128] BF16 holds ~100 TF/s from N=34.9k to 111k (MPSGraph 101 -> 89), and an int8-QK variant with per-block scales and K smoothing runs >=1.3x MPSGraph with FP32-referenced error >=3x below per-tensor int8 QK on real m4 activations.",
+ "measurement_boundary": "op-level harness under the shared lock: K0 MPSGraph, K1 BF16 flash, K2 int8-QK, K3 int8-QK+PV, N1 per-tensor int8, N2 6/4-bit QK; N in {4358, 34900, 111350} random plus 9 real m4 oracle-trajectory points (steps 0/10/19 x blocks 2/25/47); FP32 MPSGraph reference spot-checked by CPU double; MLX fast SDPA as an external anchor",
+ "state_protocol": "standalone harness, 2 warm-ups then median of >=5 wall-around-wait timings on an idle queue (GPUStartTime reads 0 on this device); one teacher-forced oracle m4 run for the activation dump",
+ "metric_name": "m4_generate_s",
+ "expected_gain_percent": null,
+ "cost_minutes": {
+  "worker": 420,
+  "verification": 5
+ },
+ "falsifier": "K1 < 90 TF/s at N=34.9k, or K2 < 1.3x K0 at N=34.9k and 111k, or N1's excess error < 3x K2's on the real points",
+ "selection_reason": "O1 (largest lever, ~-28% p362) and O2 both require a custom kernel, and phase G's controls and M4 metric require the same kernels; one op-level task feeds both and its GPU use is short, so it overlaps the owner freeze and the R2/R3 judge re-scores.",
+ "alternatives": [
+  {
+   "option": "Fake-quant QDQ controls ahead of MPSGraph SDPA only",
+   "reason_not_selected": "cheap, but leaves O1/O2 speed unknown and M4 undefined on the real kernel; kept as a fallback if the kernel stalls"
+  },
+  {
+   "option": "Wait for G to finish before any kernel work",
+   "reason_not_selected": "G itself needs the BF16-flash positive control and int8 negatives; serializing would idle the GPU during the long re-scores and push O1 past the window"
+  }
+ ],
+ "evidence_paths": [
+  "campaigns/minimax-h3-native-m5ultra-stage2/evidence/m4-kernel-census-a/worker-RESULT.md"
+ ]
+}

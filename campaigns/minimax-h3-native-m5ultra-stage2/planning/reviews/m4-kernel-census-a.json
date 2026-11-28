@@ -1,0 +1,37 @@
+{
+  "authority": "advisory; cannot accept source, change a gate, or close a direction",
+  "campaign": "minimax-h3-native-m5ultra-stage2",
+  "evidence": [
+    {
+      "path": "campaigns/minimax-h3-native-m5ultra-stage2/evidence/m4-kernel-census-a/worker-RESULT.md",
+      "sha256": "6c285f5a2537a7a1914ca19c2b8a1e921027979e9418eb2d1fe40c6e9e25454a"
+    },
+    {
+      "path": "campaigns/minimax-h3-native-m5ultra-stage2/evidence/m4-kernel-census-a/fit-m4.json",
+      "sha256": "4adafdde7f18eba2a737ba34360242541630e7b20e45a8dcaf45dd9b2c78c2b9"
+    },
+    {
+      "path": "campaigns/minimax-h3-native-m5ultra-stage2/evidence/m4-kernel-census-a/sweep.out",
+      "sha256": "7aa6ed36e7f4920cd5c88523dc25a4f9f99a2041bcff0dc79d29ff0c85e327c3"
+    }
+  ],
+  "kind": "manager_experiment_interpretation",
+  "record_sha256": "74560f1ef3a16001f2a8c6aed79a15521794ee06b0bb648d4d63b4bc4d0b232b",
+  "recorded_utc": "2026-11-28T07:21:59Z",
+  "review": {
+    "candidate_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
+    "conclusion": "supported",
+    "evidence_paths": [
+      "campaigns/minimax-h3-native-m5ultra-stage2/evidence/m4-kernel-census-a/worker-RESULT.md",
+      "campaigns/minimax-h3-native-m5ultra-stage2/evidence/m4-kernel-census-a/fit-m4.json",
+      "campaigns/minimax-h3-native-m5ultra-stage2/evidence/m4-kernel-census-a/sweep.out"
+    ],
+    "next_action": "Rank O by measured share: O1 (int8 QK, BF16 PV) ~-14% m4 / ~-28% p362, full int8 ~-30% / ~-47%; O2 (BF16 flash alone) ~-11% p362 but ~0 at m4 unless it beats 101 TF/s at N=34.9k; O3 glue 0.85% of m4 (closed), video VAE decode 10.6% of m4 / 4.0% of p362 (kept, needs Layer O). Both O1 and O2 need a custom NAX flash-attention kernel, which G also needs as the BF16-flash positive control and the int8 negative controls/probe; register it as a G-phase instrument direction feeding G2 and O. Fix the worker-host /bin/ps confinement defect via the census ps_shim until runner gains a libproc path.",
+    "observed_gain_percent": null,
+    "plan_sha256": "80bac47b29c1306c0a2a6b0d075b1b6f400b50713d5119410ed6a8d43f2ee50d",
+    "reason": "A1 holds: MPSGraph BF16 SDPA is 72.84% of the m4 denoise step (23744.9 ms; census x20 = profile denoise wall to 0.007%), int8 NAX GEMM 26.17%, already-fused glue 0.98%, idle 0.002%; every run byte-exact. A2 partly: at m4 N=34900 SDPA runs 100.95 TF/s (80.8% of 125 TF; sweep 102.94, 1.94% from the census span), close to s2, but the standalone sweep shows a monotone fall to 89.5 TF/s (71.6%) at N=110500, so the p362 attention share is 90.1% of denoise (fit error -1.95% vs the measured p362 step). A3: int8 NAX GEMMs run 216.4 TOPS (91.7%). Worker metrics; no independent number (read-only, verify red by construction, evidence-only archive).",
+    "recipe_disposition": "attention-effective-tflops-prices-the-kernel-route HELD (pricing by effective TF/s at real N exposed the long-N falloff an N^2 ansatz misses: plain two-term fit -13.7% vs sweep-based -1.95%). measure-component-ceiling-before-optimizing HELD. Candidate transfer line for a later recipe: MPSGraph SDPA on M5 Ultra loses ~11 points of BF16 peak between N=35k and N=110k at 56x128 heads, unmasked.",
+    "schema_version": 1,
+    "task_slug": "m4-kernel-census-a"
+  }
+}
