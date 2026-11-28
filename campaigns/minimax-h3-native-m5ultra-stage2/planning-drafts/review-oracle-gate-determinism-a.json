@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "task_slug": "oracle-gate-determinism-a",
+  "plan_sha256": "66a620b70f8ee9ff0c4613d6d3ad39a2873cf8fc69c34d7ca696cdc24c030951",
+  "candidate_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
+  "conclusion": "supported",
+  "reason": "Route check: 0 int8/quantize kernels in the DiT step under the oracle flags (8 under stock). Determinism: 2 fresh processes byte-identical in frames, PCM and 80/80 dumps on s2 and m4. Cost 1.26x process wall at m4 (forecast 1.1-1.3x). d(stock, oracle): video velocity rel-L2 median 0.080 / max 0.134, audio 0.295 / 0.513 at m4. Stock runs reproduce the frozen capture byte for byte. Worker numbers; the manager re-verified the 461-file store against the manifest. Verify red is structural (read-only, no judged row). New fact: the oracle's attention is the same MPSGraph BF16 SDPA as stock's, so excess-vs-oracle cannot reward an attention kernel more precise than MPSGraph; only the FP32 op-level M4 can. Audio velocity is ~3.5x more sensitive to GEMM precision than video.",
+  "next_action": "Dispatch attn-kernel-substrate-a. It now takes real activations from a free-running oracle m4 run, and measures K0's own BF16-vs-FP32 SDPA error (the D5 reopen quantity). Then G2 calibrates with per-modality bars (video and audio separate), M2 at k in {0,6,13,19}, and M4 against FP32.",
+  "recipe_disposition": "autoregressive-rollout-compounds-fusion-drift HELD: the latent drift grows from exactly 0 at k=0 to 0.11 video / 0.45 audio at k=19, while the k=0 per-step velocity distance is 0.061. Candidate recipe after G2: an oracle built from the existing BF16 fallbacks lowers only the GEMMs, so attention-kernel candidates need an FP32 op reference.",
+  "observed_gain_percent": null,
+  "evidence_paths": [
+    "campaigns/minimax-h3-native-m5ultra-stage2/evidence/oracle-gate-determinism-a/worker-RESULT.md",
+    "campaigns/minimax-h3-native-m5ultra-stage2/evidence/oracle-gate-determinism-a/STORE-MATERIALIZED.md",
+    "campaigns/minimax-h3-native-m5ultra-stage2/evidence/oracle-gate-determinism-a/distances.json"
+  ]
+}

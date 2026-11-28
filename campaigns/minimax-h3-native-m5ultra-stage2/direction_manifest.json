@@ -1,6 +1,6 @@
 {
   "policy_version": 1,
-  "revision": 220,
+  "revision": 222,
   "memory_snapshot_sha256": "08c2f56a324932a305ad73e09087d6dace01f4f75a7b271390f990240e3f8c06",
   "memory_inventory": {
     "g17d-cross-die-handoff-needs-coherent-device": {
@@ -2706,7 +2706,7 @@
       "updated_utc": "2026-11-28T07:23:13Z"
     },
     "oracle-gate-determinism": {
-      "status": "in_progress",
+      "status": "tested_stop",
       "origin": "manager_source_hypothesis",
       "source_refs": [
         "campaigns/minimax-h3-native-m5ultra/OWNER-DECISION-20261128c-R1-and-delegations.md (D4, D5); enginetailor/models/minimax_h3/vendor/h3c/h3_cli.c (--use-slower-bf16-* fallbacks)"
@@ -2715,18 +2715,44 @@
       "falsifier": "Two fresh oracle runs differ in any frame or PCM byte on s2 or m4, or an oracle flag silently falls back to the int8 path (no change in bytes vs stock), or oracle cost >2x stock at m4",
       "headroom_citation": "campaigns/minimax-h3-native-m5ultra/CLOSURE-REPORT.md (Layer T study: stock tip repeats bit-identically; bf16 fallbacks differ from stock by ~0.09 rel-L2, so a separate oracle is needed); campaigns/minimax-h3-native-m5ultra/evidence/p362-pricing-20261128.md",
       "evaluated_against_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
-      "reason_code": null,
-      "reason": "G1: the oracle-referenced gate (owner route, D5) needs a deterministic BF16 oracle and frozen oracle references before any metric can be calibrated",
+      "reason_code": "MEASURED_STOP",
+      "reason": "G1 complete: the oracle flags remove all int8 GEMM and quantize kernels from the DiT step; 2 fresh oracle processes are byte-identical (frames, PCM, 80/80 per-step dumps) on s2 and m4; cost 1.26x stock wall at m4; d(stock,oracle) video velocity rel-L2 median 0.080 / max 0.134 at m4, audio 0.295 / 0.513; store v1 materialized and verified (461 files). Caveat: the oracle's attention is the same MPSGraph BF16 SDPA as stock, so attention candidates need the FP32 op-level reference (M4)",
       "mechanism": null,
       "reopen_trigger": null,
-      "evidence_paths": [],
+      "evidence_paths": [
+        "campaigns/minimax-h3-native-m5ultra-stage2/evidence/oracle-gate-determinism-a/worker-RESULT.md",
+        "campaigns/minimax-h3-native-m5ultra-stage2/evidence/oracle-gate-determinism-a/STORE-MATERIALIZED.md"
+      ],
       "dependencies": [],
       "subsumed_by": null,
       "task_slugs": [
         "oracle-gate-determinism-a"
       ],
-      "history": [],
-      "updated_utc": "2026-11-28T07:21:43Z"
+      "history": [
+        {
+          "status": "in_progress",
+          "origin": "manager_source_hypothesis",
+          "source_refs": [
+            "campaigns/minimax-h3-native-m5ultra/OWNER-DECISION-20261128c-R1-and-delegations.md (D4, D5); enginetailor/models/minimax_h3/vendor/h3c/h3_cli.c (--use-slower-bf16-* fallbacks)"
+          ],
+          "hypothesis": "The D5 oracle (all --use-slower-bf16-* fallbacks: BF16 weights and activations for qkv/attention-output/mlp, with BF16 SDPA) is byte-identical across 2 fresh processes on s2 and m4 and costs <=1.3x stock, so its outputs can be frozen as an evidence-store reference",
+          "falsifier": "Two fresh oracle runs differ in any frame or PCM byte on s2 or m4, or an oracle flag silently falls back to the int8 path (no change in bytes vs stock), or oracle cost >2x stock at m4",
+          "headroom_citation": "campaigns/minimax-h3-native-m5ultra/CLOSURE-REPORT.md (Layer T study: stock tip repeats bit-identically; bf16 fallbacks differ from stock by ~0.09 rel-L2, so a separate oracle is needed); campaigns/minimax-h3-native-m5ultra/evidence/p362-pricing-20261128.md",
+          "evaluated_against_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
+          "reason_code": null,
+          "reason": "G1: the oracle-referenced gate (owner route, D5) needs a deterministic BF16 oracle and frozen oracle references before any metric can be calibrated",
+          "mechanism": null,
+          "reopen_trigger": null,
+          "evidence_paths": [],
+          "dependencies": [],
+          "subsumed_by": null,
+          "task_slugs": [
+            "oracle-gate-determinism-a"
+          ],
+          "updated_utc": "2026-11-28T07:21:43Z"
+        }
+      ],
+      "updated_utc": "2026-11-28T08:09:44Z"
     },
     "oracle-gate-calibration": {
       "status": "eligible",
@@ -2919,7 +2945,7 @@
       "updated_utc": "2026-11-28T07:23:13Z"
     },
     "nax-flash-attention-kernel": {
-      "status": "eligible",
+      "status": "in_progress",
       "origin": "manager_profile_hypothesis",
       "source_refs": [
         "enginetailor/models/minimax_h3/vendor/h3c/h3_gpu.m:1530-1700 (MPSGraph SDPA); h3_dit.c:2113 (h3_gpu_sdpa_bf16_head_major_output call site); h3_shaders.metal (NAX tensor-op int8 GEMM kernels); campaigns/minimax-h3-native-m5ultra-stage2/evidence/m4-kernel-census-a/sweep.m (op harness seed)"
@@ -2938,9 +2964,11 @@
         "oracle-gate-determinism"
       ],
       "subsumed_by": null,
-      "task_slugs": [],
+      "task_slugs": [
+        "attn-kernel-substrate-a"
+      ],
       "history": [],
-      "updated_utc": "2026-11-28T07:23:13Z"
+      "updated_utc": "2026-11-28T08:10:06Z"
     }
   },
   "frontier_closure": {}

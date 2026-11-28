@@ -1,0 +1,219 @@
+{
+ "window": "denoise (one step, H3_DIAG_CENSUS_STEP=10), cell s2-conflict",
+ "oracle": {
+  "flags": [
+   "--use-slower-bf16-qkv",
+   "--use-slower-bf16-attention-output",
+   "--use-slower-bf16-mlp"
+  ],
+  "int8_or_quantize_kernels": [],
+  "int8_or_quantize_dispatches": [],
+  "bf16_or_mpsgraph_routes": [
+   "h3_adaln_bf16",
+   "h3_adaln_linear_bf16",
+   "h3_euler_bf16",
+   "h3_gate_adaln_bf16_exact_simd",
+   "h3_gate_bf16",
+   "h3_linear_f32_tiled_bf16",
+   "h3_linear_f32_tiled_bf16_map",
+   "h3_qkv_rope_bf16_coop",
+   "h3_rms_inverse_bf16",
+   "mpsgraph:h3_gpu_linear_mps:linear",
+   "mpsgraph:h3_gpu_mlp_bf16:mlp",
+   "mpsgraph:h3_gpu_sdpa:cache"
+  ],
+  "kernels": {
+   "h3_linear_f32_tiled_bf16_map": {
+    "count": 1,
+    "total_ms": 0.79,
+    "median_us": 794.96,
+    "kind": "dispatche"
+   },
+   "h3_linear_f32_tiled_bf16": {
+    "count": 1,
+    "total_ms": 0.01,
+    "median_us": 12.5,
+    "kind": "dispatche"
+   },
+   "h3_adaln_bf16": {
+    "count": 1,
+    "total_ms": 0.09,
+    "median_us": 86.5,
+    "kind": "dispatche"
+   },
+   "h3_qkv_rope_bf16_coop": {
+    "count": 50,
+    "total_ms": 20.92,
+    "median_us": 418.33,
+    "kind": "dispatche"
+   },
+   "h3_gate_adaln_bf16_exact_simd": {
+    "count": 99,
+    "total_ms": 15.76,
+    "median_us": 159.62,
+    "kind": "dispatche"
+   },
+   "h3_gate_bf16": {
+    "count": 1,
+    "total_ms": 0.14,
+    "median_us": 137.5,
+    "kind": "dispatche"
+   },
+   "h3_rms_inverse_bf16": {
+    "count": 2,
+    "total_ms": 0.04,
+    "median_us": 31.08,
+    "kind": "dispatche"
+   },
+   "h3_adaln_linear_bf16": {
+    "count": 2,
+    "total_ms": 0.97,
+    "median_us": 728.04,
+    "kind": "dispatche"
+   },
+   "h3_euler_bf16": {
+    "count": 2,
+    "total_ms": 0.16,
+    "median_us": 152.29,
+    "kind": "dispatche"
+   },
+   "mpsgraph:h3_gpu_linear_mps:linear": {
+    "count": 100,
+    "total_ms": 831.48,
+    "median_us": 8242.29,
+    "kind": "span"
+   },
+   "mpsgraph:h3_gpu_sdpa:cache": {
+    "count": 50,
+    "total_ms": 413.05,
+    "median_us": 8257.75,
+    "kind": "span"
+   },
+   "mpsgraph:h3_gpu_mlp_bf16:mlp": {
+    "count": 50,
+    "total_ms": 873.64,
+    "median_us": 17367.75,
+    "kind": "span"
+   }
+  },
+  "total_dispatch_ms": 38.88,
+  "total_span_ms": 2118.17
+ },
+ "stock": {
+  "flags": [],
+  "int8_or_quantize_kernels": [
+   "h3_fc1_swiglu_int8_nax_r128_full_k5376",
+   "h3_gate_adaln_quantize_int8",
+   "h3_linear_int8_grouped_local_nax_r128x64",
+   "h3_linear_int8_local_scales_nax_r128",
+   "h3_qkv_project_split_int8_rope_local_scales_nax_r128_k5376_morton4",
+   "h3_quantize_bf16_int8_groups_scalar",
+   "h3_quantize_bf16_int8_head_major_to_rows_cached",
+   "h3_quantize_bf16_int8_rows_scalar"
+  ],
+  "kernels": {
+   "h3_linear_f32_tiled_bf16_map": {
+    "count": 1,
+    "total_ms": 0.79,
+    "median_us": 794.79,
+    "kind": "dispatche"
+   },
+   "h3_linear_f32_tiled_bf16": {
+    "count": 1,
+    "total_ms": 0.01,
+    "median_us": 11.96,
+    "kind": "dispatche"
+   },
+   "h3_adaln_bf16": {
+    "count": 1,
+    "total_ms": 0.09,
+    "median_us": 86.17,
+    "kind": "dispatche"
+   },
+   "h3_quantize_bf16_int8_rows_scalar": {
+    "count": 1,
+    "total_ms": 0.06,
+    "median_us": 59.83,
+    "kind": "dispatche"
+   },
+   "h3_qkv_project_split_int8_rope_local_scales_nax_r128_k5376_morton4": {
+    "count": 50,
+    "total_ms": 221.37,
+    "median_us": 4426.46,
+    "kind": "dispatche"
+   },
+   "h3_quantize_bf16_int8_head_major_to_rows_cached": {
+    "count": 50,
+    "total_ms": 3.47,
+    "median_us": 69.25,
+    "kind": "dispatche"
+   },
+   "h3_linear_int8_local_scales_nax_r128": {
+    "count": 50,
+    "total_ms": 75.95,
+    "median_us": 1512.17,
+    "kind": "dispatche"
+   },
+   "h3_gate_adaln_quantize_int8": {
+    "count": 99,
+    "total_ms": 13.29,
+    "median_us": 135.46,
+    "kind": "dispatche"
+   },
+   "h3_fc1_swiglu_int8_nax_r128_full_k5376": {
+    "count": 50,
+    "total_ms": 303.93,
+    "median_us": 6068.92,
+    "kind": "dispatche"
+   },
+   "h3_quantize_bf16_int8_groups_scalar": {
+    "count": 50,
+    "total_ms": 10.75,
+    "median_us": 214.42,
+    "kind": "dispatche"
+   },
+   "h3_linear_int8_grouped_local_nax_r128x64": {
+    "count": 50,
+    "total_ms": 188.19,
+    "median_us": 3759.0,
+    "kind": "dispatche"
+   },
+   "h3_gate_bf16": {
+    "count": 1,
+    "total_ms": 0.14,
+    "median_us": 139.88,
+    "kind": "dispatche"
+   },
+   "h3_rms_inverse_bf16": {
+    "count": 2,
+    "total_ms": 0.04,
+    "median_us": 30.12,
+    "kind": "dispatche"
+   },
+   "h3_adaln_linear_bf16": {
+    "count": 2,
+    "total_ms": 0.99,
+    "median_us": 753.42,
+    "kind": "dispatche"
+   },
+   "h3_euler_bf16": {
+    "count": 2,
+    "total_ms": 0.07,
+    "median_us": 69.58,
+    "kind": "dispatche"
+   },
+   "mpsgraph:h3_gpu_sdpa:cache": {
+    "count": 50,
+    "total_ms": 253.33,
+    "median_us": 5066.0,
+    "kind": "span"
+   }
+  },
+  "total_dispatch_ms": 819.14,
+  "total_span_ms": 253.33
+ },
+ "pass_condition": "no int8 GEMM and no int8-quantize kernel in the DiT step, BF16 GEMM / MPSGraph routes present",
+ "no_int8": true,
+ "bf16_routes_present": true,
+ "route_check": "PASS"
+}

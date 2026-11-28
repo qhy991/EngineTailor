@@ -302,6 +302,35 @@ The floor checklist is LLM-shaped. This target maps onto it as follows.
   - Dependency order: G1 → kernel substrate → G2 → O1/O2/VAE.
   - `small-levers-bundle` is re-scoped to the VAE decode and now also depends on calibration.
 
+- **2026-11-28T08:08Z: G1 result (`oracle-gate-determinism-a`, worker numbers; read-only, so verify red is
+  structural).**
+  - The oracle flags O remove all int8 GEMM and quantize kernels from the DiT step (0 vs 8 under stock).
+  - Two fresh oracle processes are byte-identical in frames, PCM and 80/80 per-step dumps, on s2 and on m4.
+  - Cost: 1.26× stock wall at m4 (709 vs 560 s), 1.33× the denoise stage; peak 12.8 GiB.
+  - Distance d(stock, oracle) at m4, as velocity rel-L2:
+    - video: median 0.080, max 0.134;
+    - audio: median 0.295, max 0.513, cosine down to 0.87, so **audio is ≈ 3.5× more sensitive**;
+    - the latent drift grows from exactly 0 at k = 0 to 0.11 video / 0.45 audio at k = 19;
+    - frame PSNR at m4 has a median of 28.4 dB.
+  - Stock runs with the dump instrument reproduce the frozen capture exactly.
+  - **Store v1** has been copied to `~/Research/minimax-h3-oracle/v1/`, verified against the manifest (461 files,
+    0 mismatches) and made read-only (`evidence/oracle-gate-determinism-a/STORE-MATERIALIZED.md`). The worker
+    confinement could not write it there itself.
+  - Direction → tested_stop. Review recorded.
+- **G1's key caveat changes the G2 design.** The oracle's attention is the *same* MPSGraph BF16 SDPA as stock's.
+  So for attention candidates, excess-vs-oracle cannot reward a kernel more precise than MPSGraph; it would even
+  penalize one. G2 will therefore use two references:
+  - **R_gemm** = the G1 oracle (BF16 GEMMs), for GEMM-side changes such as the VAE route or W8A8 variants.
+  - **R_attn** = stock GEMMs + FP32 SDPA (the existing `h3_gpu_sdpa_f32` path; a G2 diag knob routes the DiT call
+    there), for attention candidates. It isolates attention precision exactly, because only the attention call
+    differs.
+  - Excess = d(cand, R) − d(stock, R) under the same teacher-forced inputs, at k ∈ {0, 6, 13, 19}.
+  - M4 is the op-level number from the substrate harness: K0's own BF16-vs-FP32 error is the D5 reopen quantity.
+  - **Per-modality bars**, video and audio separately. A single bar would be mis-set by ≈ 3.5×.
+- **2026-11-28T08:17Z: `attn-kernel-substrate-a` dispatched.** Its inputs were switched to a free-running oracle
+  m4 run, cross-checked against the manifest sha256. It also gets the worker-confinement facts. The recorded plan
+  predates these edits; that is advisory.
+
 ## Spend
 
 Members: flash = DeepSeek V4.1 Flash. Flows: rl = ralph_loop, rlar = rlar.
@@ -309,5 +338,5 @@ Members: flash = DeepSeek V4.1 Flash. Flows: rl = ralph_loop, rlar = rlar.
 | task | phase | members / flow / cap | judge trials | GPU min | verdict |
 |---|---|---|---|---:|---|
 | m4-kernel-census-a | R4 (0.3) | flash / rl / 15 | none | ≈ 30 (3 m4 runs + sweep) | STOP (diagnostic, archived evidence-only, 43 min wall) |
-| oracle-gate-determinism-a | G1 (0.5) | flash / rl / 15 | none | ≈ 45 (est.) | running |
-| attn-kernel-substrate-a | G-instrument (0.5) | flash + opus-high / rlar / 30 | none | ≈ 30 (est.) | drafted; dispatch after G1 |
+| oracle-gate-determinism-a | G1 (0.5) | flash / rl / 15 | none | ≈ 50 (4 oracle + 2 stock + 2 census runs) | STOP (diagnostic, supported; 47 min wall) |
+| attn-kernel-substrate-a | G-instrument (0.5) | flash + opus-high / rlar / 30 | none | ≈ 30 (est.) | running |
