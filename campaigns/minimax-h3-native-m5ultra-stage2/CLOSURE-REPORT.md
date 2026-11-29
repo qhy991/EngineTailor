@@ -77,6 +77,20 @@ re-tiled exactly; SDPA cannot be changed exactly; fixed costs are < 1% of p362. 
 - **The gate:** `evidence/VAE-GATE-RULE-20261129.md`, fresh-reviewed and frozen before calibration.
 - **Hard cap:** one candidate, one admission, no retry.
 
+## Stop-counter accounting (owner ruling 2026-11-29: unchanged for this stage, recorded here)
+
+- **The asymmetry.** A read-only diagnostic must declare `verdict: STOP`.
+  - When its normal archive succeeds, `merge.py::_count_archived_outcome` counts it as a STOP: one toward
+    `consecutive_stops`, against `max_consecutive_stops` = 3.
+  - When the normal archive fails (size limits) and it is archived evidence-only, it is not counted.
+  - So the same task class counts or not depending on its evidence size.
+- **In stage 2:** five diagnostics were not counted, and one (`vae-decode-ceiling-a`, which found a positive lever)
+  was counted. Counters: stops 1, consecutive 1.
+- **Effect:** at 3 the campaign enters `replan_required`. That is not terminal: dispatch blocks until an
+  evidence-backed `resume-replan`, which resets the counter.
+- **Possible controller fix, for a future infra change:** treat `change_class: measurement` /
+  `integration_policy: archive_only` tasks as non-outcomes, whichever archive path they take.
+
 ## Not done, and why
 
 - **R2/R3 seed re-scores, A/A noise, and Q's stage-end anchor.** Every admission and anchor trial is refused until
