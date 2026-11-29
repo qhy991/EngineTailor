@@ -1,0 +1,223 @@
+{
+ "schema": "vae-gate-reference-digests/v1",
+ "rule": "campaigns/minimax-h3-native-m5ultra-stage2/evidence/VAE-GATE-RULE-20261129.md",
+ "rule_sha256": "8467394c506eba9c1f28503975f0b36f2484b534458b329f4a728e9e2ef9f6c1",
+ "produced_by": "manager, full runs under the shared Metal lock via runner.run_cell inside judge.arm_vendor_verification, 2026-11-29",
+ "incumbent_vendor_source_digest": "b0be1b59d943 (lane tip 4cab5503 = main vendor tree)",
+ "hook_blob": {
+  "path": "/Users/infini-studio/Research/minimax-h3-vae-gate/hook/h3c/h3.c",
+  "sha256": "b68ded38e31a0c9268c9c498d06d8dcc165ebb270fcad57c66d93f2d44215d29"
+ },
+ "builds": {
+  "hook": {
+   "source_digest": "7d2cf3ccf383f640ea58ad18b6e85f98ada76f0a7bde3bf1638d3d8d808e2ba9",
+   "binary_sha256": "bf145f8242657f74264f54b2973ac5dcb63832408fa16a6b7ba378436194e456",
+   "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+   "warnings": 0
+  },
+  "hookdump": {
+   "source_digest": "f778019133d574cd6a642f878efde75aabd2c4d21bae41edd61e9047811efc8c",
+   "binary_sha256": "a4a2d502ea00b5ecdccd9e247214e08d5d95d235bb51bb04be24290d9dca40ca",
+   "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+   "warnings": 0
+  }
+ },
+ "evaluator": {
+  "path": "campaigns/minimax-h3-native-m5ultra-stage2/evidence/vae_gate_eval.py",
+  "sha256": "aa3739244631b3108b012daca8a94b708736bd4666a78c4f23ae71036968170f"
+ },
+ "dump_equivalence": {
+  "cell": "m4-water-107",
+  "hook_only_line_equal": true,
+  "hook_only_frames_digest_equal": true,
+  "hook_only_frames_equal_capture": true,
+  "hook_only_pcm_equal_capture": true
+ },
+ "cells": {
+  "m4-water-107": {
+   "video_sha256": "c15eb7529ed28174a74efd395011aba68f7bb9725b73535fd05df2b365ddd787",
+   "video_n": 3096576,
+   "audio_sha256": "3416f37bfb37a0f2e783d240eb842b9a9fbdff2a228bb1656e4bd041c7f23a74",
+   "audio_n": 11392,
+   "line": "h3 latent: video=c15eb7529ed28174a74efd395011aba68f7bb9725b73535fd05df2b365ddd787 n=3096576 audio=3416f37bfb37a0f2e783d240eb842b9a9fbdff2a228bb1656e4bd041c7f23a74 n=11392",
+   "source_run": "/Users/infini-studio/Research/minimax-h3-vae-gate/runs/hookdump-m4-water-107",
+   "real_s": 546.05,
+   "frames_digest": "8072c89f9e6c5a93b02dc2d1610130c4a6747a888c5b292d175c7a5cc9f63091",
+   "frames_equal_capture": true,
+   "pcm_equal_capture": true,
+   "latent_dir": "/Users/infini-studio/Research/minimax-h3-vae-gate/latents/m4-water-107",
+   "latent_files": {
+    "audio.f32": "3416f37bfb37a0f2e783d240eb842b9a9fbdff2a228bb1656e4bd041c7f23a74",
+    "meta.json": "bf664ba2422f9c7f55d9db5cbbf30b1f5c33f6bd9fe91c86450906acdafa753a",
+    "video.f32": "c15eb7529ed28174a74efd395011aba68f7bb9725b73535fd05df2b365ddd787"
+   },
+   "meta": {
+    "video_count": 3096576,
+    "audio_count": 11392,
+    "video_t": 32,
+    "audio_t": 178,
+    "latent_h": 48,
+    "latent_w": 84
+   }
+  },
+  "s1-establish": {
+   "video_sha256": "7bef36a456f38d0742fd32664516a14001e68f7c0447b563a31427b2e990461c",
+   "video_n": 301056,
+   "audio_sha256": "69be3843a5572748ab531392b36edfb564586b9bb2bd8bcd830d980ee4be1532",
+   "audio_n": 2368,
+   "line": "h3 latent: video=7bef36a456f38d0742fd32664516a14001e68f7c0447b563a31427b2e990461c n=301056 audio=69be3843a5572748ab531392b36edfb564586b9bb2bd8bcd830d980ee4be1532 n=2368",
+   "source_run": "/Users/infini-studio/Research/minimax-h3-vae-gate/runs/hookdump-s1-establish",
+   "real_s": 40.44,
+   "frames_digest": "106735d50d80d762787d51cb1a8c766531a0a01193ed2c51a7ee9405e6509108",
+   "frames_equal_capture": true,
+   "pcm_equal_capture": true,
+   "latent_dir": "/Users/infini-studio/Research/minimax-h3-vae-gate/latents/s1-establish",
+   "latent_files": {
+    "audio.f32": "69be3843a5572748ab531392b36edfb564586b9bb2bd8bcd830d980ee4be1532",
+    "meta.json": "3b00fb7627820f7773fbd4a0b0f7b652b95d13148f0b18e3009d68aed702b493",
+    "video.f32": "7bef36a456f38d0742fd32664516a14001e68f7c0447b563a31427b2e990461c"
+   },
+   "meta": {
+    "video_count": 301056,
+    "audio_count": 2368,
+    "video_t": 7,
+    "audio_t": 37,
+    "latent_h": 32,
+    "latent_w": 56
+   }
+  },
+  "s2-conflict": {
+   "video_sha256": "bb972ad402f8eb38cf6f673c3cef3990d4f6a62931f7ad67ca07e1fb64a10a8a",
+   "video_n": 301056,
+   "audio_sha256": "a69f7f556b95e260c1289ca7af71051cde740e8c90cee03cc9faad28b6f25dda",
+   "audio_n": 2368,
+   "line": "h3 latent: video=bb972ad402f8eb38cf6f673c3cef3990d4f6a62931f7ad67ca07e1fb64a10a8a n=301056 audio=a69f7f556b95e260c1289ca7af71051cde740e8c90cee03cc9faad28b6f25dda n=2368",
+   "source_run": "/Users/infini-studio/Research/minimax-h3-vae-gate/runs/hookdump-s2-conflict",
+   "real_s": 46.71,
+   "frames_digest": "4803b96fb45b809848b0db32b14be15f86835b16e66919988cd37defb1072166",
+   "frames_equal_capture": true,
+   "pcm_equal_capture": true,
+   "latent_dir": "/Users/infini-studio/Research/minimax-h3-vae-gate/latents/s2-conflict",
+   "latent_files": {
+    "audio.f32": "a69f7f556b95e260c1289ca7af71051cde740e8c90cee03cc9faad28b6f25dda",
+    "meta.json": "3b00fb7627820f7773fbd4a0b0f7b652b95d13148f0b18e3009d68aed702b493",
+    "video.f32": "bb972ad402f8eb38cf6f673c3cef3990d4f6a62931f7ad67ca07e1fb64a10a8a"
+   },
+   "meta": {
+    "video_count": 301056,
+    "audio_count": 2368,
+    "video_t": 7,
+    "audio_t": 37,
+    "latent_h": 32,
+    "latent_w": 56
+   }
+  },
+  "s3-intervene": {
+   "video_sha256": "97319802c8d3b5a9135c8dc029318b75b0564fcb4d29eb986bd6dd96f6a0b98f",
+   "video_n": 301056,
+   "audio_sha256": "7c299929bf4a31d06919dbb0bde189f9e9366172e2e47dff63f83df127faebe2",
+   "audio_n": 2368,
+   "line": "h3 latent: video=97319802c8d3b5a9135c8dc029318b75b0564fcb4d29eb986bd6dd96f6a0b98f n=301056 audio=7c299929bf4a31d06919dbb0bde189f9e9366172e2e47dff63f83df127faebe2 n=2368",
+   "source_run": "/Users/infini-studio/Research/minimax-h3-vae-gate/runs/hookdump-s3-intervene",
+   "real_s": 46.65,
+   "frames_digest": "e96473fd581005c95f0b8b5bff54776c316a7b2cb83621dcdb5a964f9a522536",
+   "frames_equal_capture": true,
+   "pcm_equal_capture": true,
+   "latent_dir": "/Users/infini-studio/Research/minimax-h3-vae-gate/latents/s3-intervene",
+   "latent_files": {
+    "audio.f32": "7c299929bf4a31d06919dbb0bde189f9e9366172e2e47dff63f83df127faebe2",
+    "meta.json": "3b00fb7627820f7773fbd4a0b0f7b652b95d13148f0b18e3009d68aed702b493",
+    "video.f32": "97319802c8d3b5a9135c8dc029318b75b0564fcb4d29eb986bd6dd96f6a0b98f"
+   },
+   "meta": {
+    "video_count": 301056,
+    "audio_count": 2368,
+    "video_t": 7,
+    "audio_t": 37,
+    "latent_h": 32,
+    "latent_w": 56
+   }
+  },
+  "s4-water": {
+   "video_sha256": "1604b5b2a0f7b7c65428b7c805c424d3ca83e802d5b138c9ee8f851bd0dce955",
+   "video_n": 677376,
+   "audio_sha256": "fef08752a0c1f2a1037c2daa8772ef9ee5e39be912e029ed2ad4e24d71686b7c",
+   "audio_n": 2368,
+   "line": "h3 latent: video=1604b5b2a0f7b7c65428b7c805c424d3ca83e802d5b138c9ee8f851bd0dce955 n=677376 audio=fef08752a0c1f2a1037c2daa8772ef9ee5e39be912e029ed2ad4e24d71686b7c n=2368",
+   "source_run": "/Users/infini-studio/Research/minimax-h3-vae-gate/runs/hookdump-s4-water",
+   "real_s": 89.35,
+   "frames_digest": "d42f6c77d57011c8c97b4ae4a1cb9791882f917290210f2e18a210aa286be5b5",
+   "frames_equal_capture": true,
+   "pcm_equal_capture": true,
+   "latent_dir": "/Users/infini-studio/Research/minimax-h3-vae-gate/latents/s4-water",
+   "latent_files": {
+    "audio.f32": "fef08752a0c1f2a1037c2daa8772ef9ee5e39be912e029ed2ad4e24d71686b7c",
+    "meta.json": "f5ac6a4b778ab57847adf18050fa171d38c72259ffe8ba3e0d96af5e2e98ce18",
+    "video.f32": "1604b5b2a0f7b7c65428b7c805c424d3ca83e802d5b138c9ee8f851bd0dce955"
+   },
+   "meta": {
+    "video_count": 677376,
+    "audio_count": 2368,
+    "video_t": 7,
+    "audio_t": 37,
+    "latent_h": 48,
+    "latent_w": 84
+   }
+  },
+  "s5-realize": {
+   "video_sha256": "a6e8e2ab6b4a4c787b88ec855bbdda6f1652a1b5267937c2260de0148391cb0b",
+   "video_n": 301056,
+   "audio_sha256": "d0c79631d1cacace1067b7e2b89d673d721bc5728e6deea46759e194a686525d",
+   "audio_n": 2368,
+   "line": "h3 latent: video=a6e8e2ab6b4a4c787b88ec855bbdda6f1652a1b5267937c2260de0148391cb0b n=301056 audio=d0c79631d1cacace1067b7e2b89d673d721bc5728e6deea46759e194a686525d n=2368",
+   "source_run": "/Users/infini-studio/Research/minimax-h3-vae-gate/runs/hookdump-s5-realize",
+   "real_s": 47.12,
+   "frames_digest": "77d1cd4e6585692b29b466661a0068a0fd8936cd2161d8c9106d7dad35aadc36",
+   "frames_equal_capture": true,
+   "pcm_equal_capture": true,
+   "latent_dir": "/Users/infini-studio/Research/minimax-h3-vae-gate/latents/s5-realize",
+   "latent_files": {
+    "audio.f32": "d0c79631d1cacace1067b7e2b89d673d721bc5728e6deea46759e194a686525d",
+    "meta.json": "3b00fb7627820f7773fbd4a0b0f7b652b95d13148f0b18e3009d68aed702b493",
+    "video.f32": "a6e8e2ab6b4a4c787b88ec855bbdda6f1652a1b5267937c2260de0148391cb0b"
+   },
+   "meta": {
+    "video_count": 301056,
+    "audio_count": 2368,
+    "video_t": 7,
+    "audio_t": 37,
+    "latent_h": 32,
+    "latent_w": 56
+   }
+  },
+  "s6-night": {
+   "video_sha256": "20e92808d5a2a8f1b4d7aedd1c5aef97bb36e61502fbf153402d254c83ec6f16",
+   "video_n": 301056,
+   "audio_sha256": "35341b8c634aeb3a41e24aecdb96e0988e79ca1903b9980f0549d94d276ac1be",
+   "audio_n": 2368,
+   "line": "h3 latent: video=20e92808d5a2a8f1b4d7aedd1c5aef97bb36e61502fbf153402d254c83ec6f16 n=301056 audio=35341b8c634aeb3a41e24aecdb96e0988e79ca1903b9980f0549d94d276ac1be n=2368",
+   "source_run": "/Users/infini-studio/Research/minimax-h3-vae-gate/runs/hookdump-s6-night",
+   "real_s": 47.26,
+   "frames_digest": "677aefa2fc883d693b1dc2318ec44a528748e203b6d11ba1b045283accb581b1",
+   "frames_equal_capture": true,
+   "pcm_equal_capture": true,
+   "latent_dir": "/Users/infini-studio/Research/minimax-h3-vae-gate/latents/s6-night",
+   "latent_files": {
+    "audio.f32": "35341b8c634aeb3a41e24aecdb96e0988e79ca1903b9980f0549d94d276ac1be",
+    "meta.json": "3b00fb7627820f7773fbd4a0b0f7b652b95d13148f0b18e3009d68aed702b493",
+    "video.f32": "20e92808d5a2a8f1b4d7aedd1c5aef97bb36e61502fbf153402d254c83ec6f16"
+   },
+   "meta": {
+    "video_count": 301056,
+    "audio_count": 2368,
+    "video_t": 7,
+    "audio_t": 37,
+    "latent_h": 32,
+    "latent_w": 56
+   }
+  }
+ },
+ "pending": [
+  "p4-water-362 (one 78.5-min full run after calibration part A passes; rule section 4 / 6.2)"
+ ]
+}

@@ -557,6 +557,31 @@ The floor checklist is LLM-shaped. This target maps onto it as follows.
     cap anyway. It cannot halt productive work here.
   - A controller fix (count archive_only measurement tasks as non-outcomes) is infra, the owner's call.
 
+- **2026-11-29T05:46Z: owner freeze commit `e7ba33d0` landed.** Two byte-identical runs, smoke PASS; capture and
+  reference store hold p4-water-362 (362 frames).
+  - Owner: both C1 = 100× and the p362-noise close stand.
+  - The rule is frozen at `e7ba33d0`: sha256 `8467394c…`, identical at `0d561a23`, `e7ba33d0` and the working tree.
+    Record: `VAE-GATE-RULE-20261129.FROZEN.md`.
+  - The stop-counter accounting is unchanged for this stage, by owner ruling, and recorded in the closure report.
+- **Watcher defect (owner flagged), found and fixed.**
+  - zsh's builtin `echo` expands the `\n` escapes inside the status JSON's event summaries, so `json.load` failed
+    ("Invalid control character") once the first verify event existed.
+  - The parse-failure branch then `continue`d past both the freeze-commit check and the timeout, so every watcher
+    looped silently. Event notices reached the manager through the supervisor's tmux injections instead.
+  - Fix: `printf '%s'`; the commit and timeout checks moved before the status parse; exit after 5 consecutive parse
+    failures. Self-tested: the commit trigger fires on `e7ba33d0`, and the status parse works.
+- **§5 hook written** (manager; 33 added lines in h3.c at the pinned site, CommonCrypto, no banned constructs).
+  - Hook-only tree = the pinned blob: build `bf145f82`, source `7d2cf3cc`.
+  - Hook+dump tree (env-gated `H3_DIAG_LATENT_DUMP`, diagnostic only): build `a4a2d502`, source `f7780191`.
+  - Both have 0 warnings, under `~/Research/minimax-h3-vae-gate/`.
+- **§4 reference runs (manager, running):** hook+dump on m4 and s1–s6, then hook-only on m4 (dump equivalence).
+  Each is checked for frames and PCM equal to the capture, one digest line, and dump bytes that hash to the line.
+- **Pinned evaluator** `evidence/vae_gate_eval.py` (stdlib, runs on the judge's Python 3.9).
+  - Identity on m4: MSE 0 over 107 frames in 7.8 s.
+  - Synthetic test: a ±2 offset on one frame gives MSE exactly 4.0 at the right index.
+- **`vae-gate-calibration-a`** (part A: m4 + s1–s6) is drafted and validated. It dispatches once the reference runs
+  pass.
+
 ## Spend
 
 Members: flash = DeepSeek V4.1 Flash. Flows: rl = ralph_loop, rlar = rlar.

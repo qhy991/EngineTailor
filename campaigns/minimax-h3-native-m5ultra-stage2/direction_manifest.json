@@ -1,6 +1,6 @@
 {
   "policy_version": 1,
-  "revision": 235,
+  "revision": 236,
   "memory_snapshot_sha256": "08c2f56a324932a305ad73e09087d6dace01f4f75a7b271390f990240e3f8c06",
   "memory_inventory": {
     "g17d-cross-die-handoff-needs-coherent-device": {
@@ -3050,7 +3050,7 @@
       "updated_utc": "2026-11-28T15:39:25Z"
     },
     "small-levers-bundle": {
-      "status": "blocked",
+      "status": "eligible",
       "origin": "manager_profile_hypothesis",
       "source_refs": [
         "campaigns/minimax-h3-native-m5ultra/evidence/kernel-census-a/worker-RESULT.md (video VAE decode 86.1% MPSGraph linear); enginetailor/models/minimax_h3/vendor/h3c/h3_video_vae.c"
@@ -3060,12 +3060,11 @@
       "headroom_citation": "campaigns/minimax-h3-native-m5ultra-stage2/evidence/VAE-CEILING-RULE-20261128.md (decoder profile lines at s2/m4/p362; m4 census VAE window 95.7% MPSGraph, idle ~0)",
       "evaluated_against_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
       "reason_code": "IMPLEMENTATION_BLOCKED",
-      "reason": "VAE decode ceiling measured under the pre-registered rule (VAE-CEILING-RULE-20261128.md): V 1.0725 PASS; C_meas(m4) 6.608% (C_peak 7.892%), C_meas(p362) 2.696% (3.220%); >= 2% so the rule returns 'report to the owner and discuss a gate'. Blocked on the owner's gate ruling; a BF16 route is non-byte-identical and needs a post-DiT gate plus the p362 freeze for any admission",
+      "reason": "Owner ruling 2026-11-29: open the post-DiT VAE gate route (one candidate, one admission); gate rule frozen at e7ba33d0 (VAE-GATE-RULE-20261129.md, sha256 8467394c); calibration part A is the go/no-go",
       "mechanism": null,
-      "reopen_trigger": "Owner rules on a post-DiT video VAE decode gate (design, controls, judge wiring) for a BF16 MPSGraph decoder route",
+      "reopen_trigger": "Owner gate ruling given 2026-11-29 (unblocked)",
       "evidence_paths": [
-        "runs/vae-decode-ceiling-a/RESULT.md",
-        "campaigns/minimax-h3-native-m5ultra-stage2/evidence/VAE-CEILING-RULE-20261128.md"
+        "campaigns/minimax-h3-native-m5ultra-stage2/evidence/VAE-GATE-RULE-20261129.FROZEN.md"
       ],
       "dependencies": [
         "m4-kernel-census",
@@ -3173,9 +3172,37 @@
             "vae-decode-ceiling-a"
           ],
           "updated_utc": "2026-11-28T23:02:46Z"
+        },
+        {
+          "status": "blocked",
+          "origin": "manager_profile_hypothesis",
+          "source_refs": [
+            "campaigns/minimax-h3-native-m5ultra/evidence/kernel-census-a/worker-RESULT.md (video VAE decode 86.1% MPSGraph linear); enginetailor/models/minimax_h3/vendor/h3c/h3_video_vae.c"
+          ],
+          "hypothesis": "The video VAE decoder at production shapes is GPU-bound FP32 MPSGraph math (m4: 53.24 s GPU wait of a 58.21 s decoder wall; p362: 186.5 of 190.6 s), so routing its linears and SDPA to BF16 MPSGraph at measured rates saves C_meas(m4) >= 2% of the m4 run (manager forecast 4-7%)",
+          "falsifier": "C_meas(m4) < 2.0% under the pre-registered rule (BF16 MPSGraph not materially faster than FP32 at the exact decoder shapes), or the FP32 reconstruction misses the measured GPU wait by more than 10% (rule void)",
+          "headroom_citation": "campaigns/minimax-h3-native-m5ultra-stage2/evidence/VAE-CEILING-RULE-20261128.md (decoder profile lines at s2/m4/p362; m4 census VAE window 95.7% MPSGraph, idle ~0)",
+          "evaluated_against_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
+          "reason_code": "IMPLEMENTATION_BLOCKED",
+          "reason": "VAE decode ceiling measured under the pre-registered rule (VAE-CEILING-RULE-20261128.md): V 1.0725 PASS; C_meas(m4) 6.608% (C_peak 7.892%), C_meas(p362) 2.696% (3.220%); >= 2% so the rule returns 'report to the owner and discuss a gate'. Blocked on the owner's gate ruling; a BF16 route is non-byte-identical and needs a post-DiT gate plus the p362 freeze for any admission",
+          "mechanism": null,
+          "reopen_trigger": "Owner rules on a post-DiT video VAE decode gate (design, controls, judge wiring) for a BF16 MPSGraph decoder route",
+          "evidence_paths": [
+            "runs/vae-decode-ceiling-a/RESULT.md",
+            "campaigns/minimax-h3-native-m5ultra-stage2/evidence/VAE-CEILING-RULE-20261128.md"
+          ],
+          "dependencies": [
+            "m4-kernel-census",
+            "oracle-gate-calibration"
+          ],
+          "subsumed_by": null,
+          "task_slugs": [
+            "vae-decode-ceiling-a"
+          ],
+          "updated_utc": "2026-11-28T23:04:19Z"
         }
       ],
-      "updated_utc": "2026-11-28T23:04:19Z"
+      "updated_utc": "2026-11-29T07:03:21Z"
     },
     "nax-flash-attention-kernel": {
       "status": "tested_stop",

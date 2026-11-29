@@ -1,0 +1,33 @@
+{
+ "schema_version": 2,
+ "task_path": "campaigns/minimax-h3-native-m5ultra-stage2/tasks/vae-gate-calibration-a.md",
+ "task_slug": "vae-gate-calibration-a",
+ "direction_id": "small-levers-bundle",
+ "base_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
+ "purpose": "diagnostic",
+ "hypothesis": "On fixed latents the video VAE decode is a one-shot map, so faithful FP32 reorder (p1) sits at or near the 60 dB floor while per-tensor int8/4-bit weights and a skipped layer are 20+ dB worse; real BF16 MPSGraph numerics (k2, op rel-L2 ~0.5%) land between, under the geometric-mean bar on m4 and on every 22-frame cell. Manager forecast: C1 likely (int8 per-tensor weights on 2048-wide linears are crude), C2 uncertain (BF16 accumulation through 36 residual layers may approach n1), so G-continue probability ~45%.",
+ "measurement_boundary": "decode-only runs on manager-dumped reference latents (m4 + six 22-frame cells): V0 incumbent zero floor on every cell; m4 controls p1, n1, n2, n3, k2 x2, k1, p2, p3; s-cells n1, n2, n3, k2; pinned stdlib evaluator for MSE; op-level V5 class checks at one m4 tile",
+ "state_protocol": "fresh process per run through runner.run_cell under the shared Metal lock; decode-only from manager latents (full-run fallback allowed); byte-exact zero floor and k2 determinism before any statistic",
+ "metric_name": "m4_generate_s",
+ "expected_gain_percent": null,
+ "cost_minutes": {
+  "worker": 360,
+  "verification": 5
+ },
+ "falsifier": "C1, C2 or C3 fails under the frozen rule (route closes), or V fails twice (instrument not established, close)",
+ "selection_reason": "Owner constraint 1: the gate's calibration is the go/no-go and runs before any candidate; it is about 1-1.5 GPU h against the about 18 GPU h the whole route would cost.",
+ "alternatives": [
+  {
+   "option": "Dispatch the BF16 decoder candidate and calibrate in parallel",
+   "reason_not_selected": "owner constraint: the candidate is not dispatched on the assumption that calibration passes"
+  },
+  {
+   "option": "Calibrate on full runs only",
+   "reason_not_selected": "about 9 min per m4 control instead of about 1.2 min; kept as the rule's fallback"
+  }
+ ],
+ "evidence_paths": [
+  "campaigns/minimax-h3-native-m5ultra-stage2/evidence/VAE-GATE-RULE-20261129.md",
+  "runs/vae-decode-ceiling-a/RESULT.md"
+ ]
+}
