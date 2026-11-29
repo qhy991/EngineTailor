@@ -64,6 +64,19 @@ The 896×512 prefix/loop split does not transfer to these shapes.
 **Exact headroom.** Glue is 1% of the step and already fused; idle is ≈ 0; GEMMs run at 92% of peak and cannot be
 re-tiled exactly; SDPA cannot be changed exactly; fixed costs are < 1% of p362. No exact lever clears noise.m4.
 
+## Risk posture (owner, 2026-11-29; recorded whichever way this ends)
+
+- Every change admitted in stages 1 and 2 is **bit-exact**: frames and PCM are byte-identical to the frozen capture.
+  That is what makes stage 1's −28.66% shippable with zero quality risk.
+- **The owner's decision.** On 2026-11-29 the owner deliberately opened a **non-byte-identical** change class, video
+  VAE decoder numerics only, after the DiT.
+  - The trade: a measured ceiling of 6.61% of m4 and **2.70% of p362**, for giving up bit-exactness on the video
+    frames.
+  - The DiT latents and the PCM stay byte-identical.
+  - This is a risk-posture change, not a measurement change.
+- **The gate:** `evidence/VAE-GATE-RULE-20261129.md`, fresh-reviewed and frozen before calibration.
+- **Hard cap:** one candidate, one admission, no retry.
+
 ## Not done, and why
 
 - **R2/R3 seed re-scores, A/A noise, and Q's stage-end anchor.** Every admission and anchor trial is refused until

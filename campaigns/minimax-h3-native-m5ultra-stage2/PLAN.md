@@ -521,6 +521,42 @@ The floor checklist is LLM-shaped. This target maps onto it as follows.
   - `small-levers-bundle` → blocked on the owner ruling. Review recorded (supported).
   - The forecast held; the owner's negative prior did not, for the reason pre-stated in the rule.
 
+- **2026-11-29T02:15Z: owner ruling, open the gate route.** Constraints:
+  1. The gate's calibration is the go/no-go. The candidate is not dispatched on the assumption that it passes.
+  2. The rule is pre-registered and fresh-reviewed, and states that this is the first non-byte-identical change
+     class.
+  3. One candidate, one admission, no retry.
+  4. The freeze comes first; no admission work before it.
+
+  The risk-posture change is recorded in `CLOSURE-REPORT.md`.
+- **Owner freeze attempts v1–v3 (10:11–10:12 CST) aborted on the supervisor's own precondition.**
+  - The worktree `~/Research/et-freeze-p362-wt` (main `ad2c1489`, with the vendor tree pinned to baseline) already
+    holds the `p4-water-362` insert in `h3-cases.json` (`f079ee05`).
+  - The check compares that file with the capture's `cases_sha256` (`e080308f`, the pre-insert file).
+  - No GPU was spent. Reported to the owner; the worktree is untouched.
+- **Gate rule.**
+  - r1 drafted, then a fresh opus review: APPROVE WITH CHANGES, 14 edits (`VAE-GATE-RULE-20261129-REVIEW-opus.md`).
+  - r2 applies all of them.
+  - Manager choices: **C1 = 100× in MSE (20 dB)**, since M4's ≥ 1069× is an amplitude ratio; the production-gain
+    floor C_meas(p362) ≥ 1.5 × noise.p362 is adopted; the A1 digests stay frozen (no extra admission-neutral
+    trial).
+  - A diff-only r2 check is running.
+  - Calibration dispatches only after r2 is approved and frozen **and** the freeze commit lands: freeze.py takes no
+    Metal lock, and C3 needs the p362 capture.
+- **Counter accounting (owner flag), checked.**
+  - `stops 1 / consecutive_stops 1` came from `vae-decode-ceiling-a`, the only diagnostic whose normal archive
+    succeeded. `merge.py::_count_archived_outcome` bumps a STOP for every archived task whose verdict is not a
+    verified WIN/ENABLE, and read-only diagnostics must declare `verdict: STOP`.
+  - The five earlier diagnostics failed their normal archive on size limits and were archived evidence-only
+    (`archive-retained`, outcome not counted).
+  - So the same task class counts or not depending on archive size. That is an accident of the code, not my
+    intent.
+  - At 3, the campaign goes to `replan_required`, not to a terminal state: dispatch blocks until `resume-replan` with
+    evidence, which resets the counter.
+  - In the current plan: calibration → 2; the candidate either resets it (WIN/ENABLE) or ends the stage under the
+    cap anyway. It cannot halt productive work here.
+  - A controller fix (count archive_only measurement tasks as non-outcomes) is infra, the owner's call.
+
 ## Spend
 
 Members: flash = DeepSeek V4.1 Flash. Flows: rl = ralph_loop, rlar = rlar.
