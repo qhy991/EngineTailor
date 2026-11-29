@@ -1,0 +1,12 @@
+{
+  "id": 153,
+  "ts": "2026-11-28T06:38:26Z",
+  "type": "memory_classified",
+  "slug": "-",
+  "verdict": "UNKNOWN",
+  "gate": "n/a",
+  "summary": "recipe prestage-across-the-guard-drain -> not_applicable: Precondition false: h3 denoise and VAE stages are not host-launch-bound (host encode <= 0.05 s per denoise run of 20 submissions; video VAE decoder encode 0.05 s over 8 submissions, phase0-baseline.md), so graph-capture/host-hoist headroom is absent",
+  "artifacts": [
+    "campaigns/minimax-h3-native-m5ultra-stage2/evidence/recipe-classification.md"
+  ]
+}

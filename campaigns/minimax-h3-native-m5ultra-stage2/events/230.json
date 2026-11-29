@@ -1,0 +1,10 @@
+{
+  "id": 230,
+  "ts": "2026-11-28T15:42:12Z",
+  "type": "archived",
+  "slug": "oracle-gate-determinism-a",
+  "verdict": "UNKNOWN",
+  "gate": "n/a",
+  "summary": "evidence-only archive (archived=True; outcome not counted; directions unchanged): Read-only G1, verify red by construction; store v1 materialized and verified (campaigns/minimax-h3-native-m5ultra-stage2/evidence/oracle-gate-determinism-a/STOR",
+  "artifacts": []
+}

@@ -1,0 +1,12 @@
+{
+  "id": 42,
+  "ts": "2026-11-28T06:38:19Z",
+  "type": "memory_classified",
+  "slug": "-",
+  "verdict": "UNKNOWN",
+  "gate": "n/a",
+  "summary": "recipe decode-attention-context-bucket-graph -> not_applicable: LLM token-loop mechanism (decode/prefill/KV/MTP/speculative/GDN/MoE); the target is a single-shot 20-step video+audio DiT with no token decode loop; also CUDA/sm_xx mechanism (CUDA graphs, cuBLASLt/Triton/FlashInfer/DeepGEMM, FP8 tensor cores)",
+  "artifacts": [
+    "campaigns/minimax-h3-native-m5ultra-stage2/evidence/recipe-classification.md"
+  ]
+}

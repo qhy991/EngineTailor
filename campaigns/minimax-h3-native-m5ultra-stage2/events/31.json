@@ -1,0 +1,12 @@
+{
+  "id": 31,
+  "ts": "2026-11-28T06:38:19Z",
+  "type": "memory_classified",
+  "slug": "-",
+  "verdict": "UNKNOWN",
+  "gate": "n/a",
+  "summary": "recipe closure-inventory-reachability-probe -> not_applicable: Python/JIT dependency-closure inventory; the h3 engine is one vendored C binary built by the pinned lane build.py",
+  "artifacts": [
+    "campaigns/minimax-h3-native-m5ultra-stage2/evidence/recipe-classification.md"
+  ]
+}

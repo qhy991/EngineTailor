@@ -1,0 +1,13 @@
+{
+  "id": 236,
+  "ts": "2026-11-28T23:02:44Z",
+  "type": "verify_fail",
+  "slug": "vae-decode-ceiling-a",
+  "verdict": "STOP",
+  "gate": "FAIL",
+  "summary": "verify RED: ssion\nindependent_receipt=campaigns/minimax-h3-native-m5ultra-stage2/independent-verification/vae-decode-ceiling-a/20261128T230244.234016Z-4f7e26d2/receipt.json",
+  "artifacts": [
+    "campaigns/minimax-h3-native-m5ultra-stage2/memory-hooks/verify-vae-decode-ceiling-a-2026-11-28T22-52-05Z-verify_fail.md"
+  ],
+  "memory_note": "campaigns/minimax-h3-native-m5ultra-stage2/memory-hooks/verify-vae-decode-ceiling-a-2026-11-28T22-52-05Z-verify_fail.md"
+}

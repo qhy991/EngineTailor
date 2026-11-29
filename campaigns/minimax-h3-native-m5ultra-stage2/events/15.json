@@ -1,0 +1,12 @@
+{
+  "id": 15,
+  "ts": "2026-11-28T06:38:18Z",
+  "type": "memory_classified",
+  "slug": "-",
+  "verdict": "UNKNOWN",
+  "gate": "n/a",
+  "summary": "recipe attention-effective-tflops-prices-the-kernel-route -> relevant: Census/measurement discipline on the same g17d host: price attention and GEMMs by effective throughput at production N, cross-check dispatch counts, record profiler evidence, run probes under the shared lock without nesting leases",
+  "artifacts": [
+    "campaigns/minimax-h3-native-m5ultra-stage2/evidence/recipe-classification.md"
+  ]
+}

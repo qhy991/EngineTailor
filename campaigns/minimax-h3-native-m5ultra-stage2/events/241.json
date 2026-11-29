@@ -1,0 +1,20 @@
+{
+  "id": 241,
+  "ts": "2026-11-29T08:16:31Z",
+  "type": "escalated",
+  "slug": "vae-gate-calibration-a",
+  "verdict": "STOP",
+  "gate": "FAIL",
+  "summary": "FAIL / gate red \u2014 no merge (archived=False)",
+  "artifacts": [
+    "enginetailor-vae-gate-calibration-a/RESULT.md",
+    "runs/vae-gate-calibration-a/"
+  ],
+  "default_on": false,
+  "metric_delta": {
+    "name": "m4_generate_s",
+    "before": null,
+    "after": null,
+    "direction": "lower"
+  }
+}

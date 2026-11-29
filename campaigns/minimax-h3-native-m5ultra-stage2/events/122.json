@@ -1,0 +1,12 @@
+{
+  "id": 122,
+  "ts": "2026-11-28T06:38:24Z",
+  "type": "memory_classified",
+  "slug": "-",
+  "verdict": "UNKNOWN",
+  "gate": "n/a",
+  "summary": "recipe mlx-quantized-kv-cache-is-dequant-bound -> not_applicable: MLX-runtime mechanism (mx.compile, lazy graph, MLX allocator/commit policy); h3.c drives Metal directly with its own buffers, MPSGraph caches and command buffers, no MLX",
+  "artifacts": [
+    "campaigns/minimax-h3-native-m5ultra-stage2/evidence/recipe-classification.md"
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "id": 227,
+  "ts": "2026-11-28T15:41:53Z",
+  "type": "escalated",
+  "slug": "oracle-gate-calibration-a",
+  "verdict": "STOP",
+  "gate": "FAIL",
+  "summary": "ESCALATE (human): merge refused: independent verification is not green",
+  "artifacts": [
+    "enginetailor-oracle-gate-calibration-a/RESULT.md",
+    "runs/oracle-gate-calibration-a/"
+  ],
+  "default_on": false,
+  "metric_delta": {
+    "name": "m2_velocity_rel_l2_max_over_steps",
+    "before": 0.0,
+    "after": 0.03154,
+    "direction": "lower"
+  }
+}

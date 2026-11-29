@@ -1,0 +1,12 @@
+{
+  "id": 11,
+  "ts": "2026-11-28T06:38:18Z",
+  "type": "memory_classified",
+  "slug": "-",
+  "verdict": "UNKNOWN",
+  "gate": "n/a",
+  "summary": "recipe ane-program-paced-load-avoids-swapout -> not_applicable: No swap pressure: peak footprint 40.8 GB at p362 of 96 GB; and ANE-program specific",
+  "artifacts": [
+    "campaigns/minimax-h3-native-m5ultra-stage2/evidence/recipe-classification.md"
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "id": 225,
+  "ts": "2026-11-28T15:41:53Z",
+  "type": "escalated",
+  "slug": "oracle-gate-determinism-a",
+  "verdict": "STOP",
+  "gate": "FAIL",
+  "summary": "ESCALATE (human): merge refused: independent verification is not green",
+  "artifacts": [
+    "enginetailor-oracle-gate-determinism-a/RESULT.md",
+    "runs/oracle-gate-determinism-a/"
+  ],
+  "default_on": false,
+  "metric_delta": {
+    "name": "m4_generate_s",
+    "before": 560.45,
+    "after": 708.97,
+    "direction": "lower"
+  }
+}

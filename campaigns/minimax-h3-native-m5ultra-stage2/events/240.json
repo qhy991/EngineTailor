@@ -1,0 +1,13 @@
+{
+  "id": 240,
+  "ts": "2026-11-29T08:16:30Z",
+  "type": "verify_fail",
+  "slug": "vae-gate-calibration-a",
+  "verdict": "STOP",
+  "gate": "FAIL",
+  "summary": "verify RED: son\nindependent_receipt=campaigns/minimax-h3-native-m5ultra-stage2/independent-verification/vae-gate-calibration-a/20261129T081629.606305Z-3c0f5a8f/receipt.json",
+  "artifacts": [
+    "campaigns/minimax-h3-native-m5ultra-stage2/memory-hooks/verify-vae-gate-calibration-a-2026-11-29T07-24-44Z-verify_fail.md"
+  ],
+  "memory_note": "campaigns/minimax-h3-native-m5ultra-stage2/memory-hooks/verify-vae-gate-calibration-a-2026-11-29T07-24-44Z-verify_fail.md"
+}

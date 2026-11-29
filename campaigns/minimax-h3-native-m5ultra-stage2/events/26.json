@@ -1,0 +1,12 @@
+{
+  "id": 26,
+  "ts": "2026-11-28T06:38:19Z",
+  "type": "memory_classified",
+  "slug": "-",
+  "verdict": "UNKNOWN",
+  "gate": "n/a",
+  "summary": "recipe ceiling-estimates-expire-when-the-tip-moves -> relevant: Applies to the O3 bundle (video VAE decode 4.0% of p362, glue): exact glue fusion rules, VAE decode first-touch/tile evidence, re-pricing after the tip moves, local-vs-judge transfer, and the >=8-exact-run rule for added concurrent GPU work",
+  "artifacts": [
+    "campaigns/minimax-h3-native-m5ultra-stage2/evidence/recipe-classification.md"
+  ]
+}

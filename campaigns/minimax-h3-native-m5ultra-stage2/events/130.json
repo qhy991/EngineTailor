@@ -1,0 +1,12 @@
+{
+  "id": 130,
+  "ts": "2026-11-28T06:38:24Z",
+  "type": "memory_classified",
+  "slug": "-",
+  "verdict": "UNKNOWN",
+  "gate": "n/a",
+  "summary": "recipe mps-sdpa-shape-cache-retention -> not_applicable: One fixed shape per fresh process; no changing-KV shape churn for the MPS SDPA cache to retain",
+  "artifacts": [
+    "campaigns/minimax-h3-native-m5ultra-stage2/evidence/recipe-classification.md"
+  ]
+}

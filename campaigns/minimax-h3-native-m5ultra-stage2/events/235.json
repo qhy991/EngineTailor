@@ -1,0 +1,19 @@
+{
+  "id": 235,
+  "ts": "2026-11-28T23:02:43Z",
+  "type": "task_done",
+  "slug": "vae-decode-ceiling-a",
+  "verdict": "STOP",
+  "gate": "FAIL",
+  "summary": "Read-only op probe (no candidate, no kernel, no judge request): the video VAE decoder's FP32 MPSGraph ops at the exact production shapes (rows=2805) measured 1.09-6.63 ms/call in FP32 and 0.47-1.74 ms/call in BF16; a BF16 MPSGraph route would save 36.29 s of the m4 run, i.e. C_meas(m4)=6.61% (C_peak 7.89%) against the owner's 2.0% bar, so the rule returns 'report to the owner and discuss a gate'.",
+  "artifacts": [
+    "enginetailor-vae-decode-ceiling-a/RESULT.md"
+  ],
+  "default_on": false,
+  "metric_delta": {
+    "name": "c_meas_m4_pct",
+    "before": 0.0,
+    "after": 6.608,
+    "direction": "higher"
+  }
+}

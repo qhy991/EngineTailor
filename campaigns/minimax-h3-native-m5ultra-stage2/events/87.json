@@ -1,0 +1,12 @@
+{
+  "id": 87,
+  "ts": "2026-11-28T06:38:22Z",
+  "type": "memory_classified",
+  "slug": "-",
+  "verdict": "UNKNOWN",
+  "gate": "n/a",
+  "summary": "recipe inference-mode-view-metadata-not-storage-authority -> not_applicable: PyTorch-specific mechanism (autocast, inference-mode views, zeros_like strides); h3.c has no PyTorch",
+  "artifacts": [
+    "campaigns/minimax-h3-native-m5ultra-stage2/evidence/recipe-classification.md"
+  ]
+}

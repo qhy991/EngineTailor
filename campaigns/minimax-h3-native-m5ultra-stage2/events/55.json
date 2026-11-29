@@ -1,0 +1,12 @@
+{
+  "id": 55,
+  "ts": "2026-11-28T06:38:20Z",
+  "type": "memory_classified",
+  "slug": "-",
+  "verdict": "UNKNOWN",
+  "gate": "n/a",
+  "summary": "recipe error-ranked-neuron-split-across-ane-and-gpu -> not_applicable: FP16 ANE/CPU offload of DiT GEMM work: s2 census shows the int8 NAX GEMMs at ~221 of 236 TOPS and GEMM ~13% of a p362 run (two-term fit); a column split at ANE FP16 rates bounds the gain at <=2.8% of p362 before per-GEMM joins (200/step) and unified-memory contention, which the cited ANE recipes measured as consuming the trade; attention (~87%) cannot run on the ANE at N~116k. Reopen if GEMM rises above ~35% of p362 after an attention change",
+  "artifacts": [
+    "campaigns/minimax-h3-native-m5ultra-stage2/evidence/recipe-classification.md"
+  ]
+}

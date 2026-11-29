@@ -1,0 +1,20 @@
+{
+  "id": 224,
+  "ts": "2026-11-28T15:41:53Z",
+  "type": "escalated",
+  "slug": "m4-kernel-census-a",
+  "verdict": "STOP",
+  "gate": "FAIL",
+  "summary": "ESCALATE (human): merge refused: independent verification is not green",
+  "artifacts": [
+    "enginetailor-m4-kernel-census-a/RESULT.md",
+    "runs/m4-kernel-census-a/"
+  ],
+  "default_on": false,
+  "metric_delta": {
+    "name": "m4_denoise_step_ms",
+    "before": 23744.905,
+    "after": 23744.905,
+    "direction": "lower"
+  }
+}

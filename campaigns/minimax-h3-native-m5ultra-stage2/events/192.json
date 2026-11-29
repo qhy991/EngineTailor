@@ -1,0 +1,12 @@
+{
+  "id": 192,
+  "ts": "2026-11-28T06:38:28Z",
+  "type": "memory_classified",
+  "slug": "-",
+  "verdict": "UNKNOWN",
+  "gate": "n/a",
+  "summary": "recipe tile-major-dispatch-dedups-repeated-expert-reads -> not_applicable: LLM token-loop mechanism (decode/prefill/KV/MTP/speculative/GDN/MoE); the target is a single-shot 20-step video+audio DiT with no token decode loop",
+  "artifacts": [
+    "campaigns/minimax-h3-native-m5ultra-stage2/evidence/recipe-classification.md"
+  ]
+}

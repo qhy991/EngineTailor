@@ -1,0 +1,12 @@
+{
+  "id": 67,
+  "ts": "2026-11-28T06:38:21Z",
+  "type": "memory_classified",
+  "slug": "-",
+  "verdict": "UNKNOWN",
+  "gate": "n/a",
+  "summary": "recipe flux-vae-convolution-geometry-sm100 -> not_applicable: cuDNN SM100 convolution geometry; the h3 video VAE decode has no conv stage (stage-1 census: 86% MPSGraph linear, 0% conv)",
+  "artifacts": [
+    "campaigns/minimax-h3-native-m5ultra-stage2/evidence/recipe-classification.md"
+  ]
+}

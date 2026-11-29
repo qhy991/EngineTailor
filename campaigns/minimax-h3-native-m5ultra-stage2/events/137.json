@@ -1,0 +1,12 @@
+{
+  "id": 137,
+  "ts": "2026-11-28T06:38:25Z",
+  "type": "memory_classified",
+  "slug": "-",
+  "verdict": "UNKNOWN",
+  "gate": "n/a",
+  "summary": "recipe nax-banded-sliding-window-prefill-attention -> relevant: Same M5 Ultra NAX attention evidence: MLX steel/attn NAX kernel reached ~97 TF/s unmasked over 98k keys; simdgroup-MMA flash is MMA-bound; the faithful (non-bit-exact) acceptance precondition is what Layer O provides",
+  "artifacts": [
+    "campaigns/minimax-h3-native-m5ultra-stage2/evidence/recipe-classification.md"
+  ]
+}

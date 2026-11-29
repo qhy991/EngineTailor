@@ -1,0 +1,12 @@
+{
+  "id": 140,
+  "ts": "2026-11-28T06:38:25Z",
+  "type": "memory_classified",
+  "slug": "-",
+  "verdict": "UNKNOWN",
+  "gate": "n/a",
+  "summary": "recipe parity-seam-table-memoization -> not_applicable: h3 precomputes RoPE tables once per load (prepare_rope); no per-token seam to memoize",
+  "artifacts": [
+    "campaigns/minimax-h3-native-m5ultra-stage2/evidence/recipe-classification.md"
+  ]
+}

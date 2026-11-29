@@ -1,0 +1,12 @@
+{
+  "id": 139,
+  "ts": "2026-11-28T06:38:25Z",
+  "type": "memory_classified",
+  "slug": "-",
+  "verdict": "UNKNOWN",
+  "gate": "n/a",
+  "summary": "recipe packed-lookahead-eight-lane-gdn-port-contract -> not_applicable: LLM token-loop mechanism (decode/prefill/KV/MTP/speculative/GDN/MoE); the target is a single-shot 20-step video+audio DiT with no token decode loop",
+  "artifacts": [
+    "campaigns/minimax-h3-native-m5ultra-stage2/evidence/recipe-classification.md"
+  ]
+}

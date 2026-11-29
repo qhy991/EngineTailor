@@ -1,0 +1,14 @@
+{
+  "id": 228,
+  "ts": "2026-11-28T15:41:53Z",
+  "type": "escalated",
+  "slug": "oracle-gate-discriminators-a",
+  "verdict": "STOP",
+  "gate": "n/a",
+  "summary": "ESCALATE (human): commit pin validation failed: legacy/untrusted task record has no candidate_commit; independent verification must pin a fresh completion before merge",
+  "artifacts": [
+    "enginetailor-oracle-gate-discriminators-a/RESULT.md",
+    "runs/oracle-gate-discriminators-a/"
+  ],
+  "default_on": false
+}

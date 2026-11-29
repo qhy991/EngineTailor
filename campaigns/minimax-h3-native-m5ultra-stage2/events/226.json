@@ -1,0 +1,20 @@
+{
+  "id": 226,
+  "ts": "2026-11-28T15:41:53Z",
+  "type": "escalated",
+  "slug": "attn-kernel-substrate-a",
+  "verdict": "STOP",
+  "gate": "FAIL",
+  "summary": "ESCALATE (human): merge refused: independent verification is not green",
+  "artifacts": [
+    "enginetailor-attn-kernel-substrate-a/RESULT.md",
+    "runs/attn-kernel-substrate-a/"
+  ],
+  "default_on": false,
+  "metric_delta": {
+    "name": "attn_kernel_tf_per_s",
+    "before": 102.97,
+    "after": 30.81,
+    "direction": "higher"
+  }
+}

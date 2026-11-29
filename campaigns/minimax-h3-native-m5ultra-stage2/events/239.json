@@ -1,0 +1,19 @@
+{
+  "id": 239,
+  "ts": "2026-11-29T08:16:28Z",
+  "type": "task_done",
+  "slug": "vae-gate-calibration-a",
+  "verdict": "STOP",
+  "gate": "FAIL",
+  "summary": "Decode-only calibration of the post-DiT video VAE decode gate at the exact production latents: incumbent decode-only is byte-identical to the capture on m4 and s1-s6 (V0), every control's PCM is byte-identical and its latent digest equals the reference, the m4 bars are P_b=0.065025, N_b=0.6241/0.4665, K_b=0.1101/0.0984, B_b=0.2014/0.1742, C2 and C3 hold on all cells, C1 (N>=100P) fails at N/P=9.60/7.17, and V5's p1 check holds while its k2 band check is marginally below 0.2% on the linears.",
+  "artifacts": [
+    "enginetailor-vae-gate-calibration-a/RESULT.md"
+  ],
+  "default_on": false,
+  "metric_delta": {
+    "name": "m4_generate_s",
+    "before": null,
+    "after": null,
+    "direction": "lower"
+  }
+}

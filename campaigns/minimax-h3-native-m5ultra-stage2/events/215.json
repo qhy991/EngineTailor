@@ -1,0 +1,13 @@
+{
+  "id": 215,
+  "ts": "2026-11-28T09:53:14Z",
+  "type": "verify_fail",
+  "slug": "attn-kernel-substrate-a",
+  "verdict": "STOP",
+  "gate": "FAIL",
+  "summary": "verify RED: on\nindependent_receipt=campaigns/minimax-h3-native-m5ultra-stage2/independent-verification/attn-kernel-substrate-a/20261128T095313.818413Z-3fdd87d5/receipt.json",
+  "artifacts": [
+    "campaigns/minimax-h3-native-m5ultra-stage2/memory-hooks/verify-attn-kernel-substrate-a-2026-11-28T08-10-05Z-verify_fail.md"
+  ],
+  "memory_note": "campaigns/minimax-h3-native-m5ultra-stage2/memory-hooks/verify-attn-kernel-substrate-a-2026-11-28T08-10-05Z-verify_fail.md"
+}

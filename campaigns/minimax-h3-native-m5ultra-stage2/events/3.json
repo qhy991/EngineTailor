@@ -1,0 +1,12 @@
+{
+  "id": 3,
+  "ts": "2026-11-28T06:38:17Z",
+  "type": "memory_classified",
+  "slug": "-",
+  "verdict": "UNKNOWN",
+  "gate": "n/a",
+  "summary": "recipe adarms-modulation-table-precompute -> not_applicable: Upstream already precomputes the per-step modulation/schedule tables once per load (h3_dit_schedule_precompute, h3_dit.c:~1665)",
+  "artifacts": [
+    "campaigns/minimax-h3-native-m5ultra-stage2/evidence/recipe-classification.md"
+  ]
+}

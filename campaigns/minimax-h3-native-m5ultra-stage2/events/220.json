@@ -1,0 +1,20 @@
+{
+  "id": 220,
+  "ts": "2026-11-28T13:30:46Z",
+  "type": "escalated",
+  "slug": "oracle-gate-calibration-a",
+  "verdict": "STOP",
+  "gate": "FAIL",
+  "summary": "FAIL / gate red \u2014 no merge (archived=False)",
+  "artifacts": [
+    "enginetailor-oracle-gate-calibration-a/RESULT.md",
+    "runs/oracle-gate-calibration-a/"
+  ],
+  "default_on": false,
+  "metric_delta": {
+    "name": "m2_velocity_rel_l2_max_over_steps",
+    "before": 0.0,
+    "after": 0.03154,
+    "direction": "lower"
+  }
+}

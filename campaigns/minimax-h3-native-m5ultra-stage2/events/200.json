@@ -1,0 +1,12 @@
+{
+  "id": 200,
+  "ts": "2026-11-28T06:38:28Z",
+  "type": "memory_classified",
+  "slug": "-",
+  "verdict": "UNKNOWN",
+  "gate": "n/a",
+  "summary": "recipe walloss-b200-layout-glue-tiny-grid -> not_applicable: CUDA/sm_xx mechanism (CUDA graphs, cuBLASLt/Triton/FlashInfer/DeepGEMM, FP8 tensor cores); the target is vendored C/Objective-C/Metal h3.c on Apple M5 Ultra with no CUDA path",
+  "artifacts": [
+    "campaigns/minimax-h3-native-m5ultra-stage2/evidence/recipe-classification.md"
+  ]
+}

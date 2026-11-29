@@ -1,0 +1,10 @@
+{
+  "id": 222,
+  "ts": "2026-11-28T15:36:03Z",
+  "type": "worker_timeout",
+  "slug": "oracle-gate-discriminators-a",
+  "verdict": "FAIL",
+  "gate": "n/a",
+  "summary": "worker finalized without a passable handoff (finalization handoff_passed=false: inconclusive Humanize handoff requires unchanged, clean source and completed cleanup); released early instead of waiting for 2026-11-28T18:56:46Z",
+  "artifacts": []
+}

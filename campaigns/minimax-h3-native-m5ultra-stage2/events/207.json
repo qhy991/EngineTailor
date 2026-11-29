@@ -1,0 +1,13 @@
+{
+  "id": 207,
+  "ts": "2026-11-28T07:19:23Z",
+  "type": "verify_fail",
+  "slug": "m4-kernel-census-a",
+  "verdict": "STOP",
+  "gate": "FAIL",
+  "summary": "verify RED: mission\nindependent_receipt=campaigns/minimax-h3-native-m5ultra-stage2/independent-verification/m4-kernel-census-a/20261128T071922.471070Z-8ff1d07a/receipt.json",
+  "artifacts": [
+    "campaigns/minimax-h3-native-m5ultra-stage2/memory-hooks/verify-m4-kernel-census-a-2026-11-28T06-36-05Z-verify_fail.md"
+  ],
+  "memory_note": "campaigns/minimax-h3-native-m5ultra-stage2/memory-hooks/verify-m4-kernel-census-a-2026-11-28T06-36-05Z-verify_fail.md"
+}

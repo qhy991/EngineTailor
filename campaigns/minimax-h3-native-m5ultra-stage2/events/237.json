@@ -1,0 +1,20 @@
+{
+  "id": 237,
+  "ts": "2026-11-28T23:02:46Z",
+  "type": "archived",
+  "slug": "vae-decode-ceiling-a",
+  "verdict": "STOP",
+  "gate": "FAIL",
+  "summary": "FAIL / gate red \u2014 no merge (archived=True)",
+  "artifacts": [
+    "enginetailor-vae-decode-ceiling-a/RESULT.md",
+    "runs/vae-decode-ceiling-a/"
+  ],
+  "default_on": false,
+  "metric_delta": {
+    "name": "c_meas_m4_pct",
+    "before": 0.0,
+    "after": 6.608,
+    "direction": "higher"
+  }
+}

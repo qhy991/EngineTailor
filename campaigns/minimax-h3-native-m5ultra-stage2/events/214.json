@@ -1,0 +1,19 @@
+{
+  "id": 214,
+  "ts": "2026-11-28T09:53:13Z",
+  "type": "task_done",
+  "slug": "attn-kernel-substrate-a",
+  "verdict": "STOP",
+  "gate": "FAIL",
+  "summary": "Op-level M4 harness + NAX flash-attention kernels at production N: K1 (BF16 flash) is numerically indistinguishable from the incumbent (M4 = -2.7e-6 rel-L2) but as written runs at 0.30x its throughput (30.8 TF/s vs 103.0 at N=34900, on random and on all 9 real dumped points); the int8-QK controls (K2/N1/N2) run 16-19 TF/s. Attribution: the softmax phase is 56% of K1 (69.5 TF/s without it, 37.2 with a parallel row reduction), so the gap is the softmax machinery, not the matmul route. MLX NAX reaches 94.1/78.7 TF/s but does not meet A1 either. Read-only measurement, no candidate, no judge request.",
+  "artifacts": [
+    "enginetailor-attn-kernel-substrate-a/RESULT.md"
+  ],
+  "default_on": false,
+  "metric_delta": {
+    "name": "attn_kernel_tf_per_s",
+    "before": 102.97,
+    "after": 30.81,
+    "direction": "higher"
+  }
+}

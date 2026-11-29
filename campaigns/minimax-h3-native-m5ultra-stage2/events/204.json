@@ -1,0 +1,12 @@
+{
+  "id": 204,
+  "ts": "2026-11-28T06:38:28Z",
+  "type": "memory_classified",
+  "slug": "-",
+  "verdict": "UNKNOWN",
+  "gate": "n/a",
+  "summary": "recipe weight-only-w8-scoped-by-m-metal -> not_applicable: M=1 decode weight-only W8 on MLX; h3 already runs its own int8 DiT path, and any new quantization changes bytes (Layer E)",
+  "artifacts": [
+    "campaigns/minimax-h3-native-m5ultra-stage2/evidence/recipe-classification.md"
+  ]
+}

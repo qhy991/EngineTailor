@@ -1,0 +1,12 @@
+{
+  "id": 183,
+  "ts": "2026-11-28T06:38:27Z",
+  "type": "memory_classified",
+  "slug": "-",
+  "verdict": "UNKNOWN",
+  "gate": "n/a",
+  "summary": "recipe step-reuse-ratio-needs-per-tier-semantic-review -> not_applicable: OBJECTIVE: schedule knobs (--reuse, --core-reuse, --layers, --token-reduction) compute less of the model and are refused by default; they also cannot pass Layer E",
+  "artifacts": [
+    "campaigns/minimax-h3-native-m5ultra-stage2/evidence/recipe-classification.md"
+  ]
+}

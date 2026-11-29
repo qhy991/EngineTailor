@@ -1,0 +1,13 @@
+{
+  "id": 211,
+  "ts": "2026-11-28T08:08:27Z",
+  "type": "verify_fail",
+  "slug": "oracle-gate-determinism-a",
+  "verdict": "STOP",
+  "gate": "FAIL",
+  "summary": "verify RED: \nindependent_receipt=campaigns/minimax-h3-native-m5ultra-stage2/independent-verification/oracle-gate-determinism-a/20261128T080827.049390Z-d37621a3/receipt.json",
+  "artifacts": [
+    "campaigns/minimax-h3-native-m5ultra-stage2/memory-hooks/verify-oracle-gate-determinism-a-2026-11-28T07-21-42Z-verify_fail.md"
+  ],
+  "memory_note": "campaigns/minimax-h3-native-m5ultra-stage2/memory-hooks/verify-oracle-gate-determinism-a-2026-11-28T07-21-42Z-verify_fail.md"
+}

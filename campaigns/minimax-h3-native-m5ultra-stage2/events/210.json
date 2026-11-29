@@ -1,0 +1,19 @@
+{
+  "id": 210,
+  "ts": "2026-11-28T08:08:26Z",
+  "type": "task_done",
+  "slug": "oracle-gate-determinism-a",
+  "verdict": "STOP",
+  "gate": "FAIL",
+  "summary": "Route check PASS and byte-determinism PASS for the BF16 oracle: O leaves no int8 GEMM or int8-quantize kernel in the DiT step, 2 fresh runs each on s2-conflict and m4-water-107 are identical in frames, PCM and all 80 per-step dumps, the oracle costs 1.265x stock wall at m4 (708.97 s vs 560.45 s) with a 12.80 GiB peak, and d(stock, oracle) is 0.0796 median video-velocity rel-L2 (frame PSNR median 28.41 dB): read-only measurement, no candidate, no judge request.",
+  "artifacts": [
+    "enginetailor-oracle-gate-determinism-a/RESULT.md"
+  ],
+  "default_on": false,
+  "metric_delta": {
+    "name": "m4_generate_s",
+    "before": 560.45,
+    "after": 708.97,
+    "direction": "lower"
+  }
+}

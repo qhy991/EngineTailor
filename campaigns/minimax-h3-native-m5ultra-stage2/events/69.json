@@ -1,0 +1,12 @@
+{
+  "id": 69,
+  "ts": "2026-11-28T06:38:21Z",
+  "type": "memory_classified",
+  "slug": "-",
+  "verdict": "UNKNOWN",
+  "gate": "n/a",
+  "summary": "recipe flux-vae-mid-attention-sm100 -> not_applicable: cuDNN-Frontend SM100 attention leaf; the h3 video VAE decode attention is MPSGraph SDPA at 9.6% of the decode (~0.4% of p362)",
+  "artifacts": [
+    "campaigns/minimax-h3-native-m5ultra-stage2/evidence/recipe-classification.md"
+  ]
+}

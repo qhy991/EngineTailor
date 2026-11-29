@@ -1,0 +1,12 @@
+{
+  "id": 103,
+  "ts": "2026-11-28T06:38:23Z",
+  "type": "memory_classified",
+  "slug": "-",
+  "verdict": "UNKNOWN",
+  "gate": "n/a",
+  "summary": "recipe metal-mpp-cooperative-operand-contract -> relevant: Design constraints for a NAX int8 attention kernel on g17d: coherent cross-die exchange, MPP cooperative operand/scratch contract, shape-scoped route with the stock MPSGraph fallback, smoothing plus selective scope when full-depth int8 is unfaithful, per-(head,token) scales",
+  "artifacts": [
+    "campaigns/minimax-h3-native-m5ultra-stage2/evidence/recipe-classification.md"
+  ]
+}

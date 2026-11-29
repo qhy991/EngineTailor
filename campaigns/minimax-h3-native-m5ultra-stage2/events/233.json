@@ -1,0 +1,10 @@
+{
+  "id": 233,
+  "ts": "2026-11-28T15:42:14Z",
+  "type": "archived",
+  "slug": "oracle-gate-discriminators-a",
+  "verdict": "UNKNOWN",
+  "gate": "n/a",
+  "summary": "evidence-only archive (archived=True; outcome not counted; directions unchanged): Host finalized inconclusive after part A completed; part A re-derived and implementation-checked by the manager (campaigns/minimax-h3-native-m5ultra-stage2/evid",
+  "artifacts": []
+}

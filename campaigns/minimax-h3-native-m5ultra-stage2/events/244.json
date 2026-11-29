@@ -1,0 +1,12 @@
+{
+  "id": 244,
+  "ts": "2026-11-29T08:20:47Z",
+  "type": "stopped",
+  "slug": "-",
+  "verdict": "UNKNOWN",
+  "gate": "n/a",
+  "summary": "early stop with 58.08 h of wall unused: Owner-directed close: phase G stopped under its pre-registered rule (real int8-QK numerics 2.67x over the audio bar) and the owner-opened post-DiT VAE gate failed its frozen calibration (C1 9.60x/7.17x vs 100x; V5 literal fail), so no admissible lever remains within this stage's acceptance; tip unchanged and bit-exact (= stage-1 promoted tip); open levers recorded as continuation facts; clock, counters and direction coverage preserved",
+  "artifacts": [
+    "campaigns/minimax-h3-native-m5ultra-stage2/CLOSURE-REPORT.md"
+  ]
+}

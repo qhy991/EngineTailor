@@ -3,7 +3,7 @@
   "created_utc": "2026-11-28T06:25:42Z",
   "objective_path": "campaigns/minimax-h3-native-m5ultra-stage2/OBJECTIVE.md",
   "floor_path": "docs/OPTIMIZATION-FLOOR-checklist.md",
-  "status": "running",
+  "status": "stopped_incomplete",
   "direction_policy_version": 1,
   "direction_manifest_revision": 238,
   "ecosystem_policy_version": 1,

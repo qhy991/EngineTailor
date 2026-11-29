@@ -1,0 +1,12 @@
+{
+  "id": 213,
+  "ts": "2026-11-28T08:10:06Z",
+  "type": "dispatched",
+  "slug": "attn-kernel-substrate-a",
+  "verdict": "UNKNOWN",
+  "gate": "n/a",
+  "summary": "worker=claude/infini-ai/deepseek-v4.1-flash/high on GPUs [0] (session enginetailor-attn-kernel-substrate-a) base=refs/heads/campaign/minimax-h3-native-m5ultra-stage2",
+  "artifacts": [
+    "/Users/infini-studio/Research/EngineTailor-internal/campaigns/minimax-h3-native-m5ultra-stage2/tasks/attn-kernel-substrate-a.md"
+  ]
+}

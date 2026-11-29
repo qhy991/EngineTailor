@@ -1,0 +1,10 @@
+{
+  "id": 229,
+  "ts": "2026-11-28T15:42:11Z",
+  "type": "archived",
+  "slug": "m4-kernel-census-a",
+  "verdict": "UNKNOWN",
+  "gate": "n/a",
+  "summary": "evidence-only archive (archived=True; outcome not counted; directions unchanged): Read-only census, verify red by construction; evidence copy campaigns/minimax-h3-native-m5ultra-stage2/evidence/m4-kernel-census-a/; 465 large files (2.42 GiB) ",
+  "artifacts": []
+}

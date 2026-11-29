@@ -1,0 +1,12 @@
+{
+  "id": 37,
+  "ts": "2026-11-28T06:38:19Z",
+  "type": "memory_classified",
+  "slug": "-",
+  "verdict": "UNKNOWN",
+  "gate": "n/a",
+  "summary": "recipe d3-fp16-projection-copy-lifetime -> not_applicable: h3 already drops the BF16 source copy after int8 preparation by default (keep_bf16_* false, h3_dit.c:~700-760)",
+  "artifacts": [
+    "campaigns/minimax-h3-native-m5ultra-stage2/evidence/recipe-classification.md"
+  ]
+}

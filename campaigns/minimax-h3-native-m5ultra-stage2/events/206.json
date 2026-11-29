@@ -1,0 +1,19 @@
+{
+  "id": 206,
+  "ts": "2026-11-28T07:19:21Z",
+  "type": "task_done",
+  "slug": "m4-kernel-census-a",
+  "verdict": "STOP",
+  "gate": "FAIL",
+  "summary": "Per-kernel GPU census of one m4-water-107 denoise step: 23744.9 ms = 72.84% MPSGraph SDPA (100.95 TF/s, 80.8% of the 125 TF BF16 peak) + 26.17% int8 NAX GEMM (216.4 TOPS, 91.7% of the 236 TOPS peak) + 0.98% already-fused glue + 0.002% idle; the standalone MPSGraph SDPA sweep falls from 103.3 TF/s at N=4358 to 89.5 TF/s at N=110500, the fit predicts the p362 step to -1.95%, and attention is 90.1% of denoise at p362. Read-only diagnostic, no candidate, no judge request.",
+  "artifacts": [
+    "enginetailor-m4-kernel-census-a/RESULT.md"
+  ],
+  "default_on": false,
+  "metric_delta": {
+    "name": "m4_denoise_step_ms",
+    "before": 23744.905,
+    "after": 23744.905,
+    "direction": "lower"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "id": 221,
+  "ts": "2026-11-28T13:56:47Z",
+  "type": "dispatched",
+  "slug": "oracle-gate-discriminators-a",
+  "verdict": "UNKNOWN",
+  "gate": "n/a",
+  "summary": "worker=claude/infini-ai/deepseek-v4.1-flash/high on GPUs [0] (session enginetailor-oracle-gate-discriminators-a) base=refs/heads/campaign/minimax-h3-native-m5ultra-stage2",
+  "artifacts": [
+    "/Users/infini-studio/Research/EngineTailor-internal/campaigns/minimax-h3-native-m5ultra-stage2/tasks/oracle-gate-discriminators-a.md"
+  ]
+}

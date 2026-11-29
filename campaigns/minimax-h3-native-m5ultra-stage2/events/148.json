@@ -1,0 +1,12 @@
+{
+  "id": 148,
+  "ts": "2026-11-28T06:38:25Z",
+  "type": "memory_classified",
+  "slug": "-",
+  "verdict": "UNKNOWN",
+  "gate": "n/a",
+  "summary": "recipe prefill-fp8-onecopy-decode-reuse-drop-bf16 -> not_applicable: h3 already keeps one int8 copy and frees the BF16 source by default; also FP8/CUDA",
+  "artifacts": [
+    "campaigns/minimax-h3-native-m5ultra-stage2/evidence/recipe-classification.md"
+  ]
+}

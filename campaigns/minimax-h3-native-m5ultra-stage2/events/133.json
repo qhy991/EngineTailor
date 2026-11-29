@@ -1,0 +1,12 @@
+{
+  "id": 133,
+  "ts": "2026-11-28T06:38:24Z",
+  "type": "memory_classified",
+  "slug": "-",
+  "verdict": "UNKNOWN",
+  "gate": "n/a",
+  "summary": "recipe native-control-family-alarm-is-not-hardware-diagnosis -> relevant: Directly shapes the oracle-referenced gate: M2 must freeze conditioning, cover all 20 steps at production N, use diagnosing control families, back a numeric bar with visual review (D6), and expect retiled BF16 attention to be non-exact (a positive control)",
+  "artifacts": [
+    "campaigns/minimax-h3-native-m5ultra-stage2/evidence/recipe-classification.md"
+  ]
+}

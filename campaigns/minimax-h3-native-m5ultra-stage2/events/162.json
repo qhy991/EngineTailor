@@ -1,0 +1,12 @@
+{
+  "id": 162,
+  "ts": "2026-11-28T06:38:26Z",
+  "type": "memory_classified",
+  "slug": "-",
+  "verdict": "UNKNOWN",
+  "gate": "n/a",
+  "summary": "recipe resident-dense-layer-gain-needs-model-lifetime-bound -> not_applicable: Fixed per-process cost lever (load/prepare/encoder/startup); the mechanism is already in the seed (stage-1 tip fa12c653) and the remaining fixed cost is <=0.7% of a p362 run (DiT load 12.56 s = 0.3%, encoders 9.2 s = 0.2%, of 4711.6 s), below noise.p362 1%",
+  "artifacts": [
+    "campaigns/minimax-h3-native-m5ultra-stage2/evidence/recipe-classification.md"
+  ]
+}

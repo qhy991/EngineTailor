@@ -1,0 +1,20 @@
+{
+  "id": 242,
+  "ts": "2026-11-29T08:18:54Z",
+  "type": "escalated",
+  "slug": "vae-gate-calibration-a",
+  "verdict": "STOP",
+  "gate": "FAIL",
+  "summary": "ESCALATE (human): merge refused: independent verification is not green",
+  "artifacts": [
+    "enginetailor-vae-gate-calibration-a/RESULT.md",
+    "runs/vae-gate-calibration-a/"
+  ],
+  "default_on": false,
+  "metric_delta": {
+    "name": "m4_generate_s",
+    "before": null,
+    "after": null,
+    "direction": "lower"
+  }
+}
