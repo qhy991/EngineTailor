@@ -5,7 +5,7 @@
   "floor_path": "docs/OPTIMIZATION-FLOOR-checklist.md",
   "status": "running",
   "direction_policy_version": 1,
-  "direction_manifest_revision": 236,
+  "direction_manifest_revision": 238,
   "ecosystem_policy_version": 1,
   "workload_coverage_policy_version": 1,
   "optimization_intake": {
@@ -3143,7 +3143,7 @@
       "updated_utc": "2026-11-28T15:39:25Z"
     },
     "small-levers-bundle": {
-      "status": "eligible",
+      "status": "tested_stop",
       "origin": "manager_profile_hypothesis",
       "source_refs": [
         "campaigns/minimax-h3-native-m5ultra/evidence/kernel-census-a/worker-RESULT.md (video VAE decode 86.1% MPSGraph linear); enginetailor/models/minimax_h3/vendor/h3c/h3_video_vae.c"
@@ -3152,12 +3152,13 @@
       "falsifier": "C_meas(m4) < 2.0% under the pre-registered rule (BF16 MPSGraph not materially faster than FP32 at the exact decoder shapes), or the FP32 reconstruction misses the measured GPU wait by more than 10% (rule void)",
       "headroom_citation": "campaigns/minimax-h3-native-m5ultra-stage2/evidence/VAE-CEILING-RULE-20261128.md (decoder profile lines at s2/m4/p362; m4 census VAE window 95.7% MPSGraph, idle ~0)",
       "evaluated_against_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
-      "reason_code": "IMPLEMENTATION_BLOCKED",
-      "reason": "Owner ruling 2026-11-29: open the post-DiT VAE gate route (one candidate, one admission); gate rule frozen at e7ba33d0 (VAE-GATE-RULE-20261129.md, sha256 8467394c); calibration part A is the go/no-go",
+      "reason_code": "MEASURED_STOP",
+      "reason": "Frozen VAE gate rule applied to vae-gate-calibration-a (manager re-derivation of 44 pinned evaluator outputs): V0-V4 true, V5 false as stated (k2 linears 0.168-0.199% vs band floor 0.2%; void path cannot be cured by a plumbing re-run, so close); on the valid data C1 fails (N/P 9.60 worst / 7.17 median vs 100x; also fails at 10x and at 9x on the median) while C2 and C3 hold; owner constraint 1 applies, route closes with no candidate and no admission",
       "mechanism": null,
-      "reopen_trigger": "Owner gate ruling given 2026-11-29 (unblocked)",
+      "reopen_trigger": null,
       "evidence_paths": [
-        "campaigns/minimax-h3-native-m5ultra-stage2/evidence/VAE-GATE-RULE-20261129.FROZEN.md"
+        "campaigns/minimax-h3-native-m5ultra-stage2/evidence/VAE-GATE-OUTCOME-20261129.md",
+        "runs/vae-gate-calibration-a/RESULT.md"
       ],
       "dependencies": [
         "m4-kernel-census",
@@ -3165,7 +3166,8 @@
       ],
       "subsumed_by": null,
       "task_slugs": [
-        "vae-decode-ceiling-a"
+        "vae-decode-ceiling-a",
+        "vae-gate-calibration-a"
       ],
       "history": [
         {
@@ -3293,9 +3295,37 @@
             "vae-decode-ceiling-a"
           ],
           "updated_utc": "2026-11-28T23:04:19Z"
+        },
+        {
+          "status": "in_progress",
+          "origin": "manager_profile_hypothesis",
+          "source_refs": [
+            "campaigns/minimax-h3-native-m5ultra/evidence/kernel-census-a/worker-RESULT.md (video VAE decode 86.1% MPSGraph linear); enginetailor/models/minimax_h3/vendor/h3c/h3_video_vae.c"
+          ],
+          "hypothesis": "The video VAE decoder at production shapes is GPU-bound FP32 MPSGraph math (m4: 53.24 s GPU wait of a 58.21 s decoder wall; p362: 186.5 of 190.6 s), so routing its linears and SDPA to BF16 MPSGraph at measured rates saves C_meas(m4) >= 2% of the m4 run (manager forecast 4-7%)",
+          "falsifier": "C_meas(m4) < 2.0% under the pre-registered rule (BF16 MPSGraph not materially faster than FP32 at the exact decoder shapes), or the FP32 reconstruction misses the measured GPU wait by more than 10% (rule void)",
+          "headroom_citation": "campaigns/minimax-h3-native-m5ultra-stage2/evidence/VAE-CEILING-RULE-20261128.md (decoder profile lines at s2/m4/p362; m4 census VAE window 95.7% MPSGraph, idle ~0)",
+          "evaluated_against_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
+          "reason_code": "IMPLEMENTATION_BLOCKED",
+          "reason": "Owner ruling 2026-11-29: open the post-DiT VAE gate route (one candidate, one admission); gate rule frozen at e7ba33d0 (VAE-GATE-RULE-20261129.md, sha256 8467394c); calibration part A is the go/no-go",
+          "mechanism": null,
+          "reopen_trigger": "Owner gate ruling given 2026-11-29 (unblocked)",
+          "evidence_paths": [
+            "campaigns/minimax-h3-native-m5ultra-stage2/evidence/VAE-GATE-RULE-20261129.FROZEN.md"
+          ],
+          "dependencies": [
+            "m4-kernel-census",
+            "oracle-gate-calibration"
+          ],
+          "subsumed_by": null,
+          "task_slugs": [
+            "vae-decode-ceiling-a",
+            "vae-gate-calibration-a"
+          ],
+          "updated_utc": "2026-11-29T07:24:45Z"
         }
       ],
-      "updated_utc": "2026-11-29T07:03:21Z"
+      "updated_utc": "2026-11-29T08:19:44Z"
     },
     "nax-flash-attention-kernel": {
       "status": "tested_stop",
@@ -3958,10 +3988,115 @@
         "candidate_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
         "attempted_utc": "2026-11-28T23:02:46Z"
       }
+    },
+    "vae-gate-calibration-a": {
+      "status": "archived",
+      "gpu": null,
+      "gpus": [],
+      "session": "enginetailor-vae-gate-calibration-a",
+      "worktree": "/Users/infini-studio/Research/enginetailor-vae-gate-calibration-a",
+      "dispatched_utc": "2026-11-29T07:24:44Z",
+      "result": {
+        "verdict": "STOP",
+        "gate": "FAIL",
+        "collected_utc": "2026-11-29T08:16:28Z",
+        "candidate_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565"
+      },
+      "verify": {
+        "green": false,
+        "log": "task contract: PASS (v2) model='MiniMaxAI/MiniMax-H3, revision 1cc7549f2cf0af8ff2f09b24f3c57303c8aa6317, variant FL2VA, original BF16 (~/ApxInf-Model/MiniMax-H3, 134 GB, 81/81 files sha-verified)' metric='m4_generate_s' direction=lower\n--- 1/3 oracle guard ---\nguard: PASS \u2014 judges and oracle untouched by this branch.\n--- 2/3 smoke (in worktree) ---\nsmoke: PASS (enginetailor.models.minimax_h3.smoke)\n--- 3/3 acceptance gate (in worktree) ---\nacceptance: mode=v2 variant=faithful env=PYTHONSAFEPATH argv=/Users/infini-studio/Research/EngineTailor-internal/.venv/bin/python /Users/infini-studio/Research/EngineTailor-internal/enginetailor/models/minimax_h3/gate_judge.py --runtime-worktree /Users/infini-studio/Research/enginetailor-vae-gate-calibration-a\nGATE FAIL: judge evidence unavailable: ValueError: judge-pinned input changed since the judge was configured: /Users/infini-studio/Research/EngineTailor-internal/enginetailor/models/minimax_h3/testdata/h3-cases.json\nindependent_receipt=campaigns/minimax-h3-native-m5ultra-stage2/independent-verification/vae-gate-calibration-a/20261129T081629.606305Z-3c0f5a8f/receipt.json",
+        "utc": "2026-11-29T08:16:30Z",
+        "candidate_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
+        "evidence": {
+          "path": "campaigns/minimax-h3-native-m5ultra-stage2/independent-verification/vae-gate-calibration-a/20261129T081629.606305Z-3c0f5a8f/receipt.json",
+          "sha256": "07da6c0ace86b66bb9ca8bb870b3863398f5c6500839921ac18ec53295c0b9a0",
+          "green": false
+        }
+      },
+      "merge": {
+        "action": "archive",
+        "reason": "evidence-only archive of a retained failed task: Read-only gate calibration (archive_only), verify red by construction; evidence and 44 pinned evaluator outputs copied to campaigns/minimax-h3-native-m5ultra-stage2/evidence/vae-gate-calibration-a/ and re-derived by the manager; build products externalized with EXTERNAL-MANIFEST.json",
+        "archived": true,
+        "evidence_only": true,
+        "archived_head": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
+        "log": "alibration-a\n  git worktree remove /Users/infini-studio/Research/enginetailor-vae-gate-calibration-a\nwrote runs/INDEX.md with 530 tracked runs and 1 legacy collections\n[main 1eca1a52] archive: record campaign run vae-gate-calibration-a\n 4 files changed, 324 insertions(+), 1 deletion(-)\n create mode 100644 runs/vae-gate-calibration-a/META.md\n create mode 100644 runs/vae-gate-calibration-a/RESULT.md",
+        "prior": {
+          "action": "escalate",
+          "reason": "merge refused: independent verification is not green"
+        }
+      },
+      "worker_executor": "hmz",
+      "worker_executor_deadline_utc": "2026-11-29T13:24:44Z",
+      "worker_budget": {
+        "schema_version": 1,
+        "wall_minutes": 360,
+        "started_utc": "2026-11-29T07:24:44Z",
+        "deadline_utc": "2026-11-29T13:24:44Z",
+        "ceiling_utc": "2026-12-01T18:25:42Z",
+        "task_sha256": "48b450a7169c303f32863d92e5e5b2a324b6d9ae1b35958d7af3825567d67da0"
+      },
+      "worker": "claude",
+      "model": "infini-ai/deepseek-v4.1-flash",
+      "effort": "high",
+      "direction_id": "small-levers-bundle",
+      "direction_policy_version": 1,
+      "direction_snapshot_sha256": "70ef9ee15e96f9193d7f483e9844ddb0faf33c6c970c66ddabc4517b873d8c91",
+      "ecosystem_policy_version": 1,
+      "optimization_intake_sha256": "972c4cc80acc72c69e9136b4f336d821b4adbe648e8b042bcc478fe5d2e8c410",
+      "ecosystem_candidate_ids": [
+        "h3c"
+      ],
+      "floor_item": "0.5",
+      "change_class": "measurement",
+      "task_intent": "evaluation",
+      "integration_policy": "archive_only",
+      "source_change_paths": [],
+      "lifecycle_policy_version": 1,
+      "target_id": "minimax-h3-native-m5ultra-v1",
+      "dispatch_ref": "refs/heads/campaign/minimax-h3-native-m5ultra-stage2",
+      "merge_destination": "campaign/minimax-h3-native-m5ultra-stage2",
+      "accelerator_lock": "/tmp/enginetailor-metal.lock",
+      "base_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
+      "accelerator_count": 1,
+      "gpu_allocator": "local",
+      "verify_env": {
+        "ENGINETAILOR_PYTHON": "/Users/infini-studio/Research/EngineTailor-internal/.venv/bin/python",
+        "ENGINETAILOR_CAMPAIGN_GPUS": "0",
+        "CUDA_VISIBLE_DEVICES": "0",
+        "TMPDIR": "/var/folders/vv/mnkw09dj65z52xrfb03b7j0m0000gn/T/",
+        "ENGINETAILOR_MODEL_DIR": "/Users/infini-studio/ApxInf-Model",
+        "HF_HUB_OFFLINE": "1",
+        "TRANSFORMERS_OFFLINE": "1"
+      },
+      "ecosystem_material_paths": [
+        "targets/minimax-h3-native-m5ultra-v1/ecosystem/broad.json",
+        "targets/minimax-h3-native-m5ultra-v1/ecosystem/intake.json",
+        "targets/minimax-h3-native-m5ultra-v1/ecosystem/review.md"
+      ],
+      "task_material": {
+        "task_sha256": "48b450a7169c303f32863d92e5e5b2a324b6d9ae1b35958d7af3825567d67da0",
+        "contract_sha256": "59b6fe3c3392a3454e6d08d06205ad6ae7aa8e6843d528505252ff8d1c1917cc",
+        "task_snapshot": "/Users/infini-studio/Research/EngineTailor-internal/campaigns/minimax-h3-native-m5ultra-stage2/dispatch-snapshots/vae-gate-calibration-a-48b450a7169c-59b6fe3c3392/TASK.md",
+        "contract_snapshot": "/Users/infini-studio/Research/EngineTailor-internal/campaigns/minimax-h3-native-m5ultra-stage2/dispatch-snapshots/vae-gate-calibration-a-48b450a7169c-59b6fe3c3392/task-contract.json",
+        "source_path": "/Users/infini-studio/Research/EngineTailor-internal/campaigns/minimax-h3-native-m5ultra-stage2/tasks/vae-gate-calibration-a.md"
+      },
+      "candidate_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
+      "worker_stopped_utc": "2026-11-29T08:16:28Z",
+      "verification_deadline_unix": 1796149542.0,
+      "verify_evidence": {
+        "path": "campaigns/minimax-h3-native-m5ultra-stage2/independent-verification/vae-gate-calibration-a/20261129T081629.606305Z-3c0f5a8f/receipt.json",
+        "sha256": "07da6c0ace86b66bb9ca8bb870b3863398f5c6500839921ac18ec53295c0b9a0",
+        "green": false
+      },
+      "cleanup": {
+        "status": "blocked",
+        "reason": "durable archive is not confirmed",
+        "attempted_utc": "2026-11-29T08:16:31Z"
+      }
     }
   },
   "counters": {
-    "dispatched": 6,
+    "dispatched": 7,
     "wins": 0,
     "enables": 0,
     "stops": 1,

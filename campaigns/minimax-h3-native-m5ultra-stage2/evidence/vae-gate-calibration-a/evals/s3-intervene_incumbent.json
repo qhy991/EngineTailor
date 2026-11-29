@@ -1,0 +1,39 @@
+{
+ "cell": "s3-intervene",
+ "frames": 22,
+ "mse": [
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0
+ ],
+ "e_worst": 0.0,
+ "e_med": 0.0,
+ "worst_frame_index": 0,
+ "psnr_min": Infinity,
+ "psnr_first": Infinity,
+ "psnr_middle": Infinity,
+ "psnr_last": Infinity,
+ "worst_block_64": {
+  "mse": 0.0
+ },
+ "evaluator_sha256": "aa3739244631b3108b012daca8a94b708736bd4666a78c4f23ae71036968170f"
+}

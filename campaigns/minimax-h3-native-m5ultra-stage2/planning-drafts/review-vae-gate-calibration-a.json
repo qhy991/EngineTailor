@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "task_slug": "vae-gate-calibration-a",
+  "plan_sha256": "d808367c58648eb39d35f388fa4555ac1da11ad670731fe9e8c01ecaee91dc38",
+  "candidate_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
+  "conclusion": "falsified",
+  "reason": "The forecast (negatives 20+ dB worse than the faithful control; C1 likely) is falsified. The registered known-harm anchor, per-tensor int8 weights, is only 9.60x (worst) / 7.17x (median) above the 60 dB floor, so C1 (100x) fails, and would also fail at 10x and at 9x on the median. The uncertain half of the forecast (C2) held: real BF16 numerics are 57.7 dB worst frame on m4, under the bar on every cell (C3). V5 fails as literally stated: the k2 linears at 0.168-0.199% sit below a band drawn from random inputs, and no plumbing re-run can move it. The manager re-derived every number from the 44 pinned evaluator outputs. Worker numbers; read-only, so verify red by construction.",
+  "next_action": "Close stage 2 as stopped_incomplete (owner constraint 1; every branch of the frozen rule ends in close). Record the continuation facts: BF16 decode is about 0.3 LSB RMS; frame MSE cannot rank tile-size variants against layer removal; draw class bands from real activations.",
+  "recipe_disposition": "Candidate recipe: a post-DiT decode gate cannot be calibrated on weight-quantization negatives when the decoder is robust to weight precision, and capture-relative frame MSE ranks a legitimate alternative decode (tile size) alongside a structural harm. Recorded in the closure report for the owner.",
+  "observed_gain_percent": null,
+  "evidence_paths": [
+    "runs/vae-gate-calibration-a/RESULT.md",
+    "campaigns/minimax-h3-native-m5ultra-stage2/evidence/VAE-GATE-OUTCOME-20261129.md"
+  ]
+}

@@ -1,0 +1,1045 @@
+diff --git a/enginetailor/models/minimax_h3/vendor/h3c/h3.c b/enginetailor/models/minimax_h3/vendor/h3c/h3.c
+index 61dbea63..3a2ef6ea 100644
+--- a/enginetailor/models/minimax_h3/vendor/h3c/h3.c
++++ b/enginetailor/models/minimax_h3/vendor/h3c/h3.c
+@@ -12,6 +12,7 @@
+ #include "h3_video_vae.h"
+ #include "h3_vision_encoder.h"
+ 
++#include <CommonCrypto/CommonDigest.h>
+ #include <dirent.h>
+ #include <errno.h>
+ #include <fcntl.h>
+@@ -26,6 +27,125 @@
+ #include <time.h>
+ #include <unistd.h>
+ 
++/* EngineTailor stage-2 VAE gate, VAE-GATE-RULE-20261129 section 5: one line with the
++ * SHA-256 of the exact final latents handed to the decoders. No other effect. */
++static void h3_emit_latent_digest(const float *video, size_t video_count,
++                                  const float *audio, size_t audio_count) {
++    unsigned char vd[CC_SHA256_DIGEST_LENGTH], ad[CC_SHA256_DIGEST_LENGTH];
++    char vh[2 * CC_SHA256_DIGEST_LENGTH + 1], ah[2 * CC_SHA256_DIGEST_LENGTH + 1];
++    const float *bufs[2] = {video, audio};
++    const size_t counts[2] = {video_count, audio_count};
++    unsigned char *outs[2] = {vd, ad};
++    char *hexes[2] = {vh, ah};
++    for (int i = 0; i < 2; i++) {
++        CC_SHA256_CTX sha;
++        CC_SHA256_Init(&sha);
++        const unsigned char *p = (const unsigned char *)bufs[i];
++        size_t left = counts[i] * sizeof(float);
++        while (left) {
++            CC_LONG chunk = left > (1u << 30) ? (CC_LONG)(1u << 30) : (CC_LONG)left;
++            CC_SHA256_Update(&sha, p, chunk);
++            p += chunk;
++            left -= chunk;
++        }
++        CC_SHA256_Final(outs[i], &sha);
++        for (int j = 0; j < CC_SHA256_DIGEST_LENGTH; j++)
++            snprintf(hexes[i] + 2 * j, 3, "%02x", outs[i][j]);
++    }
++    fprintf(stderr, "h3 latent: video=%s n=%zu audio=%s n=%zu\n",
++            vh, video_count, ah, audio_count);
++}
++
++/* EngineTailor VAE-gate calibration instrument, VAE-GATE-RULE-20261129 section 3.
++ * With H3_DIAG_DECODE_ONLY=<absolute latent dir> the DiT load and denoise are
++ * skipped and the dumped final latents are loaded instead; the decoders and the
++ * normal output path are unchanged. The dumped meta.json is checked against the
++ * run's own counts and latent shape before anything is decoded. */
++static long h3_diag_json_long(const char *json, const char *key) {
++    char needle[64];
++    snprintf(needle, sizeof(needle), "\"%s\"", key);
++    const char *found = strstr(json, needle);
++    if (!found) return -1;
++    found += strlen(needle);
++    while (*found && (*found == ' ' || *found == '\t' || *found == ':')) found++;
++    return strtol(found, NULL, 10);
++}
++
++static int h3_diag_load_latents(const char *dir, float **video_out,
++                                size_t *video_count_out, float **audio_out,
++                                size_t *audio_count_out, int video_t,
++                                int audio_t, int latent_h, int latent_w,
++                                char *detail, size_t detail_size) {
++    char path[4096];
++    char meta[4096];
++    snprintf(path, sizeof(path), "%s/meta.json", dir);
++    FILE *file = fopen(path, "rb");
++    if (!file) {
++        snprintf(detail, detail_size, "decode-only: cannot open %s", path);
++        return 0;
++    }
++    size_t got = fread(meta, 1, sizeof(meta) - 1, file);
++    fclose(file);
++    meta[got] = '\0';
++    long meta_video = h3_diag_json_long(meta, "video_count");
++    long meta_audio = h3_diag_json_long(meta, "audio_count");
++    long meta_vt = h3_diag_json_long(meta, "video_t");
++    long meta_at = h3_diag_json_long(meta, "audio_t");
++    long meta_h = h3_diag_json_long(meta, "latent_h");
++    long meta_w = h3_diag_json_long(meta, "latent_w");
++    /* The run's own counts without the DiT: VIDEO_CHANNELS(24) * latent_t * h * w
++     * (h3_dit.c:2584) and AUDIO_CHANNELS(32)*AUDIO_STREAMS(2) * audio_t. */
++    size_t want_video = (size_t)24 * (size_t)video_t * latent_h * latent_w;
++    size_t want_audio = (size_t)64 * (size_t)audio_t;
++    if (meta_video < 0 || meta_audio < 0 || meta_vt < 0 || meta_at < 0 ||
++        meta_h < 0 || meta_w < 0 ||
++        (size_t)meta_video != want_video || (size_t)meta_audio != want_audio ||
++        meta_vt != video_t || meta_at != audio_t || meta_h != latent_h ||
++        meta_w != latent_w) {
++        snprintf(detail, detail_size,
++                 "decode-only: meta.json mismatch (video %ld/%zu audio %ld/%zu "
++                 "video_t %ld/%d audio_t %ld/%d h %ld/%d w %ld/%d)",
++                 meta_video, want_video, meta_audio, want_audio, meta_vt,
++                 video_t, meta_at, audio_t, meta_h, latent_h, meta_w, latent_w);
++        return 0;
++    }
++    size_t video_count = (size_t)meta_video, audio_count = (size_t)meta_audio;
++    float *video = malloc(video_count * sizeof(*video));
++    float *audio = malloc(audio_count * sizeof(*audio));
++    if (!video || !audio) {
++        free(video); free(audio);
++        snprintf(detail, detail_size, "decode-only: out of memory for latents");
++        return 0;
++    }
++    const char *names[2] = {"video.f32", "audio.f32"};
++    float *buffers[2] = {video, audio};
++    size_t counts[2] = {video_count, audio_count};
++    for (int i = 0; i < 2; i++) {
++        snprintf(path, sizeof(path), "%s/%s", dir, names[i]);
++        FILE *source = fopen(path, "rb");
++        if (!source) {
++            free(video); free(audio);
++            snprintf(detail, detail_size, "decode-only: cannot open %s", path);
++            return 0;
++        }
++        size_t read = fread(buffers[i], sizeof(float), counts[i], source);
++        int extra = fgetc(source) != EOF;
++        fclose(source);
++        if (read != counts[i] || extra) {
++            free(video); free(audio);
++            snprintf(detail, detail_size,
++                     "decode-only: %s size does not match meta.json", path);
++            return 0;
++        }
++    }
++    *video_out = video;
++    *audio_out = audio;
++    *video_count_out = video_count;
++    *audio_count_out = audio_count;
++    return 1;
++}
++
++
+ static char h3_global_error[512];
+ 
+ typedef struct {
+@@ -1218,6 +1338,9 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
+     float *video = NULL, *audio = NULL;
+     h3_video_frames frames;
+     memset(&frames, 0, sizeof(frames));
++    /* VAE-gate calibration instrument: decode-only route (section 3). */
++    const char *diag_dir = getenv("H3_DIAG_DECODE_ONLY");
++    int decode_only = diag_dir && *diag_dir;
+     h3_audio_waveform waveform;
+     memset(&waveform, 0, sizeof(waveform));
+     uint8_t *rgb8 = NULL;
+@@ -1288,6 +1411,9 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
+     conditioning_hit = ctx->cache_enabled && ctx->conditioning_key &&
+         !strcmp(ctx->conditioning_key, conditioning_key);
+     char detail[512];
++    /* VAE-gate calibration instrument: with H3_DIAG_DECODE_ONLY set, skip the text
++     * encoders, the DiT load and the denoise; the dumped latents are loaded below. */
++    if (decode_only) goto decode_only_latents;
+     if (conditioning_hit) {
+         size_t cached_reference_count = 0;
+         if (!h3_conditioning_cache_load(
+@@ -1898,6 +2024,7 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
+     condition_video_rows = NULL;
+     free(condition_audio_rows);
+     condition_audio_rows = NULL;
++decode_only_latents:
+     if (progress.cancelled) goto cleanup;
+     if (params->preview_denoise) {
+         h3_progress_emit(&progress, "preview VAE load", 0, 36);
+@@ -1921,8 +2048,20 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
+         live_preview.output_height = params->height;
+         if (progress.cancelled) goto cleanup;
+     }
+-    size_t video_count = h3_dit_video_elements(dit);
+-    size_t audio_count = h3_dit_audio_elements(dit);
++    size_t video_count = 0, audio_count = 0;
++    if (decode_only) {
++        /* VAE-gate calibration instrument: load the dumped final latents instead
++         * of running the DiT. */
++        if (!h3_diag_load_latents(diag_dir, &video, &video_count, &audio,
++                                  &audio_count, temporal.video_t,
++                                  temporal.audio_t, latent_h, latent_w, detail,
++                                  sizeof(detail))) {
++            h3_set_error(ctx, "%s", detail);
++            goto cleanup;
++        }
++    } else {
++    video_count = h3_dit_video_elements(dit);
++    audio_count = h3_dit_audio_elements(dit);
+     video = malloc(video_count * sizeof(*video));
+     audio = malloc(audio_count * sizeof(*audio));
+     if (!video || !audio) {
+@@ -1953,7 +2092,9 @@ h3_result *h3_generate(h3_ctx *ctx, const char *prompt,
+     }
+     if (!dit_is_cached) h3_dit_free(dit);
+     dit = NULL;
++    }
+     if (progress.cancelled) goto cleanup;
++    h3_emit_latent_digest(video, video_count, audio, audio_count);
+     h3_progress_emit(&progress, "audio VAE", 0, 7);
+     if (!h3_audio_vae_decode(audio_vae_path, "h3_shaders.metal", audio,
+                              temporal.audio_t, h3_audio_vae_progress_bridge,
+diff --git a/enginetailor/models/minimax_h3/vendor/h3c/h3_gpu.h b/enginetailor/models/minimax_h3/vendor/h3c/h3_gpu.h
+index 0d89dd4c..d41fcdf2 100644
+--- a/enginetailor/models/minimax_h3/vendor/h3c/h3_gpu.h
++++ b/enginetailor/models/minimax_h3/vendor/h3c/h3_gpu.h
+@@ -139,6 +139,28 @@ int h3_gpu_cast_f32_to_bf16(h3_gpu *gpu, h3_gpu_tensor *output,
+                             const h3_gpu_tensor *input, uint32_t elements);
+ int h3_gpu_cast_bf16_to_f32(h3_gpu *gpu, h3_gpu_tensor *output,
+                             const h3_gpu_tensor *input, uint32_t elements);
++/* EngineTailor VAE-gate calibration instrument (diagnostic, off by default,
++ * VAE-GATE-RULE-20261129 section 3). New symbols are referenced only from
++ * h3_video_vae.c so that no other module's numerics can change. */
++/* FP32 GEMM through the general bounds-checked 16x16 tiled MSL kernel
++ * (h3_linear_f32_tiled): the same bias-then-sequential-k FMA order as
++ * h3_linear_f32, one order of association away from MPSGraph FP32. p1. */
++int h3_gpu_diag_linear_f32_tiled(h3_gpu *gpu, h3_gpu_tensor *output,
++                                 const h3_gpu_tensor *input,
++                                 const h3_gpu_tensor *weight,
++                                 const h3_gpu_tensor *bias, uint32_t rows,
++                                 uint32_t input_dim, uint32_t output_dim);
++/* Explicit FP32 attention: matmul(Q, K^T)*scale -> softMax(axis -1) ->
++ * matmul(., V), head-major internally as the incumbent does. p1. */
++int h3_gpu_diag_sdpa_f32_explicit(h3_gpu *gpu, h3_gpu_tensor *output,
++                                  const h3_gpu_tensor *query,
++                                  const h3_gpu_tensor *key,
++                                  const h3_gpu_tensor *value,
++                                  uint32_t sequence, uint32_t heads,
++                                  uint32_t head_dim, float scale);
++/* Round an F32 tensor to BF16 precision (RNE) and back to F32 (storage F32). k1. */
++int h3_gpu_diag_round_bf16_f32(h3_gpu *gpu, h3_gpu_tensor *output,
++                               const h3_gpu_tensor *input, uint32_t elements);
+ int h3_gpu_copy_bf16(h3_gpu *gpu, h3_gpu_tensor *destination,
+                      size_t destination_offset,
+                      const h3_gpu_tensor *source, size_t source_offset,
+diff --git a/enginetailor/models/minimax_h3/vendor/h3c/h3_gpu.m b/enginetailor/models/minimax_h3/vendor/h3c/h3_gpu.m
+index 2da4b057..cf9fd9ea 100644
+--- a/enginetailor/models/minimax_h3/vendor/h3c/h3_gpu.m
++++ b/enginetailor/models/minimax_h3/vendor/h3c/h3_gpu.m
+@@ -407,6 +407,7 @@ static int h3_gpu_dispatch_rows(H3GPU *gpu, NSString *name, uint32_t rows,
+             @"h3_linear_f32_tiled_bf16_map",
+             @"h3_cast_f32_to_bf16",
+             @"h3_cast_bf16_to_f32",
++            @"h3_diag_round_bf16_f32",
+             @"h3_rms_norm_f32",
+             @"h3_scale_add_f32", @"h3_layer_norm_f32",
+             @"h3_video_qkv_rope_f32",
+@@ -1161,6 +1162,55 @@ int h3_gpu_linear_f32(h3_gpu *opaque, h3_gpu_tensor *output,
+         });
+ }
+ 
++/* EngineTailor VAE-gate calibration instrument (p1). Same validation, the same
++ * linear_args, and the same bias-then-k FMA order as h3_gpu_linear_f32, but it
++ * always dispatches the general bounds-checked 16x16 tiled MSL kernel instead of
++ * the MPSGraph FP32 path. Insert-only relative to the incumbent. */
++int h3_gpu_diag_linear_f32_tiled(h3_gpu *opaque, h3_gpu_tensor *output,
++                                 const h3_gpu_tensor *input,
++                                 const h3_gpu_tensor *weight,
++                                 const h3_gpu_tensor *bias, uint32_t rows,
++                                 uint32_t input_dim, uint32_t output_dim) {
++    H3GPU *gpu = GPU(opaque);
++    size_t input_count = (size_t)rows * input_dim;
++    size_t weight_count = (size_t)output_dim * input_dim;
++    size_t output_count = (size_t)rows * output_dim;
++    if (!h3_gpu_require_elements(gpu, input, input_count, @"diag linear input") ||
++        TENSOR(input).dtype != H3_GPU_F32 ||
++        !h3_gpu_require_elements(gpu, weight, weight_count, @"diag linear weight") ||
++        TENSOR(weight).dtype != H3_GPU_F32 ||
++        !h3_gpu_require_elements(gpu, output, output_count, @"diag linear output") ||
++        TENSOR(output).dtype != H3_GPU_F32 ||
++        (bias && (!h3_gpu_require_elements(gpu, bias, output_dim, @"diag linear bias") ||
++                  TENSOR(bias).dtype != H3_GPU_F32))) return 0;
++    if (!h3_gpu_require_command(gpu)) return 0;
++    linear_args args = {rows, input_dim, output_dim, bias ? 1u : 0u};
++    const h3_gpu_tensor *bias_buffer = bias ? bias : input;
++    id<MTLComputePipelineState> pipeline = h3_gpu_pipeline(
++        gpu, @"h3_linear_f32_tiled");
++    if (!pipeline || pipeline.maxTotalThreadsPerThreadgroup < 256) {
++        h3_gpu_set_error(gpu, @"device cannot dispatch the F32 16x16 tile");
++        return 0;
++    }
++    @autoreleasepool {
++        id<MTLComputeCommandEncoder> encoder = [gpu.command computeCommandEncoder];
++        [encoder setComputePipelineState:pipeline];
++        [encoder setBuffer:TENSOR(input).buffer offset:0 atIndex:0];
++        [encoder setBuffer:TENSOR(weight).buffer offset:0 atIndex:1];
++        [encoder setBuffer:TENSOR(bias_buffer).buffer offset:0 atIndex:2];
++        [encoder setBuffer:TENSOR(output).buffer offset:0 atIndex:3];
++        [encoder setBytes:&args length:sizeof(args) atIndex:4];
++        [encoder dispatchThreadgroups:MTLSizeMake((output_dim + 15) / 16,
++                                                  (rows + 15) / 16, 1)
++                 threadsPerThreadgroup:MTLSizeMake(16, 16, 1)];
++        [encoder endEncoding];
++    }
++    h3_gpu_stats stats = gpu.stats;
++    stats.direct_dispatches++;
++    gpu.stats = stats;
++    return 1;
++}
++
+ int h3_gpu_patch_linear_bf16_offset(
+                              h3_gpu *opaque, h3_gpu_tensor *output,
+                              size_t output_offset,
+@@ -1344,6 +1394,23 @@ int h3_gpu_cast_bf16_to_f32(h3_gpu *opaque, h3_gpu_tensor *output,
+         });
+ }
+ 
++/* EngineTailor VAE-gate calibration instrument (k1). Round F32 to BF16 precision
++ * (RNE) and back to F32; storage stays F32. */
++int h3_gpu_diag_round_bf16_f32(h3_gpu *opaque, h3_gpu_tensor *output,
++                               const h3_gpu_tensor *input, uint32_t elements) {
++    H3GPU *gpu = GPU(opaque);
++    if (!h3_gpu_require_elements(gpu, input, elements, @"diag round input") ||
++        TENSOR(input).dtype != H3_GPU_F32 ||
++        !h3_gpu_require_elements(gpu, output, elements, @"diag round output") ||
++        TENSOR(output).dtype != H3_GPU_F32) return 0;
++    return h3_gpu_dispatch_1d(gpu, @"h3_diag_round_bf16_f32", elements,
++        ^(id<MTLComputeCommandEncoder> encoder) {
++            [encoder setBuffer:TENSOR(input).buffer offset:0 atIndex:0];
++            [encoder setBuffer:TENSOR(output).buffer offset:0 atIndex:1];
++            [encoder setBytes:&elements length:sizeof(elements) atIndex:2];
++        });
++}
++
+ int h3_gpu_copy_bf16(h3_gpu *opaque, h3_gpu_tensor *destination,
+                      size_t destination_offset,
+                      const h3_gpu_tensor *source, size_t source_offset,
+@@ -1680,6 +1747,107 @@ int h3_gpu_sdpa_bf16_head_major_output(
+                        1);
+ }
+ 
++/* EngineTailor VAE-gate calibration instrument (p1): the explicit FP32 attention
++ * chain (head-major transpose, matmul(Q, K^T), *scale, softMax(axis -1),
++ * matmul(., V), transpose back) instead of MPSGraph's fused SDPA op. Cached under
++ * a key distinct from h3_gpu_sdpa_graph's. */
++static H3SDPA *h3_gpu_diag_sdpa_graph(H3GPU *gpu, uint32_t batch,
++                                      uint32_t sequence, uint32_t heads,
++                                      uint32_t head_dim, float scale) {
++    @autoreleasepool {
++        NSString *cacheKey = [NSString stringWithFormat:
++                              @"diag-expl:%u:%u:%u:%u:%.9g",
++                              batch, sequence, heads, head_dim, scale];
++        H3SDPA *cached = gpu.sdpaCache[cacheKey];
++        if (cached) return cached;
++        MPSGraph *graph = [[MPSGraph alloc] init];
++        NSArray<NSNumber *> *shape = @[@(batch), @(sequence), @(heads),
++                                       @(head_dim)];
++        MPSGraphTensor *q = [graph placeholderWithShape:shape
++                                               dataType:MPSDataTypeFloat32 name:nil];
++        MPSGraphTensor *k = [graph placeholderWithShape:shape
++                                               dataType:MPSDataTypeFloat32 name:nil];
++        MPSGraphTensor *v = [graph placeholderWithShape:shape
++                                               dataType:MPSDataTypeFloat32 name:nil];
++        MPSGraphTensor *qt = [graph transposeTensor:q dimension:1 withDimension:2 name:nil];
++        MPSGraphTensor *kt = [graph transposeTensor:k dimension:1 withDimension:2 name:nil];
++        MPSGraphTensor *vt = [graph transposeTensor:v dimension:1 withDimension:2 name:nil];
++        MPSGraphTensor *ktT = [graph transposeTensor:kt dimension:2 withDimension:3 name:nil];
++        MPSGraphTensor *scores = [graph matrixMultiplicationWithPrimaryTensor:qt
++                                                             secondaryTensor:ktT name:nil];
++        MPSGraphTensor *scaleTensor = [graph constantWithScalar:scale
++                                                          shape:@[@1, @1, @1, @1]
++                                                       dataType:MPSDataTypeFloat32];
++        MPSGraphTensor *scaled = [graph multiplicationWithPrimaryTensor:scores
++                                                        secondaryTensor:scaleTensor name:nil];
++        MPSGraphTensor *prob = [graph softMaxWithTensor:scaled axis:-1 name:nil];
++        MPSGraphTensor *headsOut = [graph matrixMultiplicationWithPrimaryTensor:prob
++                                                               secondaryTensor:vt name:nil];
++        MPSGraphTensor *rowMajor = [graph transposeTensor:headsOut dimension:1
++                                            withDimension:2 name:nil];
++        H3SDPA *result = [[H3SDPA alloc] init];
++        result.graph = graph;
++        result.query = q;
++        result.key = k;
++        result.value = v;
++        result.output = rowMajor;
++        result.inputShape = shape;
++        result.outputShape = shape;
++        gpu.sdpaCache[cacheKey] = result;
++        return result;
++    }
++}
++
++int h3_gpu_diag_sdpa_f32_explicit(h3_gpu *opaque, h3_gpu_tensor *output,
++                                  const h3_gpu_tensor *query,
++                                  const h3_gpu_tensor *key,
++                                  const h3_gpu_tensor *value,
++                                  uint32_t sequence, uint32_t heads,
++                                  uint32_t head_dim, float scale) {
++    H3GPU *gpu = GPU(opaque);
++    uint32_t batch = 1;
++    size_t count = (size_t)batch * sequence * heads * head_dim;
++    if (!sequence || !heads || !head_dim || !h3_gpu_require_command(gpu) ||
++        !h3_gpu_require_elements(gpu, query, count, @"diag SDPA query") ||
++        !h3_gpu_require_elements(gpu, key, count, @"diag SDPA key") ||
++        !h3_gpu_require_elements(gpu, value, count, @"diag SDPA value") ||
++        !h3_gpu_require_elements(gpu, output, count, @"diag SDPA output")) return 0;
++    if (TENSOR(query).dtype != H3_GPU_F32 || TENSOR(key).dtype != H3_GPU_F32 ||
++        TENSOR(value).dtype != H3_GPU_F32 || TENSOR(output).dtype != H3_GPU_F32) {
++        h3_gpu_set_error(gpu, @"diag SDPA tensor dtype mismatch");
++        return 0;
++    }
++    H3SDPA *cache = h3_gpu_diag_sdpa_graph(gpu, batch, sequence, heads,
++                                           head_dim, scale);
++    if (!cache) return 0;
++    @autoreleasepool {
++        MPSCommandBuffer *command = h3_gpu_mps_command(gpu);
++        MPSGraphTensorData *(^data)(const h3_gpu_tensor *) =
++            ^MPSGraphTensorData *(const h3_gpu_tensor *tensor) {
++                return h3_gpu_graph_data(tensor, cache.inputShape,
++                                         MPSDataTypeFloat32, 0);
++            };
++        NSDictionary *feeds = @{
++            cache.query: data(query), cache.key: data(key), cache.value: data(value)
++        };
++        MPSGraphTensorData *outputData = h3_gpu_graph_data(
++            output, cache.outputShape, MPSDataTypeFloat32, 0);
++        NSDictionary *results = @{cache.output: outputData};
++        @try {
++            [cache.graph encodeToCommandBuffer:command feeds:feeds targetOperations:nil
++                             resultsDictionary:results executionDescriptor:nil];
++        } @catch (NSException *exception) {
++            h3_gpu_set_error(gpu, @"diag MPSGraph SDPA failed: %@", exception.reason);
++            return 0;
++        }
++        gpu.command = command.rootCommandBuffer;
++    }
++    h3_gpu_stats stats = gpu.stats;
++    stats.mps_sdpa_dispatches++;
++    gpu.stats = stats;
++    return 1;
++}
++
+ int h3_gpu_swiglu_f32(h3_gpu *opaque, h3_gpu_tensor *output,
+                       const h3_gpu_tensor *fused, uint32_t rows,
+                       uint32_t width) {
+diff --git a/enginetailor/models/minimax_h3/vendor/h3c/h3_shaders.metal b/enginetailor/models/minimax_h3/vendor/h3c/h3_shaders.metal
+index 9f4dd44e..131c79a3 100644
+--- a/enginetailor/models/minimax_h3/vendor/h3c/h3_shaders.metal
++++ b/enginetailor/models/minimax_h3/vendor/h3c/h3_shaders.metal
+@@ -199,6 +199,17 @@ kernel void h3_cast_bf16_to_f32(device const ushort *input [[buffer(0)]],
+     if (gid < count) output[gid] = h3_bf16_to_f32(input[gid]);
+ }
+ 
++/* EngineTailor VAE-gate calibration instrument (diagnostic, VAE-GATE-RULE-20261129
++ * section 3): round an F32 stream to BF16 precision (RNE) and back to F32, element
++ * wise. Storage and every other op stay F32; only the operand is rounded. Used by
++ * the k1 control. */
++kernel void h3_diag_round_bf16_f32(device const float *input [[buffer(0)]],
++                                   device float *output [[buffer(1)]],
++                                   constant uint &count [[buffer(2)]],
++                                   uint gid [[thread_position_in_grid]]) {
++    if (gid < count) output[gid] = h3_bf16_to_f32(h3_f32_to_bf16(input[gid]));
++}
++
+ struct norm_args {
+     uint rows;
+     uint width;
+diff --git a/enginetailor/models/minimax_h3/vendor/h3c/h3_video_vae.c b/enginetailor/models/minimax_h3/vendor/h3c/h3_video_vae.c
+index 149e1136..16986fd9 100644
+--- a/enginetailor/models/minimax_h3/vendor/h3c/h3_video_vae.c
++++ b/enginetailor/models/minimax_h3/vendor/h3c/h3_video_vae.c
+@@ -30,6 +30,19 @@ enum {
+     TILE_OVERLAP_MIN = 64
+ };
+ 
++/* EngineTailor VAE-gate calibration instrument (diagnostic, off by default,
++ * VAE-GATE-RULE-20261129 section 3). Every control below lives in this file and
++ * therefore can only change the video decoder's own h3_gpu. */
++enum {
++    VAE_DIAG_OFF = 0,
++    VAE_DIAG_P1,
++    VAE_DIAG_N1,
++    VAE_DIAG_N2,
++    VAE_DIAG_N3,
++    VAE_DIAG_K2,
++    VAE_DIAG_K1
++};
++
+ typedef struct {
+     int count;
+     int length;
+@@ -50,6 +63,9 @@ typedef struct {
+     h3_gpu_tensor *w2;
+     h3_gpu_tensor *w2_b;
+     h3_gpu_tensor *scale2;
++    /* VAE-gate calibration instrument (k2): BF16 {qkv,out,w1,w2} weight and bias. */
++    h3_gpu_tensor *diag_wb[4];
++    h3_gpu_tensor *diag_bb[4];
+ } vae_block;
+ 
+ typedef struct {
+@@ -87,8 +103,25 @@ typedef struct {
+     int latent_w;
+     int latent_t;
+     int output_frames;
++    /* VAE-gate calibration instrument (diagnostic). */
++    int diag;
++    h3_gpu_tensor *diag_proj_wb;
++    h3_gpu_tensor *diag_proj_bb;
++    h3_gpu_tensor *diag_scr_f32;
++    h3_gpu_tensor *diag_scr_f32b;
++    h3_gpu_tensor *diag_scr_bf16a;
++    h3_gpu_tensor *diag_scr_bf16b;
++    h3_gpu_tensor *diag_sq;
++    h3_gpu_tensor *diag_sk;
++    h3_gpu_tensor *diag_sv;
++    h3_gpu_tensor *diag_so;
+ } vae_context;
+ 
++/* VAE-gate calibration instrument forward declarations (defined before run_block). */
++static int vae_diag_prepare_block(vae_context *vae, int index);
++static int vae_diag_prepare_proj(vae_context *vae);
++static int vae_diag_scratch(vae_context *vae);
++
+ struct h3_video_vae_decoder {
+     vae_context vae;
+     tile_axis y_axis;
+@@ -145,6 +178,9 @@ static void free_block(vae_block *block) {
+     free_tensor(&block->norm2); free_tensor(&block->w1);
+     free_tensor(&block->w1_b); free_tensor(&block->w2);
+     free_tensor(&block->w2_b); free_tensor(&block->scale2);
++    for (int i = 0; i < 4; i++) {
++        free_tensor(&block->diag_wb[i]); free_tensor(&block->diag_bb[i]);
++    }
+ }
+ 
+ static void cleanup(vae_context *vae) {
+@@ -161,6 +197,12 @@ static void cleanup(vae_context *vae) {
+     free_tensor(&vae->branch); free_tensor(&vae->ff1);
+     free_tensor(&vae->activated); free_tensor(&vae->rope_cos);
+     free_tensor(&vae->rope_sin); free_tensor(&vae->projected);
++    free_tensor(&vae->diag_proj_wb); free_tensor(&vae->diag_proj_bb);
++    free_tensor(&vae->diag_scr_f32); free_tensor(&vae->diag_scr_f32b);
++    free_tensor(&vae->diag_scr_bf16a);
++    free_tensor(&vae->diag_scr_bf16b); free_tensor(&vae->diag_sq);
++    free_tensor(&vae->diag_sk); free_tensor(&vae->diag_sv);
++    free_tensor(&vae->diag_so);
+     h3_gpu_free(vae->gpu);
+     h3_weight_store_free(vae->weights);
+     memset(vae, 0, sizeof(*vae));
+@@ -195,6 +237,13 @@ static int load_block(vae_context *vae, int index, char *error,
+     F1(scale2, "scale2", HIDDEN);
+ #undef F1
+ #undef F2
++    /* VAE-gate calibration instrument: transform this block's four linear weights
++     * for the selected control (no-op unless H3_DIAG_VAE_MODE is set). */
++    if (!vae_diag_prepare_block(vae, index)) {
++        fail(error, error_size,
++             "cannot prepare video VAE calibration weights for block %d", index);
++        return 0;
++    }
+     return 1;
+ }
+ 
+@@ -226,7 +275,9 @@ static int load_output_weights(vae_context *vae, char *error,
+                       error, error_size);
+     vae->proj_b = f1(vae, "decoder.proj_out.bias", OUTPUT_PATCH,
+                       error, error_size);
+-    return vae->norm_out_w && vae->norm_out_b && vae->proj_w && vae->proj_b;
++    if (!(vae->norm_out_w && vae->norm_out_b && vae->proj_w && vae->proj_b))
++        return 0;
++    return vae_diag_prepare_proj(vae);
+ }
+ 
+ static int parse_float_array(const char *json, const char *key, float *values,
+@@ -420,35 +471,396 @@ static int allocate_activations(vae_context *vae, char *error,
+     return 1;
+ }
+ 
++/* ===================== VAE-gate calibration instrument =====================
++ * VAE-GATE-RULE-20261129 section 3. Diagnostic, off by default, selected by
++ * H3_DIAG_VAE_MODE. Only the video decoder's own gpu (this file's op sequence)
++ * changes; h3_gpu_linear_f32 and the SDPA are shared with the DiT and the audio
++ * VAE, so nothing here touches them. */
++
++static int vae_diag_mode(void) {
++    const char *value = getenv("H3_DIAG_VAE_MODE");
++    if (!value || !*value) return VAE_DIAG_OFF;
++    if (!strcmp(value, "p1")) return VAE_DIAG_P1;
++    if (!strcmp(value, "n1")) return VAE_DIAG_N1;
++    if (!strcmp(value, "n2")) return VAE_DIAG_N2;
++    if (!strcmp(value, "n3")) return VAE_DIAG_N3;
++    if (!strcmp(value, "k2")) return VAE_DIAG_K2;
++    if (!strcmp(value, "k1")) return VAE_DIAG_K1;
++    fprintf(stderr, "h3 diag: unknown H3_DIAG_VAE_MODE=%s\n", value);
++    return VAE_DIAG_OFF;
++}
++
++/* Host-side BF16 round-trip, identical to h3_f32_to_bf16 / h3_bf16_to_f32. */
++static float vae_diag_bf16_round(float value) {
++    uint32_t bits;
++    memcpy(&bits, &value, sizeof(bits));
++    bits += 0x7fffu + ((bits >> 16) & 1u);
++    bits &= 0xffff0000u;
++    float rounded;
++    memcpy(&rounded, &bits, sizeof(rounded));
++    return rounded;
++}
++
++static int vae_diag_scratch(vae_context *vae) {
++    if (vae->diag == VAE_DIAG_OFF) return 1;
++    if (vae->diag == VAE_DIAG_P1 || vae->diag == VAE_DIAG_K1 ||
++        vae->diag == VAE_DIAG_K2 || getenv("H3_DIAG_V5"))
++        vae->diag_scr_f32b = h3_gpu_tensor_new_f32(vae->gpu,
++                                                   (size_t)vae->sequence * FFN * 2);
++    if (vae->diag != VAE_DIAG_K1 && vae->diag != VAE_DIAG_K2) return 1;
++    size_t sequence = vae->sequence;
++    size_t three_inner = 3 * sequence * INNER;
++    size_t wide = sequence * FFN;
++    if (three_inner > wide) wide = three_inner;
++    vae->diag_scr_f32 = h3_gpu_tensor_new_f32(vae->gpu, wide);
++    vae->diag_scr_bf16a = h3_gpu_tensor_new_bf16(vae->gpu, wide);
++    vae->diag_scr_bf16b = h3_gpu_tensor_new_bf16(vae->gpu, sequence * FFN * 2);
++    vae->diag_sq = h3_gpu_tensor_new_bf16(vae->gpu, sequence * INNER);
++    vae->diag_sk = h3_gpu_tensor_new_bf16(vae->gpu, sequence * INNER);
++    vae->diag_sv = h3_gpu_tensor_new_bf16(vae->gpu, sequence * INNER);
++    vae->diag_so = h3_gpu_tensor_new_bf16(vae->gpu, sequence * INNER);
++    return vae->diag_scr_f32 && vae->diag_scr_bf16a && vae->diag_scr_bf16b &&
++        vae->diag_sq && vae->diag_sk && vae->diag_sv && vae->diag_so;
++}
++
++/* n1/n2: per-tensor symmetric int with amax/levels. k1 (levels == 0): BF16 RNE
++ * round-trip. Both transform the F32 weight in place and are idempotent. When
++ * `rel_out` is non-NULL it receives ||w' - w|| / ||w|| (V5, reported). */
++static int vae_diag_transform_weight(vae_context *vae, h3_gpu_tensor *weight,
++                                     int levels, double *rel_out) {
++    (void)vae;
++    size_t count = h3_gpu_tensor_elements(weight);
++    float *values = malloc(count * sizeof(*values));
++    if (!values) return 0;
++    if (!h3_gpu_tensor_read_f32(weight, values, count)) {
++        free(values);
++        return 0;
++    }
++    double numerator = 0.0, denominator = 0.0;
++    if (levels > 0) {
++        float amax = 0.0f;
++        for (size_t i = 0; i < count; i++) {
++            float magnitude = fabsf(values[i]);
++            if (magnitude > amax) amax = magnitude;
++        }
++        if (amax > 0.0f) {
++            float scale = amax / (float)levels;
++            for (size_t i = 0; i < count; i++) {
++                float original = values[i];
++                float q = rintf(original / scale);
++                if (q > (float)levels) q = (float)levels;
++                if (q < -(float)levels) q = -(float)levels;
++                values[i] = q * scale;
++                double d = (double)values[i] - (double)original;
++                numerator += d * d;
++                denominator += (double)original * (double)original;
++            }
++        }
++    } else {
++        for (size_t i = 0; i < count; i++) {
++            float original = values[i];
++            values[i] = vae_diag_bf16_round(original);
++            double d = (double)values[i] - (double)original;
++            numerator += d * d;
++            denominator += (double)original * (double)original;
++        }
++    }
++    if (rel_out) *rel_out = denominator > 0.0 ? sqrt(numerator / denominator) : 0.0;
++    int ok = h3_gpu_tensor_write_f32(weight, values, count);
++    free(values);
++    return ok;
++}
++
++static h3_gpu_tensor *vae_diag_bf16_copy(vae_context *vae,
++                                         const h3_gpu_tensor *source) {
++    size_t count = h3_gpu_tensor_elements(source);
++    float *values = malloc(count * sizeof(*values));
++    uint16_t *halves = malloc(count * sizeof(*halves));
++    if (!values || !halves) {
++        free(values); free(halves);
++        return NULL;
++    }
++    h3_gpu_tensor *copy = NULL;
++    if (h3_gpu_tensor_read_f32(source, values, count)) {
++        for (size_t i = 0; i < count; i++) {
++            uint32_t bits;
++            float rounded = vae_diag_bf16_round(values[i]);
++            memcpy(&bits, &rounded, sizeof(bits));
++            halves[i] = (uint16_t)(bits >> 16);
++        }
++        copy = h3_gpu_tensor_from_bf16(vae->gpu, halves, count);
++    }
++    free(values); free(halves);
++    return copy;
++}
++
++static int vae_diag_prepare_block(vae_context *vae, int index) {
++    if (vae->diag == VAE_DIAG_OFF || vae->diag == VAE_DIAG_P1 ||
++        vae->diag == VAE_DIAG_N3) return 1;
++    vae_block *block = &vae->blocks[index];
++    h3_gpu_tensor *weights[4] = {block->qkv_w, block->out_w, block->w1, block->w2};
++    h3_gpu_tensor *biases[4] = {block->qkv_b, block->out_b, block->w1_b, block->w2_b};
++    if (vae->diag == VAE_DIAG_N1 || vae->diag == VAE_DIAG_N2) {
++        int levels = vae->diag == VAE_DIAG_N1 ? 127 : 7;
++        static const char *slots[4] = {"attn.to_qkv", "attn.to_out", "ff.w1", "ff.w2"};
++        for (int i = 0; i < 4; i++) {
++            double rel = 0.0;
++            if (!vae_diag_transform_weight(vae, weights[i], levels, &rel))
++                return 0;
++            fprintf(stderr, "h3 diag weight rel-L2: n%d block %d %s = %.6g\n",
++                    levels == 127 ? 1 : 2, index, slots[i], rel);
++        }
++    } else if (vae->diag == VAE_DIAG_K1) {
++        for (int i = 0; i < 4; i++)
++            if (!vae_diag_transform_weight(vae, weights[i], 0, NULL) ||
++                !vae_diag_transform_weight(vae, biases[i], 0, NULL)) return 0;
++    } else if (vae->diag == VAE_DIAG_K2) {
++        for (int i = 0; i < 4; i++) {
++            block->diag_wb[i] = vae_diag_bf16_copy(vae, weights[i]);
++            block->diag_bb[i] = vae_diag_bf16_copy(vae, biases[i]);
++            if (!block->diag_wb[i] || !block->diag_bb[i]) return 0;
++        }
++    }
++    return 1;
++}
++
++static int vae_diag_prepare_proj(vae_context *vae) {
++    if (vae->diag == VAE_DIAG_N1 || vae->diag == VAE_DIAG_N2) {
++        int levels = vae->diag == VAE_DIAG_N1 ? 127 : 7;
++        double rel = 0.0;
++        if (!vae_diag_transform_weight(vae, vae->proj_w, levels, &rel)) return 0;
++        fprintf(stderr, "h3 diag weight rel-L2: n%d proj_out = %.6g\n",
++                levels == 127 ? 1 : 2, rel);
++        return 1;
++    }
++    if (vae->diag == VAE_DIAG_K1)
++        return vae_diag_transform_weight(vae, vae->proj_w, 0, NULL) &&
++            vae_diag_transform_weight(vae, vae->proj_b, 0, NULL);
++    if (vae->diag == VAE_DIAG_K2) {
++        vae->diag_proj_wb = vae_diag_bf16_copy(vae, vae->proj_w);
++        vae->diag_proj_bb = vae_diag_bf16_copy(vae, vae->proj_b);
++        return vae->diag_proj_wb && vae->diag_proj_bb;
++    }
++    return 1;
++}
++
++/* V5 (rule section 3): one real m4 tile, per-op rel-L2 of the control op against
++ * the incumbent FP32 op. Gated by H3_DIAG_V5=<abs path>; the control op has been
++ * encoded into `output`, so the incumbent op is encoded into diag_scr_f32b, both
++ * are flushed together, read back, and the chain is restarted. One op per class. */
++static struct { int init; const char *path; int done[6]; } diag_v5;
++
++static void vae_diag_v5_init(void) {
++    if (diag_v5.init) return;
++    diag_v5.init = 1;
++    diag_v5.path = getenv("H3_DIAG_V5");
++    for (int i = 0; i < 6; i++) diag_v5.done[i] = 0;
++}
++
++static double vae_diag_v5_relative(h3_gpu_tensor *reference,
++                                   h3_gpu_tensor *test, size_t count) {
++    float *a = malloc(count * sizeof(*a));
++    float *b = malloc(count * sizeof(*b));
++    if (!a || !b) { free(a); free(b); return -1.0; }
++    if (!h3_gpu_tensor_read_f32(reference, a, count) ||
++        !h3_gpu_tensor_read_f32(test, b, count)) {
++        free(a); free(b);
++        return -1.0;
++    }
++    double numerator = 0.0, denominator = 0.0;
++    for (size_t i = 0; i < count; i++) {
++        double d = (double)a[i] - (double)b[i];
++        numerator += d * d;
++        denominator += (double)a[i] * (double)a[i];
++    }
++    free(a); free(b);
++    return denominator > 0.0 ? sqrt(numerator / denominator) : 0.0;
++}
++
++static void vae_diag_v5_emit(int key, const char *tag, double rel) {
++    if (!diag_v5.path) return;
++    FILE *file = fopen(diag_v5.path, "a");
++    if (!file) return;
++    fprintf(file, "h3 diag v5: key=%d %s rel_l2=%.6g\n", key, tag, rel);
++    fclose(file);
++}
++
++static void vae_diag_v5_linear(vae_context *vae, int key, const char *tag,
++                               h3_gpu_tensor *output, const h3_gpu_tensor *input,
++                               const h3_gpu_tensor *weight,
++                               const h3_gpu_tensor *bias, uint32_t rows,
++                               uint32_t input_dim, uint32_t output_dim) {
++    vae_diag_v5_init();
++    if (!diag_v5.path || key < 0 || key > 4 || diag_v5.done[key]) return;
++    if (!vae->diag_scr_f32b ||
++        h3_gpu_tensor_elements(vae->diag_scr_f32b) < (size_t)rows * output_dim) return;
++    diag_v5.done[key] = 1;
++    if (!h3_gpu_linear_f32(vae->gpu, vae->diag_scr_f32b, input, weight, bias,
++                           rows, input_dim, output_dim) ||
++        !h3_gpu_submit(vae->gpu)) {
++        fprintf(stderr, "h3 diag v5: %s incumbent linear failed\n", tag);
++        h3_gpu_begin(vae->gpu);
++        return;
++    }
++    double rel = vae_diag_v5_relative(vae->diag_scr_f32b, output,
++                                      (size_t)rows * output_dim);
++    vae_diag_v5_emit(key, tag, rel);
++    h3_gpu_begin(vae->gpu);
++}
++
++static void vae_diag_v5_sdpa(vae_context *vae, h3_gpu_tensor *output,
++                             const h3_gpu_tensor *query,
++                             const h3_gpu_tensor *key_t, const h3_gpu_tensor *value,
++                             uint32_t rows, uint32_t heads, uint32_t head_dim,
++                             float scale) {
++    vae_diag_v5_init();
++    if (!diag_v5.path || diag_v5.done[5]) return;
++    if (!vae->diag_scr_f32b ||
++        h3_gpu_tensor_elements(vae->diag_scr_f32b) < (size_t)rows * heads * head_dim) return;
++    diag_v5.done[5] = 1;
++    if (!h3_gpu_sdpa_f32(vae->gpu, vae->diag_scr_f32b, query, key_t, value,
++                         rows, heads, head_dim, scale) ||
++        !h3_gpu_submit(vae->gpu)) {
++        fprintf(stderr, "h3 diag v5: sdpa incumbent failed\n");
++        h3_gpu_begin(vae->gpu);
++        return;
++    }
++    double rel = vae_diag_v5_relative(vae->diag_scr_f32b, output,
++                                      (size_t)rows * heads * head_dim);
++    vae_diag_v5_emit(5, "sdpa", rel);
++    h3_gpu_begin(vae->gpu);
++}
++
++/* The 145 linears (36 x {qkv,out,w1,w2} + proj_out), routed by control. index < 0
++ * means the decoder output projection. */
++static int vae_diag_linear(vae_context *vae, int index, int slot,
++                           h3_gpu_tensor *output, const h3_gpu_tensor *input,
++                           uint32_t rows, uint32_t input_dim,
++                           uint32_t output_dim) {
++    const h3_gpu_tensor *weight, *bias, *weight_bf16 = NULL, *bias_bf16 = NULL;
++    if (index < 0) {
++        weight = vae->proj_w; bias = vae->proj_b;
++        weight_bf16 = vae->diag_proj_wb; bias_bf16 = vae->diag_proj_bb;
++    } else {
++        vae_block *block = &vae->blocks[index];
++        switch (slot) {
++        case 0: weight = block->qkv_w; bias = block->qkv_b; break;
++        case 1: weight = block->out_w; bias = block->out_b; break;
++        case 2: weight = block->w1; bias = block->w1_b; break;
++        default: weight = block->w2; bias = block->w2_b; break;
++        }
++        weight_bf16 = block->diag_wb[slot];
++        bias_bf16 = block->diag_bb[slot];
++    }
++    int probe_key = index < 0 ? 4 : (index == 0 ? slot : -1);
++    switch (vae->diag) {
++    case VAE_DIAG_P1: {
++        int ok = h3_gpu_diag_linear_f32_tiled(vae->gpu, output, input, weight,
++                                              bias, rows, input_dim, output_dim);
++        if (ok) vae_diag_v5_linear(vae, probe_key, "tiled_f32", output, input,
++                                   weight, bias, rows, input_dim, output_dim);
++        return ok;
++    }
++    case VAE_DIAG_K1:
++        if (!h3_gpu_diag_round_bf16_f32(vae->gpu, vae->diag_scr_f32, input,
++                                        rows * input_dim)) return 0;
++        if (!h3_gpu_linear_f32(vae->gpu, output, vae->diag_scr_f32, weight,
++                               bias, rows, input_dim, output_dim)) return 0;
++        return h3_gpu_diag_round_bf16_f32(vae->gpu, output, output,
++                                          rows * output_dim);
++    case VAE_DIAG_K2: {
++        if (!weight_bf16 || !bias_bf16) return 0;
++        if (!h3_gpu_cast_f32_to_bf16(vae->gpu, vae->diag_scr_bf16a, input,
++                                     rows * input_dim)) return 0;
++        if (!h3_gpu_linear_bf16(vae->gpu, vae->diag_scr_bf16b,
++                                vae->diag_scr_bf16a, weight_bf16, bias_bf16,
++                                rows, input_dim, output_dim)) return 0;
++        int ok = h3_gpu_cast_bf16_to_f32(vae->gpu, output,
++                                         vae->diag_scr_bf16b, rows * output_dim);
++        if (ok) vae_diag_v5_linear(vae, probe_key, "bf16", output, input, weight,
++                                   bias, rows, input_dim, output_dim);
++        return ok;
++    }
++    default:
++        return h3_gpu_linear_f32(vae->gpu, output, input, weight, bias, rows,
++                                 input_dim, output_dim);
++    }
++}
++
++/* The 36 SDPAs. p1: explicit FP32 chain. k1: operands and output rounded to BF16
++ * precision, FP32 compute. k2: h3_gpu_sdpa_bf16 with RNE-cast operands. */
++static int vae_diag_sdpa(vae_context *vae, h3_gpu_tensor *output,
++                         h3_gpu_tensor *query, h3_gpu_tensor *key,
++                         h3_gpu_tensor *value, uint32_t rows, uint32_t heads,
++                         uint32_t head_dim, float scale) {
++    uint32_t count = rows * heads * head_dim;
++    switch (vae->diag) {
++    case VAE_DIAG_P1: {
++        int ok = h3_gpu_diag_sdpa_f32_explicit(vae->gpu, output, query, key,
++                                              value, rows, heads, head_dim, scale);
++        if (ok) vae_diag_v5_sdpa(vae, output, query, key, value, rows, heads,
++                                 head_dim, scale);
++        return ok;
++    }
++    case VAE_DIAG_K1:
++        if (!h3_gpu_diag_round_bf16_f32(vae->gpu, query, query, count) ||
++            !h3_gpu_diag_round_bf16_f32(vae->gpu, key, key, count) ||
++            !h3_gpu_diag_round_bf16_f32(vae->gpu, value, value, count)) return 0;
++        if (!h3_gpu_sdpa_f32(vae->gpu, output, query, key, value, rows, heads,
++                             head_dim, scale)) return 0;
++        return h3_gpu_diag_round_bf16_f32(vae->gpu, output, output, count);
++    case VAE_DIAG_K2:
++        if (!h3_gpu_cast_f32_to_bf16(vae->gpu, vae->diag_sq, query, count) ||
++            !h3_gpu_cast_f32_to_bf16(vae->gpu, vae->diag_sk, key, count) ||
++            !h3_gpu_cast_f32_to_bf16(vae->gpu, vae->diag_sv, value, count)) return 0;
++        if (!h3_gpu_sdpa_bf16(vae->gpu, vae->diag_so, vae->diag_sq,
++                              vae->diag_sk, vae->diag_sv, rows, heads, head_dim,
++                              scale)) return 0;
++        {
++            int ok = h3_gpu_cast_bf16_to_f32(vae->gpu, output, vae->diag_so,
++                                             count);
++            if (ok) vae_diag_v5_sdpa(vae, output, query, key, value, rows, heads,
++                                     head_dim, scale);
++            return ok;
++        }
++    default:
++        return h3_gpu_sdpa_f32(vae->gpu, output, query, key, value, rows, heads,
++                               head_dim, scale);
++    }
++}
++
+ static int run_block(vae_context *vae, int index, char *error,
+                      size_t error_size) {
+     vae_block *weight = &vae->blocks[index];
+     uint32_t rows = vae->sequence;
++    /* VAE-gate calibration instrument (n3): decoder.transformer_blocks.18
++     * (0-based) is skipped and `hidden` passes through unchanged. */
++    if (vae->diag == VAE_DIAG_N3 && index == 18) return 1;
+ #define OP(call, label) do {                                                    \
+     if (!gpu_op(vae, (call), error, error_size, label)) return 0;               \
+ } while (0)
+     OP(h3_gpu_rms_norm_f32(vae->gpu, vae->norm, vae->hidden, weight->norm1,
+         rows, HIDDEN, 1e-5f), "video VAE attention norm");
+-    OP(h3_gpu_linear_f32(vae->gpu, vae->qkv, vae->norm, weight->qkv_w,
+-        weight->qkv_b, rows, HIDDEN, INNER * 3), "video VAE QKV");
++    OP(vae_diag_linear(vae, index, 0, vae->qkv, vae->norm, rows, HIDDEN,
++        INNER * 3), "video VAE QKV");
+     OP(h3_gpu_video_qkv_rope_f32(vae->gpu, vae->query, vae->key, vae->value,
+         vae->qkv, vae->rope_cos, vae->rope_sin, rows, HEADS, HEAD_DIM,
+         ROPE_HALF, 1e-5f), "video VAE QK norm/RoPE");
+-    OP(h3_gpu_sdpa_f32(vae->gpu, vae->heads, vae->query, vae->key, vae->value,
+-        rows, HEADS, HEAD_DIM, 1.0f / sqrtf((float)HEAD_DIM)),
++    OP(vae_diag_sdpa(vae, vae->heads, vae->query, vae->key, vae->value, rows,
++        HEADS, HEAD_DIM, 1.0f / sqrtf((float)HEAD_DIM)),
+        "video VAE attention");
+-    OP(h3_gpu_linear_f32(vae->gpu, vae->branch, vae->heads, weight->out_w,
+-        weight->out_b, rows, INNER, HIDDEN), "video VAE attention output");
++    OP(vae_diag_linear(vae, index, 1, vae->branch, vae->heads, rows, INNER,
++        HIDDEN), "video VAE attention output");
+     OP(h3_gpu_scale_add_f32(vae->gpu, vae->hidden, vae->hidden, vae->branch,
+         weight->scale1, rows, HIDDEN), "video VAE attention residual");
+     OP(h3_gpu_rms_norm_f32(vae->gpu, vae->norm, vae->hidden, weight->norm2,
+         rows, HIDDEN, 1e-5f), "video VAE MLP norm");
+-    OP(h3_gpu_linear_f32(vae->gpu, vae->ff1, vae->norm, weight->w1,
+-        weight->w1_b, rows, HIDDEN, FFN * 2), "video VAE MLP input");
++    OP(vae_diag_linear(vae, index, 2, vae->ff1, vae->norm, rows, HIDDEN,
++        FFN * 2), "video VAE MLP input");
+     OP(h3_gpu_swiglu_f32(vae->gpu, vae->activated, vae->ff1, rows, FFN),
+        "video VAE SwiGLU");
+-    OP(h3_gpu_linear_f32(vae->gpu, vae->branch, vae->activated, weight->w2,
+-        weight->w2_b, rows, FFN, HIDDEN), "video VAE MLP output");
++    OP(vae_diag_linear(vae, index, 3, vae->branch, vae->activated, rows, FFN,
++        HIDDEN), "video VAE MLP output");
+     OP(h3_gpu_scale_add_f32(vae->gpu, vae->hidden, vae->hidden, vae->branch,
+         weight->scale2, rows, HIDDEN), "video VAE MLP residual");
+ #undef OP
+@@ -505,9 +917,8 @@ static int run_decoder(vae_context *vae, h3_video_vae_progress progress,
+     OP(h3_gpu_layer_norm_f32(vae->gpu, vae->norm, vae->hidden,
+         vae->norm_out_w, vae->norm_out_b, vae->sequence, HIDDEN, 1e-5f),
+        "video VAE output LayerNorm");
+-    OP(h3_gpu_linear_f32(vae->gpu, vae->projected, vae->norm, vae->proj_w,
+-        vae->proj_b, vae->sequence, HIDDEN, OUTPUT_PATCH),
+-       "video VAE output projection");
++    OP(vae_diag_linear(vae, -1, 4, vae->projected, vae->norm, vae->sequence,
++        HIDDEN, OUTPUT_PATCH), "video VAE output projection");
+     OP(h3_gpu_submit(vae->gpu), "submit video VAE decoder");
+     free_tensor(&vae->norm_out_w); free_tensor(&vae->norm_out_b);
+     free_tensor(&vae->proj_w); free_tensor(&vae->proj_b);
+@@ -567,9 +978,8 @@ static int run_resident_tile(vae_context *vae, char *error,
+     OP(h3_gpu_layer_norm_f32(vae->gpu, vae->norm, vae->hidden,
+         vae->norm_out_w, vae->norm_out_b, vae->sequence, HIDDEN, 1e-5f),
+        "tiled video VAE output LayerNorm");
+-    OP(h3_gpu_linear_f32(vae->gpu, vae->projected, vae->norm, vae->proj_w,
+-        vae->proj_b, vae->sequence, HIDDEN, OUTPUT_PATCH),
+-       "tiled video VAE output projection");
++    OP(vae_diag_linear(vae, -1, 4, vae->projected, vae->norm, vae->sequence,
++        HIDDEN, OUTPUT_PATCH), "tiled video VAE output projection");
+     OP(h3_gpu_submit(vae->gpu), "submit tiled video VAE decoder");
+     h3_gpu_tensor_free(zero);
+ #undef OP
+@@ -931,6 +1341,7 @@ h3_video_vae_decoder *h3_video_vae_decoder_load(
+         vae->patches = (uint32_t)(CHUNK_LATENT_TIME * vae->latent_h *
+                                   vae->latent_w);
+         vae->sequence = vae->patches + SUFFIX;
++        vae->diag = vae_diag_mode();
+         vae->weights = h3_weight_store_open(weight_directory,
+                                              error, error_size);
+         if (vae->weights)
+@@ -941,7 +1352,8 @@ h3_video_vae_decoder *h3_video_vae_decoder_load(
+              load_resident_weights(vae, progress, progress_opaque,
+                                    error, error_size) &&
+              prepare_rope(vae, error, error_size) &&
+-             allocate_activations(vae, error, error_size);
++             allocate_activations(vae, error, error_size) &&
++             vae_diag_scratch(vae);
+     }
+     if (!ok) {
+         h3_video_vae_decoder_free(decoder);
+@@ -1077,6 +1489,7 @@ static int decode_chunked(const char *weight_directory,
+     vae.output_frames = FIRST_CHUNK_FRAMES;
+     vae.patches = (uint32_t)(CHUNK_LATENT_TIME * vae.latent_h * vae.latent_w);
+     vae.sequence = vae.patches + SUFFIX;
++    vae.diag = vae_diag_mode();
+     vae.weights = h3_weight_store_open(weight_directory, error, error_size);
+     if (vae.weights)
+         vae.gpu = h3_gpu_create(shader_source_path, error, error_size);
+@@ -1086,7 +1499,8 @@ static int decode_chunked(const char *weight_directory,
+          load_resident_weights(&vae, progress, progress_opaque,
+                                error, error_size) &&
+          prepare_rope(&vae, error, error_size) &&
+-         allocate_activations(&vae, error, error_size);
++         allocate_activations(&vae, error, error_size) &&
++         vae_diag_scratch(&vae);
+     int tile_count = y_axis.count * x_axis.count;
+     int chunks = (latent_time - 2) / 5;
+     int output_frames = chunks * 17 + 5;
+@@ -1210,6 +1624,7 @@ int h3_video_vae_decode(const char *weight_directory,
+     vae.output_frames = latent_time == 2 ? 5 : FIRST_CHUNK_FRAMES;
+     vae.patches = (uint32_t)(CHUNK_LATENT_TIME * latent_height * latent_width);
+     vae.sequence = vae.patches + SUFFIX;
++    vae.diag = vae_diag_mode();
+     float latent_mean[LATENT_CHANNELS], latent_std[LATENT_CHANNELS];
+     if (!load_latent_normalization(weight_directory, latent_mean, latent_std,
+                                    error, error_size)) return 0;
+@@ -1244,6 +1659,7 @@ int h3_video_vae_decode(const char *weight_directory,
+                       error, error_size) &&
+         prepare_rope(&vae, error, error_size) &&
+         allocate_activations(&vae, error, error_size) &&
++        vae_diag_scratch(&vae) &&
+         run_decoder(&vae, progress, progress_opaque, error, error_size) &&
+         unpack_frames(&vae, output, error, error_size);
+     if (!ok) h3_video_frames_free(output);

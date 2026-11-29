@@ -582,6 +582,37 @@ The floor checklist is LLM-shaped. This target maps onto it as follows.
 - **`vae-gate-calibration-a`** (part A: m4 + s1–s6) is drafted and validated. It dispatches once the reference runs
   pass.
 
+- **2026-11-29T07:20Z: §4 reference runs all pass.** Eight full runs: hook+dump on m4 and s1–s6, and hook-only on
+  m4.
+  - Every run: frames and PCM equal the capture, exactly one digest line, and the dump hashes to its line.
+  - Hook-only equals hook+dump on m4 in both its line and its frames digest.
+  - Pinned in `evidence/vae-gate-reference-digests.json` (`8ce464ba`): hook blob `b68ded38`, evaluator `aa373924`.
+  - The latents are read-only.
+- **07:25Z: `vae-gate-calibration-a` dispatched** (rlar, flash + opus-high, 360 min). It used 21.9 GPU-min.
+- **08:16Z: result. The frozen rule is applied** (`evidence/VAE-GATE-OUTCOME-20261129.md`).
+  - **Re-derivation:** the manager re-derived all 44 evaluator outputs (pin checked; each statistic recomputed from
+    its per-frame list).
+  - **Validity.** V0–V4 true; decode-only is byte-exact on all 7 cells. V5 is false as stated: the k2 linears are
+    0.168–0.199% against the band floor of 0.2%. No plumbing re-run can move that, so the void path ends in close.
+  - **Conditions.** On m4, P = 0.065025 (floor), N = 0.624 / 0.466 (n1), K = 0.110 / 0.098, B = 0.201 / 0.174.
+    - **C1 fails:** 9.60× / 7.17× against 100×. It also fails at 10× and at 9×.
+    - C2 and C3 hold on all cells.
+  - **Owner constraint 1 applies: the route dies, and the campaign closes.**
+  - `small-levers-bundle` → tested_stop; review recorded (falsified).
+  - Archive: build products externalized, then archived evidence-only.
+- **Close:** `stop-early`, `stopped_incomplete`, evidence `CLOSURE-REPORT.md` (final).
+
+## Frontier synthesis at close
+
+- **Directions:** all tested or evidence-closed (8).
+- **Recipes:** 204/204 classified.
+- **Tasks:** 7, all archived. No active task.
+- **What is left open** (closure report, facts 1–9) are two non-byte-identical levers, each blocked on an
+  owner-level harm definition, not on engineering:
+  - the VAE BF16 route: 6.61% of m4, 2.70% of p362;
+  - int8-QK attention: ≈ 11–13%, and it also needs a register-resident kernel that does not yet exist.
+- **Exact (bit-exact) headroom is exhausted** at production length (census).
+
 ## Spend
 
 Members: flash = DeepSeek V4.1 Flash. Flows: rl = ralph_loop, rlar = rlar.
@@ -594,3 +625,5 @@ Members: flash = DeepSeek V4.1 Flash. Flows: rl = ralph_loop, rlar = rlar.
 | oracle-gate-calibration-a | G2a (0.5) | flash + opus-high / rlar / 30 | none | ≈ 150 (21 M2 + 2 M1 + dump + harness) | STOP (inconclusive per fresh review; 211 min wall) |
 | oracle-gate-discriminators-a | G2c (0.5) | flash + opus-high / rlar / 30 | none | ≈ 60 (10 M2 + dump + harness) | inconclusive host finalize; rule C1 ∧ ¬C2 → G STOP |
 | vae-decode-ceiling-a | VAE ceiling (0.3) | flash / rl / 15 | none | 0.8 (probe only) | STOP (diagnostic; C_meas(m4) 6.61% → owner discussion; 21 min wall) |
+| vae-gate-calibration-a | VAE gate calibration (0.5) | flash + opus-high / rlar / 30 | none | 21.9 (decode-only + V5 probe) | STOP (C1 9.60×/7.17× vs 100×; V5 literal fail) → close |
+| (manager) §4 reference runs | VAE gate inputs | manager | none | ≈ 24 (8 full runs) | all capture-exact |

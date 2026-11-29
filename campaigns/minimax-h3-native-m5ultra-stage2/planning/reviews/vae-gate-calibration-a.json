@@ -1,0 +1,32 @@
+{
+  "authority": "advisory; cannot accept source, change a gate, or close a direction",
+  "campaign": "minimax-h3-native-m5ultra-stage2",
+  "evidence": [
+    {
+      "path": "runs/vae-gate-calibration-a/RESULT.md",
+      "sha256": "8ea0101b5405f38668c56eae5ac7a33c69035ef3c10b26828d1d5196d312e73e"
+    },
+    {
+      "path": "campaigns/minimax-h3-native-m5ultra-stage2/evidence/VAE-GATE-OUTCOME-20261129.md",
+      "sha256": "f4533294015f8101c04a38751b80ff192b5520e7779561202c8c766bddbd4847"
+    }
+  ],
+  "kind": "manager_experiment_interpretation",
+  "record_sha256": "8a0b75617cd62265a7143da04356fed88f2abcb1ef47acd30fbab8d6f92b6049",
+  "recorded_utc": "2026-11-29T08:19:44Z",
+  "review": {
+    "candidate_commit": "4cab5503ebb6f193910e2075cdeb275aa1b0c565",
+    "conclusion": "falsified",
+    "evidence_paths": [
+      "runs/vae-gate-calibration-a/RESULT.md",
+      "campaigns/minimax-h3-native-m5ultra-stage2/evidence/VAE-GATE-OUTCOME-20261129.md"
+    ],
+    "next_action": "Close stage 2 as stopped_incomplete (owner constraint 1; every branch of the frozen rule ends in close). Record the continuation facts: BF16 decode is about 0.3 LSB RMS; frame MSE cannot rank tile-size variants against layer removal; draw class bands from real activations.",
+    "observed_gain_percent": null,
+    "plan_sha256": "d808367c58648eb39d35f388fa4555ac1da11ad670731fe9e8c01ecaee91dc38",
+    "reason": "The forecast (negatives 20+ dB worse than the faithful control; C1 likely) is falsified. The registered known-harm anchor, per-tensor int8 weights, is only 9.60x (worst) / 7.17x (median) above the 60 dB floor, so C1 (100x) fails, and would also fail at 10x and at 9x on the median. The uncertain half of the forecast (C2) held: real BF16 numerics are 57.7 dB worst frame on m4, under the bar on every cell (C3). V5 fails as literally stated: the k2 linears at 0.168-0.199% sit below a band drawn from random inputs, and no plumbing re-run can move it. The manager re-derived every number from the 44 pinned evaluator outputs. Worker numbers; read-only, so verify red by construction.",
+    "recipe_disposition": "Candidate recipe: a post-DiT decode gate cannot be calibrated on weight-quantization negatives when the decoder is robust to weight precision, and capture-relative frame MSE ranks a legitimate alternative decode (tile size) alongside a structural harm. Recorded in the closure report for the owner.",
+    "schema_version": 1,
+    "task_slug": "vae-gate-calibration-a"
+  }
+}

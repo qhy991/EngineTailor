@@ -1,0 +1,12 @@
+h3 diag v5: key=0 tiled_f32 rel_l2=1.06544e-07
+h3 diag v5: key=5 sdpa rel_l2=2.55662e-06
+h3 diag v5: key=1 tiled_f32 rel_l2=1.01169e-07
+h3 diag v5: key=2 tiled_f32 rel_l2=1.30136e-07
+h3 diag v5: key=3 tiled_f32 rel_l2=2.80021e-07
+h3 diag v5: key=4 tiled_f32 rel_l2=1.10423e-07
+h3 diag v5: key=0 bf16 rel_l2=0.00168101
+h3 diag v5: key=5 sdpa rel_l2=0.00229907
+h3 diag v5: key=1 bf16 rel_l2=0.00177748
+h3 diag v5: key=2 bf16 rel_l2=0.00176875
+h3 diag v5: key=3 bf16 rel_l2=0.00199079
+h3 diag v5: key=4 bf16 rel_l2=0.00171825
