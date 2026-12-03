@@ -1186,3 +1186,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-11-28T23:02:45Z campaign-merge **vae-decode-ceiling-a** [STOP] gate=FAIL c_meas_m4_pct 0.0->6.608 — Read-only op probe (no candidate, no kernel, no judge request): the video VAE decoder's FP32 MPSGraph ops at the exact production shapes (rows=2805) measured 1.
 
 - 2026-11-29T08:18:55Z campaign-archive **vae-gate-calibration-a** [evidence-only] head=4cab5503 — Read-only gate calibration (archive_only), verify red by construction; evidence and 44 pinned evaluator outputs copied to campaigns/minimax-h3-native-m5ultra-stage2/evidence/vae-gate-calibration-a/ an (outcome not counted; directions unchanged)
+
+- 2026-12-03T06:42:39Z campaign-merge **vae-bf16-optin-b** [ENABLE] gate=PASS m4_generate_s 549.078->516.869 — Bind the owner-admitted default-OFF --use-bf16-vae candidate fc33cd7a (judge ledger trial 29, optin-screen, owner ADMITTED_OPTIN) onto task/vae-bf16-optin-b unc
