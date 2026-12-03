@@ -1190,3 +1190,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-12-03T06:42:39Z campaign-merge **vae-bf16-optin-b** [ENABLE] gate=PASS m4_generate_s 549.078->516.869 — Bind the owner-admitted default-OFF --use-bf16-vae candidate fc33cd7a (judge ledger trial 29, optin-screen, owner ADMITTED_OPTIN) onto task/vae-bf16-optin-b unc
 
 - 2026-12-03T06:55:00Z campaign-merge **vae-bf16-optin-c** [ENABLE] gate=PASS m4_generate_s 549.078->516.869 — Owner-admitted default-OFF `--use-bf16-vae` opt-in decoder carried into task/vae-bf16-optin-c unchanged; gate prints GATE PASS, control CONTROL PASS, minimax_h3
+
+- 2026-12-03T06:55:23Z campaign-archive **vae-bf16-optin-a** [evidence-only] head=fc33cd7a — worker_timeout (hmz host stopped the epic after 2 no-progress poll rounds while the judge fix was pending); its kept commit fc33cd7a was judged as trial 29, owner-admitted, re-bound by vae-bf16-optin- (outcome not counted; directions unchanged)
