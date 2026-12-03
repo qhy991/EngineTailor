@@ -1196,3 +1196,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-12-03T08:06:21Z campaign-merge **vae-int8-optin-a** [STOP] gate=FAIL c_meas_m4_pct 0.0->0.548 — Read-only op-level price gate (no engine edit, no candidate, no judge request): at the m4 production shapes the opt-in int8 decoder linears are 1.19-1.32x the i
 
 - 2026-12-03T10:03:11Z campaign-merge **nax-attn-register-substrate-a** [STOP] gate=FAIL attn_tflops_n111350 87.3->87.34 — Register-resident NAX BF16 attention is faithful and beats the MLX anchor by 6-11%, but it only matches the MPSGraph incumbent (0.98-1.01x) so the BF16 route is
+
+- 2026-12-03T11:27:22Z campaign-merge **int8-attn-kernel-a** [STOP] gate=FAIL attn_tflops_n111350 90.63->89.83 — int8 QK^T on the register-resident NAX schedule is 0.922x/0.991x the BF16 substrate and is not faithful at the 1e-3 bar, even though the int8 tensor op is 2.63x
