@@ -410,11 +410,15 @@ int main(int c, char **v) { pid_t p; int st; char *a[] = {v[1], "-version", 0};
     saved_rg = judge._run_group
     judge._run_group = lambda argv, cwd, env, timeout: (captured.setdefault("argv", argv), (2, "", "", False))[1]
     try:
-        judge.prepare_candidate(contracts, {"binary": str(probe), "cwd": tmp}, Path(tmp), 1, sandbox=True)
+        trial_dir = Path(tmp).parent / (Path(tmp).name + "-trial")  # the temp dir must lie outside the build tree
+        trial_dir.mkdir(exist_ok=True)
+        judge.prepare_candidate(contracts, {"binary": str(probe), "cwd": tmp}, trial_dir, 1, sandbox=True)
     except Exception:
         pass
     finally:
         judge._run_group = saved_rg
+        with contextlib.suppress(OSError):
+            trial_dir.rmdir()
     argv_ = captured.get("argv", [""])
     report(runner.SANDBOX_EXEC in argv_ and "MTL_SHADER_CACHE_READ_ONLY=1" in argv_
            and "(deny mach-lookup)(allow mach-lookup" in argv_[argv_.index(runner.SANDBOX_EXEC) + 2],

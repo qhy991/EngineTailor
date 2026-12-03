@@ -1010,16 +1010,97 @@ def prepare_candidate(contracts, cand_build: dict, directory: Path, max_bytes: i
     model_before = _tree_state(model)
     before = _tree_state(cwd)
     argv = ["/usr/bin/time", "-l", cand_build["binary"], PREPARE_FLAG, "-d", str(model)]
+    scratch = None
     if sandbox:  # the same OS confinement as the candidate's runs; writes only to its own build tree (r4/r5)
         from enginetailor.models.minimax_h3 import runner
         env = contracts.pinned_env(runner.verify_tools(tools) if tools else None)
-        profile = runner.sandbox_profile(cand_build["binary"], env, writable=[cand_build["cwd"]],
+        # Like ``runner.run_cell``: TMPDIR is a private writable directory outside the build tree. The inherited
+        # per-user temp dir is not writable here, and Metal's in-process LLVM aborts creating its payload-*.bin
+        # there ("MMapOstream: failed to allocate mmap'd buffer", trials 26/27/28; infra 2026-12-03c). It must be
+        # a real, empty directory after every attempt and is removed at the end, so no run can ever read it. The
+        # MPSGraph scratch directory (which the runs can read) must be unchanged after every attempt except for the
+        # empty directories the usual scrub removes (review 2026-12-03c F1/R1; ``_sandbox_leftovers``).
+        scratch = directory.resolve() / "prepare-tmp"
+        if Path(os.path.realpath(cwd)) in [scratch, *scratch.parents]:
+            raise ValueError(f"prepare temp dir {scratch} must lie outside the build tree {cwd}")  # review 2026-12-03c #5
+        scratch.mkdir()
+        profile = runner.sandbox_profile(cand_build["binary"], env, writable=[cand_build["cwd"], scratch],
                                          readable=[contracts.MODEL_DIR, contracts.TESTDATA_DIR, Path.home() / "Library"],
                                          mach_allow=runner.MACH_ALLOW)
-        argv = ["/usr/bin/env", *(f"{k}={v}" for k, v in sorted(runner.SANDBOX_ENV.items())),
+        argv = ["/usr/bin/env", f"TMPDIR={scratch}/", *(f"{k}={v}" for k, v in sorted(runner.SANDBOX_ENV.items())),
                 runner.SANDBOX_EXEC, "-p", profile, *argv]
+    try:
+        return _prepare_attempts(contracts, cand_build, directory, max_bytes, argv, cwd, model, model_before, before,
+                                 scratch)
+    finally:
+        if scratch is not None:
+            _force_remove(scratch)
+
+
+def _force_remove(path: Path) -> None:
+    """Remove ``path`` without following links, even if the candidate made directories in it unreadable (0)."""
+    if not os.path.lexists(path):
+        return
+    if path.is_symlink() or not path.is_dir():
+        with contextlib.suppress(FileNotFoundError):
+            path.unlink()
+        return
+    stack = [str(path)]
+    while stack:  # owner rwx on every real directory below, so rmtree can list and empty them
+        current = stack.pop()
+        with contextlib.suppress(OSError):
+            os.chmod(current, 0o700)
+            stack.extend(e.path for e in os.scandir(current) if e.is_dir(follow_symlinks=False))
+    shutil.rmtree(path, ignore_errors=True)
+
+
+def _mpsgraph_state() -> dict:
+    from enginetailor.models.minimax_h3 import runner
+    root = runner.mpsgraph_scratch()
+    return _tree_state(root) if root.is_dir() else {}
+
+
+def _sandbox_leftovers(scratch: Path, started: float, mps_before: dict) -> list:
+    """What a sandboxed prepare attempt left behind: in its own temp dir, or in the shared MPSGraph scratch.
+
+    The runs can read the MPSGraph scratch directory, so after the usual per-run scrub its whole tree (type, size, mtime,
+    ctime, inode, links of every entry, recursively) must show no added or changed path against the snapshot taken
+    before attempt 1. A top-level mtime test alone misses writes into an older entry, back-dated (``utimes``) entries
+    and xattrs; ctime cannot be back-dated (re-review 2026-12-03c R1). Every touched top-level entry is removed, so a
+    refused trial leaves nothing behind for later runs.
+    """
+    from enginetailor.models.minimax_h3 import runner
+    problems = []
+    odd = runner.scrub_mpsgraph_scratch(started)
+    if odd:
+        problems.append(f"left files in the MPSGraph scratch directory: {odd[:3]}")
+    after = _mpsgraph_state()
+    # A deletion carries no data (macOS may prune its temp dir at any time), so only added or changed paths count
+    # (re-review R4). The whole top-level entry of each is removed: a changed old entry cannot be restored, and an
+    # xattr or nested file in it would otherwise outlive the refusal (re-review R3).
+    changed = [rel for rel in _state_diff(mps_before, after) if rel in after]
+    if changed:
+        problems.append(f"changed the MPSGraph scratch directory: {changed[:3]}")
+        root = runner.mpsgraph_scratch()
+        for top in sorted({rel.split("/", 1)[0] for rel in changed}):
+            _force_remove(root / top)
+    if scratch.is_symlink() or not scratch.is_dir():
+        problems.append("removed or replaced its temp dir")
+    else:
+        try:
+            left = sorted(p.name for p in scratch.iterdir())
+        except OSError as exc:  # e.g. the candidate made it unreadable (re-review 2026-12-03c R2)
+            left = [f"<unlistable: {exc.strerror}>"]
+        if left:
+            problems.append(f"left files in its temp dir: {left[:5]}")
+    return problems
+
+
+def _prepare_attempts(contracts, cand_build: dict, directory: Path, max_bytes: int, argv: list, cwd: Path,
+                      model: Path, model_before: dict, before: dict, scratch: Path | None) -> dict:
     deadline = time.time() + PREPARE_TOTAL_TIMEOUT_S
     runs = []
+    mps_before = _mpsgraph_state() if scratch is not None else {}
     for attempt in (1, 2):
         os.sync()  # earlier write-back must not be charged to this run
         started = time.time()
@@ -1029,12 +1110,15 @@ def prepare_candidate(contracts, cand_build: dict, directory: Path, max_bytes: i
         os.sync()
         wall = round(time.time() - started, 3)
         (directory / f"prepare-{attempt}.log").write_text(out + err)
+        leftovers = _sandbox_leftovers(scratch, started, mps_before) if scratch is not None else []
         after = _tree_state(cwd)
         diff = _state_diff(before, after)
         if _state_diff(model_before, _tree_state(model)):
             raise Refused(f"prepare run {attempt} changed the model directory")
         if timed_out:
             raise Refused(f"prepare run {attempt} timed out")
+        if leftovers:
+            raise Refused(f"prepare run {attempt} (exit {code}) " + "; ".join(leftovers))
         if attempt == 1 and code == 2 and PREPARE_UNSUPPORTED in err:
             if diff:
                 raise Refused(f"a binary reporting no prepare support changed its build tree: {diff[:5]}")
@@ -1493,7 +1577,8 @@ def request(request_id: str, candidate: str, tier: str, wait: bool, timeout_s: f
         print(json.dumps({"status": "no_service", "queue": str(QUEUE)}))
         return 2
     target = QUEUE / "requests" / f"{request_id}.json"
-    if target.exists():
+    # A kept receipt also makes the id used: ``--wait`` would otherwise return the old result (review 2026-12-03c).
+    if target.exists() or (QUEUE / "receipts" / f"{request_id}.json").exists():
         print(json.dumps({"status": "duplicate_id", "request": str(target)}))
         return 3
     payload = {"id": request_id, "candidate": candidate, "tier": tier}
@@ -1509,9 +1594,11 @@ def request(request_id: str, candidate: str, tier: str, wait: bool, timeout_s: f
     while time.time() < deadline:
         if receipt.is_file():
             body = json.loads(receipt.read_text())
-            if body.get("status") in {"done", "rejected"}:
+            # ``serve`` writes {"status": "done", **summary(record)} and the summary's own ``status`` (the trial's
+            # measured/refused/error) overrides "done", so anything but "reserved" is final (infra 2026-12-03c).
+            if body.get("status") not in (None, "reserved"):
                 print(json.dumps(body, indent=1))
-                return 0 if body["status"] == "done" else 1
+                return 0 if body["status"] in {"done", "measured"} else 1
         time.sleep(10)
     print(json.dumps({"status": "wait_timeout", "receipt": str(receipt)}))
     return 4
