@@ -1200,3 +1200,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-12-03T11:27:22Z campaign-merge **int8-attn-kernel-a** [STOP] gate=FAIL attn_tflops_n111350 90.63->89.83 — int8 QK^T on the register-resident NAX schedule is 0.922x/0.991x the BF16 substrate and is not faithful at the 1e-3 bar, even though the int8 tensor op is 2.63x
 
 - 2026-12-03T12:19:02Z campaign-merge **sparse-attn-density-a** [STOP] gate=FAIL video_kblock_density_at_2e-2 1.0->0.7 — <PENDING>
+
+- 2026-12-03T14:04:30Z campaign-merge **ane-vae-derisk-a** [STOP] gate=FAIL episode_throughput_gain_pct 0.0->3.5 — Read-only de-risk of the episode-level GPU+dual-ANE VAE pipeline: chi_GPU for the real decoder op mix is -0.36% (1 ANE) / -1.12% (2 ANE) vs a 0.21% A/A floor, e
