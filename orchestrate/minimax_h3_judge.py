@@ -68,24 +68,37 @@ import fcntl
 import hashlib
 import json
 import math
+import operator
 import os
 from pathlib import Path
 import re
 import shutil
 import signal
 import statistics
+import struct
 import subprocess
 import sys
 import tarfile
 import time
+import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from orchestrate.lock_run import acquired_locks  # noqa: E402
 
 SCHEMA = "enginetailor.minimax-h3-trial.v1"
+HUMAN_REVIEW_SCHEMA = "enginetailor.minimax-h3-human-review.v1"
 CONFIG_SCHEMA = "enginetailor.minimax-h3-judge-config.v1"
 ROUND_RE = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}\Z")
+OPTIN_NAME_RE = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}\Z")
+OPTIN_TOKEN_RE = re.compile(r"[A-Za-z0-9_.:,=+-]+\Z")
+FORBIDDEN_OPTIN_FLAGS = frozenset({
+    "-d", "--model-dir", "-p", "--prompt", "-o", "--output", "--frames-dir",
+    "--width", "--height", "--frames", "--seconds", "--steps", "--seed",
+    "--first-frame", "--last-frame", "--ref-image", "--ref-video",
+    "--ref-silent-video", "--ref-video-audio", "--ref-audio", "--show",
+    "--enginetailor-prepare", "--info", "-h", "--help",
+})
 COMMIT_RE = re.compile(r"[0-9a-f]{40}\Z")
 TIERS = {
     "fast": {"cells": ("s1-establish", "s3-intervene", "s4-water"), "pairs": 2, "budget_s": 20 * 60},
@@ -106,6 +119,15 @@ TIERS["admission"] = {"cells": tuple(cell for cell, _ in ADMISSION_PLAN), "pairs
 # NOT_SIGNIFICANT with --accept-neutral, is never ADMITTED and never becomes an incumbent (review r2 #4).
 TIERS["admission-neutral"] = dict(TIERS["admission"])
 ADMISSION_TIERS = ("admission", "admission-neutral")
+# Stage-3 opt-in tiers (owner 2026-12-03): default path (no flags) must stay 100% bit-exact, while opt-in flags are
+# measured paired AB/BA and packaged for owner human review (PENDING_HUMAN_REVIEW -> ADMITTED_OPTIN / REJECTED_HUMAN).
+TIERS["optin-screen"] = {"cells": (ADMISSION_GAIN_CELL,), "pairs": 2,
+                         "default_check_cells": ("s1-establish", ADMISSION_GAIN_CELL), "budget_s": 90 * 60}
+TIERS["optin-confirm"] = {"cells": (ADMISSION_GAIN_CELL, ADMISSION_CONFIRM_CELL), "pairs": 2,
+                          "cell_pairs": {ADMISSION_GAIN_CELL: 2, ADMISSION_CONFIRM_CELL: 1},
+                          "default_check_cells": ADMISSION_GUARD_CELLS + (ADMISSION_GAIN_CELL,), "budget_s": 5 * 3600}
+OPTIN_TIERS = ("optin-screen", "optin-confirm")
+OPTIN_VAE_MIN_PSNR_DB = 30.0
 TIERS["anchor"] = {"cells": (ADMISSION_CONFIRM_CELL,), "pairs": 1, "budget_s": 3 * 3600}
 WARM_CELL = "s1-establish"
 # Optional deterministic offline preparation (owner 2026-11-27, OWNER-NOTE-20261127 s1): the judge runs
@@ -200,6 +222,259 @@ def read_trials(ledger: Path) -> list:
     return [json.loads(line) for line in path.open() if line.strip()] if path.exists() else []
 
 
+def read_human_reviews(ledger: Path) -> list:
+    path = ledger / "human_reviews.jsonl"
+    return [json.loads(line) for line in path.open() if line.strip()] if path.exists() else []
+
+
+def validate_opt_in(tier: str, opt_in_name, opt_in_flags) -> tuple[str | None, list[str]]:
+    """Validate opt-in name and CLI flags strictly; non-optin tiers must omit both."""
+    if tier not in OPTIN_TIERS:
+        if opt_in_name is not None or opt_in_flags:
+            raise ValueError(f"opt_in_name / opt_in_flags are only allowed for {OPTIN_TIERS}")
+        return None, []
+    if not isinstance(opt_in_name, str) or not OPTIN_NAME_RE.fullmatch(opt_in_name):
+        raise ValueError("optin tiers require opt_in_name matching [a-z0-9][a-z0-9._-]{0,63}")
+    if not isinstance(opt_in_flags, (list, tuple)) or not opt_in_flags or len(opt_in_flags) > 16:
+        raise ValueError("optin tiers require 1..16 opt_in_flags tokens")
+    flags = [str(tok) for tok in opt_in_flags]
+    if sum(len(t) for t in flags) > 256:
+        raise ValueError("opt_in_flags exceed 256-character limit")
+    if not flags[0].startswith("--"):
+        raise ValueError("first opt_in_flags token must start with '--'")
+    for tok in flags:
+        if not OPTIN_TOKEN_RE.fullmatch(tok) or ".." in tok or "/" in tok:
+            raise ValueError(f"invalid opt_in_flags token: {tok!r}")
+        flag_head = tok.split("=", 1)[0]
+        if flag_head in FORBIDDEN_OPTIN_FLAGS:
+            raise ValueError(f"opt_in_flags may not override benchmark control flag {flag_head!r}")
+    return opt_in_name, flags
+
+
+def is_vae_optin(opt_in_name: str | None, opt_in_flags: list[str]) -> bool:
+    haystack = f"{opt_in_name or ''} {' '.join(opt_in_flags)}".lower()
+    return "vae" in haystack
+
+
+def _read_ppm(path: Path) -> tuple[int, int, bytes]:
+    data = path.read_bytes()
+    fields, pos = [], 0
+    while len(fields) < 4:
+        while data[pos:pos + 1].isspace():
+            pos += 1
+        if data[pos:pos + 1] == b"#":
+            pos = data.index(b"\n", pos) + 1
+            continue
+        end = pos
+        while not data[end:end + 1].isspace():
+            end += 1
+        fields.append(data[pos:end])
+        pos = end
+    pos += 1
+    magic, width, height, maxval = fields[0], int(fields[1]), int(fields[2]), int(fields[3])
+    if magic != b"P6" or maxval != 255:
+        raise ValueError(f"{path}: not an 8-bit P6 PPM")
+    pixels = data[pos:pos + width * height * 3]
+    if len(pixels) != width * height * 3:
+        raise ValueError(f"{path}: truncated pixel data")
+    return width, height, pixels
+
+
+def _sumsq(a: bytes, b: bytes) -> int:
+    d = list(map(operator.sub, a, b))
+    return sum(map(operator.mul, d, d))
+
+
+def _encode_png_rgb(width: int, height: int, rgb: bytes) -> bytes:
+    """Minimal stdlib-only 8-bit RGB PNG encoder (zero third-party deps)."""
+    def chunk(tag: bytes, payload: bytes) -> bytes:
+        crc = zlib.crc32(tag + payload) & 0xFFFFFFFF
+        return struct.pack(">I", len(payload)) + tag + payload + struct.pack(">I", crc)
+
+    stride = width * 3
+    raw = bytearray()
+    for y in range(height):
+        raw.append(0)
+        start = y * stride
+        raw.extend(rgb[start:start + stride])
+    ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr)
+            + chunk(b"IDAT", zlib.compress(bytes(raw), level=6)) + chunk(b"IEND", b""))
+
+
+def _side_by_side_rgb(width: int, height: int, left: bytes, right: bytes, gap: int = 4) -> tuple[int, int, bytes]:
+    out_w = width * 2 + gap
+    stride = width * 3
+    sep = bytes([255, 255, 0]) * gap
+    out = bytearray()
+    for y in range(height):
+        s = y * stride
+        out.extend(left[s:s + stride])
+        out.extend(sep)
+        out.extend(right[s:s + stride])
+    return out_w, height, bytes(out)
+
+
+def build_review_pack(directory: Path, record: dict) -> dict:
+    """Build owner review bundle (MP4s, side-by-side keyframe PNGs, metrics.json, REVIEW-SUMMARY.md)."""
+    pack = directory / "review-pack"
+    pack.mkdir(parents=True, exist_ok=True)
+    cell_metrics = {}
+    artifacts = {}
+    for cell in TIERS[record["tier"]]["cells"]:
+        if cell not in record.get("cells", {}):
+            continue
+        base_dir = directory / "runs" / cell / "baseline0"
+        cand_dir = directory / "runs" / cell / "candidate0"
+        base_mp4, cand_mp4 = base_dir / "out.mp4", cand_dir / "out.mp4"
+        for label, src in ((f"baseline_{cell}.mp4", base_mp4), (f"candidate_{cell}.mp4", cand_mp4)):
+            if src.is_file():
+                dst = pack / label
+                shutil.copy2(src, dst)
+                artifacts[label] = _sha256_file(dst)
+        base_frames = sorted((base_dir / "frames").glob("frame-*.ppm")) if (base_dir / "frames").is_dir() else []
+        cand_frames = sorted((cand_dir / "frames").glob("frame-*.ppm")) if (cand_dir / "frames").is_dir() else []
+        mse_list = []
+        worst = None
+        if base_frames and len(base_frames) == len(cand_frames):
+            for idx, (bp, cp) in enumerate(zip(base_frames, cand_frames)):
+                bw, bh, bpix = _read_ppm(bp)
+                cw, ch, cpix = _read_ppm(cp)
+                if (bw, bh) != (cw, ch):
+                    raise ValueError(f"{cell} frame {idx}: dims {cw}x{ch} != {bw}x{bh}")
+                val = _sumsq(cpix, bpix) / (bw * bh * 3)
+                mse_list.append(val)
+                if worst is None or val > worst[0]:
+                    worst = (val, idx)
+            psnr_list = [10.0 * math.log10(255.0 ** 2 / m) if m > 0 else 999.0 for m in mse_list]
+            e_worst = max(mse_list)
+            e_med = statistics.median(mse_list)
+            psnr_min = min(psnr_list)
+            psnr_med = statistics.median(psnr_list)
+            picks = {
+                "first": 0,
+                "mid": len(base_frames) // 2,
+                "last": len(base_frames) - 1,
+                "worst": worst[1],
+            }
+            for tag, fidx in picks.items():
+                bw, bh, bpix = _read_ppm(base_frames[fidx])
+                _, _, cpix = _read_ppm(cand_frames[fidx])
+                sw, sh, srgb = _side_by_side_rgb(bw, bh, bpix, cpix)
+                png_name = f"compare_{cell}_{tag}_f{fidx:04d}.png"
+                (pack / png_name).write_bytes(_encode_png_rgb(sw, sh, srgb))
+                artifacts[png_name] = _sha256_file(pack / png_name)
+        else:
+            e_worst = e_med = psnr_min = psnr_med = None
+        cand0_row = next((r for r in record.get("runs", []) if r["cell"] == cell and r["tag"] == "candidate0"), {})
+        cell_metrics[cell] = {
+            "frames": len(mse_list),
+            "e_worst_mse": e_worst,
+            "e_med_mse": e_med,
+            "psnr_min_db": None if psnr_min is None else round(psnr_min, 3),
+            "psnr_med_db": None if psnr_med is None else round(psnr_med, 3),
+            "worst_frame_index": worst[1] if worst is not None else None,
+            "audio_equal": cand0_row.get("audio_equal"),
+            "frames_equal": cand0_row.get("frames_equal"),
+            "frames_total": cand0_row.get("frames_total"),
+            "change_vs_stock": record["cells"][cell]["change"],
+            "increment_vs_incumbent": (record.get("increments") or {}).get(cell),
+        }
+    metrics_payload = {
+        "round": record["round"],
+        "tier": record["tier"],
+        "candidate_commit": record["candidate_commit"],
+        "opt_in_name": record.get("opt_in_name"),
+        "opt_in_flags": record.get("opt_in_flags"),
+        "default_exact_ok": record.get("default_exact_ok"),
+        "self_deterministic": record.get("self_deterministic"),
+        "cells": cell_metrics,
+        "artifacts": artifacts,
+    }
+    metrics_bytes = (json.dumps(metrics_payload, indent=1, sort_keys=True) + "\n").encode()
+    (pack / "metrics.json").write_bytes(metrics_bytes)
+    pack_sha = hashlib.sha256(metrics_bytes).hexdigest()
+    lines = [
+        f"# Human Review Pack — `{record.get('opt_in_name')}` ({record['round']})",
+        "",
+        f"- **Tier:** `{record['tier']}`",
+        f"- **Candidate commit:** `{record['candidate_commit']}`",
+        f"- **Opt-in flags:** `{' '.join(record.get('opt_in_flags') or [])}`",
+        f"- **Default path (no flags) bit-exact:** `{record.get('default_exact_ok')}`",
+        f"- **Opt-in self-deterministic (pair 0 == pair 1):** `{record.get('self_deterministic')}`",
+        f"- **Peak footprint:** `{record.get('max_footprint_gb')} GB`",
+        f"- **Review pack SHA-256:** `{pack_sha}`",
+        "",
+        "## Cell metrics",
+        "",
+        "| cell | vs stock | vs incumbent | psnr_min (dB) | psnr_med (dB) | audio bit-exact |",
+        "|---|---:|---:|---:|---:|---|",
+    ]
+    for cell, cm in cell_metrics.items():
+        inc_str = f"{cm['increment_vs_incumbent']:+.2%}" if isinstance(cm["increment_vs_incumbent"], float) else "—"
+        lines.append(
+            f"| `{cell}` | {cm['change_vs_stock']:+.2%} | {inc_str} | {cm['psnr_min_db']} | "
+            f"{cm['psnr_med_db']} | `{cm['audio_equal']}` |"
+        )
+    lines += [
+        "",
+        "## Files to inspect",
+        "",
+        f"- Directory: `{pack}`",
+        *[f"- `{name}`" for name in sorted(artifacts)],
+        "",
+        "## Approve or Reject",
+        "",
+        "```bash",
+        f"python3 orchestrate/minimax_h3_judge.py --config ~/.config/enginetailor/minimax-h3-judge/judge.json "
+        f"review --trial <TRIAL_NUM> --decision approve --note \"visual+audio checked\"",
+        "```",
+    ]
+    (pack / "REVIEW-SUMMARY.md").write_text("\n".join(lines) + "\n")
+    return {"path": str(pack), "sha256": pack_sha, "cells": cell_metrics, "artifacts": sorted(artifacts)}
+
+
+def record_human_review(config: dict, trial: int, decision: str, note: str) -> dict:
+    """Owner-only audit record upgrading PENDING_HUMAN_REVIEW -> ADMITTED_OPTIN or REJECTED_HUMAN."""
+    if decision not in ("approve", "reject"):
+        raise ValueError("decision must be 'approve' or 'reject'")
+    ledger = _ledger_dir(config)
+    with (ledger / ".lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        rows = read_trials(ledger)
+        match = next((r for r in rows if r.get("trial") == trial), None)
+        if match is None:
+            raise ValueError(f"trial {trial} not found in ledger")
+        if match.get("tier") not in OPTIN_TIERS:
+            raise ValueError(f"trial {trial} is tier {match.get('tier')!r}, not an opt-in tier")
+        if match.get("verdict") != "PENDING_HUMAN_REVIEW":
+            raise ValueError(f"trial {trial} verdict is {match.get('verdict')!r}, not PENDING_HUMAN_REVIEW")
+        pack = match.get("review_pack") or {}
+        if not pack.get("sha256"):
+            raise ValueError(f"trial {trial} has no review_pack sha256")
+        entry = {
+            "schema": HUMAN_REVIEW_SCHEMA,
+            "utc": now(),
+            "trial": trial,
+            "round": match["round"],
+            "tier": match["tier"],
+            "candidate_commit": match["candidate_commit"],
+            "candidate_vendor_tree": match.get("candidate_vendor_tree"),
+            "opt_in_name": match.get("opt_in_name"),
+            "opt_in_flags": match.get("opt_in_flags"),
+            "review_pack_sha256": pack["sha256"],
+            "decision": decision,
+            "verdict": "ADMITTED_OPTIN" if decision == "approve" else "REJECTED_HUMAN",
+            "note": str(note).strip()[:500],
+            "config_sha256": config.get("_config_sha256"),
+        }
+        with (ledger / "human_reviews.jsonl").open("a") as stream:
+            stream.write(json.dumps(entry, sort_keys=True) + "\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+    return entry
+
+
 def flatten(record: dict) -> dict:
     row = {k: record.get(k) for k in CSV_FIELDS if ":" not in k}
     for cell, values in (record.get("cells") or {}).items():
@@ -229,11 +504,27 @@ def append_trial(config: dict, record: dict) -> int:
 
 
 def best(config: dict):
-    rows = read_trials(_ledger_dir(config))
+    ledger = _ledger_dir(config)
+    rows = read_trials(ledger)
     full = [t for t in rows if t.get("tier") == "full" and t.get("verdict") == "ADMITTED"]
     admission = [t for t in rows if t.get("tier") == "admission" and t.get("verdict") == "ADMITTED"]
+    reviews = read_human_reviews(ledger)
+    latest_review = {}
+    for rv in reviews:
+        latest_review[rv["trial"]] = rv
+    optin_approved = {}
+    for t in rows:
+        if t.get("tier") in OPTIN_TIERS and t.get("verdict") == "PENDING_HUMAN_REVIEW":
+            rv = latest_review.get(t.get("trial"))
+            if rv and rv.get("verdict") == "ADMITTED_OPTIN" and rv.get("review_pack_sha256") == (t.get("review_pack") or {}).get("sha256"):
+                optin_approved[t.get("opt_in_name")] = {
+                    "trial": t["trial"], "round": t["round"], "tier": t["tier"],
+                    "candidate_commit": t["candidate_commit"], "opt_in_flags": t.get("opt_in_flags"),
+                    "increments": t.get("increments"), "review_utc": rv["utc"], "note": rv.get("note"),
+                }
     return {"full": min(full, key=lambda t: t["suite_candidate_s"]) if full else None,
-            "admission": admission[-1] if admission else None}
+            "admission": admission[-1] if admission else None,
+            "optin": optin_approved}
 
 
 # --------------------------------------------------------------------------- incumbent (admission tier)
@@ -395,8 +686,50 @@ def admission_stop(incumbent: dict, runs: list, cell: str, pair: int, noise: dic
     return None
 
 
+def resolve_optin_incumbent(config: dict, lane: str, candidate: str) -> dict:
+    """Resolve incumbent for opt-in tiers: latest admission incumbent if present, else stock anchored at lane tip."""
+    repo = config["repository"]
+    if subprocess.run(["git", "-C", str(repo), "merge-base", "--is-ancestor", lane, candidate],
+                      capture_output=True).returncode:
+        raise Refused("optin: the candidate does not descend from the current lane tip")
+    tree = vendor_tree(repo, lane)
+    row = select_incumbent(read_trials(_ledger_dir(config)), lane, tree, config["baseline_commit"],
+                           voided=set(config.get("voided_trials") or ()))
+    return incumbent_snapshot(row, lane, tree)
+
+
+def optin_stop(incumbent: dict, runs: list, default_checks: list, cell: str, pair: int, noise: dict):
+    """Early stop for opt-in tiers: Layer S failure stops immediately; pair 0 not faster than incumbent or default stops early."""
+    optin_cands = [r for r in runs if r["arm"] == "candidate"]
+    if not all(r.get("sanity") is True for r in optin_cands):
+        return "an opt-in candidate run failed Layer S sanity (or failed)"
+    if cell == ADMISSION_GAIN_CELL:
+        cands = [r for r in runs if r["cell"] == cell and r["arm"] == "candidate"]
+        bases = [r for r in runs if r["cell"] == cell and r["arm"] == "baseline"]
+        pcs = [c["real_s"] / b["real_s"] - 1.0 for c, b in zip(cands, bases)]
+        ref = incumbent["cells"][cell]
+        step = increment(pcs[-1], ref)
+        if step >= 0:
+            return f"m4 pair {pair} {step:+.2%} over the incumbent: not faster"
+        def_m4 = next((r for r in default_checks if r["cell"] == cell and r.get("real_s")), None)
+        if def_m4 is not None:
+            vs_def = cands[-1]["real_s"] / def_m4["real_s"] - 1.0
+            if vs_def >= 0:
+                return f"m4 pair {pair} {vs_def:+.2%} vs default path: opt-in flag is not faster"
+        last = pairs_for(TIERS["optin-screen"], cell) - 1
+        if pair == last:
+            med_step = increment(statistics.median(pcs), ref)
+            if med_step >= -noise["m4"]:
+                return f"m4 {med_step:+.2%} over the incumbent within the {noise['m4']:.1%} bar"
+            if def_m4 is not None:
+                med_vs_def = statistics.median(c["real_s"] for c in cands) / def_m4["real_s"] - 1.0
+                if med_vs_def >= -noise["m4"]:
+                    return f"m4 {med_vs_def:+.2%} vs default path within the {noise['m4']:.1%} bar"
+    return None
+
+
 def summarize(record: dict, tier: str, runs: list) -> None:
-    """Per-cell medians and pair changes for every measured cell, the suite and (admission/milestone) the
+    """Per-cell medians and pair changes for every measured cell, the suite and (admission/milestone/optin) the
     increments over the incumbent; written into ``record``."""
     spec = TIERS[tier]
     for cell in spec["cells"]:
@@ -405,23 +738,42 @@ def summarize(record: dict, tier: str, runs: list) -> None:
         if cand and len(cand) == len(base) and all(r["real_s"] is not None for r in cand + base):
             record["cells"][cell] = cell_summary(cand, base)
     record["all_exact"] = all(r["exact"] for r in runs if r["arm"].startswith("candidate"))
+    record["all_sanity"] = all(r.get("sanity", r.get("exact")) is True for r in runs if r["arm"].startswith("candidate"))
     suite_cells = ADMISSION_GUARD_CELLS if tier in ADMISSION_TIERS else spec["cells"]
     if all(c in record["cells"] for c in suite_cells):
         record["suite_candidate_s"] = sum(record["cells"][c]["candidate_median_s"] for c in suite_cells)
         record["suite_baseline_s"] = sum(record["cells"][c]["baseline_median_s"] for c in suite_cells)
         record["suite_change"] = record["suite_candidate_s"] / record["suite_baseline_s"] - 1.0
     inc = record.get("incumbent")
-    if (tier in ADMISSION_TIERS or tier == "milestone") and inc:
+    if (tier in ADMISSION_TIERS or tier in OPTIN_TIERS or tier == "milestone") and inc:
         steps = {c: increment(pair_median(v), inc["cells"][c]) for c, v in record["cells"].items()}
         if tier in ADMISSION_TIERS:
             if "suite_change" in record:
                 steps["suite"] = increment(record["suite_change"], inc["suite"])
+        if tier in ADMISSION_TIERS or tier in OPTIN_TIERS:
             if ADMISSION_GAIN_CELL in record["cells"]:
                 steps["gain_pairs"] = [increment(p, inc["cells"][ADMISSION_GAIN_CELL])
                                        for p in record["cells"][ADMISSION_GAIN_CELL]["pair_changes"]]
         record["increments"] = steps
         if ADMISSION_GAIN_CELL in steps:
             record["admission_change"] = steps[ADMISSION_GAIN_CELL]
+    if tier in OPTIN_TIERS:
+        defaults = record.get("default_checks") or []
+        record["default_exact_ok"] = bool(defaults) and all(r.get("exact") is True for r in defaults)
+        m4_cands = [r for r in runs if r["cell"] == ADMISSION_GAIN_CELL and r["arm"] == "candidate"]
+        if len(m4_cands) >= 2:
+            f0, a0 = m4_cands[0].get("frames_digest"), m4_cands[0].get("audio_pcm_f32le_sha256")
+            record["self_deterministic"] = (
+                bool(f0) and bool(a0)
+                and all(r.get("frames_digest") == f0 and r.get("audio_pcm_f32le_sha256") == a0 for r in m4_cands[1:])
+            )
+        else:
+            record["self_deterministic"] = None
+        def_m4 = next((r for r in defaults if r["cell"] == ADMISSION_GAIN_CELL and r.get("real_s")), None)
+        if def_m4 and ADMISSION_GAIN_CELL in record["cells"]:
+            record["optin_vs_default_m4"] = round(
+                record["cells"][ADMISSION_GAIN_CELL]["candidate_median_s"] / def_m4["real_s"] - 1.0, 6
+            )
 
 
 def prune_exact_frames(directory: Path, runs: list) -> dict:
@@ -728,6 +1080,42 @@ def cell_summary(cand: list, base: list) -> dict:
 def decide(tier: str, record: dict, noise: dict):
     if record["status"] != "measured":
         return "NO_RESULT", record.get("reason") or record["status"]
+    if tier in OPTIN_TIERS:
+        if record.get("default_exact_ok") is not True:
+            return "REJECTED", "default path (no opt-in flags) is not byte-identical to the frozen capture"
+        if record.get("all_sanity") is not True:
+            return "REJECTED", "an opt-in candidate run failed Layer S sanity (or escaped/crashed)"
+        if record.get("self_deterministic") is False:
+            return "REJECTED", "opt-in candidate is not self-deterministic across paired m4 runs"
+        guard_err = record.get("optin_guardrail_error")
+        if guard_err:
+            return "REJECTED", f"opt-in guardrail failed: {guard_err}"
+        steps = record.get("increments") or {}
+        if steps.get(ADMISSION_GAIN_CELL, 0.0) > noise["m4"]:
+            return "REJECTED", f"m4 {steps[ADMISSION_GAIN_CELL]:+.2%} over the incumbent > +{noise['m4']:.1%}"
+        if tier == "optin-confirm" and steps.get(ADMISSION_CONFIRM_CELL, 0.0) > noise["p362"]:
+            return "REJECTED", f"p362 {steps[ADMISSION_CONFIRM_CELL]:+.2%} over the incumbent > +{noise['p362']:.1%}"
+        if record.get("complete") is not True:
+            return "NOT_SIGNIFICANT", f"stopped early: {record.get('stopped')}"
+        gain = steps[ADMISSION_GAIN_CELL]
+        gain_pairs = steps.get("gain_pairs") or []
+        if not (gain < -noise["m4"] and gain_pairs and all(p < 0 for p in gain_pairs)):
+            return "NOT_SIGNIFICANT", f"m4 {gain:+.2%} over the incumbent within the -{noise['m4']:.1%} bar"
+        vs_def = record.get("optin_vs_default_m4")
+        if vs_def is None or vs_def >= -noise["m4"]:
+            return "NOT_SIGNIFICANT", f"m4 opt-in vs default path {vs_def} not beyond -{noise['m4']:.1%}"
+        if tier == "optin-confirm":
+            confirm = steps[ADMISSION_CONFIRM_CELL]
+            if not (confirm < -noise["p362"]):
+                return "NOT_SIGNIFICANT", f"m4 {gain:+.2%}, p362 {confirm:+.2%}: p362 gain not beyond -{noise['p362']:.1%}"
+            return "PENDING_HUMAN_REVIEW", (
+                f"opt-in {record.get('opt_in_name')}: default bit-exact, self-deterministic, "
+                f"m4 {gain:+.2%} ({vs_def:+.2%} vs default), p362 {confirm:+.2%}; awaiting owner review"
+            )
+        return "PENDING_HUMAN_REVIEW", (
+            f"opt-in {record.get('opt_in_name')}: default bit-exact, self-deterministic, "
+            f"m4 {gain:+.2%} ({vs_def:+.2%} vs default); awaiting owner review"
+        )
     if not record["all_exact"]:
         return "REJECTED", "a candidate run is not byte-identical to the frozen capture (Layer N not enabled)"
     if tier == "fast":
@@ -771,25 +1159,30 @@ def decide(tier: str, record: dict, noise: dict):
     return "ADMITTED", f"suite {change:+.2%}, every run byte-identical"
 
 
-def submit(config: dict, candidate: str, tier: str, round_id: str) -> dict:
+def submit(config: dict, candidate: str, tier: str, round_id: str, *,
+           opt_in_name: str | None = None, opt_in_flags: list[str] | tuple[str, ...] | None = None) -> dict:
     from enginetailor.models.minimax_h3 import build as build_mod
     from enginetailor.models.minimax_h3 import contracts, gate, runner
 
     if tier not in TIERS:
         raise ValueError(f"tier must be one of {sorted(TIERS)}")
+    opt_in_name, norm_flags = validate_opt_in(tier, opt_in_name, opt_in_flags or [])
     spec = TIERS[tier]
     started = time.time()
     record = {"schema": SCHEMA, "utc": now(), "round": round_id, "tier": tier, "candidate_commit": None,
               "status": "refused", "verdict": None, "reason": None, "cells": {}, "all_exact": None,
               "baseline_commit": config["baseline_commit"], "noise": config["noise"],
               "judge_sha256": JUDGE_SHA256, "config_sha256": config.get("_config_sha256")}
+    if tier in OPTIN_TIERS:
+        record["opt_in_name"] = opt_in_name
+        record["opt_in_flags"] = norm_flags
     directory = None
     try:
         directory, checkout, resolved, lane = freeze(config, candidate, round_id)
         record["candidate_commit"] = resolved
         record["candidate_vendor_tree"] = vendor_tree(config["repository"], resolved)
         verify_vendor_bytes(config["repository"], checkout, resolved)
-        if tier in ADMISSION_TIERS or tier == "milestone":
+        if tier in ADMISSION_TIERS or tier in OPTIN_TIERS or tier == "milestone":
             refuse_process_apis(config["repository"], git(config["repository"], "merge-base", lane, resolved), resolved)
         rescore = tier in ADMISSION_TIERS and resolved == lane
         if tier in ADMISSION_TIERS:
@@ -799,6 +1192,13 @@ def submit(config: dict, candidate: str, tier: str, round_id: str) -> dict:
                     raise Refused(f"admission tier needs noise.{key} in the judge config")
             record["incumbent"] = resolve_incumbent(config, lane, resolved)
             record["rescore"] = rescore
+        elif tier in OPTIN_TIERS:
+            need_keys = ("m4", "p362") if tier == "optin-confirm" else ("m4",)
+            for key in need_keys:
+                value = config["noise"].get(key)
+                if not isinstance(value, (int, float)) or not 0 < value < 0.5:
+                    raise Refused(f"{tier} tier needs noise.{key} in the judge config")
+            record["incumbent"] = resolve_optin_incumbent(config, lane, resolved)
         elif tier == "milestone":
             try:  # informational only: the worker's screen shows m4 against the incumbent too
                 record["incumbent"] = resolve_incumbent(config, lane, resolved)
@@ -808,7 +1208,8 @@ def submit(config: dict, candidate: str, tier: str, round_id: str) -> dict:
         refuse_vendor_symlinks(checkout)
         refuse_committed_products(build_mod, checkout)
         capture = gate.load_capture()
-        missing = [cell for cell in spec["cells"] + (WARM_CELL,) if cell not in capture["cells"]]
+        needed_cells = spec["cells"] + (WARM_CELL,) + tuple(spec.get("default_check_cells", ()))
+        missing = sorted({cell for cell in needed_cells if cell not in capture["cells"]})
         if missing:
             raise Refused(f"cells not in the frozen capture (owner freeze pending): {missing}")
         base_vendor = baseline_vendor(config, build_mod)
@@ -844,30 +1245,32 @@ def submit(config: dict, candidate: str, tier: str, round_id: str) -> dict:
             runs = []
             record["runs"] = runs  # partial runs stay on the row whatever happens next (review r2 #2)
 
-            def measure(arm: str, rec_build: dict, cell: str, tag: str) -> dict:
+            def measure(arm: str, rec_build: dict, cell: str, tag: str, extra_flags: tuple[str, ...] = ()) -> dict:
                 try:
-                    out = runner.run_cell(rec_build, cell, directory / "runs" / cell / tag, lock=False,
-                                          sandbox=sandboxed, tools=tools)
+                    run_kwargs = {"lock": False, "sandbox": sandboxed, "tools": tools}
+                    if extra_flags:
+                        run_kwargs["extra_flags"] = extra_flags
+                    out = runner.run_cell(rec_build, cell, directory / "runs" / cell / tag, **run_kwargs)
                     verdict = gate.judge_cell(out, capture["cells"][cell])
                 except Exception as exc:  # noqa: BLE001
-                    if tier not in ADMISSION_TIERS or not arm.startswith("candidate"):
+                    if (tier not in ADMISSION_TIERS and tier not in OPTIN_TIERS) or not arm.startswith("candidate"):
                         raise
                     # A candidate run that fails is a measured, non-exact run: the row is REJECTED, never a free
                     # NO_RESULT the candidate could use to discard a losing trial (review r2 #2).
-                    row = {"arm": arm, "cell": cell, "tag": tag, "real_s": None, "exact": False,
+                    row = {"arm": arm, "cell": cell, "tag": tag, "real_s": None, "exact": False, "sanity": False,
                            "problems": [f"candidate run failed: {type(exc).__name__}: {exc}"[:300]],
                            "frames_equal": 0, "frames_total": 0, "audio_equal": False, "peak_footprint_gb": 0.0}
                     runs.append(row)
                     return row
                 if out.get("scratch_odd"):
-                    if arm != "baseline" and tier in ADMISSION_TIERS:
-                        verdict = dict(verdict, exact=False, problems=list(verdict["problems"]) + [
+                    if arm != "baseline" and (tier in ADMISSION_TIERS or tier in OPTIN_TIERS):
+                        verdict = dict(verdict, exact=False, sanity=False, problems=list(verdict["problems"]) + [
                             f"the run left files in the MPSGraph scratch directory: {out['scratch_odd'][:3]}"])
                     else:
                         raise RuntimeError(f"{arm} run {cell}/{tag} left files in the MPSGraph scratch: {out['scratch_odd'][:3]}")
                 if out.get("escaped"):
-                    if arm != "baseline" and tier in ADMISSION_TIERS:
-                        verdict = dict(verdict, exact=False, problems=list(verdict["problems"]) + [
+                    if arm != "baseline" and (tier in ADMISSION_TIERS or tier in OPTIN_TIERS):
+                        verdict = dict(verdict, exact=False, sanity=False, problems=list(verdict["problems"]) + [
                             f"processes escaped the run's process group and were killed: {out['escaped'][:3]}"])
                     else:
                         raise RuntimeError(f"processes escaped {arm} run {cell}/{tag}: {out['escaped'][:3]}")
@@ -876,8 +1279,10 @@ def submit(config: dict, candidate: str, tier: str, round_id: str) -> dict:
                     raise MemoryError(f"machine swap grew {growth:.2f} GB during the trial")
                 trees.check(f"by {arm} run {cell}/{tag}")
                 row = {"arm": arm, "cell": cell, "tag": tag, "real_s": out["real_s"], "exact": verdict["exact"],
-                       "problems": verdict["problems"], "frames_equal": verdict["frames_equal"],
-                       "frames_total": verdict["frames_total"], "audio_equal": verdict["audio_equal"],
+                       "sanity": verdict.get("sanity", verdict["exact"]), "problems": verdict["problems"],
+                       "frames_equal": verdict["frames_equal"], "frames_total": verdict["frames_total"],
+                       "audio_equal": verdict["audio_equal"], "frames_digest": out.get("frames_digest"),
+                       "audio_pcm_f32le_sha256": out.get("audio_pcm_f32le_sha256"),
                        "peak_footprint_gb": (out["peak_footprint_bytes"] or 0) / 2**30}
                 runs.append(row)
                 if arm == "baseline" and not verdict["exact"]:
@@ -897,22 +1302,44 @@ def submit(config: dict, candidate: str, tier: str, round_id: str) -> dict:
             trees = TreeGuard({"candidate build tree": cand_build["cwd"], "baseline build tree": base_build["cwd"],
                                "model directory": contracts.MODEL_DIR})
             measure_started = time.time()
-            measure("candidate-warm", cand_build, WARM_CELL, "warm")
             stopped = None
-            for cell in spec["cells"]:
-                for pair in range(pairs_for(spec, cell)):
-                    order = (("candidate", cand_build), ("baseline", base_build))
-                    for arm, rec_build in (order if pair % 2 == 0 else tuple(reversed(order))):
-                        measure(arm, rec_build, cell, f"{arm}{pair}")
-                    if tier in ADMISSION_TIERS:
-                        no_stop = rescore or tier == "admission-neutral"
-                        stopped = admission_stop(record["incumbent"], runs, cell, pair, config["noise"], no_stop)
+            if tier in OPTIN_TIERS:
+                default_checks = []
+                record["default_checks"] = default_checks
+                for def_cell in spec["default_check_cells"]:
+                    def_row = measure("candidate-default", cand_build, def_cell, "default0", extra_flags=())
+                    default_checks.append(def_row)
+                    if not def_row["exact"]:
+                        stopped = f"default path (no opt-in flags) not exact on {def_cell}"
+                        break
+                if not stopped:
+                    for cell in spec["cells"]:
+                        for pair in range(pairs_for(spec, cell)):
+                            order = (("candidate", cand_build, tuple(norm_flags)), ("baseline", base_build, ()))
+                            for arm, rec_build, eflags in (order if pair % 2 == 0 else tuple(reversed(order))):
+                                measure(arm, rec_build, cell, f"{arm}{pair}", extra_flags=eflags)
+                            stopped = optin_stop(record["incumbent"], runs, default_checks, cell, pair, config["noise"])
+                            if stopped:
+                                break
                         if stopped:
                             break
-                if stopped:
-                    break
-            if tier in ADMISSION_TIERS:
                 record["stopped"], record["complete"] = stopped, stopped is None
+            else:
+                measure("candidate-warm", cand_build, WARM_CELL, "warm")
+                for cell in spec["cells"]:
+                    for pair in range(pairs_for(spec, cell)):
+                        order = (("candidate", cand_build), ("baseline", base_build))
+                        for arm, rec_build in (order if pair % 2 == 0 else tuple(reversed(order))):
+                            measure(arm, rec_build, cell, f"{arm}{pair}")
+                        if tier in ADMISSION_TIERS:
+                            no_stop = rescore or tier == "admission-neutral"
+                            stopped = admission_stop(record["incumbent"], runs, cell, pair, config["noise"], no_stop)
+                            if stopped:
+                                break
+                    if stopped:
+                        break
+                if tier in ADMISSION_TIERS:
+                    record["stopped"], record["complete"] = stopped, stopped is None
             record["runs"] = runs
             if launch_agents_state() != agents_before:
                 raise RuntimeError("a LaunchAgents directory changed during the trial (tripwire); manager review")
@@ -939,6 +1366,18 @@ def submit(config: dict, candidate: str, tier: str, round_id: str) -> dict:
                 record.setdefault("baseline_vs_reference", {})[cell] = round(
                     record["cells"][cell]["baseline_median_s"] / float(reference[cell]) - 1.0, 5)
         record["max_footprint_gb"] = round(max(r["peak_footprint_gb"] or 0.0 for r in runs), 2)
+        if tier in OPTIN_TIERS and record.get("default_exact_ok") and record.get("all_sanity") and record["cells"]:
+            pack_info = build_review_pack(directory, record)
+            record["review_pack"] = pack_info
+            if is_vae_optin(opt_in_name, norm_flags):
+                m4_info = pack_info["cells"].get(ADMISSION_GAIN_CELL) or {}
+                if m4_info.get("audio_equal") is not True:
+                    record["optin_guardrail_error"] = "VAE opt-in altered audio PCM (must remain bit-exact)"
+                elif m4_info.get("psnr_min_db") is not None and m4_info["psnr_min_db"] < OPTIN_VAE_MIN_PSNR_DB:
+                    record["optin_guardrail_error"] = (
+                        f"VAE opt-in m4 worst-frame PSNR {m4_info['psnr_min_db']:.2f} dB < "
+                        f"{OPTIN_VAE_MIN_PSNR_DB:.1f} dB guardrail"
+                    )
         record["status"] = "measured"
     except Refused as exc:
         record["status"], record["reason"] = "refused", str(exc)
@@ -970,23 +1409,32 @@ def submit(config: dict, candidate: str, tier: str, round_id: str) -> dict:
 # --------------------------------------------------------------------------- queue
 
 FIELDS = {"id", "candidate", "tier"}
+OPTIN_EXTRA_FIELDS = {"opt_in_name", "opt_in_flags"}
 
 
 def parse_request(path: Path) -> dict:
     descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
     with os.fdopen(descriptor, "rb") as stream:
-        raw = stream.read(1025)
-    if len(raw) > 1024:
+        raw = stream.read(2049)
+    if len(raw) > 2048:
         raise ValueError("request exceeds byte limit")
     request = json.loads(raw)
-    if not isinstance(request, dict) or set(request) != FIELDS:
-        raise ValueError(f"request must hold exactly {sorted(FIELDS)}")
+    if not isinstance(request, dict):
+        raise ValueError("request must be a JSON object")
+    tier = request.get("tier")
+    if tier not in TIERS:
+        raise ValueError(f"tier must be one of {sorted(TIERS)}")
+    allowed = FIELDS | OPTIN_EXTRA_FIELDS if tier in OPTIN_TIERS else FIELDS
+    if not FIELDS.issubset(request) or not set(request).issubset(allowed):
+        raise ValueError(f"request fields for tier {tier!r} must be in {sorted(allowed)}")
     if request["id"] != path.stem or not ROUND_RE.fullmatch(request["id"]):
         raise ValueError("request id must be a lowercase token equal to the filename")
     if not COMMIT_RE.fullmatch(str(request["candidate"])):
         raise ValueError("candidate must be a full 40-hex commit")
-    if request["tier"] not in TIERS:
-        raise ValueError(f"tier must be one of {sorted(TIERS)}")
+    opt_name, opt_flags = validate_opt_in(tier, request.get("opt_in_name"), request.get("opt_in_flags") or [])
+    if tier in OPTIN_TIERS:
+        request["opt_in_name"] = opt_name
+        request["opt_in_flags"] = opt_flags
     return request
 
 
@@ -999,9 +1447,10 @@ def _write(path: Path, body: dict) -> None:
 def summary(record: dict) -> dict:
     keys = ("trial", "round", "tier", "candidate_commit", "status", "verdict", "reason", "prepare",
             "baseline_vs_reference", "measure_wall_s", "suite_candidate_s",
-            "suite_baseline_s", "suite_change", "all_exact", "max_footprint_gb", "evidence",
+            "suite_baseline_s", "suite_change", "all_exact", "all_sanity", "max_footprint_gb", "evidence",
             "candidate_vendor_tree", "candidate_binary_sha256", "incumbent", "rescore", "complete", "stopped",
-            "increments", "admission_change")
+            "increments", "admission_change", "opt_in_name", "opt_in_flags", "default_exact_ok",
+            "self_deterministic", "optin_vs_default_m4", "optin_guardrail_error", "review_pack")
     out = {k: record.get(k) for k in keys}
     out["cells"] = {c: {m: v.get(m) for m in ("candidate_median_s", "baseline_median_s", "change", "exact_runs")}
                     for c, v in (record.get("cells") or {}).items()}
@@ -1024,8 +1473,9 @@ def serve(config_path: Path, until: dt.datetime, poll_seconds: float = 3.0) -> N
                         continue
                     _write(receipt, {"status": "reserved", "reserved_utc": now()})
                     try:
-                        request = parse_request(path)
-                        record = submit(load_config(config_path), request["candidate"], request["tier"], request["id"])
+                        req = parse_request(path)
+                        record = submit(load_config(config_path), req["candidate"], req["tier"], req["id"],
+                                        opt_in_name=req.get("opt_in_name"), opt_in_flags=req.get("opt_in_flags"))
                         _write(receipt, {"status": "done", "finished_utc": now(), **summary(record)})
                     except Exception as exc:  # noqa: BLE001 -- a bad request must not stop the service
                         _write(receipt, {"status": "rejected", "finished_utc": now(),
@@ -1035,7 +1485,9 @@ def serve(config_path: Path, until: dt.datetime, poll_seconds: float = 3.0) -> N
             _write(QUEUE / "status.json", {"status": "stopped", "pid": os.getpid(), "until": until.isoformat()})
 
 
-def request(request_id: str, candidate: str, tier: str, wait: bool, timeout_s: float) -> int:
+def request(request_id: str, candidate: str, tier: str, wait: bool, timeout_s: float, *,
+            opt_in_name: str | None = None, opt_in_flags: list[str] | None = None) -> int:
+    opt_in_name, norm_flags = validate_opt_in(tier, opt_in_name, opt_in_flags or [])
     status = QUEUE / "status.json"
     if not status.is_file() or json.loads(status.read_text()).get("status") != "running":
         print(json.dumps({"status": "no_service", "queue": str(QUEUE)}))
@@ -1044,7 +1496,11 @@ def request(request_id: str, candidate: str, tier: str, wait: bool, timeout_s: f
     if target.exists():
         print(json.dumps({"status": "duplicate_id", "request": str(target)}))
         return 3
-    _write(target, {"id": request_id, "candidate": candidate, "tier": tier})
+    payload = {"id": request_id, "candidate": candidate, "tier": tier}
+    if tier in OPTIN_TIERS:
+        payload["opt_in_name"] = opt_in_name
+        payload["opt_in_flags"] = norm_flags
+    _write(target, payload)
     print(json.dumps({"status": "queued", "request": str(target)}), flush=True)
     if not wait:
         return 0
@@ -1069,18 +1525,27 @@ def main() -> int:
     s.add_argument("--candidate", required=True)
     s.add_argument("--tier", choices=sorted(TIERS), required=True)
     s.add_argument("--round", required=True)
+    s.add_argument("--opt-in-name", default=None)
+    s.add_argument("--opt-in-flag", action="append", default=[])
     v = sub.add_parser("serve")
     v.add_argument("--until", required=True)
     r = sub.add_parser("request")
     r.add_argument("--id", required=True)
     r.add_argument("--candidate", required=True)
     r.add_argument("--tier", choices=sorted(TIERS), required=True)
+    r.add_argument("--opt-in-name", default=None)
+    r.add_argument("--opt-in-flag", action="append", default=[])
     r.add_argument("--wait", action="store_true")
     r.add_argument("--timeout", type=float, default=4 * 3600)
+    rv = sub.add_parser("review")
+    rv.add_argument("--trial", type=int, required=True)
+    rv.add_argument("--decision", choices=("approve", "reject"), required=True)
+    rv.add_argument("--note", default="")
     sub.add_parser("best")
     args = parser.parse_args()
     if args.action == "request":
-        return request(args.id, args.candidate, args.tier, args.wait, args.timeout)
+        return request(args.id, args.candidate, args.tier, args.wait, args.timeout,
+                       opt_in_name=args.opt_in_name, opt_in_flags=args.opt_in_flag)
     if args.config is None:
         parser.error(f"{args.action} requires --config")
     if args.action == "serve":
@@ -1088,9 +1553,14 @@ def main() -> int:
         return 0
     config = load_config(args.config)
     if args.action == "submit":
-        record = submit(config, args.candidate, args.tier, args.round)
+        record = submit(config, args.candidate, args.tier, args.round,
+                        opt_in_name=args.opt_in_name, opt_in_flags=args.opt_in_flag)
         print(json.dumps(summary(record), indent=1))
         return 0 if record["status"] == "measured" else 1
+    if args.action == "review":
+        entry = record_human_review(config, args.trial, args.decision, args.note)
+        print(json.dumps(entry, indent=1))
+        return 0
     print(json.dumps(best(config), indent=1))
     return 0
 

@@ -51,9 +51,15 @@ JUDGE_CONFIG = Path.home() / ".config" / "enginetailor" / "minimax-h3-judge" / "
 # Set by the owner when the judge config is first written; empty fails closed.
 JUDGE_CONFIG_SHA256 = "38006e7fa31bbb1eb131a095591cfa05165dbeee6c1bd172f109ddcc36982184"
 SCHEMA = "enginetailor.minimax-h3-trial.v1"
+HUMAN_REVIEW_SCHEMA = "enginetailor.minimax-h3-human-review.v1"
 TIER = "admission"
 NEUTRAL_TIER = "admission-neutral"   # the same trial without early stopping; never ADMITTED, never an incumbent
 TIERS = (TIER, NEUTRAL_TIER)
+OPTIN_TIERS = ("optin-screen", "optin-confirm")
+OPTIN_PAIRS = {
+    "optin-screen": {"m4-water-107": 2},
+    "optin-confirm": {"m4-water-107": 2, "p4-water-362": 1},
+}
 GAIN_CELL = "m4-water-107"
 GUARD_CELLS = ("s1-establish", "s2-conflict", "s3-intervene", "s4-water", "s5-realize", "s6-night")
 CONFIRM_CELL = "p4-water-362"
@@ -92,6 +98,20 @@ def ledger_rows(config: dict) -> list:
             row = json.loads(line)
             if not isinstance(row, dict):
                 raise ValueError(f"ledger line {number} is not an object")
+            rows.append(row)
+    return rows
+
+
+def human_review_rows(config: dict) -> list:
+    path = Path(config["evidence_root"]) / "ledger" / "human_reviews.jsonl"
+    if not path.exists():
+        return []
+    rows = []
+    for number, line in enumerate(path.read_text().splitlines(), 1):
+        if line.strip():
+            row = json.loads(line)
+            if not isinstance(row, dict):
+                raise ValueError(f"human review line {number} is not an object")
             rows.append(row)
     return rows
 
@@ -375,6 +395,170 @@ def git_head(worktree: Path) -> str:
     return subprocess.check_output(["git", "-C", str(worktree), "rev-parse", "HEAD"], text=True).strip()
 
 
+def rederive_optin(row: dict, rows: list, config: dict):
+    """Recompute an optin-screen / optin-confirm trial; return (replayed verdict or None, problems)."""
+    tag = f"trial {row.get('trial')}"
+    tier = row.get("tier")
+    if tier not in OPTIN_TIERS:
+        return None, [f"{tag}: tier {tier!r} is not an opt-in tier"]
+    if not isinstance(row.get("trial"), int):
+        return None, [f"{tag}: trial number missing"]
+    if row.get("complete") is not True:
+        return None, [f"{tag}: not a complete {tier} trial (stopped: {row.get('stopped')!r})"]
+    expected_pairs = OPTIN_PAIRS[tier]
+    cells = row.get("cells")
+    if not isinstance(cells, dict) or set(cells) != set(expected_pairs):
+        return None, [f"{tag}: cells must be {sorted(expected_pairs)}"]
+    pairs, stat = {}, {}
+    for cell, n_pairs in expected_pairs.items():
+        values = cells[cell] or {}
+        cs, bs = values.get("candidate_samples_s"), values.get("baseline_samples_s")
+        if (not isinstance(cs, list) or not isinstance(bs, list) or len(cs) != n_pairs or len(bs) != n_pairs
+                or not all(isinstance(x, (int, float)) and not isinstance(x, bool) and x > 0 for x in cs + bs)):
+            return None, [f"{tag}: {cell} needs {n_pairs} candidate and baseline samples"]
+        if not _close(statistics.median(cs) / statistics.median(bs) - 1.0, values.get("change")):
+            return None, [f"{tag}: {cell} change does not re-derive from its samples"]
+        pairs[cell] = [c / b - 1.0 for c, b in zip(cs, bs)]
+        recorded = values.get("pair_changes")
+        if not isinstance(recorded, list) or len(recorded) != len(pairs[cell]) or not all(
+                _close(a, b) for a, b in zip(recorded, pairs[cell])):
+            return None, [f"{tag}: {cell} pair changes do not re-derive from its samples"]
+        stat[cell] = statistics.median(pairs[cell])
+    repo = config["repository"]
+    commit = str(row.get("candidate_commit"))
+    if _git_out(repo, "rev-parse", f"{commit}:{VENDOR_REL}") != row.get("candidate_vendor_tree"):
+        return None, [f"{tag}: recorded candidate tree is not the commit's vendored tree"]
+    inc = row.get("incumbent")
+    if not isinstance(inc, dict) or not isinstance(inc.get("cells"), dict) or not set(expected_pairs).issubset(inc["cells"]):
+        return None, [f"{tag}: incumbent missing or malformed"]
+    lane_tip = inc.get("lane_tip")
+    if not isinstance(lane_tip, str) or not _COMMIT.fullmatch(lane_tip):
+        return None, [f"{tag}: incumbent lane tip is not a commit"]
+    problems = []
+    if not _git_ok(repo, "merge-base", "--is-ancestor", lane_tip, commit):
+        problems.append(f"{tag}: candidate does not descend from the recorded lane tip")
+    tree = _git_out(repo, "rev-parse", f"{lane_tip}:{VENDOR_REL}")
+    if tree != inc.get("vendor_tree"):
+        problems.append(f"{tag}: the lane tip's vendored tree is not the recorded incumbent tree")
+    expected = _expected_incumbent(rows, row, lane_tip, tree, config["baseline_commit"])
+    if expected is None:
+        if inc.get("kind") != "stock" or any(inc["cells"][c] != 0.0 for c in expected_pairs):
+            problems.append(f"{tag}: expected stock incumbent when no admission row exists for the lane tip")
+    else:
+        ref, ref_problem = _stats(expected)
+        if (inc.get("kind") != "trial" or inc.get("trial") != expected["trial"] or ref_problem
+                or any(not _close(ref[1][c], inc["cells"][c]) for c in expected_pairs)):
+            problems.append(f"{tag}: incumbent is not trial {expected['trial']} with its re-derived numbers")
+    defaults = row.get("default_checks") or []
+    if not defaults or not all(r.get("exact") is True for r in defaults) or row.get("default_exact_ok") is not True:
+        problems.append(f"{tag}: default path (no opt-in flags) is not bit-exact")
+    runs = row.get("runs") or []
+    cands = [r for r in runs if str(r.get("arm", "")).startswith("candidate")]
+    if not cands or not all(r.get("sanity", r.get("exact")) is True for r in cands) or row.get("all_sanity") is not True:
+        problems.append(f"{tag}: an opt-in candidate run failed Layer S sanity")
+    m4_cands = [r for r in runs if r.get("cell") == GAIN_CELL and r.get("arm") == "candidate"]
+    if len(m4_cands) < 2:
+        problems.append(f"{tag}: missing paired m4 candidate runs for self-determinism check")
+    else:
+        f0, a0 = m4_cands[0].get("frames_digest"), m4_cands[0].get("audio_pcm_f32le_sha256")
+        if (not f0 or not a0 or row.get("self_deterministic") is not True
+                or not all(r.get("frames_digest") == f0 and r.get("audio_pcm_f32le_sha256") == a0 for r in m4_cands[1:])):
+            problems.append(f"{tag}: opt-in candidate is not self-deterministic")
+    if row.get("optin_guardrail_error"):
+        problems.append(f"{tag}: guardrail failed: {row['optin_guardrail_error']}")
+    def_m4 = next((r for r in defaults if r.get("cell") == GAIN_CELL and r.get("real_s")), None)
+    if def_m4 is None:
+        problems.append(f"{tag}: missing default m4 timing run")
+    if problems:
+        return None, problems
+    steps = {c: increment(stat[c], inc["cells"][c]) for c in expected_pairs}
+    gain_pairs = [increment(p, inc["cells"][GAIN_CELL]) for p in pairs[GAIN_CELL]]
+    recorded = row.get("increments") or {}
+    for key, value in steps.items():
+        if not _close(recorded.get(key), value):
+            problems.append(f"{tag}: increment {key} does not re-derive")
+    if not isinstance(recorded.get("gain_pairs"), list) or len(recorded["gain_pairs"]) != len(gain_pairs) or not all(
+            _close(a, b) for a, b in zip(recorded["gain_pairs"], gain_pairs)):
+        problems.append(f"{tag}: m4 pair increments do not re-derive")
+    vs_def = statistics.median(cells[GAIN_CELL]["candidate_samples_s"]) / def_m4["real_s"] - 1.0
+    if not isinstance(row.get("optin_vs_default_m4"), (int, float)) or abs(row["optin_vs_default_m4"] - vs_def) > 1e-5:
+        problems.append(f"{tag}: optin_vs_default_m4 does not re-derive")
+    noise = row.get("noise") or {}
+    need_noise = ("m4", "p362") if tier == "optin-confirm" else ("m4",)
+    if not all(isinstance(noise.get(k), (int, float)) and 0 < noise[k] < 0.5 for k in need_noise):
+        problems.append(f"{tag}: the row's noise lacks {need_noise}")
+    if problems:
+        return None, problems
+    if steps[GAIN_CELL] > noise["m4"] or (tier == "optin-confirm" and steps[CONFIRM_CELL] > noise["p362"]):
+        return "REJECTED", []
+    if not (steps[GAIN_CELL] < -noise["m4"] and all(p < 0 for p in gain_pairs) and vs_def < -noise["m4"]):
+        return "NOT_SIGNIFICANT", []
+    if tier == "optin-confirm" and not (steps[CONFIRM_CELL] < -noise["p362"]):
+        return "NOT_SIGNIFICANT", []
+    return "PENDING_HUMAN_REVIEW", []
+
+
+def decide_optin(commit: str, rows: list, reviews: list, *, config: dict, evaluators: str, receipts,
+                 opt_in_name=None, lane_tip_now=None) -> tuple:
+    """Validate an opt-in candidate trial AND require owner human approval (ADMITTED_OPTIN)."""
+    reasons = []
+    voided = set(config.get("voided_trials") or ())
+    rows = [r for r in rows if r.get("trial") not in voided]
+    mine = [r for r in rows if r.get("candidate_commit") == commit and r.get("tier") in OPTIN_TIERS
+            and (opt_in_name is None or r.get("opt_in_name") == opt_in_name)]
+    measured = [r for r in mine if r.get("status") == "measured"]
+    if not measured:
+        others = ", ".join(f"trial {r.get('trial')} {r.get('status')}" for r in mine) or "none"
+        return False, [f"no measured opt-in judge trial for {commit} (rows: {others})"], []
+    latest_review = {}
+    for rv in reviews:
+        if rv.get("schema") == HUMAN_REVIEW_SCHEMA and isinstance(rv.get("trial"), int):
+            latest_review[rv["trial"]] = rv
+    pending = [r for r in measured if r.get("verdict") == "PENDING_HUMAN_REVIEW"]
+    if not pending:
+        return False, ["no opt-in trial reached PENDING_HUMAN_REVIEW: "
+                       + ", ".join(f"trial {r.get('trial')} {r.get('verdict')}" for r in measured)], []
+    approved = []
+    for row in pending:
+        tag = f"trial {row.get('trial')}"
+        if row.get("schema") != SCHEMA:
+            reasons.append(f"{tag}: schema {row.get('schema')!r} != {SCHEMA!r}")
+        if row.get("baseline_commit") != config["baseline_commit"]:
+            reasons.append(f"{tag}: not judged against the pinned baseline commit")
+        if row.get("evaluators_sha256") != evaluators:
+            reasons.append(f"{tag}: recorded evaluator digest differs from the runtime worktree's")
+        if row.get("noise") != config.get("noise"):
+            reasons.append(f"{tag}: judged under noise {row.get('noise')!r}, not the current config's {config.get('noise')!r}")
+        if lane_tip_now is not None and (row.get("incumbent") or {}).get("lane_tip") != lane_tip_now:
+            reasons.append(f"{tag}: judged against lane tip {(row.get('incumbent') or {}).get('lane_tip')!r}, not {lane_tip_now}")
+        verdict, problems = rederive_optin(row, rows, config)
+        reasons.extend(problems)
+        if verdict is not None and verdict != row.get("verdict"):
+            reasons.append(f"{tag}: verdict {row.get('verdict')} does not re-derive (replayed: {verdict})")
+        receipt = receipts(row)
+        if not isinstance(receipt, dict):
+            reasons.append(f"{tag}: judge receipt missing at {row.get('evidence')}")
+        elif receipt != row:
+            differing = sorted(k for k in set(receipt) | set(row) if receipt.get(k) != row.get(k))
+            reasons.append(f"{tag}: receipt differs from the ledger row in {differing[:6]}")
+        pack_sha = (row.get("review_pack") or {}).get("sha256")
+        rv = latest_review.get(row["trial"])
+        if rv is None:
+            reasons.append(f"{tag}: awaiting owner human review (run minimax_h3_judge.py review --trial {row['trial']})")
+        elif rv.get("verdict") != "ADMITTED_OPTIN":
+            reasons.append(f"{tag}: owner review verdict is {rv.get('verdict')!r} ({rv.get('note')!r})")
+        elif (rv.get("candidate_commit") != commit or rv.get("opt_in_name") != row.get("opt_in_name")
+              or not pack_sha or rv.get("review_pack_sha256") != pack_sha):
+            reasons.append(f"{tag}: owner review record does not match commit, opt_in_name or review_pack sha256")
+        else:
+            approved.append((row, rv))
+    contrary = [r for r in mine if r not in pending and (r.get("status") == "measured" or _ran_candidate(r))]
+    if contrary:
+        reasons.append("opt-in trials of this commit that were not accepted: "
+                       + ", ".join(f"trial {r.get('trial')} {r.get('status')}/{r.get('verdict')}" for r in contrary))
+    return (not reasons and bool(approved)), reasons, approved
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--runtime-worktree", type=Path, default=Path.cwd())
@@ -382,6 +566,9 @@ def main(argv=None) -> int:
     parser.add_argument("--negative-control", action="store_true")
     parser.add_argument("--accept-neutral", action="store_true",
                         help="also accept NOT_SIGNIFICANT (re-scores and qualification of the lane tip)")
+    parser.add_argument("--mode", choices=("default", "optin"), default="default",
+                        help="default = stage-2 exact admission; optin = stage-3 opt-in + owner human approval")
+    parser.add_argument("--opt-in-name", default=None, help="filter opt-in trials by opt_in_name (with --mode optin)")
     args = parser.parse_args(argv)
     label = "CONTROL" if args.negative_control else "GATE"
     try:
@@ -391,6 +578,7 @@ def main(argv=None) -> int:
             raise ValueError(f"commit must be 40 lowercase hex: {commit!r}")
         config = load_judge()
         rows = ledger_rows(config)
+        reviews = human_review_rows(config) if args.mode == "optin" else []
         lane_tip_now = _git_out(config["repository"], "rev-parse", f"refs/heads/{config['lane_branch']}")
         if not lane_tip_now:
             raise ValueError(f"lane branch {config['lane_branch']!r} does not resolve")
@@ -401,6 +589,26 @@ def main(argv=None) -> int:
             evaluators = evaluator_digest(worktree, config["evaluator_paths"])
     except Exception as exc:  # noqa: BLE001 -- fail closed with a single verdict line
         print(f"{label} FAIL: judge evidence unavailable: {type(exc).__name__}: {exc}")
+        return 1
+    if args.mode == "optin":
+        if args.negative_control:
+            print("CONTROL FAIL: --negative-control is only defined for --mode default")
+            return 1
+        passed, reasons, approved = decide_optin(
+            commit, rows, reviews, config=config, evaluators=evaluators, receipts=read_receipt,
+            opt_in_name=args.opt_in_name, lane_tip_now=lane_tip_now,
+        )
+        for reason in reasons:
+            print(f"  - {reason}")
+        if passed:
+            top, rv = approved[-1]
+            steps = top["increments"]
+            p362_str = f", p362 {steps[CONFIRM_CELL]:+.2%}" if CONFIRM_CELL in steps else ""
+            print(f"GATE PASS: opt-in trial {top['trial']} ADMITTED_OPTIN ({top['opt_in_name']}) {commit}: "
+                  f"default bit-exact, self-deterministic, m4 {steps[GAIN_CELL]:+.2%} "
+                  f"({top['optin_vs_default_m4']:+.2%} vs default){p362_str}; owner approved {rv['utc']}")
+            return 0
+        print(f"GATE FAIL: no owner-approved opt-in verdict for {commit}")
         return 1
     if args.negative_control:
         ok, survivors = negative_control(commit, rows, config=config, evaluators=evaluators, receipts=read_receipt,

@@ -174,10 +174,56 @@ def _service(path: str) -> bool:
     return path.startswith(_SYSTEM_PREFIXES) and not path.startswith(_NOT_SYSTEM_PREFIXES)
 
 
+def _user_processes_libproc() -> dict:
+    """Fallback process enumeration via libproc.dylib when setuid /bin/ps is blocked by seatbelt."""
+    import ctypes
+    PROC_ALL_PIDS = 1
+    PROC_PIDTBSDINFO = 3
+
+    class _BsdInfo(ctypes.Structure):
+        _fields_ = [("pbi_flags", ctypes.c_uint32), ("pbi_status", ctypes.c_uint32),
+                    ("pbi_xstatus", ctypes.c_uint32), ("pbi_pid", ctypes.c_uint32),
+                    ("pbi_ppid", ctypes.c_uint32), ("pbi_uid", ctypes.c_uint32),
+                    ("pbi_gid", ctypes.c_uint32), ("pbi_ruid", ctypes.c_uint32),
+                    ("pbi_rgid", ctypes.c_uint32), ("pbi_svuid", ctypes.c_uint32),
+                    ("pbi_svgid", ctypes.c_uint32), ("rfu", ctypes.c_uint32),
+                    ("comm", ctypes.c_char * 17), ("name", ctypes.c_char * 33),
+                    ("pbi_start_tvsec", ctypes.c_uint64), ("pbi_start_tvusec", ctypes.c_uint64),
+                    ("pbi_nfiles", ctypes.c_int32), ("pbi_pgid", ctypes.c_int32),
+                    ("pbi_pjobc", ctypes.c_int32), ("e_tdev", ctypes.c_int32),
+                    ("e_tpgid", ctypes.c_int32), ("pbi_nice", ctypes.c_int32)]
+
+    lib = ctypes.CDLL("/usr/lib/libproc.dylib", use_errno=True)
+    lib.proc_listpids.restype = ctypes.c_int
+    lib.proc_pidinfo.restype = ctypes.c_int
+    lib.proc_pidpath.restype = ctypes.c_int
+    nbytes = lib.proc_listpids(PROC_ALL_PIDS, 0, None, 0)
+    if nbytes <= 0:
+        return {}
+    count = nbytes // ctypes.sizeof(ctypes.c_int)
+    raw = (ctypes.c_int * count)()
+    nbytes = lib.proc_listpids(PROC_ALL_PIDS, 0, ctypes.byref(raw), nbytes)
+    uid = os.getuid()
+    table = {}
+    buf = ctypes.create_string_buffer(4096)
+    for pid in list(raw)[: max(nbytes, 0) // ctypes.sizeof(ctypes.c_int)]:
+        if pid <= 0:
+            continue
+        info = _BsdInfo()
+        if lib.proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, ctypes.byref(info), 256) <= 0 or info.pbi_uid != uid:
+            continue
+        cmd = buf.value.decode(errors="replace") if lib.proc_pidpath(pid, buf, 4096) > 0 else info.comm.decode(errors="replace")
+        table[int(pid)] = (int(info.pbi_ppid), cmd)
+    return table
+
+
 def _user_processes() -> dict:
     """{pid: (ppid, command)} for this uid."""
-    out = subprocess.run(["/bin/ps", "-U", str(os.getuid()), "-o", "pid=,ppid=,command="],
-                         capture_output=True, text=True).stdout
+    try:
+        out = subprocess.run(["/bin/ps", "-U", str(os.getuid()), "-o", "pid=,ppid=,command="],
+                             capture_output=True, text=True).stdout
+    except PermissionError:
+        return _user_processes_libproc()
     table = {}
     for line in out.splitlines():
         parts = line.split(None, 2)
