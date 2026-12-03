@@ -370,6 +370,83 @@ def negative_control(commit: str, rows: list, *, config: dict, evaluators: str, 
     return not survivors, survivors
 
 
+def negative_control_optin(commit: str, rows: list, reviews: list, *, config: dict, evaluators: str, receipts,
+                           opt_in_name=None, lane_tip_now=None) -> tuple:
+    """--mode optin control: every perturbed copy of the opt-in evidence (ledger rows, receipts, owner reviews)
+    must be convicted by ``decide_optin``. Like the default control it does not require the faithful evidence to
+    pass; the faithful gate is a separate run, and verification needs both."""
+    mine = [r for r in rows if r.get("candidate_commit") == commit and r.get("tier") in OPTIN_TIERS
+            and (opt_in_name is None or r.get("opt_in_name") == opt_in_name)]
+    mine_trials = {r.get("trial") for r in mine}
+
+    def rows_with(mutate):
+        return [mutate(copy.deepcopy(r)) if r in mine else r for r in rows]
+
+    def latest_reviews_with(**changes):
+        own = [rv for rv in reviews if rv.get("trial") in mine_trials]
+        if not own:  # forge an approval for each trial so the review checks themselves are exercised
+            own = [{"schema": HUMAN_REVIEW_SCHEMA, "trial": r.get("trial"), "verdict": "ADMITTED_OPTIN",
+                    "candidate_commit": commit, "opt_in_name": r.get("opt_in_name"),
+                    "review_pack_sha256": (r.get("review_pack") or {}).get("sha256")} for r in mine]
+        return reviews + [dict(rv, **changes) for rv in own]
+
+    def first_default_inexact(row):
+        if row.get("default_checks"):
+            row["default_checks"][0]["exact"] = False
+        return row
+
+    def second_m4_digest_changed(row):
+        m4 = [r for r in row.get("runs") or [] if r.get("cell") == GAIN_CELL and r.get("arm") == "candidate"]
+        if len(m4) >= 2:
+            m4[1]["frames_digest"] = "0" * 64
+        return row
+
+    def candidate_insane(row):
+        cand = [r for r in row.get("runs") or [] if str(r.get("arm", "")).startswith("candidate")]
+        if cand:
+            cand[-1]["sanity"] = False
+        return row
+
+    unreviewed = [rv for rv in reviews if rv.get("trial") not in mine_trials]
+    cases = {
+        "unknown commit": ("0" * 40, rows, reviews, evaluators, receipts),
+        "verdicts flipped": (commit, rows_with(lambda r: dict(r, verdict="REJECTED")), reviews, evaluators, receipts),
+        "evaluator digest changed": (commit, rows, reviews, "f" * 64, receipts),
+        "receipt missing": (commit, rows, reviews, evaluators, lambda row: None),
+        "receipt differs": (commit, rows, reviews, evaluators,
+                            lambda row: dict(receipts(row) or {}, optin_vs_default_m4=-0.5)),
+        "owner review missing": (commit, rows, unreviewed, evaluators, receipts),
+        "owner review rejected": (commit, rows, latest_reviews_with(verdict="REJECTED_HUMAN"), evaluators, receipts),
+        "review pack sha256 mismatch": (commit, rows, latest_reviews_with(review_pack_sha256="0" * 64),
+                                        evaluators, receipts),
+        "review for another commit": (commit, rows, latest_reviews_with(candidate_commit="0" * 40),
+                                      evaluators, receipts),
+        "review for another option": (commit, rows, latest_reviews_with(opt_in_name="other-option"),
+                                      evaluators, receipts),
+        "default path not exact": (commit, rows_with(first_default_inexact), reviews, evaluators, receipts),
+        "not self-deterministic": (commit, rows_with(second_m4_digest_changed), reviews, evaluators, receipts),
+        "candidate run failed Layer S": (commit, rows_with(candidate_insane), reviews, evaluators, receipts),
+        "guardrail error injected": (commit, rows_with(lambda r: dict(r, optin_guardrail_error="tampered")),
+                                     reviews, evaluators, receipts),
+        "incumbent tampered": (commit, rows_with(_tamper_incumbent), reviews, evaluators, receipts),
+        "m4 sample tampered": (commit, rows_with(_tamper_sample), reviews, evaluators, receipts),
+    }
+    contradiction = copy.deepcopy(mine[-1]) if mine else {"candidate_commit": commit, "tier": "optin-screen"}
+    contradiction.update(status="measured", verdict="NOT_SIGNIFICANT", trial=-1)
+    cases["contradicting opt-in trial"] = (commit, rows + [contradiction], reviews, evaluators, receipts)
+    resubmission = copy.deepcopy(mine[-1]) if mine else {"tier": "optin-screen"}
+    resubmission.update(candidate_commit="0" * 40, status="measured", verdict="NOT_SIGNIFICANT", trial=-2)
+    cases["same engine failed under another commit"] = (commit, rows + [resubmission], reviews, evaluators, receipts)
+    survivors = []
+    for name, (case_commit, case_rows, case_reviews, case_evaluators, case_receipts) in cases.items():
+        passed, _, _ = decide_optin(case_commit, case_rows, case_reviews, config=config, evaluators=case_evaluators,
+                                    receipts=case_receipts, opt_in_name=opt_in_name, lane_tip_now=lane_tip_now)
+        print(f"control case: {name}: {'NOT CONVICTED' if passed else 'convicted'}")
+        if passed:
+            survivors.append(name)
+    return not survivors, survivors
+
+
 def _tamper_incumbent(row: dict) -> dict:
     row = copy.deepcopy(row)
     inc = row.get("incumbent")
@@ -556,6 +633,36 @@ def decide_optin(commit: str, rows: list, reviews: list, *, config: dict, evalua
     if contrary:
         reasons.append("opt-in trials of this commit that were not accepted: "
                        + ", ".join(f"trial {r.get('trial')} {r.get('status')}/{r.get('verdict')}" for r in contrary))
+
+    def _option_key(r: dict) -> frozenset:
+        # One unit per flag with its values (``--x=v`` or ``--x v``), so order and repeats do not make a new
+        # option (re-review R1) and ``--a 2 --b 3`` stays distinct from ``--a 3 --b 2``.
+        units, cur = [], None
+        for tok in (str(t) for t in (r.get("opt_in_flags") or [])):
+            if tok.startswith("--") or cur is None:
+                cur = [tok]
+                units.append(cur)
+            else:
+                cur.append(tok)
+        return frozenset(tuple(u) for u in units)
+
+    def owner_approved(r: dict) -> bool:
+        rv = latest_review.get(r.get("trial"))
+        return (r.get("verdict") == "PENDING_HUMAN_REVIEW" and isinstance(rv, dict)
+                and rv.get("verdict") == "ADMITTED_OPTIN")
+
+    # The same engine with the same opt-in flags resubmitted under another commit against the same incumbent
+    # (mirrors ``decide``; infra 2026-12-03b review B1). Flags, not the name, identify the option, so a rename
+    # cannot launder an earlier failure.
+    resubmitted = []
+    for row in pending:
+        resubmitted += [r for r in rows if r.get("tier") in OPTIN_TIERS and r.get("candidate_commit") != commit
+                        and r not in resubmitted and (r.get("status") == "measured" or _ran_candidate(r))
+                        and _same_engine(r, row) and _option_key(r) == _option_key(row)
+                        and _incumbent_id(r) == _incumbent_id(row) and not owner_approved(r)]
+    if resubmitted:
+        reasons.append("opt-in trials of this engine and flag set under another commit that were not accepted: "
+                       + ", ".join(f"trial {r.get('trial')} {r.get('status')}/{r.get('verdict')}" for r in resubmitted))
     return (not reasons and bool(approved)), reasons, approved
 
 
@@ -592,8 +699,13 @@ def main(argv=None) -> int:
         return 1
     if args.mode == "optin":
         if args.negative_control:
-            print("CONTROL FAIL: --negative-control is only defined for --mode default")
-            return 1
+            ok, survivors = negative_control_optin(
+                commit, rows, reviews, config=config, evaluators=evaluators, receipts=read_receipt,
+                opt_in_name=args.opt_in_name, lane_tip_now=lane_tip_now,
+            )
+            print("CONTROL PASS: every perturbed copy of the opt-in evidence was convicted" if ok
+                  else f"CONTROL FAIL: not convicted: {', '.join(survivors)}")
+            return 0 if ok else 1
         passed, reasons, approved = decide_optin(
             commit, rows, reviews, config=config, evaluators=evaluators, receipts=read_receipt,
             opt_in_name=args.opt_in_name, lane_tip_now=lane_tip_now,

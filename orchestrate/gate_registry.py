@@ -355,9 +355,12 @@ GATES = {
     # Campaign minimax-h3-native-m5ultra: acceptance is the pinned judge's own full-tier
     # ADMITTED receipt for the exact commit (orchestrate/minimax_h3_judge.py), re-derived from
     # the judge-written numbers. It runs no model; the control convicts perturbed evidence.
+    # Stage 3 (owner 2026-12-03): ``--mode=optin`` accepts an opt-in trial only with the owner's
+    # signed ADMITTED_OPTIN review; omitting --mode keeps the exact (default) admission gate.
     "enginetailor.models.minimax_h3.gate_judge": GateCapability(
         precisions=frozenset({"bf16"}),
-        allowed_flags=frozenset(),
+        allowed_flags=frozenset({"--mode"}),
+        value_flags=(("--mode", frozenset({"default", "optin"})),),
         max_shape_positionals=0,
         smoke_module="enginetailor.models.minimax_h3.smoke",
         trusted_entry=True,

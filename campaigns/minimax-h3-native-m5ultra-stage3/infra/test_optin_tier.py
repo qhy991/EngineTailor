@@ -6,6 +6,7 @@ Runs standalone with Python 3.9 stdlib only (no GPU required).
 """
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import os
@@ -222,7 +223,10 @@ def test_optin_submit_review_and_gate(tmp: Path) -> None:
             "cwd": str(src),
             "compiler": "clang-test",
             "source_digest": config["baseline_source_digest"] if is_base else "d" * 64,
-            "binary_sha256": config["baseline_binary_sha256"] if is_base else "e" * 64,
+            # A real build's binary follows its source: hash the candidate's vendored h3.c (review B1 fixture).
+            "binary_sha256": config["baseline_binary_sha256"] if is_base else hashlib.sha256(
+                (Path(vendor_dir) / "h3.c").read_bytes() if vendor_dir and (Path(vendor_dir) / "h3.c").exists()
+                else b"cand").hexdigest(),
             "shader_sha256": "s" * 64,
         }
 
@@ -392,6 +396,68 @@ def test_optin_submit_review_and_gate(tmp: Path) -> None:
         check(not ok and any("review_pack sha256" in r for r in reasons),
               "gate_judge --mode optin convicts tampered review_pack_sha256")
 
+        # 10b. --mode optin negative control (infra 2026-12-03b): every perturbed copy of the approved evidence
+        # is convicted, while the faithful evidence still passes; with no approval the control still convicts.
+        ok_ctl, survivors = gate_judge.negative_control_optin(
+            clean_commit, rows, reviews, config=config, evaluators=eval_sha,
+            receipts=gate_judge.read_receipt, opt_in_name="use-bf16-vae", lane_tip_now=lane_tip,
+        )
+        check(ok_ctl and not survivors,
+              f"gate_judge optin negative control convicts every perturbation of approved evidence (survivors={survivors})")
+        ok, _, _ = gate_judge.decide_optin(
+            clean_commit, rows, reviews, config=config, evaluators=eval_sha,
+            receipts=gate_judge.read_receipt, opt_in_name="use-bf16-vae", lane_tip_now=lane_tip,
+        )
+        check(ok, "faithful approved evidence still passes after the control ran (control mutates copies only)")
+        # Review B1: the same engine + flags failed earlier under another commit against the same incumbent.
+        approved_row = next(r for r in rows if r.get("trial") == rec6["trial"])
+        earlier = dict(copy.deepcopy(approved_row), candidate_commit="0" * 40, verdict="NOT_SIGNIFICANT", trial=9001)
+        ok, reasons, _ = gate_judge.decide_optin(
+            clean_commit, rows + [earlier], reviews, config=config, evaluators=eval_sha,
+            receipts=gate_judge.read_receipt, opt_in_name="use-bf16-vae", lane_tip_now=lane_tip,
+        )
+        check(not ok and any("under another commit" in r for r in reasons),
+              "gate_judge --mode optin convicts the same engine+flags that failed under another commit")
+        renamed = dict(earlier, opt_in_name="renamed-option", trial=9002)
+        ok, _, _ = gate_judge.decide_optin(
+            clean_commit, rows + [renamed], reviews, config=config, evaluators=eval_sha,
+            receipts=gate_judge.read_receipt, opt_in_name="use-bf16-vae", lane_tip_now=lane_tip,
+        )
+        check(not ok, "a renamed opt-in with the same engine+flags cannot launder an earlier failure")
+        other_flags = dict(earlier, opt_in_flags=["--some-other-flag"], trial=9003)
+        ok, _, _ = gate_judge.decide_optin(
+            clean_commit, rows + [other_flags], reviews, config=config, evaluators=eval_sha,
+            receipts=gate_judge.read_receipt, opt_in_name="use-bf16-vae", lane_tip_now=lane_tip,
+        )
+        check(ok, "a different flag set on the same engine is a different option and does not block")
+        repeated = dict(earlier, opt_in_flags=["--use-bf16-vae", "--use-bf16-vae"], trial=9004)
+        ok, reasons, _ = gate_judge.decide_optin(
+            clean_commit, rows + [repeated], reviews, config=config, evaluators=eval_sha,
+            receipts=gate_judge.read_receipt, opt_in_name="use-bf16-vae", lane_tip_now=lane_tip,
+        )
+        check(not ok and any("under another commit" in r for r in reasons),
+              "a repeated flag is the same option and cannot launder an earlier failure (re-review R1)")
+        # Order is irrelevant, values stay bound to their flag (re-review R1). The pending row is a copy with
+        # multi-token flags, so it fails on its receipt; only the presence of the cross-commit reason is checked.
+        multi = ["--use-bf16-vae", "--a", "2", "--b=3"]
+        rows_multi = [dict(copy.deepcopy(r), opt_in_flags=multi) if r.get("trial") == rec6["trial"] else r for r in rows]
+        for flags, expect, label in (
+                (["--b=3", "--use-bf16-vae", "--a", "2"], True, "reordered flags are the same option"),
+                (["--use-bf16-vae", "--a", "3", "--b=2"], False, "swapped values are a different option"),
+        ):
+            prior = dict(earlier, opt_in_flags=flags, trial=9005)
+            _, reasons, _ = gate_judge.decide_optin(
+                clean_commit, rows_multi + [prior], reviews, config=config, evaluators=eval_sha,
+                receipts=gate_judge.read_receipt, opt_in_name="use-bf16-vae", lane_tip_now=lane_tip,
+            )
+            check(any("under another commit" in r for r in reasons) == expect, f"{label} (re-review R1)")
+        ok_ctl, survivors = gate_judge.negative_control_optin(
+            clean_commit, rows, [], config=config, evaluators=eval_sha,
+            receipts=gate_judge.read_receipt, opt_in_name=None, lane_tip_now=lane_tip,
+        )
+        check(ok_ctl and not survivors,
+              f"gate_judge optin negative control convicts forged approvals when no owner review exists (survivors={survivors})")
+
         # 11. best() surfaces approved opt-in
         b = judge.best(config)
         check("use-bf16-vae" in b["optin"] and b["optin"]["use-bf16-vae"]["trial"] == rec6["trial"],
@@ -438,12 +504,36 @@ def test_runner_libproc_and_stop_counter() -> None:
           "merge._count_archived_outcome still counts optimization candidate STOPs")
 
 
+def test_gate_registry_optin_mode() -> None:
+    """Infra 2026-12-03b: the campaign gate registry admits ``--mode=optin`` / ``--mode=default`` for gate_judge
+    (task contracts and acceptance_runner validate the gate_command against it); nothing else is opened."""
+    from orchestrate import gate_registry as reg
+    mod = "enginetailor.models.minimax_h3.gate_judge"
+    base = ["python", "-m", mod]
+    for argv in (base, base + ["--mode=optin"], base + ["--mode=default"]):
+        try:
+            reg.validate_invocation(mod, argv, precision="bf16", fp8_baseline_attr="")
+            check(True, f"gate registry accepts {' '.join(argv[3:]) or '(no flags)'}")
+        except ValueError as exc:
+            check(False, f"gate registry accepts {argv[3:]}: {exc}")
+    for argv in (base + ["--mode=gain"], base + ["--mode", "optin"], base + ["--opt-in-name=x"],
+                 base + ["--accept-neutral"], base + ["--mode=optin", "--negative-control"]):
+        try:
+            reg.validate_invocation(mod, argv, precision="bf16", fp8_baseline_attr="")
+            check(False, f"gate registry rejects {argv[3:]}")
+        except ValueError:
+            check(True, f"gate registry rejects {' '.join(argv[3:])}")
+    ctl = reg.capability(mod).control.resolve(base + ["--mode=optin"])
+    check(ctl[-2:] == ["--mode=optin", "--negative-control"], "registered control appends --negative-control to optin argv")
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory(prefix="test-optin-tier-") as d:
         tmp = Path(d)
         test_validation_and_request_parsing(tmp)
         test_optin_submit_review_and_gate(tmp)
         test_runner_libproc_and_stop_counter()
+        test_gate_registry_optin_mode()
     print(f"ALL PASS ({PASSED}/{PASSED})")
     return 0
 
