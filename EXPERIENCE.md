@@ -1204,3 +1204,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-12-03T14:04:30Z campaign-merge **ane-vae-derisk-a** [STOP] gate=FAIL episode_throughput_gain_pct 0.0->3.5 — Read-only de-risk of the episode-level GPU+dual-ANE VAE pipeline: chi_GPU for the real decoder op mix is -0.36% (1 ANE) / -1.12% (2 ANE) vs a 0.21% A/A floor, e
 
 - 2026-12-03T14:13:30Z campaign-archive **preset-fast-optin-a** [evidence-only] head=c2beccf3 — worker edited protected input tests/test_minimax_h3_judge.py (outside its declared main.c/h3.h scope); the hmz host aborted the run after ~3 min (ValueError: protected input changed) before any commit (outcome not counted; directions unchanged)
+
+- 2026-12-03T14:19:14Z campaign-merge **preset-fast-optin-a2** [ENABLE] gate=n/a s1_alias_equivalence 0.0->1.0 — --preset fast is a byte-exact alias of --use-bf16-vae --core-reuse=2; default path unchanged and Layer-E exact; no timing claim (exploration/archive_only).
