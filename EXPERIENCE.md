@@ -1192,3 +1192,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-12-03T06:55:00Z campaign-merge **vae-bf16-optin-c** [ENABLE] gate=PASS m4_generate_s 549.078->516.869 — Owner-admitted default-OFF `--use-bf16-vae` opt-in decoder carried into task/vae-bf16-optin-c unchanged; gate prints GATE PASS, control CONTROL PASS, minimax_h3
 
 - 2026-12-03T06:55:23Z campaign-archive **vae-bf16-optin-a** [evidence-only] head=fc33cd7a — worker_timeout (hmz host stopped the epic after 2 no-progress poll rounds while the judge fix was pending); its kept commit fc33cd7a was judged as trial 29, owner-admitted, re-bound by vae-bf16-optin- (outcome not counted; directions unchanged)
+
+- 2026-12-03T08:06:21Z campaign-merge **vae-int8-optin-a** [STOP] gate=FAIL c_meas_m4_pct 0.0->0.548 — Read-only op-level price gate (no engine edit, no candidate, no judge request): at the m4 production shapes the opt-in int8 decoder linears are 1.19-1.32x the i
