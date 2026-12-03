@@ -1,0 +1,81 @@
+{
+ "schema": "enginetailor.minimax-h3-judge-config.v1",
+ "repository": "/Users/infini-studio/Research/EngineTailor-internal",
+ "lane_branch": "campaign/minimax-h3-native-m5ultra-stage2",
+ "evidence_root": "/Users/infini-studio/Research/minimax-h3-judge",
+ "baseline_commit": "9fd52a1e45fd6e9e7b457c64aa27161717b2520b",
+ "baseline_source_digest": "6fe9b940b4bb6c8d3c6d6408717f58d8a50cc377cce84bb922a23f6270f25987",
+ "evaluator_paths": [
+  "enginetailor/models/minimax_h3/__init__.py",
+  "enginetailor/models/minimax_h3/contracts.py",
+  "enginetailor/models/minimax_h3/build.py",
+  "enginetailor/models/minimax_h3/runner.py",
+  "enginetailor/models/minimax_h3/profile_parse.py",
+  "enginetailor/models/minimax_h3/gate.py",
+  "enginetailor/models/minimax_h3/gate_judge.py",
+  "enginetailor/models/minimax_h3/bench.py",
+  "enginetailor/models/minimax_h3/smoke.py",
+  "enginetailor/models/minimax_h3/calibrate.py",
+  "enginetailor/models/minimax_h3/layer_n_metrics.py",
+  "enginetailor/models/minimax_h3/freeze.py",
+  "enginetailor/models/minimax_h3/vendor/VENDOR.md",
+  "enginetailor/models/minimax_h3/vendor/h3c/Makefile",
+  "enginetailor/models/minimax_h3/testdata/h3-cases.json",
+  "enginetailor/models/minimax_h3/testdata/h3-baseline-capture.json",
+  "enginetailor/models/minimax_h3/testdata/anchor-ref-lin.png",
+  "enginetailor/models/minimax_h3/testdata/anchor-ref-shen.png",
+  "enginetailor/models/minimax_h3/testdata/anchor-s3-last.png",
+  "enginetailor/models/minimax_h3/testdata/anchor-s5-last.png"
+ ],
+ "noise": {
+  "cell": 0.015,
+  "suite": 0.03,
+  "m4": 0.01,
+  "p362": 0.01
+ },
+ "memory_guard": {
+  "max_swap_growth_gb": 2.0
+ },
+ "pins": {
+  "/Users/infini-studio/Research/EngineTailor-internal/orchestrate/minimax_h3_judge.py": "fe4361b56e352b7806855423093089efd638773ecdbc51c863d81a3174b306de",
+  "/Users/infini-studio/Research/EngineTailor-internal/enginetailor/models/minimax_h3/__init__.py": "a9cb340a4ef12ff3f925117addafea05ccc5bf0a38e54f3ec1939aa975907f68",
+  "/Users/infini-studio/Research/EngineTailor-internal/enginetailor/models/minimax_h3/contracts.py": "a5cf96987a170c05e9d2b59b27ca201aa48ee13a342aa0650c955924df250965",
+  "/Users/infini-studio/Research/EngineTailor-internal/enginetailor/models/minimax_h3/build.py": "ed14af02957e12215a205f2048a1e76974fc48356e9cc3447bc37e07e08ec65c",
+  "/Users/infini-studio/Research/EngineTailor-internal/enginetailor/models/minimax_h3/runner.py": "3015af6dd8e77a788fc6c3a68de6edd186c4bced9e5866828a706ff449c55679",
+  "/Users/infini-studio/Research/EngineTailor-internal/enginetailor/models/minimax_h3/profile_parse.py": "78c544342210e2b78d669b052c66ac34e2b44491d2c08078ee16ee471b6f7226",
+  "/Users/infini-studio/Research/EngineTailor-internal/enginetailor/models/minimax_h3/gate.py": "bfb68a845f7cb6edb4f2a354e5c30e897efb56c66f31bc22948a31a364c537dd",
+  "/Users/infini-studio/Research/EngineTailor-internal/enginetailor/models/minimax_h3/bench.py": "25c98af0cc9aa50735e298a1e6e43996c048f295b06497d0ef6a3b99b4477bfb",
+  "/Users/infini-studio/Research/EngineTailor-internal/enginetailor/models/minimax_h3/smoke.py": "568f86bb7d71ada5ea19897708e5924f7f1c4515b07e9104a5ecf67502b09e98",
+  "/Users/infini-studio/Research/EngineTailor-internal/enginetailor/models/minimax_h3/calibrate.py": "9d57b3582dba9f32edea41fc825bdcb25a45208fa1e7906b78dc60765347408c",
+  "/Users/infini-studio/Research/EngineTailor-internal/enginetailor/models/minimax_h3/layer_n_metrics.py": "58d3b8dac4c2b0453afc88544f79d90a6ec6f39f1bc9470deb5062fa359b9087",
+  "/Users/infini-studio/Research/EngineTailor-internal/enginetailor/models/minimax_h3/freeze.py": "0dce690de0af83bca59d9a3b19ce0a5186187d1d255f50c68a38ef93a181365f",
+  "/Users/infini-studio/Research/EngineTailor-internal/enginetailor/models/minimax_h3/vendor/VENDOR.md": "8195ae58740706579ebf6dea50d1b99bd78646fa8d846810bd482d228c6a981f",
+  "/Users/infini-studio/Research/EngineTailor-internal/enginetailor/models/minimax_h3/vendor/h3c/Makefile": "666af550aff09b61ed07eb9140e5dbcfe59f16fee0b63577d0d11698e649db3e",
+  "/Users/infini-studio/Research/EngineTailor-internal/enginetailor/models/minimax_h3/testdata/h3-cases.json": "e080308f7544cb970741557a53d7089d3ec5256f7f307a9a1394fef97761d759",
+  "/Users/infini-studio/Research/EngineTailor-internal/enginetailor/models/minimax_h3/testdata/h3-baseline-capture.json": "e391e89ec38cefd7bca2e87e49a0eae15a6472956764d4ec86d9e4f8976a8701",
+  "/Users/infini-studio/Research/EngineTailor-internal/enginetailor/models/minimax_h3/testdata/anchor-ref-lin.png": "124c29ff2b552c9ac64cf40657b0bdecdc809f725d75575e1f43212f09dcc8df",
+  "/Users/infini-studio/Research/EngineTailor-internal/enginetailor/models/minimax_h3/testdata/anchor-ref-shen.png": "27da5d3100aaf38e043046970537a313467cf80dac46b9022cb45160437c6d5e",
+  "/Users/infini-studio/Research/EngineTailor-internal/enginetailor/models/minimax_h3/testdata/anchor-s3-last.png": "267c15dc6499d6650fcb5fabcaf3ebeabc487882c49bb332c02f810ce9598c23",
+  "/Users/infini-studio/Research/EngineTailor-internal/enginetailor/models/minimax_h3/testdata/anchor-s5-last.png": "6813aab8943066178e63dad2122560777b1203b17d181f81f233831e0b499411"
+ },
+ "baseline_binary_sha256": "8040a0c68703bf3d9ad081b980ca6a94ae40bdc63ddeadab696e1b764fd6eff7",
+ "prepare_max_bytes": 42949672960,
+ "reference_baseline_medians_s": {
+  "s1-establish": 43.285,
+  "s2-conflict": 51.62,
+  "s3-intervene": 51.18,
+  "s4-water": 95.665,
+  "s5-realize": 51.16,
+  "s6-night": 51.115
+ },
+ "tools": {
+  "ffmpeg": {
+   "path": "/opt/homebrew/Cellar/ffmpeg/9.1/bin/ffmpeg",
+   "sha256": "7283bdb248f1665e216d483667405b916a0eb67e798198d3b8b9c3920f364f24"
+  },
+  "ffprobe": {
+   "path": "/opt/homebrew/Cellar/ffmpeg/9.1/bin/ffprobe",
+   "sha256": "d8d1289a6ab0edacc8c7f4667da2f4f6633eddc2ca1b277f8ead3f57ae8f73f5"
+  }
+ }
+}
