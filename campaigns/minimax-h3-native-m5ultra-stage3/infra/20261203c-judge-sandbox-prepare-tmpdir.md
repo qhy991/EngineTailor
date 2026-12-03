@@ -3,7 +3,14 @@
 **Status:** owner-authorized 2026-12-03 ("Manager applies, I re-pin"). Applied on `main` after three fresh-opus review rounds
 (`20261203c-REVIEW-opus.md`: APPROVE-WITH-NITS ×3, every nit fixed). Judge sha256
 `1a60515d35206d9ec4ad7fff25f4828a6c26c9223c0475acd77c411119695376`.
-**Owner action pending:** set that sha256 in `judge.json` `pins`, then restart `serve`.
+**Applied 2026-12-03T04:43Z:**
+- The owner set that sha256 in `judge.json` `pins`; the diff against `judge.json.bak-20261203124354-pre-641c646d` is that one
+  line. The new config sha256 is `302d0f719212283ea483c79424f7fab5616c5352db3f50bf9777658691f3bc0e`.
+- The owner restarted `serve` (pid 35904, `--until 2026-12-07T03:00:00Z`).
+- The manager re-pinned `JUDGE_CONFIG_SHA256` in `gate_judge.py` on `main` only. The lane keeps its copy, per the standing
+  rule.
+- After the re-pin: all four suites pass, SMOKE PASS, and the gate CLI fails closed on the lane tip (no measured opt-in
+  trial).
 
 ## Symptom
 
