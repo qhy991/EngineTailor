@@ -36,6 +36,7 @@ fp8_baseline_attr: ""
 **Slug:** `qwen4-m5ultra-scoping`
 **Role:** read-only scoping study. Two rounds, no kernels, no source edits.
 **Owner question this answers:** does Qwen4-35B-A3B-FP8 decode on this M5 Ultra, and if it does, what does the cost break down into?
+**Follow-on task:** `tasks/qwen4-m5ultra-optimization.md`, which uses the scoping profile as its dispatch baseline.
 
 ## 0. Known verdict: this contract cannot dispatch yet
 
