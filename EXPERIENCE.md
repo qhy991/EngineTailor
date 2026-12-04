@@ -1214,3 +1214,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-12-04T01:30:27Z campaign-merge **preset-final-qualify-a** [STOP] gate=FAIL m4_generate_s 543.492->292.806 — Read-only qualification of integration tip 20c845ba BLOCKED - smoke PASS and negative control PASS 18/18, and trial 33 (ADMITTED_OPTIN) re-derives exactly (m4 -
 
 - 2026-12-04T04:42:02Z campaign-archive **sparse-attn-optin-a** [evidence-only] head=a1c8e922 — owner quality reject: preview video/audio drift from block-sparse attention (identity row PSNR 20.27 dB, text/audio not bit-exact vs dense); evidence-only archive, candidate a1c8e922 preserved (outcome not counted; directions unchanged)
+
+- 2026-12-04T07:14:25Z campaign-merge **nax-attn-bf16-ceiling-b** [STOP] gate=FAIL attn_tflops_n111350 90.37->98.88 — Pure-BF16 NAX attention; the register-resident MLX schedule is already at the incumbent ceiling, but transposing the grid axes / a 1-D head-major issue order bu
