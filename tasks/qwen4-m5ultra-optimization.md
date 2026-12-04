@@ -33,9 +33,9 @@ win_bar: "ENABLE = the registered qwen4 gate prints GATE PASS and CONTROL PASS, 
 headroom_citation: "The dispatch-boundary measurements that bound decode work on this chip are the inkling-2 native lane, measured at tip dd4cfdf3: verify glue fusion removed 9.33 %, true lookahead removed 5.49 %, and KV presizing removed launch cost, all at dispatch or launch boundaries. The MoE combine, expert-qmv, loop-mix, and MTP-verify gains were architecture specific to Inkling2Loop and are not priced for Qwen4. The in-tree Gated DeltaNet floor is enginetailor/models/d3lite/kernels.py with template parameters Dk, Dv, Hk, Hv, and the block-fp8 loader is enginetailor/backends/qwen35_moe.py at BLOCK = 128 and float8_e4m3fn. The recoverable share is whatever the substrate task's decode-cycle profile attributes to host dispatch, GDN recurrence, QSA index, selected attention, or the MoE expert path at the measured shapes. If the profile cannot name a dominant class, propose a bounded diagnostic; do not invent a share."
 budget_limit: "one worker, <= 8h wall, <= 4 candidates, staged: Stage A prices the five decode cost classes and writes the option menu. Stage B runs at most three candidates from that menu against the dispatch baseline. Bar missed within budget -> record STOP in RESULT.md, leave the dispatch baseline as the anchor, do not self-extend. Candidates that need new source paths outside source_change_paths go to BACKLOG.md."
 gate_module: enginetailor.models.qwen4.gate
-gate_command: "python -m enginetailor.models.qwen4.gate"
+gate_command: "ENGINETAILOR_PREFILL_GEMM=fp8 python -m enginetailor.models.qwen4.gate --fp8-baseline-attr=omlx_qwen4_checkpoint_native_blockwise_fp8"
 precision: fp8
-fp8_baseline_attr: ""
+fp8_baseline_attr: "omlx_qwen4_checkpoint_native_blockwise_fp8"
 ---
 
 # TASK: Optimize the Qwen4 decode cycle on the Apple M5 Ultra

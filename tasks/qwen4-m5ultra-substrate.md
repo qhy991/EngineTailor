@@ -22,14 +22,13 @@ backlog_status: ELIGIBLE
 floor_item: "1.0"
 recipe_ids: "none"
 direction_policy_version: 0
-win_bar: "ENABLE = the lane imports, python -m enginetailor.smoke passes, the registered qwen4 gate prints GATE PASS on the faithful baseline and CONTROL PASS on the negative control, the positive control reports the injected delay on both the bench and the e2e runner, the A/A twin drift is measured and recorded, and the Frozen Golden Capture is archived with its sha256 for the pinned checkpoint. WIN is not defined for this task: it produces the lane and the paired baseline, not a gain"
+win_bar: "ENABLE = the lane imports, python -m enginetailor.smoke passes, the registered qwen4 gate prints GATE PASS on the faithful baseline and CONTROL PASS on the negative control, the positive control reports the injected delay on both the bench and the e2e runner, the A/A twin drift is measured and recorded, and the Frozen Golden Capture is archived with its sha256 for the pinned checkpoint. WIN is not defined for this task: it produces the lane and the paired baseline, not a gain; the paired A/A twin must hold drift <= 0.5 %, and drift above that stops the run"
 headroom_citation: "no EngineTailor tip exists on this chip for Qwen4, so no recoverable share can be cited. The measured prior that bounds the work is the inkling-2 native campaign, whose closing number on tip dd4cfdf3 is -56.62 % vs oMLX MTP-off (305.30 s vs 703.78 s, 2.31x) in evidence/FRONTIER-SYNTHESIS-stage4.md. The parked optimization task cites -54.40 % for the same tip; that figure is stale. The transferable share here is the dispatch and launch class only. One external datum belongs in the record: llama.cpp reports 22 % faster generation on an Apple M5 with GGUF Q4_K_M plus 3 MTP draft tokens, which is the largest published Metal-side lever for this model"
 budget_limit: "one worker, <= 6h wall, <= 2 measurement rounds, run under the parent orchestrator rather than a persistent campaign manager, as the inkling-2 bring-up lane was. Round 1 lands the external lane, the registration, the Frozen Golden Capture and a real load of the fp8 checkpoint. Round 2 runs the 4-check calibration and writes the owner sign-off bundle. Writing any decode kernel is out of scope"
 gate_module: enginetailor.models.qwen4.gate
-gate_command: "python -m enginetailor.models.qwen4.gate"
+gate_command: "ENGINETAILOR_PREFILL_GEMM=fp8 python -m enginetailor.models.qwen4.gate --fp8-baseline-attr=omlx_qwen4_checkpoint_native_blockwise_fp8"
 precision: fp8
-fp8_baseline_attr: ""
-optimization_intake_sha256: "PENDING_SUBSTRATE"
+fp8_baseline_attr: "omlx_qwen4_checkpoint_native_blockwise_fp8"
 ---
 
 # Qwen4-35B-A3B-FP8 on the M5 Ultra: substrate and gate bring-up

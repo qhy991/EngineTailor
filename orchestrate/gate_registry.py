@@ -374,6 +374,25 @@ GATES = {
         trusted_entry=True,
         default_timeout_seconds=600,
     ),
+    # Qwen4-35B-A3B-FP8 through the external oMLX runtime on the Apple M5 Ultra.
+    # External lane: no model.py and no MODEL_SPECS entry; the model runs inside
+    # oMLX and the gate judges what the server produces against a frozen capture
+    # from oMLX's own unmodified path, because the bf16 reference graph (113.65 GB)
+    # cannot be materialized on this 96 GiB box. The checkpoint is served at its
+    # stored block-FP8 width, so the precision is fp8 and the one accepted argument
+    # binds the checkpoint-native FP8 baseline declaration; there is no second FP8
+    # path to A/B against, so it is a declaration. The control is the flag form that
+    # must convict half the positions.
+    "enginetailor.models.qwen4.gate": GateCapability(
+        precisions=frozenset({"fp8"}),
+        allowed_flags=frozenset({"--fp8-baseline-attr"}),
+        control=ControlInvocation(
+            argv_suffix=("--negative-control",), expected_marker="CONTROL PASS"
+        ),
+        max_shape_positionals=0,
+        smoke_module="enginetailor.models.qwen4.smoke",
+        default_timeout_seconds=5400,
+    ),
 }
 
 _POSITIVE_INT_RE = re.compile(r"[1-9][0-9]*\Z")
