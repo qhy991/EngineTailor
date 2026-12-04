@@ -203,8 +203,11 @@ dispatch a CUDA task, and a CUDA task must not be told to read Metal material.
 
 | Backend | When | Read |
 |---|---|---|
+| any | Onboarding a brand-new model with zero prior lane (scoping, golden capture, gate/guard calibration) | `skills/enginetailor-new-model-bringup/SKILL.md` |
 | any | Writing a TASK, judge, evaluator or admission rule | `skills/enginetailor-measurement-design/SKILL.md` |
 | any | Before coding a speedup or citing headroom | `skills/enginetailor-profiling/SKILL.md` |
+| any | Calibrating hardware saturation, dual-anchor attainable roofline or `headroom_ledger.json` | `skills/enginetailor-attainable-roofline/SKILL.md` |
+| any | Deciding CONTINUE / PIVOT / DIAGNOSE / STOP, `stop-early`, or owner constraint pivot | `skills/enginetailor-campaign-advisory/SKILL.md` |
 | any | Changing execution order, state, graph scope or layout | `skills/enginetailor-engine-design/SKILL.md` |
 | any | A candidate changes numerics, or a gate fails | `skills/enginetailor-acceptance/SKILL.md` |
 | any | Choosing the next experiment or replanning a plateau | `skills/enginetailor-hillclimb/SKILL.md` |

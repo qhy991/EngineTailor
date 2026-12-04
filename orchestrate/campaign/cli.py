@@ -5,6 +5,7 @@ Subcommands:
   init        create a campaign from OBJECTIVE + floor checklist
   register-intake bind reviewed, runtime-neutral ecosystem discovery material
   status      print campaign state + recent events (manager reads this)
+  advise      read-only CONTINUE / PIVOT / DIAGNOSE / STOP advisory brief
   rebuild-events repair the derived JSONL view from canonical event files
   dispatch    lease GPU + spawn a worker (wraps spawn.sh); --dry-run supported
   dispatch-many atomically reserve + concurrently spawn several workers
@@ -36,6 +37,7 @@ import time
 import copy
 from pathlib import Path
 
+from . import advisory as _advisory
 from . import cleanup as _cleanup
 from . import collect as _collect
 from . import continuation as _continuation
@@ -1079,6 +1081,41 @@ def cmd_owner_reopen(args) -> int:
     return 0
 
 
+def cmd_advise(args) -> int:
+    """Emit a read-only CONTINUE / PIVOT / DIAGNOSE / STOP advisory brief."""
+    headroom_path = Path(args.headroom) if args.headroom else None
+    if headroom_path is not None and not headroom_path.is_absolute():
+        headroom_path = REPO / headroom_path
+    prev_campaigns_dir = _state.CAMPAIGNS_DIR
+    try:
+        if args.campaigns_dir:
+            _state.CAMPAIGNS_DIR = Path(args.campaigns_dir).resolve()
+        report = _advisory.analyze_campaign(
+            args.name,
+            headroom_path=headroom_path,
+            noise_floor_pct=args.noise_floor_pct,
+            roi_floor_pct=args.roi_floor_pct,
+            saturation_pct=args.saturation_pct,
+            window=args.window,
+        )
+    except (OSError, ValueError, KeyError, json.JSONDecodeError) as exc:
+        print(f"advise error: {exc}", file=sys.stderr)
+        return 1
+    finally:
+        _state.CAMPAIGNS_DIR = prev_campaigns_dir
+    if args.json:
+        text = json.dumps(report, indent=2, ensure_ascii=False) + "\n"
+    else:
+        text = _advisory.render_markdown(report, lang=args.lang)
+    if args.out:
+        out = Path(args.out)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text, encoding="utf-8")
+    else:
+        print(text, end="")
+    return 0
+
+
 def cmd_stop_early(args) -> int:
     """End a quiescent campaign before its wall when no further dispatch is planned.
 
@@ -1273,6 +1310,50 @@ def build_parser() -> argparse.ArgumentParser:
     )
     ps.add_argument("--events", type=int, default=5)
     ps.set_defaults(func=cmd_status)
+
+    pa_adv = sub.add_parser(
+        "advise",
+        help="read-only CONTINUE / PIVOT / DIAGNOSE / STOP advisory brief from state, ROI and headroom",
+    )
+    pa_adv.add_argument("--name", required=True)
+    pa_adv.add_argument(
+        "--campaigns-dir",
+        default=None,
+        help="optional read-only override for campaigns directory",
+    )
+    pa_adv.add_argument(
+        "--headroom",
+        default=None,
+        help="optional headroom_ledger.json or `enginetailor headroom report --json` path",
+    )
+    pa_adv.add_argument(
+        "--noise-floor-pct",
+        type=float,
+        default=None,
+        help="calibrated A/A noise floor in percent (e.g. 0.5)",
+    )
+    pa_adv.add_argument(
+        "--roi-floor-pct",
+        type=float,
+        default=3.0,
+        help="minimum actionable e2e gain percent before flagging diminishing returns (default 3.0)",
+    )
+    pa_adv.add_argument(
+        "--saturation-pct",
+        type=float,
+        default=85.0,
+        help="attainable-roofline percentage considered near hardware saturation (default 85.0)",
+    )
+    pa_adv.add_argument(
+        "--window",
+        type=int,
+        default=5,
+        help="sliding window of recent terminal tasks for marginal ROI (default 5)",
+    )
+    pa_adv.add_argument("--json", action="store_true", help="emit machine-readable JSON")
+    pa_adv.add_argument("--lang", choices=["zh", "en"], default="zh", help="Markdown output language")
+    pa_adv.add_argument("--out", default=None, help="optional file path to write the brief")
+    pa_adv.set_defaults(func=cmd_advise)
 
     for command, review in (("record-experiment-plan", False),
                             ("record-experiment-review", True)):

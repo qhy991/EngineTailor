@@ -1,5 +1,8 @@
 # Exact reviewed minimal substrate inventory.
 .agents/skills/enginetailor-acceptance/SKILL.md
+.agents/skills/enginetailor-attainable-roofline/SKILL.md
+.agents/skills/enginetailor-campaign-advisory/SKILL.md
+.agents/skills/enginetailor-campaign-advisory/references/pivot-proposal-template.md
 .agents/skills/enginetailor-e2e-pipeline/SKILL.md
 .agents/skills/enginetailor-e2e-pipeline/references/field-lessons.md
 .agents/skills/enginetailor-e2e-pipeline/references/stage-map.md
@@ -13,10 +16,16 @@
 .agents/skills/enginetailor-measurement-design/scripts/host_check.py
 .agents/skills/enginetailor-measurement-design/scripts/rank_stats.py
 .agents/skills/enginetailor-measurement-design/scripts/test_rank_stats.py
+.agents/skills/enginetailor-new-model-bringup/SKILL.md
+.agents/skills/enginetailor-new-model-bringup/references/bringup-checklist.md
+.agents/skills/enginetailor-new-model-bringup/references/gate-templates.md
 .agents/skills/enginetailor-profiling/SKILL.md
 .agents/skills/nsys-enginetailor/SKILL.md
 .base-source.json
 .claude/skills/enginetailor-acceptance/SKILL.md
+.claude/skills/enginetailor-attainable-roofline/SKILL.md
+.claude/skills/enginetailor-campaign-advisory/SKILL.md
+.claude/skills/enginetailor-campaign-advisory/references/pivot-proposal-template.md
 .claude/skills/enginetailor-e2e-pipeline/SKILL.md
 .claude/skills/enginetailor-e2e-pipeline/references/field-lessons.md
 .claude/skills/enginetailor-e2e-pipeline/references/stage-map.md
@@ -30,6 +39,9 @@
 .claude/skills/enginetailor-measurement-design/scripts/host_check.py
 .claude/skills/enginetailor-measurement-design/scripts/rank_stats.py
 .claude/skills/enginetailor-measurement-design/scripts/test_rank_stats.py
+.claude/skills/enginetailor-new-model-bringup/SKILL.md
+.claude/skills/enginetailor-new-model-bringup/references/bringup-checklist.md
+.claude/skills/enginetailor-new-model-bringup/references/gate-templates.md
 .claude/skills/enginetailor-profiling/SKILL.md
 .claude/skills/nsys-enginetailor/SKILL.md
 .gitignore
@@ -136,6 +148,7 @@ orchestrate/archive_intake.py
 orchestrate/archive_projection.py
 orchestrate/campaign/README.md
 orchestrate/campaign/__init__.py
+orchestrate/campaign/advisory.py
 orchestrate/campaign/agent_profile.py
 orchestrate/campaign/broker.py
 orchestrate/campaign/cleanup.py
@@ -430,6 +443,9 @@ scripts/optimize.sh
 scripts/probe_vendor_env.py
 scripts/sync-skills.sh
 skills/enginetailor-acceptance/SKILL.md
+skills/enginetailor-attainable-roofline/SKILL.md
+skills/enginetailor-campaign-advisory/SKILL.md
+skills/enginetailor-campaign-advisory/references/pivot-proposal-template.md
 skills/enginetailor-e2e-pipeline/SKILL.md
 skills/enginetailor-e2e-pipeline/references/field-lessons.md
 skills/enginetailor-e2e-pipeline/references/stage-map.md
@@ -443,6 +459,9 @@ skills/enginetailor-measurement-design/scripts/admission_power.py
 skills/enginetailor-measurement-design/scripts/host_check.py
 skills/enginetailor-measurement-design/scripts/rank_stats.py
 skills/enginetailor-measurement-design/scripts/test_rank_stats.py
+skills/enginetailor-new-model-bringup/SKILL.md
+skills/enginetailor-new-model-bringup/references/bringup-checklist.md
+skills/enginetailor-new-model-bringup/references/gate-templates.md
 skills/enginetailor-profiling/SKILL.md
 skills/nsys-enginetailor/SKILL.md
 targets/quantization/README.md

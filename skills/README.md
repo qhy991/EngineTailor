@@ -42,6 +42,9 @@ Edit the source, then run the sync — never edit a projection directly.
 | Skill | Use when |
 |---|---|
 | [`enginetailor-engine-design`](enginetailor-engine-design/SKILL.md) | Comparing complete execution paths, state ownership and production protocols |
+| [`enginetailor-new-model-bringup`](enginetailor-new-model-bringup/SKILL.md) | Zero-base new-model onboarding: Stage-0 scoping, frozen golden capture, minimal oracle/gate bring-up, 4-check acceptance calibration, owner sign-off |
+| [`enginetailor-attainable-roofline`](enginetailor-attainable-roofline/SKILL.md) | Dual-anchor CUDA/Metal attainable roofline calibration, parallelism/dispatch-aware floors, conserved 4-bucket `headroom_ledger.json`, GPU-busy 99% check, constraint tax |
+| [`enginetailor-campaign-advisory`](enginetailor-campaign-advisory/SKILL.md) | Stopping criteria (`advise` CONTINUE/PIVOT/DIAGNOSE/STOP), `stop-early` vs `close-frontier`, Constraint Pivot (opt-in human review / MTP / quant), owner decision briefs |
 | [`enginetailor2apxinf`](enginetailor2apxinf/SKILL.md) | Porting pinned EngineTailor models or optimizations into APXinf; backend-neutral workflow with Metal notes |
 | [`enginetailor-e2e-pipeline`](enginetailor-e2e-pipeline/SKILL.md) | Manager playbook for whole-model e2e campaigns: discover → share-based block selection → task build → block/layer/route → integrate → paired A/B acceptance |
 | [`enginetailor-hillclimb`](enginetailor-hillclimb/SKILL.md) | Choosing bounded experiments, recording forecasts and learning from attributed outcomes |
