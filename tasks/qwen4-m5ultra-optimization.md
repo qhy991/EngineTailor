@@ -27,7 +27,7 @@ lifecycle_policy_version: 1
 target_id: "qwen4-35b-a3b-fp8-m5ultra-decode-v1"
 ecosystem_policy_version: 1
 optimization_intake_path: "targets/qwen4-35b-a3b-fp8-m5ultra-decode-v1/ecosystem/intake.json"
-optimization_intake_sha256: "PENDING_SUBSTRATE"
+optimization_intake_sha256: "ce2f6f15f2b606aa3733340e4a1dac64c8b6680b30ae2b55245eedc4e2793a4d"
 ecosystem_candidate_ids: "none"
 win_bar: "ENABLE = the registered qwen4 gate prints GATE PASS and CONTROL PASS, semantic review passes, the A/A twin is usable, and the paired candidate/baseline suite_tpot_ms difference is positive and stable under the predeclared pairing rule on all three cases. No minimum effect size is required for ENABLE. WIN = ENABLE plus a suite_tpot_ms reduction of at least 5 % against the dispatch baseline, reported with the paired block counts and the twin drift."
 headroom_citation: "The dispatch-boundary measurements that bound decode work on this chip are the inkling-2 native lane, measured at tip dd4cfdf3: verify glue fusion removed 9.33 %, true lookahead removed 5.49 %, and KV presizing removed launch cost, all at dispatch or launch boundaries. The MoE combine, expert-qmv, loop-mix, and MTP-verify gains were architecture specific to Inkling2Loop and are not priced for Qwen4. The in-tree Gated DeltaNet floor is enginetailor/models/d3lite/kernels.py with template parameters Dk, Dv, Hk, Hv, and the block-fp8 loader is enginetailor/backends/qwen35_moe.py at BLOCK = 128 and float8_e4m3fn. The recoverable share is whatever the substrate task's decode-cycle profile attributes to host dispatch, GDN recurrence, QSA index, selected attention, or the MoE expert path at the measured shapes. If the profile cannot name a dominant class, propose a bounded diagnostic; do not invent a share."

@@ -1,0 +1,219 @@
+{
+  "candidates": [
+    {
+      "evidence_urls": [
+        "https://github.com/jundot/omlx",
+        "https://github.com/jundot/omlx/releases/tag/v0.8.2"
+      ],
+      "fit_status": "compatible",
+      "id": "omlx",
+      "license_spdx": "Apache-2.0",
+      "mechanisms": [
+        "qwen4-exp-serving-path",
+        "custom-metal-kernels-attention-lowbit-oqh-quant-matmul-sparse-index",
+        "blockwise-fp8-expert-loading",
+        "oq-quantizer",
+        "ssd-model-caching",
+        "continuous-batching-server"
+      ],
+      "name": "oMLX",
+      "repository": "https://github.com/jundot/omlx",
+      "revision": "5eeec7757f83bfc99eeb87abe49686d00a0bba1f",
+      "risks": [
+        "managed from the macOS menu bar; server flags, scheduling policy and cache configuration are only partly scriptable",
+        "kernel-level work needs the wheel path and a full Xcode Metal toolchain, which this host does not have"
+      ],
+      "role": "runtime",
+      "support_claims": [
+        "the installed app identifies itself as jundot/omlx (its binary embeds https://github.com/jundot/omlx and the releases API); version 0.8.2, build 261121130448-macos26-27, and tag v0.8.2 exists at this commit",
+        "runs Qwen/Qwen4-35B-A3B-FP8 as-is; its header-based residency estimator returns supported=True with checkpoint 60.17 GB, PLE 20.48 GB, resident 63.17 GB under a 96 GiB ceiling and no forced PLE SSD offload",
+        "serving keys on model_type qwen4_exp and carries no qwen4_moe alias, so a config.json copy with model_type flipped to qwen4_exp is needed; no weight byte differs"
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/ml-explore/mlx",
+        "https://github.com/ml-explore/mlx/releases/tag/v0.32.4"
+      ],
+      "fit_status": "compatible",
+      "id": "mlx",
+      "license_spdx": "MIT",
+      "mechanisms": [
+        "metal-4-kernels",
+        "lazy-graph-evaluation",
+        "mx-compile",
+        "mx-fast-ops"
+      ],
+      "name": "MLX",
+      "repository": "https://github.com/ml-explore/mlx",
+      "revision": "36969c094354086e15d2a327a9c50feb20b9cf11",
+      "risks": [
+        "MLX 0.32.4 is the version oMLX bundles; a newer upstream may move kernels this pin would not reflect"
+      ],
+      "role": "runtime",
+      "support_claims": [
+        "the installed engine is MLX 0.32.4 inside oMLX 0.8.2 (framework-mlx-base, mlx-0.32.4.dist-info), which is tag v0.32.4 at this revision",
+        "provides the Metal kernels and the mx.compile / mx.fast operator surface the decode path runs on"
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/ml-explore/mlx-lm",
+        "https://github.com/ml-explore/mlx-lm/commit/3c5fda5c25b7a0822fbd5db7d4b9223a6f9a18ca"
+      ],
+      "fit_status": "plausible",
+      "id": "mlx-lm",
+      "license_spdx": "MIT",
+      "mechanisms": [
+        "qwen4-exp-model-implementation",
+        "lm-serving-and-caching",
+        "quantization-helpers"
+      ],
+      "name": "mlx-lm",
+      "repository": "https://github.com/ml-explore/mlx-lm",
+      "revision": "3c5fda5c25b7a0822fbd5db7d4b9223a6f9a18ca",
+      "risks": [
+        "the lane's actual Qwen4 code path is oMLX's patched mlx-vlm qwen4_exp, not mlx-lm; the two are separate implementations",
+        "the bundled commit 0d4d3d04 has no qwen4_exp, so the pin that runs here is not the revision that carries the architecture"
+      ],
+      "role": "runtime_extension",
+      "support_claims": [
+        "mlx_lm/models/qwen4_exp exists at revision 3c5fda5c; upstream main supports the Qwen4 (qwen4_exp) architecture",
+        "oMLX 0.8.2 bundles mlx-lm at 0d4d3d04f8ab7ce4a51e7209e8615755a48ba94d (0.32.3.dev8), which predates qwen4_exp"
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/ggml-org/llama.cpp",
+        "https://github.com/ggml-org/llama.cpp/commit/7a7142b20f012d06e9a351e3ab0bc9b6553b9475"
+      ],
+      "fit_status": "plausible",
+      "id": "llama-cpp",
+      "license_spdx": "MIT",
+      "mechanisms": [
+        "qwen4exp-model-support",
+        "ggml-metal-backend",
+        "gguf-quantization",
+        "draft-mtp-speculative-decoding"
+      ],
+      "name": "llama.cpp (ggml-org)",
+      "repository": "https://github.com/ggml-org/llama.cpp",
+      "revision": "7a7142b20f012d06e9a351e3ab0bc9b6553b9475",
+      "risks": [
+        "a different kernel stack (ggml Metal) from the lane's MLX path, so it is a comparison arm, not an operator source",
+        "no Q4_K_M GGUF of this checkpoint is pinned here"
+      ],
+      "role": "runtime",
+      "support_claims": [
+        "src/models/qwen4exp.cpp, conversion/qwen4exp.py and models/templates/Qwen4-35B-A3B.jinja exist at this revision",
+        "reports 22% faster generation on an Apple M5 with GGUF Q4_K_M plus --spec-type draft-mtp (measured here, cited, not re-derived)"
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://github.com/vllm-project/vllm",
+        "https://github.com/vllm-project/vllm/tree/1a3421c7ee22c6fe9b7ae527d6c5ea8bce3dbdd5/vllm"
+      ],
+      "fit_status": "incompatible",
+      "id": "vllm",
+      "license_spdx": "Apache-2.0",
+      "mechanisms": [],
+      "name": "vLLM",
+      "repository": "https://github.com/vllm-project/vllm",
+      "revision": "1a3421c7ee22c6fe9b7ae527d6c5ea8bce3dbdd5",
+      "risks": [
+        "Metal support, if any, is out of tree; the core project cannot execute this checkpoint on Apple Silicon GPUs"
+      ],
+      "role": "runtime",
+      "support_claims": [
+        "the vllm package at this revision has no Metal or MPS GPU backend; its device paths under vllm/platforms/ are cpu, cuda, rocm, tpu, xpu and zen_cpu, none of them Metal"
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://huggingface.co/mlx-community/Qwen4-35B-A3B-oQ8e-mtp"
+      ],
+      "fit_status": "plausible",
+      "id": "qwen4-oq8e-mtp",
+      "license_spdx": "Apache-2.0",
+      "mechanisms": [
+        "mixed-affine-quantization",
+        "mtp-head"
+      ],
+      "name": "mlx-community/Qwen4-35B-A3B-oQ8e-mtp",
+      "repository": "https://huggingface.co/mlx-community/Qwen4-35B-A3B-oQ8e-mtp",
+      "revision": "29cb24835d3c523ee1a1ebc70e29a33d450f61c0",
+      "risks": [
+        "a different precision (oQ8e affine) from the target fp8, so an absolute latency difference is a layout difference as much as a precision difference"
+      ],
+      "role": "quantization",
+      "support_claims": [
+        "published MLX build of this checkpoint at 62.06 GB with an MTP head, revision 29cb2483 (cited, not re-derived)"
+      ]
+    },
+    {
+      "evidence_urls": [
+        "https://huggingface.co/mlx-community/Qwen4-35B-A3B-oQ4e-mtp"
+      ],
+      "fit_status": "plausible",
+      "id": "qwen4-oq4e-mtp",
+      "license_spdx": "Apache-2.0",
+      "mechanisms": [
+        "mixed-affine-quantization",
+        "mtp-head"
+      ],
+      "name": "mlx-community/Qwen4-35B-A3B-oQ4e-mtp",
+      "repository": "https://huggingface.co/mlx-community/Qwen4-35B-A3B-oQ4e-mtp",
+      "revision": "1818a053e7a73515b84be7661dd628c4db7e375f",
+      "risks": [
+        "a different precision (oQ4e affine) from the target fp8; weight precision is not this task's decode lever"
+      ],
+      "role": "quantization",
+      "support_claims": [
+        "published MLX build of this checkpoint at 35.22 GB with an MTP head, revision 1818a053 (cited, not re-derived)"
+      ]
+    }
+  ],
+  "coverage": "partial",
+  "expires_at": "2027-01-03T15:51:07Z",
+  "generated_at": "2026-12-04T15:51:07Z",
+  "kind": "enginetailor.ecosystem-snapshot",
+  "queries": [
+    "MLX Metal inference engine for Qwen4-35B-A3B-FP8 on Apple M5 Ultra",
+    "oMLX custom Metal kernels and the Qwen4 qwen4_exp serving path",
+    "GGUF and MLX quantized builds of Qwen4-35B-A3B"
+  ],
+  "schema_version": 2,
+  "target": {
+    "accelerator": "Apple M5 Ultra",
+    "accelerator_count": 1,
+    "architecture_features": [
+      "sparse-moe",
+      "gated-delta-net-linear-attention",
+      "sparse-attention-indexer",
+      "selective-kv-cache",
+      "multi-token-prediction"
+    ],
+    "hardware_features": [
+      "metal-4",
+      "unified-memory",
+      "gpu-cores-80",
+      "neural-engine",
+      "apple-gpu-g17d-dual-die"
+    ],
+    "model": "Qwen/Qwen4-35B-A3B-FP8",
+    "model_revision": "7e689cc8aa1658cac9c3186dacd502852f312385",
+    "precision": "fp8",
+    "runtime": "omlx",
+    "runtime_revision": "0.8.2",
+    "software_stack": [
+      "macos-27.0-26a425",
+      "omlx-0.8.2",
+      "mlx-0.32.4",
+      "mlx-lm-0.32.3.dev8+g0d4d3d04f",
+      "mlx-vlm-0.7.11",
+      "python-3.11"
+    ],
+    "workload": "text-only decode at batch 1 and concurrency 1, 128 output tokens, EOS does not stop generation, greedy; inputs at exactly 1024 / 4096 / 16384 tokens cut from this repository's EXPERIENCE.md, fresh request cache per visit, weights resident and warm; no vision tower, no n-gram prefill helper, no MTP"
+  }
+}

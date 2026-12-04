@@ -1,0 +1,123 @@
+{
+  "decisions": [
+    {
+      "candidate_id": "omlx",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "8b658c968e9a067310430a6228eaf12d716e249e84ae62c0fd3cdf7a14d88a53"
+        }
+      ],
+      "reason": "The measured runtime and the optimization surface: its Qwen4 serving path, settings and five custom Metal kernels are what this lane tunes. Apache-2.0 and a tagged upstream make it pinnable.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "mlx",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "8b658c968e9a067310430a6228eaf12d716e249e84ae62c0fd3cdf7a14d88a53"
+        }
+      ],
+      "reason": "The Metal array runtime the decode path executes on; its kernels and mx.compile / mx.fast ops are the operator surface.",
+      "status": "admitted_for_trial"
+    },
+    {
+      "candidate_id": "mlx-lm",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "8b658c968e9a067310430a6228eaf12d716e249e84ae62c0fd3cdf7a14d88a53"
+        }
+      ],
+      "reason": "Upstream main carries a qwen4_exp implementation, but the lane runs oMLX's patched mlx-vlm path, not mlx-lm; a second unpinned implementation would confuse a comparison.",
+      "status": "deferred"
+    },
+    {
+      "candidate_id": "llama-cpp",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "8b658c968e9a067310430a6228eaf12d716e249e84ae62c0fd3cdf7a14d88a53"
+        }
+      ],
+      "reason": "A different kernel stack (ggml Metal); a comparison arm for the M5 draft-mtp gain, not an operator source.",
+      "status": "deferred"
+    },
+    {
+      "candidate_id": "vllm",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "8b658c968e9a067310430a6228eaf12d716e249e84ae62c0fd3cdf7a14d88a53"
+        }
+      ],
+      "reason": "No Apple Metal or MPS backend at this revision; it cannot execute this checkpoint on the M5 Ultra.",
+      "status": "rejected"
+    },
+    {
+      "candidate_id": "qwen4-oq8e-mtp",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "8b658c968e9a067310430a6228eaf12d716e249e84ae62c0fd3cdf7a14d88a53"
+        }
+      ],
+      "reason": "A community MLX build at a different precision; weight precision is not this task's decode lever.",
+      "status": "deferred"
+    },
+    {
+      "candidate_id": "qwen4-oq4e-mtp",
+      "evidence": [
+        {
+          "path": "review.md",
+          "sha256": "8b658c968e9a067310430a6228eaf12d716e249e84ae62c0fd3cdf7a14d88a53"
+        }
+      ],
+      "reason": "The oQ4e build of the same family; same reason.",
+      "status": "deferred"
+    }
+  ],
+  "kind": "enginetailor.optimization-intake",
+  "reviewed_at": "2026-12-04T15:53:07Z",
+  "schema_version": 1,
+  "snapshots": [
+    {
+      "path": "broad.json",
+      "sha256": "cd8b70a0a4a214a91ff3d689f55b54d0795c82573c5a061ab3e23a89576cbf57",
+      "stage": "broad"
+    }
+  ],
+  "target": {
+    "accelerator": "Apple M5 Ultra",
+    "accelerator_count": 1,
+    "architecture_features": [
+      "sparse-moe",
+      "gated-delta-net-linear-attention",
+      "sparse-attention-indexer",
+      "selective-kv-cache",
+      "multi-token-prediction"
+    ],
+    "hardware_features": [
+      "metal-4",
+      "unified-memory",
+      "gpu-cores-80",
+      "neural-engine",
+      "apple-gpu-g17d-dual-die"
+    ],
+    "model": "Qwen/Qwen4-35B-A3B-FP8",
+    "model_revision": "7e689cc8aa1658cac9c3186dacd502852f312385",
+    "precision": "fp8",
+    "runtime": "omlx",
+    "runtime_revision": "0.8.2",
+    "software_stack": [
+      "macos-27.0-26a425",
+      "omlx-0.8.2",
+      "mlx-0.32.4",
+      "mlx-lm-0.32.3.dev8+g0d4d3d04f",
+      "mlx-vlm-0.7.11",
+      "python-3.11"
+    ],
+    "workload": "text-only decode at batch 1 and concurrency 1, 128 output tokens, EOS does not stop generation, greedy; inputs at exactly 1024 / 4096 / 16384 tokens cut from this repository's EXPERIENCE.md, fresh request cache per visit, weights resident and warm; no vision tower, no n-gram prefill helper, no MTP"
+  }
+}
