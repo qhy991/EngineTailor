@@ -315,7 +315,10 @@ def _side_by_side_rgb(width: int, height: int, left: bytes, right: bytes, gap: i
     return out_w, height, bytes(out)
 
 
-def build_review_pack(directory: Path, record: dict) -> dict:
+BASELINE_STORE = Path.home() / ".config" / "enginetailor" / "minimax-h3-baselines"
+
+
+def build_review_pack(directory: Path, record: dict, baseline_store: Path = BASELINE_STORE) -> dict:
     """Build owner review bundle (MP4s, side-by-side keyframe PNGs, metrics.json, REVIEW-SUMMARY.md)."""
     pack = directory / "review-pack"
     pack.mkdir(parents=True, exist_ok=True)
@@ -326,13 +329,17 @@ def build_review_pack(directory: Path, record: dict) -> dict:
             continue
         base_dir = directory / "runs" / cell / "baseline0"
         cand_dir = directory / "runs" / cell / "candidate0"
-        base_mp4, cand_mp4 = base_dir / "out.mp4", cand_dir / "out.mp4"
+        ref_dir = Path(baseline_store) / cell
+        base_mp4 = base_dir / "out.mp4" if (base_dir / "out.mp4").is_file() else (ref_dir / "out.mp4")
+        cand_mp4 = cand_dir / "out.mp4"
         for label, src in ((f"baseline_{cell}.mp4", base_mp4), (f"candidate_{cell}.mp4", cand_mp4)):
             if src.is_file():
                 dst = pack / label
                 shutil.copy2(src, dst)
                 artifacts[label] = _sha256_file(dst)
         base_frames = sorted((base_dir / "frames").glob("frame-*.ppm")) if (base_dir / "frames").is_dir() else []
+        if not base_frames and (ref_dir / "frames").is_dir():
+            base_frames = sorted((ref_dir / "frames").glob("frame-*.ppm"))
         cand_frames = sorted((cand_dir / "frames").glob("frame-*.ppm")) if (cand_dir / "frames").is_dir() else []
         mse_list = []
         worst = None
@@ -781,6 +788,8 @@ def prune_exact_frames(directory: Path, runs: list) -> dict:
     equal the capture; keep mp4, record and logs. Never raises (review 2026-11-28 #4)."""
     report = {"pruned": 0, "kept": 0, "errors": []}
     for row in runs:
+        if row.get("recorded_reference") is True:
+            continue
         identical = (row.get("frames_total") and row.get("frames_equal") == row.get("frames_total")
                      and row.get("audio_equal") is True)
         if not identical:
@@ -1388,6 +1397,14 @@ def submit(config: dict, candidate: str, tier: str, round_id: str, *,
             measure_started = time.time()
             stopped = None
             if tier in OPTIN_TIERS:
+                reuse_baseline = bool(config.get("optin_reuse_recorded_baseline"))
+                record["baseline_reused"] = reuse_baseline
+                ref_medians = config.get("reference_baseline_medians_s") or {}
+                if reuse_baseline:
+                    missing_ref = [c for c in spec["cells"]
+                                   if not isinstance(ref_medians.get(c), (int, float)) or ref_medians[c] <= 0]
+                    if missing_ref:
+                        raise Refused(f"optin_reuse_recorded_baseline enabled but missing reference_baseline_medians_s for {missing_ref}")
                 default_checks = []
                 record["default_checks"] = default_checks
                 for def_cell in spec["default_check_cells"]:
@@ -1398,10 +1415,21 @@ def submit(config: dict, candidate: str, tier: str, round_id: str, *,
                         break
                 if not stopped:
                     for cell in spec["cells"]:
+                        cap_fc = int(capture["cells"][cell].get("frame_count", 0))
                         for pair in range(pairs_for(spec, cell)):
-                            order = (("candidate", cand_build, tuple(norm_flags)), ("baseline", base_build, ()))
-                            for arm, rec_build, eflags in (order if pair % 2 == 0 else tuple(reversed(order))):
-                                measure(arm, rec_build, cell, f"{arm}{pair}", extra_flags=eflags)
+                            if reuse_baseline:
+                                measure("candidate", cand_build, cell, f"candidate{pair}", extra_flags=tuple(norm_flags))
+                                runs.append({
+                                    "arm": "baseline", "cell": cell, "tag": f"baseline{pair}",
+                                    "real_s": float(ref_medians[cell]), "exact": True, "sanity": True,
+                                    "recorded_reference": True, "problems": [],
+                                    "frames_equal": cap_fc, "frames_total": cap_fc,
+                                    "audio_equal": True, "peak_footprint_gb": 0.0,
+                                })
+                            else:
+                                order = (("candidate", cand_build, tuple(norm_flags)), ("baseline", base_build, ()))
+                                for arm, rec_build, eflags in (order if pair % 2 == 0 else tuple(reversed(order))):
+                                    measure(arm, rec_build, cell, f"{arm}{pair}", extra_flags=eflags)
                             stopped = optin_stop(record["incumbent"], runs, default_checks, cell, pair, config["noise"])
                             if stopped:
                                 break
@@ -1451,7 +1479,8 @@ def submit(config: dict, candidate: str, tier: str, round_id: str, *,
                     record["cells"][cell]["baseline_median_s"] / float(reference[cell]) - 1.0, 5)
         record["max_footprint_gb"] = round(max(r["peak_footprint_gb"] or 0.0 for r in runs), 2)
         if tier in OPTIN_TIERS and record.get("default_exact_ok") and record.get("all_sanity") and record["cells"]:
-            pack_info = build_review_pack(directory, record)
+            store = Path(config.get("baseline_store") or BASELINE_STORE)
+            pack_info = build_review_pack(directory, record, baseline_store=store)
             record["review_pack"] = pack_info
             if is_vae_optin(opt_in_name, norm_flags):
                 m4_info = pack_info["cells"].get(ADMISSION_GAIN_CELL) or {}

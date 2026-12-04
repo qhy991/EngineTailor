@@ -477,6 +477,49 @@ def test_optin_submit_review_and_gate(tmp: Path) -> None:
               and judge.ADMISSION_CONFIRM_CELL in rec7["cells"]
               and (Path(rec7["review_pack"]["path"]) / "candidate_p4-water-362.mp4").is_file(),
               "optin-confirm runs 6 guards + m4 default exact and confirms p4-water-362 with review-pack")
+
+        # 13. optin_reuse_recorded_baseline skips stock baseline arm & builds review-pack from baseline_store
+        store_dir = tmp / "baseline_store"
+        for c in (judge.ADMISSION_GAIN_CELL,):
+            cdir = store_dir / c
+            (cdir / "frames").mkdir(parents=True)
+            for i in range(3):
+                _write_ppm(cdir / "frames" / f"frame-{i:04d}.ppm", W, H, ref_rgb)
+            (cdir / "out.mp4").write_bytes(b"STORED-REF-MP4")
+        reuse_cfg = dict(config, optin_reuse_recorded_baseline=True, baseline_store=str(store_dir),
+                         reference_baseline_medians_s={judge.ADMISSION_GAIN_CELL: 500.0})
+        base_calls = {"n": 0}
+        orig_fake = runner.run_cell
+
+        def counting_run_cell(rec_build, cell_id, out, extra_flags=(), **kwargs):
+            if rec_build["binary_sha256"] == config["baseline_binary_sha256"]:
+                base_calls["n"] += 1
+            return orig_fake(rec_build, cell_id, out, extra_flags=extra_flags, **kwargs)
+
+        runner.run_cell = counting_run_cell
+        (repo / judge.VENDOR_REL / "h3.c").write_text("/* clean bf16 vae reuse-base */\n")
+        _git(repo, "add", ".")
+        _git(repo, "commit", "-m", "clean bf16 vae reuse-base")
+        reuse_commit = _git(repo, "rev-parse", "HEAD")
+
+        scenario.update(mode="bf16_win", cand_call=0)
+        rec8 = judge.submit(reuse_cfg, reuse_commit, "optin-screen", "optin-reuse-base-1",
+                            opt_in_name="use-bf16-vae", opt_in_flags=["--use-bf16-vae"])
+        check(base_calls["n"] == 0 and rec8["baseline_reused"] is True and rec8["verdict"] == "PENDING_HUMAN_REVIEW",
+              f"optin_reuse_recorded_baseline skips stock baseline runs (base_calls={base_calls['n']}, verdict={rec8['verdict']})")
+        r8_pack = Path(rec8["review_pack"]["path"])
+        check((r8_pack / "baseline_m4-water-107.mp4").read_bytes() == b"STORED-REF-MP4"
+              and len(list(r8_pack.glob("compare_m4-water-107_*.png"))) == 4,
+              "optin_reuse_recorded_baseline builds review-pack MP4 + 4 PNGs from baseline_store")
+        prune8 = json.loads((Path(rec8["evidence"]) / "prune.json").read_text())
+        check(not prune8["errors"], f"prune_exact_frames has zero errors with recorded baseline ({prune8})")
+        rv8 = judge.record_human_review(reuse_cfg, rec8["trial"], "approve", "fast reuse test ok")
+        ok8, reasons8, _ = gate_judge.decide_optin(
+            reuse_commit, gate_judge.ledger_rows(reuse_cfg), gate_judge.human_review_rows(reuse_cfg),
+            config=reuse_cfg, evaluators=rec8["evaluators_sha256"],
+            receipts=gate_judge.read_receipt, opt_in_name="use-bf16-vae", lane_tip_now=lane_tip,
+        )
+        check(ok8 and not reasons8, f"gate_judge --mode optin passes on recorded-baseline trial (reasons={reasons8})")
     finally:
         gate.load_capture = orig_load_capture
         build_mod.build = orig_build
