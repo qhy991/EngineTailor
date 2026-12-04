@@ -1206,3 +1206,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-12-03T14:13:30Z campaign-archive **preset-fast-optin-a** [evidence-only] head=c2beccf3 — worker edited protected input tests/test_minimax_h3_judge.py (outside its declared main.c/h3.h scope); the hmz host aborted the run after ~3 min (ValueError: protected input changed) before any commit (outcome not counted; directions unchanged)
 
 - 2026-12-03T14:19:14Z campaign-merge **preset-fast-optin-a2** [ENABLE] gate=n/a s1_alias_equivalence 0.0->1.0 — --preset fast is a byte-exact alias of --use-bf16-vae --core-reuse=2; default path unchanged and Layer-E exact; no timing claim (exploration/archive_only).
+
+- 2026-12-04T01:17:39Z campaign-archive **preset-fast-optin-b** [evidence-only] head=eebe9c79 — hmz host SIGTERM'd the actor after it wrote a complete agent-result-draft.md; the host's auto-template RESULT was rejected by the inconclusive-handoff check because the sanctioned fast-forward put HEA (outcome not counted; directions unchanged)
