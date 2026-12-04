@@ -261,7 +261,7 @@ CAPTURE_SCHEMA = "enginetailor.qwen4-capture.v1"
 CAPTURE_SOURCE_FILE = "EXPERIENCE.md"
 # Filled in by the authoring run.  While it is a placeholder the lane fails
 # closed: a capture nobody pinned is a capture nobody reviewed.
-CAPTURE_SHA256 = "PENDING_SUBSTRATE"
+CAPTURE_SHA256 = "288992fc4ab6d16a6a0d9a93bf53cea579f8e6460e9f1588555e5e5da8e0fd54"
 
 WINDOW_IDS = ("e1k", "e4k", "e16k")
 WINDOW_TOKENS = (1024, 4096, 16384)

@@ -30,6 +30,7 @@ import argparse
 import json
 import platform
 import time
+from pathlib import Path
 from typing import Sequence
 
 from enginetailor.models.qwen4 import contracts
@@ -191,7 +192,125 @@ def _draft_settings(server: Server, model_id: str) -> dict[str, object]:
     return {"available": True, "reported": reported, "enabled": enabled}
 
 
-def execute(negative_control: bool = False) -> int:
+# --------------------------------------------------------------------------
+# Frozen capture authoring
+# --------------------------------------------------------------------------
+
+# EXPERIENCE.md is the orchestrator's own log, so a window cut from it is only
+# as stable as the file.  The capture freezes the text, the span it was cut from
+# and the 128-token reference the unmodified oMLX path produced, so the gate
+# compares against a content-addressed artifact rather than a live slice.
+EXPERIENCE_PATH = Path(__file__).resolve().parents[3] / contracts.CAPTURE_SOURCE_FILE
+# A window is cut disjoint from the one before it: no prompt is a prefix of
+# another, so a server-side prefix cache cannot make one of them cheaper.
+WINDOW_GAP_CHARACTERS = 64
+# The window is at most this many characters per declared token, which bounds
+# the binary search before the served tokenizer is asked a single question.
+CHARS_PER_TOKEN_BOUND = 8
+
+
+def _prompt_token_count(server: Server, model_id: str, text: str) -> int:
+    return len(server.tokenize_chat(model_id, build_messages(text)))
+
+
+def _fit_window(
+    server: Server, model_id: str, text: str, start: int, target: int
+) -> tuple[int, int]:
+    """Cut ``text[start:end]`` whose chat prompt is exactly ``target`` tokens.
+
+    The token count is non-decreasing in the end offset, so a binary search
+    finds the crossing; when a multi-character token makes the count jump over
+    the target, the start shifts by one character and the search repeats.
+    """
+    for shift in range(256):
+        base = start + shift
+        if base >= len(text):
+            break
+        hi = min(len(text), base + CHARS_PER_TOKEN_BOUND * target)
+        while (
+            hi < len(text)
+            and _prompt_token_count(server, model_id, text[base:hi]) < target
+        ):
+            hi = min(len(text), base + 2 * (hi - base))
+        if _prompt_token_count(server, model_id, text[base:hi]) < target:
+            break
+        lo = base
+        while lo < hi:
+            mid = (lo + hi) // 2
+            if _prompt_token_count(server, model_id, text[base:mid]) >= target:
+                hi = mid
+            else:
+                lo = mid + 1
+        end = lo
+        if _prompt_token_count(server, model_id, text[base:end]) == target:
+            return base, end
+    raise RuntimeError(
+        f"could not cut a {target}-token window from EXPERIENCE.md offset {start}"
+    )
+
+
+def write_capture(server: Server, model_id: str, out_path: Path) -> dict[str, object]:
+    """Author the Frozen Golden Capture from the unmodified oMLX path."""
+    text = EXPERIENCE_PATH.read_text(encoding="utf-8")
+    windows: dict[str, object] = {}
+    cursor = 0
+    for window_id, target in zip(contracts.WINDOW_IDS, contracts.WINDOW_TOKENS):
+        start, end = _fit_window(server, model_id, text, cursor, target)
+        window_text = text[start:end]
+        result = server.chat(
+            model_id,
+            build_messages(window_text),
+            max_tokens=contracts.MAX_TOKENS,
+            temperature=contracts.TEMPERATURE,
+            top_p=contracts.TOP_P,
+            seed=contracts.SEED,
+            ignore_eos=contracts.IGNORE_EOS,
+            thinking_budget=contracts.THINKING_BUDGET,
+            logprobs=True,
+        )
+        if result.completion_tokens != contracts.MAX_TOKENS:
+            raise RuntimeError(
+                f"window {window_id} generated {result.completion_tokens} tokens, "
+                f"not the frozen {contracts.MAX_TOKENS}"
+            )
+        if len(result.tokens) != contracts.MAX_TOKENS:
+            raise RuntimeError(
+                f"window {window_id} returned {len(result.tokens)} log-probability "
+                "entries; the capture needs one reference token per position"
+            )
+        windows[window_id] = {
+            "declared_tokens": target,
+            "characters": end - start,
+            "start_character": start,
+            "end_character": end,
+            "text": window_text,
+            "reference": list(result.tokens),
+        }
+        cursor = end + WINDOW_GAP_CHARACTERS
+
+    payload = {
+        "schema": contracts.CAPTURE_SCHEMA,
+        "generated_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "target": {
+            "model_id": model_id,
+            "repository": contracts.REPOSITORY,
+            "revision": contracts.REVISION,
+        },
+        "source": {
+            "file": contracts.CAPTURE_SOURCE_FILE,
+            "sha256": contracts.sha256_file(EXPERIENCE_PATH),
+            "characters": len(text),
+        },
+        "windows": windows,
+    }
+    out_path.write_text(
+        json.dumps(payload, indent=2, sort_keys=True, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+    return payload
+
+
+def execute(negative_control: bool = False, cases: Sequence[str] | None = None) -> int:
     started = time.monotonic()
     # The anchor is checked first: an unpinned capture is the cheapest thing to
     # fail on, and hashing sixty gigabytes of weights before reporting it would
@@ -218,6 +337,11 @@ def execute(negative_control: bool = False) -> int:
 
     provenance = contracts.verify_checkpoint(content=True)
     windows = contracts.build_windows(capture)
+    if cases is not None:
+        unknown = set(cases) - set(contracts.WINDOW_IDS)
+        if unknown:
+            raise ValueError(f"unknown cases {sorted(unknown)}")
+        windows = [window for window in windows if window["id"] in cases]
     records = run_suite(server, model_id, windows)
     faithful = _agreement_over_suite(capture, records)
 
@@ -238,13 +362,13 @@ def execute(negative_control: bool = False) -> int:
     }
 
     if negative_control:
-        corrupted_keys = []
+        # The corrupted candidate keeps the window's own id: the reference the
+        # comparison needs is the capture entry for that window, so renaming the
+        # record would look up a key the capture does not have.
         corrupted_records = []
         for record in records:
-            key = f"{record['id']}:corrupted"
-            corrupted_keys.append(key)
             corrupted_records.append(
-                {**record, "id": key, "tokens": _corrupt(
+                {**record, "tokens": _corrupt(
                     list(record["tokens"]), contracts.CONTROL_CORRUPTION_FRACTION)}
             )
         control = _agreement_over_suite(capture, corrupted_records)
@@ -303,14 +427,76 @@ def execute(negative_control: bool = False) -> int:
     return 0
 
 
+def write_capture_main(out_path: Path | None) -> int:
+    """Author the Frozen Golden Capture from the served path and report its address."""
+    runtime = contracts.runtime_from_env()
+    server = Server(runtime)
+    model_id = contracts.CHECKPOINT.model_id
+    served = server.served_model_ids()
+    if model_id not in served:
+        raise RuntimeError(
+            f"the server does not serve {model_id!r}; it serves {sorted(served)}"
+        )
+    path = out_path or contracts.capture_path()
+    payload = write_capture(server, model_id, path)
+    digest = contracts.sha256_file(path)
+    _dump(
+        {
+            "mode": "write-capture",
+            "capture_path": str(path),
+            "capture_sha256": digest,
+            "source_file": payload["source"]["file"],
+            "source_sha256": payload["source"]["sha256"],
+            "windows": {
+                window_id: {
+                    "declared_tokens": entry["declared_tokens"],
+                    "characters": entry["characters"],
+                    "start_character": entry["start_character"],
+                    "end_character": entry["end_character"],
+                }
+                for window_id, entry in payload["windows"].items()
+            },
+        }
+    )
+    print(f"CAPTURE WROTE: {path} sha256={digest}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Qwen4-35B-A3B-FP8 acceptance gate against the frozen capture"
     )
     parser.add_argument("--negative-control", action="store_true")
+    parser.add_argument(
+        "--fp8-baseline-attr",
+        default=contracts.FP8_BASELINE_ATTR,
+        help="the checkpoint-native FP8 baseline declaration the contract binds",
+    )
+    parser.add_argument(
+        "--cases",
+        default=None,
+        help="comma-separated subset of " + ",".join(contracts.WINDOW_IDS),
+    )
+    parser.add_argument(
+        "--write-capture",
+        action="store_true",
+        help="author the Frozen Golden Capture from the served path and exit",
+    )
+    parser.add_argument("--capture-out", type=Path, default=None)
     args = parser.parse_args(argv)
+    if args.fp8_baseline_attr != contracts.FP8_BASELINE_ATTR:
+        print(
+            f"GATE FAIL: --fp8-baseline-attr {args.fp8_baseline_attr!r} is not the "
+            f"contract's {contracts.FP8_BASELINE_ATTR!r}"
+        )
+        return 1
+    cases = None
+    if args.cases:
+        cases = tuple(part.strip() for part in args.cases.split(",") if part.strip())
     try:
-        return execute(args.negative_control)
+        if args.write_capture:
+            return write_capture_main(args.capture_out)
+        return execute(args.negative_control, cases)
     except (OSError, RuntimeError, ValueError, ServerError, ServerUnavailable) as exc:
         marker = "CONTROL FAIL" if args.negative_control else "GATE FAIL"
         print(f"{marker}: {exc}")
