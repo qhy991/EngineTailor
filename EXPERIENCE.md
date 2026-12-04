@@ -1208,3 +1208,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-12-03T14:19:14Z campaign-merge **preset-fast-optin-a2** [ENABLE] gate=n/a s1_alias_equivalence 0.0->1.0 — --preset fast is a byte-exact alias of --use-bf16-vae --core-reuse=2; default path unchanged and Layer-E exact; no timing claim (exploration/archive_only).
 
 - 2026-12-04T01:17:39Z campaign-archive **preset-fast-optin-b** [evidence-only] head=eebe9c79 — hmz host SIGTERM'd the actor after it wrote a complete agent-result-draft.md; the host's auto-template RESULT was rejected by the inconclusive-handoff check because the sanctioned fast-forward put HEA (outcome not counted; directions unchanged)
+
+- 2026-12-04T01:20:54Z campaign-merge **preset-fast-optin-b2** [ENABLE] gate=PASS m4_generate_s 543.492->292.806 — Retry confirmation: fast-forward task/preset-fast-optin-b2 onto the exact judge-measured candidate eebe9c79 (--preset fast, default OFF), re-run the trusted gat
