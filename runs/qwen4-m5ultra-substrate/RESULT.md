@@ -393,3 +393,111 @@ contract stays parked.
 
 The measurement floor itself stands: the decode number is untouched, the twin
 drift is small, and the lane imports and passes its smoke.
+
+---
+
+## Round 2 measurement: the request is constant, and the response is constant
+
+Settled question: for the frozen `e16k` window, does the lane send a different
+request across runs, or does the served path vary on an identical request?
+
+Method. `runs/qwen4-m5ultra-substrate/tools/reqconst_probe.py`, driven by
+`tools/reqconst_run.sh`; raw output `reqconst.txt`, structured records
+`reqconst-runs.json`, per-run server logs `logs/reqconst-run-<n>.log`. Five runs,
+each against its own fresh oMLX server started from the pinned `server_argv`,
+each serving exactly the frozen `e16k` window once, all under
+`orchestrate.lock_run` on `/tmp/enginetailor-metal.lock`. For each run the probe
+records the request token ids and token strings (`/v1/tokenize` with
+`return_token_strs`), the rendered prompt text (`/v1/detokenize`), the served
+token ids, decoded text and per-token logprobs, the server's own `prompt_tokens`,
+swap and `vm_stat` around the load, and every server-log line that mentions
+prefill, chunking, the template or the request.
+
+| run | request tokens | request sha | served sha | top-1 vs capture | best shift | load s |
+|-----|----------------|-------------|------------|------------------|------------|--------|
+| 1 | 16384 | f7a49359bf82584c | f2202ee8f74c7c3d | 2.344% | -2 (126/126) | 3.08 |
+| 2 | 16384 | f7a49359bf82584c | f2202ee8f74c7c3d | 2.344% | -2 | 5.07 |
+| 3 | 16384 | f7a49359bf82584c | f2202ee8f74c7c3d | 2.344% | -2 | 5.00 |
+| 4 | 16384 | f7a49359bf82584c | f2202ee8f74c7c3d | 2.344% | -2 | 5.00 |
+| 5 | 16384 | f7a49359bf82584c | f2202ee8f74c7c3d | 2.344% | -2 | 5.00 |
+
+1. The request. Byte-identical on all five runs: the same 16384 token ids (sha
+   `f7a49359bf82584c`), the same head `[2244, 25, 1394, ...]`, the same tail
+   `[..., 69267, 25]`, the same rendered prompt of 32637 characters, and the
+   server's own `usage.prompt_tokens` is 16384 on every run, equal to the
+   tokenize count. The rendered prompt begins `System: You are a careful
+   technical writer...` and ends `...stock RTF 1.048; p\nAssistant:`.
+2. The response. Byte-identical on all five runs: 128 tokens, sha
+   `f2202ee8f74c7c3d`, first-token logprob -1.2061 (about 0.30) on every run,
+   `cached_tokens` 0, `finish_reason` length.
+3. Request constant: yes. There is no variant to diff and no code path to name.
+4. Response constant: yes, on identical requests. The served output does not move
+   across these five fresh servers.
+5. What the frozen reference was generated from. This lane's own
+   `gate --write-capture` at `2026-12-04T16:21:28Z`, from `EXPERIENCE.md`
+   (sha256 `6b5831d7a226b1d448cb889e677847452d7e91afe9dcc96650d9a0f827ad54c5`),
+   through the same `build_messages` envelope to `/v1/chat/completions` on the
+   unmodified oMLX path. Side by side, as text:
+
+   ```
+   capture e16k reference : " Assistant: 2026-11-08" ...   first tokens  " Assistant"  ":"
+   served  e16k (run 1-5) : " 2026-11-08" ...              first tokens  " "  "2"
+   ```
+
+   The reference carries the `" Assistant:"` prefix; the served run does not, and
+   `reference[2:]` equals `served[0:126]`. The prompt already ends with the
+   assistant header `Assistant:` in every run, and the capture's
+   `declared_tokens` 16384 equals the current rendered count, so the capture was
+   authored from the same rendering. The reference's `" Assistant"` is the model
+   re-emitting the label, not the prompt supplying it.
+6. The server log. Nothing about templating, truncation or chunk boundaries.
+   The only request-specific lines, identical on all five runs:
+
+   ```
+   omlx.scheduler - INFO - Reserved QSA indexer capacity for 16384 tokens across 10 caches
+   omlx.scheduler - INFO - Prefill lm_head skip enabled: chunk logits are discarded, vocabulary projection deferred to first decode step.
+   omlx.scheduler - INFO - Reserved prefill capacity for 16384 tokens across 10 caches (+0.31GB)
+   omlx.server    - INFO - Chat completion: model=Qwen4-35B-A3B-FP8, 128 tokens in 8.5-9.2s, prompt: 16384, finish_reason=length, max_tokens=128
+   ```
+
+   There is no `Prefill throttled ... chunk 8192 -> 1024` line, no `sdpa256`
+   engagement line, and no wide-prefill line on any run.
+
+### Verdict
+
+The request is constant and the response is constant. The lane sends the same
+16384-token request every time, and it is the request the capture was authored
+from: the capture records `declared_tokens` 16384, the served tokenizer returns
+16384 ids for that same frozen text, and the server's own `prompt_tokens` agrees.
+The `e16k` non-reproduction is not the lane's input. It is a property of the
+served runtime: on a provably identical request the oMLX path returns a
+continuation that differs from the continuation oMLX itself recorded, by a
+deterministic two-token leading loss. The task's alternative, that the lane sends
+a different request across runs, is refuted.
+
+The five runs add one nuance to the earlier record. The served output is constant
+within a sitting, not random per request. The earlier round saw `e16k` at 100
+percent and at 1.562 percent on other fresh servers, so the response varies
+across sessions or machine states, not across requests. The state that varies is
+not in the lane's request.
+
+### A stateful surface the pinned argv does not close
+
+`/Applications/oMLX.app` is unmodified (bundle mtime 2026-11-22). But the
+effective runtime configuration is not fully determined by the pinned
+`server_argv`: `server_argv` passes no `--memory-guard`, and
+`~/.omlx/settings.json` persists `"prefill_memory_guard": false`,
+`"memory_guard_tier": "aggressive"`, `"chunked_prefill": false`. The server logs
+`Memory guard tier: aggressive (guard off)` at startup, which is not the
+documented default `balanced`. The capture was authored at 16:21Z; the guard
+probes that set this tier ran later. The server rewrites that file at every
+startup, so it is a mutable input to a "pinned" command. Named here as the
+stateful surface a fix must close. The five runs do not prove it is the cause
+(the earlier tier sweep moved nothing), and no lane change follows from it.
+
+### Resource guard
+
+Every run under the shared metal lock. `vm.swapusage` used 3099.81 M before the
+first load and 3117.62 M after the last unload, a 17.8 M drift with `Swapins`
+unchanged (39609676) across all five runs; no 60 GB-class swap event, and no swap
+growth attributable to these loads. The oMLX app bundle was read only.
