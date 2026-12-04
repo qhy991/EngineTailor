@@ -11,13 +11,15 @@ def main():
     args = sys.argv[1:]
     if not args or args[0] in {"-h", "--help"}:
         print("EngineTailor\nusage: python -m enginetailor <command> [arguments]\n"
-              "commands: smoke, substrate, experiment, campaign, reproduce, export, serve, headroom\n"
+              "commands: smoke, substrate, bringup, experiment, campaign, reproduce, export, serve, headroom\n"
+              "bringup scaffold|calibrate-aa bootstraps a new model lane and A/A noise floor\n"
               "campaign start <name> starts the governed manager/supervisor loop\n"
               "headroom report|compare|capture|export|workmodel analyses a Metal System Trace\n"
               "Model entries: python -m enginetailor.models.<family>.<entry>")
         return 0
     command, rest = args[0], args[1:]
     modules = {"smoke": "enginetailor.smoke", "substrate": "enginetailor.substrate",
+               "bringup": "enginetailor.bringup",
                "experiment": "orchestrate.local_experiment",
                "campaign": "orchestrate.campaign.cli",
                "reproduce": "orchestrate.reproduce_campaign",
