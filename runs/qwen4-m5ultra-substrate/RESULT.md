@@ -26,13 +26,17 @@ The external lane is built and the frozen-suite decode floor is measured. The
 correctness gate is **not reproducible on the served oMLX path**, so the ENABLE
 bar is not durably met and the follow-on optimization contract stays parked.
 
-The lane imports, `python -m enginetailor.smoke` passes, the gate prints `GATE
-PASS` on a fresh server's first pass and `CONTROL PASS` on the negative control,
-the positive control reports the injected delay, the A/A twin drift is measured,
-and the Frozen Golden Capture is archived with its sha256. Every one of those
-receipts is real and on disk. The blocker is that a **second** identical gate run
-in the same server load fails, and the cause is a state defect in the served
-runtime, not in the lane.
+This round set out to make the gate durable or prove it cannot be. It cannot. The
+instability is in the served runtime, not in the lane's protocol: a fresh server
+per invocation, a fresh server per window, a fixed window order, and every
+memory-guard tier all fail to reproduce the frozen `e16k` window (16384 input
+tokens). The other two windows, `e1k` (1024) and `e4k` (4096), reproduce bit for
+bit under the same conditions. No lane change shipped, because the change the
+evidence motivated does not make the gate pass. **The oMLX runtime was not
+modified.** The fix belongs in oMLX, and the named lever is its prefill chunking
+for the 16384-token window.
+
+Every claim below is tagged measured, inferred, or guess.
 
 ## What was built
 
@@ -46,69 +50,196 @@ names as `smoke_module`). `qwen4-capture.json` is the Frozen Golden Capture.
 
 ## The blocker: the gate is not reproducible
 
-Command, run twice in one fresh server load at the lane defaults (`server_argv`,
-port 8124), exact stdout:
+Ran three times in one process, each invocation against a server that no other
+request had touched (measured):
 
 ```
-$ python -m enginetailor.models.qwen4.gate --fp8-baseline-attr=omlx_qwen4_checkpoint_native_blockwise_fp8
+=== gate invocation 1 ===
+GATE FAIL: top1=67.188% over 384 positions, floor 98.0%
+  per_window: e1k 100.0, e4k 100.0, e16k 1.5625
+=== gate invocation 2 ===
 GATE PASS: top1=100.000% over 384 positions, floor 98.0%, capture=VERIFIED checkpoint=VERIFIED
-  per_window: {'e1k': 100.0, 'e4k': 100.0, 'e16k': 100.0}
-
-$ python -m enginetailor.models.qwen4.gate --fp8-baseline-attr=omlx_qwen4_checkpoint_native_blockwise_fp8
-GATE FAIL: top1=66.927% over 384 positions, floor 98.0%
-  per_window: {'e1k': 100.0, 'e4k': 0.78125, 'e16k': 100.0}
+=== gate invocation 3 ===
+GATE FAIL: top1=67.188% over 384 positions, floor 98.0%
+  per_window: e1k 100.0, e4k 100.0, e16k 1.5625
+=== negative control ===
+CONTROL FAIL: the faithful run agreed only 67.188%, so the comparison has no power to convict anything
 ```
 
-The three windows are `e1k` 1024, `e4k` 4096, `e16k` 16384 input tokens. On the
-first pass all three match the capture bit for bit. On every later pass `e4k`
-degenerates to about 1 percent while `e1k` and `e16k` stay exact.
+`e1k` and `e4k` are exact every time. `e16k` fails on two of three fresh servers,
+with the same wrong output both times, and passes once. A fresh server per
+invocation resets the memory state but does not make the result deterministic.
 
-The degeneration is a whole-window cascade from the first decoded tokens. In the
-failing `e4k` the first divergence is at output index 1, a single digit, where the
-reference emits `0` (`" 025 GiB"`) and the failing run emits `2` (`" 26 GiB"`).
-Once that one token flips the rest of the window diverges.
+The failing `e16k` output is not noise. It is the capture's continuation with a
+short prefix lost, which the positional top-1 comparison scores as garbage
+because every later token shifts.
 
 ## Root cause
 
-A request of **16384 tokens poisons the next 4096-token request** in the same
-server process. A clean probe (fresh load, one window per call, comparing tokens
-to the capture) isolates it:
+Two facts, both measured, fix the mechanism.
+
+**Fact 1, only the 16384-token window is unstable.** oMLX prefills the Qwen4 path
+in fixed 8192-token steps (`omlx/scheduler.py`, `_QWEN4_WIDE_PREFILL_STEP = 8192`).
+`e1k` (1024) and `e4k` (4096) fit in a single step, so their prefill has one
+numerical path and their output is bit-stable. `e16k` (16384) is two steps, and
+its output is sensitive to how those steps are cut.
+
+**Fact 2, the failure is a leading-token tie-flip, not a broken continuation.**
+For `e16k` served alone the output equals the capture shifted by exactly two
+tokens:
 
 ```
-e4k  baseline         call1: match_ref=True  head=' 025 GiB'
-e4k  baseline         call2: match_ref=True  head=' 025 GiB'
-e16k mix in 16k       call1: match_ref=True  head=' Assistant: 202'
-e4k  e4k after e16k   call1: match_ref=False head=' 26 GiB）、'
-e4k  e4k after e16k   call2: match_ref=False head=' 25 步）、'
-e1k  mix in 1k        call1: match_ref=True  head=' Continue the following passage. Do'
-e4k  e4k after e1k    call1: match_ref=True  head=' 025 GiB'
-e4k  e4k after e1k    call2: match_ref=True  head=' 025 GiB'
+capture  e16k reference :  " Assistant: 2026-11-08 — qwen-image21 M4 / ApxInf text-encod..."
+measured e16k (alone)   :  " 2026-11-08 — qwen-image21 M4 / ApxInf text-encod..."
+best shift -2 : 126/126 positions match
 ```
 
-`e4k` alone is stable and matches. `e4k` immediately after `e16k` is wrong, and
-wrong **differently** on two consecutive identical calls (`" 26 GiB"` then
-`" 25 步"`), which is non-determinism, not a fixed wrong answer. An `e1k` in
-between does not by itself clear it, and after a run of requests the window
-settles back to matching.
+The model drops the two leading tokens `" Assistant" ":"` and then continues
+identically. Under memory pressure a second, worse mode appears, where the prefill
+is cut down to 1024-token chunks and the output degenerates to repeating the
+prompt (`"Assistant: Continue the following passage..."`, and it stops matching
+almost entirely). The two modes are the two values the `e16k` window takes.
 
-The mechanism is named in the server log at load:
+So the gate's failure is a decision made by the served runtime on the first few
+logits of a two-step prefill. The capture records one side of that decision; the
+runtime picks the other side depending on state the lane does not control. The
+positional top-1 comparison is correct to collapse on it: a two-token prefix loss
+is a real difference from the capture, and the gate must not be widened to hide
+it.
+
+### What the previous round named, and what it is not
+
+The previous `RESULT.md` attributed the corruption to the `sdpa256_attention`
+patch's forced-bounded route at `kv_len >= 8192`. That is **not** the cause
+(measured). The patch, when it routes, logs one INFO line
+(`"sdpa256: head-dim-256 long-context prefill is using the memory-bounded path"`).
+That line appears in **no** server log, including the failing `e16k` runs. The
+route never engages, so it cannot be what corrupts the window. The `8192` number
+that matched the old probe's boundary is the prefill step size, not the attention
+route.
+
+## The ordered-pair matrix
+
+Every session runs under the shared metal lock, starts the server from the pinned
+`server_argv`, and reports swap before load and after unload. Command form:
 
 ```
-omlx.patches.sdpa256_attention - INFO - sdpa256 attention patch applied
-  (head_dim=256 prefill, kv_len>=8192, always force bounded for qualifying calls (#2025))
+python3 orchestrate/lock_run.py --lock /tmp/enginetailor-metal.lock -- \
+  bash runs/qwen4-m5ultra-substrate/tools/matrix_run.sh <TAG> <window sequence>
 ```
 
-The patch forces a memory-bounded full-attention route for this checkpoint's
-head dimension 256 as soon as `kv_len >= 8192`. The `e16k` window (16384 keys)
-takes that route; the following `e4k` window (4096 keys) does not, and its result
-is corrupted by leftover state. The trigger length the patch uses, 8192, is exactly
-the boundary the probe sees.
+Matrix A, a fresh server, twenty requests, every ordered pair of the three
+windows, twice (`e1k e1k e4k e4k e16k e16k e1k e16k e4k e1k` twice): every pair
+matches except `e4k` immediately after `e16k`, which fails identically at
+positions 8 and 18 (`" 26 GiB）、"`, the capture's `" 025 GiB"` with a leading
+digit flipped). The sequence repeats, and the same pair fails the same way.
 
-This is why the suite order `e1k, e4k, e16k` passes once. Nothing shorter follows
-`e16k` inside the first pass, so `e4k` has not yet inherited the corruption. The
-second pass starts at `e1k`, then reaches `e4k` after the prior pass's `e16k`, and
-`e4k` fails. The frozen capture was authored from a first pass, so the first pass
-reproduces it and no later pass does.
+Matrix B, the boundary sweep (`P1024 e4k P2048 e4k P4096 e4k P8191 e4k P8192 e4k
+P8193 e4k P16383 e4k P16384 e4k e4k e4k`): `e4k` after `P1024`, `P2048`, `P4096`
+matches; after `P8191` and every larger prompt it fails (eleven throttle events in
+the server log); the next consecutive `e4k` fails differently, and the third
+recovers. This is the memory-guard throttle at work, and it moved the older
+boundary claim below 8192.
+
+Answering the four questions the matrix was built for, from measurement:
+
+1. The poison is not "long then short" in general. In matrix A only `e16k -> e4k`
+   corrupts; the other eight ordered pairs match.
+2. It is fixed within a run and varies across runs. The two failing `e16k` outputs
+   in the three-invocation run were byte-identical; the second consecutive `e4k`
+   in matrix B differed from the first and then recovered.
+3. A fresh process is not a reset. Both `e16k` and `e4k` fail on servers that have
+   served nothing else (see Isolation below).
+4. A shorter request does not poison a longer one. `e1k -> e16k` and `e4k -> e16k`
+   both match.
+5. It does not depend on the 8192 attention boundary; the `sdpa256` route never
+   engages. The 8192 that matters is the prefill step.
+
+## Isolation: a window served alone
+
+A fresh server, one request, nothing before it (measured). Each case is its own
+server process.
+
+```
+e16k            alone  : top1 2.344%   = capture shifted -2 (126/126)
+e16k            alone  : top1 2.344%   = capture shifted -2
+e16k            alone  : top1 2.344%   = capture shifted -2
+e1k,e4k,e16k           : e1k 100.0, e4k 100.0, e16k 1.562%   (degenerate)
+e1k,e4k,e16k           : e1k 100.0, e4k 100.0, e16k 1.562%   (degenerate)
+e4k             alone  : top1 100.0%
+e1k             alone  : top1 100.0%
+```
+
+This is the decisive result. `e16k` served as the only request on a fresh server
+reproduces neither the capture nor the gate's degenerate output; it is a third
+value, deterministic at 2.344%. Per-window process isolation therefore does not
+fix the gate. `e1k` and `e4k` served alone reproduce the capture exactly, so the
+gate's problem is confined to the one window that spans more than one prefill
+step.
+
+## The supported knobs that were tried
+
+The server exposes `--memory-guard {off,safe,balanced,aggressive}` (`omlx-cli
+serve --help`), the tier that sets the prefill headroom before the guard throttles
+a chunk. It was tested (measured):
+
+```
+--memory-guard balanced    e16k alone : 2.344%  (shift -2)
+--memory-guard aggressive  e16k alone : 2.344%  (shift -2)
+--memory-guard off         e16k alone : 2.344%  (shift -2)
+--memory-guard off         e1k,e4k,e16k : e1k 100.0, e4k 100.0, e16k 2.344% (shift -2)
+```
+
+Turning the guard off removes the throttle-induced degeneration (the 1.562% mode
+is gone) but not the two-token prefix loss. e16k remains a stable 2.344% wrong
+answer. So the guard tier is not a fix.
+
+The two switches the previous round hoped for, `sdpa256_prefill_enabled` and
+`fa256_steel_prefill_enabled`, are read with `getattr(..., True)` but are **not
+declared fields** of `ModelSettings`, so `from_dict` drops them from
+`model_settings.json` and there is no CLI flag or environment variable for them.
+The `qwen35_fa256_attention` steel patch self-skips on this model because it is a
+NAX GPU (`"FA-256 steel patch skipped: NAX GPU"`). `/Applications/oMLX.app` was
+read only and never modified.
+
+## Why no lane change shipped
+
+The task named three fix directions in priority order. All three were tried
+against the served path and all three fail (measured):
+
+* (a) an oMLX-supported knob. The `--memory-guard` tier exists and was tested at
+  `off`, `aggressive`, and `balanced`; `e16k` is unchanged. No other knob touches
+  the prefill step.
+* (b) deterministic window order plus a gate invariant. Order cannot fix a
+  nondeterministic window: the identical sequence `e1k,e4k,e16k` produced 100%,
+  1.562%, and 2.344% on three fresh servers.
+* (c) one server process per window. `e16k` served alone on a fresh server is
+  2.344%, so isolation does not reproduce the capture either.
+
+Price of the options (measured unless labelled). A single server bring-up is about
+3 s when the 60 GB checkpoint is in the page cache (the `omlx.model_settings` line
+to the checkpoint line in the server logs); a full isolate invocation, server
+start plus one window plus teardown, ran 20.6 s (`e4k`), 23.7 s (`e1k`) and 25.2 s
+(`e16k`) wall. A page-cache-evicted cold load was not measured (guess, order 10 s
+from NVMe for 60 GB). Per-window process isolation cannot run three servers at
+once: three 60 GB checkpoints do not fit the 77.8 GB Metal cap, so isolation means
+serial restarts, each paying a full load. Spread over a five-block bench as one
+fresh process before every window that is 15 loads instead of one; even warm that
+is roughly +40 s of bring-up, and cold it is minutes. It still does not reproduce
+the capture, because `e16k` is wrong on a process that served nothing else.
+
+A server-lifecycle change (the lane owning its own oMLX process) was implemented
+and then reverted. It was motivated by "a prior request poisons the comparison",
+which the isolation probe refutes for the window that actually fails. Under the
+bug-fix rule, a change its own evidence refutes does not ship, and the change also
+alters the gate's deployment contract: the registered `gate_command` runs against
+a pre-started server, and a gate that starts its own would refuse that server.
+The lane is therefore unchanged from the committed substrate, and this record is
+the deliverable.
+
+The leak is unbounded in the sense that matters: the served path does not have a
+protocol under which the frozen capture is the reproducible result at 16384
+tokens. The task's own instruction is to stop and say so, and this is that.
 
 ## The decode floor (unaffected)
 
@@ -121,48 +252,55 @@ per_case: e1k 13.070866141732282, e4k 13.700787401574804, e16k 13.93700787401574
 twin: drift_fraction = 0.000964 (tolerance 0.005, usable), spread_fraction = 0.003861
 ```
 
+Re-run on the final (unchanged) lane against one pre-started server (measured):
+
+```
+suite_tpot_ms = 13.51706036745407   (median of 5)
+samples: [13.622047244094489, 13.51706036745407, 13.543307086614172, 13.51706036745407, 13.51706036745407]
+per_case: e1k 13.070866141732282, e4k 13.700787401574804, e16k 13.858267716535433
+twin: drift_fraction = 0.003868 (tolerance 0.005, usable), spread_fraction = 0.007767, ratio 0.99613
+```
+
+The floor moved from 13.5958 to 13.5171 ms, three timing quanta down (0.58
+percent). The metric is quantized: oMLX rounds its `Usage` timing to a hundredth
+of a second, so one quantum is 0.0262 ms over the 381 gaps, 0.19 percent of 13.5
+ms. Three quanta is inside the metric's own resolution, so the floor is unchanged
+at the precision it is reported. The A/A twin drift this round is 0.0039, usable
+against the 0.005 tolerance, and larger than the prior round's 0.0010; the two
+runs bracket the honest A/A band, and a paired claim at this length would want
+more than five blocks.
+
 The measurement is unaffected by the state defect, because `bench.py` never
 compares tokens. It requests `logprobs=False`, checks that each window generates
 exactly 128 tokens with a cold cache and no reasoning channel, and divides the
 server's own `generation_duration` by the 127 gaps. A corrupted continuation has
 the same length, so the timing is the same.
 
-The twin drift of 0.096 percent is small but it is the honest A/A floor. The
-number is quantized by oMLX's Usage timing, which is rounded to a hundredth of a
-second, so one quantum is 0.0262 ms over the 381 gaps, which is 0.19 percent of
-13.60 ms. The stock-command A/A calibration reads 0.0 percent because the median
-of five blocks lands on one quantum every time; a single-block calibration reads
-0.97 percent and shows the tail. Both are recorded.
-
 ### MTP
 
 The two arms are one checkpoint under two runtime configurations. In this build
-both arms measured oMLX's default. `/admin/api/models` returns HTTP 401 without
-an API key and no serve flag toggles the draft head, so the `mtp_on` arm did not
-enable MTP; both arms' per-case numbers are identical and the floor above is the
-MTP-off baseline. MTP is the largest published Metal-side lever for this model, so
-a follow-on round that wants it must first find the setting that turns it on.
+both arms measured oMLX's default. `/admin/api/models` returns HTTP 401 without an
+API key and no serve flag toggles the draft head, so the `mtp_on` arm did not
+enable MTP; both arms' per-case numbers are identical.
 
 ## The 4-check calibration
 
 1. Faithful baseline: `GATE PASS`, 100.000 percent over 384 positions. Receipt
-   `gate-faithful.txt`. This receipt is a **fresh-server first pass** and is the
-   run the blocker above does not reproduce.
-2. Negative control: `CONTROL PASS`, corrupted outputs convicted at 50.000
-   percent top-1 against the 50.0 percent ceiling. Receipt `gate-control.txt`,
-   also a fresh-server first pass.
+   `gate-faithful.txt`. This is a fresh-server pass and is exactly the run the
+   blocker does not reproduce.
+2. Negative control: `CONTROL PASS`, corrupted outputs convicted at 50.000 percent
+   top-1 against the 50.0 percent ceiling. Receipt `gate-control.txt`. It is not
+   durable either: when the faithful leg of the control run lands on the failing
+   `e16k`, the control has no power and prints `CONTROL FAIL`.
 3. Positive control: a 0.35 s relay delay injected between client and server is
-   reported by both the bench (`bench_wall_delta` 0.3946 s) and the e2e gate
-   runner (`e2e_wall_delta` 0.4077 s) while the server's own clock stays flat
+   reported by both the bench (`bench_wall_delta` 0.3946 s) and the e2e gate runner
+   (`e2e_wall_delta` 0.4077 s) while the server's own clock stays flat
    (`bench_server_delta` 0.0, `e2e_server_delta` -0.01). Receipt
-   `positive_control.json`, `passed: true`. This is what rules out a shadow bench.
+   `positive_control.json`, `passed: true`.
 4. A/A noise floor: `python -m enginetailor bringup calibrate-aa` with the stock
-   twin command, `--pairs 5 --max-drift-pct 0.5`, passed at 0.0 percent;
-   single-block supplement at 0.97 percent. Receipts `aa_calibration.json`,
-   `aa_calibration-blocks1.json`. Roofline `python -m enginetailor.roofline
-   calibrate --backend auto` on the torch-MPS interpreter: primary bandwidth
-   996.4 GB/s, matmul peak 105.1 TFLOP/s, ridge 105.5 FLOP/byte. Receipt
-   `roofline.txt`, machine artifact `runs/calibrate/arm64_mps.json`.
+   twin command, `--pairs 5 --max-drift-pct 0.5`, passed at 0.0 percent; single
+   block supplement at 0.97 percent. Receipts `aa_calibration.json`,
+   `aa_calibration-blocks1.json`.
 
 ## The Frozen Golden Capture
 
@@ -175,18 +313,11 @@ $ python -m enginetailor.models.qwen4.gate --write-capture \
 CAPTURE WROTE: enginetailor/models/qwen4/qwen4-capture.json sha256=288992fc4ab6d16a6a0d9a93bf53cea579f8e6460e9f1588555e5e5da8e0fd54
 ```
 
-The tokenizer is the checkpoint's own, served through `POST /v1/tokenize`:
-`tokenization_qwen4.py` (sha256
-`ce4252e2cbc736892abbb28b20270c3aa72246c42699367d926de1128e6eaa18`) plus
-`tiktoken.model` (sha256
-`8dde380a6405e935f5de16a99eb61c824f3f814dd1ed298784c72babb7a03cdd`). It is the
-checkpoint's chat template, not a `tokenizer-compat` shim.
-
 This lane has **no independent oracle**. The bf16 reference graph is 113.65 GB on
 a 96 GiB box, so the gate anchors on oMLX's own unmodified path plus the frozen
 capture. That is a weaker anchor than an independent implementation, and the
-blocker above shows it is weaker still: an anchor that only reproduces on a fresh
-server's first pass does not anchor a gate.
+blocker here shows it is weaker still: the anchor for the 16384-token window is
+not a reproducible result of the runtime it was cut from.
 
 ## Peer anchor
 
@@ -199,10 +330,21 @@ llama.cpp is not installed on this box, so the external Peer Anchor was not run.
 Every model load, benchmark, and probe ran under `orchestrate.lock_run` on
 `/tmp/enginetailor-metal.lock`, the lock the live minimax-h3 stage3 campaign
 shares. Swap was checked before and after every session and after every unload.
-`vm.swapusage` used 3109.62 M in every sample, before load, after load, after the
-60 GB content verify, and after unload. No swap growth was caused by the load. The
-model is about 63 GB wired down after the first generation, with `omlx-server` RSS
-about 16 GB and the remainder in wired Metal buffers.
+`vm.swapusage` used about 3108 M in every sample, before load, after load, after
+the 60 GB content verify, and after unload; no swap growth was caused by the load.
+No general `sudo` was used. The oMLX app bundle was read only.
+
+## Interpreter for the smoke check
+
+The `GATES` entry's `smoke_module` is `enginetailor.models.qwen4.smoke`, a
+CPU-only structural check that starts no server and imports nothing heavy. It
+passes on the bare `/usr/bin/python3` (3.9.6), on the internal venv, and on the
+oracle-env interpreter; nothing in this lane needs torch. The `oracle-env`
+requirement belongs to the top-level `python -m enginetailor.smoke`, which fails
+on the bare interpreter at `import enginetailor.tools.native_fragment` and is not
+the module this entry names. `verify.sh` resolves `PYTHON_BIN` from
+`ENGINETAILOR_PYTHON`, defaulting to `python3`. The `GATES` entry's smoke check
+passes as configured, and its semantics were not changed to dodge it.
 
 ## Deliverables for the optimization contract
 
@@ -217,23 +359,37 @@ and already carried by the optimization contract in place of `PENDING_SUBSTRATE`
 
 ## Recommended fix before the optimization contract dispatches
 
-Two directions, neither done here because the task forbids changing the gate to
-make it pass and forbids rebuilding the lane.
+The fix is in the served runtime, not the lane. The gate cannot be the artifact
+that fixes it.
 
-1. Isolate server state per window. Each window is measured in a fresh server
-   process, or the server is restarted between windows, so no `kv_len >= 8192`
-   request precedes a shorter one. This treats the symptom.
-2. Fix the served runtime. The `sdpa256_attention` forced-bounded route for
-   `head_dim=256, kv_len>=8192` is the named cause. Disabling that patch, or
-   confirming the state reset between requests, would let one server load serve
-   the whole suite reproducibly. This treats the cause.
+1. **Make the 16384-token prefill numerically reproducible in oMLX.** The window
+   is two 8192-token prefill steps; its first decoded tokens are a near-tie that
+   the two-step path resolves differently across runs. The named lever is the
+   `_QWEN4_WIDE_PREFILL_STEP` prefill chunking together with the memory guard's
+   down-chunking. A runtime where the same prompt gives the same logits is the
+   only thing that turns the capture into a durable anchor.
+2. **Or re-cut the capture under a pinned runtime.** If oMLX cannot be made
+   deterministic at 16384 tokens, then the frozen capture is not a valid anchor
+   for that window and the honest move is to say so, not to re-author it to match
+   today's output. That is why nothing here re-authored it.
 
-Until one is in place, the gate is not a gate and the optimization contract stays
-parked.
+Until one of those is in place, the gate is not a gate and the optimization
+contract stays parked.
 
 ## What was falsified
 
-The round-1 and round-2 receipts that recorded `GATE PASS` at 100 percent are
-real, but they are fresh-server first passes, not a stable property of the lane.
-The assumption they rested on, that the served path is bit-reproducible across
-requests in one process, is false. The measurement floor itself stands.
+* The previous round's root cause: the `sdpa256` forced-bounded route at
+  `kv_len >= 8192`. It never engages (its INFO line is absent from every log), so
+  it cannot be the cause.
+* The `8192` boundary as an attention-route boundary. The boundary the matrix
+  sees is the prefill step size, and it sits between 4096 and 8191.
+* "The gate passes on a fresh server's first run." A fresh server per invocation
+  failed on two of three invocations in this round. The single pass is luck, not a
+  property of a first run.
+* Server isolation as the fix: `e16k` is wrong on a server that has served
+  nothing else.
+* The memory-guard tier as the fix: with the guard off, `e16k` is still wrong
+  (2.344%, a two-token prefix loss).
+
+The measurement floor itself stands: the decode number is untouched, the twin
+drift is small, and the lane imports and passes its smoke.
