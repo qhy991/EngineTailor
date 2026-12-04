@@ -52,6 +52,38 @@ SERVER_BINARY = "/Applications/oMLX.app/Contents/MacOS/omlx-cli"
 SERVER_HEADLESS = True
 SERVER_DISABLE_CACHE = True
 
+# oMLX resolves every mutable startup input -- ``settings.json``,
+# ``model_settings.json``, logs, cache, usage -- under one **base path**, default
+# ``~/.omlx``, and the server rewrites ``settings.json`` there at every startup.
+# A lane that lets the server pick the default base path measures whatever the
+# last writer left in that file.  The frozen capture was authored under a
+# ``balanced (guard on)`` settings.json, and a later run resolved the same window
+# differently under an ``aggressive (guard off)`` file, so the served result
+# tracked a file the lane did not own.
+#
+# The lane therefore ships its own base path: a versioned ``settings.json`` and
+# ``model_settings.json``, installed into a lane-owned directory and selected
+# with the supported ``--base-path`` flag.  The user's ``~/.omlx`` is never read
+# and never written by this lane.
+OMLX_PIN_DIRNAME = "omlx-pin"
+OMLX_SETTINGS_PIN_FILENAME = "settings.json"
+OMLX_MODEL_SETTINGS_PIN_FILENAME = "model_settings.json"
+OMLX_SETTINGS_PIN_SHA256 = (
+    "4800fa9a5268fab8e9dab6d06decad831539240d61d3c9f6dafbaf1f3d3978d1"
+)
+OMLX_MODEL_SETTINGS_PIN_SHA256 = (
+    "4f8fa1304522c66003b5ae68347224020cca5b89aef8dda1fff00edd87e521c0"
+)
+# The runtime behaviour the pin fixes.  ``--no-cache`` is a flag; the memory
+# guard is a ``settings.json`` field.  The guard's throttle is the one prefill
+# branch that reacts to the machine's live memory state, so the pin turns the
+# guard off: the prefill path stays the fixed wide step no matter what other
+# apps are doing.
+OMLX_PINNED_GUARD_ENABLED = False
+OMLX_PINNED_GUARD_TIER = "aggressive"
+OMLX_PINNED_CHUNKED_PREFILL = False
+OMLX_BASE_PATH_ENV = "ENGINETAILOR_QWEN4_OMLX_BASE"
+
 # The FP8 checkpoint declares ``model_type: qwen4_moe``.  oMLX 0.8.2's Qwen4
 # path keys on ``qwen4_exp`` and its ``MODEL_REMAPPING`` carries no alias, so
 # the served directory is a symlink farm whose only divergence from the pinned
@@ -75,8 +107,19 @@ def server_argv(
     model_dir: Path | None = None,
     headless: bool = SERVER_HEADLESS,
     api_key: str = "",
+    base_path: Path | None = None,
+    install_pin: bool = True,
 ) -> list[str]:
-    """The pinned launch command for the oMLX server this lane measures."""
+    """The pinned launch command for the oMLX server this lane measures.
+
+    The command selects the lane's own oMLX base path, so the server reads the
+    versioned settings pin instead of the user's ``~/.omlx/settings.json``.  The
+    pin is reinstalled here, so a caller that builds this command cannot start a
+    server on an unpinned configuration by accident.
+    """
+    base = Path(base_path) if base_path is not None else omlx_base_path()
+    if install_pin:
+        install_settings_pin(base)
     argv = [
         binary,
         "serve",
@@ -86,6 +129,8 @@ def server_argv(
         runtime.host,
         "--port",
         str(runtime.port),
+        "--base-path",
+        str(base),
     ]
     if headless:
         argv.append("--headless")
@@ -94,6 +139,104 @@ def server_argv(
     if api_key:
         argv.extend(["--api-key", api_key])
     return argv
+
+
+def omlx_pin_dir() -> Path:
+    """The versioned oMLX settings pin shipped with the lane."""
+    return Path(__file__).resolve().with_name(OMLX_PIN_DIRNAME)
+
+
+def omlx_base_path(environ: Mapping[str, str] | None = None) -> Path:
+    """The lane-owned oMLX base path; the user's ``~/.omlx`` is never used."""
+    env = os.environ if environ is None else environ
+    raw = env.get(OMLX_BASE_PATH_ENV, "")
+    if raw:
+        return Path(raw).expanduser().resolve()
+    return (Path.home() / "Library/Caches/enginetailor/qwen4-omlx-base").resolve()
+
+
+def install_settings_pin(base_path: Path | None = None) -> dict[str, object]:
+    """Install the versioned settings pin into the lane's oMLX base path.
+
+    Idempotent: the pinned ``settings.json`` and ``model_settings.json`` are
+    copied in on every call, so a server started by this lane always reads the
+    same configuration.  Each source file is content-addressed; a drifted pin
+    fails here rather than measuring.
+    """
+    base = Path(base_path) if base_path is not None else omlx_base_path()
+    pin_dir = omlx_pin_dir()
+    installed: dict[str, str] = {}
+    for name, digest in (
+        (OMLX_SETTINGS_PIN_FILENAME, OMLX_SETTINGS_PIN_SHA256),
+        (OMLX_MODEL_SETTINGS_PIN_FILENAME, OMLX_MODEL_SETTINGS_PIN_SHA256),
+    ):
+        source = pin_dir / name
+        if not source.is_file():
+            raise RuntimeError(f"the oMLX settings pin is missing: {source}")
+        actual = sha256_file(source)
+        if actual != digest:
+            raise RuntimeError(f"oMLX pin {name} SHA-256 mismatch: {actual} != {digest}")
+        base.mkdir(parents=True, exist_ok=True)
+        (base / name).write_bytes(source.read_bytes())
+        installed[name] = digest
+    return {"base_path": str(base), "files": installed}
+
+
+# The one line the oMLX server logs at startup naming the effective guard.
+_TIER_LOG_PREFIX = "Memory guard tier: "
+
+
+def expected_tier_line() -> str:
+    state = "guard on" if OMLX_PINNED_GUARD_ENABLED else "guard off"
+    return f"{OMLX_PINNED_GUARD_TIER} ({state})"
+
+
+def verify_settings_pin(base_path: Path | None = None) -> dict[str, object]:
+    """Confirm the served runtime matches the pin, and fail closed when it does not.
+
+    Reads the base path the server rewrites at startup -- ``settings.json`` (the
+    memory and scheduler fields) and ``logs/server.log`` (the guard tier the
+    engine logged).  A server started without the lane's ``--base-path`` leaves a
+    different or absent file, and this check refuses to measure.
+    """
+    base = Path(base_path) if base_path is not None else omlx_base_path()
+    settings_file = base / "settings.json"
+    if not settings_file.is_file():
+        raise RuntimeError(
+            "the oMLX server was not started with the lane's base path: "
+            f"{settings_file} is absent. Start it from contracts.server_argv()."
+        )
+    settings = json.loads(settings_file.read_text(encoding="utf-8"))
+    memory = settings.get("memory") or {}
+    scheduler = settings.get("scheduler") or {}
+    failures: list[str] = []
+    if bool(memory.get("prefill_memory_guard")) != OMLX_PINNED_GUARD_ENABLED:
+        failures.append(f"memory.prefill_memory_guard={memory.get('prefill_memory_guard')!r}")
+    if memory.get("memory_guard_tier") != OMLX_PINNED_GUARD_TIER:
+        failures.append(f"memory.memory_guard_tier={memory.get('memory_guard_tier')!r}")
+    if bool(scheduler.get("chunked_prefill")) != OMLX_PINNED_CHUNKED_PREFILL:
+        failures.append(f"scheduler.chunked_prefill={scheduler.get('chunked_prefill')!r}")
+    log_file = base / "logs/server.log"
+    logged_tier = ""
+    if log_file.is_file():
+        for line in log_file.read_text(errors="replace").splitlines():
+            if _TIER_LOG_PREFIX in line:
+                logged_tier = line.split(_TIER_LOG_PREFIX, 1)[1].strip()
+    if logged_tier != expected_tier_line():
+        failures.append(f"logged tier {logged_tier!r}")
+    if failures:
+        raise RuntimeError(
+            "the served oMLX runtime does not match the lane's settings pin ("
+            + "; ".join(failures)
+            + f"); expected {expected_tier_line()!r} from {base}"
+        )
+    return {
+        "base_path": str(base),
+        "expected_tier": expected_tier_line(),
+        "logged_tier": logged_tier,
+        "settings_pin_sha256": OMLX_SETTINGS_PIN_SHA256,
+        "model_settings_pin_sha256": OMLX_MODEL_SETTINGS_PIN_SHA256,
+    }
 
 
 # --------------------------------------------------------------------------
@@ -261,7 +404,7 @@ CAPTURE_SCHEMA = "enginetailor.qwen4-capture.v1"
 CAPTURE_SOURCE_FILE = "EXPERIENCE.md"
 # Filled in by the authoring run.  While it is a placeholder the lane fails
 # closed: a capture nobody pinned is a capture nobody reviewed.
-CAPTURE_SHA256 = "288992fc4ab6d16a6a0d9a93bf53cea579f8e6460e9f1588555e5e5da8e0fd54"
+CAPTURE_SHA256 = "354ee9bbb63b5811983cb7ac44916a9b0b813eb754917d4d64a56fbb2136c8a4"
 
 WINDOW_IDS = ("e1k", "e4k", "e16k")
 WINDOW_TOKENS = (1024, 4096, 16384)

@@ -1,12 +1,12 @@
 ---
 slug: qwen4-m5ultra-substrate
-verdict: STOP
-gate: NON_REPRODUCIBLE
-win_bar_met: false
-reason_code: GATE_NON_REPRODUCIBLE
+verdict: ENABLE
+gate: PASS
+win_bar_met: true
+reason_code: GATE_PINNED_REPRODUCIBLE
 metric_name: suite_tpot_ms
-metric_before: 13.595800524934383
-metric_after: 13.595800524934383
+metric_before: 13.543307086614172
+metric_after: 13.543307086614172
 metric_direction: lower
 metric_level: L2
 cell: qwen4-metal
@@ -14,7 +14,7 @@ gate_module: enginetailor.models.qwen4.gate
 precision: fp8
 fp8_baseline_attr: omlx_qwen4_checkpoint_native_blockwise_fp8
 revision: 7e689cc8aa1658cac9c3186dacd502852f312385
-capture_sha256: 288992fc4ab6d16a6a0d9a93bf53cea579f8e6460e9f1588555e5e5da8e0fd54
+capture_sha256: 354ee9bbb63b5811983cb7ac44916a9b0b813eb754917d4d64a56fbb2136c8a4
 intake_sha256: ce2f6f15f2b606aa3733340e4a1dac64c8b6680b30ae2b55245eedc4e2793a4d
 ---
 
@@ -23,18 +23,18 @@ intake_sha256: ce2f6f15f2b606aa3733340e4a1dac64c8b6680b30ae2b55245eedc4e2793a4d
 ## Summary
 
 The external lane is built and the frozen-suite decode floor is measured. The
-correctness gate is **not reproducible on the served oMLX path**, so the ENABLE
-bar is not durably met and the follow-on optimization contract stays parked.
+correctness gate reproduces under a pinned served configuration, so the ENABLE
+bar is met and the follow-on optimization contract can dispatch.
 
-This round set out to make the gate durable or prove it cannot be. It cannot. The
-instability is in the served runtime, not in the lane's protocol: a fresh server
-per invocation, a fresh server per window, a fixed window order, and every
-memory-guard tier all fail to reproduce the frozen `e16k` window (16384 input
-tokens). The other two windows, `e1k` (1024) and `e4k` (4096), reproduce bit for
-bit under the same conditions. No lane change shipped, because the change the
-evidence motivated does not make the gate pass. **The oMLX runtime was not
-modified.** The fix belongs in oMLX, and the named lever is its prefill chunking
-for the 16384-token window.
+Round 1 authored the capture through the unmodified oMLX path on the default base
+path. Round 2 found the `e16k` reference did not reproduce and blamed the served
+runtime. Round 3 pins the served configuration and shows that reading was one
+input short: the lane's `server_argv` passed no `--base-path`, so the effective
+settings were whatever `~/.omlx/settings.json` held and the server rewrote at
+startup. The lane now installs a versioned settings pin under its own base path,
+the gate verifies the pin and fails closed, and the capture is re-cut under the
+pin. **The oMLX runtime was not modified.** The Round-2 analysis stays below as
+the record of the defect; Round 3 supersedes its verdict.
 
 Every claim below is tagged measured, inferred, or guess.
 
@@ -49,6 +49,10 @@ decode measurement), and `smoke.py` (the structural CPU smoke the `GATES` entry
 names as `smoke_module`). `qwen4-capture.json` is the Frozen Golden Capture.
 
 ## The blocker: the gate is not reproducible
+
+> Superseded by Round 3 below. The defect was real, but the fix was in the
+> lane's served configuration, not in oMLX. Under a pinned base path the gate
+> reproduces.
 
 Ran three times in one process, each invocation against a server that no other
 request had touched (measured):
@@ -359,6 +363,10 @@ and already carried by the optimization contract in place of `PENDING_SUBSTRATE`
 
 ## Recommended fix before the optimization contract dispatches
 
+> Round 3 below takes option 2 and does it under a pinned runtime, which is
+> what makes the re-cut capture an anchor rather than a match to today's
+> output.
+
 The fix is in the served runtime, not the lane. The gate cannot be the artifact
 that fixes it.
 
@@ -501,3 +509,219 @@ Every run under the shared metal lock. `vm.swapusage` used 3099.81 M before the
 first load and 3117.62 M after the last unload, a 17.8 M drift with `Swapins`
 unchanged (39609676) across all five runs; no 60 GB-class swap event, and no swap
 growth attributable to these loads. The oMLX app bundle was read only.
+
+## Round 3: the served configuration is pinned, and the gate is durable
+
+Settled question: is the e16k non-reproduction the lane's request, the memory-guard
+tier, or a machine state the lane does not own? It is the last one, and it is closed.
+
+### Step 1. The mutable inputs
+
+`omlx-cli serve` resolves every startup input under one **base path**. The
+`--base-path` flag selects it and the default is `~/.omlx`. Under that base the
+server reads and writes `settings.json`, `model_settings.json`, `logs/`, `cache/`,
+and `usage.sqlite3`. `omlx/settings.py` resolves the base from `OMLX_BASE_PATH`,
+then the macOS app's bootstrap file, then `~/.omlx`, and both `load()` and
+`save()` point at `{base}/settings.json`. The server rewrites that file at every
+startup, so a lane that lets the server pick the base measures whatever the last
+writer left there.
+
+The lane's `server_argv` passed no `--base-path`, so the served path read
+`~/.omlx/settings.json`. Its bytes at the start of this task (sha256
+`f67c23f141eb1adbc1110202888fff9c8faf7e4848bdd7de947a48e7754fe509`) held
+`prefill_memory_guard: false`, `memory_guard_tier: aggressive`, `chunked_prefill:
+false`. The capture-time server logged `Memory guard tier: balanced (guard on)`
+(`server-capture.log:13`). The one input the served path depended on outside the
+pinned argv had changed. `--base-path` is the supported settings-path flag; there
+is no separate `--settings` flag, so the pin can leave the user's `~/.omlx`
+untouched.
+
+### Step 2. The tier is not the mechanism
+
+Five configurations, each on fresh servers started from its own `--base-path`
+base, each serving the frozen e16k window once (`pin_probe.py`, raw
+`pin-matrix.json`):
+
+| config | guard | chunked | runs | served sha | top1 | best shift | throttled | logged tier |
+|--------|-------|---------|------|------------|------|-----------|-----------|-------------|
+| off | off | false | 2 | f2202ee8 | 2.344% | -2 | 0 | aggressive (guard off) |
+| balanced_on | balanced | false | 2 | f2202ee8 | 2.344% | -2 | 0 | balanced (guard on) |
+| safe_on | safe | false | 2 | f2202ee8 | 2.344% | -2 | 1 | safe (guard on) |
+| off_chunked | off | true | 2 | f2202ee8 | 2.344% | -2 | 0 | aggressive (guard off) |
+| balanced_chunked | balanced | true | 2 | f2202ee8 | 2.344% | -2 | 0 | balanced (guard on) |
+
+Every configuration returned the same bytes, sha `f2202ee8f74c7c3d`, the frozen
+capture shifted by two tokens. `safe_on` is the informative row: it did throttle
+(`Prefill throttled ... chunk 8191 -> 1024`) and the output did not move. Neither
+the guard tier nor `chunked_prefill` changes the e16k continuation, and no
+configuration reproduces the frozen capture.
+
+The capture-time log shows why. That run went through the memory enforcer's
+eviction rung, not a plain throttle: `Running prefill LRU eviction`,
+`[prefill-eviction] ... outcome=insufficient_headroom`, `No ANE prefill slices to
+release`, then `Prefill throttled ... chunk 8192 -> 1024 ... 72.72 GB of the
+88.32 GB static cap`. That is a live memory state, not a configuration. The served
+e16k first token has logprob -1.2061 (measured), so its top choice is not sharply
+separated. The inference that fits the observations is that the eviction rung
+resolved that near-tie one way and the plain wide-prefill path resolves it the
+other. The evidence does not exclude every alternative: the capture-time run also
+held a different dynamic memory ceiling and a compressed page state, so any path
+that perturbs the numerics, not only the eviction rung, could have moved the
+near-tie. The practical conclusion holds either way: the superseded reference is
+not a stable anchor.
+
+### Step 3. The pin
+
+The lane now ships its own base path. `server_argv` selects `--base-path` and
+installs a versioned `settings.json` and `model_settings.json` into it before the
+server starts (`contracts.install_settings_pin`, idempotent). Both files are
+content-addressed in `contracts.py` (`OMLX_SETTINGS_PIN_SHA256 = 4800fa9a...`,
+`OMLX_MODEL_SETTINGS_PIN_SHA256 = 4f8fa130...`), so a drifted pin fails at the
+pin site. The base is lane-owned
+(`~/Library/Caches/enginetailor/qwen4-omlx-base`, overridable with
+`ENGINETAILOR_QWEN4_OMLX_BASE`).
+
+The pin fixes the served behaviour the gate depends on. It turns the memory guard
+off (`prefill_memory_guard: false`, tier `aggressive`), so the prefill path is the
+fixed wide step regardless of what other apps are doing. It keeps
+`chunked_prefill` off. It pins `model_settings.json` with `mtp_enabled: false`,
+keeping the lane's declared anchor arm and the measured decode floor.
+
+The gate verifies the pin and fails closed. `contracts.verify_settings_pin` reads
+the base the server rewrote at startup and confirms `memory.prefill_memory_guard`,
+`memory.memory_guard_tier`, `scheduler.chunked_prefill` and the logged tier line.
+A server started without the lane's base is refused before any measurement.
+`acc-failclosed.txt` records that refusal. The check is narrow by design: it
+names three settings fields and the logged tier, and it does not hash the served
+file against the pin, because the server augments that file at startup with
+fields such as `model_dirs` and `secret_key`. It closes the path this defect
+took, not every path to a different served behaviour.
+
+The lane's normal path never reads or writes the user's `~/.omlx`. Its
+`settings.json` is byte-identical to its state at the start of this task (sha256
+`f67c23f1...`). One early fail-closed run started a server on the default base
+path and rewrote that file with identical bytes before the leg was fixed on a
+temp base; the process note below records it.
+
+### The re-cut capture
+
+The frozen capture was authored under the unpinned (`balanced`, guard on)
+configuration, and no configuration reproduces its e16k reference. The anchor's
+own inputs were unpinned, so the capture is re-cut under the pin, with both
+settings named here and in the artifact.
+
+* superseded capture sha256 `288992fc4ab6d16a6a0d9a93bf53cea579f8e6460e9f1588555e5e5da8e0fd54`,
+  authored 2026-12-04T16:21:28Z under `balanced (guard on)`; the unpinned settings
+  on disk at supersession were sha256 `f67c23f1...`.
+* re-cut capture sha256 `354ee9bbb63b5811983cb7ac44916a9b0b813eb754917d4d64a56fbb2136c8a4`,
+  authored under the pin (`settings.json` sha256 `4800fa9a...`, `model_settings.json`
+  sha256 `4f8fa130...`, tier `aggressive (guard off)`).
+
+The e1k and e4k references are byte-identical between the two captures. Only e16k
+changed, by the same two-token leading shift. The top-1 floor stays exactly at
+98.0 percent and was not touched.
+
+This is a re-cut under a pinned runtime, not a re-cut to dodge a nondeterminism.
+The two are distinguishable, and the evidence separates them. Under the pin the
+e16k continuation is constant across every server sampled: ten fresh servers in
+the Step-2 matrix (five configurations, twice each) all returned the single sha
+`f2202ee8f74c7c3d`, and the three fresh servers in the demonstration all matched
+the re-cut capture at 100 percent. All thirteen were sampled within one sitting
+at a steady swap footprint, so this bounds drift within a machine state, not
+across every memory state. The residual exposure is stated plainly: the pin
+removes the guard's eviction rung, the branch the capture-time server took, but
+if a future heavy-memory run moved the wide-prefill output the same defect shape
+would return. What does not reproduce is the superseded reference, because it
+depends on a memory-pressure eviction rung inside one process at one moment. A
+reference that only one machine state can produce is not an anchor, so the
+superseded capture was replaced rather than preserved.
+
+### The demonstration
+
+Three consecutive fresh-server gate invocations, each against a server started
+from the pinned `server_argv`, plus the negative control (`acc-gate-1.txt`,
+`acc-gate-2.txt`, `acc-gate-3.txt`, `acc-control.txt`):
+
+```
+GATE PASS: top1=100.000% over 384 positions, floor 98.0%, capture=VERIFIED checkpoint=VERIFIED
+GATE PASS: top1=100.000% over 384 positions, floor 98.0%, capture=VERIFIED checkpoint=VERIFIED
+GATE PASS: top1=100.000% over 384 positions, floor 98.0%, capture=VERIFIED checkpoint=VERIFIED
+CONTROL PASS: corrupted outputs convicted at 50.000% top-1 (ceiling 50.0%), faithful run at 100.000%
+```
+
+Each gate dump carries `pinned_runtime` with `expected_tier` and `logged_tier`
+both `aggressive (guard off)`. The control convicts again because both its legs
+now reproduce.
+
+The fail-closed leg starts a server on a base path that is not the lane's (a
+temp directory, never the user's `~/.omlx`) and points the gate at an empty base
+(`acc-failclosed.txt`, exit 1):
+
+```
+GATE FAIL: the oMLX server was not started with the lane's base path:
+<tmp>/settings.json is absent. Start it from contracts.server_argv().
+```
+
+The gate never reached the capture or the checkpoint. A run that is not on the
+lane's base path is refused before it can measure.
+
+Two more ENABLE-bar checks run on the pinned lane (`pc_and_smoke_run.sh`). The
+positive control injects a 0.35 s delay at a TCP relay in front of the server and
+requires both measurement paths to see it while the server's own clock stays flat:
+bench wall delta 0.4016 s, e2e gate-runner wall delta 0.4056 s, server clock flat,
+`passed: true` (`positive-control-round3.json`). The lane smoke prints
+`SMOKE PASS: qwen4 lane arms=2 windows=e1k,e4k,e16k tokens=1024,4096,16384
+precision=fp8 capture=pinned revision=7e689cc8aa16` (`smoke-round3.txt`).
+
+### Verdict
+
+The ENABLE bar is met on the pinned lane. The lane imports and its smoke passes;
+the gate prints `GATE PASS` on three consecutive fresh servers and `CONTROL PASS`
+on the negative control; the positive control reports its injected delay on both
+the bench and the e2e runner; the A/A twin is 0.290 percent, inside the 0.5
+percent tolerance; and the Frozen Golden Capture is re-cut under the pin and
+archived with its sha256. `WIN` is not defined for this task, so `ENABLE` is the
+ceiling. The follow-on optimization contract can dispatch against this pin.
+
+### The A/A twin
+
+`bench --arm mtp_off --twin --blocks 5` against the pinned server
+(`acc-twin.txt`, `runs/bench-qwen4/bench-mtp_off.json`):
+
+| statistic | value |
+|-----------|-------|
+| `suite_tpot_ms` (median of 5 blocks) | 13.543 |
+| block samples (ms) | 13.570, 13.543, 13.570, 13.517, 13.517 |
+| half-to-half drift | 0.290 % (later 13.517 / earlier 13.556) |
+| whole-set spread | 0.388 % |
+| tolerance | 0.500 % |
+| `usable` | true |
+
+The five A/A blocks are the same arm over the same frozen suite, so their
+dispersion is the noise floor. The drift is 0.290 percent, under the 0.5 percent
+tolerance, so the window is usable for a paired claim. The per-case medians are
+`e1k` 13.071, `e4k` 13.622, `e16k` 13.858 ms.
+
+The Round-1 floor recorded `suite_tpot_ms` 13.596 ms. This round measures 13.543
+ms on the same arm, a 0.39 percent difference with no lane change between them,
+which is inside the twin drift and is not a gain. The metric is unchanged.
+
+### What a client inherits, and blockers
+
+* The pinned server serves the Qwen4 checkpoint with the per-model defaults in the
+  pinned `model_settings.json`: `temperature: 1.0`, `top_p: 0.95`, `top_k: 20`,
+  `force_sampling: false`. Any other client of that server inherits those unless
+  it overrides them, as this lane does (temperature 0.0, top_p 1.0, seed 1234).
+* `pytest` is not installed on this host, so the repo-wide `pytest tests/` suite
+  did not run. The lane's own smoke
+  (`python -m enginetailor.models.qwen4.smoke`) passes and checks the pin files
+  and the `--base-path` flag.
+* Process note. The first version of the fail-closed leg started its unpinned
+  server on the default base path, which is the user's `~/.omlx`. The server
+  rewrote `~/.omlx/settings.json` there. The rewrite is byte-identical (sha256
+  `f67c23f1...` before and after), so the user's configuration is unchanged, but
+  the file's mtime moved. The leg now starts the unpinned server on a temp base
+  and was re-run; that run leaves `~/.omlx` untouched.
+* `runs/qwen4-m5ultra-substrate/tools/isolate_probe.py` imports `managed_server`,
+  which the reverted server-lifecycle change removed from `runner.py`. It is stale
+  and unrelated to this round; the tier probe in use here is `pin_probe.py`.

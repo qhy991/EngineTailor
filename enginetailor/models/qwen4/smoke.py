@@ -64,10 +64,27 @@ def main() -> int:
                 "ENGINETAILOR_QWEN4_PORT": str(contracts.DEFAULT_PORT),
             }
         )
-        argv = contracts.server_argv(runtime)
-        for required in ("serve", "--model-dir", "--headless", "--no-cache"):
+        argv = contracts.server_argv(runtime, install_pin=False)
+        for required in ("serve", "--model-dir", "--headless", "--no-cache", "--base-path"):
             if required not in argv:
                 raise RuntimeError(f"server command is missing {required!r}")
+
+        # The settings pin is part of the contract too: a drifted settings.json or
+        # model_settings.json would change what the served path produces, so the
+        # smoke verifies both source files against their pinned content addresses.
+        pin_dir = contracts.omlx_pin_dir()
+        for name, digest in (
+            (contracts.OMLX_SETTINGS_PIN_FILENAME, contracts.OMLX_SETTINGS_PIN_SHA256),
+            (contracts.OMLX_MODEL_SETTINGS_PIN_FILENAME, contracts.OMLX_MODEL_SETTINGS_PIN_SHA256),
+        ):
+            source = pin_dir / name
+            if not source.is_file():
+                raise RuntimeError(f"the oMLX settings pin is missing: {source}")
+            actual = contracts.sha256_file(source)
+            if actual != digest:
+                raise RuntimeError(f"oMLX pin {name} SHA-256 mismatch: {actual} != {digest}")
+        if contracts.expected_tier_line() != f"{contracts.OMLX_PINNED_GUARD_TIER} (guard off)":
+            raise RuntimeError("the pinned guard tier line changed")
 
         # The capture pin is allowed to be a placeholder: the gate fails closed
         # on it, but a structural smoke must still run while the capture is being

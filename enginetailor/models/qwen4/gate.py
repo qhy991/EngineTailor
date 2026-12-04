@@ -318,6 +318,9 @@ def execute(negative_control: bool = False, cases: Sequence[str] | None = None) 
     capture = contracts.load_capture()
     runtime = contracts.runtime_from_env()
     server = Server(runtime)
+    # The pinned settings are checked before the expensive checkpoint hash: a
+    # server on an unpinned oMLX configuration is the cheapest thing to fail on.
+    pinned = contracts.verify_settings_pin()
 
     host = _host_facts()
     model_id = contracts.CHECKPOINT.model_id
@@ -354,6 +357,7 @@ def execute(negative_control: bool = False, cases: Sequence[str] | None = None) 
         "provenance": provenance,
         "capture": {"path": str(contracts.capture_path()), "sha256": contracts.CAPTURE_SHA256},
         "draft": draft,
+        "pinned_runtime": pinned,
         "scoring": "positional top-1 agreement against the frozen capture",
         "windows": {
             window["id"]: {"declared_tokens": window["tokens"]}
@@ -432,6 +436,9 @@ def write_capture_main(out_path: Path | None) -> int:
     runtime = contracts.runtime_from_env()
     server = Server(runtime)
     model_id = contracts.CHECKPOINT.model_id
+    # The capture is re-cut under the same pin the gate checks, so the artifact
+    # and the served runtime it anchors are the same configuration.
+    pinned = contracts.verify_settings_pin()
     served = server.served_model_ids()
     if model_id not in served:
         raise RuntimeError(
@@ -445,6 +452,7 @@ def write_capture_main(out_path: Path | None) -> int:
             "mode": "write-capture",
             "capture_path": str(path),
             "capture_sha256": digest,
+            "pinned_runtime": pinned,
             "source_file": payload["source"]["file"],
             "source_sha256": payload["source"]["sha256"],
             "windows": {
