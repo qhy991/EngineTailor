@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "read_only": true,
+  "files": [
+    {
+      "path": "$ET_DATA_ROOT/EngineTailor-worktrees/archive-main/runs/clef-whole-forward-explore-r1/RESULT.md",
+      "sha256": "94eba2e8947ad1eb23491888c7caf934c3d65dedc4ebca63c79d76f29f677a68"
+    },
+    {
+      "path": "$ET_DATA_ROOT/EngineTailor-worktrees/archive-main/runs/clef-gdn-geometry-explore-r2/RESULT.md",
+      "sha256": "6e6f928ff39b94ab83710f21fec146ab7d453b70f7794b295088b25de4900e17"
+    },
+    {
+      "path": "$ET_DATA_ROOT/EngineTailor-worktrees/archive-main/runs/clef-projection-dense-explore-r3/RESULT.md",
+      "sha256": "ae5c540e197d1b04c055cb46061cddd0034b53ef6470ffc9b4205beb42fce3ac"
+    },
+    {
+      "path": "$ET_DATA_ROOT/EngineTailor-worktrees/archive-main/runs/clef-reference-order-control-r4/RESULT.md",
+      "sha256": "f3c9d549f4604ca98d2a6e76057fe8d5453bfeb93ebb65ac55c70d7ea2e3acfe"
+    },
+    {
+      "path": "$ET_DATA_ROOT/EngineTailor-worktrees/archive-main/runs/clef-whole-forward-ready-r5/RESULT.md",
+      "sha256": "7875d6ed86b1e77b8d63aa81c2359a0befea970053f5fc4516971d5addf5fcb0"
+    },
+    {
+      "path": "$ET_DATA_ROOT/EngineTailor-worktrees/archive-main/runs/clef-whole-forward-evaluation-r6/RESULT.md",
+      "sha256": "e9c4093dcb44a2a061091e4808523612d82995ad310b09f27c169d4c25a002d3"
+    },
+    {
+      "path": "$ET_DATA_ROOT/EngineTailor-worktrees/archive-main/runs/clef-reuse-frontier-audit-r7/RESULT.md",
+      "sha256": "057a46019fd6a3a2e4d3a7a5ac01ac8090cfc44d27ea129e8e498bb515f58cf7"
+    },
+    {
+      "path": "$ET_DATA_ROOT/EngineTailor-worktrees/archive-main/runs/clef-mlp-gateup-fusion-r8/RESULT.md",
+      "sha256": "103892a4bc6cf30388969d40423047eefad6bd36567f5e07a6617041a4186252"
+    },
+    {
+      "path": "$ET_DATA_ROOT/EngineTailor-worktrees/archive-main/runs/clef-gdn-ab-fusion-r9/RESULT.md",
+      "sha256": "f235a3563f46d91e8a3d5bf7c21f12e7742906d7b53b97d792ccd7437941aa9e"
+    },
+    {
+      "path": "$ET_DATA_ROOT/EngineTailor-worktrees/archive-main/runs/clef-accepted-path-profile-r10/RESULT.md",
+      "sha256": "8ac05bdc47e555c67bad07766172d5b34c6d37a3d11dc6f7fcd42240074a3df4"
+    },
+    {
+      "path": "$ET_DATA_ROOT/EngineTailor-worktrees/archive-main/campaigns/clef-flash9b-m1pro-mlx-12h-20261010/original/manifest.json",
+      "sha256": "fdc9b01dcc413703664a1ab795ef2bbd5144dda8e04d37f179c6813ccf482a96"
+    },
+    {
+      "path": "$ET_DATA_ROOT/EngineTailor-worktrees/archive-main/campaigns/clef-flash9b-m1pro-mlx-12h-20261010/bootstrap/aa-calibration.json",
+      "sha256": "48f614ef391a3699d6fb6cb9f48db31cbb421a6ce3480dfaa3ffc5addc6ad8e4"
+    },
+    {
+      "path": "$ET_DATA_ROOT/EngineTailor-worktrees/archive-main/campaigns/clef-flash9b-m1pro-mlx-12h-20261010/bootstrap/stock-profile.json",
+      "sha256": "eeaddc9c5c18ffe1a7d30ac7e3be1c3887a4b63ebaf1af43141e1c62a12e099b"
+    }
+  ]
+}
