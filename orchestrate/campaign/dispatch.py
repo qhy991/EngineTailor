@@ -446,7 +446,11 @@ def validate_task_contract(st, task_path: Path, *, gate_source_commit: str | Non
             "recipe_ids may be `none` only for a v1 autonomous "
             "manager/worker-generated direction"
         )
-    if "{{" in text or "}}" in text:
+    # A bare `}}` is not a placeholder: the required single-line
+    # workload_coverage JSON closes nested objects, so `}}` appears in every
+    # valid v1 task. An unfilled marker always carries `{{`, and front matter
+    # is checked field by field above.
+    if "{{" in text:
         raise RuntimeError("task still contains unfilled {{placeholders}}")
     if not has_explicit_acceptance_rule(fm["win_bar"]):
         raise RuntimeError(
