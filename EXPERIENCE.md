@@ -1230,3 +1230,13 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-12-05T06:47:59Z campaign-merge **qwen4-native-moe-expert-gather** [STOP] gate=PASS suite_tpot_ms 10.871->10.871 — Three bit-exact MoE structural candidates (one-expert-view expert binds, mx.compile-fused routed SwiGLU, router-rows critical-path shortening) all measured null
 
 - 2026-12-05T07:51:59Z campaign-merge **qwen4-native-hc-msl-confirm** [ENABLE] gate=PASS suite_tpot_ms 10.881->10.705 — Rung 6 reproduces as a real, stable, strictly-positive decode gain against the accepted tip (5/5 blocks in each of two sessions, -1.35% median suite_tpot_ms, bi
+
+- 2026-12-05T13:36:18Z campaign-merge **qwen4-native-hc-megakernel** [WIN] gate=PASS suite_tpot_ms 10.717->9.433 — Bit-exact 3-launch HC megakernel (QWEN4_OPT_HC_MEGAKERNEL, default ON, commit 362ac320) cuts suite_tpot_ms from 10.717 -> 9.433 ms (-1.278 ms / -11.95% vs tip 8
+
+- 2026-12-05T14:51:15Z campaign-merge **qwen4-native-mxfp8-gather-swiglu** [ENABLE] gate=PASS suite_tpot_ms 9.416->8.982 — Exact MLX v0.32.4 transcription of MXFP8 fp_qmv_fast_impl with fused BF16 SwiGLU epilogue (nsg2_rps1, 2048 TGs, 2 rows/SG, zero-copy offset-0 expert view) reduc
+
+- 2026-12-05T15:39:14Z campaign-merge **qwen4-native-moe-down-combine** [ENABLE] gate=PASS — RESULT: `qwen4-native-moe-down-combine` — **ENABLE** (`8.985 -> 8.750 ms`, `-0.235 ms` / `-2.62%` vs tip `41f75e14`, `-35.39%` vs oMLX `13.543 ms`)
+
+- 2026-12-05T15:59:12Z campaign-merge **qwen4-native-down-combine-confirm** [ENABLE] gate=PASS suite_tpot_ms 8.976->8.754 — Confirmed recovered MXFP8 down_proj + shared expert + combine fusion (strategic_merge=true ENABLE): 8.976 -> 8.754 ms (-0.233 ms / -2.59% paired median, 5/5 blo
+
+- 2026-12-05T20:02:16Z campaign-merge **qwen4-native-dense-quant-optin** [ENABLE] gate=PASS suite_tpot_ms 8.755->7.107 — Owner-authorized opt-in M=1 affine W8 quantization (QWEN4_DENSE_QUANT=off|w8, default off, cat_g128) over the 30L GDN + 10L QSA projections cuts suite_tpot_ms 8
