@@ -13,6 +13,11 @@ every rung verified bit-exact (384/384 = 100.000% top-1 against qwen4-capture.js
    oMLX fused softmax_topk_row + fused_moe_combine.
 5. Scheduling: configurable _EAGER_DISPATCH cadence under 1-token async lookahead.
 
+Round 2 (this task) adds Rung 6 (`QWEN4_OPT_HC_MSL`): one Metal launch per
+Hyper-Connection site for the deferred residual write plus its FP32 cast
+(replacing two elementwise dispatches), with MLX's own `mx.fast.rms_norm`
+kept in the compiled tail so the norm's reduction order is never reimplemented.
+
 Every rung has an explicit environment kill-switch (default ON).
 """
 
@@ -48,6 +53,14 @@ def _flag(name: str, default: bool = True) -> bool:
     if raw is None or not raw.strip():
         return default
     return raw.strip().lower() not in {"0", "false", "no", "off"}
+
+
+# Runtime switch for Rung 2b, the one-Metal-launch HC residual write
+# (`QWEN4_OPT_HC_MSL`, default ON). Initialised from the environment at import
+# time; `native_bench --arm-mode hc_msl` flips it per interleaved A/B block so
+# both arms share one weight-resident process. This is the ONLY switch the A/B
+# changes -- every other rung stays exactly as installed in both arms.
+HC_MSL_ENABLED: bool = _flag("QWEN4_OPT_HC_MSL", True)
 
 
 # ---------------------------------------------------------------------------
@@ -134,11 +147,174 @@ def _install_gdn_opt(lm) -> int:
 # ---------------------------------------------------------------------------
 # Rung 2: BF16 Hyper-Connections (81 sites): compiled exact deferred write +
 #         mx.fast.rms_norm + 2-in-1 down+inject GEMV + zero-cost slice views
+#
+# Rung 2b (`QWEN4_OPT_HC_MSL`, default ON): the deferred write
+# `written = bf16(hyper_input + bf16(branch * gate))` and the FP32 `y =
+# float32(written)` cast in ONE Metal launch per site instead of MLX's
+# elementwise write plus cast. Both BF16 roundings are reproduced exactly
+# (product rounded to BF16 first, then the sum), so `written` is bit-identical
+# and `y` is the exact FP32 image of it; the grouped RMS norm, scale and
+# rounding stay with MLX (`mx.fast.rms_norm` in the compiled tail) so no
+# reduction order is reimplemented. `_HC_NORM_THREADS` = 1024 (one 1024-thread
+# threadgroup per HC stream, two elements per thread); 64 was 0.48 ms SLOWER and
+# 256 was neutral, so the win is occupancy of this elementwise launch.
+# Measured (5-block interleaved AB/BA, `native_bench --paired-ab --blocks 5`):
+# `suite_tpot_ms` 10.881 -> 10.704 ms (-0.177 ms, -1.63%), 5/5 blocks won,
+# block spread 0.14%, `e1k` 10.434 -> 10.265, `e4k` 11.002 -> 10.802,
+# `e16k` 11.209 -> 11.040 ms, 384/384 = 100.000% top-1, peak memory unchanged.
+#
+# VERDICT (Rung 2b-full, the write+norm+scale variant, DEFAULT OFF, proposed
+# and rejected): a single kernel doing write + grouped RMS norm + FP32 scale +
+# BF16 rounding (replacing three dependent dispatches) failed to reproduce
+# `mx.fast.rms_norm`'s FP32 reduction order. Its sum matched on 6/6 random
+# tensors at NT=64/128 but only on ~186/200 harder trials at NT=256, so the
+# 1-ULP drift in a few `normed` elements propagated unrounded into `mixed` and
+# flipped tokens: `gate_native` fell to 10.2% top-1. Rejected; the exact
+# `mx.fast.rms_norm` thread/simd mapping must be transcribed before a
+# write+norm megakernel can be exact (see RESULT.md). The surviving Rung 2b
+# above keeps MLX's norm, so it is exact by construction.
 # ---------------------------------------------------------------------------
 
-def _make_hc_compiled(hc_count: int, hidden_size: int, hc_lowrank: int, eps: float):
+_HC_NORM_THREADS = 1024
+
+_HC_NORM_KERNELS: dict[tuple[int, int, int, int], Any] = {}
+
+_HC_NORM_HEAD = r"""
+    const uint g = threadgroup_position_in_grid.y;
+    const uint t = thread_index_in_threadgroup;
+    constexpr int PER = HH / NT;
+    for (int i = 0; i < PER; ++i) {
+        const int k = int(t) + i * int(NT);
+        const float hf = float(hin[(size_t)g * HH + k]);
+        {YWRITE}
+        yn[(size_t)g * HH + k] = yv;
+    }
+"""
+
+_WRITE_BLOCK = (
+    "const float br = float(brn[k]);\n"
+    "        const float gt = float(gte[g]);\n"
+    "        const bfloat16_t prod = bfloat16_t(br * gt);\n"
+    "        const bfloat16_t wr = bfloat16_t(hf + float(prod));\n"
+    "        won[(size_t)g * HH + k] = wr;\n"
+    "        const float yv = float(wr);"
+)
+_NOWRITE_BLOCK = "const float yv = hf;"
+
+
+def _hc_norm_source(write: bool) -> str:
+    return _HC_NORM_HEAD.replace("{YWRITE}", _WRITE_BLOCK if write else _NOWRITE_BLOCK)
+
+
+def _hc_norm_kernel(hc_count: int, hidden_size: int, write: bool):
+    key = (hc_count, hidden_size, _HC_NORM_THREADS, int(write))
+    kernel = _HC_NORM_KERNELS.get(key)
+    if kernel is None:
+        names = (["won"] if write else []) + ["yn"]
+        kernel = mx.fast.metal_kernel(
+            name=f"omlx_qwen4_hc_norm_{hc_count}_{hidden_size}_{_HC_NORM_THREADS}_{int(write)}",
+            input_names=["hin", "brn", "gte", "scl", "eps"],
+            output_names=names,
+            source=_hc_norm_source(write),
+        )
+        _HC_NORM_KERNELS[key] = kernel
+    return kernel
+
+
+def _make_hc_compiled(
+    hc_count: int,
+    hidden_size: int,
+    hc_lowrank: int,
+    eps: float,
+    dtype: Any = mx.bfloat16,
+):
+    """Build both HC variants and return ``(stock_fns, msl_fns)``.
+
+    ``stock_fns`` is the Rung 2 path: the deferred write and its FP32 cast are
+    MLX elementwise dispatches inside one ``mx.compile`` graph. ``msl_fns`` is
+    Rung 2b / ``QWEN4_OPT_HC_MSL``: the same deferred write (both BF16 roundings
+    reproduced exactly -- product rounded to BF16 first, then the sum) and its
+    FP32 cast run as ONE custom Metal launch per HC site. Both keep MLX's
+    ``mx.fast.rms_norm`` (grouped RMS norm + FP32 scale + BF16 rounding) in
+    their compiled tail, so the norm's reduction order is never reimplemented
+    and ``msl_fns`` is bit-exact by construction.
+
+    Both variants are built here (once per ``(hc_count, hidden, lowrank, eps,
+    dtype)``) so that the paired A/B can select between them at call time
+    through the module-level ``HC_MSL_ENABLED`` -- one model load, shared
+    weights, and the arms differ only in which tuple ``_fast_hc_call`` invokes.
+    """
     width = hc_count * hidden_size
 
+    # --- Rung 2b (`QWEN4_OPT_HC_MSL`): one Metal launch for write + FP32 cast ---
+    eps_arr = mx.array([float(eps)], dtype=mx.float32)
+    kern_w = _hc_norm_kernel(hc_count, hidden_size, True)
+    kern_n = _hc_norm_kernel(hc_count, hidden_size, False)
+
+    def _stage(hyper_input, branch, gate, norm_scale_fp32, write):
+        kernel = kern_w if write else kern_n
+        kwargs = dict(
+            inputs=[hyper_input, branch, gate, norm_scale_fp32, eps_arr],
+            template=[("HH", hidden_size), ("NT", _HC_NORM_THREADS)],
+            grid=(_HC_NORM_THREADS, hc_count, 1),
+            threadgroup=(_HC_NORM_THREADS, 1, 1),
+        )
+        if write:
+            outs = kernel(
+                output_shapes=[(1, 1, width), (1, 1, width)],
+                output_dtypes=[dtype, mx.float32],
+                **kwargs,
+            )
+            return outs[0], outs[1]
+        y32 = kernel(
+            output_shapes=[(1, 1, width)],
+            output_dtypes=[mx.float32],
+            **kwargs,
+        )[0]
+        return None, y32
+
+    @mx.compile
+    def _msl_tail_inj(y32, norm_scale_fp32, w_in, w_up):
+        y = y32.reshape(1, 1, hc_count, hidden_size)
+        normed = (mx.fast.rms_norm(y, None, eps) * norm_scale_fp32).reshape(1, 1, width).astype(dtype)
+        combined = normed @ w_in.T
+        mix = nn.silu(combined[..., :hc_lowrank] / hc_count)
+        mix = mx.sigmoid(mix @ w_up.T).reshape(1, 1, hc_count, hidden_size)
+        streams = normed.reshape(1, 1, hc_count, hidden_size)
+        mixed = mx.mean(mix * streams, axis=-2)
+        inj = 2 * mx.sigmoid(combined[..., hc_lowrank:] / hc_count)
+        return mixed, inj
+
+    @mx.compile
+    def _msl_tail_mixer(y32, norm_scale_fp32, w_down, w_up):
+        y = y32.reshape(1, 1, hc_count, hidden_size)
+        normed = (mx.fast.rms_norm(y, None, eps) * norm_scale_fp32).reshape(1, 1, width).astype(dtype)
+        mix = nn.silu((normed @ w_down.T) / hc_count)
+        mix = mx.sigmoid(mix @ w_up.T).reshape(1, 1, hc_count, hidden_size)
+        streams = normed.reshape(1, 1, hc_count, hidden_size)
+        return mx.mean(mix * streams, axis=-2)
+
+    def _msl_write_and_inj(hyper_input, branch, gate, norm_scale_fp32, w_in, w_up):
+        written, y32 = _stage(hyper_input, branch, gate, norm_scale_fp32, True)
+        mixed, inj = _msl_tail_inj(y32, norm_scale_fp32, w_in, w_up)
+        return mixed, written, inj
+
+    def _msl_nowrite_inj(hyper_input, norm_scale_fp32, w_in, w_up):
+        _, y32 = _stage(hyper_input, hyper_input, hyper_input, norm_scale_fp32, False)
+        mixed, inj = _msl_tail_inj(y32, norm_scale_fp32, w_in, w_up)
+        return mixed, inj
+
+    def _msl_write_mixer(hyper_input, branch, gate, norm_scale_fp32, w_down, w_up):
+        written, y32 = _stage(hyper_input, branch, gate, norm_scale_fp32, True)
+        return _msl_tail_mixer(y32, norm_scale_fp32, w_down, w_up), written
+
+    def _msl_nowrite_mixer(hyper_input, norm_scale_fp32, w_down, w_up):
+        _, y32 = _stage(hyper_input, hyper_input, hyper_input, norm_scale_fp32, False)
+        return _msl_tail_mixer(y32, norm_scale_fp32, w_down, w_up)
+
+    msl_fns = (_msl_write_and_inj, _msl_nowrite_inj, _msl_write_mixer, _msl_nowrite_mixer)
+
+    # --- Rung 2 (stock): write + cast as elementwise dispatches in one graph ---
     @mx.compile
     def _write_and_inj(hyper_input, branch, gate, norm_scale_fp32, w_in, w_up):
         written = hyper_input + (branch[..., None, :] * gate[..., None]).reshape(1, 1, width)
@@ -183,7 +359,8 @@ def _make_hc_compiled(hc_count: int, hidden_size: int, hc_lowrank: int, eps: flo
         streams = normed.reshape(1, 1, hc_count, hidden_size)
         return mx.mean(mix * streams, axis=-2)
 
-    return _write_and_inj, _nowrite_inj, _write_mixer, _nowrite_mixer
+    stock_fns = (_write_and_inj, _nowrite_inj, _write_mixer, _nowrite_mixer)
+    return stock_fns, msl_fns
 
 
 def _install_hc_opt(lm) -> int:
@@ -202,9 +379,10 @@ def _install_hc_opt(lm) -> int:
                 and hyper_input.shape[0] == 1
                 and hyper_input.shape[1] == 1
             ):
-                sc_, w_in_, w_up_, has_inj_, width_, dt_, fns_ = plan
+                sc_, w_in_, w_up_, has_inj_, width_, dt_, fns_pair_ = plan
                 if hyper_input.dtype == dt_ and hyper_input.shape[2] == width_:
                     STATS["hc_calls"] += 1
+                    fns_ = fns_pair_[1] if HC_MSL_ENABLED else fns_pair_[0]
                     fn_wi, fn_nwi, fn_wm, fn_nwm = fns_
                     if write is not None:
                         branch, gate = write
@@ -245,9 +423,11 @@ def _install_hc_opt(lm) -> int:
         eps = float(mod.hc_norm.eps)
         width = hc_count * hidden
 
-        key = (hc_count, hidden, lowrank, eps)
+        key = (hc_count, hidden, lowrank, eps, dtype)
         if key not in fn_cache:
-            fn_cache[key] = _make_hc_compiled(hc_count, hidden, lowrank, eps)
+            # Both the stock and the Rung 2b (MSL) variants are built here;
+            # `_fast_hc_call` selects between them at call time via HC_MSL_ENABLED.
+            fn_cache[key] = _make_hc_compiled(hc_count, hidden, lowrank, eps, dtype=dtype)
 
         scale_fp32 = (1.0 + mod.hc_norm.weight.astype(mx.float32)).reshape(1, 1, hc_count, hidden)
         if has_inject:
@@ -613,6 +793,11 @@ def _install_attn_opt(lm) -> int:
 def apply_fast_decode_opts(lm) -> dict[str, Any]:
     """Install all enabled Qwen4 native fast-decode rungs on ``lm``."""
     from . import language as q4lang
+
+    # Re-read the Rung 2b switch from the environment at install time; the A/B
+    # harness may override it per block afterwards without re-installing.
+    global HC_MSL_ENABLED
+    HC_MSL_ENABLED = _flag("QWEN4_OPT_HC_MSL", True)
 
     applied: dict[str, Any] = {}
     if _flag("QWEN4_OPT_PLE", True):
