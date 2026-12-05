@@ -40,10 +40,10 @@ Every task in this campaign MUST transfer proven Inkling-2-Mini M5 Ultra lessons
 
 - **Launch profile:** Always source `~/.config/enginetailor/qwen4-native-launch.sh` (binds `~/.config/enginetailor/agent-pool-qwen4.json`).
 - **Tiered model routing (cost-controlled):**
-  - Manager / campaign planner: `agy-neon` (`gemini-4-neon:high`) — NEVER default to `opus-5-5[1m]:xhigh`.
+  - Manager / campaign planner: `minimax-m4` (`infini-ai/minimax-m4:high`, via local magpie gateway).
   - Default worker (profiling, Python/MLX/compile cuts, benchmarking, docs): `flash` (`infini-ai/deepseek-v4.1-flash:high`).
   - Mid-tier worker (complex graph/MTP orchestration): `minimax-m4` (`infini-ai/minimax-m4:high`).
-  - Escalation-only (custom bit-exact Metal MSL kernels): `opus-high` (`claude-opus-5-5[1m]:high`, NEVER `xhigh`).
+  - Hard-kernel escalation worker (custom bit-exact Metal MSL / NAX kernels): `agy-neon` (`agy / gemini-4-neon:high`) FIRST; `opus-high` (`claude-opus-5-5[1m]:high`, NEVER `xhigh`) only as last-resort fallback.
   - Lightweight subagents: `naive-flash` / `naive-lite`.
 - **Workflow discipline:** Single-worker direct `spawn` serialized on `/tmp/enginetailor-metal.lock` (`max_parallel_workers=1`). Do NOT invoke multi-agent HMZ loops. Always run a fast 1-block exact screen (`~20s`) before spending GPU time on 5-block paired AB/BA + `gate_native` + `--negative-control`.
 - **Budget & safety:** `max_tasks=12`, `max_wall_hours=8`, `peak_memory <= 72 GB`, zero swap growth, `GATE PASS` (384/384 >= 98.0%, target 100.0%) + `CONTROL PASS` required for every candidate.

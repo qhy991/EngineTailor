@@ -30,7 +30,7 @@ optimization_intake_sha256: "ce2f6f15f2b606aa3733340e4a1dac64c8b6680b30ae2b55245
 ecosystem_candidate_ids: "none"
 win_bar: "ENABLE = native_smoke SMOKE PASS + gate_native GATE PASS (target 384/384 = 100.0%, floor >= 98.0%) + CONTROL PASS (50.0%) + 5/5 paired AB/BA blocks won with drift <= 0.5% and zero swap growth. WIN = ENABLE plus >= 5% reduction in suite_tpot_ms below the Round-1 anchor 10.881 ms (target <= 10.33 ms, stretch <= 9.50 ms, >= 30% faster than oMLX 13.543 ms)."
 headroom_citation: "Round-1 post-opt profile (runs/qwen4-native-r1-inkling-transfer/RESULT.md) places native decode at 10.881 ms vs ~5.3 ms warm byte floor (1088.7 GB/s): HC 81 sites = 18.29 ms sync vs 0.63 ms byte floor (1.5-2.5 ms recoverable via bit-exact Metal fusion); GDN 30 layers = 8.15 ms sync vs 1.97 ms floor (0.8-1.2 ms recoverable via bit-exact grouped BF16 GEMV); MoE 40 layers = 9.25 ms sync vs 1.20 ms floor (0.5-1.0 ms recoverable via shared-expert+combine fusion); QSA 10 layers = 3.73/5.99 ms sync vs 0.45 ms floor (0.4-0.8 ms recoverable via BF16 4-proj prologue + dense_sdpa_gate + sparse indexer/SDPA)."
-budget_limit: "one worker (flash default, opus-high escalation only for MSL kernels), <= 6h wall, <= 4 bounded kernel candidates; 1-block exact screen before 5-block paired AB/BA. Bar missed within budget -> record STOP in RESULT.md."
+budget_limit: "one worker (flash default, agy-neon primary escalation for custom MSL kernels, opus-high last resort only), <= 6h wall, <= 4 bounded kernel candidates; 1-block exact screen before 5-block paired AB/BA. Bar missed within budget -> record STOP in RESULT.md."
 gate_module: enginetailor.models.qwen4.gate_native
 gate_command: "ENGINETAILOR_PREFILL_GEMM=fp8 python -m enginetailor.models.qwen4.gate_native --fp8-baseline-attr=omlx_qwen4_checkpoint_native_blockwise_fp8"
 precision: fp8
@@ -64,10 +64,10 @@ You MUST read and apply the following repository skills at the exact phase where
 This campaign enforces strict compute and token economy:
 
 1. **Agent Pool & Model Tiering (`~/.config/enginetailor/agent-pool-qwen4.json` via `source ~/.config/enginetailor/qwen4-native-launch.sh`):**
-   - **Manager / Planner:** `agy-neon` (`gemini-4-neon:high`) — never default to `opus-5-5[1m]:xhigh`.
+   - **Manager / Planner:** `minimax-m4` (`infini-ai/minimax-m4:high`, via local magpie gateway).
    - **Default Worker (profiling, MLX/Python graph cuts, benchmarking, reporting):** `flash` (`infini-ai/deepseek-v4.1-flash:high`).
    - **Mid-Tier Worker (complex graph orchestration / MTP verify state management):** `minimax-m4` (`infini-ai/minimax-m4:high`).
-   - **Escalation-Only (custom bit-exact MSL / Metal reduction-order kernels):** `opus-high` (`claude-opus-5-5[1m]:high`, **never `xhigh`**).
+   - **Hard-Kernel Escalation Worker (custom bit-exact MSL / Metal reduction-order kernels):** `agy-neon` (`agy / gemini-4-neon:high`) FIRST; `opus-high` (`claude-opus-5-5[1m]:high`, **never `xhigh`**) only as last-resort fallback.
    - **Lightweight Subagents (code search, log summarization):** `naive-flash` / `naive-lite`.
 2. **Lean Single-Worker Workflow:**
    - Run direct single-worker `spawn` (`max_parallel_workers=1`) serialized on `/tmp/enginetailor-metal.lock`.
@@ -99,7 +99,7 @@ Execute in strict ROI order; add an env kill-switch (`QWEN4_OPT_*`, default ON) 
 1. **Candidate K1 — Bit-Exact Metal Hyper-Connections Fusion (81 sites, #1 headroom: 1.5–2.5 ms):**
    - *Inkling-2 recipes:* `exact-fusion-copies-the-stock-reduction-order`, `exact-row-local-producer-consumer-fusion`, `exact-latency-fixes-for-tiny-gemv-kernels` (commit `6ae0af7a`).
    - *Design:* Copy MLX's exact `rms_norm` thread mapping, reduction order, and FP contraction mode (avoiding `hc_fused._kernel_write_norm`'s 1-ULP drift!) so `deferred_write + hc_norm + down_inject_gemv + up_gemv + mix_scale` collapses from ~7–8 launches/site to **1–2 Metal launches/site** with **0.0 bit diff** against `fast_decode` R3.
-   - *Model routing:* Escalate to `opus-high` (`claude-opus-5-5[1m]:high`) only when writing/verifying the custom MSL reduction-order kernel.
+   - *Model routing:* Escalate to `agy-neon` (`agy / gemini-4-neon:high`) FIRST when writing/verifying custom MSL reduction-order kernels; use `opus-high` only as last-resort fallback.
 
 2. **Candidate K2 — Bit-Exact Grouped Multi-Output BF16 GEMV for GDN `in_proj` (30 layers, 0.8–1.2 ms):**
    - *Inkling-2 recipes:* `exact-fp32-gemv-from-bf16-weight-copy` (commit `e90c4137`), `exact-gemv-wide-multivector-one-pass`, `exact-latency-fixes-for-tiny-gemv-kernels`.
