@@ -616,18 +616,25 @@ elif [[ "$WORKER" == "agy" ]]; then
     if printf '%s' "$pane" | grep -qi "trust this"; then
       tmux send-keys -t "$SESSION" Enter; continue
     fi
-    if printf '%s' "$pane" | grep -qiE "Antigravity|gemini-|claude-|bypass permissions|auto|/help|Type your message|ctrl\+c" &&
-       ! printf '%s' "$pane" | grep -qiE "Usage: agy|zsh:"; then
+    # Wait for the real agy TUI footer ("? for shortcuts") rather than matching
+    # the model flag echoed on the shell command line before agy finishes booting.
+    if printf '%s' "$pane" | grep -qF "? for shortcuts" &&
+       ! printf '%s' "$pane" | grep -qiE "Usage: agy|zsh:|Open the URL below in your browser|authorization code"; then
       ready=true; break
     fi
   done
   $ready || { echo "agy TUI not ready; attach: tmux attach -t $SESSION" >&2; exit 1; }
-  sleep 1
+  # Let gateway model discovery finish before pasting so agy does not clear the input box.
+  sleep 4
   tmux send-keys -t "$SESSION" -l "${GOAL_TEXT} ${DIRECTIVE}"
-  sleep 0.5
-  tmux send-keys -t "$SESSION" Enter
   sleep 1
   tmux send-keys -t "$SESSION" Enter
+  sleep 2
+  # Verify agy started processing; if prompt is still buffered, hit Enter once more.
+  pane_after="$(tmux capture-pane -t "$SESSION" -p)"
+  if ! printf '%s' "$pane_after" | grep -qiE "Thought for|Thinking|Explored|Ran |Running|esc to cancel|Model unavailable"; then
+    tmux send-keys -t "$SESSION" Enter
+  fi
   echo "spawned interactive agy (plain prompt)"
   echo "  model   : $MODEL (effort=${EFFORT:-omit})"
 else
