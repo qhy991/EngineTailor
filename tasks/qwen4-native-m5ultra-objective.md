@@ -42,7 +42,7 @@ Every task in this campaign MUST transfer proven Inkling-2-Mini M5 Ultra lessons
 - **Tiered model routing (cost-controlled):**
   - Manager / campaign planner: `agy-neon` (`gemini-4-neon:high`) — NEVER default to `opus-5-5[1m]:xhigh`.
   - Default worker (profiling, Python/MLX/compile cuts, benchmarking, docs): `flash` (`infini-ai/deepseek-v4.1-flash:high`).
-  - Mid-tier worker (complex graph/MTP orchestration): `kimi` (`infini-ai/kimi-k3:high`).
+  - Mid-tier worker (complex graph/MTP orchestration): `minimax-m4` (`infini-ai/minimax-m4:high`).
   - Escalation-only (custom bit-exact Metal MSL kernels): `opus-high` (`claude-opus-5-5[1m]:high`, NEVER `xhigh`).
   - Lightweight subagents: `naive-flash` / `naive-lite`.
 - **Workflow discipline:** Single-worker direct `spawn` serialized on `/tmp/enginetailor-metal.lock` (`max_parallel_workers=1`). Do NOT invoke multi-agent HMZ loops. Always run a fast 1-block exact screen (`~20s`) before spending GPU time on 5-block paired AB/BA + `gate_native` + `--negative-control`.

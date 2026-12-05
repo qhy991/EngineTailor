@@ -66,7 +66,7 @@ This campaign enforces strict compute and token economy:
 1. **Agent Pool & Model Tiering (`~/.config/enginetailor/agent-pool-qwen4.json` via `source ~/.config/enginetailor/qwen4-native-launch.sh`):**
    - **Manager / Planner:** `agy-neon` (`gemini-4-neon:high`) — never default to `opus-5-5[1m]:xhigh`.
    - **Default Worker (profiling, MLX/Python graph cuts, benchmarking, reporting):** `flash` (`infini-ai/deepseek-v4.1-flash:high`).
-   - **Mid-Tier Worker (complex graph orchestration / MTP verify state management):** `kimi` (`infini-ai/kimi-k3:high`).
+   - **Mid-Tier Worker (complex graph orchestration / MTP verify state management):** `minimax-m4` (`infini-ai/minimax-m4:high`).
    - **Escalation-Only (custom bit-exact MSL / Metal reduction-order kernels):** `opus-high` (`claude-opus-5-5[1m]:high`, **never `xhigh`**).
    - **Lightweight Subagents (code search, log summarization):** `naive-flash` / `naive-lite`.
 2. **Lean Single-Worker Workflow:**

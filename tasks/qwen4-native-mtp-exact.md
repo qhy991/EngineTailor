@@ -30,7 +30,7 @@ optimization_intake_sha256: "ce2f6f15f2b606aa3733340e4a1dac64c8b6680b30ae2b55245
 ecosystem_candidate_ids: "none"
 win_bar: "ENABLE = default mtp=off unchanged (384/384 GATE PASS) + opt-in QWEN4_MTP_DEPTH>0 achieves 384/384 = 100.000% token-identical greedy output (GATE PASS + CONTROL PASS) + 5/5 paired AB/BA blocks won with drift <= 0.5% and zero swap growth. WIN = ENABLE plus >= 10% effective suite_tpot_ms reduction below the single-token native anchor (target <= 8.5 ms effective TPOT, >= 37% faster than oMLX 13.543 ms)."
 headroom_citation: "Single-token decode is bounded by the 5.3 ms weight-streaming byte floor (~5.75 GB active weights @ 1088.7 GB/s). Inkling-2-Mini native commit 6dd82a4c (native-mtp-exact-verify-a) proved -15.9% exact TPOT win via exact multi-row speculative verify on M5 Ultra, and MiniCPM5-2B (speculative-acceptance-beats-the-bandwidth-wall) proved -24.4% exact decode win at width 4. Qwen4-35B-A3B-FP8 already ships a trained Qwen4ExpMTPModule (num_nextn_predict_layers=1) and partial row-exact verify scaffolding (_VERIFIER, row_exact_qmv) inside vendor/mlx_vlm/models/qwen4_exp/language.py."
-budget_limit: "one worker (kimi default for MTP state/verify orchestration, opus-high escalation only for multi-row exact MSL kernels), <= 8h wall, <= 3 depth/verify configurations (depth 1, 2, 3). Bar missed within budget -> record STOP in RESULT.md."
+budget_limit: "one worker (minimax-m4 default for MTP state/verify orchestration, opus-high escalation only for multi-row exact MSL kernels), <= 8h wall, <= 3 depth/verify configurations (depth 1, 2, 3). Bar missed within budget -> record STOP in RESULT.md."
 gate_module: enginetailor.models.qwen4.gate_native
 gate_command: "ENGINETAILOR_PREFILL_GEMM=fp8 python -m enginetailor.models.qwen4.gate_native --fp8-baseline-attr=omlx_qwen4_checkpoint_native_blockwise_fp8"
 precision: fp8
@@ -65,7 +65,7 @@ This campaign enforces strict compute and token economy:
 1. **Agent Pool & Model Tiering (`~/.config/enginetailor/agent-pool-qwen4.json` via `source ~/.config/enginetailor/qwen4-native-launch.sh`):**
    - **Manager / Planner:** `agy-neon` (`gemini-4-neon:high`) — never default to `opus-5-5[1m]:xhigh`.
    - **Default Worker (profiling, MLX/Python graph cuts, benchmarking, reporting):** `flash` (`infini-ai/deepseek-v4.1-flash:high`).
-   - **Mid-Tier Worker (complex graph orchestration / MTP verify state management):** `kimi` (`infini-ai/kimi-k3:high`).
+   - **Mid-Tier Worker (complex graph orchestration / MTP verify state management):** `minimax-m4` (`infini-ai/minimax-m4:high`).
    - **Escalation-Only (custom bit-exact MSL / Metal reduction-order kernels):** `opus-high` (`claude-opus-5-5[1m]:high`, **never `xhigh`**).
    - **Lightweight Subagents (code search, log summarization):** `naive-flash` / `naive-lite`.
 2. **Lean Single-Worker Workflow:**
