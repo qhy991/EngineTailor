@@ -1220,3 +1220,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-12-04T08:35:45Z campaign-merge **nax-attn-bf16-ceiling-c** [STOP] gate=FAIL attn_tflops_n111350 85.2->90.92 — All four TASK levers built and measured; only SLC-resident K-chunking (M4) moves the N=111350 cliff (+2-7% over hmajor, 1.12x K0 best) and it regresses at N=349
 
 - 2026-12-04T09:24:51Z campaign-merge **nax-attn-int8-full-a** [STOP] gate=FAIL attn_tflops_n111350 95.0->92.7 — Track-2 int8 P.V built and measured on hmajor; the hybrid (V1) and full-int8 (V2) kernels are 0.85-0.98x hmajor, and their P.V error is 4.5e-2..6.0e-2 (all moda
+
+- 2026-12-05T00:10:05Z campaign-archive **qwen4-m5ultra-optimization** [evidence-only] head=3978ae37 — Owner decision: landed 3978ae37 on main, moved 2.8 GB traces to external evidence with manifest, archived Stage A diagnostic before pivoting to in-tree native Qwen4 engine. (outcome not counted; directions unchanged)
