@@ -40,6 +40,7 @@ STATS: dict[str, int] = {
     "hc_calls": 0,
     "moe_calls": 0,
     "moe_mxfp8_swiglu_calls": 0,
+    "moe_down_combine_calls": 0,
     "ple_fp8_calls": 0,
 }
 
@@ -84,6 +85,18 @@ MXFP8_SWIGLU_VARIANT: str = (
     or "nsg2_rps1"
 )
 MXFP8_SWIGLU_USE_VIEW: bool = _flag("QWEN4_OPT_MXFP8_SWIGLU_VIEW", True)
+
+# Runtime switch for Rung 3c, the bit-exact MXFP8 down_proj gather +
+# shared expert + fused_moe_combine epilogue fusion (`QWEN4_OPT_MOE_DOWN_COMBINE`,
+# default ON). When disabled, falls back directly to Rung 3b (accepted tip
+# 41f75e14: MXFP8 gate_up + SwiGLU + stock down_proj + shared_swiglu +
+# shared_down + fused_moe_combine). `native_bench --arm-mode moe_down_combine`
+# toggles ONLY this flag per interleaved A/B block.
+MOE_DOWN_COMBINE_ENABLED: bool = _flag("QWEN4_OPT_MOE_DOWN_COMBINE", True)
+MOE_DOWN_COMBINE_VARIANT: str = (
+    os.environ.get("QWEN4_OPT_MOE_DOWN_COMBINE_VARIANT", "down_shared_combine_rps2").strip()
+    or "down_shared_combine_rps2"
+)
 
 
 # ---------------------------------------------------------------------------
@@ -950,7 +963,7 @@ def _install_moe_opt(lm) -> int:
         softmax_topk_eligible,
         softmax_topk_row,
     )
-    from .moe_fused import build_mxfp8_plan, routed_mxfp8_swiglu
+    from .moe_fused import build_mxfp8_plan, routed_mxfp8_down_combine, routed_mxfp8_swiglu
 
     cls = Qwen3_5MoeSparseMoeBlock
     if not getattr(cls, "_q4_fast_moe_patched", False):
@@ -975,6 +988,32 @@ def _install_moe_opt(lm) -> int:
                     scores = mx.take_along_axis(gates, inds, axis=-1)
                     if norm_topk_:
                         scores = scores / scores.sum(axis=-1, keepdims=True)
+
+                if (
+                    MOE_DOWN_COMBINE_ENABLED
+                    and MXFP8_SWIGLU_ENABLED
+                    and mxfp8_plan_ is not None
+                    and x.dtype == mx.bfloat16
+                ):
+                    fused_out = routed_mxfp8_down_combine(
+                        mxfp8_plan_,
+                        x,
+                        inds,
+                        scores,
+                        proj,
+                        w_sdown_,
+                        s1_,
+                        s2_,
+                        s3_,
+                        _moe_shared_swiglu,
+                        gate_up_variant=MXFP8_SWIGLU_VARIANT,
+                        down_variant=MOE_DOWN_COMBINE_VARIANT,
+                        use_view=MXFP8_SWIGLU_USE_VIEW,
+                    )
+                    if fused_out is not None:
+                        STATS["moe_mxfp8_swiglu_calls"] += 1
+                        STATS["moe_down_combine_calls"] += 1
+                        return fused_out
 
                 if MXFP8_SWIGLU_ENABLED and mxfp8_plan_ is not None and x.dtype == mx.bfloat16:
                     STATS["moe_mxfp8_swiglu_calls"] += 1
@@ -1294,10 +1333,11 @@ def apply_fast_decode_opts(lm) -> dict[str, Any]:
     """Install all enabled Qwen4 native fast-decode rungs on ``lm``."""
     from . import language as q4lang
 
-    # Re-read the Rung 2b/2c/3b switches from the environment at install time; the A/B
+    # Re-read the Rung 2b/2c/3b/3c switches from the environment at install time; the A/B
     # harness may override them per block afterwards without re-installing.
     global HC_MSL_ENABLED, HC_MEGAKERNEL_ENABLED, HC_MEGAKERNEL_VARIANT
     global MXFP8_SWIGLU_ENABLED, MXFP8_SWIGLU_VARIANT, MXFP8_SWIGLU_USE_VIEW
+    global MOE_DOWN_COMBINE_ENABLED, MOE_DOWN_COMBINE_VARIANT
     HC_MSL_ENABLED = _flag("QWEN4_OPT_HC_MSL", True)
     HC_MEGAKERNEL_ENABLED = _flag("QWEN4_OPT_HC_MEGAKERNEL", True)
     HC_MEGAKERNEL_VARIANT = (
@@ -1310,6 +1350,11 @@ def apply_fast_decode_opts(lm) -> dict[str, Any]:
         or "nsg2_rps1"
     )
     MXFP8_SWIGLU_USE_VIEW = _flag("QWEN4_OPT_MXFP8_SWIGLU_VIEW", True)
+    MOE_DOWN_COMBINE_ENABLED = _flag("QWEN4_OPT_MOE_DOWN_COMBINE", True)
+    MOE_DOWN_COMBINE_VARIANT = (
+        os.environ.get("QWEN4_OPT_MOE_DOWN_COMBINE_VARIANT", "down_shared_combine_rps2").strip()
+        or "down_shared_combine_rps2"
+    )
 
     applied: dict[str, Any] = {}
     if _flag("QWEN4_OPT_PLE", True):

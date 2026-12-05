@@ -52,6 +52,35 @@ VARIANTS: dict[str, tuple[int, int]] = {
     "nsg4_rps2": (4, 2),
 }
 
+# Seam 1 (down_proj + combine) and Seam 2 (down_proj + shared SwiGLU +
+# shared down_proj + combine) variants, selected via
+# ``QWEN4_OPT_MOE_DOWN_COMBINE_VARIANT``. All verified 50/50 random +
+# 280/280 hard-magnitude (40/40 at 1e-4, 1e-3, 1e-2, 0.05, 50, 100, 1000)
+# = 330/330 bit-exact ``uint16`` array_equal against tip 41f75e14 (including
+# E=256 boundary and duplicate experts):
+#   - ``down_shared_combine_rps2`` (DEFAULT, KEPT; Seam 2, RPS=2, 1024 TGs,
+#     9 SGs/TG = 288 threads): fuses MXFP8 down_proj (offset-0 view, removing
+#     40 forced 50-MB command-buffer flushes/token) + shared SwiGLU + shared
+#     down_proj + fused_moe_combine into 1 launch/layer (-120 launches/token);
+#     1-block paired screen vs tip 41f75e14: 8.981 -> 8.770 ms (-0.211 ms,
+#     +2.35%), 100.0% top-1 on e1k/e4k/e16k, 64.36 GB peak (+0.00 GB).
+#   - ``down_combine_rps2`` (KEPT ablation, non-default; Seam 1, RPS=2,
+#     1024 TGs, 8 SGs/TG = 256 threads): fuses MXFP8 down_proj (offset-0 view)
+#     + fused_moe_combine while leaving shared SwiGLU + shared down_proj
+#     separate (-40 launches/token, -40 CB flushes/token); 1-block paired
+#     screen: 8.984 -> 8.810 ms (-0.174 ms, +1.94%), 100.0% top-1; superseded
+#     by ``down_shared_combine_rps2``.
+#   - ``down_shared_combine_rps4`` (KEPT alternative, non-default; Seam 2,
+#     RPS=4, 512 TGs, 9 SGs/TG = 288 threads): half grid, double rows/SG;
+#     1-block paired screen: 8.985 -> 8.883 ms (-0.102 ms, +1.14%), 100.0%
+#     top-1; higher register pressure / coarser dual-die balance on g17d;
+#     superseded by ``down_shared_combine_rps2``.
+DOWN_COMBINE_VARIANTS: dict[str, tuple[str, int]] = {
+    "down_combine_rps2": ("seam1", 2),
+    "down_shared_combine_rps2": ("seam2", 2),
+    "down_shared_combine_rps4": ("seam2", 4),
+}
+
 _HEADER = r"""
 #include <metal_stdlib>
 #include <metal_simdgroup>
@@ -110,6 +139,38 @@ inline bfloat16_t mxfp8_exact_sigmoid_bf16(bfloat16_t x) {
 inline bfloat16_t mxfp8_exact_swiglu_bf16(bfloat16_t g, bfloat16_t u) {
   bfloat16_t silu_g = g * mxfp8_exact_sigmoid_bf16(g);
   return silu_g * u;
+}
+
+inline bfloat16_t moe_exact_combine_gate_bf16(bfloat16_t gate_val) {
+  const float g = float(gate_val);
+  const bfloat16_t e = bfloat16_t(1.0f + float(bfloat16_t(metal::precise::exp(metal::abs(g)))));
+  const bfloat16_t y = bfloat16_t(metal::precise::divide(1.0f, float(e)));
+  return g < 0.0f ? y : bfloat16_t(1.0f - float(y));
+}
+
+inline bfloat16_t moe_exact_combine_row_bf16(
+    const threadgroup bfloat16_t* part,
+    int row_offset,
+    int rps,
+    int top_k,
+    const device bfloat16_t* scores,
+    bfloat16_t shared_val,
+    bfloat16_t gate_val) {
+  bfloat16_t lane[8];
+  for (int l = 0; l < 8; ++l) {
+    lane[l] = bfloat16_t(0.0f);
+  }
+  for (int j = 0; j < top_k; ++j) {
+    const bfloat16_t p = bfloat16_t(float(part[j * rps + row_offset]) * float(scores[j]));
+    lane[j % 8] = bfloat16_t(float(p) + float(lane[j % 8]));
+  }
+  bfloat16_t acc = lane[0];
+  for (int l = 1; l < 8; ++l) {
+    acc = bfloat16_t(float(lane[l]) + float(acc));
+  }
+  const bfloat16_t s = moe_exact_combine_gate_bf16(gate_val);
+  const bfloat16_t sh = bfloat16_t(float(s) * float(shared_val));
+  return bfloat16_t(float(acc) + float(sh));
 }
 #pragma clang fp contract(on)
 """
@@ -180,7 +241,172 @@ _SOURCE = r"""
     }
 """
 
+_DOWN_COMBINE_SOURCE = r"""
+    constexpr int SIMD_SIZE = 32;
+    constexpr int VALUES_PER_THREAD = 8;
+    constexpr int BLOCK_SIZE = VALUES_PER_THREAD * SIMD_SIZE;
+    constexpr int SCALE_STEP_PER_THREAD = 32 / VALUES_PER_THREAD;
+
+    const uint simd_gid = simdgroup_index_in_threadgroup;
+    const uint simd_lid = thread_index_in_simdgroup;
+    const int out_row = int(threadgroup_position_in_grid.y) * RPS;
+    const int slot = int(simd_gid);
+
+    threadgroup bfloat16_t part[TOPK * RPS];
+
+    const size_t expert = size_t(rhs[slot]);
+    const size_t in_vec_size_w = size_t(K);
+    const size_t in_vec_size_g = size_t(K / 32);
+
+    const device uint8_t* ws = (const device uint8_t*)w
+        + expert * (size_t(N) * in_vec_size_w)
+        + size_t(out_row) * in_vec_size_w
+        + simd_lid * 8;
+    const device uint8_t* sc = scales
+        + expert * (size_t(N) * in_vec_size_g)
+        + size_t(out_row) * in_vec_size_g
+        + (simd_lid / SCALE_STEP_PER_THREAD);
+    const device bfloat16_t* xp = x_act + size_t(slot) * size_t(K) + simd_lid * VALUES_PER_THREAD;
+
+    thread float x_thread[VALUES_PER_THREAD];
+    thread float res[RPS] = {0};
+
+    for (int k = 0; k < K; k += BLOCK_SIZE) {
+      #pragma unroll
+      for (int i = 0; i < VALUES_PER_THREAD; i++) {
+        x_thread[i] = xp[i];
+      }
+      for (int row = 0; row < RPS; row++) {
+        const device uint8_t* wl = ws + size_t(row) * in_vec_size_w;
+        float s = dequantize_e8m0(sc[size_t(row) * in_vec_size_g]);
+        res[row] += mxfp8_qdot8(wl, x_thread, s);
+      }
+      ws += BLOCK_SIZE;
+      sc += BLOCK_SIZE / 32;
+      xp += BLOCK_SIZE;
+    }
+
+    for (int row = 0; row < RPS; row++) {
+      float v = simd_sum(res[row]);
+      if (simd_lid == 0) {
+        part[slot * RPS + row] = static_cast<bfloat16_t>(v);
+      }
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+
+    if (simd_gid == 0 && int(simd_lid) < RPS) {
+      const int r = int(simd_lid);
+      const int h = out_row + r;
+      out[h] = moe_exact_combine_row_bf16(
+          part, r, RPS, TOPK, scores, shared_down[h], gate[0]);
+    }
+"""
+
+_DOWN_SHARED_COMBINE_SOURCE = r"""
+    constexpr int SIMD_SIZE = 32;
+    constexpr int VALUES_PER_THREAD = 8;
+    constexpr int BLOCK_SIZE = VALUES_PER_THREAD * SIMD_SIZE;
+    constexpr int SCALE_STEP_PER_THREAD = 32 / VALUES_PER_THREAD;
+    constexpr int NPART = TOPK + 1;
+
+    const uint simd_gid = simdgroup_index_in_threadgroup;
+    const uint simd_lid = thread_index_in_simdgroup;
+    const int out_row = int(threadgroup_position_in_grid.y) * RPS;
+    const int slot = int(simd_gid);
+
+    threadgroup bfloat16_t part[NPART * RPS];
+
+    if (slot == TOPK) {
+      const device bfloat16_t* sg = proj + S1;
+      const device bfloat16_t* su = proj + S2;
+      const device bfloat16_t* mp = w_sdown + size_t(out_row) * size_t(KS);
+      thread float result[RPS] = {0.0f};
+      thread float v_coeff[4];
+      thread bfloat16_t inter[4];
+
+      for (int iter = 0; iter < KS / 128; ++iter) {
+        const int bn = int(simd_lid) * 4 + iter * 128;
+        #pragma unroll
+        for (int tn = 0; tn < 4; ++tn) {
+          v_coeff[tn] = float(mxfp8_exact_swiglu_bf16(sg[bn + tn], su[bn + tn]));
+        }
+        int mat_offset = 0;
+        #pragma unroll
+        for (int row = 0; row < RPS; ++row) {
+          #pragma unroll
+          for (int tn = 0; tn < 4; ++tn) {
+            inter[tn] = mp[mat_offset + bn + tn];
+          }
+          #pragma unroll
+          for (int tn = 0; tn < 4; ++tn) {
+            result[row] += float(inter[tn]) * v_coeff[tn];
+          }
+          mat_offset += KS;
+        }
+      }
+      #pragma unroll
+      for (int row = 0; row < RPS; ++row) {
+        #pragma unroll
+        for (ushort sn = 16; sn >= 1; sn >>= 1) {
+          result[row] += simd_shuffle_down(result[row], sn);
+        }
+        if (simd_lid == 0) {
+          part[TOPK * RPS + row] = static_cast<bfloat16_t>(result[row]);
+        }
+      }
+    } else {
+      const size_t expert = size_t(rhs[slot]);
+      const size_t in_vec_size_w = size_t(K);
+      const size_t in_vec_size_g = size_t(K / 32);
+
+      const device uint8_t* ws = (const device uint8_t*)w
+          + expert * (size_t(N) * in_vec_size_w)
+          + size_t(out_row) * in_vec_size_w
+          + simd_lid * 8;
+      const device uint8_t* sc = scales
+          + expert * (size_t(N) * in_vec_size_g)
+          + size_t(out_row) * in_vec_size_g
+          + (simd_lid / SCALE_STEP_PER_THREAD);
+      const device bfloat16_t* xp = x_act + size_t(slot) * size_t(K) + simd_lid * VALUES_PER_THREAD;
+
+      thread float x_thread[VALUES_PER_THREAD];
+      thread float res[RPS] = {0};
+
+      for (int k = 0; k < K; k += BLOCK_SIZE) {
+        #pragma unroll
+        for (int i = 0; i < VALUES_PER_THREAD; i++) {
+          x_thread[i] = xp[i];
+        }
+        for (int row = 0; row < RPS; row++) {
+          const device uint8_t* wl = ws + size_t(row) * in_vec_size_w;
+          float s = dequantize_e8m0(sc[size_t(row) * in_vec_size_g]);
+          res[row] += mxfp8_qdot8(wl, x_thread, s);
+        }
+        ws += BLOCK_SIZE;
+        sc += BLOCK_SIZE / 32;
+        xp += BLOCK_SIZE;
+      }
+
+      for (int row = 0; row < RPS; row++) {
+        float v = simd_sum(res[row]);
+        if (simd_lid == 0) {
+          part[slot * RPS + row] = static_cast<bfloat16_t>(v);
+        }
+      }
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+
+    if (simd_gid == 0 && int(simd_lid) < RPS) {
+      const int r = int(simd_lid);
+      const int h = out_row + r;
+      out[h] = moe_exact_combine_row_bf16(
+          part, r, RPS, TOPK, scores, part[TOPK * RPS + r], proj[S3]);
+    }
+"""
+
 _KERNEL: Any = None
+_DOWN_COMBINE_KERNEL: Any = None
+_DOWN_SHARED_COMBINE_KERNEL: Any = None
 
 
 def _get_kernel():
@@ -195,6 +421,34 @@ def _get_kernel():
             ensure_row_contiguous=True,
         )
     return _KERNEL
+
+
+def _get_down_combine_kernel():
+    global _DOWN_COMBINE_KERNEL
+    if _DOWN_COMBINE_KERNEL is None:
+        _DOWN_COMBINE_KERNEL = mx.fast.metal_kernel(
+            name="omlx_qwen4_mxfp8_down_combine",
+            input_names=["x_act", "w", "scales", "rhs", "scores", "shared_down", "gate"],
+            output_names=["out"],
+            header=_HEADER,
+            source=_DOWN_COMBINE_SOURCE,
+            ensure_row_contiguous=True,
+        )
+    return _DOWN_COMBINE_KERNEL
+
+
+def _get_down_shared_combine_kernel():
+    global _DOWN_SHARED_COMBINE_KERNEL
+    if _DOWN_SHARED_COMBINE_KERNEL is None:
+        _DOWN_SHARED_COMBINE_KERNEL = mx.fast.metal_kernel(
+            name="omlx_qwen4_mxfp8_down_shared_combine",
+            input_names=["x_act", "w", "scales", "rhs", "scores", "proj", "w_sdown"],
+            output_names=["out"],
+            header=_HEADER,
+            source=_DOWN_SHARED_COMBINE_SOURCE,
+            ensure_row_contiguous=True,
+        )
+    return _DOWN_SHARED_COMBINE_KERNEL
 
 
 def _address(a: mx.array) -> int:
@@ -250,10 +504,21 @@ def build_mxfp8_plan(switch_mlp: Any) -> tuple | None:
     if dw.shape[0] != n_experts or dw.shape[2] * 4 != ni:
         return None
 
+    n_out = int(dw.shape[1])
+    down_ok = (
+        dw.dtype == mx.uint32
+        and ds.dtype == mx.uint8
+        and ni % 256 == 0
+        and n_out % 8 == 0
+        and ds.shape == (n_experts, n_out, ni // 32)
+    )
+
     gw_view = _expert_view(gw)
     gs_view = _expert_view(gs)
-    # Retain parent gw/gs alongside their offset-0 views so buffers remain resident.
-    return (gw, gs, gw_view, gs_view, dw, ds, k, ni)
+    dw_view = _expert_view(dw) if down_ok else dw
+    ds_view = _expert_view(ds) if down_ok else ds
+    # Retain parent gw/gs/dw/ds alongside their offset-0 views so buffers remain resident.
+    return (gw, gs, gw_view, gs_view, dw, ds, dw_view, ds_view, k, ni, n_out, down_ok)
 
 
 def mxfp8_gather_gate_up_swiglu(
@@ -290,7 +555,7 @@ def routed_mxfp8_swiglu(
     use_view: bool = True,
 ) -> mx.array:
     """Fused MXFP8 gate+up+SwiGLU followed by stock MXFP8 ``down_proj`` gather."""
-    gw, gs, gw_view, gs_view, dw, ds, k, ni = plan
+    gw, gs, gw_view, gs_view, dw, ds, _dw_view, _ds_view, k, ni, _n_out, _down_ok = plan
     x_act = mxfp8_gather_gate_up_swiglu(
         x,
         gw_view if use_view else gw,
@@ -313,3 +578,162 @@ def routed_mxfp8_swiglu(
         sorted_indices=False,
     )
     return out.squeeze(-2)
+
+
+def mxfp8_down_combine(
+    x_act: mx.array,
+    dw: mx.array,
+    ds: mx.array,
+    inds: mx.array,
+    scores: mx.array,
+    shared_down: mx.array,
+    gate: mx.array,
+    *,
+    ni: int,
+    n_out: int,
+    rps: int = 2,
+) -> mx.array:
+    """Seam 1: fused MXFP8 ``down_proj`` gather + bit-exact ``fused_moe_combine``."""
+    top_k = int(inds.shape[-1])
+    n_y_tgs = n_out // rps
+    return _get_down_combine_kernel()(
+        inputs=[x_act, dw, ds, inds, scores, shared_down, gate],
+        template=[("K", ni), ("N", n_out), ("TOPK", top_k), ("RPS", rps)],
+        grid=(32, n_y_tgs * top_k, 1),
+        threadgroup=(32, top_k, 1),
+        output_shapes=[(1, 1, n_out)],
+        output_dtypes=[mx.bfloat16],
+    )[0]
+
+
+def mxfp8_down_shared_combine(
+    x_act: mx.array,
+    dw: mx.array,
+    ds: mx.array,
+    inds: mx.array,
+    scores: mx.array,
+    proj: mx.array,
+    w_sdown: mx.array,
+    *,
+    ni: int,
+    ks: int,
+    n_out: int,
+    s1: int,
+    s2: int,
+    s3: int,
+    rps: int = 2,
+) -> mx.array:
+    """Seam 2: fused MXFP8 ``down_proj`` + shared SwiGLU + shared ``down_proj`` + combine."""
+    top_k = int(inds.shape[-1])
+    npart = top_k + 1
+    n_y_tgs = n_out // rps
+    return _get_down_shared_combine_kernel()(
+        inputs=[x_act, dw, ds, inds, scores, proj, w_sdown],
+        template=[
+            ("K", ni),
+            ("KS", ks),
+            ("N", n_out),
+            ("TOPK", top_k),
+            ("RPS", rps),
+            ("S1", s1),
+            ("S2", s2),
+            ("S3", s3),
+        ],
+        grid=(32, n_y_tgs * npart, 1),
+        threadgroup=(32, npart, 1),
+        output_shapes=[(1, 1, n_out)],
+        output_dtypes=[mx.bfloat16],
+    )[0]
+
+
+def routed_mxfp8_down_combine(
+    plan: tuple,
+    x: mx.array,
+    inds: mx.array,
+    scores: mx.array,
+    proj: mx.array,
+    w_sdown: mx.array,
+    s1: int,
+    s2: int,
+    s3: int,
+    shared_swiglu_fn: Any,
+    *,
+    gate_up_variant: str = "nsg2_rps1",
+    down_variant: str = "down_shared_combine_rps2",
+    use_view: bool = True,
+) -> mx.array | None:
+    """Run fused gate+up+SwiGLU followed by fused down+combine (Seam 1 or Seam 2).
+
+    Returns None when shapes/dtypes fall outside the bit-exact kernel preconditions
+    so callers can fall back to the stock tip path without altering numerics.
+    """
+    gw, gs, gw_view, gs_view, dw, ds, dw_view, ds_view, k, ni, n_out, down_ok = plan
+    top_k = int(inds.shape[-1])
+    if (
+        not down_ok
+        or top_k not in (8, 10)
+        or x.dtype != mx.bfloat16
+        or scores.dtype != mx.bfloat16
+        or proj.dtype != mx.bfloat16
+        or proj.shape[-1] != s3 + 1
+    ):
+        return None
+    seam, rps = DOWN_COMBINE_VARIANTS.get(down_variant, ("seam2", 2))
+    if n_out % rps != 0:
+        return None
+
+    x_act = mxfp8_gather_gate_up_swiglu(
+        x,
+        gw_view if use_view else gw,
+        gs_view if use_view else gs,
+        inds,
+        k=k,
+        ni=ni,
+        variant=gate_up_variant,
+    )
+    dw_arg = dw_view if use_view else dw
+    ds_arg = ds_view if use_view else ds
+
+    if seam == "seam2":
+        ks = s2 - s1
+        if (
+            s3 - s2 == ks
+            and w_sdown.ndim == 2
+            and w_sdown.dtype == mx.bfloat16
+            and w_sdown.shape == (n_out, ks)
+            and 64 < ks < 16 * n_out
+            and ks % 128 == 0
+        ):
+            return mxfp8_down_shared_combine(
+                x_act,
+                dw_arg,
+                ds_arg,
+                inds,
+                scores,
+                proj,
+                w_sdown,
+                ni=ni,
+                ks=ks,
+                n_out=n_out,
+                s1=s1,
+                s2=s2,
+                s3=s3,
+                rps=rps,
+            )
+
+    sg = proj[..., s1:s2]
+    su = proj[..., s2:s3]
+    gate = proj[..., s3:]
+    shared_down = shared_swiglu_fn(sg, su) @ w_sdown.T
+    return mxfp8_down_combine(
+        x_act,
+        dw_arg,
+        ds_arg,
+        inds,
+        scores,
+        shared_down,
+        gate,
+        ni=ni,
+        n_out=n_out,
+        rps=rps,
+    )
