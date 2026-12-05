@@ -1222,3 +1222,11 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-12-04T09:24:51Z campaign-merge **nax-attn-int8-full-a** [STOP] gate=FAIL attn_tflops_n111350 95.0->92.7 — Track-2 int8 P.V built and measured on hmajor; the hybrid (V1) and full-int8 (V2) kernels are 0.85-0.98x hmajor, and their P.V error is 4.5e-2..6.0e-2 (all moda
 
 - 2026-12-05T00:10:05Z campaign-archive **qwen4-m5ultra-optimization** [evidence-only] head=3978ae37 — Owner decision: landed 3978ae37 on main, moved 2.8 GB traces to external evidence with manifest, archived Stage A diagnostic before pivoting to in-tree native Qwen4 engine. (outcome not counted; directions unchanged)
+
+- 2026-12-05T05:20:25Z campaign-merge **qwen4-native-kernel-frontier** [ENABLE] gate=PASS suite_tpot_ms 10.881->10.704 — Rung 6 (`QWEN4_OPT_HC_MSL`, default ON) fuses the Hyper-Connection residual write and its FP32 cast into one bit-exact Metal launch per site: 5-block paired AB/
+
+- 2026-12-05T06:00:22Z campaign-merge **qwen4-native-mtp-exact** [STOP] gate=PASS suite_tpot_ms 11.324->16.778 — Opt-in bit-exact Lightning MTP verify implemented (default OFF, QWEN4_MTP_DEPTH>=1) - 384/384 identical tokens with zero swap growth, but 5/5 paired blocks lost
+
+- 2026-12-05T06:47:59Z campaign-merge **qwen4-native-moe-expert-gather** [STOP] gate=PASS suite_tpot_ms 10.871->10.871 — Three bit-exact MoE structural candidates (one-expert-view expert binds, mx.compile-fused routed SwiGLU, router-rows critical-path shortening) all measured null
+
+- 2026-12-05T07:51:59Z campaign-merge **qwen4-native-hc-msl-confirm** [ENABLE] gate=PASS suite_tpot_ms 10.881->10.705 — Rung 6 reproduces as a real, stable, strictly-positive decode gain against the accepted tip (5/5 blocks in each of two sessions, -1.35% median suite_tpot_ms, bi
