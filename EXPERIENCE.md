@@ -1224,3 +1224,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-12-05T00:10:05Z campaign-archive **qwen4-m5ultra-optimization** [evidence-only] head=3978ae37 — Owner decision: landed 3978ae37 on main, moved 2.8 GB traces to external evidence with manifest, archived Stage A diagnostic before pivoting to in-tree native Qwen4 engine. (outcome not counted; directions unchanged)
 
 - 2026-12-05T05:20:25Z campaign-merge **qwen4-native-kernel-frontier** [ENABLE] gate=PASS suite_tpot_ms 10.881->10.704 — Rung 6 (`QWEN4_OPT_HC_MSL`, default ON) fuses the Hyper-Connection residual write and its FP32 cast into one bit-exact Metal launch per site: 5-block paired AB/
+
+- 2026-12-05T06:00:22Z campaign-merge **qwen4-native-mtp-exact** [STOP] gate=PASS suite_tpot_ms 11.324->16.778 — Opt-in bit-exact Lightning MTP verify implemented (default OFF, QWEN4_MTP_DEPTH>=1) - 384/384 identical tokens with zero swap growth, but 5/5 paired blocks lost
