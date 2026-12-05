@@ -1232,3 +1232,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-12-05T07:51:59Z campaign-merge **qwen4-native-hc-msl-confirm** [ENABLE] gate=PASS suite_tpot_ms 10.881->10.705 — Rung 6 reproduces as a real, stable, strictly-positive decode gain against the accepted tip (5/5 blocks in each of two sessions, -1.35% median suite_tpot_ms, bi
 
 - 2026-12-05T13:36:18Z campaign-merge **qwen4-native-hc-megakernel** [WIN] gate=PASS suite_tpot_ms 10.717->9.433 — Bit-exact 3-launch HC megakernel (QWEN4_OPT_HC_MEGAKERNEL, default ON, commit 362ac320) cuts suite_tpot_ms from 10.717 -> 9.433 ms (-1.278 ms / -11.95% vs tip 8
+
+- 2026-12-05T14:51:15Z campaign-merge **qwen4-native-mxfp8-gather-swiglu** [ENABLE] gate=PASS suite_tpot_ms 9.416->8.982 — Exact MLX v0.32.4 transcription of MXFP8 fp_qmv_fast_impl with fused BF16 SwiGLU epilogue (nsg2_rps1, 2048 TGs, 2 rows/SG, zero-copy offset-0 expert view) reduc
