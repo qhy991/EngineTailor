@@ -144,12 +144,13 @@ def run_benchmark(
 
 
 
-ARM_MODES = ("fast_decode", "hc_msl", "hc_megakernel")
+ARM_MODES = ("fast_decode", "hc_msl", "hc_megakernel", "mxfp8_swiglu")
 
 _ARM_SWITCH_NAMES = {
     "fast_decode": "fast_decode.ENABLED",
     "hc_msl": "fast_decode.HC_MSL_ENABLED",
     "hc_megakernel": "fast_decode.HC_MEGAKERNEL_ENABLED",
+    "mxfp8_swiglu": "fast_decode.MXFP8_SWIGLU_ENABLED",
 }
 
 
@@ -158,22 +159,32 @@ def _apply_arm_switch(fast_decode, arm_mode: str, optimized: bool) -> None:
 
     ``fast_decode`` (default): the whole fast-decode lane on/off
     (``fast_decode.ENABLED``). ``hc_msl``: ONLY Rung 2b's one-Metal-launch HC
-    residual write (``fast_decode.HC_MSL_ENABLED``) with ``HC_MEGAKERNEL_ENABLED``
-    held False. ``hc_megakernel``: ONLY Rung 2c's bit-exact HC megakernel
-    (``fast_decode.HC_MEGAKERNEL_ENABLED``) against accepted tip 8d613532
-    (``ENABLED=True, HC_MSL_ENABLED=True``); every other rung stays installed
-    and ON in both arms, so the paired delta prices that switch alone.
+    residual write (``fast_decode.HC_MSL_ENABLED``) with later rungs held False.
+    ``hc_megakernel``: ONLY Rung 2c's bit-exact HC megakernel
+    (``fast_decode.HC_MEGAKERNEL_ENABLED``) against accepted tip 8d613532.
+    ``mxfp8_swiglu``: ONLY Rung 3b's bit-exact MXFP8 gate_up gather + SwiGLU
+    epilogue fusion (``fast_decode.MXFP8_SWIGLU_ENABLED``) against accepted tip
+    c32b13eb (``ENABLED=True, HC_MSL_ENABLED=True, HC_MEGAKERNEL_ENABLED=True``);
+    every other rung stays installed and ON in both arms, so the paired delta
+    prices that switch alone.
     """
     if arm_mode == "fast_decode":
         fast_decode.ENABLED = optimized
     elif arm_mode == "hc_msl":
         fast_decode.ENABLED = True
         fast_decode.HC_MEGAKERNEL_ENABLED = False
+        fast_decode.MXFP8_SWIGLU_ENABLED = False
         fast_decode.HC_MSL_ENABLED = optimized
     elif arm_mode == "hc_megakernel":
         fast_decode.ENABLED = True
         fast_decode.HC_MSL_ENABLED = True
+        fast_decode.MXFP8_SWIGLU_ENABLED = False
         fast_decode.HC_MEGAKERNEL_ENABLED = optimized
+    elif arm_mode == "mxfp8_swiglu":
+        fast_decode.ENABLED = True
+        fast_decode.HC_MSL_ENABLED = True
+        fast_decode.HC_MEGAKERNEL_ENABLED = True
+        fast_decode.MXFP8_SWIGLU_ENABLED = optimized
     else:
         raise ValueError(f"unknown arm_mode {arm_mode!r}; expected one of {ARM_MODES}")
 
@@ -182,6 +193,7 @@ def _restore_arms(fast_decode) -> None:
     fast_decode.ENABLED = True
     fast_decode.HC_MSL_ENABLED = True
     fast_decode.HC_MEGAKERNEL_ENABLED = True
+    fast_decode.MXFP8_SWIGLU_ENABLED = True
 
 
 def run_paired_ab(
@@ -471,7 +483,8 @@ def main(argv: list[str] | None = None) -> int:
         help="runtime switch flipped by --paired-ab / --semantic-parity: "
         "'fast_decode' toggles the whole fast-decode lane; 'hc_msl' toggles ONLY "
         "Rung 2b QWEN4_OPT_HC_MSL; 'hc_megakernel' toggles ONLY Rung 2c "
-        "QWEN4_OPT_HC_MEGAKERNEL against accepted tip 8d613532.",
+        "QWEN4_OPT_HC_MEGAKERNEL against accepted tip 8d613532; 'mxfp8_swiglu' "
+        "toggles ONLY Rung 3b QWEN4_OPT_MXFP8_SWIGLU against accepted tip c32b13eb.",
     )
     ap.add_argument("--out", type=Path, default=None)
     args = ap.parse_args(argv)

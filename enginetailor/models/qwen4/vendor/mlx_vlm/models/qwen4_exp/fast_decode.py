@@ -39,6 +39,7 @@ STATS: dict[str, int] = {
     "gdn_calls": 0,
     "hc_calls": 0,
     "moe_calls": 0,
+    "moe_mxfp8_swiglu_calls": 0,
     "ple_fp8_calls": 0,
 }
 
@@ -71,6 +72,18 @@ HC_MEGAKERNEL_VARIANT: str = (
     os.environ.get("QWEN4_OPT_HC_MEGAKERNEL_VARIANT", "3launch_bm8_tm2").strip()
     or "3launch_bm8_tm2"
 )
+
+# Runtime switch for Rung 3b, the bit-exact MXFP8 gate_up gather + SwiGLU
+# epilogue fusion (`QWEN4_OPT_MXFP8_SWIGLU`, default ON). When disabled, falls
+# back directly to stock `self.switch_mlp(x, inds)` (accepted tip c32b13eb).
+# `native_bench --arm-mode mxfp8_swiglu` toggles ONLY this flag per interleaved
+# A/B block.
+MXFP8_SWIGLU_ENABLED: bool = _flag("QWEN4_OPT_MXFP8_SWIGLU", True)
+MXFP8_SWIGLU_VARIANT: str = (
+    os.environ.get("QWEN4_OPT_MXFP8_SWIGLU_VARIANT", "nsg2_rps1").strip()
+    or "nsg2_rps1"
+)
+MXFP8_SWIGLU_USE_VIEW: bool = _flag("QWEN4_OPT_MXFP8_SWIGLU_VIEW", True)
 
 
 # ---------------------------------------------------------------------------
@@ -937,6 +950,7 @@ def _install_moe_opt(lm) -> int:
         softmax_topk_eligible,
         softmax_topk_row,
     )
+    from .moe_fused import build_mxfp8_plan, routed_mxfp8_swiglu
 
     cls = Qwen3_5MoeSparseMoeBlock
     if not getattr(cls, "_q4_fast_moe_patched", False):
@@ -946,7 +960,7 @@ def _install_moe_opt(lm) -> int:
             plan = self.__dict__.get("_q4_fast_moe") if ENABLED else None
             if plan is not None and x.ndim == 3 and x.shape[0] == 1 and x.shape[1] == 1:
                 STATS["moe_calls"] += 1
-                w_all_, w_sdown_, s1_, s2_, s3_, k_, norm_topk_ = plan
+                w_all_, w_sdown_, s1_, s2_, s3_, k_, norm_topk_, mxfp8_plan_ = plan
                 proj = x @ w_all_.T
                 gates_logits = proj[..., :s1_]
                 sg = proj[..., s1_:s2_]
@@ -962,7 +976,17 @@ def _install_moe_opt(lm) -> int:
                     if norm_topk_:
                         scores = scores / scores.sum(axis=-1, keepdims=True)
 
-                routed = self.switch_mlp(x, inds)
+                if MXFP8_SWIGLU_ENABLED and mxfp8_plan_ is not None and x.dtype == mx.bfloat16:
+                    STATS["moe_mxfp8_swiglu_calls"] += 1
+                    routed = routed_mxfp8_swiglu(
+                        mxfp8_plan_,
+                        x,
+                        inds,
+                        variant=MXFP8_SWIGLU_VARIANT,
+                        use_view=MXFP8_SWIGLU_USE_VIEW,
+                    )
+                else:
+                    routed = self.switch_mlp(x, inds)
                 shared_h = _moe_shared_swiglu(sg, su)
                 shared_down = shared_h @ w_sdown_.T
                 return fused_moe_combine(routed, scores, shared_down, s_scale_logit)
@@ -990,9 +1014,10 @@ def _install_moe_opt(lm) -> int:
         s1 = n_gate
         s2 = s1 + n_sg
         s3 = s2 + n_su
+        mxfp8_plan = build_mxfp8_plan(mlp.switch_mlp)
         mlp.__dict__["_q4_fast_moe"] = (
             w_all, mlp.shared_expert.down_proj.weight, s1, s2, s3,
-            int(mlp.top_k), bool(mlp.norm_topk_prob),
+            int(mlp.top_k), bool(mlp.norm_topk_prob), mxfp8_plan,
         )
         count += 1
     return count
@@ -1269,15 +1294,22 @@ def apply_fast_decode_opts(lm) -> dict[str, Any]:
     """Install all enabled Qwen4 native fast-decode rungs on ``lm``."""
     from . import language as q4lang
 
-    # Re-read the Rung 2b/2c switches from the environment at install time; the A/B
+    # Re-read the Rung 2b/2c/3b switches from the environment at install time; the A/B
     # harness may override them per block afterwards without re-installing.
     global HC_MSL_ENABLED, HC_MEGAKERNEL_ENABLED, HC_MEGAKERNEL_VARIANT
+    global MXFP8_SWIGLU_ENABLED, MXFP8_SWIGLU_VARIANT, MXFP8_SWIGLU_USE_VIEW
     HC_MSL_ENABLED = _flag("QWEN4_OPT_HC_MSL", True)
     HC_MEGAKERNEL_ENABLED = _flag("QWEN4_OPT_HC_MEGAKERNEL", True)
     HC_MEGAKERNEL_VARIANT = (
         os.environ.get("QWEN4_OPT_HC_MEGAKERNEL_VARIANT", "3launch_bm8_tm2").strip()
         or "3launch_bm8_tm2"
     )
+    MXFP8_SWIGLU_ENABLED = _flag("QWEN4_OPT_MXFP8_SWIGLU", True)
+    MXFP8_SWIGLU_VARIANT = (
+        os.environ.get("QWEN4_OPT_MXFP8_SWIGLU_VARIANT", "nsg2_rps1").strip()
+        or "nsg2_rps1"
+    )
+    MXFP8_SWIGLU_USE_VIEW = _flag("QWEN4_OPT_MXFP8_SWIGLU_VIEW", True)
 
     applied: dict[str, Any] = {}
     if _flag("QWEN4_OPT_PLE", True):
