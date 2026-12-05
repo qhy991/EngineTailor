@@ -145,6 +145,9 @@ def load(
 
     # Materialize weights once (warm resident).
     mx.eval(lm.parameters())
+    if _env_flag("QWEN4_FAST_DECODE", True):
+        from mlx_vlm.models.qwen4_exp.fast_decode import apply_fast_decode_opts
+        apply_fast_decode_opts(lm)
     tokenizer = load_tokenizer(path)
     config = orig_load_config(path)
     return lm, tokenizer, config

@@ -143,6 +143,143 @@ def run_benchmark(
     return summary
 
 
+
+def run_paired_ab(
+    *,
+    blocks: int = 5,
+    cases: tuple[str, ...] | None = None,
+    warmup: int = 1,
+    pipelined: bool | None = None,
+    out_path: Path | None = None,
+) -> dict:
+    """In-process interleaved AB/BA benchmark toggling fast_decode.ENABLED."""
+    capture = contracts.load_capture()
+    windows = contracts.build_windows(capture)
+    if cases:
+        windows = [w for w in windows if w["id"] in cases]
+
+    model_dir = Path(os.environ.get("ENGINETAILOR_MODEL_DIR", str(Path.home() / "qwen4-modeldir")))
+    t_load0 = time.perf_counter()
+    lm, tokenizer, config = native.load(model_dir)
+    load_s = time.perf_counter() - t_load0
+
+    from mlx_vlm.models.qwen4_exp import fast_decode
+
+    tokenized = {}
+    for w in windows:
+        ids = native.prompt_ids(tokenizer, config, native.build_messages(str(w["text"])))
+        assert len(ids) == int(w["tokens"]), f"{w['id']} len {len(ids)} != {w['tokens']}"
+        tokenized[w["id"]] = ids
+
+    # Warm up both arms so Metal shaders & allocators are warm before block 0.
+    first_id = windows[0]["id"]
+    for _ in range(warmup):
+        for flag in (False, True):
+            fast_decode.ENABLED = flag
+            native.generate(lm, tokenizer, tokenized[first_id], 16, pipelined=pipelined)
+
+    fast_decode.reset_stats()
+    block_records = []
+    arm_suites: dict[str, list[float]] = {"baseline": [], "optimized": []}
+    arm_case_tpots: dict[str, dict[str, list[float]]] = {
+        "baseline": {w["id"]: [] for w in windows},
+        "optimized": {w["id"]: [] for w in windows},
+    }
+    arm_case_top1: dict[str, dict[str, list[float]]] = {
+        "baseline": {w["id"]: [] for w in windows},
+        "optimized": {w["id"]: [] for w in windows},
+    }
+    max_peak_gb = {"baseline": 0.0, "optimized": 0.0}
+
+    for b in range(blocks):
+        order = ("baseline", "optimized") if (b % 2 == 0) else ("optimized", "baseline")
+        arm_results = {}
+        for arm in order:
+            fast_decode.ENABLED = arm == "optimized"
+            c_map = {}
+            for w in windows:
+                wid = w["id"]
+                gen = native.generate(
+                    lm, tokenizer, tokenized[wid], contracts.MAX_TOKENS, pipelined=pipelined
+                )
+                ref = capture["windows"][wid]["reference"]
+                ag = agreement(ref, gen.pieces)
+                top1 = 100.0 * ag["matches"] / ag["positions"]
+                arm_case_tpots[arm][wid].append(gen.tpot_ms)
+                arm_case_top1[arm][wid].append(top1)
+                max_peak_gb[arm] = max(max_peak_gb[arm], gen.peak_memory_gb)
+                c_map[wid] = {
+                    "tpot_ms": round(gen.tpot_ms, 4),
+                    "ttft_s": round(gen.ttft_s, 4),
+                    "top1_percent": round(top1, 3),
+                    "peak_memory_gb": round(gen.peak_memory_gb, 2),
+                }
+            suite = statistics.mean(c_map[w["id"]]["tpot_ms"] for w in windows)
+            arm_suites[arm].append(suite)
+            arm_results[arm] = {"suite_tpot_ms": round(suite, 4), "cases": c_map}
+
+        base_s = arm_results["baseline"]["suite_tpot_ms"]
+        opt_s = arm_results["optimized"]["suite_tpot_ms"]
+        delta_ms = base_s - opt_s
+        gain_pct = delta_ms / base_s * 100.0
+        block_records.append(
+            {
+                "block": b,
+                "order": list(order),
+                "baseline": arm_results["baseline"],
+                "optimized": arm_results["optimized"],
+                "delta_ms": round(delta_ms, 4),
+                "gain_percent": round(gain_pct, 2),
+            }
+        )
+        print(
+            f"[pair {b+1}/{blocks} {order[0][0].upper()}{order[1][0].upper()}] "
+            f"base={base_s:.3f}ms opt={opt_s:.3f}ms delta=-{delta_ms:.3f}ms ({gain_pct:+.2f}%) | "
+            + " ".join(
+                f"{w['id']}={arm_results['optimized']['cases'][w['id']]['tpot_ms']:.3f}ms"
+                f"(top1={arm_results['optimized']['cases'][w['id']]['top1_percent']:.1f}%)"
+                for w in windows
+            ),
+            flush=True,
+        )
+
+    fast_decode.ENABLED = True
+    base_med = statistics.median(arm_suites["baseline"])
+    opt_med = statistics.median(arm_suites["optimized"])
+    paired_deltas = [r["delta_ms"] for r in block_records]
+    paired_gains = [r["gain_percent"] for r in block_records]
+    omlx_baseline = 13.543
+
+    summary = {
+        "engine": "qwen4-native-paired-ab",
+        "load_s": round(load_s, 3),
+        "blocks": blocks,
+        "baseline_suite_tpot_ms": round(base_med, 3),
+        "optimized_suite_tpot_ms": round(opt_med, 3),
+        "paired_median_delta_ms": round(statistics.median(paired_deltas), 3),
+        "paired_median_gain_percent": round(statistics.median(paired_gains), 2),
+        "blocks_won": sum(1 for d in paired_deltas if d > 0),
+        "omlx_baseline_tpot_ms": omlx_baseline,
+        "gain_vs_omlx_percent": round((omlx_baseline - opt_med) / omlx_baseline * 100.0, 2),
+        "max_peak_memory_gb": {k: round(v, 2) for k, v in max_peak_gb.items()},
+        "per_case_median_tpot_ms": {
+            arm: {wid: round(statistics.median(vals), 3) for wid, vals in arm_case_tpots[arm].items()}
+            for arm in ("baseline", "optimized")
+        },
+        "per_case_min_top1_percent": {
+            arm: {wid: round(min(vals), 3) for wid, vals in arm_case_top1[arm].items()}
+            for arm in ("baseline", "optimized")
+        },
+        "fast_decode_stats": dict(fast_decode.STATS),
+        "block_samples": block_records,
+    }
+    if out_path is not None:
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    print(json.dumps({k: v for k, v in summary.items() if k != "block_samples"}, indent=2), flush=True)
+    return summary
+
+
 def main(argv: list[str] | None = None) -> int:
     _maybe_reexec_py311()
     ap = argparse.ArgumentParser(description="In-process Qwen4 native benchmark")
@@ -150,11 +287,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--cases", default=None)
     ap.add_argument("--warmup", type=int, default=1)
     ap.add_argument("--no-pipeline", action="store_true")
+    ap.add_argument("--paired-ab", action="store_true")
     ap.add_argument("--out", type=Path, default=None)
     args = ap.parse_args(argv)
     cases = tuple(p.strip() for p in args.cases.split(",") if p.strip()) if args.cases else None
     pipelined = False if args.no_pipeline else None
-    run_benchmark(blocks=args.blocks, cases=cases, warmup=args.warmup, pipelined=pipelined, out_path=args.out)
+    if args.paired_ab:
+        run_paired_ab(blocks=args.blocks, cases=cases, warmup=args.warmup, pipelined=pipelined, out_path=args.out)
+    else:
+        run_benchmark(blocks=args.blocks, cases=cases, warmup=args.warmup, pipelined=pipelined, out_path=args.out)
     return 0
 
 
