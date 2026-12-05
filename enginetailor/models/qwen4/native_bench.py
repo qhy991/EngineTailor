@@ -144,15 +144,43 @@ def run_benchmark(
 
 
 
+ARM_MODES = ("fast_decode", "hc_msl")
+
+
+def _apply_arm_switch(fast_decode, arm_mode: str, optimized: bool) -> None:
+    """Flip the single runtime switch that separates this A/B's two arms.
+
+    ``fast_decode`` (default): the whole fast-decode lane on/off
+    (``fast_decode.ENABLED``). ``hc_msl``: ONLY Rung 2b's one-Metal-launch HC
+    residual write (``fast_decode.HC_MSL_ENABLED``); every other rung stays
+    installed and ON in both arms, so the paired delta prices that switch alone.
+    """
+    if arm_mode == "fast_decode":
+        fast_decode.ENABLED = optimized
+    elif arm_mode == "hc_msl":
+        fast_decode.ENABLED = True
+        fast_decode.HC_MSL_ENABLED = optimized
+    else:
+        raise ValueError(f"unknown arm_mode {arm_mode!r}; expected one of {ARM_MODES}")
+
+
+def _restore_arms(fast_decode) -> None:
+    fast_decode.ENABLED = True
+    fast_decode.HC_MSL_ENABLED = True
+
+
 def run_paired_ab(
     *,
     blocks: int = 5,
     cases: tuple[str, ...] | None = None,
     warmup: int = 1,
     pipelined: bool | None = None,
+    arm_mode: str = "fast_decode",
     out_path: Path | None = None,
 ) -> dict:
-    """In-process interleaved AB/BA benchmark toggling fast_decode.ENABLED."""
+    """In-process interleaved AB/BA benchmark toggling one runtime arm switch."""
+    if arm_mode not in ARM_MODES:
+        raise ValueError(f"unknown arm_mode {arm_mode!r}; expected one of {ARM_MODES}")
     capture = contracts.load_capture()
     windows = contracts.build_windows(capture)
     if cases:
@@ -175,7 +203,7 @@ def run_paired_ab(
     first_id = windows[0]["id"]
     for _ in range(warmup):
         for flag in (False, True):
-            fast_decode.ENABLED = flag
+            _apply_arm_switch(fast_decode, arm_mode, flag)
             native.generate(lm, tokenizer, tokenized[first_id], 16, pipelined=pipelined)
 
     fast_decode.reset_stats()
@@ -195,7 +223,7 @@ def run_paired_ab(
         order = ("baseline", "optimized") if (b % 2 == 0) else ("optimized", "baseline")
         arm_results = {}
         for arm in order:
-            fast_decode.ENABLED = arm == "optimized"
+            _apply_arm_switch(fast_decode, arm_mode, arm == "optimized")
             c_map = {}
             for w in windows:
                 wid = w["id"]
@@ -243,7 +271,7 @@ def run_paired_ab(
             flush=True,
         )
 
-    fast_decode.ENABLED = True
+    _restore_arms(fast_decode)
     base_med = statistics.median(arm_suites["baseline"])
     opt_med = statistics.median(arm_suites["optimized"])
     paired_deltas = [r["delta_ms"] for r in block_records]
@@ -252,6 +280,10 @@ def run_paired_ab(
 
     summary = {
         "engine": "qwen4-native-paired-ab",
+        "arm_mode": arm_mode,
+        "arm_switch": (
+            "fast_decode.ENABLED" if arm_mode == "fast_decode" else "fast_decode.HC_MSL_ENABLED"
+        ),
         "load_s": round(load_s, 3),
         "blocks": blocks,
         "baseline_suite_tpot_ms": round(base_med, 3),
@@ -280,6 +312,128 @@ def run_paired_ab(
     return summary
 
 
+# ---------------------------------------------------------------------------
+# Layer-A / Layer-B semantic parity (free-running, NOT teacher-forced)
+# ---------------------------------------------------------------------------
+
+NEEDLE = "The security vault access code recorded in the transport manifest is BLUE-FALCON-7391."
+NEEDLE_CODE = "BLUE-FALCON-7391"
+NEEDLE_QUESTION = (
+    "Using only the document above, answer in one line: what is the security "
+    "vault access code recorded in the transport manifest? Reply with the code alone."
+)
+
+
+def _insert_needle(text: str, needle: str, depth: float = 0.5) -> str:
+    cut = int(len(text) * depth)
+    return text[:cut] + "\n\n" + needle + "\n\n" + text[cut:]
+
+
+def _local_tail(tokenizer, config, text: str, local_tokens: int) -> str:
+    """Shortest character suffix whose single user turn tokenizes to >= local_tokens."""
+
+    def count(passage: str) -> int:
+        return len(native.prompt_ids(tokenizer, config, native.build_messages(passage)))
+
+    lo, hi = 0, len(text)
+    while lo < hi:
+        mid = (lo + hi + 1) // 2
+        if count(text[mid:]) >= local_tokens:
+            lo = mid
+        else:
+            hi = mid - 1
+    return text[lo:]
+
+
+def run_semantic_parity(
+    *,
+    tokens: int = 192,
+    local_tokens: int = 2048,
+    out_path: Path | None = None,
+) -> dict:
+    """Layer-A real-prompt parity + Layer-B needle retrieval, both arms.
+
+    Free-running greedy generation (NOT teacher-forced) over real EXPERIENCE.md
+    windows and over a ~50%-depth needle prompt. The two arms differ only in
+    ``QWEN4_OPT_HC_MSL`` and must emit the SAME free-running token stream. Layer B
+    also runs the local-tail control (last ``local_tokens`` of the needle prompt),
+    which must not contain the needle, so a silent HC write/normalisation change
+    that broke long-context retrieval would show on the full window while the
+    control stayed answerless.
+    """
+    capture = contracts.load_capture()
+    windows = {w["id"]: w for w in contracts.build_windows(capture)}
+    model_dir = Path(os.environ.get("ENGINETAILOR_MODEL_DIR", str(Path.home() / "qwen4-modeldir")))
+    lm, tokenizer, config = native.load(model_dir)
+
+    from mlx_vlm.models.qwen4_exp import fast_decode
+
+    def _free(text: str, n: int, arm_msl: bool) -> dict:
+        _apply_arm_switch(fast_decode, "hc_msl", arm_msl)
+        ids = native.prompt_ids(tokenizer, config, native.build_messages(text))
+        gen = native.generate(lm, tokenizer, ids, n)
+        return {
+            "prompt_tokens": gen.prompt_tokens,
+            "completion_tokens": len(gen.tokens),
+            "tokens": gen.tokens,
+            "text": gen.text,
+        }
+
+    def _pair(text: str, n: int) -> dict:
+        base = _free(text, n, False)
+        opt = _free(text, n, True)
+        shorter = min(len(base["tokens"]), len(opt["tokens"]))
+        matches = sum(1 for a, b in zip(base["tokens"], opt["tokens"]) if a == b)
+        return {
+            "prompt_tokens": base["prompt_tokens"],
+            "completion_tokens": base["completion_tokens"],
+            "identical": base["tokens"] == opt["tokens"],
+            "agreement_percent": round(100.0 * matches / shorter, 3) if shorter else 0.0,
+            "baseline_text": base["text"],
+            "optimized_text": opt["text"],
+        }
+
+    layer_a = {wid: _pair(str(windows[wid]["text"]), tokens) for wid in ("e1k", "e4k", "e16k")}
+
+    text16 = str(windows["e16k"]["text"])
+    needle_text = _insert_needle(text16, NEEDLE) + "\n\n" + NEEDLE_QUESTION
+    tail_text = _local_tail(tokenizer, config, needle_text, local_tokens)
+
+    layer_b_full = _pair(needle_text, tokens)
+    layer_b_tail = _pair(tail_text, tokens)
+    layer_b_full["needle_in_prompt"] = NEEDLE in needle_text
+    layer_b_full["baseline_answered"] = NEEDLE_CODE in layer_b_full["baseline_text"]
+    layer_b_full["optimized_answered"] = NEEDLE_CODE in layer_b_full["optimized_text"]
+    layer_b_tail["needle_in_prompt"] = NEEDLE in tail_text
+    layer_b_tail["baseline_answered"] = NEEDLE_CODE in layer_b_tail["baseline_text"]
+    layer_b_tail["optimized_answered"] = NEEDLE_CODE in layer_b_tail["optimized_text"]
+    layer_b_tail["prompt_chars"] = len(tail_text)
+
+    _restore_arms(fast_decode)
+
+    all_records = list(layer_a.values()) + [layer_b_full, layer_b_tail]
+    summary = {
+        "engine": "qwen4-native-semantic-parity",
+        "arm_switch": "fast_decode.HC_MSL_ENABLED",
+        "tokens_per_case": tokens,
+        "layer_a_free_running_parity": layer_a,
+        "layer_b_needle": {"full_window": layer_b_full, "local_tail_control": layer_b_tail},
+        "all_arms_identical": all(rec["identical"] for rec in all_records),
+        "local_tail_is_needle_free": NEEDLE not in tail_text,
+    }
+    if out_path is not None:
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    print(json.dumps({
+        "all_arms_identical": summary["all_arms_identical"],
+        "local_tail_is_needle_free": summary["local_tail_is_needle_free"],
+        "layer_a_identical": {k: v["identical"] for k, v in layer_a.items()},
+        "needle_full_answered": (layer_b_full["baseline_answered"], layer_b_full["optimized_answered"]),
+        "needle_tail_answered": (layer_b_tail["baseline_answered"], layer_b_tail["optimized_answered"]),
+    }, indent=2), flush=True)
+    return summary
+
+
 def main(argv: list[str] | None = None) -> int:
     _maybe_reexec_py311()
     ap = argparse.ArgumentParser(description="In-process Qwen4 native benchmark")
@@ -288,12 +442,33 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--warmup", type=int, default=1)
     ap.add_argument("--no-pipeline", action="store_true")
     ap.add_argument("--paired-ab", action="store_true")
+    ap.add_argument(
+        "--semantic-parity",
+        action="store_true",
+        help="Layer-A real-prompt free-running parity + Layer-B needle retrieval, both arms",
+    )
+    ap.add_argument(
+        "--arm-mode",
+        choices=ARM_MODES,
+        default="fast_decode",
+        help="runtime switch flipped by --paired-ab: 'fast_decode' toggles the whole "
+        "fast-decode lane; 'hc_msl' toggles ONLY Rung 2b QWEN4_OPT_HC_MSL.",
+    )
     ap.add_argument("--out", type=Path, default=None)
     args = ap.parse_args(argv)
     cases = tuple(p.strip() for p in args.cases.split(",") if p.strip()) if args.cases else None
     pipelined = False if args.no_pipeline else None
-    if args.paired_ab:
-        run_paired_ab(blocks=args.blocks, cases=cases, warmup=args.warmup, pipelined=pipelined, out_path=args.out)
+    if args.semantic_parity:
+        run_semantic_parity(out_path=args.out)
+    elif args.paired_ab:
+        run_paired_ab(
+            blocks=args.blocks,
+            cases=cases,
+            warmup=args.warmup,
+            pipelined=pipelined,
+            arm_mode=args.arm_mode,
+            out_path=args.out,
+        )
     else:
         run_benchmark(blocks=args.blocks, cases=cases, warmup=args.warmup, pipelined=pipelined, out_path=args.out)
     return 0
