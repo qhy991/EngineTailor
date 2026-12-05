@@ -1238,3 +1238,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-12-05T15:39:14Z campaign-merge **qwen4-native-moe-down-combine** [ENABLE] gate=PASS — RESULT: `qwen4-native-moe-down-combine` — **ENABLE** (`8.985 -> 8.750 ms`, `-0.235 ms` / `-2.62%` vs tip `41f75e14`, `-35.39%` vs oMLX `13.543 ms`)
 
 - 2026-12-05T15:59:12Z campaign-merge **qwen4-native-down-combine-confirm** [ENABLE] gate=PASS suite_tpot_ms 8.976->8.754 — Confirmed recovered MXFP8 down_proj + shared expert + combine fusion (strategic_merge=true ENABLE): 8.976 -> 8.754 ms (-0.233 ms / -2.59% paired median, 5/5 blo
+
+- 2026-12-05T20:02:16Z campaign-merge **qwen4-native-dense-quant-optin** [ENABLE] gate=PASS suite_tpot_ms 8.755->7.107 — Owner-authorized opt-in M=1 affine W8 quantization (QWEN4_DENSE_QUANT=off|w8, default off, cat_g128) over the 30L GDN + 10L QSA projections cuts suite_tpot_ms 8
