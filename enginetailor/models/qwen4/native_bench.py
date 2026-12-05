@@ -11,8 +11,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
+import re
 import statistics
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -151,6 +154,7 @@ ARM_MODES = (
     "mxfp8_swiglu",
     "moe_down_combine",
     "down_combine_confirm",
+    "dense_quant",
 )
 
 _ARM_SWITCH_NAMES = {
@@ -160,7 +164,28 @@ _ARM_SWITCH_NAMES = {
     "mxfp8_swiglu": "fast_decode.MXFP8_SWIGLU_ENABLED",
     "moe_down_combine": "fast_decode.MOE_DOWN_COMBINE_ENABLED",
     "down_combine_confirm": "fast_decode.MOE_DOWN_COMBINE_ENABLED",
+    "dense_quant": "fast_decode.DENSE_QUANT_MODE",
 }
+
+
+def _read_swap_used_mb() -> float | None:
+    """Return macOS ``vm.swapusage`` used MiB, or None if unavailable."""
+    try:
+        out = subprocess.check_output(
+            ["sysctl", "-n", "vm.swapusage"], text=True, stderr=subprocess.DEVNULL
+        )
+    except Exception:
+        return None
+    m = re.search(r"used\s*=\s*([0-9.]+)([KMG])", out)
+    if not m:
+        return None
+    val = float(m.group(1))
+    unit = m.group(2)
+    if unit == "G":
+        return val * 1024.0
+    if unit == "K":
+        return val / 1024.0
+    return val
 
 
 def _apply_arm_switch(fast_decode, arm_mode: str, optimized: bool) -> None:
@@ -181,31 +206,43 @@ def _apply_arm_switch(fast_decode, arm_mode: str, optimized: bool) -> None:
     alone.
     """
     if arm_mode == "fast_decode":
+        fast_decode.DENSE_QUANT_MODE = "off"
         fast_decode.ENABLED = optimized
     elif arm_mode == "hc_msl":
+        fast_decode.DENSE_QUANT_MODE = "off"
         fast_decode.ENABLED = True
         fast_decode.HC_MEGAKERNEL_ENABLED = False
         fast_decode.MXFP8_SWIGLU_ENABLED = False
         fast_decode.MOE_DOWN_COMBINE_ENABLED = False
         fast_decode.HC_MSL_ENABLED = optimized
     elif arm_mode == "hc_megakernel":
+        fast_decode.DENSE_QUANT_MODE = "off"
         fast_decode.ENABLED = True
         fast_decode.HC_MSL_ENABLED = True
         fast_decode.MXFP8_SWIGLU_ENABLED = False
         fast_decode.MOE_DOWN_COMBINE_ENABLED = False
         fast_decode.HC_MEGAKERNEL_ENABLED = optimized
     elif arm_mode == "mxfp8_swiglu":
+        fast_decode.DENSE_QUANT_MODE = "off"
         fast_decode.ENABLED = True
         fast_decode.HC_MSL_ENABLED = True
         fast_decode.HC_MEGAKERNEL_ENABLED = True
         fast_decode.MOE_DOWN_COMBINE_ENABLED = False
         fast_decode.MXFP8_SWIGLU_ENABLED = optimized
     elif arm_mode in ("moe_down_combine", "down_combine_confirm"):
+        fast_decode.DENSE_QUANT_MODE = "off"
         fast_decode.ENABLED = True
         fast_decode.HC_MSL_ENABLED = True
         fast_decode.HC_MEGAKERNEL_ENABLED = True
         fast_decode.MXFP8_SWIGLU_ENABLED = True
         fast_decode.MOE_DOWN_COMBINE_ENABLED = optimized
+    elif arm_mode == "dense_quant":
+        fast_decode.ENABLED = True
+        fast_decode.HC_MSL_ENABLED = True
+        fast_decode.HC_MEGAKERNEL_ENABLED = True
+        fast_decode.MXFP8_SWIGLU_ENABLED = True
+        fast_decode.MOE_DOWN_COMBINE_ENABLED = True
+        fast_decode.set_dense_quant_mode("w8" if optimized else "off")
     else:
         raise ValueError(f"unknown arm_mode {arm_mode!r}; expected one of {ARM_MODES}")
 
@@ -216,6 +253,7 @@ def _restore_arms(fast_decode) -> None:
     fast_decode.HC_MEGAKERNEL_ENABLED = True
     fast_decode.MXFP8_SWIGLU_ENABLED = True
     fast_decode.MOE_DOWN_COMBINE_ENABLED = True
+    fast_decode.DENSE_QUANT_MODE = "off"
 
 
 def run_paired_ab(
@@ -256,6 +294,7 @@ def run_paired_ab(
             native.generate(lm, tokenizer, tokenized[first_id], 16, pipelined=pipelined)
 
     fast_decode.reset_stats()
+    swap_before_mb = _read_swap_used_mb()
     block_records = []
     arm_suites: dict[str, list[float]] = {"baseline": [], "optimized": []}
     arm_case_tpots: dict[str, dict[str, list[float]]] = {
@@ -321,11 +360,25 @@ def run_paired_ab(
         )
 
     _restore_arms(fast_decode)
+    swap_after_mb = _read_swap_used_mb()
+    swap_growth_mb = (
+        round(swap_after_mb - swap_before_mb, 2)
+        if swap_before_mb is not None and swap_after_mb is not None
+        else None
+    )
     base_med = statistics.median(arm_suites["baseline"])
     opt_med = statistics.median(arm_suites["optimized"])
     paired_deltas = [r["delta_ms"] for r in block_records]
     paired_gains = [r["gain_percent"] for r in block_records]
     omlx_baseline = 13.543
+
+    def _drift_pct(vals: list[float]) -> float:
+        if len(vals) < 2:
+            return 0.0
+        half = max(1, len(vals) // 2)
+        first = statistics.median(vals[:half])
+        second = statistics.median(vals[half:])
+        return abs(second - first) / first * 100.0 if first else 0.0
 
     summary = {
         "engine": "qwen4-native-paired-ab",
@@ -338,6 +391,11 @@ def run_paired_ab(
         "paired_median_delta_ms": round(statistics.median(paired_deltas), 3),
         "paired_median_gain_percent": round(statistics.median(paired_gains), 2),
         "blocks_won": sum(1 for d in paired_deltas if d > 0),
+        "baseline_half_to_half_drift_percent": round(_drift_pct(arm_suites["baseline"]), 3),
+        "optimized_half_to_half_drift_percent": round(_drift_pct(arm_suites["optimized"]), 3),
+        "swap_used_before_mb": swap_before_mb,
+        "swap_used_after_mb": swap_after_mb,
+        "swap_growth_mb": swap_growth_mb,
         "omlx_baseline_tpot_ms": omlx_baseline,
         "gain_vs_omlx_percent": round((omlx_baseline - opt_med) / omlx_baseline * 100.0, 2),
         "max_peak_memory_gb": {k: round(v, 2) for k, v in max_peak_gb.items()},
@@ -350,6 +408,7 @@ def run_paired_ab(
             for arm in ("baseline", "optimized")
         },
         "fast_decode_stats": dict(fast_decode.STATS),
+        "dense_quant_info": fast_decode.dense_quant_info() if arm_mode == "dense_quant" else {},
         "block_samples": block_records,
     }
     if out_path is not None:
@@ -466,6 +525,7 @@ def run_semantic_parity(
         "engine": "qwen4-native-semantic-parity",
         "arm_mode": arm_mode,
         "arm_switch": _ARM_SWITCH_NAMES[arm_mode],
+        "dense_quant_info": fast_decode.dense_quant_info() if arm_mode == "dense_quant" else {},
         "tokens_per_case": tokens,
         "layer_a_free_running_parity": layer_a,
         "layer_b_needle": {"full_window": layer_b_full, "local_tail_control": layer_b_tail},
@@ -508,7 +568,8 @@ def main(argv: list[str] | None = None) -> int:
         "QWEN4_OPT_HC_MEGAKERNEL against accepted tip 8d613532; 'mxfp8_swiglu' "
         "toggles ONLY Rung 3b QWEN4_OPT_MXFP8_SWIGLU against accepted tip c32b13eb; "
         "'moe_down_combine' / 'down_combine_confirm' toggles ONLY Rung 3c "
-        "QWEN4_OPT_MOE_DOWN_COMBINE against accepted tip 41f75e14.",
+        "QWEN4_OPT_MOE_DOWN_COMBINE against accepted tip 41f75e14; "
+        "'dense_quant' toggles ONLY QWEN4_DENSE_QUANT (off vs w8) against accepted tip f5ec41d5.",
     )
     ap.add_argument("--out", type=Path, default=None)
     args = ap.parse_args(argv)

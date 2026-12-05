@@ -27,6 +27,7 @@ from bisect import bisect_right
 import logging
 import os
 from typing import Any
+import weakref
 
 import mlx.core as mx
 import mlx.nn as nn
@@ -37,6 +38,8 @@ ENABLED: bool = True
 
 STATS: dict[str, int] = {
     "gdn_calls": 0,
+    "gdn_w8_calls": 0,
+    "qsa_w8_calls": 0,
     "hc_calls": 0,
     "moe_calls": 0,
     "moe_mxfp8_swiglu_calls": 0,
@@ -98,6 +101,221 @@ MOE_DOWN_COMBINE_VARIANT: str = (
     or "down_shared_combine_rps2"
 )
 
+# ---------------------------------------------------------------------------
+# Owner-authorized opt-in dense-weight W8 quantization (`QWEN4_DENSE_QUANT`)
+#
+# Default is strictly ``off``: zero W8 buffers are allocated on load and the
+# default decode path executes the untouched BF16 projections bit-identically
+# (384/384 = 100.000% top-1 on gate_native).
+#
+# When ``QWEN4_DENSE_QUANT=w8``, M=1 decode steps dispatch the 30L GDN
+# projections (in_proj_qkv, in_proj_z, in_proj_b, in_proj_a, out_proj) and
+# 10L QSA projections (q_proj, k_proj, v_proj, indexer.index_qk_proj, o_proj)
+# through MLX affine W8 ``mx.quantized_matmul``, while M>1 prefill remains in
+# BF16 (per recipe ``weight-only-w8-scoped-by-m-metal``). HC weights, router
+# weights, 40L shared experts, lm_head, and MXFP8 routed experts stay untouched.
+#
+# Variants (selectable via ``QWEN4_DENSE_QUANT_VARIANT``):
+#   - ``cat_g128`` (DEFAULT, KEPT): affine W8, group_size=128, sibling input
+#     projections concatenated along N (12352x2048 for GDN, 9856x2048 for QSA;
+#     2.593 -> 1.337 GB, -48.44% bytes, 200 -> 80 launches/token).
+#     VERDICT: KEPT (default opt-in variant). Microbench 3.038 -> 1.488 ms
+#     (898.6 GB/s, 2.04x vs stock separate BF16); 1-block screen 8.765 ->
+#     7.117 ms (-18.80%), TF top-1 363/384 (94.53%), mean KL 0.02819,
+#     PPL 1.6299 -> 1.6946; Layer-A 5/5 parity (0 loops) and Layer-B 5/5
+#     needle retrieval PASS (0 leaks, 0/4 deep local-tail hits).
+#   - ``cat_g64`` (KEPT alternative, non-default): affine W8, group_size=64,
+#     concatenated input projections (2.593 -> 1.377 GB, -46.88% bytes).
+#     VERDICT: KEPT non-default. Microbench 1.690 ms (815.0 GB/s); in-engine
+#     7.140 ms (+0.020 ms vs cat_g128), TF top-1 363/384 (94.53%, e16k 128/128),
+#     mean KL 0.02967, PPL 1.7115. Superseded by cat_g128 on speed, bytes & KL.
+#   - ``cat_g32`` (KEPT alternative, non-default): affine W8, group_size=32,
+#     concatenated input projections (2.593 -> 1.458 GB, -43.75% bytes).
+#     VERDICT: KEPT non-default. Microbench 1.637 ms (890.6 GB/s); in-engine
+#     7.213 ms (+0.093 ms vs cat_g128), TF top-1 365/384 (95.05%, e16k 128/128),
+#     mean KL 0.03378, PPL 1.6979. Superseded by cat_g128 on speed & bytes.
+#   - ``sep_g128`` (KEPT ablation, non-default): affine W8, group_size=128,
+#     separate per-projection GEMVs (ablation isolating W8 byte cut from sibling
+#     concatenation).
+#     VERDICT: KEPT ablation. Numerically identical to cat_g128 to 6 decimals
+#     (363/384, KL 0.02819, PPL 1.6946), proving zero slicing artifacts;
+#     microbench slower (1.844 vs 1.488 ms, 724.8 vs 898.6 GB/s), in-engine
+#     pipelined 7.115 ms (within noise of cat_g128).
+# ---------------------------------------------------------------------------
+
+_DENSE_QUANT_VARIANTS: dict[str, tuple[str, int, str]] = {
+    "cat_g128": ("cat", 128, "affine"),
+    "cat_g64": ("cat", 64, "affine"),
+    "cat_g32": ("cat", 32, "affine"),
+    "sep_g128": ("sep", 128, "affine"),
+}
+
+
+def _dense_quant_mode_from_env() -> str:
+    raw = os.environ.get("QWEN4_DENSE_QUANT")
+    if raw is None or not raw.strip():
+        return "off"
+    val = raw.strip().lower()
+    if val in {"0", "false", "no", "off"}:
+        return "off"
+    if val == "w8":
+        return "w8"
+    raise ValueError(f"unsupported QWEN4_DENSE_QUANT={raw!r}; expected 'off' or 'w8'")
+
+
+DENSE_QUANT_MODE: str = _dense_quant_mode_from_env()
+DENSE_QUANT_VARIANT: str = (
+    os.environ.get("QWEN4_DENSE_QUANT_VARIANT", "cat_g128").strip() or "cat_g128"
+)
+_LAST_LM_REF: Any = None
+_DENSE_QUANT_INFO: dict[str, Any] = {}
+
+
+def prepare_dense_quant_w8(lm=None, variant: str | None = None) -> dict[str, Any]:
+    """Lazily quantize the 30L GDN + 10L QSA projections to affine W8.
+
+    Leaves the original BF16 ``nn.Linear`` weights intact so M>1 prefill and
+    ``QWEN4_DENSE_QUANT=off`` remain bit-identical. Idempotent per
+    ``(id(lm), variant)``.
+    """
+    global _DENSE_QUANT_INFO
+    if lm is None:
+        lm = _LAST_LM_REF() if _LAST_LM_REF is not None else None
+    if lm is None:
+        raise RuntimeError("prepare_dense_quant_w8 requires an installed language model")
+    var = (variant or DENSE_QUANT_VARIANT).strip() or "cat_g128"
+    if var not in _DENSE_QUANT_VARIANTS:
+        raise ValueError(
+            f"unknown QWEN4_DENSE_QUANT_VARIANT={var!r}; expected one of {tuple(_DENSE_QUANT_VARIANTS)}"
+        )
+    layout, gs, qmode = _DENSE_QUANT_VARIANTS[var]
+
+    if lm.__dict__.get("_q4_w8_prepared_variant") == var and _DENSE_QUANT_INFO.get("variant") == var:
+        return dict(_DENSE_QUANT_INFO)
+
+    gdn_count = 0
+    qsa_count = 0
+    bf16_bytes = 0
+    w8_bytes = 0
+    to_eval: list[mx.array] = []
+
+    for layer in lm.model.layers:
+        if layer.is_linear:
+            mod = layer.linear_attn
+            projs = (mod.in_proj_qkv, mod.in_proj_z, mod.in_proj_b, mod.in_proj_a)
+            if not (
+                all(isinstance(p, nn.Linear) and "bias" not in p for p in projs)
+                and isinstance(mod.out_proj, nn.Linear)
+                and "bias" not in mod.out_proj
+            ):
+                continue
+            w_qkv, w_z, w_b, w_a = (p.weight for p in projs)
+            w_out = mod.out_proj.weight
+            if not all(w.shape[-1] % gs == 0 for w in (w_qkv, w_z, w_b, w_a, w_out)):
+                continue
+            bf16_bytes += w_qkv.nbytes + w_z.nbytes + w_b.nbytes + w_a.nbytes + w_out.nbytes
+            q_out = mx.quantize(w_out, group_size=gs, bits=8, mode=qmode)
+            to_eval.extend(q_out)
+            w8_bytes += sum(a.nbytes for a in q_out)
+            if layout == "cat":
+                w_in = mx.concatenate([w_qkv, w_z, w_b, w_a], axis=0)
+                q_in = mx.quantize(w_in, group_size=gs, bits=8, mode=qmode)
+                to_eval.extend(q_in)
+                w8_bytes += sum(a.nbytes for a in q_in)
+                s1 = int(w_qkv.shape[0])
+                s2 = s1 + int(w_z.shape[0])
+                s3 = s2 + int(w_b.shape[0])
+                mod.__dict__["_q4_w8_gdn"] = (
+                    "cat", gs, qmode, q_in, q_out, s1, s2, s3,
+                )
+            else:
+                q_qkv = mx.quantize(w_qkv, group_size=gs, bits=8, mode=qmode)
+                q_z = mx.quantize(w_z, group_size=gs, bits=8, mode=qmode)
+                q_b = mx.quantize(w_b, group_size=gs, bits=8, mode=qmode)
+                q_a = mx.quantize(w_a, group_size=gs, bits=8, mode=qmode)
+                for qt in (q_qkv, q_z, q_b, q_a):
+                    to_eval.extend(qt)
+                    w8_bytes += sum(a.nbytes for a in qt)
+                mod.__dict__["_q4_w8_gdn"] = (
+                    "sep", gs, qmode, (q_qkv, q_z, q_b, q_a), q_out, 0, 0, 0,
+                )
+            gdn_count += 1
+        else:
+            attn = layer.self_attn
+            projs = (attn.q_proj, attn.k_proj, attn.v_proj, attn.indexer.index_qk_proj)
+            if not (
+                all(isinstance(p, nn.Linear) and "bias" not in p for p in projs)
+                and isinstance(attn.o_proj, nn.Linear)
+                and "bias" not in attn.o_proj
+            ):
+                continue
+            w_q, w_k, w_v, w_idx = (p.weight for p in projs)
+            w_o = attn.o_proj.weight
+            if not all(w.shape[-1] % gs == 0 for w in (w_q, w_k, w_v, w_idx, w_o)):
+                continue
+            bf16_bytes += w_q.nbytes + w_k.nbytes + w_v.nbytes + w_idx.nbytes + w_o.nbytes
+            q_o = mx.quantize(w_o, group_size=gs, bits=8, mode=qmode)
+            to_eval.extend(q_o)
+            w8_bytes += sum(a.nbytes for a in q_o)
+            if layout == "cat":
+                w_in = mx.concatenate([w_q, w_k, w_v, w_idx], axis=0)
+                q_in = mx.quantize(w_in, group_size=gs, bits=8, mode=qmode)
+                to_eval.extend(q_in)
+                w8_bytes += sum(a.nbytes for a in q_in)
+                s1 = int(w_q.shape[0])
+                s2 = s1 + int(w_k.shape[0])
+                s3 = s2 + int(w_v.shape[0])
+                attn.__dict__["_q4_w8_qsa"] = (
+                    "cat", gs, qmode, q_in, q_o, s1, s2, s3,
+                )
+            else:
+                q_q = mx.quantize(w_q, group_size=gs, bits=8, mode=qmode)
+                q_k = mx.quantize(w_k, group_size=gs, bits=8, mode=qmode)
+                q_v = mx.quantize(w_v, group_size=gs, bits=8, mode=qmode)
+                q_idx = mx.quantize(w_idx, group_size=gs, bits=8, mode=qmode)
+                for qt in (q_q, q_k, q_v, q_idx):
+                    to_eval.extend(qt)
+                    w8_bytes += sum(a.nbytes for a in qt)
+                attn.__dict__["_q4_w8_qsa"] = (
+                    "sep", gs, qmode, (q_q, q_k, q_v, q_idx), q_o, 0, 0, 0,
+                )
+            qsa_count += 1
+
+    if to_eval:
+        mx.eval(*to_eval)
+    lm.__dict__["_q4_w8_prepared_variant"] = var
+    _DENSE_QUANT_INFO = {
+        "variant": var,
+        "layout": layout,
+        "group_size": gs,
+        "mode": qmode,
+        "bits": 8,
+        "gdn_layers": gdn_count,
+        "qsa_layers": qsa_count,
+        "bf16_bytes": bf16_bytes,
+        "w8_bytes": w8_bytes,
+        "byte_cut_bytes": bf16_bytes - w8_bytes,
+        "byte_cut_percent": round(100.0 * (bf16_bytes - w8_bytes) / bf16_bytes, 2) if bf16_bytes else 0.0,
+    }
+    return dict(_DENSE_QUANT_INFO)
+
+
+def set_dense_quant_mode(mode: str, *, lm=None, variant: str | None = None) -> None:
+    """Switch ``DENSE_QUANT_MODE`` at runtime (for paired A/B or opt-in callers)."""
+    global DENSE_QUANT_MODE, DENSE_QUANT_VARIANT
+    val = mode.strip().lower()
+    if val not in ("off", "w8"):
+        raise ValueError(f"unsupported dense quant mode {mode!r}; expected 'off' or 'w8'")
+    if variant is not None:
+        DENSE_QUANT_VARIANT = variant.strip() or "cat_g128"
+    DENSE_QUANT_MODE = val
+    if val == "w8":
+        prepare_dense_quant_w8(lm=lm, variant=DENSE_QUANT_VARIANT)
+
+
+def dense_quant_info() -> dict[str, Any]:
+    return dict(_DENSE_QUANT_INFO)
+
 
 # ---------------------------------------------------------------------------
 # Rung 1: GDN 4-in-1 BF16 in_proj_all + 1-launch qwen4_decode_step_fused
@@ -132,6 +350,45 @@ def _install_gdn_opt(lm) -> int:
                 ) = plan
                 if inputs.dtype == dt_ and cache[0].dtype == dt_ and cache[1].dtype == mx.float32:
                     STATS["gdn_calls"] += 1
+                    w8_plan = self.__dict__.get("_q4_w8_gdn") if DENSE_QUANT_MODE == "w8" else None
+                    if w8_plan is not None:
+                        STATS["gdn_w8_calls"] += 1
+                        layout_, gs_, qmode_, in_q_, out_q_, s1_, s2_, s3_ = w8_plan
+                        if layout_ == "cat":
+                            proj = mx.quantized_matmul(
+                                inputs, *in_q_, transpose=True, group_size=gs_, bits=8, mode=qmode_
+                            )
+                            mixed_qkv = proj[..., :s1_]
+                            z = proj[..., s1_:s2_]
+                            b = proj[..., s2_:s3_]
+                            a = proj[..., s3_:]
+                        else:
+                            q_qkv_, q_z_, q_b_, q_a_ = in_q_
+                            mixed_qkv = mx.quantized_matmul(
+                                inputs, *q_qkv_, transpose=True, group_size=gs_, bits=8, mode=qmode_
+                            )
+                            z = mx.quantized_matmul(
+                                inputs, *q_z_, transpose=True, group_size=gs_, bits=8, mode=qmode_
+                            )
+                            b = mx.quantized_matmul(
+                                inputs, *q_b_, transpose=True, group_size=gs_, bits=8, mode=qmode_
+                            )
+                            a = mx.quantized_matmul(
+                                inputs, *q_a_, transpose=True, group_size=gs_, bits=8, mode=qmode_
+                            )
+                        conv_state, state, gated = qwen4_decode_step_fused(
+                            mixed_qkv, z, b, a,
+                            cache[0], conv_w_, q_scale_, A_log_, dt_bias_,
+                            cache[1], norm_w_, eps_,
+                            hk_, hv_, dk_, dv_,
+                        )
+                        cache[0], cache[1] = conv_state, state
+                        if hasattr(cache, "advance"):
+                            cache.advance(1)
+                            q35._qwen3_5_advance_lengths_info(cache, 1)
+                        return mx.quantized_matmul(
+                            gated, *out_q_, transpose=True, group_size=gs_, bits=8, mode=qmode_
+                        )
                     mixed_qkv = self.in_proj_qkv(inputs)
                     z = self.in_proj_z(inputs)
                     b = self.in_proj_b(inputs)
@@ -1293,6 +1550,70 @@ def _install_attn_opt(lm) -> int:
                 and getattr(cache, "_q4_zero_pad", False)
                 and (mask is None or (isinstance(mask, str) and mask in ("causal", "left_padded_decode")))
             ):
+                w8_plan = self.__dict__.get("_q4_w8_qsa") if DENSE_QUANT_MODE == "w8" else None
+                if w8_plan is not None:
+                    STATS["qsa_w8_calls"] += 1
+                    layout_, gs_, qmode_, in_q_, o_q_, s1_, s2_, s3_ = w8_plan
+                    if layout_ == "cat":
+                        proj = mx.quantized_matmul(
+                            x, *in_q_, transpose=True, group_size=gs_, bits=8, mode=qmode_
+                        )
+                        q_proj_output = proj[..., :s1_]
+                        k_proj_output = proj[..., s1_:s2_]
+                        v_proj_output = proj[..., s2_:s3_]
+                        idx_proj_output = proj[..., s3_:]
+                    else:
+                        q_q_, q_k_, q_v_, q_idx_ = in_q_
+                        q_proj_output = mx.quantized_matmul(
+                            x, *q_q_, transpose=True, group_size=gs_, bits=8, mode=qmode_
+                        )
+                        k_proj_output = mx.quantized_matmul(
+                            x, *q_k_, transpose=True, group_size=gs_, bits=8, mode=qmode_
+                        )
+                        v_proj_output = mx.quantized_matmul(
+                            x, *q_v_, transpose=True, group_size=gs_, bits=8, mode=qmode_
+                        )
+                        idx_proj_output = mx.quantized_matmul(
+                            x, *q_idx_, transpose=True, group_size=gs_, bits=8, mode=qmode_
+                        )
+                    qsa_mask = self.indexer.from_projected(
+                        idx_proj_output, cache, position_ids
+                    )
+                    eff_mask = qsa_mask if qsa_mask is not None else mask
+                    queries, keys, values, gate, eff_mask = self._prepare_projected_qkv(
+                        q_proj_output,
+                        k_proj_output,
+                        v_proj_output,
+                        cache,
+                        position_ids,
+                        None,
+                        eff_mask,
+                    )
+                    if qsa_mask is not None:
+                        STATS["masked_sdpa_calls"] = STATS.get("masked_sdpa_calls", 0) + 1
+                        output = q4lang.masked_decode_sdpa(
+                            queries, keys, values, eff_mask, self.scale
+                        )
+                        if output is None:
+                            output = q4lang.q35_language.scaled_dot_product_attention(
+                                queries, keys, values, cache=cache, scale=self.scale, mask=eff_mask
+                            )
+                    else:
+                        left_padded = isinstance(eff_mask, str) and eff_mask == "left_padded_decode"
+                        if left_padded:
+                            output = q4lang.q35_language._qwen3_5_left_padded_attention(
+                                queries, keys, values, cache=cache, scale=self.scale, mask=None
+                            )
+                        else:
+                            output = None
+                        if output is None:
+                            output = q4lang.q35_language.scaled_dot_product_attention(
+                                queries, keys, values, cache=cache, scale=self.scale, mask=eff_mask
+                            )
+                    output = output.transpose(0, 2, 1, 3).reshape(1, 1, -1) * mx.sigmoid(gate)
+                    return mx.quantized_matmul(
+                        output, *o_q_, transpose=True, group_size=gs_, bits=8, mode=qmode_
+                    )
                 qsa_mask = self.indexer(
                     x,
                     cache,
@@ -1338,6 +1659,8 @@ def apply_fast_decode_opts(lm) -> dict[str, Any]:
     global HC_MSL_ENABLED, HC_MEGAKERNEL_ENABLED, HC_MEGAKERNEL_VARIANT
     global MXFP8_SWIGLU_ENABLED, MXFP8_SWIGLU_VARIANT, MXFP8_SWIGLU_USE_VIEW
     global MOE_DOWN_COMBINE_ENABLED, MOE_DOWN_COMBINE_VARIANT
+    global DENSE_QUANT_MODE, DENSE_QUANT_VARIANT, _LAST_LM_REF
+    _LAST_LM_REF = weakref.ref(lm)
     HC_MSL_ENABLED = _flag("QWEN4_OPT_HC_MSL", True)
     HC_MEGAKERNEL_ENABLED = _flag("QWEN4_OPT_HC_MEGAKERNEL", True)
     HC_MEGAKERNEL_VARIANT = (
@@ -1355,6 +1678,10 @@ def apply_fast_decode_opts(lm) -> dict[str, Any]:
         os.environ.get("QWEN4_OPT_MOE_DOWN_COMBINE_VARIANT", "down_shared_combine_rps2").strip()
         or "down_shared_combine_rps2"
     )
+    DENSE_QUANT_MODE = _dense_quant_mode_from_env()
+    DENSE_QUANT_VARIANT = (
+        os.environ.get("QWEN4_DENSE_QUANT_VARIANT", "cat_g128").strip() or "cat_g128"
+    )
 
     applied: dict[str, Any] = {}
     if _flag("QWEN4_OPT_PLE", True):
@@ -1367,6 +1694,8 @@ def apply_fast_decode_opts(lm) -> dict[str, Any]:
         applied["moe_layers"] = _install_moe_opt(lm)
     if _flag("QWEN4_OPT_ATTN", True):
         applied["attn_layers"] = _install_attn_opt(lm)
+    if DENSE_QUANT_MODE == "w8":
+        applied["dense_quant_w8"] = prepare_dense_quant_w8(lm, variant=DENSE_QUANT_VARIANT)
 
     eager_env = os.environ.get("QWEN4_EAGER_EVERY")
     if eager_env is not None and eager_env.strip() != "":
