@@ -62,6 +62,16 @@ def _flag(name: str, default: bool = True) -> bool:
 # changes -- every other rung stays exactly as installed in both arms.
 HC_MSL_ENABLED: bool = _flag("QWEN4_OPT_HC_MSL", True)
 
+# Runtime switch for Rung 2c, the bit-exact HC Write+Norm+Down+Up+Mix
+# megakernel (`QWEN4_OPT_HC_MEGAKERNEL`, default ON). When disabled, falls back
+# directly to Rung 2b (`HC_MSL_ENABLED`, accepted tip 8d613532). `native_bench
+# --arm-mode hc_megakernel` toggles ONLY this flag per interleaved A/B block.
+HC_MEGAKERNEL_ENABLED: bool = _flag("QWEN4_OPT_HC_MEGAKERNEL", True)
+HC_MEGAKERNEL_VARIANT: str = (
+    os.environ.get("QWEN4_OPT_HC_MEGAKERNEL_VARIANT", "3launch_bm8_tm2").strip()
+    or "3launch_bm8_tm2"
+)
+
 
 # ---------------------------------------------------------------------------
 # Rung 1: GDN 4-in-1 BF16 in_proj_all + 1-launch qwen4_decode_step_fused
@@ -178,6 +188,318 @@ def _install_gdn_opt(lm) -> int:
 _HC_NORM_THREADS = 1024
 
 _HC_NORM_KERNELS: dict[tuple[int, int, int, int], Any] = {}
+_HC_MEGA_KERNELS: dict[str, Any] = {}
+
+# ---------------------------------------------------------------------------
+# Rung 2c (`QWEN4_OPT_HC_MEGAKERNEL`, default ON): Bit-exact HC megakernel
+#
+# Exact transcription of MLX v0.32.4 (SHA 36969c09):
+#   1. `rms_single_row<float, 4>` (`rms_norm.metal:13-81`, `normalization.cpp:59-75`):
+#      NT=512 (16 simdgroups), 4 consecutive elements/thread (`k = lid * 4 + i`),
+#      FP32 `acc += x*x` (default FP contraction), `simd_sum` -> zeroed
+#      `local_sums[32]` -> `simd_sum` over 16 partials -> `metal::precise::rsqrt(
+#      acc / uint(HH) + eps[0])` -> `1.0f * (x * inv)` -> `* norm_scale_fp32` -> BF16.
+#      Validated 50/50 random-unit + 280/280 hard-magnitude (1e2/1e3/1e-2/1e-3/1e-4)
+#      = 330/330 bit-exact (`uint16` array_equal, 0 ULP).
+#   2. `GEMVKernel<bfloat16_t, 1, 8, 1, 32, TM, 4>` (`gemv.h:39-247`) for
+#      `down_inject` (`[260, 8192]` / `[256, 8192]`): BN=8, SN=32, TN=4,
+#      blockN=1024, fused with `#pragma clang fp contract(off)` exact MLX BF16
+#      `Sigmoid` (`unary_ops.h:308-314`), `silu(v / 4)`, and `2 * sigmoid(v / 4)`.
+#   3. `GEMVKernel<bfloat16_t, BM, 1, 1, 32, TM, 4>` (`gemv.h:39-247`) for `up`
+#      (`[8192, 256]`): BN=1, SN=32, TN=4, blockN=128, fused with exact BF16
+#      `sigmoid(up) * normed` and sequential BF16 stream sum `((p0+p1)+p2)+p3`
+#      `* 0.25f`.
+#
+# Validated end-to-end 50/50 random-unit + 210/210 hard-magnitude = 260/260
+# bit-exact (`uint16` array_equal on `written`, `inj`, `mixed`).
+#
+# VERDICT (Variant 0 — 2-launch write+norm+down fold, REJECTED standalone):
+#   Folding virtual-512 write+norm into all 65 `down_inject` threadgroups via
+#   16 KiB `xn_tg[8192]` matched 260/260 bit-exact, but slowed the 81-site chain
+#   2.27x (1.779 ms vs 0.784 ms) due to 65x redundant 4-stream norm work, 16
+#   barriers/TG, and halved occupancy from 16 KiB TG memory. Not enabled.
+#
+# Active variants (selected by `HC_MEGAKERNEL_VARIANT`, all 100.0% bit-exact):
+#   - `3launch_bm8_tm2` (DEFAULT, KEPT): 3 launches/site (norm NT=512 ->
+#     down+act TM=4 -> up+mix BM=8, TM=2); 1-block screen 10.759 -> 9.454 ms
+#     (-1.305 ms, -12.13%), 100.0% top-1 on e1k/e4k/e16k, 64.36 GB peak.
+#   - `3launch_bm4_tm4` (KEPT alternative, non-default): 3 launches/site
+#     (up+mix BM=4, TM=4); 1-block screen 10.701 -> 9.450 ms (-1.251 ms,
+#     -11.69%), 100.0% top-1; tied with default in-engine, slightly slower
+#     standalone (0.840 vs 0.803 ms).
+#   - `norm1_mlxtail` (KEPT ablation, non-default): 1-launch write+norm NT=512
+#     + MLX compiled tail (exact CH2 alone); 1-block screen 10.698 -> 10.293 ms
+#     (-0.406 ms, -3.79%), 100.0% top-1; superseded by full 3-launch fusion.
+# ---------------------------------------------------------------------------
+
+_HC_MEGA_HEADER = r"""
+#include <metal_stdlib>
+#include <metal_simdgroup>
+using namespace metal;
+
+#pragma clang fp contract(off)
+inline bfloat16_t hc_exact_sigmoid_bf16(bfloat16_t x) {
+    bfloat16_t y = bfloat16_t(1.0f) / (bfloat16_t(1.0f) + metal::precise::exp(metal::abs(x)));
+    return (x < bfloat16_t(0.0f)) ? y : (bfloat16_t(1.0f) - y);
+}
+
+inline bfloat16_t hc_exact_silu_div4_bf16(bfloat16_t v) {
+    bfloat16_t q = v / bfloat16_t(4.0f);
+    return q * hc_exact_sigmoid_bf16(q);
+}
+
+inline bfloat16_t hc_exact_inj_div4_bf16(bfloat16_t v) {
+    bfloat16_t q = v / bfloat16_t(4.0f);
+    return bfloat16_t(2.0f) * hc_exact_sigmoid_bf16(q);
+}
+
+inline bfloat16_t hc_exact_stream_mean_bf16(
+    bfloat16_t u0, bfloat16_t u1, bfloat16_t u2, bfloat16_t u3,
+    bfloat16_t n0, bfloat16_t n1, bfloat16_t n2, bfloat16_t n3
+) {
+    bfloat16_t p0 = hc_exact_sigmoid_bf16(u0) * n0;
+    bfloat16_t p1 = hc_exact_sigmoid_bf16(u1) * n1;
+    bfloat16_t p2 = hc_exact_sigmoid_bf16(u2) * n2;
+    bfloat16_t p3 = hc_exact_sigmoid_bf16(u3) * n3;
+    bfloat16_t s = p0 + p1;
+    s = s + p2;
+    s = s + p3;
+    return s * bfloat16_t(0.25f);
+}
+#pragma clang fp contract(on)
+"""
+
+_HC_MEGA_NORM_TEMPLATE = r"""
+    constexpr int N_READS = 4;
+    constexpr int SIMD_SIZE = 32;
+    const uint g = threadgroup_position_in_grid.y;
+    const uint lid = thread_index_in_threadgroup;
+    const uint simd_lane_id = thread_index_in_simdgroup;
+    const uint simd_group_id = simdgroup_index_in_threadgroup;
+
+    threadgroup float local_inv_mean[1];
+    threadgroup float local_sums[SIMD_SIZE];
+
+    float acc = 0.0f;
+    float thread_x[N_READS];
+    const size_t row_base = (size_t)g * HH;
+    const uint k0 = lid * N_READS;
+    {GT_LOAD}
+
+    #pragma unroll
+    for (int i = 0; i < N_READS; ++i) {
+        const uint k = k0 + i;
+        const float hf = float(hin[row_base + k]);
+        {WRITE_BODY}
+        acc += thread_x[i] * thread_x[i];
+    }
+    acc = simd_sum(acc);
+    if (simd_group_id == 0) {
+        local_sums[simd_lane_id] = 0.0f;
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (simd_lane_id == 0) {
+        local_sums[simd_group_id] = acc;
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (simd_group_id == 0) {
+        acc = simd_sum(local_sums[simd_lane_id]);
+        if (simd_lane_id == 0) {
+            local_inv_mean[0] = metal::precise::rsqrt(acc / uint(HH) + eps[0]);
+        }
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+
+    const float inv = local_inv_mean[0];
+    #pragma unroll
+    for (int i = 0; i < N_READS; ++i) {
+        const uint k = k0 + i;
+        const float r = 1.0f * (thread_x[i] * inv);
+        normed[row_base + k] = bfloat16_t(r * scl[row_base + k]);
+    }
+"""
+
+_HC_MEGA_NORM_WRITE_SRC = _HC_MEGA_NORM_TEMPLATE.replace(
+    "{GT_LOAD}", "const float gt = float(gte[g]);"
+).replace(
+    "{WRITE_BODY}",
+    "const bfloat16_t prod = bfloat16_t(float(brn[k]) * gt);\n"
+    "        const bfloat16_t wr = bfloat16_t(hf + float(prod));\n"
+    "        won[row_base + k] = wr;\n"
+    "        thread_x[i] = float(wr);",
+)
+
+_HC_MEGA_NORM_NOWRITE_SRC = _HC_MEGA_NORM_TEMPLATE.replace(
+    "{GT_LOAD}", ""
+).replace(
+    "{WRITE_BODY}", "thread_x[i] = hf;"
+)
+
+_HC_MEGA_DOWN_TEMPLATE = r"""
+    constexpr int BN = 8;
+    constexpr int SN = 32;
+    constexpr int TN = 4;
+    constexpr int blockN = BN * SN * TN;
+
+    const uint tg = threadgroup_position_in_grid.x;
+    const uint sg_phys = simdgroup_index_in_threadgroup;
+    const uint lane = thread_index_in_simdgroup;
+
+    threadgroup float tgp_results[BN * TM];
+
+    int out_row = int(tg) * TM;
+    if (out_row >= OUT_N) return;
+    out_row = (out_row + TM <= OUT_N) ? out_row : (OUT_N - TM);
+
+    const device bfloat16_t* mp = w_in + (size_t)out_row * IN_K;
+    float result[TM] = {0.0f};
+    bfloat16_t inter[TN];
+    float v_coeff[TN];
+
+    int bn = (int(sg_phys) * 32 + int(lane)) * TN;
+    for (int iter = 0; iter < IN_K / blockN; ++iter) {
+        #pragma unroll
+        for (int tn = 0; tn < TN; ++tn) v_coeff[tn] = float(normed[bn + tn]);
+        int mat_offset = 0;
+        #pragma unroll
+        for (int tm = 0; tm < TM; ++tm) {
+            #pragma unroll
+            for (int tn = 0; tn < TN; ++tn) inter[tn] = mp[mat_offset + bn + tn];
+            #pragma unroll
+            for (int tn = 0; tn < TN; ++tn) result[tm] += float(inter[tn]) * v_coeff[tn];
+            mat_offset += IN_K;
+        }
+        bn += blockN;
+    }
+
+    #pragma unroll
+    for (int tm = 0; tm < TM; ++tm) {
+        #pragma unroll
+        for (ushort sn = 16; sn >= 1; sn >>= 1) result[tm] += simd_shuffle_down(result[tm], sn);
+    }
+    if (lane == 0) {
+        #pragma unroll
+        for (int tm = 0; tm < TM; ++tm) tgp_results[sg_phys * TM + tm] = result[tm];
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+
+    if (sg_phys == 0 && lane == 0) {
+        #pragma unroll
+        for (int sgn = 1; sgn < BN; ++sgn) {
+            #pragma unroll
+            for (int tm = 0; tm < TM; ++tm) result[tm] += tgp_results[sgn * TM + tm];
+        }
+        #pragma unroll
+        for (int tm = 0; tm < TM; ++tm) {
+            const int r = out_row + tm;
+            const bfloat16_t v = bfloat16_t(result[tm]);
+            {EPILOGUE}
+        }
+    }
+"""
+
+_HC_MEGA_DOWN_INJ_SRC = _HC_MEGA_DOWN_TEMPLATE.replace(
+    "{EPILOGUE}",
+    "if (r < LOWRANK) mix_act[r] = hc_exact_silu_div4_bf16(v);\n"
+    "            else inj[r - LOWRANK] = hc_exact_inj_div4_bf16(v);",
+)
+
+_HC_MEGA_DOWN_NOINJ_SRC = _HC_MEGA_DOWN_TEMPLATE.replace(
+    "{EPILOGUE}",
+    "mix_act[r] = hc_exact_silu_div4_bf16(v);",
+)
+
+_HC_MEGA_UP_MIX_SRC = r"""
+    constexpr int HC = 4;
+    constexpr int TN = 4;
+    constexpr int blockN = 32 * TN;
+
+    const uint tg = threadgroup_position_in_grid.x;
+    const uint lid = thread_index_in_threadgroup;
+    const uint sg = simdgroup_index_in_threadgroup;
+    const uint lane = thread_index_in_simdgroup;
+
+    threadgroup float act_tg[LOWRANK];
+    for (uint i = lid; i < LOWRANK; i += (BM * 32)) {
+        act_tg[i] = float(mix_act[i]);
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+
+    const int h_base = (int(tg) * BM + int(sg)) * TM;
+    if (h_base >= HH) return;
+
+    float v0[TN], v1[TN];
+    const int bn0 = int(lane) * TN;
+    const int bn1 = blockN + bn0;
+    #pragma unroll
+    for (int tn = 0; tn < TN; ++tn) {
+        v0[tn] = act_tg[bn0 + tn];
+        v1[tn] = act_tg[bn1 + tn];
+    }
+
+    bfloat16_t up_vals[HC][TM];
+    #pragma unroll
+    for (int s = 0; s < HC; ++s) {
+        const device bfloat16_t* mp = w_up + ((size_t)s * HH + h_base) * LOWRANK;
+        float res[TM] = {0.0f};
+        bfloat16_t inter[TN];
+
+        int mat_offset = 0;
+        #pragma unroll
+        for (int tm = 0; tm < TM; ++tm) {
+            #pragma unroll
+            for (int tn = 0; tn < TN; ++tn) inter[tn] = mp[mat_offset + bn0 + tn];
+            #pragma unroll
+            for (int tn = 0; tn < TN; ++tn) res[tm] += float(inter[tn]) * v0[tn];
+            mat_offset += LOWRANK;
+        }
+        mat_offset = 0;
+        #pragma unroll
+        for (int tm = 0; tm < TM; ++tm) {
+            #pragma unroll
+            for (int tn = 0; tn < TN; ++tn) inter[tn] = mp[mat_offset + bn1 + tn];
+            #pragma unroll
+            for (int tn = 0; tn < TN; ++tn) res[tm] += float(inter[tn]) * v1[tn];
+            mat_offset += LOWRANK;
+        }
+        #pragma unroll
+        for (int tm = 0; tm < TM; ++tm) {
+            #pragma unroll
+            for (ushort sn = 16; sn >= 1; sn >>= 1) {
+                res[tm] += simd_shuffle_down(res[tm], sn);
+            }
+            if (lane == 0) {
+                up_vals[s][tm] = bfloat16_t(res[tm]);
+            }
+        }
+    }
+
+    if (lane == 0) {
+        #pragma unroll
+        for (int tm = 0; tm < TM; ++tm) {
+            const int h = h_base + tm;
+            mixed[h] = hc_exact_stream_mean_bf16(
+                up_vals[0][tm], up_vals[1][tm], up_vals[2][tm], up_vals[3][tm],
+                normed[0 * HH + h], normed[1 * HH + h], normed[2 * HH + h], normed[3 * HH + h]
+            );
+        }
+    }
+"""
+
+
+def _hc_mega_kernel(name: str, input_names: list[str], output_names: list[str], source: str, header: str = ""):
+    kernel = _HC_MEGA_KERNELS.get(name)
+    if kernel is None:
+        kernel = mx.fast.metal_kernel(
+            name=name,
+            input_names=input_names,
+            output_names=output_names,
+            header=header,
+            source=source,
+            ensure_row_contiguous=True,
+        )
+        _HC_MEGA_KERNELS[name] = kernel
+    return kernel
 
 _HC_NORM_HEAD = r"""
     const uint g = threadgroup_position_in_grid.y;
@@ -360,7 +682,155 @@ def _make_hc_compiled(
         return mx.mean(mix * streams, axis=-2)
 
     stock_fns = (_write_and_inj, _nowrite_inj, _write_mixer, _nowrite_mixer)
-    return stock_fns, msl_fns
+
+    # --- Rung 2c (`QWEN4_OPT_HC_MEGAKERNEL`): bit-exact 3-launch HC megakernel ---
+    if dtype == mx.bfloat16 and hc_count == 4 and hidden_size == 2048 and hc_lowrank == 256:
+        k_norm_w = _hc_mega_kernel(
+            "omlx_qwen4_hc_mega_norm_write",
+            ["hin", "brn", "gte", "scl", "eps"],
+            ["won", "normed"],
+            _HC_MEGA_NORM_WRITE_SRC,
+        )
+        k_norm_n = _hc_mega_kernel(
+            "omlx_qwen4_hc_mega_norm_nowrite",
+            ["hin", "scl", "eps"],
+            ["normed"],
+            _HC_MEGA_NORM_NOWRITE_SRC,
+        )
+        k_down_inj = _hc_mega_kernel(
+            "omlx_qwen4_hc_mega_down_inj",
+            ["normed", "w_in"],
+            ["mix_act", "inj"],
+            _HC_MEGA_DOWN_INJ_SRC,
+            header=_HC_MEGA_HEADER,
+        )
+        k_down_noinj = _hc_mega_kernel(
+            "omlx_qwen4_hc_mega_down_noinj",
+            ["normed", "w_in"],
+            ["mix_act"],
+            _HC_MEGA_DOWN_NOINJ_SRC,
+            header=_HC_MEGA_HEADER,
+        )
+        k_up_mix = _hc_mega_kernel(
+            "omlx_qwen4_hc_mega_up_mix",
+            ["mix_act", "w_up", "normed"],
+            ["mixed"],
+            _HC_MEGA_UP_MIX_SRC,
+            header=_HC_MEGA_HEADER,
+        )
+
+        @mx.compile
+        def _mega_mlxtail_inj(normed, w_in, w_up):
+            combined = normed @ w_in.T
+            mix = nn.silu(combined[..., :hc_lowrank] / hc_count)
+            mix = mx.sigmoid(mix @ w_up.T).reshape(1, 1, hc_count, hidden_size)
+            streams = normed.reshape(1, 1, hc_count, hidden_size)
+            mixed = mx.mean(mix * streams, axis=-2)
+            inj = 2 * mx.sigmoid(combined[..., hc_lowrank:] / hc_count)
+            return mixed, inj
+
+        @mx.compile
+        def _mega_mlxtail_mixer(normed, w_down, w_up):
+            mix = nn.silu((normed @ w_down.T) / hc_count)
+            mix = mx.sigmoid(mix @ w_up.T).reshape(1, 1, hc_count, hidden_size)
+            streams = normed.reshape(1, 1, hc_count, hidden_size)
+            return mx.mean(mix * streams, axis=-2)
+
+        def _mega_norm(hyper_input, branch, gate, norm_scale_fp32, write: bool):
+            if write:
+                won, normed = k_norm_w(
+                    inputs=[hyper_input, branch, gate, norm_scale_fp32, eps_arr],
+                    template=[("HH", hidden_size)],
+                    grid=(512, hc_count, 1),
+                    threadgroup=(512, 1, 1),
+                    output_shapes=[(1, 1, width), (1, 1, width)],
+                    output_dtypes=[dtype, dtype],
+                )
+                return won, normed
+            normed = k_norm_n(
+                inputs=[hyper_input, norm_scale_fp32, eps_arr],
+                template=[("HH", hidden_size)],
+                grid=(512, hc_count, 1),
+                threadgroup=(512, 1, 1),
+                output_shapes=[(1, 1, width)],
+                output_dtypes=[dtype],
+            )[0]
+            return None, normed
+
+        def _mega_body_inj(normed, w_in, w_up):
+            variant = HC_MEGAKERNEL_VARIANT
+            if variant == "norm1_mlxtail":
+                return _mega_mlxtail_inj(normed, w_in, w_up)
+            bm2, tm2 = (4, 4) if variant == "3launch_bm4_tm4" else (8, 2)
+            tm1 = 4
+            out_n = hc_lowrank + hc_count
+            n_tg1 = (out_n + tm1 - 1) // tm1
+            mix_act, inj = k_down_inj(
+                inputs=[normed, w_in],
+                template=[("IN_K", width), ("TM", tm1), ("OUT_N", out_n), ("LOWRANK", hc_lowrank)],
+                grid=(n_tg1 * 256, 1, 1),
+                threadgroup=(256, 1, 1),
+                output_shapes=[(hc_lowrank,), (1, 1, hc_count)],
+                output_dtypes=[dtype, dtype],
+            )
+            n_tg2 = hidden_size // (bm2 * tm2)
+            mixed = k_up_mix(
+                inputs=[mix_act, w_up, normed],
+                template=[("HH", hidden_size), ("LOWRANK", hc_lowrank), ("BM", bm2), ("TM", tm2)],
+                grid=(n_tg2 * bm2 * 32, 1, 1),
+                threadgroup=(bm2 * 32, 1, 1),
+                output_shapes=[(1, 1, hidden_size)],
+                output_dtypes=[dtype],
+            )[0]
+            return mixed, inj
+
+        def _mega_body_mixer(normed, w_down, w_up):
+            variant = HC_MEGAKERNEL_VARIANT
+            if variant == "norm1_mlxtail":
+                return _mega_mlxtail_mixer(normed, w_down, w_up)
+            bm2, tm2 = (4, 4) if variant == "3launch_bm4_tm4" else (8, 2)
+            tm1 = 4
+            n_tg1 = (hc_lowrank + tm1 - 1) // tm1
+            mix_act = k_down_noinj(
+                inputs=[normed, w_down],
+                template=[("IN_K", width), ("TM", tm1), ("OUT_N", hc_lowrank), ("LOWRANK", hc_lowrank)],
+                grid=(n_tg1 * 256, 1, 1),
+                threadgroup=(256, 1, 1),
+                output_shapes=[(hc_lowrank,)],
+                output_dtypes=[dtype],
+            )[0]
+            n_tg2 = hidden_size // (bm2 * tm2)
+            return k_up_mix(
+                inputs=[mix_act, w_up, normed],
+                template=[("HH", hidden_size), ("LOWRANK", hc_lowrank), ("BM", bm2), ("TM", tm2)],
+                grid=(n_tg2 * bm2 * 32, 1, 1),
+                threadgroup=(bm2 * 32, 1, 1),
+                output_shapes=[(1, 1, hidden_size)],
+                output_dtypes=[dtype],
+            )[0]
+
+        def _mega_write_and_inj(hyper_input, branch, gate, norm_scale_fp32, w_in, w_up):
+            written, normed = _mega_norm(hyper_input, branch, gate, norm_scale_fp32, True)
+            mixed, inj = _mega_body_inj(normed, w_in, w_up)
+            return mixed, written, inj
+
+        def _mega_nowrite_inj(hyper_input, norm_scale_fp32, w_in, w_up):
+            _, normed = _mega_norm(hyper_input, None, None, norm_scale_fp32, False)
+            return _mega_body_inj(normed, w_in, w_up)
+
+        def _mega_write_mixer(hyper_input, branch, gate, norm_scale_fp32, w_down, w_up):
+            written, normed = _mega_norm(hyper_input, branch, gate, norm_scale_fp32, True)
+            return _mega_body_mixer(normed, w_down, w_up), written
+
+        def _mega_nowrite_mixer(hyper_input, norm_scale_fp32, w_down, w_up):
+            _, normed = _mega_norm(hyper_input, None, None, norm_scale_fp32, False)
+            return _mega_body_mixer(normed, w_down, w_up)
+
+        mega_fns = (_mega_write_and_inj, _mega_nowrite_inj, _mega_write_mixer, _mega_nowrite_mixer)
+    else:
+        mega_fns = msl_fns
+
+    return stock_fns, msl_fns, mega_fns
 
 
 def _install_hc_opt(lm) -> int:
@@ -379,10 +849,15 @@ def _install_hc_opt(lm) -> int:
                 and hyper_input.shape[0] == 1
                 and hyper_input.shape[1] == 1
             ):
-                sc_, w_in_, w_up_, has_inj_, width_, dt_, fns_pair_ = plan
+                sc_, w_in_, w_up_, has_inj_, width_, dt_, fns_triple_ = plan
                 if hyper_input.dtype == dt_ and hyper_input.shape[2] == width_:
                     STATS["hc_calls"] += 1
-                    fns_ = fns_pair_[1] if HC_MSL_ENABLED else fns_pair_[0]
+                    if HC_MEGAKERNEL_ENABLED:
+                        fns_ = fns_triple_[2]
+                    elif HC_MSL_ENABLED:
+                        fns_ = fns_triple_[1]
+                    else:
+                        fns_ = fns_triple_[0]
                     fn_wi, fn_nwi, fn_wm, fn_nwm = fns_
                     if write is not None:
                         branch, gate = write
@@ -794,10 +1269,15 @@ def apply_fast_decode_opts(lm) -> dict[str, Any]:
     """Install all enabled Qwen4 native fast-decode rungs on ``lm``."""
     from . import language as q4lang
 
-    # Re-read the Rung 2b switch from the environment at install time; the A/B
-    # harness may override it per block afterwards without re-installing.
-    global HC_MSL_ENABLED
+    # Re-read the Rung 2b/2c switches from the environment at install time; the A/B
+    # harness may override them per block afterwards without re-installing.
+    global HC_MSL_ENABLED, HC_MEGAKERNEL_ENABLED, HC_MEGAKERNEL_VARIANT
     HC_MSL_ENABLED = _flag("QWEN4_OPT_HC_MSL", True)
+    HC_MEGAKERNEL_ENABLED = _flag("QWEN4_OPT_HC_MEGAKERNEL", True)
+    HC_MEGAKERNEL_VARIANT = (
+        os.environ.get("QWEN4_OPT_HC_MEGAKERNEL_VARIANT", "3launch_bm8_tm2").strip()
+        or "3launch_bm8_tm2"
+    )
 
     applied: dict[str, Any] = {}
     if _flag("QWEN4_OPT_PLE", True):

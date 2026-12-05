@@ -144,7 +144,13 @@ def run_benchmark(
 
 
 
-ARM_MODES = ("fast_decode", "hc_msl")
+ARM_MODES = ("fast_decode", "hc_msl", "hc_megakernel")
+
+_ARM_SWITCH_NAMES = {
+    "fast_decode": "fast_decode.ENABLED",
+    "hc_msl": "fast_decode.HC_MSL_ENABLED",
+    "hc_megakernel": "fast_decode.HC_MEGAKERNEL_ENABLED",
+}
 
 
 def _apply_arm_switch(fast_decode, arm_mode: str, optimized: bool) -> None:
@@ -152,14 +158,22 @@ def _apply_arm_switch(fast_decode, arm_mode: str, optimized: bool) -> None:
 
     ``fast_decode`` (default): the whole fast-decode lane on/off
     (``fast_decode.ENABLED``). ``hc_msl``: ONLY Rung 2b's one-Metal-launch HC
-    residual write (``fast_decode.HC_MSL_ENABLED``); every other rung stays
-    installed and ON in both arms, so the paired delta prices that switch alone.
+    residual write (``fast_decode.HC_MSL_ENABLED``) with ``HC_MEGAKERNEL_ENABLED``
+    held False. ``hc_megakernel``: ONLY Rung 2c's bit-exact HC megakernel
+    (``fast_decode.HC_MEGAKERNEL_ENABLED``) against accepted tip 8d613532
+    (``ENABLED=True, HC_MSL_ENABLED=True``); every other rung stays installed
+    and ON in both arms, so the paired delta prices that switch alone.
     """
     if arm_mode == "fast_decode":
         fast_decode.ENABLED = optimized
     elif arm_mode == "hc_msl":
         fast_decode.ENABLED = True
+        fast_decode.HC_MEGAKERNEL_ENABLED = False
         fast_decode.HC_MSL_ENABLED = optimized
+    elif arm_mode == "hc_megakernel":
+        fast_decode.ENABLED = True
+        fast_decode.HC_MSL_ENABLED = True
+        fast_decode.HC_MEGAKERNEL_ENABLED = optimized
     else:
         raise ValueError(f"unknown arm_mode {arm_mode!r}; expected one of {ARM_MODES}")
 
@@ -167,6 +181,7 @@ def _apply_arm_switch(fast_decode, arm_mode: str, optimized: bool) -> None:
 def _restore_arms(fast_decode) -> None:
     fast_decode.ENABLED = True
     fast_decode.HC_MSL_ENABLED = True
+    fast_decode.HC_MEGAKERNEL_ENABLED = True
 
 
 def run_paired_ab(
@@ -281,9 +296,7 @@ def run_paired_ab(
     summary = {
         "engine": "qwen4-native-paired-ab",
         "arm_mode": arm_mode,
-        "arm_switch": (
-            "fast_decode.ENABLED" if arm_mode == "fast_decode" else "fast_decode.HC_MSL_ENABLED"
-        ),
+        "arm_switch": _ARM_SWITCH_NAMES[arm_mode],
         "load_s": round(load_s, 3),
         "blocks": blocks,
         "baseline_suite_tpot_ms": round(base_med, 3),
@@ -349,18 +362,21 @@ def run_semantic_parity(
     *,
     tokens: int = 192,
     local_tokens: int = 2048,
+    arm_mode: str = "hc_megakernel",
     out_path: Path | None = None,
 ) -> dict:
     """Layer-A real-prompt parity + Layer-B needle retrieval, both arms.
 
     Free-running greedy generation (NOT teacher-forced) over real EXPERIENCE.md
     windows and over a ~50%-depth needle prompt. The two arms differ only in
-    ``QWEN4_OPT_HC_MSL`` and must emit the SAME free-running token stream. Layer B
-    also runs the local-tail control (last ``local_tokens`` of the needle prompt),
-    which must not contain the needle, so a silent HC write/normalisation change
-    that broke long-context retrieval would show on the full window while the
-    control stayed answerless.
+    the selected ``arm_mode`` switch and must emit the SAME free-running token
+    stream. Layer B also runs the local-tail control (last ``local_tokens`` of
+    the needle prompt), which must not contain the needle, so a silent HC
+    write/normalisation change that broke long-context retrieval would show on
+    the full window while the control stayed answerless.
     """
+    if arm_mode not in ARM_MODES:
+        raise ValueError(f"unknown arm_mode {arm_mode!r}; expected one of {ARM_MODES}")
     capture = contracts.load_capture()
     windows = {w["id"]: w for w in contracts.build_windows(capture)}
     model_dir = Path(os.environ.get("ENGINETAILOR_MODEL_DIR", str(Path.home() / "qwen4-modeldir")))
@@ -368,8 +384,8 @@ def run_semantic_parity(
 
     from mlx_vlm.models.qwen4_exp import fast_decode
 
-    def _free(text: str, n: int, arm_msl: bool) -> dict:
-        _apply_arm_switch(fast_decode, "hc_msl", arm_msl)
+    def _free(text: str, n: int, arm_opt: bool) -> dict:
+        _apply_arm_switch(fast_decode, arm_mode, arm_opt)
         ids = native.prompt_ids(tokenizer, config, native.build_messages(text))
         gen = native.generate(lm, tokenizer, ids, n)
         return {
@@ -414,7 +430,8 @@ def run_semantic_parity(
     all_records = list(layer_a.values()) + [layer_b_full, layer_b_tail]
     summary = {
         "engine": "qwen4-native-semantic-parity",
-        "arm_switch": "fast_decode.HC_MSL_ENABLED",
+        "arm_mode": arm_mode,
+        "arm_switch": _ARM_SWITCH_NAMES[arm_mode],
         "tokens_per_case": tokens,
         "layer_a_free_running_parity": layer_a,
         "layer_b_needle": {"full_window": layer_b_full, "local_tail_control": layer_b_tail},
@@ -451,15 +468,18 @@ def main(argv: list[str] | None = None) -> int:
         "--arm-mode",
         choices=ARM_MODES,
         default="fast_decode",
-        help="runtime switch flipped by --paired-ab: 'fast_decode' toggles the whole "
-        "fast-decode lane; 'hc_msl' toggles ONLY Rung 2b QWEN4_OPT_HC_MSL.",
+        help="runtime switch flipped by --paired-ab / --semantic-parity: "
+        "'fast_decode' toggles the whole fast-decode lane; 'hc_msl' toggles ONLY "
+        "Rung 2b QWEN4_OPT_HC_MSL; 'hc_megakernel' toggles ONLY Rung 2c "
+        "QWEN4_OPT_HC_MEGAKERNEL against accepted tip 8d613532.",
     )
     ap.add_argument("--out", type=Path, default=None)
     args = ap.parse_args(argv)
     cases = tuple(p.strip() for p in args.cases.split(",") if p.strip()) if args.cases else None
     pipelined = False if args.no_pipeline else None
     if args.semantic_parity:
-        run_semantic_parity(out_path=args.out)
+        sem_mode = args.arm_mode if "--arm-mode" in (argv if argv is not None else sys.argv[1:]) else "hc_megakernel"
+        run_semantic_parity(arm_mode=sem_mode, out_path=args.out)
     elif args.paired_ab:
         run_paired_ab(
             blocks=args.blocks,
