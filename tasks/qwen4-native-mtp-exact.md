@@ -107,3 +107,15 @@ Read these 5 recipes in full before writing code:
 3. **Eliminate GDN rollback recompute & generalize fast_decode to `rows = K+1`:** Keep per-row GDN `(conv_state, recurrent_state)` snapshots during verify so rollback is O(1) slice selection with zero re-run.
 4. **Sweep `QWEN4_MTP_DEPTH` (`1, 2, 3`) + split-submit `mx.async_eval`:** Pick the highest-throughput exact depth (recording measured acceptance rate and tokens/verify-round).
 5. **Confirm via 5-block interleaved AB/BA (`mtp=off` vs `mtp=on`) + `native_smoke` + `gate_native` (both `mtp=off` and `mtp=on`, plus `--negative-control`).**
+
+## 6. Real-Input Prompt & Long-Context Semantic Testing (Transferred from Inkling-2)
+
+Do NOT rely solely on synthetic random tensors or only the 128-token fixed-window TPOT benchmark. Following Inkling-2's proven multi-layer real-prompt verification suite (`enginetailor/models/inkling2/native_e2e.py`, `native_semantic.py`, `testdata/inkling2-e2e-prompts.json`, `testdata/inkling2-prompts.json`):
+
+1. **Layer A — Real-Prompt End-to-End Generation & Fluency Check (`native_e2e` style):**
+   - Test on real-world long-form prompts (e.g., `EXPERIENCE.md` commentary prompts from `enginetailor/models/inkling2/testdata/inkling2-e2e-prompts.json`, coding/reasoning/Chinese+English real user prompts, 256–512 output tokens, fresh cache, greedy).
+   - Verify complete original-vs-candidate answer parity, zero repetition loops / degeneration / garbage tokens, and real end-to-end TTFT + TPOT behavior (especially critical for QSA sparse-attention and MTP acceptance rates on natural text vs technical logs).
+2. **Layer B — Long-Context Semantic Needle Retrieval (`native_semantic` style):**
+   - Reuse the probe design of `enginetailor/models/inkling2/semantic.py` & `native_semantic.py`: insert factual needles at multiple depths across long real prompts (`4k` / `16k`), verify the optimized native Qwen4 engine retrieves the exact answer on the full context (while the local-tail control fails), catching silent GDN state corruption, QSA indexer/mask drop bugs, or MTP KV/GDN rollback bugs that short tests miss.
+3. **Frozen Capture Gate (Mandatory):**
+   - `native_smoke` (`SMOKE PASS`) + `gate_native` (`GATE PASS`, target 384/384 = 100.000% on `e1k`/`e4k`/`e16k`) + `gate_native --negative-control` (`CONTROL PASS`).

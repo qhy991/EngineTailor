@@ -47,3 +47,9 @@ Every task in this campaign MUST transfer proven Inkling-2-Mini M5 Ultra lessons
   - Lightweight subagents: `naive-flash` / `naive-lite`.
 - **Workflow discipline:** Single-worker direct `spawn` serialized on `/tmp/enginetailor-metal.lock` (`max_parallel_workers=1`). Do NOT invoke multi-agent HMZ loops. Always run a fast 1-block exact screen (`~20s`) before spending GPU time on 5-block paired AB/BA + `gate_native` + `--negative-control`.
 - **Budget & safety:** `max_tasks=12`, `max_wall_hours=8`, `peak_memory <= 72 GB`, zero swap growth, `GATE PASS` (384/384 >= 98.0%, target 100.0%) + `CONTROL PASS` required for every candidate.
+
+## 5. Real-Input Prompt & Long-Context Semantic Testing (Inkling-2 Standard)
+
+- In addition to the frozen `e1k`/`e4k`/`e16k` 128-token capture gate (`gate_native`), every major optimization milestone (especially QSA sparse-attention, GDN recurrence, and MTP speculative verification) MUST also be validated with **real-input prompt tests** modeled directly on Inkling-2 (`enginetailor/models/inkling2/native_e2e.py`, `native_semantic.py`, `testdata/inkling2-e2e-prompts.json`):
+  1. **Layer A (Real-Prompt E2E):** Real long-form prompts (technical commentary, coding, reasoning, bilingual prompts, 256–512 output tokens) checking exact original-vs-candidate output parity, fluency (no degeneration/loops), and realistic MTP acceptance rate.
+  2. **Layer B (Long-Context Semantic Retrieval):** Needle-in-a-haystack probes across `4k`/`16k` real contexts (full-context pass vs local-tail control) to catch silent GDN state, QSA mask, or MTP rollback bugs.

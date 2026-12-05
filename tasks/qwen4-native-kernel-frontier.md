@@ -123,3 +123,15 @@ Execute in strict ROI order; add an env kill-switch (`QWEN4_OPT_*`, default ON) 
    - `ENGINETAILOR_PREFILL_GEMM=fp8 python -m enginetailor.models.qwen4.gate_native --fp8-baseline-attr=omlx_qwen4_checkpoint_native_blockwise_fp8` (`GATE PASS`, target 384/384)
    - `... --negative-control` (`CONTROL PASS`)
 5. Record every kept AND rejected candidate with exact numbers in `runs/qwen4-native-kernel-frontier/RESULT.md`.
+
+## 6. Real-Input Prompt & Long-Context Semantic Testing (Transferred from Inkling-2)
+
+Do NOT rely solely on synthetic random tensors or only the 128-token fixed-window TPOT benchmark. Following Inkling-2's proven multi-layer real-prompt verification suite (`enginetailor/models/inkling2/native_e2e.py`, `native_semantic.py`, `testdata/inkling2-e2e-prompts.json`, `testdata/inkling2-prompts.json`):
+
+1. **Layer A — Real-Prompt End-to-End Generation & Fluency Check (`native_e2e` style):**
+   - Test on real-world long-form prompts (e.g., `EXPERIENCE.md` commentary prompts from `enginetailor/models/inkling2/testdata/inkling2-e2e-prompts.json`, coding/reasoning/Chinese+English real user prompts, 256–512 output tokens, fresh cache, greedy).
+   - Verify complete original-vs-candidate answer parity, zero repetition loops / degeneration / garbage tokens, and real end-to-end TTFT + TPOT behavior (especially critical for QSA sparse-attention and MTP acceptance rates on natural text vs technical logs).
+2. **Layer B — Long-Context Semantic Needle Retrieval (`native_semantic` style):**
+   - Reuse the probe design of `enginetailor/models/inkling2/semantic.py` & `native_semantic.py`: insert factual needles at multiple depths across long real prompts (`4k` / `16k`), verify the optimized native Qwen4 engine retrieves the exact answer on the full context (while the local-tail control fails), catching silent GDN state corruption, QSA indexer/mask drop bugs, or MTP KV/GDN rollback bugs that short tests miss.
+3. **Frozen Capture Gate (Mandatory):**
+   - `native_smoke` (`SMOKE PASS`) + `gate_native` (`GATE PASS`, target 384/384 = 100.000% on `e1k`/`e4k`/`e16k`) + `gate_native --negative-control` (`CONTROL PASS`).
