@@ -314,3 +314,90 @@ def agreement(reference: Sequence[str], candidate: Sequence[str]) -> dict[str, o
         "matches": matches,
         "top1_percent": 100.0 * matches / len(reference),
     }
+
+
+import contextlib
+import os
+import signal
+import subprocess
+import tempfile
+
+
+@contextlib.contextmanager
+def managed_server(
+    runtime: Runtime,
+    *,
+    api_key: str = "",
+    ready_timeout_s: float = 180.0,
+    poll_interval_s: float = 0.5,
+):
+    """Yield a ready Server, starting ``contracts.server_argv()`` only if needed.
+
+    Caller (e.g. ``verify.sh``) owns any accelerator flock; this helper NEVER
+    acquires ``ENGINETAILOR_ACCELERATOR_LOCK`` so it cannot deadlock under
+    ``verify.sh``. If a server is already responding on ``runtime.base_url``,
+    it is reused without restarting or stopping it.
+    """
+    from enginetailor.models.qwen4 import contracts
+
+    server = Server(runtime, api_key=api_key)
+    try:
+        server.served_model_ids()
+        yield server
+        return
+    except ServerUnavailable:
+        pass
+
+    argv = contracts.server_argv(runtime, api_key=api_key)
+    env = dict(os.environ)
+    env.setdefault("NO_PROXY", "127.0.0.1,localhost")
+    env.setdefault("no_proxy", "127.0.0.1,localhost")
+    log_file = tempfile.NamedTemporaryFile(
+        mode="w+", prefix="qwen4-omlx-gate-", suffix=".log", delete=False
+    )
+    log_path = log_file.name
+    proc = subprocess.Popen(
+        argv,
+        stdout=log_file,
+        stderr=subprocess.STDOUT,
+        env=env,
+        start_new_session=True,
+    )
+    try:
+        deadline = time.monotonic() + ready_timeout_s
+        last_exc: Exception | None = None
+        while time.monotonic() < deadline:
+            if proc.poll() is not None:
+                log_file.flush()
+                tail = Path(log_path).read_text(encoding="utf-8", errors="replace")[-1200:]
+                raise ServerUnavailable(
+                    f"managed oMLX server exited with code {proc.returncode}: {tail}"
+                )
+            try:
+                server.served_model_ids()
+                break
+            except (ServerUnavailable, ServerError) as exc:
+                last_exc = exc
+                time.sleep(poll_interval_s)
+        else:
+            raise ServerUnavailable(
+                f"managed oMLX server did not become ready within {ready_timeout_s:.0f}s: {last_exc}"
+            )
+        yield server
+    finally:
+        if proc.poll() is None:
+            try:
+                os.killpg(proc.pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+            try:
+                proc.wait(timeout=15)
+            except subprocess.TimeoutExpired:
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                proc.wait(timeout=5)
+        log_file.close()
+        with contextlib.suppress(OSError):
+            os.unlink(log_path)

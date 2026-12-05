@@ -41,6 +41,7 @@ from enginetailor.models.qwen4.runner import (
     ServerError,
     ServerUnavailable,
     agreement,
+    managed_server,
 )
 
 
@@ -317,27 +318,8 @@ def execute(negative_control: bool = False, cases: Sequence[str] | None = None) 
     # be wasted work.
     capture = contracts.load_capture()
     runtime = contracts.runtime_from_env()
-    server = Server(runtime)
-    # The pinned settings are checked before the expensive checkpoint hash: a
-    # server on an unpinned oMLX configuration is the cheapest thing to fail on.
-    pinned = contracts.verify_settings_pin()
-
     host = _host_facts()
     model_id = contracts.CHECKPOINT.model_id
-    served = server.served_model_ids()
-    if model_id not in served:
-        raise RuntimeError(
-            f"the server does not serve {model_id!r}; it serves {sorted(served)}. "
-            "Start it with --model-dir pointing at the directory that holds the "
-            "pinned checkpoint."
-        )
-    draft = _draft_settings(server, model_id)
-    if draft["available"] and draft["enabled"]:
-        raise RuntimeError(
-            f"model {model_id!r} reports draft switches {draft['enabled']} enabled; "
-            "the anchor arm is MTP off"
-        )
-
     provenance = contracts.verify_checkpoint(content=True)
     windows = contracts.build_windows(capture)
     if cases is not None:
@@ -345,7 +327,25 @@ def execute(negative_control: bool = False, cases: Sequence[str] | None = None) 
         if unknown:
             raise ValueError(f"unknown cases {sorted(unknown)}")
         windows = [window for window in windows if window["id"] in cases]
-    records = run_suite(server, model_id, windows)
+
+    with managed_server(runtime) as server:
+        # The pinned settings are checked after the server is up (managed_server
+        # installs the settings pin via contracts.server_argv() when launching).
+        pinned = contracts.verify_settings_pin()
+        served = server.served_model_ids()
+        if model_id not in served:
+            raise RuntimeError(
+                f"the server does not serve {model_id!r}; it serves {sorted(served)}. "
+                "Start it with --model-dir pointing at the directory that holds the "
+                "pinned checkpoint."
+            )
+        draft = _draft_settings(server, model_id)
+        if draft["available"] and draft["enabled"]:
+            raise RuntimeError(
+                f"model {model_id!r} reports draft switches {draft['enabled']} enabled; "
+                "the anchor arm is MTP off"
+            )
+        records = run_suite(server, model_id, windows)
     faithful = _agreement_over_suite(capture, records)
 
     shared = {

@@ -1017,6 +1017,49 @@ def cmd_advance_phase(args) -> int:
     return 0
 
 
+def cmd_resync_integration_head(args) -> int:
+    """Forward-only resync of state.integration_head to the live integration branch tip."""
+    reason = args.reason.strip()
+    if not reason:
+        print("resync-integration-head requires a non-empty --reason", file=sys.stderr)
+        return 1
+    with _state.campaign_lock(args.name):
+        st = _state.load(args.name)
+        if st.running_tasks():
+            print("resync-integration-head requires no active tasks", file=sys.stderr)
+            return 1
+        repo = _state.REPO
+        ref = f"refs/heads/{st.integration_branch}"
+        tip = _lifecycle.resolve_commit(repo, ref)
+        before = st.integration_head
+        if before == tip:
+            print(json.dumps({"campaign": args.name, "integration_head": tip, "changed": False}))
+            return 0
+        if before:
+            import subprocess as _sp
+            chk = _sp.run(
+                ["git", "merge-base", "--is-ancestor", before, tip],
+                cwd=repo, capture_output=True, text=True, check=False,
+            )
+            if chk.returncode != 0:
+                print(
+                    f"refusing non-fast-forward resync: {before[:12]} is not an ancestor of {tip[:12]}",
+                    file=sys.stderr,
+                )
+                return 1
+        st.integration_head = tip
+        _state.save(st)
+    ev = _events.make_event(
+        type="integration_head_resynced",
+        slug="-",
+        verdict="UNKNOWN",
+        summary=f"integration_head {before[:12]} -> {tip[:12]} ({st.integration_branch}): {reason[:200]}",
+    )
+    _events.append(args.name, ev)
+    print(json.dumps({"campaign": args.name, "before": before, "after": tip, "changed": True}))
+    return 0
+
+
 def cmd_owner_reopen(args) -> int:
     """Reopen a falsely terminal campaign after an explicit owner correction.
 
@@ -1791,6 +1834,14 @@ def build_parser() -> argparse.ArgumentParser:
     por.add_argument("--stops", type=int)
     por.add_argument("--consecutive-stops", type=int, required=True)
     por.set_defaults(func=cmd_owner_reopen)
+
+    prih = sub.add_parser(
+        "resync-integration-head",
+        help="forward-only resync of state.integration_head to refs/heads/<integration_branch>",
+    )
+    prih.add_argument("--name", required=True)
+    prih.add_argument("--reason", required=True)
+    prih.set_defaults(func=cmd_resync_integration_head)
 
     pc = sub.add_parser("continue", help="append a committed owner-authorized stage and qualified continuation seed")
     pc.add_argument("--name", required=True)
