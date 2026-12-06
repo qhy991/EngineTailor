@@ -677,35 +677,46 @@ else
     fi
   done
   $ready || { echo "Claude TUI not ready; attach: tmux attach -t $SESSION" >&2; exit 1; }
-  sleep 1
+  # Let Claude composer finish initializing after the footer renders so /goal is not swallowed.
+  sleep 4
   if [[ "$REQUIRE_TRACKED_GOAL" == "1" ]]; then
     # Claude Code's /goal arms a session-scoped Stop hook that blocks the agent
     # from stopping until the condition holds -- the same "survives its own
     # turn" invariant Codex gets from its durable goal store.
-    tmux send-keys -t "$SESSION" -l "/goal ${GOAL_TEXT}"
-    sleep 3
-    tmux send-keys -t "$SESSION" Enter
-    sleep 3
-    tmux send-keys -t "$SESSION" Enter
-    sleep 2
-    tmux send-keys -t "$SESSION" -l "$DIRECTIVE"
-    sleep 0.5
-    tmux send-keys -t "$SESSION" Enter
-    sleep 1
-    tmux send-keys -t "$SESSION" Enter
+    # Confirm /goal activates BEFORE pasting the long $DIRECTIVE so the directive
+    # cannot collide with an unsubmitted /goal buffer or scroll confirmation out of view.
     goal_ready=false
-    for _ in $(seq 1 60); do
-      sleep 1
-      pane="$(tmux capture-pane -t "$SESSION" -p)"
-      if printf '%s' "$pane" | grep -qiE 'Goal (set|achieved|cleared)|/goal active'; then
-        goal_ready=true; break
+    for attempt in 1 2 3; do
+      if [[ "$attempt" -gt 1 ]]; then
+        tmux send-keys -t "$SESSION" Escape
+        sleep 0.5
+        tmux send-keys -t "$SESSION" C-u
+        sleep 1
       fi
+      tmux send-keys -t "$SESSION" -l "/goal ${GOAL_TEXT}"
+      sleep 2
+      tmux send-keys -t "$SESSION" Enter
+      sleep 2
+      tmux send-keys -t "$SESSION" Enter
+      for _ in $(seq 1 20); do
+        sleep 1
+        pane="$(tmux capture-pane -t "$SESSION" -p -S -80)"
+        if printf '%s' "$pane" | grep -qiE 'Goal (set|achieved|cleared)|/goal active'; then
+          goal_ready=true; break 2
+        fi
+      done
     done
     if ! $goal_ready; then
       echo "Claude /goal was not observed; refusing to launch an untracked worker: $SESSION" >&2
       tmux kill-session -t "$SESSION" 2>/dev/null || true
       exit 1
     fi
+    sleep 1
+    tmux send-keys -t "$SESSION" -l "$DIRECTIVE"
+    sleep 1
+    tmux send-keys -t "$SESSION" Enter
+    sleep 1
+    tmux send-keys -t "$SESSION" Enter
     echo "spawned interactive Claude (/goal + directive)"
   else
     tmux send-keys -t "$SESSION" -l "${GOAL_TEXT} ${DIRECTIVE}"
