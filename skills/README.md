@@ -42,8 +42,8 @@ Edit the source, then run the sync — never edit a projection directly.
 | Skill | Use when |
 |---|---|
 | [`enginetailor-engine-design`](enginetailor-engine-design/SKILL.md) | Comparing complete execution paths, state ownership and production protocols |
-| [`enginetailor2apxinf`](enginetailor2apxinf/SKILL.md) | Porting pinned EngineTailor models or optimizations into APXinf; backend-neutral workflow with Metal notes |
-| [`enginetailor-e2e-pipeline`](enginetailor-e2e-pipeline/SKILL.md) | Manager playbook for whole-model e2e campaigns: discover → share-based block selection → task build → block/layer/route → integrate → paired A/B acceptance |
+| [`enginetailor2apxinf`](enginetailor2apxinf/SKILL.md) | Porting pinned EngineTailor models or optimizations into APXinf, auditing production serving-reality gaps, and handing off post-migration headroom; backend-neutral workflow with Metal notes |
+| [`enginetailor-e2e-pipeline`](enginetailor-e2e-pipeline/SKILL.md) | Manager playbook for whole-model e2e campaigns: discover → share-based block selection → task build → block/layer/route → integrate → paired A/B acceptance → post-migration serving-engine optimization |
 | [`enginetailor-hillclimb`](enginetailor-hillclimb/SKILL.md) | Choosing bounded experiments, recording forecasts and learning from attributed outcomes |
 | [`enginetailor-profiling`](enginetailor-profiling/SKILL.md) | Choosing profile → profile_ops → nsys → ncu for an enginetailor tip path |
 | [`nsys-enginetailor`](nsys-enginetailor/SKILL.md) | Capturing / reading Nsight Systems on B=1 or batched enginetailor |

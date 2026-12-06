@@ -20,6 +20,10 @@ schema or dispatch gate.
 | round | per-case KV/state commit timings | correctness/state check inside the integrated candidate's verification | `qualification` | integrate |
 | e2e (fast) | paired A/B decision, `final: false` | supervisor verification per round | `optimization` | integrate |
 | e2e (full) | paired A/B decision, `final: true` | final qualification / `qualify-target` reserve | `qualification` | chosen candidate |
+| migrate (Stage 8) | native port in target serving engine (e.g. APXinf) with parity receipt | `enginetailor2apxinf` handoff task (parity baseline frozen in target repo) | `qualification` | e2e (full) |
+| serving-audit (Stage 8) | 5-axis serving audit report (prefix state, long-ctx RAM/BW, sampling, batching, cold-start) | `diagnostic` + `calibration` task against frozen serving bench (`references/post-migration-serving-stage.md`) | `diagnostic` / `calibration` | migrate |
+| serving-opt.* (Stage 8) | bounded serving-only wins (Default Lossless vs Opt-In lanes) | registered direction per serving axis (`--headroom-citation <audit metric>`), worker TASK in target engine | `optimization` | serving-audit |
+| serving-qualify (Stage 8) | full 5-axis serving parity + paired A/B acceptance + feedback to `recipes/` | final serving qualification in target engine before PR/release | `qualification` | serving-opt.* |
 
 ## Controller mechanisms and their EngineTailor owners
 

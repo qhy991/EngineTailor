@@ -5,14 +5,19 @@ description: >-
   as an ordered pipeline: discover the real execution path, measure a baseline
   with per-module time shares, capture production shapes, build and admit
   frozen tasks, tune selected blocks then the whole layer then declared routes,
-  integrate, and accept with paired A/B on the real serving path. Use when
+  integrate, accept with paired A/B on the real serving path, and—when a
+  downstream serving engine (APXinf, SGLang, vLLM) is declared—continue through
+  post-migration serving-reality audit and engine-level optimization. Use when
   planning or replanning a campaign whose goal is an end-to-end speedup, when
   deciding which modules deserve a worker task, when ordering block/layer/route
-  tasks, or when designing the final e2e acceptance (A/A noise floor, semantic
-  quality judge, tail-latency rule, fast vs full suite). Adapted from the
-  e2e-opt-agent controller. Does not start, renew or widen a campaign.
+  tasks, when designing the final e2e acceptance (A/A noise floor, semantic
+  quality judge, tail-latency rule, fast vs full suite), or when designing a
+  post-migration serving-engine optimization stage (prefix-cache integrity,
+  long-context memory walls, sampling coverage, continuous batching). Adapted
+  from the e2e-opt-agent controller. Does not start, renew or widen a campaign.
   Chinese asks: "端到端优化流程", "怎么切任务", "按占比选模块", "block/layer 顺序",
-  "接回框架", "e2e 验收", "A/A 噪声底", "语义质量判官", "fast/full 套件".
+  "接回框架", "e2e 验收", "A/A 噪声底", "语义质量判官", "fast/full 套件",
+  "推理引擎下继续优化", "迁移后优化", "长上下文内存墙", "前缀缓存一致性".
 ---
 
 # Drive an end-to-end campaign as a pipeline of evidence
@@ -23,12 +28,16 @@ The e2e-opt-agent controller ran one deterministic DAG per parallel layout:
 discover ─► baseline ─► capture ─► block.* (parallel) ─► layer ─► route.* ─► integrate ─► round ─► e2e
 ```
 
-In EngineTailor, the same pipeline runs inside the floor order:
+In EngineTailor, the same pipeline runs inside the floor order, with an
+optional post-migration stage when the target delivers into a production
+serving engine (APXinf, SGLang, vLLM):
 
 ```text
 intake ─► calibrate acceptance (A/A, negative + positive control) ─► discover ─► baseline + shares
        ─► focused intake ─► coverage rows + applicable recipes ─► capture/task build
        ─► block.* ─► layer ─► route.* ─► integrate ─► fast rounds ─► final qualification
+       ─► [downstream serving engine] migrate (enginetailor2apxinf)
+       ─► serving-audit (5-axis) ─► serving-opt.* ─► serving-qualify
 ```
 
 EngineTailor has no second scheduler. This skill maps each stage to an
@@ -279,6 +288,50 @@ direction of its own. Do not count it as a tuning failure. Re-profile after
 every integrated win, because the shares changed and the block selection may
 change. Prefer a discriminating diagnostic when causality is unknown
 (`enginetailor-hillclimb`).
+
+## 8. Post-migration serving-engine optimization (when targeting APXinf / SGLang / vLLM)
+
+Optimizing inside EngineTailor's minimal harness (single-turn, short-context,
+fixed-shape, greedy batch-1) structurally misses five production-only classes
+of defects and headroom: stateful hybrid prefix-cache leakage (`ShortConv` /
+SSM / SWA ring cursors under `trim_to`), long-context memory cliffs (`phys_footprint`
+on windowed layers), long-context KV bandwidth slopes, non-greedy speculative
+sampling fallbacks, and multi-request ragged continuous batching. Do **not**
+bloat the minimal harness to emulate a serving engine; run Stage 8 directly
+against the migrated serving engine instead.
+
+1. **Migrate first (`enginetailor2apxinf`).** Port the qualified minimal-harness
+   candidate into the target serving engine and prove functional + latency
+   parity before opening any serving-side optimization direction.
+2. **Run the 5-Axis Serving-Reality Audit (`serving-audit`, `purpose: diagnostic`
+   + `calibration`).** Execute the five mandatory serving checks defined in
+   `references/post-migration-serving-stage.md`:
+   - *Axis 1 — Multi-turn stateful prefix reuse:* warm-vs-cold exact identity
+     after non-zero decode tokens and after cache compaction.
+   - *Axis 2 — Long-context memory wall & KV BW slope:* cold ladder up to
+     `≥80%` device RAM, checking `phys_footprint` slope against active-window +
+     global KV bytes and fitting $\mathrm{TPOT}(N) = \alpha + \beta (N/1024)$.
+   - *Axis 3 — Production sampling & speculative coverage:* `T>0`, `top_k`,
+     `top_p`, `seed` parity and active sequence path (no silent 1-token sync
+     fallback).
+   - *Axis 4 — Multi-request ragged continuous batching:* unequal-length
+     concurrent requests (`B=1, 2, 4, 8`) with per-slot parity vs `B=1`.
+   - *Axis 5 — Host/API & cold-start graph envelope:* HTTP/tokenizer overhead
+     and first-prompt compile/JIT cost of variable-width graphs.
+3. **Register bounded `serving-opt.*` directions on measured gaps.** Attack P0
+   correctness or memory-cliff blockers first (e.g., non-KV prefix snapshots,
+   SWA Ring-KV), then long-context KV bandwidth / routing fusion / speculative
+   sampling / ragged batching. Enforce the two-lane discipline in
+   `references/post-migration-serving-stage.md`: keep the **Default Lossless
+   Lane** bit-exact, and place precision/capacity/cold-start trade-offs in an
+   explicit **Opt-In Lane** (default OFF) with its own parity gate.
+4. **Re-profile after every integrated win and run `serving-qualify`.** Apply
+   the same frozen-ruler law in the serving engine (workers edit engine code;
+   frozen serving benchmarks + parity suites decide). Re-check crossover
+   thresholds after upstream wins (e.g., routing fusion shifting MoE dedup row
+   floors, or ring-KV shifting long-context latency). Promote durable serving
+   mechanisms back to `skills/enginetailor2apxinf/references/` or `recipes/`
+   without carrying EngineTailor candidate IDs into the downstream engine.
 
 ## Never
 
