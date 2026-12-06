@@ -159,6 +159,7 @@ ARM_MODES = (
     "dense_quant_full",
     "dense_quant_q4",
     "lmhead_certified",
+    "hc_quant",
 )
 
 _ARM_SWITCH_NAMES = {
@@ -170,6 +171,7 @@ _ARM_SWITCH_NAMES = {
     "down_combine_confirm": "fast_decode.MOE_DOWN_COMBINE_ENABLED",
     "tip_reprofile": "fast_decode.TIP_REPROFILE_ENABLED",
     "dense_quant": "fast_decode.DENSE_QUANT_MODE",
+    "hc_quant": "fast_decode.HC_QUANT_ENABLED",
     "dense_quant_full": "fast_decode.DENSE_QUANT_MODE",
     "dense_quant_q4": "fast_decode.DENSE_QUANT_MODE",
     "lmhead_certified": "fast_decode.LMHEAD_CERTIFIED_ENABLED",
@@ -326,6 +328,28 @@ def _apply_arm_switch(fast_decode, arm_mode: str, optimized: bool) -> None:
         fast_decode.TIP_REPROFILE_ENABLED = True
         fast_decode.set_dense_quant_mode("off")
         fast_decode.LMHEAD_CERTIFIED_ENABLED = optimized
+    elif arm_mode == "hc_quant":
+        # TASK qwen4-quant-hc-polish. The ONLY switch this A/B flips is
+        # ``fast_decode.HC_QUANT_ENABLED``: the baseline arm is the LANDED
+        # ``q6proj_q4lm`` mixed arm (the task's declared baseline, NOT
+        # default-off) with its HC projections on the BF16 megakernel, and the
+        # optimized arm reads the SAME 81 sites' projections as packed affine
+        # weights inside the same megakernel. Every other rung -- HC MSL, HC
+        # megakernel, MXFP8 SwiGLU, MoE down-combine, tip reprofile -- stays
+        # installed and ON in BOTH arms, so the paired delta prices the HC
+        # weight bitwidth alone.
+        #
+        # ``prepare_hc_quant`` is idempotent and the BF16 ``nn.Linear`` weights
+        # are never replaced, so both arms share one weight-resident process and
+        # flipping the flag back restores the exact BF16 arm.
+        fast_decode.ENABLED = True
+        fast_decode.HC_MSL_ENABLED = True
+        fast_decode.HC_MEGAKERNEL_ENABLED = True
+        fast_decode.MXFP8_SWIGLU_ENABLED = True
+        fast_decode.MOE_DOWN_COMBINE_ENABLED = True
+        fast_decode.TIP_REPROFILE_ENABLED = True
+        fast_decode.set_dense_quant_mode("q4_mixed", variant="q6proj_q4lm")
+        fast_decode.set_hc_quant(optimized)
     else:
         raise ValueError(f"unknown arm_mode {arm_mode!r}; expected one of {ARM_MODES}")
 
@@ -339,6 +363,9 @@ def _restore_arms(fast_decode) -> None:
     fast_decode.TIP_REPROFILE_ENABLED = True
     fast_decode.DENSE_QUANT_MODE = "off"
     fast_decode.LMHEAD_CERTIFIED_ENABLED = _flag_env("QWEN4_OPT_LMHEAD_CERTIFIED")
+    # TASK qwen4-quant-hc-polish: the HC quant lane is opt-in and must be OFF
+    # whenever the harness hands control back.
+    fast_decode.HC_QUANT_ENABLED = False
 
 
 def run_paired_ab(
@@ -788,7 +815,16 @@ def run_tf_eval(
         fast_decode.MXFP8_SWIGLU_ENABLED = True
         fast_decode.MOE_DOWN_COMBINE_ENABLED = True
         fast_decode.TIP_REPROFILE_ENABLED = True
-        fast_decode.set_dense_quant_mode(mode, variant=variant)
+        # TASK qwen4-quant-hc-polish: an optional ``+hc_quant`` suffix on the
+        # variant turns the opt-in quantized HC megakernel on for this arm, so
+        # the COMPOSED arm (q4_mixed:q6proj_q4lm + HC quant) is priced on the
+        # same 384 frozen positions as every other arm instead of being inferred
+        # from a separate screen. The suffix is stripped before the variant
+        # reaches the dense-quant role table.
+        hc_quant_on = variant is not None and variant.endswith("+hc_quant")
+        dense_variant = variant[: -len("+hc_quant")] if hc_quant_on else variant
+        fast_decode.set_dense_quant_mode(mode, variant=dense_variant)
+        fast_decode.set_hc_quant(hc_quant_on)
         per_window = {}
         logits_by_window = {}
         for w in windows:
@@ -813,6 +849,9 @@ def run_tf_eval(
     for mode, variant in modes:
         key = mode if variant is None else f"{mode}_{variant}"
         cand = base if mode == "off" else _run(mode, variant)
+        if mode == "off":
+            # ``off`` is the reference itself; re-running it would only add noise.
+            fast_decode.set_hc_quant(False)
         total_m = sum(v["matches"] for v in cand["per_window"].values())
         total_p = sum(v["positions"] for v in cand["per_window"].values())
         kls, ppls = [], []
@@ -830,6 +869,7 @@ def run_tf_eval(
         results[key] = {
             "mode": mode,
             "variant": variant or "cat_g128",
+            "hc_quant": bool(variant is not None and variant.endswith("+hc_quant")),
             "total_matches": total_m,
             "total_positions": total_p,
             "top1_percent": round(100.0 * total_m / total_p, 3),
@@ -845,6 +885,7 @@ def run_tf_eval(
         )
 
     fast_decode.set_dense_quant_mode("off", variant="cat_g128")
+    fast_decode.set_hc_quant(False)
     summary = {
         "engine": "qwen4-native-tf-eval",
         "protocol": "teacher-forced on the frozen 384 capture positions; KL vs default-off",
@@ -884,7 +925,11 @@ def main(argv: list[str] | None = None) -> int:
         "toggles ONLY Rung 3b QWEN4_OPT_MXFP8_SWIGLU against accepted tip c32b13eb; "
         "'moe_down_combine' / 'down_combine_confirm' toggles ONLY Rung 3c "
         "QWEN4_OPT_MOE_DOWN_COMBINE against accepted tip 41f75e14; "
-        "'dense_quant' toggles ONLY QWEN4_DENSE_QUANT (off vs w8) against accepted tip f5ec41d5.",
+        "'dense_quant' toggles ONLY QWEN4_DENSE_QUANT (off vs w8) against accepted tip f5ec41d5; "
+        "'dense_quant_q4' toggles ONLY QWEN4_DENSE_QUANT (w8_full vs q4_mixed); "
+        "'hc_quant' toggles ONLY QWEN4_OPT_HC_QUANT inside the Rung 2c HC megakernel, "
+        "with both arms on the landed q4_mixed:q6proj_q4lm lane "
+        "(TASK qwen4-quant-hc-polish).",
     )
     ap.add_argument(
         "--tf-eval",
