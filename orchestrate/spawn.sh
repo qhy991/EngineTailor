@@ -390,7 +390,9 @@ elif [ "$GPU_ALLOCATOR" = broker ]; then
 elif [ -n "$GPU_VISIBLE" ]; then
   GOAL_ENV_PROMPT="${GOAL_ENV_PROMPT}, and only the dispatch-leased CUDA_VISIBLE_DEVICES=${GPU_VISIBLE}"
 fi
-GOAL_TEXT="Complete TASK.md for slug ${SLUG} on this box. ${GOAL_ENV_PROMPT}. Follow TASK.md model, hardware, workload, gate, and metric targets exactly. You choose optimization levers, but follow the five-step decision protocol in the directive (memory -> evidence -> hypothesis -> try -> judge). Accept only the TASK's configured GATE PASS; never stall after a green gate — write RESULT.md, commit, print TASK-DONE ${SLUG}. Commit worker-owned code only; keep RESULT.md and runs/** uncommitted, pass worker_handoff, then print TASK-DONE ${SLUG}."
+# Keep /goal compact (< 400 chars) so Claude Code / Codex never collapse it into
+# a paste chip (Claude collapses pastes > ~800 bytes and skips slash-command parsing).
+GOAL_TEXT="Complete TASK.md for ${SLUG} (${GPU_VISIBLE:+CUDA_VISIBLE_DEVICES=${GPU_VISIBLE}, }follow directive & TASK.md exactly). Commit worker code only; keep RESULT.md and runs/** uncommitted; pass worker_handoff, then print TASK-DONE ${SLUG}."
 
 if [ -n "${ENGINETAILOR_TASK_DEADLINE_UTC:-}" ]; then
   WORKER_CLOCK=" Dispatch-pinned worker deadline: ${ENGINETAILOR_TASK_DEADLINE_UTC}. This includes setup, lock waits, complete collection and supervisor-observed handoff; reserve report time and at least one supervisor poll. Never extend this clock or shorten the registered acceptance set."
