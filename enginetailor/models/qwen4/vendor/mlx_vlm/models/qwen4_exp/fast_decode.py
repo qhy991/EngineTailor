@@ -45,6 +45,8 @@ STATS: dict[str, int] = {
     "moe_mxfp8_swiglu_calls": 0,
     "moe_down_combine_calls": 0,
     "ple_fp8_calls": 0,
+    "tip_reprofile_qsa_calls": 0,
+    "tip_reprofile_block_compile_calls": 0,
 }
 
 
@@ -99,6 +101,28 @@ MOE_DOWN_COMBINE_ENABLED: bool = _flag("QWEN4_OPT_MOE_DOWN_COMBINE", True)
 MOE_DOWN_COMBINE_VARIANT: str = (
     os.environ.get("QWEN4_OPT_MOE_DOWN_COMBINE_VARIANT", "down_shared_combine_rps2").strip()
     or "down_shared_combine_rps2"
+)
+
+# Runtime switch for Stage 3 Track B2 (`QWEN4_OPT_TIP_REPROFILE`, default ON):
+# Combines the two mechanisms priced above the 0.14% twin spread by our fresh
+# Metal System Trace at tip f9630789 (runs/qwen4-native-tip-reprofile-graph/
+# evidence/tip-attribution.json):
+#   1. `TIP_REPROFILE_QSA_ENABLED` (`QWEN4_OPT_TIP_REPROFILE_QSA`, default ON):
+#      Fused QSA indexer (q_layernorm + MRoPE + direct BF16->FP32 block scoring
+#      + 4-banked simd-coalesced tight-PER radix select, zero pad/concat/tolist)
+#      + exact BF16 sigmoid(gate) * out fused into masked_decode_sdpa Pass 2
+#      (e4k/e16k) and dense_decode_sdpa_gate Pass 2 (e1k), reading gate directly
+#      from q_proj with shared scalar (1,1) position_ids.
+#   2. `TIP_REPROFILE_COMPILE_BLOCK_ENABLED`
+#      (`QWEN4_OPT_TIP_REPROFILE_COMPILE_BLOCK`, default OFF):
+#      VERDICT: REJECTED in 1-block e2e screen (e1k 8.300 -> 8.323 ms, +0.28%
+#      slower despite isolated 1-layer win 0.155 -> 0.110 ms, because the GPU is
+#      already 99.24% busy under async_eval lookahead and every GDN+HC+MoE op is
+#      already a custom Metal kernel or GEMV). Kept behind env switch as ablation.
+TIP_REPROFILE_ENABLED: bool = _flag("QWEN4_OPT_TIP_REPROFILE", True)
+TIP_REPROFILE_QSA_ENABLED: bool = _flag("QWEN4_OPT_TIP_REPROFILE_QSA", True)
+TIP_REPROFILE_COMPILE_BLOCK_ENABLED: bool = _flag(
+    "QWEN4_OPT_TIP_REPROFILE_COMPILE_BLOCK", False
 )
 
 # ---------------------------------------------------------------------------
@@ -1614,6 +1638,109 @@ def _install_attn_opt(lm) -> int:
                     return mx.quantized_matmul(
                         output, *o_q_, transpose=True, group_size=gs_, bits=8, mode=qmode_
                     )
+                if (
+                    TIP_REPROFILE_ENABLED
+                    and TIP_REPROFILE_QSA_ENABLED
+                    and x.dtype == mx.bfloat16
+                    and cache.index_keys is not None
+                    and cache.index_keys.dtype == x.dtype
+                    and cache.index_offset == cache._idx
+                    and (
+                        position_ids is None
+                        or (position_ids.ndim in (2, 3) and position_ids.shape[-2:] == (1, 1))
+                    )
+                ):
+                    pos_eff = (
+                        position_ids
+                        if position_ids is not None
+                        else mx.array([[int(cache._idx)]], dtype=mx.int32)
+                    )
+                    if self._prep_ready(x, pos_eff.ndim):
+                        from . import qsa_fast as _qsa_fast
+
+                        idx_mod = self.indexer
+                        idx_qk = idx_mod.index_qk_proj(x)
+                        raw_keys = idx_qk.reshape(
+                            1, 1, idx_mod.n_heads + idx_mod.kv_heads, idx_mod.head_dim
+                        )[:, :, idx_mod.n_heads :].squeeze(2)
+                        cache.update_indexer(raw_keys, pos_eff)
+                        key_len = int(cache.index_offset)
+                        if key_len // idx_mod.compress_ratio > idx_mod.block_topk:
+                            pooled_keys = cache.row_pooled_indexer_keys(
+                                0,
+                                [0],
+                                idx_mod.compress_ratio,
+                                idx_mod.k_layernorm,
+                                idx_mod._apply_rope,
+                                cache_tag=idx_mod,
+                            )
+                            qsa_mask = _qsa_fast.decode_index_score_and_mask(
+                                idx_qk,
+                                pooled_keys,
+                                idx_mod.q_layernorm._scale(),
+                                idx_mod.q_layernorm.eps,
+                                pos_eff,
+                                idx_mod.rotary_emb.inv_freq,
+                                idx_mod.rotary_emb.position_selector,
+                                idx_mod.rotary_emb.attention_scaling,
+                                key_tokens=key_len,
+                                compress_ratio=idx_mod.compress_ratio,
+                                block_topk=idx_mod.block_topk,
+                                head_dim=idx_mod.head_dim,
+                            )
+                            if qsa_mask is None:
+                                q_idx = idx_mod.q_layernorm(
+                                    idx_qk.reshape(1, 1, idx_mod.n_heads + idx_mod.kv_heads, idx_mod.head_dim)[
+                                        :, :, : idx_mod.n_heads
+                                    ]
+                                ).transpose(0, 2, 1, 3)
+                                q_idx = idx_mod._apply_rope(q_idx, pos_eff)
+                                qsa_mask = idx_mod._pooled_selection_mask(
+                                    q_idx, pooled_keys, key_len - 1, key_len
+                                )
+                        else:
+                            qsa_mask = None
+
+                        q_proj_out = self.q_proj(x)
+                        k_proj_out = self.k_proj(x)
+                        v_proj_out = self.v_proj(x)
+                        queries, keys = self._prep_qk(
+                            q_proj_out.reshape(1, -1), k_proj_out.reshape(1, -1), pos_eff
+                        )
+                        values = v_proj_out.reshape(
+                            1, 1, self.num_key_value_heads, -1
+                        ).transpose(0, 2, 1, 3)
+                        keys, values = cache.update_and_fetch(keys, values)
+                        if qsa_mask is not None:
+                            out = _qsa_fast.masked_decode_sdpa_gate(
+                                queries, keys, values, qsa_mask, q_proj_out, self.scale
+                            )
+                        else:
+                            out = _qsa_fast.dense_decode_sdpa_gate(
+                                queries, keys, values, q_proj_out, self.scale
+                            )
+                        if out is not None:
+                            STATS["tip_reprofile_qsa_calls"] += 1
+                            return self.o_proj(out)
+                        _, gate = mx.split(
+                            q_proj_out.reshape(1, 1, self.num_attention_heads, -1), 2, axis=-1
+                        )
+                        gate = gate.reshape(1, 1, -1)
+                        if qsa_mask is not None:
+                            out = q4lang.masked_decode_sdpa(
+                                queries, keys, values, qsa_mask, self.scale
+                            )
+                            if out is None:
+                                out = q4lang.q35_language.scaled_dot_product_attention(
+                                    queries, keys, values, cache=cache, scale=self.scale, mask=qsa_mask
+                                )
+                        else:
+                            out = q4lang.q35_language.scaled_dot_product_attention(
+                                queries, keys, values, cache=cache, scale=self.scale, mask=None
+                            )
+                        return self.o_proj(
+                            out.transpose(0, 2, 1, 3).reshape(1, 1, -1) * mx.sigmoid(gate)
+                        )
                 qsa_mask = self.indexer(
                     x,
                     cache,
@@ -1643,7 +1770,162 @@ def _install_attn_opt(lm) -> int:
         attn_cls.__call__ = _fast_attn_call
         attn_cls._q4_masked_sdpa_patched = True
 
+    if TIP_REPROFILE_ENABLED and TIP_REPROFILE_QSA_ENABLED:
+        from . import qsa_fast as _qsa_fast
+        _qsa_fast.prewarm_tip_reprofile_kernels()
+
     return sum(1 for layer in lm.model.layers if not layer.is_linear)
+
+
+# ---------------------------------------------------------------------------
+# Rung 6b (Tip-Reprofile Graph Scope): Explicit-state decoder-block mx.compile
+# over the 29 pure GDN decoder layers (layers without PLE).
+# ---------------------------------------------------------------------------
+
+def _install_block_compile_opt(lm) -> int:
+    from mlx_vlm.models.qwen3_5 import language as q35
+    from omlx.patches.qwen35_gdn_prework import qwen4_decode_step_fused
+    from . import language as q4lang
+
+    cls = q4lang.Qwen4ExpDecoderLayer
+    if not getattr(cls, "_q4_block_compile_patched", False):
+        orig_call = cls.__call__
+
+        def _fast_decoder_layer_call(
+            self,
+            hidden_states,
+            input_ids,
+            mask=None,
+            cache=None,
+            position_ids=None,
+            gdn_sink=None,
+            target_verify=False,
+            write=None,
+            defer_write=False,
+        ):
+            if (
+                ENABLED
+                and TIP_REPROFILE_ENABLED
+                and TIP_REPROFILE_COMPILE_BLOCK_ENABLED
+                and DENSE_QUANT_MODE == "off"
+                and not target_verify
+                and defer_write
+                and mask is None
+                and cache is not None
+                and hidden_states.ndim == 3
+                and hidden_states.shape == (1, 1, 8192)
+                and hidden_states.dtype == mx.bfloat16
+                and getattr(cache, "lengths", None) is None
+                and getattr(cache, "left_padding", None) is None
+                and cache[0] is not None
+                and cache[1] is not None
+                and cache[0].dtype == mx.bfloat16
+                and cache[1].dtype == mx.float32
+            ):
+                if write is not None:
+                    fn = self.__dict__.get("_q4_compiled_gdn_write")
+                    if fn is not None:
+                        hin2, br2, inj2, nc, ns = fn(
+                            hidden_states, write[0], write[1], cache[0], cache[1]
+                        )
+                        cache[0], cache[1] = nc, ns
+                        if hasattr(cache, "advance"):
+                            cache.advance(1)
+                            q35._qwen3_5_advance_lengths_info(cache, 1)
+                        STATS["tip_reprofile_block_compile_calls"] += 1
+                        return hin2, br2, inj2
+                else:
+                    fn = self.__dict__.get("_q4_compiled_gdn_nowrite")
+                    if fn is not None:
+                        hin2, br2, inj2, nc, ns = fn(
+                            hidden_states, cache[0], cache[1]
+                        )
+                        cache[0], cache[1] = nc, ns
+                        if hasattr(cache, "advance"):
+                            cache.advance(1)
+                            q35._qwen3_5_advance_lengths_info(cache, 1)
+                        STATS["tip_reprofile_block_compile_calls"] += 1
+                        return hin2, br2, inj2
+            return orig_call(
+                self,
+                hidden_states,
+                input_ids,
+                mask=mask,
+                cache=cache,
+                position_ids=position_ids,
+                gdn_sink=gdn_sink,
+                target_verify=target_verify,
+                write=write,
+                defer_write=defer_write,
+            )
+
+        cls.__call__ = _fast_decoder_layer_call
+        cls._q4_block_compile_patched = True
+
+    count = 0
+    for layer in lm.model.layers:
+        if not layer.is_linear or "ple" in layer:
+            continue
+        if "_q4_fast_gdn" not in layer.linear_attn.__dict__:
+            continue
+        if "_q4_fast_hc" not in layer.attn_hyper_connection.__dict__:
+            continue
+        if "_q4_fast_hc" not in layer.mlp_hyper_connection.__dict__:
+            continue
+        if "_q4_fast_moe" not in layer.mlp.__dict__:
+            continue
+
+        def _make_compiled_pair(lyr):
+            attn_hc = lyr.attn_hyper_connection
+            lin = lyr.linear_attn
+            mlp_hc = lyr.mlp_hyper_connection
+            mlp = lyr.mlp
+            (
+                conv_w_, q_scale_, A_log_, dt_bias_, norm_w_, eps_, out_w_,
+                hk_, hv_, dk_, dv_, _,
+            ) = lin.__dict__["_q4_fast_gdn"]
+
+            def _body_write(h, wb, wg, c_conv, c_state):
+                mixed, hin, inj = attn_hc(h, write=(wb, wg))
+                mqkv = lin.in_proj_qkv(mixed)
+                z = lin.in_proj_z(mixed)
+                b = lin.in_proj_b(mixed)
+                a = lin.in_proj_a(mixed)
+                nc, ns, gated = qwen4_decode_step_fused(
+                    mqkv, z, b, a,
+                    c_conv, conv_w_, q_scale_, A_log_, dt_bias_,
+                    c_state, norm_w_, eps_,
+                    hk_, hv_, dk_, dv_,
+                )
+                br = gated @ out_w_.T
+                mixed2, hin2, inj2 = mlp_hc(hin, write=(br, inj))
+                br2 = mlp(mixed2)
+                return hin2, br2, inj2, nc, ns
+
+            def _body_nowrite(h, c_conv, c_state):
+                mixed, hin, inj = attn_hc(h)
+                mqkv = lin.in_proj_qkv(mixed)
+                z = lin.in_proj_z(mixed)
+                b = lin.in_proj_b(mixed)
+                a = lin.in_proj_a(mixed)
+                nc, ns, gated = qwen4_decode_step_fused(
+                    mqkv, z, b, a,
+                    c_conv, conv_w_, q_scale_, A_log_, dt_bias_,
+                    c_state, norm_w_, eps_,
+                    hk_, hv_, dk_, dv_,
+                )
+                br = gated @ out_w_.T
+                mixed2, hin2, inj2 = mlp_hc(hin, write=(br, inj))
+                br2 = mlp(mixed2)
+                return hin2, br2, inj2, nc, ns
+
+            return mx.compile(_body_write), mx.compile(_body_nowrite)
+
+        cw, cnw = _make_compiled_pair(layer)
+        layer.__dict__["_q4_compiled_gdn_write"] = cw
+        layer.__dict__["_q4_compiled_gdn_nowrite"] = cnw
+        count += 1
+    return count
 
 
 # ---------------------------------------------------------------------------
@@ -1659,6 +1941,7 @@ def apply_fast_decode_opts(lm) -> dict[str, Any]:
     global HC_MSL_ENABLED, HC_MEGAKERNEL_ENABLED, HC_MEGAKERNEL_VARIANT
     global MXFP8_SWIGLU_ENABLED, MXFP8_SWIGLU_VARIANT, MXFP8_SWIGLU_USE_VIEW
     global MOE_DOWN_COMBINE_ENABLED, MOE_DOWN_COMBINE_VARIANT
+    global TIP_REPROFILE_ENABLED, TIP_REPROFILE_QSA_ENABLED, TIP_REPROFILE_COMPILE_BLOCK_ENABLED
     global DENSE_QUANT_MODE, DENSE_QUANT_VARIANT, _LAST_LM_REF
     _LAST_LM_REF = weakref.ref(lm)
     HC_MSL_ENABLED = _flag("QWEN4_OPT_HC_MSL", True)
@@ -1678,6 +1961,9 @@ def apply_fast_decode_opts(lm) -> dict[str, Any]:
         os.environ.get("QWEN4_OPT_MOE_DOWN_COMBINE_VARIANT", "down_shared_combine_rps2").strip()
         or "down_shared_combine_rps2"
     )
+    TIP_REPROFILE_ENABLED = _flag("QWEN4_OPT_TIP_REPROFILE", True)
+    TIP_REPROFILE_QSA_ENABLED = _flag("QWEN4_OPT_TIP_REPROFILE_QSA", True)
+    TIP_REPROFILE_COMPILE_BLOCK_ENABLED = _flag("QWEN4_OPT_TIP_REPROFILE_COMPILE_BLOCK", False)
     DENSE_QUANT_MODE = _dense_quant_mode_from_env()
     DENSE_QUANT_VARIANT = (
         os.environ.get("QWEN4_DENSE_QUANT_VARIANT", "cat_g128").strip() or "cat_g128"
@@ -1694,6 +1980,7 @@ def apply_fast_decode_opts(lm) -> dict[str, Any]:
         applied["moe_layers"] = _install_moe_opt(lm)
     if _flag("QWEN4_OPT_ATTN", True):
         applied["attn_layers"] = _install_attn_opt(lm)
+    applied["compiled_gdn_blocks"] = _install_block_compile_opt(lm)
     if DENSE_QUANT_MODE == "w8":
         applied["dense_quant_w8"] = prepare_dense_quant_w8(lm, variant=DENSE_QUANT_VARIANT)
 
