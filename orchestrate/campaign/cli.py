@@ -400,6 +400,7 @@ def cmd_dispatch(args) -> int:
             worker=args.worker,
             model=args.model,
             effort=args.effort,
+            member=args.member,
             dry_run=args.dry_run,
         )
     except Exception as e:  # noqa: BLE001 — CLI surface
@@ -409,8 +410,33 @@ def cmd_dispatch(args) -> int:
     return 0
 
 
+def _batch_members(values: list[str] | None, slugs: list[str]) -> list[str | None]:
+    """Expand ``--member`` into one entry per slug.
+
+    A bare name applies to the whole batch; ``slug=name`` binds one slug and
+    overrides the batch default for that slug.
+    """
+    if not values:
+        return [None] * len(slugs)
+    batch = [value for value in values if "=" not in value]
+    per_slug = dict(value.split("=", 1) for value in values if "=" in value)
+    if len(batch) > 1:
+        raise ValueError("dispatch-many takes at most one batch --member")
+    unknown = sorted(set(per_slug) - set(slugs))
+    if unknown:
+        raise ValueError(f"--member names slugs outside this batch: {', '.join(unknown)}")
+    only = batch[0] if batch else None
+    return [per_slug.get(slug, only) for slug in slugs]
+
+
 def cmd_dispatch_many(args) -> int:
-    requests = [{"slug": slug} for slug in args.slug]
+    try:
+        members = _batch_members(args.member, args.slug)
+    except ValueError as exc:
+        print(f"dispatch-many error: {exc}", file=sys.stderr)
+        return 1
+    requests = [{"slug": slug, **({"member": member} if member else {})}
+                for slug, member in zip(args.slug, members)]
     try:
         out = _dispatch.dispatch_many(
             args.name,
@@ -1472,6 +1498,11 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="reasoning effort (default: $ENGINETAILOR_CAMPAIGN_WORKER_EFFORT; codex=ultra, claude=xhigh)",
     )
+    pd.add_argument(
+        "--member",
+        default=None,
+        help="agent-pool member to bind for this worker (default: the worker role)",
+    )
     pd.add_argument("--dry-run", action="store_true")
     pd.set_defaults(func=cmd_dispatch)
 
@@ -1504,6 +1535,13 @@ def build_parser() -> argparse.ArgumentParser:
         "--effort",
         default=None,
         help="reasoning effort shared by this batch",
+    )
+    pdm.add_argument(
+        "--member",
+        action="append",
+        default=None,
+        metavar="[SLUG=]NAME",
+        help="agent-pool member for the batch, or for one slug; repeat per slug",
     )
     pdm.add_argument("--dry-run", action="store_true")
     pdm.set_defaults(func=cmd_dispatch_many)

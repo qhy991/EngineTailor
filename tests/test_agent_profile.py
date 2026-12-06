@@ -206,3 +206,61 @@ def test_agy_profile_and_shell_settings(tmp_path):
     assert "ENGINETAILOR_MODEL=claude-opus-5-5" in shell
     assert "ENGINETAILOR_REASONING_EFFORT=high" in shell
     assert "sk-agy-test" not in shell + json.dumps(profile.agent("manager").metadata())
+
+
+def test_named_member_binds_that_pool_entry_not_the_role_default(tmp_path):
+    from orchestrate.campaign.dispatch import resolve_worker_model_effort
+    path = pool_file(tmp_path)
+    env = {"ENGINETAILOR_AGENT_PROFILE": str(path)}
+    assert resolve_worker_model_effort(None, environ=env) == ("claude", "infini-ai/kimi-k3", "xhigh")
+    assert resolve_worker_model_effort(None, member="naive", environ=env) == (
+        "claude", "naive/naive-n0.5-flash", "")
+    assert resolve_worker_model_effort(None, environ={**env, "ENGINETAILOR_AGENT_MEMBER": "opus"}) == (
+        "claude", "sorux-cc/claude-opus-5-5", "xhigh")
+    with pytest.raises(ValueError, match="overrides differ"):
+        resolve_worker_model_effort(None, model="infini-ai/kimi-k3", member="naive", environ=env)
+    with pytest.raises(ValueError, match="no member"):
+        resolve_worker_model_effort(None, member="absent", environ=env)
+
+
+def test_shell_settings_report_the_bound_member(tmp_path):
+    profile = profiles.load_profile(pool_file(tmp_path))
+    worker_shell = profiles.shell_settings(profile, "worker", "naive")
+    assert "ENGINETAILOR_WORKER_MEMBER=naive" in worker_shell
+    assert "ENGINETAILOR_MODEL=naive/naive-n0.5-flash" in worker_shell
+    manager_shell = profiles.shell_settings(profile, "manager", "opus")
+    assert "ENGINETAILOR_MANAGER_MEMBER=opus" in manager_shell
+    assert "ENGINETAILOR_MANAGER=claude" in manager_shell
+    assert "ENGINETAILOR_WORKER_MEMBER" not in profiles.shell_settings(profile, "worker")
+
+
+def test_pool_projection_names_members_without_secrets(tmp_path):
+    profile = profiles.load_profile(pool_file(tmp_path))
+    pool = profile.pool()
+    assert sorted(pool["members"]) == ["kimi", "naive", "opus"]
+    assert pool["members"]["kimi"]["roles"] == ["worker"]
+    assert pool["members"]["naive"]["model"] == "naive/naive-n0.5-flash"
+    assert "sk-test" not in json.dumps(pool)
+
+
+def test_resolution_rejects_member_names_that_are_not_names(tmp_path):
+    path = pool_file(tmp_path)
+    env = {"ENGINETAILOR_AGENT_PROFILE": str(path), "ENGINETAILOR_AGENT_MEMBER": "naive;rm -rf"}
+    with pytest.raises(ValueError, match="pool member name"):
+        profiles.member_override("worker", environ=env)
+
+
+def test_metadata_command_reports_the_named_member(tmp_path):
+    path = pool_file(tmp_path)
+    env = {**os.environ, "ENGINETAILOR_AGENT_PROFILE": str(path)}
+    done = subprocess.run(
+        [sys.executable, "-m", "orchestrate.campaign.agent_profile", "metadata",
+         "--role", "worker", "--member", "naive"],
+        capture_output=True, text=True, env=env, check=True,
+    )
+    assert json.loads(done.stdout)["model"] == "naive/naive-n0.5-flash"
+    listed = subprocess.run(
+        [sys.executable, "-m", "orchestrate.campaign.agent_profile", "pool"],
+        capture_output=True, text=True, env=env, check=True,
+    )
+    assert json.loads(listed.stdout)["roles"]["worker"] == "kimi"
