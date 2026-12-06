@@ -1250,3 +1250,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-12-06T11:48:42Z campaign-merge **qwen4-native-lmhead-certified-exact** [WIN] gate=PASS suite_tpot_ms 8.439->7.891 — Certified q8 lm_head argmax screen lands a bit-exact -6.49% default-path decode win (8.439 -> 7.891 ms, 5/5 blocks) with 384/384 = 100.000% gate agreement and z
 
 - 2026-12-06T12:52:52Z campaign-merge **qwen4-native-quant-mixed-q4-s4** [ENABLE] gate=PASS suite_tpot_ms 6.36->5.957 — Opt-in per-role mixed-bitwidth dense quantization (QWEN4_DENSE_QUANT=q4_mixed, default off, q6proj_q4lm = Q6 g128 projections + Q4 g128 lm_head) cuts 5-block pa
+
+- 2026-12-06T15:46:26Z campaign-merge **qwen4-q4mixed-layer-ab** [STOP] gate=PASS layer_b_probe_pass_count 1.0->5.0 — Full 5-probe Layer B + 5-prompt Layer A confirmation of the merged q4_mixed q6proj_q4lm candidate PASSES at the w8_full bar's own standard (5/5 retrieval, 0 lea
