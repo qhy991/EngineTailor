@@ -404,9 +404,115 @@ _DOWN_SHARED_COMBINE_SOURCE = r"""
     }
 """
 
+_DOWN_SHARED_W8_COMBINE_SOURCE = r"""
+    constexpr int SIMD_SIZE = 32;
+    constexpr int VALUES_PER_THREAD = 8;
+    constexpr int BLOCK_SIZE = VALUES_PER_THREAD * SIMD_SIZE;
+    constexpr int SCALE_STEP_PER_THREAD = 32 / VALUES_PER_THREAD;
+    constexpr int NPART = TOPK + 1;
+
+    const uint simd_gid = simdgroup_index_in_threadgroup;
+    const uint simd_lid = thread_index_in_simdgroup;
+    const int out_row = int(threadgroup_position_in_grid.y) * RPS;
+    const int slot = int(simd_gid);
+
+    threadgroup bfloat16_t part[NPART * RPS];
+
+    if (slot == TOPK) {
+      // Affine W8 quantized shared_down: w_sq is uint32 [N, KS/4] viewed as uint8 [N, KS],
+      // w_ss/w_sb are bfloat16 [N, KS/GS]. KS=512, 32 lanes * 4 elems * 4 iters = 512.
+      const device bfloat16_t* sg = sgu_buf + SG_OFF;
+      const device bfloat16_t* su = sgu_buf + SU_OFF;
+      const device uint8_t* wq = (const device uint8_t*)w_sq + size_t(out_row) * size_t(KS);
+      const size_t n_groups = size_t(KS / GS);
+      const device bfloat16_t* wss = w_ss + size_t(out_row) * n_groups;
+      const device bfloat16_t* wsb = w_sb + size_t(out_row) * n_groups;
+      thread float result[RPS] = {0.0f};
+      thread float v_coeff[4];
+
+      for (int iter = 0; iter < KS / 128; ++iter) {
+        const int bn = int(simd_lid) * 4 + iter * 128;
+        const int g = bn / GS;
+        #pragma unroll
+        for (int tn = 0; tn < 4; ++tn) {
+          v_coeff[tn] = float(mxfp8_exact_swiglu_bf16(sg[bn + tn], su[bn + tn]));
+        }
+        #pragma unroll
+        for (int row = 0; row < RPS; ++row) {
+          const device uint8_t* wrow = wq + size_t(row) * size_t(KS) + bn;
+          const float sc = float(wss[size_t(row) * n_groups + g]);
+          const float bi = float(wsb[size_t(row) * n_groups + g]);
+          float dot_q = 0.0f;
+          float sum_x = 0.0f;
+          #pragma unroll
+          for (int tn = 0; tn < 4; ++tn) {
+            dot_q += float(wrow[tn]) * v_coeff[tn];
+            sum_x += v_coeff[tn];
+          }
+          result[row] += sc * dot_q + bi * sum_x;
+        }
+      }
+      #pragma unroll
+      for (int row = 0; row < RPS; ++row) {
+        float v = simd_sum(result[row]);
+        if (simd_lid == 0) {
+          part[TOPK * RPS + row] = static_cast<bfloat16_t>(v);
+        }
+      }
+    } else {
+      const size_t expert = size_t(rhs[slot]);
+      const size_t in_vec_size_w = size_t(K);
+      const size_t in_vec_size_g = size_t(K / 32);
+
+      const device uint8_t* ws = (const device uint8_t*)w
+          + expert * (size_t(N) * in_vec_size_w)
+          + size_t(out_row) * in_vec_size_w
+          + simd_lid * 8;
+      const device uint8_t* sc = scales
+          + expert * (size_t(N) * in_vec_size_g)
+          + size_t(out_row) * in_vec_size_g
+          + (simd_lid / SCALE_STEP_PER_THREAD);
+      const device bfloat16_t* xp = x_act + size_t(slot) * size_t(K) + simd_lid * VALUES_PER_THREAD;
+
+      thread float x_thread[VALUES_PER_THREAD];
+      thread float res[RPS] = {0};
+
+      for (int k = 0; k < K; k += BLOCK_SIZE) {
+        #pragma unroll
+        for (int i = 0; i < VALUES_PER_THREAD; i++) {
+          x_thread[i] = xp[i];
+        }
+        for (int row = 0; row < RPS; row++) {
+          const device uint8_t* wl = ws + size_t(row) * in_vec_size_w;
+          float s = dequantize_e8m0(sc[size_t(row) * in_vec_size_g]);
+          res[row] += mxfp8_qdot8(wl, x_thread, s);
+        }
+        ws += BLOCK_SIZE;
+        sc += BLOCK_SIZE / 32;
+        xp += BLOCK_SIZE;
+      }
+
+      for (int row = 0; row < RPS; row++) {
+        float v = simd_sum(res[row]);
+        if (simd_lid == 0) {
+          part[slot * RPS + row] = static_cast<bfloat16_t>(v);
+        }
+      }
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+
+    if (simd_gid == 0 && int(simd_lid) < RPS) {
+      const int r = int(simd_lid);
+      const int h = out_row + r;
+      out[h] = moe_exact_combine_row_bf16(
+          part, r, RPS, TOPK, scores, part[TOPK * RPS + r], gate_buf[GATE_OFF]);
+    }
+"""
+
 _KERNEL: Any = None
 _DOWN_COMBINE_KERNEL: Any = None
 _DOWN_SHARED_COMBINE_KERNEL: Any = None
+_DOWN_SHARED_W8_COMBINE_KERNEL: Any = None
 
 
 def _get_kernel():
@@ -449,6 +555,23 @@ def _get_down_shared_combine_kernel():
             ensure_row_contiguous=True,
         )
     return _DOWN_SHARED_COMBINE_KERNEL
+
+
+def _get_down_shared_w8_combine_kernel():
+    global _DOWN_SHARED_W8_COMBINE_KERNEL
+    if _DOWN_SHARED_W8_COMBINE_KERNEL is None:
+        _DOWN_SHARED_W8_COMBINE_KERNEL = mx.fast.metal_kernel(
+            name="omlx_qwen4_mxfp8_down_shared_w8_combine",
+            input_names=[
+                "x_act", "w", "scales", "rhs", "scores",
+                "sgu_buf", "gate_buf", "w_sq", "w_ss", "w_sb",
+            ],
+            output_names=["out"],
+            header=_HEADER,
+            source=_DOWN_SHARED_W8_COMBINE_SOURCE,
+            ensure_row_contiguous=True,
+        )
+    return _DOWN_SHARED_W8_COMBINE_KERNEL
 
 
 def _address(a: mx.array) -> int:
@@ -644,6 +767,143 @@ def mxfp8_down_shared_combine(
         output_shapes=[(1, 1, n_out)],
         output_dtypes=[mx.bfloat16],
     )[0]
+
+
+def mxfp8_down_shared_w8_combine(
+    x_act: mx.array,
+    dw: mx.array,
+    ds: mx.array,
+    inds: mx.array,
+    scores: mx.array,
+    sgu_buf: mx.array,
+    gate_buf: mx.array,
+    q_sdown: tuple[mx.array, mx.array, mx.array],
+    *,
+    ni: int,
+    ks: int,
+    gs: int,
+    n_out: int,
+    sg_off: int,
+    su_off: int,
+    gate_off: int,
+    rps: int = 2,
+) -> mx.array:
+    """Seam 2-W8: fused MXFP8 ``down_proj`` + shared SwiGLU + affine W8 shared ``down_proj`` + combine."""
+    top_k = int(inds.shape[-1])
+    npart = top_k + 1
+    n_y_tgs = n_out // rps
+    w_sq, w_ss, w_sb = q_sdown
+    return _get_down_shared_w8_combine_kernel()(
+        inputs=[x_act, dw, ds, inds, scores, sgu_buf, gate_buf, w_sq, w_ss, w_sb],
+        template=[
+            ("K", ni),
+            ("KS", ks),
+            ("GS", gs),
+            ("N", n_out),
+            ("TOPK", top_k),
+            ("RPS", rps),
+            ("SG_OFF", sg_off),
+            ("SU_OFF", su_off),
+            ("GATE_OFF", gate_off),
+        ],
+        grid=(32, n_y_tgs * npart, 1),
+        threadgroup=(32, npart, 1),
+        output_shapes=[(1, 1, n_out)],
+        output_dtypes=[mx.bfloat16],
+    )[0]
+
+
+def routed_mxfp8_down_shared_w8_combine(
+    plan: tuple,
+    x: mx.array,
+    inds: mx.array,
+    scores: mx.array,
+    sgu_buf: mx.array,
+    gate_buf: mx.array,
+    q_sdown: tuple[mx.array, mx.array, mx.array],
+    *,
+    ks: int,
+    gs: int,
+    sg_off: int,
+    su_off: int,
+    gate_off: int,
+    shared_swiglu_fn: Any,
+    gate_up_variant: str = "nsg2_rps1",
+    down_variant: str = "down_shared_combine_rps2",
+    sdown_mode: str = "seam2",
+    use_view: bool = True,
+) -> mx.array | None:
+    """Opt-in W8 shared-expert combine: fused Seam 2-W8 or Seam 1 + quantized_matmul."""
+    gw, gs_routed, gw_view, gs_view, dw, ds, dw_view, ds_view, k, ni, n_out, down_ok = plan
+    top_k = int(inds.shape[-1])
+    if (
+        not down_ok
+        or top_k not in (8, 10)
+        or x.dtype != mx.bfloat16
+        or scores.dtype != mx.bfloat16
+        or sgu_buf.dtype != mx.bfloat16
+        or gate_buf.dtype != mx.bfloat16
+    ):
+        return None
+    _seam, rps = DOWN_COMBINE_VARIANTS.get(down_variant, ("seam2", 2))
+    if n_out % rps != 0:
+        return None
+
+    x_act = mxfp8_gather_gate_up_swiglu(
+        x,
+        gw_view if use_view else gw,
+        gs_view if use_view else gs_routed,
+        inds,
+        k=k,
+        ni=ni,
+        variant=gate_up_variant,
+    )
+    dw_arg = dw_view if use_view else dw
+    ds_arg = ds_view if use_view else ds
+
+    if sdown_mode == "seam2" and ks % 128 == 0 and gs in (32, 64, 128) and ks % gs == 0:
+        return mxfp8_down_shared_w8_combine(
+            x_act,
+            dw_arg,
+            ds_arg,
+            inds,
+            scores,
+            sgu_buf,
+            gate_buf,
+            q_sdown,
+            ni=ni,
+            ks=ks,
+            gs=gs,
+            n_out=n_out,
+            sg_off=sg_off,
+            su_off=su_off,
+            gate_off=gate_off,
+            rps=rps,
+        )
+
+    sg = sgu_buf[..., sg_off : sg_off + ks]
+    su = sgu_buf[..., su_off : su_off + ks]
+    gate = gate_buf[..., gate_off : gate_off + 1]
+    shared_down = mx.quantized_matmul(
+        shared_swiglu_fn(sg, su),
+        *q_sdown,
+        transpose=True,
+        group_size=gs,
+        bits=8,
+        mode="affine",
+    )
+    return mxfp8_down_combine(
+        x_act,
+        dw_arg,
+        ds_arg,
+        inds,
+        scores,
+        shared_down,
+        gate,
+        ni=ni,
+        n_out=n_out,
+        rps=rps,
+    )
 
 
 def routed_mxfp8_down_combine(

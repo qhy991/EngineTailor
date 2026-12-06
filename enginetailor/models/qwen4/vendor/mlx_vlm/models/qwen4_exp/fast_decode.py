@@ -40,11 +40,16 @@ STATS: dict[str, int] = {
     "gdn_calls": 0,
     "gdn_w8_calls": 0,
     "qsa_w8_calls": 0,
+    "lm_head_w8_calls": 0,
+    "shared_expert_w8_calls": 0,
+    "moe_down_shared_w8_calls": 0,
     "hc_calls": 0,
     "moe_calls": 0,
     "moe_mxfp8_swiglu_calls": 0,
     "moe_down_combine_calls": 0,
     "ple_fp8_calls": 0,
+    "tip_reprofile_qsa_calls": 0,
+    "tip_reprofile_block_compile_calls": 0,
 }
 
 
@@ -101,6 +106,28 @@ MOE_DOWN_COMBINE_VARIANT: str = (
     or "down_shared_combine_rps2"
 )
 
+# Runtime switch for Stage 3 Track B2 (`QWEN4_OPT_TIP_REPROFILE`, default ON):
+# Combines the two mechanisms priced above the 0.14% twin spread by our fresh
+# Metal System Trace at tip f9630789 (runs/qwen4-native-tip-reprofile-graph/
+# evidence/tip-attribution.json):
+#   1. `TIP_REPROFILE_QSA_ENABLED` (`QWEN4_OPT_TIP_REPROFILE_QSA`, default ON):
+#      Fused QSA indexer (q_layernorm + MRoPE + direct BF16->FP32 block scoring
+#      + 4-banked simd-coalesced tight-PER radix select, zero pad/concat/tolist)
+#      + exact BF16 sigmoid(gate) * out fused into masked_decode_sdpa Pass 2
+#      (e4k/e16k) and dense_decode_sdpa_gate Pass 2 (e1k), reading gate directly
+#      from q_proj with shared scalar (1,1) position_ids.
+#   2. `TIP_REPROFILE_COMPILE_BLOCK_ENABLED`
+#      (`QWEN4_OPT_TIP_REPROFILE_COMPILE_BLOCK`, default OFF):
+#      VERDICT: REJECTED in 1-block e2e screen (e1k 8.300 -> 8.323 ms, +0.28%
+#      slower despite isolated 1-layer win 0.155 -> 0.110 ms, because the GPU is
+#      already 99.24% busy under async_eval lookahead and every GDN+HC+MoE op is
+#      already a custom Metal kernel or GEMV). Kept behind env switch as ablation.
+TIP_REPROFILE_ENABLED: bool = _flag("QWEN4_OPT_TIP_REPROFILE", True)
+TIP_REPROFILE_QSA_ENABLED: bool = _flag("QWEN4_OPT_TIP_REPROFILE_QSA", True)
+TIP_REPROFILE_COMPILE_BLOCK_ENABLED: bool = _flag(
+    "QWEN4_OPT_TIP_REPROFILE_COMPILE_BLOCK", False
+)
+
 # ---------------------------------------------------------------------------
 # Owner-authorized opt-in dense-weight W8 quantization (`QWEN4_DENSE_QUANT`)
 #
@@ -143,11 +170,54 @@ MOE_DOWN_COMBINE_VARIANT: str = (
 #     pipelined 7.115 ms (within noise of cat_g128).
 # ---------------------------------------------------------------------------
 
-_DENSE_QUANT_VARIANTS: dict[str, tuple[str, int, str]] = {
-    "cat_g128": ("cat", 128, "affine"),
-    "cat_g64": ("cat", 64, "affine"),
-    "cat_g32": ("cat", 32, "affine"),
-    "sep_g128": ("sep", 128, "affine"),
+# When ``QWEN4_DENSE_QUANT=w8_full``, extends the M=1 affine W8 scope on top
+# of GDN+QSA to also cover the untied ``lm_head`` ([248320, 2048], 1.0171 GB
+# BF16 -> 0.5245 GB W8 g128) and all 40L ``shared_expert`` projections
+# (gate_proj + up_proj + down_proj, 0.2517 GB BF16 -> 0.1298 GB W8 g128;
+# combined scoped BF16 3.8614 GB -> 1.9911 GB, -48.44% bytes). Router weights
+# stay BF16 by default so top-8 expert selection is unperturbed, while M>1
+# prefill stays BF16 and ``QWEN4_DENSE_QUANT=off`` allocates zero W8 buffers.
+#
+# Full-W8 variants (selectable via ``QWEN4_DENSE_QUANT_VARIANT``):
+#   - ``cat_g128`` (DEFAULT, KEPT): GDN+QSA+shared_expert+lm_head affine W8
+#     g128, router untouched BF16, fused Seam-2 W8 down_shared_combine
+#     (3.862 -> 1.991 GB, -48.44% bytes).
+#     VERDICT: KEPT (default w8_full opt-in variant). 5-block paired AB/BA vs
+#     default-off at tip d4d09a1f: 8.445 -> 6.364 ms (-2.085 ms / -24.68%,
+#     5/5 blocks won, 0.109% drift, 66.22 GB peak <= 72 GB, 0.0 MB swap,
+#     -53.01% / 2.128x vs oMLX 13.543 ms); TF top-1 364/384 (94.79%, e16k
+#     128/128 = 100.0%), mean KL 0.03058, PPL 1.62987 -> 1.69752; Layer-A
+#     5/5 parity (0 loops) and Layer-B 5/5 needle retrieval PASS.
+#   - ``cat_g128_router_w8`` (KEPT ablation, non-default): also quantizes 40L
+#     MoE router into 1-launch 1281-row W8 GEMV.
+#     VERDICT: KEPT non-default ablation. 1-block screen 6.206 ms (-0.126 ms vs
+#     cat_g128, 66.24 GB peak), TF top-1 365/384 (95.05%), mean KL 0.02982,
+#     PPL 1.68856; kept non-default to leave MoE router untouched BF16 per
+#     TASK.md scope.
+#   - ``cat_g128_seam1`` (KEPT ablation, non-default): splits shared_down out
+#     to separate mx.quantized_matmul + Seam-1 mxfp8_down_combine.
+#     VERDICT: KEPT ablation. 1-block screen 6.333 ms vs 6.332 ms cat_g128
+#     (tied in-engine; Seam-2 W8 saves 40 launches/token with identical peak).
+#   - ``cat_g128_lm64`` (KEPT alt, non-default): finer group_size=64 on
+#     lm_head, g128 elsewhere.
+#     VERDICT: KEPT non-default alternative. 1-block screen 6.355 ms (+0.023 ms
+#     vs cat_g128, 66.23 GB peak), TF top-1 365/384 (95.05%), mean KL 0.03087,
+#     PPL 1.70145; superseded by cat_g128 on speed, bytes, KL & PPL.
+#   - ``cat_g64`` (KEPT alt, non-default): group_size=64 across all scoped
+#     layers. VERDICT: KEPT non-default. 1-block screen 6.403 ms (+0.071 ms vs
+#     cat_g128, 66.28 GB peak), TF top-1 361/384 (94.01%), mean KL 0.03177,
+#     PPL 1.70166; superseded by cat_g128.
+# ---------------------------------------------------------------------------
+
+# (layout, group_size, lm_head_group_size, quant_mode, router_w8, sdown_mode)
+_DENSE_QUANT_VARIANTS: dict[str, tuple[str, int, int, str, bool, str]] = {
+    "cat_g128": ("cat", 128, 128, "affine", False, "seam2"),
+    "cat_g128_router_w8": ("cat", 128, 128, "affine", True, "seam2"),
+    "cat_g128_seam1": ("cat", 128, 128, "affine", False, "seam1"),
+    "cat_g128_lm64": ("cat", 128, 64, "affine", False, "seam2"),
+    "cat_g64": ("cat", 64, 64, "affine", False, "seam2"),
+    "cat_g32": ("cat", 32, 32, "affine", False, "seam2"),
+    "sep_g128": ("sep", 128, 128, "affine", False, "seam2"),
 }
 
 
@@ -158,9 +228,11 @@ def _dense_quant_mode_from_env() -> str:
     val = raw.strip().lower()
     if val in {"0", "false", "no", "off"}:
         return "off"
-    if val == "w8":
-        return "w8"
-    raise ValueError(f"unsupported QWEN4_DENSE_QUANT={raw!r}; expected 'off' or 'w8'")
+    if val in {"w8", "w8_full"}:
+        return val
+    raise ValueError(
+        f"unsupported QWEN4_DENSE_QUANT={raw!r}; expected 'off', 'w8', or 'w8_full'"
+    )
 
 
 DENSE_QUANT_MODE: str = _dense_quant_mode_from_env()
@@ -171,12 +243,17 @@ _LAST_LM_REF: Any = None
 _DENSE_QUANT_INFO: dict[str, Any] = {}
 
 
-def prepare_dense_quant_w8(lm=None, variant: str | None = None) -> dict[str, Any]:
-    """Lazily quantize the 30L GDN + 10L QSA projections to affine W8.
+def prepare_dense_quant_w8(
+    lm=None,
+    variant: str | None = None,
+    *,
+    include_full: bool = False,
+) -> dict[str, Any]:
+    """Lazily quantize GDN+QSA (and optionally lm_head + 40L shared_expert) to affine W8.
 
     Leaves the original BF16 ``nn.Linear`` weights intact so M>1 prefill and
     ``QWEN4_DENSE_QUANT=off`` remain bit-identical. Idempotent per
-    ``(id(lm), variant)``.
+    ``(id(lm), variant, include_full)``.
     """
     global _DENSE_QUANT_INFO
     if lm is None:
@@ -188,15 +265,28 @@ def prepare_dense_quant_w8(lm=None, variant: str | None = None) -> dict[str, Any
         raise ValueError(
             f"unknown QWEN4_DENSE_QUANT_VARIANT={var!r}; expected one of {tuple(_DENSE_QUANT_VARIANTS)}"
         )
-    layout, gs, qmode = _DENSE_QUANT_VARIANTS[var]
+    layout, gs, lm_gs, qmode, router_w8, sdown_mode = _DENSE_QUANT_VARIANTS[var]
+    cache_key = (var, bool(include_full))
 
-    if lm.__dict__.get("_q4_w8_prepared_variant") == var and _DENSE_QUANT_INFO.get("variant") == var:
+    if (
+        lm.__dict__.get("_q4_w8_prepared_key") == cache_key
+        and _DENSE_QUANT_INFO.get("variant") == var
+        and bool(_DENSE_QUANT_INFO.get("include_full", False)) == bool(include_full)
+    ):
         return dict(_DENSE_QUANT_INFO)
 
     gdn_count = 0
     qsa_count = 0
-    bf16_bytes = 0
-    w8_bytes = 0
+    shared_count = 0
+    lm_head_quantized = False
+    gdn_bf16_bytes = 0
+    gdn_w8_bytes = 0
+    qsa_bf16_bytes = 0
+    qsa_w8_bytes = 0
+    lm_head_bf16_bytes = 0
+    lm_head_w8_bytes = 0
+    shared_bf16_bytes = 0
+    shared_w8_bytes = 0
     to_eval: list[mx.array] = []
 
     for layer in lm.model.layers:
@@ -213,15 +303,15 @@ def prepare_dense_quant_w8(lm=None, variant: str | None = None) -> dict[str, Any
             w_out = mod.out_proj.weight
             if not all(w.shape[-1] % gs == 0 for w in (w_qkv, w_z, w_b, w_a, w_out)):
                 continue
-            bf16_bytes += w_qkv.nbytes + w_z.nbytes + w_b.nbytes + w_a.nbytes + w_out.nbytes
+            gdn_bf16_bytes += w_qkv.nbytes + w_z.nbytes + w_b.nbytes + w_a.nbytes + w_out.nbytes
             q_out = mx.quantize(w_out, group_size=gs, bits=8, mode=qmode)
             to_eval.extend(q_out)
-            w8_bytes += sum(a.nbytes for a in q_out)
+            gdn_w8_bytes += sum(a.nbytes for a in q_out)
             if layout == "cat":
                 w_in = mx.concatenate([w_qkv, w_z, w_b, w_a], axis=0)
                 q_in = mx.quantize(w_in, group_size=gs, bits=8, mode=qmode)
                 to_eval.extend(q_in)
-                w8_bytes += sum(a.nbytes for a in q_in)
+                gdn_w8_bytes += sum(a.nbytes for a in q_in)
                 s1 = int(w_qkv.shape[0])
                 s2 = s1 + int(w_z.shape[0])
                 s3 = s2 + int(w_b.shape[0])
@@ -235,7 +325,7 @@ def prepare_dense_quant_w8(lm=None, variant: str | None = None) -> dict[str, Any
                 q_a = mx.quantize(w_a, group_size=gs, bits=8, mode=qmode)
                 for qt in (q_qkv, q_z, q_b, q_a):
                     to_eval.extend(qt)
-                    w8_bytes += sum(a.nbytes for a in qt)
+                    gdn_w8_bytes += sum(a.nbytes for a in qt)
                 mod.__dict__["_q4_w8_gdn"] = (
                     "sep", gs, qmode, (q_qkv, q_z, q_b, q_a), q_out, 0, 0, 0,
                 )
@@ -253,15 +343,15 @@ def prepare_dense_quant_w8(lm=None, variant: str | None = None) -> dict[str, Any
             w_o = attn.o_proj.weight
             if not all(w.shape[-1] % gs == 0 for w in (w_q, w_k, w_v, w_idx, w_o)):
                 continue
-            bf16_bytes += w_q.nbytes + w_k.nbytes + w_v.nbytes + w_idx.nbytes + w_o.nbytes
+            qsa_bf16_bytes += w_q.nbytes + w_k.nbytes + w_v.nbytes + w_idx.nbytes + w_o.nbytes
             q_o = mx.quantize(w_o, group_size=gs, bits=8, mode=qmode)
             to_eval.extend(q_o)
-            w8_bytes += sum(a.nbytes for a in q_o)
+            qsa_w8_bytes += sum(a.nbytes for a in q_o)
             if layout == "cat":
                 w_in = mx.concatenate([w_q, w_k, w_v, w_idx], axis=0)
                 q_in = mx.quantize(w_in, group_size=gs, bits=8, mode=qmode)
                 to_eval.extend(q_in)
-                w8_bytes += sum(a.nbytes for a in q_in)
+                qsa_w8_bytes += sum(a.nbytes for a in q_in)
                 s1 = int(w_q.shape[0])
                 s2 = s1 + int(w_k.shape[0])
                 s3 = s2 + int(w_v.shape[0])
@@ -275,23 +365,102 @@ def prepare_dense_quant_w8(lm=None, variant: str | None = None) -> dict[str, Any
                 q_idx = mx.quantize(w_idx, group_size=gs, bits=8, mode=qmode)
                 for qt in (q_q, q_k, q_v, q_idx):
                     to_eval.extend(qt)
-                    w8_bytes += sum(a.nbytes for a in qt)
+                    qsa_w8_bytes += sum(a.nbytes for a in qt)
                 attn.__dict__["_q4_w8_qsa"] = (
                     "sep", gs, qmode, (q_q, q_k, q_v, q_idx), q_o, 0, 0, 0,
                 )
             qsa_count += 1
 
+    if include_full:
+        # Untied lm_head ([248320, 2048])
+        if (
+            not getattr(lm.args, "tie_word_embeddings", False)
+            and hasattr(lm, "lm_head")
+            and isinstance(lm.lm_head, nn.Linear)
+            and "bias" not in lm.lm_head
+            and lm.lm_head.weight.shape[-1] % lm_gs == 0
+        ):
+            w_lm = lm.lm_head.weight
+            q_lm = mx.quantize(w_lm, group_size=lm_gs, bits=8, mode=qmode)
+            to_eval.extend(q_lm)
+            lm_head_bf16_bytes = int(w_lm.nbytes)
+            lm_head_w8_bytes = int(sum(a.nbytes for a in q_lm))
+            lm.lm_head.__dict__["_q4_w8_lm_head"] = (lm_gs, qmode, q_lm)
+            lm_head_quantized = True
+
+        # 40L shared_expert (gate_proj + up_proj + down_proj)
+        for layer in lm.model.layers:
+            mlp = layer.mlp
+            projs = (
+                mlp.gate,
+                mlp.shared_expert.gate_proj,
+                mlp.shared_expert.up_proj,
+                mlp.shared_expert_gate,
+                mlp.shared_expert.down_proj,
+            )
+            if not all(isinstance(p, nn.Linear) and "bias" not in p for p in projs):
+                continue
+            w_router = mlp.gate.weight
+            w_sg = mlp.shared_expert.gate_proj.weight
+            w_su = mlp.shared_expert.up_proj.weight
+            w_sscale = mlp.shared_expert_gate.weight
+            w_sdown = mlp.shared_expert.down_proj.weight
+            if not all(w.shape[-1] % gs == 0 for w in (w_router, w_sg, w_su, w_sscale, w_sdown)):
+                continue
+            n_gate = int(w_router.shape[0])
+            n_sg = int(w_sg.shape[0])
+            n_su = int(w_su.shape[0])
+            q_sdown = mx.quantize(w_sdown, group_size=gs, bits=8, mode=qmode)
+            to_eval.extend(q_sdown)
+            if router_w8:
+                w_in = mx.concatenate([w_router, w_sg, w_su, w_sscale], axis=0)
+                q_in = mx.quantize(w_in, group_size=gs, bits=8, mode=qmode)
+                to_eval.extend(q_in)
+                shared_bf16_bytes += int(w_in.nbytes + w_sdown.nbytes)
+                shared_w8_bytes += int(sum(a.nbytes for a in q_in) + sum(a.nbytes for a in q_sdown))
+                mlp.__dict__["_q4_w8_moe"] = (
+                    "cat4_w8", gs, qmode, sdown_mode, None, q_in, q_sdown,
+                    n_gate, n_sg, n_su,
+                )
+            else:
+                w_sgu = mx.concatenate([w_sg, w_su, w_sscale], axis=0)
+                q_sgu = mx.quantize(w_sgu, group_size=gs, bits=8, mode=qmode)
+                to_eval.extend(q_sgu)
+                shared_bf16_bytes += int(w_sgu.nbytes + w_sdown.nbytes)
+                shared_w8_bytes += int(sum(a.nbytes for a in q_sgu) + sum(a.nbytes for a in q_sdown))
+                mlp.__dict__["_q4_w8_moe"] = (
+                    "split_router_bf16", gs, qmode, sdown_mode, w_router, q_sgu, q_sdown,
+                    n_gate, n_sg, n_su,
+                )
+            shared_count += 1
+
     if to_eval:
         mx.eval(*to_eval)
-    lm.__dict__["_q4_w8_prepared_variant"] = var
+    bf16_bytes = gdn_bf16_bytes + qsa_bf16_bytes + lm_head_bf16_bytes + shared_bf16_bytes
+    w8_bytes = gdn_w8_bytes + qsa_w8_bytes + lm_head_w8_bytes + shared_w8_bytes
+    lm.__dict__["_q4_w8_prepared_key"] = cache_key
     _DENSE_QUANT_INFO = {
         "variant": var,
+        "include_full": bool(include_full),
         "layout": layout,
         "group_size": gs,
+        "lm_group_size": lm_gs,
         "mode": qmode,
+        "router_w8": bool(router_w8),
+        "sdown_mode": sdown_mode,
         "bits": 8,
         "gdn_layers": gdn_count,
         "qsa_layers": qsa_count,
+        "lm_head_quantized": lm_head_quantized,
+        "shared_expert_layers": shared_count,
+        "gdn_bf16_bytes": gdn_bf16_bytes,
+        "gdn_w8_bytes": gdn_w8_bytes,
+        "qsa_bf16_bytes": qsa_bf16_bytes,
+        "qsa_w8_bytes": qsa_w8_bytes,
+        "lm_head_bf16_bytes": lm_head_bf16_bytes,
+        "lm_head_w8_bytes": lm_head_w8_bytes,
+        "shared_expert_bf16_bytes": shared_bf16_bytes,
+        "shared_expert_w8_bytes": shared_w8_bytes,
         "bf16_bytes": bf16_bytes,
         "w8_bytes": w8_bytes,
         "byte_cut_bytes": bf16_bytes - w8_bytes,
@@ -304,13 +473,17 @@ def set_dense_quant_mode(mode: str, *, lm=None, variant: str | None = None) -> N
     """Switch ``DENSE_QUANT_MODE`` at runtime (for paired A/B or opt-in callers)."""
     global DENSE_QUANT_MODE, DENSE_QUANT_VARIANT
     val = mode.strip().lower()
-    if val not in ("off", "w8"):
-        raise ValueError(f"unsupported dense quant mode {mode!r}; expected 'off' or 'w8'")
+    if val not in ("off", "w8", "w8_full"):
+        raise ValueError(
+            f"unsupported dense quant mode {mode!r}; expected 'off', 'w8', or 'w8_full'"
+        )
     if variant is not None:
         DENSE_QUANT_VARIANT = variant.strip() or "cat_g128"
     DENSE_QUANT_MODE = val
-    if val == "w8":
-        prepare_dense_quant_w8(lm=lm, variant=DENSE_QUANT_VARIANT)
+    if val in ("w8", "w8_full"):
+        prepare_dense_quant_w8(
+            lm=lm, variant=DENSE_QUANT_VARIANT, include_full=(val == "w8_full")
+        )
 
 
 def dense_quant_info() -> dict[str, Any]:
@@ -350,7 +523,11 @@ def _install_gdn_opt(lm) -> int:
                 ) = plan
                 if inputs.dtype == dt_ and cache[0].dtype == dt_ and cache[1].dtype == mx.float32:
                     STATS["gdn_calls"] += 1
-                    w8_plan = self.__dict__.get("_q4_w8_gdn") if DENSE_QUANT_MODE == "w8" else None
+                    w8_plan = (
+                        self.__dict__.get("_q4_w8_gdn")
+                        if DENSE_QUANT_MODE in ("w8", "w8_full")
+                        else None
+                    )
                     if w8_plan is not None:
                         STATS["gdn_w8_calls"] += 1
                         layout_, gs_, qmode_, in_q_, out_q_, s1_, s2_, s3_ = w8_plan
@@ -1220,7 +1397,12 @@ def _install_moe_opt(lm) -> int:
         softmax_topk_eligible,
         softmax_topk_row,
     )
-    from .moe_fused import build_mxfp8_plan, routed_mxfp8_down_combine, routed_mxfp8_swiglu
+    from .moe_fused import (
+        build_mxfp8_plan,
+        routed_mxfp8_down_combine,
+        routed_mxfp8_down_shared_w8_combine,
+        routed_mxfp8_swiglu,
+    )
 
     cls = Qwen3_5MoeSparseMoeBlock
     if not getattr(cls, "_q4_fast_moe_patched", False):
@@ -1231,6 +1413,98 @@ def _install_moe_opt(lm) -> int:
             if plan is not None and x.ndim == 3 and x.shape[0] == 1 and x.shape[1] == 1:
                 STATS["moe_calls"] += 1
                 w_all_, w_sdown_, s1_, s2_, s3_, k_, norm_topk_, mxfp8_plan_ = plan
+                w8_moe = (
+                    self.__dict__.get("_q4_w8_moe")
+                    if DENSE_QUANT_MODE == "w8_full"
+                    else None
+                )
+                if w8_moe is not None:
+                    STATS["shared_expert_w8_calls"] += 1
+                    (
+                        in_mode_, gs_, qmode_, sdown_mode_, w_router_,
+                        q_in_, q_sdown_, n_gate_, n_sg_, n_su_,
+                    ) = w8_moe
+                    if in_mode_ == "cat4_w8":
+                        proj_q = mx.quantized_matmul(
+                            x, *q_in_, transpose=True, group_size=gs_, bits=8, mode=qmode_
+                        )
+                        gates_logits = proj_q[..., :n_gate_]
+                        sgu_buf = proj_q
+                        gate_buf = proj_q
+                        sg_off = n_gate_
+                        su_off = n_gate_ + n_sg_
+                        gate_off = n_gate_ + n_sg_ + n_su_
+                    else:
+                        gates_logits = x @ w_router_.T
+                        sgu_proj = mx.quantized_matmul(
+                            x, *q_in_, transpose=True, group_size=gs_, bits=8, mode=qmode_
+                        )
+                        sgu_buf = sgu_proj
+                        gate_buf = sgu_proj
+                        sg_off = 0
+                        su_off = n_sg_
+                        gate_off = n_sg_ + n_su_
+
+                    if norm_topk_ and softmax_topk_eligible(gates_logits):
+                        inds, scores = softmax_topk_row(gates_logits, k_)
+                    else:
+                        gates = mx.softmax(gates_logits, axis=-1, precise=True)
+                        inds = mx.stop_gradient(mx.argpartition(gates, kth=-k_, axis=-1)[..., -k_:])
+                        scores = mx.take_along_axis(gates, inds, axis=-1)
+                        if norm_topk_:
+                            scores = scores / scores.sum(axis=-1, keepdims=True)
+
+                    if (
+                        MOE_DOWN_COMBINE_ENABLED
+                        and MXFP8_SWIGLU_ENABLED
+                        and mxfp8_plan_ is not None
+                        and x.dtype == mx.bfloat16
+                    ):
+                        fused_out = routed_mxfp8_down_shared_w8_combine(
+                            mxfp8_plan_,
+                            x,
+                            inds,
+                            scores,
+                            sgu_buf,
+                            gate_buf,
+                            q_sdown_,
+                            ks=n_sg_,
+                            gs=gs_,
+                            sg_off=sg_off,
+                            su_off=su_off,
+                            gate_off=gate_off,
+                            shared_swiglu_fn=_moe_shared_swiglu,
+                            gate_up_variant=MXFP8_SWIGLU_VARIANT,
+                            down_variant=MOE_DOWN_COMBINE_VARIANT,
+                            sdown_mode=sdown_mode_,
+                            use_view=MXFP8_SWIGLU_USE_VIEW,
+                        )
+                        if fused_out is not None:
+                            STATS["moe_mxfp8_swiglu_calls"] += 1
+                            STATS["moe_down_combine_calls"] += 1
+                            STATS["moe_down_shared_w8_calls"] += 1
+                            return fused_out
+
+                    if MXFP8_SWIGLU_ENABLED and mxfp8_plan_ is not None and x.dtype == mx.bfloat16:
+                        STATS["moe_mxfp8_swiglu_calls"] += 1
+                        routed = routed_mxfp8_swiglu(
+                            mxfp8_plan_,
+                            x,
+                            inds,
+                            variant=MXFP8_SWIGLU_VARIANT,
+                            use_view=MXFP8_SWIGLU_USE_VIEW,
+                        )
+                    else:
+                        routed = self.switch_mlp(x, inds)
+                    sg = sgu_buf[..., sg_off : sg_off + n_sg_]
+                    su = sgu_buf[..., su_off : su_off + n_su_]
+                    s_scale_logit = gate_buf[..., gate_off : gate_off + 1]
+                    shared_h = _moe_shared_swiglu(sg, su)
+                    shared_down = mx.quantized_matmul(
+                        shared_h, *q_sdown_, transpose=True, group_size=gs_, bits=8, mode=qmode_
+                    )
+                    return fused_moe_combine(routed, scores, shared_down, s_scale_logit)
+
                 proj = x @ w_all_.T
                 gates_logits = proj[..., :s1_]
                 sg = proj[..., s1_:s2_]
@@ -1550,7 +1824,11 @@ def _install_attn_opt(lm) -> int:
                 and getattr(cache, "_q4_zero_pad", False)
                 and (mask is None or (isinstance(mask, str) and mask in ("causal", "left_padded_decode")))
             ):
-                w8_plan = self.__dict__.get("_q4_w8_qsa") if DENSE_QUANT_MODE == "w8" else None
+                w8_plan = (
+                    self.__dict__.get("_q4_w8_qsa")
+                    if DENSE_QUANT_MODE in ("w8", "w8_full")
+                    else None
+                )
                 if w8_plan is not None:
                     STATS["qsa_w8_calls"] += 1
                     layout_, gs_, qmode_, in_q_, o_q_, s1_, s2_, s3_ = w8_plan
@@ -1576,6 +1854,88 @@ def _install_attn_opt(lm) -> int:
                         idx_proj_output = mx.quantized_matmul(
                             x, *q_idx_, transpose=True, group_size=gs_, bits=8, mode=qmode_
                         )
+                    if (
+                        TIP_REPROFILE_ENABLED
+                        and TIP_REPROFILE_QSA_ENABLED
+                        and x.dtype == mx.bfloat16
+                        and cache.index_keys is not None
+                        and cache.index_keys.dtype == x.dtype
+                        and cache.index_offset == cache._idx
+                        and (
+                            position_ids is None
+                            or (position_ids.ndim in (2, 3) and position_ids.shape[-2:] == (1, 1))
+                        )
+                    ):
+                        pos_eff = (
+                            position_ids
+                            if position_ids is not None
+                            else mx.array([[int(cache._idx)]], dtype=mx.int32)
+                        )
+                        if self._prep_ready(x, pos_eff.ndim):
+                            from . import qsa_fast as _qsa_fast
+
+                            idx_mod = self.indexer
+                            raw_keys = idx_proj_output.reshape(
+                                1, 1, idx_mod.n_heads + idx_mod.kv_heads, idx_mod.head_dim
+                            )[:, :, idx_mod.n_heads :].squeeze(2)
+                            cache.update_indexer(raw_keys, pos_eff)
+                            key_len = int(cache.index_offset)
+                            if key_len // idx_mod.compress_ratio > idx_mod.block_topk:
+                                pooled_keys = cache.row_pooled_indexer_keys(
+                                    0,
+                                    [0],
+                                    idx_mod.compress_ratio,
+                                    idx_mod.k_layernorm,
+                                    idx_mod._apply_rope,
+                                    cache_tag=idx_mod,
+                                )
+                                qsa_mask = _qsa_fast.decode_index_score_and_mask(
+                                    idx_proj_output,
+                                    pooled_keys,
+                                    idx_mod.q_layernorm._scale(),
+                                    idx_mod.q_layernorm.eps,
+                                    pos_eff,
+                                    idx_mod.rotary_emb.inv_freq,
+                                    idx_mod.rotary_emb.position_selector,
+                                    idx_mod.rotary_emb.attention_scaling,
+                                    key_tokens=key_len,
+                                    compress_ratio=idx_mod.compress_ratio,
+                                    block_topk=idx_mod.block_topk,
+                                    head_dim=idx_mod.head_dim,
+                                )
+                                if qsa_mask is None:
+                                    q_idx = idx_mod.q_layernorm(
+                                        idx_proj_output.reshape(
+                                            1, 1, idx_mod.n_heads + idx_mod.kv_heads, idx_mod.head_dim
+                                        )[:, :, : idx_mod.n_heads]
+                                    ).transpose(0, 2, 1, 3)
+                                    q_idx = idx_mod._apply_rope(q_idx, pos_eff)
+                                    qsa_mask = idx_mod._pooled_selection_mask(
+                                        q_idx, pooled_keys, key_len - 1, key_len
+                                    )
+                            else:
+                                qsa_mask = None
+
+                            queries, keys = self._prep_qk(
+                                q_proj_output.reshape(1, -1), k_proj_output.reshape(1, -1), pos_eff
+                            )
+                            values = v_proj_output.reshape(
+                                1, 1, self.num_key_value_heads, -1
+                            ).transpose(0, 2, 1, 3)
+                            keys, values = cache.update_and_fetch(keys, values)
+                            if qsa_mask is not None:
+                                out = _qsa_fast.masked_decode_sdpa_gate(
+                                    queries, keys, values, qsa_mask, q_proj_output, self.scale
+                                )
+                            else:
+                                out = _qsa_fast.dense_decode_sdpa_gate(
+                                    queries, keys, values, q_proj_output, self.scale
+                                )
+                            if out is not None:
+                                STATS["tip_reprofile_qsa_calls"] += 1
+                                return mx.quantized_matmul(
+                                    out, *o_q_, transpose=True, group_size=gs_, bits=8, mode=qmode_
+                                )
                     qsa_mask = self.indexer.from_projected(
                         idx_proj_output, cache, position_ids
                     )
@@ -1614,6 +1974,109 @@ def _install_attn_opt(lm) -> int:
                     return mx.quantized_matmul(
                         output, *o_q_, transpose=True, group_size=gs_, bits=8, mode=qmode_
                     )
+                if (
+                    TIP_REPROFILE_ENABLED
+                    and TIP_REPROFILE_QSA_ENABLED
+                    and x.dtype == mx.bfloat16
+                    and cache.index_keys is not None
+                    and cache.index_keys.dtype == x.dtype
+                    and cache.index_offset == cache._idx
+                    and (
+                        position_ids is None
+                        or (position_ids.ndim in (2, 3) and position_ids.shape[-2:] == (1, 1))
+                    )
+                ):
+                    pos_eff = (
+                        position_ids
+                        if position_ids is not None
+                        else mx.array([[int(cache._idx)]], dtype=mx.int32)
+                    )
+                    if self._prep_ready(x, pos_eff.ndim):
+                        from . import qsa_fast as _qsa_fast
+
+                        idx_mod = self.indexer
+                        idx_qk = idx_mod.index_qk_proj(x)
+                        raw_keys = idx_qk.reshape(
+                            1, 1, idx_mod.n_heads + idx_mod.kv_heads, idx_mod.head_dim
+                        )[:, :, idx_mod.n_heads :].squeeze(2)
+                        cache.update_indexer(raw_keys, pos_eff)
+                        key_len = int(cache.index_offset)
+                        if key_len // idx_mod.compress_ratio > idx_mod.block_topk:
+                            pooled_keys = cache.row_pooled_indexer_keys(
+                                0,
+                                [0],
+                                idx_mod.compress_ratio,
+                                idx_mod.k_layernorm,
+                                idx_mod._apply_rope,
+                                cache_tag=idx_mod,
+                            )
+                            qsa_mask = _qsa_fast.decode_index_score_and_mask(
+                                idx_qk,
+                                pooled_keys,
+                                idx_mod.q_layernorm._scale(),
+                                idx_mod.q_layernorm.eps,
+                                pos_eff,
+                                idx_mod.rotary_emb.inv_freq,
+                                idx_mod.rotary_emb.position_selector,
+                                idx_mod.rotary_emb.attention_scaling,
+                                key_tokens=key_len,
+                                compress_ratio=idx_mod.compress_ratio,
+                                block_topk=idx_mod.block_topk,
+                                head_dim=idx_mod.head_dim,
+                            )
+                            if qsa_mask is None:
+                                q_idx = idx_mod.q_layernorm(
+                                    idx_qk.reshape(1, 1, idx_mod.n_heads + idx_mod.kv_heads, idx_mod.head_dim)[
+                                        :, :, : idx_mod.n_heads
+                                    ]
+                                ).transpose(0, 2, 1, 3)
+                                q_idx = idx_mod._apply_rope(q_idx, pos_eff)
+                                qsa_mask = idx_mod._pooled_selection_mask(
+                                    q_idx, pooled_keys, key_len - 1, key_len
+                                )
+                        else:
+                            qsa_mask = None
+
+                        q_proj_out = self.q_proj(x)
+                        k_proj_out = self.k_proj(x)
+                        v_proj_out = self.v_proj(x)
+                        queries, keys = self._prep_qk(
+                            q_proj_out.reshape(1, -1), k_proj_out.reshape(1, -1), pos_eff
+                        )
+                        values = v_proj_out.reshape(
+                            1, 1, self.num_key_value_heads, -1
+                        ).transpose(0, 2, 1, 3)
+                        keys, values = cache.update_and_fetch(keys, values)
+                        if qsa_mask is not None:
+                            out = _qsa_fast.masked_decode_sdpa_gate(
+                                queries, keys, values, qsa_mask, q_proj_out, self.scale
+                            )
+                        else:
+                            out = _qsa_fast.dense_decode_sdpa_gate(
+                                queries, keys, values, q_proj_out, self.scale
+                            )
+                        if out is not None:
+                            STATS["tip_reprofile_qsa_calls"] += 1
+                            return self.o_proj(out)
+                        _, gate = mx.split(
+                            q_proj_out.reshape(1, 1, self.num_attention_heads, -1), 2, axis=-1
+                        )
+                        gate = gate.reshape(1, 1, -1)
+                        if qsa_mask is not None:
+                            out = q4lang.masked_decode_sdpa(
+                                queries, keys, values, qsa_mask, self.scale
+                            )
+                            if out is None:
+                                out = q4lang.q35_language.scaled_dot_product_attention(
+                                    queries, keys, values, cache=cache, scale=self.scale, mask=qsa_mask
+                                )
+                        else:
+                            out = q4lang.q35_language.scaled_dot_product_attention(
+                                queries, keys, values, cache=cache, scale=self.scale, mask=None
+                            )
+                        return self.o_proj(
+                            out.transpose(0, 2, 1, 3).reshape(1, 1, -1) * mx.sigmoid(gate)
+                        )
                 qsa_mask = self.indexer(
                     x,
                     cache,
@@ -1643,7 +2106,196 @@ def _install_attn_opt(lm) -> int:
         attn_cls.__call__ = _fast_attn_call
         attn_cls._q4_masked_sdpa_patched = True
 
+    if TIP_REPROFILE_ENABLED and TIP_REPROFILE_QSA_ENABLED:
+        from . import qsa_fast as _qsa_fast
+        _qsa_fast.prewarm_tip_reprofile_kernels()
+
     return sum(1 for layer in lm.model.layers if not layer.is_linear)
+
+
+# ---------------------------------------------------------------------------
+# Rung 6b (Tip-Reprofile Graph Scope): Explicit-state decoder-block mx.compile
+# over the 29 pure GDN decoder layers (layers without PLE).
+# ---------------------------------------------------------------------------
+
+def _install_block_compile_opt(lm) -> int:
+    from mlx_vlm.models.qwen3_5 import language as q35
+    from omlx.patches.qwen35_gdn_prework import qwen4_decode_step_fused
+    from . import language as q4lang
+
+    cls = q4lang.Qwen4ExpDecoderLayer
+    if not getattr(cls, "_q4_block_compile_patched", False):
+        orig_call = cls.__call__
+
+        def _fast_decoder_layer_call(
+            self,
+            hidden_states,
+            input_ids,
+            mask=None,
+            cache=None,
+            position_ids=None,
+            gdn_sink=None,
+            target_verify=False,
+            write=None,
+            defer_write=False,
+        ):
+            if (
+                ENABLED
+                and TIP_REPROFILE_ENABLED
+                and TIP_REPROFILE_COMPILE_BLOCK_ENABLED
+                and DENSE_QUANT_MODE == "off"
+                and not target_verify
+                and defer_write
+                and mask is None
+                and cache is not None
+                and hidden_states.ndim == 3
+                and hidden_states.shape == (1, 1, 8192)
+                and hidden_states.dtype == mx.bfloat16
+                and getattr(cache, "lengths", None) is None
+                and getattr(cache, "left_padding", None) is None
+                and cache[0] is not None
+                and cache[1] is not None
+                and cache[0].dtype == mx.bfloat16
+                and cache[1].dtype == mx.float32
+            ):
+                if write is not None:
+                    fn = self.__dict__.get("_q4_compiled_gdn_write")
+                    if fn is not None:
+                        hin2, br2, inj2, nc, ns = fn(
+                            hidden_states, write[0], write[1], cache[0], cache[1]
+                        )
+                        cache[0], cache[1] = nc, ns
+                        if hasattr(cache, "advance"):
+                            cache.advance(1)
+                            q35._qwen3_5_advance_lengths_info(cache, 1)
+                        STATS["tip_reprofile_block_compile_calls"] += 1
+                        return hin2, br2, inj2
+                else:
+                    fn = self.__dict__.get("_q4_compiled_gdn_nowrite")
+                    if fn is not None:
+                        hin2, br2, inj2, nc, ns = fn(
+                            hidden_states, cache[0], cache[1]
+                        )
+                        cache[0], cache[1] = nc, ns
+                        if hasattr(cache, "advance"):
+                            cache.advance(1)
+                            q35._qwen3_5_advance_lengths_info(cache, 1)
+                        STATS["tip_reprofile_block_compile_calls"] += 1
+                        return hin2, br2, inj2
+            return orig_call(
+                self,
+                hidden_states,
+                input_ids,
+                mask=mask,
+                cache=cache,
+                position_ids=position_ids,
+                gdn_sink=gdn_sink,
+                target_verify=target_verify,
+                write=write,
+                defer_write=defer_write,
+            )
+
+        cls.__call__ = _fast_decoder_layer_call
+        cls._q4_block_compile_patched = True
+
+    count = 0
+    for layer in lm.model.layers:
+        if not layer.is_linear or "ple" in layer:
+            continue
+        if "_q4_fast_gdn" not in layer.linear_attn.__dict__:
+            continue
+        if "_q4_fast_hc" not in layer.attn_hyper_connection.__dict__:
+            continue
+        if "_q4_fast_hc" not in layer.mlp_hyper_connection.__dict__:
+            continue
+        if "_q4_fast_moe" not in layer.mlp.__dict__:
+            continue
+
+        def _make_compiled_pair(lyr):
+            attn_hc = lyr.attn_hyper_connection
+            lin = lyr.linear_attn
+            mlp_hc = lyr.mlp_hyper_connection
+            mlp = lyr.mlp
+            (
+                conv_w_, q_scale_, A_log_, dt_bias_, norm_w_, eps_, out_w_,
+                hk_, hv_, dk_, dv_, _,
+            ) = lin.__dict__["_q4_fast_gdn"]
+
+            def _body_write(h, wb, wg, c_conv, c_state):
+                mixed, hin, inj = attn_hc(h, write=(wb, wg))
+                mqkv = lin.in_proj_qkv(mixed)
+                z = lin.in_proj_z(mixed)
+                b = lin.in_proj_b(mixed)
+                a = lin.in_proj_a(mixed)
+                nc, ns, gated = qwen4_decode_step_fused(
+                    mqkv, z, b, a,
+                    c_conv, conv_w_, q_scale_, A_log_, dt_bias_,
+                    c_state, norm_w_, eps_,
+                    hk_, hv_, dk_, dv_,
+                )
+                br = gated @ out_w_.T
+                mixed2, hin2, inj2 = mlp_hc(hin, write=(br, inj))
+                br2 = mlp(mixed2)
+                return hin2, br2, inj2, nc, ns
+
+            def _body_nowrite(h, c_conv, c_state):
+                mixed, hin, inj = attn_hc(h)
+                mqkv = lin.in_proj_qkv(mixed)
+                z = lin.in_proj_z(mixed)
+                b = lin.in_proj_b(mixed)
+                a = lin.in_proj_a(mixed)
+                nc, ns, gated = qwen4_decode_step_fused(
+                    mqkv, z, b, a,
+                    c_conv, conv_w_, q_scale_, A_log_, dt_bias_,
+                    c_state, norm_w_, eps_,
+                    hk_, hv_, dk_, dv_,
+                )
+                br = gated @ out_w_.T
+                mixed2, hin2, inj2 = mlp_hc(hin, write=(br, inj))
+                br2 = mlp(mixed2)
+                return hin2, br2, inj2, nc, ns
+
+            return mx.compile(_body_write), mx.compile(_body_nowrite)
+
+        cw, cnw = _make_compiled_pair(layer)
+        layer.__dict__["_q4_compiled_gdn_write"] = cw
+        layer.__dict__["_q4_compiled_gdn_nowrite"] = cnw
+        count += 1
+    return count
+
+
+class _ScopedW8LmHead(nn.Linear):
+    """M=1 opt-in affine W8 dispatch wrapper for untied ``lm_head`` (zero extra memory when off)."""
+
+    def __call__(self, x):
+        if (
+            ENABLED
+            and DENSE_QUANT_MODE == "w8_full"
+            and x.ndim == 3
+            and x.shape[0] == 1
+            and x.shape[1] == 1
+        ):
+            w8_plan = self.__dict__.get("_q4_w8_lm_head")
+            if w8_plan is not None:
+                STATS["lm_head_w8_calls"] += 1
+                gs_, qmode_, q_lm_ = w8_plan
+                return mx.quantized_matmul(
+                    x, *q_lm_, transpose=True, group_size=gs_, bits=8, mode=qmode_
+                )
+        return super().__call__(x)
+
+
+def _install_lm_head_opt(lm) -> int:
+    if (
+        not getattr(lm.args, "tie_word_embeddings", False)
+        and hasattr(lm, "lm_head")
+        and isinstance(lm.lm_head, nn.Linear)
+        and "bias" not in lm.lm_head
+    ):
+        if type(lm.lm_head) is nn.Linear:
+            lm.lm_head.__class__ = _ScopedW8LmHead
+        return 1
+    return 0
 
 
 # ---------------------------------------------------------------------------
@@ -1659,6 +2311,7 @@ def apply_fast_decode_opts(lm) -> dict[str, Any]:
     global HC_MSL_ENABLED, HC_MEGAKERNEL_ENABLED, HC_MEGAKERNEL_VARIANT
     global MXFP8_SWIGLU_ENABLED, MXFP8_SWIGLU_VARIANT, MXFP8_SWIGLU_USE_VIEW
     global MOE_DOWN_COMBINE_ENABLED, MOE_DOWN_COMBINE_VARIANT
+    global TIP_REPROFILE_ENABLED, TIP_REPROFILE_QSA_ENABLED, TIP_REPROFILE_COMPILE_BLOCK_ENABLED
     global DENSE_QUANT_MODE, DENSE_QUANT_VARIANT, _LAST_LM_REF
     _LAST_LM_REF = weakref.ref(lm)
     HC_MSL_ENABLED = _flag("QWEN4_OPT_HC_MSL", True)
@@ -1678,6 +2331,9 @@ def apply_fast_decode_opts(lm) -> dict[str, Any]:
         os.environ.get("QWEN4_OPT_MOE_DOWN_COMBINE_VARIANT", "down_shared_combine_rps2").strip()
         or "down_shared_combine_rps2"
     )
+    TIP_REPROFILE_ENABLED = _flag("QWEN4_OPT_TIP_REPROFILE", True)
+    TIP_REPROFILE_QSA_ENABLED = _flag("QWEN4_OPT_TIP_REPROFILE_QSA", True)
+    TIP_REPROFILE_COMPILE_BLOCK_ENABLED = _flag("QWEN4_OPT_TIP_REPROFILE_COMPILE_BLOCK", False)
     DENSE_QUANT_MODE = _dense_quant_mode_from_env()
     DENSE_QUANT_VARIANT = (
         os.environ.get("QWEN4_DENSE_QUANT_VARIANT", "cat_g128").strip() or "cat_g128"
@@ -1694,8 +2350,12 @@ def apply_fast_decode_opts(lm) -> dict[str, Any]:
         applied["moe_layers"] = _install_moe_opt(lm)
     if _flag("QWEN4_OPT_ATTN", True):
         applied["attn_layers"] = _install_attn_opt(lm)
-    if DENSE_QUANT_MODE == "w8":
-        applied["dense_quant_w8"] = prepare_dense_quant_w8(lm, variant=DENSE_QUANT_VARIANT)
+    applied["lm_head_hook"] = _install_lm_head_opt(lm)
+    applied["compiled_gdn_blocks"] = _install_block_compile_opt(lm)
+    if DENSE_QUANT_MODE in ("w8", "w8_full"):
+        applied["dense_quant_w8"] = prepare_dense_quant_w8(
+            lm, variant=DENSE_QUANT_VARIANT, include_full=(DENSE_QUANT_MODE == "w8_full")
+        )
 
     eager_env = os.environ.get("QWEN4_EAGER_EVERY")
     if eager_env is not None and eager_env.strip() != "":

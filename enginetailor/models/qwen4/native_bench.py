@@ -154,7 +154,9 @@ ARM_MODES = (
     "mxfp8_swiglu",
     "moe_down_combine",
     "down_combine_confirm",
+    "tip_reprofile",
     "dense_quant",
+    "dense_quant_full",
 )
 
 _ARM_SWITCH_NAMES = {
@@ -164,7 +166,9 @@ _ARM_SWITCH_NAMES = {
     "mxfp8_swiglu": "fast_decode.MXFP8_SWIGLU_ENABLED",
     "moe_down_combine": "fast_decode.MOE_DOWN_COMBINE_ENABLED",
     "down_combine_confirm": "fast_decode.MOE_DOWN_COMBINE_ENABLED",
+    "tip_reprofile": "fast_decode.TIP_REPROFILE_ENABLED",
     "dense_quant": "fast_decode.DENSE_QUANT_MODE",
+    "dense_quant_full": "fast_decode.DENSE_QUANT_MODE",
 }
 
 
@@ -214,6 +218,7 @@ def _apply_arm_switch(fast_decode, arm_mode: str, optimized: bool) -> None:
         fast_decode.HC_MEGAKERNEL_ENABLED = False
         fast_decode.MXFP8_SWIGLU_ENABLED = False
         fast_decode.MOE_DOWN_COMBINE_ENABLED = False
+        fast_decode.TIP_REPROFILE_ENABLED = False
         fast_decode.HC_MSL_ENABLED = optimized
     elif arm_mode == "hc_megakernel":
         fast_decode.DENSE_QUANT_MODE = "off"
@@ -221,6 +226,7 @@ def _apply_arm_switch(fast_decode, arm_mode: str, optimized: bool) -> None:
         fast_decode.HC_MSL_ENABLED = True
         fast_decode.MXFP8_SWIGLU_ENABLED = False
         fast_decode.MOE_DOWN_COMBINE_ENABLED = False
+        fast_decode.TIP_REPROFILE_ENABLED = False
         fast_decode.HC_MEGAKERNEL_ENABLED = optimized
     elif arm_mode == "mxfp8_swiglu":
         fast_decode.DENSE_QUANT_MODE = "off"
@@ -228,6 +234,7 @@ def _apply_arm_switch(fast_decode, arm_mode: str, optimized: bool) -> None:
         fast_decode.HC_MSL_ENABLED = True
         fast_decode.HC_MEGAKERNEL_ENABLED = True
         fast_decode.MOE_DOWN_COMBINE_ENABLED = False
+        fast_decode.TIP_REPROFILE_ENABLED = False
         fast_decode.MXFP8_SWIGLU_ENABLED = optimized
     elif arm_mode in ("moe_down_combine", "down_combine_confirm"):
         fast_decode.DENSE_QUANT_MODE = "off"
@@ -235,14 +242,32 @@ def _apply_arm_switch(fast_decode, arm_mode: str, optimized: bool) -> None:
         fast_decode.HC_MSL_ENABLED = True
         fast_decode.HC_MEGAKERNEL_ENABLED = True
         fast_decode.MXFP8_SWIGLU_ENABLED = True
+        fast_decode.TIP_REPROFILE_ENABLED = False
         fast_decode.MOE_DOWN_COMBINE_ENABLED = optimized
+    elif arm_mode == "tip_reprofile":
+        fast_decode.DENSE_QUANT_MODE = "off"
+        fast_decode.ENABLED = True
+        fast_decode.HC_MSL_ENABLED = True
+        fast_decode.HC_MEGAKERNEL_ENABLED = True
+        fast_decode.MXFP8_SWIGLU_ENABLED = True
+        fast_decode.MOE_DOWN_COMBINE_ENABLED = True
+        fast_decode.TIP_REPROFILE_ENABLED = optimized
     elif arm_mode == "dense_quant":
         fast_decode.ENABLED = True
         fast_decode.HC_MSL_ENABLED = True
         fast_decode.HC_MEGAKERNEL_ENABLED = True
         fast_decode.MXFP8_SWIGLU_ENABLED = True
         fast_decode.MOE_DOWN_COMBINE_ENABLED = True
+        fast_decode.TIP_REPROFILE_ENABLED = True
         fast_decode.set_dense_quant_mode("w8" if optimized else "off")
+    elif arm_mode == "dense_quant_full":
+        fast_decode.ENABLED = True
+        fast_decode.HC_MSL_ENABLED = True
+        fast_decode.HC_MEGAKERNEL_ENABLED = True
+        fast_decode.MXFP8_SWIGLU_ENABLED = True
+        fast_decode.MOE_DOWN_COMBINE_ENABLED = True
+        fast_decode.TIP_REPROFILE_ENABLED = True
+        fast_decode.set_dense_quant_mode("w8_full" if optimized else "off")
     else:
         raise ValueError(f"unknown arm_mode {arm_mode!r}; expected one of {ARM_MODES}")
 
@@ -253,6 +278,7 @@ def _restore_arms(fast_decode) -> None:
     fast_decode.HC_MEGAKERNEL_ENABLED = True
     fast_decode.MXFP8_SWIGLU_ENABLED = True
     fast_decode.MOE_DOWN_COMBINE_ENABLED = True
+    fast_decode.TIP_REPROFILE_ENABLED = True
     fast_decode.DENSE_QUANT_MODE = "off"
 
 
@@ -408,7 +434,11 @@ def run_paired_ab(
             for arm in ("baseline", "optimized")
         },
         "fast_decode_stats": dict(fast_decode.STATS),
-        "dense_quant_info": fast_decode.dense_quant_info() if arm_mode == "dense_quant" else {},
+        "dense_quant_info": (
+            fast_decode.dense_quant_info()
+            if arm_mode in ("dense_quant", "dense_quant_full")
+            else {}
+        ),
         "block_samples": block_records,
     }
     if out_path is not None:
@@ -525,7 +555,11 @@ def run_semantic_parity(
         "engine": "qwen4-native-semantic-parity",
         "arm_mode": arm_mode,
         "arm_switch": _ARM_SWITCH_NAMES[arm_mode],
-        "dense_quant_info": fast_decode.dense_quant_info() if arm_mode == "dense_quant" else {},
+        "dense_quant_info": (
+            fast_decode.dense_quant_info()
+            if arm_mode in ("dense_quant", "dense_quant_full")
+            else {}
+        ),
         "tokens_per_case": tokens,
         "layer_a_free_running_parity": layer_a,
         "layer_b_needle": {"full_window": layer_b_full, "local_tail_control": layer_b_tail},

@@ -647,6 +647,705 @@ def masked_decode_sdpa(
         return None
 
 
+# ---------------------------------------------------------------------------
+# Tip-reprofile QSA fast decode kernels (`qwen4-native-tip-reprofile-graph`):
+#   1. `decode_index_score_and_mask`: fuses indexer q_layernorm (exact MLX
+#      rms_single_row<float, 4>), single-operand half-split MRoPE (ROT=64),
+#      direct BF16->FP32 pooled_keys block scoring (eliminating SEAM C1's
+#      50 MB/token FP32 cast + the M=4 128x64 FP32 steel_gemm_nax tile), and
+#      a 4-banked simd-coalesced tight-PER radix-select mask kernel returning
+#      [1, 1, 1, key_len] directly (no pad/concat copies).
+#   2. `masked_decode_sdpa_gate`: keeps MLX's exact BLOCKS=128/512 partition
+#      order with compile-time unit last-dim stride in Pass 1 and fuses exact
+#      BF16 sigmoid(gate) * output (`#pragma clang fp contract(off)`) directly
+#      into Pass 2 reading the gate half straight from `q_proj` (zero split,
+#      transpose, reshape, v_Sigmoid, or vv_Multiply dispatches).
+#   3. `dense_decode_sdpa_gate`: pairs `attn_fused`'s 4-key-prefetch two-pass
+#      dense chains (BLOCKS=128) with the same exact Pass-2 sigmoid-gate kernel
+#      for `e1k` (1024 <= key_len < 16384).
+# ---------------------------------------------------------------------------
+
+_INDEX_SCORE_FUSED_KERNELS: dict[str, object] = {}
+_INDEX_SCORE_FUSED_SCALARS: dict[tuple, mx.array] = {}
+_SDPA_GATE_KERNELS: dict[str, object] = {}
+_SDPA_GATE_VALIDATED: set[tuple] = set()
+
+
+def _qsa_scalar(value: float, dtype) -> mx.array:
+    key = (float(value), dtype)
+    arr = _INDEX_SCORE_FUSED_SCALARS.get(key)
+    if arr is None:
+        arr = mx.array([value], dtype=dtype)
+        mx.eval(arr)
+        _INDEX_SCORE_FUSED_SCALARS[key] = arr
+    return arr
+
+
+_INDEX_SCORE_BF16_HEADER = r"""
+#include <metal_stdlib>
+#include <metal_simdgroup>
+using namespace metal;
+
+inline uint qsa_fused_order_key(float score) {
+    return metal::isnan(score) ? 0xFFFFFFFFu : as_type<uint>(score);
+}
+"""
+
+_INDEX_SCORE_BF16_SOURCE = r"""
+    constexpr int N_READS = 4;
+    const uint lane = thread_index_in_simdgroup;
+    const uint sg = simdgroup_index_in_threadgroup;
+    const uint tg = threadgroup_position_in_grid.x;
+    const uint n_blocks = uint(pooled_keys_shape[0]);
+
+    threadgroup bfloat16_t q_norm[4][128];
+    threadgroup float q_rot[4][128];
+
+    // Exact MLX rms_single_row<float, 4> for D=128 (1 simdgroup per query head).
+    {
+        const device bfloat16_t* x = qk_raw + sg * 128 + lane * N_READS;
+        const device float* w = q_scale + lane * N_READS;
+        float acc = 0.0f;
+        float tx[N_READS];
+        #pragma unroll
+        for (int i = 0; i < N_READS; ++i) {
+            tx[i] = float(x[i]);
+            acc += tx[i] * tx[i];
+        }
+        acc = simd_sum(acc);
+        const float inv = metal::precise::rsqrt(acc / 128.0f + eps[0]);
+        #pragma unroll
+        for (int i = 0; i < N_READS; ++i) {
+            q_norm[sg][lane * N_READS + i] = bfloat16_t(w[i] * (tx[i] * inv));
+        }
+    }
+    simdgroup_barrier(mem_flags::mem_threadgroup);
+    {
+        const int axis = POS_NDIM == 3 ? int(position_selector[lane]) : 0;
+        const float pos = float(pos_id[axis]);
+        const float angle = pos * float(inv_freq[lane]);
+        if (rope_scale[0] != 1.0f) {
+#pragma clang fp contract(off)
+            const bfloat16_t c = bfloat16_t(metal::precise::cos(angle) * rope_scale[0]);
+            const bfloat16_t s = bfloat16_t(metal::precise::sin(angle) * rope_scale[0]);
+            const bfloat16_t xv = q_norm[sg][lane];
+            const bfloat16_t xp = q_norm[sg][lane + 32];
+            q_rot[sg][lane] = float(xv * c + (-xp) * s);
+            q_rot[sg][lane + 32] = float(xp * c + xv * s);
+        } else {
+            const float c = metal::cos(angle);
+            const float s = metal::sin(angle);
+            const float xv = float(q_norm[sg][lane]);
+            const float xp = float(q_norm[sg][lane + 32]);
+            q_rot[sg][lane] = float(bfloat16_t(xv * c - xp * s));
+            q_rot[sg][lane + 32] = float(bfloat16_t(xp * c + xv * s));
+        }
+        q_rot[sg][64 + lane] = float(q_norm[sg][64 + lane]);
+        q_rot[sg][96 + lane] = float(q_norm[sg][96 + lane]);
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+
+    const uint b = tg * 4 + sg;
+    if (b >= n_blocks) return;
+
+    const device bfloat16_t* pk = pooled_keys + (size_t)b * 128 + lane * N_READS;
+    float kv[N_READS];
+    #pragma unroll
+    for (int i = 0; i < N_READS; ++i) {
+        kv[i] = float(pk[i]);
+    }
+
+    float hs[4];
+    const uint k0 = lane * N_READS;
+    #pragma unroll
+    for (int h = 0; h < 4; ++h) {
+        float dot = q_rot[h][k0] * kv[0]
+                  + q_rot[h][k0 + 1] * kv[1]
+                  + q_rot[h][k0 + 2] * kv[2]
+                  + q_rot[h][k0 + 3] * kv[3];
+        hs[h] = simd_sum(dot);
+    }
+
+    if (lane == 0) {
+        float total = 0.0f;
+        #pragma unroll
+        for (int h = 0; h < 4; ++h) {
+            const float v = hs[h];
+            total = (metal::isnan(v) ? v : (v > 0.0f ? v : 0.0f)) + total;
+        }
+        const float sc = metal::precise::divide(total, divisor[0]);
+        order_keys[b] = qsa_fused_order_key(sc);
+    }
+"""
+
+_SELECT_MASK_KEYS_SOURCE = r"""
+    constexpr uint TG = 1024;
+    const uint n = uint(order_keys_shape[0]);
+    const uint tid = thread_position_in_threadgroup.x;
+    const uint lane = thread_index_in_simdgroup;
+    const uint sg = simdgroup_index_in_threadgroup;
+    threadgroup atomic_uint hist[4][256];
+    threadgroup uint flat_hist[256];
+    threadgroup uint decided[2];
+    threadgroup uint sg_counts[PER][TG / 32];
+
+    uint keys[PER];
+    for (uint j = 0; j < PER; ++j) {
+        const uint e = j * TG + tid;
+        keys[j] = e < n ? order_keys[e] : 0u;
+    }
+
+    uint prefix = 0;
+    uint remaining = K;
+    const uint bank = sg & 3u;
+    for (uint pass = 0; pass < 4; ++pass) {
+        const uint shift = 24 - 8 * pass;
+        atomic_store_explicit(&hist[tid >> 8][tid & 255u], 0u, memory_order_relaxed);
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+        for (uint j = 0; j < PER; ++j) {
+            const uint e = j * TG + tid;
+            const bool active = e < n && (pass == 0 || (keys[j] >> (shift + 8)) == prefix);
+            const uint digit = active ? ((keys[j] >> shift) & 255u) : 256u;
+            const uint d0 = simd_broadcast_first(digit);
+            if (simd_all(digit == d0)) {
+                if (lane == 0 && d0 < 256u) {
+                    atomic_fetch_add_explicit(&hist[bank][d0], 32u, memory_order_relaxed);
+                }
+            } else if (active) {
+                atomic_fetch_add_explicit(&hist[bank][digit], 1u, memory_order_relaxed);
+            }
+        }
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+        if (tid < 256) {
+            flat_hist[tid] = atomic_load_explicit(&hist[0][tid], memory_order_relaxed)
+                           + atomic_load_explicit(&hist[1][tid], memory_order_relaxed)
+                           + atomic_load_explicit(&hist[2][tid], memory_order_relaxed)
+                           + atomic_load_explicit(&hist[3][tid], memory_order_relaxed);
+        }
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+        if (sg == 0) {
+            uint counts[8];
+            uint owned = 0;
+            for (uint j = 0; j < 8; ++j) {
+                counts[j] = flat_hist[8 * lane + j];
+                owned += counts[j];
+            }
+            const uint above = simd_sum(owned) - simd_prefix_inclusive_sum(owned);
+            if (above < remaining && remaining <= above + owned) {
+                uint acc = above;
+                for (int j = 7; j >= 0; --j) {
+                    if (acc + counts[j] >= remaining) {
+                        decided[0] = (prefix << 8) | (8 * lane + uint(j));
+                        decided[1] = remaining - acc;
+                        break;
+                    }
+                    acc += counts[j];
+                }
+            }
+        }
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+        prefix = decided[0];
+        remaining = decided[1];
+    }
+
+    const uint threshold = prefix;
+    const uint skip = flat_hist[threshold & 255u] - remaining;
+
+    uint hits = 0;
+    if (skip == 0) {
+        for (uint j = 0; j < PER; ++j) {
+            hits |= uint(j * TG + tid < n && keys[j] >= threshold) << j;
+        }
+    } else {
+        uint ties = 0;
+        for (uint j = 0; j < PER; ++j) {
+            const uint tie = uint(j * TG + tid < n && keys[j] == threshold);
+            ties |= tie << j;
+            const uint simd_ties = simd_sum(tie);
+            if (lane == 0) {
+                sg_counts[j][sg] = simd_ties;
+            }
+        }
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+        uint carry = 0;
+        for (uint j = 0; j < PER; ++j) {
+            const uint v = sg_counts[j][lane];
+            const uint before = simd_shuffle(simd_prefix_exclusive_sum(v), sg);
+            const uint tie = (ties >> j) & 1u;
+            const uint rank = carry + before + simd_prefix_exclusive_sum(tie);
+            hits |= uint(j * TG + tid < n && (keys[j] > threshold || (tie && rank >= skip))) << j;
+            carry += simd_sum(v);
+        }
+    }
+
+    for (uint j = 0; j < PER; ++j) {
+        const uint e = j * TG + tid;
+        if (e < n) {
+            const bool hit = (hits >> j) & 1u;
+            for (uint r = 0; r < R; ++r) {
+                mask[e * R + r] = hit;
+            }
+        }
+    }
+    const uint tail = uint(tail_arr[0]);
+    if (tid < tail) {
+        mask[n * R + tid] = true;
+    }
+"""
+
+
+def decode_index_score_and_mask(
+    qk_raw: mx.array,
+    pooled_keys: mx.array,
+    q_scale: mx.array,
+    eps: float,
+    pos_id: mx.array,
+    inv_freq: mx.array,
+    position_selector: mx.array,
+    rope_scale: float,
+    *,
+    key_tokens: int,
+    compress_ratio: int,
+    block_topk: int,
+    head_dim: int = 128,
+) -> mx.array | None:
+    """Fused indexer q_layernorm + MRoPE + BF16->FP32 block score + fast radix mask.
+
+    VERDICT: KEPT (candidate under QWEN4_OPT_TIP_REPROFILE). Isolated 10L exactness
+    30/30 array_equal across random and hard-magnitude (1e-2, 1.0, 1e2) trials;
+    2.36x faster on e4k (0.350 -> 0.148 ms) and 2.16x on e16k (0.343 -> 0.159 ms).
+    """
+    if _DECODE_SELECT_DISABLED:
+        return None
+    if (
+        qk_raw.dtype != mx.bfloat16
+        or pooled_keys.dtype != mx.bfloat16
+        or head_dim != 128
+        or pooled_keys.ndim != 3
+        or pooled_keys.shape[0] != 1
+        or pooled_keys.shape[2] != 128
+        or inv_freq.shape != (32,)
+        or pos_id.ndim not in (1, 2, 3)
+    ):
+        return None
+    blocks = int(pooled_keys.shape[1])
+    tail = key_tokens - blocks * compress_ratio
+    if not (0 <= tail < compress_ratio and 0 < block_topk < blocks):
+        return None
+    per_thread = (blocks + _DECODE_SELECT_THREADS - 1) // _DECODE_SELECT_THREADS
+    if per_thread > _DECODE_SELECT_MAX_PER_THREAD:
+        return None
+    k_score = _INDEX_SCORE_FUSED_KERNELS.get("score")
+    if k_score is None:
+        k_score = mx.fast.metal_kernel(
+            name="omlx_qwen4_qsa_index_score_bf16",
+            input_names=[
+                "qk_raw", "q_scale", "eps", "pos_id",
+                "inv_freq", "position_selector", "rope_scale", "pooled_keys", "divisor",
+            ],
+            output_names=["order_keys"],
+            header=_INDEX_SCORE_BF16_HEADER,
+            source=_INDEX_SCORE_BF16_SOURCE,
+            ensure_row_contiguous=True,
+        )
+        _INDEX_SCORE_FUSED_KERNELS["score"] = k_score
+    k_sel = _INDEX_SCORE_FUSED_KERNELS.get("select")
+    if k_sel is None:
+        k_sel = mx.fast.metal_kernel(
+            name="omlx_qwen4_qsa_select_mask_keys",
+            input_names=["order_keys", "tail_arr"],
+            output_names=["mask"],
+            source=_SELECT_MASK_KEYS_SOURCE,
+            ensure_row_contiguous=True,
+        )
+        _INDEX_SCORE_FUSED_KERNELS["select"] = k_sel
+    n_tg = (blocks + 3) // 4
+    pos_ndim = int(pos_id.ndim)
+    okeys = k_score(
+        inputs=[
+            qk_raw.reshape(-1),
+            q_scale,
+            _qsa_scalar(eps, mx.float32),
+            pos_id.reshape(-1),
+            inv_freq,
+            position_selector,
+            _qsa_scalar(rope_scale, mx.float32),
+            pooled_keys[0],
+            _qsa_scalar(math.sqrt(head_dim), mx.float32),
+        ],
+        template=[("POS_NDIM", pos_ndim)],
+        grid=(n_tg * 128, 1, 1),
+        threadgroup=(128, 1, 1),
+        output_shapes=[(blocks,)],
+        output_dtypes=[mx.uint32],
+    )[0]
+    tail_arr = _qsa_scalar(tail, mx.int32)
+    return k_sel(
+        inputs=[okeys, tail_arr],
+        template=[
+            ("K", block_topk),
+            ("R", compress_ratio),
+            ("PER", per_thread),
+        ],
+        grid=(_DECODE_SELECT_THREADS, 1, 1),
+        threadgroup=(_DECODE_SELECT_THREADS, 1, 1),
+        output_shapes=[(1, 1, 1, key_tokens)],
+        output_dtypes=[mx.bool_],
+    )[0]
+
+
+def prewarm_tip_reprofile_kernels() -> None:
+    """Compile the tip-reprofile QSA Metal pipelines once on tiny dummy tensors
+    at install time so the first e4k/e16k request pays zero Metal JIT latency."""
+    if _DECODE_SELECT_DISABLED or _DECODE_SDPA_DISABLED:
+        return
+    try:
+        qk = mx.zeros((1, 1, 640), dtype=mx.bfloat16)
+        q_scale = mx.ones((128,), dtype=mx.float32)
+        inv_freq = mx.ones((32,), dtype=mx.float32)
+        pos_sel = mx.zeros((32,), dtype=mx.int32)
+        for pos_id in (mx.zeros((1, 1), dtype=mx.int32), mx.zeros((3, 1, 1), dtype=mx.int32)):
+            pk = mx.zeros((1, 1025, 128), dtype=mx.bfloat16)
+            m = decode_index_score_and_mask(
+                qk, pk, q_scale, 1e-6, pos_id, inv_freq, pos_sel, 1.0,
+                key_tokens=4101, compress_ratio=4, block_topk=512, head_dim=128,
+            )
+            if m is not None:
+                mx.eval(m)
+        k_sel = _INDEX_SCORE_FUSED_KERNELS.get("select")
+        if k_sel is not None:
+            tail_arr = _qsa_scalar(1, mx.int32)
+            for per, n_b in ((1, 1024), (2, 1025), (4, 4096), (5, 4097)):
+                ok = mx.zeros((n_b,), dtype=mx.uint32)
+                mp = k_sel(
+                    inputs=[ok, tail_arr],
+                    template=[("K", 512), ("R", 4), ("PER", per)],
+                    grid=(_DECODE_SELECT_THREADS, 1, 1),
+                    threadgroup=(_DECODE_SELECT_THREADS, 1, 1),
+                    output_shapes=[(1, 1, 1, n_b * 4 + 1)],
+                    output_dtypes=[mx.bool_],
+                )[0]
+                mx.eval(mp)
+        q = mx.zeros((1, 16, 1, 256), dtype=mx.bfloat16)
+        q_proj = mx.zeros((1, 1, 16 * 512), dtype=mx.bfloat16)
+        for blocks in (128, 512):
+            klen = 1024 if blocks == 128 else 16384
+            k_arr = mx.zeros((1, 2, klen, 256), dtype=mx.bfloat16)
+            msk = mx.zeros((1, 1, 1, klen), dtype=mx.bool_)
+            o = masked_decode_sdpa_gate(q, k_arr, k_arr, msk, q_proj, 256**-0.5)
+            if o is not None:
+                mx.eval(o)
+        k1 = mx.zeros((1, 2, 1024, 256), dtype=mx.bfloat16)
+        o_dense = dense_decode_sdpa_gate(q, k1, k1, q_proj, 256**-0.5)
+        if o_dense is not None:
+            mx.eval(o_dense)
+        mx.clear_cache()
+    except Exception:
+        pass
+
+
+_SDPA_PASS1_UNIT_SOURCE = r"""
+    constexpr int BD = 32;
+    constexpr int qk_per_thread = D / BD;
+    constexpr int v_per_thread = V / BD;
+    typedef float U;
+
+    thread U q[qk_per_thread];
+    thread U o[v_per_thread] = {0};
+
+    const int kv_head_idx = threadgroup_position_in_grid.x;
+    const int block_idx = threadgroup_position_in_grid.z;
+    const int gqa_factor = threads_per_threadgroup.y;
+    const int q_head_idx = gqa_factor * kv_head_idx + thread_position_in_threadgroup.y;
+    const uint simd_lid = thread_index_in_simdgroup;
+    const int N = int(keys_shape[2]);
+    const int k_seq_stride = int(keys_strides[2]);
+    const int v_seq_stride = int(values_strides[2]);
+    const int mask_stride = int(mask_strides[3]);
+    const int k_step = BLOCKS * k_seq_stride;
+    const int v_step = BLOCKS * v_seq_stride;
+
+    const device T* qp = queries + q_head_idx * queries_strides[1] + simd_lid * qk_per_thread;
+    const device T* kp = keys + kv_head_idx * keys_strides[1]
+        + block_idx * k_seq_stride + simd_lid * qk_per_thread;
+    const device T* vp = values + kv_head_idx * values_strides[1]
+        + block_idx * v_seq_stride + simd_lid * v_per_thread;
+
+    const float sc = scale[0];
+    #pragma unroll
+    for (int i = 0; i < qk_per_thread; i++) {
+        q[i] = static_cast<U>(sc) * qp[i];
+    }
+
+    U max_score = Limits<U>::finite_min;
+    U sum_exp_score = 0;
+
+    const int count = N > block_idx ? (N - block_idx + BLOCKS - 1) / BLOCKS : 0;
+    for (int base = 0; base < count; base += 32) {
+        const int t = base + int(simd_lid);
+        const bool use = t < count && mask[(block_idx + t * BLOCKS) * mask_stride];
+        uint64_t selected = uint64_t(simd_ballot(use));
+        while (selected != 0) {
+            const int step = base + int(ctz(selected));
+            selected &= selected - 1;
+            const device T* ki = kp + step * k_step;
+            const device T* vi = vp + step * v_step;
+
+            U score = 0;
+            #pragma unroll
+            for (int i = 0; i < qk_per_thread; i++) {
+                score += q[i] * ki[i];
+            }
+            score = simd_sum(score);
+
+            U new_max = max(max_score, score);
+            U factor = fast::exp(max_score - new_max);
+            U exp_score = fast::exp(score - new_max);
+
+            max_score = new_max;
+            sum_exp_score = sum_exp_score * factor + exp_score;
+
+            #pragma unroll
+            for (int i = 0; i < v_per_thread; i++) {
+                o[i] = o[i] * factor + exp_score * vi[i];
+            }
+        }
+    }
+
+    const int o_offset = q_head_idx;
+    if (simd_lid == 0) {
+        sums[o_offset * BLOCKS + block_idx] = sum_exp_score;
+        maxs[o_offset * BLOCKS + block_idx] = max_score;
+    }
+    device T* dst = partials + o_offset * BLOCKS * V + block_idx * V + simd_lid * v_per_thread;
+    #pragma unroll
+    for (int i = 0; i < v_per_thread; i++) {
+        dst[i] = static_cast<T>(o[i]);
+    }
+"""
+
+_SDPA_PASS2_GATE_HEADER = r"""
+#include <metal_stdlib>
+#include <metal_simdgroup>
+using namespace metal;
+
+#pragma clang fp contract(off)
+inline bfloat16_t qsa_exact_sigmoid_bf16(bfloat16_t x) {
+    bfloat16_t y = bfloat16_t(1.0f) / (bfloat16_t(1.0f) + metal::precise::exp(metal::abs(x)));
+    return (x < bfloat16_t(0.0f)) ? y : (bfloat16_t(1.0f) - y);
+}
+#pragma clang fp contract(on)
+"""
+
+_SDPA_PASS2_GATE_SOURCE = r"""
+    constexpr int BN = 32;
+    constexpr int BD = 32;
+    constexpr int elem_per_thread = D / BD;
+    typedef float U;
+
+    thread U o[elem_per_thread] = {0};
+    threadgroup U outputs[BN * BD];
+
+    const uint simd_gid = simdgroup_index_in_threadgroup;
+    const uint simd_lid = thread_index_in_simdgroup;
+    const int q_offset = threadgroup_position_in_grid.x;
+    const device T* pp = partials + q_offset * BLOCKS * D + simd_gid * D
+        + simd_lid * elem_per_thread;
+    const device float* sp = sums + q_offset * BLOCKS;
+    const device float* mp = maxs + q_offset * BLOCKS;
+
+    U sum_exp_score = 0.0;
+    U max_score = Limits<U>::finite_min;
+
+    for (int b = 0; b < BLOCKS / BN; ++b) {
+        max_score = max(max_score, mp[simd_lid + BN * b]);
+    }
+    max_score = simd_max(max_score);
+
+    for (int b = 0; b < BLOCKS / BN; ++b) {
+        U factor = fast::exp(mp[simd_lid + BN * b] - max_score);
+        sum_exp_score += factor * sp[simd_lid + BN * b];
+    }
+    sum_exp_score = simd_sum(sum_exp_score);
+
+    for (int b = 0; b < BLOCKS / BN; ++b) {
+        U factor = fast::exp(mp[simd_gid] - max_score);
+        #pragma unroll
+        for (int i = 0; i < elem_per_thread; i++) {
+            o[i] += factor * static_cast<U>(pp[i]);
+        }
+        mp += BN;
+        sp += BN;
+        pp += BN * D;
+    }
+
+    for (int i = 0; i < elem_per_thread; i++) {
+        outputs[simd_lid * BD + simd_gid] = o[i];
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+        o[i] = simd_sum(outputs[simd_gid * BD + simd_lid]);
+        o[i] = sum_exp_score == 0 ? o[i] : (o[i] / sum_exp_score);
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+    }
+
+    if (simd_lid == 0) {
+        const device bfloat16_t* gp = q_proj + q_offset * (2 * D) + D + simd_gid * elem_per_thread;
+        const size_t base = (size_t)q_offset * D + simd_gid * elem_per_thread;
+        #pragma unroll
+        for (int i = 0; i < elem_per_thread; i++) {
+            out[base + i] = static_cast<T>(o[i]) * qsa_exact_sigmoid_bf16(gp[i]);
+        }
+    }
+"""
+
+
+def _get_sdpa_pass2_gate_kernel():
+    k = _SDPA_GATE_KERNELS.get("pass2_gate")
+    if k is None:
+        k = mx.fast.metal_kernel(
+            name="omlx_qwen4_masked_decode_sdpa_2_gate",
+            input_names=["partials", "sums", "maxs", "q_proj"],
+            output_names=["out"],
+            header=_SDPA_PASS2_GATE_HEADER,
+            source=_SDPA_PASS2_GATE_SOURCE,
+        )
+        _SDPA_GATE_KERNELS["pass2_gate"] = k
+    return k
+
+
+def masked_decode_sdpa_gate(
+    queries: mx.array,
+    keys: mx.array,
+    values: mx.array,
+    mask: mx.array,
+    q_proj: mx.array,
+    scale: float,
+) -> mx.array | None:
+    """Bit-exact masked_decode_sdpa fused with exact BF16 sigmoid(gate) * out.
+
+    VERDICT: KEPT (candidate under QWEN4_OPT_TIP_REPROFILE). Hard-magnitude
+    exactness 120/120 uint16 array_equal (1e-3..1e3). Returns [1, 1, H*D] ready
+    for o_proj, eliminating mx.split, transpose, reshape, v_Sigmoid, vv_Multiply.
+    """
+    if _DECODE_SDPA_DISABLED:
+        return None
+    if queries.ndim != 4 or keys.ndim != 4 or values.ndim != 4 or mask.ndim != 4:
+        return None
+    _, query_heads, rows, head_dim = queries.shape
+    kv_heads, key_len = keys.shape[1], keys.shape[2]
+    if (
+        queries.shape[0] != 1
+        or rows != 1
+        or head_dim != 256
+        or queries.dtype != mx.bfloat16
+        or keys.shape != (1, kv_heads, key_len, head_dim)
+        or values.shape != keys.shape
+        or keys.dtype != mx.bfloat16
+        or values.dtype != mx.bfloat16
+        or q_proj.dtype != mx.bfloat16
+        or mask.dtype != mx.bool_
+        or mask.shape != (1, 1, 1, key_len)
+        or key_len < 1024
+        or query_heads % kv_heads
+    ):
+        return None
+    gqa_factor = query_heads // kv_heads
+    blocks = _two_pass_blocks(gqa_factor * rows, key_len)
+    if blocks is None:
+        return None
+    p1 = _SDPA_GATE_KERNELS.get("pass1_unit")
+    if p1 is None:
+        p1 = mx.fast.metal_kernel(
+            name="omlx_qwen4_masked_decode_sdpa_1_unit",
+            input_names=["queries", "keys", "values", "mask", "scale"],
+            output_names=["partials", "sums", "maxs"],
+            source=_SDPA_PASS1_UNIT_SOURCE,
+            ensure_row_contiguous=False,
+        )
+        _SDPA_GATE_KERNELS["pass1_unit"] = p1
+    p2 = _get_sdpa_pass2_gate_kernel()
+    scale_array = _qsa_scalar(scale, mx.float32)
+    partials, sums, maxs = p1(
+        inputs=[queries, keys, values, mask, scale_array],
+        template=[("T", mx.bfloat16), ("D", head_dim), ("V", head_dim), ("BLOCKS", blocks)],
+        grid=(32 * kv_heads, gqa_factor, blocks),
+        threadgroup=(32, gqa_factor, 1),
+        output_shapes=[
+            (query_heads, blocks, head_dim),
+            (query_heads, blocks),
+            (query_heads, blocks),
+        ],
+        output_dtypes=[mx.bfloat16, mx.float32, mx.float32],
+    )
+    return p2(
+        inputs=[partials, sums, maxs, q_proj.reshape(-1)],
+        template=[("T", mx.bfloat16), ("D", head_dim), ("BLOCKS", blocks)],
+        grid=(query_heads * 1024, 1, 1),
+        threadgroup=(1024, 1, 1),
+        output_shapes=[(1, 1, query_heads * head_dim)],
+        output_dtypes=[mx.bfloat16],
+    )[0]
+
+
+def dense_decode_sdpa_gate(
+    queries: mx.array,
+    keys: mx.array,
+    values: mx.array,
+    q_proj: mx.array,
+    scale: float,
+) -> mx.array | None:
+    """Bit-exact 2-pass dense SDPA (attn_fused 4-key-prefetch chains) + exact
+    BF16 sigmoid(gate) * out for e1k (1024 <= key_len < 16384).
+
+    VERDICT: KEPT (candidate under QWEN4_OPT_TIP_REPROFILE). Pairs attn_fused's
+    two_chains Pass 1 with omlx_qwen4_masked_decode_sdpa_2_gate Pass 2 (120/120
+    hard-magnitude uint16 array_equal), eliminating mx.split, transpose, reshape,
+    v_Sigmoid, and vv_Multiply on e1k.
+    """
+    from . import attn_fused
+
+    if queries.ndim != 4 or keys.ndim != 4 or values.ndim != 4:
+        return None
+    _, query_heads, rows, head_dim = queries.shape
+    kv_heads, key_len = keys.shape[1], keys.shape[2]
+    if (
+        queries.shape[0] != 1
+        or rows != 1
+        or head_dim != 256
+        or queries.dtype != mx.bfloat16
+        or keys.dtype != mx.bfloat16
+        or values.dtype != mx.bfloat16
+        or q_proj.dtype != mx.bfloat16
+        or query_heads % kv_heads
+        or attn_fused.row_plan(key_len, key_len) != 2
+    ):
+        return None
+    gqa = query_heads // kv_heads
+    blocks = attn_fused._TWO_PASS_BLOCKS
+    n_keys = mx.array([key_len], dtype=mx.int32)
+    scale_array = _qsa_scalar(scale, mx.float32)
+    partials, sums, maxs = attn_fused._kernel("two_chains")(
+        inputs=[queries, keys, values, n_keys, scale_array],
+        template=[("T", mx.bfloat16), ("D", head_dim), ("GQA", gqa), ("BLOCKS", blocks)],
+        grid=(32 * kv_heads, gqa, blocks),
+        threadgroup=(32, gqa, 1),
+        output_shapes=[
+            (query_heads, blocks, head_dim),
+            (query_heads, blocks),
+            (query_heads, blocks),
+        ],
+        output_dtypes=[mx.bfloat16, mx.float32, mx.float32],
+    )
+    p2 = _get_sdpa_pass2_gate_kernel()
+    return p2(
+        inputs=[partials, sums, maxs, q_proj.reshape(-1)],
+        template=[("T", mx.bfloat16), ("D", head_dim), ("BLOCKS", blocks)],
+        grid=(query_heads * 1024, 1, 1),
+        threadgroup=(1024, 1, 1),
+        output_shapes=[(1, 1, query_heads * head_dim)],
+        output_dtypes=[mx.bfloat16],
+    )[0]
+
+
 _TOKEN_MAJOR_MIN_QUERIES = 32
 _TOKEN_MAJOR_MAX_TOKENS = 131072
 
