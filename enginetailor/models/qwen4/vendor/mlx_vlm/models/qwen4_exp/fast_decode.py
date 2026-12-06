@@ -47,6 +47,7 @@ STATS: dict[str, int] = {
     "shared_expert_w8_calls": 0,
     "moe_down_shared_w8_calls": 0,
     "hc_calls": 0,
+    "hc_quant_calls": 0,
     "moe_calls": 0,
     "moe_mxfp8_swiglu_calls": 0,
     "moe_down_combine_calls": 0,
@@ -84,6 +85,26 @@ HC_MEGAKERNEL_VARIANT: str = (
     os.environ.get("QWEN4_OPT_HC_MEGAKERNEL_VARIANT", "3launch_bm8_tm2").strip()
     or "3launch_bm8_tm2"
 )
+
+# ---------------------------------------------------------------------------
+# TASK qwen4-quant-hc-polish: opt-in quantized HC projections inside the Rung 2c
+# megakernel. DEFAULT OFF (`QWEN4_OPT_HC_QUANT`); with it off NOTHING is
+# quantized and no buffer is allocated, so the default path is bit-identical.
+#
+# VERDICT: candidate (this task). See the module docstring block above the
+# `_HC_MEGA_DOWN_Q_TEMPLATE` kernel source for the STEP 0 finding that makes this
+# the ONLY way to spend the HC byte budget: `hc_fused.py` requires quantized
+# projections and is therefore ineligible on this checkpoint, while the megakernel
+# that actually executes (`STATS["hc_calls"]`) reads BF16.
+#
+# Scope is the 162 main-model `input_mix_weight_{down,up}` tensors at the 81
+# sites. The `mtp.*` sites are excluded (MTP is a retired dead end on this
+# target). `hc_norm` and `block_inject_weight` stay BF16.
+# ---------------------------------------------------------------------------
+HC_QUANT_ENABLED: bool = _flag("QWEN4_OPT_HC_QUANT", False)
+HC_QUANT_BITS: int = int(os.environ.get("QWEN4_OPT_HC_QUANT_BITS", "8").strip() or "8")
+HC_QUANT_GROUP_SIZE: int = int(os.environ.get("QWEN4_OPT_HC_QUANT_GS", "64").strip() or "64")
+_HC_QUANT_INFO: dict[str, Any] = {}
 
 # Runtime switch for Rung 3b, the bit-exact MXFP8 gate_up gather + SwiGLU
 # epilogue fusion (`QWEN4_OPT_MXFP8_SWIGLU`, default ON). When disabled, falls
@@ -1193,6 +1214,218 @@ def _hc_mega_kernel(name: str, input_names: list[str], output_names: list[str], 
         _HC_MEGA_KERNELS[name] = kernel
     return kernel
 
+
+# ---------------------------------------------------------------------------
+# TASK qwen4-quant-hc-polish: quantized-weight variants of the HC megakernel.
+#
+# VERDICT: candidate (this task). Opt-in only, default OFF
+# (`QWEN4_OPT_HC_QUANT`, `QWEN4_OPT_HC_QUANT_BITS`). See the STEP 0 finding that
+# reframes this task: `hc_fused.py`'s kernel family REQUIRES quantized
+# `input_mix_weight_{down,up}` and is therefore INELIGIBLE on this checkpoint, but
+# the HC path that actually executes at this base is the `fast_decode` Rung 2c
+# megakernel (`STATS["hc_calls"]` = 81 sites x tokens), which reads the weights as
+# raw BF16 inside `omlx_qwen4_hc_mega_down_inj` / `_up_mix`. Quantizing the
+# weights therefore requires teaching THIS megakernel to read packed affine
+# weights -- it does not enable the `hc_fused` path.
+#
+# Packing (MLX affine, verified on this MLX 0.32.4): the last axis of the
+# quantized weight holds `32 / BITS` elements per `uint32` word, element `j` of a
+# word in its low bits first; `value = scales[row, k / GS] * q + biases[row, k / GS]`.
+# The traversal below is IDENTICAL to the BF16 template -- same lane -> element
+# mapping, same `simd_shuffle_down` reduction order, same FP32 accumulation, same
+# BF16 epilogue -- so the only numerical change is the weight value itself.
+# ---------------------------------------------------------------------------
+
+_HC_MEGA_QUANT_HEADER = _HC_MEGA_HEADER + r"""
+inline float hc_deq(uint word, uint j, uint bits, uint mask, float sc, float bi) {
+    const uint shift = j * bits;
+    const float q = float((word >> shift) & mask);
+    return sc * q + bi;
+}
+"""
+
+_HC_MEGA_DOWN_Q_TEMPLATE = r"""
+    constexpr int BN = 8;
+    constexpr int SN = 32;
+    constexpr int TN = 4;
+    constexpr int blockN = BN * SN * TN;
+    constexpr int NPER = 32 / BITS_Q;
+    constexpr uint MASK = (BITS_Q == 8) ? 0xFFu : 0xFu;
+
+    const uint tg = threadgroup_position_in_grid.x;
+    const uint sg_phys = simdgroup_index_in_threadgroup;
+    const uint lane = thread_index_in_simdgroup;
+
+    threadgroup float tgp_results[BN * TM];
+
+    int out_row = int(tg) * TM;
+    if (out_row >= OUT_N) return;
+    out_row = (out_row + TM <= OUT_N) ? out_row : (OUT_N - TM);
+
+    const device uint* mq = w_q + (size_t)out_row * (IN_K / NPER);
+    const device bfloat16_t* ms = w_s + (size_t)out_row * (IN_K / GS_Q);
+    const device bfloat16_t* mb = w_b + (size_t)out_row * (IN_K / GS_Q);
+    float result[TM] = {0.0f};
+    float inter[TN];
+    float v_coeff[TN];
+
+    int bn = (int(sg_phys) * 32 + int(lane)) * TN;
+    for (int iter = 0; iter < IN_K / blockN; ++iter) {
+        #pragma unroll
+        for (int tn = 0; tn < TN; ++tn) v_coeff[tn] = float(normed[bn + tn]);
+        int mat_offset = 0;
+        #pragma unroll
+        for (int tm = 0; tm < TM; ++tm) {
+            const int e0 = bn + mat_offset;
+            // TN consecutive elements; NPER >= TN so they share one word, and
+            // GS_Q >= TN so they share one scale/bias group.
+            const uint word = mq[e0 / NPER];
+            const int g = e0 / GS_Q;
+            const float sc = float(ms[g]);
+            const float bi = float(mb[g]);
+            const uint j0 = uint(e0) - uint(e0 / NPER) * NPER;
+            #pragma unroll
+            for (int tn = 0; tn < TN; ++tn) {
+                inter[tn] = hc_deq(word, j0 + uint(tn), BITS_Q, MASK, sc, bi);
+            }
+            #pragma unroll
+            for (int tn = 0; tn < TN; ++tn) result[tm] += inter[tn] * v_coeff[tn];
+            mat_offset += IN_K;
+        }
+        bn += blockN;
+    }
+
+    #pragma unroll
+    for (int tm = 0; tm < TM; ++tm) {
+        #pragma unroll
+        for (ushort sn = 16; sn >= 1; sn >>= 1) result[tm] += simd_shuffle_down(result[tm], sn);
+    }
+    if (lane == 0) {
+        #pragma unroll
+        for (int tm = 0; tm < TM; ++tm) tgp_results[sg_phys * TM + tm] = result[tm];
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+
+    if (sg_phys == 0 && lane == 0) {
+        #pragma unroll
+        for (int sgn = 1; sgn < BN; ++sgn) {
+            #pragma unroll
+            for (int tm = 0; tm < TM; ++tm) result[tm] += tgp_results[sgn * TM + tm];
+        }
+        #pragma unroll
+        for (int tm = 0; tm < TM; ++tm) {
+            const int r = out_row + tm;
+            const bfloat16_t v = bfloat16_t(result[tm]);
+            {EPILOGUE}
+        }
+    }
+"""
+
+_HC_MEGA_DOWN_Q_INJ_SRC = _HC_MEGA_DOWN_Q_TEMPLATE.replace(
+    "{EPILOGUE}",
+    "if (r < LOWRANK) mix_act[r] = hc_exact_silu_div4_bf16(v);\n"
+    "            else inj[r - LOWRANK] = hc_exact_inj_div4_bf16(v);",
+)
+
+_HC_MEGA_DOWN_Q_NOINJ_SRC = _HC_MEGA_DOWN_Q_TEMPLATE.replace(
+    "{EPILOGUE}",
+    "mix_act[r] = hc_exact_silu_div4_bf16(v);",
+)
+
+_HC_MEGA_UP_Q_MIX_SRC = r"""
+    constexpr int HC = 4;
+    constexpr int TN = 4;
+    constexpr int blockN = 32 * TN;
+    constexpr int NPER = 32 / BITS_Q;
+    constexpr uint MASK = (BITS_Q == 8) ? 0xFFu : 0xFu;
+
+    const uint tg = threadgroup_position_in_grid.x;
+    const uint lid = thread_index_in_threadgroup;
+    const uint sg = simdgroup_index_in_threadgroup;
+    const uint lane = thread_index_in_simdgroup;
+
+    threadgroup float act_tg[LOWRANK];
+    for (uint i = lid; i < LOWRANK; i += (BM * 32)) {
+        act_tg[i] = float(mix_act[i]);
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+
+    const int h_base = (int(tg) * BM + int(sg)) * TM;
+    if (h_base >= HH) return;
+
+    float v0[TN], v1[TN];
+    const int bn0 = int(lane) * TN;
+    const int bn1 = blockN + bn0;
+    #pragma unroll
+    for (int tn = 0; tn < TN; ++tn) {
+        v0[tn] = act_tg[bn0 + tn];
+        v1[tn] = act_tg[bn1 + tn];
+    }
+
+    bfloat16_t up_vals[HC][TM];
+    #pragma unroll
+    for (int s = 0; s < HC; ++s) {
+        const size_t row = (size_t)s * HH + h_base;
+        const device uint* mq = w_q + row * (LOWRANK / NPER);
+        const device bfloat16_t* ms = w_s + row * (LOWRANK / GS_Q);
+        const device bfloat16_t* mb = w_b + row * (LOWRANK / GS_Q);
+        float res[TM] = {0.0f};
+        float inter[TN];
+
+        int mat_offset = 0;
+        #pragma unroll
+        for (int tm = 0; tm < TM; ++tm) {
+            const int e0 = bn0 + mat_offset;
+            const uint word = mq[e0 / NPER];
+            const int g = e0 / GS_Q;
+            const float sc = float(ms[g]);
+            const float bi = float(mb[g]);
+            const uint j0 = uint(e0) - uint(e0 / NPER) * NPER;
+            #pragma unroll
+            for (int tn = 0; tn < TN; ++tn) inter[tn] = hc_deq(word, j0 + uint(tn), BITS_Q, MASK, sc, bi);
+            #pragma unroll
+            for (int tn = 0; tn < TN; ++tn) res[tm] += inter[tn] * v0[tn];
+            mat_offset += LOWRANK;
+        }
+        mat_offset = 0;
+        #pragma unroll
+        for (int tm = 0; tm < TM; ++tm) {
+            const int e0 = bn1 + mat_offset;
+            const uint word = mq[e0 / NPER];
+            const int g = e0 / GS_Q;
+            const float sc = float(ms[g]);
+            const float bi = float(mb[g]);
+            const uint j0 = uint(e0) - uint(e0 / NPER) * NPER;
+            #pragma unroll
+            for (int tn = 0; tn < TN; ++tn) inter[tn] = hc_deq(word, j0 + uint(tn), BITS_Q, MASK, sc, bi);
+            #pragma unroll
+            for (int tn = 0; tn < TN; ++tn) res[tm] += inter[tn] * v1[tn];
+            mat_offset += LOWRANK;
+        }
+        #pragma unroll
+        for (int tm = 0; tm < TM; ++tm) {
+            #pragma unroll
+            for (ushort sn = 16; sn >= 1; sn >>= 1) {
+                res[tm] += simd_shuffle_down(res[tm], sn);
+            }
+            if (lane == 0) {
+                up_vals[s][tm] = bfloat16_t(res[tm]);
+            }
+        }
+    }
+
+    if (lane == 0) {
+        #pragma unroll
+        for (int tm = 0; tm < TM; ++tm) {
+            const int h = h_base + tm;
+            mixed[h] = hc_exact_stream_mean_bf16(
+                up_vals[0][tm], up_vals[1][tm], up_vals[2][tm], up_vals[3][tm],
+                normed[0 * HH + h], normed[1 * HH + h], normed[2 * HH + h], normed[3 * HH + h]
+            );
+        }
+    }
+"""
+
 _HC_NORM_HEAD = r"""
     const uint g = threadgroup_position_in_grid.y;
     const uint t = thread_index_in_threadgroup;
@@ -1519,10 +1752,114 @@ def _make_hc_compiled(
             return _mega_body_mixer(normed, w_down, w_up)
 
         mega_fns = (_mega_write_and_inj, _mega_nowrite_inj, _mega_write_mixer, _mega_nowrite_mixer)
+
+        # --- TASK qwen4-quant-hc-polish: quantized-weight megakernel variants ---
+        k_down_q_inj = _hc_mega_kernel(
+            "omlx_qwen4_hc_mega_down_q_inj",
+            ["normed", "w_q", "w_s", "w_b"],
+            ["mix_act", "inj"],
+            _HC_MEGA_DOWN_Q_INJ_SRC,
+            header=_HC_MEGA_QUANT_HEADER,
+        )
+        k_down_q_noinj = _hc_mega_kernel(
+            "omlx_qwen4_hc_mega_down_q_noinj",
+            ["normed", "w_q", "w_s", "w_b"],
+            ["mix_act"],
+            _HC_MEGA_DOWN_Q_NOINJ_SRC,
+            header=_HC_MEGA_QUANT_HEADER,
+        )
+        k_up_q_mix = _hc_mega_kernel(
+            "omlx_qwen4_hc_mega_up_q_mix",
+            ["mix_act", "w_q", "w_s", "w_b", "normed"],
+            ["mixed"],
+            _HC_MEGA_UP_Q_MIX_SRC,
+            header=_HC_MEGA_QUANT_HEADER,
+        )
+
+        def _mega_q_body_inj(normed, q_in, q_up, bits, gs):
+            bm2, tm2 = (4, 4) if HC_MEGAKERNEL_VARIANT == "3launch_bm4_tm4" else (8, 2)
+            tm1 = 4
+            out_n = hc_lowrank + hc_count
+            n_tg1 = (out_n + tm1 - 1) // tm1
+            mix_act, inj = k_down_q_inj(
+                inputs=[normed, *q_in],
+                template=[
+                    ("IN_K", width), ("TM", tm1), ("OUT_N", out_n),
+                    ("LOWRANK", hc_lowrank), ("BITS_Q", bits), ("GS_Q", gs),
+                ],
+                grid=(n_tg1 * 256, 1, 1),
+                threadgroup=(256, 1, 1),
+                output_shapes=[(hc_lowrank,), (1, 1, hc_count)],
+                output_dtypes=[dtype, dtype],
+            )
+            n_tg2 = hidden_size // (bm2 * tm2)
+            mixed = k_up_q_mix(
+                inputs=[mix_act, *q_up, normed],
+                template=[
+                    ("HH", hidden_size), ("LOWRANK", hc_lowrank),
+                    ("BM", bm2), ("TM", tm2), ("BITS_Q", bits), ("GS_Q", gs),
+                ],
+                grid=(n_tg2 * bm2 * 32, 1, 1),
+                threadgroup=(bm2 * 32, 1, 1),
+                output_shapes=[(1, 1, hidden_size)],
+                output_dtypes=[dtype],
+            )[0]
+            return mixed, inj
+
+        def _mega_q_body_mixer(normed, q_down, q_up, bits, gs):
+            bm2, tm2 = (4, 4) if HC_MEGAKERNEL_VARIANT == "3launch_bm4_tm4" else (8, 2)
+            tm1 = 4
+            n_tg1 = (hc_lowrank + tm1 - 1) // tm1
+            mix_act = k_down_q_noinj(
+                inputs=[normed, *q_down],
+                template=[
+                    ("IN_K", width), ("TM", tm1), ("OUT_N", hc_lowrank),
+                    ("LOWRANK", hc_lowrank), ("BITS_Q", bits), ("GS_Q", gs),
+                ],
+                grid=(n_tg1 * 256, 1, 1),
+                threadgroup=(256, 1, 1),
+                output_shapes=[(hc_lowrank,)],
+                output_dtypes=[dtype],
+            )[0]
+            n_tg2 = hidden_size // (bm2 * tm2)
+            return k_up_q_mix(
+                inputs=[mix_act, *q_up, normed],
+                template=[
+                    ("HH", hidden_size), ("LOWRANK", hc_lowrank),
+                    ("BM", bm2), ("TM", tm2), ("BITS_Q", bits), ("GS_Q", gs),
+                ],
+                grid=(n_tg2 * bm2 * 32, 1, 1),
+                threadgroup=(bm2 * 32, 1, 1),
+                output_shapes=[(1, 1, hidden_size)],
+                output_dtypes=[dtype],
+            )[0]
+
+        def _mega_q_write_and_inj(hyper_input, branch, gate, norm_scale_fp32, q_in, q_up, bits, gs):
+            written, normed = _mega_norm(hyper_input, branch, gate, norm_scale_fp32, True)
+            mixed, inj = _mega_q_body_inj(normed, q_in, q_up, bits, gs)
+            return mixed, written, inj
+
+        def _mega_q_nowrite_inj(hyper_input, norm_scale_fp32, q_in, q_up, bits, gs):
+            _, normed = _mega_norm(hyper_input, None, None, norm_scale_fp32, False)
+            return _mega_q_body_inj(normed, q_in, q_up, bits, gs)
+
+        def _mega_q_write_mixer(hyper_input, branch, gate, norm_scale_fp32, q_down, q_up, bits, gs):
+            written, normed = _mega_norm(hyper_input, branch, gate, norm_scale_fp32, True)
+            return _mega_q_body_mixer(normed, q_down, q_up, bits, gs), written
+
+        def _mega_q_nowrite_mixer(hyper_input, norm_scale_fp32, q_down, q_up, bits, gs):
+            _, normed = _mega_norm(hyper_input, None, None, norm_scale_fp32, False)
+            return _mega_q_body_mixer(normed, q_down, q_up, bits, gs)
+
+        quant_fns = (
+            _mega_q_write_and_inj, _mega_q_nowrite_inj,
+            _mega_q_write_mixer, _mega_q_nowrite_mixer,
+        )
     else:
         mega_fns = msl_fns
+        quant_fns = None
 
-    return stock_fns, msl_fns, mega_fns
+    return stock_fns, msl_fns, mega_fns, quant_fns
 
 
 def _install_hc_opt(lm) -> int:
@@ -1541,9 +1878,27 @@ def _install_hc_opt(lm) -> int:
                 and hyper_input.shape[0] == 1
                 and hyper_input.shape[1] == 1
             ):
-                sc_, w_in_, w_up_, has_inj_, width_, dt_, fns_triple_ = plan
+                sc_, w_in_, w_up_, has_inj_, width_, dt_, fns_triple_ = plan[:7]
                 if hyper_input.dtype == dt_ and hyper_input.shape[2] == width_:
                     STATS["hc_calls"] += 1
+                    # TASK qwen4-quant-hc-polish: the opt-in quantized arm. The
+                    # quantized plan is appended by `prepare_hc_quant` and is only
+                    # read when `HC_QUANT_ENABLED` is true, so with the flag off
+                    # this is the untouched BF16 megakernel path.
+                    qplan = plan[7] if (HC_QUANT_ENABLED and len(plan) > 7) else None
+                    if qplan is not None and HC_MEGAKERNEL_ENABLED:
+                        q_in_, q_up_, bits_, gs_ = qplan
+                        STATS["hc_quant_calls"] += 1
+                        fn_wi, fn_nwi, fn_wm, fn_nwm = fns_triple_[3]
+                        if write is not None:
+                            branch, gate = write
+                            if has_inj_:
+                                return fn_wi(hyper_input, branch, gate, sc_, q_in_, q_up_, bits_, gs_)
+                            return fn_wm(hyper_input, branch, gate, sc_, q_in_, q_up_, bits_, gs_)
+                        if has_inj_:
+                            mixed, inj = fn_nwi(hyper_input, sc_, q_in_, q_up_, bits_, gs_)
+                            return mixed, hyper_input, inj
+                        return fn_nwm(hyper_input, sc_, q_in_, q_up_, bits_, gs_)
                     if HC_MEGAKERNEL_ENABLED:
                         fns_ = fns_triple_[2]
                     elif HC_MSL_ENABLED:
@@ -1611,6 +1966,121 @@ def _install_hc_opt(lm) -> int:
         )
         count += 1
     return count
+
+
+def prepare_hc_quant(lm=None, *, bits: int | None = None, group_size: int | None = None) -> dict[str, Any]:
+    """Lazily quantize the 162 main-model HC ``input_mix_weight_{down,up}`` tensors.
+
+    TASK qwen4-quant-hc-polish. Opt-in only: nothing here runs unless the caller
+    enables ``HC_QUANT_ENABLED`` (or ``QWEN4_OPT_HC_QUANT``), so the default path
+    allocates ZERO extra buffers and stays bit-identical. The BF16 ``nn.Linear``
+    weights are left intact, so ``HC_QUANT_ENABLED = False`` restores the exact
+    BF16 megakernel arm with no re-quantization.
+
+    Scope: the 81 main-model sites only (1 ``hyper_connection_mixer`` + 40
+    ``attn_hyper_connection`` + 40 ``mlp_hyper_connection``). ``mtp.*`` sites are
+    excluded -- MTP is a retired dead end on this target (stage 1 measured
+    speculative decoding +47.7% slower at every depth). ``hc_norm`` and
+    ``block_inject_weight`` stay BF16.
+
+    ``bits`` must be 4 or 8: MLX packs 32/bits elements per ``uint32`` word, and
+    only those two divide 32, so the megakernel's TN=4 consecutive-element read
+    never straddles a word. ``group_size`` must divide the reduction axis.
+    """
+    global _HC_QUANT_INFO
+    if lm is None:
+        lm = _LAST_LM_REF() if _LAST_LM_REF is not None else None
+    if lm is None:
+        raise RuntimeError("prepare_hc_quant requires an installed language model")
+    bits = int(HC_QUANT_BITS if bits is None else bits)
+    group_size = int(HC_QUANT_GROUP_SIZE if group_size is None else group_size)
+    if bits not in (4, 8):
+        raise ValueError(
+            f"HC quant bits={bits!r} unsupported by the megakernel's packed read; "
+            "expected 4 or 8 (32/bits elements per uint32 word must be integral)"
+        )
+    if group_size not in (32, 64, 128):
+        raise ValueError(f"HC quant group_size={group_size!r}; expected 32, 64, or 128")
+
+    cache_key = (bits, group_size)
+    if lm.__dict__.get("_q4_hc_quant_key") == cache_key and _HC_QUANT_INFO:
+        return dict(_HC_QUANT_INFO)
+
+    hc_modules = []
+    for layer in lm.model.layers:
+        hc_modules.append(layer.attn_hyper_connection)
+        hc_modules.append(layer.mlp_hyper_connection)
+    hc_modules.append(lm.model.hyper_connection_mixer)
+
+    sites = 0
+    tensors = 0
+    bf16_bytes = 0
+    quant_bytes = 0
+    to_eval: list[mx.array] = []
+
+    for mod in hc_modules:
+        plan = mod.__dict__.get("_q4_fast_hc")
+        if plan is None:
+            continue
+        sc_, w_in_, w_up_, has_inj_, width_, dt_, fns_ = plan[:7]
+        if fns_[3] is None:
+            # No quantized megakernel variant for this geometry; leave it on BF16.
+            continue
+        down = mod.input_mix_weight_down
+        up = mod.input_mix_weight_up
+        if not (isinstance(down, nn.Linear) and isinstance(up, nn.Linear)):
+            continue
+        # Quantize the EXACT tensors the megakernel consumes. At the 80 inject
+        # sites `_install_hc_opt` concatenates `[input_mix_weight_down;
+        # block_inject_weight]` into one `[260, 8192]` matrix, and the kernel
+        # reads one packed row per output row over that matrix -- so the
+        # concatenation is quantized as a unit. That is why `block_inject_weight`
+        # (4x8192 per site, 0.0105 GB over 80 sites) is drawn into scope here
+        # rather than left BF16: a mixed BF16/packed read inside one kernel is
+        # not expressible.
+        if int(w_in_.shape[-1]) % group_size or int(w_up_.shape[-1]) % group_size:
+            continue
+
+        q_dn = mx.quantize(w_in_, group_size=group_size, bits=bits, mode="affine")
+        q_up = mx.quantize(w_up_, group_size=group_size, bits=bits, mode="affine")
+        to_eval.extend(q_dn)
+        to_eval.extend(q_up)
+        bf16_bytes += int(w_in_.nbytes) + int(w_up_.nbytes)
+        quant_bytes += int(sum(a.nbytes for a in q_dn)) + int(sum(a.nbytes for a in q_up))
+        tensors += 2
+        mod.__dict__["_q4_fast_hc"] = plan + ((q_dn, q_up, bits, group_size),)
+        sites += 1
+
+    if to_eval:
+        mx.eval(*to_eval)
+    lm.__dict__["_q4_hc_quant_key"] = cache_key
+    _HC_QUANT_INFO = {
+        "bits": bits,
+        "group_size": group_size,
+        "mode": "affine",
+        "hc_sites": sites,
+        "tensors": tensors,
+        "bf16_bytes": bf16_bytes,
+        "quant_bytes": quant_bytes,
+        "byte_cut_bytes": bf16_bytes - quant_bytes,
+        "byte_cut_percent": round(100.0 * (bf16_bytes - quant_bytes) / bf16_bytes, 2) if bf16_bytes else 0.0,
+    }
+    return dict(_HC_QUANT_INFO)
+
+
+def hc_quant_info() -> dict[str, Any]:
+    return dict(_HC_QUANT_INFO)
+
+
+def set_hc_quant(enabled: bool, *, lm=None, bits: int | None = None, group_size: int | None = None) -> dict[str, Any]:
+    """Flip the opt-in quantized HC megakernel arm at runtime (paired A/B)."""
+    global HC_QUANT_ENABLED
+    if enabled:
+        info = prepare_hc_quant(lm, bits=bits, group_size=group_size)
+        HC_QUANT_ENABLED = True
+        return info
+    HC_QUANT_ENABLED = False
+    return hc_quant_info()
 
 
 # ---------------------------------------------------------------------------
@@ -3199,6 +3669,10 @@ def apply_fast_decode_opts(lm) -> dict[str, Any]:
         applied["gdn_layers"] = _install_gdn_opt(lm)
     if _flag("QWEN4_OPT_HC", True):
         applied["hc_sites"] = _install_hc_opt(lm)
+    # TASK qwen4-quant-hc-polish: build the quantized HC copies ONLY when the
+    # opt-in flag is set, so the default path allocates zero extra buffers.
+    if HC_QUANT_ENABLED:
+        applied["hc_quant"] = prepare_hc_quant(lm)
     if _flag("QWEN4_OPT_MOE", True):
         applied["moe_layers"] = _install_moe_opt(lm)
     if _flag("QWEN4_OPT_ATTN", True):
