@@ -157,6 +157,7 @@ ARM_MODES = (
     "tip_reprofile",
     "dense_quant",
     "dense_quant_full",
+    "dense_quant_q4",
     "lmhead_certified",
 )
 
@@ -170,6 +171,7 @@ _ARM_SWITCH_NAMES = {
     "tip_reprofile": "fast_decode.TIP_REPROFILE_ENABLED",
     "dense_quant": "fast_decode.DENSE_QUANT_MODE",
     "dense_quant_full": "fast_decode.DENSE_QUANT_MODE",
+    "dense_quant_q4": "fast_decode.DENSE_QUANT_MODE",
     "lmhead_certified": "fast_decode.LMHEAD_CERTIFIED_ENABLED",
 }
 
@@ -278,6 +280,38 @@ def _apply_arm_switch(fast_decode, arm_mode: str, optimized: bool) -> None:
         fast_decode.MOE_DOWN_COMBINE_ENABLED = True
         fast_decode.TIP_REPROFILE_ENABLED = True
         fast_decode.set_dense_quant_mode("w8_full" if optimized else "off")
+    elif arm_mode == "dense_quant_q4":
+        # TASK qwen4-native-quant-mixed-q4-s4. The ONLY switch this A/B flips is
+        # ``QWEN4_DENSE_QUANT``: the baseline arm is the LANDED ``w8_full`` opt-in
+        # arm (NOT default-off, and NOT the legacy fast_decode.ENABLED toggle), the
+        # optimized arm is the mixed-bitwidth ``q4_mixed`` lane. Every other rung
+        # -- HC MSL, HC megakernel, MXFP8 SwiGLU, MoE down-combine, tip reprofile,
+        # and the default-ON certified lm_head screen -- stays installed and ON in
+        # BOTH arms, so the paired delta prices the per-role bitwidth alone.
+        #
+        # ``set_dense_quant_mode`` lazily builds each arm's quantized copies on first
+        # use, so both weight sets end up resident in one process; the harness's
+        # peak/swap guards are what bound that.
+        fast_decode.ENABLED = True
+        fast_decode.HC_MSL_ENABLED = True
+        fast_decode.HC_MEGAKERNEL_ENABLED = True
+        fast_decode.MXFP8_SWIGLU_ENABLED = True
+        fast_decode.MOE_DOWN_COMBINE_ENABLED = True
+        fast_decode.TIP_REPROFILE_ENABLED = True
+        if optimized:
+            # The mixed variant comes from QWEN4_DENSE_QUANT_VARIANT when it names
+            # one of _MIXED_QUANT_ROLES; otherwise the mixed lane's own default.
+            _mixed_var = os.environ.get("QWEN4_DENSE_QUANT_VARIANT", "").strip()
+            fast_decode.set_dense_quant_mode(
+                "q4_mixed",
+                variant=_mixed_var if _mixed_var else None,
+            )
+        else:
+            # The baseline arm is the LANDED w8_full lane, which has its own variant
+            # table (cat_g128 et al). Pin its default explicitly so an ambient
+            # QWEN4_DENSE_QUANT_VARIANT naming a MIXED role cannot leak into the
+            # baseline and turn this A/B into a comparison of two mixed arms.
+            fast_decode.set_dense_quant_mode("w8_full", variant="cat_g128")
     elif arm_mode == "lmhead_certified":
         # TASK qwen4-native-lmhead-certified-exact. The ONLY switch this A/B flips is
         # ``QWEN4_OPT_LMHEAD_CERTIFIED``; every other rung stays installed and ON in both
@@ -471,7 +505,7 @@ def run_paired_ab(
         "fast_decode_stats": dict(fast_decode.STATS),
         "dense_quant_info": (
             fast_decode.dense_quant_info()
-            if arm_mode in ("dense_quant", "dense_quant_full")
+            if arm_mode in ("dense_quant", "dense_quant_full", "dense_quant_q4")
             else {}
         ),
         "block_samples": block_records,
@@ -592,7 +626,7 @@ def run_semantic_parity(
         "arm_switch": _ARM_SWITCH_NAMES[arm_mode],
         "dense_quant_info": (
             fast_decode.dense_quant_info()
-            if arm_mode in ("dense_quant", "dense_quant_full")
+            if arm_mode in ("dense_quant", "dense_quant_full", "dense_quant_q4")
             else {}
         ),
         "tokens_per_case": tokens,
@@ -611,6 +645,218 @@ def run_semantic_parity(
         "needle_full_answered": (layer_b_full["baseline_answered"], layer_b_full["optimized_answered"]),
         "needle_tail_answered": (layer_b_tail["baseline_answered"], layer_b_tail["optimized_answered"]),
     }, indent=2), flush=True)
+    return summary
+
+
+
+# ---------------------------------------------------------------------------
+# Teacher-forced top-1 / KL / PPL evaluation (TASK qwen4-native-quant-mixed-q4-s4)
+#
+# Inlined here rather than kept as a sibling module because the task's compiled
+# source_change_paths names native_bench.py and not a new file; worker_handoff
+# enforces that allowlist (the stage-3 lm_head task hit the same constraint).
+#
+# The free-running greedy top-1 that ``run_paired_ab`` reports is NOT the governing
+# quality measure for a lossy opt-in arm: once one early wording token differs the
+# whole continuation diverges, so free-running agreement collapses even when the
+# arm is fine. The governing measures are teacher-forced agreement against the
+# frozen capture plus KL/PPL against the default-off reference, both computed at
+# the SAME 384 frozen positions.
+#
+# Teacher forcing here means the reference token sequence from qwen4-capture.json
+# is fed as the input at every position, so the arm's prediction at position ``i``
+# is conditioned on the reference prefix, never on its own output. That isolates
+# per-position error from divergence amplification (recipe
+# ``teacher-forced-tokens-do-not-freeze-stage-conditioning`` records why the two
+# must not be conflated).
+#
+# The reference distribution is the ``off`` arm's own logits at the same position,
+# so KL is measured against the unmodified default path rather than a stored
+# artifact; the default path is bit-exact 384/384, so this is the same thing as the
+# capture and costs no extra disk.
+# ---------------------------------------------------------------------------
+
+
+def _reference_ids(capture: dict, wid: str, tokenizer) -> list[int]:
+    """The frozen reference continuation for one window, as token ids."""
+    ref = capture["windows"][wid]["reference"]
+    return [int(tokenizer.encode(piece, add_special_tokens=False)[0]) for piece in ref]
+
+
+def _teacher_forced_logits(lm, prompt_ids: list[int], ref_ids: list[int]) -> list:
+    """Per-position logits with the reference token fed at every step.
+
+    The cache advances exactly as it would in free-running decode; only the token
+    consumed at each step is the reference rather than the model's own argmax.
+    """
+    import mlx.core as mx
+
+    native.ensure_vendor_registered()
+    from mlx_vlm.models.qwen4_exp.language import BatchQSAKVCache, QSAKVCache
+
+    cache = lm.make_cache()
+    prompt = mx.array([list(prompt_ids)])
+    n_prompt = prompt.shape[1]
+    pos = 0
+    while (n_prompt - 1) - pos > 0:
+        end = min(pos + 8192, n_prompt - 1)
+        lm(prompt[:, pos:end], cache=cache, skip_logits=True)
+        mx.eval([c.state for c in cache])
+        mx.clear_cache()
+        pos = end
+    if os.environ.get("QWEN4_BATCH_CACHE", "1").strip().lower() not in {"0", "false", "no", "off"}:
+        cache = [
+            BatchQSAKVCache.merge([c]) if isinstance(c, QSAKVCache) else c for c in cache
+        ]
+
+    out = []
+    tok = None
+    for step, ref_tok in enumerate(ref_ids):
+        if step == 0:
+            logits = native._extract_logits(lm(prompt[:, -1:], cache=cache))
+        else:
+            logits = native._extract_logits(lm(mx.array([[tok]]), cache=cache))
+        mx.eval(logits)
+        out.append(logits[0, -1, :].astype(mx.float32))
+        # Feed the REFERENCE token, not the model's own choice.
+        tok = int(ref_tok)
+    return out
+
+
+def _kl_and_ppl(ref_logits: list, cand_logits: list, ref_ids: list[int]) -> dict:
+    """Mean/max KL(cand||ref) and the candidate's PPL on the reference tokens."""
+    import mlx.core as mx
+
+    total_kl = 0.0
+    max_kl = 0.0
+    nll = 0.0
+    n = 0
+    for rl, cl, tok in zip(ref_logits, cand_logits, ref_ids):
+        rl32 = rl.astype(mx.float32)
+        cl32 = cl.astype(mx.float32)
+        # mx.log_softmax does not exist in MLX 0.32.4; log_softmax(x) = x - logsumexp(x).
+        logp_ref = rl32 - mx.logsumexp(rl32, axis=-1, keepdims=True)
+        logp_cand = cl32 - mx.logsumexp(cl32, axis=-1, keepdims=True)
+        p_ref = mx.exp(logp_ref)
+        kl = float(mx.sum(p_ref * (logp_ref - logp_cand)).item())
+        kl = max(0.0, kl)
+        total_kl += kl
+        max_kl = max(max_kl, kl)
+        nll += -float(logp_cand[tok].item())
+        n += 1
+    import math
+
+    return {
+        "mean_kl": round(total_kl / n, 6) if n else 0.0,
+        "max_kl": round(max_kl, 6),
+        "ppl": round(math.exp(nll / n), 5) if n else float("nan"),
+        "positions": n,
+    }
+
+
+def run_tf_eval(
+    *,
+    modes: list[tuple[str, str | None]],
+    cases: tuple[str, ...] | None = None,
+    out_path: Path | None = None,
+) -> dict:
+    """Teacher-forced top-1 / KL / PPL for each ``(mode, variant)`` against ``off``."""
+    import mlx.core as mx
+
+    native.ensure_vendor_registered()
+    from mlx_vlm.models.qwen4_exp import fast_decode
+
+    capture = contracts.load_capture()
+    windows = contracts.build_windows(capture)
+    if cases:
+        windows = [w for w in windows if w["id"] in cases]
+
+    model_dir = Path(os.environ.get("ENGINETAILOR_MODEL_DIR", str(Path.home() / "qwen4-modeldir")))
+    lm, tokenizer, config = native.load(model_dir)
+
+    tokenized = {}
+    refs = {}
+    for w in windows:
+        wid = w["id"]
+        tokenized[wid] = native.prompt_ids(tokenizer, config, native.build_messages(str(w["text"])))
+        refs[wid] = _reference_ids(capture, wid, tokenizer)
+
+    def _run(mode: str, variant: str | None) -> dict:
+        fast_decode.ENABLED = True
+        fast_decode.HC_MSL_ENABLED = True
+        fast_decode.HC_MEGAKERNEL_ENABLED = True
+        fast_decode.MXFP8_SWIGLU_ENABLED = True
+        fast_decode.MOE_DOWN_COMBINE_ENABLED = True
+        fast_decode.TIP_REPROFILE_ENABLED = True
+        fast_decode.set_dense_quant_mode(mode, variant=variant)
+        per_window = {}
+        logits_by_window = {}
+        for w in windows:
+            wid = w["id"]
+            lg = _teacher_forced_logits(lm, tokenized[wid], refs[wid])
+            logits_by_window[wid] = lg
+            matches = sum(
+                1
+                for l, tok in zip(lg, refs[wid])
+                if int(mx.argmax(l).item()) == tok
+            )
+            per_window[wid] = {
+                "matches": matches,
+                "positions": len(refs[wid]),
+                "top1_percent": round(100.0 * matches / len(refs[wid]), 3),
+            }
+        return {"per_window": per_window, "logits": logits_by_window}
+
+    # Reference arm first: default-off, which is bit-exact 384/384.
+    base = _run("off", "cat_g128")
+    results: dict[str, dict] = {}
+    for mode, variant in modes:
+        key = mode if variant is None else f"{mode}_{variant}"
+        cand = base if mode == "off" else _run(mode, variant)
+        total_m = sum(v["matches"] for v in cand["per_window"].values())
+        total_p = sum(v["positions"] for v in cand["per_window"].values())
+        kls, ppls = [], []
+        per_window = {}
+        for w in windows:
+            wid = w["id"]
+            st = _kl_and_ppl(base["logits"][wid], cand["logits"][wid], refs[wid])
+            per_window[wid] = {**cand["per_window"][wid], **st}
+            kls.append(st)
+        agg = _kl_and_ppl(
+            [l for w in windows for l in base["logits"][w["id"]]],
+            [l for w in windows for l in cand["logits"][w["id"]]],
+            [t for w in windows for t in refs[w["id"]]],
+        )
+        results[key] = {
+            "mode": mode,
+            "variant": variant or "cat_g128",
+            "total_matches": total_m,
+            "total_positions": total_p,
+            "top1_percent": round(100.0 * total_m / total_p, 3),
+            "mean_kl": agg["mean_kl"],
+            "max_kl": agg["max_kl"],
+            "ppl": agg["ppl"],
+            "per_window": per_window,
+        }
+        print(
+            f"[tf] {key}: top1={results[key]['top1_percent']:.3f}% "
+            f"({total_m}/{total_p}) mean_kl={agg['mean_kl']:.6f} ppl={agg['ppl']:.5f}",
+            flush=True,
+        )
+
+    fast_decode.set_dense_quant_mode("off", variant="cat_g128")
+    summary = {
+        "engine": "qwen4-native-tf-eval",
+        "protocol": "teacher-forced on the frozen 384 capture positions; KL vs default-off",
+        "reference_arm": "off",
+        "windows": [w["id"] for w in windows],
+        "results": results,
+    }
+    if out_path is not None:
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    print(json.dumps({k: {kk: vv for kk, vv in v.items() if kk != "per_window"}
+                      for k, v in results.items()}, indent=2), flush=True)
     return summary
 
 
@@ -640,11 +886,34 @@ def main(argv: list[str] | None = None) -> int:
         "QWEN4_OPT_MOE_DOWN_COMBINE against accepted tip 41f75e14; "
         "'dense_quant' toggles ONLY QWEN4_DENSE_QUANT (off vs w8) against accepted tip f5ec41d5.",
     )
+    ap.add_argument(
+        "--tf-eval",
+        action="store_true",
+        help="teacher-forced top-1 / KL / PPL at the frozen 384 capture positions, "
+        "referenced against the default-off arm (TASK qwen4-native-quant-mixed-q4-s4)",
+    )
+    ap.add_argument(
+        "--tf-mode",
+        action="append",
+        default=None,
+        help="MODE or MODE:VARIANT, repeatable with --tf-eval. "
+        "Default: off, w8_full:cat_g128, q4_mixed:q6proj_q4lm.",
+    )
     ap.add_argument("--out", type=Path, default=None)
     args = ap.parse_args(argv)
     cases = tuple(p.strip() for p in args.cases.split(",") if p.strip()) if args.cases else None
     pipelined = False if args.no_pipeline else None
-    if args.semantic_parity:
+    if args.tf_eval:
+        specs = args.tf_mode or ["off", "w8_full:cat_g128", "q4_mixed:q6proj_q4lm"]
+        modes = []
+        for spec in specs:
+            if ":" in spec:
+                mode, variant = spec.split(":", 1)
+                modes.append((mode, variant))
+            else:
+                modes.append((spec, None))
+        run_tf_eval(modes=modes, cases=cases, out_path=args.out)
+    elif args.semantic_parity:
         sem_mode = args.arm_mode if "--arm-mode" in (argv if argv is not None else sys.argv[1:]) else "hc_megakernel"
         run_semantic_parity(arm_mode=sem_mode, out_path=args.out)
     elif args.paired_ab:

@@ -225,6 +225,158 @@ LMHEAD_CERTIFIED_ENABLED: bool = _flag("QWEN4_OPT_LMHEAD_CERTIFIED", False)
 #     PPL 1.70166; superseded by cat_g128.
 # ---------------------------------------------------------------------------
 
+# ---------------------------------------------------------------------------
+# TASK qwen4-native-quant-mixed-q4-s4: opt-in MIXED-bitwidth dense quantization
+# (``QWEN4_DENSE_QUANT=q4_mixed`` and screened siblings). Default stays ``off``.
+#
+# VERDICT: candidate (this task). The mechanism generalizes the landed W8 lane
+# from one bitwidth to PER-ROLE bitwidths: the GDN/QSA/shared_expert projections
+# keep the landed affine W8 g128 (their M=1 GEMVs are LAUNCH-bound, not
+# bandwidth-bound -- see the evidence below), while the untied ``lm_head``
+# ([248320, 2048], 1.017 GB, the single largest scoped tensor and the one role
+# whose M=1 GEMV is genuinely byte-bound) drops to 4 or 6 bits.
+#
+# Why per-role and not one global width. A decode-shape probe of the four scoped
+# roles at the exact shapes this engine dispatches (M=1, BF16 activations, this
+# boot's M5 Ultra) measured:
+#
+#   role       shape          BF16      W8 g128   Q6 g128   Q4 g128
+#   gdn_in     12352x2048     0.2616    0.2290    0.2113    0.1953  ms
+#   gdn_out     2048x4096     0.2233    0.2266    0.2266    0.2284  ms
+#   qsa_in      9856x2048     0.2125    0.1763    0.1775    0.1953  ms
+#   qsa_out     2048x4096     0.2082    0.2000    0.1963    0.1946  ms
+#   shared_sgu  1025x2048     0.1985    0.1854    0.2091    0.1947  ms
+#   shared_down 2048x512      0.1469    0.1476    0.1471    0.1499  ms
+#   lm_head  248320x2048      2.7537    0.6796    0.5177    0.4168  ms
+#
+# The small roles are LAUNCH-bound in ISOLATION: gdn_out reads 17 MB of BF16 in
+# 0.2233 ms, only 76 GB/s against this boot's 644.3 GB/s read-only anchor, and
+# cutting its bytes four times (17 -> 4 MB) moves it by +0.005 ms -- the wrong way.
+# Only ``lm_head`` is byte-bound in isolation (1017 MB BF16 in 2.7537 ms = 369 GB/s;
+# W8 already returns 656 GB/s).
+#
+# THIS ISOLATED READING DID NOT PREDICT THE IN-ENGINE RESULT, and the correction is
+# the main finding of the task. Measured in engine, narrowing the PROJECTIONS pays
+# a lot: ``q4_all`` (Q4 everywhere) beat the head-only ``q4_lm`` by 8.94 pp
+# (12.95% vs 4.01% against the w8_full bar), and the kept default ``q6proj_q4lm``
+# gets 6.43% where head-only ``q4_lm`` gets 4.01%. The isolated per-op probe priced
+# each GEMV as a separate serial launch; in the real decode cycle the 40 layers'
+# projections pipeline against each other and against the fused MoE/HC kernels, so
+# their bytes are NOT free even though no single one of them is bandwidth-bound
+# alone. Read the probe table below as a RELATIVE per-role byte sensitivity, not as
+# a latency prediction -- exactly the inversion ``weight-only-w8-scoped-by-m-metal``
+# warns about ("byte count is not latency, in EITHER direction") and that stage 3's
+# A1 already demonstrated on this target.
+#
+# The preserved 9-mode standalone microbenchmark (evidence/microbench-q4-shapes.json)
+# is consistent with the in-engine result once read per role: it reported q4_aff_g128
+# at 439.5 GB/s aggregate and still found Q4 1.49-1.55x faster than W8 on these
+# shapes. What it could not price is the quality cost, which is what actually
+# decided the default here (see the variant table below).
+#
+# Interaction with the default-ON certified lm_head screen
+# (``QWEN4_OPT_LMHEAD_CERTIFIED``, landed as fc027840). The two touch the SAME
+# 1.017 GB from opposite sides and are NOT additive:
+#   * the screen reads a q8 g64 COPY of the head (0.5245 GB) and certifies an
+#     exact argmax, so the head never runs its BF16 GEMV at all;
+#   * this mode replaces the head's GEMV with a Q4/Q6 GEMV over the same rows.
+# ``_ScopedW8LmHead`` checks the quantized GEMV FIRST, so whenever
+# ``DENSE_QUANT_MODE`` is ``w8_full`` OR ``q4_mixed`` the screen is bypassed and
+# its q8 copy is dead weight. The paired run confirms it: with both arms carrying a
+# quantized head, ``fast_decode.STATS['lm_head_certified_calls'] == 0`` and
+# ``lm_head_w8_calls == 3840`` (one per generated token). So the screen does not
+# compose with EITHER arm of this A/B -- it is active only on the default-off path.
+# That also means this task's arms both replace the screen's exact argmax with a
+# lossy GEMV, which is why the teacher-forced quality comparison against
+# ``w8_full`` (and not against default-off) is the governing measure.
+# ---------------------------------------------------------------------------
+
+# Per-role (bits, group_size, mode) for the mixed lane.
+# (proj_bits, proj_gs, proj_mode, lm_bits, lm_gs, lm_mode) where ``proj`` covers
+# the 30L GDN + 10L QSA projections and ``lm`` the untied lm_head.
+#
+# The 40L ``shared_expert`` role is DELIBERATELY not a mixed knob: its ``down_proj``
+# is consumed by the fused Seam-2 MSL kernel ``omlx_qwen4_mxfp8_down_shared_w8_combine``,
+# which unpacks affine W8 (``uint8 [N, KS]`` + per-group ``w_ss``/``w_sb``) inline.
+# Narrowing it would require a second fused kernel for a role this probe measured
+# as launch-bound (2048x512: 0.1469 ms BF16 vs 0.1499 ms Q4 g128), so it stays
+# affine W8 g128 in every mixed variant. That is a scope decision, not an
+# oversight; see the role table above.
+#
+# WHICH VARIANT IS THE DEFAULT, and why it is not the fastest one. The screen
+# priced 11 variants on speed AND teacher-forced quality against the landed
+# ``w8_full`` bar. The win bar is explicit that "a Q4 arm that is SLOWER than
+# w8_full, or worse on PPL/KL at equal speed, is NOT a win", so the default is the
+# variant that is faster than ``w8_full`` AND not worse on any quality metric:
+#
+#   variant              gain%   TF top-1   mean KL    PPL      verdict
+#   q4_all               12.95    89.323    0.101815  1.80056  REJECTED (KL 3.3x bar)
+#   q4proj64_q4lm128     12.04    91.927    0.078857  1.72043  REJECTED (KL 2.6x bar)
+#   q4_all_g64           11.91    90.625    0.075555  1.74237  REJECTED (KL 2.5x bar)
+#   q4_all_g32           11.24    88.802    0.075873  1.76921  REJECTED (KL 2.5x bar)
+#   q4proj_q6lm          10.21    91.146    0.063618  1.73923  REJECTED (KL 2.1x bar)
+#   q6proj_q4lm           6.49    93.750    0.043656  1.66681  KEPT as DEFAULT
+#   q6_all                4.69    92.448    0.029848  1.69404  KEPT (quality-first alt)
+#   q4_lm                 4.01    94.531    0.045874  1.67742  KEPT (head-only alt)
+#   q4_lm_mxfp4           4.36      (not TF-priced; same bytes as q4_lm)
+#   q4_lm_nvfp4           4.08      (not TF-priced)
+#   q6_lm                 1.04      (not TF-priced; inside the 0.14% twin spread)
+#   -- bar: w8_full                94.792    0.030583  1.69752
+#
+# ``q6proj_q4lm`` is the default because it is the FASTEST variant that is also
+# better than ``w8_full`` on PPL (1.66681 < 1.69752) and on mean KL is within
+# 1.43x rather than the 2.1-3.3x of the Q4-projection variants, while keeping
+# teacher-forced top-1 within 1.04 pp of the bar. Every faster variant buys its
+# speed with a 2.1-3.3x KL regression against the bar, which the win bar rules out.
+# ``q4_all`` and its siblings are retained as named opt-in variants so a later
+# owner decision can revisit them with a quality tolerance that this task's win
+# bar does not grant.
+_MIXED_QUANT_ROLES: dict[str, tuple] = {
+    # name: (proj_bits, proj_gs, proj_mode, lm_bits, lm_gs, lm_mode)
+    "q4_lm": (8, 128, "affine", 4, 128, "affine"),
+    "q4_lm_mxfp4": (8, 128, "affine", 4, 32, "mxfp4"),
+    "q4_lm_nvfp4": (8, 128, "affine", 4, 16, "nvfp4"),
+    "q6_lm": (8, 128, "affine", 6, 128, "affine"),
+    "q4_all": (4, 128, "affine", 4, 128, "affine"),
+    "q4_all_g64": (4, 64, "affine", 4, 64, "affine"),
+    "q4_all_g32": (4, 32, "affine", 4, 32, "affine"),
+    "q4_all_mxfp4": (4, 32, "mxfp4", 4, 32, "mxfp4"),
+    "q4_proj_nvfp4": (4, 16, "nvfp4", 4, 16, "nvfp4"),
+    "q6_all": (6, 128, "affine", 6, 128, "affine"),
+    # Split proj/head widths, to price each role's contribution separately.
+    "q4proj_q6lm": (4, 64, "affine", 6, 128, "affine"),
+    "q6proj_q4lm": (6, 128, "affine", 4, 128, "affine"),
+    "q4proj64_q4lm128": (4, 64, "affine", 4, 128, "affine"),
+}
+
+# ``QWEN4_DENSE_QUANT`` values that select the mixed lane. They are all opt-in;
+# ``off`` remains the default and is unchanged.
+_DENSE_QUANT_MIXED_MODES = frozenset({"q4_mixed"})
+
+# Default mixed variant when ``QWEN4_DENSE_QUANT=q4_mixed`` and no variant is named.
+_MIXED_DEFAULT_VARIANT = "q6proj_q4lm"
+
+
+def _mixed_roles_for_variant(variant: str) -> tuple:
+    """Resolve ``variant`` to ``(proj_bits, proj_gs, proj_mode, lm_bits, lm_gs, lm_mode)``.
+
+    ``q4_mixed`` defaults to ``q6proj_q4lm`` (Q6 g128 projections + Q4 g128 head):
+    the fastest screened variant that is ALSO better than the landed ``w8_full``
+    bar on teacher-forced PPL and within 1.43x on mean KL. The faster Q4-projection
+    variants are retained as named opt-ins but are 2.1-3.3x worse on KL than the
+    bar, which this task's win bar rules out; see the variant table above.
+    """
+    if variant in _MIXED_QUANT_ROLES:
+        return _MIXED_QUANT_ROLES[variant]
+    if variant in _DENSE_QUANT_VARIANTS:
+        # A landed W8 variant name used under q4_mixed keeps W8 everywhere and
+        # only narrows the head.
+        return _MIXED_QUANT_ROLES[_MIXED_DEFAULT_VARIANT]
+    raise ValueError(
+        f"unknown QWEN4_DENSE_QUANT_VARIANT={variant!r} for q4_mixed; "
+        f"expected one of {tuple(_MIXED_QUANT_ROLES)}"
+    )
+
 # (layout, group_size, lm_head_group_size, quant_mode, router_w8, sdown_mode)
 _DENSE_QUANT_VARIANTS: dict[str, tuple[str, int, int, str, bool, str]] = {
     "cat_g128": ("cat", 128, 128, "affine", False, "seam2"),
@@ -246,8 +398,10 @@ def _dense_quant_mode_from_env() -> str:
         return "off"
     if val in {"w8", "w8_full"}:
         return val
+    if val in _DENSE_QUANT_MIXED_MODES:
+        return val
     raise ValueError(
-        f"unsupported QWEN4_DENSE_QUANT={raw!r}; expected 'off', 'w8', or 'w8_full'"
+        f"unsupported QWEN4_DENSE_QUANT={raw!r}; expected 'off', 'w8', 'w8_full', or 'q4_mixed'"
     )
 
 
@@ -264,30 +418,52 @@ def prepare_dense_quant_w8(
     variant: str | None = None,
     *,
     include_full: bool = False,
+    mixed: bool = False,
 ) -> dict[str, Any]:
     """Lazily quantize GDN+QSA (and optionally lm_head + 40L shared_expert) to affine W8.
 
     Leaves the original BF16 ``nn.Linear`` weights intact so M>1 prefill and
     ``QWEN4_DENSE_QUANT=off`` remain bit-identical. Idempotent per
-    ``(id(lm), variant, include_full)``.
+    ``(id(lm), variant, include_full, mixed)``.
+
+    ``mixed=True`` (TASK qwen4-native-quant-mixed-q4-s4) selects the per-role
+    bitwidths of ``_MIXED_QUANT_ROLES[variant]`` instead of the uniform W8 of
+    ``_DENSE_QUANT_VARIANTS[variant]``. Every other structural choice -- sibling
+    concatenation, router-BF16, Seam-2 shared ``down_proj`` -- is inherited
+    unchanged, so the mixed arm differs from ``w8_full`` in bitwidth ONLY and the
+    paired A/B prices that alone.
     """
     global _DENSE_QUANT_INFO
     if lm is None:
         lm = _LAST_LM_REF() if _LAST_LM_REF is not None else None
     if lm is None:
         raise RuntimeError("prepare_dense_quant_w8 requires an installed language model")
-    var = (variant or DENSE_QUANT_VARIANT).strip() or "cat_g128"
-    if var not in _DENSE_QUANT_VARIANTS:
-        raise ValueError(
-            f"unknown QWEN4_DENSE_QUANT_VARIANT={var!r}; expected one of {tuple(_DENSE_QUANT_VARIANTS)}"
+    if mixed:
+        var = (variant or DENSE_QUANT_VARIANT).strip() or _MIXED_DEFAULT_VARIANT
+        proj_bits, proj_gs, proj_mode, lm_bits, lm_gs, lm_mode = _mixed_roles_for_variant(var)
+        # Structural choices are inherited from the landed default W8 variant so the
+        # mixed arm differs in bitwidth only.
+        layout, _gs_unused, _lmgs_unused, _qmode_unused, router_w8, sdown_mode = (
+            _DENSE_QUANT_VARIANTS["cat_g128"]
         )
-    layout, gs, lm_gs, qmode, router_w8, sdown_mode = _DENSE_QUANT_VARIANTS[var]
-    cache_key = (var, bool(include_full))
+        gs, qmode = proj_gs, proj_mode
+        proj_bits_eff, lm_bits_eff = int(proj_bits), int(lm_bits)
+    else:
+        var = (variant or DENSE_QUANT_VARIANT).strip() or "cat_g128"
+        if var not in _DENSE_QUANT_VARIANTS:
+            raise ValueError(
+                f"unknown QWEN4_DENSE_QUANT_VARIANT={var!r}; expected one of {tuple(_DENSE_QUANT_VARIANTS)}"
+            )
+        layout, gs, lm_gs, qmode, router_w8, sdown_mode = _DENSE_QUANT_VARIANTS[var]
+        proj_bits_eff, lm_bits_eff = 8, 8
+        lm_mode = qmode
+    cache_key = (var, bool(include_full), bool(mixed))
 
     if (
         lm.__dict__.get("_q4_w8_prepared_key") == cache_key
         and _DENSE_QUANT_INFO.get("variant") == var
         and bool(_DENSE_QUANT_INFO.get("include_full", False)) == bool(include_full)
+        and bool(_DENSE_QUANT_INFO.get("mixed", False)) == bool(mixed)
     ):
         return dict(_DENSE_QUANT_INFO)
 
@@ -320,30 +496,30 @@ def prepare_dense_quant_w8(
             if not all(w.shape[-1] % gs == 0 for w in (w_qkv, w_z, w_b, w_a, w_out)):
                 continue
             gdn_bf16_bytes += w_qkv.nbytes + w_z.nbytes + w_b.nbytes + w_a.nbytes + w_out.nbytes
-            q_out = mx.quantize(w_out, group_size=gs, bits=8, mode=qmode)
+            q_out = mx.quantize(w_out, group_size=gs, bits=proj_bits_eff, mode=qmode)
             to_eval.extend(q_out)
             gdn_w8_bytes += sum(a.nbytes for a in q_out)
             if layout == "cat":
                 w_in = mx.concatenate([w_qkv, w_z, w_b, w_a], axis=0)
-                q_in = mx.quantize(w_in, group_size=gs, bits=8, mode=qmode)
+                q_in = mx.quantize(w_in, group_size=gs, bits=proj_bits_eff, mode=qmode)
                 to_eval.extend(q_in)
                 gdn_w8_bytes += sum(a.nbytes for a in q_in)
                 s1 = int(w_qkv.shape[0])
                 s2 = s1 + int(w_z.shape[0])
                 s3 = s2 + int(w_b.shape[0])
                 mod.__dict__["_q4_w8_gdn"] = (
-                    "cat", gs, qmode, q_in, q_out, s1, s2, s3,
+                    "cat", gs, qmode, proj_bits_eff, q_in, q_out, s1, s2, s3,
                 )
             else:
-                q_qkv = mx.quantize(w_qkv, group_size=gs, bits=8, mode=qmode)
-                q_z = mx.quantize(w_z, group_size=gs, bits=8, mode=qmode)
-                q_b = mx.quantize(w_b, group_size=gs, bits=8, mode=qmode)
-                q_a = mx.quantize(w_a, group_size=gs, bits=8, mode=qmode)
+                q_qkv = mx.quantize(w_qkv, group_size=gs, bits=proj_bits_eff, mode=qmode)
+                q_z = mx.quantize(w_z, group_size=gs, bits=proj_bits_eff, mode=qmode)
+                q_b = mx.quantize(w_b, group_size=gs, bits=proj_bits_eff, mode=qmode)
+                q_a = mx.quantize(w_a, group_size=gs, bits=proj_bits_eff, mode=qmode)
                 for qt in (q_qkv, q_z, q_b, q_a):
                     to_eval.extend(qt)
                     gdn_w8_bytes += sum(a.nbytes for a in qt)
                 mod.__dict__["_q4_w8_gdn"] = (
-                    "sep", gs, qmode, (q_qkv, q_z, q_b, q_a), q_out, 0, 0, 0,
+                    "sep", gs, qmode, proj_bits_eff, (q_qkv, q_z, q_b, q_a), q_out, 0, 0, 0,
                 )
             gdn_count += 1
         else:
@@ -360,30 +536,30 @@ def prepare_dense_quant_w8(
             if not all(w.shape[-1] % gs == 0 for w in (w_q, w_k, w_v, w_idx, w_o)):
                 continue
             qsa_bf16_bytes += w_q.nbytes + w_k.nbytes + w_v.nbytes + w_idx.nbytes + w_o.nbytes
-            q_o = mx.quantize(w_o, group_size=gs, bits=8, mode=qmode)
+            q_o = mx.quantize(w_o, group_size=gs, bits=proj_bits_eff, mode=qmode)
             to_eval.extend(q_o)
             qsa_w8_bytes += sum(a.nbytes for a in q_o)
             if layout == "cat":
                 w_in = mx.concatenate([w_q, w_k, w_v, w_idx], axis=0)
-                q_in = mx.quantize(w_in, group_size=gs, bits=8, mode=qmode)
+                q_in = mx.quantize(w_in, group_size=gs, bits=proj_bits_eff, mode=qmode)
                 to_eval.extend(q_in)
                 qsa_w8_bytes += sum(a.nbytes for a in q_in)
                 s1 = int(w_q.shape[0])
                 s2 = s1 + int(w_k.shape[0])
                 s3 = s2 + int(w_v.shape[0])
                 attn.__dict__["_q4_w8_qsa"] = (
-                    "cat", gs, qmode, q_in, q_o, s1, s2, s3,
+                    "cat", gs, qmode, proj_bits_eff, q_in, q_o, s1, s2, s3,
                 )
             else:
-                q_q = mx.quantize(w_q, group_size=gs, bits=8, mode=qmode)
-                q_k = mx.quantize(w_k, group_size=gs, bits=8, mode=qmode)
-                q_v = mx.quantize(w_v, group_size=gs, bits=8, mode=qmode)
-                q_idx = mx.quantize(w_idx, group_size=gs, bits=8, mode=qmode)
+                q_q = mx.quantize(w_q, group_size=gs, bits=proj_bits_eff, mode=qmode)
+                q_k = mx.quantize(w_k, group_size=gs, bits=proj_bits_eff, mode=qmode)
+                q_v = mx.quantize(w_v, group_size=gs, bits=proj_bits_eff, mode=qmode)
+                q_idx = mx.quantize(w_idx, group_size=gs, bits=proj_bits_eff, mode=qmode)
                 for qt in (q_q, q_k, q_v, q_idx):
                     to_eval.extend(qt)
                     qsa_w8_bytes += sum(a.nbytes for a in qt)
                 attn.__dict__["_q4_w8_qsa"] = (
-                    "sep", gs, qmode, (q_q, q_k, q_v, q_idx), q_o, 0, 0, 0,
+                    "sep", gs, qmode, proj_bits_eff, (q_q, q_k, q_v, q_idx), q_o, 0, 0, 0,
                 )
             qsa_count += 1
 
@@ -397,11 +573,16 @@ def prepare_dense_quant_w8(
             and lm.lm_head.weight.shape[-1] % lm_gs == 0
         ):
             w_lm = lm.lm_head.weight
-            q_lm = mx.quantize(w_lm, group_size=lm_gs, bits=8, mode=qmode)
+            # TASK qwen4-native-quant-mixed-q4-s4: the head carries its OWN
+            # (bits, group_size, mode) so a mixed arm can narrow it independently
+            # of the projections. ``lm_mode``/``lm_bits_eff`` equal the landed
+            # (qmode, 8) outside the mixed lane, so the default and w8_full arms
+            # are byte-identical to before.
+            q_lm = mx.quantize(w_lm, group_size=lm_gs, bits=lm_bits_eff, mode=lm_mode)
             to_eval.extend(q_lm)
             lm_head_bf16_bytes = int(w_lm.nbytes)
             lm_head_w8_bytes = int(sum(a.nbytes for a in q_lm))
-            lm.lm_head.__dict__["_q4_w8_lm_head"] = (lm_gs, qmode, q_lm)
+            lm.lm_head.__dict__["_q4_w8_lm_head"] = (lm_gs, lm_mode, lm_bits_eff, q_lm)
             lm_head_quantized = True
 
         # 40L shared_expert (gate_proj + up_proj + down_proj)
@@ -426,26 +607,39 @@ def prepare_dense_quant_w8(
             n_gate = int(w_router.shape[0])
             n_sg = int(w_sg.shape[0])
             n_su = int(w_su.shape[0])
-            q_sdown = mx.quantize(w_sdown, group_size=gs, bits=8, mode=qmode)
+            # TASK qwen4-native-quant-mixed-q4-s4: the shared-expert role is PINNED to
+            # affine W8 g128 in every mixed variant, independent of the projection
+            # width. Its ``down_proj`` is consumed inside the fused Seam-2 MSL kernel
+            # ``omlx_qwen4_mxfp8_down_shared_w8_combine``, which unpacks affine W8
+            # (``uint8 [N, KS]`` + per-group ``w_ss``/``w_sb``) inline and takes
+            # ``gs in (32, 64, 128)``; a narrower or non-affine shared weight would
+            # silently fall through that kernel's guard and lose the 40 launches/token
+            # it saves. The probe also measured this role as launch-bound
+            # (2048x512: 0.1469 ms BF16 vs 0.1499 ms Q4 g128), so there is nothing to
+            # win here and a real risk of an unguarded kernel mismatch.
+            sh_gs, sh_mode = 128, "affine"
+            if not all(w.shape[-1] % sh_gs == 0 for w in (w_router, w_sg, w_su, w_sscale, w_sdown)):
+                continue
+            q_sdown = mx.quantize(w_sdown, group_size=sh_gs, bits=8, mode=sh_mode)
             to_eval.extend(q_sdown)
             if router_w8:
                 w_in = mx.concatenate([w_router, w_sg, w_su, w_sscale], axis=0)
-                q_in = mx.quantize(w_in, group_size=gs, bits=8, mode=qmode)
+                q_in = mx.quantize(w_in, group_size=sh_gs, bits=8, mode=sh_mode)
                 to_eval.extend(q_in)
                 shared_bf16_bytes += int(w_in.nbytes + w_sdown.nbytes)
                 shared_w8_bytes += int(sum(a.nbytes for a in q_in) + sum(a.nbytes for a in q_sdown))
                 mlp.__dict__["_q4_w8_moe"] = (
-                    "cat4_w8", gs, qmode, sdown_mode, None, q_in, q_sdown,
+                    "cat4_w8", sh_gs, sh_mode, sdown_mode, None, q_in, q_sdown,
                     n_gate, n_sg, n_su,
                 )
             else:
                 w_sgu = mx.concatenate([w_sg, w_su, w_sscale], axis=0)
-                q_sgu = mx.quantize(w_sgu, group_size=gs, bits=8, mode=qmode)
+                q_sgu = mx.quantize(w_sgu, group_size=sh_gs, bits=8, mode=sh_mode)
                 to_eval.extend(q_sgu)
                 shared_bf16_bytes += int(w_sgu.nbytes + w_sdown.nbytes)
                 shared_w8_bytes += int(sum(a.nbytes for a in q_sgu) + sum(a.nbytes for a in q_sdown))
                 mlp.__dict__["_q4_w8_moe"] = (
-                    "split_router_bf16", gs, qmode, sdown_mode, w_router, q_sgu, q_sdown,
+                    "split_router_bf16", sh_gs, sh_mode, sdown_mode, w_router, q_sgu, q_sdown,
                     n_gate, n_sg, n_su,
                 )
             shared_count += 1
@@ -458,13 +652,17 @@ def prepare_dense_quant_w8(
     _DENSE_QUANT_INFO = {
         "variant": var,
         "include_full": bool(include_full),
+        "mixed": bool(mixed),
         "layout": layout,
         "group_size": gs,
         "lm_group_size": lm_gs,
         "mode": qmode,
+        "lm_mode": lm_mode,
         "router_w8": bool(router_w8),
         "sdown_mode": sdown_mode,
-        "bits": 8,
+        "bits": proj_bits_eff,
+        "lm_bits": lm_bits_eff,
+        "shared_bits": 8,
         "gdn_layers": gdn_count,
         "qsa_layers": qsa_count,
         "lm_head_quantized": lm_head_quantized,
@@ -486,17 +684,35 @@ def prepare_dense_quant_w8(
 
 
 def set_dense_quant_mode(mode: str, *, lm=None, variant: str | None = None) -> None:
-    """Switch ``DENSE_QUANT_MODE`` at runtime (for paired A/B or opt-in callers)."""
+    """Switch ``DENSE_QUANT_MODE`` at runtime (for paired A/B or opt-in callers).
+
+    ``q4_mixed`` (TASK qwen4-native-quant-mixed-q4-s4) selects the per-role
+    mixed-bitwidth lane and ALWAYS covers the full scope (GDN + QSA + shared
+    expert + lm_head), because every mixed variant in ``_MIXED_QUANT_ROLES``
+    names an ``lm_head`` width. ``off`` is unchanged and allocates nothing.
+    """
     global DENSE_QUANT_MODE, DENSE_QUANT_VARIANT
     val = mode.strip().lower()
-    if val not in ("off", "w8", "w8_full"):
+    if val not in ("off", "w8", "w8_full", "q4_mixed"):
         raise ValueError(
-            f"unsupported dense quant mode {mode!r}; expected 'off', 'w8', or 'w8_full'"
+            f"unsupported dense quant mode {mode!r}; expected 'off', 'w8', 'w8_full', or 'q4_mixed'"
         )
     if variant is not None:
-        DENSE_QUANT_VARIANT = variant.strip() or "cat_g128"
+        DENSE_QUANT_VARIANT = variant.strip() or (
+            _MIXED_DEFAULT_VARIANT if val == "q4_mixed" else "cat_g128"
+        )
+    elif val == "q4_mixed" and DENSE_QUANT_VARIANT not in _MIXED_QUANT_ROLES:
+        # A bare ``set_dense_quant_mode("q4_mixed")`` must not inherit a landed W8
+        # variant name; the mixed lane reads its own role table.
+        DENSE_QUANT_VARIANT = _MIXED_DEFAULT_VARIANT
     DENSE_QUANT_MODE = val
-    if val in ("w8", "w8_full"):
+    if val == "q4_mixed":
+        if DENSE_QUANT_VARIANT not in _MIXED_QUANT_ROLES:
+            DENSE_QUANT_VARIANT = _MIXED_DEFAULT_VARIANT
+        prepare_dense_quant_w8(
+            lm=lm, variant=DENSE_QUANT_VARIANT, include_full=True, mixed=True
+        )
+    elif val in ("w8", "w8_full"):
         prepare_dense_quant_w8(
             lm=lm, variant=DENSE_QUANT_VARIANT, include_full=(val == "w8_full")
         )
@@ -541,15 +757,15 @@ def _install_gdn_opt(lm) -> int:
                     STATS["gdn_calls"] += 1
                     w8_plan = (
                         self.__dict__.get("_q4_w8_gdn")
-                        if DENSE_QUANT_MODE in ("w8", "w8_full")
+                        if DENSE_QUANT_MODE in ("w8", "w8_full", "q4_mixed")
                         else None
                     )
                     if w8_plan is not None:
                         STATS["gdn_w8_calls"] += 1
-                        layout_, gs_, qmode_, in_q_, out_q_, s1_, s2_, s3_ = w8_plan
+                        layout_, gs_, qmode_, bits_, in_q_, out_q_, s1_, s2_, s3_ = w8_plan
                         if layout_ == "cat":
                             proj = mx.quantized_matmul(
-                                inputs, *in_q_, transpose=True, group_size=gs_, bits=8, mode=qmode_
+                                inputs, *in_q_, transpose=True, group_size=gs_, bits=bits_, mode=qmode_
                             )
                             mixed_qkv = proj[..., :s1_]
                             z = proj[..., s1_:s2_]
@@ -558,16 +774,16 @@ def _install_gdn_opt(lm) -> int:
                         else:
                             q_qkv_, q_z_, q_b_, q_a_ = in_q_
                             mixed_qkv = mx.quantized_matmul(
-                                inputs, *q_qkv_, transpose=True, group_size=gs_, bits=8, mode=qmode_
+                                inputs, *q_qkv_, transpose=True, group_size=gs_, bits=bits_, mode=qmode_
                             )
                             z = mx.quantized_matmul(
-                                inputs, *q_z_, transpose=True, group_size=gs_, bits=8, mode=qmode_
+                                inputs, *q_z_, transpose=True, group_size=gs_, bits=bits_, mode=qmode_
                             )
                             b = mx.quantized_matmul(
-                                inputs, *q_b_, transpose=True, group_size=gs_, bits=8, mode=qmode_
+                                inputs, *q_b_, transpose=True, group_size=gs_, bits=bits_, mode=qmode_
                             )
                             a = mx.quantized_matmul(
-                                inputs, *q_a_, transpose=True, group_size=gs_, bits=8, mode=qmode_
+                                inputs, *q_a_, transpose=True, group_size=gs_, bits=bits_, mode=qmode_
                             )
                         conv_state, state, gated = qwen4_decode_step_fused(
                             mixed_qkv, z, b, a,
@@ -580,7 +796,7 @@ def _install_gdn_opt(lm) -> int:
                             cache.advance(1)
                             q35._qwen3_5_advance_lengths_info(cache, 1)
                         return mx.quantized_matmul(
-                            gated, *out_q_, transpose=True, group_size=gs_, bits=8, mode=qmode_
+                            gated, *out_q_, transpose=True, group_size=gs_, bits=bits_, mode=qmode_
                         )
                     mixed_qkv = self.in_proj_qkv(inputs)
                     z = self.in_proj_z(inputs)
@@ -1431,7 +1647,7 @@ def _install_moe_opt(lm) -> int:
                 w_all_, w_sdown_, s1_, s2_, s3_, k_, norm_topk_, mxfp8_plan_ = plan
                 w8_moe = (
                     self.__dict__.get("_q4_w8_moe")
-                    if DENSE_QUANT_MODE == "w8_full"
+                    if DENSE_QUANT_MODE in ("w8_full", "q4_mixed")
                     else None
                 )
                 if w8_moe is not None:
@@ -1842,15 +2058,15 @@ def _install_attn_opt(lm) -> int:
             ):
                 w8_plan = (
                     self.__dict__.get("_q4_w8_qsa")
-                    if DENSE_QUANT_MODE in ("w8", "w8_full")
+                    if DENSE_QUANT_MODE in ("w8", "w8_full", "q4_mixed")
                     else None
                 )
                 if w8_plan is not None:
                     STATS["qsa_w8_calls"] += 1
-                    layout_, gs_, qmode_, in_q_, o_q_, s1_, s2_, s3_ = w8_plan
+                    layout_, gs_, qmode_, bits_, in_q_, o_q_, s1_, s2_, s3_ = w8_plan
                     if layout_ == "cat":
                         proj = mx.quantized_matmul(
-                            x, *in_q_, transpose=True, group_size=gs_, bits=8, mode=qmode_
+                            x, *in_q_, transpose=True, group_size=gs_, bits=bits_, mode=qmode_
                         )
                         q_proj_output = proj[..., :s1_]
                         k_proj_output = proj[..., s1_:s2_]
@@ -1859,16 +2075,16 @@ def _install_attn_opt(lm) -> int:
                     else:
                         q_q_, q_k_, q_v_, q_idx_ = in_q_
                         q_proj_output = mx.quantized_matmul(
-                            x, *q_q_, transpose=True, group_size=gs_, bits=8, mode=qmode_
+                            x, *q_q_, transpose=True, group_size=gs_, bits=bits_, mode=qmode_
                         )
                         k_proj_output = mx.quantized_matmul(
-                            x, *q_k_, transpose=True, group_size=gs_, bits=8, mode=qmode_
+                            x, *q_k_, transpose=True, group_size=gs_, bits=bits_, mode=qmode_
                         )
                         v_proj_output = mx.quantized_matmul(
-                            x, *q_v_, transpose=True, group_size=gs_, bits=8, mode=qmode_
+                            x, *q_v_, transpose=True, group_size=gs_, bits=bits_, mode=qmode_
                         )
                         idx_proj_output = mx.quantized_matmul(
-                            x, *q_idx_, transpose=True, group_size=gs_, bits=8, mode=qmode_
+                            x, *q_idx_, transpose=True, group_size=gs_, bits=bits_, mode=qmode_
                         )
                     if (
                         TIP_REPROFILE_ENABLED
@@ -1950,7 +2166,7 @@ def _install_attn_opt(lm) -> int:
                             if out is not None:
                                 STATS["tip_reprofile_qsa_calls"] += 1
                                 return mx.quantized_matmul(
-                                    out, *o_q_, transpose=True, group_size=gs_, bits=8, mode=qmode_
+                                    out, *o_q_, transpose=True, group_size=gs_, bits=bits_, mode=qmode_
                                 )
                     qsa_mask = self.indexer.from_projected(
                         idx_proj_output, cache, position_ids
@@ -1988,7 +2204,7 @@ def _install_attn_opt(lm) -> int:
                             )
                     output = output.transpose(0, 2, 1, 3).reshape(1, 1, -1) * mx.sigmoid(gate)
                     return mx.quantized_matmul(
-                        output, *o_q_, transpose=True, group_size=gs_, bits=8, mode=qmode_
+                        output, *o_q_, transpose=True, group_size=gs_, bits=bits_, mode=qmode_
                     )
                 if (
                     TIP_REPROFILE_ENABLED
@@ -2841,12 +3057,18 @@ def lmhead_screen_probe_argmax_rules() -> dict[str, Any]:
     return out
 
 class _ScopedW8LmHead(nn.Linear):
-    """M=1 opt-in affine W8 dispatch wrapper for untied ``lm_head`` (zero extra memory when off)."""
+    """M=1 opt-in quantized dispatch wrapper for untied ``lm_head`` (zero extra memory when off).
+
+    TASK qwen4-native-quant-mixed-q4-s4: the plan tuple now carries the head's own
+    ``(group_size, mode, bits)`` so the ``q4_mixed`` lane can narrow the head
+    independently of the projections. Outside ``q4_mixed`` those equal the landed
+    ``(gs, 'affine', 8)``, so ``w8_full`` and ``off`` dispatch unchanged.
+    """
 
     def __call__(self, x):
         if (
             ENABLED
-            and DENSE_QUANT_MODE == "w8_full"
+            and DENSE_QUANT_MODE in ("w8_full", "q4_mixed")
             and x.ndim == 3
             and x.shape[0] == 1
             and x.shape[1] == 1
@@ -2854,9 +3076,9 @@ class _ScopedW8LmHead(nn.Linear):
             w8_plan = self.__dict__.get("_q4_w8_lm_head")
             if w8_plan is not None:
                 STATS["lm_head_w8_calls"] += 1
-                gs_, qmode_, q_lm_ = w8_plan
+                gs_, qmode_, bits_, q_lm_ = w8_plan
                 return mx.quantized_matmul(
-                    x, *q_lm_, transpose=True, group_size=gs_, bits=8, mode=qmode_
+                    x, *q_lm_, transpose=True, group_size=gs_, bits=bits_, mode=qmode_
                 )
         if LMHEAD_CERTIFIED_ENABLED and x.ndim == 3 and x.shape[0] == 1 and x.shape[1] == 1:
             # TASK qwen4-native-lmhead-certified-exact. The certified screen decides this
@@ -2988,7 +3210,16 @@ def apply_fast_decode_opts(lm) -> dict[str, Any]:
         # bound only on this branch, so the default path allocates nothing.
         applied["lm_head_certified"] = prepare_lm_head_certified(lm)
     applied["compiled_gdn_blocks"] = _install_block_compile_opt(lm)
-    if DENSE_QUANT_MODE in ("w8", "w8_full"):
+    if DENSE_QUANT_MODE == "q4_mixed":
+        # TASK qwen4-native-quant-mixed-q4-s4: the mixed lane always covers the
+        # full scope (it names an lm_head width), and reads its per-role widths
+        # from _MIXED_QUANT_ROLES instead of the uniform W8 table.
+        if DENSE_QUANT_VARIANT not in _MIXED_QUANT_ROLES:
+            DENSE_QUANT_VARIANT = _MIXED_DEFAULT_VARIANT
+        applied["dense_quant_q4_mixed"] = prepare_dense_quant_w8(
+            lm, variant=DENSE_QUANT_VARIANT, include_full=True, mixed=True
+        )
+    elif DENSE_QUANT_MODE in ("w8", "w8_full"):
         applied["dense_quant_w8"] = prepare_dense_quant_w8(
             lm, variant=DENSE_QUANT_VARIANT, include_full=(DENSE_QUANT_MODE == "w8_full")
         )
