@@ -1252,3 +1252,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-12-06T12:52:52Z campaign-merge **qwen4-native-quant-mixed-q4-s4** [ENABLE] gate=PASS suite_tpot_ms 6.36->5.957 — Opt-in per-role mixed-bitwidth dense quantization (QWEN4_DENSE_QUANT=q4_mixed, default off, q6proj_q4lm = Q6 g128 projections + Q4 g128 lm_head) cuts 5-block pa
 
 - 2026-12-06T15:46:26Z campaign-merge **qwen4-q4mixed-layer-ab** [STOP] gate=PASS layer_b_probe_pass_count 1.0->5.0 — Full 5-probe Layer B + 5-prompt Layer A confirmation of the merged q4_mixed q6proj_q4lm candidate PASSES at the w8_full bar's own standard (5/5 retrieval, 0 lea
+
+- 2026-12-06T16:23:40Z campaign-merge **qwen4-quant-hc-polish** [ENABLE] gate=PASS suite_tpot_ms 5.922->5.85 — Opt-in quantized-weight HC megakernel (QWEN4_OPT_HC_QUANT, W8 g64, default off) cuts paired suite_tpot_ms 5.922 -> 5.850 ms (-1.23%, 5/5 blocks) with every case
