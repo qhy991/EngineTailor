@@ -1244,3 +1244,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-12-06T00:19:50Z campaign-merge **qwen4-native-gdn-qsa-fusion** [STOP] gate=n/a suite_tpot_ms 8.754->8.754 — STOP (infrastructure gateway outage exhausted ~100/120 min wall box before live GPU profiling; zero source edits; NOT a scientific direction closure). Completed
 
 - 2026-12-06T03:34:32Z campaign-merge **qwen4-native-tip-reprofile-graph** [ENABLE] gate=PASS suite_tpot_ms 8.773->8.46 — Fresh M5 Ultra Metal System Trace at tip f9630789 closes the expired GPU-drain ceiling (99.19-99.25% GPU busy, ~46 CBs/tok, <=8.5 us drain/host-late) and prices
+
+- 2026-12-06T06:45:55Z campaign-merge **qwen4-native-quant-full-w8** [ENABLE] gate=PASS suite_tpot_ms 8.445->6.364 — Opt-in full-dense M=1 affine W8 quantization (QWEN4_DENSE_QUANT=w8_full, default off, cat_g128) extending Stage-2 GDN+QSA W8 to untied lm_head (1.017 -> 0.524 G
