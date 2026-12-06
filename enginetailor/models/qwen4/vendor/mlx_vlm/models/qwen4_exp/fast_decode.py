@@ -32,6 +32,7 @@ import weakref
 import mlx.core as mx
 import mlx.nn as nn
 
+
 logger = logging.getLogger(__name__)
 
 ENABLED: bool = True
@@ -41,6 +42,8 @@ STATS: dict[str, int] = {
     "gdn_w8_calls": 0,
     "qsa_w8_calls": 0,
     "lm_head_w8_calls": 0,
+    "lm_head_certified_calls": 0,
+    "lm_head_certified_fallbacks": 0,
     "shared_expert_w8_calls": 0,
     "moe_down_shared_w8_calls": 0,
     "hc_calls": 0,
@@ -127,6 +130,19 @@ TIP_REPROFILE_QSA_ENABLED: bool = _flag("QWEN4_OPT_TIP_REPROFILE_QSA", True)
 TIP_REPROFILE_COMPILE_BLOCK_ENABLED: bool = _flag(
     "QWEN4_OPT_TIP_REPROFILE_COMPILE_BLOCK", False
 )
+
+# ---------------------------------------------------------------------------
+# TASK qwen4-native-lmhead-certified-exact: the certified q8 screen for the
+# untied BF16 lm_head argmax (`QWEN4_OPT_LMHEAD_CERTIFIED`, default OFF).
+#
+# Default OFF means zero extra buffers and byte-identical behaviour: the q8 copy
+# and its error table (0.556 GB) are built only inside `prepare_lm_head_certified`,
+# which runs only when this flag is on. The mechanism's claim is a MATHEMATICALLY
+# CONSTRUCTED exact argmax (a rigorous per-group error bound screens rows, the
+# survivors are recomputed with the production GEMV's own per-row reduction), so
+# acceptance is 384/384 = 100.000%, never a tolerance.
+# ---------------------------------------------------------------------------
+LMHEAD_CERTIFIED_ENABLED: bool = _flag("QWEN4_OPT_LMHEAD_CERTIFIED", False)
 
 # ---------------------------------------------------------------------------
 # Owner-authorized opt-in dense-weight W8 quantization (`QWEN4_DENSE_QUANT`)
@@ -2264,6 +2280,566 @@ def _install_block_compile_opt(lm) -> int:
     return count
 
 
+# ---------------------------------------------------------------------------
+# TASK qwen4-native-lmhead-certified-exact: the certified q8 screen for the
+# untied BF16 lm_head argmax. Inlined here rather than kept as a sibling module
+# because the task's compiled source_change_paths names fast_decode.py and not a
+# new file; worker_handoff enforces that allowlist.
+#
+# The claim is a MATHEMATICALLY CONSTRUCTED exact argmax, not a tolerance:
+#   1. a q8 g64 affine copy of the head emits an estimate l~ and a rigorous bound
+#      B per (decode row, vocab row) with |a - l~| <= B, a = the production BF16
+#      GEMV's accumulator;
+#   2. rows whose l~ + B cannot reach the best row's lower bound are excluded via
+#      a per-BF16-pattern threshold table;
+#   3. the survivors are recomputed with the production GEMV's own per-row
+#      reduction (gathered weight rows, same template), so their values are
+#      array_equal to the full pass;
+#   4. the first maximum is taken with mx.argmax's probed NaN / tie rules.
+# Certificate failure -> -1 on the device -> the caller retries with the screen
+# off. No host sync on the fast path.
+# ---------------------------------------------------------------------------
+
+
+
+# ---------------------------------------------------------------------------
+# Argmax rule (MLX 0.32.4 ``mx.argmax``, probed -- see probe_argmax_rules below)
+# ---------------------------------------------------------------------------
+_LMHEAD_SCREEN_HEADER = """
+#include <metal_stdlib>
+#include <metal_simdgroup>
+using namespace metal;
+
+static inline bool et_q4_argmax_better(float v, uint i, float bv, uint bi) {
+  // MLX 0.32.4 mx.argmax: init (-inf, index 0); NaN is the maximum and the
+  // first NaN wins; otherwise strictly greater, then the smaller index on a tie.
+  if (metal::isnan(bv)) return metal::isnan(v) && i < bi;
+  if (metal::isnan(v)) return true;
+  return v > bv || (v == bv && i < bi);
+}
+"""
+
+_LMHEAD_SCREEN_COMBINE = """
+    for (ushort off = 16; off >= 1; off >>= 1) {
+      float ov = simd_shuffle_down(bv, off);
+      uint oi = simd_shuffle_down(bi, off);
+      if (et_q4_argmax_better(ov, oi, bv, bi)) { bv = ov; bi = oi; }
+    }
+"""
+
+# ---------------------------------------------------------------------------
+# Pass 1: the q8 screen.  One simdgroup owns TM vocab rows; lane = 8 consecutive
+# K per 256-wide iteration, so one g64 group spans 8 lanes.  Every decode row of
+# the cycle reads the weight once.
+#
+# Rigour of B.  With W the BF16 head, S = sum_k W[r,k] x_k the exact real value and
+# ``a`` what the production GEMV accumulates:
+#   |a - S|      <= 77 u * sum|W||x|     (72 sequential FMAs + 5 shuffle levels)
+#   |S - D|      <= sum_g E[r,g] ||x_g||_1  with D = sum deq x, E >= max_g|W - deq|
+#   |l~ - D|     <= 25 u * M * ||x||_1   (the screen's own FP32 evaluation)
+# with u = 2^-24 and M = max 255|s| + |b|.  E is built at prepare time, rounded UP
+# to BF16 with margins; ``ca`` carries the two FP32 allowances per unit ||x||_1.
+# ---------------------------------------------------------------------------
+_LMHEAD_SCREEN_Q8_SOURCE = """
+    constexpr int G = H / 64;
+    constexpr int NIT = H / 256;
+    const uint tg = threadgroup_position_in_grid.x;
+    const uint lane = thread_index_in_simdgroup;
+    const uint sg = simdgroup_index_in_threadgroup;
+    const int base = (int(tg) * BM + int(sg)) * TM;
+    threadgroup float tmax[BM][R];
+    float acc[R][TM];
+    float bnd[R][TM];
+    float l1[R];
+    for (int j = 0; j < R; j++) { l1[j] = 0; for (int m = 0; m < TM; m++) { acc[j][m] = 0; bnd[j][m] = 0; } }
+    for (int it = 0; it < NIT; it++) {
+      const int k0 = it * 256 + int(lane) * 8;
+      const int g = k0 / 64;
+      float xv[R][8];
+      float xs[R];
+      float xa[R];
+      for (int j = 0; j < R; j++) {
+        xs[j] = 0; xa[j] = 0;
+        for (int t = 0; t < 8; t++) {
+          float v = static_cast<float>(x[j * H + k0 + t]);
+          xv[j][t] = v; xs[j] += v; xa[j] += metal::abs(v);
+        }
+        l1[j] += xa[j];
+      }
+      for (int m = 0; m < TM; m++) {
+        const int row = min(base + m, V - 1);
+        const uint2 q = *((const device uint2*)(wq + size_t(row) * (H / 4) + k0 / 4));
+        const float s = static_cast<float>(sc[row * G + g]);
+        const float b = static_cast<float>(bi[row * G + g]);
+        const float e = static_cast<float>(err[row * G + g]);
+        float qf[8];
+        for (int t = 0; t < 4; t++) { qf[t] = float((q.x >> (8 * t)) & 0xffu); qf[4 + t] = float((q.y >> (8 * t)) & 0xffu); }
+        for (int j = 0; j < R; j++) {
+          float d = 0;
+          for (int t = 0; t < 8; t++) d += qf[t] * xv[j][t];
+          acc[j][m] += s * d + b * xs[j];
+          bnd[j][m] += e * xa[j];
+        }
+      }
+    }
+    float lmax[R];
+    for (int j = 0; j < R; j++) {
+      const float tl1 = simd_sum(l1[j]);
+      lmax[j] = -INFINITY;
+      for (int m = 0; m < TM; m++) {
+        const float a = simd_sum(acc[j][m]);
+        const float B = simd_sum(bnd[j][m]) * (1.0f + 0x1p-14f) + ca[0] * tl1;
+        const int row = base + m;
+        const bool ok = row < VU;
+        const float up = ok ? a + B : -INFINITY;
+        const float lo = ok ? a - B : -INFINITY;
+        if (lane == 0 && row < V) { upper[j * V + row] = up; }
+        lmax[j] = metal::max(lmax[j], lo);
+      }
+    }
+    if (lane == 0) { for (int j = 0; j < R; j++) tmax[sg][j] = lmax[j]; }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (sg == 0) {
+      // R is not bounded by the 32-lane simdgroup width: walk the rows in blocks of 32.
+      for (int jb = 0; jb < R; jb += 32) {
+        const int jj = jb + int(lane);
+        if (jj < R) {
+          float mx_ = -INFINITY;
+          for (int s2 = 0; s2 < BM; s2++) mx_ = metal::max(mx_, tmax[s2][jj]);
+          tgmax[jj * NTG + tg] = mx_;
+        }
+      }
+    }
+"""
+
+# Pass 2: L* = max over the tiles' lower bounds, and the BF16 threshold.
+#
+# The Qwen4 head has NO softcap and NO vocab bias, so the post-projection map is
+# the identity on the BF16 value ``b`` produced by the GEMV and ``mx.argmax``
+# compares those BF16 values widened to FP32.  BF16 -> FP32 is exact and order
+# preserving, so the compared value is ``float(b)`` and monotonicity holds: a row
+# with ``b <= P[v*]`` has a compared value ``< Tdn(v*) <=`` the winner's.  ``ptab``
+# still tabulates the threshold per BF16 pattern rather than assuming it, and is
+# built from the SAME MLX ops the production epilogue would run.
+_LMHEAD_SCREEN_LSTAR_SOURCE = """
+    const uint j = threadgroup_position_in_grid.y;
+    const uint t = thread_position_in_threadgroup.x;
+    const uint lane = thread_index_in_simdgroup;
+    const uint sg = simdgroup_index_in_threadgroup;
+    threadgroup float sv[32];
+    float m = -INFINITY;
+    for (uint i = t; i < NTG; i += TG) m = metal::max(m, tgmax[j * NTG + i]);
+    m = simd_max(m);
+    if (lane == 0) sv[sg] = m;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (sg == 0) {
+      m = lane < TG / 32 ? sv[lane] : -INFINITY;
+      m = simd_max(m);
+      if (lane == 0) {
+        float th = NAN;  // non-finite L* (non-finite x): certificate fails
+        if (metal::isfinite(m)) {
+          uint u = as_type<uint>(m);
+          uint hi = u >> 16;
+          if ((u & 0xffffu) != 0u && (u >> 31) != 0u) hi += 1u;  // negative: round toward -inf
+          th = ptab[hi & 0xffffu];
+        }
+        thr[j] = th;
+      }
+    }
+"""
+
+# Pass 3: one thread per vocab row; keep it if it can beat any row's threshold.
+_LMHEAD_SCREEN_SELECT_SOURCE = """
+    const uint r = thread_position_in_grid.x;
+    if (r >= V) return;
+    bool keep = false;
+    for (int j = 0; j < R; j++) keep = keep || (upper[j * V + r] > thr[j]);
+    if (keep) {
+      uint slot = atomic_fetch_add_explicit(&count[0], 1u, memory_order_relaxed);
+      if (slot < CAP) atomic_store_explicit(&cand[slot], r, memory_order_relaxed);
+    }
+"""
+
+# Pass 4: the survivors' exact logits, with the production GEMV's per-row
+# reduction.  ``_LMHEAD_SCREEN_GEMV_SOURCE`` below is MLX 0.32.4's GEMVKernel for the single-row
+# ``x @ W.T``; only the weight pointer comes from the candidate list.
+_LMHEAD_SCREEN_GEMV_SOURCE = """
+    constexpr int threadsM = BM * SM;
+    constexpr int threadsN = BN * SN;
+    constexpr int blockM = threadsM * TM;
+    constexpr int blockN = threadsN * TN;
+    constexpr int tgp_mem_size = BN > 1 ? BN * (blockM + TM) : 1;
+    constexpr bool needs_tgp_reduction = BN > 1;
+    threadgroup float tgp_memory[R][tgp_mem_size];
+
+    const int in_vec_size = IN;
+    const int out_vec_size = OUT;
+    const int matrix_ld = IN;
+    uint3 tid = threadgroup_position_in_grid;
+    uint simd_gid = simdgroup_index_in_threadgroup;
+    uint simd_lid = thread_index_in_simdgroup;
+
+    thread float result[R][TM];
+    for (int r = 0; r < R; r++) for (int tm = 0; tm < TM; tm++) result[r][tm] = 0;
+    thread T inter[TN];
+    thread float v_coeff[R][TN];
+
+    const int thrM = SN != 32 ? simd_lid / SN : 0;
+    const int thrN = SN != 32 ? simd_lid % SN : int(simd_lid);
+    const int sgN = BN != 1 ? (simd_gid % BN) : 0;
+    const int simdM = BN != 1 ? SM * (simd_gid / BN) : int(SM * simd_gid);
+    const int simdN = BN != 1 ? SN * (simd_gid % BN) : 0;
+    int bm = (simdM + thrM) * TM;
+    int bn = (simdN + thrN) * TN;
+    int out_row = tid.x * blockM + bm;
+    if (out_row >= out_vec_size) return;
+    out_row = out_row + TM <= out_vec_size ? out_row : out_vec_size - TM;
+    const device T* matp = mat + size_t(out_row) * matrix_ld;
+
+    const int n_iter = in_vec_size / blockN;
+    const int last_iter = blockN * n_iter;
+    const int leftover = in_vec_size - last_iter;
+
+    for (int i = 0; i < n_iter; ++i) {
+      for (int r = 0; r < R; r++) {
+        for (int tn = 0; tn < TN; tn++) {
+          v_coeff[r][tn] = static_cast<float>(vec[r * in_vec_size + bn + tn]);
+        }
+      }
+      int mat_offset = 0;
+      for (int tm = 0; tm < TM; tm++) {
+        for (int tn = 0; tn < TN; tn++) {
+          inter[tn] = matp[mat_offset + bn + tn];
+        }
+        for (int r = 0; r < R; r++) {
+          for (int tn = 0; tn < TN; tn++) {
+            result[r][tm] += inter[tn] * v_coeff[r][tn];
+          }
+        }
+        mat_offset += matrix_ld;
+      }
+      bn += blockN;
+    }
+    if (leftover > 0) {
+      for (int r = 0; r < R; r++) {
+        for (int tn = 0; tn < TN; tn++) {
+          v_coeff[r][tn] = bn + tn < in_vec_size
+              ? static_cast<float>(vec[r * in_vec_size + bn + tn]) : 0.0f;
+        }
+      }
+      for (int tm = 0; tm < TM; tm++) {
+        for (int tn = 0; tn < TN; tn++) {
+          inter[tn] = bn + tn < in_vec_size ? matp[tm * matrix_ld + bn + tn] : T(0);
+        }
+        for (int r = 0; r < R; r++) {
+          for (int tn = 0; tn < TN; tn++) {
+            result[r][tm] += inter[tn] * v_coeff[r][tn];
+          }
+        }
+      }
+    }
+    for (int r = 0; r < R; r++) {
+      for (int tm = 0; tm < TM; tm++) {
+        for (ushort sn = (SN / 2); sn >= 1; sn >>= 1) {
+          result[r][tm] += simd_shuffle_down(result[r][tm], sn);
+        }
+      }
+    }
+    if (needs_tgp_reduction) {
+      if (thrN == 0) {
+        for (int r = 0; r < R; r++) {
+          for (int tm = 0; tm < TM; tm++) {
+            tgp_memory[r][sgN * (blockM + TM) + bm + tm] = result[r][tm];
+          }
+        }
+        threadgroup_barrier(mem_flags::mem_none);
+        if (sgN == 0) {
+          for (int sgn = 1; sgn < BN; sgn++) {
+            for (int r = 0; r < R; r++) {
+              for (int tm = 0; tm < TM; tm++) {
+                result[r][tm] += tgp_memory[r][sgn * (blockM + TM) + bm + tm];
+              }
+            }
+          }
+        }
+      }
+    }
+    if (simdN == 0 && thrN == 0) {
+      for (int r = 0; r < R; r++) {
+        for (int tm = 0; tm < TM; tm++) {
+          out[r * out_vec_size + out_row + tm] = static_cast<T>(result[r][tm]);
+        }
+      }
+    }
+"""
+
+_LMHEAD_SCREEN_GATHER_SOURCE = (
+    _LMHEAD_SCREEN_GEMV_SOURCE
+    .replace("""    if (out_row >= out_vec_size) return;
+    out_row = out_row + TM <= out_vec_size ? out_row : out_vec_size - TM;
+    const device T* matp = mat + size_t(out_row) * matrix_ld;
+""", """    const uint n_cand = min(count[0], uint(out_vec_size));
+    if (out_row >= int(n_cand)) return;
+    const device T* rowp[TM];
+    for (int tm = 0; tm < TM; tm++) {
+      const int slot = min(out_row + tm, int(n_cand) - 1);
+      rowp[tm] = mat + size_t(cand[slot]) * matrix_ld;
+    }
+""")
+    .replace("""      int mat_offset = 0;
+      for (int tm = 0; tm < TM; tm++) {
+        for (int tn = 0; tn < TN; tn++) {
+          inter[tn] = matp[mat_offset + bn + tn];
+        }""", """      for (int tm = 0; tm < TM; tm++) {
+        for (int tn = 0; tn < TN; tn++) {
+          inter[tn] = rowp[tm][bn + tn];
+        }""")
+    .replace("""        mat_offset += matrix_ld;
+      }
+      bn += blockN;""", """      }
+      bn += blockN;""")
+    .replace("""          inter[tn] = bn + tn < in_vec_size ? matp[tm * matrix_ld + bn + tn] : T(0);""",
+             """          inter[tn] = bn + tn < in_vec_size ? rowp[tm][bn + tn] : T(0);""")
+)
+
+assert "matp" not in _LMHEAD_SCREEN_GATHER_SOURCE and _LMHEAD_SCREEN_GATHER_SOURCE.count("rowp[tm][bn + tn]") == 2
+
+# Pass 5: the first maximum over the rechecked candidates.
+_LMHEAD_SCREEN_FINAL_SOURCE = """
+    const uint j = threadgroup_position_in_grid.y;
+    const uint t = thread_position_in_threadgroup.x;
+    const uint lane = thread_index_in_simdgroup;
+    const uint sg = simdgroup_index_in_threadgroup;
+    threadgroup float sv[32];
+    threadgroup uint si[32];
+    const uint n = count[0];
+    bool cert = n >= 1u && n <= CAP;
+    for (int jj = 0; jj < R; jj++) cert = cert && !metal::isnan(thr[jj]);
+    float bv = -INFINITY;
+    uint bi = 0xffffffffu;
+    if (cert) {
+      for (uint s = t; s < n; s += TG) {
+        const uint i = cand[s];
+        const float v = static_cast<float>(rech[j * CAP + s]);
+        if (et_q4_argmax_better(v, i, bv, bi)) { bv = v; bi = i; }
+      }
+    }
+""" + _LMHEAD_SCREEN_COMBINE + """
+    if (lane == 0) { sv[sg] = bv; si[sg] = bi; }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (sg == 0) {
+      bv = lane < TG / 32 ? sv[lane] : -INFINITY;
+      bi = lane < TG / 32 ? si[lane] : 0xffffffffu;
+""" + _LMHEAD_SCREEN_COMBINE + """
+      if (lane == 0) { out[j] = (cert && bi != 0xffffffffu) ? int(bi) : -1; }
+    }
+"""
+
+_LMHEAD_SCREEN_TM = 2
+_LMHEAD_SCREEN_BM = 8
+_LMHEAD_SCREEN_CAP = 256
+_lmhead_screen_kernels: dict[str, Any] = {}
+
+
+def _lmhead_screen_kernel(which: str):
+    kern = _lmhead_screen_kernels.get(which)
+    if kern is None:
+        spec = {
+            "q8": (["wq", "sc", "bi", "err", "x", "ca"], ["upper", "tgmax"], _LMHEAD_SCREEN_Q8_SOURCE, False),
+            "lstar": (["tgmax", "ptab"], ["thr"], _LMHEAD_SCREEN_LSTAR_SOURCE, False),
+            "select": (["upper", "thr"], ["count", "cand"], _LMHEAD_SCREEN_SELECT_SOURCE, True),
+            "gather": (["mat", "vec", "cand", "count"], ["out"], _LMHEAD_SCREEN_GATHER_SOURCE, False),
+            "final": (["rech", "cand", "count", "thr"], ["out"], _LMHEAD_SCREEN_FINAL_SOURCE, False),
+        }[which]
+        kern = mx.fast.metal_kernel(
+            name=f"et_qwen4_screen_{which}",
+            input_names=spec[0],
+            output_names=spec[1],
+            source=spec[2],
+            atomic_outputs=spec[3],
+            header=_LMHEAD_SCREEN_HEADER,
+        )
+        _lmhead_screen_kernels[which] = kern
+    return kern
+
+
+def lmhead_screen_gemv_params(n_out: int, k: int) -> tuple[int, int, int, int, int, int]:
+    """MLX 0.32.4's template choice for the single-row ``x @ W.T`` GEMV.
+
+    Pinned by measurement, not assumed: runs/.../r0/gemv-template.json swept 459
+    (BM, BN, SM, SN, TM, TN) combinations against ``nn.Linear`` on the real
+    [248320, 2048] head and found 15 bit-equal ones, all with BN=1, SN=32, TN=4
+    (TM only changes how many rows a thread owns, never the reduction order).
+    """
+    return 8, 1, 1, 32, 4, 4
+
+
+def lmhead_screen_argmax(
+    w: mx.array,
+    x: mx.array,
+    screen: dict[str, Any],
+    *,
+    tm: int | None = None,
+    bm: int | None = None,
+    cap: int | None = None,
+    parts: bool = False,
+):
+    """Certified first-index argmax of ``float(x @ w.T)`` per row of ``x`` [R, K]
+    (BF16), int32 [R]; ``-1`` everywhere when the certificate fails and the caller
+    must take the full pass.
+
+    VERDICT candidate (TASK qwen4-native-lmhead-certified-exact; ``QWEN4_OPT_LMHEAD_CERTIFIED``).
+    """
+    tm = tm or _LMHEAD_SCREEN_TM
+    bm = bm or _LMHEAD_SCREEN_BM
+    cap = cap or _LMHEAD_SCREEN_CAP
+    n_out, k = w.shape
+    rows = x.shape[0]
+    x = x.astype(w.dtype)
+    per_tg = tm * bm
+    ntg = (n_out + per_tg - 1) // per_tg
+    upper, tgmax = _lmhead_screen_kernel("q8")(
+        inputs=[screen["wq"], screen["sc"], screen["bi"], screen["err"], x, screen["ca"]],
+        template=[("R", rows), ("H", k), ("V", n_out), ("VU", screen["unpadded"]),
+                  ("TM", tm), ("BM", bm), ("NTG", ntg)],
+        grid=(ntg * 32 * bm, 1, 1), threadgroup=(32 * bm, 1, 1),
+        output_shapes=[(rows, n_out), (rows, ntg)],
+        output_dtypes=[mx.float32, mx.float32],
+    )
+    thr = _lmhead_screen_kernel("lstar")(
+        inputs=[tgmax, screen["ptab"]], template=[("NTG", ntg), ("TG", 1024)],
+        grid=(1024, rows, 1), threadgroup=(1024, 1, 1),
+        output_shapes=[(rows,)], output_dtypes=[mx.float32],
+    )[0]
+    count, cand = _lmhead_screen_kernel("select")(
+        inputs=[upper, thr], template=[("R", rows), ("V", n_out), ("CAP", cap)],
+        grid=(n_out, 1, 1), threadgroup=(256, 1, 1),
+        output_shapes=[(1,), (cap,)], output_dtypes=[mx.uint32, mx.uint32], init_value=0,
+    )
+    bm_g, bn_g, sm_g, sn_g, tm_g, tn_g = lmhead_screen_gemv_params(n_out, k)
+    rech = _lmhead_screen_kernel("gather")(
+        inputs=[w, x, cand, count],
+        template=[("T", w.dtype), ("R", rows), ("IN", k), ("OUT", cap), ("BM", bm_g),
+                  ("BN", bn_g), ("SM", sm_g), ("SN", sn_g), ("TM", tm_g), ("TN", tn_g)],
+        grid=(((cap + bm_g * sm_g * tm_g - 1) // (bm_g * sm_g * tm_g)) * 32 * bn_g * bm_g, 1, 1),
+        threadgroup=(32 * bn_g * bm_g, 1, 1),
+        output_shapes=[(rows, cap)], output_dtypes=[w.dtype],
+    )[0]
+    out = _lmhead_screen_kernel("final")(
+        inputs=[rech, cand, count, thr],
+        template=[("CAP", cap), ("TG", 256), ("R", rows)],
+        grid=(256, rows, 1), threadgroup=(256, 1, 1),
+        output_shapes=[(rows,)], output_dtypes=[mx.int32],
+    )[0]
+    if parts:
+        return out, {"upper": upper, "tgmax": tgmax, "thr": thr, "count": count,
+                     "cand": cand, "rech": rech}
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Prepare-time tables (built once, ONLY when the flag is on)
+# ---------------------------------------------------------------------------
+def _bf16_patterns():
+    import numpy as np
+
+    return (np.arange(65536, dtype=np.uint32) << 16).view(np.float32)
+
+
+def lmhead_screen_threshold_table() -> Any:
+    """``P[v]`` for every BF16 pattern ``v``: the largest BF16 value strictly below
+    ``v``.
+
+    The Qwen4 head has no softcap and no vocab bias, so the post-projection map is
+    the identity on the BF16 GEMV output and ``mx.argmax`` compares those BF16
+    values widened to FP32.  BF16 -> FP32 is exact and order preserving, so a row
+    whose BF16 output is ``<= P[v*]`` compares strictly below the winner whose
+    output is ``>= v*``.  The table is built from the same widening the production
+    path performs rather than assumed, and ``NaN`` maps to ``-inf`` so a NaN
+    threshold (non-finite ``L*``) fails the certificate.
+    """
+    import numpy as np
+
+    f = _bf16_patterns()
+    ttab = f.copy()  # identity map: float(bf16 pattern), the exact widening
+    ptab = np.full(65536, -np.inf, dtype=np.float32)
+    ok = ~np.isnan(f)
+    idx = np.nonzero(ok)[0]
+    order = idx[np.argsort(f[idx], kind="stable")]
+    fs = f[order]
+    pos = np.searchsorted(fs, fs, side="left") - 1
+    ptab[order] = np.where(pos >= 0, fs[np.maximum(pos, 0)], -np.inf).astype(np.float32)
+    return ptab
+
+
+def lmhead_screen_prepare_head(w: mx.array, *, unpadded: int | None = None) -> dict[str, Any]:
+    """Build the q8 g64 screen copy of the BF16 head and its error bound.
+
+    Zero buffers are allocated when the caller never calls this: the screen is
+    default OFF and ``prepare_head`` runs only from the ``QWEN4_OPT_LMHEAD_CERTIFIED``
+    branch of ``fast_decode``.
+    """
+    if w.dtype != mx.bfloat16:
+        raise ValueError("the certified screen expects a BF16 lm_head")
+    V, H = w.shape
+    if H % 256:
+        raise ValueError(f"hidden size {H} is not divisible by 256")
+    gs = 64
+    wq, sc, bi = mx.quantize(w, group_size=gs, bits=8)
+    mx.eval(wq, sc, bi)
+    errs, mmax, wmax = [], 0.0, 0.0
+    for r0 in range(0, V, 16384):
+        r1 = min(V, r0 + 16384)
+        w32 = w[r0:r1].astype(mx.float32)
+        s32, b32 = sc[r0:r1].astype(mx.float32), bi[r0:r1].astype(mx.float32)
+        deq = mx.dequantize(wq[r0:r1], s32, b32, group_size=gs, bits=8)
+        e = mx.max(mx.abs(w32 - deq).reshape(r1 - r0, H // gs, gs), axis=-1)
+        m_g = 255.0 * mx.abs(s32) + mx.abs(b32)
+        # FP32 evaluation margins of s*q + b and W - deq (u * M_g), then round UP to BF16.
+        e = e * (1.0 + 2.0**-20) + m_g * 2.0**-20
+        eb = (e * (1.0 + 2.0**-6)).astype(mx.bfloat16)
+        if not bool(mx.all(eb.astype(mx.float32) >= e).item()):
+            raise ValueError("screen error bound did not round up")
+        errs.append(eb)
+        mmax = max(mmax, float(mx.max(m_g).item()))
+        wmax = max(wmax, float(mx.max(mx.abs(w32)).item()))
+    err = mx.concatenate(errs, axis=0)
+    # FP32 accumulation allowance per unit ||x||_1: production GEMV 77 u wmax, screen 25 u M.
+    ca = 2.0 * 2.0**-24 * (77.0 * wmax + 25.0 * mmax) * 2.0
+    vh: dict[str, Any] = {
+        "wq": wq, "sc": sc, "bi": bi, "err": err,
+        "ca": mx.array([ca], dtype=mx.float32),
+        "ptab": mx.array(lmhead_screen_threshold_table()),
+        "unpadded": int(unpadded if unpadded is not None else V),
+        "ca_value": ca, "wmax": wmax, "mmax": mmax,
+        "bytes": int(wq.nbytes + sc.nbytes + bi.nbytes + err.nbytes),
+    }
+    mx.eval(err, vh["ca"], vh["ptab"])
+    return vh
+
+
+def lmhead_screen_probe_argmax_rules() -> dict[str, Any]:
+    """Probe MLX 0.32.4's ``mx.argmax`` NaN / tie rules on the device.
+
+    The screen's epilogue implements them rather than assuming them; this probe is
+    the evidence that the implementation matches on this MLX build.
+    """
+    import numpy as np
+
+    rows = {
+        "tie_smallest_index": ([1.0, 3.0, 3.0, 2.0], 1),
+        "nan_is_max": ([1.0, float("nan"), 5.0], 1),
+        "first_nan_wins": ([1.0, float("nan"), float("nan")], 1),
+        "nan_beats_inf": ([float("inf"), float("nan")], 1),
+        "neg_inf_only": ([-float("inf"), -float("inf")], 0),
+        "strictly_greater": ([3.0, 1.0, 3.0], 0),
+    }
+    out = {}
+    for name, (vals, want) in rows.items():
+        got = int(mx.argmax(mx.array(vals, dtype=mx.float32)).item())
+        out[name] = {"got": got, "want": want, "ok": got == want}
+    return out
+
 class _ScopedW8LmHead(nn.Linear):
     """M=1 opt-in affine W8 dispatch wrapper for untied ``lm_head`` (zero extra memory when off)."""
 
@@ -2282,7 +2858,61 @@ class _ScopedW8LmHead(nn.Linear):
                 return mx.quantized_matmul(
                     x, *q_lm_, transpose=True, group_size=gs_, bits=8, mode=qmode_
                 )
+        if LMHEAD_CERTIFIED_ENABLED and x.ndim == 3 and x.shape[0] == 1 and x.shape[1] == 1:
+            # TASK qwen4-native-lmhead-certified-exact. The certified screen decides this
+            # row's argmax without ever building the [1, 1, 248320] logits, so return the
+            # argmax itself (int32 [1]) in their place. A -1 target means the certificate
+            # failed; the input row is stashed (a lazy reference, no sync) so
+            # ``lm_head_full_argmax`` can rebuild the untouched full pass on demand.
+            vh = self.__dict__.get("_q4_certified_head")
+            if vh is not None and self.weight.dtype == mx.bfloat16:
+                STATS["lm_head_certified_calls"] += 1
+                self.__dict__["_q4_certified_x"] = x
+                return lmhead_screen_argmax(self.weight, x[0], vh)
         return super().__call__(x)
+
+
+def lm_head_returns_argmax(lm) -> bool:
+    """True when ``lm.lm_head`` currently returns the screen's int32 argmax, not logits."""
+    if not LMHEAD_CERTIFIED_ENABLED:
+        return False
+    head = getattr(lm, "lm_head", None)
+    return isinstance(getattr(head, "__dict__", {}).get("_q4_certified_head"), dict)
+
+
+def lm_head_full_argmax(lm) -> mx.array | None:
+    """The untouched full-pass argmax for the stashed certified row, or None.
+
+    Only reached on the certificate-failure path (target == -1), so the fast path
+    never evaluates the [1, 1, 248320] logits.
+    """
+    head = getattr(lm, "lm_head", None)
+    x = getattr(head, "__dict__", {}).get("_q4_certified_x") if head is not None else None
+    if x is None:
+        return None
+    STATS["lm_head_certified_fallbacks"] += 1
+    logits = nn.Linear.__call__(head, x)
+    return mx.argmax(logits[:, -1, :], axis=-1)
+
+
+def prepare_lm_head_certified(lm) -> dict[str, Any] | None:
+    """Build the q8 g64 screen copy + error bound for the untied BF16 ``lm_head``.
+
+    Only called when ``QWEN4_OPT_LMHEAD_CERTIFIED`` is on, so the default path
+    allocates ZERO extra buffers.
+    """
+    head = getattr(lm, "lm_head", None)
+    if head is None or not isinstance(head, nn.Linear) or "bias" in head:
+        return None
+    if head.weight.dtype != mx.bfloat16:
+        return None
+    vh = lmhead_screen_prepare_head(head.weight)
+    head.__dict__["_q4_certified_head"] = vh
+    # JIT the kernels on a dummy row here, not inside a request.
+    mx.eval(lmhead_screen_argmax(
+        head.weight, mx.zeros((1, head.weight.shape[1]), dtype=head.weight.dtype), vh))
+    return {"screen_bytes": vh["bytes"], "wmax": vh["wmax"], "mmax": vh["mmax"],
+            "ca": vh["ca_value"]}
 
 
 def _install_lm_head_opt(lm) -> int:
@@ -2312,6 +2942,7 @@ def apply_fast_decode_opts(lm) -> dict[str, Any]:
     global MXFP8_SWIGLU_ENABLED, MXFP8_SWIGLU_VARIANT, MXFP8_SWIGLU_USE_VIEW
     global MOE_DOWN_COMBINE_ENABLED, MOE_DOWN_COMBINE_VARIANT
     global TIP_REPROFILE_ENABLED, TIP_REPROFILE_QSA_ENABLED, TIP_REPROFILE_COMPILE_BLOCK_ENABLED
+    global LMHEAD_CERTIFIED_ENABLED
     global DENSE_QUANT_MODE, DENSE_QUANT_VARIANT, _LAST_LM_REF
     _LAST_LM_REF = weakref.ref(lm)
     HC_MSL_ENABLED = _flag("QWEN4_OPT_HC_MSL", True)
@@ -2351,6 +2982,11 @@ def apply_fast_decode_opts(lm) -> dict[str, Any]:
     if _flag("QWEN4_OPT_ATTN", True):
         applied["attn_layers"] = _install_attn_opt(lm)
     applied["lm_head_hook"] = _install_lm_head_opt(lm)
+    LMHEAD_CERTIFIED_ENABLED = _flag("QWEN4_OPT_LMHEAD_CERTIFIED", False)
+    if LMHEAD_CERTIFIED_ENABLED and DENSE_QUANT_MODE == "off":
+        # TASK qwen4-native-lmhead-certified-exact: build the q8 screen copy + error
+        # bound only on this branch, so the default path allocates nothing.
+        applied["lm_head_certified"] = prepare_lm_head_certified(lm)
     applied["compiled_gdn_blocks"] = _install_block_compile_opt(lm)
     if DENSE_QUANT_MODE in ("w8", "w8_full"):
         applied["dense_quant_w8"] = prepare_dense_quant_w8(

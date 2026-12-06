@@ -157,6 +157,7 @@ ARM_MODES = (
     "tip_reprofile",
     "dense_quant",
     "dense_quant_full",
+    "lmhead_certified",
 )
 
 _ARM_SWITCH_NAMES = {
@@ -169,6 +170,7 @@ _ARM_SWITCH_NAMES = {
     "tip_reprofile": "fast_decode.TIP_REPROFILE_ENABLED",
     "dense_quant": "fast_decode.DENSE_QUANT_MODE",
     "dense_quant_full": "fast_decode.DENSE_QUANT_MODE",
+    "lmhead_certified": "fast_decode.LMHEAD_CERTIFIED_ENABLED",
 }
 
 
@@ -190,6 +192,14 @@ def _read_swap_used_mb() -> float | None:
     if unit == "K":
         return val / 1024.0
     return val
+
+
+def _flag_env(name: str) -> bool:
+    """The task-local flag's environment value, so ``_restore_arms`` is idempotent."""
+    raw = os.environ.get(name)
+    if raw is None or not raw.strip():
+        return False
+    return raw.strip().lower() not in {"0", "false", "no", "off"}
 
 
 def _apply_arm_switch(fast_decode, arm_mode: str, optimized: bool) -> None:
@@ -268,6 +278,20 @@ def _apply_arm_switch(fast_decode, arm_mode: str, optimized: bool) -> None:
         fast_decode.MOE_DOWN_COMBINE_ENABLED = True
         fast_decode.TIP_REPROFILE_ENABLED = True
         fast_decode.set_dense_quant_mode("w8_full" if optimized else "off")
+    elif arm_mode == "lmhead_certified":
+        # TASK qwen4-native-lmhead-certified-exact. The ONLY switch this A/B flips is
+        # ``QWEN4_OPT_LMHEAD_CERTIFIED``; every other rung stays installed and ON in both
+        # arms, and ``QWEN4_DENSE_QUANT`` stays at its default off in both. The screen's
+        # q8 copy is built once at load (the flag is read at install time), so both arms
+        # share one weight-resident process.
+        fast_decode.ENABLED = True
+        fast_decode.HC_MSL_ENABLED = True
+        fast_decode.HC_MEGAKERNEL_ENABLED = True
+        fast_decode.MXFP8_SWIGLU_ENABLED = True
+        fast_decode.MOE_DOWN_COMBINE_ENABLED = True
+        fast_decode.TIP_REPROFILE_ENABLED = True
+        fast_decode.set_dense_quant_mode("off")
+        fast_decode.LMHEAD_CERTIFIED_ENABLED = optimized
     else:
         raise ValueError(f"unknown arm_mode {arm_mode!r}; expected one of {ARM_MODES}")
 
@@ -280,6 +304,7 @@ def _restore_arms(fast_decode) -> None:
     fast_decode.MOE_DOWN_COMBINE_ENABLED = True
     fast_decode.TIP_REPROFILE_ENABLED = True
     fast_decode.DENSE_QUANT_MODE = "off"
+    fast_decode.LMHEAD_CERTIFIED_ENABLED = _flag_env("QWEN4_OPT_LMHEAD_CERTIFIED")
 
 
 def run_paired_ab(
@@ -305,6 +330,16 @@ def run_paired_ab(
     load_s = time.perf_counter() - t_load0
 
     from mlx_vlm.models.qwen4_exp import fast_decode
+
+    if arm_mode == "lmhead_certified":
+        # TASK qwen4-native-lmhead-certified-exact. Build the screen's q8 copy + error
+        # bound ONCE here so both arms of the interleaved A/B share one weight-resident
+        # process; the flag itself gates only whether the head USES it, and the
+        # baseline arm measures exactly today's default-off behaviour.
+        fast_decode.LMHEAD_CERTIFIED_ENABLED = True
+        info = fast_decode.prepare_lm_head_certified(lm)
+        fast_decode.LMHEAD_CERTIFIED_ENABLED = False
+        print(f"[lmhead_certified] prepared screen: {info}", flush=True)
 
     tokenized = {}
     for w in windows:

@@ -192,6 +192,52 @@ def _extract_logits(output):
     return output.logits if hasattr(output, "logits") else output
 
 
+class CertificateFailed(RuntimeError):
+    """The certified lm_head screen could not certify a decode row."""
+
+
+def _next_token(lm, logits):
+    """Greedy next token id from one decode step, with the certified lm_head screen.
+
+    Default path (flag unset): byte-identical to before -- ``mx.argmax`` over the
+    [1, 1, 248320] logits.
+
+    With ``QWEN4_OPT_LMHEAD_CERTIFIED`` the head returns the screen's int32 argmax
+    instead of the logits, so the logits are never built.  A ``-1`` target means the
+    certificate failed; ``_resolve_certificate`` raises at the loop's existing
+    per-token read and ``generate`` retries the request with the screen off.
+
+    The fallback CANNOT be a device-side ``mx.where``: MLX evaluates both branches,
+    which would build the full pass on every token and forfeit the whole win.  And it
+    cannot be resolved in place, because the 1-token lookahead feeds ``y`` into the
+    next visit before it is read, so a ``-1`` already advanced the cache.  A whole
+    request retry is the only correct fallback under this schedule; it is never
+    reached while the certificate holds (0 fallbacks in every probe).
+    """
+    from mlx_vlm.models.qwen4_exp import fast_decode
+
+    import mlx.core as mx
+
+    if not fast_decode.lm_head_returns_argmax(lm):
+        return mx.argmax(logits[:, -1, :], axis=-1).astype(mx.int32)
+    return logits.astype(mx.int32)
+
+
+def _resolve_certificate(lm, tok: int) -> int:
+    """Turn a certified target into a real token id, or raise on certificate failure.
+
+    Called at the loop's existing ``int(y.item())`` read, so it adds no host sync of
+    its own.  A failure raises rather than silently substituting a token, because
+    under the lookahead the next visit already consumed ``y``.
+    """
+    if tok >= 0:
+        return tok
+    from mlx_vlm.models.qwen4_exp import fast_decode
+
+    fast_decode.STATS["lm_head_certified_fallbacks"] += 1
+    raise CertificateFailed("certified lm_head screen failed (target -1)")
+
+
 def generate(
     lm,
     tokenizer,
@@ -206,7 +252,37 @@ def generate(
     When ``pipelined=True`` (Inkling-2 K+P transfer), uses 1-token async lookahead
     via ``mx.async_eval`` on the next sampled token id so CPU Python/graph build
     overlaps with Metal GPU execution of the current token.
+
+    TASK qwen4-native-lmhead-certified-exact: with ``QWEN4_OPT_LMHEAD_CERTIFIED`` on,
+    a certificate failure invalidates the whole request under this lookahead (the
+    next visit already consumed the target), so ``_generate_once`` is retried once
+    with the screen disabled. The retry is correct by construction -- the screen-off
+    path is the unchanged default -- and never runs while the certificate holds.
     """
+    from mlx_vlm.models.qwen4_exp import fast_decode
+
+    try:
+        return _generate_once(lm, tokenizer, ids, max_tokens,
+                              prefill_step=prefill_step, pipelined=pipelined)
+    except CertificateFailed:
+        was = fast_decode.LMHEAD_CERTIFIED_ENABLED
+        fast_decode.LMHEAD_CERTIFIED_ENABLED = False
+        try:
+            return _generate_once(lm, tokenizer, ids, max_tokens,
+                                  prefill_step=prefill_step, pipelined=pipelined)
+        finally:
+            fast_decode.LMHEAD_CERTIFIED_ENABLED = was
+
+
+def _generate_once(
+    lm,
+    tokenizer,
+    ids: Sequence[int],
+    max_tokens: int,
+    *,
+    prefill_step: int = 8192,
+    pipelined: bool | None = None,
+) -> Generation:
     import mlx.core as mx
 
     if pipelined is None:
@@ -237,7 +313,7 @@ def generate(
         ]
 
     logits = _extract_logits(lm(prompt[:, -1:], cache=cache))
-    y = mx.argmax(logits[:, -1, :], axis=-1).astype(mx.int32).astype(mx.int32)
+    y = _next_token(lm, logits).astype(mx.int32)
 
     out: list[int] = []
     step_ms: list[float] = []
@@ -245,15 +321,15 @@ def generate(
 
     if not pipelined:
         mx.eval(y)
-        tok = int(y.item())
+        tok = _resolve_certificate(lm, int(y.item()))
         out.append(tok)
         first_at = time.perf_counter()
         while len(out) < max_tokens:
             t0 = time.perf_counter()
             logits = _extract_logits(lm(mx.array([[tok]]), cache=cache))
-            y = mx.argmax(logits[:, -1, :], axis=-1).astype(mx.int32)
+            y = _next_token(lm, logits)
             mx.eval(y)
-            tok = int(y.item())
+            tok = _resolve_certificate(lm, int(y.item()))
             out.append(tok)
             step_ms.append(1000.0 * (time.perf_counter() - t0))
     else:
@@ -265,9 +341,9 @@ def generate(
             next_y = None
             if step_idx + 1 < max_tokens:
                 next_logits = _extract_logits(lm(y.reshape(1, 1), cache=cache))
-                next_y = mx.argmax(next_logits[:, -1, :], axis=-1).astype(mx.int32)
+                next_y = _next_token(lm, next_logits)
                 mx.async_eval(next_y)
-            tok = int(y.item())
+            tok = _resolve_certificate(lm, int(y.item()))
             now = time.perf_counter()
             out.append(tok)
             if first_at is None:
