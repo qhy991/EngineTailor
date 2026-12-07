@@ -6,7 +6,7 @@
   </picture>
 </p>
 
-# EngineTailor — one model, one engine
+<p align="center"><em>One model, one engine</em></p>
 
 [English](README.md) · [简体中文](README.zh-CN.md)
 

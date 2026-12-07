@@ -6,7 +6,7 @@
   </picture>
 </p>
 
-# EngineTailor：一个模型，一个引擎
+<p align="center"><em>一个模型，一个引擎</em></p>
 
 [简体中文](README.zh-CN.md) · [English](README.md)
 
