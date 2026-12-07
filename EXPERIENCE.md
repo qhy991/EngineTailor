@@ -1256,3 +1256,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-12-06T16:23:40Z campaign-merge **qwen4-quant-hc-polish** [ENABLE] gate=PASS suite_tpot_ms 5.922->5.85 — Opt-in quantized-weight HC megakernel (QWEN4_OPT_HC_QUANT, W8 g64, default off) cuts paired suite_tpot_ms 5.922 -> 5.850 ms (-1.23%, 5/5 blocks) with every case
 
 - 2026-12-07T00:22:44Z campaign-merge **qwen4-router-w8-argmax** [ENABLE] gate=PASS suite_tpot_ms 5.869->5.718 — Two opt-in levers on the landed q4_mixed+hc_quant lane: router_w8 (QWEN4_OPT_ROUTER_W8, the router concatenated into the shared-expert W8 group) and a parallel 
+
+- 2026-12-07T04:38:22Z campaign-merge **qwen4-apxinf-ref-port** [STOP] gate=PASS apxinf_ref_port_greedy_parity_tokens 0.0->1.0 — Reference decode path complete and loading the real checkpoint at 36.20 GiB with bit-exact expert weights, but parity is 1/128 at e1k, so the port is parked rat
