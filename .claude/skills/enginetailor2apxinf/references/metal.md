@@ -8,6 +8,23 @@ Read only for Metal work. These checks come from observed migrations; the target
 - Shape-specialized kernels belong behind safe backend wrappers. Name computational semantics, not models; validate shapes, dtypes, indices, layouts, and ownership.
 - Rust, CLI, Python, and serving paths are not automatically connected. Exercise each promised interface. Reject unsupported input forms explicitly rather than loading an unusable handle. A serving worker that still executes a Python model does not establish native integration.
 
+## Reusable Metal sources
+
+Treat a readable MSL kernel library as Tier A in
+[library-source-fusion](../../../../docs/library-source-fusion.md): vendor the
+`.metal` source you actually call, never a prebuilt program.
+
+- **metalinfer** (`https://github.com/EvoInf-Labs/metal-kernels`; Python package
+  `metalinfer`, Rust crate `crates/metalinfer`; Apache-2.0 with MIT and
+  BSD-3-Clause derived sections, so a vendored copy carries their `NOTICE`;
+  pinned revision `9b89bfee280788bbfe6da5e7f5b9ca689ea80561`). One MSL source
+  behind three backends (zero-build PyTorch MPS, MLX drop-in, pure-Rust native),
+  85 GPU and 2 ANE `.metal` shaders, including true zero-copy `inout` mutation
+  for KV-cache scatter and in-place ops. Useful here as a reference
+  implementation or as vendorable source for attention, RoPE and quantized GEMM
+  on Metal targets. Its published speedups are that project's own receipts; they
+  enter this repository only as candidates and still owe this repository's gate.
+
 ## Checks that matter
 
 | Risk | Check |

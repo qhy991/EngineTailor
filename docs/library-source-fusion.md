@@ -103,6 +103,24 @@ add-norm deepen、DeepGEMM fp8 batched、B=1 selective `down`。
 
 下一波：B29 `gate_up` accuracy unlock（explore-8）；未完成 nsys REPORT 补写。
 
+## 6.5 Metal 侧的同名分层（2026-12-07）
+
+CUDA 的分层同样适用于 Metal，只是"可改的源码"是 `.metal` 而不是 `.cuh`。
+
+| 层级 | 代表 | 融合方式 |
+|------|------|----------|
+| **A. 单源 MSL（最好改）** | `metalinfer`（`EvoInf-Labs/metal-kernels`，包名 `metalinfer`；Apache-2.0，含 MIT / BSD-3-Clause 派生段落，需随拷贝带 `NOTICE`；rev `9b89bfee280788bbfe6da5e7f5b9ca689ea80561`） | 一份 `.metal` 源同时喂 PyTorch MPS / MLX / 原生 Rust 三个后端；vendor 你要调的那段源码再改 epilogue、合并相邻 kernel |
+| **B. 开源预编译** | oMLX 随包分发的自定义 Metal 程序 | 无源码；无本机 Metal 工具链时不可改 |
+| **C. 黑盒** | MLX 内置 `mx.fast.*` | 换实现 / 自己写 / 接受边界 |
+
+本机可直接研究的资产（上游自述 85 GPU + 2 ANE shader）：真 zero-copy
+in-place PagedAttention KV 写入、RoPE、量化 GEMM。
+
+与第 3 节同一条纪律：**来源是参考与可 vendor 的源，不是成绩单**——上游公布的
+加速比是它自己的回执，进入本仓只能作为候选，仍须过本仓 gate。Metal 侧的
+迁移与验收检查见
+[`.agents/skills/enginetailor2apxinf/references/metal.md`](../.agents/skills/enginetailor2apxinf/references/metal.md)。
+
 ## 7. 相关
 
 - Phase-0 probe: [`scripts/probe_vendor_env.py`](../scripts/probe_vendor_env.py)
