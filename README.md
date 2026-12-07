@@ -1,3 +1,11 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/enginetailor-banner-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="./assets/enginetailor-banner-light.svg" />
+    <img alt="EngineTailor" src="./assets/enginetailor-banner-light.svg" width="340" />
+  </picture>
+</p>
+
 # EngineTailor — one model, one engine
 
 [English](README.md) · [简体中文](README.zh-CN.md)
