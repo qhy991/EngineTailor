@@ -1254,3 +1254,5 @@ Discarded rather than used: the Chinese cell of the one-program control. Both it
 - 2026-12-06T15:46:26Z campaign-merge **qwen4-q4mixed-layer-ab** [STOP] gate=PASS layer_b_probe_pass_count 1.0->5.0 — Full 5-probe Layer B + 5-prompt Layer A confirmation of the merged q4_mixed q6proj_q4lm candidate PASSES at the w8_full bar's own standard (5/5 retrieval, 0 lea
 
 - 2026-12-06T16:23:40Z campaign-merge **qwen4-quant-hc-polish** [ENABLE] gate=PASS suite_tpot_ms 5.922->5.85 — Opt-in quantized-weight HC megakernel (QWEN4_OPT_HC_QUANT, W8 g64, default off) cuts paired suite_tpot_ms 5.922 -> 5.850 ms (-1.23%, 5/5 blocks) with every case
+
+- 2026-12-07T00:22:44Z campaign-merge **qwen4-router-w8-argmax** [ENABLE] gate=PASS suite_tpot_ms 5.869->5.718 — Two opt-in levers on the landed q4_mixed+hc_quant lane: router_w8 (QWEN4_OPT_ROUTER_W8, the router concatenated into the shared-expert W8 group) and a parallel 
