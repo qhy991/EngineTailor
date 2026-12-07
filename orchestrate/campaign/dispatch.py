@@ -334,11 +334,18 @@ def validate_task_contract(st, task_path: Path, *, gate_source_commit: str | Non
         raise RuntimeError(
             f"campaign phase {current!r} has no owner-reviewed floor-item mapping"
         )
-    floor_match = re.fullmatch(r"([0-6])(?:\.\d+[a-z]?)?", fm["floor_item"])
-    if not floor_match:
-        raise RuntimeError(
-            "floor_item must be one exact checklist id such as 0.2, 1.3, or 4.1"
-        )
+    if "." in expected_floor:
+        floor_match = re.fullmatch(r"(8\.[1-4])(?:[a-z]|\.\d+)?", fm["floor_item"])
+        if not floor_match:
+            raise RuntimeError(
+                "Stage-8 floor_item must be an exact checklist id such as 8.1, 8.2, 8.3a, or 8.4"
+            )
+    else:
+        floor_match = re.fullmatch(r"([0-6])(?:\.\d+[a-z]?)?", fm["floor_item"])
+        if not floor_match:
+            raise RuntimeError(
+                "floor_item must be one exact checklist id such as 0.2, 1.3, or 4.1"
+            )
     if floor_match.group(1) != expected_floor:
         raise RuntimeError(
             f"floor_item {fm['floor_item']!r} does not belong to current phase "
@@ -629,6 +636,15 @@ def _prepare_dispatch_plan(
     # merge, while every member of this dispatch remains pinned.
     env["ENGINETAILOR_TASK_BASE_REF"] = dispatch_base_ref
     env["ENGINETAILOR_TASK_BASE_COMMIT"] = dispatch_base
+    if st.external_target:
+        if st.external_target.get("engine"):
+            env["ENGINETAILOR_EXTERNAL_TARGET_ENGINE"] = str(st.external_target["engine"])
+        if st.external_target.get("repo_path"):
+            env["ENGINETAILOR_EXTERNAL_TARGET_REPO"] = str(st.external_target["repo_path"])
+        if st.external_target.get("branch"):
+            env["ENGINETAILOR_EXTERNAL_TARGET_BRANCH"] = str(st.external_target["branch"])
+        if st.external_target.get("source_commit"):
+            env["ENGINETAILOR_EXTERNAL_SOURCE_COMMIT"] = str(st.external_target["source_commit"])
     # Model artifacts are optional target facts, not controller defaults.
     # A weight-free operator campaign must not silently inherit Qwen weights.
     model_dir = env.get("ENGINETAILOR_MODEL_DIR", "").strip()

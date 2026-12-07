@@ -54,6 +54,20 @@ DEFAULT_PHASES = [
     "saturation",
 ]
 
+# Stage-8 post-migration serving-engine optimization phases
+# (skills/enginetailor-e2e-pipeline/references/post-migration-serving-stage.md).
+SERVING_PHASES = [
+    "migrate",
+    "serving_audit",
+    "serving_opt",
+    "serving_qualify",
+]
+
+PHASE_PROFILES: dict[str, list[str]] = {
+    "default": DEFAULT_PHASES,
+    "serving": SERVING_PHASES,
+}
+
 FLOOR_ITEM_PREFIX = {
     "correctness_baseline": "0",
     "path_bringup": "1",
@@ -62,6 +76,10 @@ FLOOR_ITEM_PREFIX = {
     "batched": "4",
     "quant": "5",
     "saturation": "6",
+    "migrate": "8.1",
+    "serving_audit": "8.2",
+    "serving_opt": "8.3",
+    "serving_qualify": "8.4",
 }
 
 DIRECTION_STATUSES = {
@@ -253,6 +271,7 @@ class CampaignState:
     integration_worktree: str = ""
     integration_head: str = ""
     target_branch: str = ""
+    external_target: dict[str, Any] = field(default_factory=dict)
     cleanup_policy: str = "manual"
     promotion: dict[str, Any] = field(default_factory=dict)
     # Append-only owner-authorized stages; the original clock/pins/counters stay
@@ -303,6 +322,7 @@ class CampaignState:
             "integration_worktree": self.integration_worktree,
             "integration_head": self.integration_head,
             "target_branch": self.target_branch,
+            **({"external_target": self.external_target} if self.external_target else {}),
             "cleanup_policy": self.cleanup_policy,
             "promotion": self.promotion,
             "continuations": self.continuations,
@@ -351,6 +371,9 @@ class CampaignState:
         st.integration_worktree = d.get("integration_worktree", "")
         st.integration_head = d.get("integration_head", "")
         st.target_branch = d.get("target_branch", "")
+        st.external_target = d.get("external_target", {})
+        if not isinstance(st.external_target, dict):
+            raise ValueError("external_target campaign state must be an object")
         st.cleanup_policy = d.get("cleanup_policy", "manual")
         st.promotion = d.get("promotion", {})
         st.continuations = d.get("continuations", [])

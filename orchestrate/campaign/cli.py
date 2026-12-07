@@ -146,6 +146,29 @@ def cmd_init(args) -> int:
     st.workload_coverage_policy_version = 1
     st.ecosystem_policy_version = 1 if args.ecosystem_policy == "required" else 0
     st.objective_path = str(obj)
+    phase_profile = getattr(args, "phase_profile", "default") or "default"
+    if phase_profile not in _state.PHASE_PROFILES:
+        print(f"unknown phase profile: {phase_profile!r}", file=sys.stderr)
+        return 1
+    st.phases = list(_state.PHASE_PROFILES[phase_profile])
+    ext_repo = getattr(args, "external_target_repo", None)
+    ext_engine = getattr(args, "external_target_engine", None)
+    ext_branch = getattr(args, "external_target_branch", None)
+    ext_src = getattr(args, "external_source_commit", None)
+    if any((ext_repo, ext_engine, ext_branch, ext_src)):
+        if not ext_repo:
+            print("external target flags require --external-target-repo", file=sys.stderr)
+            return 1
+        repo_path = Path(ext_repo).expanduser().resolve()
+        if not repo_path.is_dir() or not (repo_path / ".git").exists():
+            print(f"external target repo is not a git worktree: {repo_path}", file=sys.stderr)
+            return 1
+        st.external_target = {
+            "engine": ext_engine or "external",
+            "repo_path": str(repo_path),
+            "branch": ext_branch or "",
+            "source_commit": ext_src or "",
+        }
     # Store the floor path repo-relative when possible (state carries the path,
     # not a copy — floor is an INPUT, not a deliverable).
     try:
@@ -212,6 +235,8 @@ def cmd_init(args) -> int:
     print(f"  objective : {st.objective_path}")
     print(f"  floor     : {st.floor_path}")
     print(f"  phases    : {', '.join(st.phases)}")
+    if st.external_target:
+        print(f"  external  : {json.dumps(st.external_target)}")
     print(f"  budget    : {json.dumps(st.budget)}")
     if st.lifecycle_policy_version >= 1:
         print(
@@ -305,6 +330,8 @@ def cmd_status(args) -> int:
     print(f"  phase {st.phase_index}/{len(st.phases)}: {st.phases[st.phase_index] if st.phases else '-'}")
     print(f"  budget: {json.dumps(st.budget)}")
     print(f"  counters: {json.dumps(st.counters)}")
+    if st.external_target:
+        print(f"  external_target: {json.dumps(st.external_target)}")
     print(
         "  ecosystem: "
         f"policy=v{st.ecosystem_policy_version} "
@@ -1333,6 +1360,16 @@ def build_parser() -> argparse.ArgumentParser:
     pi.add_argument("--min-e2e-gain", dest="min_e2e_gain", type=float)
     pi.add_argument("--max-consecutive-stops", dest="max_consecutive_stops", type=int)
     pi.add_argument("--no-auto-merge", action="store_true")
+    pi.add_argument(
+        "--phase-profile",
+        choices=sorted(_state.PHASE_PROFILES),
+        default="default",
+        help="phase list profile: default (Stages 0-6) or serving (Stage-8 post-migration)",
+    )
+    pi.add_argument("--external-target-engine", default=None, help="downstream serving engine name (e.g. apxinf)")
+    pi.add_argument("--external-target-repo", default=None, help="path to downstream serving-engine git worktree")
+    pi.add_argument("--external-target-branch", default=None, help="branch inside the external target repo")
+    pi.add_argument("--external-source-commit", default=None, help="frozen EngineTailor source commit being migrated")
     pi.add_argument(
         "--lifecycle-policy",
         choices=["target", "legacy-main"],

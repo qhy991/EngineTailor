@@ -383,6 +383,16 @@ GATES = {
     # binds the checkpoint-native FP8 baseline declaration; there is no second FP8
     # path to A/B against, so it is a declaration. The control is the flag form that
     # must convict half the positions.
+    "enginetailor.models.qwen4.gate_apxinf": GateCapability(
+        precisions=frozenset({"fp8"}),
+        allowed_flags=frozenset({"--fp8-baseline-attr"}),
+        control=ControlInvocation(
+            argv_suffix=("--negative-control",), expected_marker="CONTROL PASS"
+        ),
+        max_shape_positionals=0,
+        smoke_module="enginetailor.models.qwen4.native_smoke",
+        default_timeout_seconds=1800,
+    ),
     "enginetailor.models.qwen4.gate_native": GateCapability(
         precisions=frozenset({"fp8"}),
         allowed_flags=frozenset({"--fp8-baseline-attr"}),
