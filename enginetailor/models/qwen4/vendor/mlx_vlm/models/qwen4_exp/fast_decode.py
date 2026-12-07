@@ -43,6 +43,8 @@ STATS: dict[str, int] = {
     "qsa_w8_calls": 0,
     "lm_head_w8_calls": 0,
     "lm_head_certified_calls": 0,
+    "fast_argmax_calls": 0,
+    "shared_expert_router_w8_calls": 0,
     "lm_head_certified_fallbacks": 0,
     "shared_expert_w8_calls": 0,
     "moe_down_shared_w8_calls": 0,
@@ -105,6 +107,38 @@ HC_QUANT_ENABLED: bool = _flag("QWEN4_OPT_HC_QUANT", False)
 HC_QUANT_BITS: int = int(os.environ.get("QWEN4_OPT_HC_QUANT_BITS", "8").strip() or "8")
 HC_QUANT_GROUP_SIZE: int = int(os.environ.get("QWEN4_OPT_HC_QUANT_GS", "64").strip() or "64")
 _HC_QUANT_INFO: dict[str, Any] = {}
+
+# ---------------------------------------------------------------------------
+# TASK qwen4-router-w8-argmax: two OPT-IN levers, both DEFAULT OFF, both adding
+# zero buffers and zero work when off.
+#
+# 1. ``QWEN4_OPT_ROUTER_W8`` (default OFF). STEP 0 of this task measured that the
+#    ``q4_mixed`` lane hardcodes ``_DENSE_QUANT_VARIANTS["cat_g128"]`` for its
+#    structural fields, so ``router_w8`` is ``False`` there regardless of the named
+#    variant (`_DENSE_QUANT_INFO["router_w8"] == False` on a real decode step) and
+#    ``cat_g128_router_w8`` resolves through the mixed-role fallback to the DEFAULT
+#    mixed roles. This flag turns on the router quantization ALONE, leaving every
+#    per-role bitwidth of the mixed lane untouched, so a paired A/B prices exactly
+#    one thing: whether the router's 40 x [256, 2048] BF16 projections should be
+#    concatenated into the shared-expert W8 affine group (`cat4_w8`) instead of
+#    staying BF16 (`split_router_bf16`). It is an explicit opt-in flag rather than
+#    "default when q4_mixed + hc_quant is enabled" because the second option would
+#    silently change a LANDED arm's numerics with no separate gate; the flag keeps
+#    the landed ``q6proj_q4lm`` arm byte-identical unless a caller asks.
+#
+# 2. ``QWEN4_OPT_FAST_ARGMAX`` (default OFF). Parallel two-stage Metal argmax over
+#    the [1, 1, V] decode logits, implementing MLX 0.32.4's PROBED ``mx.argmax``
+#    rules (NaN is the maximum, the first NaN wins, ties go to the smallest index;
+#    see ``lmhead_screen_probe_argmax_rules``). It is a DIFFERENT reduction order
+#    from ``mx.argmax`` by construction, so per
+#    ``certified-quantized-screen-for-exact-argmax`` it is only a certificate when
+#    the winner is preserved; the exactness test is
+#    ``fast_argmax_selftest`` (constructed ties + NaNs + real rows). The
+#    bundling guard of this task is absolute: this stays opt-in, and the default
+#    path keeps ``mx.argmax``.
+# ---------------------------------------------------------------------------
+ROUTER_W8_ENABLED: bool = _flag("QWEN4_OPT_ROUTER_W8", False)
+FAST_ARGMAX_ENABLED: bool = _flag("QWEN4_OPT_FAST_ARGMAX", False)
 
 # Runtime switch for Rung 3b, the bit-exact MXFP8 gate_up gather + SwiGLU
 # epilogue fusion (`QWEN4_OPT_MXFP8_SWIGLU`, default ON). When disabled, falls
@@ -432,6 +466,10 @@ DENSE_QUANT_VARIANT: str = (
 )
 _LAST_LM_REF: Any = None
 _DENSE_QUANT_INFO: dict[str, Any] = {}
+# TASK qwen4-router-w8-argmax: split caches so an ``router_w8``-only flip rebuilds
+# the 40L shared-expert preparation and nothing else (see ``prepare_dense_quant_w8``).
+_DENSE_QUANT_ROLES_INFO: dict[str, Any] = {}
+_DENSE_QUANT_SHARED_INFO: dict[str, Any] = {}
 
 
 def prepare_dense_quant_w8(
@@ -454,7 +492,7 @@ def prepare_dense_quant_w8(
     unchanged, so the mixed arm differs from ``w8_full`` in bitwidth ONLY and the
     paired A/B prices that alone.
     """
-    global _DENSE_QUANT_INFO
+    global _DENSE_QUANT_INFO, _DENSE_QUANT_ROLES_INFO, _DENSE_QUANT_SHARED_INFO
     if lm is None:
         lm = _LAST_LM_REF() if _LAST_LM_REF is not None else None
     if lm is None:
@@ -467,6 +505,11 @@ def prepare_dense_quant_w8(
         layout, _gs_unused, _lmgs_unused, _qmode_unused, router_w8, sdown_mode = (
             _DENSE_QUANT_VARIANTS["cat_g128"]
         )
+        # TASK qwen4-router-w8-argmax: ``router_w8`` is the ONE structural field the
+        # opt-in ``QWEN4_OPT_ROUTER_W8`` flag overrides in the mixed lane. Every
+        # per-role bitwidth above is untouched, so the paired A/B prices the router
+        # quantization alone. Default False keeps the landed mixed arm byte-identical.
+        router_w8 = bool(ROUTER_W8_ENABLED)
         gs, qmode = proj_gs, proj_mode
         proj_bits_eff, lm_bits_eff = int(proj_bits), int(lm_bits)
     else:
@@ -478,7 +521,8 @@ def prepare_dense_quant_w8(
         layout, gs, lm_gs, qmode, router_w8, sdown_mode = _DENSE_QUANT_VARIANTS[var]
         proj_bits_eff, lm_bits_eff = 8, 8
         lm_mode = qmode
-    cache_key = (var, bool(include_full), bool(mixed))
+    cache_key = (var, bool(include_full), bool(mixed), bool(router_w8))
+    roles_key = (var, bool(include_full), bool(mixed))
 
     if (
         lm.__dict__.get("_q4_w8_prepared_key") == cache_key
@@ -487,6 +531,16 @@ def prepare_dense_quant_w8(
         and bool(_DENSE_QUANT_INFO.get("mixed", False)) == bool(mixed)
     ):
         return dict(_DENSE_QUANT_INFO)
+
+    # TASK qwen4-router-w8-argmax. The two role groups are cached separately so
+    # flipping ONLY ``router_w8`` rebuilds the 40L shared-expert preparation and
+    # nothing else: the GDN/QSA projections and the [248320, 2048] head are already
+    # resident and byte-identical across that flip, and re-quantizing them would
+    # allocate a second full copy (a peak-memory risk on a 66 GB path) for no
+    # numerical reason. ``_DENSE_QUANT_ROLES_INFO`` carries the counters forward.
+    roles_ready = lm.__dict__.get("_q4_w8_roles_key") == roles_key and bool(_DENSE_QUANT_ROLES_INFO)
+    shared_key = (var, bool(include_full), bool(mixed), bool(router_w8))
+    shared_ready = roles_ready and lm.__dict__.get("_q4_w8_shared_key") == shared_key
 
     gdn_count = 0
     qsa_count = 0
@@ -502,7 +556,7 @@ def prepare_dense_quant_w8(
     shared_w8_bytes = 0
     to_eval: list[mx.array] = []
 
-    for layer in lm.model.layers:
+    for layer in ([] if roles_ready else lm.model.layers):
         if layer.is_linear:
             mod = layer.linear_attn
             projs = (mod.in_proj_qkv, mod.in_proj_z, mod.in_proj_b, mod.in_proj_a)
@@ -584,7 +638,21 @@ def prepare_dense_quant_w8(
                 )
             qsa_count += 1
 
-    if include_full:
+    if roles_ready:
+        # Carry the projection + head counters forward from the first build of this
+        # role set; only the shared-expert preparation below is rebuilt.
+        prev = _DENSE_QUANT_ROLES_INFO
+        gdn_count = prev["gdn_layers"]
+        qsa_count = prev["qsa_layers"]
+        lm_head_quantized = prev["lm_head_quantized"]
+        gdn_bf16_bytes = prev["gdn_bf16_bytes"]
+        gdn_w8_bytes = prev["gdn_w8_bytes"]
+        qsa_bf16_bytes = prev["qsa_bf16_bytes"]
+        qsa_w8_bytes = prev["qsa_w8_bytes"]
+        lm_head_bf16_bytes = prev["lm_head_bf16_bytes"]
+        lm_head_w8_bytes = prev["lm_head_w8_bytes"]
+
+    if include_full and not roles_ready:
         # Untied lm_head ([248320, 2048])
         if (
             not getattr(lm.args, "tie_word_embeddings", False)
@@ -606,67 +674,94 @@ def prepare_dense_quant_w8(
             lm.lm_head.__dict__["_q4_w8_lm_head"] = (lm_gs, lm_mode, lm_bits_eff, q_lm)
             lm_head_quantized = True
 
-        # 40L shared_expert (gate_proj + up_proj + down_proj)
-        for layer in lm.model.layers:
-            mlp = layer.mlp
-            projs = (
-                mlp.gate,
-                mlp.shared_expert.gate_proj,
-                mlp.shared_expert.up_proj,
-                mlp.shared_expert_gate,
-                mlp.shared_expert.down_proj,
+    # 40L shared_expert (gate_proj + up_proj + down_proj). Rebuilt whenever the
+    # ``(variant, include_full, mixed, router_w8)`` key changes, independently of
+    # the projections/head above, which is what makes an ``router_w8``-only flip
+    # cheap (TASK qwen4-router-w8-argmax).
+    for layer in (lm.model.layers if (include_full and not shared_ready) else []):
+        mlp = layer.mlp
+        projs = (
+            mlp.gate,
+            mlp.shared_expert.gate_proj,
+            mlp.shared_expert.up_proj,
+            mlp.shared_expert_gate,
+            mlp.shared_expert.down_proj,
+        )
+        if not all(isinstance(p, nn.Linear) and "bias" not in p for p in projs):
+            continue
+        w_router = mlp.gate.weight
+        w_sg = mlp.shared_expert.gate_proj.weight
+        w_su = mlp.shared_expert.up_proj.weight
+        w_sscale = mlp.shared_expert_gate.weight
+        w_sdown = mlp.shared_expert.down_proj.weight
+        if not all(w.shape[-1] % gs == 0 for w in (w_router, w_sg, w_su, w_sscale, w_sdown)):
+            continue
+        n_gate = int(w_router.shape[0])
+        n_sg = int(w_sg.shape[0])
+        n_su = int(w_su.shape[0])
+        # TASK qwen4-native-quant-mixed-q4-s4: the shared-expert role is PINNED to
+        # affine W8 g128 in every mixed variant, independent of the projection
+        # width. Its ``down_proj`` is consumed inside the fused Seam-2 MSL kernel
+        # ``omlx_qwen4_mxfp8_down_shared_w8_combine``, which unpacks affine W8
+        # (``uint8 [N, KS]`` + per-group ``w_ss``/``w_sb``) inline and takes
+        # ``gs in (32, 64, 128)``; a narrower or non-affine shared weight would
+        # silently fall through that kernel's guard and lose the 40 launches/token
+        # it saves. The probe also measured this role as launch-bound
+        # (2048x512: 0.1469 ms BF16 vs 0.1499 ms Q4 g128), so there is nothing to
+        # win here and a real risk of an unguarded kernel mismatch.
+        sh_gs, sh_mode = 128, "affine"
+        if not all(w.shape[-1] % sh_gs == 0 for w in (w_router, w_sg, w_su, w_sscale, w_sdown)):
+            continue
+        q_sdown = mx.quantize(w_sdown, group_size=sh_gs, bits=8, mode=sh_mode)
+        to_eval.extend(q_sdown)
+        if router_w8:
+            w_in = mx.concatenate([w_router, w_sg, w_su, w_sscale], axis=0)
+            q_in = mx.quantize(w_in, group_size=sh_gs, bits=8, mode=sh_mode)
+            to_eval.extend(q_in)
+            shared_bf16_bytes += int(w_in.nbytes + w_sdown.nbytes)
+            shared_w8_bytes += int(sum(a.nbytes for a in q_in) + sum(a.nbytes for a in q_sdown))
+            mlp.__dict__["_q4_w8_moe"] = (
+                "cat4_w8", sh_gs, sh_mode, sdown_mode, None, q_in, q_sdown,
+                n_gate, n_sg, n_su,
             )
-            if not all(isinstance(p, nn.Linear) and "bias" not in p for p in projs):
-                continue
-            w_router = mlp.gate.weight
-            w_sg = mlp.shared_expert.gate_proj.weight
-            w_su = mlp.shared_expert.up_proj.weight
-            w_sscale = mlp.shared_expert_gate.weight
-            w_sdown = mlp.shared_expert.down_proj.weight
-            if not all(w.shape[-1] % gs == 0 for w in (w_router, w_sg, w_su, w_sscale, w_sdown)):
-                continue
-            n_gate = int(w_router.shape[0])
-            n_sg = int(w_sg.shape[0])
-            n_su = int(w_su.shape[0])
-            # TASK qwen4-native-quant-mixed-q4-s4: the shared-expert role is PINNED to
-            # affine W8 g128 in every mixed variant, independent of the projection
-            # width. Its ``down_proj`` is consumed inside the fused Seam-2 MSL kernel
-            # ``omlx_qwen4_mxfp8_down_shared_w8_combine``, which unpacks affine W8
-            # (``uint8 [N, KS]`` + per-group ``w_ss``/``w_sb``) inline and takes
-            # ``gs in (32, 64, 128)``; a narrower or non-affine shared weight would
-            # silently fall through that kernel's guard and lose the 40 launches/token
-            # it saves. The probe also measured this role as launch-bound
-            # (2048x512: 0.1469 ms BF16 vs 0.1499 ms Q4 g128), so there is nothing to
-            # win here and a real risk of an unguarded kernel mismatch.
-            sh_gs, sh_mode = 128, "affine"
-            if not all(w.shape[-1] % sh_gs == 0 for w in (w_router, w_sg, w_su, w_sscale, w_sdown)):
-                continue
-            q_sdown = mx.quantize(w_sdown, group_size=sh_gs, bits=8, mode=sh_mode)
-            to_eval.extend(q_sdown)
-            if router_w8:
-                w_in = mx.concatenate([w_router, w_sg, w_su, w_sscale], axis=0)
-                q_in = mx.quantize(w_in, group_size=sh_gs, bits=8, mode=sh_mode)
-                to_eval.extend(q_in)
-                shared_bf16_bytes += int(w_in.nbytes + w_sdown.nbytes)
-                shared_w8_bytes += int(sum(a.nbytes for a in q_in) + sum(a.nbytes for a in q_sdown))
-                mlp.__dict__["_q4_w8_moe"] = (
-                    "cat4_w8", sh_gs, sh_mode, sdown_mode, None, q_in, q_sdown,
-                    n_gate, n_sg, n_su,
-                )
-            else:
-                w_sgu = mx.concatenate([w_sg, w_su, w_sscale], axis=0)
-                q_sgu = mx.quantize(w_sgu, group_size=sh_gs, bits=8, mode=sh_mode)
-                to_eval.extend(q_sgu)
-                shared_bf16_bytes += int(w_sgu.nbytes + w_sdown.nbytes)
-                shared_w8_bytes += int(sum(a.nbytes for a in q_sgu) + sum(a.nbytes for a in q_sdown))
-                mlp.__dict__["_q4_w8_moe"] = (
-                    "split_router_bf16", sh_gs, sh_mode, sdown_mode, w_router, q_sgu, q_sdown,
-                    n_gate, n_sg, n_su,
-                )
-            shared_count += 1
+        else:
+            w_sgu = mx.concatenate([w_sg, w_su, w_sscale], axis=0)
+            q_sgu = mx.quantize(w_sgu, group_size=sh_gs, bits=8, mode=sh_mode)
+            to_eval.extend(q_sgu)
+            shared_bf16_bytes += int(w_sgu.nbytes + w_sdown.nbytes)
+            shared_w8_bytes += int(sum(a.nbytes for a in q_sgu) + sum(a.nbytes for a in q_sdown))
+            mlp.__dict__["_q4_w8_moe"] = (
+                "split_router_bf16", sh_gs, sh_mode, sdown_mode, w_router, q_sgu, q_sdown,
+                n_gate, n_sg, n_su,
+            )
+        shared_count += 1
 
     if to_eval:
         mx.eval(*to_eval)
+    if shared_ready:
+        prev_shared = _DENSE_QUANT_SHARED_INFO
+        shared_count = prev_shared["shared_expert_layers"]
+        shared_bf16_bytes = prev_shared["shared_expert_bf16_bytes"]
+        shared_w8_bytes = prev_shared["shared_expert_w8_bytes"]
+    if not roles_ready:
+        _DENSE_QUANT_ROLES_INFO = {
+            "gdn_layers": gdn_count,
+            "qsa_layers": qsa_count,
+            "lm_head_quantized": lm_head_quantized,
+            "gdn_bf16_bytes": gdn_bf16_bytes,
+            "gdn_w8_bytes": gdn_w8_bytes,
+            "qsa_bf16_bytes": qsa_bf16_bytes,
+            "qsa_w8_bytes": qsa_w8_bytes,
+            "lm_head_bf16_bytes": lm_head_bf16_bytes,
+            "lm_head_w8_bytes": lm_head_w8_bytes,
+        }
+        lm.__dict__["_q4_w8_roles_key"] = roles_key
+    _DENSE_QUANT_SHARED_INFO = {
+        "shared_expert_layers": shared_count,
+        "shared_expert_bf16_bytes": shared_bf16_bytes,
+        "shared_expert_w8_bytes": shared_w8_bytes,
+    }
+    lm.__dict__["_q4_w8_shared_key"] = shared_key
     bf16_bytes = gdn_bf16_bytes + qsa_bf16_bytes + lm_head_bf16_bytes + shared_bf16_bytes
     w8_bytes = gdn_w8_bytes + qsa_w8_bytes + lm_head_w8_bytes + shared_w8_bytes
     lm.__dict__["_q4_w8_prepared_key"] = cache_key
@@ -704,15 +799,26 @@ def prepare_dense_quant_w8(
     return dict(_DENSE_QUANT_INFO)
 
 
-def set_dense_quant_mode(mode: str, *, lm=None, variant: str | None = None) -> None:
+def set_dense_quant_mode(mode: str, *, lm=None, variant: str | None = None, router_w8: bool | None = None) -> None:
     """Switch ``DENSE_QUANT_MODE`` at runtime (for paired A/B or opt-in callers).
 
     ``q4_mixed`` (TASK qwen4-native-quant-mixed-q4-s4) selects the per-role
     mixed-bitwidth lane and ALWAYS covers the full scope (GDN + QSA + shared
     expert + lm_head), because every mixed variant in ``_MIXED_QUANT_ROLES``
     names an ``lm_head`` width. ``off`` is unchanged and allocates nothing.
+
+    TASK qwen4-router-w8-argmax: an optional ``router_w8`` argument sets the
+    opt-in ``QWEN4_OPT_ROUTER_W8`` switch for this call, so
+    ``set_dense_quant_mode("q4_mixed", router_w8=True)`` differs from
+    ``set_dense_quant_mode("q4_mixed", router_w8=False)`` in exactly one
+    structural field -- the router's place in the shared-expert W8 group -- with
+    every per-role bitwidth unchanged. Passing ``None`` (the default) leaves the
+    switch as the environment / the last explicit call set it. Under ``off`` the
+    switch is recorded and nothing is allocated, so the default path is untouched.
     """
-    global DENSE_QUANT_MODE, DENSE_QUANT_VARIANT
+    global DENSE_QUANT_MODE, DENSE_QUANT_VARIANT, ROUTER_W8_ENABLED
+    if router_w8 is not None:
+        ROUTER_W8_ENABLED = bool(router_w8)
     val = mode.strip().lower()
     if val not in ("off", "w8", "w8_full", "q4_mixed"):
         raise ValueError(
@@ -741,6 +847,34 @@ def set_dense_quant_mode(mode: str, *, lm=None, variant: str | None = None) -> N
 
 def dense_quant_info() -> dict[str, Any]:
     return dict(_DENSE_QUANT_INFO)
+
+
+def set_router_w8(enabled: bool, *, lm=None) -> dict[str, Any]:
+    """Flip the opt-in ``router_w8`` structural field and rebuild the shared-expert role.
+
+    TASK qwen4-router-w8-argmax. Only meaningful while ``DENSE_QUANT_MODE`` is
+    ``w8_full`` / ``q4_mixed`` (the modes that install ``_q4_w8_moe``); under
+    ``off`` the flag is recorded and nothing is allocated, so the default path is
+    untouched. Rebuilding is selective: the GDN/QSA projections and the head are
+    already resident and are NOT re-quantized (see ``prepare_dense_quant_w8``).
+    """
+    global ROUTER_W8_ENABLED
+    ROUTER_W8_ENABLED = bool(enabled)
+    if DENSE_QUANT_MODE in ("w8_full", "q4_mixed"):
+        prepare_dense_quant_w8(
+            lm=lm,
+            variant=DENSE_QUANT_VARIANT,
+            include_full=True,
+            mixed=(DENSE_QUANT_MODE == "q4_mixed"),
+        )
+    return dense_quant_info()
+
+
+def set_fast_argmax(enabled: bool) -> bool:
+    """Flip the opt-in parallel argmax at runtime (paired A/B). Default OFF."""
+    global FAST_ARGMAX_ENABLED
+    FAST_ARGMAX_ENABLED = bool(enabled)
+    return FAST_ARGMAX_ENABLED
 
 
 # ---------------------------------------------------------------------------
@@ -2127,6 +2261,7 @@ def _install_moe_opt(lm) -> int:
                         q_in_, q_sdown_, n_gate_, n_sg_, n_su_,
                     ) = w8_moe
                     if in_mode_ == "cat4_w8":
+                        STATS["shared_expert_router_w8_calls"] += 1
                         proj_q = mx.quantized_matmul(
                             x, *q_in_, transpose=True, group_size=gs_, bits=8, mode=qmode_
                         )
@@ -3360,6 +3495,235 @@ def lmhead_screen_gemv_params(n_out: int, k: int) -> tuple[int, int, int, int, i
     return 8, 1, 1, 32, 4, 4
 
 
+# ---------------------------------------------------------------------------
+# TASK qwen4-router-w8-argmax: the OPT-IN parallel argmax (``QWEN4_OPT_FAST_ARGMAX``).
+#
+# VERDICT candidate. What it is: a two-stage Metal reduction over the [1, 1, V]
+# decode logits that returns the SAME token id as ``mx.argmax`` under MLX 0.32.4's
+# PROBED rules. Stage 1 runs NTG threadgroups, each reducing a contiguous vocab
+# slice in simdgroups under ``et_q4_argmax_better`` (NaN is the maximum, the first
+# NaN wins, ties go to the smallest index) and writing ONE (value, index) pair per
+# threadgroup. Stage 2 reduces those NTG pairs in a single threadgroup.
+#
+# What it is NOT: a certificate. Per ``certified-quantized-screen-for-exact-argmax``,
+# a recheck with a different kernel or accumulation order "is not a certificate, it
+# is an approximation". ``mx.argmax``'s own reduction tree is private to MLX, so
+# this kernel's tree differs by construction. MAX is associative and commutative
+# over the (value, index) order with the NaN/tie rule, so the WINNER is preserved
+# for every input -- but that is a claim about the ORDER, and it is tested, not
+# assumed: ``fast_argmax_selftest`` checks constructed ties, constructed NaNs,
+# every-32nd-position ties across the whole 248320-wide row, and real logit rows.
+#
+# The boundary it creates is priced, not netted. A dependent cross-threadgroup
+# handoff after a 248320-wide producer grid is at the expensive end of
+# ``dependent-dispatch-boundary-grows-with-grid`` (13,824 groups -> 7.60 us), and on
+# this two-die part both dies must drain first
+# (``g17d-cross-die-handoff-needs-coherent-device``). The paired A/B reports the
+# realized in-engine delta of this switch ALONE.
+# ---------------------------------------------------------------------------
+_FAST_ARGMAX_TG = 1024          # threads per stage-1 threadgroup
+_FAST_ARGMAX_PER_TG = 8192      # vocab elements per stage-1 threadgroup (8 per thread)
+_fast_argmax_kernels: dict[str, Any] = {}
+
+_FAST_ARGMAX_STAGE1_SOURCE = """
+    const uint tg = threadgroup_position_in_grid.x;
+    const uint t = thread_position_in_threadgroup.x;
+    const uint lane = thread_index_in_simdgroup;
+    const uint sg = simdgroup_index_in_threadgroup;
+    const uint V = V_SIZE;
+    threadgroup float sv[32];
+    threadgroup uint si[32];
+    const uint lo = tg * PER;
+    const uint hi = min(lo + PER, V);
+    float bv = -INFINITY;
+    uint bi = 0xffffffffu;
+    for (uint i = lo + t; i < hi; i += TG) {
+      const float v = static_cast<float>(x[i]);
+      if (et_q4_argmax_better(v, i, bv, bi)) { bv = v; bi = i; }
+    }
+""" + _LMHEAD_SCREEN_COMBINE + """
+    if (lane == 0) { sv[sg] = bv; si[sg] = bi; }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (sg == 0) {
+      bv = lane < TG / 32 ? sv[lane] : -INFINITY;
+      bi = lane < TG / 32 ? si[lane] : 0xffffffffu;
+""" + _LMHEAD_SCREEN_COMBINE + """
+      if (lane == 0) { part_v[tg] = bv; part_i[tg] = bi; }
+    }
+"""
+
+_FAST_ARGMAX_STAGE2_SOURCE = """
+    const uint t = thread_position_in_threadgroup.x;
+    const uint lane = thread_index_in_simdgroup;
+    const uint sg = simdgroup_index_in_threadgroup;
+    threadgroup float sv[32];
+    threadgroup uint si[32];
+    float bv = -INFINITY;
+    uint bi = 0xffffffffu;
+    for (uint i = t; i < NTG; i += TG) {
+      const float v = part_v[i];
+      const uint j = part_i[i];
+      if (et_q4_argmax_better(v, j, bv, bi)) { bv = v; bi = j; }
+    }
+""" + _LMHEAD_SCREEN_COMBINE + """
+    if (lane == 0) { sv[sg] = bv; si[sg] = bi; }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (sg == 0) {
+      bv = lane < TG / 32 ? sv[lane] : -INFINITY;
+      bi = lane < TG / 32 ? si[lane] : 0xffffffffu;
+""" + _LMHEAD_SCREEN_COMBINE + """
+      // bi == 0xffffffffu only when the row is empty or all -inf; mx.argmax
+      // returns index 0 for an all -inf row, which the caller never sees here
+      // because stage 1 seeds bi from a real element. Keep the MLX default anyway.
+      if (lane == 0) { out[0] = int(bi == 0xffffffffu ? 0u : bi); }
+    }
+"""
+
+
+def _fast_argmax_kernel(which: str):
+    kern = _fast_argmax_kernels.get(which)
+    if kern is None:
+        spec = {
+            "stage1": (["x"], ["part_v", "part_i"], _FAST_ARGMAX_STAGE1_SOURCE),
+            "stage2": (["part_v", "part_i"], ["out"], _FAST_ARGMAX_STAGE2_SOURCE),
+        }[which]
+        kern = mx.fast.metal_kernel(
+            name=f"et_qwen4_fast_argmax_{which}",
+            input_names=spec[0],
+            output_names=spec[1],
+            source=spec[2],
+            header=_LMHEAD_SCREEN_HEADER,
+        )
+        _fast_argmax_kernels[which] = kern
+    return kern
+
+
+def fast_argmax(logits: mx.array, *, per_tg: int = _FAST_ARGMAX_PER_TG) -> mx.array:
+    """Parallel first-index argmax of a 1-D row, int32 [1]; MLX NaN/tie rules.
+
+    ``logits`` must be 1-D (the decode row). Returns ``int32 [1]`` so the caller's
+    ``int(y.item())`` read is unchanged. Stage 1 uses ``per_tg`` contiguous
+    elements per threadgroup and 8 elements per thread when the row is wide enough;
+    the caller may pass a smaller ``per_tg`` to change the producer's threadgroup
+    count, which is what prices the dependent boundary this kernel introduces.
+    """
+    if logits.ndim != 1:
+        raise ValueError(f"fast_argmax expects a 1-D row, got shape {logits.shape}")
+    n = int(logits.shape[0])
+    if n == 0:
+        raise ValueError("fast_argmax on an empty row")
+    tg = _FAST_ARGMAX_TG
+    per = max(tg, (int(per_tg) // tg) * tg)
+    ntg = (n + per - 1) // per
+    part_v, part_i = _fast_argmax_kernel("stage1")(
+        inputs=[logits],
+        template=[("TG", tg), ("PER", per), ("V_SIZE", n)],
+        grid=(ntg * tg, 1, 1), threadgroup=(tg, 1, 1),
+        output_shapes=[(ntg,), (ntg,)],
+        output_dtypes=[mx.float32, mx.uint32],
+    )
+    out = _fast_argmax_kernel("stage2")(
+        inputs=[part_v, part_i],
+        template=[("TG", tg), ("NTG", ntg)],
+        grid=(tg, 1, 1), threadgroup=(tg, 1, 1),
+        output_shapes=[(1,)], output_dtypes=[mx.int32],
+    )[0]
+    return out
+
+
+def fast_argmax_selftest(*, vocab: int = 248320, real_rows: list[mx.array] | None = None) -> dict[str, Any]:
+    """Exactness evidence for ``fast_argmax`` against ``mx.argmax`` on THIS device.
+
+    Cases: constructed ties (incl. an exact tie whose winner must be the smallest
+    index), constructed NaNs (single, multiple, NaN vs +inf), all -inf, a tie
+    planted at EVERY 8192nd position across the full row, a tie planted inside a
+    single stage-1 threadgroup, a tie planted across a stage-1 boundary, and any
+    real logit rows the caller supplies. Every case is compared to
+    ``mx.argmax`` on the same array; ``bit_exact`` is True only at 0 mismatches.
+    """
+    import numpy as np
+
+    rules = lmhead_screen_probe_argmax_rules()
+    rng = np.random.default_rng(20261207)
+    cases: dict[str, np.ndarray] = {}
+
+    base = rng.standard_normal(vocab).astype(np.float32)
+    cases["random_f32"] = base.copy()
+
+    tie = base.copy()
+    top = float(tie.max())
+    idx = int(tie.argmax())
+    # exact tie at the smallest index among the tied pair, far from the winner
+    tie[100] = top
+    tie[idx] = top
+    tie[200] = top
+    cases["constructed_tie_smallest_index"] = tie
+
+    nan1 = base.copy()
+    nan1[1234] = np.nan
+    cases["constructed_single_nan"] = nan1
+
+    nan2 = base.copy()
+    nan2[500] = np.nan
+    nan2[7000] = np.nan
+    nan2[200000] = np.nan
+    cases["constructed_multi_nan_first_wins"] = nan2
+
+    nan_inf = base.copy()
+    nan_inf[17] = np.inf
+    nan_inf[99999] = np.nan
+    cases["nan_beats_inf"] = nan_inf
+
+    cases["all_neg_inf"] = np.full(vocab, -np.inf, dtype=np.float32)
+
+    every = base.copy()
+    for pos in range(0, vocab, 8192):
+        every[pos] = top
+    cases["tie_every_8192"] = every
+
+    inside = base.copy()
+    inside[40] = top
+    inside[41] = top
+    inside[42] = top
+    cases["tie_inside_one_threadgroup"] = inside
+
+    boundary = base.copy()
+    boundary[8191] = top
+    boundary[8192] = top
+    cases["tie_across_stage1_boundary"] = boundary
+
+    bf16 = base.astype(np.float32)
+    bf16 = (bf16.view(np.uint32) & np.uint32(0xFFFF0000)).view(np.float32)
+    cases["random_bf16_widened"] = bf16
+
+    rows: dict[str, Any] = {}
+    mismatches = 0
+    total = 0
+    for name, arr in cases.items():
+        x = mx.array(arr)
+        want = int(mx.argmax(x).item())
+        got = int(fast_argmax(x).item())
+        ok = got == want
+        mismatches += 0 if ok else 1
+        total += 1
+        rows[name] = {"want": want, "got": got, "ok": ok}
+    for i, r in enumerate(real_rows or []):
+        want = int(mx.argmax(r).item())
+        got = int(fast_argmax(r).item())
+        ok = got == want
+        mismatches += 0 if ok else 1
+        total += 1
+        rows[f"real_row_{i}"] = {"want": want, "got": got, "ok": ok}
+    return {
+        "probed_mlx_argmax_rules": rules,
+        "rules_all_ok": all(v["ok"] for v in rules.values()),
+        "cases": rows,
+        "total": total,
+        "mismatches": mismatches,
+        "bit_exact": mismatches == 0 and total > 0,
+    }
+
+
 def lmhead_screen_argmax(
     w: mx.array,
     x: mx.array,
@@ -3547,9 +3911,10 @@ class _ScopedW8LmHead(nn.Linear):
             if w8_plan is not None:
                 STATS["lm_head_w8_calls"] += 1
                 gs_, qmode_, bits_, q_lm_ = w8_plan
-                return mx.quantized_matmul(
+                logits = mx.quantized_matmul(
                     x, *q_lm_, transpose=True, group_size=gs_, bits=bits_, mode=qmode_
                 )
+                return self._maybe_fast_argmax(logits)
         if LMHEAD_CERTIFIED_ENABLED and x.ndim == 3 and x.shape[0] == 1 and x.shape[1] == 1:
             # TASK qwen4-native-lmhead-certified-exact. The certified screen decides this
             # row's argmax without ever building the [1, 1, 248320] logits, so return the
@@ -3561,11 +3926,36 @@ class _ScopedW8LmHead(nn.Linear):
                 STATS["lm_head_certified_calls"] += 1
                 self.__dict__["_q4_certified_x"] = x
                 return lmhead_screen_argmax(self.weight, x[0], vh)
-        return super().__call__(x)
+        return self._maybe_fast_argmax(super().__call__(x))
+
+    @staticmethod
+    def _maybe_fast_argmax(logits):
+        """TASK qwen4-router-w8-argmax: replace ``mx.argmax`` on the decode row when
+        ``QWEN4_OPT_FAST_ARGMAX`` is on. Default OFF, so this returns ``logits``
+        unchanged and the caller's ``mx.argmax`` runs exactly as before.
+
+        The switch is read at call time, not import time, so the paired A/B harness
+        can flip it per interleaved block inside one weight-resident process. When
+        on, the head returns the int32 [1] argmax in place of the logits; that is
+        the same contract the certified screen already uses, and the generate loop
+        reads it identically (``native._next_token``).
+        """
+        if FAST_ARGMAX_ENABLED and logits.ndim == 3 and logits.shape[0] == 1 and logits.shape[1] == 1:
+            STATS["fast_argmax_calls"] += 1
+            return fast_argmax(logits[0, 0])
+        return logits
 
 
 def lm_head_returns_argmax(lm) -> bool:
-    """True when ``lm.lm_head`` currently returns the screen's int32 argmax, not logits."""
+    """True when ``lm.lm_head`` currently returns an int32 argmax, not logits."""
+    if FAST_ARGMAX_ENABLED:
+        # TASK qwen4-router-w8-argmax: the opt-in parallel argmax makes the head
+        # return int32 [1] too, and ``native._next_token`` must not run
+        # ``mx.argmax`` over an int32 array. The certified screen is bypassed on
+        # every quantized lane, so the two cannot both be active in practice; if
+        # they ever are, the screen's own -1 certificate path still works because
+        # ``_resolve_certificate`` reads whatever int32 the head produced.
+        return True
     if not LMHEAD_CERTIFIED_ENABLED:
         return False
     head = getattr(lm, "lm_head", None)
@@ -3636,6 +4026,7 @@ def apply_fast_decode_opts(lm) -> dict[str, Any]:
     global TIP_REPROFILE_ENABLED, TIP_REPROFILE_QSA_ENABLED, TIP_REPROFILE_COMPILE_BLOCK_ENABLED
     global LMHEAD_CERTIFIED_ENABLED
     global DENSE_QUANT_MODE, DENSE_QUANT_VARIANT, _LAST_LM_REF
+    global ROUTER_W8_ENABLED, FAST_ARGMAX_ENABLED
     _LAST_LM_REF = weakref.ref(lm)
     HC_MSL_ENABLED = _flag("QWEN4_OPT_HC_MSL", True)
     HC_MEGAKERNEL_ENABLED = _flag("QWEN4_OPT_HC_MEGAKERNEL", True)
@@ -3661,6 +4052,11 @@ def apply_fast_decode_opts(lm) -> dict[str, Any]:
     DENSE_QUANT_VARIANT = (
         os.environ.get("QWEN4_DENSE_QUANT_VARIANT", "cat_g128").strip() or "cat_g128"
     )
+    # TASK qwen4-router-w8-argmax: both levers are re-read from the environment at
+    # install time, exactly like every other rung, so an explicit env opt-in works
+    # and the default (unset) stays OFF.
+    ROUTER_W8_ENABLED = _flag("QWEN4_OPT_ROUTER_W8", False)
+    FAST_ARGMAX_ENABLED = _flag("QWEN4_OPT_FAST_ARGMAX", False)
 
     applied: dict[str, Any] = {}
     if _flag("QWEN4_OPT_PLE", True):

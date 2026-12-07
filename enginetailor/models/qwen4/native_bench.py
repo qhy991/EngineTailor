@@ -160,6 +160,9 @@ ARM_MODES = (
     "dense_quant_q4",
     "lmhead_certified",
     "hc_quant",
+    "router_w8",
+    "fast_argmax",
+    "router_w8_argmax",
 )
 
 _ARM_SWITCH_NAMES = {
@@ -175,6 +178,9 @@ _ARM_SWITCH_NAMES = {
     "dense_quant_full": "fast_decode.DENSE_QUANT_MODE",
     "dense_quant_q4": "fast_decode.DENSE_QUANT_MODE",
     "lmhead_certified": "fast_decode.LMHEAD_CERTIFIED_ENABLED",
+    "router_w8": "fast_decode.ROUTER_W8_ENABLED",
+    "fast_argmax": "fast_decode.FAST_ARGMAX_ENABLED",
+    "router_w8_argmax": "fast_decode.ROUTER_W8_ENABLED+fast_decode.FAST_ARGMAX_ENABLED",
 }
 
 
@@ -350,6 +356,35 @@ def _apply_arm_switch(fast_decode, arm_mode: str, optimized: bool) -> None:
         fast_decode.TIP_REPROFILE_ENABLED = True
         fast_decode.set_dense_quant_mode("q4_mixed", variant="q6proj_q4lm")
         fast_decode.set_hc_quant(optimized)
+    elif arm_mode in ("router_w8", "fast_argmax", "router_w8_argmax"):
+        # TASK qwen4-router-w8-argmax. The baseline arm is the LANDED opt-in arm at
+        # this base -- ``q4_mixed:q6proj_q4lm`` + ``QWEN4_OPT_HC_QUANT`` (5.850 ms),
+        # NOT default-off -- and the optimized arm flips ONLY this task's levers on
+        # top of it. Every other rung stays installed and ON in BOTH arms, so the
+        # paired delta prices the lever(s) alone.
+        #
+        # ``router_w8``          -> the router's place in the shared-expert W8 group
+        #                           (``split_router_bf16`` -> ``cat4_w8``); bitwidths
+        #                           of every role unchanged.
+        # ``fast_argmax``        -> the opt-in parallel argmax over the Q4 head's
+        #                           logits; no quantization change at all.
+        # ``router_w8_argmax``   -> both, i.e. the composed candidate this task
+        #                           proposes. Reported per-lever, never summed from
+        #                           separate screens: the per-lever arms above are
+        #                           what make the composition readable.
+        fast_decode.ENABLED = True
+        fast_decode.HC_MSL_ENABLED = True
+        fast_decode.HC_MEGAKERNEL_ENABLED = True
+        fast_decode.MXFP8_SWIGLU_ENABLED = True
+        fast_decode.MOE_DOWN_COMBINE_ENABLED = True
+        fast_decode.TIP_REPROFILE_ENABLED = True
+        fast_decode.set_dense_quant_mode(
+            "q4_mixed",
+            variant="q6proj_q4lm",
+            router_w8=bool(optimized) if arm_mode in ("router_w8", "router_w8_argmax") else False,
+        )
+        fast_decode.set_hc_quant(True)
+        fast_decode.set_fast_argmax(bool(optimized) if arm_mode in ("fast_argmax", "router_w8_argmax") else False)
     else:
         raise ValueError(f"unknown arm_mode {arm_mode!r}; expected one of {ARM_MODES}")
 
@@ -366,6 +401,11 @@ def _restore_arms(fast_decode) -> None:
     # TASK qwen4-quant-hc-polish: the HC quant lane is opt-in and must be OFF
     # whenever the harness hands control back.
     fast_decode.HC_QUANT_ENABLED = False
+    # TASK qwen4-router-w8-argmax: both levers are opt-in and must be OFF whenever
+    # the harness hands control back, so nothing this task adds can leak into a
+    # later arm or into the default path.
+    fast_decode.ROUTER_W8_ENABLED = _flag_env("QWEN4_OPT_ROUTER_W8")
+    fast_decode.FAST_ARGMAX_ENABLED = _flag_env("QWEN4_OPT_FAST_ARGMAX")
 
 
 def run_paired_ab(
@@ -428,12 +468,22 @@ def run_paired_ab(
         "optimized": {w["id"]: [] for w in windows},
     }
     max_peak_gb = {"baseline": 0.0, "optimized": 0.0}
+    # TASK qwen4-router-w8-argmax: the STATS snapshot of the arm that ran LAST in
+    # each block, so the raw JSON shows which shared-expert / argmax path each arm
+    # actually executed. A counter read, never a source-level eligibility reading
+    # (stage 5's manager inferred the wrong executing path that way).
+    arm_stats: dict[str, list[dict[str, int]]] = {"baseline": [], "optimized": []}
+    # The realized cross-threadgroup boundary a parallel argmax introduces is
+    # priced separately, never netted into the suite delta: this records each
+    # arm's own argmax dispatch count so the per-lever arms stay readable.
+    arm_argmax_calls: dict[str, list[int]] = {"baseline": [], "optimized": []}
 
     for b in range(blocks):
         order = ("baseline", "optimized") if (b % 2 == 0) else ("optimized", "baseline")
         arm_results = {}
         for arm in order:
             _apply_arm_switch(fast_decode, arm_mode, arm == "optimized")
+            fast_decode.reset_stats()
             c_map = {}
             for w in windows:
                 wid = w["id"]
@@ -454,7 +504,16 @@ def run_paired_ab(
                 }
             suite = statistics.mean(c_map[w["id"]]["tpot_ms"] for w in windows)
             arm_suites[arm].append(suite)
-            arm_results[arm] = {"suite_tpot_ms": round(suite, 4), "cases": c_map}
+            arm_stats[arm].append(dict(fast_decode.STATS))
+            arm_argmax_calls[arm].append(int(fast_decode.STATS.get("fast_argmax_calls", 0)))
+            arm_results[arm] = {
+                "suite_tpot_ms": round(suite, 4),
+                "cases": c_map,
+                "fast_decode_stats": dict(fast_decode.STATS),
+                "shared_expert_prep": (
+                    lm.model.layers[0].mlp.__dict__.get("_q4_w8_moe") or (None,)
+                )[0],
+            }
 
         base_s = arm_results["baseline"]["suite_tpot_ms"]
         opt_s = arm_results["optimized"]["suite_tpot_ms"]
@@ -529,12 +588,43 @@ def run_paired_ab(
             arm: {wid: round(min(vals), 3) for wid, vals in arm_case_top1[arm].items()}
             for arm in ("baseline", "optimized")
         },
+        # TASK qwen4-router-w8-argmax: per-arm executing-path evidence.
+        "arm_path_evidence": {
+            "shared_expert_prep_per_block": {
+                arm: [r[arm]["shared_expert_prep"] for r in block_records]
+                for arm in ("baseline", "optimized")
+            },
+            "seam2_kernel_calls_per_block": {
+                arm: [s.get("moe_down_shared_w8_calls", 0) for s in arm_stats[arm]]
+                for arm in ("baseline", "optimized")
+            },
+            "router_w8_calls_per_block": {
+                arm: [s.get("shared_expert_router_w8_calls", 0) for s in arm_stats[arm]]
+                for arm in ("baseline", "optimized")
+            },
+            "fast_argmax_calls_per_block": arm_argmax_calls,
+            "lm_head_certified_calls_per_block": {
+                arm: [s.get("lm_head_certified_calls", 0) for s in arm_stats[arm]]
+                for arm in ("baseline", "optimized")
+            },
+        },
         "fast_decode_stats": dict(fast_decode.STATS),
         "dense_quant_info": (
             fast_decode.dense_quant_info()
-            if arm_mode in ("dense_quant", "dense_quant_full", "dense_quant_q4")
+            if arm_mode in (
+                "dense_quant", "dense_quant_full", "dense_quant_q4",
+                "router_w8", "fast_argmax", "router_w8_argmax",
+            )
             else {}
         ),
+        # TASK qwen4-router-w8-argmax: the levers' own counters, so the raw JSON
+        # shows which path each arm actually executed (never a source reading).
+        "lever_flags_at_end": {
+            "router_w8": bool(fast_decode.ROUTER_W8_ENABLED),
+            "fast_argmax": bool(fast_decode.FAST_ARGMAX_ENABLED),
+            "hc_quant": bool(fast_decode.HC_QUANT_ENABLED),
+            "lmhead_certified": bool(fast_decode.LMHEAD_CERTIFIED_ENABLED),
+        },
         "block_samples": block_records,
     }
     if out_path is not None:
@@ -929,7 +1019,11 @@ def main(argv: list[str] | None = None) -> int:
         "'dense_quant_q4' toggles ONLY QWEN4_DENSE_QUANT (w8_full vs q4_mixed); "
         "'hc_quant' toggles ONLY QWEN4_OPT_HC_QUANT inside the Rung 2c HC megakernel, "
         "with both arms on the landed q4_mixed:q6proj_q4lm lane "
-        "(TASK qwen4-quant-hc-polish).",
+        "(TASK qwen4-quant-hc-polish); "
+        "'router_w8' / 'fast_argmax' / 'router_w8_argmax' toggle ONLY this task's "
+        "opt-in levers on top of that same landed q4_mixed:q6proj_q4lm + hc_quant arm "
+        "(TASK qwen4-router-w8-argmax): the router's place in the shared-expert W8 "
+        "group, the parallel argmax, or both.",
     )
     ap.add_argument(
         "--tf-eval",
