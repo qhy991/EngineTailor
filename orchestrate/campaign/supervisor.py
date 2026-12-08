@@ -601,6 +601,76 @@ def _worker_finalized_without_handoff(task: dict, slug: str) -> tuple[bool, str]
     return True, f"finalization handoff_passed=false: {reason}"
 
 
+_HARD_BLOCK_PATTERNS: tuple[tuple[str, str], ...] = (
+    ("cloudflare_403", "attention required! | cloudflare"),
+    ("http_403", "code 403"),
+    ("http_403_status", "http 403"),
+    ("http_401", "code 401"),
+    ("http_402", "code 402"),
+    ("quota_exceeded", "quota exceeded"),
+    ("insufficient_quota", "insufficient_quota"),
+)
+
+
+def _capture_worker_pane(session: str, lines: int = 80) -> str | None:
+    """Best-effort read of the tail of a live worker tmux pane."""
+    try:
+        res = subprocess.run(
+            ["tmux", "capture-pane", "-t", session, "-p", "-S", f"-{lines}"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if res.returncode != 0:
+        return None
+    return res.stdout
+
+
+def _detect_worker_hard_block(
+    task: dict,
+    slug: str,
+    *,
+    grace_minutes: float = 5.0,
+    now_ts: float | None = None,
+) -> tuple[bool, str]:
+    """Detect persistent non-recoverable gateway blocks (401/402/403/Cloudflare/quota).
+
+    Requires the hard-block marker to persist for at least ``grace_minutes``
+    before tripping so transient errors never false-fire, while releasing the
+    worker slot in minutes instead of burning an 8-hour worker timeout.
+    """
+    session = task.get("session")
+    if not session:
+        return False, "worker has no tmux session"
+    pane = _capture_worker_pane(session)
+    if not pane:
+        return False, "pane unreadable"
+    lowered = pane.lower()
+    matched = [label for label, needle in _HARD_BLOCK_PATTERNS if needle in lowered]
+    if not matched:
+        task.pop("hard_block_first_seen_utc", None)
+        return False, "no hard-block markers"
+    now = time.time() if now_ts is None else float(now_ts)
+    first_seen = task.get("hard_block_first_seen_utc")
+    if not first_seen:
+        task["hard_block_first_seen_utc"] = _dt.datetime.fromtimestamp(
+            now, _dt.timezone.utc
+        ).strftime("%Y-%m-%dT%H:%M:%SZ")
+        if grace_minutes > 0:
+            return False, f"hard-block marker {matched[0]} observed; awaiting grace window"
+        elapsed_min = 0.0
+    else:
+        try:
+            elapsed_min = max(0.0, (now - task_budget.parse_utc(first_seen).timestamp()) / 60.0)
+        except (ValueError, TypeError):
+            elapsed_min = grace_minutes
+    if elapsed_min < grace_minutes:
+        return False, f"hard-block marker {matched[0]} persisting ({elapsed_min:.1f}/{grace_minutes:.1f}m)"
+    return True, f"persistent gateway hard-block ({', '.join(matched)}) for {elapsed_min:.1f}m on {slug}"
+
+
 def _stop_finished_worker_session(task: dict) -> tuple[bool, str]:
     """Stop worker mutation while retaining its GPU reservation.
 
@@ -776,6 +846,36 @@ def _tick_locked(name: str, do_verify: bool = True, do_merge: bool = True) -> li
                 notify.notify_event(name, ev)
                 emitted.append(ev)
                 continue
+            # Circuit-breaker for persistent non-recoverable gateway blocks
+            # (e.g. Cloudflare HTTP 403 / 401 / quota) so the slot is released
+            # in minutes instead of burning an 8-hour worker timeout.
+            grace_min = float(st.budget.get("hard_block_grace_minutes", 5.0))
+            if grace_min >= 0:
+                blocked, block_reason = _detect_worker_hard_block(
+                    task, slug, grace_minutes=grace_min
+                )
+                if blocked:
+                    stopped, stop_error = _stop_finished_worker_session(task)
+                    if not stopped:
+                        _fail_provenance(
+                            name, st, slug, task,
+                            f"worker hard-blocked ({block_reason}); shutdown unconfirmed: {stop_error}",
+                            emitted, finish_worker=False,
+                        )
+                        continue
+                    task["status"] = "failed"
+                    _finish_worker(st, task)
+                    _state.save(st)
+                    ev = events.make_event(
+                        type="worker_hard_blocked",
+                        slug=slug,
+                        verdict="FAIL",
+                        summary=f"circuit-breaker released worker early: {block_reason}",
+                    )
+                    events.append(name, ev)
+                    notify.notify_event(name, ev)
+                    emitted.append(ev)
+                    continue
 
         wt = Path(task["worktree"])
         result = wt / "RESULT.md"

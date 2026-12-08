@@ -19,6 +19,7 @@ EngineTailor campaign identifier and prints ``CONTROL PASS``.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 from pathlib import Path
 import re
@@ -131,6 +132,67 @@ def verify_apxinf_repo(
     return True, notes
 
 
+def verify_paired_ab_receipt(
+    receipt: dict,
+    *,
+    primary_phase: str = "decode",
+    aa_noise_floor_pct: float | None = None,
+    default_drift_ceiling_pct: float = 0.5,
+    max_guardrail_regression_pct: float = 5.0,
+) -> tuple[bool, list[str]]:
+    """Verify a paired A/B measurement receipt using phase-matched drift & A/A calibration.
+
+    - ``primary_phase='decode'`` judges drift and gain strictly on warm decode TPOT,
+      treating prefill TTFT as a no-regression guardrail so prefill host jitter
+      cannot falsely reject a verified decode speedup.
+    - ``primary_phase='prefill'`` judges drift and gain on TTFT, treating TPOT as
+      a no-regression guardrail.
+    - When ``aa_noise_floor_pct`` is provided, the drift ceiling is calibrated to
+      ``max(default_drift_ceiling_pct, 1.5 * aa_noise_floor_pct)``.
+    """
+    phase = primary_phase.strip().lower()
+    if phase not in {"decode", "prefill"}:
+        return False, [f"invalid primary_phase: {primary_phase!r}"]
+    drift_ceiling = (
+        max(default_drift_ceiling_pct, 1.5 * float(aa_noise_floor_pct))
+        if aa_noise_floor_pct is not None
+        else default_drift_ceiling_pct
+    )
+    notes: list[str] = [f"primary_phase={phase}", f"drift_ceiling_pct={drift_ceiling:.3f}"]
+
+    swap_delta_mb = float(receipt.get("swap_delta_mb", 0.0) or 0.0)
+    if swap_delta_mb > 0.0:
+        return False, [f"swap grew during measurement: +{swap_delta_mb:.1f} MB"]
+
+    windows = receipt.get("windows")
+    if not isinstance(windows, dict) or not windows:
+        return False, ["paired A/B receipt missing non-empty 'windows' dict"]
+
+    for win, stats in sorted(windows.items()):
+        if not isinstance(stats, dict):
+            return False, [f"window {win!r} entry must be an object"]
+        if stats.get("parity_exact") is False:
+            return False, [f"window {win!r} failed parity_exact check"]
+        if phase == "decode":
+            drift_pct = float(stats.get("tpot_drift_pct", 0.0))
+            guardrail_reg_pct = float(stats.get("ttft_regression_pct", 0.0))
+            guardrail_name = "ttft"
+        else:
+            drift_pct = float(stats.get("ttft_drift_pct", 0.0))
+            guardrail_reg_pct = float(stats.get("tpot_regression_pct", 0.0))
+            guardrail_name = "tpot"
+        if drift_pct > drift_ceiling:
+            return False, [
+                f"window {win!r} {phase} drift {drift_pct:.3f}% exceeds calibrated ceiling {drift_ceiling:.3f}%"
+            ]
+        if guardrail_reg_pct > max_guardrail_regression_pct:
+            return False, [
+                f"window {win!r} {guardrail_name} guardrail regressed {guardrail_reg_pct:.2f}% > {max_guardrail_regression_pct:.2f}%"
+            ]
+        notes.append(f"{win}:{phase}_drift={drift_pct:.3f}%")
+    return True, notes
+
+
 def run_negative_control(repo: Path, expected_branch: str, *, run_cargo: bool = False) -> int:
     # 1) Synthetic leak MUST be convicted.
     synthetic_diff = (
@@ -160,6 +222,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--repo", default=os.environ.get("ENGINETAILOR_EXTERNAL_TARGET_REPO", str(DEFAULT_APXINF_REPO)))
     p.add_argument("--branch", default=os.environ.get("ENGINETAILOR_EXTERNAL_TARGET_BRANCH", DEFAULT_APXINF_BRANCH))
     p.add_argument("--skip-cargo", action="store_true")
+    p.add_argument("--paired-ab", default=None, help="optional JSON paired A/B receipt to verify with phase-matched drift")
+    p.add_argument("--primary-phase", choices=("decode", "prefill"), default="decode")
+    p.add_argument("--aa-noise-floor-pct", type=float, default=None)
     args = p.parse_args(argv)
 
     repo = Path(args.repo).expanduser()
@@ -170,6 +235,20 @@ def main(argv: list[str] | None = None) -> int:
     if not ok:
         print(f"GATE FAIL: {'; '.join(notes)}", file=sys.stderr)
         return 1
+    if args.paired_ab:
+        receipt_path = Path(args.paired_ab).expanduser()
+        if not receipt_path.is_file():
+            print(f"GATE FAIL: paired A/B receipt not found: {receipt_path}", file=sys.stderr)
+            return 1
+        ab_ok, ab_notes = verify_paired_ab_receipt(
+            json.loads(receipt_path.read_text()),
+            primary_phase=args.primary_phase,
+            aa_noise_floor_pct=args.aa_noise_floor_pct,
+        )
+        if not ab_ok:
+            print(f"GATE FAIL: {'; '.join(ab_notes)}", file=sys.stderr)
+            return 1
+        notes.extend(ab_notes)
     print(f"GATE PASS: apxinf-qwen4 Stage-8 repo verified ({', '.join(notes)})")
     return 0
 

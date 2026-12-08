@@ -171,6 +171,12 @@ def _respect_integration_policy(decision: dict[str, str], task: dict) -> dict[st
             reason="task integration_policy=archive_only; evidence only",
         )
         return adjusted
+    if policy == "external_commit":
+        adjusted.update(
+            action="archive",
+            reason="task integration_policy=external_commit; verified external target commit, evidence archived",
+        )
+        return adjusted
     adjusted.update(
         action="escalate",
         reason=f"task integration_policy={policy!r} forbids automated integration",
@@ -1340,7 +1346,7 @@ def _count_archived_outcome(st, task, verdict, *, archived):
         return
     if (
         str(task.get("change_class", "")) == "measurement"
-        or str(task.get("integration_policy", "")) == "archive_only"
+        or str(task.get("integration_policy", "")) in {"archive_only", "external_commit"}
     ):
         task["outcome_counted"] = True
         return

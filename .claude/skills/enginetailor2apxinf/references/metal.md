@@ -8,23 +8,6 @@ Read only for Metal work. These checks come from observed migrations; the target
 - Shape-specialized kernels belong behind safe backend wrappers. Name computational semantics, not models; validate shapes, dtypes, indices, layouts, and ownership.
 - Rust, CLI, Python, and serving paths are not automatically connected. Exercise each promised interface. Reject unsupported input forms explicitly rather than loading an unusable handle. A serving worker that still executes a Python model does not establish native integration.
 
-## Reusable Metal sources
-
-Treat a readable MSL kernel library as Tier A in
-[library-source-fusion](../../../../docs/library-source-fusion.md): vendor the
-`.metal` source you actually call, never a prebuilt program.
-
-- **metalinfer** (`https://github.com/EvoInf-Labs/metal-kernels`; Python package
-  `metalinfer`, Rust crate `crates/metalinfer`; Apache-2.0 with MIT and
-  BSD-3-Clause derived sections, so a vendored copy carries their `NOTICE`;
-  pinned revision `9b89bfee280788bbfe6da5e7f5b9ca689ea80561`). One MSL source
-  behind three backends (zero-build PyTorch MPS, MLX drop-in, pure-Rust native),
-  85 GPU and 2 ANE `.metal` shaders, including true zero-copy `inout` mutation
-  for KV-cache scatter and in-place ops. Useful here as a reference
-  implementation or as vendorable source for attention, RoPE and quantized GEMM
-  on Metal targets. Its published speedups are that project's own receipts; they
-  enter this repository only as candidates and still owe this repository's gate.
-
 ## Checks that matter
 
 | Risk | Check |
@@ -44,6 +27,9 @@ Treat a readable MSL kernel library as Tier A in
 | Fused Metal kernel has 1-ULP parity drift | Default Metal FMA contraction or mismatched split-K block indexing causes rare token flips vs reference. Enforce `#pragma clang fp contract(off)` + canonical accumulation order (e.g., deduplicated MoE `slot_m4` vs `gather_qmv`), and route tree-verify alt self-tokens to the canonical `block_idx == N_main % BLOCKS`. |
 | Lower-bitwidth KV regresses decode latency | Do not assume INT8 KV beats BF16 on every Apple GPU. On M5 (`applegpu_g17d`), single-cycle native `bfloat4 -> float4` beats `char4 -> half4` unpack at high row counts (`L=10`, 30 simdgroups): keep BF16 TG-staged attention as latency default and symmetric Q8 Global KV as opt-in capacity mode. |
 | Non-greedy serving falls back to 1-token sync | Greedy-only ports silently drop speculative acceleration for `T>0`/`top_p`/`top_k` requests. Wire deterministic counter-based Gumbel-Max verify (`SplitMix64`) and verify `exact=true diff=none` vs 1-token reference; keep variable-width compiled graphs (e.g., tree verify) opt-in unless pre-warmed. |
+| `Compiled` does not close a >1.5× decode gap | MLX `Compiled` only removes host graph construction (~1–2 ms) and does **not** fuse GPU kernels or cut DRAM traffic. Compile **decode shapes only** (single-shot prefill shapes pay trace tax with zero replay gain), and port proven fused Metal kernels (`MetalKernel`) to cut GPU bytes and launches. |
+| Host op counters misdiagnose GPU-bound decode | Rust-side `MetalKernel::call` counters miss kernels executed inside compiled MLX graphs, and low launch count does not imply low GPU time. When `xctrace` is unavailable, separate host vs GPU compute vs GPU bandwidth with competitive-load probes and shape-preserving block ablation before writing kernels. |
+| Prefill TTFT jitter blocks decode admission | On loaded or large-context hosts, prefill TTFT drift can reach 2–3%+ while warm decode TPOT stays within ~1%. Gate decode changes on warm TPOT (and TPOT A/A drift) in a same-process paired AB/BA harness, keeping TTFT as a separate guardrail. |
 
 Respect native handle thread/owner constraints; do not add `Send`/`Sync` merely to fit a thread pool.
 Sampling, RNG, KV/recurrent state, and stopping conditions remain part of the model contract.
@@ -70,7 +56,7 @@ To reproduce an MLX reference exactly, port it operation by operation:
 When the port matches the reference's outputs but loses its timing gate, compare in this order:
 
 1. **Process-wide settings.** Reproduce what the reference sets for the whole process at load: allocator cache and memory limits, wired limit, thread counts, environment. Look in the engine's load path, not only in the model code: Clef's engine calls `mx.set_cache_limit(1 << 30)` before loading. Check each with fresh processes per arm under the gate's protocol; one long process can hide it (measurement-design §3).
-2. **Graphs per layer kind.** Export one layer of each kind from both sides with `mx.export_to_dot` and diff the primitive counts and types. A compiled node in the reference that the port runs as separate operations shows up as extra `AsType`, `Sigmoid` and `Multiply` primitives. Count views and copies separately from compute: the reference's MLP graph had 42 primitives against the port's 14, the extra ones `Contiguous`, `Reshape` and `Slice`.
+2. **Graphs per layer kind.** Export one layer of each kind from both sides with `mx.export_to_dot` and diff the primitive counts and types. A compiled node in the reference that the port runs as separate operations shows up as extra `AsType`, `Sigmoid` and `Multiply` primitives. Count views and copies separately from compute: the reference's MLP graph had 42 primitives against the port's 14, the extra ones `Contiguous`, `Reshape` and `Slice`. When `xctrace` is unavailable, confirm host vs GPU compute vs GPU bandwidth dominance with a competitive-load probe and rank GPU blocks by shape-preserving ablation before choosing which fused kernel to port first.
 3. **Kernel sources and launch geometry.** Diff custom kernel sources, template arguments, grids and threadgroups token by token against the reference.
 4. **Host copies** at device boundaries, such as ANE tile packing.
 

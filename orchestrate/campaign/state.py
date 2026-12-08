@@ -82,6 +82,61 @@ FLOOR_ITEM_PREFIX = {
     "serving_qualify": "8.4",
 }
 
+# Dual-track Stage-8.1 sub-gates:
+# - 8.1a_short_ref_parity unlocks verbatim porting of proven bit-exact
+#   EngineTailor decode/layer kernels without stalling on orthogonal
+#   long-context sparse-prefill defects.
+# - 8.1b_full_matrix_parity gates decision-changing/quantized opt-in lanes
+#   and final serving qualification.
+SERVING_MIGRATE_SUBGATES = (
+    "8.1a_short_ref_parity",
+    "8.1b_full_matrix_parity",
+)
+
+PORT_MANIFEST_EQUIVALENCE_CLASSES = ("bit_exact", "reordered", "quantized")
+PORT_MANIFEST_STATUSES = ("pending", "ported", "verified", "skipped")
+
+
+def validate_port_manifest(manifest: dict[str, Any]) -> dict[str, Any]:
+    """Validate a Stage-8 batch-port manifest describing known mechanisms."""
+    if not isinstance(manifest, dict):
+        raise ValueError("port_manifest must be a JSON object")
+    mechanisms = manifest.get("mechanisms")
+    if not isinstance(mechanisms, list) or not mechanisms:
+        raise ValueError("port_manifest requires a non-empty 'mechanisms' list")
+    seen_ids: set[str] = set()
+    normalized: list[dict[str, Any]] = []
+    for idx, item in enumerate(mechanisms):
+        if not isinstance(item, dict):
+            raise ValueError(f"port_manifest.mechanisms[{idx}] must be an object")
+        mid = str(item.get("id") or "").strip()
+        if not mid:
+            raise ValueError(f"port_manifest.mechanisms[{idx}] missing non-empty 'id'")
+        if mid in seen_ids:
+            raise ValueError(f"duplicate mechanism id in port_manifest: {mid!r}")
+        seen_ids.add(mid)
+        eq = str(item.get("equivalence_class") or "").strip().lower()
+        if eq not in PORT_MANIFEST_EQUIVALENCE_CLASSES:
+            raise ValueError(
+                f"mechanism {mid!r} equivalence_class must be one of "
+                f"{PORT_MANIFEST_EQUIVALENCE_CLASSES}, got {eq!r}"
+            )
+        status = str(item.get("status") or "pending").strip().lower()
+        if status not in PORT_MANIFEST_STATUSES:
+            raise ValueError(
+                f"mechanism {mid!r} status must be one of "
+                f"{PORT_MANIFEST_STATUSES}, got {status!r}"
+            )
+        entry = dict(item)
+        entry["id"] = mid
+        entry["equivalence_class"] = eq
+        entry["status"] = status
+        normalized.append(entry)
+    out = dict(manifest)
+    out.setdefault("schema_version", 1)
+    out["mechanisms"] = normalized
+    return out
+
 DIRECTION_STATUSES = {
     "unassessed",
     "eligible",
@@ -156,6 +211,7 @@ AUTONOMOUS_DIRECTION_ORIGINS = {
 
 DIRECTION_REASON_CODES = {
     "MEASURED_WIN",
+    "INTEGRATED_EXTERNAL",
     "MEASURED_STOP",
     "CORRECTNESS_FAIL",
     "TARGET_MISMATCH",
@@ -272,6 +328,7 @@ class CampaignState:
     integration_head: str = ""
     target_branch: str = ""
     external_target: dict[str, Any] = field(default_factory=dict)
+    port_manifest: dict[str, Any] = field(default_factory=dict)
     cleanup_policy: str = "manual"
     promotion: dict[str, Any] = field(default_factory=dict)
     # Append-only owner-authorized stages; the original clock/pins/counters stay
@@ -323,6 +380,7 @@ class CampaignState:
             "integration_head": self.integration_head,
             "target_branch": self.target_branch,
             **({"external_target": self.external_target} if self.external_target else {}),
+            **({"port_manifest": self.port_manifest} if self.port_manifest else {}),
             "cleanup_policy": self.cleanup_policy,
             "promotion": self.promotion,
             "continuations": self.continuations,
@@ -374,6 +432,9 @@ class CampaignState:
         st.external_target = d.get("external_target", {})
         if not isinstance(st.external_target, dict):
             raise ValueError("external_target campaign state must be an object")
+        st.port_manifest = d.get("port_manifest", {})
+        if not isinstance(st.port_manifest, dict):
+            raise ValueError("port_manifest campaign state must be an object")
         st.cleanup_policy = d.get("cleanup_policy", "manual")
         st.promotion = d.get("promotion", {})
         st.continuations = d.get("continuations", [])
@@ -449,6 +510,23 @@ class CampaignState:
             return ""
         return self.phases[self.phase_index]
 
+    def is_serving_profile(self) -> bool:
+        return list(self.phases) == list(SERVING_PHASES)
+
+    def exact_kernel_port_unlocked(self) -> bool:
+        """True once short/medium-window ref parity (8.1a) or full migrate (8.1) is complete."""
+        for key in ("migrate", "8.1a_short_ref_parity"):
+            if self.floor_progress.get(key, {}).get("status") == "complete":
+                return True
+        return False
+
+    def full_matrix_parity_complete(self) -> bool:
+        """True once full-matrix ref parity (8.1b) or full migrate (8.1) is complete."""
+        for key in ("migrate", "8.1b_full_matrix_parity"):
+            if self.floor_progress.get(key, {}).get("status") == "complete":
+                return True
+        return False
+
     def missing_floor_prerequisites(self) -> list[str]:
         """Return earlier phases lacking a recorded complete/measured-skip."""
         missing = []
@@ -468,13 +546,19 @@ class CampaignState:
         mechanism: str = "",
     ) -> dict[str, Any]:
         """Record the evidence that permits a floor phase to be left."""
-        if phase not in self.phases:
-            raise ValueError(f"unknown campaign phase {phase!r}")
-        if self.phases.index(phase) > self.phase_index:
-            raise ValueError(
-                f"cannot record future phase {phase!r} while current phase is "
-                f"{self.current_phase()!r}"
-            )
+        is_migrate_subgate = (
+            self.is_serving_profile()
+            and phase in SERVING_MIGRATE_SUBGATES
+            and "migrate" in self.phases
+        )
+        if not is_migrate_subgate:
+            if phase not in self.phases:
+                raise ValueError(f"unknown campaign phase {phase!r}")
+            if self.phases.index(phase) > self.phase_index:
+                raise ValueError(
+                    f"cannot record future phase {phase!r} while current phase is "
+                    f"{self.current_phase()!r}"
+                )
         normalized_status = status.strip().lower()
         if normalized_status not in {"complete", "skipped"}:
             raise ValueError("floor status must be complete or skipped")
@@ -613,7 +697,7 @@ class CampaignState:
                 )
         if self.direction_policy_version >= 1:
             allowed_codes = {
-                "tested_win": {"MEASURED_WIN"},
+                "tested_win": {"MEASURED_WIN", "INTEGRATED_EXTERNAL"},
                 "tested_stop": {"MEASURED_STOP", "CEILING_BELOW_BAR"},
                 "tested_fail": {"CORRECTNESS_FAIL", "VERIFIER_REJECTED"},
                 "skip_not_applicable": {

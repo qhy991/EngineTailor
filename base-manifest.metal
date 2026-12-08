@@ -1,5 +1,7 @@
 # Additions to base-manifest.paths for the generated base-metal profile.
 # Source-identical files only; no model engine, checkpoint or live corpus.
+.agents/skills/enginetailor2apxinf/SKILL.md
+.agents/skills/enginetailor2apxinf/references/metal.md
 .agents/skills/metal-profile-report/SKILL.md
 .agents/skills/metal-profile-report/agents/openai.yaml
 .agents/skills/metal-profile-report/references/analysis.md
@@ -11,6 +13,10 @@
 .agents/skills/metal-profile-report/scripts/shader_timeline_probe.sh
 .agents/skills/metal-profile-report/scripts/st_probe.swift
 .agents/skills/metal-profile-report/scripts/test_metal_profile.py
+.claude/skills/apple-ane/SKILL.md
+.claude/skills/apple-ane/references/lessons.md
+.claude/skills/enginetailor2apxinf/SKILL.md
+.claude/skills/enginetailor2apxinf/references/metal.md
 .claude/skills/metal-profile-report/SKILL.md
 .claude/skills/metal-profile-report/agents/openai.yaml
 .claude/skills/metal-profile-report/references/analysis.md
@@ -29,6 +35,8 @@ enginetailor/models/d3lite/native/gated_delta_eight_lanes.metal
 enginetailor/models/d3lite/native/gated_delta_four_values.metal
 enginetailor/models/d3lite/native/gdn_fused_prep.metal
 enginetailor/models/d3lite/native/rope_half_split.metal
+skills/enginetailor2apxinf/SKILL.md
+skills/enginetailor2apxinf/references/metal.md
 skills/metal-profile-report/SKILL.md
 skills/metal-profile-report/agents/openai.yaml
 skills/metal-profile-report/references/analysis.md

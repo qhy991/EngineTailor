@@ -169,6 +169,17 @@ def cmd_init(args) -> int:
             "branch": ext_branch or "",
             "source_commit": ext_src or "",
         }
+    port_manifest_path = getattr(args, "port_manifest", None)
+    if port_manifest_path:
+        mp = Path(port_manifest_path).expanduser()
+        if not mp.is_file():
+            print(f"port manifest not found: {mp}", file=sys.stderr)
+            return 1
+        try:
+            st.port_manifest = _state.validate_port_manifest(json.loads(mp.read_text()))
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            print(f"invalid port manifest: {exc}", file=sys.stderr)
+            return 1
     # Store the floor path repo-relative when possible (state carries the path,
     # not a copy — floor is an INPUT, not a deliverable).
     try:
@@ -1370,6 +1381,7 @@ def build_parser() -> argparse.ArgumentParser:
     pi.add_argument("--external-target-repo", default=None, help="path to downstream serving-engine git worktree")
     pi.add_argument("--external-target-branch", default=None, help="branch inside the external target repo")
     pi.add_argument("--external-source-commit", default=None, help="frozen EngineTailor source commit being migrated")
+    pi.add_argument("--port-manifest", default=None, help="JSON manifest of proven mechanisms for Stage-8 batch porting")
     pi.add_argument(
         "--lifecycle-policy",
         choices=["target", "legacy-main"],
